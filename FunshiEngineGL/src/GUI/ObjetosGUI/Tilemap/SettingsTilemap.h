@@ -40,9 +40,13 @@ public:
 
     Component* getComponent() override;
     void showDataComponent() override;
+    // Desplegado, el Tilemap retiene el foco: se pinta clickeando en la escena.
+    bool retieneFoco() const override { return true; }
 
 private:
     void dibujarTileset(Tilemap* tilemap);
+    // Imagen soltada como tileset: pide el tamano del tile y genera el .json.
+    void dibujarImagenPendiente(Tilemap* tilemap);
     void dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herramienta);
     void dibujarHerramienta(HerramientaTilemap& herramienta);
     void dibujarPaleta(Tilemap* tilemap, HerramientaTilemap* herramienta);
@@ -56,6 +60,12 @@ private:
     std::uint32_t tileLocal_ = 1;
     int anchoCapaNueva_ = 16;
     int altoCapaNueva_ = 16;
+    std::string imagenPendiente_;
+    int anchoImagenPendiente_ = 0;
+    int altoImagenPendiente_ = 0;
+    int anchoTile_ = 32;
+    int altoTile_ = 32;
+    std::string errorImagen_;
     std::string rutaAtlas_;
     Rendering::Backend::Handle atlas_ = Rendering::Backend::kInvalidHandle;
 };

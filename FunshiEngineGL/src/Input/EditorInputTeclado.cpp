@@ -18,6 +18,7 @@
 */
 #include "EditorInputDetalle.h"
 #include "../Localizacion/Localizacion.h"
+#include "../Scenes/Editor/HerramientaTilemap.h"
 
 using Localizacion::Texto;
 
@@ -122,6 +123,15 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
         if (scene && (!orquestador || !orquestador->enModoJuego()) &&
             !AtajosEditor::cedeAlCampoDeTexto(capturaTeclado())) {
             if (auto* ec = scene->getEditorController()) {
+                // Con el pincel del Tilemap activo y celdas seleccionadas
+                // (Shift + arrastre), Ctrl+D borra esos tiles, no el objeto.
+                HerramientaTilemap& pincel = ec->getHerramientaTilemap();
+                if (pincel.activa() && pincel.haySeleccion()) {
+                    if (pincel.borrarSeleccion(ec->getSelectedObject(), ec->getScene(),
+                                               ec->getGestorComandos()))
+                        scene->mostrarMensaje(Localizacion::tr(Texto::TilesBorrados));
+                    return;
+                }
                 GameObject* seleccionado = ec->getSelectedObject();
                 SceneRegistry* registro = ec->getScene();
                 if (seleccionado && registro &&

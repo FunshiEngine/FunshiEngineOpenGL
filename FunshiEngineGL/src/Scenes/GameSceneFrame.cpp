@@ -85,6 +85,10 @@ void GameScene::gameScene() {
     // Pintado de tiles en la escena: si la herramienta usa el clic, la escena
     // no selecciona ni mueve el gizmo con el.
     bool pintandoTiles = false;
+    // Un panel desplegado que retiene el foco (p. ej. Tilemap) bloquea el cambio
+    // de seleccion por clic mientras siga desplegado.
+    const bool focoRetenido = editorController && editorController->tomarFocoRetenido();
+    if (gizmoController_) gizmoController_->setCambioSeleccionBloqueado(focoRetenido);
     if (!modoJuego && editorController) {
         HerramientaTilemap& herramienta = editorController->getHerramientaTilemap();
         GameObject* seleccionado = editorController->getSelectedObject();

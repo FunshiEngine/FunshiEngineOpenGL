@@ -87,7 +87,7 @@ void GizmoController::procesarSeleccion(ImGuiIO& io, CameraComponent* camara,
     // disparador que enciende las interfaces de edicion (el mismo sistema que
     // activa el gizmo). Clic en zona vacia deselecciona y vuelve a la
     // navegacion libre (gizmo e interfaces se ocultan).
-    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !cambioSeleccionBloqueado_) {
         if (!io.WantCaptureMouse && !isCapturingInput()) {
             GameObject* clicked =
                 pickObject(io.MousePos.x, io.MousePos.y, camara, objetos);

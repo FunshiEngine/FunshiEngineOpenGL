@@ -18,6 +18,7 @@
 */
 #include "HerramientaTilemap.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 
@@ -91,12 +92,35 @@ void dibujarCeldas(const Matrices& m, int x0, int y0, int x1, int y1, ImU32 colo
 
 }  // namespace
 
-void HerramientaTilemap::setActiva(bool valor) noexcept {
-    activa_ = valor;
-    if (!valor) {
-        trazando_ = false;
-        trazo_.clear();
-    }
+void HerramientaTilemap::cortarTrazo() noexcept {
+    trazando_ = false;
+    seleccionando_ = false;
+    trazo_.clear();
+}
+
+void HerramientaTilemap::pausar() noexcept {
+    pausado_ = true;
+    activa_ = false;
+    haySeleccion_ = false;
+    cortarTrazo();
+}
+
+void HerramientaTilemap::setSeleccion(CeldaTilemap a, CeldaTilemap b) noexcept {
+    selA_ = a;
+    selB_ = b;
+    haySeleccion_ = true;
+}
+
+bool HerramientaTilemap::borrarSeleccion(GameObject* objeto, SceneRegistry* escena,
+                                         GestorComandos* comandos) {
+    Tilemap* tilemap = objeto ? objeto->getComponent<Tilemap>() : nullptr;
+    if (!haySeleccion_ || !tilemap || !comandos) return false;
+    std::vector<CambioTile> cambios = PincelTilemap::rectangulo(*tilemap, capa_, selA_, selB_, 0u);
+    haySeleccion_ = false;
+    if (cambios.empty()) return false;
+    comandos->ejecutar(
+        std::make_unique<PintarTilesComando>(escena, objeto->getId(), std::move(cambios)));
+    return true;
 }
 
 void HerramientaTilemap::terminarTrazo(GameObject* objeto, SceneRegistry* escena,
@@ -112,8 +136,13 @@ void HerramientaTilemap::terminarTrazo(GameObject* objeto, SceneRegistry* escena
 bool HerramientaTilemap::procesar(CameraComponent* camara, GameObject* seleccionado,
                                   SceneRegistry* escena, GestorComandos* comandos) {
     Tilemap* tilemap = seleccionado ? seleccionado->getComponent<Tilemap>() : nullptr;
-    if (!activa_ || !tilemap) {
+    // Activo si el panel del Tilemap estuvo desplegado (lo marca el inspector
+    // en cada frame que lo dibuja) y no se pauso.
+    activa_ = panelAbierto_ && !pausado_ && tilemap;
+    panelAbierto_ = false;
+    if (!activa_) {
         if (trazando_) terminarTrazo(nullptr, escena, comandos);
+        seleccionando_ = false;
         return false;
     }
     // Si se cambio de objeto a mitad de un trazo, el trazo queda en el anterior.
@@ -122,10 +151,16 @@ bool HerramientaTilemap::procesar(CameraComponent* camara, GameObject* seleccion
         terminarTrazo(anterior, escena, comandos);
     }
 
-    // Escape sale del modo de pintado (fuera de un campo de texto).
+    // Escape (fuera de un campo de texto): primero suelta la seleccion de
+    // celdas; si no habia, sale del pincel.
     if (!ImGui::GetIO().WantCaptureKeyboard && ImGui::IsKeyPressed(ImGuiKey_Escape)) {
         if (trazando_) terminarTrazo(seleccionado, escena, comandos);
-        setActiva(false);
+        if (haySeleccion_ || seleccionando_) {
+            haySeleccion_ = false;
+            seleccionando_ = false;
+            return false;
+        }
+        pausar();
         return false;
     }
 
@@ -148,7 +183,33 @@ bool HerramientaTilemap::procesar(CameraComponent* camara, GameObject* seleccion
         RayoPantalla::cortarPlano(m.rayoLocal, glm::vec3(0.f, 0.f, 1.f), 0.f, punto))
         celda = PincelTilemap::celdaDesdeLocal(*tilemap, capa_, punto.x, punto.y);
 
-    const bool borrar = modo_ == Modo::Borrador || io.KeyShift;
+    // Seleccion vigente (Shift + arrastre), resaltada mientras exista.
+    const ImU32 colorSeleccion = ImGui::GetColorU32(ImGuiCol_DragDropTarget);
+    if (seleccionando_ && celda) {
+        selB_ = *celda;
+        dibujarCeldas(m, std::min(selA_.x, selB_.x), std::min(selA_.y, selB_.y),
+                      std::max(selA_.x, selB_.x), std::max(selA_.y, selB_.y), colorSeleccion, 2.f);
+    } else if (haySeleccion_) {
+        dibujarCeldas(m, std::min(selA_.x, selB_.x), std::min(selA_.y, selB_.y),
+                      std::max(selA_.x, selB_.x), std::max(selA_.y, selB_.y), colorSeleccion, 2.f);
+    }
+    if (seleccionando_) {
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            seleccionando_ = false;
+            haySeleccion_ = true;
+        }
+        return true;
+    }
+    // Shift + clic empieza una seleccion (no pinta).
+    if (io.KeyShift && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && celda && !trazando_) {
+        seleccionando_ = true;
+        haySeleccion_ = false;
+        selA_ = *celda;
+        selB_ = *celda;
+        return true;
+    }
+
+    const bool borrar = modo_ == Modo::Borrador;
     const std::uint32_t id = borrar ? 0u : tile_;
     const ImU32 colorCursor = ImGui::GetColorU32(borrar ? ImGuiCol_PlotHistogram
                                                         : ImGuiCol_CheckMark);
@@ -159,6 +220,7 @@ bool HerramientaTilemap::procesar(CameraComponent* camara, GameObject* seleccion
         dibujarCeldas(m, celda->x, celda->y, celda->x, celda->y, colorCursor, 2.f);
 
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && celda) {
+        haySeleccion_ = false;  // pintar suelta la seleccion
         trazando_ = true;
         idObjetoTrazo_ = seleccionado->getId();
         trazo_.clear();

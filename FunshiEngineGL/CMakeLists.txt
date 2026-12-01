@@ -995,6 +995,7 @@ endif()
 # la shape compuesta del TilemapCollider (tramos horizontales de tiles solidos).
 add_executable(tilemap-tests
     ${FUNSHI_TESTS_CI_DIR}/TilemapTests.cpp
+    ${FUNSHI_TESTS_CI_DIR}/TilemapTests2.cpp
 )
 target_include_directories(tilemap-tests PRIVATE
     ${SRC_DIR}
