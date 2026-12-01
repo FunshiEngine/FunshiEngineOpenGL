@@ -23,6 +23,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <filesystem>
 #include <cmath>
 #include "../../Localizacion/Localizacion.h"
 
@@ -150,14 +151,20 @@ void TerminalInterface::iniciar() {
     }
     error_.clear();
     if (!sesion_.iniciar(shellActual_, directorioProyecto_, columnas_, filas_, error_)) return;
+    sesionIniciada_ = true;
     emulador_ = TerminalEmulator{};
     emulador_.redimensionar(columnas_, filas_);
 }
 
 void TerminalInterface::contentGUI() {
-    ImGui::Text(
-            Localizacion::tr(Texto::Proyecto),
-            directorioProyecto_.empty() ? "(sin proyecto)" : directorioProyecto_.c_str());
+    // Solo el nombre del proyecto (la carpeta), no la ruta completa.
+    std::string nombreProyecto =
+        std::filesystem::path(directorioProyecto_).lexically_normal().filename().string();
+    if (nombreProyecto.empty() && !directorioProyecto_.empty())
+        nombreProyecto = std::filesystem::path(directorioProyecto_).lexically_normal()
+                             .parent_path().filename().string();
+    ImGui::Text(Localizacion::tr(Texto::Proyecto),
+                nombreProyecto.empty() ? Localizacion::tr(Texto::SinProyecto) : nombreProyecto.c_str());
     ImGui::SameLine();
     ImGui::SetNextItemWidth(200.0f);
     if (!sesion_.estaActiva() && ImGui::BeginCombo(
@@ -289,6 +296,8 @@ void TerminalInterface::contentGUI() {
             inputBuffer[0] = '\0';
         }
     }
+
+    if (!sesionIniciada_) return;
 
     // Área de la terminal: click para enfocar el input invisible
     ImGui::BeginChild("TerminalPantalla", ImVec2(0, std::max(40.0f, disponible.y - altoEntrada)), true,

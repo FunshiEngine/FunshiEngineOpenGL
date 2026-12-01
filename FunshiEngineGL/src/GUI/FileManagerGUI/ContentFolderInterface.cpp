@@ -59,23 +59,20 @@ void ContentFolderInterface::importarRutas(
     if (statusBar_ == nullptr) return;
 
     if (!resultado.errores.empty()) {
-        std::string mensaje = "No se pudo importar ";
-        if (resultado.copiados > 0) {
-            mensaje = "Se importaron " + std::to_string(resultado.copiados) +
-                       " elementos y ";
-        }
-        mensaje += resultado.errores.front();
+        std::string mensaje =
+            resultado.copiados > 0
+                ? Localizacion::formato(Texto::ImportadosConError, resultado.copiados,
+                                        resultado.errores.front().c_str())
+                : Localizacion::formato(Texto::NoSePudoImportar, resultado.errores.front().c_str());
         if (resultado.errores.size() > 1) {
-            mensaje += " (y " + std::to_string(resultado.errores.size() - 1) +
-                       " mas)";
+            mensaje += Localizacion::formato(Texto::YMas,
+                                             static_cast<int>(resultado.errores.size() - 1));
         }
         statusBar_->mostrarMensaje(mensaje);
         return;
     }
 
-    statusBar_->mostrarMensaje("Se importaron " +
-                                std::to_string(resultado.copiados) +
-                                " elementos en la carpeta visible.");
+    statusBar_->mostrarMensaje(Localizacion::formato(Texto::ImportadosN, resultado.copiados));
 }
 
 void ContentFolderInterface::atenderPegadoDelSistema(
@@ -90,8 +87,7 @@ void ContentFolderInterface::atenderPegadoDelSistema(
     if (portapapeles == nullptr) {
         if (statusBar_ != nullptr) {
             statusBar_->mostrarMensaje(
-                "El portapapeles del sistema no esta disponible en este "
-                "motor.");
+                Localizacion::tr(Texto::ElPortapapelesDelSistemaNo));
         }
         return;
     }
@@ -101,7 +97,7 @@ void ContentFolderInterface::atenderPegadoDelSistema(
         if (statusBar_ != nullptr) {
             statusBar_->mostrarMensaje(
                 motivo.empty()
-                    ? "El portapapeles del sistema no esta disponible."
+                    ? std::string(Localizacion::tr(Texto::PortapapelesNoDisponible))
                     : motivo);
         }
         return;
@@ -111,7 +107,7 @@ void ContentFolderInterface::atenderPegadoDelSistema(
     if (rutas.empty()) {
         if (statusBar_ != nullptr) {
             statusBar_->mostrarMensaje(
-                "El portapapeles del sistema no tiene archivos.");
+                Localizacion::tr(Texto::ElPortapapelesDelSistemaNo2));
         }
         return;
     }

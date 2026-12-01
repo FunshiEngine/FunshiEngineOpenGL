@@ -150,7 +150,7 @@ void SettingsEmisorParticulas::showDataComponent() {
     ImGui::Separator();
     ImGui::Text("%s", Localizacion::tr(Texto::TexturaDeParticula));
     const std::string& textura = emisor->texturaParticula();
-    const char* textoBoton = textura.empty() ? "[Arrastra una imagen]"
+    const char* textoBoton = textura.empty() ? Localizacion::tr(Texto::ArrastraUnaImagen)
                                                : textura.c_str();
     ImGui::PushID(emisor);
     ImGui::Button(textoBoton);

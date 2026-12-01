@@ -21,6 +21,9 @@
 #include "../../../Objetos/GameObject.h"
 #include "../../../Objetos/Componentes/Render/Model.h"
 #include "../../../Assets/Mallas/AssimpMeshLoader.h"
+#include "../../../Localizacion/Localizacion.h"
+
+using Localizacion::Texto;
 #include <imgui.h>
 #include <iostream>
 #include <string>
@@ -32,7 +35,7 @@ SettingsModel::SettingsModel(GameObject* objeto)
 void SettingsModel::showDataComponent() {
     // 1. Obtener texto a mostrar
     const std::string& path = myModel->getPath();
-    const char* displayText = path.empty() ? "[Arrastra modelo]" : path.c_str();
+    const char* displayText = path.empty() ? Localizacion::tr(Texto::ArrastraModelo) : path.c_str();
 
     // 2. Calcular ancho exacto del texto + padding
     float textWidth = ImGui::CalcTextSize(displayText).x;

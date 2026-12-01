@@ -230,6 +230,15 @@ void MenuView::renderizarSeccionProyectos() {
                 }
                 model->limpiarProyectoARenombrar();
             }
+            // Doble clic: elige el proyecto (lo hizo el primer clic) y entra al
+            // editor, igual que "Iniciar estudio".
+            if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+                if (nombre != model->getNombreProyecto()) {
+                    model->setNombreProyecto(nombre);
+                    model->setAccionProyecto(MenuModel::AccionProyecto::Abrir);
+                }
+                presenter->PedirCierre();
+            }
             // Popup sin ID explicito: usa el ID del item anterior (unico por
             // fila). "Editar nombre" abre el modal de renombre: una ventana
             // con InputText para el nuevo nombre + botones Renombrar/Cancelar
