@@ -31,11 +31,17 @@ class SceneRegistry;
 
 // Pintado de tiles clickeando en la escena.
 //
-// Con "Pintar en escena" activo y un objeto con Tilemap seleccionado, el clic
-// izquierdo sobre la escena pinta en la capa activa (Shift + clic borra). El
-// rayo del mouse se lleva al espacio local del objeto y se corta con su plano
-// z = 0, asi el pintado respeta la posicion, rotacion y escala del tilemap.
-// Cada trazo (mouse abajo -> arriba) es un comando: Ctrl+Z lo deshace entero.
+// El pincel esta activo mientras el panel del Tilemap del objeto seleccionado
+// esta DESPLEGADO en el inspector (el panel llama marcarPanelAbierto cada
+// frame) y no se lo pauso ("Salir del pincel" o Esc; elegir un tile lo
+// retoma). Activo, el clic izquierdo pinta en la capa activa con la herramienta
+// elegida y no cambia la seleccion: el objeto mantiene el foco. Shift +
+// arrastre selecciona un rectangulo de celdas y Ctrl+D lo borra.
+//
+// El rayo del mouse se lleva al espacio local del objeto y se corta con su
+// plano z = 0, asi el pintado respeta la posicion, rotacion y escala del
+// tilemap. Cada trazo (mouse abajo -> arriba) y cada borrado de seleccion es un
+// comando: Ctrl+Z lo deshace entero.
 //
 // El estado (herramienta, tile, capa) lo comparten el panel del inspector y la
 // escena: vive en el EditorController, que ambos conocen.
@@ -43,8 +49,19 @@ class HerramientaTilemap {
 public:
     enum class Modo { Pincel, Borrador, Relleno, Rectangulo };
 
+    // Activo en el ultimo frame procesado.
     bool activa() const noexcept { return activa_; }
-    void setActiva(bool valor) noexcept;
+    void marcarPanelAbierto() noexcept { panelAbierto_ = true; }
+    void pausar() noexcept;
+    void retomar() noexcept { pausado_ = false; }
+    bool pausado() const noexcept { return pausado_; }
+
+    // Seleccion rectangular de celdas (Shift + arrastre) en la capa activa.
+    bool haySeleccion() const noexcept { return haySeleccion_; }
+    void limpiarSeleccion() noexcept { haySeleccion_ = false; }
+    void setSeleccion(CeldaTilemap a, CeldaTilemap b) noexcept;
+    // Borra los tiles de la seleccion como un solo comando (Ctrl+D).
+    bool borrarSeleccion(GameObject* objeto, SceneRegistry* escena, GestorComandos* comandos);
     Modo modo() const noexcept { return modo_; }
     void setModo(Modo valor) noexcept { modo_ = valor; }
     std::uint32_t tile() const noexcept { return tile_; }
@@ -61,7 +78,11 @@ private:
     void terminarTrazo(GameObject* objeto, SceneRegistry* escena,
                        GestorComandos* comandos);
 
+    void cortarTrazo() noexcept;
+
     bool activa_ = false;
+    bool panelAbierto_ = false;
+    bool pausado_ = false;
     Modo modo_ = Modo::Pincel;
     std::uint32_t tile_ = 1;
     int capa_ = 0;
@@ -70,6 +91,11 @@ private:
     int idObjetoTrazo_ = -1;
     std::vector<CambioTile> trazo_;
     CeldaTilemap inicioRect_;
+
+    bool seleccionando_ = false;
+    bool haySeleccion_ = false;
+    CeldaTilemap selA_;
+    CeldaTilemap selB_;
 };
 
 #endif

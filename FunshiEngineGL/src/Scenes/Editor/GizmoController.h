@@ -47,6 +47,7 @@ class TransformComando;
 //      Manipulate y arrastre con foto inicial/final).
 class GizmoController {
 private:
+    bool cambioSeleccionBloqueado_ = false;
     // Sistema de coordenadas del gizmo: false = LOCAL (rotacion de los ejes con
     // el objeto, comportamiento historico); true = GLOBAL/WORLD (ejes del mundo,
     // el gizmo NO rota con el objeto). Alternable con G o el menu "Gizmo".
@@ -101,6 +102,10 @@ public:
 
     // Fase 1 (siempre): prepara ImGuizmo para el frame y resuelve el clic de
     // seleccion/deseleccion sobre la escena 3D (disparador del modo editor).
+    // Con el foco retenido por un panel (SettingsComponent::retieneFoco) el
+    // clic en la escena no cambia la seleccion; el gizmo sigue funcionando.
+    void setCambioSeleccionBloqueado(bool bloqueado) noexcept { cambioSeleccionBloqueado_ = bloqueado; }
+
     void procesarSeleccion(ImGuiIO& io, CameraComponent* camara,
                            ListaDE<GameObject*>* objetos);
 

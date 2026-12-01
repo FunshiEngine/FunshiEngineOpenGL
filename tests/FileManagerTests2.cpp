@@ -414,6 +414,8 @@ int main() {
     seccion07(proy, fm, rutaNueva);
 
     seccion08();
+    seccionCarpetaPadre();
+    seccionDocumentoTexto(carpetaBase.ruta());
 
     // --- Resultado ----------------------------------------------------------
     fs::remove_all(base);

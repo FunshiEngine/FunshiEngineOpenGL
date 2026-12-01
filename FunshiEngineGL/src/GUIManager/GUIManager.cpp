@@ -82,6 +82,9 @@ GUIManager::GUIManager(GLFWwindow* window)
     registrarVentana(dockSpaceGUI.get());
     registrarVentana(statusBarGUI.get());
     registrarVentana(terminalGUI.get());
+    // Editor de texto: oculto hasta que se abre un archivo (o desde Ventanas).
+    editorTextoGUI = std::make_unique<EditorTextoInterface>();
+    registrarVentana(editorTextoGUI.get());
     panelesModsGUI = std::make_unique<PanelesModsInterface>();
     // El taller de efectos se registra igual que el resto: su estado se
     // persiste con el nombre de la ventana y el menu Ventanas la lista solo.
@@ -110,6 +113,11 @@ GUIManager::GUIManager(GLFWwindow* window)
     // "Usar" una camara en la ventana Camaras: la escena publica y la fachada
     // reacciona seleccionando el objeto para el inspector (antes GameScene
     // llamaba a EditorController directamente).
+    // Doble clic en un archivo de texto del explorador: se abre en el editor.
+    eventosEditor.subscribe([this](const EditorEvent& ev) {
+        if (ev.type != EditorEventType::AbrirEnEditorTexto || !editorTextoGUI) return;
+        editorTextoGUI->abrir(ev.ruta);
+    });
     eventosEditor.subscribe([this](const EditorEvent& ev) {
         if (ev.type != EditorEventType::CamaraActivaCambio) return;
         if (editor && ev.camara) editor->selectObject(ev.camara);

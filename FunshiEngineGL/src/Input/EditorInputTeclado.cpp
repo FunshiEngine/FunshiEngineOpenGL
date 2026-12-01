@@ -17,6 +17,10 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "EditorInputDetalle.h"
+#include "../Localizacion/Localizacion.h"
+#include "../Scenes/Editor/HerramientaTilemap.h"
+
+using Localizacion::Texto;
 
 void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
                         int mods) {
@@ -85,8 +89,8 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
             if (auto* ec = scene->getEditorController()) {
                 const std::string descripcion = ec->deshacer();
                 scene->mostrarMensaje(descripcion.empty()
-                                          ? "Nada que deshacer"
-                                          : "Deshacer: " + descripcion);
+                                          ? std::string(Localizacion::tr(Texto::NadaQueDeshacer))
+                                          : Localizacion::formato(Texto::DeshacerX, descripcion.c_str()));
             }
         }
         return;
@@ -103,8 +107,8 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
             if (auto* ec = scene->getEditorController()) {
                 const std::string descripcion = ec->rehacer();
                 scene->mostrarMensaje(descripcion.empty()
-                                          ? "Nada que rehacer"
-                                          : "Rehacer: " + descripcion);
+                                          ? std::string(Localizacion::tr(Texto::NadaQueRehacer))
+                                          : Localizacion::formato(Texto::RehacerX, descripcion.c_str()));
             }
         }
         return;
@@ -119,6 +123,15 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
         if (scene && (!orquestador || !orquestador->enModoJuego()) &&
             !AtajosEditor::cedeAlCampoDeTexto(capturaTeclado())) {
             if (auto* ec = scene->getEditorController()) {
+                // Con el pincel del Tilemap activo y celdas seleccionadas
+                // (Shift + arrastre), Ctrl+D borra esos tiles, no el objeto.
+                HerramientaTilemap& pincel = ec->getHerramientaTilemap();
+                if (pincel.activa() && pincel.haySeleccion()) {
+                    if (pincel.borrarSeleccion(ec->getSelectedObject(), ec->getScene(),
+                                               ec->getGestorComandos()))
+                        scene->mostrarMensaje(Localizacion::tr(Texto::TilesBorrados));
+                    return;
+                }
                 GameObject* seleccionado = ec->getSelectedObject();
                 SceneRegistry* registro = ec->getScene();
                 if (seleccionado && registro &&
@@ -127,10 +140,10 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
                     ec->getGestorComandos()->ejecutar(
                         std::make_unique<BorrarObjetoComando>(
                             ec, seleccionado, registro));
-                    scene->mostrarMensaje("Eliminar: " + nombre +
-                                          " (Ctrl+Z para deshacer)");
+                    scene->mostrarMensaje(
+                        Localizacion::formato(Texto::EliminadoConDeshacer, nombre.c_str()));
                 } else {
-                    scene->mostrarMensaje("Nada que borrar");
+                    scene->mostrarMensaje(Localizacion::tr(Texto::NadaQueBorrar));
                 }
             }
         }
@@ -185,12 +198,8 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
                 // ni sobre que eje se puede mover el objeto.
                 static const char* kNombresEje[3] = {"X", "Y", "Z"};
                 const bool prendida = scene->hayGuiaEje();
-                scene->mostrarMensaje(
-                    prendida ? std::string("Guia de eje ") + kNombresEje[eje] +
-                                   " activa: arrastra la flecha para mover el "
-                                   "objeto en ese eje"
-                             : std::string("Guia de eje ") + kNombresEje[eje] +
-                                   " apagada");
+                scene->mostrarMensaje(Localizacion::formato(
+                    prendida ? Texto::GuiaEjeActiva : Texto::GuiaEjeApagada, kNombresEje[eje]));
             }
             return;
         }

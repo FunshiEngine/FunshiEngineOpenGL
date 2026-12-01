@@ -17,6 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "FileManagerTestsDetalle.h"
+#include "../FunshiEngineGL/src/GUI/FileManagerGUI/CarpetaPadre.h"
+#include "../FunshiEngineGL/src/GUI/EditorTexto/DocumentoTexto.h"
 
 namespace FileManagerTestsDetalle {
 
@@ -371,4 +373,42 @@ void seccion07(const fs::path& proy, FileManager& fm, const std::string& rutaNue
         CHECK(recibidos.size() == 1,
               "el renombre a un destino ocupado no publica evento");
     }
+}
+
+// "Subir a la carpeta padre" lleva a la carpeta inmediatamente superior (no a
+// la raiz) y no sale de la raiz del proyecto.
+void seccionCarpetaPadre() {
+    CHECK(rutaCarpetaPadre("/p/srcJuego/Assets", "Mallas", "srcJuego") == "/p/srcJuego/Assets",
+          "subir desde Assets/Mallas lleva a Assets, no a la raiz");
+    CHECK(rutaCarpetaPadre("/p/srcJuego", "Assets", "srcJuego") == "/p/srcJuego",
+          "subir desde una carpeta de primer nivel lleva a la raiz");
+    CHECK(rutaCarpetaPadre("/p", "srcJuego", "srcJuego").empty(),
+          "en la raiz del proyecto no se sube mas");
+}
+
+// Documento del editor de texto: abrir, marca de cambios, guardado atomico y
+// deteccion de cambios hechos por otro programa.
+void seccionDocumentoTexto(const fs::path& base) {
+    const fs::path archivo = base / "notas.txt";
+    { std::ofstream(archivo, std::ios::binary) << "hola\nmundo"; }
+    DocumentoTexto doc;
+    std::string error;
+    CHECK(doc.abrir(archivo.string(), error), "el documento se abre");
+    CHECK(doc.textoGuardado() == "hola\nmundo" && doc.nombre() == "notas.txt", "se lee el contenido tal cual");
+    CHECK(!doc.estaSucio("hola\nmundo") && doc.estaSucio("hola\nmundo!"),
+          "la marca de cambios compara con lo guardado");
+    CHECK(doc.guardar("chau", error), "el documento se guarda");
+    CHECK(!fs::exists(archivo.string() + ".tmp"), "no queda el temporal del guardado atomico");
+    std::ifstream leido(archivo, std::ios::binary);
+    const std::string enDisco((std::istreambuf_iterator<char>(leido)), std::istreambuf_iterator<char>());
+    CHECK(enDisco == "chau" && !doc.cambioEnDisco(), "lo guardado queda en disco y no cuenta como cambio externo");
+    fs::last_write_time(archivo, fs::last_write_time(archivo) + std::chrono::seconds(5));
+    CHECK(doc.cambioEnDisco(), "un cambio hecho por otro programa se detecta");
+    CHECK(DocumentoTexto::esEditable("a/b/Jugador.CPP") && DocumentoTexto::esEditable("x.json") &&
+              !DocumentoTexto::esEditable("x.png"),
+          "los textos y scripts se abren en el editor; las imagenes no");
+    CHECK(DocumentoTexto::lenguajeDe("s.frag") == DocumentoTexto::Lenguaje::Glsl &&
+              DocumentoTexto::lenguajeDe("Juego.java") == DocumentoTexto::Lenguaje::Cpp &&
+              DocumentoTexto::lenguajeDe("leeme.md") == DocumentoTexto::Lenguaje::Texto,
+          "el resaltado sale de la extension");
 }

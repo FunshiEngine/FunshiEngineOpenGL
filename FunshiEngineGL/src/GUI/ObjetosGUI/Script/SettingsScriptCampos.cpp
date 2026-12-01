@@ -22,7 +22,7 @@
 using Localizacion::Texto;
 
 bool editarReferenciaObjeto(std::string& nombre) {
-    const char* etiqueta = nombre.empty() ? "[Ninguno]" : nombre.c_str();
+    const char* etiqueta = nombre.empty() ? Localizacion::tr(Texto::Ninguno) : nombre.c_str();
     ImGui::Button(etiqueta);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", Localizacion::tr(Texto::ArrastraUnObjetoDeLa));
@@ -48,7 +48,7 @@ bool editarReferenciaObjeto(std::string& nombre) {
 // guardado es el del OBJETO dueño del componente. Se asigna arrastrando el
 // componente desde su inspector (p. ej. la interfaz del jugador) al campo.
 bool editarReferenciaComponente(std::string& nombre, const std::string& tipo) {
-    const char* etiqueta = nombre.empty() ? "[Ninguno]" : nombre.c_str();
+    const char* etiqueta = nombre.empty() ? Localizacion::tr(Texto::Ninguno) : nombre.c_str();
     ImGui::Button(etiqueta);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip(Localizacion::tr(Texto::ArrastraElComponenteDeUn),

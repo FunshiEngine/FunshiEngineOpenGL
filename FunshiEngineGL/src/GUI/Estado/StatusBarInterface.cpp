@@ -29,6 +29,7 @@
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../../Diagnosticos/RegistroDiagnosticos.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <imgui.h>
@@ -40,9 +41,7 @@ using Localizacion::Texto;
 StatusBarInterface::StatusBarInterface(bool stateGUI)
     : GeneralUserInterface(WindowNames::Status, stateGUI,
                            ImGuiWindowFlags_MenuBar),
-      estadoPublicado_(stateGUI),
-      rutaRespaldo_(RegistroDiagnosticos::archivoPorDefecto().parent_path() /
-                    "FunshiEngineGL_diagnosticos.respaldo.jsonl") {}
+      estadoPublicado_(stateGUI) {}
 
 void StatusBarInterface::bindScene(SceneRegistry* scene) { scene_ = scene; }
 
@@ -87,23 +86,23 @@ void StatusBarInterface::dibujarToolchain() {
     ImGui::SeparatorText(Localizacion::tr(Texto::HerramientasExternas));
     ImGui::BulletText(Localizacion::tr(Texto::CompiladorC),
                       toolchain_.compiladorCpp.empty()
-                          ? "no detectado (defini FUNSHI_CXX)"
+                          ? Localizacion::tr(Texto::CompiladorNoDetectado)
                           : toolchain_.compiladorCpp.c_str());
     ImGui::BulletText(Localizacion::tr(Texto::CacheDeArtefactos),
                       toolchain_.cache.empty() ? "-" : toolchain_.cache.c_str());
     if (toolchain_.soporteJava) {
         ImGui::BulletText(Localizacion::tr(Texto::Javac),
                           toolchain_.javac.empty()
-                              ? "no encontrado (defini JAVAC)"
+                              ? Localizacion::tr(Texto::JavacNoEncontrado)
                               : toolchain_.javac.c_str());
         ImGui::BulletText(Localizacion::tr(Texto::Libjvm),
                           toolchain_.libjvm.empty()
-                              ? "no encontrada (JAVA_HOME / FUNSHI_LIBJVM)"
+                              ? Localizacion::tr(Texto::LibjvmNoEncontrada)
                               : toolchain_.libjvm.c_str());
         ImGui::BulletText(Localizacion::tr(Texto::JVM),
                           toolchain_.jvmArrancada
-                              ? "arrancada"
-                              : "pendiente (se inicia con el primer script Java)");
+                              ? Localizacion::tr(Texto::JvmArrancada)
+                              : Localizacion::tr(Texto::JvmPendiente));
     } else {
         ImGui::BulletText("%s", Localizacion::tr(Texto::ScriptsJavaBackendNoCompilado));
     }
@@ -149,7 +148,7 @@ void StatusBarInterface::contentGUI() {
                                 estado = "esperando";
                             ImGui::BulletText(
                                 "%s  [%s]",
-                                fuente.empty() ? "(sin fuente)"
+                                fuente.empty() ? Localizacion::tr(Texto::SinFuente)
                                                : fuente.c_str(),
                                 estado.c_str());
                             if (!s->ultimoError().empty())
@@ -182,9 +181,23 @@ void StatusBarInterface::dibujarDiagnosticos() {
 
     // Botones de gestion del log: limpiar (con respaldo) y recuperar.
     auto& registro = RegistroDiagnosticos::global();
+    // El log es del proyecto activo: si el registro cambio de archivo (se
+    // entro a otro proyecto), el respaldo tambien es el de ese proyecto.
+    if (registro.archivo() != archivoLogVisto_) {
+        archivoLogVisto_ = registro.archivo();
+        rutaRespaldo_ = archivoLogVisto_;
+        rutaRespaldo_.replace_extension(".respaldo.jsonl");
+        std::error_code ec;
+        hayRespaldo_ = std::filesystem::file_size(rutaRespaldo_, ec) > 0 && !ec;
+    }
     bool hayEventos = !registro.ultimos(1).empty();
-    ImGui::SetNextItemWidth(140.0f);
-    if (hayEventos && ImGui::Button(Localizacion::etiqueta(Texto::LimpiarLog).c_str())) {
+    // Fila de botones propia, arriba del recuadro: siempre en el mismo lugar
+    // (Limpiar deshabilitado si no hay nada) para que ni la fila ni el recuadro
+    // se aplasten.
+    if (!hayEventos) ImGui::BeginDisabled();
+    const bool limpiar = ImGui::Button(Localizacion::etiqueta(Texto::LimpiarLog).c_str());
+    if (!hayEventos) ImGui::EndDisabled();
+    if (hayEventos && limpiar) {
         // Leer el contenido actual del archivo de log.
         std::ifstream entrada(registro.archivo(),
                               std::ios::in | std::ios::binary);
@@ -202,7 +215,7 @@ void StatusBarInterface::dibujarDiagnosticos() {
         // Vaciar el log principal (memoria + archivo).
         registro.limpiarTodo();
     }
-    ImGui::SameLine();
+    if (hayRespaldo_) ImGui::SameLine();
     if (hayRespaldo_ && ImGui::Button(Localizacion::etiqueta(Texto::Recuperar).c_str())) {
         // Insertar el contenido del respaldo ANTES del contenido actual,
         // para que se muestre en orden cronologico correcto.
@@ -228,7 +241,10 @@ void StatusBarInterface::dibujarDiagnosticos() {
     }
 
     const bool mostrarContenido =
-        ImGui::BeginChild("DiagnosticosRecientes", ImVec2(0.0f, 220.0f), true);
+        ImGui::BeginChild("DiagnosticosRecientes",
+                          ImVec2(0.0f, std::max(ImGui::GetContentRegionAvail().y,
+                                                ImGui::GetTextLineHeightWithSpacing() * 6.0f)),
+                          true);
     if (mostrarContenido) {
         for (std::size_t i = 0; i < eventos.size(); ++i) {
             const EventoDiagnostico& evento = eventos[i];

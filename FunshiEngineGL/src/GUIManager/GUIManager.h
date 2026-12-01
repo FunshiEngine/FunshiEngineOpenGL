@@ -37,6 +37,7 @@
 #include "../GUI/Estado/EstadoInterfazImGui.h"
 #include "../GUI/Navegacion/SidebarOrbitaGUI.h"
 #include "../GUI/Terminal/TerminalInterface.h"
+#include "../GUI/EditorTexto/EditorTextoInterface.h"
 #include "../GUI/ModsGUI/PanelesModsInterface.h"
 #include "../GUI/EfectosGUI/AnimacionesParticulasInterface.h"
 #include "../Herramientas/IconosGUI/IconosGUI.h"
@@ -84,6 +85,7 @@ private:
     std::unique_ptr<ContentFolderInterface> contentOfThisFolder;
     std::unique_ptr<StatusBarInterface> statusBarGUI;
     std::unique_ptr<TerminalInterface> terminalGUI;
+    std::unique_ptr<EditorTextoInterface> editorTextoGUI;
     // Paneles que aportan los mods cargados. Cada uno es una ventana propia
     // que dibuja el motor alrededor del callback que entrego el mod.
     std::unique_ptr<PanelesModsInterface> panelesModsGUI;
@@ -144,6 +146,7 @@ public:
     IconosGUI* getIconosGUI() noexcept { return iconosGUI.get(); }
     StatusBarInterface* getStatusBarGUI();
     TerminalInterface* getTerminalGUI() noexcept { return terminalGUI.get(); }
+    EditorTextoInterface* getEditorTextoGUI() noexcept { return editorTextoGUI.get(); }
     PanelesModsInterface* getPanelesModsGUI() noexcept {
         return panelesModsGUI.get();
     }

@@ -40,6 +40,13 @@ void SettingsObjectInterface::contentGUI() {
         tagBufferOwner_ = object;
     }
 
+    // Nombre y tag son datos distintos: el nombre identifica al objeto en la
+    // jerarquia; el tag lo agrupa para los scripts (varios objetos comparten
+    // tag). Antes solo se mostraba el tag y se confundia con el nombre.
+    ImGui::TextUnformatted(Localizacion::tr(Texto::Nombre));
+    ImGui::SetNextItemWidth(180.0f);
+    ImGui::InputText("##NombreObjeto", object->inputName, sizeof(object->inputName));
+
     ImGui::TextUnformatted(Localizacion::tr(Texto::Tag));
     ImGui::SetNextItemWidth(180.0f);
     if (ImGui::InputText("##TagObject", tagBuffer_.data(),
@@ -169,6 +176,9 @@ void SettingsObjectInterface::contentGUI() {
                 ImGui::SetNextItemOpen(true, ImGuiCond_Always);
             bool open = ImGui::CollapsingHeader(
                 encabezado.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+            // Desplegado y con foco retenido: el objeto no pierde la seleccion
+            // por un clic en la escena hasta que se pliegue el panel.
+            if (open && comp->retieneFoco() && editor) editor->retenerFoco();
 
             if (ImGui::BeginPopupContextItem(
                     "ComponentContext",

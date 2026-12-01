@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ContentFolderInterfaceDetalle.h"
+#include "CarpetaPadre.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
 
@@ -55,20 +56,12 @@ void ContentFolderInterface::initGUI() {
 
             // Botón para subir al padre (más pequeño)
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f, 1.0f));
-            if (ImGui::SmallButton("..")) {
-                fs::path padrePath(pathName);
-                padrePath = padrePath.parent_path();
-                if (!padrePath.empty() && padrePath != padrePath.root_name()) {
-                    std::string rutaPadre = pathRoot + PATH_SEP + padrePath.string();
-                    sel->rutaVisible = rutaPadre;
-                } else {
-                    // Si no hay padre (raiz), ir a la raiz del proyecto
-                    if (fileManager) {
-                        sel->rutaVisible = pathRoot + PATH_SEP + fileManager->getRootName();
-                    } else {
-                        sel->rutaVisible = pathRoot;
-                    }
-                }
+            // Padre inmediato de la carpeta abierta; en la raiz del proyecto
+            // el boton no hace nada.
+            const std::string rutaPadre = rutaCarpetaPadre(
+                pathRoot, pathName, fileManager ? fileManager->getRootName() : std::string());
+            if (ImGui::SmallButton("..") && !rutaPadre.empty()) {
+                sel->rutaVisible = rutaPadre;
                 sel->carpetaActual = nullptr;
                 sel->contadorCambios++;
                 cacheCarpeta.clear();

@@ -50,7 +50,11 @@ que deciden que un fallo es reportable lo envían a `RegistroDiagnosticos`; el
 constructor de la excepción no registra automáticamente porque algunas
 excepciones se usan como control interno. El registro mantiene una ventana
 acotada en memoria para Estado y persiste eventos en JSON Lines para que una
-invocación externa al editor pueda consultar el mismo historial. La GUI no
+invocación externa al editor pueda consultar el mismo historial. Cada proyecto
+tiene su propio log (`Proyects/<P>/Memory/Diagnosticos/diagnosticos.jsonl`, con
+el respaldo de "Limpiar" al lado): al entrar a un proyecto el registro cambia
+de archivo (`usarProyecto`) y la consola de estado muestra solo ese log; sin
+proyecto se usa el global (`<datos>/logs/FunshiEngineGL_diagnosticos.jsonl`). La GUI no
 es propietaria del registro y el módulo de diagnósticos no depende de ImGui.
 Los publicadores aceptan una instancia explícita del registro para pruebas
 aisladas; las llamadas de producción usan la instancia global compartida.
@@ -343,6 +347,11 @@ FunshiEngineGL/                          ← raíz del repo
         │   │                                  cámara (el input entrega el estado, la GUI dibuja)
         │   ├── Terminal/
         │   │   └── TerminalInterface.h/.cpp ← panel de shell integrado con cwd del proyecto
+        │   ├── EditorTexto/
+        │   │   ├── DocumentoTexto.h     ← archivo abierto: leer, guardado atómico, cambio en disco
+        │   │   │                          y lenguaje por extensión (header-only, con test)
+        │   │   └── EditorTextoInterface.h/.cpp ← ventana con pestañas sobre ImGuiColorTextEdit
+        │   │                              (External/, MIT); abre con doble clic del explorador
         │   ├── ModsGUI/                   ← paneles que aportan los mods cargados
         │   │   ├── PanelModInterface.h/.cpp  ← ventana de un panel de mod: abre la ventana de
         │   │   │                              ImGui y llama al callback que entrego el mod
@@ -1410,7 +1419,7 @@ Los módulos con muchos archivos se agrupan en subcarpetas por responsabilidad
 ### 6.2 Archivos divididos por tamaño
 
 Ningún archivo propio del motor pasa de 450 líneas (los de terceros —ImGui,
-miniaudio, stb, json, miniz— quedan como vienen). La excepción es
+miniaudio, stb, json, miniz, ImGuiColorTextEdit— quedan como vienen). La excepción es
 `Localizacion/Textos.inc`: es un archivo de datos con todos los textos y crece
 con cada idioma, así que no se divide. Una clase grande se reparte
 en varias unidades con el mismo prefijo y una responsabilidad cada una, por
@@ -1653,9 +1662,10 @@ restantes compilan también con `BUILD_ENGINE=OFF`):
   fisico del objeto y deja el local consistente en disco. Comprueba tambien la
   tabla de servicios de scripts: la música se reproduce por ruta (con y sin
   motor de audio conectado) y el volumen del bus y la deteccion se aplican.
-- `diagnostic-registry-tests` (26): `RegistroDiagnosticos`: registro de eventos
+- `diagnostic-registry-tests` (32): `RegistroDiagnosticos`: registro de eventos
   de diagnóstico (nivel, módulo, timestamp UTC), historial JSONL con retención y
-  lectura acotada, deduplicación por clave y el volcado de `RuntimeException`.
+  lectura acotada, deduplicación por clave, el volcado de `RuntimeException` y
+  el log por proyecto (cambiar de archivo recarga solo ese log).
 - `catalogo-componentes-tests` (52): la tabla única que declara, por componente,
   su dimensión (2D/3D), requisitos, creador y panel: descriptores completos y sin
   nombres repetidos, `ComponentFactory` creando desde el catálogo (tolerando el
