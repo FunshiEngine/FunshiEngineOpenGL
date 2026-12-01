@@ -75,7 +75,7 @@ void SettingsTilemap::showDataComponent() {
 void SettingsTilemap::dibujarTileset(Tilemap* tilemap) {
     const std::string& ruta = tilemap->getRutaTileset();
     const char* texto =
-        ruta.empty() ? "[Arrastra el tileset .json]" : ruta.c_str();
+        ruta.empty() ? Localizacion::tr(Texto::ArrastraTilesetJson) : ruta.c_str();
     const float anchoBoton =
         ImGui::CalcTextSize(texto).x + ImGui::GetStyle().FramePadding.x * 2.0f;
     ImGui::SetNextItemWidth(anchoBoton);

@@ -159,6 +159,42 @@ int main() {
     CHECK(RegistroDiagnosticos::leerArchivo(archivoPublicadores, 10).size() == 3,
           "los publicadores escriben sus eventos en JSONL");
 
+    // Un log por proyecto: al cambiar de archivo se recargan los eventos de
+    // ese archivo y los nuevos se anotan con el proyecto activo.
+    {
+        const fs::path archivoA = carpeta.ruta() / "Alfa" / "diagnosticos.jsonl";
+        const fs::path archivoB = carpeta.ruta() / "Beta" / "diagnosticos.jsonl";
+        RegistroDiagnosticos registro(archivoA, 50);
+        EventoDiagnostico enAlfa;
+        enAlfa.nivel = NivelDiagnostico::Informacion;
+        enAlfa.modulo = "Pruebas";
+        enAlfa.mensaje = "evento de Alfa";
+        registro.registrar(enAlfa);
+
+        registro.cambiarArchivo(archivoB, "Beta");
+        CHECK(registro.ultimos().empty(), "el log del otro proyecto no muestra eventos ajenos");
+        EventoDiagnostico enBeta = enAlfa;
+        enBeta.mensaje = "evento de Beta";
+        registro.registrar(enBeta);
+        const auto deBeta = RegistroDiagnosticos::leerArchivo(archivoB, 10);
+        CHECK(deBeta.size() == 1 && deBeta[0].proyecto == "Beta",
+              "el evento nuevo va al archivo del proyecto y se anota con su nombre");
+
+        registro.cambiarArchivo(archivoA, "Alfa");
+        const auto deAlfa = registro.ultimos();
+        CHECK(deAlfa.size() == 1 && deAlfa[0].mensaje == "evento de Alfa",
+              "al volver al proyecto se recarga solo su log");
+        CHECK(registro.proyecto() == "Alfa", "el registro sabe de que proyecto es el log");
+
+        const fs::path deJuego = RegistroDiagnosticos::archivoDeProyecto("Juego");
+        CHECK(deJuego.filename() == "diagnosticos.jsonl" &&
+                  deJuego.parent_path().filename() == "Diagnosticos" &&
+                  deJuego.parent_path().parent_path().filename() == "Memory",
+              "el log de un proyecto vive en su carpeta Memory/Diagnosticos");
+        CHECK(RegistroDiagnosticos::archivoDeProyecto("") == RegistroDiagnosticos::archivoPorDefecto(),
+              "sin proyecto se usa el log global");
+    }
+
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
     return fallos == 0 ? 0 : 1;

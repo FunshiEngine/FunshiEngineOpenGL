@@ -40,6 +40,9 @@ private:
     std::vector<std::string> shells_;
     std::string shellActual_;
     std::string directorioProyecto_;
+    // El area de la terminal aparece recien cuando se inicio una shell (y
+    // queda visible al terminar, para leer lo ultimo que escribio).
+    bool sesionIniciada_ = false;
     std::string error_;
     TerminalEmulator emulador_;
     unsigned columnas_ = 80;

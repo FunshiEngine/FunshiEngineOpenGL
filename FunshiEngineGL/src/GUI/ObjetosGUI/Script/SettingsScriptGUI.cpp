@@ -43,7 +43,7 @@ void SettingsScript::showDataComponent() {
     // 1. Selector del fuente (drag & drop) con la convencion <ClassName>.cpp
     const std::string& className = myScript->getNameClass();
     const char* displayText =
-        className.empty() ? "[Arrastra script]" : className.c_str();
+        className.empty() ? Localizacion::tr(Texto::ArrastraScript) : className.c_str();
 
     float textWidth = ImGui::CalcTextSize(displayText).x;
     float buttonWidth = textWidth + ImGui::GetStyle().FramePadding.x * 2;

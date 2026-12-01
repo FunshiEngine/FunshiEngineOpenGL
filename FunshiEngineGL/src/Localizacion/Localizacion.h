@@ -99,6 +99,10 @@ const char* tr(Texto texto);
 // "###" se usa tal cual como ID.
 std::string etiqueta(Texto texto, const char* sufijo = "");
 
+// printf con el texto vigente como formato: frases con datos ("Deshacer: %s")
+// en una sola entrada, sin pegar pedazos que otro idioma ordena distinto.
+std::string formato(Texto texto, ...);
+
 } // namespace Localizacion
 
 #endif
