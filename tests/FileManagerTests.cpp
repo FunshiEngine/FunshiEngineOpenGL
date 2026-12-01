@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "FileManagerTestsDetalle.h"
+#include "../FunshiEngineGL/src/GUI/FileManagerGUI/CarpetaPadre.h"
 
 namespace FileManagerTestsDetalle {
 
@@ -371,4 +372,15 @@ void seccion07(const fs::path& proy, FileManager& fm, const std::string& rutaNue
         CHECK(recibidos.size() == 1,
               "el renombre a un destino ocupado no publica evento");
     }
+}
+
+// "Subir a la carpeta padre" lleva a la carpeta inmediatamente superior (no a
+// la raiz) y no sale de la raiz del proyecto.
+void seccionCarpetaPadre() {
+    CHECK(rutaCarpetaPadre("/p/srcJuego/Assets", "Mallas", "srcJuego") == "/p/srcJuego/Assets",
+          "subir desde Assets/Mallas lleva a Assets, no a la raiz");
+    CHECK(rutaCarpetaPadre("/p/srcJuego", "Assets", "srcJuego") == "/p/srcJuego",
+          "subir desde una carpeta de primer nivel lleva a la raiz");
+    CHECK(rutaCarpetaPadre("/p", "srcJuego", "srcJuego").empty(),
+          "en la raiz del proyecto no se sube mas");
 }

@@ -47,7 +47,7 @@ void SettingsSpriteRenderer::showDataComponent() {
     // de archivos. El filtro sondea el formato de imagen antes de asignar la
     // ruta; si no es imagen valida, no se toca el componente.
     const std::string& ruta = sprite->getRutaTextura();
-    const char* texto = ruta.empty() ? "[Arrastra textura]" : ruta.c_str();
+    const char* texto = ruta.empty() ? Localizacion::tr(Texto::ArrastraTextura) : ruta.c_str();
     const float anchoBoton =
         ImGui::CalcTextSize(texto).x + ImGui::GetStyle().FramePadding.x * 2.0f;
     ImGui::SetNextItemWidth(anchoBoton);

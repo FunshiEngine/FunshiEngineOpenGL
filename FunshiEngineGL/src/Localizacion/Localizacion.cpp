@@ -20,6 +20,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdarg>
+#include <cstdio>
 #include <cctype>
 #include <unordered_map>
 
@@ -165,6 +167,24 @@ std::string etiqueta(Texto t, const char* sufijo) {
     resultado += "###";
     resultado += nombre(t);
     if (sufijo) resultado += sufijo;
+    return resultado;
+}
+
+std::string formato(Texto t, ...) {
+    const char* patron = tr(t);
+    va_list args;
+    va_start(args, t);
+    va_list copia;
+    va_copy(copia, args);
+    const int largo = std::vsnprintf(nullptr, 0, patron, copia);
+    va_end(copia);
+    std::string resultado;
+    if (largo > 0) {
+        resultado.resize(static_cast<std::size_t>(largo) + 1);
+        std::vsnprintf(&resultado[0], resultado.size(), patron, args);
+        resultado.resize(static_cast<std::size_t>(largo));
+    }
+    va_end(args);
     return resultado;
 }
 
