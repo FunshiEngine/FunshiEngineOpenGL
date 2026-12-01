@@ -18,6 +18,8 @@
 */
 #include "ContentFolderInterfaceDetalle.h"
 #include "../../Localizacion/Localizacion.h"
+#include "../EditorTexto/DocumentoTexto.h"
+#include "../../Events/EditorEventBus.h"
 
 using Localizacion::Texto;
 
@@ -272,7 +274,16 @@ void ContentFolderInterface::recorrer(const std::string& path) {
             } else if (!esCarpeta) {
                 // Abre el archivo con la app predeterminada del sistema (la E/S
                 // nativa vive en FileManager; aqui solo se delega).
-                FileManager::abrirConAppPredeterminada(fullPath);
+                // Los archivos de texto y scripts se abren en el editor de
+                // texto del motor; el resto, con la app del sistema.
+                if (DocumentoTexto::esEditable(fullPath) && eventoArchivos_) {
+                    EditorEvent abrir;
+                    abrir.type = EditorEventType::AbrirEnEditorTexto;
+                    abrir.ruta = fullPath;
+                    eventoArchivos_->publish(abrir);
+                } else {
+                    FileManager::abrirConAppPredeterminada(fullPath);
+                }
             }
         }
 

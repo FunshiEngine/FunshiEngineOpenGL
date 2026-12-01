@@ -49,6 +49,7 @@ enum class EditorEventType {
     ReiniciarConfiguracion, // "Restablecer configuracion" -> main reaplica defaults
     VentanaActivaCambio,  // reservado: ventana con foco ImGui (Settings futuro)
     ArchivosReubicados,   // archivo/carpeta movido o renombrado en el explorador -> Reescribir referencias
+    AbrirEnEditorTexto,   // doble clic en un archivo de texto del explorador -> editor de texto (ruta)
 };
 
 // Datos declarativos segun el tipo (punteros NO propietarios; cadenas por
@@ -65,6 +66,9 @@ struct EditorEvent {
     // Para IdiomaCambio: codigo de idioma (Espanol/English). Las etiquetas
     // sensibles al idioma se refrescan via onLanguageChanged.
     std::string idioma;
+
+    // Para AbrirEnEditorTexto: ruta absoluta del archivo.
+    std::string ruta;
 
     // Para SensibilidadCambio: multiplicador global del mouse look (1.0 = 1:1).
     float sensibilidad = 1.0f;

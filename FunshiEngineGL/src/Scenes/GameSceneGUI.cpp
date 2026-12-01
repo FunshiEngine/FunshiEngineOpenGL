@@ -47,6 +47,8 @@ void GameScene::GUI() {
     menuBarGUI->printGUI();
     if (TerminalInterface* terminal = managerGUI->getTerminalGUI())
         terminal->printGUI();
+    if (EditorTextoInterface* editorTexto = managerGUI->getEditorTextoGUI())
+        editorTexto->printGUI();
     // Taller de efectos (animaciones y particulas): como el terminal, queda
     // disponible mientras la GUI del editor este activa.
     if (AnimacionesParticulasInterface* tallerEfectos =

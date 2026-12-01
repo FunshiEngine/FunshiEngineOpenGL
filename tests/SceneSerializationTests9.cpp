@@ -21,6 +21,8 @@
 #include "../FunshiEngineGL/src/GUI/WindowNames.h"
 #include "../FunshiEngineGL/src/Localizacion/Localizacion.h"
 #include <imgui_internal.h>
+#include <fstream>
+#include "../FunshiEngineGL/src/GUI/EditorTexto/EditorTextoInterface.h"
 
 // Fisica: el paso es fijo (1/60) con subpasos, asi un frame largo avanza su
 // tiempo completo; quitar un cuerpo no reinicia los contactos de los demas; y

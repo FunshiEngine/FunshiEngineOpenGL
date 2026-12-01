@@ -347,6 +347,11 @@ FunshiEngineGL/                          ← raíz del repo
         │   │                                  cámara (el input entrega el estado, la GUI dibuja)
         │   ├── Terminal/
         │   │   └── TerminalInterface.h/.cpp ← panel de shell integrado con cwd del proyecto
+        │   ├── EditorTexto/
+        │   │   ├── DocumentoTexto.h     ← archivo abierto: leer, guardado atómico, cambio en disco
+        │   │   │                          y lenguaje por extensión (header-only, con test)
+        │   │   └── EditorTextoInterface.h/.cpp ← ventana con pestañas sobre ImGuiColorTextEdit
+        │   │                              (External/, MIT); abre con doble clic del explorador
         │   ├── ModsGUI/                   ← paneles que aportan los mods cargados
         │   │   ├── PanelModInterface.h/.cpp  ← ventana de un panel de mod: abre la ventana de
         │   │   │                              ImGui y llama al callback que entrego el mod
@@ -1414,7 +1419,7 @@ Los módulos con muchos archivos se agrupan en subcarpetas por responsabilidad
 ### 6.2 Archivos divididos por tamaño
 
 Ningún archivo propio del motor pasa de 450 líneas (los de terceros —ImGui,
-miniaudio, stb, json, miniz— quedan como vienen). La excepción es
+miniaudio, stb, json, miniz, ImGuiColorTextEdit— quedan como vienen). La excepción es
 `Localizacion/Textos.inc`: es un archivo de datos con todos los textos y crece
 con cada idioma, así que no se divide. Una clase grande se reparte
 en varias unidades con el mismo prefijo y una responsabilidad cada una, por

@@ -92,7 +92,7 @@ void SceneMenuBarInterface::initGUI() {
 static const char* etiquetaVentana(const std::string& nombre) {
     if (nombre == WindowNames::BrowseFile || nombre == WindowNames::ShowFolder ||
         nombre == WindowNames::SelectedObjects || nombre == WindowNames::Status ||
-        nombre == WindowNames::Terminal)
+        nombre == WindowNames::Terminal || nombre == WindowNames::EditorTexto)
         return WindowNames::nombreVisible(nombre);
     return nullptr;
 }
@@ -130,7 +130,7 @@ void SceneMenuBarInterface::contentGUI() {
         static const char* kVentanasEditables[] = {
             WindowNames::BrowseFile, WindowNames::ShowFolder,
             WindowNames::SelectedObjects, WindowNames::Status,
-            WindowNames::Terminal};
+            WindowNames::Terminal, WindowNames::EditorTexto};
         for (const char* nombre : kVentanasEditables) {
             const char* etiqueta = etiquetaVentana(nombre);
             if (!etiqueta) continue;
