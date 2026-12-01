@@ -21,12 +21,15 @@
 #include <cstdio>
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
 #include <typeinfo>
 
 #include <imgui.h>
 #include <stb_image/stb_image.h>
 
 #include "../../../Assets/Tiles/Tileset.h"
+#include "../../../Assets/Tiles/TilesetDesdeImagen.h"
+#include "../../../Assets/Tipos/TiposArchivo.h"
 #include "../../../Herramientas/TypeUtils.h"
 #include "../../../Objetos/GameObject.h"
 #include "../../../Scenes/Editor/EditorController.h"
@@ -51,6 +54,7 @@ void SettingsTilemap::showDataComponent() {
     if (!tilemap) return;
 
     dibujarTileset(tilemap);
+    dibujarImagenPendiente(tilemap);
 
     if (!tilemap->tilesetValido()) {
         if (tilemap->getRutaTileset().empty())
@@ -62,6 +66,9 @@ void SettingsTilemap::showDataComponent() {
     }
 
     HerramientaTilemap* herramienta = editor_ ? &editor_->getHerramientaTilemap() : nullptr;
+    // Panel desplegado: el pincel queda activo en la escena (salvo que se lo
+    // haya pausado). Este metodo solo corre con el panel desplegado.
+    if (herramienta) herramienta->marcarPanelAbierto();
     ImGui::SeparatorText(Localizacion::tr(Texto::Capas));
     dibujarCapas(tilemap, herramienta);
     if (herramienta) {
@@ -83,11 +90,24 @@ void SettingsTilemap::dibujarTileset(Tilemap* tilemap) {
     if (ImGui::BeginDragDropTarget()) {
         if (const ImGuiPayload* payload =
                 ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
-            const char* rutaNueva = static_cast<const char*>(payload->Data);
-            Tileset validacion;
-            std::string error;
-            if (cargarTilesetDesdeJson(rutaNueva, validacion, error))
-                tilemap->setRutaTileset(rutaNueva);
+            const std::string rutaNueva = static_cast<const char*>(payload->Data);
+            const TipoArchivo tipo = TiposArchivo::clasificar(rutaNueva);
+            if (tipo == TipoArchivo::Imagen) {
+                // Una imagen se usa directo como tileset: se pide el tamano del
+                // tile (dibujarImagenPendiente) y se genera el .json al lado.
+                int ancho = 0, alto = 0, canales = 0;
+                errorImagen_.clear();
+                if (stbi_info(rutaNueva.c_str(), &ancho, &alto, &canales)) {
+                    imagenPendiente_ = rutaNueva;
+                    anchoImagenPendiente_ = ancho;
+                    altoImagenPendiente_ = alto;
+                }
+            } else {
+                Tileset validacion;
+                std::string error;
+                if (cargarTilesetDesdeJson(rutaNueva, validacion, error))
+                    tilemap->setRutaTileset(rutaNueva);
+            }
         }
         ImGui::EndDragDropTarget();
     }
@@ -155,10 +175,15 @@ void SettingsTilemap::dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herrami
 }
 
 void SettingsTilemap::dibujarHerramienta(HerramientaTilemap& herramienta) {
-    bool activa = herramienta.activa();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::PintarEnEscena).c_str(), &activa)) herramienta.setActiva(activa);
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", Localizacion::tr(Texto::ClicEnLaEscenaPinta));
+    // El pincel se activa solo con el panel desplegado; se puede pausar para
+    // usar el gizmo o seleccionar otro objeto sin plegar el panel.
+    if (herramienta.pausado()) {
+        ImGui::TextDisabled("%s", Localizacion::tr(Texto::PincelEnPausa));
+        if (ImGui::Button(Localizacion::etiqueta(Texto::VolverAPintar).c_str())) herramienta.retomar();
+    } else {
+        ImGui::TextWrapped("%s", Localizacion::tr(Texto::PincelActivo));
+        if (ImGui::Button(Localizacion::etiqueta(Texto::SalirDelPincel).c_str())) herramienta.pausar();
+    }
     int modo = static_cast<int>(herramienta.modo());
     ImGui::RadioButton(
             Localizacion::etiqueta(Texto::Pincel).c_str(), &modo, static_cast<int>(HerramientaTilemap::Modo::Pincel));
@@ -239,6 +264,7 @@ void SettingsTilemap::dibujarPaleta(Tilemap* tilemap, HerramientaTilemap* herram
             elegido = static_cast<std::uint32_t>(id);
             if (herramienta) {
                 herramienta->setTile(elegido);
+                herramienta->retomar();  // elegir un tile vuelve a pintar
                 if (herramienta->modo() == HerramientaTilemap::Modo::Borrador)
                     herramienta->setModo(HerramientaTilemap::Modo::Pincel);
             }
@@ -251,4 +277,36 @@ void SettingsTilemap::dibujarPaleta(Tilemap* tilemap, HerramientaTilemap* herram
         if (id % porFila != 0) ImGui::SameLine();
     }
     ImGui::EndChild();
+}
+
+void SettingsTilemap::dibujarImagenPendiente(Tilemap* tilemap) {
+    if (imagenPendiente_.empty()) return;
+    ImGui::Separator();
+    ImGui::TextWrapped(Localizacion::tr(Texto::ImagenComoTileset),
+                       std::filesystem::path(imagenPendiente_).filename().string().c_str(),
+                       anchoImagenPendiente_, altoImagenPendiente_);
+    ImGui::TextUnformatted(Localizacion::tr(Texto::TamanoDelTile));
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
+    ImGui::InputInt("##anchoTile", &anchoTile_);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
+    ImGui::InputInt("##altoTile", &altoTile_);
+    anchoTile_ = std::max(1, anchoTile_);
+    altoTile_ = std::max(1, altoTile_);
+    if (ImGui::Button(Localizacion::etiqueta(Texto::CrearTileset).c_str())) {
+        std::string rutaTileset;
+        if (escribirTilesetDesdeImagen(imagenPendiente_, anchoImagenPendiente_, altoImagenPendiente_,
+                                       anchoTile_, altoTile_, rutaTileset, errorImagen_)) {
+            tilemap->setRutaTileset(rutaTileset);
+            imagenPendiente_.clear();
+            errorImagen_.clear();
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str())) {
+        imagenPendiente_.clear();
+        errorImagen_.clear();
+    }
+    if (!errorImagen_.empty())
+        ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram), "%s", errorImagen_.c_str());
 }

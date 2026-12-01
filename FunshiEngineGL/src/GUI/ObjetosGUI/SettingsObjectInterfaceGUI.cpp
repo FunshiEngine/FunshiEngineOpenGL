@@ -176,6 +176,9 @@ void SettingsObjectInterface::contentGUI() {
                 ImGui::SetNextItemOpen(true, ImGuiCond_Always);
             bool open = ImGui::CollapsingHeader(
                 encabezado.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+            // Desplegado y con foco retenido: el objeto no pierde la seleccion
+            // por un clic en la escena hasta que se pliegue el panel.
+            if (open && comp->retieneFoco() && editor) editor->retenerFoco();
 
             if (ImGui::BeginPopupContextItem(
                     "ComponentContext",

@@ -86,4 +86,7 @@ using namespace TilemapTestsDetalle;
 
 void pincelTilemap(const std::string& rutaTileset);
 
+void tilesetDesdeImagen(const std::string& base);
+void borrarSeleccionDeCeldas(const std::string& rutaTileset);
+
 #endif

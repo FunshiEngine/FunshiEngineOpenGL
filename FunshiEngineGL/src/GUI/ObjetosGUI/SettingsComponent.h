@@ -48,6 +48,10 @@ public:
     virtual ~SettingsComponent() = default;
     virtual void showDataComponent() = 0;
     virtual Component* getComponent() = 0;
+    // true si, mientras el panel esta desplegado, el objeto debe conservar el
+    // foco: el clic en la escena no cambia la seleccion (p. ej. el Tilemap,
+    // que se pinta clickeando en la escena). Al plegar el panel se suelta.
+    virtual bool retieneFoco() const { return false; }
     // Los paneles que guardan un puntero a su componente lo toman de aqui.
     virtual void alFijarObjetivo() {}
     const std::string& getTipoComponente() const noexcept { return tipoComponente_; }
