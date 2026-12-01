@@ -107,8 +107,9 @@ void SceneObjectTree::dibujarDialogosModales() {
                                    ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::Text(Localizacion::tr(Texto::EliminarID),
                         objetoEnDialogo->inputName, objetoEnDialogo->getId());
-            ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error),
-                               "%s", Localizacion::tr(Texto::EstaAccionNoSePuede));
+            // El borrado va por BorrarObjetoComando: se deshace con Ctrl+Z.
+            ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Atenuado),
+                               "%s", Localizacion::tr(Texto::PuedeDeshacerseConCtrlZ));
             ImGui::Separator();
             if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), ImVec2(120, 0))) {
                 if (editor) editor->clearSelection();

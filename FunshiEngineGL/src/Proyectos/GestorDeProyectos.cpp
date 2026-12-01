@@ -27,6 +27,10 @@
 #include "../Scenes/Serializacion/RutasReescritura.h"
 #include "../GUI/MenusGUI/TextosImportar.h"
 #include "../Configuracion/Proyecto/ImportarProyecto.h"
+#include "../Localizacion/Localizacion.h"
+#include "../Diagnosticos/RegistroDiagnosticos.h"
+
+using Localizacion::Texto;
 
 namespace fs = std::filesystem;
 
@@ -42,6 +46,8 @@ void GestorDeProyectos::prepararProyectoAlArrancar() {
     if (proyectoActual_.empty())
         return;
     EditorConfig::asegurarEstructuraProyecto(proyectoActual_);
+    // Cada proyecto tiene su propio log de la consola de estado.
+    RegistroDiagnosticos::global().usarProyecto(proyectoActual_);
     // Recargar la configuracion del proyecto resuelto: al arrancar con
     // --proyecto la config general solo trae los datos globales, y sin esta
     // recarga el editor arrancaria con la dimension, estados de ventanas y
@@ -64,7 +70,7 @@ void GestorDeProyectos::guardarProyectoCompleto() {
         // llegar: antes se salia en silencio y Ctrl+S parecia no hacer nada.
         std::cerr << "[guardar] no hay proyecto abierto: nada que guardar\n";
         if (auto* status = gui_->getStatusBarGUI())
-            status->mostrarMensaje("No hay proyecto abierto: nada que guardar");
+            status->mostrarMensaje(Localizacion::tr(Texto::NoHayProyectoAbiertoNada));
         return;
     }
     // Escena completa: binarios (.db) + manifiesto de assets (JSON).
@@ -87,7 +93,7 @@ void GestorDeProyectos::guardarProyectoCompleto() {
         config_.guardarProyecto(cfg.nombreProyecto);
     // Mostrar mensaje en la barra de estado
     if (auto* status = gui_->getStatusBarGUI())
-        status->mostrarMensaje("Proyecto guardado (Ctrl+S)");
+        status->mostrarMensaje(Localizacion::tr(Texto::ProyectoGuardadoCtrlS));
 }
 
 void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
@@ -151,7 +157,7 @@ void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
                           << "' ya existe: no se crea\n";
                 if (auto* status = gui_->getStatusBarGUI())
                     status->mostrarMensaje(
-                        "El proyecto ya existe: no se crea uno nuevo");
+                        Localizacion::tr(Texto::ElProyectoYaExisteNo));
             } else if (!destinoExiste && !esCrear) {
                 // Abrir (o un nombre sin accion explicita) hacia una carpeta
                 // inexistente no debe inventar un proyecto nuevo en silencio.
@@ -159,7 +165,7 @@ void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
                           << "' no existe: no se crea\n";
                 if (auto* status = gui_->getStatusBarGUI())
                     status->mostrarMensaje(
-                        "El proyecto no existe: no se va a crear");
+                        Localizacion::tr(Texto::ElProyectoNoExisteNo));
                 proceder = false;
             } else if (esCrear) {
                 crearNuevo = true;
@@ -205,6 +211,8 @@ void GestorDeProyectos::eliminarProyectoDesdeMenu() {
         if (EditorConfig::eliminarProyecto(aEliminar)) {
             if (eraActivo) {
                 proyectoActual_.clear();
+                // Sin proyecto: vuelve el log global.
+                RegistroDiagnosticos::global().usarProyecto("");
                 config_.datos().nombreProyecto.clear();
                 config_.guardarGeneral();
                 menu_->setNombreProyecto("");
@@ -291,6 +299,8 @@ void GestorDeProyectos::guardarEstadoActivo() {
 void GestorDeProyectos::entrar(const std::string& destino) {
     // Cambiar al nuevo proyecto
     proyectoActual_ = destino;
+    // Cada proyecto tiene su propio log de la consola de estado.
+    RegistroDiagnosticos::global().usarProyecto(proyectoActual_);
     // Contexto de rutas de la serializacion: la raiz de assets del proyecto
     // entrante (src<nombre>). Debe fijarse ANTES de loadScene: las escenas
     // nuevas guardan rutas relativas a ella.

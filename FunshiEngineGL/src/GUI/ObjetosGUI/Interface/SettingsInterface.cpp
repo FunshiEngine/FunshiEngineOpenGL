@@ -84,7 +84,7 @@ void SettingsInterface::showDataComponent() {
 
     // Boton con la ruta actual: es el destino del arrastre desde el explorador.
     const std::string& ruta = comp->getRutaHtml();
-    const char* texto = ruta.empty() ? "[Arrastra un .html]" : ruta.c_str();
+    const char* texto = ruta.empty() ? Localizacion::tr(Texto::ArrastraHtml) : ruta.c_str();
     const float ancho = ImGui::CalcTextSize(texto).x +
                         ImGui::GetStyle().FramePadding.x * 2.0f;
     ImGui::SetNextItemWidth(ancho);

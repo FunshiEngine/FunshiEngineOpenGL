@@ -228,7 +228,7 @@ void SettingsUIComponent::showDataComponent() {
             if (widget.tipo == TipoWidgetUI::Imagen) {
                 const std::string& ruta = widget.rutaTextura;
                 const char* texto =
-                    ruta.empty() ? "[Arrastra una imagen]" : ruta.c_str();
+                    ruta.empty() ? Localizacion::tr(Texto::ArrastraUnaImagen) : ruta.c_str();
                 const float ancho = ImGui::CalcTextSize(texto).x +
                                     ImGui::GetStyle().FramePadding.x * 2.0f;
                 ImGui::SetNextItemWidth(ancho);

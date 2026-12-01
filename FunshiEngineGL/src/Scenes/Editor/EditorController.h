@@ -94,6 +94,7 @@ private:
     // Pintado de tiles en la escena: lo comparten el panel del Tilemap y la
     // escena, que ambos conocen al controlador.
     HerramientaTilemap herramientaTilemap;
+    bool focoRetenido_ = false;
 
     // Biblioteca de prefabs (deleter definido en .cpp para evitar incluir header)
     std::unique_ptr<PrefabLibrary, PrefabLibraryDeleter> prefabLibrary;
@@ -195,6 +196,16 @@ public:
     // la vista pueda avisarlo en la barra de estado.
     GestorComandos* getGestorComandos() noexcept { return &gestorComandos; }
     HerramientaTilemap& getHerramientaTilemap() noexcept { return herramientaTilemap; }
+
+    // Un panel desplegado del inspector que retiene el foco (retieneFoco) lo
+    // avisa en cada frame que se dibuja; mientras tanto el clic en la escena no
+    // cambia la seleccion. tomarFocoRetenido devuelve el aviso y lo consume.
+    void retenerFoco() noexcept { focoRetenido_ = true; }
+    bool tomarFocoRetenido() noexcept {
+        const bool retenido = focoRetenido_;
+        focoRetenido_ = false;
+        return retenido;
+    }
     std::string deshacer();
     std::string rehacer();
     bool puedeDeshacer() const noexcept;

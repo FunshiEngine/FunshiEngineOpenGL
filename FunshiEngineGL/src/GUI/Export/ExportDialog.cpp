@@ -179,7 +179,7 @@ void ExportDialog::renderProgreso() {
 
 void ExportDialog::renderResultado() {
     const bool exito = estado_.resultado() == EstadoExportacion::Resultado::Exito;
-    ImGui::Text("%s", exito ? "Exportación terminada" : "La exportación falló");
+    ImGui::Text("%s", Localizacion::tr(exito ? Texto::ExportacionTerminada : Texto::ExportacionFallo));
     ImGui::Separator();
     ImGui::Spacing();
 

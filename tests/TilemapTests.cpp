@@ -420,6 +420,8 @@ int main() {
     tilemapSerializacion(base, rutaTileset);
     tilemapColliderTramos(rutaTileset);
     pincelTilemap(rutaTileset);
+    tilesetDesdeImagen(base);
+    borrarSeleccionDeCeldas(rutaTileset);
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
