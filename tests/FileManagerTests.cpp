@@ -395,7 +395,8 @@ void seccionDocumentoTexto(const fs::path& base) {
     std::string error;
     CHECK(doc.abrir(archivo.string(), error), "el documento se abre");
     CHECK(doc.textoGuardado() == "hola\nmundo" && doc.nombre() == "notas.txt", "se lee el contenido tal cual");
-    CHECK(!doc.estaSucio("hola\nmundo") && doc.estaSucio("hola\nmundo!"), "la marca de cambios compara con lo guardado");
+    CHECK(!doc.estaSucio("hola\nmundo") && doc.estaSucio("hola\nmundo!"),
+          "la marca de cambios compara con lo guardado");
     CHECK(doc.guardar("chau", error), "el documento se guarda");
     CHECK(!fs::exists(archivo.string() + ".tmp"), "no queda el temporal del guardado atomico");
     std::ifstream leido(archivo, std::ios::binary);
