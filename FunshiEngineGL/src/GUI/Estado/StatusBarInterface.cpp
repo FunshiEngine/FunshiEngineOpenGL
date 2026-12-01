@@ -41,9 +41,7 @@ using Localizacion::Texto;
 StatusBarInterface::StatusBarInterface(bool stateGUI)
     : GeneralUserInterface(WindowNames::Status, stateGUI,
                            ImGuiWindowFlags_MenuBar),
-      estadoPublicado_(stateGUI),
-      rutaRespaldo_(RegistroDiagnosticos::archivoPorDefecto().parent_path() /
-                    "FunshiEngineGL_diagnosticos.respaldo.jsonl") {}
+      estadoPublicado_(stateGUI) {}
 
 void StatusBarInterface::bindScene(SceneRegistry* scene) { scene_ = scene; }
 
@@ -183,6 +181,15 @@ void StatusBarInterface::dibujarDiagnosticos() {
 
     // Botones de gestion del log: limpiar (con respaldo) y recuperar.
     auto& registro = RegistroDiagnosticos::global();
+    // El log es del proyecto activo: si el registro cambio de archivo (se
+    // entro a otro proyecto), el respaldo tambien es el de ese proyecto.
+    if (registro.archivo() != archivoLogVisto_) {
+        archivoLogVisto_ = registro.archivo();
+        rutaRespaldo_ = archivoLogVisto_;
+        rutaRespaldo_.replace_extension(".respaldo.jsonl");
+        std::error_code ec;
+        hayRespaldo_ = std::filesystem::file_size(rutaRespaldo_, ec) > 0 && !ec;
+    }
     bool hayEventos = !registro.ultimos(1).empty();
     // Fila de botones propia, arriba del recuadro: siempre en el mismo lugar
     // (Limpiar deshabilitado si no hay nada) para que ni la fila ni el recuadro

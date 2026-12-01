@@ -51,7 +51,10 @@ private:
     // se inicializa con el estado de fabrica para no notificar la restauracion.
     bool estadoPublicado_ = false;
     // Respaldo del log de diagnosticos: ruta del archivo y si hay uno vigente.
+    // Respaldo de "Limpiar": al lado del archivo del log vigente (cada proyecto
+    // tiene el suyo). Se recalcula cuando el registro cambia de archivo.
     std::filesystem::path rutaRespaldo_;
+    std::filesystem::path archivoLogVisto_;
     bool hayRespaldo_ = false;
 
     void dibujarToolchain();
