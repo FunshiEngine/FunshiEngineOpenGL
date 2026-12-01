@@ -1692,6 +1692,25 @@ public void actualizar(long objeto, double deltaTime) {
 - Al cerrar la aplicacion los comportamientos se descargan sin disparar
   `onStop`; los backends (incluida la JVM) se apagan despues.
 
+### Editor de texto y scripts
+
+Doble clic en un archivo de texto o script del explorador (`.txt`, `.md`,
+`.json`, `.cpp`, `.h`, `.java`, `.html`, `.css`, `.js`, `.glsl`, `.vert`,
+`.frag`, `.xml`, `.csv`, `.ini`, `.yml`, `.lua`...) lo abre en la ventana
+**Editor de texto** (también en **Ventanas → Editor de texto**). Los demás
+archivos se siguen abriendo con la aplicación del sistema.
+
+- Una pestaña por archivo, con resaltado de sintaxis para C/C++/Java/JS, GLSL
+  y Lua.
+- **Ctrl+S** con la ventana enfocada guarda la pestaña activa (además del
+  guardado del proyecto de siempre). El guardado es atómico: un corte a mitad
+  no trunca el archivo.
+- Una pestaña con cambios sin guardar se marca; al cerrarla pregunta
+  **Guardar / Descartar / Cancelar**.
+- Si otro programa cambia el archivo, la pestaña se recarga sola; si tenías
+  cambios sin guardar, avisa y ofrece **Recargar** o **Ignorar**.
+- Ctrl+Z / Ctrl+Y dentro del editor deshacen y rehacen el texto (no la escena).
+
 ---
 
 ## 17. Terminal integrada

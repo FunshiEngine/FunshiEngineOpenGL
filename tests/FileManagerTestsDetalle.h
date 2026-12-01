@@ -111,5 +111,6 @@ void seccion06(const fs::path& proy, FileManager& fm, FileSelection*& sel, const
 void seccion07(const fs::path& proy, FileManager& fm, const std::string& rutaNueva);
 void seccion08();
 void seccionCarpetaPadre();
+void seccionDocumentoTexto(const fs::path& base);
 
 #endif

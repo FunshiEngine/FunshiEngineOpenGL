@@ -1,0 +1,72 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#ifndef EDITORTEXTOINTERFACE_H
+#define EDITORTEXTOINTERFACE_H
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../GeneralUserInterface.h"
+#include "DocumentoTexto.h"
+
+class TextEditor;
+
+// Editor de texto y scripts del motor: una pestana por archivo, con resaltado
+// de sintaxis (ImGuiColorTextEdit, en External/), marca de cambios sin guardar,
+// Ctrl+S para guardar la pestana activa y aviso al cerrar con cambios. Si el
+// archivo cambia en disco se recarga solo (o se avisa si hay cambios sin
+// guardar). Se abre con doble clic en un archivo de texto del explorador.
+class EditorTextoInterface : public GeneralUserInterface {
+public:
+    EditorTextoInterface();
+    ~EditorTextoInterface() override;
+
+    // Abre el archivo (o enfoca su pestana si ya estaba abierto) y muestra la
+    // ventana.
+    void abrir(const std::string& ruta);
+    std::size_t cantidadAbiertos() const noexcept { return pestanas_.size(); }
+
+    void contentGUI() override;
+    void printGUI() override;
+
+private:
+    struct Pestana {
+        DocumentoTexto documento;
+        std::unique_ptr<TextEditor> editor;
+        bool sucio = false;
+        bool cambioEnDisco = false;
+    };
+
+    void guardar(Pestana& pestana);
+    void recargar(Pestana& pestana);
+    void cerrar(std::size_t indice);
+    void revisarDisco();
+    void dibujarMenu();
+    void dibujarModalCerrar();
+
+    std::vector<std::unique_ptr<Pestana>> pestanas_;
+    int activa_ = -1;
+    int enfocar_ = -1;
+    int pidiendoCerrar_ = -1;
+    std::string mensaje_;
+    double ultimaRevision_ = 0.0;
+};
+
+#endif

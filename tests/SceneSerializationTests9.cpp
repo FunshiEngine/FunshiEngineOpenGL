@@ -21,6 +21,8 @@
 #include "../FunshiEngineGL/src/GUI/WindowNames.h"
 #include "../FunshiEngineGL/src/Localizacion/Localizacion.h"
 #include <imgui_internal.h>
+#include <fstream>
+#include "../FunshiEngineGL/src/GUI/EditorTexto/EditorTextoInterface.h"
 
 // Fisica: el paso es fijo (1/60) con subpasos, asi un frame largo avanza su
 // tiempo completo; quitar un cuerpo no reinicia los contactos de los demas; y
@@ -200,10 +202,43 @@ void elTituloTraducidoNoCambiaLaVentana() {
     ImGui::DestroyContext();
 }
 
+// --- El editor de texto dibuja un frame sin pantalla ------------------------
+// La ventana usa ImGuiColorTextEdit (terceros): un frame headless con un
+// archivo abierto comprueba que funciona con el ImGui del motor (sin asserts)
+// y que abrir dos veces el mismo archivo no duplica la pestana.
+void elEditorDeTextoDibujaUnFrame() {
+    const std::filesystem::path archivo =
+        std::filesystem::temp_directory_path() / "funshi_editor_texto_prueba.cpp";
+    { std::ofstream(archivo, std::ios::binary) << "int main() {\n    return 0;\n}\n"; }
+
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    io.DisplaySize = ImVec2(1280.0f, 720.0f);
+    io.DeltaTime = 1.0f / 60.0f;
+    io.IniFilename = nullptr;
+
+    EditorTextoInterface editor;
+    editor.abrir(archivo.string());
+    editor.abrir(archivo.string());
+    CHECK(editor.cantidadAbiertos() == 1, "abrir dos veces el mismo archivo enfoca su pestana");
+    for (int frame = 0; frame < 2; ++frame) {
+        ImGui::NewFrame();
+        editor.printGUI();
+        ImGui::EndFrame();
+    }
+    CHECK(editor.cantidadAbiertos() == 1, "el editor de texto dibuja frames sin pantalla");
+
+    ImGui::DestroyContext();
+    std::error_code ec;
+    std::filesystem::remove(archivo, ec);
+}
+
 int main() {
     fisicaPasoFijoYContactosAlQuitar();
     dosComponentesIgualesTienenPanelPropio();
     elTituloTraducidoNoCambiaLaVentana();
+    elEditorDeTextoDibujaUnFrame();
     nombresPorDefecto();
     roundTripDeEscena();
     tagsCompatiblesConEscenasAnteriores();

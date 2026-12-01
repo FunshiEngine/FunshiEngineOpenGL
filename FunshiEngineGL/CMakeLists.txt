@@ -95,6 +95,10 @@ list(REMOVE_ITEM SOURCES ${SRC_DIR}/WebUI/BackendCef.cpp)
 # del motor sea dueno de la libreria de terceros.
 list(APPEND SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/External/stb_image/stb_image_impl.cpp)
+# ImGuiColorTextEdit (vendoriado en External/, MIT): el editor de texto y
+# scripts del editor (GUI/EditorTexto). Codigo de terceros sin cambios.
+list(APPEND SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/External/ImGuiColorTextEdit/TextEditor.cpp)
 # Textos en varios idiomas (Localizacion): puro, sin GUI. Lo usan la
 # configuracion (migra el idioma guardado) y los menus, asi que viaja con el
 # nucleo de proyecto y llega a todo target que enlace project/diagnostics core.
