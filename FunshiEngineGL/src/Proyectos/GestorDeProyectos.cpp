@@ -28,6 +28,7 @@
 #include "../GUI/MenusGUI/TextosImportar.h"
 #include "../Configuracion/Proyecto/ImportarProyecto.h"
 #include "../Localizacion/Localizacion.h"
+#include "../Diagnosticos/RegistroDiagnosticos.h"
 
 using Localizacion::Texto;
 
@@ -45,6 +46,8 @@ void GestorDeProyectos::prepararProyectoAlArrancar() {
     if (proyectoActual_.empty())
         return;
     EditorConfig::asegurarEstructuraProyecto(proyectoActual_);
+    // Cada proyecto tiene su propio log de la consola de estado.
+    RegistroDiagnosticos::global().usarProyecto(proyectoActual_);
     // Recargar la configuracion del proyecto resuelto: al arrancar con
     // --proyecto la config general solo trae los datos globales, y sin esta
     // recarga el editor arrancaria con la dimension, estados de ventanas y
@@ -208,6 +211,8 @@ void GestorDeProyectos::eliminarProyectoDesdeMenu() {
         if (EditorConfig::eliminarProyecto(aEliminar)) {
             if (eraActivo) {
                 proyectoActual_.clear();
+                // Sin proyecto: vuelve el log global.
+                RegistroDiagnosticos::global().usarProyecto("");
                 config_.datos().nombreProyecto.clear();
                 config_.guardarGeneral();
                 menu_->setNombreProyecto("");
@@ -294,6 +299,8 @@ void GestorDeProyectos::guardarEstadoActivo() {
 void GestorDeProyectos::entrar(const std::string& destino) {
     // Cambiar al nuevo proyecto
     proyectoActual_ = destino;
+    // Cada proyecto tiene su propio log de la consola de estado.
+    RegistroDiagnosticos::global().usarProyecto(proyectoActual_);
     // Contexto de rutas de la serializacion: la raiz de assets del proyecto
     // entrante (src<nombre>). Debe fijarse ANTES de loadScene: las escenas
     // nuevas guardan rutas relativas a ella.
