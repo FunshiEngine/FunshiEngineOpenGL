@@ -18,6 +18,8 @@
 */
 #include "LienzoUI.h"
 
+#include <cmath>
+
 namespace {
 
 // Punto de la pantalla al que se ancla cada posicion y hacia que lado crece el
@@ -124,6 +126,39 @@ bool LienzoUI::establecerVisible(const std::string& id, bool visible) {
     const std::size_t indice = indiceDe(id);
     if (indice == kNoEncontrado) return false;
     widgets_[indice].visible = visible;
+    ++revision_;
+    return true;
+}
+
+bool LienzoUI::establecerTamano(const std::string& id, float ancho,
+                                 float alto) {
+    if (!std::isfinite(ancho) || !std::isfinite(alto)) return false;
+    const std::size_t indice = indiceDe(id);
+    if (indice == kNoEncontrado) return false;
+    widgets_[indice].tamano.x = ancho < 0.0f ? 0.0f : ancho;
+    widgets_[indice].tamano.y = alto < 0.0f ? 0.0f : alto;
+    ++revision_;
+    return true;
+}
+
+bool LienzoUI::establecerPosicion(const std::string& id, float x, float y) {
+    if (!std::isfinite(x) || !std::isfinite(y)) return false;
+    const std::size_t indice = indiceDe(id);
+    if (indice == kNoEncontrado) return false;
+    widgets_[indice].desplazamiento.x = x;
+    widgets_[indice].desplazamiento.y = y;
+    ++revision_;
+    return true;
+}
+
+bool LienzoUI::establecerColor(const std::string& id, float r, float g, float b,
+                                float a) {
+    if (!std::isfinite(r) || !std::isfinite(g) || !std::isfinite(b) ||
+        !std::isfinite(a))
+        return false;
+    const std::size_t indice = indiceDe(id);
+    if (indice == kNoEncontrado) return false;
+    widgets_[indice].color = ColorUI{r, g, b, a};
     ++revision_;
     return true;
 }

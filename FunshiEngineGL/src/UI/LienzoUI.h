@@ -70,6 +70,16 @@ public:
     // Muestra u oculta un widget. Devuelve false si no hay widget con ese
     // identificador.
     bool establecerVisible(const std::string& id, bool visible);
+    // Cambia el tamano en pixeles de un widget (valores no finitos se rechazan;
+    // negativos se acotan a 0). Devuelve false si no existe.
+    bool establecerTamano(const std::string& id, float ancho, float alto);
+    // Cambia el desplazamiento respecto al anclaje del widget. Devuelve false
+    // si no existe o si algun valor no es finito.
+    bool establecerPosicion(const std::string& id, float x, float y);
+    // Cambia el color RGBA del widget. Devuelve false si no existe o si algun
+    // componente no es finito.
+    bool establecerColor(const std::string& id, float r, float g, float b,
+                         float a);
     // Texto de un widget. Si no existe, devuelve una referencia vacia.
     std::string textoDe(const std::string& id) const;
     // Si el widget existe y esta visible.
