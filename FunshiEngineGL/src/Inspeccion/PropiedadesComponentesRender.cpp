@@ -294,6 +294,26 @@ void CatalogoPropiedades::registrarRender() {
             [](Tilemap* t) { return t->getRutaTileset(); },
             [](Tilemap* t, const std::string& v) { t->setRutaTileset(v); }),
     });
+
+    // --- AnimadorTransform -----------------------------------------------
+    registrar("AnimadorTransform", {
+        propiedadTexto<AnimadorTransform>(
+            "clipPath", "Ruta del clip de animacion (.anim.json)",
+            [](AnimadorTransform* a) { return a->rutaClip(); },
+            [](AnimadorTransform* a, const std::string& v) { a->setRutaClip(v); }),
+        propiedadFlotante<AnimadorTransform>(
+            "speed", "Velocidad de reproduccion",
+            [](AnimadorTransform* a) { return a->velocidad(); },
+            [](AnimadorTransform* a, float v) { a->setVelocidad(v); }),
+        propiedadBooleana<AnimadorTransform>(
+            "loop", "En bucle",
+            [](AnimadorTransform* a) { return a->bucle(); },
+            [](AnimadorTransform* a, bool v) { a->setBucle(v); }),
+        propiedadBooleana<AnimadorTransform>(
+            "playing", "Reproduciendo",
+            [](AnimadorTransform* a) { return a->reproduciendo(); },
+            [](AnimadorTransform* a, bool v) { a->setReproduciendo(v); }),
+    });
 }
 
 }  // namespace MotorInspeccion

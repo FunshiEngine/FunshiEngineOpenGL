@@ -56,6 +56,7 @@ struct EntradaAssets {
     std::vector<std::string> uiTexturas;
     std::string particulasPerfil;
     std::string particulasTextura;
+    std::string animacionClip;
 
     EntradaAssets() { texturas.fill(std::string()); }
 };

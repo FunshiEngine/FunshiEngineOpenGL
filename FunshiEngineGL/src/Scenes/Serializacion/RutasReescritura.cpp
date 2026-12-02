@@ -28,6 +28,7 @@
 #include "Configuracion/EditorConfig.h"
 #include "Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "Objetos/Componentes/Audio/AudioSource.h"
+#include "Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "Objetos/Componentes/Interfaz/UIComponent.h"
@@ -233,6 +234,11 @@ int paraSlotsDe(Component& componente, Operar&& operar) {
                               emisor->setTexturaParticula(p);
                           });
         return cambios;
+    }
+    if (auto* animador = dynamic_cast<AnimadorTransform*>(&componente)) {
+        return operar(animador->rutaClip(), [animador](const std::string& p) {
+            animador->setRutaClip(p);
+        });
     }
     return 0;
 }

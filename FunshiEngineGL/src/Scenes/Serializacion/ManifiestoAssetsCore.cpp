@@ -88,6 +88,8 @@ nlohmann::json entradaAJson(const EntradaAssets& entrada) {
         objeto["particulasPerfil"] = entrada.particulasPerfil;
     if (!entrada.particulasTextura.empty())
         objeto["particulasTextura"] = entrada.particulasTextura;
+    if (!entrada.animacionClip.empty())
+        objeto["animacionClip"] = entrada.animacionClip;
     return objeto;
 }
 
@@ -141,6 +143,9 @@ bool jsonAEntrada(const nlohmann::json& objeto, EntradaAssets& entrada) {
         objeto["particulasTextura"].is_string())
         entrada.particulasTextura =
             objeto["particulasTextura"].get<std::string>();
+    if (objeto.contains("animacionClip") &&
+        objeto["animacionClip"].is_string())
+        entrada.animacionClip = objeto["animacionClip"].get<std::string>();
     return true;
 }
 
@@ -212,6 +217,8 @@ void ManifiestoAssetsCore::relativizarEntrada(EntradaAssets& entrada) {
         EditorConfig::relativizarRuta(entrada.particulasPerfil);
     entrada.particulasTextura =
         EditorConfig::relativizarRuta(entrada.particulasTextura);
+    entrada.animacionClip =
+        EditorConfig::relativizarRuta(entrada.animacionClip);
 }
 
 void ManifiestoAssetsCore::absolutizarEntrada(EntradaAssets& entrada) {
@@ -229,6 +236,8 @@ void ManifiestoAssetsCore::absolutizarEntrada(EntradaAssets& entrada) {
         EditorConfig::absolutizarRuta(entrada.particulasPerfil);
     entrada.particulasTextura =
         EditorConfig::absolutizarRuta(entrada.particulasTextura);
+    entrada.animacionClip =
+        EditorConfig::absolutizarRuta(entrada.animacionClip);
 }
 
 std::string ManifiestoAssetsCore::resolverRuta(
@@ -251,5 +260,6 @@ bool ManifiestoAssetsCore::entradaVacia(const EntradaAssets& entrada) {
         if (!textura.empty()) return false;
     if (!entrada.particulasPerfil.empty()) return false;
     if (!entrada.particulasTextura.empty()) return false;
+    if (!entrada.animacionClip.empty()) return false;
     return true;
 }

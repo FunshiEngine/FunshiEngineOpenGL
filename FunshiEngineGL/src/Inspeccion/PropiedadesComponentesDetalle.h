@@ -34,6 +34,7 @@
 #include "../Objetos/Componentes/Colliders/MallaCollider.h"
 #include "../Objetos/Componentes/Colliders/TilemapCollider.h"
 #include "../Objetos/Componentes/Render/Color.h"
+#include "../Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "../Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "../Objetos/Componentes/Escena/Grid.h"
 #include "../Objetos/Componentes/Interfaz/InterfaceComponent.h"

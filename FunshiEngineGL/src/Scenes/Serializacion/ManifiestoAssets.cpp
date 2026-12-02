@@ -22,6 +22,7 @@
 #include <map>
 
 #include "ManifiestoAssetsCore.h"
+#include "Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "Objetos/Componentes/Interfaz/UIComponent.h"
@@ -75,6 +76,9 @@ EntradaAssets recogerDeObjeto(GameObject& objeto) {
                                dynamic_cast<EmisorParticulas*>(componente)) {
                     entrada.particulasPerfil = emisor->rutaPerfil();
                     entrada.particulasTextura = emisor->texturaParticula();
+                } else if (auto* animador =
+                               dynamic_cast<AnimadorTransform*>(componente)) {
+                    entrada.animacionClip = animador->rutaClip();
                 }
             }
             pos = (pos == componentes->last()) ? nullptr : componentes->next(pos);
@@ -197,6 +201,13 @@ int aplicarEnObjeto(GameObject& objeto, const EntradaAssets& entrada) {
                         entrada.particulasTextura, emisor->texturaParticula(),
                         [emisor](const std::string& p) {
                             emisor->setTexturaParticula(p);
+                        });
+                } else if (auto* animador =
+                               dynamic_cast<AnimadorTransform*>(componente)) {
+                    cambios += aplicarCampo(
+                        entrada.animacionClip, animador->rutaClip(),
+                        [animador](const std::string& p) {
+                            animador->setRutaClip(p);
                         });
                 }
             }
