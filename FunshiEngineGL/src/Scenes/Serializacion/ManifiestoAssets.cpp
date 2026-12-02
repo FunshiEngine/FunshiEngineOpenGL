@@ -22,12 +22,14 @@
 #include <map>
 
 #include "ManifiestoAssetsCore.h"
+#include "Objetos/Componentes/Efectos/EmisorParticulas.h"
+#include "Objetos/Componentes/Interfaz/InterfaceComponent.h"
+#include "Objetos/Componentes/Interfaz/UIComponent.h"
 #include "Objetos/Componentes/Render/Material.h"
 #include "Objetos/Componentes/Render/Model.h"
 #include "Objetos/Componentes/Scripting/Script.h"
 #include "Objetos/Componentes/Render/Skybox.h"
 #include "Objetos/GameObject.h"
-#include "Objetos/Componentes/Render/Model.h"
 
 namespace {
 
@@ -63,6 +65,16 @@ EntradaAssets recogerDeObjeto(GameObject& objeto) {
                     entrada.caraMenosY = skybox->getCaraMenosY();
                     entrada.caraMasZ = skybox->getCaraMasZ();
                     entrada.caraMenosZ = skybox->getCaraMenosZ();
+                } else if (auto* interfaz =
+                               dynamic_cast<InterfaceComponent*>(componente)) {
+                    entrada.interfazHtml = interfaz->getRutaHtml();
+                } else if (auto* ui = dynamic_cast<UIComponent*>(componente)) {
+                    for (const WidgetUI& w : ui->lienzo().widgets())
+                        entrada.uiTexturas.push_back(w.rutaTextura);
+                } else if (auto* emisor =
+                               dynamic_cast<EmisorParticulas*>(componente)) {
+                    entrada.particulasPerfil = emisor->rutaPerfil();
+                    entrada.particulasTextura = emisor->texturaParticula();
                 }
             }
             pos = (pos == componentes->last()) ? nullptr : componentes->next(pos);
@@ -156,6 +168,36 @@ int aplicarEnObjeto(GameObject& objeto, const EntradaAssets& entrada) {
                                             [skybox](const std::string& p) { skybox->setCaraMasZ(p); });
                     cambios += aplicarCampo(entrada.caraMenosZ, skybox->getCaraMenosZ(),
                                             [skybox](const std::string& p) { skybox->setCaraMenosZ(p); });
+                } else if (auto* interfaz =
+                               dynamic_cast<InterfaceComponent*>(componente)) {
+                    cambios += aplicarCampo(
+                        entrada.interfazHtml, interfaz->getRutaHtml(),
+                        [interfaz](const std::string& p) {
+                            interfaz->setRutaHtml(p);
+                        });
+                } else if (auto* ui = dynamic_cast<UIComponent*>(componente)) {
+                    auto& widgets = ui->lienzo().widgets();
+                    const std::size_t limite =
+                        std::min(widgets.size(), entrada.uiTexturas.size());
+                    for (std::size_t i = 0; i < limite; ++i) {
+                        cambios += aplicarCampo(
+                            entrada.uiTexturas[i], widgets[i].rutaTextura,
+                            [&widgets, i](const std::string& p) {
+                                widgets[i].rutaTextura = p;
+                            });
+                    }
+                } else if (auto* emisor =
+                               dynamic_cast<EmisorParticulas*>(componente)) {
+                    cambios += aplicarCampo(
+                        entrada.particulasPerfil, emisor->rutaPerfil(),
+                        [emisor](const std::string& p) {
+                            emisor->setRutaPerfil(p);
+                        });
+                    cambios += aplicarCampo(
+                        entrada.particulasTextura, emisor->texturaParticula(),
+                        [emisor](const std::string& p) {
+                            emisor->setTexturaParticula(p);
+                        });
                 }
             }
             pos = (pos == componentes->last()) ? nullptr : componentes->next(pos);

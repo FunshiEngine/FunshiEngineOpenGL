@@ -51,6 +51,11 @@ struct EntradaAssets {
     std::string caraMenosY;
     std::string caraMasZ;
     std::string caraMenosZ;
+    // Interfaz HTML, texturas de UI nativa y perfil/textura de particulas.
+    std::string interfazHtml;
+    std::vector<std::string> uiTexturas;
+    std::string particulasPerfil;
+    std::string particulasTextura;
 
     EntradaAssets() { texturas.fill(std::string()); }
 };

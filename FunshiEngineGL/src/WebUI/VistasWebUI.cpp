@@ -24,6 +24,7 @@
 #include <string>
 #include <utility>
 
+#include "../Configuracion/EditorConfig.h"
 #include "../Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "EstadoInterfaces.h"
 #include "WebUIRuntime.h"
@@ -75,20 +76,23 @@ void VistasWebUI::sincronizar(
         int alto = 0;
         medidasDe(interfaz, anchoContenedor, altoContenedor, ancho, alto);
 
+        const std::string rutaResuelta =
+            EditorConfig::absolutizarRuta(interfaz->getRutaHtml());
+
         auto it = vistas_.find(interfaz);
         if (it == vistas_.end()) {
             std::string error;
             VistaWebUI vista =
-                WebUIRuntime::cargar(interfaz->getRutaHtml(), ancho, alto, error);
+                WebUIRuntime::cargar(rutaResuelta, ancho, alto, error);
             sellar(vista);
             it = vistas_.emplace(interfaz, std::move(vista)).first;
         } else {
             VistaWebUI& vista = it->second;
-            if (vista.ruta != interfaz->getRutaHtml()) {
+            if (vista.ruta != rutaResuelta) {
                 // Cambio de .html del componente: se rehace la vista.
                 WebUIRuntime::descargar(vista);
                 std::string error;
-                vista = WebUIRuntime::cargar(interfaz->getRutaHtml(), ancho, alto,
+                vista = WebUIRuntime::cargar(rutaResuelta, ancho, alto,
                                              error);
                 sellar(vista);
             } else if (vista.ancho != ancho || vista.alto != alto) {
@@ -103,7 +107,7 @@ void VistasWebUI::sincronizar(
                     *actual != *vista.mtimeHtml) {
                     WebUIRuntime::descargar(vista);
                     std::string error;
-                    vista = WebUIRuntime::cargar(interfaz->getRutaHtml(), ancho,
+                    vista = WebUIRuntime::cargar(rutaResuelta, ancho,
                                                  alto, error);
                     sellar(vista);
                 }

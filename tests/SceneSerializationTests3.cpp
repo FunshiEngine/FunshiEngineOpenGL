@@ -319,5 +319,45 @@ void reescrituraDeReferencias() {
               raiz + PATH_SEP + "Sonidos/disparo.wav",
           "el archivo de audio queda bajo el nombre nuevo");
 
+    // 6. InterfaceComponent, UIComponent y EmisorParticulas tambien se reescriben.
+    {
+        auto extra = std::make_unique<SimpleObject>();
+        auto iface = std::make_unique<InterfaceComponent>();
+        iface->setRutaHtml(raiz + PATH_SEP + "UI" + PATH_SEP + "hud.html");
+        InterfaceComponent* refIface = iface.get();
+        extra->addComponent(std::move(iface));
+
+        auto ui = std::make_unique<UIComponent>();
+        WidgetUI img;
+        img.id = "icono";
+        img.tipo = TipoWidgetUI::Imagen;
+        img.rutaTextura = raiz + PATH_SEP + "UI" + PATH_SEP + "corazon.png";
+        ui->lienzo().agregar(img);
+        UIComponent* refUi = ui.get();
+        extra->addComponent(std::move(ui));
+
+        auto emisor = std::make_unique<EmisorParticulas>();
+        emisor->setRutaPerfil(raiz + PATH_SEP + "UI" + PATH_SEP + "humo.json");
+        emisor->setTexturaParticula(raiz + PATH_SEP + "UI" + PATH_SEP + "gota.png");
+        EmisorParticulas* refEmisor = emisor.get();
+        extra->addComponent(std::move(emisor));
+
+        ListaDE<GameObject*> listaExtra;
+        listaExtra.addLast(extra.get());
+        const int cambiosExtra = RutasReescritura::reescribirEnEscena(
+            &listaExtra, raiz + PATH_SEP + "UI", raiz + PATH_SEP + "Interfaz");
+        CHECK(cambiosExtra == 4,
+              "RutasReescritura actualiza InterfaceComponent, UIComponent y EmisorParticulas");
+        CHECK(refIface->getRutaHtml() == raiz + PATH_SEP + "Interfaz/hud.html",
+              "InterfaceComponent queda bajo el prefijo nuevo");
+        CHECK(refUi->lienzo().widgets()[0].rutaTextura ==
+                  raiz + PATH_SEP + "Interfaz/corazon.png",
+              "UIComponent actualiza rutaTextura de sus widgets");
+        CHECK(refEmisor->rutaPerfil() == raiz + PATH_SEP + "Interfaz/humo.json" &&
+                  refEmisor->texturaParticula() ==
+                      raiz + PATH_SEP + "Interfaz/gota.png",
+              "EmisorParticulas actualiza rutaPerfil y texturaParticula");
+    }
+
     EditorConfig::limpiarRaizAssets();
 }

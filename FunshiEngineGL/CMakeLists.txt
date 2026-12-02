@@ -1146,11 +1146,13 @@ add_test(NAME idiomas-tests COMMAND idiomas-tests)
 # dependencias externas: por eso vive en el bloque del motor y no en el de las
 # pruebas headless.
 add_executable(interface-component-tests
+    ${SRC_DIR}/Configuracion/ConfigPersistence.cpp
+    ${SRC_DIR}/Configuracion/EditorConfig.cpp
     ${SRC_DIR}/Objetos/Componentes/Interfaz/InterfaceComponent.cpp
     ${FUNSHI_TESTS_CI_DIR}/InterfaceComponentTests.cpp
 )
 target_link_libraries(interface-component-tests PRIVATE
-    funshi_diagnostics_core funshi_glm)
+    funshi_project_core funshi_diagnostics_core funshi_glm)
 target_include_directories(interface-component-tests PRIVATE
     ${SRC_DIR}
     ${CMAKE_SOURCE_DIR}/External
@@ -1188,6 +1190,8 @@ add_test(NAME ui-component-tests COMMAND ui-component-tests)
 # vistas) corren enteros con el backend nulo, sin CEF ni GL. Compilan sueltos
 # (sin funshi_engine) y necesitan glm, como las anteriores.
 add_executable(webui-runtime-tests
+    ${SRC_DIR}/Configuracion/ConfigPersistence.cpp
+    ${SRC_DIR}/Configuracion/EditorConfig.cpp
     ${SRC_DIR}/WebUI/WebUIRuntime.cpp
     ${SRC_DIR}/WebUI/VistasWebUI.cpp
     ${SRC_DIR}/WebUI/EstadoInterfaces.cpp
@@ -1195,7 +1199,7 @@ add_executable(webui-runtime-tests
     ${FUNSHI_TESTS_CI_DIR}/WebUIRuntimeTests.cpp
 )
 target_link_libraries(webui-runtime-tests PRIVATE
-    funshi_diagnostics_core funshi_glm)
+    funshi_project_core funshi_diagnostics_core funshi_glm)
 target_include_directories(webui-runtime-tests PRIVATE
     ${SRC_DIR}
     ${CMAKE_SOURCE_DIR}/External
