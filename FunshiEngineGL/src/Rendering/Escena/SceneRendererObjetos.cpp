@@ -217,7 +217,9 @@ void SceneRenderer::dibujarSprites(const FrameContext& ctx, const float view[16]
         draw.rutaTextura = ruta.empty() ? nullptr : ruta.c_str();
         draw.tint = e.sprite->getTint();
         draw.tamano = e.sprite->getTamano();
-        draw.uvRect = e.sprite->getUvRect();
+        const float* uv = e.sprite->getUvRect();
+        const float uvVolteado[4] = {uv[2], uv[1], uv[0], uv[3]};
+        draw.uvRect = e.sprite->getFlipX() ? uvVolteado : uv;
         spriteRenderer_.dibujar(draw);
     }
 }

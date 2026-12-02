@@ -110,6 +110,29 @@ std::size_t EmisorParticulas::emitir(SistemaParticulas& sistema,
     return emitidas;
 }
 
+std::size_t EmisorParticulas::emitirRafaga(SistemaParticulas& sistema,
+                                           const float origen[3],
+                                           int cantidad) {
+    if (!origen || cantidad <= 0) return 0;
+    constexpr int kMaxRafaga = 1000;
+    const int n = std::min(cantidad, kMaxRafaga);
+
+    ParametrosEmisor efectivos = parametros_;
+    if (perfil_) {
+        efectivos.vidaMinima = perfil_->vidaMinima;
+        efectivos.vidaMaxima = perfil_->vidaMaxima;
+        efectivos.velocidadMinima = perfil_->velocidadMinima;
+        efectivos.velocidadMaxima = perfil_->velocidadMaxima;
+        for (int i = 0; i < 3; ++i) efectivos.gravedad[i] = perfil_->aceleracion[i];
+        efectivos.rozamiento = perfil_->rozamiento;
+    }
+
+    for (int i = 0; i < n; ++i) {
+        sistema.emitir(efectivos, origen, perfil_, texturaParticula_);
+    }
+    return static_cast<std::size_t>(n);
+}
+
 void EmisorParticulas::serializeComponent(std::ofstream* file) {
     file->write(kEmisorMagicV1, sizeof(kEmisorMagicV1));
     const std::int32_t cantidad = parametros_.cantidadPorSegundo;

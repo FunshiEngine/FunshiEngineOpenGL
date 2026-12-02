@@ -53,6 +53,11 @@ public:
     const float* getUvRect() const { return uvRect_; }
     void setUvRect(float u0, float v0, float u1, float v1);
 
+    // Espejado horizontal en tiempo de ejecucion (compatible con Animador2D,
+    // que actualiza uvRect cada frame).
+    bool getFlipX() const noexcept { return flipX_; }
+    void setFlipX(bool flip) noexcept { flipX_ = flip; }
+
 protected:
     void serializeComponent(std::ofstream* file) override;
     void deserializeComponent(std::ifstream* file) override;
@@ -63,6 +68,7 @@ private:
     float tint_[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     float tamano_[2] = {1.0f, 1.0f};
     float uvRect_[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    bool flipX_ = false;
 };
 
 #endif
