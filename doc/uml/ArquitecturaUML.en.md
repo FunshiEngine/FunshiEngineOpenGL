@@ -1,14 +1,15 @@
 # Architecture UML - FunshiEngineOpenGL
 
-UML architecture documentation of the FunshiEngineGL 3D graphics engine.
-Generated from source code in `FunshiEngineGL/src/`.
+[Español](ArquitecturaUML.md) · **English** · [Português](ArquitecturaUML.pt.md) · [Русский](ArquitecturaUML.ru.md) · [Deutsch](ArquitecturaUML.de.md) · [日本語](ArquitecturaUML.ja.md)
+
+Architecture documentation of the FunshiEngineGL 3D graphics engine in UML format.
 
 Conventions:
-- **Language**: English
+- **Language**: the diagrams keep the identifiers of the code (the repository's main language is Spanish)
 - **Format**: Mermaid (diagrams directly in Markdown)
 - **Relationships**: `..|>` implementation, `--` association, `*` composition, `-->` dependency
 
-> Note: names with special characters (`::`, `~`, `<`, `>`, `*`) are quoted for Mermaid parser compatibility.
+> Note: names with special characters (`::`, `~`, `<`, `>`, `*`) are quoted for Mermaid.
 
 ## 1. Layer and General Architecture Diagram
 
@@ -22,13 +23,13 @@ graph TD
         kx_process_events[kx_process_events]
     end
 
-    subgraph ESTADOS [GUI State Orchestrator]
+    subgraph ESTADOS [GUI state orchestrator]
         direction TB
         OSM[ApplicationStateMachine]
         OEG[OrquestadorEstadoGUI]
     end
 
-    subgraph FACHADAS [C++ Subsystem Facades]
+    subgraph FACHADAS [C++ subsystem facades]
         direction TB
         GE[GameScene]
         GS[SceneRegistry]
@@ -42,7 +43,7 @@ graph TD
         GC[GestorComandos]
     end
 
-    subgraph DRIVERS [Drivers / Backends - Strategy Pattern]
+    subgraph DRIVERS [Drivers / Backends - Strategy pattern]
         direction TB
         OGL3[OpenGL3Backend]
         MAB[MiniAudioBackend]
@@ -52,7 +53,7 @@ graph TD
         BJ[BackendJava]
     end
 
-    subgraph NUCLEO [Core: Structures, Entities, Exceptions]
+    subgraph NUCLEO [Core: structures, entities, exceptions]
         direction TB
         GO[GameObject]
         CP[Component]
@@ -224,7 +225,7 @@ sequenceDiagram
     participant OEG as OrquestadorEstadoGUI
     participant GS as GameScene
     participant SR as SceneRenderer
-    participant BE as IRenderBackend (OpenGL3Backend)
+    participant BE as "IRenderBackend" (OpenGL3Backend)
     participant GE as GestorShaders
     participant AM as AssetManager
 
@@ -233,16 +234,16 @@ sequenceDiagram
     OSM-->>OEG: ApplicationState
     OEG-->>main: bool
 
-    alt Menu Open
+    alt Menu open
         main->>GM: draw menu
     else Editor / Game
-        main->>GS: update(deltaTime)
+        main->>GS: actualizar(deltaTime)
         GS->>PE: stepSimulation(deltaTime)
-        GS->>SR: render(frameContext)
+        GS->>SR: renderizar(frameContext)
         SR->>BE: setViewport(x, y, w, h)
         SR->>BE: clearScreen(color)
         SR->>BE: setDepthFunc(Less)
-        SR->>GE: obtain("mesh")
+        SR->>GE: obtener("malla")
         GE-->>SR: ShaderProgram
         SR->>BE: useProgram(program)
         SR->>AM: getMesh(path)
@@ -253,13 +254,13 @@ sequenceDiagram
     end
 ```
 
-### 3.2 Command Undo/Redo Sequence
+### 3.2 Undo/Redo Command Sequence
 
 ```mermaid
 sequenceDiagram
     participant UI as GUI / Input
     participant GC as GestorComandos
-    participant C as IComando (concrete)
+    participant C as IComando (concreto)
     participant GS as GameScene / SceneRegistry
 
     UI->>GC: ejecutarComando(comando)
@@ -270,12 +271,12 @@ sequenceDiagram
     Note over UI,GC: Undo
     UI->>GC: deshacer()
     GC->>C: deshacer()
-    C->>GS: revert modification
+    C->>GS: revert change
 
     Note over UI,GC: Redo
     UI->>GC: rehacer()
     GC->>C: ejecutar()
-    C->>GS: reapply modification
+    C->>GS: reapply change
 ```
 
 ### 3.3 Script Load and Execution Sequence
@@ -310,21 +311,21 @@ graph TD
     subgraph Motor [FunshiEngineGL]
         direction TB
         API[Public C API]
-        Core[C++ Internal Layers]
+        Core[Internal C++ layers]
     end
 
-    subgraph Graphics [Graphics and Window]
+    subgraph Gráficos [Graphics and window]
         direction TB
         GL[OpenGL 3.3 core]
         GLFW[GLFW - window/input]
         ImGui[Dear ImGui - GUI]
         ImGuizmo[ImGuizmo - gizmos]
-        GLM[GLM - mathematics]
+        GLM[GLM - math]
         stb[stb_image - image loading]
         miniz[miniz - ZIP compression]
     end
 
-    subgraph Physics [Physics]
+    subgraph Física [Physics]
         Bullet[Bullet Physics]
     end
 
@@ -332,7 +333,7 @@ graph TD
         miniaudio[miniaudio]
     end
 
-    subgraph Models [Model Loading]
+    subgraph Modelos [Model loading]
         Assimp[Assimp - 3D import]
     end
 
@@ -348,15 +349,15 @@ graph TD
         JVM[JVM / libjvm - optional FUNSHI_JAVA]
     end
 
-    Motor -->|uses| Graphics
-    Motor -->|uses| Physics
+    Motor -->|uses| Gráficos
+    Motor -->|uses| Física
     Motor -->|uses| Audio
-    Motor -->|uses| Models
+    Motor -->|uses| Modelos
     Motor -->|uses| JSON
     Motor -.->|optional| Web
     Motor -.->|optional| Scripting
 
-    API -->|on| Core
+    API -->|on top of| Core
     Core -->|driver| GL
     Core -->|window| GLFW
     Core -->|GUI| ImGui
@@ -367,22 +368,22 @@ graph TD
     Core -->|physics| Bullet
     Core -->|audio| miniaudio
     Core -->|models| Assimp
-    Core -->|JSON config| nlohmann
+    Core -->|config JSON| nlohmann
 ```
 
 ## 5. Design Patterns Identified
 
-| Pattern | Classes Involved | File |
-|---------|-----------------|------|
+| Pattern | Classes involved | File |
+|--------|---------------------|---------|
 | **Strategy** | `IRenderBackend` → `OpenGL3Backend`, `IAudioBackend` → `MiniAudioBackend`/`NullAudioBackend`, `IPhysicsBackend` → `BulletPhysicsAdapter`, `IMeshLoader` → `AssimpMeshLoader` | `src/Rendering/Backend/`, `src/Audio/`, `src/Fisicas/`, `src/Assets/` |
 | **Facade** | `PhysicsEngine`, `AudioEngine`, `GameScene`, `GUIManager` | `src/Fisicas/`, `src/Audio/`, `src/Scenes/`, `src/GUIManager/` |
 | **Command** | `IComando` → 10 concrete commands, `GestorComandos` | `src/Comandos/` |
 | **Observer / EventBus** | `EventBus`, `EditorEventBus`, `SceneEvent` | `src/Events/` |
 | **State** | `ApplicationStateMachine`, `OrquestadorEstadoGUI` | `src/States/` |
-| **Flyweight** | `AssetManager` (shared mesh cache) | `src/Assets/` |
+| **Flyweight** | `AssetManager` (cache of shared meshes) | `src/Assets/` |
 | **Factory** | `GameObjectFactory`, `ComponentFactory`, `CatalogoComponentes` | `src/Objetos/` |
-| **Singleton / Global Access** | `activeBackend()` (IRenderBackend) | `src/Rendering/Backend/IRenderBackend.h` |
-| **Pimpl** | `AudioEngine::Impl`, `OpenGL3Backend` (private GPU structs) | `src/Audio/AudioEngine.h`, `src/Rendering/Backend/OpenGL3Backend.h` |
+| **Singleton / Global access** | `activeBackend()` (IRenderBackend) | `src/Rendering/Backend/IRenderBackend.h` |
+| **Pimpl** | `AudioEngine::Impl`, `OpenGL3Backend` (private GPU structures) | `src/Audio/AudioEngine.h`, `src/Rendering/Backend/OpenGL3Backend.h` |
 | **Template Method** | `Component::serializeComponent/deserializeComponent` | `src/Objetos/Componentes/Component.h` |
 | **Iterator** | `ListaDE<T>`, `Position<T>`, `ArbolEnlazado<T>` | `src/Estructuras/` |
 
@@ -401,13 +402,12 @@ graph TD
     I --> J{state?}
     J -->|MainMenu| K[draw MenuGUI]
     J -->|Editing/Debugging/Playing| L[draw DockSpaceGUI + panels]
-    L --> M["GameScene::update(deltaTime)"]
-    M --> N["GameScene::render()"]
-    N --> O["Ventana::swapBuffers()"]
+    L --> M["GameScene::actualizar(deltaTime)"]
+    M --> N["GameScene::renderizar()"]
+    N --> O["Ventana::intercambiarBuffers()"]
     O --> I
 ```
 
 ---
 
-File generated: `doc/uml/ArquitecturaUML.en.md` (English)
-Complies with skill `doc.md`: Mermaid diagrams in `doc/`, `.es.md` / `.eng.md` format, real code architecture.
+Generated file: `doc/uml/ArquitecturaUML.en.md` (English)
