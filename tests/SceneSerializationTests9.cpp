@@ -234,7 +234,30 @@ void elEditorDeTextoDibujaUnFrame() {
     std::filesystem::remove(archivo, ec);
 }
 
+void deleteObjectBorraDescendientes() {
+    SceneRegistry registro;
+    GameObject* raiz = registro.getRoot();
+    GameObject* padre = registro.createObject(std::make_unique<SimpleObject>(), raiz);
+    GameObject* hijo = registro.createObject(std::make_unique<SimpleObject>(), padre);
+    GameObject* nieto = registro.createObject(std::make_unique<SimpleObject>(), hijo);
+    const int idPadre = padre->getId();
+    const int idHijo = hijo->getId();
+    const int idNieto = nieto->getId();
+
+    CHECK(registro.deleteObject(padre),
+          "SceneRegistry::deleteObject borra un nodo con descendientes");
+    CHECK(registro.getObjectByID(idPadre) == nullptr &&
+              registro.getObjectByID(idHijo) == nullptr &&
+              registro.getObjectByID(idNieto) == nullptr,
+          "deleteObject elimina padre, hijo y nieto del registro");
+    CHECK(registro.getGameObjects()->isEmpty(),
+          "la vista lineal de objetos queda vacia tras borrar el subarbol");
+    CHECK(registro.getRoot() == raiz,
+          "la raiz permanece intacta tras borrar el subarbol");
+}
+
 int main() {
+    deleteObjectBorraDescendientes();
     fisicaPasoFijoYContactosAlQuitar();
     dosComponentesIgualesTienenPanelPropio();
     elTituloTraducidoNoCambiaLaVentana();

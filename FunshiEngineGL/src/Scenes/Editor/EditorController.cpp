@@ -83,23 +83,9 @@ bool EditorController::deleteGameObject(GameObject* object) {
         clearScene();
         return true;
     }
-    if (physics && object) {
-        if (RigidBody* body = object->getComponent<RigidBody>())
-            physics->removeRigidBody(body);
-    }
-    if (events)
-        events->publish({SceneEventType::ObjectDeleted, object, nullptr});
-    // La seleccion no debe apuntar a un objeto que se va a liberar.
-    if (selected == object) {
-        selected = nullptr;
-        if (events)
-            events->publish({SceneEventType::ObjectSelected, nullptr, nullptr});
-    }
-    // Un objeto borrado puede ser el owner de un gizmo en curso: desarmarlo
-    // evita punteros colgantes en el gizmo del collider.
-    if (gizmoTarget.owner == object) clearGizmoTarget();
-    const bool deleted = scene->deleteObject(object);
-    return deleted;
+    // extraerSubarbol desregistra los RigidBody de todo el subarbol, limpia
+    // seleccion/gizmo si apuntaban adentro y elimina padre e hijos en postorden.
+    return !extraerSubarbol(object).empty();
 }
 
 bool EditorController::deleteObjectByID(int id) {
