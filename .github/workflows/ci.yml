@@ -36,6 +36,11 @@ jobs:
         # validador lo comprueba sin necesidad de GPU.
         run: python3 .github/scripts/validar-glsl.py
 
+      - name: Validar la documentacion en varios idiomas
+        # Cada documento X.md tiene X.en/pt/ru/de/ja.md con la barra de
+        # idiomas y los mismos titulos y bloques de codigo que el original.
+        run: python3 .github/scripts/validar-docs-idiomas.py
+
       - name: Configurar
         run: cmake -B build -S FunshiEngineGL -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_ASAN=OFF -DFUNSHI_JAVA=ON
 
