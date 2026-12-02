@@ -27,7 +27,7 @@ void GameScene::emitirParticulas(float deltaTime) {
         GameObject* objeto = posicion->getElement();
         posicion = (posicion != objetos->last()) ? objetos->next(posicion)
                                                   : nullptr;
-        if (!objeto) continue;
+        if (!objeto || !objeto->estaActivoEnJerarquia()) continue;
         EmisorParticulas* emisor = objeto->getComponent<EmisorParticulas>();
         if (!emisor) continue;
         // La transformacion global se calcula en un buffer del objeto: la
@@ -105,9 +105,11 @@ void GameScene::update(float value) {
         if (!gameObjects->isEmpty()) {
             Position<GameObject*>* pos = gameObjects->first();
             while (pos && pos->getElement()) {
-                if (RigidBody* body =
-                        pos->getElement()->getComponent<RigidBody>())
+                GameObject* objeto = pos->getElement();
+                if (RigidBody* body = objeto->getComponent<RigidBody>()) {
+                    body->setDuenoActivo(objeto->estaActivoEnJerarquia());
                     body->syncGameObjectToPhysics();
+                }
                 pos = (pos != gameObjects->last()) ? gameObjects->next(pos)
                                                    : nullptr;
             }
@@ -157,13 +159,27 @@ void GameScene::update(float value) {
     // pausa (F6): con simulacionPausada congelada se congela el motor pero la
     // GUI/editor sigue, para reanudar desde el mismo frame.
     if (phisics && start && !gizmoInUse() && !simulacionPausada) {
+        auto* objetosFisica = getGameObjectsScene();
+        if (objetosFisica && !objetosFisica->isEmpty()) {
+            Position<GameObject*>* pos = objetosFisica->first();
+            while (pos && pos->getElement()) {
+                GameObject* objeto = pos->getElement();
+                if (RigidBody* body = objeto->getComponent<RigidBody>())
+                    body->setDuenoActivo(objeto->estaActivoEnJerarquia());
+                pos = (pos != objetosFisica->last())
+                          ? objetosFisica->next(pos)
+                          : nullptr;
+            }
+        }
         phisics->stepSimulation(value);
         const auto notificar = [](Collider* propio, Collider* otro,
                                   TipoContacto tipo) {
             if (!propio || !otro) return;
             GameObject* owner = propio->getOwner();
-            ListaDE<Component*>* componentes =
-                owner ? owner->getComponents() : nullptr;
+            if (!owner || !owner->estaActivoEnJerarquia()) return;
+            GameObject* otroOwner = otro->getOwner();
+            if (otroOwner && !otroOwner->estaActivoEnJerarquia()) return;
+            ListaDE<Component*>* componentes = owner->getComponents();
             if (!componentes || componentes->isEmpty()) return;
             Position<Component*>* componente = componentes->first();
             while (componente) {

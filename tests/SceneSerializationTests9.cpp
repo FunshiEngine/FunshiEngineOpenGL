@@ -256,8 +256,73 @@ void deleteObjectBorraDescendientes() {
           "la raiz permanece intacta tras borrar el subarbol");
 }
 
+void estadoActivoHeredadoYUpdate() {
+    class ContadorUpdate : public Component {
+    public:
+        int llamadas = 0;
+        void onUpdate(GameObject&, float) override { ++llamadas; }
+        void serializeComponent(std::ofstream*) override {}
+        void deserializeComponent(std::ifstream*) override {}
+    };
+
+    SceneRegistry registro;
+    GameObject* raiz = registro.getRoot();
+    GameObject* padre = registro.createObject(std::make_unique<SimpleObject>(), raiz);
+    GameObject* hijo = registro.createObject(std::make_unique<SimpleObject>(), padre);
+
+    auto contador = std::make_unique<ContadorUpdate>();
+    ContadorUpdate* ptrContador = contador.get();
+    hijo->addComponent(std::move(contador));
+
+    CHECK(padre->estaActivoEnJerarquia() && hijo->estaActivoEnJerarquia(),
+          "los objetos nuevos arrancan activos en la jerarquia");
+
+    hijo->update(1.0f / 60.0f);
+    CHECK(ptrContador->llamadas == 1,
+          "un objeto activo ejecuta onUpdate en sus componentes");
+
+    hijo->setState(false);
+    CHECK(!hijo->estaActivoEnJerarquia(),
+          "un objeto con state=false queda inactivo");
+    hijo->update(1.0f / 60.0f);
+    CHECK(ptrContador->llamadas == 1,
+          "un objeto inactivo omite update");
+
+    hijo->setState(true);
+    padre->setState(false);
+    CHECK(hijo->getState() && !hijo->estaActivoEnJerarquia(),
+          "desactivar al padre desactiva al hijo sin alterar su flag propio");
+    hijo->update(1.0f / 60.0f);
+    CHECK(ptrContador->llamadas == 1,
+          "un hijo de padre inactivo omite update");
+
+    padre->setState(true);
+    CHECK(hijo->estaActivoEnJerarquia(),
+          "reactivar al padre devuelve el estado activo al hijo");
+    hijo->update(1.0f / 60.0f);
+    CHECK(ptrContador->llamadas == 2,
+          "tras reactivar al padre, el hijo vuelve a ejecutar update");
+
+    auto col = std::make_unique<EsfereCollider>(
+        0.5f, hijo->getComponent<Transform>(), hijo);
+    Collider* colPtr = col.get();
+    hijo->addComponent(std::move(col));
+    auto rb = std::make_unique<RigidBody>(colPtr, 1.0f);
+    RigidBody* rbPtr = rb.get();
+    hijo->addComponent(std::move(rb));
+    CHECK(rbPtr->estaActivo() && rbPtr->estaSimulacionActiva(),
+          "RigidBody arranca con simulacion activa");
+    rbPtr->setDuenoActivo(false);
+    CHECK(rbPtr->estaActivo() && !rbPtr->estaSimulacionActiva(),
+          "desactivar al dueno suspende el RigidBody sin cambiar su flag propio");
+    rbPtr->setDuenoActivo(true);
+    CHECK(rbPtr->estaSimulacionActiva(),
+          "reactivar al dueno restaura la simulacion del RigidBody");
+}
+
 int main() {
     deleteObjectBorraDescendientes();
+    estadoActivoHeredadoYUpdate();
     fisicaPasoFijoYContactosAlQuitar();
     dosComponentesIgualesTienenPanelPropio();
     elTituloTraducidoNoCambiaLaVentana();

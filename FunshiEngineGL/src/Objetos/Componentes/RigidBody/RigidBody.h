@@ -41,6 +41,10 @@ private:
     float pos[3];
     float rot[4]; // quaternion x,y,z,w
     bool activo = true;
+    // Estado efectivo del GameObject dueno en la jerarquia (runtime, no se
+    // serializa). Permite suspender el cuerpo fisico cuando el objeto o un
+    // ancestro se desactiva sin sobrescribir el flag propio del componente.
+    bool duenoActivo = true;
     bool enSuelo = false;
     // Respuesta a la gravedad por cuerpo: si no usa, el mundo no lo acelera;
     // si usa, se acelera con la gravedad del mundo por este factor (1 = igual
@@ -92,6 +96,8 @@ public:
     void syncGameObjectToPhysics(bool restablecerVelocidades = true);
     bool estaActivo() const { return activo; }
     void setActivo(bool activo);
+    void setDuenoActivo(bool activo);
+    bool estaSimulacionActiva() const { return activo && duenoActivo; }
     bool fijarVelocidadHorizontal(float x, float z);
     bool saltar(float velocidad);
     void actualizarEstadoSuelo(bool apoyado) { enSuelo = apoyado; }

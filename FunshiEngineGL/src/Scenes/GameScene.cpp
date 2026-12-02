@@ -135,10 +135,12 @@ void GameScene::sincronizarAudioPlay(bool entrarEnPlay) {
     Position<GameObject*>* pos = gameObjects->first();
     while (pos && pos->getElement()) {
         GameObject* objeto = pos->getElement();
+        const bool activoEnJerarquia = objeto->estaActivoEnJerarquia();
         if (AudioSource* source = objeto->getComponent<AudioSource>()) {
             source->setMotor(audioEngine.get());
             if (entrarEnPlay) {
-                if (source->isReproduccionAutomatica() && !source->isReproduciendo())
+                if (activoEnJerarquia && source->isReproduccionAutomatica() &&
+                    !source->isReproduciendo())
                     source->reproducir();
             } else {
                 source->detener();
@@ -149,7 +151,8 @@ void GameScene::sincronizarAudioPlay(bool entrarEnPlay) {
         if (Musica* musica = objeto->getComponent<Musica>()) {
             musica->setMotor(audioEngine.get());
             if (entrarEnPlay) {
-                if (musica->isReproduccionAutomatica()) musica->reproducir();
+                if (activoEnJerarquia && musica->isReproduccionAutomatica())
+                    musica->reproducir();
             } else {
                 musica->detener();
             }

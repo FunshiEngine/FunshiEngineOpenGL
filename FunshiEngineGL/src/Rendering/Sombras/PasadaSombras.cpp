@@ -157,7 +157,9 @@ void PasadaSombras::dibujarGeometria(const Entrada& entrada,
     Position<GameObject*>* pos = entrada.objetos->first();
     while (pos && pos->getElement()) {
         GameObject* objeto = pos->getElement();
-        Model* modelo = objeto->getComponent<Model>();
+        Model* modelo = objeto->estaActivoEnJerarquia()
+                            ? objeto->getComponent<Model>()
+                            : nullptr;
         Transform* transform = modelo ? objeto->getGlobalTransform() : nullptr;
         const Mesh* malla = modelo ? modelo->getMesh() : nullptr;
         if (malla && !malla->isEmpty() && transform) {

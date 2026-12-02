@@ -111,6 +111,8 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
                                         GameObject* camaraOjo,
                                         const float view[16],
                                         const float projection[16]) {
+    if (!object || !object->estaActivoEnJerarquia()) return;
+
     object->setTam(10);
     object->setColor(object->auxColor);
 
@@ -179,7 +181,9 @@ void SceneRenderer::dibujarSprites(const FrameContext& ctx, const float view[16]
     Position<GameObject*>* pos = gameObjects->first();
     while (pos && pos->getElement()) {
         GameObject* object = pos->getElement();
-        SpriteRenderer* sprite = object->getComponent<SpriteRenderer>();
+        SpriteRenderer* sprite = object->estaActivoEnJerarquia()
+                                     ? object->getComponent<SpriteRenderer>()
+                                     : nullptr;
         if (sprite) {
             Transform* transform = object->getGlobalTransform();
             if (transform) {
@@ -237,7 +241,9 @@ void SceneRenderer::dibujarTilemaps(const FrameContext& ctx,
     Position<GameObject*>* pos = gameObjects->first();
     while (pos && pos->getElement()) {
         GameObject* object = pos->getElement();
-        Tilemap* tilemap = object->getComponent<Tilemap>();
+        Tilemap* tilemap = object->estaActivoEnJerarquia()
+                               ? object->getComponent<Tilemap>()
+                               : nullptr;
         if (tilemap && !tilemap->mallaHorneada().isEmpty()) {
             Transform* transform = object->getGlobalTransform();
             if (transform) {

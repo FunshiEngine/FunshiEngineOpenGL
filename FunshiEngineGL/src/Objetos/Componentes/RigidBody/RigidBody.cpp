@@ -90,7 +90,8 @@ void RigidBody::createRigidBody() {
     rigidBody = std::make_unique<btRigidBody>(rbInfo);
     // El backend de fisica resuelve el RigidBody de cada contacto por aca.
     rigidBody->setUserPointer(this);
-    if (!activo) rigidBody->forceActivationState(DISABLE_SIMULATION);
+    if (!estaSimulacionActiva())
+        rigidBody->forceActivationState(DISABLE_SIMULATION);
     aplicarPropiedades();
 }
 
@@ -127,7 +128,7 @@ void RigidBody::detachCollider() {
 }
 
 void RigidBody::syncPhysicsToGameObject() {
-    if (!activo || !rigidBody || !collider) return;
+    if (!estaSimulacionActiva() || !rigidBody || !collider) return;
 
     Transform* dadTransform = collider->getDadTransform();
     Transform* colliderTransform = collider->getTransform();
@@ -234,7 +235,7 @@ void RigidBody::syncGameObjectToPhysics(bool restablecerVelocidades) {
         rigidBody->setLinearVelocity(btVector3(0, 0, 0));
         rigidBody->setAngularVelocity(btVector3(0, 0, 0));
     }
-    if (activo)
+    if (estaSimulacionActiva())
         rigidBody->activate();
     else
         rigidBody->forceActivationState(DISABLE_SIMULATION);
@@ -242,7 +243,8 @@ void RigidBody::syncGameObjectToPhysics(bool restablecerVelocidades) {
 
 bool RigidBody::fijarVelocidadHorizontal(float x, float z) {
     if (!rigidBody) return false;
-    if (!activo || !std::isfinite(x) || !std::isfinite(z)) return true;
+    if (!estaSimulacionActiva() || !std::isfinite(x) || !std::isfinite(z))
+        return true;
     const btVector3 velocidad = rigidBody->getLinearVelocity();
     rigidBody->setLinearVelocity(btVector3(x, velocidad.y(), z));
     rigidBody->activate();
@@ -250,7 +252,8 @@ bool RigidBody::fijarVelocidadHorizontal(float x, float z) {
 }
 
 bool RigidBody::saltar(float velocidad) {
-    if (!rigidBody || !activo || !enSuelo || !std::isfinite(velocidad))
+    if (!rigidBody || !estaSimulacionActiva() || !enSuelo ||
+        !std::isfinite(velocidad))
         return false;
     btVector3 actual = rigidBody->getLinearVelocity();
     actual.setY(velocidad);
@@ -264,7 +267,21 @@ void RigidBody::setActivo(bool nuevoEstado) {
     if (activo == nuevoEstado) return;
     activo = nuevoEstado;
     if (!rigidBody) return;
-    if (activo) {
+    if (estaSimulacionActiva()) {
+        rigidBody->forceActivationState(ACTIVE_TAG);
+        syncGameObjectToPhysics();
+    } else {
+        rigidBody->forceActivationState(DISABLE_SIMULATION);
+        rigidBody->setLinearVelocity(btVector3(0, 0, 0));
+        rigidBody->setAngularVelocity(btVector3(0, 0, 0));
+    }
+}
+
+void RigidBody::setDuenoActivo(bool nuevoEstado) {
+    if (duenoActivo == nuevoEstado) return;
+    duenoActivo = nuevoEstado;
+    if (!rigidBody) return;
+    if (estaSimulacionActiva()) {
         rigidBody->forceActivationState(ACTIVE_TAG);
         syncGameObjectToPhysics();
     } else {
