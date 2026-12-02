@@ -328,8 +328,8 @@ void estadoActivoHeredadoYUpdate() {
 }
 
 void apiScriptsV14() {
-    CHECK(MotorScript::versionRuntimeScript == 16,
-          "versionRuntimeScript se incremento a 16");
+    CHECK(MotorScript::versionRuntimeScript == 17,
+          "versionRuntimeScript se incremento a 17");
 
     SceneRegistry registro;
     GameObject* raiz = registro.getRoot();
@@ -470,7 +470,49 @@ void apiScriptsV14() {
     MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
 }
 
+void transformHijoEscalaCeroYFiltroSprite() {
+    SceneRegistry registro;
+    GameObject* raiz = registro.getRoot();
+    GameObject* padre = registro.createObject(std::make_unique<SimpleObject>(), raiz);
+    GameObject* hijo = registro.createObject(std::make_unique<SimpleObject>(), padre);
+    padre->getComponent<Transform>()->setTranslatef(2.0f, -1.5f, 0.0f);
+    hijo->getComponent<Transform>()->setTranslatef(1.0f, 0.5f, 0.2f);
+    hijo->getComponent<Transform>()->setScalef(0.0f, 0.0f, 1.0f);
+
+    Transform* global = hijo->getGlobalTransform();
+    CHECK(global != nullptr, "getGlobalTransform devuelve un Transform con escala cero");
+    CHECK(std::fabs(global->getTranslatef()[0] - 3.0f) < 1e-4f &&
+              std::fabs(global->getTranslatef()[1] - (-1.0f)) < 1e-4f &&
+              std::fabs(global->getTranslatef()[2] - 0.2f) < 1e-4f,
+          "un hijo con escala cero conserva su traslacion global real");
+    CHECK(global->getScalef()[0] == 0.0f && global->getScalef()[1] == 0.0f &&
+              std::fabs(global->getScalef()[2] - 1.0f) < 1e-4f,
+          "un hijo con escala cero refleja escala (0, 0, 1) sin quedar congelado en (1, 1, 1)");
+
+    // Round-trip de filtroCercano en SpriteRenderer (formato FSp2).
+    TempPruebas::CarpetaPrueba dir("funshi_sprite_filtro");
+    const std::string archivo = (dir.ruta() / "sprite_v2.bin").string();
+    {
+        SpriteRenderer sp;
+        sp.setRutaTextura("Texturas/pixel.png");
+        sp.setTamano(0.5f, 0.5f);
+        sp.setFiltroCercano(true);
+        std::ofstream out(archivo, std::ios::binary);
+        sp.saveComponent(&out);
+    }
+    {
+        SpriteRenderer leido;
+        std::ifstream in(archivo, std::ios::binary);
+        leido.loadComponent(&in);
+        CHECK(leido.getFiltroCercano(),
+              "SpriteRenderer persiste filtroCercano=true en formato FSp2");
+        CHECK(std::fabs(leido.getTamano()[0] - 0.5f) < 1e-4f,
+              "SpriteRenderer conserva tamano junto a filtroCercano");
+    }
+}
+
 int main() {
+    transformHijoEscalaCeroYFiltroSprite();
     deleteObjectBorraDescendientes();
     estadoActivoHeredadoYUpdate();
     apiScriptsV14();

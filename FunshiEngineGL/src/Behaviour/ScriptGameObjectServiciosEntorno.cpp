@@ -31,6 +31,16 @@ int serviciosReproducirSonido(const char* ruta, float volumen, bool bucle) {
     return handle;
 }
 
+int serviciosReproducirSonidoEn(const char* ruta, float x, float y, float z,
+                                float volumen, bool bucle) {
+    if (!g_audio || !ruta) return -1;
+    const std::string archivo = EditorConfig::absolutizarRuta(ruta);
+    const float pos[3] = {x, y, z};
+    const int handle = g_audio->reproducir(archivo, volumen, bucle, pos);
+    g_sonidosScript.registrar(handle);
+    return handle;
+}
+
 void serviciosDetenerSonido(int handle) {
     if (g_audio) g_audio->detener(handle);
     g_sonidosScript.retirar(handle);

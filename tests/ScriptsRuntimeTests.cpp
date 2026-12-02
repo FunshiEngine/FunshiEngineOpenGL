@@ -106,7 +106,10 @@ const ApiScriptGameObject* tablaApi() {
         /* .esqueletoFijarVelocidad = */ [](void*, float) { return false; },
         /* .esqueletoPausar = */ [](void*) { return false; },
         /* .esqueletoReanudar = */ [](void*) { return false; },
-        /* .version = */ 8,
+        /* --- v9 (runtime v17) --- */
+        /* .camaraFijarFov = */ [](void*, float) { return false; },
+        /* .camaraObtenerFov = */ [](const void*) { return 0.0f; },
+        /* .version = */ 9,
     };
     return &tabla;
 }

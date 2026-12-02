@@ -188,7 +188,10 @@ const ApiScriptGameObject* tablaApi() {
         [](void*, float vel) { return vel >= 0.0f; },
         [](void*) { return true; },
         [](void*) { return true; },
-        8,
+        // --- v9 (runtime v17) ---
+        [](void*, float) { return true; },
+        [](const void*) { return 60.0f; },
+        9,
     };
     return &tabla;
 }
@@ -302,7 +305,10 @@ const ScriptServices* tablaServicios() {
         [](void* cam) {
             return cam == reinterpret_cast<void*>(static_cast<intptr_t>(0x1234));
         },  // fijarCamaraActiva
-        11,  // version
+        // --- v12 (runtime v17) ---
+        [](const char*, float, float, float, float, bool) { return 1; },  // reproducirSonidoEn
+        [](void*, float, float, float) { return true; },  // agregarColliderCaja
+        12,  // version
     };
     return &servicios;
 }

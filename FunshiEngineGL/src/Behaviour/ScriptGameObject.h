@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 16;
+constexpr int versionRuntimeScript = 17;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -129,6 +129,10 @@ struct ApiScriptGameObject {
     bool (*esqueletoFijarVelocidad)(void* objeto, float velocidad);
     bool (*esqueletoPausar)(void* objeto);
     bool (*esqueletoReanudar)(void* objeto);
+
+    // --- v9 (runtime v17): control de CameraComponent (zoom/FOV) ---
+    bool (*camaraFijarFov)(void* objeto, float fovGrados);
+    float (*camaraObtenerFov)(const void* objeto);
 
     // Version de la tabla (siempre al final).
     int version;
@@ -332,6 +336,13 @@ struct ScriptServices {
                                                    float x, float y);
     // Cambia la camara activa de la escena al objeto con CameraComponent dado.
     bool (*fijarCamaraActiva)(void* objetoCamara);
+
+    // --- v12 (runtime v17): audio espacial 3D y collider de caja no-uniforme ---
+    // Reproduce un sonido posicionado en (x, y, z) del mundo 3D.
+    int (*reproducirSonidoEn)(const char* ruta, float x, float y, float z,
+                              float volumen, bool bucle);
+    // Agrega un CubeCollider con semiejes no-uniformes (hx, hy, hz).
+    bool (*agregarColliderCaja)(void* objeto, float hx, float hy, float hz);
 
     // Version de la tabla (siempre al final).
     int version;

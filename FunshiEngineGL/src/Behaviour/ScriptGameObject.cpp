@@ -389,6 +389,24 @@ bool esqueletoReanudarObjeto(void* objeto) {
     return true;
 }
 
+bool camaraFijarFovObjeto(void* objeto, float fovGrados) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !std::isfinite(fovGrados)) return false;
+    CameraComponent* cam = o->getComponent<CameraComponent>();
+    if (!cam) return false;
+    if (fovGrados < 5.0f) fovGrados = 5.0f;
+    if (fovGrados > 140.0f) fovGrados = 140.0f;
+    cam->setFov(fovGrados);
+    return true;
+}
+
+float camaraObtenerFovObjeto(const void* objeto) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o) return 45.0f;
+    CameraComponent* cam = const_cast<GameObject*>(o)->getComponent<CameraComponent>();
+    return cam ? cam->getFov() : 45.0f;
+}
+
 }  // namespace
 
 const ApiScriptGameObject* tablaApi() {
@@ -459,7 +477,10 @@ const ApiScriptGameObject* tablaApi() {
         /* .esqueletoFijarVelocidad = */ esqueletoFijarVelocidadObjeto,
         /* .esqueletoPausar = */ esqueletoPausarObjeto,
         /* .esqueletoReanudar = */ esqueletoReanudarObjeto,
-        /* .version        = */ 8,
+        /* --- v9 (runtime v17) --- */
+        /* .camaraFijarFov = */ camaraFijarFovObjeto,
+        /* .camaraObtenerFov = */ camaraObtenerFovObjeto,
+        /* .version        = */ 9,
     };
     return &tabla;
 }

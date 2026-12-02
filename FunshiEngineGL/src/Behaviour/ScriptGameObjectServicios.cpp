@@ -103,7 +103,10 @@ const ScriptServices* tablaServicios() {
         /* .interfazNativaEstablecerPosicionWidget = */
         serviciosInterfazNativaEstablecerPosicionWidget,
         /* .fijarCamaraActiva = */ serviciosFijarCamaraActiva,
-        /* .version           = */ 11,
+        /* --- v12 (runtime v17) --- */
+        /* .reproducirSonidoEn = */ serviciosReproducirSonidoEn,
+        /* .agregarColliderCaja = */ serviciosAgregarColliderCaja,
+        /* .version           = */ 12,
     };
     return &tabla;
 }

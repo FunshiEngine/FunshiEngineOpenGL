@@ -34,6 +34,7 @@
 #include "../Objetos/ClonadorObjetos.h"
 #include "../Objetos/NombreUnico.h"
 #include "../Objetos/Componentes/Escena/Transform.h"
+#include "../Objetos/Componentes/Escena/CameraComponent.h"
 #include "../Objetos/Componentes/RigidBody/RigidBody.h"
 #include "../Objetos/Componentes/Colliders/Collider.h"
 #include "../Objetos/Componentes/Colliders/CubeCollider.h"
@@ -97,6 +98,8 @@ using namespace ScriptGameObjectDetalle;
 namespace MotorScript {
 
 int serviciosReproducirSonido(const char* ruta, float volumen, bool bucle);
+int serviciosReproducirSonidoEn(const char* ruta, float x, float y, float z,
+                                float volumen, bool bucle);
 void serviciosDetenerSonido(int handle);
 bool serviciosReproducirMusica(const char* ruta, float volumen, float fundido);
 void serviciosDetenerMusica(float fundido);
@@ -116,6 +119,7 @@ bool serviciosDestruirObjeto(void* objeto);
 void* serviciosClonarObjeto(const void* original, void* padre);
 bool serviciosAgregarColliderEsfera(void* objeto, float radio);
 bool serviciosAgregarColliderCubo(void* objeto, float radio);
+bool serviciosAgregarColliderCaja(void* objeto, float hx, float hy, float hz);
 bool serviciosAgregarRigidBody(void* objeto, float masa);
 void* serviciosObjetoDeCollider(const void* collider);
 bool serviciosRaycast(float ox, float oy, float oz, float dx, float dy, float dz, float alcance, float* distancia, float* px, float* py, float* pz, float* nx, float* ny, float* nz, void** collider);
