@@ -118,10 +118,10 @@ bool SpriteRenderer::dibujar(const SpriteDraw& sprite) {
     if (!sprite.model || !sprite.view || !sprite.projection) return false;
     if (!inicializar()) return false;
 
+    shader_->use();
+
     const bool conTextura = sprite.rutaTextura && sprite.rutaTextura[0] != '\0' &&
                             enlazarTextura(sprite.rutaTextura);
-
-    shader_->use();
 
     glm::mat4 model = glm::make_mat4(sprite.model);
     if (sprite.tamano) {
@@ -129,11 +129,7 @@ bool SpriteRenderer::dibujar(const SpriteDraw& sprite) {
         // columnas X e Y de la matriz mundo (la escala del Transform ya viene
         // incluida en ella).
         model[0] *= sprite.tamano[0];
-        model[1] *= sprite.tamano[0];
-        model[2] *= sprite.tamano[0];
-        model[4] *= sprite.tamano[1];
-        model[5] *= sprite.tamano[1];
-        model[6] *= sprite.tamano[1];
+        model[1] *= sprite.tamano[1];
     }
 
     shader_->setMat4("uModel", model);
