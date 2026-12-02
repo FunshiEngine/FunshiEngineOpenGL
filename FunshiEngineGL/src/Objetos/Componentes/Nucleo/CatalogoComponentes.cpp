@@ -22,6 +22,7 @@
 #include "../Audio/AudioSource.h"
 #include "../Escena/CameraComponent.h"
 #include "../Render/Color.h"
+#include "../Efectos/AnimadorEsqueletico.h"
 #include "../Efectos/AnimadorTransform.h"
 #include "../Efectos/EmisorParticulas.h"
 #include "../Colliders/CubeCollider.h"
@@ -59,6 +60,7 @@
 #include "../../../GUI/ObjetosGUI/Colliders/SettingsColliderTilemap.h"
 #include "../../../GUI/ObjetosGUI/Grid/SettingsGrid.h"
 #include "../../../GUI/ObjetosGUI/Interface/SettingsInterface.h"
+#include "../../../GUI/ObjetosGUI/Particulas/SettingsAnimadorEsqueletico.h"
 #include "../../../GUI/ObjetosGUI/Particulas/SettingsAnimadorTransform.h"
 #include "../../../GUI/ObjetosGUI/Particulas/SettingsEmisorParticulas.h"
 #include "../../../GUI/ObjetosGUI/Light/SettingsLight.h"
@@ -396,6 +398,17 @@ CatalogoComponentes::CatalogoComponentes() {
         [](Component*, GameObject* o, const ContextoPanel&) {
             return std::unique_ptr<SettingsComponent>(
                 new SettingsAnimadorTransform(o));
+        });
+    // Animador esqueletico (skinning GPU + clips importados con Assimp).
+    add("AnimadorEsqueletico", Texto::CompAnimadorEsqueletico,
+        DimensionesComponente::TresD, "",
+        kIconoAnimacion,
+        [](GameObject&) {
+            return std::unique_ptr<Component>(new AnimadorEsqueletico());
+        },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(
+                new SettingsAnimadorEsqueletico(o));
         });
     add("InterfaceComponent", Texto::CompInterfazHtml,
         DimensionesComponente::Ambas, "",

@@ -314,6 +314,32 @@ void CatalogoPropiedades::registrarRender() {
             [](AnimadorTransform* a) { return a->reproduciendo(); },
             [](AnimadorTransform* a, bool v) { a->setReproduciendo(v); }),
     });
+
+    // --- AnimadorEsqueletico ---------------------------------------------
+    registrar("AnimadorEsqueletico", {
+        propiedadTexto<AnimadorEsqueletico>(
+            "clip", "Nombre del clip esqueletico activo",
+            [](AnimadorEsqueletico* a) { return a->clipActivo(); },
+            [](AnimadorEsqueletico* a, const std::string& v) {
+                a->setClipActivo(v);
+            }),
+        propiedadFlotante<AnimadorEsqueletico>(
+            "speed", "Velocidad de reproduccion",
+            [](AnimadorEsqueletico* a) { return a->velocidad(); },
+            [](AnimadorEsqueletico* a, float v) { a->setVelocidad(v); }),
+        propiedadFlotante<AnimadorEsqueletico>(
+            "blendDuration", "Duracion de blending al cambiar clip (s)",
+            [](AnimadorEsqueletico* a) { return a->duracionBlend(); },
+            [](AnimadorEsqueletico* a, float v) { a->setDuracionBlend(v); }),
+        propiedadBooleana<AnimadorEsqueletico>(
+            "loop", "En bucle",
+            [](AnimadorEsqueletico* a) { return a->bucle(); },
+            [](AnimadorEsqueletico* a, bool v) { a->setBucle(v); }),
+        propiedadBooleana<AnimadorEsqueletico>(
+            "playing", "Reproduciendo",
+            [](AnimadorEsqueletico* a) { return a->reproduciendo(); },
+            [](AnimadorEsqueletico* a, bool v) { a->setReproduciendo(v); }),
+    });
 }
 
 }  // namespace MotorInspeccion
