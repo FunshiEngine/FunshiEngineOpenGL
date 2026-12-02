@@ -141,6 +141,26 @@ int main() {
               "reset notifica Reiniciar para reaplicar el resto del motor");
     }
 
+    // 5a. Escala de la interfaz: 0 es automatica; fuera de [0.5, 4] se ignora;
+    //     el reset la devuelve a automatica.
+    {
+        MenuModel m;
+        int avisos = 0;
+        m.setOnCampoCambio([&](MenuModel::Campo c) {
+            if (c == MenuModel::Campo::EscalaInterfaz) ++avisos;
+        });
+        CHECK(m.getEscalaInterfaz() == 0.0f, "la escala arranca en automatica");
+        m.setEscalaInterfaz(1.5f);
+        CHECK(m.getEscalaInterfaz() == 1.5f && avisos == 1, "acepta 1.5 y notifica");
+        m.setEscalaInterfaz(0.3f);
+        CHECK(m.getEscalaInterfaz() == 1.5f && avisos == 1, "rechaza 0.3");
+        m.setEscalaInterfaz(0.0f);
+        CHECK(m.getEscalaInterfaz() == 0.0f && avisos == 2, "acepta volver a automatica");
+        m.setEscalaInterfaz(2.0f);
+        m.restablecerConfiguracion();
+        CHECK(m.getEscalaInterfaz() == 0.0f, "reset vuelve la escala a automatica");
+    }
+
     // 5b. Reaplicar el mismo perfil de apariencia no notifica: el arranque
     //     aplica la apariencia cargada y no debe contar como cambio del usuario.
     {

@@ -27,6 +27,7 @@
 #include "../../Herramientas/PathUtils.h"
 #include <imgui.h>
 #include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
 
 // Renombre por click derecho, COMPARTIDO por el grid (ShowFolder) y el arbol
 // (BrowseFile): un solo modal y un solo camino de disco, para que renombrar un
@@ -141,10 +142,10 @@ public:
             ImGuiInputTextFlags_AutoSelectAll |
                 ImGuiInputTextFlags_EnterReturnsTrue);
         const bool confirmar =
-            ImGui::Button(Localizacion::etiqueta(Localizacion::Texto::Renombrar).c_str(), ImVec2(120, 0)) || enter;
+            ImGui::Button(Localizacion::etiqueta(Localizacion::Texto::Renombrar).c_str(), Ui::px(120, 0)) || enter;
         ImGui::SameLine();
         const bool cancelar = ImGui::Button(
-                Localizacion::etiqueta(Localizacion::Texto::Cancelar).c_str(), ImVec2(120, 0)) ||
+                Localizacion::etiqueta(Localizacion::Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
                               ImGui::IsKeyPressed(ImGuiKey_Escape);
 
         if (confirmar) {

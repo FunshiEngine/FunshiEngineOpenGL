@@ -535,6 +535,8 @@ TEXTO(SinArchivosAbiertos,
 TEXTO(ArchivoGuardado, "Guardado: %s")
 TEXTO(NoSePudoGuardar, "No se pudo guardar: %s")
 TEXTO(NoSePudoAbrir, "No se pudo abrir: %s")
+TEXTO(EscalaDeLaInterfaz, "Escala de la interfaz")
+TEXTO(EscalaAutomatica, "Automática (la del monitor)")
 #endif
 
 #if TEXTOS_BLOQUE < 0 || TEXTOS_BLOQUE == 1
@@ -1041,4 +1043,6 @@ TEXTO(SinArchivosAbiertos, "No files open: double-click a text or script file in
 TEXTO(ArchivoGuardado, "Saved: %s")
 TEXTO(NoSePudoGuardar, "Could not save: %s")
 TEXTO(NoSePudoAbrir, "Could not open: %s")
+TEXTO(EscalaDeLaInterfaz, "Interface scale")
+TEXTO(EscalaAutomatica, "Automatic (monitor scale)")
 #endif

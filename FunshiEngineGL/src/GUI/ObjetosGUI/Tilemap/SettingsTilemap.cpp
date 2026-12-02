@@ -35,6 +35,7 @@
 #include "../../../Scenes/Editor/EditorController.h"
 #include "../../../Scenes/Editor/HerramientaTilemap.h"
 #include "../../../Localizacion/Localizacion.h"
+#include "../../Tema/Escala.h"
 
 using Localizacion::Texto;
 
@@ -136,7 +137,7 @@ void SettingsTilemap::dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herrami
         char etiqueta[96];
         std::snprintf(etiqueta, sizeof(etiqueta), "%s (%dx%d)", c->nombre.c_str(),
                       c->ancho, c->alto);
-        if (ImGui::Selectable(etiqueta, i == capaActiva_, 0, ImVec2(160.0f, 0.0f)))
+        if (ImGui::Selectable(etiqueta, i == capaActiva_, 0, Ui::px(160.0f, 0.0f)))
             capaActiva_ = i;
         ImGui::SameLine();
         bool visible = c->visible;
@@ -156,10 +157,10 @@ void SettingsTilemap::dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herrami
         ImGui::PopID();
     }
 
-    ImGui::SetNextItemWidth(80.0f);
+    ImGui::SetNextItemWidth(Ui::px(80.0f));
     ImGui::InputInt("##ancho", &anchoCapaNueva_);
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(80.0f);
+    ImGui::SetNextItemWidth(Ui::px(80.0f));
     ImGui::InputInt("##alto", &altoCapaNueva_);
     if (anchoCapaNueva_ < 1) anchoCapaNueva_ = 1;
     if (altoCapaNueva_ < 1) altoCapaNueva_ = 1;
@@ -237,7 +238,7 @@ void SettingsTilemap::dibujarPaleta(Tilemap* tilemap, HerramientaTilemap* herram
     const float disponible = ImGui::GetContentRegionAvail().x;
     const int porFila =
         std::max(1, static_cast<int>(disponible / (lado + ImGui::GetStyle().ItemSpacing.x + 8.0f)));
-    ImGui::BeginChild("paleta", ImVec2(0, 180), true);
+    ImGui::BeginChild("paleta", Ui::px(0, 180), true);
     // El id 0 es la celda vacia: la paleta arranca en 1.
     for (int id = 1; id < ts.tileCount; ++id) {
         ImGui::PushID(id);

@@ -35,6 +35,7 @@
 #include "../../Particulas/Perfil/LectorPerfil.h"
 #include "../WindowNames.h"
 #include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
 
 using Localizacion::Texto;
 
@@ -162,7 +163,7 @@ void AnimacionesParticulasInterface::dibujarCurvaTamanos() {
     // con InputInt y cada punto con su propio deslizador.
     int puntos = static_cast<int>(perfil_.tamanos.size());
     ImGui::Text("%s", Localizacion::tr(Texto::CurvaDeTamanoDelNacimiento));
-    ImGui::SetNextItemWidth(120.0f);
+    ImGui::SetNextItemWidth(Ui::px(120.0f));
     if (ImGui::InputInt(Localizacion::etiqueta(Texto::Puntos, "##tamanos").c_str(), &puntos)) {
         if (puntos < 0) puntos = 0;
         if (puntos > 64) puntos = 64;
@@ -181,7 +182,7 @@ void AnimacionesParticulasInterface::dibujarCurvaColores() {
     // Curva de colores RGBA, con la misma convencion que la de tamanos.
     int puntos = static_cast<int>(perfil_.colores.size());
     ImGui::Text("%s", Localizacion::tr(Texto::CurvaDeColorDelNacimiento));
-    ImGui::SetNextItemWidth(120.0f);
+    ImGui::SetNextItemWidth(Ui::px(120.0f));
     if (ImGui::InputInt(Localizacion::etiqueta(Texto::Puntos, "##colores").c_str(), &puntos)) {
         if (puntos < 0) puntos = 0;
         if (puntos > 64) puntos = 64;

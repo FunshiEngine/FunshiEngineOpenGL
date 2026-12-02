@@ -19,6 +19,7 @@
 #include "SettingsObjectInterfaceDetalle.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
+#include "../Tema/Escala.h"
 
 #include <cstdio>
 
@@ -44,11 +45,11 @@ void SettingsObjectInterface::contentGUI() {
     // jerarquia; el tag lo agrupa para los scripts (varios objetos comparten
     // tag). Antes solo se mostraba el tag y se confundia con el nombre.
     ImGui::TextUnformatted(Localizacion::tr(Texto::Nombre));
-    ImGui::SetNextItemWidth(180.0f);
+    ImGui::SetNextItemWidth(Ui::px(180.0f));
     ImGui::InputText("##NombreObjeto", object->inputName, sizeof(object->inputName));
 
     ImGui::TextUnformatted(Localizacion::tr(Texto::Tag));
-    ImGui::SetNextItemWidth(180.0f);
+    ImGui::SetNextItemWidth(Ui::px(180.0f));
     if (ImGui::InputText("##TagObject", tagBuffer_.data(),
                          tagBuffer_.size(),
                          ImGuiInputTextFlags_EnterReturnsTrue))

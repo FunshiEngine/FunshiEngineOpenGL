@@ -39,6 +39,7 @@ public:
         float sensibilidadCamara = 0.15f;
         float sensibilidadMovimientoCamara = 1.0f;
         float volumenMaestro = 1.0f; // volumen general de efectos (0.0 - 1.0)
+        float escalaInterfaz = 0.0f; // 0 = la del monitor; otro valor = factor elegido
         Apariencia apariencia;
         // Mods del motor activos (id -> habilitado). Los mods del proyecto
         // viven en ConfigPersistence::Proyecto, porque el ambito decide que

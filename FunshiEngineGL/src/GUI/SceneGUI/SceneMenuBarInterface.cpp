@@ -20,6 +20,7 @@
 #include "../WindowNames.h"
 #include "../../Herramientas/IconosGUI/IconosGUI.h"
 #include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
 
 using Localizacion::Texto;
 
@@ -195,7 +196,7 @@ void SceneMenuBarInterface::contentGUI() {
                                                : ImTextureID_Invalid;
         if (botonSimulacion("##pausa", Localizacion::tr(pausada ? Texto::Reanudar : Texto::Pausa),
                             iconoPausa,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_) {
             accionSimulacion_(AccionSimulacion::Pausa);
         }
@@ -203,14 +204,14 @@ void SceneMenuBarInterface::contentGUI() {
         if (botonSimulacion("##reset", Localizacion::tr(Texto::Reset),
                             iconosGUI_ ? iconosGUI_->getIconoReset()
                                        : ImTextureID_Invalid,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_)
             accionSimulacion_(AccionSimulacion::Reset);
         ImGui::SameLine();
         if (botonSimulacion("##terminar", Localizacion::tr(Texto::Terminar),
                             iconosGUI_ ? iconosGUI_->getIconoStop()
                                        : ImTextureID_Invalid,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_)
             accionSimulacion_(AccionSimulacion::Terminar);
         ImGui::SameLine();
@@ -222,7 +223,7 @@ void SceneMenuBarInterface::contentGUI() {
         if (botonSimulacion("##depuracion", Localizacion::tr(Texto::Depuracion),
                             iconosGUI_ ? iconosGUI_->getIconoDepuracion()
                                        : ImTextureID_Invalid,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_) {
             accionSimulacion_(AccionSimulacion::IniciarDepuracion);
         }
@@ -230,7 +231,7 @@ void SceneMenuBarInterface::contentGUI() {
         if (botonSimulacion("##juego", Localizacion::tr(Texto::Juego),
                             iconosGUI_ ? iconosGUI_->getIconoPlay()
                                        : ImTextureID_Invalid,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_) {
             accionSimulacion_(AccionSimulacion::IniciarJuego);
         }

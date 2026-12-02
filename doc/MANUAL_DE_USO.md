@@ -1063,6 +1063,13 @@ La vista **Opciones** del menú de inicio tiene tres pestañas:
   - *Restablecer apariencia* — vuelve el perfil completo a los valores de
     fabrica (tema oscuro, sin modo blanco y negro, acento azul, cielo gris
     oscuro).
+  - *Escala de la interfaz* — *Automatica* (por defecto) toma la escala que
+    informa el sistema para el monitor de la ventana; tambien se puede fijar de
+    75 % a 200 %. Agranda o achica a la vez letras, rellenos, botones y paneles,
+    asi la interfaz no queda aplastada en pantallas de alta densidad ni gigante
+    en las chicas. Se aplica al instante, sigue al monitor si se mueve la
+    ventana a otro y se recuerda al volver a abrir el editor. El reset general
+    la devuelve a *Automatica*.
 - **Controles:** idioma (Espanol / English; cambia los textos al instante y
   se recuerda al volver a abrir el editor), *Sensibilidad de camara*
   (mouse-look, 0.02 a 5.0) y *Sensibilidad de movimiento* (velocidad de
@@ -1083,6 +1090,11 @@ completamente opaco es siempre la misma fraccion del radio
 (40 de cada 150), asi que al agrandarlo el degradado se agranda con el, en vez
 de estirarse. El valor por defecto es 150 y *Restablecer apariencia* lo vuelve
 ahi.
+
+El editor usa la fuente **Noto Sans** (con Noto Sans JP para el japones), asi que
+los textos con tildes, cirilico o kana/kanji se ven sin cajas vacias. Si la
+carpeta `Fuentes/` falta en la instalacion, el editor arranca igual con la fuente
+interna de Dear ImGui.
 
 Los cambios se aplican **en vivo**, sin reiniciar: el acento alcanza **todos** los
 roles de la interfaz (botones, solapas del dock, campos de entrada, sliders,

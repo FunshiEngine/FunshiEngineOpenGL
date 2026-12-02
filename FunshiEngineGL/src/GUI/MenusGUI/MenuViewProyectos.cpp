@@ -18,6 +18,7 @@
 */
 #include "MenuViewDetalle.h"
 #include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
 
 using Localizacion::Texto;
 
@@ -44,7 +45,7 @@ bool tarjetaDimension(const MenuModel* model, const char* id,
     constexpr float kPad = 16.0f;
     const ImVec2 imgIni(p.x + kPad, p.y + kPad);
     const ImVec2 imgFin(imgIni.x + tam.x - 2.0f * kPad,
-                        imgIni.y + kImagenAlto);
+                        imgIni.y + Ui::px(kImagenAlto));
 
     // Lugar reservado para la imagen del tipo de proyecto. Por ahora se dibuja
     // la forma de ejemplo (cuadrado 2D / cubo 3D) en ese lugar; la imagen real
@@ -96,7 +97,7 @@ bool tarjetaDimension(const MenuModel* model, const char* id,
     const float tamFuente = ImGui::GetFontSize();
     const float textoX = p.x + kPad;
     const float textoAncho = tam.x - 2.0f * kPad;
-    float textoY = p.y + kPad + kImagenAlto + 12.0f;
+    float textoY = p.y + kPad + Ui::px(kImagenAlto) + 12.0f;
     dl->AddText(fuente, tamFuente, ImVec2(textoX, textoY), colorTexto,
                 titulo.c_str());
     textoY += ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemSpacing.y;
@@ -109,12 +110,12 @@ bool tarjetaDimension(const MenuModel* model, const char* id,
 
 void MenuView::renderizarConfigProyecto() {
     const ImVec2 win = ImGui::GetWindowSize();
-    const float altoContenido = win.y - 2.0f * kMargen - 20.0f;
+    const float altoContenido = win.y - 2.0f * Ui::px(kMargen) - 20.0f;
 
     // Barra izquierda fija: navegacion entre las secciones. El pie lleva el
     // boton "Volver" que regresa al menu principal.
-    ImGui::SetCursorPos(ImVec2(kMargen, kMargen));
-    ImGui::BeginChild("##barraSecciones", ImVec2(kBarraAncho, altoContenido),
+    ImGui::SetCursorPos(ImVec2(Ui::px(kMargen), Ui::px(kMargen)));
+    ImGui::BeginChild("##barraSecciones", ImVec2(Ui::px(kBarraAncho), altoContenido),
                       true);
     ImGui::TextUnformatted(model->traducir(Texto::ConfigProyecto));
     ImGui::Separator();
@@ -142,9 +143,9 @@ void MenuView::renderizarConfigProyecto() {
     ImGui::EndChild();
 
     // Panel derecho: la seccion activa de la barra.
-    const float panelX = kMargen + kBarraAncho + kMargen;
-    const float panelAncho = std::max(win.x - panelX - kMargen, 1.0f);
-    ImGui::SetCursorPos(ImVec2(panelX, kMargen));
+    const float panelX = Ui::px(kMargen) + Ui::px(kBarraAncho) + Ui::px(kMargen);
+    const float panelAncho = std::max(win.x - panelX - Ui::px(kMargen), 1.0f);
+    ImGui::SetCursorPos(ImVec2(panelX, Ui::px(kMargen)));
     ImGui::BeginChild("##panelSeccion", ImVec2(panelAncho, altoContenido), false,
                       ImGuiWindowFlags_AlwaysVerticalScrollbar);
     switch (activa) {
@@ -176,12 +177,12 @@ void MenuView::renderizarSeccionCrearProyecto() {
     const bool clic2D = tarjetaDimension(
         model, "2d", DimensionProyecto::DosD,
         actual == DimensionProyecto::DosD,
-        ImVec2(kTarjetaAncho, kTarjetaAlto));
-    ImGui::SameLine(0.0f, kEspacioTarjetas);
+        ImVec2(Ui::px(kTarjetaAncho), Ui::px(kTarjetaAlto)));
+    ImGui::SameLine(0.0f, Ui::px(kEspacioTarjetas));
     const bool clic3D = tarjetaDimension(
         model, "3d", DimensionProyecto::TresD,
         actual == DimensionProyecto::TresD,
-        ImVec2(kTarjetaAncho, kTarjetaAlto));
+        ImVec2(Ui::px(kTarjetaAncho), Ui::px(kTarjetaAlto)));
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -283,13 +284,13 @@ void MenuView::renderizarSeccionProyectos() {
         }
         const bool confirmado =
             ImGui::Button(etiqueta(model, Texto::Confirmar).c_str(),
-                          ImVec2(140, 0)) ||
+                          Ui::px(140, 0)) ||
             (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Enter));
         if (!esValido) {
             ImGui::EndDisabled();
         }
         ImGui::SameLine();
-        if (ImGui::Button(etiqueta(model, Texto::Volver).c_str(), ImVec2(140, 0))) {
+        if (ImGui::Button(etiqueta(model, Texto::Volver).c_str(), Ui::px(140, 0))) {
             proyectoRenombrando.clear();
             std::memset(nombreRenombrarBuffer, 0,
                         sizeof(nombreRenombrarBuffer));
@@ -325,10 +326,10 @@ void MenuView::renderizarSeccionProyectos() {
         // de disco el proximo frame al detectar el cambio (mismo mecanismo que
         // el renombre por click derecho).
         const bool borrarConfirmado =
-            ImGui::Button(etiqueta(model, Texto::Eliminar).c_str(), ImVec2(140, 0)) ||
+            ImGui::Button(etiqueta(model, Texto::Eliminar).c_str(), Ui::px(140, 0)) ||
             (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Enter));
         ImGui::SameLine();
-        if (ImGui::Button(etiqueta(model, Texto::Volver).c_str(), ImVec2(140, 0))) {
+        if (ImGui::Button(etiqueta(model, Texto::Volver).c_str(), Ui::px(140, 0))) {
             proyectoEliminando.clear();
             ImGui::CloseCurrentPopup();
         }
@@ -373,11 +374,11 @@ void MenuView::renderizarModalCrearProyecto() {
 
     if (!esValido) ImGui::BeginDisabled();
     const bool confirmado =
-        ImGui::Button(etiqueta(model, Texto::Crear).c_str(), ImVec2(140, 0)) ||
+        ImGui::Button(etiqueta(model, Texto::Crear).c_str(), Ui::px(140, 0)) ||
         (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Enter));
     if (!esValido) ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button(etiqueta(model, Texto::Cancelar).c_str(), ImVec2(140, 0))) {
+    if (ImGui::Button(etiqueta(model, Texto::Cancelar).c_str(), Ui::px(140, 0))) {
         nombreCrearBuffer[0] = '\0';
         ImGui::CloseCurrentPopup();
     }

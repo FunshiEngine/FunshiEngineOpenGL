@@ -54,6 +54,7 @@ public:
         // Volumen maestro de efectos de sonido (0.0 silenciado, 1.0 maxima).
         // Se aplica al bus de efectos por AudioEngine::setVolumenMaestro.
         float volumenMaestro = 1.0f;
+        float escalaInterfaz = 0.0f; // 0 = la del monitor
         // Seccion "editor": estado de interfaz (GameScene).
         bool ventanaCamarasAbierta = true;
         int gizmoOperacion = 7;

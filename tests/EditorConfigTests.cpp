@@ -38,6 +38,7 @@ void seccion01(const std::string& rutaGeneral, const std::string& proyNombreTest
         CHECK(cfg.datos().sensibilidadCamara == 0.15f, "default sensibilidad");
         CHECK(cfg.datos().sensibilidadMovimientoCamara == 1.0f,
               "default sensibilidad de movimiento");
+        CHECK(cfg.datos().escalaInterfaz == 0.0f, "default escala de interfaz automatica");
         CHECK(cfg.datos().ventanaCamarasAbierta == true, "default ventanaCamaras");
         CHECK(cfg.datos().gizmoOperacion == 7, "default gizmoOperacion");
         CHECK(cfg.datos().gizmoGlobal == false, "default gizmo LOCAL");
@@ -184,6 +185,7 @@ void seccion05(const std::string& rutaGeneral, const std::string& proyNombreTest
         cfg.datos().idioma = "en";
         cfg.datos().sensibilidadCamara = 2.5f;
         cfg.datos().sensibilidadMovimientoCamara = 1.8f;
+        cfg.datos().escalaInterfaz = 1.25f;
         cfg.datos().ventanaCamarasAbierta = false;
         cfg.datos().gizmoOperacion = 2;
         cfg.datos().gizmoGlobal = true;
@@ -218,6 +220,7 @@ void seccion05(const std::string& rutaGeneral, const std::string& proyNombreTest
         CHECK(cfg2.datos().sensibilidadCamara == 2.5f,    "roundtrip sensibilidad");
         CHECK(cfg2.datos().sensibilidadMovimientoCamara == 1.8f,
               "roundtrip sensibilidad de movimiento");
+        CHECK(cfg2.datos().escalaInterfaz == 1.25f, "roundtrip escala de interfaz");
         CHECK(cfg2.datos().ventanaCamarasAbierta == false,"roundtrip ventanaCamaras");
         CHECK(cfg2.datos().gizmoOperacion == 2,           "roundtrip gizmoOperacion");
         CHECK(cfg2.datos().gizmoGlobal == true,      "roundtrip gizmo GLOBAL");

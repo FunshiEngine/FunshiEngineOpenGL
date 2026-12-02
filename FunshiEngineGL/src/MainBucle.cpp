@@ -109,6 +109,9 @@ void ejecutarBucle(ContextoEditor& c) {
             if (imguiGl3Listo)
                 ImGui_ImplOpenGL3_NewFrame();
             ImGui_ImplGlfw_NewFrame();
+            // Escala nueva (otro monitor u Opciones): el estilo se rearma fuera
+            // del frame, antes de NewFrame.
+            if (EscalaInterfaz::tomarCambio()) TemaEditor::reaplicarEstilo();
             ImGui::NewFrame();
 
             // Carga diferida de imgui.ini: DESPUÉS de NewFrame para que g.Windows

@@ -17,6 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "TemaEditor.h"
+#include "EscalaInterfaz.h"
+#include "FuentesEditor.h"
 
 #include <cstdarg>
 
@@ -82,6 +84,11 @@ ImVec4 TemaEditor::acento(const Apariencia& ap) {
 
 void TemaEditor::aplicarEstilo(const Apariencia& ap) {
     perfilVigente() = ap;
+    // Estilo limpio: ScaleAllSizes multiplica los tamanos actuales, asi que
+    // partir del estilo de fabrica evita que la escala se acumule cada vez que
+    // cambia la apariencia o la escala.
+    ImGui::GetStyle() = ImGuiStyle();
+    ImGui::GetStyle().FontSizeBase = FuentesEditor::kTamanoBase;
     // Base clara u oscura de fabrica; luego se pisan los roles de acento.
     if (ap.temaClaro) {
         ImGui::StyleColorsLight();
@@ -219,6 +226,10 @@ void TemaEditor::aplicarEstilo(const Apariencia& ap) {
             s.Colors[i] = aGris(s.Colors[i]);
         }
     }
+
+    // Escala del monitor o de Opciones: tamanos y fuente en la misma proporcion.
+    s.ScaleAllSizes(EscalaInterfaz::vigente());
+    s.FontScaleDpi = EscalaInterfaz::vigente();
 }
 
 ImVec4 TemaEditor::color(RolColor rol, const Apariencia& ap) {
@@ -243,6 +254,8 @@ ImVec4 TemaEditor::color(RolColor rol, const Apariencia& ap) {
 }
 
 ImVec4 TemaEditor::color(RolColor rol) { return color(rol, perfilVigente()); }
+
+void TemaEditor::reaplicarEstilo() { aplicarEstilo(perfilVigente()); }
 
 void TemaEditor::texto(RolColor rol, const char* formato, ...) {
     va_list args;

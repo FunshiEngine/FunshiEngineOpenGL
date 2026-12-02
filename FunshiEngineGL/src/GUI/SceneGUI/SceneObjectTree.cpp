@@ -18,6 +18,7 @@
 */
 #include "SceneObjectTreeDetalle.h"
 #include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
 
 using Localizacion::Texto;
 
@@ -146,7 +147,7 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
     }
 
     if (iconosGUI && iconosGUI->getIconoGameObject() != ImTextureID_Invalid) {
-        ImGui::Image(iconosGUI->getIconoGameObject(), ImVec2(22, 22));
+        ImGui::Image(iconosGUI->getIconoGameObject(), Ui::px(22, 22));
         ImGui::SameLine();
     }
 

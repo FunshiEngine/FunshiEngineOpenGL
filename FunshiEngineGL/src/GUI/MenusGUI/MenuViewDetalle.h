@@ -21,6 +21,7 @@
 #define MENUVIEWDETALLE_H
 
 #include "MenuView.h"
+#include "../Tema/Escala.h"
 #include <algorithm>
 #include <cstring>
 #include <string>

@@ -1105,6 +1105,7 @@ add_executable(tema-tests
     ${SRC_DIR}/ImGui/imgui_tables.cpp
     ${SRC_DIR}/ImGui/imgui_widgets.cpp
     ${SRC_DIR}/GUI/Tema/TemaEditor.cpp
+    ${SRC_DIR}/GUI/Tema/EscalaInterfaz.cpp
     ${FUNSHI_TESTS_CI_DIR}/TemaEditorTests.cpp
 )
 target_include_directories(tema-tests PRIVATE ${SRC_DIR} ${SRC_DIR}/ImGui)

@@ -20,6 +20,7 @@
 #include "CarpetaPadre.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
+#include "../Tema/Escala.h"
 
 using Localizacion::Texto;
 
@@ -55,7 +56,7 @@ void ContentFolderInterface::initGUI() {
                 pathRoot + PATH_SEP + pathName;
 
             // Botón para subir al padre (más pequeño)
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f, 1.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, Ui::px(4.0f, 1.0f));
             // Padre inmediato de la carpeta abierta; en la raiz del proyecto
             // el boton no hace nada.
             const std::string rutaPadre = rutaCarpetaPadre(
@@ -161,7 +162,7 @@ void ContentFolderInterface::initGUI() {
         const bool enter = ImGui::InputText(
             "##nombreNuevo", nombreNuevo, IM_ARRAYSIZE(nombreNuevo),
             ImGuiInputTextFlags_EnterReturnsTrue);
-        const bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Crear).c_str(), ImVec2(120, 0)) || enter;
+        const bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Crear).c_str(), Ui::px(120, 0)) || enter;
         if (confirmado) {
             // Cierra solo si el elemento quedo creado; si no, el popup sigue
             // abierto con el motivo y el texto para corregirlo.
@@ -170,7 +171,7 @@ void ContentFolderInterface::initGUI() {
                 ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        const bool cancelar = ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), ImVec2(120, 0)) ||
+        const bool cancelar = ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
                               ImGui::IsKeyPressed(ImGuiKey_Escape);
         if (cancelar) {
             memset(nombreNuevo, 0, sizeof(nombreNuevo));
@@ -207,7 +208,7 @@ void ContentFolderInterface::initGUI() {
         if (ImGui::RadioButton("C++ (.cpp)", &tipoScriptSeleccionado, 0)) {}
         if (ImGui::RadioButton("Java (.java)", &tipoScriptSeleccionado, 1)) {}
         ImGui::Separator();
-        const bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Continuar).c_str(), ImVec2(120, 0)) ||
+        const bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Continuar).c_str(), Ui::px(120, 0)) ||
                                 (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Enter));
         if (confirmado) {
             creandoCarpeta = false;
@@ -218,7 +219,7 @@ void ContentFolderInterface::initGUI() {
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), ImVec2(120, 0))) {
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
@@ -234,13 +235,13 @@ void ContentFolderInterface::initGUI() {
             nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::Text(Localizacion::tr(Texto::PreguntaEliminarArchivo), archivoAEliminar.c_str());
         ImGui::Text("%s", Localizacion::tr(Texto::EstaAccionNoSePuede));
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), ImVec2(120, 0))) {
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), Ui::px(120, 0))) {
             archivoAEliminarConfirmado = archivoAEliminar;
             archivoAEliminar.clear();
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), ImVec2(120, 0))) {
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
             archivoAEliminar.clear();
             ImGui::CloseCurrentPopup();
         }
@@ -257,13 +258,13 @@ void ContentFolderInterface::initGUI() {
             nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::Text(Localizacion::tr(Texto::EliminarCarpetaYTodoSu), carpetaAEliminarGrid.c_str());
         ImGui::Text("%s", Localizacion::tr(Texto::EstaAccionNoSePuede));
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), ImVec2(120, 0))) {
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), Ui::px(120, 0))) {
             carpetaAEliminarGridConfirmada = carpetaAEliminarGrid;
             carpetaAEliminarGrid.clear();
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), ImVec2(120, 0))) {
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
             carpetaAEliminarGrid.clear();
             ImGui::CloseCurrentPopup();
         }

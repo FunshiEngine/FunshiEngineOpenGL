@@ -105,6 +105,8 @@ public:
     // escena por VolumenCambio -> AudioEngine::setVolumenMaestro.
     float getVolumenMaestro() const noexcept;
     void setVolumenMaestro(float volumen);
+    float getEscalaInterfaz() const noexcept;
+    void setEscalaInterfaz(float escala);
 
     // Perfil de apariencia del editor editado en la vista Opciones. Se aplica
     // a ImGui (TemaEditor) y a la escena (fondo y grilla) por AparienciaCambio.

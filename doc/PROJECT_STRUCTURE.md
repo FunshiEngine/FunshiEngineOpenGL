@@ -181,6 +181,8 @@ FunshiEngineGL/                          ← raíz del repo
     │                                      (IPhysicsBackend) y backends de scripts (C++/Java)
     │                                      siguen patrón Strategy.
     ├── Imagenes/                        ← íconos del explorador (cpp, cubo, file, folder, hpp)
+    ├── Fuentes/                         ← Noto Sans y Noto Sans JP (OFL 1.1, licencias y
+    │                                       LEEME.md al lado); las carga FuentesEditor
     ├── ImGuizmo/                        ← dependencia integrada (ImGuizmo.cpp/.h, etc.)
     ├── External/nlohmann/json.hpp       ← nlohmann/json vendoriado (EditorConfig)
     ├── External/miniz/                   ← miniz 3.0.2 vendoriado (módulos separados;
@@ -366,9 +368,15 @@ FunshiEngineGL/                          ← raíz del repo
         │   │                                  prefabs no tienen panel: se instancian
         │   │                                  arrastrando el .prefab sobre SelectedObjects
         │   ├── Tema/
-        │   │   └── TemaEditor.h/.cpp      ← aplica el perfil Apariencia al estilo ImGui en vivo
-        │   │                                  (tema claro/oscuro, acento RGB en TODOS los roles de ImGui
-        │   │                                  y grises azulados de fábrica a gris neutro; ver tests/TemaEditorTests.cpp)
+        │   │   ├── TemaEditor.h/.cpp      ← aplica el perfil Apariencia al estilo ImGui en vivo
+        │   │   │                              (tema claro/oscuro, acento RGB en TODOS los roles de ImGui
+        │   │   │                              y grises azulados de fábrica a gris neutro; ver tests/TemaEditorTests.cpp).
+        │   │   │                              Arma el estilo desde cero y lo escala con EscalaInterfaz
+        │   │   ├── EscalaInterfaz.h/.cpp  ← escala vigente: la del monitor o la elegida en Opciones,
+        │   │   │                              acotada a [0.5, 4]; tomarCambio() pide reaplicar el estilo
+        │   │   ├── FuentesEditor.h/.cpp   ← carga Noto Sans + Noto Sans JP (fusionada) desde Fuentes/;
+        │   │   │                              si faltan, usa la fuente interna de ImGui
+        │   │   └── Escala.h               ← Ui::px(n): medida fija de la GUI escalada con la fuente
         │   ├── FileManagerGUI/             ← TreeFilesInterface + ContentFolderInterface
         │   │                                  (vistas del explorador; conversan con FileManager)
         │   │   ├── SoltarEnCarpeta.h       ← helper header-only del arrastre: mueve y publica
@@ -1091,6 +1099,14 @@ solo como orquestador de arranque y bucle.
 - `MenuGUI` es la fachada del paquete `MenusGUI` (menú principal): `MenuModel`
   (lógica pura) + `MenuView` (ImGui) + `StartMenuPresenter` (puente motor).
   Ver `src/GUI/MenusGUI/README.md`.
+- **GUI adaptable a la resolución:** el tamaño base de la fuente es 15 px y
+  `TemaEditor` escala rellenos, radios y fuente con `EscalaInterfaz::vigente()`
+  (la escala del monitor, o la de Opciones si el usuario la fijó). Un cambio de
+  escala (opción o `glfwSetWindowContentScaleCallback`) se reaplica en
+  `MainBucle` antes de `ImGui::NewFrame()`. Regla para código nuevo: ningún
+  tamaño de la GUI va en píxeles fijos; se escribe `Ui::px(n)` (de
+  `GUI/Tema/Escala.h`), que expresa `n` relativo a la fuente base de 13 px, o se
+  usa `GetFrameHeight()`/`GetContentRegionAvail()`.
 
 ### Textos e idiomas
 
@@ -1616,8 +1632,9 @@ restantes compilan también con `BUILD_ENGINE=OFF`):
   de slots) y el paralelismo entre la lista de luces y la de dueños: el pase de
   sombras usa el índice de la luz para saber a qué luz pertenece cada mapa, así
   que las dos listas no pueden separarse.
-- `tema-tests` (28): `TemaEditor` (aplicación del perfil `Apariencia`): el acento
-  llega a todos los roles de ImGui y el modo B/N deja la paleta monocroma.
+- `tema-tests` (39): `TemaEditor` (aplicación del perfil `Apariencia`): el acento
+  llega a todos los roles de ImGui y el modo B/N deja la paleta monocroma; la
+  escala de la interfaz no se acumula al reaplicar y queda acotada.
 - `comandos-tests` (77): undo/redo del editor (7 comandos, cadena de redo
   múltiple, límite de 50 entradas y descripción del comando aplicado).
 - `manifiesto-assets-tests` (37): manifiesto `SceneAssets.json` (JSON round-trip de
@@ -1966,7 +1983,10 @@ GameScene → coordina todos los subsistemas del frame
   el aspecto y las transparencias históricas, que un acento translúcido no apague
   los roles de primer plano (el alpha del perfil no participa del tema), que
   aplicar el mismo perfil dos veces sea idempotente y que el modo blanco y negro
-  deje la paleta monocroma.
+  deje la paleta monocroma. También cubre `EscalaInterfaz`: con escala 2 los
+  rellenos se duplican una sola vez aunque el estilo se aplique dos veces, la
+  preferencia automática sigue al monitor, el valor se acota a [0.5, 4] y cada
+  cambio se informa una sola vez.
 - `tests/ComandosTests.cpp`: los 8 comandos del editor (`CrearObjetoComando`,
   `BorrarObjetoComando`, `ReparentarComando`, `TransformComando`,
   `AgregarComponenteComando`, `QuitarComponenteComando`, `LimpiarEscenaComando`,
