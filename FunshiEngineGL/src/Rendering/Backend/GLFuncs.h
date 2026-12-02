@@ -110,6 +110,9 @@ typedef char GLchar;
 #ifndef GL_INFO_LOG_LENGTH
 #define GL_INFO_LOG_LENGTH 0x8B84
 #endif
+#ifndef GL_CURRENT_PROGRAM
+#define GL_CURRENT_PROGRAM 0x8B8D
+#endif
 #ifndef GL_RGBA8
 #define GL_RGBA8 0x8058
 #endif
