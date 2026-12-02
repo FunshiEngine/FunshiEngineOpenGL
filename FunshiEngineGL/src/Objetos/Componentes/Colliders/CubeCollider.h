@@ -21,9 +21,22 @@
 #include "Collider.h"
 
 class CubeCollider : public Collider {
+private:
+    float halfExtents_[3];
+
+protected:
+    void serializeComponent(std::ofstream* file) override;
+    void deserializeComponent(std::ifstream* file) override;
+
 public:
     CubeCollider(float radio, Transform* transformOfDadObject,
                  GameObject* owner = nullptr);
+    CubeCollider(float hx, float hy, float hz, Transform* transformOfDadObject,
+                 GameObject* owner = nullptr);
+
+    void setRadio(float radio) override;
+    void setHalfExtents(float hx, float hy, float hz);
+    const float* getHalfExtents() const { return halfExtents_; }
 
     std::unique_ptr<btCollisionShape> createCollisionShape() override;
     void dibujarCollider() override;
