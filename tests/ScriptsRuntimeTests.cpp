@@ -99,7 +99,14 @@ const ApiScriptGameObject* tablaApi() {
         /* .animadorReproducir = */ [](void*) { return false; },
         /* .animadorPausar = */ [](void*) { return false; },
         /* .animadorReiniciar = */ [](void*) { return false; },
-        /* .version = */ 7,
+        /* --- v8 (runtime v16) --- */
+        /* .esqueletoReproducirClip = */ [](void*, const char*, float, bool) {
+            return false;
+        },
+        /* .esqueletoFijarVelocidad = */ [](void*, float) { return false; },
+        /* .esqueletoPausar = */ [](void*) { return false; },
+        /* .esqueletoReanudar = */ [](void*) { return false; },
+        /* .version = */ 8,
     };
     return &tabla;
 }

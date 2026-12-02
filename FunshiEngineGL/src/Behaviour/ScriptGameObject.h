@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 15;
+constexpr int versionRuntimeScript = 16;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -122,6 +122,13 @@ struct ApiScriptGameObject {
     bool (*animadorReproducir)(void* objeto);
     bool (*animadorPausar)(void* objeto);
     bool (*animadorReiniciar)(void* objeto);
+
+    // --- v8 (runtime v16): control de AnimadorEsqueletico (skinning GPU) ---
+    bool (*esqueletoReproducirClip)(void* objeto, const char* nombreClip,
+                                    float duracionBlend, bool bucle);
+    bool (*esqueletoFijarVelocidad)(void* objeto, float velocidad);
+    bool (*esqueletoPausar)(void* objeto);
+    bool (*esqueletoReanudar)(void* objeto);
 
     // Version de la tabla (siempre al final).
     int version;

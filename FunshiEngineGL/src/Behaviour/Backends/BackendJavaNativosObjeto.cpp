@@ -334,3 +334,33 @@ jboolean nativoAnimadorReiniciar(JNIEnv*, jclass, jlong o) {
                ? JNI_TRUE
                : JNI_FALSE;
 }
+
+jboolean nativoEsqueletoReproducirClip(JNIEnv* env, jclass, jlong o,
+                                       jstring nombreClip, jfloat duracionBlend,
+                                       jboolean bucle) {
+    if (!nombreClip) return JNI_FALSE;
+    const std::string nombre = leerCadena(env, nombreClip);
+    return MotorScript::tablaApi()->esqueletoReproducirClip(
+               comoObjeto(o), nombre.c_str(), duracionBlend, bucle == JNI_TRUE)
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoEsqueletoFijarVelocidad(JNIEnv*, jclass, jlong o,
+                                       jfloat velocidad) {
+    return MotorScript::tablaApi()->esqueletoFijarVelocidad(comoObjeto(o),
+                                                            velocidad)
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoEsqueletoPausar(JNIEnv*, jclass, jlong o) {
+    return MotorScript::tablaApi()->esqueletoPausar(comoObjeto(o)) ? JNI_TRUE
+                                                                   : JNI_FALSE;
+}
+
+jboolean nativoEsqueletoReanudar(JNIEnv*, jclass, jlong o) {
+    return MotorScript::tablaApi()->esqueletoReanudar(comoObjeto(o))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}

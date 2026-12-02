@@ -49,6 +49,7 @@
 #include "../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "../Objetos/Componentes/Interfaz/UIComponent.h"
+#include "../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "../Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "../Objetos/Componentes/Juego2D/Animador2D.h"

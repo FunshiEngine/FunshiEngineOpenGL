@@ -181,7 +181,14 @@ const ApiScriptGameObject* tablaApi() {
         [](void*) { return true; },  // animadorReproducir
         [](void*) { return true; },  // animadorPausar
         [](void*) { return true; },  // animadorReiniciar
-        7,
+        // --- v8 (runtime v16) ---
+        [](void*, const char* clip, float, bool) {
+            return clip && std::string(clip) == "Correr";
+        },
+        [](void*, float vel) { return vel >= 0.0f; },
+        [](void*) { return true; },
+        [](void*) { return true; },
+        8,
     };
     return &tabla;
 }

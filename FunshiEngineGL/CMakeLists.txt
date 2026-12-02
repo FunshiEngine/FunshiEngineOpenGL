@@ -716,6 +716,23 @@ set_target_properties(animador-transform-tests PROPERTIES
 )
 add_test(NAME animador-transform-tests COMMAND animador-transform-tests)
 
+# --- Pruebas headless de animacion esqueletica (skinning GPU + Evaluador) -----
+add_executable(animador-esqueletico-tests
+    ${FUNSHI_TESTS_CI_DIR}/AnimadorEsqueleticoTests.cpp
+)
+target_include_directories(animador-esqueletico-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(animador-esqueletico-tests PRIVATE funshi_engine)
+set_target_properties(animador-esqueletico-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME animador-esqueletico-tests COMMAND animador-esqueletico-tests)
+
 # --- Prueba headless del campo texturaParticula del emisor -------------------
 add_executable(particulas-textura-tests
     ${SRC_DIR}/Objetos/Componentes/Efectos/EmisorParticulas.cpp

@@ -355,6 +355,40 @@ bool animadorReiniciarObjeto(void* objeto) {
     return true;
 }
 
+AnimadorEsqueletico* animadorEsqueleticoDe(void* objeto) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    return owner ? owner->getComponent<AnimadorEsqueletico>() : nullptr;
+}
+
+bool esqueletoReproducirClipObjeto(void* objeto, const char* nombreClip,
+                                   float duracionBlend, bool bucle) {
+    AnimadorEsqueletico* anim = animadorEsqueleticoDe(objeto);
+    if (!anim || !nombreClip) return false;
+    anim->reproducirClip(nombreClip, duracionBlend, bucle);
+    return true;
+}
+
+bool esqueletoFijarVelocidadObjeto(void* objeto, float velocidad) {
+    AnimadorEsqueletico* anim = animadorEsqueleticoDe(objeto);
+    if (!anim || !std::isfinite(velocidad) || velocidad < 0.0f) return false;
+    anim->setVelocidad(velocidad);
+    return true;
+}
+
+bool esqueletoPausarObjeto(void* objeto) {
+    AnimadorEsqueletico* anim = animadorEsqueleticoDe(objeto);
+    if (!anim) return false;
+    anim->setReproduciendo(false);
+    return true;
+}
+
+bool esqueletoReanudarObjeto(void* objeto) {
+    AnimadorEsqueletico* anim = animadorEsqueleticoDe(objeto);
+    if (!anim) return false;
+    anim->setReproduciendo(true);
+    return true;
+}
+
 }  // namespace
 
 const ApiScriptGameObject* tablaApi() {
@@ -420,7 +454,12 @@ const ApiScriptGameObject* tablaApi() {
         /* .animadorReproducir = */ animadorReproducirObjeto,
         /* .animadorPausar = */ animadorPausarObjeto,
         /* .animadorReiniciar = */ animadorReiniciarObjeto,
-        /* .version        = */ 7,
+        /* --- v8 (runtime v16) --- */
+        /* .esqueletoReproducirClip = */ esqueletoReproducirClipObjeto,
+        /* .esqueletoFijarVelocidad = */ esqueletoFijarVelocidadObjeto,
+        /* .esqueletoPausar = */ esqueletoPausarObjeto,
+        /* .esqueletoReanudar = */ esqueletoReanudarObjeto,
+        /* .version        = */ 8,
     };
     return &tabla;
 }
