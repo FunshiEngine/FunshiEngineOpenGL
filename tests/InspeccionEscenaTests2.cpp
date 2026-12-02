@@ -90,6 +90,33 @@ void probarGuardarCargar() {
           "cargar una escena inexistente falla con motivo");
 }
 
+void probarEmisorParticulasTexturePath() {
+    SceneRegistry scene;
+    AssetManager assets;
+    EventBus events;
+    EditorController editor(&scene, nullptr, &events, &assets);
+    MotorInspeccion::InspeccionEscena api(&scene, &editor);
+
+    int id = 0;
+    std::string error;
+    CHECK(api.crearObjeto("Fuego", 0, id, error), "se crea objeto con emisor");
+    CHECK(api.crearComponente(id, "EmisorParticulas", error),
+          "se agrega EmisorParticulas");
+    CHECK(api.asignarVariable(id, "EmisorParticulas", "texturePath",
+                              "Texturas/chispa.png", error),
+          "EmisorParticulas expone texturePath en MotorInspeccion");
+
+    std::string valorLeido;
+    for (const VistaComponente& c : api.componentesDe(id)) {
+        if (c.tipo != "EmisorParticulas") continue;
+        for (const MotorInspeccion::VistaVariable& v : c.variables) {
+            if (v.nombre == "texturePath") valorLeido = v.valor;
+        }
+    }
+    CHECK(valorLeido == "Texturas/chispa.png",
+          "texturePath de EmisorParticulas se lee de vuelta igual");
+}
+
 int main() {
     probarTextoValor();
     probarCatalogo();
@@ -99,6 +126,7 @@ int main() {
     probarObjetos();
     probarVersion();
     probarGuardarCargar();
+    probarEmisorParticulasTexturePath();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

@@ -196,6 +196,12 @@ void CatalogoPropiedades::registrarRender() {
             [](EmisorParticulas* e, const std::string& v) {
                 e->setRutaPerfil(v);
             }),
+        propiedadTexto<EmisorParticulas>(
+            "texturePath", "Textura de particula",
+            [](EmisorParticulas* e) { return e->texturaParticula(); },
+            [](EmisorParticulas* e, const std::string& v) {
+                e->setTexturaParticula(v);
+            }),
     });
 
     // --- Materiales (materiales por region) -------------------------------
