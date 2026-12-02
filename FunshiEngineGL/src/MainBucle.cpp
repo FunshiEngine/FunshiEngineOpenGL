@@ -205,7 +205,8 @@ void ejecutarBucle(ContextoEditor& c) {
 
             // Estado actual de los paneles para las casillas del menu
             // "Ventanas" (incluye cierres con 'X' del frame anterior).
-            managerOfGUI->sincronizarVentanasMenu();
+            managerOfGUI->sincronizarVentanasMenu(
+                scene->getVentanaCamarasAbierta());
 
             // Guardado diferido de la config general: los cambios en vivo de
             // Opciones (apariencia/idioma/sensibilidades) quedaron encolados por

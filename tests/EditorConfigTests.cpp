@@ -39,7 +39,7 @@ void seccion01(const std::string& rutaGeneral, const std::string& proyNombreTest
         CHECK(cfg.datos().sensibilidadMovimientoCamara == 1.0f,
               "default sensibilidad de movimiento");
         CHECK(cfg.datos().escalaInterfaz == 0.0f, "default escala de interfaz automatica");
-        CHECK(cfg.datos().ventanaCamarasAbierta == true, "default ventanaCamaras");
+        CHECK(cfg.datos().ventanaCamarasAbierta == false, "default ventanaCamaras oculta");
         CHECK(cfg.datos().gizmoOperacion == 7, "default gizmoOperacion");
         CHECK(cfg.datos().gizmoGlobal == false, "default gizmo LOCAL");
         CHECK(cfg.datos().camaraActivaId == -1, "default camaraActivaId");
@@ -186,7 +186,7 @@ void seccion05(const std::string& rutaGeneral, const std::string& proyNombreTest
         cfg.datos().sensibilidadCamara = 2.5f;
         cfg.datos().sensibilidadMovimientoCamara = 1.8f;
         cfg.datos().escalaInterfaz = 1.25f;
-        cfg.datos().ventanaCamarasAbierta = false;
+        cfg.datos().ventanaCamarasAbierta = true;
         cfg.datos().gizmoOperacion = 2;
         cfg.datos().gizmoGlobal = true;
         cfg.datos().camaraActivaId = 7;
@@ -221,7 +221,7 @@ void seccion05(const std::string& rutaGeneral, const std::string& proyNombreTest
         CHECK(cfg2.datos().sensibilidadMovimientoCamara == 1.8f,
               "roundtrip sensibilidad de movimiento");
         CHECK(cfg2.datos().escalaInterfaz == 1.25f, "roundtrip escala de interfaz");
-        CHECK(cfg2.datos().ventanaCamarasAbierta == false,"roundtrip ventanaCamaras");
+        CHECK(cfg2.datos().ventanaCamarasAbierta == true,"roundtrip ventanaCamaras");
         CHECK(cfg2.datos().gizmoOperacion == 2,           "roundtrip gizmoOperacion");
         CHECK(cfg2.datos().gizmoGlobal == true,      "roundtrip gizmo GLOBAL");
         CHECK(cfg2.datos().camaraActivaId == 7,           "roundtrip camaraActivaId");
@@ -354,11 +354,11 @@ void seccion08(const std::string& proyNombreTest, const std::string& rutaProyect
         {
             std::ofstream f(rutaProyecto, std::ios::trunc);
             f << "{\n  \"version\": 1,\n  \"editor\": {\n"
-                 "    \"ventanaCamarasAbierta\": false\n  }\n}\n";
+                 "    \"ventanaCamarasAbierta\": true\n  }\n}\n";
         }
         EditorConfig cfg;
         cfg.cargarProyecto(proyNombreTest, rutaProyecto);
-        CHECK(cfg.datos().ventanaCamarasAbierta == false,
+        CHECK(cfg.datos().ventanaCamarasAbierta == true,
               "parcial: campo presente se aplica");
         CHECK(cfg.datos().sensibilidadCamara == 0.15f,
               "parcial: campo ausente conserva default");

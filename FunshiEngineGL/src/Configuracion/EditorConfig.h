@@ -56,7 +56,7 @@ public:
         float volumenMaestro = 1.0f;
         float escalaInterfaz = 0.0f; // 0 = la del monitor
         // Seccion "editor": estado de interfaz (GameScene).
-        bool ventanaCamarasAbierta = true;
+        bool ventanaCamarasAbierta = false;
         int gizmoOperacion = 7;
         // sistema de coordenadas del gizmo: false = LOCAL, true = GLOBAL/WORLD.
         bool gizmoGlobal = false;

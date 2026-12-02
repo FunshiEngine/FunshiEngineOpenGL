@@ -51,10 +51,11 @@ bool esJson(const char* ruta) {
 }  // namespace
 
 AnimacionesParticulasInterface::AnimacionesParticulasInterface()
-    : GeneralUserInterface(WindowNames::AnimacionesParticulas, true,
+    : GeneralUserInterface(WindowNames::AnimacionesParticulas, false,
                            ImGuiWindowFlags_None) {}
 
 void AnimacionesParticulasInterface::printGUI() {
+    if (!stateGUI) return;
     const bool mostrar = ImGui::Begin(WindowNames::titulo(nameGUI).c_str(), &stateGUI, flagGUI);
     if (mostrar) contentGUI();
     ImGui::End();

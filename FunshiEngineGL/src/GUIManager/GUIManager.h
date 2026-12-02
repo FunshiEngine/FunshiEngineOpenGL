@@ -187,6 +187,6 @@ public:
     void setEstadoVentana(const std::string& nombre, bool abierta);
     // Refresca las casillas del menu "Ventanas" de la barra con el estado
     // actual de los paneles (se llama una vez por frame).
-    void sincronizarVentanasMenu();
+    void sincronizarVentanasMenu(bool ventanaCamarasAbierta = false);
 };
 #endif

@@ -49,7 +49,7 @@ public:
 
     struct Proyecto {
         int version = 3;
-        bool ventanaCamarasAbierta = true;
+        bool ventanaCamarasAbierta = false;
         int gizmoOperacion = 7;
         bool gizmoGlobal = false;
         int camaraActivaId = -1;
