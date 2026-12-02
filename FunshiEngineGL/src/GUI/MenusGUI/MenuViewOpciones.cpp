@@ -26,11 +26,14 @@ using Localizacion::Texto;
 void MenuView::renderizarOpciones() {
     // Columna centrada con scroll.
     const ImVec2 win = ImGui::GetWindowSize();
-    constexpr float kAncho = 460.0f;
-    constexpr float kAltoInferior = 90.0f; // deja lugar al boton "Volver"
+    // Escalado con la fuente y acotado al ancho de la ventana, asi la columna
+    // no se sale en pantallas chicas ni queda angosta con escala alta.
+    const float ancho = std::min(Ui::px(460.0f), win.x - Ui::px(32.0f));
+    const float arriba = Ui::px(50.0f);
+    const float altoInferior = Ui::px(90.0f); // deja lugar al boton "Volver"
 
-    ImGui::SetCursorPos(ImVec2((win.x - kAncho) * 0.5f, 50.0f));
-    ImGui::BeginChild("##opciones", ImVec2(kAncho, win.y - 50.0f - kAltoInferior),
+    ImGui::SetCursorPos(ImVec2((win.x - ancho) * 0.5f, arriba));
+    ImGui::BeginChild("##opciones", ImVec2(ancho, win.y - arriba - altoInferior),
                       false, ImGuiWindowFlags_AlwaysVerticalScrollbar);
 
     ImGui::TextUnformatted(model->traducir(Texto::Opciones));
@@ -179,7 +182,7 @@ void MenuView::renderizarOpciones() {
 
     // Boton "Volver" fijo abajo, centrado, fuera del area con scroll.
     ImGui::SetCursorPos(ImVec2((win.x - Ui::px(kBotonAncho)) * 0.5f,
-                               win.y - kAltoInferior + 20.0f));
+                               win.y - altoInferior + Ui::px(20.0f)));
     if (ImGui::Button(etiqueta(model, Texto::Volver).c_str(),
                       ImVec2(Ui::px(kBotonAncho), Ui::px(kBotonAlto)))) {
         model->volver();

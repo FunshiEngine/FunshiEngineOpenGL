@@ -42,9 +42,9 @@ bool tarjetaDimension(const MenuModel* model, const char* id,
     const ImU32 forma = ImGui::GetColorU32(ImGuiCol_Text);
     const ImU32 fondoImagen = ImGui::GetColorU32(ImGuiCol_WindowBg);
 
-    constexpr float kPad = 16.0f;
-    const ImVec2 imgIni(p.x + kPad, p.y + kPad);
-    const ImVec2 imgFin(imgIni.x + tam.x - 2.0f * kPad,
+    const float pad = Ui::px(16.0f);
+    const ImVec2 imgIni(p.x + pad, p.y + pad);
+    const ImVec2 imgFin(imgIni.x + tam.x - 2.0f * pad,
                         imgIni.y + Ui::px(kImagenAlto));
 
     // Lugar reservado para la imagen del tipo de proyecto. Por ahora se dibuja
@@ -95,9 +95,9 @@ bool tarjetaDimension(const MenuModel* model, const char* id,
     const ImU32 colorTexto = ImGui::GetColorU32(ImGuiCol_Text);
     ImFont* fuente = ImGui::GetFont();
     const float tamFuente = ImGui::GetFontSize();
-    const float textoX = p.x + kPad;
-    const float textoAncho = tam.x - 2.0f * kPad;
-    float textoY = p.y + kPad + Ui::px(kImagenAlto) + 12.0f;
+    const float textoX = p.x + pad;
+    const float textoAncho = tam.x - 2.0f * pad;
+    float textoY = p.y + pad + Ui::px(kImagenAlto) + Ui::px(12.0f);
     dl->AddText(fuente, tamFuente, ImVec2(textoX, textoY), colorTexto,
                 titulo.c_str());
     textoY += ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemSpacing.y;
@@ -110,7 +110,7 @@ bool tarjetaDimension(const MenuModel* model, const char* id,
 
 void MenuView::renderizarConfigProyecto() {
     const ImVec2 win = ImGui::GetWindowSize();
-    const float altoContenido = win.y - 2.0f * Ui::px(kMargen) - 20.0f;
+    const float altoContenido = win.y - 2.0f * Ui::px(kMargen) - Ui::px(20.0f);
 
     // Barra izquierda fija: navegacion entre las secciones. El pie lleva el
     // boton "Volver" que regresa al menu principal.

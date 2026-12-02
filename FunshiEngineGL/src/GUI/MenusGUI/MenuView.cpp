@@ -36,7 +36,7 @@ void cursorFila(int fila) {
 void etiquetaDerecha(ImVec2 posBoton, const char* texto) {
     ImGui::SameLine();
     ImGui::SetCursorScreenPos(ImVec2(
-        posBoton.x + Ui::px(kBotonAncho) + 10.0f,
+        posBoton.x + Ui::px(kBotonAncho) + Ui::px(10.0f),
         posBoton.y + (Ui::px(kBotonAlto) - ImGui::GetTextLineHeight()) * 0.5f));
     ImGui::Text("%s", texto);
 }
