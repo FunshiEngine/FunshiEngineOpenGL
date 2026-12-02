@@ -33,12 +33,17 @@ void SettingsObjectInterface::initGUI() {
 void SettingsObjectInterface::contentGUI() {
     if (!object) return;
 
-    if (tagBufferOwner_ != object) {
+    auto cargarBufferTag = [&](const std::string& tag) {
         tagBuffer_.fill('\0');
-        const std::string& tag = object->getTag();
         std::memcpy(tagBuffer_.data(), tag.data(),
                     std::min(tag.size(), tagBuffer_.size() - 1));
+        tagSincronizado_ = tag;
         tagBufferOwner_ = object;
+    };
+
+    const std::string tagActual = object->getTag();
+    if (tagBufferOwner_ != object || tagSincronizado_ != tagActual) {
+        cargarBufferTag(tagActual);
     }
 
     // Nombre y tag son datos distintos: el nombre identifica al objeto en la
@@ -50,20 +55,23 @@ void SettingsObjectInterface::contentGUI() {
 
     ImGui::TextUnformatted(Localizacion::tr(Texto::Tag));
     ImGui::SetNextItemWidth(Ui::px(180.0f));
-    if (ImGui::InputText("##TagObject", tagBuffer_.data(),
-                         tagBuffer_.size(),
-                         ImGuiInputTextFlags_EnterReturnsTrue))
+    const bool confirmarEnter = ImGui::InputText(
+        "##TagObject", tagBuffer_.data(), tagBuffer_.size(),
+        ImGuiInputTextFlags_EnterReturnsTrue);
+    if (confirmarEnter || ImGui::IsItemDeactivatedAfterEdit()) {
         object->setTag(tagBuffer_.data());
-    ImGui::SameLine();
-    const std::string tagActual = object->getTag();
-    if (ImGui::BeginCombo("##TagsRegistrados", tagActual.c_str())) {
+        cargarBufferTag(object->getTag());
+    }
+    // Selector desplegable compacto (solo flecha, sin duplicar el texto del
+    // tag al lado del campo editable) para elegir un tag ya registrado.
+    ImGui::SameLine(0.0f, Ui::px(4.0f));
+    const std::string tagVigente = object->getTag();
+    if (ImGui::BeginCombo("##TagsRegistrados", "", ImGuiComboFlags_NoPreview)) {
         for (const std::string& tag : TagRegistry::registrados()) {
-            const bool seleccionado = tag == tagActual;
+            const bool seleccionado = tag == tagVigente;
             if (ImGui::Selectable(tag.c_str(), seleccionado)) {
                 object->setTag(tag);
-                tagBuffer_.fill('\0');
-                std::memcpy(tagBuffer_.data(), tag.data(),
-                            std::min(tag.size(), tagBuffer_.size() - 1));
+                cargarBufferTag(object->getTag());
             }
             if (seleccionado) ImGui::SetItemDefaultFocus();
         }
