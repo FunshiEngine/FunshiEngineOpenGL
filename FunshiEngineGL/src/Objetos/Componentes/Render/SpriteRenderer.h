@@ -58,6 +58,10 @@ public:
     bool getFlipX() const noexcept { return flipX_; }
     void setFlipX(bool flip) noexcept { flipX_ = flip; }
 
+    // Filtrado cercano (GL_NEAREST) para sprites pixel-art o bordes nitidos.
+    bool getFiltroCercano() const noexcept { return filtroCercano_; }
+    void setFiltroCercano(bool cercano) noexcept { filtroCercano_ = cercano; }
+
 protected:
     void serializeComponent(std::ofstream* file) override;
     void deserializeComponent(std::ifstream* file) override;
@@ -69,6 +73,7 @@ private:
     float tamano_[2] = {1.0f, 1.0f};
     float uvRect_[4] = {0.0f, 0.0f, 1.0f, 1.0f};
     bool flipX_ = false;
+    bool filtroCercano_ = false;
 };
 
 #endif

@@ -220,6 +220,7 @@ void SceneRenderer::dibujarSprites(const FrameContext& ctx, const float view[16]
         const float* uv = e.sprite->getUvRect();
         const float uvVolteado[4] = {uv[2], uv[1], uv[0], uv[3]};
         draw.uvRect = e.sprite->getFlipX() ? uvVolteado : uv;
+        draw.filtroCercano = e.sprite->getFiltroCercano();
         spriteRenderer_.dibujar(draw);
     }
 }

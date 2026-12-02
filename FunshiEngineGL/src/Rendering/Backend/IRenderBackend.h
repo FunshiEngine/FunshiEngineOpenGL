@@ -55,6 +55,10 @@ struct MeshData {
     std::size_t boneWeightCount = 0;
 };
 
+// Filtro de muestreo de texturas 2D: Linear suaviza texels (por defecto),
+// Nearest conserva bordes nitidos de sprites pixel-art / arcade.
+enum class TextureFilter { Linear, Nearest };
+
 // Pixels RGBA8 sin firmar de una imagen CPU (para subir texturas 2D).
 struct Image2D {
     int width = 0;
@@ -63,6 +67,8 @@ struct Image2D {
     // Genera la cadena de mipmaps (muestreo trilinear al minificar). Si el
     // backend no puede generarlos cae a lineal (solo el nivel base).
     bool generateMipmaps = false;
+    TextureFilter filter = TextureFilter::Linear;
+    bool clampToEdge = false;
 };
 
 // Funcion de comparacion de profundidad, en los terminos de la interfaz (no los
