@@ -1,5 +1,7 @@
 # Fuentes del editor (terceros)
 
+**Español** · [English](LEEME.en.md) · [Português](LEEME.pt.md) · [Русский](LEEME.ru.md) · [Deutsch](LEEME.de.md) · [日本語](LEEME.ja.md)
+
 El editor dibuja toda la interfaz con Noto Sans; los glifos japoneses salen de
 Noto Sans JP, que se fusiona sobre la misma fuente. ImGui rasteriza los glifos a
 demanda, asi que la fuente japonesa no infla el atlas hasta que se usan.
