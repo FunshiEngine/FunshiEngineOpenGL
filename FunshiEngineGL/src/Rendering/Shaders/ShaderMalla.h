@@ -23,15 +23,17 @@
 // Parte de ShaderSources.h (ver ahi las convenciones comunes).
 
 // Atributos: 0 = posicion (vec3), 1 = normal (vec3), 2 = uv (vec2),
-// 3 = tangente (vec3), 4 = bitangente (vec3). Las UVs alimentan vUv y el muestreo
-// de texturas; tangente/bitangente arman el marco TBN para el normal mapping
-// cuando el Material define una mapa de normales.
+// 3 = tangente (vec3), 4 = bitangente (vec3), 5 = boneIds (vec4),
+// 6 = boneWeights (vec4). Cuando uUseSkinning == 1 las matrices uBones deforman
+// posicion, normal y marco TBN antes de aplicar uModel/uNormalMatrix.
 inline const char* const kDefaultVertexShader = R"(#version 330 core
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec2 aUv;
 layout(location = 3) in vec3 aTangent;
 layout(location = 4) in vec3 aBitangent;
+layout(location = 5) in vec4 aBoneIds;
+layout(location = 6) in vec4 aBoneWeights;
 
 uniform mat4 uModel;
 uniform mat4 uView;
@@ -39,29 +41,60 @@ uniform mat4 uProjection;
 uniform mat4 uModelView;
 uniform mat3 uNormalMatrix;
 
+const int MAX_BONES = 100;
+uniform int uUseSkinning;
+uniform mat4 uBones[MAX_BONES];
+
 out vec3 vNormalWorld;
 out vec3 vWorldPos;
 out vec2 vUv;
 out mat3 vTbn;
 
+mat4 matrizSkinning() {
+    mat4 skin = mat4(0.0);
+    float sumaPesos = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        float w = aBoneWeights[i];
+        int id = int(aBoneIds[i] + 0.5);
+        if (w > 0.0 && id >= 0 && id < MAX_BONES) {
+            skin += uBones[id] * w;
+            sumaPesos += w;
+        }
+    }
+    return (sumaPesos > 0.0001) ? skin : mat4(1.0);
+}
+
 void main() {
-    vec4 world = uModel * vec4(aPosition, 1.0);
+    vec4 posLocal = vec4(aPosition, 1.0);
+    vec3 normalLocal = aNormal;
+    vec3 tangentLocal = aTangent;
+    vec3 bitangentLocal = aBitangent;
+    if (uUseSkinning == 1) {
+        mat4 skin = matrizSkinning();
+        mat3 skinNormal = mat3(skin);
+        posLocal = skin * posLocal;
+        normalLocal = skinNormal * normalLocal;
+        tangentLocal = skinNormal * tangentLocal;
+        bitangentLocal = skinNormal * bitangentLocal;
+    }
+
+    vec4 world = uModel * posLocal;
     vWorldPos = world.xyz;
-    vNormalWorld = uNormalMatrix * aNormal;
+    vNormalWorld = uNormalMatrix * normalLocal;
     vUv = aUv;
 
     // Marco TBN en espacio mundo: la tangente se re-ortogonaliza contra la
     // normal (Gram-Schmidt) y la bitangente compensa la orientacion (handedness)
     // con el signo del producto mixto para que las caras espejadas no se
     // quiebren. Sin normal map el shader no lo usa (todo es muestreo).
-    vec3 t = normalize(uNormalMatrix * aTangent);
+    vec3 t = normalize(uNormalMatrix * tangentLocal);
     vec3 n = normalize(vNormalWorld);
     t = normalize(t - dot(t, n) * n);
     vec3 b = cross(n, t);
-    if (dot(cross(n, t), uNormalMatrix * aBitangent) < 0.0) b = -b;
+    if (dot(cross(n, t), uNormalMatrix * bitangentLocal) < 0.0) b = -b;
     vTbn = mat3(t, b, n);
 
-    gl_Position = uProjection * uModelView * vec4(aPosition, 1.0);
+    gl_Position = uProjection * uModelView * posLocal;
 }
 )";
 

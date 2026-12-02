@@ -124,6 +124,10 @@ public:
         bool esCubo = false;
         glm::vec3 posicionLuz{0.f};
         float alcance = 1.f;
+        // Skinning opcional: matrices de huesos si el objeto tiene
+        // AnimadorEsqueletico con pose evaluada.
+        const glm::mat4* huesos = nullptr;
+        int cantidadHuesos = 0;
     };
 
     // Dibuja la malla en el pase de profundidad: solo escribe la profundidad

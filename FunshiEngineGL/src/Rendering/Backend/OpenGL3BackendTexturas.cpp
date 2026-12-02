@@ -210,6 +210,13 @@ void OpenGL3Backend::setUniformMat4(int location, const glm::mat4& value) {
     GLFuncs::pfnUniformMatrix4fv(location, 1, GL_FALSE, glm::value_ptr(value));
 }
 
+void OpenGL3Backend::setUniformMat4Array(int location, const glm::mat4* values,
+                                         int count) {
+    if (location < 0 || !values || count <= 0) return;
+    GLFuncs::pfnUniformMatrix4fv(location, count, GL_FALSE,
+                                 glm::value_ptr(values[0]));
+}
+
 void OpenGL3Backend::setUniformMat3(int location, const glm::mat3& value) {
     if (location < 0) return;
     GLFuncs::pfnUniformMatrix3fv(location, 1, GL_FALSE, glm::value_ptr(value));

@@ -24,6 +24,7 @@
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../../Iluminacion/LightSystem.h"
 #include "../../Objetos/Componentes/Escena/Transform.h"
+#include "../../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../../Objetos/Componentes/Render/Model.h"
 #include "../../Objetos/Componentes/Sombras/Sombras.h"
 #include "../../Objetos/GameObject.h"
@@ -165,7 +166,14 @@ void PasadaSombras::dibujarGeometria(const Entrada& entrada,
         if (malla && !malla->isEmpty() && transform) {
             float matrizModelo[16];
             buildMatrixFromTransform(transform, matrizModelo);
-            meshRenderer.intentarRenderSombra(malla, matrizModelo, pase);
+            MeshRenderer::ParametrosProfundidad paseObjeto = pase;
+            if (const auto* anim = objeto->getComponent<AnimadorEsqueletico>();
+                anim && anim->tienePoseValida()) {
+                paseObjeto.huesos = anim->matricesHuesos().data();
+                paseObjeto.cantidadHuesos =
+                    static_cast<int>(anim->matricesHuesos().size());
+            }
+            meshRenderer.intentarRenderSombra(malla, matrizModelo, paseObjeto);
         }
         pos = (pos != entrada.objetos->last()) ? entrada.objetos->next(pos) : nullptr;
     }
