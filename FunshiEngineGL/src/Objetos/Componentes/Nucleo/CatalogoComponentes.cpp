@@ -22,6 +22,7 @@
 #include "../Audio/AudioSource.h"
 #include "../Escena/CameraComponent.h"
 #include "../Render/Color.h"
+#include "../Efectos/AnimadorTransform.h"
 #include "../Efectos/EmisorParticulas.h"
 #include "../Colliders/CubeCollider.h"
 #include "../Colliders/EsfereCollider.h"
@@ -58,6 +59,7 @@
 #include "../../../GUI/ObjetosGUI/Colliders/SettingsColliderTilemap.h"
 #include "../../../GUI/ObjetosGUI/Grid/SettingsGrid.h"
 #include "../../../GUI/ObjetosGUI/Interface/SettingsInterface.h"
+#include "../../../GUI/ObjetosGUI/Particulas/SettingsAnimadorTransform.h"
 #include "../../../GUI/ObjetosGUI/Particulas/SettingsEmisorParticulas.h"
 #include "../../../GUI/ObjetosGUI/Light/SettingsLight.h"
 #include "../../../GUI/ObjetosGUI/Material/SettingsMaterial.h"
@@ -383,6 +385,17 @@ CatalogoComponentes::CatalogoComponentes() {
         [](Component*, GameObject* o, const ContextoPanel&) {
             return std::unique_ptr<SettingsComponent>(
                 new SettingsEmisorParticulas(o));
+        });
+    // Animador de Transform (keyframes 3D/2D por clip JSON).
+    add("AnimadorTransform", Texto::CompAnimadorTransform,
+        DimensionesComponente::Ambas, "",
+        kIconoAnimacion,
+        [](GameObject&) {
+            return std::unique_ptr<Component>(new AnimadorTransform());
+        },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(
+                new SettingsAnimadorTransform(o));
         });
     add("InterfaceComponent", Texto::CompInterfazHtml,
         DimensionesComponente::Ambas, "",

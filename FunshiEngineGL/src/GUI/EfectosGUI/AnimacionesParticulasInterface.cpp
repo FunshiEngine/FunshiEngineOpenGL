@@ -95,10 +95,87 @@ void AnimacionesParticulasInterface::pestanaParticulas() {
 }
 
 void AnimacionesParticulasInterface::pestanaAnimaciones() {
-    // El taller de animaciones 2D llegara cuando exista su formato de asset;
-    // hoy la configuracion de una animacion vive en el inspector del
-    // componente Animador2D (grilla, fps y rango de fotogramas).
-    ImGui::TextWrapped("%s", Localizacion::tr(Texto::LaConfiguracionDeLasAnimaciones));
+    char nombre[128];
+    std::snprintf(nombre, sizeof(nombre), "%s", clip_.nombre.c_str());
+    if (ImGui::InputText("Nombre del clip##anim", nombre, sizeof(nombre)))
+        clip_.nombre = nombre;
+    ImGui::Checkbox(Localizacion::etiqueta(Texto::Bucle, "##clipBucle").c_str(),
+                    &clip_.bucle);
+
+    ImGui::Separator();
+    ImGui::Text("Keyframes (%zu, duracion %.2f s)", clip_.keyframes.size(),
+                clip_.duracion());
+    if (ImGui::Button("Agregar keyframe##anim")) {
+        KeyframeTransform k;
+        k.tiempo = clip_.keyframes.empty() ? 0.0f : clip_.duracion() + 0.5f;
+        k.tienePosicion = true;
+        clip_.keyframes.push_back(k);
+    }
+
+    int aEliminar = -1;
+    for (std::size_t i = 0; i < clip_.keyframes.size(); ++i) {
+        KeyframeTransform& k = clip_.keyframes[i];
+        ImGui::PushID(static_cast<int>(i));
+        char cabecera[64];
+        std::snprintf(cabecera, sizeof(cabecera), "Keyframe %zu (%.2f s)", i,
+                      k.tiempo);
+        if (ImGui::TreeNode(cabecera)) {
+            ImGui::DragFloat("Tiempo (s)", &k.tiempo, 0.05f, 0.0f, 300.0f,
+                             "%.2f");
+            int easingIdx = k.easing == EasingAnimacion::Suave ? 1 : 0;
+            const char* easings[] = {"Lineal", "Suave"};
+            if (ImGui::Combo("Easing", &easingIdx, easings, 2)) {
+                k.easing = easingIdx == 1 ? EasingAnimacion::Suave
+                                          : EasingAnimacion::Lineal;
+            }
+            ImGui::Checkbox("Posicion", &k.tienePosicion);
+            if (k.tienePosicion)
+                ImGui::DragFloat3("##pos", k.posicion, 0.1f);
+            ImGui::Checkbox("Rotacion (grados, eje)", &k.tieneRotacion);
+            if (k.tieneRotacion)
+                ImGui::DragFloat4("##rot", k.rotacion, 1.0f);
+            ImGui::Checkbox("Escala", &k.tieneEscala);
+            if (k.tieneEscala)
+                ImGui::DragFloat3("##esc", k.escala, 0.05f);
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Quitar).c_str()))
+                aEliminar = static_cast<int>(i);
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
+    if (aEliminar >= 0 &&
+        static_cast<std::size_t>(aEliminar) < clip_.keyframes.size()) {
+        clip_.keyframes.erase(clip_.keyframes.begin() + aEliminar);
+    }
+
+    ImGui::Separator();
+    ImGui::Button("Arrastra aqui un clip .anim.json");
+    if (ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* payload =
+                ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
+            const char* rutaSoltada = static_cast<const char*>(payload->Data);
+            if (rutaSoltada && *rutaSoltada && esJson(rutaSoltada)) {
+                ClipAnimacion cargado;
+                std::string error;
+                if (cargarClipDesdeJson(rutaSoltada, cargado, error)) {
+                    clip_ = std::move(cargado);
+                    std::snprintf(nombreArchivoClip_,
+                                  sizeof(nombreArchivoClip_), "%s",
+                                  clip_.nombre.c_str());
+                    mensaje_ = "Clip cargado desde el archivo.";
+                    mensajeError_ = false;
+                } else {
+                    mensaje_ = "No es un clip valido: " + error;
+                    mensajeError_ = true;
+                }
+            }
+        }
+        ImGui::EndDragDropTarget();
+    }
+
+    ImGui::InputText("Archivo (.anim.json)##clip", nombreArchivoClip_,
+                     sizeof(nombreArchivoClip_));
+    if (ImGui::Button("Generar clip##anim")) generarClipAnimacion();
 }
 
 void AnimacionesParticulasInterface::dibujarDatosGenerales() {
@@ -270,6 +347,38 @@ void AnimacionesParticulasInterface::generarPerfil() {
     }
     mensaje_ = "Perfil generado en " +
                EditorConfig::relativizarRuta(ruta) +
+               " (aparece en el explorador de contenido).";
+    mensajeError_ = false;
+}
+
+void AnimacionesParticulasInterface::generarClipAnimacion() {
+    const std::string nombre = nombreArchivoClip_;
+    if (nombre.empty()) {
+        mensaje_ = "Escribe el nombre del archivo del clip.";
+        mensajeError_ = true;
+        return;
+    }
+    if (!ProjectPaths::esNombreValido(nombre)) {
+        mensaje_ = "El nombre del archivo tiene caracteres no permitidos.";
+        mensajeError_ = true;
+        return;
+    }
+    const std::string raiz = EditorConfig::raizAssetsFijada();
+    if (raiz.empty()) {
+        mensaje_ = "Abre un proyecto para generar clips de animacion.";
+        mensajeError_ = true;
+        return;
+    }
+    const std::string ruta =
+        (std::filesystem::path(raiz) / "Animaciones" / (nombre + ".anim.json"))
+            .string();
+    std::string error;
+    if (!guardarClipAJson(ruta, clip_, error)) {
+        mensaje_ = "No se pudo generar el clip: " + error;
+        mensajeError_ = true;
+        return;
+    }
+    mensaje_ = "Clip generado en " + EditorConfig::relativizarRuta(ruta) +
                " (aparece en el explorador de contenido).";
     mensajeError_ = false;
 }
