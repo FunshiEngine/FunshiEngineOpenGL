@@ -134,10 +134,16 @@ void configurarGUI(ContextoEditor& c) {
     // menu "Ventanas" de la barra: al tildar/destildar un panel se aplica
     // su visibilidad aqui y se persiste (asi el explorador reabre).
     if (eventosGUI) {
-        eventosGUI->subscribe([&gestor, &editorConfig, managerOfGUI](
+        eventosGUI->subscribe([&gestor, &editorConfig, managerOfGUI, scene](
                                   const EditorEvent& ev) {
             if (ev.type != EditorEventType::VentanaEstadoCambio) return;
             if (!ev.nombreVentana) return;
+            if (std::string(ev.nombreVentana) == WindowNames::CameraList) {
+                scene->setVentanaCamarasAbierta(ev.abierta);
+                editorConfig.datos().ventanaCamarasAbierta = ev.abierta;
+                editorConfig.guardarProyecto(gestor.proyectoActual());
+                return;
+            }
             editorConfig.datos().estadoVentanas[ev.nombreVentana] = ev.abierta;
             managerOfGUI->setEstadoVentana(ev.nombreVentana, ev.abierta);
             editorConfig.guardarProyecto(gestor.proyectoActual());

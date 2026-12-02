@@ -24,6 +24,8 @@ void EditorInput::onMouseButton(GLFWwindow* window, int button, int action,
     if (button != GLFW_MOUSE_BUTTON_RIGHT) return;
     if (modoJuegoActivo()) {
         mouseDerechoParaNavegar = false;
+        clicDerechoEnViewport_ = false;
+        arrastreDerechoAcumulado_ = 0.0f;
         orbitando = false;
         aplicarModoCursor(window);
         return;
@@ -42,6 +44,7 @@ void EditorInput::onMouseButton(GLFWwindow* window, int button, int action,
             scene && scene->getDimensionProyecto() == DimensionProyecto::DosD;
         if (!editorActivo && cursorOcultoPorC && cursorYaCapturado &&
             puedeUsarEscena && !es2D) {
+            clicDerechoEnViewport_ = false;
             // Con la GUI oculta y el cursor capturado por C, el clic derecho
             // inicia orbita alrededor del punto al que mira la camara.
             if (CameraComponent* camara = scene ? scene->getActiveCamera() : nullptr) {
@@ -61,14 +64,36 @@ void EditorInput::onMouseButton(GLFWwindow* window, int button, int action,
                 radioOrbita = std::sqrt(dx * dx + dz * dz);
                 orbitando = true;
             }
-        } else if (puedeUsarEscena) {
+        } else if (puedeUsarEscena && dentroDelEditor()) {
             // Si el cursor estaba visible, el clic derecho lo captura mientras
-            // se navega, sin iniciar orbita.
+            // se navega, sin iniciar orbita. Se guarda la posicion antes de
+            // ocultar el cursor por si se suelta sin arrastrar (menu del viewport).
             mouseDerechoParaNavegar = true;
+            clicDerechoEnViewport_ = !cursorYaCapturado;
+            arrastreDerechoAcumulado_ = 0.0f;
+            if (window && clicDerechoEnViewport_) {
+                glfwGetCursorPos(window, &clicDerechoX_, &clicDerechoY_);
+            }
         }
     } else {
+        // Umbral en pixeles para distinguir un clic contextual de un arrastre
+        // de navegacion con el raton.
+        constexpr float kUmbralArrastreMenu = 6.0f;
+        const bool abrirMenuViewport =
+            clicDerechoEnViewport_ &&
+            arrastreDerechoAcumulado_ <= kUmbralArrastreMenu &&
+            dentroDelEditor() && !modoJuegoActivo() && !orbitando;
+        clicDerechoEnViewport_ = false;
+        arrastreDerechoAcumulado_ = 0.0f;
         mouseDerechoParaNavegar = false;
         orbitando = false;
+        aplicarModoCursor(window);
+        if (abrirMenuViewport && scene) {
+            scene->solicitarMenuContextualViewport(
+                static_cast<float>(clicDerechoX_),
+                static_cast<float>(clicDerechoY_));
+        }
+        return;
     }
     aplicarModoCursor(window);
 }
@@ -113,6 +138,10 @@ void EditorInput::onMouse(GLFWwindow* window, double xpos, double ypos) {
 
     lastMousePosX = xpos;
     lastMousePosY = ypos;
+
+    if (mouseDerechoParaNavegar && clicDerechoEnViewport_) {
+        arrastreDerechoAcumulado_ += std::fabs(dx) + std::fabs(dy);
+    }
 
     const bool gizmoCapturing = scene && scene->isGizmoCapturingInput();
     const bool editorActivo = scene && scene->isEditorActivo();

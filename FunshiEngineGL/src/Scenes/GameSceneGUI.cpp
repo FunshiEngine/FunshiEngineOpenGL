@@ -17,10 +17,20 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../Comandos/Objetos/CrearObjetoComando.h"
 #include "../Localizacion/Localizacion.h"
+#include "../Mods/Api/RegistroPanelesMods.h"
+#include "../Objetos/GameObjectFactory.h"
 #include "../GUI/WindowNames.h"
 
 using Localizacion::Texto;
+
+void GameScene::solicitarMenuContextualViewport(float x, float y) noexcept {
+    if (modoJuego) return;
+    menuViewportX_ = x;
+    menuViewportY_ = y;
+    menuViewportPendiente_ = true;
+}
 
 void GameScene::GUI() {
     // En modo runtime (juego exportado sin editor), no hay GUI del editor
@@ -59,6 +69,127 @@ void GameScene::GUI() {
     // donde no existe la GUI del editor.
     ImGui::EndDisabled();
     ImGui::PopStyleVar();
+    pintarMenuContextualViewport();
+}
+
+void GameScene::pintarMenuContextualViewport() {
+    if (!managerGUI || modoJuego) {
+        menuViewportPendiente_ = false;
+        return;
+    }
+
+    if (menuViewportPendiente_) {
+        ImGui::SetNextWindowPos(ImVec2(menuViewportX_, menuViewportY_),
+                                ImGuiCond_Appearing);
+        ImGui::OpenPopup("###MenuContextualViewport");
+        menuViewportPendiente_ = false;
+    }
+
+    if (!ImGui::BeginPopup("###MenuContextualViewport")) return;
+
+    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str())) {
+        if (editorController && sceneRegistry) {
+            auto comando = std::make_unique<CrearObjetoComando>(
+                editorController.get(), sceneRegistry.get(),
+                GameObjectFactory::createSimpleObject(sceneRegistry->getRoot()),
+                sceneRegistry->getRoot());
+            CrearObjetoComando* creado = comando.get();
+            editorController->getGestorComandos()->ejecutar(std::move(comando));
+            if (GameObject* objeto = sceneRegistry->getObjectByID(creado->idCreado())) {
+                editorController->selectObject(objeto);
+            }
+        }
+    }
+    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::AgregarCamara).c_str())) {
+        agregarCamaraEnVistaActiva();
+    }
+
+    ImGui::Separator();
+
+    if (ImGui::BeginMenu(Localizacion::etiqueta(Texto::EstablecerPanel).c_str())) {
+        const auto estados = managerGUI->obtenerEstadosVentanas();
+        EditorEventBus* bus = managerGUI->getEditorEventBus();
+        auto publicarPanel = [&](const char* nombre, bool abrir) {
+            if (abrir && !menuActivo) menuActivo = true;
+            if (bus) {
+                EditorEvent ev;
+                ev.type = EditorEventType::VentanaEstadoCambio;
+                ev.nombreVentana = nombre;
+                ev.abierta = abrir;
+                bus->publish(ev);
+            } else if (std::string(nombre) == WindowNames::CameraList) {
+                ventanaCamarasAbierta = abrir;
+            } else {
+                managerGUI->setEstadoVentana(nombre, abrir);
+            }
+        };
+
+        static const char* kPanelesViewport[] = {
+            WindowNames::MenuBar,
+            WindowNames::SelectedObjects,
+            WindowNames::BrowseFile,
+            WindowNames::ShowFolder,
+            WindowNames::Status,
+            WindowNames::Terminal,
+            WindowNames::EditorTexto,
+            WindowNames::AnimacionesParticulas,
+            WindowNames::CameraList};
+        for (const char* nombre : kPanelesViewport) {
+            const char* etiqueta = WindowNames::nombreVisible(nombre);
+            if (!etiqueta) continue;
+            bool abierta = true;
+            if (std::string(nombre) == WindowNames::CameraList) {
+                abierta = ventanaCamarasAbierta;
+            } else {
+                const auto it = estados.find(nombre);
+                abierta = it != estados.end() ? it->second : true;
+            }
+            if (ImGui::MenuItem(etiqueta, nullptr, abierta)) {
+                publicarPanel(nombre, !abierta);
+            }
+        }
+
+        const auto& panelesMods =
+            FunshiMods::RegistroPanelesMods::global().paneles();
+        if (!panelesMods.empty()) {
+            ImGui::Separator();
+            ImGui::TextDisabled("%s", Localizacion::tr(Texto::PanelesDeMods));
+            for (const FunshiMods::PanelMod& panel : panelesMods) {
+                const auto it = estados.find(panel.nombreVentana);
+                const bool abierta =
+                    it != estados.end() ? it->second : panel.abierta;
+                if (ImGui::MenuItem(panel.titulo.c_str(), nullptr, abierta)) {
+                    publicarPanel(panel.nombreVentana.c_str(), !abierta);
+                }
+            }
+        }
+
+        ImGui::Separator();
+        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::RestaurarPaneles).c_str())) {
+            static const char* kPanelesPorDefecto[] = {
+                WindowNames::MenuBar,
+                WindowNames::SelectedObjects,
+                WindowNames::BrowseFile,
+                WindowNames::ShowFolder,
+                WindowNames::Status,
+                WindowNames::Terminal};
+            for (const char* nombre : kPanelesPorDefecto) {
+                publicarPanel(nombre, true);
+            }
+            menuActivo = true;
+        }
+        ImGui::EndMenu();
+    }
+
+    ImGui::Separator();
+    if (ImGui::MenuItem(
+            Localizacion::etiqueta(menuActivo ? Texto::OcultarInterfaz
+                                              : Texto::MostrarInterfaz).c_str(),
+            "E")) {
+        menuActivo = !menuActivo;
+    }
+
+    ImGui::EndPopup();
 }
 
 void GameScene::pintarInterfacesJuego() {
@@ -208,6 +339,7 @@ void GameScene::pintarViewportsGUI() {
 // eliminar. Ventana de inicio de la Fase 2: con "Agregar camara" aparece
 // automaticamente la vista previa de cada camara.
 void GameScene::pintarVentanaCamaras() {
+    if (!ventanaCamarasAbierta) return;
     if (!ImGui::Begin(WindowNames::titulo(WindowNames::CameraList).c_str(), &ventanaCamarasAbierta)) {
         ImGui::End();
         return;

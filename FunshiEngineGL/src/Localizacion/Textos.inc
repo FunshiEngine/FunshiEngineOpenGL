@@ -545,6 +545,10 @@ TEXTO(NoSePudoGuardar, "No se pudo guardar: %s")
 TEXTO(NoSePudoAbrir, "No se pudo abrir: %s")
 TEXTO(EscalaDeLaInterfaz, "Escala de la interfaz")
 TEXTO(EscalaAutomatica, "Automática (la del monitor)")
+TEXTO(EstablecerPanel, "Establecer panel")
+TEXTO(RestaurarPaneles, "Restaurar paneles")
+TEXTO(MostrarInterfaz, "Mostrar interfaz")
+TEXTO(OcultarInterfaz, "Ocultar interfaz")
 #endif
 
 #if TEXTOS_BLOQUE < 0 || TEXTOS_BLOQUE == 1
@@ -1053,6 +1057,10 @@ TEXTO(NoSePudoGuardar, "Could not save: %s")
 TEXTO(NoSePudoAbrir, "Could not open: %s")
 TEXTO(EscalaDeLaInterfaz, "Interface scale")
 TEXTO(EscalaAutomatica, "Automatic (monitor scale)")
+TEXTO(EstablecerPanel, "Set panel")
+TEXTO(RestaurarPaneles, "Restore panels")
+TEXTO(MostrarInterfaz, "Show interface")
+TEXTO(OcultarInterfaz, "Hide interface")
 #endif
 
 #if TEXTOS_BLOQUE < 0 || TEXTOS_BLOQUE == 2
@@ -1561,6 +1569,10 @@ TEXTO(NoSePudoGuardar, "Não foi possível salvar: %s")
 TEXTO(NoSePudoAbrir, "Não foi possível abrir: %s")
 TEXTO(EscalaDeLaInterfaz, "Escala da interface")
 TEXTO(EscalaAutomatica, "Automática (a do monitor)")
+TEXTO(EstablecerPanel, "Definir painel")
+TEXTO(RestaurarPaneles, "Restaurar painéis")
+TEXTO(MostrarInterfaz, "Mostrar interface")
+TEXTO(OcultarInterfaz, "Ocultar interface")
 #endif
 
 #if TEXTOS_BLOQUE < 0 || TEXTOS_BLOQUE == 3
@@ -2070,6 +2082,10 @@ TEXTO(NoSePudoGuardar, "Не удалось сохранить: %s")
 TEXTO(NoSePudoAbrir, "Не удалось открыть: %s")
 TEXTO(EscalaDeLaInterfaz, "Масштаб интерфейса")
 TEXTO(EscalaAutomatica, "Автоматически (как у монитора)")
+TEXTO(EstablecerPanel, "Настроить панель")
+TEXTO(RestaurarPaneles, "Восстановить панели")
+TEXTO(MostrarInterfaz, "Показать интерфейс")
+TEXTO(OcultarInterfaz, "Скрыть интерфейс")
 #endif
 
 #if TEXTOS_BLOQUE < 0 || TEXTOS_BLOQUE == 4
@@ -2588,6 +2604,10 @@ TEXTO(NoSePudoGuardar, "Speichern nicht möglich: %s")
 TEXTO(NoSePudoAbrir, "Öffnen nicht möglich: %s")
 TEXTO(EscalaDeLaInterfaz, "Oberflächenskalierung")
 TEXTO(EscalaAutomatica, "Automatisch (Monitorskalierung)")
+TEXTO(EstablecerPanel, "Panel festlegen")
+TEXTO(RestaurarPaneles, "Panels wiederherstellen")
+TEXTO(MostrarInterfaz, "Oberfläche anzeigen")
+TEXTO(OcultarInterfaz, "Oberfläche ausblenden")
 #endif
 
 #if TEXTOS_BLOQUE < 0 || TEXTOS_BLOQUE == 5
@@ -3073,4 +3093,8 @@ TEXTO(NoSePudoGuardar, "保存できませんでした：%s")
 TEXTO(NoSePudoAbrir, "開けませんでした：%s")
 TEXTO(EscalaDeLaInterfaz, "インターフェースの拡大率")
 TEXTO(EscalaAutomatica, "自動（モニターの設定）")
+TEXTO(EstablecerPanel, "パネルを設定")
+TEXTO(RestaurarPaneles, "パネルを復元")
+TEXTO(MostrarInterfaz, "インターフェースを表示")
+TEXTO(OcultarInterfaz, "インターフェースを非表示")
 #endif

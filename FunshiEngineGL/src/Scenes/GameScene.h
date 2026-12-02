@@ -83,7 +83,12 @@ private:
     // es la primera camara de la escena (o la que se siembra al inicio).
     GameObject* requestedActiveCamera = nullptr;
     int contadorCamaras = 0;
-    bool ventanaCamarasAbierta = true;
+    bool ventanaCamarasAbierta = false;
+    // Menu contextual del viewport (clic derecho sin arrastre): se pide desde
+    // EditorInput al soltar el boton y se dibuja dentro de GameScene::GUI().
+    bool menuViewportPendiente_ = false;
+    float menuViewportX_ = 0.0f;
+    float menuViewportY_ = 0.0f;
     std::unique_ptr<SceneRegistry> sceneRegistry;
     std::unique_ptr<PhysicsEngine> phisics;
     // Registro central de assets (meshes CPU compartidos). Se inyecta a
@@ -221,6 +226,7 @@ private:
     // (preview del editor). Solo corre con GUI del editor; en el juego
     // exportado no hay seleccion ni ventana.
     void pintarVistaInterfaz();
+    void pintarMenuContextualViewport();
 
     // Cola de compilacion de scripts (play mode). Cada script se agenda y se
     // procesa en DOS fases para que la barra de estado muestre "Compilando X
@@ -276,6 +282,7 @@ public:
     AudioEngine* getAudioEngine() const noexcept;
     void GUI();
     void pintarVentanaCamaras();
+    void solicitarMenuContextualViewport(float x, float y) noexcept;
     void update(float deltaTime);
 
     // Recorre la escena y pide a cada emisor de particulas que suelte las

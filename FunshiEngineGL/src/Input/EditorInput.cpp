@@ -145,6 +145,8 @@ void EditorInput::aplicarModoCursor(GLFWwindow* window) {
     const bool enEditor = dentroDelEditor();
     if (juego || !enEditor) {
         mouseDerechoParaNavegar = false;
+        clicDerechoEnViewport_ = false;
+        arrastreDerechoAcumulado_ = 0.0f;
         orbitando = false;
         cursorOcultoPorC = false;
         limpiarMovimientoCamara();
@@ -232,6 +234,7 @@ void EditorInput::aplicarMovimiento(float deltaTime) {
     if (teclaAdelante) z += 1.0f;
     if (teclaAtras) z -= 1.0f;
     if (x == 0.f && y == 0.f && z == 0.f) return;
+    if (mouseDerechoParaNavegar) clicDerechoEnViewport_ = false;
 
     const float modulo =
         std::sqrt(x * x + y * y + z * z);
