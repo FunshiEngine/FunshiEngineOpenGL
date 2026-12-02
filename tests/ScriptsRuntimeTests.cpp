@@ -94,7 +94,12 @@ const ApiScriptGameObject* tablaApi() {
         /* .materialFijarEmision = */ [](void*, float, float, float) {
             return false;
         },
-        /* .version = */ 6,
+        /* --- v7 (runtime v15) --- */
+        /* .animadorClip = */ [](void*, const char*) { return false; },
+        /* .animadorReproducir = */ [](void*) { return false; },
+        /* .animadorPausar = */ [](void*) { return false; },
+        /* .animadorReiniciar = */ [](void*) { return false; },
+        /* .version = */ 7,
     };
     return &tabla;
 }

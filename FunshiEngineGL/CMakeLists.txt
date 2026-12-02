@@ -699,6 +699,23 @@ set_target_properties(emisor-particulas-tests PROPERTIES
 )
 add_test(NAME emisor-particulas-tests COMMAND emisor-particulas-tests)
 
+# --- Pruebas headless de ClipAnimacion y AnimadorTransform --------------------
+add_executable(animador-transform-tests
+    ${FUNSHI_TESTS_CI_DIR}/AnimadorTransformTests.cpp
+)
+target_include_directories(animador-transform-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(animador-transform-tests PRIVATE funshi_engine)
+set_target_properties(animador-transform-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME animador-transform-tests COMMAND animador-transform-tests)
+
 # --- Prueba headless del campo texturaParticula del emisor -------------------
 add_executable(particulas-textura-tests
     ${SRC_DIR}/Objetos/Componentes/Efectos/EmisorParticulas.cpp

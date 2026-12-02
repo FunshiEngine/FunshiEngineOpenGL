@@ -176,7 +176,12 @@ const ApiScriptGameObject* tablaApi() {
         [](void*, bool activo) { objetoActivoStub = activo; },  // fijarActivo
         [](void*, float, float, float) { return true; },  // materialFijarDifuso
         [](void*, float, float, float) { return true; },  // materialFijarEmision
-        6,
+        // --- v7 (runtime v15) ---
+        [](void*, const char* ruta) { return ruta && std::string(ruta) == "Animaciones/idle.anim.json"; },
+        [](void*) { return true; },  // animadorReproducir
+        [](void*) { return true; },  // animadorPausar
+        [](void*) { return true; },  // animadorReiniciar
+        7,
     };
     return &tabla;
 }

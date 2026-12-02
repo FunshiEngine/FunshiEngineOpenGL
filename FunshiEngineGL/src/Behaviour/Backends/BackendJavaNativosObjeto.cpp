@@ -308,3 +308,29 @@ jboolean nativoMaterialFijarEmision(JNIEnv*, jclass, jlong o, jfloat r,
                ? JNI_TRUE
                : JNI_FALSE;
 }
+
+jboolean nativoAnimadorClip(JNIEnv* env, jclass, jlong o, jstring rutaClip) {
+    if (!rutaClip) return JNI_FALSE;
+    const std::string ruta = leerCadena(env, rutaClip);
+    return MotorScript::tablaApi()->animadorClip(comoObjeto(o), ruta.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoAnimadorReproducir(JNIEnv*, jclass, jlong o) {
+    return MotorScript::tablaApi()->animadorReproducir(comoObjeto(o))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoAnimadorPausar(JNIEnv*, jclass, jlong o) {
+    return MotorScript::tablaApi()->animadorPausar(comoObjeto(o))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoAnimadorReiniciar(JNIEnv*, jclass, jlong o) {
+    return MotorScript::tablaApi()->animadorReiniciar(comoObjeto(o))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}

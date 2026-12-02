@@ -320,6 +320,41 @@ bool materialFijarEmisionObjeto(void* objeto, float r, float g, float b) {
     return true;
 }
 
+AnimadorTransform* animadorTransformDe(void* objeto) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    return owner ? owner->getComponent<AnimadorTransform>() : nullptr;
+}
+
+bool animadorClipObjeto(void* objeto, const char* rutaClip) {
+    AnimadorTransform* anim = animadorTransformDe(objeto);
+    if (!anim || !rutaClip) return false;
+    anim->setRutaClip(rutaClip);
+    return anim->clip() != nullptr || rutaClip[0] == '\0';
+}
+
+bool animadorReproducirObjeto(void* objeto) {
+    AnimadorTransform* anim = animadorTransformDe(objeto);
+    if (!anim) return false;
+    anim->setReproduciendo(true);
+    return true;
+}
+
+bool animadorPausarObjeto(void* objeto) {
+    AnimadorTransform* anim = animadorTransformDe(objeto);
+    if (!anim) return false;
+    anim->setReproduciendo(false);
+    return true;
+}
+
+bool animadorReiniciarObjeto(void* objeto) {
+    AnimadorTransform* anim = animadorTransformDe(objeto);
+    if (!anim) return false;
+    anim->reiniciar();
+    if (GameObject* owner = static_cast<GameObject*>(objeto))
+        anim->aplicarPoseActual(*owner);
+    return true;
+}
+
 }  // namespace
 
 const ApiScriptGameObject* tablaApi() {
@@ -380,7 +415,12 @@ const ApiScriptGameObject* tablaApi() {
         /* .fijarActivo = */ fijarActivoObjeto,
         /* .materialFijarDifuso = */ materialFijarDifusoObjeto,
         /* .materialFijarEmision = */ materialFijarEmisionObjeto,
-        /* .version        = */ 6,
+        /* --- v7 (runtime v15) --- */
+        /* .animadorClip = */ animadorClipObjeto,
+        /* .animadorReproducir = */ animadorReproducirObjeto,
+        /* .animadorPausar = */ animadorPausarObjeto,
+        /* .animadorReiniciar = */ animadorReiniciarObjeto,
+        /* .version        = */ 7,
     };
     return &tabla;
 }
