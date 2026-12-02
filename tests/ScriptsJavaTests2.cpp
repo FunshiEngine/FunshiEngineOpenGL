@@ -60,7 +60,7 @@ int main() {
 
     CHECK(comportamiento.valido(), "objeto Java creado");
     CHECK(comportamiento.lenguaje == "java", "lenguaje = java");
-    CHECK(comportamiento.campos.size() == 53,
+    CHECK(comportamiento.campos.size() == 54,
           "campos publicos Java soportados reflejados (con long como objeto)");
 
     // Inyectar SerializeField y verificar por lectura.
@@ -209,6 +209,8 @@ int main() {
               buscar(valores, "hudSalida") &&
               buscar(valores, "hudSalida")->como<std::string>() == "3",
           "Java manipula interfaces web por nativos (estado, valor y salida)");
+    CHECK(buscar(valores, "v14Ok") && buscar(valores, "v14Ok")->como<bool>(),
+          "Java invoca todos los nativos de la API v14");
 
     ScriptRuntime::llamarContacto(comportamiento, nullptr, nullptr, nullptr,
                                   TipoContacto::Inicio);

@@ -121,4 +121,29 @@ bool serviciosInterfazNativaBotonPulsado(void* interfaz,
     return c->sistema().fuePulsado(idWidget);
 }
 
+bool serviciosInterfazNativaEstablecerTamanoWidget(void* interfaz,
+                                                   const char* idWidget,
+                                                   float w, float h) {
+    UIComponent* c = componenteInterfazNativa(interfaz);
+    if (!c || !idWidget) return false;
+    return c->lienzo().establecerTamano(idWidget, w, h);
+}
+
+bool serviciosInterfazNativaEstablecerColorWidget(void* interfaz,
+                                                  const char* idWidget,
+                                                  float r, float g, float b,
+                                                  float a) {
+    UIComponent* c = componenteInterfazNativa(interfaz);
+    if (!c || !idWidget) return false;
+    return c->lienzo().establecerColor(idWidget, r, g, b, a);
+}
+
+bool serviciosInterfazNativaEstablecerPosicionWidget(void* interfaz,
+                                                     const char* idWidget,
+                                                     float x, float y) {
+    UIComponent* c = componenteInterfazNativa(interfaz);
+    if (!c || !idWidget) return false;
+    return c->lienzo().establecerPosicion(idWidget, x, y);
+}
+
 }  // namespace MotorScript

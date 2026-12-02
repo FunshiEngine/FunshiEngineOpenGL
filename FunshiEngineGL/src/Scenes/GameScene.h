@@ -290,6 +290,11 @@ public:
     void emitirParticulas(float deltaTime);
     void registrarTeclaScript(int key, int action);
     void registrarMouseScript(double x, double y);
+    void registrarBotonMouseScript(int button, int action);
+    void descartarDeltaMouseScript();
+    bool cursorBloqueadoPorScripts() const noexcept {
+        return inputScripts.cursorBloqueado();
+    }
     // Si el puntero esta encima de un boton del HUD nativo: el juego no debe
     // seguir girando la camara con el raton mientras el boton lo tiene.
     bool ratonSobreInterfazNativa() const noexcept;

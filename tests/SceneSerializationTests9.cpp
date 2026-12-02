@@ -23,6 +23,13 @@
 #include <imgui_internal.h>
 #include <fstream>
 #include "../FunshiEngineGL/src/GUI/EditorTexto/EditorTextoInterface.h"
+#include "../FunshiEngineGL/src/Input/InputScripts.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/EmisorParticulas.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/UIComponent.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Juego2D/Animador2D.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Render/Material.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Render/SpriteRenderer.h"
+#include "../FunshiEngineGL/src/Particulas/SistemaParticulas.h"
 
 // Fisica: el paso es fijo (1/60) con subpasos, asi un frame largo avanza su
 // tiempo completo; quitar un cuerpo no reinicia los contactos de los demas; y
@@ -320,9 +327,153 @@ void estadoActivoHeredadoYUpdate() {
           "reactivar al dueno restaura la simulacion del RigidBody");
 }
 
+void apiScriptsV14() {
+    CHECK(MotorScript::versionRuntimeScript == 14,
+          "versionRuntimeScript se incremento a 14");
+
+    SceneRegistry registro;
+    GameObject* raiz = registro.getRoot();
+    GameObject* obj = registro.createObject(std::make_unique<SimpleObject>(), raiz);
+    std::snprintf(obj->inputName, sizeof(obj->inputName), "Heroe");
+    obj->getComponent<Transform>()->setTranslatef(3.0f, 4.0f, 5.0f);
+
+    auto emisor = std::make_unique<EmisorParticulas>();
+    EmisorParticulas* emisorPtr = emisor.get();
+    obj->addComponent(std::move(emisor));
+
+    auto sprite = std::make_unique<SpriteRenderer>();
+    SpriteRenderer* spritePtr = sprite.get();
+    obj->addComponent(std::move(sprite));
+
+    auto anim = std::make_unique<Animador2D>();
+    Animador2D* animPtr = anim.get();
+    animPtr->setColumnas(4);
+    animPtr->setFilas(2);
+    obj->addComponent(std::move(anim));
+
+    auto mat = std::make_unique<Material>();
+    Material* matPtr = mat.get();
+    obj->addComponent(std::move(mat));
+
+    auto ui = std::make_unique<UIComponent>();
+    UIComponent* uiPtr = ui.get();
+    WidgetUI barra;
+    barra.id = "vida";
+    barra.tipo = TipoWidgetUI::Panel;
+    barra.tamano = {100.0f, 12.0f};
+    uiPtr->lienzo().agregar(barra);
+    obj->addComponent(std::move(ui));
+
+    GameObject* camaraObj =
+        registro.createObject(std::make_unique<SimpleObject>(), raiz);
+    camaraObj->addComponent(std::make_unique<CameraComponent>());
+    GameObject* camaraActivada = nullptr;
+    auto activarCamara = [](void* ctx, GameObject* cam) -> bool {
+        if (!cam || !cam->getComponent<CameraComponent>()) return false;
+        *static_cast<GameObject**>(ctx) = cam;
+        return true;
+    };
+
+    InputScripts input;
+    SistemaParticulas particulas;
+    MotorScript::inyectarServiciosScript(nullptr, &registro, &input, nullptr,
+                                         nullptr, nullptr, &particulas,
+                                         activarCamara, &camaraActivada);
+
+    const auto* api = MotorScript::tablaApi();
+    const auto* srv = MotorScript::tablaServicios();
+    CHECK(api->version >= 6 && srv->version >= 11,
+          "tablas API (v6) y Servicios (v11) actualizadas para runtime v14");
+
+    // 1. EmisorParticulas
+    CHECK(api->emisorActivo(obj), "emisor arranca activo");
+    CHECK(api->emisorEstablecerActivo(obj, false) && !api->emisorActivo(obj),
+          "emisorEstablecerActivo apaga la emision continua");
+    CHECK(api->emisorFijarTasa(obj, 42) &&
+              emisorPtr->parametros().cantidadPorSegundo == 42,
+          "emisorFijarTasa actualiza cantidadPorSegundo");
+    CHECK(api->emisorEmitirRafaga(obj, 12) &&
+              particulas.particulas().size() == 12,
+          "emisorEmitirRafaga suelta 12 particulas inmediatas aun con emisor apagado");
+
+    // 2. Animador2D y SpriteRenderer
+    CHECK(api->animador2DFijarRango(obj, 2, 5, 15.0f, false) &&
+              animPtr->getPrimerFrame() == 2 &&
+              animPtr->getUltimoFrame() == 5 &&
+              animPtr->getFps() == 15.0f && !animPtr->getBucle(),
+          "animador2DFijarRango actualiza rango, fps y bucle");
+    CHECK(api->animador2DReproducir(obj, false) &&
+              !animPtr->getReproduciendo(),
+          "animador2DReproducir pausa el animador");
+    CHECK(api->animador2DReiniciar(obj) && animPtr->getFrameActual() == 2,
+          "animador2DReiniciar vuelve al primerFrame del rango");
+    CHECK(api->spriteFijarTinte(obj, 1.0f, 0.25f, 0.5f, 0.75f) &&
+              spritePtr->getTint()[1] == 0.25f &&
+              spritePtr->getTint()[3] == 0.75f,
+          "spriteFijarTinte actualiza el RGBA del sprite");
+    CHECK(api->spriteFijarFlipX(obj, true) && spritePtr->getFlipX(),
+          "spriteFijarFlipX espeja el sprite horizontalmente");
+
+    // 3. Estado activo y Material
+    CHECK(api->estaActivo(obj), "objeto arranca activo via API");
+    api->fijarActivo(obj, false);
+    CHECK(!api->estaActivo(obj) && !obj->getState(),
+          "fijarActivo(false) desactiva el GameObject");
+    api->fijarActivo(obj, true);
+    CHECK(api->estaActivo(obj), "fijarActivo(true) reactiva el GameObject");
+    CHECK(api->materialFijarDifuso(obj, 0.9f, 0.1f, 0.2f) &&
+              matPtr->getDiffuse()[0] == 0.9f,
+          "materialFijarDifuso actualiza color difuso");
+    CHECK(api->materialFijarEmision(obj, 0.4f, 0.5f, 0.6f) &&
+              matPtr->getEmission()[2] == 0.6f,
+          "materialFijarEmision actualiza color de emision");
+
+    // 4. Botones de mouse y bloqueo de cursor
+    input.onMouseButton(0, 1);
+    CHECK(srv->botonMouseSostiene(0) && srv->botonMousePresionado(0) &&
+              !srv->botonMouseSoltado(0),
+          "boton izquierdo presionado reporta sostiene y edge presionado");
+    input.avanzarFrame();
+    CHECK(srv->botonMouseSostiene(0) && !srv->botonMousePresionado(0),
+          "avanzarFrame limpia el edge presionado manteniendo sostiene");
+    input.onMouseButton(0, 0);
+    CHECK(!srv->botonMouseSostiene(0) && srv->botonMouseSoltado(0),
+          "soltar el boton dispara edge soltado");
+    srv->fijarCursorBloqueado(true);
+    CHECK(srv->cursorBloqueado(), "fijarCursorBloqueado(true) se refleja");
+    srv->fijarCursorBloqueado(false);
+    CHECK(!srv->cursorBloqueado(), "fijarCursorBloqueado(false) libera cursor");
+
+    // 5. UIComponent dinamico
+    void* hud = srv->interfazNativaDeObjeto("Heroe");
+    CHECK(hud == uiPtr, "interfazNativaDeObjeto encuentra el UIComponent");
+    CHECK(srv->interfazNativaEstablecerTamanoWidget(hud, "vida", 65.0f, 14.0f) &&
+              uiPtr->lienzo().widgets()[0].tamano.x == 65.0f,
+          "interfazNativaEstablecerTamanoWidget cambia tamano de barra");
+    CHECK(srv->interfazNativaEstablecerColorWidget(hud, "vida", 1.0f, 0.0f,
+                                                   0.0f, 0.8f) &&
+              uiPtr->lienzo().widgets()[0].color.r == 1.0f &&
+              uiPtr->lienzo().widgets()[0].color.a == 0.8f,
+          "interfazNativaEstablecerColorWidget cambia color RGBA");
+    CHECK(srv->interfazNativaEstablecerPosicionWidget(hud, "vida", 25.0f,
+                                                      30.0f) &&
+              uiPtr->lienzo().widgets()[0].desplazamiento.x == 25.0f &&
+              uiPtr->lienzo().widgets()[0].desplazamiento.y == 30.0f,
+          "interfazNativaEstablecerPosicionWidget cambia posicion");
+
+    // 6. Camara activa
+    CHECK(!srv->fijarCamaraActiva(obj),
+          "fijarCamaraActiva rechaza un objeto sin CameraComponent");
+    CHECK(srv->fijarCamaraActiva(camaraObj) && camaraActivada == camaraObj,
+          "fijarCamaraActiva cambia la camara activa a una camara valida");
+
+    MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+}
+
 int main() {
     deleteObjectBorraDescendientes();
     estadoActivoHeredadoYUpdate();
+    apiScriptsV14();
     fisicaPasoFijoYContactosAlQuitar();
     dosComponentesIgualesTienenPanelPropio();
     elTituloTraducidoNoCambiaLaVentana();

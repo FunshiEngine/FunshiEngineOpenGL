@@ -152,17 +152,22 @@ void EditorInput::aplicarModoCursor(GLFWwindow* window) {
         limpiarMovimientoCamara();
     }
     const bool interfazVisible = scene->isEditorActivo();
-    const bool ocultar = !juego && enEditor &&
-                         (mouseDerechoParaNavegar ||
-                          (!interfazVisible && cursorOcultoPorC));
+    const bool bloquearEnJuego =
+        juego && !scene->isSimulacionPausada() &&
+        scene->cursorBloqueadoPorScripts();
+    const bool ocultar = bloquearEnJuego ||
+                         (!juego && enEditor &&
+                          (mouseDerechoParaNavegar ||
+                           (!interfazVisible && cursorOcultoPorC)));
     const int modo = ocultar ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL;
     if (glfwGetInputMode(window, GLFW_CURSOR) != modo) {
         glfwSetInputMode(window, GLFW_CURSOR, modo);
         // Al atrapar/soltar el cursor (GLFW_CURSOR_DISABLED mueve el cursor
         // virtual al centro pero el OS queda donde estaba) se descarta el
-        // delta acumulado del look.
+        // delta acumulado del look y el de los scripts.
         firstTimeMouseX = true;
         firstTimeMouseY = true;
+        scene->descartarDeltaMouseScript();
     }
 }
 

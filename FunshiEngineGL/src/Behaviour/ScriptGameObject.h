@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 13;
+constexpr int versionRuntimeScript = 14;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -96,6 +96,27 @@ struct ApiScriptGameObject {
     bool (*rotacionCongelada)(const void* objeto, int eje);
     bool (*fijarFreezeRotacion)(void* objeto, bool x, bool y, bool z);
 
+    // --- v6 (runtime v14): particulas, Animador2D/Sprite, activo y material ---
+    // EmisorParticulas: devuelve false si el objeto no tiene emisor.
+    bool (*emisorActivo)(const void* objeto);
+    bool (*emisorEstablecerActivo)(void* objeto, bool activo);
+    bool (*emisorFijarTasa)(void* objeto, int cantidadPorSegundo);
+    // Suelta N particulas inmediatas en la posicion global del objeto.
+    bool (*emisorEmitirRafaga)(void* objeto, int cantidad);
+    // Animador2D y SpriteRenderer: devuelve false si falta el componente.
+    bool (*animador2DFijarRango)(void* objeto, int primerFrame, int ultimoFrame,
+                                 float fps, bool bucle);
+    bool (*animador2DReproducir)(void* objeto, bool reproduciendo);
+    bool (*animador2DReiniciar)(void* objeto);
+    bool (*spriteFijarTinte)(void* objeto, float r, float g, float b, float a);
+    bool (*spriteFijarFlipX)(void* objeto, bool flip);
+    // Estado activo del objeto en la jerarquia (acompana a GameObject::state).
+    bool (*estaActivo)(const void* objeto);
+    void (*fijarActivo)(void* objeto, bool activo);
+    // Propiedades dinamicas de Material (parpadeo de dano, emision).
+    bool (*materialFijarDifuso)(void* objeto, float r, float g, float b);
+    bool (*materialFijarEmision)(void* objeto, float r, float g, float b);
+
     // Version de la tabla (siempre al final).
     int version;
 };
@@ -115,6 +136,7 @@ class InputScripts;
 class EstadoInterfaces;
 class PhysicsEngine;
 class EditorController;
+class SistemaParticulas;
 
 namespace MotorScript {
 
@@ -276,6 +298,28 @@ struct ScriptServices {
     // Si ese boton se pulso en el frame actual (flanco de pulsacion).
     bool (*interfazNativaBotonPulsado)(void* interfaz, const char* idWidget);
 
+    // --- v11 (runtime v14): botones de mouse, cursor FPS, HUD dinamico y camara ---
+    // Botones de mouse (codigos GLFW: 0 = izquierdo, 1 = derecho, 2 = central).
+    bool (*botonMouseSostiene)(int boton);
+    bool (*botonMousePresionado)(int boton);
+    bool (*botonMouseSoltado)(int boton);
+    // Bloqueo del cursor en modo juego (FPS/TPS): true captura el cursor para
+    // mirar 360 grados; false lo libera para menus con botones UIComponent.
+    void (*fijarCursorBloqueado)(bool bloqueado);
+    bool (*cursorBloqueado)();
+    // Propiedades dinamicas de widgets en UIComponent (barras de vida, progreso).
+    bool (*interfazNativaEstablecerTamanoWidget)(void* interfaz,
+                                                 const char* idWidget, float w,
+                                                 float h);
+    bool (*interfazNativaEstablecerColorWidget)(void* interfaz,
+                                                const char* idWidget, float r,
+                                                float g, float b, float a);
+    bool (*interfazNativaEstablecerPosicionWidget)(void* interfaz,
+                                                   const char* idWidget,
+                                                   float x, float y);
+    // Cambia la camara activa de la escena al objeto con CameraComponent dado.
+    bool (*fijarCamaraActiva)(void* objetoCamara);
+
     // Version de la tabla (siempre al final).
     int version;
 };
@@ -288,11 +332,13 @@ const ScriptServices* tablaServicios();
 // desconectar; al desconectar tambien se detienen los handles de audio creados
 // por scripts y se descartan las peticiones de objetos sin aplicar.
 // ScriptGameObject no depende de las cabeceras de Audio/Scenes/Input.
-void inyectarServiciosScript(AudioEngine* audio, SceneRegistry* escena,
-                             InputScripts* input,
-                             PhysicsEngine* fisica = nullptr,
-                             EditorController* editor = nullptr,
-                             EstadoInterfaces* interfaces = nullptr);
+void inyectarServiciosScript(
+    AudioEngine* audio, SceneRegistry* escena, InputScripts* input,
+    PhysicsEngine* fisica = nullptr, EditorController* editor = nullptr,
+    EstadoInterfaces* interfaces = nullptr,
+    SistemaParticulas* particulas = nullptr,
+    bool (*fijarCamara)(void* contexto, GameObject* camara) = nullptr,
+    void* contextoCamara = nullptr);
 
 // Aplica las peticiones de crear/clonar/destruir/agregar acumuladas por los
 // scripts durante el frame. La llama GameScene al terminar de actualizar los

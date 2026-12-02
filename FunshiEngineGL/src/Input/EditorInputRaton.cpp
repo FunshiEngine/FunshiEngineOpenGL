@@ -21,6 +21,18 @@
 void EditorInput::onMouseButton(GLFWwindow* window, int button, int action,
                                 int mods) {
     (void)mods;
+    if (scene) {
+        // Si el cursor visible esta sobre un boton del HUD nativo al pulsar,
+        // el clic pertenece a la interfaz; un release siempre se reenvia para
+        // no dejar botones pegados.
+        const bool cursorVisible =
+            !window ||
+            glfwGetInputMode(window, GLFW_CURSOR) != GLFW_CURSOR_DISABLED;
+        const bool sobreInterfaz =
+            action == GLFW_PRESS && cursorVisible &&
+            scene->ratonSobreInterfazNativa();
+        if (!sobreInterfaz) scene->registrarBotonMouseScript(button, action);
+    }
     if (button != GLFW_MOUSE_BUTTON_RIGHT) return;
     if (modoJuegoActivo()) {
         mouseDerechoParaNavegar = false;

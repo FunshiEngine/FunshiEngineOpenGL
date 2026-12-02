@@ -60,6 +60,8 @@ void* objetoCreado = reinterpret_cast<void*>(static_cast<intptr_t>(0x4000));
 void* objetoClonado = reinterpret_cast<void*>(static_cast<intptr_t>(0x5000));
 
 bool musicaReproducida = false;
+bool cursorLockStub = false;
+bool objetoActivoStub = true;
 
 }  // namespace
 
@@ -160,7 +162,21 @@ const ApiScriptGameObject* tablaApi() {
             freezeR[2] = z;
             return true;
         },
-        5,
+        // --- v6 (runtime v14) ---
+        [](const void*) { return true; },  // emisorActivo
+        [](void*, bool) { return true; },  // emisorEstablecerActivo
+        [](void*, int) { return true; },  // emisorFijarTasa
+        [](void*, int cantidad) { return cantidad > 0; },  // emisorEmitirRafaga
+        [](void*, int, int, float fps, bool) { return fps > 0.0f; },  // animador2DFijarRango
+        [](void*, bool) { return true; },  // animador2DReproducir
+        [](void*) { return true; },  // animador2DReiniciar
+        [](void*, float, float, float, float) { return true; },  // spriteFijarTinte
+        [](void*, bool) { return true; },  // spriteFijarFlipX
+        [](const void*) { return objetoActivoStub; },  // estaActivo
+        [](void*, bool activo) { objetoActivoStub = activo; },  // fijarActivo
+        [](void*, float, float, float) { return true; },  // materialFijarDifuso
+        [](void*, float, float, float) { return true; },  // materialFijarEmision
+        6,
     };
     return &tabla;
 }
@@ -256,7 +272,25 @@ const ScriptServices* tablaServicios() {
         [](void*, const char*, const char*) { return true; },  // interfazNativaEstablecerTexto
         [](void*, const char*, bool) { return true; },  // interfazNativaEstablecerVisibleWidget
         [](void*, const char*) { return false; },  // interfazNativaBotonPulsado
-        10,  // version
+        // --- v11 (runtime v14) ---
+        [](int boton) { return boton == 0; },  // botonMouseSostiene
+        [](int boton) { return boton == 1; },  // botonMousePresionado
+        [](int boton) { return boton == 2; },  // botonMouseSoltado
+        [](bool bloqueado) { cursorLockStub = bloqueado; },  // fijarCursorBloqueado
+        []() { return cursorLockStub; },  // cursorBloqueado
+        [](void*, const char* id, float w, float h) {
+            return id && std::string(id) == "barra" && w > 0.0f && h > 0.0f;
+        },  // interfazNativaEstablecerTamanoWidget
+        [](void*, const char* id, float, float, float, float) {
+            return id && std::string(id) == "barra";
+        },  // interfazNativaEstablecerColorWidget
+        [](void*, const char* id, float, float) {
+            return id && std::string(id) == "barra";
+        },  // interfazNativaEstablecerPosicionWidget
+        [](void* cam) {
+            return cam == reinterpret_cast<void*>(static_cast<intptr_t>(0x1234));
+        },  // fijarCamaraActiva
+        11,  // version
     };
     return &servicios;
 }

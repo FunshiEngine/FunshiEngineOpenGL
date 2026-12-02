@@ -49,6 +49,11 @@
 #include "../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "../Objetos/Componentes/Interfaz/UIComponent.h"
+#include "../Objetos/Componentes/Efectos/EmisorParticulas.h"
+#include "../Objetos/Componentes/Juego2D/Animador2D.h"
+#include "../Objetos/Componentes/Render/SpriteRenderer.h"
+#include "../Objetos/Componentes/Render/Material.h"
+#include "../Particulas/SistemaParticulas.h"
 #include "../WebUI/EstadoInterfaces.h"
 
 namespace MotorScript {
@@ -133,6 +138,15 @@ void serviciosInterfazNativaEstablecerVisible(void* interfaz, bool visible);
 bool serviciosInterfazNativaEstablecerTexto(void* interfaz, const char* idWidget, const char* texto);
 bool serviciosInterfazNativaEstablecerVisibleWidget(void* interfaz, const char* idWidget, bool visible);
 bool serviciosInterfazNativaBotonPulsado(void* interfaz, const char* idWidget);
+bool serviciosBotonMouseSostiene(int boton);
+bool serviciosBotonMousePresionado(int boton);
+bool serviciosBotonMouseSoltado(int boton);
+void serviciosFijarCursorBloqueado(bool bloqueado);
+bool serviciosCursorBloqueado();
+bool serviciosInterfazNativaEstablecerTamanoWidget(void* interfaz, const char* idWidget, float w, float h);
+bool serviciosInterfazNativaEstablecerColorWidget(void* interfaz, const char* idWidget, float r, float g, float b, float a);
+bool serviciosInterfazNativaEstablecerPosicionWidget(void* interfaz, const char* idWidget, float x, float y);
+bool serviciosFijarCamaraActiva(void* objetoCamara);
 
 }  // namespace MotorScript
 
@@ -148,6 +162,9 @@ extern InputScripts* g_input;
 extern PhysicsEngine* g_fisica;
 extern EditorController* g_editor;
 extern EstadoInterfaces* g_interfaces;
+extern SistemaParticulas* g_particulas;
+extern bool (*g_fijarCamara)(void* contexto, GameObject* camara);
+extern void* g_contextoCamara;
 extern ScriptAudioHandles g_sonidosScript;
 extern std::vector<AltaPendiente> altasPendientes_;
 extern std::vector<ComponentePendiente> componentesPendientes_;

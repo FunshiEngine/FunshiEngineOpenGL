@@ -118,13 +118,20 @@ void GameScene::update(float value) {
         // Audio: inyectar el motor y disparar los AudioSource automaticos.
         sincronizarAudioPlay(true);
 
-        // Scripts: cablear los servicios de escena (audio, busqueda, teclado)
-        // a la tabla que consultan los comportamientos via `servicios->...`.
-        MotorScript::inyectarServiciosScript(audioEngine.get(),
-                                              sceneRegistry.get(),
-                                              &inputScripts, phisics.get(),
-                                              editorController.get(),
-                                              &estadoInterfaces_);
+        // Scripts: cablear los servicios de escena (audio, busqueda, teclado,
+        // particulas y camara activa) a la tabla que consultan los scripts.
+        auto fijarCamaraDesdeScript = [](void* contexto,
+                                         GameObject* camara) -> bool {
+            auto* escena = static_cast<GameScene*>(contexto);
+            if (!escena || !camara || !camara->getComponent<CameraComponent>())
+                return false;
+            escena->setActiveCamera(camara);
+            return escena->getActiveCameraId() == camara->getId();
+        };
+        MotorScript::inyectarServiciosScript(
+            audioEngine.get(), sceneRegistry.get(), &inputScripts,
+            phisics.get(), editorController.get(), &estadoInterfaces_,
+            &sistemaParticulas, fijarCamaraDesdeScript, this);
 
         // Todos los scripts que necesitan (re)compilarse entran a la cola: su
         // progreso se ve en la barra "Estado" antes de bloquear con g++/javac.
@@ -260,4 +267,12 @@ void GameScene::registrarTeclaScript(int key, int action) {
 
 void GameScene::registrarMouseScript(double x, double y) {
     inputScripts.onMouseMove(x, y);
+}
+
+void GameScene::registrarBotonMouseScript(int button, int action) {
+    inputScripts.onMouseButton(button, action);
+}
+
+void GameScene::descartarDeltaMouseScript() {
+    inputScripts.descartarDeltaMouse();
 }

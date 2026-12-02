@@ -90,17 +90,32 @@ const ScriptServices* tablaServicios() {
         serviciosInterfazNativaEstablecerVisibleWidget,
         /* .interfazNativaBotonPulsado = */
         serviciosInterfazNativaBotonPulsado,
-        /* .version           = */ 10,
+        /* --- v11 (runtime v14) --- */
+        /* .botonMouseSostiene = */ serviciosBotonMouseSostiene,
+        /* .botonMousePresionado = */ serviciosBotonMousePresionado,
+        /* .botonMouseSoltado = */ serviciosBotonMouseSoltado,
+        /* .fijarCursorBloqueado = */ serviciosFijarCursorBloqueado,
+        /* .cursorBloqueado = */ serviciosCursorBloqueado,
+        /* .interfazNativaEstablecerTamanoWidget = */
+        serviciosInterfazNativaEstablecerTamanoWidget,
+        /* .interfazNativaEstablecerColorWidget = */
+        serviciosInterfazNativaEstablecerColorWidget,
+        /* .interfazNativaEstablecerPosicionWidget = */
+        serviciosInterfazNativaEstablecerPosicionWidget,
+        /* .fijarCamaraActiva = */ serviciosFijarCamaraActiva,
+        /* .version           = */ 11,
     };
     return &tabla;
 }
 
 // Llamada por GameScene al entrar en play (y al salir, con nullptrs) para
 // cablear el contexto real de la escena a la tabla de servicios.
-void inyectarServiciosScript(AudioEngine* audio, SceneRegistry* escena,
-                             InputScripts* input, PhysicsEngine* fisica,
-                             EditorController* editor,
-                             EstadoInterfaces* interfaces) {
+void inyectarServiciosScript(
+    AudioEngine* audio, SceneRegistry* escena, InputScripts* input,
+    PhysicsEngine* fisica, EditorController* editor,
+    EstadoInterfaces* interfaces, SistemaParticulas* particulas,
+    bool (*fijarCamara)(void* contexto, GameObject* camara),
+    void* contextoCamara) {
     if (!audio && !escena && !input) detenerSonidosScript();
     if (!escena) descartarPeticionesObjetos();
     g_audio = audio;
@@ -109,6 +124,9 @@ void inyectarServiciosScript(AudioEngine* audio, SceneRegistry* escena,
     g_fisica = fisica;
     g_editor = editor;
     g_interfaces = interfaces;
+    g_particulas = particulas;
+    g_fijarCamara = fijarCamara;
+    g_contextoCamara = contextoCamara;
 }
 
 void procesarPeticionesObjetos() {

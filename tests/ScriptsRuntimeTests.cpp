@@ -72,7 +72,29 @@ const ApiScriptGameObject* tablaApi() {
         /* .fijarFreezeRotacion = */ [](void*, bool, bool, bool) {
             return false;
         },
-        /* .version = */ 5,
+        /* --- v6 (runtime v14) --- */
+        /* .emisorActivo = */ [](const void*) { return false; },
+        /* .emisorEstablecerActivo = */ [](void*, bool) { return false; },
+        /* .emisorFijarTasa = */ [](void*, int) { return false; },
+        /* .emisorEmitirRafaga = */ [](void*, int) { return false; },
+        /* .animador2DFijarRango = */ [](void*, int, int, float, bool) {
+            return false;
+        },
+        /* .animador2DReproducir = */ [](void*, bool) { return false; },
+        /* .animador2DReiniciar = */ [](void*) { return false; },
+        /* .spriteFijarTinte = */ [](void*, float, float, float, float) {
+            return false;
+        },
+        /* .spriteFijarFlipX = */ [](void*, bool) { return false; },
+        /* .estaActivo = */ [](const void*) { return true; },
+        /* .fijarActivo = */ [](void*, bool) {},
+        /* .materialFijarDifuso = */ [](void*, float, float, float) {
+            return false;
+        },
+        /* .materialFijarEmision = */ [](void*, float, float, float) {
+            return false;
+        },
+        /* .version = */ 6,
     };
     return &tabla;
 }

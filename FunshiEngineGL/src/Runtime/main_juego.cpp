@@ -303,6 +303,7 @@ int EjecutarJuego(int argc, char* argv[]) {
         // update() avanza la fisica, los scripts y las animaciones.
         // gameScene() dibuja el frame con el estado ya actualizado.
         scene->update(Time::getDeltaTime());
+        input->aplicarModoCursor(window);
 
         // El frame arranca limpio: el color de fondo del perfil y el buffer de
         // profundidad a cero. Sin esta limpieza el test de profundidad

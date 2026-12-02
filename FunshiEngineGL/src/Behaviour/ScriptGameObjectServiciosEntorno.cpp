@@ -113,6 +113,32 @@ float serviciosDeltaMouseY() {
     return g_input ? g_input->deltaMouseY() : 0.0f;
 }
 
+bool serviciosBotonMouseSostiene(int boton) {
+    return g_input ? g_input->botonMouseSostiene(boton) : false;
+}
+
+bool serviciosBotonMousePresionado(int boton) {
+    return g_input ? g_input->botonMousePresionado(boton) : false;
+}
+
+bool serviciosBotonMouseSoltado(int boton) {
+    return g_input ? g_input->botonMouseSoltado(boton) : false;
+}
+
+void serviciosFijarCursorBloqueado(bool bloqueado) {
+    if (g_input) g_input->fijarCursorBloqueado(bloqueado);
+}
+
+bool serviciosCursorBloqueado() {
+    return g_input ? g_input->cursorBloqueado() : false;
+}
+
+bool serviciosFijarCamaraActiva(void* objetoCamara) {
+    if (!g_fijarCamara || !objetoCamara) return false;
+    return g_fijarCamara(g_contextoCamara,
+                         static_cast<GameObject*>(objetoCamara));
+}
+
 void serviciosFijarGravedadGlobal(float x, float y, float z) {
     if (g_fisica) g_fisica->fijarGravedad(x, y, z);
 }
