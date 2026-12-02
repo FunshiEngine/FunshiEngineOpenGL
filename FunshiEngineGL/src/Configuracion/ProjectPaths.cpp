@@ -165,11 +165,31 @@ std::string elegirRaizDeDatos(const std::string& rutaOriginal,
 } // namespace ProjectPathsDetalle
 
 namespace {
+
+std::string normalizarRutaAbsoluta(const std::string& ruta) {
+    if (ruta.empty()) return ruta;
+    std::error_code ec;
+    fs::path p(ruta);
+    if (!p.is_absolute()) p = fs::absolute(p, ec);
+    if (ec) return ruta;
+    return p.lexically_normal().string();
+}
+
 // Raiz efectiva. Cacheada con un static de ambito de funcion: son las mismas
 // rutas para todo el proceso y la comprobacion de escritura implica tocar el
 // disco, asi que no puede repetirse en cada llamada.
 std::string baseResuelta() {
     static const std::string base = [] {
+        // Override explícito para redirigir la raíz de datos/proyectos.
+        const char* envDir = std::getenv("FUNSHI_DATA_DIR");
+        if (!envDir || !*envDir) envDir = std::getenv("FUNSHI_PROJECTS_DATA_DIR");
+        if (envDir && *envDir) {
+            const std::string explicita = normalizarRutaAbsoluta(envDir);
+            if (esEscribible(explicita)) return explicita;
+            std::error_code ec;
+            fs::create_directories(explicita, ec);
+            return explicita;
+        }
         const std::string usuario = directorioDatosUsuario();
         return ProjectPathsDetalle::elegirRaizDeDatos(
             baseOriginal(), usuario.empty() ? usuario : usuario + "/FunshiEngine-DATA");
