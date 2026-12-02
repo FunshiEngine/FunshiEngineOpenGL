@@ -178,14 +178,19 @@ void MeshRenderer::aplicarSombras() {
 
 void MeshRenderer::aplicarMaterial(GameObject* objeto, const IMaterial* material) {
     if (material) {
+        const float* uvS = material->getUvScale();
+        const float* uvO = material->getUvOffset();
+        const float uvTransform[4] = {uvS[0], uvS[1], uvO[0], uvO[1]};
         shader_->setVec4("uMaterialAmbient", material->getAmbient());
         shader_->setVec4("uMaterialDiffuse", material->getDiffuse());
         shader_->setVec4("uMaterialSpecular", material->getSpecular());
         shader_->setVec4("uMaterialEmission", material->getEmission());
         shader_->setFloat("uMaterialShininess", material->getShininess());
+        shader_->setVec4("uMaterialUvTransform", uvTransform);
         return;
     }
 
+    const float uvIdentidad[4] = {1.f, 1.f, 0.f, 0.f};
     if (objeto) {
         if (Color* color = objeto->getComponent<Color>()) {
             // El pipeline inmediato solo seteaba GL_DIFFUSE al color; el resto
@@ -199,6 +204,7 @@ void MeshRenderer::aplicarMaterial(GameObject* objeto, const IMaterial* material
             shader_->setVec4("uMaterialSpecular", specular);
             shader_->setVec4("uMaterialEmission", emission);
             shader_->setFloat("uMaterialShininess", 0.f);
+            shader_->setVec4("uMaterialUvTransform", uvIdentidad);
             return;
         }
     }
@@ -210,6 +216,7 @@ void MeshRenderer::aplicarMaterial(GameObject* objeto, const IMaterial* material
     shader_->setVec4("uMaterialSpecular", defaults.getSpecular());
     shader_->setVec4("uMaterialEmission", defaults.getEmission());
     shader_->setFloat("uMaterialShininess", defaults.getShininess());
+    shader_->setVec4("uMaterialUvTransform", uvIdentidad);
 }
 
 bool MeshRenderer::enlazarSlotTextura(const std::string& path, int unit,
@@ -221,7 +228,8 @@ bool MeshRenderer::enlazarSlotTextura(const std::string& path, int unit,
         if (it == gpuTexturas_.end()) {
             if (!backend_) return false;
             auto gpu = std::make_unique<TextureGL>(*backend_);
-            gpu->upload(*image);
+            gpu->upload(*image, Rendering::Backend::TextureFilter::Linear, false,
+                        true);
             it = gpuTexturas_.emplace(image.get(), std::move(gpu)).first;
         }
         it->second->bindUnit(unit);

@@ -39,6 +39,7 @@ const std::size_t kMaxTexturePathLength = 4096;
 // guardadas con versiones anteriores.
 const char kMaterialMagicV1[4] = {'F', 'M', 't', 'A'};
 const char kMaterialMagicV2[4] = {'F', 'M', 't', 'B'};
+const char kMaterialMagicV3[4] = {'F', 'M', 't', 'C'};
 
 void escribirPath(std::ofstream* file, const std::string& path) {
     const std::uint32_t len = static_cast<std::uint32_t>(path.size());
@@ -53,6 +54,8 @@ Material::Material() {
     specular[0] = 0.5f; specular[1] = 0.5f; specular[2] = 0.5f; specular[3] = 1.f;
     emission[0] = 0.f; emission[1] = 0.f; emission[2] = 0.f; emission[3] = 1.f;
     shininess = 32.f;
+    uvScale[0] = 1.f; uvScale[1] = 1.f;
+    uvOffset[0] = 0.f; uvOffset[1] = 0.f;
 }
 
 void Material::leerPathTextura(std::ifstream* file, std::string& out) {
@@ -77,20 +80,19 @@ void Material::leerPathTextura(std::ifstream* file, std::string& out) {
 
 void Material::serializeComponent(std::ofstream* file) {
     if (!file || !file->is_open()) return;
-    // Magic v2: distingue este formato del v1 y del legacy (ver arriba).
-    file->write(kMaterialMagicV2, sizeof(kMaterialMagicV2));
+    // Magic v3: incluye los 4 slots de textura mas uvScale/uvOffset (tiling).
+    file->write(kMaterialMagicV3, sizeof(kMaterialMagicV3));
     file->write(reinterpret_cast<const char*>(ambient), sizeof(ambient));
     file->write(reinterpret_cast<const char*>(diffuse), sizeof(diffuse));
     file->write(reinterpret_cast<const char*>(specular), sizeof(specular));
     file->write(reinterpret_cast<const char*>(emission), sizeof(emission));
     file->write(reinterpret_cast<const char*>(&shininess), sizeof(float));
-    // Los paths se persisten relativos a la raiz de assets del proyecto (si
-    // esta fijada) para que la escena siga valida al mover/renombrar el
-    // proyecto entero.
     escribirPath(file, EditorConfig::relativizarRuta(diffuseMapPath_));
     escribirPath(file, EditorConfig::relativizarRuta(specularMapPath_));
     escribirPath(file, EditorConfig::relativizarRuta(normalMapPath_));
     escribirPath(file, EditorConfig::relativizarRuta(emissionMapPath_));
+    file->write(reinterpret_cast<const char*>(uvScale), sizeof(uvScale));
+    file->write(reinterpret_cast<const char*>(uvOffset), sizeof(uvOffset));
 }
 
 void Material::deserializeComponent(std::ifstream* file) {
@@ -100,13 +102,16 @@ void Material::deserializeComponent(std::ifstream* file) {
     }
     char magic[4];
     file->read(magic, sizeof(magic));
-    const bool esV2 =
+    const bool esV3 =
         file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
+        std::memcmp(magic, kMaterialMagicV3, sizeof(kMaterialMagicV3)) == 0;
+    const bool esV2 =
+        !esV3 && file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
         std::memcmp(magic, kMaterialMagicV2, sizeof(kMaterialMagicV2)) == 0;
     const bool esV1 =
-        !esV2 && file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
+        !esV3 && !esV2 && file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
         std::memcmp(magic, kMaterialMagicV1, sizeof(kMaterialMagicV1)) == 0;
-    if (!esV2 && !esV1) {
+    if (!esV3 && !esV2 && !esV1) {
         // Formato legacy (escenas viejas, sin texturas): rebobinar los 4
         // bytes leidos y leer los 5 campos como siempre.
         file->seekg(-static_cast<std::streamoff>(sizeof(magic)),
@@ -123,12 +128,20 @@ void Material::deserializeComponent(std::ifstream* file) {
     specularMapPath_.clear();
     normalMapPath_.clear();
     emissionMapPath_.clear();
+    uvScale[0] = 1.f; uvScale[1] = 1.f;
+    uvOffset[0] = 0.f; uvOffset[1] = 0.f;
 
-    if (esV2) {
+    if (esV3 || esV2) {
         leerPathTextura(file, diffuseMapPath_);
         leerPathTextura(file, specularMapPath_);
         leerPathTextura(file, normalMapPath_);
         leerPathTextura(file, emissionMapPath_);
+        if (esV3) {
+            file->read(reinterpret_cast<char*>(uvScale), sizeof(uvScale));
+            file->read(reinterpret_cast<char*>(uvOffset), sizeof(uvOffset));
+            if (uvScale[0] == 0.f) uvScale[0] = 1.f;
+            if (uvScale[1] == 0.f) uvScale[1] = 1.f;
+        }
     } else if (esV1) {
         // v1: solo difusa al final del payload; el resto de slots vacio.
         leerPathTextura(file, diffuseMapPath_);
@@ -148,3 +161,11 @@ void Material::setEmission(float r, float g, float b) {
     emission[0] = r; emission[1] = g; emission[2] = b; emission[3] = 1.f;
 }
 void Material::setShininess(float value) { shininess = value; }
+void Material::setUvScale(float u, float v) {
+    uvScale[0] = (u != 0.f) ? u : 1.f;
+    uvScale[1] = (v != 0.f) ? v : 1.f;
+}
+void Material::setUvOffset(float u, float v) {
+    uvOffset[0] = u;
+    uvOffset[1] = v;
+}

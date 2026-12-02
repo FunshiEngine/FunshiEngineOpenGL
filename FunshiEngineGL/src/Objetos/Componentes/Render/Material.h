@@ -38,6 +38,8 @@ private:
     float specular[4];
     float emission[4];
     float shininess;
+    float uvScale[2];
+    float uvOffset[2];
 
     std::string diffuseMapPath_;
     std::string specularMapPath_;
@@ -59,12 +61,16 @@ public:
     void setSpecular(float r, float g, float b);
     void setEmission(float r, float g, float b);
     void setShininess(float value);
+    void setUvScale(float u, float v);
+    void setUvOffset(float u, float v);
 
     const float* getAmbient() const override { return ambient; }
     const float* getDiffuse() const override { return diffuse; }
     const float* getSpecular() const override { return specular; }
     const float* getEmission() const override { return emission; }
     float getShininess() const override { return shininess; }
+    const float* getUvScale() const override { return uvScale; }
+    const float* getUvOffset() const override { return uvOffset; }
 
     // Slots de textura (descriptores): path a la imagen compartida por el
     // TextureManager. Vacio = slot sin textura.

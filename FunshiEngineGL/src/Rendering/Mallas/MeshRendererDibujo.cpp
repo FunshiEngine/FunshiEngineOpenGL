@@ -107,6 +107,11 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
                      glm::vec3(invView[3][0], invView[3][1], invView[3][2]));
     shader_->setFloat("uDistanceFadeStart", horizonteInicio_);
     shader_->setFloat("uDistanceFadeEnd", horizonteFin_);
+    shader_->setInt("uFogEnabled", nieblaActiva_ ? 1 : 0);
+    shader_->setVec3("uFogColor",
+                     glm::vec3(nieblaColor_[0], nieblaColor_[1], nieblaColor_[2]));
+    shader_->setFloat("uFogStart", nieblaInicio_);
+    shader_->setFloat("uFogEnd", nieblaFin_);
 
     const AnimadorEsqueletico* animEsqueletico =
         contexto ? contexto->getComponent<AnimadorEsqueletico>() : nullptr;

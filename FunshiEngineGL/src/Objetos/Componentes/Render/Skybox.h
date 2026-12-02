@@ -40,6 +40,12 @@ private:
     // Si el cubemap esta activo y debe renderizarse.
     bool visible = true;
 
+    // Niebla atmosferica opcional aplicada a mallas 3D cuando el Skybox esta activo.
+    bool fogEnabled = false;
+    float fogColor[3] = {0.78f, 0.72f, 0.60f};
+    float fogStart = 22.0f;
+    float fogEnd = 95.0f;
+
 protected:
     void serializeComponent(std::ofstream* file) override;
     void deserializeComponent(std::ifstream* file) override;
@@ -68,6 +74,20 @@ public:
 
     bool getVisible() const { return visible; }
     void setVisible(bool v) { visible = v; }
+
+    bool getFogEnabled() const { return fogEnabled; }
+    void setFogEnabled(bool v) { fogEnabled = v; }
+
+    const float* getFogColor() const { return fogColor; }
+    void setFogColor(float r, float g, float b) {
+        fogColor[0] = r; fogColor[1] = g; fogColor[2] = b;
+    }
+
+    float getFogStart() const { return fogStart; }
+    void setFogStart(float v) { fogStart = v; }
+
+    float getFogEnd() const { return fogEnd; }
+    void setFogEnd(float v) { fogEnd = v; }
 };
 
 #endif // SKYBOX_H

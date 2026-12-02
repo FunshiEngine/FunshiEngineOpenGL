@@ -168,8 +168,34 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     if (meshRenderer_) {
         if (ctx.modo2D) {
             meshRenderer_->setHorizonteVisual(0.0f, 1.0e9f);
+            meshRenderer_->setNiebla(false, nullptr, 0.0f, 1.0f);
         } else {
             meshRenderer_->setHorizonteVisual(horizonte.inicio, horizonte.fin);
+            bool nieblaActiva = false;
+            float colorNiebla[3] = {0.78f, 0.72f, 0.60f};
+            float inicioNiebla = 22.0f;
+            float finNiebla = 95.0f;
+            if (ctx.gameObjects && !ctx.gameObjects->isEmpty()) {
+                Position<GameObject*>* pos = ctx.gameObjects->first();
+                while (pos && pos->getElement()) {
+                    Skybox* sb = pos->getElement()->getComponent<Skybox>();
+                    if (sb && sb->getVisible()) {
+                        nieblaActiva = sb->getFogEnabled();
+                        const float* fc = sb->getFogColor();
+                        colorNiebla[0] = fc[0];
+                        colorNiebla[1] = fc[1];
+                        colorNiebla[2] = fc[2];
+                        inicioNiebla = sb->getFogStart();
+                        finNiebla = sb->getFogEnd();
+                        break;
+                    }
+                    pos = (pos != ctx.gameObjects->last())
+                              ? ctx.gameObjects->next(pos)
+                              : nullptr;
+                }
+            }
+            meshRenderer_->setNiebla(nieblaActiva, colorNiebla, inicioNiebla,
+                                     finNiebla);
         }
     }
 

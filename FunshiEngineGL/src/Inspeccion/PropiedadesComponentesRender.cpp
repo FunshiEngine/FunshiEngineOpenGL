@@ -74,6 +74,30 @@ void CatalogoPropiedades::registrarRender() {
             "emissionMap", "Textura de emision",
             [](Material* m) { return m->getEmissionMapPath(); },
             [](Material* m, const std::string& v) { m->setEmissionMapPath(v); }),
+        propiedadFlotante<Material>(
+            "uvScaleU", "Escala UV U",
+            [](Material* m) { return m->getUvScale()[0]; },
+            [](Material* m, float v) {
+                m->setUvScale(v, m->getUvScale()[1]);
+            }),
+        propiedadFlotante<Material>(
+            "uvScaleV", "Escala UV V",
+            [](Material* m) { return m->getUvScale()[1]; },
+            [](Material* m, float v) {
+                m->setUvScale(m->getUvScale()[0], v);
+            }),
+        propiedadFlotante<Material>(
+            "uvOffsetU", "Desplazamiento UV U",
+            [](Material* m) { return m->getUvOffset()[0]; },
+            [](Material* m, float v) {
+                m->setUvOffset(v, m->getUvOffset()[1]);
+            }),
+        propiedadFlotante<Material>(
+            "uvOffsetV", "Desplazamiento UV V",
+            [](Material* m) { return m->getUvOffset()[1]; },
+            [](Material* m, float v) {
+                m->setUvOffset(m->getUvOffset()[0], v);
+            }),
     });
 
     // --- EmisorParticulas ------------------------------------------------
@@ -245,6 +269,10 @@ void CatalogoPropiedades::registrarRender() {
             [](SpriteRenderer* s, float u0, float v0, float u1, float v1) {
                 s->setUvRect(u0, v0, u1, v1);
             }),
+        propiedadBooleana<SpriteRenderer>(
+            "nearestFilter", "Filtro cercano (pixel art)",
+            [](SpriteRenderer* s) { return s->getFiltroCercano(); },
+            [](SpriteRenderer* s, bool v) { s->setFiltroCercano(v); }),
     });
 
     // --- Animador2D ------------------------------------------------------

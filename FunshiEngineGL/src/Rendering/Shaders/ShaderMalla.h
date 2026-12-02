@@ -159,6 +159,13 @@ uniform vec4 uMaterialDiffuse;
 uniform vec4 uMaterialSpecular;
 uniform vec4 uMaterialEmission;
 uniform float uMaterialShininess;
+uniform vec4 uMaterialUvTransform; // xy = scale, zw = offset
+
+// Niebla atmosferica opcional configurada por el Skybox activo de la escena.
+uniform int uFogEnabled;
+uniform vec3 uFogColor;
+uniform float uFogStart;
+uniform float uFogEnd;
 
 // Texturas opcionales del Material. Con su flag en 0 el material se colorea
 // solo con los uniforms; cuando la textura esta, su texel multiplica
@@ -322,11 +329,15 @@ void main() {
                     0.0, 1.0);
     float opacidadDistancia = 1.0 - t * t;
 
+    // Coordenadas UV escaladas/desplazadas segun el material (tiling 3D).
+    vec2 uvScale = (uMaterialUvTransform.xy == vec2(0.0)) ? vec2(1.0) : uMaterialUvTransform.xy;
+    vec2 uv = vUv * uvScale + uMaterialUvTransform.zw;
+
     // Normal del fragmento: con normal map se perturba en espacio tangente
     // (vTbn); sin el, es la normal interpolada de la geometria.
     vec3 N = normalizarSeguro(vNormalWorld);
     if (uUseNormalMap == 1) {
-        vec3 tn = normalize(texture(uNormalTex, vUv).rgb * 2.0 - 1.0);
+        vec3 tn = normalize(texture(uNormalTex, uv).rgb * 2.0 - 1.0);
         N = normalizarSeguro(vTbn * tn);
     }
     vec3 V = normalizarSeguro(uCameraPosition - vWorldPos);
@@ -334,9 +345,9 @@ void main() {
     // El diffuse modulado que ven las luces: texel de textura por diffuse del
     // material (GL_MODULATE). Sin textura (o con la malla sin UVs) queda igual.
     vec3 baseDiffuse = uMaterialDiffuse.rgb;
-    if (uUseTexture == 1) baseDiffuse *= texture(uDiffuseTex, vUv).rgb;
+    if (uUseTexture == 1) baseDiffuse *= texture(uDiffuseTex, uv).rgb;
     vec3 baseSpecular = uMaterialSpecular.rgb;
-    if (uUseSpecularMap == 1) baseSpecular *= texture(uSpecularTex, vUv).rgb;
+    if (uUseSpecularMap == 1) baseSpecular *= texture(uSpecularTex, uv).rgb;
 
     // GL_LIGHT_MODEL_AMBIENT * material ambiente + emision, una sola vez.
     vec3 color = uGlobalAmbient * uMaterialAmbient.rgb;
@@ -345,8 +356,14 @@ void main() {
         color += contribucionLuz(i, N, V, vWorldPos, baseDiffuse, baseSpecular);
     }
     vec3 emision = uMaterialEmission.rgb;
-    if (uUseEmissionMap == 1) emision *= texture(uEmissionTex, vUv).rgb;
+    if (uUseEmissionMap == 1) emision *= texture(uEmissionTex, uv).rgb;
     color += emision;
+
+    if (uFogEnabled == 1) {
+        float rangoFog = max(0.0001, uFogEnd - uFogStart);
+        float factorFog = clamp((distanciaCamara - uFogStart) / rangoFog, 0.0, 1.0);
+        color = mix(color, uFogColor, factorFog);
+    }
 
     FragColor = vec4(color, uMaterialDiffuse.a * opacidadDistancia);
 }

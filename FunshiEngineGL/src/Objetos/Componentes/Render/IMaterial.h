@@ -49,6 +49,16 @@ public:
     virtual bool hasSpecularMap() const = 0;
     virtual bool hasNormalMap() const = 0;
     virtual bool hasEmissionMap() const = 0;
+
+    // Escala y desplazamiento de coordenadas UV (tiling en superficies 3D).
+    virtual const float* getUvScale() const {
+        static const float kUno[2] = {1.0f, 1.0f};
+        return kUno;
+    }
+    virtual const float* getUvOffset() const {
+        static const float kCero[2] = {0.0f, 0.0f};
+        return kCero;
+    }
 };
 
 #endif // IMATERIAL_H
