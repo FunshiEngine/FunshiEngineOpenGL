@@ -1,5 +1,7 @@
 # Estructura y relaciones del proyecto
 
+**Español** · [English](PROJECT_STRUCTURE.en.md) · [Português](PROJECT_STRUCTURE.pt.md) · [Русский](PROJECT_STRUCTURE.ru.md) · [Deutsch](PROJECT_STRUCTURE.de.md) · [日本語](PROJECT_STRUCTURE.ja.md)
+
 ## 1. Descripción general
 
 `FunshiEngineGL` es un editor/motor gráfico 3D en C++17. El ejecutable combina:
@@ -917,7 +919,7 @@ solo como orquestador de arranque y bucle.
   - El componente `UIComponent` guarda el lienzo (lo que se serializa) y el
     estado vivo (lo que no). Es un tipo nuevo, no una ampliación de
     `InterfaceComponent`: el nombre del tipo persistido **es** el formato de
-    datos, así que ampliar el componente web habría obliged a versionar su
+    datos, así que ampliar el componente web habría obligado a versionar su
     payload binario.
   - El renderer (`src/Rendering/UIRenderer.*`) es el **único** punto del
     sistema que sabe de ImGui: traduce los rectángulos del layout a
@@ -1279,8 +1281,6 @@ coincidir una vez y las ventanas vuelven a su lugar por defecto.
 -   `BehaviourReflection` implementa la reflexión por macros (`REFLECT_INICIO`,
   `CAMPO`, `ARRAY`, `GRUPO`, `GRUPOS`, `COMPONENTE`, `FIN`), la conversión de
   valores tipados y la serialización binaria autodescriptiva de los campos.
-  `CAMPO`, `ARRAY`, `GRUPO`, `GRUPOS`, `COMPONENTE`, `FIN`), la conversión de valores
-  tipados y la serialización binaria autodescriptiva de los campos.
 - Una referencia a un componente de otro objeto (`TagTipo::Componente`, macro
   `REFLECT_COMPONENTE(campo, "Tipo")`) se serializa por el **nombre del objeto
   dueño**. El motor la resuelve con dos ganchos que inyecta `GameScene`
@@ -1303,7 +1303,7 @@ coincidir una vez y las ventanas vuelven a su lugar por defecto.
   raices candidatas en un orden fijo y **empareja** `libjvm` y `javac` de una misma
   raiz, para que el `.class` se compile con el mismo JDK que lo ejecuta (con dos
   toolchains distintos, un `javac` mas nuevo que la JVM produce
-  `UnsupportedClassVersionError`, que el motor|reportaba como "clase no
+  `UnsupportedClassVersionError`, que el motor reportaba como "clase no
   encontrada"). `FUNSHI_LIBJVM` y `JAVAC` siguen mandando por encima de la
   busqueda; si la raiz elegida no trae `javac` (es un JRE) no se busca otro
   compilador. La biblioteca que entrega `FindJNI` llega horneada como la ruta
@@ -2137,7 +2137,7 @@ dentro de `ImGui/imgui.cpp`, código de terceros), y los puntos donde un motor
 suele necesitarlas están resueltos con otras herramientas:
 
 - **Rutas de assets**: `AssetPath` normaliza con `std::filesystem` (carga sobre
-  `std::path` con separadores y síndromes `.`/`..` del propio API), sin patrones.
+  `std::path` con separadores y segmentos `.`/`..` del propio API), sin patrones.
 - **Extensión de archivos**: predicados directos (`entrada.path().extension()`,
   comparaciones de `std::string`) en `GestorDeArchivos` y `AssetManager`.
 - **Configuración del editor**: `ConfigPersistence` (invocada por la fachada
@@ -2148,7 +2148,7 @@ suele necesitarlas están resueltos con otras herramientas:
   `std::string` exactas (búsqueda del look-ahead), no con matching; el patrón
   de las líneas del índice (`ObjectN<entero>.db`) se valida a mano, sin
   regex.
-- **Nombres de tipos**: `ComponentFactory`/`TypeUtils` comparan huesos
+- **Nombres de tipos**: `ComponentFactory`/`TypeUtils` comparan nombres
   exactamente (`"CameraComponent"` y alias `"Camera"`), sin patrones.
 
 **Conclusión**: no se incorpora ninguna dependencia de regex. Las necesidades
@@ -2156,4 +2156,4 @@ actuales de parsing son estructuradas (filesystem, JSON, binario, comparación
 literal) y una implementación con `std::regex` añadiría coste de compilación y
 de runtime sin cubrir ningún caso real. Si más adelante se necesitara validar
 nombres de archivos o campos con patrones (p. ej. prefijos de prefabs), la
-decisión sería revistarla puntualmente con `std::regex` (sin dependencia extra).
+decisión sería revisarla puntualmente con `std::regex` (sin dependencia extra).
