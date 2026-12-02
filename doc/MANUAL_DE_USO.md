@@ -1070,8 +1070,9 @@ La vista **Opciones** del menú de inicio tiene tres pestañas:
     en las chicas. Se aplica al instante, sigue al monitor si se mueve la
     ventana a otro y se recuerda al volver a abrir el editor. El reset general
     la devuelve a *Automatica*.
-- **Controles:** idioma (Espanol / English; cambia los textos al instante y
-  se recuerda al volver a abrir el editor), *Sensibilidad de camara*
+- **Controles:** idioma (Español, English, Português, Русский, Deutsch o
+  日本語; cambia los textos al instante y se recuerda al volver a abrir el
+  editor), *Sensibilidad de camara*
   (mouse-look, 0.02 a 5.0) y *Sensibilidad de movimiento* (velocidad de
   `WASD`, 0.1 a 5.0).
 

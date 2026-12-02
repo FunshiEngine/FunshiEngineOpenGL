@@ -1116,6 +1116,26 @@ set_target_properties(tema-tests PROPERTIES
 )
 add_test(NAME tema-tests COMMAND tema-tests)
 
+# Idiomas del editor (Textos.inc): todos los textos traducidos, los mismos %
+# que el idioma 0 y un glifo en las fuentes de Fuentes/ para cada caracter.
+add_executable(idiomas-tests
+    ${SRC_DIR}/ImGui/imgui.cpp
+    ${SRC_DIR}/ImGui/imgui_draw.cpp
+    ${SRC_DIR}/ImGui/imgui_tables.cpp
+    ${SRC_DIR}/ImGui/imgui_widgets.cpp
+    ${SRC_DIR}/Localizacion/Localizacion.cpp
+    ${FUNSHI_TESTS_CI_DIR}/IdiomasTests.cpp
+)
+target_include_directories(idiomas-tests PRIVATE ${SRC_DIR} ${SRC_DIR}/ImGui)
+target_compile_definitions(idiomas-tests PRIVATE
+    FUNSHI_FUENTES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Fuentes")
+set_target_properties(idiomas-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME idiomas-tests COMMAND idiomas-tests)
+
 # --- Pruebas del InterfaceComponent (serializacion binaria) ------------------
 # El componente guarda la ruta del .html de la interfaz mas su colocacion; el
 # formato nuevo lleva una marca para distinguirse del payload viejo (solo el

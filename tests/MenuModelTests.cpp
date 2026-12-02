@@ -48,7 +48,7 @@ int main() {
     {
         MenuModel m;
         CHECK(m.getIdioma() == "es", "idioma por defecto = es");
-        CHECK(m.getIdiomas().size() == 2, "dos idiomas disponibles");
+        CHECK(m.getIdiomas().size() == 6, "seis idiomas disponibles");
     }
 
     // 2. Traduccion es/en con efecto en vivo al cambiar el idioma.
@@ -356,8 +356,8 @@ int main() {
         CHECK(Localizacion::nombreIdioma("en") == "English",
               "el combo muestra el nombre del idioma, no el codigo");
 
-        // Idiomas numerados en orden: 0 = es, 1 = en.
-        CHECK(Localizacion::cantidadIdiomas() == 2, "dos bloques de idioma");
+        // Idiomas numerados en orden: 0 = es, 1 = en, 2 = pt, 3 = ru, 4 = de, 5 = ja.
+        CHECK(Localizacion::cantidadIdiomas() == 6, "seis bloques de idioma");
         CHECK(Localizacion::numeroIdioma("es") == 0, "espanol es el idioma 0");
         CHECK(Localizacion::numeroIdioma("en") == 1, "ingles es el idioma 1");
         CHECK(Localizacion::idioma(1).numero == 1 &&

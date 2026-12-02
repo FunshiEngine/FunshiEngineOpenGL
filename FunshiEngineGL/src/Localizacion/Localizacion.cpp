@@ -124,7 +124,7 @@ std::string normalizarIdioma(const std::string& valor) {
     // Nombres que pudo guardar una version vieja del editor o un usuario a
     // mano en el JSON de configuracion.
     static const std::unordered_map<std::string, std::string> alias = {
-        {"espa\xc3\xb1ol", "es"}, {"spanish", "es"}, {"castellano", "es"},
+        {"espanol", "es"}, {"spanish", "es"}, {"castellano", "es"},
         {"ingles", "en"},
     };
     auto it = alias.find(v);
@@ -148,6 +148,15 @@ const char* texto(std::size_t numeroIdioma, Texto texto) {
 
 const char* texto(const std::string& codigoIdioma, Texto t) {
     return texto(numeroIdioma(codigoIdioma), t);
+}
+
+std::size_t textosSinTraducir(std::size_t numeroIdioma) {
+    if (numeroIdioma == 0 || numeroIdioma >= kCantidadIdiomas) return 0;
+    std::size_t vacios = 0;
+    for (std::size_t i = 0; i < kCantidadTextos; ++i) {
+        if (kTextos[numeroIdioma * kCantidadTextos + i][0] == '\0') ++vacios;
+    }
+    return vacios;
 }
 
 void fijarIdiomaActual(const std::string& codigo) {

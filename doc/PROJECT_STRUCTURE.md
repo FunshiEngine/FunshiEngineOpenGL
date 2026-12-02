@@ -1115,7 +1115,9 @@ Todos los textos que muestra el motor viven en un solo archivo,
 
 - El archivo tiene un bloque por idioma. Cada bloque empieza con
   `IDIOMA(numero, "codigo", "nombre")` y los numeros van en orden: `0` es el
-  espanol (idioma base), `1` el ingles, y asi.
+  espanol (idioma base), `1` el ingles, `2` el portugues (de Brasil), `3` el
+  ruso, `4` el aleman y `5` el japones. El nombre va escrito en su propio
+  idioma (`"Español"`, `"Русский"`, `"日本語"`): es lo que muestra el combo.
 - Todos los bloques tienen los mismos **N** textos en el mismo orden
   (`Localizacion::kCantidadTextos`). N es la distancia entre un idioma y el
   siguiente.
@@ -1130,10 +1132,14 @@ Todos los textos que muestra el motor viven en un solo archivo,
   idioma inexistente usa el idioma 0.
 - La configuracion guarda el **codigo** (`"es"`, `"en"`), no el numero ni el
   nombre, asi reordenar o renombrar idiomas no rompe lo guardado. Los valores
-  viejos (`"Espanol"`, `"English"`) se migran al cargar.
+  viejos (`"Espanol"` sin eñe, `"English"`) se migran al cargar.
 - Agregar un texto: una linea `TEXTO(Nombre, "...")` en **cada** bloque, en la
-  misma posicion. Agregar un idioma: copiar el bloque 0 al final, numerarlo y
-  traducirlo; aparece solo en el combo de idioma.
+  misma posicion. Agregar un idioma: `ExtractorTextosCpp --nuevo-idioma
+  <codigo> <nombre>` agrega el bloque al final con los textos vacios y
+  `--traducciones <json> --bloque N` los carga; aparece solo en el combo de
+  idioma. `idiomas-tests` falla si quedan textos sin traducir
+  (`Localizacion::textosSinTraducir`) o si un caracter no tiene glifo en las
+  fuentes de `Fuentes/`.
 - Para ImGui, `Localizacion::etiqueta(Texto::X)` arma `"<texto>###X"`: el ID
   no cambia al cambiar de idioma. Los modales traducen el título y mantienen
   un ID fijo (`"###DialogoRenombrar"`); su `OpenPopup` usa ese mismo ID.
@@ -1141,12 +1147,15 @@ Todos los textos que muestra el motor viven en un solo archivo,
   cambiar el idioma (`Localizacion::fijarIdiomaActual`); las ventanas lo leen
   con `Localizacion::tr(Texto::X)` y cambian en el momento.
 - Normas de redacción: el archivo está en UTF-8 y los textos llevan su
-  ortografía (tildes, ñ, `¿?`; la fuente por defecto de ImGui tiene esos
-  caracteres y MSVC compila con `/utf-8`). En español se usa voseo
+  ortografía (tildes, ñ, `¿?`, cirílico, kana y kanji; los dibuja la fuente
+  Noto que carga `FuentesEditor` y MSVC compila con `/utf-8`). En español se usa voseo
   ("Escribí", "Seleccioná") y solo la primera letra en mayúscula
   ("Eliminar carpeta"); en inglés también ("Delete folder"). Siempre frases
   enteras: nada de "del %s" con una palabra suelta, porque otro idioma no
-  arma la frase igual.
+  arma la frase igual. Portugués, ruso y alemán usan trato formal; el japonés,
+  forma educada (desu/masu) y puntuación de ancho completo. Las traducciones
+  conservan los mismos especificadores `%` en el mismo orden (lo comprueban la
+  herramienta e `idiomas-tests`).
 - Herramienta: los textos se pasan del código a `Textos.inc` con
   `ExtractorTextosCpp` (repositorio aparte, `TheOpenTool`).
 
@@ -1635,6 +1644,9 @@ restantes compilan también con `BUILD_ENGINE=OFF`):
 - `tema-tests` (39): `TemaEditor` (aplicación del perfil `Apariencia`): el acento
   llega a todos los roles de ImGui y el modo B/N deja la paleta monocroma; la
   escala de la interfaz no se acumula al reaplicar y queda acotada.
+- `idiomas-tests` (25): los seis idiomas de `Textos.inc` en orden y con su
+  nombre propio, ningún texto sin traducir, los mismos `%` que el idioma 0 y
+  un glifo en Noto Sans / Noto Sans JP para cada carácter de cada texto.
 - `comandos-tests` (77): undo/redo del editor (7 comandos, cadena de redo
   múltiple, límite de 50 entradas y descripción del comando aplicado).
 - `manifiesto-assets-tests` (37): manifiesto `SceneAssets.json` (JSON round-trip de
@@ -1987,6 +1999,12 @@ GameScene → coordina todos los subsistemas del frame
   rellenos se duplican una sola vez aunque el estilo se aplique dos veces, la
   preferencia automática sigue al monitor, el valor se acota a [0.5, 4] y cada
   cambio se informa una sola vez.
+- `tests/IdiomasTests.cpp`: idiomas del editor. Comprueba que estén los seis
+  bloques en orden (`es`, `en`, `pt`, `ru`, `de`, `ja`), que ninguno deje
+  textos vacíos, que cada traducción tenga los mismos especificadores printf
+  que el español (un `%s` de más rompe `Localizacion::formato`) y que las
+  fuentes de `Fuentes/` tengan un glifo para cada carácter, con un control
+  (un carácter tailandés) para que la consulta de glifos no dé siempre true.
 - `tests/ComandosTests.cpp`: los 8 comandos del editor (`CrearObjetoComando`,
   `BorrarObjetoComando`, `ReparentarComando`, `TransformComando`,
   `AgregarComponenteComando`, `QuitarComponenteComando`, `LimpiarEscenaComando`,
