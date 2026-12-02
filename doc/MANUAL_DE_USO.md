@@ -7,13 +7,15 @@
 
 # Manual de uso de FunshiEngineGL
 
+**Español** · [English](MANUAL_DE_USO.en.md) · [Português](MANUAL_DE_USO.pt.md) · [Русский](MANUAL_DE_USO.ru.md) · [Deutsch](MANUAL_DE_USO.de.md) · [日本語](MANUAL_DE_USO.ja.md)
+
 Guia practica para usuarios del editor: como montar una escena, asignar assets
 por arrastre y escribir scripts con la API exacta que expone el motor.
 
 > Documentacion complementaria: [README.md](../README.md) (caracteristicas y
 > compilacion), [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) (arquitectura),
 > [CAMARAS_VISTAS_PREVIAS.md](CAMARAS_VISTAS_PREVIAS.md) (camaras) y
-> [FunshiEngineGL/DOCUMENTACION.md](FunshiEngineGL/DOCUMENTACION.md) (notas
+> [DOCUMENTACION.md](DOCUMENTACION.md) (notas
 > internas de arquitectura).
 
 ## Contenido
@@ -1149,8 +1151,8 @@ Los comportamientos del juego se escriben como **scripts dinamicos**: archivos
 `.cpp` o `.java` dentro del proyecto que el editor compila en caliente y
 ejecuta durante Depuración y Juego.
 
-- Se crean desde el explorador: clic derecho sobre la carpeta actual > "New
-  Script" y, en el dialogo que se abre, elegir **C++ (`.cpp`)** o **Java
+- Se crean desde el explorador: clic derecho sobre la carpeta actual > "Nuevo
+  script" y, en el dialogo que se abre, elegir **C++ (`.cpp`)** o **Java
   (`.java`)** (este ultimo disponible si el motor se compilo con soporte JNI).
 - **El nombre del archivo debe ser `<ClassName>.cpp`** (la clase == nombre del
   archivo). El backend compila la clase como `FUNSHI_<ClassName>` mediante
