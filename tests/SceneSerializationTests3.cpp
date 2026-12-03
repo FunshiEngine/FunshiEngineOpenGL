@@ -348,14 +348,14 @@ void reescrituraDeReferencias() {
             &listaExtra, raiz + PATH_SEP + "UI", raiz + PATH_SEP + "Interfaz");
         CHECK(cambiosExtra == 4,
               "RutasReescritura actualiza InterfaceComponent, UIComponent y EmisorParticulas");
-        CHECK(refIface->getRutaHtml() == raiz + PATH_SEP + "Interfaz/hud.html",
+        CHECK(refIface->getRutaHtml() == raiz + PATH_SEP + "Interfaz" + PATH_SEP + "hud.html",
               "InterfaceComponent queda bajo el prefijo nuevo");
         CHECK(refUi->lienzo().widgets()[0].rutaTextura ==
-                  raiz + PATH_SEP + "Interfaz/corazon.png",
+                  raiz + PATH_SEP + "Interfaz" + PATH_SEP + "corazon.png",
               "UIComponent actualiza rutaTextura de sus widgets");
-        CHECK(refEmisor->rutaPerfil() == raiz + PATH_SEP + "Interfaz/humo.json" &&
+        CHECK(refEmisor->rutaPerfil() == raiz + PATH_SEP + "Interfaz" + PATH_SEP + "humo.json" &&
                   refEmisor->texturaParticula() ==
-                      raiz + PATH_SEP + "Interfaz/gota.png",
+                      raiz + PATH_SEP + "Interfaz" + PATH_SEP + "gota.png",
               "EmisorParticulas actualiza rutaPerfil y texturaParticula");
     }
 
