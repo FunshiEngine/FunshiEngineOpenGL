@@ -160,23 +160,33 @@ TerrenoRenderer::GpuTerreno* TerrenoRenderer::sincronizar(const Terreno& terreno
     GpuTerreno& gpu = *entrada;
     gpu.ultimoFrame = frame_;
     const int res = datos.resolucion;
+    RegionTerreno region;
 
     if (gpu.revisionAlturas != terreno.revisionAlturas() || gpu.resolucion != res) {
-        gpu.subir(gpu.alturas, imagen(res, res, datos.heightmap.data(), TextureFormat::R16,
-                                      TextureFilter::Linear));
-        const float celdas = static_cast<float>(res - 1);
-        if (!gpu.quadtree.construir(res, datos.heightmap, datos.tamanoMundo[1],
-                                    datos.tamanoMundo[0] / celdas,
-                                    datos.tamanoMundo[2] / celdas))
-            return nullptr;
-        gpu.resolucion = res;
+        if (gpu.resolucion == res && gpu.alturas != kInvalidHandle && gpu.quadtree.valido() &&
+            terreno.regionDesde(MapaTerreno::Alturas, gpu.revisionAlturas, region)) {
+            subirRegion(gpu, terreno, MapaTerreno::Alturas, region);
+        } else {
+            gpu.subir(gpu.alturas, imagen(res, res, datos.heightmap.data(), TextureFormat::R16,
+                                          TextureFilter::Linear));
+            const float celdas = static_cast<float>(res - 1);
+            if (!gpu.quadtree.construir(res, datos.heightmap, datos.tamanoMundo[1],
+                                        datos.tamanoMundo[0] / celdas,
+                                        datos.tamanoMundo[2] / celdas))
+                return nullptr;
+            // La resolucion pudo cambiar: los huecos dependen de ella.
+            if (gpu.resolucion != res) gpu.revisionHuecos = 0;
+            gpu.resolucion = res;
+        }
         gpu.revisionAlturas = terreno.revisionAlturas();
-        // La resolucion pudo cambiar: los huecos dependen de ella.
-        gpu.revisionHuecos = 0;
     }
     if (gpu.revisionPintura != terreno.revisionPintura()) {
         const int resS = datos.resolucionSplat;
-        if (resS > 0 && datos.splatmap.size() == static_cast<std::size_t>(resS * resS * 4)) {
+        if (gpu.splat != kInvalidHandle && gpu.resolucionSplat == resS &&
+            terreno.regionDesde(MapaTerreno::Pintura, gpu.revisionPintura, region)) {
+            subirRegion(gpu, terreno, MapaTerreno::Pintura, region);
+        } else if (resS > 0 &&
+                   datos.splatmap.size() == static_cast<std::size_t>(resS * resS * 4)) {
             gpu.subir(gpu.splat, imagen(resS, resS, datos.splatmap.data(), TextureFormat::RGBA8,
                                         TextureFilter::Linear));
             gpu.resolucionSplat = resS;
@@ -185,40 +195,42 @@ TerrenoRenderer::GpuTerreno* TerrenoRenderer::sincronizar(const Terreno& terreno
     }
     if (gpu.revisionHuecos != terreno.revisionHuecos()) {
         const int celdas = res - 1;
-        gpu.hayHuecos = std::any_of(datos.holemap.begin(), datos.holemap.end(),
-                                    [](std::uint8_t h) { return h < 128u; });
-        if (datos.holemap.size() == static_cast<std::size_t>(celdas * celdas))
-            gpu.subir(gpu.huecos, imagen(celdas, celdas, datos.holemap.data(), TextureFormat::R8,
-                                         TextureFilter::Nearest));
+        if (gpu.huecos != kInvalidHandle && gpu.revisionHuecos != 0 &&
+            terreno.regionDesde(MapaTerreno::Huecos, gpu.revisionHuecos, region)) {
+            subirRegion(gpu, terreno, MapaTerreno::Huecos, region);
+        } else {
+            gpu.hayHuecos = std::any_of(datos.holemap.begin(), datos.holemap.end(),
+                                        [](std::uint8_t h) { return h < 128u; });
+            if (datos.holemap.size() == static_cast<std::size_t>(celdas * celdas))
+                gpu.subir(gpu.huecos, imagen(celdas, celdas, datos.holemap.data(),
+                                             TextureFormat::R8, TextureFilter::Nearest));
+        }
         gpu.revisionHuecos = terreno.revisionHuecos();
     }
     return gpu.alturas != kInvalidHandle ? &gpu : nullptr;
 }
 
-void TerrenoRenderer::actualizarRegion(const Terreno& terreno, int x0, int z0, int x1,
-                                       int z1, bool alturas, bool pintura, bool huecos) {
-    auto it = terrenos_.find(&terreno);
-    if (it == terrenos_.end() || !backend_ || !terreno.tieneDatos()) return;
-    GpuTerreno& gpu = *it->second;
+void TerrenoRenderer::subirRegion(GpuTerreno& gpu, const Terreno& terreno, MapaTerreno mapa,
+                                  const RegionTerreno& region) {
+    if (region.vacia()) return;
     const auto& datos = *terreno.datos();
     const int res = datos.resolucion;
-    if (res != gpu.resolucion) return;  // cambio de tamano: se sube entero
-    const int xa = std::clamp(std::min(x0, x1), 0, res - 1);
-    const int za = std::clamp(std::min(z0, z1), 0, res - 1);
-    const int xb = std::clamp(std::max(x0, x1), 0, res - 1);
-    const int zb = std::clamp(std::max(z0, z1), 0, res - 1);
+    const int xa = std::clamp(region.x0, 0, res - 1);
+    const int za = std::clamp(region.z0, 0, res - 1);
+    const int xb = std::clamp(region.x1, 0, res - 1);
+    const int zb = std::clamp(region.z1, 0, res - 1);
+    if (xb < xa || zb < za) return;
 
-    if (alturas && gpu.alturas != kInvalidHandle) {
+    if (mapa == MapaTerreno::Alturas) {
         auto bloque = recorte(datos.heightmap, res, 1, xa, za, xb - xa + 1, zb - za + 1);
         backend_->updateTexture2DRegion(
             gpu.alturas, xa, za,
             imagen(xb - xa + 1, zb - za + 1, bloque.data(), TextureFormat::R16,
                    TextureFilter::Linear));
         gpu.quadtree.actualizarRegion(xa, za, xb, zb, datos.heightmap);
-        gpu.revisionAlturas = terreno.revisionAlturas();
-    }
-    if (pintura && gpu.splat != kInvalidHandle && gpu.resolucionSplat > 0) {
-        // El splatmap tiene su propia resolucion: se pasa el rectangulo.
+    } else if (mapa == MapaTerreno::Pintura) {
+        // El splatmap tiene su propia resolucion: se pasa el rectangulo, con
+        // un texel de margen por el redondeo.
         const int resS = gpu.resolucionSplat;
         const float escala = static_cast<float>(resS - 1) / static_cast<float>(res - 1);
         const int sxa = std::clamp(static_cast<int>(xa * escala) - 1, 0, resS - 1);
@@ -230,22 +242,21 @@ void TerrenoRenderer::actualizarRegion(const Terreno& terreno, int x0, int z0, i
             gpu.splat, sxa, sza,
             imagen(sxb - sxa + 1, szb - sza + 1, bloque.data(), TextureFormat::RGBA8,
                    TextureFilter::Linear));
-        gpu.revisionPintura = terreno.revisionPintura();
-    }
-    if (huecos && gpu.huecos != kInvalidHandle) {
+    } else {
+        // Las celdas de la region: las que tienen un vertice en ella.
         const int celdas = res - 1;
-        const int cxb = std::min(xb, celdas - 1);
-        const int czb = std::min(zb, celdas - 1);
-        if (xa <= cxb && za <= czb) {
-            auto bloque = recorte(datos.holemap, celdas, 1, xa, za, cxb - xa + 1, czb - za + 1);
-            backend_->updateTexture2DRegion(
-                gpu.huecos, xa, za,
-                imagen(cxb - xa + 1, czb - za + 1, bloque.data(), TextureFormat::R8,
-                       TextureFilter::Nearest));
-        }
-        gpu.hayHuecos = std::any_of(datos.holemap.begin(), datos.holemap.end(),
-                                    [](std::uint8_t h) { return h < 128u; });
-        gpu.revisionHuecos = terreno.revisionHuecos();
+        const int cxa = std::max(xa - 1, 0), cza = std::max(za - 1, 0);
+        const int cxb = std::min(xb, celdas - 1), czb = std::min(zb, celdas - 1);
+        if (cxa > cxb || cza > czb) return;
+        auto bloque = recorte(datos.holemap, celdas, 1, cxa, cza, cxb - cxa + 1, czb - cza + 1);
+        backend_->updateTexture2DRegion(
+            gpu.huecos, cxa, cza,
+            imagen(cxb - cxa + 1, czb - cza + 1, bloque.data(), TextureFormat::R8,
+                   TextureFilter::Nearest));
+        // Basta con mirar la region: si antes habia huecos se sigue
+        // descartando (un discard de mas no cambia la imagen).
+        gpu.hayHuecos = gpu.hayHuecos || std::any_of(bloque.begin(), bloque.end(),
+                                                     [](std::uint8_t h) { return h < 128u; });
     }
 }
 

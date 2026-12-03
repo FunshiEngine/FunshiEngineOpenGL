@@ -21,6 +21,7 @@
 
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <string>
 
@@ -32,6 +33,19 @@ struct ParametrosGeneracionTerreno;
 }  // namespace funshi::assets
 
 class GameObject;
+
+// Mapas de datos del terreno, para saber que cambio.
+enum class MapaTerreno { Alturas = 0, Pintura = 1, Huecos = 2 };
+
+// Rectangulo de vertices del heightmap (inclusivo) que cambio.
+struct RegionTerreno {
+    int x0 = 0;
+    int z0 = 0;
+    int x1 = -1;
+    int z1 = -1;
+    bool vacia() const { return x1 < x0 || z1 < z0; }
+    void unir(const RegionTerreno& otra);
+};
 
 // Capa de pintura del terreno. El splatmap del .ftern guarda en cada texel el
 // peso de las cuatro capas (R, G, B, A). Sin textura, la capa pinta su color;
@@ -86,7 +100,15 @@ public:
     // Acceso para los pinceles: despues de tocar los datos hay que avisar con
     // marcarModificado.
     funshi::assets::DatosTerrenoAsset* datosEditables() { return datos_.get(); }
+    // Cambio en todo el mapa: el renderer y el collider lo rehacen entero.
     void marcarModificado(bool alturas, bool pintura, bool huecos);
+    // Cambio en una region (vertices del heightmap): el renderer y el collider
+    // rehacen solo esa parte.
+    void marcarRegion(const RegionTerreno& region, bool alturas, bool pintura, bool huecos);
+    // Region que cubre todos los cambios del mapa posteriores a la revision
+    // `vista`. false si hay que rehacer el mapa entero (un cambio completo o
+    // uno que ya salio del registro).
+    bool regionDesde(MapaTerreno mapa, std::uint64_t vista, RegionTerreno& region) const;
     bool tieneCambiosSinGuardar() const { return sinGuardar_; }
     const std::string& getUltimoError() const { return ultimoError_; }
 
@@ -142,6 +164,20 @@ private:
     std::uint64_t revisionPintura_ = 1;
     std::uint64_t revisionHuecos_ = 1;
     std::uint64_t revisionCapas_ = 1;
+
+    // Ultimos cambios por region de cada mapa. Un consumidor que vio la
+    // revision `base` o una posterior puede rehacer solo la union de los
+    // cambios que le faltan.
+    struct RegistroCambios {
+        std::uint64_t base = 1;
+        std::deque<std::pair<std::uint64_t, RegionTerreno>> cambios;
+    };
+    static constexpr std::size_t kCambiosRegistrados = 256;
+    RegistroCambios registros_[3];
+
+    std::uint64_t& revision(MapaTerreno mapa);
+    std::uint64_t revision(MapaTerreno mapa) const;
+    void cambioCompleto(MapaTerreno mapa);
 
     void asignarDatos(std::unique_ptr<funshi::assets::DatosTerrenoAsset> datos,
                       const std::string& ruta);

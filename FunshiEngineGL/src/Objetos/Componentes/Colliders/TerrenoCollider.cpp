@@ -63,19 +63,31 @@ std::unique_ptr<btCollisionShape> TerrenoCollider::createCollisionShape() {
     return compuesta;
 }
 
-bool TerrenoCollider::desactualizado() const {
+TerrenoCollider::Sincronizacion TerrenoCollider::sincronizar() {
     const Terreno* terreno = terrenoDe(owner);
-    if (!terreno) return false;
-    return terreno->revisionAlturas() != revisionAlturas_ ||
-           terreno->revisionHuecos() != revisionHuecos_;
-}
-
-void TerrenoCollider::reconstruirRegion(int x0, int z0, int x1, int z1) {
-    const Terreno* terreno = terrenoDe(owner);
-    if (!terreno || !terreno->tieneDatos() || !compuesta_ || !collisionShape) return;
-    forma_->reconstruirRegion(*compuesta_, *terreno->datos(), x0, z0, x1, z1);
+    if (!terreno || !compuesta_ || !collisionShape) return Sincronizacion::AlDia;
+    if (terreno->revisionAlturas() == revisionAlturas_ &&
+        terreno->revisionHuecos() == revisionHuecos_)
+        return Sincronizacion::AlDia;
+    RegionTerreno alturas, huecos;
+    if (!terreno->tieneDatos() || forma_->bloquesPorLado() == 0 ||
+        !terreno->regionDesde(MapaTerreno::Alturas, revisionAlturas_, alturas) ||
+        !terreno->regionDesde(MapaTerreno::Huecos, revisionHuecos_, huecos))
+        return Sincronizacion::Completa;
+    RegionTerreno region = alturas;
+    region.unir(huecos);
     revisionAlturas_ = terreno->revisionAlturas();
     revisionHuecos_ = terreno->revisionHuecos();
+    if (region.vacia()) return Sincronizacion::AlDia;
+    // Un vertice toca las celdas de los dos lados.
+    const int celdas = terreno->resolucion() - 1;
+    forma_->reconstruirRegion(*compuesta_, *terreno->datos(),
+                              std::clamp(region.x0 - 1, 0, celdas - 1),
+                              std::clamp(region.z0 - 1, 0, celdas - 1),
+                              std::clamp(region.x1, 0, celdas - 1),
+                              std::clamp(region.z1, 0, celdas - 1));
+    revisionCajas_ = 0;
+    return Sincronizacion::Region;
 }
 
 void TerrenoCollider::dibujarCollider() {

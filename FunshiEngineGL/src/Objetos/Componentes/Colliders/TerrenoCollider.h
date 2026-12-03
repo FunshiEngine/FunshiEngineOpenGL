@@ -44,12 +44,15 @@ public:
     void dibujarCollider() override;
     bool soloEstatico() const override { return true; }
 
-    // true si los datos del terreno cambiaron desde que se armo la forma
-    // (hay que rehacerla: EditorController::refreshRigidBody).
-    bool desactualizado() const;
-    // Rehace solo los bloques que tocan el rectangulo de celdas dado, sin
-    // recrear el cuerpo (lo usan los pinceles al soltar el trazo).
-    void reconstruirRegion(int x0, int z0, int x1, int z1);
+    enum class Sincronizacion {
+        AlDia,     // nada que hacer
+        Region,    // se rehicieron los bloques tocados en la misma forma: el
+                   // cuerpo tiene que volver a entrar al mundo (su caja cambio)
+        Completa,  // hay que recrear la forma (EditorController::refreshRigidBody)
+    };
+    // Pone la forma al dia con las alturas y los huecos del terreno. Los
+    // cambios por region (pinceles, deshacer) rehacen solo sus bloques.
+    Sincronizacion sincronizar();
 
     const FormaFisicaTerreno* forma() const { return forma_.get(); }
 

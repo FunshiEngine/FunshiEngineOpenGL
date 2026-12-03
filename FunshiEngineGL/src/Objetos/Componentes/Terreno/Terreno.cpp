@@ -56,15 +56,46 @@ Terreno::Terreno() {
 
 Terreno::~Terreno() = default;
 
+void RegionTerreno::unir(const RegionTerreno& otra) {
+    if (otra.vacia()) return;
+    if (vacia()) {
+        *this = otra;
+        return;
+    }
+    x0 = std::min(x0, otra.x0);
+    z0 = std::min(z0, otra.z0);
+    x1 = std::max(x1, otra.x1);
+    z1 = std::max(z1, otra.z1);
+}
+
+std::uint64_t& Terreno::revision(MapaTerreno mapa) {
+    switch (mapa) {
+        case MapaTerreno::Alturas: return revisionAlturas_;
+        case MapaTerreno::Pintura: return revisionPintura_;
+        case MapaTerreno::Huecos: break;
+    }
+    return revisionHuecos_;
+}
+
+std::uint64_t Terreno::revision(MapaTerreno mapa) const {
+    return const_cast<Terreno*>(this)->revision(mapa);
+}
+
+void Terreno::cambioCompleto(MapaTerreno mapa) {
+    RegistroCambios& registro = registros_[static_cast<int>(mapa)];
+    registro.base = ++revision(mapa);
+    registro.cambios.clear();
+}
+
 void Terreno::asignarDatos(std::unique_ptr<fa::DatosTerrenoAsset> datos,
                            const std::string& ruta) {
     datos_ = std::move(datos);
     rutaDatos_ = ruta;
     ultimoError_.clear();
     sinGuardar_ = false;
-    ++revisionAlturas_;
-    ++revisionPintura_;
-    ++revisionHuecos_;
+    cambioCompleto(MapaTerreno::Alturas);
+    cambioCompleto(MapaTerreno::Pintura);
+    cambioCompleto(MapaTerreno::Huecos);
 }
 
 bool Terreno::cargarDatos(const std::string& ruta) {
@@ -72,7 +103,7 @@ bool Terreno::cargarDatos(const std::string& ruta) {
     if (ruta.empty()) {
         datos_.reset();
         ultimoError_.clear();
-        ++revisionAlturas_;
+        cambioCompleto(MapaTerreno::Alturas);
         return false;
     }
     auto datos = std::make_unique<fa::DatosTerrenoAsset>();
@@ -80,7 +111,7 @@ bool Terreno::cargarDatos(const std::string& ruta) {
     if (!fa::cargarTerrenoFtern(ruta, *datos, error)) {
         datos_.reset();
         ultimoError_ = error;
-        ++revisionAlturas_;
+        cambioCompleto(MapaTerreno::Alturas);
         return false;
     }
     asignarDatos(std::move(datos), ruta);
@@ -171,10 +202,38 @@ bool Terreno::tieneDatos() const {
 }
 
 void Terreno::marcarModificado(bool alturas, bool pintura, bool huecos) {
-    if (alturas) ++revisionAlturas_;
-    if (pintura) ++revisionPintura_;
-    if (huecos) ++revisionHuecos_;
+    if (alturas) cambioCompleto(MapaTerreno::Alturas);
+    if (pintura) cambioCompleto(MapaTerreno::Pintura);
+    if (huecos) cambioCompleto(MapaTerreno::Huecos);
     if (alturas || pintura || huecos) sinGuardar_ = true;
+}
+
+void Terreno::marcarRegion(const RegionTerreno& region, bool alturas, bool pintura,
+                           bool huecos) {
+    if (region.vacia()) return;
+    const bool marcar[3] = {alturas, pintura, huecos};
+    for (int i = 0; i < 3; ++i) {
+        if (!marcar[i]) continue;
+        RegistroCambios& registro = registros_[i];
+        registro.cambios.emplace_back(++revision(static_cast<MapaTerreno>(i)), region);
+        if (registro.cambios.size() > kCambiosRegistrados) {
+            // El que sale del registro ya no se puede reconstruir: quien no
+            // lo vio tiene que rehacer todo.
+            registro.base = registro.cambios.front().first;
+            registro.cambios.pop_front();
+        }
+        sinGuardar_ = true;
+    }
+}
+
+bool Terreno::regionDesde(MapaTerreno mapa, std::uint64_t vista,
+                          RegionTerreno& region) const {
+    const RegistroCambios& registro = registros_[static_cast<int>(mapa)];
+    region = RegionTerreno{};
+    if (vista < registro.base) return false;
+    for (const auto& cambio : registro.cambios)
+        if (cambio.first > vista) region.unir(cambio.second);
+    return true;
 }
 
 float Terreno::ancho() const { return datos_ ? datos_->tamanoMundo[0] : 0.0f; }

@@ -35,6 +35,8 @@ struct Image;
 class MeshRenderer;
 class ShaderProgram;
 class Terreno;
+enum class MapaTerreno;
+struct RegionTerreno;
 class TextureGL;
 class TextureManager;
 
@@ -73,11 +75,6 @@ public:
     void setPincel(const Terreno* terreno, const glm::vec3& centroLocal, float radio,
                    const glm::vec3& color);
 
-    // Sube solo un rectangulo de vertices [x0, x1] x [z0, z1] de las alturas,
-    // la pintura o los huecos (los pinceles). Si el terreno no estaba en GPU
-    // no hace nada: se sube entero al dibujarlo.
-    void actualizarRegion(const Terreno& terreno, int x0, int z0, int x1, int z1,
-                          bool alturas, bool pintura, bool huecos);
 
     // Nodos que se dibujaron en el ultimo llamado a dibujar (diagnostico).
     std::size_t nodosDibujados() const { return seleccion_.size(); }
@@ -112,7 +109,11 @@ private:
     std::vector<Cdlod::NodoSeleccionado> seleccion_;
 
     bool inicializar();
+    // Pone la copia en GPU al dia con el terreno. Lo que cambio por region
+    // (pinceles, deshacer) se sube por region; el resto, entero.
     GpuTerreno* sincronizar(const Terreno& terreno);
+    void subirRegion(GpuTerreno& gpu, const Terreno& terreno, MapaTerreno mapa,
+                     const RegionTerreno& region);
     const TextureGL* texturaCapa(const std::string& ruta);
 };
 

@@ -1114,9 +1114,11 @@ endif()
 # forma de colision por bloques en un mundo de Bullet. Sin contexto grafico.
 add_executable(terreno-tests
     ${FUNSHI_TESTS_CI_DIR}/TerrenoTests.cpp
+    ${FUNSHI_TESTS_CI_DIR}/TerrenoTestsPinceles.cpp
 )
 target_include_directories(terreno-tests PRIVATE
     ${SRC_DIR}
+    ${FUNSHI_TESTS_CI_DIR}
     ${CMAKE_SOURCE_DIR}/External
 )
 target_link_libraries(terreno-tests PRIVATE funshi_engine)

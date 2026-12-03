@@ -108,6 +108,7 @@ void SettingsTerreno::showDataComponent() {
     Terreno* terreno = objetivo<Terreno>(gameObject_);
     if (!terreno) return;
     dibujarDatos(*terreno);
+    if (terreno->tieneDatos()) dibujarPinceles(*terreno);
     dibujarGenerar(*terreno);
     if (terreno->tieneDatos()) {
         dibujarMedidas(*terreno);

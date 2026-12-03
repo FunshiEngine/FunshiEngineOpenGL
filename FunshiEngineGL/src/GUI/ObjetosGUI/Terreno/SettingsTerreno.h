@@ -41,6 +41,8 @@ private:
     void dibujarGenerar(Terreno& terreno);
     void dibujarMedidas(Terreno& terreno);
     void dibujarCapas(Terreno& terreno);
+    // Pinceles de la escena (SettingsTerrenoPinceles.cpp).
+    void dibujarPinceles(Terreno& terreno);
     // Ruta donde se guarda un terreno nuevo: <assets>/Terrenos/<objeto>.ftern
     // (o el .ftern que el terreno ya tiene). Vacia sin proyecto abierto.
     std::string rutaDestino(const Terreno& terreno) const;

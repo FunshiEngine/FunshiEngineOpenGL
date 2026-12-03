@@ -34,25 +34,15 @@
 #include "Fisicas/FormaFisicaTerreno.h"
 #include "Objetos/Componentes/Terreno/Terreno.h"
 #include "Rendering/Terreno/QuadtreeTerreno.h"
+#include "TerrenoTestsDetalle.h"
 
 namespace fs = std::filesystem;
 namespace fa = funshi::assets;
 using namespace Rendering::Cdlod;
 
+using namespace terreno_tests;
+
 namespace {
-
-int total = 0;
-int fallos = 0;
-
-void check(bool ok, const char* que) {
-    ++total;
-    if (!ok) {
-        ++fallos;
-        std::printf("FALLA: %s\n", que);
-    }
-}
-
-bool casi(float a, float b, float tol = 1e-3f) { return std::fabs(a - b) <= tol; }
 
 // Heightmap de prueba: una loma suave, en 16 bits.
 std::vector<std::uint16_t> loma(int res) {
@@ -373,6 +363,7 @@ int main() {
     quadtree();
     componente(dir);
     colision();
+    pinceles(dir);
 
     fs::remove_all(dir, ec);
     std::printf("terreno-tests: %d/%d ok\n", total - fallos, total);
