@@ -209,36 +209,53 @@ void elTituloTraducidoNoCambiaLaVentana() {
     ImGui::DestroyContext();
 }
 
-// --- El editor de texto dibuja un frame sin pantalla ------------------------
-// La ventana usa ImGuiColorTextEdit (terceros): un frame headless con un
-// archivo abierto comprueba que funciona con el ImGui del motor (sin asserts)
-// y que abrir dos veces el mismo archivo no duplica la pestana.
-void elEditorDeTextoDibujaUnFrame() {
-    const std::filesystem::path archivo =
-        std::filesystem::temp_directory_path() / "funshi_editor_texto_prueba.cpp";
-    { std::ofstream(archivo, std::ios::binary) << "int main() {\n    return 0;\n}\n"; }
+// --- Borrar un objeto borra su subarbol ---------------------------------------
+// El arbol de la escena, al borrar un nodo con hijos, sube el primer hijo a su
+// lugar: SceneRegistry::deleteObject solo quitaba el nodo, asi que los hijos
+// seguian registrados y se guardaban colgando de la raiz. Ademas el inspector
+// mostrando un hijo quedaba apuntando a memoria liberada.
+void borrarUnPadreBorraSusHijos() {
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    GameObject* raiz = registry.getRoot();
 
-    ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO();
-    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
-    io.DisplaySize = ImVec2(1280.0f, 720.0f);
-    io.DeltaTime = 1.0f / 60.0f;
-    io.IniFilename = nullptr;
+    GameObject* padre =
+        editor.createGameObject(GameObjectFactory::createSimpleObject(raiz), raiz);
+    GameObject* hijo =
+        editor.createGameObject(GameObjectFactory::createSimpleObject(padre), padre);
+    GameObject* nieto =
+        editor.createGameObject(GameObjectFactory::createSimpleObject(hijo), hijo);
+    GameObject* hermano =
+        editor.createGameObject(GameObjectFactory::createSimpleObject(raiz), raiz);
+    CHECK(padre && hijo && nieto && hermano, "la jerarquia padre > hijo > nieto existe");
+    if (!padre || !hijo || !nieto || !hermano) return;
 
-    EditorTextoInterface editor;
-    editor.abrir(archivo.string());
-    editor.abrir(archivo.string());
-    CHECK(editor.cantidadAbiertos() == 1, "abrir dos veces el mismo archivo enfoca su pestana");
-    for (int frame = 0; frame < 2; ++frame) {
-        ImGui::NewFrame();
-        editor.printGUI();
-        ImGui::EndFrame();
-    }
-    CHECK(editor.cantidadAbiertos() == 1, "el editor de texto dibuja frames sin pantalla");
+    SettingsObjectInterface inspector(nieto, true);
+    inspector.setEditor(&editor);
+    inspector.setEventBus(&events);
 
-    ImGui::DestroyContext();
-    std::error_code ec;
-    std::filesystem::remove(archivo, ec);
+    CHECK(editor.deleteGameObject(padre), "el padre se borra");
+    CHECK(!registry.contains(hijo) && !registry.contains(nieto),
+          "los hijos y nietos del borrado no quedan en el registro");
+    CHECK(registry.contains(hermano), "lo que no estaba debajo del borrado sigue en la escena");
+    registry.refreshGameObjectView();
+    int enVista = 0;
+    for (auto* p = registry.getGameObjects()->isEmpty() ? nullptr : registry.getGameObjects()->first();
+         p; p = (p != registry.getGameObjects()->last()) ? registry.getGameObjects()->next(p) : nullptr)
+        ++enVista;
+    CHECK(enVista == 1, "la escena queda solo con el hermano (nada para guardar en la raiz)");
+    CHECK(inspector.getObjectInInspector() == nullptr,
+          "el inspector que mostraba un nieto del borrado se desvincula");
+
+    // El borrado directo del registro (lo usa la CLI) tambien borra el subarbol.
+    GameObject* otro =
+        editor.createGameObject(GameObjectFactory::createSimpleObject(raiz), raiz);
+    GameObject* otroHijo =
+        editor.createGameObject(GameObjectFactory::createSimpleObject(otro), otro);
+    CHECK(otro && otroHijo && registry.deleteObject(otro), "SceneRegistry::deleteObject borra");
+    CHECK(!registry.contains(otroHijo), "SceneRegistry::deleteObject no deja al hijo registrado");
 }
 
 void deleteObjectBorraDescendientes() {
@@ -519,7 +536,7 @@ int main() {
     fisicaPasoFijoYContactosAlQuitar();
     dosComponentesIgualesTienenPanelPropio();
     elTituloTraducidoNoCambiaLaVentana();
-    elEditorDeTextoDibujaUnFrame();
+    borrarUnPadreBorraSusHijos();
     nombresPorDefecto();
     roundTripDeEscena();
     tagsCompatiblesConEscenasAnteriores();

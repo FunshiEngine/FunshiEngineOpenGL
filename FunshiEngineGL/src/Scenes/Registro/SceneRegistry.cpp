@@ -160,10 +160,16 @@ bool SceneRegistry::deleteObject(GameObject* object) {
         return true;
     }
 
-    // Extrae el subarbol completo en postorden (hijos antes que el padre) y
-    // libera todos los unique_ptr al salir del ambito: ningun descendiente
-    // queda huerfano en ownedGameObjects ni reaparece en la raiz al guardar.
-    return !takeSubtree(object).empty();
+    // Se borra el subarbol entero. Quitar solo el nodo dejaba a los hijos
+    // registrados: el arbol sube el primer hijo al lugar del borrado y los
+    // descendientes se seguian guardando (colgando de la raiz al recargar).
+    std::vector<std::unique_ptr<GameObject>> subarbol = takeSubtree(object);
+    if (subarbol.empty()) return false;
+    // takeSubtree devuelve el subarbol en preorden (padre antes que hijos): se
+    // destruye de los hijos hacia el padre, que es el orden seguro (un hijo
+    // nunca sobrevive a su padre).
+    while (!subarbol.empty()) subarbol.pop_back();
+    return true;
 }
 
 bool SceneRegistry::deleteObjectByID(int id) {
