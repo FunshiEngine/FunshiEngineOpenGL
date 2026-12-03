@@ -31,6 +31,7 @@
 #include "../Render2D/SpriteRenderer.h"
 #include "../Render2D/ParticulasRenderer.h"
 #include "../Render2D/TilemapRenderer.h"
+#include "../Terreno/TerrenoRenderer.h"
 
 // Clases de otras capas que la pasada de render necesita (solo data CPU).
 class GameObject;
@@ -80,6 +81,9 @@ public:
     // Gestor de shaders del motor (dueno de los programas): se reparte a los
     // renderers de la pasada y a los programas del cielo.
     void setGestorShaders(Rendering::GestorShaders* gestorShaders) noexcept;
+    // Renderer de terrenos: la herramienta de pinceles lo usa para subir solo
+    // la zona tocada y dibujar el anillo del pincel.
+    Rendering::TerrenoRenderer& getTerrenoRenderer() noexcept { return terrenoRenderer_; }
 
     // Datos CPU de la pasada que el renderer necesita de la escena. Los punteros
     // apuntan a memoria del llamador y solo valen durante render().
@@ -184,6 +188,10 @@ private:
     // profundidad. Va antes de los sprites para que estos queden por encima.
     void dibujarTilemaps(const FrameContext& ctx, const float view[16],
                          const float projection[16]);
+    // Pasada de terrenos (componente Terreno, CDLOD): va despues de los
+    // objetos opacos y con las mismas luces, sombras y niebla.
+    void dibujarTerrenos(const FrameContext& ctx, const float view[16],
+                         const float projection[16]);
     void dibujarMarcadorLuz(GameObject* object);
     void dibujarMarcadorCamara(GameObject* object);
     // Cielo degradado (fullscreen triangle): se dibuja ANTES que la grilla y
@@ -239,6 +247,8 @@ private:
     // Pasada de tilemaps 2D (componente Tilemap): sube una malla horneada por
     // tilemap y la reutiliza hasta que cambia su revision.
     Rendering::TilemapRenderer tilemapRenderer_;
+    // Pasada de terrenos: GPU y quadtree por terreno, rehechos por revision.
+    Rendering::TerrenoRenderer terrenoRenderer_;
     Rendering::ParticulasRenderer particulasRenderer_;
     // Programas del cielo: el del degradado (triangulo a pantalla completa) y el
     // del cubemap del componente Skybox. Se crean en la primera pasada que los

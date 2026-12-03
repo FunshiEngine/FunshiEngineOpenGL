@@ -98,12 +98,30 @@ void MeshRenderer::aplicarLuces() {
     // Los seters de ShaderProgram no hacen glUseProgram: sin este use() los
     // uniforms de luz se descartarian (no hay programa activo al venir desde
     // setLuces/prepararLucesFrame antes de dibujar).
-    if (shader_) shader_->use();
+    if (!shader_) return;
+    shader_->use();
+    subirLuces(*shader_);
+}
+
+void MeshRenderer::aplicarEntorno(ShaderProgram& programa) {
+    programa.use();
+    subirLuces(programa);
+    Rendering::UniformsSombras::configurarSamplers(programa);
+    Rendering::UniformsSombras::subir(programa, sombras_);
+    programa.setInt("uFogEnabled", nieblaActiva_ ? 1 : 0);
+    programa.setVec3("uFogColor",
+                     glm::vec3(nieblaColor_[0], nieblaColor_[1], nieblaColor_[2]));
+    programa.setFloat("uFogStart", nieblaInicio_);
+    programa.setFloat("uFogEnd", nieblaFin_);
+    if (backend_) Rendering::UniformsSombras::enlazarTexturas(*backend_, sombras_);
+}
+
+void MeshRenderer::subirLuces(ShaderProgram& programa) const {
     const int count =
         std::min(LightSystem::kMaxLights, static_cast<int>(luces_.size()));
 
-    shader_->setInt("uLightCount", count);
-    shader_->setVec3("uGlobalAmbient",
+    programa.setInt("uLightCount", count);
+    programa.setVec3("uGlobalAmbient",
                      glm::vec3(globalAmbient_[0], globalAmbient_[1],
                                globalAmbient_[2]));
 
@@ -112,30 +130,30 @@ void MeshRenderer::aplicarLuces() {
         char name[32];
 
         std::snprintf(name, sizeof(name), "uLightTypes[%d]", i);
-        shader_->setInt(name, l.type);
+        programa.setInt(name, l.type);
         std::snprintf(name, sizeof(name), "uLightWorldPos[%d]", i);
-        shader_->setVec3(name, glm::vec3(l.worldPos[0], l.worldPos[1],
+        programa.setVec3(name, glm::vec3(l.worldPos[0], l.worldPos[1],
                                          l.worldPos[2]));
         std::snprintf(name, sizeof(name), "uLightDir[%d]", i);
-        shader_->setVec3(name, glm::vec3(l.direction[0], l.direction[1],
+        programa.setVec3(name, glm::vec3(l.direction[0], l.direction[1],
                                          l.direction[2]));
         std::snprintf(name, sizeof(name), "uLightAmbient[%d]", i);
-        shader_->setVec3(name, glm::vec3(l.ambient[0], l.ambient[1],
+        programa.setVec3(name, glm::vec3(l.ambient[0], l.ambient[1],
                                          l.ambient[2]));
         std::snprintf(name, sizeof(name), "uLightDiffuse[%d]", i);
-        shader_->setVec3(name, glm::vec3(l.diffuse[0], l.diffuse[1],
+        programa.setVec3(name, glm::vec3(l.diffuse[0], l.diffuse[1],
                                          l.diffuse[2]));
         std::snprintf(name, sizeof(name), "uLightSpecular[%d]", i);
-        shader_->setVec3(name, glm::vec3(l.specular[0], l.specular[1],
+        programa.setVec3(name, glm::vec3(l.specular[0], l.specular[1],
                                          l.specular[2]));
         std::snprintf(name, sizeof(name), "uLightConstant[%d]", i);
-        shader_->setFloat(name, l.constant);
+        programa.setFloat(name, l.constant);
         std::snprintf(name, sizeof(name), "uLightLinear[%d]", i);
-        shader_->setFloat(name, l.linear);
+        programa.setFloat(name, l.linear);
         std::snprintf(name, sizeof(name), "uLightQuadratic[%d]", i);
-        shader_->setFloat(name, l.quadratic);
+        programa.setFloat(name, l.quadratic);
         std::snprintf(name, sizeof(name), "uSpotCutoffCos[%d]", i);
-        shader_->setFloat(
+        programa.setFloat(
             name, std::cos(l.spotCutoffDegrees * 3.14159265358979f / 180.f));
     }
 }

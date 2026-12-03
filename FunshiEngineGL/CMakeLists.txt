@@ -90,11 +90,6 @@ list(REMOVE_ITEM SOURCES
 # El backend CEF exige C++20 (headers de CEF) y el motor compila en C++17, asi
 # que vive en su propia unidad/target (funshi_webui_cef) y no entra en la GLOB.
 list(REMOVE_ITEM SOURCES ${SRC_DIR}/WebUI/BackendCef.cpp)
-# stb_image (vendoriado en External/stb_image): decodificador de imagenes. Su
-# implementacion va en una unidad propia (fuera de src/) para que ningun modulo
-# del motor sea dueno de la libreria de terceros.
-list(APPEND SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/External/stb_image/stb_image_impl.cpp)
 # ImGuiColorTextEdit (vendoriado en External/, MIT): el editor de texto y
 # scripts del editor (GUI/EditorTexto). Codigo de terceros sin cambios.
 list(APPEND SOURCES
@@ -139,6 +134,37 @@ add_library(funshi_miniz STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/External/miniz/miniz_zip.c)
 target_include_directories(funshi_miniz PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/External)
+
+# stb_image (vendoriado en External/stb_image): decodificador de imagenes. Su
+# implementacion va en una biblioteca propia (fuera de src/) para que ningun
+# modulo sea dueno de la libreria de terceros: la usan el motor y
+# FunshiEngineAssets, que la enlaza despues del motor.
+add_library(funshi_stb STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/External/stb_image/stb_image_impl.cpp)
+target_include_directories(funshi_stb PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/External)
+
+# FunshiEngineAssets (submodulo en External/FunshiEngineAssets): formato .ftern
+# y generador procedural de terrenos. Es el mismo codigo que usan la CLI y la
+# herramienta FunshiAssets, asi el motor no tiene un lector propio.
+#   git submodule update --init
+# Sin el submodulo se descarga el mismo commit (necesita red). Si un proyecto
+# padre (la CLI) ya lo agrego, se reutiliza su target.
+# stb_image ya lo compila el motor (External/stb_image): no se duplica.
+if(NOT TARGET funshi_assets)
+    set(FUNSHI_ASSETS_BUNDLE_STB_IMPL OFF)
+    set(FUNSHI_ASSETS_BUILD_CLI OFF)
+    set(FUNSHI_ASSETS_BUILD_TESTS OFF)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/External/FunshiEngineAssets/CMakeLists.txt")
+        add_subdirectory(External/FunshiEngineAssets EXCLUDE_FROM_ALL)
+    else()
+        include(FetchContent)
+        FetchContent_Declare(funshi_assets
+            GIT_REPOSITORY https://github.com/FunshiEngine/FunshiEngineAssets.git
+            GIT_TAG 31fc569dbc4cdeb88b7923a3bd5060e223f1292e)
+        FetchContent_MakeAvailable(funshi_assets)
+    endif()
+    target_link_libraries(funshi_assets PUBLIC funshi_stb)
+endif()
 
 
 
@@ -207,7 +233,8 @@ if(BUILD_ENGINE)
 
     add_library(funshi_engine STATIC ${SOURCES} ${HEADERS})
     target_link_libraries(funshi_engine PUBLIC
-        funshi_project_core funshi_diagnostics_core funshi_miniz)
+        funshi_project_core funshi_diagnostics_core funshi_miniz
+        FunshiEngine::Assets funshi_stb)
 
     if(NOT BUILD_RUNTIME)
     # Ejecutable principal (solo el entry point).
@@ -1080,6 +1107,38 @@ add_test(NAME tilemap-tests COMMAND tilemap-tests)
 if(WIN32)
     target_link_libraries(tilemap-tests PRIVATE dbghelp)
     target_compile_definitions(tilemap-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
+
+# --- Pruebas del terreno ------------------------------------------------------
+# Grilla y quadtree CDLOD, componente Terreno (.ftern, consultas, escena) y la
+# forma de colision por bloques en un mundo de Bullet. Sin contexto grafico.
+add_executable(terreno-tests
+    ${FUNSHI_TESTS_CI_DIR}/TerrenoTests.cpp
+)
+target_include_directories(terreno-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+)
+target_link_libraries(terreno-tests PRIVATE funshi_engine)
+# La prueba arma su propio mundo de Bullet: el motor enlaza Bullet en privado,
+# asi que los headers y las bibliotecas se piden aca tambien.
+if(TARGET Bullet::BulletDynamics)
+    target_link_libraries(terreno-tests PRIVATE
+        Bullet::BulletDynamics Bullet::BulletCollision Bullet::LinearMath)
+else()
+    target_include_directories(terreno-tests PRIVATE ${BULLET_INCLUDE_DIRS})
+    target_link_libraries(terreno-tests PRIVATE ${BULLET_LIBRARIES})
+endif()
+set_target_properties(terreno-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME terreno-tests COMMAND terreno-tests)
+
+if(WIN32)
+    target_link_libraries(terreno-tests PRIVATE dbghelp)
+    target_compile_definitions(terreno-tests PRIVATE _HAS_STD_BYTE=0)
 endif()
 
 # --- Pruebas headless del sistema de Prefabs (round-trip y validacion) -------

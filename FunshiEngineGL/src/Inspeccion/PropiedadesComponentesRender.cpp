@@ -323,6 +323,45 @@ void CatalogoPropiedades::registrarRender() {
             [](Tilemap* t, const std::string& v) { t->setRutaTileset(v); }),
     });
 
+    // --- Terreno -----------------------------------------------------------
+    // Los datos (alturas, pintura, huecos) viven en el .ftern; aca van la
+    // ruta, las medidas, la distancia de detalle y las cuatro capas.
+    {
+        std::vector<DefPropiedad> props = {
+            propiedadTexto<Terreno>(
+                "dataPath", "Archivo de datos (.ftern)",
+                [](Terreno* t) { return t->getRutaDatos(); },
+                [](Terreno* t, const std::string& v) { t->cargarDatos(v); }),
+            propiedadVec3<Terreno>(
+                "size", "Tamano (ancho, alto, largo)",
+                [](Terreno* t) { return std::array<float, 3>{t->ancho(), t->alto(), t->largo()}; },
+                [](Terreno* t, float x, float y, float z) { t->setTamano(x, y, z); }),
+            propiedadFlotante<Terreno>(
+                "detailDistance", "Distancia de detalle (0 = automatica)",
+                [](Terreno* t) { return t->getDistanciaDetalle(); },
+                [](Terreno* t, float v) { t->setDistanciaDetalle(v); }),
+        };
+        for (int i = 0; i < Terreno::kCapas; ++i) {
+            const std::string capa = "layer" + std::to_string(i);
+            props.push_back(propiedadVec3<Terreno>(
+                capa + "Color", "Color de la capa " + std::to_string(i),
+                [i](Terreno* t) {
+                    const float* c = t->capa(i).color;
+                    return std::array<float, 3>{c[0], c[1], c[2]};
+                },
+                [i](Terreno* t, float r, float g, float b) { t->setCapaColor(i, r, g, b); }));
+            props.push_back(propiedadTexto<Terreno>(
+                capa + "Texture", "Textura de la capa " + std::to_string(i),
+                [i](Terreno* t) { return t->capa(i).rutaTextura; },
+                [i](Terreno* t, const std::string& v) { t->setCapaTextura(i, v); }));
+            props.push_back(propiedadFlotante<Terreno>(
+                capa + "TextureSize", "Tamano de la textura de la capa " + std::to_string(i),
+                [i](Terreno* t) { return t->capa(i).tamanoTextura; },
+                [i](Terreno* t, float v) { t->setCapaTamanoTextura(i, v); }));
+        }
+        registrar("Terreno", std::move(props));
+    }
+
     // --- AnimadorTransform -----------------------------------------------
     registrar("AnimadorTransform", {
         propiedadTexto<AnimadorTransform>(

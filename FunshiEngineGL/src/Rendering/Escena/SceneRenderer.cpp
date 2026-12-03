@@ -27,6 +27,7 @@ SceneRenderer::SceneRenderer(Rendering::Backend::IRenderBackend& backend)
     meshRenderer_->setBackend(backend);
     spriteRenderer_.setBackend(backend);
     tilemapRenderer_.setBackend(backend);
+    terrenoRenderer_.setBackend(backend);
     particulasRenderer_.setBackend(&backend);
 }
 
@@ -36,6 +37,7 @@ void SceneRenderer::setTextureManager(TextureManager* textureManager) noexcept {
     if (meshRenderer_) meshRenderer_->setTextureManager(textureManager);
     spriteRenderer_.setTextureManager(textureManager);
     tilemapRenderer_.setTextureManager(textureManager);
+    terrenoRenderer_.setTextureManager(textureManager);
     particulasRenderer_.setTextureManager(textureManager);
 }
 
@@ -52,6 +54,7 @@ void SceneRenderer::setGestorShaders(Rendering::GestorShaders* gestorShaders) no
     lineRenderer().setGestorShaders(gestorShaders);
     spriteRenderer_.setGestorShaders(gestorShaders);
     tilemapRenderer_.setGestorShaders(gestorShaders);
+    terrenoRenderer_.setGestorShaders(gestorShaders);
     particulasRenderer_.setGestorShaders(gestorShaders);
 }
 
@@ -77,6 +80,8 @@ void SceneRenderer::destruir() {
     particulasRenderer_.destruir();
     // Mallas horneadas por tilemap, su shader y sus texturas de atlas.
     tilemapRenderer_.destruir();
+    // Texturas, quadtrees y grilla de los terrenos.
+    terrenoRenderer_.clearCache();
 }
 
 // ---------------------------------------------------------------------------
@@ -238,6 +243,10 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     prepararLucesFrame(ctx);
 
     dibujarGameObjectsConOjo(ctx, camaraOjo, view, projection);
+
+    // Terrenos: opacos, con el entorno de luces que acaba de usar la pasada
+    // de objetos.
+    if (!ctx.modo2D) dibujarTerrenos(ctx, view, projection);
 
     // Tilemaps 2D: fondo del plano de juego; van antes que los sprites para
     // que estos queden por encima.
