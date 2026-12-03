@@ -50,26 +50,6 @@ TipoLuzProyector tipoDe(int tipoLuz) {
     return TipoLuzProyector::Puntual;
 }
 
-// true si la caja queda entera del lado de afuera de algun plano del volumen
-// de la matriz (en coordenadas de recorte, que valen igual para la
-// ortografica y la perspectiva).
-bool fueraDelVolumen(const glm::mat4& matriz, const glm::vec3& minimo, const glm::vec3& maximo) {
-    glm::vec4 esquinas[8];
-    for (int i = 0; i < 8; ++i)
-        esquinas[i] = matriz * glm::vec4((i & 1) ? maximo.x : minimo.x,
-                                         (i & 2) ? maximo.y : minimo.y,
-                                         (i & 4) ? maximo.z : minimo.z, 1.f);
-    for (int eje = 0; eje < 3; ++eje) {
-        bool todasMenos = true, todasMas = true;
-        for (const glm::vec4& c : esquinas) {
-            todasMenos = todasMenos && c[eje] < -c.w;
-            todasMas = todasMas && c[eje] > c.w;
-        }
-        if (todasMenos || todasMas) return true;
-    }
-    return false;
-}
-
 }  // namespace
 
 PasadaSombras::PasadaSombras(Backend::IRenderBackend& backend)
@@ -276,7 +256,7 @@ void PasadaSombras::dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4
     pase.alcance = proyector.distancia;
     for (const Geometria& g : geometria_) {
         // Lo que queda fuera del volumen de la luz no puede tapar nada.
-        if (!g.huesos && fueraDelVolumen(matriz, g.minimo, g.maximo)) continue;
+        if (!g.huesos && cajaFueraDelVolumen(matriz, g.minimo, g.maximo)) continue;
         MeshRenderer::ParametrosProfundidad paseObjeto = pase;
         paseObjeto.huesos = g.huesos;
         paseObjeto.cantidadHuesos = g.cantidadHuesos;
@@ -285,7 +265,7 @@ void PasadaSombras::dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4
     }
     if (!rendererTerrenos_) return;
     for (const GeometriaTerreno& t : terrenos_) {
-        if (fueraDelVolumen(matriz, t.minimo, t.maximo)) continue;
+        if (cajaFueraDelVolumen(matriz, t.minimo, t.maximo)) continue;
         if (rendererTerrenos_->dibujarProfundidad(*t.terreno, glm::value_ptr(t.modelo), matriz,
                                                   camara_, proyector.esCubemap,
                                                   proyector.posicionLuz, proyector.distancia))

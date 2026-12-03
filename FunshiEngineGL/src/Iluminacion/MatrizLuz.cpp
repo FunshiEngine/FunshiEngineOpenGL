@@ -154,6 +154,24 @@ glm::mat4 matrizDireccionalEnvolvente(const glm::vec3& centro,
     return matrizLuz(foco);
 }
 
+bool cajaFueraDelVolumen(const glm::mat4& matriz, const glm::vec3& minimo,
+                         const glm::vec3& maximo) {
+    glm::vec4 esquinas[8];
+    for (int i = 0; i < 8; ++i)
+        esquinas[i] = matriz * glm::vec4((i & 1) ? maximo.x : minimo.x,
+                                         (i & 2) ? maximo.y : minimo.y,
+                                         (i & 4) ? maximo.z : minimo.z, 1.f);
+    for (int eje = 0; eje < 3; ++eje) {
+        bool todasMenos = true, todasMas = true;
+        for (const glm::vec4& c : esquinas) {
+            todasMenos = todasMenos && c[eje] < -c.w;
+            todasMas = todasMas && c[eje] > c.w;
+        }
+        if (todasMenos || todasMas) return true;
+    }
+    return false;
+}
+
 glm::vec3 centroSombraDireccional(const glm::vec3& posicionCamara,
                                   const glm::vec3& frenteCamara, float alturaPlano,
                                   float radio) {

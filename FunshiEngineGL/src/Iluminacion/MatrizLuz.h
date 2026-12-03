@@ -82,6 +82,12 @@ glm::mat4 matrizDireccionalEstable(const glm::vec3& centro,
 glm::mat4 matrizDireccionalEnvolvente(const glm::vec3& centro,
                                       const glm::vec3& direccion, float radio,
                                       int resolucion, float profMin, float profMax);
+// true si la caja (en el mundo) queda entera del lado de afuera de algun
+// plano del volumen de la matriz. Se mira en coordenadas de recorte, que
+// valen igual para la ortografica y la perspectiva. Puede decir "adentro" de
+// una caja que no toca el volumen (esquinas del frustum), nunca al reves.
+bool cajaFueraDelVolumen(const glm::mat4& matriz, const glm::vec3& minimo,
+                         const glm::vec3& maximo);
 // Centro de la sombra direccional: el punto del plano horizontal a la altura
 // 'alturaPlano' que mira la camara. Si la camara no mira hacia ese plano (o
 // el punto queda a mas de 20 radios) se usa el punto a medio radio delante de

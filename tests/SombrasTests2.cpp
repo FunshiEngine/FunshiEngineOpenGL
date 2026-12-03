@@ -194,6 +194,31 @@ void testDireccionalConCamaraAlta() {
           "mover el centro menos de un texel no mueve el mapa");
 }
 
+// Descarte de la pasada: una caja fuera del volumen de la luz no se dibuja;
+// una que lo toca, aunque sea en parte, si.
+void testDescartePorVolumen() {
+    const glm::mat4 spot = matrizLuzSpot(glm::vec3(0.f, 10.f, 0.f), glm::vec3(0.f, -1.f, 0.f),
+                                         30.f, 20.f);
+    CHECK(!cajaFueraDelVolumen(spot, glm::vec3(-1.f, 0.f, -1.f), glm::vec3(1.f, 2.f, 1.f)),
+          "la caja bajo el foco se dibuja");
+    CHECK(!cajaFueraDelVolumen(spot, glm::vec3(-1.f, 0.f, -1.f), glm::vec3(40.f, 1.f, 1.f)),
+          "la caja que entra en parte se dibuja");
+    CHECK(cajaFueraDelVolumen(spot, glm::vec3(30.f, 0.f, 30.f), glm::vec3(32.f, 2.f, 32.f)),
+          "la caja fuera del cono se saltea");
+    CHECK(cajaFueraDelVolumen(spot, glm::vec3(-1.f, 12.f, -1.f), glm::vec3(1.f, 14.f, 1.f)),
+          "la caja detras del foco se saltea");
+    CHECK(cajaFueraDelVolumen(spot, glm::vec3(-1.f, -15.f, -1.f), glm::vec3(1.f, -12.f, 1.f)),
+          "la caja pasado el alcance se saltea");
+    glm::mat4 caras[kCarasCuboLuz];
+    matricesCaraCubo(glm::vec3(0.f), 10.f, caras);
+    int carasConCaja = 0;
+    for (const glm::mat4& m : caras)
+        if (!cajaFueraDelVolumen(m, glm::vec3(3.f, -0.5f, -0.5f), glm::vec3(4.f, 0.5f, 0.5f)))
+            ++carasConCaja;
+    CHECK(carasConCaja >= 1 && carasConCaja < kCarasCuboLuz,
+          "una caja al costado de la puntual no se dibuja en todas las caras");
+}
+
 int main() {
     testVistaMiraEnLaDireccion();
     testVistaVerticalNoEsNaN();
@@ -219,6 +244,7 @@ int main() {
     testFormatoViejo();
     testTangenteDelCampo();
     testDireccionalConCamaraAlta();
+    testDescartePorVolumen();
 
     std::cout << "SombrasTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

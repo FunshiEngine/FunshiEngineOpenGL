@@ -31,6 +31,8 @@
 #include <fstream>
 #include <vector>
 
+#include <glm/gtc/matrix_transform.hpp>
+
 #include "Fisicas/FormaFisicaTerreno.h"
 #include "Objetos/Componentes/Terreno/Terreno.h"
 #include "Rendering/Terreno/QuadtreeTerreno.h"
@@ -351,6 +353,37 @@ void colision() {
     }
 }
 
+// Seleccion para el mapa de sombra: los nodos se eligen con el volumen de la
+// luz (aqui una ortografica que mira desde arriba la mitad x < 128) y la
+// camara de la vista lejos. Cubre esa mitad sin huecos ni solapes y no dibuja
+// lo que la luz no ve.
+void seleccionSombra() {
+    QuadtreeTerreno q;
+    const int res = 257, celdas = 256;
+    check(q.construir(res, loma(res), 60.0f, 1.0f, 1.0f), "construye el terreno para la sombra");
+    const glm::mat4 vista = glm::lookAt(glm::vec3(64.0f, 500.0f, 128.0f),
+                                        glm::vec3(64.0f, 0.0f, 128.0f), glm::vec3(0, 0, -1));
+    const glm::mat4 luz = glm::ortho(-64.0f, 64.0f, -128.0f, 128.0f, 1.0f, 1000.0f) * vista;
+    ParametrosSeleccion p;
+    // Camara sobre la zona iluminada: nodos finos cerca, asi la seleccion
+    // sigue de cerca el borde del volumen (un nodo que lo toca va entero).
+    p.camara = glm::vec3(64.0f, 40.0f, 128.0f);
+    p.usarFrustum = true;
+    QuadtreeTerreno::extraerPlanos(luz, p.planos);
+    std::vector<NodoSeleccionado> sel;
+    q.seleccionar(p, sel);
+    const auto veces = cobertura(sel, celdas);
+    bool mitadCubierta = true, otraVacia = true;
+    for (int z = 0; z < celdas; ++z)
+        for (int x = 0; x < celdas; ++x) {
+            const int v = veces[static_cast<std::size_t>(z * celdas + x)];
+            if (x < 128) mitadCubierta = mitadCubierta && v == 1;
+            if (x >= 192) otraVacia = otraVacia && v == 0;
+        }
+    check(mitadCubierta, "la sombra cubre una vez cada celda que ve la luz");
+    check(otraVacia, "la sombra no dibuja lo que la luz no ve");
+}
+
 }  // namespace
 
 int main() {
@@ -361,6 +394,7 @@ int main() {
 
     grilla();
     quadtree();
+    seleccionSombra();
     componente(dir);
     colision();
     pinceles(dir);
