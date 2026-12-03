@@ -1,5 +1,7 @@
 # Arquitectura: estados, GUI exterior (menú) e interiores del editor
 
+**Español** · [English](ARQUITECTURA_ESTADOS_GUI.en.md) · [Português](ARQUITECTURA_ESTADOS_GUI.pt.md) · [Русский](ARQUITECTURA_ESTADOS_GUI.ru.md) · [Deutsch](ARQUITECTURA_ESTADOS_GUI.de.md) · [日本語](ARQUITECTURA_ESTADOS_GUI.ja.md)
+
 Documento de análisis y propuesta de diseño para la rama `feature/estados-gui`.
 Objetivo: **conectar las GUI internas del editor entre sí y con la GUI exterior
 (el menú de inicio)**, de forma que un mismo mecanismo (máquina de estados)
@@ -194,7 +196,9 @@ proyecto ya usa de forma puntual, pero ahora **declarado para todas las GUI**.
      `scene->setSensibilidadCamara(...)` en el bucle y se setea al arrancar.
    - **Idioma con efecto en vivo**: `MenuModel::traducir(clave)` (diccionario
      declarativo es/en) y las etiquetas del menú se renderizan desde el idioma
-     actual (antes el selector no cambiaba nada visible).
+     actual (antes el selector no cambiaba nada visible). *Actualizado:* hoy
+     es `MenuModel::traducir(Texto::Nombre)` sobre `Localizacion/Textos.inc`
+     (ver "Textos e idiomas" en `PROJECT_STRUCTURE.md`).
    - **Reset de configuración**: botón "Restablecer configuracion" en Opciones
      → `restablecerConfiguracion()` (modelo) + `ReiniciarConfiguracion` (bus);
      main reaplica defaults generales y de proyecto (`EditorConfig::restablecer`)

@@ -1,5 +1,7 @@
 # Flujo de ramas del repositorio
 
+**Español** · [English](FLUJO_DE_RAMAS.en.md) · [Português](FLUJO_DE_RAMAS.pt.md) · [Русский](FLUJO_DE_RAMAS.ru.md) · [Deutsch](FLUJO_DE_RAMAS.de.md) · [日本語](FLUJO_DE_RAMAS.ja.md)
+
 Convención de ramas de FunshiEngineOpenGL. Define qué ramas viven en el remoto,
 para qué sirve cada una, dónde se crean las ramas de trabajo y el camino que
 sigue cada cambio desde que se escribe hasta que llega a producción.

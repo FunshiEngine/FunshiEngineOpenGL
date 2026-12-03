@@ -21,8 +21,8 @@
 #include <cmath>
 
 #include "../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
-#include "../Objetos/Componentes/Light.h"
-#include "../Objetos/Componentes/Transform.h"
+#include "../Objetos/Componentes/Escena/Light.h"
+#include "../Objetos/Componentes/Escena/Transform.h"
 #include "../Objetos/GameObject.h"
 
 
@@ -131,11 +131,13 @@ void LightSystem::collectLights(ListaDE<GameObject*>* objects,
     Position<GameObject*>* pos = objects->first();
     while (pos && pos->getElement() && outCount < kMaxLights) {
         GameObject* object = pos->getElement();
-        if (Light* light = object->getComponent<Light>()) {
-            extraerDatosLuz(light, object->getGlobalTransform(),
-                            luces[outCount]);
-            if (duenos) duenos[outCount] = object;
-            ++outCount;
+        if (object->estaActivoEnJerarquia()) {
+            if (Light* light = object->getComponent<Light>()) {
+                extraerDatosLuz(light, object->getGlobalTransform(),
+                                luces[outCount]);
+                if (duenos) duenos[outCount] = object;
+                ++outCount;
+            }
         }
         pos = (pos != objects->last()) ? objects->next(pos) : nullptr;
     }

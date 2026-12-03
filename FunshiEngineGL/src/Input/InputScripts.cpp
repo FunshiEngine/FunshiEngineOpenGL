@@ -42,10 +42,32 @@ void InputScripts::onMouseMove(double x, double y) {
     ultimaPosicionMouseY_ = y;
 }
 
+void InputScripts::onMouseButton(int button, int action) {
+    if (button < 0 || button >= kMaxBotonesMouse) return;
+    EstadoBoton& b = botonesMouse_[static_cast<std::size_t>(button)];
+    if (action == 1) {          // GLFW_PRESS
+        if (!b.down) b.pressEdge = true;
+        b.down = true;
+    } else if (action == 0) {   // GLFW_RELEASE
+        if (b.down) b.releaseEdge = true;
+        b.down = false;
+    }
+}
+
+void InputScripts::descartarDeltaMouse() {
+    posicionMouseInicializada_ = false;
+    deltaMouseX_ = 0.0f;
+    deltaMouseY_ = 0.0f;
+}
+
 void InputScripts::avanzarFrame() {
     for (auto& par : estados()) {
         par.second.pressEdge = false;
         par.second.releaseEdge = false;
+    }
+    for (EstadoBoton& b : botonesMouse_) {
+        b.pressEdge = false;
+        b.releaseEdge = false;
     }
     deltaMouseX_ = 0.0f;
     deltaMouseY_ = 0.0f;
@@ -72,9 +94,32 @@ bool InputScripts::soltada(const std::string& tecla) const {
     return it != estados().end() && it->second.releaseEdge;
 }
 
+bool InputScripts::botonMouseSostiene(int boton) const {
+    if (boton < 0 || boton >= kMaxBotonesMouse) return false;
+    return botonesMouse_[static_cast<std::size_t>(boton)].down;
+}
+
+bool InputScripts::botonMousePresionado(int boton) const {
+    if (boton < 0 || boton >= kMaxBotonesMouse) return false;
+    return botonesMouse_[static_cast<std::size_t>(boton)].pressEdge;
+}
+
+bool InputScripts::botonMouseSoltado(int boton) const {
+    if (boton < 0 || boton >= kMaxBotonesMouse) return false;
+    return botonesMouse_[static_cast<std::size_t>(boton)].releaseEdge;
+}
+
 float InputScripts::deltaMouseX() const { return deltaMouseX_; }
 
 float InputScripts::deltaMouseY() const { return deltaMouseY_; }
+
+void InputScripts::fijarCursorBloqueado(bool bloqueado) noexcept {
+    cursorBloqueado_ = bloqueado;
+}
+
+bool InputScripts::cursorBloqueado() const noexcept {
+    return cursorBloqueado_;
+}
 
 int InputScripts::codigoDe(const std::string& tecla) {
     // Tabla de nombres GLFW (sin el prefijo GLFW_KEY_). Cubre letras, digitos,
@@ -123,6 +168,8 @@ int InputScripts::codigoDe(const std::string& tecla) {
 
 void InputScripts::reset() {
     estados().clear();
+    for (EstadoBoton& b : botonesMouse_) b = EstadoBoton{};
+    cursorBloqueado_ = false;
     ultimaPosicionMouseX_ = 0.0;
     ultimaPosicionMouseY_ = 0.0;
     posicionMouseInicializada_ = false;

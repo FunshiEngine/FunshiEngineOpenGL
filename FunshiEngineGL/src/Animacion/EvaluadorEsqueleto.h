@@ -1,0 +1,50 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#ifndef ANIMACION_EVALUADORESQUELETO_H
+#define ANIMACION_EVALUADORESQUELETO_H
+
+#include <vector>
+
+#include <glm/glm.hpp>
+
+#include "Esqueleto.h"
+
+// Evaluador de pose esquelética CPU: calcula las matrices finales de skinning
+// (`uBones[i] = inversaRaiz * globalNodo * offsetMatrix`) para un clip o para
+// una transicion con blending entre dos clips. Logica pura sin OpenGL.
+class EvaluadorEsqueleto {
+public:
+    // Evalua un unico clip en `tiempoSegundos` y rellena `outMatrices` (una
+    // matriz por hueso, hasta kMaxHuesos). Si `indiceClip` es invalido, evalua
+    // la jerarquia en pose de reposo.
+    static void evaluarPose(const DatosEsqueleto& esqueleto, int indiceClip,
+                            float tiempoSegundos, bool bucle,
+                            std::vector<glm::mat4>& outMatrices);
+
+    // Evalua dos clips mezclando sus canales locales por TRS (mix en posicion y
+    // escala, slerp en rotacion) segun `factorBlend` en [0, 1] (0 = solo A,
+    // 1 = solo B).
+    static void evaluarPoseConBlend(const DatosEsqueleto& esqueleto,
+                                    int indiceClipA, float tiempoA, bool bucleA,
+                                    int indiceClipB, float tiempoB, bool bucleB,
+                                    float factorBlend,
+                                    std::vector<glm::mat4>& outMatrices);
+};
+
+#endif // ANIMACION_EVALUADORESQUELETO_H

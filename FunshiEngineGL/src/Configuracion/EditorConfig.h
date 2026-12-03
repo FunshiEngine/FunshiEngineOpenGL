@@ -45,7 +45,7 @@ public:
         // uno: si se materializara, guardarGeneral escribe "ultimoProyecto" y
         // sus carpetas se crearian solas al reabrir.
         std::string nombreProyecto = "";
-        std::string idioma = "Espanol";
+        std::string idioma = "es"; // codigo de Localizacion
         float sensibilidadCamara = 0.15f;
         // Sensibilidad de movimiento (WASD) de la camara del editor. Es global
         // (vista Opciones del menu), como sensibilidadCamara; se aplica a la
@@ -54,8 +54,9 @@ public:
         // Volumen maestro de efectos de sonido (0.0 silenciado, 1.0 maxima).
         // Se aplica al bus de efectos por AudioEngine::setVolumenMaestro.
         float volumenMaestro = 1.0f;
+        float escalaInterfaz = 0.0f; // 0 = la del monitor
         // Seccion "editor": estado de interfaz (GameScene).
-        bool ventanaCamarasAbierta = true;
+        bool ventanaCamarasAbierta = false;
         int gizmoOperacion = 7;
         // sistema de coordenadas del gizmo: false = LOCAL, true = GLOBAL/WORLD.
         bool gizmoGlobal = false;

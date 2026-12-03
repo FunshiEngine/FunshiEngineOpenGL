@@ -105,6 +105,8 @@ public:
     // escena por VolumenCambio -> AudioEngine::setVolumenMaestro.
     float getVolumenMaestro() const noexcept;
     void setVolumenMaestro(float volumen);
+    float getEscalaInterfaz() const noexcept;
+    void setEscalaInterfaz(float escala);
 
     // Perfil de apariencia del editor editado en la vista Opciones. Se aplica
     // a ImGui (TemaEditor) y a la escena (fondo y grilla) por AparienciaCambio.
@@ -133,6 +135,12 @@ public:
     const std::string& getProyectoAEliminar() const noexcept;
     void setProyectoAEliminar(const std::string& nombre) noexcept;
     void limpiarProyectoAEliminar() noexcept;
+
+    // Importar proyecto (passthrough al modelo): la vista pide la copia y main
+    // la ejecuta y deja el resultado.
+    const MenuModel::PedidoImportar& getImportacion() const noexcept;
+    void limpiarImportacion() noexcept;
+    void setResultadoImportacion(const MenuModel::ResultadoImportar& resultado);
 
     // ---- Vista ConfigProyecto (barra de secciones + intenciones) ----
 

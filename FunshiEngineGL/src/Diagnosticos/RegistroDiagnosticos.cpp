@@ -90,6 +90,24 @@ bool RegistroDiagnosticos::registrar(EventoDiagnostico evento) {
     return guardarBajoBloqueo(std::move(evento));
 }
 
+void RegistroDiagnosticos::cambiarArchivo(std::filesystem::path archivo, std::string proyecto) {
+    std::vector<EventoDiagnostico> eventos = leerArchivo(archivo, maximoEnMemoria_);
+    std::lock_guard<std::mutex> bloqueo(mutex_);
+    archivo_ = std::move(archivo);
+    proyecto_ = std::move(proyecto);
+    eventos_ = std::move(eventos);
+    ultimoPorClave_.clear();
+}
+
+void RegistroDiagnosticos::usarProyecto(const std::string& nombre) {
+    cambiarArchivo(archivoDeProyecto(nombre), nombre);
+}
+
+std::string RegistroDiagnosticos::proyecto() const {
+    std::lock_guard<std::mutex> bloqueo(mutex_);
+    return proyecto_;
+}
+
 bool RegistroDiagnosticos::registrarUnaVez(
     EventoDiagnostico evento, const std::string& clave,
     std::chrono::milliseconds intervaloMinimo) {
@@ -106,6 +124,7 @@ bool RegistroDiagnosticos::registrarUnaVez(
 
 bool RegistroDiagnosticos::guardarBajoBloqueo(EventoDiagnostico evento) {
     if (evento.fechaUtc.empty()) evento.fechaUtc = fechaUtcAhora();
+    if (evento.proyecto.empty()) evento.proyecto = proyecto_;
 
     eventos_.push_back(evento);
     if (eventos_.size() > maximoEnMemoria_) {
@@ -201,6 +220,12 @@ RegistroDiagnosticos& RegistroDiagnosticos::global() {
 std::filesystem::path RegistroDiagnosticos::archivoPorDefecto() {
     return std::filesystem::path(ProjectPaths::directorioBase()) / "logs" /
            "FunshiEngineGL_diagnosticos.jsonl";
+}
+
+std::filesystem::path RegistroDiagnosticos::archivoDeProyecto(const std::string& nombre) {
+    if (nombre.empty()) return archivoPorDefecto();
+    return std::filesystem::path(ProjectPaths::directorioMemory(nombre)) / "Diagnosticos" /
+           "diagnosticos.jsonl";
 }
 
 std::vector<EventoDiagnostico> RegistroDiagnosticos::leerArchivo(

@@ -69,6 +69,7 @@ public:
 
     bool puedeDeshacer() const noexcept { return !historialDeshacer.empty(); }
     bool puedeRehacer() const noexcept { return !historialRehacer.empty(); }
+    size_t cantidadDeshacer() const noexcept { return historialDeshacer.size(); }
 
     void limpiar() {
         historialDeshacer.clear();
