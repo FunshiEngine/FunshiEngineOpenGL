@@ -538,7 +538,7 @@ que lo tenga, igual que con `Grid`.
 ### Sombras (sombra proyectada por una luz)
 
 El componente `Sombras` se agrega **al mismo objeto que lleva la luz** y le dice
-que projecute sombra sobre la escena. El motor dibuja la escena desde el punto
+que proyecte sombra sobre la escena. El motor dibuja la escena desde el punto
 de vista de la luz, guarda esa profundidad en un mapa y, al dibujar las mallas,
 consulta el mapa para oscurecer lo que queda tapado.
 
@@ -549,29 +549,40 @@ consulta el mapa para oscurecer lo que queda tapado.
 - **Resolucion**: lado del mapa de sombras en píxeles (de 256 a 4096). Un mapa
   mas grande da bordes mas nitidos a cambio de mas memoria y mas tiempo de
   dibujado.
-- **Sesgo**: desplazamiento de la profundidad al comparar. Sin el, la propia
-  superficie que proyecta la sombra se auto-sombrea (el "acne" de las sombras).
-  Si la sombra sale moteada, subilo un poco; si las sombras se despegan de los
-  objetos, bajalo.
+- **Sesgo**: cuanto se acerca a la luz, en unidades del mundo, el punto que
+  recibe sombra antes de comparar. Sin el, la propia superficie que proyecta
+  la sombra se auto-sombrea (el "acne" de las sombras). El valor por defecto
+  (0,03) sirve para casi cualquier escena: si la sombra sale moteada, subilo
+  un poco; si las sombras se despegan de los objetos, bajalo. Las escenas
+  guardadas con versiones anteriores toman el valor por defecto.
 - **Fuerza**: cuanto se oscurece la zona en sombra. 0 deja la sombra sin efecto
   y 1 la deja completa.
 - **Radio** (solo luz direccional): semi-lado del area con sombra. La sombra
-  abarca una caja de lado `2 * radio` centrada delante de la camara: un radio
-  grande cubre mas escena, con menos resolucion efectiva. El encuadre se ajusta
-  a la grilla de texeles del mapa, asi que la sombra no "tiembla" al mover la
-  camara.
-- **Distancia**: alcance de la sombra, en unidades desde la luz.
+  abarca una caja de lado `2 * radio` centrada en el punto que mira la camara,
+  sobre el suelo aunque la camara este alta: un radio grande cubre mas escena,
+  con menos resolucion efectiva. El encuadre se ajusta a la grilla de texeles
+  del mapa, asi que la sombra no "tiembla" al mover la camara.
+- **Distancia** (spot y puntual): alcance de la sombra, en unidades desde la
+  luz.
 
 Cada tipo de luz usa su proyeccion:
 
-- **Direccional**: ortografica, delante de la camara.
+- **Direccional**: ortografica, centrada en lo que mira la camara; su
+  profundidad abarca toda la escena, asi que lo que esta lejos hacia la luz
+  tambien proyecta.
 - **Spot**: perspectiva que cubre el cono de la luz (su angulo de corte).
 - **Puntual**: un cubemap de 6 caras que guarda la distancia a la luz, con
   filtrado suave en el borde.
 
-El sesgo crece solo en las superficies inclinadas respecto de la luz y el punto
-consultado se corre un poco a lo largo de la normal: asi se evita el acne sin
-despegar la sombra de los objetos.
+Proyectan sombra los objetos con `Model` (la misma malla que se ve) y los
+terrenos. Lo que queda fuera del volumen de una luz no se dibuja en su mapa.
+En el borde del area de la direccional y cerca del alcance de spot y puntual
+la sombra se desvanece en vez de cortarse de golpe.
+
+El sesgo crece en las superficies inclinadas respecto de la luz y el punto
+consultado se corre cerca de un texel del mapa a lo largo de la normal: asi se
+evita el acne sin despegar la sombra de los objetos, a cualquier distancia de
+la luz.
 
 Limite del motor:
 
