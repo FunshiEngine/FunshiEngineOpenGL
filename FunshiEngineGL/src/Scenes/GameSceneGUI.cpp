@@ -282,7 +282,8 @@ void GameScene::pintarPanelSceneView() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
     const ImGuiWindowFlags flags =
         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
-    const bool visible = ImGui::Begin(WindowNames::SceneView, nullptr, flags);
+    const bool visible =
+        ImGui::Begin(WindowNames::titulo(WindowNames::SceneView).c_str(), nullptr, flags);
     if (visible) {
         const ImVec2 pos = ImGui::GetCursorScreenPos();
         const ImVec2 avail = ImGui::GetContentRegionAvail();
