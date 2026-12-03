@@ -35,6 +35,7 @@
 #include "Objetos/Componentes/Render/Material.h"
 #include "Objetos/Componentes/Audio/Musica.h"
 #include "Objetos/Componentes/Render/Model.h"
+#include "Objetos/Componentes/Terreno/Terreno.h"
 #include "Objetos/Componentes/Scripting/Script.h"
 #include "Objetos/Componentes/Render/Skybox.h"
 #include "Objetos/GameObject.h"
@@ -233,6 +234,18 @@ int paraSlotsDe(Component& componente, Operar&& operar) {
                           [emisor](const std::string& p) {
                               emisor->setTexturaParticula(p);
                           });
+        return cambios;
+    }
+    if (auto* terreno = dynamic_cast<Terreno*>(&componente)) {
+        // El .ftern y la textura de cada capa.
+        int cambios = operar(terreno->getRutaDatos(), [terreno](const std::string& p) {
+            terreno->setRutaDatos(p);
+        });
+        for (int i = 0; i < Terreno::kCapas; ++i) {
+            cambios += operar(terreno->capa(i).rutaTextura, [terreno, i](const std::string& p) {
+                terreno->setCapaTextura(i, p);
+            });
+        }
         return cambios;
     }
     if (auto* animador = dynamic_cast<AnimadorTransform*>(&componente)) {

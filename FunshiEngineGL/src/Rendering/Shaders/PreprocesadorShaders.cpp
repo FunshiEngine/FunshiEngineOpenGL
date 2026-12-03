@@ -21,6 +21,7 @@
 #include "ShaderException.h"
 
 #include <sstream>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -58,17 +59,23 @@ std::size_t contarLineas(const std::string& texto) {
     return lineas;
 }
 
+// Numero de fuente de cada fragmento para el #line: el shader es el 0 y cada
+// fragmento toma el siguiente la primera vez que aparece.
+using NumerosFuente = std::unordered_map<std::string, int>;
+
 std::string preprocesarInterno(const std::string& fuente,
                                 const PreprocesadorShaders::Fragmentos& fragmentos,
                                 std::unordered_set<std::string>& enCurso,
-                                int profundidad, const std::string& nombreOrigen);
+                                NumerosFuente& numeros, int profundidad,
+                                const std::string& nombreOrigen);
 
 }  // namespace
 
 std::string PreprocesadorShaders::preprocesar(
     const std::string& fuente, const Fragmentos& fragmentos) {
     std::unordered_set<std::string> enCurso;
-    return preprocesarInterno(fuente, fragmentos, enCurso, 0, "shader");
+    NumerosFuente numeros{{"shader", 0}};
+    return preprocesarInterno(fuente, fragmentos, enCurso, numeros, 0, "shader");
 }
 
 namespace {
@@ -76,7 +83,8 @@ namespace {
 std::string preprocesarInterno(const std::string& fuente,
                                 const PreprocesadorShaders::Fragmentos& fragmentos,
                                 std::unordered_set<std::string>& enCurso,
-                                int profundidad, const std::string& nombreOrigen) {
+                                NumerosFuente& numeros, int profundidad,
+                                const std::string& nombreOrigen) {
     if (profundidad > kNidamientoMaximo)
         throw ShaderIncludeException(
             "El shader supera el tope de anidamiento de includes (" +
@@ -109,18 +117,26 @@ std::string preprocesarInterno(const std::string& fuente,
                 "El include de shaders es ciclico: " + nombre + " se incluye a si mismo (en " +
                 nombreOrigen + ")");
 
+        // El numero se asigna antes de entrar: los includes anidados del
+        // fragmento vuelven a el con su #line.
+        const int numero =
+            numeros.emplace(nombre, static_cast<int>(numeros.size())).first->second;
         enCurso.insert(nombre);
         const std::string incluido = preprocesarInterno(
-            it->second, fragmentos, enCurso, profundidad + 1, nombre);
+            it->second, fragmentos, enCurso, numeros, profundidad + 1, nombre);
         enCurso.erase(nombre);
 
         // El #line devuelve la numeracion al fragmento origen: sin el, un
-        // error del driver senalaria una linea del fuente compuesto.
-        salida << "#line 1 \"" << nombre << "\"\n";
+        // error del driver senalaria una linea del fuente compuesto. GLSL 3.30
+        // solo acepta un numero como fuente (el nombre entre comillas pide
+        // ARB_shading_language_include y el driver rechaza el shader), asi que
+        // el nombre va en un comentario y el error dice "numero:linea".
+        salida << "// fragmento " << numero << ": " << nombre << '\n';
+        salida << "#line 1 " << numero << '\n';
         salida << incluido;
         if (incluido.empty() || incluido.back() != '\n') salida << '\n';
-        salida << "#line " << (numeroLinea + 1) << " \"" << nombreOrigen
-               << "\"\n";
+        salida << "#line " << (numeroLinea + 1) << ' ' << numeros.at(nombreOrigen)
+               << '\n';
     }
 
     return salida.str();

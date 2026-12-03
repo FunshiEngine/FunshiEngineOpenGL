@@ -34,5 +34,6 @@
 #include "Shader2D.h"
 #include "ShaderCielo.h"
 #include "ShaderSombras.h"
+#include "ShaderTerreno.h"
 
 #endif

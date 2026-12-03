@@ -290,8 +290,8 @@ drop the selection).
   parent: a direct child of the root is already at the top level, so there is
   nothing to unparent. Right-clicking an empty area of the panel shows "New GameObject".
 - **Components:** `Transform`, `Color`, `Model`, `Material`, `Materiales`, `Light`,
-  `CameraComponent`, `Grid`, `Skybox`, `SpriteRenderer`, `Animador2D`, `Tilemap`,
-  colliders (sphere / cube / mesh / tilemap), `RigidBody`, `AudioSource`,
+  `CameraComponent`, `Grid`, `Skybox`, `SpriteRenderer`, `Animador2D`, `Tilemap`, `Terreno`,
+  colliders (sphere / cube / mesh / tilemap / terrain), `RigidBody`, `AudioSource`,
   `InterfaceComponent`, `UIComponent`, `EmisorParticulas`, `Sombras` and `Script`.
 - **Materials by region (`Materiales`):** each part of the mesh (the face of
   a cube, the part of a character) can have its own material and textures.
@@ -574,6 +574,47 @@ Engine limit:
 The shadow belongs to the light that has it: if there are two lights in the
 scene, each one only shadows what it lights.
 
+### Terrain (heights, layers, holes and brushes)
+
+The `Terreno` component draws a large ground from a heightmap, Unity style.
+The heavy data (16-bit heights, four-layer paint and holes) is stored in a
+`.ftern` file of the project; the scene stores the path, the size and the
+layers.
+
+- **Create:** add **Terrain** to a 3D object. Under **Generate** pick the type
+  (mountains, hills, island, desert, mesa, volcano or plain), the resolution
+  (2^n + 1 vertices per side, from 33 to 4097), the size and the seed, and
+  press **Generate terrain**; **Create flat** makes a flat one. The file is
+  written to `Terrenos/<object>.ftern` inside the project assets. You can also
+  drop an existing `.ftern` on the **.ftern file** field.
+- **Size:** width, height and length in local units. The `Transform` places,
+  rotates and scales the terrain like any other object.
+- **Layers:** four paint layers (grass, rock, sand and snow by default). Each
+  one has a color and, optionally, a texture repeated every **Texture size**
+  units; the color tints it. On slopes the texture is also projected from the
+  sides so it does not stretch.
+- **Brushes:** with the panel expanded, pick a brush and paint on the terrain
+  with the left click. **Raise** and **Lower** lift or sink the ground; **Set
+  height** brings it to the chosen **Height** (Ctrl + click picks the height
+  at the point); **Smooth** averages each point with its neighbors; **Paint**
+  increases the weight of the chosen **Layer**; **Hole** cuts the terrain (it
+  is neither drawn nor collides) and **Fill** closes holes. **Radius**,
+  **Strength** and **Hardness** (the part of the radius with full effect) are
+  set in the panel. Shift inverts the brush, `[` and `]` shrink and grow the
+  radius and Esc releases it. Ctrl+Z undoes a whole stroke.
+- **Save:** changes stay in memory until **Save data** or until the scene is
+  saved, which also writes the `.ftern`.
+- **Level of detail:** near the camera the terrain is drawn with full detail
+  and far away with fewer triangles; the change between levels is gradual,
+  without pops. **Detail distance** sets how far full detail reaches
+  (0 = automatic).
+- **Collision:** add **TerrenoCollider** and a `RigidBody` (see section 7).
+
+Limits of this version:
+
+- Four layers per terrain.
+- The terrain receives shadows but does not cast its own yet.
+
 ## 5. Undo / redo of editor operations
 
 All editor operations are wrapped in commands (Command pattern) that support
@@ -788,6 +829,10 @@ Details worth knowing:
   gizmo moves the object and the engine syncs collider/body/object with the
   owner's composed global matrix, so moving a collider does not desync the
   body.
+- `TerrenoCollider` takes its shape from the `Terreno` of the same object,
+  split into chunks: chunks without holes use a Bullet heightfield and chunks
+  with holes a mesh without the cut cells. It is static only (the `RigidBody`
+  is simulated with mass 0) and brushes rebuild only the chunks they touch.
 - Each collider has **Visible in scene**, which keeps its wireframe visible as
   a debugging aid even when its object is not selected. The option is saved
   with the scene and does not depend on the offset gizmo.
@@ -2051,12 +2096,13 @@ The variables available per component type:
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
 | `UIComponent` | `active`, `z` |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
-| `MallaCollider`, `TilemapCollider` | `visibleInScene` |
+| `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
 | `Animador2D` | `columns`, `rows`, `firstFrame`, `lastFrame`, `fps`, `loop`, `playing` |
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Notes:
 

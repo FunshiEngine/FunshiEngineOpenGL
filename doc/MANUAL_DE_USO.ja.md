@@ -275,8 +275,8 @@ FunshiEngine-DATA/
   すでに最上位にあるので、移動するものがありません。パネルの空いている場所を右クリック
   すると「New GameObject」が表示されます。
 - **コンポーネント：** `Transform`、`Color`、`Model`、`Material`、`Materiales`、`Light`、
-  `CameraComponent`、`Grid`、`Skybox`、`SpriteRenderer`、`Animador2D`、`Tilemap`、
-  コライダー（球 / 立方体 / メッシュ / タイルマップ）、`RigidBody`、`AudioSource`、
+  `CameraComponent`、`Grid`、`Skybox`、`SpriteRenderer`、`Animador2D`、`Tilemap`、`Terreno`、
+  コライダー（球 / 立方体 / メッシュ / タイルマップ / 地形）、`RigidBody`、`AudioSource`、
   `InterfaceComponent`、`UIComponent`、`EmisorParticulas`、`Sombras`、`Script`。
 - **領域別マテリアル（`Materiales`）：** メッシュの各部分（立方体の面、キャラクターの
   部位）に独自のマテリアルとテクスチャを設定できます。パネルには領域ごとに 1 項目が
@@ -524,6 +524,42 @@ FunshiEngine-DATA/
 影はそれを持つライトのものです。シーンにライトが 2 つあれば、それぞれが自分の照らす
 ものにだけ影を落とします。
 
+### 地形（高さ、レイヤー、穴、ブラシ）
+
+`Terreno` コンポーネントは、Unity と同じようにハイトマップから広い地面を描きます。
+重いデータ（16 ビットの高さ、4 レイヤーのペイント、穴）はプロジェクトの `.ftern`
+ファイルに保存され、シーンにはパス、サイズ、レイヤーが保存されます。
+
+- **作成：** 3D オブジェクトに **地形** を追加します。**生成** で種類（山岳、丘陵、
+  島、砂漠、台地、火山、平原）、解像度（1 辺 2^n + 1 頂点、33〜4097）、サイズ、
+  シードを選び、**地形を生成** を押します。**平地を作成** で平らな地形を作れます。
+  ファイルはプロジェクトのアセット内の `Terrenos/<オブジェクト>.ftern` に保存されます。
+  既存の `.ftern` を **.ftern ファイル** 欄にドロップすることもできます。
+- **サイズ：** ローカル単位の幅、高さ、奥行き。`Transform` は他のオブジェクトと
+  同じように地形を配置、回転、拡大縮小します。
+- **レイヤー：** 4 つのペイントレイヤー（既定は草、岩、砂、雪）。それぞれに色と、
+  必要ならテクスチャがあり、テクスチャは **テクスチャサイズ** 単位ごとに繰り返され、
+  色で着色されます。斜面では引き伸ばされないよう横方向からも投影されます。
+- **ブラシ：** パネルを開いた状態でブラシを選び、左クリックで地形に描きます。
+  **上げる** と **下げる** は地面を持ち上げたり沈めたりします。**高さを設定** は
+  選んだ **高さ** にそろえます（Ctrl + クリックでその地点の高さを取得）。
+  **滑らかに** は各点を周囲と平均します。**ペイント** は選んだ **レイヤー** の重みを
+  増やします。**穴** は地形に穴を開け（描画も衝突もしない）、**埋める** は穴を閉じます。
+  **半径**、**強さ**、**硬さ**（効果が最大になる半径の割合）はパネルで調整します。
+  Shift でブラシを反転、`[` と `]` で半径を縮小・拡大、Esc でブラシを解除します。
+  Ctrl+Z でストローク全体を元に戻せます。
+- **保存：** 変更は **データを保存** するか、シーンを保存するまでメモリに残ります。
+  シーンの保存でも `.ftern` が書き込まれます。
+- **詳細レベル：** カメラの近くでは地形を最大の詳細で、遠くでは少ない三角形で描きます。
+  レベル間の切り替えはなめらかで、跳びはありません。**詳細距離** で最大の詳細が
+  届く距離を決めます（0 = 自動）。
+- **衝突：** **TerrenoCollider** と `RigidBody` を追加します（7 章を参照）。
+
+このバージョンの制限：
+
+- 地形ごとにレイヤーは 4 つまで。
+- 地形は影を受けますが、まだ自分の影は落としません。
+
 ## 5. エディター操作の元に戻す / やり直す
 
 エディターの操作はすべて、元に戻す/やり直すに対応したコマンド（Command パターン）に
@@ -723,6 +759,10 @@ Ctrl の有無にかかわらずありません。グリッド内 —フォル�
   **デバッグ** または **ゲーム** の間だけです。編集中はギズモがオブジェクトを動かし、
   エンジンはコライダー/ボディ/オブジェクトを所有者の合成グローバル行列と同期させるので、
   コライダーを動かしてもボディとずれません。
+- `TerrenoCollider` は同じオブジェクトの `Terreno` から形状を作り、ブロックに分けます。
+  穴のないブロックは Bullet の heightfield、穴のあるブロックは穴のセルを除いた
+  メッシュを使います。静的専用で（`RigidBody` は質量 0 でシミュレーション）、
+  ブラシは触れたブロックだけを作り直します。
 - 各コライダーには **シーンに表示** があり、オブジェクトが選択されていなくてもワイヤー
   フレームをデバッグ用に表示し続けます。この設定はシーンとともに保存され、オフセットの
   ギズモとは関係ありません。
@@ -1891,12 +1931,13 @@ Mod は **完全に信頼された** 状態で読み込まれます。他の Mod
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
 | `UIComponent` | `active`, `z` |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
-| `MallaCollider`, `TilemapCollider` | `visibleInScene` |
+| `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
 | `Animador2D` | `columns`, `rows`, `firstFrame`, `lastFrame`, `fps`, `loop`, `playing` |
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 注意：
 

@@ -36,7 +36,9 @@ namespace Rendering {
 //    se deja intacto: es del sistema y lo resuelve el driver si puede,
 //  - el fragmento incluido se inserta en el punto del include, con su #line
 //    para que un error del driver senale al fragmento y no a la linea del
-//    fuente compuesto,
+//    fuente compuesto. El #line lleva un numero de fuente (0 el shader, 1..
+//    los fragmentos) porque GLSL 3.30 no acepta nombres; un comentario
+//    "// fragmento N: nombre" dice a que fragmento corresponde cada numero,
 //  - hay un tope de anidamiento y se detectan los ciclos: un fragmento que se
 //    incluye a si mismo no puede colgar el motor.
 class PreprocesadorShaders {

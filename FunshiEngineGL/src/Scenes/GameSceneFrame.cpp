@@ -112,7 +112,19 @@ void GameScene::gameScene() {
                              editorController->getGestorComandos());
         pintandoTiles = herramienta.activa() && seleccionado &&
                         seleccionado->getComponent<Tilemap>() != nullptr;
+        // Pinceles del terreno: igual que los tiles, el clic es del pincel.
+        HerramientaTerreno& pincel = editorController->getHerramientaTerreno();
+        pincel.procesar(camara, seleccionado, sceneRegistry.get(),
+                        editorController->getGestorComandos(),
+                        sceneRenderer ? &sceneRenderer->getTerrenoRenderer() : nullptr);
+        pintandoTiles = pintandoTiles || pincel.activa();
+    } else if (sceneRenderer) {
+        // En Juego no hay pincel: se borra el anillo.
+        sceneRenderer->getTerrenoRenderer().setPincel(nullptr, glm::vec3(0.0f), 0.0f,
+                                                      glm::vec3(0.0f));
     }
+    // La colision de los terrenos sigue a sus datos (pinceles, deshacer, CLI).
+    if (editorController) editorController->sincronizarTerrenos(getGameObjectsScene());
     if (!modoJuego && gizmoController_ && !pintandoTiles) {
         gizmoController_->setViewportRect(sceneViewX_, sceneViewY_, sceneViewW_,
                                           sceneViewH_, usarPanelSceneView,

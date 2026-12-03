@@ -96,6 +96,7 @@ public:
     void destroyTexture2D(Handle) override {}
     void bindTexture2D(Handle, int) override {}
     void updateTexture2D(Handle, const Image2D&) override {}
+    void updateTexture2DRegion(Handle, int, int, const Image2D&) override {}
 
     Handle createTextureCube(const IRenderBackend::ImageCube&) override {
         return 4;

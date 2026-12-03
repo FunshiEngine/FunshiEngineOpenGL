@@ -69,6 +69,7 @@
 #include "../Configuracion/EditorConfig.h"
 #include "Editor/GizmoController.h"
 #include "../Objetos/Componentes/Juego2D/Tilemap.h"
+#include "../Rendering/Terreno/TerrenoRenderer.h"
 #include "Juego/InterfacesJuego.h"
 #include "Juego/OverlayInterfaces.h"
 #include "../Rendering/Render2D/UIRenderer.h"
