@@ -1,5 +1,7 @@
 # Avisos de terceros (Third-Party Notices)
 
+**Español** · [English](THIRD_PARTY_NOTICES.en.md) · [Português](THIRD_PARTY_NOTICES.pt.md) · [Русский](THIRD_PARTY_NOTICES.ru.md) · [Deutsch](THIRD_PARTY_NOTICES.de.md) · [日本語](THIRD_PARTY_NOTICES.ja.md)
+
 Este repositorio integra bibliotecas de terceros. **No están cubiertas por la
 Apache License 2.0 del proyecto** (ver `LICENSE` y `NOTICE`): conservan sus
 licencias originales, que se resumen a continuación junto a su ubicación.

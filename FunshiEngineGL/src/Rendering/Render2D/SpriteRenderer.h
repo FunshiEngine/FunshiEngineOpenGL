@@ -19,6 +19,7 @@
 #ifndef SPRITERENDERER_H
 #define SPRITERENDERER_H
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -47,6 +48,7 @@ struct SpriteDraw {
     const float* tint = nullptr;        // RGBA
     const float* tamano = nullptr;      // ancho, alto en unidades de mundo
     const float* uvRect = nullptr;      // u0, v0, u1, v1
+    bool filtroCercano = false;         // true = GL_NEAREST, false = GL_LINEAR
 };
 
 // Pasada de sprites 2D: un quad texturizado sin iluminacion, dibujado con el
@@ -92,7 +94,7 @@ public:
 
 private:
     bool inicializar();
-    bool enlazarTextura(const std::string& path);
+    bool enlazarTextura(const std::string& path, bool filtroCercano);
 
     std::shared_ptr<ShaderProgram> shader_;
     Rendering::GestorShaders* gestorShaders_ = nullptr;
@@ -101,7 +103,7 @@ private:
     bool shaderFallado_ = false;
     Rendering::Backend::Handle quadMalla_ = Rendering::Backend::kInvalidHandle;
     TextureManager* textureManager_ = nullptr;
-    std::unordered_map<const void*, std::unique_ptr<TextureGL>> gpuTexturas_;
+    std::unordered_map<std::uintptr_t, std::unique_ptr<TextureGL>> gpuTexturas_;
     std::unordered_set<std::string> texturasFallidas_;
 };
 

@@ -163,6 +163,22 @@ void decomposeMatrixToTransform(float inMatrix[16], Transform* t) {
         if (!std::isfinite(M[i])) return;
     }
 
+    // Caso degenerado (escala colapsada a 0 en al menos un eje): glm::decompose
+    // divide por la norma de cada columna y devuelve NaN, lo que antes abortaba
+    // dejando el cache global congelado en valores viejos. Aca se extraen
+    // traslacion y longitudes de columna de forma segura y finita.
+    const float colX = glm::length(glm::vec3(mat[0]));
+    const float colY = glm::length(glm::vec3(mat[1]));
+    const float colZ = glm::length(glm::vec3(mat[2]));
+    if (colX < 1e-6f || colY < 1e-6f || colZ < 1e-6f) {
+        t->setTranslatef(mat[3][0], mat[3][1], mat[3][2]);
+        t->setRotatef(0.0f, 0.0f, 1.0f, 0.0f);
+        t->setScalef(colX < 1e-6f ? 0.0f : colX,
+                     colY < 1e-6f ? 0.0f : colY,
+                     colZ < 1e-6f ? 0.0f : colZ);
+        return;
+    }
+
     glm::vec3 scale;
     glm::quat rotation;
     glm::vec3 translation;

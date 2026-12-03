@@ -63,8 +63,8 @@ Handle OpenGL3Backend::createMesh(const MeshData& data) {
     GLFuncs::pfnGenVertexArrays(1, &vao);
     GLFuncs::pfnBindVertexArray(vao);
 
-    GLuint buffers[6] = {0, 0, 0, 0, 0, 0};
-    GLFuncs::pfnGenBuffers(6, buffers);
+    GLuint buffers[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    GLFuncs::pfnGenBuffers(8, buffers);
 
     // Posicion -> atributo 0.
     if (subirBuffer(GL_ARRAY_BUFFER, buffers[0], data.vertices,
@@ -108,6 +108,23 @@ Handle OpenGL3Backend::createMesh(const MeshData& data) {
                                         (const void*)nullptr);
     }
 
+    // Skinning -> atributos 5 (boneIds vec4) y 6 (boneWeights vec4), opcionales.
+    if (data.boneIds && data.boneIdCount == data.vertexCount &&
+        data.boneWeights && data.boneWeightCount == data.vertexCount) {
+        if (subirBuffer(GL_ARRAY_BUFFER, buffers[6], data.boneIds,
+                        data.boneIdCount * 4)) {
+            GLFuncs::pfnEnableVertexAttribArray(5);
+            GLFuncs::pfnVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, 0,
+                                            (const void*)nullptr);
+        }
+        if (subirBuffer(GL_ARRAY_BUFFER, buffers[7], data.boneWeights,
+                        data.boneWeightCount * 4)) {
+            GLFuncs::pfnEnableVertexAttribArray(6);
+            GLFuncs::pfnVertexAttribPointer(6, 4, GL_FLOAT, GL_FALSE, 0,
+                                            (const void*)nullptr);
+        }
+    }
+
     // Indices -> EBO (se graban en el VAO por estar bindeados con el VAO activo).
     if (data.indices && data.indexCount > 0) {
         GLFuncs::pfnBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffers[5]);
@@ -131,7 +148,8 @@ Handle OpenGL3Backend::createMesh(const MeshData& data) {
 
     const Handle handle = static_cast<Handle>(vao);
     meshes_[handle] = GpuMesh{vao, {buffers[0], buffers[1], buffers[2],
-                                    buffers[3], buffers[4], buffers[5]}};
+                                    buffers[3], buffers[4], buffers[5],
+                                    buffers[6], buffers[7]}};
     return handle;
 }
 
@@ -145,9 +163,10 @@ void OpenGL3Backend::destroyMesh(Handle mesh) {
         GLFuncs::pfnDeleteVertexArrays(1, &vao);
     }
     if (GLFuncs::pfnDeleteBuffers) {
-        GLuint buffers[6] = {g.buffers[0], g.buffers[1], g.buffers[2],
-                             g.buffers[3], g.buffers[4], g.buffers[5]};
-        GLFuncs::pfnDeleteBuffers(6, buffers);
+        GLuint buffers[8] = {g.buffers[0], g.buffers[1], g.buffers[2],
+                             g.buffers[3], g.buffers[4], g.buffers[5],
+                             g.buffers[6], g.buffers[7]};
+        GLFuncs::pfnDeleteBuffers(8, buffers);
     }
     meshes_.erase(it);
 }

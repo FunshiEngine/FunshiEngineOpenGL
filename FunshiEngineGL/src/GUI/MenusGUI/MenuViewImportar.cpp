@@ -22,6 +22,7 @@
 #include "../../FileManager/FileManager.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/TemaEditor.h"
+#include "../Tema/Escala.h"
 
 #include <cstdio>
 
@@ -97,10 +98,10 @@ void MenuView::renderizarSeccionImportar() {
 
     ImGui::Spacing();
     if (aviso) ImGui::BeginDisabled();
-    const bool importar = ImGui::Button(etiqueta(model, Texto::Importar).c_str(), ImVec2(140, 0));
+    const bool importar = ImGui::Button(etiqueta(model, Texto::Importar).c_str(), Ui::px(140, 0));
     if (aviso) ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button(etiqueta(model, Texto::Cancelar).c_str(), ImVec2(140, 0)))
+    if (ImGui::Button(etiqueta(model, Texto::Cancelar).c_str(), Ui::px(140, 0)))
         hayOrigenImportar = false;
     if (importar && !aviso) {
         model->pedirImportacion(origenImportar.carpeta, nombre);

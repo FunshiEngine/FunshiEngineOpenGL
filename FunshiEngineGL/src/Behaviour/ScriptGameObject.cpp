@@ -35,6 +35,9 @@ InputScripts* g_input = nullptr;
 PhysicsEngine* g_fisica = nullptr;
 EditorController* g_editor = nullptr;
 EstadoInterfaces* g_interfaces = nullptr;
+SistemaParticulas* g_particulas = nullptr;
+bool (*g_fijarCamara)(void* contexto, GameObject* camara) = nullptr;
+void* g_contextoCamara = nullptr;
 ScriptAudioHandles g_sonidosScript;
 std::vector<AltaPendiente> altasPendientes_;
 std::vector<ComponentePendiente> componentesPendientes_;
@@ -201,6 +204,233 @@ void imprimirConsola(const char* texto) {
     if (texto) std::cout << "[script] " << texto << std::endl;
 }
 
+EmisorParticulas* emisorDe(const void* objeto) {
+    GameObject* owner = const_cast<GameObject*>(static_cast<const GameObject*>(objeto));
+    return owner ? owner->getComponent<EmisorParticulas>() : nullptr;
+}
+
+bool emisorActivoObjeto(const void* objeto) {
+    EmisorParticulas* emisor = emisorDe(objeto);
+    return emisor ? emisor->activa() : false;
+}
+
+bool emisorEstablecerActivoObjeto(void* objeto, bool activo) {
+    EmisorParticulas* emisor = emisorDe(objeto);
+    if (!emisor) return false;
+    emisor->setActiva(activo);
+    return true;
+}
+
+bool emisorFijarTasaObjeto(void* objeto, int cantidadPorSegundo) {
+    EmisorParticulas* emisor = emisorDe(objeto);
+    if (!emisor) return false;
+    emisor->parametros().cantidadPorSegundo =
+        cantidadPorSegundo < 0 ? 0 : cantidadPorSegundo;
+    return true;
+}
+
+bool emisorEmitirRafagaObjeto(void* objeto, int cantidad) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    if (!owner || !g_particulas || cantidad <= 0) return false;
+    EmisorParticulas* emisor = owner->getComponent<EmisorParticulas>();
+    if (!emisor) return false;
+    Transform* global = owner->getGlobalTransform();
+    if (!global) return false;
+    return emisor->emitirRafaga(*g_particulas, global->getTranslatef(),
+                                cantidad) > 0;
+}
+
+Animador2D* animador2DDe(void* objeto) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    return owner ? owner->getComponent<Animador2D>() : nullptr;
+}
+
+bool animador2DFijarRangoObjeto(void* objeto, int primerFrame, int ultimoFrame,
+                                float fps, bool bucle) {
+    Animador2D* anim = animador2DDe(objeto);
+    if (!anim) return false;
+    if (!std::isfinite(fps) || fps <= 0.0f) return false;
+    anim->setPrimerFrame(primerFrame < 0 ? 0 : primerFrame);
+    anim->setUltimoFrame(ultimoFrame);
+    anim->setFps(fps);
+    anim->setBucle(bucle);
+    return true;
+}
+
+bool animador2DReproducirObjeto(void* objeto, bool reproduciendo) {
+    Animador2D* anim = animador2DDe(objeto);
+    if (!anim) return false;
+    anim->setReproduciendo(reproduciendo);
+    return true;
+}
+
+bool animador2DReiniciarObjeto(void* objeto) {
+    Animador2D* anim = animador2DDe(objeto);
+    if (!anim) return false;
+    anim->reiniciar();
+    return true;
+}
+
+bool spriteFijarTinteObjeto(void* objeto, float r, float g, float b, float a) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    SpriteRenderer* sprite = owner ? owner->getComponent<SpriteRenderer>() : nullptr;
+    if (!sprite || !std::isfinite(r) || !std::isfinite(g) ||
+        !std::isfinite(b) || !std::isfinite(a))
+        return false;
+    sprite->setTint(r, g, b, a);
+    return true;
+}
+
+bool spriteFijarFlipXObjeto(void* objeto, bool flip) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    SpriteRenderer* sprite = owner ? owner->getComponent<SpriteRenderer>() : nullptr;
+    if (!sprite) return false;
+    sprite->setFlipX(flip);
+    return true;
+}
+
+bool estaActivoObjeto(const void* objeto) {
+    const GameObject* owner = static_cast<const GameObject*>(objeto);
+    return owner ? owner->estaActivoEnJerarquia() : false;
+}
+
+void fijarActivoObjeto(void* objeto, bool activo) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    if (!owner) return;
+    owner->setState(activo);
+    if (RigidBody* body = owner->getComponent<RigidBody>())
+        body->setDuenoActivo(owner->estaActivoEnJerarquia());
+}
+
+bool materialFijarDifusoObjeto(void* objeto, float r, float g, float b) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    Material* material = owner ? owner->getComponent<Material>() : nullptr;
+    if (!material || !std::isfinite(r) || !std::isfinite(g) || !std::isfinite(b))
+        return false;
+    material->setDiffuse(r, g, b);
+    return true;
+}
+
+bool materialFijarEmisionObjeto(void* objeto, float r, float g, float b) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    Material* material = owner ? owner->getComponent<Material>() : nullptr;
+    if (!material || !std::isfinite(r) || !std::isfinite(g) || !std::isfinite(b))
+        return false;
+    material->setEmission(r, g, b);
+    return true;
+}
+
+AnimadorTransform* animadorTransformDe(void* objeto) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    return owner ? owner->getComponent<AnimadorTransform>() : nullptr;
+}
+
+bool animadorClipObjeto(void* objeto, const char* rutaClip) {
+    AnimadorTransform* anim = animadorTransformDe(objeto);
+    if (!anim || !rutaClip) return false;
+    anim->setRutaClip(rutaClip);
+    return anim->clip() != nullptr || rutaClip[0] == '\0';
+}
+
+bool animadorReproducirObjeto(void* objeto) {
+    AnimadorTransform* anim = animadorTransformDe(objeto);
+    if (!anim) return false;
+    anim->setReproduciendo(true);
+    return true;
+}
+
+bool animadorPausarObjeto(void* objeto) {
+    AnimadorTransform* anim = animadorTransformDe(objeto);
+    if (!anim) return false;
+    anim->setReproduciendo(false);
+    return true;
+}
+
+bool animadorReiniciarObjeto(void* objeto) {
+    AnimadorTransform* anim = animadorTransformDe(objeto);
+    if (!anim) return false;
+    anim->reiniciar();
+    if (GameObject* owner = static_cast<GameObject*>(objeto))
+        anim->aplicarPoseActual(*owner);
+    return true;
+}
+
+AnimadorEsqueletico* animadorEsqueleticoDe(void* objeto) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    return owner ? owner->getComponent<AnimadorEsqueletico>() : nullptr;
+}
+
+bool esqueletoReproducirClipObjeto(void* objeto, const char* nombreClip,
+                                   float duracionBlend, bool bucle) {
+    AnimadorEsqueletico* anim = animadorEsqueleticoDe(objeto);
+    if (!anim || !nombreClip) return false;
+    anim->reproducirClip(nombreClip, duracionBlend, bucle);
+    return true;
+}
+
+bool esqueletoFijarVelocidadObjeto(void* objeto, float velocidad) {
+    AnimadorEsqueletico* anim = animadorEsqueleticoDe(objeto);
+    if (!anim || !std::isfinite(velocidad) || velocidad < 0.0f) return false;
+    anim->setVelocidad(velocidad);
+    return true;
+}
+
+bool esqueletoPausarObjeto(void* objeto) {
+    AnimadorEsqueletico* anim = animadorEsqueleticoDe(objeto);
+    if (!anim) return false;
+    anim->setReproduciendo(false);
+    return true;
+}
+
+bool esqueletoReanudarObjeto(void* objeto) {
+    AnimadorEsqueletico* anim = animadorEsqueleticoDe(objeto);
+    if (!anim) return false;
+    anim->setReproduciendo(true);
+    return true;
+}
+
+bool camaraFijarFovObjeto(void* objeto, float fovGrados) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !std::isfinite(fovGrados)) return false;
+    CameraComponent* cam = o->getComponent<CameraComponent>();
+    if (!cam) return false;
+    if (fovGrados < 5.0f) fovGrados = 5.0f;
+    if (fovGrados > 140.0f) fovGrados = 140.0f;
+    cam->setFov(fovGrados);
+    return true;
+}
+
+float camaraObtenerFovObjeto(const void* objeto) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o) return 45.0f;
+    CameraComponent* cam = const_cast<GameObject*>(o)->getComponent<CameraComponent>();
+    return cam ? cam->getFov() : 45.0f;
+}
+
+bool materialRegionFijarDifusoObjeto(void* objeto, const char* region,
+                                     float r, float g, float b) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !region) return false;
+    Materiales* mats = o->getComponent<Materiales>();
+    if (!mats) return false;
+    Material* m = mats->materialDe(region);
+    if (!m) return false;
+    m->setDiffuse(r, g, b);
+    return true;
+}
+
+bool materialRegionFijarEmisionObjeto(void* objeto, const char* region,
+                                      float r, float g, float b) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !region) return false;
+    Materiales* mats = o->getComponent<Materiales>();
+    if (!mats) return false;
+    Material* m = mats->materialDe(region);
+    if (!m) return false;
+    m->setEmission(r, g, b);
+    return true;
+}
+
 }  // namespace
 
 const ApiScriptGameObject* tablaApi() {
@@ -247,7 +477,37 @@ const ApiScriptGameObject* tablaApi() {
         [](void* o, bool x, bool y, bool z) {
             return fijarFreeze(o, x, y, z, true);
         },
-        /* .version        = */ 5,
+        /* --- v6 (runtime v14) --- */
+        /* .emisorActivo = */ emisorActivoObjeto,
+        /* .emisorEstablecerActivo = */ emisorEstablecerActivoObjeto,
+        /* .emisorFijarTasa = */ emisorFijarTasaObjeto,
+        /* .emisorEmitirRafaga = */ emisorEmitirRafagaObjeto,
+        /* .animador2DFijarRango = */ animador2DFijarRangoObjeto,
+        /* .animador2DReproducir = */ animador2DReproducirObjeto,
+        /* .animador2DReiniciar = */ animador2DReiniciarObjeto,
+        /* .spriteFijarTinte = */ spriteFijarTinteObjeto,
+        /* .spriteFijarFlipX = */ spriteFijarFlipXObjeto,
+        /* .estaActivo = */ estaActivoObjeto,
+        /* .fijarActivo = */ fijarActivoObjeto,
+        /* .materialFijarDifuso = */ materialFijarDifusoObjeto,
+        /* .materialFijarEmision = */ materialFijarEmisionObjeto,
+        /* --- v7 (runtime v15) --- */
+        /* .animadorClip = */ animadorClipObjeto,
+        /* .animadorReproducir = */ animadorReproducirObjeto,
+        /* .animadorPausar = */ animadorPausarObjeto,
+        /* .animadorReiniciar = */ animadorReiniciarObjeto,
+        /* --- v8 (runtime v16) --- */
+        /* .esqueletoReproducirClip = */ esqueletoReproducirClipObjeto,
+        /* .esqueletoFijarVelocidad = */ esqueletoFijarVelocidadObjeto,
+        /* .esqueletoPausar = */ esqueletoPausarObjeto,
+        /* .esqueletoReanudar = */ esqueletoReanudarObjeto,
+        /* --- v9 (runtime v17) --- */
+        /* .camaraFijarFov = */ camaraFijarFovObjeto,
+        /* .camaraObtenerFov = */ camaraObtenerFovObjeto,
+        /* --- v10 (runtime v18) --- */
+        /* .materialRegionFijarDifuso = */ materialRegionFijarDifusoObjeto,
+        /* .materialRegionFijarEmision = */ materialRegionFijarEmisionObjeto,
+        /* .version        = */ 10,
     };
     return &tabla;
 }

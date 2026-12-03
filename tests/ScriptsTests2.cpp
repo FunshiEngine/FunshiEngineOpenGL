@@ -130,6 +130,37 @@ void testAlinearValores() {
         CHECK(alineados.empty(),
               "sin campos reflejados el arbol alineado queda vacio");
     }
+
+    // 6. Valores iniciales del script: un script recien agregado (leidos vacio)
+    //    o un campo nuevo conserva su valor inicial declarado en la instancia,
+    //    mientras los campos editados en escena mantienen su valor guardado.
+    {
+        std::vector<ValorCampo> iniciales = valoresPorDefecto(defs);
+        iniciales[0].como<int>() = 7;
+        iniciales[1].como<float>() = 9.0f;
+
+        const std::vector<ValorCampo> sinGuardar =
+            alinearValores({}, defs, iniciales);
+        CHECK(sinGuardar.size() == n,
+              "script nuevo con iniciales conserva el cardinal completo");
+        if (sinGuardar.size() == n) {
+            CHECK(sinGuardar[0].como<int>() == 7 &&
+                      sinGuardar[1].como<float>() == 9.0f,
+                  "script nuevo conserva los valores iniciales del codigo");
+        }
+
+        std::vector<ValorCampo> editados = valoresPorDefecto(defs);
+        editados[0].como<int>() = 99;
+        editados.resize(1); // solo el primer campo estaba guardado
+        const std::vector<ValorCampo> combinados =
+            alinearValores(editados, defs, iniciales);
+        if (combinados.size() == n) {
+            CHECK(combinados[0].como<int>() == 99,
+                  "el campo guardado en escena tiene precedencia sobre el inicial");
+            CHECK(combinados[1].como<float>() == 9.0f,
+                  "el campo nuevo toma el valor inicial de la instancia y no 0");
+        }
+    }
 }
 
 // El script cambio el TIPO de un campo entre la guardado y la carga (por
@@ -163,6 +194,15 @@ void testAlinearValoresConTipoDistinto() {
         CHECK(alineados[0].como<int>() == 0,
               "el valor que no se puede reinterpretar pasa al valor por defecto");
     }
+
+    ValorCampo inicial;
+    inicial.nombre = "campo";
+    inicial.tag = TagTipo::Entero;
+    inicial.contenido = 15;
+    const std::vector<ValorCampo> conInicial =
+        alinearValores({leido}, defs, {inicial});
+    CHECK(conInicial.size() == 1 && conInicial[0].como<int>() == 15,
+          "al cambiar el tipo se toma el valor inicial del script cuando existe");
 }
 
 // --- Lectura de un archivo corrupto -------------------------------------------

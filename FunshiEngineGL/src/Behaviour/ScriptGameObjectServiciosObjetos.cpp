@@ -136,6 +136,20 @@ bool serviciosAgregarColliderCubo(void* objeto, float radio) {
                              std::make_unique<CubeCollider>(radio, t, o));
 }
 
+bool serviciosAgregarColliderCaja(void* objeto, float hx, float hy, float hz) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !std::isfinite(hx) || !std::isfinite(hy) || !std::isfinite(hz))
+        return false;
+    if (hx <= 0.0f || hy <= 0.0f || hz <= 0.0f) return false;
+    if (!g_escena || !g_escena->contains(o)) return false;
+    if (o->getComponent<Collider>() || componentePendiente(o, true))
+        return false;
+    Transform* t = o->getComponent<Transform>();
+    if (!t) return false;
+    return encolarComponente(o,
+                             std::make_unique<CubeCollider>(hx, hy, hz, t, o));
+}
+
 bool serviciosAgregarRigidBody(void* objeto, float masa) {
     GameObject* o = static_cast<GameObject*>(objeto);
     if (!o || !std::isfinite(masa)) return false;

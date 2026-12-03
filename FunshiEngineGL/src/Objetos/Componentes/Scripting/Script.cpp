@@ -81,15 +81,14 @@ void Script::cargarSiNecesario() {
 
     if (!comportamiento_.campos.empty()) {
         // Emparejar por NOMBRE el arbol leido del .escena con los campos que
-        // expone el script recien compilado, ANTES de inyectarlo. Sin esto el
-        // cardinal de `valores_` era el que tuviera el archivo, no el de la
-        // reflexion: una escena guardada antes de agregar un SerializeField
-        // dejaba `valores_` mas corto que `campos` y el inspector leia fuera de
-        // rango al editar (ver SettingsScript). Solo se llenaba cuando
-        // `valores_` estaba COMPLETAMENTE vacio, que es un caso particular:
-        // cualquier desajuste parcial pasaba.
-        valores_ = ReflejoScripts::alinearValores(std::move(valores_),
-                                                  comportamiento_.campos);
+        // expone el script recien compilado, ANTES de inyectarlo. Los campos
+        // ausentes (script nuevo o SerializeField agregado despues) conservan
+        // los valores iniciales de la instancia recien creada en lugar de
+        // pisarlos con 0 / cadena vacia.
+        const std::vector<ReflejoScripts::ValorCampo> valoresIniciales =
+            ScriptRuntime::extraer(comportamiento_);
+        valores_ = ReflejoScripts::alinearValores(
+            std::move(valores_), comportamiento_.campos, valoresIniciales);
     }
 
     // Restaurar los valores de SerializeField persistidos en la escena sobre

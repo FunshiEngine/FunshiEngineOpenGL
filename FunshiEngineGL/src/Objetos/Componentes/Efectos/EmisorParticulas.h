@@ -68,6 +68,10 @@ public:
     // pendiente se acota.
     std::size_t emitir(SistemaParticulas& sistema, const float origen[3],
                        float deltaTime);
+    // Suelta de inmediato `cantidad` particulas en `origen`, incluso si la
+    // emision continua (`activa_`) esta apagada (explosiones, chispas).
+    std::size_t emitirRafaga(SistemaParticulas& sistema, const float origen[3],
+                             int cantidad);
 
 protected:
     void serializeComponent(std::ofstream* file) override;

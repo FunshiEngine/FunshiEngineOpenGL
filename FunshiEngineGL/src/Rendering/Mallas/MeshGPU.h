@@ -54,7 +54,10 @@ public:
                 const float* uvs, std::size_t uvCount,
                 const float* tangents, std::size_t tangentCount,
                 const float* bitangents, std::size_t bitangentCount,
-                const unsigned int* indices, std::size_t indexCount);
+                const unsigned int* indices, std::size_t indexCount,
+                const float* boneIds = nullptr, std::size_t boneIdCount = 0,
+                const float* boneWeights = nullptr,
+                std::size_t boneWeightCount = 0);
 
     bool isUploaded() const { return buffer_ != 0; }
     unsigned int getIndexCount() const {

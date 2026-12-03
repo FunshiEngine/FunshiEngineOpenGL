@@ -145,22 +145,29 @@ void EditorInput::aplicarModoCursor(GLFWwindow* window) {
     const bool enEditor = dentroDelEditor();
     if (juego || !enEditor) {
         mouseDerechoParaNavegar = false;
+        clicDerechoEnViewport_ = false;
+        arrastreDerechoAcumulado_ = 0.0f;
         orbitando = false;
         cursorOcultoPorC = false;
         limpiarMovimientoCamara();
     }
     const bool interfazVisible = scene->isEditorActivo();
-    const bool ocultar = !juego && enEditor &&
-                         (mouseDerechoParaNavegar ||
-                          (!interfazVisible && cursorOcultoPorC));
+    const bool bloquearEnJuego =
+        juego && !scene->isSimulacionPausada() &&
+        scene->cursorBloqueadoPorScripts();
+    const bool ocultar = bloquearEnJuego ||
+                         (!juego && enEditor &&
+                          (mouseDerechoParaNavegar ||
+                           (!interfazVisible && cursorOcultoPorC)));
     const int modo = ocultar ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL;
     if (glfwGetInputMode(window, GLFW_CURSOR) != modo) {
         glfwSetInputMode(window, GLFW_CURSOR, modo);
         // Al atrapar/soltar el cursor (GLFW_CURSOR_DISABLED mueve el cursor
         // virtual al centro pero el OS queda donde estaba) se descarta el
-        // delta acumulado del look.
+        // delta acumulado del look y el de los scripts.
         firstTimeMouseX = true;
         firstTimeMouseY = true;
+        scene->descartarDeltaMouseScript();
     }
 }
 
@@ -232,6 +239,7 @@ void EditorInput::aplicarMovimiento(float deltaTime) {
     if (teclaAdelante) z += 1.0f;
     if (teclaAtras) z -= 1.0f;
     if (x == 0.f && y == 0.f && z == 0.f) return;
+    if (mouseDerechoParaNavegar) clicDerechoEnViewport_ = false;
 
     const float modulo =
         std::sqrt(x * x + y * y + z * z);

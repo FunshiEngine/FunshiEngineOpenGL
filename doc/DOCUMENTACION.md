@@ -1,3 +1,7 @@
+# Documentación técnica del editor
+
+**Español** · [English](DOCUMENTACION.en.md) · [Português](DOCUMENTACION.pt.md) · [Русский](DOCUMENTACION.ru.md) · [Deutsch](DOCUMENTACION.de.md) · [日本語](DOCUMENTACION.ja.md)
+
 ## 11. Estructura de carpetas MotorGrafico/
 
 El motor organiza sus datos junto al ejecutable (`{app}/MotorGrafico/`):

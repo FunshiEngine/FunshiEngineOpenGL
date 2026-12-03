@@ -29,10 +29,9 @@ namespace {
 // siguientes componentes del objeto sigan alineados.
 const std::size_t kMaxSpritePathLength = 4096;
 // Marcador binario del payload del componente. v1 = tint (4 floats), tamano (2),
-// uvRect (4) y, al final, un path de textura. La ausencia de magic (escena sin
-// esta version; no existe una anterior) se rebobina y se leen solo los 10 float
-// base, sin path.
+// uvRect (4) y path de textura. v2 agrega un byte de flags (bit 0 = filtroCercano).
 const char kSpriteMagicV1[4] = {'F', 'S', 'p', '1'};
+const char kSpriteMagicV2[4] = {'F', 'S', 'p', '2'};
 
 void escribirPath(std::ofstream* file, const std::string& path) {
     const std::uint32_t len = static_cast<std::uint32_t>(path.size());
@@ -75,7 +74,7 @@ void SpriteRenderer::setUvRect(float u0, float v0, float u1, float v1) {
 
 void SpriteRenderer::serializeComponent(std::ofstream* file) {
     if (!file || !file->is_open()) return;
-    file->write(kSpriteMagicV1, sizeof(kSpriteMagicV1));
+    file->write(kSpriteMagicV2, sizeof(kSpriteMagicV2));
     file->write(reinterpret_cast<const char*>(tint_), sizeof(tint_));
     file->write(reinterpret_cast<const char*>(tamano_), sizeof(tamano_));
     file->write(reinterpret_cast<const char*>(uvRect_), sizeof(uvRect_));
@@ -85,6 +84,8 @@ void SpriteRenderer::serializeComponent(std::ofstream* file) {
     const std::uint32_t len = static_cast<std::uint32_t>(relativa.size());
     file->write(reinterpret_cast<const char*>(&len), sizeof(len));
     file->write(relativa.data(), static_cast<std::streamsize>(len));
+    const std::uint8_t flags = filtroCercano_ ? 1u : 0u;
+    file->write(reinterpret_cast<const char*>(&flags), sizeof(flags));
 }
 
 void SpriteRenderer::deserializeComponent(std::ifstream* file) {
@@ -92,9 +93,13 @@ void SpriteRenderer::deserializeComponent(std::ifstream* file) {
 
     char magic[4] = {};
     file->read(magic, sizeof(magic));
-    const bool conPath =
+    const bool esV2 =
         file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
+        std::memcmp(magic, kSpriteMagicV2, sizeof(magic)) == 0;
+    const bool esV1 =
+        !esV2 && file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
         std::memcmp(magic, kSpriteMagicV1, sizeof(magic)) == 0;
+    const bool conPath = esV1 || esV2;
     if (!conPath) file->seekg(-static_cast<std::streamoff>(sizeof(magic)), std::ios::cur);
 
     file->read(reinterpret_cast<char*>(tint_), sizeof(tint_));
@@ -102,6 +107,14 @@ void SpriteRenderer::deserializeComponent(std::ifstream* file) {
     file->read(reinterpret_cast<char*>(uvRect_), sizeof(uvRect_));
 
     rutaTextura_.clear();
+    filtroCercano_ = false;
     if (conPath) leerPath(file, rutaTextura_);
+    if (esV2) {
+        std::uint8_t flags = 0;
+        file->read(reinterpret_cast<char*>(&flags), sizeof(flags));
+        if (file->gcount() == static_cast<std::streamsize>(sizeof(flags))) {
+            filtroCercano_ = (flags & 1u) != 0;
+        }
+    }
 }
 

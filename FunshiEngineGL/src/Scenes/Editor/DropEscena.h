@@ -41,7 +41,9 @@ class ListaDE;
 namespace DropEscena {
 
 void procesar(EditorController& editor, CameraComponent* camara,
-              ListaDE<GameObject*>* objetos, GizmoController* picking, bool modo2D);
+              ListaDE<GameObject*>* objetos, GizmoController* picking, bool modo2D,
+              bool enPanelSceneView = false, bool sobreSceneView = false,
+              float vpX = 0.f, float vpY = 0.f, float vpW = 0.f, float vpH = 0.f);
 
 }  // namespace DropEscena
 

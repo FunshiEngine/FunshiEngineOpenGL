@@ -1,5 +1,7 @@
 # Paquete MenuGUI — Interfaz de inicio (menú) del motor
 
+**Español** · [English](README.en.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Deutsch](README.de.md) · [日本語](README.ja.md)
+
 Paquete que modulariza el menú de inicio del motor con una arquitectura sólida
 siguiendo buenas prácticas de diseño de software: **separación de
 responsabilidades** (SRP), **bajo acoplamiento** entre capas, **alta cohesión**

@@ -20,6 +20,7 @@
 
 #include <imgui.h>
 #include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
 
 using Localizacion::Texto;
 
@@ -38,7 +39,7 @@ void SidebarOrbitaGUI::dibujar(const EstadoOrbita& estado) {
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                              ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
                              ImGuiWindowFlags_AlwaysAutoResize;
-    ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_Always);
+    ImGui::SetNextWindowPos(Ui::px(10, 10), ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(0.7f);
     if (ImGui::Begin("Orbita", nullptr, flags)) {
         ImGui::Text("%s", Localizacion::tr(Texto::RadioOrbita));

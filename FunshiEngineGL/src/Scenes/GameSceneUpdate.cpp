@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../Red/SesionRed.h"
 
 void GameScene::emitirParticulas(float deltaTime) {
     if (deltaTime <= 0.0f) return;
@@ -27,7 +28,7 @@ void GameScene::emitirParticulas(float deltaTime) {
         GameObject* objeto = posicion->getElement();
         posicion = (posicion != objetos->last()) ? objetos->next(posicion)
                                                   : nullptr;
-        if (!objeto) continue;
+        if (!objeto || !objeto->estaActivoEnJerarquia()) continue;
         EmisorParticulas* emisor = objeto->getComponent<EmisorParticulas>();
         if (!emisor) continue;
         // La transformacion global se calcula en un buffer del objeto: la
@@ -40,6 +41,29 @@ void GameScene::emitirParticulas(float deltaTime) {
 
 void GameScene::update(float value) {
     deltaTime = value;
+
+    if (managerGUI && !modoJuego && vigilanteEscena_) {
+        if (!start) {
+            if (gizmoInUse()) {
+                vigilanteEscena_->fijarCambiosSinGuardar(true);
+            }
+            if (editorController && editorController->getGestorComandos()) {
+                const std::size_t tamUndo =
+                    editorController->getGestorComandos()->cantidadDeshacer();
+                if (tamUndo != ultimoTamUndo_) {
+                    ultimoTamUndo_ = tamUndo;
+                    if (tamUndo > 0) vigilanteEscena_->fijarCambiosSinGuardar(true);
+                }
+            }
+        }
+        if (vigilanteEscena_->actualizarYDetectarCambioExterno(value)) {
+            if (!start && !vigilanteEscena_->tieneCambiosSinGuardar()) {
+                recargarEscenaDesdeDisco();
+            } else if (start) {
+                recargaExternaPendiente_ = true;
+            }
+        }
+    }
 
     // HUD nativo: se recoge el raton y se actualiza el estado de los widgets
     // antes de que corran los scripts, para que un script vea el clic en el
@@ -105,9 +129,11 @@ void GameScene::update(float value) {
         if (!gameObjects->isEmpty()) {
             Position<GameObject*>* pos = gameObjects->first();
             while (pos && pos->getElement()) {
-                if (RigidBody* body =
-                        pos->getElement()->getComponent<RigidBody>())
+                GameObject* objeto = pos->getElement();
+                if (RigidBody* body = objeto->getComponent<RigidBody>()) {
+                    body->setDuenoActivo(objeto->estaActivoEnJerarquia());
                     body->syncGameObjectToPhysics();
+                }
                 pos = (pos != gameObjects->last()) ? gameObjects->next(pos)
                                                    : nullptr;
             }
@@ -116,13 +142,20 @@ void GameScene::update(float value) {
         // Audio: inyectar el motor y disparar los AudioSource automaticos.
         sincronizarAudioPlay(true);
 
-        // Scripts: cablear los servicios de escena (audio, busqueda, teclado)
-        // a la tabla que consultan los comportamientos via `servicios->...`.
-        MotorScript::inyectarServiciosScript(audioEngine.get(),
-                                              sceneRegistry.get(),
-                                              &inputScripts, phisics.get(),
-                                              editorController.get(),
-                                              &estadoInterfaces_);
+        // Scripts: cablear los servicios de escena (audio, busqueda, teclado,
+        // particulas y camara activa) a la tabla que consultan los scripts.
+        auto fijarCamaraDesdeScript = [](void* contexto,
+                                         GameObject* camara) -> bool {
+            auto* escena = static_cast<GameScene*>(contexto);
+            if (!escena || !camara || !camara->getComponent<CameraComponent>())
+                return false;
+            escena->setActiveCamera(camara);
+            return escena->getActiveCameraId() == camara->getId();
+        };
+        MotorScript::inyectarServiciosScript(
+            audioEngine.get(), sceneRegistry.get(), &inputScripts,
+            phisics.get(), editorController.get(), &estadoInterfaces_,
+            &sistemaParticulas, fijarCamaraDesdeScript, this);
 
         // Todos los scripts que necesitan (re)compilarse entran a la cola: su
         // progreso se ve en la barra "Estado" antes de bloquear con g++/javac.
@@ -150,6 +183,11 @@ void GameScene::update(float value) {
         std::cout << "[escena] simulacion detenida: audio cortado, servicios "
                      "desconectados y scripts avisados con onStop"
                   << std::endl;
+        if (recargaExternaPendiente_ && vigilanteEscena_ &&
+            !vigilanteEscena_->tieneCambiosSinGuardar()) {
+            recargaExternaPendiente_ = false;
+            recargarEscenaDesdeDisco();
+        }
     }
     previousStart = start;
 
@@ -157,13 +195,27 @@ void GameScene::update(float value) {
     // pausa (F6): con simulacionPausada congelada se congela el motor pero la
     // GUI/editor sigue, para reanudar desde el mismo frame.
     if (phisics && start && !gizmoInUse() && !simulacionPausada) {
+        auto* objetosFisica = getGameObjectsScene();
+        if (objetosFisica && !objetosFisica->isEmpty()) {
+            Position<GameObject*>* pos = objetosFisica->first();
+            while (pos && pos->getElement()) {
+                GameObject* objeto = pos->getElement();
+                if (RigidBody* body = objeto->getComponent<RigidBody>())
+                    body->setDuenoActivo(objeto->estaActivoEnJerarquia());
+                pos = (pos != objetosFisica->last())
+                          ? objetosFisica->next(pos)
+                          : nullptr;
+            }
+        }
         phisics->stepSimulation(value);
         const auto notificar = [](Collider* propio, Collider* otro,
                                   TipoContacto tipo) {
             if (!propio || !otro) return;
             GameObject* owner = propio->getOwner();
-            ListaDE<Component*>* componentes =
-                owner ? owner->getComponents() : nullptr;
+            if (!owner || !owner->estaActivoEnJerarquia()) return;
+            GameObject* otroOwner = otro->getOwner();
+            if (otroOwner && !otroOwner->estaActivoEnJerarquia()) return;
+            ListaDE<Component*>* componentes = owner->getComponents();
             if (!componentes || componentes->isEmpty()) return;
             Position<Component*>* componente = componentes->first();
             while (componente) {
@@ -186,6 +238,7 @@ void GameScene::update(float value) {
     // (GameObject::update escribe en los Transforms via RigidBody).
     procesarColaCompilacion();
     if (start && !gizmoInUse() && !simulacionPausada) {
+        FunshiRed::sesionRedGlobal().actualizar(value);
         auto* gameObjects = getGameObjectsScene();
         if (!gameObjects->isEmpty()) {
             Position<GameObject*>* pos = gameObjects->first();
@@ -244,4 +297,12 @@ void GameScene::registrarTeclaScript(int key, int action) {
 
 void GameScene::registrarMouseScript(double x, double y) {
     inputScripts.onMouseMove(x, y);
+}
+
+void GameScene::registrarBotonMouseScript(int button, int action) {
+    inputScripts.onMouseButton(button, action);
+}
+
+void GameScene::descartarDeltaMouseScript() {
+    inputScripts.descartarDeltaMouse();
 }

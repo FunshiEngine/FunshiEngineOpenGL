@@ -48,7 +48,7 @@ int main() {
     {
         MenuModel m;
         CHECK(m.getIdioma() == "es", "idioma por defecto = es");
-        CHECK(m.getIdiomas().size() == 2, "dos idiomas disponibles");
+        CHECK(m.getIdiomas().size() == 6, "seis idiomas disponibles");
     }
 
     // 2. Traduccion es/en con efecto en vivo al cambiar el idioma.
@@ -139,6 +139,26 @@ int main() {
               "reset conserva el nombre del proyecto");
         CHECK(notificado == MenuModel::Campo::Reiniciar,
               "reset notifica Reiniciar para reaplicar el resto del motor");
+    }
+
+    // 5a. Escala de la interfaz: 0 es automatica; fuera de [0.5, 4] se ignora;
+    //     el reset la devuelve a automatica.
+    {
+        MenuModel m;
+        int avisos = 0;
+        m.setOnCampoCambio([&](MenuModel::Campo c) {
+            if (c == MenuModel::Campo::EscalaInterfaz) ++avisos;
+        });
+        CHECK(m.getEscalaInterfaz() == 0.0f, "la escala arranca en automatica");
+        m.setEscalaInterfaz(1.5f);
+        CHECK(m.getEscalaInterfaz() == 1.5f && avisos == 1, "acepta 1.5 y notifica");
+        m.setEscalaInterfaz(0.3f);
+        CHECK(m.getEscalaInterfaz() == 1.5f && avisos == 1, "rechaza 0.3");
+        m.setEscalaInterfaz(0.0f);
+        CHECK(m.getEscalaInterfaz() == 0.0f && avisos == 2, "acepta volver a automatica");
+        m.setEscalaInterfaz(2.0f);
+        m.restablecerConfiguracion();
+        CHECK(m.getEscalaInterfaz() == 0.0f, "reset vuelve la escala a automatica");
     }
 
     // 5b. Reaplicar el mismo perfil de apariencia no notifica: el arranque
@@ -336,8 +356,8 @@ int main() {
         CHECK(Localizacion::nombreIdioma("en") == "English",
               "el combo muestra el nombre del idioma, no el codigo");
 
-        // Idiomas numerados en orden: 0 = es, 1 = en.
-        CHECK(Localizacion::cantidadIdiomas() == 2, "dos bloques de idioma");
+        // Idiomas numerados en orden: 0 = es, 1 = en, 2 = pt, 3 = ru, 4 = de, 5 = ja.
+        CHECK(Localizacion::cantidadIdiomas() == 6, "seis bloques de idioma");
         CHECK(Localizacion::numeroIdioma("es") == 0, "espanol es el idioma 0");
         CHECK(Localizacion::numeroIdioma("en") == 1, "ingles es el idioma 1");
         CHECK(Localizacion::idioma(1).numero == 1 &&

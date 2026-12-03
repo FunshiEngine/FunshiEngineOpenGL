@@ -143,6 +143,13 @@ std::vector<ValorCampo> valoresPorDefecto(const std::vector<DefCampo>& defs);
 // resto del motor (inyeccion, edicion en el inspector y guardado).
 std::vector<ValorCampo> alinearValores(std::vector<ValorCampo> leidos,
                                        const std::vector<DefCampo>& defs);
+// Variante con los valores iniciales extraidos de una instancia recien creada:
+// los campos ausentes en `leidos` (script nuevo o campo agregado despues) o
+// cuyo tipo cambio conservan el valor inicial declarado en el script en vez
+// de caer a 0 / cadena vacia.
+std::vector<ValorCampo> alinearValores(
+    std::vector<ValorCampo> leidos, const std::vector<DefCampo>& defs,
+    const std::vector<ValorCampo>& valoresIniciales);
 void guardarValoresCampos(std::ofstream& out,
                           const std::vector<ValorCampo>& valores);
 std::vector<ValorCampo> cargarValoresCampos(

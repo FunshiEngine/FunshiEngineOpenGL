@@ -17,6 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MenuViewDetalle.h"
+
+#include <cstdio>
 #include "../../Localizacion/Localizacion.h"
 
 using Localizacion::Texto;
@@ -24,11 +26,14 @@ using Localizacion::Texto;
 void MenuView::renderizarOpciones() {
     // Columna centrada con scroll.
     const ImVec2 win = ImGui::GetWindowSize();
-    constexpr float kAncho = 460.0f;
-    constexpr float kAltoInferior = 90.0f; // deja lugar al boton "Volver"
+    // Escalado con la fuente y acotado al ancho de la ventana, asi la columna
+    // no se sale en pantallas chicas ni queda angosta con escala alta.
+    const float ancho = std::min(Ui::px(460.0f), win.x - Ui::px(32.0f));
+    const float arriba = Ui::px(50.0f);
+    const float altoInferior = Ui::px(90.0f); // deja lugar al boton "Volver"
 
-    ImGui::SetCursorPos(ImVec2((win.x - kAncho) * 0.5f, 50.0f));
-    ImGui::BeginChild("##opciones", ImVec2(kAncho, win.y - 50.0f - kAltoInferior),
+    ImGui::SetCursorPos(ImVec2((win.x - ancho) * 0.5f, arriba));
+    ImGui::BeginChild("##opciones", ImVec2(ancho, win.y - arriba - altoInferior),
                       false, ImGuiWindowFlags_AlwaysVerticalScrollbar);
 
     ImGui::TextUnformatted(model->traducir(Texto::Opciones));
@@ -73,6 +78,30 @@ void MenuView::renderizarOpciones() {
 
         // ---- Apariencia: tema, B/N, acento y fondos de cielo. ----
         if (ImGui::BeginTabItem(model->traducir(Texto::Apariencia))) {
+            // Escala de la interfaz: automatica (la del monitor) o un factor fijo.
+            static const float kEscalas[] = {0.0f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f};
+            const float escala = model->getEscalaInterfaz();
+            char actual[48];
+            if (escala == 0.0f)
+                std::snprintf(actual, sizeof(actual), "%s", model->traducir(Texto::EscalaAutomatica));
+            else
+                std::snprintf(actual, sizeof(actual), "%d %%", static_cast<int>(escala * 100.0f + 0.5f));
+            ImGui::TextUnformatted(model->traducir(Texto::EscalaDeLaInterfaz));
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::BeginCombo("##escalaInterfaz", actual)) {
+                for (float opcion : kEscalas) {
+                    char etiquetaOpcion[48];
+                    if (opcion == 0.0f)
+                        std::snprintf(etiquetaOpcion, sizeof(etiquetaOpcion), "%s",
+                                      model->traducir(Texto::EscalaAutomatica));
+                    else
+                        std::snprintf(etiquetaOpcion, sizeof(etiquetaOpcion), "%d %%",
+                                      static_cast<int>(opcion * 100.0f + 0.5f));
+                    if (ImGui::Selectable(etiquetaOpcion, opcion == escala)) model->setEscalaInterfaz(opcion);
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::Spacing();
             ImGui::TextUnformatted(model->traducir(Texto::RadioDifuminado));
             // Radio del circulo-horizonte de la grilla y de la guia de eje,
             // en unidades de mundo: por debajo del slider el piso se ve mas
@@ -152,10 +181,10 @@ void MenuView::renderizarOpciones() {
     ImGui::EndChild();
 
     // Boton "Volver" fijo abajo, centrado, fuera del area con scroll.
-    ImGui::SetCursorPos(ImVec2((win.x - kBotonAncho) * 0.5f,
-                               win.y - kAltoInferior + 20.0f));
+    ImGui::SetCursorPos(ImVec2((win.x - Ui::px(kBotonAncho)) * 0.5f,
+                               win.y - altoInferior + Ui::px(20.0f)));
     if (ImGui::Button(etiqueta(model, Texto::Volver).c_str(),
-                      ImVec2(kBotonAncho, kBotonAlto))) {
+                      ImVec2(Ui::px(kBotonAncho), Ui::px(kBotonAlto)))) {
         model->volver();
     }
 }

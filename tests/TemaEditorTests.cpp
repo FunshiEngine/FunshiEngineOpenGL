@@ -33,6 +33,7 @@
 #include <iostream>
 
 #include "../FunshiEngineGL/src/Configuracion/Apariencia.h"
+#include "../FunshiEngineGL/src/GUI/Tema/EscalaInterfaz.h"
 #include "../FunshiEngineGL/src/GUI/Tema/TemaEditor.h"
 
 namespace {
@@ -266,6 +267,38 @@ int main() {
         const ImVec4 esperado = TemaEditor::color(TemaEditor::RolColor::Aviso, clara);
         CHECK(vigente.x == esperado.x && vigente.y == esperado.y,
               "sin perfil explicito se usa el ultimo aplicado");
+    }
+
+    // Escala de la interfaz: el estilo se arma desde cero en cada aplicacion,
+    // asi la escala no se acumula; la preferencia 0 sigue al monitor y el
+    // valor vigente queda acotado.
+    {
+        EscalaInterfaz::fijarEscalaDelMonitor(1.0f);
+        EscalaInterfaz::fijarPreferencia(1.0f);
+        TemaEditor::aplicarEstilo(kVerdeOscuro);
+        const float padBase = ImGui::GetStyle().WindowPadding.x;
+        EscalaInterfaz::fijarPreferencia(2.0f);
+        TemaEditor::aplicarEstilo(kVerdeOscuro);
+        TemaEditor::aplicarEstilo(kVerdeOscuro);
+        const ImGuiStyle& s = ImGui::GetStyle();
+        CHECK(cerca(s.WindowPadding.x, padBase * 2.0f, 0.51f),
+              "con escala 2 el relleno se duplica una sola vez");
+        CHECK(cerca(s.FontScaleDpi, 2.0f), "la fuente sigue la escala vigente");
+        EscalaInterfaz::fijarPreferencia(0.0f);
+        EscalaInterfaz::fijarEscalaDelMonitor(1.5f);
+        CHECK(cerca(EscalaInterfaz::vigente(), 1.5f), "la preferencia automatica usa la del monitor");
+        EscalaInterfaz::fijarPreferencia(9.0f);
+        CHECK(cerca(EscalaInterfaz::vigente(), 4.0f), "la escala se acota a 4");
+        EscalaInterfaz::fijarPreferencia(0.1f);
+        CHECK(cerca(EscalaInterfaz::vigente(), 0.5f), "la escala se acota a 0.5");
+        EscalaInterfaz::tomarCambio();
+        CHECK(!EscalaInterfaz::tomarCambio(), "sin cambios no se pide reaplicar");
+        EscalaInterfaz::fijarPreferencia(1.25f);
+        CHECK(EscalaInterfaz::tomarCambio() && !EscalaInterfaz::tomarCambio(),
+              "un cambio se informa una sola vez");
+        EscalaInterfaz::fijarPreferencia(1.0f);
+        EscalaInterfaz::fijarEscalaDelMonitor(1.0f);
+        TemaEditor::aplicarEstilo(kVerdeOscuro);
     }
 
     ImGui::DestroyContext();

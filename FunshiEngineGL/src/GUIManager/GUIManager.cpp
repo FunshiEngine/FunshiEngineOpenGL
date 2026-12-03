@@ -243,9 +243,11 @@ void GUIManager::setEstadoVentana(const std::string& nombre, bool abierta) {
     FunshiMods::RegistroPanelesMods::global().establecerEstado(nombre, abierta);
 }
 
-void GUIManager::sincronizarVentanasMenu() {
+void GUIManager::sincronizarVentanasMenu(bool ventanaCamarasAbierta) {
     if (!menuBarGUI) return;
-    menuBarGUI->setVentanas(obtenerEstadosVentanas());
+    auto estados = obtenerEstadosVentanas();
+    estados[WindowNames::CameraList] = ventanaCamarasAbierta;
+    menuBarGUI->setVentanas(estados);
     // Los paneles de los mods no son ventanas fijas: su lista cambia con los
     // mods que se cargan y descargan, asi que el menu la recibe cada frame.
     if (panelesModsGUI) menuBarGUI->setPanelesMods(panelesModsGUI->etiquetas());

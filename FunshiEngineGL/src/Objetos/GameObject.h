@@ -58,6 +58,7 @@ public:
     Color* getColor();
     int getId();
     bool getState();
+    bool estaActivoEnJerarquia() const noexcept;
     int getTam();
     const std::string& getTag() const noexcept { return tag_; }
     void setTag(std::string tag);

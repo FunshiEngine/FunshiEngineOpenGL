@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ScriptGameObjectDetalle.h"
+#include "../Red/SesionRed.h"
 
 namespace MotorScript {
 
@@ -90,18 +91,52 @@ const ScriptServices* tablaServicios() {
         serviciosInterfazNativaEstablecerVisibleWidget,
         /* .interfazNativaBotonPulsado = */
         serviciosInterfazNativaBotonPulsado,
-        /* .version           = */ 10,
+        /* --- v11 (runtime v14) --- */
+        /* .botonMouseSostiene = */ serviciosBotonMouseSostiene,
+        /* .botonMousePresionado = */ serviciosBotonMousePresionado,
+        /* .botonMouseSoltado = */ serviciosBotonMouseSoltado,
+        /* .fijarCursorBloqueado = */ serviciosFijarCursorBloqueado,
+        /* .cursorBloqueado = */ serviciosCursorBloqueado,
+        /* .interfazNativaEstablecerTamanoWidget = */
+        serviciosInterfazNativaEstablecerTamanoWidget,
+        /* .interfazNativaEstablecerColorWidget = */
+        serviciosInterfazNativaEstablecerColorWidget,
+        /* .interfazNativaEstablecerPosicionWidget = */
+        serviciosInterfazNativaEstablecerPosicionWidget,
+        /* .fijarCamaraActiva = */ serviciosFijarCamaraActiva,
+        /* --- v12 (runtime v17) --- */
+        /* .reproducirSonidoEn = */ serviciosReproducirSonidoEn,
+        /* .agregarColliderCaja = */ serviciosAgregarColliderCaja,
+        /* --- v13 (runtime v18) --- */
+        /* .interfazNativaBotonSobre = */ serviciosInterfazNativaBotonSobre,
+        /* .interfazNativaEstablecerTexturaWidget = */
+        serviciosInterfazNativaEstablecerTexturaWidget,
+        /* --- v14 (runtime v19): red UDP nativa --- */
+        /* .redIniciarHost    = */ serviciosRedIniciarHost,
+        /* .redConectar       = */ serviciosRedConectar,
+        /* .redCerrar         = */ serviciosRedCerrar,
+        /* .redEstado         = */ serviciosRedEstado,
+        /* .redMiPeerId       = */ serviciosRedMiPeerId,
+        /* .redCantidadPeers  = */ serviciosRedCantidadPeers,
+        /* .redEnviar         = */ serviciosRedEnviar,
+        /* .redRecibir        = */ serviciosRedRecibir,
+        /* .version           = */ 14,
     };
     return &tabla;
 }
 
 // Llamada por GameScene al entrar en play (y al salir, con nullptrs) para
 // cablear el contexto real de la escena a la tabla de servicios.
-void inyectarServiciosScript(AudioEngine* audio, SceneRegistry* escena,
-                             InputScripts* input, PhysicsEngine* fisica,
-                             EditorController* editor,
-                             EstadoInterfaces* interfaces) {
-    if (!audio && !escena && !input) detenerSonidosScript();
+void inyectarServiciosScript(
+    AudioEngine* audio, SceneRegistry* escena, InputScripts* input,
+    PhysicsEngine* fisica, EditorController* editor,
+    EstadoInterfaces* interfaces, SistemaParticulas* particulas,
+    bool (*fijarCamara)(void* contexto, GameObject* camara),
+    void* contextoCamara) {
+    if (!audio && !escena && !input) {
+        detenerSonidosScript();
+        FunshiRed::sesionRedGlobal().cerrar();
+    }
     if (!escena) descartarPeticionesObjetos();
     g_audio = audio;
     g_escena = escena;
@@ -109,6 +144,9 @@ void inyectarServiciosScript(AudioEngine* audio, SceneRegistry* escena,
     g_fisica = fisica;
     g_editor = editor;
     g_interfaces = interfaces;
+    g_particulas = particulas;
+    g_fijarCamara = fijarCamara;
+    g_contextoCamara = contextoCamara;
 }
 
 void procesarPeticionesObjetos() {

@@ -247,6 +247,7 @@ void EditorConfig::cargarGeneral(const std::string& ruta) {
     datos_.sensibilidadCamara = g.sensibilidadCamara;
     datos_.sensibilidadMovimientoCamara = g.sensibilidadMovimientoCamara;
     datos_.volumenMaestro = g.volumenMaestro;
+    datos_.escalaInterfaz = g.escalaInterfaz;
     datos_.apariencia = g.apariencia;
     datos_.modsMotor = g.mods;
 }
@@ -291,6 +292,7 @@ void EditorConfig::guardarGeneral(const std::string& ruta) {
     g.sensibilidadCamara = datos_.sensibilidadCamara;
     g.sensibilidadMovimientoCamara = datos_.sensibilidadMovimientoCamara;
     g.volumenMaestro = datos_.volumenMaestro;
+    g.escalaInterfaz = datos_.escalaInterfaz;
     g.apariencia = datos_.apariencia;
     g.mods = datos_.modsMotor;
 

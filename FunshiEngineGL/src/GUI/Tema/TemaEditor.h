@@ -52,6 +52,9 @@ ImVec4 acento(const Apariencia& ap);
 // redondeos/espaciados. Idempotente: llamarlo con el mismo perfil es inocuo.
 void aplicarEstilo(const Apariencia& ap);
 
+// Vuelve a aplicar el ultimo perfil (p. ej. al cambiar la escala de la interfaz).
+void reaplicarEstilo();
+
 // Colores con significado (mensajes de error, avisos, exito, texto
 // secundario). Los paneles los piden por rol en vez de escribir un ImVec4: asi
 // se leen bien en tema claro y oscuro y respetan el modo blanco y negro.

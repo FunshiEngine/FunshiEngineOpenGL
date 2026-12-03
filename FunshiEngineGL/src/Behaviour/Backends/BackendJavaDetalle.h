@@ -383,6 +383,36 @@ void nativoInterfazNativaEstablecerVisible(JNIEnv*, jclass, jlong interfaz, jboo
 jboolean nativoInterfazNativaEstablecerTexto(JNIEnv* env, jclass, jlong interfaz, jstring idWidget, jstring texto);
 jboolean nativoInterfazNativaEstablecerVisibleWidget(JNIEnv* env, jclass, jlong interfaz, jstring idWidget, jboolean visible);
 jboolean nativoInterfazNativaBotonPulsado(JNIEnv* env, jclass, jlong interfaz, jstring idWidget);
+jboolean nativoInterfazNativaEstablecerTamanoWidget(JNIEnv* env, jclass, jlong interfaz, jstring idWidget, jfloat w, jfloat h);
+jboolean nativoInterfazNativaEstablecerColorWidget(JNIEnv* env, jclass, jlong interfaz, jstring idWidget, jfloat r, jfloat g, jfloat b, jfloat a);
+jboolean nativoInterfazNativaEstablecerPosicionWidget(JNIEnv* env, jclass, jlong interfaz, jstring idWidget, jfloat x, jfloat y);
+jboolean nativoEmisorActivo(JNIEnv*, jclass, jlong o);
+jboolean nativoEmisorEstablecerActivo(JNIEnv*, jclass, jlong o, jboolean activo);
+jboolean nativoEmisorFijarTasa(JNIEnv*, jclass, jlong o, jint cantidadPorSegundo);
+jboolean nativoEmisorEmitirRafaga(JNIEnv*, jclass, jlong o, jint cantidad);
+jboolean nativoAnimador2DFijarRango(JNIEnv*, jclass, jlong o, jint primerFrame, jint ultimoFrame, jfloat fps, jboolean bucle);
+jboolean nativoAnimador2DReproducir(JNIEnv*, jclass, jlong o, jboolean reproduciendo);
+jboolean nativoAnimador2DReiniciar(JNIEnv*, jclass, jlong o);
+jboolean nativoSpriteFijarTinte(JNIEnv*, jclass, jlong o, jfloat r, jfloat g, jfloat b, jfloat a);
+jboolean nativoSpriteFijarFlipX(JNIEnv*, jclass, jlong o, jboolean flip);
+jboolean nativoEstaActivo(JNIEnv*, jclass, jlong o);
+void nativoFijarActivo(JNIEnv*, jclass, jlong o, jboolean activo);
+jboolean nativoMaterialFijarDifuso(JNIEnv*, jclass, jlong o, jfloat r, jfloat g, jfloat b);
+jboolean nativoMaterialFijarEmision(JNIEnv*, jclass, jlong o, jfloat r, jfloat g, jfloat b);
+jboolean nativoAnimadorClip(JNIEnv* env, jclass, jlong o, jstring rutaClip);
+jboolean nativoAnimadorReproducir(JNIEnv*, jclass, jlong o);
+jboolean nativoAnimadorPausar(JNIEnv*, jclass, jlong o);
+jboolean nativoAnimadorReiniciar(JNIEnv*, jclass, jlong o);
+jboolean nativoEsqueletoReproducirClip(JNIEnv* env, jclass, jlong o, jstring nombreClip, jfloat duracionBlend, jboolean bucle);
+jboolean nativoEsqueletoFijarVelocidad(JNIEnv*, jclass, jlong o, jfloat velocidad);
+jboolean nativoEsqueletoPausar(JNIEnv*, jclass, jlong o);
+jboolean nativoEsqueletoReanudar(JNIEnv*, jclass, jlong o);
+jboolean nativoBotonMouseSostiene(JNIEnv*, jclass, jint boton);
+jboolean nativoBotonMousePresionado(JNIEnv*, jclass, jint boton);
+jboolean nativoBotonMouseSoltado(JNIEnv*, jclass, jint boton);
+void nativoFijarCursorBloqueado(JNIEnv*, jclass, jboolean bloqueado);
+jboolean nativoCursorBloqueado(JNIEnv*, jclass);
+jboolean nativoFijarCamaraActiva(JNIEnv*, jclass, jlong objetoCamara);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
 
 // Estado de la unidad original: una sola instancia (se define en BackendJava.cpp).

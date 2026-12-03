@@ -212,12 +212,48 @@ void duenosOpcionales() {
     CHECK(cantidad == 1, "se recoge la luz sin pedir los duenos");
 }
 
+// Las luces de objetos inactivos o descendientes de un padre inactivo no
+// aportan iluminacion en la escena.
+void lucesInactivasSeOmiten() {
+    LightSystem sistema;
+
+    auto activa = conLuz(LightType::POINT, 1.f, 0.f, 0.f);
+    auto inactiva = conLuz(LightType::POINT, 2.f, 0.f, 0.f);
+    inactiva->setState(false);
+
+    auto padreInactivo = sinLuz();
+    padreInactivo->setState(false);
+    auto hijaDeInactivo = conLuz(LightType::SPOT, 3.f, 0.f, 0.f);
+    hijaDeInactivo->setParentEntity(padreInactivo.get());
+
+    ListaDE<GameObject*> escena;
+    escena.addLast(activa.get());
+    escena.addLast(inactiva.get());
+    escena.addLast(padreInactivo.get());
+    escena.addLast(hijaDeInactivo.get());
+
+    LightData luces[LightSystem::kMaxLights];
+    GameObject* duenos[LightSystem::kMaxLights] = {};
+    int cantidad = 0;
+    sistema.collectLights(&escena, luces, cantidad, duenos);
+
+    CHECK(cantidad == 1, "solo se recoge la luz activa en la jerarquia");
+    CHECK(duenos[0] == activa.get(),
+          "la unica luz recogida pertenece al objeto activo");
+
+    padreInactivo->setState(true);
+    sistema.collectLights(&escena, luces, cantidad, duenos);
+    CHECK(cantidad == 2,
+          "al reactivar el padre, la luz hija vuelve a recolectarse");
+}
+
 int main() {
     escenaSinLuces();
     ordenYDuenos();
     datosDesdeElTransform();
     limiteDeLuces();
     duenosOpcionales();
+    lucesInactivasSeOmiten();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

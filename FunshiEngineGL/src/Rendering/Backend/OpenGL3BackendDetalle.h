@@ -34,7 +34,6 @@ namespace Rendering::Backend {
 // ---------------------------------------------------------------------------
 // Carga de funciones de framebuffer (FBO) por puntero ("same fashion as GLFW").
 // ---------------------------------------------------------------------------
-namespace {
 
 typedef void (GLAPIENTRY* FN_GenFramebuffers)(GLsizei, GLuint*);
 typedef void (GLAPIENTRY* FN_DeleteFramebuffers)(GLsizei, const GLuint*);
@@ -64,17 +63,21 @@ typedef GLenum (GLAPIENTRY* FN_CheckFramebufferStatus)(GLenum);
 #endif
 typedef void (GLAPIENTRY* FN_GenerateMipmap)(GLenum);
 
-FN_GenFramebuffers pfnGenFramebuffers = nullptr;
-FN_DeleteFramebuffers pfnDeleteFramebuffers = nullptr;
-FN_BindFramebuffer pfnBindFramebuffer = nullptr;
-FN_FramebufferTexture2D pfnFramebufferTexture2D = nullptr;
-FN_GenRenderbuffers pfnGenRenderbuffers = nullptr;
-FN_DeleteRenderbuffers pfnDeleteRenderbuffers = nullptr;
-FN_BindRenderbuffer pfnBindRenderbuffer = nullptr;
-FN_RenderbufferStorage pfnRenderbufferStorage = nullptr;
-FN_FramebufferRenderbuffer pfnFramebufferRenderbuffer = nullptr;
-FN_CheckFramebufferStatus pfnCheckFramebufferStatus = nullptr;
-FN_GenerateMipmap pfnGenerateMipmap = nullptr;
+// Punteros compartidos entre OpenGL3Backend.cpp, OpenGL3BackendTargets.cpp y
+// OpenGL3BackendTexturas.cpp (inline en C++17 evita copias privadas nulas por TU).
+inline FN_GenFramebuffers pfnGenFramebuffers = nullptr;
+inline FN_DeleteFramebuffers pfnDeleteFramebuffers = nullptr;
+inline FN_BindFramebuffer pfnBindFramebuffer = nullptr;
+inline FN_FramebufferTexture2D pfnFramebufferTexture2D = nullptr;
+inline FN_GenRenderbuffers pfnGenRenderbuffers = nullptr;
+inline FN_DeleteRenderbuffers pfnDeleteRenderbuffers = nullptr;
+inline FN_BindRenderbuffer pfnBindRenderbuffer = nullptr;
+inline FN_RenderbufferStorage pfnRenderbufferStorage = nullptr;
+inline FN_FramebufferRenderbuffer pfnFramebufferRenderbuffer = nullptr;
+inline FN_CheckFramebufferStatus pfnCheckFramebufferStatus = nullptr;
+inline FN_GenerateMipmap pfnGenerateMipmap = nullptr;
+
+namespace {
 
 template <typename T>
 void cargar(const char* nombre, T& destino) {

@@ -1,5 +1,7 @@
 # Diagrama de Clases - FunshiEngineOpenGL
 
+**Español** · [English](DiagramaClases.en.md) · [Português](DiagramaClases.pt.md) · [Русский](DiagramaClases.ru.md) · [Deutsch](DiagramaClases.de.md) · [日本語](DiagramaClases.ja.md)
+
 Diagrama UML de clases del motor gráfico 3D FunshiEngineGL. Generado a partir del código fuente en `FunshiEngineGL/src/`.
 
 > **Nota importante de sintaxis Mermaid**: Los nombres de clase con caracteres especiales (`::`, `~`, `<`, `>`, `*`) deben simplificarse o usar el alias `as "nombre"` para que GitHub/GitLab los rendered correctamente. He usado nombres simplificados aquí.
@@ -489,7 +491,276 @@ classDiagram
 
 Ubicación: `src/Comandos/`
 
-## 8. Ventana, Tiempo y Input
+## 8. Escena, Serialización y Registro
+
+```mermaid
+classDiagram
+    class SceneRegistry {
+        -ownedGameObjects: vector<unique_ptr<GameObject>>
+        -entitys: ArbolEnlazado<GameObject*>
+        -gameObjects: ListaDE<GameObject*>
+        -viewDirty: bool
+        +SceneRegistry()
+        +~SceneRegistry()
+        +getEntitysTree(): ArbolEnlazado<GameObject*>*
+        +getGameObjects(): ListaDE<GameObject*>*
+        +refreshGameObjectView()
+        +getRoot(): GameObject*
+        +contains(object: GameObject*): bool
+        +createObject(object: unique_ptr<GameObject>, parent: GameObject*): GameObject*
+        +siguienteIdDisponible(): int
+        +replaceRoot(root: unique_ptr<GameObject>): bool
+        +deleteObject(object: GameObject*): bool
+        +deleteObjectByID(id: int): bool
+        +reparent(object: GameObject*, parent: GameObject*): bool
+        +clear()
+        +getObjectByID(id: int): GameObject*
+        +takeObject(object: GameObject*): unique_ptr<GameObject>
+        +takeSubtree(object: GameObject*): vector<unique_ptr<GameObject>>
+        +takeAllNonRoot(): vector<unique_ptr<GameObject>>
+        +restoreSubtree(objects: vector<unique_ptr<GameObject>>, parent: GameObject*): GameObject*
+    }
+    class GameScene {
+        -managerGUI: GUIManager*
+        -backend_: IRenderBackend&
+        -sceneRegistry: unique_ptr<SceneRegistry>
+        -phisics: unique_ptr<PhysicsEngine>
+        -assetManager: unique_ptr<AssetManager>
+        -gestorShaders: unique_ptr<GestorShaders>
+        -sceneRenderer: unique_ptr<SceneRenderer>
+        -sceneSerializer: unique_ptr<SceneSerializer>
+        -audioEngine: unique_ptr<AudioEngine>
+        -sistemaParticulas: SistemaParticulas
+        -editorController: unique_ptr<EditorController>
+        +GameScene(managerGUI: GUIManager*, backend: IRenderBackend&)
+        +~GameScene()
+        +GUI()
+        +update(deltaTime: float)
+        +gameScene()
+        +setActiveCamera(object: GameObject*)
+        +getSistemaParticulas(): SistemaParticulas&
+        +getEditorController(): EditorController*
+        +getApariencia(): const Apariencia&
+    }
+
+    SceneRegistry *-- GameObject : posee
+    GameScene *-- SceneRegistry : posee
+    GameScene *-- PhysicsEngine : posee
+    GameScene *-- AssetManager : posee
+    GameScene *-- SceneRenderer : posee
+    GameScene *-- SceneSerializer : posee
+
+    class SceneSerializer {
+        -scene: SceneRegistry*
+        -editor: EditorController*
+        -assets: AssetManager*
+        -diagnosticos: RegistroDiagnosticos*
+        +SceneSerializer(value, controller, assetsManager, registro)
+        +save(filename: string)
+        +load(pathTxt: string, semiPath: string): bool
+    }
+    class AssetManager {
+        -meshes_: unordered_map<string, shared_ptr<Mesh>>
+        -fallos_: unordered_map<string, string>
+        -loader_: unique_ptr<IMeshLoader>
+        +AssetManager(loader: unique_ptr<IMeshLoader>)
+        +getMesh(path: string): shared_ptr<const Mesh>
+        +putMesh(path: string, mesh: shared_ptr<Mesh>)
+        +containsMesh(path: string): bool
+        +meshCount(): size_t
+        +removeMesh(path: string)
+        +clearUnusedMeshes()
+        +clearFailedMeshes()
+        +hasFailedMesh(path: string): bool
+        +failedMeshCount(): size_t
+        +reloadMesh(path: string)
+        +setLoader(loader: unique_ptr<IMeshLoader>)
+    }
+    class IMeshLoader {
+        <<interface>>
+        +~IMeshLoader()
+        +load(path: string): shared_ptr<Mesh>
+    }
+    class AssimpMeshLoader {
+        +load(path: string): shared_ptr<Mesh> override
+        +puedeLeerFormato(path: string): bool$
+    }
+    class SistemaParticulas {
+        +emitir(parametros: ParametrosEmisor, origen: float[3])
+        +actualizar(deltaTime: float)
+        +limpiar()
+        +fijarPresupuesto(nuevo: size_t)
+    }
+
+    SceneSerializer --> SceneRegistry : usa
+    SceneSerializer --> EditorController : usa
+    SceneSerializer --> AssetManager : usa
+    SceneSerializer --> RegistroDiagnosticos : usa
+    AssetManager --> IMeshLoader : inyecta (Strategy)
+    AssimpMeshLoader ..|> IMeshLoader : implementa
+```
+
+Ubicación: `src/Scenes/`, `src/Assets/Mallas/`, `src/Particulas/`
+
+## 9. GUI y Estados de la Aplicación
+
+```mermaid
+classDiagram
+    class ApplicationStateMachine {
+        -state: ApplicationState
+        +getState(): ApplicationState
+        +is(value: ApplicationState): bool
+        +transitionTo(value: ApplicationState)
+    }
+    class ApplicationState {
+        <<enumeration>>
+        MainMenu
+        Editing
+        Debugging
+        Playing
+        Exiting
+    }
+    class OrquestadorEstadoGUI {
+        -maquina: ApplicationStateMachine*
+        -solicitudCierrePendiente: bool
+        -simulacionPausada_: bool
+        -solicitudReset_: bool
+        +OrquestadorEstadoGUI(maquina: ApplicationStateMachine*)
+        +manejarTeclaEscape()
+        +iniciarEstudio(): bool
+        +manejarTeclaSimulacion(tecla: TeclaSimulacion)
+        +alternarSimulacion()
+        +iniciarJuego()
+        +solicitarReset()
+        +consumirSolicitudReset(): bool
+        +menuDebeEstarVisible(): bool
+        +escenaDebeCorrer(): bool
+        +cerrarMenuPendiente(): bool
+        +enSimulacion(): bool
+        +enDepuracion(): bool
+        +enModoJuego(): bool
+        +simulacionPausada(): bool
+        +dentroDelEditor(): bool
+        +getEstado(): ApplicationState
+    }
+    class GUIManager {
+        -fileManager: unique_ptr<FileManager>
+        -menuGUI: unique_ptr<MenuGUI>
+        -settingGUI: unique_ptr<SettingsObjectInterface>
+        -selecteableGUI: unique_ptr<SceneSelectedInterface>
+        -menuBarGUI: unique_ptr<SceneMenuBarInterface>
+        -treeFilesGUI: unique_ptr<TreeFilesInterface>
+        -dockSpaceGUI: unique_ptr<DockSpaceInterface>
+        -statusBarGUI: unique_ptr<StatusBarInterface>
+        -terminalGUI: unique_ptr<TerminalInterface>
+        -editorTextoGUI: unique_ptr<EditorTextoInterface>
+        -panelesModsGUI: unique_ptr<PanelesModsInterface>
+        -animacionesParticulasGUI: unique_ptr<AnimacionesParticulasInterface>
+        -editor: EditorController*
+        -eventosEditor: EditorEventBus
+        -ventanas_: vector<GeneralUserInterface*>
+        +GUIManager(window: GLFWwindow*)
+        +~GUIManager()
+        +bindScene(scene, editor, ...)
+        +getEditorEventBus(): EditorEventBus*
+        +getMenuGUI(): MenuGUI*
+        +getSettingGUI(gameObject: GameObject*): SettingsObjectInterface*
+        +getMenuBarGUI(): SceneMenuBarInterface*
+        +getSelecteableGUI(): SceneSelectedInterface*
+        +getDockSpaceGUI(): DockSpaceInterface*
+        +registrarVentana(ventana: GeneralUserInterface*)
+        +restaurarEstadosVentanas(estados: map<string, bool>)
+        +obtenerEstadosVentanas(): map<string, bool>
+        +setEstadoVentana(nombre: string, abierta: bool)
+    }
+    class MenuGUI {
+        +ConsultarMenu(): bool
+        +SetMenuActivo(abierto: bool)
+        +Renderizar()
+        +ConsultarCierre(): bool
+        +PedirCierre()
+    }
+
+    OrquestadorEstadoGUI --> ApplicationStateMachine : usa
+    GUIManager *-- MenuGUI : posee
+    GUIManager *-- DockSpaceInterface : posee
+    GUIManager *-- SceneSelectedInterface : posee
+    GUIManager *-- SceneMenuBarInterface : posee
+    GUIManager --> GeneralUserInterface : registra ventanas
+
+    class EditorEventBus {
+        -listeners: unordered_map<size_t, Callback>
+        -nextToken: size_t
+        +subscribe(callback: Callback): size_t
+        +unsubscribe(token: size_t)
+        +publish(event: EditorEvent)
+    }
+    class EditorEventType {
+        <<enumeration>>
+        VentanaEstadoCambio
+        AparienciaCambio
+        CamaraActivaCambio
+        IdiomaCambio
+        SensibilidadCambio
+        SensibilidadMovimientoCambio
+        VolumenCambio
+        ReiniciarConfiguracion
+        VentanaActivaCambio
+        ArchivosReubicados
+        AbrirEnEditorTexto
+        EscalaInterfazCambio
+    }
+    class EditorEvent {
+        <<struct>>
+        -type: EditorEventType
+        -nombreVentana: const char*
+        -abierta: bool
+        -idioma: string
+        -escala: float
+        -ruta: string
+    }
+    class EditorConfig {
+        -datos_: Datos
+        +cargar(ruta: string)
+        +guardar(ruta: string)
+        +guardarGeneral(ruta: string)
+        +cargarGeneral(ruta: string)
+        +guardarProyecto(nombreProyecto: string, ruta: string)
+        +cargarProyecto(nombreProyecto: string, ruta: string)
+        +solicitarGuardadoGeneral(ruta: string)
+        +volcarGuardadoGeneral()
+        +restablecer()
+        +datos(): Datos&
+    }
+    class Datos {
+        <<struct>>
+        -version: int
+        -nombreProyecto: string
+        -idioma: string
+        -sensibilidadCamara: float
+        -sensibilidadMovimientoCamara: float
+        -volumenMaestro: float
+        -escalaInterfaz: float
+        -ventanaCamarasAbierta: bool
+        -gizmoOperacion: int
+        -gizmoGlobal: bool
+        -camaraActivaId: int
+        -dimension: DimensionProyecto
+        -estadoVentanas: map<string, bool>
+        -modsMotor: map<string, bool>
+        -modsProyecto: map<string, bool>
+        -apariencia: Apariencia
+    }
+
+    GUIManager *-- EditorEventBus : posee
+    EditorEventBus --> EditorEvent : publica
+    EditorEvent --> EditorEventType
+    EditorConfig *-- Datos
+```
+
+Ubicación: `src/States/`, `src/GUIManager/`, `src/GUI/MenusGUI/`, `src/Events/`, `src/Configuracion/`
+
+## 10. Ventana, Tiempo y Input
 
 ```mermaid
 classDiagram
@@ -528,7 +799,7 @@ classDiagram
     Ventana --> EditorInput : uses
 ```
 
-## 9. Exportador y Proyectos
+## 11. Exportador y Proyectos
 
 ```mermaid
 classDiagram
@@ -558,7 +829,7 @@ classDiagram
     GestorDeProyectos --> ConfigJuegoExportado : uses
 ```
 
-## 10. Estructuras de Datos
+## 12. Estructuras de Datos
 
 ```mermaid
 classDiagram

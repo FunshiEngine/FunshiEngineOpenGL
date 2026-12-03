@@ -69,6 +69,8 @@
 #endif
 #include "ImGuizmo.h"
 #include "Localizacion/Localizacion.h"
+#include "GUI/Tema/EscalaInterfaz.h"
+#include "GUI/Tema/FuentesEditor.h"
 #include <iostream>
 #include <cstdio>
 #include <ctime>

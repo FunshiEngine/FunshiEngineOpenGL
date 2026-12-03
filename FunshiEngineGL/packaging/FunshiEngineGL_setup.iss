@@ -70,6 +70,7 @@ Source: "{#MiExe}"; DestDir: "{app}"; Flags: ignoreversion
 
 Source: "*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Imagenes\*"; DestDir: "{app}\Imagenes"; Flags: ignoreversion recursesubdirs
+Source: "Fuentes\*"; DestDir: "{app}\Fuentes"; Flags: ignoreversion recursesubdirs
 Source: "include\*"; DestDir: "{app}\include"; Flags: ignoreversion recursesubdirs
 Source: "..\..\..\LICENSE"; DestDir: "{app}\licencia"; Flags: ignoreversion
 Source: "..\..\..\NOTICE"; DestDir: "{app}\licencia"; Flags: ignoreversion

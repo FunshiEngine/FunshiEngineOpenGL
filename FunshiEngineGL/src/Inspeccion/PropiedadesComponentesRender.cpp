@@ -74,6 +74,30 @@ void CatalogoPropiedades::registrarRender() {
             "emissionMap", "Textura de emision",
             [](Material* m) { return m->getEmissionMapPath(); },
             [](Material* m, const std::string& v) { m->setEmissionMapPath(v); }),
+        propiedadFlotante<Material>(
+            "uvScaleU", "Escala UV U",
+            [](Material* m) { return m->getUvScale()[0]; },
+            [](Material* m, float v) {
+                m->setUvScale(v, m->getUvScale()[1]);
+            }),
+        propiedadFlotante<Material>(
+            "uvScaleV", "Escala UV V",
+            [](Material* m) { return m->getUvScale()[1]; },
+            [](Material* m, float v) {
+                m->setUvScale(m->getUvScale()[0], v);
+            }),
+        propiedadFlotante<Material>(
+            "uvOffsetU", "Desplazamiento UV U",
+            [](Material* m) { return m->getUvOffset()[0]; },
+            [](Material* m, float v) {
+                m->setUvOffset(v, m->getUvOffset()[1]);
+            }),
+        propiedadFlotante<Material>(
+            "uvOffsetV", "Desplazamiento UV V",
+            [](Material* m) { return m->getUvOffset()[1]; },
+            [](Material* m, float v) {
+                m->setUvOffset(m->getUvOffset()[0], v);
+            }),
     });
 
     // --- EmisorParticulas ------------------------------------------------
@@ -196,6 +220,12 @@ void CatalogoPropiedades::registrarRender() {
             [](EmisorParticulas* e, const std::string& v) {
                 e->setRutaPerfil(v);
             }),
+        propiedadTexto<EmisorParticulas>(
+            "texturePath", "Textura de particula",
+            [](EmisorParticulas* e) { return e->texturaParticula(); },
+            [](EmisorParticulas* e, const std::string& v) {
+                e->setTexturaParticula(v);
+            }),
     });
 
     // --- Materiales (materiales por region) -------------------------------
@@ -239,6 +269,10 @@ void CatalogoPropiedades::registrarRender() {
             [](SpriteRenderer* s, float u0, float v0, float u1, float v1) {
                 s->setUvRect(u0, v0, u1, v1);
             }),
+        propiedadBooleana<SpriteRenderer>(
+            "nearestFilter", "Filtro cercano (pixel art)",
+            [](SpriteRenderer* s) { return s->getFiltroCercano(); },
+            [](SpriteRenderer* s, bool v) { s->setFiltroCercano(v); }),
     });
 
     // --- Animador2D ------------------------------------------------------
@@ -287,6 +321,52 @@ void CatalogoPropiedades::registrarRender() {
             "tilesetPath", "Tileset",
             [](Tilemap* t) { return t->getRutaTileset(); },
             [](Tilemap* t, const std::string& v) { t->setRutaTileset(v); }),
+    });
+
+    // --- AnimadorTransform -----------------------------------------------
+    registrar("AnimadorTransform", {
+        propiedadTexto<AnimadorTransform>(
+            "clipPath", "Ruta del clip de animacion (.anim.json)",
+            [](AnimadorTransform* a) { return a->rutaClip(); },
+            [](AnimadorTransform* a, const std::string& v) { a->setRutaClip(v); }),
+        propiedadFlotante<AnimadorTransform>(
+            "speed", "Velocidad de reproduccion",
+            [](AnimadorTransform* a) { return a->velocidad(); },
+            [](AnimadorTransform* a, float v) { a->setVelocidad(v); }),
+        propiedadBooleana<AnimadorTransform>(
+            "loop", "En bucle",
+            [](AnimadorTransform* a) { return a->bucle(); },
+            [](AnimadorTransform* a, bool v) { a->setBucle(v); }),
+        propiedadBooleana<AnimadorTransform>(
+            "playing", "Reproduciendo",
+            [](AnimadorTransform* a) { return a->reproduciendo(); },
+            [](AnimadorTransform* a, bool v) { a->setReproduciendo(v); }),
+    });
+
+    // --- AnimadorEsqueletico ---------------------------------------------
+    registrar("AnimadorEsqueletico", {
+        propiedadTexto<AnimadorEsqueletico>(
+            "clip", "Nombre del clip esqueletico activo",
+            [](AnimadorEsqueletico* a) { return a->clipActivo(); },
+            [](AnimadorEsqueletico* a, const std::string& v) {
+                a->setClipActivo(v);
+            }),
+        propiedadFlotante<AnimadorEsqueletico>(
+            "speed", "Velocidad de reproduccion",
+            [](AnimadorEsqueletico* a) { return a->velocidad(); },
+            [](AnimadorEsqueletico* a, float v) { a->setVelocidad(v); }),
+        propiedadFlotante<AnimadorEsqueletico>(
+            "blendDuration", "Duracion de blending al cambiar clip (s)",
+            [](AnimadorEsqueletico* a) { return a->duracionBlend(); },
+            [](AnimadorEsqueletico* a, float v) { a->setDuracionBlend(v); }),
+        propiedadBooleana<AnimadorEsqueletico>(
+            "loop", "En bucle",
+            [](AnimadorEsqueletico* a) { return a->bucle(); },
+            [](AnimadorEsqueletico* a, bool v) { a->setBucle(v); }),
+        propiedadBooleana<AnimadorEsqueletico>(
+            "playing", "Reproduciendo",
+            [](AnimadorEsqueletico* a) { return a->reproduciendo(); },
+            [](AnimadorEsqueletico* a, bool v) { a->setReproduciendo(v); }),
     });
 }
 

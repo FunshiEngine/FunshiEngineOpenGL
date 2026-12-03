@@ -1,5 +1,7 @@
 # Paquete Windows: beta / alpha / demo
 
+**Español** · [English](README_PAQUETE_WINDOWS.en.md) · [Português](README_PAQUETE_WINDOWS.pt.md) · [Русский](README_PAQUETE_WINDOWS.ru.md) · [Deutsch](README_PAQUETE_WINDOWS.de.md) · [日本語](README_PAQUETE_WINDOWS.ja.md)
+
 Este directorio contiene TODO lo necesario para generar el instalador de
 Windows de FunshiEngineGL (tambien lo usa el pipeline de GitHub Actions).
 

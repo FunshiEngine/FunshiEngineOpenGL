@@ -72,7 +72,47 @@ const ApiScriptGameObject* tablaApi() {
         /* .fijarFreezeRotacion = */ [](void*, bool, bool, bool) {
             return false;
         },
-        /* .version = */ 5,
+        /* --- v6 (runtime v14) --- */
+        /* .emisorActivo = */ [](const void*) { return false; },
+        /* .emisorEstablecerActivo = */ [](void*, bool) { return false; },
+        /* .emisorFijarTasa = */ [](void*, int) { return false; },
+        /* .emisorEmitirRafaga = */ [](void*, int) { return false; },
+        /* .animador2DFijarRango = */ [](void*, int, int, float, bool) {
+            return false;
+        },
+        /* .animador2DReproducir = */ [](void*, bool) { return false; },
+        /* .animador2DReiniciar = */ [](void*) { return false; },
+        /* .spriteFijarTinte = */ [](void*, float, float, float, float) {
+            return false;
+        },
+        /* .spriteFijarFlipX = */ [](void*, bool) { return false; },
+        /* .estaActivo = */ [](const void*) { return true; },
+        /* .fijarActivo = */ [](void*, bool) {},
+        /* .materialFijarDifuso = */ [](void*, float, float, float) {
+            return false;
+        },
+        /* .materialFijarEmision = */ [](void*, float, float, float) {
+            return false;
+        },
+        /* --- v7 (runtime v15) --- */
+        /* .animadorClip = */ [](void*, const char*) { return false; },
+        /* .animadorReproducir = */ [](void*) { return false; },
+        /* .animadorPausar = */ [](void*) { return false; },
+        /* .animadorReiniciar = */ [](void*) { return false; },
+        /* --- v8 (runtime v16) --- */
+        /* .esqueletoReproducirClip = */ [](void*, const char*, float, bool) {
+            return false;
+        },
+        /* .esqueletoFijarVelocidad = */ [](void*, float) { return false; },
+        /* .esqueletoPausar = */ [](void*) { return false; },
+        /* .esqueletoReanudar = */ [](void*) { return false; },
+        /* --- v9 (runtime v17) --- */
+        /* .camaraFijarFov = */ [](void*, float) { return false; },
+        /* .camaraObtenerFov = */ [](const void*) { return 0.0f; },
+        /* --- v10 (runtime v18) --- */
+        /* .materialRegionFijarDifuso = */ [](void*, const char*, float, float, float) { return false; },
+        /* .materialRegionFijarEmision = */ [](void*, const char*, float, float, float) { return false; },
+        /* .version = */ 10,
     };
     return &tabla;
 }

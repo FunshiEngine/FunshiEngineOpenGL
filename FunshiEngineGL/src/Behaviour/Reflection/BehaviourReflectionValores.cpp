@@ -404,13 +404,25 @@ std::vector<ValorCampo> cargarValoresCampos(std::ifstream& in) {
     return leerValoresCrudos(in);
 }
 
-std::vector<ValorCampo> alinearValores(std::vector<ValorCampo> leidos,
-                                       const std::vector<DefCampo>& defs) {
+std::vector<ValorCampo> alinearValores(
+    std::vector<ValorCampo> leidos, const std::vector<DefCampo>& defs,
+    const std::vector<ValorCampo>& valoresIniciales) {
     // Casa los valores leidos con los defs actuales POR NOMBRE (robusto a
     // reordenamientos y a campos agregados/quitados en versiones nuevas del
-    // script): los campos desconocidos se ignoran y los nuevos quedan con su
-    // valor por defecto. El resultado tiene SIEMPRE un valor por DefCampo y en
-    // el mismo orden, que es el contrato que espera el resto del motor.
+    // script): los campos desconocidos se ignoran y los nuevos toman primero el
+    // valor inicial de la instancia del script (si existe con tipo compatible)
+    // y solo como respaldo el valor cero del tipo. El resultado tiene SIEMPRE
+    // un valor por DefCampo y en el mismo orden, que es el contrato que espera
+    // el resto del motor.
+    auto respaldoPara = [&](const DefCampo& def) -> ValorCampo {
+        for (const ValorCampo& inicial : valoresIniciales) {
+            if (inicial.nombre == def.nombre && inicial.tag == def.tag) {
+                return inicial;
+            }
+        }
+        return valorPorDefecto(def);
+    };
+
     std::vector<ValorCampo> resultado;
     resultado.reserve(defs.size());
     for (const DefCampo& def : defs) {
@@ -423,17 +435,22 @@ std::vector<ValorCampo> alinearValores(std::vector<ValorCampo> leidos,
                     // no se puede reinterpretar (la alternativa activa del
                     // variant no corresponde a su etiqueta) y el inspector
                     // lanzaria `std::bad_variant_access` al leerlo. Se usa el
-                    // valor por defecto del campo actual.
-                    valor = valorPorDefecto(def);
+                    // valor inicial del campo actual.
+                    valor = respaldoPara(def);
                 }
                 resultado.push_back(std::move(valor));
                 casado = true;
                 break;
             }
         }
-        if (!casado) resultado.push_back(valorPorDefecto(def));
+        if (!casado) resultado.push_back(respaldoPara(def));
     }
     return resultado;
+}
+
+std::vector<ValorCampo> alinearValores(std::vector<ValorCampo> leidos,
+                                       const std::vector<DefCampo>& defs) {
+    return alinearValores(std::move(leidos), defs, {});
 }
 
 std::vector<ValorCampo> cargarValoresCampos(

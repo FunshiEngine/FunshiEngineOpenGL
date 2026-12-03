@@ -159,6 +159,11 @@ public:
     float getVolumenMaestro() const noexcept;
     void setVolumenMaestro(float volumen);
 
+    // Escala de la interfaz: 0 = la del monitor (automatica); si no, el factor
+    // elegido (0.5 a 4). Se publica como EscalaInterfazCambio.
+    float getEscalaInterfaz() const noexcept;
+    void setEscalaInterfaz(float escala);
+
     // Perfil de apariencia (tema, modo B/N, acento de la UI y fondo 3D). La
     // vista Opciones lo edita y main lo aplica a ImGui y a la escena.
     const Apariencia& getApariencia() const noexcept;
@@ -182,6 +187,7 @@ public:
         SensibilidadMovimientoCamara,
         Apariencia,
         VolumenMaestro, // volumen maestro de efectos de sonido
+        EscalaInterfaz, // escala de la interfaz (0 = automatica)
         Reiniciar, // restablecerConfiguracion() completo
     };
     using OnCampoCambio = std::function<void(Campo)>;
@@ -208,6 +214,7 @@ private:
     // escena por SensibilidadMovimientoCambio.
     float sensibilidadMovimientoCamara = 1.0f;
     float volumenMaestro = 1.0f;
+    float escalaInterfaz = 0.0f;
     Apariencia apariencia;
     // Un solo observador (la fachada). Puntero a funcion/closure NO propietario;
     // si no hay observador, no hacer nada.

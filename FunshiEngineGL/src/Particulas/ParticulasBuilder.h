@@ -54,8 +54,13 @@ public:
     void limpiar();
 
     // Agrega el quad de una particula. 'uv' es la region de la textura que
-    // se dibuja (u0, v0, u1, v1).
+    // se dibuja (u0, v0, u1, v1). Sin ejes de camara expande en el plano XY.
     void agregarParticula(const Particula& particula, const float uv[4]);
+
+    // Agrega el quad de una particula orientado hacia la camara (billboard 3D):
+    // cada esquina se expande sobre los ejes cameraRight y cameraUp en mundo.
+    void agregarParticula(const Particula& particula, const float uv[4],
+                          const float cameraRight[3], const float cameraUp[3]);
 
     bool vacio() const { return vertices_.empty(); }
     std::size_t cantidadVertices() const { return vertices_.size() / kFloatsPorVertice; }

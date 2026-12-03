@@ -131,7 +131,13 @@ private:
     bool teclaAbajo = false;      // Left Shift
 
     // Clic derecho sostenido desde cursor visible: captura temporal para mirar.
+    // Si se suelta sin arrastrar ni mover la camara con WASD, se interpreta
+    // como clic contextual sobre el viewport (para restaurar paneles, etc.).
     bool mouseDerechoParaNavegar = false;
+    bool clicDerechoEnViewport_ = false;
+    float arrastreDerechoAcumulado_ = 0.0f;
+    double clicDerechoX_ = 0.0;
+    double clicDerechoY_ = 0.0;
     bool cursorOcultoPorC = false;
 
     // Orbita con clic derecho y cursor capturado por C, solo con GUI oculta.

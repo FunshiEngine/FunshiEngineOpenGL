@@ -78,17 +78,22 @@ void GizmoController::procesarSeleccion(ImGuiIO& io, CameraComponent* camara,
     const bool ortografica =
         camara &&
         camara->getProjection() == CameraComponent::Projection::Orthographic;
+    const float rx = vpEnPanel_ ? vpX_ : 0.0f;
+    const float ry = vpEnPanel_ ? vpY_ : 0.0f;
+    const float rw = (vpEnPanel_ && vpW_ > 1.0f) ? vpW_ : io.DisplaySize.x;
+    const float rh = (vpEnPanel_ && vpH_ > 1.0f) ? vpH_ : io.DisplaySize.y;
     ImGuizmo::SetOrthographic(ortografica);
-    ImGuizmo::SetDrawlist(ImGui::GetForegroundDrawList());
-    ImGuizmo::SetRect(0.0f, 0.0f, io.DisplaySize.x, io.DisplaySize.y);
+    ImGuizmo::SetDrawlist(vpDrawList_ ? vpDrawList_ : ImGui::GetForegroundDrawList());
+    ImGuizmo::SetRect(rx, ry, rw, rh);
     ImGuizmo::BeginFrame();
 
     // Seleccion de objetos con clic en la escena 3D: siempre activa, es el
     // disparador que enciende las interfaces de edicion (el mismo sistema que
     // activa el gizmo). Clic en zona vacia deselecciona y vuelve a la
     // navegacion libre (gizmo e interfaces se ocultan).
+    const bool puedeSeleccionar = vpEnPanel_ ? vpHovered_ : !io.WantCaptureMouse;
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !cambioSeleccionBloqueado_) {
-        if (!io.WantCaptureMouse && !isCapturingInput()) {
+        if (puedeSeleccionar && !isCapturingInput()) {
             GameObject* clicked =
                 pickObject(io.MousePos.x, io.MousePos.y, camara, objetos);
             if (clicked) {

@@ -18,6 +18,8 @@
 */
 #include "InterfaceComponent.h"
 
+#include "../../../Configuracion/EditorConfig.h"
+
 #include <cstddef>
 
 namespace {
@@ -41,10 +43,11 @@ void InterfaceComponent::serializeComponent(std::ofstream* file) {
     const std::size_t marca = MARCA_INTERFAZ;
     file->write(reinterpret_cast<const char*>(&marca), sizeof(marca));
 
-    const std::size_t len = rutaHtml.size();
+    const std::string rutaGuardada = EditorConfig::relativizarRuta(rutaHtml);
+    const std::size_t len = rutaGuardada.size();
     file->write(reinterpret_cast<const char*>(&len), sizeof(len));
     if (len > 0)
-        file->write(rutaHtml.data(), static_cast<std::streamsize>(len));
+        file->write(rutaGuardada.data(), static_cast<std::streamsize>(len));
 
     const std::uint8_t activoByte = activo ? 1 : 0;
     file->write(reinterpret_cast<const char*>(&activoByte), sizeof(activoByte));
@@ -88,14 +91,17 @@ void InterfaceComponent::deserializeComponent(std::ifstream* file) {
 
     std::size_t len = 0;
     file->read(reinterpret_cast<char*>(&len), sizeof(len));
-    if (len == 0 || len > COTA_RUTA) {
-        // Sin ruta, o cota superada (stream desalineado): no se intenta seguir
-        // porque las lecturas siguientes quedarian corridas.
+    if (len > COTA_RUTA) {
+        // Cota superada (stream desalineado): no se intenta seguir porque las
+        // lecturas siguientes quedarian corridas.
         rutaHtml.clear();
         return;
     }
     rutaHtml.resize(len);
-    file->read(rutaHtml.data(), static_cast<std::streamsize>(len));
+    if (len > 0) {
+        file->read(rutaHtml.data(), static_cast<std::streamsize>(len));
+        rutaHtml = EditorConfig::absolutizarRuta(rutaHtml);
+    }
 
     std::uint8_t activoByte = 1;
     file->read(reinterpret_cast<char*>(&activoByte), sizeof(activoByte));

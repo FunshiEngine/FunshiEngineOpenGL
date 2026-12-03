@@ -41,6 +41,7 @@ private:
     std::string archivoSoltado_;
     GameObject* object;
     GameObject* tagBufferOwner_ = nullptr;
+    std::string tagSincronizado_;
     std::array<char, 128> tagBuffer_{};
     ListaDE<SettingsComponent*>* listaDESettingsComponent;
     EditorController* editor = nullptr;

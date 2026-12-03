@@ -29,9 +29,28 @@
 // hay colores ni materiales: solo se usa el atributo de posicion.
 inline const char* const kDepthVertexShader = R"(#version 330 core
 layout(location = 0) in vec3 aPosition;
+layout(location = 5) in vec4 aBoneIds;
+layout(location = 6) in vec4 aBoneWeights;
 uniform mat4 uModelLight;
+const int MAX_BONES = 100;
+uniform int uUseSkinning;
+uniform mat4 uBones[MAX_BONES];
 void main() {
-    gl_Position = uModelLight * vec4(aPosition, 1.0);
+    vec4 posLocal = vec4(aPosition, 1.0);
+    if (uUseSkinning == 1) {
+        mat4 skin = mat4(0.0);
+        float suma = 0.0;
+        for (int i = 0; i < 4; ++i) {
+            float w = aBoneWeights[i];
+            int id = int(aBoneIds[i] + 0.5);
+            if (w > 0.0 && id >= 0 && id < MAX_BONES) {
+                skin += uBones[id] * w;
+                suma += w;
+            }
+        }
+        if (suma > 0.0001) posLocal = skin * posLocal;
+    }
+    gl_Position = uModelLight * posLocal;
 }
 )";
 
@@ -50,12 +69,31 @@ void main() {
 // alcance. Es lo que compara el shader de mallas en coberturaCubo.
 inline const char* const kDepthCuboVertexShader = R"(#version 330 core
 layout(location = 0) in vec3 aPosition;
+layout(location = 5) in vec4 aBoneIds;
+layout(location = 6) in vec4 aBoneWeights;
 uniform mat4 uModel;
 uniform mat4 uModelLight;
+const int MAX_BONES = 100;
+uniform int uUseSkinning;
+uniform mat4 uBones[MAX_BONES];
 out vec3 vWorldPos;
 void main() {
-    vWorldPos = vec3(uModel * vec4(aPosition, 1.0));
-    gl_Position = uModelLight * vec4(aPosition, 1.0);
+    vec4 posLocal = vec4(aPosition, 1.0);
+    if (uUseSkinning == 1) {
+        mat4 skin = mat4(0.0);
+        float suma = 0.0;
+        for (int i = 0; i < 4; ++i) {
+            float w = aBoneWeights[i];
+            int id = int(aBoneIds[i] + 0.5);
+            if (w > 0.0 && id >= 0 && id < MAX_BONES) {
+                skin += uBones[id] * w;
+                suma += w;
+            }
+        }
+        if (suma > 0.0001) posLocal = skin * posLocal;
+    }
+    vWorldPos = vec3(uModel * posLocal);
+    gl_Position = uModelLight * posLocal;
 }
 )";
 

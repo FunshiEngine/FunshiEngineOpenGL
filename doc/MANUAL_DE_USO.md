@@ -7,13 +7,15 @@
 
 # Manual de uso de FunshiEngineGL
 
+**Español** · [English](MANUAL_DE_USO.en.md) · [Português](MANUAL_DE_USO.pt.md) · [Русский](MANUAL_DE_USO.ru.md) · [Deutsch](MANUAL_DE_USO.de.md) · [日本語](MANUAL_DE_USO.ja.md)
+
 Guia practica para usuarios del editor: como montar una escena, asignar assets
 por arrastre y escribir scripts con la API exacta que expone el motor.
 
 > Documentacion complementaria: [README.md](../README.md) (caracteristicas y
 > compilacion), [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) (arquitectura),
 > [CAMARAS_VISTAS_PREVIAS.md](CAMARAS_VISTAS_PREVIAS.md) (camaras) y
-> [FunshiEngineGL/DOCUMENTACION.md](FunshiEngineGL/DOCUMENTACION.md) (notas
+> [DOCUMENTACION.md](DOCUMENTACION.md) (notas
 > internas de arquitectura).
 
 ## Contenido
@@ -1063,8 +1065,16 @@ La vista **Opciones** del menú de inicio tiene tres pestañas:
   - *Restablecer apariencia* — vuelve el perfil completo a los valores de
     fabrica (tema oscuro, sin modo blanco y negro, acento azul, cielo gris
     oscuro).
-- **Controles:** idioma (Espanol / English; cambia los textos al instante y
-  se recuerda al volver a abrir el editor), *Sensibilidad de camara*
+  - *Escala de la interfaz* — *Automatica* (por defecto) toma la escala que
+    informa el sistema para el monitor de la ventana; tambien se puede fijar de
+    75 % a 200 %. Agranda o achica a la vez letras, rellenos, botones y paneles,
+    asi la interfaz no queda aplastada en pantallas de alta densidad ni gigante
+    en las chicas. Se aplica al instante, sigue al monitor si se mueve la
+    ventana a otro y se recuerda al volver a abrir el editor. El reset general
+    la devuelve a *Automatica*.
+- **Controles:** idioma (Español, English, Português, Русский, Deutsch o
+  日本語; cambia los textos al instante y se recuerda al volver a abrir el
+  editor), *Sensibilidad de camara*
   (mouse-look, 0.02 a 5.0) y *Sensibilidad de movimiento* (velocidad de
   `WASD`, 0.1 a 5.0).
 
@@ -1083,6 +1093,11 @@ completamente opaco es siempre la misma fraccion del radio
 (40 de cada 150), asi que al agrandarlo el degradado se agranda con el, en vez
 de estirarse. El valor por defecto es 150 y *Restablecer apariencia* lo vuelve
 ahi.
+
+El editor usa la fuente **Noto Sans** (con Noto Sans JP para el japones), asi que
+los textos con tildes, cirilico o kana/kanji se ven sin cajas vacias. Si la
+carpeta `Fuentes/` falta en la instalacion, el editor arranca igual con la fuente
+interna de Dear ImGui.
 
 Los cambios se aplican **en vivo**, sin reiniciar: el acento alcanza **todos** los
 roles de la interfaz (botones, solapas del dock, campos de entrada, sliders,
@@ -1136,8 +1151,8 @@ Los comportamientos del juego se escriben como **scripts dinamicos**: archivos
 `.cpp` o `.java` dentro del proyecto que el editor compila en caliente y
 ejecuta durante Depuración y Juego.
 
-- Se crean desde el explorador: clic derecho sobre la carpeta actual > "New
-  Script" y, en el dialogo que se abre, elegir **C++ (`.cpp`)** o **Java
+- Se crean desde el explorador: clic derecho sobre la carpeta actual > "Nuevo
+  script" y, en el dialogo que se abre, elegir **C++ (`.cpp`)** o **Java
   (`.java`)** (este ultimo disponible si el motor se compilo con soporte JNI).
 - **El nombre del archivo debe ser `<ClassName>.cpp`** (la clase == nombre del
   archivo). El backend compila la clase como `FUNSHI_<ClassName>` mediante

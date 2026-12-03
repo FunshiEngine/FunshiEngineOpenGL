@@ -220,6 +220,8 @@ ConfigPersistence::General ConfigPersistence::cargarGeneral(const std::string& r
         g.sensibilidadMovimientoCamara = j["sensibilidadMovimientoCamara"].get<float>();
     if (j.contains("volumenMaestro") && j["volumenMaestro"].is_number())
         g.volumenMaestro = j["volumenMaestro"].get<float>();
+    if (j.contains("escalaInterfaz") && j["escalaInterfaz"].is_number())
+        g.escalaInterfaz = j["escalaInterfaz"].get<float>();
     if (j.contains("apariencia") && j["apariencia"].is_object())
         g.apariencia = jsonToApariencia(j["apariencia"]);
     if (j.contains("mods") && j["mods"].is_object()) {
@@ -241,6 +243,7 @@ void ConfigPersistence::guardarGeneral(const General& g, const std::string& ruta
     j["sensibilidadCamara"] = g.sensibilidadCamara;
     j["sensibilidadMovimientoCamara"] = g.sensibilidadMovimientoCamara;
     j["volumenMaestro"] = g.volumenMaestro;
+    j["escalaInterfaz"] = g.escalaInterfaz;
     j["apariencia"] = aparienciaToJson(g.apariencia);
     for (const auto& [id, activo] : g.mods)
         j["mods"][id] = activo;

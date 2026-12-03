@@ -1,6 +1,7 @@
 #ifndef INPUT_SCRIPTS_H
 #define INPUT_SCRIPTS_H
 
+#include <array>
 #include <string>
 
 // Consulta de teclado para SCRIPTS (runtime del juego), independiente del
@@ -20,6 +21,13 @@ public:
     // registra; la consulta es via sostiene/presionada/soltada.
     void onKey(int key, int action);
     void onMouseMove(double x, double y);
+    // Recibe el evento de boton de mouse (codigo GLFW 0=LEFT, 1=RIGHT, 2=MIDDLE
+    // + action 0=RELEASE, 1=PRESS).
+    void onMouseButton(int button, int action);
+
+    // Descarta el proximo delta acumulado del mouse (al capturar o liberar el
+    // cursor para evitar saltos bruscos de mirada en el primer frame).
+    void descartarDeltaMouse();
 
     // Rota los edges: presionada()/soltada() dejan de retornar true hasta el
     // proximo evento. Llamar una vez por frame de juego.
@@ -30,8 +38,16 @@ public:
     bool sostiene(const std::string& tecla) const;
     bool presionada(const std::string& tecla) const;
     bool soltada(const std::string& tecla) const;
+    bool botonMouseSostiene(int boton) const;
+    bool botonMousePresionado(int boton) const;
+    bool botonMouseSoltado(int boton) const;
     float deltaMouseX() const;
     float deltaMouseY() const;
+
+    // Control de captura del cursor solicitado por los scripts en modo juego
+    // (FPS/TPS). EditorInput::aplicarModoCursor() refleja este estado en GLFW.
+    void fijarCursorBloqueado(bool bloqueado) noexcept;
+    bool cursorBloqueado() const noexcept;
 
     // Traduce un nombre de tecla GLFW a su codigo. Devuelve -1 si no es
     // reconocida (sin lanzar: los scripts consultan con cadenas de usuario).
@@ -41,6 +57,15 @@ public:
     void reset();
 
 private:
+    struct EstadoBoton {
+        bool down = false;
+        bool pressEdge = false;
+        bool releaseEdge = false;
+    };
+
+    static constexpr int kMaxBotonesMouse = 8;
+    std::array<EstadoBoton, kMaxBotonesMouse> botonesMouse_{};
+    bool cursorBloqueado_ = false;
     double ultimaPosicionMouseX_ = 0.0;
     double ultimaPosicionMouseY_ = 0.0;
     bool posicionMouseInicializada_ = false;

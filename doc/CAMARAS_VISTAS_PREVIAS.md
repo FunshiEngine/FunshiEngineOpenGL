@@ -1,5 +1,7 @@
 # Cámaras y vistas previas en vivo (Fase 2)
 
+**Español** · [English](CAMARAS_VISTAS_PREVIAS.en.md) · [Português](CAMARAS_VISTAS_PREVIAS.pt.md) · [Русский](CAMARAS_VISTAS_PREVIAS.ru.md) · [Deutsch](CAMARAS_VISTAS_PREVIAS.de.md) · [日本語](CAMARAS_VISTAS_PREVIAS.ja.md)
+
 Documentación de la Fase 2: la cámara pasó de ser un objeto global (`Camera`) a
 ser un **componente** (`CameraComponent`) asociado a un `GameObject`, con
 **vistas previas en vivo**: cada cámara que tenga activo el checkbox *Vista

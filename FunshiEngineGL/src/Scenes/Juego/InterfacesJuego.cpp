@@ -34,7 +34,7 @@ std::vector<InterfaceComponent*> recolectarDeEscena(
     Position<GameObject*>* posicion = objetos->first();
     while (posicion != nullptr) {
         GameObject* objeto = posicion->getElement();
-        if (objeto != nullptr) {
+        if (objeto != nullptr && objeto->estaActivoEnJerarquia()) {
             if (auto* interfaz = objeto->getComponent<InterfaceComponent>()) {
                 if (interfaz->estaActiva() &&
                     !interfaz->getRutaHtml().empty()) {
@@ -64,7 +64,7 @@ std::vector<UIComponent*> recolectarUINativas(ListaDE<GameObject*>* objetos) {
     Position<GameObject*>* posicion = objetos->first();
     while (posicion != nullptr) {
         GameObject* objeto = posicion->getElement();
-        if (objeto != nullptr) {
+        if (objeto != nullptr && objeto->estaActivoEnJerarquia()) {
             if (auto* interfaz = objeto->getComponent<UIComponent>()) {
                 if (interfaz->estaActivo()) interfaces.push_back(interfaz);
             }

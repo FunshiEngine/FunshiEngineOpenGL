@@ -542,7 +542,7 @@ target_link_libraries(funshi_engine PUBLIC funshi_sanitizers)
 if(WIN32)
     # dbghelp: CapturaBackTrace/SymFromAddr/SymInitialize (RuntimeException).
     # En MinGW los #pragma comment(lib) de MSVC se ignoran, hay que enlazarla.
-    target_link_libraries(funshi_engine PRIVATE opengl32 dbghelp)
+    target_link_libraries(funshi_engine PRIVATE opengl32 dbghelp ws2_32)
     # Evitar conflicto std::byte (C++17) vs typedef byte en headers Windows (rpcndr.h, etc.)
     target_compile_definitions(funshi_engine PRIVATE _HAS_STD_BYTE=0)
 endif()
@@ -653,6 +653,36 @@ add_test(NAME escena-serializacion-tests COMMAND escena-serializacion-tests)
 # vuelve y CTest la da por fallida por timeout en lugar de quedarse esperando.
 set_tests_properties(escena-serializacion-tests PROPERTIES TIMEOUT 60)
 
+add_executable(escena-recarga-externa-tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/escena_recarga_externa_tests.cpp
+)
+target_include_directories(escena-recarga-externa-tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(escena-recarga-externa-tests PRIVATE funshi_engine)
+set_target_properties(escena-recarga-externa-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME escena-recarga-externa-tests COMMAND escena-recarga-externa-tests)
+set_tests_properties(escena-recarga-externa-tests PROPERTIES TIMEOUT 30)
+
+add_executable(red-tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/red_tests.cpp
+)
+target_include_directories(red-tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(red-tests PRIVATE funshi_engine)
+set_target_properties(red-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME red-tests COMMAND red-tests)
+set_tests_properties(red-tests PROPERTIES TIMEOUT 30)
+
 # --- Pruebas headless de la API de inspeccion de escena ----------------------
 # Cubren el contrato de src/Inspeccion: conversiones texto <-> valor, catalogo
 # de propiedades de los componentes, filtros de objetos, vistas, mutaciones
@@ -701,6 +731,40 @@ set_target_properties(emisor-particulas-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME emisor-particulas-tests COMMAND emisor-particulas-tests)
+
+# --- Pruebas headless de ClipAnimacion y AnimadorTransform --------------------
+add_executable(animador-transform-tests
+    ${FUNSHI_TESTS_CI_DIR}/AnimadorTransformTests.cpp
+)
+target_include_directories(animador-transform-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(animador-transform-tests PRIVATE funshi_engine)
+set_target_properties(animador-transform-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME animador-transform-tests COMMAND animador-transform-tests)
+
+# --- Pruebas headless de animacion esqueletica (skinning GPU + Evaluador) -----
+add_executable(animador-esqueletico-tests
+    ${FUNSHI_TESTS_CI_DIR}/AnimadorEsqueleticoTests.cpp
+)
+target_include_directories(animador-esqueletico-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(animador-esqueletico-tests PRIVATE funshi_engine)
+set_target_properties(animador-esqueletico-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME animador-esqueletico-tests COMMAND animador-esqueletico-tests)
 
 # --- Prueba headless del campo texturaParticula del emisor -------------------
 add_executable(particulas-textura-tests
@@ -1108,6 +1172,7 @@ add_executable(tema-tests
     ${SRC_DIR}/ImGui/imgui_tables.cpp
     ${SRC_DIR}/ImGui/imgui_widgets.cpp
     ${SRC_DIR}/GUI/Tema/TemaEditor.cpp
+    ${SRC_DIR}/GUI/Tema/EscalaInterfaz.cpp
     ${FUNSHI_TESTS_CI_DIR}/TemaEditorTests.cpp
 )
 target_include_directories(tema-tests PRIVATE ${SRC_DIR} ${SRC_DIR}/ImGui)
@@ -1117,6 +1182,26 @@ set_target_properties(tema-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME tema-tests COMMAND tema-tests)
+
+# Idiomas del editor (Textos.inc): todos los textos traducidos, los mismos %
+# que el idioma 0 y un glifo en las fuentes de Fuentes/ para cada caracter.
+add_executable(idiomas-tests
+    ${SRC_DIR}/ImGui/imgui.cpp
+    ${SRC_DIR}/ImGui/imgui_draw.cpp
+    ${SRC_DIR}/ImGui/imgui_tables.cpp
+    ${SRC_DIR}/ImGui/imgui_widgets.cpp
+    ${SRC_DIR}/Localizacion/Localizacion.cpp
+    ${FUNSHI_TESTS_CI_DIR}/IdiomasTests.cpp
+)
+target_include_directories(idiomas-tests PRIVATE ${SRC_DIR} ${SRC_DIR}/ImGui)
+target_compile_definitions(idiomas-tests PRIVATE
+    FUNSHI_FUENTES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Fuentes")
+set_target_properties(idiomas-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME idiomas-tests COMMAND idiomas-tests)
 
 # --- Pruebas del InterfaceComponent (serializacion binaria) ------------------
 # El componente guarda la ruta del .html de la interfaz mas su colocacion; el
@@ -1128,11 +1213,13 @@ add_test(NAME tema-tests COMMAND tema-tests)
 # dependencias externas: por eso vive en el bloque del motor y no en el de las
 # pruebas headless.
 add_executable(interface-component-tests
+    ${SRC_DIR}/Configuracion/ConfigPersistence.cpp
+    ${SRC_DIR}/Configuracion/EditorConfig.cpp
     ${SRC_DIR}/Objetos/Componentes/Interfaz/InterfaceComponent.cpp
     ${FUNSHI_TESTS_CI_DIR}/InterfaceComponentTests.cpp
 )
 target_link_libraries(interface-component-tests PRIVATE
-    funshi_diagnostics_core funshi_glm)
+    funshi_project_core funshi_diagnostics_core funshi_glm)
 target_include_directories(interface-component-tests PRIVATE
     ${SRC_DIR}
     ${CMAKE_SOURCE_DIR}/External
@@ -1170,6 +1257,8 @@ add_test(NAME ui-component-tests COMMAND ui-component-tests)
 # vistas) corren enteros con el backend nulo, sin CEF ni GL. Compilan sueltos
 # (sin funshi_engine) y necesitan glm, como las anteriores.
 add_executable(webui-runtime-tests
+    ${SRC_DIR}/Configuracion/ConfigPersistence.cpp
+    ${SRC_DIR}/Configuracion/EditorConfig.cpp
     ${SRC_DIR}/WebUI/WebUIRuntime.cpp
     ${SRC_DIR}/WebUI/VistasWebUI.cpp
     ${SRC_DIR}/WebUI/EstadoInterfaces.cpp
@@ -1177,7 +1266,7 @@ add_executable(webui-runtime-tests
     ${FUNSHI_TESTS_CI_DIR}/WebUIRuntimeTests.cpp
 )
 target_link_libraries(webui-runtime-tests PRIVATE
-    funshi_diagnostics_core funshi_glm)
+    funshi_project_core funshi_diagnostics_core funshi_glm)
 target_include_directories(webui-runtime-tests PRIVATE
     ${SRC_DIR}
     ${CMAKE_SOURCE_DIR}/External

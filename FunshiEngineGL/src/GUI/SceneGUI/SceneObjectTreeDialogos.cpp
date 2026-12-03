@@ -18,6 +18,7 @@
 */
 #include "SceneObjectTreeDetalle.h"
 #include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
 
 using Localizacion::Texto;
 
@@ -37,7 +38,7 @@ void SceneObjectTree::dibujarDialogosModales() {
             ImGui::InputText("##id", bufferDialogo, sizeof(bufferDialogo),
                              ImGuiInputTextFlags_CharsDecimal);
             ImGui::Separator();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Aceptar).c_str(), ImVec2(120, 0))) {
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Aceptar).c_str(), Ui::px(120, 0))) {
                 int nuevoId = std::atoi(bufferDialogo);
                 const bool esRaiz = objetoEnDialogo->getParentEntity() == nullptr;
                 if (nuevoId > 0 || (esRaiz && nuevoId >= 0)) {
@@ -51,7 +52,7 @@ void SceneObjectTree::dibujarDialogosModales() {
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), ImVec2(120, 0))) {
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
                 ImGui::CloseCurrentPopup();
@@ -76,9 +77,9 @@ void SceneObjectTree::dibujarDialogosModales() {
             bool enterPresionado = ImGui::InputText("##nombre", bufferDialogo, sizeof(bufferDialogo),
                                                      ImGuiInputTextFlags_EnterReturnsTrue);
             ImGui::Separator();
-            bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Aceptar).c_str(), ImVec2(120, 0));
+            bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Aceptar).c_str(), Ui::px(120, 0));
             ImGui::SameLine();
-            bool cancelado = ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), ImVec2(120, 0));
+            bool cancelado = ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0));
             if (confirmado || cancelado || enterPresionado) {
                 if ((confirmado || enterPresionado) && bufferDialogo[0] != '\0') {
                     std::snprintf(objetoEnDialogo->inputName,
@@ -111,7 +112,7 @@ void SceneObjectTree::dibujarDialogosModales() {
             ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Atenuado),
                                "%s", Localizacion::tr(Texto::PuedeDeshacerseConCtrlZ));
             ImGui::Separator();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), ImVec2(120, 0))) {
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), Ui::px(120, 0))) {
                 if (editor) editor->clearSelection();
                 renombrando = nullptr;
                 objetoAEliminar = objetoEnDialogo;
@@ -120,7 +121,7 @@ void SceneObjectTree::dibujarDialogosModales() {
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), ImVec2(120, 0))) {
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
                 ImGui::CloseCurrentPopup();
@@ -142,7 +143,7 @@ void SceneObjectTree::dibujarDialogosModales() {
             ImGui::InputText("##NombrePrefab", bufferDialogo, sizeof(bufferDialogo),
                              ImGuiInputTextFlags_EnterReturnsTrue);
             ImGui::Separator();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Crear).c_str(), ImVec2(120, 0))) {
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Crear).c_str(), Ui::px(120, 0))) {
                 if (bufferDialogo[0] != '\0' && editor && editor->getPrefabLibrary()) {
                     editor->getPrefabLibrary()->crearPrefab(bufferDialogo, objetoEnDialogo, editor);
                 }
@@ -151,7 +152,7 @@ void SceneObjectTree::dibujarDialogosModales() {
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), ImVec2(120, 0))) {
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
                 ImGui::CloseCurrentPopup();
