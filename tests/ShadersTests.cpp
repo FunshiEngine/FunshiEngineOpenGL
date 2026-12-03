@@ -90,6 +90,7 @@ public:
     void destroyTexture2D(Handle) override {}
     void bindTexture2D(Handle, int) override {}
     void updateTexture2D(Handle, const Image2D&) override {}
+    void updateTexture2DRegion(Handle, int, int, const Image2D&) override {}
 
     Handle createTextureCube(const IRenderBackend::ImageCube&) override {
         return 4;
@@ -164,11 +165,14 @@ static void testPreprocesadorIncluye() {
           "el include desaparece del fuente compuesto");
     CHECK(resultado.find("void main() { escala = 1.0; }") != std::string::npos,
           "el resto del fuente se conserva");
-    CHECK(resultado.find("#line 1 \"comun\"") != std::string::npos,
+    CHECK(resultado.find("// fragmento 1: comun\n#line 1 1\n") != std::string::npos,
           "el fragmento incluido lleva su #line (los errores del driver "
           "señalan el fragmento)");
-    CHECK(resultado.find("#line 3 \"shader\"") != std::string::npos,
+    CHECK(resultado.find("#line 3 0\n") != std::string::npos,
           "la numeracion del fuente origen se restaura tras el include");
+    CHECK(resultado.find("#line 1 \"") == std::string::npos,
+          "el #line no lleva nombres: GLSL 3.30 sin extensiones solo acepta "
+          "numeros de fuente");
 }
 
 static void testPreprocesadorAnidados() {

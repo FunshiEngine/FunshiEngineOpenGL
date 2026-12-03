@@ -152,6 +152,12 @@ public:
     // textura reservadas para ellos (las del material ocupan las primeras).
     void setSombras(const Rendering::ProyectorSombra* proyectores, int cantidad);
 
+    // Sube el entorno del frame (luces, mapas de sombra y niebla) a otro
+    // programa que incluya el fragmento "iluminacion" del shader de mallas,
+    // p. ej. el del terreno, y enlaza los mapas de sombra. Deja el programa en
+    // uso. Asi todo lo que se ilumina como una malla ve las mismas luces.
+    void aplicarEntorno(ShaderProgram& programa);
+
     // Libera los MeshGPU/TextureGL cacheados (por ejemplo tras recargar
     // mallas o texturas).
     void clearCache();
@@ -209,6 +215,7 @@ private:
                     const ProveedorMaterial& proveedor);
     void configurarSamplers();
     void aplicarLuces();
+    void subirLuces(ShaderProgram& programa) const;
     // Sube los uniforms del material (contrato IMaterial). Si el material es
     // nullptr, se usa el color del objeto o los valores por defecto.
     void aplicarMaterial(GameObject* objeto, const IMaterial* material);

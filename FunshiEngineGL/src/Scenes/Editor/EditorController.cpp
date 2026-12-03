@@ -25,6 +25,8 @@
 #include "../../Objetos/NombreUnico.h"
 #include "../../Objetos/Componentes/Render/Model.h"
 #include "../../Objetos/Componentes/RigidBody/RigidBody.h"
+#include "../../Objetos/Componentes/Colliders/TerrenoCollider.h"
+#include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../../Objetos/PrefabLibrary.h"
 #include "../../Objetos/Prefab.h"
 #include "../../Events/EventBus.h"
@@ -297,6 +299,33 @@ void EditorController::refreshRigidBody(GameObject* object) {
     body->createRigidBody();
     if (!body->getRigidBody()) return;
     physics->addRigidBody(body);
+}
+
+void EditorController::sincronizarTerrenos(ListaDE<GameObject*>* objetos) {
+    if (!objetos || objetos->isEmpty() || !physics) return;
+    auto* pos = objetos->first();
+    while (pos != nullptr) {
+        GameObject* objeto = pos->getElement();
+        pos = (pos == objetos->last()) ? nullptr : objetos->next(pos);
+        if (!objeto) continue;
+        auto* collider = objeto->getComponent<TerrenoCollider>();
+        RigidBody* body = objeto->getComponent<RigidBody>();
+        if (!collider || !body || !body->getRigidBody()) continue;
+        switch (collider->sincronizar()) {
+            case TerrenoCollider::Sincronizacion::AlDia:
+                break;
+            case TerrenoCollider::Sincronizacion::Region:
+                // La forma cambio en el lugar: el cuerpo vuelve a entrar al
+                // mundo para que se recalcule su caja y se suelten los
+                // contactos con los bloques viejos.
+                physics->removeRigidBody(body);
+                physics->addRigidBody(body);
+                break;
+            case TerrenoCollider::Sincronizacion::Completa:
+                refreshRigidBody(objeto);
+                break;
+        }
+    }
 }
 
 void EditorController::selectObject(GameObject* object) {

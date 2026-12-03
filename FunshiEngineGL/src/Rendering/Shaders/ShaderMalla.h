@@ -98,16 +98,11 @@ void main() {
 }
 )";
 
-inline const char* const kDefaultFragmentShader = R"(#version 330 core
-in vec3 vNormalWorld;
-in vec3 vWorldPos;
-in vec2 vUv;
-in mat3 vTbn;
-out vec4 FragColor;
-
-uniform vec3 uCameraPosition;
-uniform float uDistanceFadeStart;
-uniform float uDistanceFadeEnd;
+// Fragmento "iluminacion": luces, sombras y niebla del motor, compartido por
+// los shaders que se iluminan como una malla (mallas y terrenos). Lo inserta
+// el preprocesador con #include "iluminacion"; el que lo incluye declara sus
+// entradas y su main, y sube los uniforms con MeshRenderer::aplicarEntorno.
+inline const char* const kFragmentoIluminacion = R"(
 uniform vec3 uGlobalAmbient;
 uniform int uLightCount;
 const int MAX_LIGHTS = 8;
@@ -154,31 +149,11 @@ uniform float uShadowTexelMundo[MAX_SHADOWS];
 uniform int uShadowLightIndex[MAX_SHADOWS];
 uniform int uShadowCount;
 
-uniform vec4 uMaterialAmbient;
-uniform vec4 uMaterialDiffuse;
-uniform vec4 uMaterialSpecular;
-uniform vec4 uMaterialEmission;
-uniform float uMaterialShininess;
-uniform vec4 uMaterialUvTransform; // xy = scale, zw = offset
-
 // Niebla atmosferica opcional configurada por el Skybox activo de la escena.
 uniform int uFogEnabled;
 uniform vec3 uFogColor;
 uniform float uFogStart;
 uniform float uFogEnd;
-
-// Texturas opcionales del Material. Con su flag en 0 el material se colorea
-// solo con los uniforms; cuando la textura esta, su texel multiplica
-// (MODULA) al canal correspondiente, replicando el modo GL_MODULATE de la GL
-// antigua. La normal map perturba la normal en espacio tangente (vTbn).
-uniform sampler2D uDiffuseTex;
-uniform int uUseTexture;
-uniform sampler2D uSpecularTex;
-uniform int uUseSpecularMap;
-uniform sampler2D uEmissionTex;
-uniform int uUseEmissionMap;
-uniform sampler2D uNormalTex;
-uniform int uUseNormalMap;
 
 vec3 normalizarSeguro(vec3 v) {
     float len = length(v);
@@ -272,8 +247,11 @@ float factorSombra(int indiceLuz, vec3 fragPos, vec3 N, vec3 L) {
     return 1.0;
 }
 
-vec3 contribucionLuz(int i, vec3 N, vec3 V, vec3 fragPos, vec3 baseDiffuse,
-                     vec3 baseSpecular) {
+// baseAmbient/baseDiffuse/baseSpecular son los colores de la superficie que
+// multiplican cada termino de la luz y brillo su exponente especular (sin
+// especular con brillo 0). Cada shader los arma con su material.
+vec3 contribucionLuz(int i, vec3 N, vec3 V, vec3 fragPos, vec3 baseAmbient,
+                     vec3 baseDiffuse, vec3 baseSpecular, float brillo) {
     int type = uLightTypes[i];
 
     vec3 L;
@@ -283,7 +261,7 @@ vec3 contribucionLuz(int i, vec3 N, vec3 V, vec3 fragPos, vec3 baseDiffuse,
     } else {
         vec3 toLight = uLightWorldPos[i] - fragPos;
         float dist = length(toLight);
-        if (dist < 1e-5) return uLightAmbient[i] * uMaterialAmbient.rgb;
+        if (dist < 1e-5) return uLightAmbient[i] * baseAmbient;
         L = toLight / dist;
         atenuacion = 1.0 / max(1e-5,
             uLightConstant[i] + uLightLinear[i] * dist +
@@ -292,7 +270,7 @@ vec3 contribucionLuz(int i, vec3 N, vec3 V, vec3 fragPos, vec3 baseDiffuse,
 
     // El ambiente de cada luz NO se atenua con la distancia (GL: matAmbient *
     // lightAmbient, sin factor). El diffuse/specular si.
-    vec3 resultado = uLightAmbient[i] * uMaterialAmbient.rgb;
+    vec3 resultado = uLightAmbient[i] * baseAmbient;
 
     float factorSpot = 1.0;
     if (type == 2) {
@@ -307,10 +285,10 @@ vec3 contribucionLuz(int i, vec3 N, vec3 V, vec3 fragPos, vec3 baseDiffuse,
     vec3 difuso = ndotl * uLightDiffuse[i] * baseDiffuse;
 
     vec3 especular = vec3(0.0);
-    if (ndotl > 0.0 && uMaterialShininess > 0.0) {
+    if (ndotl > 0.0 && brillo > 0.0) {
         vec3 H = normalizarSeguro(L + V);
         float ndoth = max(dot(N, H), 0.0);
-        especular = pow(ndoth, uMaterialShininess) *
+        especular = pow(ndoth, brillo) *
                     uLightSpecular[i] * baseSpecular;
     }
 
@@ -320,6 +298,47 @@ vec3 contribucionLuz(int i, vec3 N, vec3 V, vec3 fragPos, vec3 baseDiffuse,
     resultado += (difuso + especular) * (atenuacion * factorSpot * sombra);
     return resultado;
 }
+
+// Mezcla el color con el de la niebla segun la distancia a la camara.
+vec3 aplicarNiebla(vec3 color, float distanciaCamara) {
+    if (uFogEnabled != 1) return color;
+    float rangoFog = max(0.0001, uFogEnd - uFogStart);
+    float factorFog = clamp((distanciaCamara - uFogStart) / rangoFog, 0.0, 1.0);
+    return mix(color, uFogColor, factorFog);
+}
+)";
+
+inline const char* const kDefaultFragmentShader = R"(#version 330 core
+in vec3 vNormalWorld;
+in vec3 vWorldPos;
+in vec2 vUv;
+in mat3 vTbn;
+out vec4 FragColor;
+
+uniform vec3 uCameraPosition;
+uniform float uDistanceFadeStart;
+uniform float uDistanceFadeEnd;
+uniform vec4 uMaterialAmbient;
+uniform vec4 uMaterialDiffuse;
+uniform vec4 uMaterialSpecular;
+uniform vec4 uMaterialEmission;
+uniform float uMaterialShininess;
+uniform vec4 uMaterialUvTransform; // xy = scale, zw = offset
+
+// Texturas opcionales del Material. Con su flag en 0 el material se colorea
+// solo con los uniforms; cuando la textura esta, su texel multiplica
+// (MODULA) al canal correspondiente, replicando el modo GL_MODULATE de la GL
+// antigua. La normal map perturba la normal en espacio tangente (vTbn).
+uniform sampler2D uDiffuseTex;
+uniform int uUseTexture;
+uniform sampler2D uSpecularTex;
+uniform int uUseSpecularMap;
+uniform sampler2D uEmissionTex;
+uniform int uUseEmissionMap;
+uniform sampler2D uNormalTex;
+uniform int uUseNormalMap;
+
+#include "iluminacion"
 
 void main() {
     float distanciaCamara = length(vWorldPos - uCameraPosition);
@@ -353,17 +372,14 @@ void main() {
     vec3 color = uGlobalAmbient * uMaterialAmbient.rgb;
     for (int i = 0; i < MAX_LIGHTS; ++i) {
         if (i >= uLightCount) break;
-        color += contribucionLuz(i, N, V, vWorldPos, baseDiffuse, baseSpecular);
+        color += contribucionLuz(i, N, V, vWorldPos, uMaterialAmbient.rgb,
+                                 baseDiffuse, baseSpecular, uMaterialShininess);
     }
     vec3 emision = uMaterialEmission.rgb;
     if (uUseEmissionMap == 1) emision *= texture(uEmissionTex, uv).rgb;
     color += emision;
 
-    if (uFogEnabled == 1) {
-        float rangoFog = max(0.0001, uFogEnd - uFogStart);
-        float factorFog = clamp((distanciaCamara - uFogStart) / rangoFog, 0.0, 1.0);
-        color = mix(color, uFogColor, factorFog);
-    }
+    color = aplicarNiebla(color, distanciaCamara);
 
     FragColor = vec4(color, uMaterialDiffuse.a * opacidadDistancia);
 }

@@ -1,0 +1,272 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#include "SettingsTerreno.h"
+
+#include <cstdio>
+#include <filesystem>
+#include <random>
+#include <typeinfo>
+
+#include <funshi_assets/TerrenoAsset.h>
+#include <imgui.h>
+
+#include "../../../Assets/Tipos/TiposArchivo.h"
+#include "../../../Configuracion/EditorConfig.h"
+#include "../../../Herramientas/TypeUtils.h"
+#include "../../../Localizacion/Localizacion.h"
+#include "../../../Objetos/Componentes/Terreno/Terreno.h"
+#include "../../../Objetos/GameObject.h"
+#include "../../../Scenes/Editor/EditorController.h"
+
+using Localizacion::Texto;
+namespace fs = std::filesystem;
+
+namespace {
+
+struct OpcionPreset {
+    const char* id;  // nombre del preset en FunshiEngineAssets
+    Texto texto;
+};
+constexpr OpcionPreset kPresets[] = {
+    {"montanas", Texto::TerrenoTipoMontanas}, {"colinas", Texto::TerrenoTipoColinas},
+    {"islas", Texto::TerrenoTipoIslas},       {"desierto", Texto::TerrenoTipoDesierto},
+    {"meseta", Texto::TerrenoTipoMeseta},     {"volcan", Texto::TerrenoTipoVolcan},
+    {"plano", Texto::TerrenoTipoPlano},
+};
+constexpr int kCantidadPresets = static_cast<int>(sizeof(kPresets) / sizeof(kPresets[0]));
+constexpr int kResoluciones[] = {33, 65, 129, 257, 513, 1025, 2049, 4097};
+constexpr int kCantidadResoluciones =
+    static_cast<int>(sizeof(kResoluciones) / sizeof(kResoluciones[0]));
+
+// Campo de texto para una ruta. Devuelve true al confirmar con Enter o al
+// soltar encima un archivo del explorador que cumple el filtro.
+template <typename Filtro>
+bool campoRuta(const char* etiqueta, std::string& ruta, Filtro aceptar) {
+    char buffer[1024];
+    const std::string visible = ruta.empty() ? ruta : EditorConfig::relativizarRuta(ruta);
+    std::snprintf(buffer, sizeof(buffer), "%s", visible.c_str());
+    bool cambio = false;
+    if (ImGui::InputText(etiqueta, buffer, sizeof(buffer),
+                         ImGuiInputTextFlags_EnterReturnsTrue)) {
+        ruta = buffer[0] ? EditorConfig::absolutizarRuta(buffer) : std::string();
+        cambio = true;
+    }
+    if (ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
+            const std::string soltada(static_cast<const char*>(payload->Data));
+            if (aceptar(soltada)) {
+                ruta = EditorConfig::absolutizarRuta(soltada);
+                cambio = true;
+            }
+        }
+        ImGui::EndDragDropTarget();
+    }
+    return cambio;
+}
+
+bool esFtern(const std::string& ruta) { return fs::path(ruta).extension() == ".ftern"; }
+
+bool esImagen(const std::string& ruta) {
+    return TiposArchivo::clasificar(ruta) == TipoArchivo::Imagen;
+}
+
+// Nombre de archivo a partir del nombre del objeto: sin separadores ni
+// caracteres que el sistema de archivos rechace.
+std::string nombreArchivo(const char* nombreObjeto) {
+    std::string nombre = (nombreObjeto && nombreObjeto[0]) ? nombreObjeto : "Terreno";
+    for (char& c : nombre)
+        if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' ||
+            c == '<' || c == '>' || c == '|')
+            c = '_';
+    return nombre;
+}
+
+}  // namespace
+
+SettingsTerreno::SettingsTerreno(GameObject* objeto, EditorController* editor)
+    : SettingsComponent(demangle(typeid(Terreno).name())), gameObject_(objeto), editor_(editor) {}
+
+Component* SettingsTerreno::getComponent() { return objetivo<Terreno>(gameObject_); }
+
+void SettingsTerreno::showDataComponent() {
+    Terreno* terreno = objetivo<Terreno>(gameObject_);
+    if (!terreno) return;
+    dibujarDatos(*terreno);
+    if (terreno->tieneDatos()) dibujarPinceles(*terreno);
+    dibujarGenerar(*terreno);
+    if (terreno->tieneDatos()) {
+        dibujarMedidas(*terreno);
+        dibujarCapas(*terreno);
+    }
+    if (!mensaje_.empty()) {
+        if (mensajeError_) ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "%s", mensaje_.c_str());
+        else ImGui::TextWrapped("%s", mensaje_.c_str());
+    }
+}
+
+void SettingsTerreno::dibujarDatos(Terreno& terreno) {
+    ImGui::SeparatorText(Localizacion::tr(Texto::TerrenoDatos));
+    if (terreno.tieneDatos()) {
+        ImGui::Text(Localizacion::tr(Texto::TerrenoVertices), terreno.resolucion(),
+                    terreno.resolucion());
+    } else {
+        ImGui::TextWrapped("%s", Localizacion::tr(Texto::TerrenoSinDatos));
+    }
+    if (!terreno.getUltimoError().empty())
+        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "%s", terreno.getUltimoError().c_str());
+
+    std::string ruta = terreno.getRutaDatos();
+    if (campoRuta(Localizacion::etiqueta(Texto::TerrenoArchivo, "##ftern").c_str(), ruta, esFtern)) {
+        terreno.cargarDatos(ruta);
+        datosReemplazados();
+    }
+    if (!terreno.getRutaDatos().empty()) {
+        if (ImGui::Button(Localizacion::etiqueta(Texto::TerrenoCargar).c_str())) {
+            terreno.cargarDatos(terreno.getRutaDatos());
+            datosReemplazados();
+        }
+    }
+    if (terreno.tieneCambiosSinGuardar()) {
+        ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "%s",
+                           Localizacion::tr(Texto::TerrenoCambiosSinGuardar));
+        if (ImGui::Button(Localizacion::etiqueta(Texto::TerrenoGuardar).c_str()))
+            terreno.guardarDatos();
+    }
+}
+
+void SettingsTerreno::dibujarGenerar(Terreno& terreno) {
+    if (!ImGui::CollapsingHeader(Localizacion::etiqueta(Texto::TerrenoGenerar).c_str(),
+                                 terreno.tieneDatos() ? 0 : ImGuiTreeNodeFlags_DefaultOpen))
+        return;
+    if (ImGui::BeginCombo(Localizacion::etiqueta(Texto::TerrenoTipo).c_str(),
+                          Localizacion::tr(kPresets[preset_].texto))) {
+        for (int i = 0; i < kCantidadPresets; ++i)
+            if (ImGui::Selectable(Localizacion::tr(kPresets[i].texto), i == preset_)) preset_ = i;
+        ImGui::EndCombo();
+    }
+    char resolucion[16];
+    std::snprintf(resolucion, sizeof(resolucion), "%d", kResoluciones[indiceResolucion_]);
+    if (ImGui::BeginCombo(Localizacion::etiqueta(Texto::TerrenoResolucion).c_str(), resolucion)) {
+        for (int i = 0; i < kCantidadResoluciones; ++i) {
+            std::snprintf(resolucion, sizeof(resolucion), "%d", kResoluciones[i]);
+            if (ImGui::Selectable(resolucion, i == indiceResolucion_)) indiceResolucion_ = i;
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::DragFloat3(Localizacion::etiqueta(Texto::TerrenoTamano, "##generar").c_str(), tamano_,
+                      1.0f, 1.0f, 100000.0f, "%.1f");
+    ImGui::InputInt(Localizacion::etiqueta(Texto::TerrenoSemilla).c_str(), &semilla_);
+    ImGui::SameLine();
+    if (ImGui::Button(Localizacion::etiqueta(Texto::TerrenoSemillaAleatoria).c_str()))
+        semilla_ = static_cast<int>(std::random_device{}() & 0x7FFFFFFF);
+
+    const bool generar = ImGui::Button(Localizacion::etiqueta(Texto::TerrenoGenerarBoton).c_str());
+    ImGui::SameLine();
+    const bool plano = ImGui::Button(Localizacion::etiqueta(Texto::TerrenoCrearPlano).c_str());
+    if (terreno.tieneDatos())
+        ImGui::TextDisabled("%s", Localizacion::tr(Texto::TerrenoReemplazaDatos));
+    if (!generar && !plano) return;
+
+    const std::string destino = rutaDestino(terreno);
+    if (destino.empty()) {
+        mensaje_ = Localizacion::tr(Texto::TerrenoSinProyecto);
+        mensajeError_ = true;
+        return;
+    }
+    const int res = kResoluciones[indiceResolucion_];
+    bool ok = false;
+    if (generar) {
+        funshi::assets::ParametrosGeneracionTerreno p;
+        funshi::assets::cargarPresetTerreno(kPresets[preset_].id, p);
+        p.resolucion = res;
+        p.resolucionSplat = 0;
+        for (int i = 0; i < 3; ++i) p.tamanoMundo[i] = tamano_[i];
+        p.semilla = static_cast<unsigned int>(semilla_);
+        ok = terreno.generar(p, destino);
+    } else {
+        ok = terreno.crearPlano(res, tamano_[0], tamano_[1], tamano_[2], 0.0f, destino);
+    }
+    mensajeError_ = !ok;
+    mensaje_ = ok ? EditorConfig::relativizarRuta(destino) : terreno.getUltimoError();
+    if (ok) datosReemplazados();
+}
+
+void SettingsTerreno::dibujarMedidas(Terreno& terreno) {
+    if (!editandoMedidas_) {
+        medidas_[0] = terreno.ancho();
+        medidas_[1] = terreno.alto();
+        medidas_[2] = terreno.largo();
+    }
+    ImGui::DragFloat3(Localizacion::etiqueta(Texto::TerrenoTamano, "##medidas").c_str(), medidas_,
+                      0.5f, 0.01f, 100000.0f, "%.2f");
+    if (ImGui::IsItemActivated()) editandoMedidas_ = true;
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        terreno.setTamano(medidas_[0], medidas_[1], medidas_[2]);
+        datosReemplazados();
+    }
+    if (ImGui::IsItemDeactivated()) editandoMedidas_ = false;
+
+    float distancia = terreno.getDistanciaDetalle();
+    if (ImGui::DragFloat(Localizacion::etiqueta(Texto::TerrenoDistanciaDetalle).c_str(),
+                         &distancia, 1.0f, 0.0f, 100000.0f, "%.0f"))
+        terreno.setDistanciaDetalle(distancia);
+}
+
+void SettingsTerreno::dibujarCapas(Terreno& terreno) {
+    if (!ImGui::CollapsingHeader(Localizacion::etiqueta(Texto::TerrenoCapas).c_str())) return;
+    for (int i = 0; i < Terreno::kCapas; ++i) {
+        const CapaTerreno& capa = terreno.capa(i);
+        ImGui::PushID(i);
+        ImGui::SeparatorText(capa.nombre.c_str());
+        float color[3] = {capa.color[0], capa.color[1], capa.color[2]};
+        if (ImGui::ColorEdit3(Localizacion::etiqueta(Texto::TerrenoCapaColor).c_str(), color))
+            terreno.setCapaColor(i, color[0], color[1], color[2]);
+        std::string textura = capa.rutaTextura;
+        if (campoRuta(Localizacion::etiqueta(Texto::TerrenoCapaTextura).c_str(), textura, esImagen))
+            terreno.setCapaTextura(i, textura);
+        if (!capa.rutaTextura.empty()) {
+            ImGui::SameLine();
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Quitar).c_str()))
+                terreno.setCapaTextura(i, "");
+        }
+        float tamano = capa.tamanoTextura;
+        if (ImGui::DragFloat(Localizacion::etiqueta(Texto::TerrenoCapaTamano).c_str(), &tamano, 0.1f,
+                             0.01f, 10000.0f, "%.2f"))
+            terreno.setCapaTamanoTextura(i, tamano);
+        ImGui::PopID();
+    }
+}
+
+std::string SettingsTerreno::rutaDestino(const Terreno& terreno) const {
+    if (!terreno.getRutaDatos().empty()) return terreno.getRutaDatos();
+    const std::string& raiz = EditorConfig::raizAssetsFijada();
+    if (raiz.empty()) return std::string();
+    const std::string base = nombreArchivo(gameObject_ ? gameObject_->inputName : nullptr);
+    const fs::path carpeta = fs::path(raiz) / "Terrenos";
+    // Otro terreno puede tener ya ese nombre: no se le pisa el archivo.
+    fs::path ruta = carpeta / (base + ".ftern");
+    std::error_code ec;
+    for (int n = 2; fs::exists(ruta, ec); ++n)
+        ruta = carpeta / (base + "_" + std::to_string(n) + ".ftern");
+    return ruta.string();
+}
+
+void SettingsTerreno::datosReemplazados() {
+    if (editor_ && gameObject_) editor_->refreshRigidBody(gameObject_);
+}

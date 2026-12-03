@@ -1,0 +1,3 @@
+[submodule "FunshiEngineGL/External/FunshiEngineAssets"]
+	path = FunshiEngineGL/External/FunshiEngineAssets
+	url = https://github.com/FunshiEngine/FunshiEngineAssets.git
