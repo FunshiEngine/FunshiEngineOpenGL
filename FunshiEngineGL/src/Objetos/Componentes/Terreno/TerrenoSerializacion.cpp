@@ -33,10 +33,11 @@
 namespace {
 
 // Marcador y version del payload binario del componente.
-// v1: ruta del .ftern, distancia de detalle y, por capa, nombre, color, ruta
-// de la textura y tamano de la textura.
+// v1: ruta del .ftern, distancia de detalle y, por capa (siempre 4), nombre,
+// color, ruta de la textura y tamano de la textura.
+// v2: igual, con la cantidad de capas antes de la lista.
 const char kTerrenoMagic[4] = {'F', 'T', 'E', '1'};
-const std::uint32_t kTerrenoVersion = 1;
+const std::uint32_t kTerrenoVersion = 2;
 const std::size_t kMaxCadena = 4096;
 
 void escribirCadena(std::ofstream* file, const std::string& texto) {
@@ -90,6 +91,8 @@ void Terreno::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&kTerrenoVersion), sizeof(kTerrenoVersion));
     escribirCadena(file, relativa(rutaDatos_));
     escribirFloat(file, distanciaDetalle_);
+    const auto cantidad = static_cast<std::uint32_t>(capas_.size());
+    file->write(reinterpret_cast<const char*>(&cantidad), sizeof(cantidad));
     for (const CapaTerreno& c : capas_) {
         escribirCadena(file, c.nombre);
         for (float componente : c.color) escribirFloat(file, componente);
@@ -110,13 +113,18 @@ void Terreno::deserializeComponent(std::ifstream* file) {
     }
     std::uint32_t version = 0;
     file->read(reinterpret_cast<char*>(&version), sizeof(version));
-    if (version != kTerrenoVersion) return;
+    if (version != 1 && version != kTerrenoVersion) return;
 
     std::string ruta;
     leerCadena(file, ruta);
     setDistanciaDetalle(leerFloat(file, 0.0f));
-    for (int i = 0; i < kCapas; ++i) {
-        CapaTerreno& c = capas_[i];
+    std::uint32_t cantidad = kCapasIniciales;
+    if (version >= 2) file->read(reinterpret_cast<char*>(&cantidad), sizeof(cantidad));
+    if (!*file || cantidad < 1 || cantidad > static_cast<std::uint32_t>(kCapasMax)) return;
+    // Las capas que faltan arrancan como las de un terreno nuevo.
+    if (capas_.size() > cantidad) capas_.resize(cantidad);
+    while (capas_.size() < cantidad) capas_.push_back(capaNueva());
+    for (CapaTerreno& c : capas_) {
         leerCadena(file, c.nombre);
         for (float& componente : c.color)
             componente = std::clamp(leerFloat(file, componente), 0.0f, 1.0f);

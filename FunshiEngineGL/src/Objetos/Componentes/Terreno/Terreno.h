@@ -24,6 +24,7 @@
 #include <deque>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "../Nucleo/Component.h"
 
@@ -47,14 +48,23 @@ struct RegionTerreno {
     void unir(const RegionTerreno& otra);
 };
 
-// Capa de pintura del terreno. El splatmap del .ftern guarda en cada texel el
-// peso de las cuatro capas (R, G, B, A). Sin textura, la capa pinta su color;
-// con textura, el color la tiñe.
+// Capa de pintura del terreno. El splatmap del .ftern guarda en cada texel un
+// peso por capa (canal i = capa i; los pesos suman 255). Sin textura, la capa
+// pinta su color; con textura, el color la tine.
 struct CapaTerreno {
     std::string nombre;
     float color[3] = {1.0f, 1.0f, 1.0f};
     std::string rutaTextura;      // absoluta en memoria, relativa en la escena
     float tamanoTextura = 8.0f;   // unidades del mundo que cubre una repeticion
+};
+
+// Capas y pintura juntas, para deshacer agregar o quitar una capa (quitarla
+// mueve los canales del splatmap).
+struct EstadoCapasTerreno {
+    std::vector<CapaTerreno> capas;
+    bool conPintura = false;
+    int canalesSplat = 4;
+    std::vector<std::uint8_t> splatmap;
 };
 
 // Terreno estilo Unity: el componente vive en el GameObject y los datos
@@ -70,7 +80,12 @@ struct CapaTerreno {
 // guardar la escena.
 class Terreno : public Component {
 public:
-    static constexpr int kCapas = 4;
+    // Capas de un terreno nuevo (pasto, roca, arena y nieve: los canales que
+    // pinta el generador) y tope de la lista.
+    static constexpr int kCapasIniciales = 4;
+    static constexpr int kCapasMax = 256;
+    // Canales del splatmap para una cantidad de capas: de a grupos de 4.
+    static int canalesPara(int capas) { return capas <= 4 ? 4 : (capas + 3) / 4 * 4; }
 
     Terreno();
     ~Terreno() override;
@@ -128,14 +143,35 @@ public:
     std::array<float, 3> normalEn(float x, float z) const;
     // true si (x, z) cae en una celda marcada como hueco.
     bool esHuecoEn(float x, float z) const;
-    // Capa con mas peso en (x, z) (0..3); -1 sin datos.
+    // Capa con mas peso en (x, z); -1 sin datos.
     int capaDominanteEn(float x, float z) const;
 
-    // --- Capas ---------------------------------------------------------------
+    // --- Capas (TerrenoCapas.cpp) --------------------------------------------
+    // Lista sin cupo fijo (hasta kCapasMax), con al menos una capa. El
+    // splatmap tiene un canal por capa, en grupos de 4: agregar o quitar una
+    // capa reacomoda los canales y marca la pintura entera como cambiada.
+    int cantidadCapas() const { return static_cast<int>(capas_.size()); }
+    const std::vector<CapaTerreno>& capas() const { return capas_; }
+    // El indice se acota a la lista.
     const CapaTerreno& capa(int indice) const;
+    // Agrega una capa al final (sin peso en ningun lado). Devuelve su indice
+    // o -1 si ya hay kCapasMax.
+    int agregarCapa(const CapaTerreno& capa);
+    // Capa nueva con un nombre y un color que no repiten los de la lista.
+    CapaTerreno capaNueva() const;
+    // Quita la capa: su peso pasa a las demas en proporcion (o a la primera
+    // si era la unica pintada ahi). false si es la ultima o el indice no vale.
+    bool quitarCapa(int indice);
+    // Ajusta la cantidad agregando capas nuevas o quitando las del final.
+    void setCantidadCapas(int cantidad);
+    void setCapaNombre(int indice, const std::string& nombre);
     void setCapaColor(int indice, float r, float g, float b);
     void setCapaTextura(int indice, const std::string& ruta);
     void setCapaTamanoTextura(int indice, float tamano);
+    // Captura y restaura las capas (con la pintura si conPintura) para
+    // deshacer. Restaurar con la pintura la reemplaza entera.
+    EstadoCapasTerreno estadoCapas(bool conPintura) const;
+    void restaurarCapas(const EstadoCapasTerreno& estado);
 
     // --- Dibujo --------------------------------------------------------------
     // Distancia hasta la que se ve el detalle completo (CDLOD). 0 = automatica.
@@ -158,7 +194,7 @@ private:
     std::unique_ptr<funshi::assets::DatosTerrenoAsset> datos_;
     std::string ultimoError_;
     bool sinGuardar_ = false;
-    CapaTerreno capas_[kCapas];
+    std::vector<CapaTerreno> capas_;
     float distanciaDetalle_ = 0.0f;
     std::uint64_t revisionAlturas_ = 1;
     std::uint64_t revisionPintura_ = 1;
@@ -181,6 +217,11 @@ private:
 
     void asignarDatos(std::unique_ptr<funshi::assets::DatosTerrenoAsset> datos,
                       const std::string& ruta);
+    // Agranda el splatmap si tiene menos canales que capas (un .ftern de 4
+    // canales en una escena con mas capas). true si lo cambio.
+    bool ajustarCanales();
+    // Reacomoda el splatmap a `canales` por texel (multiplo de 4).
+    void reacomodarCanales(int canales);
     // Celda (x, z) del heightmap bajo un punto local; false fuera del terreno.
     bool celdaEn(float x, float z, float& fx, float& fz) const;
 };

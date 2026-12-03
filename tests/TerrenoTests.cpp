@@ -249,7 +249,7 @@ void componente(const fs::path& dir) {
     check(g.generar(p, (dir / "colinas.ftern").string()), "genera un terreno procedural");
     check(g.resolucion() == 65 && g.alto() > 0.0f, "el generado tiene medidas");
     const int capa = g.capaDominanteEn(g.ancho() * 0.5f, g.largo() * 0.5f);
-    check(capa >= 0 && capa < Terreno::kCapas, "el generado esta pintado");
+    check(capa >= 0 && capa < g.cantidadCapas(), "el generado esta pintado");
 }
 
 // Forma estatica de un terreno en un mundo de Bullet y una esfera que cae.
@@ -364,6 +364,7 @@ int main() {
     componente(dir);
     colision();
     pinceles(dir);
+    capas(dir);
 
     fs::remove_all(dir, ec);
     std::printf("terreno-tests: %d/%d ok\n", total - fallos, total);

@@ -50,7 +50,7 @@ struct OpcionesPincelTerreno {
     float fuerza = 0.5f;    // 0..1
     float dureza = 0.5f;    // 0 = borde suave, 1 = disco parejo
     float altura = 0.0f;    // destino de Fijar, en unidades locales
-    int capa = 0;           // capa de Pintar (0..3)
+    int capa = 0;           // capa de Pintar (indice en la lista de capas)
 };
 
 // Rectangulo inclusivo en las coordenadas propias de un mapa: vertices para
@@ -76,9 +76,11 @@ ToquePincelTerreno aplicar(Terreno& terreno, const OpcionesPincelTerreno& opcion
                            float z, float dt);
 
 // Corta un rayo (espacio local) con la superficie del terreno, sin mirar los
-// huecos. false si no lo toca.
+// huecos. false si no lo toca. Con `alturas` (un heightmap de la misma
+// resolucion, p. ej. el del terreno al empezar el trazo) corta esa superficie
+// en lugar de la actual.
 bool cortarRayo(const Terreno& terreno, const glm::vec3& origen, const glm::vec3& direccion,
-                glm::vec3& punto);
+                glm::vec3& punto, const std::vector<std::uint16_t>* alturas = nullptr);
 
 }  // namespace PincelTerreno
 
@@ -114,6 +116,11 @@ public:
                                float z, float dt);
     ParcheTerreno terminar(const Terreno& terreno);
     void cancelar();
+    // Alturas del terreno al empezar el trazo; nullptr si el trazo todavia no
+    // las cambio (las del terreno son las de antes).
+    const std::vector<std::uint16_t>* alturasIniciales() const {
+        return activo_ && copiaAlturas_ ? &alturas_ : nullptr;
+    }
 
 private:
     bool activo_ = false;

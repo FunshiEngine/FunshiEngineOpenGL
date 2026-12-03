@@ -19,6 +19,7 @@
 #ifndef HERRAMIENTATERRENO_H
 #define HERRAMIENTATERRENO_H
 
+#include "VistaEscena.h"
 #include "../../Objetos/Componentes/Terreno/PincelTerreno.h"
 
 class CameraComponent;
@@ -56,8 +57,10 @@ public:
 
     // Un frame de la herramienta. Devuelve true si consumio el mouse: la
     // escena no debe hacer picking ni mover el gizmo con ese clic.
+    // vista: donde se ve la escena (panel Scene view o pantalla completa).
     bool procesar(CameraComponent* camara, GameObject* seleccionado, SceneRegistry* escena,
-                  GestorComandos* comandos, Rendering::TerrenoRenderer* renderer);
+                  GestorComandos* comandos, Rendering::TerrenoRenderer* renderer,
+                  const VistaEscena& vista);
 
 private:
     void terminarTrazo(GameObject* objeto, SceneRegistry* escena, GestorComandos* comandos);
