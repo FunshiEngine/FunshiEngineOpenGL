@@ -181,7 +181,20 @@ void trazoYDeshacer(const fs::path& dir) {
     trazo.empezar(*t);
     OpcionesPincelTerreno o;
     o.radio = 5.0f;
+    // Rayo en diagonal hacia (20, z) antes de cambiar el suelo.
+    const glm::vec3 origenRayo(-10.0f, 15.0f, 20.0f), dirRayo(1.0f, -0.4f, 0.0f);
+    glm::vec3 antes, durante, actual;
+    check(trazo.alturasIniciales() == nullptr &&
+              PincelTerreno::cortarRayo(*t, origenRayo, dirRayo, antes, trazo.alturasIniciales()),
+          "sin cambios de altura el trazo corta el terreno actual");
     for (int i = 0; i < 6; ++i) trazo.aplicar(*t, o, 20.0f + i, 20.0f, 0.05f);
+    check(trazo.alturasIniciales() != nullptr &&
+              PincelTerreno::cortarRayo(*t, origenRayo, dirRayo, durante, trazo.alturasIniciales()) &&
+              glm::length(durante - antes) < 1e-3f,
+          "durante el trazo el mismo rayo cae en el mismo punto aunque el suelo subio");
+    check(PincelTerreno::cortarRayo(*t, origenRayo, dirRayo, actual) &&
+              glm::length(actual - antes) > 0.05f,
+          "contra el suelo ya subido el punto se correria");
     o.modo = ModoPincelTerreno::Pintar;
     o.capa = 1;
     trazo.aplicar(*t, o, 40.0f, 40.0f, 0.2f);

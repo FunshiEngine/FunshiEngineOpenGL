@@ -177,8 +177,11 @@ void main() {
 
     if (uPincelRadio > 0.0) {
         float d = distance(vPosLocal.xz, uPincelCentro.xz);
-        float borde = abs(d - uPincelRadio);
-        float anillo = 1.0 - smoothstep(0.0, uPincelRadio * 0.04 + 0.05, borde);
+        // Linea de ~2 pixeles en pantalla, con un pixel de antialias: nitida a
+        // cualquier distancia y con cualquier radio.
+        float px = max(fwidth(d), 1e-5);
+        float borde = abs(d - uPincelRadio) / px;
+        float anillo = 1.0 - smoothstep(1.0, 2.0, borde);
         float interior = d < uPincelRadio ? 0.12 : 0.0;
         color = mix(color, uPincelColor, max(anillo, interior));
     }

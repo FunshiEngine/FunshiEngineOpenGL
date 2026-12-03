@@ -274,8 +274,30 @@ ToquePincelTerreno aplicar(Terreno& terreno, const OpcionesPincelTerreno& opcion
 }
 
 bool cortarRayo(const Terreno& terreno, const glm::vec3& origen, const glm::vec3& direccion,
-                glm::vec3& punto) {
+                glm::vec3& punto, const std::vector<std::uint16_t>* alturas) {
     if (!terreno.tieneDatos()) return false;
+    const int resolucion = terreno.resolucion();
+    if (alturas && alturas->size() != static_cast<std::size_t>(resolucion) *
+                                          static_cast<std::size_t>(resolucion))
+        alturas = nullptr;
+    // Altura (bilineal) en (x, z) del heightmap pedido.
+    auto altura = [&](float x, float z) {
+        if (!alturas) return terreno.alturaEn(x, z);
+        const float celdas = static_cast<float>(resolucion - 1);
+        const float fx = std::clamp(x / terreno.ancho(), 0.0f, 1.0f) * celdas;
+        const float fz = std::clamp(z / terreno.largo(), 0.0f, 1.0f) * celdas;
+        const int x0 = std::min(static_cast<int>(fx), resolucion - 2);
+        const int z0 = std::min(static_cast<int>(fz), resolucion - 2);
+        const float tx = fx - static_cast<float>(x0), tz = fz - static_cast<float>(z0);
+        auto h = [&](int ix, int iz) {
+            return static_cast<float>((*alturas)[static_cast<std::size_t>(iz) *
+                                                     static_cast<std::size_t>(resolucion) +
+                                                 static_cast<std::size_t>(ix)]);
+        };
+        const float a = h(x0, z0) + (h(x0 + 1, z0) - h(x0, z0)) * tx;
+        const float b = h(x0, z0 + 1) + (h(x0 + 1, z0 + 1) - h(x0, z0 + 1)) * tx;
+        return (a + (b - a) * tz) / 65535.0f * terreno.alto();
+    };
     const glm::vec3 minimo(0.0f), maximo(terreno.ancho(), terreno.alto(), terreno.largo());
     // Tramo del rayo dentro de la caja del terreno.
     float t0 = 0.0f, t1 = 1.0e30f;
@@ -293,12 +315,12 @@ bool cortarRayo(const Terreno& terreno, const glm::vec3& origen, const glm::vec3
     }
     auto sobre = [&](float t) {
         const glm::vec3 p = origen + direccion * t;
-        return p.y - terreno.alturaEn(p.x, p.z);
+        return p.y - altura(p.x, p.z);
     };
     // Se avanza de a media celda hasta pasar por debajo del suelo y se afina
     // por biseccion.
-    const int res = terreno.resolucion();
-    const float celda = std::min(terreno.ancho(), terreno.largo()) / static_cast<float>(res - 1);
+    const float celda =
+        std::min(terreno.ancho(), terreno.largo()) / static_cast<float>(resolucion - 1);
     const float largoRayo = glm::length(direccion);
     float paso = 0.5f * celda / std::max(largoRayo, 1.0e-6f);
     const float maximoPasos = 20000.0f;

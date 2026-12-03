@@ -142,8 +142,12 @@ bool HerramientaTerreno::procesar(CameraComponent* camara, GameObject* seleccion
 
     Rayo rayo;
     glm::vec3 punto(0.0f);
+    // Durante un trazo el rayo corta el terreno como estaba al empezarlo: si
+    // no, al subir o bajar el suelo el punto se correria hacia la camara o
+    // hacia atras aunque el mouse este quieto.
     const bool toca = rayoLocal(camara, seleccionado, vista, rayo) &&
-                      PincelTerreno::cortarRayo(*terreno, rayo.origen, rayo.direccion, punto);
+                      PincelTerreno::cortarRayo(*terreno, rayo.origen, rayo.direccion, punto,
+                                                trazo_.alturasIniciales());
 
     OpcionesPincelTerreno opciones = opciones_;
     if (io.KeyShift) opciones.modo = invertido(opciones.modo);
