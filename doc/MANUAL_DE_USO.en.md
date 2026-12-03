@@ -577,7 +577,7 @@ scene, each one only shadows what it lights.
 ### Terrain (heights, layers, holes and brushes)
 
 The `Terreno` component draws a large ground from a heightmap, Unity style.
-The heavy data (16-bit heights, four-layer paint and holes) is stored in a
+The heavy data (16-bit heights, layer paint and holes) is stored in a
 `.ftern` file of the project; the scene stores the path, the size and the
 layers.
 
@@ -591,10 +591,14 @@ layers.
   drop an existing `.ftern` on the **.ftern file** field.
 - **Size:** width, height and length in local units. The `Transform` places,
   rotates and scales the terrain like any other object.
-- **Layers:** four paint layers (grass, rock, sand and snow by default). Each
-  one has a color and, optionally, a texture repeated every **Texture size**
-  units; the color tints it. On slopes the texture is also projected from the
-  sides so it does not stretch.
+- **Layers:** a list of paint layers that starts with four (grass, rock, sand
+  and snow). **Add layer** appends another one (up to 256) and **Remove
+  layer**, inside each one, deletes it: its paint goes to the other layers.
+  Adding and removing are undone with Ctrl+Z. Each layer has a **Name**, a
+  color and, optionally, a texture repeated every **Texture size** units; the
+  color tints it. On slopes the texture is also projected from the sides so it
+  does not stretch. Each layer takes one byte per texel in the `.ftern`, in
+  groups of 4.
 - **Brushes:** with the panel expanded, pick a brush and paint on the terrain
   with the left click. **Raise** and **Lower** lift or sink the ground; **Set
   height** brings it to the chosen **Height** (Ctrl + click picks the height
@@ -615,7 +619,6 @@ layers.
 
 Limits of this version:
 
-- Four layers per terrain.
 - The terrain receives shadows but does not cast its own yet.
 
 ## 5. Undo / redo of editor operations
@@ -2105,7 +2108,7 @@ The variables available per component type:
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
-| `Terreno` | `dataPath`, `size`, `detailDistance`, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `layerCount`, `layers` (the list as JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) and, for the first four layers, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Notes:
 

@@ -600,7 +600,7 @@ Szene, verschattet jedes nur, was es selbst beleuchtet.
 ### Gelände (Höhen, Ebenen, Löcher und Pinsel)
 
 Die Komponente `Terreno` zeichnet einen großen Boden aus einer Höhenkarte, im
-Stil von Unity. Die großen Daten (16-Bit-Höhen, Bemalung mit vier Ebenen und
+Stil von Unity. Die großen Daten (16-Bit-Höhen, Bemalung der Ebenen und
 Löcher) liegen in einer `.ftern`-Datei des Projekts; die Szene speichert den
 Pfad, die Maße und die Ebenen.
 
@@ -615,10 +615,15 @@ Pfad, die Maße und die Ebenen.
   `.ftern`-Datei kann auch auf das Feld **.ftern-Datei** gezogen werden.
 - **Maße:** Breite, Höhe und Länge in lokalen Einheiten. Der `Transform`
   platziert, dreht und skaliert das Gelände wie jedes andere Objekt.
-- **Ebenen:** vier Malebenen (standardmäßig Gras, Fels, Sand und Schnee). Jede
-  hat eine Farbe und optional eine Textur, die sich alle **Texturgröße**
-  Einheiten wiederholt; die Farbe tönt sie. An Hängen wird die Textur auch von
-  den Seiten projiziert, damit sie sich nicht streckt.
+- **Ebenen:** eine Liste von Malebenen, die mit vier beginnt (Gras, Fels, Sand
+  und Schnee). **Ebene hinzufügen** hängt eine weitere an (bis zu 256), und
+  **Ebene entfernen** innerhalb jeder Ebene löscht sie: ihre Bemalung geht an
+  die übrigen Ebenen. Hinzufügen und Entfernen lassen sich mit Strg+Z
+  rückgängig machen. Jede Ebene hat einen **Namen**, eine Farbe und optional
+  eine Textur, die sich alle **Texturgröße** Einheiten wiederholt; die Farbe
+  tönt sie. An Hängen wird die Textur auch von den Seiten projiziert, damit sie
+  sich nicht streckt. Jede Ebene belegt ein Byte pro Texel in der `.ftern`, in
+  Vierergruppen.
 - **Pinsel:** Bei aufgeklapptem Panel einen Pinsel wählen und mit der linken
   Maustaste auf das Gelände malen. **Anheben** und **Absenken** heben oder
   senken den Boden; **Höhe setzen** bringt ihn auf die gewählte **Höhe**
@@ -642,7 +647,6 @@ Pfad, die Maße und die Ebenen.
 
 Grenzen dieser Version:
 
-- Vier Ebenen pro Gelände.
 - Das Gelände empfängt Schatten, wirft aber noch keine eigenen.
 
 ## 5. Rückgängig / Wiederherstellen von Editor-Operationen
@@ -2217,7 +2221,7 @@ Die je Komponententyp verfügbaren Variablen:
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
-| `Terreno` | `dataPath`, `size`, `detailDistance`, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `layerCount`, `layers` (die Liste als JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) und für die ersten vier Ebenen `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Hinweise:
 
