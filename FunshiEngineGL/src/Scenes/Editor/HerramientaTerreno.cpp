@@ -36,18 +36,20 @@
 
 namespace {
 
-// Rayo del mouse en el espacio local del objeto.
-bool rayoLocal(CameraComponent* camara, GameObject* objeto, Rayo& salida) {
+// Rayo del mouse en el espacio local del objeto. El mouse se cuenta desde la
+// esquina de la vista y la proyeccion usa su proporcion.
+bool rayoLocal(CameraComponent* camara, GameObject* objeto, const VistaEscena& vistaEscena,
+               Rayo& salida) {
     Transform* global = objeto->getGlobalTransform();
+    if (!camara || !global || !vistaEscena.valida()) return false;
     const ImGuiIO& io = ImGui::GetIO();
-    if (!camara || !global || io.DisplaySize.x <= 0.f || io.DisplaySize.y <= 0.f) return false;
     float vista[16], proyeccion[16], modelo[16];
     camara->getViewMatrix(vista);
-    camara->getProjectionMatrix(proyeccion, io.DisplaySize.x / io.DisplaySize.y);
+    camara->getProjectionMatrix(proyeccion, vistaEscena.aspecto());
     buildMatrixFromTransform(global, modelo);
     Rayo rayo;
-    if (!RayoPantalla::desdePixel(io.MousePos.x, io.MousePos.y, io.DisplaySize.x,
-                                  io.DisplaySize.y, glm::make_mat4(vista),
+    if (!RayoPantalla::desdePixel(io.MousePos.x - vistaEscena.x, io.MousePos.y - vistaEscena.y,
+                                  vistaEscena.ancho, vistaEscena.alto, glm::make_mat4(vista),
                                   glm::make_mat4(proyeccion), rayo))
         return false;
     const glm::mat4 inversa = glm::inverse(glm::make_mat4(modelo));
@@ -108,7 +110,8 @@ void HerramientaTerreno::terminarTrazo(GameObject* objeto, SceneRegistry* escena
 
 bool HerramientaTerreno::procesar(CameraComponent* camara, GameObject* seleccionado,
                                   SceneRegistry* escena, GestorComandos* comandos,
-                                  Rendering::TerrenoRenderer* renderer) {
+                                  Rendering::TerrenoRenderer* renderer,
+                                  const VistaEscena& vista) {
     Terreno* terreno = seleccionado ? seleccionado->getComponent<Terreno>() : nullptr;
     activa_ = panelAbierto_ && hayPincel_ && terreno && terreno->tieneDatos();
     panelAbierto_ = false;
@@ -135,11 +138,11 @@ bool HerramientaTerreno::procesar(CameraComponent* camara, GameObject* seleccion
 
     // Sobre una ventana del editor manda la ventana (salvo que el trazo ya
     // haya empezado en la escena).
-    if (io.WantCaptureMouse && !trazo_.activo()) return false;
+    if (!vista.mouseEncima && !trazo_.activo()) return false;
 
     Rayo rayo;
     glm::vec3 punto(0.0f);
-    const bool toca = rayoLocal(camara, seleccionado, rayo) &&
+    const bool toca = rayoLocal(camara, seleccionado, vista, rayo) &&
                       PincelTerreno::cortarRayo(*terreno, rayo.origen, rayo.direccion, punto);
 
     OpcionesPincelTerreno opciones = opciones_;

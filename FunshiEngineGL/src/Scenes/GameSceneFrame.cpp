@@ -106,17 +106,31 @@ void GameScene::gameScene() {
     const bool focoRetenido = editorController && editorController->tomarFocoRetenido();
     if (gizmoController_) gizmoController_->setCambioSeleccionBloqueado(focoRetenido);
     if (!modoJuego && editorController) {
+        // Donde se ve la escena: el panel Scene view (con el editor visible)
+        // o la ventana entera. Los pinceles llevan el mouse a esa zona.
+        VistaEscena vista;
+        if (usarPanelSceneView) {
+            vista.x = sceneViewX_;
+            vista.y = sceneViewY_;
+            vista.ancho = sceneViewW_;
+            vista.alto = sceneViewH_;
+            vista.mouseEncima = sceneViewHovered_;
+        } else {
+            vista.ancho = io.DisplaySize.x;
+            vista.alto = io.DisplaySize.y;
+            vista.mouseEncima = !io.WantCaptureMouse;
+        }
         HerramientaTilemap& herramienta = editorController->getHerramientaTilemap();
         GameObject* seleccionado = editorController->getSelectedObject();
         herramienta.procesar(camara, seleccionado, sceneRegistry.get(),
-                             editorController->getGestorComandos());
+                             editorController->getGestorComandos(), vista);
         pintandoTiles = herramienta.activa() && seleccionado &&
                         seleccionado->getComponent<Tilemap>() != nullptr;
         // Pinceles del terreno: igual que los tiles, el clic es del pincel.
         HerramientaTerreno& pincel = editorController->getHerramientaTerreno();
         pincel.procesar(camara, seleccionado, sceneRegistry.get(),
                         editorController->getGestorComandos(),
-                        sceneRenderer ? &sceneRenderer->getTerrenoRenderer() : nullptr);
+                        sceneRenderer ? &sceneRenderer->getTerrenoRenderer() : nullptr, vista);
         pintandoTiles = pintandoTiles || pincel.activa();
     } else if (sceneRenderer) {
         // En Juego no hay pincel: se borra el anillo.
