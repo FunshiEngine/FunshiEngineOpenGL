@@ -19,6 +19,8 @@
 #ifndef EDITOR_CONTROLLER_H
 #define EDITOR_CONTROLLER_H
 
+template <typename E> class ListaDE;
+#include "HerramientaTerreno.h"
 #include "HerramientaTilemap.h"
 #include <functional>
 #include <memory>
@@ -94,6 +96,8 @@ private:
     // Pintado de tiles en la escena: lo comparten el panel del Tilemap y la
     // escena, que ambos conocen al controlador.
     HerramientaTilemap herramientaTilemap;
+    // Pinceles del terreno: lo comparten el panel del Terreno y la escena.
+    HerramientaTerreno herramientaTerreno;
     bool focoRetenido_ = false;
 
     // Biblioteca de prefabs (deleter definido en .cpp para evitar incluir header)
@@ -164,6 +168,10 @@ public:
     // inicial (esfera/caja invisible mas grande/smaller) y la fisica choca
     // con esa forma stale.
     void refreshRigidBody(GameObject* object);
+    // Pone al dia la colision de los terrenos de la escena cuando cambian sus
+    // datos (pinceles, deshacer, CLI): los cambios por region rehacen solo sus
+    // bloques; el resto recrea la forma. Se llama una vez por frame.
+    void sincronizarTerrenos(ListaDE<GameObject*>* objetos);
 
     // Seleccion del editor: unica fuente de verdad compartida por GUI y gizmo.
     GameObject* getSelectedObject() const noexcept { return selected; }
@@ -196,6 +204,7 @@ public:
     // la vista pueda avisarlo en la barra de estado.
     GestorComandos* getGestorComandos() noexcept { return &gestorComandos; }
     HerramientaTilemap& getHerramientaTilemap() noexcept { return herramientaTilemap; }
+    HerramientaTerreno& getHerramientaTerreno() noexcept { return herramientaTerreno; }
 
     // Un panel desplegado del inspector que retiene el foco (retieneFoco) lo
     // avisa en cada frame que se dibuja; mientras tanto el clic en la escena no

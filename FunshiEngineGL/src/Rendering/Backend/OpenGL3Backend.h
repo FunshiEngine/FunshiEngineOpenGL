@@ -65,6 +65,8 @@ public:
     void destroyTexture2D(Handle texture) override;
     void bindTexture2D(Handle texture, int unit) override;
     void updateTexture2D(Handle texture, const Image2D& image) override;
+    void updateTexture2DRegion(Handle texture, int x, int y,
+                               const Image2D& image) override;
 
     // --- Textura Cubemap ---
     Handle createTextureCube(const ImageCube& image) override;
@@ -163,7 +165,12 @@ private:
     // consulta para decidir entre glTexSubImage2D (mismo tamano) y reasignar
     // (tamano distinto). Sin este registro no se puede saber el tamano actual
     // sin preguntarselo a GL.
-    std::unordered_map<Handle, std::pair<int, int>> tamanosTextura2D_;
+    struct InfoTextura2D {
+        int ancho = 0;
+        int alto = 0;
+        TextureFormat formato = TextureFormat::RGBA8;
+    };
+    std::unordered_map<Handle, InfoTextura2D> tamanosTextura2D_;
     bool fboCargadas_ = false;
     // Modo de mezcla vigente: lo recuerda el backend para que al volver a
     // habilitar la mezcla siga siendo el que eligio el consumidor.

@@ -79,13 +79,16 @@ void RigidBody::createRigidBody() {
     startTransform.setOrigin(btVector3(pos[0], pos[1], pos[2]));
     startTransform.setRotation(q);
 
-    // Calcular inercia (si mass != 0)
+    // Calcular inercia (si la masa no es 0). Un collider que solo puede ser
+    // estatico (el de un terreno) ignora la masa: Bullet no simula un
+    // heightfield que se mueve.
+    const float masaCuerpo = masaEfectiva();
     btVector3 localInertia(0, 0, 0);
-    if (mass != 0.f) shape->calculateLocalInertia(mass, localInertia);
+    if (masaCuerpo != 0.f) shape->calculateLocalInertia(masaCuerpo, localInertia);
 
     // Crear motion state y rigid body
     motionState = std::make_unique<btDefaultMotionState>(startTransform);
-    btRigidBody::btRigidBodyConstructionInfo rbInfo(mass, motionState.get(),
+    btRigidBody::btRigidBodyConstructionInfo rbInfo(masaCuerpo, motionState.get(),
                                                     shape, localInertia);
     rigidBody = std::make_unique<btRigidBody>(rbInfo);
     // El backend de fisica resuelve el RigidBody de cada contacto por aca.
@@ -291,6 +294,10 @@ void RigidBody::setDuenoActivo(bool nuevoEstado) {
     }
 }
 
+float RigidBody::masaEfectiva() const {
+    return (collider && collider->soloEstatico()) ? 0.0f : mass;
+}
+
 bool RigidBody::fijarMasa(float masa) {
     if (!std::isfinite(masa)) return false;
     if (masa < 0.0f) masa = 0.0f;
@@ -298,8 +305,9 @@ bool RigidBody::fijarMasa(float masa) {
     if (rigidBody && collider) {
         btVector3 inercia(0, 0, 0);
         if (btCollisionShape* shape = collider->getCollisionShape()) {
-            if (mass != 0.0f) shape->calculateLocalInertia(mass, inercia);
-            rigidBody->setMassProps(mass, inercia);
+            const float masaCuerpo = masaEfectiva();
+            if (masaCuerpo != 0.0f) shape->calculateLocalInertia(masaCuerpo, inercia);
+            rigidBody->setMassProps(masaCuerpo, inercia);
             if (activo) rigidBody->activate();
         }
     }

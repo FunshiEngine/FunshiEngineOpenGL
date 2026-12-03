@@ -49,6 +49,8 @@
 #include "../Objetos/Componentes/Render/Skybox.h"
 #include "../Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../Objetos/Componentes/Juego2D/Tilemap.h"
+#include "../Objetos/Componentes/Terreno/Terreno.h"
+#include "../Objetos/Componentes/Colliders/TerrenoCollider.h"
 #include "../Objetos/Componentes/Escena/Transform.h"
 #include "../Objetos/Componentes/Interfaz/UIComponent.h"
 

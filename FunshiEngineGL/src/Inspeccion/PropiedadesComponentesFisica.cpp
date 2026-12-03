@@ -139,6 +139,12 @@ void CatalogoPropiedades::registrarFisica() {
             [](TilemapCollider* c) { return c->estaVisibleEnEscena(); },
             [](TilemapCollider* c, bool v) { c->setVisibleEnEscena(v); }),
     });
+    registrar("TerrenoCollider", {
+        propiedadBooleana<TerrenoCollider>(
+            "visibleInScene", "Visible en la escena",
+            [](TerrenoCollider* c) { return c->estaVisibleEnEscena(); },
+            [](TerrenoCollider* c, bool v) { c->setVisibleEnEscena(v); }),
+    });
 }
 
 }  // namespace MotorInspeccion

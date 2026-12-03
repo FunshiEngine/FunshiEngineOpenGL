@@ -33,7 +33,11 @@ GestorShaders::GestorShaders(Backend::IRenderBackend& backend)
 void GestorShaders::registrarIncorporados() {
     // Los shaders que usa el motor. El nombre es el que pide el codigo que
     // dibuja: si dos dibujantes usan el mismo GLSL, comparten el programa.
+    // Fragmentos que los shaders incorporan con #include "nombre".
+    registrarFragmento("iluminacion", kFragmentoIluminacion);
     registrarShader("malla", kDefaultVertexShader, kDefaultFragmentShader);
+    // Terreno (CDLOD): se ilumina igual que las mallas.
+    registrarShader("terreno", kTerrenoVertexShader, kTerrenoFragmentShader);
     registrarShader("linea", kLineVertexShader, kLineFragmentShader);
     registrarShader("sprite", kSpriteVertexShader, kSpriteFragmentShader);
     registrarShader("particulas", kParticulasVertexShader, kParticulasFragmentShader);

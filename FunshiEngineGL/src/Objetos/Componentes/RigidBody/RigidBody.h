@@ -103,6 +103,9 @@ public:
     void actualizarEstadoSuelo(bool apoyado) { enSuelo = apoyado; }
     // Masa (0 = estatico). Recalcula inercia sobre la shape actual.
     float masa() const { return mass; }
+    // Masa con la que se simula: 0 (estatico) si el collider no admite
+    // moverse, como el de un terreno; si no, la masa configurada.
+    float masaEfectiva() const;
     bool fijarMasa(float masa);
     // Gravedad por cuerpo (ver campos): sin ella el cuerpo no cae.
     bool usaGravedad() const { return usarGravedad; }

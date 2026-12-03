@@ -291,8 +291,8 @@ soltar a seleção).
   intermediário: um filho direto da raiz já está no nível superior, então não há
   nada para desaninhar. O clique direito em uma área vazia do painel mostra "New GameObject".
 - **Componentes:** `Transform`, `Color`, `Model`, `Material`, `Materiales`, `Light`,
-  `CameraComponent`, `Grid`, `Skybox`, `SpriteRenderer`, `Animador2D`, `Tilemap`,
-  colisores (esfera / cubo / malha / tilemap), `RigidBody`, `AudioSource`,
+  `CameraComponent`, `Grid`, `Skybox`, `SpriteRenderer`, `Animador2D`, `Tilemap`, `Terreno`,
+  colisores (esfera / cubo / malha / tilemap / terreno), `RigidBody`, `AudioSource`,
   `InterfaceComponent`, `UIComponent`, `EmisorParticulas`, `Sombras` e `Script`.
 - **Materiais por região (`Materiales`):** cada parte da malha (a face de um
   cubo, a parte de um personagem) pode ter o seu próprio material e as suas
@@ -574,6 +574,47 @@ Limite do motor:
 A sombra é da luz que a tem: se houver duas luzes na cena, cada uma sombreia
 só o que ela ilumina.
 
+### Terreno (alturas, camadas, buracos e pincéis)
+
+O componente `Terreno` desenha um chão grande a partir de um mapa de alturas,
+no estilo do Unity. Os dados pesados (alturas de 16 bits, pintura de quatro
+camadas e buracos) ficam num arquivo `.ftern` do projeto; a cena guarda o
+caminho, as medidas e as camadas.
+
+- **Criar:** adicione **Terreno** a um objeto 3D. Em **Gerar** escolha o tipo
+  (montanhas, colinas, ilha, deserto, planalto, vulcão ou planície), a
+  resolução (2^n + 1 vértices por lado, de 33 a 4097), o tamanho e a semente,
+  e clique em **Gerar terreno**; **Criar plano** cria um terreno plano. O
+  arquivo fica em `Terrenos/<objeto>.ftern` dentro dos assets do projeto.
+  Também é possível soltar um `.ftern` existente no campo **Arquivo .ftern**.
+- **Medidas:** largura, altura e comprimento em unidades locais. O
+  `Transform` posiciona, gira e escala o terreno como qualquer objeto.
+- **Camadas:** quatro camadas de pintura (grama, rocha, areia e neve por
+  padrão). Cada uma tem uma cor e, se quiser, uma textura que se repete a
+  cada **Tamanho da textura** unidades; a cor a tinge. Nas encostas a textura
+  também é projetada pelos lados para não esticar.
+- **Pincéis:** com o painel expandido, escolha um pincel e pinte sobre o
+  terreno com o clique esquerdo. **Elevar** e **Rebaixar** sobem ou afundam o
+  chão; **Definir altura** o leva até a **Altura** escolhida (Ctrl + clique
+  pega a altura do ponto); **Suavizar** faz a média de cada ponto com os
+  vizinhos; **Pintar** aumenta o peso da **Camada** escolhida; **Buraco**
+  perfura o terreno (não é desenhado nem colide) e **Tapar** fecha os buracos.
+  **Raio**, **Força** e **Dureza** (a parte do raio com efeito pleno) são
+  ajustados no painel. Shift inverte o pincel, `[` e `]` diminuem e aumentam o
+  raio e Esc o solta. Ctrl+Z desfaz um traço inteiro.
+- **Salvar:** as alterações ficam na memória até **Salvar dados** ou até
+  salvar a cena, que também grava o `.ftern`.
+- **Nível de detalhe:** perto da câmera o terreno é desenhado com todo o
+  detalhe e longe com menos triângulos; a passagem entre níveis é gradual, sem
+  saltos. **Distância de detalhe** define até onde chega o detalhe completo
+  (0 = automática).
+- **Colisão:** adicione **TerrenoCollider** e um `RigidBody` (veja a seção 7).
+
+Limites desta versão:
+
+- Quatro camadas por terreno.
+- O terreno recebe sombras, mas ainda não projeta as suas.
+
 ## 5. Desfazer / refazer operações do editor
 
 Todas as operações do editor são encapsuladas em comandos (padrão Command) que
@@ -785,6 +826,10 @@ Detalhes que convém saber:
   tiles sólidos); com `RigidBody` participam da simulação do Bullet. Só simula em **Depuração** ou **Jogo**: na edição o
   gizmo move o objeto e o motor sincroniza colisor/corpo/objeto com a matriz
   global composta do dono, para que mover um colisor não dessincronize o corpo.
+- `TerrenoCollider` pega a forma do `Terreno` do mesmo objeto, dividida em
+  blocos: os blocos sem buracos usam um heightfield do Bullet e os que têm
+  buracos uma malha sem as células perfuradas. É só estático (o `RigidBody` é
+  simulado com massa 0) e os pincéis refazem só os blocos que tocam.
 - Cada colisor tem **Visível na cena**, que mantém o seu wireframe visível como
   ajuda de depuração mesmo que o objeto não esteja selecionado. A opção é salva
   com a cena e não depende do gizmo do offset.
@@ -2046,12 +2091,13 @@ As variáveis disponíveis por tipo de componente:
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
 | `UIComponent` | `active`, `z` |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
-| `MallaCollider`, `TilemapCollider` | `visibleInScene` |
+| `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
 | `Animador2D` | `columns`, `rows`, `firstFrame`, `lastFrame`, `fps`, `loop`, `playing` |
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Notas:
 

@@ -28,6 +28,7 @@
 #include "../Colliders/CubeCollider.h"
 #include "../Colliders/EsfereCollider.h"
 #include "../Colliders/MallaCollider.h"
+#include "../Colliders/TerrenoCollider.h"
 #include "../Colliders/TilemapCollider.h"
 #include "../Escena/Grid.h"
 #include "../Interfaz/InterfaceComponent.h"
@@ -42,6 +43,7 @@
 #include "../Sombras/Sombras.h"
 #include "../Render/SpriteRenderer.h"
 #include "../Juego2D/Tilemap.h"
+#include "../Terreno/Terreno.h"
 #include "../Escena/Transform.h"
 #include "../Interfaz/UIComponent.h"
 #include "../../GameObject.h"
@@ -57,6 +59,7 @@
 #include "../../../GUI/ObjetosGUI/Colliders/SettingsColliderCubo.h"
 #include "../../../GUI/ObjetosGUI/Colliders/SettingsColliderEsfera.h"
 #include "../../../GUI/ObjetosGUI/Colliders/SettingsColliderMalla.h"
+#include "../../../GUI/ObjetosGUI/Colliders/SettingsColliderTerreno.h"
 #include "../../../GUI/ObjetosGUI/Colliders/SettingsColliderTilemap.h"
 #include "../../../GUI/ObjetosGUI/Grid/SettingsGrid.h"
 #include "../../../GUI/ObjetosGUI/Interface/SettingsInterface.h"
@@ -72,6 +75,7 @@
 #include "../../../GUI/ObjetosGUI/Skybox/SettingsSkybox.h"
 #include "../../../GUI/ObjetosGUI/Sombras/SettingsSombras.h"
 #include "../../../GUI/ObjetosGUI/Sprite/SettingsSpriteRenderer.h"
+#include "../../../GUI/ObjetosGUI/Terreno/SettingsTerreno.h"
 #include "../../../GUI/ObjetosGUI/Tilemap/SettingsTilemap.h"
 #include "../../../GUI/ObjetosGUI/Transform/SettingsTransform.h"
 #include "../../../GUI/ObjetosGUI/Interfaz/SettingsUIComponent.h"
@@ -102,6 +106,8 @@ constexpr const char* kIconoSprite =
     "GUI-Image/Component-Image/Sprite/sprite-white.png";
 constexpr const char* kIconoAnimacion =
     "GUI-Image/Component-Image/animation-white.png";
+constexpr const char* kIconoTerreno =
+    "GUI-Image/Component-Image/terrain-white.png";
 constexpr const char* kIconoTilemap =
     "GUI-Image/Component-Image/tilemap-white.png";
 constexpr const char* kIconoColliderEsfera =
@@ -225,6 +231,13 @@ CatalogoComponentes::CatalogoComponentes() {
         [](Component*, GameObject* o, const ContextoPanel&) {
             return std::unique_ptr<SettingsComponent>(new SettingsSkybox(o));
         });
+    // Terreno: alturas, pintura y huecos en un .ftern del proyecto.
+    add("Terreno", Texto::CompTerreno, DimensionesComponente::TresD, "",
+        kIconoTerreno,
+        [](GameObject&) { return std::unique_ptr<Component>(new Terreno()); },
+        [](Component*, GameObject* o, const ContextoPanel& ctx) {
+            return std::unique_ptr<SettingsComponent>(new SettingsTerreno(o, ctx.editor));
+        });
     // Sombras: se agrega al objeto de la luz, asi que sin luz no tiene sentido.
     add("Sombras", Texto::CompSombras, DimensionesComponente::TresD, "",
         kIconoGenerico,
@@ -334,6 +347,24 @@ CatalogoComponentes::CatalogoComponentes() {
                    o.getComponent<Tilemap>() != nullptr;
         },
         "", "necesita un Transform y un Tilemap");
+    add("TerrenoCollider", Texto::CompColisionadorTerreno, DimensionesComponente::TresD,
+        kSubmenuColliders,
+        kIconoColliderMalla,
+        [](GameObject& o) -> std::unique_ptr<Component> {
+            Transform* t = o.getComponent<Transform>();
+            if (!t) return nullptr;
+            return std::unique_ptr<Component>(new TerrenoCollider(5.0f, t, &o));
+        },
+        [](Component*, GameObject* o, const ContextoPanel& ctx) {
+            auto* s = new SettingsColliderTerreno(o);
+            s->setEditor(ctx.editor);
+            return std::unique_ptr<SettingsComponent>(s);
+        },
+        [](GameObject& o) {
+            return o.getComponent<Transform>() != nullptr &&
+                   o.getComponent<Terreno>() != nullptr;
+        },
+        "", "necesita un Transform y un Terreno");
     add("RigidBody", Texto::CompCuerpoRigido, DimensionesComponente::Ambas, "",
         kIconoRigidBody,
         [](GameObject& o) -> std::unique_ptr<Component> {

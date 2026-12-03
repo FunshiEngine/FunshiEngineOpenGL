@@ -24,6 +24,26 @@ namespace Rendering::Backend {
 // Textura 2D
 // ---------------------------------------------------------------------------
 
+namespace {
+
+// Formato interno, formato y tipo de los pixels de GL para cada TextureFormat.
+struct FormatoGL {
+    GLint interno;
+    GLenum formato;
+    GLenum tipo;
+};
+
+FormatoGL formatoGL(TextureFormat formato) {
+    switch (formato) {
+    case TextureFormat::R8: return {GL_R8, GL_RED, GL_UNSIGNED_BYTE};
+    case TextureFormat::R16: return {GL_R16, GL_RED, GL_UNSIGNED_SHORT};
+    case TextureFormat::RGBA8: break;
+    }
+    return {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE};
+}
+
+}  // namespace
+
 Handle OpenGL3Backend::createTexture2D(const Image2D& image) {
     if (!image.pixels || image.width <= 0 || image.height <= 0)
         return kInvalidHandle;
@@ -54,13 +74,15 @@ Handle OpenGL3Backend::createTexture2D(const Image2D& image) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapMode);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapMode);
 
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image.width, image.height, 0,
-                 GL_RGBA, GL_UNSIGNED_BYTE, image.pixels);
+    const FormatoGL gl = formatoGL(image.format);
+    glTexImage2D(GL_TEXTURE_2D, 0, gl.interno, image.width, image.height, 0,
+                 gl.formato, gl.tipo, image.pixels);
 
     if (conMipmaps) pfnGenerateMipmap(GL_TEXTURE_2D);
 
     glBindTexture(GL_TEXTURE_2D, 0);
-    tamanosTextura2D_[static_cast<Handle>(texture)] = {image.width, image.height};
+    tamanosTextura2D_[static_cast<Handle>(texture)] = {image.width, image.height,
+                                                       image.format};
     return static_cast<Handle>(texture);
 }
 
@@ -91,17 +113,38 @@ void OpenGL3Backend::updateTexture2D(Handle texture, const Image2D& image) {
     // glTexImage2D y se actualiza el registro.
     auto it = tamanosTextura2D_.find(texture);
     const bool mismoTamano =
-        it != tamanosTextura2D_.end() && it->second.first == image.width &&
-        it->second.second == image.height;
+        it != tamanosTextura2D_.end() && it->second.ancho == image.width &&
+        it->second.alto == image.height && it->second.formato == image.format;
+    const FormatoGL gl = formatoGL(image.format);
     if (mismoTamano) {
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, image.width, image.height,
-                        GL_RGBA, GL_UNSIGNED_BYTE, image.pixels);
+                        gl.formato, gl.tipo, image.pixels);
     } else {
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image.width, image.height, 0,
-                     GL_RGBA, GL_UNSIGNED_BYTE, image.pixels);
-        tamanosTextura2D_[texture] = {image.width, image.height};
+        glTexImage2D(GL_TEXTURE_2D, 0, gl.interno, image.width, image.height, 0,
+                     gl.formato, gl.tipo, image.pixels);
+        tamanosTextura2D_[texture] = {image.width, image.height, image.format};
     }
 
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void OpenGL3Backend::updateTexture2DRegion(Handle texture, int x, int y,
+                                           const Image2D& image) {
+    if (texture == kInvalidHandle || !image.pixels || image.width <= 0 ||
+        image.height <= 0 || x < 0 || y < 0)
+        return;
+    // El rectangulo tiene que caber en la textura y venir en su formato: GL
+    // rechazaria la subida y dejaria un error pendiente para otro llamado.
+    auto it = tamanosTextura2D_.find(texture);
+    if (it == tamanosTextura2D_.end() || it->second.formato != image.format ||
+        x + image.width > it->second.ancho || y + image.height > it->second.alto)
+        return;
+
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(texture));
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    const FormatoGL gl = formatoGL(image.format);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, image.width, image.height,
+                    gl.formato, gl.tipo, image.pixels);
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 

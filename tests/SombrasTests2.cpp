@@ -38,13 +38,14 @@ void testElProyectorConservaElIndiceDeSuLuz() {
 }
 
 void testElLimiteCoincideConElShader() {
-    // El shader de mallas declara cuantos mapas puede consultar. Si el motor
-    // sube el limite y el shader no, sobran mapas; si el shader sube y el
-    // motor no, el motor escribe fuera del array.
+    // El fragmento de iluminacion (lo incluyen las mallas y el terreno)
+    // declara cuantos mapas puede consultar. Si el motor sube el limite y el
+    // shader no, sobran mapas; si el shader sube y el motor no, el motor
+    // escribe fuera del array.
     const std::string declaracion =
         "const int MAX_SHADOWS = " +
         std::to_string(Rendering::kMaxProyectoresSombra) + ";";
-    CHECK(std::string(kDefaultFragmentShader).find(declaracion) !=
+    CHECK(std::string(kFragmentoIluminacion).find(declaracion) !=
               std::string::npos,
           "el limite de mapas del shader es el mismo que el del motor");
 }

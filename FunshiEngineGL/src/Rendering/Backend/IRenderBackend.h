@@ -59,11 +59,25 @@ struct MeshData {
 // Nearest conserva bordes nitidos de sprites pixel-art / arcade.
 enum class TextureFilter { Linear, Nearest };
 
-// Pixels RGBA8 sin firmar de una imagen CPU (para subir texturas 2D).
+// Formato de los pixels de una imagen 2D:
+//  - RGBA8: 4 bytes por pixel (color), el caso general.
+//  - R8:    1 byte por pixel (mascaras: huecos de un terreno, densidades).
+//  - R16:   un uint16_t por pixel, en el orden de bytes de la maquina
+//           (alturas de un terreno sin escalones). El shader lo lee en [0, 1].
+enum class TextureFormat { RGBA8, R8, R16 };
+
+// Bytes por pixel de un formato.
+constexpr int bytesPorPixel(TextureFormat formato) {
+    return formato == TextureFormat::RGBA8 ? 4 : (formato == TextureFormat::R16 ? 2 : 1);
+}
+
+// Pixels de una imagen CPU (para subir texturas 2D), en el formato indicado
+// (RGBA8 si no se dice otro).
 struct Image2D {
     int width = 0;
     int height = 0;
     const unsigned char* pixels = nullptr;
+    TextureFormat format = TextureFormat::RGBA8;
     // Genera la cadena de mipmaps (muestreo trilinear al minificar). Si el
     // backend no puede generarlos cae a lineal (solo el nivel base).
     bool generateMipmaps = false;
@@ -148,6 +162,13 @@ public:
     // (p. ej. la vista web offscreen), evitando crear/destruir la textura cada
     // frame.
     virtual void updateTexture2D(Handle texture, const Image2D& image) = 0;
+    // Reescribe solo un rectangulo de una textura 2D ya creada (x, y desde la
+    // esquina del primer pixel). image.width/height son el tamano del
+    // rectangulo y image.pixels sus pixels, en el formato con que se creo la
+    // textura. Es lo que usa un pincel: sube la zona tocada y no la textura
+    // entera.
+    virtual void updateTexture2DRegion(Handle texture, int x, int y,
+                                       const Image2D& image) = 0;
 
     // --- Textura Cubemap -----------------------------------------------------
     // 6 imagenes, una por cara (+X, -X, +Y, -Y, +Z, -Z). Todas deben tener
