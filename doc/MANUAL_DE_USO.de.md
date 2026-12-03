@@ -613,6 +613,11 @@ Pfad, die Maße und die Ebenen.
   nicht nur angehoben werden kann). Die Datei landet unter
   `Terrenos/<Objekt>.ftern` in den Assets des Projekts. Eine vorhandene
   `.ftern`-Datei kann auch auf das Feld **.ftern-Datei** gezogen werden.
+- **Eckpunkte:** Unter **Daten** ändert **Eckpunkte pro Seite** die Anzahl
+  der Eckpunkte eines vorhandenen Geländes (33 bis 4097), ohne es neu zu
+  erzeugen: Wert wählen und **Anwenden** klicken. Die Höhen werden neu
+  abgetastet; Bemalung und Löcher bleiben erhalten. Mit weniger Eckpunkten
+  geht Detail im Relief verloren; rückgängig mit Strg+Z.
 - **Maße:** Breite, Höhe und Länge in lokalen Einheiten. Der `Transform`
   platziert, dreht und skaliert das Gelände wie jedes andere Objekt.
 - **Ebenen:** eine Liste von Malebenen, die mit vier beginnt (Gras, Fels, Sand
@@ -2221,7 +2226,7 @@ Die je Komponententyp verfügbaren Variablen:
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
-| `Terreno` | `dataPath`, `size`, `detailDistance`, `layerCount`, `layers` (die Liste als JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) und für die ersten vier Ebenen `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `resolution` (Eckpunkte pro Seite, 2^n + 1), `layerCount`, `layers` (die Liste als JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) und für die ersten vier Ebenen `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Hinweise:
 

@@ -589,6 +589,10 @@ layers.
   **Lower** as well as raised). The file is
   written to `Terrenos/<object>.ftern` inside the project assets. You can also
   drop an existing `.ftern` on the **.ftern file** field.
+- **Vertices:** under **Data**, **Vertices per side** changes the vertex
+  count of an existing terrain (33 to 4097) without generating it again: pick
+  the value and press **Apply**. Heights are resampled; paint and holes are
+  kept. Fewer vertices lose relief detail; undo with Ctrl+Z.
 - **Size:** width, height and length in local units. The `Transform` places,
   rotates and scales the terrain like any other object.
 - **Layers:** a list of paint layers that starts with four (grass, rock, sand
@@ -2108,7 +2112,7 @@ The variables available per component type:
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
-| `Terreno` | `dataPath`, `size`, `detailDistance`, `layerCount`, `layers` (the list as JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) and, for the first four layers, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `resolution` (vertices per side, 2^n + 1), `layerCount`, `layers` (the list as JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) and, for the first four layers, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Notes:
 
