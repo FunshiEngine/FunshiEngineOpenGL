@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package>
+    <DisplayName>FunshiEngineAI</DisplayName>
+    <Description>
+        Asistente de escritorio de FunshiEngine. Se descarga de internet desde
+        la ultima release de FunshiEngineAI (trae su propio Java), se instala
+        junto al motor y aparece en el menu de aplicaciones.
+    </Description>
+    <Name>com.funshi.ai</Name>
+    <Version>0.5.6</Version>
+    <ReleaseDate>2026-12-03</ReleaseDate>
+    <Default>false</Default>
+    <Script>installscript.qs</Script>
+</Package>

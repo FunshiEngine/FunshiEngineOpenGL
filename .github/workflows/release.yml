@@ -6,11 +6,17 @@ name: Release instaladores
 # packaging/FunshiEngineGL_setup.iss / stage_dist_win.ps1 tal como estan.
 #
 #   Uso: git tag v0.5.2 && git push --tags   (o Run workflow manual).
+#   En un pull request que toque el packaging o este archivo arma los
+#   instaladores igual, sin publicar, para comprobar que compilan.
 
 on:
   push:
     tags:
       - 'v*'
+  pull_request:
+    paths:
+      - 'FunshiEngineGL/packaging/**'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
     inputs:
       version:
@@ -186,12 +192,13 @@ jobs:
           FECHA=$(git log -1 --format=%cs)
           sed -i "s|<Version>[^<]*</Version>|<Version>${VERSION}</Version>|" \
             FunshiEngineGL/packaging/ifw/config/config.xml
+          # Motor y componentes descargables (com.funshi.cli / com.funshi.ai).
           sed -i -e "s|<Version>[^<]*</Version>|<Version>${VERSION}</Version>|" \
                  -e "s|<ReleaseDate>[^<]*</ReleaseDate>|<ReleaseDate>${FECHA}</ReleaseDate>|" \
-            FunshiEngineGL/packaging/ifw/packages/com.funshi.engine/meta/package.xml
+            FunshiEngineGL/packaging/ifw/packages/*/meta/package.xml
           grep -n "Version\|ReleaseDate" \
             FunshiEngineGL/packaging/ifw/config/config.xml \
-            FunshiEngineGL/packaging/ifw/packages/com.funshi.engine/meta/package.xml
+            FunshiEngineGL/packaging/ifw/packages/*/meta/package.xml
 
       - name: Generar instalador .run
         run: |
