@@ -22,6 +22,7 @@
 #include "SettingsTerreno.h"
 
 #include <algorithm>
+#include <iterator>
 
 #include <imgui.h>
 
