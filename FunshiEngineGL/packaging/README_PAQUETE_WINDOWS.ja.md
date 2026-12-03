@@ -61,6 +61,12 @@ HacerInstalador.bat            REM build + dist + setup.exe
   （`<名前>\Memory\Binarios\Scene`、`<名前>\src<名前>`）と設定（`Configuracion.json`、
   `imgui.ini`）はここに置かれます。`Modelos\Texturas\Imagenes` のような固定フォルダーは
   インストールしません。
+- 任意で、コンポーネント画面のチェックボックスから **FunshiEngineCLI** と
+  **FunshiEngineAI** を選べます。インストーラーには含まれていません。チェックすると、
+  各リポジトリの最新リリースからダウンロードされ、`{app}\FunshiEngineCLI\`
+  (ユーザーの `PATH` に追加)と `{app}\FunshiEngineAI\`(スタートメニューの
+  ショートカット付き)に自動でインストールされます。インターネットがなくてもエンジンは
+  インストールされ、最後に通知が表示されます。アンインストール時にはこれらも削除されます。
 
 インストールは **ユーザー単位で UAC なし**（`PrivilegesRequired=lowest`）です。管理者の
 パスワードを求めず、`Program Files` にも何も書き込みません。

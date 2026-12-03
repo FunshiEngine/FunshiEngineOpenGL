@@ -57,10 +57,28 @@ PrivilegesRequired=lowest
 SetupLogging=yes
 ; Asociacion de los proyectos .fnep: Windows avisa al explorador al terminar.
 ChangesAssociations=yes
+; FunshiCLI se agrega al PATH del usuario si se instala la CLI.
+ChangesEnvironment=yes
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+; ============================================================================
+;  Componentes opcionales: FunshiEngineCLI y FunshiEngineAI no viajan dentro
+;  del instalador. Si se marcan, se descargan de la ultima GitHub Release de
+;  cada repositorio (ver [Code]) y se extraen en {app}\FunshiEngineCLI y
+;  {app}\FunshiEngineAI. Sin internet el motor se instala igual y se avisa.
+; ============================================================================
+[Types]
+Name: "motor"; Description: "Solo el motor y el editor"
+Name: "completa"; Description: "Completa (descarga FunshiEngineCLI y FunshiEngineAI)"
+Name: "personalizada"; Description: "Personalizada"; Flags: iscustom
+
+[Components]
+Name: "motor"; Description: "FunshiEngineGL (motor y editor)"; Types: motor completa personalizada; Flags: fixed
+Name: "cli"; Description: "FunshiEngineCLI: linea de comandos (se descarga de internet)"; Types: completa
+Name: "ai"; Description: "FunshiEngineAI: asistente de escritorio (se descarga de internet)"; Types: completa
 
 [Tasks]
 Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
@@ -91,6 +109,12 @@ Name: "{app}\FunshiEngine-DATA"
 Name: "{group}\{#MiNombre} {#MiVersion} ({#MiCanal})"; Filename: "{app}\{#MiExe}"; WorkingDir: "{app}"
 Name: "{group}\Carpeta del proyecto (FunshiEngine-DATA)"; Filename: "{app}\FunshiEngine-DATA"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#MiNombre} {#MiVersion} ({#MiCanal})"; Filename: "{app}\{#MiExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{group}\FunshiEngineAI"; Filename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; WorkingDir: "{app}\FunshiEngineAI"; Components: ai
+
+; Lo descargado no esta en [Files]: se borra a mano al desinstalar.
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\FunshiEngineCLI"
+Type: filesandordirs; Name: "{app}\FunshiEngineAI"
 
 [Registry]
 ; Proyectos .fnep: doble clic abre el proyecto en el editor. HKA es HKCU con
@@ -114,6 +138,9 @@ Filename: "{app}\{#MiExe}"; Description: "Ejecutar {#MiNombre} ahora"; WorkingDi
 ;  que JAVA_HOME quede seteado alcanza.
 ; ============================================================================
 #define JdkUrl "https://api.adoptium.net/v3/installer/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse"
+; Nombres fijos publicados por el workflow de release de cada repositorio.
+#define CliUrl "https://github.com/FunshiEngine/FunshiEngineCLI/releases/latest/download/FunshiEngineCLI-windows-x64.zip"
+#define AiUrl "https://github.com/FunshiEngine/FunshiEngineAI/releases/latest/download/FunshiEngineAI-windows-x64.zip"
 
 [Code]
 const
@@ -124,6 +151,10 @@ const
 
 var
   JdkAdvertencia: string;
+  ComponentesAdvertencia: string;
+  PaginaDescarga: TDownloadWizardPage;
+  CliDescargada, AiDescargada: Boolean;
+  CliIntentada, AiIntentada: Boolean;
 
 { Un JDK utilizable en <Raiz>: la biblioteca de la JVM Y el compilador. Comprobar
   solo jvm.dll daba un falso positivo con un JRE: el instalador decia "JDK
@@ -213,6 +244,144 @@ begin
             HayJdkEn(ExpandConstant('{localappdata}\Programs\Eclipse Adoptium'));
 end;
 
+{ ---------------------------------------------------------------------------
+  Componentes descargables (FunshiEngineCLI / FunshiEngineAI)
+  --------------------------------------------------------------------------- }
+
+procedure AgregarAdvertencia(const Texto: string);
+begin
+  if ComponentesAdvertencia <> '' then
+    ComponentesAdvertencia := ComponentesAdvertencia + NL;
+  ComponentesAdvertencia := ComponentesAdvertencia + Texto;
+end;
+
+procedure InitializeWizard();
+begin
+  PaginaDescarga := CreateDownloadPage(SetupMessage(msgWizardPreparing),
+    'Descargando los componentes elegidos...', nil);
+end;
+
+{ Descarga un componente a la carpeta temporal. Con la pagina visible se ve el
+  progreso; en modo silencioso se usa DownloadTemporaryFile sin interfaz. Un
+  fallo no corta la instalacion del motor: se recuerda para avisar al final. }
+function DescargarComponente(const Url, Archivo, Nombre: string): Boolean;
+begin
+  Result := False;
+  try
+    if WizardSilent then
+      Result := DownloadTemporaryFile(Url, Archivo, '', nil) > 0
+    else
+    begin
+      PaginaDescarga.Clear;
+      PaginaDescarga.Add(Url, Archivo, '');
+      PaginaDescarga.Download;
+      Result := True;
+    end;
+  except
+    Result := False;
+  end;
+  if not Result then
+    AgregarAdvertencia('No se pudo descargar ' + Nombre + ' (sin conexion o la ' +
+      'release no esta disponible). Se puede volver a ejecutar el instalador mas tarde.');
+end;
+
+procedure DescargarComponentesElegidos();
+begin
+  if WizardIsComponentSelected('cli') and not CliIntentada then
+  begin
+    CliIntentada := True;
+    CliDescargada := DescargarComponente('{#CliUrl}', 'FunshiEngineCLI.zip', 'FunshiEngineCLI');
+  end;
+  if WizardIsComponentSelected('ai') and not AiIntentada then
+  begin
+    AiIntentada := True;
+    AiDescargada := DescargarComponente('{#AiUrl}', 'FunshiEngineAI.zip', 'FunshiEngineAI');
+  end;
+end;
+
+{ La descarga se hace al confirmar en "Listo para instalar", con la barra de
+  progreso de Inno. }
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if (CurPageID = wpReady) and
+     (WizardIsComponentSelected('cli') or WizardIsComponentSelected('ai')) then
+  begin
+    PaginaDescarga.Show;
+    try
+      DescargarComponentesElegidos();
+    finally
+      PaginaDescarga.Hide;
+    end;
+  end;
+end;
+
+{ Extrae el .zip descargado en la carpeta de instalacion. Cada .zip trae su
+  carpeta de primer nivel (FunshiEngineCLI o FunshiEngineAI). Se usa
+  Expand-Archive de PowerShell, que viene con Windows 10/11. }
+function ExtraerComponente(const Archivo, Nombre: string): Boolean;
+var
+  Codigo: Integer;
+begin
+  Result := Exec('powershell.exe',
+    '-NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath ''' +
+    ExpandConstant('{tmp}') + '\' + Archivo + ''' -DestinationPath ''' +
+    ExpandConstant('{app}') + ''' -Force"',
+    '', SW_HIDE, ewWaitUntilTerminated, Codigo) and (Codigo = 0);
+  if not Result then
+    AgregarAdvertencia('No se pudo extraer ' + Nombre + ' en la carpeta de instalacion.');
+end;
+
+{ PATH del usuario (HKCU\Environment): sin elevacion, como el resto. }
+function PathUsuario(): string;
+begin
+  if not RegQueryStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Result) then
+    Result := '';
+end;
+
+function PathContiene(const Path, Carpeta: string): Boolean;
+begin
+  Result := Pos(';' + Uppercase(Carpeta) + ';', ';' + Uppercase(Path) + ';') > 0;
+end;
+
+procedure AgregarAlPath(const Carpeta: string);
+var
+  Path: string;
+begin
+  Path := PathUsuario();
+  if PathContiene(Path, Carpeta) then Exit;
+  if (Path <> '') and (Copy(Path, Length(Path), 1) <> ';') then
+    Path := Path + ';';
+  RegWriteExpandStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Path + Carpeta);
+end;
+
+procedure QuitarDelPath(const Carpeta: string);
+var
+  Path: string;
+  P: Integer;
+begin
+  Path := ';' + PathUsuario() + ';';
+  P := Pos(';' + Uppercase(Carpeta) + ';', Uppercase(Path));
+  if P = 0 then Exit;
+  Delete(Path, P, Length(Carpeta) + 1);
+  Path := Copy(Path, 2, Length(Path) - 2);
+  RegWriteExpandStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Path);
+end;
+
+procedure InstalarComponentes();
+begin
+  if CliDescargada and ExtraerComponente('FunshiEngineCLI.zip', 'FunshiEngineCLI') then
+    AgregarAlPath(ExpandConstant('{app}\FunshiEngineCLI'));
+  if AiDescargada then
+    ExtraerComponente('FunshiEngineAI.zip', 'FunshiEngineAI');
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    QuitarDelPath(ExpandConstant('{app}\FunshiEngineCLI'));
+end;
+
 { Preparacion: si no hay JDK, se ofrece traer Adoptium Temurin 17. El MSI se
   instala con FeatureEnvironment para que ademas deje JAVA_HOME en la maquina.
   Nunca se aborta la instalacion del motor por esto: si el usuario no quiere o
@@ -226,6 +395,11 @@ begin
   Result := '';
   NeedsRestart := False;
   JdkAdvertencia := '';
+
+  { En modo silencioso no hay pagina "Listo para instalar": los componentes
+    elegidos (/COMPONENTS=cli,ai) se descargan aca. }
+  if WizardSilent then
+    DescargarComponentesElegidos();
 
   if DetectarJdk() then
     Exit;
@@ -292,11 +466,16 @@ begin
                      'no funcionan, reinicia Windows o configura JAVA_HOME a mano.';
 end;
 
-{ Si al terminar no hay JDK, se avisa una vez con un mensaje claro. }
+{ Al terminar se extraen los componentes descargados y, si falto el JDK o
+  algun componente, se avisa una vez con un mensaje claro. }
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and (JdkAdvertencia <> '') then
-    MsgBox(JdkAdvertencia + NL + NL +
+  if CurStep <> ssPostInstall then Exit;
+  InstalarComponentes();
+  if JdkAdvertencia <> '' then
+    SuppressibleMsgBox(JdkAdvertencia + NL + NL +
            'Se puede instalar despues desde https://adoptium.net',
-           mbInformation, MB_OK);
+           mbInformation, MB_OK, IDOK);
+  if ComponentesAdvertencia <> '' then
+    SuppressibleMsgBox(ComponentesAdvertencia, mbInformation, MB_OK, IDOK);
 end;

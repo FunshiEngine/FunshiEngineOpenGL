@@ -61,6 +61,13 @@ Steps it runs:
   projects the user creates live (`<name>\Memory\Binarios\Scene`,
   `<name>\src<name>`) and the configuration (`Configuracion.json`,
   `imgui.ini`). No fixed `Modelos\Texturas\Imagenes` folders are installed.
+- Optional, through the checkboxes on the components page: **FunshiEngineCLI**
+  and **FunshiEngineAI**. They are not bundled in the installer: if checked,
+  they are downloaded from the latest release of each repository and installed
+  automatically in `{app}\FunshiEngineCLI\` (added to the user's `PATH`) and
+  `{app}\FunshiEngineAI\` (with its Start menu shortcut). Without internet the
+  engine still installs and a notice is shown at the end. Uninstalling removes
+  them too.
 
 The installation is **per user and without UAC** (`PrivilegesRequired=lowest`).
 It does not ask for an administrator password or write anything to
