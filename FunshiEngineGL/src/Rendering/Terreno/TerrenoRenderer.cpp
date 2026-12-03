@@ -16,7 +16,7 @@
 
     SPDX-License-Identifier: Apache-2.0
 */
-#include "TerrenoRenderer.h"
+#include "TerrenoRendererDetalle.h"
 
 #include <algorithm>
 #include <exception>
@@ -31,80 +31,10 @@
 #include "../Mallas/MeshRenderer.h"
 #include "../Shaders/GestorShaders.h"
 #include "../Shaders/ShaderProgram.h"
-#include "../Texturas/TextureGL.h"
 
 namespace Rendering {
 
-namespace {
-
-constexpr int kUnidadAlturas = 0;
-constexpr int kUnidadSplat = 1;
-constexpr int kUnidadHuecos = 2;
-constexpr int kUnidadCapa0 = 12;  // 12..15 (4..11 son de las sombras)
-// Frames sin dibujarse tras los que se suelta la GPU de un terreno.
-constexpr std::uint64_t kFramesSinUso = 120;
-
-using Backend::Handle;
-using Backend::Image2D;
-using Backend::kInvalidHandle;
-using Backend::TextureFilter;
-using Backend::TextureFormat;
-
-Image2D imagen(int ancho, int alto, const void* pixels, TextureFormat formato,
-               TextureFilter filtro) {
-    Image2D img;
-    img.width = ancho;
-    img.height = alto;
-    img.pixels = static_cast<const unsigned char*>(pixels);
-    img.format = formato;
-    img.filter = filtro;
-    img.clampToEdge = true;
-    return img;
-}
-
-// Copia el rectangulo [x0, x0 + ancho) x [z0, z0 + alto) de una imagen de
-// "lado" pixels por fila.
-template <typename T>
-std::vector<T> recorte(const std::vector<T>& origen, int lado, int componentes, int x0,
-                       int z0, int ancho, int alto) {
-    std::vector<T> salida(static_cast<std::size_t>(ancho * alto * componentes));
-    for (int z = 0; z < alto; ++z) {
-        const auto* fila = origen.data() +
-                           (static_cast<std::size_t>(z0 + z) * static_cast<std::size_t>(lado) +
-                            static_cast<std::size_t>(x0)) * static_cast<std::size_t>(componentes);
-        std::copy(fila, fila + ancho * componentes,
-                  salida.data() + static_cast<std::size_t>(z * ancho * componentes));
-    }
-    return salida;
-}
-
-}  // namespace
-
-struct TerrenoRenderer::GpuTerreno {
-    Backend::IRenderBackend* backend = nullptr;
-    Handle alturas = kInvalidHandle;
-    Handle splat = kInvalidHandle;
-    Handle huecos = kInvalidHandle;
-    bool hayHuecos = false;
-    int resolucion = 0;
-    int resolucionSplat = 0;
-    std::uint64_t revisionAlturas = 0;
-    std::uint64_t revisionPintura = 0;
-    std::uint64_t revisionHuecos = 0;
-    std::uint64_t ultimoFrame = 0;
-    Cdlod::QuadtreeTerreno quadtree;
-
-    ~GpuTerreno() {
-        if (!backend) return;
-        for (Handle h : {alturas, splat, huecos})
-            if (h != kInvalidHandle) backend->destroyTexture2D(h);
-    }
-
-    void subir(Handle& textura, const Image2D& img) {
-        if (textura == kInvalidHandle) textura = backend->createTexture2D(img);
-        else backend->updateTexture2D(textura, img);
-    }
-};
+using namespace TerrenoDetalle;
 
 TerrenoRenderer::TerrenoRenderer() = default;
 
@@ -112,7 +42,7 @@ TerrenoRenderer::~TerrenoRenderer() { clearCache(); }
 
 void TerrenoRenderer::clearCache() {
     terrenos_.clear();
-    texturasCapa_.clear();
+    imagenesCapa_.clear();
     texturasFallidas_.clear();
     if (backend_ && grilla_ != kInvalidHandle) backend_->destroyMesh(grilla_);
     grilla_ = kInvalidHandle;
@@ -181,17 +111,18 @@ TerrenoRenderer::GpuTerreno* TerrenoRenderer::sincronizar(const Terreno& terreno
         gpu.revisionAlturas = terreno.revisionAlturas();
     }
     if (gpu.revisionPintura != terreno.revisionPintura()) {
-        const int resS = datos.resolucionSplat;
-        if (gpu.splat != kInvalidHandle && gpu.resolucionSplat == resS &&
+        if (gpu.splat != kInvalidHandle && gpu.resolucionSplat == datos.resolucionSplat &&
+            gpu.gruposSplat * 4 == datos.canalesSplat &&
             terreno.regionDesde(MapaTerreno::Pintura, gpu.revisionPintura, region)) {
             subirRegion(gpu, terreno, MapaTerreno::Pintura, region);
-        } else if (resS > 0 &&
-                   datos.splatmap.size() == static_cast<std::size_t>(resS * resS * 4)) {
-            gpu.subir(gpu.splat, imagen(resS, resS, datos.splatmap.data(), TextureFormat::RGBA8,
-                                        TextureFilter::Linear));
-            gpu.resolucionSplat = resS;
+        } else {
+            subirPintura(gpu, terreno);
         }
         gpu.revisionPintura = terreno.revisionPintura();
+    }
+    if (gpu.revisionCapas != terreno.revisionCapas()) {
+        subirCapas(gpu, terreno);
+        gpu.revisionCapas = terreno.revisionCapas();
     }
     if (gpu.revisionHuecos != terreno.revisionHuecos()) {
         const int celdas = res - 1;
@@ -237,11 +168,7 @@ void TerrenoRenderer::subirRegion(GpuTerreno& gpu, const Terreno& terreno, MapaT
         const int sza = std::clamp(static_cast<int>(za * escala) - 1, 0, resS - 1);
         const int sxb = std::clamp(static_cast<int>(xb * escala) + 1, 0, resS - 1);
         const int szb = std::clamp(static_cast<int>(zb * escala) + 1, 0, resS - 1);
-        auto bloque = recorte(datos.splatmap, resS, 4, sxa, sza, sxb - sxa + 1, szb - sza + 1);
-        backend_->updateTexture2DRegion(
-            gpu.splat, sxa, sza,
-            imagen(sxb - sxa + 1, szb - sza + 1, bloque.data(), TextureFormat::RGBA8,
-                   TextureFilter::Linear));
+        subirPinturaRegion(gpu, terreno, sxa, sza, sxb, szb);
     } else {
         // Las celdas de la region: las que tienen un vertice en ella.
         const int celdas = res - 1;
@@ -257,26 +184,6 @@ void TerrenoRenderer::subirRegion(GpuTerreno& gpu, const Terreno& terreno, MapaT
         // descartando (un discard de mas no cambia la imagen).
         gpu.hayHuecos = gpu.hayHuecos || std::any_of(bloque.begin(), bloque.end(),
                                                      [](std::uint8_t h) { return h < 128u; });
-    }
-}
-
-const TextureGL* TerrenoRenderer::texturaCapa(const std::string& ruta) {
-    if (ruta.empty() || !textureManager_ || texturasFallidas_.count(ruta) != 0) return nullptr;
-    auto it = texturasCapa_.find(ruta);
-    if (it != texturasCapa_.end()) return it->second.gpu.get();
-    try {
-        TexturaCapa capa;
-        capa.imagen = textureManager_->getTexture(ruta);
-        capa.gpu = std::make_unique<TextureGL>(*backend_);
-        // Repetida y con mipmaps: se ve de lejos sin parpadear.
-        capa.gpu->upload(*capa.imagen, TextureFilter::Linear, false, true);
-        return texturasCapa_.emplace(ruta, std::move(capa)).first->second.gpu.get();
-    } catch (const std::exception& e) {
-        texturasFallidas_.insert(ruta);
-        registrarExcepcionDiagnostica("Rendering/TerrenoRenderer", e,
-                                      NivelDiagnostico::Advertencia);
-        std::cerr << "[TerrenoRenderer] Textura de capa '" << ruta << "': " << e.what() << '\n';
-        return nullptr;
     }
 }
 
@@ -327,24 +234,14 @@ bool TerrenoRenderer::dibujar(const Terreno& terreno, const float modelo[16],
     s.setInt("uSplat", kUnidadSplat);
     s.setInt("uHuecos", kUnidadHuecos);
     s.setInt("uUsarHuecos", gpu->hayHuecos ? 1 : 0);
+    s.setInt("uNumCapas", gpu->splat != kInvalidHandle ? gpu->cantidadCapas : 0);
+    s.setInt("uTexturasCapas", kUnidadTexturasCapas);
+    s.setInt("uDatosCapas", kUnidadDatosCapas);
     backend_->bindTexture2D(gpu->alturas, kUnidadAlturas);
-    backend_->bindTexture2D(gpu->splat, kUnidadSplat);
+    backend_->bindTexture2DArray(gpu->splat, kUnidadSplat);
     backend_->bindTexture2D(gpu->huecos, kUnidadHuecos);
-
-    static const char* const kSamplersCapa[Terreno::kCapas] = {"uCapa0", "uCapa1", "uCapa2",
-                                                               "uCapa3"};
-    for (int i = 0; i < Terreno::kCapas; ++i) {
-        const CapaTerreno& capa = terreno.capa(i);
-        const TextureGL* tex = texturaCapa(capa.rutaTextura);
-        const std::string indice = "[" + std::to_string(i) + "]";
-        s.setInt(kSamplersCapa[i], kUnidadCapa0 + i);
-        if (tex) tex->bindUnit(kUnidadCapa0 + i);
-        else backend_->bindTexture2D(kInvalidHandle, kUnidadCapa0 + i);
-        s.setInt(("uCapaTextura" + indice).c_str(), tex ? 1 : 0);
-        s.setVec3(("uCapaColor" + indice).c_str(),
-                  glm::vec3(capa.color[0], capa.color[1], capa.color[2]));
-        s.setFloat(("uCapaTamano" + indice).c_str(), capa.tamanoTextura);
-    }
+    backend_->bindTexture2DArray(gpu->texturasCapas, kUnidadTexturasCapas);
+    backend_->bindTexture2D(gpu->datosCapas, kUnidadDatosCapas);
 
     const bool conPincel = pincelTerreno_ == &terreno && pincelRadio_ > 0.0f;
     s.setFloat("uPincelRadio", conPincel ? pincelRadio_ : 0.0f);
@@ -362,6 +259,10 @@ bool TerrenoRenderer::dibujar(const Terreno& terreno, const float modelo[16],
         Cdlod::rangoCuadrante(nodo.cuadrante, primero, cantidad);
         backend_->drawMesh(grilla_, primero, cantidad);
     }
+    // La unidad del splat la usan otros shaders como sampler2D: se suelta el
+    // arreglo para no dejar dos tipos de textura en la misma unidad.
+    backend_->bindTexture2DArray(kInvalidHandle, kUnidadSplat);
+    backend_->bindTexture2DArray(kInvalidHandle, kUnidadTexturasCapas);
     ShaderProgram::unbind(*backend_);
     return true;
 }

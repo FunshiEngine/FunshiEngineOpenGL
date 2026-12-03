@@ -20,6 +20,7 @@
 
 #include <cstdio>
 #include <filesystem>
+#include <memory>
 #include <random>
 #include <typeinfo>
 
@@ -27,6 +28,8 @@
 #include <imgui.h>
 
 #include "../../../Assets/Tipos/TiposArchivo.h"
+#include "../../../Comandos/GestorComandos.h"
+#include "../../../Comandos/Terreno/CapasTerrenoComando.h"
 #include "../../../Configuracion/EditorConfig.h"
 #include "../../../Herramientas/TypeUtils.h"
 #include "../../../Localizacion/Localizacion.h"
@@ -233,28 +236,80 @@ void SettingsTerreno::dibujarMedidas(Terreno& terreno) {
 }
 
 void SettingsTerreno::dibujarCapas(Terreno& terreno) {
-    if (!ImGui::CollapsingHeader(Localizacion::etiqueta(Texto::TerrenoCapas).c_str())) return;
-    for (int i = 0; i < Terreno::kCapas; ++i) {
+    const std::string titulo = std::string(Localizacion::tr(Texto::TerrenoCapas)) + " (" +
+                               std::to_string(terreno.cantidadCapas()) + ")###capas";
+    if (!ImGui::CollapsingHeader(titulo.c_str())) return;
+    int quitar = -1;
+    for (int i = 0; i < terreno.cantidadCapas(); ++i) {
         const CapaTerreno& capa = terreno.capa(i);
         ImGui::PushID(i);
-        ImGui::SeparatorText(capa.nombre.c_str());
-        float color[3] = {capa.color[0], capa.color[1], capa.color[2]};
-        if (ImGui::ColorEdit3(Localizacion::etiqueta(Texto::TerrenoCapaColor).c_str(), color))
-            terreno.setCapaColor(i, color[0], color[1], color[2]);
-        std::string textura = capa.rutaTextura;
-        if (campoRuta(Localizacion::etiqueta(Texto::TerrenoCapaTextura).c_str(), textura, esImagen))
-            terreno.setCapaTextura(i, textura);
-        if (!capa.rutaTextura.empty()) {
-            ImGui::SameLine();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Quitar).c_str()))
-                terreno.setCapaTextura(i, "");
+        // Cabecera de la capa: su color y su nombre, desplegable.
+        ImGui::ColorButton("##muestra", ImVec4(capa.color[0], capa.color[1], capa.color[2], 1.0f),
+                           ImGuiColorEditFlags_NoTooltip);
+        ImGui::SameLine();
+        const bool abierta = ImGui::TreeNodeEx("##capa", ImGuiTreeNodeFlags_SpanAvailWidth, "%s",
+                                               capa.nombre.c_str());
+        if (abierta) {
+            char nombre[128];
+            std::snprintf(nombre, sizeof(nombre), "%s", capa.nombre.c_str());
+            if (ImGui::InputText(Localizacion::etiqueta(Texto::TerrenoCapaNombre).c_str(), nombre,
+                                 sizeof(nombre)))
+                terreno.setCapaNombre(i, nombre);
+            float color[3] = {capa.color[0], capa.color[1], capa.color[2]};
+            if (ImGui::ColorEdit3(Localizacion::etiqueta(Texto::TerrenoCapaColor).c_str(), color))
+                terreno.setCapaColor(i, color[0], color[1], color[2]);
+            std::string textura = capa.rutaTextura;
+            if (campoRuta(Localizacion::etiqueta(Texto::TerrenoCapaTextura).c_str(), textura,
+                          esImagen))
+                terreno.setCapaTextura(i, textura);
+            if (!capa.rutaTextura.empty()) {
+                ImGui::SameLine();
+                if (ImGui::Button(Localizacion::etiqueta(Texto::Quitar).c_str()))
+                    terreno.setCapaTextura(i, "");
+            }
+            float tamano = capa.tamanoTextura;
+            if (ImGui::DragFloat(Localizacion::etiqueta(Texto::TerrenoCapaTamano).c_str(), &tamano,
+                                 0.1f, 0.01f, 10000.0f, "%.2f"))
+                terreno.setCapaTamanoTextura(i, tamano);
+            ImGui::BeginDisabled(terreno.cantidadCapas() <= 1);
+            if (ImGui::Button(Localizacion::etiqueta(Texto::TerrenoQuitarCapa).c_str())) quitar = i;
+            ImGui::EndDisabled();
+            ImGui::TreePop();
         }
-        float tamano = capa.tamanoTextura;
-        if (ImGui::DragFloat(Localizacion::etiqueta(Texto::TerrenoCapaTamano).c_str(), &tamano, 0.1f,
-                             0.01f, 10000.0f, "%.2f"))
-            terreno.setCapaTamanoTextura(i, tamano);
         ImGui::PopID();
     }
+
+    const bool lleno = terreno.cantidadCapas() >= Terreno::kCapasMax;
+    ImGui::BeginDisabled(lleno);
+    const bool agregar = ImGui::Button(Localizacion::etiqueta(Texto::TerrenoAgregarCapa).c_str());
+    ImGui::EndDisabled();
+
+    // Agregar o quitar es un comando: Ctrl+Z lo deshace con la pintura que
+    // movio (la pintura solo se guarda si cambian los canales del splatmap).
+    if (!agregar && quitar < 0) return;
+    const int canales = terreno.datos() ? terreno.datos()->canalesSplat : 0;
+    const int despuesCantidad = terreno.cantidadCapas() + (agregar ? 1 : -1);
+    const bool muevePintura =
+        terreno.tieneDatos() && (quitar >= 0 || Terreno::canalesPara(despuesCantidad) != canales);
+    EstadoCapasTerreno antes = terreno.estadoCapas(muevePintura);
+    std::string descripcion;
+    if (agregar) {
+        const int indice = terreno.agregarCapa(terreno.capaNueva());
+        descripcion = "Agregar capa " + terreno.capa(indice).nombre;
+    } else {
+        descripcion = "Quitar capa " + terreno.capa(quitar).nombre;
+        terreno.quitarCapa(quitar);
+        // El pincel apuntaba quizas a la capa quitada o a una que se corrio.
+        if (editor_) {
+            int& capaPincel = editor_->getHerramientaTerreno().opciones().capa;
+            if (capaPincel >= quitar) capaPincel = std::max(capaPincel - 1, 0);
+        }
+    }
+    GestorComandos* comandos = editor_ ? editor_->getGestorComandos() : nullptr;
+    if (comandos && gameObject_)
+        comandos->ejecutar(std::make_unique<CapasTerrenoComando>(
+            editor_->getScene(), gameObject_->getId(), std::move(antes),
+            terreno.estadoCapas(muevePintura), std::move(descripcion)));
 }
 
 std::string SettingsTerreno::rutaDestino(const Terreno& terreno) const {

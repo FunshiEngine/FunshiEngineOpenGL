@@ -62,6 +62,15 @@ typedef GLenum (GLAPIENTRY* FN_CheckFramebufferStatus)(GLenum);
 #define GL_TEXTURE_WRAP_R 0x8072
 #endif
 typedef void (GLAPIENTRY* FN_GenerateMipmap)(GLenum);
+// Arreglos de texturas 2D (GL 3.0): glTexImage3D y glTexSubImage3D no estan
+// en el gl.h de Windows (1.1), asi que tambien se cargan por puntero.
+#ifndef GL_TEXTURE_2D_ARRAY
+#define GL_TEXTURE_2D_ARRAY 0x8C1A
+#endif
+typedef void (GLAPIENTRY* FN_TexImage3D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLsizei, GLint,
+                                         GLenum, GLenum, const void*);
+typedef void (GLAPIENTRY* FN_TexSubImage3D)(GLenum, GLint, GLint, GLint, GLint, GLsizei, GLsizei,
+                                            GLsizei, GLenum, GLenum, const void*);
 
 // Punteros compartidos entre OpenGL3Backend.cpp, OpenGL3BackendTargets.cpp y
 // OpenGL3BackendTexturas.cpp (inline en C++17 evita copias privadas nulas por TU).
@@ -76,6 +85,8 @@ inline FN_RenderbufferStorage pfnRenderbufferStorage = nullptr;
 inline FN_FramebufferRenderbuffer pfnFramebufferRenderbuffer = nullptr;
 inline FN_CheckFramebufferStatus pfnCheckFramebufferStatus = nullptr;
 inline FN_GenerateMipmap pfnGenerateMipmap = nullptr;
+inline FN_TexImage3D pfnTexImage3D = nullptr;
+inline FN_TexSubImage3D pfnTexSubImage3D = nullptr;
 
 namespace {
 

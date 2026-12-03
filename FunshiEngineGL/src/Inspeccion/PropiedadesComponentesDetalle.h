@@ -322,6 +322,9 @@ DefPropiedad propiedadVec4(std::string nombre, std::string etiqueta,
 
 }  // namespace
 
+// Propiedades de la lista de capas del Terreno (PropiedadesTerreno.cpp).
+std::vector<DefPropiedad> propiedadesCapasTerreno();
+
 }  // namespace MotorInspeccion
 
 #endif

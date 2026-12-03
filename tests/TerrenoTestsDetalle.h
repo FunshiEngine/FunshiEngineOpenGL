@@ -45,6 +45,10 @@ inline bool casi(float a, float b, float tol = 1e-3f) { return std::fabs(a - b) 
 // deshacer, y la colision que sigue a los pinceles.
 void pinceles(const std::filesystem::path& dir);
 
+// TerrenoTestsCapas.cpp: lista de capas sin cupo fijo, sus canales, la escena,
+// el deshacer y la propiedad JSON.
+void capas(const std::filesystem::path& dir);
+
 }  // namespace terreno_tests
 
 #endif  // TERRENO_TESTS_DETALLE_H

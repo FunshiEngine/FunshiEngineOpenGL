@@ -50,7 +50,7 @@ struct OpcionesPincelTerreno {
     float fuerza = 0.5f;    // 0..1
     float dureza = 0.5f;    // 0 = borde suave, 1 = disco parejo
     float altura = 0.0f;    // destino de Fijar, en unidades locales
-    int capa = 0;           // capa de Pintar (0..3)
+    int capa = 0;           // capa de Pintar (indice en la lista de capas)
 };
 
 // Rectangulo inclusivo en las coordenadas propias de un mapa: vertices para

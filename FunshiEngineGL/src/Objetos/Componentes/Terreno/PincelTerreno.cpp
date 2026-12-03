@@ -148,8 +148,14 @@ ToquePincelTerreno pincelPintura(fa::DatosTerrenoAsset& d, const OpcionesPincelT
                                  float cx, float cz, float dt) {
     ToquePincelTerreno toque;
     const int resS = d.resolucionSplat;
-    if (resS < 2 || d.splatmap.size() != static_cast<std::size_t>(resS * resS * 4)) return toque;
-    const int capa = std::clamp(o.capa, 0, Terreno::kCapas - 1);
+    const int canales = d.canalesSplat;
+    if (resS < 2 || canales < 4 ||
+        d.splatmap.size() != static_cast<std::size_t>(resS) * static_cast<std::size_t>(resS) *
+                                 static_cast<std::size_t>(canales))
+        return toque;
+    if (o.capa < 0 || o.capa >= canales) return toque;
+    const int capa = o.capa;
+    std::vector<std::uint8_t> nuevo(static_cast<std::size_t>(canales));
     // El texel s esta en u = s / (resS - 1).
     const float px = d.tamanoMundo[0] / static_cast<float>(resS - 1);
     const float pz = d.tamanoMundo[2] / static_cast<float>(resS - 1);
@@ -162,19 +168,19 @@ ToquePincelTerreno pincelPintura(fa::DatosTerrenoAsset& d, const OpcionesPincelT
             const float dx = x * px - cx, dz = z * pz - cz;
             const float k = paso * PincelTerreno::peso(std::sqrt(dx * dx + dz * dz) / o.radio, o.dureza);
             if (k <= 0.0f) continue;
-            std::uint8_t* texel = &d.splatmap[static_cast<std::size_t>(z * resS + x) * 4u];
+            std::uint8_t* texel = &d.splatmap[static_cast<std::size_t>(z * resS + x) *
+                                              static_cast<std::size_t>(canales)];
             // Los pesos de las otras capas bajan en la misma proporcion que
             // sube la elegida: la suma se mantiene en 255.
-            std::uint8_t nuevo[4];
             int otros = 0;
-            for (int c = 0; c < 4; ++c) {
+            for (int c = 0; c < canales; ++c) {
                 if (c == capa) continue;
                 nuevo[c] = static_cast<std::uint8_t>(std::lround(texel[c] * (1.0f - k)));
                 otros += nuevo[c];
             }
             nuevo[capa] = static_cast<std::uint8_t>(std::max(0, 255 - otros));
-            if (std::equal(nuevo, nuevo + 4, texel)) continue;
-            std::copy(nuevo, nuevo + 4, texel);
+            if (std::equal(nuevo.begin(), nuevo.end(), texel)) continue;
+            std::copy(nuevo.begin(), nuevo.end(), texel);
             agregar(toque.splat, x, z);
         }
     }
@@ -378,6 +384,12 @@ ToquePincelTerreno TrazoTerreno::aplicar(Terreno& terreno, const OpcionesPincelT
             if (!copiaAlturas_) alturas_ = d.heightmap, copiaAlturas_ = true;
             break;
         case MapaPincel::Splat:
+            // Las capas cambiaron a mitad del trazo (los canales se movieron):
+            // la copia ya no sirve para deshacer.
+            if (copiaSplat_ && splat_.size() != d.splatmap.size()) {
+                cancelar();
+                return {};
+            }
             if (!copiaSplat_) splat_ = d.splatmap, copiaSplat_ = true;
             break;
         case MapaPincel::Huecos:
@@ -398,8 +410,9 @@ ParcheTerreno TrazoTerreno::terminar(const Terreno& terreno) {
         parche.resolucion = resolucion_;
         if (copiaAlturas_)
             parche.alturas = armarParche(alturas_, d.heightmap, d.resolucion, 1, tocado_.alturas);
-        if (copiaSplat_)
-            parche.splat = armarParche(splat_, d.splatmap, d.resolucionSplat, 4, tocado_.splat);
+        if (copiaSplat_ && splat_.size() == d.splatmap.size())
+            parche.splat = armarParche(splat_, d.splatmap, d.resolucionSplat, d.canalesSplat,
+                                       tocado_.splat);
         if (copiaHuecos_)
             parche.huecos = armarParche(huecos_, d.holemap, d.resolucion - 1, 1, tocado_.huecos);
     }
@@ -412,7 +425,10 @@ bool aplicarParche(Terreno& terreno, const ParcheTerreno& parche, bool antes) {
     if (!d || !terreno.tieneDatos() || terreno.resolucion() != parche.resolucion) return false;
     ToquePincelTerreno toque;
     if (pegarParche(d->heightmap, parche.alturas, antes)) toque.alturas = parche.alturas.rect;
-    if (pegarParche(d->splatmap, parche.splat, antes)) toque.splat = parche.splat.rect;
+    // La pintura solo si el splatmap tiene los canales de cuando se pinto
+    // (agregar o quitar capas los cambia).
+    if (parche.splat.canales == d->canalesSplat && pegarParche(d->splatmap, parche.splat, antes))
+        toque.splat = parche.splat.rect;
     if (pegarParche(d->holemap, parche.huecos, antes)) toque.huecos = parche.huecos.rect;
     marcar(terreno, toque);
     return !toque.vacio();

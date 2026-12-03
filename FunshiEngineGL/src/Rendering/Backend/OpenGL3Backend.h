@@ -65,6 +65,12 @@ public:
     void destroyTexture2D(Handle texture) override;
     void bindTexture2D(Handle texture, int unit) override;
     void updateTexture2D(Handle texture, const Image2D& image) override;
+    Handle createTexture2DArray(const DescArregloTexturas2D& desc) override;
+    void destroyTexture2DArray(Handle texture) override;
+    void bindTexture2DArray(Handle texture, int unit) override;
+    void updateTexture2DArray(Handle texture, int capa, int x, int y,
+                              const Image2D& image) override;
+    void generateMipmaps2DArray(Handle texture) override;
     void updateTexture2DRegion(Handle texture, int x, int y,
                                const Image2D& image) override;
 
@@ -171,6 +177,15 @@ private:
         TextureFormat formato = TextureFormat::RGBA8;
     };
     std::unordered_map<Handle, InfoTextura2D> tamanosTextura2D_;
+    // Lo mismo para los arreglos de texturas (OpenGL3BackendArreglos.cpp).
+    struct InfoArreglo2D {
+        int ancho = 0;
+        int alto = 0;
+        int capas = 0;
+        TextureFormat formato = TextureFormat::RGBA8;
+        bool mipmaps = false;
+    };
+    std::unordered_map<Handle, InfoArreglo2D> arreglos2D_;
     bool fboCargadas_ = false;
     // Modo de mezcla vigente: lo recuerda el backend para que al volver a
     // habilitar la mezcla siga siendo el que eligio el consumidor.

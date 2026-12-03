@@ -107,16 +107,24 @@ void SettingsTerreno::dibujarPinceles(Terreno& terreno) {
         ImGui::TextWrapped("%s", Localizacion::tr(Texto::TerrenoPincelAyudaHueco));
     if (o.modo == ModoPincelTerreno::Pintar) {
         ImGui::TextUnformatted(Localizacion::tr(Texto::TerrenoPincelCapa));
-        for (int i = 0; i < Terreno::kCapas; ++i) {
-            const CapaTerreno& capa = terreno.capa(i);
-            ImGui::PushID(i);
-            ImGui::ColorButton("##color", ImVec4(capa.color[0], capa.color[1], capa.color[2], 1.0f),
-                               ImGuiColorEditFlags_NoTooltip);
-            ImGui::SameLine();
-            if (ImGui::RadioButton(capa.nombre.c_str(), o.capa == i)) o.capa = i;
-            ImGui::PopID();
-            if (i + 1 < Terreno::kCapas) ImGui::SameLine();
+        o.capa = std::clamp(o.capa, 0, terreno.cantidadCapas() - 1);
+        // Lista de las capas con su color; con muchas, se desplaza.
+        const float alturaFila = ImGui::GetFrameHeightWithSpacing();
+        const float alto = alturaFila * static_cast<float>(std::min(terreno.cantidadCapas(), 8)) +
+                           ImGui::GetStyle().FramePadding.y * 2.0f;
+        if (ImGui::BeginChild("##capasPincel", ImVec2(0.0f, alto), ImGuiChildFlags_Borders)) {
+            for (int i = 0; i < terreno.cantidadCapas(); ++i) {
+                const CapaTerreno& capa = terreno.capa(i);
+                ImGui::PushID(i);
+                ImGui::ColorButton("##color",
+                                   ImVec4(capa.color[0], capa.color[1], capa.color[2], 1.0f),
+                                   ImGuiColorEditFlags_NoTooltip);
+                ImGui::SameLine();
+                if (ImGui::Selectable(capa.nombre.c_str(), o.capa == i)) o.capa = i;
+                ImGui::PopID();
+            }
         }
+        ImGui::EndChild();
     }
     ImGui::TextDisabled("%s", Localizacion::tr(Texto::TerrenoPincelAyuda));
 }
