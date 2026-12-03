@@ -585,28 +585,35 @@ sombrea solo lo que ilumina ella.
 ### Terreno (alturas, capas, huecos y pinceles)
 
 El componente `Terreno` dibuja un suelo grande a partir de un mapa de alturas,
-al estilo de Unity. Los datos pesados (alturas de 16 bits, pintura de cuatro
+al estilo de Unity. Los datos pesados (alturas de 16 bits, pintura de las
 capas y huecos) se guardan en un archivo `.ftern` del proyecto; la escena
 guarda la ruta, las medidas y las capas.
 
 - **Crear:** agregá **Terreno** a un objeto 3D. En **Generar** elegí el tipo
   (montañas, colinas, isla, desierto, meseta, volcán o llanura), la resolución
   (2^n + 1 vértices por lado, de 33 a 4097), el tamaño y la semilla, y tocá
-  **Generar terreno**; **Crear plano** arma uno llano. El archivo queda en
+  **Generar terreno**; **Crear plano** arma uno llano a la altura de **Nivel
+  del plano** (por defecto la mitad del alto, así se puede hundir el suelo
+  con **Bajar** además de levantarlo). El archivo queda en
   `Terrenos/<objeto>.ftern` dentro de los assets del proyecto. También se puede
   soltar un `.ftern` existente en el campo **Archivo .ftern**.
 - **Medidas:** ancho, alto y largo en unidades locales. El `Transform` ubica,
   rota y escala el terreno como a cualquier objeto.
-- **Capas:** cuatro capas de pintura (pasto, roca, arena y nieve por defecto).
-  Cada una tiene un color y, si querés, una textura que se repite cada
-  **Tamaño de la textura** unidades; el color la tiñe. En las pendientes la
-  textura se proyecta también desde los costados para que no se estire.
+- **Capas:** una lista de capas de pintura que arranca con cuatro (pasto,
+  roca, arena y nieve). **Agregar capa** suma otra al final (hasta 256) y
+  **Quitar capa**, dentro de cada una, la borra: su pintura pasa a las demás
+  capas. Agregar y quitar se deshacen con Ctrl+Z. Cada capa tiene un
+  **Nombre**, un color y, si querés, una textura que se repite cada **Tamaño de
+  la textura** unidades; el color la tiñe. En las pendientes la textura se
+  proyecta también desde los costados para que no se estire. Cada capa ocupa
+  un byte por texel en el `.ftern`, de a grupos de 4.
 - **Pinceles:** con el panel desplegado, elegí un pincel y pintá sobre el
   terreno con el clic izquierdo. **Subir** y **Bajar** levantan o hunden el
   suelo; **Fijar altura** lo lleva a la **Altura** elegida (Ctrl + clic toma la
   altura del punto); **Suavizar** promedia cada punto con sus vecinos;
-  **Pintar** aumenta el peso de la **Capa** elegida; **Hueco** perfora el
-  terreno (no se dibuja ni choca) y **Tapar** cierra los huecos. **Radio**,
+  **Pintar** aumenta el peso de la **Capa** elegida; **Hueco** recorta el
+  terreno (no se dibuja ni choca; sirve para la entrada de una cueva hecha con
+  un modelo, porque un terreno de alturas no puede tener techo) y **Tapar** cierra los huecos. **Radio**,
   **Fuerza** y **Dureza** (la parte del radio con efecto pleno) se ajustan en
   el panel. Shift invierte el pincel, `[` y `]` achican y agrandan el radio y
   Esc lo suelta. Cada trazo se deshace entero con Ctrl+Z.
@@ -620,7 +627,6 @@ guarda la ruta, las medidas y las capas.
 
 Límites de esta versión:
 
-- Cuatro capas por terreno.
 - El terreno recibe sombras, pero todavía no proyecta las suyas.
 
 ## 5. Undo / redo de operaciones del editor
@@ -2127,7 +2133,7 @@ Las variables disponibles por tipo de componente:
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
-| `Terreno` | `dataPath`, `size`, `detailDistance`, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `layerCount`, `layers` (la lista en JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) y, para las cuatro primeras capas, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Notas:
 

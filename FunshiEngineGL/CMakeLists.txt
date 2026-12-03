@@ -1115,6 +1115,7 @@ endif()
 add_executable(terreno-tests
     ${FUNSHI_TESTS_CI_DIR}/TerrenoTests.cpp
     ${FUNSHI_TESTS_CI_DIR}/TerrenoTestsPinceles.cpp
+    ${FUNSHI_TESTS_CI_DIR}/TerrenoTestsCapas.cpp
 )
 target_include_directories(terreno-tests PRIVATE
     ${SRC_DIR}

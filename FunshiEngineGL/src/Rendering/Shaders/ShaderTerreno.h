@@ -95,20 +95,20 @@ uniform sampler2D uAlturas;
 uniform float uResolucion;
 uniform vec3 uTamano;
 
-uniform sampler2D uSplat;
+// Pesos de las capas: la entrada g del arreglo lleva en R, G, B y A los de
+// las capas 4g..4g+3.
+uniform sampler2DArray uSplat;
 uniform float uResolucionSplat;
+uniform int uNumCapas;
 uniform sampler2D uHuecos;
 uniform int uUsarHuecos;
 
-// Capas: R, G, B y A del splatmap. Sin textura pinta su color; con textura,
-// el color la tine. uCapaTamano son las unidades que cubre una repeticion.
-uniform sampler2D uCapa0;
-uniform sampler2D uCapa1;
-uniform sampler2D uCapa2;
-uniform sampler2D uCapa3;
-uniform int uCapaTextura[4];
-uniform vec3 uCapaColor[4];
-uniform float uCapaTamano[4];
+// Tabla de las capas, una columna por capa. Fila 0: color y, en A, la entrada
+// de uTexturasCapas (255 = sin textura: pinta el color; con textura, el
+// color la tine). Fila 1: unidades que cubre una repeticion de la textura,
+// en centesimas (R + G * 256).
+uniform sampler2D uDatosCapas;
+uniform sampler2DArray uTexturasCapas;
 
 // Pincel del editor: anillo sobre el terreno (radio 0 = sin pincel).
 uniform vec3 uPincelCentro;     // espacio local
@@ -131,19 +131,32 @@ vec3 normalLocal(vec2 celda) {
     return normalize(vec3(-hx / (2.0 * paso.x), 1.0, -hz / (2.0 * paso.y)));
 }
 
-// Color de una capa. En lo plano se proyecta desde arriba (XZ); en las
-// pendientes se mezcla la proyeccion desde los costados (triplanar) para que
-// la textura no se estire en los acantilados.
-vec3 colorCapa(sampler2D tex, int conTextura, vec3 color, float tamano, vec3 p, vec3 n) {
-    if (conTextura == 0) return color;
-    float escala = 1.0 / max(tamano, 0.01);
-    vec3 arriba = texture(tex, p.xz * escala).rgb;
-    if (n.y > 0.8) return arriba * color;
-    vec3 w = pow(abs(n), vec3(4.0));
-    w /= max(w.x + w.y + w.z, 1e-5);
-    vec3 costadoX = texture(tex, p.zy * escala).rgb;
-    vec3 costadoZ = texture(tex, p.xy * escala).rgb;
-    return (costadoX * w.x + arriba * w.y + costadoZ * w.z) * color;
+// Coordenadas de las tres proyecciones del pixel y sus derivadas. Se toman
+// fuera del bucle de las capas: dentro, el muestreo depende del peso de cada
+// capa en el pixel y las derivadas implicitas no estarian definidas.
+struct Proyeccion {
+    vec3 p;
+    vec3 w;           // peso de cada proyeccion (triplanar)
+    bool soloArriba;  // casi plano: basta la proyeccion desde arriba
+    vec2 dxXZ, dyXZ, dxZY, dyZY, dxXY, dyXY;
+};
+
+// Color de la capa i. En lo plano la textura se proyecta desde arriba (XZ);
+// en las pendientes se mezcla la proyeccion desde los costados para que no se
+// estire en los acantilados.
+vec3 colorCapa(int i, Proyeccion pr) {
+    vec4 d0 = texelFetch(uDatosCapas, ivec2(i, 0), 0);
+    int entrada = int(d0.a * 255.0 + 0.5);
+    if (entrada == 255) return d0.rgb;
+    vec4 d1 = texelFetch(uDatosCapas, ivec2(i, 1), 0);
+    float tamano = (d1.r * 255.0 + d1.g * 255.0 * 256.0) / 100.0;
+    float e = 1.0 / max(tamano, 0.01);
+    float capa = float(entrada);
+    vec3 arriba = textureGrad(uTexturasCapas, vec3(pr.p.xz * e, capa), pr.dxXZ * e, pr.dyXZ * e).rgb;
+    if (pr.soloArriba) return arriba * d0.rgb;
+    vec3 costadoX = textureGrad(uTexturasCapas, vec3(pr.p.zy * e, capa), pr.dxZY * e, pr.dyZY * e).rgb;
+    vec3 costadoZ = textureGrad(uTexturasCapas, vec3(pr.p.xy * e, capa), pr.dxXY * e, pr.dyXY * e).rgb;
+    return (costadoX * pr.w.x + arriba * pr.w.y + costadoZ * pr.w.z) * d0.rgb;
 }
 
 void main() {
@@ -160,14 +173,38 @@ void main() {
     // El texel s del splatmap corresponde a u = s / (resolucionSplat - 1).
     vec2 u = clamp(vCelda / celdas, 0.0, 1.0);
     vec2 uvSplat = (u * (uResolucionSplat - 1.0) + 0.5) / uResolucionSplat;
-    vec4 pesos = texture(uSplat, uvSplat);
-    pesos /= max(pesos.r + pesos.g + pesos.b + pesos.a, 1e-4);
 
+    Proyeccion pr;
+    pr.p = vPosLocal;
+    pr.soloArriba = nLocal.y > 0.8;
+    pr.w = pow(abs(nLocal), vec3(4.0));
+    pr.w /= max(pr.w.x + pr.w.y + pr.w.z, 1e-5);
+    pr.dxXZ = dFdx(vPosLocal.xz);
+    pr.dyXZ = dFdy(vPosLocal.xz);
+    pr.dxZY = dFdx(vPosLocal.zy);
+    pr.dyZY = dFdy(vPosLocal.zy);
+    pr.dxXY = dFdx(vPosLocal.xy);
+    pr.dyXY = dFdy(vPosLocal.xy);
+
+    // Suma de las capas con peso en el pixel. Los pesos se normalizan sobre
+    // las capas que existen: si solo tiene peso un canal sin capa, se ve la
+    // primera.
     vec3 base = vec3(0.0);
-    base += pesos.r * colorCapa(uCapa0, uCapaTextura[0], uCapaColor[0], uCapaTamano[0], vPosLocal, nLocal);
-    base += pesos.g * colorCapa(uCapa1, uCapaTextura[1], uCapaColor[1], uCapaTamano[1], vPosLocal, nLocal);
-    base += pesos.b * colorCapa(uCapa2, uCapaTextura[2], uCapaColor[2], uCapaTamano[2], vPosLocal, nLocal);
-    base += pesos.a * colorCapa(uCapa3, uCapaTextura[3], uCapaColor[3], uCapaTamano[3], vPosLocal, nLocal);
+    float total = 0.0;
+    int grupos = (uNumCapas + 3) / 4;
+    for (int g = 0; g < grupos; ++g) {
+        vec4 pesos = textureLod(uSplat, vec3(uvSplat, float(g)), 0.0);
+        for (int k = 0; k < 4; ++k) {
+            int i = g * 4 + k;
+            float peso = pesos[k];
+            if (i >= uNumCapas || peso < 0.002) continue;
+            base += peso * colorCapa(i, pr);
+            total += peso;
+        }
+    }
+    if (total > 1e-4) base /= total;
+    else if (uNumCapas > 0) base = colorCapa(0, pr);
+    else base = vec3(0.5);
 
     vec3 color = uGlobalAmbient * base;
     for (int i = 0; i < MAX_LIGHTS; ++i) {
@@ -177,8 +214,11 @@ void main() {
 
     if (uPincelRadio > 0.0) {
         float d = distance(vPosLocal.xz, uPincelCentro.xz);
-        float borde = abs(d - uPincelRadio);
-        float anillo = 1.0 - smoothstep(0.0, uPincelRadio * 0.04 + 0.05, borde);
+        // Linea de ~2 pixeles en pantalla, con un pixel de antialias: nitida a
+        // cualquier distancia y con cualquier radio.
+        float px = max(fwidth(d), 1e-5);
+        float borde = abs(d - uPincelRadio) / px;
+        float anillo = 1.0 - smoothstep(1.0, 2.0, borde);
         float interior = d < uPincelRadio ? 0.12 : 0.0;
         color = mix(color, uPincelColor, max(anillo, interior));
     }
