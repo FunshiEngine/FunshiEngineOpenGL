@@ -20,6 +20,9 @@
 
 #include <algorithm>
 #include <iostream>
+#include <limits>
+
+#include <glm/gtc/type_ptr.hpp>
 
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../../Iluminacion/LightSystem.h"
@@ -29,6 +32,9 @@
 #include "../../Objetos/Componentes/Sombras/Sombras.h"
 #include "../../Objetos/GameObject.h"
 #include "../../Assets/Mallas/Mesh.h"
+#include "../../Assets/Mallas/AssetManager.h"
+#include "../../Iluminacion/MatrizLuz.h"
+#include "../Mallas/DibujoModelo.h"
 #include "../Mallas/MeshRenderer.h"
 
 namespace Rendering {
@@ -40,6 +46,26 @@ TipoLuzProyector tipoDe(int tipoLuz) {
     if (tipoLuz == 0) return TipoLuzProyector::Direccional;
     if (tipoLuz == 2) return TipoLuzProyector::Spot;
     return TipoLuzProyector::Puntual;
+}
+
+// true si la caja queda entera del lado de afuera de algun plano del volumen
+// de la matriz (en coordenadas de recorte, que valen igual para la
+// ortografica y la perspectiva).
+bool fueraDelVolumen(const glm::mat4& matriz, const glm::vec3& minimo, const glm::vec3& maximo) {
+    glm::vec4 esquinas[8];
+    for (int i = 0; i < 8; ++i)
+        esquinas[i] = matriz * glm::vec4((i & 1) ? maximo.x : minimo.x,
+                                         (i & 2) ? maximo.y : minimo.y,
+                                         (i & 4) ? maximo.z : minimo.z, 1.f);
+    for (int eje = 0; eje < 3; ++eje) {
+        bool todasMenos = true, todasMas = true;
+        for (const glm::vec4& c : esquinas) {
+            todasMenos = todasMenos && c[eje] < -c.w;
+            todasMas = todasMas && c[eje] > c.w;
+        }
+        if (todasMenos || todasMas) return true;
+    }
+    return false;
 }
 
 }  // namespace
@@ -75,25 +101,95 @@ void PasadaSombras::recogerCandidatos(const Entrada& entrada) {
     }
 }
 
+bool PasadaSombras::recogerGeometria(const Entrada& entrada) {
+    geometria_.clear();
+    bool hay = false;
+    if (!entrada.objetos || entrada.objetos->isEmpty()) return false;
+    Position<GameObject*>* pos = entrada.objetos->first();
+    while (pos && pos->getElement()) {
+        GameObject* objeto = pos->getElement();
+        pos = (pos != entrada.objetos->last()) ? entrada.objetos->next(pos) : nullptr;
+        Model* modelo = objeto->estaActivoEnJerarquia() ? objeto->getComponent<Model>() : nullptr;
+        if (!modelo) continue;
+
+        // La misma malla y la misma matriz que el dibujo normal: un objeto
+        // que se ve tambien proyecta.
+        Geometria g;
+        float matriz[16];
+        if (entrada.assets) {
+            const DibujoModelo dibujo = resolverDibujoModelo(objeto, *entrada.assets);
+            if (!dibujo.valido) continue;
+            g.malla = dibujo.malla;
+            std::copy(dibujo.modelo, dibujo.modelo + 16, matriz);
+        } else {
+            Transform* transform = objeto->getGlobalTransform();
+            g.malla = modelo->getMesh();
+            if (!transform || !g.malla) continue;
+            buildMatrixFromTransform(transform, matriz);
+        }
+        if (!g.malla || g.malla->isEmpty()) continue;
+        g.modelo = glm::make_mat4(matriz);
+        if (const auto* anim = objeto->getComponent<AnimadorEsqueletico>();
+            anim && anim->tienePoseValida()) {
+            g.huesos = anim->matricesHuesos().data();
+            g.cantidadHuesos = static_cast<int>(anim->matricesHuesos().size());
+        }
+
+        const auto clave = std::make_pair(g.malla, g.malla->vertices.size());
+        auto it = limitesMalla_.find(clave);
+        if (it == limitesMalla_.end()) {
+            ::vec3 mn, mx;
+            if (!g.malla->computeBounds(mn, mx)) continue;
+            it = limitesMalla_.emplace(clave, std::make_pair(glm::vec3(mn.x, mn.y, mn.z),
+                                                             glm::vec3(mx.x, mx.y, mx.z)))
+                     .first;
+        }
+        const glm::vec3 lmin = it->second.first, lmax = it->second.second;
+        g.minimo = glm::vec3(std::numeric_limits<float>::max());
+        g.maximo = glm::vec3(-std::numeric_limits<float>::max());
+        for (int i = 0; i < 8; ++i) {
+            const glm::vec3 p(g.modelo * glm::vec4((i & 1) ? lmax.x : lmin.x,
+                                                   (i & 2) ? lmax.y : lmin.y,
+                                                   (i & 4) ? lmax.z : lmin.z, 1.f));
+            g.minimo = glm::min(g.minimo, p);
+            g.maximo = glm::max(g.maximo, p);
+        }
+        escenaMin_ = hay ? glm::min(escenaMin_, g.minimo) : g.minimo;
+        escenaMax_ = hay ? glm::max(escenaMax_, g.maximo) : g.maximo;
+        hay = true;
+        geometria_.push_back(g);
+    }
+    if (limitesMalla_.size() > 4096) limitesMalla_.clear();
+    return hay;
+}
+
 void PasadaSombras::ejecutar(const Entrada& entrada, MeshRenderer& meshRenderer) {
     // Aunque no haya candidatos se sigue: los mapas anteriores se liberan y el
     // shader deja de consultar sombras de un frame que ya no existe.
     recogerCandidatos(entrada);
+    mallasDibujadas_ = 0;
+    const bool hayEscena = !candidatos_.empty() && recogerGeometria(entrada);
 
-    // La direccional se encuadra delante de la camara (lo que el jugador ve):
-    // el centro queda a medio radio por delante de ella.
+    // La direccional se encuadra donde mira la camara: el punto del plano a
+    // media altura de la escena que tiene delante.
     float radioDireccional = 0.f;
     for (const CandidatoProyector& c : candidatos_)
         if (c.tipo == TipoLuzProyector::Direccional)
             radioDireccional = std::max(radioDireccional, c.radio);
     glm::vec3 centro(0.f);
-    if (entrada.hayCamara)
-        centro = entrada.posicionCamara + entrada.frenteCamara * (radioDireccional * 0.5f);
+    if (entrada.hayCamara) {
+        const float alturaPlano =
+            hayEscena ? 0.5f * (escenaMin_.y + escenaMax_.y) : entrada.posicionCamara.y;
+        centro = centroSombraDireccional(entrada.posicionCamara, entrada.frenteCamara,
+                                         alturaPlano, std::max(radioDireccional, 0.5f));
+    }
 
     elegidos_.assign(static_cast<std::size_t>(kMaxProyectoresSombra), ProyectorSombra());
     const ResultadoSeleccion seleccion = seleccionarProyectores(
-        candidatos_.data(), static_cast<int>(candidatos_.size()),
-        kMaxProyectoresSombra, centro, elegidos_.data());
+        candidatos_.data(), static_cast<int>(candidatos_.size()), kMaxProyectoresSombra,
+        centro, elegidos_.data(), hayEscena ? &escenaMin_ : nullptr,
+        hayEscena ? &escenaMax_ : nullptr);
+
     if (seleccion.porLimite > 0) {
         std::cerr << "[Sombras] " << seleccion.porLimite
                   << " luz(es) con sombra quedaron fuera por el limite de mapas ("
@@ -125,7 +221,7 @@ void PasadaSombras::ejecutar(const Entrada& entrada, MeshRenderer& meshRenderer)
             backend_.setDepthFunc(Backend::kDepthFuncLess);
             // El destino no tiene color: limpiar solo deja la profundidad en 1.
             backend_.clearScreen(nullptr);
-            dibujarGeometria(entrada, meshRenderer,
+            dibujarGeometria(meshRenderer,
                              proyector.esCubemap ? proyector.matricesCara[cara]
                                                  : proyector.matrizLuz,
                              proyector);
@@ -143,39 +239,21 @@ void PasadaSombras::ejecutar(const Entrada& entrada, MeshRenderer& meshRenderer)
     meshRenderer.setSombras(conMapa_.data(), static_cast<int>(conMapa_.size()));
 }
 
-void PasadaSombras::dibujarGeometria(const Entrada& entrada,
-                                     MeshRenderer& meshRenderer,
-                                     const glm::mat4& matriz,
+void PasadaSombras::dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4& matriz,
                                      const ProyectorSombra& proyector) {
-    if (!entrada.objetos || entrada.objetos->isEmpty()) return;
-
     MeshRenderer::ParametrosProfundidad pase;
     pase.matrizLuz = matriz;
     pase.esCubo = proyector.esCubemap;
     pase.posicionLuz = proyector.posicionLuz;
     pase.alcance = proyector.distancia;
-
-    Position<GameObject*>* pos = entrada.objetos->first();
-    while (pos && pos->getElement()) {
-        GameObject* objeto = pos->getElement();
-        Model* modelo = objeto->estaActivoEnJerarquia()
-                            ? objeto->getComponent<Model>()
-                            : nullptr;
-        Transform* transform = modelo ? objeto->getGlobalTransform() : nullptr;
-        const Mesh* malla = modelo ? modelo->getMesh() : nullptr;
-        if (malla && !malla->isEmpty() && transform) {
-            float matrizModelo[16];
-            buildMatrixFromTransform(transform, matrizModelo);
-            MeshRenderer::ParametrosProfundidad paseObjeto = pase;
-            if (const auto* anim = objeto->getComponent<AnimadorEsqueletico>();
-                anim && anim->tienePoseValida()) {
-                paseObjeto.huesos = anim->matricesHuesos().data();
-                paseObjeto.cantidadHuesos =
-                    static_cast<int>(anim->matricesHuesos().size());
-            }
-            meshRenderer.intentarRenderSombra(malla, matrizModelo, paseObjeto);
-        }
-        pos = (pos != entrada.objetos->last()) ? entrada.objetos->next(pos) : nullptr;
+    for (const Geometria& g : geometria_) {
+        // Lo que queda fuera del volumen de la luz no puede tapar nada.
+        if (!g.huesos && fueraDelVolumen(matriz, g.minimo, g.maximo)) continue;
+        MeshRenderer::ParametrosProfundidad paseObjeto = pase;
+        paseObjeto.huesos = g.huesos;
+        paseObjeto.cantidadHuesos = g.cantidadHuesos;
+        if (meshRenderer.intentarRenderSombra(g.malla, glm::value_ptr(g.modelo), paseObjeto))
+            ++mallasDibujadas_;
     }
 }
 

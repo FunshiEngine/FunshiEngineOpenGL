@@ -125,6 +125,46 @@ glm::mat4 matrizDireccionalEstable(const glm::vec3& centro,
     return matrizLuz(focoDireccional(centroAjustado, dir, radio, alcance));
 }
 
+glm::mat4 matrizDireccionalEnvolvente(const glm::vec3& centro,
+                                      const glm::vec3& direccion, float radio,
+                                      int resolucion, float profMin, float profMax) {
+    const glm::vec3 dir = direccionUnitaria(direccion);
+    if (radio < 0.001f) radio = 0.001f;
+    if (!(profMax > profMin)) {
+        profMin = -radio;
+        profMax = radio;
+    }
+    glm::vec3 centroAjustado = centro;
+    if (resolucion > 0) {
+        const glm::mat4 vistaOrigen = vistaLuz(glm::vec3(0.f), dir);
+        glm::vec3 centroLuz = glm::vec3(vistaOrigen * glm::vec4(centro, 1.f));
+        const float texel = (2.f * radio) / static_cast<float>(resolucion);
+        centroLuz.x = std::floor(centroLuz.x / texel) * texel;
+        centroLuz.y = std::floor(centroLuz.y / texel) * texel;
+        centroAjustado = glm::vec3(glm::inverse(vistaOrigen) * glm::vec4(centroLuz, 1.f));
+    }
+    // Un margen para que lo que esta justo en el borde no se recorte.
+    const float margen = 0.5f + 0.01f * (profMax - profMin);
+    FocoLuz foco;
+    foco.posicion = centroAjustado + dir * (profMin - margen);
+    foco.direccion = dir;
+    foco.radio = radio;
+    foco.cerca = 0.f;
+    foco.lejos = (profMax - profMin) + 2.f * margen;
+    return matrizLuz(foco);
+}
+
+glm::vec3 centroSombraDireccional(const glm::vec3& posicionCamara,
+                                  const glm::vec3& frenteCamara, float alturaPlano,
+                                  float radio) {
+    const glm::vec3 frente = direccionUnitaria(frenteCamara);
+    if (frente.y < -0.02f) {
+        const float t = (posicionCamara.y - alturaPlano) / -frente.y;
+        if (t > 0.f && t <= 20.f * radio) return posicionCamara + frente * t;
+    }
+    return posicionCamara + frente * (radio * 0.5f);
+}
+
 float planoCercanoLuz(float alcance) {
     const float cerca = alcance * 0.002f;
     return cerca < 0.05f ? 0.05f : cerca;

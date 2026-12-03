@@ -165,6 +165,35 @@ void testTangenteDelCampo() {
     CHECK(p[2].tanCampo == 0.f, "la direccional usa el texel fijo");
 }
 
+// Camara alta mirando al suelo: el centro cae en el suelo que mira y la
+// matriz que encierra la escena deja el suelo y lo que proyecta dentro del
+// mapa (antes quedaban fuera con la camara a mas de 'distancia' del suelo).
+void testDireccionalConCamaraAlta() {
+    const glm::vec3 camara(0.f, 90.f, -20.f);
+    const glm::vec3 frente = glm::normalize(glm::vec3(0.f, -90.f, 20.f));
+    const glm::vec3 centro = centroSombraDireccional(camara, frente, 0.f, 20.f);
+    CHECK(cercaDe(centro, glm::vec3(0.f, 0.f, 0.f), 0.01f),
+          "el centro es el punto del suelo que mira la camara");
+    const glm::vec3 lejos = centroSombraDireccional(camara, glm::vec3(0.f, 0.f, 1.f), 0.f, 20.f);
+    CHECK(cercaDe(lejos, camara + glm::vec3(0.f, 0.f, 10.f)),
+          "mirando al horizonte el centro queda a medio radio delante");
+
+    const glm::vec3 dir = glm::normalize(glm::vec3(1.f, -1.f, 0.f));
+    const glm::mat4 m = matrizDireccionalEnvolvente(centro, dir, 20.f, 1024, -60.f, 5.f);
+    auto dentro = [&](const glm::vec3& p) {
+        const glm::vec4 c = m * glm::vec4(p, 1.f);
+        return std::fabs(c.x) <= c.w && std::fabs(c.y) <= c.w && std::fabs(c.z) <= c.w;
+    };
+    CHECK(dentro(glm::vec3(0.f)) && dentro(glm::vec3(3.f, 0.f, -2.f)),
+          "el suelo que mira la camara entra en el mapa");
+    CHECK(dentro(glm::vec3(-20.f, 22.f, 0.f)),
+          "lo que esta lejos hacia la luz tambien entra (proyecta)");
+    const glm::mat4 corrido =
+        matrizDireccionalEnvolvente(centro + glm::vec3(0.f, 0.f, 0.01f), dir, 20.f, 1024, -60.f, 5.f);
+    CHECK(glm::length(m[3] - corrido[3]) < 1e-4f,
+          "mover el centro menos de un texel no mueve el mapa");
+}
+
 int main() {
     testVistaMiraEnLaDireccion();
     testVistaVerticalNoEsNaN();
@@ -189,6 +218,7 @@ int main() {
     testDireccionalEstable();
     testFormatoViejo();
     testTangenteDelCampo();
+    testDireccionalConCamaraAlta();
 
     std::cout << "SombrasTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

@@ -237,6 +237,8 @@ float factorSombra(int indiceLuz, vec3 fragPos, vec3 N, vec3 L) {
             float radio = 3.0 * uShadowTexel[s];
             float cobertura = coberturaCubo(s, desdeLuz / max(distancia, 1e-5),
                                             ref, radio);
+            // Cerca del alcance la sombra se desvanece en vez de cortarse.
+            cobertura = mix(cobertura, 1.0, smoothstep(0.9, 1.0, ref));
             return mix(1.0, cobertura, uShadowStrength[s]);
         }
 
@@ -250,6 +252,12 @@ float factorSombra(int indiceLuz, vec3 fragPos, vec3 N, vec3 L) {
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
         if (z > 1.0) return 1.0;
         float cobertura = coberturaMapa(s, uv, z, uShadowTexel[s]);
+        // La sombra se desvanece en el borde de la caja de la direccional y
+        // cerca del alcance del spot, en vez de cortarse de golpe.
+        float desvanecer = (uShadowTanCampo[s] > 0.0)
+            ? smoothstep(0.9, 1.0, length(punto - uShadowPosLuz[s]) / uShadowDistancia[s])
+            : smoothstep(0.9, 1.0, max(abs(ndc.x), abs(ndc.y)));
+        cobertura = mix(cobertura, 1.0, desvanecer);
         return mix(1.0, cobertura, uShadowStrength[s]);
     }
     return 1.0;

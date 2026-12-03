@@ -20,6 +20,7 @@
 
 #include "../../Iluminacion/MatrizLuz.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace Rendering {
@@ -37,12 +38,31 @@ float texelPerspectiva(float campoGrados, float alcance, int resolucion) {
     return (2.f * mitad * alcance * 0.5f) / static_cast<float>(resolucion);
 }
 
+// Profundidades (a lo largo de la direccion de la luz, desde el centro) de
+// las esquinas de la caja, incluido el propio centro.
+void profundidadesCaja(const glm::vec3& centro, const glm::vec3& direccion,
+                       const glm::vec3& minimo, const glm::vec3& maximo, float& profMin,
+                       float& profMax) {
+    const float largo = glm::length(direccion);
+    const glm::vec3 dir = largo > 1e-6f ? direccion / largo : glm::vec3(0.f, -1.f, 0.f);
+    profMin = profMax = 0.f;
+    for (int i = 0; i < 8; ++i) {
+        const glm::vec3 esquina((i & 1) ? maximo.x : minimo.x, (i & 2) ? maximo.y : minimo.y,
+                                (i & 4) ? maximo.z : minimo.z);
+        const float d = glm::dot(esquina - centro, dir);
+        profMin = std::min(profMin, d);
+        profMax = std::max(profMax, d);
+    }
+}
+
 }  // namespace
 
 ResultadoSeleccion seleccionarProyectores(const CandidatoProyector* candidatos,
                                            int cantidad, int limite,
                                            const glm::vec3& centroEscena,
-                                           ProyectorSombra* salida) {
+                                           ProyectorSombra* salida,
+                                           const glm::vec3* limiteMin,
+                                           const glm::vec3* limiteMax) {
     ResultadoSeleccion resultado;
     if (!candidatos || !salida || cantidad <= 0) return resultado;
 
@@ -78,9 +98,18 @@ ResultadoSeleccion seleccionarProyectores(const CandidatoProyector* candidatos,
         case TipoLuzProyector::Direccional:
             // La luz direccional no esta en ningun sitio: su frustum se
             // encuadra alrededor del centro y se alinea a la grilla de texeles.
-            proyector.matrizLuz = matrizDireccionalEstable(
-                centroEscena, candidato.direccion, candidato.radio,
-                candidato.distancia, proyector.resolucion);
+            if (limiteMin && limiteMax) {
+                float profMin = 0.f, profMax = 0.f;
+                profundidadesCaja(centroEscena, candidato.direccion, *limiteMin,
+                                  *limiteMax, profMin, profMax);
+                proyector.matrizLuz = matrizDireccionalEnvolvente(
+                    centroEscena, candidato.direccion, candidato.radio,
+                    proyector.resolucion, profMin, profMax);
+            } else {
+                proyector.matrizLuz = matrizDireccionalEstable(
+                    centroEscena, candidato.direccion, candidato.radio,
+                    candidato.distancia, proyector.resolucion);
+            }
             proyector.tamanoTexelMundo =
                 (2.f * candidato.radio) / static_cast<float>(proyector.resolucion);
             break;

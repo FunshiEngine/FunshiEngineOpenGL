@@ -101,11 +101,15 @@ struct ResultadoSeleccion {
 
 // Elige los proyectores de sombra entre los candidatos (en orden, hasta el
 // limite) y calcula sus matrices. 'centroEscena' es el punto alrededor del que
-// se encuadra la luz direccional (lo que la camara mira).
+// se encuadra la luz direccional (lo que la camara mira). Con la caja de la
+// escena (limiteMin/limiteMax, en el mundo), la profundidad de la direccional
+// la abarca entera; sin ella va de -distancia a +distancia desde el centro.
 ResultadoSeleccion seleccionarProyectores(const CandidatoProyector* candidatos,
                                            int cantidad, int limite,
                                            const glm::vec3& centroEscena,
-                                           ProyectorSombra* salida);
+                                           ProyectorSombra* salida,
+                                           const glm::vec3* limiteMin = nullptr,
+                                           const glm::vec3* limiteMax = nullptr);
 
 // Duenio de los objetivos de profundidad (los mapas de sombra). Los crea
 // cuando hace falta (una luz nueva, una resolucion o un tipo cambiado) y suelta
