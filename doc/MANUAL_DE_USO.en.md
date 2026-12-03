@@ -616,10 +616,8 @@ layers.
   without pops. **Detail distance** sets how far full detail reaches
   (0 = automatic).
 - **Collision:** add **TerrenoCollider** and a `RigidBody` (see section 7).
-
-Limits of this version:
-
-- The terrain receives shadows but does not cast its own yet.
+- **Shadows:** the terrain receives and casts shadows from lights with the
+  `Sombras` component; light goes through its holes.
 
 ## 5. Undo / redo of editor operations
 

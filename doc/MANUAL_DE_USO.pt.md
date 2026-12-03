@@ -616,10 +616,8 @@ caminho, as medidas e as camadas.
   saltos. **Distância de detalhe** define até onde chega o detalhe completo
   (0 = automática).
 - **Colisão:** adicione **TerrenoCollider** e um `RigidBody` (veja a seção 7).
-
-Limites desta versão:
-
-- O terreno recebe sombras, mas ainda não projeta as suas.
+- **Sombras:** o terreno recebe e projeta sombras das luzes com o
+  componente `Sombras`; a luz passa pelos seus buracos.
 
 ## 5. Desfazer / refazer operações do editor
 

@@ -73,6 +73,14 @@ public:
     bool dibujar(const Terreno& terreno, const float modelo[16], const float view[16],
                  const float projection[16], MeshRenderer& entorno);
 
+    // Profundidad del terreno en el mapa de sombra que esta enlazado.
+    // matrizLuz lleva del mundo al recorte de la luz (o de la cara del cubo).
+    // camaraMundo fija el nivel de detalle, el mismo que en la vista, para
+    // que la sombra caiga sobre la misma superficie que se dibuja. En el
+    // cubo de una puntual guarda distancia / alcance a posicionLuz.
+    bool dibujarProfundidad(const Terreno& terreno, const float modelo[16],
+                            const glm::mat4& matrizLuz, const glm::vec3& camaraMundo,
+                            bool esCubo, const glm::vec3& posicionLuz, float alcance);
     // Anillo del pincel del editor sobre un terreno (radio 0 lo apaga).
     void setPincel(const Terreno* terreno, const glm::vec3& centroLocal, float radio,
                    const glm::vec3& color);
@@ -90,6 +98,8 @@ private:
     GestorShaders* gestorShaders_ = nullptr;
     TextureManager* textureManager_ = nullptr;
     std::shared_ptr<ShaderProgram> shader_;
+    std::shared_ptr<ShaderProgram> shaderProfundidad_;
+    bool falloProfundidad_ = false;
     bool falloShader_ = false;
     Backend::Handle grilla_ = Backend::kInvalidHandle;
 
@@ -107,6 +117,7 @@ private:
     glm::vec3 pincelColor_{1.0f};
 
     std::vector<Cdlod::NodoSeleccionado> seleccion_;
+    std::vector<Cdlod::NodoSeleccionado> seleccionSombra_;
 
     bool inicializar();
     // Pone la copia en GPU al dia con el terreno. Lo que cambio por region

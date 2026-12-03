@@ -624,10 +624,8 @@ guarda la ruta, las medidas y las capas.
   saltos. **Distancia de detalle** fija hasta dónde llega el detalle completo
   (0 = automática).
 - **Colisión:** agregá **TerrenoCollider** y un `RigidBody` (ver la sección 7).
-
-Límites de esta versión:
-
-- El terreno recibe sombras, pero todavía no proyecta las suyas.
+- **Sombras:** el terreno recibe y proyecta sombras de las luces con el
+  componente `Sombras`; por sus huecos pasa la luz.
 
 ## 5. Undo / redo de operaciones del editor
 

@@ -644,10 +644,8 @@ Pfad, die Maße und die Ebenen.
   das volle Detail reicht (0 = automatisch).
 - **Kollision:** **TerrenoCollider** und einen `RigidBody` hinzufügen (siehe
   Abschnitt 7).
-
-Grenzen dieser Version:
-
-- Das Gelände empfängt Schatten, wirft aber noch keine eigenen.
+- **Schatten:** Das Gelände empfängt und wirft Schatten von Lichtern mit der
+  Komponente `Sombras`; durch seine Löcher fällt Licht.
 
 ## 5. Rückgängig / Wiederherstellen von Editor-Operationen
 

@@ -30,12 +30,14 @@
 #include "../../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../../Objetos/Componentes/Render/Model.h"
 #include "../../Objetos/Componentes/Sombras/Sombras.h"
+#include "../../Objetos/Componentes/Terreno/Terreno.h"
 #include "../../Objetos/GameObject.h"
 #include "../../Assets/Mallas/Mesh.h"
 #include "../../Assets/Mallas/AssetManager.h"
 #include "../../Iluminacion/MatrizLuz.h"
 #include "../Mallas/DibujoModelo.h"
 #include "../Mallas/MeshRenderer.h"
+#include "../Terreno/TerrenoRenderer.h"
 
 namespace Rendering {
 
@@ -103,13 +105,48 @@ void PasadaSombras::recogerCandidatos(const Entrada& entrada) {
 
 bool PasadaSombras::recogerGeometria(const Entrada& entrada) {
     geometria_.clear();
+    terrenos_.clear();
     bool hay = false;
+    // Une una caja del mundo a la de la escena.
+    auto sumar = [&](const glm::vec3& mn, const glm::vec3& mx) {
+        escenaMin_ = hay ? glm::min(escenaMin_, mn) : mn;
+        escenaMax_ = hay ? glm::max(escenaMax_, mx) : mx;
+        hay = true;
+    };
+    // Caja en el mundo de una caja local transformada.
+    auto cajaMundo = [](const glm::mat4& m, const glm::vec3& lmin, const glm::vec3& lmax,
+                        glm::vec3& mn, glm::vec3& mx) {
+        mn = glm::vec3(std::numeric_limits<float>::max());
+        mx = glm::vec3(-std::numeric_limits<float>::max());
+        for (int i = 0; i < 8; ++i) {
+            const glm::vec3 p(m * glm::vec4((i & 1) ? lmax.x : lmin.x, (i & 2) ? lmax.y : lmin.y,
+                                            (i & 4) ? lmax.z : lmin.z, 1.f));
+            mn = glm::min(mn, p);
+            mx = glm::max(mx, p);
+        }
+    };
     if (!entrada.objetos || entrada.objetos->isEmpty()) return false;
     Position<GameObject*>* pos = entrada.objetos->first();
     while (pos && pos->getElement()) {
         GameObject* objeto = pos->getElement();
         pos = (pos != entrada.objetos->last()) ? entrada.objetos->next(pos) : nullptr;
-        Model* modelo = objeto->estaActivoEnJerarquia() ? objeto->getComponent<Model>() : nullptr;
+        if (!objeto->estaActivoEnJerarquia()) continue;
+        const Terreno* terreno = entrada.terrenos ? objeto->getComponent<Terreno>() : nullptr;
+        if (terreno && terreno->tieneDatos()) {
+            if (Transform* transform = objeto->getGlobalTransform()) {
+                float matriz[16];
+                buildMatrixFromTransform(transform, matriz);
+                GeometriaTerreno t;
+                t.terreno = terreno;
+                t.modelo = glm::make_mat4(matriz);
+                cajaMundo(t.modelo, glm::vec3(0.f),
+                          glm::vec3(terreno->ancho(), terreno->alto(), terreno->largo()),
+                          t.minimo, t.maximo);
+                sumar(t.minimo, t.maximo);
+                terrenos_.push_back(t);
+            }
+        }
+        Model* modelo = objeto->getComponent<Model>();
         if (!modelo) continue;
 
         // La misma malla y la misma matriz que el dibujo normal: un objeto
@@ -144,19 +181,8 @@ bool PasadaSombras::recogerGeometria(const Entrada& entrada) {
                                                              glm::vec3(mx.x, mx.y, mx.z)))
                      .first;
         }
-        const glm::vec3 lmin = it->second.first, lmax = it->second.second;
-        g.minimo = glm::vec3(std::numeric_limits<float>::max());
-        g.maximo = glm::vec3(-std::numeric_limits<float>::max());
-        for (int i = 0; i < 8; ++i) {
-            const glm::vec3 p(g.modelo * glm::vec4((i & 1) ? lmax.x : lmin.x,
-                                                   (i & 2) ? lmax.y : lmin.y,
-                                                   (i & 4) ? lmax.z : lmin.z, 1.f));
-            g.minimo = glm::min(g.minimo, p);
-            g.maximo = glm::max(g.maximo, p);
-        }
-        escenaMin_ = hay ? glm::min(escenaMin_, g.minimo) : g.minimo;
-        escenaMax_ = hay ? glm::max(escenaMax_, g.maximo) : g.maximo;
-        hay = true;
+        cajaMundo(g.modelo, it->second.first, it->second.second, g.minimo, g.maximo);
+        sumar(g.minimo, g.maximo);
         geometria_.push_back(g);
     }
     if (limitesMalla_.size() > 4096) limitesMalla_.clear();
@@ -168,6 +194,8 @@ void PasadaSombras::ejecutar(const Entrada& entrada, MeshRenderer& meshRenderer)
     // shader deja de consultar sombras de un frame que ya no existe.
     recogerCandidatos(entrada);
     mallasDibujadas_ = 0;
+    rendererTerrenos_ = entrada.terrenos;
+    camara_ = entrada.posicionCamara;
     const bool hayEscena = !candidatos_.empty() && recogerGeometria(entrada);
 
     // La direccional se encuadra donde mira la camara: el punto del plano a
@@ -253,6 +281,14 @@ void PasadaSombras::dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4
         paseObjeto.huesos = g.huesos;
         paseObjeto.cantidadHuesos = g.cantidadHuesos;
         if (meshRenderer.intentarRenderSombra(g.malla, glm::value_ptr(g.modelo), paseObjeto))
+            ++mallasDibujadas_;
+    }
+    if (!rendererTerrenos_) return;
+    for (const GeometriaTerreno& t : terrenos_) {
+        if (fueraDelVolumen(matriz, t.minimo, t.maximo)) continue;
+        if (rendererTerrenos_->dibujarProfundidad(*t.terreno, glm::value_ptr(t.modelo), matriz,
+                                                  camara_, proyector.esCubemap,
+                                                  proyector.posicionLuz, proyector.distancia))
             ++mallasDibujadas_;
     }
 }

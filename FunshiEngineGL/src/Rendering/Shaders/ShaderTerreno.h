@@ -228,4 +228,32 @@ void main() {
 }
 )";
 
+// Profundidad del terreno para los mapas de sombra. Usa el mismo vertex
+// shader (alturas, CDLOD y morph con la camara del frame, asi la geometria
+// es la que se ve) con uView en identidad y uProjection = matriz de la luz.
+// Las celdas con hueco no tapan la luz. En el cubemap de una puntual guarda
+// distancia / alcance, como kDepthCuboFragmentShader.
+inline const char* const kTerrenoProfundidadFragmentShader = R"(#version 330 core
+in vec3 vWorldPos;
+in vec2 vCelda;
+out vec4 FragColor;
+
+uniform float uResolucion;
+uniform sampler2D uHuecos;
+uniform int uUsarHuecos;
+uniform int uEsCubo;
+uniform vec3 uPosLuz;
+uniform float uAlcance;
+
+void main() {
+    if (uUsarHuecos == 1) {
+        vec2 uvHueco = clamp(vCelda / (uResolucion - 1.0), 0.0, 1.0);
+        if (texture(uHuecos, uvHueco).r < 0.5) discard;
+    }
+    gl_FragDepth = (uEsCubo == 1) ? clamp(length(vWorldPos - uPosLuz) / uAlcance, 0.0, 1.0)
+                                  : gl_FragCoord.z;
+    FragColor = vec4(1.0);
+}
+)";
+
 #endif  // SHADERTERRENO_H

@@ -76,6 +76,7 @@ void SceneRenderer::prepararSombras(const FrameContext& ctx,
     entrada.cantidadLuces = ctx.lightCount;
     entrada.objetos = ctx.gameObjects;
     entrada.assets = ctx.assetManager;
+    entrada.terrenos = ctx.modo2D ? nullptr : &terrenoRenderer_;
     entrada.framebufferAncho = ctx.framebufferWidth;
     entrada.framebufferAlto = ctx.framebufferHeight;
     if (camara) {
