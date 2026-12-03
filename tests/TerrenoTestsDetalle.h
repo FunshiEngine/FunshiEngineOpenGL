@@ -49,6 +49,10 @@ void pinceles(const std::filesystem::path& dir);
 // el deshacer y la propiedad JSON.
 void capas(const std::filesystem::path& dir);
 
+// TerrenoTestsResolucion.cpp: cambiar la cantidad de vertices de un terreno
+// existente, su deshacer y la propiedad resolution.
+void vertices(const std::filesystem::path& dir);
+
 }  // namespace terreno_tests
 
 #endif  // TERRENO_TESTS_DETALLE_H

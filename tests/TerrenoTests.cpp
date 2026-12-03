@@ -365,6 +365,7 @@ int main() {
     colision();
     pinceles(dir);
     capas(dir);
+    vertices(dir);
 
     fs::remove_all(dir, ec);
     std::printf("terreno-tests: %d/%d ok\n", total - fallos, total);
