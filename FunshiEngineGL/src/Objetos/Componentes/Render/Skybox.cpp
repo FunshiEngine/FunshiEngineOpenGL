@@ -18,16 +18,17 @@
 */
 #include "Skybox.h"
 
+#include <cstring>
 #include <iostream>
 #include <cstdint>
 
 #include "Configuracion/EditorConfig.h"
 
+namespace {
+const char kSkyboxMagicV2[4] = {'F', 'S', 'k', '2'};
+}  // namespace
+
 void Skybox::serializeComponent(std::ofstream* file) {
-    // Las seis caras se guardan relativas a la raiz de assets del proyecto
-    // (igual que la malla de Model, las texturas de Material y el binario de
-    // Script), para que la escena siga valida al renombrar o mover el proyecto
-    // entero. Las que caen fuera de la raiz se guardan tal cual.
     auto escribirRuta = [file](const std::string& ruta) {
         const std::string aGuardar = EditorConfig::relativizarRuta(ruta);
         uint32_t len = static_cast<uint32_t>(aGuardar.size());
@@ -42,9 +43,29 @@ void Skybox::serializeComponent(std::ofstream* file) {
     escribirRuta(caraMasZ);
     escribirRuta(caraMenosZ);
     file->write(reinterpret_cast<const char*>(&visible), sizeof(visible));
+
+    // Bloque opcional v2 al final para mantener compatibilidad con el layout v1.
+    file->write(kSkyboxMagicV2, sizeof(kSkyboxMagicV2));
+    file->write(reinterpret_cast<const char*>(&fogEnabled), sizeof(fogEnabled));
+    file->write(reinterpret_cast<const char*>(fogColor), sizeof(fogColor));
+    file->write(reinterpret_cast<const char*>(&fogStart), sizeof(fogStart));
+    file->write(reinterpret_cast<const char*>(&fogEnd), sizeof(fogEnd));
 }
 
 void Skybox::deserializeComponent(std::ifstream* file) {
+    const std::streampos posInicio = file->tellg();
+    char magicInicio[4] = {};
+    file->read(magicInicio, sizeof(magicInicio));
+    const bool esV2Prefijo =
+        file->gcount() == static_cast<std::streamsize>(sizeof(magicInicio)) &&
+        std::memcmp(magicInicio, kSkyboxMagicV2, sizeof(kSkyboxMagicV2)) == 0;
+    if (!esV2Prefijo) {
+        file->clear();
+        if (posInicio != std::streampos(-1)) {
+            file->seekg(posInicio);
+        }
+    }
+
     auto leerRuta = [file](std::string& ruta) {
         uint32_t len = 0;
         file->read(reinterpret_cast<char*>(&len), sizeof(len));
@@ -55,8 +76,6 @@ void Skybox::deserializeComponent(std::ifstream* file) {
         } else {
             guardada.clear();
         }
-        // Las escenas nuevas guardan la ruta relativa a la raiz de assets; las
-        // legacy guardaban la absoluta, que desde aqui se deja intacta.
         ruta = EditorConfig::absolutizarRuta(guardada);
     };
 
@@ -67,4 +86,32 @@ void Skybox::deserializeComponent(std::ifstream* file) {
     leerRuta(caraMasZ);
     leerRuta(caraMenosZ);
     file->read(reinterpret_cast<char*>(&visible), sizeof(visible));
+
+    fogEnabled = false;
+    fogColor[0] = 0.78f; fogColor[1] = 0.72f; fogColor[2] = 0.60f;
+    fogStart = 22.0f;
+    fogEnd = 95.0f;
+
+    bool leerNiebla = esV2Prefijo;
+    if (!leerNiebla) {
+        const std::streampos posDespuesVisible = file->tellg();
+        char magicFinal[4] = {};
+        file->read(magicFinal, sizeof(magicFinal));
+        if (file->gcount() == static_cast<std::streamsize>(sizeof(magicFinal)) &&
+            std::memcmp(magicFinal, kSkyboxMagicV2, sizeof(kSkyboxMagicV2)) == 0) {
+            leerNiebla = true;
+        } else {
+            file->clear();
+            if (posDespuesVisible != std::streampos(-1)) {
+                file->seekg(posDespuesVisible);
+            }
+        }
+    }
+
+    if (leerNiebla) {
+        file->read(reinterpret_cast<char*>(&fogEnabled), sizeof(fogEnabled));
+        file->read(reinterpret_cast<char*>(fogColor), sizeof(fogColor));
+        file->read(reinterpret_cast<char*>(&fogStart), sizeof(fogStart));
+        file->read(reinterpret_cast<char*>(&fogEnd), sizeof(fogEnd));
+    }
 }

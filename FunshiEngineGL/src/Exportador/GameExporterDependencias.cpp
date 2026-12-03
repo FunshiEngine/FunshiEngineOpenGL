@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameExporterDetalle.h"
+#include "../Configuracion/ConfigPersistence.h"
 #include "../Localizacion/Localizacion.h"
 
 std::vector<GameExporter::Plataforma> GameExporter::plataformasDisponibles() {
@@ -313,10 +314,18 @@ bool GameExporter::empaquetarDistribucion(const std::string& buildDir) {
     }
 
     // Manifiesto de arranque: main_juego.cpp lo lee junto al binario y arranca
-    // directo en modo juego (sin editor) sobre el proyecto exportado.
+    // directo en modo juego (sin editor) sobre el proyecto exportado, con la
+    // dimension y la camara activa configuradas en el proyecto.
+    const ConfigPersistence::Proyecto configProyecto =
+        ConfigPersistence::cargarProyecto(cfg_.nombreProyecto);
+    ConfigJuegoExportado::Datos manifiesto;
+    manifiesto.proyecto = cfg_.nombreProyecto;
+    manifiesto.modoJuego = true;
+    manifiesto.dimension = configProyecto.dimension;
+    manifiesto.camaraActivaId = configProyecto.camaraActivaId;
     if (!ConfigJuegoExportado::escribir(
             ConfigJuegoExportado::rutaPorDefecto(cfg_.directorioSalida),
-            cfg_.nombreProyecto, true)) {
+            manifiesto)) {
         log("No se pudo escribir JuegoExportado.json");
         return false;
     }

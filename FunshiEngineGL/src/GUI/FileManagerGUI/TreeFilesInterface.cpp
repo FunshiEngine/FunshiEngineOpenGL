@@ -34,6 +34,7 @@
 #include <imgui.h>
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
+#include "../Tema/Escala.h"
 
 using Localizacion::Texto;
 
@@ -145,7 +146,7 @@ TreeIG::RowResult TreeFilesInterface::drawFolderRow(File* element, bool wasOpen)
     if (wasOpen) nodeFlags |= ImGuiTreeNodeFlags_DefaultOpen;
 
     if (iconosGUI && iconosGUI->getIconoCarpeta() != ImTextureID_Invalid) {
-        ImGui::Image(iconosGUI->getIconoCarpeta(), ImVec2(22, 22));
+        ImGui::Image(iconosGUI->getIconoCarpeta(), Ui::px(22, 22));
         ImGui::SameLine();
         // El icono tambien abre el menu contextual: el click derecho tiene que
         // caer en cualquier parte visible de la fila, no solo en el texto del
@@ -268,13 +269,13 @@ void TreeFilesInterface::initGUI() {
         } else {
             ImGui::Text(Localizacion::tr(Texto::EliminarYTodoSuContenido),
                         carpetaAConfirmarResuelta->getPathName().c_str());
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), ImVec2(120, 0))) {
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), Ui::px(120, 0))) {
                 carpetaAEliminar = carpetaAConfirmar;
                 carpetaAConfirmar.clear();
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), ImVec2(120, 0))) {
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
                 carpetaAConfirmar.clear();
                 ImGui::CloseCurrentPopup();
             }
@@ -295,7 +296,7 @@ void TreeFilesInterface::initGUI() {
         const bool enter = ImGui::InputText(
             "##nombreNuevo", nombreNuevo, IM_ARRAYSIZE(nombreNuevo),
             ImGuiInputTextFlags_EnterReturnsTrue);
-        const bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Crear).c_str(), ImVec2(120, 0)) || enter;
+        const bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Crear).c_str(), Ui::px(120, 0)) || enter;
         if (confirmado) {
             // El modal se cierra SOLO si la carpeta quedo creada: con un nombre
             // repetido o invalido sigue abierto, con el motivo a la vista y el
@@ -311,7 +312,7 @@ void TreeFilesInterface::initGUI() {
             }
         }
         ImGui::SameLine();
-        const bool cancelar = ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), ImVec2(120, 0)) ||
+        const bool cancelar = ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
                               ImGui::IsKeyPressed(ImGuiKey_Escape);
         if (cancelar) {
             memset(nombreNuevo, 0, sizeof(nombreNuevo));

@@ -27,17 +27,17 @@ void cursorFila(int fila) {
     ImVec2 c = ImGui::GetWindowSize();
     c.x *= 0.5f;
     c.y *= 0.5f;
-    ImGui::SetCursorPos(ImVec2(c.x - kBotonAncho * 0.5f,
-                               c.y - 2.0f * kSeparacionVertical
-                                   + fila * kSeparacionVertical));
+    ImGui::SetCursorPos(ImVec2(c.x - Ui::px(kBotonAncho) * 0.5f,
+                               c.y - 2.0f * Ui::px(kSeparacionVertical)
+                                   + fila * Ui::px(kSeparacionVertical)));
 }
 
 // Alinea verticalmente una etiqueta a la derecha del boton recien dibujado.
 void etiquetaDerecha(ImVec2 posBoton, const char* texto) {
     ImGui::SameLine();
     ImGui::SetCursorScreenPos(ImVec2(
-        posBoton.x + kBotonAncho + 10.0f,
-        posBoton.y + (kBotonAlto - ImGui::GetTextLineHeight()) * 0.5f));
+        posBoton.x + Ui::px(kBotonAncho) + Ui::px(10.0f),
+        posBoton.y + (Ui::px(kBotonAlto) - ImGui::GetTextLineHeight()) * 0.5f));
     ImGui::Text("%s", texto);
 }
 
@@ -108,7 +108,7 @@ void MenuView::renderizarPrincipal() {
     }
     cursorFila(0);
     if (ImGui::Button(etiqueta(model, Texto::IniciarEstudio).c_str(),
-                      ImVec2(kBotonAncho, kBotonAlto))) {
+                      ImVec2(Ui::px(kBotonAncho), Ui::px(kBotonAlto)))) {
         // Cerrar el menu afecta al resto del motor: se notifica por el
         // presenter (DebeCerrar -> ConsultarCierre en main), que hace la
         // transicion real. La vista solo informa la intencion.
@@ -121,7 +121,7 @@ void MenuView::renderizarPrincipal() {
     cursorFila(1);
     ImVec2 posBoton = ImGui::GetCursorScreenPos();
     if (ImGui::Button(etiqueta(model, Texto::ConfigProyecto).c_str(),
-                      ImVec2(kBotonAncho, kBotonAlto))) {
+                      ImVec2(Ui::px(kBotonAncho), Ui::px(kBotonAlto)))) {
         model->abrirConfigProyecto();
     }
     etiquetaDerecha(posBoton, model->getNombreProyecto().c_str());
@@ -129,14 +129,14 @@ void MenuView::renderizarPrincipal() {
     cursorFila(2);
     posBoton = ImGui::GetCursorScreenPos();
     if (ImGui::Button(etiqueta(model, Texto::Opciones).c_str(),
-                      ImVec2(kBotonAncho, kBotonAlto))) {
+                      ImVec2(Ui::px(kBotonAncho), Ui::px(kBotonAlto)))) {
         model->abrirOpciones();
     }
     etiquetaDerecha(posBoton, Localizacion::nombreIdioma(model->getIdioma()).c_str());
 
     cursorFila(3);
     if (ImGui::Button(etiqueta(model, Texto::Salir).c_str(),
-                      ImVec2(kBotonAncho, kBotonAlto))) {
+                      ImVec2(Ui::px(kBotonAncho), Ui::px(kBotonAlto)))) {
         glfwSetWindowShouldClose(window, GLFW_TRUE);
     }
 }

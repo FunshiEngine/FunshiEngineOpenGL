@@ -1,5 +1,7 @@
 # Arquitectura: estados, GUI exterior (menú) e interiores del editor
 
+**Español** · [English](ARQUITECTURA_ESTADOS_GUI.en.md) · [Português](ARQUITECTURA_ESTADOS_GUI.pt.md) · [Русский](ARQUITECTURA_ESTADOS_GUI.ru.md) · [Deutsch](ARQUITECTURA_ESTADOS_GUI.de.md) · [日本語](ARQUITECTURA_ESTADOS_GUI.ja.md)
+
 Documento de análisis y propuesta de diseño para la rama `feature/estados-gui`.
 Objetivo: **conectar las GUI internas del editor entre sí y con la GUI exterior
 (el menú de inicio)**, de forma que un mismo mecanismo (máquina de estados)

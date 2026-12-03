@@ -21,6 +21,7 @@
 #define GAMESCENEDETALLE_H
 
 #include "GameScene.h"
+#include "VigilanteEscenaExterna.h"
 #include "Juego/CameraFrameSafety.h"
 #include "Registro/SiembraEscena.h"
 #include "../GUIManager/GUIManager.h"

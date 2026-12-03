@@ -60,6 +60,8 @@ void* objetoCreado = reinterpret_cast<void*>(static_cast<intptr_t>(0x4000));
 void* objetoClonado = reinterpret_cast<void*>(static_cast<intptr_t>(0x5000));
 
 bool musicaReproducida = false;
+bool cursorLockStub = false;
+bool objetoActivoStub = true;
 
 }  // namespace
 
@@ -160,7 +162,39 @@ const ApiScriptGameObject* tablaApi() {
             freezeR[2] = z;
             return true;
         },
-        5,
+        // --- v6 (runtime v14) ---
+        [](const void*) { return true; },  // emisorActivo
+        [](void*, bool) { return true; },  // emisorEstablecerActivo
+        [](void*, int) { return true; },  // emisorFijarTasa
+        [](void*, int cantidad) { return cantidad > 0; },  // emisorEmitirRafaga
+        [](void*, int, int, float fps, bool) { return fps > 0.0f; },  // animador2DFijarRango
+        [](void*, bool) { return true; },  // animador2DReproducir
+        [](void*) { return true; },  // animador2DReiniciar
+        [](void*, float, float, float, float) { return true; },  // spriteFijarTinte
+        [](void*, bool) { return true; },  // spriteFijarFlipX
+        [](const void*) { return objetoActivoStub; },  // estaActivo
+        [](void*, bool activo) { objetoActivoStub = activo; },  // fijarActivo
+        [](void*, float, float, float) { return true; },  // materialFijarDifuso
+        [](void*, float, float, float) { return true; },  // materialFijarEmision
+        // --- v7 (runtime v15) ---
+        [](void*, const char* ruta) { return ruta && std::string(ruta) == "Animaciones/idle.anim.json"; },
+        [](void*) { return true; },  // animadorReproducir
+        [](void*) { return true; },  // animadorPausar
+        [](void*) { return true; },  // animadorReiniciar
+        // --- v8 (runtime v16) ---
+        [](void*, const char* clip, float, bool) {
+            return clip && std::string(clip) == "Correr";
+        },
+        [](void*, float vel) { return vel >= 0.0f; },
+        [](void*) { return true; },
+        [](void*) { return true; },
+        // --- v9 (runtime v17) ---
+        [](void*, float) { return true; },
+        [](const void*) { return 60.0f; },
+        // --- v10 (runtime v18) ---
+        [](void*, const char*, float, float, float) { return true; },
+        [](void*, const char*, float, float, float) { return true; },
+        10,
     };
     return &tabla;
 }
@@ -256,7 +290,40 @@ const ScriptServices* tablaServicios() {
         [](void*, const char*, const char*) { return true; },  // interfazNativaEstablecerTexto
         [](void*, const char*, bool) { return true; },  // interfazNativaEstablecerVisibleWidget
         [](void*, const char*) { return false; },  // interfazNativaBotonPulsado
-        10,  // version
+        // --- v11 (runtime v14) ---
+        [](int boton) { return boton == 0; },  // botonMouseSostiene
+        [](int boton) { return boton == 1; },  // botonMousePresionado
+        [](int boton) { return boton == 2; },  // botonMouseSoltado
+        [](bool bloqueado) { cursorLockStub = bloqueado; },  // fijarCursorBloqueado
+        []() { return cursorLockStub; },  // cursorBloqueado
+        [](void*, const char* id, float w, float h) {
+            return id && std::string(id) == "barra" && w > 0.0f && h > 0.0f;
+        },  // interfazNativaEstablecerTamanoWidget
+        [](void*, const char* id, float, float, float, float) {
+            return id && std::string(id) == "barra";
+        },  // interfazNativaEstablecerColorWidget
+        [](void*, const char* id, float, float) {
+            return id && std::string(id) == "barra";
+        },  // interfazNativaEstablecerPosicionWidget
+        [](void* cam) {
+            return cam == reinterpret_cast<void*>(static_cast<intptr_t>(0x1234));
+        },  // fijarCamaraActiva
+        // --- v12 (runtime v17) ---
+        [](const char*, float, float, float, float, bool) { return 1; },  // reproducirSonidoEn
+        [](void*, float, float, float) { return true; },  // agregarColliderCaja
+        // --- v13 (runtime v18) ---
+        [](const void*, const char*) { return false; },  // interfazNativaBotonSobre
+        [](void*, const char*, const char*) { return true; },  // interfazNativaEstablecerTexturaWidget
+        // --- v14 (runtime v19): red UDP ---
+        [](int, int) { return false; },          // redIniciarHost
+        [](const char*, int) { return false; },  // redConectar
+        []() {},                                 // redCerrar
+        []() { return 0; },                      // redEstado
+        []() { return -1; },                     // redMiPeerId
+        []() { return 0; },                      // redCantidadPeers
+        [](int, const void*, int, bool) { return false; },  // redEnviar
+        [](int*, void*, int) { return 0; },      // redRecibir
+        14,  // version
     };
     return &servicios;
 }

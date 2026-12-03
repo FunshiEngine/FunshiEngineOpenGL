@@ -28,6 +28,11 @@ install -m 755 "$BIN_PATH" "$DATA_DIR/FunshiEngineGL"
 patchelf --force-rpath --set-rpath '$ORIGIN/lib' "$DATA_DIR/FunshiEngineGL"
 echo "  [ok] FunshiEngineGL (RPATH \$ORIGIN/lib)"
 
+# Fuentes del editor (Noto Sans + Noto Sans JP, OFL): se buscan junto al binario.
+rm -rf "${DATA_DIR:?}/Fuentes"
+cp -r "$PROJECT_DIR/Fuentes" "$DATA_DIR/Fuentes"
+echo "  [ok] Fuentes/"
+
 echo "== [2/5] Librerias dinamicas (ldd) =="
 mkdir -p "$DATA_DIR/lib"
 find "$DATA_DIR/lib" -mindepth 1 -maxdepth 1 -type l -o -type f | xargs -r rm -f

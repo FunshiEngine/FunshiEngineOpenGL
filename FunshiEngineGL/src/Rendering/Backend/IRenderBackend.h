@@ -48,7 +48,16 @@ struct MeshData {
     std::size_t bitangentCount = 0;
     const unsigned int* indices = nullptr;
     std::size_t indexCount = 0;
+    // Skinning esqueletico opcional: 4 floats por vertice (indices y pesos).
+    const float* boneIds = nullptr;
+    std::size_t boneIdCount = 0;
+    const float* boneWeights = nullptr;
+    std::size_t boneWeightCount = 0;
 };
+
+// Filtro de muestreo de texturas 2D: Linear suaviza texels (por defecto),
+// Nearest conserva bordes nitidos de sprites pixel-art / arcade.
+enum class TextureFilter { Linear, Nearest };
 
 // Pixels RGBA8 sin firmar de una imagen CPU (para subir texturas 2D).
 struct Image2D {
@@ -58,6 +67,8 @@ struct Image2D {
     // Genera la cadena de mipmaps (muestreo trilinear al minificar). Si el
     // backend no puede generarlos cae a lineal (solo el nivel base).
     bool generateMipmaps = false;
+    TextureFilter filter = TextureFilter::Linear;
+    bool clampToEdge = false;
 };
 
 // Funcion de comparacion de profundidad, en los terminos de la interfaz (no los
@@ -162,6 +173,12 @@ public:
     virtual void useProgram(Handle program) = 0;
     virtual int uniformLocation(Handle program, const char* name) = 0;
     virtual void setUniformMat4(int location, const glm::mat4& value) = 0;
+    // Sube un arreglo contiguo de matrices 4x4 (p. ej. uBones[MAX_BONES] para
+    // skinning en GPU). Tiene implementacion por defecto para no romper mocks.
+    virtual void setUniformMat4Array(int location, const glm::mat4* values,
+                                     int count) {
+        if (count > 0 && values) setUniformMat4(location, values[0]);
+    }
     virtual void setUniformMat3(int location, const glm::mat3& value) = 0;
     virtual void setUniformVec3(int location, const glm::vec3& value) = 0;
     virtual void setUniformVec4(int location, const float* value) = 0;

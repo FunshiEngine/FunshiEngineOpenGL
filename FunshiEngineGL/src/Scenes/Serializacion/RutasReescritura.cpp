@@ -28,13 +28,16 @@
 #include "Configuracion/EditorConfig.h"
 #include "Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "Objetos/Componentes/Audio/AudioSource.h"
+#include "Objetos/Componentes/Efectos/AnimadorTransform.h"
+#include "Objetos/Componentes/Efectos/EmisorParticulas.h"
+#include "Objetos/Componentes/Interfaz/InterfaceComponent.h"
+#include "Objetos/Componentes/Interfaz/UIComponent.h"
 #include "Objetos/Componentes/Render/Material.h"
 #include "Objetos/Componentes/Audio/Musica.h"
 #include "Objetos/Componentes/Render/Model.h"
 #include "Objetos/Componentes/Scripting/Script.h"
 #include "Objetos/Componentes/Render/Skybox.h"
 #include "Objetos/GameObject.h"
-#include "Objetos/Componentes/Render/Model.h"
 
 namespace {
 
@@ -206,6 +209,36 @@ int paraSlotsDe(Component& componente, Operar&& operar) {
         cambios += operar(skybox->getCaraMenosZ(),
                           [skybox](const std::string& p) { skybox->setCaraMenosZ(p); });
         return cambios;
+    }
+    if (auto* interfaz = dynamic_cast<InterfaceComponent*>(&componente)) {
+        return operar(interfaz->getRutaHtml(), [interfaz](const std::string& p) {
+            interfaz->setRutaHtml(p);
+        });
+    }
+    if (auto* ui = dynamic_cast<UIComponent*>(&componente)) {
+        int cambios = 0;
+        for (WidgetUI& widget : ui->lienzo().widgets()) {
+            cambios += operar(widget.rutaTextura, [&widget](const std::string& p) {
+                widget.rutaTextura = p;
+            });
+        }
+        return cambios;
+    }
+    if (auto* emisor = dynamic_cast<EmisorParticulas*>(&componente)) {
+        int cambios = 0;
+        cambios += operar(emisor->rutaPerfil(), [emisor](const std::string& p) {
+            emisor->setRutaPerfil(p);
+        });
+        cambios += operar(emisor->texturaParticula(),
+                          [emisor](const std::string& p) {
+                              emisor->setTexturaParticula(p);
+                          });
+        return cambios;
+    }
+    if (auto* animador = dynamic_cast<AnimadorTransform*>(&componente)) {
+        return operar(animador->rutaClip(), [animador](const std::string& p) {
+            animador->setRutaClip(p);
+        });
     }
     return 0;
 }

@@ -55,6 +55,7 @@ void SettingsObjectInterface::desvincular() {
     }
     object = nullptr;
     tagBufferOwner_ = nullptr;
+    tagSincronizado_.clear();
 }
 
 void SettingsObjectInterface::setEventBus(EventBus* bus) {

@@ -92,13 +92,18 @@ void ParticulasRenderer::dibujar(const SistemaParticulas& sistema,
             .push_back(&particula);
     }
 
+    // Ejes derecha y arriba de la camara en espacio mundo (filas 0 y 1 de la
+    // matriz de vista en orden column-major) para billboarding 3D real.
+    const float cameraRight[3] = {view[0], view[4], view[8]};
+    const float cameraUp[3] = {view[1], view[5], view[9]};
+
     const float uvRect[4] = {0.0f, 0.0f, 1.0f, 1.0f};
     for (auto& grupo : grupos) {
         const PerfilParticula* perfil = grupo.first.first;
         const std::string& texturaOverride = grupo.first.second;
         builder_.limpiar();
         for (const Particula* particula : grupo.second)
-            builder_.agregarParticula(*particula, uvRect);
+            builder_.agregarParticula(*particula, uvRect, cameraRight, cameraUp);
         if (builder_.vacio()) continue;
 
         Lote& lote = lotes_[perfil];

@@ -20,6 +20,7 @@
 #include "../../Localizacion/Localizacion.h"
 #include "../EditorTexto/DocumentoTexto.h"
 #include "../../Events/EditorEventBus.h"
+#include "../Tema/Escala.h"
 
 using Localizacion::Texto;
 
@@ -181,8 +182,8 @@ void ContentFolderInterface::recorrer(const std::string& path) {
     }
 
     // Dibujo del grid desde el cache (mismo layout del grid de iconos).
-    const float iconSize = 113.1f;
-    const float spacing = 16.0f;
+    const float iconSize = Ui::px(113.1f);
+    const float spacing = Ui::px(16.0f);
     const float stepX = iconSize + spacing;
     const float altoTexto = ImGui::GetTextLineHeightWithSpacing();
     const float altoCelda = iconSize + altoTexto;

@@ -81,6 +81,12 @@ float MenuGUI::getVolumenMaestro() const noexcept {
     return model.getVolumenMaestro();
 }
 
+float MenuGUI::getEscalaInterfaz() const noexcept { return model.getEscalaInterfaz(); }
+
+void MenuGUI::setEscalaInterfaz(float escala) {
+    model.setEscalaInterfaz(escala); // publica EscalaInterfazCambio
+}
+
 void MenuGUI::setVolumenMaestro(float volumen) {
     model.setVolumenMaestro(volumen); // publica VolumenCambio
 }
@@ -220,6 +226,10 @@ void MenuGUI::publicarCambio(MenuModel::Campo campo) {
     case MenuModel::Campo::VolumenMaestro:
         ev.type = EditorEventType::VolumenCambio;
         ev.volumen = model.getVolumenMaestro();
+        break;
+    case MenuModel::Campo::EscalaInterfaz:
+        ev.type = EditorEventType::EscalaInterfazCambio;
+        ev.escala = model.getEscalaInterfaz();
         break;
     case MenuModel::Campo::Apariencia:
         ev.type = EditorEventType::AparienciaCambio;

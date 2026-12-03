@@ -116,7 +116,7 @@ void seccion19() {
         d.sensibilidadMovimientoCamara = 2.0f;
         d.apariencia.temaClaro = true;
         d.apariencia.blancoYNegro = true;
-        d.ventanaCamarasAbierta = false;
+        d.ventanaCamarasAbierta = true;
         d.gizmoOperacion = 5;
         d.gizmoGlobal = true;
         d.camaraActivaId = 3;
@@ -134,7 +134,7 @@ void seccion19() {
               "restablecer vuelve el tema");
         CHECK(!cfg.datos().apariencia.blancoYNegro,
               "restablecer vuelve el modo B/N");
-        CHECK(cfg.datos().ventanaCamarasAbierta, "restablecer abre la ventana camaras");
+        CHECK(!cfg.datos().ventanaCamarasAbierta, "restablecer oculta la ventana camaras");
         CHECK(cfg.datos().gizmoOperacion == 7, "restablecer vuelve el gizmo");
         CHECK(cfg.datos().gizmoGlobal == false,
               "restablecer vuelve el gizmo a LOCAL");

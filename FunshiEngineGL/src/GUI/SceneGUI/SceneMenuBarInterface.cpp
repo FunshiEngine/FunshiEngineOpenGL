@@ -20,11 +20,18 @@
 #include "../WindowNames.h"
 #include "../../Herramientas/IconosGUI/IconosGUI.h"
 #include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
+#include <imgui_internal.h>
 
 using Localizacion::Texto;
 
 SceneMenuBarInterface::SceneMenuBarInterface(bool state)
-    : GeneralUserInterface("MenuBar", state, ImGuiWindowFlags_MenuBar), toggleBool(nullptr) {}
+    : GeneralUserInterface(
+          "MenuBar", state,
+          ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoTitleBar |
+              ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
+              ImGuiWindowFlags_NoScrollWithMouse),
+      toggleBool(nullptr) {}
 void SceneMenuBarInterface::setActivador(bool* target) { toggleBool = target; }
 
 void SceneMenuBarInterface::setPausa(bool* pausada) noexcept {
@@ -73,7 +80,12 @@ void SceneMenuBarInterface::abrirDialogoExportacion() {
 }
 
 void SceneMenuBarInterface::initGUI() {
-    ImGui::Begin(WindowNames::titulo(getNameGui()).c_str(), &stateGUI, getFlagGui());
+    // Oculta la pestana/titulo de la barra superior incluso en layouts ya
+    // guardados en imgui.ini, dejando una barra limpia y profesional.
+    ImGuiWindowClass claseBarra;
+    claseBarra.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoTabBar;
+    ImGui::SetNextWindowClass(&claseBarra);
+    ImGui::Begin(WindowNames::idImGui(getNameGui()).c_str(), nullptr, getFlagGui());
     ImGui::PushID(this);
 
     // El dialogo de exportacion se renderiza aqui y el dueno lo destruye
@@ -92,7 +104,9 @@ void SceneMenuBarInterface::initGUI() {
 static const char* etiquetaVentana(const std::string& nombre) {
     if (nombre == WindowNames::BrowseFile || nombre == WindowNames::ShowFolder ||
         nombre == WindowNames::SelectedObjects || nombre == WindowNames::Status ||
-        nombre == WindowNames::Terminal || nombre == WindowNames::EditorTexto)
+        nombre == WindowNames::Terminal || nombre == WindowNames::EditorTexto ||
+        nombre == WindowNames::AnimacionesParticulas ||
+        nombre == WindowNames::CameraList)
         return WindowNames::nombreVisible(nombre);
     return nullptr;
 }
@@ -130,7 +144,8 @@ void SceneMenuBarInterface::contentGUI() {
         static const char* kVentanasEditables[] = {
             WindowNames::BrowseFile, WindowNames::ShowFolder,
             WindowNames::SelectedObjects, WindowNames::Status,
-            WindowNames::Terminal, WindowNames::EditorTexto};
+            WindowNames::Terminal, WindowNames::EditorTexto,
+            WindowNames::AnimacionesParticulas, WindowNames::CameraList};
         for (const char* nombre : kVentanasEditables) {
             const char* etiqueta = etiquetaVentana(nombre);
             if (!etiqueta) continue;
@@ -195,7 +210,7 @@ void SceneMenuBarInterface::contentGUI() {
                                                : ImTextureID_Invalid;
         if (botonSimulacion("##pausa", Localizacion::tr(pausada ? Texto::Reanudar : Texto::Pausa),
                             iconoPausa,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_) {
             accionSimulacion_(AccionSimulacion::Pausa);
         }
@@ -203,14 +218,14 @@ void SceneMenuBarInterface::contentGUI() {
         if (botonSimulacion("##reset", Localizacion::tr(Texto::Reset),
                             iconosGUI_ ? iconosGUI_->getIconoReset()
                                        : ImTextureID_Invalid,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_)
             accionSimulacion_(AccionSimulacion::Reset);
         ImGui::SameLine();
         if (botonSimulacion("##terminar", Localizacion::tr(Texto::Terminar),
                             iconosGUI_ ? iconosGUI_->getIconoStop()
                                        : ImTextureID_Invalid,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_)
             accionSimulacion_(AccionSimulacion::Terminar);
         ImGui::SameLine();
@@ -222,7 +237,7 @@ void SceneMenuBarInterface::contentGUI() {
         if (botonSimulacion("##depuracion", Localizacion::tr(Texto::Depuracion),
                             iconosGUI_ ? iconosGUI_->getIconoDepuracion()
                                        : ImTextureID_Invalid,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_) {
             accionSimulacion_(AccionSimulacion::IniciarDepuracion);
         }
@@ -230,7 +245,7 @@ void SceneMenuBarInterface::contentGUI() {
         if (botonSimulacion("##juego", Localizacion::tr(Texto::Juego),
                             iconosGUI_ ? iconosGUI_->getIconoPlay()
                                        : ImTextureID_Invalid,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_) {
             accionSimulacion_(AccionSimulacion::IniciarJuego);
         }

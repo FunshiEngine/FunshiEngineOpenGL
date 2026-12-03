@@ -107,6 +107,24 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
                      glm::vec3(invView[3][0], invView[3][1], invView[3][2]));
     shader_->setFloat("uDistanceFadeStart", horizonteInicio_);
     shader_->setFloat("uDistanceFadeEnd", horizonteFin_);
+    shader_->setInt("uFogEnabled", nieblaActiva_ ? 1 : 0);
+    shader_->setVec3("uFogColor",
+                     glm::vec3(nieblaColor_[0], nieblaColor_[1], nieblaColor_[2]));
+    shader_->setFloat("uFogStart", nieblaInicio_);
+    shader_->setFloat("uFogEnd", nieblaFin_);
+
+    const AnimadorEsqueletico* animEsqueletico =
+        contexto ? contexto->getComponent<AnimadorEsqueletico>() : nullptr;
+    if (mesh->hasSkinning() && animEsqueletico &&
+        animEsqueletico->tienePoseValida()) {
+        const auto& huesos = animEsqueletico->matricesHuesos();
+        const int cantidad = std::min<int>(
+            static_cast<int>(huesos.size()), kMaxHuesos);
+        shader_->setInt("uUseSkinning", 1);
+        shader_->setMat4Array("uBones", huesos.data(), cantidad);
+    } else {
+        shader_->setInt("uUseSkinning", 0);
+    }
 
     // El relleno de poligonos es el unico estado valido en un contexto core
     // (no hay glPolygonMode) y el depth test ya lo activa applyBaseState().
@@ -155,6 +173,25 @@ const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
 
     if (!backend_) return nullptr;
     auto gpu = std::make_unique<MeshGPU>(*backend_);
+    std::vector<float> boneIdsFloat;
+    const float* boneIdsPtr = nullptr;
+    std::size_t boneIdCount = 0;
+    const float* boneWeightsPtr = nullptr;
+    std::size_t boneWeightCount = 0;
+    if (mesh->hasSkinning()) {
+        boneIdsFloat.resize(mesh->boneIds.size() * kMaxInfluenciasVertice);
+        for (std::size_t i = 0; i < mesh->boneIds.size(); ++i) {
+            for (int j = 0; j < kMaxInfluenciasVertice; ++j) {
+                boneIdsFloat[i * kMaxInfluenciasVertice +
+                             static_cast<std::size_t>(j)] =
+                    static_cast<float>(mesh->boneIds[i][static_cast<std::size_t>(j)]);
+            }
+        }
+        boneIdsPtr = boneIdsFloat.data();
+        boneIdCount = mesh->boneIds.size();
+        boneWeightsPtr = &mesh->boneWeights[0][0];
+        boneWeightCount = mesh->boneWeights.size();
+    }
     gpu->upload(&mesh->vertices[0].x, mesh->vertices.size(),
                 mesh->hasNormals() ? &mesh->normals[0].x : nullptr,
                 mesh->normals.size(),
@@ -165,7 +202,8 @@ const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
                 mesh->hasTangents() ? &mesh->bitangents[0].x : nullptr,
                 mesh->bitangents.size(),
                 mesh->indices.empty() ? nullptr : &mesh->indices[0],
-                mesh->indices.size());
+                mesh->indices.size(),
+                boneIdsPtr, boneIdCount, boneWeightsPtr, boneWeightCount);
     it = gpu_.emplace(mesh, std::move(gpu)).first;
     return it->second.get();
 }
@@ -193,6 +231,14 @@ bool MeshRenderer::intentarRenderSombra(const Mesh* mesh, const float modelo[16]
 
     programa->use();
     programa->setMat4("uModelLight", pase.matrizLuz * model);
+    if (mesh->hasSkinning() && pase.huesos && pase.cantidadHuesos > 0) {
+        programa->setInt("uUseSkinning", 1);
+        programa->setMat4Array(
+            "uBones", pase.huesos,
+            std::min<int>(pase.cantidadHuesos, kMaxHuesos));
+    } else {
+        programa->setInt("uUseSkinning", 0);
+    }
     if (pase.esCubo) {
         programa->setMat4("uModel", model);
         programa->setVec3("uPosLuz", pase.posicionLuz);

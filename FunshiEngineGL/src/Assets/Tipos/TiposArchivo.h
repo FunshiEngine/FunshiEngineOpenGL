@@ -33,6 +33,7 @@ enum class TipoArchivo {
     Audio,
     Tileset,
     PerfilParticulas,
+    ClipAnimacion,
     InterfazHtml,
     ScriptCpp,
     ScriptJava,

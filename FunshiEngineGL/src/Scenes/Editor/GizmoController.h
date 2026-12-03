@@ -25,6 +25,7 @@
 #include "OperacionGizmo.h"
 
 struct ImGuiIO;
+struct ImDrawList;
 class CameraComponent;
 class EditorController;
 class GameObject;
@@ -54,6 +55,14 @@ private:
     bool listo_ = false;
     bool global_ = false;
     OperacionGizmo operation_ = OperacionGizmo::Trasladar;
+    // Rectangulo del viewport activo (panel "Scene view" o pantalla completa).
+    float vpX_ = 0.0f;
+    float vpY_ = 0.0f;
+    float vpW_ = 0.0f;
+    float vpH_ = 0.0f;
+    bool vpEnPanel_ = false;
+    bool vpHovered_ = false;
+    ImDrawList* vpDrawList_ = nullptr;
 
     // Arrastre del gizmo en curso: se toma una foto del transform al iniciar el
     // arrastre y otra al terminar, para registrar UN TransformComando por
@@ -93,6 +102,16 @@ public:
     void setGizmoOperation(OperacionGizmo operation);
     OperacionGizmo getGizmoOperation() const noexcept { return operation_; }
     void setGizmoGlobal(bool global) noexcept { global_ = global; }
+    void setViewportRect(float x, float y, float w, float h, bool enPanel,
+                         bool hovered, ImDrawList* drawList = nullptr) noexcept {
+        vpX_ = x;
+        vpY_ = y;
+        vpW_ = w;
+        vpH_ = h;
+        vpEnPanel_ = enPanel;
+        vpHovered_ = hovered;
+        vpDrawList_ = drawList;
+    }
     bool isGizmoGlobal() const noexcept { return global_; }
 
     // El gizmo captura el input del raton (no deseleccionar al arrastrarlo / al

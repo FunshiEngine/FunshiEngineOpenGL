@@ -94,6 +94,40 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
 
     auto& backend = backend_;
 
+    // Pass principal: si hay destinoPrincipal (panel "Scene view"), renderiza al FBO
+    // con el tamano exacto del panel; si no, dibuja directo al framebuffer principal.
+    if (ctx.destinoPrincipal && ctx.destinoAncho > 0 && ctx.destinoAlto > 0 &&
+        backend.available()) {
+        ctx.destinoPrincipal->resize(ctx.destinoAncho, ctx.destinoAlto);
+        if (ctx.destinoPrincipal->getColorTexture() !=
+            Rendering::Backend::kInvalidHandle) {
+            ctx.destinoPrincipal->bind();
+            backend.setViewport(0, 0, ctx.destinoAncho, ctx.destinoAlto);
+            float fondoPanel[3] = {0.f, 0.f, 0.f};
+            if (ctx.apariencia)
+                AparienciaUtil::fondoEfectivo(*ctx.apariencia, fondoPanel);
+            backend.clearScreen(fondoPanel);
+
+            float view[16], projection[16];
+            camara->getViewMatrix(view);
+            camara->getProjectionMatrix(
+                projection,
+                static_cast<float>(ctx.destinoAncho) /
+                    static_cast<float>(ctx.destinoAlto),
+                radioDifuminado(ctx));
+
+            dibujarEscena(ctx, view, projection, activeCameraObject,
+                          ctx.destinoAncho, ctx.destinoAlto, true);
+
+            backend.bindDefaultFramebuffer();
+            if (ctx.framebufferWidth > 0 && ctx.framebufferHeight > 0) {
+                backend.setViewport(0, 0, ctx.framebufferWidth,
+                                    ctx.framebufferHeight);
+            }
+            return;
+        }
+    }
+
     // Pass principal: vuelve al framebuffer de la ventana con su viewport.
     backend.bindDefaultFramebuffer();
     if (ctx.framebufferWidth <= 0 || ctx.framebufferHeight <= 0) {
@@ -168,8 +202,34 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     if (meshRenderer_) {
         if (ctx.modo2D) {
             meshRenderer_->setHorizonteVisual(0.0f, 1.0e9f);
+            meshRenderer_->setNiebla(false, nullptr, 0.0f, 1.0f);
         } else {
             meshRenderer_->setHorizonteVisual(horizonte.inicio, horizonte.fin);
+            bool nieblaActiva = false;
+            float colorNiebla[3] = {0.78f, 0.72f, 0.60f};
+            float inicioNiebla = 22.0f;
+            float finNiebla = 95.0f;
+            if (ctx.gameObjects && !ctx.gameObjects->isEmpty()) {
+                Position<GameObject*>* pos = ctx.gameObjects->first();
+                while (pos && pos->getElement()) {
+                    Skybox* sb = pos->getElement()->getComponent<Skybox>();
+                    if (sb && sb->getVisible()) {
+                        nieblaActiva = sb->getFogEnabled();
+                        const float* fc = sb->getFogColor();
+                        colorNiebla[0] = fc[0];
+                        colorNiebla[1] = fc[1];
+                        colorNiebla[2] = fc[2];
+                        inicioNiebla = sb->getFogStart();
+                        finNiebla = sb->getFogEnd();
+                        break;
+                    }
+                    pos = (pos != ctx.gameObjects->last())
+                              ? ctx.gameObjects->next(pos)
+                              : nullptr;
+                }
+            }
+            meshRenderer_->setNiebla(nieblaActiva, colorNiebla, inicioNiebla,
+                                     finNiebla);
         }
     }
 

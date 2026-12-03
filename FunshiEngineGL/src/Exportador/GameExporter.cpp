@@ -56,6 +56,56 @@ std::string raizDelEngine() {
     return encontrada;
 }
 
+// Detecta si el proyecto exportado contiene archivos HTML de interfaz bajo src/.
+bool proyectoUsaInterfazHtml(const std::string& nombreProyecto) {
+    const std::string srcDir = EditorConfig::directorioSrc(nombreProyecto);
+    std::error_code ec;
+    if (!fs::is_directory(srcDir, ec) || ec) return false;
+    fs::recursive_directory_iterator it(
+        srcDir, fs::directory_options::skip_permission_denied, ec);
+    const fs::recursive_directory_iterator fin;
+    for (; !ec && it != fin; it.increment(ec)) {
+        std::error_code ecTipo;
+        if (!it->is_regular_file(ecTipo) || ecTipo) continue;
+        std::string ext = it->path().extension().string();
+        std::transform(ext.begin(), ext.end(), ext.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (ext == ".html" || ext == ".htm") return true;
+    }
+    return false;
+}
+
+#ifdef FUNSHI_CEF
+// Copia el runtime de CEF (libcef + recursos/locales) desde la carpeta del
+// ejecutable del editor hacia la salida del juego exportado.
+void copiarRuntimeCef(const std::string& salida) {
+    const fs::path origen(ProjectPaths::directorioEjecutable());
+    const fs::path destino(salida);
+    std::error_code ec;
+    static const char* kArchivosCef[] = {
+        "libcef.so", "libcef.dll", "chrome_elf.dll",
+        "libEGL.so", "libGLESv2.so", "libEGL.dll", "libGLESv2.dll",
+        "libvk_swiftshader.so", "libvulkan.so.1", "vk_swiftshader_icd.json",
+        "icudtl.dat", "v8_context_snapshot.bin", "snapshot_blob.bin",
+        "resources.pak", "chrome_100_percent.pak", "chrome_200_percent.pak"};
+    for (const char* nombre : kArchivosCef) {
+        const fs::path src = origen / nombre;
+        if (fs::is_regular_file(src, ec) && !ec) {
+            fs::copy_file(src, destino / nombre,
+                          fs::copy_options::overwrite_existing, ec);
+            ec.clear();
+        }
+    }
+    const fs::path localesOrigen = origen / "locales";
+    if (fs::is_directory(localesOrigen, ec) && !ec) {
+        fs::copy(localesOrigen, destino / "locales",
+                 fs::copy_options::recursive |
+                     fs::copy_options::overwrite_existing,
+                 ec);
+    }
+}
+#endif
+
 }  // namespace
 
 // Sustituye TODAS las apariciones de `busqueda` en `texto` (marcadores del
@@ -242,6 +292,8 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 # queda ON porque el motor incluye AssimpMeshLoader sin guards.
 set(BUILD_RUNTIME ON CACHE BOOL "" FORCE)
 set(FUNSHI_JAVA ON CACHE BOOL "" FORCE)
+set(FUNSHI_WEBUI @WEBUI@ CACHE BOOL "" FORCE)
+set(FUNSHI_CEF @CEF@ CACHE BOOL "" FORCE)
 
 # Los sanitizadores (ASan/UBSan) son para el build de trabajo del motor: el
 # toolchain de la exportacion (MinGW) no trae sus runtimes, asi que activarlos
@@ -263,8 +315,16 @@ endif()
 # Linux el binario las resuelve via $ORIGIN/lib (BUILD_RPATH).
 set_target_properties(@EXE@ PROPERTIES BUILD_RPATH "$ORIGIN/lib")
 )";
+    const bool usaHtml = proyectoUsaInterfazHtml(cfg_.nombreProyecto);
+#ifdef FUNSHI_CEF
+    const bool habilitarCef = usaHtml;
+#else
+    const bool habilitarCef = false;
+#endif
     reemplazarTodo(cmakeContent, "@ENGINE@", engineSrc);
     reemplazarTodo(cmakeContent, "@EXE@", cfg_.nombreEjecutable);
+    reemplazarTodo(cmakeContent, "@WEBUI@", usaHtml ? "ON" : "OFF");
+    reemplazarTodo(cmakeContent, "@CEF@", habilitarCef ? "ON" : "OFF");
 
     // Guardar CMakeLists.txt principal
     std::ofstream cmakeFile(buildDir + "/CMakeLists.txt");
@@ -436,6 +496,11 @@ bool GameExporter::copiarAssetsYDependencias(const std::string& buildDir) {
 
     // 6. Dependencias de sistema (.so/.dll) que el binario necesita para arrancar
     copiarDependenciasRuntime(buildDir);
+#ifdef FUNSHI_CEF
+    if (proyectoUsaInterfazHtml(cfg_.nombreProyecto)) {
+        copiarRuntimeCef(cfg_.directorioSalida);
+    }
+#endif
 
     log("Assets y dependencias copiados exitosamente");
     return true;

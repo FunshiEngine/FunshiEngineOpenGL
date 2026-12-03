@@ -18,6 +18,8 @@
 */
 #include "CubeCollider.h"
 
+#include <algorithm>
+#include <cstring>
 #include <memory>
 #include <btBulletDynamicsCommon.h>
 
@@ -25,18 +27,71 @@
 #include "../../../Rendering/Lineas/LineRenderer.h"
 
 namespace {
-// Ancho del wireframe del collider en pixeles (2 px: se ve al-redondeado sin
-// tapar la geometria).
 constexpr float kAnchoWire = 2.0f;
+const char kCubeColliderMagicV2[4] = {'F', 'C', 'b', '2'};
 } // namespace
 
 CubeCollider::CubeCollider(float radio, Transform* transformOfDadObject,
                            GameObject* owner)
-    : Collider(radio, transformOfDadObject, owner) {}
+    : Collider(radio, transformOfDadObject, owner),
+      halfExtents_{radio, radio, radio} {}
+
+CubeCollider::CubeCollider(float hx, float hy, float hz,
+                           Transform* transformOfDadObject, GameObject* owner)
+    : Collider(std::max({hx, hy, hz, 0.01f}), transformOfDadObject, owner),
+      halfExtents_{hx > 0.f ? hx : 0.5f, hy > 0.f ? hy : 0.5f,
+                   hz > 0.f ? hz : 0.5f} {}
+
+void CubeCollider::setRadio(float r) {
+    if (r > 0.f) {
+        Collider::setRadio(r);
+        halfExtents_[0] = r;
+        halfExtents_[1] = r;
+        halfExtents_[2] = r;
+        invalidateCollisionShape();
+    }
+}
+
+void CubeCollider::setHalfExtents(float hx, float hy, float hz) {
+    if (hx > 0.f) halfExtents_[0] = hx;
+    if (hy > 0.f) halfExtents_[1] = hy;
+    if (hz > 0.f) halfExtents_[2] = hz;
+    Collider::setRadio(std::max({halfExtents_[0], halfExtents_[1], halfExtents_[2]}));
+    invalidateCollisionShape();
+}
+
+void CubeCollider::serializeComponent(std::ofstream* file) {
+    if (!file || !file->is_open()) return;
+    file->write(kCubeColliderMagicV2, sizeof(kCubeColliderMagicV2));
+    Collider::serializeComponent(file);
+    file->write(reinterpret_cast<const char*>(halfExtents_), sizeof(halfExtents_));
+}
+
+void CubeCollider::deserializeComponent(std::ifstream* file) {
+    if (!file || !file->is_open()) return;
+    const std::streampos inicio = file->tellg();
+    char magic[4] = {};
+    file->read(magic, sizeof(magic));
+    const bool esV2 =
+        file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
+        std::memcmp(magic, kCubeColliderMagicV2, sizeof(kCubeColliderMagicV2)) == 0;
+    if (!esV2) {
+        file->clear();
+        file->seekg(inicio);
+    }
+    Collider::deserializeComponent(file);
+    if (esV2) {
+        file->read(reinterpret_cast<char*>(halfExtents_), sizeof(halfExtents_));
+    } else {
+        halfExtents_[0] = radio;
+        halfExtents_[1] = radio;
+        halfExtents_[2] = radio;
+    }
+}
 
 std::unique_ptr<btCollisionShape> CubeCollider::createCollisionShape() {
-    // Usar el radio como la mitad de tamano (box usa half extents)
-    return std::make_unique<btBoxShape>(btVector3(radio, radio, radio));
+    return std::make_unique<btBoxShape>(
+        btVector3(halfExtents_[0], halfExtents_[1], halfExtents_[2]));
 }
 
 void CubeCollider::dibujarCollider() {
@@ -45,15 +100,10 @@ void CubeCollider::dibujarCollider() {
     float modelArr[16];
     buildMatrixFromTransform(&globalT, modelArr);
 
-    // El collider expone solo geometria local (cubo al radio); el dibujado lo
-    // hace la capa de Rendering con el batch de lineas.
     const float verde[4] = {0.0f, 1.0f, 0.0f, 1.0f};
-
-    // Cubo en origen local
-    const float semilado[3] = {radio, radio, radio};
     const float origen[3] = {0.0f, 0.0f, 0.0f};
 
     LineBuilder builder;
-    builder.agregarCaja(origen, semilado, verde);
+    builder.agregarCaja(origen, halfExtents_, verde);
     lineRenderer().dibujar(builder, obtenerWireBatch(), modelArr, kAnchoWire);
 }

@@ -50,7 +50,10 @@ TextureGL& TextureGL::operator=(TextureGL&& other) noexcept {
     return *this;
 }
 
-void TextureGL::upload(const Image& image) {
+void TextureGL::upload(const Image& image,
+                       Rendering::Backend::TextureFilter filter,
+                       bool clampToEdge,
+                       bool generateMipmaps) {
     if (image.isEmpty() || image.width <= 0 || image.height <= 0) return;
 
     destroy();
@@ -59,6 +62,9 @@ void TextureGL::upload(const Image& image) {
     gpuImage.width = image.width;
     gpuImage.height = image.height;
     gpuImage.pixels = image.pixels.data();
+    gpuImage.filter = filter;
+    gpuImage.clampToEdge = clampToEdge;
+    gpuImage.generateMipmaps = generateMipmaps;
 
     texture_ = backend_->createTexture2D(gpuImage);
     if (texture_ == Rendering::Backend::kInvalidHandle) return;

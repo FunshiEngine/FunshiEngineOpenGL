@@ -96,6 +96,17 @@ public:
         horizonteInicio_ = inicio;
         horizonteFin_ = fin;
     }
+    void setNiebla(bool activa, const float color[3], float inicio,
+                   float fin) noexcept {
+        nieblaActiva_ = activa;
+        if (color) {
+            nieblaColor_[0] = color[0];
+            nieblaColor_[1] = color[1];
+            nieblaColor_[2] = color[2];
+        }
+        nieblaInicio_ = inicio;
+        nieblaFin_ = fin;
+    }
 
     // Dibuja una malla ya resuelta con su matriz mundo ya calculada. Es el
     // camino que usa un GameObject con componente Model: el contexto solo
@@ -124,6 +135,10 @@ public:
         bool esCubo = false;
         glm::vec3 posicionLuz{0.f};
         float alcance = 1.f;
+        // Skinning opcional: matrices de huesos si el objeto tiene
+        // AnimadorEsqueletico con pose evaluada.
+        const glm::mat4* huesos = nullptr;
+        int cantidadHuesos = 0;
     };
 
     // Dibuja la malla en el pase de profundidad: solo escribe la profundidad
@@ -176,6 +191,10 @@ private:
     float globalAmbient_[3] = {0.15f, 0.15f, 0.15f};
     float horizonteInicio_ = 40.0f;
     float horizonteFin_ = 150.0f;
+    bool nieblaActiva_ = false;
+    float nieblaColor_[3] = {0.78f, 0.72f, 0.60f};
+    float nieblaInicio_ = 22.0f;
+    float nieblaFin_ = 95.0f;
 
     // Compila el shader por defecto la primera vez. No lanza: si el pipeline
     // moderno no esta disponible, deja available() == false.

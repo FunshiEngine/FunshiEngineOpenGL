@@ -26,6 +26,7 @@
 #include <filesystem>
 #include <cmath>
 #include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
 
 using Localizacion::Texto;
 
@@ -166,7 +167,7 @@ void TerminalInterface::contentGUI() {
     ImGui::Text(Localizacion::tr(Texto::Proyecto),
                 nombreProyecto.empty() ? Localizacion::tr(Texto::SinProyecto) : nombreProyecto.c_str());
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(200.0f);
+    ImGui::SetNextItemWidth(Ui::px(200.0f));
     if (!sesion_.estaActiva() && ImGui::BeginCombo(
             Localizacion::etiqueta(Texto::Shell).c_str(), shellActual_.c_str())) {
         for (const std::string& shell : shells_) {

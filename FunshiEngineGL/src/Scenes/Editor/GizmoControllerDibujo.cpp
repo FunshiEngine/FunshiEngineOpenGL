@@ -25,8 +25,13 @@ void GizmoController::dibujarYRastrear(ImGuiIO& io, CameraComponent* camara,
     // se trunca igual que en GameScene cuando se pasa al renderer (fbW/fbH).
     float view[16], projection[16];
     camara->getViewMatrix(view);
-    const int fbW = static_cast<int>(io.DisplaySize.x);
-    const int fbH = static_cast<int>(io.DisplaySize.y);
+    const float rx = vpEnPanel_ ? vpX_ : 0.0f;
+    const float ry = vpEnPanel_ ? vpY_ : 0.0f;
+    const int fbW = static_cast<int>((vpEnPanel_ && vpW_ > 1.0f) ? vpW_ : io.DisplaySize.x);
+    const int fbH = static_cast<int>((vpEnPanel_ && vpH_ > 1.0f) ? vpH_ : io.DisplaySize.y);
+    if (fbW <= 0 || fbH <= 0) return;
+    ImGuizmo::SetDrawlist(vpDrawList_ ? vpDrawList_ : ImGui::GetForegroundDrawList());
+    ImGuizmo::SetRect(rx, ry, static_cast<float>(fbW), static_cast<float>(fbH));
     camara->getProjectionMatrix(
         projection, static_cast<float>(fbW) / static_cast<float>(fbH));
 

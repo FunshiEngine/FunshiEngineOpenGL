@@ -27,6 +27,7 @@
 #include <cmath>
 #include <filesystem>
 #include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
 
 using Localizacion::Texto;
 
@@ -135,11 +136,11 @@ void ExportDialog::renderFormulario() {
     ImGui::Spacing();
     ImGui::Separator();
 
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Exportar).c_str(), ImVec2(120, 0))) {
+    if (ImGui::Button(Localizacion::etiqueta(Texto::Exportar).c_str(), Ui::px(120, 0))) {
         iniciarExportacion();
     }
     ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), ImVec2(120, 0))) {
+    if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
         abierto_ = false;
     }
 }
@@ -155,11 +156,11 @@ void ExportDialog::renderProgreso() {
     ImGui::SameLine();
     ImGui::Text("  %s", estado_.etapa().c_str());
 
-    ImGui::ProgressBar(estado_.progreso(), ImVec2(300, 0), "");
+    ImGui::ProgressBar(estado_.progreso(), Ui::px(300, 0), "");
 
     if (estado_.hayMensaje()) {
         ImGui::Spacing();
-        ImGui::BeginChild("Log", ImVec2(400, 150), true);
+        ImGui::BeginChild("Log", Ui::px(400, 150), true);
         ImGui::TextWrapped("%s", estado_.mensaje().c_str());
         ImGui::EndChild();
     }
@@ -167,7 +168,7 @@ void ExportDialog::renderProgreso() {
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::BeginDisabled(estado_.exportando());
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Cerrar).c_str(), ImVec2(120, 0))) {
+    if (ImGui::Button(Localizacion::etiqueta(Texto::Cerrar).c_str(), Ui::px(120, 0))) {
         abierto_ = false;
     }
     ImGui::EndDisabled();
@@ -194,11 +195,11 @@ void ExportDialog::renderResultado() {
     ImGui::Spacing();
     ImGui::Separator();
 
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Cerrar).c_str(), ImVec2(120, 0))) {
+    if (ImGui::Button(Localizacion::etiqueta(Texto::Cerrar).c_str(), Ui::px(120, 0))) {
         abierto_ = false;
     }
     ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::ExportarOtraVez).c_str(), ImVec2(180, 0))) {
+    if (ImGui::Button(Localizacion::etiqueta(Texto::ExportarOtraVez).c_str(), Ui::px(180, 0))) {
         // Vuelta al formulario: el resultado anterior se descarta y el
         // proyecto sigue siendo el mismo.
         estado_.reiniciar();

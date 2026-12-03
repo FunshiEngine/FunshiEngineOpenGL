@@ -54,6 +54,9 @@ class SceneRenderer;
 class AudioEngine;
 class MiniAudioBackend;
 class GizmoController;
+class RenderTarget;
+class VigilanteEscenaExterna;
+struct ImDrawList;
 class PreviewMaterial;
 class UIRenderer;
 class UIComponent;
@@ -83,7 +86,12 @@ private:
     // es la primera camara de la escena (o la que se siembra al inicio).
     GameObject* requestedActiveCamera = nullptr;
     int contadorCamaras = 0;
-    bool ventanaCamarasAbierta = true;
+    bool ventanaCamarasAbierta = false;
+    // Menu contextual del viewport (clic derecho sin arrastre): se pide desde
+    // EditorInput al soltar el boton y se dibuja dentro de GameScene::GUI().
+    bool menuViewportPendiente_ = false;
+    float menuViewportX_ = 0.0f;
+    float menuViewportY_ = 0.0f;
     std::unique_ptr<SceneRegistry> sceneRegistry;
     std::unique_ptr<PhysicsEngine> phisics;
     // Registro central de assets (meshes CPU compartidos). Se inyecta a
@@ -148,6 +156,14 @@ private:
     bool resetSimulacionPendiente = false;
     int camaraActivaAlIniciar = -1;
     std::string directorioEscena_;
+    std::string rutaEscenaTxt_;
+    std::string directorioMemoryProyecto_;
+    std::unique_ptr<VigilanteEscenaExterna> vigilanteEscena_;
+    size_t tokenEventosDirty_ = 0;
+    bool cargandoEscena_ = false;
+    bool recargaExternaPendiente_ = false;
+    std::size_t ultimoTamUndo_ = 0;
+    void recargarEscenaDesdeDisco();
     std::string directorioSnapshot_;
     std::string indiceSnapshot_;
     bool menuActivo = false;
@@ -199,6 +215,16 @@ private:
     bool restaurarSnapshotSimulacion();
     void eliminarSnapshotSimulacion() noexcept;
     void limpiarRuntimeSimulacion();
+    // Viewport principal embebido en el panel dockable "Scene view".
+    std::unique_ptr<RenderTarget> sceneViewTarget_;
+    float sceneViewX_ = 0.0f;
+    float sceneViewY_ = 0.0f;
+    float sceneViewW_ = 0.0f;
+    float sceneViewH_ = 0.0f;
+    bool sceneViewActivo_ = false;
+    bool sceneViewHovered_ = false;
+    ImDrawList* sceneViewDrawList_ = nullptr;
+    void pintarPanelSceneView();
     // Muestra las vistas previas del SceneRenderer (textura FBO por camara con
     // "Vista previa" activo) como ventanas ImGui.
     void pintarViewportsGUI();
@@ -221,6 +247,7 @@ private:
     // (preview del editor). Solo corre con GUI del editor; en el juego
     // exportado no hay seleccion ni ventana.
     void pintarVistaInterfaz();
+    void pintarMenuContextualViewport();
 
     // Cola de compilacion de scripts (play mode). Cada script se agenda y se
     // procesa en DOS fases para que la barra de estado muestre "Compilando X
@@ -276,6 +303,7 @@ public:
     AudioEngine* getAudioEngine() const noexcept;
     void GUI();
     void pintarVentanaCamaras();
+    void solicitarMenuContextualViewport(float x, float y) noexcept;
     void update(float deltaTime);
 
     // Recorre la escena y pide a cada emisor de particulas que suelte las
@@ -283,6 +311,11 @@ public:
     void emitirParticulas(float deltaTime);
     void registrarTeclaScript(int key, int action);
     void registrarMouseScript(double x, double y);
+    void registrarBotonMouseScript(int button, int action);
+    void descartarDeltaMouseScript();
+    bool cursorBloqueadoPorScripts() const noexcept {
+        return inputScripts.cursorBloqueado();
+    }
     // Si el puntero esta encima de un boton del HUD nativo: el juego no debe
     // seguir girando la camara con el raton mientras el boton lo tiene.
     bool ratonSobreInterfazNativa() const noexcept;
@@ -346,6 +379,7 @@ public:
     bool isEditorActivo() const;
     bool isEditorGUIVisible() const noexcept;
     bool isModoJuego() const noexcept;
+    bool ratonSobreSceneView() const noexcept { return sceneViewActivo_ && sceneViewHovered_; }
     void clearSelection();
 
     // Acceso al controlador del editor para comandos (undo/redo)

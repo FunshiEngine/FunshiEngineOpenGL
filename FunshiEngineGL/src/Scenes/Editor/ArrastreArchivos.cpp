@@ -33,6 +33,7 @@
 #include "../../Objetos/Prefab.h"
 #include "../../Objetos/PrefabLibrary.h"
 #include "../../Objetos/Componentes/Audio/AudioSource.h"
+#include "../../Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "../../Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "../../Objetos/Componentes/Escena/Transform.h"
 #include "../../Objetos/Componentes/Interfaz/InterfaceComponent.h"
@@ -108,6 +109,9 @@ bool configurar(EditorController& editor, GameObject& objeto, TipoArchivo tipo,
     }
     case TipoArchivo::PerfilParticulas:
         componenteDe<EmisorParticulas>(objeto, nuevo)->setRutaPerfil(ruta);
+        return true;
+    case TipoArchivo::ClipAnimacion:
+        componenteDe<AnimadorTransform>(objeto, nuevo)->setRutaClip(ruta);
         return true;
     case TipoArchivo::InterfazHtml:
         componenteDe<InterfaceComponent>(objeto, nuevo)->setRutaHtml(ruta);

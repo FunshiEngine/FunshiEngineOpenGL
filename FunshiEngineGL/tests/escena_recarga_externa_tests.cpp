@@ -1,0 +1,91 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+    SPDX-License-Identifier: Apache-2.0
+*/
+// Pruebas headless de VigilanteEscenaExterna (recarga en vivo + bandera dirty).
+#include <cassert>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+#include "Scenes/VigilanteEscenaExterna.h"
+
+namespace fs = std::filesystem;
+
+int main() {
+    const fs::path base = fs::temp_directory_path() / "funshi_vigilante_test";
+    std::error_code ec;
+    fs::remove_all(base, ec);
+
+    const fs::path dirMem = base / "Memory";
+    const fs::path dirBin = dirMem / "Binarios";
+    const fs::path dirScene = dirBin / "Scene";
+    fs::create_directories(dirScene, ec);
+
+    const fs::path txt = dirBin / "SceneBBDDObjetos.txt";
+    const fs::path manifest = dirBin / "SceneSceneAssets.json";
+    const fs::path obj1 = dirScene / "ObjectN1.db";
+
+    auto escribir = [](const fs::path& p, const std::string& contenido) {
+        std::ofstream out(p, std::ios::trunc | std::ios::binary);
+        out << contenido;
+    };
+
+    escribir(txt, "1\n");
+    escribir(manifest, "{\"version\":1,\"assets\":{}}\n");
+    escribir(obj1, "datos_v1");
+
+    {
+        VigilanteEscenaExterna vig;
+        vig.configurar(dirMem.string(), txt.string(), dirScene.string(), 0.05f);
+
+        // 1. Sin cambios externos no dispara recarga.
+        assert(!vig.actualizarYDetectarCambioExterno(0.10f));
+        assert(!VigilanteEscenaExterna::hayCambiosSinGuardarEnDisco(dirMem.string()));
+
+        // 2. Marcar dirty escribe Memory/.editor_dirty con PID vivo.
+        vig.fijarCambiosSinGuardar(true);
+        assert(vig.tieneCambiosSinGuardar());
+        int pidLeido = 0;
+        assert(VigilanteEscenaExterna::hayCambiosSinGuardarEnDisco(dirMem.string(), &pidLeido));
+        assert(pidLeido > 0);
+
+        // 3. Limpiar dirty (como al guardar) remueve la bandera.
+        vig.fijarCambiosSinGuardar(false);
+        assert(!vig.tieneCambiosSinGuardar());
+        assert(!VigilanteEscenaExterna::hayCambiosSinGuardarEnDisco(dirMem.string()));
+
+        // 4. Escritura externa (simula CLI): detectada tras debounce.
+        escribir(obj1, "datos_v2_actualizados_desde_fuera");
+        escribir(manifest, "{\"version\":1,\"assets\":{\"1\":{\"malla\":\"Modelos/soldado.obj\"}}}\n");
+
+        bool detectado = false;
+        for (int i = 0; i < 12; ++i) {
+            if (vig.actualizarYDetectarCambioExterno(0.05f)) {
+                detectado = true;
+                break;
+            }
+        }
+        assert(detectado);
+
+        // 5. Tras sincronizar con disco ya no dispara de nuevo.
+        vig.marcarSincronizadoConDisco();
+        assert(!vig.actualizarYDetectarCambioExterno(0.10f));
+        assert(!vig.actualizarYDetectarCambioExterno(0.40f));
+
+        // 6. Al destruirse limpia .editor_dirty si quedaba activa.
+        vig.fijarCambiosSinGuardar(true);
+    }
+    assert(!VigilanteEscenaExterna::hayCambiosSinGuardarEnDisco(dirMem.string()));
+
+    // 7. Bandera huerfana con PID inexistente se limpia sola.
+    escribir(dirMem / ".editor_dirty", "pid=99999999\n");
+    assert(!VigilanteEscenaExterna::hayCambiosSinGuardarEnDisco(dirMem.string()));
+    assert(!fs::exists(dirMem / ".editor_dirty"));
+
+    fs::remove_all(base, ec);
+    std::cout << "OK: escena-recarga-externa-tests\n";
+    return 0;
+}

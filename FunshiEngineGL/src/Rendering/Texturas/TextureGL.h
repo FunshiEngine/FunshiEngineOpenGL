@@ -48,7 +48,11 @@ public:
     TextureGL& operator=(TextureGL&& other) noexcept;
 
     // Sube la imagen CPU a GPU (reemplaza cualquier textura previa).
-    void upload(const Image& image);
+    void upload(
+        const Image& image,
+        Rendering::Backend::TextureFilter filter = Rendering::Backend::TextureFilter::Linear,
+        bool clampToEdge = false,
+        bool generateMipmaps = false);
 
     bool isUploaded() const { return texture_ != Rendering::Backend::kInvalidHandle; }
     int getWidth() const { return width_; }

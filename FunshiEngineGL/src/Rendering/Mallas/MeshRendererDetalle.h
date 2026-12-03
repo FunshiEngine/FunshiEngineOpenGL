@@ -30,6 +30,7 @@
 #include "../../Assets/Mallas/Mesh.h"
 #include "../../Assets/Imagenes/TextureManager.h"
 #include "../../Iluminacion/LightSystem.h"
+#include "../../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../../Objetos/Componentes/Render/Color.h"
 #include "../../Objetos/Componentes/Render/IMaterial.h"
 #include "../../Objetos/Componentes/Render/IResolutorMateriales.h"

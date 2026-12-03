@@ -34,6 +34,7 @@
 #include "../Objetos/ClonadorObjetos.h"
 #include "../Objetos/NombreUnico.h"
 #include "../Objetos/Componentes/Escena/Transform.h"
+#include "../Objetos/Componentes/Escena/CameraComponent.h"
 #include "../Objetos/Componentes/RigidBody/RigidBody.h"
 #include "../Objetos/Componentes/Colliders/Collider.h"
 #include "../Objetos/Componentes/Colliders/CubeCollider.h"
@@ -49,6 +50,14 @@
 #include "../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "../Objetos/Componentes/Interfaz/UIComponent.h"
+#include "../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
+#include "../Objetos/Componentes/Efectos/AnimadorTransform.h"
+#include "../Objetos/Componentes/Efectos/EmisorParticulas.h"
+#include "../Objetos/Componentes/Juego2D/Animador2D.h"
+#include "../Objetos/Componentes/Render/SpriteRenderer.h"
+#include "../Objetos/Componentes/Render/Material.h"
+#include "../Objetos/Componentes/Render/Materiales.h"
+#include "../Particulas/SistemaParticulas.h"
 #include "../WebUI/EstadoInterfaces.h"
 
 namespace MotorScript {
@@ -90,6 +99,8 @@ using namespace ScriptGameObjectDetalle;
 namespace MotorScript {
 
 int serviciosReproducirSonido(const char* ruta, float volumen, bool bucle);
+int serviciosReproducirSonidoEn(const char* ruta, float x, float y, float z,
+                                float volumen, bool bucle);
 void serviciosDetenerSonido(int handle);
 bool serviciosReproducirMusica(const char* ruta, float volumen, float fundido);
 void serviciosDetenerMusica(float fundido);
@@ -109,6 +120,7 @@ bool serviciosDestruirObjeto(void* objeto);
 void* serviciosClonarObjeto(const void* original, void* padre);
 bool serviciosAgregarColliderEsfera(void* objeto, float radio);
 bool serviciosAgregarColliderCubo(void* objeto, float radio);
+bool serviciosAgregarColliderCaja(void* objeto, float hx, float hy, float hz);
 bool serviciosAgregarRigidBody(void* objeto, float masa);
 void* serviciosObjetoDeCollider(const void* collider);
 bool serviciosRaycast(float ox, float oy, float oz, float dx, float dy, float dz, float alcance, float* distancia, float* px, float* py, float* pz, float* nx, float* ny, float* nz, void** collider);
@@ -133,6 +145,25 @@ void serviciosInterfazNativaEstablecerVisible(void* interfaz, bool visible);
 bool serviciosInterfazNativaEstablecerTexto(void* interfaz, const char* idWidget, const char* texto);
 bool serviciosInterfazNativaEstablecerVisibleWidget(void* interfaz, const char* idWidget, bool visible);
 bool serviciosInterfazNativaBotonPulsado(void* interfaz, const char* idWidget);
+bool serviciosBotonMouseSostiene(int boton);
+bool serviciosBotonMousePresionado(int boton);
+bool serviciosBotonMouseSoltado(int boton);
+void serviciosFijarCursorBloqueado(bool bloqueado);
+bool serviciosCursorBloqueado();
+bool serviciosInterfazNativaEstablecerTamanoWidget(void* interfaz, const char* idWidget, float w, float h);
+bool serviciosInterfazNativaEstablecerColorWidget(void* interfaz, const char* idWidget, float r, float g, float b, float a);
+bool serviciosInterfazNativaEstablecerPosicionWidget(void* interfaz, const char* idWidget, float x, float y);
+bool serviciosInterfazNativaBotonSobre(const void* interfaz, const char* idWidget);
+bool serviciosInterfazNativaEstablecerTexturaWidget(void* interfaz, const char* idWidget, const char* ruta);
+bool serviciosFijarCamaraActiva(void* objetoCamara);
+bool serviciosRedIniciarHost(int puerto, int maxClientes);
+bool serviciosRedConectar(const char* ip, int puerto);
+void serviciosRedCerrar();
+int serviciosRedEstado();
+int serviciosRedMiPeerId();
+int serviciosRedCantidadPeers();
+bool serviciosRedEnviar(int peerDestino, const void* datos, int tam, bool confiable);
+int serviciosRedRecibir(int* outPeerId, void* buffer, int maxTam);
 
 }  // namespace MotorScript
 
@@ -148,6 +179,9 @@ extern InputScripts* g_input;
 extern PhysicsEngine* g_fisica;
 extern EditorController* g_editor;
 extern EstadoInterfaces* g_interfaces;
+extern SistemaParticulas* g_particulas;
+extern bool (*g_fijarCamara)(void* contexto, GameObject* camara);
+extern void* g_contextoCamara;
 extern ScriptAudioHandles g_sonidosScript;
 extern std::vector<AltaPendiente> altasPendientes_;
 extern std::vector<ComponentePendiente> componentesPendientes_;

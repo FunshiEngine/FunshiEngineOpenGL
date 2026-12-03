@@ -34,6 +34,7 @@
 #include <iostream>
 #include <string>
 
+#include "../FunshiEngineGL/src/Exportador/ConfigJuegoExportado.h"
 #include "../FunshiEngineGL/src/Exportador/EstadoExportacion.h"
 #include "../FunshiEngineGL/src/Exportador/GameExporter.h"
 #include "../FunshiEngineGL/src/Exportador/ImportacionesPE.h"
@@ -398,6 +399,44 @@ static void comprobarDirectorioBuild() {
     std::filesystem::remove_all(otro, ec);
 }
 
+static void comprobarManifiestoExportado() {
+    CarpetaTemporal carpeta("manifiesto");
+    const std::string ruta =
+        ConfigJuegoExportado::rutaPorDefecto(carpeta.ruta.string());
+
+    ConfigJuegoExportado::Datos origen;
+    origen.proyecto = "Pong2D";
+    origen.modoJuego = true;
+    origen.dimension = DimensionProyecto::DosD;
+    origen.camaraActivaId = 7;
+
+    CHECK(ConfigJuegoExportado::escribir(ruta, origen),
+          "se escribe JuegoExportado.json con dimension y camara activa");
+
+    ConfigJuegoExportado::Datos leido;
+    CHECK(ConfigJuegoExportado::leer(ruta, leido),
+          "se lee JuegoExportado.json completo");
+    CHECK(leido.proyecto == "Pong2D" && leido.modoJuego,
+          "el manifiesto conserva proyecto y modoJuego");
+    CHECK(leido.dimension == DimensionProyecto::DosD,
+          "el manifiesto conserva dimension 2D");
+    CHECK(leido.camaraActivaId == 7,
+          "el manifiesto conserva camaraActivaId");
+
+    // Compatibilidad hacia atras: un manifiesto viejo sin dimension/camara
+    // cae a 3D y seleccion automatica (-1).
+    {
+        std::ofstream legado(ruta, std::ios::trunc);
+        legado << "{\"proyecto\":\"Viejo\",\"modoJuego\":true}";
+    }
+    ConfigJuegoExportado::Datos leidoLegado;
+    CHECK(ConfigJuegoExportado::leer(ruta, leidoLegado),
+          "un manifiesto previo sin dimension/camara se lee igual");
+    CHECK(leidoLegado.dimension == DimensionProyecto::TresD &&
+              leidoLegado.camaraActivaId == -1,
+          "un manifiesto previo usa defaults 3D y camara -1");
+}
+
 int main() {
     comprobarPrecondiciones();
     comprobarEstado();
@@ -406,6 +445,7 @@ int main() {
     comprobarDependencias();
     comprobarLogExportacion();
     comprobarDirectorioBuild();
+    comprobarManifiestoExportado();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

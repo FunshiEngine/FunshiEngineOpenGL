@@ -201,12 +201,13 @@ int EjecutarJuego(int argc, char* argv[]) {
     // El juego exportado NO replica la estructura FunshiEngine-DATA/Proyects: las escenas
     // y assets están directamente en scenes/ y assets/ junto al ejecutable.
     std::string dirEjecutable = ProjectPaths::directorioEjecutable();
-    std::string nombreProyecto;
-    bool modoJuego = true;
-    if (!ConfigJuegoExportado::leer(ConfigJuegoExportado::rutaPorDefecto(dirEjecutable), nombreProyecto, modoJuego)) {
+    ConfigJuegoExportado::Datos configJuego;
+    if (!ConfigJuegoExportado::leer(
+            ConfigJuegoExportado::rutaPorDefecto(dirEjecutable), configJuego)) {
         std::cerr << "Advertencia: no se encontro JuegoExportado.json, usando configuracion por defecto\n";
-        nombreProyecto = "JuegoExportado";
+        configJuego.proyecto = "JuegoExportado";
     }
+    const std::string& nombreProyecto = configJuego.proyecto;
 
     // 7. Crear directorios de trabajo si no existen (scripts y cache)
     const std::string dirEjecutableConBarra = dirEjecutable.back() == '/' || dirEjecutable.back() == '\\' 
@@ -226,11 +227,13 @@ int EjecutarJuego(int argc, char* argv[]) {
     // contra el cwd desde donde se lanzo (que dejaria las mallas sin
     // encontrar y la pantalla en negro).
     EditorConfig::fijarRaizAssets(dirEjecutable);
+    scene->setDimension(configJuego.dimension);
     const std::string sceneBBDD = dirEjecutableConBarra + "scenes/Scene.db";
     const std::string sceneDir = dirEjecutableConBarra + "scenes/SceneDir";
     
     if (fs::exists(sceneBBDD)) {
         scene->loadScene(sceneBBDD, sceneDir);
+        scene->setActiveCameraById(configJuego.camaraActivaId);
         std::cout << "[juego] Escena cargada desde: " << sceneBBDD << '\n';
     } else {
         std::cerr << "[juego] ADVERTENCIA: No se encontro Scene.db en: " << sceneBBDD << '\n';
@@ -300,6 +303,7 @@ int EjecutarJuego(int argc, char* argv[]) {
         // update() avanza la fisica, los scripts y las animaciones.
         // gameScene() dibuja el frame con el estado ya actualizado.
         scene->update(Time::getDeltaTime());
+        input->aplicarModoCursor(window);
 
         // El frame arranca limpio: el color de fondo del perfil y el buffer de
         // profundidad a cero. Sin esta limpieza el test de profundidad

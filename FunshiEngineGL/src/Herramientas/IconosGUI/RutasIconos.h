@@ -69,26 +69,31 @@ inline std::string directorioEjecutable() {
 //     build vive en la raiz del repositorio con las fuentes un nivel mas
 //     abajo (build/Release/ -> ../../FunshiEngineGL/Imagenes).
 //  2) Relativas al directorio de trabajo (fallback historico).
-inline std::vector<std::string> carpetasImagenes() {
+// Carpetas candidatas de un recurso del editor (Imagenes, Fuentes...): junto
+// al ejecutable instalado o en el checkout al correr desde un build.
+inline std::vector<std::string> carpetasRecurso(const std::string& sub) {
     std::vector<std::string> carpetas;
     const std::string exeDir = directorioEjecutable();
+    const char* prefijos[] = {"", "../", "../FunshiEngineGL/", "../../", "../../FunshiEngineGL/",
+                              "../../../", "../../../FunshiEngineGL/"};
     if (!exeDir.empty()) {
-        carpetas.push_back(exeDir + "Imagenes/");
-        carpetas.push_back(exeDir + "../Imagenes/");
-        carpetas.push_back(exeDir + "../FunshiEngineGL/Imagenes/");
-        carpetas.push_back(exeDir + "../../Imagenes/");
-        carpetas.push_back(exeDir + "../../FunshiEngineGL/Imagenes/");
-        carpetas.push_back(exeDir + "../../../Imagenes/");
-        carpetas.push_back(exeDir + "../../../FunshiEngineGL/Imagenes/");
+        for (const char* p : prefijos) carpetas.push_back(exeDir + p + sub + "/");
     }
-    carpetas.emplace_back("Imagenes/");
-    carpetas.emplace_back("../Imagenes/");
-    carpetas.emplace_back("../FunshiEngineGL/Imagenes/");
-    carpetas.emplace_back("../../Imagenes/");
-    carpetas.emplace_back("../../FunshiEngineGL/Imagenes/");
-    carpetas.emplace_back("../../../Imagenes/");
-    carpetas.emplace_back("../../../FunshiEngineGL/Imagenes/");
+    for (const char* p : prefijos) carpetas.push_back(std::string(p) + sub + "/");
     return carpetas;
+}
+
+inline std::vector<std::string> carpetasImagenes() { return carpetasRecurso("Imagenes"); }
+
+// Ruta real de un archivo de recurso (sub = "Fuentes", "Imagenes"...) o cadena
+// vacia si no existe en ninguna de las carpetas candidatas.
+inline std::string resolverRecurso(const std::string& sub, const std::string& nombreRelativo) {
+    for (const std::string& carpeta : carpetasRecurso(sub)) {
+        const std::string ruta = carpeta + nombreRelativo;
+        std::ifstream archivo(ruta.c_str(), std::ios::binary);
+        if (archivo.good()) return ruta;
+    }
+    return std::string();
 }
 
 // Ruta real del archivo (ruta relativa a la carpeta de imagenes) o cadena

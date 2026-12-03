@@ -56,7 +56,9 @@ void MeshGPU::upload(const float* vertices, std::size_t vertexCount,
                      const float* uvs, std::size_t uvCount,
                      const float* tangents, std::size_t tangentCount,
                      const float* bitangents, std::size_t bitangentCount,
-                     const unsigned int* indices, std::size_t indexCount) {
+                     const unsigned int* indices, std::size_t indexCount,
+                     const float* boneIds, std::size_t boneIdCount,
+                     const float* boneWeights, std::size_t boneWeightCount) {
     if (indexCount == 0 || !vertices || vertexCount == 0) return;
 
     destroy();
@@ -74,6 +76,10 @@ void MeshGPU::upload(const float* vertices, std::size_t vertexCount,
     data.bitangentCount = bitangentCount;
     data.indices = indices;
     data.indexCount = indexCount;
+    data.boneIds = boneIds;
+    data.boneIdCount = boneIdCount;
+    data.boneWeights = boneWeights;
+    data.boneWeightCount = boneWeightCount;
 
     buffer_ = backend_->createMesh(data);
     indexCount_ = indexCount;

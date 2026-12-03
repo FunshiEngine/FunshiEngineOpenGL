@@ -386,6 +386,47 @@ void losWidgetsFueraDelRatonNoSeActivan() {
     CHECK(!sistema.fuePulsado("b"), "el boton de abajo no registra el clic");
 }
 
+void propiedadesDinamicasDeWidgets() {
+    LienzoUI lienzo;
+    WidgetUI barra;
+    barra.id = "barraVida";
+    barra.tipo = TipoWidgetUI::Panel;
+    barra.ancla = AnclaUI::ArribaIzquierda;
+    barra.desplazamiento = {10.0f, 10.0f};
+    barra.tamano = {200.0f, 20.0f};
+    lienzo.agregar(barra);
+
+    const std::size_t rev0 = lienzo.revision();
+    CHECK(lienzo.establecerTamano("barraVida", 120.0f, 18.0f),
+          "establecerTamano actualiza el widget existente");
+    CHECK(lienzo.revision() != rev0,
+          "establecerTamano incrementa la revision del lienzo");
+    CHECK(lienzo.widgets()[0].tamano.x == 120.0f &&
+              lienzo.widgets()[0].tamano.y == 18.0f,
+          "el tamano queda guardado en el widget");
+    CHECK(lienzo.establecerTamano("barraVida", -5.0f, 10.0f) &&
+              lienzo.widgets()[0].tamano.x == 0.0f,
+          "un tamano negativo se acota a 0");
+    CHECK(!lienzo.establecerTamano("noExiste", 10.0f, 10.0f),
+          "establecerTamano falla para un id inexistente");
+
+    CHECK(lienzo.establecerPosicion("barraVida", 40.0f, 60.0f),
+          "establecerPosicion actualiza el desplazamiento");
+    CHECK(lienzo.widgets()[0].desplazamiento.x == 40.0f &&
+              lienzo.widgets()[0].desplazamiento.y == 60.0f,
+          "la posicion nueva se refleja en el widget");
+    CHECK(!lienzo.establecerPosicion("noExiste", 1.0f, 2.0f),
+          "establecerPosicion falla para un id inexistente");
+
+    CHECK(lienzo.establecerColor("barraVida", 0.2f, 0.8f, 0.1f, 0.9f),
+          "establecerColor actualiza el color RGBA");
+    const ColorUI& c = lienzo.widgets()[0].color;
+    CHECK(c.r == 0.2f && c.g == 0.8f && c.b == 0.1f && c.a == 0.9f,
+          "el color RGBA nuevo se refleja en el widget");
+    CHECK(!lienzo.establecerColor("noExiste", 1.0f, 1.0f, 1.0f, 1.0f),
+          "establecerColor falla para un id inexistente");
+}
+
 } // namespace
 
 int main() {
@@ -403,6 +444,7 @@ int main() {
     elDeDebajoRecibeElRatonSiElDeArribaSeOculta();
     widgetSinIdentificador();
     losWidgetsFueraDelRatonNoSeActivan();
+    propiedadesDinamicasDeWidgets();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

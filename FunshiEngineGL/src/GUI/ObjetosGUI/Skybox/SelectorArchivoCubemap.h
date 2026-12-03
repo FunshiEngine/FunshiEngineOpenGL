@@ -48,6 +48,7 @@
 #include "../../../Configuracion/EditorConfig.h"
 #include "../../../FileManager/FileManager.h"
 #include "../../../Localizacion/Localizacion.h"
+#include "../../Tema/Escala.h"
 
 namespace SelectorArchivoCubemap {
 
@@ -191,10 +192,10 @@ public:
         const bool elegir =
             porDobleClic || (!elegida_.empty() &&
                              ImGui::Button(
-                                     Localizacion::etiqueta(Localizacion::Texto::Elegir).c_str(), ImVec2(120, 0)));
+                                     Localizacion::etiqueta(Localizacion::Texto::Elegir).c_str(), Ui::px(120, 0)));
         const bool cancelar =
             !porDobleClic &&
-            (ImGui::Button(Localizacion::etiqueta(Localizacion::Texto::Cancelar).c_str(), ImVec2(120, 0)) ||
+            (ImGui::Button(Localizacion::etiqueta(Localizacion::Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
              ImGui::IsKeyPressed(ImGuiKey_Escape));
         if (!elegir) ImGui::SameLine();
 

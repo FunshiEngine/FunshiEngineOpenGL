@@ -121,4 +121,45 @@ bool serviciosInterfazNativaBotonPulsado(void* interfaz,
     return c->sistema().fuePulsado(idWidget);
 }
 
+bool serviciosInterfazNativaEstablecerTamanoWidget(void* interfaz,
+                                                   const char* idWidget,
+                                                   float w, float h) {
+    UIComponent* c = componenteInterfazNativa(interfaz);
+    if (!c || !idWidget) return false;
+    return c->lienzo().establecerTamano(idWidget, w, h);
+}
+
+bool serviciosInterfazNativaEstablecerColorWidget(void* interfaz,
+                                                  const char* idWidget,
+                                                  float r, float g, float b,
+                                                  float a) {
+    UIComponent* c = componenteInterfazNativa(interfaz);
+    if (!c || !idWidget) return false;
+    return c->lienzo().establecerColor(idWidget, r, g, b, a);
+}
+
+bool serviciosInterfazNativaEstablecerPosicionWidget(void* interfaz,
+                                                     const char* idWidget,
+                                                     float x, float y) {
+    UIComponent* c = componenteInterfazNativa(interfaz);
+    if (!c || !idWidget) return false;
+    return c->lienzo().establecerPosicion(idWidget, x, y);
+}
+
+bool serviciosInterfazNativaBotonSobre(const void* interfaz,
+                                       const char* idWidget) {
+    const UIComponent* c = static_cast<const UIComponent*>(interfaz);
+    if (!c || !idWidget) return false;
+    return c->sistema().estaSobre(idWidget);
+}
+
+bool serviciosInterfazNativaEstablecerTexturaWidget(void* interfaz,
+                                                    const char* idWidget,
+                                                    const char* ruta) {
+    UIComponent* c = componenteInterfazNativa(interfaz);
+    if (!c || !idWidget || !ruta) return false;
+    const std::string abs = ruta[0] ? EditorConfig::absolutizarRuta(ruta) : std::string();
+    return c->lienzo().establecerTextura(idWidget, abs);
+}
+
 }  // namespace MotorScript

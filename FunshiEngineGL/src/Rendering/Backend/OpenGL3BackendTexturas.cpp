@@ -30,9 +30,11 @@ Handle OpenGL3Backend::createTexture2D(const Image2D& image) {
 
     // Los mipmaps son GL 3.0+; se cargan por puntero como los FBO y solo se
     // usan si llegan. Si no, se cae al nivel base con filtrado lineal.
+    const bool filtroCercano = image.filter == TextureFilter::Nearest;
     const bool conMipmaps =
-        image.generateMipmaps && (cargar("glGenerateMipmap", pfnGenerateMipmap),
-                                  pfnGenerateMipmap != nullptr);
+        !filtroCercano && image.generateMipmaps &&
+        (cargar("glGenerateMipmap", pfnGenerateMipmap),
+         pfnGenerateMipmap != nullptr);
 
     // glGenTextures/glBindTexture/glTexParameteri/glTexImage2D son GL 1.1,
     // estan en gl.h de cualquier plataforma (a diferencia de glActiveTexture).
@@ -41,13 +43,16 @@ Handle OpenGL3Backend::createTexture2D(const Image2D& image) {
     glBindTexture(GL_TEXTURE_2D, texture);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
-                    conMipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S,
-                    conMipmaps ? GL_CLAMP_TO_EDGE : GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T,
-                    conMipmaps ? GL_CLAMP_TO_EDGE : GL_REPEAT);
+    const GLint minFilter =
+        filtroCercano ? GL_NEAREST
+                      : (conMipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+    const GLint magFilter = filtroCercano ? GL_NEAREST : GL_LINEAR;
+    const GLint wrapMode =
+        (filtroCercano || image.clampToEdge) ? GL_CLAMP_TO_EDGE : GL_REPEAT;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, magFilter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapMode);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapMode);
 
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image.width, image.height, 0,
                  GL_RGBA, GL_UNSIGNED_BYTE, image.pixels);
@@ -208,6 +213,13 @@ int OpenGL3Backend::uniformLocation(Handle program, const char* name) {
 void OpenGL3Backend::setUniformMat4(int location, const glm::mat4& value) {
     if (location < 0) return;
     GLFuncs::pfnUniformMatrix4fv(location, 1, GL_FALSE, glm::value_ptr(value));
+}
+
+void OpenGL3Backend::setUniformMat4Array(int location, const glm::mat4* values,
+                                         int count) {
+    if (location < 0 || !values || count <= 0) return;
+    GLFuncs::pfnUniformMatrix4fv(location, count, GL_FALSE,
+                                 glm::value_ptr(values[0]));
 }
 
 void OpenGL3Backend::setUniformMat3(int location, const glm::mat3& value) {

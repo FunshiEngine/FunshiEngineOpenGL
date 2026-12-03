@@ -23,15 +23,17 @@
 // Parte de ShaderSources.h (ver ahi las convenciones comunes).
 
 // Atributos: 0 = posicion (vec3), 1 = normal (vec3), 2 = uv (vec2),
-// 3 = tangente (vec3), 4 = bitangente (vec3). Las UVs alimentan vUv y el muestreo
-// de texturas; tangente/bitangente arman el marco TBN para el normal mapping
-// cuando el Material define una mapa de normales.
+// 3 = tangente (vec3), 4 = bitangente (vec3), 5 = boneIds (vec4),
+// 6 = boneWeights (vec4). Cuando uUseSkinning == 1 las matrices uBones deforman
+// posicion, normal y marco TBN antes de aplicar uModel/uNormalMatrix.
 inline const char* const kDefaultVertexShader = R"(#version 330 core
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec2 aUv;
 layout(location = 3) in vec3 aTangent;
 layout(location = 4) in vec3 aBitangent;
+layout(location = 5) in vec4 aBoneIds;
+layout(location = 6) in vec4 aBoneWeights;
 
 uniform mat4 uModel;
 uniform mat4 uView;
@@ -39,29 +41,60 @@ uniform mat4 uProjection;
 uniform mat4 uModelView;
 uniform mat3 uNormalMatrix;
 
+const int MAX_BONES = 100;
+uniform int uUseSkinning;
+uniform mat4 uBones[MAX_BONES];
+
 out vec3 vNormalWorld;
 out vec3 vWorldPos;
 out vec2 vUv;
 out mat3 vTbn;
 
+mat4 matrizSkinning() {
+    mat4 skin = mat4(0.0);
+    float sumaPesos = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        float w = aBoneWeights[i];
+        int id = int(aBoneIds[i] + 0.5);
+        if (w > 0.0 && id >= 0 && id < MAX_BONES) {
+            skin += uBones[id] * w;
+            sumaPesos += w;
+        }
+    }
+    return (sumaPesos > 0.0001) ? skin : mat4(1.0);
+}
+
 void main() {
-    vec4 world = uModel * vec4(aPosition, 1.0);
+    vec4 posLocal = vec4(aPosition, 1.0);
+    vec3 normalLocal = aNormal;
+    vec3 tangentLocal = aTangent;
+    vec3 bitangentLocal = aBitangent;
+    if (uUseSkinning == 1) {
+        mat4 skin = matrizSkinning();
+        mat3 skinNormal = mat3(skin);
+        posLocal = skin * posLocal;
+        normalLocal = skinNormal * normalLocal;
+        tangentLocal = skinNormal * tangentLocal;
+        bitangentLocal = skinNormal * bitangentLocal;
+    }
+
+    vec4 world = uModel * posLocal;
     vWorldPos = world.xyz;
-    vNormalWorld = uNormalMatrix * aNormal;
+    vNormalWorld = uNormalMatrix * normalLocal;
     vUv = aUv;
 
     // Marco TBN en espacio mundo: la tangente se re-ortogonaliza contra la
     // normal (Gram-Schmidt) y la bitangente compensa la orientacion (handedness)
     // con el signo del producto mixto para que las caras espejadas no se
     // quiebren. Sin normal map el shader no lo usa (todo es muestreo).
-    vec3 t = normalize(uNormalMatrix * aTangent);
+    vec3 t = normalize(uNormalMatrix * tangentLocal);
     vec3 n = normalize(vNormalWorld);
     t = normalize(t - dot(t, n) * n);
     vec3 b = cross(n, t);
-    if (dot(cross(n, t), uNormalMatrix * aBitangent) < 0.0) b = -b;
+    if (dot(cross(n, t), uNormalMatrix * bitangentLocal) < 0.0) b = -b;
     vTbn = mat3(t, b, n);
 
-    gl_Position = uProjection * uModelView * vec4(aPosition, 1.0);
+    gl_Position = uProjection * uModelView * posLocal;
 }
 )";
 
@@ -126,6 +159,13 @@ uniform vec4 uMaterialDiffuse;
 uniform vec4 uMaterialSpecular;
 uniform vec4 uMaterialEmission;
 uniform float uMaterialShininess;
+uniform vec4 uMaterialUvTransform; // xy = scale, zw = offset
+
+// Niebla atmosferica opcional configurada por el Skybox activo de la escena.
+uniform int uFogEnabled;
+uniform vec3 uFogColor;
+uniform float uFogStart;
+uniform float uFogEnd;
 
 // Texturas opcionales del Material. Con su flag en 0 el material se colorea
 // solo con los uniforms; cuando la textura esta, su texel multiplica
@@ -289,11 +329,15 @@ void main() {
                     0.0, 1.0);
     float opacidadDistancia = 1.0 - t * t;
 
+    // Coordenadas UV escaladas/desplazadas segun el material (tiling 3D).
+    vec2 uvScale = (uMaterialUvTransform.xy == vec2(0.0)) ? vec2(1.0) : uMaterialUvTransform.xy;
+    vec2 uv = vUv * uvScale + uMaterialUvTransform.zw;
+
     // Normal del fragmento: con normal map se perturba en espacio tangente
     // (vTbn); sin el, es la normal interpolada de la geometria.
     vec3 N = normalizarSeguro(vNormalWorld);
     if (uUseNormalMap == 1) {
-        vec3 tn = normalize(texture(uNormalTex, vUv).rgb * 2.0 - 1.0);
+        vec3 tn = normalize(texture(uNormalTex, uv).rgb * 2.0 - 1.0);
         N = normalizarSeguro(vTbn * tn);
     }
     vec3 V = normalizarSeguro(uCameraPosition - vWorldPos);
@@ -301,9 +345,9 @@ void main() {
     // El diffuse modulado que ven las luces: texel de textura por diffuse del
     // material (GL_MODULATE). Sin textura (o con la malla sin UVs) queda igual.
     vec3 baseDiffuse = uMaterialDiffuse.rgb;
-    if (uUseTexture == 1) baseDiffuse *= texture(uDiffuseTex, vUv).rgb;
+    if (uUseTexture == 1) baseDiffuse *= texture(uDiffuseTex, uv).rgb;
     vec3 baseSpecular = uMaterialSpecular.rgb;
-    if (uUseSpecularMap == 1) baseSpecular *= texture(uSpecularTex, vUv).rgb;
+    if (uUseSpecularMap == 1) baseSpecular *= texture(uSpecularTex, uv).rgb;
 
     // GL_LIGHT_MODEL_AMBIENT * material ambiente + emision, una sola vez.
     vec3 color = uGlobalAmbient * uMaterialAmbient.rgb;
@@ -312,8 +356,14 @@ void main() {
         color += contribucionLuz(i, N, V, vWorldPos, baseDiffuse, baseSpecular);
     }
     vec3 emision = uMaterialEmission.rgb;
-    if (uUseEmissionMap == 1) emision *= texture(uEmissionTex, vUv).rgb;
+    if (uUseEmissionMap == 1) emision *= texture(uEmissionTex, uv).rgb;
     color += emision;
+
+    if (uFogEnabled == 1) {
+        float rangoFog = max(0.0001, uFogEnd - uFogStart);
+        float factorFog = clamp((distanciaCamara - uFogStart) / rangoFog, 0.0, 1.0);
+        color = mix(color, uFogColor, factorFog);
+    }
 
     FragColor = vec4(color, uMaterialDiffuse.a * opacidadDistancia);
 }

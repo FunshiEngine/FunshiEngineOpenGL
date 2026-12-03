@@ -287,3 +287,78 @@ jboolean nativoInterfazNativaBotonPulsado(JNIEnv* env, jclass, jlong interfaz,
                ? JNI_TRUE
                : JNI_FALSE;
 }
+
+jboolean nativoInterfazNativaEstablecerTamanoWidget(JNIEnv* env, jclass,
+                                                    jlong interfaz,
+                                                    jstring idWidget, jfloat w,
+                                                    jfloat h) {
+    if (!idWidget) return JNI_FALSE;
+    const std::string id = leerCadena(env, idWidget);
+    return MotorScript::tablaServicios()->interfazNativaEstablecerTamanoWidget(
+               comoObjeto(interfaz), id.c_str(), w, h)
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoInterfazNativaEstablecerColorWidget(JNIEnv* env, jclass,
+                                                   jlong interfaz,
+                                                   jstring idWidget, jfloat r,
+                                                   jfloat g, jfloat b,
+                                                   jfloat a) {
+    if (!idWidget) return JNI_FALSE;
+    const std::string id = leerCadena(env, idWidget);
+    return MotorScript::tablaServicios()->interfazNativaEstablecerColorWidget(
+               comoObjeto(interfaz), id.c_str(), r, g, b, a)
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoInterfazNativaEstablecerPosicionWidget(JNIEnv* env, jclass,
+                                                      jlong interfaz,
+                                                      jstring idWidget,
+                                                      jfloat x, jfloat y) {
+    if (!idWidget) return JNI_FALSE;
+    const std::string id = leerCadena(env, idWidget);
+    return MotorScript::tablaServicios()
+                   ->interfazNativaEstablecerPosicionWidget(
+                       comoObjeto(interfaz), id.c_str(), x, y)
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoBotonMouseSostiene(JNIEnv*, jclass, jint boton) {
+    return MotorScript::tablaServicios()->botonMouseSostiene(
+               static_cast<int>(boton))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoBotonMousePresionado(JNIEnv*, jclass, jint boton) {
+    return MotorScript::tablaServicios()->botonMousePresionado(
+               static_cast<int>(boton))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoBotonMouseSoltado(JNIEnv*, jclass, jint boton) {
+    return MotorScript::tablaServicios()->botonMouseSoltado(
+               static_cast<int>(boton))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+void nativoFijarCursorBloqueado(JNIEnv*, jclass, jboolean bloqueado) {
+    MotorScript::tablaServicios()->fijarCursorBloqueado(bloqueado == JNI_TRUE);
+}
+
+jboolean nativoCursorBloqueado(JNIEnv*, jclass) {
+    return MotorScript::tablaServicios()->cursorBloqueado() ? JNI_TRUE
+                                                            : JNI_FALSE;
+}
+
+jboolean nativoFijarCamaraActiva(JNIEnv*, jclass, jlong objetoCamara) {
+    return MotorScript::tablaServicios()->fijarCamaraActiva(
+               comoObjeto(objetoCamara))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}

@@ -207,6 +207,15 @@ void MenuModel::setVolumenMaestro(float volumen) {
     }
 }
 
+float MenuModel::getEscalaInterfaz() const noexcept { return escalaInterfaz; }
+
+void MenuModel::setEscalaInterfaz(float escala) {
+    if (escala == 0.0f || (escala >= 0.5f && escala <= 4.0f)) {
+        escalaInterfaz = escala;
+        if (onCampoCambio) onCampoCambio(Campo::EscalaInterfaz);
+    }
+}
+
 const Apariencia& MenuModel::getApariencia() const noexcept {
     return apariencia;
 }
@@ -228,6 +237,7 @@ void MenuModel::restablecerConfiguracion() {
     sensibilidadCamara = 0.15f;
     sensibilidadMovimientoCamara = 1.0f;
     volumenMaestro = 1.0f;
+    escalaInterfaz = 0.0f;
     apariencia.restablecer();
     if (onCampoCambio) onCampoCambio(Campo::Reiniciar);
 }

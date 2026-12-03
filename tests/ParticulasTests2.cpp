@@ -146,6 +146,19 @@ void probarGeometria() {
     CHECK(cerca(g[0], 5.5f, 1e-3f) && cerca(g[1], -0.5f, 1e-3f),
           "Geometria: la rotacion gira el quad alrededor de la particula");
 
+    // Billboard 3D con camara girada 90 grados (mirando a lo largo de +X):
+    // right = (0, 0, 1), up = (0, 1, 0). El quad se expande en el plano YZ
+    // manteniendo X constante en el centro de la particula.
+    builder.limpiar();
+    const float right90[3] = {0.0f, 0.0f, 1.0f};
+    const float up90[3] = {0.0f, 1.0f, 0.0f};
+    builder.agregarParticula(particula, uv, right90, up90);
+    const float* b = builder.vertices();
+    CHECK(cerca(b[0], 5.0f) && cerca(b[1], -0.5f) && cerca(b[2], 0.5f),
+          "Billboard 3D: esquina inferior izquierda expandida sobre ejes de camara");
+    CHECK(cerca(b[18], 5.0f) && cerca(b[19], 0.5f) && cerca(b[20], 1.5f),
+          "Billboard 3D: esquina superior derecha expandida en plano YZ");
+
     // Varias particulas se acumulan.
     builder.limpiar();
     builder.agregarParticula(particula, uv);

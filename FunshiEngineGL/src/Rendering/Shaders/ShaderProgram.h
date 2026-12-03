@@ -70,6 +70,7 @@ public:
     static void unbind(Rendering::Backend::IRenderBackend& backend);
 
     void setMat4(const char* name, const glm::mat4& value);
+    void setMat4Array(const char* name, const glm::mat4* values, int count);
     void setMat3(const char* name, const glm::mat3& value);
     void setVec3(const char* name, const glm::vec3& value);
     void setVec4(const char* name, const float* value);

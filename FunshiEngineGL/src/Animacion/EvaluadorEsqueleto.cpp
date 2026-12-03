@@ -1,0 +1,235 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#include "EvaluadorEsqueleto.h"
+
+#include <algorithm>
+#include <cmath>
+#include <unordered_map>
+
+#include <glm/gtc/matrix_transform.hpp>
+
+namespace {
+
+struct TrsLocal {
+    glm::vec3 pos{0.0f};
+    glm::quat rot{1.0f, 0.0f, 0.0f, 0.0f};
+    glm::vec3 esc{1.0f};
+};
+
+float tiempoEnTicks(const ClipEsqueletico& clip, float tiempoSegundos,
+                    bool bucle) {
+    if (clip.duracionTicks <= 0.0f) return 0.0f;
+    const float tps = clip.ticksPorSegundo > 0.0f ? clip.ticksPorSegundo : 25.0f;
+    float ticks = tiempoSegundos * tps;
+    if (bucle) {
+        ticks = std::fmod(ticks, clip.duracionTicks);
+        if (ticks < 0.0f) ticks += clip.duracionTicks;
+    } else {
+        ticks = std::min(std::max(ticks, 0.0f), clip.duracionTicks);
+    }
+    return ticks;
+}
+
+glm::vec3 muestrearVec3(const std::vector<ClaveVec3>& claves, float ticks,
+                        const glm::vec3& porDefecto) {
+    if (claves.empty()) return porDefecto;
+    if (claves.size() == 1 || ticks <= claves.front().tiempo)
+        return claves.front().valor;
+    if (ticks >= claves.back().tiempo) return claves.back().valor;
+    for (std::size_t i = 0; i + 1 < claves.size(); ++i) {
+        if (ticks < claves[i + 1].tiempo) {
+            const float span = claves[i + 1].tiempo - claves[i].tiempo;
+            const float f = span > 1e-6f ? (ticks - claves[i].tiempo) / span : 0.0f;
+            return glm::mix(claves[i].valor, claves[i + 1].valor, f);
+        }
+    }
+    return claves.back().valor;
+}
+
+glm::quat muestrearQuat(const std::vector<ClaveQuat>& claves, float ticks) {
+    if (claves.empty()) return glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+    if (claves.size() == 1 || ticks <= claves.front().tiempo)
+        return glm::normalize(claves.front().valor);
+    if (ticks >= claves.back().tiempo)
+        return glm::normalize(claves.back().valor);
+    for (std::size_t i = 0; i + 1 < claves.size(); ++i) {
+        if (ticks < claves[i + 1].tiempo) {
+            const float span = claves[i + 1].tiempo - claves[i].tiempo;
+            const float f = span > 1e-6f ? (ticks - claves[i].tiempo) / span : 0.0f;
+            return glm::normalize(
+                glm::slerp(glm::normalize(claves[i].valor),
+                           glm::normalize(claves[i + 1].valor), f));
+        }
+    }
+    return glm::normalize(claves.back().valor);
+}
+
+TrsLocal descomponerMat4(const glm::mat4& m) {
+    TrsLocal trs;
+    trs.pos = glm::vec3(m[3]);
+    glm::vec3 col0(m[0]);
+    glm::vec3 col1(m[1]);
+    glm::vec3 col2(m[2]);
+    trs.esc.x = glm::length(col0);
+    trs.esc.y = glm::length(col1);
+    trs.esc.z = glm::length(col2);
+    if (trs.esc.x > 1e-6f) col0 /= trs.esc.x;
+    if (trs.esc.y > 1e-6f) col1 /= trs.esc.y;
+    if (trs.esc.z > 1e-6f) col2 /= trs.esc.z;
+    glm::mat3 rotMat(col0, col1, col2);
+    trs.rot = glm::normalize(glm::quat_cast(rotMat));
+    return trs;
+}
+
+glm::mat4 componerMat4(const TrsLocal& trs) {
+    const glm::mat4 t = glm::translate(glm::mat4(1.0f), trs.pos);
+    const glm::mat4 r = glm::mat4_cast(trs.rot);
+    const glm::mat4 s = glm::scale(glm::mat4(1.0f), trs.esc);
+    return t * r * s;
+}
+
+TrsLocal muestrearCanal(const CanalHueso& canal, float ticks) {
+    TrsLocal trs;
+    trs.pos = muestrearVec3(canal.posiciones, ticks, glm::vec3(0.0f));
+    trs.rot = muestrearQuat(canal.rotaciones, ticks);
+    trs.esc = muestrearVec3(canal.escalas, ticks, glm::vec3(1.0f));
+    return trs;
+}
+
+std::unordered_map<std::string, const CanalHueso*> indexarCanales(
+    const ClipEsqueletico* clip) {
+    std::unordered_map<std::string, const CanalHueso*> mapa;
+    if (!clip) return mapa;
+    mapa.reserve(clip->canales.size());
+    for (const CanalHueso& c : clip->canales) mapa[c.nombreNodo] = &c;
+    return mapa;
+}
+
+}  // namespace
+
+void EvaluadorEsqueleto::evaluarPose(const DatosEsqueleto& esqueleto,
+                                     int indiceClip, float tiempoSegundos,
+                                     bool bucle,
+                                     std::vector<glm::mat4>& outMatrices) {
+    const std::size_t numHuesos =
+        std::min<std::size_t>(esqueleto.huesos.size(), kMaxHuesos);
+    outMatrices.assign(numHuesos, glm::mat4(1.0f));
+    if (numHuesos == 0 || esqueleto.nodos.empty()) return;
+
+    const ClipEsqueletico* clip =
+        (indiceClip >= 0 &&
+         static_cast<std::size_t>(indiceClip) < esqueleto.clips.size())
+            ? &esqueleto.clips[static_cast<std::size_t>(indiceClip)]
+            : nullptr;
+    const float ticks = clip ? tiempoEnTicks(*clip, tiempoSegundos, bucle) : 0.0f;
+    const auto canales = indexarCanales(clip);
+
+    std::vector<glm::mat4> globales(esqueleto.nodos.size(), glm::mat4(1.0f));
+    for (std::size_t i = 0; i < esqueleto.nodos.size(); ++i) {
+        const NodoEsqueleto& nodo = esqueleto.nodos[i];
+        glm::mat4 local = nodo.transformLocal;
+        const auto it = canales.find(nodo.nombre);
+        if (it != canales.end()) local = componerMat4(muestrearCanal(*it->second, ticks));
+
+        const glm::mat4 padre =
+            (nodo.indicePadre >= 0 &&
+             static_cast<std::size_t>(nodo.indicePadre) < i)
+                ? globales[static_cast<std::size_t>(nodo.indicePadre)]
+                : glm::mat4(1.0f);
+        globales[i] = padre * local;
+
+        if (nodo.indiceHueso >= 0 &&
+            static_cast<std::size_t>(nodo.indiceHueso) < numHuesos) {
+            outMatrices[static_cast<std::size_t>(nodo.indiceHueso)] =
+                esqueleto.inversaRaizGlobal * globales[i] *
+                esqueleto.huesos[static_cast<std::size_t>(nodo.indiceHueso)]
+                    .offsetMatrix;
+        }
+    }
+}
+
+void EvaluadorEsqueleto::evaluarPoseConBlend(
+    const DatosEsqueleto& esqueleto, int indiceClipA, float tiempoA,
+    bool bucleA, int indiceClipB, float tiempoB, bool bucleB, float factorBlend,
+    std::vector<glm::mat4>& outMatrices) {
+    const float f = std::min(std::max(factorBlend, 0.0f), 1.0f);
+    if (f <= 1e-5f || indiceClipB < 0) {
+        evaluarPose(esqueleto, indiceClipA, tiempoA, bucleA, outMatrices);
+        return;
+    }
+    if (f >= 1.0f - 1e-5f || indiceClipA < 0) {
+        evaluarPose(esqueleto, indiceClipB, tiempoB, bucleB, outMatrices);
+        return;
+    }
+
+    const std::size_t numHuesos =
+        std::min<std::size_t>(esqueleto.huesos.size(), kMaxHuesos);
+    outMatrices.assign(numHuesos, glm::mat4(1.0f));
+    if (numHuesos == 0 || esqueleto.nodos.empty()) return;
+
+    const ClipEsqueletico* clipA =
+        static_cast<std::size_t>(indiceClipA) < esqueleto.clips.size()
+            ? &esqueleto.clips[static_cast<std::size_t>(indiceClipA)]
+            : nullptr;
+    const ClipEsqueletico* clipB =
+        static_cast<std::size_t>(indiceClipB) < esqueleto.clips.size()
+            ? &esqueleto.clips[static_cast<std::size_t>(indiceClipB)]
+            : nullptr;
+    const float ticksA = clipA ? tiempoEnTicks(*clipA, tiempoA, bucleA) : 0.0f;
+    const float ticksB = clipB ? tiempoEnTicks(*clipB, tiempoB, bucleB) : 0.0f;
+    const auto canalesA = indexarCanales(clipA);
+    const auto canalesB = indexarCanales(clipB);
+
+    std::vector<glm::mat4> globales(esqueleto.nodos.size(), glm::mat4(1.0f));
+    for (std::size_t i = 0; i < esqueleto.nodos.size(); ++i) {
+        const NodoEsqueleto& nodo = esqueleto.nodos[i];
+        const auto itA = canalesA.find(nodo.nombre);
+        const auto itB = canalesB.find(nodo.nombre);
+
+        glm::mat4 local = nodo.transformLocal;
+        if (itA != canalesA.end() || itB != canalesB.end()) {
+            const TrsLocal trsA = itA != canalesA.end()
+                                      ? muestrearCanal(*itA->second, ticksA)
+                                      : descomponerMat4(nodo.transformLocal);
+            const TrsLocal trsB = itB != canalesB.end()
+                                      ? muestrearCanal(*itB->second, ticksB)
+                                      : descomponerMat4(nodo.transformLocal);
+            TrsLocal mezclado;
+            mezclado.pos = glm::mix(trsA.pos, trsB.pos, f);
+            mezclado.rot = glm::normalize(glm::slerp(trsA.rot, trsB.rot, f));
+            mezclado.esc = glm::mix(trsA.esc, trsB.esc, f);
+            local = componerMat4(mezclado);
+        }
+
+        const glm::mat4 padre =
+            (nodo.indicePadre >= 0 &&
+             static_cast<std::size_t>(nodo.indicePadre) < i)
+                ? globales[static_cast<std::size_t>(nodo.indicePadre)]
+                : glm::mat4(1.0f);
+        globales[i] = padre * local;
+
+        if (nodo.indiceHueso >= 0 &&
+            static_cast<std::size_t>(nodo.indiceHueso) < numHuesos) {
+            outMatrices[static_cast<std::size_t>(nodo.indiceHueso)] =
+                esqueleto.inversaRaizGlobal * globales[i] *
+                esqueleto.huesos[static_cast<std::size_t>(nodo.indiceHueso)]
+                    .offsetMatrix;
+        }
+    }
+}

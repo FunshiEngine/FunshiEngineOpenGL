@@ -23,6 +23,13 @@
 #include <imgui_internal.h>
 #include <fstream>
 #include "../FunshiEngineGL/src/GUI/EditorTexto/EditorTextoInterface.h"
+#include "../FunshiEngineGL/src/Input/InputScripts.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/EmisorParticulas.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/UIComponent.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Juego2D/Animador2D.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Render/Material.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Render/SpriteRenderer.h"
+#include "../FunshiEngineGL/src/Particulas/SistemaParticulas.h"
 
 // Fisica: el paso es fijo (1/60) con subpasos, asi un frame largo avanza su
 // tiempo completo; quitar un cuerpo no reinicia los contactos de los demas; y
@@ -251,7 +258,281 @@ void borrarUnPadreBorraSusHijos() {
     CHECK(!registry.contains(otroHijo), "SceneRegistry::deleteObject no deja al hijo registrado");
 }
 
+void deleteObjectBorraDescendientes() {
+    SceneRegistry registro;
+    GameObject* raiz = registro.getRoot();
+    GameObject* padre = registro.createObject(std::make_unique<SimpleObject>(), raiz);
+    GameObject* hijo = registro.createObject(std::make_unique<SimpleObject>(), padre);
+    GameObject* nieto = registro.createObject(std::make_unique<SimpleObject>(), hijo);
+    const int idPadre = padre->getId();
+    const int idHijo = hijo->getId();
+    const int idNieto = nieto->getId();
+
+    CHECK(registro.deleteObject(padre),
+          "SceneRegistry::deleteObject borra un nodo con descendientes");
+    CHECK(registro.getObjectByID(idPadre) == nullptr &&
+              registro.getObjectByID(idHijo) == nullptr &&
+              registro.getObjectByID(idNieto) == nullptr,
+          "deleteObject elimina padre, hijo y nieto del registro");
+    CHECK(registro.getGameObjects()->isEmpty(),
+          "la vista lineal de objetos queda vacia tras borrar el subarbol");
+    CHECK(registro.getRoot() == raiz,
+          "la raiz permanece intacta tras borrar el subarbol");
+}
+
+void estadoActivoHeredadoYUpdate() {
+    class ContadorUpdate : public Component {
+    public:
+        int llamadas = 0;
+        void onUpdate(GameObject&, float) override { ++llamadas; }
+        void serializeComponent(std::ofstream*) override {}
+        void deserializeComponent(std::ifstream*) override {}
+    };
+
+    SceneRegistry registro;
+    GameObject* raiz = registro.getRoot();
+    GameObject* padre = registro.createObject(std::make_unique<SimpleObject>(), raiz);
+    GameObject* hijo = registro.createObject(std::make_unique<SimpleObject>(), padre);
+
+    auto contador = std::make_unique<ContadorUpdate>();
+    ContadorUpdate* ptrContador = contador.get();
+    hijo->addComponent(std::move(contador));
+
+    CHECK(padre->estaActivoEnJerarquia() && hijo->estaActivoEnJerarquia(),
+          "los objetos nuevos arrancan activos en la jerarquia");
+
+    hijo->update(1.0f / 60.0f);
+    CHECK(ptrContador->llamadas == 1,
+          "un objeto activo ejecuta onUpdate en sus componentes");
+
+    hijo->setState(false);
+    CHECK(!hijo->estaActivoEnJerarquia(),
+          "un objeto con state=false queda inactivo");
+    hijo->update(1.0f / 60.0f);
+    CHECK(ptrContador->llamadas == 1,
+          "un objeto inactivo omite update");
+
+    hijo->setState(true);
+    padre->setState(false);
+    CHECK(hijo->getState() && !hijo->estaActivoEnJerarquia(),
+          "desactivar al padre desactiva al hijo sin alterar su flag propio");
+    hijo->update(1.0f / 60.0f);
+    CHECK(ptrContador->llamadas == 1,
+          "un hijo de padre inactivo omite update");
+
+    padre->setState(true);
+    CHECK(hijo->estaActivoEnJerarquia(),
+          "reactivar al padre devuelve el estado activo al hijo");
+    hijo->update(1.0f / 60.0f);
+    CHECK(ptrContador->llamadas == 2,
+          "tras reactivar al padre, el hijo vuelve a ejecutar update");
+
+    auto col = std::make_unique<EsfereCollider>(
+        0.5f, hijo->getComponent<Transform>(), hijo);
+    Collider* colPtr = col.get();
+    hijo->addComponent(std::move(col));
+    auto rb = std::make_unique<RigidBody>(colPtr, 1.0f);
+    RigidBody* rbPtr = rb.get();
+    hijo->addComponent(std::move(rb));
+    CHECK(rbPtr->estaActivo() && rbPtr->estaSimulacionActiva(),
+          "RigidBody arranca con simulacion activa");
+    rbPtr->setDuenoActivo(false);
+    CHECK(rbPtr->estaActivo() && !rbPtr->estaSimulacionActiva(),
+          "desactivar al dueno suspende el RigidBody sin cambiar su flag propio");
+    rbPtr->setDuenoActivo(true);
+    CHECK(rbPtr->estaSimulacionActiva(),
+          "reactivar al dueno restaura la simulacion del RigidBody");
+}
+
+void apiScriptsV14() {
+    CHECK(MotorScript::versionRuntimeScript >= 17,
+          "versionRuntimeScript se incremento al menos a 17");
+
+    SceneRegistry registro;
+    GameObject* raiz = registro.getRoot();
+    GameObject* obj = registro.createObject(std::make_unique<SimpleObject>(), raiz);
+    std::snprintf(obj->inputName, sizeof(obj->inputName), "Heroe");
+    obj->getComponent<Transform>()->setTranslatef(3.0f, 4.0f, 5.0f);
+
+    auto emisor = std::make_unique<EmisorParticulas>();
+    EmisorParticulas* emisorPtr = emisor.get();
+    obj->addComponent(std::move(emisor));
+
+    auto sprite = std::make_unique<SpriteRenderer>();
+    SpriteRenderer* spritePtr = sprite.get();
+    obj->addComponent(std::move(sprite));
+
+    auto anim = std::make_unique<Animador2D>();
+    Animador2D* animPtr = anim.get();
+    animPtr->setColumnas(4);
+    animPtr->setFilas(2);
+    obj->addComponent(std::move(anim));
+
+    auto mat = std::make_unique<Material>();
+    Material* matPtr = mat.get();
+    obj->addComponent(std::move(mat));
+
+    auto ui = std::make_unique<UIComponent>();
+    UIComponent* uiPtr = ui.get();
+    WidgetUI barra;
+    barra.id = "vida";
+    barra.tipo = TipoWidgetUI::Panel;
+    barra.tamano = {100.0f, 12.0f};
+    uiPtr->lienzo().agregar(barra);
+    obj->addComponent(std::move(ui));
+
+    GameObject* camaraObj =
+        registro.createObject(std::make_unique<SimpleObject>(), raiz);
+    camaraObj->addComponent(std::make_unique<CameraComponent>());
+    GameObject* camaraActivada = nullptr;
+    auto activarCamara = [](void* ctx, GameObject* cam) -> bool {
+        if (!cam || !cam->getComponent<CameraComponent>()) return false;
+        *static_cast<GameObject**>(ctx) = cam;
+        return true;
+    };
+
+    InputScripts input;
+    SistemaParticulas particulas;
+    MotorScript::inyectarServiciosScript(nullptr, &registro, &input, nullptr,
+                                         nullptr, nullptr, &particulas,
+                                         activarCamara, &camaraActivada);
+
+    const auto* api = MotorScript::tablaApi();
+    const auto* srv = MotorScript::tablaServicios();
+    CHECK(api->version >= 6 && srv->version >= 11,
+          "tablas API (v6) y Servicios (v11) actualizadas para runtime v14");
+
+    // 1. EmisorParticulas
+    CHECK(api->emisorActivo(obj), "emisor arranca activo");
+    CHECK(api->emisorEstablecerActivo(obj, false) && !api->emisorActivo(obj),
+          "emisorEstablecerActivo apaga la emision continua");
+    CHECK(api->emisorFijarTasa(obj, 42) &&
+              emisorPtr->parametros().cantidadPorSegundo == 42,
+          "emisorFijarTasa actualiza cantidadPorSegundo");
+    CHECK(api->emisorEmitirRafaga(obj, 12) &&
+              particulas.particulas().size() == 12,
+          "emisorEmitirRafaga suelta 12 particulas inmediatas aun con emisor apagado");
+
+    // 2. Animador2D y SpriteRenderer
+    CHECK(api->animador2DFijarRango(obj, 2, 5, 15.0f, false) &&
+              animPtr->getPrimerFrame() == 2 &&
+              animPtr->getUltimoFrame() == 5 &&
+              animPtr->getFps() == 15.0f && !animPtr->getBucle(),
+          "animador2DFijarRango actualiza rango, fps y bucle");
+    CHECK(api->animador2DReproducir(obj, false) &&
+              !animPtr->getReproduciendo(),
+          "animador2DReproducir pausa el animador");
+    CHECK(api->animador2DReiniciar(obj) && animPtr->getFrameActual() == 2,
+          "animador2DReiniciar vuelve al primerFrame del rango");
+    CHECK(api->spriteFijarTinte(obj, 1.0f, 0.25f, 0.5f, 0.75f) &&
+              spritePtr->getTint()[1] == 0.25f &&
+              spritePtr->getTint()[3] == 0.75f,
+          "spriteFijarTinte actualiza el RGBA del sprite");
+    CHECK(api->spriteFijarFlipX(obj, true) && spritePtr->getFlipX(),
+          "spriteFijarFlipX espeja el sprite horizontalmente");
+
+    // 3. Estado activo y Material
+    CHECK(api->estaActivo(obj), "objeto arranca activo via API");
+    api->fijarActivo(obj, false);
+    CHECK(!api->estaActivo(obj) && !obj->getState(),
+          "fijarActivo(false) desactiva el GameObject");
+    api->fijarActivo(obj, true);
+    CHECK(api->estaActivo(obj), "fijarActivo(true) reactiva el GameObject");
+    CHECK(api->materialFijarDifuso(obj, 0.9f, 0.1f, 0.2f) &&
+              matPtr->getDiffuse()[0] == 0.9f,
+          "materialFijarDifuso actualiza color difuso");
+    CHECK(api->materialFijarEmision(obj, 0.4f, 0.5f, 0.6f) &&
+              matPtr->getEmission()[2] == 0.6f,
+          "materialFijarEmision actualiza color de emision");
+
+    // 4. Botones de mouse y bloqueo de cursor
+    input.onMouseButton(0, 1);
+    CHECK(srv->botonMouseSostiene(0) && srv->botonMousePresionado(0) &&
+              !srv->botonMouseSoltado(0),
+          "boton izquierdo presionado reporta sostiene y edge presionado");
+    input.avanzarFrame();
+    CHECK(srv->botonMouseSostiene(0) && !srv->botonMousePresionado(0),
+          "avanzarFrame limpia el edge presionado manteniendo sostiene");
+    input.onMouseButton(0, 0);
+    CHECK(!srv->botonMouseSostiene(0) && srv->botonMouseSoltado(0),
+          "soltar el boton dispara edge soltado");
+    srv->fijarCursorBloqueado(true);
+    CHECK(srv->cursorBloqueado(), "fijarCursorBloqueado(true) se refleja");
+    srv->fijarCursorBloqueado(false);
+    CHECK(!srv->cursorBloqueado(), "fijarCursorBloqueado(false) libera cursor");
+
+    // 5. UIComponent dinamico
+    void* hud = srv->interfazNativaDeObjeto("Heroe");
+    CHECK(hud == uiPtr, "interfazNativaDeObjeto encuentra el UIComponent");
+    CHECK(srv->interfazNativaEstablecerTamanoWidget(hud, "vida", 65.0f, 14.0f) &&
+              uiPtr->lienzo().widgets()[0].tamano.x == 65.0f,
+          "interfazNativaEstablecerTamanoWidget cambia tamano de barra");
+    CHECK(srv->interfazNativaEstablecerColorWidget(hud, "vida", 1.0f, 0.0f,
+                                                   0.0f, 0.8f) &&
+              uiPtr->lienzo().widgets()[0].color.r == 1.0f &&
+              uiPtr->lienzo().widgets()[0].color.a == 0.8f,
+          "interfazNativaEstablecerColorWidget cambia color RGBA");
+    CHECK(srv->interfazNativaEstablecerPosicionWidget(hud, "vida", 25.0f,
+                                                      30.0f) &&
+              uiPtr->lienzo().widgets()[0].desplazamiento.x == 25.0f &&
+              uiPtr->lienzo().widgets()[0].desplazamiento.y == 30.0f,
+          "interfazNativaEstablecerPosicionWidget cambia posicion");
+
+    // 6. Camara activa
+    CHECK(!srv->fijarCamaraActiva(obj),
+          "fijarCamaraActiva rechaza un objeto sin CameraComponent");
+    CHECK(srv->fijarCamaraActiva(camaraObj) && camaraActivada == camaraObj,
+          "fijarCamaraActiva cambia la camara activa a una camara valida");
+
+    MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+}
+
+void transformHijoEscalaCeroYFiltroSprite() {
+    SceneRegistry registro;
+    GameObject* raiz = registro.getRoot();
+    GameObject* padre = registro.createObject(std::make_unique<SimpleObject>(), raiz);
+    GameObject* hijo = registro.createObject(std::make_unique<SimpleObject>(), padre);
+    padre->getComponent<Transform>()->setTranslatef(2.0f, -1.5f, 0.0f);
+    hijo->getComponent<Transform>()->setTranslatef(1.0f, 0.5f, 0.2f);
+    hijo->getComponent<Transform>()->setScalef(0.0f, 0.0f, 1.0f);
+
+    Transform* global = hijo->getGlobalTransform();
+    CHECK(global != nullptr, "getGlobalTransform devuelve un Transform con escala cero");
+    CHECK(std::fabs(global->getTranslatef()[0] - 3.0f) < 1e-4f &&
+              std::fabs(global->getTranslatef()[1] - (-1.0f)) < 1e-4f &&
+              std::fabs(global->getTranslatef()[2] - 0.2f) < 1e-4f,
+          "un hijo con escala cero conserva su traslacion global real");
+    CHECK(global->getScalef()[0] == 0.0f && global->getScalef()[1] == 0.0f &&
+              std::fabs(global->getScalef()[2] - 1.0f) < 1e-4f,
+          "un hijo con escala cero refleja escala (0, 0, 1) sin quedar congelado en (1, 1, 1)");
+
+    // Round-trip de filtroCercano en SpriteRenderer (formato FSp2).
+    TempPruebas::CarpetaPrueba dir("funshi_sprite_filtro");
+    const std::string archivo = (dir.ruta() / "sprite_v2.bin").string();
+    {
+        SpriteRenderer sp;
+        sp.setRutaTextura("Texturas/pixel.png");
+        sp.setTamano(0.5f, 0.5f);
+        sp.setFiltroCercano(true);
+        std::ofstream out(archivo, std::ios::binary);
+        sp.saveComponent(&out);
+    }
+    {
+        SpriteRenderer leido;
+        std::ifstream in(archivo, std::ios::binary);
+        leido.loadComponent(&in);
+        CHECK(leido.getFiltroCercano(),
+              "SpriteRenderer persiste filtroCercano=true en formato FSp2");
+        CHECK(std::fabs(leido.getTamano()[0] - 0.5f) < 1e-4f,
+              "SpriteRenderer conserva tamano junto a filtroCercano");
+    }
+}
+
 int main() {
+    transformHijoEscalaCeroYFiltroSprite();
+    deleteObjectBorraDescendientes();
+    estadoActivoHeredadoYUpdate();
+    apiScriptsV14();
     fisicaPasoFijoYContactosAlQuitar();
     dosComponentesIgualesTienenPanelPropio();
     elTituloTraducidoNoCambiaLaVentana();

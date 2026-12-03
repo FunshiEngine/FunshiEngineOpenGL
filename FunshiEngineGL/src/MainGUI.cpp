@@ -51,6 +51,21 @@ void configurarGUI(ContextoEditor& c) {
     // contexto del motor para poder fijar el suyo.
     FunshiMods::fijarContextoImGui(ImGui::GetCurrentContext());
 
+    // Fuente de la interfaz (Noto Sans + Noto Sans JP) y escala: la del monitor
+    // de la ventana o la elegida en Opciones. TemaEditor las aplica al estilo.
+    FuentesEditor::cargar();
+    {
+        float escalaX = 1.0f, escalaY = 1.0f;
+        glfwGetWindowContentScale(window, &escalaX, &escalaY);
+        EscalaInterfaz::fijarEscalaDelMonitor(escalaX);
+        EscalaInterfaz::fijarPreferencia(editorConfig.datos().escalaInterfaz);
+        // Al pasar la ventana a otro monitor cambia la escala del sistema; el
+        // estilo se reaplica en el frame siguiente (EscalaInterfaz::tomarCambio).
+        glfwSetWindowContentScaleCallback(window, [](GLFWwindow*, float x, float) {
+            EscalaInterfaz::fijarEscalaDelMonitor(x);
+        });
+    }
+
     // Suscriptores del bus de GUI. Se registran despues de crear el contexto
     // porque AparienciaCambio aplica TemaEditor::aplicarEstilo, que necesita
     // ImGui. La apariencia inicial no depende de esto: la escena la recibe
@@ -68,6 +83,14 @@ void configurarGUI(ContextoEditor& c) {
             auto& cfg = editorConfig.datos();
             cfg.apariencia = ev.apariencia;
             editorConfig.solicitarGuardadoGeneral();
+        });
+        // Escala de la interfaz elegida en Opciones: se guarda y el estilo se
+        // reaplica al empezar el frame siguiente.
+        eventosGUI->subscribe([&editorConfig](const EditorEvent& ev) {
+            if (ev.type != EditorEventType::EscalaInterfazCambio) return;
+            editorConfig.datos().escalaInterfaz = ev.escala;
+            editorConfig.solicitarGuardadoGeneral();
+            EscalaInterfaz::fijarPreferencia(ev.escala);
         });
         eventosGUI->subscribe([&editorConfig](const EditorEvent& ev) {
             if (ev.type != EditorEventType::IdiomaCambio) return;
@@ -111,10 +134,16 @@ void configurarGUI(ContextoEditor& c) {
     // menu "Ventanas" de la barra: al tildar/destildar un panel se aplica
     // su visibilidad aqui y se persiste (asi el explorador reabre).
     if (eventosGUI) {
-        eventosGUI->subscribe([&gestor, &editorConfig, managerOfGUI](
+        eventosGUI->subscribe([&gestor, &editorConfig, managerOfGUI, scene](
                                   const EditorEvent& ev) {
             if (ev.type != EditorEventType::VentanaEstadoCambio) return;
             if (!ev.nombreVentana) return;
+            if (std::string(ev.nombreVentana) == WindowNames::CameraList) {
+                scene->setVentanaCamarasAbierta(ev.abierta);
+                editorConfig.datos().ventanaCamarasAbierta = ev.abierta;
+                editorConfig.guardarProyecto(gestor.proyectoActual());
+                return;
+            }
             editorConfig.datos().estadoVentanas[ev.nombreVentana] = ev.abierta;
             managerOfGUI->setEstadoVentana(ev.nombreVentana, ev.abierta);
             editorConfig.guardarProyecto(gestor.proyectoActual());
@@ -164,6 +193,7 @@ void configurarGUI(ContextoEditor& c) {
                 mainMenu->setSensibilidadMovimientoCamara(
                     cfg.sensibilidadMovimientoCamara);
                 mainMenu->setVolumenMaestro(cfg.volumenMaestro);
+                mainMenu->setEscalaInterfaz(cfg.escalaInterfaz);
                 mainMenu->setApariencia(cfg.apariencia);
                 scene->setVentanaCamarasAbierta(cfg.ventanaCamarasAbierta);
                 scene->setGizmoOperation(operacionDesdeNumero(cfg.gizmoOperacion));
