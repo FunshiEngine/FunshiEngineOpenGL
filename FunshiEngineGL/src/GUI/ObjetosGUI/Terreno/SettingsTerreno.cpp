@@ -176,6 +176,9 @@ void SettingsTerreno::dibujarVertices(Terreno& terreno) {
     if (verticesElegidos_ < actual)
         ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "%s",
                            Localizacion::tr(Texto::TerrenoVerticesMenos));
+    if (verticesElegidos_ >= kResoluciones[kCantidadResoluciones - 1])
+        ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "%s",
+                           Localizacion::tr(Texto::TerrenoVerticesMemoria));
     if (!ImGui::Button(Localizacion::etiqueta(Texto::TerrenoAplicarVertices).c_str())) return;
 
     // Remuestrear es destructivo al bajar: el deshacer guarda los datos enteros.
