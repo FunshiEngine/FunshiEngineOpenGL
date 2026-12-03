@@ -62,6 +62,12 @@ Pasos que ejecuta:
   usuario crea (`<nombre>\Memory\Binarios\Scene`, `<nombre>\src<nombre>`) y
   la configuración (`Configuracion.json`, `imgui.ini`). No se instalan carpetas
   fijas de `Modelos\Texturas\Imagenes`.
+- Opcional, con las casillas de la pantalla de componentes: **FunshiEngineCLI**
+  y **FunshiEngineAI**. No viajan dentro del instalador: si se marcan, se
+  descargan de la última release de cada repositorio y se instalan solos en
+  `{app}\FunshiEngineCLI\` (agregada al `PATH` del usuario) y
+  `{app}\FunshiEngineAI\` (con su acceso en el menú inicio). Sin internet el
+  motor se instala igual y se avisa al final. Al desinstalar se borran también.
 
 La instalación es **por usuario y sin UAC** (`PrivilegesRequired=lowest`). No
 pide contraseña de administrador ni escribe nada en `Program Files`.

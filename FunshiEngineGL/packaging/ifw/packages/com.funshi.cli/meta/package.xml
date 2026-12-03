@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package>
+    <DisplayName>FunshiEngineCLI</DisplayName>
+    <Description>
+        Linea de comandos de FunshiEngine (FunshiCLI). Se descarga de internet
+        desde la ultima release de FunshiEngineCLI, se instala junto al motor y
+        queda disponible como FunshiCLI en ~/.local/bin.
+    </Description>
+    <Name>com.funshi.cli</Name>
+    <Version>0.5.6</Version>
+    <ReleaseDate>2026-12-03</ReleaseDate>
+    <Default>false</Default>
+    <Script>installscript.qs</Script>
+</Package>

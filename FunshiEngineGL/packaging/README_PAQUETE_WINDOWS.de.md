@@ -66,6 +66,14 @@ Ausgeführte Schritte:
   `<name>\src<name>`), und die Konfiguration (`Configuracion.json`,
   `imgui.ini`). Feste Ordner `Modelos\Texturas\Imagenes` werden nicht
   installiert.
+- Optional, über die Kontrollkästchen auf der Komponentenseite:
+  **FunshiEngineCLI** und **FunshiEngineAI**. Sie sind nicht im Installer
+  enthalten: Wenn sie angehakt sind, werden sie aus dem neuesten Release des
+  jeweiligen Repositorys heruntergeladen und automatisch in
+  `{app}\FunshiEngineCLI\` (wird zum `PATH` des Benutzers hinzugefügt) und
+  `{app}\FunshiEngineAI\` (mit Verknüpfung im Startmenü) installiert. Ohne
+  Internet wird die Engine trotzdem installiert und am Ende erscheint ein
+  Hinweis. Beim Deinstallieren werden sie ebenfalls entfernt.
 
 Die Installation erfolgt **pro Benutzer und ohne UAC**
 (`PrivilegesRequired=lowest`). Sie fragt kein Administratorpasswort ab und
