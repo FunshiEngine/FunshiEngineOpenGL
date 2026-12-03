@@ -122,6 +122,49 @@ void testDireccionalEstable() {
     CHECK(libres.size() > estables.size(), "sin ajuste la matriz cambia con cada posicion");
 }
 
+// Una escena guardada antes del formato con version (primer byte = el bool
+// activado) se sigue leyendo; solo el sesgo pasa al valor por defecto.
+void testFormatoViejo() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_sombras_tests_v1");
+    const auto ruta = carpeta.ruta() / "sombras_v1.bin";
+    {
+        std::ofstream salida(ruta, std::ios::binary);
+        const bool activado = false;
+        const int resolucion = 2048;
+        const float valores[4] = {0.002f, 0.6f, 35.f, 120.f};
+        salida.write(reinterpret_cast<const char*>(&activado), sizeof(bool));
+        salida.write(reinterpret_cast<const char*>(&resolucion), sizeof(int));
+        salida.write(reinterpret_cast<const char*>(valores), sizeof(valores));
+    }
+    Sombras leida;
+    {
+        std::ifstream entrada(ruta, std::ios::binary);
+        leida.loadComponent(&entrada);
+    }
+    CHECK(!leida.estaActivado() && leida.getResolucion() == 2048 &&
+              cercaDe(leida.getFuerza(), 0.6f) && cercaDe(leida.getRadio(), 35.f) &&
+              cercaDe(leida.getDistancia(), 120.f),
+          "el formato viejo conserva todo salvo el sesgo");
+    CHECK(cercaDe(leida.getSesgo(), Sombras::kSesgoPorDefecto),
+          "el sesgo viejo pasa al valor por defecto");
+}
+
+// Spot y puntual le pasan al shader la tangente del medio campo: con ella el
+// normal offset sigue al tamano real del texel a cada distancia.
+void testTangenteDelCampo() {
+    CandidatoProyector c[3];
+    c[0].tipo = TipoLuzProyector::Spot;
+    c[0].anguloSpotGrados = 30.f;
+    c[1].tipo = TipoLuzProyector::Puntual;
+    c[2].tipo = TipoLuzProyector::Direccional;
+    ProyectorSombra p[3];
+    seleccionarProyectores(c, 3, 3, glm::vec3(0.f), p);
+    CHECK(cercaDe(p[0].tanCampo, std::tan(glm::radians(campoSpotGrados(30.f) * 0.5f))),
+          "el spot usa la tangente de su campo");
+    CHECK(cercaDe(p[1].tanCampo, 1.f), "la puntual usa caras de 90 grados");
+    CHECK(p[2].tanCampo == 0.f, "la direccional usa el texel fijo");
+}
+
 int main() {
     testVistaMiraEnLaDireccion();
     testVistaVerticalNoEsNaN();
@@ -144,6 +187,8 @@ int main() {
     testCarasDelCuboMiranSuDireccion();
     testSpotEnPerspectiva();
     testDireccionalEstable();
+    testFormatoViejo();
+    testTangenteDelCampo();
 
     std::cout << "SombrasTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

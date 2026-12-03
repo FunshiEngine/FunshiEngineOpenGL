@@ -130,14 +130,19 @@ float planoCercanoLuz(float alcance) {
     return cerca < 0.05f ? 0.05f : cerca;
 }
 
-glm::mat4 matrizLuzSpot(const glm::vec3& posicion, const glm::vec3& direccion,
-                        float anguloCorteGrados, float alcance) {
-    const glm::vec3 dir = direccionUnitaria(direccion);
+float campoSpotGrados(float anguloCorteGrados) {
     // El cono abarca 2 * angulo; se agregan unos grados para el filtrado del
     // borde y se acota a un campo que la perspectiva pueda representar.
     float campo = 2.f * anguloCorteGrados + 4.f;
     if (campo < 2.f) campo = 2.f;
     if (campo > 170.f) campo = 170.f;
+    return campo;
+}
+
+glm::mat4 matrizLuzSpot(const glm::vec3& posicion, const glm::vec3& direccion,
+                        float anguloCorteGrados, float alcance) {
+    const glm::vec3 dir = direccionUnitaria(direccion);
+    const float campo = campoSpotGrados(anguloCorteGrados);
     const float cerca = planoCercanoLuz(alcance);
     float lejos = alcance;
     if (lejos <= cerca) lejos = cerca + 0.001f;

@@ -76,6 +76,9 @@ glm::mat4 matrizDireccionalEstable(const glm::vec3& centro,
 // Matriz de una luz spot: perspectiva cuyo campo cubre el cono de la luz
 // (angulo de corte en grados, medido desde el eje) con un margen para que el
 // PCF no lea fuera del mapa en el borde del cono.
+// Campo (en grados) de la perspectiva de un spot con ese angulo de corte: el
+// doble del angulo mas unos grados para el filtrado del borde, acotado.
+float campoSpotGrados(float anguloCorteGrados);
 glm::mat4 matrizLuzSpot(const glm::vec3& posicion, const glm::vec3& direccion,
                         float anguloCorteGrados, float alcance);
 

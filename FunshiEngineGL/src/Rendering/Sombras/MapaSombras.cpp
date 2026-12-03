@@ -72,6 +72,7 @@ ResultadoSeleccion seleccionarProyectores(const CandidatoProyector* candidatos,
             proyector.matrizLuz = caras[0];
             proyector.tamanoTexelMundo = texelPerspectiva(
                 90.f, candidato.distancia, proyector.resolucion);
+            proyector.tanCampo = 1.f;  // cada cara abarca 90 grados
             break;
         }
         case TipoLuzProyector::Direccional:
@@ -88,8 +89,10 @@ ResultadoSeleccion seleccionarProyectores(const CandidatoProyector* candidatos,
                 candidato.posicion, candidato.direccion,
                 candidato.anguloSpotGrados, candidato.distancia);
             proyector.tamanoTexelMundo = texelPerspectiva(
-                2.f * candidato.anguloSpotGrados + 4.f, candidato.distancia,
+                campoSpotGrados(candidato.anguloSpotGrados), candidato.distancia,
                 proyector.resolucion);
+            proyector.tanCampo = std::tan(
+                campoSpotGrados(candidato.anguloSpotGrados) * 0.5f * 3.14159265f / 180.f);
             break;
         }
 

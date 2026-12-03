@@ -57,7 +57,8 @@ struct CandidatoProyector {
     float radio = 20.f;
     // Alcance de la sombra (plano lejano).
     float distancia = 60.f;
-    float sesgo = 0.0015f;
+    // Sesgo en unidades del mundo (ver Sombras).
+    float sesgo = 0.03f;
     float fuerza = 1.f;
     // Angulo de corte del cono (solo spot), en grados desde el eje.
     float anguloSpotGrados = 45.f;
@@ -74,7 +75,7 @@ struct ProyectorSombra {
     bool esCubemap = false;
     int indiceLuz = 0;
     int resolucion = 1024;
-    float sesgo = 0.0015f;
+    float sesgo = 0.03f;
     float fuerza = 1.f;
     // Posicion de la luz y alcance: el mapa de una puntual guarda la distancia
     // a la luz dividida por el alcance.
@@ -84,6 +85,10 @@ struct ProyectorSombra {
     // desplaza el punto consultado a lo largo de la normal en esa medida
     // (normal offset) para evitar el acne sin despegar la sombra del objeto.
     float tamanoTexelMundo = 0.04f;
+    // Tangente de la mitad del campo de la proyeccion en perspectiva (spot y
+    // puntual): con ella el shader calcula el texel a la distancia de cada
+    // fragmento. 0 en la direccional, que usa tamanoTexelMundo.
+    float tanCampo = 0.f;
     // Textura de profundidad del mapa (la consulta el shader de mallas).
     Backend::Handle textura = Backend::kInvalidHandle;
 };
