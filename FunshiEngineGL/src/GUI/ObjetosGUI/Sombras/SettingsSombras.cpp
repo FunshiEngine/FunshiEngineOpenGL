@@ -19,6 +19,7 @@
 #include "SettingsSombras.h"
 
 #include "../../../Objetos/GameObject.h"
+#include "../../../Objetos/Componentes/Escena/Light.h"
 #include "../../../Objetos/Componentes/Sombras/Sombras.h"
 #include <imgui.h>
 #include "../../../Localizacion/Localizacion.h"
@@ -48,7 +49,8 @@ void SettingsSombras::showDataComponent() {
     }
 
     float sesgo = sombras->getSesgo();
-    if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Sesgo).c_str(), &sesgo, 0.0001f, 0.f, 0.1f, "%.4f")) {
+    if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Sesgo).c_str(), &sesgo, 0.001f, 0.f,
+                         Sombras::kSesgoMaximo, "%.3f")) {
         sombras->setSesgo(sesgo);
     }
     if (ImGui::IsItemHovered())
@@ -59,15 +61,24 @@ void SettingsSombras::showDataComponent() {
         sombras->setFuerza(fuerza);
     }
 
-    float radio = sombras->getRadio();
-    if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Radio).c_str(), &radio, 0.25f, 0.5f, 1000.f)) {
-        sombras->setRadio(radio);
+    // La direccional encuadra un area (radio) y su profundidad abarca la
+    // escena; spot y puntual llegan hasta su alcance (distancia).
+    const Light* luz = gameObject ? gameObject->getComponent<Light>() : nullptr;
+    const bool direccional = luz && luz->getType() == LightType::DIRECTIONAL;
+    if (direccional) {
+        float radio = sombras->getRadio();
+        if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Radio).c_str(), &radio, 0.25f, 0.5f,
+                             1000.f)) {
+            sombras->setRadio(radio);
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", Localizacion::tr(Texto::SoloLuzDireccionalSemiladoDel));
+        return;
     }
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", Localizacion::tr(Texto::SoloLuzDireccionalSemiladoDel));
 
     float distancia = sombras->getDistancia();
-    if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Distancia).c_str(), &distancia, 0.5f, 1.f, 5000.f)) {
+    if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Distancia).c_str(), &distancia, 0.5f, 1.f,
+                         5000.f)) {
         sombras->setDistancia(distancia);
     }
 }
