@@ -146,4 +146,20 @@ bool serviciosInterfazNativaEstablecerPosicionWidget(void* interfaz,
     return c->lienzo().establecerPosicion(idWidget, x, y);
 }
 
+bool serviciosInterfazNativaBotonSobre(const void* interfaz,
+                                       const char* idWidget) {
+    const UIComponent* c = static_cast<const UIComponent*>(interfaz);
+    if (!c || !idWidget) return false;
+    return c->sistema().estaSobre(idWidget);
+}
+
+bool serviciosInterfazNativaEstablecerTexturaWidget(void* interfaz,
+                                                    const char* idWidget,
+                                                    const char* ruta) {
+    UIComponent* c = componenteInterfazNativa(interfaz);
+    if (!c || !idWidget || !ruta) return false;
+    const std::string abs = ruta[0] ? EditorConfig::absolutizarRuta(ruta) : std::string();
+    return c->lienzo().establecerTextura(idWidget, abs);
+}
+
 }  // namespace MotorScript

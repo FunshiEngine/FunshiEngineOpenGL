@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ScriptGameObjectDetalle.h"
+#include "../Red/SesionRed.h"
 
 namespace MotorScript {
 
@@ -106,7 +107,20 @@ const ScriptServices* tablaServicios() {
         /* --- v12 (runtime v17) --- */
         /* .reproducirSonidoEn = */ serviciosReproducirSonidoEn,
         /* .agregarColliderCaja = */ serviciosAgregarColliderCaja,
-        /* .version           = */ 12,
+        /* --- v13 (runtime v18) --- */
+        /* .interfazNativaBotonSobre = */ serviciosInterfazNativaBotonSobre,
+        /* .interfazNativaEstablecerTexturaWidget = */
+        serviciosInterfazNativaEstablecerTexturaWidget,
+        /* --- v14 (runtime v19): red UDP nativa --- */
+        /* .redIniciarHost    = */ serviciosRedIniciarHost,
+        /* .redConectar       = */ serviciosRedConectar,
+        /* .redCerrar         = */ serviciosRedCerrar,
+        /* .redEstado         = */ serviciosRedEstado,
+        /* .redMiPeerId       = */ serviciosRedMiPeerId,
+        /* .redCantidadPeers  = */ serviciosRedCantidadPeers,
+        /* .redEnviar         = */ serviciosRedEnviar,
+        /* .redRecibir        = */ serviciosRedRecibir,
+        /* .version           = */ 14,
     };
     return &tabla;
 }
@@ -119,7 +133,10 @@ void inyectarServiciosScript(
     EstadoInterfaces* interfaces, SistemaParticulas* particulas,
     bool (*fijarCamara)(void* contexto, GameObject* camara),
     void* contextoCamara) {
-    if (!audio && !escena && !input) detenerSonidosScript();
+    if (!audio && !escena && !input) {
+        detenerSonidosScript();
+        FunshiRed::sesionRedGlobal().cerrar();
+    }
     if (!escena) descartarPeticionesObjetos();
     g_audio = audio;
     g_escena = escena;

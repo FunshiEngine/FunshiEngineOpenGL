@@ -56,6 +56,7 @@
 #include "../Objetos/Componentes/Juego2D/Animador2D.h"
 #include "../Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../Objetos/Componentes/Render/Material.h"
+#include "../Objetos/Componentes/Render/Materiales.h"
 #include "../Particulas/SistemaParticulas.h"
 #include "../WebUI/EstadoInterfaces.h"
 
@@ -152,7 +153,17 @@ bool serviciosCursorBloqueado();
 bool serviciosInterfazNativaEstablecerTamanoWidget(void* interfaz, const char* idWidget, float w, float h);
 bool serviciosInterfazNativaEstablecerColorWidget(void* interfaz, const char* idWidget, float r, float g, float b, float a);
 bool serviciosInterfazNativaEstablecerPosicionWidget(void* interfaz, const char* idWidget, float x, float y);
+bool serviciosInterfazNativaBotonSobre(const void* interfaz, const char* idWidget);
+bool serviciosInterfazNativaEstablecerTexturaWidget(void* interfaz, const char* idWidget, const char* ruta);
 bool serviciosFijarCamaraActiva(void* objetoCamara);
+bool serviciosRedIniciarHost(int puerto, int maxClientes);
+bool serviciosRedConectar(const char* ip, int puerto);
+void serviciosRedCerrar();
+int serviciosRedEstado();
+int serviciosRedMiPeerId();
+int serviciosRedCantidadPeers();
+bool serviciosRedEnviar(int peerDestino, const void* datos, int tam, bool confiable);
+int serviciosRedRecibir(int* outPeerId, void* buffer, int maxTam);
 
 }  // namespace MotorScript
 

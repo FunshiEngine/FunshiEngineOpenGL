@@ -191,7 +191,10 @@ const ApiScriptGameObject* tablaApi() {
         // --- v9 (runtime v17) ---
         [](void*, float) { return true; },
         [](const void*) { return 60.0f; },
-        9,
+        // --- v10 (runtime v18) ---
+        [](void*, const char*, float, float, float) { return true; },
+        [](void*, const char*, float, float, float) { return true; },
+        10,
     };
     return &tabla;
 }
@@ -308,7 +311,19 @@ const ScriptServices* tablaServicios() {
         // --- v12 (runtime v17) ---
         [](const char*, float, float, float, float, bool) { return 1; },  // reproducirSonidoEn
         [](void*, float, float, float) { return true; },  // agregarColliderCaja
-        12,  // version
+        // --- v13 (runtime v18) ---
+        [](const void*, const char*) { return false; },  // interfazNativaBotonSobre
+        [](void*, const char*, const char*) { return true; },  // interfazNativaEstablecerTexturaWidget
+        // --- v14 (runtime v19): red UDP ---
+        [](int, int) { return false; },          // redIniciarHost
+        [](const char*, int) { return false; },  // redConectar
+        []() {},                                 // redCerrar
+        []() { return 0; },                      // redEstado
+        []() { return -1; },                     // redMiPeerId
+        []() { return 0; },                      // redCantidadPeers
+        [](int, const void*, int, bool) { return false; },  // redEnviar
+        [](int*, void*, int) { return 0; },      // redRecibir
+        14,  // version
     };
     return &servicios;
 }

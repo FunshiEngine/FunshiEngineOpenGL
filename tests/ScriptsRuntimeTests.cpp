@@ -109,7 +109,10 @@ const ApiScriptGameObject* tablaApi() {
         /* --- v9 (runtime v17) --- */
         /* .camaraFijarFov = */ [](void*, float) { return false; },
         /* .camaraObtenerFov = */ [](const void*) { return 0.0f; },
-        /* .version = */ 9,
+        /* --- v10 (runtime v18) --- */
+        /* .materialRegionFijarDifuso = */ [](void*, const char*, float, float, float) { return false; },
+        /* .materialRegionFijarEmision = */ [](void*, const char*, float, float, float) { return false; },
+        /* .version = */ 10,
     };
     return &tabla;
 }

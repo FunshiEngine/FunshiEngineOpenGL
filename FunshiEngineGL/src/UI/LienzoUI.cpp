@@ -163,6 +163,15 @@ bool LienzoUI::establecerColor(const std::string& id, float r, float g, float b,
     return true;
 }
 
+bool LienzoUI::establecerTextura(const std::string& id,
+                                 const std::string& ruta) {
+    const std::size_t indice = indiceDe(id);
+    if (indice == kNoEncontrado) return false;
+    widgets_[indice].rutaTextura = ruta;
+    ++revision_;
+    return true;
+}
+
 std::string LienzoUI::textoDe(const std::string& id) const {
     const std::size_t indice = indiceDe(id);
     if (indice == kNoEncontrado) return std::string();

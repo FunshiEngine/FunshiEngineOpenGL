@@ -407,6 +407,30 @@ float camaraObtenerFovObjeto(const void* objeto) {
     return cam ? cam->getFov() : 45.0f;
 }
 
+bool materialRegionFijarDifusoObjeto(void* objeto, const char* region,
+                                     float r, float g, float b) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !region) return false;
+    Materiales* mats = o->getComponent<Materiales>();
+    if (!mats) return false;
+    Material* m = mats->materialDe(region);
+    if (!m) return false;
+    m->setDiffuse(r, g, b);
+    return true;
+}
+
+bool materialRegionFijarEmisionObjeto(void* objeto, const char* region,
+                                      float r, float g, float b) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !region) return false;
+    Materiales* mats = o->getComponent<Materiales>();
+    if (!mats) return false;
+    Material* m = mats->materialDe(region);
+    if (!m) return false;
+    m->setEmission(r, g, b);
+    return true;
+}
+
 }  // namespace
 
 const ApiScriptGameObject* tablaApi() {
@@ -480,7 +504,10 @@ const ApiScriptGameObject* tablaApi() {
         /* --- v9 (runtime v17) --- */
         /* .camaraFijarFov = */ camaraFijarFovObjeto,
         /* .camaraObtenerFov = */ camaraObtenerFovObjeto,
-        /* .version        = */ 9,
+        /* --- v10 (runtime v18) --- */
+        /* .materialRegionFijarDifuso = */ materialRegionFijarDifusoObjeto,
+        /* .materialRegionFijarEmision = */ materialRegionFijarEmisionObjeto,
+        /* .version        = */ 10,
     };
     return &tabla;
 }

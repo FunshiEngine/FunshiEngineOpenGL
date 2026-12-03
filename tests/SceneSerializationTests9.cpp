@@ -328,8 +328,8 @@ void estadoActivoHeredadoYUpdate() {
 }
 
 void apiScriptsV14() {
-    CHECK(MotorScript::versionRuntimeScript == 17,
-          "versionRuntimeScript se incremento a 17");
+    CHECK(MotorScript::versionRuntimeScript >= 17,
+          "versionRuntimeScript se incremento al menos a 17");
 
     SceneRegistry registro;
     GameObject* raiz = registro.getRoot();

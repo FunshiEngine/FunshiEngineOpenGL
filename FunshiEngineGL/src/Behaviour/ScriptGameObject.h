@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 17;
+constexpr int versionRuntimeScript = 19;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -133,6 +133,12 @@ struct ApiScriptGameObject {
     // --- v9 (runtime v17): control de CameraComponent (zoom/FOV) ---
     bool (*camaraFijarFov)(void* objeto, float fovGrados);
     float (*camaraObtenerFov)(const void* objeto);
+
+    // --- v10 (runtime v18): tintado por region en Materiales ---
+    bool (*materialRegionFijarDifuso)(void* objeto, const char* region,
+                                      float r, float g, float b);
+    bool (*materialRegionFijarEmision)(void* objeto, const char* region,
+                                       float r, float g, float b);
 
     // Version de la tabla (siempre al final).
     int version;
@@ -343,6 +349,26 @@ struct ScriptServices {
                               float volumen, bool bucle);
     // Agrega un CubeCollider con semiejes no-uniformes (hx, hy, hz).
     bool (*agregarColliderCaja)(void* objeto, float hx, float hy, float hz);
+
+    // --- v13 (runtime v18): hover y textura dinamica en UIComponent ---
+    bool (*interfazNativaBotonSobre)(const void* interfaz, const char* idWidget);
+    bool (*interfazNativaEstablecerTexturaWidget)(void* interfaz,
+                                                  const char* idWidget,
+                                                  const char* ruta);
+
+    // --- v14 (runtime v19): red multijugador UDP nativa (Host / Cliente) ---
+    bool (*redIniciarHost)(int puerto, int maxClientes);
+    bool (*redConectar)(const char* ip, int puerto);
+    void (*redCerrar)();
+    // 0 = desconectado, 1 = host, 2 = conectando, 3 = conectado
+    int (*redEstado)();
+    // 0 = host, 1..16 = cliente conectado, -1 = desconectado
+    int (*redMiPeerId)();
+    int (*redCantidadPeers)();
+    // peerDestino == -1: broadcast (en host) o al servidor (en cliente).
+    bool (*redEnviar)(int peerDestino, const void* datos, int tam, bool confiable);
+    // Devuelve bytes leidos (0 si no hay mensajes pendientes, -1 si error).
+    int (*redRecibir)(int* outPeerId, void* buffer, int maxTam);
 
     // Version de la tabla (siempre al final).
     int version;

@@ -80,6 +80,8 @@ public:
     // componente no es finito.
     bool establecerColor(const std::string& id, float r, float g, float b,
                          float a);
+    // Cambia la ruta de textura de un widget Imagen. Devuelve false si no existe.
+    bool establecerTextura(const std::string& id, const std::string& ruta);
     // Texto de un widget. Si no existe, devuelve una referencia vacia.
     std::string textoDe(const std::string& id) const;
     // Si el widget existe y esta visible.
