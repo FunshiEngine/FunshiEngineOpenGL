@@ -608,7 +608,9 @@ Pfad, die Maße und die Ebenen.
   **Erzeugen** den Typ (Berge, Hügel, Insel, Wüste, Hochebene, Vulkan oder
   Ebene), die Auflösung (2^n + 1 Eckpunkte pro Seite, von 33 bis 4097), die
   Größe und den Seed und klicken Sie auf **Gelände erzeugen**; **Flach
-  erstellen** legt ein ebenes Gelände an. Die Datei landet unter
+  erstellen** legt ein ebenes Gelände auf der **Höhe des flachen Geländes** an
+  (standardmäßig die halbe Höhe, damit der Boden mit **Absenken** vertieft und
+  nicht nur angehoben werden kann). Die Datei landet unter
   `Terrenos/<Objekt>.ftern` in den Assets des Projekts. Eine vorhandene
   `.ftern`-Datei kann auch auf das Feld **.ftern-Datei** gezogen werden.
 - **Maße:** Breite, Höhe und Länge in lokalen Einheiten. Der `Transform`
@@ -622,8 +624,9 @@ Pfad, die Maße und die Ebenen.
   senken den Boden; **Höhe setzen** bringt ihn auf die gewählte **Höhe**
   (Strg + Klick übernimmt die Höhe des Punkts); **Glätten** mittelt jeden
   Punkt mit seinen Nachbarn; **Malen** erhöht das Gewicht der gewählten
-  **Ebene**; **Loch** schneidet das Gelände auf (es wird weder gezeichnet noch
-  kollidiert) und **Füllen** schließt Löcher. **Radius**, **Stärke** und
+  **Ebene**; **Loch** schneidet das Gelände aus (es wird weder gezeichnet noch
+  kollidiert; nützlich für den Eingang einer Höhle aus einem Modell, da ein
+  Höhengelände keine Decke haben kann) und **Füllen** schließt Löcher. **Radius**, **Stärke** und
   **Härte** (der Teil des Radius mit voller Wirkung) werden im Panel
   eingestellt. Umschalt kehrt den Pinsel um, `[` und `]` verkleinern und
   vergrößern den Radius, Esc lässt ihn los. Strg+Z macht einen ganzen Strich

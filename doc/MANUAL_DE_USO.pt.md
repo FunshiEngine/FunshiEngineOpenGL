@@ -584,7 +584,9 @@ caminho, as medidas e as camadas.
 - **Criar:** adicione **Terreno** a um objeto 3D. Em **Gerar** escolha o tipo
   (montanhas, colinas, ilha, deserto, planalto, vulcão ou planície), a
   resolução (2^n + 1 vértices por lado, de 33 a 4097), o tamanho e a semente,
-  e clique em **Gerar terreno**; **Criar plano** cria um terreno plano. O
+  e clique em **Gerar terreno**; **Criar plano** cria um terreno plano na altura
+  de **Nível do plano** (por padrão a metade da altura, assim dá para afundar
+  o chão com **Rebaixar** além de elevá-lo). O
   arquivo fica em `Terrenos/<objeto>.ftern` dentro dos assets do projeto.
   Também é possível soltar um `.ftern` existente no campo **Arquivo .ftern**.
 - **Medidas:** largura, altura e comprimento em unidades locais. O
@@ -598,7 +600,8 @@ caminho, as medidas e as camadas.
   chão; **Definir altura** o leva até a **Altura** escolhida (Ctrl + clique
   pega a altura do ponto); **Suavizar** faz a média de cada ponto com os
   vizinhos; **Pintar** aumenta o peso da **Camada** escolhida; **Buraco**
-  perfura o terreno (não é desenhado nem colide) e **Tapar** fecha os buracos.
+  recorta o terreno (não é desenhado nem colide; serve para a entrada de uma
+  caverna feita com um modelo, pois um terreno de alturas não pode ter teto) e **Tapar** fecha os buracos.
   **Raio**, **Força** e **Dureza** (a parte do raio com efeito pleno) são
   ajustados no painel. Shift inverte o pincel, `[` e `]` diminuem e aumentam o
   raio e Esc o solta. Ctrl+Z desfaz um traço inteiro.

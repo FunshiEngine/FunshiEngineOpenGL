@@ -54,6 +54,9 @@ private:
     int preset_ = 0;
     int indiceResolucion_ = 3;  // 257
     float tamano_[3] = {256.0f, 60.0f, 256.0f};
+    // Altura de "Crear plano" en porcentaje del alto: a mitad de altura queda
+    // lugar para hundir el suelo con Bajar ademas de levantarlo con Subir.
+    float nivelPlano_ = 50.0f;
     int semilla_ = 1337;
     // Medidas mientras se arrastran: se aplican al soltar (cambiarlas rehace
     // el quadtree y la colision).

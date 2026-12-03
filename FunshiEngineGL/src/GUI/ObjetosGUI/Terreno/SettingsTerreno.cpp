@@ -179,6 +179,9 @@ void SettingsTerreno::dibujarGenerar(Terreno& terreno) {
     const bool generar = ImGui::Button(Localizacion::etiqueta(Texto::TerrenoGenerarBoton).c_str());
     ImGui::SameLine();
     const bool plano = ImGui::Button(Localizacion::etiqueta(Texto::TerrenoCrearPlano).c_str());
+    ImGui::SliderFloat(Localizacion::etiqueta(Texto::TerrenoNivelPlano).c_str(), &nivelPlano_,
+                       0.0f, 100.0f, "%.0f %%");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Localizacion::tr(Texto::TerrenoNivelPlanoAyuda));
     if (terreno.tieneDatos())
         ImGui::TextDisabled("%s", Localizacion::tr(Texto::TerrenoReemplazaDatos));
     if (!generar && !plano) return;
@@ -200,7 +203,8 @@ void SettingsTerreno::dibujarGenerar(Terreno& terreno) {
         p.semilla = static_cast<unsigned int>(semilla_);
         ok = terreno.generar(p, destino);
     } else {
-        ok = terreno.crearPlano(res, tamano_[0], tamano_[1], tamano_[2], 0.0f, destino);
+        ok = terreno.crearPlano(res, tamano_[0], tamano_[1], tamano_[2],
+                                nivelPlano_ / 100.0f, destino);
     }
     mensajeError_ = !ok;
     mensaje_ = ok ? EditorConfig::relativizarRuta(destino) : terreno.getUltimoError();

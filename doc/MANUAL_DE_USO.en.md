@@ -584,7 +584,9 @@ layers.
 - **Create:** add **Terrain** to a 3D object. Under **Generate** pick the type
   (mountains, hills, island, desert, mesa, volcano or plain), the resolution
   (2^n + 1 vertices per side, from 33 to 4097), the size and the seed, and
-  press **Generate terrain**; **Create flat** makes a flat one. The file is
+  press **Generate terrain**; **Create flat** makes a flat one at the **Flat
+  level** height (half the height by default, so the ground can be sunk with
+  **Lower** as well as raised). The file is
   written to `Terrenos/<object>.ftern` inside the project assets. You can also
   drop an existing `.ftern` on the **.ftern file** field.
 - **Size:** width, height and length in local units. The `Transform` places,
@@ -597,8 +599,9 @@ layers.
   with the left click. **Raise** and **Lower** lift or sink the ground; **Set
   height** brings it to the chosen **Height** (Ctrl + click picks the height
   at the point); **Smooth** averages each point with its neighbors; **Paint**
-  increases the weight of the chosen **Layer**; **Hole** cuts the terrain (it
-  is neither drawn nor collides) and **Fill** closes holes. **Radius**,
+  increases the weight of the chosen **Layer**; **Hole** cuts the terrain out (it
+  is neither drawn nor collides; useful for the entrance of a cave built from a
+  model, since a height-based terrain cannot have a ceiling) and **Fill** closes holes. **Radius**,
   **Strength** and **Hardness** (the part of the radius with full effect) are
   set in the panel. Shift inverts the brush, `[` and `]` shrink and grow the
   radius and Esc releases it. Ctrl+Z undoes a whole stroke.

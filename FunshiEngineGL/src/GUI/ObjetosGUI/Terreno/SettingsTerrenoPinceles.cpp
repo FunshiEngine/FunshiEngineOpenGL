@@ -103,6 +103,8 @@ void SettingsTerreno::dibujarPinceles(Terreno& terreno) {
                            0.0f, terreno.alto(), "%.2f");
         ImGui::TextDisabled("%s", Localizacion::tr(Texto::TerrenoPincelAyudaFijar));
     }
+    if (o.modo == ModoPincelTerreno::Hueco)
+        ImGui::TextWrapped("%s", Localizacion::tr(Texto::TerrenoPincelAyudaHueco));
     if (o.modo == ModoPincelTerreno::Pintar) {
         ImGui::TextUnformatted(Localizacion::tr(Texto::TerrenoPincelCapa));
         for (int i = 0; i < Terreno::kCapas; ++i) {

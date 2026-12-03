@@ -592,7 +592,9 @@ guarda la ruta, las medidas y las capas.
 - **Crear:** agregá **Terreno** a un objeto 3D. En **Generar** elegí el tipo
   (montañas, colinas, isla, desierto, meseta, volcán o llanura), la resolución
   (2^n + 1 vértices por lado, de 33 a 4097), el tamaño y la semilla, y tocá
-  **Generar terreno**; **Crear plano** arma uno llano. El archivo queda en
+  **Generar terreno**; **Crear plano** arma uno llano a la altura de **Nivel
+  del plano** (por defecto la mitad del alto, así se puede hundir el suelo
+  con **Bajar** además de levantarlo). El archivo queda en
   `Terrenos/<objeto>.ftern` dentro de los assets del proyecto. También se puede
   soltar un `.ftern` existente en el campo **Archivo .ftern**.
 - **Medidas:** ancho, alto y largo en unidades locales. El `Transform` ubica,
@@ -605,8 +607,9 @@ guarda la ruta, las medidas y las capas.
   terreno con el clic izquierdo. **Subir** y **Bajar** levantan o hunden el
   suelo; **Fijar altura** lo lleva a la **Altura** elegida (Ctrl + clic toma la
   altura del punto); **Suavizar** promedia cada punto con sus vecinos;
-  **Pintar** aumenta el peso de la **Capa** elegida; **Hueco** perfora el
-  terreno (no se dibuja ni choca) y **Tapar** cierra los huecos. **Radio**,
+  **Pintar** aumenta el peso de la **Capa** elegida; **Hueco** recorta el
+  terreno (no se dibuja ni choca; sirve para la entrada de una cueva hecha con
+  un modelo, porque un terreno de alturas no puede tener techo) y **Tapar** cierra los huecos. **Radio**,
   **Fuerza** y **Dureza** (la parte del radio con efecto pleno) se ajustan en
   el panel. Shift invierte el pincel, `[` y `]` achican y agrandan el radio y
   Esc lo suelta. Cada trazo se deshace entero con Ctrl+Z.
