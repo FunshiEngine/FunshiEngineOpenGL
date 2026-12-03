@@ -10,7 +10,16 @@
 #include <string>
 #include <nlohmann/json.hpp>
 
+#include "../Configuracion/DimensionProyecto.h"
+
 namespace ConfigJuegoExportado {
+
+struct Datos {
+    std::string proyecto;
+    bool modoJuego = true;
+    DimensionProyecto dimension = DimensionProyecto::TresD;
+    int camaraActivaId = -1;
+};
 
 // Ruta del manifiesto junto al ejecutable (dirEjecutable con o sin
 // separador final).
@@ -22,35 +31,61 @@ inline std::string rutaPorDefecto(const std::string& dirEjecutable) {
 
 // false si el archivo no existe, no es JSON valido o no trae un proyecto.
 // modoJuego ausente se asume true (la razon de ser del manifiesto es arrancar
-// en juego).
-inline bool leer(const std::string& ruta, std::string& proyecto,
-                 bool& modoJuego) {
+// en juego); dimension y camaraActivaId ausentes caen a 3D y seleccion
+// automatica (-1) para compatibilidad con manifiestos previos.
+inline bool leer(const std::string& ruta, Datos& datos) {
     std::ifstream entrada(ruta);
     if (!entrada.is_open()) return false;
     try {
         const nlohmann::json j = nlohmann::json::parse(entrada, nullptr, false);
         if (j.is_discarded() || !j.is_object()) return false;
         if (!j.contains("proyecto") || !j["proyecto"].is_string()) return false;
-        proyecto = j["proyecto"].get<std::string>();
-        if (proyecto.empty()) return false;
-        if (!j.contains("modoJuego") || !j["modoJuego"].is_boolean())
-            modoJuego = true;
-        else
-            modoJuego = j["modoJuego"].get<bool>();
+        datos = Datos{};
+        datos.proyecto = j["proyecto"].get<std::string>();
+        if (datos.proyecto.empty()) return false;
+        if (j.contains("modoJuego") && j["modoJuego"].is_boolean())
+            datos.modoJuego = j["modoJuego"].get<bool>();
+        if (j.contains("dimension") && j["dimension"].is_number_integer())
+            datos.dimension =
+                dimensionProyectoDesdeEntero(j["dimension"].get<int>());
+        if (j.contains("camaraActivaId") &&
+            j["camaraActivaId"].is_number_integer())
+            datos.camaraActivaId = j["camaraActivaId"].get<int>();
         return true;
     } catch (...) {
         return false;
     }
 }
 
-inline bool escribir(const std::string& ruta, const std::string& proyecto,
-                     bool modoJuego) {
-    if (proyecto.empty()) return false;
+inline bool leer(const std::string& ruta, std::string& proyecto,
+                 bool& modoJuego) {
+    Datos datos;
+    if (!leer(ruta, datos)) return false;
+    proyecto = std::move(datos.proyecto);
+    modoJuego = datos.modoJuego;
+    return true;
+}
+
+inline bool escribir(const std::string& ruta, const Datos& datos) {
+    if (datos.proyecto.empty()) return false;
     std::ofstream salida(ruta, std::ios::trunc);
     if (!salida.is_open()) return false;
-    const nlohmann::json j = {{"proyecto", proyecto}, {"modoJuego", modoJuego}};
+    const nlohmann::json j = {
+        {"proyecto", datos.proyecto},
+        {"modoJuego", datos.modoJuego},
+        {"dimension", dimensionProyectoAEntero(datos.dimension)},
+        {"camaraActivaId", datos.camaraActivaId},
+    };
     salida << j.dump(2);
     return salida.good();
+}
+
+inline bool escribir(const std::string& ruta, const std::string& proyecto,
+                     bool modoJuego) {
+    Datos datos;
+    datos.proyecto = proyecto;
+    datos.modoJuego = modoJuego;
+    return escribir(ruta, datos);
 }
 
 } // namespace ConfigJuegoExportado

@@ -36,6 +36,11 @@ jobs:
         # validador lo comprueba sin necesidad de GPU.
         run: python3 .github/scripts/validar-glsl.py
 
+      - name: Validar la documentacion en varios idiomas
+        # Cada documento X.md tiene X.en/pt/ru/de/ja.md con la barra de
+        # idiomas y los mismos titulos y bloques de codigo que el original.
+        run: python3 .github/scripts/validar-docs-idiomas.py
+
       - name: Configurar
         run: cmake -B build -S FunshiEngineGL -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_ASAN=OFF -DFUNSHI_JAVA=ON
 
@@ -43,7 +48,7 @@ jobs:
         run: cmake --build build --target FunshiEngineGL runtime-compile-check
 
       - name: Compilar pruebas
-        run: cmake --build build --config Release --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests filemanager-tests importar-archivos-tests configuracion-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests scripts-java-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests ui-component-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests interfaces-juego-tests barra-progreso-tests interface-component-tests webui-runtime-tests mods-tests exportacion-tests
+        run: cmake --build build --config Release --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests filemanager-tests importar-archivos-tests importar-proyecto-tests configuracion-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests scripts-java-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests ui-component-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests interfaces-juego-tests barra-progreso-tests interface-component-tests webui-runtime-tests mods-tests exportacion-tests
 
       - name: Ejecutar pruebas
         run: ctest --test-dir build -C Release --output-on-failure
@@ -58,7 +63,9 @@ jobs:
   # inspeccion-escena-tests, interfaces-juego-tests, malla-regiones-tests,
   # materiales-regiones-tests, manifiesto-assets-tests, orquestador-estado-tests,
   # prefab-tests, emisor-particulas-tests, preview-material-tests,
-  # primitivas3d-tests, serializacion-tests, tema-tests y tilemap-tests.
+  # primitivas3d-tests, serializacion-tests, tema-tests, tilemap-tests,
+  # model-serialization-tests, particulas-textura-tests y
+  # particulas-perfil-tests.
   # interface-component-tests, shaders-tests, sombras-tests y
   # webui-runtime-tests tampoco entran: necesitan glm, que este build no trae.
   tests-multiplataforma:
@@ -75,7 +82,7 @@ jobs:
         run: cmake -B build -S FunshiEngineGL -G Ninja -DBUILD_ENGINE=OFF -DENABLE_ASAN=OFF -DFUNSHI_JAVA=OFF
 
       - name: Compilar pruebas headless
-        run: cmake --build build --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests filemanager-tests importar-archivos-tests configuracion-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests scripts-tests scripts-runtime-tests audio-tests musica-tests model-serialization-tests proceso-tests barra-progreso-tests mods-tests
+        run: cmake --build build --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests filemanager-tests importar-archivos-tests importar-proyecto-tests configuracion-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests interfaz-ui-tests scripts-tests scripts-runtime-tests audio-tests musica-tests proceso-tests barra-progreso-tests mods-tests
 
       - name: Ejecutar pruebas
         run: ctest --test-dir build --output-on-failure
@@ -97,7 +104,7 @@ jobs:
         run: cmake -B build -S FunshiEngineGL -DBUILD_ENGINE=OFF -DENABLE_ASAN=OFF -DFUNSHI_JAVA=OFF
 
       - name: Compilar pruebas headless
-        run: cmake --build build --config Release --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests filemanager-tests importar-archivos-tests configuracion-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests scripts-tests scripts-runtime-tests audio-tests musica-tests model-serialization-tests proceso-tests barra-progreso-tests mods-tests
+        run: cmake --build build --config Release --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests filemanager-tests importar-archivos-tests importar-proyecto-tests configuracion-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests interfaz-ui-tests scripts-tests scripts-runtime-tests audio-tests musica-tests proceso-tests barra-progreso-tests mods-tests
 
       - name: Ejecutar pruebas
         run: ctest --test-dir build -C Release --output-on-failure
@@ -145,7 +152,7 @@ jobs:
         run: cmake --build build --config Release --target FunshiEngineGL runtime-compile-check
 
       - name: Compilar pruebas
-        run: cmake --build build --config Release --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests filemanager-tests importar-archivos-tests configuracion-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests interface-component-tests barra-progreso-tests scripts-java-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests ui-component-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests interfaces-juego-tests webui-runtime-tests mods-tests exportacion-tests
+        run: cmake --build build --config Release --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests filemanager-tests importar-archivos-tests importar-proyecto-tests configuracion-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests interface-component-tests barra-progreso-tests scripts-java-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests ui-component-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests interfaces-juego-tests webui-runtime-tests mods-tests exportacion-tests
 
       - name: Ejecutar pruebas
         uses: nick-fields/retry@v3

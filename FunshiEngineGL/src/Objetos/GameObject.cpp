@@ -17,10 +17,10 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameObject.h"
-#include "Componentes/CameraComponent.h"
-#include "Componentes/Color.h"
+#include "Componentes/Escena/CameraComponent.h"
+#include "Componentes/Render/Color.h"
 #include "Componentes/RigidBody/RigidBody.h"
-#include "Componentes/Script.h"
+#include "Componentes/Scripting/Script.h"
 #include "TagRegistry.h"
 
 #include <cmath>
@@ -182,6 +182,20 @@ bool GameObject::getState() {
     return state;
 }
 
+bool GameObject::estaActivoEnJerarquia() const noexcept {
+    if (!state) return false;
+    const Entity* padre = parentEntity;
+    int profundidad = 0;
+    while (padre && profundidad < 256) {
+        if (const auto* objetoPadre = dynamic_cast<const GameObject*>(padre)) {
+            if (!objetoPadre->state) return false;
+        }
+        padre = padre->getParentEntity();
+        ++profundidad;
+    }
+    return true;
+}
+
 
 int GameObject::getTam() {
     return tam;
@@ -195,6 +209,7 @@ void GameObject::setTag(std::string tag) {
 
 
 void GameObject::update(float deltaTime) {
+    if (!estaActivoEnJerarquia()) return;
 
     if (RigidBody* body =
             getComponent<RigidBody>())

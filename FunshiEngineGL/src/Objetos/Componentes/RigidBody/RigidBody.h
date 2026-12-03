@@ -20,6 +20,7 @@
 #define RIGIDBODY_H
 #include <memory>
 #include "../Colliders/Collider.h"
+#include "../../../Fisicas/IPhysicsBackend.h"
 
 // El cuerpo fisico de bullet se usa por puntero; el include pesado de bullet
 // solo lo necesita RigidBody.cpp. El class-key de cada tipo es el de su
@@ -40,6 +41,10 @@ private:
     float pos[3];
     float rot[4]; // quaternion x,y,z,w
     bool activo = true;
+    // Estado efectivo del GameObject dueno en la jerarquia (runtime, no se
+    // serializa). Permite suspender el cuerpo fisico cuando el objeto o un
+    // ancestro se desactiva sin sobrescribir el flag propio del componente.
+    bool duenoActivo = true;
     bool enSuelo = false;
     // Respuesta a la gravedad por cuerpo: si no usa, el mundo no lo acelera;
     // si usa, se acelera con la gravedad del mundo por este factor (1 = igual
@@ -59,7 +64,7 @@ private:
     // Ultima gravedad del mundo conocida (la empuja el backend al registrar
     // el cuerpo y al cambiar la gravedad global). No se serializa: el mundo
     // la repone al cargar la escena.
-    float gravedadMundo[3] = {0.0f, -1.0f, 0.0f};
+    float gravedadMundo[3] = {0.0f, kGravedadPorDefectoY, 0.0f};
 
     void serializeComponent(std::ofstream* fileNamePathContentObject) override;
     void deserializeComponent(std::ifstream* fileNamePathContentObject) override;
@@ -91,6 +96,8 @@ public:
     void syncGameObjectToPhysics(bool restablecerVelocidades = true);
     bool estaActivo() const { return activo; }
     void setActivo(bool activo);
+    void setDuenoActivo(bool activo);
+    bool estaSimulacionActiva() const { return activo && duenoActivo; }
     bool fijarVelocidadHorizontal(float x, float z);
     bool saltar(float velocidad);
     void actualizarEstadoSuelo(bool apoyado) { enSuelo = apoyado; }

@@ -78,6 +78,8 @@ public:
     void useProgram(Handle program) override;
     int uniformLocation(Handle program, const char* name) override;
     void setUniformMat4(int location, const glm::mat4& value) override;
+    void setUniformMat4Array(int location, const glm::mat4* values,
+                             int count) override;
     void setUniformMat3(int location, const glm::mat3& value) override;
     void setUniformVec3(int location, const glm::vec3& value) override;
     void setUniformVec4(int location, const float* value) override;
@@ -118,7 +120,7 @@ public:
     void drawFullscreenTriangle() override;
 
 private:
-    struct GpuMesh { unsigned int vao; unsigned int buffers[6]; };
+    struct GpuMesh { unsigned int vao; unsigned int buffers[8]; };
     // El batch de lineas es un unico VBO interleaved (el layout lo fija
     // LineBuilder): VAO + el VBO, sin EBO porque la expansion a quads no
     // comparte vertices.

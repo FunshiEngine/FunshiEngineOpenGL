@@ -17,12 +17,18 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "TerminalInterface.h"
+#include "../Tema/TemaEditor.h"
 
 #include "../WindowNames.h"
 #include <imgui.h>
 
 #include <algorithm>
+#include <filesystem>
 #include <cmath>
+#include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
+
+using Localizacion::Texto;
 
 namespace {
 
@@ -146,15 +152,24 @@ void TerminalInterface::iniciar() {
     }
     error_.clear();
     if (!sesion_.iniciar(shellActual_, directorioProyecto_, columnas_, filas_, error_)) return;
+    sesionIniciada_ = true;
     emulador_ = TerminalEmulator{};
     emulador_.redimensionar(columnas_, filas_);
 }
 
 void TerminalInterface::contentGUI() {
-    ImGui::Text("Proyecto: %s", directorioProyecto_.empty() ? "(sin proyecto)" : directorioProyecto_.c_str());
+    // Solo el nombre del proyecto (la carpeta), no la ruta completa.
+    std::string nombreProyecto =
+        std::filesystem::path(directorioProyecto_).lexically_normal().filename().string();
+    if (nombreProyecto.empty() && !directorioProyecto_.empty())
+        nombreProyecto = std::filesystem::path(directorioProyecto_).lexically_normal()
+                             .parent_path().filename().string();
+    ImGui::Text(Localizacion::tr(Texto::Proyecto),
+                nombreProyecto.empty() ? Localizacion::tr(Texto::SinProyecto) : nombreProyecto.c_str());
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(200.0f);
-    if (!sesion_.estaActiva() && ImGui::BeginCombo("Shell", shellActual_.c_str())) {
+    ImGui::SetNextItemWidth(Ui::px(200.0f));
+    if (!sesion_.estaActiva() && ImGui::BeginCombo(
+            Localizacion::etiqueta(Texto::Shell).c_str(), shellActual_.c_str())) {
         for (const std::string& shell : shells_) {
             const bool seleccionada = shell == shellActual_;
             if (ImGui::Selectable(shell.c_str(), seleccionada)) shellActual_ = shell;
@@ -167,13 +182,13 @@ void TerminalInterface::contentGUI() {
         // El arranque se difiere hasta conocer el tamaño real del panel: la
         // sesión debe nacer con la cuadrícula de la vista, no con la del frame
         // anterior ni con la dimensión por defecto.
-        if (ImGui::Button("Iniciar")) iniciarPendiente_ = true;
-    } else if (ImGui::Button("Interrumpir")) {
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Iniciar).c_str())) iniciarPendiente_ = true;
+    } else if (ImGui::Button(Localizacion::etiqueta(Texto::Interrumpir).c_str())) {
         sesion_.escribir("\x03");
     }
     ImGui::SameLine();
-    if (sesion_.estaActiva() && ImGui::Button("Cerrar sesión")) sesion_.detener();
-    if (!error_.empty()) ImGui::TextColored(ImVec4(1, 0.35f, 0.32f, 1), "%s", error_.c_str());
+    if (sesion_.estaActiva() && ImGui::Button(Localizacion::etiqueta(Texto::CerrarSesion).c_str())) sesion_.detener();
+    if (!error_.empty()) ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error), "%s", error_.c_str());
 
     const float altoLinea = ImGui::GetTextLineHeight();
     const float anchoCaracter = std::max(ImGui::CalcTextSize("M").x, 1.0f);
@@ -283,6 +298,8 @@ void TerminalInterface::contentGUI() {
         }
     }
 
+    if (!sesionIniciada_) return;
+
     // Área de la terminal: click para enfocar el input invisible
     ImGui::BeginChild("TerminalPantalla", ImVec2(0, std::max(40.0f, disponible.y - altoEntrada)), true,
                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
@@ -311,7 +328,7 @@ void TerminalInterface::contentGUI() {
 
 void TerminalInterface::printGUI() {
     if (!stateGUI) return;
-    const bool mostrar = ImGui::Begin(nameGUI.c_str(), &stateGUI, flagGUI);
+    const bool mostrar = ImGui::Begin(WindowNames::titulo(nameGUI).c_str(), &stateGUI, flagGUI);
     if (mostrar) contentGUI();
     ImGui::End();
 }

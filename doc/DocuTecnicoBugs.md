@@ -1,5 +1,7 @@
 # DocuTecnicoBugs — Registro Técnico de Bugs por Limitaciones de Herramientas
 
+**Español** · [English](DocuTecnicoBugs.en.md) · [Português](DocuTecnicoBugs.pt.md) · [Русский](DocuTecnicoBugs.ru.md) · [Deutsch](DocuTecnicoBugs.de.md) · [日本語](DocuTecnicoBugs.ja.md)
+
 > **Propósito**: Documentar bugs cuyo origen no es un error lógico del código, sino una **limitación, comportamiento no obvio o latencia de una herramienta externa** (filesystem, compilador, API gráfica, dependencia, SO, etc.). Sirve para que agentes (y humanos) reconozcan el patrón, apliquen la mitigación conocida y eviten re-investigar lo ya resuelto.
 
 ---
@@ -121,7 +123,7 @@ recorrer(destFolder); // Ahora SÍ re-lee porque cache inválido
 | **R25 — La consulta de disponibilidad es el resultado de la carga** | Si la carga de punteros a funciones comprueba treinta funciones y la consulta de disponibilidad mira una sola, existe un estado en el que la carga falló y la consulta dice que todo está bien: el motor llama a un puntero nulo. La consulta devuelve el resultado de la carga | `FunshiEngineGL/src/Rendering/Backend/GLFuncs.h` (ver §21.4) |
 | **R26 — El frame arranca limpio** | Dibujar sobre el framebuffer sin limpiarlo color y profundidad supone que el driver dejó el buffer de profundidad en 1.0: no todos lo hacen. El test de profundidad descarta entonces todo lo que se dibuja y la ventana queda en negro, sin error ni aviso. Cada frame limpia color y profundidad con el color del perfil de apariencia, y el editor y el juego exportado usan el mismo helper | `FunshiEngineGL/src/Rendering/FondoEscena.h` (ver §22.4) |
 | **R27 — Lo que solo compila otra herramienta, compílalo también en el motor** | Una unidad de traducción que el build del motor excluye porque otra herramienta la compila (el exportador genera su propio proyecto) queda sin compilar en la suite y en la CI: sus errores solo aparecen cuando el usuario exporta, y solo en la plataforma que exporta. El motor la compila en un target propio, y la herramienta generada declara los flags que necesita en vez de heredar los del build de trabajo | `FunshiEngineGL/CMakeLists.txt` (target `runtime-compile-check`) y `FunshiEngineGL/src/Exportador/GameExporter.cpp` (ver §23.4) |
-| **R28 — El resultado de una operación se conserva y se muestra** | Si la interfaz decide qué dibujar con la bandera «en curso», el mensaje final (éxito o error) se dibuja solo mientras la operación corre: al terminar, la bandera se apaga, el formulario vuelve a aparecer y el usuario no ve ni el fallo ni la confirmation. El estado de la operación tiene fases explícitas (configuración → en curso → resultado) y la interfaz dibuja lo que la fase dice; el motivo de un rechazo previo queda en el estado, y los datos que la operación necesita llegan por **todos** los caminos que la pueden abrir | `FunshiEngineGL/src/Exportador/EstadoExportacion.h` (ver §24.4) |
+| **R28 — El resultado de una operación se conserva y se muestra** | Si la interfaz decide qué dibujar con la bandera «en curso», el mensaje final (éxito o error) se dibuja solo mientras la operación corre: al terminar, la bandera se apaga, el formulario vuelve a aparecer y el usuario no ve ni el fallo ni la confirmación. El estado de la operación tiene fases explícitas (configuración → en curso → resultado) y la interfaz dibuja lo que la fase dice; el motivo de un rechazo previo queda en el estado, y los datos que la operación necesita llegan por **todos** los caminos que la pueden abrir | `FunshiEngineGL/src/Exportador/EstadoExportacion.h` (ver §24.4) |
 | **R29 — El cierre de dependencias es transitivo** | Si el ejecutable importa una biblioteca, y esa biblioteca importa otra, las dos tienen que estar junto al ejecutable: empaquetar solo las dependencias directas deja al proceso pidiendo al sistema librerías que no están | `FunshiEngineGL/src/Exportador/ImportacionesPE.h` (ver §25.4) |
 | **R30 — Cada operación que compila, con su directorio** | Un directorio de trabajo con nombre fijo lo vacía la segunda operación que compila mientras la primera sigue, y la primera falla con errores que no son de su código. El directorio se reserva de forma atómica y es de usar y tirar | `FunshiEngineGL/src/Exportador/GameExporter.cpp` (ver §26.4) |
 | **R31 — Un lector por plataforma detrás de un contrato** | El portapapeles de archivos del sistema no es texto: Windows publica un bloque `CF_HDROP` binario y Linux un `text/uri-list`. El dominio pide las rutas a un contrato y cada plataforma traduce su formato, con la traducción en funciones puras que se prueban sin portapapeles | `FunshiEngineGL/src/FileManager/PortapapelesParsers.h` (ver §27.4) |
@@ -188,7 +190,7 @@ Inno Setup mapea `{autopf}` a `%LOCALAPPDATA%\Programs`), así que la carpeta
 del ejecutable está en el perfil y el problema ya no se reproduce en una
 instalación nueva. Los tres hechos siguen siendo posibles por otras vías (una
 copia del motor en `Program Files`, una carpeta de datos montada en solo
-lectura, un proceso elevada), así que el patrón de la sección siguiente se
+lectura, un proceso elevado), así que el patrón de la sección siguiente se
 mantiene como red de seguridad y no como el camino normal. Además, como el motor
 resuelve la raíz probando la escritura de verdad, un cambio en el destino se
 detecta solo: si `{app}` deja de admitir escritura, los datos se van a la
@@ -260,7 +262,7 @@ Reglas complementarias:
 > solo cuando falla la escritura.
 >
 > La instancia #4 tiene además un remate que no es de permisos: al escribir el log
-> en la raíz de datos, la carpeta `logs/`$resultó ser una carpeta más de la raíz
+> en la raíz de datos, la carpeta `logs/` resultó ser una carpeta más de la raíz
 > y `migrarProyectosAntiguos()` la arrastró dentro de `Proyects/`. Se documenta
 > aparte en §11 (Patrón R13).
 
@@ -288,7 +290,7 @@ if (marker no es "=>" ni "<=")
 ```
 
 En modo texto, ese `seekg(tellg())` **no es idempotente** en
-MinGW/libstdc++ sobre Windows: la releitura arranca en un offset erróneo.
+MinGW/libstdc++ sobre Windows: la relectura arranca en un offset erróneo.
 
 ### 7.2 Síntomas
 
@@ -342,7 +344,7 @@ Reglas complementarias:
   archivo (bucle principal, look-ahead, saltos de bloque): una sola
   lectura sin normalizar rompe `line == "<="`.
 - **Testear con ≥2 hermanos consecutivos**: es el único caso que ejercita
-  el `seekg` de releertura; un round-trip en escalera (1 hijo por nivel)
+  el `seekg` de relectura; un round-trip en escalera (1 hijo por nivel)
   no lo toca.
 - Validar además el patrón de cada línea (`ObjectN<entero>.db`) y saltarla
   con aviso si no cumple: es la red de seguridad para índices que **ya**
@@ -1011,10 +1013,10 @@ definición. De ahí que el mismo método aparezca con dos nombres.
 1. La **declaración adelantada** usa el mismo class-key que la definición:
 
    ```cpp
-   // Assets/Mesh.h
+   // Assets/Mallas/Mesh.h
    struct Mesh { ... };
 
-   // Rendering/MeshRenderer.h
+   // Rendering/Mallas/MeshRenderer.h
    struct Mesh;   // igual que en la definición, no "class Mesh;"
    ```
 
@@ -1118,7 +1120,7 @@ estable, y lo comparaba con literales o con un nombre **parseado a mano** del
 Un helper `nombreSimpleTipo()` en `Herramientas/TypeUtils` centraliza la
 normalización:
 
-1. des-*mangling* (en GCC y Clang) o 그대로 (en MSVC);
+1. des-*mangling* (en GCC y Clang) o tal cual (en MSVC);
 2. quita el prefijo de class-key (`class `, `struct `, `union `, `enum `),
    también cuando el nombre viene de un archivo escrito por otra plataforma;
 3. se queda con el último componente del namespace (`rfind("::")`).
@@ -1229,7 +1231,7 @@ invertida `bullet3[rtti]`.
 
 ### 18.1 Patrón
 
-El motor serializa cada bloque de datos precededido de su longitud: la ruta de
+El motor serializa cada bloque de datos precedido de su longitud: la ruta de
 un script, el nombre de un clip, la cantidad de valores de un campo
 reflejado. Esa longitud la **controla el archivo**: si el archivo está
 corrupto o desalineado, el valor puede ser enorme.
@@ -1420,7 +1422,7 @@ todo está bien.
 
 - Un fallo que solo aparece en máquinas con un driver concreto: el motor
   sigue el camino de dibujo y llama a un puntero de función **nulo**.
-- El symptoms no apunta al subsistema: el crash ocurre dentro de la llamada
+- El síntoma no apunta al subsistema: el crash ocurre dentro de la llamada
   nula, lejos de la causa.
 
 ### 21.3 Causa
@@ -1590,7 +1592,7 @@ endif()
 ### 24.1 Patrón
 
 Un panel de la interfaz arranca una operación larga (compilar, exportar,
-empacar) y While dura, dibuja su progreso y su bitácora. Al terminar, la
+empacar) y mientras dura, dibuja su progreso y su bitácora. Al terminar, la
 operación escribe su resultado (éxito o error) en un campo y **apaga la
 bandera de «en curso»**. El panel dibuja lo que esa bandera decide: con la
 bandera apagada vuelve a dibujar el formulario, y el mensaje —la única traza
@@ -1599,7 +1601,7 @@ de lo que pasó— queda en un campo que ya nadie lee.
 El resultado es que un fallo se ve exactamente igual que un clic que no hizo
 nada. Y si la operación ni siquiera llegó a empezar (porque le faltaba un
 dato), el usuario no tiene forma de saberlo: el log tampoco lo dice, porque
-la operación no se announcement.
+la operación no se anunció.
 
 ### 24.2 Síntomas
 
@@ -1692,28 +1694,28 @@ paquete incompleto: el juego arranca y falla al pedir la segunda dependencia.
 El copiador de dependencias copiaba lo que el ejecutable importaba, sin mirar
 qué importan esas DLL. En Windows, las bibliotecas de terceros (assimp) se
 enlazan contra bibliotecas del sistema (zlib, minizip): el enlazador deja esas
-dependencias en la DLL que las usa, no en el ejecutable, asi que no aparecen en
+dependencias en la DLL que las usa, no en el ejecutable, así que no aparecen en
 su tabla de importaciones.
 
 ### 25.4 Fix canónico (Patrón R29 — el cierre de dependencias es transitivo)
 
 - El ejecutable se lee como lo que es: un PE con su tabla de importaciones, de
-  donde salen los nombres exactos (con su version) de las DLL que pide.
+  donde salen los nombres exactos (con su versión) de las DLL que pide.
 - El cierre se calcula **recursivamente**: por cada DLL copiada se leen sus
-  importaciones y se copian tambien, con un conjunto de vistas para no repetir
+  importaciones y se copian también, con un conjunto de vistas para no repetir
   ni ciclar.
 - Las DLL que trae el sistema no se copian (las tiene el sistema operativo), y
-  las que no se encuentran quedan avisadas en el log: el juego las pedira al
+  las que no se encuentran quedan avisadas en el log: el juego las pedirá al
   arrancar.
 
 ### 25.5 Checklist de mitigación
 
 - [ ] Las dependencias se leen del binario (no de una lista escrita a mano que
-      se queda vieja con cada version de las bibliotecas).
-- [ ] El cierre es transitivo: se recorren tambien las importaciones de cada
+      se queda vieja con cada versión de las bibliotecas).
+- [ ] El cierre es transitivo: se recorren también las importaciones de cada
       DLL copiada.
 - [ ] Hay un conjunto de vistas (evita ciclos y trabajo repetido).
-- [ ] Las DLL del sistema no se copian, ni las que taparian la version del
+- [ ] Las DLL del sistema no se copian, ni las que taparían la versión del
       sistema (por ejemplo, una `opengl32.dll` de software en lugar de la del
       driver).
 - [ ] Lo que no se encuentra queda avisado en el log.
@@ -1722,7 +1724,7 @@ su tabla de importaciones.
 
 | # | Ubicación | Operación | Herramienta | Fix Aplicado | Commit |
 |---|-----------|-----------|-------------|--------------|--------|
-| 1 | `FunshiEngineGL/src/Exportador/GameExporter.cpp` | Empaquetar el juego exportado con las DLL que necesita | Ejecucion del `.exe` exportado (pide `zlib1.dll` y `libminizip-1.dll`) + `objdump -p` del ejecutable y de las DLL copiadas | `ImportacionesPE` (lee la tabla de importaciones) + cierre transitivo de dependencias (Patrón R29) | `fix(export): el juego exportado lleva sus dependencias` |
+| 1 | `FunshiEngineGL/src/Exportador/GameExporter.cpp` | Empaquetar el juego exportado con las DLL que necesita | Ejecución del `.exe` exportado (pide `zlib1.dll` y `libminizip-1.dll`) + `objdump -p` del ejecutable y de las DLL copiadas | `ImportacionesPE` (lee la tabla de importaciones) + cierre transitivo de dependencias (Patrón R29) | `fix(export): el juego exportado lleva sus dependencias` |
 
 ---
 
@@ -1730,52 +1732,52 @@ su tabla de importaciones.
 
 ### 26.1 Patrón
 
-Cuando una operacion compila, escribe en un directorio de trabajo. Si ese
+Cuando una operación compila, escribe en un directorio de trabajo. Si ese
 directorio tiene un nombre fijo (por ejemplo, `<salida>_build`), dos operaciones
-que se solapan comparten el mismo sitio: la segunda vacia el directorio
-mientras la primera compila, y la primera falla con errores de compilacion
-que no tienen nada que ver con el codigo que esta compilando.
+que se solapan comparten el mismo sitio: la segunda vacía el directorio
+mientras la primera compila, y la primera falla con errores de compilación
+que no tienen nada que ver con el código que está compilando.
 
-El sintoma caracteristico: `fatal error: opening dependency file ... No such
-file or directory` en archivos que si existen, y errores en archivos que
-**no** tocaron el cambio que se estaba haciendo.
+El síntoma característico: `fatal error: opening dependency file ... No such
+file or directory` en archivos que sí existen, y errores en archivos que
+el cambio que se estaba haciendo **no** tocó.
 
 ### 26.2 Síntomas
 
-- Una exportacion falla a mitad de la compilacion, con errores de
-  "dependency file" en archivos que existen y que nadie toco.
-- La exportacion funciona si se espera a que termine la otra, y falla si se
+- Una exportación falla a mitad de la compilación, con errores de
+  "dependency file" en archivos que existen y que nadie tocó.
+- La exportación funciona si se espera a que termine la otra, y falla si se
   lanzan a la vez.
-- Los errores apuntan a archivos que no tienen relacion con el cambio: el
-  fallo parece del codigo que se compila, y no es.
+- Los errores apuntan a archivos que no tienen relación con el cambio: el
+  fallo parece del código que se compila, y no es.
 
 ### 26.3 Causa
 
-El directorio de compilacion se derivaba del nombre de la salida con un
-sufijo fijo, y la exportacion lo vaciaba (`remove_all`) al empezar. Con dos
-exportaciones simultaneas (la del editor y una sonda, por ejemplo), la
+El directorio de compilación se derivaba del nombre de la salida con un
+sufijo fijo, y la exportación lo vaciaba (`remove_all`) al empezar. Con dos
+exportaciones simultáneas (la del editor y una sonda, por ejemplo), la
 segunda borra el directorio de la primera mientras compila.
 
 ### 26.4 Fix canónico (Patrón R30 — cada operación que compila, con su directorio)
 
-- El directorio de compilacion es **propio de cada operacion** y se crea
-  de forma **atomica** (`create_directory`, que falla si ya existe), asi que
-  dos procesos que exporting a la vez no obtienen el mismo nombre.
-- Vive en la **carpeta temporal del sistema**: es de usar y tirar, y ahi no se
+- El directorio de compilación es **propio de cada operación** y se crea
+  de forma **atómica** (`create_directory`, que falla si ya existe), así que
+  dos procesos que exportan a la vez no obtienen el mismo nombre.
+- Vive en la **carpeta temporal del sistema**: es de usar y tirar, y ahí no se
   acumulan los restos de las exportaciones fallidas.
-- La exportacion lo borra al terminar bien; si falla, el directorio queda en la
+- La exportación lo borra al terminar bien; si falla, el directorio queda en la
   carpeta temporal (que el sistema limpia sola).
 
 ### 26.5 Checklist de mitigación
 
-- [ ] Ninguna operacion que compile usa un directorio de trabajo con nombre
+- [ ] Ninguna operación que compile usa un directorio de trabajo con nombre
       fijo.
-- [ ] El directorio se reserva de forma atomica (crear el directorio es el
-      que decide quien lo usa).
+- [ ] El directorio se reserva de forma atómica (crear el directorio es el
+      que decide quién lo usa).
 - [ ] El directorio es de usar y tirar (temporal), y no deja restos en la
       carpeta del usuario.
 - [ ] Cuando se borra un directorio de trabajo, se comprueba antes que no haya
-      otra operacion usandolo.
+      otra operación usándolo.
 
 ### 26.6 Registro de Instancias
 
@@ -1832,7 +1834,7 @@ formato propio, y el que publica el shell de Windows es binario.
   las dos plataformas sin necesitar un portapapeles real.
 - Las rutas en UTF-16 se **convierten a UTF-8** al leerlas: el motor trabaja
   en UTF-8 y las comparaciones byte a byte de rutas fallarían si cada una
-  Midiera con su propia codificación.
+  midiera con su propia codificación.
 
 ### 27.5 Checklist de mitigación
 
@@ -1863,7 +1865,7 @@ sabe qué carpeta está viendo, porque la carpeta visible es un dato del frame
 ### 28.2 Síntomas
 
 - Los archivos soltados caen en una carpeta fija, o en la carpeta que había
-  cuando se solvable la ventana, y no en la que el usuario tenía delante.
+  cuando se abrió la ventana, y no en la que el usuario tenía delante.
 - La vista se modifica desde el callback del sistema y el recorrido de la
   carpeta se invalida a mitad (elementos fantasma, punteros colgando).
 - El destino se decide en el sitio del drop y el usuario no puede corregirlo.
@@ -1935,7 +1937,8 @@ ese estado es del frame anterior (o ninguno).
 
 ---
 
-*Este documento es vivo: cada nuevo bug de esta clase debe registrarse en la tabla de su concepto (§2 para el primero, §6.5 para el segundo, §7.5 para el tercero, §8.5 para el cuarto, §9.5 para el quinto), §14.6 para el décimo, §15.6 para el undécimo, §16.6 para el duodécimo, §17.6 para el decimotercer, §18.6 para el decimocuarto, §19.6 para el decimoquinto, §20.6 para el decimosexto, §21.6 para el decimoséptimo, §22.6 para el decimoctavo, §23.6 para el decimonoveno, §24.6 para el vigésimo, §25.6 para el vigesimoprimer y §26.6 para el vigesimosegundo; si revela un patrón nuevo, añadirse a §4.*
+*Este documento es vivo: cada nuevo bug de esta clase debe registrarse en la tabla de su concepto (§2 para el primero, §6.5 para el segundo, §7.5 para el tercero, §8.5 para el cuarto, §9.5 para el quinto, §10.5 para el sexto, §11.5 para el séptimo, §12.6 para el octavo, §13.6 para el noveno, §14.6 para el décimo, §15.6 para el undécimo, §16.6 para el duodécimo, §17.6 para el decimotercero, §18.6 para el decimocuarto, §19.6 para el decimoquinto, §20.6 para el decimosexto, §21.6 para el decimoséptimo, §22.6 para el decimoctavo, §23.6 para el decimonoveno, §24.6 para el vigésimo, §25.6 para el vigesimoprimero, §26.6 para el vigesimosegundo, §27.6 para el vigesimotercero y §28.6 para el vigesimocuarto); si revela un patrón nuevo, añadirse a §4.*
+
 ## CEF: "Invalid file descriptor to ICU data received" en InitializeICU
 
 - **Síntoma**: al arrancar el motor con `FUNSHI_CEF=ON`, `CefInitialize` aborta en

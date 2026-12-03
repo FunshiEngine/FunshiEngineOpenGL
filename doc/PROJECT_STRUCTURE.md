@@ -1,5 +1,7 @@
 # Estructura y relaciones del proyecto
 
+**Español** · [English](PROJECT_STRUCTURE.en.md) · [Português](PROJECT_STRUCTURE.pt.md) · [Русский](PROJECT_STRUCTURE.ru.md) · [Deutsch](PROJECT_STRUCTURE.de.md) · [日本語](PROJECT_STRUCTURE.ja.md)
+
 ## 1. Descripción general
 
 `FunshiEngineGL` es un editor/motor gráfico 3D en C++17. El ejecutable combina:
@@ -50,7 +52,11 @@ que deciden que un fallo es reportable lo envían a `RegistroDiagnosticos`; el
 constructor de la excepción no registra automáticamente porque algunas
 excepciones se usan como control interno. El registro mantiene una ventana
 acotada en memoria para Estado y persiste eventos en JSON Lines para que una
-invocación externa al editor pueda consultar el mismo historial. La GUI no
+invocación externa al editor pueda consultar el mismo historial. Cada proyecto
+tiene su propio log (`Proyects/<P>/Memory/Diagnosticos/diagnosticos.jsonl`, con
+el respaldo de "Limpiar" al lado): al entrar a un proyecto el registro cambia
+de archivo (`usarProyecto`) y la consola de estado muestra solo ese log; sin
+proyecto se usa el global (`<datos>/logs/FunshiEngineGL_diagnosticos.jsonl`). La GUI no
 es propietaria del registro y el módulo de diagnósticos no depende de ImGui.
 Los publicadores aceptan una instancia explícita del registro para pruebas
 aisladas; las llamadas de producción usan la instancia global compartida.
@@ -115,6 +121,9 @@ FunshiEngineGL/                          ← raíz del repo
 ├── .gitignore / .gitattributes
 ├── tests/                               ← suites headless (CTest), una por sistema
 │   ├── FileManagerTests.cpp             ← headless del explorador de archivos
+│   ├── ImportarProyectoTests.cpp        ← headless de "Importar proyecto" (copiar a
+│   │                                      Proyects/ un proyecto externo, con o sin
+│   │                                      nombre nuevo; no deja nada a medias)
 │   ├── ImportarArchivosTests.cpp        ← headless de la importación de archivos del
 │   │                                      sistema (no pisar, carpetas recursivas y los
 │   │                                      parsers del portapapeles: uri-list y DROPFILES)
@@ -174,6 +183,8 @@ FunshiEngineGL/                          ← raíz del repo
     │                                      (IPhysicsBackend) y backends de scripts (C++/Java)
     │                                      siguen patrón Strategy.
     ├── Imagenes/                        ← íconos del explorador (cpp, cubo, file, folder, hpp)
+    ├── Fuentes/                         ← Noto Sans y Noto Sans JP (OFL 1.1, licencias y
+    │                                       LEEME.md al lado); las carga FuentesEditor
     ├── ImGuizmo/                        ← dependencia integrada (ImGuizmo.cpp/.h, etc.)
     ├── External/nlohmann/json.hpp       ← nlohmann/json vendoriado (EditorConfig)
     ├── External/miniz/                   ← miniz 3.0.2 vendoriado (módulos separados;
@@ -237,8 +248,12 @@ FunshiEngineGL/                          ← raíz del repo
         │   │                              DELEGA en ProjectManager (una sola implementación)
         │   ├── ConfigPersistence.h/.cpp ← JSON puro de la config: general + proyecto (escritura atómica)
         │   ├── ProjectPaths.h/.cpp      ← rutas canónicas del motor (una sola fuente de verdad)
-        │   └── ProjectManager.h/.cpp    ← ciclo de vida de proyectos; creación estricta para CLI separada
-        │                                  del aseguramiento/migración usado por el editor
+        │   ├── ProjectManager.h/.cpp    ← ciclo de vida de proyectos; creación estricta para CLI separada
+        │   │                              del aseguramiento/migración usado por el editor
+        │   └── Proyecto/
+        │       ├── ArchivoProyecto.h/.cpp  ← archivo .fnep (leer, escribir, resolver apertura)
+        │       └── ImportarProyecto.h/.cpp ← copiar a Proyects/ un proyecto externo (carpeta o .fnep),
+        │                                     con otro nombre si hace falta; copia en carpeta oculta
         ├── Diagnosticos/
         │   └── RegistroDiagnosticos.h/.cpp ← historial acotado en memoria y persistencia JSON Lines
         ├── Terminal/
@@ -336,11 +351,16 @@ FunshiEngineGL/                          ← raíz del repo
         │   │                                  cámara (el input entrega el estado, la GUI dibuja)
         │   ├── Terminal/
         │   │   └── TerminalInterface.h/.cpp ← panel de shell integrado con cwd del proyecto
+        │   ├── EditorTexto/
+        │   │   ├── DocumentoTexto.h     ← archivo abierto: leer, guardado atómico, cambio en disco
+        │   │   │                          y lenguaje por extensión (header-only, con test)
+        │   │   └── EditorTextoInterface.h/.cpp ← ventana con pestañas sobre ImGuiColorTextEdit
+        │   │                              (External/, MIT); abre con doble clic del explorador
         │   ├── ModsGUI/                   ← paneles que aportan los mods cargados
         │   │   ├── PanelModInterface.h/.cpp  ← ventana de un panel de mod: abre la ventana de
         │   │   │                              ImGui y llama al callback que entrego el mod
         │   │   └── PanelesModsInterface.h/.cpp ← colección de esos paneles; se sincroniza con
-        │   │                                  Mods/RegistroPanelesMods cada frame (los mods
+        │   │                                  Mods/Api/RegistroPanelesMods cada frame (los mods
         │   │                                  pueden registrar paneles en caliente)
         │   ├── EfectosGUI/                 ← taller de efectos: la ventana dedicada
         │   │   └── AnimacionesParticulasInterface.h/.cpp ← pestañas Particulas (editor y
@@ -350,9 +370,15 @@ FunshiEngineGL/                          ← raíz del repo
         │   │                                  prefabs no tienen panel: se instancian
         │   │                                  arrastrando el .prefab sobre SelectedObjects
         │   ├── Tema/
-        │   │   └── TemaEditor.h/.cpp      ← aplica el perfil Apariencia al estilo ImGui en vivo
-        │   │                                  (tema claro/oscuro, acento RGB en TODOS los roles de ImGui
-        │   │                                  y grises azulados de fábrica a gris neutro; ver tests/TemaEditorTests.cpp)
+        │   │   ├── TemaEditor.h/.cpp      ← aplica el perfil Apariencia al estilo ImGui en vivo
+        │   │   │                              (tema claro/oscuro, acento RGB en TODOS los roles de ImGui
+        │   │   │                              y grises azulados de fábrica a gris neutro; ver tests/TemaEditorTests.cpp).
+        │   │   │                              Arma el estilo desde cero y lo escala con EscalaInterfaz
+        │   │   ├── EscalaInterfaz.h/.cpp  ← escala vigente: la del monitor o la elegida en Opciones,
+        │   │   │                              acotada a [0.5, 4]; tomarCambio() pide reaplicar el estilo
+        │   │   ├── FuentesEditor.h/.cpp   ← carga Noto Sans + Noto Sans JP (fusionada) desde Fuentes/;
+        │   │   │                              si faltan, usa la fuente interna de ImGui
+        │   │   └── Escala.h               ← Ui::px(n): medida fija de la GUI escalada con la fuente
         │   ├── FileManagerGUI/             ← TreeFilesInterface + ContentFolderInterface
         │   │                                  (vistas del explorador; conversan con FileManager)
         │   │   ├── SoltarEnCarpeta.h       ← helper header-only del arrastre: mueve y publica
@@ -418,7 +444,7 @@ FunshiEngineGL/                          ← raíz del repo
         │       ├── SceneSelectedInterface.h/.cpp  ← jerarquía y selección; usa EditorController
         │       ├── SceneObjectTree.h/.cpp         ← árbol de objetos (drag & drop para reparentar;
         │       │                                  soltar un .prefab instancia en la raíz y
-        │       │                                  Crear Prefab guarda la selección)
+        │       │                                  Crear prefab guarda la selección)
         │       └── SceneMenuBarInterface.h/.cpp   ← controles Depuración/Juego/Pausa/Reset/Terminar
         ├── GUIManager/
         │   └── GUIManager.h/.cpp         ← fábrica de ventanas y su registro (cada
@@ -439,6 +465,11 @@ FunshiEngineGL/                          ← raíz del repo
         │       ├── ReglaIconoCatalogo.h/.cpp ← la regla que lee el catálogo (fuente única)
         │       ├── IResolutorIconos.h   ← contrato: tipo de componente → textura
         │       └── CatalogoIconos.h/.cpp← une la regla con la carga en GPU (a demanda)
+        ├── Localizacion/
+        │   ├── Textos.inc               ← TODOS los textos del motor, un bloque por idioma
+        │   │                              (formato posicional; ver "Textos e idiomas")
+        │   └── Localizacion.h/.cpp      ← enum Texto, idiomas numerados y busqueda
+        │                                  numeroIdioma * N + texto (biblioteca funshi_localizacion)
         ├── Iluminacion/
         │   ├── LightSystem.h/.cpp        ← dueño del estado GL de luces (GL_LIGHT0..7) por frame
         │   │                              (además devuelve el objeto dueño de cada luz)
@@ -531,8 +562,12 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   ├── OpenGL3Backend.h/.cpp   ← implementación OpenGL 3.3 core
         │   │   └── GLFuncs.h                ← carga perezosa de funciones GL
         │   ├── Sombras/                    ← mapa de sombras de las luces
-        │   │   └── MapaSombras.h/.cpp     ← selección de proyectores (luces que proyectan)
-        │   │                              y dueño de los objetivos de profundidad por luz
+        │   │   ├── MapaSombras.h/.cpp     ← selección de proyectores (luces que proyectan)
+        │   │   │                          y dueño de los objetivos de profundidad por slot
+        │   │   ├── PasadaSombras.h/.cpp   ← pasada del frame: candidatos (componente
+        │   │   │                          Sombras), mapas, geometría desde la luz
+        │   │   └── UniformsSombras.h/.cpp ← samplers/uniforms/texturas por slot del
+        │   │                              shader de mallas
         │   └── Shaders/                    ← sistema de shaders (gestor + GLSL embebido)
         │       ├── GestorShaders.h/.cpp   ← dueño de los programas: uno por nombre,
         │       │                              compilado una vez y compartido
@@ -884,7 +919,7 @@ solo como orquestador de arranque y bucle.
   - El componente `UIComponent` guarda el lienzo (lo que se serializa) y el
     estado vivo (lo que no). Es un tipo nuevo, no una ampliación de
     `InterfaceComponent`: el nombre del tipo persistido **es** el formato de
-    datos, así que ampliar el componente web habría obliged a versionar su
+    datos, así que ampliar el componente web habría obligado a versionar su
     payload binario.
   - El renderer (`src/Rendering/UIRenderer.*`) es el **único** punto del
     sistema que sabe de ImGui: traduce los rectángulos del layout a
@@ -1066,6 +1101,82 @@ solo como orquestador de arranque y bucle.
 - `MenuGUI` es la fachada del paquete `MenusGUI` (menú principal): `MenuModel`
   (lógica pura) + `MenuView` (ImGui) + `StartMenuPresenter` (puente motor).
   Ver `src/GUI/MenusGUI/README.md`.
+- **GUI adaptable a la resolución:** el tamaño base de la fuente es 15 px y
+  `TemaEditor` escala rellenos, radios y fuente con `EscalaInterfaz::vigente()`
+  (la escala del monitor, o la de Opciones si el usuario la fijó). Un cambio de
+  escala (opción o `glfwSetWindowContentScaleCallback`) se reaplica en
+  `MainBucle` antes de `ImGui::NewFrame()`. Regla para código nuevo: ningún
+  tamaño de la GUI va en píxeles fijos; se escribe `Ui::px(n)` (de
+  `GUI/Tema/Escala.h`), que expresa `n` relativo a la fuente base de 13 px, o se
+  usa `GetFrameHeight()`/`GetContentRegionAvail()`.
+
+### Textos e idiomas
+
+Todos los textos que muestra el motor viven en un solo archivo,
+`src/Localizacion/Textos.inc`, en formato **posicional**:
+
+- El archivo tiene un bloque por idioma. Cada bloque empieza con
+  `IDIOMA(numero, "codigo", "nombre")` y los numeros van en orden: `0` es el
+  espanol (idioma base), `1` el ingles, `2` el portugues (de Brasil), `3` el
+  ruso, `4` el aleman y `5` el japones. El nombre va escrito en su propio
+  idioma (`"Español"`, `"Русский"`, `"日本語"`): es lo que muestra el combo.
+- Todos los bloques tienen los mismos **N** textos en el mismo orden
+  (`Localizacion::kCantidadTextos`). N es la distancia entre un idioma y el
+  siguiente.
+- El texto en la posicion `i` del idioma `n` esta en `n * N + i` de una sola
+  tabla. El codigo lo pide con `Localizacion::texto(numeroIdioma, Texto::Nombre)`;
+  `Texto::Nombre` es la posicion `i`, generada del bloque 0, asi nadie escribe
+  numeros sueltos.
+- El compilador comprueba (`static_assert`) que los idiomas esten numerados en
+  orden y que cada bloque tenga los mismos textos en las mismas posiciones: un
+  texto faltante o fuera de lugar no compila.
+- Un texto vacio (`""`) en un idioma muestra el del idioma 0. Un numero de
+  idioma inexistente usa el idioma 0.
+- La configuracion guarda el **codigo** (`"es"`, `"en"`), no el numero ni el
+  nombre, asi reordenar o renombrar idiomas no rompe lo guardado. Los valores
+  viejos (`"Espanol"` sin eñe, `"English"`) se migran al cargar.
+- Agregar un texto: una linea `TEXTO(Nombre, "...")` en **cada** bloque, en la
+  misma posicion. Agregar un idioma: `ExtractorTextosCpp --nuevo-idioma
+  <codigo> <nombre>` agrega el bloque al final con los textos vacios y
+  `--traducciones <json> --bloque N` los carga; aparece solo en el combo de
+  idioma. `idiomas-tests` falla si quedan textos sin traducir
+  (`Localizacion::textosSinTraducir`) o si un caracter no tiene glifo en las
+  fuentes de `Fuentes/`.
+- Para ImGui, `Localizacion::etiqueta(Texto::X)` arma `"<texto>###X"`: el ID
+  no cambia al cambiar de idioma. Los modales traducen el título y mantienen
+  un ID fijo (`"###DialogoRenombrar"`); su `OpenPopup` usa ese mismo ID.
+- Idioma vigente del editor: lo fijan `main` al arrancar y `MainGUI` al
+  cambiar el idioma (`Localizacion::fijarIdiomaActual`); las ventanas lo leen
+  con `Localizacion::tr(Texto::X)` y cambian en el momento.
+- Normas de redacción: el archivo está en UTF-8 y los textos llevan su
+  ortografía (tildes, ñ, `¿?`, cirílico, kana y kanji; los dibuja la fuente
+  Noto que carga `FuentesEditor` y MSVC compila con `/utf-8`). En español se usa voseo
+  ("Escribí", "Seleccioná") y solo la primera letra en mayúscula
+  ("Eliminar carpeta"); en inglés también ("Delete folder"). Siempre frases
+  enteras: nada de "del %s" con una palabra suelta, porque otro idioma no
+  arma la frase igual. Portugués, ruso y alemán usan trato formal; el japonés,
+  forma educada (desu/masu) y puntuación de ancho completo. Las traducciones
+  conservan los mismos especificadores `%` en el mismo orden (lo comprueban la
+  herramienta e `idiomas-tests`).
+- Herramienta: los textos se pasan del código a `Textos.inc` con
+  `ExtractorTextosCpp` (repositorio aparte, `TheOpenTool`).
+
+Estado: todo texto que el editor pasa directo a ImGui sale de `Textos.inc`
+(menú de inicio, barra de menús, jerarquía, explorador, inspector, barra de
+estado, exportación, partículas, terminal, cámaras). Las listas de los combos
+se arman con `Texto` y se traducen al dibujar. Los nombres de los componentes
+(menú "Agregar componente" y encabezados del inspector) y las caras del skybox
+también. Quedan fuera, a propósito, los mensajes de la API de inspección y de
+los logs.
+
+Títulos de ventana: cada ventana conserva su nombre interno
+(`WindowNames::Settings`), que es la clave del estado guardado, del dock y de
+los mods. `ImGui::Begin` recibe `WindowNames::titulo(nombre)`, que arma
+`"Inspector###Settings"`: ImGui calcula el ID solo con la parte desde `###`,
+así que cambiar de idioma no crea otra ventana ni la mueve. El dock busca y
+ancla con `WindowNames::idImGui(nombre)` (`"###Settings"`). Al pasar a este
+esquema el `imgui.ini` guardado (que usaba `"Settings"` como ID) deja de
+coincidir una vez y las ventanas vuelven a su lugar por defecto.
 
 ### Persistencia
 
@@ -1103,7 +1214,7 @@ solo como orquestador de arranque y bucle.
   junto al binario (Linux y Windows), y cada campo va a uno u otro según si es
   una preferencia de la máquina o del proyecto abierto:
   `<directorioEjecutable>/FunshiEngine-DATA/Configuraciones/Configuracion.json`
-  (**general**: último proyecto, idioma, sensibilidad de cámara, sensibilidad de
+  (**general**: último proyecto, idioma (código `es`/`en`), sensibilidad de cámara, sensibilidad de
   movimiento y perfil de apariencia) y
   `Proyects/<proyecto>/Memory/ConfiguracionProyecto.json` (**por proyecto**:
   operación y sistema de coordenadas del gizmo, ventana de cámaras, estado
@@ -1170,8 +1281,6 @@ solo como orquestador de arranque y bucle.
 -   `BehaviourReflection` implementa la reflexión por macros (`REFLECT_INICIO`,
   `CAMPO`, `ARRAY`, `GRUPO`, `GRUPOS`, `COMPONENTE`, `FIN`), la conversión de
   valores tipados y la serialización binaria autodescriptiva de los campos.
-  `CAMPO`, `ARRAY`, `GRUPO`, `GRUPOS`, `COMPONENTE`, `FIN`), la conversión de valores
-  tipados y la serialización binaria autodescriptiva de los campos.
 - Una referencia a un componente de otro objeto (`TagTipo::Componente`, macro
   `REFLECT_COMPONENTE(campo, "Tipo")`) se serializa por el **nombre del objeto
   dueño**. El motor la resuelve con dos ganchos que inyecta `GameScene`
@@ -1194,7 +1303,7 @@ solo como orquestador de arranque y bucle.
   raices candidatas en un orden fijo y **empareja** `libjvm` y `javac` de una misma
   raiz, para que el `.class` se compile con el mismo JDK que lo ejecuta (con dos
   toolchains distintos, un `javac` mas nuevo que la JVM produce
-  `UnsupportedClassVersionError`, que el motor|reportaba como "clase no
+  `UnsupportedClassVersionError`, que el motor reportaba como "clase no
   encontrada"). `FUNSHI_LIBJVM` y `JAVAC` siguen mandando por encima de la
   busqueda; si la raiz elegida no trae `javac` (es un JRE) no se busca otro
   compilador. La biblioteca que entrega `FindJNI` llega horneada como la ruta
@@ -1316,6 +1425,45 @@ La convención general es un par `.h`/`.cpp` por clase. Las excepciones son:
 - Componentes pequeños y algunas interfaces GUI, parcialmente inline por el acoplamiento actual.
 - Headers de terceros, que conservan la organización original.
 
+### 6.1 Subcarpetas por módulo
+
+Los módulos con muchos archivos se agrupan en subcarpetas por responsabilidad
+(ningún nivel de carpeta junta más de una decena de archivos sueltos):
+
+| Módulo | Subcarpetas |
+|--------|-------------|
+| `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), resolvedores, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, UIComponent), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
+| `Rendering/` | `Lineas/`, `Mallas/` (MeshGPU, MeshRenderer, DibujoModelo), `Cielo/`, `Render2D/` (Sprite, Tilemap, Partículas, UI), `Escena/` (SceneRenderer, RenderTarget, ProyeccionCamara), `Texturas/`, `Sombras/`, `Shaders/`, `Backend/`, `Preview/` |
+| `Comandos/` | `Objetos/`, `Componentes/`, `Transform/` (`IComando.h` y `GestorComandos.h` en la raíz) |
+| `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety); `GameScene` en la raíz |
+| `Assets/` | `Mallas/`, `Imagenes/`, `Tiles/` (`AssetPath.h` y `AssetException.h` en la raíz) |
+| `Mods/` | `Formato/` (ZIP, manifiesto, versión), `Carga/`, `Api/` |
+| `FileManager/` | `Portapapeles/`, `Drop/`, `Procesos/` |
+| `Particulas/` | `Perfil/` (lectura/escritura del perfil) |
+
+### 6.2 Archivos divididos por tamaño
+
+Ningún archivo propio del motor pasa de 450 líneas (los de terceros —ImGui,
+miniaudio, stb, json, miniz, ImGuiColorTextEdit— quedan como vienen). La excepción es
+`Localizacion/Textos.inc`: es un archivo de datos con todos los textos y crece
+con cada idioma, así que no se divide. Una clase grande se reparte
+en varias unidades con el mismo prefijo y una responsabilidad cada una, por
+ejemplo `GameScene.cpp`, `GameSceneSimulacion.cpp`, `GameSceneCamaras.cpp`,
+`GameSceneGUI.cpp`, `GameSceneUpdate.cpp`, `GameSceneScripts.cpp` y
+`GameSceneFrame.cpp`. Lo que comparten (includes, constantes, funciones
+auxiliares) vive en un header interno `<Nombre>Detalle.h` que solo incluyen
+esas unidades:
+
+- las auxiliares sin estado quedan con enlace interno (una copia por unidad);
+- las que tienen estado propio (variables `static` locales) y las variables
+  globales de la unidad original tienen una sola definición y se declaran
+  `extern` en el header interno;
+- los tipos que comparten las unidades van en el namespace `<Nombre>Detalle`.
+
+El editor arranca en `main.cpp` (`EjecutarMotor`), que crea los objetos y
+llama a las fases de `MainArranque.cpp`, `MainGUI.cpp` y `MainBucle.cpp` con un
+`ContextoEditor` (ver `MainDetalle.h`).
+
 `CMakeLists.txt` descubre automáticamente los `.cpp` y `.h` bajo `src/` mediante
 `GLOB_RECURSE CONFIGURE_DEPENDS`. Los nuevos archivos de implementación se incorporan
 al build sin enumerarlos manualmente. Los archivos de ImGui se recopilan por separado
@@ -1344,6 +1492,12 @@ restantes compilan también con `BUILD_ENGINE=OFF`):
   pura de `SelectorArchivoCubemap` (filtro de extensiones del cubemap y aviso
   de caras faltantes o de resolución dispares), que al vivir fuera del dibujo del
   modal se ejercita aquí sin crear contexto de ImGui.
+- `importar-proyecto-tests` (24): "Importar proyecto" de Configurar proyecto.
+  Reconoce el proyecto por su carpeta o su `.fnep` (también una carpeta
+  renombrada a mano), rechaza lo que no es proyecto, lo inexistente y lo que ya
+  está en `Proyects/`; la copia deja un solo `.fnep` con el nombre correcto, no
+  toca el origen ni deja la carpeta temporal; con otro nombre renombra
+  `src<Nombre>`; un nombre repetido o inválido no importa nada.
 - `importar-archivos-tests` (45): la importación de archivos que vienen de fuera
   del proyecto (arrastrados desde el explorador del sistema o pegados con Ctrl+V):
   la copia no pisa nada y genera un nombre único (`a.txt` → `a (1).txt`), las
@@ -1370,8 +1524,10 @@ restantes compilan también con `BUILD_ENGINE=OFF`):
   escribir; si no, la carpeta de datos del usuario, migrando lo que ya hubiera
   junto al ejecutable).
 - `eventbus-tests` (17): suscripción/publicación/unsubscribe del canal tipado de GUI.
-- `menu-tests` (40): lógica pura del menú (traducción, observer de cambios —sin
-  notificar al reaplicar una apariencia idéntica— y reset).
+- `menu-tests` (91): lógica pura del menú (traducción, observer de cambios —sin
+  notificar al reaplicar una apariencia idéntica— y reset) y `Localizacion`
+  (idiomas numerados, posición `numeroIdioma * N + texto`, respaldo al idioma 0,
+  migración de nombres viejos de idioma).
 - `assetmanager-tests` (95): caché Flyweight de meshes (rutas `AssetPath`, con los prefijos
   UNC y `\\?` preservados al normalizar) y geometría de `Mesh` con `computeBounds`,
   `computeNormals` —incluido el modo `soloFaltantes` para assets que mezclan sub-mallas con
@@ -1468,11 +1624,12 @@ restantes compilan también con `BUILD_ENGINE=OFF`):
   include se inserta en su sitio, los anidados, el include inexistente, el ciclo
   y el tope de anidamiento dan error limpio) y el gestor de shaders (un programa
   por nombre, compilado una vez y compartido entre los que lo piden).
-- `sombras-tests` (75): la matriz de la luz (vista desde la luz y proyección
+- `sombras-tests` (91): la matriz de la luz (vista desde la luz y proyección
   ortográfica, con los casos degenerados: luz sin dirección, radio o alcance
-  inválidos), el componente `Sombras` con sus ajustes y la selección de
-  proyectores (las luces puntuales no soportadas, el límite de mapas y el orden
-  en que se eligen).
+  inválidos), la direccional ajustada a la grilla de texeles, la spot en
+  perspectiva, las 6 caras del cubemap con la convención de OpenGL, el
+  componente `Sombras` con sus ajustes y la selección de proyectores (el límite
+  de mapas y el orden en que se eligen).
 - `musica-tests` (84): el reproductor de música con un backend falso: la lista
   ordenada de pistas (por ruta), la reproducción, el fundido cruzado (la pista
   que sale baja mientras la que entra sube), el paso automático a la pista
@@ -1484,8 +1641,12 @@ restantes compilan también con `BUILD_ENGINE=OFF`):
   de slots) y el paralelismo entre la lista de luces y la de dueños: el pase de
   sombras usa el índice de la luz para saber a qué luz pertenece cada mapa, así
   que las dos listas no pueden separarse.
-- `tema-tests` (28): `TemaEditor` (aplicación del perfil `Apariencia`): el acento
-  llega a todos los roles de ImGui y el modo B/N deja la paleta monocroma.
+- `tema-tests` (39): `TemaEditor` (aplicación del perfil `Apariencia`): el acento
+  llega a todos los roles de ImGui y el modo B/N deja la paleta monocroma; la
+  escala de la interfaz no se acumula al reaplicar y queda acotada.
+- `idiomas-tests` (25): los seis idiomas de `Textos.inc` en orden y con su
+  nombre propio, ningún texto sin traducir, los mismos `%` que el idioma 0 y
+  un glifo en Noto Sans / Noto Sans JP para cada carácter de cada texto.
 - `comandos-tests` (77): undo/redo del editor (7 comandos, cadena de redo
   múltiple, límite de 50 entradas y descripción del comando aplicado).
 - `manifiesto-assets-tests` (37): manifiesto `SceneAssets.json` (JSON round-trip de
@@ -1530,9 +1691,10 @@ restantes compilan también con `BUILD_ENGINE=OFF`):
   fisico del objeto y deja el local consistente en disco. Comprueba tambien la
   tabla de servicios de scripts: la música se reproduce por ruta (con y sin
   motor de audio conectado) y el volumen del bus y la deteccion se aplican.
-- `diagnostic-registry-tests` (26): `RegistroDiagnosticos`: registro de eventos
+- `diagnostic-registry-tests` (32): `RegistroDiagnosticos`: registro de eventos
   de diagnóstico (nivel, módulo, timestamp UTC), historial JSONL con retención y
-  lectura acotada, deduplicación por clave y el volcado de `RuntimeException`.
+  lectura acotada, deduplicación por clave, el volcado de `RuntimeException` y
+  el log por proyecto (cambiar de archivo recarga solo ese log).
 - `catalogo-componentes-tests` (52): la tabla única que declara, por componente,
   su dimensión (2D/3D), requisitos, creador y panel: descriptores completos y sin
   nombres repetidos, `ComponentFactory` creando desde el catálogo (tolerando el
@@ -1833,7 +1995,16 @@ GameScene → coordina todos los subsistemas del frame
   el aspecto y las transparencias históricas, que un acento translúcido no apague
   los roles de primer plano (el alpha del perfil no participa del tema), que
   aplicar el mismo perfil dos veces sea idempotente y que el modo blanco y negro
-  deje la paleta monocroma.
+  deje la paleta monocroma. También cubre `EscalaInterfaz`: con escala 2 los
+  rellenos se duplican una sola vez aunque el estilo se aplique dos veces, la
+  preferencia automática sigue al monitor, el valor se acota a [0.5, 4] y cada
+  cambio se informa una sola vez.
+- `tests/IdiomasTests.cpp`: idiomas del editor. Comprueba que estén los seis
+  bloques en orden (`es`, `en`, `pt`, `ru`, `de`, `ja`), que ninguno deje
+  textos vacíos, que cada traducción tenga los mismos especificadores printf
+  que el español (un `%s` de más rompe `Localizacion::formato`) y que las
+  fuentes de `Fuentes/` tengan un glifo para cada carácter, con un control
+  (un carácter tailandés) para que la consulta de glifos no dé siempre true.
 - `tests/ComandosTests.cpp`: los 8 comandos del editor (`CrearObjetoComando`,
   `BorrarObjetoComando`, `ReparentarComando`, `TransformComando`,
   `AgregarComponenteComando`, `QuitarComponenteComando`, `LimpiarEscenaComando`,
@@ -1966,7 +2137,7 @@ dentro de `ImGui/imgui.cpp`, código de terceros), y los puntos donde un motor
 suele necesitarlas están resueltos con otras herramientas:
 
 - **Rutas de assets**: `AssetPath` normaliza con `std::filesystem` (carga sobre
-  `std::path` con separadores y síndromes `.`/`..` del propio API), sin patrones.
+  `std::path` con separadores y segmentos `.`/`..` del propio API), sin patrones.
 - **Extensión de archivos**: predicados directos (`entrada.path().extension()`,
   comparaciones de `std::string`) en `GestorDeArchivos` y `AssetManager`.
 - **Configuración del editor**: `ConfigPersistence` (invocada por la fachada
@@ -1977,7 +2148,7 @@ suele necesitarlas están resueltos con otras herramientas:
   `std::string` exactas (búsqueda del look-ahead), no con matching; el patrón
   de las líneas del índice (`ObjectN<entero>.db`) se valida a mano, sin
   regex.
-- **Nombres de tipos**: `ComponentFactory`/`TypeUtils` comparan huesos
+- **Nombres de tipos**: `ComponentFactory`/`TypeUtils` comparan nombres
   exactamente (`"CameraComponent"` y alias `"Camera"`), sin patrones.
 
 **Conclusión**: no se incorpora ninguna dependencia de regex. Las necesidades
@@ -1985,4 +2156,4 @@ actuales de parsing son estructuradas (filesystem, JSON, binario, comparación
 literal) y una implementación con `std::regex` añadiría coste de compilación y
 de runtime sin cubrir ningún caso real. Si más adelante se necesitara validar
 nombres de archivos o campos con patrones (p. ej. prefijos de prefabs), la
-decisión sería revistarla puntualmente con `std::regex` (sin dependencia extra).
+decisión sería revisarla puntualmente con `std::regex` (sin dependencia extra).

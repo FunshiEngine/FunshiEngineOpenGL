@@ -1,5 +1,7 @@
 # Logs
 
+**Español** · [English](README.en.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Deutsch](README.de.md) · [日本語](README.ja.md)
+
 La app escribe aqui un archivo `FunshiEngineGL_AAAAMMDD_HHMMSS.log` por
 arranque (header de inicio + diagnostico GPU + mensajes `[diag]` del render +
 errores). El nombre lleva timestamp UTC.

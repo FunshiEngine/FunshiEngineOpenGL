@@ -83,6 +83,14 @@ void ShaderProgram::setMat4(const char* name, const glm::mat4& value) {
     backend().setUniformMat4(loc, value);
 }
 
+void ShaderProgram::setMat4Array(const char* name, const glm::mat4* values,
+                                 int count) {
+    if (!values || count <= 0) return;
+    const int loc = findUniform(name);
+    if (loc < 0) return;
+    backend().setUniformMat4Array(loc, values, count);
+}
+
 void ShaderProgram::setMat3(const char* name, const glm::mat3& value) {
     const int loc = findUniform(name);
     if (loc < 0) return;

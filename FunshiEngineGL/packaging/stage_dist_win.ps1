@@ -54,6 +54,12 @@ if (-not (Test-Path $imagenes)) { Write-Error "Falta la carpeta Imagenes en $Pro
 Copy-Item $imagenes "$Dist\Imagenes" -Recurse
 Write-Host "  [ok] Imagenes\ ($((Get-ChildItem (Join-Path $Dist 'Imagenes')).Count) archivos)"
 
+# --- 4b. Fuentes del editor (Noto Sans + Noto Sans JP, OFL) -------------------
+$fuentes = Join-Path $ProjectDir "Fuentes"
+if (-not (Test-Path $fuentes)) { Write-Error "Falta la carpeta Fuentes en $ProjectDir" }
+Copy-Item $fuentes "$Dist\Fuentes" -Recurse
+Write-Host "  [ok] Fuentes\"
+
 # --- 5. Cabeceras que necesitan los scripts C++ -----------------------------
 # El script incluye Behaviour/IScriptBehaviour.h, que arrastra ScriptGameObject.h,
 # Reflection/BehaviourReflection.h y Matematicas/StructVec3.h. El backend resuelve

@@ -19,9 +19,19 @@
 #include "SceneMenuBarInterface.h"
 #include "../WindowNames.h"
 #include "../../Herramientas/IconosGUI/IconosGUI.h"
+#include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
+#include <imgui_internal.h>
+
+using Localizacion::Texto;
 
 SceneMenuBarInterface::SceneMenuBarInterface(bool state)
-    : GeneralUserInterface("MenuBar", state, ImGuiWindowFlags_MenuBar), toggleBool(nullptr) {}
+    : GeneralUserInterface(
+          "MenuBar", state,
+          ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoTitleBar |
+              ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
+              ImGuiWindowFlags_NoScrollWithMouse),
+      toggleBool(nullptr) {}
 void SceneMenuBarInterface::setActivador(bool* target) { toggleBool = target; }
 
 void SceneMenuBarInterface::setPausa(bool* pausada) noexcept {
@@ -70,7 +80,12 @@ void SceneMenuBarInterface::abrirDialogoExportacion() {
 }
 
 void SceneMenuBarInterface::initGUI() {
-    ImGui::Begin(getNameGui().c_str(), &stateGUI, getFlagGui());
+    // Oculta la pestana/titulo de la barra superior incluso en layouts ya
+    // guardados en imgui.ini, dejando una barra limpia y profesional.
+    ImGuiWindowClass claseBarra;
+    claseBarra.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoTabBar;
+    ImGui::SetNextWindowClass(&claseBarra);
+    ImGui::Begin(WindowNames::idImGui(getNameGui()).c_str(), nullptr, getFlagGui());
     ImGui::PushID(this);
 
     // El dialogo de exportacion se renderiza aqui y el dueno lo destruye
@@ -84,14 +99,15 @@ void SceneMenuBarInterface::initGUI() {
         }
     }
 }
-// Etiqueta en espanol por WindowName para el menu "Ventanas"; nullptr para las
-// ventanas que no se pueden alternar desde aqui (dock, propia barra, settings).
+// Nombre visible (idioma vigente) de las ventanas que se alternan desde el
+// menu "Ventanas"; nullptr para las demas (dock, propia barra, inspector).
 static const char* etiquetaVentana(const std::string& nombre) {
-    if (nombre == WindowNames::BrowseFile) return "Explorador de archivos";
-    if (nombre == WindowNames::ShowFolder) return "Vista de contenido";
-    if (nombre == WindowNames::SelectedObjects) return "Objetos seleccionados";
-    if (nombre == WindowNames::Status) return "Barra de estado";
-    if (nombre == WindowNames::Terminal) return "Terminal";
+    if (nombre == WindowNames::BrowseFile || nombre == WindowNames::ShowFolder ||
+        nombre == WindowNames::SelectedObjects || nombre == WindowNames::Status ||
+        nombre == WindowNames::Terminal || nombre == WindowNames::EditorTexto ||
+        nombre == WindowNames::AnimacionesParticulas ||
+        nombre == WindowNames::CameraList)
+        return WindowNames::nombreVisible(nombre);
     return nullptr;
 }
 
@@ -114,8 +130,8 @@ static bool botonSimulacion(const char* id, const char* etiqueta,
 void SceneMenuBarInterface::contentGUI() {
     ImGui::BeginDisabled(modoJuego_ && *modoJuego_);
     ImGui::BeginMenuBar();
-    if (ImGui::BeginMenu("Archivo")) {
-        if (ImGui::MenuItem("Exportar juego")) {
+    if (ImGui::BeginMenu(Localizacion::etiqueta(Texto::Archivo).c_str())) {
+        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::ExportarJuego).c_str())) {
             abrirDialogoExportacion();
         }
         ImGui::EndMenu();
@@ -124,11 +140,12 @@ void SceneMenuBarInterface::contentGUI() {
     // explorador, que la config persistia cerrado y no se podia volver a
     // mostrar). Al tildar/destildar se publica VentanaEstadoCambio; main lo
     // aplica a la ventana y lo persiste en la config del proyecto.
-    if (ImGui::BeginMenu("Ventanas")) {
+    if (ImGui::BeginMenu(Localizacion::etiqueta(Texto::Ventanas).c_str())) {
         static const char* kVentanasEditables[] = {
             WindowNames::BrowseFile, WindowNames::ShowFolder,
             WindowNames::SelectedObjects, WindowNames::Status,
-            WindowNames::Terminal};
+            WindowNames::Terminal, WindowNames::EditorTexto,
+            WindowNames::AnimacionesParticulas, WindowNames::CameraList};
         for (const char* nombre : kVentanasEditables) {
             const char* etiqueta = etiquetaVentana(nombre);
             if (!etiqueta) continue;
@@ -147,7 +164,7 @@ void SceneMenuBarInterface::contentGUI() {
         // llega desde afuera. El estado viaja en el mismo mapa de ventanas.
         if (!panelesMods_.empty()) {
             ImGui::Separator();
-            ImGui::TextDisabled("Paneles de mods");
+            ImGui::TextDisabled("%s", Localizacion::tr(Texto::PanelesDeMods));
             for (const auto& panel : panelesMods_) {
                 auto it = ventanas_.find(panel.first);
                 const bool abierta =
@@ -164,19 +181,19 @@ void SceneMenuBarInterface::contentGUI() {
         }
         ImGui::EndMenu();
     }
-    if (gizmoGlobal && ImGui::BeginMenu("Gizmo")) {
+    if (gizmoGlobal && ImGui::BeginMenu(Localizacion::etiqueta(Texto::Gizmo).c_str())) {
         // Sistema de coordenadas del gizmo: LOCAL (los ejes rotan con el
         // objeto seleccionado) o GLOBAL (ejes del mundo fijos, el gizmo no
         // rota con el objeto). Tambien se alterna con la tecla G.
         if (*gizmoGlobal) {
-            if (ImGui::MenuItem("Local (ejes del objeto)", "G")) *gizmoGlobal = false;
-            ImGui::MenuItem("Global (ejes del mundo)", "G", true);
+            if (ImGui::MenuItem(Localizacion::etiqueta(Texto::LocalEjesDelObjeto).c_str(), "G")) *gizmoGlobal = false;
+            ImGui::MenuItem(Localizacion::etiqueta(Texto::GlobalEjesDelMundo).c_str(), "G", true);
         } else {
-            ImGui::MenuItem("Local (ejes del objeto)", "G", true);
-            if (ImGui::MenuItem("Global (ejes del mundo)", "G")) *gizmoGlobal = true;
+            ImGui::MenuItem(Localizacion::etiqueta(Texto::LocalEjesDelObjeto).c_str(), "G", true);
+            if (ImGui::MenuItem(Localizacion::etiqueta(Texto::GlobalEjesDelMundo).c_str(), "G")) *gizmoGlobal = true;
         }
         ImGui::Separator();
-        ImGui::TextDisabled("La tecla G alterna entre ambos.\nOperacion: 1/T mover, 2/R rotar, 3/Y escalar");
+        ImGui::TextDisabled("%s", Localizacion::tr(Texto::LaTeclaGAlternaEntre));
         ImGui::EndMenu();
     }
     ImGui::EndMenuBar();
@@ -191,43 +208,44 @@ void SceneMenuBarInterface::contentGUI() {
             pausada && iconosGUI_ ? iconosGUI_->getIconoPlay()
                                   : iconosGUI_ ? iconosGUI_->getIconoPausa()
                                                : ImTextureID_Invalid;
-        if (botonSimulacion("##pausa", pausada ? "Reanudar" : "Pausa",
+        if (botonSimulacion("##pausa", Localizacion::tr(pausada ? Texto::Reanudar : Texto::Pausa),
                             iconoPausa,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_) {
             accionSimulacion_(AccionSimulacion::Pausa);
         }
         ImGui::SameLine();
-        if (botonSimulacion("##reset", "Reset",
+        if (botonSimulacion("##reset", Localizacion::tr(Texto::Reset),
                             iconosGUI_ ? iconosGUI_->getIconoReset()
                                        : ImTextureID_Invalid,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_)
             accionSimulacion_(AccionSimulacion::Reset);
         ImGui::SameLine();
-        if (botonSimulacion("##terminar", "Terminar",
+        if (botonSimulacion("##terminar", Localizacion::tr(Texto::Terminar),
                             iconosGUI_ ? iconosGUI_->getIconoStop()
                                        : ImTextureID_Invalid,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_)
             accionSimulacion_(AccionSimulacion::Terminar);
         ImGui::SameLine();
-        ImGui::Text("Estado: %s%s",
-                    pausada ? "PAUSADO" : "ACTIVO",
-                    modoJuego_ && *modoJuego_ ? " (Juego)" : " (Depuracion)");
+        ImGui::Text(Localizacion::tr(Texto::Estado),
+                    Localizacion::tr(pausada ? Texto::EstadoPausado : Texto::EstadoActivo),
+                    Localizacion::tr(modoJuego_ && *modoJuego_ ? Texto::SufijoJuego
+                                                               : Texto::SufijoDepuracion));
     } else {
-        if (botonSimulacion("##depuracion", "Depuración",
+        if (botonSimulacion("##depuracion", Localizacion::tr(Texto::Depuracion),
                             iconosGUI_ ? iconosGUI_->getIconoDepuracion()
                                        : ImTextureID_Invalid,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_) {
             accionSimulacion_(AccionSimulacion::IniciarDepuracion);
         }
         ImGui::SameLine();
-        if (botonSimulacion("##juego", "Juego",
+        if (botonSimulacion("##juego", Localizacion::tr(Texto::Juego),
                             iconosGUI_ ? iconosGUI_->getIconoPlay()
                                        : ImTextureID_Invalid,
-                            ImVec2(40, 32)) &&
+                            Ui::px(40, 32)) &&
             accionSimulacion_) {
             accionSimulacion_(AccionSimulacion::IniciarJuego);
         }
