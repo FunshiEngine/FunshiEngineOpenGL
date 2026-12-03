@@ -170,6 +170,33 @@ public:
     virtual void updateTexture2DRegion(Handle texture, int x, int y,
                                        const Image2D& image) = 0;
 
+    // --- Arreglo de texturas 2D ----------------------------------------------
+    // Varias imagenes del mismo tamano y formato en una sola textura que el
+    // shader lee como sampler2DArray. El terreno guarda ahi sus capas de
+    // pintura y sus texturas: asi la cantidad de capas no depende de las
+    // unidades de textura. Se crea vacio y cada capa se escribe con
+    // updateTexture2DArray. Las implementaciones por defecto no hacen nada
+    // (un backend sin arreglos devuelve kInvalidHandle).
+    struct DescArregloTexturas2D {
+        int width = 0;
+        int height = 0;
+        int layers = 0;
+        TextureFormat format = TextureFormat::RGBA8;
+        TextureFilter filter = TextureFilter::Linear;
+        bool generateMipmaps = false;
+        bool clampToEdge = false;
+    };
+    virtual Handle createTexture2DArray(const DescArregloTexturas2D&) { return kInvalidHandle; }
+    virtual void destroyTexture2DArray(Handle) {}
+    virtual void bindTexture2DArray(Handle, int /*unit*/) {}
+    // Escribe un rectangulo de una capa; image.pixels en el formato del
+    // arreglo (el filtro y el clamp de image no se usan).
+    virtual void updateTexture2DArray(Handle, int /*capa*/, int /*x*/, int /*y*/,
+                                      const Image2D&) {}
+    // Rehace la cadena de mipmaps (si el arreglo se creo con mipmaps) despues
+    // de escribir las capas.
+    virtual void generateMipmaps2DArray(Handle) {}
+
     // --- Textura Cubemap -----------------------------------------------------
     // 6 imagenes, una por cara (+X, -X, +Y, -Y, +Z, -Z). Todas deben tener
     // las mismas dimensiones y formato RGBA8.

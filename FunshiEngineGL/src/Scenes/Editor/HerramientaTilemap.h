@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "VistaEscena.h"
 #include "../../Objetos/Componentes/Juego2D/PincelTilemap.h"
 
 class CameraComponent;
@@ -71,8 +72,10 @@ public:
 
     // Un frame de la herramienta. Devuelve true si consumio el mouse: la
     // escena no debe hacer picking ni mover el gizmo con ese clic.
+    // vista: donde se ve la escena (panel Scene view o pantalla completa).
     bool procesar(CameraComponent* camara, GameObject* seleccionado,
-                  SceneRegistry* escena, GestorComandos* comandos);
+                  SceneRegistry* escena, GestorComandos* comandos,
+                  const VistaEscena& vista);
 
 private:
     void terminarTrazo(GameObject* objeto, SceneRegistry* escena,

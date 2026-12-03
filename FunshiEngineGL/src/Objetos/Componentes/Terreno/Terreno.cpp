@@ -27,32 +27,9 @@ namespace fa = funshi::assets;
 
 namespace {
 
-// Capas por defecto, en el orden de los canales del splatmap que genera
-// FunshiEngineAssets: R pasto, G roca, B arena, A nieve.
-struct CapaPorDefecto {
-    const char* nombre;
-    float color[3];
-    float tamano;
-};
-constexpr CapaPorDefecto kCapasPorDefecto[Terreno::kCapas] = {
-    {"Pasto", {0.30f, 0.46f, 0.19f}, 6.0f},
-    {"Roca", {0.43f, 0.41f, 0.38f}, 10.0f},
-    {"Arena", {0.78f, 0.70f, 0.50f}, 5.0f},
-    {"Nieve", {0.93f, 0.95f, 0.97f}, 8.0f},
-};
-
 constexpr float kTamanoMinimo = 0.01f;
 
 }  // namespace
-
-Terreno::Terreno() {
-    for (int i = 0; i < kCapas; ++i) {
-        capas_[i].nombre = kCapasPorDefecto[i].nombre;
-        std::copy(kCapasPorDefecto[i].color, kCapasPorDefecto[i].color + 3,
-                  capas_[i].color);
-        capas_[i].tamanoTextura = kCapasPorDefecto[i].tamano;
-    }
-}
 
 Terreno::~Terreno() = default;
 
@@ -93,6 +70,7 @@ void Terreno::asignarDatos(std::unique_ptr<fa::DatosTerrenoAsset> datos,
     rutaDatos_ = ruta;
     ultimoError_.clear();
     sinGuardar_ = false;
+    ajustarCanales();
     cambioCompleto(MapaTerreno::Alturas);
     cambioCompleto(MapaTerreno::Pintura);
     cambioCompleto(MapaTerreno::Huecos);
@@ -176,6 +154,8 @@ bool Terreno::crearPlano(int resolucion, float ancho, float alto, float largo,
     datos->tamanoMundo[1] = std::max(alto, kTamanoMinimo);
     datos->tamanoMundo[2] = std::max(largo, kTamanoMinimo);
     datos->resolucionSplat = resolucion - 1;
+    // Un canal por capa, en grupos de 4.
+    datos->canalesSplat = canalesPara(cantidadCapas());
     const std::size_t vertices =
         static_cast<std::size_t>(resolucion) * static_cast<std::size_t>(resolucion);
     const std::size_t celdas = static_cast<std::size_t>(resolucion - 1) *
@@ -183,8 +163,9 @@ bool Terreno::crearPlano(int resolucion, float ancho, float alto, float largo,
     const auto altura = static_cast<std::uint16_t>(
         std::clamp(alturaNormalizada, 0.0f, 1.0f) * 65535.0f + 0.5f);
     datos->heightmap.assign(vertices, altura);
-    datos->splatmap.assign(celdas * 4u, 0u);
-    for (std::size_t i = 0; i < celdas; ++i) datos->splatmap[i * 4u] = 255u;
+    const auto canales = static_cast<std::size_t>(datos->canalesSplat);
+    datos->splatmap.assign(celdas * canales, 0u);
+    for (std::size_t i = 0; i < celdas; ++i) datos->splatmap[i * canales] = 255u;
     datos->holemap.assign(celdas, 255u);
     datos->mapaFlujo.assign(vertices, 0u);
     datos->mapaVegetacion.assign(vertices, 0u);
@@ -283,49 +264,6 @@ bool Terreno::esHuecoEn(float x, float z) const {
     const std::size_t i = static_cast<std::size_t>(cz) * static_cast<std::size_t>(celdas) +
                           static_cast<std::size_t>(cx);
     return i < datos_->holemap.size() && datos_->holemap[i] < 128u;
-}
-
-int Terreno::capaDominanteEn(float x, float z) const {
-    if (!tieneDatos() || datos_->splatmap.empty() || datos_->resolucionSplat <= 0) return -1;
-    const int res = datos_->resolucionSplat;
-    const float u = std::clamp(x / ancho(), 0.0f, 1.0f);
-    const float v = std::clamp(z / largo(), 0.0f, 1.0f);
-    const int sx = std::clamp(static_cast<int>(u * static_cast<float>(res)), 0, res - 1);
-    const int sz = std::clamp(static_cast<int>(v * static_cast<float>(res)), 0, res - 1);
-    const std::size_t i = (static_cast<std::size_t>(sz) * static_cast<std::size_t>(res) +
-                           static_cast<std::size_t>(sx)) * 4u;
-    if (i + 3 >= datos_->splatmap.size()) return -1;
-    int mejor = 0;
-    for (int c = 1; c < kCapas; ++c)
-        if (datos_->splatmap[i + static_cast<std::size_t>(c)] >
-            datos_->splatmap[i + static_cast<std::size_t>(mejor)])
-            mejor = c;
-    return mejor;
-}
-
-const CapaTerreno& Terreno::capa(int indice) const {
-    return capas_[std::clamp(indice, 0, kCapas - 1)];
-}
-
-void Terreno::setCapaColor(int indice, float r, float g, float b) {
-    if (indice < 0 || indice >= kCapas) return;
-    CapaTerreno& c = capas_[indice];
-    c.color[0] = std::clamp(r, 0.0f, 1.0f);
-    c.color[1] = std::clamp(g, 0.0f, 1.0f);
-    c.color[2] = std::clamp(b, 0.0f, 1.0f);
-    ++revisionCapas_;
-}
-
-void Terreno::setCapaTextura(int indice, const std::string& ruta) {
-    if (indice < 0 || indice >= kCapas) return;
-    capas_[indice].rutaTextura = ruta;
-    ++revisionCapas_;
-}
-
-void Terreno::setCapaTamanoTextura(int indice, float tamano) {
-    if (indice < 0 || indice >= kCapas || !std::isfinite(tamano)) return;
-    capas_[indice].tamanoTextura = std::max(tamano, kTamanoMinimo);
-    ++revisionCapas_;
 }
 
 void Terreno::setDistanciaDetalle(float distancia) {

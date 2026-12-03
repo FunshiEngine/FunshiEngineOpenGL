@@ -41,23 +41,27 @@ struct Matrices {
     glm::mat4 modelo{1.f};
     Rayo rayoLocal;
     bool rayoValido = false;
+    VistaEscena vista;
 };
 
-bool calcular(CameraComponent* camara, GameObject* objeto, Matrices& m) {
+// El mouse se cuenta desde la esquina de la vista de la escena y la proyeccion
+// usa su proporcion.
+bool calcular(CameraComponent* camara, GameObject* objeto, const VistaEscena& vistaEscena,
+              Matrices& m) {
     Transform* global = objeto->getGlobalTransform();
-    if (!camara || !global) return false;
+    if (!camara || !global || !vistaEscena.valida()) return false;
     const ImGuiIO& io = ImGui::GetIO();
-    if (io.DisplaySize.x <= 0.f || io.DisplaySize.y <= 0.f) return false;
+    m.vista = vistaEscena;
     float vista[16], proyeccion[16], modelo[16];
     camara->getViewMatrix(vista);
-    camara->getProjectionMatrix(proyeccion, io.DisplaySize.x / io.DisplaySize.y);
+    camara->getProjectionMatrix(proyeccion, vistaEscena.aspecto());
     buildMatrixFromTransform(global, modelo);
     m.modelo = glm::make_mat4(modelo);
     m.vistaProyeccion = glm::make_mat4(proyeccion) * glm::make_mat4(vista);
 
     Rayo rayo;
-    if (!RayoPantalla::desdePixel(io.MousePos.x, io.MousePos.y, io.DisplaySize.x,
-                                  io.DisplaySize.y, glm::make_mat4(vista),
+    if (!RayoPantalla::desdePixel(io.MousePos.x - vistaEscena.x, io.MousePos.y - vistaEscena.y,
+                                  vistaEscena.ancho, vistaEscena.alto, glm::make_mat4(vista),
                                   glm::make_mat4(proyeccion), rayo))
         return true;
     const glm::mat4 inversa = glm::inverse(m.modelo);
@@ -72,9 +76,8 @@ bool calcular(CameraComponent* camara, GameObject* objeto, Matrices& m) {
 bool aPantalla(const Matrices& m, glm::vec3 local, ImVec2& salida) {
     const glm::vec4 clip = m.vistaProyeccion * m.modelo * glm::vec4(local, 1.f);
     if (clip.w <= 1e-6f) return false;
-    const ImGuiIO& io = ImGui::GetIO();
-    salida.x = (clip.x / clip.w * 0.5f + 0.5f) * io.DisplaySize.x;
-    salida.y = (1.f - (clip.y / clip.w * 0.5f + 0.5f)) * io.DisplaySize.y;
+    salida.x = m.vista.x + (clip.x / clip.w * 0.5f + 0.5f) * m.vista.ancho;
+    salida.y = m.vista.y + (1.f - (clip.y / clip.w * 0.5f + 0.5f)) * m.vista.alto;
     return true;
 }
 
@@ -87,7 +90,13 @@ void dibujarCeldas(const Matrices& m, int x0, int y0, int x1, int y1, ImU32 colo
     if (!aPantalla(m, {ax, ay, 0.f}, p[0]) || !aPantalla(m, {bx, ay, 0.f}, p[1]) ||
         !aPantalla(m, {bx, by, 0.f}, p[2]) || !aPantalla(m, {ax, by, 0.f}, p[3]))
         return;
-    ImGui::GetForegroundDrawList()->AddPolyline(p, 4, color, ImDrawFlags_Closed, grosor);
+    // Recortado a la vista: las celdas fuera del panel no se dibujan encima
+    // del resto del editor.
+    ImDrawList* lista = ImGui::GetForegroundDrawList();
+    lista->PushClipRect(ImVec2(m.vista.x, m.vista.y),
+                        ImVec2(m.vista.x + m.vista.ancho, m.vista.y + m.vista.alto), true);
+    lista->AddPolyline(p, 4, color, ImDrawFlags_Closed, grosor);
+    lista->PopClipRect();
 }
 
 }  // namespace
@@ -134,7 +143,8 @@ void HerramientaTilemap::terminarTrazo(GameObject* objeto, SceneRegistry* escena
 }
 
 bool HerramientaTilemap::procesar(CameraComponent* camara, GameObject* seleccionado,
-                                  SceneRegistry* escena, GestorComandos* comandos) {
+                                  SceneRegistry* escena, GestorComandos* comandos,
+                                  const VistaEscena& vista) {
     Tilemap* tilemap = seleccionado ? seleccionado->getComponent<Tilemap>() : nullptr;
     // Activo si el panel del Tilemap estuvo desplegado (lo marca el inspector
     // en cada frame que lo dibuja) y no se pauso.
@@ -165,7 +175,7 @@ bool HerramientaTilemap::procesar(CameraComponent* camara, GameObject* seleccion
     }
 
     Matrices m;
-    if (!calcular(camara, seleccionado, m)) return false;
+    if (!calcular(camara, seleccionado, vista, m)) return false;
 
     const CapaTilemap* capaActiva = tilemap->capa(capa_);
     if (capaActiva)
@@ -175,7 +185,7 @@ bool HerramientaTilemap::procesar(CameraComponent* camara, GameObject* seleccion
     const ImGuiIO& io = ImGui::GetIO();
     // Sobre una ventana del editor manda la ventana (salvo que el trazo ya
     // haya empezado en la escena).
-    if (io.WantCaptureMouse && !trazando_) return false;
+    if (!vista.mouseEncima && !trazando_) return false;
 
     std::optional<CeldaTilemap> celda;
     glm::vec3 punto;

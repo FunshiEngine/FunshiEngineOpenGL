@@ -37,7 +37,6 @@ class ShaderProgram;
 class Terreno;
 enum class MapaTerreno;
 struct RegionTerreno;
-class TextureGL;
 class TextureManager;
 
 namespace Rendering {
@@ -46,8 +45,11 @@ class GestorShaders;
 
 // Dibuja los componentes Terreno con CDLOD.
 //
-// Por terreno guarda en GPU el heightmap (R16), el splatmap (RGBA8) y la
-// mascara de huecos (R8), y en CPU su quadtree. Los rehace cuando cambia la
+// Por terreno guarda en GPU el heightmap (R16), el splatmap (un arreglo de
+// texturas RGBA8, una por grupo de 4 capas), la mascara de huecos (R8), las
+// texturas de las capas (otro arreglo) y una tabla con el color, la textura y
+// el tamano de cada capa; en CPU, su quadtree. Asi la cantidad de capas no
+// depende de las unidades de textura. Los rehace cuando cambia la
 // revision correspondiente del Terreno, asi que dibujar un terreno quieto no
 // sube nada. Las luces, sombras y niebla son las de MeshRenderer: el shader
 // del terreno incluye el mismo fragmento de iluminacion.
@@ -94,11 +96,9 @@ private:
     std::unordered_map<const Terreno*, std::unique_ptr<GpuTerreno>> terrenos_;
     std::uint64_t frame_ = 0;
 
-    struct TexturaCapa {
-        std::shared_ptr<const Image> imagen;
-        std::unique_ptr<TextureGL> gpu;
-    };
-    std::unordered_map<std::string, TexturaCapa> texturasCapa_;
+    // Imagenes de las texturas de las capas, por ruta (las comparten los
+    // terrenos que usan la misma).
+    std::unordered_map<std::string, std::shared_ptr<const Image>> imagenesCapa_;
     std::unordered_set<std::string> texturasFallidas_;
 
     const Terreno* pincelTerreno_ = nullptr;
@@ -114,7 +114,13 @@ private:
     GpuTerreno* sincronizar(const Terreno& terreno);
     void subirRegion(GpuTerreno& gpu, const Terreno& terreno, MapaTerreno mapa,
                      const RegionTerreno& region);
-    const TextureGL* texturaCapa(const std::string& ruta);
+    // TerrenoRendererCapas.cpp: la pintura (entera o un rectangulo de
+    // texels), la tabla de las capas y el arreglo con sus texturas.
+    void subirPintura(GpuTerreno& gpu, const Terreno& terreno);
+    void subirPinturaRegion(GpuTerreno& gpu, const Terreno& terreno, int x0, int z0, int x1,
+                            int z1);
+    void subirCapas(GpuTerreno& gpu, const Terreno& terreno);
+    std::shared_ptr<const Image> imagenCapa(const std::string& ruta);
 };
 
 }  // namespace Rendering

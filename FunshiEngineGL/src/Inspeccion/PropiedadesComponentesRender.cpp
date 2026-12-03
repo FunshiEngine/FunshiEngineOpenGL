@@ -325,7 +325,8 @@ void CatalogoPropiedades::registrarRender() {
 
     // --- Terreno -----------------------------------------------------------
     // Los datos (alturas, pintura, huecos) viven en el .ftern; aca van la
-    // ruta, las medidas, la distancia de detalle y las cuatro capas.
+    // ruta, las medidas, la distancia de detalle y las capas: la lista entera
+    // (layerCount, layers) y, por compatibilidad, las cuatro primeras sueltas.
     {
         std::vector<DefPropiedad> props = {
             propiedadTexto<Terreno>(
@@ -341,7 +342,8 @@ void CatalogoPropiedades::registrarRender() {
                 [](Terreno* t) { return t->getDistanciaDetalle(); },
                 [](Terreno* t, float v) { t->setDistanciaDetalle(v); }),
         };
-        for (int i = 0; i < Terreno::kCapas; ++i) {
+        for (auto& p : propiedadesCapasTerreno()) props.push_back(std::move(p));
+        for (int i = 0; i < Terreno::kCapasIniciales; ++i) {
             const std::string capa = "layer" + std::to_string(i);
             props.push_back(propiedadVec3<Terreno>(
                 capa + "Color", "Color de la capa " + std::to_string(i),

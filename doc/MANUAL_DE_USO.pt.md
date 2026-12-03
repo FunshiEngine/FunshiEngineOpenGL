@@ -577,28 +577,35 @@ só o que ela ilumina.
 ### Terreno (alturas, camadas, buracos e pincéis)
 
 O componente `Terreno` desenha um chão grande a partir de um mapa de alturas,
-no estilo do Unity. Os dados pesados (alturas de 16 bits, pintura de quatro
+no estilo do Unity. Os dados pesados (alturas de 16 bits, pintura das
 camadas e buracos) ficam num arquivo `.ftern` do projeto; a cena guarda o
 caminho, as medidas e as camadas.
 
 - **Criar:** adicione **Terreno** a um objeto 3D. Em **Gerar** escolha o tipo
   (montanhas, colinas, ilha, deserto, planalto, vulcão ou planície), a
   resolução (2^n + 1 vértices por lado, de 33 a 4097), o tamanho e a semente,
-  e clique em **Gerar terreno**; **Criar plano** cria um terreno plano. O
+  e clique em **Gerar terreno**; **Criar plano** cria um terreno plano na altura
+  de **Nível do plano** (por padrão a metade da altura, assim dá para afundar
+  o chão com **Rebaixar** além de elevá-lo). O
   arquivo fica em `Terrenos/<objeto>.ftern` dentro dos assets do projeto.
   Também é possível soltar um `.ftern` existente no campo **Arquivo .ftern**.
 - **Medidas:** largura, altura e comprimento em unidades locais. O
   `Transform` posiciona, gira e escala o terreno como qualquer objeto.
-- **Camadas:** quatro camadas de pintura (grama, rocha, areia e neve por
-  padrão). Cada uma tem uma cor e, se quiser, uma textura que se repete a
-  cada **Tamanho da textura** unidades; a cor a tinge. Nas encostas a textura
-  também é projetada pelos lados para não esticar.
+- **Camadas:** uma lista de camadas de pintura que começa com quatro (grama,
+  rocha, areia e neve). **Adicionar camada** acrescenta outra no fim (até 256)
+  e **Remover camada**, dentro de cada uma, a apaga: sua pintura passa para as
+  outras camadas. Adicionar e remover se desfazem com Ctrl+Z. Cada camada tem
+  um **Nome**, uma cor e, se quiser, uma textura que se repete a cada
+  **Tamanho da textura** unidades; a cor a tinge. Nas encostas a textura
+  também é projetada pelos lados para não esticar. Cada camada ocupa um byte
+  por texel no `.ftern`, em grupos de 4.
 - **Pincéis:** com o painel expandido, escolha um pincel e pinte sobre o
   terreno com o clique esquerdo. **Elevar** e **Rebaixar** sobem ou afundam o
   chão; **Definir altura** o leva até a **Altura** escolhida (Ctrl + clique
   pega a altura do ponto); **Suavizar** faz a média de cada ponto com os
   vizinhos; **Pintar** aumenta o peso da **Camada** escolhida; **Buraco**
-  perfura o terreno (não é desenhado nem colide) e **Tapar** fecha os buracos.
+  recorta o terreno (não é desenhado nem colide; serve para a entrada de uma
+  caverna feita com um modelo, pois um terreno de alturas não pode ter teto) e **Tapar** fecha os buracos.
   **Raio**, **Força** e **Dureza** (a parte do raio com efeito pleno) são
   ajustados no painel. Shift inverte o pincel, `[` e `]` diminuem e aumentam o
   raio e Esc o solta. Ctrl+Z desfaz um traço inteiro.
@@ -612,7 +619,6 @@ caminho, as medidas e as camadas.
 
 Limites desta versão:
 
-- Quatro camadas por terreno.
 - O terreno recebe sombras, mas ainda não projeta as suas.
 
 ## 5. Desfazer / refazer operações do editor
@@ -2097,7 +2103,7 @@ As variáveis disponíveis por tipo de componente:
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
-| `Terreno` | `dataPath`, `size`, `detailDistance`, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `layerCount`, `layers` (a lista em JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) e, para as quatro primeiras camadas, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Notas:
 

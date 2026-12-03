@@ -241,7 +241,7 @@ int paraSlotsDe(Component& componente, Operar&& operar) {
         int cambios = operar(terreno->getRutaDatos(), [terreno](const std::string& p) {
             terreno->setRutaDatos(p);
         });
-        for (int i = 0; i < Terreno::kCapas; ++i) {
+        for (int i = 0; i < terreno->cantidadCapas(); ++i) {
             cambios += operar(terreno->capa(i).rutaTextura, [terreno, i](const std::string& p) {
                 terreno->setCapaTextura(i, p);
             });
