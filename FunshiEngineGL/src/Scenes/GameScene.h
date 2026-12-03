@@ -54,6 +54,9 @@ class SceneRenderer;
 class AudioEngine;
 class MiniAudioBackend;
 class GizmoController;
+class RenderTarget;
+class VigilanteEscenaExterna;
+struct ImDrawList;
 class PreviewMaterial;
 class UIRenderer;
 class UIComponent;
@@ -153,6 +156,14 @@ private:
     bool resetSimulacionPendiente = false;
     int camaraActivaAlIniciar = -1;
     std::string directorioEscena_;
+    std::string rutaEscenaTxt_;
+    std::string directorioMemoryProyecto_;
+    std::unique_ptr<VigilanteEscenaExterna> vigilanteEscena_;
+    size_t tokenEventosDirty_ = 0;
+    bool cargandoEscena_ = false;
+    bool recargaExternaPendiente_ = false;
+    std::size_t ultimoTamUndo_ = 0;
+    void recargarEscenaDesdeDisco();
     std::string directorioSnapshot_;
     std::string indiceSnapshot_;
     bool menuActivo = false;
@@ -204,6 +215,16 @@ private:
     bool restaurarSnapshotSimulacion();
     void eliminarSnapshotSimulacion() noexcept;
     void limpiarRuntimeSimulacion();
+    // Viewport principal embebido en el panel dockable "Scene view".
+    std::unique_ptr<RenderTarget> sceneViewTarget_;
+    float sceneViewX_ = 0.0f;
+    float sceneViewY_ = 0.0f;
+    float sceneViewW_ = 0.0f;
+    float sceneViewH_ = 0.0f;
+    bool sceneViewActivo_ = false;
+    bool sceneViewHovered_ = false;
+    ImDrawList* sceneViewDrawList_ = nullptr;
+    void pintarPanelSceneView();
     // Muestra las vistas previas del SceneRenderer (textura FBO por camara con
     // "Vista previa" activo) como ventanas ImGui.
     void pintarViewportsGUI();
@@ -358,6 +379,7 @@ public:
     bool isEditorActivo() const;
     bool isEditorGUIVisible() const noexcept;
     bool isModoJuego() const noexcept;
+    bool ratonSobreSceneView() const noexcept { return sceneViewActivo_ && sceneViewHovered_; }
     void clearSelection();
 
     // Acceso al controlador del editor para comandos (undo/redo)

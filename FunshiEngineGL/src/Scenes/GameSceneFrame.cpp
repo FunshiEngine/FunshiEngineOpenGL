@@ -56,6 +56,22 @@ void GameScene::gameScene() {
     ctx.globalAmbient = lightSystem.getGlobalAmbient();
     ctx.framebufferWidth = fbW;
     ctx.framebufferHeight = fbH;
+    // En el editor con GUI visible, renderiza la escena 3D al FBO del panel "Scene view".
+    // En modo juego (Play) o con GUI oculta (E), dibuja a pantalla completa.
+    const bool usarPanelSceneView =
+        (managerGUI != nullptr && menuActivo && !modoJuego);
+    sceneViewActivo_ = usarPanelSceneView;
+    if (usarPanelSceneView) {
+        if (!sceneViewTarget_) {
+            sceneViewTarget_ = std::make_unique<RenderTarget>(backend_);
+        }
+        ctx.destinoPrincipal = sceneViewTarget_.get();
+        ctx.destinoAncho = (sceneViewW_ > 4.0f) ? static_cast<int>(sceneViewW_) : fbW;
+        ctx.destinoAlto = (sceneViewH_ > 4.0f) ? static_cast<int>(sceneViewH_) : fbH;
+    } else {
+        sceneViewHovered_ = false;
+        sceneViewDrawList_ = nullptr;
+    }
     // Guia de eje: el estado vive en EditorController y la recta se dibuja con
     // el mismo sistema de referencia que el gizmo. Depuracion conserva el
     // overlay aunque E oculte los paneles; Juego lo omite junto con los demas
@@ -97,8 +113,12 @@ void GameScene::gameScene() {
         pintandoTiles = herramienta.activa() && seleccionado &&
                         seleccionado->getComponent<Tilemap>() != nullptr;
     }
-    if (!modoJuego && gizmoController_ && !pintandoTiles)
+    if (!modoJuego && gizmoController_ && !pintandoTiles) {
+        gizmoController_->setViewportRect(sceneViewX_, sceneViewY_, sceneViewW_,
+                                          sceneViewH_, usarPanelSceneView,
+                                          sceneViewHovered_, nullptr);
         gizmoController_->procesarSeleccion(io, camara, getGameObjectsScene());
+    }
 
     /*
      * Navegación libre (sin E y sin objeto seleccionado): el sistema de
@@ -114,7 +134,9 @@ void GameScene::gameScene() {
     if (!modoJuego && managerGUI && editorController)
         DropEscena::procesar(*editorController, camara, getGameObjectsScene(),
                              gizmoController_.get(),
-                             dimensionProyecto == DimensionProyecto::DosD);
+                             dimensionProyecto == DimensionProyecto::DosD,
+                             usarPanelSceneView, sceneViewHovered_,
+                             sceneViewX_, sceneViewY_, sceneViewW_, sceneViewH_);
     // El overlay HUD de las interfaces de juego solo se dibuja en el juego
     // exportado (sin GUI del editor). En el editor, cada interfaz se previsualiza
     // unicamente en la ventana dockable "Vista de interfaz" (pintarVistaInterfaz)
@@ -138,9 +160,13 @@ void GameScene::gameScene() {
         return;
     }
 
-    if (!modoJuego && gizmoController_ && !pintandoTiles)
+    if (!modoJuego && gizmoController_ && !pintandoTiles) {
+        gizmoController_->setViewportRect(sceneViewX_, sceneViewY_, sceneViewW_,
+                                          sceneViewH_, usarPanelSceneView,
+                                          sceneViewHovered_, sceneViewDrawList_);
         gizmoController_->dibujarYRastrear(
             io, camara, getDimensionProyecto() == DimensionProyecto::DosD);
+    }
 }
 
 void GameScene::mostrarMensaje(const std::string& mensaje) {

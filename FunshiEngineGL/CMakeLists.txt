@@ -524,7 +524,7 @@ target_link_libraries(funshi_engine PUBLIC funshi_sanitizers)
 if(WIN32)
     # dbghelp: CapturaBackTrace/SymFromAddr/SymInitialize (RuntimeException).
     # En MinGW los #pragma comment(lib) de MSVC se ignoran, hay que enlazarla.
-    target_link_libraries(funshi_engine PRIVATE opengl32 dbghelp)
+    target_link_libraries(funshi_engine PRIVATE opengl32 dbghelp ws2_32)
     # Evitar conflicto std::byte (C++17) vs typedef byte en headers Windows (rpcndr.h, etc.)
     target_compile_definitions(funshi_engine PRIVATE _HAS_STD_BYTE=0)
 endif()
@@ -649,6 +649,36 @@ add_test(NAME escena-serializacion-tests COMMAND escena-serializacion-tests)
 # ese recorrido no avanza (cuelgue al seleccionar un objeto), la prueba no
 # vuelve y CTest la da por fallida por timeout en lugar de quedarse esperando.
 set_tests_properties(escena-serializacion-tests PROPERTIES TIMEOUT 60)
+
+add_executable(escena-recarga-externa-tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/escena_recarga_externa_tests.cpp
+)
+target_include_directories(escena-recarga-externa-tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(escena-recarga-externa-tests PRIVATE funshi_engine)
+set_target_properties(escena-recarga-externa-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME escena-recarga-externa-tests COMMAND escena-recarga-externa-tests)
+set_tests_properties(escena-recarga-externa-tests PROPERTIES TIMEOUT 30)
+
+add_executable(red-tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/red_tests.cpp
+)
+target_include_directories(red-tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(red-tests PRIVATE funshi_engine)
+set_target_properties(red-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME red-tests COMMAND red-tests)
+set_tests_properties(red-tests PROPERTIES TIMEOUT 30)
 
 # --- Pruebas headless de la API de inspeccion de escena ----------------------
 # Cubren el contrato de src/Inspeccion: conversiones texto <-> valor, catalogo

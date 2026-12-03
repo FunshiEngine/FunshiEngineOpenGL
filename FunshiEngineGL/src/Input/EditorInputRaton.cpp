@@ -47,8 +47,9 @@ void EditorInput::onMouseButton(GLFWwindow* window, int button, int action,
         const bool editorActivo = scene && scene->isEditorActivo();
         const bool cursorYaCapturado =
             glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
+        const bool sobreSceneView = scene && scene->ratonSobreSceneView();
         const bool puedeUsarEscena =
-            (!editorActivo || !capturaMouse()) && !gizmoCapturing;
+            (!editorActivo || !capturaMouse() || sobreSceneView) && !gizmoCapturing;
 
         // En 2D la camara esta fija mirando el plano: la orbita (que rota la
         // camara) no aplica, asi que el clic derecho no la inicia.

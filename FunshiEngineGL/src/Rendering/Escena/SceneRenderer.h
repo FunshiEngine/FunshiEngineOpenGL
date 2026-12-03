@@ -104,6 +104,11 @@ class AssetManager;
         // Tamano del framebuffer de la ventana (pasada principal).
         int framebufferWidth = 0;
         int framebufferHeight = 0;
+        // Opcional: RenderTarget destino de la pasada principal (panel "Scene view").
+        // Si es nullptr, dibuja directo al framebuffer por defecto (pantalla completa).
+        RenderTarget* destinoPrincipal = nullptr;
+        int destinoAncho = 0;
+        int destinoAlto = 0;
         // Guia de eje activa: 0 = X, 1 = Y, 2 = Z, -1 = ninguna (GuiaEje.h).
         // Es la recta que el editor dibuja sobre el objeto seleccionado para
         // marcarle sobre que eje puede moverse. Solo se dibuja en la pasada

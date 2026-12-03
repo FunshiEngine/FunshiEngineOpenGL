@@ -92,9 +92,36 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
     // para decodificarlas (un solo decode por archivo).
     uiRenderer_ = std::make_unique<UIRenderer>(backend_);
     uiRenderer_->setTextureManager(textureManager.get());
+
+    // En modo editor, vigilar cambios externos en disco y marcar bandera de
+    // cambios sin guardar ante ediciones locales (desacoplado de cualquier CLI).
+    if (managerGUI) {
+        vigilanteEscena_ = std::make_unique<VigilanteEscenaExterna>();
+        tokenEventosDirty_ = events.subscribe([this](const SceneEvent& ev) {
+            if (cargandoEscena_ || start || !vigilanteEscena_) return;
+            switch (ev.type) {
+                case SceneEventType::ObjectCreated:
+                case SceneEventType::ObjectDeleted:
+                case SceneEventType::ObjectReparented:
+                case SceneEventType::ComponentChanged:
+                case SceneEventType::ComponentStructureChanged:
+                    vigilanteEscena_->fijarCambiosSinGuardar(true);
+                    break;
+                default:
+                    break;
+            }
+        });
+    }
 }
 
 GameScene::~GameScene() {
+    if (tokenEventosDirty_ != 0) {
+        events.unsubscribe(tokenEventosDirty_);
+        tokenEventosDirty_ = 0;
+    }
+    if (vigilanteEscena_) {
+        vigilanteEscena_->limpiarBanderaDirty();
+    }
     ReflejoScripts::fijarResolverObjetos(nullptr);
     ReflejoScripts::fijarResolverComponentes({});
     eliminarSnapshotSimulacion();
@@ -109,6 +136,7 @@ GameScene::~GameScene() {
     // si se llegaron a compilar. En el flujo normal main() crea GameScene con
     // new y no la destruye antes de glfwTerminate, asi que esto es higiene
     // defensiva (contexto GL vivo).
+    sceneViewTarget_.reset();
     if (sceneRenderer) sceneRenderer->destruir();
     if (editorController) editorController->clearScene();
     if (selecteableGUI) selecteableGUI->bindScene(nullptr, nullptr, nullptr);

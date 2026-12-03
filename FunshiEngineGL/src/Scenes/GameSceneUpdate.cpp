@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../Red/SesionRed.h"
 
 void GameScene::emitirParticulas(float deltaTime) {
     if (deltaTime <= 0.0f) return;
@@ -40,6 +41,29 @@ void GameScene::emitirParticulas(float deltaTime) {
 
 void GameScene::update(float value) {
     deltaTime = value;
+
+    if (managerGUI && !modoJuego && vigilanteEscena_) {
+        if (!start) {
+            if (gizmoInUse()) {
+                vigilanteEscena_->fijarCambiosSinGuardar(true);
+            }
+            if (editorController && editorController->getGestorComandos()) {
+                const std::size_t tamUndo =
+                    editorController->getGestorComandos()->cantidadDeshacer();
+                if (tamUndo != ultimoTamUndo_) {
+                    ultimoTamUndo_ = tamUndo;
+                    if (tamUndo > 0) vigilanteEscena_->fijarCambiosSinGuardar(true);
+                }
+            }
+        }
+        if (vigilanteEscena_->actualizarYDetectarCambioExterno(value)) {
+            if (!start && !vigilanteEscena_->tieneCambiosSinGuardar()) {
+                recargarEscenaDesdeDisco();
+            } else if (start) {
+                recargaExternaPendiente_ = true;
+            }
+        }
+    }
 
     // HUD nativo: se recoge el raton y se actualiza el estado de los widgets
     // antes de que corran los scripts, para que un script vea el clic en el
@@ -159,6 +183,11 @@ void GameScene::update(float value) {
         std::cout << "[escena] simulacion detenida: audio cortado, servicios "
                      "desconectados y scripts avisados con onStop"
                   << std::endl;
+        if (recargaExternaPendiente_ && vigilanteEscena_ &&
+            !vigilanteEscena_->tieneCambiosSinGuardar()) {
+            recargaExternaPendiente_ = false;
+            recargarEscenaDesdeDisco();
+        }
     }
     previousStart = start;
 
@@ -209,6 +238,7 @@ void GameScene::update(float value) {
     // (GameObject::update escribe en los Transforms via RigidBody).
     procesarColaCompilacion();
     if (start && !gizmoInUse() && !simulacionPausada) {
+        FunshiRed::sesionRedGlobal().actualizar(value);
         auto* gameObjects = getGameObjectsScene();
         if (!gameObjects->isEmpty()) {
             Position<GameObject*>* pos = gameObjects->first();

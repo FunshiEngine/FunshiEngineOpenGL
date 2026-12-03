@@ -49,6 +49,7 @@ void GameScene::GUI() {
             settings->printGUI();
         }
     }
+    pintarPanelSceneView();
     pintarViewportsGUI();
     pintarVentanaCamaras();
     pintarVistaInterfaz();
@@ -269,6 +270,46 @@ void GameScene::pintarVistaInterfaz() {
         editorController ? editorController->getSelectedObject() : nullptr;
     overlayInterfaces_.pintarVistaPrevia(seleccionado, modoJuego ? nullptr : &estadoInterfaces_,
                                          deltaTime, WindowNames::VistaInterfaz);
+}
+
+void GameScene::pintarPanelSceneView() {
+    if (!managerGUI || modoJuego || !menuActivo) {
+        sceneViewHovered_ = false;
+        sceneViewDrawList_ = nullptr;
+        return;
+    }
+
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    const ImGuiWindowFlags flags =
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
+    const bool visible = ImGui::Begin(WindowNames::SceneView, nullptr, flags);
+    if (visible) {
+        const ImVec2 pos = ImGui::GetCursorScreenPos();
+        const ImVec2 avail = ImGui::GetContentRegionAvail();
+        sceneViewX_ = pos.x;
+        sceneViewY_ = pos.y;
+        sceneViewW_ = avail.x;
+        sceneViewH_ = avail.y;
+        sceneViewHovered_ = ImGui::IsWindowHovered(
+            ImGuiHoveredFlags_AllowWhenBlockedByActiveItem |
+            ImGuiHoveredFlags_AllowWhenBlockedByPopup);
+        sceneViewDrawList_ = ImGui::GetWindowDrawList();
+
+        if (sceneViewTarget_ &&
+            sceneViewTarget_->getColorTexture() != Rendering::Backend::kInvalidHandle &&
+            avail.x > 1.0f && avail.y > 1.0f) {
+            const void* imguiTex =
+                backend_.imguiTextureId(sceneViewTarget_->getColorTexture());
+            ImGui::Image(
+                reinterpret_cast<ImTextureID>(imguiTex),
+                avail, ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+        }
+    } else {
+        sceneViewHovered_ = false;
+        sceneViewDrawList_ = nullptr;
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
 }
 
 void GameScene::pintarViewportsGUI() {

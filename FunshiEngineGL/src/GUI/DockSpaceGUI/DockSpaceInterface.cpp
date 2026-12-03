@@ -52,15 +52,21 @@ void DockSpaceInterface::initGUI() {
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::BrowseFile).c_str(),     leftBottom);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::Settings).c_str(),       right);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::MenuBar).c_str(),        top);
+        ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::SceneView).c_str(),      central);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::ShowFolder).c_str(),     bottom);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::Terminal).c_str(),       bottom);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::Status).c_str(),       right);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::CameraList).c_str(),   right);
 
+        if (ImGuiDockNode* topNode = ImGui::DockBuilderGetNode(top)) {
+            topNode->LocalFlags |= ImGuiDockNodeFlags_NoTabBar;
+        }
+
         ultimoDockValido_[WindowNames::SelectedObjects] = left;
         ultimoDockValido_[WindowNames::BrowseFile] = leftBottom;
         ultimoDockValido_[WindowNames::Settings] = right;
         ultimoDockValido_[WindowNames::MenuBar] = top;
+        ultimoDockValido_[WindowNames::SceneView] = central;
         ultimoDockValido_[WindowNames::ShowFolder] = bottom;
         ultimoDockValido_[WindowNames::Terminal] = bottom;
         ultimoDockValido_[WindowNames::Status] = right;
@@ -109,10 +115,11 @@ void DockSpaceInterface::repararVentanasFlotantes() {
             : primeraHoja(root);
     if (!hojaAlternativa) return;
 
-    const std::array<const char*, 8> nombres = {
+    const std::array<const char*, 9> nombres = {
         WindowNames::SelectedObjects, WindowNames::BrowseFile,
-        WindowNames::Settings, WindowNames::MenuBar, WindowNames::ShowFolder,
-        WindowNames::Status, WindowNames::Terminal, WindowNames::CameraList};
+        WindowNames::Settings, WindowNames::MenuBar, WindowNames::SceneView,
+        WindowNames::ShowFolder, WindowNames::Status, WindowNames::Terminal,
+        WindowNames::CameraList};
     std::vector<ImGuiWindow*> ventanas;
     for (const char* nombre : nombres) {
         if (ImGuiWindow* window =

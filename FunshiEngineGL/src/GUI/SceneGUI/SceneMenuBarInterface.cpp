@@ -21,11 +21,17 @@
 #include "../../Herramientas/IconosGUI/IconosGUI.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
+#include <imgui_internal.h>
 
 using Localizacion::Texto;
 
 SceneMenuBarInterface::SceneMenuBarInterface(bool state)
-    : GeneralUserInterface("MenuBar", state, ImGuiWindowFlags_MenuBar), toggleBool(nullptr) {}
+    : GeneralUserInterface(
+          "MenuBar", state,
+          ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoTitleBar |
+              ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
+              ImGuiWindowFlags_NoScrollWithMouse),
+      toggleBool(nullptr) {}
 void SceneMenuBarInterface::setActivador(bool* target) { toggleBool = target; }
 
 void SceneMenuBarInterface::setPausa(bool* pausada) noexcept {
@@ -74,7 +80,12 @@ void SceneMenuBarInterface::abrirDialogoExportacion() {
 }
 
 void SceneMenuBarInterface::initGUI() {
-    ImGui::Begin(WindowNames::titulo(getNameGui()).c_str(), &stateGUI, getFlagGui());
+    // Oculta la pestana/titulo de la barra superior incluso en layouts ya
+    // guardados en imgui.ini, dejando una barra limpia y profesional.
+    ImGuiWindowClass claseBarra;
+    claseBarra.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoTabBar;
+    ImGui::SetNextWindowClass(&claseBarra);
+    ImGui::Begin(WindowNames::idImGui(getNameGui()).c_str(), nullptr, getFlagGui());
     ImGui::PushID(this);
 
     // El dialogo de exportacion se renderiza aqui y el dueno lo destruye

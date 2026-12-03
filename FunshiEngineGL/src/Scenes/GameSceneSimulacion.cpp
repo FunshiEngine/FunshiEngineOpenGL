@@ -25,6 +25,14 @@ void GameScene::saveScene(const std::string& filename) {
     // assets lo renueva de paso). Es independiente del .db binario.
     ManifiestoAssets::guardar(filename + "SceneAssets.json",
                               getGameObjectsScene());
+    if (vigilanteEscena_) {
+        vigilanteEscena_->fijarCambiosSinGuardar(false);
+        vigilanteEscena_->marcarSincronizadoConDisco();
+        recargaExternaPendiente_ = false;
+    }
+    if (editorController && editorController->getGestorComandos()) {
+        ultimoTamUndo_ = editorController->getGestorComandos()->cantidadDeshacer();
+    }
 }
 
 bool GameScene::isStart() { return start; }
@@ -204,7 +212,19 @@ void GameScene::setSimulacionPausada(bool pausada) noexcept {
 }
 
 void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPath) {
+    cargandoEscena_ = true;
+    rutaEscenaTxt_ = pathTxt;
     directorioEscena_ = semiPath;
+    if (!semiPath.empty()) {
+        // semiPath es <proyecto>/Memory/Binarios/Scene -> subir dos niveles a Memory/
+        std::filesystem::path pScene(semiPath);
+        if (pScene.filename().empty()) pScene = pScene.parent_path();
+        const std::filesystem::path pBin = pScene.parent_path();
+        if (pBin.filename() == "Binarios") {
+            directorioMemoryProyecto_ = pBin.parent_path().string();
+        }
+    }
+    if (assetManager) assetManager->clearFailedMeshes();
     if (sceneSerializer) {
         sceneSerializer->load(pathTxt, semiPath);
         // La carga limpia la escena y reconstruye los objetos: los punteros
@@ -264,4 +284,36 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
     // GameObjects por nombre durante serializacion/deserializacion y drag&drop
     // de GameObjects en scripts (inspector) mientras se edita.
     configurarResolverObjetosEditor();
+    if (assetManager) assetManager->clearUnusedMeshes();
+    if (textureManager) textureManager->clearUnusedTextures();
+    if (vigilanteEscena_) {
+        vigilanteEscena_->configurar(directorioMemoryProyecto_, rutaEscenaTxt_,
+                                     directorioEscena_);
+        vigilanteEscena_->fijarCambiosSinGuardar(false);
+        recargaExternaPendiente_ = false;
+    }
+    if (editorController && editorController->getGestorComandos()) {
+        ultimoTamUndo_ = editorController->getGestorComandos()->cantidadDeshacer();
+    }
+    cargandoEscena_ = false;
+}
+
+void GameScene::recargarEscenaDesdeDisco() {
+    if (rutaEscenaTxt_.empty() || directorioEscena_.empty()) return;
+    // Vaciar primero los objetos vivos para que los shared_ptr de mallas y
+    // texturas queden con refcount=1 y clearUnused* recargue los archivos
+    // actualizados en disco (.obj / .png).
+    cargandoEscena_ = true;
+    if (managerGUI) managerGUI->removeSettingsGUI();
+    if (editorController) editorController->clearScene();
+    if (assetManager) {
+        assetManager->clearUnusedMeshes();
+        assetManager->clearFailedMeshes();
+    }
+    if (textureManager) textureManager->clearUnusedTextures();
+    loadScene(rutaEscenaTxt_, directorioEscena_);
+    std::cout << "[escena] recargada automaticamente por cambios externos en disco\n";
+    if (managerGUI && managerGUI->getStatusBarGUI()) {
+        managerGUI->getStatusBarGUI()->mostrarMensaje("Escena recargada (cambios externos)");
+    }
 }

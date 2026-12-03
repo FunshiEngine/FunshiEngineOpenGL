@@ -38,15 +38,20 @@ namespace {
 // (por ejemplo, mirando al cielo).
 constexpr float kDistanciaSinPlano = 10.f;
 
-bool puntoBajoMouse(CameraComponent* camara, bool modo2D, glm::vec3& punto) {
+bool puntoBajoMouse(CameraComponent* camara, bool modo2D, glm::vec3& punto,
+                    bool enPanel, float vpX, float vpY, float vpW, float vpH) {
     if (!camara) return false;
     const ImGuiIO& io = ImGui::GetIO();
+    const float w = (enPanel && vpW > 1.f) ? vpW : io.DisplaySize.x;
+    const float h = (enPanel && vpH > 1.f) ? vpH : io.DisplaySize.y;
+    if (w <= 0.f || h <= 0.f) return false;
+    const float mx = enPanel ? (io.MousePos.x - vpX) : io.MousePos.x;
+    const float my = enPanel ? (io.MousePos.y - vpY) : io.MousePos.y;
     float vista[16], proyeccion[16];
     camara->getViewMatrix(vista);
-    camara->getProjectionMatrix(proyeccion, io.DisplaySize.x / io.DisplaySize.y);
+    camara->getProjectionMatrix(proyeccion, w / h);
     Rayo rayo;
-    if (!RayoPantalla::desdePixel(io.MousePos.x, io.MousePos.y, io.DisplaySize.x,
-                                  io.DisplaySize.y, glm::make_mat4(vista),
+    if (!RayoPantalla::desdePixel(mx, my, w, h, glm::make_mat4(vista),
                                   glm::make_mat4(proyeccion), rayo))
         return false;
     const glm::vec3 normal = modo2D ? glm::vec3(0.f, 0.f, 1.f) : glm::vec3(0.f, 1.f, 0.f);
@@ -62,11 +67,18 @@ bool esScript(TipoArchivo tipo) {
 }  // namespace
 
 void procesar(EditorController& editor, CameraComponent* camara,
-              ListaDE<GameObject*>* objetos, GizmoController* picking, bool modo2D) {
+              ListaDE<GameObject*>* objetos, GizmoController* picking, bool modo2D,
+              bool enPanelSceneView, bool sobreSceneView,
+              float vpX, float vpY, float vpW, float vpH) {
     const ImGuiPayload* payload = ImGui::GetDragDropPayload();
     if (!payload || !payload->IsDataType("ARCHIVO_PATH") || !payload->Data) return;
-    // Sobre una ventana decide la ventana (sus destinos propios).
-    if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow)) return;
+    // Sobre otra ventana del editor decide esa ventana; si esta sobre "Scene view"
+    // (o sin ventana encima en pantalla completa), el drop entra a la escena.
+    if (enPanelSceneView) {
+        if (!sobreSceneView) return;
+    } else if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow)) {
+        return;
+    }
 
     const std::string ruta(static_cast<const char*>(payload->Data));
     const TipoArchivo tipo = TiposArchivo::clasificar(ruta);
@@ -98,7 +110,8 @@ void procesar(EditorController& editor, CameraComponent* camara,
         resultado = ArrastreArchivos::aplicarAObjeto(editor, *debajo, ruta);
     } else {
         ArrastreArchivos::Destino destino;
-        destino.conPosicion = puntoBajoMouse(camara, modo2D, destino.posicion);
+        destino.conPosicion = puntoBajoMouse(camara, modo2D, destino.posicion,
+                                             enPanelSceneView, vpX, vpY, vpW, vpH);
         resultado = ArrastreArchivos::crearDesdeArchivo(editor, ruta, destino);
     }
     if (resultado.ok && resultado.objeto)

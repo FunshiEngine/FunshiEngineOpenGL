@@ -94,6 +94,40 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
 
     auto& backend = backend_;
 
+    // Pass principal: si hay destinoPrincipal (panel "Scene view"), renderiza al FBO
+    // con el tamano exacto del panel; si no, dibuja directo al framebuffer principal.
+    if (ctx.destinoPrincipal && ctx.destinoAncho > 0 && ctx.destinoAlto > 0 &&
+        backend.available()) {
+        ctx.destinoPrincipal->resize(ctx.destinoAncho, ctx.destinoAlto);
+        if (ctx.destinoPrincipal->getColorTexture() !=
+            Rendering::Backend::kInvalidHandle) {
+            ctx.destinoPrincipal->bind();
+            backend.setViewport(0, 0, ctx.destinoAncho, ctx.destinoAlto);
+            float fondoPanel[3] = {0.f, 0.f, 0.f};
+            if (ctx.apariencia)
+                AparienciaUtil::fondoEfectivo(*ctx.apariencia, fondoPanel);
+            backend.clearScreen(fondoPanel);
+
+            float view[16], projection[16];
+            camara->getViewMatrix(view);
+            camara->getProjectionMatrix(
+                projection,
+                static_cast<float>(ctx.destinoAncho) /
+                    static_cast<float>(ctx.destinoAlto),
+                radioDifuminado(ctx));
+
+            dibujarEscena(ctx, view, projection, activeCameraObject,
+                          ctx.destinoAncho, ctx.destinoAlto, true);
+
+            backend.bindDefaultFramebuffer();
+            if (ctx.framebufferWidth > 0 && ctx.framebufferHeight > 0) {
+                backend.setViewport(0, 0, ctx.framebufferWidth,
+                                    ctx.framebufferHeight);
+            }
+            return;
+        }
+    }
+
     // Pass principal: vuelve al framebuffer de la ventana con su viewport.
     backend.bindDefaultFramebuffer();
     if (ctx.framebufferWidth <= 0 || ctx.framebufferHeight <= 0) {
