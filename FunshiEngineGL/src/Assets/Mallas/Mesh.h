@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-#include "../../Animacion/Esqueleto.h"
+#include "../../Animacion/LimitesSkinning.h"
 #include "../../Matematicas/StructVec3.h"
 
 // Region de la malla con material propio: un rango contiguo de indices y el
@@ -90,11 +90,8 @@ struct Mesh {
     }
 
     // Skinning valido: esqueleto con huesos e influencias alineadas a vertices.
-    bool hasSkinning() const {
-        return esqueleto && !esqueleto->huesos.empty() &&
-               boneIds.size() == vertices.size() &&
-               boneWeights.size() == vertices.size();
-    }
+    // Definida en MeshSkinning.cpp (necesita Esqueleto.h, que depende de glm).
+    bool hasSkinning() const;
 
     // Calcula una normal por vertice a partir de las caras: acumula la normal
     // de cada triángulo (producto cruz, que ya viene ponderado por el area) en

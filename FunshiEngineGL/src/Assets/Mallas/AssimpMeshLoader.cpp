@@ -25,6 +25,7 @@
 
 #include <cmath>
 
+#include "../../Animacion/Esqueleto.h"
 #include "../AssetException.h"
 #include "../AssetPath.h"
 
