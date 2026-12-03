@@ -215,7 +215,9 @@ void probarComponenteYSerializacion() {
     }
     CHECK(casi(cargado.velocidad(), 2.0f) && !cargado.bucle() &&
               !cargado.reproduciendo() &&
-              cargado.rutaClip() == "Animaciones/mover.anim.json",
+              // relativizarRuta conserva el separador nativo ('\\' en Windows).
+              cargado.rutaClip() ==
+                  (fs::path("Animaciones") / "mover.anim.json").string(),
           "la serializacion binaria FA31 persiste velocidad, flags y ruta relativa");
 
     // Control desde scripts C++ (API v15)
