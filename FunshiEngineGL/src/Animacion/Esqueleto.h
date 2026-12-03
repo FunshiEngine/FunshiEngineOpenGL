@@ -26,9 +26,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
-// Limites de skinning en GPU: deben coincidir con ShaderMalla.h / ShaderSombras.h.
-constexpr int kMaxHuesos = 100;
-constexpr int kMaxInfluenciasVertice = 4;
+#include "LimitesSkinning.h"
 
 // Hueso con su matriz inverse bind pose (offsetMatrix de Assimp).
 struct Hueso {
