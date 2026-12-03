@@ -303,8 +303,8 @@ Auswahl auf (um in die Wurzel einzufügen oder die Auswahl zu lösen).
   der obersten Ebene, es gibt also nichts zu verschieben. Ein Rechtsklick auf
   einen leeren Bereich des Panels zeigt „New GameObject“.
 - **Komponenten:** `Transform`, `Color`, `Model`, `Material`, `Materiales`, `Light`,
-  `CameraComponent`, `Grid`, `Skybox`, `SpriteRenderer`, `Animador2D`, `Tilemap`,
-  Collider (Kugel / Würfel / Mesh / Tilemap), `RigidBody`, `AudioSource`,
+  `CameraComponent`, `Grid`, `Skybox`, `SpriteRenderer`, `Animador2D`, `Tilemap`, `Terreno`,
+  Collider (Kugel / Würfel / Mesh / Tilemap / Gelände), `RigidBody`, `AudioSource`,
   `InterfaceComponent`, `UIComponent`, `EmisorParticulas`, `Sombras` und `Script`.
 - **Materialien pro Region (`Materiales`):** Jeder Teil des Meshes (die Seite
   eines Würfels, der Teil einer Figur) kann ein eigenes Material und eigene
@@ -597,6 +597,51 @@ Grenze der Engine:
 Der Schatten gehört zu dem Licht, das ihn hat: Gibt es zwei Lichter in der
 Szene, verschattet jedes nur, was es selbst beleuchtet.
 
+### Gelände (Höhen, Ebenen, Löcher und Pinsel)
+
+Die Komponente `Terreno` zeichnet einen großen Boden aus einer Höhenkarte, im
+Stil von Unity. Die großen Daten (16-Bit-Höhen, Bemalung mit vier Ebenen und
+Löcher) liegen in einer `.ftern`-Datei des Projekts; die Szene speichert den
+Pfad, die Maße und die Ebenen.
+
+- **Erstellen:** Fügen Sie einem 3D-Objekt **Gelände** hinzu. Wählen Sie unter
+  **Erzeugen** den Typ (Berge, Hügel, Insel, Wüste, Hochebene, Vulkan oder
+  Ebene), die Auflösung (2^n + 1 Eckpunkte pro Seite, von 33 bis 4097), die
+  Größe und den Seed und klicken Sie auf **Gelände erzeugen**; **Flach
+  erstellen** legt ein ebenes Gelände an. Die Datei landet unter
+  `Terrenos/<Objekt>.ftern` in den Assets des Projekts. Eine vorhandene
+  `.ftern`-Datei kann auch auf das Feld **.ftern-Datei** gezogen werden.
+- **Maße:** Breite, Höhe und Länge in lokalen Einheiten. Der `Transform`
+  platziert, dreht und skaliert das Gelände wie jedes andere Objekt.
+- **Ebenen:** vier Malebenen (standardmäßig Gras, Fels, Sand und Schnee). Jede
+  hat eine Farbe und optional eine Textur, die sich alle **Texturgröße**
+  Einheiten wiederholt; die Farbe tönt sie. An Hängen wird die Textur auch von
+  den Seiten projiziert, damit sie sich nicht streckt.
+- **Pinsel:** Bei aufgeklapptem Panel einen Pinsel wählen und mit der linken
+  Maustaste auf das Gelände malen. **Anheben** und **Absenken** heben oder
+  senken den Boden; **Höhe setzen** bringt ihn auf die gewählte **Höhe**
+  (Strg + Klick übernimmt die Höhe des Punkts); **Glätten** mittelt jeden
+  Punkt mit seinen Nachbarn; **Malen** erhöht das Gewicht der gewählten
+  **Ebene**; **Loch** schneidet das Gelände auf (es wird weder gezeichnet noch
+  kollidiert) und **Füllen** schließt Löcher. **Radius**, **Stärke** und
+  **Härte** (der Teil des Radius mit voller Wirkung) werden im Panel
+  eingestellt. Umschalt kehrt den Pinsel um, `[` und `]` verkleinern und
+  vergrößern den Radius, Esc lässt ihn los. Strg+Z macht einen ganzen Strich
+  rückgängig.
+- **Speichern:** Änderungen bleiben im Speicher bis **Daten speichern** oder
+  bis die Szene gespeichert wird, was auch die `.ftern`-Datei schreibt.
+- **Detailstufe:** Nahe der Kamera wird das Gelände mit vollem Detail
+  gezeichnet, in der Ferne mit weniger Dreiecken; der Übergang zwischen den
+  Stufen ist fließend, ohne Sprünge. **Detailabstand** legt fest, wie weit
+  das volle Detail reicht (0 = automatisch).
+- **Kollision:** **TerrenoCollider** und einen `RigidBody` hinzufügen (siehe
+  Abschnitt 7).
+
+Grenzen dieser Version:
+
+- Vier Ebenen pro Gelände.
+- Das Gelände empfängt Schatten, wirft aber noch keine eigenen.
+
 ## 5. Rückgängig / Wiederherstellen von Editor-Operationen
 
 Alle Operationen des Editors sind in Befehle gekapselt (Command-Muster), die
@@ -825,6 +870,11 @@ Gut zu wissen:
   Collider/Körper/Objekt mit der zusammengesetzten globalen Matrix des
   Besitzers, damit das Verschieben eines Colliders den Körper nicht
   desynchronisiert.
+- `TerrenoCollider` übernimmt die Form vom `Terreno` desselben Objekts, in
+  Blöcke aufgeteilt: Blöcke ohne Löcher nutzen ein Bullet-Heightfield, Blöcke
+  mit Löchern ein Mesh ohne die ausgeschnittenen Zellen. Er ist nur statisch
+  (der `RigidBody` wird mit Masse 0 simuliert), und Pinsel bauen nur die
+  berührten Blöcke neu auf.
 - Jeder Collider hat **In der Szene sichtbar**, wodurch sein Drahtgitter als
   Debughilfe sichtbar bleibt, auch wenn sein Objekt nicht ausgewählt ist. Die
   Option wird mit der Szene gespeichert und hängt nicht vom Versatz-Gizmo ab.
@@ -2158,12 +2208,13 @@ Die je Komponententyp verfügbaren Variablen:
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
 | `UIComponent` | `active`, `z` |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
-| `MallaCollider`, `TilemapCollider` | `visibleInScene` |
+| `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
 | `Animador2D` | `columns`, `rows`, `firstFrame`, `lastFrame`, `fps`, `loop`, `playing` |
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Hinweise:
 
