@@ -17,6 +17,7 @@
 ### Operating system
 - **Linux** (tested on Ubuntu 22.04/24.04, Debian 12)
 - **Windows** (via MSVC + vcpkg, see CI)
+  - Also with MinGW (MSYS2): the build copies the DLLs it needs next to `FunshiEngineGL.exe` (`FunshiEngineGL/cmake/CopiarDependenciasMinGW.cmake`), so it starts outside the MSYS2 terminal. If the build reports `no encontradas en ...`, install that package with `pacman`.
 - **macOS** (experimental, no dedicated CI)
 
 ### System dependencies (Linux)
