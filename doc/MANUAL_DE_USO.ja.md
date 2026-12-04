@@ -536,6 +536,10 @@ FunshiEngine-DATA/
   高さは **平地の高さ** で決まり、既定は高さの半分なので **下げる** で地面を掘り下げることもできます。
   ファイルはプロジェクトのアセット内の `Terrenos/<オブジェクト>.ftern` に保存されます。
   既存の `.ftern` を **.ftern ファイル** 欄にドロップすることもできます。
+- **頂点：** **データ** の **1 辺の頂点数** で、作成済みの地形の頂点数（33〜4097）を
+  生成し直さずに変更できます。値を選んで **適用** を押します。高さは再サンプリングされ、
+  ペイントと穴はそのまま残ります。頂点数を減らすと起伏の細部が失われます。Ctrl+Z で
+  元に戻せます。
 - **サイズ：** ローカル単位の幅、高さ、奥行き。`Transform` は他のオブジェクトと
   同じように地形を配置、回転、拡大縮小します。
 - **レイヤー：** ペイントレイヤーのリストで、最初は 4 つ（草、岩、砂、雪）です。
@@ -1941,7 +1945,7 @@ Mod は **完全に信頼された** 状態で読み込まれます。他の Mod
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
-| `Terreno` | `dataPath`, `size`, `detailDistance`, `layerCount`、`layers`（JSON のリスト：`[{"name", "color": [r, g, b], "texture", "textureSize"}]`）、最初の 4 レイヤー用の `layer0Color`…`layer3Color`、`layer0Texture`…`layer3Texture`、`layer0TextureSize`…`layer3TextureSize` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `resolution`（1 辺の頂点数、2^n + 1）、`layerCount`、`layers`（JSON のリスト：`[{"name", "color": [r, g, b], "texture", "textureSize"}]`）、最初の 4 レイヤー用の `layer0Color`…`layer3Color`、`layer0Texture`…`layer3Texture`、`layer0TextureSize`…`layer3TextureSize` |
 
 注意：
 

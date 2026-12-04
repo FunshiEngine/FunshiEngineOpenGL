@@ -580,6 +580,11 @@ FunshiEngine-DATA/
   можно было и опускать кистью **Опустить**, и поднимать).
   Файл сохраняется в `Terrenos/<объект>.ftern` внутри ассетов проекта. Можно
   также перетащить готовый `.ftern` в поле **Файл .ftern**.
+- **Вершины:** в разделе **Данные** параметр **Вершин на сторону** меняет
+  число вершин уже созданного ландшафта (от 33 до 4097) без повторной
+  генерации: выберите значение и нажмите **Применить**. Высоты
+  пересчитываются, раскраска и дыры сохраняются. С меньшим числом вершин
+  рельеф теряет детали; отмена — Ctrl+Z.
 - **Размеры:** ширина, высота и длина в локальных единицах. `Transform`
   размещает, поворачивает и масштабирует ландшафт, как любой объект.
 - **Слои:** список слоёв раскраски, который начинается с четырёх (трава,
@@ -2105,7 +2110,7 @@ MiPrimerMod.fmod
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
-| `Terreno` | `dataPath`, `size`, `detailDistance`, `layerCount`, `layers` (список в JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) и для первых четырёх слоёв `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `resolution` (вершин на сторону, 2^n + 1), `layerCount`, `layers` (список в JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) и для первых четырёх слоёв `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Примечания:
 

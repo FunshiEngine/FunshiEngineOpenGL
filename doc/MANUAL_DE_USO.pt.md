@@ -589,6 +589,11 @@ caminho, as medidas e as camadas.
   o chão com **Rebaixar** além de elevá-lo). O
   arquivo fica em `Terrenos/<objeto>.ftern` dentro dos assets do projeto.
   Também é possível soltar um `.ftern` existente no campo **Arquivo .ftern**.
+- **Vértices:** em **Dados**, **Vértices por lado** muda a quantidade de
+  vértices de um terreno já criado (de 33 a 4097) sem gerá-lo de novo:
+  escolha o valor e clique em **Aplicar**. As alturas são reamostradas; a
+  pintura e os buracos são mantidos. Com menos vértices o relevo perde
+  detalhe; desfaça com Ctrl+Z.
 - **Medidas:** largura, altura e comprimento em unidades locais. O
   `Transform` posiciona, gira e escala o terreno como qualquer objeto.
 - **Camadas:** uma lista de camadas de pintura que começa com quatro (grama,
@@ -2103,7 +2108,7 @@ As variáveis disponíveis por tipo de componente:
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
-| `Terreno` | `dataPath`, `size`, `detailDistance`, `layerCount`, `layers` (a lista em JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) e, para as quatro primeiras camadas, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `resolution` (vértices por lado, 2^n + 1), `layerCount`, `layers` (a lista em JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) e, para as quatro primeiras camadas, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Notas:
 
