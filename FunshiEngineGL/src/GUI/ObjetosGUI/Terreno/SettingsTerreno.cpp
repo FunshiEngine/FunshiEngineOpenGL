@@ -30,6 +30,7 @@
 #include "../../../Assets/Tipos/TiposArchivo.h"
 #include "../../../Comandos/GestorComandos.h"
 #include "../../../Comandos/Terreno/CapasTerrenoComando.h"
+#include "../../../Comandos/Terreno/ResolucionTerrenoComando.h"
 #include "../../../Configuracion/EditorConfig.h"
 #include "../../../Herramientas/TypeUtils.h"
 #include "../../../Localizacion/Localizacion.h"
@@ -128,6 +129,7 @@ void SettingsTerreno::dibujarDatos(Terreno& terreno) {
     if (terreno.tieneDatos()) {
         ImGui::Text(Localizacion::tr(Texto::TerrenoVertices), terreno.resolucion(),
                     terreno.resolucion());
+        dibujarVertices(terreno);
     } else {
         ImGui::TextWrapped("%s", Localizacion::tr(Texto::TerrenoSinDatos));
     }
@@ -151,6 +153,48 @@ void SettingsTerreno::dibujarDatos(Terreno& terreno) {
         if (ImGui::Button(Localizacion::etiqueta(Texto::TerrenoGuardar).c_str()))
             terreno.guardarDatos();
     }
+}
+
+void SettingsTerreno::dibujarVertices(Terreno& terreno) {
+    const int actual = terreno.resolucion();
+    if (actual != verticesVistos_) {
+        verticesVistos_ = actual;
+        verticesElegidos_ = actual;
+    }
+    char texto[16];
+    std::snprintf(texto, sizeof(texto), "%d", verticesElegidos_);
+    if (ImGui::BeginCombo(Localizacion::etiqueta(Texto::TerrenoCambiarVertices).c_str(), texto)) {
+        for (int i = 0; i < kCantidadResoluciones; ++i) {
+            std::snprintf(texto, sizeof(texto), "%d", kResoluciones[i]);
+            if (ImGui::Selectable(texto, kResoluciones[i] == verticesElegidos_))
+                verticesElegidos_ = kResoluciones[i];
+        }
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Localizacion::tr(Texto::TerrenoVerticesAyuda));
+    if (verticesElegidos_ == actual) return;
+    if (verticesElegidos_ < actual)
+        ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "%s",
+                           Localizacion::tr(Texto::TerrenoVerticesMenos));
+    if (verticesElegidos_ >= kResoluciones[kCantidadResoluciones - 1])
+        ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "%s",
+                           Localizacion::tr(Texto::TerrenoVerticesMemoria));
+    if (!ImGui::Button(Localizacion::etiqueta(Texto::TerrenoAplicarVertices).c_str())) return;
+
+    // Remuestrear es destructivo al bajar: el deshacer guarda los datos enteros.
+    auto antes = terreno.copiaDatos();
+    if (!terreno.cambiarResolucion(verticesElegidos_)) {
+        mensaje_ = terreno.getUltimoError();
+        mensajeError_ = true;
+        return;
+    }
+    mensaje_.clear();
+    datosReemplazados();
+    GestorComandos* comandos = editor_ ? editor_->getGestorComandos() : nullptr;
+    if (comandos && gameObject_)
+        comandos->ejecutar(std::make_unique<ResolucionTerrenoComando>(
+            editor_->getScene(), gameObject_->getId(), std::move(antes), terreno.copiaDatos(),
+            "Vertices del terreno: " + std::to_string(verticesElegidos_)));
 }
 
 void SettingsTerreno::dibujarGenerar(Terreno& terreno) {

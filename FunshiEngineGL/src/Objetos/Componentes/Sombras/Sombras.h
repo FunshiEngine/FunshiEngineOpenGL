@@ -23,11 +23,9 @@
 // Ajustes de la sombra que proyecta una luz.
 //
 // Es un componente aparte y no una propiedad de Light a proposito: el formato
-// binario de los componentes no tiene versionado, asi que anadir campos a un
-// componente que ya existe invalidaria las escenas guardadas (al leerlas, los
-// bytes de los campos nuevos se comerian los del siguiente componente). Un
-// componente nuevo es aditivo: las escenas viejas no lo tienen y siguen
-// leyendose igual.
+// binario de los componentes no tiene versionado general, asi que anadir
+// campos a Light invalidaria las escenas guardadas. Sombras lleva su propia
+// marca de version (ver serializeComponent).
 //
 // Se adjunta al mismo objeto que la luz: el motor busca el componente
 // Sombras del dueno de cada luz para leer sus ajustes.
@@ -40,9 +38,10 @@ private:
     // grande da bordes mas nitidos a cambio de mas memoria y mas tiempo de
     // dibujado en la pasada de sombras.
     int resolucion = 1024;
-    // Desplazamiento de la profundidad al comparar: sin el, la propia
-    // superficie que proyecta la sombra se auto-sombrea (acne).
-    float sesgo = 0.0015f;
+    // Cuanto se acerca a la luz el punto que se consulta, en unidades del
+    // mundo: sin el, la propia superficie se auto-sombrea (acne); demasiado
+    // despega la sombra del objeto. Es el mismo para los tres tipos de luz.
+    float sesgo = kSesgoPorDefecto;
     // Cuanto se oscurece la zona en sombra: 0 deja la sombra sin efecto y 1
     // la deja completa.
     float fuerza = 1.f;
@@ -58,6 +57,12 @@ protected:
     void deserializeComponent(std::ifstream* file) override;
 
 public:
+    // Sesgo por defecto en unidades del mundo. Tambien es el que reciben las
+    // escenas guardadas antes de que el sesgo se midiera en el mundo (su
+    // valor viejo no tiene un equivalente unico).
+    static constexpr float kSesgoPorDefecto = 0.03f;
+    static constexpr float kSesgoMaximo = 2.0f;
+
     Sombras();
 
     bool estaActivado() const { return activado; }

@@ -125,19 +125,82 @@ glm::mat4 matrizDireccionalEstable(const glm::vec3& centro,
     return matrizLuz(focoDireccional(centroAjustado, dir, radio, alcance));
 }
 
+glm::mat4 matrizDireccionalEnvolvente(const glm::vec3& centro,
+                                      const glm::vec3& direccion, float radio,
+                                      int resolucion, float profMin, float profMax) {
+    const glm::vec3 dir = direccionUnitaria(direccion);
+    if (radio < 0.001f) radio = 0.001f;
+    if (!(profMax > profMin)) {
+        profMin = -radio;
+        profMax = radio;
+    }
+    glm::vec3 centroAjustado = centro;
+    if (resolucion > 0) {
+        const glm::mat4 vistaOrigen = vistaLuz(glm::vec3(0.f), dir);
+        glm::vec3 centroLuz = glm::vec3(vistaOrigen * glm::vec4(centro, 1.f));
+        const float texel = (2.f * radio) / static_cast<float>(resolucion);
+        centroLuz.x = std::floor(centroLuz.x / texel) * texel;
+        centroLuz.y = std::floor(centroLuz.y / texel) * texel;
+        centroAjustado = glm::vec3(glm::inverse(vistaOrigen) * glm::vec4(centroLuz, 1.f));
+    }
+    // Un margen para que lo que esta justo en el borde no se recorte.
+    const float margen = 0.5f + 0.01f * (profMax - profMin);
+    FocoLuz foco;
+    foco.posicion = centroAjustado + dir * (profMin - margen);
+    foco.direccion = dir;
+    foco.radio = radio;
+    foco.cerca = 0.f;
+    foco.lejos = (profMax - profMin) + 2.f * margen;
+    return matrizLuz(foco);
+}
+
+bool cajaFueraDelVolumen(const glm::mat4& matriz, const glm::vec3& minimo,
+                         const glm::vec3& maximo) {
+    glm::vec4 esquinas[8];
+    for (int i = 0; i < 8; ++i)
+        esquinas[i] = matriz * glm::vec4((i & 1) ? maximo.x : minimo.x,
+                                         (i & 2) ? maximo.y : minimo.y,
+                                         (i & 4) ? maximo.z : minimo.z, 1.f);
+    for (int eje = 0; eje < 3; ++eje) {
+        bool todasMenos = true, todasMas = true;
+        for (const glm::vec4& c : esquinas) {
+            todasMenos = todasMenos && c[eje] < -c.w;
+            todasMas = todasMas && c[eje] > c.w;
+        }
+        if (todasMenos || todasMas) return true;
+    }
+    return false;
+}
+
+glm::vec3 centroSombraDireccional(const glm::vec3& posicionCamara,
+                                  const glm::vec3& frenteCamara, float alturaPlano,
+                                  float radio) {
+    const glm::vec3 frente = direccionUnitaria(frenteCamara);
+    if (frente.y < -0.02f) {
+        const float t = (posicionCamara.y - alturaPlano) / -frente.y;
+        if (t > 0.f && t <= 20.f * radio) return posicionCamara + frente * t;
+    }
+    return posicionCamara + frente * (radio * 0.5f);
+}
+
 float planoCercanoLuz(float alcance) {
     const float cerca = alcance * 0.002f;
     return cerca < 0.05f ? 0.05f : cerca;
 }
 
-glm::mat4 matrizLuzSpot(const glm::vec3& posicion, const glm::vec3& direccion,
-                        float anguloCorteGrados, float alcance) {
-    const glm::vec3 dir = direccionUnitaria(direccion);
+float campoSpotGrados(float anguloCorteGrados) {
     // El cono abarca 2 * angulo; se agregan unos grados para el filtrado del
     // borde y se acota a un campo que la perspectiva pueda representar.
     float campo = 2.f * anguloCorteGrados + 4.f;
     if (campo < 2.f) campo = 2.f;
     if (campo > 170.f) campo = 170.f;
+    return campo;
+}
+
+glm::mat4 matrizLuzSpot(const glm::vec3& posicion, const glm::vec3& direccion,
+                        float anguloCorteGrados, float alcance) {
+    const glm::vec3 dir = direccionUnitaria(direccion);
+    const float campo = campoSpotGrados(anguloCorteGrados);
     const float cerca = planoCercanoLuz(alcance);
     float lejos = alcance;
     if (lejos <= cerca) lejos = cerca + 0.001f;

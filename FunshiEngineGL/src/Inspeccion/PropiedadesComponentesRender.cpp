@@ -341,6 +341,11 @@ void CatalogoPropiedades::registrarRender() {
                 "detailDistance", "Distancia de detalle (0 = automatica)",
                 [](Terreno* t) { return t->getDistanciaDetalle(); },
                 [](Terreno* t, float v) { t->setDistanciaDetalle(v); }),
+            // Remuestrea alturas y huecos; un valor que no es 2^n + 1 no cambia nada.
+            propiedadEntera<Terreno>(
+                "resolution", "Vertices por lado (2^n + 1, de 33 a 4097)",
+                [](Terreno* t) { return t->tieneDatos() ? t->resolucion() : 0; },
+                [](Terreno* t, int v) { t->cambiarResolucion(v); }),
         };
         for (auto& p : propiedadesCapasTerreno()) props.push_back(std::move(p));
         for (int i = 0; i < Terreno::kCapasIniciales; ++i) {

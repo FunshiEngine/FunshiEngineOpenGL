@@ -122,6 +122,103 @@ void testDireccionalEstable() {
     CHECK(libres.size() > estables.size(), "sin ajuste la matriz cambia con cada posicion");
 }
 
+// Una escena guardada antes del formato con version (primer byte = el bool
+// activado) se sigue leyendo; solo el sesgo pasa al valor por defecto.
+void testFormatoViejo() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_sombras_tests_v1");
+    const auto ruta = carpeta.ruta() / "sombras_v1.bin";
+    {
+        std::ofstream salida(ruta, std::ios::binary);
+        const bool activado = false;
+        const int resolucion = 2048;
+        const float valores[4] = {0.002f, 0.6f, 35.f, 120.f};
+        salida.write(reinterpret_cast<const char*>(&activado), sizeof(bool));
+        salida.write(reinterpret_cast<const char*>(&resolucion), sizeof(int));
+        salida.write(reinterpret_cast<const char*>(valores), sizeof(valores));
+    }
+    Sombras leida;
+    {
+        std::ifstream entrada(ruta, std::ios::binary);
+        leida.loadComponent(&entrada);
+    }
+    CHECK(!leida.estaActivado() && leida.getResolucion() == 2048 &&
+              cercaDe(leida.getFuerza(), 0.6f) && cercaDe(leida.getRadio(), 35.f) &&
+              cercaDe(leida.getDistancia(), 120.f),
+          "el formato viejo conserva todo salvo el sesgo");
+    CHECK(cercaDe(leida.getSesgo(), Sombras::kSesgoPorDefecto),
+          "el sesgo viejo pasa al valor por defecto");
+}
+
+// Spot y puntual le pasan al shader la tangente del medio campo: con ella el
+// normal offset sigue al tamano real del texel a cada distancia.
+void testTangenteDelCampo() {
+    CandidatoProyector c[3];
+    c[0].tipo = TipoLuzProyector::Spot;
+    c[0].anguloSpotGrados = 30.f;
+    c[1].tipo = TipoLuzProyector::Puntual;
+    c[2].tipo = TipoLuzProyector::Direccional;
+    ProyectorSombra p[3];
+    seleccionarProyectores(c, 3, 3, glm::vec3(0.f), p);
+    CHECK(cercaDe(p[0].tanCampo, std::tan(glm::radians(campoSpotGrados(30.f) * 0.5f))),
+          "el spot usa la tangente de su campo");
+    CHECK(cercaDe(p[1].tanCampo, 1.f), "la puntual usa caras de 90 grados");
+    CHECK(p[2].tanCampo == 0.f, "la direccional usa el texel fijo");
+}
+
+// Camara alta mirando al suelo: el centro cae en el suelo que mira y la
+// matriz que encierra la escena deja el suelo y lo que proyecta dentro del
+// mapa (antes quedaban fuera con la camara a mas de 'distancia' del suelo).
+void testDireccionalConCamaraAlta() {
+    const glm::vec3 camara(0.f, 90.f, -20.f);
+    const glm::vec3 frente = glm::normalize(glm::vec3(0.f, -90.f, 20.f));
+    const glm::vec3 centro = centroSombraDireccional(camara, frente, 0.f, 20.f);
+    CHECK(cercaDe(centro, glm::vec3(0.f, 0.f, 0.f), 0.01f),
+          "el centro es el punto del suelo que mira la camara");
+    const glm::vec3 lejos = centroSombraDireccional(camara, glm::vec3(0.f, 0.f, 1.f), 0.f, 20.f);
+    CHECK(cercaDe(lejos, camara + glm::vec3(0.f, 0.f, 10.f)),
+          "mirando al horizonte el centro queda a medio radio delante");
+
+    const glm::vec3 dir = glm::normalize(glm::vec3(1.f, -1.f, 0.f));
+    const glm::mat4 m = matrizDireccionalEnvolvente(centro, dir, 20.f, 1024, -60.f, 5.f);
+    auto dentro = [&](const glm::vec3& p) {
+        const glm::vec4 c = m * glm::vec4(p, 1.f);
+        return std::fabs(c.x) <= c.w && std::fabs(c.y) <= c.w && std::fabs(c.z) <= c.w;
+    };
+    CHECK(dentro(glm::vec3(0.f)) && dentro(glm::vec3(3.f, 0.f, -2.f)),
+          "el suelo que mira la camara entra en el mapa");
+    CHECK(dentro(glm::vec3(-20.f, 22.f, 0.f)),
+          "lo que esta lejos hacia la luz tambien entra (proyecta)");
+    const glm::mat4 corrido =
+        matrizDireccionalEnvolvente(centro + glm::vec3(0.f, 0.f, 0.01f), dir, 20.f, 1024, -60.f, 5.f);
+    CHECK(glm::length(m[3] - corrido[3]) < 1e-4f,
+          "mover el centro menos de un texel no mueve el mapa");
+}
+
+// Descarte de la pasada: una caja fuera del volumen de la luz no se dibuja;
+// una que lo toca, aunque sea en parte, si.
+void testDescartePorVolumen() {
+    const glm::mat4 spot = matrizLuzSpot(glm::vec3(0.f, 10.f, 0.f), glm::vec3(0.f, -1.f, 0.f),
+                                         30.f, 20.f);
+    CHECK(!cajaFueraDelVolumen(spot, glm::vec3(-1.f, 0.f, -1.f), glm::vec3(1.f, 2.f, 1.f)),
+          "la caja bajo el foco se dibuja");
+    CHECK(!cajaFueraDelVolumen(spot, glm::vec3(-1.f, 0.f, -1.f), glm::vec3(40.f, 1.f, 1.f)),
+          "la caja que entra en parte se dibuja");
+    CHECK(cajaFueraDelVolumen(spot, glm::vec3(30.f, 0.f, 30.f), glm::vec3(32.f, 2.f, 32.f)),
+          "la caja fuera del cono se saltea");
+    CHECK(cajaFueraDelVolumen(spot, glm::vec3(-1.f, 12.f, -1.f), glm::vec3(1.f, 14.f, 1.f)),
+          "la caja detras del foco se saltea");
+    CHECK(cajaFueraDelVolumen(spot, glm::vec3(-1.f, -15.f, -1.f), glm::vec3(1.f, -12.f, 1.f)),
+          "la caja pasado el alcance se saltea");
+    glm::mat4 caras[kCarasCuboLuz];
+    matricesCaraCubo(glm::vec3(0.f), 10.f, caras);
+    int carasConCaja = 0;
+    for (const glm::mat4& m : caras)
+        if (!cajaFueraDelVolumen(m, glm::vec3(3.f, -0.5f, -0.5f), glm::vec3(4.f, 0.5f, 0.5f)))
+            ++carasConCaja;
+    CHECK(carasConCaja >= 1 && carasConCaja < kCarasCuboLuz,
+          "una caja al costado de la puntual no se dibuja en todas las caras");
+}
+
 int main() {
     testVistaMiraEnLaDireccion();
     testVistaVerticalNoEsNaN();
@@ -144,6 +241,10 @@ int main() {
     testCarasDelCuboMiranSuDireccion();
     testSpotEnPerspectiva();
     testDireccionalEstable();
+    testFormatoViejo();
+    testTangenteDelCampo();
+    testDireccionalConCamaraAlta();
+    testDescartePorVolumen();
 
     std::cout << "SombrasTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

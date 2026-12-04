@@ -542,28 +542,39 @@ o mapa para escurecer o que fica encoberto.
 - **Resolução**: lado do mapa de sombras em pixels (de 256 a 4096). Um mapa
   maior dá bordas mais nítidas em troca de mais memória e mais tempo de
   desenho.
-- **Viés**: deslocamento da profundidade na comparação. Sem ele, a própria
-  superfície que projeta a sombra faz sombra em si mesma (a "acne" das
-  sombras). Se a sombra sair pontilhada, aumente um pouco; se as sombras se
-  descolarem dos objetos, diminua.
+- **Viés**: quanto o ponto que recebe a sombra se aproxima da luz, em unidades
+  do mundo, antes da comparação. Sem ele, a própria superfície que projeta a
+  sombra faz sombra em si mesma (a "acne" das sombras). O valor padrão (0,03)
+  serve para quase qualquer cena: se a sombra sair pontilhada, aumente um
+  pouco; se as sombras se descolarem dos objetos, diminua. As cenas salvas com
+  versões anteriores usam o valor padrão.
 - **Intensidade**: quanto a área em sombra escurece. 0 deixa a sombra sem
   efeito e 1 a deixa completa.
 - **Raio** (só luz direcional): metade do lado da área com sombra. A sombra
-  cobre uma caixa de lado `2 * raio` centrada diante da câmera: um raio grande
-  cobre mais cena, com menos resolução efetiva. O enquadramento se ajusta à
-  grade de texels do mapa, então a sombra não "treme" ao mover a câmera.
-- **Distância**: alcance da sombra, em unidades a partir da luz.
+  cobre uma caixa de lado `2 * raio` centrada no ponto que a câmera olha, sobre
+  o chão mesmo com a câmera alta: um raio grande cobre mais cena, com menos
+  resolução efetiva. O enquadramento se ajusta à grade de texels do mapa, então
+  a sombra não "treme" ao mover a câmera.
+- **Distância** (spot e pontual): alcance da sombra, em unidades a partir da
+  luz.
 
 Cada tipo de luz usa a sua projeção:
 
-- **Direcional**: ortográfica, diante da câmera.
+- **Direcional**: ortográfica, centrada no que a câmera olha; a sua
+  profundidade abrange a cena inteira, então o que está longe em direção à luz
+  também projeta.
 - **Spot**: perspectiva que cobre o cone da luz (o seu ângulo de corte).
 - **Pontual**: um cubemap de 6 faces que guarda a distância até a luz, com
   filtragem suave na borda.
 
-O viés cresce só nas superfícies inclinadas em relação à luz e o ponto
-consultado é deslocado um pouco ao longo da normal: assim a acne é evitada sem
-descolar a sombra dos objetos.
+Projetam sombra os objetos com `Model` (a mesma malha que se vê) e os
+terrenos. O que fica fora do volume de uma luz não é desenhado no seu mapa. Na
+borda da área da direcional e perto do alcance de spot e pontual a sombra se
+esvai em vez de cortar de repente.
+
+O viés cresce nas superfícies inclinadas em relação à luz e o ponto consultado
+é deslocado cerca de um texel do mapa ao longo da normal: assim a acne é
+evitada sem descolar a sombra dos objetos, a qualquer distância da luz.
 
 Limite do motor:
 
@@ -589,6 +600,11 @@ caminho, as medidas e as camadas.
   o chão com **Rebaixar** além de elevá-lo). O
   arquivo fica em `Terrenos/<objeto>.ftern` dentro dos assets do projeto.
   Também é possível soltar um `.ftern` existente no campo **Arquivo .ftern**.
+- **Vértices:** em **Dados**, **Vértices por lado** muda a quantidade de
+  vértices de um terreno já criado (de 33 a 4097) sem gerá-lo de novo:
+  escolha o valor e clique em **Aplicar**. As alturas são reamostradas; a
+  pintura e os buracos são mantidos. Com menos vértices o relevo perde
+  detalhe; desfaça com Ctrl+Z.
 - **Medidas:** largura, altura e comprimento em unidades locais. O
   `Transform` posiciona, gira e escala o terreno como qualquer objeto.
 - **Camadas:** uma lista de camadas de pintura que começa com quatro (grama,
@@ -616,10 +632,8 @@ caminho, as medidas e as camadas.
   saltos. **Distância de detalhe** define até onde chega o detalhe completo
   (0 = automática).
 - **Colisão:** adicione **TerrenoCollider** e um `RigidBody` (veja a seção 7).
-
-Limites desta versão:
-
-- O terreno recebe sombras, mas ainda não projeta as suas.
+- **Sombras:** o terreno recebe e projeta sombras das luzes com o
+  componente `Sombras`; a luz passa pelos seus buracos.
 
 ## 5. Desfazer / refazer operações do editor
 
@@ -2103,7 +2117,7 @@ As variáveis disponíveis por tipo de componente:
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
-| `Terreno` | `dataPath`, `size`, `detailDistance`, `layerCount`, `layers` (a lista em JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) e, para as quatro primeiras camadas, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `resolution` (vértices por lado, 2^n + 1), `layerCount`, `layers` (a lista em JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) e, para as quatro primeiras camadas, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Notas:
 

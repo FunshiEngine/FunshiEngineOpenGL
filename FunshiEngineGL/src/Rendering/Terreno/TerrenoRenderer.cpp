@@ -267,4 +267,70 @@ bool TerrenoRenderer::dibujar(const Terreno& terreno, const float modelo[16],
     return true;
 }
 
+bool TerrenoRenderer::dibujarProfundidad(const Terreno& terreno, const float modelo[16],
+                                         const glm::mat4& matrizLuz,
+                                         const glm::vec3& camaraMundo, bool esCubo,
+                                         const glm::vec3& posicionLuz, float alcance) {
+    if (!terreno.tieneDatos() || !inicializar()) return false;
+    if (!shaderProfundidad_) {
+        if (falloProfundidad_) return false;
+        try {
+            shaderProfundidad_ = gestorShaders_->obtener("terreno_profundidad");
+        } catch (const std::exception& e) {
+            registrarExcepcionDiagnostica("Rendering/TerrenoRenderer", e,
+                                          NivelDiagnostico::Error);
+            std::cerr << "[TerrenoRenderer] Sin sombra del terreno: " << e.what() << '\n';
+            falloProfundidad_ = true;
+            return false;
+        }
+    }
+    GpuTerreno* gpu = sincronizar(terreno);
+    if (!gpu) return false;
+    const auto& datos = *terreno.datos();
+
+    const glm::mat4 model = glm::make_mat4(modelo);
+    const glm::vec3 camaraLocal = glm::vec3(glm::inverse(model) * glm::vec4(camaraMundo, 1.0f));
+    Cdlod::ParametrosSeleccion parametros;
+    parametros.camara = camaraLocal;
+    parametros.usarFrustum = true;
+    parametros.rangoBase = terreno.getDistanciaDetalle();
+    Cdlod::QuadtreeTerreno::extraerPlanos(matrizLuz * model, parametros.planos);
+    seleccionSombra_.clear();
+    gpu->quadtree.seleccionar(parametros, seleccionSombra_);
+    if (seleccionSombra_.empty()) return true;
+
+    ShaderProgram& s = *shaderProfundidad_;
+    s.use();
+    s.setMat4("uModel", model);
+    s.setMat4("uView", glm::mat4(1.0f));
+    s.setMat4("uProjection", matrizLuz);
+    s.setVec3("uCamaraLocal", camaraLocal);
+    s.setFloat("uResolucion", static_cast<float>(datos.resolucion));
+    s.setVec3("uTamano", glm::vec3(datos.tamanoMundo[0], datos.tamanoMundo[1],
+                                   datos.tamanoMundo[2]));
+    s.setInt("uAlturas", kUnidadAlturas);
+    s.setInt("uHuecos", kUnidadHuecos);
+    s.setInt("uUsarHuecos", gpu->hayHuecos ? 1 : 0);
+    s.setInt("uEsCubo", esCubo ? 1 : 0);
+    s.setVec3("uPosLuz", posicionLuz);
+    s.setFloat("uAlcance", alcance > 0.0f ? alcance : 1.0f);
+    backend_->bindTexture2D(gpu->alturas, kUnidadAlturas);
+    backend_->bindTexture2D(gpu->huecos, kUnidadHuecos);
+    backend_->setBlendEnabled(false);
+
+    for (const Cdlod::NodoSeleccionado& nodo : seleccionSombra_) {
+        float inicioMorph = 0.0f, finMorph = 0.0f;
+        gpu->quadtree.morph(nodo.nivel, parametros.rangoBase, inicioMorph, finMorph);
+        s.setVec3("uNodo", glm::vec3(static_cast<float>(nodo.x0), static_cast<float>(nodo.z0),
+                                     static_cast<float>(nodo.tamano)));
+        const float morph[4] = {inicioMorph, finMorph, 0.0f, 0.0f};
+        s.setVec4("uMorph", morph);
+        unsigned int primero = 0, cantidad = 0;
+        Cdlod::rangoCuadrante(nodo.cuadrante, primero, cantidad);
+        backend_->drawMesh(grilla_, primero, cantidad);
+    }
+    ShaderProgram::unbind(*backend_);
+    return true;
+}
+
 }  // namespace Rendering

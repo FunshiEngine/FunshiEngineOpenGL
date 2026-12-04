@@ -38,6 +38,8 @@ public:
 
 private:
     void dibujarDatos(Terreno& terreno);
+    // Cantidad de vertices por lado de un terreno ya creado (con deshacer).
+    void dibujarVertices(Terreno& terreno);
     void dibujarGenerar(Terreno& terreno);
     void dibujarMedidas(Terreno& terreno);
     void dibujarCapas(Terreno& terreno);
@@ -53,6 +55,11 @@ private:
     EditorController* editor_ = nullptr;
     int preset_ = 0;
     int indiceResolucion_ = 3;  // 257
+    // Vertices elegidos en "Datos" y los del terreno la ultima vez que se
+    // vio: si el terreno cambia (aplicar, deshacer, otro .ftern) el combo
+    // vuelve al valor real.
+    int verticesElegidos_ = 0;
+    int verticesVistos_ = 0;
     float tamano_[3] = {256.0f, 60.0f, 256.0f};
     // Altura de "Crear plano" en porcentaje del alto: a mitad de altura queda
     // lugar para hundir el suelo con Bajar ademas de levantarlo con Subir.

@@ -110,6 +110,15 @@ public:
     // indicada, pintado con la primera capa.
     bool crearPlano(int resolucion, float ancho, float alto, float largo,
                     float alturaNormalizada, const std::string& rutaDestino);
+    // Cambia la cantidad de vertices por lado (2^n + 1) remuestreando las
+    // alturas y los huecos; la pintura no cambia (tiene su propia
+    // resolucion). false sin datos o con una resolucion invalida (motivo en
+    // getUltimoError()).
+    bool cambiarResolucion(int resolucion);
+    // Copia de los datos para deshacer un cambio que reemplaza el mapa entero.
+    std::shared_ptr<const funshi::assets::DatosTerrenoAsset> copiaDatos() const;
+    // Vuelve a una copia de copiaDatos(), sin cambiar la ruta del .ftern.
+    void restaurarDatos(const funshi::assets::DatosTerrenoAsset& datos);
     bool tieneDatos() const;
     const funshi::assets::DatosTerrenoAsset* datos() const { return datos_.get(); }
     // Acceso para los pinceles: despues de tocar los datos hay que avisar con

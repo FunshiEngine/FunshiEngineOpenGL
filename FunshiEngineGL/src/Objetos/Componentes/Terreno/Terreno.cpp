@@ -178,6 +178,37 @@ bool Terreno::crearPlano(int resolucion, float ancho, float alto, float largo,
     return true;
 }
 
+bool Terreno::cambiarResolucion(int resolucion) {
+    if (!tieneDatos()) {
+        ultimoError_ = "El terreno no tiene datos";
+        return false;
+    }
+    if (resolucion == datos_->resolucion) return true;
+    auto nuevos = std::make_unique<fa::DatosTerrenoAsset>();
+    std::string error;
+    if (!fa::redimensionarTerreno(*datos_, resolucion, *nuevos, error)) {
+        ultimoError_ = error;
+        return false;
+    }
+    datos_ = std::move(nuevos);
+    ultimoError_.clear();
+    marcarModificado(true, true, true);
+    return true;
+}
+
+std::shared_ptr<const fa::DatosTerrenoAsset> Terreno::copiaDatos() const {
+    if (!datos_) return nullptr;
+    return std::make_shared<const fa::DatosTerrenoAsset>(*datos_);
+}
+
+void Terreno::restaurarDatos(const fa::DatosTerrenoAsset& datos) {
+    datos_ = std::make_unique<fa::DatosTerrenoAsset>(datos);
+    ultimoError_.clear();
+    // Las capas pudieron cambiar despues de la copia.
+    ajustarCanales();
+    marcarModificado(true, true, true);
+}
+
 bool Terreno::tieneDatos() const {
     return datos_ && datos_->resolucion >= 2 && !datos_->heightmap.empty();
 }
