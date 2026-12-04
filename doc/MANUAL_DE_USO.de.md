@@ -2221,14 +2221,14 @@ interpretiert:
 | `Vec2`, `Vec3`, `Vec4` | Die Zahlen, durch Leerzeichen oder Kommas getrennt | `1 2 3` |
 | `Enumeracion` | Einer der zulässigen Werte | `Puntual` |
 
-Die je Komponententyp verfügbaren Variablen:
+Die je Komponententyp verfügbaren Variablen (in Klammern die zulässigen Werte oder der Bereich; ein Wert außerhalb des Bereichs wird mit Begründung abgelehnt, und die Szene bleibt unverändert):
 
 | Komponente | Variablen |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
 | `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
-| `CameraComponent` | `fov`, `projection` (`Perspectiva`, `Ortografica`), `orthoSize`, `nearPlane`, `farPlane`, `speed` |
+| `CameraComponent` | `fov` (1 bis 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (Live-Vorschau) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |
 | `Materiales` | `selectedRegion` |
 | `Color` | `color` |
