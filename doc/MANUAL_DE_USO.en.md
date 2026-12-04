@@ -542,28 +542,38 @@ looks up the map to darken whatever is hidden.
   still lights the same way, just without a shadow.
 - **Resolution**: side of the shadow map in pixels (256 to 4096). A larger map
   gives sharper edges at the cost of more memory and more drawing time.
-- **Bias**: depth offset used in the comparison. Without it, the very surface
-  that casts the shadow shadows itself (shadow "acne"). If the shadow looks
-  speckled, raise it a bit; if shadows detach from the objects, lower it.
+- **Bias**: how far, in world units, the point that receives the shadow is
+  moved toward the light before comparing. Without it, the very surface that
+  casts the shadow shadows itself (shadow "acne"). The default value (0.03)
+  works for almost any scene: if the shadow looks speckled, raise it a bit; if
+  shadows detach from the objects, lower it. Scenes saved with earlier
+  versions take the default value.
 - **Strength**: how much the shadowed area darkens. 0 leaves the shadow without
   effect and 1 makes it full.
 - **Radius** (directional light only): half-side of the shadowed area. The
-  shadow covers a box of side `2 * radius` centered in front of the camera: a
-  large radius covers more of the scene, with less effective resolution. The
-  framing snaps to the map's texel grid, so the shadow does not "shimmer" when
-  the camera moves.
-- **Distance**: reach of the shadow, in units from the light.
+  shadow covers a box of side `2 * radius` centered on the point the camera
+  looks at, on the ground even when the camera is high: a large radius covers
+  more of the scene, with less effective resolution. The framing snaps to the
+  map's texel grid, so the shadow does not "shimmer" when the camera moves.
+- **Distance** (spot and point): reach of the shadow, in units from the light.
 
 Each light type uses its projection:
 
-- **Directional**: orthographic, in front of the camera.
+- **Directional**: orthographic, centered on what the camera looks at; its
+  depth covers the whole scene, so things far toward the light also cast.
 - **Spot**: perspective covering the light's cone (its cutoff angle).
 - **Point**: a 6-face cubemap that stores the distance to the light, with
   soft filtering at the edge.
 
-The bias grows only on surfaces that are tilted relative to the light, and the
-sampled point is shifted slightly along the normal: this avoids acne without
-detaching the shadow from the objects.
+Objects with `Model` (the same mesh that is drawn) and terrains cast shadows.
+Whatever is outside a light's volume is not drawn into its map. At the edge of
+the directional area and near the reach of spot and point lights the shadow
+fades out instead of cutting off abruptly.
+
+The bias grows on surfaces that are tilted relative to the light, and the
+sampled point is shifted about one map texel along the normal: this avoids
+acne without detaching the shadow from the objects, at any distance from the
+light.
 
 Engine limit:
 
@@ -620,10 +630,8 @@ layers.
   without pops. **Detail distance** sets how far full detail reaches
   (0 = automatic).
 - **Collision:** add **TerrenoCollider** and a `RigidBody` (see section 7).
-
-Limits of this version:
-
-- The terrain receives shadows but does not cast its own yet.
+- **Shadows:** the terrain receives and casts shadows from lights with the
+  `Sombras` component; light goes through its holes.
 
 ## 5. Undo / redo of editor operations
 

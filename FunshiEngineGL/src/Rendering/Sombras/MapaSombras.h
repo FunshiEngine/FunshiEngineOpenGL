@@ -57,7 +57,8 @@ struct CandidatoProyector {
     float radio = 20.f;
     // Alcance de la sombra (plano lejano).
     float distancia = 60.f;
-    float sesgo = 0.0015f;
+    // Sesgo en unidades del mundo (ver Sombras).
+    float sesgo = 0.03f;
     float fuerza = 1.f;
     // Angulo de corte del cono (solo spot), en grados desde el eje.
     float anguloSpotGrados = 45.f;
@@ -74,7 +75,7 @@ struct ProyectorSombra {
     bool esCubemap = false;
     int indiceLuz = 0;
     int resolucion = 1024;
-    float sesgo = 0.0015f;
+    float sesgo = 0.03f;
     float fuerza = 1.f;
     // Posicion de la luz y alcance: el mapa de una puntual guarda la distancia
     // a la luz dividida por el alcance.
@@ -84,6 +85,10 @@ struct ProyectorSombra {
     // desplaza el punto consultado a lo largo de la normal en esa medida
     // (normal offset) para evitar el acne sin despegar la sombra del objeto.
     float tamanoTexelMundo = 0.04f;
+    // Tangente de la mitad del campo de la proyeccion en perspectiva (spot y
+    // puntual): con ella el shader calcula el texel a la distancia de cada
+    // fragmento. 0 en la direccional, que usa tamanoTexelMundo.
+    float tanCampo = 0.f;
     // Textura de profundidad del mapa (la consulta el shader de mallas).
     Backend::Handle textura = Backend::kInvalidHandle;
 };
@@ -96,11 +101,15 @@ struct ResultadoSeleccion {
 
 // Elige los proyectores de sombra entre los candidatos (en orden, hasta el
 // limite) y calcula sus matrices. 'centroEscena' es el punto alrededor del que
-// se encuadra la luz direccional (lo que la camara mira).
+// se encuadra la luz direccional (lo que la camara mira). Con la caja de la
+// escena (limiteMin/limiteMax, en el mundo), la profundidad de la direccional
+// la abarca entera; sin ella va de -distancia a +distancia desde el centro.
 ResultadoSeleccion seleccionarProyectores(const CandidatoProyector* candidatos,
                                            int cantidad, int limite,
                                            const glm::vec3& centroEscena,
-                                           ProyectorSombra* salida);
+                                           ProyectorSombra* salida,
+                                           const glm::vec3* limiteMin = nullptr,
+                                           const glm::vec3* limiteMax = nullptr);
 
 // Duenio de los objetivos de profundidad (los mapas de sombra). Los crea
 // cuando hace falta (una luz nueva, una resolucion o un tipo cambiado) y suelta

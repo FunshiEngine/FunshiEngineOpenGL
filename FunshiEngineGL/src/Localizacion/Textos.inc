@@ -294,9 +294,12 @@ TEXTO(MideXYLaX, "%s mide %dx%d y la +X mide %dx%d: el cubemap se descarta.")
 TEXTO(ProyectaSombra, "Proyecta sombra")
 TEXTO(Resolucion, "Resolución")
 TEXTO(Sesgo, "Sesgo")
-TEXTO(SubeSiAparecenRayasAcne, "Subilo si aparecen rayas (acné); bajalo si la sombra se despega.")
+TEXTO(SubeSiAparecenRayasAcne,
+      "Unidades del mundo que el punto se acerca a la luz antes de comparar. Subilo si aparecen "
+      "rayas (acné); bajalo si la sombra se despega.")
 TEXTO(Fuerza, "Fuerza")
-TEXTO(SoloLuzDireccionalSemiladoDel, "Solo luz direccional: semilado del área con sombra.")
+TEXTO(SoloLuzDireccionalSemiladoDel,
+      "Semilado del área con sombra, centrada en lo que mira la cámara.")
 TEXTO(Distancia, "Distancia")
 TEXTO(Tinte, "Tinte")
 TEXTO(RegionUV, "Región UV")
@@ -871,9 +874,11 @@ TEXTO(ProyectaSombra, "Casts shadow")
 TEXTO(Resolucion, "Resolution")
 TEXTO(Sesgo, "Bias")
 TEXTO(SubeSiAparecenRayasAcne,
-      "Raise it if stripes (acne) appear; lower it if the shadow detaches.")
+      "World units the point moves toward the light before comparing. Raise it if stripes "
+      "(acne) appear; lower it if the shadow detaches.")
 TEXTO(Fuerza, "Strength")
-TEXTO(SoloLuzDireccionalSemiladoDel, "Directional light only: half-size of the shadowed area.")
+TEXTO(SoloLuzDireccionalSemiladoDel,
+      "Half-size of the shadowed area, centered on what the camera looks at.")
 TEXTO(Distancia, "Distance")
 TEXTO(Tinte, "Tint")
 TEXTO(RegionUV, "UV region")
@@ -1445,9 +1450,11 @@ TEXTO(ProyectaSombra, "Projeta sombra")
 TEXTO(Resolucion, "Resolução")
 TEXTO(Sesgo, "Viés")
 TEXTO(SubeSiAparecenRayasAcne,
-      "Aumente se aparecerem listras (acne); diminua se a sombra se descolar.")
+      "Unidades do mundo que o ponto se aproxima da luz antes de comparar. Aumente se "
+      "aparecerem listras (acne); diminua se a sombra se descolar.")
 TEXTO(Fuerza, "Intensidade")
-TEXTO(SoloLuzDireccionalSemiladoDel, "Só luz direcional: metade do lado da área com sombra.")
+TEXTO(SoloLuzDireccionalSemiladoDel,
+      "Metade do lado da área com sombra, centrada no que a câmera olha.")
 TEXTO(Distancia, "Distância")
 TEXTO(Tinte, "Tonalidade")
 TEXTO(RegionUV, "Região UV")
@@ -2021,10 +2028,11 @@ TEXTO(ProyectaSombra, "Отбрасывает тень")
 TEXTO(Resolucion, "Разрешение")
 TEXTO(Sesgo, "Смещение")
 TEXTO(SubeSiAparecenRayasAcne,
-      "Увеличьте, если появляются полосы (акне); уменьшите, если тень отрывается.")
+      "Сдвиг точки к свету в единицах мира перед сравнением. Увеличьте, если появляются "
+      "полосы (акне); уменьшите, если тень отрывается.")
 TEXTO(Fuerza, "Интенсивность")
 TEXTO(SoloLuzDireccionalSemiladoDel,
-      "Только для направленного света: половина стороны области с тенью.")
+      "Половина стороны области с тенью вокруг точки, куда смотрит камера.")
 TEXTO(Distancia, "Расстояние")
 TEXTO(Tinte, "Оттенок")
 TEXTO(RegionUV, "UV-область")
@@ -2602,10 +2610,11 @@ TEXTO(ProyectaSombra, "Wirft Schatten")
 TEXTO(Resolucion, "Auflösung")
 TEXTO(Sesgo, "Bias")
 TEXTO(SubeSiAparecenRayasAcne,
-      "Erhöhen, wenn Streifen (Akne) auftreten; verringern, wenn sich der Schatten ablöst.")
+      "Welteinheiten, um die der Punkt vor dem Vergleich zum Licht rückt. Erhöhen, wenn "
+      "Streifen (Akne) auftreten; verringern, wenn sich der Schatten ablöst.")
 TEXTO(Fuerza, "Stärke")
 TEXTO(SoloLuzDireccionalSemiladoDel,
-      "Nur gerichtetes Licht: halbe Seitenlänge des Schattenbereichs.")
+      "Halbe Seitenlänge des Schattenbereichs, zentriert auf den Blickpunkt der Kamera.")
 TEXTO(Distancia, "Entfernung")
 TEXTO(Tinte, "Tönung")
 TEXTO(RegionUV, "UV-Bereich")
@@ -3166,9 +3175,11 @@ TEXTO(MideXYLaX, "%s は %dx%d、+X は %dx%d です：キューブマップは�
 TEXTO(ProyectaSombra, "影を落とす")
 TEXTO(Resolucion, "解像度")
 TEXTO(Sesgo, "バイアス")
-TEXTO(SubeSiAparecenRayasAcne, "縞模様（アクネ）が出たら上げ、影が浮いたら下げてください。")
+TEXTO(SubeSiAparecenRayasAcne,
+      "比較の前に点をライト側へ寄せる距離（ワールド単位）。縞模様（アクネ）が出たら上げ、"
+      "影が浮いたら下げてください。")
 TEXTO(Fuerza, "強さ")
-TEXTO(SoloLuzDireccionalSemiladoDel, "ディレクショナルライトのみ：影の範囲の半分の幅。")
+TEXTO(SoloLuzDireccionalSemiladoDel, "影の範囲の半分の幅。カメラが見ている所が中心です。")
 TEXTO(Distancia, "距離")
 TEXTO(Tinte, "色合い")
 TEXTO(RegionUV, "UV 領域")

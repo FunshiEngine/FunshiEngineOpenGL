@@ -38,6 +38,9 @@ void GestorShaders::registrarIncorporados() {
     registrarShader("malla", kDefaultVertexShader, kDefaultFragmentShader);
     // Terreno (CDLOD): se ilumina igual que las mallas.
     registrarShader("terreno", kTerrenoVertexShader, kTerrenoFragmentShader);
+    // Profundidad del terreno para los mapas de sombra.
+    registrarShader("terreno_profundidad", kTerrenoVertexShader,
+                    kTerrenoProfundidadFragmentShader);
     registrarShader("linea", kLineVertexShader, kLineFragmentShader);
     registrarShader("sprite", kSpriteVertexShader, kSpriteFragmentShader);
     registrarShader("particulas", kParticulasVertexShader, kParticulasFragmentShader);
