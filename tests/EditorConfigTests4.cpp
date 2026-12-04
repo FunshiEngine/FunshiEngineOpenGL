@@ -121,6 +121,8 @@ int main() {
 
     seccion25();
 
+    seccion26(base);
+
     fs::remove_all(base);
     std::cout << "Pruebas: " << total << ", fallos: " << fallos << std::endl;
     if (fallos == 0) std::cout << "EDITORCONFIG TESTS OK" << std::endl;

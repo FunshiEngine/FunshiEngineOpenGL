@@ -85,6 +85,7 @@ list(REMOVE_ITEM SOURCES
     ${SRC_DIR}/Configuracion/Proyecto/ArchivoProyecto.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ImportarProyecto.cpp
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
+    ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
     ${SRC_DIR}/Diagnosticos/RegistroDiagnosticos.cpp
     ${SRC_DIR}/ExcepcionesCPP/RuntimeException.cpp)
 # El backend CEF exige C++20 (headers de CEF) y el motor compila en C++17, asi
@@ -106,7 +107,8 @@ add_library(funshi_project_core STATIC
     ${SRC_DIR}/Configuracion/ProjectManager.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ArchivoProyecto.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ImportarProyecto.cpp
-    ${SRC_DIR}/Configuracion/ProjectPaths.cpp)
+    ${SRC_DIR}/Configuracion/ProjectPaths.cpp
+    ${SRC_DIR}/Configuracion/UbicacionMotor.cpp)
 target_include_directories(funshi_project_core PUBLIC ${SRC_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/External)
 target_link_libraries(funshi_project_core PUBLIC funshi_localizacion)
@@ -1686,11 +1688,13 @@ add_test(NAME proceso-tests COMMAND proceso-tests)
 # plataformas: verifica round-trip y la carga ante ausencia/corrupcion.
 add_executable(configuracion-tests
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
+    ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
     ${SRC_DIR}/Configuracion/ProjectManager.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ArchivoProyecto.cpp
     ${SRC_DIR}/Configuracion/ConfigPersistence.cpp
     ${SRC_DIR}/Configuracion/EditorConfig.cpp
     ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests2.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests3.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests4.cpp
+    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp
 )
 target_link_libraries(configuracion-tests PRIVATE funshi_diagnostics_core)
 target_include_directories(configuracion-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})

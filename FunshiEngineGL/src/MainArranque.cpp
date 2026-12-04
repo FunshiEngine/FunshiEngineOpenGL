@@ -18,6 +18,8 @@
 */
 #include "MainDetalle.h"
 
+#include "Configuracion/UbicacionMotor.h"
+
 // Redirige stdout y stderr (cubriendo cout/cerr y printf) a un archivo de log
 // en la carpeta "logs/" de la primera candidata que acepte escritura, con
 // timestamp por arranque. Asi el editor NO escupe texto a la terminal: se puede
@@ -207,6 +209,14 @@ int prepararArranque(int argc, char* argv[], ArgumentosEditor& a) {
     inicio.proyecto = proyectoCLI;
     inicio.mensaje = "Editor iniciado";
     RegistroDiagnosticos::global().registrar(std::move(inicio));
+    // El editor anota su carpeta de datos para que la CLI use la misma. Un
+    // juego exportado no: su carpeta es la del juego, no la del editor.
+    if (!modoJuegoExportado) {
+        std::string errorUbicacion;
+        if (!UbicacionMotor::anotarEsteProceso(errorUbicacion))
+            std::cerr << "[datos] No se anoto la carpeta de datos para la CLI: "
+                      << errorUbicacion << '\n';
+    }
     if (!errorFnep.empty()) {
         std::cerr << "[proyecto] No se abre " << rutaFnepCLI << ": " << errorFnep << '\n';
         EventoDiagnostico aviso;

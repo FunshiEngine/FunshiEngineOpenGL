@@ -103,6 +103,14 @@ Beim Erstellen eines Projekts legt die Engine die Struktur unter
 > gemeldet. Migrierte Projekte funktionieren weiter: Asset-Pfade werden relativ
 > zum Projekt gespeichert, nicht absolut.
 >
+> **Die CLI verwendet denselben Ordner.** Beim Start trägt der Editor seinen
+> Datenordner in `ubicacion-motor.json` im benutzerspezifischen Datenordner
+> ein (`%APPDATA%\FunshiEngineGL` unter Windows,
+> `~/.local/share/FunshiEngineGL` unter Linux). FunshiCLI verwendet ihn, wenn
+> kein anderer konfiguriert ist (`projectsDataDir` oder `FUNSHI_DATA_DIR`);
+> so erscheinen mit der CLI erstellte Projekte im Editor. Ein exportiertes
+> Spiel trägt ihn nicht ein.
+>
 > Das Start-Log (`logs/FunshiEngineGL_<JJJJMMTT_HHMMSS>.log`, siehe Baum)
 > liegt ebenfalls in diesem Datenordner, sodass es auch dann geschrieben wird,
 > wenn die Engine in einem schreibgeschützten Ordner liegt. Ist auch dieser

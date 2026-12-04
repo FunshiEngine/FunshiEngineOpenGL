@@ -95,6 +95,13 @@ cmake --build FunshiEngineGL/build -j$(nproc)
 > ステータスバーで通知されます。移行したプロジェクトはそのまま動作します。アセットのパスは
 > 絶対パスではなくプロジェクトからの相対パスで保存されるためです。
 >
+> **CLI も同じフォルダを使います。** 起動時にエディターは自分のデータフォルダを、
+> ユーザーごとのデータフォルダ（Windows は `%APPDATA%\FunshiEngineGL`、Linux は
+> `~/.local/share/FunshiEngineGL`）の `ubicacion-motor.json` に記録します。
+> FunshiCLI は別のフォルダ（`projectsDataDir` または `FUNSHI_DATA_DIR`）が設定されて
+> いなければこれを使うので、CLI で作ったプロジェクトがエディターに表示されます。
+> エクスポートしたゲームは記録しません。
+>
 > 起動ログ（`logs/FunshiEngineGL_<YYYYMMDD_HHMMSS>.log`、ツリーを参照）もこのデータ
 > フォルダーに置かれるため、エンジンが書き込めないフォルダーにあっても書き出されます。
 > そのフォルダーにも書き込めない場合はシステムの一時フォルダー
