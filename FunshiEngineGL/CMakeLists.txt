@@ -85,6 +85,7 @@ list(REMOVE_ITEM SOURCES
     ${SRC_DIR}/Configuracion/Proyecto/ArchivoProyecto.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ImportarProyecto.cpp
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
+    ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
     ${SRC_DIR}/Diagnosticos/RegistroDiagnosticos.cpp
     ${SRC_DIR}/ExcepcionesCPP/RuntimeException.cpp)
 # El backend CEF exige C++20 (headers de CEF) y el motor compila en C++17, asi
@@ -106,7 +107,8 @@ add_library(funshi_project_core STATIC
     ${SRC_DIR}/Configuracion/ProjectManager.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ArchivoProyecto.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ImportarProyecto.cpp
-    ${SRC_DIR}/Configuracion/ProjectPaths.cpp)
+    ${SRC_DIR}/Configuracion/ProjectPaths.cpp
+    ${SRC_DIR}/Configuracion/UbicacionMotor.cpp)
 target_include_directories(funshi_project_core PUBLIC ${SRC_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/External)
 target_link_libraries(funshi_project_core PUBLIC funshi_localizacion)
@@ -262,6 +264,24 @@ if(BUILD_ENGINE)
     set_target_properties(${PROJECT_NAME} PROPERTIES
         WIN32_EXECUTABLE TRUE
     )
+    # Windows con MinGW (MSYS2): las DLL del compilador y de las bibliotecas
+    # de pacman (assimp, glfw, bullet y las que ellas cargan) viven en el bin
+    # del compilador y sin ellas el editor solo arranca desde la terminal de
+    # MSYS2. Despues de cada compilacion se copian junto al .exe las que el
+    # ejecutable importa, siguiendo las dependencias de cada DLL. MSVC/vcpkg
+    # ya las deja junto al .exe (applocal) y no lo necesita.
+    if(WIN32 AND MINGW)
+        get_filename_component(FUNSHI_BIN_COMPILADOR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND}
+                    -DEJECUTABLE=$<TARGET_FILE:${PROJECT_NAME}>
+                    -DDESTINO=$<TARGET_FILE_DIR:${PROJECT_NAME}>
+                    -DDIRECTORIOS=${FUNSHI_BIN_COMPILADOR}
+                    -DOBJDUMP=${CMAKE_OBJDUMP}
+                    -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/CopiarDependenciasMinGW.cmake
+            COMMENT "Copiando las DLL de MinGW junto a ${PROJECT_NAME}"
+            VERBATIM)
+    endif()
     endif() # NOT BUILD_RUNTIME (sin ejecutable del editor)
     target_include_directories(funshi_engine PUBLIC ${SRC_DIR})
     target_compile_definitions(funshi_engine PUBLIC GLM_ENABLE_EXPERIMENTAL)
@@ -1686,11 +1706,13 @@ add_test(NAME proceso-tests COMMAND proceso-tests)
 # plataformas: verifica round-trip y la carga ante ausencia/corrupcion.
 add_executable(configuracion-tests
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
+    ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
     ${SRC_DIR}/Configuracion/ProjectManager.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ArchivoProyecto.cpp
     ${SRC_DIR}/Configuracion/ConfigPersistence.cpp
     ${SRC_DIR}/Configuracion/EditorConfig.cpp
     ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests2.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests3.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests4.cpp
+    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp
 )
 target_link_libraries(configuracion-tests PRIVATE funshi_diagnostics_core)
 target_include_directories(configuracion-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})

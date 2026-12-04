@@ -17,6 +17,7 @@
 ### Операционная система
 - **Linux** (проверено на Ubuntu 22.04/24.04, Debian 12)
 - **Windows** (через MSVC + vcpkg, см. CI)
+  - Также с MinGW (MSYS2): сборка копирует нужные DLL рядом с `FunshiEngineGL.exe` (`FunshiEngineGL/cmake/CopiarDependenciasMinGW.cmake`), поэтому он запускается и вне терминала MSYS2. Если сборка сообщает `no encontradas en ...`, установите этот пакет через `pacman`.
 - **macOS** (экспериментально, без отдельной CI)
 
 ### Системные зависимости (Linux)

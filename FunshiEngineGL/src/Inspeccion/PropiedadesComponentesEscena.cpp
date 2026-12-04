@@ -120,35 +120,41 @@ void CatalogoPropiedades::registrarEscena() {
     });
 
     // --- CameraComponent -------------------------------------------------
+    // Rangos: un fov de 0 o 180 grados o un plano cercano en 0 rompen la
+    // matriz de proyeccion; orthoSize es media altura y no puede ser 0.
     registrar("CameraComponent", {
-        propiedadFlotante<CameraComponent>(
+        conDefecto(conRango(propiedadFlotante<CameraComponent>(
             "fov", "Campo de vision (grados)",
             [](CameraComponent* c) { return c->getFov(); },
-            [](CameraComponent* c, float v) { c->setFov(v); }),
-        propiedadEnumeracion<CameraComponent>(
+            [](CameraComponent* c, float v) { c->setFov(v); }), 1.0f, 179.0f), "45"),
+        conDefecto(propiedadEnumeracion<CameraComponent>(
             "projection", "Proyeccion", {"Perspectiva", "Ortografica"},
             [](CameraComponent* c) {
                 return static_cast<int>(c->getProjection());
             },
             [](CameraComponent* c, int v) {
                 c->setProjection(static_cast<CameraComponent::Projection>(v));
-            }),
-        propiedadFlotante<CameraComponent>(
+            }), "Perspectiva"),
+        conDefecto(conMinimo(propiedadFlotante<CameraComponent>(
             "orthoSize", "Alto de la vista ortografica",
             [](CameraComponent* c) { return c->getOrthoSize(); },
-            [](CameraComponent* c, float v) { c->setOrthoSize(v); }),
-        propiedadFlotante<CameraComponent>(
+            [](CameraComponent* c, float v) { c->setOrthoSize(v); }), 0.001f), "5"),
+        conDefecto(conMinimo(propiedadFlotante<CameraComponent>(
             "nearPlane", "Plano cercano",
             [](CameraComponent* c) { return c->getNearPlane(); },
-            [](CameraComponent* c, float v) { c->setNearPlane(v); }),
-        propiedadFlotante<CameraComponent>(
+            [](CameraComponent* c, float v) { c->setNearPlane(v); }), 0.0001f), "0.1"),
+        conDefecto(conMinimo(propiedadFlotante<CameraComponent>(
             "farPlane", "Plano lejano",
             [](CameraComponent* c) { return c->getFarPlane(); },
-            [](CameraComponent* c, float v) { c->setFarPlane(v); }),
-        propiedadFlotante<CameraComponent>(
+            [](CameraComponent* c, float v) { c->setFarPlane(v); }), 0.001f), "1000"),
+        conDefecto(conMinimo(propiedadFlotante<CameraComponent>(
             "speed", "Velocidad de la camara",
             [](CameraComponent* c) { return c->getSpeed(); },
-            [](CameraComponent* c, float v) { c->setSpeed(v); }),
+            [](CameraComponent* c, float v) { c->setSpeed(v); }), 0.0f), "5"),
+        conDefecto(propiedadBooleana<CameraComponent>(
+            "pintar", "Vista previa en vivo",
+            [](CameraComponent* c) { return c->getPintar(); },
+            [](CameraComponent* c, bool v) { c->setPintar(v); }), "false"),
     });
 
     // --- Color -----------------------------------------------------------

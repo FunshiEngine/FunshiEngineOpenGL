@@ -95,6 +95,13 @@ cmake --build FunshiEngineGL/build -j$(nproc)
 > ステータスバーで通知されます。移行したプロジェクトはそのまま動作します。アセットのパスは
 > 絶対パスではなくプロジェクトからの相対パスで保存されるためです。
 >
+> **CLI も同じフォルダを使います。** 起動時にエディターは自分のデータフォルダを、
+> ユーザーごとのデータフォルダ（Windows は `%APPDATA%\FunshiEngineGL`、Linux は
+> `~/.local/share/FunshiEngineGL`）の `ubicacion-motor.json` に記録します。
+> FunshiCLI は別のフォルダ（`projectsDataDir` または `FUNSHI_DATA_DIR`）が設定されて
+> いなければこれを使うので、CLI で作ったプロジェクトがエディターに表示されます。
+> エクスポートしたゲームは記録しません。
+>
 > 起動ログ（`logs/FunshiEngineGL_<YYYYMMDD_HHMMSS>.log`、ツリーを参照）もこのデータ
 > フォルダーに置かれるため、エンジンが書き込めないフォルダーにあっても書き出されます。
 > そのフォルダーにも書き込めない場合はシステムの一時フォルダー
@@ -1926,14 +1933,14 @@ Mod は **完全に信頼された** 状態で読み込まれます。他の Mod
 | `Vec2`、`Vec3`、`Vec4` | スペースまたはカンマで区切った数値 | `1 2 3` |
 | `Enumeracion` | 受け付ける値のいずれか | `Puntual` |
 
-コンポーネント型ごとに使える変数：
+コンポーネント型ごとに使える変数（括弧内は使える値または範囲。範囲外の値は理由付きで拒否され、シーンは変わりません）：
 
 | コンポーネント | 変数 |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
 | `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
-| `CameraComponent` | `fov`, `projection` (`Perspectiva`, `Ortografica`), `orthoSize`, `nearPlane`, `farPlane`, `speed` |
+| `CameraComponent` | `fov`（1〜179）、`projection`（`Perspectiva`、`Ortografica`）、`orthoSize`（> 0）、`nearPlane`（> 0）、`farPlane`（> 0）、`speed`（>= 0）、`pintar`（ライブプレビュー） |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |
 | `Materiales` | `selectedRegion` |
 | `Color` | `color` |
