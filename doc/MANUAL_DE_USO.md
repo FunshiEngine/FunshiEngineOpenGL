@@ -538,7 +538,7 @@ que lo tenga, igual que con `Grid`.
 ### Sombras (sombra proyectada por una luz)
 
 El componente `Sombras` se agrega **al mismo objeto que lleva la luz** y le dice
-que projecute sombra sobre la escena. El motor dibuja la escena desde el punto
+que proyecte sombra sobre la escena. El motor dibuja la escena desde el punto
 de vista de la luz, guarda esa profundidad en un mapa y, al dibujar las mallas,
 consulta el mapa para oscurecer lo que queda tapado.
 
@@ -549,29 +549,40 @@ consulta el mapa para oscurecer lo que queda tapado.
 - **Resolucion**: lado del mapa de sombras en píxeles (de 256 a 4096). Un mapa
   mas grande da bordes mas nitidos a cambio de mas memoria y mas tiempo de
   dibujado.
-- **Sesgo**: desplazamiento de la profundidad al comparar. Sin el, la propia
-  superficie que proyecta la sombra se auto-sombrea (el "acne" de las sombras).
-  Si la sombra sale moteada, subilo un poco; si las sombras se despegan de los
-  objetos, bajalo.
+- **Sesgo**: cuanto se acerca a la luz, en unidades del mundo, el punto que
+  recibe sombra antes de comparar. Sin el, la propia superficie que proyecta
+  la sombra se auto-sombrea (el "acne" de las sombras). El valor por defecto
+  (0,03) sirve para casi cualquier escena: si la sombra sale moteada, subilo
+  un poco; si las sombras se despegan de los objetos, bajalo. Las escenas
+  guardadas con versiones anteriores toman el valor por defecto.
 - **Fuerza**: cuanto se oscurece la zona en sombra. 0 deja la sombra sin efecto
   y 1 la deja completa.
 - **Radio** (solo luz direccional): semi-lado del area con sombra. La sombra
-  abarca una caja de lado `2 * radio` centrada delante de la camara: un radio
-  grande cubre mas escena, con menos resolucion efectiva. El encuadre se ajusta
-  a la grilla de texeles del mapa, asi que la sombra no "tiembla" al mover la
-  camara.
-- **Distancia**: alcance de la sombra, en unidades desde la luz.
+  abarca una caja de lado `2 * radio` centrada en el punto que mira la camara,
+  sobre el suelo aunque la camara este alta: un radio grande cubre mas escena,
+  con menos resolucion efectiva. El encuadre se ajusta a la grilla de texeles
+  del mapa, asi que la sombra no "tiembla" al mover la camara.
+- **Distancia** (spot y puntual): alcance de la sombra, en unidades desde la
+  luz.
 
 Cada tipo de luz usa su proyeccion:
 
-- **Direccional**: ortografica, delante de la camara.
+- **Direccional**: ortografica, centrada en lo que mira la camara; su
+  profundidad abarca toda la escena, asi que lo que esta lejos hacia la luz
+  tambien proyecta.
 - **Spot**: perspectiva que cubre el cono de la luz (su angulo de corte).
 - **Puntual**: un cubemap de 6 caras que guarda la distancia a la luz, con
   filtrado suave en el borde.
 
-El sesgo crece solo en las superficies inclinadas respecto de la luz y el punto
-consultado se corre un poco a lo largo de la normal: asi se evita el acne sin
-despegar la sombra de los objetos.
+Proyectan sombra los objetos con `Model` (la misma malla que se ve) y los
+terrenos. Lo que queda fuera del volumen de una luz no se dibuja en su mapa.
+En el borde del area de la direccional y cerca del alcance de spot y puntual
+la sombra se desvanece en vez de cortarse de golpe.
+
+El sesgo crece en las superficies inclinadas respecto de la luz y el punto
+consultado se corre cerca de un texel del mapa a lo largo de la normal: asi se
+evita el acne sin despegar la sombra de los objetos, a cualquier distancia de
+la luz.
 
 Limite del motor:
 
@@ -597,6 +608,11 @@ guarda la ruta, las medidas y las capas.
   con **Bajar** además de levantarlo). El archivo queda en
   `Terrenos/<objeto>.ftern` dentro de los assets del proyecto. También se puede
   soltar un `.ftern` existente en el campo **Archivo .ftern**.
+- **Vértices:** en **Datos**, **Vértices por lado** cambia la cantidad de
+  vértices de un terreno ya creado (de 33 a 4097) sin generarlo de nuevo:
+  elegí el valor y tocá **Aplicar**. Las alturas se remuestrean y lo pintado y
+  los huecos se conservan. Con menos vértices se pierde detalle del relieve;
+  se deshace con Ctrl+Z.
 - **Medidas:** ancho, alto y largo en unidades locales. El `Transform` ubica,
   rota y escala el terreno como a cualquier objeto.
 - **Capas:** una lista de capas de pintura que arranca con cuatro (pasto,
@@ -624,10 +640,8 @@ guarda la ruta, las medidas y las capas.
   saltos. **Distancia de detalle** fija hasta dónde llega el detalle completo
   (0 = automática).
 - **Colisión:** agregá **TerrenoCollider** y un `RigidBody` (ver la sección 7).
-
-Límites de esta versión:
-
-- El terreno recibe sombras, pero todavía no proyecta las suyas.
+- **Sombras:** el terreno recibe y proyecta sombras de las luces con el
+  componente `Sombras`; por sus huecos pasa la luz.
 
 ## 5. Undo / redo de operaciones del editor
 
@@ -2133,7 +2147,7 @@ Las variables disponibles por tipo de componente:
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
-| `Terreno` | `dataPath`, `size`, `detailDistance`, `layerCount`, `layers` (la lista en JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) y, para las cuatro primeras capas, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `resolution` (vértices por lado, 2^n + 1), `layerCount`, `layers` (la lista en JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) y, para las cuatro primeras capas, `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Notas:
 

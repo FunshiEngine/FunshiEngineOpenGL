@@ -19,6 +19,7 @@
 #include "Sombras.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <iostream>
 
 namespace {
@@ -28,11 +29,15 @@ namespace {
 // un estado imposible (un mapa de sombras de 4 pixeles, un radio negativo...).
 constexpr int kResolucionMinima = 256;
 constexpr int kResolucionMaxima = 4096;
-constexpr float kSesgoMaximo = 0.1f;
 constexpr float kRadioMinimo = 0.5f;
 constexpr float kRadioMaximo = 1000.f;
 constexpr float kDistanciaMinima = 1.f;
 constexpr float kDistanciaMaxima = 5000.f;
+
+// Formato con version: empieza con una marca que no puede ser el primer byte
+// del formato viejo (un bool, 0 o 1). Version 2: sesgo en unidades del mundo.
+constexpr unsigned char kMarcaVersion = 0xF5;
+constexpr std::uint32_t kVersion = 2;
 
 }  // namespace
 
@@ -41,6 +46,8 @@ Sombras::Sombras() = default;
 void Sombras::serializeComponent(std::ofstream* file) {
     if (!file || !file->is_open()) return;
 
+    file->write(reinterpret_cast<const char*>(&kMarcaVersion), 1);
+    file->write(reinterpret_cast<const char*>(&kVersion), sizeof(kVersion));
     file->write(reinterpret_cast<const char*>(&activado), sizeof(bool));
     file->write(reinterpret_cast<const char*>(&resolucion), sizeof(int));
     file->write(reinterpret_cast<const char*>(&sesgo), sizeof(float));
@@ -54,12 +61,21 @@ void Sombras::deserializeComponent(std::ifstream* file) {
         std::cerr << "Sombras: archivo invalido o no abierto para lectura.\n";
         return;
     }
+    std::uint32_t version = 1;
+    if (file->peek() == kMarcaVersion) {
+        file->get();
+        file->read(reinterpret_cast<char*>(&version), sizeof(version));
+    }
     file->read(reinterpret_cast<char*>(&activado), sizeof(bool));
     file->read(reinterpret_cast<char*>(&resolucion), sizeof(int));
     file->read(reinterpret_cast<char*>(&sesgo), sizeof(float));
     file->read(reinterpret_cast<char*>(&fuerza), sizeof(float));
     file->read(reinterpret_cast<char*>(&radio), sizeof(float));
     file->read(reinterpret_cast<char*>(&distancia), sizeof(float));
+
+    // En la version 1 el sesgo era una fraccion de la profundidad de cada
+    // proyeccion: no se puede pasar al mundo, se usa el valor por defecto.
+    if (version < 2) sesgo = kSesgoPorDefecto;
 
     // Los valores se acotan al leerlos: un archivo editado a mano (o de otra
     // version del motor) no puede dejar la sombra en un estado imposible.

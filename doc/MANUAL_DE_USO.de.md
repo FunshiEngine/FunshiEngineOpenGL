@@ -565,29 +565,42 @@ beim Zeichnen der Meshes in der Map nach, um Verdecktes abzudunkeln.
 - **Auflösung**: Kantenlänge der Shadow Map in Pixeln (256 bis 4096). Eine
   größere Map ergibt schärfere Kanten, kostet aber mehr Speicher und
   Zeichenzeit.
-- **Bias**: Tiefenversatz beim Vergleich. Ohne ihn verschattet sich die
-  schattenwerfende Oberfläche selbst (die „Akne“ der Schatten). Wirkt der
-  Schatten gesprenkelt, erhöhen Sie ihn etwas; lösen sich die Schatten von den
-  Objekten, verringern Sie ihn.
+- **Bias**: wie weit der schattenempfangende Punkt vor dem Vergleich zum
+  Licht rückt, in Welteinheiten. Ohne ihn verschattet sich die
+  schattenwerfende Oberfläche selbst (die „Akne“ der Schatten). Der
+  Standardwert (0,03) passt für fast jede Szene: Wirkt der Schatten
+  gesprenkelt, erhöhen Sie ihn etwas; lösen sich die Schatten von den Objekten,
+  verringern Sie ihn. Mit älteren Versionen gespeicherte Szenen erhalten den
+  Standardwert.
 - **Stärke**: wie stark sich der Schattenbereich verdunkelt. 0 lässt den
   Schatten wirkungslos, 1 macht ihn voll.
 - **Radius** (nur gerichtetes Licht): halbe Kantenlänge des Schattenbereichs.
-  Der Schatten deckt eine Box mit der Kantenlänge `2 * radius` ab, zentriert vor
-  der Kamera: Ein großer Radius deckt mehr Szene ab, mit weniger effektiver
-  Auflösung. Der Ausschnitt rastet am Texelraster der Map ein, daher „zittert“
-  der Schatten nicht, wenn sich die Kamera bewegt.
-- **Entfernung**: Reichweite des Schattens in Einheiten ab dem Licht.
+  Der Schatten deckt eine Box mit der Kantenlänge `2 * radius` ab, zentriert
+  auf den Punkt, den die Kamera ansieht, auch bei hoher Kamera auf dem Boden:
+  Ein großer Radius deckt mehr Szene ab, mit weniger effektiver Auflösung. Der
+  Ausschnitt rastet am Texelraster der Map ein, daher „zittert“ der Schatten
+  nicht, wenn sich die Kamera bewegt.
+- **Entfernung** (Spot und Punkt): Reichweite des Schattens in Einheiten ab
+  dem Licht.
 
 Jeder Lichttyp verwendet seine Projektion:
 
-- **Gerichtet**: orthografisch, vor der Kamera.
+- **Gerichtet**: orthografisch, zentriert auf den Blickpunkt der Kamera; ihre
+  Tiefe umfasst die ganze Szene, daher werfen auch weit zum Licht hin liegende
+  Objekte Schatten.
 - **Spot**: perspektivisch, deckt den Lichtkegel ab (seinen Kegelwinkel).
 - **Punkt**: eine Cubemap mit 6 Seiten, die die Entfernung zum Licht speichert,
   mit weicher Filterung am Rand.
 
-Der Bias wächst nur auf Oberflächen, die zum Licht geneigt sind, und der
-abgefragte Punkt wird leicht entlang der Normalen verschoben: So wird Akne
-vermieden, ohne den Schatten von den Objekten zu lösen.
+Schatten werfen Objekte mit `Model` (dasselbe Mesh, das gezeichnet wird) und
+Gelände. Was außerhalb des Volumens eines Lichts liegt, wird nicht in seine
+Map gezeichnet. Am Rand des gerichteten Bereichs und nahe der Reichweite von
+Spot und Punkt blendet der Schatten aus, statt abrupt abzubrechen.
+
+Der Bias wächst auf Oberflächen, die zum Licht geneigt sind, und der
+abgefragte Punkt wird um etwa einen Texel der Map entlang der Normalen
+verschoben: So wird Akne vermieden, ohne den Schatten von den Objekten zu
+lösen, in jeder Entfernung vom Licht.
 
 Grenze der Engine:
 
@@ -613,6 +626,11 @@ Pfad, die Maße und die Ebenen.
   nicht nur angehoben werden kann). Die Datei landet unter
   `Terrenos/<Objekt>.ftern` in den Assets des Projekts. Eine vorhandene
   `.ftern`-Datei kann auch auf das Feld **.ftern-Datei** gezogen werden.
+- **Eckpunkte:** Unter **Daten** ändert **Eckpunkte pro Seite** die Anzahl
+  der Eckpunkte eines vorhandenen Geländes (33 bis 4097), ohne es neu zu
+  erzeugen: Wert wählen und **Anwenden** klicken. Die Höhen werden neu
+  abgetastet; Bemalung und Löcher bleiben erhalten. Mit weniger Eckpunkten
+  geht Detail im Relief verloren; rückgängig mit Strg+Z.
 - **Maße:** Breite, Höhe und Länge in lokalen Einheiten. Der `Transform`
   platziert, dreht und skaliert das Gelände wie jedes andere Objekt.
 - **Ebenen:** eine Liste von Malebenen, die mit vier beginnt (Gras, Fels, Sand
@@ -644,10 +662,8 @@ Pfad, die Maße und die Ebenen.
   das volle Detail reicht (0 = automatisch).
 - **Kollision:** **TerrenoCollider** und einen `RigidBody` hinzufügen (siehe
   Abschnitt 7).
-
-Grenzen dieser Version:
-
-- Das Gelände empfängt Schatten, wirft aber noch keine eigenen.
+- **Schatten:** Das Gelände empfängt und wirft Schatten von Lichtern mit der
+  Komponente `Sombras`; durch seine Löcher fällt Licht.
 
 ## 5. Rückgängig / Wiederherstellen von Editor-Operationen
 
@@ -2221,7 +2237,7 @@ Die je Komponententyp verfügbaren Variablen:
 | `Model` | `path` |
 | `Script` | `sourcePath`, `componentName`, `deferredLoad` |
 | `Tilemap` | `tilesetPath` |
-| `Terreno` | `dataPath`, `size`, `detailDistance`, `layerCount`, `layers` (die Liste als JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) und für die ersten vier Ebenen `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
+| `Terreno` | `dataPath`, `size`, `detailDistance`, `resolution` (Eckpunkte pro Seite, 2^n + 1), `layerCount`, `layers` (die Liste als JSON: `[{"name", "color": [r, g, b], "texture", "textureSize"}]`) und für die ersten vier Ebenen `layer0Color`…`layer3Color`, `layer0Texture`…`layer3Texture`, `layer0TextureSize`…`layer3TextureSize` |
 
 Hinweise:
 

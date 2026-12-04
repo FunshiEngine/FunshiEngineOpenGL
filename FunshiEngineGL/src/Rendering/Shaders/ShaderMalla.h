@@ -127,8 +127,10 @@ uniform float uSpotCutoffCos[MAX_LIGHTS];
 // o un cubemap (puntual, samplerCube uShadowCube<slot>) segun uShadowEsCubo.
 // GLSL 3.30 no deja indexar samplers con una variable: se eligen con if.
 // El cubemap guarda distancia(luz, fragmento) / alcance, en [0, 1].
-// uShadowTexel es 1/resolucion; uShadowTexelMundo es el tamano de un texel
-// en unidades del mundo (para el normal offset).
+// uShadowTexel es 1/resolucion. El tamano de un texel en el mundo (para el
+// normal offset) es uShadowTexelMundo en la direccional (ortografica) y, en
+// spot y puntual, 2 * uShadowTanCampo * distancia / resolucion: crece con la
+// distancia a la luz. uShadowBias esta en unidades del mundo.
 const int MAX_SHADOWS = 4;
 uniform sampler2DShadow uShadowMap0;
 uniform sampler2DShadow uShadowMap1;
@@ -146,6 +148,7 @@ uniform float uShadowBias[MAX_SHADOWS];
 uniform float uShadowStrength[MAX_SHADOWS];
 uniform float uShadowTexel[MAX_SHADOWS];
 uniform float uShadowTexelMundo[MAX_SHADOWS];
+uniform float uShadowTanCampo[MAX_SHADOWS];
 uniform int uShadowLightIndex[MAX_SHADOWS];
 uniform int uShadowCount;
 
@@ -207,10 +210,11 @@ float coberturaCubo(int slot, vec3 direccion, float ref, float radio) {
 // Factor de sombra de la luz 'indiceLuz': 1.0 = iluminado, 0.0 = en sombra.
 //
 // N es la normal del fragmento y L la direccion hacia la luz. El punto que se
-// consulta se desplaza por la normal (normal offset) en proporcion a lo
-// inclinada que esta la superficie respecto de la luz, y el sesgo de
-// profundidad crece con la pendiente: asi no hay acne en superficies
-// rasantes sin despegar la sombra en las que miran a la luz.
+// consulta se desplaza por la normal (normal offset, un texel del mapa a esa
+// distancia) y hacia la luz (el sesgo), los dos en unidades del mundo y mas
+// cuanto mas inclinada esta la superficie: asi no hay acne en superficies
+// rasantes sin despegar la sombra en las que miran a la luz, y el resultado
+// no depende del tipo de proyeccion ni del alcance de la luz.
 float factorSombra(int indiceLuz, vec3 fragPos, vec3 N, vec3 L) {
     for (int s = 0; s < MAX_SHADOWS; ++s) {
         if (s >= uShadowCount) break;
@@ -218,17 +222,23 @@ float factorSombra(int indiceLuz, vec3 fragPos, vec3 N, vec3 L) {
 
         float ndotl = clamp(dot(N, L), 0.0, 1.0);
         float pendiente = 1.0 - ndotl;
-        vec3 punto = fragPos + N * (uShadowTexelMundo[s] * (0.5 + 1.5 * pendiente));
-        float sesgo = uShadowBias[s] * (1.0 + 2.0 * pendiente);
+        float texelMundo = uShadowTexelMundo[s];
+        if (uShadowTanCampo[s] > 0.0)
+            texelMundo = 2.0 * uShadowTanCampo[s] * length(fragPos - uShadowPosLuz[s]) *
+                         uShadowTexel[s];
+        vec3 punto = fragPos + N * (texelMundo * (0.5 + 1.5 * pendiente)) +
+                     L * (uShadowBias[s] * (1.0 + 2.0 * pendiente));
 
         if (uShadowEsCubo[s] == 1) {
             vec3 desdeLuz = punto - uShadowPosLuz[s];
             float distancia = length(desdeLuz);
             if (distancia >= uShadowDistancia[s]) return 1.0;
-            float ref = distancia / uShadowDistancia[s] - sesgo;
+            float ref = distancia / uShadowDistancia[s];
             float radio = 3.0 * uShadowTexel[s];
             float cobertura = coberturaCubo(s, desdeLuz / max(distancia, 1e-5),
                                             ref, radio);
+            // Cerca del alcance la sombra se desvanece en vez de cortarse.
+            cobertura = mix(cobertura, 1.0, smoothstep(0.9, 1.0, ref));
             return mix(1.0, cobertura, uShadowStrength[s]);
         }
 
@@ -241,7 +251,13 @@ float factorSombra(int indiceLuz, vec3 fragPos, vec3 N, vec3 L) {
         float z = ndc.z * 0.5 + 0.5;
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
         if (z > 1.0) return 1.0;
-        float cobertura = coberturaMapa(s, uv, z - sesgo, uShadowTexel[s]);
+        float cobertura = coberturaMapa(s, uv, z, uShadowTexel[s]);
+        // La sombra se desvanece en el borde de la caja de la direccional y
+        // cerca del alcance del spot, en vez de cortarse de golpe.
+        float desvanecer = (uShadowTanCampo[s] > 0.0)
+            ? smoothstep(0.9, 1.0, length(punto - uShadowPosLuz[s]) / uShadowDistancia[s])
+            : smoothstep(0.9, 1.0, max(abs(ndc.x), abs(ndc.y)));
+        cobertura = mix(cobertura, 1.0, desvanecer);
         return mix(1.0, cobertura, uShadowStrength[s]);
     }
     return 1.0;

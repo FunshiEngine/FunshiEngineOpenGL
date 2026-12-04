@@ -72,6 +72,8 @@ void subir(ShaderProgram& shader, const std::vector<ProyectorSombra>& proyectore
         shader.setFloat(texto, 1.f / static_cast<float>(p.resolucion > 0 ? p.resolucion : 1));
         nombre(texto, sizeof(texto), "uShadowTexelMundo[%d]", s);
         shader.setFloat(texto, p.tamanoTexelMundo);
+        nombre(texto, sizeof(texto), "uShadowTanCampo[%d]", s);
+        shader.setFloat(texto, p.tanCampo);
         nombre(texto, sizeof(texto), "uShadowPosLuz[%d]", s);
         shader.setVec3(texto, p.posicionLuz);
         nombre(texto, sizeof(texto), "uShadowDistancia[%d]", s);

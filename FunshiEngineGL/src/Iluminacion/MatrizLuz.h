@@ -73,9 +73,34 @@ glm::mat4 matrizDireccionalEstable(const glm::vec3& centro,
                                    const glm::vec3& direccion, float radio,
                                    float alcance, int resolucion);
 
+// Matriz de una luz direccional que encierra la escena: caja de lado
+// 2*radio alrededor del centro (alineada a la grilla de texeles, como
+// matrizDireccionalEstable) y profundidad que va de profMin a profMax, medidas
+// a lo largo de la direccion de la luz desde el centro (negativo = hacia la
+// luz). Asi todo lo que proyecta o recibe sombra entra en el mapa aunque la
+// camara este lejos del suelo.
+glm::mat4 matrizDireccionalEnvolvente(const glm::vec3& centro,
+                                      const glm::vec3& direccion, float radio,
+                                      int resolucion, float profMin, float profMax);
+// true si la caja (en el mundo) queda entera del lado de afuera de algun
+// plano del volumen de la matriz. Se mira en coordenadas de recorte, que
+// valen igual para la ortografica y la perspectiva. Puede decir "adentro" de
+// una caja que no toca el volumen (esquinas del frustum), nunca al reves.
+bool cajaFueraDelVolumen(const glm::mat4& matriz, const glm::vec3& minimo,
+                         const glm::vec3& maximo);
+// Centro de la sombra direccional: el punto del plano horizontal a la altura
+// 'alturaPlano' que mira la camara. Si la camara no mira hacia ese plano (o
+// el punto queda a mas de 20 radios) se usa el punto a medio radio delante de
+// ella.
+glm::vec3 centroSombraDireccional(const glm::vec3& posicionCamara,
+                                  const glm::vec3& frenteCamara, float alturaPlano,
+                                  float radio);
 // Matriz de una luz spot: perspectiva cuyo campo cubre el cono de la luz
 // (angulo de corte en grados, medido desde el eje) con un margen para que el
 // PCF no lea fuera del mapa en el borde del cono.
+// Campo (en grados) de la perspectiva de un spot con ese angulo de corte: el
+// doble del angulo mas unos grados para el filtrado del borde, acotado.
+float campoSpotGrados(float anguloCorteGrados);
 glm::mat4 matrizLuzSpot(const glm::vec3& posicion, const glm::vec3& direccion,
                         float anguloCorteGrados, float alcance);
 

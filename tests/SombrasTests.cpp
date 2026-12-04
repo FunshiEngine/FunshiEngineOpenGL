@@ -226,7 +226,7 @@ void testValoresAcotados() {
     sombras.setSesgo(-1.f);
     CHECK(sombras.getSesgo() == 0.f, "un sesgo negativo se acota a cero");
     sombras.setSesgo(10.f);
-    CHECK(sombras.getSesgo() <= 0.1f, "un sesgo enorme se acota");
+    CHECK(sombras.getSesgo() <= Sombras::kSesgoMaximo, "un sesgo enorme se acota");
 
     sombras.setFuerza(5.f);
     CHECK(sombras.getFuerza() == 1.f, "una fuerza mayor que uno se acota");
@@ -302,7 +302,8 @@ void testLecturaAcotaValores() {
     }
     CHECK(leida.getResolucion() <= 4096 && leida.getResolucion() >= 256,
           "una resolucion absurda se acota al leer");
-    CHECK(leida.getSesgo() >= 0.f, "un sesgo negativo se acota al leer");
+    CHECK(cercaDe(leida.getSesgo(), Sombras::kSesgoPorDefecto),
+          "el sesgo del formato viejo pasa al valor por defecto en el mundo");
     CHECK(leida.getFuerza() >= 0.f && leida.getFuerza() <= 1.f,
           "una fuerza fuera de rango se acota al leer");
     CHECK(leida.getRadio() > 0.f, "un radio negativo se acota al leer");

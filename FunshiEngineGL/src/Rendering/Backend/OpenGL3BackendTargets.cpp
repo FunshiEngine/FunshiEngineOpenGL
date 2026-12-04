@@ -195,11 +195,9 @@ Handle OpenGL3Backend::createDepthTargetCubo(int size) {
                      GL_DEPTH_COMPONENT24, size, size, 0,
                      GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
     }
-    // El modo de comparacion es lo que permite leer la textura con
-    // samplerCubeShadow: el hardware compara la profundidad del fragmento con
-    // la del mapa y devuelve el porcentaje de cobertura.
-    // Sin modo de comparacion: el shader usa samplerCube y compara manualmente
-    // la profundidad almacenada (normalized [0,1]) contra la distancia relativa.
+    // Sin modo de comparacion: cada cara guarda distancia / alcance (lo
+    // escribe el shader de profundidad del cubo) y el shader de iluminacion
+    // la lee con samplerCube y la compara a mano con la del fragmento.
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
