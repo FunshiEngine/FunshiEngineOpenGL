@@ -2104,14 +2104,14 @@ MiPrimerMod.fmod
 | `Vec2`, `Vec3`, `Vec4` | Числа через пробел или запятую | `1 2 3` |
 | `Enumeracion` | Одно из допустимых значений | `Puntual` |
 
-Переменные, доступные для каждого типа компонента:
+Переменные, доступные для каждого типа компонента (в скобках — допустимые значения или диапазон; значение вне диапазона отклоняется с указанием причины, и сцена не меняется):
 
 | Компонент | Переменные |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
 | `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
-| `CameraComponent` | `fov`, `projection` (`Perspectiva`, `Ortografica`), `orthoSize`, `nearPlane`, `farPlane`, `speed` |
+| `CameraComponent` | `fov` (от 1 до 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (предпросмотр в реальном времени) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |
 | `Materiales` | `selectedRegion` |
 | `Color` | `color` |

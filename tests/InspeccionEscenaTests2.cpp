@@ -117,6 +117,55 @@ void probarEmisorParticulasTexturePath() {
           "texturePath de EmisorParticulas se lee de vuelta igual");
 }
 
+void probarRangosCamara() {
+    using MotorInspeccion::CatalogoPropiedades;
+    using MotorInspeccion::DefPropiedad;
+    const CatalogoPropiedades& catalogo = CatalogoPropiedades::instancia();
+    const DefPropiedad* fov = catalogo.buscar("CameraComponent", "fov");
+    const DefPropiedad* orto = catalogo.buscar("CameraComponent", "orthoSize");
+    const DefPropiedad* pintar = catalogo.buscar("CameraComponent", "pintar");
+    CHECK(fov && orto && pintar, "la camara expone fov, orthoSize y pintar");
+    if (!fov || !orto || !pintar) return;
+    std::string error;
+    CHECK(fov->tieneMinimo && fov->tieneMaximo && fov->minimo == 1.0f &&
+              fov->maximo == 179.0f && fov->porDefecto == "45",
+          "fov declara rango 1..179 y defecto 45");
+    CHECK(fov->validar("90", error), "fov 90 es valido");
+    CHECK(!fov->validar("0", error) && !error.empty(), "fov 0 se rechaza con motivo");
+    CHECK(!fov->validar("200", error), "fov 200 se rechaza");
+    CHECK(!fov->validar("nan", error), "fov nan se rechaza");
+    CHECK(orto->tieneMinimo && !orto->tieneMaximo && !orto->validar("0", error),
+          "orthoSize no admite 0");
+    CHECK(pintar->tipo == MotorInspeccion::TipoValor::Booleano && pintar->porDefecto == "false",
+          "pintar es booleano y arranca en false");
+
+    SceneRegistry scene;
+    AssetManager assets;
+    EventBus events;
+    EditorController editor(&scene, nullptr, &events, &assets);
+    MotorInspeccion::InspeccionEscena api(&scene, &editor);
+    int id = 0;
+    CHECK(api.crearObjeto("Camara", 0, id, error) &&
+              api.crearComponente(id, "CameraComponent", error),
+          "se crea un objeto con camara");
+    CHECK(!api.asignarVariable(id, "CameraComponent", "fov", "500", error),
+          "asignarVariable rechaza un fov fuera de rango");
+    CHECK(api.asignarVariable(id, "CameraComponent", "pintar", "true", error) &&
+              api.asignarVariable(id, "CameraComponent", "orthoSize", "12", error),
+          "pintar y orthoSize se asignan");
+    std::string leidoFov, leidoPintar, leidoOrto;
+    for (const VistaComponente& c : api.componentesDe(id)) {
+        if (c.tipo != "CameraComponent") continue;
+        for (const MotorInspeccion::VistaVariable& v : c.variables) {
+            if (v.nombre == "fov") leidoFov = v.valor;
+            if (v.nombre == "pintar") leidoPintar = v.valor;
+            if (v.nombre == "orthoSize") leidoOrto = v.valor;
+        }
+    }
+    CHECK(leidoFov == "45" && leidoPintar == "true" && leidoOrto == "12",
+          "el fov rechazado no cambio; pintar y orthoSize se leen de vuelta");
+}
+
 int main() {
     probarTextoValor();
     probarCatalogo();
@@ -127,6 +176,7 @@ int main() {
     probarVersion();
     probarGuardarCargar();
     probarEmisorParticulasTexturePath();
+    probarRangosCamara();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

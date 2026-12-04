@@ -1933,14 +1933,14 @@ Mod は **完全に信頼された** 状態で読み込まれます。他の Mod
 | `Vec2`、`Vec3`、`Vec4` | スペースまたはカンマで区切った数値 | `1 2 3` |
 | `Enumeracion` | 受け付ける値のいずれか | `Puntual` |
 
-コンポーネント型ごとに使える変数：
+コンポーネント型ごとに使える変数（括弧内は使える値または範囲。範囲外の値は理由付きで拒否され、シーンは変わりません）：
 
 | コンポーネント | 変数 |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
 | `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
-| `CameraComponent` | `fov`, `projection` (`Perspectiva`, `Ortografica`), `orthoSize`, `nearPlane`, `farPlane`, `speed` |
+| `CameraComponent` | `fov`（1〜179）、`projection`（`Perspectiva`、`Ortografica`）、`orthoSize`（> 0）、`nearPlane`（> 0）、`farPlane`（> 0）、`speed`（>= 0）、`pintar`（ライブプレビュー） |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |
 | `Materiales` | `selectedRegion` |
 | `Color` | `color` |
