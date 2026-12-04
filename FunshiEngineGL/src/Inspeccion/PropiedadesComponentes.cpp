@@ -18,7 +18,71 @@
 */
 #include "PropiedadesComponentesDetalle.h"
 
+#include <cmath>
+
 namespace MotorInspeccion {
+
+namespace {
+
+// Envuelve validar y escribir con el rango que tenga la propiedad.
+DefPropiedad aplicarRango(DefPropiedad p) {
+    const bool conMin = p.tieneMinimo;
+    const bool conMax = p.tieneMaximo;
+    const float min = p.minimo;
+    const float max = p.maximo;
+    auto enRango = [conMin, conMax, min, max](const std::string& texto,
+                                               std::string& error) {
+        float valor = 0.0f;
+        if (!leerFlotante(texto, valor, error)) return false;
+        if (!std::isfinite(valor)) {
+            error = "el valor tiene que ser un numero finito";
+            return false;
+        }
+        if (conMin && valor < min) {
+            error = "el valor " + texto + " es menor que el minimo (" +
+                    textoFlotante(min) + ")";
+            return false;
+        }
+        if (conMax && valor > max) {
+            error = "el valor " + texto + " es mayor que el maximo (" +
+                    textoFlotante(max) + ")";
+            return false;
+        }
+        return true;
+    };
+    auto validar = p.validar;
+    auto escribir = p.escribir;
+    p.validar = [validar, enRango](const std::string& texto,
+                                   std::string& error) {
+        return validar(texto, error) && enRango(texto, error);
+    };
+    p.escribir = [escribir, enRango](void* c, const std::string& texto,
+                                     std::string& error) {
+        return enRango(texto, error) && escribir(c, texto, error);
+    };
+    return p;
+}
+
+}  // namespace
+
+DefPropiedad conMinimo(DefPropiedad propiedad, float minimo) {
+    propiedad.tieneMinimo = true;
+    propiedad.minimo = minimo;
+    return aplicarRango(std::move(propiedad));
+}
+
+DefPropiedad conRango(DefPropiedad propiedad, float minimo, float maximo) {
+    propiedad.tieneMinimo = true;
+    propiedad.minimo = minimo;
+    propiedad.tieneMaximo = true;
+    propiedad.maximo = maximo;
+    return aplicarRango(std::move(propiedad));
+}
+
+DefPropiedad conDefecto(DefPropiedad propiedad, std::string texto) {
+    propiedad.porDefecto = std::move(texto);
+    return propiedad;
+}
 
 CatalogoPropiedades::CatalogoPropiedades() {
     // Cada familia de componentes registra sus propiedades en su unidad
