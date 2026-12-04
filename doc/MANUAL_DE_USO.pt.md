@@ -101,6 +101,13 @@ Ao criar um projeto, o motor gera a estrutura em
 > funcionando: os caminhos dos assets são salvos relativos ao projeto, não
 > absolutos.
 >
+> **A CLI usa a mesma pasta.** Ao iniciar, o editor anota a sua pasta de dados
+> em `ubicacion-motor.json`, dentro da pasta de dados por usuário
+> (`%APPDATA%\FunshiEngineGL` no Windows, `~/.local/share/FunshiEngineGL` no
+> Linux). A FunshiCLI a usa se não tiver outra configurada (`projectsDataDir`
+> ou `FUNSHI_DATA_DIR`), assim os projetos criados com a CLI aparecem no
+> editor. Um jogo exportado não a anota.
+>
 > O log de inicialização (`logs/FunshiEngineGL_<AAAAMMDD_HHMMSS>.log`, veja a árvore)
 > também fica nessa pasta de dados, de modo que é gravado mesmo que o motor
 > esteja em uma pasta onde não se pode escrever. Se essa pasta também não
@@ -2093,14 +2100,14 @@ variável:
 | `Vec2`, `Vec3`, `Vec4` | Os números separados por espaços ou vírgulas | `1 2 3` |
 | `Enumeracion` | Um dos valores aceitos | `Puntual` |
 
-As variáveis disponíveis por tipo de componente:
+As variáveis disponíveis por tipo de componente (entre parênteses, os valores admitidos ou o intervalo; um valor fora do intervalo é rejeitado com o motivo e a cena não muda):
 
 | Componente | Variáveis |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
 | `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
-| `CameraComponent` | `fov`, `projection` (`Perspectiva`, `Ortografica`), `orthoSize`, `nearPlane`, `farPlane`, `speed` |
+| `CameraComponent` | `fov` (1 a 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (pré-visualização ao vivo) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |
 | `Materiales` | `selectedRegion` |
 | `Color` | `color` |

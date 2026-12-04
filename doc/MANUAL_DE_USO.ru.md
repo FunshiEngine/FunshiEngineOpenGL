@@ -101,6 +101,13 @@ cmake --build FunshiEngineGL/build -j$(nproc)
 > что-то было) сообщает строка состояния. Перенесённые проекты продолжают
 > работать: пути к ассетам хранятся относительно проекта, а не абсолютными.
 >
+> **CLI использует ту же папку.** При запуске редактор записывает свою папку
+> данных в `ubicacion-motor.json` в пользовательской папке данных
+> (`%APPDATA%\FunshiEngineGL` в Windows, `~/.local/share/FunshiEngineGL` в
+> Linux). FunshiCLI использует её, если не настроена другая
+> (`projectsDataDir` или `FUNSHI_DATA_DIR`), поэтому проекты, созданные в CLI,
+> видны в редакторе. Экспортированная игра её не записывает.
+>
 > Журнал запуска (`logs/FunshiEngineGL_<ГГГГММДД_ЧЧММСС>.log`, см. дерево)
 > тоже хранится в этой папке данных, поэтому он записывается, даже если движок
 > лежит в папке без права записи. Если и эта папка недоступна для записи,
@@ -2097,14 +2104,14 @@ MiPrimerMod.fmod
 | `Vec2`, `Vec3`, `Vec4` | Числа через пробел или запятую | `1 2 3` |
 | `Enumeracion` | Одно из допустимых значений | `Puntual` |
 
-Переменные, доступные для каждого типа компонента:
+Переменные, доступные для каждого типа компонента (в скобках — допустимые значения или диапазон; значение вне диапазона отклоняется с указанием причины, и сцена не меняется):
 
 | Компонент | Переменные |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
 | `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
-| `CameraComponent` | `fov`, `projection` (`Perspectiva`, `Ortografica`), `orthoSize`, `nearPlane`, `farPlane`, `speed` |
+| `CameraComponent` | `fov` (от 1 до 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (предпросмотр в реальном времени) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |
 | `Materiales` | `selectedRegion` |
 | `Color` | `color` |

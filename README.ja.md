@@ -17,6 +17,7 @@
 ### OS
 - **Linux**（Ubuntu 22.04/24.04、Debian 12 で動作確認）
 - **Windows**（MSVC + vcpkg、CI を参照）
+  - MinGW（MSYS2）でもビルド可能：ビルド時に必要な DLL を `FunshiEngineGL.exe` の横にコピーします（`FunshiEngineGL/cmake/CopiarDependenciasMinGW.cmake`）。そのため MSYS2 のターミナル外でも起動できます。ビルドで `no encontradas en ...` と表示された場合は、そのパッケージを `pacman` でインストールしてください。
 - **macOS**（実験的、専用 CI なし）
 
 ### システム依存パッケージ（Linux）

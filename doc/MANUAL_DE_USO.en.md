@@ -101,6 +101,13 @@ When a project is created, the engine generates the structure under
 > projects keep working: asset paths are stored relative to the project, not
 > as absolute paths.
 >
+> **The CLI uses the same folder.** On startup the editor records its data
+> folder in `ubicacion-motor.json`, inside the per-user data folder
+> (`%APPDATA%\FunshiEngineGL` on Windows, `~/.local/share/FunshiEngineGL` on
+> Linux). FunshiCLI uses it unless another one is configured (`projectsDataDir`
+> or `FUNSHI_DATA_DIR`), so projects created with the CLI show up in the
+> editor. An exported game does not record it.
+>
 > The startup log (`logs/FunshiEngineGL_<YYYYMMDD_HHMMSS>.log`, see the tree)
 > also lives in that data folder, so it is written even when the engine is in
 > a folder it cannot write to. If that folder is not writable either, the engine
@@ -2096,14 +2103,14 @@ variable's type:
 | `Vec2`, `Vec3`, `Vec4` | The numbers separated by spaces or commas | `1 2 3` |
 | `Enumeracion` | One of the accepted values | `Puntual` |
 
-The variables available per component type:
+The variables available per component type (in parentheses, the allowed values or the range; an out-of-range value is rejected with the reason and the scene does not change):
 
 | Component | Variables |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
 | `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
-| `CameraComponent` | `fov`, `projection` (`Perspectiva`, `Ortografica`), `orthoSize`, `nearPlane`, `farPlane`, `speed` |
+| `CameraComponent` | `fov` (1 to 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (live preview) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |
 | `Materiales` | `selectedRegion` |
 | `Color` | `color` |

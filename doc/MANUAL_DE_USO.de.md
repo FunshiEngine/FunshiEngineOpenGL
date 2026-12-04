@@ -103,6 +103,14 @@ Beim Erstellen eines Projekts legt die Engine die Struktur unter
 > gemeldet. Migrierte Projekte funktionieren weiter: Asset-Pfade werden relativ
 > zum Projekt gespeichert, nicht absolut.
 >
+> **Die CLI verwendet denselben Ordner.** Beim Start trägt der Editor seinen
+> Datenordner in `ubicacion-motor.json` im benutzerspezifischen Datenordner
+> ein (`%APPDATA%\FunshiEngineGL` unter Windows,
+> `~/.local/share/FunshiEngineGL` unter Linux). FunshiCLI verwendet ihn, wenn
+> kein anderer konfiguriert ist (`projectsDataDir` oder `FUNSHI_DATA_DIR`);
+> so erscheinen mit der CLI erstellte Projekte im Editor. Ein exportiertes
+> Spiel trägt ihn nicht ein.
+>
 > Das Start-Log (`logs/FunshiEngineGL_<JJJJMMTT_HHMMSS>.log`, siehe Baum)
 > liegt ebenfalls in diesem Datenordner, sodass es auch dann geschrieben wird,
 > wenn die Engine in einem schreibgeschützten Ordner liegt. Ist auch dieser
@@ -2213,14 +2221,14 @@ interpretiert:
 | `Vec2`, `Vec3`, `Vec4` | Die Zahlen, durch Leerzeichen oder Kommas getrennt | `1 2 3` |
 | `Enumeracion` | Einer der zulässigen Werte | `Puntual` |
 
-Die je Komponententyp verfügbaren Variablen:
+Die je Komponententyp verfügbaren Variablen (in Klammern die zulässigen Werte oder der Bereich; ein Wert außerhalb des Bereichs wird mit Begründung abgelehnt, und die Szene bleibt unverändert):
 
 | Komponente | Variablen |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
 | `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
-| `CameraComponent` | `fov`, `projection` (`Perspectiva`, `Ortografica`), `orthoSize`, `nearPlane`, `farPlane`, `speed` |
+| `CameraComponent` | `fov` (1 bis 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (Live-Vorschau) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |
 | `Materiales` | `selectedRegion` |
 | `Color` | `color` |
