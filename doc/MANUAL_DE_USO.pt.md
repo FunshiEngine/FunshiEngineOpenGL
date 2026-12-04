@@ -101,6 +101,13 @@ Ao criar um projeto, o motor gera a estrutura em
 > funcionando: os caminhos dos assets são salvos relativos ao projeto, não
 > absolutos.
 >
+> **A CLI usa a mesma pasta.** Ao iniciar, o editor anota a sua pasta de dados
+> em `ubicacion-motor.json`, dentro da pasta de dados por usuário
+> (`%APPDATA%\FunshiEngineGL` no Windows, `~/.local/share/FunshiEngineGL` no
+> Linux). A FunshiCLI a usa se não tiver outra configurada (`projectsDataDir`
+> ou `FUNSHI_DATA_DIR`), assim os projetos criados com a CLI aparecem no
+> editor. Um jogo exportado não a anota.
+>
 > O log de inicialização (`logs/FunshiEngineGL_<AAAAMMDD_HHMMSS>.log`, veja a árvore)
 > também fica nessa pasta de dados, de modo que é gravado mesmo que o motor
 > esteja em uma pasta onde não se pode escrever. Se essa pasta também não

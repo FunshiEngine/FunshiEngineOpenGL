@@ -101,6 +101,13 @@ Al crear un proyecto, el motor genera la estructura bajo
 > migran siguen funcionando: las rutas de assets se guardan relativas al
 > proyecto, no absolutas.
 >
+> **La CLI usa la misma carpeta.** Al arrancar, el editor anota su carpeta de
+> datos en `ubicacion-motor.json`, dentro de la carpeta de datos por usuario
+> (`%APPDATA%\FunshiEngineGL` en Windows, `~/.local/share/FunshiEngineGL` en
+> Linux). FunshiCLI la usa si no se le configuró otra (`projectsDataDir` o
+> `FUNSHI_DATA_DIR`), así los proyectos creados con la CLI aparecen en el
+> editor. Un juego exportado no la anota.
+>
 > El log de arranque (`logs/FunshiEngineGL_<AAAAMMDD_HHMMSS>.log`, ver el árbol)
 > vive también en esa carpeta de datos, de modo que se escribe aunque el motor
 > esté en una carpeta de la que no se pueda escribir. Si esa carpeta tampoco

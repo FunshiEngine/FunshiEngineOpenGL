@@ -205,6 +205,24 @@ std::string directorioEjecutable() {
     return exeDir();
 }
 
+std::string rutaEjecutable() {
+#ifdef _WIN32
+    char exe[4096] = {};
+    const DWORD n = GetModuleFileNameA(nullptr, exe, sizeof(exe));
+    if (n == 0 || n >= sizeof(exe)) return "";
+    return std::string(exe, static_cast<std::size_t>(n));
+#else
+    char link[4096] = {};
+    const ssize_t n = readlink("/proc/self/exe", link, sizeof(link) - 1);
+    if (n <= 0) return "";
+    return std::string(link, static_cast<std::size_t>(n));
+#endif
+}
+
+std::string directorioDatosPorUsuario() {
+    return directorioDatosUsuario();
+}
+
 std::string directorioBase() {
     return baseResuelta();
 }
