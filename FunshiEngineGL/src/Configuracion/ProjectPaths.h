@@ -39,6 +39,13 @@ namespace ProjectPaths {
 
 // Directorio del ejecutable (ancla portable: config/proyectos junto al binario)
 std::string directorioEjecutable();
+// Ruta completa del ejecutable del proceso (vacia si no se pudo obtener).
+std::string rutaEjecutable();
+
+// Carpeta de datos por usuario: %APPDATA%\FunshiEngineGL en Windows,
+// $XDG_DATA_HOME/FunshiEngineGL o ~/.local/share/FunshiEngineGL en Linux.
+// Vacia si el proceso no tiene carpeta de usuario definida.
+std::string directorioDatosPorUsuario();
 
 // Raiz FunshiEngine-DATA, donde viven los proyectos, las escenas y la configuracion.
 //

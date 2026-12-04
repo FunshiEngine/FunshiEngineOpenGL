@@ -102,5 +102,6 @@ void seccion22();
 void seccion23();
 void seccion24();
 void seccion25();
+void seccion26(const fs::path& base);
 
 #endif
