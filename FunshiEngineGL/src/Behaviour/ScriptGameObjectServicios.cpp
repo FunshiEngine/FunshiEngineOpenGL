@@ -125,7 +125,20 @@ const ScriptServices* tablaServicios() {
         /* .objetosPorNombre   = */ serviciosObjetosPorNombre,
         /* .distanciaEntreObjetos = */ serviciosDistanciaEntreObjetos,
         /* .interfazNativaListarWidgets = */ serviciosInterfazNativaListarWidgets,
-        /* .version           = */ 15,
+        /* --- v16 (runtime v21): Input Actions --- */
+        /* .accionActiva      = */ serviciosAccionActiva,
+        /* .accionPresionada  = */ serviciosAccionPresionada,
+        /* .accionSoltada     = */ serviciosAccionSoltada,
+        /* .accionValor       = */ serviciosAccionValor,
+        /* .accionEje2D       = */ serviciosAccionEje2D,
+        /* .accionDefinir     = */ serviciosAccionDefinir,
+        /* .accionAgregarBinding = */ serviciosAccionAgregarBinding,
+        /* .accionReemplazarBindings = */ serviciosAccionReemplazarBindings,
+        /* .accionUltimaTeclaPresionada = */ serviciosAccionUltimaTeclaPresionada,
+        /* .accionListarJson  = */ serviciosAccionListarJson,
+        /* .accionGuardarPerfil = */ serviciosAccionGuardarPerfil,
+        /* .accionRestablecer = */ serviciosAccionRestablecer,
+        /* .version           = */ 16,
     };
     return &tabla;
 }

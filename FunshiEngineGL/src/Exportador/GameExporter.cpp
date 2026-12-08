@@ -472,6 +472,22 @@ bool GameExporter::copiarAssetsYDependencias(const std::string& buildDir) {
         }
     }
 
+    // 4b. Copiar mapa de acciones de entrada del juego (InputActions.json) si existe
+    const std::string inputActionsOrigen =
+        EditorConfig::directorioMemory(cfg_.nombreProyecto) + "/InputActions.json";
+    const std::string inputActionsDestino =
+        cfg_.directorioSalida + "/Data/InputActions.json";
+    if (fs::exists(inputActionsOrigen, ec)) {
+        fs::create_directories(fs::path(inputActionsDestino).parent_path(), ec);
+        fs::copy_file(inputActionsOrigen, inputActionsDestino,
+                      fs::copy_options::overwrite_existing, ec);
+        if (ec) {
+            log("Error copiando InputActions.json: " + ec.message());
+        } else {
+            log("InputActions.json copiado a Data/");
+        }
+    }
+
     // 5. Copiar contenido de assets del proyecto (srcTest/Assets/ -> raíz del juego)
     // Las rutas en Scene.db son relativas a Assets/ (ej: "Assets/Modelos/Cube.obj")
     // Para que funcionen en el juego exportado, Assets/ debe estar en la raíz

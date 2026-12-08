@@ -1165,6 +1165,27 @@ if(WIN32)
     target_compile_definitions(terreno-tests PRIVATE _HAS_STD_BYTE=0)
 endif()
 
+# --- Pruebas headless del motor de Input Actions para juegos ------------------
+add_executable(input-actions-tests
+    ${FUNSHI_TESTS_CI_DIR}/InputActionsTests.cpp
+)
+target_include_directories(input-actions-tests PRIVATE
+    ${SRC_DIR}
+    ${FUNSHI_TESTS_CI_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+)
+target_link_libraries(input-actions-tests PRIVATE funshi_engine)
+set_target_properties(input-actions-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME input-actions-tests COMMAND input-actions-tests)
+if(WIN32)
+    target_link_libraries(input-actions-tests PRIVATE dbghelp)
+    target_compile_definitions(input-actions-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
+
 # --- Pruebas headless del sistema de Prefabs (round-trip y validacion) -------
 # Cubre: guardar prefab -> instanciar -> conservar nombre, tag, jerarquia,
 # componentes, Transform; PrefabLibrary cache y validacion de archivos corruptos.
@@ -1940,6 +1961,8 @@ add_executable(scripts-tests
 target_compile_definitions(scripts-tests PRIVATE
     FUNSHI_CXX_COMPILER="${CMAKE_CXX_COMPILER}"
     FUNSHI_CXX_RUNTIME_FLAG="${FUNSHI_CXX_RUNTIME_FLAG}")
+target_include_directories(scripts-tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/External)
 set_target_properties(scripts-tests PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON

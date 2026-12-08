@@ -144,6 +144,10 @@ void configurarGUI(ContextoEditor& c) {
                 editorConfig.guardarProyecto(gestor.proyectoActual());
                 return;
             }
+            if (std::string(ev.nombreVentana) == WindowNames::InputActions) {
+                scene->setVentanaAccionesAbierta(ev.abierta);
+                return;
+            }
             editorConfig.datos().estadoVentanas[ev.nombreVentana] = ev.abierta;
             managerOfGUI->setEstadoVentana(ev.nombreVentana, ev.abierta);
             editorConfig.guardarProyecto(gestor.proyectoActual());

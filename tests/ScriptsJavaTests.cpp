@@ -339,7 +339,20 @@ const ScriptServices* tablaServicios() {
         [](const char*, void**, int) { return 0; },          // objetosPorNombre
         [](const void*, const void*) { return 5.0f; },       // distanciaEntreObjetos
         [](const void*) { return "lbl_titulo\nbtn_jugar"; }, // interfazNativaListarWidgets
-        15,  // version
+        // --- v16 (runtime v21): Input Actions ---
+        [](const char* n) { return n && std::string(n) == "Saltar"; },  // accionActiva
+        [](const char* n) { return n && std::string(n) == "Saltar"; },  // accionPresionada
+        [](const char*) { return false; },                               // accionSoltada
+        [](const char* n) { return (n && std::string(n) == "MoverX") ? 0.75f : 0.0f; },  // accionValor
+        [](const char*, float* x, float* y) { if (x) *x = 0.5f; if (y) *y = -0.5f; },    // accionEje2D
+        [](const char*, int) { return true; },                           // accionDefinir
+        [](const char*, const char*, const char*, float, int) { return true; },          // accionAgregarBinding
+        [](const char*, const char*, const char*) { return true; },      // accionReemplazarBindings
+        []() { return "SPACE"; },                                        // accionUltimaTeclaPresionada
+        []() { return "{\"version\":1,\"acciones\":[]}"; },              // accionListarJson
+        [](const char*) { return true; },                                // accionGuardarPerfil
+        []() { return true; },                                           // accionRestablecer
+        16,  // version
     };
     return &servicios;
 }

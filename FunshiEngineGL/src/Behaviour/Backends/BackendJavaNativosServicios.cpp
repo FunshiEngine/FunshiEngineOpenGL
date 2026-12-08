@@ -411,3 +411,103 @@ jstring nativoInterfazNativaListarWidgets(JNIEnv* env, jclass, jlong interfaz) {
         comoObjeto(interfaz));
     return env->NewStringUTF(lista ? nuevoNombreUTF8(lista).c_str() : "");
 }
+
+jboolean nativoAccionActiva(JNIEnv* env, jclass, jstring nombre) {
+    if (!nombre) return JNI_FALSE;
+    const std::string n = leerCadena(env, nombre);
+    return MotorScript::tablaServicios()->accionActiva(n.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoAccionPresionada(JNIEnv* env, jclass, jstring nombre) {
+    if (!nombre) return JNI_FALSE;
+    const std::string n = leerCadena(env, nombre);
+    return MotorScript::tablaServicios()->accionPresionada(n.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoAccionSoltada(JNIEnv* env, jclass, jstring nombre) {
+    if (!nombre) return JNI_FALSE;
+    const std::string n = leerCadena(env, nombre);
+    return MotorScript::tablaServicios()->accionSoltada(n.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jfloat nativoAccionValor(JNIEnv* env, jclass, jstring nombre) {
+    if (!nombre) return 0.0f;
+    const std::string n = leerCadena(env, nombre);
+    return MotorScript::tablaServicios()->accionValor(n.c_str());
+}
+
+jfloatArray nativoAccionEje2D(JNIEnv* env, jclass, jstring nombre) {
+    float xy[2] = {0.0f, 0.0f};
+    if (nombre) {
+        const std::string n = leerCadena(env, nombre);
+        MotorScript::tablaServicios()->accionEje2D(n.c_str(), &xy[0], &xy[1]);
+    }
+    jfloatArray arr = env->NewFloatArray(2);
+    if (arr) env->SetFloatArrayRegion(arr, 0, 2, xy);
+    return arr;
+}
+
+jboolean nativoAccionDefinir(JNIEnv* env, jclass, jstring nombre, jint tipo) {
+    if (!nombre) return JNI_FALSE;
+    const std::string n = leerCadena(env, nombre);
+    return MotorScript::tablaServicios()->accionDefinir(n.c_str(),
+                                                        static_cast<int>(tipo))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoAccionAgregarBinding(JNIEnv* env, jclass, jstring nombre,
+                                    jstring dispositivo, jstring codigo,
+                                    jfloat escala, jint componente) {
+    if (!nombre || !codigo) return JNI_FALSE;
+    const std::string n = leerCadena(env, nombre);
+    const std::string d = dispositivo ? leerCadena(env, dispositivo) : "";
+    const std::string c = leerCadena(env, codigo);
+    return MotorScript::tablaServicios()->accionAgregarBinding(
+               n.c_str(), d.c_str(), c.c_str(), escala,
+               static_cast<int>(componente))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoAccionReemplazarBindings(JNIEnv* env, jclass, jstring nombre,
+                                        jstring dispositivo, jstring codigo) {
+    if (!nombre || !codigo) return JNI_FALSE;
+    const std::string n = leerCadena(env, nombre);
+    const std::string d = dispositivo ? leerCadena(env, dispositivo) : "";
+    const std::string c = leerCadena(env, codigo);
+    return MotorScript::tablaServicios()->accionReemplazarBindings(
+               n.c_str(), d.c_str(), c.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jstring nativoAccionUltimaTeclaPresionada(JNIEnv* env, jclass) {
+    const char* s =
+        MotorScript::tablaServicios()->accionUltimaTeclaPresionada();
+    return env->NewStringUTF(s ? nuevoNombreUTF8(s).c_str() : "");
+}
+
+jstring nativoAccionListarJson(JNIEnv* env, jclass) {
+    const char* s = MotorScript::tablaServicios()->accionListarJson();
+    return env->NewStringUTF(s ? nuevoNombreUTF8(s).c_str() : "{}");
+}
+
+jboolean nativoAccionGuardarPerfil(JNIEnv* env, jclass, jstring rutaOpcional) {
+    const std::string r = rutaOpcional ? leerCadena(env, rutaOpcional) : "";
+    return MotorScript::tablaServicios()->accionGuardarPerfil(
+               r.empty() ? nullptr : r.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoAccionRestablecer(JNIEnv*, jclass) {
+    return MotorScript::tablaServicios()->accionRestablecer() ? JNI_TRUE
+                                                              : JNI_FALSE;
+}

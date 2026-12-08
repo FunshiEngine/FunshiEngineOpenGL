@@ -424,6 +424,21 @@ jboolean nativoBotonMouseSoltado(JNIEnv*, jclass, jint boton);
 void nativoFijarCursorBloqueado(JNIEnv*, jclass, jboolean bloqueado);
 jboolean nativoCursorBloqueado(JNIEnv*, jclass);
 jboolean nativoFijarCamaraActiva(JNIEnv*, jclass, jlong objetoCamara);
+jboolean nativoAccionActiva(JNIEnv* env, jclass, jstring nombre);
+jboolean nativoAccionPresionada(JNIEnv* env, jclass, jstring nombre);
+jboolean nativoAccionSoltada(JNIEnv* env, jclass, jstring nombre);
+jfloat nativoAccionValor(JNIEnv* env, jclass, jstring nombre);
+jfloatArray nativoAccionEje2D(JNIEnv* env, jclass, jstring nombre);
+jboolean nativoAccionDefinir(JNIEnv* env, jclass, jstring nombre, jint tipo);
+jboolean nativoAccionAgregarBinding(JNIEnv* env, jclass, jstring nombre,
+                                    jstring dispositivo, jstring codigo,
+                                    jfloat escala, jint componente);
+jboolean nativoAccionReemplazarBindings(JNIEnv* env, jclass, jstring nombre,
+                                        jstring dispositivo, jstring codigo);
+jstring nativoAccionUltimaTeclaPresionada(JNIEnv* env, jclass);
+jstring nativoAccionListarJson(JNIEnv* env, jclass);
+jboolean nativoAccionGuardarPerfil(JNIEnv* env, jclass, jstring rutaOpcional);
+jboolean nativoAccionRestablecer(JNIEnv*, jclass);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
 
 // Estado de la unidad original: una sola instancia (se define en BackendJava.cpp).

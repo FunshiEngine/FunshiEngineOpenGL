@@ -144,6 +144,18 @@ const char* SRC_NATIVO =
     "    public static native boolean teclaSoltada(String tecla);\n"
     "    public static native float deltaMouseX();\n"
     "    public static native float deltaMouseY();\n"
+    "    public static native boolean accionActiva(String nombre);\n"
+    "    public static native boolean accionPresionada(String nombre);\n"
+    "    public static native boolean accionSoltada(String nombre);\n"
+    "    public static native float accionValor(String nombre);\n"
+    "    public static native float[] accionEje2D(String nombre);\n"
+    "    public static native boolean accionDefinir(String nombre, int tipo);\n"
+    "    public static native boolean accionAgregarBinding(String nombre, String dispositivo, String codigo, float escala, int componente);\n"
+    "    public static native boolean accionReemplazarBindings(String nombre, String dispositivo, String codigo);\n"
+    "    public static native String accionUltimaTeclaPresionada();\n"
+    "    public static native String accionListarJson();\n"
+    "    public static native boolean accionGuardarPerfil(String rutaOpcional);\n"
+    "    public static native boolean accionRestablecer();\n"
     "    private Nativo() {}\n"
     "}\n";
 // Classloader hijo (child-first) para HOT RELOAD real de Java: el classloader

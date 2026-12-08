@@ -171,6 +171,22 @@ int serviciosObjetosPorEtiqueta(const char* etiqueta, void** salida, int maxCant
 int serviciosObjetosPorNombre(const char* nombre, void** salida, int maxCantidad);
 float serviciosDistanciaEntreObjetos(const void* a, const void* b);
 const char* serviciosInterfazNativaListarWidgets(const void* interfaz);
+bool serviciosAccionActiva(const char* nombre);
+bool serviciosAccionPresionada(const char* nombre);
+bool serviciosAccionSoltada(const char* nombre);
+float serviciosAccionValor(const char* nombre);
+void serviciosAccionEje2D(const char* nombre, float* outX, float* outY);
+bool serviciosAccionDefinir(const char* nombre, int tipo);
+bool serviciosAccionAgregarBinding(const char* nombre, const char* dispositivo,
+                                   const char* codigo, float escala,
+                                   int componente);
+bool serviciosAccionReemplazarBindings(const char* nombre,
+                                       const char* dispositivo,
+                                       const char* codigo);
+const char* serviciosAccionUltimaTeclaPresionada();
+const char* serviciosAccionListarJson();
+bool serviciosAccionGuardarPerfil(const char* rutaOpcional);
+bool serviciosAccionRestablecer();
 
 }  // namespace MotorScript
 
