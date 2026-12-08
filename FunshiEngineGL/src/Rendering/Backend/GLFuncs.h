@@ -41,9 +41,22 @@
 #include <windows.h>
 #endif
 
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+#include <GLES3/gl3.h>
+#ifndef GL_CLAMP_TO_BORDER
+#define GL_CLAMP_TO_BORDER GL_CLAMP_TO_EDGE
+#endif
+#ifndef GL_R16
+#define GL_R16 0x822A
+#endif
+#ifndef GL_TEXTURE_BORDER_COLOR
+#define GL_TEXTURE_BORDER_COLOR 0x1004
+#endif
+#else
 #define GLFW_INCLUDE_NONE
 
 #include <GL/gl.h>
+#endif
 
 // El gl.h legacy de Windows es OpenGL 1.1: no define GL_CLAMP_TO_EDGE (GL
 // 1.2+), ni los tipos y constantes de GL 1.5/2.0/3.0 que el motor usa para los

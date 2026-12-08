@@ -58,6 +58,14 @@ public:
     // si no hay ninguno).
     const std::string& interactivoSobre() const { return idInteractivoSobre_; }
 
+    // Identificador del primer widget pulsado en el frame actual (vacio si ninguno).
+    std::string idPulsado() const {
+        for (std::size_t i = 0; i < estados_.size() && i < ids_.size(); ++i) {
+            if (estados_[i].pulsaEsteFrame) return ids_[i];
+        }
+        return {};
+    }
+
     // Borra los flancos de pulsacion (los "pulsado en este frame").
     void limpiarClics();
 

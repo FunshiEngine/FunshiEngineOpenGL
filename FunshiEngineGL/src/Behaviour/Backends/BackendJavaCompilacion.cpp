@@ -60,25 +60,20 @@ void escribirSiCambia(const std::string& ruta, const std::string& contenido) {
 
 }  // namespace
 
-bool BackendJava::compilarYCargar(const std::string& fuente,
-                                  const std::string& nombreClase,
-                                  ComportamientoCargado& salida,
-                                  std::string& error) {
+bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
+                              std::string& sdkDirOut,
+                              std::string& error) {
     std::error_code ec;
-    if (!fs::exists(fuente, ec)) {
-        error = "El fuente Java no existe:\n" + fuente;
-        return false;
-    }
-
     const std::string versionEsperada =
         std::to_string(MotorScript::versionRuntimeScript);
     const std::string cache =
         (fs::path(directorioCache()) / ("runtime_" + versionEsperada)).string();
     const std::string clasesDir = (fs::path(cache) / "clases").string();
     const std::string sdkDir = (fs::path(cache) / "sdk").string();
-    const std::string logPath = (fs::path(cache) / "javac.log").string();
+    const std::string logPath = (fs::path(cache) / "javac_sdk.log").string();
     const std::string versionSdk =
         (fs::path(sdkDir) / "runtime.version").string();
+
     fs::create_directories(sdkDir, ec);
     if (leerArchivo(versionSdk) != versionEsperada + "\n") {
         fs::remove_all(clasesDir, ec);
@@ -99,11 +94,56 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
         error = "No se pudo crear el cache Java: " + ec.message();
         return false;
     }
-    escribirSiCambia((fs::path(sdkDir) / "Comportamiento.java").string(),
-                     SRC_COMPORTAMIENTO);
-    escribirSiCambia((fs::path(sdkDir) / "Nativo.java").string(), SRC_NATIVO);
-    escribirSiCambia((fs::path(sdkDir) / "Cargador.java").string(),
-                     SRC_CARGADOR);
+
+    const std::string sdkComportamiento =
+        (fs::path(sdkDir) / "Comportamiento.java").string();
+    const std::string sdkNativo = (fs::path(sdkDir) / "Nativo.java").string();
+    const std::string sdkCargador =
+        (fs::path(sdkDir) / "Cargador.java").string();
+    escribirSiCambia(sdkComportamiento, SRC_COMPORTAMIENTO);
+    escribirSiCambia(sdkNativo, SRC_NATIVO);
+    escribirSiCambia(sdkCargador, SRC_CARGADOR);
+
+    const bool sdkListo =
+        fs::exists(fs::path(clasesDir) / "Comportamiento.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "Nativo.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "Cargador.class", ec);
+    if (!sdkListo) {
+        const std::string javac = javacExe();
+        if (!ResolucionJdk::compiladorEjecutable(javac)) {
+            error = "No se encontro javac para compilar el SDK JVM: " + javac +
+                    contextoHerramientas(clasesDir);
+            return false;
+        }
+        const std::vector<std::string> argv = {
+            javac, "-d", clasesDir, "-cp", clasesDir,
+            sdkComportamiento, sdkNativo, sdkCargador};
+        if (Proceso::ejecutar(argv, logPath) != 0) {
+            error = "Error al compilar el SDK JVM:\n" + leerArchivo(logPath);
+            return false;
+        }
+    }
+
+    clasesDirOut = clasesDir;
+    sdkDirOut = sdkDir;
+    return true;
+}
+
+bool BackendJava::compilarYCargar(const std::string& fuente,
+                                  const std::string& nombreClase,
+                                  ComportamientoCargado& salida,
+                                  std::string& error) {
+    std::error_code ec;
+    if (!fs::exists(fuente, ec)) {
+        error = "El fuente Java no existe:\n" + fuente;
+        return false;
+    }
+
+    std::string clasesDir;
+    std::string sdkDir;
+    if (!asegurarSdkJavaCompilado(clasesDir, sdkDir, error)) return false;
+    const std::string logPath =
+        (fs::path(clasesDir).parent_path() / "javac.log").string();
 
     auto mtime = [](const std::string& r) {
         std::error_code e;
@@ -115,14 +155,10 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
     const std::string claseCompilada =
         (fs::path(clasesDir) / (nombreClase + ".class")).string();
     const std::string mtimeFuente = mtime(fuente);
-    // La clase esta vigente si existe y no es mas vieja que el fuente: la
-    // salida la comparten los componentes que apuntan al mismo .java, asi
-    // que manda la frescura del archivo, no el mtime que guarda cada
-    // componente (vacio en uno recien cargado), igual que en BackendCpp.
     auto claseVigente = [&]() {
         std::error_code ecClase;
         const auto tClase = fs::last_write_time(claseCompilada, ecClase);
-        if (ecClase) return false; // no existe o ilegible: hay que compilar
+        if (ecClase) return false;
         std::error_code ecFuente;
         const auto tFuente = fs::last_write_time(fuente, ecFuente);
         if (ecFuente) return false;
@@ -131,9 +167,6 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
     const bool recompilar = !claseVigente();
     if (recompilar) {
         const std::string javac = javacExe();
-        // Un nombre suelto ("javac") lo resuelve el PATH de la maquina; una ruta
-        // absoluta que no existe no hay forma de ejecutarla, y el error de javac
-        // seria un "no se pudo ejecutar" sin decir que falta un JDK.
         if (!ResolucionJdk::compiladorEjecutable(javac)) {
             error = "No se encontro javac para compilar el script Java: " + javac +
                     "\n  hace falta un JDK (no un JRE) con bin/javac, o define "
@@ -145,10 +178,6 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
             (fs::path(sdkDir) / "Comportamiento.java").string();
         const std::string sdkNativo = (fs::path(sdkDir) / "Nativo.java").string();
         const std::string sdkCargador = (fs::path(sdkDir) / "Cargador.java").string();
-        // Sin shell (H-3 nivel 2): javac recibe cada ruta como argumento
-        // propio y el log lo redirige Proceso por handles/fd. Se borra el
-        // envoltorio de comillas que cmd.exe se comia (y con el, el
-        // std::system entero).
         const std::vector<std::string> argv = {
             javac,          "-d",          clasesDir,     "-cp",
             clasesDir,      sdkComportamiento, sdkNativo, sdkCargador,
@@ -160,6 +189,19 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
         }
     }
 
+    return cargarClaseJvmEnComportamiento(clasesDir, nombreClase, fuente,
+                                          mtimeFuente, "java", false, salida,
+                                          error);
+}
+
+bool cargarClaseJvmEnComportamiento(const std::string& clasesDir,
+                                    const std::string& nombreClase,
+                                    const std::string& fuente,
+                                    const std::string& mtimeFuente,
+                                    const char* lenguaje,
+                                    bool incluirPrivadosKotlin,
+                                    ComportamientoCargado& salida,
+                                    std::string& error) {
     if (!arrancarJvm(clasesDir, error)) return false;
     JNIEnv* env = entorno();
     MarcoLocalJNI marcoLocal(env);
@@ -258,12 +300,17 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
         return false;
     }
 
-    // Reflexion de los campos publicos (no estaticos) -> SerializeField.
+    // Reflexion de campos -> SerializeField. En Java se leen los campos publicos
+    // (getFields); en Kotlin las propiedades `var` compilan a backing fields
+    // privados con getters/setters, asi que se usa getDeclaredFields saltando
+    // estaticos y sinteticos ($).
     std::vector<ReflejoScripts::DefCampo> campos;
     jclass claseClass = env->FindClass("java/lang/Class");
     jmethodID obtenerCampos =
         claseClass
-            ? env->GetMethodID(claseClass, "getFields",
+            ? env->GetMethodID(claseClass,
+                               incluirPrivadosKotlin ? "getDeclaredFields"
+                                                     : "getFields",
                                "()[Ljava/lang/reflect/Field;")
             : nullptr;
     jmethodID nombreClaseJava =
@@ -330,6 +377,13 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
             static_cast<jstring>(env->CallObjectMethod(tipo, nombreClaseJava));
         const std::string nombre = leerCadena(env, jnombre);
         const std::string tipoNombre = leerCadena(env, jtipo);
+        if (!nombre.empty() && nombre[0] == '$') {
+            if (jnombre) env->DeleteLocalRef(jnombre);
+            if (jtipo) env->DeleteLocalRef(jtipo);
+            if (tipo) env->DeleteLocalRef(tipo);
+            env->DeleteLocalRef(campo);
+            continue;
+        }
 
         const std::string firma = firmarCaracter(tipoNombre);
         if (!firma.empty()) {
@@ -367,7 +421,7 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
     }
 
     salida.fuente = fuente;
-    salida.lenguaje = "java";
+    salida.lenguaje = lenguaje ? lenguaje : "java";
     salida.artefacto = clasesDir;
     salida.manejador = jvm().jvm;
     salida.instancia = env->NewGlobalRef(objeto);

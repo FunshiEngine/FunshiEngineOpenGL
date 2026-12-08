@@ -61,7 +61,10 @@ bool puntoBajoMouse(CameraComponent* camara, bool modo2D, glm::vec3& punto,
 }
 
 bool esScript(TipoArchivo tipo) {
-    return tipo == TipoArchivo::ScriptCpp || tipo == TipoArchivo::ScriptJava;
+    return tipo == TipoArchivo::ScriptCpp ||
+           tipo == TipoArchivo::ScriptJava ||
+           tipo == TipoArchivo::ScriptRust ||
+           tipo == TipoArchivo::ScriptKotlin;
 }
 
 }  // namespace

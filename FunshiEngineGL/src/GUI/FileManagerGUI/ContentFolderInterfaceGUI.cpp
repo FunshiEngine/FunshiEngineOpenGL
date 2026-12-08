@@ -94,6 +94,8 @@ void ContentFolderInterface::initGUI() {
         if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevaCarpeta).c_str())) {
             creandoCarpeta = true; creandoScript = false;
             creandoScriptJava = false;
+            creandoScriptRust = false;
+            creandoScriptKotlin = false;
             memset(nombreNuevo, 0, sizeof(nombreNuevo));
             abrirPopupNombre = true;
             ImGui::CloseCurrentPopup();
@@ -101,6 +103,8 @@ void ContentFolderInterface::initGUI() {
         if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoArchivo).c_str())) {
             creandoCarpeta = false; creandoScript = false;
             creandoScriptJava = false;
+            creandoScriptRust = false;
+            creandoScriptKotlin = false;
             memset(nombreNuevo, 0, sizeof(nombreNuevo));
             abrirPopupNombre = true;
             ImGui::CloseCurrentPopup();
@@ -207,6 +211,8 @@ void ContentFolderInterface::initGUI() {
         ImGui::Separator();
         if (ImGui::RadioButton("C++ (.cpp)", &tipoScriptSeleccionado, 0)) {}
         if (ImGui::RadioButton("Java (.java)", &tipoScriptSeleccionado, 1)) {}
+        if (ImGui::RadioButton("Rust (.rs)", &tipoScriptSeleccionado, 2)) {}
+        if (ImGui::RadioButton("Kotlin (.kt)", &tipoScriptSeleccionado, 3)) {}
         ImGui::Separator();
         const bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Continuar).c_str(), Ui::px(120, 0)) ||
                                 (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Enter));
@@ -214,6 +220,8 @@ void ContentFolderInterface::initGUI() {
             creandoCarpeta = false;
             creandoScript = (tipoScriptSeleccionado == 0);
             creandoScriptJava = (tipoScriptSeleccionado == 1);
+            creandoScriptRust = (tipoScriptSeleccionado == 2);
+            creandoScriptKotlin = (tipoScriptSeleccionado == 3);
             memset(nombreNuevo, 0, sizeof(nombreNuevo));
             abrirPopupNombre = true;
             ImGui::CloseCurrentPopup();

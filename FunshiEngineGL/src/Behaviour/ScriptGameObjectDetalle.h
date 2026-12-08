@@ -49,6 +49,7 @@
 #include "../Input/InputScripts.h"
 #include "../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../Objetos/Componentes/Interfaz/InterfaceComponent.h"
+#include "../Objetos/Componentes/Interfaz/InterfazGrafica.h"
 #include "../Objetos/Componentes/Interfaz/UIComponent.h"
 #include "../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../Objetos/Componentes/Efectos/AnimadorTransform.h"
@@ -171,6 +172,32 @@ int serviciosObjetosPorEtiqueta(const char* etiqueta, void** salida, int maxCant
 int serviciosObjetosPorNombre(const char* nombre, void** salida, int maxCantidad);
 float serviciosDistanciaEntreObjetos(const void* a, const void* b);
 const char* serviciosInterfazNativaListarWidgets(const void* interfaz);
+bool serviciosAccionActiva(const char* nombre);
+bool serviciosAccionPresionada(const char* nombre);
+bool serviciosAccionSoltada(const char* nombre);
+float serviciosAccionValor(const char* nombre);
+void serviciosAccionEje2D(const char* nombre, float* outX, float* outY);
+bool serviciosAccionDefinir(const char* nombre, int tipo);
+bool serviciosAccionAgregarBinding(const char* nombre, const char* dispositivo,
+                                   const char* codigo, float escala,
+                                   int componente);
+bool serviciosAccionReemplazarBindings(const char* nombre,
+                                       const char* dispositivo,
+                                       const char* codigo);
+const char* serviciosAccionUltimaTeclaPresionada();
+const char* serviciosAccionListarJson();
+bool serviciosAccionGuardarPerfil(const char* rutaOpcional);
+bool serviciosAccionRestablecer();
+void* serviciosInterfazGraficaDeObjeto(const char* nombreObjeto);
+bool serviciosInterfazCapaActiva(const void* interfazGrafica, const char* idCapa);
+bool serviciosInterfazCapaEstablecerActiva(void* interfazGrafica,
+                                           const char* idCapa, bool activa);
+bool serviciosInterfazEstadoFijar(void* interfazGrafica, const char* clave,
+                                  const char* valorJson);
+const char* serviciosInterfazEstadoLeer(const void* interfazGrafica,
+                                        const char* clave);
+bool serviciosInterfazCapaBotonPulsado(const void* interfazGrafica,
+                                       const char* idCapa, const char* idWidget);
 
 }  // namespace MotorScript
 

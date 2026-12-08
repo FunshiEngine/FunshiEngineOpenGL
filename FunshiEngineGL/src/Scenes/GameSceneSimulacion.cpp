@@ -201,6 +201,8 @@ void GameScene::limpiarRuntimeSimulacion() {
     // una nueva partida no arrastre datos de la anterior.
     estadoInterfaces_.vaciar();
     overlayInterfaces_.vaciar();
+    interfacesNativas_.clear();
+    interfacesGraficas_.clear();
 }
 
 bool GameScene::isSimulacionPausada() const noexcept { return simulacionPausada; }

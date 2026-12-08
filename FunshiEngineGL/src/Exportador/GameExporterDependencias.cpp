@@ -22,16 +22,18 @@
 
 std::vector<GameExporter::Plataforma> GameExporter::plataformasDisponibles() {
 #ifdef _WIN32
-    // En Windows el toolchain de MinGW es el nativo: se exporta a Windows.
-    return {Plataforma::Windows};
+    // En Windows el toolchain de MinGW es el nativo y se soporta Android Gradle/NDK.
+    return {Plataforma::Windows, Plataforma::Android};
 #else
-    // En Linux se exporta a Linux y, si se quiere, se cruza a Windows con el
-    // toolchain de MinGW.
-    return {Plataforma::Linux, Plataforma::Windows};
+    // En Linux se exporta a Linux, Windows cruzado (MinGW) y Android (Gradle/NDK).
+    return {Plataforma::Linux, Plataforma::Windows, Plataforma::Android};
 #endif
 }
 
 const char* GameExporter::etiquetaPlataforma(Plataforma plataforma) {
+    if (plataforma == Plataforma::Android) {
+        return "Android (APK / Gradle NDK)";
+    }
 #ifdef _WIN32
     (void)plataforma;
     return Localizacion::tr(Localizacion::Texto::PlataformaWindowsNativo);

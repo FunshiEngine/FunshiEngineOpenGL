@@ -25,6 +25,7 @@
 #include <cstddef>
 
 #include "../Configuracion/Apariencia.h"
+#include "../Configuracion/AtajosTecladoEditor.h"
 
 class GameObject;
 
@@ -51,6 +52,7 @@ enum class EditorEventType {
     ArchivosReubicados,   // archivo/carpeta movido o renombrado en el explorador -> Reescribir referencias
     AbrirEnEditorTexto,   // doble clic en un archivo de texto del explorador -> editor de texto (ruta)
     EscalaInterfazCambio, // escala de la interfaz elegida en Opciones (0 = la del monitor)
+    AtajosEditorCambio,   // mapa de atajos/teclas del editor -> EditorInput + Configuracion.json
 };
 
 // Datos declarativos segun el tipo (punteros NO propietarios; cadenas por
@@ -93,6 +95,7 @@ struct EditorEvent {
     // Para AparienciaCambio: el perfil COMPLETO (tema, B/N, acento y fondo).
     // Se transporta por valor como un DTO puro, sin punteros a la escena.
     Apariencia apariencia;
+    MapaAtajosEditor atajosEditor;
 
     // Para ArchivosReubicados: rutas ABSOLUTAS anterior y nueva del elemento
     // que se movio o renombro dentro del explorador. main (unico suscriptor)

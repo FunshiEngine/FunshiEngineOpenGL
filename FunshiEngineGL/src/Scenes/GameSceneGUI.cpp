@@ -21,6 +21,7 @@
 #include "../Localizacion/Localizacion.h"
 #include "../Mods/Api/RegistroPanelesMods.h"
 #include "../Objetos/GameObjectFactory.h"
+#include "../Objetos/Componentes/Interfaz/InterfazGrafica.h"
 #include "../GUI/WindowNames.h"
 
 using Localizacion::Texto;
@@ -52,6 +53,7 @@ void GameScene::GUI() {
     pintarPanelSceneView();
     pintarViewportsGUI();
     pintarVentanaCamaras();
+    pintarVentanaAccionesJuego();
     pintarVistaInterfaz();
     if (managerGUI) managerGUI->getStatusBarGUI()->printGUI();
     ImGui::EndDisabled();
@@ -211,11 +213,14 @@ bool GameScene::interfazNativaHabilitada() const noexcept {
 
 void GameScene::actualizarInterfazNativa() {
     interfacesNativas_.clear();
+    interfacesGraficas_.clear();
     if (!interfazNativaHabilitada()) return;
 
     interfacesNativas_ =
         InterfacesJuego::recolectarUINativas(getGameObjectsScene());
-    if (interfacesNativas_.empty()) return;
+    interfacesGraficas_ =
+        InterfacesJuego::recolectarInterfacesGraficas(getGameObjectsScene());
+    if (interfacesNativas_.empty() && interfacesGraficas_.empty()) return;
 
     // El raton llega por el mismo canal que el resto de la GUI (el ImGuiIO).
     // Sin contexto de ImGui no hay puntero que mirar.
@@ -230,8 +235,38 @@ void GameScene::actualizarInterfazNativa() {
 
     const float ancho = io.DisplaySize.x;
     const float alto = io.DisplaySize.y;
-    for (UIComponent* interfaz : interfacesNativas_) {
-        interfaz->actualizarInteraccion(entrada, ancho, alto);
+    bool capturado = false;
+    const EntradaUI entradaBloqueada{Vec2UI{-1e6f, -1e6f}, false, false};
+
+    for (auto it = interfacesGraficas_.rbegin();
+         it != interfacesGraficas_.rend(); ++it) {
+        InterfazGrafica* ig = *it;
+        if (!ig) continue;
+        if (ig->actualizarInteraccion(capturado ? entradaBloqueada : entrada,
+                                      ancho, alto)) {
+            capturado = true;
+        }
+        // Sincronizar estado compartido hacia adaptadores Web de este componente.
+        const std::string estadoJson = ig->estado().serializarJson();
+        for (CapaInterfaz& capa : ig->capas()) {
+            if (capa.tipo == TipoCapaInterfaz::Web && capa.activa &&
+                !capa.web.rutaHtml.empty()) {
+                if (InterfaceComponent* adapt =
+                        capa.sincronizarAdaptadorWeb(true, ig->getZ())) {
+                    estadoInterfaces_.establecerEstado(adapt, estadoJson);
+                }
+            }
+        }
+    }
+    for (auto it = interfacesNativas_.rbegin();
+         it != interfacesNativas_.rend(); ++it) {
+        UIComponent* interfaz = *it;
+        if (!interfaz) continue;
+        interfaz->actualizarInteraccion(capturado ? entradaBloqueada : entrada,
+                                        ancho, alto);
+        if (!capturado && interfaz->sistema().hayInteractivoSobre()) {
+            capturado = true;
+        }
     }
 }
 
@@ -239,25 +274,52 @@ void GameScene::pintarInterfazNativa() {
     if (!interfazNativaHabilitada()) return;
     if (!uiRenderer_) return;
 
-    if (interfacesNativas_.empty()) {
+    if (interfacesNativas_.empty() && interfacesGraficas_.empty()) {
         interfacesNativas_ =
             InterfacesJuego::recolectarUINativas(getGameObjectsScene());
+        interfacesGraficas_ =
+            InterfacesJuego::recolectarInterfacesGraficas(getGameObjectsScene());
     }
-    if (interfacesNativas_.empty()) return;
+    if (interfacesNativas_.empty() && interfacesGraficas_.empty()) return;
 
     const ImGuiIO& io = ImGui::GetIO();
     ImDrawList* dibujo = ImGui::GetForegroundDrawList();
     for (UIComponent* interfaz : interfacesNativas_) {
-        // El layout se (re)calcula aqui por si el frame de entrada no corrio
-        // (por ejemplo, con la simulacion en pausa).
         interfaz->lienzo().layout(io.DisplaySize.x, io.DisplaySize.y);
         uiRenderer_->dibujar(interfaz->lienzo(), interfaz->sistema(), dibujo);
+    }
+    for (InterfazGrafica* ig : interfacesGraficas_) {
+        if (!ig || !ig->estaActiva()) continue;
+        const bool hayEstado = !ig->estado().entradas().empty();
+        for (CapaInterfaz* capa : ig->capasActivasOrdenadas()) {
+            if (!capa) continue;
+            if (capa->tipo != TipoCapaInterfaz::Nativa &&
+                capa->tipo != TipoCapaInterfaz::Kotlin) {
+                continue;
+            }
+            if (hayEstado) {
+                LienzoUI copia = capa->lienzoNativo;
+                for (WidgetUI& w : copia.widgets()) {
+                    if (!w.texto.empty() && w.texto.find("{{") != std::string::npos) {
+                        w.texto = ig->estado().resolverPlaceholders(w.texto);
+                    }
+                }
+                copia.layout(io.DisplaySize.x, io.DisplaySize.y);
+                uiRenderer_->dibujar(copia, capa->sistemaNativo, dibujo);
+            } else {
+                capa->lienzoNativo.layout(io.DisplaySize.x, io.DisplaySize.y);
+                uiRenderer_->dibujar(capa->lienzoNativo, capa->sistemaNativo, dibujo);
+            }
+        }
     }
 }
 
 bool GameScene::ratonSobreInterfazNativa() const noexcept {
     for (const UIComponent* interfaz : interfacesNativas_) {
         if (interfaz && interfaz->sistema().hayInteractivoSobre()) return true;
+    }
+    for (const InterfazGrafica* ig : interfacesGraficas_) {
+        if (ig && ig->hayInteractivoSobre()) return true;
     }
     return false;
 }
@@ -448,5 +510,181 @@ void GameScene::pintarVentanaCamaras() {
         }
     }
 
+    ImGui::End();
+}
+
+void GameScene::pintarVentanaAccionesJuego() {
+    if (!ventanaAccionesAbierta_) return;
+    ImGui::SetNextWindowSize(ImVec2(560.0f, 420.0f), ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin("Controles del juego (Input Actions)###ControlesJuego",
+                      &ventanaAccionesAbierta_)) {
+        ImGui::End();
+        return;
+    }
+
+    MapaAccionesJuego& mapa = inputScripts.mapaAcciones();
+
+    ImGui::TextDisabled("Presets:");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("FPS")) {
+        mapa.aplicarPreset("fps");
+        guardarAccionesJuego();
+        mostrarMensaje("Preset FPS aplicado a InputActions.json");
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Plataformas 2D")) {
+        mapa.aplicarPreset("platformer2d");
+        guardarAccionesJuego();
+        mostrarMensaje("Preset Plataformas 2D aplicado");
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Top-Down")) {
+        mapa.aplicarPreset("topdown");
+        guardarAccionesJuego();
+        mostrarMensaje("Preset Top-Down aplicado");
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Guardar")) {
+        if (guardarAccionesJuego()) {
+            mostrarMensaje("InputActions.json guardado");
+        }
+    }
+
+    ImGui::Separator();
+
+    // Formulario para crear nueva accion.
+    static char nuevaNombre[64] = "";
+    static int nuevoTipo = 0;
+    const char* kTipos[] = {"Digital", "Eje1D", "Eje2D"};
+    ImGui::SetNextItemWidth(180.0f);
+    ImGui::InputTextWithHint("##NuevaAccionNombre", "Nombre (ej. Saltar)",
+                             nuevaNombre, sizeof(nuevaNombre));
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(100.0f);
+    ImGui::Combo("##NuevaAccionTipo", &nuevoTipo, kTipos, 3);
+    ImGui::SameLine();
+    if (ImGui::Button("+ Accion") && nuevaNombre[0] != '\0') {
+        const TipoAccionJuego t =
+            nuevoTipo == 1 ? TipoAccionJuego::Eje1D
+                           : (nuevoTipo == 2 ? TipoAccionJuego::Eje2D
+                                             : TipoAccionJuego::Digital);
+        if (mapa.definirAccion(nuevaNombre, t)) {
+            nuevaNombre[0] = '\0';
+            guardarAccionesJuego();
+        }
+    }
+
+    ImGui::Separator();
+
+    // Captura de tecla para un binding en edicion.
+    static std::string capturandoAccion;
+    static char nuevoCodigo[64] = "SPACE";
+    static int nuevoDisp = 0;
+    static float nuevaEscala = 1.0f;
+    static int nuevoComp = 0;
+    const char* kDispositivos[] = {"teclado",       "mouse_boton",
+                                   "mouse_eje",     "gamepad_boton",
+                                   "gamepad_eje",   "tactil_virtual"};
+
+    if (ImGui::BeginChild("##ListaAccionesJuego", ImVec2(0.0f, 0.0f), true)) {
+        const auto accionesCopia = mapa.acciones();
+        for (std::size_t idx = 0; idx < accionesCopia.size(); ++idx) {
+            const AccionJuego& acc = accionesCopia[idx];
+            ImGui::PushID(static_cast<int>(idx));
+            const std::string header =
+                acc.nombre + "  [" + nombreTipoAccion(acc.tipo) + "] (" +
+                std::to_string(acc.bindings.size()) + ")###Acc_" + acc.nombre;
+            bool abierto = ImGui::CollapsingHeader(
+                header.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+            ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - 75.0f);
+            if (ImGui::SmallButton("Eliminar")) {
+                mapa.eliminarAccion(acc.nombre);
+                guardarAccionesJuego();
+                ImGui::PopID();
+                break;
+            }
+            if (abierto) {
+                for (std::size_t bIdx = 0; bIdx < acc.bindings.size(); ++bIdx) {
+                    const BindingEntrada& b = acc.bindings[bIdx];
+                    ImGui::PushID(static_cast<int>(bIdx));
+                    ImGui::BulletText(
+                        "%s : %s (escala=%.2f, comp=%d, zm=%.2f)",
+                        nombreDispositivoEntrada(b.dispositivo),
+                        b.codigo.c_str(), b.escala, b.componente, b.zonaMuerta);
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("X")) {
+                        mapa.eliminarBinding(acc.nombre, bIdx);
+                        guardarAccionesJuego();
+                        ImGui::PopID();
+                        break;
+                    }
+                    ImGui::PopID();
+                }
+
+                // Fila para agregar un binding a esta accion.
+                ImGui::Indent();
+                ImGui::SetNextItemWidth(120.0f);
+                ImGui::Combo("##Disp", &nuevoDisp, kDispositivos, 6);
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(110.0f);
+                ImGui::InputText("##Cod", nuevoCodigo, sizeof(nuevoCodigo));
+                ImGui::SameLine();
+                if (capturandoAccion == acc.nombre) {
+                    ImGui::SmallButton("Pulsa tecla...");
+                    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+                        capturandoAccion.clear();
+                    } else {
+                        for (int k = ImGuiKey_NamedKey_BEGIN;
+                             k < ImGuiKey_NamedKey_END; ++k) {
+                            const ImGuiKey ik = static_cast<ImGuiKey>(k);
+                            if (ik == ImGuiKey_MouseLeft ||
+                                ik == ImGuiKey_MouseRight ||
+                                ik == ImGuiKey_MouseMiddle)
+                                continue;
+                            if (ImGui::IsKeyPressed(ik, false)) {
+                                const char* kn = ImGui::GetKeyName(ik);
+                                if (kn && kn[0] != '\0') {
+                                    std::string cod = kn;
+                                    for (char& c : cod) {
+                                        c = static_cast<char>(std::toupper(
+                                            static_cast<unsigned char>(c)));
+                                    }
+                                    if (cod == "SPACE") cod = "SPACE";
+                                    std::snprintf(nuevoCodigo,
+                                                  sizeof(nuevoCodigo), "%s",
+                                                  cod.c_str());
+                                    nuevoDisp = 0;
+                                    capturandoAccion.clear();
+                                }
+                                break;
+                            }
+                        }
+                    }
+                } else if (ImGui::SmallButton("Capturar")) {
+                    capturandoAccion = acc.nombre;
+                }
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(55.0f);
+                ImGui::InputFloat("##Esc", &nuevaEscala, 0.0f, 0.0f, "%.1f");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(45.0f);
+                ImGui::InputInt("##Comp", &nuevoComp, 0);
+                ImGui::SameLine();
+                if (ImGui::SmallButton("+ Binding") && nuevoCodigo[0] != '\0') {
+                    BindingEntrada nb;
+                    dispositivoEntradaDesdeNombre(kDispositivos[nuevoDisp],
+                                                  nb.dispositivo);
+                    nb.codigo = nuevoCodigo;
+                    nb.escala = nuevaEscala;
+                    nb.componente = std::clamp(nuevoComp, 0, 1);
+                    mapa.agregarBinding(acc.nombre, nb);
+                    guardarAccionesJuego();
+                }
+                ImGui::Unindent();
+            }
+            ImGui::PopID();
+        }
+    }
+    ImGui::EndChild();
     ImGui::End();
 }

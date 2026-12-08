@@ -26,6 +26,7 @@
 
 #include "ProjectPaths.h"
 #include "Apariencia.h"
+#include "AtajosTecladoEditor.h"
 #include "CamaraEdicion.h"
 #include "DimensionProyecto.h"
 
@@ -42,6 +43,7 @@ public:
         float volumenMaestro = 1.0f; // volumen general de efectos (0.0 - 1.0)
         float escalaInterfaz = 0.0f; // 0 = la del monitor; otro valor = factor elegido
         Apariencia apariencia;
+        MapaAtajosEditor atajosEditor;
         // Mods del motor activos (id -> habilitado). Los mods del proyecto
         // viven en ConfigPersistence::Proyecto, porque el ambito decide que
         // archivo los guarda.

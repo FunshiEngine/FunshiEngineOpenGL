@@ -99,6 +99,14 @@ void MenuGUI::setApariencia(const Apariencia& valor) {
     model.setApariencia(valor); // publica AparienciaCambio
 }
 
+const MapaAtajosEditor& MenuGUI::getAtajosEditor() const noexcept {
+    return model.getAtajosEditor();
+}
+
+void MenuGUI::setAtajosEditor(const MapaAtajosEditor& valor) {
+    model.setAtajosEditor(valor); // publica AtajosEditorCambio
+}
+
 void MenuGUI::reiniciarConfiguracion() {
     model.restablecerConfiguracion(); // publica ReiniciarConfiguracion
 }
@@ -234,6 +242,10 @@ void MenuGUI::publicarCambio(MenuModel::Campo campo) {
     case MenuModel::Campo::Apariencia:
         ev.type = EditorEventType::AparienciaCambio;
         ev.apariencia = model.getApariencia();
+        break;
+    case MenuModel::Campo::AtajosEditor:
+        ev.type = EditorEventType::AtajosEditorCambio;
+        ev.atajosEditor = model.getAtajosEditor();
         break;
     case MenuModel::Campo::Reiniciar:
         ev.type = EditorEventType::ReiniciarConfiguracion;

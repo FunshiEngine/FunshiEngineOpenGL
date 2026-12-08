@@ -151,6 +151,12 @@ void EditorInput::aplicarModoCursor(GLFWwindow* window) {
         cursorOcultoPorC = false;
         limpiarMovimientoCamara();
     }
+    if (juego && !scene->isSimulacionPausada()) {
+        GLFWgamepadstate gp{};
+        if (glfwGetGamepadState(GLFW_JOYSTICK_1, &gp) == GLFW_TRUE) {
+            scene->registrarGamepadScript(gp.buttons, 15, gp.axes, 6);
+        }
+    }
     const bool interfazVisible = scene->isEditorActivo();
     const bool bloquearEnJuego =
         juego && !scene->isSimulacionPausada() &&

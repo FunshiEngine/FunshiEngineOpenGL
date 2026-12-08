@@ -303,6 +303,12 @@ void GameScene::registrarBotonMouseScript(int button, int action) {
     inputScripts.onMouseButton(button, action);
 }
 
+void GameScene::registrarGamepadScript(const unsigned char* botones,
+                                       int numBotones, const float* ejes,
+                                       int numEjes) {
+    inputScripts.actualizarGamepad(botones, numBotones, ejes, numEjes);
+}
+
 void GameScene::descartarDeltaMouseScript() {
     inputScripts.descartarDeltaMouse();
 }

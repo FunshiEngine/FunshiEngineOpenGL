@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 20;
+constexpr int versionRuntimeScript = 22;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -393,6 +393,42 @@ struct ScriptServices {
     // Lista de IDs de widgets de un UIComponent separados por '\n' (valida hasta
     // la siguiente llamada).
     const char* (*interfazNativaListarWidgets)(const void* interfaz);
+
+    // --- v16 (runtime v21): motor de Input Actions para juegos ---
+    bool (*accionActiva)(const char* nombre);
+    bool (*accionPresionada)(const char* nombre);
+    bool (*accionSoltada)(const char* nombre);
+    float (*accionValor)(const char* nombre);
+    void (*accionEje2D)(const char* nombre, float* outX, float* outY);
+    // tipo: 0 = Digital, 1 = Eje1D, 2 = Eje2D
+    bool (*accionDefinir)(const char* nombre, int tipo);
+    bool (*accionAgregarBinding)(const char* nombre, const char* dispositivo,
+                                 const char* codigo, float escala,
+                                 int componente);
+    bool (*accionReemplazarBindings)(const char* nombre,
+                                     const char* dispositivo,
+                                     const char* codigo);
+    // Ultima tecla o boton pulsado en el frame actual ("" si ninguno).
+    const char* (*accionUltimaTeclaPresionada)();
+    // JSON del mapa de acciones actual (valido hasta la siguiente llamada).
+    const char* (*accionListarJson)();
+    // Persiste overrides del jugador en disco (rutaOpcional nula/vacia usa la
+    // ruta de perfil por defecto).
+    bool (*accionGuardarPerfil)(const char* rutaOpcional);
+    // Restablece los bindings a los valores por defecto del proyecto.
+    bool (*accionRestablecer)();
+
+    // --- v17 (runtime v22): componente unificado InterfazGrafica (Nativa/Web/Kotlin) ---
+    void* (*interfazGraficaDeObjeto)(const char* nombreObjeto);
+    bool (*interfazCapaActiva)(const void* interfazGrafica, const char* idCapa);
+    bool (*interfazCapaEstablecerActiva)(void* interfazGrafica,
+                                         const char* idCapa, bool activa);
+    bool (*interfazEstadoFijar)(void* interfazGrafica, const char* clave,
+                                const char* valorJson);
+    const char* (*interfazEstadoLeer)(const void* interfazGrafica,
+                                      const char* clave);
+    bool (*interfazCapaBotonPulsado)(const void* interfazGrafica,
+                                     const char* idCapa, const char* idWidget);
 
     // Version de la tabla (siempre al final).
     int version;
