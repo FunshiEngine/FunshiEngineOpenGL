@@ -33,9 +33,16 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "Behaviour/ScriptGameObject.h"
 #include "Fisicas/FormaFisicaTerreno.h"
+#include "Objetos/Componentes/Escena/Transform.h"
+#include "Objetos/Componentes/Interfaz/UIComponent.h"
+#include "Objetos/Componentes/Juego2D/Animador2D.h"
+#include "Objetos/Componentes/Render/SpriteRenderer.h"
 #include "Objetos/Componentes/Terreno/Terreno.h"
+#include "Objetos/SimpleObject.h"
 #include "Rendering/Terreno/QuadtreeTerreno.h"
+#include "Scenes/Registro/SceneRegistry.h"
 #include "TerrenoTestsDetalle.h"
 
 namespace fs = std::filesystem;
@@ -384,6 +391,129 @@ void seleccionSombra() {
     check(otraVacia, "la sombra no dibuja lo que la luz no ve");
 }
 
+void apiScriptsTerreno(const fs::path& dir) {
+    const auto* api = MotorScript::tablaApi();
+    check(api != nullptr && api->version >= 11 && MotorScript::versionRuntimeScript >= 20,
+          "tablaApi expone consultas de terreno en v11 / runtime v20");
+
+    SimpleObject obj;
+    obj.getComponent<Transform>()->setTranslatef(10.0f, 3.0f, -5.0f);
+    obj.getComponent<Transform>()->setScalef(2.0f, 2.0f, 2.0f);
+    auto* t = new Terreno();
+    obj.addComponent(std::unique_ptr<Component>(t));
+    const std::string ruta = (dir / "script_terreno.ftern").string();
+    check(t->crearPlano(33, 32.0f, 10.0f, 32.0f, 0.5f, ruta), "crea plano para prueba de scripts");
+    // Marcamos un hueco en la celda local (4, 4) -> en mundo: x = 10 + 4.5*2 = 19, z = -5 + 4.5*2 = 4.
+    t->datosEditables()->holemap[static_cast<std::size_t>(4 * 32 + 4)] = 0u;
+    t->marcarModificado(false, false, true);
+
+    // Altura local = 5.0; con traslacion Y=3 y escala Y=2 -> altura mundial = 3 + 5*2 = 13.0.
+    const float hMundo = api->terrenoObtenerAltura(&obj, 20.0f, 5.0f);
+    check(casi(hMundo, 13.0f, 0.05f), "terrenoObtenerAltura aplica transform mundial del Terreno");
+
+    float nx = 0.0f, ny = 0.0f, nz = 0.0f;
+    check(api->terrenoObtenerNormal(&obj, 20.0f, 5.0f, &nx, &ny, &nz) &&
+              casi(nx, 0.0f, 0.02f) && casi(ny, 1.0f, 0.02f) && casi(nz, 0.0f, 0.02f),
+          "terrenoObtenerNormal devuelve normal unitaria mundial en plano");
+
+    check(api->terrenoEsHueco(&obj, 19.0f, 4.0f) && !api->terrenoEsHueco(&obj, 30.0f, 15.0f),
+          "terrenoEsHueco distingue celdas con hueco en espacio mundo");
+
+    check(api->terrenoObtenerCapaDominante(&obj, 20.0f, 5.0f) == 0,
+          "terrenoObtenerCapaDominante devuelve la capa 0 en terreno plano");
+
+    // Objeto sin Terreno: respuestas seguras por defecto.
+    SimpleObject sinTerreno;
+    check(casi(api->terrenoObtenerAltura(&sinTerreno, 0.0f, 0.0f), 0.0f) &&
+              !api->terrenoObtenerNormal(&sinTerreno, 0.0f, 0.0f, &nx, &ny, &nz) &&
+              !api->terrenoEsHueco(&sinTerreno, 0.0f, 0.0f) &&
+              api->terrenoObtenerCapaDominante(&sinTerreno, 0.0f, 0.0f) == -1,
+          "consultas de terreno son seguras en objetos sin componente Terreno");
+}
+
+void apiScriptsV20YAnimador2D() {
+    const auto* api = MotorScript::tablaApi();
+    const auto* srv = MotorScript::tablaServicios();
+    check(srv != nullptr && srv->version >= 15,
+          "tablaServicios expone servicios v15");
+
+    // 1. Animador2D pausado aplica uvRect del frameActual en onLoaded/onUpdate/fijarRango.
+    {
+        SimpleObject spriteObj;
+        auto* sr = new SpriteRenderer();
+        auto* anim = new Animador2D();
+        anim->setColumnas(4);
+        anim->setFilas(2);
+        anim->setPrimerFrame(2);
+        anim->setUltimoFrame(5);
+        anim->setReproduciendo(false);
+        spriteObj.addComponent(std::unique_ptr<Component>(sr));
+        spriteObj.addComponent(std::unique_ptr<Component>(anim));
+
+        anim->onLoaded(spriteObj);
+        check(casi(sr->getUvRect()[0], 0.5f, 1e-4f) && casi(sr->getUvRect()[2], 0.75f, 1e-4f),
+              "Animador2D pausado aplica uvRect inicial al cargar");
+
+        anim->onUpdate(spriteObj, 0.5f);
+        check(anim->getFrameActual() == 2 && casi(sr->getUvRect()[0], 0.5f, 1e-4f),
+              "Animador2D pausado mantiene frame y uvRect en onUpdate");
+
+        check(api->animador2DFijarRango(&spriteObj, 0, 1, 12.0f, true) &&
+                  casi(sr->getUvRect()[0], 0.0f, 1e-4f) && casi(sr->getUvRect()[2], 0.25f, 1e-4f),
+              "animador2DFijarRango actualiza uvRect inmediatamente aunque este pausado");
+
+        check(api->spriteFijarTextura(&spriteObj, "Sprites/heroe.png") &&
+                  sr->getRutaTextura().find("Sprites/heroe.png") != std::string::npos,
+              "spriteFijarTextura cambia la textura del SpriteRenderer");
+    }
+
+    // 2. Consultas multiples, distancia y listado de widgets de HUD nativo.
+    {
+        SceneRegistry reg;
+        auto a = std::make_unique<SimpleObject>();
+        std::snprintf(a->inputName, sizeof(a->inputName), "Enemigo");
+        a->setTag("hostil");
+        a->getComponent<Transform>()->setTranslatef(0.0f, 0.0f, 0.0f);
+        GameObject* ptrA = reg.createObject(std::move(a));
+
+        auto b = std::make_unique<SimpleObject>();
+        std::snprintf(b->inputName, sizeof(b->inputName), "Enemigo");
+        b->setTag("hostil");
+        b->getComponent<Transform>()->setTranslatef(3.0f, 4.0f, 0.0f);
+        GameObject* ptrB = reg.createObject(std::move(b));
+
+        auto hud = std::make_unique<SimpleObject>();
+        std::snprintf(hud->inputName, sizeof(hud->inputName), "HUD");
+        auto* ui = new UIComponent();
+        WidgetUI w1; w1.id = "lbl_vida"; ui->lienzo().agregar(w1);
+        WidgetUI w2; w2.id = "btn_salir"; ui->lienzo().agregar(w2);
+        hud->addComponent(std::unique_ptr<Component>(ui));
+        reg.createObject(std::move(hud));
+
+        MotorScript::inyectarServiciosScript(nullptr, &reg, nullptr);
+
+        void* encontrados[4] = {};
+        const int nTag = srv->objetosPorEtiqueta("hostil", encontrados, 4);
+        check(nTag == 2 && encontrados[0] == ptrA && encontrados[1] == ptrB,
+              "objetosPorEtiqueta devuelve todos los objetos coincidentes");
+
+        void* unoSolo[1] = {};
+        const int nNom = srv->objetosPorNombre("Enemigo", unoSolo, 1);
+        check(nNom == 2 && unoSolo[0] == ptrA,
+              "objetosPorNombre respeta maxCantidad y retorna total real");
+
+        check(casi(srv->distanciaEntreObjetos(ptrA, ptrB), 5.0f, 1e-4f),
+              "distanciaEntreObjetos calcula distancia euclidea 3D");
+
+        void* h = srv->interfazNativaDeObjeto("HUD");
+        const char* lista = srv->interfazNativaListarWidgets(h);
+        check(lista != nullptr && std::string(lista) == "lbl_vida\nbtn_salir",
+              "interfazNativaListarWidgets devuelve los IDs separados por salto de linea");
+
+        MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -400,6 +530,8 @@ int main() {
     pinceles(dir);
     capas(dir);
     vertices(dir);
+    apiScriptsTerreno(dir);
+    apiScriptsV20YAnimador2D();
 
     fs::remove_all(dir, ec);
     std::printf("terreno-tests: %d/%d ok\n", total - fallos, total);

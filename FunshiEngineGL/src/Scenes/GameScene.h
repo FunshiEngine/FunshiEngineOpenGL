@@ -30,6 +30,7 @@
 #include "../Behaviour/ScriptGameObject.h"
 #include "../Input/InputScripts.h"
 #include "../Configuracion/Apariencia.h"
+#include "../Configuracion/CamaraEdicion.h"
 #include "../Configuracion/DimensionProyecto.h"
 #include "../Objetos/Componentes/Render/ResolvedorMateriales.h"
 #include "../Particulas/SistemaParticulas.h"
@@ -82,6 +83,10 @@ private:
     SceneMenuBarInterface* menuBarGUI = nullptr;
     CameraComponent* activeCamera = nullptr;
     GameObject* activeCameraObject = nullptr;
+    // Camara libre del viewport del editor: propiedad privada de GameScene,
+    // nunca registrada en SceneRegistry ni serializada en Scene.db.
+    std::unique_ptr<GameObject> camaraEdicionObjeto_;
+    void asegurarCamaraEdicion();
     // Camara elegida con "Usar" en la ventana Camaras. Con nullptr la activa
     // es la primera camara de la escena (o la que se siembra al inicio).
     GameObject* requestedActiveCamera = nullptr;
@@ -347,8 +352,22 @@ public:
 
     // Camara de la escena como Component: devuelve el primer objeto que tenga
     // una CameraComponent (crea "CamaraPrincipal" si la escena no tiene).
-    // The navigation FPS (WASD + mouse) opera sobre esta camara.
+    // Representa la camara del JUEGO (usada en Play y en juegos exportados).
     CameraComponent* getActiveCamera();
+
+    // Camara libre del viewport del editor (independiente de la escena).
+    // Nunca vive en SceneRegistry ni marca la escena como sucia al moverse.
+    CameraComponent* getEditorCamera();
+    GameObject* getEditorCameraObject();
+
+    // Camara efectiva del viewport actual: en editor devuelve la camara de
+    // edicion; en modo juego o runtime exportado devuelve la camara del juego.
+    CameraComponent* getViewportCamera();
+    GameObject* getViewportCameraObject();
+
+    // Persistencia de la camara de edicion en ConfiguracionProyecto.json.
+    CamaraEdicion obtenerEstadoCamaraEdicion() const;
+    void aplicarEstadoCamaraEdicion(const CamaraEdicion& estado);
 
     // Dimension del proyecto (2D plano / 3D con profundidad). Se fija ANTES de
     // cargar la escena: la siembra (grilla y camara inicial) depende de ella.

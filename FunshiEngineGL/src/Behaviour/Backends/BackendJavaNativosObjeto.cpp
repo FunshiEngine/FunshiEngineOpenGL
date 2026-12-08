@@ -364,3 +364,44 @@ jboolean nativoEsqueletoReanudar(JNIEnv*, jclass, jlong o) {
                ? JNI_TRUE
                : JNI_FALSE;
 }
+
+jfloat nativoTerrenoObtenerAltura(JNIEnv*, jclass, jlong o, jfloat x, jfloat z) {
+    return MotorScript::tablaApi()->terrenoObtenerAltura(comoObjeto(o), x, z);
+}
+
+jfloat nativoTerrenoNormalX(JNIEnv*, jclass, jlong o, jfloat x, jfloat z) {
+    float nx = 0.0f, ny = 1.0f, nz = 0.0f;
+    return MotorScript::tablaApi()->terrenoObtenerNormal(comoObjeto(o), x, z, &nx, &ny, &nz)
+               ? nx
+               : 0.0f;
+}
+
+jfloat nativoTerrenoNormalY(JNIEnv*, jclass, jlong o, jfloat x, jfloat z) {
+    float nx = 0.0f, ny = 1.0f, nz = 0.0f;
+    return MotorScript::tablaApi()->terrenoObtenerNormal(comoObjeto(o), x, z, &nx, &ny, &nz)
+               ? ny
+               : 1.0f;
+}
+
+jfloat nativoTerrenoNormalZ(JNIEnv*, jclass, jlong o, jfloat x, jfloat z) {
+    float nx = 0.0f, ny = 1.0f, nz = 0.0f;
+    return MotorScript::tablaApi()->terrenoObtenerNormal(comoObjeto(o), x, z, &nx, &ny, &nz)
+               ? nz
+               : 0.0f;
+}
+
+jboolean nativoTerrenoEsHueco(JNIEnv*, jclass, jlong o, jfloat x, jfloat z) {
+    return MotorScript::tablaApi()->terrenoEsHueco(comoObjeto(o), x, z) ? JNI_TRUE : JNI_FALSE;
+}
+
+jint nativoTerrenoObtenerCapaDominante(JNIEnv*, jclass, jlong o, jfloat x, jfloat z) {
+    return MotorScript::tablaApi()->terrenoObtenerCapaDominante(comoObjeto(o), x, z);
+}
+
+jboolean nativoSpriteFijarTextura(JNIEnv* env, jclass, jlong o, jstring ruta) {
+    if (!ruta) return JNI_FALSE;
+    const std::string texto = leerCadena(env, ruta);
+    return MotorScript::tablaApi()->spriteFijarTextura(comoObjeto(o), texto.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}

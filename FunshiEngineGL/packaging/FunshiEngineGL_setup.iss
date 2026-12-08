@@ -109,7 +109,7 @@ Name: "{app}\FunshiEngine-DATA"
 Name: "{group}\{#MiNombre} {#MiVersion} ({#MiCanal})"; Filename: "{app}\{#MiExe}"; WorkingDir: "{app}"
 Name: "{group}\Carpeta del proyecto (FunshiEngine-DATA)"; Filename: "{app}\FunshiEngine-DATA"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#MiNombre} {#MiVersion} ({#MiCanal})"; Filename: "{app}\{#MiExe}"; WorkingDir: "{app}"; Tasks: desktopicon
-Name: "{group}\FunshiEngineAI"; Filename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; WorkingDir: "{app}\FunshiEngineAI"; Components: ai
+Name: "{group}\FunshiEngineAI"; Filename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; WorkingDir: "{app}\FunshiEngineAI"; Components: ai; Check: AiListaParaAccesoDirecto
 
 ; Lo descargado no esta en [Files]: se borra a mano al desinstalar.
 [UninstallDelete]
@@ -366,6 +366,11 @@ begin
   Delete(Path, P, Length(Carpeta) + 1);
   Path := Copy(Path, 2, Length(Path) - 2);
   RegWriteExpandStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Path);
+end;
+
+function AiListaParaAccesoDirecto(): Boolean;
+begin
+  Result := AiDescargada;
 end;
 
 procedure InstalarComponentes();

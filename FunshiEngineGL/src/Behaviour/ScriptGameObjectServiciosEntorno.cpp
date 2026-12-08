@@ -104,6 +104,53 @@ void* serviciosObjetoPorEtiqueta(const char* etiqueta) {
     return nullptr;
 }
 
+int serviciosObjetosPorEtiqueta(const char* etiqueta, void** salida, int maxCantidad) {
+    if (!g_escena || !etiqueta) return 0;
+    auto* lista = g_escena->getGameObjects();
+    if (!lista || lista->isEmpty()) return 0;
+    int total = 0;
+    for (auto* nodo = lista->first(); nodo;
+         nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
+        GameObject* o = nodo->getElement();
+        if (o && o->getTag() == etiqueta) {
+            if (salida && total < maxCantidad) salida[total] = o;
+            ++total;
+        }
+    }
+    return total;
+}
+
+int serviciosObjetosPorNombre(const char* nombre, void** salida, int maxCantidad) {
+    if (!g_escena || !nombre) return 0;
+    auto* lista = g_escena->getGameObjects();
+    if (!lista || lista->isEmpty()) return 0;
+    int total = 0;
+    for (auto* nodo = lista->first(); nodo;
+         nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
+        GameObject* o = nodo->getElement();
+        if (o && std::strcmp(nombreDelObjeto(o), nombre) == 0) {
+            if (salida && total < maxCantidad) salida[total] = o;
+            ++total;
+        }
+    }
+    return total;
+}
+
+float serviciosDistanciaEntreObjetos(const void* a, const void* b) {
+    const GameObject* oa = static_cast<const GameObject*>(a);
+    const GameObject* ob = static_cast<const GameObject*>(b);
+    if (!oa || !ob) return 0.0f;
+    Transform* ta = const_cast<GameObject*>(oa)->getGlobalTransform();
+    Transform* tb = const_cast<GameObject*>(ob)->getGlobalTransform();
+    if (!ta || !tb) return 0.0f;
+    const float* pa = ta->getTranslatef();
+    const float* pb = tb->getTranslatef();
+    const float dx = pb[0] - pa[0];
+    const float dy = pb[1] - pa[1];
+    const float dz = pb[2] - pa[2];
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
 bool serviciosTeclaSostiene(const char* tecla) {
     return g_input ? g_input->sostiene(tecla) : false;
 }

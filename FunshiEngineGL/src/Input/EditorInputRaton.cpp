@@ -60,7 +60,7 @@ void EditorInput::onMouseButton(GLFWwindow* window, int button, int action,
             clicDerechoEnViewport_ = false;
             // Con la GUI oculta y el cursor capturado por C, el clic derecho
             // inicia orbita alrededor del punto al que mira la camara.
-            if (CameraComponent* camara = scene ? scene->getActiveCamera() : nullptr) {
+            if (CameraComponent* camara = scene ? scene->getViewportCamera() : nullptr) {
                 camara->refreshFromTransform();
                 const float* pos = camara->getPosition();
                 const float* dir = camara->getDirection();
@@ -174,14 +174,14 @@ void EditorInput::onMouse(GLFWwindow* window, double xpos, double ypos) {
         scene && scene->getDimensionProyecto() == DimensionProyecto::DosD;
 
     if (orbitando && !gizmoCapturing && !es2D) {
-        if (CameraComponent* camara = scene ? scene->getActiveCamera() : nullptr) {
+        if (CameraComponent* camara = scene ? scene->getViewportCamera() : nullptr) {
             const float sensibilidad =
                 scene ? scene->getSensibilidadCamara() : 1.0f;
             camara->orbitAround(origenOrbita, radioOrbita,
                                 dx * sensibilidad, dy * sensibilidad);
         }
     } else if ((navegandoLibre || navegandoConDerecho) && !es2D) {
-        if (CameraComponent* camara = scene ? scene->getActiveCamera() : nullptr) {
+        if (CameraComponent* camara = scene ? scene->getViewportCamera() : nullptr) {
             const float sensibilidad =
                 scene ? scene->getSensibilidadCamara() : 1.0f;
             camara->updateYaw(dx * sensibilidad, dy * sensibilidad);
@@ -210,7 +210,7 @@ void EditorInput::onScroll(GLFWwindow* window, double xoffset, double yoffset) {
     // Delta = radioOrbita - radioAnterior. Si radio disminuye (rueda arriba),
     // delta < 0 -> camara se acerca al origen (avanza sobre -horizDir).
     // Si radio aumenta (rueda abajo), delta > 0 -> camara se aleja (retrocede).
-    if (CameraComponent* camara = scene ? scene->getActiveCamera() : nullptr) {
+    if (CameraComponent* camara = scene ? scene->getViewportCamera() : nullptr) {
         camara->refreshFromTransform();
         const float* origen = origenOrbita;
         const float radX = camara->getYawX() * (3.14159265358979f / 180.f);

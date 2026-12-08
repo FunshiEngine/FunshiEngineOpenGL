@@ -183,6 +183,42 @@ void propiedadJson() {
           "layers rechaza lo que no es una lista de capas");
     check(cantidad->escribir(&t, "6", error) && t.cantidadCapas() == 6,
           "layerCount agrega capas");
+
+    const auto* contraste = catalogo.buscar("Terreno", "blendContrast");
+    check(contraste != nullptr && contraste->escribir(&t, "3.5", error) &&
+              casi(t.getContrasteMezcla(), 3.5f),
+          "blendContrast se lee y escribe por inspeccion");
+    check(capas->escribir(&t,
+                          R"([{"name":"Roca","normalMap":"Texturas/roca_n.png","normalStrength":1.4,"antiTiling":true}])",
+                          error) &&
+              t.cantidadCapas() == 1 && t.capa(0).rutaNormal == "Texturas/roca_n.png" &&
+              casi(t.capa(0).fuerzaNormal, 1.4f) && t.capa(0).antiTiling,
+          "layers soporta normalMap, normalStrength y antiTiling en JSON");
+}
+
+void serializacionV3CapasAvanzadas(const fs::path& dir) {
+    Terreno t;
+    const std::string ftern = (dir / "capas_v3.ftern").string();
+    check(t.crearPlano(33, 32.0f, 10.0f, 32.0f, 0.5f, ftern), "crea terreno para serializacion v3");
+    t.setContrasteMezcla(4.25f);
+    t.setCapaNormal(0, (dir / "pasto_normal.png").string());
+    t.setCapaFuerzaNormal(0, 1.6f);
+    t.setCapaAntiTiling(0, true);
+
+    const std::string escena = (dir / "terreno_v3.bin").string();
+    {
+        std::ofstream out(escena, std::ios::binary);
+        t.saveComponent(&out);
+    }
+    Terreno leido;
+    {
+        std::ifstream in(escena, std::ios::binary);
+        leido.loadComponent(&in);
+    }
+    check(casi(leido.getContrasteMezcla(), 4.25f), "v3 persiste contrasteMezcla");
+    check(leido.capa(0).rutaNormal == (dir / "pasto_normal.png").string() &&
+              casi(leido.capa(0).fuerzaNormal, 1.6f) && leido.capa(0).antiTiling,
+          "v3 persiste rutaNormal, fuerzaNormal y antiTiling por capa");
 }
 
 }  // namespace
@@ -191,6 +227,7 @@ void capas(const fs::path& dir) {
     listaYCanales(dir);
     deshacerCapas(dir);
     propiedadJson();
+    serializacionV3CapasAvanzadas(dir);
 }
 
 }  // namespace terreno_tests

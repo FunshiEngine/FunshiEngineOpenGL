@@ -43,6 +43,7 @@ constexpr int kUnidadHuecos = 2;
 // 4..11 son de las sombras.
 constexpr int kUnidadTexturasCapas = 12;
 constexpr int kUnidadDatosCapas = 13;
+constexpr int kUnidadNormalesCapas = 14;
 // Frames sin dibujarse tras los que se suelta la GPU de un terreno.
 constexpr std::uint64_t kFramesSinUso = 120;
 
@@ -83,9 +84,10 @@ struct TerrenoRenderer::GpuTerreno {
     // 4g..4g+3 del terreno.
     Backend::Handle splat = Backend::kInvalidHandle;
     Backend::Handle huecos = Backend::kInvalidHandle;
-    // Tabla de las capas (cantidad x 2 texels) y arreglo de sus texturas.
+    // Tabla de las capas (cantidad x 3 texels) y arreglos de sus texturas y normales.
     Backend::Handle datosCapas = Backend::kInvalidHandle;
     Backend::Handle texturasCapas = Backend::kInvalidHandle;
+    Backend::Handle normalesCapas = Backend::kInvalidHandle;
     bool hayHuecos = false;
     int resolucion = 0;
     int resolucionSplat = 0;
@@ -102,7 +104,7 @@ struct TerrenoRenderer::GpuTerreno {
         if (!backend) return;
         for (Backend::Handle h : {alturas, huecos, datosCapas})
             if (h != Backend::kInvalidHandle) backend->destroyTexture2D(h);
-        for (Backend::Handle h : {splat, texturasCapas})
+        for (Backend::Handle h : {splat, texturasCapas, normalesCapas})
             if (h != Backend::kInvalidHandle) backend->destroyTexture2DArray(h);
     }
 
