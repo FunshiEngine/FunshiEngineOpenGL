@@ -144,6 +144,24 @@ const char* SRC_NATIVO =
     "    public static native boolean teclaSoltada(String tecla);\n"
     "    public static native float deltaMouseX();\n"
     "    public static native float deltaMouseY();\n"
+    "    public static native boolean accionActiva(String nombre);\n"
+    "    public static native boolean accionPresionada(String nombre);\n"
+    "    public static native boolean accionSoltada(String nombre);\n"
+    "    public static native float accionValor(String nombre);\n"
+    "    public static native float[] accionEje2D(String nombre);\n"
+    "    public static native boolean accionDefinir(String nombre, int tipo);\n"
+    "    public static native boolean accionAgregarBinding(String nombre, String dispositivo, String codigo, float escala, int componente);\n"
+    "    public static native boolean accionReemplazarBindings(String nombre, String dispositivo, String codigo);\n"
+    "    public static native String accionUltimaTeclaPresionada();\n"
+    "    public static native String accionListarJson();\n"
+    "    public static native boolean accionGuardarPerfil(String rutaOpcional);\n"
+    "    public static native boolean accionRestablecer();\n"
+    "    public static native long interfazGraficaDeObjeto(String nombreObjeto);\n"
+    "    public static native boolean interfazCapaActiva(long interfazGrafica, String idCapa);\n"
+    "    public static native boolean interfazCapaEstablecerActiva(long interfazGrafica, String idCapa, boolean activa);\n"
+    "    public static native boolean interfazEstadoFijar(long interfazGrafica, String clave, String valorJson);\n"
+    "    public static native String interfazEstadoLeer(long interfazGrafica, String clave);\n"
+    "    public static native boolean interfazCapaBotonPulsado(long interfazGrafica, String idCapa, String idWidget);\n"
     "    private Nativo() {}\n"
     "}\n";
 // Classloader hijo (child-first) para HOT RELOAD real de Java: el classloader
@@ -173,6 +191,18 @@ const char* SRC_CARGADOR =
     "                    throws ClassNotFoundException {\n"
     "                if (nombre.equals(\"Nativo\") ||\n"
     "                    nombre.equals(\"Comportamiento\") ||\n"
+    "                    nombre.equals(\"ScriptFunshi\") ||\n"
+    "                    nombre.equals(\"Entidad\") ||\n"
+    "                    nombre.equals(\"Vector3\") ||\n"
+    "                    nombre.equals(\"Input\") ||\n"
+    "                    nombre.equals(\"InterfazKotlin\") ||\n"
+    "                    nombre.equals(\"ConstructorUI\") ||\n"
+    "                    nombre.equals(\"EstadoUI\") ||\n"
+    "                    nombre.equals(\"AnclaUI\") ||\n"
+    "                    nombre.equals(\"AlineacionUI\") ||\n"
+    "                    nombre.equals(\"ColorUI\") ||\n"
+    "                    nombre.equals(\"WidgetKotlin\") ||\n"
+    "                    nombre.startsWith(\"kotlin.\") ||\n"
     "                    nombre.startsWith(\"java.\") ||\n"
     "                    nombre.startsWith(\"javax.\") ||\n"
     "                    nombre.startsWith(\"jdk.\") ||\n"
@@ -221,6 +251,12 @@ std::string BackendJava::cacheDir() { return directorioCache(); }
 void BackendJava::apagarJvm() {
     Jvm& j = jvm();
     if (!j.jvm) return;
+    if (j.externa) {
+        j.jvm = nullptr;
+        j.env = nullptr;
+        j.externa = false;
+        return;
+    }
 
     // DestroyJavaVM libera todo el estado interno de la JVM (nmethods,
     // oopmaps, metaspace, tabla de referencias globales). Sin el, al salir

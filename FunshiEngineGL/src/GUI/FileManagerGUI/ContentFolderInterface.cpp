@@ -137,19 +137,32 @@ std::string ContentFolderInterface::crearNuevoElemento() {
         // rutaVisible.
     } else {
         std::string nombre = nombreNuevo;
-        if (creandoScript || creandoScriptJava) {
-            const std::string ext = creandoScriptJava ? ".java" : ".cpp";
+        const bool esScriptNuevo = creandoScript || creandoScriptJava ||
+                                   creandoScriptRust || creandoScriptKotlin;
+        if (esScriptNuevo) {
+            const std::string ext =
+                creandoScriptJava
+                    ? ".java"
+                    : (creandoScriptRust
+                           ? ".rs"
+                           : (creandoScriptKotlin ? ".kt" : ".cpp"));
             if (nombre.find(ext) == std::string::npos) nombre += ext;
         }
 
         // Script componente usa la convencion <ClassName>.ext: la clase es el
         // nombre sin extension. La plantilla vive en FileManager.
         std::string contenido;
-        if (creandoScript || creandoScriptJava) {
+        if (esScriptNuevo) {
             std::string clase = nombre;
             const size_t dot = clase.find_last_of('.');
             if (dot != std::string::npos) clase = clase.substr(0, dot);
-            contenido = fileManager->plantillaScript(clase, creandoScriptJava);
+            const std::string lang =
+                creandoScriptJava
+                    ? "java"
+                    : (creandoScriptRust
+                           ? "rust"
+                           : (creandoScriptKotlin ? "kotlin" : "cpp"));
+            contenido = fileManager->plantillaScriptLenguaje(clase, lang);
         }
 
         const std::string ruta = destFolder + PATH_SEP + nombre;
@@ -163,6 +176,8 @@ std::string ContentFolderInterface::crearNuevoElemento() {
     creandoCarpeta = false;
     creandoScript = false;
     creandoScriptJava = false;
+    creandoScriptRust = false;
+    creandoScriptKotlin = false;
     memset(nombreNuevo, 0, sizeof(nombreNuevo));
     return std::string();  // sin error: el elemento quedo creado
 }

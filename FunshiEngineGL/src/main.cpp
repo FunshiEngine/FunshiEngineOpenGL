@@ -238,6 +238,8 @@ static int EjecutarMotor(int argc, char* argv[])
     mainMenu->setEscalaInterfaz(editorConfig.datos().escalaInterfaz);
 
     mainMenu->setApariencia(editorConfig.datos().apariencia);
+    mainMenu->setAtajosEditor(editorConfig.datos().atajosEditor);
+    input->setMapaAtajos(editorConfig.datos().atajosEditor);
     scene->setVentanaCamarasAbierta(editorConfig.datos().ventanaCamarasAbierta);
     scene->setSensibilidadMovimientoCamara(
         editorConfig.datos().sensibilidadMovimientoCamara);

@@ -113,6 +113,9 @@ public:
     const Apariencia& getApariencia() const noexcept;
     void setApariencia(const Apariencia& valor);
 
+    const MapaAtajosEditor& getAtajosEditor() const noexcept;
+    void setAtajosEditor(const MapaAtajosEditor& valor);
+
     // Accion global "Restablecer configuracion" (Opciones): vuelve el modelo a
     // los defaults y publica ReiniciarConfiguracion para que main reapique
     // escena/ventanas y persista.

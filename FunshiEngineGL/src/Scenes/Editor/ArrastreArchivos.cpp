@@ -118,6 +118,8 @@ bool configurar(EditorController& editor, GameObject& objeto, TipoArchivo tipo,
         return true;
     case TipoArchivo::ScriptCpp:
     case TipoArchivo::ScriptJava:
+    case TipoArchivo::ScriptRust:
+    case TipoArchivo::ScriptKotlin:
         // Un objeto puede tener varios scripts: siempre se agrega uno nuevo.
         {
             auto script = std::make_unique<Script>();

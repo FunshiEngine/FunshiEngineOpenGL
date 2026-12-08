@@ -41,6 +41,7 @@ public:
     static bool esEditable(const std::string& ruta) {
         static const char* kExtensiones[] = {
             ".txt", ".md", ".json", ".cpp", ".cc", ".cxx", ".h", ".hpp", ".c", ".java",
+            ".rs", ".kt", ".kts", ".toml",
             ".html", ".htm", ".css", ".js", ".glsl", ".vert", ".frag", ".xml", ".csv",
             ".ini", ".cfg", ".yml", ".yaml", ".lua", ".fnep", ".log"};
         const std::string ext = extension(ruta);
@@ -51,7 +52,7 @@ public:
     static Lenguaje lenguajeDe(const std::string& ruta) {
         const std::string ext = extension(ruta);
         if (ext == ".cpp" || ext == ".cc" || ext == ".cxx" || ext == ".h" || ext == ".hpp" ||
-            ext == ".java" || ext == ".js")
+            ext == ".java" || ext == ".js" || ext == ".rs" || ext == ".kt" || ext == ".kts")
             return Lenguaje::Cpp;
         if (ext == ".c") return Lenguaje::C;
         if (ext == ".glsl" || ext == ".vert" || ext == ".frag") return Lenguaje::Glsl;

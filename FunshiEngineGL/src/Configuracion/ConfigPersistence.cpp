@@ -224,6 +224,24 @@ ConfigPersistence::General ConfigPersistence::cargarGeneral(const std::string& r
         g.escalaInterfaz = j["escalaInterfaz"].get<float>();
     if (j.contains("apariencia") && j["apariencia"].is_object())
         g.apariencia = jsonToApariencia(j["apariencia"]);
+    if (j.contains("atajosEditor") && j["atajosEditor"].is_object()) {
+        for (auto it = j["atajosEditor"].begin(); it != j["atajosEditor"].end(); ++it) {
+            AccionEditor accion = AccionEditor::CamaraAdelante;
+            if (!MapaAtajosEditor::accionPorClaveJson(it.key(), accion)) continue;
+            if (!it.value().is_object()) continue;
+            const auto& v = it.value();
+            CombinacionTecla comb;
+            if (v.contains("tecla") && v["tecla"].is_string())
+                comb.tecla = v["tecla"].get<std::string>();
+            if (v.contains("ctrl") && v["ctrl"].is_boolean())
+                comb.ctrl = v["ctrl"].get<bool>();
+            if (v.contains("shift") && v["shift"].is_boolean())
+                comb.shift = v["shift"].get<bool>();
+            if (v.contains("alt") && v["alt"].is_boolean())
+                comb.alt = v["alt"].get<bool>();
+            g.atajosEditor.establecer(accion, comb);
+        }
+    }
     if (j.contains("mods") && j["mods"].is_object()) {
         for (auto it = j["mods"].begin(); it != j["mods"].end(); ++it) {
             if (it.value().is_boolean())
@@ -245,6 +263,15 @@ void ConfigPersistence::guardarGeneral(const General& g, const std::string& ruta
     j["volumenMaestro"] = g.volumenMaestro;
     j["escalaInterfaz"] = g.escalaInterfaz;
     j["apariencia"] = aparienciaToJson(g.apariencia);
+    for (const auto& m : MapaAtajosEditor::metadatos()) {
+        const CombinacionTecla& c = g.atajosEditor.obtener(m.accion);
+        j["atajosEditor"][m.claveJson] = {
+            {"tecla", c.tecla},
+            {"ctrl", c.ctrl},
+            {"shift", c.shift},
+            {"alt", c.alt},
+        };
+    }
     for (const auto& [id, activo] : g.mods)
         j["mods"][id] = activo;
     escribirJson(rutaReal, j);

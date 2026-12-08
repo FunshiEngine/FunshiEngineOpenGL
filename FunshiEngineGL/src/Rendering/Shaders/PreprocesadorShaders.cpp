@@ -18,6 +18,7 @@
 */
 #include "PreprocesadorShaders.h"
 
+#include "AdaptadorGlslEs3.h"
 #include "ShaderException.h"
 
 #include <sstream>
@@ -75,7 +76,12 @@ std::string PreprocesadorShaders::preprocesar(
     const std::string& fuente, const Fragmentos& fragmentos) {
     std::unordered_set<std::string> enCurso;
     NumerosFuente numeros{{"shader", 0}};
-    return preprocesarInterno(fuente, fragmentos, enCurso, numeros, 0, "shader");
+    std::string resultado =
+        preprocesarInterno(fuente, fragmentos, enCurso, numeros, 0, "shader");
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+    resultado = AdaptadorGlslEs3::adaptar(resultado);
+#endif
+    return resultado;
 }
 
 namespace {

@@ -46,6 +46,7 @@
 #include "../Terreno/Terreno.h"
 #include "../Escena/Transform.h"
 #include "../Interfaz/UIComponent.h"
+#include "../Interfaz/InterfazGrafica.h"
 #include "../../GameObject.h"
 
 #include "../../../Herramientas/TypeUtils.h"
@@ -79,6 +80,7 @@
 #include "../../../GUI/ObjetosGUI/Tilemap/SettingsTilemap.h"
 #include "../../../GUI/ObjetosGUI/Transform/SettingsTransform.h"
 #include "../../../GUI/ObjetosGUI/Interfaz/SettingsUIComponent.h"
+#include "../../../GUI/ObjetosGUI/Interfaz/SettingsInterfazGrafica.h"
 
 namespace {
 
@@ -461,6 +463,17 @@ CatalogoComponentes::CatalogoComponentes() {
         [](Component*, GameObject* o, const ContextoPanel&) {
             return std::unique_ptr<SettingsComponent>(
                 new SettingsUIComponent(o));
+        });
+    // Componente unificado que agrupa capas Nativa, Web y Kotlin UI.
+    add("InterfazGrafica", Texto::CompInterfazGrafica,
+        DimensionesComponente::Ambas, "",
+        kIconoInterfazNativa,
+        [](GameObject&) {
+            return std::unique_ptr<Component>(new InterfazGrafica());
+        },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(
+                new SettingsInterfazGrafica(o));
         });
 }
 

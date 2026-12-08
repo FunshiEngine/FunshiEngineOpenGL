@@ -247,4 +247,97 @@ int serviciosRedRecibir(int* outPeerId, void* buffer, int maxTam) {
     return FunshiRed::sesionRedGlobal().recibir(outPeerId, buffer, maxTam);
 }
 
+bool serviciosAccionActiva(const char* nombre) {
+    return (g_input && nombre) ? g_input->accionActiva(nombre) : false;
+}
+
+bool serviciosAccionPresionada(const char* nombre) {
+    return (g_input && nombre) ? g_input->accionPresionada(nombre) : false;
+}
+
+bool serviciosAccionSoltada(const char* nombre) {
+    return (g_input && nombre) ? g_input->accionSoltada(nombre) : false;
+}
+
+float serviciosAccionValor(const char* nombre) {
+    return (g_input && nombre) ? g_input->accionValor(nombre) : 0.0f;
+}
+
+void serviciosAccionEje2D(const char* nombre, float* outX, float* outY) {
+    float x = 0.0f;
+    float y = 0.0f;
+    if (g_input && nombre) g_input->accionEje2D(nombre, x, y);
+    if (outX) *outX = x;
+    if (outY) *outY = y;
+}
+
+bool serviciosAccionDefinir(const char* nombre, int tipo) {
+    if (!g_input || !nombre || nombre[0] == '\0') return false;
+    TipoAccionJuego t = TipoAccionJuego::Digital;
+    if (tipo == 1) t = TipoAccionJuego::Eje1D;
+    else if (tipo == 2) t = TipoAccionJuego::Eje2D;
+    return g_input->mapaAcciones().definirAccion(nombre, t);
+}
+
+bool serviciosAccionAgregarBinding(const char* nombre, const char* dispositivo,
+                                   const char* codigo, float escala,
+                                   int componente) {
+    if (!g_input || !nombre || !codigo) return false;
+    DispositivoEntrada disp = DispositivoEntrada::Teclado;
+    if (dispositivo && dispositivo[0] != '\0') {
+        if (!dispositivoEntradaDesdeNombre(dispositivo, disp)) return false;
+    }
+    BindingEntrada b;
+    b.dispositivo = disp;
+    b.codigo = codigo;
+    b.escala = escala;
+    b.componente = componente;
+    return g_input->mapaAcciones().agregarBinding(nombre, b);
+}
+
+bool serviciosAccionReemplazarBindings(const char* nombre,
+                                       const char* dispositivo,
+                                       const char* codigo) {
+    if (!g_input || !nombre || !codigo) return false;
+    DispositivoEntrada disp = DispositivoEntrada::Teclado;
+    if (dispositivo && dispositivo[0] != '\0') {
+        if (!dispositivoEntradaDesdeNombre(dispositivo, disp)) return false;
+    }
+    BindingEntrada b;
+    b.dispositivo = disp;
+    b.codigo = codigo;
+    return g_input->mapaAcciones().reemplazarBindings(nombre, b);
+}
+
+const char* serviciosAccionUltimaTeclaPresionada() {
+    static std::string buffer;
+    if (!g_input) {
+        buffer.clear();
+        return buffer.c_str();
+    }
+    buffer = g_input->ultimaTeclaPresionada();
+    return buffer.c_str();
+}
+
+const char* serviciosAccionListarJson() {
+    static std::string buffer;
+    if (!g_input) {
+        buffer = "{\"version\":1,\"acciones\":[]}";
+        return buffer.c_str();
+    }
+    buffer = g_input->mapaAcciones().serializarJson();
+    return buffer.c_str();
+}
+
+bool serviciosAccionGuardarPerfil(const char* rutaOpcional) {
+    if (!g_input) return false;
+    return g_input->mapaAcciones().guardarPerfil(
+        rutaOpcional ? std::string(rutaOpcional) : std::string());
+}
+
+bool serviciosAccionRestablecer() {
+    if (!g_input) return false;
+    return g_input->mapaAcciones().restablecer();
+}
+
 }  // namespace MotorScript

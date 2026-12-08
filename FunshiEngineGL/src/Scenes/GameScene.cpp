@@ -144,8 +144,22 @@ GameScene::~GameScene() {
 
 void GameScene::configurarProyecto(const std::string& nombreProyecto) {
     EditorConfig::asegurarEstructuraProyecto(nombreProyecto);
-    // No hay catalogo de audio: cada componente guarda la ruta del archivo que
-    // el usuario le asigno, y el motor reproduce esa ruta.
+    const std::string rutaAcciones =
+        EditorConfig::directorioMemory(nombreProyecto) + "/" +
+        MapaAccionesJuego::kNombreArchivoPorDefecto;
+    inputScripts.mapaAcciones().limpiar();
+    inputScripts.mapaAcciones().fijarRutaArchivoBase(rutaAcciones);
+    inputScripts.mapaAcciones().fijarRutaPerfil(rutaAcciones);
+    inputScripts.mapaAcciones().cargarDesdeArchivo(rutaAcciones, true);
+}
+
+bool GameScene::cargarAccionesJuego(const std::string& rutaArchivo,
+                                    bool esBase) {
+    return inputScripts.mapaAcciones().cargarDesdeArchivo(rutaArchivo, esBase);
+}
+
+bool GameScene::guardarAccionesJuego() const {
+    return inputScripts.mapaAcciones().guardarPerfil();
 }
 
 AudioEngine* GameScene::getAudioEngine() const noexcept {

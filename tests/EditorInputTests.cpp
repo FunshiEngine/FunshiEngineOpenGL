@@ -40,6 +40,7 @@
 #include <iostream>
 #include <string>
 
+#include "../FunshiEngineGL/src/Configuracion/AtajosTecladoEditor.h"
 #include "../FunshiEngineGL/src/GUI/Estado/EstadoInterfazImGui.h"
 #include "../FunshiEngineGL/src/GUI/Navegacion/SidebarOrbitaGUI.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/OperacionGizmo.h"
@@ -167,6 +168,37 @@ int main() {
           "un numero desconocido cae en la operacion por defecto");
     CHECK(numeroDeOperacion(OperacionGizmo::Rotar) == 120,
           "el numero de la operacion es el que se persiste");
+
+    // --- 6. MapaAtajosEditor: defaults, coincidencia, conflictos y formato ---
+    {
+        MapaAtajosEditor mapa;
+        CHECK(mapa.coincide(AccionEditor::GuardarProyecto, 83 /*S*/, 0x0002 /*CTRL*/),
+              "GuardarProyecto por defecto coincide con Ctrl+S");
+        CHECK(!mapa.coincide(AccionEditor::GuardarProyecto, 83 /*S*/, 0),
+              "GuardarProyecto no dispara sin Ctrl");
+        CHECK(mapa.obtener(AccionEditor::GuardarProyecto).formatear() == "Ctrl+S",
+              "formatear muestra Ctrl+S");
+        CHECK(mapa.conflictosPara(AccionEditor::GuardarProyecto).empty(),
+              "defaults no tienen conflictos");
+
+        // Remapear Rehacer a Ctrl+S crea conflicto mutuo con GuardarProyecto.
+        mapa.establecer(AccionEditor::Rehacer, CombinacionTecla{"S", true, false, false});
+        CHECK(mapa.coincide(AccionEditor::Rehacer, 83, 0x0002),
+              "Rehacer remapeado coincide con Ctrl+S");
+        CHECK(!mapa.conflictosPara(AccionEditor::GuardarProyecto).empty() &&
+                  !mapa.conflictosPara(AccionEditor::Rehacer).empty(),
+              "detecta conflicto cuando dos acciones comparten combinacion");
+
+        // Movimiento continuo ignora modificadores y soporta coincideTecla.
+        mapa.establecer(AccionEditor::CamaraAdelante, CombinacionTecla{"UP", true, false, false});
+        CHECK(!mapa.obtener(AccionEditor::CamaraAdelante).ctrl &&
+                  mapa.coincideTecla(AccionEditor::CamaraAdelante, 265 /*UP*/),
+              "movimiento continuo limpia modificadores y coincide por tecla fisica");
+
+        mapa.restablecerAccion(AccionEditor::Rehacer);
+        CHECK(mapa.conflictosPara(AccionEditor::GuardarProyecto).empty(),
+              "restablecerAccion resuelve el conflicto");
+    }
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
