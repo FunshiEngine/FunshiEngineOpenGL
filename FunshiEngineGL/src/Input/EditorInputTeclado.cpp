@@ -28,7 +28,8 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
     (void)mods;
     if (scene) scene->registrarTeclaScript(key, action);
 
-    if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
+    if (mapaAtajos_.coincide(AccionEditor::VolverMenuODetener, key, mods) &&
+        action == GLFW_PRESS) {
         // Volver al menu de inicio desde el editor: la maquina de estados es
         // la fuente de verdad; main refleja su decision en la fachada MenuGUI.
         if (capturaTeclado()) {
@@ -52,7 +53,8 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
         return;
     }
 
-    if (key == GLFW_KEY_C && action == GLFW_PRESS && dentroDelEditor() &&
+    if (mapaAtajos_.coincide(AccionEditor::AlternarCursorLibre, key, mods) &&
+        action == GLFW_PRESS && dentroDelEditor() &&
         scene && !scene->isEditorActivo() && !modoJuegoActivo() &&
         !capturaTeclado()) {
         cursorOcultoPorC = !cursorOcultoPorC;
@@ -70,7 +72,8 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
     // nada al campo, y con el guard anterior (el mismo que Escape) renombrar un
     // objeto y guardar sin salir del campo perdia el nombre en silencio. La
     // decision vive en AtajosEditor.h, con su test.
-    if (key == GLFW_KEY_S && (mods & GLFW_MOD_CONTROL) && action == GLFW_PRESS) {
+    if (mapaAtajos_.coincide(AccionEditor::GuardarProyecto, key, mods) &&
+        action == GLFW_PRESS) {
         if (accionGuardar &&
             (!orquestador || !orquestador->enModoJuego()) &&
             AtajosEditor::debeGuardar(capturaTeclado()))
@@ -82,8 +85,8 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
     // el estado (mismo aviso momentaneo que Ctrl+S), o que no hay nada que
     // deshacer, para que el atajo nunca sea silencioso. Con un campo de texto
     // enfocado el editor cede la tecla: ahi Ctrl+Z es el deshacer del campo.
-    if (key == GLFW_KEY_Z && (mods & GLFW_MOD_CONTROL) &&
-        !(mods & GLFW_MOD_SHIFT) && action == GLFW_PRESS) {
+    if (mapaAtajos_.coincide(AccionEditor::Deshacer, key, mods) &&
+        action == GLFW_PRESS) {
         if (scene && (!orquestador || !orquestador->enModoJuego()) &&
             !AtajosEditor::cedeAlCampoDeTexto(capturaTeclado())) {
             if (auto* ec = scene->getEditorController()) {
@@ -101,7 +104,8 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
     // La "Y" suelta la tomo la guia de eje (X/Y/Z), que necesita las tres
     // letras libres para dibujar la recta del eje pulsado. Como Ctrl+Z, cede la
     // tecla al campo de texto (que tiene su propio rehacer).
-    if (key == GLFW_KEY_Y && (mods & GLFW_MOD_CONTROL) && action == GLFW_PRESS) {
+    if (mapaAtajos_.coincide(AccionEditor::Rehacer, key, mods) &&
+        action == GLFW_PRESS) {
         if (scene && (!orquestador || !orquestador->enModoJuego()) &&
             !AtajosEditor::cedeAlCampoDeTexto(capturaTeclado())) {
             if (auto* ec = scene->getEditorController()) {
@@ -118,7 +122,7 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
     // Va por el gestor (BorrarObjetoComando): Ctrl+Z lo recupera. Como
     // Ctrl+Z/Y, cede ante un campo de texto (ahi la tecla es del campo) y no
     // corre en Juego. La raiz no se borra por diseno.
-    if (key == GLFW_KEY_D && (mods & GLFW_MOD_CONTROL) &&
+    if (mapaAtajos_.coincide(AccionEditor::EliminarSeleccion, key, mods) &&
         action == GLFW_PRESS) {
         if (scene && (!orquestador || !orquestador->enModoJuego()) &&
             !AtajosEditor::cedeAlCampoDeTexto(capturaTeclado())) {
@@ -158,12 +162,14 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
     // main en el bucle, para que ninguna puerta escriba ese estado por su cuenta.
     // F5 y F7 salen/entran de nav libre, por eso se recalcula tambien el modo
     // del cursor.
-    if ((key == GLFW_KEY_F5 || key == GLFW_KEY_F6 || key == GLFW_KEY_F7) &&
-        action == GLFW_PRESS) {
+    if (action == GLFW_PRESS &&
+        (mapaAtajos_.coincide(AccionEditor::SimulacionIniciar, key, mods) ||
+         mapaAtajos_.coincide(AccionEditor::SimulacionPausar, key, mods) ||
+         mapaAtajos_.coincide(AccionEditor::SimulacionDetener, key, mods))) {
         if (orquestador) {
-            const auto tecla = key == GLFW_KEY_F5
+            const auto tecla = mapaAtajos_.coincide(AccionEditor::SimulacionIniciar, key, mods)
                                    ? OrquestadorEstadoGUI::TeclaSimulacion::Depuracion
-                                   : key == GLFW_KEY_F6
+                                   : mapaAtajos_.coincide(AccionEditor::SimulacionPausar, key, mods)
                                          ? OrquestadorEstadoGUI::TeclaSimulacion::Pausa
                                          : OrquestadorEstadoGUI::TeclaSimulacion::Stop;
             orquestador->manejarTeclaSimulacion(tecla);
@@ -181,11 +187,11 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
     // editor oculto y con el teclado libre de ImGui. Ctrl queda excluido
     // (Ctrl+Y = rehacer, Ctrl+Z = deshacer) y el estado vive en
     // EditorController, que lo comparte con el gizmo y el renderer.
-    if (action == GLFW_PRESS && !(mods & GLFW_MOD_CONTROL) && !capturaTeclado()) {
+    if (action == GLFW_PRESS && !capturaTeclado()) {
         int eje = -1;
-        if (key == GLFW_KEY_X) eje = 0;
-        else if (key == GLFW_KEY_Y) eje = 1;
-        else if (key == GLFW_KEY_Z) eje = 2;
+        if (mapaAtajos_.coincide(AccionEditor::GuiaEjeX, key, mods)) eje = 0;
+        else if (mapaAtajos_.coincide(AccionEditor::GuiaEjeY, key, mods)) eje = 1;
+        else if (mapaAtajos_.coincide(AccionEditor::GuiaEjeZ, key, mods)) eje = 2;
         if (eje >= 0) {
             if (dentroDelEditor() && scene &&
                 (!orquestador || !orquestador->enModoJuego()) &&
@@ -209,25 +215,22 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
     // solo registran si estan apretadas/sueltas y aplicarMovimiento() las
     // combina por frame. GLFW_REPEAT no cambia el estado.
     if (action == GLFW_PRESS) {
-        switch (key) {
-            case GLFW_KEY_W: teclaAdelante = true; break;
-            case GLFW_KEY_S: teclaAtras = true; break;
-            case GLFW_KEY_A: teclaIzquierda = true; break;
-            case GLFW_KEY_D: teclaDerecha = true; break;
-            case GLFW_KEY_SPACE: teclaArriba = true; break;
-            case GLFW_KEY_LEFT_SHIFT: teclaAbajo = true; break;
-            default: break;
-        }
-        // Ajustar radio de orbita con W/S durante orbita (editor oculto + clic derecho).
-        // W = disminuir radio (acercarse), S = aumentar radio (alejarse).
-        if (!modoJuegoActivo() && orbitando &&
-            (key == GLFW_KEY_W || key == GLFW_KEY_S)) {
+        if (mapaAtajos_.coincideTecla(AccionEditor::CamaraAdelante, key)) teclaAdelante = true;
+        if (mapaAtajos_.coincideTecla(AccionEditor::CamaraAtras, key)) teclaAtras = true;
+        if (mapaAtajos_.coincideTecla(AccionEditor::CamaraIzquierda, key)) teclaIzquierda = true;
+        if (mapaAtajos_.coincideTecla(AccionEditor::CamaraDerecha, key)) teclaDerecha = true;
+        if (mapaAtajos_.coincideTecla(AccionEditor::CamaraSubir, key)) teclaArriba = true;
+        if (mapaAtajos_.coincideTecla(AccionEditor::CamaraBajar, key)) teclaAbajo = true;
+        // Ajustar radio de orbita con Adelante/Atras durante orbita (editor oculto + clic derecho).
+        const bool esOrbitaAcercar = mapaAtajos_.coincideTecla(AccionEditor::CamaraAdelante, key);
+        const bool esOrbitaAlejar = mapaAtajos_.coincideTecla(AccionEditor::CamaraAtras, key);
+        if (!modoJuegoActivo() && orbitando && (esOrbitaAcercar || esOrbitaAlejar)) {
             const float factor = 1.01f;  // ~1% por pulsacion
             float radioAnterior = radioOrbita;
-            if (key == GLFW_KEY_W) { // W = disminuir radio (acercarse)
+            if (esOrbitaAcercar) { // disminuir radio (acercarse)
                 radioOrbita /= factor;
                 if (radioOrbita < CameraComponent::radioMin) radioOrbita = CameraComponent::radioMin;
-            } else if (key == GLFW_KEY_S) { // S = aumentar radio (alejarse)
+            } else if (esOrbitaAlejar) { // aumentar radio (alejarse)
                 radioOrbita *= factor;
                 if (radioOrbita > CameraComponent::radioMax) radioOrbita = CameraComponent::radioMax;
             }
@@ -250,15 +253,16 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
             return;
         }
     } else if (action == GLFW_REPEAT) {
-        // Auto-repeat: ajustar radio de orbita manteniendo W/S (solo durante orbita).
-        if (!modoJuegoActivo() && orbitando &&
-            (key == GLFW_KEY_W || key == GLFW_KEY_S)) {
+        // Auto-repeat: ajustar radio de orbita manteniendo Adelante/Atras (solo durante orbita).
+        const bool esOrbitaAcercar = mapaAtajos_.coincideTecla(AccionEditor::CamaraAdelante, key);
+        const bool esOrbitaAlejar = mapaAtajos_.coincideTecla(AccionEditor::CamaraAtras, key);
+        if (!modoJuegoActivo() && orbitando && (esOrbitaAcercar || esOrbitaAlejar)) {
             const float factor = 1.01f;  // ~1% por repeticion
             float radioAnterior = radioOrbita;
-            if (key == GLFW_KEY_W) { // W = disminuir radio (acercarse)
+            if (esOrbitaAcercar) {
                 radioOrbita /= factor;
                 if (radioOrbita < CameraComponent::radioMin) radioOrbita = CameraComponent::radioMin;
-            } else if (key == GLFW_KEY_S) { // S = aumentar radio (alejarse)
+            } else if (esOrbitaAlejar) {
                 radioOrbita *= factor;
                 if (radioOrbita > CameraComponent::radioMax) radioOrbita = CameraComponent::radioMax;
             }
@@ -281,19 +285,17 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
             return;
         }
     } else if (action == GLFW_RELEASE) {
-        switch (key) {
-            case GLFW_KEY_W: teclaAdelante = false; break;
-            case GLFW_KEY_S: teclaAtras = false; break;
-            case GLFW_KEY_A: teclaIzquierda = false; break;
-            case GLFW_KEY_D: teclaDerecha = false; break;
-            case GLFW_KEY_SPACE: teclaArriba = false; break;
-            case GLFW_KEY_LEFT_SHIFT: teclaAbajo = false; break;
-            default: break;
-        }
+        if (mapaAtajos_.coincideTecla(AccionEditor::CamaraAdelante, key)) teclaAdelante = false;
+        if (mapaAtajos_.coincideTecla(AccionEditor::CamaraAtras, key)) teclaAtras = false;
+        if (mapaAtajos_.coincideTecla(AccionEditor::CamaraIzquierda, key)) teclaIzquierda = false;
+        if (mapaAtajos_.coincideTecla(AccionEditor::CamaraDerecha, key)) teclaDerecha = false;
+        if (mapaAtajos_.coincideTecla(AccionEditor::CamaraSubir, key)) teclaArriba = false;
+        if (mapaAtajos_.coincideTecla(AccionEditor::CamaraBajar, key)) teclaAbajo = false;
         return;
     }
 
-    if (key == GLFW_KEY_E && action == GLFW_PRESS) {
+    if (mapaAtajos_.coincide(AccionEditor::AlternarInterfazEditor, key, mods) &&
+        action == GLFW_PRESS) {
         // Durante orbita: bloquear toggle de editor (E).
         if (orbitando) {
             trazarTeclaDescartada("E", "en orbita");
@@ -318,35 +320,29 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
         }
     }
 
-    // G: alterna el sistema de coordenadas del gizmo entre LOCAL (ejes que
-    // rotan con el objeto) y GLOBAL (ejes del mundo, el gizmo no rota).
-    if (key == GLFW_KEY_G && action == GLFW_PRESS &&
+    // Alterna el sistema de coordenadas del gizmo entre LOCAL y GLOBAL.
+    if (mapaAtajos_.coincide(AccionEditor::GizmoEspacioLocalGlobal, key, mods) &&
+        action == GLFW_PRESS &&
         (!orquestador || !orquestador->enModoJuego())) {
         if (scene) scene->setGizmoGlobal(!scene->isGizmoGlobal());
     }
 
-    // Atajos de operacion del gizmo (1/T, 2/R, 3/U): con Ctrl pulsada la tecla
-    // pertenece a otro atajo (p. ej. Ctrl+Y = rehacer), asi que no se aplican.
-    // La escala quedo en "U" (no en "Y") para dejar las tres letras de los ejes
-    // (X/Y/Z) libres de atajos y dedicadas a la guia de eje.
-    //
-    // Elegir una operacion apaga la guia de eje: el usuario acaba de pedir
-    // rotar o escalar, o mover en los tres ejes, asi que el "solo este eje" ya
-    // no aplica y dejarlo prendido lo dejaria escribiendo en un unico eje
-    // mientras el gizmo muestra el otro (o ninguna flecha, si pidio escalar).
-    if (action == GLFW_PRESS && !(mods & GLFW_MOD_CONTROL) &&
-        (!orquestador || !orquestador->enModoJuego())) {
-        if (key == GLFW_KEY_1 || key == GLFW_KEY_T) {
+    // Atajos de operacion del gizmo (configurables + numeros 1/2/3 como acceso rapido).
+    if (action == GLFW_PRESS && (!orquestador || !orquestador->enModoJuego())) {
+        if (mapaAtajos_.coincide(AccionEditor::GizmoTrasladar, key, mods) ||
+            (key == GLFW_KEY_1 && !(mods & GLFW_MOD_CONTROL))) {
             if (scene) {
                 scene->clearGuiaEje();
                 scene->setGizmoOperation(OperacionGizmo::Trasladar);
             }
-        } else if (key == GLFW_KEY_2 || key == GLFW_KEY_R) {
+        } else if (mapaAtajos_.coincide(AccionEditor::GizmoRotar, key, mods) ||
+                   (key == GLFW_KEY_2 && !(mods & GLFW_MOD_CONTROL))) {
             if (scene) {
                 scene->clearGuiaEje();
                 scene->setGizmoOperation(OperacionGizmo::Rotar);
             }
-        } else if (key == GLFW_KEY_3 || key == GLFW_KEY_U) {
+        } else if (mapaAtajos_.coincide(AccionEditor::GizmoEscalar, key, mods) ||
+                   (key == GLFW_KEY_3 && !(mods & GLFW_MOD_CONTROL))) {
             if (scene) {
                 scene->clearGuiaEje();
                 scene->setGizmoOperation(OperacionGizmo::Escalar);

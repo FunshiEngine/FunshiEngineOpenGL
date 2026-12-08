@@ -89,6 +89,7 @@ void GestorDeProyectos::guardarProyectoCompleto() {
     cfg.camaraEdicion = scene_->obtenerEstadoCamaraEdicion();
     cfg.estadoVentanas = gui_->obtenerEstadosVentanas();
     cfg.apariencia = menu_->getApariencia();
+    cfg.atajosEditor = menu_->getAtajosEditor();
     config_.guardarGeneral();
     if (!cfg.nombreProyecto.empty())
         config_.guardarProyecto(cfg.nombreProyecto);

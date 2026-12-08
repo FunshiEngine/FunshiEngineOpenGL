@@ -78,6 +78,8 @@ TipoArchivo clasificar(const std::string& ruta) {
     if (esUna(ext, {".html", ".htm"})) return TipoArchivo::InterfazHtml;
     if (esUna(ext, {".cpp", ".cc", ".cxx"})) return TipoArchivo::ScriptCpp;
     if (ext == ".java") return TipoArchivo::ScriptJava;
+    if (ext == ".rs") return TipoArchivo::ScriptRust;
+    if (ext == ".kt") return TipoArchivo::ScriptKotlin;
     if (ext == ".json") {
         std::ifstream entrada(ruta, std::ios::binary);
         if (!entrada) return TipoArchivo::Desconocido;
@@ -103,6 +105,8 @@ const char* nombre(TipoArchivo tipo) {
     case TipoArchivo::InterfazHtml: return "Interfaz HTML";
     case TipoArchivo::ScriptCpp: return "Script C++";
     case TipoArchivo::ScriptJava: return "Script Java";
+    case TipoArchivo::ScriptRust: return "Script Rust";
+    case TipoArchivo::ScriptKotlin: return "Script Kotlin";
     case TipoArchivo::Proyecto: return "Proyecto";
     case TipoArchivo::Desconocido: break;
     }

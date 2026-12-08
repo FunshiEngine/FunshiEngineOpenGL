@@ -18,6 +18,9 @@
 */
 #include "OpenGL3BackendDetalle.h"
 
+#include <cstdint>
+#include <vector>
+
 namespace Rendering::Backend {
 
 // ---------------------------------------------------------------------------
@@ -36,11 +39,30 @@ struct FormatoGL {
 FormatoGL formatoGL(TextureFormat formato) {
     switch (formato) {
     case TextureFormat::R8: return {GL_R8, GL_RED, GL_UNSIGNED_BYTE};
-    case TextureFormat::R16: return {GL_R16, GL_RED, GL_UNSIGNED_SHORT};
+    case TextureFormat::R16:
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+        // OpenGL ES 3.0 core no garantiza GL_R16 sin GL_EXT_texture_norm16:
+        // se promueve transparentemente a GL_R32F normalizado [0, 1].
+        return {GL_R32F, GL_RED, GL_FLOAT};
+#else
+        return {GL_R16, GL_RED, GL_UNSIGNED_SHORT};
+#endif
     case TextureFormat::RGBA8: break;
     }
     return {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE};
 }
+
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+std::vector<float> convertirR16AFloat(const void* pixels, int w, int h) {
+    const std::size_t n = static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
+    std::vector<float> out(n, 0.0f);
+    const auto* src = static_cast<const std::uint16_t*>(pixels);
+    for (std::size_t i = 0; i < n; ++i) {
+        out[i] = static_cast<float>(src[i]) / 65535.0f;
+    }
+    return out;
+}
+#endif
 
 }  // namespace
 
@@ -75,8 +97,19 @@ Handle OpenGL3Backend::createTexture2D(const Image2D& image) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapMode);
 
     const FormatoGL gl = formatoGL(image.format);
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+    if (image.format == TextureFormat::R16) {
+        const auto floats = convertirR16AFloat(image.pixels, image.width, image.height);
+        glTexImage2D(GL_TEXTURE_2D, 0, gl.interno, image.width, image.height, 0,
+                     gl.formato, gl.tipo, floats.data());
+    } else {
+        glTexImage2D(GL_TEXTURE_2D, 0, gl.interno, image.width, image.height, 0,
+                     gl.formato, gl.tipo, image.pixels);
+    }
+#else
     glTexImage2D(GL_TEXTURE_2D, 0, gl.interno, image.width, image.height, 0,
                  gl.formato, gl.tipo, image.pixels);
+#endif
 
     if (conMipmaps) pfnGenerateMipmap(GL_TEXTURE_2D);
 

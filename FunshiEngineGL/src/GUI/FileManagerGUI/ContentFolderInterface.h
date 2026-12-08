@@ -46,6 +46,8 @@ private:
     bool creandoCarpeta = false;
     bool creandoScript = false;
     bool creandoScriptJava = false;
+    bool creandoScriptRust = false;
+    bool creandoScriptKotlin = false;
     char nombreNuevo[256] = "";
     // Motivo por el que no se pudo crear el elemento, para mostrarlo sin cerrar
     // el modal. Se limpia al abrirlo.

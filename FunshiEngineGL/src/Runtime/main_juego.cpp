@@ -245,6 +245,19 @@ int EjecutarJuego(int argc, char* argv[]) {
     // (Memory/ y src<nombre>/). Debe llamarse DESPUES de loadScene para que la
     // escena ya exista.
     scene->configurarProyecto(nombreProyecto);
+    {
+        const std::string rutaBase =
+            dirEjecutableConBarra + "Data/InputActions.json";
+        const std::string rutaPerfil =
+            dirEjecutableConBarra + "Data/InputActionsPerfil.json";
+        if (fs::exists(rutaBase, ec)) {
+            scene->cargarAccionesJuego(rutaBase, true);
+        }
+        scene->getInputScripts().mapaAcciones().fijarRutaPerfil(rutaPerfil);
+        if (fs::exists(rutaPerfil, ec)) {
+            scene->cargarAccionesJuego(rutaPerfil, false);
+        }
+    }
 
     // 9. Maquina de estados y orquestador
     ApplicationStateMachine appStateMachine;

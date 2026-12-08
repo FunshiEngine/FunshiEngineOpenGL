@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameExporterDetalle.h"
+#include "../Behaviour/Backends/ResolucionKotlin.h"
 
 namespace {
 
@@ -205,6 +206,26 @@ void GameExporter::runExportacionInterna() {
     // que se exporto lo que el usuario pedia.
     log("Iniciando exportación de: " + cfg_.nombreProyectoExportado +
         " (proyecto: " + cfg_.nombreProyecto + ")");
+
+    if (cfg_.plataforma == Plataforma::Android) {
+        std::string errAndroid;
+        const std::string engineSrc = raizDelEngine();
+        const bool ok = ExportadorAndroid::exportar(
+            cfg_.nombreProyecto, cfg_.nombreEjecutable, cfg_.directorioSalida,
+            engineSrc, cfg_.android, rutaLog_,
+            [this](const std::string& m) { log(m); },
+            [this](float p, const std::string& e) { progreso(p, e); },
+            errAndroid);
+        if (!ok) {
+            finalizar(false, errAndroid.empty() ? "Error exportando a Android"
+                                                : errAndroid);
+            return;
+        }
+        finalizar(true, "Exportación Android completada en: " +
+                            cfg_.directorioSalida);
+        return;
+    }
+
     progreso(0.05f, "Preparando directorio de build");
 
     // Directorio temporal de build: uno propio por exportacion, en la carpeta
@@ -472,6 +493,22 @@ bool GameExporter::copiarAssetsYDependencias(const std::string& buildDir) {
         }
     }
 
+    // 4b. Copiar mapa de acciones de entrada del juego (InputActions.json) si existe
+    const std::string inputActionsOrigen =
+        EditorConfig::directorioMemory(cfg_.nombreProyecto) + "/InputActions.json";
+    const std::string inputActionsDestino =
+        cfg_.directorioSalida + "/Data/InputActions.json";
+    if (fs::exists(inputActionsOrigen, ec)) {
+        fs::create_directories(fs::path(inputActionsDestino).parent_path(), ec);
+        fs::copy_file(inputActionsOrigen, inputActionsDestino,
+                      fs::copy_options::overwrite_existing, ec);
+        if (ec) {
+            log("Error copiando InputActions.json: " + ec.message());
+        } else {
+            log("InputActions.json copiado a Data/");
+        }
+    }
+
     // 5. Copiar contenido de assets del proyecto (srcTest/Assets/ -> raíz del juego)
     // Las rutas en Scene.db son relativas a Assets/ (ej: "Assets/Modelos/Cube.obj")
     // Para que funcionen en el juego exportado, Assets/ debe estar en la raíz
@@ -496,6 +533,16 @@ bool GameExporter::copiarAssetsYDependencias(const std::string& buildDir) {
 
     // 6. Dependencias de sistema (.so/.dll) que el binario necesita para arrancar
     copiarDependenciasRuntime(buildDir);
+    // Si el equipo tiene kotlin-stdlib.jar, empaquetarlo en lib/ para scripts Kotlin.
+    {
+        const auto hk = ResolucionKotlin::detectar(ProjectPaths::directorioEjecutable());
+        if (!hk.stdlibJar.empty() && fs::exists(hk.stdlibJar, ec)) {
+            const fs::path dst = fs::path(cfg_.directorioSalida) / "lib" / "kotlin-stdlib.jar";
+            fs::create_directories(dst.parent_path(), ec);
+            fs::copy_file(hk.stdlibJar, dst, fs::copy_options::overwrite_existing, ec);
+            if (!ec) log("kotlin-stdlib.jar empaquetado en lib/");
+        }
+    }
 #ifdef FUNSHI_CEF
     if (proyectoUsaInterfazHtml(cfg_.nombreProyecto)) {
         copiarRuntimeCef(cfg_.directorioSalida);

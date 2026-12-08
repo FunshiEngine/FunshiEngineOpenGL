@@ -21,6 +21,7 @@
 #include <functional>
 #include <string>
 
+#include "../Configuracion/AtajosTecladoEditor.h"
 #include "EstadoOrbita.h"
 #include "IEstadoInterfaz.h"
 
@@ -77,6 +78,13 @@ public:
     // conoce proyectos ni configuracion.
     void setAccionGuardar(std::function<void()> accion);
 
+    // Mapa configurable de teclas y atajos del editor (en vivo desde Opciones).
+    void setMapaAtajos(const MapaAtajosEditor& mapa) noexcept {
+        mapaAtajos_ = mapa;
+        limpiarMovimientoCamara();
+    }
+    const MapaAtajosEditor& getMapaAtajos() const noexcept { return mapaAtajos_; }
+
     // Estado de la orbita para que la GUI dibuje la barra lateral del radio.
     // El input no dibuja: entrega los datos y la GUI los presenta.
     EstadoOrbita estadoOrbita() const;
@@ -120,6 +128,7 @@ private:
     // Guardado en caliente (Ctrl+S): inyectado por main con la misma rutina
     // que el guardado al salir.
     std::function<void()> accionGuardar;
+    MapaAtajosEditor mapaAtajos_;
 
     // Maquina de estado del movimiento: que teclas estan APRETADAS ahora
     // (onKey solo las setea con PRESS/RELEASE; aplicarMovimiento las combina).

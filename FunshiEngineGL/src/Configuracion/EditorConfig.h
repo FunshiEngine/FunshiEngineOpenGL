@@ -24,6 +24,7 @@
 #include <string>
 
 #include "Apariencia.h"
+#include "AtajosTecladoEditor.h"
 #include "CamaraEdicion.h"
 #include "DimensionProyecto.h"
 
@@ -80,6 +81,7 @@ public:
         // Apariencia del editor (tema, modo B/N, acento de la UI y fondo 3D).
         // En la version 2 del archivo para permitir migracion tolerante.
         Apariencia apariencia;
+        MapaAtajosEditor atajosEditor;
     };
 
     // Ruta del archivo por plataforma. Vive bajo la raiz de datos, que el motor

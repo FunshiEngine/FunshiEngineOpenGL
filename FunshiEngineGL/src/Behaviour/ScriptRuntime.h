@@ -78,6 +78,14 @@ public:
         bool soporteJava = false; // el motor fue compilado con FUNSHI_JAVA=ON
         bool javacDisponible = false;
         bool jvmArrancada = false;
+        std::string rustc;
+        std::string cargo;
+        bool soporteRust = true;
+        bool rustcDisponible = false;
+        std::string kotlinc;
+        std::string kotlinStdlib;
+        bool soporteKotlin = false;
+        bool kotlincDisponible = false;
         std::string cache;
     };
     static EstadoHerramientas estadoHerramientas();

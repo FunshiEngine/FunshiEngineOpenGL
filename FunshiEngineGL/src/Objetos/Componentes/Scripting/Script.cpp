@@ -27,14 +27,16 @@ void Script::setDllPath(std::string dllPath) {
 
     bool esFuenteValida = !dllPath.empty() &&
                           (dllPath.find(".cpp") != std::string::npos ||
-                           dllPath.find(".java") != std::string::npos);
+                           dllPath.find(".java") != std::string::npos ||
+                           dllPath.find(".rs") != std::string::npos ||
+                           dllPath.find(".kt") != std::string::npos);
 
     if (lastSlash != std::string::npos && lastDot != std::string::npos &&
         lastDot > lastSlash && esFuenteValida) {
         this->nameClass =
             dllPath.substr(lastSlash + 1, lastDot - lastSlash - 1);
     } else {
-        this->nameClass = "Debe ser <ClassName>.cpp o .java";
+        this->nameClass = "Debe ser <ClassName>.cpp, .java, .rs o .kt";
     }
 
     // El fuente cambio: invalidar lo cargado para que recompile en play mode.

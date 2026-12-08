@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../UI/KotlinUI/MotorInterfazKotlin.h"
 
 void GameScene::encolarScriptsIniciales() {
     auto* objs = getGameObjectsScene();
@@ -147,6 +148,7 @@ void GameScene::limpiarColaCompilacion() {
 
 void GameScene::descargarScripts() {
     limpiarColaCompilacion();
+    MotorInterfazKotlin::limpiarTodas();
     auto* gameObjects = getGameObjectsScene();
     if (!gameObjects || gameObjects->isEmpty()) return;
     Position<GameObject*>* pos = gameObjects->first();
