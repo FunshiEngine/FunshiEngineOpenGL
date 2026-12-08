@@ -175,12 +175,18 @@ void configurarGUI(ContextoEditor& c) {
             editorConfig.datos().volumenMaestro = ev.volumen;
             editorConfig.solicitarGuardadoGeneral();
         });
+        eventosGUI->subscribe([input, &editorConfig](const EditorEvent& ev) {
+            if (ev.type != EditorEventType::AtajosEditorCambio) return;
+            if (input) input->setMapaAtajos(ev.atajosEditor);
+            editorConfig.datos().atajosEditor = ev.atajosEditor;
+            editorConfig.solicitarGuardadoGeneral();
+        });
         // Restablecer configuracion: se reaplican los defaults en general
         // (idioma/apariencia/sensibilidad) y en el estado del proyecto
         // (ventanas, gizmo, camara). El nombre del proyecto se conserva: el
         // reset no cambia de carpeta/proyecto ni destruye la escena.
         eventosGUI->subscribe(
-            [scene, mainMenu, managerOfGUI, &editorConfig](const EditorEvent& ev) {
+            [scene, mainMenu, managerOfGUI, input, &editorConfig](const EditorEvent& ev) {
                 if (ev.type != EditorEventType::ReiniciarConfiguracion) return;
                 const std::string nombreConservado = mainMenu->getNombreProyecto();
                 editorConfig.restablecer();
@@ -195,6 +201,8 @@ void configurarGUI(ContextoEditor& c) {
                 mainMenu->setVolumenMaestro(cfg.volumenMaestro);
                 mainMenu->setEscalaInterfaz(cfg.escalaInterfaz);
                 mainMenu->setApariencia(cfg.apariencia);
+                mainMenu->setAtajosEditor(cfg.atajosEditor);
+                if (input) input->setMapaAtajos(cfg.atajosEditor);
                 scene->setVentanaCamarasAbierta(cfg.ventanaCamarasAbierta);
                 scene->setGizmoOperation(operacionDesdeNumero(cfg.gizmoOperacion));
                 scene->setGizmoGlobal(cfg.gizmoGlobal);

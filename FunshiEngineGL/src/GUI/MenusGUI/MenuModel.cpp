@@ -229,6 +229,16 @@ void MenuModel::setApariencia(const Apariencia& valor) {
     if (onCampoCambio) onCampoCambio(Campo::Apariencia);
 }
 
+const MapaAtajosEditor& MenuModel::getAtajosEditor() const noexcept {
+    return atajosEditor;
+}
+
+void MenuModel::setAtajosEditor(const MapaAtajosEditor& valor) {
+    if (atajosEditor == valor) return;
+    atajosEditor = valor;
+    if (onCampoCambio) onCampoCambio(Campo::AtajosEditor);
+}
+
 void MenuModel::restablecerConfiguracion() {
     // Valores de fabrica de las opciones del menu. El nombre del proyecto NO se
     // toca: define la carpeta/proyecto (src<Nombre> + Memory) y un reset aqui
@@ -239,6 +249,7 @@ void MenuModel::restablecerConfiguracion() {
     volumenMaestro = 1.0f;
     escalaInterfaz = 0.0f;
     apariencia.restablecer();
+    atajosEditor.restablecer();
     if (onCampoCambio) onCampoCambio(Campo::Reiniciar);
 }
 

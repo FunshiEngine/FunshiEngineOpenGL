@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "../../Configuracion/Apariencia.h"
+#include "../../Configuracion/AtajosTecladoEditor.h"
 #include "../../Configuracion/DimensionProyecto.h"
 #include "../../Localizacion/Localizacion.h"
 
@@ -169,6 +170,10 @@ public:
     const Apariencia& getApariencia() const noexcept;
     void setApariencia(const Apariencia& valor);
 
+    // Atajos y teclas configurables del editor.
+    const MapaAtajosEditor& getAtajosEditor() const noexcept;
+    void setAtajosEditor(const MapaAtajosEditor& valor);
+
     // Vuelve idioma, sensibilidad y apariencia a los valores de fabrica (accion
     // "Restablecer configuracion" de Opciones). El nombre del proyecto se
     // conserva: define la carpeta/proyecto y un reset lo destruiria. El resto
@@ -188,6 +193,7 @@ public:
         Apariencia,
         VolumenMaestro, // volumen maestro de efectos de sonido
         EscalaInterfaz, // escala de la interfaz (0 = automatica)
+        AtajosEditor,   // atajos/teclas configurables del editor
         Reiniciar, // restablecerConfiguracion() completo
     };
     using OnCampoCambio = std::function<void(Campo)>;
@@ -216,6 +222,7 @@ private:
     float volumenMaestro = 1.0f;
     float escalaInterfaz = 0.0f;
     Apariencia apariencia;
+    MapaAtajosEditor atajosEditor;
     // Un solo observador (la fachada). Puntero a funcion/closure NO propietario;
     // si no hay observador, no hacer nada.
     OnCampoCambio onCampoCambio;
