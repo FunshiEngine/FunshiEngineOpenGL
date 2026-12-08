@@ -61,6 +61,7 @@ struct ImDrawList;
 class PreviewMaterial;
 class UIRenderer;
 class UIComponent;
+class InterfazGrafica;
 
 namespace Rendering {
 class GestorShaders;
@@ -92,6 +93,7 @@ private:
     GameObject* requestedActiveCamera = nullptr;
     int contadorCamaras = 0;
     bool ventanaCamarasAbierta = false;
+    bool ventanaAccionesAbierta_ = false;
     // Menu contextual del viewport (clic derecho sin arrastre): se pide desde
     // EditorInput al soltar el boton y se dibuja dentro de GameScene::GUI().
     bool menuViewportPendiente_ = false;
@@ -204,6 +206,7 @@ private:
     // Interfaces nativas activas de la escena, recolectadas en el frame. Se
     // ordenan por z (la de mayor z queda encima).
     std::vector<UIComponent*> interfacesNativas_;
+    std::vector<InterfazGrafica*> interfacesGraficas_;
     // Dimension del proyecto (2D plano / 3D con profundidad). La fija main y el
     // gestor de proyectos antes de cargar la escena; gobierna la siembra de la
     // grilla, la posicion de la camara inicial y (fase de render) el modo 2D.
@@ -308,6 +311,7 @@ public:
     AudioEngine* getAudioEngine() const noexcept;
     void GUI();
     void pintarVentanaCamaras();
+    void pintarVentanaAccionesJuego();
     void solicitarMenuContextualViewport(float x, float y) noexcept;
     void update(float deltaTime);
 
@@ -317,7 +321,13 @@ public:
     void registrarTeclaScript(int key, int action);
     void registrarMouseScript(double x, double y);
     void registrarBotonMouseScript(int button, int action);
+    void registrarGamepadScript(const unsigned char* botones, int numBotones,
+                                const float* ejes, int numEjes);
     void descartarDeltaMouseScript();
+    InputScripts& getInputScripts() noexcept { return inputScripts; }
+    const InputScripts& getInputScripts() const noexcept { return inputScripts; }
+    bool cargarAccionesJuego(const std::string& rutaArchivo, bool esBase = true);
+    bool guardarAccionesJuego() const;
     bool cursorBloqueadoPorScripts() const noexcept {
         return inputScripts.cursorBloqueado();
     }
@@ -431,6 +441,8 @@ public:
     // Estado de la ventana "Camaras" (persistido por EditorConfig).
     bool getVentanaCamarasAbierta() const noexcept;
     void setVentanaCamarasAbierta(bool abierta) noexcept;
+    bool getVentanaAccionesAbierta() const noexcept { return ventanaAccionesAbierta_; }
+    void setVentanaAccionesAbierta(bool abierta) noexcept { ventanaAccionesAbierta_ = abierta; }
 
     // Estado de la compilacion de scripts para la barra "Estado".
     bool compilacionEnCurso() const noexcept { return compilacionEnCurso_; }

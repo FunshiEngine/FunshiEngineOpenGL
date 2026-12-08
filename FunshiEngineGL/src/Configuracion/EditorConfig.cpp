@@ -249,6 +249,7 @@ void EditorConfig::cargarGeneral(const std::string& ruta) {
     datos_.volumenMaestro = g.volumenMaestro;
     datos_.escalaInterfaz = g.escalaInterfaz;
     datos_.apariencia = g.apariencia;
+    datos_.atajosEditor = g.atajosEditor;
     datos_.modsMotor = g.mods;
 }
 
@@ -295,6 +296,7 @@ void EditorConfig::guardarGeneral(const std::string& ruta) {
     g.volumenMaestro = datos_.volumenMaestro;
     g.escalaInterfaz = datos_.escalaInterfaz;
     g.apariencia = datos_.apariencia;
+    g.atajosEditor = datos_.atajosEditor;
     g.mods = datos_.modsMotor;
 
     ConfigPersistence::guardarGeneral(g, ruta);

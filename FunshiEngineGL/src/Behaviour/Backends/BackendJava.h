@@ -61,6 +61,10 @@ public:
     static bool jvmArrancada();
     static std::string cacheDir();
 
+    // Adopta una JavaVM* externa ya inicializada (ej. ART en Android via JNI_OnLoad)
+    // sin cargar libjvm ni llamar JNI_CreateJavaVM.
+    static bool adoptarJvmExterna(void* javaVm);
+
     // Apaga el JVM embebido (DestroyJavaVM) al cerrar la aplicacion. Libera
     // todo el estado interno del JVM que, de otro modo, LeakSanitizer reporta
     // como fugas; debe llamarse DESPUES de descargar todos los scripts.

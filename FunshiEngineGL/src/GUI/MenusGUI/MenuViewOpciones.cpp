@@ -175,6 +175,133 @@ void MenuView::renderizarOpciones() {
             ImGui::EndTabItem();
         }
 
+        // ---- Atajos: remapeo en vivo de teclas y combinaciones del editor. ----
+        if (ImGui::BeginTabItem("Atajos")) {
+            static int accionCapturando = -1;
+            static char filtroAtajos[64] = "";
+
+            ImGui::SetNextItemWidth(-1.0f);
+            ImGui::InputTextWithHint("##filtroAtajos", "Buscar accion...", filtroAtajos,
+                                     sizeof(filtroAtajos));
+            ImGui::Spacing();
+
+            // Captura en vivo de la siguiente tecla pulsada.
+            if (accionCapturando >= 0 &&
+                accionCapturando < static_cast<int>(kTotalAccionesEditor)) {
+                const auto accionObj = static_cast<AccionEditor>(accionCapturando);
+                if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+                    accionCapturando = -1;
+                } else if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) ||
+                           ImGui::IsKeyPressed(ImGuiKey_Backspace, false)) {
+                    MapaAtajosEditor copia = model->getAtajosEditor();
+                    copia.establecer(accionObj, CombinacionTecla{});
+                    model->setAtajosEditor(copia);
+                    accionCapturando = -1;
+                } else {
+                    struct MapaImGuiTecla {
+                        ImGuiKey clave;
+                        const char* nombre;
+                    };
+                    static const MapaImGuiTecla kTeclasCapturables[] = {
+                        {ImGuiKey_A, "A"}, {ImGuiKey_B, "B"}, {ImGuiKey_C, "C"}, {ImGuiKey_D, "D"},
+                        {ImGuiKey_E, "E"}, {ImGuiKey_F, "F"}, {ImGuiKey_G, "G"}, {ImGuiKey_H, "H"},
+                        {ImGuiKey_I, "I"}, {ImGuiKey_J, "J"}, {ImGuiKey_K, "K"}, {ImGuiKey_L, "L"},
+                        {ImGuiKey_M, "M"}, {ImGuiKey_N, "N"}, {ImGuiKey_O, "O"}, {ImGuiKey_P, "P"},
+                        {ImGuiKey_Q, "Q"}, {ImGuiKey_R, "R"}, {ImGuiKey_S, "S"}, {ImGuiKey_T, "T"},
+                        {ImGuiKey_U, "U"}, {ImGuiKey_V, "V"}, {ImGuiKey_W, "W"}, {ImGuiKey_X, "X"},
+                        {ImGuiKey_Y, "Y"}, {ImGuiKey_Z, "Z"},
+                        {ImGuiKey_0, "D0"}, {ImGuiKey_1, "D1"}, {ImGuiKey_2, "D2"}, {ImGuiKey_3, "D3"},
+                        {ImGuiKey_4, "D4"}, {ImGuiKey_5, "D5"}, {ImGuiKey_6, "D6"}, {ImGuiKey_7, "D7"},
+                        {ImGuiKey_8, "D8"}, {ImGuiKey_9, "D9"},
+                        {ImGuiKey_Space, "SPACE"}, {ImGuiKey_Enter, "ENTER"}, {ImGuiKey_Tab, "TAB"},
+                        {ImGuiKey_UpArrow, "UP"}, {ImGuiKey_DownArrow, "DOWN"},
+                        {ImGuiKey_LeftArrow, "LEFT"}, {ImGuiKey_RightArrow, "RIGHT"},
+                        {ImGuiKey_Home, "HOME"}, {ImGuiKey_End, "END"},
+                        {ImGuiKey_PageUp, "PAGE_UP"}, {ImGuiKey_PageDown, "PAGE_DOWN"},
+                        {ImGuiKey_F1, "F1"}, {ImGuiKey_F2, "F2"}, {ImGuiKey_F3, "F3"}, {ImGuiKey_F4, "F4"},
+                        {ImGuiKey_F5, "F5"}, {ImGuiKey_F6, "F6"}, {ImGuiKey_F7, "F7"}, {ImGuiKey_F8, "F8"},
+                        {ImGuiKey_F9, "F9"}, {ImGuiKey_F10, "F10"}, {ImGuiKey_F11, "F11"}, {ImGuiKey_F12, "F12"},
+                        {ImGuiKey_LeftShift, "LEFT_SHIFT"},
+                    };
+                    const ImGuiIO& io = ImGui::GetIO();
+                    const bool esMov = MapaAtajosEditor::metadato(accionObj).movimientoContinuo;
+                    for (const auto& t : kTeclasCapturables) {
+                        if (!esMov && t.clave == ImGuiKey_LeftShift) continue;
+                        if (ImGui::IsKeyPressed(t.clave, false)) {
+                            CombinacionTecla nueva;
+                            nueva.tecla = t.nombre;
+                            if (!esMov) {
+                                nueva.ctrl = io.KeyCtrl;
+                                nueva.shift = io.KeyShift;
+                                nueva.alt = io.KeyAlt;
+                            }
+                            MapaAtajosEditor copia = model->getAtajosEditor();
+                            copia.establecer(accionObj, nueva);
+                            model->setAtajosEditor(copia);
+                            accionCapturando = -1;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            std::string filtroMin = filtroAtajos;
+            std::transform(filtroMin.begin(), filtroMin.end(), filtroMin.begin(),
+                           [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+
+            const MapaAtajosEditor& mapaActual = model->getAtajosEditor();
+            CategoriaAtajoEditor catAnterior = static_cast<CategoriaAtajoEditor>(255);
+            for (const auto& m : MapaAtajosEditor::metadatos()) {
+                if (!filtroMin.empty()) {
+                    std::string et = m.etiqueta;
+                    std::transform(et.begin(), et.end(), et.begin(),
+                                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                    if (et.find(filtroMin) == std::string::npos) continue;
+                }
+                if (m.categoria != catAnterior) {
+                    catAnterior = m.categoria;
+                    ImGui::Spacing();
+                    ImGui::TextDisabled("%s", MapaAtajosEditor::nombreCategoria(m.categoria));
+                    ImGui::Separator();
+                }
+
+                const int idx = static_cast<int>(m.accion);
+                const auto conflictos = mapaActual.conflictosPara(m.accion);
+                ImGui::PushID(idx);
+
+                if (!conflictos.empty()) {
+                    ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.2f, 1.0f), "%s (!)", m.etiqueta);
+                } else {
+                    ImGui::TextUnformatted(m.etiqueta);
+                }
+                ImGui::SameLine(ancho - Ui::px(155.0f));
+                const bool capturando = (accionCapturando == idx);
+                const std::string textoBtn =
+                    capturando ? "Pulsa tecla..." : mapaActual.obtener(m.accion).formatear();
+                if (ImGui::Button(textoBtn.c_str(), ImVec2(Ui::px(110.0f), 0.0f))) {
+                    accionCapturando = capturando ? -1 : idx;
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("R")) {
+                    MapaAtajosEditor copia = mapaActual;
+                    copia.restablecerAccion(m.accion);
+                    model->setAtajosEditor(copia);
+                    if (accionCapturando == idx) accionCapturando = -1;
+                }
+                ImGui::PopID();
+            }
+
+            ImGui::Spacing();
+            ImGui::TextDisabled("Esc cancela captura; Supr limpia el atajo.");
+            if (ImGui::Button("Restablecer todos los atajos", ImVec2(-1.0f, 0.0f))) {
+                MapaAtajosEditor copia = mapaActual;
+                copia.restablecer();
+                model->setAtajosEditor(copia);
+                accionCapturando = -1;
+            }
+            ImGui::EndTabItem();
+        }
+
         ImGui::EndTabBar();
     }
 

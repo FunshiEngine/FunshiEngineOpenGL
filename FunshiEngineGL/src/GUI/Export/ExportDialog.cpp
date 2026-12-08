@@ -124,6 +124,31 @@ void ExportDialog::renderFormulario() {
     ImGui::Combo(Localizacion::etiqueta(Texto::PlataformaObjetivo).c_str(), &plataformaIdx_, etiquetas.data(),
                  static_cast<int>(etiquetas.size()));
 
+    if (plataformaIdx_ >= 0 &&
+        plataformaIdx_ < static_cast<int>(plataformas.size()) &&
+        plataformas[static_cast<std::size_t>(plataformaIdx_)] ==
+            GameExporter::Plataforma::Android) {
+        ImGui::Separator();
+        ImGui::TextDisabled("Opciones Android (OpenGL ES 3.0 / GameActivity):");
+        ImGui::InputText("Package Name", androidPackage_, IM_ARRAYSIZE(androidPackage_));
+        ImGui::InputInt("Version Code", &androidVersionCode_);
+        if (androidVersionCode_ < 1) androidVersionCode_ = 1;
+        ImGui::InputText("Version Name", androidVersionName_, IM_ARRAYSIZE(androidVersionName_));
+        const char* kOrientaciones[] = {"Horizontal (landscape)", "Vertical (portrait)", "Sensor"};
+        ImGui::Combo("Orientacion", &androidOrientacionIdx_, kOrientaciones, 3);
+        ImGui::Checkbox("ABI arm64-v8a", &androidAbiArm64_);
+        ImGui::SameLine();
+        ImGui::Checkbox("ABI x86_64 (emulador)", &androidAbiX86_64_);
+        ImGui::Checkbox("Generar Android App Bundle (.aab)", &androidGenerarAab_);
+
+        static const EntornoAndroid envAndroid = ExportadorAndroid::detectarEntorno();
+        if (envAndroid.listoParaCompilarApk()) {
+            ImGui::TextDisabled("Android SDK/NDK/Gradle detectados.");
+        } else {
+            ImGui::TextDisabled("SDK/NDK/Gradle no completos: se generara proyecto Android Studio listo.");
+        }
+    }
+
     // El motivo de un intento anterior que no llego a exportarse: sin esto el
     // fallo se pierde y el dialogo parece que no respondio.
     if (estado_.hayMensaje() &&
@@ -234,6 +259,20 @@ void ExportDialog::iniciarExportacion() {
                            : 0;
     cfg.plataforma = plataformas[static_cast<std::size_t>(indice)];
     cfg.directorioSalida = EditorConfig::directorioExportaciones() + "/" + std::string(nombreProyectoExportado_);
+    if (cfg.plataforma == GameExporter::Plataforma::Android) {
+        cfg.android.packageName = androidPackage_;
+        cfg.android.versionCode = androidVersionCode_;
+        cfg.android.versionName = androidVersionName_;
+        cfg.android.orientacion =
+            androidOrientacionIdx_ == 1
+                ? "portrait"
+                : (androidOrientacionIdx_ == 2 ? "sensor" : "landscape");
+        cfg.android.abis.clear();
+        if (androidAbiArm64_) cfg.android.abis.push_back("arm64-v8a");
+        if (androidAbiX86_64_) cfg.android.abis.push_back("x86_64");
+        if (cfg.android.abis.empty()) cfg.android.abis.push_back("arm64-v8a");
+        cfg.android.generarAab = androidGenerarAab_;
+    }
 
     // Callbacks thread-safe: usan cola para pasar mensajes al hilo principal
     cfg.onLog = [this](const std::string& msg) { encolarLog(msg); };

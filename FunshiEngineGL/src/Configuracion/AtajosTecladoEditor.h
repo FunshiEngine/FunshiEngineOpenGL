@@ -1,0 +1,319 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#ifndef ATAJOSTECLADOEDITOR_H
+#define ATAJOSTECLADOEDITOR_H
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+// Atajos y teclas configurables del editor (persistidos en Configuracion.json).
+// Header puro sin dependencia de GLFW ni ImGui: usa los codigos numericos
+// estandar de GLFW para que las pruebas headless y la persistencia no necesiten
+// enlazar bibliotecas graficas.
+enum class AccionEditor : std::uint8_t {
+    CamaraAdelante = 0,
+    CamaraAtras,
+    CamaraIzquierda,
+    CamaraDerecha,
+    CamaraSubir,
+    CamaraBajar,
+    AlternarCursorLibre,
+    GuardarProyecto,
+    Deshacer,
+    Rehacer,
+    EliminarSeleccion,
+    AlternarInterfazEditor,
+    VolverMenuODetener,
+    SimulacionIniciar,
+    SimulacionPausar,
+    SimulacionDetener,
+    GizmoTrasladar,
+    GizmoRotar,
+    GizmoEscalar,
+    GizmoEspacioLocalGlobal,
+    GuiaEjeX,
+    GuiaEjeY,
+    GuiaEjeZ,
+    Total
+};
+
+inline constexpr std::size_t kTotalAccionesEditor =
+    static_cast<std::size_t>(AccionEditor::Total);
+
+enum class CategoriaAtajoEditor : std::uint8_t {
+    Navegacion = 0,
+    Edicion,
+    Interfaz,
+    Simulacion,
+    Gizmo
+};
+
+struct CombinacionTecla {
+    std::string tecla;  // Nombre canonico GLFW sin prefijo ("W", "SPACE", "F5", "D1"...)
+    bool ctrl = false;
+    bool shift = false;
+    bool alt = false;
+
+    bool vacia() const noexcept { return tecla.empty(); }
+
+    bool operator==(const CombinacionTecla& o) const noexcept {
+        return tecla == o.tecla && ctrl == o.ctrl && shift == o.shift && alt == o.alt;
+    }
+    bool operator!=(const CombinacionTecla& o) const noexcept { return !(*this == o); }
+
+    std::string formatear() const {
+        if (tecla.empty()) return "Sin asignar";
+        std::string out;
+        if (ctrl) out += "Ctrl+";
+        if (shift) out += "Shift+";
+        if (alt) out += "Alt+";
+        if (tecla.size() == 2 && tecla[0] == 'D' && std::isdigit(static_cast<unsigned char>(tecla[1]))) {
+            out.push_back(tecla[1]);
+        } else {
+            out += tecla;
+        }
+        return out;
+    }
+};
+
+struct MetadatoAccionEditor {
+    AccionEditor accion;
+    const char* claveJson;
+    const char* etiqueta;
+    CategoriaAtajoEditor categoria;
+    const char* teclaDefecto;
+    bool ctrlDefecto;
+    bool shiftDefecto;
+    bool altDefecto;
+    bool movimientoContinuo;
+};
+
+class MapaAtajosEditor {
+public:
+    MapaAtajosEditor() { restablecer(); }
+
+    static inline const std::array<std::pair<const char*, int>, 85>& tablaTeclas() {
+        static const std::array<std::pair<const char*, int>, 85> kTabla = {{
+            {"A", 65}, {"B", 66}, {"C", 67}, {"D", 68}, {"E", 69}, {"F", 70},
+            {"G", 71}, {"H", 72}, {"I", 73}, {"J", 74}, {"K", 75}, {"L", 76},
+            {"M", 77}, {"N", 78}, {"O", 79}, {"P", 80}, {"Q", 81}, {"R", 82},
+            {"S", 83}, {"T", 84}, {"U", 85}, {"V", 86}, {"W", 87}, {"X", 88},
+            {"Y", 89}, {"Z", 90},
+            {"D0", 48}, {"D1", 49}, {"D2", 50}, {"D3", 51}, {"D4", 52},
+            {"D5", 53}, {"D6", 54}, {"D7", 55}, {"D8", 56}, {"D9", 57},
+            {"SPACE", 32}, {"APOSTROPHE", 39}, {"COMMA", 44}, {"MINUS", 45},
+            {"PERIOD", 46}, {"SLASH", 47}, {"SEMICOLON", 59}, {"EQUAL", 61},
+            {"LEFT_BRACKET", 91}, {"BACKSLASH", 92}, {"RIGHT_BRACKET", 93},
+            {"GRAVE_ACCENT", 96},
+            {"ESCAPE", 256}, {"ENTER", 257}, {"TAB", 258}, {"BACKSPACE", 259},
+            {"INSERT", 260}, {"DELETE", 261},
+            {"RIGHT", 262}, {"LEFT", 263}, {"DOWN", 264}, {"UP", 265},
+            {"PAGE_UP", 266}, {"PAGE_DOWN", 267}, {"HOME", 268}, {"END", 269},
+            {"F1", 290}, {"F2", 291}, {"F3", 292}, {"F4", 293},
+            {"F5", 294}, {"F6", 295}, {"F7", 296}, {"F8", 297},
+            {"F9", 298}, {"F10", 299}, {"F11", 300}, {"F12", 301},
+            {"KP_0", 320}, {"KP_1", 321}, {"KP_2", 322}, {"KP_3", 323},
+            {"KP_4", 324}, {"KP_5", 325}, {"KP_6", 326}, {"KP_7", 327},
+            {"KP_8", 328}, {"KP_9", 329},
+            {"LEFT_SHIFT", 340}
+        }};
+        return kTabla;
+    }
+
+    static inline std::string normalizarNombre(const std::string& raw) {
+        std::string s = raw;
+        std::transform(s.begin(), s.end(), s.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        if (s.size() == 1 && std::isdigit(static_cast<unsigned char>(s[0]))) {
+            return std::string("D") + s;
+        }
+        return s;
+    }
+
+    static inline int codigoDeNombre(const std::string& nombre) {
+        if (nombre.empty()) return -1;
+        const std::string norm = normalizarNombre(nombre);
+        if (norm == "RIGHT_SHIFT") return 344;
+        if (norm == "LEFT_CONTROL") return 341;
+        if (norm == "RIGHT_CONTROL") return 345;
+        if (norm == "LEFT_ALT") return 342;
+        if (norm == "RIGHT_ALT") return 346;
+        for (const auto& par : tablaTeclas()) {
+            if (norm == par.first) return par.second;
+        }
+        return -1;
+    }
+
+    static inline std::string nombreDeCodigo(int codigo) {
+        if (codigo == 344) return "RIGHT_SHIFT";
+        if (codigo == 341) return "LEFT_CONTROL";
+        if (codigo == 345) return "RIGHT_CONTROL";
+        if (codigo == 342) return "LEFT_ALT";
+        if (codigo == 346) return "RIGHT_ALT";
+        for (const auto& par : tablaTeclas()) {
+            if (par.second == codigo) return par.first;
+        }
+        return {};
+    }
+
+    static inline bool esModificadorPuro(int codigo) noexcept {
+        return codigo == 340 || codigo == 341 || codigo == 342 || codigo == 343 ||
+               codigo == 344 || codigo == 345 || codigo == 346 || codigo == 347;
+    }
+
+    static inline const char* nombreCategoria(CategoriaAtajoEditor cat) noexcept {
+        switch (cat) {
+            case CategoriaAtajoEditor::Navegacion: return "Navegacion";
+            case CategoriaAtajoEditor::Edicion: return "Edicion";
+            case CategoriaAtajoEditor::Interfaz: return "Interfaz";
+            case CategoriaAtajoEditor::Simulacion: return "Simulacion";
+            case CategoriaAtajoEditor::Gizmo: return "Gizmo y guias";
+        }
+        return "General";
+    }
+
+    static inline const std::array<MetadatoAccionEditor, kTotalAccionesEditor>& metadatos() {
+        static const std::array<MetadatoAccionEditor, kTotalAccionesEditor> kMeta = {{
+            {AccionEditor::CamaraAdelante, "camaraAdelante", "Camara: adelante", CategoriaAtajoEditor::Navegacion, "W", false, false, false, true},
+            {AccionEditor::CamaraAtras, "camaraAtras", "Camara: atras", CategoriaAtajoEditor::Navegacion, "S", false, false, false, true},
+            {AccionEditor::CamaraIzquierda, "camaraIzquierda", "Camara: izquierda", CategoriaAtajoEditor::Navegacion, "A", false, false, false, true},
+            {AccionEditor::CamaraDerecha, "camaraDerecha", "Camara: derecha", CategoriaAtajoEditor::Navegacion, "D", false, false, false, true},
+            {AccionEditor::CamaraSubir, "camaraSubir", "Camara: subir", CategoriaAtajoEditor::Navegacion, "SPACE", false, false, false, true},
+            {AccionEditor::CamaraBajar, "camaraBajar", "Camara: bajar", CategoriaAtajoEditor::Navegacion, "LEFT_SHIFT", false, false, false, true},
+            {AccionEditor::AlternarCursorLibre, "alternarCursorLibre", "Capturar/liberar cursor (vista libre)", CategoriaAtajoEditor::Navegacion, "C", false, false, false, false},
+
+            {AccionEditor::GuardarProyecto, "guardarProyecto", "Guardar proyecto", CategoriaAtajoEditor::Edicion, "S", true, false, false, false},
+            {AccionEditor::Deshacer, "deshacer", "Deshacer", CategoriaAtajoEditor::Edicion, "Z", true, false, false, false},
+            {AccionEditor::Rehacer, "rehacer", "Rehacer", CategoriaAtajoEditor::Edicion, "Y", true, false, false, false},
+            {AccionEditor::EliminarSeleccion, "eliminarSeleccion", "Eliminar objeto/tiles", CategoriaAtajoEditor::Edicion, "D", true, false, false, false},
+
+            {AccionEditor::AlternarInterfazEditor, "alternarInterfazEditor", "Mostrar/ocultar paneles del editor", CategoriaAtajoEditor::Interfaz, "E", false, false, false, false},
+            {AccionEditor::VolverMenuODetener, "volverMenuODetener", "Menu principal / detener play", CategoriaAtajoEditor::Interfaz, "ESCAPE", false, false, false, false},
+
+            {AccionEditor::SimulacionIniciar, "simulacionIniciar", "Iniciar depuracion (Play)", CategoriaAtajoEditor::Simulacion, "F5", false, false, false, false},
+            {AccionEditor::SimulacionPausar, "simulacionPausar", "Pausar simulacion", CategoriaAtajoEditor::Simulacion, "F6", false, false, false, false},
+            {AccionEditor::SimulacionDetener, "simulacionDetener", "Detener simulacion", CategoriaAtajoEditor::Simulacion, "F7", false, false, false, false},
+
+            {AccionEditor::GizmoTrasladar, "gizmoTrasladar", "Gizmo: trasladar", CategoriaAtajoEditor::Gizmo, "T", false, false, false, false},
+            {AccionEditor::GizmoRotar, "gizmoRotar", "Gizmo: rotar", CategoriaAtajoEditor::Gizmo, "R", false, false, false, false},
+            {AccionEditor::GizmoEscalar, "gizmoEscalar", "Gizmo: escalar", CategoriaAtajoEditor::Gizmo, "U", false, false, false, false},
+            {AccionEditor::GizmoEspacioLocalGlobal, "gizmoEspacioLocalGlobal", "Gizmo: alternar Local/Global", CategoriaAtajoEditor::Gizmo, "G", false, false, false, false},
+            {AccionEditor::GuiaEjeX, "guiaEjeX", "Guia de eje X", CategoriaAtajoEditor::Gizmo, "X", false, false, false, false},
+            {AccionEditor::GuiaEjeY, "guiaEjeY", "Guia de eje Y", CategoriaAtajoEditor::Gizmo, "Y", false, false, false, false},
+            {AccionEditor::GuiaEjeZ, "guiaEjeZ", "Guia de eje Z", CategoriaAtajoEditor::Gizmo, "Z", false, false, false, false},
+        }};
+        return kMeta;
+    }
+
+    static inline const MetadatoAccionEditor& metadato(AccionEditor accion) noexcept {
+        return metadatos()[static_cast<std::size_t>(accion)];
+    }
+
+    static inline bool accionPorClaveJson(const std::string& clave, AccionEditor& out) noexcept {
+        for (const auto& m : metadatos()) {
+            if (clave == m.claveJson) {
+                out = m.accion;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void restablecer() {
+        for (const auto& m : metadatos()) {
+            CombinacionTecla c;
+            c.tecla = m.teclaDefecto;
+            c.ctrl = m.ctrlDefecto;
+            c.shift = m.shiftDefecto;
+            c.alt = m.altDefecto;
+            combinaciones_[static_cast<std::size_t>(m.accion)] = std::move(c);
+        }
+    }
+
+    void restablecerAccion(AccionEditor accion) {
+        const auto& m = metadato(accion);
+        CombinacionTecla c;
+        c.tecla = m.teclaDefecto;
+        c.ctrl = m.ctrlDefecto;
+        c.shift = m.shiftDefecto;
+        c.alt = m.altDefecto;
+        combinaciones_[static_cast<std::size_t>(accion)] = std::move(c);
+    }
+
+    const CombinacionTecla& obtener(AccionEditor accion) const noexcept {
+        return combinaciones_[static_cast<std::size_t>(accion)];
+    }
+
+    void establecer(AccionEditor accion, CombinacionTecla combinacion) {
+        combinacion.tecla = normalizarNombre(combinacion.tecla);
+        if (!combinacion.tecla.empty() && codigoDeNombre(combinacion.tecla) < 0) return;
+        if (metadato(accion).movimientoContinuo) {
+            combinacion.ctrl = false;
+            combinacion.shift = false;
+            combinacion.alt = false;
+        }
+        combinaciones_[static_cast<std::size_t>(accion)] = std::move(combinacion);
+    }
+
+    // Coincidencia exacta de tecla + modificadores GLFW (0x1=SHIFT, 0x2=CTRL, 0x4=ALT).
+    bool coincide(AccionEditor accion, int codigoGlfw, int modsGlfw) const noexcept {
+        const CombinacionTecla& c = obtener(accion);
+        if (c.tecla.empty()) return false;
+        if (codigoDeNombre(c.tecla) != codigoGlfw) return false;
+        const bool shift = (modsGlfw & 0x0001) != 0;
+        const bool ctrl = (modsGlfw & 0x0002) != 0;
+        const bool alt = (modsGlfw & 0x0004) != 0;
+        return ctrl == c.ctrl && shift == c.shift && alt == c.alt;
+    }
+
+    // Coincidencia solo de tecla fisica (para movimiento continuo y soltar teclas).
+    bool coincideTecla(AccionEditor accion, int codigoGlfw) const noexcept {
+        const CombinacionTecla& c = obtener(accion);
+        if (c.tecla.empty()) return false;
+        return codigoDeNombre(c.tecla) == codigoGlfw;
+    }
+
+    std::vector<AccionEditor> conflictosPara(AccionEditor accion) const {
+        std::vector<AccionEditor> out;
+        const CombinacionTecla& propia = obtener(accion);
+        if (propia.vacia()) return out;
+        for (std::size_t i = 0; i < kTotalAccionesEditor; ++i) {
+            const auto otra = static_cast<AccionEditor>(i);
+            if (otra == accion) continue;
+            if (combinaciones_[i] == propia) out.push_back(otra);
+        }
+        return out;
+    }
+
+    bool operator==(const MapaAtajosEditor& o) const noexcept {
+        return combinaciones_ == o.combinaciones_;
+    }
+    bool operator!=(const MapaAtajosEditor& o) const noexcept { return !(*this == o); }
+
+private:
+    std::array<CombinacionTecla, kTotalAccionesEditor> combinaciones_{};
+};
+
+#endif // ATAJOSTECLADOEDITOR_H

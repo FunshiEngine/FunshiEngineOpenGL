@@ -432,8 +432,27 @@ void seccion09(const std::string& rutaGeneral) {
         }
         EditorConfig cfgBajo;
         cfgBajo.cargarGeneral(rutaGeneral);
-CHECK(cfgBajo.datos().apariencia.radioDifuminado ==
+        CHECK(cfgBajo.datos().apariencia.radioDifuminado ==
               AparienciaUtil::kRadioDifuminadoMinimo,
               "radio negativo -> acotado al minimo");
+
+        // Round-trip de atajosEditor en Configuracion.json.
+        EditorConfig cfgAtajos;
+        cfgAtajos.datos().atajosEditor.establecer(
+            AccionEditor::GuardarProyecto, CombinacionTecla{"K", true, true, false});
+        cfgAtajos.datos().atajosEditor.establecer(
+            AccionEditor::CamaraAdelante, CombinacionTecla{"UP", false, false, false});
+        cfgAtajos.guardarGeneral(rutaGeneral);
+
+        EditorConfig cfgLeido;
+        cfgLeido.cargarGeneral(rutaGeneral);
+        const auto& gGuardar = cfgLeido.datos().atajosEditor.obtener(AccionEditor::GuardarProyecto);
+        const auto& gAdel = cfgLeido.datos().atajosEditor.obtener(AccionEditor::CamaraAdelante);
+        CHECK(gGuardar.tecla == "K" && gGuardar.ctrl && gGuardar.shift && !gGuardar.alt,
+              "atajosEditor persiste combinacion con modificadores en Configuracion.json");
+        CHECK(gAdel.tecla == "UP" && !gAdel.ctrl,
+              "atajosEditor persiste tecla de movimiento continuo en Configuracion.json");
+        CHECK(cfgLeido.datos().atajosEditor.obtener(AccionEditor::Deshacer).tecla == "Z",
+              "atajosEditor conserva defaults para acciones no modificadas");
     }
 }

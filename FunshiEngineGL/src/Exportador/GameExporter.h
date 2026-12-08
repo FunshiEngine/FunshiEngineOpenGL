@@ -25,6 +25,9 @@
 #include <string>
 #include <functional>
 #include <thread>
+#include <vector>
+
+#include "ExportadorAndroid.h"
 
 class MotorHilos;
 
@@ -35,7 +38,8 @@ class GameExporter {
 public:
     enum class Plataforma {
         Linux,
-        Windows
+        Windows,
+        Android
     };
 
     // Plataformas a las que se puede exportar desde esta maquina.
@@ -56,6 +60,7 @@ public:
         std::string nombreProyectoExportado; // nombre de la carpeta de exportación
         Plataforma plataforma = Plataforma::Linux;
         std::string directorioSalida;     // FunshiEngine-DATA/Exportaciones/<nombre>/
+        ConfigAndroidExportacion android; // opciones especificas de Android (APK/AAB/NDK)
         // Callbacks de progreso (se ejecutan en hilo del editor)
         std::function<void(const std::string& mensaje)> onLog;
         std::function<void(float progreso, const std::string& etapa)> onProgreso;

@@ -153,9 +153,10 @@ public:
     // archivo).
     static bool esDirectorio(const std::string& path);
 
-    // Plantilla de script para el explorador: `.cpp` (backend C++ con
-    // REFLECT_*) o `.java` (backend JNI). `clase` es el nombre sin extension.
+    // Plantilla de script para el explorador: `.cpp`, `.java`, `.rs` o `.kt`.
     static std::string plantillaScript(const std::string& clase, bool esJava);
+    static std::string plantillaScriptLenguaje(const std::string& clase,
+                                               const std::string& lenguaje);
 
 private:
     std::string pathProyect;

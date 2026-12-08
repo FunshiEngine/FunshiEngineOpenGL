@@ -60,6 +60,7 @@ struct Jvm {
     void* biblioteca = nullptr;
     JavaVM* jvm = nullptr;
     JNIEnv* env = nullptr;
+    bool externa = false;
     std::string error;
 };
 
@@ -424,7 +425,42 @@ jboolean nativoBotonMouseSoltado(JNIEnv*, jclass, jint boton);
 void nativoFijarCursorBloqueado(JNIEnv*, jclass, jboolean bloqueado);
 jboolean nativoCursorBloqueado(JNIEnv*, jclass);
 jboolean nativoFijarCamaraActiva(JNIEnv*, jclass, jlong objetoCamara);
+jboolean nativoAccionActiva(JNIEnv* env, jclass, jstring nombre);
+jboolean nativoAccionPresionada(JNIEnv* env, jclass, jstring nombre);
+jboolean nativoAccionSoltada(JNIEnv* env, jclass, jstring nombre);
+jfloat nativoAccionValor(JNIEnv* env, jclass, jstring nombre);
+jfloatArray nativoAccionEje2D(JNIEnv* env, jclass, jstring nombre);
+jboolean nativoAccionDefinir(JNIEnv* env, jclass, jstring nombre, jint tipo);
+jboolean nativoAccionAgregarBinding(JNIEnv* env, jclass, jstring nombre,
+                                    jstring dispositivo, jstring codigo,
+                                    jfloat escala, jint componente);
+jboolean nativoAccionReemplazarBindings(JNIEnv* env, jclass, jstring nombre,
+                                        jstring dispositivo, jstring codigo);
+jstring nativoAccionUltimaTeclaPresionada(JNIEnv* env, jclass);
+jstring nativoAccionListarJson(JNIEnv* env, jclass);
+jboolean nativoAccionGuardarPerfil(JNIEnv* env, jclass, jstring rutaOpcional);
+jboolean nativoAccionRestablecer(JNIEnv*, jclass);
+jlong nativoInterfazGraficaDeObjeto(JNIEnv* env, jclass, jstring nombreObjeto);
+jboolean nativoInterfazCapaActiva(JNIEnv* env, jclass, jlong ig, jstring idCapa);
+jboolean nativoInterfazCapaEstablecerActiva(JNIEnv* env, jclass, jlong ig,
+                                            jstring idCapa, jboolean activa);
+jboolean nativoInterfazEstadoFijar(JNIEnv* env, jclass, jlong ig, jstring clave,
+                                   jstring valorJson);
+jstring nativoInterfazEstadoLeer(JNIEnv* env, jclass, jlong ig, jstring clave);
+jboolean nativoInterfazCapaBotonPulsado(JNIEnv* env, jclass, jlong ig,
+                                        jstring idCapa, jstring idWidget);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
+bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
+                              std::string& sdkDirOut,
+                              std::string& error);
+bool cargarClaseJvmEnComportamiento(const std::string& clasesDir,
+                                    const std::string& nombreClase,
+                                    const std::string& fuente,
+                                    const std::string& mtimeFuente,
+                                    const char* lenguaje,
+                                    bool incluirPrivadosKotlin,
+                                    ComportamientoCargado& salida,
+                                    std::string& error);
 
 // Estado de la unidad original: una sola instancia (se define en BackendJava.cpp).
 

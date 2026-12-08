@@ -134,6 +134,13 @@ void SceneMenuBarInterface::contentGUI() {
         if (ImGui::MenuItem(Localizacion::etiqueta(Texto::ExportarJuego).c_str())) {
             abrirDialogoExportacion();
         }
+        if (ImGui::MenuItem("Controles del juego (Input Actions)") && busEditor) {
+            EditorEvent ev;
+            ev.type = EditorEventType::VentanaEstadoCambio;
+            ev.nombreVentana = WindowNames::InputActions;
+            ev.abierta = true;
+            busEditor->publish(ev);
+        }
         ImGui::EndMenu();
     }
     // Menu "Ventanas": permite reabrir los paneles cerrados (p. ej. el

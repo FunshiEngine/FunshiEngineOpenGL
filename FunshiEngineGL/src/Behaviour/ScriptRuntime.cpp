@@ -24,10 +24,12 @@
 #include <memory>
 
 #include "Backends/BackendCpp.h"
+#include "Backends/BackendRust.h"
 #include "Backends/BackendScript.h"
 
 #if defined(FUNSHI_JAVA)
 #include "Backends/BackendJava.h"
+#include "Backends/BackendKotlin.h"
 #endif
 
 namespace {
@@ -37,8 +39,10 @@ std::map<std::string, std::unique_ptr<BackendScript>>& backendRegistro() {
     static std::map<std::string, std::unique_ptr<BackendScript>> registro;
     if (registro.empty()) {
         registro.insert({"cpp", std::make_unique<BackendCpp>()});
+        registro.insert({"rust", std::make_unique<BackendRust>()});
 #if defined(FUNSHI_JAVA)
         registro.insert({"java", std::make_unique<BackendJava>()});
+        registro.insert({"kotlin", std::make_unique<BackendKotlin>()});
 #endif
     }
     return registro;
@@ -59,6 +63,12 @@ const char* ScriptRuntime::lenguajeDeFuente(const std::string& fuente) {
     if (fuente.size() >= 5 &&
         fuente.compare(fuente.size() - 5, 5, ".java") == 0)
         return "java";
+    if (fuente.size() >= 3 &&
+        fuente.compare(fuente.size() - 3, 3, ".rs") == 0)
+        return "rust";
+    if (fuente.size() >= 3 &&
+        fuente.compare(fuente.size() - 3, 3, ".kt") == 0)
+        return "kotlin";
     return "";
 }
 
@@ -74,14 +84,14 @@ bool ScriptRuntime::compilarYCargar(const std::string& fuente,
                                     std::string& error) {
     const char* lenguaje = lenguajeDeFuente(fuente);
     if (!*lenguaje) {
-        error = "El fuente del script debe ser .cpp o .java:\n" + fuente;
+        error = "El fuente del script debe ser .cpp, .java, .rs o .kt:\n" + fuente;
         return false;
     }
     BackendScript* backend = backendPara(lenguaje);
     if (!backend) {
         error = "No hay backend para '" + std::string(lenguaje) + "'.";
-        if (std::string(lenguaje) == "java") {
-            error += " El motor fue compilado sin soporte Java (falta el "
+        if (std::string(lenguaje) == "java" || std::string(lenguaje) == "kotlin") {
+            error += " El motor fue compilado sin soporte JVM (falta el "
                      "JDK en el build).";
         } else {
             error += " ¿El motor fue compilado con soporte para ese lenguaje?";
@@ -152,6 +162,10 @@ ScriptRuntime::EstadoHerramientas ScriptRuntime::estadoHerramientas() {
     auto& registro = backendRegistro();
     if (auto it = registro.find("cpp"); it != registro.end())
         e.compiladorCpp = BackendCpp::compiladorRuta();
+    e.soporteRust = true;
+    e.rustc = BackendRust::rustcRuta();
+    e.cargo = BackendRust::cargoRuta();
+    e.rustcDisponible = BackendRust::disponible();
 #if defined(FUNSHI_JAVA)
     e.soporteJava = true;
     if (auto it = registro.find("java"); it != registro.end()) {
@@ -160,6 +174,10 @@ ScriptRuntime::EstadoHerramientas ScriptRuntime::estadoHerramientas() {
         e.libjvm = BackendJava::libjvmRuta();
         e.jvmArrancada = BackendJava::jvmArrancada();
     }
+    e.soporteKotlin = true;
+    e.kotlinc = BackendKotlin::kotlincRuta();
+    e.kotlinStdlib = BackendKotlin::kotlinStdlibRuta();
+    e.kotlincDisponible = BackendKotlin::disponible();
 #endif
     e.cache = BackendCpp::cacheDir();
     return e;
