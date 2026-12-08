@@ -21,6 +21,7 @@
 #include "../Localizacion/Localizacion.h"
 #include "../Mods/Api/RegistroPanelesMods.h"
 #include "../Objetos/GameObjectFactory.h"
+#include "../Objetos/Componentes/Interfaz/InterfazGrafica.h"
 #include "../GUI/WindowNames.h"
 
 using Localizacion::Texto;
@@ -212,11 +213,14 @@ bool GameScene::interfazNativaHabilitada() const noexcept {
 
 void GameScene::actualizarInterfazNativa() {
     interfacesNativas_.clear();
+    interfacesGraficas_.clear();
     if (!interfazNativaHabilitada()) return;
 
     interfacesNativas_ =
         InterfacesJuego::recolectarUINativas(getGameObjectsScene());
-    if (interfacesNativas_.empty()) return;
+    interfacesGraficas_ =
+        InterfacesJuego::recolectarInterfacesGraficas(getGameObjectsScene());
+    if (interfacesNativas_.empty() && interfacesGraficas_.empty()) return;
 
     // El raton llega por el mismo canal que el resto de la GUI (el ImGuiIO).
     // Sin contexto de ImGui no hay puntero que mirar.
@@ -231,8 +235,38 @@ void GameScene::actualizarInterfazNativa() {
 
     const float ancho = io.DisplaySize.x;
     const float alto = io.DisplaySize.y;
-    for (UIComponent* interfaz : interfacesNativas_) {
-        interfaz->actualizarInteraccion(entrada, ancho, alto);
+    bool capturado = false;
+    const EntradaUI entradaBloqueada{Vec2UI{-1e6f, -1e6f}, false, false};
+
+    for (auto it = interfacesGraficas_.rbegin();
+         it != interfacesGraficas_.rend(); ++it) {
+        InterfazGrafica* ig = *it;
+        if (!ig) continue;
+        if (ig->actualizarInteraccion(capturado ? entradaBloqueada : entrada,
+                                      ancho, alto)) {
+            capturado = true;
+        }
+        // Sincronizar estado compartido hacia adaptadores Web de este componente.
+        const std::string estadoJson = ig->estado().serializarJson();
+        for (CapaInterfaz& capa : ig->capas()) {
+            if (capa.tipo == TipoCapaInterfaz::Web && capa.activa &&
+                !capa.web.rutaHtml.empty()) {
+                if (InterfaceComponent* adapt =
+                        capa.sincronizarAdaptadorWeb(true, ig->getZ())) {
+                    estadoInterfaces_.establecerEstado(adapt, estadoJson);
+                }
+            }
+        }
+    }
+    for (auto it = interfacesNativas_.rbegin();
+         it != interfacesNativas_.rend(); ++it) {
+        UIComponent* interfaz = *it;
+        if (!interfaz) continue;
+        interfaz->actualizarInteraccion(capturado ? entradaBloqueada : entrada,
+                                        ancho, alto);
+        if (!capturado && interfaz->sistema().hayInteractivoSobre()) {
+            capturado = true;
+        }
     }
 }
 
@@ -240,25 +274,52 @@ void GameScene::pintarInterfazNativa() {
     if (!interfazNativaHabilitada()) return;
     if (!uiRenderer_) return;
 
-    if (interfacesNativas_.empty()) {
+    if (interfacesNativas_.empty() && interfacesGraficas_.empty()) {
         interfacesNativas_ =
             InterfacesJuego::recolectarUINativas(getGameObjectsScene());
+        interfacesGraficas_ =
+            InterfacesJuego::recolectarInterfacesGraficas(getGameObjectsScene());
     }
-    if (interfacesNativas_.empty()) return;
+    if (interfacesNativas_.empty() && interfacesGraficas_.empty()) return;
 
     const ImGuiIO& io = ImGui::GetIO();
     ImDrawList* dibujo = ImGui::GetForegroundDrawList();
     for (UIComponent* interfaz : interfacesNativas_) {
-        // El layout se (re)calcula aqui por si el frame de entrada no corrio
-        // (por ejemplo, con la simulacion en pausa).
         interfaz->lienzo().layout(io.DisplaySize.x, io.DisplaySize.y);
         uiRenderer_->dibujar(interfaz->lienzo(), interfaz->sistema(), dibujo);
+    }
+    for (InterfazGrafica* ig : interfacesGraficas_) {
+        if (!ig || !ig->estaActiva()) continue;
+        const bool hayEstado = !ig->estado().entradas().empty();
+        for (CapaInterfaz* capa : ig->capasActivasOrdenadas()) {
+            if (!capa) continue;
+            if (capa->tipo != TipoCapaInterfaz::Nativa &&
+                capa->tipo != TipoCapaInterfaz::Kotlin) {
+                continue;
+            }
+            if (hayEstado) {
+                LienzoUI copia = capa->lienzoNativo;
+                for (WidgetUI& w : copia.widgets()) {
+                    if (!w.texto.empty() && w.texto.find("{{") != std::string::npos) {
+                        w.texto = ig->estado().resolverPlaceholders(w.texto);
+                    }
+                }
+                copia.layout(io.DisplaySize.x, io.DisplaySize.y);
+                uiRenderer_->dibujar(copia, capa->sistemaNativo, dibujo);
+            } else {
+                capa->lienzoNativo.layout(io.DisplaySize.x, io.DisplaySize.y);
+                uiRenderer_->dibujar(capa->lienzoNativo, capa->sistemaNativo, dibujo);
+            }
+        }
     }
 }
 
 bool GameScene::ratonSobreInterfazNativa() const noexcept {
     for (const UIComponent* interfaz : interfacesNativas_) {
         if (interfaz && interfaz->sistema().hayInteractivoSobre()) return true;
+    }
+    for (const InterfazGrafica* ig : interfacesGraficas_) {
+        if (ig && ig->hayInteractivoSobre()) return true;
     }
     return false;
 }

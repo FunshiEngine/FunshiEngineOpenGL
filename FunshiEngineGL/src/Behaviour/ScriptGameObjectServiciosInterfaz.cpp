@@ -175,4 +175,56 @@ const char* serviciosInterfazNativaListarWidgets(const void* interfaz) {
     return lista.c_str();
 }
 
+void* serviciosInterfazGraficaDeObjeto(const char* nombreObjeto) {
+    if (!nombreObjeto) return nullptr;
+    GameObject* objeto =
+        static_cast<GameObject*>(serviciosObjetoPorNombre(nombreObjeto));
+    return objeto ? objeto->getComponent<InterfazGrafica>() : nullptr;
+}
+
+bool serviciosInterfazCapaActiva(const void* interfazGrafica,
+                                 const char* idCapa) {
+    const auto* ig = static_cast<const InterfazGrafica*>(interfazGrafica);
+    if (!ig || !idCapa) return false;
+    const CapaInterfaz* c = ig->buscarCapa(idCapa);
+    return c ? c->activa : false;
+}
+
+bool serviciosInterfazCapaEstablecerActiva(void* interfazGrafica,
+                                           const char* idCapa, bool activa) {
+    auto* ig = static_cast<InterfazGrafica*>(interfazGrafica);
+    if (!ig || !idCapa) return false;
+    CapaInterfaz* c = ig->buscarCapa(idCapa);
+    if (!c) return false;
+    c->activa = activa;
+    return true;
+}
+
+bool serviciosInterfazEstadoFijar(void* interfazGrafica, const char* clave,
+                                  const char* valorJson) {
+    auto* ig = static_cast<InterfazGrafica*>(interfazGrafica);
+    if (!ig || !clave || !valorJson) return false;
+    return ig->estado().establecer(clave, valorJson);
+}
+
+const char* serviciosInterfazEstadoLeer(const void* interfazGrafica,
+                                        const char* clave) {
+    static thread_local std::string buffer;
+    buffer.clear();
+    const auto* ig = static_cast<const InterfazGrafica*>(interfazGrafica);
+    if (!ig || !clave) return "";
+    buffer = ig->estado().leer(clave);
+    return buffer.c_str();
+}
+
+bool serviciosInterfazCapaBotonPulsado(const void* interfazGrafica,
+                                       const char* idCapa,
+                                       const char* idWidget) {
+    const auto* ig = static_cast<const InterfazGrafica*>(interfazGrafica);
+    if (!ig || !idCapa || !idWidget) return false;
+    const CapaInterfaz* c = ig->buscarCapa(idCapa);
+    if (!c) return false;
+    return c->sistemaNativo.fuePulsado(idWidget);
+}
+
 }  // namespace MotorScript

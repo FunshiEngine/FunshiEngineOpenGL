@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 21;
+constexpr int versionRuntimeScript = 22;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -417,6 +417,18 @@ struct ScriptServices {
     bool (*accionGuardarPerfil)(const char* rutaOpcional);
     // Restablece los bindings a los valores por defecto del proyecto.
     bool (*accionRestablecer)();
+
+    // --- v17 (runtime v22): componente unificado InterfazGrafica (Nativa/Web/Kotlin) ---
+    void* (*interfazGraficaDeObjeto)(const char* nombreObjeto);
+    bool (*interfazCapaActiva)(const void* interfazGrafica, const char* idCapa);
+    bool (*interfazCapaEstablecerActiva)(void* interfazGrafica,
+                                         const char* idCapa, bool activa);
+    bool (*interfazEstadoFijar)(void* interfazGrafica, const char* clave,
+                                const char* valorJson);
+    const char* (*interfazEstadoLeer)(const void* interfazGrafica,
+                                      const char* clave);
+    bool (*interfazCapaBotonPulsado)(const void* interfazGrafica,
+                                     const char* idCapa, const char* idWidget);
 
     // Version de la tabla (siempre al final).
     int version;

@@ -1188,6 +1188,27 @@ if(WIN32)
     target_compile_definitions(input-actions-tests PRIVATE _HAS_STD_BYTE=0)
 endif()
 
+# --- Pruebas del componente unificado InterfazGrafica (Nativa + Web + Kotlin UI) ---
+add_executable(interfaz-grafica-tests
+    ${FUNSHI_TESTS_CI_DIR}/InterfazGraficaTests.cpp
+)
+target_include_directories(interfaz-grafica-tests PRIVATE
+    ${SRC_DIR}
+    ${FUNSHI_TESTS_CI_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+)
+target_link_libraries(interfaz-grafica-tests PRIVATE funshi_engine)
+set_target_properties(interfaz-grafica-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+if(WIN32)
+    target_link_libraries(interfaz-grafica-tests PRIVATE dbghelp)
+    target_compile_definitions(interfaz-grafica-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
+add_test(NAME interfaz-grafica-tests COMMAND interfaz-grafica-tests)
+
 # --- Pruebas headless del sistema de Prefabs (round-trip y validacion) -------
 # Cubre: guardar prefab -> instanciar -> conservar nombre, tag, jerarquia,
 # componentes, Transform; PrefabLibrary cache y validacion de archivos corruptos.

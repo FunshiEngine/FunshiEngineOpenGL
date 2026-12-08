@@ -440,6 +440,15 @@ jstring nativoAccionUltimaTeclaPresionada(JNIEnv* env, jclass);
 jstring nativoAccionListarJson(JNIEnv* env, jclass);
 jboolean nativoAccionGuardarPerfil(JNIEnv* env, jclass, jstring rutaOpcional);
 jboolean nativoAccionRestablecer(JNIEnv*, jclass);
+jlong nativoInterfazGraficaDeObjeto(JNIEnv* env, jclass, jstring nombreObjeto);
+jboolean nativoInterfazCapaActiva(JNIEnv* env, jclass, jlong ig, jstring idCapa);
+jboolean nativoInterfazCapaEstablecerActiva(JNIEnv* env, jclass, jlong ig,
+                                            jstring idCapa, jboolean activa);
+jboolean nativoInterfazEstadoFijar(JNIEnv* env, jclass, jlong ig, jstring clave,
+                                   jstring valorJson);
+jstring nativoInterfazEstadoLeer(JNIEnv* env, jclass, jlong ig, jstring clave);
+jboolean nativoInterfazCapaBotonPulsado(JNIEnv* env, jclass, jlong ig,
+                                        jstring idCapa, jstring idWidget);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
 bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
                               std::string& sdkDirOut,

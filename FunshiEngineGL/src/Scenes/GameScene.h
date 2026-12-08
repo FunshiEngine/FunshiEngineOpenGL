@@ -61,6 +61,7 @@ struct ImDrawList;
 class PreviewMaterial;
 class UIRenderer;
 class UIComponent;
+class InterfazGrafica;
 
 namespace Rendering {
 class GestorShaders;
@@ -205,6 +206,7 @@ private:
     // Interfaces nativas activas de la escena, recolectadas en el frame. Se
     // ordenan por z (la de mayor z queda encima).
     std::vector<UIComponent*> interfacesNativas_;
+    std::vector<InterfazGrafica*> interfacesGraficas_;
     // Dimension del proyecto (2D plano / 3D con profundidad). La fija main y el
     // gestor de proyectos antes de cargar la escena; gobierna la siembra de la
     // grilla, la posicion de la camara inicial y (fase de render) el modo 2D.

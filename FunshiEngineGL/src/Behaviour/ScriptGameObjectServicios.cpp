@@ -138,7 +138,14 @@ const ScriptServices* tablaServicios() {
         /* .accionListarJson  = */ serviciosAccionListarJson,
         /* .accionGuardarPerfil = */ serviciosAccionGuardarPerfil,
         /* .accionRestablecer = */ serviciosAccionRestablecer,
-        /* .version           = */ 16,
+        /* --- v17 (runtime v22): InterfazGrafica unificada --- */
+        /* .interfazGraficaDeObjeto = */ serviciosInterfazGraficaDeObjeto,
+        /* .interfazCapaActiva = */ serviciosInterfazCapaActiva,
+        /* .interfazCapaEstablecerActiva = */ serviciosInterfazCapaEstablecerActiva,
+        /* .interfazEstadoFijar = */ serviciosInterfazEstadoFijar,
+        /* .interfazEstadoLeer = */ serviciosInterfazEstadoLeer,
+        /* .interfazCapaBotonPulsado = */ serviciosInterfazCapaBotonPulsado,
+        /* .version           = */ 17,
     };
     return &tabla;
 }

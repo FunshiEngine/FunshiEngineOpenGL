@@ -49,6 +49,7 @@
 #include "../Input/InputScripts.h"
 #include "../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../Objetos/Componentes/Interfaz/InterfaceComponent.h"
+#include "../Objetos/Componentes/Interfaz/InterfazGrafica.h"
 #include "../Objetos/Componentes/Interfaz/UIComponent.h"
 #include "../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../Objetos/Componentes/Efectos/AnimadorTransform.h"
@@ -187,6 +188,16 @@ const char* serviciosAccionUltimaTeclaPresionada();
 const char* serviciosAccionListarJson();
 bool serviciosAccionGuardarPerfil(const char* rutaOpcional);
 bool serviciosAccionRestablecer();
+void* serviciosInterfazGraficaDeObjeto(const char* nombreObjeto);
+bool serviciosInterfazCapaActiva(const void* interfazGrafica, const char* idCapa);
+bool serviciosInterfazCapaEstablecerActiva(void* interfazGrafica,
+                                           const char* idCapa, bool activa);
+bool serviciosInterfazEstadoFijar(void* interfazGrafica, const char* clave,
+                                  const char* valorJson);
+const char* serviciosInterfazEstadoLeer(const void* interfazGrafica,
+                                        const char* clave);
+bool serviciosInterfazCapaBotonPulsado(const void* interfazGrafica,
+                                       const char* idCapa, const char* idWidget);
 
 }  // namespace MotorScript
 

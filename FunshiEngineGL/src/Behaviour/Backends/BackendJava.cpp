@@ -156,6 +156,12 @@ const char* SRC_NATIVO =
     "    public static native String accionListarJson();\n"
     "    public static native boolean accionGuardarPerfil(String rutaOpcional);\n"
     "    public static native boolean accionRestablecer();\n"
+    "    public static native long interfazGraficaDeObjeto(String nombreObjeto);\n"
+    "    public static native boolean interfazCapaActiva(long interfazGrafica, String idCapa);\n"
+    "    public static native boolean interfazCapaEstablecerActiva(long interfazGrafica, String idCapa, boolean activa);\n"
+    "    public static native boolean interfazEstadoFijar(long interfazGrafica, String clave, String valorJson);\n"
+    "    public static native String interfazEstadoLeer(long interfazGrafica, String clave);\n"
+    "    public static native boolean interfazCapaBotonPulsado(long interfazGrafica, String idCapa, String idWidget);\n"
     "    private Nativo() {}\n"
     "}\n";
 // Classloader hijo (child-first) para HOT RELOAD real de Java: el classloader

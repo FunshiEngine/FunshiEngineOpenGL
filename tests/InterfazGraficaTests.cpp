@@ -1,0 +1,286 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <string>
+
+#include "../FunshiEngineGL/src/Behaviour/ScriptGameObject.h"
+#include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/InterfaceComponent.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/InterfazGrafica.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/UIComponent.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Nucleo/CatalogoComponentes.h"
+#include "../FunshiEngineGL/src/Objetos/GameObject.h"
+#include "../FunshiEngineGL/src/Scenes/Juego/InterfacesJuego.h"
+#include "../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h"
+#include "../FunshiEngineGL/src/UI/KotlinUI/MotorInterfazKotlin.h"
+
+#if defined(FUNSHI_JAVA)
+#include "../FunshiEngineGL/src/Behaviour/Backends/BackendKotlin.h"
+#endif
+
+namespace fs = std::filesystem;
+
+namespace {
+
+int fallos = 0;
+
+void check(bool cond, const char* msg) {
+    if (!cond) {
+        std::cerr << "[FAIL] " << msg << '\n';
+        ++fallos;
+    }
+}
+
+void probarMulticapaSerializacionYMigracion() {
+    check(CatalogoComponentes::instancia().buscar("InterfazGrafica") != nullptr,
+          "InterfazGrafica esta registrada en CatalogoComponentes");
+
+    InterfazGrafica ig;
+    ig.setActiva(true);
+    ig.setZ(5.0f);
+    ig.estado().establecer("vida", "85");
+    ig.estado().establecer("jugador", "\"Ada\"");
+
+    // Capa 0: Nativa
+    CapaInterfaz& cNat = ig.agregarCapaNativa("hud_nativo", 0.0f);
+    WidgetUI lbl;
+    lbl.id = "lbl_vida";
+    lbl.tipo = TipoWidgetUI::Etiqueta;
+    lbl.texto = "Jugador {{jugador}} - HP {{vida}}";
+    cNat.lienzoNativo.agregar(lbl);
+
+    // Capa 1: Web
+    CapaInterfaz& cWeb = ig.agregarCapaWeb("tienda_web", "UI/tienda.html", 10.0f);
+    cWeb.web.ancla = AnclaInterfaz::Centro;
+    cWeb.web.tamanoAuto = false;
+    cWeb.web.tamano = glm::vec2(640.0f, 360.0f);
+
+    // Capa 2: Kotlin
+    ig.agregarCapaKotlin("inventario_kt", "Scripts/InventarioUI.kt",
+                         "InventarioUI", 20.0f);
+
+    check(ig.capas().size() == 3, "InterfazGrafica combina las 3 capas (Nativa+Web+Kotlin)");
+    check(ig.estado().resolverPlaceholders(lbl.texto) == "Jugador Ada - HP 85",
+          "EstadoInterfazCompartido resuelve placeholders {{clave}}");
+
+    // Round-trip binario "IGU1".
+    const fs::path binPath =
+        fs::temp_directory_path() / "funshi_test_interfaz_grafica.bin";
+    std::error_code ec;
+    fs::remove(binPath, ec);
+    {
+        std::ofstream out(binPath, std::ios::binary | std::ios::trunc);
+        ig.saveComponent(&out);
+    }
+    InterfazGrafica recargada;
+    {
+        std::ifstream in(binPath, std::ios::binary);
+        recargada.loadComponent(&in);
+    }
+    fs::remove(binPath, ec);
+
+    check(recargada.estaActiva() && recargada.getZ() == 5.0f,
+          "round-trip preserva activo y z");
+    check(recargada.capas().size() == 3,
+          "round-trip preserva las 3 capas combinadas");
+    check(recargada.buscarCapa("hud_nativo") != nullptr &&
+              recargada.buscarCapa("hud_nativo")->lienzoNativo.widgets().size() == 1,
+          "round-trip preserva capa Nativa y sus widgets");
+    check(recargada.buscarCapa("tienda_web") != nullptr &&
+              recargada.buscarCapa("tienda_web")->tipo == TipoCapaInterfaz::Web,
+          "round-trip preserva capa Web");
+    check(recargada.buscarCapa("inventario_kt") != nullptr &&
+              recargada.buscarCapa("inventario_kt")->kotlin.nombreClase == "InventarioUI",
+          "round-trip preserva capa Kotlin");
+    check(recargada.estado().leer("vida") == "85",
+          "round-trip preserva EstadoInterfazCompartido");
+
+    // Migracion retrocompatible desde UIComponent e InterfaceComponent.
+    UIComponent legacyUi;
+    legacyUi.setZ(3.0f);
+    legacyUi.lienzo().agregar(lbl);
+    auto migUi = InterfazGrafica::desdeUIComponent(legacyUi);
+    check(migUi && migUi->getZ() == 3.0f && migUi->capas().size() == 1 &&
+              migUi->capas()[0].tipo == TipoCapaInterfaz::Nativa &&
+              migUi->capas()[0].lienzoNativo.widgets().size() == 1,
+          "migracion sin perdida desde UIComponent");
+
+    InterfaceComponent legacyWeb;
+    legacyWeb.setZ(7.0f);
+    legacyWeb.setRutaHtml("UI/menu.html");
+    auto migWeb = InterfazGrafica::desdeInterfaceComponent(legacyWeb);
+    check(migWeb && migWeb->getZ() == 7.0f && migWeb->capas().size() == 1 &&
+              migWeb->capas()[0].tipo == TipoCapaInterfaz::Web &&
+              migWeb->capas()[0].web.rutaHtml == "UI/menu.html",
+          "migracion sin perdida desde InterfaceComponent");
+}
+
+void probarPrioridadEntradaPorZLocalYScriptServicesV17() {
+    InterfazGrafica ig;
+
+    // Capa inferior (z=0): boton en (0, 0, 200, 60)
+    CapaInterfaz& baja = ig.agregarCapaNativa("capa_baja", 0.0f);
+    WidgetUI btnBajo;
+    btnBajo.id = "btn_bajo";
+    btnBajo.tipo = TipoWidgetUI::Boton;
+    btnBajo.ancla = AnclaUI::ArribaIzquierda;
+    btnBajo.desplazamiento = Vec2UI{10.0f, 10.0f};
+    btnBajo.tamano = Vec2UI{200.0f, 60.0f};
+    baja.lienzoNativo.agregar(btnBajo);
+
+    // Capa superior (z=10): boton solapado en la misma zona
+    CapaInterfaz& alta = ig.agregarCapaNativa("capa_alta", 10.0f);
+    WidgetUI btnAlto = btnBajo;
+    btnAlto.id = "btn_alto";
+    alta.lienzoNativo.agregar(btnAlto);
+
+    EntradaUI clic{Vec2UI{50.0f, 30.0f}, true, true};
+    const bool capturado = ig.actualizarInteraccion(clic, 800.0f, 600.0f);
+    check(capturado, "InterfazGrafica reporta puntero capturado");
+    check(ig.buscarCapa("capa_alta")->sistemaNativo.fuePulsado("btn_alto"),
+          "capa superior recibe el clic");
+    check(!ig.buscarCapa("capa_baja")->sistemaNativo.fuePulsado("btn_bajo"),
+          "capa superior bloquea clic-a-traves hacia la capa inferior");
+
+    // ScriptServices v17
+    const MotorScript::ScriptServices* srv = MotorScript::tablaServicios();
+    check(srv != nullptr && srv->version >= 17 &&
+              MotorScript::versionRuntimeScript >= 22,
+          "ScriptServices expone v17 y versionRuntimeScript >= 22");
+
+    SceneRegistry reg;
+    auto go = std::make_unique<GameObject>();
+    std::snprintf(go->inputName, sizeof(go->inputName), "HUDUnificado");
+    auto igComp = std::make_unique<InterfazGrafica>();
+    igComp->agregarCapaNativa("base", 0.0f);
+    igComp->agregarCapaWeb("overlay", "UI/hud.html", 5.0f);
+    go->addComponent(std::move(igComp));
+    reg.createObject(std::move(go));
+
+    MotorScript::inyectarServiciosScript(nullptr, &reg, nullptr);
+    void* handle = srv->interfazGraficaDeObjeto("HUDUnificado");
+    check(handle != nullptr, "srv->interfazGraficaDeObjeto encuentra HUDUnificado");
+    check(srv->interfazCapaActiva(handle, "base"),
+          "srv->interfazCapaActiva reporta capa base activa");
+    check(srv->interfazCapaEstablecerActiva(handle, "base", false),
+          "srv->interfazCapaEstablecerActiva desactiva capa base");
+    check(!srv->interfazCapaActiva(handle, "base"),
+          "capa base quedo desactivada");
+    check(srv->interfazEstadoFijar(handle, "oro", "250"),
+          "srv->interfazEstadoFijar escribe estado compartido");
+    check(std::string(srv->interfazEstadoLeer(handle, "oro")) == "250",
+          "srv->interfazEstadoLeer devuelve valor escrito");
+
+    // Recoleccion Web de InterfacesJuego incluye la capa Web de InterfazGrafica
+    auto webs = InterfacesJuego::recolectarDeEscena(reg.getGameObjects());
+    check(webs.size() == 1 && webs[0]->getRutaHtml() == "UI/hud.html",
+          "InterfacesJuego recolecta capa Web embebida en InterfazGrafica");
+
+    MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+}
+
+void probarKotlinUiDslReactivoSiDisponible() {
+#if defined(FUNSHI_JAVA)
+    if (!BackendKotlin::disponible()) {
+        std::cout << "[INFO] kotlinc no disponible; omitiendo prueba live de Kotlin UI DSL.\n";
+        return;
+    }
+
+    const fs::path tmpDir =
+        fs::temp_directory_path() / "funshi_test_kotlin_ui";
+    std::error_code ec;
+    fs::remove_all(tmpDir, ec);
+    fs::create_directories(tmpDir, ec);
+    const fs::path uiKt = tmpDir / "PanelContadorUI.kt";
+    {
+        std::ofstream f(uiKt, std::ios::out | std::ios::trunc);
+        f << R"KOTLIN(
+class PanelContadorUI : InterfazKotlin() {
+    var clicks = estado(0)
+
+    override fun construir(ui: ConstructorUI) {
+        ui.panel(id = "fondo", x = 10f, y = 10f, ancho = 320f, alto = 160f) {
+            columna(padding = 10f, espaciado = 8f) {
+                etiqueta(id = "lbl_contador", texto = "Clicks: ${clicks.valor}", ancho = 280f, alto = 30f)
+                boton(id = "btn_sumar", texto = "+1", ancho = 120f, alto = 40f) {
+                    clicks.valor += 1
+                    emitirEstado("clicks", clicks.valor.toString())
+                }
+            }
+        }
+    }
+}
+)KOTLIN";
+    }
+
+    InterfazGrafica ig;
+    ig.agregarCapaKotlin("contador_kt", uiKt.string(), "PanelContadorUI", 5.0f);
+
+    // Frame 1: sincroniza y reconcilia widgets iniciales (Clicks: 0).
+    EntradaUI reposo{Vec2UI{0.0f, 0.0f}, false, false};
+    ig.actualizarInteraccion(reposo, 800.0f, 600.0f);
+
+    CapaInterfaz* capa = ig.buscarCapa("contador_kt");
+    if (!capa->errorKotlinRuntime.empty()) {
+        std::cerr << "Error Kotlin UI: " << capa->errorKotlinRuntime << '\n';
+    }
+    check(capa->errorKotlinRuntime.empty(), "Kotlin UI compila y reconcilia sin errores");
+    check(capa->lienzoNativo.widgets().size() == 3,
+          "Kotlin UI DSL genero 3 widgets (panel + etiqueta + boton)");
+    check(capa->lienzoNativo.textoDe("lbl_contador") == "Clicks: 0",
+          "texto inicial reconciliado desde estado(0)");
+
+    // Frame 2: clic sobre el boton "btn_sumar" (en columna dentro de panel (10,10)+padding(10) -> x=20, y=20+30+8=58).
+    const std::size_t idxBtn = capa->lienzoNativo.indiceDe("btn_sumar");
+    check(idxBtn != LienzoUI::kNoEncontrado, "btn_sumar existe en LienzoUI");
+    if (idxBtn != LienzoUI::kNoEncontrado) {
+        const RectUI& r = capa->lienzoNativo.rectangulos()[idxBtn];
+        EntradaUI clicBtn{Vec2UI{r.x + r.ancho * 0.5f, r.y + r.alto * 0.5f},
+                          true, true};
+        ig.actualizarInteraccion(clicBtn, 800.0f, 600.0f);
+
+        check(capa->lienzoNativo.textoDe("lbl_contador") == "Clicks: 1",
+              "clic en boton Kotlin UI muto estado reactivo y reconcilio a 'Clicks: 1'");
+        check(ig.estado().leer("clicks") == "1",
+              "emitirEstado sincronizo clicks=1 al EstadoInterfazCompartido");
+    }
+
+    MotorInterfazKotlin::limpiarTodas();
+    ScriptRuntime::apagarScripts();
+    fs::remove_all(tmpDir, ec);
+#endif
+}
+
+}  // namespace
+
+int main() {
+    probarMulticapaSerializacionYMigracion();
+    probarPrioridadEntradaPorZLocalYScriptServicesV17();
+    probarKotlinUiDslReactivoSiDisponible();
+    if (fallos > 0) {
+        std::cerr << fallos << " pruebas fallaron en interfaz-grafica-tests\n";
+        return 1;
+    }
+    std::cout << "[OK] interfaz-grafica-tests\n";
+    return 0;
+}

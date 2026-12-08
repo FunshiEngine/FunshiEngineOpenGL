@@ -138,6 +138,312 @@ abstract class ScriptFunshi : Comportamiento {
     protected fun objetoPorNombre(nombre: String): Entidad = Entidad(Nativo.objetoPorNombre(nombre))
     protected fun objetoPorEtiqueta(etiqueta: String): Entidad = Entidad(Nativo.objetoPorEtiqueta(etiqueta))
 }
+
+// ============================================================================
+// Kotlin UI Declarativa (InterfazKotlin DSL -> reconciliacion a LienzoUI)
+// Ligera, reactiva y multiplataforma (Linux, Windows y Android).
+// ============================================================================
+
+enum class AnclaUI(val codigo: Int) {
+    ArribaIzquierda(0),
+    ArribaCentro(1),
+    ArribaDerecha(2),
+    MedioIzquierda(3),
+    Centro(4),
+    MedioDerecha(5),
+    AbajoIzquierda(6),
+    AbajoCentro(7),
+    AbajoDerecha(8)
+}
+
+enum class AlineacionUI(val codigo: Int) {
+    Izquierda(0),
+    Centro(1),
+    Derecha(2)
+}
+
+data class ColorUI(
+    val r: Float = 1f,
+    val g: Float = 1f,
+    val b: Float = 1f,
+    val a: Float = 1f
+)
+
+class EstadoUI<T>(inicial: T, private val alCambiar: () -> Unit) {
+    private var _valor: T = inicial
+    var valor: T
+        get() = _valor
+        set(nuevo) {
+            if (_valor != nuevo) {
+                _valor = nuevo
+                alCambiar()
+            }
+        }
+}
+
+data class WidgetKotlin(
+    val id: String,
+    val tipo: Int,
+    val ancla: Int,
+    val x: Float,
+    val y: Float,
+    val ancho: Float,
+    val alto: Float,
+    val color: ColorUI,
+    val colorTexto: ColorUI,
+    val texto: String = "",
+    val rutaTextura: String = "",
+    val tamanoTexto: Float = 18f,
+    val visible: Boolean = true,
+    val alineacion: Int = 0,
+    val ajustarLinea: Boolean = false
+)
+
+class ConstructorUI(
+    val anchoPantalla: Float,
+    val altoPantalla: Float
+) {
+    private val widgets = mutableListOf<WidgetKotlin>()
+    private val callbacksClick = mutableMapOf<String, () -> Unit>()
+    private val callbacksHover = mutableMapOf<String, () -> Unit>()
+
+    private data class ContextoContenedor(
+        var x: Float,
+        var y: Float,
+        val ancla: AnclaUI,
+        val horizontal: Boolean,
+        val espaciado: Float,
+        val padding: Float
+    )
+    private val pila = mutableListOf<ContextoContenedor>()
+
+    private fun posEfectiva(x: Float, y: Float, ancla: AnclaUI): Triple<Float, Float, AnclaUI> {
+        if (pila.isEmpty()) return Triple(x, y, ancla)
+        val top = pila.last()
+        return Triple(top.x + x, top.y + y, top.ancla)
+    }
+
+    private fun avanzarCursor(ancho: Float, alto: Float) {
+        if (pila.isEmpty()) return
+        val top = pila.last()
+        if (top.horizontal) {
+            top.x += ancho + top.espaciado
+        } else {
+            top.y += alto + top.espaciado
+        }
+    }
+
+    fun panel(
+        id: String,
+        ancla: AnclaUI = AnclaUI.ArribaIzquierda,
+        x: Float = 0f,
+        y: Float = 0f,
+        ancho: Float = 300f,
+        alto: Float = 200f,
+        color: ColorUI = ColorUI(0.1f, 0.11f, 0.14f, 0.9f),
+        visible: Boolean = true,
+        bloque: (ConstructorUI.() -> Unit)? = null
+    ) {
+        val (px, py, anc) = posEfectiva(x, y, ancla)
+        widgets.add(WidgetKotlin(id, 0, anc.codigo, px, py, ancho, alto, color, ColorUI(), "", "", 18f, visible, 0, false))
+        if (bloque != null) {
+            pila.add(ContextoContenedor(px, py, anc, false, 6f, 0f))
+            this.bloque()
+            pila.removeAt(pila.lastIndex)
+        }
+        avanzarCursor(ancho, alto)
+    }
+
+    fun columna(
+        x: Float = 0f,
+        y: Float = 0f,
+        padding: Float = 8f,
+        espaciado: Float = 6f,
+        ancla: AnclaUI = AnclaUI.ArribaIzquierda,
+        bloque: ConstructorUI.() -> Unit
+    ) {
+        val (px, py, anc) = posEfectiva(x, y, ancla)
+        val ctx = ContextoContenedor(px + padding, py + padding, anc, false, espaciado, padding)
+        pila.add(ctx)
+        this.bloque()
+        pila.removeAt(pila.lastIndex)
+    }
+
+    fun fila(
+        x: Float = 0f,
+        y: Float = 0f,
+        espaciado: Float = 8f,
+        altoFila: Float = 32f,
+        ancla: AnclaUI = AnclaUI.ArribaIzquierda,
+        bloque: ConstructorUI.() -> Unit
+    ) {
+        val (px, py, anc) = posEfectiva(x, y, ancla)
+        val ctx = ContextoContenedor(px, py, anc, true, espaciado, 0f)
+        pila.add(ctx)
+        this.bloque()
+        pila.removeAt(pila.lastIndex)
+        avanzarCursor(0f, altoFila)
+    }
+
+    fun etiqueta(
+        id: String,
+        texto: String,
+        x: Float = 0f,
+        y: Float = 0f,
+        ancho: Float = 220f,
+        alto: Float = 28f,
+        tamanoTexto: Float = 18f,
+        colorTexto: ColorUI = ColorUI(1f, 1f, 1f, 1f),
+        ancla: AnclaUI = AnclaUI.ArribaIzquierda,
+        alineacion: AlineacionUI = AlineacionUI.Izquierda,
+        ajustarLinea: Boolean = false,
+        visible: Boolean = true
+    ) {
+        val (px, py, anc) = posEfectiva(x, y, ancla)
+        widgets.add(WidgetKotlin(id, 1, anc.codigo, px, py, ancho, alto, ColorUI(0f, 0f, 0f, 0f), colorTexto, texto, "", tamanoTexto, visible, alineacion.codigo, ajustarLinea))
+        avanzarCursor(ancho, alto)
+    }
+
+    fun boton(
+        id: String,
+        texto: String,
+        x: Float = 0f,
+        y: Float = 0f,
+        ancho: Float = 140f,
+        alto: Float = 36f,
+        color: ColorUI = ColorUI(0.22f, 0.45f, 0.78f, 1f),
+        colorTexto: ColorUI = ColorUI(1f, 1f, 1f, 1f),
+        tamanoTexto: Float = 16f,
+        ancla: AnclaUI = AnclaUI.ArribaIzquierda,
+        visible: Boolean = true,
+        alSobre: (() -> Unit)? = null,
+        alPulsar: (() -> Unit)? = null
+    ) {
+        val (px, py, anc) = posEfectiva(x, y, ancla)
+        widgets.add(WidgetKotlin(id, 3, anc.codigo, px, py, ancho, alto, color, colorTexto, texto, "", tamanoTexto, visible, AlineacionUI.Centro.codigo, false))
+        if (alPulsar != null) callbacksClick[id] = alPulsar
+        if (alSobre != null) callbacksHover[id] = alSobre
+        avanzarCursor(ancho, alto)
+    }
+
+    fun imagen(
+        id: String,
+        rutaTextura: String,
+        x: Float = 0f,
+        y: Float = 0f,
+        ancho: Float = 64f,
+        alto: Float = 64f,
+        color: ColorUI = ColorUI(1f, 1f, 1f, 1f),
+        ancla: AnclaUI = AnclaUI.ArribaIzquierda,
+        visible: Boolean = true
+    ) {
+        val (px, py, anc) = posEfectiva(x, y, ancla)
+        widgets.add(WidgetKotlin(id, 2, anc.codigo, px, py, ancho, alto, color, ColorUI(), "", rutaTextura, 18f, visible, 0, false))
+        avanzarCursor(ancho, alto)
+    }
+
+    fun ejecutarClick(id: String): Boolean {
+        val cb = callbacksClick[id] ?: return false
+        cb()
+        return true
+    }
+
+    fun ejecutarHover(id: String): Boolean {
+        val cb = callbacksHover[id] ?: return false
+        cb()
+        return true
+    }
+
+    private fun esc(s: String): String =
+        s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "")
+
+    fun serializarWidgetsJson(): String {
+        val sb = StringBuilder()
+        sb.append("[")
+        for (i in widgets.indices) {
+            if (i > 0) sb.append(",")
+            val w = widgets[i]
+            sb.append("{")
+            sb.append("\"id\":\"").append(esc(w.id)).append("\",")
+            sb.append("\"tipo\":").append(w.tipo).append(",")
+            sb.append("\"ancla\":").append(w.ancla).append(",")
+            sb.append("\"x\":").append(w.x).append(",")
+            sb.append("\"y\":").append(w.y).append(",")
+            sb.append("\"w\":").append(w.ancho).append(",")
+            sb.append("\"h\":").append(w.alto).append(",")
+            sb.append("\"color\":[").append(w.color.r).append(",").append(w.color.g).append(",").append(w.color.b).append(",").append(w.color.a).append("],")
+            sb.append("\"colorTexto\":[").append(w.colorTexto.r).append(",").append(w.colorTexto.g).append(",").append(w.colorTexto.b).append(",").append(w.colorTexto.a).append("],")
+            sb.append("\"texto\":\"").append(esc(w.texto)).append("\",")
+            sb.append("\"rutaTextura\":\"").append(esc(w.rutaTextura)).append("\",")
+            sb.append("\"tamanoTexto\":").append(w.tamanoTexto).append(",")
+            sb.append("\"visible\":").append(w.visible).append(",")
+            sb.append("\"alineacion\":").append(w.alineacion).append(",")
+            sb.append("\"ajustarLinea\":").append(w.ajustarLinea)
+            sb.append("}")
+        }
+        sb.append("]")
+        return sb.toString()
+    }
+}
+
+abstract class InterfazKotlin {
+    private var sucio: Boolean = true
+    private var ultimoAncho: Float = -1f
+    private var ultimoAlto: Float = -1f
+    private var ultimoEstadoExterno: String = ""
+    private var ultimoConstructor: ConstructorUI? = null
+    private val cambiosEmitidos = mutableMapOf<String, String>()
+
+    fun marcarSucio() { sucio = true }
+
+    protected fun <T> estado(inicial: T): EstadoUI<T> = EstadoUI(inicial) { sucio = true }
+
+    protected fun emitirEstado(clave: String, valorJson: String) {
+        cambiosEmitidos[clave] = valorJson
+    }
+
+    protected fun estadoExternoJson(): String = ultimoEstadoExterno
+
+    abstract fun construir(ui: ConstructorUI)
+
+    fun sincronizarSiSucio(ancho: Float, alto: Float, estadoCompartidoJson: String): String? {
+        if (!sucio && ancho == ultimoAncho && alto == ultimoAlto && estadoCompartidoJson == ultimoEstadoExterno) {
+            return null
+        }
+        ultimoAncho = ancho
+        ultimoAlto = alto
+        ultimoEstadoExterno = estadoCompartidoJson
+        sucio = false
+        val ui = ConstructorUI(ancho, alto)
+        construir(ui)
+        ultimoConstructor = ui
+        return ui.serializarWidgetsJson()
+    }
+
+    fun despacharEvento(idWidget: String, tipoEvento: String): Boolean {
+        val ui = ultimoConstructor ?: return false
+        return when (tipoEvento) {
+            "click" -> ui.ejecutarClick(idWidget)
+            "hover" -> ui.ejecutarHover(idWidget)
+            else -> false
+        }
+    }
+
+    fun extraerCambiosEstadoJson(): String {
+        if (cambiosEmitidos.isEmpty()) return ""
+        val sb = StringBuilder("{")
+        var primero = true
+        for ((k, v) in cambiosEmitidos) {
+            if (!primero) sb.append(",")
+            primero = false
+            val ke = k.replace("\\", "\\\\").replace("\"", "\\\"")
+            sb.append("\"").append(ke).append("\":").append(v)
+        }
+        sb.append("}")
+        cambiosEmitidos.clear()
+        return sb.toString()
+    }
+}
 )KOTLIN";
 
 }  // namespace SdkKotlinEmbebido

@@ -21,6 +21,7 @@
 #include <algorithm>
 
 #include "../../Objetos/Componentes/Interfaz/InterfaceComponent.h"
+#include "../../Objetos/Componentes/Interfaz/InterfazGrafica.h"
 #include "../../Objetos/Componentes/Interfaz/UIComponent.h"
 #include "../../Objetos/GameObject.h"
 
@@ -39,6 +40,19 @@ std::vector<InterfaceComponent*> recolectarDeEscena(
                 if (interfaz->estaActiva() &&
                     !interfaz->getRutaHtml().empty()) {
                     interfaces.push_back(interfaz);
+                }
+            }
+            if (auto* ig = objeto->getComponent<InterfazGrafica>()) {
+                if (ig->estaActiva()) {
+                    for (CapaInterfaz& capa : ig->capas()) {
+                        if (capa.tipo == TipoCapaInterfaz::Web && capa.activa &&
+                            !capa.web.rutaHtml.empty()) {
+                            if (InterfaceComponent* adapt =
+                                    capa.sincronizarAdaptadorWeb(true, ig->getZ())) {
+                                interfaces.push_back(adapt);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -81,6 +95,30 @@ std::vector<UIComponent*> recolectarUINativas(ListaDE<GameObject*>* objetos) {
                          return a->getZ() < b->getZ();
                      });
     return interfaces;
+}
+
+std::vector<InterfazGrafica*> recolectarInterfacesGraficas(
+    ListaDE<GameObject*>* objetos) {
+    std::vector<InterfazGrafica*> salida;
+    if (!objetos || objetos->isEmpty()) return salida;
+
+    Position<GameObject*>* posicion = objetos->first();
+    while (posicion != nullptr) {
+        GameObject* objeto = posicion->getElement();
+        if (objeto != nullptr && objeto->estaActivoEnJerarquia()) {
+            if (auto* ig = objeto->getComponent<InterfazGrafica>()) {
+                if (ig->estaActiva()) salida.push_back(ig);
+            }
+        }
+        posicion = (posicion != objetos->last()) ? objetos->next(posicion)
+                                                 : nullptr;
+    }
+
+    std::stable_sort(salida.begin(), salida.end(),
+                     [](const InterfazGrafica* a, const InterfazGrafica* b) {
+                         return a->getZ() < b->getZ();
+                     });
+    return salida;
 }
 
 } // namespace InterfacesJuego

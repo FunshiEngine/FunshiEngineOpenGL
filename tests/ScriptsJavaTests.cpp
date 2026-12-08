@@ -352,7 +352,14 @@ const ScriptServices* tablaServicios() {
         []() { return "{\"version\":1,\"acciones\":[]}"; },              // accionListarJson
         [](const char*) { return true; },                                // accionGuardarPerfil
         []() { return true; },                                           // accionRestablecer
-        16,  // version
+        // --- v17 (runtime v22): InterfazGrafica unificada ---
+        [](const char*) { return reinterpret_cast<void*>(static_cast<intptr_t>(0x9abc)); },
+        [](const void*, const char*) { return true; },
+        [](void*, const char*, bool) { return true; },
+        [](void*, const char*, const char*) { return true; },
+        [](const void*, const char*) { return "100"; },
+        [](const void*, const char*, const char*) { return false; },
+        17,  // version
     };
     return &servicios;
 }

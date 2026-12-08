@@ -187,6 +187,13 @@ pub struct ScriptServices {
     pub accion_listar_json: extern "C" fn() -> *const c_char,
     pub accion_guardar_perfil: extern "C" fn(*const c_char) -> bool,
     pub accion_restablecer: extern "C" fn() -> bool,
+    // v17: InterfazGrafica unificada
+    pub interfaz_grafica_de_objeto: extern "C" fn(*const c_char) -> *mut c_void,
+    pub interfaz_capa_activa: extern "C" fn(*const c_void, *const c_char) -> bool,
+    pub interfaz_capa_establecer_activa: extern "C" fn(*mut c_void, *const c_char, bool) -> bool,
+    pub interfaz_estado_fijar: extern "C" fn(*mut c_void, *const c_char, *const c_char) -> bool,
+    pub interfaz_estado_leer: extern "C" fn(*const c_void, *const c_char) -> *const c_char,
+    pub interfaz_capa_boton_pulsado: extern "C" fn(*const c_void, *const c_char, *const c_char) -> bool,
     pub version: c_int,
 }
 

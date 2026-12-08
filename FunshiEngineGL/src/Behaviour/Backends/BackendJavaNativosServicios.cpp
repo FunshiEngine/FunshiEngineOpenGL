@@ -511,3 +511,60 @@ jboolean nativoAccionRestablecer(JNIEnv*, jclass) {
     return MotorScript::tablaServicios()->accionRestablecer() ? JNI_TRUE
                                                               : JNI_FALSE;
 }
+
+jlong nativoInterfazGraficaDeObjeto(JNIEnv* env, jclass, jstring nombreObjeto) {
+    if (!nombreObjeto) return 0;
+    const std::string n = leerCadena(env, nombreObjeto);
+    void* res = MotorScript::tablaServicios()->interfazGraficaDeObjeto(n.c_str());
+    return static_cast<jlong>(reinterpret_cast<intptr_t>(res));
+}
+
+jboolean nativoInterfazCapaActiva(JNIEnv* env, jclass, jlong ig,
+                                  jstring idCapa) {
+    if (!idCapa) return JNI_FALSE;
+    const std::string c = leerCadena(env, idCapa);
+    return MotorScript::tablaServicios()->interfazCapaActiva(comoObjeto(ig),
+                                                             c.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoInterfazCapaEstablecerActiva(JNIEnv* env, jclass, jlong ig,
+                                            jstring idCapa, jboolean activa) {
+    if (!idCapa) return JNI_FALSE;
+    const std::string c = leerCadena(env, idCapa);
+    return MotorScript::tablaServicios()->interfazCapaEstablecerActiva(
+               comoObjeto(ig), c.c_str(), activa == JNI_TRUE)
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoInterfazEstadoFijar(JNIEnv* env, jclass, jlong ig, jstring clave,
+                                   jstring valorJson) {
+    if (!clave || !valorJson) return JNI_FALSE;
+    const std::string k = leerCadena(env, clave);
+    const std::string v = leerCadena(env, valorJson);
+    return MotorScript::tablaServicios()->interfazEstadoFijar(
+               comoObjeto(ig), k.c_str(), v.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jstring nativoInterfazEstadoLeer(JNIEnv* env, jclass, jlong ig, jstring clave) {
+    if (!clave) return env->NewStringUTF("");
+    const std::string k = leerCadena(env, clave);
+    const char* s =
+        MotorScript::tablaServicios()->interfazEstadoLeer(comoObjeto(ig), k.c_str());
+    return env->NewStringUTF(s ? nuevoNombreUTF8(s).c_str() : "");
+}
+
+jboolean nativoInterfazCapaBotonPulsado(JNIEnv* env, jclass, jlong ig,
+                                        jstring idCapa, jstring idWidget) {
+    if (!idCapa || !idWidget) return JNI_FALSE;
+    const std::string c = leerCadena(env, idCapa);
+    const std::string w = leerCadena(env, idWidget);
+    return MotorScript::tablaServicios()->interfazCapaBotonPulsado(
+               comoObjeto(ig), c.c_str(), w.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
