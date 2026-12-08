@@ -60,6 +60,7 @@ struct Jvm {
     void* biblioteca = nullptr;
     JavaVM* jvm = nullptr;
     JNIEnv* env = nullptr;
+    bool externa = false;
     std::string error;
 };
 
@@ -440,6 +441,17 @@ jstring nativoAccionListarJson(JNIEnv* env, jclass);
 jboolean nativoAccionGuardarPerfil(JNIEnv* env, jclass, jstring rutaOpcional);
 jboolean nativoAccionRestablecer(JNIEnv*, jclass);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
+bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
+                              std::string& sdkDirOut,
+                              std::string& error);
+bool cargarClaseJvmEnComportamiento(const std::string& clasesDir,
+                                    const std::string& nombreClase,
+                                    const std::string& fuente,
+                                    const std::string& mtimeFuente,
+                                    const char* lenguaje,
+                                    bool incluirPrivadosKotlin,
+                                    ComportamientoCargado& salida,
+                                    std::string& error);
 
 // Estado de la unidad original: una sola instancia (se define en BackendJava.cpp).
 

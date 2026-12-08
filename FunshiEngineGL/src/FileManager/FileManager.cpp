@@ -304,7 +304,59 @@ std::string FileManager::nombreUnico(const std::string& carpetaDestino,
 }
 
 std::string FileManager::plantillaScript(const std::string& clase, bool esJava) {
-    if (esJava) {
+    return plantillaScriptLenguaje(clase, esJava ? "java" : "cpp");
+}
+
+std::string FileManager::plantillaScriptLenguaje(const std::string& clase,
+                                                 const std::string& lenguaje) {
+    if (lenguaje == "rust" || lenguaje == "rs") {
+        return
+            "// Script Rust compilado a cdylib via ABI C de FunshiEngineGL.\n"
+            "use funshi_sdk::*;\n"
+            "\n"
+            "#[derive(Default)]\n"
+            "pub struct " + clase + " {\n"
+            "    pub velocidad: f32,\n"
+            "}\n"
+            "\n"
+            "impl Comportamiento for " + clase + " {\n"
+            "    fn iniciar(&mut self, ctx: &Contexto) {\n"
+            "        if self.velocidad == 0.0 { self.velocidad = 5.0; }\n"
+            "        ctx.imprimir(\"Script Rust iniciado\");\n"
+            "    }\n"
+            "\n"
+            "    fn actualizar(&mut self, ctx: &Contexto, dt: f32) {\n"
+            "        let (mx, my) = ctx.input().eje2d(\"Mover\");\n"
+            "        if mx != 0.0 || my != 0.0 {\n"
+            "            ctx.propio().trasladar(mx * self.velocidad * dt, 0.0, my * self.velocidad * dt);\n"
+            "        }\n"
+            "    }\n"
+            "}\n"
+            "\n"
+            "funshi_script!(" + clase + " {\n"
+            "    velocidad: f32,\n"
+            "});\n";
+    }
+    if (lenguaje == "kotlin" || lenguaje == "kt") {
+        return
+            "// Script Kotlin ejecutado en la JVM/ART compartida de FunshiEngineGL.\n"
+            "// Las propiedades var son editables como SerializeField en el inspector.\n"
+            "class " + clase + " : ScriptFunshi() {\n"
+            "    var velocidad: Float = 5.0f\n"
+            "\n"
+            "    override fun iniciar(objeto: Entidad) {\n"
+            "        imprimir(\"Script Kotlin iniciado en ${objeto.nombre}\")\n"
+            "    }\n"
+            "\n"
+            "    override fun actualizar(objeto: Entidad, dt: Float) {\n"
+            "        val (mx, my) = Input.eje2D(\"Mover\")\n"
+            "        if (mx != 0f || my != 0f) {\n"
+            "            objeto.trasladar(mx * velocidad * dt, 0f, my * velocidad * dt)\n"
+            "        }\n"
+            "    }\n"
+            "}\n";
+    }
+    if (lenguaje == "java") {
         return
             "// Script Java ejecutado por el motor via JNI (requiere compilar\n"
             "// el motor con -DFUNSHI_JAVA=ON). Los campos publicos son\n"

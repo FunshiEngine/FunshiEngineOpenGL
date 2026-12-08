@@ -1,0 +1,502 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#ifndef SDK_RUST_EMBEBIDO_H
+#define SDK_RUST_EMBEBIDO_H
+
+// Modulo funshi_sdk.rs precompilado como libfunshi_sdk.rlib una sola vez por
+// version del runtime. Provee wrappers seguros sobre la ABI C de FunshiEngineGL
+// (ApiScriptGameObject + ScriptServices) y la macro `funshi_script!`.
+namespace SdkRustEmbebido {
+
+inline constexpr int kVersionAbiRust = 1;
+
+inline constexpr const char* kCodigoSdk = R"RUST(
+#![allow(dead_code, non_snake_case)]
+
+use std::ffi::{CStr, CString};
+use std::os::raw::{c_char, c_int, c_void};
+
+pub const VERSION_ABI_RUST: i32 = 1;
+
+#[repr(C)]
+pub struct ApiScriptGameObject {
+    pub nombre: extern "C" fn(*const c_void) -> *const c_char,
+    pub posicion_x: extern "C" fn(*const c_void) -> f32,
+    pub posicion_y: extern "C" fn(*const c_void) -> f32,
+    pub posicion_z: extern "C" fn(*const c_void) -> f32,
+    pub fijar_posicion: extern "C" fn(*mut c_void, f32, f32, f32),
+    pub fijar_escala: extern "C" fn(*mut c_void, f32, f32, f32),
+    pub fijar_rotacion_ejes: extern "C" fn(*mut c_void, f32, f32, f32, f32),
+    pub imprimir_consola: extern "C" fn(*const c_char),
+    pub rotacion_angulo: extern "C" fn(*const c_void) -> f32,
+    pub rotacion_eje_x: extern "C" fn(*const c_void) -> f32,
+    pub rotacion_eje_y: extern "C" fn(*const c_void) -> f32,
+    pub rotacion_eje_z: extern "C" fn(*const c_void) -> f32,
+    pub escala_x: extern "C" fn(*const c_void) -> f32,
+    pub escala_y: extern "C" fn(*const c_void) -> f32,
+    pub escala_z: extern "C" fn(*const c_void) -> f32,
+    pub fijar_velocidad_horizontal: extern "C" fn(*mut c_void, f32, f32) -> bool,
+    pub saltar: extern "C" fn(*mut c_void, f32) -> bool,
+    pub etiqueta: extern "C" fn(*const c_void) -> *const c_char,
+    pub tiene_etiqueta: extern "C" fn(*const c_void, *const c_char) -> bool,
+    pub objeto_de_collider: extern "C" fn(*const c_void) -> *mut c_void,
+    pub masa: extern "C" fn(*const c_void) -> f32,
+    pub fijar_masa: extern "C" fn(*mut c_void, f32) -> bool,
+    pub usa_gravedad: extern "C" fn(*const c_void) -> bool,
+    pub fijar_uso_gravedad: extern "C" fn(*mut c_void, bool) -> bool,
+    pub escala_gravedad: extern "C" fn(*const c_void) -> f32,
+    pub fijar_escala_gravedad: extern "C" fn(*mut c_void, f32) -> bool,
+    pub friccion: extern "C" fn(*const c_void) -> f32,
+    pub fijar_friccion: extern "C" fn(*mut c_void, f32) -> bool,
+    pub posicion_congelada: extern "C" fn(*const c_void, c_int) -> bool,
+    pub fijar_freeze_posicion: extern "C" fn(*mut c_void, bool, bool, bool) -> bool,
+    pub rotacion_congelada: extern "C" fn(*const c_void, c_int) -> bool,
+    pub fijar_freeze_rotacion: extern "C" fn(*mut c_void, bool, bool, bool) -> bool,
+    pub emisor_activo: extern "C" fn(*const c_void) -> bool,
+    pub emisor_establecer_activo: extern "C" fn(*mut c_void, bool) -> bool,
+    pub emisor_fijar_tasa: extern "C" fn(*mut c_void, c_int) -> bool,
+    pub emisor_emitir_rafaga: extern "C" fn(*mut c_void, c_int) -> bool,
+    pub animador2d_fijar_rango: extern "C" fn(*mut c_void, c_int, c_int, f32, bool) -> bool,
+    pub animador2d_reproducir: extern "C" fn(*mut c_void, bool) -> bool,
+    pub animador2d_reiniciar: extern "C" fn(*mut c_void) -> bool,
+    pub sprite_fijar_tinte: extern "C" fn(*mut c_void, f32, f32, f32, f32) -> bool,
+    pub sprite_fijar_flip_x: extern "C" fn(*mut c_void, bool) -> bool,
+    pub esta_activo: extern "C" fn(*const c_void) -> bool,
+    pub fijar_activo: extern "C" fn(*mut c_void, bool),
+    pub material_fijar_difuso: extern "C" fn(*mut c_void, f32, f32, f32) -> bool,
+    pub material_fijar_emision: extern "C" fn(*mut c_void, f32, f32, f32) -> bool,
+    pub animador_clip: extern "C" fn(*mut c_void, *const c_char) -> bool,
+    pub animador_reproducir: extern "C" fn(*mut c_void) -> bool,
+    pub animador_pausar: extern "C" fn(*mut c_void) -> bool,
+    pub animador_reiniciar: extern "C" fn(*mut c_void) -> bool,
+    pub esqueleto_reproducir_clip: extern "C" fn(*mut c_void, *const c_char, f32, bool) -> bool,
+    pub esqueleto_fijar_velocidad: extern "C" fn(*mut c_void, f32) -> bool,
+    pub esqueleto_pausar: extern "C" fn(*mut c_void) -> bool,
+    pub esqueleto_reanudar: extern "C" fn(*mut c_void) -> bool,
+    pub camara_fijar_fov: extern "C" fn(*mut c_void, f32) -> bool,
+    pub camara_obtener_fov: extern "C" fn(*const c_void) -> f32,
+    pub material_region_fijar_difuso: extern "C" fn(*mut c_void, *const c_char, f32, f32, f32) -> bool,
+    pub material_region_fijar_emision: extern "C" fn(*mut c_void, *const c_char, f32, f32, f32) -> bool,
+    pub terreno_obtener_altura: extern "C" fn(*const c_void, f32, f32) -> f32,
+    pub terreno_obtener_normal: extern "C" fn(*const c_void, f32, f32, *mut f32, *mut f32, *mut f32) -> bool,
+    pub terreno_es_hueco: extern "C" fn(*const c_void, f32, f32) -> bool,
+    pub terreno_obtener_capa_dominante: extern "C" fn(*const c_void, f32, f32) -> c_int,
+    pub sprite_fijar_textura: extern "C" fn(*mut c_void, *const c_char) -> bool,
+    pub version: c_int,
+}
+
+#[repr(C)]
+pub struct ScriptServices {
+    pub reproducir_sonido: extern "C" fn(*const c_char, f32, bool) -> c_int,
+    pub detener_sonido: extern "C" fn(c_int),
+    pub objeto_por_nombre: extern "C" fn(*const c_char) -> *mut c_void,
+    pub objeto_por_id: extern "C" fn(c_int) -> *mut c_void,
+    pub objeto_por_etiqueta: extern "C" fn(*const c_char) -> *mut c_void,
+    pub tecla_sostiene: extern "C" fn(*const c_char) -> bool,
+    pub tecla_presionada: extern "C" fn(*const c_char) -> bool,
+    pub tecla_soltada: extern "C" fn(*const c_char) -> bool,
+    pub delta_mouse_x: extern "C" fn() -> f32,
+    pub delta_mouse_y: extern "C" fn() -> f32,
+    pub fijar_gravedad_global: extern "C" fn(f32, f32, f32),
+    pub gravedad_global_x: extern "C" fn() -> f32,
+    pub gravedad_global_y: extern "C" fn() -> f32,
+    pub gravedad_global_z: extern "C" fn() -> f32,
+    pub crear_objeto: extern "C" fn(*const c_char, *mut c_void) -> *mut c_void,
+    pub destruir_objeto: extern "C" fn(*mut c_void) -> bool,
+    pub clonar_objeto: extern "C" fn(*const c_void, *mut c_void) -> *mut c_void,
+    pub agregar_collider_esfera: extern "C" fn(*mut c_void, f32) -> bool,
+    pub agregar_collider_cubo: extern "C" fn(*mut c_void, f32) -> bool,
+    pub agregar_rigid_body: extern "C" fn(*mut c_void, f32) -> bool,
+    pub objeto_de_collider: extern "C" fn(*const c_void) -> *mut c_void,
+    pub raycast: extern "C" fn(f32, f32, f32, f32, f32, f32, f32, *mut f32, *mut f32, *mut f32, *mut f32, *mut f32, *mut f32, *mut f32, *mut *mut c_void) -> bool,
+    pub punto_impacto_x: extern "C" fn() -> f32,
+    pub punto_impacto_y: extern "C" fn() -> f32,
+    pub punto_impacto_z: extern "C" fn() -> f32,
+    pub normal_impacto_x: extern "C" fn() -> f32,
+    pub normal_impacto_y: extern "C" fn() -> f32,
+    pub normal_impacto_z: extern "C" fn() -> f32,
+    pub distancia_impacto: extern "C" fn() -> f32,
+    pub instanciar_prefab: extern "C" fn(*const c_char, *mut c_void) -> *mut c_void,
+    pub listar_prefabs: extern "C" fn() -> *const *const c_char,
+    pub interfaz_de_objeto: extern "C" fn(*const c_char) -> *mut c_void,
+    pub interfaz_activa: extern "C" fn(*const c_void) -> bool,
+    pub interfaz_establecer_activa: extern "C" fn(*mut c_void, bool),
+    pub interfaz_establecer_estado: extern "C" fn(*mut c_void, *const c_char) -> bool,
+    pub interfaz_establecer_valor: extern "C" fn(*mut c_void, *const c_char, *const c_char) -> bool,
+    pub interfaz_valor: extern "C" fn(*mut c_void, *const c_char) -> *const c_char,
+    pub reproducir_musica: extern "C" fn(*const c_char, f32, f32) -> bool,
+    pub detener_musica: extern "C" fn(f32),
+    pub volumen_musica: extern "C" fn(f32),
+    pub interfaz_nativa_de_objeto: extern "C" fn(*const c_char) -> *mut c_void,
+    pub interfaz_nativa_visible: extern "C" fn(*const c_void) -> bool,
+    pub interfaz_nativa_establecer_visible: extern "C" fn(*mut c_void, bool),
+    pub interfaz_nativa_establecer_texto: extern "C" fn(*mut c_void, *const c_char, *const c_char) -> bool,
+    pub interfaz_nativa_establecer_visible_widget: extern "C" fn(*mut c_void, *const c_char, bool) -> bool,
+    pub interfaz_nativa_boton_pulsado: extern "C" fn(*mut c_void, *const c_char) -> bool,
+    pub boton_mouse_sostiene: extern "C" fn(c_int) -> bool,
+    pub boton_mouse_presionado: extern "C" fn(c_int) -> bool,
+    pub boton_mouse_soltado: extern "C" fn(c_int) -> bool,
+    pub fijar_cursor_bloqueado: extern "C" fn(bool),
+    pub cursor_bloqueado: extern "C" fn() -> bool,
+    pub interfaz_nativa_establecer_tamano_widget: extern "C" fn(*mut c_void, *const c_char, f32, f32) -> bool,
+    pub interfaz_nativa_establecer_color_widget: extern "C" fn(*mut c_void, *const c_char, f32, f32, f32, f32) -> bool,
+    pub interfaz_nativa_establecer_posicion_widget: extern "C" fn(*mut c_void, *const c_char, f32, f32) -> bool,
+    pub fijar_camara_activa: extern "C" fn(*mut c_void) -> bool,
+    pub reproducir_sonido_en: extern "C" fn(*const c_char, f32, f32, f32, f32, bool) -> c_int,
+    pub agregar_collider_caja: extern "C" fn(*mut c_void, f32, f32, f32) -> bool,
+    pub interfaz_nativa_boton_sobre: extern "C" fn(*const c_void, *const c_char) -> bool,
+    pub interfaz_nativa_establecer_textura_widget: extern "C" fn(*mut c_void, *const c_char, *const c_char) -> bool,
+    pub red_iniciar_host: extern "C" fn(c_int, c_int) -> bool,
+    pub red_conectar: extern "C" fn(*const c_char, c_int) -> bool,
+    pub red_cerrar: extern "C" fn(),
+    pub red_estado: extern "C" fn() -> c_int,
+    pub red_mi_peer_id: extern "C" fn() -> c_int,
+    pub red_cantidad_peers: extern "C" fn() -> c_int,
+    pub red_enviar: extern "C" fn(c_int, *const c_void, c_int, bool) -> bool,
+    pub red_recibir: extern "C" fn(*mut c_int, *mut c_void, c_int) -> c_int,
+    pub objetos_por_etiqueta: extern "C" fn(*const c_char, *mut *mut c_void, c_int) -> c_int,
+    pub objetos_por_nombre: extern "C" fn(*const c_char, *mut *mut c_void, c_int) -> c_int,
+    pub distancia_entre_objetos: extern "C" fn(*const c_void, *const c_void) -> f32,
+    pub interfaz_nativa_listar_widgets: extern "C" fn(*const c_void) -> *const c_char,
+    // v16: Input Actions
+    pub accion_activa: extern "C" fn(*const c_char) -> bool,
+    pub accion_presionada: extern "C" fn(*const c_char) -> bool,
+    pub accion_soltada: extern "C" fn(*const c_char) -> bool,
+    pub accion_valor: extern "C" fn(*const c_char) -> f32,
+    pub accion_eje2d: extern "C" fn(*const c_char, *mut f32, *mut f32),
+    pub accion_definir: extern "C" fn(*const c_char, c_int) -> bool,
+    pub accion_agregar_binding: extern "C" fn(*const c_char, *const c_char, *const c_char, f32, c_int) -> bool,
+    pub accion_reemplazar_bindings: extern "C" fn(*const c_char, *const c_char, *const c_char) -> bool,
+    pub accion_ultima_tecla_presionada: extern "C" fn() -> *const c_char,
+    pub accion_listar_json: extern "C" fn() -> *const c_char,
+    pub accion_guardar_perfil: extern "C" fn(*const c_char) -> bool,
+    pub accion_restablecer: extern "C" fn() -> bool,
+    pub version: c_int,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Vec3 {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+}
+
+#[derive(Clone, Copy)]
+pub struct Entidad {
+    api: *const ApiScriptGameObject,
+    ptr: *mut c_void,
+}
+
+impl Entidad {
+    pub fn valida(&self) -> bool { !self.api.is_null() && !self.ptr.is_null() }
+
+    pub fn nombre(&self) -> String {
+        if !self.valida() { return String::new(); }
+        unsafe {
+            let p = ((*self.api).nombre)(self.ptr);
+            if p.is_null() { String::new() } else { CStr::from_ptr(p).to_string_lossy().into_owned() }
+        }
+    }
+
+    pub fn posicion(&self) -> Vec3 {
+        if !self.valida() { return Vec3::default(); }
+        unsafe {
+            Vec3 {
+                x: ((*self.api).posicion_x)(self.ptr),
+                y: ((*self.api).posicion_y)(self.ptr),
+                z: ((*self.api).posicion_z)(self.ptr),
+            }
+        }
+    }
+
+    pub fn fijar_posicion(&self, x: f32, y: f32, z: f32) {
+        if self.valida() {
+            unsafe { ((*self.api).fijar_posicion)(self.ptr, x, y, z); }
+        }
+    }
+
+    pub fn trasladar(&self, dx: f32, dy: f32, dz: f32) {
+        let p = self.posicion();
+        self.fijar_posicion(p.x + dx, p.y + dy, p.z + dz);
+    }
+
+    pub fn fijar_escala(&self, x: f32, y: f32, z: f32) {
+        if self.valida() {
+            unsafe { ((*self.api).fijar_escala)(self.ptr, x, y, z); }
+        }
+    }
+
+    pub fn fijar_velocidad_horizontal(&self, vx: f32, vz: f32) -> bool {
+        if !self.valida() { return false; }
+        unsafe { ((*self.api).fijar_velocidad_horizontal)(self.ptr, vx, vz) }
+    }
+
+    pub fn saltar(&self, velocidad: f32) -> bool {
+        if !self.valida() { return false; }
+        unsafe { ((*self.api).saltar)(self.ptr, velocidad) }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Input {
+    srv: *const ScriptServices,
+}
+
+impl Input {
+    pub fn sostiene(&self, tecla: &str) -> bool {
+        if self.srv.is_null() { return false; }
+        let Ok(c) = CString::new(tecla) else { return false; };
+        unsafe { ((*self.srv).tecla_sostiene)(c.as_ptr()) }
+    }
+
+    pub fn accion_activa(&self, nombre: &str) -> bool {
+        if self.srv.is_null() { return false; }
+        let Ok(c) = CString::new(nombre) else { return false; };
+        unsafe { ((*self.srv).accion_activa)(c.as_ptr()) }
+    }
+
+    pub fn accion_presionada(&self, nombre: &str) -> bool {
+        if self.srv.is_null() { return false; }
+        let Ok(c) = CString::new(nombre) else { return false; };
+        unsafe { ((*self.srv).accion_presionada)(c.as_ptr()) }
+    }
+
+    pub fn accion_valor(&self, nombre: &str) -> f32 {
+        if self.srv.is_null() { return 0.0; }
+        let Ok(c) = CString::new(nombre) else { return 0.0; };
+        unsafe { ((*self.srv).accion_valor)(c.as_ptr()) }
+    }
+
+    pub fn eje2d(&self, nombre: &str) -> (f32, f32) {
+        if self.srv.is_null() { return (0.0, 0.0); }
+        let Ok(c) = CString::new(nombre) else { return (0.0, 0.0); };
+        let mut x = 0.0f32;
+        let mut y = 0.0f32;
+        unsafe { ((*self.srv).accion_eje2d)(c.as_ptr(), &mut x, &mut y); }
+        (x, y)
+    }
+}
+
+pub struct Contexto {
+    pub api: *const ApiScriptGameObject,
+    pub srv: *const ScriptServices,
+    pub owner: *mut c_void,
+}
+
+impl Contexto {
+    pub fn propio(&self) -> Entidad { Entidad { api: self.api, ptr: self.owner } }
+    pub fn input(&self) -> Input { Input { srv: self.srv } }
+    pub fn imprimir(&self, texto: &str) {
+        if self.api.is_null() { return; }
+        if let Ok(c) = CString::new(texto) {
+            unsafe { ((*self.api).imprimir_consola)(c.as_ptr()); }
+        }
+    }
+}
+
+pub trait Comportamiento: Default {
+    fn iniciar(&mut self, _ctx: &Contexto) {}
+    fn actualizar(&mut self, _ctx: &Contexto, _dt: f32) {}
+    fn detener(&mut self, _ctx: &Contexto) {}
+    fn contacto(&mut self, _ctx: &Contexto, _propio: *mut c_void, _otro: *mut c_void, _tipo: i32) {}
+}
+
+pub trait CampoReflejado {
+    fn tipo_tag() -> &'static str;
+    fn a_json(&self) -> String;
+    fn desde_str(&mut self, s: &str);
+}
+
+impl CampoReflejado for i32 {
+    fn tipo_tag() -> &'static str { "int" }
+    fn a_json(&self) -> String { self.to_string() }
+    fn desde_str(&mut self, s: &str) { if let Ok(v) = s.trim().parse::<i32>() { *self = v; } }
+}
+impl CampoReflejado for f32 {
+    fn tipo_tag() -> &'static str { "float" }
+    fn a_json(&self) -> String { format!("{}", self) }
+    fn desde_str(&mut self, s: &str) { if let Ok(v) = s.trim().parse::<f32>() { *self = v; } }
+}
+impl CampoReflejado for f64 {
+    fn tipo_tag() -> &'static str { "double" }
+    fn a_json(&self) -> String { format!("{}", self) }
+    fn desde_str(&mut self, s: &str) { if let Ok(v) = s.trim().parse::<f64>() { *self = v; } }
+}
+impl CampoReflejado for bool {
+    fn tipo_tag() -> &'static str { "bool" }
+    fn a_json(&self) -> String { if *self { "true".into() } else { "false".into() } }
+    fn desde_str(&mut self, s: &str) { *self = s.trim() == "true" || s.trim() == "1"; }
+}
+impl CampoReflejado for String {
+    fn tipo_tag() -> &'static str { "string" }
+    fn a_json(&self) -> String {
+        let esc = self.replace('\\', "\\\\").replace('"', "\\\"");
+        format!("\"{}\"", esc)
+    }
+    fn desde_str(&mut self, s: &str) { *self = s.to_string(); }
+}
+
+pub struct ContenedorRust<T: Comportamiento> {
+    pub instancia: T,
+    pub api: *const ApiScriptGameObject,
+    pub srv: *const ScriptServices,
+    pub json_cache: CString,
+}
+
+#[macro_export]
+macro_rules! funshi_script {
+    ($tipo:ty $( { $($campo:ident : $ctipo:ty),* $(,)? } )?) => {
+        #[no_mangle]
+        pub extern "C" fn funshi_rs_version_abi() -> i32 {
+            $crate::VERSION_ABI_RUST
+        }
+
+        #[no_mangle]
+        pub extern "C" fn funshi_rs_crear(
+            api: *const $crate::ApiScriptGameObject,
+            srv: *const $crate::ScriptServices,
+        ) -> *mut ::std::os::raw::c_void {
+            let caja = Box::new($crate::ContenedorRust::<$tipo> {
+                instancia: <$tipo>::default(),
+                api,
+                srv,
+                json_cache: ::std::ffi::CString::new("[]").unwrap(),
+            });
+            Box::into_raw(caja) as *mut ::std::os::raw::c_void
+        }
+
+        #[no_mangle]
+        pub extern "C" fn funshi_rs_destruir(inst: *mut ::std::os::raw::c_void) {
+            if !inst.is_null() {
+                unsafe {
+                    drop(Box::from_raw(inst as *mut $crate::ContenedorRust<$tipo>));
+                }
+            }
+        }
+
+        #[no_mangle]
+        pub extern "C" fn funshi_rs_iniciar(
+            inst: *mut ::std::os::raw::c_void,
+            owner: *mut ::std::os::raw::c_void,
+        ) {
+            if inst.is_null() { return; }
+            unsafe {
+                let c = &mut *(inst as *mut $crate::ContenedorRust<$tipo>);
+                let ctx = $crate::Contexto { api: c.api, srv: c.srv, owner };
+                <$tipo as $crate::Comportamiento>::iniciar(&mut c.instancia, &ctx);
+            }
+        }
+
+        #[no_mangle]
+        pub extern "C" fn funshi_rs_actualizar(
+            inst: *mut ::std::os::raw::c_void,
+            owner: *mut ::std::os::raw::c_void,
+            dt: f32,
+        ) {
+            if inst.is_null() { return; }
+            unsafe {
+                let c = &mut *(inst as *mut $crate::ContenedorRust<$tipo>);
+                let ctx = $crate::Contexto { api: c.api, srv: c.srv, owner };
+                <$tipo as $crate::Comportamiento>::actualizar(&mut c.instancia, &ctx, dt);
+            }
+        }
+
+        #[no_mangle]
+        pub extern "C" fn funshi_rs_detener(
+            inst: *mut ::std::os::raw::c_void,
+            owner: *mut ::std::os::raw::c_void,
+        ) {
+            if inst.is_null() { return; }
+            unsafe {
+                let c = &mut *(inst as *mut $crate::ContenedorRust<$tipo>);
+                let ctx = $crate::Contexto { api: c.api, srv: c.srv, owner };
+                <$tipo as $crate::Comportamiento>::detener(&mut c.instancia, &ctx);
+            }
+        }
+
+        #[no_mangle]
+        pub extern "C" fn funshi_rs_contacto(
+            inst: *mut ::std::os::raw::c_void,
+            owner: *mut ::std::os::raw::c_void,
+            propio: *mut ::std::os::raw::c_void,
+            otro: *mut ::std::os::raw::c_void,
+            tipo: i32,
+        ) {
+            if inst.is_null() { return; }
+            unsafe {
+                let c = &mut *(inst as *mut $crate::ContenedorRust<$tipo>);
+                let ctx = $crate::Contexto { api: c.api, srv: c.srv, owner };
+                <$tipo as $crate::Comportamiento>::contacto(&mut c.instancia, &ctx, propio, otro, tipo);
+            }
+        }
+
+        #[no_mangle]
+        pub extern "C" fn funshi_rs_campos_json(
+            inst: *mut ::std::os::raw::c_void,
+        ) -> *const ::std::os::raw::c_char {
+            if inst.is_null() { return ::std::ptr::null(); }
+            unsafe {
+                let c = &mut *(inst as *mut $crate::ContenedorRust<$tipo>);
+                let mut items: Vec<String> = Vec::new();
+                $(
+                    $(
+                        items.push(format!(
+                            "{{\"name\":\"{}\",\"type\":\"{}\",\"value\":{}}}",
+                            stringify!($campo),
+                            <$ctipo as $crate::CampoReflejado>::tipo_tag(),
+                            $crate::CampoReflejado::a_json(&c.instancia.$campo),
+                        ));
+                    )*
+                )?
+                let json = format!("[{}]", items.join(","));
+                c.json_cache = ::std::ffi::CString::new(json).unwrap_or_else(|_| ::std::ffi::CString::new("[]").unwrap());
+                c.json_cache.as_ptr()
+            }
+        }
+
+        #[no_mangle]
+        pub extern "C" fn funshi_rs_inyectar_json(
+            inst: *mut ::std::os::raw::c_void,
+            pares_kv: *const ::std::os::raw::c_char,
+        ) {
+            if inst.is_null() || pares_kv.is_null() { return; }
+            unsafe {
+                let c = &mut *(inst as *mut $crate::ContenedorRust<$tipo>);
+                let Ok(texto) = ::std::ffi::CStr::from_ptr(pares_kv).to_str() else { return; };
+                for linea in texto.lines() {
+                    if let Some((k, v)) = linea.split_once('=') {
+                        let _ = (k, v, c);
+                        $(
+                            $(
+                                if k == stringify!($campo) {
+                                    $crate::CampoReflejado::desde_str(&mut c.instancia.$campo, v);
+                                }
+                            )*
+                        )?
+                    }
+                }
+            }
+        }
+    };
+}
+)RUST";
+
+}  // namespace SdkRustEmbebido
+
+#endif  // SDK_RUST_EMBEBIDO_H

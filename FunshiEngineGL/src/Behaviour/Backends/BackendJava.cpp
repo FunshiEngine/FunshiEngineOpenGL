@@ -185,6 +185,18 @@ const char* SRC_CARGADOR =
     "                    throws ClassNotFoundException {\n"
     "                if (nombre.equals(\"Nativo\") ||\n"
     "                    nombre.equals(\"Comportamiento\") ||\n"
+    "                    nombre.equals(\"ScriptFunshi\") ||\n"
+    "                    nombre.equals(\"Entidad\") ||\n"
+    "                    nombre.equals(\"Vector3\") ||\n"
+    "                    nombre.equals(\"Input\") ||\n"
+    "                    nombre.equals(\"InterfazKotlin\") ||\n"
+    "                    nombre.equals(\"ConstructorUI\") ||\n"
+    "                    nombre.equals(\"EstadoUI\") ||\n"
+    "                    nombre.equals(\"AnclaUI\") ||\n"
+    "                    nombre.equals(\"AlineacionUI\") ||\n"
+    "                    nombre.equals(\"ColorUI\") ||\n"
+    "                    nombre.equals(\"WidgetKotlin\") ||\n"
+    "                    nombre.startsWith(\"kotlin.\") ||\n"
     "                    nombre.startsWith(\"java.\") ||\n"
     "                    nombre.startsWith(\"javax.\") ||\n"
     "                    nombre.startsWith(\"jdk.\") ||\n"
@@ -233,6 +245,12 @@ std::string BackendJava::cacheDir() { return directorioCache(); }
 void BackendJava::apagarJvm() {
     Jvm& j = jvm();
     if (!j.jvm) return;
+    if (j.externa) {
+        j.jvm = nullptr;
+        j.env = nullptr;
+        j.externa = false;
+        return;
+    }
 
     // DestroyJavaVM libera todo el estado interno de la JVM (nmethods,
     // oopmaps, metaspace, tabla de referencias globales). Sin el, al salir

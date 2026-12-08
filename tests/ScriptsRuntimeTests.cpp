@@ -123,6 +123,11 @@ const ApiScriptGameObject* tablaApi() {
     return &tabla;
 }
 
+const ScriptServices* tablaServicios() {
+    static const ScriptServices servicios{};
+    return &servicios;
+}
+
 }  // namespace MotorScript
 
 bool casiIgual(float a, float b) {

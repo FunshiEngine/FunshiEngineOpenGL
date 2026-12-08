@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameExporterDetalle.h"
+#include "../Behaviour/Backends/ResolucionKotlin.h"
 
 namespace {
 
@@ -512,6 +513,16 @@ bool GameExporter::copiarAssetsYDependencias(const std::string& buildDir) {
 
     // 6. Dependencias de sistema (.so/.dll) que el binario necesita para arrancar
     copiarDependenciasRuntime(buildDir);
+    // Si el equipo tiene kotlin-stdlib.jar, empaquetarlo en lib/ para scripts Kotlin.
+    {
+        const auto hk = ResolucionKotlin::detectar(ProjectPaths::directorioEjecutable());
+        if (!hk.stdlibJar.empty() && fs::exists(hk.stdlibJar, ec)) {
+            const fs::path dst = fs::path(cfg_.directorioSalida) / "lib" / "kotlin-stdlib.jar";
+            fs::create_directories(dst.parent_path(), ec);
+            fs::copy_file(hk.stdlibJar, dst, fs::copy_options::overwrite_existing, ec);
+            if (!ec) log("kotlin-stdlib.jar empaquetado en lib/");
+        }
+    }
 #ifdef FUNSHI_CEF
     if (proyectoUsaInterfazHtml(cfg_.nombreProyecto)) {
         copiarRuntimeCef(cfg_.directorioSalida);

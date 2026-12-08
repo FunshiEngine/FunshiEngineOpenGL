@@ -37,6 +37,8 @@ enum class TipoArchivo {
     InterfazHtml,
     ScriptCpp,
     ScriptJava,
+    ScriptRust,
+    ScriptKotlin,
     Proyecto,
 };
 

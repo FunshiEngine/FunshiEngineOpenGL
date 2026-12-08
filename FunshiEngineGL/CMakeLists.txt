@@ -223,14 +223,15 @@ if(BUILD_ENGINE)
     # lo compila aparte solo para los tests de CI.
     if(FUNSHI_JAVA)
         if(NOT Java_JAVAC_EXECUTABLE)
-            # Sin JDK: quitamos BackendJava.cpp para que no falle la
+            # Sin JDK: quitamos BackendJava.cpp y BackendKotlin.cpp para que no falle la
             # compilacion (no hay jni.h).
             list(REMOVE_ITEM SOURCES ${SRC_DIR}/Behaviour/Backends/BackendJava.cpp)
+            list(REMOVE_ITEM SOURCES ${SRC_DIR}/Behaviour/Backends/BackendKotlin.cpp)
         endif()
     else()
-        # FUNSHI_JAVA=OFF: BackendJava.cpp no es necesario en la libreria
-        # del motor.
+        # FUNSHI_JAVA=OFF: BackendJava.cpp y BackendKotlin.cpp no son necesarios
         list(REMOVE_ITEM SOURCES ${SRC_DIR}/Behaviour/Backends/BackendJava.cpp)
+        list(REMOVE_ITEM SOURCES ${SRC_DIR}/Behaviour/Backends/BackendKotlin.cpp)
     endif()
 
     add_library(funshi_engine STATIC ${SOURCES} ${HEADERS})
@@ -446,7 +447,8 @@ if(BUILD_ENGINE)
     if(FUNSHI_JAVA AND JNI_FOUND)
         find_package(Java QUIET COMPONENTS Development)
         target_sources(funshi_engine PRIVATE
-            ${SRC_DIR}/Behaviour/Backends/BackendJava.cpp)
+            ${SRC_DIR}/Behaviour/Backends/BackendJava.cpp
+            ${SRC_DIR}/Behaviour/Backends/BackendKotlin.cpp)
         target_include_directories(funshi_engine PRIVATE ${JNI_INCLUDE_DIRS})
         target_compile_definitions(funshi_engine PUBLIC FUNSHI_JAVA)
         if(Java_JAVAC_EXECUTABLE)
@@ -1980,6 +1982,7 @@ add_executable(scripts-runtime-tests
     ${SRC_DIR}/Behaviour/Reflection/BehaviourReflection.cpp
     ${SRC_DIR}/Behaviour/Reflection/BehaviourReflectionValores.cpp
     ${SRC_DIR}/Behaviour/Backends/BackendCpp.cpp
+    ${SRC_DIR}/Behaviour/Backends/BackendRust.cpp
     ${SRC_DIR}/Behaviour/ScriptRuntime.cpp
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
@@ -1993,7 +1996,7 @@ set_target_properties(scripts-runtime-tests PROPERTIES
 )
 # The SRC_DIR/CXX_COMPILER macros normally come from the engine target; expose
 # them here too para que el BackendCpp pueda compilar el script de prueba.
-target_include_directories(scripts-runtime-tests PRIVATE ${SRC_DIR})
+target_include_directories(scripts-runtime-tests PRIVATE ${SRC_DIR} ${CMAKE_SOURCE_DIR}/External)
 target_link_libraries(scripts-runtime-tests PRIVATE funshi_diagnostics_core)
 target_compile_definitions(scripts-runtime-tests
     PRIVATE FUNSHI_SRC_DIR="${SRC_DIR}"
@@ -2083,6 +2086,7 @@ if(FUNSHI_JAVA)
         ${SRC_DIR}/Behaviour/Reflection/BehaviourReflection.cpp
         ${SRC_DIR}/Behaviour/Reflection/BehaviourReflectionValores.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendCpp.cpp
+        ${SRC_DIR}/Behaviour/Backends/BackendRust.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJava.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaCompilacion.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaCiclo.cpp
@@ -2090,6 +2094,7 @@ if(FUNSHI_JAVA)
         ${SRC_DIR}/Behaviour/Backends/BackendJavaJdk.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosObjeto.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosServicios.cpp
+        ${SRC_DIR}/Behaviour/Backends/BackendKotlin.cpp
         ${SRC_DIR}/Behaviour/ScriptRuntime.cpp
         ${SRC_DIR}/Configuracion/ProjectPaths.cpp
         ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
@@ -2102,7 +2107,7 @@ if(FUNSHI_JAVA)
         CXX_EXTENSIONS OFF
     )
     target_include_directories(scripts-java-tests
-        PRIVATE ${SRC_DIR} ${JNI_INCLUDE_DIRS})
+        PRIVATE ${SRC_DIR} ${JNI_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/External)
     target_link_libraries(scripts-java-tests PRIVATE funshi_diagnostics_core)
     target_compile_definitions(scripts-java-tests PRIVATE FUNSHI_JAVA)
 # GCC/Clang rechazan lambdas que capturan como punteros a funcion
@@ -2127,7 +2132,43 @@ if(FUNSHI_JAVA)
     endif()
     add_test(NAME scripts-java-tests COMMAND scripts-java-tests)
     set_tests_properties(scripts-java-tests PROPERTIES SKIP_RETURN_CODE 77)
+
+    # Pruebas end-to-end del backend Kotlin (.kt sobre JVM compartida).
+    add_executable(scripts-kotlin-tests
+        ${FUNSHI_TESTS_CI_DIR}/ScriptsKotlinTests.cpp
+    )
+    target_include_directories(scripts-kotlin-tests PRIVATE
+        ${SRC_DIR} ${CMAKE_SOURCE_DIR}/External)
+    target_link_libraries(scripts-kotlin-tests PRIVATE funshi_engine)
+    set_target_properties(scripts-kotlin-tests PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED ON
+        CXX_EXTENSIONS OFF
+    )
+    if(WIN32)
+        target_link_libraries(scripts-kotlin-tests PRIVATE dbghelp)
+        target_compile_definitions(scripts-kotlin-tests PRIVATE _HAS_STD_BYTE=0)
+    endif()
+    add_test(NAME scripts-kotlin-tests COMMAND scripts-kotlin-tests)
 endif()
+
+# Pruebas del backend Rust (.rs -> cdylib sobre ABI C).
+add_executable(scripts-rust-tests
+    ${FUNSHI_TESTS_CI_DIR}/ScriptsRustTests.cpp
+)
+target_include_directories(scripts-rust-tests PRIVATE
+    ${SRC_DIR} ${CMAKE_SOURCE_DIR}/External)
+target_link_libraries(scripts-rust-tests PRIVATE funshi_engine)
+set_target_properties(scripts-rust-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+if(WIN32)
+    target_link_libraries(scripts-rust-tests PRIVATE dbghelp)
+    target_compile_definitions(scripts-rust-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
+add_test(NAME scripts-rust-tests COMMAND scripts-rust-tests)
 
 if(WIN32)
     # dbghelp: CapturaBackTrace/SymFromAddr/SymInitialize (RuntimeException).
