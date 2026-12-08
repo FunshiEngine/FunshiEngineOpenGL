@@ -112,7 +112,13 @@ const ApiScriptGameObject* tablaApi() {
         /* --- v10 (runtime v18) --- */
         /* .materialRegionFijarDifuso = */ [](void*, const char*, float, float, float) { return false; },
         /* .materialRegionFijarEmision = */ [](void*, const char*, float, float, float) { return false; },
-        /* .version = */ 10,
+        /* --- v11 (runtime v20) --- */
+        /* .terrenoObtenerAltura = */ [](const void*, float, float) { return 0.0f; },
+        /* .terrenoObtenerNormal = */ [](const void*, float, float, float*, float*, float*) { return false; },
+        /* .terrenoEsHueco = */ [](const void*, float, float) { return false; },
+        /* .terrenoObtenerCapaDominante = */ [](const void*, float, float) { return -1; },
+        /* .spriteFijarTextura = */ [](void*, const char*) { return false; },
+        /* .version = */ 11,
     };
     return &tabla;
 }

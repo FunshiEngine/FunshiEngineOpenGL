@@ -194,7 +194,18 @@ const ApiScriptGameObject* tablaApi() {
         // --- v10 (runtime v18) ---
         [](void*, const char*, float, float, float) { return true; },
         [](void*, const char*, float, float, float) { return true; },
-        10,
+        // --- v11 (runtime v20) ---
+        [](const void*, float, float) { return 12.5f; },
+        [](const void*, float, float, float* nx, float* ny, float* nz) {
+            if (nx) *nx = 0.0f;
+            if (ny) *ny = 1.0f;
+            if (nz) *nz = 0.0f;
+            return true;
+        },
+        [](const void*, float, float) { return false; },
+        [](const void*, float, float) { return 2; },
+        [](void*, const char* ruta) { return ruta && ruta[0] != '\0'; },
+        11,
     };
     return &tabla;
 }
@@ -323,7 +334,12 @@ const ScriptServices* tablaServicios() {
         []() { return 0; },                      // redCantidadPeers
         [](int, const void*, int, bool) { return false; },  // redEnviar
         [](int*, void*, int) { return 0; },      // redRecibir
-        14,  // version
+        // --- v15 (runtime v20): consultas multiples, distancia y listado HUD ---
+        [](const char*, void**, int) { return 0; },          // objetosPorEtiqueta
+        [](const char*, void**, int) { return 0; },          // objetosPorNombre
+        [](const void*, const void*) { return 5.0f; },       // distanciaEntreObjetos
+        [](const void*) { return "lbl_titulo\nbtn_jugar"; }, // interfazNativaListarWidgets
+        15,  // version
     };
     return &servicios;
 }

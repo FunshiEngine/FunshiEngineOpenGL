@@ -43,8 +43,31 @@ int acotar(int valor, int minimo, int maximo) {
 
 Animador2D::Animador2D() = default;
 
+void Animador2D::aplicarFrameActual(GameObject& owner) {
+    if (columnas_ <= 0 || filas_ <= 0) return;
+    SpriteRenderer* sprite = owner.getComponent<SpriteRenderer>();
+    if (!sprite) return;
+
+    const int fin = finEfectivo();
+    const int inicio = acotar(primerFrame_, 0, fin);
+    if (frameActual_ < inicio || frameActual_ > fin) {
+        frameActual_ = inicio;
+        acumulador_ = 0.0f;
+    }
+
+    const float invColumnas = 1.0f / static_cast<float>(columnas_);
+    const float invFilas = 1.0f / static_cast<float>(filas_);
+    const int columna = frameActual_ % columnas_;
+    const int fila = frameActual_ / columnas_;
+    sprite->setUvRect(columna * invColumnas, fila * invFilas,
+                      (columna + 1) * invColumnas, (fila + 1) * invFilas);
+}
+
+void Animador2D::onLoaded(GameObject& owner) {
+    aplicarFrameActual(owner);
+}
+
 void Animador2D::onUpdate(GameObject& owner, float deltaTime) {
-    if (!reproduciendo_ || fps_ <= 0.0f) return;
     if (columnas_ <= 0 || filas_ <= 0) return;
 
     SpriteRenderer* sprite = owner.getComponent<SpriteRenderer>();
@@ -57,31 +80,31 @@ void Animador2D::onUpdate(GameObject& owner, float deltaTime) {
         acumulador_ = 0.0f;
     }
 
-    // Avance por deltaTime con tope de iteraciones: un dt grande (carga, hitch)
-    // no debe recorrer miles de fotogramas de golpe.
-    const float periodo = 1.0f / fps_;
-    acumulador_ += deltaTime;
-    int pasos = 0;
-    while (acumulador_ >= periodo && pasos < 200) {
-        acumulador_ -= periodo;
-        ++pasos;
-        if (frameActual_ >= fin) {
-            if (!bucle_) {
-                acumulador_ = 0.0f;
-                break;
+    // Solo avanza el tiempo si esta reproduciendo; si esta pausado igualmente
+    // sincroniza el uvRect del fotograma vigente para que no se dibuje la hoja
+    // completa en el primer frame.
+    if (reproduciendo_ && fps_ > 0.0f && deltaTime > 0.0f) {
+        // Avance por deltaTime con tope de iteraciones: un dt grande (carga, hitch)
+        // no debe recorrer miles de fotogramas de golpe.
+        const float periodo = 1.0f / fps_;
+        acumulador_ += deltaTime;
+        int pasos = 0;
+        while (acumulador_ >= periodo && pasos < 200) {
+            acumulador_ -= periodo;
+            ++pasos;
+            if (frameActual_ >= fin) {
+                if (!bucle_) {
+                    acumulador_ = 0.0f;
+                    break;
+                }
+                frameActual_ = inicio;
+            } else {
+                ++frameActual_;
             }
-            frameActual_ = inicio;
-        } else {
-            ++frameActual_;
         }
     }
 
-    const float invColumnas = 1.0f / static_cast<float>(columnas_);
-    const float invFilas = 1.0f / static_cast<float>(filas_);
-    const int columna = frameActual_ % columnas_;
-    const int fila = frameActual_ / columnas_;
-    sprite->setUvRect(columna * invColumnas, fila * invFilas,
-                      (columna + 1) * invColumnas, (fila + 1) * invFilas);
+    aplicarFrameActual(owner);
 }
 
 int Animador2D::finEfectivo() const {

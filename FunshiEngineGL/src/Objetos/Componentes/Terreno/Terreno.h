@@ -56,6 +56,9 @@ struct CapaTerreno {
     float color[3] = {1.0f, 1.0f, 1.0f};
     std::string rutaTextura;      // absoluta en memoria, relativa en la escena
     float tamanoTextura = 8.0f;   // unidades del mundo que cubre una repeticion
+    std::string rutaNormal;       // normal map tangente opcional (absoluta en memoria)
+    float fuerzaNormal = 1.0f;    // intensidad del relieve normal [0..2]
+    bool antiTiling = false;      // muestreo estocastico (Heitz & Neyret)
 };
 
 // Capas y pintura juntas, para deshacer agregar o quitar una capa (quitarla
@@ -177,6 +180,9 @@ public:
     void setCapaColor(int indice, float r, float g, float b);
     void setCapaTextura(int indice, const std::string& ruta);
     void setCapaTamanoTextura(int indice, float tamano);
+    void setCapaNormal(int indice, const std::string& ruta);
+    void setCapaFuerzaNormal(int indice, float fuerza);
+    void setCapaAntiTiling(int indice, bool activar);
     // Captura y restaura las capas (con la pintura si conPintura) para
     // deshacer. Restaurar con la pintura la reemplaza entera.
     EstadoCapasTerreno estadoCapas(bool conPintura) const;
@@ -186,6 +192,9 @@ public:
     // Distancia hasta la que se ve el detalle completo (CDLOD). 0 = automatica.
     float getDistanciaDetalle() const { return distanciaDetalle_; }
     void setDistanciaDetalle(float distancia);
+    // Contraste de mezcla por altura entre capas (0 = mezcla lineal, >0 = height-based splatting).
+    float getContrasteMezcla() const { return contrasteMezcla_; }
+    void setContrasteMezcla(float contraste);
 
     std::uint64_t revisionAlturas() const { return revisionAlturas_; }
     std::uint64_t revisionPintura() const { return revisionPintura_; }
@@ -205,6 +214,7 @@ private:
     bool sinGuardar_ = false;
     std::vector<CapaTerreno> capas_;
     float distanciaDetalle_ = 0.0f;
+    float contrasteMezcla_ = 0.0f;
     std::uint64_t revisionAlturas_ = 1;
     std::uint64_t revisionPintura_ = 1;
     std::uint64_t revisionHuecos_ = 1;

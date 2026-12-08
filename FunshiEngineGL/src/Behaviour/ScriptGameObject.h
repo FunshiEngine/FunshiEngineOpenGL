@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 19;
+constexpr int versionRuntimeScript = 20;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -139,6 +139,19 @@ struct ApiScriptGameObject {
                                       float r, float g, float b);
     bool (*materialRegionFijarEmision)(void* objeto, const char* region,
                                        float r, float g, float b);
+
+    // --- v11 (runtime v20): consultas en espacio mundo sobre Terreno ---
+    // Altura de la superficie del terreno en (x, z) mundial; 0 si no tiene Terreno.
+    float (*terrenoObtenerAltura)(const void* objeto, float x, float z);
+    // Normal unitaria mundial en (x, z); false si el objeto no tiene Terreno/datos.
+    bool (*terrenoObtenerNormal)(const void* objeto, float x, float z,
+                                 float* outNx, float* outNy, float* outNz);
+    // true si (x, z) mundial cae sobre una celda marcada como hueco.
+    bool (*terrenoEsHueco)(const void* objeto, float x, float z);
+    // Indice de la capa dominante en (x, z) mundial (0..N-1), o -1 si no hay datos.
+    int (*terrenoObtenerCapaDominante)(const void* objeto, float x, float z);
+    // Cambia la textura del SpriteRenderer en runtime (ruta relativa a src/ o absoluta).
+    bool (*spriteFijarTextura)(void* objeto, const char* ruta);
 
     // Version de la tabla (siempre al final).
     int version;
@@ -369,6 +382,17 @@ struct ScriptServices {
     bool (*redEnviar)(int peerDestino, const void* datos, int tam, bool confiable);
     // Devuelve bytes leidos (0 si no hay mensajes pendientes, -1 si error).
     int (*redRecibir)(int* outPeerId, void* buffer, int maxTam);
+
+    // --- v15 (runtime v20): consultas multiples, distancia y listado de HUD ---
+    // Llena `salida` (hasta maxCantidad) con todos los objetos con esa etiqueta
+    // o nombre; devuelve el total encontrado (aunque supere maxCantidad).
+    int (*objetosPorEtiqueta)(const char* etiqueta, void** salida, int maxCantidad);
+    int (*objetosPorNombre)(const char* nombre, void** salida, int maxCantidad);
+    // Distancia euclidea 3D entre las posiciones globales de dos objetos.
+    float (*distanciaEntreObjetos)(const void* a, const void* b);
+    // Lista de IDs de widgets de un UIComponent separados por '\n' (valida hasta
+    // la siguiente llamada).
+    const char* (*interfazNativaListarWidgets)(const void* interfaz);
 
     // Version de la tabla (siempre al final).
     int version;

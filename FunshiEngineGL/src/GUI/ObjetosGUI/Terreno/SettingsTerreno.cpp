@@ -277,6 +277,11 @@ void SettingsTerreno::dibujarMedidas(Terreno& terreno) {
     if (ImGui::DragFloat(Localizacion::etiqueta(Texto::TerrenoDistanciaDetalle).c_str(),
                          &distancia, 1.0f, 0.0f, 100000.0f, "%.0f"))
         terreno.setDistanciaDetalle(distancia);
+
+    float contraste = terreno.getContrasteMezcla();
+    if (ImGui::DragFloat("Contraste mezcla##contraste_mezcla", &contraste, 0.1f, 0.0f, 8.0f,
+                         "%.2f"))
+        terreno.setContrasteMezcla(contraste);
 }
 
 void SettingsTerreno::dibujarCapas(Terreno& terreno) {
@@ -315,6 +320,21 @@ void SettingsTerreno::dibujarCapas(Terreno& terreno) {
             if (ImGui::DragFloat(Localizacion::etiqueta(Texto::TerrenoCapaTamano).c_str(), &tamano,
                                  0.1f, 0.01f, 10000.0f, "%.2f"))
                 terreno.setCapaTamanoTextura(i, tamano);
+            std::string normal = capa.rutaNormal;
+            if (campoRuta("Mapa normal##normal_capa", normal, esImagen))
+                terreno.setCapaNormal(i, normal);
+            if (!capa.rutaNormal.empty()) {
+                ImGui::SameLine();
+                if (ImGui::Button("Quitar##quitar_normal_capa"))
+                    terreno.setCapaNormal(i, "");
+                float fuerzaN = capa.fuerzaNormal;
+                if (ImGui::DragFloat("Fuerza normal##fuerza_normal", &fuerzaN, 0.05f, 0.0f, 2.0f,
+                                     "%.2f"))
+                    terreno.setCapaFuerzaNormal(i, fuerzaN);
+            }
+            bool antiTiling = capa.antiTiling;
+            if (ImGui::Checkbox("Anti-repeticion##anti_tiling", &antiTiling))
+                terreno.setCapaAntiTiling(i, antiTiling);
             ImGui::BeginDisabled(terreno.cantidadCapas() <= 1);
             if (ImGui::Button(Localizacion::etiqueta(Texto::TerrenoQuitarCapa).c_str())) quitar = i;
             ImGui::EndDisabled();

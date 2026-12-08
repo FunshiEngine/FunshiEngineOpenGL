@@ -24,6 +24,7 @@
 #include <string>
 
 #include "Apariencia.h"
+#include "CamaraEdicion.h"
 #include "DimensionProyecto.h"
 
 // Configuracion global del editor (interfaz + menu), persistida en JSON junto
@@ -64,6 +65,8 @@ public:
         // (GameScene usa la primera camara). Se persiste por id porque los
         // archivos de escena ya usan ese id estable.
         int camaraActivaId = -1;
+        // Camara libre del viewport del editor (persistida por proyecto).
+        CamaraEdicion camaraEdicion;
         // Dimension del proyecto (2D/3D), fijada al crearlo. Los proyectos
         // previos a este campo se leen como 3D.
         DimensionProyecto dimension = DimensionProyecto::TresD;
