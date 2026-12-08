@@ -120,7 +120,12 @@ const ScriptServices* tablaServicios() {
         /* .redCantidadPeers  = */ serviciosRedCantidadPeers,
         /* .redEnviar         = */ serviciosRedEnviar,
         /* .redRecibir        = */ serviciosRedRecibir,
-        /* .version           = */ 14,
+        /* --- v15 (runtime v20) --- */
+        /* .objetosPorEtiqueta = */ serviciosObjetosPorEtiqueta,
+        /* .objetosPorNombre   = */ serviciosObjetosPorNombre,
+        /* .distanciaEntreObjetos = */ serviciosDistanciaEntreObjetos,
+        /* .interfazNativaListarWidgets = */ serviciosInterfazNativaListarWidgets,
+        /* .version           = */ 15,
     };
     return &tabla;
 }

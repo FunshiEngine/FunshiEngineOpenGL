@@ -162,4 +162,17 @@ bool serviciosInterfazNativaEstablecerTexturaWidget(void* interfaz,
     return c->lienzo().establecerTextura(idWidget, abs);
 }
 
+const char* serviciosInterfazNativaListarWidgets(const void* interfaz) {
+    static thread_local std::string lista;
+    lista.clear();
+    const UIComponent* c = static_cast<const UIComponent*>(interfaz);
+    if (!c) return "";
+    const auto& widgets = c->lienzo().widgets();
+    for (std::size_t i = 0; i < widgets.size(); ++i) {
+        if (i > 0) lista.push_back('\n');
+        lista.append(widgets[i].id);
+    }
+    return lista.c_str();
+}
+
 }  // namespace MotorScript

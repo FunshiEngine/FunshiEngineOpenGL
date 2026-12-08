@@ -407,6 +407,17 @@ jboolean nativoEsqueletoReproducirClip(JNIEnv* env, jclass, jlong o, jstring nom
 jboolean nativoEsqueletoFijarVelocidad(JNIEnv*, jclass, jlong o, jfloat velocidad);
 jboolean nativoEsqueletoPausar(JNIEnv*, jclass, jlong o);
 jboolean nativoEsqueletoReanudar(JNIEnv*, jclass, jlong o);
+jfloat nativoTerrenoObtenerAltura(JNIEnv*, jclass, jlong o, jfloat x, jfloat z);
+jfloat nativoTerrenoNormalX(JNIEnv*, jclass, jlong o, jfloat x, jfloat z);
+jfloat nativoTerrenoNormalY(JNIEnv*, jclass, jlong o, jfloat x, jfloat z);
+jfloat nativoTerrenoNormalZ(JNIEnv*, jclass, jlong o, jfloat x, jfloat z);
+jboolean nativoTerrenoEsHueco(JNIEnv*, jclass, jlong o, jfloat x, jfloat z);
+jint nativoTerrenoObtenerCapaDominante(JNIEnv*, jclass, jlong o, jfloat x, jfloat z);
+jboolean nativoSpriteFijarTextura(JNIEnv* env, jclass, jlong o, jstring ruta);
+jlongArray nativoObjetosPorEtiqueta(JNIEnv* env, jclass, jstring etiqueta);
+jlongArray nativoObjetosPorNombre(JNIEnv* env, jclass, jstring nombre);
+jfloat nativoDistanciaEntreObjetos(JNIEnv*, jclass, jlong a, jlong b);
+jstring nativoInterfazNativaListarWidgets(JNIEnv* env, jclass, jlong interfaz);
 jboolean nativoBotonMouseSostiene(JNIEnv*, jclass, jint boton);
 jboolean nativoBotonMousePresionado(JNIEnv*, jclass, jint boton);
 jboolean nativoBotonMouseSoltado(JNIEnv*, jclass, jint boton);

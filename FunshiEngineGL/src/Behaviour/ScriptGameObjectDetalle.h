@@ -57,8 +57,11 @@
 #include "../Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../Objetos/Componentes/Render/Material.h"
 #include "../Objetos/Componentes/Render/Materiales.h"
+#include "../Objetos/Componentes/Terreno/Terreno.h"
 #include "../Particulas/SistemaParticulas.h"
 #include "../WebUI/EstadoInterfaces.h"
+#include <glm/glm.hpp>
+#include <glm/gtc/type_ptr.hpp>
 
 namespace MotorScript {
 
@@ -164,6 +167,10 @@ int serviciosRedMiPeerId();
 int serviciosRedCantidadPeers();
 bool serviciosRedEnviar(int peerDestino, const void* datos, int tam, bool confiable);
 int serviciosRedRecibir(int* outPeerId, void* buffer, int maxTam);
+int serviciosObjetosPorEtiqueta(const char* etiqueta, void** salida, int maxCantidad);
+int serviciosObjetosPorNombre(const char* nombre, void** salida, int maxCantidad);
+float serviciosDistanciaEntreObjetos(const void* a, const void* b);
+const char* serviciosInterfazNativaListarWidgets(const void* interfaz);
 
 }  // namespace MotorScript
 
