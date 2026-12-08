@@ -59,6 +59,14 @@ enum class AnclaUI : std::uint8_t {
 // aceptar un enum corrupto.
 constexpr int kTotalAnclasUI = 9;
 
+// Alineacion horizontal del texto dentro de un widget (Etiqueta / Boton).
+enum class AlineacionTextoUI : std::uint8_t {
+    Izquierda = 0,
+    Centro = 1,
+    Derecha = 2
+};
+constexpr int kTotalAlineacionesTextoUI = 3;
+
 // Vector de dos componentes en pixeles. Estructura propia (no glm) para que el
 // modulo no dependa de las cabeceras de matematicas y se pueda compilar en el
 // build sin motor.

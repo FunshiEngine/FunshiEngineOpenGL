@@ -254,6 +254,8 @@ bool animador2DFijarRangoObjeto(void* objeto, int primerFrame, int ultimoFrame,
     anim->setUltimoFrame(ultimoFrame);
     anim->setFps(fps);
     anim->setBucle(bucle);
+    if (GameObject* owner = static_cast<GameObject*>(objeto))
+        anim->aplicarFrameActual(*owner);
     return true;
 }
 
@@ -261,6 +263,8 @@ bool animador2DReproducirObjeto(void* objeto, bool reproduciendo) {
     Animador2D* anim = animador2DDe(objeto);
     if (!anim) return false;
     anim->setReproduciendo(reproduciendo);
+    if (GameObject* owner = static_cast<GameObject*>(objeto))
+        anim->aplicarFrameActual(*owner);
     return true;
 }
 
@@ -268,6 +272,8 @@ bool animador2DReiniciarObjeto(void* objeto) {
     Animador2D* anim = animador2DDe(objeto);
     if (!anim) return false;
     anim->reiniciar();
+    if (GameObject* owner = static_cast<GameObject*>(objeto))
+        anim->aplicarFrameActual(*owner);
     return true;
 }
 
@@ -286,6 +292,14 @@ bool spriteFijarFlipXObjeto(void* objeto, bool flip) {
     SpriteRenderer* sprite = owner ? owner->getComponent<SpriteRenderer>() : nullptr;
     if (!sprite) return false;
     sprite->setFlipX(flip);
+    return true;
+}
+
+bool spriteFijarTexturaObjeto(void* objeto, const char* ruta) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    SpriteRenderer* sprite = owner ? owner->getComponent<SpriteRenderer>() : nullptr;
+    if (!sprite || !ruta) return false;
+    sprite->setRutaTextura(ruta[0] ? EditorConfig::absolutizarRuta(ruta) : std::string());
     return true;
 }
 
@@ -431,6 +445,73 @@ bool materialRegionFijarEmisionObjeto(void* objeto, const char* region,
     return true;
 }
 
+bool terrenoYMundoALocal(const void* objeto, float wx, float wz,
+                         const Terreno*& terrenoOut, glm::mat4& modeloOut,
+                         glm::vec3& localOut) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o || !std::isfinite(wx) || !std::isfinite(wz)) return false;
+    GameObject* mut = const_cast<GameObject*>(o);
+    const Terreno* terreno = mut->getComponent<Terreno>();
+    if (!terreno || !terreno->tieneDatos()) return false;
+    float mat[16];
+    if (Transform* tr = mut->getGlobalTransform()) {
+        buildMatrixFromTransform(tr, mat);
+        modeloOut = glm::make_mat4(mat);
+    } else {
+        modeloOut = glm::mat4(1.0f);
+    }
+    const float det = glm::determinant(modeloOut);
+    if (!std::isfinite(det) || std::fabs(det) < 1e-8f) return false;
+    const glm::mat4 inv = glm::inverse(modeloOut);
+    localOut = glm::vec3(inv * glm::vec4(wx, 0.0f, wz, 1.0f));
+    terrenoOut = terreno;
+    return true;
+}
+
+float terrenoObtenerAlturaObjeto(const void* objeto, float x, float z) {
+    const Terreno* terreno = nullptr;
+    glm::mat4 modelo(1.0f);
+    glm::vec3 local(0.0f);
+    if (!terrenoYMundoALocal(objeto, x, z, terreno, modelo, local)) return 0.0f;
+    const float hLocal = terreno->alturaEn(local.x, local.z);
+    const glm::vec3 mundo = glm::vec3(modelo * glm::vec4(local.x, hLocal, local.z, 1.0f));
+    return mundo.y;
+}
+
+bool terrenoObtenerNormalObjeto(const void* objeto, float x, float z,
+                                float* outNx, float* outNy, float* outNz) {
+    const Terreno* terreno = nullptr;
+    glm::mat4 modelo(1.0f);
+    glm::vec3 local(0.0f);
+    if (!terrenoYMundoALocal(objeto, x, z, terreno, modelo, local)) return false;
+    const auto nL = terreno->normalEn(local.x, local.z);
+    const glm::mat3 matNormal = glm::transpose(glm::inverse(glm::mat3(modelo)));
+    glm::vec3 nW = matNormal * glm::vec3(nL[0], nL[1], nL[2]);
+    const float len = glm::length(nW);
+    if (len > 1e-6f) nW /= len;
+    else nW = glm::vec3(0.0f, 1.0f, 0.0f);
+    if (outNx) *outNx = nW.x;
+    if (outNy) *outNy = nW.y;
+    if (outNz) *outNz = nW.z;
+    return true;
+}
+
+bool terrenoEsHuecoObjeto(const void* objeto, float x, float z) {
+    const Terreno* terreno = nullptr;
+    glm::mat4 modelo(1.0f);
+    glm::vec3 local(0.0f);
+    if (!terrenoYMundoALocal(objeto, x, z, terreno, modelo, local)) return false;
+    return terreno->esHuecoEn(local.x, local.z);
+}
+
+int terrenoObtenerCapaDominanteObjeto(const void* objeto, float x, float z) {
+    const Terreno* terreno = nullptr;
+    glm::mat4 modelo(1.0f);
+    glm::vec3 local(0.0f);
+    if (!terrenoYMundoALocal(objeto, x, z, terreno, modelo, local)) return -1;
+    return terreno->capaDominanteEn(local.x, local.z);
+}
+
 }  // namespace
 
 const ApiScriptGameObject* tablaApi() {
@@ -507,7 +588,13 @@ const ApiScriptGameObject* tablaApi() {
         /* --- v10 (runtime v18) --- */
         /* .materialRegionFijarDifuso = */ materialRegionFijarDifusoObjeto,
         /* .materialRegionFijarEmision = */ materialRegionFijarEmisionObjeto,
-        /* .version        = */ 10,
+        /* --- v11 (runtime v20) --- */
+        /* .terrenoObtenerAltura = */ terrenoObtenerAlturaObjeto,
+        /* .terrenoObtenerNormal = */ terrenoObtenerNormalObjeto,
+        /* .terrenoEsHueco = */ terrenoEsHuecoObjeto,
+        /* .terrenoObtenerCapaDominante = */ terrenoObtenerCapaDominanteObjeto,
+        /* .spriteFijarTextura = */ spriteFijarTexturaObjeto,
+        /* .version        = */ 11,
     };
     return &tabla;
 }

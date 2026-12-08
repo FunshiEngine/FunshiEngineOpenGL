@@ -36,7 +36,7 @@ constexpr std::size_t MARCA_UI = 0x55494A31u; // "UIJ1"
 // Version del formato. Se incrementa si se anade un campo; las versiones
 // anteriores se siguen leyendo (los campos nuevos se quedan en su valor por
 // defecto).
-constexpr std::uint8_t VERSION_UI = 1;
+constexpr std::uint8_t VERSION_UI = 2;
 
 // Cotas de sanidad: acotan las lecturas para que un stream corrupto o
 // desalineado no construya estructuras disparatadas ni desplace la lectura del
@@ -123,9 +123,16 @@ void escribirWidget(std::ostream* out, const WidgetUI& widget) {
 
     const std::uint8_t visible = widget.visible ? 1 : 0;
     out->write(reinterpret_cast<const char*>(&visible), sizeof(visible));
+
+    const std::uint8_t alineacion = static_cast<std::uint8_t>(widget.alineacionTexto);
+    out->write(reinterpret_cast<const char*>(&alineacion), sizeof(alineacion));
+
+    const std::uint8_t wrap = widget.ajustarLinea ? 1 : 0;
+    out->write(reinterpret_cast<const char*>(&wrap), sizeof(wrap));
 }
 
-bool leerWidget(std::ifstream* file, WidgetUI* widget, std::size_t* consumidos) {
+bool leerWidget(std::ifstream* file, WidgetUI* widget, std::uint8_t version,
+                std::size_t* consumidos) {
     if (!leerStringAcotado(file, &widget->id, COTA_ID, consumidos)) return false;
 
     std::uint8_t tipo = 0;
@@ -177,6 +184,24 @@ bool leerWidget(std::ifstream* file, WidgetUI* widget, std::size_t* consumidos) 
     file->read(reinterpret_cast<char*>(&visible), sizeof(visible));
     *consumidos += sizeof(visible);
     widget->visible = visible != 0;
+
+    if (version >= 2) {
+        std::uint8_t alineacion = 0;
+        file->read(reinterpret_cast<char*>(&alineacion), sizeof(alineacion));
+        *consumidos += sizeof(alineacion);
+        if (alineacion < static_cast<std::uint8_t>(kTotalAlineacionesTextoUI))
+            widget->alineacionTexto = static_cast<AlineacionTextoUI>(alineacion);
+        else
+            widget->alineacionTexto = AlineacionTextoUI::Izquierda;
+
+        std::uint8_t wrap = 0;
+        file->read(reinterpret_cast<char*>(&wrap), sizeof(wrap));
+        *consumidos += sizeof(wrap);
+        widget->ajustarLinea = wrap != 0;
+    } else {
+        widget->alineacionTexto = AlineacionTextoUI::Izquierda;
+        widget->ajustarLinea = false;
+    }
 
     return file->good();
 }
@@ -266,7 +291,7 @@ void UIComponent::deserializeComponent(std::ifstream* file) {
     widgets.reserve(cantidad);
     for (std::size_t i = 0; i < cantidad; ++i) {
         WidgetUI widget;
-        if (!leerWidget(file, &widget, &consumidos)) {
+        if (!leerWidget(file, &widget, version, &consumidos)) {
             // El bloque se termino antes de tiempo: se salta lo que falte.
             if (consumidos < tamano)
                 file->seekg(static_cast<std::streamoff>(tamano - consumidos),

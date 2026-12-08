@@ -153,10 +153,22 @@ void UIRenderer::dibujar(const LienzoUI& lienzo, const SistemaUI& sistema,
         case TipoWidgetUI::Etiqueta: {
             if (widget.texto.empty()) break;
             const float tamano = tamanoTextoEfectivo(widget);
-            const ImVec2 posicion(rect.x + kMargenTexto,
-                                  rect.y + kMargenTexto);
+            const float wrapAncho =
+                widget.ajustarLinea ? std::max(1.0f, rect.ancho - 2.0f * kMargenTexto) : 0.0f;
+            const ImVec2 medidas =
+                fuente ? fuente->CalcTextSizeA(tamano, FLT_MAX, wrapAncho,
+                                               widget.texto.c_str(), nullptr,
+                                               nullptr)
+                       : ImVec2(0.0f, 0.0f);
+            float posX = rect.x + kMargenTexto;
+            if (widget.alineacionTexto == AlineacionTextoUI::Centro) {
+                posX = rect.x + (rect.ancho - medidas.x) * 0.5f;
+            } else if (widget.alineacionTexto == AlineacionTextoUI::Derecha) {
+                posX = rect.x + rect.ancho - kMargenTexto - medidas.x;
+            }
+            const ImVec2 posicion(posX, rect.y + kMargenTexto);
             dibujo->AddText(fuente, tamano, posicion, colorU32(widget.colorTexto),
-                            widget.texto.c_str());
+                            widget.texto.c_str(), nullptr, wrapAncho);
             break;
         }
         case TipoWidgetUI::Boton: {
@@ -169,16 +181,22 @@ void UIRenderer::dibujar(const LienzoUI& lienzo, const SistemaUI& sistema,
             dibujo->AddRectFilled(minimo, maximo, colorU32(fondo), kRedondeo);
             if (widget.texto.empty()) break;
             const float tamano = tamanoTextoEfectivo(widget);
+            const float wrapAncho =
+                widget.ajustarLinea ? std::max(1.0f, rect.ancho - 2.0f * kMargenTexto) : 0.0f;
             const ImVec2 medidas =
-                fuente ? fuente->CalcTextSizeA(tamano, FLT_MAX, 0.0f,
+                fuente ? fuente->CalcTextSizeA(tamano, FLT_MAX, wrapAncho,
                                                widget.texto.c_str(), nullptr,
                                                nullptr)
                        : ImVec2(0.0f, 0.0f);
-            const ImVec2 posicion(
-                rect.x + (rect.ancho - medidas.x) * 0.5f,
-                rect.y + (rect.alto - medidas.y) * 0.5f);
+            float posX = rect.x + (rect.ancho - medidas.x) * 0.5f;
+            if (widget.alineacionTexto == AlineacionTextoUI::Izquierda && widget.ajustarLinea) {
+                posX = rect.x + kMargenTexto;
+            } else if (widget.alineacionTexto == AlineacionTextoUI::Derecha) {
+                posX = rect.x + rect.ancho - kMargenTexto - medidas.x;
+            }
+            const ImVec2 posicion(posX, rect.y + (rect.alto - medidas.y) * 0.5f);
             dibujo->AddText(fuente, tamano, posicion, colorU32(widget.colorTexto),
-                            widget.texto.c_str());
+                            widget.texto.c_str(), nullptr, wrapAncho);
             break;
         }
         default:

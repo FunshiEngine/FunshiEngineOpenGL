@@ -20,12 +20,16 @@
 
 GameObject* GameScene::pickObject(float mouseX, float mouseY) {
     if (!gizmoController_) return nullptr;
-    return gizmoController_->pickObject(mouseX, mouseY, getActiveCamera(),
+    return gizmoController_->pickObject(mouseX, mouseY, getViewportCamera(),
                                         getGameObjectsScene());
 }
 
 void GameScene::gameScene() {
-    CameraComponent* camara = getActiveCamera();
+    // Asegura que la escena siempre tenga su camara de juego sembrada.
+    getActiveCamera();
+    const bool usandoCamaraJuego = (modoJuego || !managerGUI);
+    CameraComponent* camara = getViewportCamera();
+    GameObject* camaraOjo = getViewportCameraObject();
     if (!camara) return;
 
     ImGuiIO& io = ImGui::GetIO();
@@ -83,10 +87,9 @@ void GameScene::gameScene() {
     ctx.modo2D = dimensionProyecto == DimensionProyecto::DosD;
     ctx.sistemaParticulas = &sistemaParticulas;
 
-    // Audio 3D: el listener vive en la camara activa, así su posición se
-    // refresca cada frame (tanto en el editor como en el juego).
-    if (audioEngine && activeCameraObject) {
-        if (Transform* t = activeCameraObject->getGlobalTransform()) {
+    // Audio 3D: el listener vive en la camara del viewport actual.
+    if (audioEngine && camaraOjo) {
+        if (Transform* t = camaraOjo->getGlobalTransform()) {
             const float* p = t->getTranslatef();
             audioEngine->setListenerPosition(p[0], p[1], p[2]);
         }
@@ -94,7 +97,7 @@ void GameScene::gameScene() {
 
     // Pasada de la escena (vistas previas + pasada principal + diag) en la
     // capa de Rendering.
-    sceneRenderer->render(ctx, activeCameraObject, camara);
+    sceneRenderer->render(ctx, camaraOjo, camara);
 
     // La seleccion y el gizmo son herramientas de Depuracion, independientes
     // de la visibilidad de los paneles y ausentes en Juego.
@@ -175,7 +178,8 @@ void GameScene::gameScene() {
     // interfaz del juego y no depende de la GUI del editor.
     pintarInterfazNativa();
 
-    if (!CameraFrameSafety::validarCamara(sceneRegistry.get(),
+    if (usandoCamaraJuego &&
+        !CameraFrameSafety::validarCamara(sceneRegistry.get(),
                                           activeCameraObject, camara)) {
         activeCamera = nullptr;
         activeCameraObject = nullptr;

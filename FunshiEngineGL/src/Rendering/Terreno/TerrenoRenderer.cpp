@@ -237,11 +237,14 @@ bool TerrenoRenderer::dibujar(const Terreno& terreno, const float modelo[16],
     s.setInt("uNumCapas", gpu->splat != kInvalidHandle ? gpu->cantidadCapas : 0);
     s.setInt("uTexturasCapas", kUnidadTexturasCapas);
     s.setInt("uDatosCapas", kUnidadDatosCapas);
+    s.setInt("uNormalesCapas", kUnidadNormalesCapas);
+    s.setFloat("uContrasteMezcla", terreno.getContrasteMezcla());
     backend_->bindTexture2D(gpu->alturas, kUnidadAlturas);
     backend_->bindTexture2DArray(gpu->splat, kUnidadSplat);
     backend_->bindTexture2D(gpu->huecos, kUnidadHuecos);
     backend_->bindTexture2DArray(gpu->texturasCapas, kUnidadTexturasCapas);
     backend_->bindTexture2D(gpu->datosCapas, kUnidadDatosCapas);
+    backend_->bindTexture2DArray(gpu->normalesCapas, kUnidadNormalesCapas);
 
     const bool conPincel = pincelTerreno_ == &terreno && pincelRadio_ > 0.0f;
     s.setFloat("uPincelRadio", conPincel ? pincelRadio_ : 0.0f);

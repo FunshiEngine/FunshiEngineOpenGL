@@ -362,3 +362,52 @@ jboolean nativoFijarCamaraActiva(JNIEnv*, jclass, jlong objetoCamara) {
                ? JNI_TRUE
                : JNI_FALSE;
 }
+
+jlongArray nativoObjetosPorEtiqueta(JNIEnv* env, jclass, jstring etiqueta) {
+    if (!etiqueta) return env->NewLongArray(0);
+    const std::string texto = leerCadena(env, etiqueta);
+    const auto* srv = MotorScript::tablaServicios();
+    const int total = srv->objetosPorEtiqueta(texto.c_str(), nullptr, 0);
+    if (total <= 0) return env->NewLongArray(0);
+    std::vector<void*> punteros(static_cast<std::size_t>(total), nullptr);
+    const int leidos = srv->objetosPorEtiqueta(texto.c_str(), punteros.data(), total);
+    const int n = leidos < total ? leidos : total;
+    jlongArray arr = env->NewLongArray(n);
+    std::vector<jlong> handles(static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i) {
+        handles[static_cast<std::size_t>(i)] =
+            static_cast<jlong>(reinterpret_cast<intptr_t>(punteros[static_cast<std::size_t>(i)]));
+    }
+    if (n > 0) env->SetLongArrayRegion(arr, 0, n, handles.data());
+    return arr;
+}
+
+jlongArray nativoObjetosPorNombre(JNIEnv* env, jclass, jstring nombre) {
+    if (!nombre) return env->NewLongArray(0);
+    const std::string texto = leerCadena(env, nombre);
+    const auto* srv = MotorScript::tablaServicios();
+    const int total = srv->objetosPorNombre(texto.c_str(), nullptr, 0);
+    if (total <= 0) return env->NewLongArray(0);
+    std::vector<void*> punteros(static_cast<std::size_t>(total), nullptr);
+    const int leidos = srv->objetosPorNombre(texto.c_str(), punteros.data(), total);
+    const int n = leidos < total ? leidos : total;
+    jlongArray arr = env->NewLongArray(n);
+    std::vector<jlong> handles(static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i) {
+        handles[static_cast<std::size_t>(i)] =
+            static_cast<jlong>(reinterpret_cast<intptr_t>(punteros[static_cast<std::size_t>(i)]));
+    }
+    if (n > 0) env->SetLongArrayRegion(arr, 0, n, handles.data());
+    return arr;
+}
+
+jfloat nativoDistanciaEntreObjetos(JNIEnv*, jclass, jlong a, jlong b) {
+    return MotorScript::tablaServicios()->distanciaEntreObjetos(comoObjeto(a),
+                                                                comoObjeto(b));
+}
+
+jstring nativoInterfazNativaListarWidgets(JNIEnv* env, jclass, jlong interfaz) {
+    const char* lista = MotorScript::tablaServicios()->interfazNativaListarWidgets(
+        comoObjeto(interfaz));
+    return env->NewStringUTF(lista ? nuevoNombreUTF8(lista).c_str() : "");
+}

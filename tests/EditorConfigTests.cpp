@@ -364,6 +364,36 @@ void seccion08(const std::string& proyNombreTest, const std::string& rutaProyect
               "parcial: campo ausente conserva default");
         CHECK(cfg.datos().nombreProyecto.empty(),
               "parcial: sin seccion general -> proyecto no abierto");
+        CHECK(!cfg.datos().camaraEdicion.configurada,
+              "parcial: sin camaraEdicion en JSON -> configurada=false");
+
+        // Round-trip de camaraEdicion independiente por proyecto.
+        EditorConfig guardarCam;
+        guardarCam.datos().camaraEdicion.configurada = true;
+        guardarCam.datos().camaraEdicion.posicion[0] = 12.5f;
+        guardarCam.datos().camaraEdicion.posicion[1] = 8.0f;
+        guardarCam.datos().camaraEdicion.posicion[2] = -4.25f;
+        guardarCam.datos().camaraEdicion.rotacion[0] = 35.0f;
+        guardarCam.datos().camaraEdicion.rotacion[1] = 0.0f;
+        guardarCam.datos().camaraEdicion.rotacion[2] = 1.0f;
+        guardarCam.datos().camaraEdicion.rotacion[3] = 0.0f;
+        guardarCam.datos().camaraEdicion.fov = 60.0f;
+        guardarCam.datos().camaraEdicion.orthoSize = 9.5f;
+        guardarCam.datos().camaraEdicion.proyeccion = 1;
+        guardarCam.guardarProyecto(proyNombreTest, rutaProyecto);
+
+        EditorConfig leerCam;
+        leerCam.cargarProyecto(proyNombreTest, rutaProyecto);
+        const auto& ce = leerCam.datos().camaraEdicion;
+        CHECK(ce.configurada &&
+                  std::fabs(ce.posicion[0] - 12.5f) < 1e-4f &&
+                  std::fabs(ce.posicion[1] - 8.0f) < 1e-4f &&
+                  std::fabs(ce.posicion[2] + 4.25f) < 1e-4f &&
+                  std::fabs(ce.rotacion[0] - 35.0f) < 1e-4f &&
+                  std::fabs(ce.fov - 60.0f) < 1e-4f &&
+                  std::fabs(ce.orthoSize - 9.5f) < 1e-4f &&
+                  ce.proyeccion == 1,
+              "camaraEdicion persiste y recarga completa en ConfiguracionProyecto.json");
     }
 }
 

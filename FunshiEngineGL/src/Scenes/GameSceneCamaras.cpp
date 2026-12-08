@@ -93,6 +93,105 @@ CameraComponent* GameScene::getActiveCamera() {
     return nullptr;
 }
 
+void GameScene::asegurarCamaraEdicion() {
+    if (camaraEdicionObjeto_) return;
+    auto objeto = std::make_unique<SimpleObject>();
+    std::snprintf(objeto->inputName, sizeof(objeto->inputName), "CamaraEdicion");
+    objeto->addComponent(std::make_unique<Transform>());
+    if (Transform* transform = objeto->getComponent<Transform>()) {
+        const SiembraEscena::PosicionInicial pos =
+            SiembraEscena::posicionCamaraInicial(dimensionProyecto);
+        transform->setTranslatef(pos.x, pos.y, pos.z);
+    }
+    auto camara = std::make_unique<CameraComponent>();
+    if (dimensionProyecto == DimensionProyecto::DosD) {
+        camara->setProjection(CameraComponent::Projection::Orthographic);
+    }
+    objeto->addComponent(std::move(camara));
+    if (CameraComponent* comp = objeto->getComponent<CameraComponent>()) {
+        comp->onLoaded(*objeto);
+    }
+    camaraEdicionObjeto_ = std::move(objeto);
+}
+
+CameraComponent* GameScene::getEditorCamera() {
+    asegurarCamaraEdicion();
+    CameraComponent* cam =
+        camaraEdicionObjeto_ ? camaraEdicionObjeto_->getComponent<CameraComponent>() : nullptr;
+    if (cam) cam->setUp(camaraEdicionObjeto_.get());
+    return cam;
+}
+
+GameObject* GameScene::getEditorCameraObject() {
+    asegurarCamaraEdicion();
+    return camaraEdicionObjeto_.get();
+}
+
+CameraComponent* GameScene::getViewportCamera() {
+    if (modoJuego || !managerGUI) return getActiveCamera();
+    return getEditorCamera();
+}
+
+GameObject* GameScene::getViewportCameraObject() {
+    if (modoJuego || !managerGUI) {
+        getActiveCamera();
+        return activeCameraObject;
+    }
+    return getEditorCameraObject();
+}
+
+CamaraEdicion GameScene::obtenerEstadoCamaraEdicion() const {
+    CamaraEdicion estado;
+    if (!camaraEdicionObjeto_) return estado;
+    Transform* transform = camaraEdicionObjeto_->getComponent<Transform>();
+    const CameraComponent* camara = camaraEdicionObjeto_->getComponent<CameraComponent>();
+    if (!transform || !camara) return estado;
+    const float* pos = transform->getTranslatef();
+    const float* rot = transform->getRotatef();
+    estado.posicion[0] = pos[0];
+    estado.posicion[1] = pos[1];
+    estado.posicion[2] = pos[2];
+    estado.rotacion[0] = rot[0];
+    estado.rotacion[1] = rot[1];
+    estado.rotacion[2] = rot[2];
+    estado.rotacion[3] = rot[3];
+    estado.fov = camara->getFov();
+    estado.orthoSize = camara->getOrthoSize();
+    estado.proyeccion =
+        camara->getProjection() == CameraComponent::Projection::Orthographic ? 1 : 0;
+    estado.configurada = true;
+    return estado;
+}
+
+void GameScene::aplicarEstadoCamaraEdicion(const CamaraEdicion& estado) {
+    asegurarCamaraEdicion();
+    if (!camaraEdicionObjeto_) return;
+    Transform* transform = camaraEdicionObjeto_->getComponent<Transform>();
+    CameraComponent* camara = camaraEdicionObjeto_->getComponent<CameraComponent>();
+    if (!transform || !camara) return;
+    if (estado.configurada) {
+        transform->setTranslatef(estado.posicion[0], estado.posicion[1], estado.posicion[2]);
+        transform->setRotatef(estado.rotacion[0], estado.rotacion[1],
+                              estado.rotacion[2], estado.rotacion[3]);
+        camara->setFov(estado.fov);
+        camara->setOrthoSize(estado.orthoSize);
+        camara->setProjection(estado.proyeccion == 1
+                                  ? CameraComponent::Projection::Orthographic
+                                  : CameraComponent::Projection::Perspective);
+    } else {
+        const SiembraEscena::PosicionInicial pos =
+            SiembraEscena::posicionCamaraInicial(dimensionProyecto);
+        transform->setTranslatef(pos.x, pos.y, pos.z);
+        transform->setRotatef(0.0f, 0.0f, 1.0f, 0.0f);
+        camara->setFov(45.0f);
+        camara->setOrthoSize(5.0f);
+        camara->setProjection(dimensionProyecto == DimensionProyecto::DosD
+                                  ? CameraComponent::Projection::Orthographic
+                                  : CameraComponent::Projection::Perspective);
+    }
+    camara->onLoaded(*camaraEdicionObjeto_);
+}
+
 void GameScene::setDimension(DimensionProyecto dimension) noexcept {
     dimensionProyecto = dimension;
 }
@@ -148,10 +247,9 @@ void GameScene::setActiveCameraById(int id) {
 GameObject* GameScene::agregarCamaraEnVistaActiva() {
     if (!editorController) return nullptr;
 
-    getActiveCamera();
+    GameObject* origenVista = getViewportCameraObject();
     Transform* transformOrigen =
-        activeCameraObject ? activeCameraObject->getGlobalTransform()
-                           : nullptr;
+        origenVista ? origenVista->getGlobalTransform() : nullptr;
 
     GameObject* creada = editorController->createGameObject(
         std::make_unique<SimpleObject>(), nullptr);
