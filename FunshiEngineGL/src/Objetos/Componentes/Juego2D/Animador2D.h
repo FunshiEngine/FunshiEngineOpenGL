@@ -65,6 +65,11 @@ public:
         acumulador_ = 0.0f;
     }
 
+    // Aplica el uvRect del frameActual_ al SpriteRenderer hermano sin avanzar
+    // el reloj (util cuando el animador esta pausado o recien cargado).
+    void aplicarFrameActual(GameObject& owner);
+
+    void onLoaded(GameObject& owner) override;
     void onUpdate(GameObject& owner, float deltaTime) override;
 
 protected:
