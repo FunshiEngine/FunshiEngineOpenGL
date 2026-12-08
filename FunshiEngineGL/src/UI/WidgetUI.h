@@ -53,6 +53,10 @@ struct WidgetUI {
     // Si el widget se dibuja. Un widget invisible no se dibuja ni recibe el
     // raton, pero sigue en la lista (su estado se conserva).
     bool visible = true;
+    // Alineacion horizontal del texto dentro del rectangulo del widget.
+    AlineacionTextoUI alineacionTexto = AlineacionTextoUI::Izquierda;
+    // Si es true, ajusta automaticamente las lineas al ancho del widget (word-wrap).
+    bool ajustarLinea = false;
 };
 
 #endif // WIDGETUI_H
