@@ -44,6 +44,7 @@ public:
         float escalaInterfaz = 0.0f; // 0 = la del monitor; otro valor = factor elegido
         Apariencia apariencia;
         MapaAtajosEditor atajosEditor;
+        GestorPerfilesAtajosEditor perfilesAtajos;
         // Mods del motor activos (id -> habilitado). Los mods del proyecto
         // viven en ConfigPersistence::Proyecto, porque el ambito decide que
         // archivo los guarda.

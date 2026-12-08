@@ -62,6 +62,7 @@ void GestorDeProyectos::prepararProyectoAlArrancar() {
     // de exportacion sale de ahi. Sin este reflejo, arrancar con --proyecto
     // dejaba el dialogo sin proyecto y la exportacion no se podia lanzar.
     reflejarProyectoEnMenuBar();
+    if (alCambiarProyecto_) alCambiarProyecto_();
 }
 
 void GestorDeProyectos::guardarProyectoCompleto() {
@@ -89,7 +90,8 @@ void GestorDeProyectos::guardarProyectoCompleto() {
     cfg.camaraEdicion = scene_->obtenerEstadoCamaraEdicion();
     cfg.estadoVentanas = gui_->obtenerEstadosVentanas();
     cfg.apariencia = menu_->getApariencia();
-    cfg.atajosEditor = menu_->getAtajosEditor();
+    cfg.perfilesAtajos = menu_->getPerfilesAtajos();
+    cfg.atajosEditor = cfg.perfilesAtajos.global3D;
     config_.guardarGeneral();
     if (!cfg.nombreProyecto.empty())
         config_.guardarProyecto(cfg.nombreProyecto);
@@ -123,6 +125,9 @@ void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
                 if (aRenombrar == proyectoActual_)
                     guardarEstadoActivo();
                 if (EditorConfig::renombrarProyecto(aRenombrar, nombreMenu)) {
+                    config_.datos().perfilesAtajos.renombrarProyecto(aRenombrar, nombreMenu);
+                    menu_->setPerfilesAtajos(config_.datos().perfilesAtajos);
+                    config_.solicitarGuardadoGeneral();
                     menu_->limpiarProyectoARenombrar();
                     if (aRenombrar == proyectoActual_) {
                         entrar(nombreMenu);
@@ -211,11 +216,15 @@ void GestorDeProyectos::eliminarProyectoDesdeMenu() {
         !aEliminar.empty()) {
         const bool eraActivo = (aEliminar == proyectoActual_);
         if (EditorConfig::eliminarProyecto(aEliminar)) {
+            config_.datos().perfilesAtajos.eliminarProyecto(aEliminar);
+            menu_->setPerfilesAtajos(config_.datos().perfilesAtajos);
+            config_.solicitarGuardadoGeneral();
             if (eraActivo) {
                 proyectoActual_.clear();
                 // Sin proyecto: vuelve el log global.
                 RegistroDiagnosticos::global().usarProyecto("");
                 config_.datos().nombreProyecto.clear();
+                config_.datos().dimension = DimensionProyecto::TresD;
                 config_.guardarGeneral();
                 menu_->setNombreProyecto("");
                 // Sin proyecto: las rutas se guardan/cargan sin relativizar
@@ -224,6 +233,7 @@ void GestorDeProyectos::eliminarProyectoDesdeMenu() {
                 // Olvidar el layout del proyecto borrado: ImGui no debe
                 // reescribirlo (ni recrear su folder) al salir.
                 layout_.aplicarProyecto("");
+                if (alCambiarProyecto_) alCambiarProyecto_();
             }
         }
         menu_->limpiarProyectoAEliminar();
@@ -340,4 +350,5 @@ void GestorDeProyectos::entrar(const std::string& destino) {
     scene_->setGizmoGlobal(config_.datos().gizmoGlobal);
     scene_->setActiveCameraById(config_.datos().camaraActivaId);
     scene_->aplicarEstadoCamaraEdicion(config_.datos().camaraEdicion);
+    if (alCambiarProyecto_) alCambiarProyecto_();
 }

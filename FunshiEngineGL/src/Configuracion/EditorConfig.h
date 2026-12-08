@@ -82,6 +82,7 @@ public:
         // En la version 2 del archivo para permitir migracion tolerante.
         Apariencia apariencia;
         MapaAtajosEditor atajosEditor;
+        GestorPerfilesAtajosEditor perfilesAtajos;
     };
 
     // Ruta del archivo por plataforma. Vive bajo la raiz de datos, que el motor
@@ -237,6 +238,14 @@ public:
 
     const Datos& datos() const noexcept { return datos_; }
     Datos& datos() noexcept { return datos_; }
+
+    // Resuelve el mapa de atajos activo segun el proyecto actual y su dimension
+    // (2D hereda global2D con W/S <-> SPACE/SHIFT; 3D hereda global3D; o el
+    // perfil asociado especificamente al proyecto).
+    const MapaAtajosEditor& resolverAtajosActivos() const noexcept {
+        return datos_.perfilesAtajos.resolverParaProyecto(
+            datos_.nombreProyecto, datos_.dimension == DimensionProyecto::DosD);
+    }
 
     // Vuelve los datos a los defaults de fabrica (accion "Restablecer
     // configuracion" del menu). El llamador (main) conserva luego nombreProyecto
