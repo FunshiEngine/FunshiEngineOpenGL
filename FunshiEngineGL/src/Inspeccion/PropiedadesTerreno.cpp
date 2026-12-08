@@ -35,7 +35,10 @@ json capasAJson(const Terreno& t) {
         lista.push_back({{"name", c.nombre},
                          {"color", {c.color[0], c.color[1], c.color[2]}},
                          {"texture", c.rutaTextura},
-                         {"textureSize", c.tamanoTextura}});
+                         {"textureSize", c.tamanoTextura},
+                         {"normalMap", c.rutaNormal},
+                         {"normalStrength", c.fuerzaNormal},
+                         {"antiTiling", c.antiTiling}});
     return lista;
 }
 
@@ -75,6 +78,12 @@ bool capasDesdeJson(const std::string& texto, const Terreno& t, std::vector<Capa
             c.rutaTextura = j["texture"].get<std::string>();
         if (j.contains("textureSize") && j["textureSize"].is_number())
             c.tamanoTextura = j["textureSize"].get<float>();
+        if (j.contains("normalMap") && j["normalMap"].is_string())
+            c.rutaNormal = j["normalMap"].get<std::string>();
+        if (j.contains("normalStrength") && j["normalStrength"].is_number())
+            c.fuerzaNormal = j["normalStrength"].get<float>();
+        if (j.contains("antiTiling") && j["antiTiling"].is_boolean())
+            c.antiTiling = j["antiTiling"].get<bool>();
         capas.push_back(std::move(c));
     }
     return true;
@@ -88,6 +97,10 @@ std::vector<DefPropiedad> propiedadesCapasTerreno() {
         "layerCount", "Cantidad de capas de pintura",
         [](Terreno* t) { return t->cantidadCapas(); },
         [](Terreno* t, int v) { t->setCantidadCapas(v); }));
+    props.push_back(propiedadFlotante<Terreno>(
+        "blendContrast", "Contraste de mezcla por altura",
+        [](Terreno* t) { return t->getContrasteMezcla(); },
+        [](Terreno* t, float v) { t->setContrasteMezcla(v); }));
 
     DefPropiedad capas;
     capas.nombre = "layers";
@@ -113,6 +126,9 @@ std::vector<DefPropiedad> propiedadesCapasTerreno() {
             t->setCapaColor(i, capa.color[0], capa.color[1], capa.color[2]);
             t->setCapaTextura(i, capa.rutaTextura);
             t->setCapaTamanoTextura(i, capa.tamanoTextura);
+            t->setCapaNormal(i, capa.rutaNormal);
+            t->setCapaFuerzaNormal(i, capa.fuerzaNormal);
+            t->setCapaAntiTiling(i, capa.antiTiling);
         }
         return true;
     };

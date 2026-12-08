@@ -197,6 +197,29 @@ void Terreno::setCapaTamanoTextura(int indice, float tamano) {
     ++revisionCapas_;
 }
 
+void Terreno::setCapaNormal(int indice, const std::string& ruta) {
+    if (indice < 0 || indice >= cantidadCapas()) return;
+    capas_[static_cast<std::size_t>(indice)].rutaNormal = ruta;
+    ++revisionCapas_;
+}
+
+void Terreno::setCapaFuerzaNormal(int indice, float fuerza) {
+    if (indice < 0 || indice >= cantidadCapas() || !std::isfinite(fuerza)) return;
+    capas_[static_cast<std::size_t>(indice)].fuerzaNormal = std::clamp(fuerza, 0.0f, 2.0f);
+    ++revisionCapas_;
+}
+
+void Terreno::setCapaAntiTiling(int indice, bool activar) {
+    if (indice < 0 || indice >= cantidadCapas()) return;
+    capas_[static_cast<std::size_t>(indice)].antiTiling = activar;
+    ++revisionCapas_;
+}
+
+void Terreno::setContrasteMezcla(float contraste) {
+    if (!std::isfinite(contraste)) return;
+    contrasteMezcla_ = std::clamp(contraste, 0.0f, 8.0f);
+}
+
 EstadoCapasTerreno Terreno::estadoCapas(bool conPintura) const {
     EstadoCapasTerreno estado;
     estado.capas = capas_;
