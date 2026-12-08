@@ -222,7 +222,7 @@ void EditorInput::aplicarMovimiento(float deltaTime) {
     // podia volar por la escena sin "esconder" el editor.
     if (scene->isEditorActivo() && !mouseDerechoParaNavegar) return;
 
-    CameraComponent* camara = scene->getActiveCamera();
+    CameraComponent* camara = scene->getViewportCamera();
     if (!camara) return;
 
     // Vector de direccion combinado [derecha, arriba, adelante] a partir de la

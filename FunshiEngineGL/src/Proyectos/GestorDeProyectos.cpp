@@ -86,6 +86,7 @@ void GestorDeProyectos::guardarProyectoCompleto() {
     cfg.gizmoOperacion = numeroDeOperacion(scene_->getGizmoOperation());
     cfg.gizmoGlobal = scene_->isGizmoGlobal();
     cfg.camaraActivaId = scene_->getActiveCameraId();
+    cfg.camaraEdicion = scene_->obtenerEstadoCamaraEdicion();
     cfg.estadoVentanas = gui_->obtenerEstadosVentanas();
     cfg.apariencia = menu_->getApariencia();
     config_.guardarGeneral();
@@ -292,6 +293,7 @@ void GestorDeProyectos::guardarEstadoActivo() {
         numeroDeOperacion(scene_->getGizmoOperation());
     config_.datos().gizmoGlobal = scene_->isGizmoGlobal();
     config_.datos().camaraActivaId = scene_->getActiveCameraId();
+    config_.datos().camaraEdicion = scene_->obtenerEstadoCamaraEdicion();
     config_.datos().estadoVentanas = gui_->obtenerEstadosVentanas();
     config_.guardarProyecto(proyectoActual_);
 }
@@ -336,4 +338,5 @@ void GestorDeProyectos::entrar(const std::string& destino) {
         operacionDesdeNumero(config_.datos().gizmoOperacion));
     scene_->setGizmoGlobal(config_.datos().gizmoGlobal);
     scene_->setActiveCameraById(config_.datos().camaraActivaId);
+    scene_->aplicarEstadoCamaraEdicion(config_.datos().camaraEdicion);
 }

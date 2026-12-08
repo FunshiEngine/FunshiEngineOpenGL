@@ -26,6 +26,7 @@
 
 #include "ProjectPaths.h"
 #include "Apariencia.h"
+#include "CamaraEdicion.h"
 #include "DimensionProyecto.h"
 
 // Persistencia JSON pura: carga/guarda datos de configuración general y de proyecto.
@@ -53,6 +54,8 @@ public:
         int gizmoOperacion = 7;
         bool gizmoGlobal = false;
         int camaraActivaId = -1;
+        // Camara libre del viewport del editor (independiente de la escena).
+        CamaraEdicion camaraEdicion;
         // Dimension del proyecto (2D/3D). Se decide al crear el proyecto y no
         // cambia; un proyecto previo a este campo se lee como 3D.
         DimensionProyecto dimension = DimensionProyecto::TresD;

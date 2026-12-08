@@ -199,6 +199,7 @@ void configurarGUI(ContextoEditor& c) {
                 scene->setGizmoOperation(operacionDesdeNumero(cfg.gizmoOperacion));
                 scene->setGizmoGlobal(cfg.gizmoGlobal);
                 scene->setActiveCameraById(cfg.camaraActivaId);
+                scene->aplicarEstadoCamaraEdicion(cfg.camaraEdicion);
                 managerOfGUI->restaurarEstadosVentanas(cfg.estadoVentanas);
                 editorConfig.guardarProyecto(cfg.nombreProyecto);
             });
@@ -224,6 +225,7 @@ void configurarGUI(ContextoEditor& c) {
      // Restaura la camara activa elegida con "Usar" (persistida por id). Si el
      // id ya no existe, GameScene se queda en modo automatico.
      scene->setActiveCameraById(editorConfig.datos().camaraActivaId);
+     scene->aplicarEstadoCamaraEdicion(editorConfig.datos().camaraEdicion);
 
     // Guardado en caliente (Ctrl+S) = misma rutina que el guardado al salir
     // (escena + manifiesto + config del proyecto). Lo delega el gestor de
