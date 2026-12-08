@@ -157,59 +157,91 @@ void TerrenoRenderer::subirCapas(GpuTerreno& gpu, const Terreno& terreno) {
     const auto& capas = terreno.capas();
     const int cantidad = static_cast<int>(capas.size());
 
-    // Una entrada del arreglo por textura distinta.
+    // Una entrada del arreglo por textura difusa y otra para normales distintas.
     std::map<std::string, int> indiceTextura;
     std::vector<std::shared_ptr<const Image>> imagenes;
     int lado = 1;
+    std::map<std::string, int> indiceNormal;
+    std::vector<std::shared_ptr<const Image>> imagenesNormal;
+    int ladoNormal = 1;
     for (const CapaTerreno& capa : capas) {
-        if (indiceTextura.count(capa.rutaTextura) != 0) continue;
-        auto img = imagenCapa(capa.rutaTextura);
-        if (!img || imagenes.size() >= 255u) continue;
-        indiceTextura.emplace(capa.rutaTextura, static_cast<int>(imagenes.size()));
-        imagenes.push_back(img);
-        lado = std::max({lado, img->width, img->height});
+        if (indiceTextura.count(capa.rutaTextura) == 0) {
+            auto img = imagenCapa(capa.rutaTextura);
+            if (img && imagenes.size() < 255u) {
+                indiceTextura.emplace(capa.rutaTextura, static_cast<int>(imagenes.size()));
+                imagenes.push_back(img);
+                lado = std::max({lado, img->width, img->height});
+            }
+        }
+        if (indiceNormal.count(capa.rutaNormal) == 0) {
+            auto imgN = imagenCapa(capa.rutaNormal);
+            if (imgN && imagenesNormal.size() < 255u) {
+                indiceNormal.emplace(capa.rutaNormal, static_cast<int>(imagenesNormal.size()));
+                imagenesNormal.push_back(imgN);
+                ladoNormal = std::max({ladoNormal, imgN->width, imgN->height});
+            }
+        }
     }
     lado = std::min(lado, kLadoTexturaMax);
+    ladoNormal = std::min(ladoNormal, kLadoTexturaMax);
 
-    if (gpu.texturasCapas != kInvalidHandle) backend_->destroyTexture2DArray(gpu.texturasCapas);
-    gpu.texturasCapas = kInvalidHandle;
-    if (!imagenes.empty()) {
+    auto subirArreglo = [&](Backend::Handle& destino,
+                            const std::vector<std::shared_ptr<const Image>>& lista, int tam) {
+        if (destino != kInvalidHandle) backend_->destroyTexture2DArray(destino);
+        destino = kInvalidHandle;
+        if (lista.empty()) return;
         Backend::IRenderBackend::DescArregloTexturas2D desc;
-        desc.width = lado;
-        desc.height = lado;
-        desc.layers = static_cast<int>(imagenes.size());
+        desc.width = tam;
+        desc.height = tam;
+        desc.layers = static_cast<int>(lista.size());
         desc.generateMipmaps = true;
-        gpu.texturasCapas = backend_->createTexture2DArray(desc);
-        for (std::size_t i = 0; i < imagenes.size() && gpu.texturasCapas != kInvalidHandle; ++i) {
-            const auto pixels = remuestrear(*imagenes[i], lado);
+        destino = backend_->createTexture2DArray(desc);
+        for (std::size_t i = 0; i < lista.size() && destino != kInvalidHandle; ++i) {
+            const auto pixels = remuestrear(*lista[i], tam);
             backend_->updateTexture2DArray(
-                gpu.texturasCapas, static_cast<int>(i), 0, 0,
-                imagen(lado, lado, pixels.data(), TextureFormat::RGBA8, TextureFilter::Linear));
+                destino, static_cast<int>(i), 0, 0,
+                imagen(tam, tam, pixels.data(), TextureFormat::RGBA8, TextureFilter::Linear));
         }
-        backend_->generateMipmaps2DArray(gpu.texturasCapas);
-    }
+        if (destino != kInvalidHandle) backend_->generateMipmaps2DArray(destino);
+    };
 
-    // Tabla: fila 0 = color y entrada del arreglo (255 = sin textura); fila 1
-    // = tamano de la textura en centesimas (16 bits en R y G).
-    std::vector<std::uint8_t> tabla(static_cast<std::size_t>(cantidad) * 8u, 0u);
+    subirArreglo(gpu.texturasCapas, imagenes, lado);
+    subirArreglo(gpu.normalesCapas, imagenesNormal, ladoNormal);
+
+    // Tabla de capas (cantidad x 3 texels RGBA8):
+    // - Fila 0: RGB = color, A = entrada de uTexturasCapas (255 = sin textura).
+    // - Fila 1: RG = tamano en centesimas (16 bits), B = entrada de uNormalesCapas
+    //           (255 = sin normal map), A = fuerza normal (0..255 -> 0.0..2.0).
+    // - Fila 2: R = antiTiling (255 = activo, 0 = desactivado).
+    std::vector<std::uint8_t> tabla(static_cast<std::size_t>(cantidad) * 12u, 0u);
     for (int i = 0; i < cantidad; ++i) {
         const CapaTerreno& capa = capas[static_cast<std::size_t>(i)];
-        std::uint8_t* color = &tabla[static_cast<std::size_t>(i) * 4u];
+        std::uint8_t* fila0 = &tabla[static_cast<std::size_t>(i) * 4u];
         for (int c = 0; c < 3; ++c)
-            color[c] = static_cast<std::uint8_t>(std::lround(std::clamp(capa.color[c], 0.0f, 1.0f) * 255.0f));
+            fila0[c] = static_cast<std::uint8_t>(std::lround(std::clamp(capa.color[c], 0.0f, 1.0f) * 255.0f));
         auto it = indiceTextura.find(capa.rutaTextura);
-        color[3] = (gpu.texturasCapas != kInvalidHandle && it != indiceTextura.end())
+        fila0[3] = (gpu.texturasCapas != kInvalidHandle && it != indiceTextura.end())
                        ? static_cast<std::uint8_t>(it->second)
                        : 255u;
+
         const auto centesimas = static_cast<std::uint32_t>(
             std::clamp(std::lround(capa.tamanoTextura * 100.0f), 1L, 65535L));
-        std::uint8_t* tamano = &tabla[(static_cast<std::size_t>(cantidad + i)) * 4u];
-        tamano[0] = static_cast<std::uint8_t>(centesimas & 0xFFu);
-        tamano[1] = static_cast<std::uint8_t>(centesimas >> 8);
+        std::uint8_t* fila1 = &tabla[(static_cast<std::size_t>(cantidad + i)) * 4u];
+        fila1[0] = static_cast<std::uint8_t>(centesimas & 0xFFu);
+        fila1[1] = static_cast<std::uint8_t>(centesimas >> 8);
+        auto itN = indiceNormal.find(capa.rutaNormal);
+        fila1[2] = (gpu.normalesCapas != kInvalidHandle && itN != indiceNormal.end())
+                       ? static_cast<std::uint8_t>(itN->second)
+                       : 255u;
+        fila1[3] = static_cast<std::uint8_t>(
+            std::lround(std::clamp(capa.fuerzaNormal, 0.0f, 2.0f) * 127.5f));
+
+        std::uint8_t* fila2 = &tabla[(static_cast<std::size_t>(cantidad * 2 + i)) * 4u];
+        fila2[0] = capa.antiTiling ? 255u : 0u;
     }
     if (gpu.datosCapas != kInvalidHandle) backend_->destroyTexture2D(gpu.datosCapas);
     gpu.datosCapas = backend_->createTexture2D(
-        imagen(cantidad, 2, tabla.data(), TextureFormat::RGBA8, TextureFilter::Nearest));
+        imagen(cantidad, 3, tabla.data(), TextureFormat::RGBA8, TextureFilter::Nearest));
     gpu.cantidadCapas = cantidad;
 }
 

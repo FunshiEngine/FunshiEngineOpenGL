@@ -245,6 +245,9 @@ int paraSlotsDe(Component& componente, Operar&& operar) {
             cambios += operar(terreno->capa(i).rutaTextura, [terreno, i](const std::string& p) {
                 terreno->setCapaTextura(i, p);
             });
+            cambios += operar(terreno->capa(i).rutaNormal, [terreno, i](const std::string& p) {
+                terreno->setCapaNormal(i, p);
+            });
         }
         return cambios;
     }

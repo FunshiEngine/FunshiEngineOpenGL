@@ -103,12 +103,15 @@ uniform int uNumCapas;
 uniform sampler2D uHuecos;
 uniform int uUsarHuecos;
 
-// Tabla de las capas, una columna por capa. Fila 0: color y, en A, la entrada
-// de uTexturasCapas (255 = sin textura: pinta el color; con textura, el
-// color la tine). Fila 1: unidades que cubre una repeticion de la textura,
-// en centesimas (R + G * 256).
+// Tabla de las capas, una columna por capa (cantidad x 3 texels):
+// - Fila 0: color y, en A, entrada de uTexturasCapas (255 = sin textura).
+// - Fila 1: tamano en centesimas (RG), entrada de uNormalesCapas en B (255 = sin
+//   normal map) y fuerza normal en A (0..255 -> 0..2).
+// - Fila 2: R > 0.5 activa anti-repeticion estocastica (Heitz & Neyret 2018).
 uniform sampler2D uDatosCapas;
 uniform sampler2DArray uTexturasCapas;
+uniform sampler2DArray uNormalesCapas;
+uniform float uContrasteMezcla;
 
 // Pincel del editor: anillo sobre el terreno (radio 0 = sin pincel).
 uniform vec3 uPincelCentro;     // espacio local
@@ -141,22 +144,87 @@ struct Proyeccion {
     vec2 dxXZ, dyXZ, dxZY, dyZY, dxXY, dyXY;
 };
 
-// Color de la capa i. En lo plano la textura se proyecta desde arriba (XZ);
-// en las pendientes se mezcla la proyeccion desde los costados para que no se
-// estire en los acantilados.
-vec3 colorCapa(int i, Proyeccion pr) {
+vec2 hashEstocastico(vec2 p) {
+    return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
+}
+
+// Muestreo estocastico sobre grilla triangular (Heitz & Neyret 2018) usando
+// textureGrad para preservar mipmaps sin discontinuidades.
+vec4 muestrearArr(sampler2DArray arr, vec2 uv, float capa, vec2 dx, vec2 dy, bool antiTiling) {
+    if (!antiTiling) return textureGrad(arr, vec3(uv, capa), dx, dy);
+    vec2 skewed = mat2(1.0, 0.0, -0.57735027, 1.15470054) * uv;
+    vec2 cell = floor(skewed);
+    vec2 f = fract(skewed);
+    vec3 bw;
+    vec2 v0, v1, v2;
+    if (f.x + f.y < 1.0) {
+        bw = vec3(1.0 - f.x - f.y, f.x, f.y);
+        v0 = cell;
+        v1 = cell + vec2(1.0, 0.0);
+        v2 = cell + vec2(0.0, 1.0);
+    } else {
+        bw = vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x);
+        v0 = cell + vec2(1.0, 1.0);
+        v1 = cell + vec2(0.0, 1.0);
+        v2 = cell + vec2(1.0, 0.0);
+    }
+    vec4 s0 = textureGrad(arr, vec3(uv + hashEstocastico(v0), capa), dx, dy);
+    vec4 s1 = textureGrad(arr, vec3(uv + hashEstocastico(v1), capa), dx, dy);
+    vec4 s2 = textureGrad(arr, vec3(uv + hashEstocastico(v2), capa), dx, dy);
+    return s0 * bw.x + s1 * bw.y + s2 * bw.z;
+}
+
+vec4 muestrearTriplanar(sampler2DArray arr, float capa, float e, Proyeccion pr, bool antiTiling) {
+    vec4 arriba = muestrearArr(arr, pr.p.xz * e, capa, pr.dxXZ * e, pr.dyXZ * e, antiTiling);
+    if (pr.soloArriba) return arriba;
+    vec4 costadoX = muestrearArr(arr, pr.p.zy * e, capa, pr.dxZY * e, pr.dyZY * e, antiTiling);
+    vec4 costadoZ = muestrearArr(arr, pr.p.xy * e, capa, pr.dxXY * e, pr.dyXY * e, antiTiling);
+    return costadoX * pr.w.x + arriba * pr.w.y + costadoZ * pr.w.z;
+}
+
+struct MuestraCapa {
+    vec3 color;
+    float altura;       // micro-altura [0..1] para height-based splatting
+    vec3 normalTangente;
+    float fuerzaNormal;
+    bool tieneNormal;
+};
+
+MuestraCapa evaluarCapa(int i, Proyeccion pr) {
+    MuestraCapa m;
+    m.normalTangente = vec3(0.0, 0.0, 1.0);
+    m.fuerzaNormal = 0.0;
+    m.tieneNormal = false;
+
     vec4 d0 = texelFetch(uDatosCapas, ivec2(i, 0), 0);
-    int entrada = int(d0.a * 255.0 + 0.5);
-    if (entrada == 255) return d0.rgb;
     vec4 d1 = texelFetch(uDatosCapas, ivec2(i, 1), 0);
+    vec4 d2 = texelFetch(uDatosCapas, ivec2(i, 2), 0);
+    int entrada = int(d0.a * 255.0 + 0.5);
     float tamano = (d1.r * 255.0 + d1.g * 255.0 * 256.0) / 100.0;
     float e = 1.0 / max(tamano, 0.01);
-    float capa = float(entrada);
-    vec3 arriba = textureGrad(uTexturasCapas, vec3(pr.p.xz * e, capa), pr.dxXZ * e, pr.dyXZ * e).rgb;
-    if (pr.soloArriba) return arriba * d0.rgb;
-    vec3 costadoX = textureGrad(uTexturasCapas, vec3(pr.p.zy * e, capa), pr.dxZY * e, pr.dyZY * e).rgb;
-    vec3 costadoZ = textureGrad(uTexturasCapas, vec3(pr.p.xy * e, capa), pr.dxXY * e, pr.dyXY * e).rgb;
-    return (costadoX * pr.w.x + arriba * pr.w.y + costadoZ * pr.w.z) * d0.rgb;
+    bool antiTiling = d2.r > 0.5;
+
+    if (entrada == 255) {
+        m.color = d0.rgb;
+        m.altura = dot(d0.rgb, vec3(0.299, 0.587, 0.114));
+    } else {
+        vec4 tex = muestrearTriplanar(uTexturasCapas, float(entrada), e, pr, antiTiling);
+        m.color = tex.rgb * d0.rgb;
+        // Si el canal alfa trae mapa de altura (< 0.99), usarlo; si no, luminancia.
+        m.altura = (tex.a < 0.99) ? tex.a : dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+    }
+
+    int entradaN = int(d1.b * 255.0 + 0.5);
+    float fuerzaN = d1.a * 2.0;
+    if (entradaN != 255 && fuerzaN > 0.001) {
+        vec3 nTex = muestrearTriplanar(uNormalesCapas, float(entradaN), e, pr, antiTiling).rgb;
+        vec3 tn = nTex * 2.0 - 1.0;
+        tn.xy *= fuerzaN;
+        m.normalTangente = normalizarSeguro(tn);
+        m.fuerzaNormal = fuerzaN;
+        m.tieneNormal = true;
+    }
+    return m;
 }
 
 void main() {
@@ -167,7 +235,6 @@ void main() {
     }
 
     vec3 nLocal = normalLocal(vCelda);
-    vec3 N = normalizarSeguro(uNormalMatrix * nLocal);
     vec3 V = normalizarSeguro(uCameraPosition - vWorldPos);
 
     // El texel s del splatmap corresponde a u = s / (resolucionSplat - 1).
@@ -186,10 +253,11 @@ void main() {
     pr.dxXY = dFdx(vPosLocal.xy);
     pr.dyXY = dFdy(vPosLocal.xy);
 
-    // Suma de las capas con peso en el pixel. Los pesos se normalizan sobre
-    // las capas que existen: si solo tiene peso un canal sin capa, se ve la
-    // primera.
+    // Suma de las capas con peso en el pixel. Con uContrasteMezcla > 0 se usa
+    // height-based texture splatting para transiciones nitidas entre materiales.
     vec3 base = vec3(0.0);
+    vec3 normalTangenteMezclada = vec3(0.0);
+    float pesoNormal = 0.0;
     float total = 0.0;
     int grupos = (uNumCapas + 3) / 4;
     for (int g = 0; g < grupos; ++g) {
@@ -198,13 +266,36 @@ void main() {
             int i = g * 4 + k;
             float peso = pesos[k];
             if (i >= uNumCapas || peso < 0.002) continue;
-            base += peso * colorCapa(i, pr);
-            total += peso;
+            MuestraCapa mc = evaluarCapa(i, pr);
+            float wEfectivo = peso;
+            if (uContrasteMezcla > 0.01) {
+                wEfectivo = peso * exp(uContrasteMezcla * (peso + mc.altura * 0.5 - 1.0));
+            }
+            base += wEfectivo * mc.color;
+            if (mc.tieneNormal) {
+                normalTangenteMezclada += wEfectivo * mc.normalTangente;
+                pesoNormal += wEfectivo;
+            }
+            total += wEfectivo;
         }
     }
-    if (total > 1e-4) base /= total;
-    else if (uNumCapas > 0) base = colorCapa(0, pr);
-    else base = vec3(0.5);
+    if (total > 1e-4) {
+        base /= total;
+        if (pesoNormal > 1e-4) {
+            vec3 nTan = normalizarSeguro(mix(vec3(0.0, 0.0, 1.0), normalTangenteMezclada / pesoNormal,
+                                             clamp(pesoNormal / total, 0.0, 1.0)));
+            // Marco tangente local derivado de nLocal (eje X hacia +X, bitangente hacia +Z).
+            vec3 T = normalizarSeguro(vec3(1.0, 0.0, 0.0) - nLocal * nLocal.x);
+            vec3 B = normalizarSeguro(cross(nLocal, T));
+            nLocal = normalizarSeguro(T * nTan.x + B * nTan.y + nLocal * nTan.z);
+        }
+    } else if (uNumCapas > 0) {
+        base = evaluarCapa(0, pr).color;
+    } else {
+        base = vec3(0.5);
+    }
+
+    vec3 N = normalizarSeguro(uNormalMatrix * nLocal);
 
     vec3 color = uGlobalAmbient * base;
     for (int i = 0; i < MAX_LIGHTS; ++i) {

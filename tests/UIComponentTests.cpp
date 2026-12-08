@@ -245,7 +245,56 @@ void valoresFueraDeRango() {
           "un tipo desconocido se acota al valor por defecto");
     CHECK(widget.ancla == AnclaUI::ArribaIzquierda,
           "un anclaje desconocido se acota al valor por defecto");
+    CHECK(widget.alineacionTexto == AlineacionTextoUI::Izquierda &&
+              !widget.ajustarLinea,
+          "un payload v1 conserva alineacion izquierda y sin ajuste de linea");
     CHECK(widget.id == "x", "el identificador se lee bien");
+}
+
+void alineacionYAjusteLineaV2() {
+    const TempPruebas::CarpetaPrueba carpeta("funshi_ui_component_v2");
+    const std::filesystem::path archivo = carpeta.ruta() / "ui_v2.bin";
+
+    UIComponent original;
+    WidgetUI lbl;
+    lbl.id = "dialogo";
+    lbl.tipo = TipoWidgetUI::Etiqueta;
+    lbl.texto = "Texto largo de prueba";
+    lbl.alineacionTexto = AlineacionTextoUI::Derecha;
+    lbl.ajustarLinea = true;
+    original.lienzo().agregar(lbl);
+
+    WidgetUI btn;
+    btn.id = "jugar";
+    btn.tipo = TipoWidgetUI::Boton;
+    btn.texto = "Jugar";
+    btn.alineacionTexto = AlineacionTextoUI::Centro;
+    btn.ajustarLinea = false;
+    original.lienzo().agregar(btn);
+
+    {
+        std::ofstream out(archivo, std::ios::binary);
+        original.saveComponent(&out);
+        out.write(reinterpret_cast<const char*>(&CENTINELA), sizeof(CENTINELA));
+    }
+
+    UIComponent leido;
+    std::uint32_t trasLectura = 0;
+    {
+        std::ifstream in(archivo, std::ios::binary);
+        leido.loadComponent(&in);
+        in.read(reinterpret_cast<char*>(&trasLectura), sizeof(trasLectura));
+    }
+    CHECK(trasLectura == CENTINELA, "v2 deja el flujo alineado");
+    CHECK(leido.lienzo().widgets().size() == 2, "v2 recupera ambos widgets");
+    if (leido.lienzo().widgets().size() == 2) {
+        CHECK(leido.lienzo().widgets()[0].alineacionTexto == AlineacionTextoUI::Derecha &&
+                  leido.lienzo().widgets()[0].ajustarLinea == true,
+              "v2 conserva alineacion derecha y ajustarLinea=true");
+        CHECK(leido.lienzo().widgets()[1].alineacionTexto == AlineacionTextoUI::Centro &&
+                  leido.lienzo().widgets()[1].ajustarLinea == false,
+              "v2 conserva alineacion centro y ajustarLinea=false");
+    }
 }
 
 // Una cantidad de widgets disparatada se acota y el resto del archivo queda
@@ -294,6 +343,7 @@ int main() {
     roundTrip();
     payloadAjenoNoSeConsumeDeMas();
     valoresFueraDeRango();
+    alineacionYAjusteLineaV2();
     cantidadDeWidgetsDisparatada();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total

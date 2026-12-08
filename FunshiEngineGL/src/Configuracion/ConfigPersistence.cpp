@@ -275,6 +275,45 @@ ConfigPersistence::Proyecto ConfigPersistence::cargarProyecto(const std::string&
             p.gizmoGlobal = ed["gizmoGlobal"].get<bool>();
         if (ed.contains("camaraActivaId") && ed["camaraActivaId"].is_number_integer())
             p.camaraActivaId = ed["camaraActivaId"].get<int>();
+        if (ed.contains("camaraEdicion") && ed["camaraEdicion"].is_object()) {
+            const auto& ce = ed["camaraEdicion"];
+            bool valida = false;
+            if (ce.contains("posicion") && ce["posicion"].is_array() && ce["posicion"].size() == 3) {
+                bool ok = true;
+                for (int i = 0; i < 3; ++i) {
+                    if (!ce["posicion"][i].is_number()) { ok = false; break; }
+                    const float v = ce["posicion"][i].get<float>();
+                    if (!std::isfinite(v)) { ok = false; break; }
+                    p.camaraEdicion.posicion[i] = v;
+                }
+                if (ok) valida = true;
+            }
+            if (ce.contains("rotacion") && ce["rotacion"].is_array() && ce["rotacion"].size() == 4) {
+                bool ok = true;
+                float r[4] = {};
+                for (int i = 0; i < 4; ++i) {
+                    if (!ce["rotacion"][i].is_number()) { ok = false; break; }
+                    r[i] = ce["rotacion"][i].get<float>();
+                    if (!std::isfinite(r[i])) { ok = false; break; }
+                }
+                if (ok) {
+                    for (int i = 0; i < 4; ++i) p.camaraEdicion.rotacion[i] = r[i];
+                }
+            }
+            if (ce.contains("fov") && ce["fov"].is_number()) {
+                const float v = ce["fov"].get<float>();
+                if (std::isfinite(v) && v > 1.0f && v < 179.0f) p.camaraEdicion.fov = v;
+            }
+            if (ce.contains("orthoSize") && ce["orthoSize"].is_number()) {
+                const float v = ce["orthoSize"].get<float>();
+                if (std::isfinite(v) && v > 0.01f) p.camaraEdicion.orthoSize = v;
+            }
+            if (ce.contains("proyeccion") && ce["proyeccion"].is_number_integer()) {
+                const int pr = ce["proyeccion"].get<int>();
+                p.camaraEdicion.proyeccion = (pr == 1) ? 1 : 0;
+            }
+            p.camaraEdicion.configurada = valida;
+        }
         // Dimension: ausente o no entero -> 3D (proyectos previos al campo).
         if (ed.contains("dimension") && ed["dimension"].is_number_integer())
             p.dimension = dimensionProyectoDesdeEntero(ed["dimension"].get<int>());
@@ -303,6 +342,15 @@ void ConfigPersistence::guardarProyecto(const Proyecto& p, const std::string& no
     j["editor"]["gizmoOperacion"] = p.gizmoOperacion;
     j["editor"]["gizmoGlobal"] = p.gizmoGlobal;
     j["editor"]["camaraActivaId"] = p.camaraActivaId;
+    if (p.camaraEdicion.configurada) {
+        j["editor"]["camaraEdicion"] = {
+            {"posicion", {p.camaraEdicion.posicion[0], p.camaraEdicion.posicion[1], p.camaraEdicion.posicion[2]}},
+            {"rotacion", {p.camaraEdicion.rotacion[0], p.camaraEdicion.rotacion[1], p.camaraEdicion.rotacion[2], p.camaraEdicion.rotacion[3]}},
+            {"fov", p.camaraEdicion.fov},
+            {"orthoSize", p.camaraEdicion.orthoSize},
+            {"proyeccion", p.camaraEdicion.proyeccion},
+        };
+    }
     j["editor"]["dimension"] = dimensionProyectoAEntero(p.dimension);
     for (const auto& [nombre, abierta] : p.estadoVentanas)
         j["editor"]["ventanas"][nombre] = abierta;

@@ -36,8 +36,9 @@ namespace {
 // v1: ruta del .ftern, distancia de detalle y, por capa (siempre 4), nombre,
 // color, ruta de la textura y tamano de la textura.
 // v2: igual, con la cantidad de capas antes de la lista.
+// v3: agrega contrasteMezcla y, por capa, rutaNormal, fuerzaNormal y antiTiling.
 const char kTerrenoMagic[4] = {'F', 'T', 'E', '1'};
-const std::uint32_t kTerrenoVersion = 2;
+const std::uint32_t kTerrenoVersion = 3;
 const std::size_t kMaxCadena = 4096;
 
 void escribirCadena(std::ofstream* file, const std::string& texto) {
@@ -91,6 +92,7 @@ void Terreno::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&kTerrenoVersion), sizeof(kTerrenoVersion));
     escribirCadena(file, relativa(rutaDatos_));
     escribirFloat(file, distanciaDetalle_);
+    escribirFloat(file, contrasteMezcla_);
     const auto cantidad = static_cast<std::uint32_t>(capas_.size());
     file->write(reinterpret_cast<const char*>(&cantidad), sizeof(cantidad));
     for (const CapaTerreno& c : capas_) {
@@ -98,6 +100,10 @@ void Terreno::serializeComponent(std::ofstream* file) {
         for (float componente : c.color) escribirFloat(file, componente);
         escribirCadena(file, relativa(c.rutaTextura));
         escribirFloat(file, c.tamanoTextura);
+        escribirCadena(file, relativa(c.rutaNormal));
+        escribirFloat(file, c.fuerzaNormal);
+        const std::uint8_t anti = c.antiTiling ? 1u : 0u;
+        file->write(reinterpret_cast<const char*>(&anti), sizeof(anti));
     }
 }
 
@@ -113,11 +119,12 @@ void Terreno::deserializeComponent(std::ifstream* file) {
     }
     std::uint32_t version = 0;
     file->read(reinterpret_cast<char*>(&version), sizeof(version));
-    if (version != 1 && version != kTerrenoVersion) return;
+    if (version < 1 || version > kTerrenoVersion) return;
 
     std::string ruta;
     leerCadena(file, ruta);
     setDistanciaDetalle(leerFloat(file, 0.0f));
+    setContrasteMezcla(version >= 3 ? leerFloat(file, 0.0f) : 0.0f);
     std::uint32_t cantidad = kCapasIniciales;
     if (version >= 2) file->read(reinterpret_cast<char*>(&cantidad), sizeof(cantidad));
     if (!*file || cantidad < 1 || cantidad > static_cast<std::uint32_t>(kCapasMax)) return;
@@ -132,6 +139,19 @@ void Terreno::deserializeComponent(std::ifstream* file) {
         leerCadena(file, textura);
         c.rutaTextura = absoluta(textura);
         c.tamanoTextura = std::max(leerFloat(file, c.tamanoTextura), 0.01f);
+        if (version >= 3) {
+            std::string normal;
+            leerCadena(file, normal);
+            c.rutaNormal = absoluta(normal);
+            c.fuerzaNormal = std::clamp(leerFloat(file, 1.0f), 0.0f, 2.0f);
+            std::uint8_t anti = 0u;
+            file->read(reinterpret_cast<char*>(&anti), sizeof(anti));
+            c.antiTiling = (anti != 0u);
+        } else {
+            c.rutaNormal.clear();
+            c.fuerzaNormal = 1.0f;
+            c.antiTiling = false;
+        }
     }
     ++revisionCapas_;
     // Los datos se leen en onLoaded, cuando la escena termina de cargar el
