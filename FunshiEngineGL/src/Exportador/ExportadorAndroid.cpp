@@ -1,0 +1,510 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#include "ExportadorAndroid.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+#include "../Configuracion/EditorConfig.h"
+#include "../FileManager/Procesos/Proceso.h"
+#include "ConfigJuegoExportado.h"
+
+namespace fs = std::filesystem;
+
+namespace ExportadorAndroid {
+
+namespace {
+
+std::string escaparRutaCMake(const std::string& ruta) {
+    std::string out = ruta;
+    std::replace(out.begin(), out.end(), '\\', '/');
+    return out;
+}
+
+bool escribirArchivo(const fs::path& ruta, const std::string& contenido) {
+    std::error_code ec;
+    if (ruta.has_parent_path()) fs::create_directories(ruta.parent_path(), ec);
+    std::ofstream f(ruta, std::ios::out | std::ios::binary | std::ios::trunc);
+    if (!f.is_open()) return false;
+    f << contenido;
+    return f.good();
+}
+
+std::string rutaPaqueteJava(const std::string& pkg) {
+    std::string res = pkg;
+    std::replace(res.begin(), res.end(), '.', '/');
+    return res;
+}
+
+std::string buscarNdkEnSdk(const fs::path& sdk) {
+    std::error_code ec;
+    const fs::path ndkDir = sdk / "ndk";
+    if (!fs::is_directory(ndkDir, ec)) return {};
+    std::vector<fs::path> versiones;
+    for (const auto& entry : fs::directory_iterator(ndkDir, ec)) {
+        if (entry.is_directory(ec)) versiones.push_back(entry.path());
+    }
+    if (versiones.empty()) return {};
+    std::sort(versiones.begin(), versiones.end());
+    return versiones.back().string();
+}
+
+std::string buscarGradleEnPath() {
+    const char* pathEnv = std::getenv("PATH");
+    if (!pathEnv) return {};
+    const char sep =
+#if defined(_WIN32)
+        ';';
+#else
+        ':';
+#endif
+    std::stringstream ss(pathEnv);
+    std::string seg;
+    std::error_code ec;
+    while (std::getline(ss, seg, sep)) {
+        if (seg.empty()) continue;
+#if defined(_WIN32)
+        for (const char* nm : {"gradle.bat", "gradle.cmd", "gradle.exe"}) {
+            const fs::path p = fs::path(seg) / nm;
+            if (fs::is_regular_file(p, ec)) return p.string();
+        }
+#else
+        const fs::path p = fs::path(seg) / "gradle";
+        if (fs::is_regular_file(p, ec)) return p.string();
+#endif
+    }
+    return {};
+}
+
+std::string orientacionManifest(const std::string& orientacion) {
+    if (orientacion == "portrait") return "portrait";
+    if (orientacion == "sensor") return "fullSensor";
+    return "sensorLandscape";
+}
+
+}  // namespace
+
+EntornoAndroid detectarEntorno() {
+    EntornoAndroid env;
+    std::error_code ec;
+
+    for (const char* var : {"ANDROID_SDK_ROOT", "ANDROID_HOME"}) {
+        if (const char* v = std::getenv(var)) {
+            if (*v && fs::is_directory(v, ec)) {
+                env.sdkRoot = v;
+                break;
+            }
+        }
+    }
+    if (env.sdkRoot.empty()) {
+#if defined(_WIN32)
+        if (const char* local = std::getenv("LOCALAPPDATA")) {
+            const fs::path cand = fs::path(local) / "Android" / "Sdk";
+            if (fs::is_directory(cand, ec)) env.sdkRoot = cand.string();
+        }
+#else
+        if (const char* home = std::getenv("HOME")) {
+            const fs::path cand = fs::path(home) / "Android" / "Sdk";
+            if (fs::is_directory(cand, ec)) env.sdkRoot = cand.string();
+        }
+#endif
+    }
+
+    if (const char* ndk = std::getenv("ANDROID_NDK_HOME")) {
+        if (*ndk && fs::is_directory(ndk, ec)) env.ndkRoot = ndk;
+    }
+    if (env.ndkRoot.empty()) {
+        if (const char* ndk = std::getenv("ANDROID_NDK_ROOT")) {
+            if (*ndk && fs::is_directory(ndk, ec)) env.ndkRoot = ndk;
+        }
+    }
+    if (env.ndkRoot.empty() && !env.sdkRoot.empty()) {
+        env.ndkRoot = buscarNdkEnSdk(env.sdkRoot);
+    }
+
+    env.gradle = buscarGradleEnPath();
+    return env;
+}
+
+bool validarPackageName(const std::string& pkg) {
+    if (pkg.size() < 3) return false;
+    int segmentos = 0;
+    std::size_t inicio = 0;
+    while (inicio <= pkg.size()) {
+        const std::size_t punto = pkg.find('.', inicio);
+        const std::string seg =
+            (punto == std::string::npos) ? pkg.substr(inicio)
+                                         : pkg.substr(inicio, punto - inicio);
+        if (seg.empty()) return false;
+        if (!std::isalpha(static_cast<unsigned char>(seg[0])) && seg[0] != '_')
+            return false;
+        for (char c : seg) {
+            if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_')
+                return false;
+        }
+        ++segmentos;
+        if (punto == std::string::npos) break;
+        inicio = punto + 1;
+    }
+    return segmentos >= 2;
+}
+
+bool generarProyectoGradle(
+    const std::string& nombreProyecto,
+    const std::string& nombreApp,
+    const std::string& directorioSalida,
+    const std::string& raizEngine,
+    const ConfigAndroidExportacion& cfg,
+    const std::function<void(const std::string&)>& logFn,
+    std::string& errorOut) {
+    auto log = [&logFn](const std::string& m) {
+        if (logFn) logFn(m);
+    };
+
+    if (!validarPackageName(cfg.packageName)) {
+        errorOut = "Package name Android invalido: '" + cfg.packageName + "'";
+        return false;
+    }
+    if (directorioSalida.empty()) {
+        errorOut = "Directorio de salida vacio para exportacion Android.";
+        return false;
+    }
+
+    const fs::path raiz(directorioSalida);
+    const fs::path appDir = raiz / "app";
+    const fs::path mainDir = appDir / "src" / "main";
+    const fs::path javaPkgDir = mainDir / "java" / rutaPaqueteJava(cfg.packageName);
+    const fs::path cppDir = mainDir / "cpp";
+    const fs::path assetsDataDir = mainDir / "assets" / "Data";
+
+    std::error_code ec;
+    fs::create_directories(javaPkgDir, ec);
+    fs::create_directories(cppDir, ec);
+    fs::create_directories(assetsDataDir, ec);
+    if (ec) {
+        errorOut = "No se pudo crear estructura de proyecto Android: " + ec.message();
+        return false;
+    }
+
+    const std::string appLabel = nombreApp.empty() ? nombreProyecto : nombreApp;
+    const std::vector<std::string> abis =
+        cfg.abis.empty() ? std::vector<std::string>{"arm64-v8a"} : cfg.abis;
+    std::string abiFiltersStr;
+    for (std::size_t i = 0; i < abis.size(); ++i) {
+        if (i > 0) abiFiltersStr += ", ";
+        abiFiltersStr += "\"" + abis[i] + "\"";
+    }
+
+    // 1. settings.gradle.kts
+    escribirArchivo(
+        raiz / "settings.gradle.kts",
+        "pluginManagement {\n"
+        "    repositories {\n"
+        "        google()\n"
+        "        mavenCentral()\n"
+        "        gradlePluginPortal()\n"
+        "    }\n"
+        "}\n"
+        "dependencyResolutionManagement {\n"
+        "    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\n"
+        "    repositories {\n"
+        "        google()\n"
+        "        mavenCentral()\n"
+        "    }\n"
+        "}\n"
+        "rootProject.name = \"" + appLabel + "\"\n"
+        "include(\":app\")\n");
+
+    // 2. build.gradle.kts (root)
+    escribirArchivo(
+        raiz / "build.gradle.kts",
+        "plugins {\n"
+        "    id(\"com.android.application\") version \"8.5.2\" apply false\n"
+        "    id(\"org.jetbrains.kotlin.android\") version \"1.9.24\" apply false\n"
+        "}\n");
+
+    // 3. gradle.properties
+    escribirArchivo(
+        raiz / "gradle.properties",
+        "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\n"
+        "android.useAndroidX=true\n"
+        "kotlin.code.style=official\n");
+
+    // 4. app/build.gradle.kts
+    {
+        std::ostringstream g;
+        g << "plugins {\n"
+          << "    id(\"com.android.application\")\n"
+          << "    id(\"org.jetbrains.kotlin.android\")\n"
+          << "}\n\n"
+          << "android {\n"
+          << "    namespace = \"" << cfg.packageName << "\"\n"
+          << "    compileSdk = " << cfg.targetSdk << "\n\n"
+          << "    defaultConfig {\n"
+          << "        applicationId = \"" << cfg.packageName << "\"\n"
+          << "        minSdk = " << cfg.minSdk << "\n"
+          << "        targetSdk = " << cfg.targetSdk << "\n"
+          << "        versionCode = " << cfg.versionCode << "\n"
+          << "        versionName = \"" << cfg.versionName << "\"\n"
+          << "        ndk {\n"
+          << "            abiFilters += listOf(" << abiFiltersStr << ")\n"
+          << "        }\n"
+          << "        externalNativeBuild {\n"
+          << "            cmake {\n"
+          << "                arguments += listOf(\"-DFUNSHI_GLES3=ON\", \"-DBUILD_RUNTIME=ON\", \"-DANDROID_STL=c++_shared\")\n"
+          << "            }\n"
+          << "        }\n"
+          << "    }\n\n"
+          << "    buildFeatures {\n"
+          << "        prefab = true\n"
+          << "    }\n\n"
+          << "    externalNativeBuild {\n"
+          << "        cmake {\n"
+          << "            path = file(\"src/main/cpp/CMakeLists.txt\")\n"
+          << "            version = \"3.22.1\"\n"
+          << "        }\n"
+          << "    }\n\n"
+          << "    compileOptions {\n"
+          << "        sourceCompatibility = JavaVersion.VERSION_17\n"
+          << "        targetCompatibility = JavaVersion.VERSION_17\n"
+          << "    }\n"
+          << "    kotlinOptions {\n"
+          << "        jvmTarget = \"17\"\n"
+          << "    }\n"
+          << "}\n\n"
+          << "dependencies {\n"
+          << "    implementation(\"androidx.games:games-activity:3.0.5\")\n"
+          << "    implementation(\"androidx.core:core-ktx:1.13.1\")\n"
+          << "}\n";
+        escribirArchivo(appDir / "build.gradle.kts", g.str());
+    }
+
+    // 5. AndroidManifest.xml
+    {
+        std::ostringstream m;
+        m << "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+          << "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n"
+          << "    <uses-feature android:glEsVersion=\"0x00030000\" android:required=\"true\" />\n"
+          << "    <uses-permission android:name=\"android.permission.INTERNET\" />\n"
+          << "    <application\n"
+          << "        android:label=\"" << appLabel << "\"\n"
+          << "        android:hasCode=\"true\"\n"
+          << "        android:hardwareAccelerated=\"true\">\n"
+          << "        <activity\n"
+          << "            android:name=\".MainActivity\"\n"
+          << "            android:exported=\"true\"\n"
+          << "            android:screenOrientation=\"" << orientacionManifest(cfg.orientacion) << "\"\n"
+          << "            android:configChanges=\"orientation|screenSize|screenLayout|keyboardHidden\">\n"
+          << "            <meta-data android:name=\"android.app.lib_name\" android:value=\"funshi_game\" />\n"
+          << "            <intent-filter>\n"
+          << "                <action android:name=\"android.intent.action.MAIN\" />\n"
+          << "                <category android:name=\"android.intent.category.LAUNCHER\" />\n"
+          << "            </intent-filter>\n"
+          << "        </activity>\n"
+          << "    </application>\n"
+          << "</manifest>\n";
+        escribirArchivo(mainDir / "AndroidManifest.xml", m.str());
+    }
+
+    // 6. MainActivity.kt (GameActivity + puente Android WebView)
+    {
+        std::ostringstream kt;
+        kt << "package " << cfg.packageName << "\n\n"
+           << "import android.os.Bundle\n"
+           << "import android.webkit.WebView\n"
+           << "import android.webkit.WebViewClient\n"
+           << "import com.google.androidgamesdk.GameActivity\n\n"
+           << "class MainActivity : GameActivity() {\n"
+           << "    companion object {\n"
+           << "        init {\n"
+           << "            System.loadLibrary(\"funshi_game\")\n"
+           << "        }\n"
+           << "    }\n\n"
+           << "    private var webViewOverlay: WebView? = null\n\n"
+           << "    override fun onCreate(savedInstanceState: Bundle?) {\n"
+           << "        super.onCreate(savedInstanceState)\n"
+           << "    }\n\n"
+           << "    fun cargarInterfazWeb(rutaHtml: String) {\n"
+           << "        runOnUiThread {\n"
+           << "            val wv = webViewOverlay ?: WebView(this).also {\n"
+           << "                it.settings.javaScriptEnabled = true\n"
+           << "                it.webViewClient = WebViewClient()\n"
+           << "                webViewOverlay = it\n"
+           << "            }\n"
+           << "            wv.loadUrl(\"file://\" + rutaHtml)\n"
+           << "        }\n"
+           << "    }\n"
+           << "}\n";
+        escribirArchivo(javaPkgDir / "MainActivity.kt", kt.str());
+    }
+
+    // 7. app/src/main/cpp/CMakeLists.txt
+    {
+        const std::string engineNorm = escaparRutaCMake(raizEngine);
+        std::ostringstream cm;
+        cm << "cmake_minimum_required(VERSION 3.22.1)\n"
+           << "project(FunshiAndroidGame LANGUAGES CXX)\n\n"
+           << "set(CMAKE_CXX_STANDARD 17)\n"
+           << "set(CMAKE_CXX_STANDARD_REQUIRED ON)\n"
+           << "set(BUILD_RUNTIME ON CACHE BOOL \"\" FORCE)\n"
+           << "set(FUNSHI_GLES3 ON CACHE BOOL \"\" FORCE)\n"
+           << "set(FUNSHI_CEF OFF CACHE BOOL \"\" FORCE)\n"
+           << "set(ENABLE_ASAN OFF CACHE BOOL \"\" FORCE)\n\n"
+           << "find_package(game-activity REQUIRED CONFIG)\n"
+           << "include(\"" << engineNorm << "/cmake/AndroidDependencies.cmake\")\n"
+           << "add_subdirectory(\"" << engineNorm << "\" funshi_engine_build)\n\n"
+           << "add_library(funshi_game SHARED\n"
+           << "    \"" << engineNorm << "/src/Runtime/Android/MainAndroid.cpp\"\n"
+           << "    \"" << engineNorm << "/src/Runtime/Android/GestorAssetsAndroid.cpp\"\n"
+           << ")\n"
+           << "target_link_libraries(funshi_game PRIVATE\n"
+           << "    funshi_engine\n"
+           << "    game-activity::game-activity\n"
+           << "    ${FUNSHI_ANDROID_LIBS}\n"
+           << ")\n";
+        escribirArchivo(cppDir / "CMakeLists.txt", cm.str());
+    }
+
+    // 8. Copiar escena, InputActions.json, assets y scripts del proyecto
+    const std::string sceneBBDDOrigen = EditorConfig::rutaSceneBBDD(nombreProyecto);
+    if (fs::exists(sceneBBDDOrigen, ec)) {
+        fs::create_directories(assetsDataDir / "scenes", ec);
+        fs::copy_file(sceneBBDDOrigen, assetsDataDir / "scenes" / "Scene.db",
+                      fs::copy_options::overwrite_existing, ec);
+    }
+
+    std::string sceneDirOrigen = EditorConfig::rutaSceneDir(nombreProyecto);
+    while (!sceneDirOrigen.empty() &&
+           (sceneDirOrigen.back() == '/' || sceneDirOrigen.back() == '\\')) {
+        sceneDirOrigen.pop_back();
+    }
+    if (fs::exists(sceneDirOrigen, ec)) {
+        fs::copy(sceneDirOrigen, assetsDataDir / "scenes" / "SceneDir",
+                 fs::copy_options::recursive | fs::copy_options::overwrite_existing,
+                 ec);
+    }
+
+    const std::string inputActionsOrigen =
+        EditorConfig::directorioMemory(nombreProyecto) + "/InputActions.json";
+    if (fs::exists(inputActionsOrigen, ec)) {
+        fs::create_directories(assetsDataDir / "Data", ec);
+        fs::copy_file(inputActionsOrigen,
+                      assetsDataDir / "Data" / "InputActions.json",
+                      fs::copy_options::overwrite_existing, ec);
+        log("InputActions.json incluido en assets/Data/Data/");
+    }
+
+    const std::string srcProyecto = EditorConfig::directorioSrc(nombreProyecto);
+    if (fs::exists(srcProyecto, ec)) {
+        for (const auto& entry : fs::directory_iterator(srcProyecto, ec)) {
+            if (ec) continue;
+            fs::copy(entry.path(), assetsDataDir / entry.path().filename(),
+                     fs::copy_options::recursive | fs::copy_options::overwrite_existing,
+                     ec);
+        }
+    }
+
+    // Scripts: .java y .kt van a app/src/main/java/ (compilados a DEX para ART);
+    // .cpp y .rs van a app/src/main/cpp/scripts/.
+    const std::string scriptsOrigen = EditorConfig::directorioScripts(nombreProyecto);
+    if (fs::exists(scriptsOrigen, ec)) {
+        for (const auto& entry : fs::recursive_directory_iterator(scriptsOrigen, ec)) {
+            if (ec || !entry.is_regular_file(ec)) continue;
+            const std::string ext = entry.path().extension().string();
+            if (ext == ".java" || ext == ".kt") {
+                fs::copy_file(entry.path(),
+                              mainDir / "java" / entry.path().filename(),
+                              fs::copy_options::overwrite_existing, ec);
+            } else if (ext == ".cpp" || ext == ".h" || ext == ".rs") {
+                fs::create_directories(cppDir / "scripts", ec);
+                fs::copy_file(entry.path(),
+                              cppDir / "scripts" / entry.path().filename(),
+                              fs::copy_options::overwrite_existing, ec);
+            }
+        }
+    }
+
+    // Manifiesto JuegoExportado.json dentro de assets/Data/
+    ConfigJuegoExportado::Datos datosExport;
+    datosExport.proyecto = nombreProyecto;
+    datosExport.modoJuego = true;
+    ConfigJuegoExportado::escribir(
+        ConfigJuegoExportado::rutaPorDefecto(assetsDataDir.string()),
+        datosExport);
+
+    log("Proyecto Android Gradle/NDK generado en: " + directorioSalida);
+    return true;
+}
+
+bool exportar(
+    const std::string& nombreProyecto,
+    const std::string& nombreApp,
+    const std::string& directorioSalida,
+    const std::string& raizEngine,
+    const ConfigAndroidExportacion& cfg,
+    const std::string& rutaLog,
+    const std::function<void(const std::string&)>& logFn,
+    const std::function<void(float, const std::string&)>& progresoFn,
+    std::string& errorOut) {
+    auto prog = [&progresoFn](float p, const std::string& msg) {
+        if (progresoFn) progresoFn(p, msg);
+    };
+    auto log = [&logFn](const std::string& m) {
+        if (logFn) logFn(m);
+    };
+
+    prog(0.15f, "Generando proyecto Gradle/NDK Android");
+    if (!generarProyectoGradle(nombreProyecto, nombreApp, directorioSalida,
+                               raizEngine, cfg, logFn, errorOut)) {
+        return false;
+    }
+
+    if (cfg.soloGenerarProyectoGradle) {
+        prog(1.0f, "Proyecto Android Gradle generado");
+        return true;
+    }
+
+    const EntornoAndroid env = detectarEntorno();
+    if (!env.listoParaCompilarApk()) {
+        log("Entorno Android incompleto (SDK='" + env.sdkRoot + "', NDK='" +
+            env.ndkRoot + "', gradle='" + env.gradle +
+            "'). Se dejo el proyecto Android Gradle listo para abrir en Android Studio.");
+        prog(1.0f, "Proyecto Gradle generado (sin compilacion APK local)");
+        return true;
+    }
+
+    const std::string tarea = cfg.generarAab ? "bundleRelease" : "assembleRelease";
+    prog(0.55f, "Compilando " + tarea + " con Gradle + Android NDK");
+    const int rc = Proceso::ejecutar({env.gradle, tarea}, rutaLog,
+                                     directorioSalida, {}, false);
+    if (rc != 0) {
+        errorOut = "Gradle fallo ejecutando " + tarea + " (revisa el log: " +
+                   rutaLog + ")";
+        return false;
+    }
+
+    prog(1.0f, "Compilacion Android completada (" + tarea + ")");
+    return true;
+}
+
+}  // namespace ExportadorAndroid

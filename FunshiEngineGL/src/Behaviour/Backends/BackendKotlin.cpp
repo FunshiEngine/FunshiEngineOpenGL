@@ -74,7 +74,8 @@ bool BackendKotlin::asegurarSdkKotlinCompilado(std::string& clasesDirOut,
 
     std::error_code ec;
     const fs::path marker = fs::path(clasesDir) / "ScriptFunshi.class";
-    bool necesitaCompilar = !fs::exists(marker, ec);
+    const fs::path markerUi = fs::path(clasesDir) / "InterfazKotlin.class";
+    bool necesitaCompilar = !fs::exists(marker, ec) || !fs::exists(markerUi, ec);
     if (!necesitaCompilar) {
         const auto tClass = fs::last_write_time(marker, ec);
         std::error_code ecSrc;

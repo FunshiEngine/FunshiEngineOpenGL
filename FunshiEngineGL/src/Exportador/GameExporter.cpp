@@ -206,6 +206,26 @@ void GameExporter::runExportacionInterna() {
     // que se exporto lo que el usuario pedia.
     log("Iniciando exportación de: " + cfg_.nombreProyectoExportado +
         " (proyecto: " + cfg_.nombreProyecto + ")");
+
+    if (cfg_.plataforma == Plataforma::Android) {
+        std::string errAndroid;
+        const std::string engineSrc = raizDelEngine();
+        const bool ok = ExportadorAndroid::exportar(
+            cfg_.nombreProyecto, cfg_.nombreEjecutable, cfg_.directorioSalida,
+            engineSrc, cfg_.android, rutaLog_,
+            [this](const std::string& m) { log(m); },
+            [this](float p, const std::string& e) { progreso(p, e); },
+            errAndroid);
+        if (!ok) {
+            finalizar(false, errAndroid.empty() ? "Error exportando a Android"
+                                                : errAndroid);
+            return;
+        }
+        finalizar(true, "Exportación Android completada en: " +
+                            cfg_.directorioSalida);
+        return;
+    }
+
     progreso(0.05f, "Preparando directorio de build");
 
     // Directorio temporal de build: uno propio por exportacion, en la carpeta

@@ -216,6 +216,11 @@ if(BUILD_ENGINE)
     list(REMOVE_ITEM SOURCES ${SRC_DIR}/main.cpp
         ${SRC_DIR}/MainArranque.cpp ${SRC_DIR}/MainGUI.cpp ${SRC_DIR}/MainBucle.cpp)
     list(REMOVE_ITEM SOURCES ${SRC_DIR}/Runtime/main_juego.cpp)
+    if(NOT ANDROID)
+        list(REMOVE_ITEM SOURCES
+            ${SRC_DIR}/Runtime/Android/MainAndroid.cpp
+            ${SRC_DIR}/Runtime/Android/GestorAssetsAndroid.cpp)
+    endif()
 
     # El backend Java se compila cuando FUNSHI_JAVA=ON y hay JDK disponible.
     # Debe ir en la libreria principal (funshi_engine) para que los juegos
@@ -1208,6 +1213,28 @@ if(WIN32)
     target_compile_definitions(interfaz-grafica-tests PRIVATE _HAS_STD_BYTE=0)
 endif()
 add_test(NAME interfaz-grafica-tests COMMAND interfaz-grafica-tests)
+set_tests_properties(interfaz-grafica-tests PROPERTIES RESOURCE_LOCK jvm_scripts_cache)
+
+# --- Pruebas headless de soporte Android (GLES 3.0, WebView y Gradle/NDK) ---
+add_executable(android-support-tests
+    ${FUNSHI_TESTS_CI_DIR}/AndroidSupportTests.cpp
+)
+target_include_directories(android-support-tests PRIVATE
+    ${SRC_DIR}
+    ${FUNSHI_TESTS_CI_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+)
+target_link_libraries(android-support-tests PRIVATE funshi_engine)
+set_target_properties(android-support-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+if(WIN32)
+    target_link_libraries(android-support-tests PRIVATE dbghelp)
+    target_compile_definitions(android-support-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
+add_test(NAME android-support-tests COMMAND android-support-tests)
 
 # --- Pruebas headless del sistema de Prefabs (round-trip y validacion) -------
 # Cubre: guardar prefab -> instanciar -> conservar nombre, tag, jerarquia,
@@ -2152,7 +2179,7 @@ if(FUNSHI_JAVA)
         target_link_libraries(scripts-java-tests PRIVATE Threads::Threads)
     endif()
     add_test(NAME scripts-java-tests COMMAND scripts-java-tests)
-    set_tests_properties(scripts-java-tests PROPERTIES SKIP_RETURN_CODE 77)
+    set_tests_properties(scripts-java-tests PROPERTIES SKIP_RETURN_CODE 77 RESOURCE_LOCK jvm_scripts_cache)
 
     # Pruebas end-to-end del backend Kotlin (.kt sobre JVM compartida).
     add_executable(scripts-kotlin-tests
@@ -2171,6 +2198,7 @@ if(FUNSHI_JAVA)
         target_compile_definitions(scripts-kotlin-tests PRIVATE _HAS_STD_BYTE=0)
     endif()
     add_test(NAME scripts-kotlin-tests COMMAND scripts-kotlin-tests)
+    set_tests_properties(scripts-kotlin-tests PROPERTIES RESOURCE_LOCK jvm_scripts_cache)
 endif()
 
 # Pruebas del backend Rust (.rs -> cdylib sobre ABI C).

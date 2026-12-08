@@ -78,7 +78,15 @@ private:
     bool cerrado_ = false;
     char nombreEjecutable_[256] = "MiJuego";
     char nombreProyectoExportado_[256] = "Exportacion";
-    int plataformaIdx_ = 0; // 0 = Linux, 1 = Windows
+    int plataformaIdx_ = 0; // 0 = Linux, 1 = Windows, 2 = Android
+    // Opciones especificas de Android:
+    char androidPackage_[128] = "com.funshi.juego";
+    int androidVersionCode_ = 1;
+    char androidVersionName_[32] = "1.0.0";
+    int androidOrientacionIdx_ = 0;  // 0 = landscape, 1 = portrait, 2 = sensor
+    bool androidAbiArm64_ = true;
+    bool androidAbiX86_64_ = false;
+    bool androidGenerarAab_ = false;
     std::unique_ptr<GameExporter> exporter_;
     // Pool de hilos donde corre la exportacion (trabajo pesado en segundo
     // plano). Se crea al exportar y se inyecta en el exportador.
