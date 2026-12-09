@@ -18,11 +18,27 @@
 */
 #include "EngineTime.h"
 
+#include <chrono>
+#include <thread>
+#if !defined(__ANDROID__)
 // glfwGetTime: solo el reloj de GLFW, sin ningun estado de GL encima.
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#include <chrono>
-#include <thread>
+#endif
+
+namespace {
+
+double tiempoActualSegundos() {
+#if defined(__ANDROID__)
+    using Clock = std::chrono::steady_clock;
+    static const auto inicio = Clock::now();
+    return std::chrono::duration<double>(Clock::now() - inicio).count();
+#else
+    return glfwGetTime();
+#endif
+}
+
+}  // namespace
 
 float Time::deltaTime = 0.0f;
 float Time::lastFrameTime = 0.0f;
@@ -31,14 +47,14 @@ int Time::frameCount = 0;
 float Time::currentFPS = 0.0f;
 
 void Time::start() {
-    lastFrameTime = static_cast<float>(glfwGetTime());
+    lastFrameTime = static_cast<float>(tiempoActualSegundos());
     fpsLastTime = lastFrameTime;
     frameCount = 0;
     currentFPS = 0.0f;
 }
 
 void Time::update() {
-    const float currentTime = static_cast<float>(glfwGetTime());
+    const float currentTime = static_cast<float>(tiempoActualSegundos());
     deltaTime = currentTime - lastFrameTime;
     lastFrameTime = currentTime;
     ++frameCount;
@@ -60,7 +76,7 @@ float Time::getFPS() {
 void Time::limitFPS(int targetFPS) {
     if (targetFPS <= 0) return;
     const float targetFrameTime = 1.0f / targetFPS;
-    const float elapsed = static_cast<float>(glfwGetTime()) - lastFrameTime;
+    const float elapsed = static_cast<float>(tiempoActualSegundos()) - lastFrameTime;
     const float remainingTime = targetFrameTime - elapsed;
     if (remainingTime > 0.0f) {
         std::this_thread::sleep_for(

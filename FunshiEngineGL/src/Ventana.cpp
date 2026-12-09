@@ -88,6 +88,7 @@ std::string ubicarLogoVentana() {
 // junto al nombre de la aplicacion). GLFW no soporta iconos en macOS, en el
 // resto el WM lo escala solo; si el PNG no aparece (build sin Imagenes/) se
 // omite sin romper el arranque.
+#if !defined(__ANDROID__)
 void aplicarIconoVentana(GLFWwindow* window) {
 #ifdef __APPLE__
     (void)window;
@@ -107,6 +108,7 @@ void aplicarIconoVentana(GLFWwindow* window) {
     stbi_image_free(pixeles);
 #endif
 }
+#endif
 
 } // namespace
 
@@ -133,6 +135,10 @@ int Ventana::getHeight() const {
 }
 
 int Ventana::initVentana() {
+#if defined(__ANDROID__)
+    // En Android la ventana y el contexto EGL los gestiona GameActivity/MainAndroid.
+    return Rendering::Backend::activeBackend().init() ? 0 : -1;
+#else
     if (!glfwInit()) return -1;
 
     // El engine pide un contexto 3.3 core: todo el render es moderno (shaders,
@@ -191,6 +197,7 @@ int Ventana::initVentana() {
     std::cout << Rendering::Backend::activeBackend().diagnosticoGPU()
               << std::endl;
     return 0;
+#endif
 }
 
 void Ventana::redimension(int ventanaWidthEjeX, int ventanaHeightEjeY) {

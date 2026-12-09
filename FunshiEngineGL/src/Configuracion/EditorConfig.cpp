@@ -249,7 +249,8 @@ void EditorConfig::cargarGeneral(const std::string& ruta) {
     datos_.volumenMaestro = g.volumenMaestro;
     datos_.escalaInterfaz = g.escalaInterfaz;
     datos_.apariencia = g.apariencia;
-    datos_.atajosEditor = g.atajosEditor;
+    datos_.perfilesAtajos = g.perfilesAtajos;
+    datos_.atajosEditor = g.perfilesAtajos.global3D;
     datos_.modsMotor = g.mods;
 }
 
@@ -296,7 +297,12 @@ void EditorConfig::guardarGeneral(const std::string& ruta) {
     g.volumenMaestro = datos_.volumenMaestro;
     g.escalaInterfaz = datos_.escalaInterfaz;
     g.apariencia = datos_.apariencia;
-    g.atajosEditor = datos_.atajosEditor;
+    if (datos_.perfilesAtajos.global3D == MapaAtajosEditor::porDefecto3D() &&
+        datos_.atajosEditor != MapaAtajosEditor::porDefecto3D()) {
+        datos_.perfilesAtajos.global3D = datos_.atajosEditor;
+    }
+    g.perfilesAtajos = datos_.perfilesAtajos;
+    g.atajosEditor = datos_.perfilesAtajos.global3D;
     g.mods = datos_.modsMotor;
 
     ConfigPersistence::guardarGeneral(g, ruta);

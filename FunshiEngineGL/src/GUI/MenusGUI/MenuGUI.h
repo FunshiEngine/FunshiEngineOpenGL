@@ -115,6 +115,8 @@ public:
 
     const MapaAtajosEditor& getAtajosEditor() const noexcept;
     void setAtajosEditor(const MapaAtajosEditor& valor);
+    const GestorPerfilesAtajosEditor& getPerfilesAtajos() const noexcept;
+    void setPerfilesAtajos(const GestorPerfilesAtajosEditor& valor);
 
     // Accion global "Restablecer configuracion" (Opciones): vuelve el modelo a
     // los defaults y publica ReiniciarConfiguracion para que main reapique

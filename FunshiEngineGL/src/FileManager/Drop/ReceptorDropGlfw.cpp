@@ -18,7 +18,9 @@
 */
 #include "ReceptorDropGlfw.h"
 
+#if !defined(__ANDROID__)
 #include <GLFW/glfw3.h>
+#endif
 
 namespace {
 
@@ -35,14 +37,18 @@ ReceptorDropGlfw::~ReceptorDropGlfw() { desregistrar(); }
 void ReceptorDropGlfw::registrar(void* ventana) {
     this->ventana = ventana;
     g_receptorActivo = this;
+#if !defined(__ANDROID__)
     glfwSetDropCallback(static_cast<GLFWwindow*>(ventana),
                         &ReceptorDropGlfw::alSoltar);
+#endif
 }
 
 void ReceptorDropGlfw::desregistrar() {
+#if !defined(__ANDROID__)
     if (ventana != nullptr) {
         glfwSetDropCallback(static_cast<GLFWwindow*>(ventana), nullptr);
     }
+#endif
     ventana = nullptr;
     if (g_receptorActivo == this) g_receptorActivo = nullptr;
 }

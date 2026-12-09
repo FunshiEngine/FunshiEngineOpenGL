@@ -87,7 +87,17 @@ inline std::vector<std::filesystem::path> raicesCandidatas(
         raices.push_back(p);
     };
 
-    if (!exeDir.empty()) agregar(fs::path(exeDir) / "kotlin");
+    if (!exeDir.empty()) {
+        agregar(fs::path(exeDir) / "kotlin");
+        agregar(fs::path(exeDir) / "FunshiEngine-DATA" / "Toolchains" / "kotlin" / "kotlinc");
+        agregar(fs::path(exeDir) / "FunshiEngine-DATA" / "Toolchains" / "kotlin");
+    }
+    if (const char* dataDir = std::getenv("FUNSHI_DATA_DIR")) {
+        if (*dataDir) {
+            agregar(fs::path(dataDir) / "Toolchains" / "kotlin" / "kotlinc");
+            agregar(fs::path(dataDir) / "Toolchains" / "kotlin");
+        }
+    }
     if (const char* home = std::getenv("KOTLIN_HOME")) {
         if (*home) agregar(fs::path(home));
     }

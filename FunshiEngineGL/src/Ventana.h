@@ -25,9 +25,13 @@
 #define _HAS_STD_BYTE 0
 #endif
 
+#if defined(__ANDROID__)
+struct GLFWwindow;
+#else
 // Solo el tipo GLFWwindow; el contexto/estado GL vive en el backend.
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
+#endif
 
 class Ventana {
 private:

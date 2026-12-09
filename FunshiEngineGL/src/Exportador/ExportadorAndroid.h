@@ -31,7 +31,10 @@ struct ConfigAndroidExportacion {
     int targetSdk = 34;
     std::vector<std::string> abis = {"arm64-v8a"};
     std::string orientacion = "landscape";  // "landscape" | "portrait" | "sensor"
+    bool modoDebug = true;                  // true = assembleDebug (firmado para pruebas), false = release
     bool generarAab = false;                // false = APK, true = AAB
+    bool desplegarEnDispositivo = false;    // instala y abre el APK via adb al terminar
+    std::string serialDispositivo;          // vacio = primer dispositivo adb conectado
     bool soloGenerarProyectoGradle = false; // util para CI/tests sin SDK Android
 };
 
@@ -55,6 +58,10 @@ EntornoAndroid detectarEntorno();
 // Valida que un packageName cumpla el formato Java/Android (al menos dos
 // segmentos separados por punto, identificadores validos).
 bool validarPackageName(const std::string& pkg);
+
+// Localiza el archivo .apk generado dentro de un proyecto Gradle Android.
+std::string buscarApkGenerado(const std::string& directorioSalida,
+                              bool preferirDebug = true);
 
 // Genera la estructura completa de proyecto Android Gradle + CMake NDK +
 // GameActivity + MainActivity.kt (con puente Android WebView) + assets + scripts.

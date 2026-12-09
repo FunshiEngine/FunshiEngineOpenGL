@@ -36,6 +36,7 @@
 #include "../Particulas/SistemaParticulas.h"
 #include "Editor/OperacionGizmo.h"
 #include "../WebUI/EstadoInterfaces.h"
+#include "../GUI/SimuladorMovil/SimuladorTelefonoGUI.h"
 #include "Juego/OverlayInterfaces.h"
 class CameraComponent;
 class EditorController;
@@ -232,6 +233,14 @@ private:
     bool sceneViewActivo_ = false;
     bool sceneViewHovered_ = false;
     ImDrawList* sceneViewDrawList_ = nullptr;
+    SimuladorTelefonoGUI simuladorTelefono_;
+    struct MargenesSegurosUI {
+        float izquierda = 0.0f;
+        float derecha = 0.0f;
+        float arriba = 0.0f;
+        float abajo = 0.0f;
+    };
+    MargenesSegurosUI margenesSegurosUI_;
     void pintarPanelSceneView();
     // Muestra las vistas previas del SceneRenderer (textura FBO por camara con
     // "Vista previa" activo) como ventanas ImGui.
@@ -443,6 +452,13 @@ public:
     void setVentanaCamarasAbierta(bool abierta) noexcept;
     bool getVentanaAccionesAbierta() const noexcept { return ventanaAccionesAbierta_; }
     void setVentanaAccionesAbierta(bool abierta) noexcept { ventanaAccionesAbierta_ = abierta; }
+    void setMargenesSegurosUI(float izquierda, float derecha,
+                              float arriba, float abajo) noexcept {
+        margenesSegurosUI_.izquierda = izquierda > 0.0f ? izquierda : 0.0f;
+        margenesSegurosUI_.derecha = derecha > 0.0f ? derecha : 0.0f;
+        margenesSegurosUI_.arriba = arriba > 0.0f ? arriba : 0.0f;
+        margenesSegurosUI_.abajo = abajo > 0.0f ? abajo : 0.0f;
+    }
 
     // Estado de la compilacion de scripts para la barra "Estado".
     bool compilacionEnCurso() const noexcept { return compilacionEnCurso_; }

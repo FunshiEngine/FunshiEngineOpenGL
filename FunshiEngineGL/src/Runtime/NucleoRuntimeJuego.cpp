@@ -120,6 +120,13 @@ void NucleoRuntimeJuego::reanudar() {
     }
 }
 
+void NucleoRuntimeJuego::fijarMargenesSegurosUI(float izquierda, float derecha,
+                                                float arriba, float abajo) {
+    if (escena_) {
+        escena_->setMargenesSegurosUI(izquierda, derecha, arriba, abajo);
+    }
+}
+
 void NucleoRuntimeJuego::inyectarTecla(int codigoGlfw, int accion) {
     if (escena_) escena_->registrarTeclaScript(codigoGlfw, accion);
 }

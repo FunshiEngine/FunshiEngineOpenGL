@@ -42,7 +42,11 @@
 #endif
 
 #if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+#include <EGL/egl.h>
 #include <GLES3/gl3.h>
+#ifndef GLAPIENTRY
+#define GLAPIENTRY GL_APIENTRY
+#endif
 #ifndef GL_CLAMP_TO_BORDER
 #define GL_CLAMP_TO_BORDER GL_CLAMP_TO_EDGE
 #endif
@@ -51,6 +55,9 @@
 #endif
 #ifndef GL_TEXTURE_BORDER_COLOR
 #define GL_TEXTURE_BORDER_COLOR 0x1004
+#endif
+#ifndef GL_MULTISAMPLE
+#define GL_MULTISAMPLE 0x809D
 #endif
 #else
 #define GLFW_INCLUDE_NONE
@@ -164,7 +171,9 @@ typedef char GLchar;
 #endif
 #endif
 
+#if !defined(FUNSHI_GLES3) && !defined(__ANDROID__)
 #include <GLFW/glfw3.h>
+#endif
 #include <type_traits>
 
 // Las funciones modernas (shaders + VAO/VBO) no estan declaradas en el gl.h
@@ -176,7 +185,7 @@ typedef char GLchar;
 namespace GLFuncs {
 
 typedef GLuint (GLAPIENTRY* FN_CreateShader)(GLenum);
-typedef void (GLAPIENTRY* FN_ShaderSource)(GLuint, GLsizei, const GLchar**,
+typedef void (GLAPIENTRY* FN_ShaderSource)(GLuint, GLsizei, const GLchar* const*,
                                            const GLint*);
 typedef void (GLAPIENTRY* FN_CompileShader)(GLuint);
 typedef void (GLAPIENTRY* FN_GetShaderiv)(GLuint, GLenum, GLint*);
@@ -253,10 +262,48 @@ inline bool inicializado = false;
 
 template <typename T>
 inline void cargarFuncion(const char* nombre, T& destino) {
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+    if (!destino) destino = reinterpret_cast<T>(eglGetProcAddress(nombre));
+#else
     if (!destino) destino = reinterpret_cast<T>(glfwGetProcAddress(nombre));
+#endif
 }
 
 inline bool init() {
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+    // En OpenGL ES 3.0 todas las funciones core estan enlazadas en libGLESv3.
+    pfnCreateShader = &glCreateShader;
+    pfnShaderSource = &glShaderSource;
+    pfnCompileShader = &glCompileShader;
+    pfnGetShaderiv = &glGetShaderiv;
+    pfnGetShaderInfoLog = &glGetShaderInfoLog;
+    pfnDeleteShader = &glDeleteShader;
+    pfnCreateProgram = &glCreateProgram;
+    pfnAttachShader = &glAttachShader;
+    pfnLinkProgram = &glLinkProgram;
+    pfnGetProgramiv = &glGetProgramiv;
+    pfnGetProgramInfoLog = &glGetProgramInfoLog;
+    pfnDeleteProgram = &glDeleteProgram;
+    pfnUseProgram = &glUseProgram;
+    pfnGetUniformLocation = &glGetUniformLocation;
+    pfnGetAttribLocation = &glGetAttribLocation;
+    pfnUniformMatrix4fv = &glUniformMatrix4fv;
+    pfnUniformMatrix3fv = &glUniformMatrix3fv;
+    pfnUniform3fv = &glUniform3fv;
+    pfnUniform4fv = &glUniform4fv;
+    pfnUniform1f = &glUniform1f;
+    pfnUniform1i = &glUniform1i;
+    pfnActiveTexture = &glActiveTexture;
+    pfnGenVertexArrays = &glGenVertexArrays;
+    pfnDeleteVertexArrays = &glDeleteVertexArrays;
+    pfnBindVertexArray = &glBindVertexArray;
+    pfnEnableVertexAttribArray = &glEnableVertexAttribArray;
+    pfnVertexAttribPointer = &glVertexAttribPointer;
+    pfnGenBuffers = &glGenBuffers;
+    pfnDeleteBuffers = &glDeleteBuffers;
+    pfnBindBuffer = &glBindBuffer;
+    pfnBufferData = &glBufferData;
+#else
     cargarFuncion("glCreateShader", pfnCreateShader);
     cargarFuncion("glShaderSource", pfnShaderSource);
     cargarFuncion("glCompileShader", pfnCompileShader);
@@ -288,6 +335,7 @@ inline bool init() {
     cargarFuncion("glDeleteBuffers", pfnDeleteBuffers);
     cargarFuncion("glBindBuffer", pfnBindBuffer);
     cargarFuncion("glBufferData", pfnBufferData);
+#endif
 
     // Resultado de la carga: el backend esta disponible solo si se pudieron
     // resolver TODAS las funciones que usa. Queda en una variable para que
