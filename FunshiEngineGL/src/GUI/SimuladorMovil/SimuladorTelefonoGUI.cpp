@@ -122,8 +122,10 @@ float SimuladorTelefonoGUI::renderBarraControles() {
                     mensajeDispositivo_ = "scrcpy lanzado.";
                 }
             }
+            ImGui::Separator();
+            ImGui::TextDisabled(
+                "Para instalar y abrir tu juego en el telefono: menu Android -> Exportar y ejecutar.");
             if (!emuOk || !scrcpyOk) {
-                ImGui::Separator();
                 ImGui::TextDisabled(
                     "Instala Emulador o scrcpy en Opciones -> Proyectos -> Pruebas y Entorno.");
             }

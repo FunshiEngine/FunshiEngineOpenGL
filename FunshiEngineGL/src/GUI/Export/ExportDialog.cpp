@@ -23,7 +23,9 @@
 #include "Toolchains/GestorToolchains.h"
 
 #include <imgui.h>
+#include <cctype>
 #include <chrono>
+#include <cstdio>
 #include <memory>
 #include <cmath>
 #include <filesystem>
@@ -32,8 +34,74 @@
 
 using Localizacion::Texto;
 
+namespace {
+
+std::string slugPaqueteAndroid(const std::string& nombre) {
+    std::string out;
+    for (unsigned char c : nombre) {
+        if (std::isalnum(c)) {
+            out.push_back(static_cast<char>(std::tolower(c)));
+        }
+    }
+    if (out.empty() || std::isdigit(static_cast<unsigned char>(out[0]))) {
+        out = "juego" + out;
+    }
+    return out;
+}
+
+}  // namespace
+
 ExportDialog::ExportDialog(const std::string& proyectoActual)
-    : proyectoActual_(proyectoActual) {}
+    : proyectoActual_(proyectoActual) {
+    aplicarValoresPorDefectoProyecto();
+}
+
+void ExportDialog::setProyectoActual(const std::string& proyecto) {
+    proyectoActual_ = proyecto;
+    aplicarValoresPorDefectoProyecto();
+}
+
+void ExportDialog::aplicarValoresPorDefectoProyecto() {
+    if (proyectoActual_.empty()) return;
+    std::snprintf(nombreEjecutable_, sizeof(nombreEjecutable_), "%s",
+                  proyectoActual_.c_str());
+    std::snprintf(nombreProyectoExportado_, sizeof(nombreProyectoExportado_),
+                  "%sExport", proyectoActual_.c_str());
+    const std::string pkg = "com.funshi." + slugPaqueteAndroid(proyectoActual_);
+    std::snprintf(androidPackage_, sizeof(androidPackage_), "%s", pkg.c_str());
+}
+
+void ExportDialog::refrescarDispositivosAndroid() {
+    dispositivosAndroid_.clear();
+    for (const auto& d : GestorToolchains::global().listarDispositivosAdb()) {
+        if (d.estadoAdb == "device") {
+            dispositivosAndroid_.push_back(d);
+        }
+    }
+    if (dispositivoAndroidIdx_ >= static_cast<int>(dispositivosAndroid_.size())) {
+        dispositivoAndroidIdx_ = 0;
+    }
+    dispositivosConsultados_ = true;
+}
+
+void ExportDialog::seleccionarPlataformaAndroid(bool desplegarAlFinalizar) {
+    const auto plataformas = GameExporter::plataformasDisponibles();
+    for (std::size_t i = 0; i < plataformas.size(); ++i) {
+        if (plataformas[i] == GameExporter::Plataforma::Android) {
+            plataformaIdx_ = static_cast<int>(i);
+            break;
+        }
+    }
+    if (!proyectoActual_.empty()) {
+        std::snprintf(nombreProyectoExportado_, sizeof(nombreProyectoExportado_),
+                      "%sAndroid", proyectoActual_.c_str());
+    }
+    refrescarDispositivosAndroid();
+    androidModoDebug_ = true;
+    androidGenerarAab_ = false;
+    androidDesplegarAlFinalizar_ =
+        desplegarAlFinalizar && !dispositivosAndroid_.empty();
+}
 
 ExportDialog::~ExportDialog() {
     // Unir el hilo de exportacion ANTES de que se destruyan el mutex y las
@@ -125,10 +193,15 @@ void ExportDialog::renderFormulario() {
     ImGui::Combo(Localizacion::etiqueta(Texto::PlataformaObjetivo).c_str(), &plataformaIdx_, etiquetas.data(),
                  static_cast<int>(etiquetas.size()));
 
-    if (plataformaIdx_ >= 0 &&
-        plataformaIdx_ < static_cast<int>(plataformas.size()) &&
-        plataformas[static_cast<std::size_t>(plataformaIdx_)] ==
-            GameExporter::Plataforma::Android) {
+    const bool esAndroid =
+        (plataformaIdx_ >= 0 &&
+         plataformaIdx_ < static_cast<int>(plataformas.size()) &&
+         plataformas[static_cast<std::size_t>(plataformaIdx_)] ==
+             GameExporter::Plataforma::Android);
+    if (esAndroid) {
+        if (!dispositivosConsultados_) {
+            refrescarDispositivosAndroid();
+        }
         ImGui::Separator();
         ImGui::TextDisabled("Opciones Android (OpenGL ES 3.0 / GameActivity):");
         ImGui::InputText("Package Name", androidPackage_, IM_ARRAYSIZE(androidPackage_));
@@ -137,10 +210,39 @@ void ExportDialog::renderFormulario() {
         ImGui::InputText("Version Name", androidVersionName_, IM_ARRAYSIZE(androidVersionName_));
         const char* kOrientaciones[] = {"Horizontal (landscape)", "Vertical (portrait)", "Sensor"};
         ImGui::Combo("Orientacion", &androidOrientacionIdx_, kOrientaciones, 3);
-        ImGui::Checkbox("ABI arm64-v8a", &androidAbiArm64_);
+        ImGui::Checkbox("ABI arm64-v8a (telefono real)", &androidAbiArm64_);
         ImGui::SameLine();
         ImGui::Checkbox("ABI x86_64 (emulador)", &androidAbiX86_64_);
+        ImGui::Checkbox("Compilacion Debug (firmada para pruebas)", &androidModoDebug_);
         ImGui::Checkbox("Generar Android App Bundle (.aab)", &androidGenerarAab_);
+
+        ImGui::Spacing();
+        ImGui::TextDisabled("Ejecucion en dispositivo Android (adb):");
+        if (dispositivosAndroid_.empty()) {
+            ImGui::TextDisabled("  No se detecto ningun telefono/emulador autorizado.");
+        } else {
+            const auto& actual =
+                dispositivosAndroid_[static_cast<std::size_t>(dispositivoAndroidIdx_)];
+            const std::string preview = actual.modelo + " (" + actual.serial + ")";
+            if (ImGui::BeginCombo("Dispositivo destino", preview.c_str())) {
+                for (int i = 0; i < static_cast<int>(dispositivosAndroid_.size()); ++i) {
+                    const auto& d = dispositivosAndroid_[static_cast<std::size_t>(i)];
+                    const std::string lbl = d.modelo + " (" + d.serial + ")";
+                    if (ImGui::Selectable(lbl.c_str(), dispositivoAndroidIdx_ == i)) {
+                        dispositivoAndroidIdx_ = i;
+                    }
+                }
+                ImGui::EndCombo();
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Refrescar")) {
+            refrescarDispositivosAndroid();
+        }
+        ImGui::BeginDisabled(dispositivosAndroid_.empty() || androidGenerarAab_);
+        ImGui::Checkbox("Instalar y abrir automaticamente al terminar",
+                        &androidDesplegarAlFinalizar_);
+        ImGui::EndDisabled();
 
         const EntornoAndroid envAndroid = ExportadorAndroid::detectarEntorno();
         if (envAndroid.listoParaCompilarApk()) {
@@ -178,6 +280,19 @@ void ExportDialog::renderFormulario() {
 
     if (ImGui::Button(Localizacion::etiqueta(Texto::Exportar).c_str(), Ui::px(120, 0))) {
         iniciarExportacion();
+    }
+    if (esAndroid && !androidGenerarAab_ && !dispositivosAndroid_.empty()) {
+        ImGui::SameLine();
+        const auto& dev =
+            dispositivosAndroid_[static_cast<std::size_t>(dispositivoAndroidIdx_)];
+        const std::string btnTxt = "Exportar y ejecutar en " + dev.modelo;
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.14f, 0.52f, 0.66f, 1.0f));
+        if (ImGui::Button(btnTxt.c_str())) {
+            androidDesplegarAlFinalizar_ = true;
+            androidModoDebug_ = true;
+            iniciarExportacion();
+        }
+        ImGui::PopStyleColor();
     }
     ImGui::SameLine();
     if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
@@ -232,6 +347,34 @@ void ExportDialog::renderResultado() {
         ImGui::TextColored(color, "%s", estado_.mensaje().c_str());
     }
 
+    if (exito && ultimaExportacionFueAndroid_ && !androidGenerarAab_) {
+        const std::string apk = ExportadorAndroid::buscarApkGenerado(
+            ultimaSalidaExportacion_, androidModoDebug_);
+        if (!apk.empty()) {
+            ImGui::Spacing();
+            ImGui::TextDisabled("APK: %s", apk.c_str());
+            if (ImGui::Button("Instalar y ejecutar APK en dispositivo")) {
+                refrescarDispositivosAndroid();
+                const std::string serial =
+                    dispositivosAndroid_.empty()
+                        ? std::string()
+                        : dispositivosAndroid_[static_cast<std::size_t>(
+                                                   dispositivoAndroidIdx_)]
+                              .serial;
+                despliegueExito_ =
+                    GestorToolchains::global().desplegarApkEnDispositivo(
+                        apk, androidPackage_, serial, mensajeDespliegue_);
+            }
+            if (!mensajeDespliegue_.empty()) {
+                const ImVec4 colD =
+                    despliegueExito_
+                        ? TemaEditor::color(TemaEditor::RolColor::Exito)
+                        : TemaEditor::color(TemaEditor::RolColor::Error);
+                ImGui::TextColored(colD, "%s", mensajeDespliegue_.c_str());
+            }
+        }
+    }
+
     ImGui::Spacing();
     ImGui::Separator();
 
@@ -242,6 +385,7 @@ void ExportDialog::renderResultado() {
     if (ImGui::Button(Localizacion::etiqueta(Texto::ExportarOtraVez).c_str(), Ui::px(180, 0))) {
         // Vuelta al formulario: el resultado anterior se descarta y el
         // proyecto sigue siendo el mismo.
+        mensajeDespliegue_.clear();
         estado_.reiniciar();
     }
 }
@@ -274,6 +418,9 @@ void ExportDialog::iniciarExportacion() {
                            : 0;
     cfg.plataforma = plataformas[static_cast<std::size_t>(indice)];
     cfg.directorioSalida = EditorConfig::directorioExportaciones() + "/" + std::string(nombreProyectoExportado_);
+    ultimaSalidaExportacion_ = cfg.directorioSalida;
+    ultimaExportacionFueAndroid_ = (cfg.plataforma == GameExporter::Plataforma::Android);
+    mensajeDespliegue_.clear();
     if (cfg.plataforma == GameExporter::Plataforma::Android) {
         cfg.android.packageName = androidPackage_;
         cfg.android.versionCode = androidVersionCode_;
@@ -286,7 +433,17 @@ void ExportDialog::iniciarExportacion() {
         if (androidAbiArm64_) cfg.android.abis.push_back("arm64-v8a");
         if (androidAbiX86_64_) cfg.android.abis.push_back("x86_64");
         if (cfg.android.abis.empty()) cfg.android.abis.push_back("arm64-v8a");
+        cfg.android.modoDebug = androidModoDebug_;
         cfg.android.generarAab = androidGenerarAab_;
+        cfg.android.desplegarEnDispositivo =
+            androidDesplegarAlFinalizar_ && !androidGenerarAab_;
+        if (!dispositivosAndroid_.empty() &&
+            dispositivoAndroidIdx_ >= 0 &&
+            dispositivoAndroidIdx_ < static_cast<int>(dispositivosAndroid_.size())) {
+            cfg.android.serialDispositivo =
+                dispositivosAndroid_[static_cast<std::size_t>(dispositivoAndroidIdx_)]
+                    .serial;
+        }
     }
 
     // Callbacks thread-safe: usan cola para pasar mensajes al hilo principal

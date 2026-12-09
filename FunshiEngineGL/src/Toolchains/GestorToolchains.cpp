@@ -929,6 +929,33 @@ bool GestorToolchains::lanzarEmulador(const std::string& avd, std::string* error
     const std::string avdHome = rutaAvdHome();
     std::error_code ec;
     fs::create_directories(avdHome, ec);
+
+    // Ajustar config.ini del AVD para no exigir 7+ GB de userdata y habilitar GPU.
+    const fs::path avdConfig = fs::path(avdHome) / (avd + ".avd") / "config.ini";
+    if (fs::is_regular_file(avdConfig, ec)) {
+        std::ifstream in(avdConfig);
+        std::vector<std::string> lineas;
+        std::string l;
+        bool tieneDataPart = false;
+        bool tieneGpu = false;
+        while (std::getline(in, l)) {
+            if (l.rfind("disk.dataPartition.size", 0) == 0) {
+                lineas.push_back("disk.dataPartition.size = 2048M");
+                tieneDataPart = true;
+            } else if (l.rfind("hw.gpu.enabled", 0) == 0) {
+                lineas.push_back("hw.gpu.enabled = yes");
+                tieneGpu = true;
+            } else {
+                lineas.push_back(l);
+            }
+        }
+        in.close();
+        if (!tieneDataPart) lineas.push_back("disk.dataPartition.size = 2048M");
+        if (!tieneGpu) lineas.push_back("hw.gpu.enabled = yes");
+        std::ofstream out(avdConfig, std::ios::trunc);
+        for (const auto& line : lineas) out << line << '\n';
+    }
+
     const std::string logPath = (fs::path(raizToolchains_) / "logs" / "emulator.log").string();
     fs::create_directories(fs::path(logPath).parent_path(), ec);
 
@@ -938,7 +965,8 @@ bool GestorToolchains::lanzarEmulador(const std::string& avd, std::string* error
             {"ANDROID_SDK_ROOT", sdk},
             {"ANDROID_AVD_HOME", avdHome},
         };
-        Proceso::ejecutar({emu, "-avd", avd, "-gpu", "auto"}, logPath, {}, env, true);
+        Proceso::ejecutar({emu, "-avd", avd, "-gpu", "auto", "-no-metrics"},
+                          logPath, {}, env, true);
     }).detach();
     return true;
 }

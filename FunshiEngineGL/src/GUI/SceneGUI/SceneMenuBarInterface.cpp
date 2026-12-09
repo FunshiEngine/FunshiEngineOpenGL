@@ -20,6 +20,7 @@
 #include "../WindowNames.h"
 #include "../../Herramientas/IconosGUI/IconosGUI.h"
 #include "../../Localizacion/Localizacion.h"
+#include "../../Toolchains/GestorToolchains.h"
 #include "../Tema/Escala.h"
 #include <imgui_internal.h>
 
@@ -76,6 +77,13 @@ void SceneMenuBarInterface::abrirDialogoExportacion() {
     if (!exportDialog_) {
         exportDialog_ = std::make_unique<ExportDialog>(proyectoActual_);
     }
+    mostrarExportDialog_ = true;
+}
+
+void SceneMenuBarInterface::abrirDialogoExportacionAndroid(
+    bool desplegarEnDispositivo) {
+    exportDialog_ = std::make_unique<ExportDialog>(proyectoActual_);
+    exportDialog_->seleccionarPlataformaAndroid(desplegarEnDispositivo);
     mostrarExportDialog_ = true;
 }
 
@@ -201,6 +209,37 @@ void SceneMenuBarInterface::contentGUI() {
         }
         ImGui::Separator();
         ImGui::TextDisabled("%s", Localizacion::tr(Texto::LaTeclaGAlternaEntre));
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Android")) {
+        auto& tc = GestorToolchains::global();
+        if (ImGui::MenuItem("Exportar y ejecutar en dispositivo conectado...")) {
+            abrirDialogoExportacionAndroid(true);
+        }
+        if (ImGui::MenuItem("Configurar y exportar proyecto Android...")) {
+            abrirDialogoExportacionAndroid(false);
+        }
+        ImGui::Separator();
+        const bool scrcpyOk = !tc.rutaScrcpy().empty();
+        const bool emuOk = !tc.rutaEmulator().empty();
+        if (ImGui::MenuItem("Abrir telefono conectado (scrcpy)", nullptr, false, scrcpyOk)) {
+            tc.lanzarScrcpy("", nullptr);
+        }
+        if (ImGui::MenuItem("Iniciar Emulador Android (FunshiPhone_API34)", nullptr, false, emuOk)) {
+            tc.lanzarEmulador(GestorToolchains::kNombreAvdPorDefecto, nullptr);
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Controles del juego (Input Actions)") && busEditor) {
+            EditorEvent ev;
+            ev.type = EditorEventType::VentanaEstadoCambio;
+            ev.nombreVentana = WindowNames::InputActions;
+            ev.abierta = true;
+            busEditor->publish(ev);
+        }
+        if (!scrcpyOk || !emuOk) {
+            ImGui::Separator();
+            ImGui::TextDisabled("Instala SDK/Emulador/scrcpy en Opciones -> Proyectos.");
+        }
         ImGui::EndMenu();
     }
     ImGui::EndMenuBar();
