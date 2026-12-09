@@ -175,12 +175,15 @@ void procesarEntradaTactil(android_app* app, EstadoAndroid& st) {
             const float y = GameActivityPointerAxes_getY(&ptr);
             st.nucleo.inyectarToque(ptr.id, tipo, x, y);
             if (io && p == 0) {
-                io->AddMousePosEvent(x, y);
-                if (tipo == NucleoRuntimeJuego::AccionToque::Presionar) {
-                    io->AddMouseButtonEvent(0, true);
-                } else if (tipo == NucleoRuntimeJuego::AccionToque::Soltar ||
-                           tipo == NucleoRuntimeJuego::AccionToque::Cancelar) {
+                if (tipo == NucleoRuntimeJuego::AccionToque::Soltar ||
+                    tipo == NucleoRuntimeJuego::AccionToque::Cancelar) {
                     io->AddMouseButtonEvent(0, false);
+                    io->AddMousePosEvent(-1e6f, -1e6f);
+                } else {
+                    io->AddMousePosEvent(x, y);
+                    if (tipo == NucleoRuntimeJuego::AccionToque::Presionar) {
+                        io->AddMouseButtonEvent(0, true);
+                    }
                 }
             }
         }

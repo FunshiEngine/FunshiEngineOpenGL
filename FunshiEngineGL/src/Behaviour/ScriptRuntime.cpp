@@ -153,8 +153,15 @@ std::vector<ReflejoScripts::ValorCampo> ScriptRuntime::extraer(
 }
 
 bool ScriptRuntime::cambioElFuente(const ComportamientoCargado& c) {
+#if defined(__ANDROID__)
+    // En Android los scripts van precompilados como .so dentro del APK; no hay
+    // recompilacion en caliente desde archivos fuente en disco.
+    (void)c;
+    return false;
+#else
     if (!c.cargado || c.fuente.empty()) return false;
     return mtimeDe(c.fuente) != c.mtimeFuente;
+#endif
 }
 
 ScriptRuntime::EstadoHerramientas ScriptRuntime::estadoHerramientas() {
