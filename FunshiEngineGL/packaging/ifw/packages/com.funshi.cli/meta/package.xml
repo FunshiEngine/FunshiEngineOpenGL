@@ -7,8 +7,8 @@
         queda disponible como FunshiCLI en ~/.local/bin.
     </Description>
     <Name>com.funshi.cli</Name>
-    <Version>0.5.6</Version>
-    <ReleaseDate>2026-12-03</ReleaseDate>
+    <Version>0.6.0</Version>
+    <ReleaseDate>2026-12-09</ReleaseDate>
     <Default>false</Default>
     <Script>installscript.qs</Script>
 </Package>
