@@ -16,6 +16,13 @@
 
     SPDX-License-Identifier: Apache-2.0
 */
+#if defined(FUNSHI_JAVA)
+#include "../../Behaviour/Backends/BackendJavaDetalle.h"
+#include "../../Behaviour/Backends/BackendKotlin.h"
+#include "../../Behaviour/Backends/ResolucionKotlin.h"
+#include "../../FileManager/Procesos/Proceso.h"
+#endif
+
 #include "MotorInterfazKotlin.h"
 
 #include <atomic>
@@ -27,13 +34,6 @@
 
 #include "../../Configuracion/EditorConfig.h"
 #include "../../Objetos/Componentes/Interfaz/InterfazGrafica.h"
-
-#if defined(FUNSHI_JAVA)
-#include "../../Behaviour/Backends/BackendJavaDetalle.h"
-#include "../../Behaviour/Backends/BackendKotlin.h"
-#include "../../Behaviour/Backends/ResolucionKotlin.h"
-#include "../../FileManager/Procesos/Proceso.h"
-#endif
 
 namespace fs = std::filesystem;
 
