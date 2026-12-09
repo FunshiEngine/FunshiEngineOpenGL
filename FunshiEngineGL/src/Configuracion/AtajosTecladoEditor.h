@@ -24,6 +24,7 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -241,24 +242,39 @@ public:
         return false;
     }
 
-    void restablecer() {
+    static inline MapaAtajosEditor porDefecto3D() {
+        MapaAtajosEditor m;
+        m.restablecer(false);
+        return m;
+    }
+
+    // Por defecto para proyectos 2D: intercambia SPACE/LEFT_SHIFT con W/S
+    // para que W/S muevan la camara arriba y abajo en el plano 2D.
+    static inline MapaAtajosEditor porDefecto2D() {
+        MapaAtajosEditor m;
+        m.restablecer(true);
+        return m;
+    }
+
+    void restablecer(bool modo2D = false) {
         for (const auto& m : metadatos()) {
-            CombinacionTecla c;
-            c.tecla = m.teclaDefecto;
-            c.ctrl = m.ctrlDefecto;
-            c.shift = m.shiftDefecto;
-            c.alt = m.altDefecto;
-            combinaciones_[static_cast<std::size_t>(m.accion)] = std::move(c);
+            restablecerAccion(m.accion, modo2D);
         }
     }
 
-    void restablecerAccion(AccionEditor accion) {
+    void restablecerAccion(AccionEditor accion, bool modo2D = false) {
         const auto& m = metadato(accion);
         CombinacionTecla c;
         c.tecla = m.teclaDefecto;
         c.ctrl = m.ctrlDefecto;
         c.shift = m.shiftDefecto;
         c.alt = m.altDefecto;
+        if (modo2D) {
+            if (accion == AccionEditor::CamaraAdelante) c.tecla = "SPACE";
+            else if (accion == AccionEditor::CamaraAtras) c.tecla = "LEFT_SHIFT";
+            else if (accion == AccionEditor::CamaraSubir) c.tecla = "W";
+            else if (accion == AccionEditor::CamaraBajar) c.tecla = "S";
+        }
         combinaciones_[static_cast<std::size_t>(accion)] = std::move(c);
     }
 
@@ -314,6 +330,155 @@ public:
 
 private:
     std::array<CombinacionTecla, kTotalAccionesEditor> combinaciones_{};
+};
+
+// Gestor de perfiles configurables de atajos del editor:
+// - Dos perfiles globales editables: Global (3D) y Global (2D, con W/S <-> SPACE/SHIFT).
+// - Perfiles personalizados nombrados (pueden crearse para uno o varios proyectos).
+// - Asociacion opcional por proyecto: si un proyecto no tiene asignacion explicita,
+//   hereda automaticamente Global (2D) si es 2D o Global (3D) si es 3D.
+struct GestorPerfilesAtajosEditor {
+    static constexpr const char* kPerfilAuto = "";
+    static constexpr const char* kPerfilGlobal3D = "__global_3d__";
+    static constexpr const char* kPerfilGlobal2D = "__global_2d__";
+
+    MapaAtajosEditor global3D = MapaAtajosEditor::porDefecto3D();
+    MapaAtajosEditor global2D = MapaAtajosEditor::porDefecto2D();
+    std::map<std::string, MapaAtajosEditor> perfilesPersonalizados;
+    std::map<std::string, std::string> asignacionPorProyecto;
+
+    static inline bool esReservado(const std::string& id) noexcept {
+        return id.empty() || id == kPerfilGlobal3D || id == kPerfilGlobal2D ||
+               id == "__auto__";
+    }
+
+    void restablecer() {
+        global3D = MapaAtajosEditor::porDefecto3D();
+        global2D = MapaAtajosEditor::porDefecto2D();
+        perfilesPersonalizados.clear();
+        asignacionPorProyecto.clear();
+    }
+
+    const MapaAtajosEditor& resolverParaProyecto(const std::string& nombreProyecto,
+                                                 bool esProyecto2D) const noexcept {
+        if (!nombreProyecto.empty()) {
+            const auto it = asignacionPorProyecto.find(nombreProyecto);
+            if (it != asignacionPorProyecto.end() && !it->second.empty() &&
+                it->second != "__auto__") {
+                if (it->second == kPerfilGlobal3D) return global3D;
+                if (it->second == kPerfilGlobal2D) return global2D;
+                const auto pIt = perfilesPersonalizados.find(it->second);
+                if (pIt != perfilesPersonalizados.end()) return pIt->second;
+            }
+        }
+        return esProyecto2D ? global2D : global3D;
+    }
+
+    std::string perfilAsignadoA(const std::string& nombreProyecto) const {
+        if (nombreProyecto.empty()) return {};
+        const auto it = asignacionPorProyecto.find(nombreProyecto);
+        if (it == asignacionPorProyecto.end() || it->second == "__auto__") return {};
+        if (it->second != kPerfilGlobal3D && it->second != kPerfilGlobal2D &&
+            perfilesPersonalizados.find(it->second) == perfilesPersonalizados.end()) {
+            return {};
+        }
+        return it->second;
+    }
+
+    void asignarPerfilAProyecto(const std::string& nombreProyecto,
+                                const std::string& perfilId) {
+        if (nombreProyecto.empty()) return;
+        if (perfilId.empty() || perfilId == "__auto__") {
+            asignacionPorProyecto.erase(nombreProyecto);
+            return;
+        }
+        if (perfilId == kPerfilGlobal3D || perfilId == kPerfilGlobal2D ||
+            perfilesPersonalizados.find(perfilId) != perfilesPersonalizados.end()) {
+            asignacionPorProyecto[nombreProyecto] = perfilId;
+        }
+    }
+
+    bool crearPerfil(const std::string& nombre, const MapaAtajosEditor& base) {
+        if (esReservado(nombre)) return false;
+        if (perfilesPersonalizados.find(nombre) != perfilesPersonalizados.end()) return false;
+        perfilesPersonalizados[nombre] = base;
+        return true;
+    }
+
+    std::string crearOAsignarPerfilParaProyecto(const std::string& nombreProyecto,
+                                                bool esProyecto2D) {
+        if (nombreProyecto.empty()) return {};
+        const std::string nombrePerfil = "Proyecto: " + nombreProyecto;
+        if (perfilesPersonalizados.find(nombrePerfil) == perfilesPersonalizados.end()) {
+            perfilesPersonalizados[nombrePerfil] =
+                resolverParaProyecto(nombreProyecto, esProyecto2D);
+        }
+        asignacionPorProyecto[nombreProyecto] = nombrePerfil;
+        return nombrePerfil;
+    }
+
+    bool eliminarPerfil(const std::string& nombre) {
+        if (esReservado(nombre)) return false;
+        const auto it = perfilesPersonalizados.find(nombre);
+        if (it == perfilesPersonalizados.end()) return false;
+        perfilesPersonalizados.erase(it);
+        for (auto aIt = asignacionPorProyecto.begin(); aIt != asignacionPorProyecto.end();) {
+            if (aIt->second == nombre) aIt = asignacionPorProyecto.erase(aIt);
+            else ++aIt;
+        }
+        return true;
+    }
+
+    MapaAtajosEditor* obtenerMutable(const std::string& perfilId) noexcept {
+        if (perfilId == kPerfilGlobal3D) return &global3D;
+        if (perfilId == kPerfilGlobal2D) return &global2D;
+        const auto it = perfilesPersonalizados.find(perfilId);
+        return (it != perfilesPersonalizados.end()) ? &it->second : nullptr;
+    }
+
+    const MapaAtajosEditor& obtener(const std::string& perfilId,
+                                    bool fallback2D = false) const noexcept {
+        if (perfilId == kPerfilGlobal3D) return global3D;
+        if (perfilId == kPerfilGlobal2D) return global2D;
+        const auto it = perfilesPersonalizados.find(perfilId);
+        if (it != perfilesPersonalizados.end()) return it->second;
+        return fallback2D ? global2D : global3D;
+    }
+
+    void renombrarProyecto(const std::string& anterior, const std::string& nuevo) {
+        if (anterior.empty() || nuevo.empty() || anterior == nuevo) return;
+        const auto it = asignacionPorProyecto.find(anterior);
+        if (it == asignacionPorProyecto.end()) return;
+        std::string perfil = it->second;
+        asignacionPorProyecto.erase(it);
+        const std::string nombreAutoViejo = "Proyecto: " + anterior;
+        const std::string nombreAutoNuevo = "Proyecto: " + nuevo;
+        if (perfil == nombreAutoViejo &&
+            perfilesPersonalizados.find(nombreAutoNuevo) == perfilesPersonalizados.end()) {
+            auto pIt = perfilesPersonalizados.find(nombreAutoViejo);
+            if (pIt != perfilesPersonalizados.end()) {
+                perfilesPersonalizados[nombreAutoNuevo] = std::move(pIt->second);
+                perfilesPersonalizados.erase(pIt);
+                perfil = nombreAutoNuevo;
+            }
+        }
+        asignacionPorProyecto[nuevo] = std::move(perfil);
+    }
+
+    void eliminarProyecto(const std::string& nombre) {
+        if (nombre.empty()) return;
+        asignacionPorProyecto.erase(nombre);
+    }
+
+    bool operator==(const GestorPerfilesAtajosEditor& o) const noexcept {
+        return global3D == o.global3D &&
+               global2D == o.global2D &&
+               perfilesPersonalizados == o.perfilesPersonalizados &&
+               asignacionPorProyecto == o.asignacionPorProyecto;
+    }
+    bool operator!=(const GestorPerfilesAtajosEditor& o) const noexcept {
+        return !(*this == o);
+    }
 };
 
 #endif // ATAJOSTECLADOEDITOR_H

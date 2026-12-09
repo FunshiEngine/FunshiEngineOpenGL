@@ -35,7 +35,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
-#else
+#elif !defined(__ANDROID__)
 #include <GLFW/glfw3.h>
 #endif
 
@@ -80,6 +80,17 @@ std::vector<std::string> leerPortapapelesWindows(std::string* motivo) {
 bool hayPortapapelesWindows(std::string* motivo) {
     (void)motivo;
     return IsClipboardFormatAvailable(CF_HDROP) != FALSE;
+}
+
+#elif defined(__ANDROID__)
+
+std::vector<std::string> leerPortapapelesLinux(void* /*ventana*/,
+                                               std::string* /*motivo*/) {
+    return {};
+}
+
+bool hayPortapapelesLinux(void* /*ventana*/, std::string* /*motivo*/) {
+    return false;
 }
 
 #else  // Linux

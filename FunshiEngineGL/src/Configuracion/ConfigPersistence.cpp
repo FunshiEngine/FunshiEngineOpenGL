@@ -224,8 +224,8 @@ ConfigPersistence::General ConfigPersistence::cargarGeneral(const std::string& r
         g.escalaInterfaz = j["escalaInterfaz"].get<float>();
     if (j.contains("apariencia") && j["apariencia"].is_object())
         g.apariencia = jsonToApariencia(j["apariencia"]);
-    if (j.contains("atajosEditor") && j["atajosEditor"].is_object()) {
-        for (auto it = j["atajosEditor"].begin(); it != j["atajosEditor"].end(); ++it) {
+    auto cargarMapaAtajos = [](const nlohmann::json& obj, MapaAtajosEditor& destino) {
+        for (auto it = obj.begin(); it != obj.end(); ++it) {
             AccionEditor accion = AccionEditor::CamaraAdelante;
             if (!MapaAtajosEditor::accionPorClaveJson(it.key(), accion)) continue;
             if (!it.value().is_object()) continue;
@@ -239,9 +239,35 @@ ConfigPersistence::General ConfigPersistence::cargarGeneral(const std::string& r
                 comb.shift = v["shift"].get<bool>();
             if (v.contains("alt") && v["alt"].is_boolean())
                 comb.alt = v["alt"].get<bool>();
-            g.atajosEditor.establecer(accion, comb);
+            destino.establecer(accion, comb);
+        }
+    };
+
+    if (j.contains("atajosEditor") && j["atajosEditor"].is_object()) {
+        cargarMapaAtajos(j["atajosEditor"], g.perfilesAtajos.global3D);
+    }
+    if (j.contains("atajosEditor2D") && j["atajosEditor2D"].is_object()) {
+        cargarMapaAtajos(j["atajosEditor2D"], g.perfilesAtajos.global2D);
+    }
+    if (j.contains("perfilesAtajosEditor") && j["perfilesAtajosEditor"].is_object()) {
+        for (auto it = j["perfilesAtajosEditor"].begin();
+             it != j["perfilesAtajosEditor"].end(); ++it) {
+            if (!it.value().is_object() || GestorPerfilesAtajosEditor::esReservado(it.key()))
+                continue;
+            MapaAtajosEditor mapa = MapaAtajosEditor::porDefecto3D();
+            cargarMapaAtajos(it.value(), mapa);
+            g.perfilesAtajos.perfilesPersonalizados[it.key()] = std::move(mapa);
         }
     }
+    if (j.contains("atajosPorProyecto") && j["atajosPorProyecto"].is_object()) {
+        for (auto it = j["atajosPorProyecto"].begin();
+             it != j["atajosPorProyecto"].end(); ++it) {
+            if (it.value().is_string()) {
+                g.perfilesAtajos.asignarPerfilAProyecto(it.key(), it.value().get<std::string>());
+            }
+        }
+    }
+    g.atajosEditor = g.perfilesAtajos.global3D;
     if (j.contains("mods") && j["mods"].is_object()) {
         for (auto it = j["mods"].begin(); it != j["mods"].end(); ++it) {
             if (it.value().is_boolean())
@@ -263,14 +289,39 @@ void ConfigPersistence::guardarGeneral(const General& g, const std::string& ruta
     j["volumenMaestro"] = g.volumenMaestro;
     j["escalaInterfaz"] = g.escalaInterfaz;
     j["apariencia"] = aparienciaToJson(g.apariencia);
-    for (const auto& m : MapaAtajosEditor::metadatos()) {
-        const CombinacionTecla& c = g.atajosEditor.obtener(m.accion);
-        j["atajosEditor"][m.claveJson] = {
-            {"tecla", c.tecla},
-            {"ctrl", c.ctrl},
-            {"shift", c.shift},
-            {"alt", c.alt},
-        };
+    auto serializarMapaAtajos = [](const MapaAtajosEditor& mapa) {
+        nlohmann::json obj = nlohmann::json::object();
+        for (const auto& m : MapaAtajosEditor::metadatos()) {
+            const CombinacionTecla& c = mapa.obtener(m.accion);
+            obj[m.claveJson] = {
+                {"tecla", c.tecla},
+                {"ctrl", c.ctrl},
+                {"shift", c.shift},
+                {"alt", c.alt},
+            };
+        }
+        return obj;
+    };
+    const MapaAtajosEditor& mapa3D =
+        (g.perfilesAtajos.global3D == MapaAtajosEditor::porDefecto3D() &&
+         g.atajosEditor != MapaAtajosEditor::porDefecto3D())
+            ? g.atajosEditor
+            : g.perfilesAtajos.global3D;
+    j["atajosEditor"] = serializarMapaAtajos(mapa3D);
+    j["atajosEditor2D"] = serializarMapaAtajos(g.perfilesAtajos.global2D);
+    if (!g.perfilesAtajos.perfilesPersonalizados.empty()) {
+        nlohmann::json perfilesJson = nlohmann::json::object();
+        for (const auto& [nombre, mapa] : g.perfilesAtajos.perfilesPersonalizados) {
+            perfilesJson[nombre] = serializarMapaAtajos(mapa);
+        }
+        j["perfilesAtajosEditor"] = std::move(perfilesJson);
+    }
+    if (!g.perfilesAtajos.asignacionPorProyecto.empty()) {
+        nlohmann::json asigJson = nlohmann::json::object();
+        for (const auto& [proj, perfil] : g.perfilesAtajos.asignacionPorProyecto) {
+            asigJson[proj] = perfil;
+        }
+        j["atajosPorProyecto"] = std::move(asigJson);
     }
     for (const auto& [id, activo] : g.mods)
         j["mods"][id] = activo;

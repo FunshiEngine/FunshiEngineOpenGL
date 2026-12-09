@@ -92,7 +92,11 @@ namespace {
 
 template <typename T>
 void cargar(const char* nombre, T& destino) {
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+    if (!destino) destino = reinterpret_cast<T>(eglGetProcAddress(nombre));
+#else
     if (!destino) destino = reinterpret_cast<T>(glfwGetProcAddress(nombre));
+#endif
 }
 
 // Sube un buffer con N floats y lo enlaza como atributo si hay datos.

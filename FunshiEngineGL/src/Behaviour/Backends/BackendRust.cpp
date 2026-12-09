@@ -78,7 +78,7 @@ std::string mtimeDe(const std::string& ruta) {
     std::error_code ec;
     const auto t = fs::last_write_time(ruta, ec);
     if (ec) return {};
-    return std::to_string(t.time_since_epoch().count());
+    return std::to_string(static_cast<long long>(t.time_since_epoch().count()));
 }
 
 std::string extensionBiblioteca() {

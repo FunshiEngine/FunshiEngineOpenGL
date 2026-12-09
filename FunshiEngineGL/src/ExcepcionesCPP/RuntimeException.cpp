@@ -35,7 +35,7 @@
 #include "RuntimeException.h"
 #include <sstream>
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__ANDROID__)
 #include <execinfo.h>
 #include <cxxabi.h>
 #include <dlfcn.h>
@@ -79,6 +79,8 @@ std::vector<std::string> RuntimeException::generateStackTrace() {
         trace.push_back(symbol->Name);
     }
     free(symbol);
+#elif defined(__ANDROID__)
+    trace.push_back("(stack trace no disponible en Android)");
 #else
     void* array[100];
     int size = backtrace(array, 100);

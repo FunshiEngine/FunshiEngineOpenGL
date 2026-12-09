@@ -170,9 +170,15 @@ public:
     const Apariencia& getApariencia() const noexcept;
     void setApariencia(const Apariencia& valor);
 
-    // Atajos y teclas configurables del editor.
+    // Atajos y perfiles configurables del editor (global 3D/2D y por proyecto).
     const MapaAtajosEditor& getAtajosEditor() const noexcept;
     void setAtajosEditor(const MapaAtajosEditor& valor);
+    const GestorPerfilesAtajosEditor& getPerfilesAtajos() const noexcept;
+    void setPerfilesAtajos(const GestorPerfilesAtajosEditor& valor);
+
+    // Dimension conocida de cada proyecto listado (cargada desde disco por MenuGUI).
+    void setDimensionesProyectos(std::map<std::string, DimensionProyecto> dims);
+    DimensionProyecto getDimensionDeProyecto(const std::string& nombre) const noexcept;
 
     // Vuelve idioma, sensibilidad y apariencia a los valores de fabrica (accion
     // "Restablecer configuracion" de Opciones). El nombre del proyecto se
@@ -207,6 +213,7 @@ private:
     DimensionProyecto dimensionProyecto = DimensionProyecto::TresD;
     std::string nombreProyecto = "Nuevo Proyecto";
     std::vector<std::string> proyectosDisponibles;
+    std::map<std::string, DimensionProyecto> dimensionesProyectos;
     // Carpeta original en edicion por click derecho (vacia = confirmar normal).
     std::string proyectoARenombrar;
     // Carpeta pendiente de eliminacion (vacia = sin eliminacion registrada).
@@ -222,7 +229,7 @@ private:
     float volumenMaestro = 1.0f;
     float escalaInterfaz = 0.0f;
     Apariencia apariencia;
-    MapaAtajosEditor atajosEditor;
+    GestorPerfilesAtajosEditor perfilesAtajos;
     // Un solo observador (la fachada). Puntero a funcion/closure NO propietario;
     // si no hay observador, no hacer nada.
     OnCampoCambio onCampoCambio;

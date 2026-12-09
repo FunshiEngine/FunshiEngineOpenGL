@@ -175,15 +175,191 @@ void MenuView::renderizarOpciones() {
             ImGui::EndTabItem();
         }
 
-        // ---- Atajos: remapeo en vivo de teclas y combinaciones del editor. ----
+        // ---- Atajos: perfiles globales (3D/2D), personalizados y por proyecto. ----
         if (ImGui::BeginTabItem("Atajos")) {
             static int accionCapturando = -1;
             static char filtroAtajos[64] = "";
+            static char nuevoPerfilNombre[64] = "";
+            static std::string perfilEditando = GestorPerfilesAtajosEditor::kPerfilGlobal3D;
+            static std::string proyectoAsociar;
 
+            const GestorPerfilesAtajosEditor& gestorActual = model->getPerfilesAtajos();
+            if (perfilEditando != GestorPerfilesAtajosEditor::kPerfilGlobal3D &&
+                perfilEditando != GestorPerfilesAtajosEditor::kPerfilGlobal2D &&
+                gestorActual.perfilesPersonalizados.find(perfilEditando) ==
+                    gestorActual.perfilesPersonalizados.end()) {
+                perfilEditando = GestorPerfilesAtajosEditor::kPerfilGlobal3D;
+            }
+
+            auto etiquetaPerfil = [](const std::string& id) -> std::string {
+                if (id == GestorPerfilesAtajosEditor::kPerfilGlobal3D)
+                    return "Global (3D por defecto)";
+                if (id == GestorPerfilesAtajosEditor::kPerfilGlobal2D)
+                    return "Global (2D: W/S subir/bajar)";
+                return id;
+            };
+
+            // 1) Selector de perfil en edicion + crear/eliminar perfil
+            ImGui::TextDisabled("Perfil de atajos a editar");
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::BeginCombo("##perfilEditando", etiquetaPerfil(perfilEditando).c_str())) {
+                const bool sel3D = (perfilEditando == GestorPerfilesAtajosEditor::kPerfilGlobal3D);
+                if (ImGui::Selectable("Global (3D por defecto)", sel3D)) {
+                    perfilEditando = GestorPerfilesAtajosEditor::kPerfilGlobal3D;
+                    accionCapturando = -1;
+                }
+                const bool sel2D = (perfilEditando == GestorPerfilesAtajosEditor::kPerfilGlobal2D);
+                if (ImGui::Selectable("Global (2D: W/S subir/bajar)", sel2D)) {
+                    perfilEditando = GestorPerfilesAtajosEditor::kPerfilGlobal2D;
+                    accionCapturando = -1;
+                }
+                if (!gestorActual.perfilesPersonalizados.empty()) ImGui::Separator();
+                for (const auto& [nombre, _] : gestorActual.perfilesPersonalizados) {
+                    const bool sel = (perfilEditando == nombre);
+                    if (ImGui::Selectable(nombre.c_str(), sel)) {
+                        perfilEditando = nombre;
+                        accionCapturando = -1;
+                    }
+                }
+                ImGui::EndCombo();
+            }
+
+            // Crear nuevo perfil (clona el perfil actual) y eliminar personalizado
+            const bool esPersonalizado =
+                perfilEditando != GestorPerfilesAtajosEditor::kPerfilGlobal3D &&
+                perfilEditando != GestorPerfilesAtajosEditor::kPerfilGlobal2D;
+            ImGui::SetNextItemWidth(ancho - Ui::px(esPersonalizado ? 170.0f : 95.0f));
+            ImGui::InputTextWithHint("##nuevoPerfilNombre", "Nuevo perfil...",
+                                     nuevoPerfilNombre, sizeof(nuevoPerfilNombre));
+            ImGui::SameLine();
+            if (ImGui::Button("Crear##crearPerfil", ImVec2(Ui::px(72.0f), 0.0f))) {
+                std::string nombre = nuevoPerfilNombre;
+                if (!nombre.empty() && !GestorPerfilesAtajosEditor::esReservado(nombre)) {
+                    GestorPerfilesAtajosEditor copia = gestorActual;
+                    if (copia.crearPerfil(nombre, gestorActual.obtener(perfilEditando))) {
+                        model->setPerfilesAtajos(copia);
+                        perfilEditando = nombre;
+                        nuevoPerfilNombre[0] = '\0';
+                        accionCapturando = -1;
+                    }
+                }
+            }
+            if (esPersonalizado) {
+                ImGui::SameLine();
+                if (ImGui::Button("Eliminar##delPerfil", ImVec2(Ui::px(72.0f), 0.0f))) {
+                    GestorPerfilesAtajosEditor copia = gestorActual;
+                    if (copia.eliminarPerfil(perfilEditando)) {
+                        model->setPerfilesAtajos(copia);
+                        perfilEditando = GestorPerfilesAtajosEditor::kPerfilGlobal3D;
+                        accionCapturando = -1;
+                    }
+                }
+            }
+
+            // 2) Asociacion por proyecto (hereda Global auto 2D/3D o usa perfil propio)
+            ImGui::Spacing();
+            ImGui::Separator();
+            ImGui::TextDisabled("Asociar perfil a un proyecto");
+
+            std::vector<std::string> listaProyectos = model->getProyectosDisponibles();
+            const std::string& proyActivo = model->getNombreProyecto();
+            if (!proyActivo.empty() &&
+                std::find(listaProyectos.begin(), listaProyectos.end(), proyActivo) ==
+                    listaProyectos.end()) {
+                listaProyectos.insert(listaProyectos.begin(), proyActivo);
+            }
+            if (proyectoAsociar.empty() ||
+                std::find(listaProyectos.begin(), listaProyectos.end(), proyectoAsociar) ==
+                    listaProyectos.end()) {
+                proyectoAsociar = !proyActivo.empty()
+                                      ? proyActivo
+                                      : (listaProyectos.empty() ? std::string() : listaProyectos.front());
+            }
+
+            if (listaProyectos.empty()) {
+                ImGui::TextDisabled("No hay proyectos disponibles para asociar.");
+            } else {
+                const bool es2D = (model->getDimensionDeProyecto(proyectoAsociar) ==
+                                   DimensionProyecto::DosD);
+                const std::string etProy =
+                    proyectoAsociar + (es2D ? " [2D]" : " [3D]");
+                ImGui::SetNextItemWidth(-1.0f);
+                if (ImGui::BeginCombo("##proyAsociar", etProy.c_str())) {
+                    for (const std::string& p : listaProyectos) {
+                        const bool p2d = (model->getDimensionDeProyecto(p) ==
+                                          DimensionProyecto::DosD);
+                        const std::string et = p + (p2d ? " [2D]" : " [3D]");
+                        if (ImGui::Selectable(et.c_str(), p == proyectoAsociar)) {
+                            proyectoAsociar = p;
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+
+                const std::string asignado = gestorActual.perfilAsignadoA(proyectoAsociar);
+                const std::string etAuto =
+                    std::string("Heredar Global (auto -> ") + (es2D ? "Global 2D)" : "Global 3D)");
+                const std::string etAsignado =
+                    asignado.empty() ? etAuto : etiquetaPerfil(asignado);
+                ImGui::SetNextItemWidth(-1.0f);
+                if (ImGui::BeginCombo("##perfilDeProyecto", etAsignado.c_str())) {
+                    if (ImGui::Selectable(etAuto.c_str(), asignado.empty())) {
+                        GestorPerfilesAtajosEditor copia = gestorActual;
+                        copia.asignarPerfilAProyecto(proyectoAsociar, "");
+                        model->setPerfilesAtajos(copia);
+                    }
+                    if (ImGui::Selectable("Global (3D por defecto)",
+                                          asignado == GestorPerfilesAtajosEditor::kPerfilGlobal3D)) {
+                        GestorPerfilesAtajosEditor copia = gestorActual;
+                        copia.asignarPerfilAProyecto(proyectoAsociar,
+                                                     GestorPerfilesAtajosEditor::kPerfilGlobal3D);
+                        model->setPerfilesAtajos(copia);
+                    }
+                    if (ImGui::Selectable("Global (2D: W/S subir/bajar)",
+                                          asignado == GestorPerfilesAtajosEditor::kPerfilGlobal2D)) {
+                        GestorPerfilesAtajosEditor copia = gestorActual;
+                        copia.asignarPerfilAProyecto(proyectoAsociar,
+                                                     GestorPerfilesAtajosEditor::kPerfilGlobal2D);
+                        model->setPerfilesAtajos(copia);
+                    }
+                    if (!gestorActual.perfilesPersonalizados.empty()) ImGui::Separator();
+                    for (const auto& [nombre, _] : gestorActual.perfilesPersonalizados) {
+                        if (ImGui::Selectable(nombre.c_str(), asignado == nombre)) {
+                            GestorPerfilesAtajosEditor copia = gestorActual;
+                            copia.asignarPerfilAProyecto(proyectoAsociar, nombre);
+                            model->setPerfilesAtajos(copia);
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+
+                const std::string btnPropio =
+                    "Personalizar perfil para '" + proyectoAsociar + "'";
+                if (ImGui::Button(btnPropio.c_str(), ImVec2(-1.0f, 0.0f))) {
+                    GestorPerfilesAtajosEditor copia = gestorActual;
+                    const std::string creado =
+                        copia.crearOAsignarPerfilParaProyecto(proyectoAsociar, es2D);
+                    if (!creado.empty()) {
+                        model->setPerfilesAtajos(copia);
+                        perfilEditando = creado;
+                        accionCapturando = -1;
+                    }
+                }
+            }
+
+            // 3) Tabla de teclas del perfil seleccionado
+            ImGui::Spacing();
+            ImGui::Separator();
             ImGui::SetNextItemWidth(-1.0f);
             ImGui::InputTextWithHint("##filtroAtajos", "Buscar accion...", filtroAtajos,
                                      sizeof(filtroAtajos));
             ImGui::Spacing();
+
+            const bool modoDefecto2D =
+                (perfilEditando == GestorPerfilesAtajosEditor::kPerfilGlobal2D) ||
+                (!proyectoAsociar.empty() &&
+                 perfilEditando == ("Proyecto: " + proyectoAsociar) &&
+                 model->getDimensionDeProyecto(proyectoAsociar) == DimensionProyecto::DosD);
 
             // Captura en vivo de la siguiente tecla pulsada.
             if (accionCapturando >= 0 &&
@@ -193,9 +369,11 @@ void MenuView::renderizarOpciones() {
                     accionCapturando = -1;
                 } else if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) ||
                            ImGui::IsKeyPressed(ImGuiKey_Backspace, false)) {
-                    MapaAtajosEditor copia = model->getAtajosEditor();
-                    copia.establecer(accionObj, CombinacionTecla{});
-                    model->setAtajosEditor(copia);
+                    GestorPerfilesAtajosEditor copia = model->getPerfilesAtajos();
+                    if (MapaAtajosEditor* mapa = copia.obtenerMutable(perfilEditando)) {
+                        mapa->establecer(accionObj, CombinacionTecla{});
+                        model->setPerfilesAtajos(copia);
+                    }
                     accionCapturando = -1;
                 } else {
                     struct MapaImGuiTecla {
@@ -235,9 +413,11 @@ void MenuView::renderizarOpciones() {
                                 nueva.shift = io.KeyShift;
                                 nueva.alt = io.KeyAlt;
                             }
-                            MapaAtajosEditor copia = model->getAtajosEditor();
-                            copia.establecer(accionObj, nueva);
-                            model->setAtajosEditor(copia);
+                            GestorPerfilesAtajosEditor copia = model->getPerfilesAtajos();
+                            if (MapaAtajosEditor* mapa = copia.obtenerMutable(perfilEditando)) {
+                                mapa->establecer(accionObj, nueva);
+                                model->setPerfilesAtajos(copia);
+                            }
                             accionCapturando = -1;
                             break;
                         }
@@ -249,7 +429,8 @@ void MenuView::renderizarOpciones() {
             std::transform(filtroMin.begin(), filtroMin.end(), filtroMin.begin(),
                            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
 
-            const MapaAtajosEditor& mapaActual = model->getAtajosEditor();
+            const MapaAtajosEditor& mapaActual =
+                model->getPerfilesAtajos().obtener(perfilEditando, modoDefecto2D);
             CategoriaAtajoEditor catAnterior = static_cast<CategoriaAtajoEditor>(255);
             for (const auto& m : MapaAtajosEditor::metadatos()) {
                 if (!filtroMin.empty()) {
@@ -283,9 +464,11 @@ void MenuView::renderizarOpciones() {
                 }
                 ImGui::SameLine();
                 if (ImGui::SmallButton("R")) {
-                    MapaAtajosEditor copia = mapaActual;
-                    copia.restablecerAccion(m.accion);
-                    model->setAtajosEditor(copia);
+                    GestorPerfilesAtajosEditor copia = model->getPerfilesAtajos();
+                    if (MapaAtajosEditor* mapa = copia.obtenerMutable(perfilEditando)) {
+                        mapa->restablecerAccion(m.accion, modoDefecto2D);
+                        model->setPerfilesAtajos(copia);
+                    }
                     if (accionCapturando == idx) accionCapturando = -1;
                 }
                 ImGui::PopID();
@@ -293,12 +476,20 @@ void MenuView::renderizarOpciones() {
 
             ImGui::Spacing();
             ImGui::TextDisabled("Esc cancela captura; Supr limpia el atajo.");
-            if (ImGui::Button("Restablecer todos los atajos", ImVec2(-1.0f, 0.0f))) {
-                MapaAtajosEditor copia = mapaActual;
-                copia.restablecer();
-                model->setAtajosEditor(copia);
+            if (ImGui::Button("Restablecer este perfil", ImVec2(-1.0f, 0.0f))) {
+                GestorPerfilesAtajosEditor copia = model->getPerfilesAtajos();
+                if (MapaAtajosEditor* mapa = copia.obtenerMutable(perfilEditando)) {
+                    mapa->restablecer(modoDefecto2D);
+                    model->setPerfilesAtajos(copia);
+                }
                 accionCapturando = -1;
             }
+            ImGui::EndTabItem();
+        }
+
+        // ---- Proyectos: sistemas de exportacion, scripting y Pruebas y Entorno. ----
+        if (ImGui::BeginTabItem("Proyectos")) {
+            renderizarPestanaProyectosOpciones();
             ImGui::EndTabItem();
         }
 

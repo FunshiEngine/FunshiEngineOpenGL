@@ -152,7 +152,7 @@ std::string mtimeDe(const std::string& ruta) {
     std::error_code ec;
     auto t = std::filesystem::last_write_time(ruta, ec);
     if (ec) return "";
-    return std::to_string(t.time_since_epoch().count());
+    return std::to_string(static_cast<long long>(t.time_since_epoch().count()));
 }
 
 // El artefacto esta vigente si existe y no es mas viejo que su fuente. La
@@ -209,6 +209,14 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
                                  const std::string& nombreClase,
                                  ComportamientoCargado& salida,
                                  std::string& error) {
+#if defined(__ANDROID__)
+    // En Android los scripts C++ del proyecto se compilan con NDK al empaquetar
+    // el APK como libfunshi_script_<stem>.so dentro de nativeLibraryDir.
+    const std::string stem = std::filesystem::path(fuente).stem().string();
+    const std::string artefactoPath = "libfunshi_script_" + stem + ".so";
+    const std::string mtime = "android";
+    (void)nombreClase;
+#else
     std::error_code ec;
     if (!std::filesystem::exists(fuente, ec)) {
         error = "El fuente del script no existe:\n" + fuente;
@@ -301,6 +309,7 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
             return false;
         }
     }
+#endif  // __ANDROID__
 
     void* manejador = FUNSHI_DLOPEN(artefactoPath);
     if (!manejador) {

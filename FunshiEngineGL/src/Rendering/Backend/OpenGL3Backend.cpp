@@ -32,6 +32,21 @@ bool OpenGL3Backend::init() {
 
 bool OpenGL3Backend::fboFuncionesCargadas() {
     if (fboCargadas_) return true;
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+    pfnGenFramebuffers = &glGenFramebuffers;
+    pfnDeleteFramebuffers = &glDeleteFramebuffers;
+    pfnBindFramebuffer = &glBindFramebuffer;
+    pfnFramebufferTexture2D = &glFramebufferTexture2D;
+    pfnGenRenderbuffers = &glGenRenderbuffers;
+    pfnDeleteRenderbuffers = &glDeleteRenderbuffers;
+    pfnBindRenderbuffer = &glBindRenderbuffer;
+    pfnRenderbufferStorage = &glRenderbufferStorage;
+    pfnFramebufferRenderbuffer = &glFramebufferRenderbuffer;
+    pfnCheckFramebufferStatus = &glCheckFramebufferStatus;
+    pfnGenerateMipmap = &glGenerateMipmap;
+    pfnTexImage3D = &glTexImage3D;
+    pfnTexSubImage3D = &glTexSubImage3D;
+#else
     cargar("glGenFramebuffers", pfnGenFramebuffers);
     cargar("glDeleteFramebuffers", pfnDeleteFramebuffers);
     cargar("glBindFramebuffer", pfnBindFramebuffer);
@@ -42,6 +57,7 @@ bool OpenGL3Backend::fboFuncionesCargadas() {
     cargar("glRenderbufferStorage", pfnRenderbufferStorage);
     cargar("glFramebufferRenderbuffer", pfnFramebufferRenderbuffer);
     cargar("glCheckFramebufferStatus", pfnCheckFramebufferStatus);
+#endif
 
     fboCargadas_ = pfnGenFramebuffers && pfnDeleteFramebuffers &&
                    pfnBindFramebuffer && pfnFramebufferTexture2D &&

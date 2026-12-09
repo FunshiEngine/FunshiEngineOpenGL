@@ -181,8 +181,9 @@ void configurarGUI(ContextoEditor& c) {
         });
         eventosGUI->subscribe([input, &editorConfig](const EditorEvent& ev) {
             if (ev.type != EditorEventType::AtajosEditorCambio) return;
-            if (input) input->setMapaAtajos(ev.atajosEditor);
-            editorConfig.datos().atajosEditor = ev.atajosEditor;
+            editorConfig.datos().perfilesAtajos = ev.perfilesAtajos;
+            editorConfig.datos().atajosEditor = ev.perfilesAtajos.global3D;
+            if (input) input->setMapaAtajos(editorConfig.resolverAtajosActivos());
             editorConfig.solicitarGuardadoGeneral();
         });
         // Restablecer configuracion: se reaplican los defaults en general
@@ -205,8 +206,8 @@ void configurarGUI(ContextoEditor& c) {
                 mainMenu->setVolumenMaestro(cfg.volumenMaestro);
                 mainMenu->setEscalaInterfaz(cfg.escalaInterfaz);
                 mainMenu->setApariencia(cfg.apariencia);
-                mainMenu->setAtajosEditor(cfg.atajosEditor);
-                if (input) input->setMapaAtajos(cfg.atajosEditor);
+                mainMenu->setPerfilesAtajos(cfg.perfilesAtajos);
+                if (input) input->setMapaAtajos(editorConfig.resolverAtajosActivos());
                 scene->setVentanaCamarasAbierta(cfg.ventanaCamarasAbierta);
                 scene->setGizmoOperation(operacionDesdeNumero(cfg.gizmoOperacion));
                 scene->setGizmoGlobal(cfg.gizmoGlobal);
