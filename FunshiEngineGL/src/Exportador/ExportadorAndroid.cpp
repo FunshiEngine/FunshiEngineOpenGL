@@ -627,6 +627,34 @@ bool generarProyectoGradle(
         ConfigJuegoExportado::rutaPorDefecto(assetsDataDir.string()),
         datosExport);
 
+    // Manifiesto recursivo de assets para que GestorAssetsAndroid extraiga
+    // todas las subcarpetas (Sonidos, Texturas, Musica, UI, etc.) en Android,
+    // donde AAssetDir_getNextFileName no enumera subdirectorios.
+    {
+        std::vector<std::string> rutasAssets;
+        for (const auto& entry : fs::recursive_directory_iterator(assetsDataDir, ec)) {
+            if (ec || !entry.is_regular_file(ec)) continue;
+            const fs::path rel = fs::relative(entry.path(), assetsDataDir, ec);
+            if (ec || rel.empty()) continue;
+            const std::string relStr = rel.generic_string();
+            if (relStr == "funshi_manifest.txt" ||
+                relStr == ".funshi_manifest.txt" ||
+                relStr == ".funshi_version") {
+                continue;
+            }
+            rutasAssets.push_back(relStr);
+        }
+        std::sort(rutasAssets.begin(), rutasAssets.end());
+        // Sin punto inicial: AAPT2 de Android ignora dotfiles en assets/.
+        std::ofstream manifiesto(assetsDataDir / "funshi_manifest.txt",
+                                 std::ios::binary | std::ios::trunc);
+        for (const std::string& r : rutasAssets) {
+            manifiesto << r << '\n';
+        }
+        log("Manifiesto de assets Android generado (" +
+            std::to_string(rutasAssets.size()) + " archivos)");
+    }
+
     log("Proyecto Android Gradle/NDK generado en: " + directorioSalida);
     return true;
 }

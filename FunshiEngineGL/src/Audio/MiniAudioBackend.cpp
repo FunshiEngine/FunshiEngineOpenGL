@@ -26,6 +26,16 @@
 
 #include <utility>
 #include <iostream>
+#ifdef __ANDROID__
+#include <android/log.h>
+#define FUNSHI_AUDIO_LOGE(...) \
+    __android_log_print(ANDROID_LOG_ERROR, "FunshiAudio", __VA_ARGS__)
+#define FUNSHI_AUDIO_LOGI(...) \
+    __android_log_print(ANDROID_LOG_INFO, "FunshiAudio", __VA_ARGS__)
+#else
+#define FUNSHI_AUDIO_LOGE(...) ((void)0)
+#define FUNSHI_AUDIO_LOGI(...) ((void)0)
+#endif
 
 struct MiniAudioBackend::Impl {
     ma_engine motor;
@@ -64,7 +74,12 @@ bool MiniAudioBackend::iniciar() {
     ma_engine_config cfg = ma_engine_config_init();
     cfg.channels = 2;
     // Sin device explicito: usa el device por defecto del sistema.
-    if (ma_engine_init(&cfg, &impl_->motor) != MA_SUCCESS) return false;
+    const ma_result rInit = ma_engine_init(&cfg, &impl_->motor);
+    if (rInit != MA_SUCCESS) {
+        FUNSHI_AUDIO_LOGE("ma_engine_init fallo (codigo=%d)", static_cast<int>(rInit));
+        return false;
+    }
+    FUNSHI_AUDIO_LOGI("MiniAudioBackend inicializado correctamente");
     impl_->inicializado = true;
 
     // El bus de musica: un grupo de miniaudio, que es un sonido sin fuente de
@@ -117,10 +132,13 @@ int MiniAudioBackend::reproducirArchivo(const std::string& ruta, float volumen,
     // MA_SOUND_FLAG_DECODE: decodifica el archivo completo a memoria, ideal
     // para efectos cortos: el stream no depende de que el archivo siga
     // abierto en disco y el loop/volumen responden al instante.
-    if (ma_sound_init_from_file(&impl_->motor, ruta.c_str(),
-                                MA_SOUND_FLAG_DECODE, nullptr, nullptr,
-                                &sonido) != MA_SUCCESS) {
+    const ma_result rLoad = ma_sound_init_from_file(
+        &impl_->motor, ruta.c_str(), MA_SOUND_FLAG_DECODE, nullptr, nullptr,
+        &sonido);
+    if (rLoad != MA_SUCCESS) {
         impl_->activas.erase(id);
+        FUNSHI_AUDIO_LOGE("ma_sound_init_from_file fallo (%d) para '%s'",
+                          static_cast<int>(rLoad), ruta.c_str());
         std::cerr << "[Audio] MiniAudioBackend::reproducirArchivo: no se pudo "
                      "inicializar sonido desde '" << ruta << "'\n";
         return 0;
@@ -140,9 +158,12 @@ int MiniAudioBackend::reproducirArchivo(const std::string& ruta, float volumen,
         // punto de la escena.
         ma_sound_set_spatialization_enabled(&sonido, MA_FALSE);
     }
-    if (ma_sound_start(&sonido) != MA_SUCCESS) {
+    const ma_result rStart = ma_sound_start(&sonido);
+    if (rStart != MA_SUCCESS) {
         ma_sound_uninit(&sonido);
         impl_->activas.erase(id);
+        FUNSHI_AUDIO_LOGE("ma_sound_start fallo (%d) para '%s'",
+                          static_cast<int>(rStart), ruta.c_str());
         std::cerr << "[Audio] MiniAudioBackend::reproducirArchivo: ma_sound_start "
                      "fallo para '" << ruta << "'\n";
         return 0;

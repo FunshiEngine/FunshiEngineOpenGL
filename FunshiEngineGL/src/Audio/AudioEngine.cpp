@@ -34,6 +34,9 @@
 #include <thread>
 #include <unordered_map>
 #include <utility>
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
 
 namespace {
 
@@ -253,6 +256,11 @@ int AudioEngine::reproducir(const std::string& ruta, float volumen, bool bucle,
     // reproduce creeria que el sonido salio.
     std::error_code ec;
     if (!std::filesystem::is_regular_file(rutaResuelta, ec)) {
+#ifdef __ANDROID__
+        __android_log_print(ANDROID_LOG_ERROR, "FunshiAudio",
+                            "No se reproduce '%s' (resuelta='%s'): el archivo no existe",
+                            ruta.c_str(), rutaResuelta.c_str());
+#endif
         std::cerr << "[Audio] No se reproduce '" << ruta
                   << "': el archivo no existe\n";
         return -1;
