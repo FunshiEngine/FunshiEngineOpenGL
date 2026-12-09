@@ -1236,6 +1236,42 @@ if(WIN32)
 endif()
 add_test(NAME android-support-tests COMMAND android-support-tests)
 
+# --- Pruebas del gestor de Toolchains y Pruebas y Entorno (Android/scrcpy/adb) ---
+add_executable(toolchains-tests
+    ${FUNSHI_TESTS_CI_DIR}/ToolchainsTests.cpp
+)
+target_include_directories(toolchains-tests PRIVATE
+    ${SRC_DIR}
+    ${FUNSHI_TESTS_CI_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+)
+target_link_libraries(toolchains-tests PRIVATE funshi_engine)
+set_target_properties(toolchains-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+if(WIN32)
+    target_link_libraries(toolchains-tests PRIVATE dbghelp)
+    target_compile_definitions(toolchains-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
+add_test(NAME toolchains-tests COMMAND toolchains-tests)
+
+# --- Pruebas headless del Simulador de Telefono del editor ---
+add_executable(simulador-telefono-tests
+    ${FUNSHI_TESTS_CI_DIR}/SimuladorTelefonoTests.cpp
+)
+target_include_directories(simulador-telefono-tests PRIVATE
+    ${SRC_DIR}
+    ${FUNSHI_TESTS_CI_DIR}
+)
+set_target_properties(simulador-telefono-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME simulador-telefono-tests COMMAND simulador-telefono-tests)
+
 # --- Pruebas headless del sistema de Prefabs (round-trip y validacion) -------
 # Cubre: guardar prefab -> instanciar -> conservar nombre, tag, jerarquia,
 # componentes, Transform; PrefabLibrary cache y validacion de archivos corruptos.

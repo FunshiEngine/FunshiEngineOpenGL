@@ -196,6 +196,21 @@ void GameScene::pintarMenuContextualViewport() {
 }
 
 void GameScene::pintarInterfacesJuego() {
+    if (managerGUI != nullptr && modoJuego && simuladorTelefono_.activo()) {
+        // En Play con Vista Telefono: dibujar marco del telefono centrado en la
+        // ventana principal (funciona incluso en escenas sin HUD nativo).
+        const ImGuiIO& io = ImGui::GetIO();
+        ImTextureID tex = ImTextureID_Invalid;
+        if (sceneViewTarget_ &&
+            sceneViewTarget_->getColorTexture() != Rendering::Backend::kInvalidHandle) {
+            tex = reinterpret_cast<ImTextureID>(
+                backend_.imguiTextureId(sceneViewTarget_->getColorTexture()));
+        }
+        const float barraH = 44.0f;
+        simuladorTelefono_.dibujarMarcoYTextura(
+            ImGui::GetBackgroundDrawList(), tex,
+            0.0f, barraH, io.DisplaySize.x, std::max(1.0f, io.DisplaySize.y - barraH));
+    }
     // HUD web: en el juego exportado siempre y en el editor durante el modo
     // juego (Play). La logica vive en OverlayInterfaces. Con el mouse sobre una
     // ventana del editor la interfaz se dibuja pero no recibe el input.
@@ -228,13 +243,29 @@ void GameScene::actualizarInterfazNativa() {
 
     const ImGuiIO& io = ImGui::GetIO();
     EntradaUI entrada;
-    entrada.posicion.x = io.MousePos.x;
-    entrada.posicion.y = io.MousePos.y;
-    entrada.botonIzquierdo = io.MouseDown[0];
-    entrada.clicIzquierdo = io.MouseClicked[0];
+    float ancho = io.DisplaySize.x;
+    float alto = io.DisplaySize.y;
+    if (managerGUI != nullptr && simuladorTelefono_.activo() &&
+        simuladorTelefono_.rectPantalla().valida()) {
+        const ResolucionMovil res = simuladorTelefono_.resolucionActual();
+        ancho = static_cast<float>(res.ancho);
+        alto = static_cast<float>(res.alto);
+        float lx = -1e6f;
+        float ly = -1e6f;
+        const bool dentro = SimuladorMovilUtil::mapearPuntoPantalla(
+            io.MousePos.x, io.MousePos.y, simuladorTelefono_.rectPantalla(),
+            res.ancho, res.alto, lx, ly);
+        entrada.posicion.x = lx;
+        entrada.posicion.y = ly;
+        entrada.botonIzquierdo = dentro && io.MouseDown[0];
+        entrada.clicIzquierdo = dentro && io.MouseClicked[0];
+    } else {
+        entrada.posicion.x = io.MousePos.x;
+        entrada.posicion.y = io.MousePos.y;
+        entrada.botonIzquierdo = io.MouseDown[0];
+        entrada.clicIzquierdo = io.MouseClicked[0];
+    }
 
-    const float ancho = io.DisplaySize.x;
-    const float alto = io.DisplaySize.y;
     bool capturado = false;
     const EntradaUI entradaBloqueada{Vec2UI{-1e6f, -1e6f}, false, false};
 
@@ -284,9 +315,31 @@ void GameScene::pintarInterfazNativa() {
 
     const ImGuiIO& io = ImGui::GetIO();
     ImDrawList* dibujo = ImGui::GetForegroundDrawList();
+    float anchoLayout = io.DisplaySize.x;
+    float altoLayout = io.DisplaySize.y;
+    float origenX = 0.0f;
+    float origenY = 0.0f;
+    float escalaUi = 1.0f;
+    bool enTelefono = false;
+
+    if (managerGUI != nullptr && simuladorTelefono_.activo() &&
+        simuladorTelefono_.rectPantalla().valida()) {
+        const ResolucionMovil res = simuladorTelefono_.resolucionActual();
+        const RectPantallaSimulada& rp = simuladorTelefono_.rectPantalla();
+        anchoLayout = static_cast<float>(res.ancho);
+        altoLayout = static_cast<float>(res.alto);
+        origenX = rp.x;
+        origenY = rp.y;
+        escalaUi = rp.escala;
+        enTelefono = true;
+        dibujo->PushClipRect(ImVec2(rp.x, rp.y),
+                             ImVec2(rp.x + rp.ancho, rp.y + rp.alto), true);
+    }
+
     for (UIComponent* interfaz : interfacesNativas_) {
-        interfaz->lienzo().layout(io.DisplaySize.x, io.DisplaySize.y);
-        uiRenderer_->dibujar(interfaz->lienzo(), interfaz->sistema(), dibujo);
+        interfaz->lienzo().layout(anchoLayout, altoLayout);
+        uiRenderer_->dibujar(interfaz->lienzo(), interfaz->sistema(), dibujo,
+                             origenX, origenY, escalaUi);
     }
     for (InterfazGrafica* ig : interfacesGraficas_) {
         if (!ig || !ig->estaActiva()) continue;
@@ -304,13 +357,20 @@ void GameScene::pintarInterfazNativa() {
                         w.texto = ig->estado().resolverPlaceholders(w.texto);
                     }
                 }
-                copia.layout(io.DisplaySize.x, io.DisplaySize.y);
-                uiRenderer_->dibujar(copia, capa->sistemaNativo, dibujo);
+                copia.layout(anchoLayout, altoLayout);
+                uiRenderer_->dibujar(copia, capa->sistemaNativo, dibujo,
+                                     origenX, origenY, escalaUi);
             } else {
-                capa->lienzoNativo.layout(io.DisplaySize.x, io.DisplaySize.y);
-                uiRenderer_->dibujar(capa->lienzoNativo, capa->sistemaNativo, dibujo);
+                capa->lienzoNativo.layout(anchoLayout, altoLayout);
+                uiRenderer_->dibujar(capa->lienzoNativo, capa->sistemaNativo, dibujo,
+                                     origenX, origenY, escalaUi);
             }
         }
+    }
+
+    if (enTelefono) {
+        dibujo->PopClipRect();
+        simuladorTelefono_.dibujarIndicadorTactil(dibujo);
     }
 }
 
@@ -347,29 +407,46 @@ void GameScene::pintarPanelSceneView() {
     const bool visible =
         ImGui::Begin(WindowNames::titulo(WindowNames::SceneView).c_str(), nullptr, flags);
     if (visible) {
+        ImGui::SetCursorPos(ImVec2(ImGui::GetCursorPosX() + 6.0f,
+                                   ImGui::GetCursorPosY() + 4.0f));
+        simuladorTelefono_.renderBarraControles();
+
         const ImVec2 pos = ImGui::GetCursorScreenPos();
         const ImVec2 avail = ImGui::GetContentRegionAvail();
-        sceneViewX_ = pos.x;
-        sceneViewY_ = pos.y;
-        sceneViewW_ = avail.x;
-        sceneViewH_ = avail.y;
         sceneViewHovered_ = ImGui::IsWindowHovered(
             ImGuiHoveredFlags_AllowWhenBlockedByActiveItem |
             ImGuiHoveredFlags_AllowWhenBlockedByPopup);
         sceneViewDrawList_ = ImGui::GetWindowDrawList();
 
+        ImTextureID tex = ImTextureID_Invalid;
         if (sceneViewTarget_ &&
-            sceneViewTarget_->getColorTexture() != Rendering::Backend::kInvalidHandle &&
-            avail.x > 1.0f && avail.y > 1.0f) {
-            const void* imguiTex =
-                backend_.imguiTextureId(sceneViewTarget_->getColorTexture());
-            ImGui::Image(
-                reinterpret_cast<ImTextureID>(imguiTex),
-                avail, ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+            sceneViewTarget_->getColorTexture() != Rendering::Backend::kInvalidHandle) {
+            tex = reinterpret_cast<ImTextureID>(
+                backend_.imguiTextureId(sceneViewTarget_->getColorTexture()));
+        }
+
+        if (simuladorTelefono_.activo()) {
+            const RectPantallaSimulada rp = simuladorTelefono_.dibujarMarcoYTextura(
+                sceneViewDrawList_, tex, pos.x, pos.y, avail.x, avail.y);
+            sceneViewX_ = rp.x;
+            sceneViewY_ = rp.y;
+            sceneViewW_ = rp.ancho;
+            sceneViewH_ = rp.alto;
+            simuladorTelefono_.dibujarIndicadorTactil(sceneViewDrawList_);
+        } else {
+            simuladorTelefono_.limpiarRectPantalla();
+            sceneViewX_ = pos.x;
+            sceneViewY_ = pos.y;
+            sceneViewW_ = avail.x;
+            sceneViewH_ = avail.y;
+            if (tex != ImTextureID_Invalid && avail.x > 1.0f && avail.y > 1.0f) {
+                ImGui::Image(tex, avail, ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+            }
         }
     } else {
         sceneViewHovered_ = false;
         sceneViewDrawList_ = nullptr;
+        simuladorTelefono_.limpiarRectPantalla();
     }
     ImGui::End();
     ImGui::PopStyleVar();

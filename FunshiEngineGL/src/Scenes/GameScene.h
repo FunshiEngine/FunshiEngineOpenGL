@@ -36,6 +36,7 @@
 #include "../Particulas/SistemaParticulas.h"
 #include "Editor/OperacionGizmo.h"
 #include "../WebUI/EstadoInterfaces.h"
+#include "../GUI/SimuladorMovil/SimuladorTelefonoGUI.h"
 #include "Juego/OverlayInterfaces.h"
 class CameraComponent;
 class EditorController;
@@ -232,6 +233,7 @@ private:
     bool sceneViewActivo_ = false;
     bool sceneViewHovered_ = false;
     ImDrawList* sceneViewDrawList_ = nullptr;
+    SimuladorTelefonoGUI simuladorTelefono_;
     void pintarPanelSceneView();
     // Muestra las vistas previas del SceneRenderer (textura FBO por camara con
     // "Vista previa" activo) como ventanas ImGui.
