@@ -27,6 +27,7 @@
 #include <imgui_impl_opengl3.h>
 #include <jni.h>
 
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <string>
@@ -120,6 +121,29 @@ void apagarEgl(EstadoAndroid& st) {
     st.display = EGL_NO_DISPLAY;
     st.surface = EGL_NO_SURFACE;
     st.context = EGL_NO_CONTEXT;
+}
+
+void actualizarMargenesSeguros(android_app* app, EstadoAndroid& st) {
+    if (!app || !app->activity) return;
+    ARect cutout{0, 0, 0, 0};
+    ARect sysBars{0, 0, 0, 0};
+    ARect gestures{0, 0, 0, 0};
+    GameActivity_getWindowInsets(
+        app->activity, GAMECOMMON_INSETS_TYPE_DISPLAY_CUTOUT, &cutout);
+    GameActivity_getWindowInsets(
+        app->activity, GAMECOMMON_INSETS_TYPE_SYSTEM_BARS, &sysBars);
+    GameActivity_getWindowInsets(
+        app->activity, GAMECOMMON_INSETS_TYPE_MANDATORY_SYSTEM_GESTURES, &gestures);
+
+    const float izq = static_cast<float>(
+        std::max({0, cutout.left, sysBars.left, gestures.left}));
+    const float der = static_cast<float>(
+        std::max({0, cutout.right, sysBars.right, gestures.right}));
+    const float arr = static_cast<float>(
+        std::max({0, cutout.top, sysBars.top, gestures.top}));
+    const float aba = static_cast<float>(
+        std::max({0, cutout.bottom, sysBars.bottom, gestures.bottom}));
+    st.nucleo.fijarMargenesSegurosUI(izq, der, arr, aba);
 }
 
 void manejarComando(android_app* app, int32_t cmd) {
@@ -233,6 +257,7 @@ extern "C" void android_main(android_app* app) {
         if (st.activo && st.display != EGL_NO_DISPLAY && st.surface != EGL_NO_SURFACE) {
             eglQuerySurface(st.display, st.surface, EGL_WIDTH, &st.ancho);
             eglQuerySurface(st.display, st.surface, EGL_HEIGHT, &st.alto);
+            actualizarMargenesSeguros(app, st);
             if (st.imguiActivo && st.ancho > 0 && st.alto > 0) {
                 ImGuiIO& io = ImGui::GetIO();
                 io.DisplaySize = ImVec2(static_cast<float>(st.ancho),

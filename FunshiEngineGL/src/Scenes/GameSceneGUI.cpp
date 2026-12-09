@@ -260,8 +260,14 @@ void GameScene::actualizarInterfazNativa() {
         entrada.botonIzquierdo = dentro && io.MouseDown[0];
         entrada.clicIzquierdo = dentro && io.MouseClicked[0];
     } else {
-        entrada.posicion.x = io.MousePos.x;
-        entrada.posicion.y = io.MousePos.y;
+        const float mIzq = (managerGUI == nullptr) ? margenesSegurosUI_.izquierda : 0.0f;
+        const float mDer = (managerGUI == nullptr) ? margenesSegurosUI_.derecha : 0.0f;
+        const float mArr = (managerGUI == nullptr) ? margenesSegurosUI_.arriba : 0.0f;
+        const float mAba = (managerGUI == nullptr) ? margenesSegurosUI_.abajo : 0.0f;
+        ancho = std::max(1.0f, io.DisplaySize.x - mIzq - mDer);
+        alto = std::max(1.0f, io.DisplaySize.y - mArr - mAba);
+        entrada.posicion.x = io.MousePos.x - mIzq;
+        entrada.posicion.y = io.MousePos.y - mArr;
         entrada.botonIzquierdo = io.MouseDown[0];
         entrada.clicIzquierdo = io.MouseClicked[0];
     }
@@ -334,6 +340,15 @@ void GameScene::pintarInterfazNativa() {
         enTelefono = true;
         dibujo->PushClipRect(ImVec2(rp.x, rp.y),
                              ImVec2(rp.x + rp.ancho, rp.y + rp.alto), true);
+    } else if (managerGUI == nullptr) {
+        origenX = margenesSegurosUI_.izquierda;
+        origenY = margenesSegurosUI_.arriba;
+        anchoLayout = std::max(
+            1.0f, io.DisplaySize.x - margenesSegurosUI_.izquierda -
+                      margenesSegurosUI_.derecha);
+        altoLayout = std::max(
+            1.0f, io.DisplaySize.y - margenesSegurosUI_.arriba -
+                      margenesSegurosUI_.abajo);
     }
 
     for (UIComponent* interfaz : interfacesNativas_) {

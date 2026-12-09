@@ -462,13 +462,18 @@ bool generarProyectoGradle(
         escribirArchivo(mainDir / "AndroidManifest.xml", m.str());
     }
 
-    // 6. MainActivity.kt (GameActivity + puente Android WebView)
+    // 6. MainActivity.kt (GameActivity + pantalla completa inmersiva + puente WebView)
     {
         std::ostringstream kt;
         kt << "package " << cfg.packageName << "\n\n"
+           << "import android.os.Build\n"
            << "import android.os.Bundle\n"
+           << "import android.view.WindowManager\n"
            << "import android.webkit.WebView\n"
            << "import android.webkit.WebViewClient\n"
+           << "import androidx.core.view.WindowCompat\n"
+           << "import androidx.core.view.WindowInsetsCompat\n"
+           << "import androidx.core.view.WindowInsetsControllerCompat\n"
            << "import com.google.androidgamesdk.GameActivity\n\n"
            << "class MainActivity : GameActivity() {\n"
            << "    companion object {\n"
@@ -477,8 +482,28 @@ bool generarProyectoGradle(
            << "        }\n"
            << "    }\n\n"
            << "    private var webViewOverlay: WebView? = null\n\n"
+           << "    private fun activarPantallaCompletaInmersiva() {\n"
+           << "        WindowCompat.setDecorFitsSystemWindows(window, false)\n"
+           << "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {\n"
+           << "            val lp = window.attributes\n"
+           << "            lp.layoutInDisplayCutoutMode =\n"
+           << "                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES\n"
+           << "            window.attributes = lp\n"
+           << "        }\n"
+           << "        val controller = WindowInsetsControllerCompat(window, window.decorView)\n"
+           << "        controller.systemBarsBehavior =\n"
+           << "            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE\n"
+           << "        controller.hide(WindowInsetsCompat.Type.systemBars())\n"
+           << "    }\n\n"
            << "    override fun onCreate(savedInstanceState: Bundle?) {\n"
            << "        super.onCreate(savedInstanceState)\n"
+           << "        activarPantallaCompletaInmersiva()\n"
+           << "    }\n\n"
+           << "    override fun onWindowFocusChanged(hasFocus: Boolean) {\n"
+           << "        super.onWindowFocusChanged(hasFocus)\n"
+           << "        if (hasFocus) {\n"
+           << "            activarPantallaCompletaInmersiva()\n"
+           << "        }\n"
            << "    }\n\n"
            << "    fun cargarInterfazWeb(rutaHtml: String) {\n"
            << "        runOnUiThread {\n"
