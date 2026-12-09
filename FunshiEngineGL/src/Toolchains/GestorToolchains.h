@@ -1,0 +1,136 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#ifndef GESTOR_TOOLCHAINS_H
+#define GESTOR_TOOLCHAINS_H
+
+#include <atomic>
+#include <functional>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "CatalogoToolchains.h"
+
+// Gestiona la deteccion, instalacion y actualizacion de dependencias de
+// exportacion, scripting y entorno de pruebas moviles (Android Emulator y
+// Genymobile/scrcpy) dentro de <FunshiEngine-DATA>/Toolchains/.
+class GestorToolchains {
+public:
+    static constexpr const char* kNombreAvdPorDefecto = "FunshiPhone_API34";
+
+    struct EstadoTarea {
+        bool activa = false;
+        bool terminada = false;
+        bool exito = false;
+        IdToolchain objetivo = IdToolchain::AndroidExport;
+        float progreso = 0.0f;
+        std::string etapa;
+        std::string mensajeFinal;
+        std::vector<std::string> logLineas;
+    };
+
+    GestorToolchains();
+    explicit GestorToolchains(std::string raizToolchains);
+    ~GestorToolchains();
+
+    GestorToolchains(const GestorToolchains&) = delete;
+    GestorToolchains& operator=(const GestorToolchains&) = delete;
+
+    // Instancia compartida para Opciones -> Proyectos, ExportDialog y el
+    // Simulador de Telefono.
+    static GestorToolchains& global();
+
+    const std::string& raizToolchains() const noexcept { return raizToolchains_; }
+
+    // Deteccion sincronica (rapida, solo verifica disco y PATH).
+    std::vector<EstadoSistemaToolchain> escanearTodo() const;
+    EstadoSistemaToolchain escanear(IdToolchain id) const;
+
+    // Rutas resueltas para herramientas de Pruebas y Entorno.
+    std::string rutaAdb() const;
+    std::string rutaEmulator() const;
+    std::string rutaScrcpy() const;
+    std::string rutaSdkManager() const;
+    std::string rutaAvdManager() const;
+    std::string rutaAvdHome() const;
+
+    // Parseo puro de `adb devices -l` (expuesto para pruebas unitarias).
+    static std::vector<DispositivoAndroid> parsearSalidaAdbDevices(
+        const std::string& salida);
+
+    // Consulta dispositivos conectados via `adb devices -l`.
+    std::vector<DispositivoAndroid> listarDispositivosAdb() const;
+
+    // Ejecuta instalacion o actualizacion en segundo plano (no bloquea UI).
+    bool iniciarInstalacion(IdToolchain id, bool actualizar = false);
+    // Ejecucion sincronica (util para FunshiEngineCLI).
+    bool instalarSincronico(IdToolchain id, bool actualizar,
+                            std::string& mensajeOut,
+                            std::vector<std::string>* logOut = nullptr);
+    void cancelarTarea();
+    EstadoTarea estadoTarea() const;
+
+    // Acciones de Pruebas y Entorno (no bloquean el editor).
+    bool lanzarEmulador(const std::string& avd = kNombreAvdPorDefecto,
+                        std::string* errorOut = nullptr);
+    bool lanzarScrcpy(const std::string& serial = std::string(),
+                      std::string* errorOut = nullptr);
+    bool desplegarApkEnDispositivo(const std::string& rutaApk,
+                                   const std::string& packageName,
+                                   const std::string& serial,
+                                   std::string& mensajeOut);
+
+    // URLs oficiales parametrizables por plataforma (expuestas para tests).
+    static std::string urlAndroidCmdlineTools();
+    static std::string urlGradlePortable();
+    static std::string urlJdk17Portable();
+    static std::string urlKotlinPortable();
+    static std::string urlScrcpyPortable();
+
+private:
+    std::string raizToolchains_;
+
+    mutable std::mutex mutexTarea_;
+    EstadoTarea tarea_;
+    std::atomic<bool> cancelarSolicitado_{false};
+    std::thread hiloTarea_;
+
+    void unirHiloSiCorresponde();
+    void registrarLog(const std::string& linea);
+    void actualizarProgreso(float p, const std::string& etapa);
+
+    bool ejecutarReceta(IdToolchain id, bool actualizar, std::string& errorOut);
+    bool instalarJdk17(std::string& errorOut);
+    bool instalarAndroidExport(bool actualizar, std::string& errorOut);
+    bool instalarKotlin(std::string& errorOut);
+    bool instalarRust(bool actualizar, std::string& errorOut);
+    bool instalarAndroidEmulator(bool actualizar, std::string& errorOut);
+    bool instalarScrcpy(std::string& errorOut);
+
+    bool descargarArchivo(const std::string& url, const std::string& destino,
+                          const std::string& logPath, std::string& errorOut);
+    bool extraerArchivo(const std::string& archivo, const std::string& dirDestino,
+                        const std::string& logPath, std::string& errorOut);
+    bool ejecutarSdkManager(const std::vector<std::string>& paquetes,
+                            const std::string& logPath,
+                            std::string& errorOut);
+};
+
+#endif  // GESTOR_TOOLCHAINS_H

@@ -26,6 +26,7 @@
 #include <sstream>
 
 #include "../Configuracion/EditorConfig.h"
+#include "../Configuracion/ProjectPaths.h"
 #include "../FileManager/Procesos/Proceso.h"
 #include "ConfigJuegoExportado.h"
 
@@ -96,6 +97,51 @@ std::string buscarGradleEnPath() {
     return {};
 }
 
+std::string buscarGradleEnDir(const fs::path& raiz) {
+    std::error_code ec;
+    if (!fs::is_directory(raiz, ec)) return {};
+    auto probar = [&ec](const fs::path& binDir) -> std::string {
+#if defined(_WIN32)
+        for (const char* nm : {"gradle.bat", "gradle.cmd", "gradle.exe"}) {
+            const fs::path p = binDir / nm;
+            if (fs::is_regular_file(p, ec)) return p.string();
+        }
+#else
+        const fs::path p = binDir / "gradle";
+        if (fs::is_regular_file(p, ec)) return p.string();
+#endif
+        return {};
+    };
+    if (std::string directo = probar(raiz / "bin"); !directo.empty()) return directo;
+    std::vector<fs::path> subdirs;
+    for (const auto& entry : fs::directory_iterator(raiz, ec)) {
+        if (entry.is_directory(ec)) subdirs.push_back(entry.path());
+    }
+    std::sort(subdirs.begin(), subdirs.end());
+    for (auto it = subdirs.rbegin(); it != subdirs.rend(); ++it) {
+        if (std::string hallado = probar(*it / "bin"); !hallado.empty()) return hallado;
+    }
+    return {};
+}
+
+std::string buscarJdkEnDir(const fs::path& raiz) {
+    std::error_code ec;
+    if (!fs::is_directory(raiz, ec)) return {};
+#if defined(_WIN32)
+    const char* exe = "javac.exe";
+#else
+    const char* exe = "javac";
+#endif
+    if (fs::is_regular_file(raiz / "bin" / exe, ec)) return raiz.string();
+    for (const auto& entry : fs::directory_iterator(raiz, ec)) {
+        if (entry.is_directory(ec) &&
+            fs::is_regular_file(entry.path() / "bin" / exe, ec)) {
+            return entry.path().string();
+        }
+    }
+    return {};
+}
+
 std::string orientacionManifest(const std::string& orientacion) {
     if (orientacion == "portrait") return "portrait";
     if (orientacion == "sensor") return "fullSensor";
@@ -108,11 +154,22 @@ EntornoAndroid detectarEntorno() {
     EntornoAndroid env;
     std::error_code ec;
 
-    for (const char* var : {"ANDROID_SDK_ROOT", "ANDROID_HOME"}) {
-        if (const char* v = std::getenv(var)) {
-            if (*v && fs::is_directory(v, ec)) {
-                env.sdkRoot = v;
-                break;
+    // 1) Priorizar toolchains gestionados por el motor (<FunshiEngine-DATA>/Toolchains/).
+    const fs::path tcRoot = fs::path(ProjectPaths::directorioToolchains());
+    const fs::path tcAndroid = tcRoot / "android";
+    if (fs::is_directory(tcAndroid, ec) &&
+        (fs::is_directory(tcAndroid / "platforms", ec) ||
+         fs::is_directory(tcAndroid / "cmdline-tools", ec))) {
+        env.sdkRoot = tcAndroid.string();
+    }
+
+    if (env.sdkRoot.empty()) {
+        for (const char* var : {"ANDROID_SDK_ROOT", "ANDROID_HOME"}) {
+            if (const char* v = std::getenv(var)) {
+                if (*v && fs::is_directory(v, ec)) {
+                    env.sdkRoot = v;
+                    break;
+                }
             }
         }
     }
@@ -130,19 +187,24 @@ EntornoAndroid detectarEntorno() {
 #endif
     }
 
-    if (const char* ndk = std::getenv("ANDROID_NDK_HOME")) {
-        if (*ndk && fs::is_directory(ndk, ec)) env.ndkRoot = ndk;
+    if (!env.sdkRoot.empty()) {
+        env.ndkRoot = buscarNdkEnSdk(env.sdkRoot);
+    }
+    if (env.ndkRoot.empty()) {
+        if (const char* ndk = std::getenv("ANDROID_NDK_HOME")) {
+            if (*ndk && fs::is_directory(ndk, ec)) env.ndkRoot = ndk;
+        }
     }
     if (env.ndkRoot.empty()) {
         if (const char* ndk = std::getenv("ANDROID_NDK_ROOT")) {
             if (*ndk && fs::is_directory(ndk, ec)) env.ndkRoot = ndk;
         }
     }
-    if (env.ndkRoot.empty() && !env.sdkRoot.empty()) {
-        env.ndkRoot = buscarNdkEnSdk(env.sdkRoot);
-    }
 
-    env.gradle = buscarGradleEnPath();
+    env.gradle = buscarGradleEnDir(tcRoot / "gradle");
+    if (env.gradle.empty()) {
+        env.gradle = buscarGradleEnPath();
+    }
     return env;
 }
 
@@ -495,8 +557,18 @@ bool exportar(
 
     const std::string tarea = cfg.generarAab ? "bundleRelease" : "assembleRelease";
     prog(0.55f, "Compilando " + tarea + " con Gradle + Android NDK");
+    std::vector<std::pair<std::string, std::string>> entornoGradle = {
+        {"ANDROID_HOME", env.sdkRoot},
+        {"ANDROID_SDK_ROOT", env.sdkRoot},
+        {"ANDROID_NDK_HOME", env.ndkRoot},
+    };
+    const std::string jdkGestionado =
+        buscarJdkEnDir(fs::path(ProjectPaths::directorioToolchains()) / "jdk");
+    if (!jdkGestionado.empty()) {
+        entornoGradle.push_back({"JAVA_HOME", jdkGestionado});
+    }
     const int rc = Proceso::ejecutar({env.gradle, tarea}, rutaLog,
-                                     directorioSalida, {}, false);
+                                     directorioSalida, entornoGradle, false);
     if (rc != 0) {
         errorOut = "Gradle fallo ejecutando " + tarea + " (revisa el log: " +
                    rutaLog + ")";

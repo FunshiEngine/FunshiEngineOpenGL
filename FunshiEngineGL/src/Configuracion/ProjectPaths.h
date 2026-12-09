@@ -86,6 +86,7 @@ bool copiarArbolSiDestinoVacio(const std::string& origen,
 std::string directorioProyects();
 std::string directorioConfiguraciones();
 std::string directorioExportaciones();
+std::string directorioToolchains();
 
 // Proyecto especifico: <Proyects>/<nombre>
 std::string directorioProyecto(const std::string& nombreProyecto);

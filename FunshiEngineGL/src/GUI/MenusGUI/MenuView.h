@@ -72,6 +72,7 @@ private:
 
     void renderizarPrincipal();
     void renderizarOpciones();
+    void renderizarPestanaProyectosOpciones();
     // Vista ConfigProyecto: barra de navegacion a la izquierda + panel de la
     // seccion activa (CrearProyecto / Proyectos / Importar) a la derecha.
     void renderizarConfigProyecto();

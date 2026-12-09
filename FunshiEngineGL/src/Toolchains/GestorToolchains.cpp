@@ -1,0 +1,680 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#include "GestorToolchains.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+#include "../Behaviour/Backends/ResolucionKotlin.h"
+#include "../Behaviour/Backends/ResolucionRust.h"
+#include "../Configuracion/ProjectPaths.h"
+#include "../Exportador/ExportadorAndroid.h"
+#include "../FileManager/Procesos/Proceso.h"
+
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr std::size_t kMaxLineasLog = 200;
+
+std::string buscarEjecutableEnPath(const std::vector<const char*>& nombres) {
+    const char* pathEnv = std::getenv("PATH");
+    if (!pathEnv) return {};
+    const char sep =
+#if defined(_WIN32)
+        ';';
+#else
+        ':';
+#endif
+    std::stringstream ss(pathEnv);
+    std::string seg;
+    std::error_code ec;
+    while (std::getline(ss, seg, sep)) {
+        if (seg.empty()) continue;
+        for (const char* nm : nombres) {
+            const fs::path cand = fs::path(seg) / nm;
+            if (fs::is_regular_file(cand, ec)) return cand.string();
+        }
+    }
+    return {};
+}
+
+std::string buscarBinarioRecursivo(const fs::path& raiz,
+                                   const std::vector<const char*>& nombres,
+                                   int maxProfundidad = 3) {
+    std::error_code ec;
+    if (!fs::is_directory(raiz, ec)) return {};
+    for (const char* nm : nombres) {
+        if (fs::is_regular_file(raiz / nm, ec)) return (raiz / nm).string();
+        if (fs::is_regular_file(raiz / "bin" / nm, ec))
+            return (raiz / "bin" / nm).string();
+    }
+    if (maxProfundidad <= 0) return {};
+    for (const auto& entry : fs::directory_iterator(raiz, ec)) {
+        if (!entry.is_directory(ec)) continue;
+        std::string hallado =
+            buscarBinarioRecursivo(entry.path(), nombres, maxProfundidad - 1);
+        if (!hallado.empty()) return hallado;
+    }
+    return {};
+}
+
+std::string leerTextoArchivo(const fs::path& p) {
+    std::ifstream f(p);
+    if (!f.is_open()) return {};
+    return std::string((std::istreambuf_iterator<char>(f)),
+                       std::istreambuf_iterator<char>());
+}
+
+EstadoToolchain resumirEstado(const std::vector<SubDependenciaToolchain>& subs) {
+    int reqTotal = 0;
+    int reqOk = 0;
+    for (const auto& s : subs) {
+        if (!s.requerida) continue;
+        ++reqTotal;
+        if (s.instalada) ++reqOk;
+    }
+    if (reqTotal == 0 || reqOk == reqTotal) return EstadoToolchain::Listo;
+    if (reqOk == 0) return EstadoToolchain::NoInstalado;
+    return EstadoToolchain::Incompleto;
+}
+
+std::string buscarAndroidSdk(const fs::path& tcRoot) {
+    std::error_code ec;
+    const fs::path gestionado = tcRoot / "android";
+    if (fs::is_directory(gestionado, ec) &&
+        (fs::is_directory(gestionado / "platforms", ec) ||
+         fs::is_directory(gestionado / "cmdline-tools", ec) ||
+         fs::is_directory(gestionado / "platform-tools", ec))) {
+        return gestionado.string();
+    }
+    const EntornoAndroid env = ExportadorAndroid::detectarEntorno();
+    return env.sdkRoot;
+}
+
+std::string buscarNdkEn(const fs::path& sdk) {
+    std::error_code ec;
+    const fs::path ndkDir = sdk / "ndk";
+    if (!fs::is_directory(ndkDir, ec)) return {};
+    std::vector<fs::path> versiones;
+    for (const auto& entry : fs::directory_iterator(ndkDir, ec)) {
+        if (entry.is_directory(ec)) versiones.push_back(entry.path());
+    }
+    if (versiones.empty()) return {};
+    std::sort(versiones.begin(), versiones.end());
+    return versiones.back().string();
+}
+
+std::string buscarJdk(const fs::path& tcRoot) {
+#if defined(_WIN32)
+    const std::vector<const char*> nombres = {"javac.exe"};
+#else
+    const std::vector<const char*> nombres = {"javac"};
+#endif
+    if (std::string g = buscarBinarioRecursivo(tcRoot / "jdk", nombres, 2); !g.empty())
+        return g;
+    if (const char* jh = std::getenv("JAVA_HOME")) {
+        if (*jh) {
+            if (std::string e = buscarBinarioRecursivo(jh, nombres, 1); !e.empty())
+                return e;
+        }
+    }
+    return buscarEjecutableEnPath(nombres);
+}
+
+std::string buscarGradle(const fs::path& tcRoot) {
+#if defined(_WIN32)
+    const std::vector<const char*> nombres = {"gradle.bat", "gradle.cmd", "gradle.exe"};
+#else
+    const std::vector<const char*> nombres = {"gradle"};
+#endif
+    if (std::string g = buscarBinarioRecursivo(tcRoot / "gradle", nombres, 2); !g.empty())
+        return g;
+    return buscarEjecutableEnPath(nombres);
+}
+
+}  // namespace
+
+GestorToolchains::GestorToolchains()
+    : raizToolchains_(ProjectPaths::directorioToolchains()) {}
+
+GestorToolchains::GestorToolchains(std::string raizToolchains)
+    : raizToolchains_(std::move(raizToolchains)) {}
+
+GestorToolchains::~GestorToolchains() {
+    cancelarSolicitado_.store(true, std::memory_order_release);
+    unirHiloSiCorresponde();
+}
+
+GestorToolchains& GestorToolchains::global() {
+    static GestorToolchains instancia;
+    return instancia;
+}
+
+void GestorToolchains::unirHiloSiCorresponde() {
+    if (hiloTarea_.joinable()) {
+        hiloTarea_.join();
+    }
+}
+
+void GestorToolchains::registrarLog(const std::string& linea) {
+    std::lock_guard<std::mutex> lock(mutexTarea_);
+    tarea_.logLineas.push_back(linea);
+    if (tarea_.logLineas.size() > kMaxLineasLog) {
+        tarea_.logLineas.erase(tarea_.logLineas.begin());
+    }
+}
+
+void GestorToolchains::actualizarProgreso(float p, const std::string& etapa) {
+    std::lock_guard<std::mutex> lock(mutexTarea_);
+    tarea_.progreso = std::clamp(p, 0.0f, 1.0f);
+    tarea_.etapa = etapa;
+}
+
+void GestorToolchains::cancelarTarea() {
+    cancelarSolicitado_.store(true, std::memory_order_release);
+}
+
+GestorToolchains::EstadoTarea GestorToolchains::estadoTarea() const {
+    std::lock_guard<std::mutex> lock(mutexTarea_);
+    return tarea_;
+}
+
+std::string GestorToolchains::rutaAvdHome() const {
+    return (fs::path(raizToolchains_) / "android" / "avd").string();
+}
+
+std::string GestorToolchains::rutaAdb() const {
+    const std::string sdk = buscarAndroidSdk(raizToolchains_);
+#if defined(_WIN32)
+    const std::vector<const char*> nombres = {"adb.exe"};
+#else
+    const std::vector<const char*> nombres = {"adb"};
+#endif
+    std::error_code ec;
+    if (!sdk.empty()) {
+        const fs::path p = fs::path(sdk) / "platform-tools" / nombres[0];
+        if (fs::is_regular_file(p, ec)) return p.string();
+    }
+    return buscarEjecutableEnPath(nombres);
+}
+
+std::string GestorToolchains::rutaEmulator() const {
+    const std::string sdk = buscarAndroidSdk(raizToolchains_);
+#if defined(_WIN32)
+    const std::vector<const char*> nombres = {"emulator.exe"};
+#else
+    const std::vector<const char*> nombres = {"emulator"};
+#endif
+    std::error_code ec;
+    if (!sdk.empty()) {
+        const fs::path p = fs::path(sdk) / "emulator" / nombres[0];
+        if (fs::is_regular_file(p, ec)) return p.string();
+    }
+    return buscarEjecutableEnPath(nombres);
+}
+
+std::string GestorToolchains::rutaSdkManager() const {
+    const std::string sdk = buscarAndroidSdk(raizToolchains_);
+#if defined(_WIN32)
+    const std::vector<const char*> nombres = {"sdkmanager.bat", "sdkmanager.exe"};
+#else
+    const std::vector<const char*> nombres = {"sdkmanager"};
+#endif
+    if (!sdk.empty()) {
+        if (std::string p = buscarBinarioRecursivo(fs::path(sdk) / "cmdline-tools", nombres, 3);
+            !p.empty()) {
+            return p;
+        }
+    }
+    return buscarEjecutableEnPath(nombres);
+}
+
+std::string GestorToolchains::rutaAvdManager() const {
+    const std::string sdk = buscarAndroidSdk(raizToolchains_);
+#if defined(_WIN32)
+    const std::vector<const char*> nombres = {"avdmanager.bat", "avdmanager.exe"};
+#else
+    const std::vector<const char*> nombres = {"avdmanager"};
+#endif
+    if (!sdk.empty()) {
+        if (std::string p = buscarBinarioRecursivo(fs::path(sdk) / "cmdline-tools", nombres, 3);
+            !p.empty()) {
+            return p;
+        }
+    }
+    return buscarEjecutableEnPath(nombres);
+}
+
+std::string GestorToolchains::rutaScrcpy() const {
+#if defined(_WIN32)
+    const std::vector<const char*> nombres = {"scrcpy.exe"};
+#else
+    const std::vector<const char*> nombres = {"scrcpy"};
+#endif
+    if (std::string g = buscarBinarioRecursivo(fs::path(raizToolchains_) / "scrcpy", nombres, 2);
+        !g.empty()) {
+        return g;
+    }
+    return buscarEjecutableEnPath(nombres);
+}
+
+std::vector<EstadoSistemaToolchain> GestorToolchains::escanearTodo() const {
+    return {
+        escanear(IdToolchain::AndroidExport),
+        escanear(IdToolchain::EscritorioNativo),
+        escanear(IdToolchain::ScriptingJava),
+        escanear(IdToolchain::ScriptingKotlin),
+        escanear(IdToolchain::ScriptingRust),
+        escanear(IdToolchain::AndroidEmulator),
+        escanear(IdToolchain::Scrcpy),
+    };
+}
+
+EstadoSistemaToolchain GestorToolchains::escanear(IdToolchain id) const {
+    EstadoSistemaToolchain st;
+    st.id = id;
+    st.clave = claveDeToolchain(id);
+    std::error_code ec;
+    const fs::path tcRoot(raizToolchains_);
+
+    switch (id) {
+        case IdToolchain::AndroidExport: {
+            st.titulo = "Android (APK / AAB - Gradle + NDK)";
+            st.descripcion = "Compilacion completa de juegos Android (OpenGL ES 3.0 + GameActivity) dentro del motor.";
+            st.licencia = "Android SDK / Apache-2.0";
+            st.categoria = CategoriaToolchain::Exportacion;
+            st.instalableEnMotor = true;
+            st.actualizableEnMotor = true;
+
+            const std::string jdk = buscarJdk(tcRoot);
+            const std::string sdk = buscarAndroidSdk(tcRoot);
+            const std::string sdkMgr = rutaSdkManager();
+            const std::string ndk = sdk.empty() ? std::string() : buscarNdkEn(sdk);
+            const std::string gradle = buscarGradle(tcRoot);
+            const bool tienePlatform34 =
+                !sdk.empty() && fs::is_directory(fs::path(sdk) / "platforms" / "android-34", ec);
+
+            st.rutaBase = sdk.empty() ? (tcRoot / "android").string() : sdk;
+            st.subdependencias = {
+                {"JDK 17+ (javac)", !jdk.empty(), true, jdk, "Compila Java/Kotlin y Gradle"},
+                {"Android Command-Line Tools", !sdkMgr.empty(), true, sdkMgr, "Gestiona paquetes SDK/NDK"},
+                {"Android SDK Platform 34", tienePlatform34, true,
+                 tienePlatform34 ? (fs::path(sdk) / "platforms" / "android-34").string() : "",
+                 "API destino Android 14"},
+                {"Android NDK (C++ nativo)", !ndk.empty(), true, ndk, "Compila motor y scripts C++"},
+                {"Gradle 8.7", !gradle.empty(), true, gradle, "Empaqueta APK y AAB"},
+            };
+            st.estado = resumirEstado(st.subdependencias);
+            st.resumen = (st.estado == EstadoToolchain::Listo)
+                             ? "Listo para compilar APK y AAB directamente."
+                             : "Faltan componentes para compilar APK/AAB en local.";
+            break;
+        }
+        case IdToolchain::EscritorioNativo: {
+            st.titulo = "Escritorio (Linux / Windows C++)";
+            st.descripcion = "Compilacion de ejecutables nativos de escritorio y scripts C++.";
+            st.licencia = "Toolchain del sistema";
+            st.categoria = CategoriaToolchain::Exportacion;
+            st.instalableEnMotor = false;
+            st.actualizableEnMotor = false;
+
+#if defined(_WIN32)
+            const std::string cmake = buscarEjecutableEnPath({"cmake.exe"});
+            const std::string cxx = buscarEjecutableEnPath({"g++.exe", "clang++.exe", "cl.exe"});
+            const std::string gen = buscarEjecutableEnPath({"ninja.exe", "mingw32-make.exe"});
+#else
+            const std::string cmake = buscarEjecutableEnPath({"cmake"});
+            const std::string cxx = buscarEjecutableEnPath({"g++", "clang++"});
+            const std::string gen = buscarEjecutableEnPath({"ninja", "make"});
+            const std::string mingw = buscarEjecutableEnPath({"x86_64-w64-mingw32-g++"});
+#endif
+            st.subdependencias = {
+                {"CMake", !cmake.empty(), true, cmake, "Configura el proyecto exportado"},
+                {"Compilador C++17", !cxx.empty(), true, cxx, "Compila el runtime del juego"},
+                {"Ninja / Make", !gen.empty(), true, gen, "Sistema de construccion"},
+            };
+#if !defined(_WIN32)
+            st.subdependencias.push_back(
+                {"MinGW-w64 (cross Windows)", !mingw.empty(), false, mingw,
+                 "Opcional: exportar .exe desde Linux"});
+#endif
+            st.estado = resumirEstado(st.subdependencias);
+            st.resumen = (st.estado == EstadoToolchain::Listo)
+                             ? "Toolchain de escritorio listo."
+                             : "Instala cmake y un compilador C++17 en el sistema.";
+            break;
+        }
+        case IdToolchain::ScriptingJava: {
+            st.titulo = "Scripting Java (JDK 17)";
+            st.descripcion = "Compila y ejecuta scripts .java en JVM/ART.";
+            st.licencia = "GPLv2+CPE (Temurin)";
+            st.categoria = CategoriaToolchain::Scripting;
+            st.instalableEnMotor = true;
+            st.actualizableEnMotor = true;
+
+            const std::string jdk = buscarJdk(tcRoot);
+            st.rutaBase = jdk.empty() ? (tcRoot / "jdk").string() : jdk;
+            st.subdependencias = {
+                {"JDK (javac + JVM)", !jdk.empty(), true, jdk, "Requerido para scripts .java y .kt"},
+            };
+            st.estado = resumirEstado(st.subdependencias);
+            st.resumen = !jdk.empty() ? "JDK disponible." : "JDK no encontrado.";
+            break;
+        }
+        case IdToolchain::ScriptingKotlin: {
+            st.titulo = "Scripting y UI en Kotlin (kotlinc)";
+            st.descripcion = "Compila scripts .kt y capas declarativas InterfazKotlin.";
+            st.licencia = "Apache-2.0";
+            st.categoria = CategoriaToolchain::Scripting;
+            st.instalableEnMotor = true;
+            st.actualizableEnMotor = true;
+
+#if defined(_WIN32)
+            const std::vector<const char*> nombresKt = {"kotlinc.bat", "kotlinc.exe", "kotlinc.cmd"};
+#else
+            const std::vector<const char*> nombresKt = {"kotlinc"};
+#endif
+            std::string kotlinc = buscarBinarioRecursivo(tcRoot / "kotlin", nombresKt, 2);
+            std::string stdlib;
+            if (!kotlinc.empty()) {
+                const fs::path raizKt = ResolucionKotlin::raizDesdeKotlinc(kotlinc);
+                stdlib = ResolucionKotlin::stdlibEnRaiz(raizKt).string();
+            } else {
+                const auto det = ResolucionKotlin::detectar(ProjectPaths::directorioEjecutable());
+                kotlinc = det.kotlinc;
+                stdlib = det.stdlibJar;
+            }
+            st.rutaBase = kotlinc.empty() ? (tcRoot / "kotlin").string() : kotlinc;
+            st.subdependencias = {
+                {"kotlinc", !kotlinc.empty(), true, kotlinc, "Compilador Kotlin"},
+                {"kotlin-stdlib.jar", !stdlib.empty(), true, stdlib, "Biblioteca estandar JVM"},
+            };
+            st.estado = resumirEstado(st.subdependencias);
+            st.resumen = (st.estado == EstadoToolchain::Listo)
+                             ? "Kotlin listo para scripts e InterfazKotlin."
+                             : "Kotlin no instalado.";
+            break;
+        }
+        case IdToolchain::ScriptingRust: {
+            st.titulo = "Scripting Rust (rustc)";
+            st.descripcion = "Compila scripts .rs a bibliotecas nativas cdylib sobre ABI C.";
+            st.licencia = "MIT / Apache-2.0";
+            st.categoria = CategoriaToolchain::Scripting;
+            st.instalableEnMotor = true;
+            st.actualizableEnMotor = true;
+
+            const auto det = ResolucionRust::detectar();
+            st.rutaBase = det.rustc;
+            st.subdependencias = {
+                {"rustc", !det.rustc.empty(), true, det.rustc, "Compilador Rust"},
+                {"cargo", !det.cargo.empty(), false, det.cargo, "Gestor de paquetes Rust (opcional)"},
+            };
+            st.estado = resumirEstado(st.subdependencias);
+            st.resumen = (st.estado == EstadoToolchain::Listo)
+                             ? "Rust listo para scripts .rs."
+                             : "rustc no encontrado (instalable via rustup).";
+            break;
+        }
+        case IdToolchain::AndroidEmulator: {
+            st.titulo = "Android Emulator + AVD (Pruebas en telefono virtual)";
+            st.descripcion = "Ejecuta un telefono Android API 34 real para probar tus APK sin dispositivo fisico.";
+            st.licencia = "Android SDK / Apache-2.0";
+            st.categoria = CategoriaToolchain::PruebasYEntorno;
+            st.instalableEnMotor = true;
+            st.actualizableEnMotor = true;
+
+            const std::string sdk = buscarAndroidSdk(tcRoot);
+            const std::string adb = rutaAdb();
+            const std::string emu = rutaEmulator();
+            const bool tieneImagen =
+                !sdk.empty() &&
+                fs::is_directory(
+                    fs::path(sdk) / "system-images" / "android-34" / "google_apis" / "x86_64",
+                    ec);
+            const bool tieneAvd =
+                fs::exists(fs::path(rutaAvdHome()) / (std::string(kNombreAvdPorDefecto) + ".ini"),
+                           ec);
+
+            st.rutaBase = sdk.empty() ? (tcRoot / "android").string() : sdk;
+            st.subdependencias = {
+                {"adb (platform-tools)", !adb.empty(), true, adb, "Instala y lanza APK en dispositivos"},
+                {"Android Emulator", !emu.empty(), true, emu, "Motor de emulacion Android"},
+                {"Imagen sistema API 34 (x86_64)", tieneImagen, true,
+                 tieneImagen ? (fs::path(sdk) / "system-images" / "android-34").string() : "",
+                 "SO Android para el telefono virtual"},
+                {"Dispositivo virtual FunshiPhone_API34", tieneAvd, false,
+                 tieneAvd ? rutaAvdHome() : "", "Se crea automaticamente al instalar o lanzar"},
+            };
+            st.estado = resumirEstado(st.subdependencias);
+            st.resumen = (st.estado == EstadoToolchain::Listo)
+                             ? "Emulador Android listo para iniciar."
+                             : "Instala el emulador e imagen Android API 34.";
+            break;
+        }
+        case IdToolchain::Scrcpy: {
+            st.titulo = "scrcpy (Genymobile - Espejo de telefono real)";
+            st.descripcion = "Visualiza y controla un telefono Android conectado por USB/Wi-Fi en tiempo real.";
+            st.licencia = "Apache-2.0";
+            st.categoria = CategoriaToolchain::PruebasYEntorno;
+            st.instalableEnMotor = true;
+            st.actualizableEnMotor = true;
+
+            const std::string scrcpy = rutaScrcpy();
+            const std::string adb = rutaAdb();
+            st.rutaBase = scrcpy.empty() ? (tcRoot / "scrcpy").string() : scrcpy;
+            st.subdependencias = {
+                {"scrcpy (Genymobile/scrcpy)", !scrcpy.empty(), true, scrcpy,
+                 "Binario portable Apache-2.0"},
+                {"adb", !adb.empty(), false, adb,
+                 "Incluido con scrcpy o Android platform-tools"},
+            };
+            st.estado = resumirEstado(st.subdependencias);
+            st.resumen = (st.estado == EstadoToolchain::Listo)
+                             ? "scrcpy listo para espejar dispositivos Android."
+                             : "Descarga scrcpy (Apache-2.0) en 1 clic.";
+            break;
+        }
+        case IdToolchain::Total:
+            break;
+    }
+    return st;
+}
+
+std::vector<DispositivoAndroid> GestorToolchains::parsearSalidaAdbDevices(
+    const std::string& salida) {
+    std::vector<DispositivoAndroid> dispositivos;
+    std::istringstream iss(salida);
+    std::string linea;
+    while (std::getline(iss, linea)) {
+        if (!linea.empty() && linea.back() == '\r') linea.pop_back();
+        if (linea.empty() || linea.rfind("List of devices", 0) == 0 ||
+            linea[0] == '*') {
+            continue;
+        }
+        std::istringstream ls(linea);
+        DispositivoAndroid d;
+        if (!(ls >> d.serial >> d.estadoAdb)) continue;
+        d.esEmulador = (d.serial.rfind("emulator-", 0) == 0);
+        std::string token;
+        while (ls >> token) {
+            if (token.rfind("model:", 0) == 0) {
+                d.modelo = token.substr(6);
+            }
+        }
+        if (d.modelo.empty()) {
+            d.modelo = d.esEmulador ? "Emulador Android" : d.serial;
+        }
+        dispositivos.push_back(std::move(d));
+    }
+    return dispositivos;
+}
+
+std::vector<DispositivoAndroid> GestorToolchains::listarDispositivosAdb() const {
+    const std::string adb = rutaAdb();
+    if (adb.empty()) return {};
+    std::error_code ec;
+    const fs::path logDir = fs::path(raizToolchains_) / "logs";
+    fs::create_directories(logDir, ec);
+    const fs::path tmpOut = logDir / "adb_devices.log";
+    if (Proceso::ejecutar({adb, "devices", "-l"}, tmpOut.string()) != 0) return {};
+    return parsearSalidaAdbDevices(leerTextoArchivo(tmpOut));
+}
+
+bool GestorToolchains::iniciarInstalacion(IdToolchain id, bool actualizar) {
+    {
+        std::lock_guard<std::mutex> lock(mutexTarea_);
+        if (tarea_.activa) return false;
+    }
+    unirHiloSiCorresponde();
+    cancelarSolicitado_.store(false, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> lock(mutexTarea_);
+        tarea_ = EstadoTarea{};
+        tarea_.activa = true;
+        tarea_.objetivo = id;
+        tarea_.etapa = actualizar ? "Actualizando dependencias..." : "Iniciando instalacion...";
+    }
+    hiloTarea_ = std::thread([this, id, actualizar]() {
+        std::string err;
+        const bool ok = ejecutarReceta(id, actualizar, err);
+        std::lock_guard<std::mutex> lock(mutexTarea_);
+        tarea_.activa = false;
+        tarea_.terminada = true;
+        tarea_.exito = ok;
+        tarea_.progreso = ok ? 1.0f : tarea_.progreso;
+        tarea_.mensajeFinal =
+            ok ? "Operacion completada correctamente."
+               : (err.empty() ? "La instalacion no pudo completarse." : err);
+    });
+    return true;
+}
+
+bool GestorToolchains::instalarSincronico(IdToolchain id, bool actualizar,
+                                          std::string& mensajeOut,
+                                          std::vector<std::string>* logOut) {
+    if (!iniciarInstalacion(id, actualizar)) {
+        mensajeOut = "Ya hay una instalacion de toolchain en curso.";
+        return false;
+    }
+    unirHiloSiCorresponde();
+    const EstadoTarea st = estadoTarea();
+    mensajeOut = st.mensajeFinal;
+    if (logOut) *logOut = st.logLineas;
+    return st.exito;
+}
+
+bool GestorToolchains::lanzarEmulador(const std::string& avd, std::string* errorOut) {
+    const std::string emu = rutaEmulator();
+    if (emu.empty()) {
+        if (errorOut) *errorOut = "Android Emulator no esta instalado. Instalalo desde Pruebas y Entorno.";
+        return false;
+    }
+    const std::string sdk = buscarAndroidSdk(raizToolchains_);
+    const std::string avdHome = rutaAvdHome();
+    std::error_code ec;
+    fs::create_directories(avdHome, ec);
+    const std::string logPath = (fs::path(raizToolchains_) / "logs" / "emulator.log").string();
+    fs::create_directories(fs::path(logPath).parent_path(), ec);
+
+    std::thread([emu, avd, sdk, avdHome, logPath]() {
+        std::vector<std::pair<std::string, std::string>> env = {
+            {"ANDROID_HOME", sdk},
+            {"ANDROID_SDK_ROOT", sdk},
+            {"ANDROID_AVD_HOME", avdHome},
+        };
+        Proceso::ejecutar({emu, "-avd", avd, "-gpu", "auto"}, logPath, {}, env, true);
+    }).detach();
+    return true;
+}
+
+bool GestorToolchains::lanzarScrcpy(const std::string& serial, std::string* errorOut) {
+    const std::string scrcpy = rutaScrcpy();
+    if (scrcpy.empty()) {
+        if (errorOut) *errorOut = "scrcpy no esta instalado. Instalalo desde Pruebas y Entorno.";
+        return false;
+    }
+    const std::string adb = rutaAdb();
+    std::error_code ec;
+    const std::string logPath = (fs::path(raizToolchains_) / "logs" / "scrcpy.log").string();
+    fs::create_directories(fs::path(logPath).parent_path(), ec);
+
+    std::vector<std::string> argv = {scrcpy, "--window-title", "FunshiEngine - Telefono"};
+    if (!serial.empty()) {
+        argv.push_back("-s");
+        argv.push_back(serial);
+    }
+    std::vector<std::pair<std::string, std::string>> env;
+    if (!adb.empty()) env.push_back({"ADB", adb});
+
+    std::thread([argv, logPath, env]() {
+        Proceso::ejecutar(argv, logPath, {}, env, true);
+    }).detach();
+    return true;
+}
+
+bool GestorToolchains::desplegarApkEnDispositivo(const std::string& rutaApk,
+                                                 const std::string& packageName,
+                                                 const std::string& serial,
+                                                 std::string& mensajeOut) {
+    const std::string adb = rutaAdb();
+    if (adb.empty()) {
+        mensajeOut = "adb no encontrado. Instala Android SDK / Pruebas y Entorno.";
+        return false;
+    }
+    std::error_code ec;
+    if (!fs::is_regular_file(rutaApk, ec)) {
+        mensajeOut = "No se encontro el APK: " + rutaApk;
+        return false;
+    }
+    const std::string logPath = (fs::path(raizToolchains_) / "logs" / "adb_deploy.log").string();
+    fs::create_directories(fs::path(logPath).parent_path(), ec);
+
+    std::vector<std::string> argvInst = {adb};
+    if (!serial.empty()) {
+        argvInst.push_back("-s");
+        argvInst.push_back(serial);
+    }
+    argvInst.push_back("install");
+    argvInst.push_back("-r");
+    argvInst.push_back(rutaApk);
+    if (Proceso::ejecutar(argvInst, logPath, {}, {}, true) != 0) {
+        mensajeOut = "adb install fallo:\n" + leerTextoArchivo(logPath);
+        return false;
+    }
+
+    if (!packageName.empty()) {
+        std::vector<std::string> argvRun = {adb};
+        if (!serial.empty()) {
+            argvRun.push_back("-s");
+            argvRun.push_back(serial);
+        }
+        argvRun.push_back("shell");
+        argvRun.push_back("am");
+        argvRun.push_back("start");
+        argvRun.push_back("-n");
+        argvRun.push_back(packageName + "/.MainActivity");
+        Proceso::ejecutar(argvRun, logPath, {}, {}, false);
+    }
+    mensajeOut = "APK instalado y lanzado correctamente.";
+    return true;
+}

@@ -487,6 +487,12 @@ void MenuView::renderizarOpciones() {
             ImGui::EndTabItem();
         }
 
+        // ---- Proyectos: sistemas de exportacion, scripting y Pruebas y Entorno. ----
+        if (ImGui::BeginTabItem("Proyectos")) {
+            renderizarPestanaProyectosOpciones();
+            ImGui::EndTabItem();
+        }
+
         ImGui::EndTabBar();
     }
 

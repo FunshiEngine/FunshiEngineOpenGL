@@ -20,6 +20,7 @@
 #include "../Tema/TemaEditor.h"
 
 #include "Exportador/PrecondicionesExportacion.h"
+#include "Toolchains/GestorToolchains.h"
 
 #include <imgui.h>
 #include <chrono>
@@ -141,11 +142,25 @@ void ExportDialog::renderFormulario() {
         ImGui::Checkbox("ABI x86_64 (emulador)", &androidAbiX86_64_);
         ImGui::Checkbox("Generar Android App Bundle (.aab)", &androidGenerarAab_);
 
-        static const EntornoAndroid envAndroid = ExportadorAndroid::detectarEntorno();
+        const EntornoAndroid envAndroid = ExportadorAndroid::detectarEntorno();
         if (envAndroid.listoParaCompilarApk()) {
-            ImGui::TextDisabled("Android SDK/NDK/Gradle detectados.");
+            ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Exito),
+                               "Android SDK/NDK/Gradle listos para compilar APK/AAB.");
         } else {
-            ImGui::TextDisabled("SDK/NDK/Gradle no completos: se generara proyecto Android Studio listo.");
+            ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.25f, 1.0f),
+                               "Faltan dependencias Android (SDK/NDK/Gradle): se generara proyecto Gradle.");
+            auto& gestorTc = GestorToolchains::global();
+            const auto tareaTc = gestorTc.estadoTarea();
+            ImGui::BeginDisabled(tareaTc.activa);
+            if (ImGui::Button("Instalar dependencias Android ahora")) {
+                gestorTc.iniciarInstalacion(IdToolchain::AndroidExport, false);
+            }
+            ImGui::EndDisabled();
+            if (tareaTc.activa && tareaTc.objetivo == IdToolchain::AndroidExport) {
+                ImGui::ProgressBar(tareaTc.progreso, Ui::px(280, 0), tareaTc.etapa.c_str());
+            } else {
+                ImGui::TextDisabled("Tambien puedes gestionarlo en Opciones -> Proyectos.");
+            }
         }
     }
 
