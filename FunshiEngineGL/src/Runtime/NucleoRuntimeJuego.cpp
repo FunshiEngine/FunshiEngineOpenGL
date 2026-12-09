@@ -104,6 +104,7 @@ void NucleoRuntimeJuego::pausar() {
     if (escena_) {
         escena_->setSimulacionPausada(true);
         if (AudioEngine* audio = escena_->getAudioEngine()) {
+            audio->setVolumenMaestro(0.0f);
             audio->setVolumenMusica(0.0f);
         }
     }
@@ -115,6 +116,7 @@ void NucleoRuntimeJuego::reanudar() {
     if (escena_) {
         escena_->setSimulacionPausada(false);
         if (AudioEngine* audio = escena_->getAudioEngine()) {
+            audio->setVolumenMaestro(1.0f);
             audio->setVolumenMusica(1.0f);
         }
     }
