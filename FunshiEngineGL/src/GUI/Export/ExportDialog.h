@@ -26,6 +26,7 @@
 #include "Exportador/GameExporter.h"
 #include "Exportador/EstadoExportacion.h"
 #include "Configuracion/EditorConfig.h"
+#include "Toolchains/CatalogoToolchains.h"
 #include "../../Hilos/MotorHilos.h"
 
 // Dialogo modal de exportacion de un juego.
@@ -46,7 +47,8 @@ public:
 
     void render();
 
-    void setProyectoActual(const std::string& proyecto) { proyectoActual_ = proyecto; }
+    void setProyectoActual(const std::string& proyecto);
+    void seleccionarPlataformaAndroid(bool desplegarAlFinalizar = false);
 
     // Proyecto del que se exporta (el que la barra de menu reflejo). Vacio
     // cuando no hay ninguno: entonces la exportacion no puede lanzarse.
@@ -86,7 +88,19 @@ private:
     int androidOrientacionIdx_ = 0;  // 0 = landscape, 1 = portrait, 2 = sensor
     bool androidAbiArm64_ = true;
     bool androidAbiX86_64_ = false;
+    bool androidModoDebug_ = true;
     bool androidGenerarAab_ = false;
+    bool androidDesplegarAlFinalizar_ = false;
+    std::vector<DispositivoAndroid> dispositivosAndroid_;
+    int dispositivoAndroidIdx_ = 0;
+    bool dispositivosConsultados_ = false;
+    std::string ultimaSalidaExportacion_;
+    bool ultimaExportacionFueAndroid_ = false;
+    std::string mensajeDespliegue_;
+    bool despliegueExito_ = false;
+
+    void aplicarValoresPorDefectoProyecto();
+    void refrescarDispositivosAndroid();
     std::unique_ptr<GameExporter> exporter_;
     // Pool de hilos donde corre la exportacion (trabajo pesado en segundo
     // plano). Se crea al exportar y se inyecta en el exportador.

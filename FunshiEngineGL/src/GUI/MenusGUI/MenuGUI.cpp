@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MenuGUI.h"
+#include "../../Configuracion/ConfigPersistence.h"
 #include "../../Configuracion/EditorConfig.h"
 #include "../../Events/EditorEventBus.h"
 
@@ -105,6 +106,14 @@ const MapaAtajosEditor& MenuGUI::getAtajosEditor() const noexcept {
 
 void MenuGUI::setAtajosEditor(const MapaAtajosEditor& valor) {
     model.setAtajosEditor(valor); // publica AtajosEditorCambio
+}
+
+const GestorPerfilesAtajosEditor& MenuGUI::getPerfilesAtajos() const noexcept {
+    return model.getPerfilesAtajos();
+}
+
+void MenuGUI::setPerfilesAtajos(const GestorPerfilesAtajosEditor& valor) {
+    model.setPerfilesAtajos(valor); // publica AtajosEditorCambio
 }
 
 void MenuGUI::reiniciarConfiguracion() {
@@ -200,6 +209,11 @@ void MenuGUI::actualizarProyectos() {
         }
     }
     std::sort(proyectos.begin(), proyectos.end());
+    std::map<std::string, DimensionProyecto> dims;
+    for (const std::string& p : proyectos) {
+        dims[p] = ConfigPersistence::cargarProyecto(p).dimension;
+    }
+    model.setDimensionesProyectos(std::move(dims));
     model.setProyectosDisponibles(std::move(proyectos));
 }
 
@@ -246,6 +260,7 @@ void MenuGUI::publicarCambio(MenuModel::Campo campo) {
     case MenuModel::Campo::AtajosEditor:
         ev.type = EditorEventType::AtajosEditorCambio;
         ev.atajosEditor = model.getAtajosEditor();
+        ev.perfilesAtajos = model.getPerfilesAtajos();
         break;
     case MenuModel::Campo::Reiniciar:
         ev.type = EditorEventType::ReiniciarConfiguracion;

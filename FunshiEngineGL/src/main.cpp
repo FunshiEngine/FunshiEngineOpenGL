@@ -225,6 +225,10 @@ static int EjecutarMotor(int argc, char* argv[])
     FunshiMods::inyectarDatosEscena(FunshiMods::fuenteDatosEscenaMods());
     FunshiMods::fijarNombreProyecto(gestor.proyectoActual().c_str());
 
+    gestor.fijarAlCambiarProyecto([input, &editorConfig]() {
+        if (input) input->setMapaAtajos(editorConfig.resolverAtajosActivos());
+    });
+
     if (gestor.hayProyecto())
         gestor.prepararProyectoAlArrancar();
 
@@ -238,8 +242,8 @@ static int EjecutarMotor(int argc, char* argv[])
     mainMenu->setEscalaInterfaz(editorConfig.datos().escalaInterfaz);
 
     mainMenu->setApariencia(editorConfig.datos().apariencia);
-    mainMenu->setAtajosEditor(editorConfig.datos().atajosEditor);
-    input->setMapaAtajos(editorConfig.datos().atajosEditor);
+    mainMenu->setPerfilesAtajos(editorConfig.datos().perfilesAtajos);
+    input->setMapaAtajos(editorConfig.resolverAtajosActivos());
     scene->setVentanaCamarasAbierta(editorConfig.datos().ventanaCamarasAbierta);
     scene->setSensibilidadMovimientoCamara(
         editorConfig.datos().sensibilidadMovimientoCamara);

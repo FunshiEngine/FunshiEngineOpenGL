@@ -19,6 +19,7 @@
 #ifndef GESTOR_PROYECTOS_H
 #define GESTOR_PROYECTOS_H
 
+#include <functional>
 #include <string>
 
 #include "../Configuracion/EditorConfig.h"
@@ -56,6 +57,12 @@ public:
         proyectoActual_ = nombre;
     }
     bool hayProyecto() const noexcept { return !proyectoActual_.empty(); }
+
+    // Notificacion al cambiar o cargar proyecto (p. ej. para aplicar el perfil
+    // de atajos resuelto para el proyecto activo y su dimension 2D/3D).
+    void fijarAlCambiarProyecto(std::function<void()> cb) {
+        alCambiarProyecto_ = std::move(cb);
+    }
 
     // ImGuiIO se crea con ImGui::CreateContext() en el arranque de main, por eso
     // aqui es un setter y no va en el constructor. Antes de llamarla, las
@@ -109,6 +116,7 @@ private:
     // Layout de la interfaz del proyecto (imgui.ini): que archivo usa ImGui y
     // cuando se carga el del entrante.
     LayoutInterfazProyecto layout_;
+    std::function<void()> alCambiarProyecto_;
 
     void guardarEstadoActivo();
     void entrar(const std::string& destino);

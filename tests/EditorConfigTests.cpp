@@ -454,5 +454,52 @@ void seccion09(const std::string& rutaGeneral) {
               "atajosEditor persiste tecla de movimiento continuo en Configuracion.json");
         CHECK(cfgLeido.datos().atajosEditor.obtener(AccionEditor::Deshacer).tecla == "Z",
               "atajosEditor conserva defaults para acciones no modificadas");
+
+        // Perfiles configurables: global 2D/3D, personalizados y asociacion por proyecto.
+        EditorConfig cfgPerfiles;
+        cfgPerfiles.datos().perfilesAtajos.global2D.establecer(
+            AccionEditor::GuardarProyecto, CombinacionTecla{"Q", true, false, false});
+        MapaAtajosEditor perfilPong = MapaAtajosEditor::porDefecto2D();
+        perfilPong.establecer(AccionEditor::CamaraSubir, CombinacionTecla{"UP", false, false, false});
+        CHECK(cfgPerfiles.datos().perfilesAtajos.crearPerfil("Arcade2D", perfilPong),
+              "crea perfil personalizado nombrado");
+        cfgPerfiles.datos().perfilesAtajos.asignarPerfilAProyecto("Pong", "Arcade2D");
+        cfgPerfiles.guardarGeneral(rutaGeneral);
+
+        EditorConfig cfgPerfilesLeido;
+        cfgPerfilesLeido.cargarGeneral(rutaGeneral);
+        // Proyecto 2D sin override hereda global2D (W/S subir/bajar + cambio global Q)
+        cfgPerfilesLeido.datos().nombreProyecto = "Pacman";
+        cfgPerfilesLeido.datos().dimension = DimensionProyecto::DosD;
+        const auto& resPacman = cfgPerfilesLeido.resolverAtajosActivos();
+        CHECK(resPacman.obtener(AccionEditor::CamaraSubir).tecla == "W" &&
+                  resPacman.obtener(AccionEditor::CamaraBajar).tecla == "S" &&
+                  resPacman.obtener(AccionEditor::CamaraAdelante).tecla == "SPACE" &&
+                  resPacman.obtener(AccionEditor::CamaraAtras).tecla == "LEFT_SHIFT" &&
+                  resPacman.obtener(AccionEditor::GuardarProyecto).tecla == "Q",
+              "proyecto 2D hereda global2D con W/S <-> SPACE/LEFT_SHIFT y overrides globales");
+
+        // Proyecto 3D sin override hereda global3D (W/S adelante/atras)
+        cfgPerfilesLeido.datos().nombreProyecto = "Mundo3D";
+        cfgPerfilesLeido.datos().dimension = DimensionProyecto::TresD;
+        const auto& res3D = cfgPerfilesLeido.resolverAtajosActivos();
+        CHECK(res3D.obtener(AccionEditor::CamaraAdelante).tecla == "W" &&
+                  res3D.obtener(AccionEditor::CamaraAtras).tecla == "S" &&
+                  res3D.obtener(AccionEditor::CamaraSubir).tecla == "SPACE" &&
+                  res3D.obtener(AccionEditor::CamaraBajar).tecla == "LEFT_SHIFT",
+              "proyecto 3D hereda global3D con W/S adelante/atras");
+
+        // Proyecto Pong usa su perfil personalizado asociado
+        cfgPerfilesLeido.datos().nombreProyecto = "Pong";
+        cfgPerfilesLeido.datos().dimension = DimensionProyecto::DosD;
+        const auto& resPong = cfgPerfilesLeido.resolverAtajosActivos();
+        CHECK(resPong.obtener(AccionEditor::CamaraSubir).tecla == "UP",
+              "proyecto con perfil asociado resuelve su perfil personalizado");
+
+        // Eliminar el perfil personalizado revierte Pong a heredar global2D
+        CHECK(cfgPerfilesLeido.datos().perfilesAtajos.eliminarPerfil("Arcade2D"),
+              "elimina perfil personalizado");
+        CHECK(cfgPerfilesLeido.resolverAtajosActivos().obtener(AccionEditor::CamaraSubir).tecla == "W",
+              "tras eliminar perfil personalizado, el proyecto vuelve a heredar global2D");
     }
 }

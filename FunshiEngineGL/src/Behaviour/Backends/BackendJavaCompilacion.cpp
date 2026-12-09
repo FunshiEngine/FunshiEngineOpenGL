@@ -149,7 +149,7 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
         std::error_code e;
         auto t = fs::last_write_time(r, e);
         if (e) return std::string();
-        return std::to_string(t.time_since_epoch().count());
+        return std::to_string(static_cast<long long>(t.time_since_epoch().count()));
     };
 
     const std::string claseCompilada =

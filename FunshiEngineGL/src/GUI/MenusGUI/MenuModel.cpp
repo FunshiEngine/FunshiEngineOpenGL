@@ -230,13 +230,36 @@ void MenuModel::setApariencia(const Apariencia& valor) {
 }
 
 const MapaAtajosEditor& MenuModel::getAtajosEditor() const noexcept {
-    return atajosEditor;
+    return perfilesAtajos.global3D;
 }
 
 void MenuModel::setAtajosEditor(const MapaAtajosEditor& valor) {
-    if (atajosEditor == valor) return;
-    atajosEditor = valor;
+    if (perfilesAtajos.global3D == valor) return;
+    perfilesAtajos.global3D = valor;
     if (onCampoCambio) onCampoCambio(Campo::AtajosEditor);
+}
+
+const GestorPerfilesAtajosEditor& MenuModel::getPerfilesAtajos() const noexcept {
+    return perfilesAtajos;
+}
+
+void MenuModel::setPerfilesAtajos(const GestorPerfilesAtajosEditor& valor) {
+    if (perfilesAtajos == valor) return;
+    perfilesAtajos = valor;
+    if (onCampoCambio) onCampoCambio(Campo::AtajosEditor);
+}
+
+void MenuModel::setDimensionesProyectos(
+    std::map<std::string, DimensionProyecto> dims) {
+    dimensionesProyectos = std::move(dims);
+}
+
+DimensionProyecto MenuModel::getDimensionDeProyecto(
+    const std::string& nombre) const noexcept {
+    const auto it = dimensionesProyectos.find(nombre);
+    if (it != dimensionesProyectos.end()) return it->second;
+    if (nombre == nombreProyecto) return dimensionProyecto;
+    return DimensionProyecto::TresD;
 }
 
 void MenuModel::restablecerConfiguracion() {
@@ -249,7 +272,7 @@ void MenuModel::restablecerConfiguracion() {
     volumenMaestro = 1.0f;
     escalaInterfaz = 0.0f;
     apariencia.restablecer();
-    atajosEditor.restablecer();
+    perfilesAtajos.restablecer();
     if (onCampoCambio) onCampoCambio(Campo::Reiniciar);
 }
 

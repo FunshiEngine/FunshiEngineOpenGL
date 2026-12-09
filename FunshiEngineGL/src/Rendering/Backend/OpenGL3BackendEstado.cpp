@@ -41,11 +41,13 @@ void OpenGL3Backend::applyBaseState() {
     // modelo, asi que no hay estado fijo que dejar activo.
     glEnable(GL_DEPTH_TEST);
     setDepthFunc(kDepthFuncLess);
+#if !defined(FUNSHI_GLES3) && !defined(__ANDROID__)
     // Activacion explicita del framebuffer multisampleado (se pidio 4x en la
     // creacion del contexto): suaviza los bordes de la geometria, incluidas las
     // lineas expandidas a quads, sin depender de glLineSmooth (que no existe en
     // un perfil core).
     glEnable(GL_MULTISAMPLE);
+#endif
 }
 
 void OpenGL3Backend::setClearColor(const float color[3]) {

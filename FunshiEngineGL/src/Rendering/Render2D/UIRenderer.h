@@ -56,7 +56,8 @@ public:
     // widget. El sistema aporta el estado de interaccion (para resaltar el
     // boton que tiene el raton encima).
     void dibujar(const LienzoUI& lienzo, const SistemaUI& sistema,
-                 ImDrawList* dibujo);
+                 ImDrawList* dibujo, float origenX = 0.0f,
+                 float origenY = 0.0f, float escala = 1.0f);
 
 private:
     // Sube la imagen del proyecto a GPU (una vez por ruta) y devuelve su

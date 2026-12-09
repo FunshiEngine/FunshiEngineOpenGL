@@ -96,6 +96,7 @@ struct EditorEvent {
     // Se transporta por valor como un DTO puro, sin punteros a la escena.
     Apariencia apariencia;
     MapaAtajosEditor atajosEditor;
+    GestorPerfilesAtajosEditor perfilesAtajos;
 
     // Para ArchivosReubicados: rutas ABSOLUTAS anterior y nueva del elemento
     // que se movio o renombro dentro del explorador. main (unico suscriptor)
