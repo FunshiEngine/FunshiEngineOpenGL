@@ -2218,42 +2218,46 @@ if(FUNSHI_JAVA)
     set_tests_properties(scripts-java-tests PROPERTIES SKIP_RETURN_CODE 77 RESOURCE_LOCK jvm_scripts_cache)
 
     # Pruebas end-to-end del backend Kotlin (.kt sobre JVM compartida).
-    add_executable(scripts-kotlin-tests
-        ${FUNSHI_TESTS_CI_DIR}/ScriptsKotlinTests.cpp
+    if(BUILD_ENGINE)
+        add_executable(scripts-kotlin-tests
+            ${FUNSHI_TESTS_CI_DIR}/ScriptsKotlinTests.cpp
+        )
+        target_include_directories(scripts-kotlin-tests PRIVATE
+            ${SRC_DIR} ${CMAKE_SOURCE_DIR}/External)
+        target_link_libraries(scripts-kotlin-tests PRIVATE funshi_engine)
+        set_target_properties(scripts-kotlin-tests PROPERTIES
+            CXX_STANDARD 17
+            CXX_STANDARD_REQUIRED ON
+            CXX_EXTENSIONS OFF
+        )
+        if(WIN32)
+            target_link_libraries(scripts-kotlin-tests PRIVATE dbghelp)
+            target_compile_definitions(scripts-kotlin-tests PRIVATE _HAS_STD_BYTE=0)
+        endif()
+        add_test(NAME scripts-kotlin-tests COMMAND scripts-kotlin-tests)
+        set_tests_properties(scripts-kotlin-tests PROPERTIES RESOURCE_LOCK jvm_scripts_cache)
+    endif()
+endif()
+
+# Pruebas del backend Rust (.rs -> cdylib sobre ABI C).
+if(BUILD_ENGINE)
+    add_executable(scripts-rust-tests
+        ${FUNSHI_TESTS_CI_DIR}/ScriptsRustTests.cpp
     )
-    target_include_directories(scripts-kotlin-tests PRIVATE
+    target_include_directories(scripts-rust-tests PRIVATE
         ${SRC_DIR} ${CMAKE_SOURCE_DIR}/External)
-    target_link_libraries(scripts-kotlin-tests PRIVATE funshi_engine)
-    set_target_properties(scripts-kotlin-tests PROPERTIES
+    target_link_libraries(scripts-rust-tests PRIVATE funshi_engine)
+    set_target_properties(scripts-rust-tests PROPERTIES
         CXX_STANDARD 17
         CXX_STANDARD_REQUIRED ON
         CXX_EXTENSIONS OFF
     )
     if(WIN32)
-        target_link_libraries(scripts-kotlin-tests PRIVATE dbghelp)
-        target_compile_definitions(scripts-kotlin-tests PRIVATE _HAS_STD_BYTE=0)
+        target_link_libraries(scripts-rust-tests PRIVATE dbghelp)
+        target_compile_definitions(scripts-rust-tests PRIVATE _HAS_STD_BYTE=0)
     endif()
-    add_test(NAME scripts-kotlin-tests COMMAND scripts-kotlin-tests)
-    set_tests_properties(scripts-kotlin-tests PROPERTIES RESOURCE_LOCK jvm_scripts_cache)
+    add_test(NAME scripts-rust-tests COMMAND scripts-rust-tests)
 endif()
-
-# Pruebas del backend Rust (.rs -> cdylib sobre ABI C).
-add_executable(scripts-rust-tests
-    ${FUNSHI_TESTS_CI_DIR}/ScriptsRustTests.cpp
-)
-target_include_directories(scripts-rust-tests PRIVATE
-    ${SRC_DIR} ${CMAKE_SOURCE_DIR}/External)
-target_link_libraries(scripts-rust-tests PRIVATE funshi_engine)
-set_target_properties(scripts-rust-tests PROPERTIES
-    CXX_STANDARD 17
-    CXX_STANDARD_REQUIRED ON
-    CXX_EXTENSIONS OFF
-)
-if(WIN32)
-    target_link_libraries(scripts-rust-tests PRIVATE dbghelp)
-    target_compile_definitions(scripts-rust-tests PRIVATE _HAS_STD_BYTE=0)
-endif()
-add_test(NAME scripts-rust-tests COMMAND scripts-rust-tests)
 
 if(WIN32)
     # dbghelp: CapturaBackTrace/SymFromAddr/SymInitialize (RuntimeException).
