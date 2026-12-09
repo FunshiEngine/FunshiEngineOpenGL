@@ -23,7 +23,15 @@
 // Windows.h ANTES del header propio y de la stdlib, para que
 // _HAS_STD_BYTE=0 surta efecto antes de que la stdlib defina std::byte.
 #if defined(_WIN32)
+#ifndef _HAS_STD_BYTE
 #define _HAS_STD_BYTE 0
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 #else
 #include <dlfcn.h>
