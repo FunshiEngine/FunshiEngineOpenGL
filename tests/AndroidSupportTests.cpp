@@ -172,6 +172,13 @@ void probarExportadorGradleAndroid() {
                          "JuegoExportado.json",
                      ec),
           "JuegoExportado.json generado en assets/Data/");
+    const fs::path manifestAssetsPath =
+        tmpOut / "app" / "src" / "main" / "assets" / "Data" / "funshi_manifest.txt";
+    check(fs::exists(manifestAssetsPath, ec),
+          "funshi_manifest.txt generado en assets/Data/");
+    const std::string manifestAssets = leerArchivo(manifestAssetsPath);
+    check(manifestAssets.find("JuegoExportado.json") != std::string::npos,
+          "funshi_manifest.txt incluye JuegoExportado.json");
 
     const std::string gradleApp = leerArchivo(tmpOut / "app" / "build.gradle.kts");
     check(gradleApp.find("com.estudio.aventura") != std::string::npos &&

@@ -24,13 +24,30 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include "miniaudio.h"
 
+#include <memory>
 #include <utility>
 #include <iostream>
+#ifdef __ANDROID__
+#include <android/log.h>
+#define FUNSHI_AUDIO_LOGE(...) \
+    __android_log_print(ANDROID_LOG_ERROR, "FunshiAudio", __VA_ARGS__)
+#define FUNSHI_AUDIO_LOGI(...) \
+    __android_log_print(ANDROID_LOG_INFO, "FunshiAudio", __VA_ARGS__)
+#else
+#define FUNSHI_AUDIO_LOGE(...) ((void)0)
+#define FUNSHI_AUDIO_LOGI(...) ((void)0)
+#endif
 
 struct MiniAudioBackend::Impl {
+    ma_device dispositivo;
+    bool dispositivoPropio = false;
     ma_engine motor;
     bool inicializado = false;
     int proximoId = 1;
+    // Cache de efectos decodificados en RAM (ruta -> prototipo ma_sound).
+    // Evita reabrir y decodificar el archivo desde disco en cada golpe;
+    // reproducirArchivo clona en memoria con ma_sound_init_copy (< 0.1 ms).
+    std::unordered_map<std::string, std::unique_ptr<ma_sound>> cacheEfectos;
     // id del backend -> sonido activo. miniaudio mezcla en el hilo de su
     // device; los accesos a esta estructura ocurren solo desde el hilo de
     // trabajo del AudioEngine (serializados por su cola).
@@ -59,19 +76,95 @@ MiniAudioBackend::MiniAudioBackend() : impl_(new Impl()) {}
 
 MiniAudioBackend::~MiniAudioBackend() { cerrar(); delete impl_; }
 
+#ifdef __ANDROID__
+namespace {
+void callbackAudioAndroid(ma_device* dev, void* salida, const void*,
+                          ma_uint32 frames) {
+    auto* motor = static_cast<ma_engine*>(dev->pUserData);
+    if (motor) {
+        ma_engine_read_pcm_frames(motor, salida, frames, nullptr);
+    }
+}
+}  // namespace
+#endif
+
 bool MiniAudioBackend::iniciar() {
     if (impl_->inicializado) return true;
     ma_engine_config cfg = ma_engine_config_init();
     cfg.channels = 2;
-    // Sin device explicito: usa el device por defecto del sistema.
-    if (ma_engine_init(&cfg, &impl_->motor) != MA_SUCCESS) return false;
+    cfg.periodSizeInMilliseconds = 10;
+
+#ifdef __ANDROID__
+    // En Android configuramos AAudio a 48 kHz (tasa nativa del FastMixer),
+    // perfil de baja latencia y allowSetBufferCapacity=MA_TRUE para pedir
+    // bursts de 256 frames (~5.3 ms) en lugar del buffer por defecto (~255 ms).
+    ma_device_config devCfg = ma_device_config_init(ma_device_type_playback);
+    devCfg.playback.format = ma_format_f32;
+    devCfg.playback.channels = 2;
+    devCfg.sampleRate = 48000;
+    devCfg.periodSizeInFrames = 256;
+    devCfg.periods = 2;
+    devCfg.performanceProfile = ma_performance_profile_low_latency;
+    devCfg.noPreSilencedOutputBuffer = MA_TRUE;
+    devCfg.noClip = MA_TRUE;
+    devCfg.aaudio.usage = ma_aaudio_usage_game;
+    devCfg.aaudio.contentType = ma_aaudio_content_type_sonification;
+    devCfg.aaudio.allowSetBufferCapacity = MA_TRUE;
+    devCfg.dataCallback = callbackAudioAndroid;
+    devCfg.pUserData = &impl_->motor;
+    if (ma_device_init(nullptr, &devCfg, &impl_->dispositivo) != MA_SUCCESS) {
+        // Fallback seguro si el dispositivo no admite capacidad explicita.
+        devCfg.aaudio.allowSetBufferCapacity = MA_FALSE;
+        devCfg.periodSizeInFrames = 0;
+        if (ma_device_init(nullptr, &devCfg, &impl_->dispositivo) == MA_SUCCESS) {
+            impl_->dispositivoPropio = true;
+            cfg.pDevice = &impl_->dispositivo;
+            cfg.noAutoStart = MA_TRUE;
+        }
+    } else {
+        impl_->dispositivoPropio = true;
+        cfg.pDevice = &impl_->dispositivo;
+        cfg.noAutoStart = MA_TRUE;
+    }
+#endif
+
+    const ma_result rInit = ma_engine_init(&cfg, &impl_->motor);
+    if (rInit != MA_SUCCESS) {
+        FUNSHI_AUDIO_LOGE("ma_engine_init fallo (codigo=%d)", static_cast<int>(rInit));
+        if (impl_->dispositivoPropio) {
+            ma_device_uninit(&impl_->dispositivo);
+            impl_->dispositivoPropio = false;
+        }
+        return false;
+    }
+    if (impl_->dispositivoPropio) {
+        const ma_result rStartDev = ma_device_start(&impl_->dispositivo);
+        if (rStartDev != MA_SUCCESS) {
+            FUNSHI_AUDIO_LOGE("ma_device_start fallo (codigo=%d)", static_cast<int>(rStartDev));
+            ma_engine_uninit(&impl_->motor);
+            ma_device_uninit(&impl_->dispositivo);
+            impl_->dispositivoPropio = false;
+            return false;
+        }
+        FUNSHI_AUDIO_LOGI(
+            "MiniAudioBackend inicializado (baja latencia: sr=%u, period=%u frames)",
+            static_cast<unsigned>(impl_->dispositivo.sampleRate),
+            static_cast<unsigned>(impl_->dispositivo.playback.internalPeriodSizeInFrames));
+    } else {
+        FUNSHI_AUDIO_LOGI("MiniAudioBackend inicializado correctamente");
+    }
     impl_->inicializado = true;
 
     // El bus de musica: un grupo de miniaudio, que es un sonido sin fuente de
     // datos. Sin el, las pistas no tendrian un volumen conjunto.
     ma_sound_group_config cfgGrupo = ma_sound_group_config_init_2(&impl_->motor);
     if (ma_sound_group_init_ex(&impl_->motor, &cfgGrupo, &impl_->bus) != MA_SUCCESS) {
+        if (impl_->dispositivoPropio) ma_device_stop(&impl_->dispositivo);
         ma_engine_uninit(&impl_->motor);
+        if (impl_->dispositivoPropio) {
+            ma_device_uninit(&impl_->dispositivo);
+            impl_->dispositivoPropio = false;
+        }
         impl_->inicializado = false;
         return false;
     }
@@ -89,11 +182,22 @@ void MiniAudioBackend::cerrar() {
         ma_sound_uninit(&pista);
     }
     impl_->pistas.clear();
+    for (auto& [ruta, proto] : impl_->cacheEfectos) {
+        if (proto) ma_sound_uninit(proto.get());
+    }
+    impl_->cacheEfectos.clear();
     if (impl_->busInicializado) {
         ma_sound_group_uninit(&impl_->bus);
         impl_->busInicializado = false;
     }
+    if (impl_->dispositivoPropio) {
+        ma_device_stop(&impl_->dispositivo);
+    }
     ma_engine_uninit(&impl_->motor);
+    if (impl_->dispositivoPropio) {
+        ma_device_uninit(&impl_->dispositivo);
+        impl_->dispositivoPropio = false;
+    }
     impl_->inicializado = false;
 }
 
@@ -106,23 +210,42 @@ int MiniAudioBackend::reproducirArchivo(const std::string& ruta, float volumen,
     // condicion de carrera (impl_->inicializado == false).
     if (!impl_->inicializado && !iniciar()) return 0;
 
+    // Cache de efectos decodificados: el archivo se lee y decodifica de disco
+    // UNA sola vez; las reproducciones clonan desde RAM con ma_sound_init_copy.
+    ma_sound* prototipo = nullptr;
+    auto itCache = impl_->cacheEfectos.find(ruta);
+    if (itCache != impl_->cacheEfectos.end()) {
+        prototipo = itCache->second.get();
+    } else {
+        auto nuevoProto = std::make_unique<ma_sound>();
+        const ma_result rProto = ma_sound_init_from_file(
+            &impl_->motor, ruta.c_str(), MA_SOUND_FLAG_DECODE, nullptr,
+            nullptr, nuevoProto.get());
+        if (rProto != MA_SUCCESS) {
+            FUNSHI_AUDIO_LOGE("ma_sound_init_from_file fallo (%d) para '%s'",
+                              static_cast<int>(rProto), ruta.c_str());
+            std::cerr << "[Audio] MiniAudioBackend::reproducirArchivo: no se pudo "
+                         "inicializar sonido desde '" << ruta << "'\n";
+            return 0;
+        }
+        prototipo = nuevoProto.get();
+        impl_->cacheEfectos.emplace(ruta, std::move(nuevoProto));
+    }
+
     // El ma_sound se construye directo en su slot del mapa: copiar un ma_sound
-    // no es valido (su nodo interno queda enlazado al grafo del engine
-    // apuntando al objeto original; al salir de la funcion ese original muere y
-    // el callback de audio termina leyendo un nodo colgado, SEGV en
-    // ma_engine_node_process_pcm_frames__sound).
+    // por valor en C++ no es valido; ma_sound_init_copy enlaza el nuevo nodo
+    // compartiendo el buffer PCM ya decodificado en memoria.
     const int id = impl_->proximoId++;
     auto& activo = impl_->activas[id];
     ma_sound& sonido = activo.sonido;
-    // MA_SOUND_FLAG_DECODE: decodifica el archivo completo a memoria, ideal
-    // para efectos cortos: el stream no depende de que el archivo siga
-    // abierto en disco y el loop/volumen responden al instante.
-    if (ma_sound_init_from_file(&impl_->motor, ruta.c_str(),
-                                MA_SOUND_FLAG_DECODE, nullptr, nullptr,
-                                &sonido) != MA_SUCCESS) {
+    const ma_uint32 flagsCopia =
+        posicion ? 0u : static_cast<ma_uint32>(MA_SOUND_FLAG_NO_SPATIALIZATION);
+    const ma_result rLoad = ma_sound_init_copy(
+        &impl_->motor, prototipo, flagsCopia, nullptr, &sonido);
+    if (rLoad != MA_SUCCESS) {
         impl_->activas.erase(id);
-        std::cerr << "[Audio] MiniAudioBackend::reproducirArchivo: no se pudo "
-                     "inicializar sonido desde '" << ruta << "'\n";
+        FUNSHI_AUDIO_LOGE("ma_sound_init_copy fallo (%d) para '%s'",
+                          static_cast<int>(rLoad), ruta.c_str());
         return 0;
     }
     ma_sound_set_volume(&sonido, volumen);
@@ -140,9 +263,12 @@ int MiniAudioBackend::reproducirArchivo(const std::string& ruta, float volumen,
         // punto de la escena.
         ma_sound_set_spatialization_enabled(&sonido, MA_FALSE);
     }
-    if (ma_sound_start(&sonido) != MA_SUCCESS) {
+    const ma_result rStart = ma_sound_start(&sonido);
+    if (rStart != MA_SUCCESS) {
         ma_sound_uninit(&sonido);
         impl_->activas.erase(id);
+        FUNSHI_AUDIO_LOGE("ma_sound_start fallo (%d) para '%s'",
+                          static_cast<int>(rStart), ruta.c_str());
         std::cerr << "[Audio] MiniAudioBackend::reproducirArchivo: ma_sound_start "
                      "fallo para '" << ruta << "'\n";
         return 0;

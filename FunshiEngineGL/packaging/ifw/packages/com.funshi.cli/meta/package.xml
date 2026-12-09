@@ -7,7 +7,7 @@
         queda disponible como FunshiCLI en ~/.local/bin.
     </Description>
     <Name>com.funshi.cli</Name>
-    <Version>0.6.0</Version>
+    <Version>0.6.1</Version>
     <ReleaseDate>2026-12-09</ReleaseDate>
     <Default>false</Default>
     <Script>installscript.qs</Script>
