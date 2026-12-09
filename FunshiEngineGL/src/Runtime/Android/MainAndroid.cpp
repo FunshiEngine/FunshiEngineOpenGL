@@ -127,23 +127,20 @@ void actualizarMargenesSeguros(android_app* app, EstadoAndroid& st) {
     if (!app || !app->activity) return;
     ARect cutout{0, 0, 0, 0};
     ARect sysBars{0, 0, 0, 0};
-    ARect gestures{0, 0, 0, 0};
     GameActivity_getWindowInsets(
         app->activity, GAMECOMMON_INSETS_TYPE_DISPLAY_CUTOUT, &cutout);
     GameActivity_getWindowInsets(
         app->activity, GAMECOMMON_INSETS_TYPE_SYSTEM_BARS, &sysBars);
-    GameActivity_getWindowInsets(
-        app->activity, GAMECOMMON_INSETS_TYPE_MANDATORY_SYSTEM_GESTURES, &gestures);
 
-    const float izq = static_cast<float>(
-        std::max({0, cutout.left, sysBars.left, gestures.left}));
-    const float der = static_cast<float>(
-        std::max({0, cutout.right, sysBars.right, gestures.right}));
-    const float arr = static_cast<float>(
-        std::max({0, cutout.top, sysBars.top, gestures.top}));
-    const float aba = static_cast<float>(
-        std::max({0, cutout.bottom, sysBars.bottom, gestures.bottom}));
-    st.nucleo.fijarMargenesSegurosUI(izq, der, arr, aba);
+    // En pantalla completa inmersiva solo respetamos el cutout fisico (camara)
+    // y barras del sistema realmente visibles; aplicamos simetria horizontal
+    // para que los elementos centrados (menus) queden en el centro exacto.
+    const float izqRaw = static_cast<float>(std::max({0, cutout.left, sysBars.left}));
+    const float derRaw = static_cast<float>(std::max({0, cutout.right, sysBars.right}));
+    const float horiz = std::max(izqRaw, derRaw);
+    const float arr = static_cast<float>(std::max({0, cutout.top, sysBars.top}));
+    const float aba = static_cast<float>(std::max({0, cutout.bottom, sysBars.bottom}));
+    st.nucleo.fijarMargenesSegurosUI(horiz, horiz, arr, aba);
 }
 
 void manejarComando(android_app* app, int32_t cmd) {
