@@ -32,6 +32,7 @@ void GameScene::gameScene() {
     GameObject* camaraOjo = getViewportCameraObject();
     if (!camara) return;
 
+    if (!ImGui::GetCurrentContext()) return;
     ImGuiIO& io = ImGui::GetIO();
     const int fbW = static_cast<int>(io.DisplaySize.x);
     const int fbH = static_cast<int>(io.DisplaySize.y);
@@ -64,14 +65,22 @@ void GameScene::gameScene() {
     // En modo juego (Play) o con GUI oculta (E), dibuja a pantalla completa.
     const bool usarPanelSceneView =
         (managerGUI != nullptr && menuActivo && !modoJuego);
+    const bool usarSimuladorTelefonoEnPlay =
+        (managerGUI != nullptr && modoJuego && simuladorTelefono_.activo());
     sceneViewActivo_ = usarPanelSceneView;
-    if (usarPanelSceneView) {
+    if (usarPanelSceneView || usarSimuladorTelefonoEnPlay) {
         if (!sceneViewTarget_) {
             sceneViewTarget_ = std::make_unique<RenderTarget>(backend_);
         }
         ctx.destinoPrincipal = sceneViewTarget_.get();
-        ctx.destinoAncho = (sceneViewW_ > 4.0f) ? static_cast<int>(sceneViewW_) : fbW;
-        ctx.destinoAlto = (sceneViewH_ > 4.0f) ? static_cast<int>(sceneViewH_) : fbH;
+        if (simuladorTelefono_.activo()) {
+            const ResolucionMovil res = simuladorTelefono_.resolucionActual();
+            ctx.destinoAncho = res.ancho;
+            ctx.destinoAlto = res.alto;
+        } else {
+            ctx.destinoAncho = (sceneViewW_ > 4.0f) ? static_cast<int>(sceneViewW_) : fbW;
+            ctx.destinoAlto = (sceneViewH_ > 4.0f) ? static_cast<int>(sceneViewH_) : fbH;
+        }
     } else {
         sceneViewHovered_ = false;
         sceneViewDrawList_ = nullptr;

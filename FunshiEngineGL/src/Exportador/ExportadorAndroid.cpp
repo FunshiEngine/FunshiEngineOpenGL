@@ -26,7 +26,9 @@
 #include <sstream>
 
 #include "../Configuracion/EditorConfig.h"
+#include "../Configuracion/ProjectPaths.h"
 #include "../FileManager/Procesos/Proceso.h"
+#include "../Toolchains/GestorToolchains.h"
 #include "ConfigJuegoExportado.h"
 
 namespace fs = std::filesystem;
@@ -96,6 +98,76 @@ std::string buscarGradleEnPath() {
     return {};
 }
 
+std::string buscarGradleEnDir(const fs::path& raiz) {
+    std::error_code ec;
+    if (!fs::is_directory(raiz, ec)) return {};
+    auto probar = [&ec](const fs::path& binDir) -> std::string {
+#if defined(_WIN32)
+        for (const char* nm : {"gradle.bat", "gradle.cmd", "gradle.exe"}) {
+            const fs::path p = binDir / nm;
+            if (fs::is_regular_file(p, ec)) return p.string();
+        }
+#else
+        const fs::path p = binDir / "gradle";
+        if (fs::is_regular_file(p, ec)) return p.string();
+#endif
+        return {};
+    };
+    if (std::string directo = probar(raiz / "bin"); !directo.empty()) return directo;
+    std::vector<fs::path> subdirs;
+    for (const auto& entry : fs::directory_iterator(raiz, ec)) {
+        if (entry.is_directory(ec)) subdirs.push_back(entry.path());
+    }
+    std::sort(subdirs.begin(), subdirs.end());
+    for (auto it = subdirs.rbegin(); it != subdirs.rend(); ++it) {
+        if (std::string hallado = probar(*it / "bin"); !hallado.empty()) return hallado;
+    }
+    return {};
+}
+
+std::string buscarJdkEnDir(const fs::path& raiz) {
+    std::error_code ec;
+    if (!fs::is_directory(raiz, ec)) return {};
+#if defined(_WIN32)
+    const char* exe = "javac.exe";
+#else
+    const char* exe = "javac";
+#endif
+    if (fs::is_regular_file(raiz / "bin" / exe, ec)) return raiz.string();
+    for (const auto& entry : fs::directory_iterator(raiz, ec)) {
+        if (entry.is_directory(ec) &&
+            fs::is_regular_file(entry.path() / "bin" / exe, ec)) {
+            return entry.path().string();
+        }
+    }
+    return {};
+}
+
+// Gradle 8.7 soporta JDK 17 a 22 (falla con Java 23/24/25). Prioriza el JDK 17
+// gestionado en Toolchains/jdk y, si no existe, busca JDK 17/21 en el sistema.
+std::string buscarJdkCompatibleGradle() {
+    const fs::path tcJdk = fs::path(ProjectPaths::directorioToolchains()) / "jdk";
+    if (std::string g = buscarJdkEnDir(tcJdk); !g.empty()) return g;
+#if !defined(_WIN32)
+    const std::vector<const char*> candidatos = {
+        "/usr/lib/jvm/java-17-openjdk-amd64",
+        "/usr/lib/jvm/java-17-openjdk",
+        "/usr/lib/jvm/openjdk-17",
+        "/usr/lib/jvm/java-21-openjdk-amd64",
+        "/usr/lib/jvm/java-21-openjdk",
+        "/usr/lib/jvm/openjdk-21",
+        "/usr/lib/jvm/temurin-17-jdk-amd64",
+        "/usr/lib/jvm/temurin-21-jdk-amd64",
+    };
+    for (const char* c : candidatos) {
+        if (std::string hallado = buscarJdkEnDir(c); !hallado.empty()) {
+            return hallado;
+        }
+    }
+#endif
+    return {};
+}
+
 std::string orientacionManifest(const std::string& orientacion) {
     if (orientacion == "portrait") return "portrait";
     if (orientacion == "sensor") return "fullSensor";
@@ -108,11 +180,22 @@ EntornoAndroid detectarEntorno() {
     EntornoAndroid env;
     std::error_code ec;
 
-    for (const char* var : {"ANDROID_SDK_ROOT", "ANDROID_HOME"}) {
-        if (const char* v = std::getenv(var)) {
-            if (*v && fs::is_directory(v, ec)) {
-                env.sdkRoot = v;
-                break;
+    // 1) Priorizar toolchains gestionados por el motor (<FunshiEngine-DATA>/Toolchains/).
+    const fs::path tcRoot = fs::path(ProjectPaths::directorioToolchains());
+    const fs::path tcAndroid = tcRoot / "android";
+    if (fs::is_directory(tcAndroid, ec) &&
+        (fs::is_directory(tcAndroid / "platforms", ec) ||
+         fs::is_directory(tcAndroid / "cmdline-tools", ec))) {
+        env.sdkRoot = tcAndroid.string();
+    }
+
+    if (env.sdkRoot.empty()) {
+        for (const char* var : {"ANDROID_SDK_ROOT", "ANDROID_HOME"}) {
+            if (const char* v = std::getenv(var)) {
+                if (*v && fs::is_directory(v, ec)) {
+                    env.sdkRoot = v;
+                    break;
+                }
             }
         }
     }
@@ -130,19 +213,24 @@ EntornoAndroid detectarEntorno() {
 #endif
     }
 
-    if (const char* ndk = std::getenv("ANDROID_NDK_HOME")) {
-        if (*ndk && fs::is_directory(ndk, ec)) env.ndkRoot = ndk;
+    if (!env.sdkRoot.empty()) {
+        env.ndkRoot = buscarNdkEnSdk(env.sdkRoot);
+    }
+    if (env.ndkRoot.empty()) {
+        if (const char* ndk = std::getenv("ANDROID_NDK_HOME")) {
+            if (*ndk && fs::is_directory(ndk, ec)) env.ndkRoot = ndk;
+        }
     }
     if (env.ndkRoot.empty()) {
         if (const char* ndk = std::getenv("ANDROID_NDK_ROOT")) {
             if (*ndk && fs::is_directory(ndk, ec)) env.ndkRoot = ndk;
         }
     }
-    if (env.ndkRoot.empty() && !env.sdkRoot.empty()) {
-        env.ndkRoot = buscarNdkEnSdk(env.sdkRoot);
-    }
 
-    env.gradle = buscarGradleEnPath();
+    env.gradle = buscarGradleEnDir(tcRoot / "gradle");
+    if (env.gradle.empty()) {
+        env.gradle = buscarGradleEnPath();
+    }
     return env;
 }
 
@@ -167,6 +255,35 @@ bool validarPackageName(const std::string& pkg) {
         inicio = punto + 1;
     }
     return segmentos >= 2;
+}
+
+std::string buscarApkGenerado(const std::string& directorioSalida,
+                              bool preferirDebug) {
+    std::error_code ec;
+    const fs::path apkBase = fs::path(directorioSalida) / "app" / "build" / "outputs" / "apk";
+    const std::vector<fs::path> candidatos =
+        preferirDebug
+            ? std::vector<fs::path>{
+                  apkBase / "debug" / "app-debug.apk",
+                  apkBase / "release" / "app-release.apk",
+                  apkBase / "release" / "app-release-unsigned.apk",
+              }
+            : std::vector<fs::path>{
+                  apkBase / "release" / "app-release.apk",
+                  apkBase / "debug" / "app-debug.apk",
+                  apkBase / "release" / "app-release-unsigned.apk",
+              };
+    for (const auto& c : candidatos) {
+        if (fs::is_regular_file(c, ec)) return c.string();
+    }
+    if (fs::is_directory(apkBase, ec)) {
+        for (const auto& entry : fs::recursive_directory_iterator(apkBase, ec)) {
+            if (!ec && entry.is_regular_file(ec) && entry.path().extension() == ".apk") {
+                return entry.path().string();
+            }
+        }
+    }
+    return {};
 }
 
 bool generarProyectoGradle(
@@ -243,12 +360,20 @@ bool generarProyectoGradle(
         "    id(\"org.jetbrains.kotlin.android\") version \"1.9.24\" apply false\n"
         "}\n");
 
-    // 3. gradle.properties
+    // 3. gradle.properties y local.properties
     escribirArchivo(
         raiz / "gradle.properties",
         "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\n"
         "android.useAndroidX=true\n"
         "kotlin.code.style=official\n");
+    const EntornoAndroid envLocal = detectarEntorno();
+    if (envLocal.tieneSdk()) {
+        escribirArchivo(
+            raiz / "local.properties",
+            "sdk.dir=" + escaparRutaCMake(envLocal.sdkRoot) + "\n");
+    }
+    const std::string ndkVersionNombre =
+        envLocal.tieneNdk() ? fs::path(envLocal.ndkRoot).filename().string() : std::string();
 
     // 4. app/build.gradle.kts
     {
@@ -259,7 +384,11 @@ bool generarProyectoGradle(
           << "}\n\n"
           << "android {\n"
           << "    namespace = \"" << cfg.packageName << "\"\n"
-          << "    compileSdk = " << cfg.targetSdk << "\n\n"
+          << "    compileSdk = " << cfg.targetSdk << "\n";
+        if (!ndkVersionNombre.empty()) {
+            g << "    ndkVersion = \"" << ndkVersionNombre << "\"\n";
+        }
+        g << "\n"
           << "    defaultConfig {\n"
           << "        applicationId = \"" << cfg.packageName << "\"\n"
           << "        minSdk = " << cfg.minSdk << "\n"
@@ -273,6 +402,11 @@ bool generarProyectoGradle(
           << "            cmake {\n"
           << "                arguments += listOf(\"-DFUNSHI_GLES3=ON\", \"-DBUILD_RUNTIME=ON\", \"-DANDROID_STL=c++_shared\")\n"
           << "            }\n"
+          << "        }\n"
+          << "    }\n\n"
+          << "    buildTypes {\n"
+          << "        release {\n"
+          << "            signingConfig = signingConfigs.getByName(\"debug\")\n"
           << "        }\n"
           << "    }\n\n"
           << "    buildFeatures {\n"
@@ -293,6 +427,7 @@ bool generarProyectoGradle(
           << "    }\n"
           << "}\n\n"
           << "dependencies {\n"
+          << "    implementation(\"androidx.appcompat:appcompat:1.7.0\")\n"
           << "    implementation(\"androidx.games:games-activity:3.0.5\")\n"
           << "    implementation(\"androidx.core:core-ktx:1.13.1\")\n"
           << "}\n";
@@ -308,6 +443,7 @@ bool generarProyectoGradle(
           << "    <uses-permission android:name=\"android.permission.INTERNET\" />\n"
           << "    <application\n"
           << "        android:label=\"" << appLabel << "\"\n"
+          << "        android:theme=\"@style/Theme.AppCompat.NoActionBar\"\n"
           << "        android:hasCode=\"true\"\n"
           << "        android:hardwareAccelerated=\"true\">\n"
           << "        <activity\n"
@@ -326,13 +462,18 @@ bool generarProyectoGradle(
         escribirArchivo(mainDir / "AndroidManifest.xml", m.str());
     }
 
-    // 6. MainActivity.kt (GameActivity + puente Android WebView)
+    // 6. MainActivity.kt (GameActivity + pantalla completa inmersiva + puente WebView)
     {
         std::ostringstream kt;
         kt << "package " << cfg.packageName << "\n\n"
+           << "import android.os.Build\n"
            << "import android.os.Bundle\n"
+           << "import android.view.WindowManager\n"
            << "import android.webkit.WebView\n"
            << "import android.webkit.WebViewClient\n"
+           << "import androidx.core.view.WindowCompat\n"
+           << "import androidx.core.view.WindowInsetsCompat\n"
+           << "import androidx.core.view.WindowInsetsControllerCompat\n"
            << "import com.google.androidgamesdk.GameActivity\n\n"
            << "class MainActivity : GameActivity() {\n"
            << "    companion object {\n"
@@ -341,8 +482,28 @@ bool generarProyectoGradle(
            << "        }\n"
            << "    }\n\n"
            << "    private var webViewOverlay: WebView? = null\n\n"
+           << "    private fun activarPantallaCompletaInmersiva() {\n"
+           << "        WindowCompat.setDecorFitsSystemWindows(window, false)\n"
+           << "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {\n"
+           << "            val lp = window.attributes\n"
+           << "            lp.layoutInDisplayCutoutMode =\n"
+           << "                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES\n"
+           << "            window.attributes = lp\n"
+           << "        }\n"
+           << "        val controller = WindowInsetsControllerCompat(window, window.decorView)\n"
+           << "        controller.systemBarsBehavior =\n"
+           << "            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE\n"
+           << "        controller.hide(WindowInsetsCompat.Type.systemBars())\n"
+           << "    }\n\n"
            << "    override fun onCreate(savedInstanceState: Bundle?) {\n"
            << "        super.onCreate(savedInstanceState)\n"
+           << "        activarPantallaCompletaInmersiva()\n"
+           << "    }\n\n"
+           << "    override fun onWindowFocusChanged(hasFocus: Boolean) {\n"
+           << "        super.onWindowFocusChanged(hasFocus)\n"
+           << "        if (hasFocus) {\n"
+           << "            activarPantallaCompletaInmersiva()\n"
+           << "        }\n"
            << "    }\n\n"
            << "    fun cargarInterfazWeb(rutaHtml: String) {\n"
            << "        runOnUiThread {\n"
@@ -379,9 +540,23 @@ bool generarProyectoGradle(
            << ")\n"
            << "target_link_libraries(funshi_game PRIVATE\n"
            << "    funshi_engine\n"
-           << "    game-activity::game-activity\n"
+           << "    game-activity::game-activity_static\n"
            << "    ${FUNSHI_ANDROID_LIBS}\n"
-           << ")\n";
+           << ")\n"
+           << "target_link_options(funshi_game PRIVATE\n"
+           << "    -u Java_com_google_androidgamesdk_GameActivity_initializeNativeCode\n"
+           << ")\n\n"
+           << "# Compilar scripts C++ del proyecto como bibliotecas .so cargables via dlopen\n"
+           << "file(GLOB FUNSHI_PROYECTO_SCRIPTS_CPP \"${CMAKE_CURRENT_SOURCE_DIR}/scripts/*.cpp\")\n"
+           << "foreach(SCRIPT_SRC ${FUNSHI_PROYECTO_SCRIPTS_CPP})\n"
+           << "    get_filename_component(SCRIPT_STEM \"${SCRIPT_SRC}\" NAME_WE)\n"
+           << "    add_library(funshi_script_${SCRIPT_STEM} SHARED \"${SCRIPT_SRC}\")\n"
+           << "    target_include_directories(funshi_script_${SCRIPT_STEM} PRIVATE \""
+           << engineNorm << "/src\")\n"
+           << "    target_compile_definitions(funshi_script_${SCRIPT_STEM} PRIVATE\n"
+           << "        FUNSHI_NOMBRE_CLASE=${SCRIPT_STEM}\n"
+           << "    )\n"
+           << "endforeach()\n";
         escribirArchivo(cppDir / "CMakeLists.txt", cm.str());
     }
 
@@ -493,14 +668,48 @@ bool exportar(
         return true;
     }
 
-    const std::string tarea = cfg.generarAab ? "bundleRelease" : "assembleRelease";
+    const std::string tarea =
+        cfg.generarAab ? "bundleRelease"
+                       : (cfg.modoDebug ? "assembleDebug" : "assembleRelease");
     prog(0.55f, "Compilando " + tarea + " con Gradle + Android NDK");
-    const int rc = Proceso::ejecutar({env.gradle, tarea}, rutaLog,
-                                     directorioSalida, {}, false);
+    std::vector<std::pair<std::string, std::string>> entornoGradle = {
+        {"ANDROID_HOME", env.sdkRoot},
+        {"ANDROID_SDK_ROOT", env.sdkRoot},
+        {"ANDROID_NDK_HOME", env.ndkRoot},
+    };
+    const std::string jdkCompatible = buscarJdkCompatibleGradle();
+    if (!jdkCompatible.empty()) {
+        entornoGradle.push_back({"JAVA_HOME", jdkCompatible});
+    }
+    std::vector<std::string> argvGradle = {env.gradle, tarea};
+    if (!jdkCompatible.empty()) {
+        argvGradle.push_back("-Dorg.gradle.java.home=" + jdkCompatible);
+    }
+    const int rc = Proceso::ejecutar(argvGradle, rutaLog,
+                                     directorioSalida, entornoGradle, false);
     if (rc != 0) {
         errorOut = "Gradle fallo ejecutando " + tarea + " (revisa el log: " +
                    rutaLog + ")";
         return false;
+    }
+
+    if (cfg.desplegarEnDispositivo && !cfg.generarAab) {
+        prog(0.88f, "Instalando y ejecutando APK en dispositivo Android...");
+        const std::string apk = buscarApkGenerado(directorioSalida, cfg.modoDebug);
+        if (apk.empty()) {
+            errorOut = "La compilacion termino pero no se encontro el APK en " +
+                       directorioSalida;
+            return false;
+        }
+        std::string msgDeploy;
+        if (!GestorToolchains::global().desplegarApkEnDispositivo(
+                apk, cfg.packageName, cfg.serialDispositivo, msgDeploy)) {
+            errorOut = msgDeploy;
+            return false;
+        }
+        log("APK desplegado en dispositivo: " + apk);
+        prog(1.0f, "Juego instalado y ejecutado en Android.");
+        return true;
     }
 
     prog(1.0f, "Compilacion Android completada (" + tarea + ")");

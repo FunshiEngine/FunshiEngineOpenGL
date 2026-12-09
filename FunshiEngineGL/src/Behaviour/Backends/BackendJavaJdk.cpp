@@ -86,6 +86,17 @@ std::vector<fs::path> raicesJdk() {
     };
 
     agregar(raizJreEmbebido());
+    // JDK gestionado por el motor en <FunshiEngine-DATA>/Toolchains/jdk
+    {
+        std::error_code ec;
+        const fs::path tcJdk = fs::path(ProjectPaths::directorioToolchains()) / "jdk";
+        if (fs::is_directory(tcJdk, ec)) {
+            agregar(tcJdk);
+            for (const auto& entry : fs::directory_iterator(tcJdk, ec)) {
+                if (entry.is_directory(ec)) agregar(entry.path());
+            }
+        }
+    }
     if (const char* home = std::getenv("JAVA_HOME")) agregar(home);
 #if defined(_WIN32)
     for (const fs::path& raiz : raicesRegistroWindows()) agregar(raiz);
@@ -223,7 +234,11 @@ bool arrancarJvm(const std::string& classesDir, std::string& error) {
     opciones[0].optionString = const_cast<char*>(classpath.c_str());
 
     JavaVMInitArgs args;
+#ifdef JNI_VERSION_1_8
     args.version = JNI_VERSION_1_8;
+#else
+    args.version = JNI_VERSION_1_6;
+#endif
     args.nOptions = 1;
     args.options = opciones;
     args.ignoreUnrecognized = JNI_TRUE;

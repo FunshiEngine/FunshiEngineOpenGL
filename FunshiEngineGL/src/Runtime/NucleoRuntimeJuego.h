@@ -51,6 +51,10 @@ public:
     void reanudar();
     bool pausado() const noexcept { return pausado_; }
 
+    // Margenes seguros de pantalla (notch, barra de estado, botones de navegacion).
+    void fijarMargenesSegurosUI(float izquierda, float derecha,
+                                float arriba, float abajo);
+
     // Entrada de teclado / tactil multi-touch -> InputScripts & InterfazGrafica.
     void inyectarTecla(int codigoGlfw, int accion);
     void inyectarToque(int pointerId, AccionToque accion, float x, float y);

@@ -84,9 +84,10 @@ public:
     }
 
     // Abre el dialogo de exportacion (lo crea si no existe). El dialogo
-    // nasce con el proyecto activo: sin el, la exportacion no se puede
+    // nace con el proyecto activo: sin el, la exportacion no se puede
     // lanzar.
     void abrirDialogoExportacion();
+    void abrirDialogoExportacionAndroid(bool desplegarEnDispositivo);
 
     // Dialogo de exportacion abierto (nullptr si todavia no se abrio). Permite
     // consultar su estado (proyecto, fase) sin depender del ImGui.

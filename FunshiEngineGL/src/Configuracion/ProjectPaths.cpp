@@ -344,6 +344,10 @@ std::string directorioExportaciones() {
     return directorioBase() + "/Exportaciones";
 }
 
+std::string directorioToolchains() {
+    return directorioBase() + "/Toolchains";
+}
+
 std::string directorioProyecto(const std::string& nombreProyecto) {
     const std::string nombre = nombreProyecto.empty() ? "Nuevo Proyecto" : nombreProyecto;
     return directorioProyects() + "/" + nombre;

@@ -485,10 +485,11 @@ macro_rules! funshi_script {
             if inst.is_null() || pares_kv.is_null() { return; }
             unsafe {
                 let c = &mut *(inst as *mut $crate::ContenedorRust<$tipo>);
+                let _ = &c.instancia;
                 let Ok(texto) = ::std::ffi::CStr::from_ptr(pares_kv).to_str() else { return; };
                 for linea in texto.lines() {
                     if let Some((k, v)) = linea.split_once('=') {
-                        let _ = (k, v, c);
+                        let _ = (k, v);
                         $(
                             $(
                                 if k == stringify!($campo) {

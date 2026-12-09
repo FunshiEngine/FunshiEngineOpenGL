@@ -212,14 +212,21 @@ option(FUNSHI_CEF "Compilar backend CEF real" OFF)
 option(BUILD_RUNTIME "Construir solo la libreria del motor (sin editor ni pruebas)" OFF)
 
 if(BUILD_ENGINE)
-    # main.cpp y main_juego.cpp son puntos de entrada, no parte de la libreria.
+    # main.cpp, main_juego.cpp y los entry points Android son puntos de entrada,
+    # no parte de la libreria estatica funshi_engine.
     list(REMOVE_ITEM SOURCES ${SRC_DIR}/main.cpp
-        ${SRC_DIR}/MainArranque.cpp ${SRC_DIR}/MainGUI.cpp ${SRC_DIR}/MainBucle.cpp)
-    list(REMOVE_ITEM SOURCES ${SRC_DIR}/Runtime/main_juego.cpp)
-    if(NOT ANDROID)
-        list(REMOVE_ITEM SOURCES
-            ${SRC_DIR}/Runtime/Android/MainAndroid.cpp
-            ${SRC_DIR}/Runtime/Android/GestorAssetsAndroid.cpp)
+        ${SRC_DIR}/MainArranque.cpp ${SRC_DIR}/MainGUI.cpp ${SRC_DIR}/MainBucle.cpp
+        ${SRC_DIR}/Runtime/main_juego.cpp
+        ${SRC_DIR}/Runtime/Android/MainAndroid.cpp
+        ${SRC_DIR}/Runtime/Android/GestorAssetsAndroid.cpp)
+    if(ANDROID)
+        # En Android el binario es el runtime del juego (GameActivity + GLES 3.0);
+        # el input de editor GLFW y el backend ImGui GLFW no se compilan.
+        file(GLOB FUNSHI_ANDROID_EXCLUIR
+            ${SRC_DIR}/Input/EditorInput*.cpp
+            ${SRC_DIR}/ImGui/imgui_impl_glfw.cpp
+            ${SRC_DIR}/ImGui/backends/imgui_impl_glfw.cpp)
+        list(REMOVE_ITEM SOURCES ${FUNSHI_ANDROID_EXCLUIR})
     endif()
 
     # El backend Java se compila cuando FUNSHI_JAVA=ON y hay JDK disponible.
@@ -510,11 +517,20 @@ if(BUILD_ENGINE)
     # para el add_subdirectory del proyecto de exportacion sin deducirla de
     # rutas relativas al proyecto (que apuntan a FunshiEngine-DATA/, no al engine).
     target_compile_definitions(funshi_engine
-        PUBLIC FUNSHI_ENGINE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        PUBLIC FUNSHI_ENGINE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+               FUNSHI_VERSION_STR="${FUNSHI_VERSION}")
 
-# 1. Configuración de GLFW
-find_package(glfw3 REQUIRED)
-target_link_libraries(funshi_engine PRIVATE glfw)
+# 1. Configuracion de GLFW / Android NDK
+if(ANDROID)
+    target_compile_definitions(funshi_engine PUBLIC
+        FUNSHI_GLES3
+        IMGUI_IMPL_OPENGL_ES3)
+    target_link_libraries(funshi_engine PRIVATE
+        log android EGL GLESv3 OpenSLES)
+else()
+    find_package(glfw3 REQUIRED)
+    target_link_libraries(funshi_engine PRIVATE glfw)
+endif()
 
 # El punto de entrada del juego exportado (src/Runtime/main_juego.cpp) no forma
 # parte de la libreria del motor: lo compila el exportador, al generar el
@@ -522,39 +538,59 @@ target_link_libraries(funshi_engine PRIVATE glfw)
 # cuando el usuario exporta, y solo en la plataforma que exporta. Este target
 # lo compila (sin enlazarlo) en cada build del engine, para que la suite los
 # vea antes de exportar.
-if(NOT BUILD_RUNTIME)
+if(NOT BUILD_RUNTIME AND NOT ANDROID)
     add_library(runtime-compile-check OBJECT ${SRC_DIR}/Runtime/main_juego.cpp)
     target_link_libraries(runtime-compile-check PRIVATE funshi_engine glfw)
 endif()
 
-# 2. Configuración de OpenGL. El engine pide un contexto 3.3 core en Ventana.cpp
-# y usa las funciones modernas por puntero (GLFuncs), por lo que no se enlaza GLU:
-# no hay glu* que usar tras eliminar el modo inmediato.
-find_package(OpenGL REQUIRED)
-
-# Primero enlazamos OpenGL básico
-if(TARGET OpenGL::OpenGL)
-    target_link_libraries(funshi_engine PRIVATE OpenGL::OpenGL)
-else()
-    target_link_libraries(funshi_engine PRIVATE ${OPENGL_LIBRARIES})
+# 2. Configuracion de OpenGL (escritorio; Android enlaza GLESv3/EGL arriba).
+if(NOT ANDROID)
+    find_package(OpenGL REQUIRED)
+    if(TARGET OpenGL::OpenGL)
+        target_link_libraries(funshi_engine PRIVATE OpenGL::OpenGL)
+    else()
+        target_link_libraries(funshi_engine PRIVATE ${OPENGL_LIBRARIES})
+    endif()
 endif()
 
 # Bullet Physics
-find_package(Bullet REQUIRED)
-
-# Si Bullet define targets modernos
-if(TARGET Bullet::BulletDynamics)
+if(ANDROID)
+    include(FetchContent)
+    set(BUILD_BULLET2_DEMOS OFF CACHE BOOL "" FORCE)
+    set(BUILD_CPU_DEMOS OFF CACHE BOOL "" FORCE)
+    set(BUILD_EXTRAS OFF CACHE BOOL "" FORCE)
+    set(BUILD_UNIT_TESTS OFF CACHE BOOL "" FORCE)
+    set(BUILD_OPENGL3_DEMOS OFF CACHE BOOL "" FORCE)
+    set(BUILD_PYBULLET OFF CACHE BOOL "" FORCE)
+    set(BUILD_CLSOCKET OFF CACHE BOOL "" FORCE)
+    set(BUILD_ENET OFF CACHE BOOL "" FORCE)
+    set(INSTALL_LIBS OFF CACHE BOOL "" FORCE)
+    set(USE_GRAPHICAL_BENCHMARK OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(funshi_bullet3
+        GIT_REPOSITORY https://github.com/bulletphysics/bullet3.git
+        GIT_TAG 3.25
+        GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(funshi_bullet3)
+    target_include_directories(funshi_engine PUBLIC "${funshi_bullet3_SOURCE_DIR}/src")
     target_link_libraries(funshi_engine PRIVATE
-        Bullet::BulletDynamics
-        Bullet::BulletCollision
-        Bullet::LinearMath
-    )
+        BulletDynamics BulletCollision LinearMath)
 else()
-    # Método clásico: uso de variables
-    target_include_directories(funshi_engine PUBLIC ${BULLET_INCLUDE_DIRS})
-    target_link_libraries(funshi_engine PRIVATE
-        ${BULLET_LIBRARIES}
-    )
+    find_package(Bullet REQUIRED)
+
+    # Si Bullet define targets modernos
+    if(TARGET Bullet::BulletDynamics)
+        target_link_libraries(funshi_engine PRIVATE
+            Bullet::BulletDynamics
+            Bullet::BulletCollision
+            Bullet::LinearMath
+        )
+    else()
+        # Método clásico: uso de variables
+        target_include_directories(funshi_engine PUBLIC ${BULLET_INCLUDE_DIRS})
+        target_link_libraries(funshi_engine PRIVATE
+            ${BULLET_LIBRARIES}
+        )
+    endif()
 endif()
 
 # --- Sanitizers --------------------------------------------------------------
@@ -601,8 +637,8 @@ if(WIN32)
     target_compile_definitions(funshi_engine PRIVATE _HAS_STD_BYTE=0)
 endif()
 
-# Dependencias específicas de Linux
-if(UNIX AND NOT APPLE)
+# Dependencias específicas de Linux de escritorio
+if(UNIX AND NOT APPLE AND NOT ANDROID)
     target_link_libraries(funshi_engine PRIVATE
         dl
         X11
@@ -620,6 +656,11 @@ endif()
 
 # ImGui
 file(GLOB IMGUI_SRC ${SRC_DIR}/ImGui/*.cpp ${SRC_DIR}/ImGui/backends/*.cpp)
+if(ANDROID)
+    list(REMOVE_ITEM IMGUI_SRC
+        ${SRC_DIR}/ImGui/imgui_impl_glfw.cpp
+        ${SRC_DIR}/ImGui/backends/imgui_impl_glfw.cpp)
+endif()
 target_sources(funshi_engine PRIVATE ${IMGUI_SRC})
 target_include_directories(funshi_engine PUBLIC ${SRC_DIR}/ImGui ${SRC_DIR}/ImGui/backends)
 
@@ -632,24 +673,32 @@ target_include_directories(funshi_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/ImGu
 # editor (EditorConfig). Mismamente el nombre .hpp cuelga de External/.
 target_include_directories(funshi_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/External)
 
-# Assimp
+# Assimp (desactivado en Android NDK salvo toolchain externo)
 option(USE_ASSIMP "Enable Assimp model loading" ON)
-if(USE_ASSIMP)
+if(USE_ASSIMP AND NOT ANDROID)
     find_package(assimp REQUIRED)
+    target_compile_definitions(funshi_engine PRIVATE FUNSHI_USE_ASSIMP)
     target_include_directories(funshi_engine PUBLIC ${ASSIMP_INCLUDE_DIRS})
     target_link_libraries(funshi_engine PRIVATE assimp::assimp)
 endif()
 
-# GLM (solo headers): se usa el directorio embebido si existe en el repo; si no
-# (p. ej. en CI sin External/), se busca la copia del sistema (libglm-dev en
-# Ubuntu, vcpkg en Windows). Se expone como target INTERFACE para que lo
-# usen tanto el motor como las pruebas que compilan sueltas (que no enlazan
-# funshi_engine): en Windows el include de vcpkg no esta en el path por
-# defecto y sin esto esas pruebas no compilan.
+# GLM (solo headers): se usa el directorio embebido si existe en el repo; en
+# Android se descarga header-only via FetchContent; en escritorio se usa la
+# copia del sistema.
 set(GLM_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/External/glm")
 add_library(funshi_glm INTERFACE)
 if(EXISTS "${GLM_INCLUDE_DIR}/glm/glm.hpp")
     target_include_directories(funshi_glm INTERFACE ${GLM_INCLUDE_DIR})
+elseif(ANDROID)
+    include(FetchContent)
+    set(GLM_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(GLM_BUILD_INSTALL OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(funshi_glm_src
+        GIT_REPOSITORY https://github.com/g-truc/glm.git
+        GIT_TAG 1.0.1
+        GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(funshi_glm_src)
+    target_include_directories(funshi_glm INTERFACE "${funshi_glm_src_SOURCE_DIR}")
 else()
     find_package(glm REQUIRED)
     target_link_libraries(funshi_glm INTERFACE glm::glm)
@@ -1235,6 +1284,42 @@ if(WIN32)
     target_compile_definitions(android-support-tests PRIVATE _HAS_STD_BYTE=0)
 endif()
 add_test(NAME android-support-tests COMMAND android-support-tests)
+
+# --- Pruebas del gestor de Toolchains y Pruebas y Entorno (Android/scrcpy/adb) ---
+add_executable(toolchains-tests
+    ${FUNSHI_TESTS_CI_DIR}/ToolchainsTests.cpp
+)
+target_include_directories(toolchains-tests PRIVATE
+    ${SRC_DIR}
+    ${FUNSHI_TESTS_CI_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+)
+target_link_libraries(toolchains-tests PRIVATE funshi_engine)
+set_target_properties(toolchains-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+if(WIN32)
+    target_link_libraries(toolchains-tests PRIVATE dbghelp)
+    target_compile_definitions(toolchains-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
+add_test(NAME toolchains-tests COMMAND toolchains-tests)
+
+# --- Pruebas headless del Simulador de Telefono del editor ---
+add_executable(simulador-telefono-tests
+    ${FUNSHI_TESTS_CI_DIR}/SimuladorTelefonoTests.cpp
+)
+target_include_directories(simulador-telefono-tests PRIVATE
+    ${SRC_DIR}
+    ${FUNSHI_TESTS_CI_DIR}
+)
+set_target_properties(simulador-telefono-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME simulador-telefono-tests COMMAND simulador-telefono-tests)
 
 # --- Pruebas headless del sistema de Prefabs (round-trip y validacion) -------
 # Cubre: guardar prefab -> instanciar -> conservar nombre, tag, jerarquia,
@@ -2182,42 +2267,46 @@ if(FUNSHI_JAVA)
     set_tests_properties(scripts-java-tests PROPERTIES SKIP_RETURN_CODE 77 RESOURCE_LOCK jvm_scripts_cache)
 
     # Pruebas end-to-end del backend Kotlin (.kt sobre JVM compartida).
-    add_executable(scripts-kotlin-tests
-        ${FUNSHI_TESTS_CI_DIR}/ScriptsKotlinTests.cpp
+    if(BUILD_ENGINE)
+        add_executable(scripts-kotlin-tests
+            ${FUNSHI_TESTS_CI_DIR}/ScriptsKotlinTests.cpp
+        )
+        target_include_directories(scripts-kotlin-tests PRIVATE
+            ${SRC_DIR} ${CMAKE_SOURCE_DIR}/External)
+        target_link_libraries(scripts-kotlin-tests PRIVATE funshi_engine)
+        set_target_properties(scripts-kotlin-tests PROPERTIES
+            CXX_STANDARD 17
+            CXX_STANDARD_REQUIRED ON
+            CXX_EXTENSIONS OFF
+        )
+        if(WIN32)
+            target_link_libraries(scripts-kotlin-tests PRIVATE dbghelp)
+            target_compile_definitions(scripts-kotlin-tests PRIVATE _HAS_STD_BYTE=0)
+        endif()
+        add_test(NAME scripts-kotlin-tests COMMAND scripts-kotlin-tests)
+        set_tests_properties(scripts-kotlin-tests PROPERTIES RESOURCE_LOCK jvm_scripts_cache)
+    endif()
+endif()
+
+# Pruebas del backend Rust (.rs -> cdylib sobre ABI C).
+if(BUILD_ENGINE)
+    add_executable(scripts-rust-tests
+        ${FUNSHI_TESTS_CI_DIR}/ScriptsRustTests.cpp
     )
-    target_include_directories(scripts-kotlin-tests PRIVATE
+    target_include_directories(scripts-rust-tests PRIVATE
         ${SRC_DIR} ${CMAKE_SOURCE_DIR}/External)
-    target_link_libraries(scripts-kotlin-tests PRIVATE funshi_engine)
-    set_target_properties(scripts-kotlin-tests PROPERTIES
+    target_link_libraries(scripts-rust-tests PRIVATE funshi_engine)
+    set_target_properties(scripts-rust-tests PROPERTIES
         CXX_STANDARD 17
         CXX_STANDARD_REQUIRED ON
         CXX_EXTENSIONS OFF
     )
     if(WIN32)
-        target_link_libraries(scripts-kotlin-tests PRIVATE dbghelp)
-        target_compile_definitions(scripts-kotlin-tests PRIVATE _HAS_STD_BYTE=0)
+        target_link_libraries(scripts-rust-tests PRIVATE dbghelp)
+        target_compile_definitions(scripts-rust-tests PRIVATE _HAS_STD_BYTE=0)
     endif()
-    add_test(NAME scripts-kotlin-tests COMMAND scripts-kotlin-tests)
-    set_tests_properties(scripts-kotlin-tests PROPERTIES RESOURCE_LOCK jvm_scripts_cache)
+    add_test(NAME scripts-rust-tests COMMAND scripts-rust-tests)
 endif()
-
-# Pruebas del backend Rust (.rs -> cdylib sobre ABI C).
-add_executable(scripts-rust-tests
-    ${FUNSHI_TESTS_CI_DIR}/ScriptsRustTests.cpp
-)
-target_include_directories(scripts-rust-tests PRIVATE
-    ${SRC_DIR} ${CMAKE_SOURCE_DIR}/External)
-target_link_libraries(scripts-rust-tests PRIVATE funshi_engine)
-set_target_properties(scripts-rust-tests PROPERTIES
-    CXX_STANDARD 17
-    CXX_STANDARD_REQUIRED ON
-    CXX_EXTENSIONS OFF
-)
-if(WIN32)
-    target_link_libraries(scripts-rust-tests PRIVATE dbghelp)
-    target_compile_definitions(scripts-rust-tests PRIVATE _HAS_STD_BYTE=0)
-endif()
-add_test(NAME scripts-rust-tests COMMAND scripts-rust-tests)
 
 if(WIN32)
     # dbghelp: CapturaBackTrace/SymFromAddr/SymInitialize (RuntimeException).

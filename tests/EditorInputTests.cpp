@@ -198,6 +198,29 @@ int main() {
         mapa.restablecerAccion(AccionEditor::Rehacer);
         CHECK(mapa.conflictosPara(AccionEditor::GuardarProyecto).empty(),
               "restablecerAccion resuelve el conflicto");
+
+        // Defaults 2D: W/S intercambian con SPACE/LEFT_SHIFT.
+        const MapaAtajosEditor mapa2D = MapaAtajosEditor::porDefecto2D();
+        CHECK(mapa2D.obtener(AccionEditor::CamaraSubir).tecla == "W" &&
+                  mapa2D.obtener(AccionEditor::CamaraBajar).tecla == "S" &&
+                  mapa2D.obtener(AccionEditor::CamaraAdelante).tecla == "SPACE" &&
+                  mapa2D.obtener(AccionEditor::CamaraAtras).tecla == "LEFT_SHIFT",
+              "porDefecto2D intercambia W/S con SPACE/LEFT_SHIFT");
+
+        // GestorPerfilesAtajosEditor: herencia, override por proyecto y renombre.
+        GestorPerfilesAtajosEditor gestor;
+        const std::string pPropio = gestor.crearOAsignarPerfilParaProyecto("Pong", true);
+        CHECK(pPropio == "Proyecto: Pong" &&
+                  gestor.perfilAsignadoA("Pong") == "Proyecto: Pong",
+              "crearOAsignarPerfilParaProyecto crea y asocia perfil propio 2D");
+        gestor.obtenerMutable(pPropio)->establecer(
+            AccionEditor::CamaraSubir, CombinacionTecla{"I", false, false, false});
+        CHECK(gestor.resolverParaProyecto("Pong", true).obtener(AccionEditor::CamaraSubir).tecla == "I" &&
+                  gestor.resolverParaProyecto("Otro2D", true).obtener(AccionEditor::CamaraSubir).tecla == "W",
+              "editar perfil de proyecto no altera el perfil global2D heredado por otros");
+        gestor.renombrarProyecto("Pong", "SuperPong");
+        CHECK(gestor.resolverParaProyecto("SuperPong", true).obtener(AccionEditor::CamaraSubir).tecla == "I",
+              "renombrarProyecto migra la asociacion de perfil");
     }
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total

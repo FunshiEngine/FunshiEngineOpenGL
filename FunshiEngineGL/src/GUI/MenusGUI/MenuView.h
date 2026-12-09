@@ -20,10 +20,14 @@
 #define MENUVIEW_H
 
 #include "../GeneralUserInterface.h"
+#if defined(__ANDROID__)
+struct GLFWwindow;
+#else
 // GLFW se incluye solo por el botón "Exit"; la lógica de navegación y los
 // datos viven en StartMenuModel, no acá. Ningun GL: solo el tipo GLFWwindow.
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
+#endif
 
 #include "MenuModel.h"
 #include "StartMenuPresenter.h"
@@ -72,6 +76,7 @@ private:
 
     void renderizarPrincipal();
     void renderizarOpciones();
+    void renderizarPestanaProyectosOpciones();
     // Vista ConfigProyecto: barra de navegacion a la izquierda + panel de la
     // seccion activa (CrearProyecto / Proyectos / Importar) a la derecha.
     void renderizarConfigProyecto();
