@@ -71,6 +71,11 @@ public:
     std::string rutaAvdManager() const;
     std::string rutaAvdHome() const;
 
+    // Registro de descargas: un archivo de log persistente por cada opcion.
+    std::string rutaLogDe(IdToolchain id) const;
+    std::string leerLogDe(IdToolchain id, std::size_t maxBytes = 65536) const;
+    bool limpiarLogDe(IdToolchain id) const;
+
     // Parseo puro de `adb devices -l` (expuesto para pruebas unitarias).
     static std::vector<DispositivoAndroid> parsearSalidaAdbDevices(
         const std::string& salida);
@@ -114,6 +119,8 @@ private:
 
     void unirHiloSiCorresponde();
     void registrarLog(const std::string& linea);
+    void registrarLogArchivo(const std::string& logPath, const std::string& linea);
+    void iniciarArchivoLog(const std::string& logPath, IdToolchain id, bool actualizar);
     void actualizarProgreso(float p, const std::string& etapa);
 
     bool ejecutarReceta(IdToolchain id, bool actualizar, std::string& errorOut);

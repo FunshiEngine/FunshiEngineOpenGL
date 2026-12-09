@@ -66,6 +66,7 @@ struct EstadoSistemaToolchain {
     EstadoToolchain estado = EstadoToolchain::NoInstalado;
     std::string resumen;
     std::string rutaBase;
+    std::string rutaLog;
     bool instalableEnMotor = false;
     bool actualizableEnMotor = false;
     std::vector<SubDependenciaToolchain> subdependencias;

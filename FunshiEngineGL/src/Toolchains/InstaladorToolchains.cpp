@@ -88,9 +88,9 @@ std::string GestorToolchains::urlKotlinPortable() {
 
 std::string GestorToolchains::urlScrcpyPortable() {
 #if defined(_WIN32)
-    return "https://github.com/Genymobile/scrcpy/releases/download/v2.7/scrcpy-win64-v2.7.zip";
+    return "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip";
 #else
-    return "https://github.com/Genymobile/scrcpy/releases/download/v2.7/scrcpy-linux-x86_64-v2.7.tar.gz";
+    return "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-linux-x86_64-v5.0.1.tar.gz";
 #endif
 }
 
@@ -104,7 +104,8 @@ bool GestorToolchains::descargarArchivo(const std::string& url,
     }
     std::error_code ec;
     fs::create_directories(fs::path(destino).parent_path(), ec);
-    registrarLog("Descargando: " + url);
+    registrarLogArchivo(logPath, "[DESCARGA] URL: " + url);
+    registrarLogArchivo(logPath, "[DESCARGA] Destino: " + destino);
 #if defined(_WIN32)
     const std::string curlExe = "curl.exe";
 #else
@@ -114,9 +115,12 @@ bool GestorToolchains::descargarArchivo(const std::string& url,
         {curlExe, "-fSL", "--retry", "2", "-o", destino, url},
         logPath, {}, {}, false);
     if (rc != 0 || !fs::is_regular_file(destino, ec)) {
-        errorOut = "Fallo la descarga desde " + url + "\n" + leerLogFinal(logPath);
+        registrarLogArchivo(logPath, "[DESCARGA] Fallo con exit code " + std::to_string(rc));
+        errorOut = "Fallo la descarga desde " + url + " (exit " + std::to_string(rc) +
+                   "). Revisa el log: " + logPath + "\n" + leerLogFinal(logPath);
         return false;
     }
+    registrarLogArchivo(logPath, "[DESCARGA] OK (" + std::to_string(fs::file_size(destino, ec)) + " bytes)");
     return true;
 }
 
@@ -207,7 +211,7 @@ bool GestorToolchains::instalarJdk17(std::string& errorOut) {
     std::error_code ec;
     const fs::path tmpDir = fs::path(raizToolchains_) / ".tmp";
     const fs::path dest = fs::path(raizToolchains_) / "jdk";
-    const fs::path logPath = fs::path(raizToolchains_) / "logs" / "install_jdk.log";
+    const fs::path logPath = fs::path(rutaLogDe(IdToolchain::ScriptingJava));
     fs::create_directories(tmpDir, ec);
     fs::create_directories(logPath.parent_path(), ec);
 
@@ -236,7 +240,7 @@ bool GestorToolchains::instalarAndroidExport(bool actualizar, std::string& error
     const fs::path tcRoot(raizToolchains_);
     const fs::path tmpDir = tcRoot / ".tmp";
     const fs::path androidRoot = tcRoot / "android";
-    const fs::path logPath = tcRoot / "logs" / "install_android.log";
+    const fs::path logPath = fs::path(rutaLogDe(IdToolchain::AndroidExport));
     fs::create_directories(tmpDir, ec);
     fs::create_directories(androidRoot, ec);
     fs::create_directories(logPath.parent_path(), ec);
@@ -313,7 +317,7 @@ bool GestorToolchains::instalarKotlin(std::string& errorOut) {
     const fs::path tcRoot(raizToolchains_);
     const fs::path tmpDir = tcRoot / ".tmp";
     const fs::path dest = tcRoot / "kotlin";
-    const fs::path logPath = tcRoot / "logs" / "install_kotlin.log";
+    const fs::path logPath = fs::path(rutaLogDe(IdToolchain::ScriptingKotlin));
     fs::create_directories(tmpDir, ec);
     fs::create_directories(logPath.parent_path(), ec);
 
@@ -337,7 +341,7 @@ bool GestorToolchains::instalarRust(bool actualizar, std::string& errorOut) {
     std::error_code ec;
     const fs::path tcRoot(raizToolchains_);
     const fs::path tmpDir = tcRoot / ".tmp";
-    const fs::path logPath = tcRoot / "logs" / "install_rust.log";
+    const fs::path logPath = fs::path(rutaLogDe(IdToolchain::ScriptingRust));
     fs::create_directories(tmpDir, ec);
     fs::create_directories(logPath.parent_path(), ec);
 
@@ -383,7 +387,7 @@ bool GestorToolchains::instalarRust(bool actualizar, std::string& errorOut) {
 bool GestorToolchains::instalarAndroidEmulator(bool actualizar, std::string& errorOut) {
     std::error_code ec;
     const fs::path tcRoot(raizToolchains_);
-    const fs::path logPath = tcRoot / "logs" / "install_emulator.log";
+    const fs::path logPath = fs::path(rutaLogDe(IdToolchain::AndroidEmulator));
     fs::create_directories(logPath.parent_path(), ec);
 
     if (rutaSdkManager().empty()) {
@@ -441,7 +445,7 @@ bool GestorToolchains::instalarScrcpy(std::string& errorOut) {
     const fs::path tcRoot(raizToolchains_);
     const fs::path tmpDir = tcRoot / ".tmp";
     const fs::path dest = tcRoot / "scrcpy";
-    const fs::path logPath = tcRoot / "logs" / "install_scrcpy.log";
+    const fs::path logPath = fs::path(rutaLogDe(IdToolchain::Scrcpy));
     fs::create_directories(tmpDir, ec);
     fs::create_directories(logPath.parent_path(), ec);
 

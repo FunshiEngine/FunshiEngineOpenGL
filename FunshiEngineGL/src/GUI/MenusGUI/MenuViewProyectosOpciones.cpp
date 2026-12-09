@@ -41,7 +41,9 @@ ImVec4 colorEstadoToolchain(EstadoToolchain e) {
 void dibujarTarjetaToolchain(const EstadoSistemaToolchain& st,
                              GestorToolchains& gestor,
                              bool tareaActiva,
-                             bool& pedirReescaneo) {
+                             bool& pedirReescaneo,
+                             int& logAbiertoId,
+                             std::string& contenidoLogAbierto) {
     ImGui::PushID(static_cast<int>(st.id));
     ImGui::Separator();
     ImGui::TextUnformatted(st.titulo.c_str());
@@ -90,6 +92,39 @@ void dibujarTarjetaToolchain(const EstadoSistemaToolchain& st,
         pedirReescaneo = true;
     }
     ImGui::EndDisabled();
+
+    if (st.instalableEnMotor) {
+        ImGui::SameLine();
+        const int idNum = static_cast<int>(st.id);
+        const bool abierto = (logAbiertoId == idNum);
+        if (ImGui::SmallButton(abierto ? "Ocultar log" : "Ver log")) {
+            if (abierto) {
+                logAbiertoId = -1;
+                contenidoLogAbierto.clear();
+            } else {
+                logAbiertoId = idNum;
+                contenidoLogAbierto = gestor.leerLogDe(st.id);
+            }
+        }
+        if (abierto) {
+            ImGui::TextDisabled("Archivo: %s", st.rutaLog.c_str());
+            if (ImGui::SmallButton("Recargar log")) {
+                contenidoLogAbierto = gestor.leerLogDe(st.id);
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Limpiar log")) {
+                gestor.limpiarLogDe(st.id);
+                contenidoLogAbierto.clear();
+            }
+            ImGui::BeginChild("##visorLogOpcion", ImVec2(-1.0f, Ui::px(120.0f)), true);
+            if (contenidoLogAbierto.empty()) {
+                ImGui::TextDisabled("Aun no hay registros de descarga para esta opcion.");
+            } else {
+                ImGui::TextWrapped("%s", contenidoLogAbierto.c_str());
+            }
+            ImGui::EndChild();
+        }
+    }
     ImGui::PopID();
 }
 
@@ -102,9 +137,14 @@ void MenuView::renderizarPestanaProyectosOpciones() {
     static bool inicializado = false;
     static bool estabaActiva = false;
     static std::string mensajeAccion;
+    static int logAbiertoId = -1;
+    static std::string contenidoLogAbierto;
 
     const GestorToolchains::EstadoTarea tarea = gestor.estadoTarea();
     bool pedirReescaneo = !inicializado || (estabaActiva && !tarea.activa);
+    if (estabaActiva && !tarea.activa && logAbiertoId == static_cast<int>(tarea.objetivo)) {
+        contenidoLogAbierto = gestor.leerLogDe(tarea.objetivo);
+    }
     estabaActiva = tarea.activa;
 
     if (pedirReescaneo) {
@@ -126,7 +166,8 @@ void MenuView::renderizarPestanaProyectosOpciones() {
         if (st.categoria == CategoriaToolchain::Exportacion ||
             st.categoria == CategoriaToolchain::Scripting) {
             bool re = false;
-            dibujarTarjetaToolchain(st, gestor, tarea.activa, re);
+            dibujarTarjetaToolchain(st, gestor, tarea.activa, re,
+                                    logAbiertoId, contenidoLogAbierto);
             if (re) estados = gestor.escanearTodo();
         }
     }
@@ -141,7 +182,8 @@ void MenuView::renderizarPestanaProyectosOpciones() {
     for (const auto& st : estados) {
         if (st.categoria == CategoriaToolchain::PruebasYEntorno) {
             bool re = false;
-            dibujarTarjetaToolchain(st, gestor, tarea.activa, re);
+            dibujarTarjetaToolchain(st, gestor, tarea.activa, re,
+                                    logAbiertoId, contenidoLogAbierto);
             if (re) {
                 estados = gestor.escanearTodo();
                 dispositivos = gestor.listarDispositivosAdb();

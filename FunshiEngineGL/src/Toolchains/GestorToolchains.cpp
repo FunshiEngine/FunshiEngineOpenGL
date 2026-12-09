@@ -19,9 +19,12 @@
 #include "GestorToolchains.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <sstream>
 
 #include "../Behaviour/Backends/ResolucionKotlin.h"
@@ -184,6 +187,76 @@ void GestorToolchains::registrarLog(const std::string& linea) {
     }
 }
 
+void GestorToolchains::registrarLogArchivo(const std::string& logPath,
+                                           const std::string& linea) {
+    registrarLog(linea);
+    if (logPath.empty()) return;
+    std::error_code ec;
+    fs::create_directories(fs::path(logPath).parent_path(), ec);
+    std::ofstream f(logPath, std::ios::out | std::ios::app);
+    if (f.is_open()) {
+        f << linea << '\n';
+    }
+}
+
+void GestorToolchains::iniciarArchivoLog(const std::string& logPath,
+                                         IdToolchain id,
+                                         bool actualizar) {
+    if (logPath.empty()) return;
+    std::error_code ec;
+    fs::create_directories(fs::path(logPath).parent_path(), ec);
+    const auto ahora = std::chrono::system_clock::now();
+    const std::time_t tt = std::chrono::system_clock::to_time_t(ahora);
+    std::tm tmLocal{};
+#if defined(_WIN32)
+    localtime_s(&tmLocal, &tt);
+#else
+    localtime_r(&tt, &tmLocal);
+#endif
+    std::ostringstream ts;
+    ts << std::put_time(&tmLocal, "%Y-%m-%d %H:%M:%S");
+    std::ofstream f(logPath, std::ios::out | std::ios::app);
+    if (f.is_open()) {
+        f << "\n============================================================\n"
+          << "[" << ts.str() << "] "
+          << (actualizar ? "Actualizacion" : "Descarga/Instalacion")
+          << " de toolchain: " << claveDeToolchain(id) << "\n"
+          << "============================================================\n";
+    }
+}
+
+std::string GestorToolchains::rutaLogDe(IdToolchain id) const {
+    return (fs::path(raizToolchains_) / "logs" /
+            (std::string("descarga_") + claveDeToolchain(id) + ".log"))
+        .string();
+}
+
+std::string GestorToolchains::leerLogDe(IdToolchain id,
+                                        std::size_t maxBytes) const {
+    const std::string ruta = rutaLogDe(id);
+    std::ifstream f(ruta, std::ios::binary);
+    if (!f.is_open()) return {};
+    f.seekg(0, std::ios::end);
+    const std::streamoff tam = f.tellg();
+    if (tam <= 0) return {};
+    std::streamoff inicio = 0;
+    if (static_cast<std::size_t>(tam) > maxBytes) {
+        inicio = tam - static_cast<std::streamoff>(maxBytes);
+    }
+    f.seekg(inicio, std::ios::beg);
+    std::string contenido(static_cast<std::size_t>(tam - inicio), '\0');
+    f.read(contenido.data(), static_cast<std::streamsize>(contenido.size()));
+    return contenido;
+}
+
+bool GestorToolchains::limpiarLogDe(IdToolchain id) const {
+    std::error_code ec;
+    const fs::path p(rutaLogDe(id));
+    if (!fs::exists(p, ec)) return true;
+    std::ofstream f(p, std::ios::out | std::ios::trunc);
+    return f.good();
+}
+
 void GestorToolchains::actualizarProgreso(float p, const std::string& etapa) {
     std::lock_guard<std::mutex> lock(mutexTarea_);
     tarea_.progreso = std::clamp(p, 0.0f, 1.0f);
@@ -294,6 +367,7 @@ EstadoSistemaToolchain GestorToolchains::escanear(IdToolchain id) const {
     EstadoSistemaToolchain st;
     st.id = id;
     st.clave = claveDeToolchain(id);
+    st.rutaLog = rutaLogDe(id);
     std::error_code ec;
     const fs::path tcRoot(raizToolchains_);
 
@@ -555,8 +629,15 @@ bool GestorToolchains::iniciarInstalacion(IdToolchain id, bool actualizar) {
         tarea_.etapa = actualizar ? "Actualizando dependencias..." : "Iniciando instalacion...";
     }
     hiloTarea_ = std::thread([this, id, actualizar]() {
+        const std::string logPath = rutaLogDe(id);
+        iniciarArchivoLog(logPath, id, actualizar);
         std::string err;
         const bool ok = ejecutarReceta(id, actualizar, err);
+        if (ok) {
+            registrarLogArchivo(logPath, "[OK] Operacion completada correctamente.");
+        } else {
+            registrarLogArchivo(logPath, "[ERROR] " + (err.empty() ? "Fallo desconocido." : err));
+        }
         std::lock_guard<std::mutex> lock(mutexTarea_);
         tarea_.activa = false;
         tarea_.terminada = true;

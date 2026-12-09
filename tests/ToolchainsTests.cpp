@@ -63,8 +63,9 @@ void probarClavesYUrls() {
           "URL oficial de Android cmdline-tools valida");
     check(GestorToolchains::urlGradlePortable().find("services.gradle.org") != std::string::npos,
           "URL oficial de Gradle portable valida");
-    check(GestorToolchains::urlScrcpyPortable().find("Genymobile/scrcpy") != std::string::npos,
-          "URL oficial de Genymobile/scrcpy (Apache-2.0) valida");
+    check(GestorToolchains::urlScrcpyPortable().find("Genymobile/scrcpy") != std::string::npos &&
+              GestorToolchains::urlScrcpyPortable().find("v5.0.1") != std::string::npos,
+          "URL oficial de Genymobile/scrcpy v5.0.1 (Apache-2.0) valida");
     check(GestorToolchains::urlKotlinPortable().find("JetBrains/kotlin") != std::string::npos,
           "URL oficial de Kotlin compiler valida");
 }
@@ -140,6 +141,24 @@ void probarDeteccionEnCarpetaToolchainsSimulada() {
 
     const auto todos = gestor.escanearTodo();
     check(todos.size() == 7, "escanearTodo devuelve los 7 sistemas configurados");
+
+    // Registro de log independiente por cada opcion de descarga.
+    const std::string logAndroid = gestor.rutaLogDe(IdToolchain::AndroidExport);
+    const std::string logScrcpy = gestor.rutaLogDe(IdToolchain::Scrcpy);
+    check(logAndroid != logScrcpy &&
+              logAndroid.find("descarga_android.log") != std::string::npos &&
+              logScrcpy.find("descarga_scrcpy.log") != std::string::npos,
+          "cada opcion de descarga tiene su propio archivo de log");
+    {
+        fs::create_directories(fs::path(logScrcpy).parent_path(), ec);
+        std::ofstream f(logScrcpy);
+        f << "[ERROR] prueba 404\n";
+    }
+    check(gestor.leerLogDe(IdToolchain::Scrcpy).find("prueba 404") != std::string::npos,
+          "leerLogDe lee el registro de descarga de la opcion");
+    check(gestor.limpiarLogDe(IdToolchain::Scrcpy) &&
+              gestor.leerLogDe(IdToolchain::Scrcpy).empty(),
+          "limpiarLogDe vacia el log de esa opcion");
 
     fs::remove_all(tmpRoot, ec);
 }
