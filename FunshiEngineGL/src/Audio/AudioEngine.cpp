@@ -26,6 +26,7 @@
 #include "Configuracion/EditorConfig.h"
 
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <filesystem>
 #include <iostream>
@@ -33,6 +34,7 @@
 #include <queue>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #ifdef __ANDROID__
 #include <android/log.h>
@@ -98,6 +100,9 @@ struct AudioEngine::Impl {
     int proximoHandle = 0;
     bool cerrado = false;
     bool enEjecucion = false;
+    bool tieneListener = false;
+    float ultimoListener[3] = {0.f, 0.f, 0.f};
+    std::unordered_set<std::string> archivosValidados;
 
     explicit Impl(std::unique_ptr<IAudioBackend> b) : backend(std::move(b)) {}
 };
@@ -252,18 +257,27 @@ int AudioEngine::reproducir(const std::string& ruta, float volumen, bool bucle,
     if (!std::filesystem::path(ruta).is_absolute() && !EditorConfig::raizAssetsFijada().empty())
         rutaResuelta = EditorConfig::absolutizarRuta(ruta);
     // El archivo se comprueba aqui (hilo de juego) para poder avisar al que
-    // lo pidio: el backend solo puede fallar en su hilo, y entonces el que
-    // reproduce creeria que el sonido salio.
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(rutaResuelta, ec)) {
+    // lo pidio. Las rutas ya validadas se cachean en memoria para evitar
+    // syscalls de disco en cada reproduccion de efectos frecuentes.
+    bool yaValidado = false;
+    {
+        std::lock_guard<std::mutex> lock(impl_->mtx);
+        yaValidado = impl_->archivosValidados.count(rutaResuelta) > 0;
+    }
+    if (!yaValidado) {
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(rutaResuelta, ec)) {
 #ifdef __ANDROID__
-        __android_log_print(ANDROID_LOG_ERROR, "FunshiAudio",
-                            "No se reproduce '%s' (resuelta='%s'): el archivo no existe",
-                            ruta.c_str(), rutaResuelta.c_str());
+            __android_log_print(ANDROID_LOG_ERROR, "FunshiAudio",
+                                "No se reproduce '%s' (resuelta='%s'): el archivo no existe",
+                                ruta.c_str(), rutaResuelta.c_str());
 #endif
-        std::cerr << "[Audio] No se reproduce '" << ruta
-                  << "': el archivo no existe\n";
-        return -1;
+            std::cerr << "[Audio] No se reproduce '" << ruta
+                      << "': el archivo no existe\n";
+            return -1;
+        }
+        std::lock_guard<std::mutex> lock(impl_->mtx);
+        impl_->archivosValidados.insert(rutaResuelta);
     }
     Comando c;
     c.tipo = TipoComando::Reproducir;
@@ -341,6 +355,16 @@ void AudioEngine::setListenerPosition(float x, float y, float z) {
     c.posicion[2] = z;
     {
         std::lock_guard<std::mutex> lock(impl_->mtx);
+        if (impl_->tieneListener &&
+            std::fabs(impl_->ultimoListener[0] - x) < 1e-4f &&
+            std::fabs(impl_->ultimoListener[1] - y) < 1e-4f &&
+            std::fabs(impl_->ultimoListener[2] - z) < 1e-4f) {
+            return;
+        }
+        impl_->tieneListener = true;
+        impl_->ultimoListener[0] = x;
+        impl_->ultimoListener[1] = y;
+        impl_->ultimoListener[2] = z;
         impl_->pila.push(std::move(c));
     }
     impl_->cv.notify_one();
