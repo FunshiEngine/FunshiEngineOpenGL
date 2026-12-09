@@ -206,7 +206,7 @@ extern "C" void android_main(android_app* app) {
         GestorAssetsAndroid::sincronizarAssetsADisco(
             app->activity->assetManager,
             app->activity->internalDataPath,
-            FUNSHI_VERSION_STR,
+            FUNSHI_VERSION_STR " " __DATE__ " " __TIME__,
             st.directorioDatos);
     }
 
