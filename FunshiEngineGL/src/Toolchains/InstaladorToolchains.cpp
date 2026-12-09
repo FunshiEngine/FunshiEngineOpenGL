@@ -115,6 +115,7 @@ bool GestorToolchains::descargarArchivo(const std::string& url,
         {curlExe, "-fSL", "--retry", "2", "-o", destino, url},
         logPath, {}, {}, false);
     if (rc != 0 || !fs::is_regular_file(destino, ec)) {
+        fs::remove(destino, ec);
         registrarLogArchivo(logPath, "[DESCARGA] Fallo con exit code " + std::to_string(rc));
         errorOut = "Fallo la descarga desde " + url + " (exit " + std::to_string(rc) +
                    "). Revisa el log: " + logPath + "\n" + leerLogFinal(logPath);
@@ -471,6 +472,24 @@ bool GestorToolchains::instalarScrcpy(std::string& errorOut) {
 
 bool GestorToolchains::ejecutarReceta(IdToolchain id, bool actualizar,
                                       std::string& errorOut) {
+    if (id == IdToolchain::EscritorioNativo) {
+        errorOut = "El toolchain de escritorio (CMake + C++) se gestiona con el sistema operativo.";
+        return false;
+    }
+    if (id == IdToolchain::Total) {
+        errorOut = "Toolchain desconocido.";
+        return false;
+    }
+
+    const std::string logPath = rutaLogDe(id);
+    actualizarProgreso(0.03f, "Verificando espacio libre en disco...");
+    const ResultadoEspacioDisco espacio = verificarEspacioPara(id, actualizar);
+    registrarLogArchivo(logPath, "[ESPACIO] " + espacio.mensaje);
+    if (espacio.verificado && !espacio.suficiente) {
+        errorOut = espacio.mensaje;
+        return false;
+    }
+
     switch (id) {
         case IdToolchain::AndroidExport:
             return instalarAndroidExport(actualizar, errorOut);
@@ -485,8 +504,6 @@ bool GestorToolchains::ejecutarReceta(IdToolchain id, bool actualizar,
         case IdToolchain::Scrcpy:
             return instalarScrcpy(errorOut);
         case IdToolchain::EscritorioNativo:
-            errorOut = "El toolchain de escritorio (CMake + C++) se gestiona con el sistema operativo.";
-            return false;
         case IdToolchain::Total:
             break;
     }

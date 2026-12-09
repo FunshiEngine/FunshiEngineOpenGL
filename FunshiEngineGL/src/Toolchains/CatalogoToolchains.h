@@ -20,6 +20,8 @@
 #define CATALOGO_TOOLCHAINS_H
 
 #include <cstdint>
+#include <iomanip>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -67,9 +69,19 @@ struct EstadoSistemaToolchain {
     std::string resumen;
     std::string rutaBase;
     std::string rutaLog;
+    std::uint64_t espacioRequeridoMB = 0;
     bool instalableEnMotor = false;
     bool actualizableEnMotor = false;
     std::vector<SubDependenciaToolchain> subdependencias;
+};
+
+struct ResultadoEspacioDisco {
+    bool verificado = false;
+    bool suficiente = true;
+    std::uint64_t disponibleMB = 0;
+    std::uint64_t requeridoMB = 0;
+    std::string rutaConsultada;
+    std::string mensaje;
 };
 
 struct DispositivoAndroid {
@@ -132,6 +144,32 @@ inline const char* textoEstadoToolchain(EstadoToolchain e) noexcept {
         case EstadoToolchain::Listo: return "Listo";
     }
     return "Desconocido";
+}
+
+// Espacio libre minimo recomendado (en MB) para descarga + extraccion limpia.
+inline std::uint64_t espacioRequeridoMBDeToolchain(IdToolchain id) noexcept {
+    switch (id) {
+        case IdToolchain::AndroidExport: return 4500;
+        case IdToolchain::EscritorioNativo: return 0;
+        case IdToolchain::ScriptingJava: return 600;
+        case IdToolchain::ScriptingKotlin: return 300;
+        case IdToolchain::ScriptingRust: return 1500;
+        case IdToolchain::AndroidEmulator: return 5500;
+        case IdToolchain::Scrcpy: return 80;
+        case IdToolchain::Total: break;
+    }
+    return 0;
+}
+
+inline std::string formatearTamanoMB(std::uint64_t mb) {
+    std::ostringstream oss;
+    if (mb >= 1024) {
+        oss << std::fixed << std::setprecision(1)
+            << (static_cast<double>(mb) / 1024.0) << " GB";
+    } else {
+        oss << mb << " MB";
+    }
+    return oss.str();
 }
 
 #endif  // CATALOGO_TOOLCHAINS_H

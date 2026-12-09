@@ -41,6 +41,8 @@ ImVec4 colorEstadoToolchain(EstadoToolchain e) {
 void dibujarTarjetaToolchain(const EstadoSistemaToolchain& st,
                              GestorToolchains& gestor,
                              bool tareaActiva,
+                             std::uint64_t espacioLibreMB,
+                             bool espacioConocido,
                              bool& pedirReescaneo,
                              int& logAbiertoId,
                              std::string& contenidoLogAbierto) {
@@ -53,6 +55,17 @@ void dibujarTarjetaToolchain(const EstadoSistemaToolchain& st,
     ImGui::TextDisabled("%s (%s)", st.descripcion.c_str(), st.licencia.c_str());
     if (!st.rutaBase.empty()) {
         ImGui::TextDisabled("Ruta: %s", st.rutaBase.c_str());
+    }
+    if (st.instalableEnMotor && st.espacioRequeridoMB > 0) {
+        const std::string reqTxt = formatearTamanoMB(st.espacioRequeridoMB);
+        if (espacioConocido && espacioLibreMB < st.espacioRequeridoMB) {
+            ImGui::TextColored(
+                TemaEditor::color(TemaEditor::RolColor::Error),
+                "Espacio insuficiente: requiere ~%s (disponibles %s)",
+                reqTxt.c_str(), formatearTamanoMB(espacioLibreMB).c_str());
+        } else {
+            ImGui::TextDisabled("Espacio requerido estimado: ~%s", reqTxt.c_str());
+        }
     }
 
     if (ImGui::TreeNode("Dependencias")) {
@@ -134,6 +147,7 @@ void MenuView::renderizarPestanaProyectosOpciones() {
     GestorToolchains& gestor = GestorToolchains::global();
     static std::vector<EstadoSistemaToolchain> estados;
     static std::vector<DispositivoAndroid> dispositivos;
+    static ResultadoEspacioDisco espacioDisco;
     static bool inicializado = false;
     static bool estabaActiva = false;
     static std::string mensajeAccion;
@@ -150,13 +164,25 @@ void MenuView::renderizarPestanaProyectosOpciones() {
     if (pedirReescaneo) {
         estados = gestor.escanearTodo();
         dispositivos = gestor.listarDispositivosAdb();
+        espacioDisco = GestorToolchains::verificarEspacioEnRuta(gestor.raizToolchains(), 0);
         inicializado = true;
     }
 
     ImGui::TextDisabled("Carpeta gestionada: %s", gestor.raizToolchains().c_str());
+    if (espacioDisco.verificado) {
+        const ImVec4 colEspacio =
+            (espacioDisco.disponibleMB < 1024)
+                ? TemaEditor::color(TemaEditor::RolColor::Error)
+                : ((espacioDisco.disponibleMB < 6144)
+                       ? ImVec4(1.0f, 0.78f, 0.25f, 1.0f)
+                       : TemaEditor::color(TemaEditor::RolColor::Exito));
+        ImGui::TextColored(colEspacio, "Espacio libre en disco: %s",
+                           formatearTamanoMB(espacioDisco.disponibleMB).c_str());
+    }
     if (ImGui::Button("Reescanear todo")) {
         estados = gestor.escanearTodo();
         dispositivos = gestor.listarDispositivosAdb();
+        espacioDisco = GestorToolchains::verificarEspacioEnRuta(gestor.raizToolchains(), 0);
     }
     ImGui::Spacing();
 
@@ -166,9 +192,14 @@ void MenuView::renderizarPestanaProyectosOpciones() {
         if (st.categoria == CategoriaToolchain::Exportacion ||
             st.categoria == CategoriaToolchain::Scripting) {
             bool re = false;
-            dibujarTarjetaToolchain(st, gestor, tarea.activa, re,
-                                    logAbiertoId, contenidoLogAbierto);
-            if (re) estados = gestor.escanearTodo();
+            dibujarTarjetaToolchain(st, gestor, tarea.activa,
+                                    espacioDisco.disponibleMB, espacioDisco.verificado,
+                                    re, logAbiertoId, contenidoLogAbierto);
+            if (re) {
+                estados = gestor.escanearTodo();
+                espacioDisco =
+                    GestorToolchains::verificarEspacioEnRuta(gestor.raizToolchains(), 0);
+            }
         }
     }
 
@@ -182,11 +213,14 @@ void MenuView::renderizarPestanaProyectosOpciones() {
     for (const auto& st : estados) {
         if (st.categoria == CategoriaToolchain::PruebasYEntorno) {
             bool re = false;
-            dibujarTarjetaToolchain(st, gestor, tarea.activa, re,
-                                    logAbiertoId, contenidoLogAbierto);
+            dibujarTarjetaToolchain(st, gestor, tarea.activa,
+                                    espacioDisco.disponibleMB, espacioDisco.verificado,
+                                    re, logAbiertoId, contenidoLogAbierto);
             if (re) {
                 estados = gestor.escanearTodo();
                 dispositivos = gestor.listarDispositivosAdb();
+                espacioDisco =
+                    GestorToolchains::verificarEspacioEnRuta(gestor.raizToolchains(), 0);
             }
         }
     }

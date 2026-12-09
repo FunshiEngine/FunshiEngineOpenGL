@@ -76,6 +76,16 @@ public:
     std::string leerLogDe(IdToolchain id, std::size_t maxBytes = 65536) const;
     bool limpiarLogDe(IdToolchain id) const;
 
+    // Verificacion previa de espacio libre en disco antes de descargar.
+    static std::uint64_t espacioRequeridoMB(IdToolchain id) noexcept;
+    std::uint64_t espacioRequeridoParaInstalacionMB(IdToolchain id,
+                                                    bool actualizar = false) const;
+    std::uint64_t espacioLibreMB() const;
+    static ResultadoEspacioDisco verificarEspacioEnRuta(const std::string& ruta,
+                                                        std::uint64_t requeridoMB);
+    ResultadoEspacioDisco verificarEspacioPara(IdToolchain id,
+                                               bool actualizar = false) const;
+
     // Parseo puro de `adb devices -l` (expuesto para pruebas unitarias).
     static std::vector<DispositivoAndroid> parsearSalidaAdbDevices(
         const std::string& salida);

@@ -101,6 +101,15 @@ EstadoToolchain resumirEstado(const std::vector<SubDependenciaToolchain>& subs) 
     return EstadoToolchain::Incompleto;
 }
 
+bool tieneImagenSistemaAndroid34(const std::string& sdk) {
+    if (sdk.empty()) return false;
+    std::error_code ec;
+    const fs::path imgDir =
+        fs::path(sdk) / "system-images" / "android-34" / "google_apis" / "x86_64";
+    return fs::is_regular_file(imgDir / "source.properties", ec) ||
+           fs::is_regular_file(imgDir / "package.xml", ec);
+}
+
 std::string buscarAndroidSdk(const fs::path& tcRoot) {
     std::error_code ec;
     const fs::path gestionado = tcRoot / "android";
@@ -255,6 +264,113 @@ bool GestorToolchains::limpiarLogDe(IdToolchain id) const {
     if (!fs::exists(p, ec)) return true;
     std::ofstream f(p, std::ios::out | std::ios::trunc);
     return f.good();
+}
+
+std::uint64_t GestorToolchains::espacioRequeridoMB(IdToolchain id) noexcept {
+    return espacioRequeridoMBDeToolchain(id);
+}
+
+std::uint64_t GestorToolchains::espacioRequeridoParaInstalacionMB(
+    IdToolchain id, bool actualizar) const {
+    std::error_code ec;
+    const fs::path tcRoot(raizToolchains_);
+
+    switch (id) {
+        case IdToolchain::AndroidExport: {
+            if (actualizar) return 1500;
+            std::uint64_t total = 0;
+            if (buscarJdk(tcRoot).empty()) total += 600;
+            if (rutaSdkManager().empty()) total += 250;
+            const std::string sdk = buscarAndroidSdk(tcRoot);
+            const bool tienePlatform34 =
+                !sdk.empty() &&
+                fs::is_directory(fs::path(sdk) / "platforms" / "android-34", ec);
+            const bool tieneNdk = !sdk.empty() && !buscarNdkEn(sdk).empty();
+            if (!tienePlatform34 || !tieneNdk) total += 3300;
+            if (buscarGradle(tcRoot).empty()) total += 350;
+            return total;
+        }
+        case IdToolchain::AndroidEmulator: {
+            std::uint64_t total = 0;
+            if (rutaSdkManager().empty()) {
+                total += espacioRequeridoParaInstalacionMB(IdToolchain::AndroidExport, false);
+            }
+            const std::string sdk = buscarAndroidSdk(tcRoot);
+            if (!tieneImagenSistemaAndroid34(sdk)) {
+                total += 5500;
+            } else if (actualizar) {
+                total += 1500;
+            } else if (rutaEmulator().empty()) {
+                total += 1000;
+            }
+            return total;
+        }
+        case IdToolchain::ScriptingJava:
+            return 600;
+        case IdToolchain::ScriptingKotlin:
+            return 300;
+        case IdToolchain::ScriptingRust:
+            return actualizar ? 800 : 1500;
+        case IdToolchain::Scrcpy:
+            return 80;
+        case IdToolchain::EscritorioNativo:
+        case IdToolchain::Total:
+            return 0;
+    }
+    return 0;
+}
+
+std::uint64_t GestorToolchains::espacioLibreMB() const {
+    const ResultadoEspacioDisco res = verificarEspacioEnRuta(raizToolchains_, 0);
+    return res.verificado ? res.disponibleMB : 0;
+}
+
+ResultadoEspacioDisco GestorToolchains::verificarEspacioEnRuta(
+    const std::string& ruta, std::uint64_t requeridoMB) {
+    ResultadoEspacioDisco res;
+    res.requeridoMB = requeridoMB;
+
+    std::error_code ec;
+    fs::path objetivo = ruta.empty() ? fs::current_path(ec) : fs::path(ruta);
+    while (!objetivo.empty() && !fs::exists(objetivo, ec)) {
+        const fs::path padre = objetivo.parent_path();
+        if (padre == objetivo) break;
+        objetivo = padre;
+    }
+    if (objetivo.empty() || !fs::exists(objetivo, ec)) {
+        objetivo = fs::current_path(ec);
+    }
+    res.rutaConsultada = objetivo.string();
+
+    const fs::space_info info = fs::space(objetivo, ec);
+    if (ec || info.available == static_cast<std::uintmax_t>(-1)) {
+        res.verificado = false;
+        res.suficiente = true;
+        res.mensaje = "No se pudo consultar el espacio libre en disco para: " +
+                      res.rutaConsultada;
+        return res;
+    }
+
+    constexpr std::uint64_t kBytesPorMB = 1024ULL * 1024ULL;
+    res.verificado = true;
+    res.disponibleMB = static_cast<std::uint64_t>(info.available / kBytesPorMB);
+    res.suficiente = (res.disponibleMB >= requeridoMB);
+    if (!res.suficiente) {
+        res.mensaje = "Espacio insuficiente en disco en " + res.rutaConsultada +
+                      ": disponibles " + formatearTamanoMB(res.disponibleMB) +
+                      ", requeridos al menos " + formatearTamanoMB(requeridoMB) +
+                      ". Libera espacio antes de reintentar.";
+    } else {
+        res.mensaje = "Espacio libre verificado: " + formatearTamanoMB(res.disponibleMB) +
+                      " disponibles (requeridos " + formatearTamanoMB(requeridoMB) + ").";
+    }
+    return res;
+}
+
+ResultadoEspacioDisco GestorToolchains::verificarEspacioPara(
+    IdToolchain id, bool actualizar) const {
+    return verificarEspacioEnRuta(raizToolchains_,
+                                  espacioRequeridoParaInstalacionMB(id, actualizar));
 }
 
 void GestorToolchains::actualizarProgreso(float p, const std::string& etapa) {
@@ -520,11 +636,7 @@ EstadoSistemaToolchain GestorToolchains::escanear(IdToolchain id) const {
             const std::string sdk = buscarAndroidSdk(tcRoot);
             const std::string adb = rutaAdb();
             const std::string emu = rutaEmulator();
-            const bool tieneImagen =
-                !sdk.empty() &&
-                fs::is_directory(
-                    fs::path(sdk) / "system-images" / "android-34" / "google_apis" / "x86_64",
-                    ec);
+            const bool tieneImagen = tieneImagenSistemaAndroid34(sdk);
             const bool tieneAvd =
                 fs::exists(fs::path(rutaAvdHome()) / (std::string(kNombreAvdPorDefecto) + ".ini"),
                            ec);
@@ -571,6 +683,10 @@ EstadoSistemaToolchain GestorToolchains::escanear(IdToolchain id) const {
         case IdToolchain::Total:
             break;
     }
+    st.espacioRequeridoMB =
+        st.instalableEnMotor
+            ? espacioRequeridoParaInstalacionMB(id, st.estado == EstadoToolchain::Listo)
+            : 0;
     return st;
 }
 

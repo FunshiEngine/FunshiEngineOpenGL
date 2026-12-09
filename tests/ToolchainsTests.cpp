@@ -118,7 +118,8 @@ void probarDeteccionEnCarpetaToolchainsSimulada() {
 #endif
     fs::create_directories(tmpRoot / "android" / "platforms" / "android-34", ec);
     fs::create_directories(tmpRoot / "android" / "ndk" / "26.3.11579264", ec);
-    fs::create_directories(tmpRoot / "android" / "system-images" / "android-34" / "google_apis" / "x86_64", ec);
+    crearArchivoFicticio(tmpRoot / "android" / "system-images" / "android-34" /
+                         "google_apis" / "x86_64" / "source.properties");
     crearArchivoFicticio(tmpRoot / "android" / "avd" / "FunshiPhone_API34.ini");
     crearArchivoFicticio(tmpRoot / "kotlin" / "kotlinc" / "lib" / "kotlin-stdlib.jar");
 
@@ -163,12 +164,56 @@ void probarDeteccionEnCarpetaToolchainsSimulada() {
     fs::remove_all(tmpRoot, ec);
 }
 
+void probarVerificacionEspacioLibre() {
+    check(GestorToolchains::espacioRequeridoMB(IdToolchain::AndroidExport) >= 4000,
+          "AndroidExport requiere al menos 4 GB estimados");
+    check(GestorToolchains::espacioRequeridoMB(IdToolchain::AndroidEmulator) >= 5000,
+          "AndroidEmulator requiere al menos 5 GB estimados");
+    check(GestorToolchains::espacioRequeridoMB(IdToolchain::Scrcpy) > 0,
+          "Scrcpy tiene requisito minimo de espacio positivo");
+    check(GestorToolchains::espacioRequeridoMB(IdToolchain::EscritorioNativo) == 0,
+          "EscritorioNativo no requiere descarga en motor");
+    check(formatearTamanoMB(680) == "680 MB", "formatearTamanoMB formatea MB");
+    check(formatearTamanoMB(2048) == "2.0 GB", "formatearTamanoMB formatea GB");
+
+    const fs::path tmpRoot = fs::temp_directory_path() / "funshi_test_espacio_tc";
+    std::error_code ec;
+    fs::remove_all(tmpRoot, ec);
+    fs::create_directories(tmpRoot, ec);
+
+    // Subcarpeta aun inexistente debe resolver el ancestro existente.
+    const auto resOk = GestorToolchains::verificarEspacioEnRuta(
+        (tmpRoot / "sub" / "nueva").string(), 1);
+    check(resOk.verificado && resOk.suficiente && resOk.disponibleMB >= 1,
+          "verificarEspacioEnRuta aprueba requisito minimo de 1 MB");
+
+    // Requisito imposible (1000 TB) debe rechazar con mensaje claro.
+    constexpr std::uint64_t kMilTerabytesMB = 1000ULL * 1024ULL * 1024ULL;
+    const auto resInsuf = GestorToolchains::verificarEspacioEnRuta(
+        tmpRoot.string(), kMilTerabytesMB);
+    check(resInsuf.verificado && !resInsuf.suficiente &&
+              resInsuf.mensaje.find("Espacio insuficiente") != std::string::npos,
+          "verificarEspacioEnRuta rechaza cuando falta espacio libre");
+
+    // Carpeta vacia calcula espacio pendiente realista para AndroidEmulator.
+    GestorToolchains gestorVacio(tmpRoot.string());
+    const std::uint64_t reqEmuVacio =
+        gestorVacio.espacioRequeridoParaInstalacionMB(IdToolchain::AndroidEmulator, false);
+    check(reqEmuVacio >= 5500,
+          "AndroidEmulator en carpeta vacia exige al menos 5500 MB");
+    check(gestorVacio.espacioLibreMB() >= 1,
+          "espacioLibreMB reporta espacio disponible de la particion");
+
+    fs::remove_all(tmpRoot, ec);
+}
+
 }  // namespace
 
 int main() {
     probarClavesYUrls();
     probarParseoAdbDevices();
     probarDeteccionEnCarpetaToolchainsSimulada();
+    probarVerificacionEspacioLibre();
     if (fallos > 0) {
         std::cerr << fallos << " pruebas fallaron en toolchains-tests\n";
         return 1;
