@@ -214,7 +214,13 @@ void GameScene::setSimulacionPausada(bool pausada) noexcept {
 }
 
 void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPath) {
-    cargandoEscena_ = true;
+    struct GuardCargaEscena {
+        bool& bandera;
+        bool previo;
+        explicit GuardCargaEscena(bool& b) : bandera(b), previo(b) { bandera = true; }
+        ~GuardCargaEscena() { bandera = previo; }
+    };
+    const GuardCargaEscena guardCarga(cargandoEscena_);
     rutaEscenaTxt_ = pathTxt;
     directorioEscena_ = semiPath;
     if (!semiPath.empty()) {
@@ -248,6 +254,10 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
         // Las escenas viejas no guardan el objeto "Grilla": se crea sobre la
         // marcha si falta, conservando la visibilidad por defecto.
         asegurarGrilla();
+        // Sembrar la camara activa aqui (aun dentro de cargandoEscena_=true)
+        // para que el primer frame tras una recarga externa no dispare
+        // ObjectCreated y marque falsamente la escena como con cambios sin guardar.
+        getActiveCamera();
 
         // Manifiesto de assets (add-on de la serializacion binaria): si
         // existe, sus rutas tienen precedencia sobre las que dejo el .db.
@@ -297,7 +307,6 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
     if (editorController && editorController->getGestorComandos()) {
         ultimoTamUndo_ = editorController->getGestorComandos()->cantidadDeshacer();
     }
-    cargandoEscena_ = false;
 }
 
 void GameScene::recargarEscenaDesdeDisco() {
@@ -305,7 +314,13 @@ void GameScene::recargarEscenaDesdeDisco() {
     // Vaciar primero los objetos vivos para que los shared_ptr de mallas y
     // texturas queden con refcount=1 y clearUnused* recargue los archivos
     // actualizados en disco (.obj / .png).
-    cargandoEscena_ = true;
+    struct GuardRecarga {
+        bool& bandera;
+        bool previo;
+        explicit GuardRecarga(bool& b) : bandera(b), previo(b) { bandera = true; }
+        ~GuardRecarga() { bandera = previo; }
+    };
+    const GuardRecarga guardRecarga(cargandoEscena_);
     if (managerGUI) managerGUI->removeSettingsGUI();
     if (editorController) editorController->clearScene();
     if (assetManager) {
@@ -314,6 +329,11 @@ void GameScene::recargarEscenaDesdeDisco() {
     }
     if (textureManager) textureManager->clearUnusedTextures();
     loadScene(rutaEscenaTxt_, directorioEscena_);
+    if (vigilanteEscena_) {
+        vigilanteEscena_->fijarCambiosSinGuardar(false);
+        vigilanteEscena_->marcarSincronizadoConDisco();
+        recargaExternaPendiente_ = false;
+    }
     std::cout << "[escena] recargada automaticamente por cambios externos en disco\n";
     if (managerGUI && managerGUI->getStatusBarGUI()) {
         managerGUI->getStatusBarGUI()->mostrarMensaje("Escena recargada (cambios externos)");
