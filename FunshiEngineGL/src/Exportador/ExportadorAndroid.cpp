@@ -638,6 +638,7 @@ bool generarProyectoGradle(
             if (ec || rel.empty()) continue;
             const std::string relStr = rel.generic_string();
             if (relStr == "funshi_manifest.txt" ||
+                relStr == "funshi_build_id.txt" ||
                 relStr == ".funshi_manifest.txt" ||
                 relStr == ".funshi_version") {
                 continue;
@@ -648,9 +649,25 @@ bool generarProyectoGradle(
         // Sin punto inicial: AAPT2 de Android ignora dotfiles en assets/.
         std::ofstream manifiesto(assetsDataDir / "funshi_manifest.txt",
                                  std::ios::binary | std::ios::trunc);
+        std::uint64_t huella = 1469598103934665603ULL;
+        auto mezclar = [&huella](std::uint64_t v) {
+            huella ^= v;
+            huella *= 1099511628211ULL;
+        };
         for (const std::string& r : rutasAssets) {
             manifiesto << r << '\n';
+            for (unsigned char ch : r) mezclar(ch);
+            std::error_code ecStat;
+            const auto tam = fs::file_size(assetsDataDir / r, ecStat);
+            mezclar(ecStat ? 0ULL : static_cast<std::uint64_t>(tam));
+            const auto mtime = fs::last_write_time(assetsDataDir / r, ecStat);
+            mezclar(ecStat ? 0ULL
+                           : static_cast<std::uint64_t>(
+                                 mtime.time_since_epoch().count()));
         }
+        std::ofstream buildId(assetsDataDir / "funshi_build_id.txt",
+                              std::ios::binary | std::ios::trunc);
+        buildId << rutasAssets.size() << "_" << huella << '\n';
         log("Manifiesto de assets Android generado (" +
             std::to_string(rutasAssets.size()) + " archivos)");
     }

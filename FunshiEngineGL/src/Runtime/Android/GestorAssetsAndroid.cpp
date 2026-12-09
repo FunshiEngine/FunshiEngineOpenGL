@@ -105,12 +105,32 @@ bool sincronizarAssetsADisco(AAssetManager* manager,
     const fs::path marcador = destino / ".funshi_version";
     directorioDatosOut = destino.string();
 
+    // Combinar versionBuild con funshi_build_id.txt (generado en cada export)
+    // para garantizar re-sincronizacion aunque MainAndroid.cpp no se recompile.
+    std::string claveVersion = versionBuild;
+    if (AAsset* bid = AAssetManager_open(manager, "Data/funshi_build_id.txt",
+                                         AASSET_MODE_BUFFER)) {
+        const off_t tam = AAsset_getLength(bid);
+        if (tam > 0 && tam < 512) {
+            std::string s(static_cast<std::size_t>(tam), '\0');
+            const int leidos = AAsset_read(bid, s.data(), s.size());
+            if (leidos > 0) {
+                s.resize(static_cast<std::size_t>(leidos));
+                while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) {
+                    s.pop_back();
+                }
+                if (!s.empty()) claveVersion += "|" + s;
+            }
+        }
+        AAsset_close(bid);
+    }
+
     std::error_code ec;
     if (fs::exists(marcador, ec)) {
         std::ifstream f(marcador);
         std::string actual;
         std::getline(f, actual);
-        if (actual == versionBuild) return true;
+        if (actual == claveVersion) return true;
     }
 
     fs::create_directories(destino, ec);
@@ -120,7 +140,7 @@ bool sincronizarAssetsADisco(AAssetManager* manager,
                             "Assets sincronizados desde manifiesto (%d archivos)",
                             copiados);
     } else {
-        // Fallback para APKs antiguos sin .funshi_manifest.txt
+        // Fallback para APKs antiguos sin funshi_manifest.txt
         copiarDirectorioAsset(manager, "Data", destino);
         copiarDirectorioAsset(manager, "Data/scenes", destino / "scenes");
         copiarDirectorioAsset(manager, "Data/scenes/SceneDir", destino / "scenes" / "SceneDir");
@@ -135,7 +155,7 @@ bool sincronizarAssetsADisco(AAssetManager* manager,
     }
 
     std::ofstream f(marcador, std::ios::trunc);
-    f << versionBuild << '\n';
+    f << claveVersion << '\n';
     return true;
 }
 

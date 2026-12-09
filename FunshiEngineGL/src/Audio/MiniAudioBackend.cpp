@@ -95,22 +95,33 @@ bool MiniAudioBackend::iniciar() {
     cfg.periodSizeInMilliseconds = 10;
 
 #ifdef __ANDROID__
-    // En Android configuramos AAudio a 48 kHz (tasa nativa del FastMixer)
-    // y perfil de baja latencia sin forzar periodSizeInMilliseconds para que
-    // AAudio elija el burst nativo (~192-256 frames = ~5 ms).
+    // En Android configuramos AAudio a 48 kHz (tasa nativa del FastMixer),
+    // perfil de baja latencia y allowSetBufferCapacity=MA_TRUE para pedir
+    // bursts de 256 frames (~5.3 ms) en lugar del buffer por defecto (~255 ms).
     ma_device_config devCfg = ma_device_config_init(ma_device_type_playback);
     devCfg.playback.format = ma_format_f32;
     devCfg.playback.channels = 2;
     devCfg.sampleRate = 48000;
-    devCfg.performanceProfile = ma_performance_profile_low_latency;
+    devCfg.periodSizeInFrames = 256;
     devCfg.periods = 2;
+    devCfg.performanceProfile = ma_performance_profile_low_latency;
     devCfg.noPreSilencedOutputBuffer = MA_TRUE;
     devCfg.noClip = MA_TRUE;
     devCfg.aaudio.usage = ma_aaudio_usage_game;
     devCfg.aaudio.contentType = ma_aaudio_content_type_sonification;
+    devCfg.aaudio.allowSetBufferCapacity = MA_TRUE;
     devCfg.dataCallback = callbackAudioAndroid;
     devCfg.pUserData = &impl_->motor;
-    if (ma_device_init(nullptr, &devCfg, &impl_->dispositivo) == MA_SUCCESS) {
+    if (ma_device_init(nullptr, &devCfg, &impl_->dispositivo) != MA_SUCCESS) {
+        // Fallback seguro si el dispositivo no admite capacidad explicita.
+        devCfg.aaudio.allowSetBufferCapacity = MA_FALSE;
+        devCfg.periodSizeInFrames = 0;
+        if (ma_device_init(nullptr, &devCfg, &impl_->dispositivo) == MA_SUCCESS) {
+            impl_->dispositivoPropio = true;
+            cfg.pDevice = &impl_->dispositivo;
+            cfg.noAutoStart = MA_TRUE;
+        }
+    } else {
         impl_->dispositivoPropio = true;
         cfg.pDevice = &impl_->dispositivo;
         cfg.noAutoStart = MA_TRUE;
