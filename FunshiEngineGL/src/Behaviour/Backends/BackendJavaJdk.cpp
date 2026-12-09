@@ -234,7 +234,11 @@ bool arrancarJvm(const std::string& classesDir, std::string& error) {
     opciones[0].optionString = const_cast<char*>(classpath.c_str());
 
     JavaVMInitArgs args;
+#ifdef JNI_VERSION_1_8
     args.version = JNI_VERSION_1_8;
+#else
+    args.version = JNI_VERSION_1_6;
+#endif
     args.nOptions = 1;
     args.options = opciones;
     args.ignoreUnrecognized = JNI_TRUE;

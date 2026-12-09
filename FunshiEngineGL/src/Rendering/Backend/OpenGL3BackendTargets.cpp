@@ -99,7 +99,12 @@ void OpenGL3Backend::bindRenderTarget(Handle target) {
     // En contextos legacy el buffer destino del FBO puede quedar en GL_BACK y
     // entonces todos los draws se descartan (textura negra). Se fuerza el
     // attachment de color del FBO para que el render llegue a la textura.
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+    const GLenum drawBufs[1] = {GL_COLOR_ATTACHMENT0};
+    glDrawBuffers(1, drawBufs);
+#else
     glDrawBuffer(GL_COLOR_ATTACHMENT0);
+#endif
     glReadBuffer(GL_COLOR_ATTACHMENT0);
 }
 
@@ -148,8 +153,10 @@ Handle OpenGL3Backend::createDepthTarget(int size) {
     // comparacion da "iluminado" y la sombra no se repite en el borde.
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+#if !defined(FUNSHI_GLES3) && !defined(__ANDROID__)
     const float borde[4] = {1.f, 1.f, 1.f, 1.f};
     glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borde);
+#endif
     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, size, size, 0,
                  GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
     glBindTexture(GL_TEXTURE_2D, 0);
@@ -159,7 +166,12 @@ Handle OpenGL3Backend::createDepthTarget(int size) {
                             depthTex, 0);
     // El mapa de sombras no tiene color: sin esto, algunos drivers escriben en
     // el attachment 0 y el resultado es indefinido.
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+    const GLenum noneBuf[1] = {GL_NONE};
+    glDrawBuffers(1, noneBuf);
+#else
     glDrawBuffer(GL_NONE);
+#endif
     glReadBuffer(GL_NONE);
 
     const GLenum estado = pfnCheckFramebufferStatus(GL_FRAMEBUFFER);
@@ -210,7 +222,12 @@ Handle OpenGL3Backend::createDepthTargetCubo(int size) {
     // demas caras se attachan por cara en bindDepthTargetCuboFace.
     pfnFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
                             GL_TEXTURE_CUBE_MAP_POSITIVE_X, cuboTex, 0);
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+    const GLenum noneBuf[1] = {GL_NONE};
+    glDrawBuffers(1, noneBuf);
+#else
     glDrawBuffer(GL_NONE);
+#endif
     glReadBuffer(GL_NONE);
 
     const GLenum estado = pfnCheckFramebufferStatus(GL_FRAMEBUFFER);

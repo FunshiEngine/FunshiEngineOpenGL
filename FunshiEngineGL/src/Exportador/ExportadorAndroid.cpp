@@ -515,9 +515,23 @@ bool generarProyectoGradle(
            << ")\n"
            << "target_link_libraries(funshi_game PRIVATE\n"
            << "    funshi_engine\n"
-           << "    game-activity::game-activity\n"
+           << "    game-activity::game-activity_static\n"
            << "    ${FUNSHI_ANDROID_LIBS}\n"
-           << ")\n";
+           << ")\n"
+           << "target_link_options(funshi_game PRIVATE\n"
+           << "    -u Java_com_google_androidgamesdk_GameActivity_initializeNativeCode\n"
+           << ")\n\n"
+           << "# Compilar scripts C++ del proyecto como bibliotecas .so cargables via dlopen\n"
+           << "file(GLOB FUNSHI_PROYECTO_SCRIPTS_CPP \"${CMAKE_CURRENT_SOURCE_DIR}/scripts/*.cpp\")\n"
+           << "foreach(SCRIPT_SRC ${FUNSHI_PROYECTO_SCRIPTS_CPP})\n"
+           << "    get_filename_component(SCRIPT_STEM \"${SCRIPT_SRC}\" NAME_WE)\n"
+           << "    add_library(funshi_script_${SCRIPT_STEM} SHARED \"${SCRIPT_SRC}\")\n"
+           << "    target_include_directories(funshi_script_${SCRIPT_STEM} PRIVATE \""
+           << engineNorm << "/src\")\n"
+           << "    target_compile_definitions(funshi_script_${SCRIPT_STEM} PRIVATE\n"
+           << "        FUNSHI_NOMBRE_CLASE=${SCRIPT_STEM}\n"
+           << "    )\n"
+           << "endforeach()\n";
         escribirArchivo(cppDir / "CMakeLists.txt", cm.str());
     }
 

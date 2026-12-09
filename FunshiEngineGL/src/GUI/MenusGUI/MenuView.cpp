@@ -137,6 +137,8 @@ void MenuView::renderizarPrincipal() {
     cursorFila(3);
     if (ImGui::Button(etiqueta(model, Texto::Salir).c_str(),
                       ImVec2(Ui::px(kBotonAncho), Ui::px(kBotonAlto)))) {
+#if !defined(__ANDROID__)
         glfwSetWindowShouldClose(window, GLFW_TRUE);
+#endif
     }
 }

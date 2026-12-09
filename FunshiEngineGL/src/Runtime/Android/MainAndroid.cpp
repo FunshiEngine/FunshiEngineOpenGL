@@ -23,12 +23,15 @@
 #include <GLES3/gl3.h>
 #include <android/log.h>
 #include <game-activity/native_app_glue/android_native_app_glue.h>
+#include <imgui.h>
+#include <imgui_impl_opengl3.h>
 #include <jni.h>
 
 #include <chrono>
 #include <memory>
 #include <string>
 
+#include "../../Rendering/Backend/IRenderBackend.h"
 #include "../NucleoRuntimeJuego.h"
 #include "GestorAssetsAndroid.h"
 #if defined(FUNSHI_JAVA)
@@ -37,6 +40,9 @@
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "FunshiEngine", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "FunshiEngine", __VA_ARGS__)
+#ifndef FUNSHI_VERSION_STR
+#define FUNSHI_VERSION_STR "0.5.6"
+#endif
 
 namespace {
 
@@ -47,6 +53,7 @@ struct EstadoAndroid {
     int ancho = 0;
     int alto = 0;
     bool activo = false;
+    bool imguiActivo = false;
     NucleoRuntimeJuego nucleo;
     std::string directorioDatos;
 };
@@ -81,7 +88,29 @@ bool iniciarEgl(EstadoAndroid& st, ANativeWindow* ventana) {
     return true;
 }
 
+void iniciarImGuiAndroid(EstadoAndroid& st) {
+    if (st.imguiActivo) return;
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.LogFilename = nullptr;
+    io.DisplaySize = ImVec2(static_cast<float>(st.ancho),
+                            static_cast<float>(st.alto));
+    ImGui::StyleColorsDark();
+    ImGui_ImplOpenGL3_Init("#version 300 es");
+    st.imguiActivo = true;
+}
+
+void apagarImGuiAndroid(EstadoAndroid& st) {
+    if (!st.imguiActivo) return;
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui::DestroyContext();
+    st.imguiActivo = false;
+}
+
 void apagarEgl(EstadoAndroid& st) {
+    apagarImGuiAndroid(st);
     if (st.display != EGL_NO_DISPLAY) {
         eglMakeCurrent(st.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         if (st.context != EGL_NO_CONTEXT) eglDestroyContext(st.display, st.context);
@@ -100,8 +129,13 @@ void manejarComando(android_app* app, int32_t cmd) {
         case APP_CMD_INIT_WINDOW:
             if (app->window) {
                 if (iniciarEgl(*st, app->window)) {
+                    Rendering::Backend::activeBackend().init();
+                    iniciarImGuiAndroid(*st);
                     st->nucleo.iniciar(st->directorioDatos);
                     st->activo = true;
+                    LOGI("FunshiEngine Android iniciado (%dx%d)", st->ancho, st->alto);
+                } else {
+                    LOGE("No se pudo inicializar EGL OpenGL ES 3.0");
                 }
             }
             break;
@@ -123,6 +157,7 @@ void manejarComando(android_app* app, int32_t cmd) {
 void procesarEntradaTactil(android_app* app, EstadoAndroid& st) {
     android_input_buffer* ib = android_app_swap_input_buffers(app);
     if (!ib) return;
+    ImGuiIO* io = st.imguiActivo ? &ImGui::GetIO() : nullptr;
     for (uint64_t i = 0; i < ib->motionEventsCount; ++i) {
         const GameActivityMotionEvent& ev = ib->motionEvents[i];
         const int action = ev.action & AMOTION_EVENT_ACTION_MASK;
@@ -136,9 +171,18 @@ void procesarEntradaTactil(android_app* app, EstadoAndroid& st) {
 
         for (uint32_t p = 0; p < ev.pointerCount; ++p) {
             const auto& ptr = ev.pointers[p];
-            st.nucleo.inyectarToque(ptr.id, tipo,
-                                    GameActivityPointerAxes_getX(&ptr),
-                                    GameActivityPointerAxes_getY(&ptr));
+            const float x = GameActivityPointerAxes_getX(&ptr);
+            const float y = GameActivityPointerAxes_getY(&ptr);
+            st.nucleo.inyectarToque(ptr.id, tipo, x, y);
+            if (io && p == 0) {
+                io->AddMousePosEvent(x, y);
+                if (tipo == NucleoRuntimeJuego::AccionToque::Presionar) {
+                    io->AddMouseButtonEvent(0, true);
+                } else if (tipo == NucleoRuntimeJuego::AccionToque::Soltar ||
+                           tipo == NucleoRuntimeJuego::AccionToque::Cancelar) {
+                    io->AddMouseButtonEvent(0, false);
+                }
+            }
         }
     }
     android_app_clear_motion_events(ib);
@@ -184,7 +228,21 @@ extern "C" void android_main(android_app* app) {
         ultimo = ahora;
 
         if (st.activo && st.display != EGL_NO_DISPLAY && st.surface != EGL_NO_SURFACE) {
+            eglQuerySurface(st.display, st.surface, EGL_WIDTH, &st.ancho);
+            eglQuerySurface(st.display, st.surface, EGL_HEIGHT, &st.alto);
+            if (st.imguiActivo && st.ancho > 0 && st.alto > 0) {
+                ImGuiIO& io = ImGui::GetIO();
+                io.DisplaySize = ImVec2(static_cast<float>(st.ancho),
+                                        static_cast<float>(st.alto));
+                io.DeltaTime = (dt > 0.0001f) ? dt : (1.0f / 60.0f);
+                ImGui_ImplOpenGL3_NewFrame();
+                ImGui::NewFrame();
+            }
             st.nucleo.pasoFrame(dt, st.ancho, st.alto);
+            if (st.imguiActivo) {
+                ImGui::Render();
+                ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+            }
             eglSwapBuffers(st.display, st.surface);
         }
     }

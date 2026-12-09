@@ -32,6 +32,7 @@ void GameScene::gameScene() {
     GameObject* camaraOjo = getViewportCameraObject();
     if (!camara) return;
 
+    if (!ImGui::GetCurrentContext()) return;
     ImGuiIO& io = ImGui::GetIO();
     const int fbW = static_cast<int>(io.DisplaySize.x);
     const int fbH = static_cast<int>(io.DisplaySize.y);

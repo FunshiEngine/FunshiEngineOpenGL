@@ -189,7 +189,7 @@ void MenuView::renderizarSeccionCrearProyecto() {
     ImGui::Spacing();
     // Advertencia de que el tipo de proyecto no se puede revertir: se muestra
     // debajo de las opciones, como pide el diseno.
-    ImGui::TextWrapped(model->traducir(Texto::AvisoNoRevertir));
+    ImGui::TextWrapped("%s", model->traducir(Texto::AvisoNoRevertir));
 
     if (clic2D || clic3D) {
         model->setDimensionProyecto(clic2D ? DimensionProyecto::DosD

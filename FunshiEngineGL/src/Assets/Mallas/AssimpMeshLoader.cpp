@@ -18,16 +18,30 @@
 */
 #include "AssimpMeshLoader.h"
 
+#ifdef FUNSHI_USE_ASSIMP
 #include <assimp/Importer.hpp>
 #include <assimp/cimport.h>
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
+#endif
 
 #include <cmath>
 
 #include "../../Animacion/Esqueleto.h"
 #include "../AssetException.h"
 #include "../AssetPath.h"
+
+#ifndef FUNSHI_USE_ASSIMP
+
+bool AssimpMeshLoader::puedeLeerFormato(const std::string& /*path*/) {
+    return false;
+}
+
+std::shared_ptr<Mesh> AssimpMeshLoader::load(const std::string& path) {
+    throw AssetLoadException(path, "Assimp no esta habilitado en esta plataforma");
+}
+
+#else
 
 bool AssimpMeshLoader::puedeLeerFormato(const std::string& path) {
     const std::string ext = AssetPath::extension(path);
@@ -341,3 +355,4 @@ std::shared_ptr<Mesh> AssimpMeshLoader::load(const std::string& path) {
 
     return mesh;
 }
+#endif  // FUNSHI_USE_ASSIMP
