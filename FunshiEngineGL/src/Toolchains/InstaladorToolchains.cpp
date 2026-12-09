@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -94,18 +95,19 @@ std::string GestorToolchains::urlScrcpyPortable() {
 #endif
 }
 
-bool GestorToolchains::descargarArchivo(const std::string& url,
+bool GestorToolchains::descargarArchivo(IdToolchain id,
+                                        const std::string& url,
                                         const std::string& destino,
                                         const std::string& logPath,
                                         std::string& errorOut) {
-    if (cancelarSolicitado_.load(std::memory_order_acquire)) {
+    if (cancelado(id)) {
         errorOut = "Operacion cancelada por el usuario.";
         return false;
     }
     std::error_code ec;
     fs::create_directories(fs::path(destino).parent_path(), ec);
-    registrarLogArchivo(logPath, "[DESCARGA] URL: " + url);
-    registrarLogArchivo(logPath, "[DESCARGA] Destino: " + destino);
+    registrarLogArchivo(id, logPath, "[DESCARGA] URL: " + url);
+    registrarLogArchivo(id, logPath, "[DESCARGA] Destino: " + destino);
 #if defined(_WIN32)
     const std::string curlExe = "curl.exe";
 #else
@@ -116,26 +118,30 @@ bool GestorToolchains::descargarArchivo(const std::string& url,
         logPath, {}, {}, false);
     if (rc != 0 || !fs::is_regular_file(destino, ec)) {
         fs::remove(destino, ec);
-        registrarLogArchivo(logPath, "[DESCARGA] Fallo con exit code " + std::to_string(rc));
+        registrarLogArchivo(id, logPath,
+                            "[DESCARGA] Fallo con exit code " + std::to_string(rc));
         errorOut = "Fallo la descarga desde " + url + " (exit " + std::to_string(rc) +
                    "). Revisa el log: " + logPath + "\n" + leerLogFinal(logPath);
         return false;
     }
-    registrarLogArchivo(logPath, "[DESCARGA] OK (" + std::to_string(fs::file_size(destino, ec)) + " bytes)");
+    registrarLogArchivo(
+        id, logPath,
+        "[DESCARGA] OK (" + std::to_string(fs::file_size(destino, ec)) + " bytes)");
     return true;
 }
 
-bool GestorToolchains::extraerArchivo(const std::string& archivo,
+bool GestorToolchains::extraerArchivo(IdToolchain id,
+                                      const std::string& archivo,
                                       const std::string& dirDestino,
                                       const std::string& logPath,
                                       std::string& errorOut) {
-    if (cancelarSolicitado_.load(std::memory_order_acquire)) {
+    if (cancelado(id)) {
         errorOut = "Operacion cancelada por el usuario.";
         return false;
     }
     std::error_code ec;
     fs::create_directories(dirDestino, ec);
-    registrarLog("Extrayendo en: " + dirDestino);
+    registrarLog(id, "Extrayendo en: " + dirDestino);
     const std::string ext = fs::path(archivo).extension().string();
 #if defined(_WIN32)
     const int rc = Proceso::ejecutar(
@@ -161,9 +167,14 @@ bool GestorToolchains::extraerArchivo(const std::string& archivo,
     return true;
 }
 
-bool GestorToolchains::ejecutarSdkManager(const std::vector<std::string>& paquetes,
+bool GestorToolchains::ejecutarSdkManager(IdToolchain id,
+                                          const std::vector<std::string>& paquetes,
                                           const std::string& logPath,
                                           std::string& errorOut) {
+    if (cancelado(id)) {
+        errorOut = "Operacion cancelada por el usuario.";
+        return false;
+    }
     const std::string sdkMgr = rutaSdkManager();
     if (sdkMgr.empty()) {
         errorOut = "sdkmanager no encontrado en Toolchains/android.";
@@ -178,9 +189,10 @@ bool GestorToolchains::ejecutarSdkManager(const std::vector<std::string>& paquet
     if (!jdk.empty()) env.push_back({"JAVA_HOME", jdk});
 
     // Aceptar licencias automaticamente de forma no interactiva antes de instalar.
-    registrarLog("Aceptando licencias oficiales de Android SDK...");
+    registrarLog(id, "Aceptando licencias oficiales de Android SDK...");
+    const fs::path resp =
+        fs::path(raizToolchains_) / ".tmp" / claveDeToolchain(id) / "yes_licenses.txt";
     {
-        const fs::path resp = fs::path(raizToolchains_) / ".tmp" / "yes_licenses.txt";
         std::error_code ec;
         fs::create_directories(resp.parent_path(), ec);
         std::ofstream f(resp);
@@ -188,8 +200,8 @@ bool GestorToolchains::ejecutarSdkManager(const std::vector<std::string>& paquet
     }
 #if defined(_WIN32)
     Proceso::ejecutar({"cmd.exe", "/c",
-                       "type \"" + (fs::path(raizToolchains_) / ".tmp" / "yes_licenses.txt").string() +
-                           "\" | \"" + sdkMgr + "\" --sdk_root=\"" + sdkRoot + "\" --licenses"},
+                       "type \"" + resp.string() + "\" | \"" + sdkMgr +
+                           "\" --sdk_root=\"" + sdkRoot + "\" --licenses"},
                       logPath, {}, env, false);
 #else
     Proceso::ejecutar({"/bin/sh", "-c",
@@ -199,7 +211,7 @@ bool GestorToolchains::ejecutarSdkManager(const std::vector<std::string>& paquet
 
     std::vector<std::string> argv = {sdkMgr, "--sdk_root=" + sdkRoot};
     for (const auto& p : paquetes) argv.push_back(p);
-    registrarLog("Ejecutando sdkmanager...");
+    registrarLog(id, "Ejecutando sdkmanager...");
     const int rc = Proceso::ejecutar(argv, logPath, {}, env, false);
     if (rc != 0) {
         errorOut = "sdkmanager fallo:\n" + leerLogFinal(logPath);
@@ -208,172 +220,220 @@ bool GestorToolchains::ejecutarSdkManager(const std::vector<std::string>& paquet
     return true;
 }
 
-bool GestorToolchains::instalarJdk17(std::string& errorOut) {
+bool GestorToolchains::instalarJdk17(IdToolchain origen, std::string& errorOut) {
+    std::unique_lock<std::mutex> lockJdk(mutexJdk_, std::try_to_lock);
+    if (!lockJdk.owns_lock()) {
+        actualizarProgreso(origen, 0.08f, "Esperando a otra instalacion de JDK 17...");
+        lockJdk.lock();
+    }
+    if (cancelado(origen)) {
+        errorOut = "Operacion cancelada por el usuario.";
+        return false;
+    }
+    // Si se llamo como prerequisito de Android y otro hilo ya instalo JDK, reusarlo.
+    if (origen != IdToolchain::ScriptingJava &&
+        escanear(IdToolchain::ScriptingJava).estado == EstadoToolchain::Listo) {
+        registrarLog(origen, "JDK 17 ya disponible.");
+        return true;
+    }
+
     std::error_code ec;
-    const fs::path tmpDir = fs::path(raizToolchains_) / ".tmp";
+    const fs::path tmpDir = fs::path(raizToolchains_) / ".tmp" / claveDeToolchain(origen);
     const fs::path dest = fs::path(raizToolchains_) / "jdk";
-    const fs::path logPath = fs::path(rutaLogDe(IdToolchain::ScriptingJava));
+    const fs::path logPath = fs::path(rutaLogDe(origen));
     fs::create_directories(tmpDir, ec);
     fs::create_directories(logPath.parent_path(), ec);
 
-    actualizarProgreso(0.15f, "Descargando JDK 17 portable (Temurin)...");
+    actualizarProgreso(origen, 0.15f, "Descargando JDK 17 portable (Temurin)...");
 #if defined(_WIN32)
     const fs::path archivo = tmpDir / "jdk17.zip";
 #else
     const fs::path archivo = tmpDir / "jdk17.tar.gz";
 #endif
-    if (!descargarArchivo(urlJdk17Portable(), archivo.string(), logPath.string(), errorOut)) {
+    if (!descargarArchivo(origen, urlJdk17Portable(), archivo.string(),
+                          logPath.string(), errorOut)) {
         return false;
     }
-    actualizarProgreso(0.65f, "Extrayendo JDK 17...");
+    actualizarProgreso(origen, 0.65f, "Extrayendo JDK 17...");
     fs::remove_all(dest, ec);
-    if (!extraerArchivo(archivo.string(), dest.string(), logPath.string(), errorOut)) {
+    if (!extraerArchivo(origen, archivo.string(), dest.string(),
+                        logPath.string(), errorOut)) {
         return false;
     }
     fs::remove(archivo, ec);
-    actualizarProgreso(1.0f, "JDK 17 instalado.");
-    registrarLog("JDK 17 listo en: " + dest.string());
+    if (origen == IdToolchain::ScriptingJava) {
+        actualizarProgreso(origen, 1.0f, "JDK 17 instalado.");
+    }
+    registrarLog(origen, "JDK 17 listo en: " + dest.string());
     return true;
 }
 
-bool GestorToolchains::instalarAndroidExport(bool actualizar, std::string& errorOut) {
+bool GestorToolchains::instalarAndroidExport(IdToolchain origen, bool actualizar,
+                                             std::string& errorOut) {
     std::error_code ec;
     const fs::path tcRoot(raizToolchains_);
-    const fs::path tmpDir = tcRoot / ".tmp";
+    const fs::path tmpDir = tcRoot / ".tmp" / claveDeToolchain(origen);
     const fs::path androidRoot = tcRoot / "android";
-    const fs::path logPath = fs::path(rutaLogDe(IdToolchain::AndroidExport));
+    const fs::path logPath = fs::path(rutaLogDe(origen));
     fs::create_directories(tmpDir, ec);
     fs::create_directories(androidRoot, ec);
     fs::create_directories(logPath.parent_path(), ec);
 
-    // 1) Asegurar JDK 17
+    // 1) Asegurar JDK 17 (usa mutexJdk_ antes de tomar mutexAndroidSdk_)
     if (escanear(IdToolchain::ScriptingJava).estado != EstadoToolchain::Listo) {
-        actualizarProgreso(0.08f, "Instalando JDK 17 requerido por Android SDK...");
-        if (!instalarJdk17(errorOut)) return false;
+        actualizarProgreso(origen, 0.08f, "Instalando JDK 17 requerido por Android SDK...");
+        if (!instalarJdk17(origen, errorOut)) return false;
     }
 
-    // 2) Android Command-Line Tools
-    if (rutaSdkManager().empty() || actualizar) {
-        actualizarProgreso(0.22f, "Descargando Android Command-Line Tools...");
-        const fs::path zip = tmpDir / "cmdline-tools.zip";
-        if (!descargarArchivo(urlAndroidCmdlineTools(), zip.string(), logPath.string(), errorOut)) {
+    // 2) y 3) Operaciones sobre Toolchains/android serializadas con mutexAndroidSdk_
+    {
+        std::unique_lock<std::mutex> lockSdk(mutexAndroidSdk_, std::try_to_lock);
+        if (!lockSdk.owns_lock()) {
+            actualizarProgreso(origen, 0.18f,
+                               "Esperando a que finalice otra operacion en Android SDK...");
+            lockSdk.lock();
+        }
+        if (cancelado(origen)) {
+            errorOut = "Operacion cancelada por el usuario.";
             return false;
         }
-        const fs::path extractDir = tmpDir / "cmdline_extract";
-        fs::remove_all(extractDir, ec);
-        if (!extraerArchivo(zip.string(), extractDir.string(), logPath.string(), errorOut)) {
+
+        // 2) Android Command-Line Tools
+        if (rutaSdkManager().empty() || actualizar) {
+            actualizarProgreso(origen, 0.22f, "Descargando Android Command-Line Tools...");
+            const fs::path zip = tmpDir / "cmdline-tools.zip";
+            if (!descargarArchivo(origen, urlAndroidCmdlineTools(), zip.string(),
+                                  logPath.string(), errorOut)) {
+                return false;
+            }
+            const fs::path extractDir = tmpDir / "cmdline_extract";
+            fs::remove_all(extractDir, ec);
+            if (!extraerArchivo(origen, zip.string(), extractDir.string(),
+                                logPath.string(), errorOut)) {
+                return false;
+            }
+            const fs::path latestDir = androidRoot / "cmdline-tools" / "latest";
+            fs::remove_all(latestDir, ec);
+            fs::create_directories(latestDir.parent_path(), ec);
+            if (fs::is_directory(extractDir / "cmdline-tools", ec)) {
+                fs::rename(extractDir / "cmdline-tools", latestDir, ec);
+            } else {
+                fs::rename(extractDir, latestDir, ec);
+            }
+            fs::remove(zip, ec);
+            fs::remove_all(extractDir, ec);
+        }
+
+        // 3) Paquetes SDK + NDK + CMake + platform-tools
+        actualizarProgreso(origen, 0.45f,
+                           actualizar ? "Actualizando Android SDK/NDK..."
+                                      : "Instalando Android SDK 34, NDK 26 y CMake...");
+        const std::vector<std::string> paquetes =
+            actualizar
+                ? std::vector<std::string>{"--update"}
+                : std::vector<std::string>{
+                      "platform-tools",
+                      "platforms;android-34",
+                      "build-tools;34.0.0",
+                      "ndk;26.3.11579264",
+                      "cmake;3.22.1",
+                  };
+        if (!ejecutarSdkManager(origen, paquetes, logPath.string(), errorOut)) {
             return false;
         }
-        const fs::path latestDir = androidRoot / "cmdline-tools" / "latest";
-        fs::remove_all(latestDir, ec);
-        fs::create_directories(latestDir.parent_path(), ec);
-        if (fs::is_directory(extractDir / "cmdline-tools", ec)) {
-            fs::rename(extractDir / "cmdline-tools", latestDir, ec);
-        } else {
-            fs::rename(extractDir, latestDir, ec);
-        }
-        fs::remove(zip, ec);
-        fs::remove_all(extractDir, ec);
     }
 
-    // 3) Paquetes SDK + NDK + CMake + platform-tools
-    actualizarProgreso(0.45f, actualizar ? "Actualizando Android SDK/NDK..."
-                                         : "Instalando Android SDK 34, NDK 26 y CMake...");
-    const std::vector<std::string> paquetes =
-        actualizar
-            ? std::vector<std::string>{"--update"}
-            : std::vector<std::string>{
-                  "platform-tools",
-                  "platforms;android-34",
-                  "build-tools;34.0.0",
-                  "ndk;26.3.11579264",
-                  "cmake;3.22.1",
-              };
-    if (!ejecutarSdkManager(paquetes, logPath.string(), errorOut)) {
-        return false;
-    }
-
-    // 4) Gradle 8.7 portable
+    // 4) Gradle 8.7 portable (carpeta independiente Toolchains/gradle)
     const fs::path gradleDir = tcRoot / "gradle";
     if (!fs::is_directory(gradleDir, ec) || actualizar) {
-        actualizarProgreso(0.82f, "Descargando Gradle 8.7 portable...");
+        actualizarProgreso(origen, 0.82f, "Descargando Gradle 8.7 portable...");
         const fs::path zip = tmpDir / "gradle-8.7.zip";
-        if (!descargarArchivo(urlGradlePortable(), zip.string(), logPath.string(), errorOut)) {
+        if (!descargarArchivo(origen, urlGradlePortable(), zip.string(),
+                              logPath.string(), errorOut)) {
             return false;
         }
         fs::remove_all(gradleDir, ec);
-        if (!extraerArchivo(zip.string(), gradleDir.string(), logPath.string(), errorOut)) {
+        if (!extraerArchivo(origen, zip.string(), gradleDir.string(),
+                            logPath.string(), errorOut)) {
             return false;
         }
         fs::remove(zip, ec);
     }
 
-    actualizarProgreso(1.0f, "Toolchain Android listo.");
-    registrarLog("Android SDK/NDK/Gradle listos en: " + androidRoot.string());
+    if (origen == IdToolchain::AndroidExport) {
+        actualizarProgreso(origen, 1.0f, "Toolchain Android listo.");
+    }
+    registrarLog(origen, "Android SDK/NDK/Gradle listos en: " + androidRoot.string());
     return true;
 }
 
 bool GestorToolchains::instalarKotlin(std::string& errorOut) {
+    const IdToolchain id = IdToolchain::ScriptingKotlin;
     std::error_code ec;
     const fs::path tcRoot(raizToolchains_);
-    const fs::path tmpDir = tcRoot / ".tmp";
+    const fs::path tmpDir = tcRoot / ".tmp" / claveDeToolchain(id);
     const fs::path dest = tcRoot / "kotlin";
-    const fs::path logPath = fs::path(rutaLogDe(IdToolchain::ScriptingKotlin));
+    const fs::path logPath = fs::path(rutaLogDe(id));
     fs::create_directories(tmpDir, ec);
     fs::create_directories(logPath.parent_path(), ec);
 
-    actualizarProgreso(0.20f, "Descargando Kotlin Compiler portable...");
+    actualizarProgreso(id, 0.20f, "Descargando Kotlin Compiler portable...");
     const fs::path zip = tmpDir / "kotlin-compiler.zip";
-    if (!descargarArchivo(urlKotlinPortable(), zip.string(), logPath.string(), errorOut)) {
+    if (!descargarArchivo(id, urlKotlinPortable(), zip.string(),
+                          logPath.string(), errorOut)) {
         return false;
     }
-    actualizarProgreso(0.70f, "Extrayendo Kotlin Compiler...");
+    actualizarProgreso(id, 0.70f, "Extrayendo Kotlin Compiler...");
     fs::remove_all(dest, ec);
-    if (!extraerArchivo(zip.string(), dest.string(), logPath.string(), errorOut)) {
+    if (!extraerArchivo(id, zip.string(), dest.string(),
+                        logPath.string(), errorOut)) {
         return false;
     }
     fs::remove(zip, ec);
-    actualizarProgreso(1.0f, "Kotlin instalado.");
-    registrarLog("Kotlin listo en: " + dest.string());
+    actualizarProgreso(id, 1.0f, "Kotlin instalado.");
+    registrarLog(id, "Kotlin listo en: " + dest.string());
     return true;
 }
 
 bool GestorToolchains::instalarRust(bool actualizar, std::string& errorOut) {
+    const IdToolchain id = IdToolchain::ScriptingRust;
     std::error_code ec;
     const fs::path tcRoot(raizToolchains_);
-    const fs::path tmpDir = tcRoot / ".tmp";
-    const fs::path logPath = fs::path(rutaLogDe(IdToolchain::ScriptingRust));
+    const fs::path tmpDir = tcRoot / ".tmp" / claveDeToolchain(id);
+    const fs::path logPath = fs::path(rutaLogDe(id));
     fs::create_directories(tmpDir, ec);
     fs::create_directories(logPath.parent_path(), ec);
 
     if (actualizar) {
-        actualizarProgreso(0.40f, "Actualizando Rust con rustup...");
+        actualizarProgreso(id, 0.40f, "Actualizando Rust con rustup...");
 #if defined(_WIN32)
         const int rc = Proceso::ejecutar({"rustup.exe", "update"}, logPath.string(), {}, {}, true);
 #else
         const int rc = Proceso::ejecutar({"rustup", "update"}, logPath.string(), {}, {}, true);
 #endif
         if (rc == 0) {
-            actualizarProgreso(1.0f, "Rust actualizado.");
+            actualizarProgreso(id, 1.0f, "Rust actualizado.");
             return true;
         }
     }
 
-    actualizarProgreso(0.25f, "Descargando instalador oficial rustup...");
+    actualizarProgreso(id, 0.25f, "Descargando instalador oficial rustup...");
 #if defined(_WIN32)
     const fs::path inst = tmpDir / "rustup-init.exe";
-    if (!descargarArchivo("https://win.rustup.rs/x86_64", inst.string(), logPath.string(), errorOut)) {
+    if (!descargarArchivo(id, "https://win.rustup.rs/x86_64", inst.string(),
+                          logPath.string(), errorOut)) {
         return false;
     }
-    actualizarProgreso(0.60f, "Instalando toolchain Rust estable...");
+    actualizarProgreso(id, 0.60f, "Instalando toolchain Rust estable...");
     const int rc = Proceso::ejecutar({inst.string(), "-y", "--default-toolchain", "stable"},
                                      logPath.string(), {}, {}, false);
 #else
     const fs::path inst = tmpDir / "rustup-init.sh";
-    if (!descargarArchivo("https://sh.rustup.rs", inst.string(), logPath.string(), errorOut)) {
+    if (!descargarArchivo(id, "https://sh.rustup.rs", inst.string(),
+                          logPath.string(), errorOut)) {
         return false;
     }
-    actualizarProgreso(0.60f, "Instalando toolchain Rust estable...");
+    actualizarProgreso(id, 0.60f, "Instalando toolchain Rust estable...");
     const int rc = Proceso::ejecutar({"/bin/sh", inst.string(), "-y", "--default-toolchain", "stable"},
                                      logPath.string(), {}, {}, false);
 #endif
@@ -381,24 +441,38 @@ bool GestorToolchains::instalarRust(bool actualizar, std::string& errorOut) {
         errorOut = "Fallo la instalacion de Rust:\n" + leerLogFinal(logPath);
         return false;
     }
-    actualizarProgreso(1.0f, "Rust instalado.");
+    actualizarProgreso(id, 1.0f, "Rust instalado.");
     return true;
 }
 
 bool GestorToolchains::instalarAndroidEmulator(bool actualizar, std::string& errorOut) {
+    const IdToolchain id = IdToolchain::AndroidEmulator;
     std::error_code ec;
     const fs::path tcRoot(raizToolchains_);
-    const fs::path logPath = fs::path(rutaLogDe(IdToolchain::AndroidEmulator));
+    const fs::path logPath = fs::path(rutaLogDe(id));
     fs::create_directories(logPath.parent_path(), ec);
 
     if (rutaSdkManager().empty()) {
-        actualizarProgreso(0.10f, "Instalando base de Android SDK requerida...");
-        if (!instalarAndroidExport(false, errorOut)) return false;
+        actualizarProgreso(id, 0.10f, "Instalando base de Android SDK requerida...");
+        if (!instalarAndroidExport(id, false, errorOut)) return false;
     }
 
-    actualizarProgreso(0.35f, actualizar ? "Actualizando Android Emulator e imagen API 34..."
-                                         : "Descargando Android Emulator e imagen API 34 (x86_64)...");
-    if (!ejecutarSdkManager({"platform-tools", "emulator",
+    std::unique_lock<std::mutex> lockSdk(mutexAndroidSdk_, std::try_to_lock);
+    if (!lockSdk.owns_lock()) {
+        actualizarProgreso(id, 0.25f,
+                           "Esperando a que finalice otra operacion en Android SDK...");
+        lockSdk.lock();
+    }
+    if (cancelado(id)) {
+        errorOut = "Operacion cancelada por el usuario.";
+        return false;
+    }
+
+    actualizarProgreso(id, 0.35f,
+                       actualizar ? "Actualizando Android Emulator e imagen API 34..."
+                                  : "Descargando Android Emulator e imagen API 34 (x86_64)...");
+    if (!ejecutarSdkManager(id,
+                            {"platform-tools", "emulator",
                              "system-images;android-34;google_apis;x86_64"},
                             logPath.string(), errorOut)) {
         return false;
@@ -410,7 +484,7 @@ bool GestorToolchains::instalarAndroidEmulator(bool actualizar, std::string& err
     fs::create_directories(avdHome, ec);
     const fs::path avdIni = fs::path(avdHome) / (std::string(kNombreAvdPorDefecto) + ".ini");
     if (!avdMgr.empty() && !fs::exists(avdIni, ec)) {
-        actualizarProgreso(0.85f, "Creando telefono virtual FunshiPhone_API34...");
+        actualizarProgreso(id, 0.85f, "Creando telefono virtual FunshiPhone_API34...");
         const std::string sdkRoot = (tcRoot / "android").string();
         std::vector<std::pair<std::string, std::string>> env = {
             {"ANDROID_HOME", sdkRoot},
@@ -436,37 +510,40 @@ bool GestorToolchains::instalarAndroidEmulator(bool actualizar, std::string& err
 #endif
     }
 
-    actualizarProgreso(1.0f, "Android Emulator y AVD listos.");
-    registrarLog("Emulador Android listo (AVD: " + std::string(kNombreAvdPorDefecto) + ").");
+    actualizarProgreso(id, 1.0f, "Android Emulator y AVD listos.");
+    registrarLog(id, "Emulador Android listo (AVD: " + std::string(kNombreAvdPorDefecto) + ").");
     return true;
 }
 
 bool GestorToolchains::instalarScrcpy(std::string& errorOut) {
+    const IdToolchain id = IdToolchain::Scrcpy;
     std::error_code ec;
     const fs::path tcRoot(raizToolchains_);
-    const fs::path tmpDir = tcRoot / ".tmp";
+    const fs::path tmpDir = tcRoot / ".tmp" / claveDeToolchain(id);
     const fs::path dest = tcRoot / "scrcpy";
-    const fs::path logPath = fs::path(rutaLogDe(IdToolchain::Scrcpy));
+    const fs::path logPath = fs::path(rutaLogDe(id));
     fs::create_directories(tmpDir, ec);
     fs::create_directories(logPath.parent_path(), ec);
 
-    actualizarProgreso(0.20f, "Descargando Genymobile/scrcpy (Apache-2.0)...");
+    actualizarProgreso(id, 0.20f, "Descargando Genymobile/scrcpy (Apache-2.0)...");
 #if defined(_WIN32)
     const fs::path archivo = tmpDir / "scrcpy.zip";
 #else
     const fs::path archivo = tmpDir / "scrcpy.tar.gz";
 #endif
-    if (!descargarArchivo(urlScrcpyPortable(), archivo.string(), logPath.string(), errorOut)) {
+    if (!descargarArchivo(id, urlScrcpyPortable(), archivo.string(),
+                          logPath.string(), errorOut)) {
         return false;
     }
-    actualizarProgreso(0.70f, "Extrayendo scrcpy...");
+    actualizarProgreso(id, 0.70f, "Extrayendo scrcpy...");
     fs::remove_all(dest, ec);
-    if (!extraerArchivo(archivo.string(), dest.string(), logPath.string(), errorOut)) {
+    if (!extraerArchivo(id, archivo.string(), dest.string(),
+                        logPath.string(), errorOut)) {
         return false;
     }
     fs::remove(archivo, ec);
-    actualizarProgreso(1.0f, "scrcpy instalado.");
-    registrarLog("scrcpy (Apache-2.0) listo en: " + dest.string());
+    actualizarProgreso(id, 1.0f, "scrcpy instalado.");
+    registrarLog(id, "scrcpy (Apache-2.0) listo en: " + dest.string());
     return true;
 }
 
@@ -482,9 +559,9 @@ bool GestorToolchains::ejecutarReceta(IdToolchain id, bool actualizar,
     }
 
     const std::string logPath = rutaLogDe(id);
-    actualizarProgreso(0.03f, "Verificando espacio libre en disco...");
+    actualizarProgreso(id, 0.03f, "Verificando espacio libre en disco...");
     const ResultadoEspacioDisco espacio = verificarEspacioPara(id, actualizar);
-    registrarLogArchivo(logPath, "[ESPACIO] " + espacio.mensaje);
+    registrarLogArchivo(id, logPath, "[ESPACIO] " + espacio.mensaje);
     if (espacio.verificado && !espacio.suficiente) {
         errorOut = espacio.mensaje;
         return false;
@@ -492,9 +569,9 @@ bool GestorToolchains::ejecutarReceta(IdToolchain id, bool actualizar,
 
     switch (id) {
         case IdToolchain::AndroidExport:
-            return instalarAndroidExport(actualizar, errorOut);
+            return instalarAndroidExport(id, actualizar, errorOut);
         case IdToolchain::ScriptingJava:
-            return instalarJdk17(errorOut);
+            return instalarJdk17(id, errorOut);
         case IdToolchain::ScriptingKotlin:
             return instalarKotlin(errorOut);
         case IdToolchain::ScriptingRust:

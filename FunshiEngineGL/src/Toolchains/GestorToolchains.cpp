@@ -167,14 +167,18 @@ std::string buscarGradle(const fs::path& tcRoot) {
 }  // namespace
 
 GestorToolchains::GestorToolchains()
-    : raizToolchains_(ProjectPaths::directorioToolchains()) {}
+    : GestorToolchains(ProjectPaths::directorioToolchains()) {}
 
 GestorToolchains::GestorToolchains(std::string raizToolchains)
-    : raizToolchains_(std::move(raizToolchains)) {}
+    : raizToolchains_(std::move(raizToolchains)) {
+    for (std::size_t i = 0; i < kCantidadToolchains; ++i) {
+        slots_[i].estado.objetivo = static_cast<IdToolchain>(i);
+    }
+}
 
 GestorToolchains::~GestorToolchains() {
-    cancelarSolicitado_.store(true, std::memory_order_release);
-    unirHiloSiCorresponde();
+    cancelarTarea();
+    unirTodosLosHilos();
 }
 
 GestorToolchains& GestorToolchains::global() {
@@ -182,23 +186,57 @@ GestorToolchains& GestorToolchains::global() {
     return instancia;
 }
 
-void GestorToolchains::unirHiloSiCorresponde() {
-    if (hiloTarea_.joinable()) {
-        hiloTarea_.join();
+std::size_t GestorToolchains::indiceDe(IdToolchain id) noexcept {
+    const std::size_t idx = static_cast<std::size_t>(id);
+    return (idx < kCantidadToolchains) ? idx : 0;
+}
+
+void GestorToolchains::unirHilo(IdToolchain id) {
+    std::thread hiloAUnir;
+    {
+        std::lock_guard<std::mutex> lock(mutexTareas_);
+        const std::size_t idx = indiceDe(id);
+        if (slots_[idx].hilo.joinable()) {
+            hiloAUnir = std::move(slots_[idx].hilo);
+        }
+    }
+    if (hiloAUnir.joinable()) {
+        hiloAUnir.join();
     }
 }
 
-void GestorToolchains::registrarLog(const std::string& linea) {
-    std::lock_guard<std::mutex> lock(mutexTarea_);
-    tarea_.logLineas.push_back(linea);
-    if (tarea_.logLineas.size() > kMaxLineasLog) {
-        tarea_.logLineas.erase(tarea_.logLineas.begin());
+void GestorToolchains::unirTodosLosHilos() {
+    std::vector<std::thread> hilos;
+    {
+        std::lock_guard<std::mutex> lock(mutexTareas_);
+        for (auto& slot : slots_) {
+            if (slot.hilo.joinable()) {
+                hilos.push_back(std::move(slot.hilo));
+            }
+        }
+    }
+    for (auto& h : hilos) {
+        if (h.joinable()) h.join();
     }
 }
 
-void GestorToolchains::registrarLogArchivo(const std::string& logPath,
+bool GestorToolchains::cancelado(IdToolchain id) const {
+    return slots_[indiceDe(id)].cancelar.load(std::memory_order_acquire);
+}
+
+void GestorToolchains::registrarLog(IdToolchain id, const std::string& linea) {
+    std::lock_guard<std::mutex> lock(mutexTareas_);
+    auto& log = slots_[indiceDe(id)].estado.logLineas;
+    log.push_back(linea);
+    if (log.size() > kMaxLineasLog) {
+        log.erase(log.begin());
+    }
+}
+
+void GestorToolchains::registrarLogArchivo(IdToolchain id,
+                                           const std::string& logPath,
                                            const std::string& linea) {
-    registrarLog(linea);
+    registrarLog(id, linea);
     if (logPath.empty()) return;
     std::error_code ec;
     fs::create_directories(fs::path(logPath).parent_path(), ec);
@@ -369,23 +407,103 @@ ResultadoEspacioDisco GestorToolchains::verificarEspacioEnRuta(
 
 ResultadoEspacioDisco GestorToolchains::verificarEspacioPara(
     IdToolchain id, bool actualizar) const {
-    return verificarEspacioEnRuta(raizToolchains_,
-                                  espacioRequeridoParaInstalacionMB(id, actualizar));
+    const std::uint64_t requeridoPropio =
+        espacioRequeridoParaInstalacionMB(id, actualizar);
+    std::uint64_t reservadoOtros = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutexTareas_);
+        const std::size_t idx = indiceDe(id);
+        for (std::size_t i = 0; i < kCantidadToolchains; ++i) {
+            if (i != idx && slots_[i].estado.activa) {
+                reservadoOtros += slots_[i].espacioReservadoMB;
+            }
+        }
+    }
+    ResultadoEspacioDisco res =
+        verificarEspacioEnRuta(raizToolchains_, requeridoPropio + reservadoOtros);
+    if (res.verificado && !res.suficiente && reservadoOtros > 0) {
+        res.mensaje = "Espacio insuficiente en disco en " + res.rutaConsultada +
+                      ": disponibles " + formatearTamanoMB(res.disponibleMB) +
+                      ", requeridos " + formatearTamanoMB(requeridoPropio) +
+                      " + " + formatearTamanoMB(reservadoOtros) +
+                      " reservados por otras descargas activas. Espera o libera espacio.";
+    }
+    return res;
 }
 
-void GestorToolchains::actualizarProgreso(float p, const std::string& etapa) {
-    std::lock_guard<std::mutex> lock(mutexTarea_);
-    tarea_.progreso = std::clamp(p, 0.0f, 1.0f);
-    tarea_.etapa = etapa;
+void GestorToolchains::actualizarProgreso(IdToolchain id, float p,
+                                          const std::string& etapa) {
+    std::lock_guard<std::mutex> lock(mutexTareas_);
+    auto& st = slots_[indiceDe(id)].estado;
+    st.progreso = std::clamp(p, 0.0f, 1.0f);
+    st.etapa = etapa;
 }
 
 void GestorToolchains::cancelarTarea() {
-    cancelarSolicitado_.store(true, std::memory_order_release);
+    for (auto& slot : slots_) {
+        slot.cancelar.store(true, std::memory_order_release);
+    }
+}
+
+void GestorToolchains::cancelarTarea(IdToolchain id) {
+    slots_[indiceDe(id)].cancelar.store(true, std::memory_order_release);
 }
 
 GestorToolchains::EstadoTarea GestorToolchains::estadoTarea() const {
-    std::lock_guard<std::mutex> lock(mutexTarea_);
-    return tarea_;
+    std::lock_guard<std::mutex> lock(mutexTareas_);
+    const std::size_t pref = indiceDe(ultimaTareaIniciada_);
+    if (slots_[pref].estado.activa) return slots_[pref].estado;
+    for (const auto& slot : slots_) {
+        if (slot.estado.activa) return slot.estado;
+    }
+    return slots_[pref].estado;
+}
+
+GestorToolchains::EstadoTarea GestorToolchains::estadoTarea(IdToolchain id) const {
+    std::lock_guard<std::mutex> lock(mutexTareas_);
+    return slots_[indiceDe(id)].estado;
+}
+
+std::vector<GestorToolchains::EstadoTarea> GestorToolchains::estadosTareas() const {
+    std::lock_guard<std::mutex> lock(mutexTareas_);
+    std::vector<EstadoTarea> res;
+    for (const auto& slot : slots_) {
+        if (slot.estado.activa || slot.estado.terminada) {
+            res.push_back(slot.estado);
+        }
+    }
+    return res;
+}
+
+bool GestorToolchains::tieneTareaActiva(IdToolchain id) const {
+    std::lock_guard<std::mutex> lock(mutexTareas_);
+    return slots_[indiceDe(id)].estado.activa;
+}
+
+bool GestorToolchains::tieneAlgunaTareaActiva() const {
+    std::lock_guard<std::mutex> lock(mutexTareas_);
+    for (const auto& slot : slots_) {
+        if (slot.estado.activa) return true;
+    }
+    return false;
+}
+
+std::size_t GestorToolchains::cantidadTareasActivas() const {
+    std::lock_guard<std::mutex> lock(mutexTareas_);
+    std::size_t n = 0;
+    for (const auto& slot : slots_) {
+        if (slot.estado.activa) ++n;
+    }
+    return n;
+}
+
+std::uint64_t GestorToolchains::espacioReservadoActivoMB() const {
+    std::lock_guard<std::mutex> lock(mutexTareas_);
+    std::uint64_t total = 0;
+    for (const auto& slot : slots_) {
+        if (slot.estado.activa) total += slot.espacioReservadoMB;
+    }
+    return total;
 }
 
 std::string GestorToolchains::rutaAvdHome() const {
@@ -731,38 +849,58 @@ std::vector<DispositivoAndroid> GestorToolchains::listarDispositivosAdb() const 
 }
 
 bool GestorToolchains::iniciarInstalacion(IdToolchain id, bool actualizar) {
+    const std::size_t idx = indiceDe(id);
+    if (static_cast<std::size_t>(id) >= kCantidadToolchains) return false;
+
+    const std::uint64_t espacioEstimado =
+        espacioRequeridoParaInstalacionMB(id, actualizar);
+    std::thread hiloPrevio;
     {
-        std::lock_guard<std::mutex> lock(mutexTarea_);
-        if (tarea_.activa) return false;
+        std::lock_guard<std::mutex> lock(mutexTareas_);
+        if (slots_[idx].estado.activa) return false;
+        if (slots_[idx].hilo.joinable()) {
+            hiloPrevio = std::move(slots_[idx].hilo);
+        }
+        slots_[idx].cancelar.store(false, std::memory_order_release);
+        slots_[idx].espacioReservadoMB = espacioEstimado;
+        slots_[idx].estado = EstadoTarea{};
+        slots_[idx].estado.activa = true;
+        slots_[idx].estado.objetivo = id;
+        slots_[idx].estado.etapa =
+            actualizar ? "Actualizando dependencias..." : "Iniciando instalacion...";
+        ultimaTareaIniciada_ = id;
     }
-    unirHiloSiCorresponde();
-    cancelarSolicitado_.store(false, std::memory_order_release);
-    {
-        std::lock_guard<std::mutex> lock(mutexTarea_);
-        tarea_ = EstadoTarea{};
-        tarea_.activa = true;
-        tarea_.objetivo = id;
-        tarea_.etapa = actualizar ? "Actualizando dependencias..." : "Iniciando instalacion...";
+    if (hiloPrevio.joinable()) {
+        hiloPrevio.join();
     }
-    hiloTarea_ = std::thread([this, id, actualizar]() {
+
+    std::thread nuevoHilo([this, id, idx, actualizar]() {
         const std::string logPath = rutaLogDe(id);
         iniciarArchivoLog(logPath, id, actualizar);
         std::string err;
         const bool ok = ejecutarReceta(id, actualizar, err);
         if (ok) {
-            registrarLogArchivo(logPath, "[OK] Operacion completada correctamente.");
+            registrarLogArchivo(id, logPath, "[OK] Operacion completada correctamente.");
         } else {
-            registrarLogArchivo(logPath, "[ERROR] " + (err.empty() ? "Fallo desconocido." : err));
+            registrarLogArchivo(id, logPath,
+                                "[ERROR] " + (err.empty() ? "Fallo desconocido." : err));
         }
-        std::lock_guard<std::mutex> lock(mutexTarea_);
-        tarea_.activa = false;
-        tarea_.terminada = true;
-        tarea_.exito = ok;
-        tarea_.progreso = ok ? 1.0f : tarea_.progreso;
-        tarea_.mensajeFinal =
+        std::lock_guard<std::mutex> lock(mutexTareas_);
+        auto& slot = slots_[idx];
+        slot.espacioReservadoMB = 0;
+        slot.estado.activa = false;
+        slot.estado.terminada = true;
+        slot.estado.exito = ok;
+        slot.estado.progreso = ok ? 1.0f : slot.estado.progreso;
+        slot.estado.mensajeFinal =
             ok ? "Operacion completada correctamente."
                : (err.empty() ? "La instalacion no pudo completarse." : err);
     });
+
+    {
+        std::lock_guard<std::mutex> lock(mutexTareas_);
+        slots_[idx].hilo = std::move(nuevoHilo);
+    }
     return true;
 }
 
@@ -770,11 +908,12 @@ bool GestorToolchains::instalarSincronico(IdToolchain id, bool actualizar,
                                           std::string& mensajeOut,
                                           std::vector<std::string>* logOut) {
     if (!iniciarInstalacion(id, actualizar)) {
-        mensajeOut = "Ya hay una instalacion de toolchain en curso.";
+        mensajeOut = std::string("Ya hay una instalacion en curso para ") +
+                     claveDeToolchain(id) + ".";
         return false;
     }
-    unirHiloSiCorresponde();
-    const EstadoTarea st = estadoTarea();
+    unirHilo(id);
+    const EstadoTarea st = estadoTarea(id);
     mensajeOut = st.mensajeFinal;
     if (logOut) *logOut = st.logLineas;
     return st.exito;

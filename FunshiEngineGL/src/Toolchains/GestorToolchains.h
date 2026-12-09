@@ -19,7 +19,9 @@
 #ifndef GESTOR_TOOLCHAINS_H
 #define GESTOR_TOOLCHAINS_H
 
+#include <array>
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -93,14 +95,22 @@ public:
     // Consulta dispositivos conectados via `adb devices -l`.
     std::vector<DispositivoAndroid> listarDispositivosAdb() const;
 
-    // Ejecuta instalacion o actualizacion en segundo plano (no bloquea UI).
+    // Ejecuta instalacion o actualizacion en segundo plano (permite multiples
+    // descargas simultaneas de distintos toolchains sin bloquear la UI).
     bool iniciarInstalacion(IdToolchain id, bool actualizar = false);
     // Ejecucion sincronica (util para FunshiEngineCLI).
     bool instalarSincronico(IdToolchain id, bool actualizar,
                             std::string& mensajeOut,
                             std::vector<std::string>* logOut = nullptr);
     void cancelarTarea();
+    void cancelarTarea(IdToolchain id);
     EstadoTarea estadoTarea() const;
+    EstadoTarea estadoTarea(IdToolchain id) const;
+    std::vector<EstadoTarea> estadosTareas() const;
+    bool tieneTareaActiva(IdToolchain id) const;
+    bool tieneAlgunaTareaActiva() const;
+    std::size_t cantidadTareasActivas() const;
+    std::uint64_t espacioReservadoActivoMB() const;
 
     // Acciones de Pruebas y Entorno (no bloquean el editor).
     bool lanzarEmulador(const std::string& avd = kNombreAvdPorDefecto,
@@ -120,32 +130,52 @@ public:
     static std::string urlScrcpyPortable();
 
 private:
+    static constexpr std::size_t kCantidadToolchains =
+        static_cast<std::size_t>(IdToolchain::Total);
+
+    struct SlotTarea {
+        EstadoTarea estado;
+        std::atomic<bool> cancelar{false};
+        std::thread hilo;
+        std::uint64_t espacioReservadoMB = 0;
+    };
+
     std::string raizToolchains_;
 
-    mutable std::mutex mutexTarea_;
-    EstadoTarea tarea_;
-    std::atomic<bool> cancelarSolicitado_{false};
-    std::thread hiloTarea_;
+    mutable std::mutex mutexTareas_;
+    std::array<SlotTarea, kCantidadToolchains> slots_;
+    IdToolchain ultimaTareaIniciada_ = IdToolchain::AndroidExport;
 
-    void unirHiloSiCorresponde();
-    void registrarLog(const std::string& linea);
-    void registrarLogArchivo(const std::string& logPath, const std::string& linea);
+    // Serializa solo recursos compartidos en disco (Toolchains/jdk y
+    // Toolchains/android) mientras las demas descargas corren en paralelo.
+    std::mutex mutexJdk_;
+    std::mutex mutexAndroidSdk_;
+
+    static std::size_t indiceDe(IdToolchain id) noexcept;
+    void unirHilo(IdToolchain id);
+    void unirTodosLosHilos();
+    bool cancelado(IdToolchain id) const;
+    void registrarLog(IdToolchain id, const std::string& linea);
+    void registrarLogArchivo(IdToolchain id, const std::string& logPath,
+                             const std::string& linea);
     void iniciarArchivoLog(const std::string& logPath, IdToolchain id, bool actualizar);
-    void actualizarProgreso(float p, const std::string& etapa);
+    void actualizarProgreso(IdToolchain id, float p, const std::string& etapa);
 
     bool ejecutarReceta(IdToolchain id, bool actualizar, std::string& errorOut);
-    bool instalarJdk17(std::string& errorOut);
-    bool instalarAndroidExport(bool actualizar, std::string& errorOut);
+    bool instalarJdk17(IdToolchain origen, std::string& errorOut);
+    bool instalarAndroidExport(IdToolchain origen, bool actualizar, std::string& errorOut);
     bool instalarKotlin(std::string& errorOut);
     bool instalarRust(bool actualizar, std::string& errorOut);
     bool instalarAndroidEmulator(bool actualizar, std::string& errorOut);
     bool instalarScrcpy(std::string& errorOut);
 
-    bool descargarArchivo(const std::string& url, const std::string& destino,
-                          const std::string& logPath, std::string& errorOut);
-    bool extraerArchivo(const std::string& archivo, const std::string& dirDestino,
-                        const std::string& logPath, std::string& errorOut);
-    bool ejecutarSdkManager(const std::vector<std::string>& paquetes,
+    bool descargarArchivo(IdToolchain id, const std::string& url,
+                          const std::string& destino, const std::string& logPath,
+                          std::string& errorOut);
+    bool extraerArchivo(IdToolchain id, const std::string& archivo,
+                        const std::string& dirDestino, const std::string& logPath,
+                        std::string& errorOut);
+    bool ejecutarSdkManager(IdToolchain id, const std::vector<std::string>& paquetes,
                             const std::string& logPath,
                             std::string& errorOut);
 };

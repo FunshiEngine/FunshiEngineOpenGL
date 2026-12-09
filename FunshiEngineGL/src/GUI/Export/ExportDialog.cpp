@@ -150,7 +150,7 @@ void ExportDialog::renderFormulario() {
             ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.25f, 1.0f),
                                "Faltan dependencias Android (SDK/NDK/Gradle): se generara proyecto Gradle.");
             auto& gestorTc = GestorToolchains::global();
-            const auto tareaTc = gestorTc.estadoTarea();
+            const auto tareaTc = gestorTc.estadoTarea(IdToolchain::AndroidExport);
             ImGui::BeginDisabled(tareaTc.activa);
             if (ImGui::Button("Instalar dependencias Android ahora")) {
                 gestorTc.iniciarInstalacion(IdToolchain::AndroidExport, false);

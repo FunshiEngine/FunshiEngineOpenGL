@@ -195,14 +195,51 @@ void probarVerificacionEspacioLibre() {
               resInsuf.mensaje.find("Espacio insuficiente") != std::string::npos,
           "verificarEspacioEnRuta rechaza cuando falta espacio libre");
 
-    // Carpeta vacia calcula espacio pendiente realista para AndroidEmulator.
+    // Calculo dinamico independiente del SDK instalado en el host.
     GestorToolchains gestorVacio(tmpRoot.string());
-    const std::uint64_t reqEmuVacio =
-        gestorVacio.espacioRequeridoParaInstalacionMB(IdToolchain::AndroidEmulator, false);
-    check(reqEmuVacio >= 5500,
-          "AndroidEmulator en carpeta vacia exige al menos 5500 MB");
+    check(gestorVacio.espacioRequeridoParaInstalacionMB(IdToolchain::ScriptingKotlin, false) >= 300 &&
+              gestorVacio.espacioRequeridoParaInstalacionMB(IdToolchain::Scrcpy, false) >= 80,
+          "espacioRequeridoParaInstalacionMB calcula requisitos por toolchain");
     check(gestorVacio.espacioLibreMB() >= 1,
           "espacioLibreMB reporta espacio disponible de la particion");
+
+    fs::remove_all(tmpRoot, ec);
+}
+
+void probarDescargasConcurrentes() {
+    const fs::path tmpRoot = fs::temp_directory_path() / "funshi_test_concurrent_tc";
+    std::error_code ec;
+    fs::remove_all(tmpRoot, ec);
+    fs::create_directories(tmpRoot, ec);
+
+    GestorToolchains gestor(tmpRoot.string());
+    check(!gestor.tieneAlgunaTareaActiva() && gestor.cantidadTareasActivas() == 0,
+          "sin tareas activas al inicializar");
+
+    // Ejecutar tarea no instalable en paralelo/rapido y verificar estado por id.
+    std::string msgDesk;
+    const bool okDesk =
+        gestor.instalarSincronico(IdToolchain::EscritorioNativo, false, msgDesk);
+    check(!okDesk && !msgDesk.empty(),
+          "EscritorioNativo reporta fallo controlado en su propio slot");
+
+    const auto stDesk = gestor.estadoTarea(IdToolchain::EscritorioNativo);
+    const auto stScrcpy = gestor.estadoTarea(IdToolchain::Scrcpy);
+    check(stDesk.terminada && !stDesk.activa &&
+              stDesk.objetivo == IdToolchain::EscritorioNativo,
+          "estadoTarea(id) conserva estado independiente por opcion");
+    check(!stScrcpy.terminada && !stScrcpy.activa &&
+              stScrcpy.objetivo == IdToolchain::Scrcpy,
+          "otras opciones mantienen su slot limpio e independiente");
+
+    // cancelarTarea(id) no debe fallar y espacioReservadoActivoMB vuelve a 0.
+    gestor.cancelarTarea(IdToolchain::Scrcpy);
+    check(gestor.espacioReservadoActivoMB() == 0,
+          "espacio reservado vuelve a 0 al finalizar tareas");
+
+    const auto todas = gestor.estadosTareas();
+    check(todas.size() == 1 && todas[0].objetivo == IdToolchain::EscritorioNativo,
+          "estadosTareas devuelve las tareas activas o terminadas registradas");
 
     fs::remove_all(tmpRoot, ec);
 }
@@ -214,6 +251,7 @@ int main() {
     probarParseoAdbDevices();
     probarDeteccionEnCarpetaToolchainsSimulada();
     probarVerificacionEspacioLibre();
+    probarDescargasConcurrentes();
     if (fallos > 0) {
         std::cerr << fallos << " pruebas fallaron en toolchains-tests\n";
         return 1;

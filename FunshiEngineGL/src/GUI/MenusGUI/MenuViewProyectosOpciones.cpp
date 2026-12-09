@@ -18,6 +18,7 @@
 */
 #include "MenuViewDetalle.h"
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -40,8 +41,9 @@ ImVec4 colorEstadoToolchain(EstadoToolchain e) {
 
 void dibujarTarjetaToolchain(const EstadoSistemaToolchain& st,
                              GestorToolchains& gestor,
-                             bool tareaActiva,
+                             const GestorToolchains::EstadoTarea& tareaPropia,
                              std::uint64_t espacioLibreMB,
+                             std::uint64_t espacioReservadoMB,
                              bool espacioConocido,
                              bool& pedirReescaneo,
                              int& logAbiertoId,
@@ -58,11 +60,16 @@ void dibujarTarjetaToolchain(const EstadoSistemaToolchain& st,
     }
     if (st.instalableEnMotor && st.espacioRequeridoMB > 0) {
         const std::string reqTxt = formatearTamanoMB(st.espacioRequeridoMB);
-        if (espacioConocido && espacioLibreMB < st.espacioRequeridoMB) {
+        const std::uint64_t disponibleEfectivo =
+            (espacioLibreMB > espacioReservadoMB)
+                ? (espacioLibreMB - espacioReservadoMB)
+                : 0;
+        if (espacioConocido && !tareaPropia.activa &&
+            disponibleEfectivo < st.espacioRequeridoMB) {
             ImGui::TextColored(
                 TemaEditor::color(TemaEditor::RolColor::Error),
                 "Espacio insuficiente: requiere ~%s (disponibles %s)",
-                reqTxt.c_str(), formatearTamanoMB(espacioLibreMB).c_str());
+                reqTxt.c_str(), formatearTamanoMB(disponibleEfectivo).c_str());
         } else {
             ImGui::TextDisabled("Espacio requerido estimado: ~%s", reqTxt.c_str());
         }
@@ -88,7 +95,9 @@ void dibujarTarjetaToolchain(const EstadoSistemaToolchain& st,
         ImGui::TreePop();
     }
 
-    ImGui::BeginDisabled(tareaActiva);
+    // Solo deshabilita los botones de ESTA tarjeta mientras su propia descarga
+    // corre; las demas opciones pueden descargarse en paralelo.
+    ImGui::BeginDisabled(tareaPropia.activa);
     if (st.instalableEnMotor && st.estado != EstadoToolchain::Listo) {
         if (ImGui::Button("Instalar faltantes")) {
             gestor.iniciarInstalacion(st.id, false);
@@ -106,6 +115,13 @@ void dibujarTarjetaToolchain(const EstadoSistemaToolchain& st,
     }
     ImGui::EndDisabled();
 
+    if (tareaPropia.activa) {
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Cancelar")) {
+            gestor.cancelarTarea(st.id);
+        }
+    }
+
     if (st.instalableEnMotor) {
         ImGui::SameLine();
         const int idNum = static_cast<int>(st.id);
@@ -118,6 +134,15 @@ void dibujarTarjetaToolchain(const EstadoSistemaToolchain& st,
                 logAbiertoId = idNum;
                 contenidoLogAbierto = gestor.leerLogDe(st.id);
             }
+        }
+        if (tareaPropia.activa) {
+            ImGui::ProgressBar(tareaPropia.progreso, ImVec2(-1.0f, 0.0f),
+                               tareaPropia.etapa.c_str());
+        } else if (tareaPropia.terminada && !tareaPropia.mensajeFinal.empty()) {
+            const ImVec4 col = tareaPropia.exito
+                                   ? TemaEditor::color(TemaEditor::RolColor::Exito)
+                                   : TemaEditor::color(TemaEditor::RolColor::Error);
+            ImGui::TextColored(col, "%s", tareaPropia.mensajeFinal.c_str());
         }
         if (abierto) {
             ImGui::TextDisabled("Archivo: %s", st.rutaLog.c_str());
@@ -149,24 +174,34 @@ void MenuView::renderizarPestanaProyectosOpciones() {
     static std::vector<DispositivoAndroid> dispositivos;
     static ResultadoEspacioDisco espacioDisco;
     static bool inicializado = false;
-    static bool estabaActiva = false;
+    static std::array<bool, static_cast<std::size_t>(IdToolchain::Total)> estabaActiva{};
     static std::string mensajeAccion;
     static int logAbiertoId = -1;
     static std::string contenidoLogAbierto;
 
-    const GestorToolchains::EstadoTarea tarea = gestor.estadoTarea();
-    bool pedirReescaneo = !inicializado || (estabaActiva && !tarea.activa);
-    if (estabaActiva && !tarea.activa && logAbiertoId == static_cast<int>(tarea.objetivo)) {
-        contenidoLogAbierto = gestor.leerLogDe(tarea.objetivo);
+    bool algunaTermino = false;
+    for (std::size_t i = 0; i < estabaActiva.size(); ++i) {
+        const IdToolchain id = static_cast<IdToolchain>(i);
+        const bool activaAhora = gestor.tieneTareaActiva(id);
+        if (estabaActiva[i] && !activaAhora) {
+            algunaTermino = true;
+            if (logAbiertoId == static_cast<int>(i)) {
+                contenidoLogAbierto = gestor.leerLogDe(id);
+            }
+        }
+        estabaActiva[i] = activaAhora;
     }
-    estabaActiva = tarea.activa;
 
+    const bool pedirReescaneo = !inicializado || algunaTermino;
     if (pedirReescaneo) {
         estados = gestor.escanearTodo();
         dispositivos = gestor.listarDispositivosAdb();
         espacioDisco = GestorToolchains::verificarEspacioEnRuta(gestor.raizToolchains(), 0);
         inicializado = true;
     }
+
+    const std::size_t activas = gestor.cantidadTareasActivas();
+    const std::uint64_t reservadoMB = gestor.espacioReservadoActivoMB();
 
     ImGui::TextDisabled("Carpeta gestionada: %s", gestor.raizToolchains().c_str());
     if (espacioDisco.verificado) {
@@ -178,11 +213,27 @@ void MenuView::renderizarPestanaProyectosOpciones() {
                        : TemaEditor::color(TemaEditor::RolColor::Exito));
         ImGui::TextColored(colEspacio, "Espacio libre en disco: %s",
                            formatearTamanoMB(espacioDisco.disponibleMB).c_str());
+        if (reservadoMB > 0) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("(reservado por %zu descarga(s) activa(s): ~%s)",
+                                activas, formatearTamanoMB(reservadoMB).c_str());
+        }
     }
     if (ImGui::Button("Reescanear todo")) {
         estados = gestor.escanearTodo();
         dispositivos = gestor.listarDispositivosAdb();
         espacioDisco = GestorToolchains::verificarEspacioEnRuta(gestor.raizToolchains(), 0);
+    }
+    if (activas > 0) {
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(0.40f, 0.85f, 1.0f, 1.0f),
+                           "Descargas activas en paralelo: %zu", activas);
+        if (activas > 1) {
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Cancelar todas")) {
+                gestor.cancelarTarea();
+            }
+        }
     }
     ImGui::Spacing();
 
@@ -192,9 +243,10 @@ void MenuView::renderizarPestanaProyectosOpciones() {
         if (st.categoria == CategoriaToolchain::Exportacion ||
             st.categoria == CategoriaToolchain::Scripting) {
             bool re = false;
-            dibujarTarjetaToolchain(st, gestor, tarea.activa,
-                                    espacioDisco.disponibleMB, espacioDisco.verificado,
-                                    re, logAbiertoId, contenidoLogAbierto);
+            dibujarTarjetaToolchain(st, gestor, gestor.estadoTarea(st.id),
+                                    espacioDisco.disponibleMB, reservadoMB,
+                                    espacioDisco.verificado, re,
+                                    logAbiertoId, contenidoLogAbierto);
             if (re) {
                 estados = gestor.escanearTodo();
                 espacioDisco =
@@ -213,9 +265,10 @@ void MenuView::renderizarPestanaProyectosOpciones() {
     for (const auto& st : estados) {
         if (st.categoria == CategoriaToolchain::PruebasYEntorno) {
             bool re = false;
-            dibujarTarjetaToolchain(st, gestor, tarea.activa,
-                                    espacioDisco.disponibleMB, espacioDisco.verificado,
-                                    re, logAbiertoId, contenidoLogAbierto);
+            dibujarTarjetaToolchain(st, gestor, gestor.estadoTarea(st.id),
+                                    espacioDisco.disponibleMB, reservadoMB,
+                                    espacioDisco.verificado, re,
+                                    logAbiertoId, contenidoLogAbierto);
             if (re) {
                 estados = gestor.escanearTodo();
                 dispositivos = gestor.listarDispositivosAdb();
@@ -260,30 +313,36 @@ void MenuView::renderizarPestanaProyectosOpciones() {
         ImGui::TextWrapped("%s", mensajeAccion.c_str());
     }
 
-    // --- Progreso y log de instalacion / actualizacion en vivo ---
-    if (tarea.activa || tarea.terminada) {
+    // --- Progreso y logs en vivo de todas las descargas activas / recientes ---
+    const std::vector<GestorToolchains::EstadoTarea> tareas = gestor.estadosTareas();
+    if (!tareas.empty()) {
         ImGui::Spacing();
         ImGui::Separator();
-        ImGui::Text("Tarea (%s): %s", claveDeToolchain(tarea.objetivo),
-                    tarea.etapa.c_str());
-        ImGui::ProgressBar(tarea.progreso, ImVec2(-1.0f, 0.0f));
-        if (tarea.activa) {
-            if (ImGui::Button("Cancelar instalacion")) {
-                gestor.cancelarTarea();
+        ImGui::TextUnformatted("Actividad de descargas:");
+        for (const auto& tarea : tareas) {
+            ImGui::PushID(static_cast<int>(tarea.objetivo) + 1000);
+            ImGui::Text("Tarea (%s): %s", claveDeToolchain(tarea.objetivo),
+                        tarea.etapa.c_str());
+            ImGui::ProgressBar(tarea.progreso, ImVec2(-1.0f, 0.0f));
+            if (tarea.activa) {
+                if (ImGui::SmallButton("Cancelar descarga")) {
+                    gestor.cancelarTarea(tarea.objetivo);
+                }
+            } else if (!tarea.mensajeFinal.empty()) {
+                const ImVec4 col = tarea.exito
+                                       ? TemaEditor::color(TemaEditor::RolColor::Exito)
+                                       : TemaEditor::color(TemaEditor::RolColor::Error);
+                ImGui::TextColored(col, "%s", tarea.mensajeFinal.c_str());
             }
-        } else if (!tarea.mensajeFinal.empty()) {
-            const ImVec4 col = tarea.exito
-                                   ? TemaEditor::color(TemaEditor::RolColor::Exito)
-                                   : TemaEditor::color(TemaEditor::RolColor::Error);
-            ImGui::TextColored(col, "%s", tarea.mensajeFinal.c_str());
-        }
-        if (!tarea.logLineas.empty()) {
-            ImGui::BeginChild("##logToolchains", ImVec2(-1.0f, Ui::px(110.0f)), true);
-            for (const auto& l : tarea.logLineas) {
-                ImGui::TextUnformatted(l.c_str());
+            if (!tarea.logLineas.empty()) {
+                ImGui::BeginChild("##logToolchains", ImVec2(-1.0f, Ui::px(90.0f)), true);
+                for (const auto& l : tarea.logLineas) {
+                    ImGui::TextUnformatted(l.c_str());
+                }
+                if (tarea.activa) ImGui::SetScrollHereY(1.0f);
+                ImGui::EndChild();
             }
-            if (tarea.activa) ImGui::SetScrollHereY(1.0f);
-            ImGui::EndChild();
+            ImGui::PopID();
         }
     }
 }
