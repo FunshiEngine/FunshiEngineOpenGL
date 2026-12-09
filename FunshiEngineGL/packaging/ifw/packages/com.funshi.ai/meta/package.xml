@@ -7,7 +7,7 @@
         junto al motor y aparece en el menu de aplicaciones.
     </Description>
     <Name>com.funshi.ai</Name>
-    <Version>0.6.0</Version>
+    <Version>0.6.1</Version>
     <ReleaseDate>2026-12-09</ReleaseDate>
     <Default>false</Default>
     <Script>installscript.qs</Script>

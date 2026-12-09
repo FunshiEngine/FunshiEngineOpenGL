@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <memory>
 #include <string>
 
@@ -226,6 +227,10 @@ extern "C" void android_main(android_app* app) {
     app->userData = &st;
     app->onAppCmd = manejarComando;
 
+    if (app->activity && app->activity->internalDataPath &&
+        app->activity->internalDataPath[0] != '\0') {
+        setenv("FUNSHI_SAVE_DIR", app->activity->internalDataPath, 1);
+    }
     if (app->activity && app->activity->assetManager && app->activity->internalDataPath) {
         GestorAssetsAndroid::sincronizarAssetsADisco(
             app->activity->assetManager,
