@@ -101,7 +101,7 @@ bool esReservado(const std::string& nombre) {
 // datos por usuario. Se cachea: es una decision de proceso, no por llamada.
 // ---------------------------------------------------------------------------
 
-// Carpeta de datos por usuario: %APPDATA%\FunshiEngineGL en Windows;
+// Carpeta de datos por usuario (legacy): %APPDATA%\FunshiEngineGL en Windows;
 // $XDG_DATA_HOME/FunshiEngineGL con respaldo a ~/.local/share en Linux/macOS.
 // Vacia si el proceso no tiene carpeta de usuario definida.
 std::string directorioDatosUsuario() {
@@ -115,6 +115,41 @@ std::string directorioDatosUsuario() {
     if (home && *home) return std::string(home) + "/.local/share/FunshiEngineGL";
 #endif
     return std::string();
+}
+
+// Raiz compartida del ecosistema (FUNSHI_HOME):
+//   FUNSHI_HOME -> %LOCALAPPDATA%/FunshiEngine (Windows) o
+//   $XDG_DATA_HOME/FunshiEngine | ~/.local/share/FunshiEngine (Linux/macOS).
+std::string funshiHomeResuelto() {
+    if (const char* envHome = std::getenv("FUNSHI_HOME"); envHome && *envHome) {
+        std::error_code ec;
+        fs::path p(envHome);
+        if (!p.is_absolute()) p = fs::absolute(p, ec);
+        return ec ? std::string(envHome) : p.lexically_normal().string();
+    }
+#ifdef _WIN32
+    if (const char* localAppData = std::getenv("LOCALAPPDATA"); localAppData && *localAppData) {
+        return std::string(localAppData) + "/FunshiEngine";
+    }
+    if (const char* appData = std::getenv("APPDATA"); appData && *appData) {
+        return std::string(appData) + "/FunshiEngine";
+    }
+#else
+    if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg) {
+        return std::string(xdg) + "/FunshiEngine";
+    }
+    if (const char* home = std::getenv("HOME"); home && *home) {
+        return std::string(home) + "/.local/share/FunshiEngine";
+    }
+#endif
+    return std::string();
+}
+
+bool modoPortableActivado() {
+    const std::string d = exeDir();
+    if (d.empty()) return false;
+    std::error_code ec;
+    return fs::exists(fs::path(d) / ".funshi-portable", ec);
 }
 
 // Prueba de escritura REAL: crear el directorio no demuestra nada, porque en
@@ -180,7 +215,7 @@ std::string normalizarRutaAbsoluta(const std::string& ruta) {
 // disco, asi que no puede repetirse en cada llamada.
 std::string baseResuelta() {
     static const std::string base = [] {
-        // Override explícito para redirigir la raíz de datos/proyectos.
+        // 1. Override explicito de la carpeta de datos/proyectos.
         const char* envDir = std::getenv("FUNSHI_DATA_DIR");
         if (!envDir || !*envDir) envDir = std::getenv("FUNSHI_PROJECTS_DATA_DIR");
         if (envDir && *envDir) {
@@ -190,9 +225,32 @@ std::string baseResuelta() {
             fs::create_directories(explicita, ec);
             return explicita;
         }
+        // 2. Override explicito de FUNSHI_HOME.
+        const char* envHome = std::getenv("FUNSHI_HOME");
+        if (envHome && *envHome) {
+            const std::string enHome =
+                normalizarRutaAbsoluta(funshiHomeResuelto() + "/FunshiEngine-DATA");
+            if (esEscribible(enHome)) return enHome;
+            std::error_code ec;
+            fs::create_directories(enHome, ec);
+            return enHome;
+        }
+        // 3. Modo portable explicito (marcador .funshi-portable junto al binario).
+        const std::string original = baseOriginal();
+        const std::string home = funshiHomeResuelto();
+        const std::string enEcosistema =
+            home.empty() ? std::string() : (home + "/FunshiEngine-DATA");
+        if (modoPortableActivado()) {
+            return ProjectPathsDetalle::elegirRaizDeDatos(original, enEcosistema);
+        }
+        // 4. Raiz compartida del ecosistema (FUNSHI_HOME/FunshiEngine-DATA).
+        if (!enEcosistema.empty() && esEscribible(enEcosistema)) {
+            return enEcosistema;
+        }
+        // 5. Respaldo: ubicacion historica o carpeta legacy por usuario.
         const std::string usuario = directorioDatosUsuario();
         return ProjectPathsDetalle::elegirRaizDeDatos(
-            baseOriginal(), usuario.empty() ? usuario : usuario + "/FunshiEngine-DATA");
+            original, usuario.empty() ? usuario : usuario + "/FunshiEngine-DATA");
     }();
     return base;
 }
@@ -221,6 +279,10 @@ std::string rutaEjecutable() {
 
 std::string directorioDatosPorUsuario() {
     return directorioDatosUsuario();
+}
+
+std::string directorioFunshiHome() {
+    return funshiHomeResuelto();
 }
 
 std::string directorioBase() {
@@ -308,8 +370,22 @@ bool migrarDatosDesdeRutaOriginal(std::string& mensaje) {
         return false;
     }
 
-    const std::string origen = baseOriginal();
     const std::string destino = baseResuelta();
+    std::string origen = baseOriginal();
+
+    // Si la carpeta historica junto al ejecutable no tiene datos, intentar
+    // migrar desde la ubicacion legacy por usuario (<user>/FunshiEngineGL/FunshiEngine-DATA).
+    std::error_code ec;
+    if (!fs::is_directory(origen, ec) || fs::is_empty(origen, ec)) {
+        const std::string usuarioLegacy = directorioDatosUsuario();
+        if (!usuarioLegacy.empty()) {
+            const std::string cand = usuarioLegacy + "/FunshiEngine-DATA";
+            ec.clear();
+            if (cand != destino && fs::is_directory(cand, ec) && !fs::is_empty(cand, ec)) {
+                origen = cand;
+            }
+        }
+    }
 
     // La copia vive en copiarArbolSiDestinoVacio, incluida su garantia de no
     // pisar un destino poblado. `error` queda vacio cuando simplemente no

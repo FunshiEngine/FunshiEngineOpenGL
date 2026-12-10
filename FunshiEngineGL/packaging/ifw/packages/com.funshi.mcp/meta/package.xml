@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package>
+    <DisplayName>FunshiEngineMCP</DisplayName>
+    <Description>
+        Servidor MCP (Model Context Protocol) de FunshiEngine para agentes e IA
+        (FunshiMCP). Se descarga de internet desde la ultima release de
+        FunshiEngineMCP, se instala junto al motor, se enlaza en ~/.local/bin y
+        se registra en el ecosistema compartido (FUNSHI_HOME/registry/mcp.json).
+    </Description>
+    <Name>com.funshi.mcp</Name>
+    <Version>0.6.2</Version>
+    <ReleaseDate>2026-12-09</ReleaseDate>
+    <Default>false</Default>
+    <Script>installscript.qs</Script>
+</Package>
