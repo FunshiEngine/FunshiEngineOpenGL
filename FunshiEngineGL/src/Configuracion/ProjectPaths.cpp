@@ -387,6 +387,13 @@ bool migrarDatosDesdeRutaOriginal(std::string& mensaje) {
         }
     }
 
+    // Si ninguno de los origenes existe o tiene datos, no hay nada que migrar.
+    ec.clear();
+    if (!fs::is_directory(origen, ec) || fs::is_empty(origen, ec)) {
+        mensaje.clear();
+        return false;
+    }
+
     // La copia vive en copiarArbolSiDestinoVacio, incluida su garantia de no
     // pisar un destino poblado. `error` queda vacio cuando simplemente no
     // habia nada que migrar, que no es un fallo y no se le avisa al usuario.
