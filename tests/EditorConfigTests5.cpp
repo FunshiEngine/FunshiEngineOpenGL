@@ -62,4 +62,34 @@ void seccion26(const fs::path& base) {
     CHECK(porDefecto.empty() ||
               fs::path(porDefecto).filename() == "ubicacion-motor.json",
           "el archivo por defecto vive en la carpeta de datos por usuario");
+
+    // Registro compartido del ecosistema (<FUNSHI_HOME>/registry/<tool>.json).
+    const std::string archivoMcp = (base / "ubicacion" / "registry" / "mcp.json").string();
+    UbicacionMotor::RegistroHerramienta regMcp;
+    regMcp.tool = "mcp";
+    regMcp.version = "0.1.0";
+    regMcp.ejecutable = (base / "bin" / "FunshiMCP").string();
+    regMcp.comando = regMcp.ejecutable;
+    regMcp.args = {"--stdio"};
+    regMcp.transporte = "stdio";
+    CHECK(UbicacionMotor::anotarHerramienta(archivoMcp, regMcp, error),
+          "anota herramienta MCP en registry/");
+    UbicacionMotor::RegistroHerramienta regLeido;
+    CHECK(UbicacionMotor::leerHerramienta(archivoMcp, regLeido) &&
+              regLeido.tool == "mcp" && regLeido.transporte == "stdio" &&
+              regLeido.args.size() == 1 && regLeido.args[0] == "--stdio",
+          "lee correctamente la entrada del registro MCP");
+    const std::string archivoEngine = (base / "ubicacion" / "registry" / "engine.json").string();
+    UbicacionMotor::RegistroHerramienta regEngine;
+    regEngine.tool = "engine";
+    regEngine.raizDatos = raiz.string();
+    regEngine.ejecutable = (base / "bin" / "FunshiEngineGL").string();
+    CHECK(UbicacionMotor::anotarHerramienta(archivoEngine, regEngine, error),
+          "anota engine en registry/");
+    CHECK(UbicacionMotor::leer(archivoEngine, leidos) &&
+              fs::equivalent(leidos.raizDatos, raiz) &&
+              leidos.ejecutable == regEngine.ejecutable,
+          "UbicacionMotor::leer entiende el esquema registry/engine.json");
+    CHECK(!ProjectPaths::directorioFunshiHome().empty(),
+          "directorioFunshiHome resuelve una raiz de ecosistema");
 }

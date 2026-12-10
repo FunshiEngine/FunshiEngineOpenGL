@@ -17,7 +17,7 @@
 ; ============================================================================
 
 #define MiNombre "FunshiEngineGL"
-#define MiVersion "0.6.1"
+#define MiVersion "0.6.2"
 #define MiCanal "alpha"          ; demo | alpha | beta | rc
 #define MiExe "FunshiEngineGL.exe"
 ; MiEdicion se construye con + (expresion evaluada por ISPP): un literal de
@@ -34,6 +34,7 @@ AppPublisher=FunshiEngineGL
 AppComments=Camara y editor de escenas 3D con OpenGL e ImGui
 DefaultDirName={autopf}\FunshiEngineGL
 DefaultGroupName=FunshiEngineGL
+SetupIconFile=..\icon\app.ico
 UninstallDisplayIcon={app}\{#MiExe}
 Compression=lzma2
 SolidCompression=yes
@@ -65,26 +66,30 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 ; ============================================================================
-;  Componentes opcionales: FunshiEngineCLI y FunshiEngineAI no viajan dentro
-;  del instalador. Si se marcan, se descargan de la ultima GitHub Release de
-;  cada repositorio (ver [Code]) y se extraen en {app}\FunshiEngineCLI y
-;  {app}\FunshiEngineAI. Sin internet el motor se instala igual y se avisa.
+;  Componentes opcionales: FunshiEngineCLI, FunshiEngineAI y FunshiEngineMCP
+;  no viajan dentro del instalador. Si se marcan, se descargan de la ultima
+;  GitHub Release de cada repositorio (ver [Code]) y se extraen en
+;  {app}\FunshiEngineCLI, {app}\FunshiEngineAI y {app}\FunshiEngineMCP.
+;  Sin internet (o si una release todavia no existe) el motor se instala igual
+;  y se avisa al final.
 ; ============================================================================
 [Types]
 Name: "motor"; Description: "Solo el motor y el editor"
-Name: "completa"; Description: "Completa (descarga FunshiEngineCLI y FunshiEngineAI)"
+Name: "completa"; Description: "Completa (descarga FunshiEngineCLI, FunshiEngineAI y FunshiEngineMCP)"
 Name: "personalizada"; Description: "Personalizada"; Flags: iscustom
 
 [Components]
 Name: "motor"; Description: "FunshiEngineGL (motor y editor)"; Types: motor completa personalizada; Flags: fixed
 Name: "cli"; Description: "FunshiEngineCLI: linea de comandos (se descarga de internet)"; Types: completa
 Name: "ai"; Description: "FunshiEngineAI: asistente de escritorio (se descarga de internet)"; Types: completa
+Name: "mcp"; Description: "FunshiEngineMCP: servidor MCP para agentes e IA (se descarga de internet)"; Types: completa
 
 [Tasks]
-Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
+Name: "desktopicon"; Description: "Crear acceso directo en el escritorio para {#MiNombre}"; GroupDescription: "Accesos directos en el escritorio:"
+Name: "desktopicon_ai"; Description: "Crear acceso directo en el escritorio para FunshiEngineAI"; GroupDescription: "Accesos directos en el escritorio:"; Components: ai
 
 [Files]
-Source: "{#MiExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#MiExe}"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: InstalarComponentes
 
 Source: "*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Imagenes\*"; DestDir: "{app}\Imagenes"; Flags: ignoreversion recursesubdirs
@@ -95,26 +100,28 @@ Source: "..\..\..\NOTICE"; DestDir: "{app}\licencia"; Flags: ignoreversion
 Source: "..\..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}\licencia"; Flags: ignoreversion
 
 ; ============================================================================
-; FunshiEngine-DATA solo contiene lo que el usuario crea: sus proyectos
-; (<nombre>\Memory\Binarios\Scene y <nombre>\src<nombre>) y la configuracion
-; (Configuracion.json + imgui.ini). No se pre-crean Modelos/Texturas/Imagenes:
-; eso lo decide el editor al crear cada proyecto (EditorConfig.cpp).
-; Se crea la raiz vacia para que el primer arranque no falle al escribir
-; Configuracion.json (SceneSerializer NO crea directorios por su cuenta).
+; Raiz compartida del ecosistema (FUNSHI_HOME = %LOCALAPPDATA%\FunshiEngine):
+; separa los datos del usuario (proyectos, modelos IA, credenciales y registro)
+; de la carpeta de binarios {app}, evitando duplicar FunshiEngine-DATA o borrar
+; datos del usuario al actualizar/desinstalar.
 ; ============================================================================
 [Dirs]
-Name: "{app}\FunshiEngine-DATA"
+Name: "{localappdata}\FunshiEngine\FunshiEngine-DATA"
+Name: "{localappdata}\FunshiEngine\registry"
 
 [Icons]
-Name: "{group}\{#MiNombre} {#MiVersion} ({#MiCanal})"; Filename: "{app}\{#MiExe}"; WorkingDir: "{app}"
-Name: "{group}\Carpeta del proyecto (FunshiEngine-DATA)"; Filename: "{app}\FunshiEngine-DATA"; WorkingDir: "{app}"
-Name: "{autodesktop}\{#MiNombre} {#MiVersion} ({#MiCanal})"; Filename: "{app}\{#MiExe}"; WorkingDir: "{app}"; Tasks: desktopicon
-Name: "{group}\FunshiEngineAI"; Filename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; WorkingDir: "{app}\FunshiEngineAI"; Components: ai; Check: AiListaParaAccesoDirecto
+Name: "{group}\{#MiNombre} {#MiVersion} ({#MiCanal})"; Filename: "{app}\{#MiExe}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MiExe}"
+Name: "{group}\Carpeta del proyecto (FunshiEngine-DATA)"; Filename: "{localappdata}\FunshiEngine\FunshiEngine-DATA"; WorkingDir: "{localappdata}\FunshiEngine"
+Name: "{autodesktop}\{#MiNombre} {#MiVersion} ({#MiCanal})"; Filename: "{app}\{#MiExe}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MiExe}"; Tasks: desktopicon
+Name: "{group}\FunshiEngineAI"; Filename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; WorkingDir: "{app}\FunshiEngineAI"; IconFilename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; Components: ai; Check: AiListaParaAccesoDirecto
+Name: "{autodesktop}\FunshiEngineAI"; Filename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; WorkingDir: "{app}\FunshiEngineAI"; IconFilename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; Components: ai; Tasks: desktopicon_ai; Check: AiListaParaAccesoDirecto
 
 ; Lo descargado no esta en [Files]: se borra a mano al desinstalar.
+; Los datos de usuario en {localappdata}\FunshiEngine NO se borran.
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\FunshiEngineCLI"
 Type: filesandordirs; Name: "{app}\FunshiEngineAI"
+Type: filesandordirs; Name: "{app}\FunshiEngineMCP"
 
 [Registry]
 ; Proyectos .fnep: doble clic abre el proyecto en el editor. HKA es HKCU con
@@ -141,6 +148,7 @@ Filename: "{app}\{#MiExe}"; Description: "Ejecutar {#MiNombre} ahora"; WorkingDi
 ; Nombres fijos publicados por el workflow de release de cada repositorio.
 #define CliUrl "https://github.com/FunshiEngine/FunshiEngineCLI/releases/latest/download/FunshiEngineCLI-windows-x64.zip"
 #define AiUrl "https://github.com/FunshiEngine/FunshiEngineAI/releases/latest/download/FunshiEngineAI-windows-x64.zip"
+#define McpUrl "https://github.com/FunshiEngine/FunshiEngineMCP/releases/latest/download/FunshiEngineMCP-windows-x64.zip"
 
 [Code]
 const
@@ -153,8 +161,9 @@ var
   JdkAdvertencia: string;
   ComponentesAdvertencia: string;
   PaginaDescarga: TDownloadWizardPage;
-  CliDescargada, AiDescargada: Boolean;
-  CliIntentada, AiIntentada: Boolean;
+  CliDescargada, AiDescargada, McpDescargada: Boolean;
+  CliIntentada, AiIntentada, McpIntentada: Boolean;
+  ComponentesInstalados: Boolean;
 
 { Un JDK utilizable en <Raiz>: la biblioteca de la JVM Y el compilador. Comprobar
   solo jvm.dll daba un falso positivo con un JRE: el instalador decia "JDK
@@ -297,6 +306,11 @@ begin
     AiIntentada := True;
     AiDescargada := DescargarComponente('{#AiUrl}', 'FunshiEngineAI.zip', 'FunshiEngineAI');
   end;
+  if WizardIsComponentSelected('mcp') and not McpIntentada then
+  begin
+    McpIntentada := True;
+    McpDescargada := DescargarComponente('{#McpUrl}', 'FunshiEngineMCP.zip', 'FunshiEngineMCP');
+  end;
 end;
 
 { La descarga se hace al confirmar en "Listo para instalar", con la barra de
@@ -305,7 +319,7 @@ function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
   if (CurPageID = wpReady) and
-     (WizardIsComponentSelected('cli') or WizardIsComponentSelected('ai')) then
+     (WizardIsComponentSelected('cli') or WizardIsComponentSelected('ai') or WizardIsComponentSelected('mcp')) then
   begin
     PaginaDescarga.Show;
     try
@@ -370,21 +384,81 @@ end;
 
 function AiListaParaAccesoDirecto(): Boolean;
 begin
-  Result := AiDescargada;
+  Result := AiDescargada and FileExists(ExpandConstant('{app}\FunshiEngineAI\FunshiEngineAI.exe'));
+end;
+
+function EscaparJson(const S: string): string;
+begin
+  Result := S;
+  StringChangeEx(Result, '\', '\\', True);
+  StringChangeEx(Result, '"', '\"', True);
+end;
+
+function DirRegistroFunshi(): string;
+begin
+  Result := ExpandConstant('{localappdata}\FunshiEngine\registry');
+end;
+
+procedure RegistrarHerramientaJson(const Tool, Exe, DataDir, Transport: string);
+var
+  Dir, Archivo, Contenido: string;
+begin
+  Dir := DirRegistroFunshi();
+  ForceDirectories(Dir);
+  Archivo := Dir + '\' + Tool + '.json';
+  Contenido := '{' + NL +
+    '  "schemaVersion": 1,' + NL +
+    '  "tool": "' + EscaparJson(Tool) + '",' + NL +
+    '  "executable": "' + EscaparJson(Exe) + '"';
+  if DataDir <> '' then
+    Contenido := Contenido + ',' + NL + '  "dataDir": "' + EscaparJson(DataDir) + '"';
+  if Transport <> '' then
+  begin
+    Contenido := Contenido + ',' + NL +
+      '  "command": "' + EscaparJson(Exe) + '",' + NL +
+      '  "args": [],' + NL +
+      '  "transport": "' + EscaparJson(Transport) + '"';
+  end;
+  Contenido := Contenido + NL + '}' + NL;
+  SaveStringToFile(Archivo, Contenido, False);
 end;
 
 procedure InstalarComponentes();
+var
+  DataDir: string;
 begin
+  if ComponentesInstalados then Exit;
+  ComponentesInstalados := True;
+  DataDir := ExpandConstant('{localappdata}\FunshiEngine\FunshiEngine-DATA');
+  RegistrarHerramientaJson('engine', ExpandConstant('{app}\{#MiExe}'), DataDir, '');
   if CliDescargada and ExtraerComponente('FunshiEngineCLI.zip', 'FunshiEngineCLI') then
+  begin
     AgregarAlPath(ExpandConstant('{app}\FunshiEngineCLI'));
-  if AiDescargada then
-    ExtraerComponente('FunshiEngineAI.zip', 'FunshiEngineAI');
+    RegistrarHerramientaJson('cli', ExpandConstant('{app}\FunshiEngineCLI\FunshiCLI.exe'), DataDir, '');
+  end;
+  if AiDescargada and ExtraerComponente('FunshiEngineAI.zip', 'FunshiEngineAI') then
+    RegistrarHerramientaJson('ai', ExpandConstant('{app}\FunshiEngineAI\FunshiEngineAI.exe'), '', '');
+  if McpDescargada and ExtraerComponente('FunshiEngineMCP.zip', 'FunshiEngineMCP') then
+  begin
+    AgregarAlPath(ExpandConstant('{app}\FunshiEngineMCP'));
+    RegistrarHerramientaJson('mcp', ExpandConstant('{app}\FunshiEngineMCP\FunshiMCP.exe'), DataDir, 'stdio');
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Dir: string;
 begin
   if CurUninstallStep = usPostUninstall then
+  begin
     QuitarDelPath(ExpandConstant('{app}\FunshiEngineCLI'));
+    QuitarDelPath(ExpandConstant('{app}\FunshiEngineMCP'));
+    Dir := DirRegistroFunshi();
+    DeleteFile(Dir + '\engine.json');
+    DeleteFile(Dir + '\cli.json');
+    DeleteFile(Dir + '\ai.json');
+    DeleteFile(Dir + '\mcp.json');
+  end;
 end;
 
 { Preparacion: si no hay JDK, se ofrece traer Adoptium Temurin 17. El MSI se

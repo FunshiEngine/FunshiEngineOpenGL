@@ -32,18 +32,11 @@ namespace UbicacionMotor {
 
 namespace {
 constexpr int kVersion = 1;
-}  // namespace
 
-std::string archivoPorDefecto() {
-    const std::string usuario = ProjectPaths::directorioDatosPorUsuario();
-    if (usuario.empty()) return std::string();
-    return (fs::path(usuario) / "ubicacion-motor.json").string();
-}
-
-bool anotar(const std::string& archivo, const Datos& datos, std::string& error) {
+bool escribirJsonAtomico(const std::string& archivo, const nlohmann::json& j, std::string& error) {
     error.clear();
-    if (archivo.empty() || datos.raizDatos.empty()) {
-        error = "Falta el archivo o la carpeta de datos";
+    if (archivo.empty()) {
+        error = "Falta la ruta del archivo";
         return false;
     }
     std::error_code ec;
@@ -53,13 +46,6 @@ bool anotar(const std::string& archivo, const Datos& datos, std::string& error) 
         error = "No se pudo crear la carpeta de " + archivo + ": " + ec.message();
         return false;
     }
-    nlohmann::json j;
-    j["version"] = kVersion;
-    j["raizDatos"] = fs::path(datos.raizDatos).lexically_normal().string();
-    j["ejecutable"] = datos.ejecutable;
-
-    // Temporal + renombrar: la CLI puede leer mientras el editor escribe y
-    // nunca tiene que ver un archivo a medias.
     const fs::path temporal = fs::path(archivo + ".tmp");
     {
         std::ofstream salida(temporal, std::ios::binary | std::ios::trunc);
@@ -88,6 +74,39 @@ bool anotar(const std::string& archivo, const Datos& datos, std::string& error) 
     }
     return true;
 }
+}  // namespace
+
+std::string archivoPorDefecto() {
+    const std::string usuario = ProjectPaths::directorioDatosPorUsuario();
+    if (usuario.empty()) return std::string();
+    return (fs::path(usuario) / "ubicacion-motor.json").string();
+}
+
+std::string directorioRegistro() {
+    const std::string home = ProjectPaths::directorioFunshiHome();
+    if (home.empty()) return std::string();
+    return (fs::path(home) / "registry").string();
+}
+
+std::string archivoRegistroHerramienta(const std::string& tool) {
+    if (tool.empty()) return std::string();
+    const std::string dir = directorioRegistro();
+    if (dir.empty()) return std::string();
+    return (fs::path(dir) / (tool + ".json")).string();
+}
+
+bool anotar(const std::string& archivo, const Datos& datos, std::string& error) {
+    error.clear();
+    if (archivo.empty() || datos.raizDatos.empty()) {
+        error = "Falta el archivo o la carpeta de datos";
+        return false;
+    }
+    nlohmann::json j;
+    j["version"] = kVersion;
+    j["raizDatos"] = fs::path(datos.raizDatos).lexically_normal().string();
+    j["ejecutable"] = datos.ejecutable;
+    return escribirJsonAtomico(archivo, j, error);
+}
 
 bool leer(const std::string& archivo, Datos& datos) {
     if (archivo.empty()) return false;
@@ -95,10 +114,19 @@ bool leer(const std::string& archivo, Datos& datos) {
     if (!entrada) return false;
     const nlohmann::json j = nlohmann::json::parse(entrada, nullptr, false);
     if (j.is_discarded() || !j.is_object()) return false;
-    if (!j.contains("raizDatos") || !j["raizDatos"].is_string()) return false;
+    std::string raiz;
+    if (j.contains("dataDir") && j["dataDir"].is_string()) {
+        raiz = j["dataDir"].get<std::string>();
+    } else if (j.contains("raizDatos") && j["raizDatos"].is_string()) {
+        raiz = j["raizDatos"].get<std::string>();
+    } else {
+        return false;
+    }
     Datos leidos;
-    leidos.raizDatos = j["raizDatos"].get<std::string>();
-    if (j.contains("ejecutable") && j["ejecutable"].is_string())
+    leidos.raizDatos = raiz;
+    if (j.contains("executable") && j["executable"].is_string())
+        leidos.ejecutable = j["executable"].get<std::string>();
+    else if (j.contains("ejecutable") && j["ejecutable"].is_string())
         leidos.ejecutable = j["ejecutable"].get<std::string>();
     std::error_code ec;
     if (leidos.raizDatos.empty() || !fs::is_directory(fs::path(leidos.raizDatos), ec))
@@ -107,11 +135,74 @@ bool leer(const std::string& archivo, Datos& datos) {
     return true;
 }
 
+bool anotarHerramienta(const std::string& archivo, const RegistroHerramienta& reg, std::string& error) {
+    error.clear();
+    if (archivo.empty() || reg.tool.empty()) {
+        error = "Falta el archivo o el nombre de la herramienta";
+        return false;
+    }
+    nlohmann::json j;
+    j["schemaVersion"] = kVersion;
+    j["tool"] = reg.tool;
+    if (!reg.version.empty()) j["version"] = reg.version;
+    if (!reg.ejecutable.empty()) j["executable"] = fs::path(reg.ejecutable).lexically_normal().string();
+    if (!reg.raizDatos.empty()) j["dataDir"] = fs::path(reg.raizDatos).lexically_normal().string();
+    if (!reg.comando.empty()) j["command"] = reg.comando;
+    if (!reg.args.empty()) j["args"] = reg.args;
+    if (!reg.transporte.empty()) j["transport"] = reg.transporte;
+    return escribirJsonAtomico(archivo, j, error);
+}
+
+bool leerHerramienta(const std::string& archivo, RegistroHerramienta& reg) {
+    if (archivo.empty()) return false;
+    std::ifstream entrada(fs::path(archivo), std::ios::binary);
+    if (!entrada) return false;
+    const nlohmann::json j = nlohmann::json::parse(entrada, nullptr, false);
+    if (j.is_discarded() || !j.is_object()) return false;
+    if (!j.contains("tool") || !j["tool"].is_string()) return false;
+    RegistroHerramienta leido;
+    leido.tool = j["tool"].get<std::string>();
+    if (j.contains("version") && j["version"].is_string()) leido.version = j["version"].get<std::string>();
+    if (j.contains("executable") && j["executable"].is_string()) leido.ejecutable = j["executable"].get<std::string>();
+    if (j.contains("dataDir") && j["dataDir"].is_string()) leido.raizDatos = j["dataDir"].get<std::string>();
+    if (j.contains("command") && j["command"].is_string()) leido.comando = j["command"].get<std::string>();
+    if (j.contains("transport") && j["transport"].is_string()) leido.transporte = j["transport"].get<std::string>();
+    if (j.contains("args") && j["args"].is_array()) {
+        for (const auto& item : j["args"]) {
+            if (item.is_string()) leido.args.push_back(item.get<std::string>());
+        }
+    }
+    reg = std::move(leido);
+    return true;
+}
+
 bool anotarEsteProceso(std::string& error) {
     Datos datos;
     datos.raizDatos = ProjectPaths::directorioBase();
     datos.ejecutable = ProjectPaths::rutaEjecutable();
-    return anotar(archivoPorDefecto(), datos, error);
+
+    RegistroHerramienta reg;
+    reg.tool = "engine";
+#ifdef FUNSHI_VERSION
+    reg.version = FUNSHI_VERSION;
+#endif
+    reg.ejecutable = datos.ejecutable;
+    reg.raizDatos = datos.raizDatos;
+
+    std::string errRegistro;
+    const std::string archivoReg = archivoRegistroHerramienta("engine");
+    const bool okRegistro = !archivoReg.empty() && anotarHerramienta(archivoReg, reg, errRegistro);
+
+    std::string errLegacy;
+    const std::string archivoLegacy = archivoPorDefecto();
+    const bool okLegacy = !archivoLegacy.empty() && anotar(archivoLegacy, datos, errLegacy);
+
+    if (okRegistro || okLegacy) {
+        error.clear();
+        return true;
+    }
+    error = !errRegistro.empty() ? errRegistro : errLegacy;
+    return false;
 }
 
 }  // namespace UbicacionMotor
