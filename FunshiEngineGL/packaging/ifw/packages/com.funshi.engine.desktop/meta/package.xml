@@ -6,7 +6,7 @@
         con el icono de la aplicacion.
     </Description>
     <Name>com.funshi.engine.desktop</Name>
-    <Version>0.6.1</Version>
+    <Version>0.6.2</Version>
     <ReleaseDate>2026-12-09</ReleaseDate>
     <Default>true</Default>
     <Script>installscript.qs</Script>
