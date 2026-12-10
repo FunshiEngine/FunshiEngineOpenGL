@@ -76,7 +76,10 @@ bool esReservado(const std::string& nombre) {
         // Cache de los mods (CargadorMods::directorioCacheMods): se crea al
         // cargar mods, tambien en la raiz de datos; sin reserva, la migracion
         // la movia a Proyects/ como un proyecto falso llamado "cache".
-        "cache"
+        "cache",
+        // Toolchains descargados (Android SDK/NDK/emulador/scrcpy/Rust/Kotlin):
+        // viven en la raiz de datos y no deben migrarse como proyectos legacy.
+        "Toolchains"
     };
     for (const char* r : reservados) {
         if (nombre == r) return true;
