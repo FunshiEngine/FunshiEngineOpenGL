@@ -118,7 +118,13 @@ const ApiScriptGameObject* tablaApi() {
         /* .terrenoEsHueco = */ [](const void*, float, float) { return false; },
         /* .terrenoObtenerCapaDominante = */ [](const void*, float, float) { return -1; },
         /* .spriteFijarTextura = */ [](void*, const char*) { return false; },
-        /* .version = */ 11,
+        /* --- v12 (runtime v23) --- */
+        /* .animSetBool = */ [](void*, const char*, bool) { return false; },
+        /* .animSetInt = */ [](void*, const char*, int) { return false; },
+        /* .animSetFloat = */ [](void*, const char*, float) { return false; },
+        /* .animTrigger = */ [](void*, const char*) { return false; },
+        /* .animEstadoActual = */ [](const void*) { return ""; },
+        /* .version = */ 12,
     };
     return &tabla;
 }

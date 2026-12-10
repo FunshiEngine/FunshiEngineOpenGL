@@ -58,6 +58,10 @@ TipoArchivo clasificarJson(const std::string& texto) {
     // Perfil de particulas: vida y velocidad son obligatorias en LectorPerfil.
     if (raiz.contains("vida") && raiz.contains("velocidad"))
         return TipoArchivo::PerfilParticulas;
+    // Grafo de estados de animacion (.animgraph.json): estados + transiciones.
+    if (raiz.contains("estados") && raiz["estados"].is_array() &&
+        raiz.contains("transiciones") && raiz["transiciones"].is_array())
+        return TipoArchivo::GrafoAnimacion;
     // Clip de animacion de Transform (.anim.json): lista de keyframes.
     if (raiz.contains("keyframes") && raiz["keyframes"].is_array())
         return TipoArchivo::ClipAnimacion;
@@ -102,6 +106,7 @@ const char* nombre(TipoArchivo tipo) {
     case TipoArchivo::Tileset: return "Tileset";
     case TipoArchivo::PerfilParticulas: return "Perfil de particulas";
     case TipoArchivo::ClipAnimacion: return "Clip de animacion";
+    case TipoArchivo::GrafoAnimacion: return "Diagrama de animacion";
     case TipoArchivo::InterfazHtml: return "Interfaz HTML";
     case TipoArchivo::ScriptCpp: return "Script C++";
     case TipoArchivo::ScriptJava: return "Script Java";
