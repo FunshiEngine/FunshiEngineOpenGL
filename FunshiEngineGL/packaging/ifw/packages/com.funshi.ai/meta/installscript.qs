@@ -24,7 +24,14 @@ var DESCARGAR =
     "fi; " +
     "if command -v update-desktop-database >/dev/null 2>&1; then " +
     "  update-desktop-database \"$HOME/.local/share/applications\" >/dev/null 2>&1 || true; " +
-    "fi";
+    "fi; " +
+    "fhome=\"${FUNSHI_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/FunshiEngine}\"; " +
+    "mkdir -p \"$fhome/registry\"; reg=\"$fhome/registry/ai.json\"; " +
+    "printf '{\\n  \"schemaVersion\": 1,\\n  \"tool\": \"ai\",\\n  \"executable\": \"%s/FunshiEngineAI/bin/FunshiEngineAI\"\\n}\\n' \"$1\" > \"$reg.tmp\" && mv -f \"$reg.tmp\" \"$reg\"";
+
+var DESREGISTRAR =
+    "fhome=\"${FUNSHI_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/FunshiEngine}\"; " +
+    "rm -f \"$fhome/registry/ai.json\"";
 
 function Component()
 {
@@ -39,7 +46,7 @@ Component.prototype.createOperations = function()
     var iconoUsuario = home + "/.local/share/icons/hicolor/256x256/apps/funshiengineai.png";
 
     component.addOperation("Execute", "sh", "-c", DESCARGAR, URL_AI, destino, iconoUsuario,
-        "UNDOEXECUTE", "rm", "-rf", carpeta, iconoUsuario);
+        "UNDOEXECUTE", "sh", "-c", DESREGISTRAR + "; rm -rf \"$0\" \"$1\"", carpeta, iconoUsuario);
     component.addOperation("CreateDesktopEntry",
         home + "/.local/share/applications/FunshiEngineAI.desktop",
         "Type=Application\n" +

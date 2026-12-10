@@ -11,7 +11,14 @@ var INSTALAR_ICONO =
     "fi; " +
     "if command -v update-desktop-database >/dev/null 2>&1; then " +
     "  update-desktop-database \"$HOME/.local/share/applications\" >/dev/null 2>&1 || true; " +
-    "fi";
+    "fi; " +
+    "fhome=\"${FUNSHI_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/FunshiEngine}\"; " +
+    "mkdir -p \"$fhome/FunshiEngine-DATA\" \"$fhome/registry\"; reg=\"$fhome/registry/engine.json\"; " +
+    "printf '{\\n  \"schemaVersion\": 1,\\n  \"tool\": \"engine\",\\n  \"executable\": \"%s/FunshiEngineGL\",\\n  \"dataDir\": \"%s/FunshiEngine-DATA\"\\n}\\n' \"$2\" \"$fhome\" > \"$reg.tmp\" && mv -f \"$reg.tmp\" \"$reg\"";
+
+var DESREGISTRAR =
+    "fhome=\"${FUNSHI_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/FunshiEngine}\"; " +
+    "rm -f \"$fhome/registry/engine.json\"";
 
 function Component()
 {
@@ -25,8 +32,8 @@ Component.prototype.createOperations = function()
     var iconoOrigen = destino + "/Imagenes/logo_256.png";
     var iconoUsuario = home + "/.local/share/icons/hicolor/256x256/apps/funshienginegl.png";
 
-    component.addOperation("Execute", "sh", "-c", INSTALAR_ICONO, iconoOrigen, iconoUsuario,
-        "UNDOEXECUTE", "rm", "-f", iconoUsuario);
+    component.addOperation("Execute", "sh", "-c", INSTALAR_ICONO, iconoOrigen, iconoUsuario, destino,
+        "UNDOEXECUTE", "sh", "-c", DESREGISTRAR + "; rm -f \"$0\"", iconoUsuario);
 
     component.addOperation("CreateDesktopEntry",
         home + "/.local/share/applications/FunshiEngineGL.desktop",

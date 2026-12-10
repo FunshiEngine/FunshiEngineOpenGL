@@ -20,13 +20,14 @@
 #define CONFIGURACION_UBICACIONMOTOR_H
 
 #include <string>
+#include <vector>
 
-// Donde esta el editor y cual es su carpeta de datos.
+// Donde esta el editor y registro compartido de herramientas del ecosistema.
 //
-// Cada ejecutable resuelve su carpeta de datos junto a si mismo, asi que la
-// CLI (compilada en otra carpeta) y el editor terminaban con carpetas de
-// proyectos distintas. El editor anota la suya al arrancar en un archivo fijo
-// por usuario; la CLI la lee y, si nadie configuro otra, usa la misma.
+// Cada herramienta publica su propio archivo atomico en
+// <FUNSHI_HOME>/registry/<tool>.json (engine, cli, assets, ai, mcp) para
+// evitar colisiones entre procesos. Ademas el editor mantiene el archivo
+// legacy ubicacion-motor.json por retrocompatibilidad con versiones previas.
 namespace UbicacionMotor {
 
 struct Datos {
@@ -34,20 +35,40 @@ struct Datos {
     std::string ejecutable;  // ruta del ejecutable del editor
 };
 
+struct RegistroHerramienta {
+    std::string tool;        // engine | cli | assets | ai | mcp
+    std::string version;     // version de la herramienta (opcional)
+    std::string ejecutable;  // ruta al ejecutable o binario principal
+    std::string raizDatos;   // raiz de datos efectiva (si aplica)
+    std::string comando;     // comando de lanzamiento (ej. servidor MCP stdio)
+    std::vector<std::string> args;
+    std::string transporte;  // ej. "stdio" para MCP
+};
+
 // <carpeta de datos por usuario>/ubicacion-motor.json; vacia si el proceso no
 // tiene carpeta de usuario.
 std::string archivoPorDefecto();
+
+// <FUNSHI_HOME>/registry y <FUNSHI_HOME>/registry/<tool>.json.
+std::string directorioRegistro();
+std::string archivoRegistroHerramienta(const std::string& tool);
 
 // Escribe el archivo de forma atomica (temporal + renombrar). false con el
 // motivo en `error` si no se pudo.
 bool anotar(const std::string& archivo, const Datos& datos, std::string& error);
 
-// Lee el archivo. false si no existe, no se entiende o su carpeta de datos ya
-// no existe (un editor borrado o movido no cuenta).
+// Lee el archivo (acepta tanto el formato legacy ubicacion-motor.json como
+// registry/engine.json). false si no existe, no se entiende o su carpeta de
+// datos ya no existe.
 bool leer(const std::string& archivo, Datos& datos);
 
-// Anota la carpeta de datos y el ejecutable de este proceso en el archivo por
-// defecto. Lo llama solo el editor al arrancar.
+// Registra o lee una herramienta en el registro del ecosistema (escritura atomica).
+bool anotarHerramienta(const std::string& archivo, const RegistroHerramienta& reg, std::string& error);
+bool leerHerramienta(const std::string& archivo, RegistroHerramienta& reg);
+
+// Anota la carpeta de datos y el ejecutable de este proceso en
+// <FUNSHI_HOME>/registry/engine.json y en el archivo legacy ubicacion-motor.json.
+// Lo llama solo el editor al arrancar.
 bool anotarEsteProceso(std::string& error);
 
 }  // namespace UbicacionMotor

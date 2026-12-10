@@ -162,7 +162,7 @@ if(NOT TARGET funshi_assets)
         include(FetchContent)
         FetchContent_Declare(funshi_assets
             GIT_REPOSITORY https://github.com/FunshiEngine/FunshiEngineAssets.git
-            GIT_TAG 31fc569dbc4cdeb88b7923a3bd5060e223f1292e)
+            GIT_TAG 56a948521e325220dc0d84068d49073696b12a6f)
         FetchContent_MakeAvailable(funshi_assets)
     endif()
     target_link_libraries(funshi_assets PUBLIC funshi_stb)
