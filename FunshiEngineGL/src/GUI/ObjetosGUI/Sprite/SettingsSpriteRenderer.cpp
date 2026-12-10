@@ -23,6 +23,8 @@
 #include <imgui.h>
 
 #include "../../../Assets/Imagenes/StbImageLoader.h"
+#include "../../../Configuracion/EditorConfig.h"
+#include "../../../Events/EditorEventBus.h"
 #include "../../../Herramientas/TypeUtils.h"
 #include "../../../Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../../../Objetos/GameObject.h"
@@ -98,6 +100,19 @@ void SettingsSpriteRenderer::showDataComponent() {
     textos.ninguno = tr(Texto::NingunaImagen);
     std::string elegida;
     if (selector_.dibujar(contexto_, ruta, textos, elegida)) asignarTextura(elegida);
+
+    if (editorEventBus_ && Widgets::botonAncho("Editar en pestana Sprites")) {
+        EditorEvent ev;
+        ev.type = EditorEventType::AbrirEnEditorSprites;
+        if (!ruta.empty()) ev.ruta = EditorConfig::absolutizarRuta(ruta);
+        editorEventBus_->publish(ev);
+    }
+
+    bool filtroCercano = sprite->getFiltroCercano();
+    if (Widgets::casilla("Filtro pixel-art (Nearest)", &filtroCercano)) {
+        sprite->setFiltroCercano(filtroCercano);
+        if (gameObject_) gameObject_->setDirty(true);
+    }
 
     float tamano[2] = {sprite->getTamano()[0], sprite->getTamano()[1]};
     if (Widgets::campoVector2(tr(Texto::Tamano), tamano, 0.05f, 0.0f, 0.0f, "%.3f"))

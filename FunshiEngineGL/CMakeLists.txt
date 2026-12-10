@@ -891,6 +891,23 @@ set_target_properties(animador-esqueletico-tests PROPERTIES
 )
 add_test(NAME animador-esqueletico-tests COMMAND animador-esqueletico-tests)
 
+# --- Pruebas headless de diagramas de animacion, editor de sprites y arbol ----
+add_executable(animacion-estados-y-sprites-tests
+    ${FUNSHI_TESTS_CI_DIR}/AnimacionEstadosYSpritesTests.cpp
+)
+target_include_directories(animacion-estados-y-sprites-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(animacion-estados-y-sprites-tests PRIVATE funshi_engine)
+set_target_properties(animacion-estados-y-sprites-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME animacion-estados-y-sprites-tests COMMAND animacion-estados-y-sprites-tests)
+
 # --- Prueba headless del campo texturaParticula del emisor -------------------
 add_executable(particulas-textura-tests
     ${SRC_DIR}/Objetos/Componentes/Efectos/EmisorParticulas.cpp

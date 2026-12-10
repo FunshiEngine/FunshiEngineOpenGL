@@ -447,9 +447,9 @@ void SceneMenuBarInterface::dibujarHerramientas() {
                                             ImVec2(max.x, max.y - 1.0f),
                                             ImGui::GetColorU32(ImGuiCol_Border));
 
-        // Izquierda: herramienta del gizmo y su sistema de ejes.
+        // Izquierda: herramienta del gizmo y su sistema de ejes (solo en Escena).
         const bool enJuego = modoJuego_ && *modoJuego_;
-        ImGui::BeginDisabled(enJuego);
+        ImGui::BeginDisabled(enJuego || espacioActivo_ != EspacioTrabajoEditor::Escena);
         if (leerOperacion_ && fijarOperacion_) {
             const Widgets::Segmento herramientas[] = {
                 {icono("Component-Image/Transform/comp-transform-white.png"),
@@ -483,6 +483,11 @@ void SceneMenuBarInterface::dibujarHerramientas() {
 
         // Centro: simulacion.
         dibujarBotonesSimulacion(ImGui::GetFrameHeight());
+
+        // Derecha: pestanas de espacio de trabajo (Escena / Animaciones / Sprites).
+        ImGui::BeginDisabled(enJuego);
+        dibujarEspaciosTrabajo();
+        ImGui::EndDisabled();
     }
     ImGui::End();
     Widgets::terminarEstilo();
@@ -496,6 +501,35 @@ void SceneMenuBarInterface::dibujarHerramientas() {
             mostrarExportDialog_ = false;
             exportDialog_.reset();
         }
+    }
+}
+
+void SceneMenuBarInterface::dibujarEspaciosTrabajo() {
+    const Widgets::Segmento espacios[] = {
+        {icono("Inspector/scene-white.png"), "Escena",
+         "Cambiar al espacio de trabajo Escena (Ctrl+1)"},
+        {ImTextureID_Invalid, "Animaciones",
+         "Cambiar al espacio de trabajo Animaciones (Ctrl+2)"},
+        {ImTextureID_Invalid, "Sprites",
+         "Cambiar al espacio de trabajo Sprites (Ctrl+3)"}};
+    static constexpr EspacioTrabajoEditor kEspacios[] = {
+        EspacioTrabajoEditor::Escena,
+        EspacioTrabajoEditor::Animaciones,
+        EspacioTrabajoEditor::Sprites};
+    int elegido = 0;
+    for (int i = 0; i < 3; ++i) {
+        if (espacioActivo_ == kEspacios[i]) {
+            elegido = i;
+            break;
+        }
+    }
+    const float ancho = Widgets::anchoGrupo(espacios, 3);
+    const float xDerecha = ImGui::GetWindowWidth() - ancho - Ui::px(8.0f);
+    ImGui::SameLine();
+    ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX() + Ui::px(8.0f), xDerecha));
+    if (Widgets::grupoSegmentado("##espaciosTrabajo", espacios, 3, &elegido) &&
+        elegido >= 0 && onCambiarEspacio_) {
+        onCambiarEspacio_(kEspacios[elegido]);
     }
 }
 
@@ -671,4 +705,15 @@ void SceneMenuBarInterface::abrirRegistro() {
 void SceneMenuBarInterface::endGUI() { ImGui::PopID(); }
 void SceneMenuBarInterface::printGUI() {
     if (stateGUI) { initGUI(); contentGUI(); endGUI(); }
+}
+
+void SceneMenuBarInterface::printGUIFijaArriba(float x, float y, float ancho,
+                                               float alto) {
+    (void)x;
+    (void)y;
+    (void)ancho;
+    (void)alto;
+    // Las franjas de menu, herramientas y estado ya se fijan al viewport
+    // principal via BeginMainMenuBar/BeginViewportSideBar.
+    printGUI();
 }

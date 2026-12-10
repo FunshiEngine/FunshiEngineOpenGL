@@ -17,6 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MainDetalle.h"
+#include "GUI/Tema/Escala.h"
+#include <algorithm>
 
 // Bucle principal del editor.
 void ejecutarBucle(ContextoEditor& c) {
@@ -59,10 +61,10 @@ void ejecutarBucle(ContextoEditor& c) {
         Time::limitFPS(FPS);
         deltaTime = Time::getDeltaTime();
 
-        // Movimiento contino de la camara desde la maquina de estado de
-        // teclas (diagonales W+A, W+D, ... normalizadas a la misma velocidad
-        // que un solo eje).
-        input->aplicarMovimiento(deltaTime);
+        // Movimiento continuo de la camara solo cuando el espacio activo es Escena.
+        if (managerOfGUI->espacioActivo() == EspacioTrabajoEditor::Escena) {
+            input->aplicarMovimiento(deltaTime);
+        }
 
         // La apariencia se aplica por eventos (EditorEventBus/AparienciaCambio)
         // cuando el usuario la cambia en Opciones; ya no se relee el menu y se
@@ -221,30 +223,69 @@ void ejecutarBucle(ContextoEditor& c) {
             editorConfig.volcarGuardadoGeneral();
 
             if (sceneRunning) {
-                ImGui::PushStyleVar(
-                    ImGuiStyleVar_Alpha,
-                    scene->isEditorGUIVisible() ? 1.0f : 0.0f);
-                managerOfGUI->getDockSpaceGUI()->printGUI();
-                ImGui::BeginDisabled(scene->isModoJuego() ||
-                                     !scene->isEditorGUIVisible());
-                treeFilesInterface->printGUI();
-                contentFolderInterface->printGUI();
-                ImGui::EndDisabled();
-                ImGui::PopStyleVar();
-                scene->gameScene();
-                // Paneles que aportan los mods cargados: cada uno es una
-                // ventana propia que el motor dibuja alrededor del callback
-                // que entrego el mod.
-                managerOfGUI->getPanelesModsGUI()->printGUI();
-                managerOfGUI->getDockSpaceGUI()->repararVentanasFlotantes();
+                // En modo juego siempre volvemos al espacio Escena.
+                if (scene->isModoJuego() &&
+                    managerOfGUI->espacioActivo() != EspacioTrabajoEditor::Escena) {
+                    managerOfGUI->setEspacioActivo(EspacioTrabajoEditor::Escena);
+                }
+
+                // Atajos globales Ctrl+1 / Ctrl+2 / Ctrl+3 para cambiar de espacio.
+                const ImGuiIO& ioEspacio = ImGui::GetIO();
+                if (!scene->isModoJuego() && ioEspacio.KeyCtrl && !ioEspacio.WantTextInput) {
+                    if (ImGui::IsKeyPressed(ImGuiKey_1))
+                        managerOfGUI->setEspacioActivo(EspacioTrabajoEditor::Escena);
+                    else if (ImGui::IsKeyPressed(ImGuiKey_2))
+                        managerOfGUI->setEspacioActivo(EspacioTrabajoEditor::Animaciones);
+                    else if (ImGui::IsKeyPressed(ImGuiKey_3))
+                        managerOfGUI->setEspacioActivo(EspacioTrabajoEditor::Sprites);
+                }
+
+                const EspacioTrabajoEditor espacioActual =
+                    managerOfGUI->espacioActivo();
+                if (espacioActual == EspacioTrabajoEditor::Escena) {
+                    ImGui::PushStyleVar(
+                        ImGuiStyleVar_Alpha,
+                        scene->isEditorGUIVisible() ? 1.0f : 0.0f);
+                    managerOfGUI->getDockSpaceGUI()->printGUI();
+                    ImGui::BeginDisabled(scene->isModoJuego() ||
+                                         !scene->isEditorGUIVisible());
+                    treeFilesInterface->printGUI();
+                    contentFolderInterface->printGUI();
+                    ImGui::EndDisabled();
+                    ImGui::PopStyleVar();
+                    scene->gameScene();
+                    // Paneles que aportan los mods cargados: cada uno es una
+                    // ventana propia que el motor dibuja alrededor del callback
+                    // que entrego el mod.
+                    managerOfGUI->getPanelesModsGUI()->printGUI();
+                    managerOfGUI->getDockSpaceGUI()->repararVentanasFlotantes();
+                } else {
+                    // Espacios de trabajo a pantalla completa: ocultan el
+                    // DockSpace y paneles de Escena, dejando las franjas fijas
+                    // del editor (menu, herramientas, estado) y el editor
+                    // elegido ocupando el area libre del viewport.
+                    managerOfGUI->getMenuBarGUI()->printGUI();
+                    const ImGuiViewport* vp = ImGui::GetMainViewport();
+                    const float altoEspacio = std::max(100.0f, vp->WorkSize.y);
+                    if (espacioActual == EspacioTrabajoEditor::Animaciones) {
+                        managerOfGUI->getEditorAnimacionesGUI()
+                            ->renderizarPantallaCompleta(
+                                vp->WorkPos.x, vp->WorkPos.y, vp->WorkSize.x,
+                                altoEspacio);
+                    } else if (espacioActual == EspacioTrabajoEditor::Sprites) {
+                        managerOfGUI->getEditorSpritesGUI()
+                            ->renderizarPantallaCompleta(
+                                vp->WorkPos.x, vp->WorkPos.y, vp->WorkSize.x,
+                                altoEspacio);
+                    }
+                }
             }
             // El estado abierto/cerrado del menu de inicio lo gobierna el
             // modelo del paquete MenuGUI (MenuModel), no un bool suelto de main.
 
-        // Sidebar de radio de orbita (editor oculto + clic derecho): es una
-        // ayuda de navegacion del editor, no una superposicion del Juego. La
-        // dibuja la GUI con el estado que entrega el input.
-        if (!scene->isModoJuego())
+        // Sidebar de radio de orbita (editor oculto + clic derecho): solo en Escena.
+        if (!scene->isModoJuego() &&
+            managerOfGUI->espacioActivo() == EspacioTrabajoEditor::Escena)
             managerOfGUI->getSidebarOrbitaGUI()->dibujar(input->estadoOrbita());
 
         ImGui::Render();

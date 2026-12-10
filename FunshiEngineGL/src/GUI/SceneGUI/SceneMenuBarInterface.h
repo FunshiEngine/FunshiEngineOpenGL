@@ -26,6 +26,7 @@
 #include <utility>
 #include <vector>
 #include "../ObjetosGUI/SettingsObjectInterface.h"
+#include "../EspaciosTrabajo/EspacioTrabajo.h"
 #include "../../Events/EditorEventBus.h"
 #include "../Export/ExportDialog.h"
 #include "../../Scenes/Editor/OperacionGizmo.h"
@@ -88,12 +89,15 @@ protected:
     bool abrirAtajos_ = false;
     bool abrirAcercaDe_ = false;
     bool dosD_ = false;
+    EspacioTrabajoEditor espacioActivo_ = EspacioTrabajoEditor::Escena;
+    std::function<void(EspacioTrabajoEditor)> onCambiarEspacio_;
 
     // Las tres franjas fijas del editor: la barra de menu de la ventana, la
     // barra de herramientas debajo y la barra de estado abajo de todo.
     void dibujarMenus();
     void dibujarHerramientas();
     void dibujarBotonesSimulacion(float alto);
+    void dibujarEspaciosTrabajo();
     void dibujarBarraEstado();
     void abrirRegistro();
     void dibujarMenuEditar();
@@ -136,6 +140,13 @@ public:
     void setPanelesMods(
         const std::vector<std::pair<std::string, std::string>>& paneles);
     void setProyectoActual(const std::string& proyecto);
+    void setEspacioActivo(EspacioTrabajoEditor espacio) noexcept {
+        espacioActivo_ = espacio;
+    }
+    void setOnCambiarEspacio(std::function<void(EspacioTrabajoEditor)> cb) {
+        onCambiarEspacio_ = std::move(cb);
+    }
+    void printGUIFijaArriba(float x, float y, float ancho, float alto);
 
     // Proyecto activo que la barra refleja (lo usa el dialogo de exportacion
     // para saber que proyecto exportar).

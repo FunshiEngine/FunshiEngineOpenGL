@@ -105,6 +105,7 @@ private:
     TextureManager* textureManager_ = nullptr;
     std::unordered_map<std::uintptr_t, std::unique_ptr<TextureGL>> gpuTexturas_;
     std::unordered_set<std::string> texturasFallidas_;
+    std::uint64_t versionTexturas_ = 0;
 };
 
 } // namespace Rendering
