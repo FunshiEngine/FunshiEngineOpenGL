@@ -42,20 +42,26 @@ std::string directorioEjecutable();
 // Ruta completa del ejecutable del proceso (vacia si no se pudo obtener).
 std::string rutaEjecutable();
 
-// Carpeta de datos por usuario: %APPDATA%\FunshiEngineGL en Windows,
-// $XDG_DATA_HOME/FunshiEngineGL o ~/.local/share/FunshiEngineGL en Linux.
+// Carpeta de datos por usuario del motor (legacy): %APPDATA%\FunshiEngineGL en
+// Windows, $XDG_DATA_HOME/FunshiEngineGL o ~/.local/share/FunshiEngineGL en Linux.
 // Vacia si el proceso no tiene carpeta de usuario definida.
 std::string directorioDatosPorUsuario();
 
+// Raiz compartida del ecosistema FunshiEngine (FUNSHI_HOME):
+//   1. Variable de entorno FUNSHI_HOME (si esta definida)
+//   2. Windows: %LOCALAPPDATA%\FunshiEngine (respaldo %APPDATA%\FunshiEngine)
+//   3. Linux/macOS: $XDG_DATA_HOME/FunshiEngine (respaldo ~/.local/share/FunshiEngine)
+// Alberga FunshiEngine-DATA/, registry/, config/, models/, bin/ y runtime/.
+std::string directorioFunshiHome();
+
 // Raiz FunshiEngine-DATA, donde viven los proyectos, las escenas y la configuracion.
 //
-// Antes vivia SIEMPRE en <exeDir>/FunshiEngine-DATA, lo que solo funciona si el motor
-// esta en una carpeta escribible. Instalado en "C:\Program Files" no lo esta:
-// el ejecutable corre sin elevar y la carpeta la creo el instalador (que si es
-// admin) con los ACL de Program Files, asi que todas las escrituras fallaban en
-// silencio. Por eso la raiz se RESUELVE: se prueba de verdad si se puede
-// escribir y, si no, se usa una carpeta de datos por usuario (%APPDATA% en
-// Windows, ~/.local/share en Linux). La decision se cachea por proceso.
+// Orden de resolucion (cacheado por proceso):
+//   1. FUNSHI_DATA_DIR / FUNSHI_PROJECTS_DATA_DIR (override explicito)
+//   2. FUNSHI_HOME/FunshiEngine-DATA (cuando FUNSHI_HOME esta definida)
+//   3. <exeDir>/FunshiEngine-DATA solo si existe el marcador .funshi-portable
+//   4. <directorioFunshiHome()>/FunshiEngine-DATA (raiz compartida del ecosistema)
+//   5. Respaldo a <exeDir>/FunshiEngine-DATA si no hay carpeta de usuario escribible.
 std::string directorioBase();
 
 // La ubicacion historica (<exeDir>/FunshiEngine-DATA) este o no sea la elegida. Se

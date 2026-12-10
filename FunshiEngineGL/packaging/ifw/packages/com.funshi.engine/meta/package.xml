@@ -15,11 +15,12 @@
     </Description>
 
     <Name>com.funshi.engine</Name>
-    <Version>0.6.1</Version>
+    <Version>0.6.2</Version>
     <ReleaseDate>2026-12-09</ReleaseDate>
 
     <Default>true</Default>
     <Essential>true</Essential>
+    <Script>installscript.qs</Script>
 
     <License>
         <Name>Licencia de FunshiEngineGL</Name>
