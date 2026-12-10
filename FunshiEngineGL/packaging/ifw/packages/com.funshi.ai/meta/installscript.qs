@@ -1,18 +1,30 @@
 // FunshiEngineAI: no viaja dentro del .run. Al instalar se descarga el
 // .tar.gz de la ultima release (la app con su propio runtime de Java), se
-// extrae en <destino>/FunshiEngineAI y se crea su acceso en el menu de
-// aplicaciones. Al desinstalar (MaintenanceTool) se borra todo.
+// extrae en <destino>/FunshiEngineAI, se registra su icono en el tema hicolor
+// y se crea su acceso en el menu de aplicaciones. Al desinstalar se borra todo.
 
 var URL_AI = "https://github.com/FunshiEngine/FunshiEngineAI/releases/latest/download/FunshiEngineAI-linux-x64.tar.gz";
 
-// Descarga con curl o, si no esta, con wget; extrae y borra el archivo.
-// Argumentos del sh: $0 url, $1 carpeta destino.
+// Descarga con curl o, si no esta, con wget; extrae, registra el icono y borra el temporal.
+// Argumentos del sh: $0 url, $1 carpeta destino, $2 ruta destino del icono hicolor.
 var DESCARGAR =
     "set -e; tmp=\"$1/.descarga-$$.tar.gz\"; " +
     "if command -v curl >/dev/null 2>&1; then curl -fL --retry 3 -o \"$tmp\" \"$0\"; " +
     "elif command -v wget >/dev/null 2>&1; then wget -q -O \"$tmp\" \"$0\"; " +
     "else echo 'Hace falta curl o wget para descargar el componente.' >&2; exit 1; fi; " +
-    "tar -xzf \"$tmp\" -C \"$1\"; rm -f \"$tmp\"";
+    "rm -rf \"$1/FunshiEngineAI\"; " +
+    "tar -xzf \"$tmp\" -C \"$1\"; rm -f \"$tmp\"; " +
+    "icono_src=\"$1/FunshiEngineAI/lib/FunshiEngineAI.png\"; " +
+    "if [ -f \"$icono_src\" ]; then " +
+    "  mkdir -p \"$(dirname \"$2\")\"; " +
+    "  cp -f \"$icono_src\" \"$2\"; " +
+    "fi; " +
+    "if command -v gtk-update-icon-cache >/dev/null 2>&1; then " +
+    "  gtk-update-icon-cache -f -t \"$HOME/.local/share/icons/hicolor\" >/dev/null 2>&1 || true; " +
+    "fi; " +
+    "if command -v update-desktop-database >/dev/null 2>&1; then " +
+    "  update-desktop-database \"$HOME/.local/share/applications\" >/dev/null 2>&1 || true; " +
+    "fi";
 
 function Component()
 {
@@ -22,14 +34,21 @@ Component.prototype.createOperations = function()
 {
     component.createOperations();
     var destino = installer.value("TargetDir");
+    var home = installer.value("HomeDir");
     var carpeta = destino + "/FunshiEngineAI";
+    var iconoUsuario = home + "/.local/share/icons/hicolor/256x256/apps/funshiengineai.png";
 
-    component.addOperation("Execute", "sh", "-c", DESCARGAR, URL_AI, destino,
-        "UNDOEXECUTE", "rm", "-rf", carpeta);
+    component.addOperation("Execute", "sh", "-c", DESCARGAR, URL_AI, destino, iconoUsuario,
+        "UNDOEXECUTE", "rm", "-rf", carpeta, iconoUsuario);
     component.addOperation("CreateDesktopEntry",
-        installer.value("HomeDir") + "/.local/share/applications/FunshiEngineAI.desktop",
-        "Type=Application\nName=FunshiEngineAI\nComment=Asistente de FunshiEngine\n" +
+        home + "/.local/share/applications/FunshiEngineAI.desktop",
+        "Type=Application\n" +
+        "Name=FunshiEngineAI\n" +
+        "Comment=Asistente de escritorio de FunshiEngine\n" +
         "Exec=\"" + carpeta + "/bin/FunshiEngineAI\"\n" +
+        "Path=" + carpeta + "\n" +
         "Icon=" + carpeta + "/lib/FunshiEngineAI.png\n" +
-        "Terminal=false\nCategories=Development;");
+        "StartupWMClass=app-MainKt\n" +
+        "Terminal=false\n" +
+        "Categories=Development;");
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package>
+    <DisplayName>Acceso directo en el escritorio</DisplayName>
+    <Description>
+        Coloca un acceso directo ejecutable de FunshiEngineAI en tu escritorio
+        con el icono de la aplicacion.
+    </Description>
+    <Name>com.funshi.ai.desktop</Name>
+    <Version>0.6.1</Version>
+    <ReleaseDate>2026-12-09</ReleaseDate>
+    <Default>true</Default>
+    <Script>installscript.qs</Script>
+</Package>

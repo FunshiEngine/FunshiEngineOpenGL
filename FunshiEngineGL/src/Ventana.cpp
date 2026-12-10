@@ -62,7 +62,12 @@ std::string directorioEjecutable() {
 // o un nivel arriba, y fallback relativo al cwd). El logo esta en
 // Imagenes/Logo/.
 std::string ubicarLogoVentana() {
-    const char* nombre = "Logo/FunshiEngineGL_Isotipo_Blanco.png";
+    const char* nombres[] = {
+        "Logo/FunshiEngineGL_Isotipo_Blanco.png",
+        "FunshiEngineGL_Isotipo_Blanco.png",
+        "logo_256.png",
+        "Logo/logo_256.png",
+    };
     const std::string exeDir = directorioEjecutable();
     std::vector<std::string> carpetas;
     if (!exeDir.empty()) {
@@ -77,9 +82,11 @@ std::string ubicarLogoVentana() {
     };
     for (const char* carpeta : rutasCwd) carpetas.emplace_back(carpeta);
     for (const std::string& carpeta : carpetas) {
-        const std::string ruta = carpeta + nombre;
-        std::ifstream archivo(ruta.c_str(), std::ios::binary);
-        if (archivo.good()) return ruta;
+        for (const char* nombre : nombres) {
+            const std::string ruta = carpeta + nombre;
+            std::ifstream archivo(ruta.c_str(), std::ios::binary);
+            if (archivo.good()) return ruta;
+        }
     }
     return "";
 }
@@ -154,6 +161,16 @@ int Ventana::initVentana() {
     // Forward compatible: descarta el codigo deprecated que un driver podria
     // exponer por extensions y mantiene el contexto en 3.3 core puro.
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+
+    // Identificador estable en X11/Wayland para que el dock/barra de tareas
+    // asocie la ventana al .desktop y muestre el icono de FunshiEngineGL.
+#ifdef GLFW_X11_CLASS_NAME
+    glfwWindowHintString(GLFW_X11_CLASS_NAME, "FunshiEngineGL");
+    glfwWindowHintString(GLFW_X11_INSTANCE_NAME, "FunshiEngineGL");
+#endif
+#ifdef GLFW_WAYLAND_APP_ID
+    glfwWindowHintString(GLFW_WAYLAND_APP_ID, "FunshiEngineGL");
+#endif
 
     // Antialiasing por multisampling (4x): el contexto por defecto de GLFW se
     // crea sin samples y las lineas (grilla, ejes, wireframes) se ven

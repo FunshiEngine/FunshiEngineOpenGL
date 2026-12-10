@@ -20,6 +20,7 @@
 
     <Default>true</Default>
     <Essential>true</Essential>
+    <Script>installscript.qs</Script>
 
     <License>
         <Name>Licencia de FunshiEngineGL</Name>

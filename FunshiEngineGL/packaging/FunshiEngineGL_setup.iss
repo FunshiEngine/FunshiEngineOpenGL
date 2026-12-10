@@ -34,6 +34,7 @@ AppPublisher=FunshiEngineGL
 AppComments=Camara y editor de escenas 3D con OpenGL e ImGui
 DefaultDirName={autopf}\FunshiEngineGL
 DefaultGroupName=FunshiEngineGL
+SetupIconFile=..\icon\app.ico
 UninstallDisplayIcon={app}\{#MiExe}
 Compression=lzma2
 SolidCompression=yes
@@ -81,10 +82,11 @@ Name: "cli"; Description: "FunshiEngineCLI: linea de comandos (se descarga de in
 Name: "ai"; Description: "FunshiEngineAI: asistente de escritorio (se descarga de internet)"; Types: completa
 
 [Tasks]
-Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
+Name: "desktopicon"; Description: "Crear acceso directo en el escritorio para {#MiNombre}"; GroupDescription: "Accesos directos en el escritorio:"
+Name: "desktopicon_ai"; Description: "Crear acceso directo en el escritorio para FunshiEngineAI"; GroupDescription: "Accesos directos en el escritorio:"; Components: ai
 
 [Files]
-Source: "{#MiExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#MiExe}"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: InstalarComponentes
 
 Source: "*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Imagenes\*"; DestDir: "{app}\Imagenes"; Flags: ignoreversion recursesubdirs
@@ -106,10 +108,11 @@ Source: "..\..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}\licencia"; Flags: ign
 Name: "{app}\FunshiEngine-DATA"
 
 [Icons]
-Name: "{group}\{#MiNombre} {#MiVersion} ({#MiCanal})"; Filename: "{app}\{#MiExe}"; WorkingDir: "{app}"
+Name: "{group}\{#MiNombre} {#MiVersion} ({#MiCanal})"; Filename: "{app}\{#MiExe}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MiExe}"
 Name: "{group}\Carpeta del proyecto (FunshiEngine-DATA)"; Filename: "{app}\FunshiEngine-DATA"; WorkingDir: "{app}"
-Name: "{autodesktop}\{#MiNombre} {#MiVersion} ({#MiCanal})"; Filename: "{app}\{#MiExe}"; WorkingDir: "{app}"; Tasks: desktopicon
-Name: "{group}\FunshiEngineAI"; Filename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; WorkingDir: "{app}\FunshiEngineAI"; Components: ai; Check: AiListaParaAccesoDirecto
+Name: "{autodesktop}\{#MiNombre} {#MiVersion} ({#MiCanal})"; Filename: "{app}\{#MiExe}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MiExe}"; Tasks: desktopicon
+Name: "{group}\FunshiEngineAI"; Filename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; WorkingDir: "{app}\FunshiEngineAI"; IconFilename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; Components: ai; Check: AiListaParaAccesoDirecto
+Name: "{autodesktop}\FunshiEngineAI"; Filename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; WorkingDir: "{app}\FunshiEngineAI"; IconFilename: "{app}\FunshiEngineAI\FunshiEngineAI.exe"; Components: ai; Tasks: desktopicon_ai; Check: AiListaParaAccesoDirecto
 
 ; Lo descargado no esta en [Files]: se borra a mano al desinstalar.
 [UninstallDelete]
@@ -155,6 +158,7 @@ var
   PaginaDescarga: TDownloadWizardPage;
   CliDescargada, AiDescargada: Boolean;
   CliIntentada, AiIntentada: Boolean;
+  ComponentesInstalados: Boolean;
 
 { Un JDK utilizable en <Raiz>: la biblioteca de la JVM Y el compilador. Comprobar
   solo jvm.dll daba un falso positivo con un JRE: el instalador decia "JDK
@@ -370,11 +374,13 @@ end;
 
 function AiListaParaAccesoDirecto(): Boolean;
 begin
-  Result := AiDescargada;
+  Result := AiDescargada and FileExists(ExpandConstant('{app}\FunshiEngineAI\FunshiEngineAI.exe'));
 end;
 
 procedure InstalarComponentes();
 begin
+  if ComponentesInstalados then Exit;
+  ComponentesInstalados := True;
   if CliDescargada and ExtraerComponente('FunshiEngineCLI.zip', 'FunshiEngineCLI') then
     AgregarAlPath(ExpandConstant('{app}\FunshiEngineCLI'));
   if AiDescargada then
