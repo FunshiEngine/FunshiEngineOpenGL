@@ -89,14 +89,15 @@ void GameScene::conectarEscenasScript() {
         [this](const std::string& nombre) { return solicitarCambioEscena(nombre); });
 }
 
-void GameScene::prepararEscenaCargadaJuego(int camaraActivaId) {
+void GameScene::prepararEscenaCargadaJuego(int camaraActivaId, bool preservarEstado) {
     if (editorController) editorController->registerSceneRigidBodies();
+    // Primero se quitan los inspectores: apuntan a objetos que ya no existen.
+    if (managerGUI) managerGUI->removeSettingsGUI();
     if (selecteableGUI) {
         selecteableGUI->bindScene(sceneRegistry.get(), editorController.get(),
-                                   &events);
+                                   &events, preservarEstado);
         selecteableGUI->setReturnableEntity(nullptr);
     }
-    if (managerGUI) managerGUI->removeSettingsGUI();
     requestedActiveCamera = nullptr;
     activeCameraObject = nullptr;
     activeCamera = nullptr;

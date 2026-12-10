@@ -55,6 +55,17 @@ void GameScene::update(float value) {
                     if (tamUndo > 0) vigilanteEscena_->fijarCambiosSinGuardar(true);
                 }
             }
+            if (!vigilanteEscena_->tieneCambiosSinGuardar()) {
+                if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
+                    for (auto* p = objs->first(); p != nullptr;
+                         p = (p != objs->last()) ? objs->next(p) : nullptr) {
+                        if (GameObject* o = p->getElement(); o && o->isDirty()) {
+                            vigilanteEscena_->fijarCambiosSinGuardar(true);
+                            break;
+                        }
+                    }
+                }
+            }
         }
         if (vigilanteEscena_->actualizarYDetectarCambioExterno(value)) {
             if (!start && !vigilanteEscena_->tieneCambiosSinGuardar()) {

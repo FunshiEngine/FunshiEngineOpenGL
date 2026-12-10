@@ -37,18 +37,19 @@ void SceneObjectTree::unbind() {
 }
 
 void SceneObjectTree::bindScene(SceneRegistry* value, EditorController* controller,
-                                EventBus* bus) {
+                                EventBus* bus, bool preservarEstado) {
     unbind();
     scene = value;
     editor = controller;
     events = bus;
-    resetState();
+    resetState(!preservarEstado);
+    if (preservarEstado) sincronizarAperturaImGui_ = true;
     if (events) {
         // Mantener el estado interno coherente con la vida de los objetos.
         eventSubscription = events->subscribe([this](const SceneEvent& event) {
             if (event.type == SceneEventType::ObjectDeleted) {
                 if (event.object)
-                    openNodes.erase(static_cast<const void*>(event.object));
+                    openNodeIds_.erase(event.object->getId());
                 if (renombrando == event.object) renombrando = nullptr;
                 if (objetoSeleccionPendiente == event.object)
                     objetoSeleccionPendiente = nullptr;
@@ -64,7 +65,10 @@ void SceneObjectTree::bindScene(SceneRegistry* value, EditorController* controll
                     padreDePegado = nullptr;
                 }
             } else if (event.type == SceneEventType::SceneCleared) {
-                resetState();
+                // Limpiar solo punteros transitorios: conservar openNodeIds_ para
+                // que el arbol no se cierre al terminar una simulacion o recargar.
+                resetState(false);
+                sincronizarAperturaImGui_ = true;
             }
         });
     }
@@ -123,8 +127,8 @@ void SceneObjectTree::prepararFiltro() {
     sinResultados_ = filtrando && !algunaCoincidencia;
 }
 
-void SceneObjectTree::resetState() {
-    openNodes.clear();
+void SceneObjectTree::resetState(bool limpiarNodosAbiertos) {
+    if (limpiarNodosAbiertos) openNodeIds_.clear();
     renombrando = nullptr;
     objetoSeleccionPendiente = nullptr;
     objetoBajoMouseAlSoltar_ = nullptr;
@@ -153,10 +157,17 @@ void SceneObjectTree::draw() {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
                         ImVec2(ImGui::GetStyle().ItemSpacing.x, Ui::px(1.0f)));
     // El recorrido generico gestiona PushID, colapso y recursion.
-    TreeIG::drawTree(tree, tree->rootOfTree(), openNodes,
-                     [this](GameObject* element, bool wasOpen) {
-                         return drawRow(element, wasOpen);
-                     });
+    // Los nodos abiertos se guardan por ID estable del GameObject: el arbol
+    // no se colapsa al restaurar el snapshot de la simulacion.
+    TreeIG::drawTreeKeyed(
+        tree, tree->rootOfTree(), openNodeIds_,
+        [this](GameObject* element, bool wasOpen) {
+            return drawRow(element, wasOpen);
+        },
+        [](GameObject* element) -> int {
+            return element ? element->getId() : -1;
+        });
+    sincronizarAperturaImGui_ = false;
     ImGui::PopStyleVar();
     if (objetoSeleccionPendiente) {
         const ImVec2 mouse = ImGui::GetIO().MousePos;

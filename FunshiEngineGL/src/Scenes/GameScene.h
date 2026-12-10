@@ -258,7 +258,7 @@ private:
     void avisarEscenaCargadaSiCorresponde();
     bool cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena);
     // Deja la escena cargada lista para jugar (cuerpos, seleccion, camara).
-    void prepararEscenaCargadaJuego(int camaraActivaId);
+    void prepararEscenaCargadaJuego(int camaraActivaId, bool preservarEstado = false);
     // Viewport principal embebido en el panel dockable "Scene view".
     std::unique_ptr<RenderTarget> sceneViewTarget_;
     float sceneViewX_ = 0.0f;

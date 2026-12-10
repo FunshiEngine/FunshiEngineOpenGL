@@ -17,6 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "EntityDetalle.h"
+#include "../Objetos/Componentes/Juego2D/Animador2D.h"
+#include "../Objetos/Componentes/Sombras/Sombras.h"
 
 #include <cstdint>
 #include <fstream>
@@ -261,6 +263,9 @@ void Entity::deserializeEntityComponents(GameObject& owner) {
 
     clearComponents();
 
+    std::vector<Component*> cargados;
+    cargados.reserve(count);
+
     for (size_t i = 0; i < count; ++i) {
 
         size_t length = 0;
@@ -281,7 +286,7 @@ void Entity::deserializeEntityComponents(GameObject& owner) {
                 << length
                 << "); se corta la lectura del objeto\n";
 
-            return;
+            break;
         }
 
         std::string typeName(
@@ -300,19 +305,27 @@ void Entity::deserializeEntityComponents(GameObject& owner) {
                 owner
             );
 
+        // Durante deserializacion, un componente hermano (p. ej. SpriteRenderer
+        // o Light) puede venir despues en el flujo binario: instanciar igual
+        // Animador2D/Sombras para no desalinear el stream; onLoaded() corre
+        // despues de cargar todos los componentes.
+        if (component == nullptr) {
+            const std::string simple = nombreSimpleTipo(typeName);
+            if (simple == "Animador2D") {
+                component = std::make_unique<Animador2D>();
+            } else if (simple == "Sombras") {
+                component = std::make_unique<Sombras>();
+            }
+        }
+
         if (component != nullptr) {
 
             component->loadComponent(file);
-
-            // Post-carga polimorfica: cada componente aplica su estado al dueno
-            // (p. ej. CameraComponent vincula su dueno y deriva la vista del
-            // Transform; Color refleja su valor en auxColor para el inspector).
-            // Sin dispatch manual por nombre de tipo aqui.
-            component->onLoaded(owner);
-
+            Component* crudo = component.get();
             addComponent(
                 std::move(component)
             );
+            cargados.push_back(crudo);
 
         }
         else if (typeName == "UIComponent") {
@@ -333,6 +346,13 @@ void Entity::deserializeEntityComponents(GameObject& owner) {
                 << typeName
                 << '\n';
         }
+    }
+
+    // Post-carga polimorfica DESPUES de registrar todos los componentes del
+    // objeto: asi Animador2D siempre encuentra al SpriteRenderer hermano y
+    // CameraComponent al Transform sin importar el orden de serializacion.
+    for (Component* componente : cargados) {
+        if (componente) componente->onLoaded(owner);
     }
 }
 
