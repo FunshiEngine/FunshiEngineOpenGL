@@ -192,8 +192,8 @@ private:
     // objetos opacos y con las mismas luces, sombras y niebla.
     void dibujarTerrenos(const FrameContext& ctx, const float view[16],
                          const float projection[16]);
-    void dibujarMarcadorLuz(GameObject* object);
-    void dibujarMarcadorCamara(GameObject* object);
+    void dibujarMarcadorLuz(GameObject* object, const Apariencia* apariencia);
+    void dibujarMarcadorCamara(GameObject* object, const Apariencia* apariencia);
     // Cielo degradado (fullscreen triangle): se dibuja ANTES que la grilla y
     // los objetos, con depth test habilitado y depth mask deshabilitado, para
     // que quede "detras" de todo sin escribir profundidad. El color sale de la

@@ -145,6 +145,8 @@ void MenuView::renderizarOpciones() {
             cambio |= ImGui::ColorEdit3("##cieloInferior", ap.fondoInferior);
             ImGui::TextDisabled("%s", model->traducir(Texto::AyudaBN));
 
+            cambio |= renderizarColoresApariencia(ap);
+
             if (ImGui::Button(etiqueta(model, Texto::RestablecerApariencia).c_str(),
                               ImVec2(-1.0f, 0.0f))) {
                 ap.restablecer();

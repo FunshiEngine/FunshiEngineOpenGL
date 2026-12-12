@@ -1887,8 +1887,9 @@ add_executable(configuracion-tests
     ${SRC_DIR}/Configuracion/Proyecto/ArchivoProyecto.cpp
     ${SRC_DIR}/Configuracion/ConfigPersistence.cpp
     ${SRC_DIR}/Configuracion/EditorConfig.cpp
+    ${SRC_DIR}/Configuracion/TemasGuardados.cpp
     ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests2.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests3.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests4.cpp
-    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp
+    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests6.cpp
 )
 target_link_libraries(configuracion-tests PRIVATE funshi_diagnostics_core)
 target_include_directories(configuracion-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})

@@ -20,7 +20,8 @@
 
 // Gizmo visual de una luz: un octaedro alambre amarillo en la posicion del
 // objeto, para poder ubicar y seleccionar luces que no tienen cuerpo.
-void SceneRenderer::dibujarMarcadorLuz(GameObject* object) {
+void SceneRenderer::dibujarMarcadorLuz(GameObject* object,
+                                      const Apariencia* apariencia) {
     Transform* transform = object->getGlobalTransform();
     if (!transform) return;
 
@@ -43,7 +44,14 @@ void SceneRenderer::dibujarMarcadorLuz(GameObject* object) {
     for (int i = 0; i < 6; ++i)
         for (int j = 0; j < 3; ++j) vsize[i][j] = v[i][j] * size;
 
-    const float color[4] = {1.f, 0.85f, 0.1f, 1.f};
+    // Amarillo de fabrica, o el que el usuario eligio en Opciones.
+    float color[4] = {AparienciaUtil::kMarcadorLuzPorDefecto[0],
+                      AparienciaUtil::kMarcadorLuzPorDefecto[1],
+                      AparienciaUtil::kMarcadorLuzPorDefecto[2], 1.f};
+    if (apariencia)
+        AparienciaUtil::marcadorEfectivo(*apariencia, apariencia->marcadorLuz,
+                                         AparienciaUtil::kMarcadorLuzPorDefecto,
+                                         color);
     LineBuilder builder;
     builder.agregarAristas(&vsize[0][0], 6, &edges[0][0], 12, color);
     lineRenderer().dibujar(builder, marcadoresBatch_, modelArr, 2.0f);
@@ -51,7 +59,8 @@ void SceneRenderer::dibujarMarcadorLuz(GameObject* object) {
 
 // Gizmo visual de una camara secundaria: frustum de vision alambre cian. La
 // camara activa no dibuja el suyo (seria visera en la propia vista).
-void SceneRenderer::dibujarMarcadorCamara(GameObject* object) {
+void SceneRenderer::dibujarMarcadorCamara(GameObject* object,
+                                         const Apariencia* apariencia) {
     CameraComponent* camara = object->getComponent<CameraComponent>();
     Transform* transform = object->getGlobalTransform();
     if (!camara || !transform) return;
@@ -98,7 +107,14 @@ void SceneRenderer::dibujarMarcadorCamara(GameObject* object) {
         {4,5},{4,6},{7,5},{7,6},
         {0,4},{1,5},{2,6},{3,7}};
 
-    const float color[4] = {0.3f, 0.8f, 0.9f, 1.f};
+    // Cian de fabrica, o el que el usuario eligio en Opciones.
+    float color[4] = {AparienciaUtil::kMarcadorCamaraPorDefecto[0],
+                      AparienciaUtil::kMarcadorCamaraPorDefecto[1],
+                      AparienciaUtil::kMarcadorCamaraPorDefecto[2], 1.f};
+    if (apariencia)
+        AparienciaUtil::marcadorEfectivo(*apariencia, apariencia->marcadorCamara,
+                                         AparienciaUtil::kMarcadorCamaraPorDefecto,
+                                         color);
     LineBuilder builder;
     builder.agregarAristas(&vFrustum[0][0], 8, &edges[0][0], 12, color);
     lineRenderer().dibujar(builder, marcadoresBatch_, modelArr, 2.0f);

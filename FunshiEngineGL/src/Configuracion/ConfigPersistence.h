@@ -98,10 +98,16 @@ public:
     // el mismo archivo).
     static void guardarProyecto(const Proyecto& p, const std::string& nombreProyecto, const std::string& ruta = "");
 
-private:
-    // Helpers para Apariencia
+    // Apariencia <-> JSON. Publicos porque los temas guardados usan el mismo
+    // formato que la configuracion global.
     static nlohmann::json aparienciaToJson(const Apariencia& a);
     static Apariencia jsonToApariencia(const nlohmann::json& j);
+
+private:
+    // Colores personalizados (objeto "colores"): solo los que el usuario fijo.
+    // Lo usan tambien los temas guardados, que comparten el mismo formato.
+    static nlohmann::json coloresToJson(const Apariencia& a);
+    static void jsonAColores(const nlohmann::json& j, Apariencia& a);
 };
 
 #endif // CONFIG_PERSISTENCE_H

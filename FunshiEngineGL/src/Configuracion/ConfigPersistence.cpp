@@ -107,7 +107,67 @@ nlohmann::json ConfigPersistence::aparienciaToJson(const Apariencia& a) {
     j["fondoSuperior"] = {a.fondoSuperior[0], a.fondoSuperior[1], a.fondoSuperior[2]};
     j["fondoInferior"] = {a.fondoInferior[0], a.fondoInferior[1], a.fondoInferior[2]};
     j["radioDifuminado"] = a.radioDifuminado;
+    // Solo se guardan los colores personalizados: un rol ausente es "del
+    // tema", asi una configuracion vieja (sin "colores") se lee igual que hoy.
+    nlohmann::json colores = coloresToJson(a);
+    if (!colores.empty()) j["colores"] = std::move(colores);
     return j;
+}
+
+namespace {
+
+nlohmann::json colorAJson(const ColorOpcional& c) {
+    return {c.rgba[0], c.rgba[1], c.rgba[2], c.rgba[3]};
+}
+
+// Lee un color [r,g,b] o [r,g,b,a]; descarta lo que no sea numero finito y
+// acota cada canal a [0, 1]. Devuelve false si el valor no sirve.
+bool jsonAColor(const nlohmann::json& j, ColorOpcional& out) {
+    if (!j.is_array() || (j.size() != 3 && j.size() != 4)) return false;
+    float rgba[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    for (std::size_t i = 0; i < j.size(); ++i) {
+        if (!j[i].is_number()) return false;
+        float v = j[i].get<float>();
+        if (!std::isfinite(v)) return false;
+        rgba[i] = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+    }
+    out.fijar(rgba[0], rgba[1], rgba[2], rgba[3]);
+    return true;
+}
+
+} // namespace
+
+nlohmann::json ConfigPersistence::coloresToJson(const Apariencia& a) {
+    nlohmann::json j = nlohmann::json::object();
+    for (int i = 0; i < kRolesTema; ++i)
+        if (a.roles[i].personalizado)
+            j[AparienciaUtil::claveRolTema(static_cast<RolTema>(i))] =
+                colorAJson(a.roles[i]);
+    for (int i = 0; i < kRolesEstado; ++i)
+        if (a.estados[i].personalizado)
+            j[AparienciaUtil::claveRolEstado(static_cast<RolEstado>(i))] =
+                colorAJson(a.estados[i]);
+    if (a.resaltado.personalizado) j["resaltado"] = colorAJson(a.resaltado);
+    if (a.marcadorLuz.personalizado) j["marcadorLuz"] = colorAJson(a.marcadorLuz);
+    if (a.marcadorCamara.personalizado)
+        j["marcadorCamara"] = colorAJson(a.marcadorCamara);
+    return j;
+}
+
+void ConfigPersistence::jsonAColores(const nlohmann::json& j, Apariencia& a) {
+    if (!j.is_object()) return;
+    for (int i = 0; i < kRolesTema; ++i) {
+        const char* clave = AparienciaUtil::claveRolTema(static_cast<RolTema>(i));
+        if (j.contains(clave)) jsonAColor(j[clave], a.roles[i]);
+    }
+    for (int i = 0; i < kRolesEstado; ++i) {
+        const char* clave = AparienciaUtil::claveRolEstado(static_cast<RolEstado>(i));
+        if (j.contains(clave)) jsonAColor(j[clave], a.estados[i]);
+    }
+    if (j.contains("resaltado")) jsonAColor(j["resaltado"], a.resaltado);
+    if (j.contains("marcadorLuz")) jsonAColor(j["marcadorLuz"], a.marcadorLuz);
+    if (j.contains("marcadorCamara"))
+        jsonAColor(j["marcadorCamara"], a.marcadorCamara);
 }
 
 Apariencia ConfigPersistence::jsonToApariencia(const nlohmann::json& j) {
@@ -184,6 +244,7 @@ Apariencia ConfigPersistence::jsonToApariencia(const nlohmann::json& j) {
             a.radioDifuminado = radio;
         }
     }
+    if (j.contains("colores")) jsonAColores(j["colores"], a);
     return a;
 }
 

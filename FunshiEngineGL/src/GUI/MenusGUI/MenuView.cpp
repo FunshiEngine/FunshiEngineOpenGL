@@ -60,9 +60,10 @@ void MenuView::initGUI() {
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
-    ImVec4 fondoMenu = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
-    fondoMenu.w = 1.0f;
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, fondoMenu);
+    // Opaco sin PushStyleColor: si se apila el color, el Pop del final del
+    // frame devuelve el fondo viejo cuando la apariencia cambia en ese mismo
+    // frame, y el menu queda con el fondo anterior hasta reiniciar.
+    ImGui::SetNextWindowBgAlpha(1.0f);
     ImGui::Begin(getNameGui().c_str(), &stateGUI, getFlagGui());
 }
 
@@ -86,7 +87,6 @@ void MenuView::contentGUI() {
 void MenuView::endGUI() {
     ImGui::End();
     ImGui::PopStyleVar();
-    ImGui::PopStyleColor();
 }
 
 void MenuView::printGUI() {

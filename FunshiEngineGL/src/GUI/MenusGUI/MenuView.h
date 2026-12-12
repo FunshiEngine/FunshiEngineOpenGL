@@ -76,6 +76,8 @@ private:
 
     void renderizarPrincipal();
     void renderizarOpciones();
+    // Colores personalizados y temas guardados (pestaña Apariencia).
+    bool renderizarColoresApariencia(Apariencia& ap);
     void renderizarPestanaProyectosOpciones();
     // Vista ConfigProyecto: barra de navegacion a la izquierda + panel de la
     // seccion activa (CrearProyecto / Proyectos / Importar) a la derecha.

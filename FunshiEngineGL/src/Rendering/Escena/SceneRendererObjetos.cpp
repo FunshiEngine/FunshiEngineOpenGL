@@ -137,11 +137,11 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
     }
 
     if (ctx.mostrarVisualesDepuracion && object->getComponent<Light>())
-        dibujarMarcadorLuz(object);
+        dibujarMarcadorLuz(object, ctx.apariencia);
 
     if (ctx.mostrarVisualesDepuracion &&
         object->getComponent<CameraComponent>() && object != camaraOjo)
-        dibujarMarcadorCamara(object);
+        dibujarMarcadorCamara(object, ctx.apariencia);
 
     // La visibilidad persistente es independiente del gizmo de edicion del
     // offset, que solo dibuja el collider del objeto seleccionado.
