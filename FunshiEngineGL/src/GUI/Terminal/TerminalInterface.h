@@ -38,6 +38,9 @@ public:
     // Dibuja el contenido de la pestana "Registro" (lo aporta la interfaz de
     // estado, que sigue llevando el log y los mensajes temporales).
     void setContenidoRegistro(std::function<void()> dibujar);
+    // Controles del registro que van en la barra de la Consola (Limpiar,
+    // filtros, buscador).
+    void setBarraRegistro(std::function<void()> dibujar);
     // Deja elegida la pestana "Registro" en el proximo frame.
     void mostrarRegistro();
     void contentGUI() override;
@@ -45,7 +48,9 @@ public:
 
 private:
     std::function<void()> contenidoRegistro_;
+    std::function<void()> barraRegistro_;
     bool elegirRegistro_ = false;
+    int vista_ = 0;  // 0 = Registro, 1 = Terminal
     TerminalSession sesion_;
     std::vector<std::string> shells_;
     std::string shellActual_;

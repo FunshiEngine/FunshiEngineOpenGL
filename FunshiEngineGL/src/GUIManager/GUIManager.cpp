@@ -76,6 +76,8 @@ GUIManager::GUIManager(GLFWwindow* window)
     // El registro ya no tiene ventana propia: se dibuja en la Consola.
     terminalGUI->setContenidoRegistro(
         [estado = statusBarGUI.get()] { estado->contentGUI(); });
+    terminalGUI->setBarraRegistro(
+        [estado = statusBarGUI.get()] { estado->dibujarBarraRegistro(); });
     menuBarGUI->setMostrarRegistro(
         [consola = terminalGUI.get()] { consola->mostrarRegistro(); });
     // Cada ventana se registra al crearse: el gestor no lleva una lista fija,

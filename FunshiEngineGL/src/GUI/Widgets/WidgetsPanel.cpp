@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #include <imgui_internal.h>
 
@@ -328,6 +329,72 @@ void simboloNivel(ImDrawList* lista, const ImVec2& centro, Nivel nivel, float ra
     const ImVec2 t = ImGui::CalcTextSize(letra);
     lista->AddText(ImVec2(std::round(centro.x - t.x * 0.5f), std::round(centro.y - t.y * 0.5f)),
                    IM_COL32(20, 20, 20, 255), letra);
+}
+
+ImU32 colorTextoNivel(Nivel nivel) {
+    const bool oscuro = temaOscuro();
+    switch (nivel) {
+        case Nivel::Aviso:
+            return u32(oscuro ? ImVec4(0.96f, 0.82f, 0.55f, 1.0f) : ImVec4(0.60f, 0.40f, 0.02f, 1.0f));
+        case Nivel::Error:
+            return u32(oscuro ? ImVec4(0.95f, 0.62f, 0.60f, 1.0f) : ImVec4(0.70f, 0.16f, 0.14f, 1.0f));
+        case Nivel::Info:
+        default: return ImGui::GetColorU32(ImGuiCol_Text);
+    }
+}
+
+int filtrosNivel(const char* id, const int* cantidades, const bool* activos) {
+    const Paleta p = paleta();
+    const float alto = ImGui::GetFrameHeight();
+    const ImVec2 inicio = ImGui::GetCursorScreenPos();
+    ImDrawList* lista = ImGui::GetWindowDrawList();
+    const float radio = std::floor(alto * 0.27f);
+    int apretado = -1;
+    float x = inicio.x;
+    ImGui::PushID(id);
+    for (int i = 0; i < 3; ++i) {
+        char numero[16];
+        std::snprintf(numero, sizeof(numero), "%d", cantidades[i]);
+        const ImVec2 tam = ImGui::CalcTextSize(numero);
+        const float ancho = radio * 2.0f + tam.x + Ui::px(16.0f);
+        ImGui::SetCursorScreenPos(ImVec2(x, inicio.y));
+        ImGui::PushID(i);
+        if (ImGui::InvisibleButton("##filtro", ImVec2(ancho, alto))) apretado = i;
+        const bool encima = ImGui::IsItemHovered();
+        ImGui::PopID();
+        const ImDrawFlags esquinas = i == 0 ? ImDrawFlags_RoundCornersLeft
+                                     : i == 2 ? ImDrawFlags_RoundCornersRight
+                                              : ImDrawFlags_RoundCornersNone;
+        const ImVec4 fondo = encima ? p.botonEncima : (activos[i] ? p.boton : p.cabecera);
+        lista->AddRectFilled(ImVec2(x, inicio.y), ImVec2(x + ancho, inicio.y + alto), u32(fondo),
+                             redondeoControl(), esquinas);
+        const float alfa = activos[i] ? 1.0f : 0.35f;
+        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * alfa);
+        simboloNivel(lista, ImVec2(x + Ui::px(6.0f) + radio, inicio.y + alto * 0.5f),
+                     static_cast<Nivel>(i), radio);
+        lista->AddText(ImVec2(x + Ui::px(10.0f) + radio * 2.0f, inicio.y + (alto - tam.y) * 0.5f),
+                       ImGui::GetColorU32(ImGuiCol_Text), numero);
+        ImGui::PopStyleVar();
+        x += ancho + 1.0f;
+    }
+    lista->AddRect(inicio, ImVec2(x - 1.0f, inicio.y + alto), u32(p.borde), redondeoControl());
+    ImGui::PopID();
+    ImGui::SetCursorScreenPos(inicio);
+    ImGui::Dummy(ImVec2(x - 1.0f - inicio.x, alto));
+    return apretado;
+}
+
+void insigniaCantidad(ImDrawList* lista, float derecha, float centroY, int cantidad) {
+    char numero[16];
+    std::snprintf(numero, sizeof(numero), "%d", cantidad);
+    const ImVec2 tam = ImGui::CalcTextSize(numero);
+    const float alto = tam.y + Ui::px(2.0f);
+    const float ancho = std::max(alto * 1.4f, tam.x + Ui::px(12.0f));
+    const ImVec2 minimo(derecha - ancho, centroY - alto * 0.5f);
+    lista->AddRectFilled(minimo, ImVec2(derecha, centroY + alto * 0.5f),
+                         u32(temaOscuro() ? gris(0.32f) : gris(0.74f)), alto * 0.5f);
+    lista->AddText(ImVec2(minimo.x + (ancho - tam.x) * 0.5f, centroY - tam.y * 0.5f),
+                   ImGui::GetColorU32(ImGuiCol_Text), numero);
 }
 
 int migas(const char* id, const char* const* partes, int cantidad, ImTextureID icono,

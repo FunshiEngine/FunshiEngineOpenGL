@@ -276,6 +276,14 @@ void tarjeta(const ImVec2& minimo, const ImVec2& maximo, ImTextureID icono, cons
 enum class Nivel { Info = 0, Aviso = 1, Error = 2 };
 ImU32 colorNivel(Nivel nivel);
 void simboloNivel(ImDrawList* lista, const ImVec2& centro, Nivel nivel, float radio);
+// Color del texto de un mensaje: rojizo para errores, ambar para avisos y el
+// normal para la informacion.
+ImU32 colorTextoNivel(Nivel nivel);
+// Tres botones pegados (informacion, avisos, errores) con su simbolo y la
+// cantidad. El apagado se ve atenuado. Devuelve el que se apreto o -1.
+int filtrosNivel(const char* id, const int* cantidades, const bool* activos);
+// Insignia redonda con un numero (mensajes repetidos), alineada a la derecha.
+void insigniaCantidad(ImDrawList* lista, float derecha, float centroY, int cantidad);
 
 }  // namespace Widgets
 

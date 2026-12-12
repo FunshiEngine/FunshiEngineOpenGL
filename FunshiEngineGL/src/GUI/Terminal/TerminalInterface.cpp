@@ -28,6 +28,7 @@
 #include <cmath>
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
+#include "../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 
@@ -333,30 +334,39 @@ void TerminalInterface::setContenidoRegistro(std::function<void()> dibujar) {
 
 void TerminalInterface::mostrarRegistro() { elegirRegistro_ = true; }
 
+void TerminalInterface::setBarraRegistro(std::function<void()> dibujar) {
+    barraRegistro_ = std::move(dibujar);
+}
+
 void TerminalInterface::printGUI() {
     if (!stateGUI) return;
+    // Mismos grises que el Inspector; arriba, una barra con Registro|Terminal
+    // y los controles de la vista elegida.
+    Widgets::comenzarEstilo();
     const bool mostrar = ImGui::Begin(WindowNames::titulo(nameGUI).c_str(), &stateGUI, flagGUI);
-    if (mostrar && ImGui::BeginTabBar("##PestanasConsola")) {
-        const ImGuiTabItemFlags banderasRegistro =
-            elegirRegistro_ ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+    if (mostrar) {
+        if (elegirRegistro_) vista_ = 0;
         elegirRegistro_ = false;
-        // "###" mantiene el id de cada pestana al cambiar de idioma.
-        const std::string registro =
-            std::string(Localizacion::tr(Texto::PestanaRegistro)) + "###Registro";
-        if (contenidoRegistro_ &&
-            ImGui::BeginTabItem(registro.c_str(), nullptr, banderasRegistro)) {
+        if (!contenidoRegistro_) vista_ = 1;
+        const std::string registro = Localizacion::tr(Texto::PestanaRegistro);
+        const std::string terminal = Localizacion::tr(Texto::PestanaTerminal);
+        const Widgets::Segmento vistas[] = {{ImTextureID_Invalid, registro.c_str(), nullptr},
+                                            {ImTextureID_Invalid, terminal.c_str(), nullptr}};
+        Widgets::comenzarBarraPanel();
+        Widgets::grupoSegmentado("##vistaConsola", vistas, 2, &vista_);
+        if (vista_ == 0 && barraRegistro_) {
+            ImGui::SameLine(0.0f, Ui::px(12.0f));
+            barraRegistro_();
+        }
+        Widgets::terminarBarraPanel();
+        if (vista_ == 0 && contenidoRegistro_) {
             ImGui::BeginChild("##ContenidoRegistro");
             contenidoRegistro_();
             ImGui::EndChild();
-            ImGui::EndTabItem();
-        }
-        const std::string terminal =
-            std::string(Localizacion::tr(Texto::PestanaTerminal)) + "###Terminal";
-        if (ImGui::BeginTabItem(terminal.c_str())) {
+        } else {
             contentGUI();
-            ImGui::EndTabItem();
         }
-        ImGui::EndTabBar();
     }
     ImGui::End();
+    Widgets::terminarEstilo();
 }

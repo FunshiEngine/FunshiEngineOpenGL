@@ -21,6 +21,7 @@
 
 #include "../GeneralUserInterface.h"
 #include "../../Behaviour/ScriptRuntime.h"
+#include "LineasConsola.h"
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -54,8 +55,19 @@ private:
     std::filesystem::path archivoLogVisto_;
     bool hayRespaldo_ = false;
 
-    void dibujarToolchain();
-    void dibujarDiagnosticos();
+    // Registro de la Consola: filtros por nivel, busqueda y la linea elegida
+    // (por su nivel y texto, que no cambian al llegar mensajes nuevos).
+    bool nivelesVisibles_[3] = {true, true, true};
+    char busqueda_[128] = "";
+    std::string elegida_;
+    int cantidades_[3] = {0, 0, 0};
+
+    // Junta en lineas el toolchain, los scripts de la escena, los
+    // diagnosticos y el mensaje temporal, con los repetidos agrupados.
+    std::vector<LineasConsola::Linea> recogerLineas();
+    void limpiarRegistro();
+    void recuperarRegistro();
+    void revisarArchivoLog();
 
 public:
     explicit StatusBarInterface(bool stateGUI);
@@ -71,6 +83,9 @@ public:
     // Muestra un mensaje temporal en la barra de estado (p. ej. resultado de exportacion).
     void mostrarMensaje(const std::string& mensaje);
 
+    // Controles del registro en la barra de la Consola: Limpiar, Recuperar,
+    // filtros por nivel con su cantidad y buscador a la derecha.
+    void dibujarBarraRegistro();
     void contentGUI() override;
     void printGUI() override;
 };
