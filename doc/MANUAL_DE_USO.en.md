@@ -254,8 +254,8 @@ axes (Local or Global), has the simulation buttons in the middle and the project
 on the right. At the very bottom, the **status bar** shows the latest log message and
 the number of errors and warnings; clicking it opens the **Log** tab of the Console.
 
-The default panels are **Hierarchy** and **File browser** on the left, **Scene view**
-in the middle, **Inspector** on the right, and **Content view** and **Console** at the
+The default panels are **Hierarchy** and **Project** on the left, **Scene view**
+in the middle, **Inspector** on the right, and **Content** and **Console** at the
 bottom.
 
 | Key / action | Function |
@@ -719,7 +719,7 @@ edits the component, not the object's transform) does not create a command yet.
 
 ### 6.1 Moving and copying inside the browser
 
-The **Content view** panel shows the name of the folder it is displaying in
+The **Content** panel shows the name of the folder it is displaying in
 its top bar (hover over it to see the full path). There are two views of the
 same tree -- that window's grid and the tree on the left -- and dragging a file
 or a folder works for both:
@@ -791,7 +791,7 @@ one with a 100-byte buffer and it was enlarged to 4096).
 4. If you cannot see it, check that the camera points at the object and that
    the object has a **Transform** with the expected scale/position.
 
-Important: dropping an `.obj` (or any asset) onto the **Content view** only
+Important: dropping an `.obj` (or any asset) onto the **Content** panel only
 moves or copies it between project folders; **it does not place it in the
 scene**. To instantiate it as a 3D model use the object's **Model** panel in
 **Hierarchy** (above).
@@ -844,8 +844,8 @@ clipboard.
 
 | How | Where it lands |
 |---|---|
-| **Drag** files from the system browser onto the editor window | They are copied into the folder being viewed in the **Content view** |
-| **Ctrl+V** with the **Content view** window focused | They are copied into the folder being viewed |
+| **Drag** files from the system browser onto the editor window | They are copied into the folder being viewed in the **Content** panel |
+| **Ctrl+V** with the **Content** window focused | They are copied into the folder being viewed |
 
 Details worth knowing:
 

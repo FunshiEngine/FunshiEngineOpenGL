@@ -265,8 +265,8 @@ in der Mitte liegen die Schaltflächen der Simulation, rechts der Projektname. G
 unten zeigt die **Statusleiste** die letzte Meldung des Protokolls und die Anzahl der
 Fehler und Warnungen; ein Klick öffnet den Tab **Protokoll** der Konsole.
 
-Die Standard-Panels sind **Hierarchie** und **Datei-Explorer** links,
-**Szenenansicht** in der Mitte, **Inspektor** rechts sowie **Inhaltsansicht** und
+Die Standard-Panels sind **Hierarchie** und **Projekt** links,
+**Szenenansicht** in der Mitte, **Inspektor** rechts sowie **Inhalt** und
 **Konsole** unten.
 
 | Taste / Aktion | Funktion |
@@ -762,7 +762,7 @@ erzeugt noch keinen Befehl.
 
 ### 6.1 Verschieben und Kopieren im Explorer
 
-Das Panel **Inhaltsansicht** zeigt den Namen des angezeigten Ordners in seiner
+Das Panel **Inhalt** zeigt den Namen des angezeigten Ordners in seiner
 oberen Leiste (mit der Maus darüberfahren zeigt den vollständigen Pfad). Es gibt
 zwei Ansichten desselben Baums -- das Raster dieses Fensters und den Baum links
 --, und das Ziehen einer Datei oder eines Ordners funktioniert in beiden:
@@ -838,7 +838,7 @@ vergrößert).
 4. Ist es nicht zu sehen, prüfen Sie, ob die Kamera auf das Objekt zeigt und ob
    das Objekt einen **Transform** mit der erwarteten Skalierung/Position hat.
 
-Wichtig: Eine `.obj` (oder ein beliebiges Asset) auf der **Inhaltsansicht**
+Wichtig: Eine `.obj` (oder ein beliebiges Asset) auf dem Panel **Inhalt**
 abzulegen verschiebt oder kopiert sie nur zwischen Projektordnern; **in die
 Szene kommt sie dadurch nicht**. Um sie als 3D-Modell zu instanziieren,
 verwenden Sie das Panel **Model** des Objekts unter **Hierarchie**
@@ -892,8 +892,8 @@ System-Zwischenablage.
 
 | Wie | Wo es landet |
 |---|---|
-| Dateien aus dem Dateimanager des Systems auf das Editorfenster **ziehen** | Sie werden in den Ordner kopiert, der in der **Inhaltsansicht** angezeigt wird |
-| **Strg+V** bei fokussiertem Fenster **Inhaltsansicht** | Sie werden in den angezeigten Ordner kopiert |
+| Dateien aus dem Dateimanager des Systems auf das Editorfenster **ziehen** | Sie werden in den Ordner kopiert, der im Panel **Inhalt** angezeigt wird |
+| **Strg+V** bei fokussiertem Fenster **Inhalt** | Sie werden in den angezeigten Ordner kopiert |
 
 Gut zu wissen:
 

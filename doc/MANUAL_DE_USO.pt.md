@@ -255,8 +255,8 @@ no centro e o nome do projeto à direita. Bem embaixo, a **barra de estado** mos
 última mensagem do registro e a quantidade de erros e avisos; um clique abre a aba
 **Registro** do Console.
 
-Os painéis padrão são **Hierarquia** e **Explorador de arquivos** à esquerda, **Vista
-da cena** no centro, **Inspetor** à direita e **Vista de conteúdo** e **Console**
+Os painéis padrão são **Hierarquia** e **Projeto** à esquerda, **Vista
+da cena** no centro, **Inspetor** à direita e **Conteúdo** e **Console**
 embaixo.
 
 | Tecla / ação | Função |
@@ -723,7 +723,7 @@ edita o componente, não o transform do objeto) ainda não gera comando.
 
 ### 6.1 Mover e copiar dentro do explorador
 
-O painel **Vista de conteúdo** mostra o nome da pasta exibida na sua barra
+O painel **Conteúdo** mostra o nome da pasta exibida na sua barra
 superior (passe o mouse por cima para ver o caminho completo). Há duas vistas
 da mesma árvore -- a grade dessa janela e a árvore da esquerda -- e arrastar um
 arquivo ou uma pasta serve para as duas:
@@ -793,7 +793,7 @@ menos 4096 bytes, de modo que caminhos longos não são truncados (o componente
 4. Se não aparecer, verifique se a câmera aponta para o objeto e se o objeto
    tem um **Transform** com a escala/posição esperadas.
 
-Importante: soltar um `.obj` (ou qualquer asset) sobre a **Vista de conteúdo**
+Importante: soltar um `.obj` (ou qualquer asset) sobre o painel **Conteúdo**
 só o move ou copia entre pastas do projeto; **não o coloca na cena**. Para
 instanciá-lo como modelo 3D use o painel **Model** do objeto em **Objetos
 selecionados** (acima).
@@ -845,8 +845,8 @@ sistema.
 
 | Como | Onde cai |
 |---|---|
-| **Arrastar** arquivos do explorador do sistema sobre a janela do editor | São copiados para a pasta exibida na **Vista de conteúdo** |
-| **Ctrl+V** com a janela **Vista de conteúdo** em foco | São copiados para a pasta exibida |
+| **Arrastar** arquivos do explorador do sistema sobre a janela do editor | São copiados para a pasta exibida no painel **Conteúdo** |
+| **Ctrl+V** com a janela **Conteúdo** em foco | São copiados para a pasta exibida |
 
 Detalhes que convém saber:
 

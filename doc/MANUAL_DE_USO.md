@@ -258,8 +258,8 @@ simulacion en el centro y el nombre del proyecto a la derecha. Abajo de todo, la
 **barra de estado** muestra el ultimo mensaje del registro y la cantidad de errores y
 advertencias; un clic abre la pestaña **Registro** de la Consola.
 
-Los paneles por defecto son **Jerarquía** y **Explorador de archivos** a la izquierda,
-**Vista de escena** en el centro, **Inspector** a la derecha y **Vista de contenido** y
+Los paneles por defecto son **Jerarquía** y **Proyecto** a la izquierda,
+**Vista de escena** en el centro, **Inspector** a la derecha y **Contenido** y
 **Consola** abajo.
 
 | Tecla / accion | Funcion |
@@ -732,7 +732,7 @@ que edita el componente, no el transform del objeto) todavia no genera comando.
 
 ### 6.1 Mover y copiar dentro del explorador
 
-El panel **Vista de contenido** lleva el nombre de la carpeta que esta
+El panel **Contenido** lleva el nombre de la carpeta que esta
 mostrando en su barra superior (pasa el raton por encima para ver la ruta
 completa). Hay dos vistas del mismo arbol -- el grid de esa ventana y el arbol
 de la izquierda -- y arrastrar un archivo o una carpeta sirve para las dos:
@@ -804,7 +804,7 @@ menos 4096 bytes, de modo que paths largos no se truncan (el componente
 4. Si no se ve, revisa que la camara apunte hacia el objeto y que el objeto
    tenga un **Transform** con la escala/posicion esperadas.
 
-Importante: soltar un `.obj` (o cualquier asset) sobre **Vista de contenido**
+Importante: soltar un `.obj` (o cualquier asset) sobre el panel **Contenido**
 solo lo mueve o copia entre carpetas del proyecto; **no lo coloca en la
 escena**. Para instanciarlo como modelo 3D usa el panel **Model** del objeto en
 **Jerarquía** (arriba).
@@ -856,8 +856,8 @@ portapapeles del sistema.
 
 | Como | Donde cae |
 |---|---|
-| **Arrastrar** archivos desde el explorador del sistema sobre la ventana del editor | Se copian en la carpeta que se esta viendo en **Vista de contenido** |
-| **Ctrl+V** con la ventana **Vista de contenido** enfocada | Se copian en la carpeta que se esta viendo |
+| **Arrastrar** archivos desde el explorador del sistema sobre la ventana del editor | Se copian en la carpeta que se esta viendo en el panel **Contenido** |
+| **Ctrl+V** con la ventana **Contenido** enfocada | Se copian en la carpeta que se esta viendo |
 
 Detalles que conviene saber:
 
