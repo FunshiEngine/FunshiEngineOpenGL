@@ -246,6 +246,18 @@ shortcut.
 
 ## 3. Editor tour
 
+At the top is the **menu bar** (File, Edit, GameObject, Windows, Gizmo, Android and
+Help). **Edit** has Undo, Redo and Delete selected; **GameObject** creates a simple
+object or a camera; **Help** shows the current keyboard shortcuts and the engine
+version. Below it, the **toolbar** picks the gizmo tool (Move, Rotate, Scale) and its
+axes (Local or Global), has the simulation buttons in the middle and the project name
+on the right. At the very bottom, the **status bar** shows the latest log message and
+the number of errors and warnings; clicking it opens the **Log** tab of the Console.
+
+The default panels are **Hierarchy** and **File browser** on the left, **Scene view**
+in the middle, **Inspector** on the right, and **Content view** and **Console** at the
+bottom.
+
 | Key / action | Function |
 |---|---|
 | `W` `A` `S` `D` | Move the editor's free camera (normalized diagonals). Only in Editing or Debug, with the interfaces hidden (`E`) or the right button held on the viewport |
@@ -261,7 +273,7 @@ shortcut.
 | `Ctrl+Y` | Redo the undone action |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste the selected object of the hierarchy (see section 4) |
 | `Ctrl+D` | Delete the selected object without a confirmation dialog (recover it with `Ctrl+Z`) |
-| `Escape` | During Debug or Game: end and restore the scene to its state before it started. While editing: go back to the menu; in the menu: does nothing |
+| `Escape` | During Debug or Game: end and restore the scene to its state before it started. While editing: go back to the menu; in the menu: does nothing. With a menu or a popup open, it only closes it |
 | `1` / `T` | Gizmo: translate (turns off the axis guide) |
 | `2` / `R` | Gizmo: rotate (turns off the axis guide) |
 | `3` / `U` | Gizmo: scale (the plain `Y` is used by the axis guide; turns off the guide) |
@@ -357,7 +369,7 @@ original is not touched.
 
 **Creating a prefab**
 
-1. Select the root object in the hierarchy (**Selected objects**).
+1. Select the root object in the hierarchy (**Hierarchy**).
 2. Right-click the object and choose **Create prefab**.
 3. Type the name and confirm. The file appears in
    `Prefabs/<name>.prefab` inside the project assets and is listed in
@@ -769,7 +781,7 @@ one with a 100-byte buffer and it was enlarged to 4096).
 
 **3D models (.obj/.fbx/... supported by Assimp):**
 
-1. In the hierarchy (**Selected objects**), select the object that will hold
+1. In the hierarchy (**Hierarchy**), select the object that will hold
    the model or create it (right click → **New GameObject**).
 2. **Add Component → Model**: the Inspector's **Model** panel appears with the
    "[Drag a model]" button.
@@ -782,12 +794,12 @@ one with a 100-byte buffer and it was enlarged to 4096).
 Important: dropping an `.obj` (or any asset) onto the **Content view** only
 moves or copies it between project folders; **it does not place it in the
 scene**. To instantiate it as a 3D model use the object's **Model** panel in
-**Selected objects** (above).
+**Hierarchy** (above).
 
 **Instantiating a prefab by drag & drop:**
 1. In the browser, find a `.prefab` file in the `Prefabs/` folder of the
    project assets.
-2. Drag it and drop it onto any object of the **Selected objects** panel
+2. Drag it and drop it onto any object of the **Hierarchy** panel
    (the scene hierarchy).
 3. The instance is created at the scene root and selected
    automatically.
@@ -844,7 +856,7 @@ Details worth knowing:
   `notas (2).txt`... The file that was already there keeps its content. It is
   the same policy the system browser applies.
 - **Folders are copied whole**, with all their contents.
-- **The result is reported in the status bar** (*Status* window), whether the
+- **The result is reported in the status bar** (*Log* tab of the Console), whether the
   import worked or some item could not be copied. An item that fails does not
   prevent the others from being copied.
 - Importing changes no scene path (no asset moves), so the scene is neither
@@ -1242,9 +1254,9 @@ inside the project that the editor hot-compiles and runs during Debug and Game.
   component stores them internally in degrees.
 - Hot reload by the source's mtime: during the simulation, saving the
   `.cpp`/`.java` recompiles and reloads the behavior keeping the values.
-- The **Status bar** window shows the toolchain (C++ compiler, javac, libjvm,
+- The **Log** tab of the **Console** shows the toolchain (C++ compiler, javac, libjvm,
   cache) and the build/load result of every script in the scene.
-- Load/build errors are reported in the **Status bar** window and in the engine
+- Load/build errors are reported in the **Log** tab of the **Console** and in the engine
   log (`logs/FunshiEngineGL_*.log` in the data folder, section 2); the
   component's panel does not repeat them: it keeps the assigned source and its
   SerializeField fields.
@@ -1582,7 +1594,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 - The compiled class is called `FUNSHI_<ClassName>`: the same template
   (`FUNSHI_NOMBRE_CLASE`) compiles for any `<ClassName>.cpp`.
 - The cache of compiled artifacts and the compiler path are shown in the
-  Status window.
+  Log tab of the Console.
 - **Windows:** the engine invokes `cl.exe` through `vcvars64.bat` of the same
   MSVC toolset, because `cl.exe` resolves the CRT headers (`<cstddef>`
   included) and the libraries through `INCLUDE`/`LIB`. With this the editor
@@ -1602,7 +1614,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
   only if that path exists on this machine (in the installed package it does
   not, because it is the path of the machine that published it); otherwise,
   `cl` on Windows with Visual Studio installed or `g++` on Linux, macOS and
-  Windows with MinGW. The final path is shown in the Status window. If
+  Windows with MinGW. The final path is shown in the Log tab of the Console. If
   `FUNSHI_CXX` points to something that does not exist, the engine reports it in
   the log and uses it as is.
 - **Factory export on Windows/MSVC:** the `FUNSHI_CREAR_COMPORTAMIENTO`
@@ -1620,7 +1632,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 ## 15. Java scripting (JNI)
 
 It requires the engine to have been built with the JDK available
-(`FUNSHI_JAVA=ON`); the Status window shows `javac`, `libjvm` and whether
+(`FUNSHI_JAVA=ON`); the Log tab of the Console shows `javac`, `libjvm` and whether
 support is enabled.
 
 At runtime a **JDK** (not a JRE) is needed, because the engine compiles the
@@ -1761,9 +1773,9 @@ public void actualizar(long objeto, double deltaTime) {
   which on Windows would mean rewriting a loaded `.dll` (and the system refuses
   that).
 - **Java:** the same, with the child-first classloader; the JVM is reused.
-- **Status window:** for each script it shows the name, ok/error and the message
+- **Log tab of the Console:** for each script it shows the name, ok/error and the message
   (build errors included), plus the detected toolchain.
-- **C++ and Java load/build errors** appear in the Status window and are
+- **C++ and Java load/build errors** appear in the Log tab of the Console and are
   published to the shared structured log. The component's contextual message
   keeps its source's error; fix it and load the script again.
 - If a script callback throws an exception at run time, the engine keeps the
@@ -1795,9 +1807,10 @@ system application.
 
 ## 17. Built-in terminal
 
-The **Terminal** panel opens a system shell inside the editor. By default it is
-docked in the bottom area, and it can also be shown or hidden from **Windows →
-Terminal**. Its working directory is the root of the active project; switching
+The **Terminal** tab of the **Console** window opens a system shell inside the
+editor. By default the Console is docked in the bottom area, and it can also be
+shown or hidden from **Windows → Console**; its other tab, **Log**, holds the external
+tools, the scene's scripts and the diagnostics log. Its working directory is the root of the active project; switching
 projects closes the previous session.
 Hiding the panel keeps the session running.
 
@@ -2246,7 +2259,7 @@ and generates the file that is later dragged onto an emitter.
   an existing effect.
 - Dragging a profile `.json` onto the tab's load area brings it back into the
   editor to tweak and regenerate it.
-- **Prefabs** are handled from **Selected objects**: they are instantiated by
+- **Prefabs** are handled from the **Hierarchy**: they are instantiated by
   dragging their `.prefab` onto the panel and saved by right-clicking the
   object (**Create prefab**). The full workflow is in chapter 4, "Prefabs:
   reusing whole hierarchies".

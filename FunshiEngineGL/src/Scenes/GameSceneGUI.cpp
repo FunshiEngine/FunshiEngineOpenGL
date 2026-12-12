@@ -75,6 +75,20 @@ void GameScene::GUI() {
     pintarMenuContextualViewport();
 }
 
+GameObject* GameScene::crearObjetoSimple() {
+    if (!editorController || !sceneRegistry || modoJuego) return nullptr;
+    // Pasa por el comando para que Ctrl+Z lo deshaga, como las demas acciones.
+    auto comando = std::make_unique<CrearObjetoComando>(
+        editorController.get(), sceneRegistry.get(),
+        GameObjectFactory::createSimpleObject(sceneRegistry->getRoot()),
+        sceneRegistry->getRoot());
+    CrearObjetoComando* creado = comando.get();
+    editorController->getGestorComandos()->ejecutar(std::move(comando));
+    GameObject* objeto = sceneRegistry->getObjectByID(creado->idCreado());
+    if (objeto) editorController->selectObject(objeto);
+    return objeto;
+}
+
 void GameScene::pintarMenuContextualViewport() {
     if (!managerGUI || modoJuego) {
         menuViewportPendiente_ = false;
@@ -91,17 +105,7 @@ void GameScene::pintarMenuContextualViewport() {
     if (!ImGui::BeginPopup("###MenuContextualViewport")) return;
 
     if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str())) {
-        if (editorController && sceneRegistry) {
-            auto comando = std::make_unique<CrearObjetoComando>(
-                editorController.get(), sceneRegistry.get(),
-                GameObjectFactory::createSimpleObject(sceneRegistry->getRoot()),
-                sceneRegistry->getRoot());
-            CrearObjetoComando* creado = comando.get();
-            editorController->getGestorComandos()->ejecutar(std::move(comando));
-            if (GameObject* objeto = sceneRegistry->getObjectByID(creado->idCreado())) {
-                editorController->selectObject(objeto);
-            }
-        }
+        crearObjetoSimple();
     }
     if (ImGui::MenuItem(Localizacion::etiqueta(Texto::AgregarCamara).c_str())) {
         agregarCamaraEnVistaActiva();
@@ -132,7 +136,6 @@ void GameScene::pintarMenuContextualViewport() {
             WindowNames::SelectedObjects,
             WindowNames::BrowseFile,
             WindowNames::ShowFolder,
-            WindowNames::Status,
             WindowNames::Terminal,
             WindowNames::EditorTexto,
             WindowNames::AnimacionesParticulas,
@@ -174,7 +177,6 @@ void GameScene::pintarMenuContextualViewport() {
                 WindowNames::SelectedObjects,
                 WindowNames::BrowseFile,
                 WindowNames::ShowFolder,
-                WindowNames::Status,
                 WindowNames::Terminal};
             for (const char* nombre : kPanelesPorDefecto) {
                 publicarPanel(nombre, true);

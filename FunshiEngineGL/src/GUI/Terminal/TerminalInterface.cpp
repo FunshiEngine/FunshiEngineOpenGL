@@ -23,6 +23,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <utility>
 #include <filesystem>
 #include <cmath>
 #include "../../Localizacion/Localizacion.h"
@@ -326,9 +327,36 @@ void TerminalInterface::contentGUI() {
     ImGui::EndChild();
 }
 
+void TerminalInterface::setContenidoRegistro(std::function<void()> dibujar) {
+    contenidoRegistro_ = std::move(dibujar);
+}
+
+void TerminalInterface::mostrarRegistro() { elegirRegistro_ = true; }
+
 void TerminalInterface::printGUI() {
     if (!stateGUI) return;
     const bool mostrar = ImGui::Begin(WindowNames::titulo(nameGUI).c_str(), &stateGUI, flagGUI);
-    if (mostrar) contentGUI();
+    if (mostrar && ImGui::BeginTabBar("##PestanasConsola")) {
+        const ImGuiTabItemFlags banderasRegistro =
+            elegirRegistro_ ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+        elegirRegistro_ = false;
+        // "###" mantiene el id de cada pestana al cambiar de idioma.
+        const std::string registro =
+            std::string(Localizacion::tr(Texto::PestanaRegistro)) + "###Registro";
+        if (contenidoRegistro_ &&
+            ImGui::BeginTabItem(registro.c_str(), nullptr, banderasRegistro)) {
+            ImGui::BeginChild("##ContenidoRegistro");
+            contenidoRegistro_();
+            ImGui::EndChild();
+            ImGui::EndTabItem();
+        }
+        const std::string terminal =
+            std::string(Localizacion::tr(Texto::PestanaTerminal)) + "###Terminal";
+        if (ImGui::BeginTabItem(terminal.c_str())) {
+            contentGUI();
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
     ImGui::End();
 }

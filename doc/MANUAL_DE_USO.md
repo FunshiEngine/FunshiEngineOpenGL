@@ -249,6 +249,19 @@ de estado avisa en vez de ignorar el atajo.
 
 ## 3. Recorrido del editor
 
+Arriba esta la **barra de menu** (Archivo, Editar, Objeto, Ventanas, Gizmo, Android
+y Ayuda). **Editar** tiene Deshacer, Rehacer y Eliminar seleccionado; **Objeto** crea
+un objeto simple o una camara; **Ayuda** muestra los atajos de teclado vigentes y la
+version del motor. Debajo, la **barra de herramientas** elige la herramienta del
+gizmo (Mover, Rotar, Escalar) y sus ejes (Local o Global), tiene los botones de la
+simulacion en el centro y el nombre del proyecto a la derecha. Abajo de todo, la
+**barra de estado** muestra el ultimo mensaje del registro y la cantidad de errores y
+advertencias; un clic abre la pestaña **Registro** de la Consola.
+
+Los paneles por defecto son **Jerarquía** y **Explorador de archivos** a la izquierda,
+**Vista de escena** en el centro, **Inspector** a la derecha y **Vista de contenido** y
+**Consola** abajo.
+
 | Tecla / accion | Funcion |
 |---|---|
 | `W` `A` `S` `D` | Mover la camara libre del editor (diagonales normalizadas). Solo en Edicion o Depuracion, con las interfaces ocultas (`E`) o el clic derecho sostenido sobre el viewport |
@@ -264,7 +277,7 @@ de estado avisa en vez de ignorar el atajo.
 | `Ctrl+Y` | Rehacer accion deshecha (redo) |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar / cortar / pegar el objeto seleccionado de la jerarquia (ver seccion 4) |
 | `Ctrl+D` | Borrar el objeto seleccionado sin dialogo de confirmacion (se recupera con `Ctrl+Z`) |
-| `Escape` | Durante Depuracion o Juego: terminar y restaurar la escena al estado previo al inicio. En edicion: volver al menu; en el menu: no hace nada |
+| `Escape` | Durante Depuracion o Juego: terminar y restaurar la escena al estado previo al inicio. En edicion: volver al menu; en el menu: no hace nada. Con un menu o una ventana emergente abierta, solo la cierra |
 | `1` / `T` | Gizmo: traslacion (apaga la guia de eje) |
 | `2` / `R` | Gizmo: rotacion (apaga la guia de eje) |
 | `3` / `U` | Gizmo: escala (la `Y` suelta la tomo la guia de eje; apaga la guia) |
@@ -363,7 +376,7 @@ escena con IDs nuevos; el original no se toca.
 
 **Crear un prefab**
 
-1. Selecciona el objeto raiz en la jerarquía (**Objetos seleccionados**).
+1. Selecciona el objeto raiz en la jerarquía (**Jerarquía**).
 2. Clic derecho sobre el objeto y elige **Crear prefab**.
 3. Escribe el nombre y confirma. El archivo aparece en
    `Prefabs/<nombre>.prefab` dentro de los assets del proyecto y se lista en
@@ -781,7 +794,7 @@ menos 4096 bytes, de modo que paths largos no se truncan (el componente
 
 **Modelos 3D (.obj/.fbx/... que admita Assimp):**
 
-1. En la jerarquia (**Objetos seleccionados**), selecciona el objeto que llevara el
+1. En la jerarquia (**Jerarquía**), selecciona el objeto que llevara el
    modelo o crealo (clic derecho → **New GameObject**).
 2. **Add Component → Model**: aparece el panel **Model** del Inspector con el
    boton "[Arrastra modelo]".
@@ -794,12 +807,12 @@ menos 4096 bytes, de modo que paths largos no se truncan (el componente
 Importante: soltar un `.obj` (o cualquier asset) sobre **Vista de contenido**
 solo lo mueve o copia entre carpetas del proyecto; **no lo coloca en la
 escena**. Para instanciarlo como modelo 3D usa el panel **Model** del objeto en
-**Objetos seleccionados** (arriba).
+**Jerarquía** (arriba).
 
 **Instanciar prefab por drag & drop:**
 1. En el explorador, localiza un archivo `.prefab` en la carpeta `Prefabs/`
    de los assets del proyecto.
-2. Arrástralo y suéltalo sobre cualquier objeto del panel **Objetos seleccionados**
+2. Arrástralo y suéltalo sobre cualquier objeto del panel **Jerarquía**
    (la jerarquía de la escena).
 3. La instancia se crea en la raíz de la escena y se selecciona
    automáticamente.
@@ -855,7 +868,7 @@ Detalles que conviene saber:
   `notas (2).txt`... El archivo que ya estaba conserva su contenido. Es la
   misma politica que aplica el explorador del sistema.
 - **Las carpetas se copian enteras**, con todo su contenido.
-- **El resultado se avisa en la barra de estado** (ventana *Estado*), tanto si
+- **El resultado se avisa en la barra de estado** (pestaña *Registro* de la Consola), tanto si
   la importacion funciono como si algun elemento no se pudo copiar. Un
   elemento que falla no impide que se copien los demas.
 - Importar no cambia ninguna ruta de la escena (no hay ningun asset que se
@@ -1268,9 +1281,9 @@ ejecuta durante Depuración y Juego.
   componente `Transform` los almacene internamente en grados.
 - Hot reload por mtime del fuente: durante la simulación, guardar el `.cpp`/`.java`
   recompila y recarga el comportamiento conservando los valores.
-- La ventana **Barra de estado** muestra el toolchain (compilador C++, javac, libjvm,
+- La pestaña **Registro** de la **Consola** muestra el toolchain (compilador C++, javac, libjvm,
   cache) y el resultado de compilacion/carga de cada script de la escena.
-- Los errores de carga/compilacion se informan en la ventana **Barra de estado** y en el
+- Los errores de carga/compilacion se informan en la pestaña **Registro** de la **Consola** y en el
   log del motor (`logs/FunshiEngineGL_*.log` en la carpeta de datos, seccion 2);
   el panel del componente no los repite: queda con el fuente asignado y sus
   SerializeField.
@@ -1609,7 +1622,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 - La clase compilada se llama `FUNSHI_<ClassName>`: el mismo template
   (`FUNSHI_NOMBRE_CLASE`) compila para cualquier `<ClassName>.cpp`.
 - El cache de artefactos compilados y la ruta del compilador se muestran en
-  la ventana Estado.
+  la pestaña Registro de la Consola.
 - **Windows:** el motor invoca `cl.exe` a traves de `vcvars64.bat` del mismo
   toolset MSVC, porque `cl.exe` resuelve los headers del CRT (incluido
   `<cstddef>`) y las librerias por `INCLUDE`/`LIB`. Con esto el editor funciona
@@ -1629,7 +1642,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
   motor, pero solo si esa ruta existe en este equipo (en el paquete instalado no
   existe, porque es la del equipo que lo publico); y si no, `cl` en Windows con
   Visual Studio instalado o `g++` en Linux, macOS y Windows con MinGW. La ruta
-  final se muestra en la ventana Estado. Si `FUNSHI_CXX` apunta a algo que no
+  final se muestra en la pestaña Registro de la Consola. Si `FUNSHI_CXX` apunta a algo que no
   existe, el motor lo avisa por log y lo usa tal cual.
 - **Export de la fabrica en Windows/MSVC:** la funcion
   `FUNSHI_CREAR_COMPORTAMIENTO` tiene que declararse con
@@ -1646,7 +1659,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 ## 15. Scripting Java (JNI)
 
 Requiere que el motor se haya compilado con el JDK disponible
-(`FUNSHI_JAVA=ON`); la ventana Estado muestra `javac`, `libjvm` y si el
+(`FUNSHI_JAVA=ON`); la pestaña Registro de la Consola muestra `javac`, `libjvm` y si el
 soporte esta activo.
 
 En runtime hace falta un **JDK** (no un JRE) porque el motor compila el
@@ -1787,9 +1800,9 @@ public void actualizar(long objeto, double deltaTime) {
   Windows sería reescribir una `.dll` que está cargada (y el sistema lo
   rechaza).
 - **Java:** igual, con el classloader child-first; la JVM se reutiliza.
-- **Ventana Estado:** para cada script muestra nombre, ok/error y mensaje
+- **Pestaña Registro de la Consola:** para cada script muestra nombre, ok/error y mensaje
   (errores de compilacion incluidos), ademas del toolchain detectado.
-- **Errores de carga/compilacion C++ y Java** aparecen en la ventana Estado y
+- **Errores de carga/compilacion C++ y Java** aparecen en la pestaña Registro de la Consola y
   se publican en el registro estructurado compartido. El mensaje
   contextual del componente conserva el error de su fuente; corregilo y vuelve
   a cargar el script.
@@ -1823,9 +1836,10 @@ archivos se siguen abriendo con la aplicación del sistema.
 
 ## 17. Terminal integrada
 
-El panel **Terminal** abre una shell del sistema dentro del editor. Se acopla
-por defecto en la zona inferior y también se puede mostrar u ocultar desde
-**Ventanas → Terminal**. Su directorio de trabajo es la raíz del proyecto
+La pestaña **Terminal** de la ventana **Consola** abre una shell del sistema dentro
+del editor. La Consola se acopla por defecto en la zona inferior y también se puede
+mostrar u ocultar desde **Ventanas → Consola**; su otra pestaña, **Registro**, tiene
+las herramientas externas, los scripts de la escena y el log de diagnosticos. Su directorio de trabajo es la raíz del proyecto
 activo; al cambiar de proyecto se cierra la sesión anterior.
 Ocultar el panel conserva la sesión en ejecución.
 
@@ -2275,7 +2289,7 @@ genera el archivo que después se arrastra sobre un emisor.
   existente.
 - Arrastrar un `.json` de perfil sobre la zona de carga de la pestaña lo trae
   de vuelta al editor para retocarlo y regenerarlo.
-- Los **prefabs** se manejan desde **Objetos seleccionados**: se instancian
+- Los **prefabs** se manejan desde la **Jerarquía**: se instancian
   arrastrando su `.prefab` sobre el panel y se guardan con clic derecho sobre
   el objeto (**Crear prefab**). El flujo completo está en el capítulo 4,
   "Prefabs: reutilizar jerarquías completas".

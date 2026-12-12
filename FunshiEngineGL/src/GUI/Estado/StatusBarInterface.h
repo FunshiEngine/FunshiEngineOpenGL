@@ -28,9 +28,9 @@
 class SceneRegistry;
 class EditorEventBus;
 
-// Ventana "Estado": muestra el toolchain externo (compilador C++, javac,
-// libjvm, cache de artefactos) y el estado de los scripts de la escena
-// como lineas de log simples.
+// Registro del editor: muestra el toolchain externo (compilador C++, javac,
+// libjvm, cache de artefactos), el estado de los scripts de la escena y los
+// diagnosticos. Se dibuja dentro de la pestana "Registro" de la Consola.
 class StatusBarInterface : public GeneralUserInterface {
 private:
     SceneRegistry* scene_ = nullptr;
@@ -47,9 +47,6 @@ private:
     float temporizadorMensaje_ = 0.0f;
     // Canal de GUI interna (lo posee GUIManager; puntero NO propietario).
     EditorEventBus* busEditor = nullptr;
-    // Ultimo estado publicado en el bus (evita republicar en cada frame);
-    // se inicializa con el estado de fabrica para no notificar la restauracion.
-    bool estadoPublicado_ = false;
     // Respaldo del log de diagnosticos: ruta del archivo y si hay uno vigente.
     // Respaldo de "Limpiar": al lado del archivo del log vigente (cada proyecto
     // tiene el suyo). Se recalcula cuando el registro cambia de archivo.

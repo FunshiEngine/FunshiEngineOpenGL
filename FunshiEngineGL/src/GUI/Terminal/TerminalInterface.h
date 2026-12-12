@@ -23,19 +23,29 @@
 #include "../../Terminal/TerminalSession.h"
 #include "../../Terminal/TerminalEmulator.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 
+// Ventana "Consola": junta el registro del editor (herramientas, scripts de
+// la escena y diagnosticos) y la terminal del proyecto en dos pestanas.
 class TerminalInterface : public GeneralUserInterface {
 public:
     explicit TerminalInterface(bool visible);
     ~TerminalInterface() override;
 
     void setDirectorioProyecto(const std::string& directorio);
+    // Dibuja el contenido de la pestana "Registro" (lo aporta la interfaz de
+    // estado, que sigue llevando el log y los mensajes temporales).
+    void setContenidoRegistro(std::function<void()> dibujar);
+    // Deja elegida la pestana "Registro" en el proximo frame.
+    void mostrarRegistro();
     void contentGUI() override;
     void printGUI() override;
 
 private:
+    std::function<void()> contenidoRegistro_;
+    bool elegirRegistro_ = false;
     TerminalSession sesion_;
     std::vector<std::string> shells_;
     std::string shellActual_;

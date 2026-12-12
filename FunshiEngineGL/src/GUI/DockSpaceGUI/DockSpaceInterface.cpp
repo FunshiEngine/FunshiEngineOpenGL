@@ -55,7 +55,6 @@ void DockSpaceInterface::initGUI() {
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::SceneView).c_str(),      central);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::ShowFolder).c_str(),     bottom);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::Terminal).c_str(),       bottom);
-        ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::Status).c_str(),       right);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::CameraList).c_str(),   right);
 
         ultimoDockValido_[WindowNames::SelectedObjects] = left;
@@ -64,7 +63,6 @@ void DockSpaceInterface::initGUI() {
         ultimoDockValido_[WindowNames::SceneView] = central;
         ultimoDockValido_[WindowNames::ShowFolder] = bottom;
         ultimoDockValido_[WindowNames::Terminal] = bottom;
-        ultimoDockValido_[WindowNames::Status] = right;
         ultimoDockValido_[WindowNames::CameraList] = right;
 
         ImGui::DockBuilderFinish(dockspaceId);
@@ -110,10 +108,10 @@ void DockSpaceInterface::repararVentanasFlotantes() {
             : primeraHoja(root);
     if (!hojaAlternativa) return;
 
-    const std::array<const char*, 8> nombres = {
+    const std::array<const char*, 7> nombres = {
         WindowNames::SelectedObjects, WindowNames::BrowseFile,
         WindowNames::Settings, WindowNames::SceneView,
-        WindowNames::ShowFolder, WindowNames::Status, WindowNames::Terminal,
+        WindowNames::ShowFolder, WindowNames::Terminal,
         WindowNames::CameraList};
     std::vector<ImGuiWindow*> ventanas;
     for (const char* nombre : nombres) {

@@ -256,6 +256,19 @@ die Statusleiste, statt das Kürzel zu ignorieren.
 
 ## 3. Rundgang durch den Editor
 
+Oben liegt die **Menüleiste** (Datei, Bearbeiten, Objekt, Fenster, Gizmo, Android und
+Hilfe). **Bearbeiten** enthält Rückgängig, Wiederholen und Auswahl löschen; **Objekt**
+erstellt ein einfaches Objekt oder eine Kamera; **Hilfe** zeigt die aktuellen
+Tastenkürzel und die Version der Engine. Darunter wählt die **Werkzeugleiste** das
+Gizmo-Werkzeug (Verschieben, Drehen, Skalieren) und seine Achsen (Lokal oder Global);
+in der Mitte liegen die Schaltflächen der Simulation, rechts der Projektname. Ganz
+unten zeigt die **Statusleiste** die letzte Meldung des Protokolls und die Anzahl der
+Fehler und Warnungen; ein Klick öffnet den Tab **Protokoll** der Konsole.
+
+Die Standard-Panels sind **Hierarchie** und **Datei-Explorer** links,
+**Szenenansicht** in der Mitte, **Inspektor** rechts sowie **Inhaltsansicht** und
+**Konsole** unten.
+
 | Taste / Aktion | Funktion |
 |---|---|
 | `W` `A` `S` `D` | Die freie Kamera des Editors bewegen (normalisierte Diagonalen). Nur im Bearbeitungs- oder Debug-Modus, mit ausgeblendeten Oberflächen (`E`) oder gedrückter rechter Maustaste über dem Viewport |
@@ -271,7 +284,7 @@ die Statusleiste, statt das Kürzel zu ignorieren.
 | `Strg+Y` | Rückgängig gemachte Aktion wiederherstellen |
 | `Strg+C` / `Strg+X` / `Strg+V` | Ausgewähltes Objekt der Hierarchie kopieren / ausschneiden / einfügen (siehe Abschnitt 4) |
 | `Strg+D` | Ausgewähltes Objekt ohne Bestätigungsdialog löschen (mit `Strg+Z` wiederherstellbar) |
-| `Escape` | Im Debug- oder Spielmodus: beenden und die Szene auf den Zustand vor dem Start zurücksetzen. Beim Bearbeiten: zurück zum Menü; im Menü: keine Wirkung |
+| `Escape` | Im Debug- oder Spielmodus: beenden und die Szene auf den Zustand vor dem Start zurücksetzen. Beim Bearbeiten: zurück zum Menü; im Menü: keine Wirkung. Bei geöffnetem Menü oder Popup schließt sie nur dieses |
 | `1` / `T` | Gizmo: Verschieben (schaltet die Achsenführung aus) |
 | `2` / `R` | Gizmo: Drehen (schaltet die Achsenführung aus) |
 | `3` / `U` | Gizmo: Skalieren (das einzelne `Y` belegt die Achsenführung; schaltet die Führung aus) |
@@ -378,7 +391,7 @@ IDs; das Original bleibt unberührt.
 
 **Ein Prefab erstellen**
 
-1. Wählen Sie das Wurzelobjekt in der Hierarchie (**Ausgewählte Objekte**).
+1. Wählen Sie das Wurzelobjekt in der Hierarchie (**Hierarchie**).
 2. Klicken Sie mit der rechten Maustaste auf das Objekt und wählen Sie **Prefab erstellen**.
 3. Geben Sie den Namen ein und bestätigen Sie. Die Datei erscheint unter
    `Prefabs/<name>.prefab` in den Projekt-Assets und wird im
@@ -815,7 +828,7 @@ vergrößert).
 
 **3D-Modelle (.obj/.fbx/..., die Assimp unterstützt):**
 
-1. Wählen Sie in der Hierarchie (**Ausgewählte Objekte**) das Objekt, das das
+1. Wählen Sie in der Hierarchie (**Hierarchie**) das Objekt, das das
    Modell tragen soll, oder erstellen Sie es (Rechtsklick → **New GameObject**).
 2. **Add Component → Model**: Im Inspektor erscheint das Panel **Model** mit der
    Schaltfläche „[Ziehen Sie ein Modell hierher]“.
@@ -828,13 +841,13 @@ vergrößert).
 Wichtig: Eine `.obj` (oder ein beliebiges Asset) auf der **Inhaltsansicht**
 abzulegen verschiebt oder kopiert sie nur zwischen Projektordnern; **in die
 Szene kommt sie dadurch nicht**. Um sie als 3D-Modell zu instanziieren,
-verwenden Sie das Panel **Model** des Objekts unter **Ausgewählte Objekte**
+verwenden Sie das Panel **Model** des Objekts unter **Hierarchie**
 (siehe oben).
 
 **Ein Prefab per Drag & Drop instanziieren:**
 1. Suchen Sie im Explorer eine `.prefab`-Datei im Ordner `Prefabs/` der
    Projekt-Assets.
-2. Ziehen Sie sie auf ein beliebiges Objekt im Panel **Ausgewählte Objekte**
+2. Ziehen Sie sie auf ein beliebiges Objekt im Panel **Hierarchie**
    (die Hierarchie der Szene) und legen Sie sie dort ab.
 3. Die Instanz wird in der Wurzel der Szene erstellt und automatisch
    ausgewählt.
@@ -891,7 +904,7 @@ Gut zu wissen:
   `notas (1).txt`, `notas (2).txt`... Die vorhandene Datei behält ihren
   Inhalt. Es ist dieselbe Regel, die der Dateimanager des Systems anwendet.
 - **Ordner werden vollständig kopiert**, mit ihrem gesamten Inhalt.
-- **Das Ergebnis wird in der Statusleiste gemeldet** (Fenster *Status*), ob der
+- **Das Ergebnis wird in der Statusleiste gemeldet** (Tab *Protokoll* der Konsole), ob der
   Import gelungen ist oder ein Element nicht kopiert werden konnte. Ein
   fehlschlagendes Element verhindert nicht das Kopieren der übrigen.
 - Der Import ändert keinen Pfad der Szene (kein Asset wechselt den Ort), daher
@@ -1323,9 +1336,9 @@ kompiliert und im Debug- und Spielmodus ausführt.
 - Hot Reload anhand der mtime der Quelle: Während der Simulation kompiliert das
   Speichern der `.cpp`/`.java` das Verhalten neu und lädt es unter Beibehaltung
   der Werte neu.
-- Das Fenster **Statusleiste** zeigt die Toolchain (C++-Compiler, javac,
+- Der Tab **Protokoll** der **Konsole** zeigt die Toolchain (C++-Compiler, javac,
   libjvm, Cache) und das Kompilier-/Ladeergebnis jedes Skripts der Szene.
-- Lade- und Kompilierfehler werden im Fenster **Statusleiste** und im Log der
+- Lade- und Kompilierfehler werden im Tab **Protokoll** der **Konsole** und im Log der
   Engine gemeldet (`logs/FunshiEngineGL_*.log` im Datenordner, Abschnitt 2);
   das Panel der Komponente wiederholt sie nicht: Es behält die zugewiesene
   Quelle und ihre SerializeField-Felder.
@@ -1669,8 +1682,8 @@ void onUpdate(GameObject* owner, float deltaTime) override {
   und der Rest der STL).
 - Die kompilierte Klasse heißt `FUNSHI_<ClassName>`: Dieselbe Vorlage
   (`FUNSHI_NOMBRE_CLASE`) kompiliert für jede `<ClassName>.cpp`.
-- Der Cache der kompilierten Artefakte und der Compilerpfad werden im Fenster
-  „Status“ angezeigt.
+- Der Cache der kompilierten Artefakte und der Compilerpfad werden im Tab
+  „Protokoll“ der Konsole angezeigt.
 - **Windows:** Die Engine ruft `cl.exe` über `vcvars64.bat` desselben
   MSVC-Toolsets auf, weil `cl.exe` die Header der CRT (einschließlich
   `<cstddef>`) und die Bibliotheken über `INCLUDE`/`LIB` auflöst. Dadurch
@@ -1692,7 +1705,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
   existiert (im installierten Paket nicht, weil es der Pfad der Maschine ist,
   die es veröffentlicht hat); andernfalls `cl` unter Windows mit installiertem
   Visual Studio oder `g++` unter Linux, macOS und Windows mit MinGW. Der
-  endgültige Pfad wird im Fenster „Status“ angezeigt. Zeigt `FUNSHI_CXX` auf
+  endgültige Pfad wird im Tab „Protokoll“ der Konsole angezeigt. Zeigt `FUNSHI_CXX` auf
   etwas, das nicht existiert, meldet die Engine das im Log und verwendet den
   Wert unverändert.
 - **Export der Factory unter Windows/MSVC:** Die Funktion
@@ -1711,7 +1724,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 ## 15. Java-Skripte (JNI)
 
 Voraussetzung ist, dass die Engine mit verfügbarem JDK gebaut wurde
-(`FUNSHI_JAVA=ON`); das Fenster „Status“ zeigt `javac`, `libjvm` und ob die
+(`FUNSHI_JAVA=ON`); der Tab „Protokoll“ der Konsole zeigt `javac`, `libjvm` und ob die
 Unterstützung aktiv ist.
 
 Zur Laufzeit wird ein **JDK** (kein JRE) benötigt, weil die Engine die
@@ -1861,9 +1874,9 @@ public void actualizar(long objeto, double deltaTime) {
   überschreiben (und das lehnt das System ab).
 - **Java:** genauso, mit dem Child-first-Classloader; die JVM wird
   wiederverwendet.
-- **Fenster „Status“:** zeigt für jedes Skript Name, ok/Fehler und Meldung
+- **Tab „Protokoll“ der Konsole:** zeigt für jedes Skript Name, ok/Fehler und Meldung
   (einschließlich Kompilierfehlern) sowie die erkannte Toolchain.
-- **Lade- und Kompilierfehler von C++ und Java** erscheinen im Fenster „Status“
+- **Lade- und Kompilierfehler von C++ und Java** erscheinen im Tab „Protokoll“ der Konsole
   und werden im gemeinsamen strukturierten Log veröffentlicht. Die
   kontextbezogene Meldung der Komponente behält den Fehler ihrer Quelle;
   beheben Sie ihn und laden Sie das Skript erneut.
@@ -1899,9 +1912,11 @@ werden weiterhin mit der Systemanwendung geöffnet.
 
 ## 17. Integriertes Terminal
 
-Das Panel **Terminal** öffnet eine System-Shell im Editor. Standardmäßig ist es
-im unteren Bereich angedockt und lässt sich auch über **Fenster → Terminal**
-ein- und ausblenden. Sein Arbeitsverzeichnis ist das Stammverzeichnis des
+Der Tab **Terminal** des Fensters **Konsole** öffnet eine System-Shell im Editor.
+Standardmäßig ist die Konsole im unteren Bereich angedockt und lässt sich auch über
+**Fenster → Konsole** ein- und ausblenden; ihr anderer Tab, **Protokoll**, enthält die
+externen Werkzeuge, die Skripte der Szene und das Diagnoseprotokoll. Das
+Arbeitsverzeichnis des Terminals ist das Stammverzeichnis des
 aktiven Projekts; beim Wechsel des Projekts wird die vorherige Sitzung
 geschlossen.
 Das Ausblenden des Panels lässt die Sitzung weiterlaufen.
@@ -2369,7 +2384,7 @@ muss, und erzeugt die Datei, die anschließend auf einen Emitter gezogen wird.
   überschreibt keinen vorhandenen Effekt.
 - Wird eine Profil-`.json` auf den Ladebereich des Tabs gezogen, kommt sie zum
   Nachbearbeiten und erneuten Erzeugen zurück in den Editor.
-- **Prefabs** werden über **Ausgewählte Objekte** verwaltet: Sie werden durch
+- **Prefabs** werden über die **Hierarchie** verwaltet: Sie werden durch
   Ziehen ihrer `.prefab` auf das Panel instanziiert und per Rechtsklick auf das
   Objekt gespeichert (**Prefab erstellen**). Der vollständige Ablauf steht in
   Kapitel 4, „Prefabs: ganze Hierarchien wiederverwenden“.

@@ -246,6 +246,19 @@ avisa em vez de ignorar o atalho.
 
 ## 3. Tour pelo editor
 
+No topo fica a **barra de menu** (Arquivo, Editar, Objeto, Janelas, Gizmo, Android e
+Ajuda). **Editar** tem Desfazer, Refazer e Excluir selecionado; **Objeto** cria um
+objeto simples ou uma câmera; **Ajuda** mostra os atalhos de teclado vigentes e a
+versão do motor. Logo abaixo, a **barra de ferramentas** escolhe a ferramenta do gizmo
+(Mover, Rotacionar, Escalar) e seus eixos (Local ou Global), tem os botões da simulação
+no centro e o nome do projeto à direita. Bem embaixo, a **barra de estado** mostra a
+última mensagem do registro e a quantidade de erros e avisos; um clique abre a aba
+**Registro** do Console.
+
+Os painéis padrão são **Hierarquia** e **Explorador de arquivos** à esquerda, **Vista
+da cena** no centro, **Inspetor** à direita e **Vista de conteúdo** e **Console**
+embaixo.
+
 | Tecla / ação | Função |
 |---|---|
 | `W` `A` `S` `D` | Mover a câmera livre do editor (diagonais normalizadas). Só em Edição ou Depuração, com as interfaces ocultas (`E`) ou o botão direito pressionado sobre o viewport |
@@ -261,7 +274,7 @@ avisa em vez de ignorar o atalho.
 | `Ctrl+Y` | Refazer a ação desfeita |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar / recortar / colar o objeto selecionado da hierarquia (veja a seção 4) |
 | `Ctrl+D` | Excluir o objeto selecionado sem diálogo de confirmação (recupera-se com `Ctrl+Z`) |
-| `Escape` | Durante Depuração ou Jogo: encerrar e restaurar a cena ao estado anterior ao início. Na edição: voltar ao menu; no menu: não faz nada |
+| `Escape` | Durante Depuração ou Jogo: encerrar e restaurar a cena ao estado anterior ao início. Na edição: voltar ao menu; no menu: não faz nada. Com um menu ou uma janela pop-up aberta, só a fecha |
 | `1` / `T` | Gizmo: translação (desliga a guia de eixo) |
 | `2` / `R` | Gizmo: rotação (desliga a guia de eixo) |
 | `3` / `U` | Gizmo: escala (o `Y` sozinho é usado pela guia de eixo; desliga a guia) |
@@ -359,7 +372,7 @@ com IDs novos; o original não é tocado.
 
 **Criar um prefab**
 
-1. Selecione o objeto raiz na hierarquia (**Objetos selecionados**).
+1. Selecione o objeto raiz na hierarquia (**Hierarquia**).
 2. Clique com o botão direito sobre o objeto e escolha **Criar prefab**.
 3. Digite o nome e confirme. O arquivo aparece em
    `Prefabs/<nome>.prefab` dentro dos assets do projeto e é listado no
@@ -771,7 +784,7 @@ menos 4096 bytes, de modo que caminhos longos não são truncados (o componente
 
 **Modelos 3D (.obj/.fbx/... suportados pelo Assimp):**
 
-1. Na hierarquia (**Objetos selecionados**), selecione o objeto que terá o
+1. Na hierarquia (**Hierarquia**), selecione o objeto que terá o
    modelo ou crie-o (clique direito → **New GameObject**).
 2. **Add Component → Model**: aparece o painel **Model** do Inspetor com o
    botão "[Arraste um modelo]".
@@ -788,7 +801,7 @@ selecionados** (acima).
 **Instanciar um prefab por arrastar e soltar:**
 1. No explorador, localize um arquivo `.prefab` na pasta `Prefabs/` dos assets
    do projeto.
-2. Arraste-o e solte-o sobre qualquer objeto do painel **Objetos selecionados**
+2. Arraste-o e solte-o sobre qualquer objeto do painel **Hierarquia**
    (a hierarquia da cena).
 3. A instância é criada na raiz da cena e selecionada automaticamente.
 
@@ -844,7 +857,7 @@ Detalhes que convém saber:
   `notas (2).txt`... O arquivo que já estava mantém o seu conteúdo. É a mesma
   política que o explorador do sistema aplica.
 - **As pastas são copiadas inteiras**, com todo o seu conteúdo.
-- **O resultado é avisado na barra de estado** (janela *Estado*), tanto se a
+- **O resultado é avisado na barra de estado** (aba *Registro* do Console), tanto se a
   importação funcionou quanto se algum item não pôde ser copiado. Um item que
   falha não impede que os demais sejam copiados.
 - Importar não muda nenhum caminho da cena (nenhum asset muda de lugar), então
@@ -1244,9 +1257,9 @@ durante a Depuração e o Jogo.
   `Transform` os guarde internamente em graus.
 - Hot reload pelo mtime da fonte: durante a simulação, salvar o `.cpp`/`.java`
   recompila e recarrega o comportamento mantendo os valores.
-- A janela **Barra de estado** mostra o toolchain (compilador C++, javac,
+- A aba **Registro** do **Console** mostra o toolchain (compilador C++, javac,
   libjvm, cache) e o resultado da compilação/carga de cada script da cena.
-- Os erros de carga/compilação são informados na janela **Barra de estado** e
+- Os erros de carga/compilação são informados na aba **Registro** do **Console** e
   no log do motor (`logs/FunshiEngineGL_*.log` na pasta de dados, seção 2); o
   painel do componente não os repete: ele fica com a fonte atribuída e os seus
   SerializeField.
@@ -1604,7 +1617,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
   compilado, mas só se esse caminho existir nesta máquina (no pacote instalado
   não existe, porque é o da máquina que o publicou); senão, `cl` no Windows com
   Visual Studio instalado ou `g++` no Linux, no macOS e no Windows com MinGW. O
-  caminho final aparece na janela Estado. Se `FUNSHI_CXX` apontar para algo que
+  caminho final aparece na aba Registro do Console. Se `FUNSHI_CXX` apontar para algo que
   não existe, o motor avisa no log e o usa assim mesmo.
 - **Export da fábrica no Windows/MSVC:** a função `FUNSHI_CREAR_COMPORTAMIENTO`
   precisa ser declarada com `FUNSHI_COMPORTAMIENTO_EXPORT` (é assim que o editor
@@ -1620,7 +1633,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 ## 15. Scripts em Java (JNI)
 
 Requer que o motor tenha sido compilado com o JDK disponível
-(`FUNSHI_JAVA=ON`); a janela Estado mostra `javac`, `libjvm` e se o suporte
+(`FUNSHI_JAVA=ON`); a aba Registro do Console mostra `javac`, `libjvm` e se o suporte
 está ativo.
 
 Em tempo de execução é preciso um **JDK** (não um JRE), porque o motor compila
@@ -1759,9 +1772,9 @@ public void actualizar(long objeto, double deltaTime) {
   usa o artefato que já está atualizado em vez de compilá-lo de novo, o que no
   Windows significaria reescrever uma `.dll` carregada (e o sistema recusa).
 - **Java:** igual, com o classloader child-first; a JVM é reutilizada.
-- **Janela Estado:** para cada script mostra nome, ok/erro e mensagem (erros de
+- **Aba Registro do Console:** para cada script mostra nome, ok/erro e mensagem (erros de
   compilação incluídos), além do toolchain detectado.
-- **Erros de carga/compilação C++ e Java** aparecem na janela Estado e são
+- **Erros de carga/compilação C++ e Java** aparecem na aba Registro do Console e são
   publicados no registro estruturado compartilhado. A mensagem contextual do
   componente mantém o erro do seu fonte; corrija-o e carregue o script de novo.
 - Se um callback do script lançar uma exceção durante a execução, o motor guarda
@@ -1793,9 +1806,10 @@ continuam abrindo com o aplicativo do sistema.
 
 ## 17. Terminal integrado
 
-O painel **Terminal** abre um shell do sistema dentro do editor. Por padrão fica
-acoplado na área inferior e também pode ser mostrado ou ocultado em **Janelas →
-Terminal**. Seu diretório de trabalho é a raiz do projeto ativo; ao trocar de
+A aba **Terminal** da janela **Console** abre um shell do sistema dentro do editor.
+Por padrão o Console fica acoplado na área inferior e também pode ser mostrado ou
+ocultado em **Janelas → Console**; a outra aba, **Registro**, tem as ferramentas
+externas, os scripts da cena e o log de diagnósticos. Seu diretório de trabalho é a raiz do projeto ativo; ao trocar de
 projeto, a sessão anterior é encerrada.
 Ocultar o painel mantém a sessão em execução.
 
@@ -2242,7 +2256,7 @@ depois é arrastado sobre um emissor.
   nome válido e não sobrescreve um efeito existente.
 - Arrastar um `.json` de perfil sobre a área de carga da aba o traz de volta
   ao editor para retocá-lo e regerá-lo.
-- Os **prefabs** são gerenciados em **Objetos selecionados**: são instanciados
+- Os **prefabs** são gerenciados na **Hierarquia**: são instanciados
   arrastando seu `.prefab` sobre o painel e salvos com clique direito sobre o
   objeto (**Criar prefab**). O fluxo completo está no capítulo 4, "Prefabs:
   reutilizar hierarquias completas".

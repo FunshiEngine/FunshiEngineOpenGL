@@ -406,6 +406,8 @@ public:
     // camara activa, activa su vista previa y la deja seleccionada para
     // ubicarla con el gizmo. Ventana "Camaras" -> "Agregar camara".
     GameObject* agregarCamaraEnVistaActiva();
+    // Crea un objeto simple en la raiz (deshacible) y lo selecciona.
+    GameObject* crearObjetoSimple();
 
     // Visibilidad de los paneles del editor; E solo cambia esta bandera y no
     // altera la seleccion ni los overlays de Depuracion.

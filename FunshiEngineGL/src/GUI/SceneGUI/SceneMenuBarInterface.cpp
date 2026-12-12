@@ -103,7 +103,7 @@ void SceneMenuBarInterface::initGUI() { ImGui::PushID(this); }
 // menu "Ventanas"; nullptr para las demas (dock, propia barra, inspector).
 static const char* etiquetaVentana(const std::string& nombre) {
     if (nombre == WindowNames::BrowseFile || nombre == WindowNames::ShowFolder ||
-        nombre == WindowNames::SelectedObjects || nombre == WindowNames::Status ||
+        nombre == WindowNames::SelectedObjects ||
         nombre == WindowNames::Terminal || nombre == WindowNames::EditorTexto ||
         nombre == WindowNames::AnimacionesParticulas ||
         nombre == WindowNames::CameraList)
@@ -159,6 +159,8 @@ void SceneMenuBarInterface::dibujarMenus() {
             }
             ImGui::EndMenu();
         }
+        dibujarMenuEditar();
+        dibujarMenuObjeto();
         // Menu "Ventanas": permite reabrir los paneles cerrados (p. ej. el
         // explorador, que la config persistia cerrado y no se podia volver a
         // mostrar). Al tildar/destildar se publica VentanaEstadoCambio; main lo
@@ -166,7 +168,7 @@ void SceneMenuBarInterface::dibujarMenus() {
         if (ImGui::BeginMenu(Localizacion::etiqueta(Texto::Ventanas).c_str())) {
             static const char* kVentanasEditables[] = {
                 WindowNames::BrowseFile, WindowNames::ShowFolder,
-                WindowNames::SelectedObjects, WindowNames::Status,
+                WindowNames::SelectedObjects,
                 WindowNames::Terminal, WindowNames::EditorTexto,
                 WindowNames::AnimacionesParticulas, WindowNames::CameraList};
             for (const char* nombre : kVentanasEditables) {
@@ -250,9 +252,136 @@ void SceneMenuBarInterface::dibujarMenus() {
             }
             ImGui::EndMenu();
         }
+        dibujarMenuAyuda();
         ImGui::EndMainMenuBar();
     }
     ImGui::EndDisabled();
+    dibujarVentanasAyuda();
+}
+
+std::string SceneMenuBarInterface::textoAtajo(AccionEditor accion) const {
+    const MapaAtajosEditor* mapa = acciones_.atajos ? acciones_.atajos() : nullptr;
+    if (!mapa) return std::string();
+    const CombinacionTecla& combinacion = mapa->obtener(accion);
+    return combinacion.vacia() ? std::string() : combinacion.formatear();
+}
+
+void SceneMenuBarInterface::dibujarMenuEditar() {
+    if (!ImGui::BeginMenu(Localizacion::etiqueta(Texto::MenuEditar).c_str())) return;
+    auto item = [this](Texto texto, AccionEditor accion,
+                       const std::function<void()>& hacer,
+                       const std::function<bool()>& habilitado) {
+        const std::string atajo = textoAtajo(accion);
+        const bool activo = hacer && (!habilitado || habilitado());
+        if (ImGui::MenuItem(Localizacion::etiqueta(texto).c_str(),
+                            atajo.empty() ? nullptr : atajo.c_str(), false, activo))
+            hacer();
+    };
+    item(Texto::MenuDeshacer, AccionEditor::Deshacer, acciones_.deshacer,
+         acciones_.puedeDeshacer);
+    item(Texto::MenuRehacer, AccionEditor::Rehacer, acciones_.rehacer,
+         acciones_.puedeRehacer);
+    ImGui::Separator();
+    item(Texto::MenuEliminarSeleccion, AccionEditor::EliminarSeleccion,
+         acciones_.eliminarSeleccion, acciones_.haySeleccion);
+    ImGui::EndMenu();
+}
+
+void SceneMenuBarInterface::dibujarMenuObjeto() {
+    if (!ImGui::BeginMenu(Localizacion::etiqueta(Texto::MenuObjeto).c_str())) return;
+    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str(), nullptr,
+                        false, static_cast<bool>(acciones_.nuevoObjeto)))
+        acciones_.nuevoObjeto();
+    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::AgregarCamara).c_str(), nullptr,
+                        false, static_cast<bool>(acciones_.nuevaCamara)))
+        acciones_.nuevaCamara();
+    ImGui::EndMenu();
+}
+
+void SceneMenuBarInterface::dibujarMenuAyuda() {
+    if (!ImGui::BeginMenu(Localizacion::etiqueta(Texto::MenuAyuda).c_str())) return;
+    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::MenuAtajosTeclado).c_str()))
+        abrirAtajos_ = true;
+    ImGui::Separator();
+    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::MenuAcercaDe).c_str()))
+        abrirAcercaDe_ = true;
+    ImGui::EndMenu();
+}
+
+void SceneMenuBarInterface::dibujarVentanasAyuda() {
+    // Los popups se abren fuera de la barra de menu: abiertos desde adentro
+    // quedarian con el id del menu y no se volverian a encontrar.
+    const std::string tituloAtajos =
+        std::string(Localizacion::tr(Texto::MenuAtajosTeclado)) + "###AyudaAtajos";
+    const std::string tituloAcercaDe =
+        std::string(Localizacion::tr(Texto::MenuAcercaDe)) + "###AyudaAcercaDe";
+    if (abrirAtajos_) {
+        ImGui::OpenPopup(tituloAtajos.c_str());
+        abrirAtajos_ = false;
+    }
+    if (abrirAcercaDe_) {
+        ImGui::OpenPopup(tituloAcercaDe.c_str());
+        abrirAcercaDe_ = false;
+    }
+    const ImVec2 centro = ImGui::GetMainViewport()->GetCenter();
+
+    ImGui::SetNextWindowPos(centro, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(Ui::px(420.0f), Ui::px(460.0f)), ImGuiCond_Appearing);
+    if (ImGui::BeginPopupModal(tituloAtajos.c_str(), nullptr, ImGuiWindowFlags_NoSavedSettings)) {
+        Widgets::comenzarEstilo();
+        const MapaAtajosEditor* mapa = acciones_.atajos ? acciones_.atajos() : nullptr;
+        const float altoPie = ImGui::GetFrameHeightWithSpacing() * 2.0f +
+                              ImGui::GetTextLineHeightWithSpacing();
+        if (ImGui::BeginChild("##ListaAtajos", ImVec2(0.0f, -altoPie), ImGuiChildFlags_Borders)) {
+            if (mapa && ImGui::BeginTable("##TablaAtajos", 2,
+                                          ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+                ImGui::TableSetupColumn("##Accion", ImGuiTableColumnFlags_WidthStretch, 0.65f);
+                ImGui::TableSetupColumn("##Tecla", ImGuiTableColumnFlags_WidthStretch, 0.35f);
+                CategoriaAtajoEditor anterior = static_cast<CategoriaAtajoEditor>(255);
+                for (const MetadatoAccionEditor& m : MapaAtajosEditor::metadatos()) {
+                    if (m.categoria != anterior) {
+                        anterior = m.categoria;
+                        ImGui::TableNextRow();
+                        ImGui::TableSetColumnIndex(0);
+                        ImGui::TextDisabled("%s", MapaAtajosEditor::nombreCategoria(m.categoria));
+                    }
+                    ImGui::TableNextRow();
+                    ImGui::TableSetColumnIndex(0);
+                    ImGui::TextUnformatted(m.etiqueta);
+                    ImGui::TableSetColumnIndex(1);
+                    ImGui::TextUnformatted(mapa->obtener(m.accion).formatear().c_str());
+                }
+                ImGui::EndTable();
+            }
+        }
+        ImGui::EndChild();
+        ImGui::TextDisabled("%s", Localizacion::tr(Texto::AtajosSeCambianEnOpciones));
+        if (Widgets::botonAncho(Localizacion::etiqueta(Texto::Cerrar).c_str()) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+            ImGui::CloseCurrentPopup();
+        Widgets::terminarEstilo();
+        ImGui::EndPopup();
+    }
+
+    ImGui::SetNextWindowPos(centro, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal(tituloAcercaDe.c_str(), nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        Widgets::comenzarEstilo();
+        ImGui::TextUnformatted("FunshiEngine");
+#ifdef FUNSHI_VERSION_STR
+        ImGui::TextDisabled(Localizacion::tr(Texto::AcercaDeVersion), FUNSHI_VERSION_STR);
+#endif
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Copyright 2026 Gianfranco Ivan Enrique");
+        ImGui::TextDisabled("%s", Localizacion::tr(Texto::AcercaDeLicencia));
+        ImGui::Spacing();
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Cerrar).c_str(),
+                          ImVec2(Ui::px(240.0f), 0.0f)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+            ImGui::CloseCurrentPopup();
+        Widgets::terminarEstilo();
+        ImGui::EndPopup();
+    }
 }
 
 void SceneMenuBarInterface::dibujarHerramientas() {
@@ -475,16 +604,18 @@ void SceneMenuBarInterface::dibujarBarraEstado() {
 }
 
 void SceneMenuBarInterface::abrirRegistro() {
-    // El registro completo vive en la ventana de estado: se abre (si estaba
-    // cerrada) y se trae al frente.
+    // El registro completo vive en la pestana "Registro" de la Consola: se
+    // abre la ventana (si estaba cerrada), se elige esa pestana y se trae al
+    // frente.
     if (busEditor) {
         EditorEvent ev;
         ev.type = EditorEventType::VentanaEstadoCambio;
-        ev.nombreVentana = WindowNames::Status;
+        ev.nombreVentana = WindowNames::Terminal;
         ev.abierta = true;
         busEditor->publish(ev);
     }
-    ImGui::SetWindowFocus(WindowNames::idImGui(WindowNames::Status).c_str());
+    if (mostrarRegistro_) mostrarRegistro_();
+    ImGui::SetWindowFocus(WindowNames::idImGui(WindowNames::Terminal).c_str());
 }
 
 void SceneMenuBarInterface::endGUI() { ImGui::PopID(); }

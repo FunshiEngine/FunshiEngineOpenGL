@@ -40,8 +40,7 @@ using Localizacion::Texto;
 
 StatusBarInterface::StatusBarInterface(bool stateGUI)
     : GeneralUserInterface(WindowNames::Status, stateGUI,
-                           ImGuiWindowFlags_MenuBar),
-      estadoPublicado_(stateGUI) {}
+                           ImGuiWindowFlags_MenuBar) {}
 
 void StatusBarInterface::bindScene(SceneRegistry* scene) { scene_ = scene; }
 
@@ -274,28 +273,13 @@ void StatusBarInterface::dibujarDiagnosticos() {
 }
 
 void StatusBarInterface::printGUI() {
-    if (stateGUI) {
-        initGUI();
-        contentGUI();
-        endGUI();
-    }
-
-    // Temporizador para mensaje temporal
+    // Ya no tiene ventana propia: su contenido se dibuja en la pestana
+    // "Registro" de la Consola. Aca solo corre el temporizador del mensaje.
     if (temporizadorMensaje_ > 0.0f) {
         temporizadorMensaje_ -= Time::getDeltaTime();
         if (temporizadorMensaje_ <= 0.0f) {
             mensajeTemporal_.clear();
             temporizadorMensaje_ = 0.0f;
         }
-    }
-
-    // Notificar cambios de visibilidad al bus de GUI
-    if (busEditor && stateGUI != estadoPublicado_) {
-        EditorEvent ev;
-        ev.type = EditorEventType::VentanaEstadoCambio;
-        ev.nombreVentana = WindowNames::Status;
-        ev.abierta = stateGUI;
-        busEditor->publish(ev);
-        estadoPublicado_ = stateGUI;
     }
 }

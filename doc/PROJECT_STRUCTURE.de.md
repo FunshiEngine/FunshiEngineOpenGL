@@ -353,15 +353,17 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── WindowNames.h
         │   ├── DockSpaceGUI/               ← dock principal del editor
         │   ├── Estado/
-        │   │   ├── StatusBarInterface.h/.cpp ← ventana "Estado": toolchain (Compilador/javac/
-        │   │   │                              libjvm) y estado de scripts (compilando/cargado/error)
+        │   │   ├── StatusBarInterface.h/.cpp ← registro del editor: toolchain (compilador, javac,
+        │   │   │                              libjvm), scripts de la escena y diagnósticos. No tiene
+        │   │   │                              ventana propia: se dibuja en la pestaña Registro de la Consola
         │   │   └── EstadoInterfazImGui.h/.cpp ← estado de la interfaz leído de ImGui (si el
         │   │                                  teclado o el mouse pertenecen a un widget)
         │   ├── Navegacion/
         │   │   └── SidebarOrbitaGUI.h/.cpp ← barra lateral con el radio de la órbita de la
         │   │                                  cámara (el input entrega el estado, la GUI dibuja)
         │   ├── Terminal/
-        │   │   └── TerminalInterface.h/.cpp ← panel de shell integrado con cwd del proyecto
+        │   │   └── TerminalInterface.h/.cpp ← ventana "Consola": pestañas Registro (StatusBarInterface)
+        │   │                                 y Terminal (shell integrada con cwd del proyecto)
         │   ├── EditorTexto/
         │   │   ├── DocumentoTexto.h     ← archivo abierto: leer, guardado atómico, cambio en disco
         │   │   │                          y lenguaje por extensión (header-only, con test)
@@ -396,8 +398,10 @@ FunshiEngineGL/                          ← raíz del repo
         │   │                                  titulo en negrita, casilla de activo y menu de tres puntos),
         │   │                                  filas etiqueta/valor (etiqueta al 38 %) y vectores X/Y/Z en
         │   │                                  una fila. Trae su paleta gris (paleta, comenzarEstilo/terminarEstilo),
-        │   │                                  color con muestra + hex, campo de objeto con boton redondo y
-        │   │                                  bloque de icono del objeto; ver tests/WidgetsTests.cpp
+        │   │                                  color con muestra + hex, campo de objeto con boton redondo,
+        │   │                                  campo de archivo, rango minimo/maximo, deslizador con el numero
+        │   │                                  aparte, botones segmentados y bloque de icono del objeto;
+        │   │                                  ver tests/WidgetsTests.cpp
         │   ├── FileManagerGUI/             ← TreeFilesInterface + ContentFolderInterface
         │   │                                  (vistas del explorador; conversan con FileManager)
         │   │   ├── SoltarEnCarpeta.h       ← helper header-only del arrastre: mueve y publica
@@ -421,6 +425,8 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   │                                 y dibuja cada componente en una caja
         │   │   │                                 (Widgets) con su icono (IResolutorIconos)
         │   │   ├── SettingsComponent.h
+        │   │   ├── SelectorArchivoProyecto.h/.cpp ← elige un archivo del proyecto por extensión
+        │   │   │                                 (popup con buscador) para los campos de archivo
         │   │   ├── CambioPanel.h/.cpp      ← deshacer de los paneles: guarda el cambio en
         │   │   │                                 GestorComandos y vuelve a hallar el objeto por id
         │   │   ├── Transform/SettingsTransform.h/.cpp ← transform en filas X/Y/Z con deshacer
@@ -468,7 +474,9 @@ FunshiEngineGL/                          ← raíz del repo
         │       ├── SceneObjectTree.h/.cpp         ← árbol de objetos (drag & drop para reparentar;
         │       │                                  soltar un .prefab instancia en la raíz y
         │       │                                  Crear prefab guarda la selección)
-        │       └── SceneMenuBarInterface.h/.cpp   ← controles Depuración/Juego/Pausa/Reset/Terminar
+        │       └── SceneMenuBarInterface.h/.cpp   ← franjas fijas del editor: barra de menú (Archivo,
+        │                                           Editar, Objeto, Ventanas, Gizmo, Android, Ayuda), barra de
+        │                                           herramientas (gizmo, simulación) y barra de estado
         ├── GUIManager/
         │   └── GUIManager.h/.cpp         ← fábrica de ventanas y su registro (cada
         │                                  ventana se registra al crearse); posee
@@ -1745,7 +1753,7 @@ vierundzwanzig bauen auch mit `BUILD_ENGINE=OFF`):
   Akzent erreicht alle ImGui-Rollen, und der S/W-Modus macht die Palette
   einfarbig; die Oberflächenskalierung summiert sich beim erneuten Anwenden
   nicht auf und bleibt begrenzt.
-- `widgets-tests` (15): Steuerelemente des Inspektors (`GUI/Widgets`): Die Box
+- `widgets-tests` (30): Steuerelemente des Inspektors (`GUI/Widgets`): Die Box
   lässt ihre Kopfzeile als letztes Element zurück, beachtet ihren Anfangszustand,
   verkleinert den rechten Rand des Inhalts und hinterlässt keine geteilte
   Zeichenliste; die Beschriftung nimmt 38 % ein, und Vektoren enden bündig am
