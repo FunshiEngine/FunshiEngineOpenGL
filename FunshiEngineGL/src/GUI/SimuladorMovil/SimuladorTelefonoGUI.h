@@ -24,6 +24,8 @@
 
 #include "PerfilDispositivoMovil.h"
 
+struct OpcionesVistaEscena;
+
 // Controlador de interfaz del Simulador de Telefono integrado en SceneView y Play.
 // Dibuja la barra compacta de dispositivos/orientacion, el marco realista con
 // notch/safe-area/barra de gestos, y el indicador tactil del puntero.
@@ -58,8 +60,12 @@ public:
     // Barra superpuesta de la vista de escena: Escritorio|Telefono como grupo
     // segmentado gris y, con el telefono, sus controles. Los iconos son
     // opcionales (sin ellos el grupo muestra solo el texto).
+    // Con opcionesVista, la barra suma Sombreado|Malla (solo si el backend
+    // puede dibujar aristas) y los interruptores Grilla|Gizmos.
     float renderBarraControles(ImTextureID iconoEscritorio = ImTextureID_Invalid,
-                               ImTextureID iconoTelefono = ImTextureID_Invalid);
+                               ImTextureID iconoTelefono = ImTextureID_Invalid,
+                               OpcionesVistaEscena* opcionesVista = nullptr,
+                               bool mallaDisponible = true);
 
     // Dibuja el fondo oscuro, el chasis del telefono, la textura de escena,
     // notch, barra de gestos, safe-area opcional e indicador tactil.

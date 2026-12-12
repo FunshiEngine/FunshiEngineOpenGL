@@ -433,7 +433,8 @@ void GameScene::pintarPanelSceneView() {
                          "GUI-Image/Component-Image/Camara/camera-white.png")
                    : ImTextureID_Invalid,
             iconos ? iconos->getIconoComponente("GUI-Image/gamepad-white.png")
-                   : ImTextureID_Invalid);
+                   : ImTextureID_Invalid,
+            &opcionesVistaEscena_, backend_.supportsWireframe());
 
         const ImVec2 pos = ImGui::GetCursorScreenPos();
         const ImVec2 avail = ImGui::GetContentRegionAvail();

@@ -130,6 +130,12 @@ class AssetManager;
         // Sistema de particulas de la escena: el renderer dibuja lo que hay
         // sin saber de donde viene (el emisor es de la capa de entidades).
         const SistemaParticulas* sistemaParticulas = nullptr;
+        // Botones de la barra de la vista de escena (OpcionesVistaEscena.h):
+        // grilla del piso y objetos dibujados solo con sus aristas. La malla
+        // solo se aplica a la pasada principal; las vistas previas de camara
+        // muestran lo que vera el juego.
+        bool mostrarGrilla = true;
+        bool modoMalla = false;
     };
 
     // Renderiza las vistas previas y la pasada principal de la escena desde la

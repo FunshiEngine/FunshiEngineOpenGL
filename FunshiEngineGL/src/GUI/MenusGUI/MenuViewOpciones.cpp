@@ -19,9 +19,11 @@
 #include "MenuViewDetalle.h"
 #include "../Widgets/Widgets.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <cstdio>
+#include <string>
 #include "../../Localizacion/Localizacion.h"
 
 using Localizacion::Texto;
@@ -540,11 +542,49 @@ void MenuView::renderizarOpciones() {
     }
     ImGui::EndChild();
 
-    // "Volver" fijo abajo, centrado, fuera del area con scroll.
+    // Abajo, fuera del area con scroll y de las pestanas: "Restablecer
+    // configuracion" y "Volver", centrados juntos. El reset pide confirmacion
+    // porque vuelve todo a los valores de fabrica de una vez.
     const float anchoVolver = Ui::px(180.0f);
-    ImGui::SetCursorPosX(std::floor((ImGui::GetWindowWidth() - anchoVolver) * 0.5f));
+    const std::string textoReset = etiqueta(model, Texto::RestablecerConfiguracion);
+    const float anchoReset = std::max(
+        anchoVolver, ImGui::CalcTextSize(textoReset.c_str(), nullptr, true).x +
+                         ImGui::GetStyle().FramePadding.x * 2.0f + Ui::px(24.0f));
+    const float espacioBotones = ImGui::GetStyle().ItemSpacing.x;
+    ImGui::SetCursorPosX(std::floor(
+        (ImGui::GetWindowWidth() - (anchoReset + espacioBotones + anchoVolver)) * 0.5f));
+    if (ImGui::Button(textoReset.c_str(), ImVec2(anchoReset, altoVolver)))
+        ImGui::OpenPopup("###ConfirmarRestablecerConfiguracion");
+    ImGui::SameLine(0.0f, espacioBotones);
     if (ImGui::Button(etiqueta(model, Texto::Volver).c_str(), ImVec2(anchoVolver, altoVolver)))
         model->volver();
+
+    const ImVec2 centro = ImGui::GetMainViewport()->GetCenter();
+    ImGui::SetNextWindowPos(centro, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(Ui::px(460.0f), 0.0f));
+    const std::string tituloReset =
+        std::string(model->traducir(Texto::ConfirmarRestablecerConfiguracion)) +
+        "###ConfirmarRestablecerConfiguracion";
+    if (ImGui::BeginPopupModal(tituloReset.c_str(), nullptr,
+                               ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove)) {
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextUnformatted(model->traducir(Texto::AvisoRestablecerConfiguracion));
+        ImGui::PopTextWrapPos();
+        ImGui::Dummy(ImVec2(0.0f, Ui::px(6.0f)));
+        const float anchoModal = Ui::px(140.0f);
+        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x -
+                             anchoModal * 2.0f - espacioBotones);
+        if (ImGui::Button(etiqueta(model, Texto::Cancelar).c_str(), ImVec2(anchoModal, 0.0f)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+        ImGui::SameLine(0.0f, espacioBotones);
+        if (Widgets::botonPrincipal(model->traducir(Texto::Restablecer),
+                                    ImVec2(anchoModal, 0.0f))) {
+            model->restablecerConfiguracion();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
     ImGui::EndChild();
     Widgets::terminarEstilo();
 }

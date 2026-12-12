@@ -305,6 +305,14 @@ public:
     // escena.
     virtual void setDepthFunc(DepthFunc func) = 0;
 
+    // --- Dibujo en aristas (vista "Malla" del editor) -------------------------
+    // Con el modo prendido los triangulos se dibujan solo con sus aristas
+    // (glPolygonMode). OpenGL ES no tiene ese modo: alli supportsWireframe()
+    // devuelve false y el setter no hace nada (lo mismo en un backend que no
+    // lo implemente).
+    virtual bool supportsWireframe() const { return false; }
+    virtual void setWireframeEnabled(bool /*enabled*/) {}
+
     // --- Pasada a pantalla completa (sin atributos) ---------------------------
     // Dibuja un triangulo que cubre el viewport con el programa YA en uso. El
     // vertex shader lo arma con gl_VertexID y no lee atributos, asi que no lleva

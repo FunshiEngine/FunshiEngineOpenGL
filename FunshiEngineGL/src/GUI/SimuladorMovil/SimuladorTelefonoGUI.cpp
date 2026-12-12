@@ -21,9 +21,13 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "../../Localizacion/Localizacion.h"
+#include "../../Scenes/Editor/OpcionesVistaEscena.h"
 #include "../../Toolchains/GestorToolchains.h"
 #include "../Tema/Escala.h"
 #include "../Widgets/Widgets.h"
+
+using Localizacion::Texto;
 
 PerfilDispositivoMovil SimuladorTelefonoGUI::perfilActual() const noexcept {
     const auto& lista = SimuladorMovilUtil::perfilesPredefinidos();
@@ -41,7 +45,9 @@ PerfilDispositivoMovil SimuladorTelefonoGUI::perfilActual() const noexcept {
 }
 
 float SimuladorTelefonoGUI::renderBarraControles(ImTextureID iconoEscritorio,
-                                                  ImTextureID iconoTelefono) {
+                                                  ImTextureID iconoTelefono,
+                                                  OpcionesVistaEscena* opcionesVista,
+                                                  bool mallaDisponible) {
     const float inicioY = ImGui::GetCursorPosY();
     Widgets::comenzarEstilo();
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(Ui::px(6.0f), Ui::px(3.0f)));
@@ -51,6 +57,33 @@ float SimuladorTelefonoGUI::renderBarraControles(ImTextureID iconoEscritorio,
                                         {iconoTelefono, "Telefono", nullptr}};
     int vista = activo_ ? 1 : 0;
     if (Widgets::grupoSegmentado("##vistaEscena", vistas, 2, &vista)) activo_ = vista == 1;
+
+    // Como se dibuja la escena y que ayudas del editor se ven. Entre grupos va
+    // un poco mas de aire que entre botones sueltos.
+    if (opcionesVista) {
+        const float separacionGrupos = Ui::px(14.0f);
+        if (mallaDisponible) {
+            ImGui::SameLine(0.0f, separacionGrupos);
+            const Widgets::Segmento modos[] = {
+                {ImTextureID_Invalid, Localizacion::tr(Texto::VistaSombreado),
+                 Localizacion::tr(Texto::AyudaVistaSombreado)},
+                {ImTextureID_Invalid, Localizacion::tr(Texto::VistaMalla),
+                 Localizacion::tr(Texto::AyudaVistaMalla)}};
+            int modo = opcionesVista->malla ? 1 : 0;
+            if (Widgets::grupoSegmentado("##modoVistaEscena", modos, 2, &modo))
+                opcionesVista->malla = modo == 1;
+        }
+        ImGui::SameLine(0.0f, separacionGrupos);
+        const Widgets::Segmento ayudas[] = {
+            {ImTextureID_Invalid, Localizacion::tr(Texto::VistaGrilla),
+             Localizacion::tr(Texto::AyudaVistaGrilla)},
+            {ImTextureID_Invalid, Localizacion::tr(Texto::VistaGizmos),
+             Localizacion::tr(Texto::AyudaVistaGizmos)}};
+        const bool activas[] = {opcionesVista->grilla, opcionesVista->gizmos};
+        const int ayuda = Widgets::grupoInterruptores("##ayudasVistaEscena", ayudas, 2, activas);
+        if (ayuda == 0) opcionesVista->grilla = !opcionesVista->grilla;
+        if (ayuda == 1) opcionesVista->gizmos = !opcionesVista->gizmos;
+    }
 
     if (activo_) {
         const auto& lista = SimuladorMovilUtil::perfilesPredefinidos();
