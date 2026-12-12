@@ -21,15 +21,19 @@
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
 #include "../Tema/Escala.h"
+#include "../Widgets/Widgets.h"
+#include "MigasRuta.h"
+#include "imgui_internal.h"
 
 using Localizacion::Texto;
 
 void ContentFolderInterface::initGUI() {
     FileSelection* sel = fileManager->getSelection();
     // Guard: sel puede ser nullptr si fileManager no esta inicializado
+    // Mismos grises y medidas que el Inspector (se cierra en endGUI).
+    Widgets::comenzarEstilo();
     if (!sel) {
         ImGui::Begin(WindowNames::titulo(getNameGui()).c_str(), &dockAlive_, getFlagGui());
-        ImGui::End();
         return;
     }
     // Usa dockAlive_ (siempre true) para que la ventana exista en g.Windows
@@ -42,48 +46,10 @@ void ContentFolderInterface::initGUI() {
     // para evitar crashes si es un puntero colgante (p.ej. tras borrar la
     // carpeta que se estaba viendo; contentGUI() la anula antes de borrar).
 
-    // Barra de menu: la ventana se creo con ImGuiWindowFlags_MenuBar pero nunca
-    // la dibujo, y es el lugar natural para decir que carpeta se esta viendo.
-    // Antes no se mostraba el nombre en ningun lado y con varias carpetas
-    // abiertas no habia forma de saber donde estabas.
-    if (ImGui::BeginMenuBar()) {
-        if (sel->carpetaActual) {
-            // Guardar ruta antes de cualquier modificación para evitar
-            // desreferenciar tras poner carpetaActual a nullptr
-            const std::string pathRoot = sel->carpetaActual->getPathRoot();
-            const std::string pathName = sel->carpetaActual->getPathName();
-            const std::string pathCompleta =
-                pathRoot + PATH_SEP + pathName;
-
-            // Botón para subir al padre (más pequeño)
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, Ui::px(4.0f, 1.0f));
-            // Padre inmediato de la carpeta abierta; en la raiz del proyecto
-            // el boton no hace nada.
-            const std::string rutaPadre = rutaCarpetaPadre(
-                pathRoot, pathName, fileManager ? fileManager->getRootName() : std::string());
-            if (ImGui::SmallButton("..") && !rutaPadre.empty()) {
-                sel->rutaVisible = rutaPadre;
-                sel->carpetaActual = nullptr;
-                sel->contadorCambios++;
-                cacheCarpeta.clear();
-                cacheMtime = std::filesystem::file_time_type{};
-            }
-            ImGui::PopStyleVar();
-            if (ImGui::IsItemHovered()) {
-                ImGui::SetTooltip("%s", Localizacion::tr(Texto::SubirACarpetaPadre));
-            }
-            ImGui::SameLine();
-            ImGui::TextUnformatted(pathName.empty() ? Localizacion::tr(Texto::Raiz) : pathName.c_str());
-            // La ruta completa en el tooltip: dos carpetas de sitios distintos
-            // pueden llamarse igual, y con varias abiertas el nombre solo no
-            // dice donde estas.
-            if (ImGui::IsItemHovered()) {
-                ImGui::SetTooltip("%s", pathCompleta.c_str());
-            }
-        }
-        ImGui::EndMenuBar();
+    if (abrirMenuAgregar_) {
+        ImGui::OpenPopup("AddFilesPopup");
+        abrirMenuAgregar_ = false;
     }
-
     if (ImGui::BeginPopupContextWindow("AddFilesPopup", ImGuiPopupFlags_MouseButtonRight)) {
         if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoScript).c_str())) {
             // Abre dialogo para elegir tipo de script (C++ o Java)
@@ -354,6 +320,11 @@ void ContentFolderInterface::contentGUI() {
     // Pegar con Ctrl+V lo que el sistema tiene en el portapapeles.
     atenderPegadoDelSistema(destFolder);
 
+    dibujarBarra(sel);
+    if (!sel->carpetaActual) return;  // se eligio otra carpeta en la ruta
+
+    // El grid va en una ventana hija: la barra queda fija al desplazarse.
+    ImGui::BeginChild("##grillaContenido", ImVec2(0.0f, 0.0f));
     recorrer(destFolder);
 
     // Zona de drop del grid: mientras se arrastra un "ARCHIVO_PATH" (desde este
@@ -397,9 +368,81 @@ void ContentFolderInterface::contentGUI() {
             }
         }
     }
+    // Clic en el vacio: suelta la tarjeta elegida; con el derecho, el menu
+    // para crear o copiar en la carpeta.
+    if (ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered()) {
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) seleccionado_.clear();
+        if (ImGui::IsMouseReleased(ImGuiMouseButton_Right)) abrirMenuAgregar_ = true;
+    }
+    ImGui::EndChild();
 }
 
-void ContentFolderInterface::endGUI() { ImGui::End(); }
+void ContentFolderInterface::endGUI() {
+    ImGui::End();
+    Widgets::terminarEstilo();
+}
+
+void ContentFolderInterface::irACarpeta(FileSelection* sel, const std::string& ruta) {
+    // Mismo camino que "subir": la ruta queda visible y el arbol re-resuelve
+    // la carpeta en el proximo refresco (sin punteros viejos).
+    sel->rutaVisible = ruta;
+    sel->carpetaActual = nullptr;
+    sel->contadorCambios++;
+    invalidarCache();
+}
+
+void ContentFolderInterface::dibujarBarra(FileSelection* sel) {
+    const std::string pathRoot = sel->carpetaActual->getPathRoot();
+    const std::string pathName = sel->carpetaActual->getPathName();
+    const std::string actual = pathRoot + PATH_SEP + pathName;
+    const std::string nombreRaiz = fileManager->getRootName();
+
+    Widgets::comenzarBarraPanel();
+    // Boton para subir a la carpeta padre; en la raiz no hace nada.
+    const std::string rutaPadre = rutaCarpetaPadre(pathRoot, pathName, nombreRaiz);
+    ImGui::BeginDisabled(rutaPadre.empty());
+    const ImVec2 pFlecha = ImGui::GetCursorScreenPos();
+    const float alto = ImGui::GetFrameHeight();
+    if (ImGui::Button("##subir", ImVec2(alto, alto)) && !rutaPadre.empty())
+        irACarpeta(sel, rutaPadre);
+    ImGui::RenderArrow(ImGui::GetWindowDrawList(),
+                       ImVec2(pFlecha.x + alto * 0.5f - ImGui::GetFontSize() * 0.35f,
+                              pFlecha.y + alto * 0.5f - ImGui::GetFontSize() * 0.4f),
+                       ImGui::GetColorU32(ImGuiCol_Text), ImGuiDir_Up, 0.7f);
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", Localizacion::tr(Texto::SubirACarpetaPadre));
+    ImGui::SameLine(0.0f, Ui::px(6.0f));
+
+    // Buscador y tamano van a la derecha; la ruta ocupa el resto.
+    const float anchoBuscar = Ui::px(220.0f);
+    const float anchoTamano = Ui::px(120.0f);
+    const float separacion = Ui::px(10.0f);
+    const float disponible = ImGui::GetContentRegionAvail().x;
+    const float anchoMigas =
+        std::max(Ui::px(80.0f), disponible - anchoBuscar - anchoTamano - separacion * 2.0f);
+
+    const std::vector<MigasRuta::Parte> partes =
+        MigasRuta::partes(fileManager->getPathProyect(), nombreRaiz, actual);
+    std::vector<const char*> nombres;
+    nombres.reserve(partes.size());
+    for (const MigasRuta::Parte& parte : partes) nombres.push_back(parte.nombre.c_str());
+    const int apretada = Widgets::migas("##ruta", nombres.data(), (int)nombres.size(),
+                                        iconosGUI ? iconosGUI->getIconoCarpeta() : ImTextureID_Invalid,
+                                        anchoMigas);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", actual.c_str());
+
+    ImGui::SameLine(0.0f, separacion);
+    Widgets::campoBuscar("##buscarContenido", filtro_, sizeof(filtro_), anchoBuscar,
+                         Localizacion::tr(Texto::Buscar));
+    ImGui::SameLine(0.0f, separacion);
+    ImGui::SetNextItemWidth(anchoTamano);
+    ImGui::SliderFloat("##tamano", &tamanoTarjetas_, 0.6f, 1.8f, "");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Localizacion::tr(Texto::TamanoIconos));
+    Widgets::terminarBarraPanel();
+
+    if (apretada >= 0 && apretada < (int)partes.size()) irACarpeta(sel, partes[apretada].ruta);
+}
 
 void ContentFolderInterface::printGUI() {
     FileSelection* sel = fileManager->getSelection();

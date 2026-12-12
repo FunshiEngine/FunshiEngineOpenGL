@@ -261,6 +261,17 @@ void fondoFila(const ImVec2& minimo, const ImVec2& maximo, bool seleccionada, bo
 void contenidoFila(const ImVec2& inicio, float alto, ImTextureID icono, const char* texto,
                    const char* extra, float derecha);
 
+// Ruta como migas en una caja hundida, con un icono de carpeta al principio.
+// La ultima parte va en blanco; las anteriores en gris y se pueden apretar.
+// Devuelve el indice de la parte apretada o -1.
+int migas(const char* id, const char* const* partes, int cantidad, ImTextureID icono,
+          float ancho);
+
+// Tarjeta del panel Contenido: caja con el icono arriba, el nombre y el tipo
+// en gris. Solo dibuja; el elemento (boton invisible) lo pone el panel.
+void tarjeta(const ImVec2& minimo, const ImVec2& maximo, ImTextureID icono, const char* nombre,
+             const char* tipo, bool seleccionada, bool encima);
+
 // Simbolo de nivel de un mensaje: circulo de color con una letra (i, !, x).
 enum class Nivel { Info = 0, Aviso = 1, Error = 2 };
 ImU32 colorNivel(Nivel nivel);

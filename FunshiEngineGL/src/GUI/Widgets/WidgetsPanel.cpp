@@ -330,4 +330,96 @@ void simboloNivel(ImDrawList* lista, const ImVec2& centro, Nivel nivel, float ra
                    IM_COL32(20, 20, 20, 255), letra);
 }
 
+int migas(const char* id, const char* const* partes, int cantidad, ImTextureID icono,
+          float ancho) {
+    const Paleta p = paleta();
+    const float alto = ImGui::GetFrameHeight();
+    const ImVec2 inicio = ImGui::GetCursorScreenPos();
+    if (ancho <= 0.0f) ancho = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+    ImDrawList* lista = ImGui::GetWindowDrawList();
+    const ImVec2 fin(inicio.x + ancho, inicio.y + alto);
+    lista->AddRectFilled(inicio, fin, u32(p.campo), redondeoControl());
+    lista->AddRect(inicio, fin, u32(p.bordeCampo), redondeoControl());
+
+    ImGui::PushID(id);
+    ImGui::PushClipRect(inicio, ImVec2(fin.x - Ui::px(4.0f), fin.y), true);
+    float x = inicio.x + Ui::px(6.0f);
+    if (icono != ImTextureID_Invalid) {
+        const float lado = alto - Ui::px(8.0f);
+        const float y = inicio.y + (alto - lado) * 0.5f;
+        lista->AddImage(icono, ImVec2(x, y), ImVec2(x + lado, y + lado));
+        x += lado + Ui::px(6.0f);
+    }
+    const ImU32 tenue = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    const ImU32 texto = ImGui::GetColorU32(ImGuiCol_Text);
+    const float yTexto = inicio.y + (alto - ImGui::GetFontSize()) * 0.5f;
+    int apretada = -1;
+    for (int i = 0; i < cantidad; ++i) {
+        if (i > 0) {
+            ImGui::RenderArrow(lista, ImVec2(x, inicio.y + alto * 0.5f - ImGui::GetFontSize() * 0.3f),
+                               tenue, ImGuiDir_Right, 0.55f);
+            x += ImGui::GetFontSize() * 0.55f + Ui::px(6.0f);
+        }
+        const ImVec2 tam = ImGui::CalcTextSize(partes[i]);
+        const bool ultima = i == cantidad - 1;
+        ImGui::SetCursorScreenPos(ImVec2(x - Ui::px(2.0f), inicio.y));
+        ImGui::PushID(i);
+        const bool apretado = ImGui::InvisibleButton("##parte", ImVec2(tam.x + Ui::px(4.0f), alto));
+        const bool encima = ImGui::IsItemHovered();
+        ImGui::PopID();
+        if (!ultima && encima)
+            lista->AddRectFilled(ImVec2(x - Ui::px(3.0f), inicio.y + Ui::px(3.0f)),
+                                 ImVec2(x + tam.x + Ui::px(3.0f), fin.y - Ui::px(3.0f)),
+                                 u32(p.botonEncima), redondeoControl());
+        lista->AddText(ImVec2(x, yTexto), ultima || encima ? texto : tenue, partes[i]);
+        if (apretado && !ultima) apretada = i;
+        x += tam.x + Ui::px(8.0f);
+    }
+    ImGui::PopClipRect();
+    ImGui::PopID();
+    ImGui::SetCursorScreenPos(inicio);
+    ImGui::Dummy(ImVec2(ancho, alto));
+    return apretada;
+}
+
+void tarjeta(const ImVec2& minimo, const ImVec2& maximo, ImTextureID icono, const char* nombre,
+             const char* tipo, bool seleccionada, bool encima) {
+    const Paleta p = paleta();
+    ImDrawList* lista = ImGui::GetWindowDrawList();
+    const float ancho = maximo.x - minimo.x;
+    const float alto = maximo.y - minimo.y;
+    const float r = Ui::px(4.0f);
+    const float altoTexto = ImGui::GetTextLineHeight();
+    // La parte del icono ocupa lo que dejan las dos lineas de texto.
+    const float altoIcono = std::max(1.0f, alto - altoTexto * 2.0f - Ui::px(12.0f));
+    lista->AddRectFilled(minimo, maximo, u32(encima ? p.cabecera : p.caja), r);
+    lista->AddRectFilled(minimo, ImVec2(maximo.x, minimo.y + altoIcono),
+                         u32(encima ? p.cabeceraEncima : p.cabecera), r,
+                         ImDrawFlags_RoundCornersTop);
+    if (icono != ImTextureID_Invalid) {
+        const float lado = std::min(altoIcono - Ui::px(16.0f), ancho - Ui::px(24.0f));
+        if (lado > 1.0f) {
+            const ImVec2 c(minimo.x + ancho * 0.5f, minimo.y + altoIcono * 0.5f);
+            lista->AddImage(icono, ImVec2(c.x - lado * 0.5f, c.y - lado * 0.5f),
+                            ImVec2(c.x + lado * 0.5f, c.y + lado * 0.5f));
+        }
+    }
+    const float limite = maximo.x - Ui::px(6.0f);
+    const float izquierda = minimo.x + Ui::px(6.0f);
+    auto linea = [&](const char* texto, float y, ImU32 color) {
+        if (!texto || !*texto) return;
+        const ImVec2 tam = ImGui::CalcTextSize(texto);
+        const float x = std::max(izquierda, minimo.x + (ancho - tam.x) * 0.5f);
+        ImGui::PushStyleColor(ImGuiCol_Text, color);
+        ImGui::RenderTextEllipsis(lista, ImVec2(x, y), ImVec2(limite, y + tam.y), limite, texto,
+                                  nullptr, &tam);
+        ImGui::PopStyleColor();
+    };
+    const float yNombre = minimo.y + altoIcono + Ui::px(5.0f);
+    linea(nombre, yNombre, ImGui::GetColorU32(ImGuiCol_Text));
+    linea(tipo, yNombre + altoTexto + Ui::px(1.0f), ImGui::GetColorU32(ImGuiCol_TextDisabled));
+    lista->AddRect(minimo, maximo, seleccionada ? u32(acento(1.0f)) : u32(p.borde), r, 0,
+                   seleccionada ? Ui::px(2.0f) : 1.0f);
+}
+
 }  // namespace Widgets
