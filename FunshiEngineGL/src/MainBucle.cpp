@@ -120,6 +120,8 @@ void ejecutarBucle(ContextoEditor& c) {
             // Carga diferida de imgui.ini: DESPUÉS de NewFrame para que g.Windows
             // contenga las ventanas del nuevo proyecto (con stateGUI restaurado).
             gestor.procesarCargaIniDiferida();
+            // El indice de escenas puede cambiar desde la CLI o el MCP.
+            gestor.revisarIndiceEscenasExterno();
 
             //Obtenemos El tam del Frame De La ventana en X y Y
             glfwGetFramebufferSize(window, &ventanaWidthEjeX, &ventanaHeightEjeY);     

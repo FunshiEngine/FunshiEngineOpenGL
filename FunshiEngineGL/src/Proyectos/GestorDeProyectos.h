@@ -19,6 +19,8 @@
 #ifndef GESTOR_PROYECTOS_H
 #define GESTOR_PROYECTOS_H
 
+#include <chrono>
+#include <filesystem>
 #include <functional>
 #include <string>
 
@@ -131,6 +133,10 @@ public:
     bool borrarEscena(const std::string& id, std::string& error);
     bool marcarEscenaInicial(const std::string& id, std::string& error);
     void fijarAlCambiarEscena(std::function<void()> cb) { alCambiarEscena_ = std::move(cb); }
+    // Vuelve a leer el indice si otro programa (la CLI o el MCP) lo cambio en
+    // disco. Si borraron la escena abierta, abre la inicial sin guardar. Mira
+    // el archivo como mucho una vez por segundo; con el juego en marcha espera.
+    void revisarIndiceEscenasExterno();
     // Escenas del proyecto para el juego en marcha (Play): nombre, archivos y
     // camara activa de cada una, con la abierta como actual.
     CatalogoEscenasJuego::Catalogo catalogoJuego() const;
@@ -152,6 +158,12 @@ private:
     bool arrancarEnInicial_ = false;
     IndiceEscenas::Indice indice_ = IndiceEscenas::porDefecto();
     std::string escenaActualId_ = IndiceEscenas::kIdPrincipal;
+    // Ultima version del indice que leyo o escribio el editor (fecha de
+    // modificacion; vacio si no hay archivo) y cuando se miro por ultima vez.
+    std::filesystem::file_time_type selloIndice_{};
+    bool hayArchivoIndice_ = false;
+    std::chrono::steady_clock::time_point ultimaRevisionIndice_{};
+    void recordarSelloIndice();
     // Lee el indice del proyecto actual y elige la escena a abrir: la ultima
     // abierta si sigue en el indice, si no la inicial.
     void cargarIndiceEscenas();

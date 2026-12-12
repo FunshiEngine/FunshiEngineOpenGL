@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include <filesystem>
 
 void GameScene::saveScene(const std::string& filename) {
     if (sceneSerializer) sceneSerializer->save(filename);
@@ -306,6 +307,11 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
 
 void GameScene::recargarEscenaDesdeDisco() {
     if (rutaEscenaTxt_.empty() || directorioEscena_.empty()) return;
+    // Si el archivo ya no esta, la escena se borro desde fuera (CLI o MCP):
+    // cargarla crearia sus archivos de nuevo en una carpeta que ya no existe.
+    // El gestor de proyectos abre otra escena cuando lee el indice cambiado.
+    std::error_code errorRuta;
+    if (!std::filesystem::exists(rutaEscenaTxt_, errorRuta)) return;
     // Vaciar primero los objetos vivos para que los shared_ptr de mallas y
     // texturas queden con refcount=1 y clearUnused* recargue los archivos
     // actualizados en disco (.obj / .png).

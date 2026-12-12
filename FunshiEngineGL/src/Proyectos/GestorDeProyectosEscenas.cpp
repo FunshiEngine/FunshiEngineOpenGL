@@ -65,6 +65,7 @@ void GestorDeProyectos::cargarIndiceEscenas() {
         std::cerr << "[escenas] " << error << "; se abre la escena principal\n";
         indice_ = IndiceEscenas::porDefecto();
     }
+    recordarSelloIndice();
     EditorConfig::Datos& d = config_.datos();
     // La camara de la config (campos sueltos) es la de la escena que estaba
     // abierta; en un proyecto anterior a las escenas, la principal.
@@ -86,8 +87,49 @@ void GestorDeProyectos::cargarIndiceEscenas() {
 }
 
 bool GestorDeProyectos::escribirIndiceEscenas(std::string& error) {
-    return IndiceEscenas::escribir(ProjectPaths::rutaIndiceEscenas(proyectoActual_), indice_,
-                                   error);
+    const bool ok =
+        IndiceEscenas::escribir(ProjectPaths::rutaIndiceEscenas(proyectoActual_), indice_, error);
+    if (ok) recordarSelloIndice();
+    return ok;
+}
+
+void GestorDeProyectos::recordarSelloIndice() {
+    std::error_code ec;
+    const std::string ruta = ProjectPaths::rutaIndiceEscenas(proyectoActual_);
+    hayArchivoIndice_ = !proyectoActual_.empty() && fs::exists(ruta, ec);
+    selloIndice_ = hayArchivoIndice_ ? fs::last_write_time(ruta, ec) : fs::file_time_type{};
+}
+
+void GestorDeProyectos::revisarIndiceEscenasExterno() {
+    if (proyectoActual_.empty() || scene_->isStart()) return;
+    const auto ahora = std::chrono::steady_clock::now();
+    if (ahora - ultimaRevisionIndice_ < std::chrono::seconds(1)) return;
+    ultimaRevisionIndice_ = ahora;
+
+    std::error_code ec;
+    const std::string ruta = ProjectPaths::rutaIndiceEscenas(proyectoActual_);
+    const bool hay = fs::exists(ruta, ec);
+    const fs::file_time_type sello = hay ? fs::last_write_time(ruta, ec) : fs::file_time_type{};
+    if (ec || (hay == hayArchivoIndice_ && sello == selloIndice_)) return;
+
+    IndiceEscenas::Indice leido;
+    std::string error;
+    if (!IndiceEscenas::leer(ruta, leido, error)) {
+        // A medio escribir o roto: se vuelve a mirar en la proxima revision.
+        std::cerr << "[escenas] " << error << "\n";
+        return;
+    }
+    hayArchivoIndice_ = hay;
+    selloIndice_ = sello;
+    indice_ = std::move(leido);
+    if (!IndiceEscenas::buscarPorId(indice_, escenaActualId_)) {
+        // La escena abierta ya no esta en el indice: guardar ahora escribiria
+        // sus objetos en archivos que nadie lista, asi que se abre la inicial.
+        std::cerr << "[escenas] la escena abierta se borro fuera del editor; se abre la inicial\n";
+        abrirEscena(IndiceEscenas::inicial(indice_).id, false);
+        return;
+    }
+    if (alCambiarEscena_) alCambiarEscena_();
 }
 
 void GestorDeProyectos::cargarEscenaActual() {
