@@ -251,3 +251,27 @@ bool MeshRenderer::intentarRenderSombra(const Mesh* mesh, const float modelo[16]
     ShaderProgram::unbind(*backend_);
     return true;
 }
+
+bool MeshRenderer::intentarRenderSilueta(const Mesh* mesh, const float modelo[16],
+                                         const glm::mat4& vistaProyeccion,
+                                         ShaderProgram& programa,
+                                         const glm::mat4* huesos,
+                                         int cantidadHuesos) {
+    if (!mesh || mesh->isEmpty() || !backend_) return false;
+    const glm::mat4 model = glm::make_mat4(modelo);
+    if (!matrizFinita(glm::mat3(model))) return false;
+    const MeshGPU* gpu = obtenerGpu(mesh);
+    if (!gpu) return false;
+
+    programa.use();
+    programa.setMat4("uModelLight", vistaProyeccion * model);
+    if (mesh->hasSkinning() && huesos && cantidadHuesos > 0) {
+        programa.setInt("uUseSkinning", 1);
+        programa.setMat4Array("uBones", huesos,
+                              std::min<int>(cantidadHuesos, kMaxHuesos));
+    } else {
+        programa.setInt("uUseSkinning", 0);
+    }
+    gpu->draw();
+    return true;
+}

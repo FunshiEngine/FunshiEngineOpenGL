@@ -95,5 +95,10 @@ void testCieloColoresEfectivos();
 void testCacheCubemapClave();
 void testPrimitivaQuad2D();
 void testShaderSprites();
+void testResaltadoResolver();
+void testResaltadoAlfaHalo();
+void testResaltadoAlfaOculto();
+void testResaltadoProfundidad();
+void testShaderResaltado();
 
 #endif

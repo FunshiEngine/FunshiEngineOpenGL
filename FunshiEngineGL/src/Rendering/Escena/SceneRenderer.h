@@ -40,6 +40,10 @@ class RenderTarget;
 class TextureManager;
 class IResolutorMateriales;
 class ShaderProgram;
+struct Mesh;
+// Componente de sprite (capa de entidades), no el renderer Rendering::SpriteRenderer.
+class SpriteRenderer;
+class Tilemap;
 
 namespace Rendering {
 class GestorShaders;
@@ -130,6 +134,9 @@ class AssetManager;
         // Sistema de particulas de la escena: el renderer dibuja lo que hay
         // sin saber de donde viene (el emisor es de la capa de entidades).
         const SistemaParticulas* sistemaParticulas = nullptr;
+        // Escala de la interfaz (la de ImGui): el ancho del resaltado de la
+        // seleccion se mide en pixeles y crece con ella.
+        float escalaInterfaz = 1.0f;
     };
 
     // Renderiza las vistas previas y la pasada principal de la escena desde la
@@ -192,6 +199,21 @@ private:
     // objetos opacos y con las mismas luces, sombras y niebla.
     void dibujarTerrenos(const FrameContext& ctx, const float view[16],
                          const float projection[16]);
+    // Resaltado del objeto seleccionado (y sus hijos) en la pasada principal
+    // del editor. recogerResaltado arma la lista de mallas y sprites a
+    // resaltar (una vez por frame: no depende de la camara) y devuelve si hay
+    // algo; dibujarResaltado dibuja la silueta en una mascara, comparandola con
+    // la profundidad de "destino", y pinta el borde sobre "destino".
+    bool recogerResaltado(const FrameContext& ctx);
+    void dibujarResaltado(const FrameContext& ctx, const float view[16],
+                          const float projection[16], RenderTarget& destino,
+                          int ancho, int alto);
+    // Vista a pantalla completa (GUI oculta) con resaltado: la escena se dibuja
+    // en destinoVentana_ para poder leer su profundidad y se copia a la
+    // ventana. Devuelve false si no pudo (y el llamador dibuja directo).
+    bool dibujarVentanaConResaltado(const FrameContext& ctx,
+                                    GameObject* activeCameraObject,
+                                    CameraComponent* camara);
     void dibujarMarcadorLuz(GameObject* object);
     void dibujarMarcadorCamara(GameObject* object);
     // Cielo degradado (fullscreen triangle): se dibuja ANTES que la grilla y
@@ -278,6 +300,36 @@ private:
     // Se reconstruye cada frame: texturas FBO + el objeto que las genera.
     std::vector<std::unique_ptr<RenderTarget>> viewportsCamaras_;
     std::vector<GameObject*> viewportsObjetos_;
+    // Resaltado de la seleccion: lo que se resalta este frame, los targets de
+    // la mascara y de las distancias, el destino interno de la vista a
+    // pantalla completa y los programas (se piden al gestor una vez).
+    struct MallaResaltada {
+        const Mesh* malla = nullptr;
+        float modelo[16] = {};
+        const glm::mat4* huesos = nullptr;
+        int cantidadHuesos = 0;
+    };
+    struct SpriteResaltado {
+        ::SpriteRenderer* sprite = nullptr;
+        float modelo[16] = {};
+    };
+    std::vector<MallaResaltada> resaltadoMallas_;
+    std::vector<SpriteResaltado> resaltadoSprites_;
+    struct TilemapResaltado {
+        ::Tilemap* tilemap = nullptr;
+        float modelo[16] = {};
+        std::string ruta;
+    };
+    std::vector<TilemapResaltado> resaltadoTilemaps_;
+    std::unique_ptr<RenderTarget> resaltadoMascara_;
+    std::unique_ptr<RenderTarget> resaltadoDistancias_;
+    std::unique_ptr<RenderTarget> destinoVentana_;
+    std::shared_ptr<ShaderProgram> resaltadoSilueta_;
+    std::shared_ptr<ShaderProgram> resaltadoSilueta2D_;
+    std::shared_ptr<ShaderProgram> resaltadoDistancia_;
+    std::shared_ptr<ShaderProgram> resaltadoBorde_;
+    std::shared_ptr<ShaderProgram> copiaPantalla_;
+    bool resaltadoFallado_ = false;
     static constexpr int kPreviewW = 400;
     static constexpr int kPreviewH = 250;
 };

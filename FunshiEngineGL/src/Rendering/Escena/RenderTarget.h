@@ -32,6 +32,7 @@ private:
     Rendering::Backend::IRenderBackend* backend_ = nullptr;
     Rendering::Backend::Handle target_ = Rendering::Backend::kInvalidHandle;
     Rendering::Backend::Handle colorTex_ = Rendering::Backend::kInvalidHandle;
+    Rendering::Backend::Handle depthTex_ = Rendering::Backend::kInvalidHandle;
     int width = 0;
     int height = 0;
 
@@ -50,6 +51,8 @@ public:
     void unbind();
 
     Rendering::Backend::Handle getColorTexture() const { return colorTex_; }
+    // Profundidad legible (kInvalidHandle si el backend no la expone).
+    Rendering::Backend::Handle getDepthTexture() const { return depthTex_; }
     int getWidth() const { return width; }
     int getHeight() const { return height; }
 };

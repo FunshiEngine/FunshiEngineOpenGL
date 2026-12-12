@@ -2054,8 +2054,10 @@ add_executable(rendering-tests
     ${SRC_DIR}/Rendering/Lineas/LineBuilder.cpp
     ${SRC_DIR}/Rendering/Lineas/GuiaEje.cpp
     ${SRC_DIR}/Rendering/Cielo/Difuminado.cpp
+    ${SRC_DIR}/Rendering/Escena/ResaltadoSeleccion.cpp
     ${SRC_DIR}/Matematicas/StructVec3.cpp
     ${FUNSHI_TESTS_CI_DIR}/RenderingTests.cpp ${FUNSHI_TESTS_CI_DIR}/RenderingTests2.cpp ${FUNSHI_TESTS_CI_DIR}/RenderingTests3.cpp
+    ${FUNSHI_TESTS_CI_DIR}/RenderingTests4.cpp
 )
 set_target_properties(rendering-tests PROPERTIES
     CXX_STANDARD 17

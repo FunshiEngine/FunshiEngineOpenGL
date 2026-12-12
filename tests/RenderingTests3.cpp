@@ -68,6 +68,11 @@ int main() {
     testCacheCubemapClave();
     testPrimitivaQuad2D();
     testShaderSprites();
+    testResaltadoResolver();
+    testResaltadoAlfaHalo();
+    testResaltadoAlfaOculto();
+    testResaltadoProfundidad();
+    testShaderResaltado();
 
     std::cout << "Resultado: " << (total - fallos) << "/" << total
               << " OK" << std::endl;

@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../GUI/Tema/EscalaInterfaz.h"
 
 GameObject* GameScene::pickObject(float mouseX, float mouseY) {
     if (!gizmoController_) return nullptr;
@@ -95,6 +96,7 @@ void GameScene::gameScene() {
     // Proyecto 2D: la pasada omite el cielo y el difuminado por distancia.
     ctx.modo2D = dimensionProyecto == DimensionProyecto::DosD;
     ctx.sistemaParticulas = &sistemaParticulas;
+    ctx.escalaInterfaz = EscalaInterfaz::vigente();
 
     // Audio 3D: el listener vive en la camara del viewport actual.
     if (audioEngine && camaraOjo) {

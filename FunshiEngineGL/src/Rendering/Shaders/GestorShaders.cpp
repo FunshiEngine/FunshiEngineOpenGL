@@ -52,6 +52,20 @@ void GestorShaders::registrarIncorporados() {
     // Luces puntuales: el cubemap guarda la distancia lineal a la luz.
     registrarShader("profundidad_cubo", kDepthCuboVertexShader,
                     kDepthCuboFragmentShader);
+    // Resaltado del objeto seleccionado en el editor: silueta (malla y
+    // sprite), distancia horizontal y borde. La copia a pantalla la usa la
+    // vista a pantalla completa cuando el resaltado esta activo.
+    registrarFragmento("resaltado_mascara", kFragmentoResaltadoMascara);
+    registrarShader("resaltado_silueta", kDepthVertexShader,
+                    kResaltadoSiluetaFragmentShader);
+    registrarShader("resaltado_silueta2d", kSpriteVertexShader,
+                    kResaltadoSilueta2DFragmentShader);
+    registrarShader("resaltado_distancia", kPantallaCompletaVertexShader,
+                    kResaltadoDistanciaFragmentShader);
+    registrarShader("resaltado_borde", kPantallaCompletaVertexShader,
+                    kResaltadoBordeFragmentShader);
+    registrarShader("copia_pantalla", kPantallaCompletaVertexShader,
+                    kCopiaPantallaFragmentShader);
 }
 
 void GestorShaders::registrarFragmento(const std::string& nombre,

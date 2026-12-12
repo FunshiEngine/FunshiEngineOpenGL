@@ -100,6 +100,7 @@ public:
     void bindRenderTarget(Handle target) override;
     void bindDefaultFramebuffer() override;
     Handle renderTargetColorTexture(Handle target) const override;
+    Handle renderTargetDepthTexture(Handle target) const override;
     void* imguiTextureId(Handle texture) const override;
 
     // --- Objetivo de profundidad (mapa de sombras) ---
@@ -140,7 +141,7 @@ private:
     struct GpuParticulasBatch { unsigned int vao; unsigned int vbo; };
     struct GpuTarget {
         unsigned int fbo;
-        unsigned int rbo;
+        unsigned int depthTex;
         unsigned int colorTex;
     };
     // Mapa de sombras: FBO con una textura de profundidad (sin color) y el
