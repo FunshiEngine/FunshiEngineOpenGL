@@ -8,7 +8,7 @@
         se registra en el ecosistema compartido (FUNSHI_HOME/registry/mcp.json).
     </Description>
     <Name>com.funshi.mcp</Name>
-    <Version>0.6.3</Version>
+    <Version>0.6.31</Version>
     <ReleaseDate>2026-12-09</ReleaseDate>
     <Default>false</Default>
     <Script>installscript.qs</Script>

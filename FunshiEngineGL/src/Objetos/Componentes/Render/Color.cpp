@@ -19,8 +19,11 @@
 #include "Color.h"
 
 #include "../../GameObject.h"
+#include "../../../Scenes/Serializacion/AdaptadorFlujo.h"
+#include "funshi/escena/Componentes.h"
 
 #include <iostream>
+#include <variant>
 
 Color::Color() {
     range[0] = f1;
@@ -30,9 +33,13 @@ Color::Color() {
 }
 
 void Color::serializeComponent(std::ofstream* file) {
-    file->write(reinterpret_cast<const char*>(&f1), sizeof(float));
-    file->write(reinterpret_cast<const char*>(&f2), sizeof(float));
-    file->write(reinterpret_cast<const char*>(&f3), sizeof(float));
+    funshi::escena::Color datos;
+    datos.rgb[0] = f1;
+    datos.rgb[1] = f2;
+    datos.rgb[2] = f3;
+    funshi::escena::Escritor out;
+    funshi::escena::escribirDatos(out, datos);
+    AdaptadorFlujo::escribir(file, out);
 }
 
 void Color::deserializeComponent(std::ifstream* file) {
@@ -40,14 +47,14 @@ void Color::deserializeComponent(std::ifstream* file) {
         std::cerr << "Error: archivo invalido o no abierto para lectura.\n";
         return;
     }
-    file->read(reinterpret_cast<char*>(&f1), sizeof(float));
-    file->read(reinterpret_cast<char*>(&f2), sizeof(float));
-    file->read(reinterpret_cast<char*>(&f3), sizeof(float));
-
-    range[0] = f1;
-    range[1] = f2;
-    range[2] = f3;
-    range[3] = 1.0f;
+    funshi::escena::DatosComponente datos = funshi::escena::Color{};
+    if (!AdaptadorFlujo::leer(file, [&datos](funshi::escena::Lector& in) {
+            funshi::escena::leerDatos(in, datos);
+        })) {
+        return;
+    }
+    const auto& leido = std::get<funshi::escena::Color>(datos);
+    setColor(leido.rgb[0], leido.rgb[1], leido.rgb[2]);
 }
 
 void Color::setColor(const color cor) {
