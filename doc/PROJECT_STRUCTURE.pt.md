@@ -1616,13 +1616,13 @@ quatro restantes também compilam com `BUILD_ENGINE=OFF`):
   Também a edição com o mouse: o enquadramento da tela na vista, mover,
   redimensionar a partir de cada borda com a oposta parada e mover o pivô sem
   mover o retângulo.
-- `canvas-tests` (56): o Canvas montado a partir da hierarquia: só são
+- `canvas-tests` (59): o Canvas montado a partir da hierarquia: só são
   coletados os Canvas ativos que não estão pendurados em outro, a ordem de
   desenho, os retângulos e a escala para outra resolução, o botão com sua
   imagem e seu texto, que painéis e imagens bloqueiem o mouse e os textos não,
   e que os elementos só sejam adicionados dentro de um Canvas.
-  Também os elementos resolvidos com o retângulo do pai e o Canvas mais
-  externo de um objeto.
+  Também os elementos resolvidos com o retângulo do pai, o Canvas mais
+  externo de um objeto e se ele está dentro de um Canvas no modo Tela.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (formato da barra da janela
   Estado, limitado diante de `hecha > total` e `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` e

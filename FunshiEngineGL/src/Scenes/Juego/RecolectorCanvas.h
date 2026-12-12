@@ -70,6 +70,10 @@ std::vector<ElementoCanvas> resolver(GameObject& canvas, float ancho, float alto
 // Es el que se dibuja: uno anidado forma parte de el.
 GameObject* canvasRaiz(GameObject& objeto);
 
+// Verdadero si el objeto es un Canvas en modo Pantalla o esta dentro de uno.
+// Su posicion la da el rectangulo de la interfaz, no la transformacion 3D.
+bool enCanvasDePantalla(GameObject& objeto);
+
 // Elemento del Canvas (descendiente de `canvas` con RectTransformUI) con ese
 // nombre, o nulo. Si hay varios con el mismo nombre, el primero en la
 // jerarquia.

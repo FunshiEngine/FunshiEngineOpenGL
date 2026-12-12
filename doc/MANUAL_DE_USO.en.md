@@ -2282,7 +2282,8 @@ Both coexist: a scene can have a web interface and one or more Canvases.
 - **In the scene view**: when a Canvas or one of its elements is selected, the
   view shows the Canvas screen in a frame the size of its reference resolution
   (with the phone simulator, the phone's screen). The 3D gizmo does not appear
-  with those objects.
+  with those objects, and the inspector hides the Transform section, because
+  the rectangle sets the position.
   - Clicking an element selects it and dragging it moves it. The element at
     the same level as the selection is picked; a double click goes into the
     child underneath (for example, a button's label). Clicking an empty area

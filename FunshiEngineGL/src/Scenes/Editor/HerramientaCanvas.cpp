@@ -118,11 +118,10 @@ void HerramientaCanvas::preparar(GameObject* seleccionado, const VistaEscena& vi
     canvas_ = nullptr;
     elementos_.clear();
     if (!seleccionado || !vista.valida()) return;
-    GameObject* raiz = RecolectorCanvas::canvasRaiz(*seleccionado);
-    const Canvas* c = raiz ? raiz->getComponent<Canvas>() : nullptr;
     // Solo el modo Pantalla se edita sobre la vista.
-    if (!c || c->datos().modo != 0) return;
-    canvas_ = raiz;
+    if (!RecolectorCanvas::enCanvasDePantalla(*seleccionado)) return;
+    canvas_ = RecolectorCanvas::canvasRaiz(*seleccionado);
+    const Canvas* c = canvas_->getComponent<Canvas>();
 
     if (pantalla.fija && pantalla.ancho > 0.0f && pantalla.alto > 0.0f) {
         anchoPantalla_ = pantalla.ancho;

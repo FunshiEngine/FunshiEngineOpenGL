@@ -1613,13 +1613,13 @@ restantes compilan también con `BUILD_ENGINE=OFF`):
   También la edición con el ratón: el encuadre de la pantalla en la vista,
   mover, redimensionar desde cada borde con el opuesto quieto y mover el
   pivote sin mover el rectángulo.
-- `canvas-tests` (56): el Canvas armado desde la jerarquía: que solo se
+- `canvas-tests` (59): el Canvas armado desde la jerarquía: que solo se
   recolectan los Canvas activos que no cuelgan de otro, el orden de dibujo, los
   rectángulos y el escalado a otra resolución, el botón con su imagen y su
   texto, que los paneles y las imágenes tapen el ratón y los textos no, y que
   los elementos solo se agreguen dentro de un Canvas.
-  También los elementos resueltos con el rectángulo de su padre y el Canvas de
-  más afuera de un objeto.
+  También los elementos resueltos con el rectángulo de su padre, el Canvas de
+  más afuera de un objeto y si está dentro de un Canvas en modo Pantalla.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (formato de la barra de la
   ventana Estado, acotado ante `hecha > total` y `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` y `EstadoInterfaces`

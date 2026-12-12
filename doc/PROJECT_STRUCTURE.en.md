@@ -1624,13 +1624,13 @@ twenty-four also build with `BUILD_ENGINE=OFF`):
   Also mouse editing: fitting the screen in the view, moving, resizing from
   each edge with the opposite one fixed and moving the pivot without moving
   the rectangle.
-- `canvas-tests` (56): the Canvas built from the hierarchy: only active
+- `canvas-tests` (59): the Canvas built from the hierarchy: only active
   Canvases that do not hang from another one are collected, the drawing order,
   the rectangles and scaling to another resolution, the button with its image
   and text, panels and images blocking the mouse while texts do not, and
   elements only being added inside a Canvas.
-  Also the resolved elements with their parent rectangle and the outermost
-  Canvas of an object.
+  Also the resolved elements with their parent rectangle, the outermost
+  Canvas of an object and whether it is inside a Screen-mode Canvas.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (format of the Status
   window's bar, clamped for `hecha > total` and `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` and

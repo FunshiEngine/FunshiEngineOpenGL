@@ -2311,7 +2311,8 @@ Canvas.
 - **En la vista de escena**: al seleccionar un Canvas o uno de sus elementos,
   la vista muestra la pantalla del Canvas en un marco del tamaño de su
   resolución de referencia (con el simulador de teléfono, la pantalla del
-  teléfono). Con esos objetos no aparece el gizmo 3D.
+  teléfono). Con esos objetos no aparece el gizmo 3D, y el inspector oculta la
+  sección Transformación, porque la posición la da el rectángulo.
   - Clic en un elemento lo selecciona y arrastrarlo lo mueve. Se elige el
     elemento del mismo nivel que la selección; el doble clic entra al hijo que
     está debajo (por ejemplo, la etiqueta de un botón). Clic en una zona vacía

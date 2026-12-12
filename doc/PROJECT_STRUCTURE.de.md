@@ -1697,14 +1697,15 @@ vierundzwanzig bauen auch mit `BUILD_ENGINE=OFF`):
   Außerdem die Bearbeitung mit der Maus: Einpassen des Bildschirms in die
   Ansicht, Verschieben, Größenänderung an jeder Kante bei fester Gegenkante
   und Verschieben des Pivots, ohne das Rechteck zu bewegen.
-- `canvas-tests` (56): der aus der Hierarchie gebaute Canvas: Es werden nur
+- `canvas-tests` (59): der aus der Hierarchie gebaute Canvas: Es werden nur
   aktive Canvas gesammelt, die nicht unter einem anderen hängen; die
   Zeichenreihenfolge, die Rechtecke und die Skalierung auf eine andere
   Auflösung, die Schaltfläche mit Bild und Text, dass Panels und Bilder die Maus
   blockieren und Texte nicht, und dass Elemente nur in einem Canvas
   hinzugefügt werden.
-  Außerdem die aufgelösten Elemente mit dem Rechteck ihres Elternteils und der
-  äußerste Canvas eines Objekts.
+  Außerdem die aufgelösten Elemente mit dem Rechteck ihres Elternteils, der
+  äußerste Canvas eines Objekts und ob es in einem Canvas im Bildschirmmodus
+  liegt.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (Format der Leiste im Fenster
   „Status“, begrenzt bei `hecha > total` und `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` und

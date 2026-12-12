@@ -21,6 +21,7 @@
 #include "../WindowNames.h"
 #include "../Tema/Escala.h"
 #include "../../Objetos/ObjetoEscena.h"
+#include "../../Scenes/Juego/RecolectorCanvas.h"
 
 #include <cstdio>
 
@@ -96,6 +97,11 @@ void SettingsObjectInterface::contentGUI() {
     // no se proceso a tiempo).
     purgarSettingsHuerfanos();
 
+    // En la interfaz de pantalla manda el rectangulo: la transformacion 3D no
+    // tiene efecto y se oculta del inspector.
+    const bool ocultarTransform =
+        !esRaiz && RecolectorCanvas::enCanvasDePantalla(*object);
+
     if (!listaDESettingsComponent->isEmpty()) {
         Position<SettingsComponent*>* position =
             listaDESettingsComponent->first();
@@ -145,6 +151,9 @@ void SettingsObjectInterface::contentGUI() {
                     }
                 }
             }
+            if (componenteValido && ocultarTransform &&
+                dynamic_cast<Transform*>(componenteReal))
+                componenteValido = false;
             if (!componenteValido) {
                 ImGui::PopID();
                 position = (position != listaDESettingsComponent->last())

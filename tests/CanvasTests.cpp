@@ -330,6 +330,16 @@ void elementosResueltos() {
           "dentro de un canvas anidado manda el de afuera");
     GameObject& suelto = e.crear("Suelto");
     CHECK(RecolectorCanvas::canvasRaiz(suelto) == nullptr, "fuera de todo canvas");
+
+    CHECK(RecolectorCanvas::enCanvasDePantalla(raiz) &&
+              RecolectorCanvas::enCanvasDePantalla(boton),
+          "el canvas de pantalla y sus elementos");
+    CHECK(!RecolectorCanvas::enCanvasDePantalla(suelto), "un objeto fuera de la interfaz");
+    auto datos = raiz.getComponent<Canvas>()->datos();
+    datos.modo = 1;
+    raiz.getComponent<Canvas>()->fijarDatos(datos);
+    CHECK(!RecolectorCanvas::enCanvasDePantalla(boton),
+          "con el canvas fuera del modo pantalla no cuenta");
 }
 
 int main() {

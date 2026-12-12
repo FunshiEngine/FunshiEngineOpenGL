@@ -2404,7 +2404,9 @@ mehrere Canvas haben.
 - **In der Szenenansicht**: Ist ein Canvas oder eines seiner Elemente
   ausgewählt, zeigt die Ansicht den Bildschirm des Canvas in einem Rahmen in
   der Größe seiner Referenzauflösung (mit dem Telefonsimulator den Bildschirm
-  des Telefons). Bei diesen Objekten erscheint das 3D-Gizmo nicht.
+  des Telefons). Bei diesen Objekten erscheint das 3D-Gizmo nicht, und der
+  Inspektor blendet den Abschnitt Transformation aus, weil das Rechteck die
+  Position bestimmt.
   - Ein Klick auf ein Element wählt es aus, Ziehen verschiebt es. Gewählt wird
     das Element auf derselben Ebene wie die Auswahl; ein Doppelklick geht in
     das Kind darunter (zum Beispiel die Beschriftung einer Schaltfläche). Ein

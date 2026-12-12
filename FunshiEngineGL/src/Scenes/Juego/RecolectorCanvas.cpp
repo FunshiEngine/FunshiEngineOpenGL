@@ -207,6 +207,12 @@ GameObject* canvasRaiz(GameObject& objeto) {
     return raiz;
 }
 
+bool enCanvasDePantalla(GameObject& objeto) {
+    GameObject* raiz = canvasRaiz(objeto);
+    const Canvas* c = raiz ? raiz->getComponent<Canvas>() : nullptr;
+    return c && c->datos().modo == 0;
+}
+
 void construir(GameObject& canvas, float ancho, float alto, LienzoUI& salida) {
     salida = LienzoUI{};
     if (!canvas.getComponent<Canvas>()) return;

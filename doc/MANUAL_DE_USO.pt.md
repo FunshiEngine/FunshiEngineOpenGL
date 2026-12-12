@@ -2277,7 +2277,8 @@ As duas convivem: uma cena pode ter uma interface web e um ou vários Canvas.
 - **Na vista da cena**: ao selecionar um Canvas ou um dos seus elementos, a
   vista mostra a tela do Canvas num quadro do tamanho da sua resolução de
   referência (com o simulador de telefone, a tela do telefone). Com esses
-  objetos o gizmo 3D não aparece.
+  objetos o gizmo 3D não aparece, e o inspetor oculta a seção Transformação,
+  porque a posição é dada pelo retângulo.
   - Clicar num elemento o seleciona e arrastá-lo o move. É escolhido o
     elemento do mesmo nível da seleção; o clique duplo entra no filho que está
     embaixo (por exemplo, o rótulo de um botão). Clicar numa área vazia do
