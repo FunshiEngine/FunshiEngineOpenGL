@@ -183,7 +183,7 @@ if(NOT TARGET funshi_escena)
         include(FetchContent)
         FetchContent_Declare(funshi_escena
             GIT_REPOSITORY https://github.com/FunshiEngine/FunshiEngineSceneSerialization.git
-            GIT_TAG 2623ff245440d5601d59f7f9fb074a34bc9d99ba)
+            GIT_TAG cdcffa0ccfcdd2bed54f5babda0295e2923eac6d)
         FetchContent_MakeAvailable(funshi_escena)
     endif()
 endif()
