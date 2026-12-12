@@ -2103,9 +2103,11 @@ add_test(NAME particulas-tests COMMAND particulas-tests)
 
 # Interfaz de juego nativa (CPU pura): colocacion de los widgets en pantalla
 # (los nueve anclajes), busqueda por identificador, cambio de texto y de
-# visibilidad y estado de interaccion con el raton. No toca OpenGL ni glm, asi
-# que compila y corre tambien en el build sin motor.
+# visibilidad, estado de interaccion con el raton y la edicion del rectangulo
+# de un elemento con el raton. No toca OpenGL ni glm, asi que compila y corre
+# tambien en el build sin motor.
 add_executable(interfaz-ui-tests
+    ${SRC_DIR}/UI/EdicionRectUI.cpp
     ${SRC_DIR}/UI/LayoutCanvas.cpp
     ${SRC_DIR}/UI/LienzoUI.cpp
     ${SRC_DIR}/UI/SistemaUI.cpp

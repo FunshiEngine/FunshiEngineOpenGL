@@ -667,6 +667,7 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── AjustarVariableComando.h/.cpp ← escribe una variable de un componente
         │   │                                (los accesores se inyectan: el comando no
         │   │                                depende del catálogo de propiedades)
+        │   ├── AjustarRectUIComando.h/.cpp ← rectángulo de un elemento de Canvas editado con el ratón
         │   ├── EstablecerTagComando.h/.cpp ← fija la etiqueta (tag) de un objeto
         │   └── LimpiarEscenaComando.h/.cpp
         ├── Inspeccion/                  ← API publica del motor para herramientas
@@ -922,6 +923,10 @@ solo como orquestador de arranque y bucle.
     `RecolectorCanvas` (`src/Scenes/Juego/`) recorre la jerarquía de cada Canvas
     activo y arma su `LienzoUI` en cada frame; el estado de interacción vive en
     el componente y no se serializa.
+  - En el editor, `HerramientaCanvas` (`src/Scenes/Editor/`) dibuja el Canvas
+    seleccionado sobre la vista de la escena y edita el rectángulo de sus
+    elementos con el ratón (mover, asas y pivote, con deshacer); la cuenta
+    está en `src/UI/EdicionRectUI.*`. Con esos elementos el gizmo 3D no se usa.
   - El renderer (`src/Rendering/UIRenderer.*`) es el **único** punto del
     sistema que sabe de ImGui: traduce los rectángulos del layout a
     `AddRectFilled` / `AddText` / `AddImage` del draw list de primer plano.
@@ -1598,18 +1603,23 @@ restantes compilan también con `BUILD_ENGINE=OFF`):
   (ruta del `.html` + colocación): round-trip del formato nuevo y lectura del
   formato viejo (solo el nombre) sin consumir bytes de más, que desalinearía el
   resto del objeto.
-- `interfaz-ui-tests` (67): la interfaz de juego nativa (CPU pura, corre también
+- `interfaz-ui-tests` (113): la interfaz de juego nativa (CPU pura, corre también
   en el build sin motor): la colocación de los widgets con los nueve anclajes y
   su desplazamiento, el recálculo del layout cuando cambia el tamano de la
   pantalla, la búsqueda por identificador, el cambio de texto y de visibilidad,
   el acierto del ratón sobre un widget y el flanco de pulsación (un clic se
   marca solo en el frame en que ocurre), el apilado (el widget de encima recibe
   el ratón) y el widget invisible (no se dibuja ni recibe el ratón).
-- `canvas-tests` (44): el Canvas armado desde la jerarquía: que solo se
+  También la edición con el ratón: el encuadre de la pantalla en la vista,
+  mover, redimensionar desde cada borde con el opuesto quieto y mover el
+  pivote sin mover el rectángulo.
+- `canvas-tests` (56): el Canvas armado desde la jerarquía: que solo se
   recolectan los Canvas activos que no cuelgan de otro, el orden de dibujo, los
   rectángulos y el escalado a otra resolución, el botón con su imagen y su
   texto, que los paneles y las imágenes tapen el ratón y los textos no, y que
   los elementos solo se agreguen dentro de un Canvas.
+  También los elementos resueltos con el rectángulo de su padre y el Canvas de
+  más afuera de un objeto.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (formato de la barra de la
   ventana Estado, acotado ante `hecha > total` y `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` y `EstadoInterfaces`

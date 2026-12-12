@@ -676,6 +676,7 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── AjustarVariableComando.h/.cpp ← escribe una variable de un componente
         │   │                                (los accesores se inyectan: el comando no
         │   │                                depende del catálogo de propiedades)
+        │   ├── AjustarRectUIComando.h/.cpp ← rectángulo de un elemento de Canvas editado con el ratón
         │   ├── EstablecerTagComando.h/.cpp ← fija la etiqueta (tag) de un objeto
         │   └── LimpiarEscenaComando.h/.cpp
         ├── Inspeccion/                  ← API publica del motor para herramientas
@@ -939,6 +940,11 @@ als Orchestrator für Start und Schleife.
     Szenenbibliothek. `RecolectorCanvas` (`src/Scenes/Juego/`) durchläuft die
     Hierarchie jedes aktiven Canvas und baut in jedem Frame dessen `LienzoUI`;
     der Interaktionszustand lebt in der Komponente und wird nicht serialisiert.
+  - Im Editor zeichnet `HerramientaCanvas` (`src/Scenes/Editor/`) den
+    ausgewählten Canvas über der Szenenansicht und bearbeitet die Rechtecke
+    seiner Elemente mit der Maus (verschieben, Griffe und Pivot, mit
+    Rückgängig); die Rechnung steckt in `src/UI/EdicionRectUI.*`. Bei diesen
+    Elementen wird das 3D-Gizmo nicht verwendet.
   - Der Renderer (`src/Rendering/UIRenderer.*`) ist der **einzige** Punkt des
     Systems, der ImGui kennt: Er übersetzt die Rechtecke des Layouts in
     `AddRectFilled` / `AddText` / `AddImage` der Vordergrund-Draw-List. Die
@@ -1681,19 +1687,24 @@ vierundzwanzig bauen auch mit `BUILD_ENGINE=OFF`):
   `InterfaceComponent` (Pfad der `.html` + Platzierung): Roundtrip des neuen
   Formats und Lesen des alten Formats (nur der Name), ohne zu viele Bytes zu
   verbrauchen, was den Rest des Objekts verschieben würde.
-- `interfaz-ui-tests` (67): die native Spieloberfläche (reine CPU, läuft auch im
+- `interfaz-ui-tests` (113): die native Spieloberfläche (reine CPU, läuft auch im
   Build ohne Engine): Platzierung der Widgets mit den neun Ankern und ihrem
   Versatz, Neuberechnung des Layouts bei geänderter Bildschirmgröße, Suche nach
   Bezeichner, Ändern von Text und Sichtbarkeit, Treffertest der Maus auf einem
   Widget und die Druckflanke (ein Klick wird nur in dem Frame markiert, in dem
   er geschieht), Stapelung (das obere Widget bekommt die Maus) und das
   unsichtbare Widget (es wird weder gezeichnet noch bekommt es die Maus).
-- `canvas-tests` (44): der aus der Hierarchie gebaute Canvas: Es werden nur
+  Außerdem die Bearbeitung mit der Maus: Einpassen des Bildschirms in die
+  Ansicht, Verschieben, Größenänderung an jeder Kante bei fester Gegenkante
+  und Verschieben des Pivots, ohne das Rechteck zu bewegen.
+- `canvas-tests` (56): der aus der Hierarchie gebaute Canvas: Es werden nur
   aktive Canvas gesammelt, die nicht unter einem anderen hängen; die
   Zeichenreihenfolge, die Rechtecke und die Skalierung auf eine andere
   Auflösung, die Schaltfläche mit Bild und Text, dass Panels und Bilder die Maus
   blockieren und Texte nicht, und dass Elemente nur in einem Canvas
   hinzugefügt werden.
+  Außerdem die aufgelösten Elemente mit dem Rechteck ihres Elternteils und der
+  äußerste Canvas eines Objekts.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (Format der Leiste im Fenster
   „Status“, begrenzt bei `hecha > total` und `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` und

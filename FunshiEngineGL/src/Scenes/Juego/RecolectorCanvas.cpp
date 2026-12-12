@@ -128,7 +128,7 @@ void agregarWidgets(GameObject& objeto, const RectUI& r, float escala,
 }
 
 void recorrer(GameObject& padre, const RectUI& rectPadre, float escala,
-              LienzoUI& salida, int profundidad) {
+              std::vector<ElementoCanvas>& salida, int profundidad) {
     if (profundidad > kProfundidadMaxima) return;
     for (Entity* e : padre.getChildEntities()) {
         auto* hijo = dynamic_cast<GameObject*>(e);
@@ -136,7 +136,7 @@ void recorrer(GameObject& padre, const RectUI& rectPadre, float escala,
         RectUI rect = rectPadre;
         if (const auto* rt = hijo->getComponent<RectTransformUI>()) {
             rect = resolverRectUI(geometriaDe(rt->datos()), rectPadre, escala);
-            agregarWidgets(*hijo, rect, escala, salida);
+            salida.push_back(ElementoCanvas{hijo, rect, rectPadre});
         }
         recorrer(*hijo, rect, escala, salida, profundidad + 1);
     }
@@ -180,14 +180,39 @@ std::vector<GameObject*> recolectar(ListaDE<GameObject*>* objetos) {
     return canvases;
 }
 
+float escalaDe(GameObject& canvas, float ancho, float alto) {
+    const auto* c = canvas.getComponent<Canvas>();
+    if (!c) return 1.0f;
+    return escaladoDe(c->datos()).factor(ancho, alto);
+}
+
+std::vector<ElementoCanvas> resolver(GameObject& canvas, float ancho, float alto) {
+    std::vector<ElementoCanvas> elementos;
+    if (!canvas.getComponent<Canvas>()) return elementos;
+    // Por ahora todos los modos se colocan sobre la pantalla.
+    const float escala = escalaDe(canvas, ancho, alto);
+    const RectUI pantalla{0.0f, 0.0f, std::max(0.0f, ancho), std::max(0.0f, alto)};
+    recorrer(canvas, pantalla, escala, elementos, 0);
+    return elementos;
+}
+
+GameObject* canvasRaiz(GameObject& objeto) {
+    GameObject* raiz = nullptr;
+    int profundidad = 0;
+    for (Entity* e = &objeto; e && profundidad <= kProfundidadMaxima;
+         e = e->getParentEntity(), ++profundidad) {
+        auto* go = dynamic_cast<GameObject*>(e);
+        if (go && go->getComponent<Canvas>()) raiz = go;
+    }
+    return raiz;
+}
+
 void construir(GameObject& canvas, float ancho, float alto, LienzoUI& salida) {
     salida = LienzoUI{};
-    const auto* c = canvas.getComponent<Canvas>();
-    if (!c) return;
-    // Por ahora todos los modos se colocan sobre la pantalla.
-    const float escala = escaladoDe(c->datos()).factor(ancho, alto);
-    const RectUI pantalla{0.0f, 0.0f, std::max(0.0f, ancho), std::max(0.0f, alto)};
-    recorrer(canvas, pantalla, escala, salida, 0);
+    if (!canvas.getComponent<Canvas>()) return;
+    const float escala = escalaDe(canvas, ancho, alto);
+    for (const ElementoCanvas& e : resolver(canvas, ancho, alto))
+        agregarWidgets(*e.objeto, e.rect, escala, salida);
 }
 
 GameObject* elementoPorNombre(GameObject& canvas, const std::string& nombre) {

@@ -2274,6 +2274,17 @@ As duas convivem: uma cena pode ter uma interface web e um ou vários Canvas.
 - Os componentes de interface (`RectTransformUI`, `ImagenUI`, `PanelUI`,
   `TextoUI` e `BotonUI`) só são adicionados a um objeto que tenha um `Canvas`
   ou que esteja pendurado em um.
+- **Na vista da cena**: ao selecionar um Canvas ou um dos seus elementos, a
+  vista mostra a tela do Canvas num quadro do tamanho da sua resolução de
+  referência (com o simulador de telefone, a tela do telefone). Com esses
+  objetos o gizmo 3D não aparece.
+  - Clicar num elemento o seleciona e arrastá-lo o move. É escolhido o
+    elemento do mesmo nível da seleção; o clique duplo entra no filho que está
+    embaixo (por exemplo, o rótulo de um botão). Clicar numa área vazia do
+    quadro seleciona o Canvas.
+  - As alças do elemento selecionado mudam o seu tamanho com a borda oposta
+    parada. O ponto é o pivô: arrastá-lo não move o elemento. Os losangos
+    marcam as âncoras. Cada mudança se desfaz com Ctrl+Z.
 
 ### 21.2 Componentes
 

@@ -2279,6 +2279,17 @@ Both coexist: a scene can have a web interface and one or more Canvases.
 - The interface components (`RectTransformUI`, `ImagenUI`, `PanelUI`,
   `TextoUI` and `BotonUI`) can only be added to an object that has a `Canvas`
   or hangs from one.
+- **In the scene view**: when a Canvas or one of its elements is selected, the
+  view shows the Canvas screen in a frame the size of its reference resolution
+  (with the phone simulator, the phone's screen). The 3D gizmo does not appear
+  with those objects.
+  - Clicking an element selects it and dragging it moves it. The element at
+    the same level as the selection is picked; a double click goes into the
+    child underneath (for example, a button's label). Clicking an empty area
+    of the frame selects the Canvas.
+  - The handles of the selected element resize it with the opposite edge
+    fixed. The dot is the pivot: dragging it does not move the element. The
+    diamonds mark the anchors. Every change is undone with Ctrl+Z.
 
 ### 21.2 Components
 

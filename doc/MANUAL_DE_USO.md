@@ -2308,6 +2308,17 @@ Canvas.
 - Los componentes de interfaz (`RectTransformUI`, `ImagenUI`, `PanelUI`,
   `TextoUI` y `BotonUI`) solo se agregan en un objeto que tenga un `Canvas` o
   que cuelgue de uno.
+- **En la vista de escena**: al seleccionar un Canvas o uno de sus elementos,
+  la vista muestra la pantalla del Canvas en un marco del tamaño de su
+  resolución de referencia (con el simulador de teléfono, la pantalla del
+  teléfono). Con esos objetos no aparece el gizmo 3D.
+  - Clic en un elemento lo selecciona y arrastrarlo lo mueve. Se elige el
+    elemento del mismo nivel que la selección; el doble clic entra al hijo que
+    está debajo (por ejemplo, la etiqueta de un botón). Clic en una zona vacía
+    del marco selecciona el Canvas.
+  - Las asas del elemento seleccionado cambian su tamaño con el borde opuesto
+    quieto. El punto es el pivote: se arrastra sin mover el elemento. Los
+    rombos marcan las anclas. Cada cambio se deshace con Ctrl+Z.
 
 ### 21.2 Componentes
 

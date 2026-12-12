@@ -666,6 +666,7 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── AjustarVariableComando.h/.cpp ← escribe una variable de un componente
         │   │                                (los accesores se inyectan: el comando no
         │   │                                depende del catálogo de propiedades)
+        │   ├── AjustarRectUIComando.h/.cpp ← rectángulo de un elemento de Canvas editado con el ratón
         │   ├── EstablecerTagComando.h/.cpp ← fija la etiqueta (tag) de un objeto
         │   └── LimpiarEscenaComando.h/.cpp
         ├── Inspeccion/                  ← API publica del motor para herramientas
@@ -922,6 +923,10 @@ startup and loop orchestrator.
     `RecolectorCanvas` (`src/Scenes/Juego/`) walks the hierarchy of each active
     Canvas and builds its `LienzoUI` every frame; the interaction state lives in
     the component and is not serialized.
+  - In the editor, `HerramientaCanvas` (`src/Scenes/Editor/`) draws the
+    selected Canvas over the scene view and edits its elements' rectangles
+    with the mouse (move, handles and pivot, with undo); the math lives in
+    `src/UI/EdicionRectUI.*`. The 3D gizmo is not used with those elements.
   - The renderer (`src/Rendering/UIRenderer.*`) is the **only** point of the
     system that knows about ImGui: it translates the layout's rectangles into
     `AddRectFilled` / `AddText` / `AddImage` of the foreground draw list. It does
@@ -1609,18 +1614,23 @@ twenty-four also build with `BUILD_ENGINE=OFF`):
   (path of the `.html` + placement): round trip of the new format and reading
   the old format (name only) without consuming extra bytes, which would
   misalign the rest of the object.
-- `interfaz-ui-tests` (67): the native game interface (pure CPU, it also runs in
+- `interfaz-ui-tests` (113): the native game interface (pure CPU, it also runs in
   the build without the engine): placement of the widgets with the nine anchors
   and their offset, recomputing the layout when the screen size changes, lookup
   by identifier, changing text and visibility, mouse hit testing on a widget and
   the press edge (a click is marked only in the frame it happens), stacking (the
   widget on top gets the mouse) and the invisible widget (it is neither drawn
   nor receives the mouse).
-- `canvas-tests` (44): the Canvas built from the hierarchy: only active
+  Also mouse editing: fitting the screen in the view, moving, resizing from
+  each edge with the opposite one fixed and moving the pivot without moving
+  the rectangle.
+- `canvas-tests` (56): the Canvas built from the hierarchy: only active
   Canvases that do not hang from another one are collected, the drawing order,
   the rectangles and scaling to another resolution, the button with its image
   and text, panels and images blocking the mouse while texts do not, and
   elements only being added inside a Canvas.
+  Also the resolved elements with their parent rectangle and the outermost
+  Canvas of an object.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (format of the Status
   window's bar, clamped for `hecha > total` and `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` and

@@ -2401,6 +2401,18 @@ mehrere Canvas haben.
 - Die Oberflächenkomponenten (`RectTransformUI`, `ImagenUI`, `PanelUI`,
   `TextoUI` und `BotonUI`) lassen sich nur einem Objekt hinzufügen, das einen
   `Canvas` hat oder unter einem hängt.
+- **In der Szenenansicht**: Ist ein Canvas oder eines seiner Elemente
+  ausgewählt, zeigt die Ansicht den Bildschirm des Canvas in einem Rahmen in
+  der Größe seiner Referenzauflösung (mit dem Telefonsimulator den Bildschirm
+  des Telefons). Bei diesen Objekten erscheint das 3D-Gizmo nicht.
+  - Ein Klick auf ein Element wählt es aus, Ziehen verschiebt es. Gewählt wird
+    das Element auf derselben Ebene wie die Auswahl; ein Doppelklick geht in
+    das Kind darunter (zum Beispiel die Beschriftung einer Schaltfläche). Ein
+    Klick auf eine leere Stelle des Rahmens wählt den Canvas.
+  - Die Griffe des ausgewählten Elements ändern seine Größe bei fester
+    Gegenkante. Der Punkt ist der Pivot: Ziehen verschiebt das Element nicht.
+    Die Rauten markieren die Anker. Jede Änderung lässt sich mit Strg+Z
+    rückgängig machen.
 
 ### 21.2 Komponenten
 

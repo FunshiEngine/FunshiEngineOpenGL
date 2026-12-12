@@ -666,6 +666,7 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── AjustarVariableComando.h/.cpp ← escribe una variable de un componente
         │   │                                (los accesores se inyectan: el comando no
         │   │                                depende del catálogo de propiedades)
+        │   ├── AjustarRectUIComando.h/.cpp ← rectángulo de un elemento de Canvas editado con el ratón
         │   ├── EstablecerTagComando.h/.cpp ← fija la etiqueta (tag) de un objeto
         │   └── LimpiarEscenaComando.h/.cpp
         ├── Inspeccion/                  ← API publica del motor para herramientas
@@ -920,6 +921,10 @@ que injeta `EditorConfig`, `GameScene`, `GUIManager` e a fachada `MenuGUI`;
     `RecolectorCanvas` (`src/Scenes/Juego/`) percorre a hierarquia de cada
     Canvas ativo e monta seu `LienzoUI` a cada frame; o estado de interação
     vive no componente e não é serializado.
+  - No editor, `HerramientaCanvas` (`src/Scenes/Editor/`) desenha o Canvas
+    selecionado sobre a vista da cena e edita o retângulo dos seus elementos
+    com o mouse (mover, alças e pivô, com desfazer); a conta fica em
+    `src/UI/EdicionRectUI.*`. Com esses elementos o gizmo 3D não é usado.
   - O renderer (`src/Rendering/UIRenderer.*`) é o **único** ponto do sistema
     que sabe do ImGui: traduz os retângulos do layout para `AddRectFilled` /
     `AddText` / `AddImage` da draw list de primeiro plano. Não conhece o
@@ -1601,18 +1606,23 @@ quatro restantes também compilam com `BUILD_ENGINE=OFF`):
   `InterfaceComponent` (caminho do `.html` + posicionamento): ida e volta do
   formato novo e leitura do formato antigo (só o nome) sem consumir bytes a
   mais, o que desalinharia o resto do objeto.
-- `interfaz-ui-tests` (67): a interface de jogo nativa (CPU pura, roda também
+- `interfaz-ui-tests` (113): a interface de jogo nativa (CPU pura, roda também
   no build sem motor): o posicionamento dos widgets com as nove âncoras e seu
   deslocamento, o recálculo do layout quando o tamanho da tela muda, a busca por
   identificador, a mudança de texto e de visibilidade, o acerto do mouse sobre
   um widget e a borda de pressão (um clique é marcado só no frame em que
   ocorre), o empilhamento (o widget de cima recebe o mouse) e o widget invisível
   (não é desenhado nem recebe o mouse).
-- `canvas-tests` (44): o Canvas montado a partir da hierarquia: só são
+  Também a edição com o mouse: o enquadramento da tela na vista, mover,
+  redimensionar a partir de cada borda com a oposta parada e mover o pivô sem
+  mover o retângulo.
+- `canvas-tests` (56): o Canvas montado a partir da hierarquia: só são
   coletados os Canvas ativos que não estão pendurados em outro, a ordem de
   desenho, os retângulos e a escala para outra resolução, o botão com sua
   imagem e seu texto, que painéis e imagens bloqueiem o mouse e os textos não,
   e que os elementos só sejam adicionados dentro de um Canvas.
+  Também os elementos resolvidos com o retângulo do pai e o Canvas mais
+  externo de um objeto.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (formato da barra da janela
   Estado, limitado diante de `hecha > total` e `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` e

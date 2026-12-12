@@ -652,6 +652,7 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── AjustarVariableComando.h/.cpp ← escribe una variable de un componente
         │   │                                (los accesores se inyectan: el comando no
         │   │                                depende del catálogo de propiedades)
+        │   ├── AjustarRectUIComando.h/.cpp ← rectángulo de un elemento de Canvas editado con el ratón
         │   ├── EstablecerTagComando.h/.cpp ← fija la etiqueta (tag) de un objeto
         │   └── LimpiarEscenaComando.h/.cpp
         ├── Inspeccion/                  ← API publica del motor para herramientas
@@ -883,6 +884,7 @@ main.cpp
     アンカー、オフセット、サイズ）、`SistemaUI` がマウスがどのウィジェットの上にあり、どれが
     押されたかを答えます。操作の状態は毎フレーム作り直され、シリアライズしません。
   - インターフェースはオブジェクトで組み立てる。ルートに `Canvas`、要素ごとに子オブジェクト（`RectTransformUI` と `PanelUI`、`ImagenUI`、`TextoUI`、`BotonUI` のいずれか）。データと形式はシーンライブラリーのもの。`RecolectorCanvas`（`src/Scenes/Juego/`）が有効な各 Canvas のヒエラルキーをたどり、フレームごとに `LienzoUI` を組み立てる。操作の状態はコンポーネントにあり、シリアライズしない。
+  - エディターでは `HerramientaCanvas`（`src/Scenes/Editor/`）が選択中の Canvas をシーンビューの上に描き、要素の矩形をマウスで編集する（移動、ハンドル、ピボット。元に戻せる）。計算は `src/UI/EdicionRectUI.*` にある。これらの要素では 3D ギズモは使わない。
   - レンダラー（`src/Rendering/UIRenderer.*`）は、システムの中で ImGui を知る **唯一** の場所です。
     レイアウトの矩形を、前面の draw list の `AddRectFilled` / `AddText` / `AddImage` に変換します。
     コンポーネントは知らず、配置済みのキャンバスを受け取ります。
@@ -1444,12 +1446,12 @@ stb、json、miniz、ImGuiColorTextEdit— はそのままです）。例外は 
 - `interface-component-tests`（16）：`InterfaceComponent` のバイナリーシリアライズ（`.html` の
   パス + 配置）：新しい形式の往復と、オブジェクトの残りの位置をずらす余分なバイトを読まずに
   古い形式（名前のみ）を読むこと。
-- `interfaz-ui-tests`（67）：ネイティブのゲーム UI（CPU のみ。エンジンなしのビルドでも動きます）：
+- `interfaz-ui-tests`（113）：ネイティブのゲーム UI（CPU のみ。エンジンなしのビルドでも動きます）：
   9 つのアンカーとオフセットによるウィジェットの配置、画面サイズが変わったときのレイアウトの
   再計算、識別子による検索、テキストと表示の変更、ウィジェット上のマウスの当たり判定と押下の
   エッジ（クリックは起きたフレームだけで記録）、重なり（上のウィジェットがマウスを受け取る）、
-  非表示のウィジェット（描かれず、マウスも受け取らない）。
-- `canvas-tests`（44）：ヒエラルキーから組み立てる Canvas。別の Canvas の下にない有効な Canvas だけを集めること、描画順、矩形と別解像度へのスケーリング、画像とテキストを持つボタン、パネルと画像はマウスを遮りテキストは遮らないこと、要素は Canvas の中にしか追加できないこと。
+  非表示のウィジェット（描かれず、マウスも受け取らない）。マウスでの編集（ビューへの画面の収め方、移動、反対側を固定した各辺からのサイズ変更、矩形を動かさないピボットの移動）も。
+- `canvas-tests`（56）：ヒエラルキーから組み立てる Canvas。別の Canvas の下にない有効な Canvas だけを集めること、描画順、矩形と別解像度へのスケーリング、画像とテキストを持つボタン、パネルと画像はマウスを遮りテキストは遮らないこと、要素は Canvas の中にしか追加できないこと。解決済みの要素と親の矩形、オブジェクトのいちばん外側の Canvas も。
 - `barra-progreso-tests`（8）：`BarraProgresoTexto`（ステータスウィンドウのバーの形式。
   `hecha > total` と `total == 0` のときも範囲内に収める）。
 - `webui-runtime-tests`（57）：null バックエンド上の `WebUIRuntime`、`VistasWebUI`、

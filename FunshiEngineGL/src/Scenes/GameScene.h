@@ -35,6 +35,7 @@
 #include "../Configuracion/DimensionProyecto.h"
 #include "../Objetos/Componentes/Render/ResolvedorMateriales.h"
 #include "../Particulas/SistemaParticulas.h"
+#include "Editor/HerramientaCanvas.h"
 #include "Editor/OperacionGizmo.h"
 #include "../WebUI/EstadoInterfaces.h"
 #include "../GUI/SimuladorMovil/SimuladorTelefonoGUI.h"
@@ -255,6 +256,8 @@ private:
     bool sceneViewHovered_ = false;
     ImDrawList* sceneViewDrawList_ = nullptr;
     SimuladorTelefonoGUI simuladorTelefono_;
+    // Edicion del Canvas seleccionado sobre la vista de la escena.
+    HerramientaCanvas herramientaCanvas_;
     struct MargenesSegurosUI {
         float izquierda = 0.0f;
         float derecha = 0.0f;
@@ -277,6 +280,10 @@ private:
     void actualizarInterfazNativa();
     // Dibuja el overlay de las interfaces nativas.
     void pintarInterfazNativa();
+    // Zona donde se ve la escena en el editor (el panel Scene view o la
+    // ventana entera) y la pantalla del Canvas en ella.
+    VistaEscena vistaEscenaEditor(bool usarPanelSceneView) const;
+    PantallaCanvasEditor pantallaCanvasEditor() const;
     // Si la interfaz nativa se dibuja en este momento: en el juego exportado
     // siempre; en el editor, solo en modo juego.
     bool interfazNativaHabilitada() const noexcept;

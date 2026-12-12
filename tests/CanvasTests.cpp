@@ -289,12 +289,56 @@ void requisitoCanvas() {
     CHECK(catalogo.buscar("UIComponent") == nullptr, "la interfaz nativa anterior ya no esta en el catalogo");
 }
 
+void elementosResueltos() {
+    Escena e;
+    GameObject& raiz = e.crear("Canvas");
+    conCanvas(raiz);
+    GameObject& fondo = e.crear("Fondo", &raiz);
+    conRect(fondo, 100, 50, 400, 300);
+    GameObject& grupo = e.crear("Grupo", &fondo);  // sin RectTransformUI
+    GameObject& boton = e.crear("Boton", &grupo);
+    conRect(boton, 10, 20, 160, 40);
+    GameObject& oculto = e.crear("Oculto", &raiz);
+    conRect(oculto, 0, 0, 10, 10);
+    oculto.setState(false);
+    GameObject& anidado = e.crear("Anidado", &fondo);
+    conCanvas(anidado);
+    GameObject& dentro = e.crear("Dentro", &anidado);
+
+    const auto elementos = RecolectorCanvas::resolver(raiz, 960, 540);
+    CHECK(elementos.size() == 2, "los elementos activos con rectangulo");
+    if (elementos.size() == 2) {
+        CHECK(elementos[0].objeto == &fondo && elementos[1].objeto == &boton,
+              "en el orden de dibujo");
+        CHECK(cerca(elementos[0].rect.x, 50) && cerca(elementos[0].rect.ancho, 200),
+              "el rectangulo sigue la escala del canvas");
+        CHECK(cerca(elementos[1].padre.x, 50) && cerca(elementos[1].padre.y, 25),
+              "el padre de un elemento es el rectangulo donde se coloco");
+        CHECK(cerca(elementos[1].rect.x, 55) && cerca(elementos[1].rect.y, 35),
+              "el hijo se resuelve dentro de ese padre");
+    }
+    CHECK(cerca(RecolectorCanvas::escalaDe(raiz, 960, 540), 0.5f),
+          "factor de escala del canvas");
+    CHECK(cerca(RecolectorCanvas::escalaDe(boton, 960, 540), 1.0f),
+          "sin Canvas el factor es 1");
+    CHECK(RecolectorCanvas::resolver(boton, 960, 540).empty(),
+          "un objeto sin Canvas no tiene elementos");
+
+    CHECK(RecolectorCanvas::canvasRaiz(boton) == &raiz, "el canvas de un elemento");
+    CHECK(RecolectorCanvas::canvasRaiz(raiz) == &raiz, "un canvas es su propia raiz");
+    CHECK(RecolectorCanvas::canvasRaiz(dentro) == &raiz,
+          "dentro de un canvas anidado manda el de afuera");
+    GameObject& suelto = e.crear("Suelto");
+    CHECK(RecolectorCanvas::canvasRaiz(suelto) == nullptr, "fuera de todo canvas");
+}
+
 int main() {
     recoleccion();
     ordenYRectangulos();
     boton();
     raton();
     requisitoCanvas();
+    elementosResueltos();
     if (fallos == 0) {
         std::cout << "OK: " << total << " comprobaciones" << std::endl;
         return 0;

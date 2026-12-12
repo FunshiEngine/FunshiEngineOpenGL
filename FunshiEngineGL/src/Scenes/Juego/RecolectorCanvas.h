@@ -50,6 +50,26 @@ std::vector<GameObject*> recolectar(ListaDE<GameObject*>* objetos);
 // widget es el nombre del objeto del elemento.
 void construir(GameObject& canvas, float ancho, float alto, LienzoUI& salida);
 
+// Elemento del Canvas con su rectangulo ya resuelto en pixeles de pantalla y
+// el rectangulo dentro del que se coloco (el de su padre).
+struct ElementoCanvas {
+    GameObject* objeto = nullptr;
+    RectUI rect;
+    RectUI padre;
+};
+
+// Factor de escala del Canvas de `canvas` para una pantalla de `ancho` x
+// `alto` pixeles (1 si el objeto no tiene Canvas).
+float escalaDe(GameObject& canvas, float ancho, float alto);
+
+// Elementos que dibuja el Canvas de `canvas` en una pantalla de `ancho` x
+// `alto`, en el orden de dibujo (el ultimo queda encima).
+std::vector<ElementoCanvas> resolver(GameObject& canvas, float ancho, float alto);
+
+// Canvas de mas afuera que contiene al objeto (el mismo si es uno), o nulo.
+// Es el que se dibuja: uno anidado forma parte de el.
+GameObject* canvasRaiz(GameObject& objeto);
+
 // Elemento del Canvas (descendiente de `canvas` con RectTransformUI) con ese
 // nombre, o nulo. Si hay varios con el mismo nombre, el primero en la
 // jerarquia.
