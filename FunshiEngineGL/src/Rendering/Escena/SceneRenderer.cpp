@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SceneRendererDetalle.h"
+#include "../../Objetos/Componentes/Escena/PropiedadesEscena.h"
 
 SceneRenderer::SceneRenderer(Rendering::Backend::IRenderBackend& backend)
     : backend_(backend),
@@ -88,6 +89,17 @@ void SceneRenderer::destruir() {
 // Pasada principal
 // ---------------------------------------------------------------------------
 
+void SceneRenderer::colorFondo(const FrameContext& ctx, float out[3]) {
+    if (ctx.fondo) {
+        out[0] = ctx.fondo[0];
+        out[1] = ctx.fondo[1];
+        out[2] = ctx.fondo[2];
+        return;
+    }
+    out[0] = out[1] = out[2] = 0.0f;
+    if (ctx.apariencia) AparienciaUtil::fondoEfectivo(*ctx.apariencia, out);
+}
+
 void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObject,
                            CameraComponent* camara) {
     // Sombras: el mapa se calcula una vez por frame y lo usan todas las
@@ -109,8 +121,7 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
             ctx.destinoPrincipal->bind();
             backend.setViewport(0, 0, ctx.destinoAncho, ctx.destinoAlto);
             float fondoPanel[3] = {0.f, 0.f, 0.f};
-            if (ctx.apariencia)
-                AparienciaUtil::fondoEfectivo(*ctx.apariencia, fondoPanel);
+            colorFondo(ctx, fondoPanel);
             backend.clearScreen(fondoPanel);
 
             float view[16], projection[16];
@@ -214,7 +225,14 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
             float colorNiebla[3] = {0.78f, 0.72f, 0.60f};
             float inicioNiebla = 22.0f;
             float finNiebla = 95.0f;
-            if (ctx.gameObjects && !ctx.gameObjects->isEmpty()) {
+            if (const PropiedadesEscena* props = ctx.propiedadesEscena) {
+                nieblaActiva = props->nieblaActiva();
+                colorNiebla[0] = props->nieblaColor()[0];
+                colorNiebla[1] = props->nieblaColor()[1];
+                colorNiebla[2] = props->nieblaColor()[2];
+                inicioNiebla = props->nieblaInicio();
+                finNiebla = props->nieblaFin();
+            } else if (ctx.gameObjects && !ctx.gameObjects->isEmpty()) {
                 Position<GameObject*>* pos = ctx.gameObjects->first();
                 while (pos && pos->getElement()) {
                     Skybox* sb = pos->getElement()->getComponent<Skybox>();

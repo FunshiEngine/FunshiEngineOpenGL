@@ -20,17 +20,24 @@
 #define OBJETOESCENA_H
 
 #include "SimpleObject.h"
+#include "Componentes/Escena/PropiedadesEscena.h"
 
 #include <cstdio>
+#include <memory>
 
 // GameObject "Scene": la raiz estructural de cada escena. Es un contenedor
 // sin geometria (SimpleObject) que agrupa como hijos a TODAS las entidades de
 // la escena: cada objeto 3D y las camaras cuelgan de el en el arbol. La
 // escena tiene exactamente una raiz de este tipo (id 0), creada por
 // SceneRegistry::createDefaultRoot y re-creada al cargar el binario raiz.
+// Nace con sus PropiedadesEscena (luz ambiente, niebla, gravedad, fondo 2D);
+// al cargar una escena, las del archivo reemplazan a estas.
 class ObjetoEscena : public SimpleObject {
 private:
-    void init() { std::snprintf(inputName, sizeof(inputName), "Scene"); }
+    void init() {
+        std::snprintf(inputName, sizeof(inputName), "Scene");
+        addComponent(std::make_unique<PropiedadesEscena>());
+    }
 
 public:
     explicit ObjetoEscena(Entity* origin) : SimpleObject(origin) { init(); }

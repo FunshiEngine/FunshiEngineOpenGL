@@ -214,6 +214,7 @@ void GameScene::update(float value) {
     // La fisica y los scripts SOLO avanzan en modo play (start==true) y sin
     // pausa (F6): con simulacionPausada congelada se congela el motor pero la
     // GUI/editor sigue, para reanudar desde el mismo frame.
+    aplicarPropiedadesEscena();
     if (phisics && start && !gizmoInUse() && !simulacionPausada) {
         auto* objetosFisica = getGameObjectsScene();
         if (objetosFisica && !objetosFisica->isEmpty()) {

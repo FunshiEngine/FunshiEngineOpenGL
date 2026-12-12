@@ -40,6 +40,7 @@
 #include "../RigidBody/RigidBody.h"
 #include "../Scripting/Script.h"
 #include "../Render/Skybox.h"
+#include "../Escena/PropiedadesEscena.h"
 #include "../Sombras/Sombras.h"
 #include "../Render/SpriteRenderer.h"
 #include "../Juego2D/Tilemap.h"
@@ -74,6 +75,7 @@
 #include "../../../GUI/ObjetosGUI/RigidBody/SettingsRigidBody.h"
 #include "../../../GUI/ObjetosGUI/Script/SettingsScript.h"
 #include "../../../GUI/ObjetosGUI/Skybox/SettingsSkybox.h"
+#include "../../../GUI/ObjetosGUI/Escena/SettingsPropiedadesEscena.h"
 #include "../../../GUI/ObjetosGUI/Sombras/SettingsSombras.h"
 #include "../../../GUI/ObjetosGUI/Sprite/SettingsSpriteRenderer.h"
 #include "../../../GUI/ObjetosGUI/Terreno/SettingsTerreno.h"
@@ -102,6 +104,8 @@ constexpr const char* kIconoLuz =
     "GUI-Image/Component-Image/Iluminacion/comp-light-directional-white.png";
 constexpr const char* kIconoModelo =
     "GUI-Image/Component-Image/Model/model-white.png";
+constexpr const char* kIconoPropiedadesEscena =
+    "GUI-Image/Component-Image/Escena/scene-settings-white.png";
 constexpr const char* kIconoSkybox =
     "GUI-Image/Component-Image/Skybox/skybox-white.png";
 constexpr const char* kIconoSprite =
@@ -230,9 +234,20 @@ CatalogoComponentes::CatalogoComponentes() {
     add("Skybox", Texto::CompSkybox, DimensionesComponente::TresD, "",
         kIconoSkybox,
         [](GameObject&) { return std::unique_ptr<Component>(new Skybox()); },
-        [](Component*, GameObject* o, const ContextoPanel&) {
-            return std::unique_ptr<SettingsComponent>(new SettingsSkybox(o));
+        [](Component*, GameObject* o, const ContextoPanel& ctx) {
+            return std::unique_ptr<SettingsComponent>(new SettingsSkybox(o, ctx.editor));
         });
+    // Propiedades de la escena: solo en la raiz, nunca desde el menu.
+    add("PropiedadesEscena", Texto::CompPropiedadesEscena,
+        DimensionesComponente::Ambas, "", kIconoPropiedadesEscena,
+        [](GameObject&) {
+            return std::unique_ptr<Component>(new PropiedadesEscena());
+        },
+        [](Component*, GameObject* o, const ContextoPanel& ctx) {
+            return std::unique_ptr<SettingsComponent>(
+                new SettingsPropiedadesEscena(o, ctx.editor, ctx.dimension));
+        });
+    items_.back().soloRaiz = true;
     // Terreno: alturas, pintura y huecos en un .ftern del proyecto.
     add("Terreno", Texto::CompTerreno, DimensionesComponente::TresD, "",
         kIconoTerreno,

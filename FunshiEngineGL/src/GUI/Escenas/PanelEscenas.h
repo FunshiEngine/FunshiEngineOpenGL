@@ -56,6 +56,10 @@ public:
         return conectado() ? &acciones_.indice() : nullptr;
     }
     std::string actual() const { return conectado() ? acciones_.actual() : std::string(); }
+    // Nombre visible de la escena abierta (vacio sin proyecto conectado).
+    std::string nombreActual() const {
+        return conectado() ? nombreDe(acciones_.actual()) : std::string();
+    }
 
     // Pedidos desde el menu Archivo.
     void solicitarAbrir(const std::string& id);

@@ -99,8 +99,11 @@ void NucleoRuntimeJuego::pasoFrame(float deltaTime, int ancho, int alto) {
     escena_->setModoJuego(true);
     escena_->update(deltaTime);
 
-    FondoEscena::limpiar(Rendering::Backend::activeBackend(),
-                         escena_->getApariencia());
+    {
+        float fondo[3];
+        escena_->colorFondo(fondo);
+        FondoEscena::limpiar(Rendering::Backend::activeBackend(), fondo);
+    }
     escena_->gameScene();
 }
 

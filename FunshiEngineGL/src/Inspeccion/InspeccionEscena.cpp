@@ -267,6 +267,11 @@ bool InspeccionEscena::crearComponente(int idObjeto, const std::string& tipo,
         error = "no existe el componente '" + tipo + "'";
         return false;
     }
+    if (descriptor->soloRaiz) {
+        error = "el componente " + descriptor->nombre +
+                " pertenece a la escena y no se agrega a mano";
+        return false;
+    }
     // Un objeto no puede tener dos componentes del mismo tipo: el motor
     // busca el primero (con dos Transform, el render se quedaria con el
     // primero y la escena quedaria desincronizada). Todos los objetos ya
@@ -308,6 +313,13 @@ bool InspeccionEscena::quitarComponente(int idObjeto, const std::string& tipo,
     if (!objeto->getComponentByName(canonico)) {
         error = "el objeto " + std::to_string(idObjeto) +
                 " no tiene el componente " + canonico;
+        return false;
+    }
+    const DescriptorComponente* descriptor =
+        CatalogoComponentes::instancia().buscar(canonico);
+    if (descriptor && descriptor->soloRaiz) {
+        error = "el componente " + canonico +
+                " pertenece a la escena y no se puede quitar";
         return false;
     }
     editor_->getGestorComandos()->ejecutar(

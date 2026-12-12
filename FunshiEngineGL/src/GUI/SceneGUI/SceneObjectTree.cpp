@@ -85,6 +85,7 @@ void SceneObjectTree::draw() {
     auto* tree = scene->getEntitysTree();
     if (!tree || tree->isEmpty()) return;
     objetoBajoMouseAlSoltar_ = nullptr;
+    dibujarFilaEscena();
     // El recorrido generico gestiona PushID, colapso y recursion.
     TreeIG::drawTree(tree, tree->rootOfTree(), openNodes,
                      [this](GameObject* element, bool wasOpen) {
@@ -117,6 +118,61 @@ void SceneObjectTree::draw() {
     // Los dialogos modales deben dibujarse cada frame, fuera del recorrido
     // del arbol, para que ImGui los mantenga abiertos.
     dibujarDialogosModales();
+}
+
+std::string SceneObjectTree::nombreEscenaVisible() const {
+    std::string nombre = nombreEscena_ ? nombreEscena_() : std::string();
+    if (nombre.empty() && scene && scene->getRoot())
+        nombre = scene->getRoot()->inputName;
+    return nombre;
+}
+
+void SceneObjectTree::dibujarFilaEscena() {
+    GameObject* raiz = scene ? scene->getRoot() : nullptr;
+    if (!raiz) return;
+
+    const std::string nombre = nombreEscenaVisible();
+    const bool seleccionada = editor && editor->getSelectedObject() == raiz;
+    ImGui::PushID("##FilaEscena");
+    if (iconosGUI && iconosGUI->getIconoEscena() != ImTextureID_Invalid) {
+        ImGui::Image(iconosGUI->getIconoEscena(), Ui::px(22, 22));
+        ImGui::SameLine();
+    }
+    const std::string etiqueta = nombre + "###FilaEscena";
+    if (ImGui::Selectable(etiqueta.c_str(), seleccionada) && editor)
+        editor->selectObject(raiz);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", Localizacion::tr(Texto::RaizEscenaAyuda));
+
+    if (ImGui::BeginPopupContextItem("MenuEscena")) {
+        ImGui::Text("%s", nombre.c_str());
+        ImGui::Separator();
+        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::VerPropiedadesEscena).c_str()) &&
+            editor)
+            editor->selectObject(raiz);
+        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::VaciarEscena).c_str())) {
+            dialogoActivo = DialogoTipo::VaciarEscena;
+            objetoEnDialogo = raiz;
+            dialogoRecienAbierto = true;
+        }
+        ImGui::EndPopup();
+    }
+
+    // Soltar un objeto sobre la escena lo lleva al nivel superior.
+    if (ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_NODE")) {
+            GameObject* arrastrado = nullptr;
+            std::memcpy(&arrastrado, payload->Data, sizeof(arrastrado));
+            if (arrastrado && arrastrado != raiz &&
+                arrastrado->getParentEntity() != raiz) {
+                objetoAReParentar = arrastrado;
+                objetoPadreNuevo = raiz;
+            }
+        }
+        ImGui::EndDragDropTarget();
+    }
+    ImGui::PopID();
+    ImGui::Separator();
 }
 
 TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {

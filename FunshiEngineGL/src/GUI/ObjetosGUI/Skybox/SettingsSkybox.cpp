@@ -26,11 +26,14 @@
 
 #include <imgui.h>
 #include "../../../Localizacion/Localizacion.h"
+#include "../../../Scenes/Editor/EditorController.h"
+#include "../../../Scenes/Registro/SceneRegistry.h"
 
 using Localizacion::Texto;
 
-SettingsSkybox::SettingsSkybox(GameObject* gameObject)
-    : SettingsComponent(demangle(typeid(Skybox).name())), gameObject(gameObject) {}
+SettingsSkybox::SettingsSkybox(GameObject* gameObject, EditorController* editor)
+    : SettingsComponent(demangle(typeid(Skybox).name())), gameObject(gameObject),
+      editor_(editor) {}
 
 void SettingsSkybox::sondearDimensiones(
     const std::string rutas[SelectorArchivoCubemap::kCaras]) {
@@ -146,5 +149,15 @@ void SettingsSkybox::showDataComponent() {
     if (resultado.confirmado) {
         // La cara destino la fijo el boton ... que abrio el modal.
         (skybox->*caras[selector_.caraDestino()].setter)(resultado.ruta);
+    }
+
+    // La niebla es de la escena, no del cielo.
+    ImGui::Separator();
+    ImGui::TextDisabled("%s", Localizacion::tr(Texto::NieblaEnLaEscena));
+    if (editor_ && editor_->getScene()) {
+        if (ImGui::Button(Localizacion::etiqueta(Texto::VerPropiedadesEscena).c_str())) {
+            if (GameObject* raiz = editor_->getScene()->getRoot())
+                editor_->selectObject(raiz);
+        }
     }
 }

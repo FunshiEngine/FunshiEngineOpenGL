@@ -47,6 +47,7 @@ class GestorShaders;
 struct Apariencia;
 struct LightData;
 class Skybox;
+class PropiedadesEscena;
 
 template <typename T>
 class ListaDE;
@@ -130,6 +131,12 @@ class AssetManager;
         // Sistema de particulas de la escena: el renderer dibuja lo que hay
         // sin saber de donde viene (el emisor es de la capa de entidades).
         const SistemaParticulas* sistemaParticulas = nullptr;
+        // Propiedades de la escena (niebla). nullptr: la niebla sale del
+        // primer Skybox visible, como en las escenas viejas.
+        const PropiedadesEscena* propiedadesEscena = nullptr;
+        // Color de limpieza del fondo ya resuelto por la escena. nullptr: el
+        // del perfil de apariencia.
+        const float* fondo = nullptr;
     };
 
     // Renderiza las vistas previas y la pasada principal de la escena desde la
@@ -154,6 +161,9 @@ class AssetManager;
     void destruir();
 
 private:
+    // Color de limpieza del fondo de la pasada: el que resolvio la escena o,
+    // si no lo dio, el del perfil de apariencia.
+    static void colorFondo(const FrameContext& ctx, float out[3]);
     void dibujarViewportsPrevios(const FrameContext& ctx);
     void dibujarEscena(const FrameContext& ctx, const float view[16],
                        const float projection[16], GameObject* camaraOjo,

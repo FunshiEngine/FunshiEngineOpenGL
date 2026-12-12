@@ -169,15 +169,10 @@ void Entity::serializeEntityComponents() {
     if (components->isEmpty())
         return;
 
-    Position<Component*>* position =
-        components->first();
-
-    while (position != nullptr) {
-
-        Component* component =
-            position->getElement();
-
-        std::string typeName =
+    // PropiedadesEscena va siempre al final: un motor que no lo conoce no
+    // puede saltar sus bytes, y asi lee todos los componentes anteriores.
+    auto escribirComponente = [file](Component* component) {
+        const std::string typeName =
             nombreSimpleTipo(typeid(*component));
 
         const size_t length =
@@ -194,11 +189,28 @@ void Entity::serializeEntityComponents() {
         );
 
         component->saveComponent(file);
+    };
 
-        position =
-            (position != components->last())
-                ? components->next(position)
-                : nullptr;
+    for (int pasada = 0; pasada < 2; ++pasada) {
+        Position<Component*>* position =
+            components->first();
+
+        while (position != nullptr) {
+
+            Component* component =
+                position->getElement();
+
+            const bool alFinal =
+                nombreSimpleTipo(typeid(*component)) == "PropiedadesEscena";
+
+            if (alFinal == (pasada == 1))
+                escribirComponente(component);
+
+            position =
+                (position != components->last())
+                    ? components->next(position)
+                    : nullptr;
+        }
     }
 }
 

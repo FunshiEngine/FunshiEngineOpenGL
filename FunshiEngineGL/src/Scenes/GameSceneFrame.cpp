@@ -95,6 +95,10 @@ void GameScene::gameScene() {
     // Proyecto 2D: la pasada omite el cielo y el difuminado por distancia.
     ctx.modo2D = dimensionProyecto == DimensionProyecto::DosD;
     ctx.sistemaParticulas = &sistemaParticulas;
+    ctx.propiedadesEscena = propiedadesEscena();
+    float fondo[3];
+    colorFondo(fondo);
+    ctx.fondo = fondo;
 
     // Audio 3D: el listener vive en la camara del viewport actual.
     if (audioEngine && camaraOjo) {

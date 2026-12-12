@@ -232,5 +232,7 @@ void siembraPorDimension();
 void proyeccionDeCamara();
 void spriteRendererSerializaRoundTrip();
 void musicaDesdeScripts();
+void propiedadesDeEscenaSobrevivenElGuardado();
+void escenaViejaTomaLaNieblaDelSkybox();
 
 #endif

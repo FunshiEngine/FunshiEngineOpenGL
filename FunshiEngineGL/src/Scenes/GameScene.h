@@ -46,6 +46,7 @@ class Transform;
 class GUIManager;
 class GameObject;
 class PhysicsEngine;
+class PropiedadesEscena;
 class SceneMenuBarInterface;
 class SceneRegistry;
 class SceneSelectedInterface;
@@ -104,6 +105,10 @@ private:
     float menuViewportY_ = 0.0f;
     std::unique_ptr<SceneRegistry> sceneRegistry;
     std::unique_ptr<PhysicsEngine> phisics;
+    // Ultima gravedad de la escena empujada al motor de fisica.
+    const PhysicsEngine* fisicaSincronizada_ = nullptr;
+    const PropiedadesEscena* propiedadesSincronizadas_ = nullptr;
+    float gravedadAplicada_[3] = {0.0f, 0.0f, 0.0f};
     // Registro central de assets (meshes CPU compartidos). Se inyecta a
     // EditorController y SceneSerializer para que cada Modelos3D pida su
     // geometria al cache (Flyweight) en lugar de parsear Assimp por objeto.
@@ -476,6 +481,16 @@ public:
     // fondo de la vista 3D y el color de la grilla.
     const Apariencia& getApariencia() const noexcept;
     void setApariencia(const Apariencia& valor) noexcept;
+
+    // Propiedades de la escena cargada (las de su raiz), o nullptr.
+    PropiedadesEscena* propiedadesEscena() const;
+    // Color con el que se limpia el fondo: el propio de la escena en 2D si lo
+    // tiene, si no el del perfil de apariencia.
+    void colorFondo(float out[3]) const;
+    // Aplica la luz ambiente y la gravedad de la escena. La gravedad solo se
+    // empuja al motor de fisica cuando cambia, asi un script que la ajusta
+    // directo en el motor no queda pisado en el frame siguiente.
+    void aplicarPropiedadesEscena();
 
     // Estado de la ventana "Camaras" (persistido por EditorConfig).
     bool getVentanaCamarasAbierta() const noexcept;

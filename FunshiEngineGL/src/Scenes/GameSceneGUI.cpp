@@ -42,7 +42,12 @@ void GameScene::GUI() {
     ImGui::BeginDisabled(!menuActivo);
     ImGui::BeginDisabled(modoJuego);
     selecteableGUI->printGUI();
-    if (gameObjects->isElement(selecteableGUI->getReturnableEntity())) {
+    // La raiz no esta en la lista de objetos, pero se inspecciona igual: el
+    // inspector muestra las propiedades de la escena.
+    GameObject* inspeccionado = selecteableGUI->getReturnableEntity();
+    const bool esRaiz = inspeccionado && sceneRegistry &&
+                        inspeccionado == sceneRegistry->getRoot();
+    if (esRaiz || gameObjects->isElement(inspeccionado)) {
         SettingsObjectInterface* settings =
             managerGUI->getSettingGUI(selecteableGUI->getReturnableEntity());
         if (settings) {

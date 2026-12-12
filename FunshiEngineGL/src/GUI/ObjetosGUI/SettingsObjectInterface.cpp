@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SettingsObjectInterfaceDetalle.h"
+#include "../../Objetos/ObjetoEscena.h"
 
 SettingsObjectInterface::SettingsObjectInterface(GameObject* object,
                                                  bool stateGUI)
@@ -186,6 +187,8 @@ void SettingsObjectInterface::crearSettingsFaltantes() {
         for (const DescriptorComponente& descriptor :
              CatalogoComponentes::instancia().descriptores()) {
             if (!descriptor.crearPanel) continue;
+            // La raiz solo muestra las propiedades de la escena.
+            if (dynamic_cast<ObjetoEscena*>(object) && !descriptor.soloRaiz) continue;
             Position<Component*>* posicion = componentes->first();
             while (posicion != nullptr) {
                 Component* componente = posicion->getElement();

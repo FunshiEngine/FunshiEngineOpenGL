@@ -20,6 +20,7 @@
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
 #include "../Tema/Escala.h"
+#include "../../Objetos/ObjetoEscena.h"
 
 #include <cstdio>
 
@@ -33,6 +34,10 @@ void SettingsObjectInterface::initGUI() {
 void SettingsObjectInterface::contentGUI() {
     if (!object) return;
 
+    // La raiz de la escena no tiene nombre ni tag propios: el nombre es el de
+    // la escena (se cambia en el panel Escenas) y solo lleva sus propiedades.
+    const bool esRaiz = dynamic_cast<ObjetoEscena*>(object) != nullptr;
+
     auto cargarBufferTag = [&](const std::string& tag) {
         tagBuffer_.fill('\0');
         std::memcpy(tagBuffer_.data(), tag.data(),
@@ -45,6 +50,8 @@ void SettingsObjectInterface::contentGUI() {
     if (tagBufferOwner_ != object || tagSincronizado_ != tagActual) {
         cargarBufferTag(tagActual);
     }
+
+    if (!esRaiz) {
 
     // Nombre y tag son datos distintos: el nombre identifica al objeto en la
     // jerarquia; el tag lo agrupa para los scripts (varios objetos comparten
@@ -78,6 +85,7 @@ void SettingsObjectInterface::contentGUI() {
         ImGui::EndCombo();
     }
     ImGui::Separator();
+    }
 
     // MOSTRAMOS COMPONENTES
     iterandoComponentes = true;
@@ -183,13 +191,16 @@ void SettingsObjectInterface::contentGUI() {
                 dynamic_cast<SettingsScript*>(comp);
             if (scriptSettings && scriptSettings->estaEditandoNombre())
                 ImGui::SetNextItemOpen(true, ImGuiCond_Always);
+            const DescriptorComponente* descriptor =
+                CatalogoComponentes::instancia().buscar(comp->getTipoComponente());
+            const bool soloRaiz = descriptor && descriptor->soloRaiz;
             bool open = ImGui::CollapsingHeader(
                 encabezado.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
             // Desplegado y con foco retenido: el objeto no pierde la seleccion
             // por un clic en la escena hasta que se pliegue el panel.
             if (open && comp->retieneFoco() && editor) editor->retenerFoco();
 
-            if (ImGui::BeginPopupContextItem(
+            if (!soloRaiz && ImGui::BeginPopupContextItem(
                     "ComponentContext",
                     ImGuiPopupFlags_MouseButtonRight)) {
                 if (scriptSettings &&
@@ -270,7 +281,7 @@ void SettingsObjectInterface::contentGUI() {
     // Toda la ventana es destino de archivos: los campos de cada panel tienen
     // su propio destino y, como ImGui entrega el payload al destino mas chico
     // bajo el mouse, este solo recibe lo que se suelta fuera de ellos.
-    if (object) {
+    if (object && !esRaiz) {
         ImGuiWindow* ventana = ImGui::GetCurrentWindow();
         if (ImGui::BeginDragDropTargetCustom(ventana->InnerRect,
                                              ImGui::GetID("##InspectorDropArchivo"))) {
@@ -304,7 +315,7 @@ void SettingsObjectInterface::contentGUI() {
     }
 
     // Menu contextual en area vacia del inspector: agregar componente
-    if (ImGui::BeginPopupContextWindow(
+    if (!esRaiz && ImGui::BeginPopupContextWindow(
             "InspectorAddComponentPopup",
             ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
         if (object && editor) {
@@ -330,6 +341,7 @@ void SettingsObjectInterface::contentGUI() {
                 CatalogoComponentes::instancia().descriptores();
 
             auto visible = [&](const DescriptorComponente& d) {
+                if (d.soloRaiz) return false;
                 if (!dimensionesIncluyen(d.dimensiones, dimension)) return false;
                 if (d.prerequisito && !d.prerequisito(*object)) return false;
                 return true;

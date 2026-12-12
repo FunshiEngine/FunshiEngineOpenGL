@@ -382,3 +382,77 @@ void probarBorrarConFisica() {
     CHECK(!body->getRigidBody()->isInWorld(),
           "BorrarFisica: el cuerpo sale del mundo tras redo");
 }
+
+// --- Vaciar la escena deja la camara del juego y deshace en orden ---
+void probarLimpiarEscenaConservaCamara() {
+    SceneRegistry scene;
+    EditorController editor(&scene);
+
+    GameObject* a = crearSimpleObject(&scene, "A");
+    GameObject* camara = crearSimpleObject(&scene, "Camara");
+    camara->addComponent(std::make_unique<CameraComponent>());
+    GameObject* b = crearSimpleObject(&scene, "B");
+    auto hijo = std::make_unique<SimpleObject>();
+    std::snprintf(hijo->inputName, sizeof(hijo->inputName), "%s", "HijoDeB");
+    GameObject* hijoB = scene.createObject(std::move(hijo), b);
+    const int idA = a->getId();
+    const int idCamara = camara->getId();
+    const int idB = b->getId();
+    const int idHijo = hijoB ? hijoB->getId() : -1;
+    CHECK(hijoB != nullptr, "Vaciar: hijo creado bajo B");
+
+    editor.getGestorComandos()->ejecutar(
+        std::make_unique<LimpiarEscenaComando>(&editor, &scene));
+    CHECK(scene.getObjectByID(idCamara) != nullptr, "Vaciar: la camara se queda");
+    CHECK(scene.getObjectByID(idA) == nullptr, "Vaciar: A se quita");
+    CHECK(scene.getObjectByID(idB) == nullptr, "Vaciar: B se quita");
+    CHECK(scene.getObjectByID(idHijo) == nullptr, "Vaciar: el hijo de B se quita");
+    CHECK(contarObjetos(&scene) == 1, "Vaciar: solo queda la camara");
+
+    editor.deshacer();
+    GameObject* bVuelta = scene.getObjectByID(idB);
+    GameObject* hijoVuelta = scene.getObjectByID(idHijo);
+    CHECK(scene.getObjectByID(idA) != nullptr, "Vaciar: A vuelve al deshacer");
+    CHECK(bVuelta && hijoVuelta && hijoVuelta->getParentEntity() == bVuelta,
+          "Vaciar: el hijo vuelve bajo B");
+    CHECK(contarObjetos(&scene) == 4, "Vaciar: 4 objetos tras deshacer");
+
+    // La jerarquia vuelve en el mismo orden: A, la camara y B.
+    std::vector<int> orden;
+    scene.refreshGameObjectView();
+    ListaDE<GameObject*>* objetos = scene.getGameObjects();
+    for (auto* pos = objetos && !objetos->isEmpty() ? objetos->first() : nullptr;
+         pos && pos->getElement();
+         pos = (pos != objetos->last()) ? objetos->next(pos) : nullptr) {
+        GameObject* objeto = pos->getElement();
+        if (objeto->getParentEntity() == scene.getRoot())
+            orden.push_back(objeto->getId());
+    }
+    CHECK((orden == std::vector<int>{idA, idCamara, idB}),
+          "Vaciar: al deshacer la camara vuelve a su lugar");
+}
+
+// --- Ajustar propiedades de la escena: deshacer y rehacer ---
+void probarAjustarPropiedadesEscena() {
+    SceneRegistry scene;
+    EditorController editor(&scene);
+    PropiedadesEscena* props = PropiedadesEscenaRaiz::de(&scene);
+    CHECK(props != nullptr, "Propiedades: la raiz nace con sus propiedades");
+    if (!props) return;
+
+    const funshi::escena::PropiedadesEscena antes = props->datos();
+    props->fijarNieblaActiva(true);
+    props->fijarGravedad(0.f, -3.f, 0.f);
+    const funshi::escena::PropiedadesEscena despues = props->datos();
+    editor.getGestorComandos()->ejecutar(
+        std::make_unique<AjustarPropiedadesEscenaComando>(&editor, antes, despues));
+    CHECK(props->nieblaActiva() && props->gravedad()[1] == -3.f,
+          "Propiedades: el cambio queda aplicado");
+
+    editor.deshacer();
+    CHECK(!props->nieblaActiva() && props->gravedad()[1] == -9.81f,
+          "Propiedades: deshacer vuelve a los valores de antes");
+    editor.rehacer();
+    CHECK(props->nieblaActiva() && props->gravedad()[1] == -3.f,
+          "Propiedades: rehacer los vuelve a aplicar");
+}

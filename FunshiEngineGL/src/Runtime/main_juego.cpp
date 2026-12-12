@@ -333,8 +333,11 @@ int EjecutarJuego(int argc, char* argv[]) {
         // los drivers) y ni el cielo ni la geometria se dibujan: la pantalla
         // queda en negro. El editor hace lo mismo desde el arranque del
         // frame; el juego exportado lo hace aqui.
-        FondoEscena::limpiar(Rendering::Backend::activeBackend(),
-                             scene->getApariencia());
+        {
+            float fondo[3];
+            scene->colorFondo(fondo);
+            FondoEscena::limpiar(Rendering::Backend::activeBackend(), fondo);
+        }
 
         scene->gameScene();
 
