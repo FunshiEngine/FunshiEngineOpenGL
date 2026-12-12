@@ -157,7 +157,7 @@ FunshiEngineGL/                          ← raíz del repo
 │   ├── SombrasTests.cpp                 ← mapas de sombras
 │   ├── ShadersTests.cpp                 ← sistema de shaders
 │   ├── TemaEditorTests.cpp              ← TemaEditor (perfil de apariencia del editor)
-│   ├── WidgetsTests.cpp                 ← controles del inspector (cajas, filas, vectores)
+│   ├── WidgetsTests.cpp                 ← controles del editor y logica de sus paneles
 │   ├── RotacionEulerTests.cpp           ← rotacion del Transform en grados de Euler
 │   ├── PrefabTests.cpp                  ← prefabs: guardar → instanciar → round-trip
 │   ├── TilemapTests.cpp                 ← tileset (JSON estilo Tiled) y componente Tilemap
@@ -1675,10 +1675,14 @@ twenty-four also build with `BUILD_ENGINE=OFF`):
 - `tema-tests` (39): `TemaEditor` (applying the `Apariencia` profile): the accent
   reaches every ImGui role and B/W mode leaves the palette monochrome; the
   interface scale does not accumulate when reapplied and stays clamped.
-- `widgets-tests` (30): Inspector controls (`GUI/Widgets`): the box leaves its
+- `widgets-tests` (59): Inspector controls (`GUI/Widgets`): the box leaves its
   header as the last item, honors its initial state, narrows the content's right
   edge and does not leave the draw list split; the label takes 38% and vectors end
   aligned at the edge.
+  It also covers the segmented groups (`anchoGrupo` measures what is drawn, no
+  change without a click), the `hastaAbajo` box that reaches the bottom without a
+  scroll bar and the panels' logic: case-insensitive search, object icon,
+  Content breadcrumbs and Console grouping.
 - `rotacion-euler-tests` (30): converting the `Transform` rotation (angle + axis)
   to Euler degrees and back, comparing the matrices the engine builds.
 - `idiomas-tests` (25): the six languages of `Textos.inc` in order and with
@@ -2046,6 +2050,10 @@ GameScene → coordina todos los subsistemas del frame
   edge when the box closes, that the draw list is not left split, that the value
   column starts at 38% of the width, that two vector rows end aligned at the edge
   and that the X/Y/Z axes have different colors, grays in black and white mode.
+  It also covers the segmented groups (`anchoGrupo` measures what is drawn, no
+  change without a click), the `hastaAbajo` box that reaches the bottom without a
+  scroll bar and the panels' logic: case-insensitive search, object icon,
+  Content breadcrumbs and Console grouping.
 - `tests/RotacionEulerTests.cpp`: `RotacionEuler` (angle + axis ↔ the Inspector's
   Euler degrees). No rotation gives (0, 0, 0); the main axes give the expected
   angle; and for several Euler values the round trip gives a normalized axis, the

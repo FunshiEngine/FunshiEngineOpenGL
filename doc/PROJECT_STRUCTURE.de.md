@@ -167,7 +167,7 @@ FunshiEngineGL/                          ← raíz del repo
 │   ├── SombrasTests.cpp                 ← mapas de sombras
 │   ├── ShadersTests.cpp                 ← sistema de shaders
 │   ├── TemaEditorTests.cpp              ← TemaEditor (perfil de apariencia del editor)
-│   ├── WidgetsTests.cpp                 ← controles del inspector (cajas, filas, vectores)
+│   ├── WidgetsTests.cpp                 ← controles del editor y logica de sus paneles
 │   ├── RotacionEulerTests.cpp           ← rotacion del Transform en grados de Euler
 │   ├── PrefabTests.cpp                  ← prefabs: guardar → instanciar → round-trip
 │   ├── TilemapTests.cpp                 ← tileset (JSON estilo Tiled) y componente Tilemap
@@ -1753,11 +1753,16 @@ vierundzwanzig bauen auch mit `BUILD_ENGINE=OFF`):
   Akzent erreicht alle ImGui-Rollen, und der S/W-Modus macht die Palette
   einfarbig; die Oberflächenskalierung summiert sich beim erneuten Anwenden
   nicht auf und bleibt begrenzt.
-- `widgets-tests` (30): Steuerelemente des Inspektors (`GUI/Widgets`): Die Box
+- `widgets-tests` (59): Steuerelemente des Inspektors (`GUI/Widgets`): Die Box
   lässt ihre Kopfzeile als letztes Element zurück, beachtet ihren Anfangszustand,
   verkleinert den rechten Rand des Inhalts und hinterlässt keine geteilte
   Zeichenliste; die Beschriftung nimmt 38 % ein, und Vektoren enden bündig am
   Rand.
+  Außerdem prüft er die segmentierten Gruppen (`anchoGrupo` misst, was gezeichnet
+  wird, ohne Klick ändert sich nichts), die Box `hastaAbajo`, die ohne
+  Bildlaufleiste bis unten reicht, und die Logik der Panels: Suche ohne
+  Groß-/Kleinschreibung, Objektsymbol, Pfadleiste von Inhalt und Gruppierung der
+  Konsole.
 - `rotacion-euler-tests` (30): Umrechnung der `Transform`-Rotation (Winkel +
   Achse) in Euler-Grad und zurück, mit Vergleich der Matrizen, die die Engine
   aufbaut.
@@ -2147,6 +2152,11 @@ GameScene → coordina todos los subsistemas del frame
   die Zeichenliste nicht geteilt bleibt, dass die Wertspalte bei 38 % der Breite
   beginnt, dass zwei Vektorzeilen bündig am Rand enden und dass die Achsen X/Y/Z
   verschiedene Farben haben, im Schwarz-Weiß-Modus Grautöne.
+  Außerdem prüft er die segmentierten Gruppen (`anchoGrupo` misst, was gezeichnet
+  wird, ohne Klick ändert sich nichts), die Box `hastaAbajo`, die ohne
+  Bildlaufleiste bis unten reicht, und die Logik der Panels: Suche ohne
+  Groß-/Kleinschreibung, Objektsymbol, Pfadleiste von Inhalt und Gruppierung der
+  Konsole.
 - `tests/RotacionEulerTests.cpp`: `RotacionEuler` (Winkel + Achse ↔ Euler-Grad des
   Inspektors). Ohne Rotation ergibt sich (0, 0, 0); die Hauptachsen ergeben den
   erwarteten Winkel; und für mehrere Euler-Werte liefert der Hin- und Rückweg eine

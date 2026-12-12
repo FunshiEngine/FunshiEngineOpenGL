@@ -65,16 +65,20 @@ cmake --build FunshiEngineGL/build -j$(nproc)
 
 **Primeros pasos:**
 
-1. En el menu de inicio elegi idioma y sensibilidad de camara. Abri **Configurar proyecto**: a la izquierda se lista la
-   carpeta de proyectos (cada carpeta de `FunshiEngine-DATA/` es un proyecto);
-   elegi uno con click o crea uno escribiendo su nombre en el campo de la
-   derecha y pulsando **Confirmar**. Con boton derecho sobre un proyecto se
-   abre **Editar nombre**: escribi el nuevo nombre y el modal lo confirma,
+1. El menu de inicio muestra la caja **Proyecto actual** con el proyecto elegido
+   (nombre, tipo 2D o 3D y fecha de la ultima modificacion) y el boton
+   **Iniciar estudio**. En **Opciones** se eligen el idioma, el audio, la
+   apariencia, los controles y los atajos. Abri **Configurar proyecto**: la
+   caja de la izquierda tiene **Crear proyecto**, **Proyectos** e
+   **Importar proyecto**. Para crear uno, elegi la tarjeta 2D o 3D y escribi
+   su nombre en la caja **Datos del proyecto**; el boton **Crear proyecto** lo
+   crea con sus carpetas. En **Proyectos** elegi uno con un clic (doble clic
+   entra directo al editor). Con boton derecho sobre un proyecto se abre
+   **Editar nombre**: escribi el nuevo nombre y el modal lo confirma,
    renombrando la carpeta en el acto. El mismo menu contextual ofrece
    **Eliminar proyecto**: el modal pide confirmacion y borra de disco la
    escena, los assets y la configuracion de ese proyecto (irreversible). Si
    eliminabas el proyecto abierto, el motor vuelve al estado "sin proyecto".
-   "Iniciar estudio" crea el proyecto y sus carpetas automaticamente.
 2. Navega la escena con `W`/`A`/`S`/`D`, `Espacio`/`Shift` y el mouse (nav FPS).
    `E` oculta los paneles; `Escape` vuelve al menu desde edicion y termina la
    simulacion desde Depuración o Juego.
@@ -253,10 +257,11 @@ Arriba esta la **barra de menu** (Archivo, Editar, Objeto, Ventanas, Gizmo, Andr
 y Ayuda). **Editar** tiene Deshacer, Rehacer y Eliminar seleccionado; **Objeto** crea
 un objeto simple o una camara; **Ayuda** muestra los atajos de teclado vigentes y la
 version del motor. Debajo, la **barra de herramientas** elige la herramienta del
-gizmo (Mover, Rotar, Escalar) y sus ejes (Local o Global), tiene los botones de la
-simulacion en el centro y el nombre del proyecto a la derecha. Abajo de todo, la
+gizmo (Mover, Rotar, Escalar) y sus ejes (Local o Global), tiene en el centro los botones de la simulacion (Juego y Depuración; mientras corre,
+Pausa, Reset y Terminar). El nombre del proyecto y su tipo (2D o 3D) se ven a la
+derecha de la barra de menu. Abajo de todo, la
 **barra de estado** muestra el ultimo mensaje del registro y la cantidad de errores y
-advertencias; un clic abre la pestaña **Registro** de la Consola.
+advertencias, y los cuadros por segundo; un clic abre la pestaña **Registro** de la Consola.
 
 Los paneles por defecto son **Jerarquía** y **Proyecto** a la izquierda,
 **Vista de escena** en el centro, **Inspector** a la derecha y **Contenido** y
@@ -1148,7 +1153,10 @@ FunshiEngine-DATA\Exportaciones\MiJuego\MiJuego.exe
 
 ## 12. Apariencia y configuración del editor
 
-La vista **Opciones** del menú de inicio tiene tres pestañas:
+La vista **Opciones** del menú de inicio tiene arriba la caja **General** con el
+idioma (Español, English, Português, Русский, Deutsch o 日本語; cambia los textos
+al instante y se recuerda al volver a abrir el editor) y debajo cinco pestañas:
+Audio, Apariencia, Controles, Atajos y Proyectos. Cada pestaña es una caja:
 
 - **Audio:** *Volumen maestro* (0.0 silenciado, 1.0 maxima): afecta a todos los
   efectos de sonido de la escena (`AudioSource`). Se aplica al instante y se
@@ -1178,9 +1186,7 @@ La vista **Opciones** del menú de inicio tiene tres pestañas:
     en las chicas. Se aplica al instante, sigue al monitor si se mueve la
     ventana a otro y se recuerda al volver a abrir el editor. El reset general
     la devuelve a *Automatica*.
-- **Controles:** idioma (Español, English, Português, Русский, Deutsch o
-  日本語; cambia los textos al instante y se recuerda al volver a abrir el
-  editor), *Sensibilidad de camara*
+- **Controles:** *Sensibilidad de camara*
   (mouse-look, 0.02 a 5.0) y *Sensibilidad de movimiento* (velocidad de
   `WASD`, 0.1 a 5.0).
 

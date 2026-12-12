@@ -67,9 +67,9 @@ Alle Übergänge sind einfache Zuweisungen des Enums `vista`.
 
 | Ansicht | Inhalt |
 |---|---|
-| `Principal` | Zentrierte Schaltflächen: „Studio starten“, „Projekt konfigurieren“ (Beschriftung mit dem aktuellen Namen), „Optionen“ (Beschriftung mit der aktuellen Sprache), „Beenden“. |
-| `Opciones` | Titel „Optionen“, Sprachauswahl (`BeginCombo` über die Optionen des Modells) und Schieberegler für die Kameraempfindlichkeit, „Zurück“. |
-| `ConfigProyecto` | Titel „Projekt konfigurieren“, `InputText` für den Projektnamen (128er-Puffer in der Ansicht), „Zurück“. |
+| `Principal` | Zentrierte Karte: Logo, Name und Version; Box **Aktuelles Projekt** (Name, Typ 2D/3D und Datum der letzten Änderung oder ein Hinweis, wenn kein Projekt gewählt ist) mit der Schaltfläche „Studio starten“ (ohne Projekt deaktiviert); Zeilen „Projekt konfigurieren“, „Optionen“ und „Beenden“ mit Symbol und Beschreibung. |
+| `Opciones` | Titel „Optionen“, Box **Allgemein** mit der Sprache und segmentierte Reiter (Audio, Darstellung, Steuerung, Tastenkürzel, Projekte); jeder Reiter ist eine Box bis zum unteren Rand. „Zurück“ zentriert unten. |
+| `ConfigProyecto` | Links eine Box „Projekt konfigurieren“ mit Projekt erstellen, Projekte (mit Anzahl) und Projekt importieren sowie „Zurück“ unten. Rechts der gewählte Bereich: 2D/3D-Karten und Box **Projektdaten** (Name und Schaltfläche „Projekt erstellen“, ohne Popup), die Projektliste (Doppelklick öffnet; Rechtsklick benennt um oder löscht) oder der Import. |
 | `Ninguna` | Menü ausgeblendet → der Editor läuft (entspricht „Studio starten“). |
 
 ## Menüoptionen (Ansicht Optionen) — sofortige Wirkung und Speicherung

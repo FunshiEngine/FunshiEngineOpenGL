@@ -66,17 +66,21 @@ cmake --build FunshiEngineGL/build -j$(nproc)
 
 **Erste Schritte:**
 
-1. Wählen Sie im Startmenü Sprache und Kameraempfindlichkeit. Öffnen Sie **Projekt konfigurieren**: Links wird der
-   Projektordner aufgelistet (jeder Ordner in `FunshiEngine-DATA/` ist ein Projekt);
-   wählen Sie eines per Klick oder erstellen Sie eines, indem Sie den Namen in
-   das Feld rechts eingeben und auf **Bestätigen** klicken. Ein Rechtsklick auf
-   ein Projekt öffnet **Namen bearbeiten**: Geben Sie den neuen Namen ein, das
-   Modal bestätigt ihn und benennt den Ordner sofort um. Dasselbe Kontextmenü
-   bietet **Projekt löschen**: Das Modal fragt nach einer Bestätigung und
-   löscht Szene, Assets und Einstellungen dieses Projekts von der Festplatte
-   (unwiderruflich). Löschen Sie das geöffnete Projekt, kehrt die Engine in den
-   Zustand „kein Projekt“ zurück.
-   „Studio starten“ erstellt das Projekt und seine Ordner automatisch.
+1. Das Startmenü zeigt die Box **Aktuelles Projekt** mit dem gewählten Projekt
+   (Name, Typ 2D oder 3D und Datum der letzten Änderung) und die Schaltfläche
+   **Studio starten**. Unter **Optionen** wählen Sie Sprache, Audio,
+   Darstellung, Steuerung und Tastenkürzel. Öffnen Sie **Projekt
+   konfigurieren**: Die Box links enthält **Projekt erstellen**, **Projekte**
+   und **Projekt importieren**. Zum Erstellen wählen Sie die Karte 2D oder 3D
+   und geben den Namen in der Box **Projektdaten** ein; die Schaltfläche
+   **Projekt erstellen** legt es mit seinen Ordnern an. Unter **Projekte**
+   wählen Sie eines per Klick (ein Doppelklick öffnet direkt den Editor). Ein
+   Rechtsklick auf ein Projekt öffnet **Namen bearbeiten**: Geben Sie den
+   neuen Namen ein, das Modal bestätigt ihn und benennt den Ordner sofort um.
+   Dasselbe Kontextmenü bietet **Projekt löschen**: Das Modal fragt nach einer
+   Bestätigung und löscht Szene, Assets und Einstellungen dieses Projekts von
+   der Festplatte (unwiderruflich). Löschen Sie das geöffnete Projekt, kehrt
+   die Engine in den Zustand „kein Projekt“ zurück.
 2. Bewegen Sie sich mit `W`/`A`/`S`/`D`, `Leertaste`/`Umschalt` und der Maus durch die Szene (FPS-Navigation).
    `E` blendet die Panels aus; `Escape` kehrt beim Bearbeiten zum Menü zurück und
    beendet im Debug- oder Spielmodus die Simulation.
@@ -261,9 +265,10 @@ Hilfe). **Bearbeiten** enthält Rückgängig, Wiederholen und Auswahl löschen; 
 erstellt ein einfaches Objekt oder eine Kamera; **Hilfe** zeigt die aktuellen
 Tastenkürzel und die Version der Engine. Darunter wählt die **Werkzeugleiste** das
 Gizmo-Werkzeug (Verschieben, Drehen, Skalieren) und seine Achsen (Lokal oder Global);
-in der Mitte liegen die Schaltflächen der Simulation, rechts der Projektname. Ganz
-unten zeigt die **Statusleiste** die letzte Meldung des Protokolls und die Anzahl der
-Fehler und Warnungen; ein Klick öffnet den Tab **Protokoll** der Konsole.
+in der Mitte liegen die Schaltflächen der Simulation (Spiel und Debug; während
+sie läuft, Pause, Reset und Beenden). Projektname und Typ (2D oder 3D)
+stehen rechts in der Menüleiste. Ganz
+unten zeigt die **Statusleiste** die letzte Meldung des Protokolls und die Anzahl der Fehler und Warnungen sowie die Bilder pro Sekunde; ein Klick öffnet den Tab **Protokoll** der Konsole.
 
 Die Standard-Panels sind **Hierarchie** und **Projekt** links,
 **Szenenansicht** in der Mitte, **Inspektor** rechts sowie **Inhalt** und
@@ -1197,7 +1202,11 @@ FunshiEngine-DATA\Exportaciones\MiJuego\MiJuego.exe
 
 ## 12. Darstellung und Einstellungen des Editors
 
-Die Ansicht **Optionen** des Startmenüs hat drei Registerkarten:
+Die Ansicht **Optionen** des Startmenüs hat oben die Box **Allgemein** mit der
+Sprache (Español, English, Português, Русский, Deutsch oder 日本語; ändert die
+Texte sofort und bleibt beim nächsten Öffnen des Editors erhalten) und darunter
+fünf Reiter: Audio, Darstellung, Steuerung, Tastenkürzel und Projekte. Jeder
+Reiter ist eine Box:
 
 - **Audio:** *Gesamtlautstärke* (0.0 stumm, 1.0 maximal): wirkt auf alle
   Soundeffekte der Szene (`AudioSource`). Gilt sofort und bleibt nach dem
@@ -1229,9 +1238,7 @@ Die Ansicht **Optionen** des Startmenüs hat drei Registerkarten:
     nicht riesig wirkt. Sie gilt sofort, folgt dem Monitor, wenn das Fenster auf
     einen anderen verschoben wird, und bleibt beim nächsten Öffnen des Editors
     erhalten. Das allgemeine Zurücksetzen stellt sie wieder auf *Automatisch*.
-- **Steuerung:** Sprache (Español, English, Português, Русский, Deutsch oder
-  日本語; ändert die Texte sofort und bleibt beim nächsten Öffnen des Editors
-  erhalten), *Kameraempfindlichkeit*
+- **Steuerung:** *Kameraempfindlichkeit*
   (Mouse-Look, 0.02 bis 5.0) und *Bewegungsempfindlichkeit*
   (Geschwindigkeit von `WASD`, 0.1 bis 5.0).
 

@@ -158,7 +158,7 @@ FunshiEngineGL/                          ← raíz del repo
 │   ├── SombrasTests.cpp                 ← mapas de sombras
 │   ├── ShadersTests.cpp                 ← sistema de shaders
 │   ├── TemaEditorTests.cpp              ← TemaEditor (perfil de apariencia del editor)
-│   ├── WidgetsTests.cpp                 ← controles del inspector (cajas, filas, vectores)
+│   ├── WidgetsTests.cpp                 ← controles del editor y logica de sus paneles
 │   ├── RotacionEulerTests.cpp           ← rotacion del Transform en grados de Euler
 │   ├── PrefabTests.cpp                  ← prefabs: guardar → instanciar → round-trip
 │   ├── TilemapTests.cpp                 ← tileset (JSON estilo Tiled) y componente Tilemap
@@ -1687,10 +1687,14 @@ ImGuizmo — из `ImGuizmo/` (вне `src/`).
 - `tema-tests` (39): `TemaEditor` (применение профиля `Apariencia`): акцент
   доходит до всех ролей ImGui, а режим Ч/Б делает палитру монохромной; масштаб
   интерфейса не накапливается при повторном применении и остаётся в пределах.
-- `widgets-tests` (30): элементы управления Инспектора (`GUI/Widgets`): блок
+- `widgets-tests` (59): элементы управления Инспектора (`GUI/Widgets`): блок
   оставляет заголовок последним элементом, соблюдает начальное состояние, сужает
   правый край содержимого и не оставляет список отрисовки разделённым; подпись
   занимает 38 %, а векторы заканчиваются ровно у края.
+  Также проверяются сегментированные группы (`anchoGrupo` совпадает с
+  нарисованной шириной, без щелчка ничего не меняется), блок `hastaAbajo`,
+  доходящий до низа без полосы прокрутки, и логика панелей: поиск без учёта
+  регистра, значок объекта, «хлебные крошки» Содержимого и группировка Консоли.
 - `rotacion-euler-tests` (30): преобразование вращения `Transform` (угол + ось) в
   градусы Эйлера и обратно со сравнением матриц, которые строит движок.
 - `idiomas-tests` (25): шесть языков `Textos.inc` по порядку и со своими
@@ -2064,6 +2068,10 @@ GameScene → coordina todos los subsistemas del frame
   окна, что список отрисовки не остаётся разделённым, что колонка значения
   начинается на 38 % ширины, что две строки векторов заканчиваются ровно у края и
   что оси X/Y/Z имеют разные цвета, а в чёрно-белом режиме — оттенки серого.
+  Также проверяются сегментированные группы (`anchoGrupo` совпадает с
+  нарисованной шириной, без щелчка ничего не меняется), блок `hastaAbajo`,
+  доходящий до низа без полосы прокрутки, и логика панелей: поиск без учёта
+  регистра, значок объекта, «хлебные крошки» Содержимого и группировка Консоли.
 - `tests/RotacionEulerTests.cpp`: `RotacionEuler` (угол + ось ↔ градусы Эйлера
   Инспектора). Без вращения получается (0, 0, 0); главные оси дают ожидаемый угол;
   а для нескольких значений Эйлера путь туда и обратно даёт нормированную ось,

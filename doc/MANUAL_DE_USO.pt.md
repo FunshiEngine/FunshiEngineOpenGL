@@ -65,16 +65,19 @@ cmake --build FunshiEngineGL/build -j$(nproc)
 
 **Primeiros passos:**
 
-1. No menu inicial escolha o idioma e a sensibilidade da câmera. Abra **Configurar projeto**: à esquerda aparece a
-   pasta de projetos (cada pasta de `FunshiEngine-DATA/` é um projeto);
-   escolha um com um clique ou crie um digitando o nome no campo da
-   direita e clicando em **Confirmar**. Com o botão direito sobre um projeto
-   abre-se **Editar nome**: digite o novo nome e o modal o confirma,
-   renomeando a pasta na hora. O mesmo menu de contexto oferece
+1. O menu inicial mostra a caixa **Projeto atual** com o projeto escolhido
+   (nome, tipo 2D ou 3D e data da última modificação) e o botão **Iniciar
+   estúdio**. Em **Opções** escolhem-se o idioma, o áudio, a aparência, os
+   controles e os atalhos. Abra **Configurar projeto**: a caixa da esquerda
+   tem **Criar projeto**, **Projetos** e **Importar projeto**. Para criar um,
+   escolha o cartão 2D ou 3D e digite o nome na caixa **Dados do projeto**; o
+   botão **Criar projeto** o cria com suas pastas. Em **Projetos** escolha um
+   com um clique (clique duplo entra direto no editor). Com o botão direito
+   sobre um projeto abre-se **Editar nome**: digite o novo nome e o modal o
+   confirma, renomeando a pasta na hora. O mesmo menu de contexto oferece
    **Excluir projeto**: o modal pede confirmação e apaga do disco a cena, os
    assets e as configurações desse projeto (irreversível). Se você excluir o
    projeto aberto, o motor volta ao estado "sem projeto".
-   "Iniciar estúdio" cria o projeto e suas pastas automaticamente.
 2. Navegue pela cena com `W`/`A`/`S`/`D`, `Espaço`/`Shift` e o mouse (navegação FPS).
    `E` oculta os painéis; `Escape` volta ao menu durante a edição e encerra a
    simulação em Depuração ou Jogo.
@@ -250,9 +253,10 @@ No topo fica a **barra de menu** (Arquivo, Editar, Objeto, Janelas, Gizmo, Andro
 Ajuda). **Editar** tem Desfazer, Refazer e Excluir selecionado; **Objeto** cria um
 objeto simples ou uma câmera; **Ajuda** mostra os atalhos de teclado vigentes e a
 versão do motor. Logo abaixo, a **barra de ferramentas** escolhe a ferramenta do gizmo
-(Mover, Rotacionar, Escalar) e seus eixos (Local ou Global), tem os botões da simulação
-no centro e o nome do projeto à direita. Bem embaixo, a **barra de estado** mostra a
-última mensagem do registro e a quantidade de erros e avisos; um clique abre a aba
+(Mover, Rotacionar, Escalar) e seus eixos (Local ou Global), tem no centro os botões da simulação (Jogo e Depuração; durante a execução,
+Pausar, Reset e Encerrar). O nome do projeto e seu tipo (2D ou 3D) aparecem
+à direita da barra de menu. Bem embaixo, a **barra de estado** mostra a
+última mensagem do registro e a quantidade de erros e avisos, além dos quadros por segundo; um clique abre a aba
 **Registro** do Console.
 
 Os painéis padrão são **Hierarquia** e **Projeto** à esquerda, **Vista
@@ -1130,7 +1134,10 @@ FunshiEngine-DATA\Exportaciones\MiJuego\MiJuego.exe
 
 ## 12. Aparência e configurações do editor
 
-A vista **Opções** do menu inicial tem três abas:
+A vista **Opções** do menu inicial tem no alto a caixa **Geral** com o idioma
+(Español, English, Português, Русский, Deutsch ou 日本語; muda os textos na hora e
+é lembrado ao abrir o editor de novo) e embaixo cinco abas: Áudio, Aparência,
+Controles, Atalhos e Projetos. Cada aba é uma caixa:
 
 - **Áudio:** *Volume principal* (0.0 mudo, 1.0 máximo): afeta todos os efeitos
   sonoros da cena (`AudioSource`). Aplica-se na hora e é mantido ao fechar o
@@ -1159,9 +1166,7 @@ A vista **Opções** do menu inicial tem três abas:
     gigante nas pequenas. Aplica-se na hora, acompanha o monitor se a janela
     for movida para outro e é lembrada ao abrir o editor de novo. O reset geral
     a volta para *Automática*.
-- **Controles:** idioma (Español, English, Português, Русский, Deutsch ou
-  日本語; muda os textos na hora e é lembrado ao abrir o editor de novo),
-  *Sensibilidade da câmera*
+- **Controles:** *Sensibilidade da câmera*
   (mouse look, 0.02 a 5.0) e *Sensibilidade de movimento* (velocidade de
   `WASD`, 0.1 a 5.0).
 

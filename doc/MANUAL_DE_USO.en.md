@@ -65,16 +65,19 @@ cmake --build FunshiEngineGL/build -j$(nproc)
 
 **First steps:**
 
-1. In the start menu choose the language and camera sensitivity. Open **Configure project**: the left side lists the
-   projects folder (each folder in `FunshiEngine-DATA/` is a project);
-   pick one with a click, or create one by typing its name in the field on the
-   right and pressing **Confirm**. Right-clicking a project opens
-   **Edit name**: type the new name and the modal confirms it, renaming the
-   folder right away. The same context menu offers **Delete project**: the
-   modal asks for confirmation and deletes the scene, assets and settings of
-   that project from disk (irreversible). If you delete the open project, the
-   engine goes back to the "no project" state.
-   "Start studio" creates the project and its folders automatically.
+1. The start menu shows the **Current project** box with the chosen project
+   (name, 2D or 3D type and last modification date) and the **Start studio**
+   button. **Options** sets the language, audio, appearance, controls and
+   shortcuts. Open **Configure project**: the box on the left has **Create
+   project**, **Projects** and **Import project**. To create one, pick the 2D
+   or 3D card and type its name in the **Project details** box; the **Create
+   project** button creates it with its folders. In **Projects** pick one with
+   a click (a double click goes straight to the editor). Right-clicking a
+   project opens **Edit name**: type the new name and the modal confirms it,
+   renaming the folder right away. The same context menu offers **Delete
+   project**: the modal asks for confirmation and deletes the scene, assets
+   and settings of that project from disk (irreversible). If you delete the
+   open project, the engine goes back to the "no project" state.
 2. Move around the scene with `W`/`A`/`S`/`D`, `Space`/`Shift` and the mouse (FPS navigation).
    `E` hides the panels; `Escape` returns to the menu while editing and ends the
    simulation in Debug or Game.
@@ -250,9 +253,10 @@ At the top is the **menu bar** (File, Edit, GameObject, Windows, Gizmo, Android 
 Help). **Edit** has Undo, Redo and Delete selected; **GameObject** creates a simple
 object or a camera; **Help** shows the current keyboard shortcuts and the engine
 version. Below it, the **toolbar** picks the gizmo tool (Move, Rotate, Scale) and its
-axes (Local or Global), has the simulation buttons in the middle and the project name
-on the right. At the very bottom, the **status bar** shows the latest log message and
-the number of errors and warnings; clicking it opens the **Log** tab of the Console.
+axes (Local or Global), has the simulation buttons in the middle (Game and Debug; while it runs, Pause,
+Reset and Stop). The project name and its type (2D or 3D) show on the right of
+the menu bar. At the very bottom, the **status bar** shows the latest log message and
+the number of errors and warnings, plus frames per second; clicking it opens the **Log** tab of the Console.
 
 The default panels are **Hierarchy** and **Project** on the left, **Scene view**
 in the middle, **Inspector** on the right, and **Content** and **Console** at the
@@ -1129,7 +1133,10 @@ FunshiEngine-DATA\Exportaciones\MiJuego\MiJuego.exe
 
 ## 12. Editor appearance and settings
 
-The start menu's **Options** view has three tabs:
+The start menu's **Options** view has the **General** box at the top with the
+language (Español, English, Português, Русский, Deutsch or 日本語; it changes the
+texts instantly and is remembered when the editor is reopened) and five tabs
+below it: Audio, Appearance, Controls, Shortcuts and Projects. Each tab is a box:
 
 - **Audio:** *Master volume* (0.0 muted, 1.0 maximum): affects all the sound
   effects of the scene (`AudioSource`). It applies instantly and is kept when
@@ -1158,9 +1165,7 @@ The start menu's **Options** view has three tabs:
     ones. It applies instantly, follows the monitor if the window is moved to
     another one and is remembered when the editor is reopened. The general
     reset sets it back to *Automatic*.
-- **Controls:** language (Español, English, Português, Русский, Deutsch or
-  日本語; it changes the texts instantly and is remembered when the editor is
-  reopened), *Camera sensitivity*
+- **Controls:** *Camera sensitivity*
   (mouse look, 0.02 to 5.0) and *Movement sensitivity* (`WASD` speed,
   0.1 to 5.0).
 

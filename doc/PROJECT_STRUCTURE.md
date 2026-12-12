@@ -158,7 +158,7 @@ FunshiEngineGL/                          ← raíz del repo
 │   ├── SombrasTests.cpp                 ← mapas de sombras
 │   ├── ShadersTests.cpp                 ← sistema de shaders
 │   ├── TemaEditorTests.cpp              ← TemaEditor (perfil de apariencia del editor)
-│   ├── WidgetsTests.cpp                 ← controles del inspector (cajas, filas, vectores)
+│   ├── WidgetsTests.cpp                 ← controles del editor y logica de sus paneles
 │   ├── RotacionEulerTests.cpp           ← rotacion del Transform en grados de Euler
 │   ├── PrefabTests.cpp                  ← prefabs: guardar → instanciar → round-trip
 │   ├── TilemapTests.cpp                 ← tileset (JSON estilo Tiled) y componente Tilemap
@@ -1666,10 +1666,14 @@ restantes compilan también con `BUILD_ENGINE=OFF`):
 - `tema-tests` (39): `TemaEditor` (aplicación del perfil `Apariencia`): el acento
   llega a todos los roles de ImGui y el modo B/N deja la paleta monocroma; la
   escala de la interfaz no se acumula al reaplicar y queda acotada.
-- `widgets-tests` (30): controles del Inspector (`GUI/Widgets`): la caja deja la
+- `widgets-tests` (59): controles del Inspector (`GUI/Widgets`): la caja deja la
   cabecera como último ítem, respeta su estado inicial, achica el borde derecho
   del contenido y no deja la lista de dibujo dividida; la etiqueta ocupa el 38 % y
   los vectores terminan alineados en el borde.
+  También cubre los grupos segmentados (`anchoGrupo` mide lo mismo que se dibuja,
+  sin clic no cambian), la caja `hastaAbajo` que llega al fondo sin barra de
+  scroll y la lógica de los paneles: búsqueda sin mayúsculas, icono del objeto,
+  migas de Contenido y agrupado de la Consola.
 - `rotacion-euler-tests` (30): conversión de la rotación del `Transform` (ángulo +
   eje) a grados de Euler y de vuelta, comparando las matrices que arma el motor.
 - `idiomas-tests` (25): los seis idiomas de `Textos.inc` en orden y con su
@@ -2036,6 +2040,10 @@ GameScene → coordina todos los subsistemas del frame
   dibujo dividida, que la columna del valor empiece al 38 % del ancho, que dos
   filas de vectores terminen alineadas en el borde y que los ejes X/Y/Z tengan
   colores distintos, grises en el modo blanco y negro.
+  También cubre los grupos segmentados (`anchoGrupo` mide lo mismo que se dibuja,
+  sin clic no cambian), la caja `hastaAbajo` que llega al fondo sin barra de
+  scroll y la lógica de los paneles: búsqueda sin mayúsculas, icono del objeto,
+  migas de Contenido y agrupado de la Consola.
 - `tests/RotacionEulerTests.cpp`: `RotacionEuler` (ángulo + eje ↔ grados de Euler
   del Inspector). Sin rotación da (0, 0, 0); los ejes principales dan el ángulo
   esperado; y para varios Euler la ida y vuelta da un eje normalizado, el ángulo

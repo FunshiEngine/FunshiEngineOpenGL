@@ -143,7 +143,7 @@ FunshiEngineGL/                          ← raíz del repo
 │   ├── SombrasTests.cpp                 ← mapas de sombras
 │   ├── ShadersTests.cpp                 ← sistema de shaders
 │   ├── TemaEditorTests.cpp              ← TemaEditor (perfil de apariencia del editor)
-│   ├── WidgetsTests.cpp                 ← controles del inspector (cajas, filas, vectores)
+│   ├── WidgetsTests.cpp                 ← controles del editor y logica de sus paneles
 │   ├── RotacionEulerTests.cpp           ← rotacion del Transform en grados de Euler
 │   ├── PrefabTests.cpp                  ← prefabs: guardar → instanciar → round-trip
 │   ├── TilemapTests.cpp                 ← tileset (JSON estilo Tiled) y componente Tilemap
@@ -1809,7 +1809,7 @@ GameScene → coordina todos los subsistemas del frame
   2 回適用しても結果が変わらないこと、白黒モードでパレットが単色になることを確認します。
   `EscalaInterfaz` もカバーします：倍率 2 ではスタイルを 2 回適用しても余白は 1 回だけ 2 倍になり、
   自動の設定はモニターに従い、値は [0.5, 4] に収められ、各変更は 1 回だけ通知されます。
-- `tests/WidgetsTests.cpp`：インスペクターの共通コントロール（`GUI/Widgets`）を ImGui のコンテキストだけで検証します。フレームを丸ごと描画し、`comenzarCaja` の後の最後の項目がヘッダーであること（コンテキストメニューとドラッグはここに付きます）、ボックスがオプションに応じて開いた状態・閉じた状態・強制的に開いた状態で始まること、内容が右端の手前で終わり（入れ子のボックスでも）、閉じると元のウィンドウの端に戻ること、描画リストが分割されたまま残らないこと、値の列が幅の 38% から始まること、ベクトルの 2 行が右端で揃うこと、X/Y/Z の軸が異なる色で、白黒モードでは灰色になることを確認します。
+- `tests/WidgetsTests.cpp`：インスペクターの共通コントロール（`GUI/Widgets`）を ImGui のコンテキストだけで検証します。フレームを丸ごと描画し、`comenzarCaja` の後の最後の項目がヘッダーであること（コンテキストメニューとドラッグはここに付きます）、ボックスがオプションに応じて開いた状態・閉じた状態・強制的に開いた状態で始まること、内容が右端の手前で終わり（入れ子のボックスでも）、閉じると元のウィンドウの端に戻ること、描画リストが分割されたまま残らないこと、値の列が幅の 38% から始まること、ベクトルの 2 行が右端で揃うこと、X/Y/Z の軸が異なる色で、白黒モードでは灰色になることを確認します。また、セグメント化されたグループ（`anchoGrupo` が描画幅と一致し、クリックしなければ変わらないこと）、スクロールバーを出さずに下端まで伸びる `hastaAbajo` のボックス、パネルのロジック（大文字小文字を区別しない検索、オブジェクトのアイコン、コンテンツのパンくず、コンソールのまとめ表示）も確認します。
 - `tests/RotacionEulerTests.cpp`：`RotacionEuler`（角度 + 軸 ↔ インスペクターのオイラー角）。回転なしは (0, 0, 0)、主軸は期待どおりの角度になり、いくつかのオイラー角で往復すると正規化された軸、最短の角度、エンジンが `glm::rotate` で組み立てるのと同じ行列が得られることを確認します。
 - `tests/IdiomasTests.cpp`：エディターの言語。6 つのブロックが順番どおりにあること（`es`、`en`、
   `pt`、`ru`、`de`、`ja`）、空のテキストを残すものがないこと、各翻訳がスペイン語と同じ printf の
