@@ -99,7 +99,9 @@ void etiqueta(const char* texto);
 // Ancho que queda desde el cursor hasta el borde derecho.
 float anchoValor();
 
-// Filas listas: etiqueta + control.
+// Filas listas: etiqueta + control. En campoVector y campoObjeto, texto
+// nullptr dibuja solo el valor desde el cursor (para filas con su propia
+// etiqueta, como los campos de un script).
 Edicion campoFloat(const char* texto, float* valor, float paso = 0.05f, float minimo = 0.0f,
                    float maximo = 0.0f, const char* formato = "%.2f");
 Edicion campoVector(const char* texto, float* valores, int componentes, float paso = 0.05f,
@@ -119,6 +121,10 @@ bool casilla(const char* texto, bool* valor);
 bool ejesBool(const char* texto, bool* x, bool* y, bool* z);
 // Fila con un entero que se arrastra o se escribe.
 Edicion campoEntero(const char* texto, int* valor, float paso = 0.1f, int minimo = 0, int maximo = 0);
+// Deslizador como en Unity: la barra ocupa el valor y el numero va en su
+// propio campo a la derecha, asi la manija nunca tapa la cifra.
+Edicion campoDeslizador(const char* texto, float* valor, float minimo, float maximo,
+                        const char* formato = "%.2f", int banderas = 0);
 // Fila con un minimo y un maximo lado a lado (por ejemplo, vida minima y
 // maxima). El maximo no baja del minimo.
 Edicion campoRango(const char* texto, float* minimo, float* maximo, float paso = 0.05f,
@@ -141,6 +147,12 @@ Edicion campoColor4(const char* texto, float* rgba, bool conHex = true);
 // Fila de botones que se reparten el ancho de la caja. Devuelve el indice del
 // boton apretado o -1. deshabilitado deja todos grises.
 int filaBotones(const char* const* textos, int cantidad, bool deshabilitado = false);
+
+// Botones que se reparten el ancho de la caja y funcionan como una sola
+// opcion (por ejemplo, los modos de un pincel). elegido = -1 deja ninguno
+// resaltado. columnas = 0 los pone todos en una fila. Devuelve true el cuadro
+// en que se apreta uno, con su indice en elegido.
+bool segmentado(const char* const* textos, int cantidad, int* elegido, int columnas = 0);
 
 // Referencia a un asset u objeto: un campo hundido con icono y nombre, o
 // "nombreVacio" en gris si no hay nada, y un boton redondo para elegir de una

@@ -22,6 +22,8 @@
 #include "../../../Objetos/GameObject.h"
 
 #include <imgui.h>
+#include "../../Widgets/Widgets.h"
+#include "../SelectorArchivoProyecto.h"
 
 #include <cctype>
 #include <cstring>
@@ -74,16 +76,14 @@ bool esImagen(const std::string& ruta) {
     return false;
 }
 
-// Muestra un campo de texto y deja en `salida` lo que se escribio. Devuelve
-// true solo si el usuario edito el campo.
-bool editarTexto(const char* etiqueta, std::string* salida,
-                  std::size_t capacidad) {
+// Fila con un campo de texto que deja en `salida` lo que se escribio.
+// Devuelve true solo si el usuario edito el campo.
+bool editarTexto(const char* etiqueta, std::string* salida, std::size_t capacidad) {
     char buffer[kCapacidadTexto] = {0};
-    const std::size_t copiado =
-        salida->size() < capacidad - 1 ? salida->size() : capacidad - 1;
+    const std::size_t copiado = salida->size() < capacidad - 1 ? salida->size() : capacidad - 1;
     std::memcpy(buffer, salida->data(), copiado);
     buffer[copiado] = '\0';
-    if (!ImGui::InputText(etiqueta, buffer, capacidad)) return false;
+    if (!Widgets::campoTexto(etiqueta, buffer, capacidad)) return false;
     *salida = buffer;
     return true;
 }
@@ -109,71 +109,31 @@ void SettingsUIComponent::fijarActivoEnCabecera(bool activo) {
 void SettingsUIComponent::showDataComponent() {
     UIComponent* comp = objetivo<UIComponent>(gameObject);
     if (!comp) return;
+    using Localizacion::tr;
 
-    ImGui::TextWrapped(
-        "%s", Localizacion::tr(Texto::WidgetsQueDibujaElMotor));
+    Widgets::nota("%s", tr(Texto::WidgetsQueDibujaElMotor));
+
+    float z = comp->getZ();
+    if (Widgets::campoFloat("Z", &z, 0.1f)) comp->setZ(z);
 
     // Origen de arrastre: lleva el nombre del objeto dueno de la interfaz
     // para asignarla a un campo TagTipo::Componente de un script.
     const std::string etiquetaDrag =
         std::string("Interfaz de: ") +
-        (gameObject->inputName[0] != '\0' ? gameObject->inputName
-                                          : "(objeto)");
-    ImGui::Button(etiquetaDrag.c_str());
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip(
-            "%s", Localizacion::tr(Texto::ArrastraAUnCampoDe));
+        (gameObject->inputName[0] != '\0' ? gameObject->inputName : "(objeto)");
+    Widgets::botonAncho(etiquetaDrag.c_str());
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr(Texto::ArrastraAUnCampoDe));
     if (ImGui::BeginDragDropSource()) {
         const char* dueno = gameObject->inputName;
-        ImGui::SetDragDropPayload("COMPONENTE_INTERFAZ", dueno,
-                                  std::strlen(dueno) + 1);
-        ImGui::TextUnformatted(Localizacion::tr(Texto::AsignarInterfazAUnScript));
+        ImGui::SetDragDropPayload("COMPONENTE_INTERFAZ", dueno, std::strlen(dueno) + 1);
+        ImGui::TextUnformatted(tr(Texto::AsignarInterfazAUnScript));
         ImGui::EndDragDropSource();
     }
 
-    float z = comp->getZ();
-    if (ImGui::DragFloat("Z", &z, 0.1f)) comp->setZ(z);
-
-    ImGui::Separator();
-
     LienzoUI& lienzo = comp->lienzo();
 
-    if (ImGui::Button(Localizacion::etiqueta(Texto::AnadirWidget).c_str())) ImGui::OpenPopup("Anadir widget");
-
-    if (ImGui::BeginPopup("Anadir widget")) {
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::Panel).c_str())) {
-            WidgetUI widget;
-            widget.tipo = TipoWidgetUI::Panel;
-            widget.tamano = {240.0f, 160.0f};
-            widget.color = {0.15f, 0.15f, 0.18f, 0.85f};
-            lienzo.agregar(widget);
-        }
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::Etiqueta).c_str())) {
-            WidgetUI widget;
-            widget.tipo = TipoWidgetUI::Etiqueta;
-            widget.tamano = {200.0f, 28.0f};
-            widget.texto = "Texto";
-            lienzo.agregar(widget);
-        }
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::Imagen).c_str())) {
-            WidgetUI widget;
-            widget.tipo = TipoWidgetUI::Imagen;
-            widget.tamano = {128.0f, 128.0f};
-            lienzo.agregar(widget);
-        }
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::Boton).c_str())) {
-            WidgetUI widget;
-            widget.tipo = TipoWidgetUI::Boton;
-            widget.tamano = {160.0f, 36.0f};
-            widget.color = {0.20f, 0.35f, 0.55f, 1.0f};
-            widget.texto = "Boton";
-            lienzo.agregar(widget);
-        }
-        ImGui::EndPopup();
-    }
-
-    ImGui::Separator();
-
+    // Un widget por seccion plegable; el orden de la lista es el orden de
+    // apilado (el ultimo se dibuja encima).
     const std::size_t cantidad = lienzo.widgets().size();
     for (std::size_t i = 0; i < cantidad; ++i) {
         // Copia local: los cambios se aplican al final, para que el lienzo no
@@ -182,99 +142,117 @@ void SettingsUIComponent::showDataComponent() {
 
         ImGui::PushID(static_cast<int>(i));
         std::string titulo = widget.texto.empty() ? widget.id : widget.texto;
-        if (titulo.empty()) titulo = Localizacion::tr(TEXTOS_TIPO[static_cast<int>(widget.tipo)]);
+        if (titulo.empty()) titulo = tr(TEXTOS_TIPO[static_cast<int>(widget.tipo)]);
+        titulo += "###widget";
 
-        const bool abierto = ImGui::CollapsingHeader(titulo.c_str());
-        if (abierto) {
-            editarTexto(Localizacion::etiqueta(Texto::Identificador).c_str(), &widget.id, kCapacidadId);
+        int accion = -1;  // 0 subir, 1 bajar, 2 quitar
+        if (Widgets::seccion(titulo.c_str())) {
+            editarTexto(tr(Texto::Identificador), &widget.id, kCapacidadId);
 
             const char* nombresTipo[TOTAL_TIPOS];
             traducirOpciones(TEXTOS_TIPO, nombresTipo);
             int tipo = static_cast<int>(widget.tipo);
-            if (ImGui::Combo(Localizacion::etiqueta(Texto::Tipo).c_str(), &tipo, nombresTipo, TOTAL_TIPOS))
+            if (Widgets::campoCombo(tr(Texto::Tipo), &tipo, nombresTipo, TOTAL_TIPOS))
                 widget.tipo = static_cast<TipoWidgetUI>(tipo);
 
             const char* nombresAncla[TOTAL_ANCLAS];
             traducirOpciones(TEXTOS_ANCLA, nombresAncla);
             int ancla = static_cast<int>(widget.ancla);
-            if (ImGui::Combo(Localizacion::etiqueta(Texto::Ancla).c_str(), &ancla, nombresAncla, TOTAL_ANCLAS))
+            if (Widgets::campoCombo(tr(Texto::Ancla), &ancla, nombresAncla, TOTAL_ANCLAS))
                 widget.ancla = static_cast<AnclaUI>(ancla);
 
-            float desplazamiento[2] = {widget.desplazamiento.x,
-                                       widget.desplazamiento.y};
-            if (ImGui::DragFloat2(Localizacion::etiqueta(Texto::Desplazamiento).c_str(), desplazamiento, 1.0f)) {
+            float desplazamiento[2] = {widget.desplazamiento.x, widget.desplazamiento.y};
+            if (Widgets::campoVector2(tr(Texto::Desplazamiento), desplazamiento, 1.0f, 0.0f, 0.0f, "%.0f")) {
                 widget.desplazamiento.x = desplazamiento[0];
                 widget.desplazamiento.y = desplazamiento[1];
             }
 
             float tamano[2] = {widget.tamano.x, widget.tamano.y};
-            if (ImGui::DragFloat2(Localizacion::etiqueta(Texto::Tamano).c_str(), tamano, 1.0f)) {
+            if (Widgets::campoVector2(tr(Texto::Tamano), tamano, 1.0f, 0.0f, 0.0f, "%.0f")) {
                 widget.tamano.x = tamano[0];
                 widget.tamano.y = tamano[1];
             }
 
-            float color[4] = {widget.color.r, widget.color.g, widget.color.b,
-                              widget.color.a};
-            if (ImGui::ColorEdit4(Localizacion::etiqueta(Texto::Color).c_str(), color)) {
+            float color[4] = {widget.color.r, widget.color.g, widget.color.b, widget.color.a};
+            if (Widgets::campoColor4(tr(Texto::Color), color))
                 widget.color = {color[0], color[1], color[2], color[3]};
-            }
 
-            float colorTexto[4] = {widget.colorTexto.r, widget.colorTexto.g,
-                                   widget.colorTexto.b, widget.colorTexto.a};
-            if (ImGui::ColorEdit4(Localizacion::etiqueta(Texto::ColorDelTexto).c_str(), colorTexto)) {
-                widget.colorTexto = {colorTexto[0], colorTexto[1],
-                                     colorTexto[2], colorTexto[3]};
-            }
+            float colorTexto[4] = {widget.colorTexto.r, widget.colorTexto.g, widget.colorTexto.b,
+                                   widget.colorTexto.a};
+            if (Widgets::campoColor4(tr(Texto::ColorDelTexto), colorTexto))
+                widget.colorTexto = {colorTexto[0], colorTexto[1], colorTexto[2], colorTexto[3]};
 
-            if (widget.tipo == TipoWidgetUI::Etiqueta ||
-                widget.tipo == TipoWidgetUI::Boton) {
-                editarTexto(Localizacion::etiqueta(Texto::TextoDelWidget).c_str(), &widget.texto, kCapacidadTexto);
+            if (widget.tipo == TipoWidgetUI::Etiqueta || widget.tipo == TipoWidgetUI::Boton) {
+                editarTexto(tr(Texto::TextoDelWidget), &widget.texto, kCapacidadTexto);
                 float tamanoTexto = widget.tamanoTexto;
-                if (ImGui::DragFloat(Localizacion::etiqueta(Texto::TamanoDelTexto).c_str(), &tamanoTexto, 1.0f))
+                if (Widgets::campoFloat(tr(Texto::TamanoDelTexto), &tamanoTexto, 1.0f, 0.0f, 0.0f, "%.0f"))
                     widget.tamanoTexto = tamanoTexto;
             }
 
             if (widget.tipo == TipoWidgetUI::Imagen) {
-                const std::string& ruta = widget.rutaTextura;
-                const char* texto =
-                    ruta.empty() ? Localizacion::tr(Texto::ArrastraUnaImagen) : ruta.c_str();
-                const float ancho = ImGui::CalcTextSize(texto).x +
-                                    ImGui::GetStyle().FramePadding.x * 2.0f;
-                ImGui::SetNextItemWidth(ancho);
-                ImGui::Button(texto);
-                if (ImGui::BeginDragDropTarget()) {
-                    if (const ImGuiPayload* payload =
-                            ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
-                        const char* rutaSoltada =
-                            static_cast<const char*>(payload->Data);
-                        if (esImagen(rutaSoltada))
-                            widget.rutaTextura = rutaSoltada;
-                    }
-                    ImGui::EndDragDropTarget();
-                }
+                CampoArchivo campoImagen;
+                campoImagen.etiqueta = tr(Texto::Textura);
+                campoImagen.vacio = tr(Texto::NingunaImagen);
+                std::string nueva;
+                if (campoArchivo(&contexto_, campoImagen, widget.rutaTextura, esImagen, nueva))
+                    widget.rutaTextura = nueva;
             }
 
             bool visible = widget.visible;
-            if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Visible).c_str(), &visible)) widget.visible = visible;
+            if (Widgets::casilla(tr(Texto::Visible), &visible)) widget.visible = visible;
 
-            ImGui::Separator();
-            // El orden de la lista es el orden de apilado: el ultimo se dibuja
-            // encima.
-            ImGui::BeginDisabled(i == 0);
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Subir).c_str())) lienzo.mover(i, i - 1);
-            ImGui::EndDisabled();
-            ImGui::SameLine();
-            ImGui::BeginDisabled(i + 1 >= cantidad);
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Bajar).c_str())) lienzo.mover(i, i + 1);
-            ImGui::EndDisabled();
-            ImGui::SameLine();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::QuitarWidget).c_str())) {
-                lienzo.quitar(i);
-                ImGui::PopID();
-                break; // la lista cambio: se vuelve a dibujar en el proximo frame
-            }
+            const char* botones[] = {tr(Texto::Subir), tr(Texto::Bajar), tr(Texto::QuitarWidget)};
+            accion = Widgets::filaBotones(botones, 3);
+            Widgets::terminarSeccion();
         }
+        // La edicion se guarda antes de mover o quitar: si se moviera primero,
+        // la copia pisaria al widget que quedo en esta posicion.
         lienzo.actualizar(i, widget);
         ImGui::PopID();
+        if (accion == 0 && i > 0) {
+            lienzo.mover(i, i - 1);
+            break;
+        }
+        if (accion == 1 && i + 1 < cantidad) {
+            lienzo.mover(i, i + 1);
+            break;
+        }
+        if (accion == 2) {
+            lienzo.quitar(i);
+            break;  // la lista cambio: se vuelve a dibujar en el proximo frame
+        }
+    }
+
+    if (Widgets::botonAncho(tr(Texto::AnadirWidget))) ImGui::OpenPopup("Anadir widget");
+    if (ImGui::BeginPopup("Anadir widget")) {
+        if (ImGui::MenuItem(tr(Texto::Panel))) {
+            WidgetUI widget;
+            widget.tipo = TipoWidgetUI::Panel;
+            widget.tamano = {240.0f, 160.0f};
+            widget.color = {0.15f, 0.15f, 0.18f, 0.85f};
+            lienzo.agregar(widget);
+        }
+        if (ImGui::MenuItem(tr(Texto::Etiqueta))) {
+            WidgetUI widget;
+            widget.tipo = TipoWidgetUI::Etiqueta;
+            widget.tamano = {200.0f, 28.0f};
+            widget.texto = "Texto";
+            lienzo.agregar(widget);
+        }
+        if (ImGui::MenuItem(tr(Texto::Imagen))) {
+            WidgetUI widget;
+            widget.tipo = TipoWidgetUI::Imagen;
+            widget.tamano = {128.0f, 128.0f};
+            lienzo.agregar(widget);
+        }
+        if (ImGui::MenuItem(tr(Texto::Boton))) {
+            WidgetUI widget;
+            widget.tipo = TipoWidgetUI::Boton;
+            widget.tamano = {160.0f, 36.0f};
+            widget.color = {0.20f, 0.35f, 0.55f, 1.0f};
+            widget.texto = "Boton";
+            lienzo.agregar(widget);
+        }
+        ImGui::EndPopup();
     }
 }

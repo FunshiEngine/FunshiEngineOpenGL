@@ -27,6 +27,10 @@
 #include <funshi_assets/TerrenoAsset.h>
 #include <imgui.h>
 
+#include "../../Tema/TemaEditor.h"
+#include "../../Widgets/Widgets.h"
+#include "../SelectorArchivoProyecto.h"
+
 #include "../../../Assets/Tipos/TiposArchivo.h"
 #include "../../../Comandos/GestorComandos.h"
 #include "../../../Comandos/Terreno/CapasTerrenoComando.h"
@@ -58,30 +62,22 @@ constexpr int kResoluciones[] = {33, 65, 129, 257, 513, 1025, 2049, 4097};
 constexpr int kCantidadResoluciones =
     static_cast<int>(sizeof(kResoluciones) / sizeof(kResoluciones[0]));
 
-// Campo de texto para una ruta. Devuelve true al confirmar con Enter o al
-// soltar encima un archivo del explorador que cumple el filtro.
-template <typename Filtro>
-bool campoRuta(const char* etiqueta, std::string& ruta, Filtro aceptar) {
-    char buffer[1024];
-    const std::string visible = ruta.empty() ? ruta : EditorConfig::relativizarRuta(ruta);
-    std::snprintf(buffer, sizeof(buffer), "%s", visible.c_str());
-    bool cambio = false;
-    if (ImGui::InputText(etiqueta, buffer, sizeof(buffer),
-                         ImGuiInputTextFlags_EnterReturnsTrue)) {
-        ruta = buffer[0] ? EditorConfig::absolutizarRuta(buffer) : std::string();
-        cambio = true;
+// Texto con el color de un rol (error o aviso), con salto de linea.
+void textoRol(TemaEditor::RolColor rol, const char* texto) {
+    ImGui::PushStyleColor(ImGuiCol_Text, TemaEditor::color(rol));
+    ImGui::TextWrapped("%s", texto);
+    ImGui::PopStyleColor();
+}
+
+// Fila con un desplegable de resoluciones (33, 65, ... 4097).
+bool comboResolucion(const char* etiqueta, int& indice) {
+    static char textos[kCantidadResoluciones][16];
+    static const char* opciones[kCantidadResoluciones];
+    for (int i = 0; i < kCantidadResoluciones; ++i) {
+        std::snprintf(textos[i], sizeof(textos[i]), "%d", kResoluciones[i]);
+        opciones[i] = textos[i];
     }
-    if (ImGui::BeginDragDropTarget()) {
-        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
-            const std::string soltada(static_cast<const char*>(payload->Data));
-            if (aceptar(soltada)) {
-                ruta = EditorConfig::absolutizarRuta(soltada);
-                cambio = true;
-            }
-        }
-        ImGui::EndDragDropTarget();
-    }
-    return cambio;
+    return Widgets::campoCombo(etiqueta, &indice, opciones, kCantidadResoluciones);
 }
 
 bool esFtern(const std::string& ruta) { return fs::path(ruta).extension() == ".ftern"; }
@@ -119,67 +115,64 @@ void SettingsTerreno::showDataComponent() {
         dibujarCapas(*terreno);
     }
     if (!mensaje_.empty()) {
-        if (mensajeError_) ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "%s", mensaje_.c_str());
-        else ImGui::TextWrapped("%s", mensaje_.c_str());
+        if (mensajeError_) textoRol(TemaEditor::RolColor::Error, mensaje_.c_str());
+        else Widgets::nota("%s", mensaje_.c_str());
     }
 }
 
 void SettingsTerreno::dibujarDatos(Terreno& terreno) {
-    ImGui::SeparatorText(Localizacion::tr(Texto::TerrenoDatos));
-    if (terreno.tieneDatos()) {
-        ImGui::Text(Localizacion::tr(Texto::TerrenoVertices), terreno.resolucion(),
-                    terreno.resolucion());
-        dibujarVertices(terreno);
-    } else {
-        ImGui::TextWrapped("%s", Localizacion::tr(Texto::TerrenoSinDatos));
-    }
-    if (!terreno.getUltimoError().empty())
-        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "%s", terreno.getUltimoError().c_str());
-
-    std::string ruta = terreno.getRutaDatos();
-    if (campoRuta(Localizacion::etiqueta(Texto::TerrenoArchivo, "##ftern").c_str(), ruta, esFtern)) {
+    using Localizacion::tr;
+    // Archivo .ftern: de la lista del proyecto o arrastrado del explorador.
+    CampoArchivo campo;
+    campo.etiqueta = tr(Texto::TerrenoArchivo);
+    campo.vacio = tr(Texto::NingunTerreno);
+    campo.conNinguno = false;
+    std::string ruta;
+    if (campoArchivo(&contexto_, campo, terreno.getRutaDatos(), esFtern, ruta)) {
         terreno.cargarDatos(ruta);
         datosReemplazados();
     }
-    if (!terreno.getRutaDatos().empty()) {
-        if (ImGui::Button(Localizacion::etiqueta(Texto::TerrenoCargar).c_str())) {
+    if (terreno.tieneDatos()) {
+        dibujarVertices(terreno);
+        Widgets::nota(tr(Texto::TerrenoVertices), terreno.resolucion(), terreno.resolucion());
+    } else {
+        Widgets::nota("%s", tr(Texto::TerrenoSinDatos));
+    }
+    if (!terreno.getUltimoError().empty())
+        textoRol(TemaEditor::RolColor::Error, terreno.getUltimoError().c_str());
+
+    if (terreno.tieneCambiosSinGuardar()) {
+        textoRol(TemaEditor::RolColor::Aviso, tr(Texto::TerrenoCambiosSinGuardar));
+        const char* botones[] = {tr(Texto::TerrenoGuardar), tr(Texto::TerrenoCargar)};
+        const int apretado = Widgets::filaBotones(botones, 2);
+        if (apretado == 0) terreno.guardarDatos();
+        if (apretado == 1) {
             terreno.cargarDatos(terreno.getRutaDatos());
             datosReemplazados();
         }
-    }
-    if (terreno.tieneCambiosSinGuardar()) {
-        ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "%s",
-                           Localizacion::tr(Texto::TerrenoCambiosSinGuardar));
-        if (ImGui::Button(Localizacion::etiqueta(Texto::TerrenoGuardar).c_str()))
-            terreno.guardarDatos();
+    } else if (!terreno.getRutaDatos().empty() && Widgets::botonAncho(tr(Texto::TerrenoCargar))) {
+        terreno.cargarDatos(terreno.getRutaDatos());
+        datosReemplazados();
     }
 }
 
 void SettingsTerreno::dibujarVertices(Terreno& terreno) {
+    using Localizacion::tr;
     const int actual = terreno.resolucion();
     if (actual != verticesVistos_) {
         verticesVistos_ = actual;
         verticesElegidos_ = actual;
     }
-    char texto[16];
-    std::snprintf(texto, sizeof(texto), "%d", verticesElegidos_);
-    if (ImGui::BeginCombo(Localizacion::etiqueta(Texto::TerrenoCambiarVertices).c_str(), texto)) {
-        for (int i = 0; i < kCantidadResoluciones; ++i) {
-            std::snprintf(texto, sizeof(texto), "%d", kResoluciones[i]);
-            if (ImGui::Selectable(texto, kResoluciones[i] == verticesElegidos_))
-                verticesElegidos_ = kResoluciones[i];
-        }
-        ImGui::EndCombo();
-    }
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Localizacion::tr(Texto::TerrenoVerticesAyuda));
+    int indice = 0;
+    for (int i = 0; i < kCantidadResoluciones; ++i)
+        if (kResoluciones[i] == verticesElegidos_) indice = i;
+    if (comboResolucion(tr(Texto::TerrenoCambiarVertices), indice)) verticesElegidos_ = kResoluciones[indice];
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr(Texto::TerrenoVerticesAyuda));
     if (verticesElegidos_ == actual) return;
-    if (verticesElegidos_ < actual)
-        ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "%s",
-                           Localizacion::tr(Texto::TerrenoVerticesMenos));
+    if (verticesElegidos_ < actual) textoRol(TemaEditor::RolColor::Aviso, tr(Texto::TerrenoVerticesMenos));
     if (verticesElegidos_ >= kResoluciones[kCantidadResoluciones - 1])
-        ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "%s",
-                           Localizacion::tr(Texto::TerrenoVerticesMemoria));
-    if (!ImGui::Button(Localizacion::etiqueta(Texto::TerrenoAplicarVertices).c_str())) return;
+        textoRol(TemaEditor::RolColor::Aviso, tr(Texto::TerrenoVerticesMemoria));
+    if (!Widgets::botonAncho(tr(Texto::TerrenoAplicarVertices))) return;
 
     // Remuestrear es destructivo al bajar: el deshacer guarda los datos enteros.
     auto antes = terreno.copiaDatos();
@@ -198,44 +191,38 @@ void SettingsTerreno::dibujarVertices(Terreno& terreno) {
 }
 
 void SettingsTerreno::dibujarGenerar(Terreno& terreno) {
-    if (!ImGui::CollapsingHeader(Localizacion::etiqueta(Texto::TerrenoGenerar).c_str(),
-                                 terreno.tieneDatos() ? 0 : ImGuiTreeNodeFlags_DefaultOpen))
-        return;
-    if (ImGui::BeginCombo(Localizacion::etiqueta(Texto::TerrenoTipo).c_str(),
-                          Localizacion::tr(kPresets[preset_].texto))) {
-        for (int i = 0; i < kCantidadPresets; ++i)
-            if (ImGui::Selectable(Localizacion::tr(kPresets[i].texto), i == preset_)) preset_ = i;
-        ImGui::EndCombo();
-    }
-    char resolucion[16];
-    std::snprintf(resolucion, sizeof(resolucion), "%d", kResoluciones[indiceResolucion_]);
-    if (ImGui::BeginCombo(Localizacion::etiqueta(Texto::TerrenoResolucion).c_str(), resolucion)) {
-        for (int i = 0; i < kCantidadResoluciones; ++i) {
-            std::snprintf(resolucion, sizeof(resolucion), "%d", kResoluciones[i]);
-            if (ImGui::Selectable(resolucion, i == indiceResolucion_)) indiceResolucion_ = i;
-        }
-        ImGui::EndCombo();
-    }
-    ImGui::DragFloat3(Localizacion::etiqueta(Texto::TerrenoTamano, "##generar").c_str(), tamano_,
-                      1.0f, 1.0f, 100000.0f, "%.1f");
-    ImGui::InputInt(Localizacion::etiqueta(Texto::TerrenoSemilla).c_str(), &semilla_);
-    ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::TerrenoSemillaAleatoria).c_str()))
-        semilla_ = static_cast<int>(std::random_device{}() & 0x7FFFFFFF);
+    using Localizacion::tr;
+    if (!Widgets::seccion(tr(Texto::TerrenoGenerar), !terreno.tieneDatos())) return;
+    const char* presets[kCantidadPresets];
+    for (int i = 0; i < kCantidadPresets; ++i) presets[i] = tr(kPresets[i].texto);
+    Widgets::campoCombo(tr(Texto::TerrenoTipo), &preset_, presets, kCantidadPresets);
+    comboResolucion(tr(Texto::TerrenoResolucion), indiceResolucion_);
+    ImGui::PushID("generar");
+    Widgets::campoVector3(tr(Texto::TerrenoTamano), tamano_, 1.0f, 1.0f, 100000.0f, "%.1f");
+    ImGui::PopID();
 
-    const bool generar = ImGui::Button(Localizacion::etiqueta(Texto::TerrenoGenerarBoton).c_str());
+    // Semilla: el numero y un boton para sortear otra en la misma fila.
+    Widgets::etiqueta(tr(Texto::TerrenoSemilla));
+    const char* textoAleatoria = tr(Texto::TerrenoSemillaAleatoria);
+    const float boton = ImGui::CalcTextSize(textoAleatoria).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+    ImGui::SetNextItemWidth(std::max(1.0f, Widgets::anchoValor() - boton - ImGui::GetStyle().ItemSpacing.x));
+    ImGui::DragInt("##semilla", &semilla_, 1.0f);
     ImGui::SameLine();
-    const bool plano = ImGui::Button(Localizacion::etiqueta(Texto::TerrenoCrearPlano).c_str());
-    ImGui::SliderFloat(Localizacion::etiqueta(Texto::TerrenoNivelPlano).c_str(), &nivelPlano_,
-                       0.0f, 100.0f, "%.0f %%");
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Localizacion::tr(Texto::TerrenoNivelPlanoAyuda));
-    if (terreno.tieneDatos())
-        ImGui::TextDisabled("%s", Localizacion::tr(Texto::TerrenoReemplazaDatos));
+    if (ImGui::Button(textoAleatoria)) semilla_ = static_cast<int>(std::random_device{}() & 0x7FFFFFFF);
+
+    Widgets::campoFloat(tr(Texto::TerrenoNivelPlano), &nivelPlano_, 0.5f, 0.0f, 100.0f, "%.0f %%");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr(Texto::TerrenoNivelPlanoAyuda));
+    if (terreno.tieneDatos()) Widgets::nota("%s", tr(Texto::TerrenoReemplazaDatos));
+    const char* botones[] = {tr(Texto::TerrenoGenerarBoton), tr(Texto::TerrenoCrearPlano)};
+    const int apretado = Widgets::filaBotones(botones, 2);
+    Widgets::terminarSeccion();
+    const bool generar = apretado == 0;
+    const bool plano = apretado == 1;
     if (!generar && !plano) return;
 
     const std::string destino = rutaDestino(terreno);
     if (destino.empty()) {
-        mensaje_ = Localizacion::tr(Texto::TerrenoSinProyecto);
+        mensaje_ = tr(Texto::TerrenoSinProyecto);
         mensajeError_ = true;
         return;
     }
@@ -259,94 +246,92 @@ void SettingsTerreno::dibujarGenerar(Terreno& terreno) {
 }
 
 void SettingsTerreno::dibujarMedidas(Terreno& terreno) {
+    using Localizacion::tr;
+    // Las medidas se copian del terreno salvo mientras se arrastran; se
+    // aplican al soltar (remallar en cada cuadro seria muy lento).
+    if (editandoMedidas_ && !ImGui::IsAnyItemActive()) editandoMedidas_ = false;
     if (!editandoMedidas_) {
         medidas_[0] = terreno.ancho();
         medidas_[1] = terreno.alto();
         medidas_[2] = terreno.largo();
     }
-    ImGui::DragFloat3(Localizacion::etiqueta(Texto::TerrenoTamano, "##medidas").c_str(), medidas_,
-                      0.5f, 0.01f, 100000.0f, "%.2f");
-    if (ImGui::IsItemActivated()) editandoMedidas_ = true;
-    if (ImGui::IsItemDeactivatedAfterEdit()) {
+    ImGui::PushID("medidas");
+    const Widgets::Edicion edicion =
+        Widgets::campoVector3(tr(Texto::TerrenoTamano), medidas_, 0.5f, 0.01f, 100000.0f, "%.2f");
+    ImGui::PopID();
+    if (edicion.empezo) editandoMedidas_ = true;
+    if (edicion.termino) {
         terreno.setTamano(medidas_[0], medidas_[1], medidas_[2]);
         datosReemplazados();
     }
-    if (ImGui::IsItemDeactivated()) editandoMedidas_ = false;
 
     float distancia = terreno.getDistanciaDetalle();
-    if (ImGui::DragFloat(Localizacion::etiqueta(Texto::TerrenoDistanciaDetalle).c_str(),
-                         &distancia, 1.0f, 0.0f, 100000.0f, "%.0f"))
+    if (Widgets::campoFloat(tr(Texto::TerrenoDistanciaDetalle), &distancia, 1.0f, 0.0f, 100000.0f, "%.0f"))
         terreno.setDistanciaDetalle(distancia);
 
     float contraste = terreno.getContrasteMezcla();
-    if (ImGui::DragFloat("Contraste mezcla##contraste_mezcla", &contraste, 0.1f, 0.0f, 8.0f,
-                         "%.2f"))
+    if (Widgets::campoFloat("Contraste mezcla", &contraste, 0.1f, 0.0f, 8.0f))
         terreno.setContrasteMezcla(contraste);
 }
 
 void SettingsTerreno::dibujarCapas(Terreno& terreno) {
-    const std::string titulo = std::string(Localizacion::tr(Texto::TerrenoCapas)) + " (" +
+    using Localizacion::tr;
+    const std::string titulo = std::string(tr(Texto::TerrenoCapas)) + " (" +
                                std::to_string(terreno.cantidadCapas()) + ")###capas";
-    if (!ImGui::CollapsingHeader(titulo.c_str())) return;
+    if (!Widgets::seccion(titulo.c_str())) return;
     int quitar = -1;
     for (int i = 0; i < terreno.cantidadCapas(); ++i) {
         const CapaTerreno& capa = terreno.capa(i);
         ImGui::PushID(i);
         // Cabecera de la capa: su color y su nombre, desplegable.
+        const float lado = ImGui::GetFrameHeight();
         ImGui::ColorButton("##muestra", ImVec4(capa.color[0], capa.color[1], capa.color[2], 1.0f),
-                           ImGuiColorEditFlags_NoTooltip);
+                           ImGuiColorEditFlags_NoTooltip, ImVec2(lado, lado));
         ImGui::SameLine();
-        const bool abierta = ImGui::TreeNodeEx("##capa", ImGuiTreeNodeFlags_SpanAvailWidth, "%s",
-                                               capa.nombre.c_str());
-        if (abierta) {
+        if (Widgets::seccion((capa.nombre + "###capa").c_str())) {
             char nombre[128];
             std::snprintf(nombre, sizeof(nombre), "%s", capa.nombre.c_str());
-            if (ImGui::InputText(Localizacion::etiqueta(Texto::TerrenoCapaNombre).c_str(), nombre,
-                                 sizeof(nombre)))
+            if (Widgets::campoTexto(tr(Texto::TerrenoCapaNombre), nombre, sizeof(nombre)))
                 terreno.setCapaNombre(i, nombre);
             float color[3] = {capa.color[0], capa.color[1], capa.color[2]};
-            if (ImGui::ColorEdit3(Localizacion::etiqueta(Texto::TerrenoCapaColor).c_str(), color))
+            if (Widgets::campoColor(tr(Texto::TerrenoCapaColor), color))
                 terreno.setCapaColor(i, color[0], color[1], color[2]);
-            std::string textura = capa.rutaTextura;
-            if (campoRuta(Localizacion::etiqueta(Texto::TerrenoCapaTextura).c_str(), textura,
-                          esImagen))
-                terreno.setCapaTextura(i, textura);
-            if (!capa.rutaTextura.empty()) {
-                ImGui::SameLine();
-                if (ImGui::Button(Localizacion::etiqueta(Texto::Quitar).c_str()))
-                    terreno.setCapaTextura(i, "");
-            }
+
+            CampoArchivo campoTextura;
+            campoTextura.etiqueta = tr(Texto::TerrenoCapaTextura);
+            campoTextura.vacio = tr(Texto::NingunaImagen);
+            std::string nueva;
+            if (campoArchivo(&contexto_, campoTextura, capa.rutaTextura, esImagen, nueva))
+                terreno.setCapaTextura(i, nueva);
             float tamano = capa.tamanoTextura;
-            if (ImGui::DragFloat(Localizacion::etiqueta(Texto::TerrenoCapaTamano).c_str(), &tamano,
-                                 0.1f, 0.01f, 10000.0f, "%.2f"))
+            if (Widgets::campoFloat(tr(Texto::TerrenoCapaTamano), &tamano, 0.1f, 0.01f, 10000.0f))
                 terreno.setCapaTamanoTextura(i, tamano);
-            std::string normal = capa.rutaNormal;
-            if (campoRuta("Mapa normal##normal_capa", normal, esImagen))
-                terreno.setCapaNormal(i, normal);
+
+            CampoArchivo campoNormal;
+            campoNormal.etiqueta = "Mapa normal";
+            campoNormal.vacio = tr(Texto::NingunaImagen);
+            if (campoArchivo(&contexto_, campoNormal, capa.rutaNormal, esImagen, nueva))
+                terreno.setCapaNormal(i, nueva);
             if (!capa.rutaNormal.empty()) {
-                ImGui::SameLine();
-                if (ImGui::Button("Quitar##quitar_normal_capa"))
-                    terreno.setCapaNormal(i, "");
                 float fuerzaN = capa.fuerzaNormal;
-                if (ImGui::DragFloat("Fuerza normal##fuerza_normal", &fuerzaN, 0.05f, 0.0f, 2.0f,
-                                     "%.2f"))
+                if (Widgets::campoFloat("Fuerza normal", &fuerzaN, 0.05f, 0.0f, 2.0f))
                     terreno.setCapaFuerzaNormal(i, fuerzaN);
             }
             bool antiTiling = capa.antiTiling;
-            if (ImGui::Checkbox("Anti-repeticion##anti_tiling", &antiTiling))
-                terreno.setCapaAntiTiling(i, antiTiling);
+            if (Widgets::casilla("Anti-repetición", &antiTiling)) terreno.setCapaAntiTiling(i, antiTiling);
             ImGui::BeginDisabled(terreno.cantidadCapas() <= 1);
-            if (ImGui::Button(Localizacion::etiqueta(Texto::TerrenoQuitarCapa).c_str())) quitar = i;
+            if (Widgets::botonAncho(tr(Texto::TerrenoQuitarCapa))) quitar = i;
             ImGui::EndDisabled();
-            ImGui::TreePop();
+            Widgets::terminarSeccion();
         }
         ImGui::PopID();
     }
 
     const bool lleno = terreno.cantidadCapas() >= Terreno::kCapasMax;
     ImGui::BeginDisabled(lleno);
-    const bool agregar = ImGui::Button(Localizacion::etiqueta(Texto::TerrenoAgregarCapa).c_str());
+    const bool agregar = Widgets::botonAncho(tr(Texto::TerrenoAgregarCapa));
     ImGui::EndDisabled();
+    Widgets::terminarSeccion();
 
     // Agregar o quitar es un comando: Ctrl+Z lo deshace con la pintura que
     // movio (la pintura solo se guarda si cambian los canales del splatmap).

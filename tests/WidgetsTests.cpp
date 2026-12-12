@@ -190,6 +190,85 @@ void losEjesTienenColorYEnGrisesSiguenDistinguiendose() {
     ImGui::DestroyContext();
 }
 
+void elRangoNoDejaElMaximoDebajoDelMinimo() {
+    crearContexto();
+    float minimo = 5.0f, maximo = 2.0f;
+    float borde = 0.0f, fin = 0.0f;
+    cuadro([&] {
+        borde = Widgets::bordeDerecho();
+        Widgets::campoRango("Vida", &minimo, &maximo);
+        fin = ImGui::GetItemRectMax().x;
+    });
+    CHECK(maximo >= minimo, "el maximo del rango no queda debajo del minimo");
+    CHECK(cerca(fin, borde), "el campo del maximo termina en el borde derecho");
+    ImGui::DestroyContext();
+}
+
+void elSegmentadoLlenaLaFilaYNoCambiaSinClic() {
+    crearContexto();
+    const char* modos[] = {"Pincel", "Borrador", "Relleno", "Rectangulo"};
+    int elegido = 2;
+    bool cambio = true;
+    float inicio = 0.0f, primero = 0.0f, borde = 0.0f, fin = 0.0f, y1 = 0.0f, y2 = 0.0f;
+    cuadro([&] {
+        inicio = ImGui::GetCursorScreenPos().x;
+        borde = Widgets::bordeDerecho();
+        cambio = Widgets::segmentado(modos, 4, &elegido, 2);
+        fin = ImGui::GetItemRectMax().x;
+        y2 = ImGui::GetItemRectMin().y;
+    });
+    cuadro([&] {
+        primero = ImGui::GetCursorScreenPos().x;
+        y1 = ImGui::GetCursorScreenPos().y;
+        Widgets::segmentado(modos, 4, &elegido, 2);
+    });
+    CHECK(!cambio, "sin clic el segmentado no informa cambios");
+    CHECK(elegido == 2, "sin clic la opcion elegida queda igual");
+    CHECK(cerca(primero, inicio), "el primer boton empieza en el borde izquierdo");
+    CHECK(cerca(fin, borde), "el ultimo boton termina en el borde derecho");
+    CHECK(y2 > y1, "con dos columnas, los botones siguen en una segunda fila");
+    ImGui::DestroyContext();
+}
+
+void elVectorSinEtiquetaUsaTodoElAncho() {
+    crearContexto();
+    float pos[3] = {0.0f, 0.0f, 0.0f};
+    float borde = 0.0f, finSin = 0.0f, zSin = 0.0f, zCon = 0.0f;
+    cuadro([&] {
+        borde = Widgets::bordeDerecho();
+        Widgets::campoVector(nullptr, pos, 3);
+        finSin = ImGui::GetItemRectMax().x;
+        zSin = ImGui::GetItemRectMin().x;
+        Widgets::campoVector3("Posicion", pos);
+        zCon = ImGui::GetItemRectMin().x;
+    });
+    CHECK(cerca(finSin, borde), "sin etiqueta el vector igual termina en el borde");
+    CHECK(zSin < zCon - 20.0f, "sin etiqueta los ejes ocupan tambien la columna de etiquetas");
+    ImGui::DestroyContext();
+}
+
+void elDeslizadorDejaElNumeroAparteYNoCambiaSinTocar() {
+    crearContexto();
+    float valor = 0.5f;
+    float borde = 0.0f, finBarra = 0.0f, inicioNumero = 0.0f, finNumero = 0.0f;
+    bool cambio = true;
+    cuadro([&] {
+        borde = Widgets::bordeDerecho();
+        cambio = Widgets::campoDeslizador("Fuerza", &valor, 0.0f, 1.0f).cambio;
+        finNumero = ImGui::GetItemRectMax().x;
+        inicioNumero = ImGui::GetItemRectMin().x;
+    });
+    cuadro([&] {
+        Widgets::etiqueta("Fuerza");
+        finBarra = ImGui::GetCursorScreenPos().x;
+    });
+    CHECK(!cambio, "sin tocarlo el deslizador no informa cambios");
+    CHECK(cerca(valor, 0.5f), "sin tocarlo el valor queda igual");
+    CHECK(cerca(finNumero, borde), "el numero termina en el borde derecho");
+    CHECK(inicioNumero > finBarra + 20.0f, "el numero va aparte, a la derecha de la barra");
+    ImGui::DestroyContext();
+}
+
 }  // namespace
 
 int main() {
@@ -200,6 +279,10 @@ int main() {
     laEtiquetaOcupaElTreintaYOchoPorCiento();
     elVectorLlenaLaFilaHastaElBorde();
     losEjesTienenColorYEnGrisesSiguenDistinguiendose();
+    elRangoNoDejaElMaximoDebajoDelMinimo();
+    elSegmentadoLlenaLaFilaYNoCambiaSinClic();
+    elVectorSinEtiquetaUsaTodoElAncho();
+    elDeslizadorDejaElNumeroAparteYNoCambiaSinTocar();
     std::cout << (total - fallos) << "/" << total << " pruebas de widgets OK" << std::endl;
     return fallos == 0 ? 0 : 1;
 }

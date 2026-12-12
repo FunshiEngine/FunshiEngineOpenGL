@@ -251,8 +251,8 @@ Edicion campoVector(const char* texto, float* valores, int componentes, float pa
                     float maximo, const char* formato) {
     static const char* letras[4] = {"X", "Y", "Z", "W"};
     componentes = std::clamp(componentes, 1, 4);
-    etiqueta(texto);
-    ImGui::PushID(texto);
+    if (texto) etiqueta(texto);
+    ImGui::PushID(texto ? texto : "##vector");
 
     const ImGuiStyle& estilo = ImGui::GetStyle();
     const float separacion = Ui::px(4.0f);
@@ -324,6 +324,30 @@ Edicion campoEntero(const char* texto, int* valor, float paso, int minimo, int m
     ImGui::SetNextItemWidth(anchoValor());
     const bool cambio = ImGui::DragInt("##valor", valor, paso, minimo, maximo);
     const Edicion e = edicionDelItem(cambio);
+    ImGui::PopID();
+    return e;
+}
+
+Edicion campoDeslizador(const char* texto, float* valor, float minimo, float maximo,
+                        const char* formato, int banderas) {
+    etiqueta(texto);
+    ImGui::PushID(texto);
+    const float separacion = ImGui::GetStyle().ItemInnerSpacing.x;
+    const float inicio = ImGui::GetCursorScreenPos().x;
+    const float total = std::max(1.0f, bordeDerecho() - inicio);
+    const float anchoNumero = std::min(std::floor(total * 0.35f), Ui::px(64.0f));
+    const float anchoBarra = std::max(1.0f, total - anchoNumero - separacion);
+    Edicion e;
+    ImGui::SetNextItemWidth(anchoBarra);
+    e |= edicionDelItem(ImGui::SliderFloat("##barra", valor, minimo, maximo, "",
+                                           static_cast<ImGuiSliderFlags>(banderas)));
+    ImGui::SameLine(0.0f, 0.0f);
+    ImGui::SetCursorScreenPos(
+        ImVec2(inicio + anchoBarra + separacion, ImGui::GetCursorScreenPos().y));
+    ImGui::SetNextItemWidth(std::max(1.0f, inicio + total - ImGui::GetCursorScreenPos().x));
+    const float paso = (maximo - minimo) / 200.0f;
+    e |= edicionDelItem(ImGui::DragFloat("##numero", valor, paso, minimo, maximo, formato,
+                                         ImGuiSliderFlags_AlwaysClamp));
     ImGui::PopID();
     return e;
 }
@@ -475,10 +499,47 @@ int filaBotones(const char* const* textos, int cantidad, bool deshabilitado) {
     return apretado;
 }
 
+bool segmentado(const char* const* textos, int cantidad, int* elegido, int columnas) {
+    if (cantidad <= 0) return false;
+    if (columnas <= 0 || columnas > cantidad) columnas = cantidad;
+    const ImGuiStyle& estilo = ImGui::GetStyle();
+    const float inicio = ImGui::GetCursorScreenPos().x;
+    const float total = std::max(1.0f, bordeDerecho() - inicio);
+    const float separacion = Ui::px(2.0f);
+    const float alto = ImGui::GetFrameHeight();
+    bool cambio = false;
+    ImGui::PushID("##segmentado");
+    for (int i = 0; i < cantidad; ++i) {
+        const int columna = i % columnas;
+        if (columna > 0) ImGui::SameLine(0.0f, separacion);
+        // Cada boton empieza y termina en un pixel entero calculado desde el
+        // inicio de la fila, asi las columnas quedan alineadas entre filas.
+        const float x0 = std::floor(inicio + columna * (total + separacion) / columnas);
+        const float x1 = columna == columnas - 1
+                             ? inicio + total
+                             : std::floor(inicio + (columna + 1) * (total + separacion) / columnas) - separacion;
+        ImGui::SetCursorScreenPos(ImVec2(x0, ImGui::GetCursorScreenPos().y));
+        const bool activo = elegido && *elegido == i;
+        if (activo) {
+            ImGui::PushStyleColor(ImGuiCol_Button, estilo.Colors[ImGuiCol_ButtonActive]);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, estilo.Colors[ImGuiCol_ButtonActive]);
+        }
+        ImGui::PushID(i);
+        if (ImGui::Button(textos[i], ImVec2(std::max(1.0f, x1 - x0), alto))) {
+            if (elegido) *elegido = i;
+            cambio = true;
+        }
+        ImGui::PopID();
+        if (activo) ImGui::PopStyleColor(2);
+    }
+    ImGui::PopID();
+    return cambio;
+}
+
 AccionCampoObjeto campoObjeto(const char* texto, const CampoObjeto& campo) {
     AccionCampoObjeto accion;
-    etiqueta(texto);
-    ImGui::PushID(texto);
+    if (texto) etiqueta(texto);
+    ImGui::PushID(texto ? texto : "##objeto");
     ImGuiContext& g = *GImGui;
     const ImGuiStyle& estilo = ImGui::GetStyle();
     const float alto = ImGui::GetFrameHeight();

@@ -33,6 +33,10 @@ class SettingsInterfazGrafica : public SettingsComponent {
 public:
     explicit SettingsInterfazGrafica(GameObject* gameObject);
     void showDataComponent() override;
+    // La casilla de activa va en la cabecera de la caja del inspector.
+    bool tieneActivoEnCabecera() override;
+    bool activoEnCabecera() override;
+    void fijarActivoEnCabecera(bool activo) override;
     Component* getComponent() override {
         return objetivo<InterfazGrafica>(gameObject);
     }
