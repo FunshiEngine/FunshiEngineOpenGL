@@ -119,6 +119,10 @@ bool casilla(const char* texto, bool* valor);
 bool ejesBool(const char* texto, bool* x, bool* y, bool* z);
 // Fila con un entero que se arrastra o se escribe.
 Edicion campoEntero(const char* texto, int* valor, float paso = 0.1f, int minimo = 0, int maximo = 0);
+// Fila con un minimo y un maximo lado a lado (por ejemplo, vida minima y
+// maxima). El maximo no baja del minimo.
+Edicion campoRango(const char* texto, float* minimo, float* maximo, float paso = 0.05f,
+                   float limiteBajo = 0.0f, float limiteAlto = 0.0f, const char* formato = "%.2f");
 // Fila con un desplegable de opciones fijas.
 bool campoCombo(const char* texto, int* actual, const char* const* opciones, int cantidad);
 // Fila con un campo de texto a todo el ancho del valor. Devuelve el resultado

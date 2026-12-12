@@ -30,6 +30,7 @@
 #include "../Widgets/Widgets.h"
 #include "../../FileManager/FileManager.h"
 #include "../../Herramientas/IconosGUI/IconosGUI.h"
+#include "../../Localizacion/Localizacion.h"
 
 namespace {
 
@@ -129,4 +130,46 @@ bool SelectorArchivoProyecto::dibujar(const EntornoPanel& entorno, const std::st
     if (!alguno) ImGui::TextDisabled("%s", textos.vacia);
     ImGui::EndPopup();
     return eligio;
+}
+
+bool campoArchivo(const EntornoPanel* entorno, const CampoArchivo& campo, const std::string& actual,
+                  const SelectorArchivoProyecto::Filtro& filtro, std::string& nueva) {
+    static SelectorArchivoProyecto selector;
+    static const EntornoPanel vacio{};
+    const EntornoPanel& e = entorno ? *entorno : vacio;
+    using Localizacion::tr;
+    using Localizacion::Texto;
+
+    const std::string nombre = std::filesystem::path(actual).filename().string();
+    Widgets::CampoObjeto datos;
+    datos.nombre = nombre.c_str();
+    datos.nombreVacio = campo.vacio;
+    datos.detalle = actual.c_str();
+    if (e.iconos && !actual.empty())
+        datos.icono = e.iconos->getIconoPorExtension(SelectorArchivoProyecto::extension(actual));
+    ImGui::PushID(campo.etiqueta);
+    const Widgets::AccionCampoObjeto accion = Widgets::campoObjeto(campo.etiqueta, datos);
+    bool cambio = false;
+    if (ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
+            const char* soltada = static_cast<const char*>(payload->Data);
+            if (soltada && *soltada && (!filtro || filtro(soltada))) {
+                nueva = soltada;
+                cambio = true;
+            }
+        }
+        ImGui::EndDragDropTarget();
+    }
+    if (accion.elegir) selector.abrir(e, filtro);
+    SelectorArchivoProyecto::Textos textos;
+    textos.pista = tr(Texto::BuscarArchivo);
+    textos.vacia = tr(Texto::SinArchivosEnProyecto);
+    textos.ninguno = campo.conNinguno ? campo.vacio : nullptr;
+    std::string elegida;
+    if (selector.dibujar(e, actual, textos, elegida)) {
+        nueva = elegida;
+        cambio = true;
+    }
+    ImGui::PopID();
+    return cambio && nueva != actual;
 }

@@ -328,6 +328,33 @@ Edicion campoEntero(const char* texto, int* valor, float paso, int minimo, int m
     return e;
 }
 
+Edicion campoRango(const char* texto, float* minimo, float* maximo, float paso, float limiteBajo,
+                   float limiteAlto, const char* formato) {
+    etiqueta(texto);
+    ImGui::PushID(texto);
+    const float guion = ImGui::CalcTextSize("-").x + Ui::px(8.0f);
+    const float inicio = ImGui::GetCursorScreenPos().x;
+    const float total = std::max(1.0f, bordeDerecho() - inicio);
+    const float cada = std::max(1.0f, std::floor((total - guion) * 0.5f));
+    Edicion e;
+    ImGui::SetNextItemWidth(cada);
+    e |= edicionDelItem(ImGui::DragFloat("##minimo", minimo, paso, limiteBajo, limiteAlto, formato));
+    ImGui::SameLine(0.0f, 0.0f);
+    ImGui::SetCursorScreenPos(ImVec2(inicio + cada, ImGui::GetCursorScreenPos().y));
+    ImGui::AlignTextToFramePadding();
+    const float anchoGuion = ImGui::CalcTextSize("-").x;
+    ImGui::SetCursorScreenPos(
+        ImVec2(inicio + cada + (guion - anchoGuion) * 0.5f, ImGui::GetCursorScreenPos().y));
+    ImGui::TextDisabled("-");
+    ImGui::SameLine(0.0f, 0.0f);
+    ImGui::SetCursorScreenPos(ImVec2(inicio + cada + guion, ImGui::GetCursorScreenPos().y));
+    ImGui::SetNextItemWidth(std::max(1.0f, inicio + total - (inicio + cada + guion)));
+    e |= edicionDelItem(ImGui::DragFloat("##maximo", maximo, paso, limiteBajo, limiteAlto, formato));
+    if (*maximo < *minimo) *maximo = *minimo;
+    ImGui::PopID();
+    return e;
+}
+
 bool campoCombo(const char* texto, int* actual, const char* const* opciones, int cantidad) {
     etiqueta(texto);
     ImGui::PushID(texto);

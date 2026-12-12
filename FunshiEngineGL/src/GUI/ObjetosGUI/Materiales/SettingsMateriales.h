@@ -40,6 +40,8 @@ private:
     std::vector<int> presetsAplicados_;
     // Nombre de la region nueva que se esta anadiendo.
     std::string nombreNuevaRegion_;
+    // Resultado de la ultima sincronizacion o alta, visible hasta la proxima.
+    std::string mensaje_;
 
 public:
     SettingsMateriales(GameObject* gameObject, EditorController* editor,

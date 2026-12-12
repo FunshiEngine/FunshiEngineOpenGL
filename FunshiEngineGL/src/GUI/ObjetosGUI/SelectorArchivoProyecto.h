@@ -66,4 +66,17 @@ private:
     float x_ = 0.0f, y_ = 0.0f, ancho_ = 0.0f;
 };
 
+// Fila completa de un archivo: campo con icono y nombre (ruta en el tooltip),
+// soltar desde el explorador y boton redondo con la lista del proyecto. Las
+// rutas que no pasan el filtro se ignoran. Devuelve true cuando se suelta o se
+// elige un archivo (nueva = ruta absoluta) o Ninguno (nueva = ""). Usa una
+// lista compartida: solo puede haber una abierta a la vez.
+struct CampoArchivo {
+    const char* etiqueta = "";
+    const char* vacio = "";        // texto en gris si no hay archivo
+    bool conNinguno = true;        // fila "vacio" en la lista para quitarlo
+};
+bool campoArchivo(const EntornoPanel* entorno, const CampoArchivo& campo, const std::string& actual,
+                  const SelectorArchivoProyecto::Filtro& filtro, std::string& nueva);
+
 #endif
