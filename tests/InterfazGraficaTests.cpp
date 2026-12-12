@@ -33,6 +33,8 @@
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/InterfacesJuego.h"
 #include "../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h"
+#include "../FunshiEngineGL/src/Scenes/Registro/PropiedadesEscenaRaiz.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../FunshiEngineGL/src/UI/KotlinUI/MotorInterfazKotlin.h"
 
 #if defined(FUNSHI_JAVA)
@@ -212,6 +214,36 @@ void probarPrioridadEntradaPorZLocalYScriptServicesV17() {
         MotorScript::inyectarEscenasScript(nullptr);
         check(srv->cantidadEscenas() == 0,
               "inyectarEscenasScript(nullptr) desconecta las escenas");
+    }
+
+    // ScriptServices v19: propiedades de la escena abierta
+    {
+        check(srv->version >= 19 && MotorScript::versionRuntimeScript >= 24,
+              "ScriptServices expone v19 y versionRuntimeScript >= 24");
+        check(srv->luzAmbiente(0) == 0.0f && !srv->nieblaActiva() &&
+                  srv->nieblaFin() == 0.0f,
+              "sin escena los lectores de propiedades devuelven cero");
+        srv->fijarNieblaActiva(true);  // sin escena no hace nada ni se cae
+
+        SceneRegistry escena;
+        MotorScript::inyectarServiciosScript(nullptr, &escena, nullptr);
+        srv->fijarLuzAmbiente(0.2f, 0.4f, 0.6f);
+        srv->fijarNieblaActiva(true);
+        srv->fijarColorNiebla(0.9f, 0.8f, 0.7f);
+        srv->fijarDistanciaNiebla(5.0f, 40.0f);
+        srv->fijarGravedadGlobal(0.0f, -3.0f, 0.0f);
+        check(srv->luzAmbiente(1) == 0.4f && srv->luzAmbiente(9) == 0.0f,
+              "luzAmbiente lee por canal");
+        check(srv->nieblaActiva() && srv->colorNiebla(2) == 0.7f &&
+                  srv->nieblaInicio() == 5.0f && srv->nieblaFin() == 40.0f,
+              "los scripts leen y cambian la niebla de la escena");
+        const PropiedadesEscena* props = PropiedadesEscenaRaiz::de(&escena);
+        check(props && props->luzAmbiente()[2] == 0.6f &&
+                  props->nieblaActiva() && props->gravedad()[1] == -3.0f,
+              "los cambios quedan en las propiedades de la raiz, gravedad incluida");
+        MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+        check(!srv->nieblaActiva(),
+              "al desconectar la escena los servicios dejan de leerla");
     }
 
     SceneRegistry reg;

@@ -198,6 +198,16 @@ pub struct ScriptServices {
     pub escena_actual: extern "C" fn() -> *const c_char,
     pub cantidad_escenas: extern "C" fn() -> c_int,
     pub nombre_escena: extern "C" fn(c_int) -> *const c_char,
+    // v19: propiedades de la escena abierta
+    pub luz_ambiente: extern "C" fn(c_int) -> f32,
+    pub fijar_luz_ambiente: extern "C" fn(f32, f32, f32),
+    pub niebla_activa: extern "C" fn() -> bool,
+    pub fijar_niebla_activa: extern "C" fn(bool),
+    pub color_niebla: extern "C" fn(c_int) -> f32,
+    pub fijar_color_niebla: extern "C" fn(f32, f32, f32),
+    pub niebla_inicio: extern "C" fn() -> f32,
+    pub niebla_fin: extern "C" fn() -> f32,
+    pub fijar_distancia_niebla: extern "C" fn(f32, f32),
     pub version: c_int,
 }
 
@@ -338,6 +348,45 @@ impl Escenas {
     pub fn nombre(&self, indice: i32) -> String {
         if !self.disponible() { return String::new(); }
         Self::texto(unsafe { ((*self.srv).nombre_escena)(indice) })
+    }
+
+    /// Luz ambiente de la escena abierta (colores de 0 a 1).
+    pub fn luz_ambiente(&self) -> Vec3 {
+        if !self.disponible() { return Vec3::default(); }
+        let f = unsafe { (*self.srv).luz_ambiente };
+        Vec3 { x: f(0), y: f(1), z: f(2) }
+    }
+
+    pub fn fijar_luz_ambiente(&self, r: f32, g: f32, b: f32) {
+        if self.disponible() { unsafe { ((*self.srv).fijar_luz_ambiente)(r, g, b) } }
+    }
+
+    pub fn niebla_activa(&self) -> bool {
+        self.disponible() && unsafe { ((*self.srv).niebla_activa)() }
+    }
+
+    pub fn fijar_niebla_activa(&self, activa: bool) {
+        if self.disponible() { unsafe { ((*self.srv).fijar_niebla_activa)(activa) } }
+    }
+
+    pub fn color_niebla(&self) -> Vec3 {
+        if !self.disponible() { return Vec3::default(); }
+        let f = unsafe { (*self.srv).color_niebla };
+        Vec3 { x: f(0), y: f(1), z: f(2) }
+    }
+
+    pub fn fijar_color_niebla(&self, r: f32, g: f32, b: f32) {
+        if self.disponible() { unsafe { ((*self.srv).fijar_color_niebla)(r, g, b) } }
+    }
+
+    /// Distancias a la camara: donde empieza la niebla y donde ya tapa todo.
+    pub fn distancia_niebla(&self) -> (f32, f32) {
+        if !self.disponible() { return (0.0, 0.0); }
+        unsafe { (((*self.srv).niebla_inicio)(), ((*self.srv).niebla_fin)()) }
+    }
+
+    pub fn fijar_distancia_niebla(&self, inicio: f32, fin: f32) {
+        if self.disponible() { unsafe { ((*self.srv).fijar_distancia_niebla)(inicio, fin) } }
     }
 }
 

@@ -166,6 +166,15 @@ const char* SRC_NATIVO =
     "    public static native String escenaActual();\n"
     "    public static native int cantidadEscenas();\n"
     "    public static native String nombreEscena(int indice);\n"
+    "    public static native float luzAmbiente(int canal);\n"
+    "    public static native void fijarLuzAmbiente(float r, float g, float b);\n"
+    "    public static native boolean nieblaActiva();\n"
+    "    public static native void fijarNieblaActiva(boolean activa);\n"
+    "    public static native float colorNiebla(int canal);\n"
+    "    public static native void fijarColorNiebla(float r, float g, float b);\n"
+    "    public static native float nieblaInicio();\n"
+    "    public static native float nieblaFin();\n"
+    "    public static native void fijarDistanciaNiebla(float inicio, float fin);\n"
     "    private Nativo() {}\n"
     "}\n";
 // Classloader hijo (child-first) para HOT RELOAD real de Java: el classloader

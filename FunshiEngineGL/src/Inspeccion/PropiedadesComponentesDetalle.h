@@ -40,6 +40,7 @@
 #include "../Objetos/Componentes/Escena/Grid.h"
 #include "../Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "../Objetos/Componentes/Escena/Light.h"
+#include "../Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../Objetos/Componentes/Render/Material.h"
 #include "../Objetos/Componentes/Render/Materiales.h"
 #include "../Objetos/Componentes/Render/Model.h"

@@ -366,7 +366,17 @@ const ScriptServices* tablaServicios() {
         [](int indice) {
             return indice == 0 ? "Principal" : indice == 1 ? "Nivel 1" : "";
         },
-        18,  // version
+        // --- v19 (runtime v24): propiedades de la escena abierta ---
+        [](int canal) { return canal == 1 ? 0.5f : 0.25f; },
+        [](float, float, float) {},
+        []() { return true; },
+        [](bool) {},
+        [](int) { return 0.75f; },
+        [](float, float, float) {},
+        []() { return 10.0f; },
+        []() { return 80.0f; },
+        [](float, float) {},
+        19,  // version
     };
     return &servicios;
 }

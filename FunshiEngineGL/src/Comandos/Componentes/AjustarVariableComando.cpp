@@ -32,9 +32,9 @@ AjustarVariableComando::AjustarVariableComando(EditorController* ec,
       lector(std::move(fnLector)), escritor(std::move(fnEscritor)),
       valorNuevo(std::move(valor)) {
     // El valor anterior se captura al construir el comando: es lo que devuelve
-    // el deshacer. Si el componente no esta (o no se puede leer), el deshacer
+    // el deshacer. El id 0 es la raiz (propiedades de la escena). Si el componente no esta (o no se puede leer), el deshacer
     // no tendra nada que reponer.
-    if (sceneRegistry && objectId > 0 && lector) {
+    if (sceneRegistry && objectId >= 0 && lector) {
         GameObject* obj = sceneRegistry->getObjectByID(objectId);
         if (obj) {
             if (Component* comp = obj->getComponentByName(nombreComponente))
@@ -53,7 +53,7 @@ void AjustarVariableComando::deshacer() {
 
 void AjustarVariableComando::escribir(const std::string& valor) {
     ultimoError_.clear();
-    if (!sceneRegistry || objectId <= 0 || !escritor) return;
+    if (!sceneRegistry || objectId < 0 || !escritor) return;
     GameObject* obj = sceneRegistry->getObjectByID(objectId);
     if (!obj) return;
     Component* comp = obj->getComponentByName(nombreComponente);

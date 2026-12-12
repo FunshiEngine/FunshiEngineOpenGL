@@ -105,7 +105,8 @@ public:
     virtual std::optional<VistaObjeto> objetoPorId(int id) = 0;
 
     // Componentes de un objeto con sus variables y valores. La lista esta
-    // vacia si el objeto no existe.
+    // vacia si el objeto no existe. El id 0 es la escena: devuelve sus
+    // propiedades (PropiedadesEscena).
     virtual std::vector<VistaComponente> componentesDe(int idObjeto) = 0;
 
     // Tipos de componente que se pueden agregar, con su nombre canonico.
@@ -131,6 +132,7 @@ public:
 
     // Escribe una variable de un componente. El valor es texto: lo interpreta
     // el tipo de la variable (numero, booleano, vector o valor de enumeracion).
+    // Con id 0 escribe una propiedad de la escena (PropiedadesEscena).
     virtual bool asignarVariable(int idObjeto, const std::string& tipoComponente,
                                  const std::string& variable,
                                  const std::string& valor,

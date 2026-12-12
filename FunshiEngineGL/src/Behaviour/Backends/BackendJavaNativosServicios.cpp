@@ -590,3 +590,39 @@ jstring nativoNombreEscena(JNIEnv* env, jclass, jint indice) {
         MotorScript::tablaServicios()->nombreEscena(static_cast<int>(indice));
     return env->NewStringUTF(s ? nuevoNombreUTF8(s).c_str() : "");
 }
+
+jfloat nativoLuzAmbiente(JNIEnv*, jclass, jint canal) {
+    return MotorScript::tablaServicios()->luzAmbiente(static_cast<int>(canal));
+}
+
+void nativoFijarLuzAmbiente(JNIEnv*, jclass, jfloat r, jfloat g, jfloat b) {
+    MotorScript::tablaServicios()->fijarLuzAmbiente(r, g, b);
+}
+
+jboolean nativoNieblaActiva(JNIEnv*, jclass) {
+    return MotorScript::tablaServicios()->nieblaActiva() ? JNI_TRUE : JNI_FALSE;
+}
+
+void nativoFijarNieblaActiva(JNIEnv*, jclass, jboolean activa) {
+    MotorScript::tablaServicios()->fijarNieblaActiva(activa == JNI_TRUE);
+}
+
+jfloat nativoColorNiebla(JNIEnv*, jclass, jint canal) {
+    return MotorScript::tablaServicios()->colorNiebla(static_cast<int>(canal));
+}
+
+void nativoFijarColorNiebla(JNIEnv*, jclass, jfloat r, jfloat g, jfloat b) {
+    MotorScript::tablaServicios()->fijarColorNiebla(r, g, b);
+}
+
+jfloat nativoNieblaInicio(JNIEnv*, jclass) {
+    return MotorScript::tablaServicios()->nieblaInicio();
+}
+
+jfloat nativoNieblaFin(JNIEnv*, jclass) {
+    return MotorScript::tablaServicios()->nieblaFin();
+}
+
+void nativoFijarDistanciaNiebla(JNIEnv*, jclass, jfloat inicio, jfloat fin) {
+    MotorScript::tablaServicios()->fijarDistanciaNiebla(inicio, fin);
+}

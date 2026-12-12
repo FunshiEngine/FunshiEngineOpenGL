@@ -461,6 +461,15 @@ jboolean nativoCargarEscena(JNIEnv* env, jclass, jstring nombre);
 jstring nativoEscenaActual(JNIEnv* env, jclass);
 jint nativoCantidadEscenas(JNIEnv*, jclass);
 jstring nativoNombreEscena(JNIEnv* env, jclass, jint indice);
+jfloat nativoLuzAmbiente(JNIEnv*, jclass, jint canal);
+void nativoFijarLuzAmbiente(JNIEnv*, jclass, jfloat r, jfloat g, jfloat b);
+jboolean nativoNieblaActiva(JNIEnv*, jclass);
+void nativoFijarNieblaActiva(JNIEnv*, jclass, jboolean activa);
+jfloat nativoColorNiebla(JNIEnv*, jclass, jint canal);
+void nativoFijarColorNiebla(JNIEnv*, jclass, jfloat r, jfloat g, jfloat b);
+jfloat nativoNieblaInicio(JNIEnv*, jclass);
+jfloat nativoNieblaFin(JNIEnv*, jclass);
+void nativoFijarDistanciaNiebla(JNIEnv*, jclass, jfloat inicio, jfloat fin);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
 bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
                               std::string& sdkDirOut,

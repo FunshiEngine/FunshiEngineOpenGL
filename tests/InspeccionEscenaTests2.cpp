@@ -166,6 +166,37 @@ void probarRangosCamara() {
           "el fov rechazado no cambio; pintar y orthoSize se leen de vuelta");
 }
 
+// --- Propiedades de la escena (id 0) ---------------------------------------------
+void probarPropiedadesDeEscena() {
+    Contexto ctx;
+    std::string error;
+    const std::vector<VistaComponente> componentes = ctx.api.componentesDe(0);
+    CHECK(componentes.size() == 1 && componentes[0].tipo == "PropiedadesEscena",
+          "la escena (id 0) muestra solo sus propiedades");
+    bool tieneGravedad = false;
+    if (!componentes.empty())
+        for (const MotorInspeccion::VistaVariable& v : componentes[0].variables)
+            if (v.nombre == "gravity" && v.tipo == "Vec3") tieneGravedad = true;
+    CHECK(tieneGravedad, "las propiedades exponen la gravedad como Vec3");
+
+    CHECK(ctx.api.asignarVariable(0, "PropiedadesEscena", "gravity", "0 -3 0", error) &&
+              ctx.api.asignarVariable(0, "PropiedadesEscena", "fogEnabled", "true", error) &&
+              ctx.api.asignarVariable(0, "PropiedadesEscena", "fogEnd", "40", error),
+          "se asignan gravedad, niebla y distancia de la escena");
+    const PropiedadesEscena* props = PropiedadesEscenaRaiz::de(&ctx.escena);
+    CHECK(props && props->gravedad()[1] == -3.0f && props->nieblaActiva() &&
+              props->nieblaFin() == 40.0f,
+          "los valores quedan en la raiz");
+    ctx.editor.deshacer();
+    CHECK(props && props->nieblaFin() != 40.0f,
+          "asignar una propiedad de la escena se puede deshacer");
+    CHECK(!ctx.api.asignarVariable(0, "Transform", "position", "1 2 3", error) &&
+              !error.empty(),
+          "la escena no acepta componentes de objeto");
+    CHECK(!ctx.api.objetoPorId(0).has_value(),
+          "el id 0 sigue sin ser un objeto de la lista");
+}
+
 int main() {
     probarTextoValor();
     probarCatalogo();
@@ -177,6 +208,7 @@ int main() {
     probarGuardarCargar();
     probarEmisorParticulasTexturePath();
     probarRangosCamara();
+    probarPropiedadesDeEscena();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 23;
+constexpr int versionRuntimeScript = 24;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -439,6 +439,23 @@ struct ScriptServices {
     int (*cantidadEscenas)();
     // Nombre de la escena en esa posicion ("" fuera de rango).
     const char* (*nombreEscena)(int indice);
+
+    // --- v19 (runtime v24): propiedades de la escena abierta ---
+    // Los colores van de 0 a 1 y se leen por canal (0 rojo, 1 verde, 2 azul).
+    // Sin escena abierta los lectores devuelven 0 (falso) y los demas no
+    // hacen nada. Los cambios hechos en Play se descartan al detener, igual
+    // que el resto de la escena. fijarGravedadGlobal tambien actualiza la
+    // gravedad guardada en las propiedades.
+    float (*luzAmbiente)(int canal);
+    void (*fijarLuzAmbiente)(float r, float g, float b);
+    bool (*nieblaActiva)();
+    void (*fijarNieblaActiva)(bool activa);
+    float (*colorNiebla)(int canal);
+    void (*fijarColorNiebla)(float r, float g, float b);
+    // Distancia a la camara donde empieza la niebla y donde ya tapa todo.
+    float (*nieblaInicio)();
+    float (*nieblaFin)();
+    void (*fijarDistanciaNiebla)(float inicio, float fin);
 
     // Version de la tabla (siempre al final).
     int version;
