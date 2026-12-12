@@ -25,33 +25,17 @@
 
 using Localizacion::Texto;
 #include <imgui.h>
-#include <algorithm>
-#include <cctype>
-#include <cfloat>
 #include <filesystem>
 #include <iostream>
 #include <string>
 
 #include "../CambioPanel.h"
 #include "../../Widgets/Widgets.h"
-#include "../../../FileManager/FileManager.h"
 #include "../../../Herramientas/IconosGUI/IconosGUI.h"
 
 SettingsModel::SettingsModel(GameObject* objeto)
     : SettingsComponent(demangle(typeid(Model).name())),
       myModel(objeto ? objeto->getComponent<Model>() : nullptr) {}
-
-namespace {
-
-std::string extensionDe(const std::string& ruta) {
-    // Con el punto, como lo espera IconosGUI::getIconoPorExtension.
-    std::string ext = std::filesystem::path(ruta).extension().string();
-    std::transform(ext.begin(), ext.end(), ext.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return ext;
-}
-
-}  // namespace
 
 void SettingsModel::asignarRuta(const std::string& ruta) {
     if (!myModel || ruta == myModel->getPath()) return;
@@ -76,28 +60,6 @@ void SettingsModel::asignarRuta(const std::string& ruta) {
                           [fijar, anterior]() { fijar(anterior); });
 }
 
-void SettingsModel::buscarModelos() {
-    modelos_.clear();
-    if (!contexto_.archivos) return;
-    std::error_code codigo;
-    const std::filesystem::path raiz(contexto_.archivos->getPathProyect());
-    constexpr size_t kMaximo = 500;
-    for (std::filesystem::recursive_directory_iterator it(
-             raiz, std::filesystem::directory_options::skip_permission_denied, codigo),
-         fin;
-         it != fin && modelos_.size() < kMaximo; it.increment(codigo)) {
-        if (codigo) break;
-        if (!it->is_regular_file(codigo)) continue;
-        const std::string ruta = it->path().string();
-        if (!AssimpMeshLoader::puedeLeerFormato(ruta)) continue;
-        std::string relativa = std::filesystem::relative(it->path(), raiz, codigo).generic_string();
-        if (codigo || relativa.empty()) relativa = it->path().filename().string();
-        modelos_.push_back({ruta, relativa});
-    }
-    std::sort(modelos_.begin(), modelos_.end(),
-              [](const Entrada& a, const Entrada& b) { return a.relativa < b.relativa; });
-}
-
 void SettingsModel::showDataComponent() {
     if (!myModel) return;
     using Localizacion::tr;
@@ -109,7 +71,7 @@ void SettingsModel::showDataComponent() {
     campo.nombreVacio = tr(Texto::NingunModelo);
     campo.detalle = ruta.c_str();
     if (contexto_.iconos && !ruta.empty())
-        campo.icono = contexto_.iconos->getIconoPorExtension(extensionDe(ruta));
+        campo.icono = contexto_.iconos->getIconoPorExtension(SelectorArchivoProyecto::extension(ruta));
     const Widgets::AccionCampoObjeto accion = Widgets::campoObjeto(tr(Texto::Malla), campo);
 
     // Se puede soltar un archivo del explorador sobre el campo.
@@ -121,45 +83,13 @@ void SettingsModel::showDataComponent() {
     }
 
     // El boton de la derecha abre la lista de modelos del proyecto.
-    if (accion.elegir) {
-        buscarModelos();
-        filtro_.fill('\0');
-        ImGui::OpenPopup("##elegirModelo");
-    }
-    ImGui::SetNextWindowSizeConstraints(ImVec2(Widgets::anchoValor(), 0.0f),
-                                        ImVec2(FLT_MAX, ImGui::GetFontSize() * 24.0f));
-    if (ImGui::BeginPopup("##elegirModelo")) {
-        if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        ImGui::InputTextWithHint("##filtro", tr(Texto::BuscarModelo), filtro_.data(), filtro_.size());
-        ImGui::Separator();
-        std::string filtro(filtro_.data());
-        std::transform(filtro.begin(), filtro.end(), filtro.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        bool alguno = false;
-        const float lado = ImGui::GetFontSize();
-        for (const Entrada& e : modelos_) {
-            std::string minusculas = e.relativa;
-            std::transform(minusculas.begin(), minusculas.end(), minusculas.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            if (!filtro.empty() && minusculas.find(filtro) == std::string::npos) continue;
-            alguno = true;
-            ImGui::PushID(e.ruta.c_str());
-            const ImVec2 p = ImGui::GetCursorScreenPos();
-            const bool elegido = ImGui::Selectable("##modelo", e.ruta == ruta);
-            ImDrawList* lista = ImGui::GetWindowDrawList();
-            float x = p.x;
-            if (contexto_.iconos) {
-                const ImTextureID icono = contexto_.iconos->getIconoPorExtension(extensionDe(e.ruta));
-                if (icono != ImTextureID_Invalid)
-                    lista->AddImage(icono, p, ImVec2(p.x + lado, p.y + lado));
-                x += lado + ImGui::GetStyle().ItemInnerSpacing.x;
-            }
-            lista->AddText(ImVec2(x, p.y), ImGui::GetColorU32(ImGuiCol_Text), e.relativa.c_str());
-            if (elegido) asignarRuta(e.ruta);
-            ImGui::PopID();
-        }
-        if (!alguno) ImGui::TextDisabled("%s", tr(Texto::SinModelosEnProyecto));
-        ImGui::EndPopup();
-    }
+    if (accion.elegir)
+        selector_.abrir(contexto_, [](const std::string& r) {
+            return AssimpMeshLoader::puedeLeerFormato(r);
+        });
+    SelectorArchivoProyecto::Textos textos;
+    textos.pista = tr(Texto::BuscarModelo);
+    textos.vacia = tr(Texto::SinModelosEnProyecto);
+    std::string elegida;
+    if (selector_.dibujar(contexto_, ruta, textos, elegida)) asignarRuta(elegida);
 }

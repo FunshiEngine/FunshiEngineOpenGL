@@ -18,6 +18,8 @@
 */
 #include "Widgets.h"
 
+#include <cstdarg>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -316,6 +318,43 @@ bool casilla(const char* texto, bool* valor) {
     return cambio;
 }
 
+Edicion campoEntero(const char* texto, int* valor, float paso, int minimo, int maximo) {
+    etiqueta(texto);
+    ImGui::PushID(texto);
+    ImGui::SetNextItemWidth(anchoValor());
+    const bool cambio = ImGui::DragInt("##valor", valor, paso, minimo, maximo);
+    const Edicion e = edicionDelItem(cambio);
+    ImGui::PopID();
+    return e;
+}
+
+bool campoCombo(const char* texto, int* actual, const char* const* opciones, int cantidad) {
+    etiqueta(texto);
+    ImGui::PushID(texto);
+    ImGui::SetNextItemWidth(anchoValor());
+    const bool cambio = ImGui::Combo("##valor", actual, opciones, cantidad);
+    ImGui::PopID();
+    return cambio;
+}
+
+bool campoTexto(const char* texto, char* buffer, size_t tamano, int banderas) {
+    etiqueta(texto);
+    ImGui::PushID(texto);
+    ImGui::SetNextItemWidth(anchoValor());
+    const bool cambio = ImGui::InputText("##valor", buffer, tamano, banderas);
+    ImGui::PopID();
+    return cambio;
+}
+
+void nota(const char* formato, ...) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    va_list args;
+    va_start(args, formato);
+    ImGui::TextWrappedV(formato, args);
+    va_end(args);
+    ImGui::PopStyleColor();
+}
+
 bool ejesBool(const char* texto, bool* x, bool* y, bool* z) {
     bool* ejes[3] = {x, y, z};
     static const char* letras[3] = {"X", "Y", "Z"};
@@ -356,6 +395,57 @@ Edicion campoColor(const char* texto, float* rgb, bool conHex) {
     }
     ImGui::PopID();
     return e;
+}
+
+Edicion campoColor4(const char* texto, float* rgba, bool conHex) {
+    etiqueta(texto);
+    ImGui::PushID(texto);
+    const float alto = ImGui::GetFrameHeight();
+    const ImGuiColorEditFlags base = ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_NoTooltip;
+    const bool cambioMuestra = ImGui::ColorButton(
+        "##muestra", ImVec4(rgba[0], rgba[1], rgba[2], rgba[3]),
+        base | ImGuiColorEditFlags_NoBorder | ImGuiColorEditFlags_AlphaPreviewHalf,
+        ImVec2(std::round(alto * 1.25f), alto));
+    if (cambioMuestra) ImGui::OpenPopup("##selector");
+    Edicion e;
+    if (ImGui::BeginPopup("##selector")) {
+        const bool cambio = ImGui::ColorPicker4(
+            "##picker", rgba,
+            base | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_DisplayRGB |
+                ImGuiColorEditFlags_DisplayHex);
+        e |= edicionDelItem(cambio);
+        ImGui::EndPopup();
+    }
+    if (conHex) {
+        ImGui::SameLine(0.0f, Ui::px(4.0f));
+        ImGui::SetNextItemWidth(anchoValor());
+        const bool cambio = ImGui::ColorEdit4(
+            "##hex", rgba, base | ImGuiColorEditFlags_NoSmallPreview | ImGuiColorEditFlags_DisplayHex);
+        e |= edicionDelItem(cambio);
+    }
+    ImGui::PopID();
+    return e;
+}
+
+int filaBotones(const char* const* textos, int cantidad, bool deshabilitado) {
+    if (cantidad <= 0) return -1;
+    const float separacion = Ui::px(4.0f);
+    const float inicio = ImGui::GetCursorScreenPos().x;
+    const float total = std::max(1.0f, bordeDerecho() - inicio);
+    const float porBoton = std::max(1.0f, (total - separacion * (cantidad - 1)) / cantidad);
+    int apretado = -1;
+    ImGui::BeginDisabled(deshabilitado);
+    for (int i = 0; i < cantidad; ++i) {
+        if (i > 0) ImGui::SameLine(0.0f, separacion);
+        const float fin = i == cantidad - 1 ? inicio + total
+                                            : std::floor(inicio + (i + 1) * porBoton + i * separacion);
+        ImGui::PushID(i);
+        if (ImGui::Button(textos[i], ImVec2(std::max(1.0f, fin - ImGui::GetCursorScreenPos().x), 0.0f)))
+            apretado = i;
+        ImGui::PopID();
+    }
+    ImGui::EndDisabled();
+    return apretado;
 }
 
 AccionCampoObjeto campoObjeto(const char* texto, const CampoObjeto& campo) {

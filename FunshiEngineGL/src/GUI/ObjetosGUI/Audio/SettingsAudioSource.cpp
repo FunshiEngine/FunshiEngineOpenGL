@@ -28,74 +28,88 @@
 #include <iostream>
 #include <string>
 #include "../../../Localizacion/Localizacion.h"
+#include "../../../Herramientas/IconosGUI/IconosGUI.h"
+#include "../CambioPanel.h"
+#include "../../Widgets/Widgets.h"
+
+#include <filesystem>
 
 using Localizacion::Texto;
 
 SettingsAudioSource::SettingsAudioSource(GameObject* gameObject)
     : SettingsComponent(demangle(typeid(AudioSource).name())), gameObject(gameObject) {}
 
+void SettingsAudioSource::asignarClip(const std::string& ruta) {
+    AudioSource* source = objetivo<AudioSource>(gameObject);
+    if (!source || ruta == source->getRutaClip()) return;
+    // Se filtra aqui y no en el componente: el componente guarda cualquier
+    // cadena porque todas las rutas se serializan, y el formato solo importa
+    // al elegir el archivo que se va a reproducir. Una ruta vacia lo quita.
+    if (!ruta.empty() && !esArchivoAudio(ruta)) {
+        std::cerr << "[Audio] el archivo arrastrado no es un formato de "
+                     "audio (wav/ogg/mp3/flac); ruta sin asignar: "
+                  << ruta << std::endl;
+        return;
+    }
+    auto buscar = CambioPanel::localizador(
+        contexto_.editor, contexto_.objeto ? contexto_.objeto : gameObject, source,
+        [](GameObject* o) -> Component* { return o->getComponent<AudioSource>(); });
+    const std::string anterior = source->getRutaClip();
+    auto fijar = [buscar](const std::string& valor) {
+        if (auto* a = dynamic_cast<AudioSource*>(buscar())) a->setRutaClip(valor);
+    };
+    CambioPanel::ejecutar(contexto_.editor, "Cambiar el audio",
+                          [fijar, ruta]() { fijar(ruta); },
+                          [fijar, anterior]() { fijar(anterior); });
+}
+
 void SettingsAudioSource::showDataComponent() {
     AudioSource* source = objetivo<AudioSource>(gameObject);
     if (!source) return;
+    using Localizacion::tr;
 
-
-    // El archivo se asigna arrastrandolo desde el explorador de archivos
-    // (igual que los scripts): el componente guarda la ruta y el motor
-    // reproduce ese archivo. No hay carpeta ni catalogo: el archivo puede estar
-    // en cualquier parte dentro del proyecto.
-    const std::string& ruta = source->getRutaClip();
-    std::string etiqueta = "[Arrastra el audio]";
-    if (!ruta.empty()) {
-        const std::size_t separador = ruta.find_last_of("/\\");
-        etiqueta = (separador != std::string::npos) ? ruta.substr(separador + 1)
-                                                    : ruta;
-    }
-
-    ImGui::PushID(source);
-    if (ImGui::Button(etiqueta.c_str())) {
-        // El boton es el destino del arrastre; el click no hace nada.
-    }
+    // El archivo es un campo con icono: se le suelta un audio del explorador
+    // (igual que los scripts) o el boton redondo abre la lista de audios del
+    // proyecto. El componente guarda la ruta y el motor reproduce ese archivo.
+    const std::string ruta = source->getRutaClip();
+    const std::string nombre = std::filesystem::path(ruta).filename().string();
+    Widgets::CampoObjeto campo;
+    campo.nombre = nombre.c_str();
+    campo.nombreVacio = tr(Texto::NingunAudio);
+    campo.detalle = ruta.c_str();
+    if (contexto_.iconos && !ruta.empty())
+        campo.icono = contexto_.iconos->getIconoPorExtension(SelectorArchivoProyecto::extension(ruta));
+    const Widgets::AccionCampoObjeto accion = Widgets::campoObjeto(tr(Texto::Audio), campo);
     if (ImGui::BeginDragDropTarget()) {
-        if (const ImGuiPayload* payload =
-                ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
             const char* rutaSoltada = static_cast<const char*>(payload->Data);
-            // Se filtra aqui y no en el componente: el componente guarda
-            // cualquier cadena porque todas las rutas se serializan, y el
-            // formato solo importa al elegir el archivo que se va a reproducir.
-            if (rutaSoltada && *rutaSoltada && esArchivoAudio(rutaSoltada)) {
-                source->setRutaClip(rutaSoltada);
-            } else if (rutaSoltada && *rutaSoltada) {
-                std::cerr << "[Audio] el archivo arrastrado no es un formato de "
-                             "audio (wav/ogg/mp3/flac); ruta sin asignar: "
-                          << rutaSoltada << std::endl;
-            }
+            if (rutaSoltada && *rutaSoltada) asignarClip(rutaSoltada);
         }
         ImGui::EndDragDropTarget();
     }
-    ImGui::PopID();
-
-    if (!source->getRutaClip().empty()) {
-        ImGui::PushStyleColor(ImGuiCol_Text, TemaEditor::color(TemaEditor::RolColor::Atenuado));
-        ImGui::TextUnformatted(source->getRutaClip().c_str());
-        ImGui::PopStyleColor();
-    }
+    if (accion.elegir)
+        selector_.abrir(contexto_, [](const std::string& r) { return esArchivoAudio(r); });
+    SelectorArchivoProyecto::Textos textos;
+    textos.pista = tr(Texto::BuscarArchivo);
+    textos.vacia = tr(Texto::SinArchivosEnProyecto);
+    textos.ninguno = tr(Texto::NingunAudio);
+    std::string elegida;
+    if (selector_.dibujar(contexto_, ruta, textos, elegida)) asignarClip(elegida);
 
     float volume = source->getVolume();
-    if (ImGui::SliderFloat(Localizacion::etiqueta(Texto::Volumen).c_str(), &volume, 0.f, 1.f))
+    if (Widgets::campoFloat(tr(Texto::Volumen), &volume, 0.005f, 0.f, 1.f))
         source->setVolume(volume);
 
     bool espacial = source->isEspacial();
-    ImGui::Checkbox(Localizacion::etiqueta(Texto::Espacial3D).c_str(), &espacial);
-    source->setEspacial(espacial);
-    ImGui::SameLine();
-    ImGui::TextDisabled("%s", Localizacion::tr(Texto::CuandoEstaDesactivadoSuenaGlobal));
+    if (Widgets::casilla(tr(Texto::Espacial3D), &espacial)) source->setEspacial(espacial);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", tr(Texto::CuandoEstaDesactivadoSuenaGlobal));
 
     bool loop = source->isLoop();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Bucle).c_str(), &loop))
-        source->setLoop(loop);
+    if (Widgets::casilla(tr(Texto::Bucle), &loop)) source->setLoop(loop);
 
     bool autoPlay = source->isReproduccionAutomatica();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::ReproducirAlActivar).c_str(), &autoPlay))
+    if (Widgets::casilla(tr(Texto::ReproducirAlActivar), &autoPlay))
         source->setReproduccionAutomatica(autoPlay);
 
     // La escena inyecta el motor; sin motor (inspector aislado) los botones se
@@ -105,13 +119,13 @@ void SettingsAudioSource::showDataComponent() {
     if (!source->getMotor() && motor)
         source->setMotor(motor);
 
-    ImGui::BeginDisabled(motor == nullptr);
-    if (ImGui::Button(Localizacion::tr(source->isReproduciendo() ? Texto::Detener : Texto::Reproducir))) {
+    const char* botones[2] = {tr(source->isReproduciendo() ? Texto::Detener : Texto::Reproducir),
+                              tr(Texto::DetenerTodo)};
+    const int apretado = Widgets::filaBotones(botones, 2, motor == nullptr);
+    if (apretado == 0) {
         if (source->isReproduciendo()) source->detener();
         else source->reproducir();
+    } else if (apretado == 1 && motor) {
+        motor->detenerTodo();
     }
-    ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::DetenerTodo).c_str()))
-        if (motor) motor->detenerTodo();
-    ImGui::EndDisabled();
 }

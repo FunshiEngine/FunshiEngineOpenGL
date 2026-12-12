@@ -19,24 +19,16 @@
 #ifndef SETTINGSMODEL_H
 #define SETTINGSMODEL_H
 #include "../SettingsComponent.h"
+#include "../SelectorArchivoProyecto.h"
 #include "../../../Objetos/Componentes/Render/Model.h"
 
-#include <array>
 #include <string>
-#include <vector>
 
 class SettingsModel : public SettingsComponent {
 protected:
     Model* myModel;
-    // Modelos del proyecto para el selector de la fila "Malla".
-    struct Entrada {
-        std::string ruta;
-        std::string relativa;
-    };
-    std::vector<Entrada> modelos_;
-    std::array<char, 128> filtro_{};
+    SelectorArchivoProyecto selector_;
     void asignarRuta(const std::string& ruta);
-    void buscarModelos();
 public:
     explicit SettingsModel(GameObject* objeto);
     void showDataComponent() override;

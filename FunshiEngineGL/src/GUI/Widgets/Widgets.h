@@ -117,9 +117,26 @@ inline Edicion campoVector2(const char* texto, float valores[2], float paso = 0.
 bool casilla(const char* texto, bool* valor);
 // Tres casillas X/Y/Z en una fila (por ejemplo, bloqueos de ejes).
 bool ejesBool(const char* texto, bool* x, bool* y, bool* z);
+// Fila con un entero que se arrastra o se escribe.
+Edicion campoEntero(const char* texto, int* valor, float paso = 0.1f, int minimo = 0, int maximo = 0);
+// Fila con un desplegable de opciones fijas.
+bool campoCombo(const char* texto, int* actual, const char* const* opciones, int cantidad);
+// Fila con un campo de texto a todo el ancho del valor. Devuelve el resultado
+// de InputText (true en cada tecla, o con Enter si se pasa esa bandera).
+bool campoTexto(const char* texto, char* buffer, size_t tamano, int banderas = 0);
+// Texto de ayuda en gris, a todo el ancho de la caja y con salto de linea.
+void nota(const char* formato, ...) IM_FMTARGS(1);
+
 // Muestra de color y, si conHex, su valor hexadecimal editable al lado; al
 // hacer clic en la muestra se abre el selector.
 Edicion campoColor(const char* texto, float* rgb, bool conHex = true);
+
+// Igual que campoColor con canal alfa (RGBA); la muestra deja ver el alfa.
+Edicion campoColor4(const char* texto, float* rgba, bool conHex = true);
+
+// Fila de botones que se reparten el ancho de la caja. Devuelve el indice del
+// boton apretado o -1. deshabilitado deja todos grises.
+int filaBotones(const char* const* textos, int cantidad, bool deshabilitado = false);
 
 // Referencia a un asset u objeto: un campo hundido con icono y nombre, o
 // "nombreVacio" en gris si no hay nada, y un boton redondo para elegir de una
