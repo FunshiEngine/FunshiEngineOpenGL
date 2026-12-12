@@ -499,12 +499,14 @@ int filaBotones(const char* const* textos, int cantidad, bool deshabilitado) {
     return apretado;
 }
 
-bool segmentado(const char* const* textos, int cantidad, int* elegido, int columnas) {
+bool segmentado(const char* const* textos, int cantidad, int* elegido, int columnas, float ancho) {
     if (cantidad <= 0) return false;
     if (columnas <= 0 || columnas > cantidad) columnas = cantidad;
     const ImGuiStyle& estilo = ImGui::GetStyle();
     const float inicio = ImGui::GetCursorScreenPos().x;
-    const float total = std::max(1.0f, bordeDerecho() - inicio);
+    // Sin ancho, el grupo llena la fila; con ancho (barra de herramientas),
+    // ocupa solo eso y deja seguir en la misma linea.
+    const float total = std::max(1.0f, ancho > 0.0f ? ancho : bordeDerecho() - inicio);
     const float separacion = Ui::px(2.0f);
     const float alto = ImGui::GetFrameHeight();
     bool cambio = false;

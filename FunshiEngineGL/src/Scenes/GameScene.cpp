@@ -71,6 +71,13 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
         // El menu del editor alterna LOCAL/GLOBAL del gizmo editando este mismo
         // bool (mismo patron que el boton play/stop con toggleBool).
         if (menuBarGUI) menuBarGUI->setGizmoGlobal(gizmoController_->direccionGizmoGlobal());
+        if (menuBarGUI)
+            menuBarGUI->setOperacionGizmo(
+                [this]() { return getGizmoOperation(); },
+                [this](OperacionGizmo operacion) {
+                    clearGuiaEje();
+                    setGizmoOperation(operacion);
+                });
     }
     // El renderer resuelve la textura de cada Material con el cache de imagenes
     // de la escena (un solo decode por archivo, imagen compartida).

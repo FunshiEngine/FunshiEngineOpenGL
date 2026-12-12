@@ -152,7 +152,8 @@ int filaBotones(const char* const* textos, int cantidad, bool deshabilitado = fa
 // opcion (por ejemplo, los modos de un pincel). elegido = -1 deja ninguno
 // resaltado. columnas = 0 los pone todos en una fila. Devuelve true el cuadro
 // en que se apreta uno, con su indice en elegido.
-bool segmentado(const char* const* textos, int cantidad, int* elegido, int columnas = 0);
+bool segmentado(const char* const* textos, int cantidad, int* elegido, int columnas = 0,
+                float ancho = 0.0f);
 
 // Referencia a un asset u objeto: un campo hundido con icono y nombre, o
 // "nombreVacio" en gris si no hay nada, y un boton redondo para elegir de una

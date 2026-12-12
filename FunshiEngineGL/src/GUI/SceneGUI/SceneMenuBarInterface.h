@@ -28,6 +28,7 @@
 #include "../ObjetosGUI/SettingsObjectInterface.h"
 #include "../../Events/EditorEventBus.h"
 #include "../Export/ExportDialog.h"
+#include "../../Scenes/Editor/OperacionGizmo.h"
 #include <imgui.h>
 
 using namespace std;
@@ -60,6 +61,16 @@ protected:
     std::unique_ptr<ExportDialog> exportDialog_;
     bool mostrarExportDialog_ = false;
     std::string proyectoActual_;
+    std::function<OperacionGizmo()> leerOperacion_;
+    std::function<void(OperacionGizmo)> fijarOperacion_;
+
+    // Las tres franjas fijas del editor: la barra de menu de la ventana, la
+    // barra de herramientas debajo y la barra de estado abajo de todo.
+    void dibujarMenus();
+    void dibujarHerramientas();
+    void dibujarBotonesSimulacion(float alto);
+    void dibujarBarraEstado();
+    void abrirRegistro();
 
 public:
     SceneMenuBarInterface(bool stateGUI);
@@ -71,6 +82,10 @@ public:
         std::function<void(AccionSimulacion)> accion);
     void setIconosGUI(IconosGUI* iconos) noexcept;
     void setGizmoGlobal(bool* target);
+    // Herramienta del gizmo (mover, rotar, escalar) que muestra y cambia la
+    // barra de herramientas; la escena es la duena del valor.
+    void setOperacionGizmo(std::function<OperacionGizmo()> leer,
+                           std::function<void(OperacionGizmo)> fijar);
     void setEditorEventBus(EditorEventBus* bus);
     void setVentanas(const std::map<std::string, bool>& estados);
     void setPanelesMods(

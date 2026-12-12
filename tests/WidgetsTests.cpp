@@ -269,6 +269,22 @@ void elDeslizadorDejaElNumeroAparteYNoCambiaSinTocar() {
     ImGui::DestroyContext();
 }
 
+void elSegmentadoConAnchoNoLlenaLaFila() {
+    crearContexto();
+    const char* modos[] = {"Mover", "Rotar", "Escalar"};
+    int elegido = 0;
+    float inicio = 0.0f, fin = 0.0f, borde = 0.0f;
+    cuadro([&] {
+        inicio = ImGui::GetCursorScreenPos().x;
+        borde = Widgets::bordeDerecho();
+        Widgets::segmentado(modos, 3, &elegido, 0, 150.0f);
+        fin = ImGui::GetItemRectMax().x;
+    });
+    CHECK(cerca(fin, inicio + 150.0f), "con ancho, el grupo termina donde se pidio");
+    CHECK(fin < borde - 20.0f, "con ancho, el grupo deja lugar a la derecha");
+    ImGui::DestroyContext();
+}
+
 }  // namespace
 
 int main() {
@@ -283,6 +299,7 @@ int main() {
     elSegmentadoLlenaLaFilaYNoCambiaSinClic();
     elVectorSinEtiquetaUsaTodoElAncho();
     elDeslizadorDejaElNumeroAparteYNoCambiaSinTocar();
+    elSegmentadoConAnchoNoLlenaLaFila();
     std::cout << (total - fallos) << "/" << total << " pruebas de widgets OK" << std::endl;
     return fallos == 0 ? 0 : 1;
 }

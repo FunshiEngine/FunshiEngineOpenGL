@@ -80,7 +80,7 @@ void SettingsMusica::showDataComponent() {
                              ImGui::GetStyle().FrameRounding);
         float x = p.x + ImGui::GetStyle().FramePadding.x;
         const float yTexto = p.y + (alto - lado) * 0.5f;
-        char numero[16];
+        char numero[24];
         std::snprintf(numero, sizeof(numero), "%zu", i + 1);
         lista->AddText(ImVec2(x, yTexto), ImGui::GetColorU32(ImGuiCol_TextDisabled), numero);
         x += ImGui::CalcTextSize("00").x + Ui::px(4.0f);
