@@ -16,7 +16,8 @@
 
     SPDX-License-Identifier: Apache-2.0
 */
-// Pruebas headless de los controles del Inspector (GUI/Widgets). Solo
+// Pruebas headless de los controles del editor (GUI/Widgets) y de la logica
+// de sus paneles (busqueda, iconos, migas y consola). Los controles solo
 // necesitan el contexto de ImGui, sin backends: se dibujan cuadros enteros y
 // se mira la geometria y el estado que dejan.
 
@@ -24,8 +25,15 @@
 #include <imgui_internal.h>
 
 #include <cmath>
+#include <initializer_list>
 #include <iostream>
+#include <string>
+#include <vector>
 
+#include "../FunshiEngineGL/src/GUI/Estado/LineasConsola.h"
+#include "../FunshiEngineGL/src/GUI/FileManagerGUI/MigasRuta.h"
+#include "../FunshiEngineGL/src/GUI/SceneGUI/IconoObjeto.h"
+#include "../FunshiEngineGL/src/GUI/Widgets/Busqueda.h"
 #include "../FunshiEngineGL/src/GUI/Widgets/Widgets.h"
 
 namespace {
@@ -285,6 +293,134 @@ void elSegmentadoConAnchoNoLlenaLaFila() {
     ImGui::DestroyContext();
 }
 
+void elGrupoSegmentadoMideLoQueDiceAnchoGrupo() {
+    crearContexto();
+    const Widgets::Segmento segmentos[] = {{ImTextureID_Invalid, "Mover", nullptr},
+                                           {ImTextureID_Invalid, "Rotar", nullptr},
+                                           {ImTextureID_Invalid, "Escalar", nullptr}};
+    int elegido = 1;
+    bool cambio = true;
+    float medido = 0.0f, dibujado = 0.0f;
+    cuadro([&] {
+        medido = Widgets::anchoGrupo(segmentos, 3);
+        const float inicio = ImGui::GetCursorScreenPos().x;
+        cambio = Widgets::grupoSegmentado("##grupo", segmentos, 3, &elegido);
+        dibujado = ImGui::GetItemRectMax().x - inicio;
+    });
+    CHECK(medido > 0.0f, "anchoGrupo devuelve un ancho positivo");
+    CHECK(cerca(dibujado, medido, 1.01f), "el grupo dibujado ocupa lo que dice anchoGrupo");
+    CHECK(!cambio && elegido == 1, "sin clic el grupo segmentado no cambia la eleccion");
+    ImGui::DestroyContext();
+}
+
+void losInterruptoresNoDevuelvenNadaSinClic() {
+    crearContexto();
+    const Widgets::Segmento segmentos[] = {{ImTextureID_Invalid, "Grilla", nullptr},
+                                           {ImTextureID_Invalid, "Gizmos", nullptr}};
+    const bool activos[] = {true, false};
+    int apretado = 99;
+    cuadro([&] { apretado = Widgets::grupoInterruptores("##inter", segmentos, 2, activos); });
+    CHECK(apretado == -1, "sin clic grupoInterruptores devuelve -1");
+    ImGui::DestroyContext();
+}
+
+void laCajaHastaAbajoLlegaAlFondoDeLaVentana() {
+    crearContexto();
+    float fondoCaja = 0.0f, fondoVentana = 0.0f, fondoNormal = 0.0f;
+    cuadro([&] {
+        if (Widgets::comenzarCaja("Normal", "normal").abierta) ImGui::TextUnformatted("uno");
+        Widgets::terminarCaja();
+        fondoNormal = ImGui::GetItemRectMax().y;
+        Widgets::OpcionesCaja opciones;
+        opciones.hastaAbajo = true;
+        if (Widgets::comenzarCaja("Larga", "larga", opciones).abierta)
+            ImGui::TextUnformatted("dos");
+        Widgets::terminarCaja();
+        fondoCaja = ImGui::GetItemRectMax().y;
+        ImGuiWindow* ventana = ImGui::GetCurrentWindow();
+        fondoVentana = ventana->InnerRect.Max.y - ImGui::GetStyle().WindowPadding.y;
+    });
+    CHECK(fondoNormal < 200.0f, "una caja comun termina debajo de su contenido");
+    // Deja el margen de abajo y el espacio entre items para que no aparezca
+    // la barra de scroll.
+    CHECK(fondoCaja <= fondoVentana && fondoCaja > fondoVentana - 16.0f,
+          "hastaAbajo estira la caja hasta el fondo sin pasarse");
+    if (!(fondoCaja <= fondoVentana && fondoCaja > fondoVentana - 16.0f))
+        std::cout << "  caja " << fondoCaja << " ventana " << fondoVentana << std::endl;
+    ImGui::DestroyContext();
+}
+
+// ---- Logica de los paneles (sin ImGui) ----
+
+void laBusquedaIgnoraMayusculasYEspacios() {
+    CHECK(Busqueda::coincide("Camara principal", nullptr), "sin filtro coincide todo");
+    CHECK(Busqueda::coincide("Camara principal", "   "), "un filtro de espacios no filtra");
+    CHECK(Busqueda::coincide("Camara principal", "CAMARA"), "no distingue mayusculas");
+    CHECK(Busqueda::coincide("Camara principal", "  princ "), "ignora los espacios de los extremos");
+    CHECK(!Busqueda::coincide("Camara principal", "luz"), "no coincide si el texto no esta");
+    CHECK(!Busqueda::coincide("Sol", "Soleado"), "un filtro mas largo que el texto no coincide");
+    CHECK(Busqueda::coincide(std::string("Árbol"), "Árb"), "UTF-8 escrito igual coincide");
+}
+
+void elIconoDelObjetoSaleDelComponenteMasRepresentativo() {
+    auto con = [](std::initializer_list<const char*> tipos) {
+        return [tipos](const std::string& tipo) {
+            for (const char* t : tipos)
+                if (tipo == t) return true;
+            return false;
+        };
+    };
+    CHECK(IconoObjeto::tipoParaIcono(con({"Script", "CameraComponent"})) == "CameraComponent",
+          "camara con script se ve como camara");
+    CHECK(IconoObjeto::tipoParaIcono(con({"RigidBody", "Model"})) == "Model",
+          "un modelo pesa mas que el cuerpo rigido");
+    CHECK(IconoObjeto::tipoParaIcono(con({"Transform"})).empty(),
+          "sin componentes de la lista no hay icono especial");
+}
+
+void lasMigasArmanCadaCarpetaConSuRuta() {
+    const auto partes = MigasRuta::partes("/p/Demo/", "Demo", "/p/Demo/Assets/Texturas/");
+    CHECK(partes.size() == 3, "raiz mas dos carpetas");
+    if (partes.size() == 3) {
+        CHECK(partes[0].nombre == "Demo" && partes[0].ruta == "/p/Demo", "la raiz con su nombre");
+        CHECK(partes[1].nombre == "Assets" && partes[1].ruta == "/p/Demo/Assets",
+              "la carpeta intermedia con su ruta");
+        CHECK(partes[2].nombre == "Texturas" && partes[2].ruta == "/p/Demo/Assets/Texturas",
+              "la carpeta abierta al final");
+    }
+    const auto fuera = MigasRuta::partes("/p/Demo", "Demo", "/otro/lugar");
+    CHECK(fuera.size() == 1 && fuera[0].nombre == "lugar",
+          "fuera de la raiz queda solo el ultimo nombre");
+    const auto parecida = MigasRuta::partes("/p/Demo", "Demo", "/p/Demo2/Assets");
+    CHECK(parecida.size() == 1, "una carpeta que solo empieza igual no esta dentro de la raiz");
+}
+
+void laConsolaAgrupaLosMensajesRepetidos() {
+    using LineasConsola::Linea;
+    using LineasConsola::Nivel;
+    std::vector<Linea> lineas = {
+        {Nivel::Info, "10:00:00", "Cargando", "", 1},
+        {Nivel::Aviso, "10:00:01", "Textura grande", "a", 1},
+        {Nivel::Info, "10:00:02", "Cargando", "", 1},
+        {Nivel::Error, "10:00:03", "Textura grande", "", 1},
+        {Nivel::Aviso, "10:00:04", "Textura grande", "b", 2},
+    };
+    const auto agrupadas = LineasConsola::agrupar(lineas);
+    CHECK(agrupadas.size() == 3, "mismo nivel y texto se juntan; otro nivel queda aparte");
+    if (agrupadas.size() == 3) {
+        CHECK(agrupadas[0].texto == "Cargando" && agrupadas[0].repeticiones == 2 &&
+                  agrupadas[0].hora == "10:00:02",
+              "la linea agrupada queda con la hora de la ultima vez");
+        CHECK(agrupadas[1].nivel == Nivel::Error, "el error con el mismo texto no se mezcla");
+        CHECK(agrupadas[2].repeticiones == 3 && agrupadas[2].detalle == "b",
+              "suma las repeticiones y guarda el ultimo detalle");
+    }
+    CHECK(LineasConsola::unaLinea("a\nb\tc") == "a b c", "unaLinea quita saltos y tabulaciones");
+    CHECK(LineasConsola::horaLocal("no es una fecha").empty(), "una fecha ilegible da vacio");
+    CHECK(LineasConsola::horaLocal("2026-12-12T21:42:01.123Z").size() == 8,
+          "una fecha UTC se muestra como HH:MM:SS");
+}
+
 }  // namespace
 
 int main() {
@@ -300,6 +436,13 @@ int main() {
     elVectorSinEtiquetaUsaTodoElAncho();
     elDeslizadorDejaElNumeroAparteYNoCambiaSinTocar();
     elSegmentadoConAnchoNoLlenaLaFila();
+    elGrupoSegmentadoMideLoQueDiceAnchoGrupo();
+    losInterruptoresNoDevuelvenNadaSinClic();
+    laCajaHastaAbajoLlegaAlFondoDeLaVentana();
+    laBusquedaIgnoraMayusculasYEspacios();
+    elIconoDelObjetoSaleDelComponenteMasRepresentativo();
+    lasMigasArmanCadaCarpetaConSuRuta();
+    laConsolaAgrupaLosMensajesRepetidos();
     std::cout << (total - fallos) << "/" << total << " pruebas de widgets OK" << std::endl;
     return fallos == 0 ? 0 : 1;
 }
