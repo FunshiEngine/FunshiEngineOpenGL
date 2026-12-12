@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.15)
 # que es lo que hace el workflow al publicar: así el número del .exe y el del
 # instalador salen del mismo tag, en vez de dos números escritos a mano que
 # nadie sincroniza.
-set(FUNSHI_VERSION "0.6.3" CACHE STRING "Versión del producto (X.Y.Z)")
+set(FUNSHI_VERSION "0.6.31" CACHE STRING "Versión del producto (X.Y.Z)")
 # C y CXX: el proyecto es C++, pero las distribuciones de CEF (cef_variables.cmake)
 # corren CHECK_C_COMPILER_FLAG en configure y CMake exige el lenguaje habilitado.
 project(FunshiEngineGL VERSION ${FUNSHI_VERSION} LANGUAGES C CXX)
@@ -168,6 +168,26 @@ if(NOT TARGET funshi_assets)
     target_link_libraries(funshi_assets PUBLIC funshi_stb)
 endif()
 
+# FunshiEngineSceneSerialization (submodulo en
+# External/FunshiEngineSceneSerialization): el formato de escena (indice,
+# ObjectN<id>.db, manifiesto y .prefab) sin runtime. La comparten el motor y el
+# MCP, asi los dos leen y escriben los mismos bytes. Usa el nlohmann/json
+# vendoriado en External. Sin el submodulo se descarga el mismo commit.
+if(NOT TARGET funshi_escena)
+    set(FUNSHI_ESCENA_TESTS OFF)
+    set(FUNSHI_ESCENA_NLOHMANN_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/External" CACHE PATH
+        "nlohmann/json para FunshiEngineSceneSerialization")
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/External/FunshiEngineSceneSerialization/CMakeLists.txt")
+        add_subdirectory(External/FunshiEngineSceneSerialization EXCLUDE_FROM_ALL)
+    else()
+        include(FetchContent)
+        FetchContent_Declare(funshi_escena
+            GIT_REPOSITORY https://github.com/FunshiEngine/FunshiEngineSceneSerialization.git
+            GIT_TAG 2623ff245440d5601d59f7f9fb074a34bc9d99ba)
+        FetchContent_MakeAvailable(funshi_escena)
+    endif()
+endif()
+
 
 
 # El motor se compila como libreria estatica (funshi_engine) y el ejecutable
@@ -249,7 +269,7 @@ if(BUILD_ENGINE)
     add_library(funshi_engine STATIC ${SOURCES} ${HEADERS})
     target_link_libraries(funshi_engine PUBLIC
         funshi_project_core funshi_diagnostics_core funshi_miniz
-        FunshiEngine::Assets funshi_stb)
+        FunshiEngine::Assets funshi_stb funshi::escena)
 
     if(NOT BUILD_RUNTIME)
     # Ejecutable principal (solo el entry point).

@@ -22,7 +22,8 @@
 //    cota, una reserva enorme aborta el motor),
 //  - el round-trip de los componentes que guardan texto leido del archivo
 //    (script, fuente de audio y lista de pistas de musica),
-//  - la lectura de un archivo corrupto: se corta con un error, sin abortar.
+//  - la lectura de un archivo corrupto: se corta con un error, sin abortar,
+//  - Transform y Color, que se leen y escriben con FunshiEngineSceneSerialization.
 //
 // Sin pila grafica: se ejercita el formato en disco directamente.
 
@@ -38,6 +39,8 @@
 #include "../FunshiEngineGL/src/Herramientas/LimitesSerializacion.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Audio/AudioSource.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Audio/Musica.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Render/Color.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Scripting/Script.h"
 
 namespace fs = std::filesystem;
@@ -327,11 +330,137 @@ static void testMusicaSerializacion() {
     }
 }
 
+// --- Transform y Color (FunshiEngineSceneSerialization) ---------------------
+
+static bool iguales(const float* a, const float* b, int n) {
+    for (int i = 0; i < n; ++i)
+        if (std::fabs(a[i] - b[i]) > 1e-6f) return false;
+    return true;
+}
+
+static void testTransformSerializacion() {
+    std::cout << "-- componente Transform: round-trip, formato viejo y bloque "
+                 "truncado"
+              << std::endl;
+
+    TempPruebas::CarpetaPrueba carpeta("funshi_transform_serializacion");
+    const fs::path ruta = carpeta.ruta() / "transform.bin";
+    const float pos[3] = {1.5f, -2.f, 3.25f};
+    const float esc[3] = {2.f, 2.f, 0.5f};
+    const float rot[4] = {90.f, 0.f, 1.f, 0.f};
+
+    // Round-trip con el formato actual (marca TRF2 y childsFreeze).
+    {
+        Transform original;
+        original.setTranslatef(pos[0], pos[1], pos[2]);
+        original.setScalef(esc[0], esc[1], esc[2]);
+        original.setRotatef(rot[0], rot[1], rot[2], rot[3]);
+        original.childsFreeze = true;
+        {
+            std::ofstream out(ruta, std::ios::binary | std::ios::trunc);
+            original.saveComponent(&out);
+            out.write("Z", 1);  // lo que sigue en el .db no se debe consumir
+        }
+        CHECK(fs::file_size(ruta) == 4 + 10 * sizeof(float) + 1 + 1,
+              "el bloque ocupa marca + 10 floats + childsFreeze");
+        Transform leido;
+        std::ifstream in(ruta, std::ios::binary);
+        leido.loadComponent(&in);
+        CHECK(iguales(leido.getTranslatef(), pos, 3), "el round-trip conserva la posicion");
+        CHECK(iguales(leido.getScalef(), esc, 3), "el round-trip conserva la escala");
+        CHECK(iguales(leido.getRotatef(), rot, 4), "el round-trip conserva la rotacion");
+        CHECK(leido.childsFreeze, "el round-trip conserva childsFreeze");
+        char siguiente = 0;
+        in.read(&siguiente, 1);
+        CHECK(in.good() && siguiente == 'Z',
+              "el cursor queda justo despues del bloque");
+    }
+
+    // Formato viejo: solo los 10 floats, sin marca.
+    {
+        {
+            std::ofstream out(ruta, std::ios::binary | std::ios::trunc);
+            out.write(reinterpret_cast<const char*>(pos), sizeof(pos));
+            out.write(reinterpret_cast<const char*>(esc), sizeof(esc));
+            out.write(reinterpret_cast<const char*>(rot), sizeof(rot));
+            out.write("Z", 1);
+        }
+        Transform leido;
+        leido.childsFreeze = true;
+        std::ifstream in(ruta, std::ios::binary);
+        leido.loadComponent(&in);
+        CHECK(iguales(leido.getTranslatef(), pos, 3), "el formato viejo conserva la posicion");
+        CHECK(iguales(leido.getRotatef(), rot, 4), "el formato viejo conserva la rotacion");
+        CHECK(!leido.childsFreeze, "el formato viejo deja childsFreeze por defecto");
+        char siguiente = 0;
+        in.read(&siguiente, 1);
+        CHECK(in.good() && siguiente == 'Z',
+              "con el formato viejo el cursor queda justo despues del bloque");
+    }
+
+    // Bloque truncado: el stream queda en fallo y el componente no cambia.
+    {
+        {
+            std::ofstream out(ruta, std::ios::binary | std::ios::trunc);
+            out.write(reinterpret_cast<const char*>(pos), sizeof(pos));
+        }
+        Transform leido;
+        leido.setTranslatef(7.f, 7.f, 7.f);
+        std::ifstream in(ruta, std::ios::binary);
+        leido.loadComponent(&in);
+        CHECK(!in.good(), "un bloque truncado deja el stream en fallo");
+    }
+}
+
+static void testColorSerializacion() {
+    std::cout << "-- componente Color: round-trip y bloque truncado" << std::endl;
+
+    TempPruebas::CarpetaPrueba carpeta("funshi_color_serializacion");
+    const fs::path ruta = carpeta.ruta() / "color.bin";
+
+    {
+        Color original;
+        original.setColor(0.25f, 0.5f, 0.75f);
+        {
+            std::ofstream out(ruta, std::ios::binary | std::ios::trunc);
+            original.saveComponent(&out);
+            out.write("Z", 1);
+        }
+        CHECK(fs::file_size(ruta) == 3 * sizeof(float) + 1, "el bloque ocupa 3 floats");
+        Color leido;
+        std::ifstream in(ruta, std::ios::binary);
+        leido.loadComponent(&in);
+        const float esperado[4] = {0.25f, 0.5f, 0.75f, 1.f};
+        CHECK(iguales(leido.getColor(), esperado, 4), "el round-trip conserva el color");
+        char siguiente = 0;
+        in.read(&siguiente, 1);
+        CHECK(in.good() && siguiente == 'Z', "el cursor queda justo despues del bloque");
+    }
+
+    {
+        {
+            std::ofstream out(ruta, std::ios::binary | std::ios::trunc);
+            const float r = 0.9f;
+            out.write(reinterpret_cast<const char*>(&r), sizeof(r));
+        }
+        Color leido;
+        leido.setColor(0.1f, 0.2f, 0.3f);
+        std::ifstream in(ruta, std::ios::binary);
+        leido.loadComponent(&in);
+        const float esperado[4] = {0.1f, 0.2f, 0.3f, 1.f};
+        CHECK(iguales(leido.getColor(), esperado, 4),
+              "un bloque truncado no cambia el color");
+        CHECK(!in.good(), "un bloque truncado deja el stream en fallo");
+    }
+}
+
 int main() {
     testLimitesDeLongitud();
     testScriptSerializacion();
     testAudioSourceSerializacion();
     testMusicaSerializacion();
+    testTransformSerializacion();
+    testColorSerializacion();
 
     std::cout << "SerializacionTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;
