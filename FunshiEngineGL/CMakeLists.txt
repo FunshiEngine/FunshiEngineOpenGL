@@ -2104,6 +2104,7 @@ add_test(NAME particulas-tests COMMAND particulas-tests)
 # visibilidad y estado de interaccion con el raton. No toca OpenGL ni glm, asi
 # que compila y corre tambien en el build sin motor.
 add_executable(interfaz-ui-tests
+    ${SRC_DIR}/UI/LayoutCanvas.cpp
     ${SRC_DIR}/UI/LienzoUI.cpp
     ${SRC_DIR}/UI/SistemaUI.cpp
     ${FUNSHI_TESTS_CI_DIR}/InterfazUITests.cpp

@@ -24,11 +24,13 @@
 // El modulo es CPU puro (no usa OpenGL, glm ni ImGui), asi que la suite corre
 // tambien en el build sin motor.
 
+#include <cmath>
 #include <iostream>
 #include <string>
 #include <vector>
 
 #include "../FunshiEngineGL/src/UI/EntradaUI.h"
+#include "../FunshiEngineGL/src/UI/LayoutCanvas.h"
 #include "../FunshiEngineGL/src/UI/LienzoUI.h"
 #include "../FunshiEngineGL/src/UI/SistemaUI.h"
 
@@ -427,6 +429,119 @@ void propiedadesDinamicasDeWidgets() {
           "establecerColor falla para un id inexistente");
 }
 
+bool cerca(float a, float b) { return std::fabs(a - b) < 0.01f; }
+
+bool rectEs(const RectUI& r, float x, float y, float ancho, float alto) {
+    return cerca(r.x, x) && cerca(r.y, y) && cerca(r.ancho, ancho) &&
+           cerca(r.alto, alto);
+}
+
+void geometriaAnclaEnUnPunto() {
+    const RectUI padre{0.0f, 0.0f, 800.0f, 600.0f};
+    GeometriaUI g; // centro, pivote al medio, 160x40
+    CHECK(rectEs(resolverRectUI(g, padre, 1.0f), 320.0f, 280.0f, 160.0f, 40.0f),
+          "con el ancla y el pivote al centro el elemento queda centrado");
+
+    g.anclaMin = g.anclaMax = {0.0f, 0.0f};
+    g.pivote = {0.0f, 0.0f};
+    g.posicion = {10.0f, 20.0f};
+    CHECK(rectEs(resolverRectUI(g, padre, 1.0f), 10.0f, 20.0f, 160.0f, 40.0f),
+          "ancla arriba a la izquierda: la posicion es el desplazamiento");
+
+    g.anclaMin = g.anclaMax = {1.0f, 1.0f};
+    g.pivote = {1.0f, 1.0f};
+    g.posicion = {-10.0f, -10.0f};
+    CHECK(rectEs(resolverRectUI(g, padre, 1.0f), 630.0f, 550.0f, 160.0f, 40.0f),
+          "ancla abajo a la derecha con pivote en la esquina");
+
+    g.pivote = {0.0f, 0.0f};
+    g.posicion = {0.0f, 0.0f};
+    CHECK(rectEs(resolverRectUI(g, padre, 1.0f), 800.0f, 600.0f, 160.0f, 40.0f),
+          "con el pivote arriba a la izquierda el elemento sale por la esquina");
+}
+
+void geometriaEstirada() {
+    const RectUI padre{0.0f, 0.0f, 800.0f, 600.0f};
+    GeometriaUI g;
+    g.anclaMin = {0.0f, 0.0f};
+    g.anclaMax = {1.0f, 1.0f};
+    g.tamano = {0.0f, 0.0f};
+    CHECK(rectEs(resolverRectUI(g, padre, 1.0f), 0.0f, 0.0f, 800.0f, 600.0f),
+          "estirado en los dos ejes sin margen ocupa todo el padre");
+
+    g.tamano = {-40.0f, -20.0f};
+    CHECK(rectEs(resolverRectUI(g, padre, 1.0f), 20.0f, 10.0f, 760.0f, 580.0f),
+          "un tamano negativo deja el mismo margen a cada lado");
+
+    g.anclaMin = {0.0f, 1.0f};
+    g.anclaMax = {1.0f, 1.0f};
+    g.pivote = {0.5f, 1.0f};
+    g.tamano = {0.0f, 50.0f};
+    g.posicion = {0.0f, 0.0f};
+    CHECK(rectEs(resolverRectUI(g, padre, 1.0f), 0.0f, 550.0f, 800.0f, 50.0f),
+          "barra estirada en X y pegada abajo");
+
+    g.anclaMin = {0.25f, 0.0f};
+    g.anclaMax = {0.75f, 0.0f};
+    g.pivote = {0.0f, 0.0f};
+    g.tamano = {0.0f, 30.0f};
+    CHECK(rectEs(resolverRectUI(g, padre, 1.0f), 200.0f, 0.0f, 400.0f, 30.0f),
+          "estirado entre el 25 y el 75 por ciento del ancho");
+
+    g.tamano = {-1000.0f, 30.0f};
+    CHECK(resolverRectUI(g, padre, 1.0f).ancho == 0.0f,
+          "el ancho nunca queda negativo");
+}
+
+void geometriaAnidadaYEscalada() {
+    const RectUI pantalla{0.0f, 0.0f, 1280.0f, 720.0f};
+    GeometriaUI panel;
+    panel.tamano = {400.0f, 200.0f};
+    const RectUI rPanel = resolverRectUI(panel, pantalla, 0.5f);
+    CHECK(rectEs(rPanel, 540.0f, 310.0f, 200.0f, 100.0f),
+          "la escala reduce el tamano y el panel sigue centrado");
+
+    GeometriaUI boton;
+    boton.anclaMin = boton.anclaMax = {0.0f, 0.0f};
+    boton.pivote = {0.0f, 0.0f};
+    boton.posicion = {20.0f, 20.0f};
+    boton.tamano = {100.0f, 40.0f};
+    CHECK(rectEs(resolverRectUI(boton, rPanel, 0.5f), 550.0f, 320.0f, 50.0f, 20.0f),
+          "un hijo se coloca dentro del rectangulo de su padre y escala la posicion");
+
+    CHECK(rectEs(resolverRectUI(boton, rPanel, 0.0f), 560.0f, 330.0f, 100.0f, 40.0f),
+          "una escala no valida se trata como 1");
+}
+
+void escaladoDelCanvas() {
+    EscaladoCanvas e; // 1920x1080, mezcla 0.5
+    CHECK(cerca(e.factor(1920.0f, 1080.0f), 1.0f),
+          "a la resolucion de referencia el factor es 1");
+    CHECK(cerca(e.factor(1280.0f, 720.0f), 1280.0f / 1920.0f),
+          "con la misma proporcion escala igual en los dos ejes");
+
+    e.mezcla = 0.0f;
+    CHECK(cerca(e.factor(960.0f, 1080.0f), 0.5f), "mezcla 0 sigue al ancho");
+    e.mezcla = 1.0f;
+    CHECK(cerca(e.factor(960.0f, 1080.0f), 1.0f), "mezcla 1 sigue al alto");
+    e.mezcla = 0.5f;
+    CHECK(cerca(e.factor(960.0f, 1080.0f), std::sqrt(0.5f)),
+          "mezcla 0.5 es la media geometrica de los dos ejes");
+
+    CHECK(cerca(e.factor(1080.0f, 1920.0f), 1.0f),
+          "en vertical con mezcla 0.5 los dos ejes se compensan");
+    CHECK(cerca(e.factor(0.0f, 720.0f), 1.0f),
+          "una pantalla sin tamano da factor 1");
+
+    e.modo = ModoEscaladoUI::PixelesConstantes;
+    e.factorFijo = 2.0f;
+    CHECK(cerca(e.factor(1280.0f, 720.0f), 2.0f),
+          "pixeles constantes usa el factor fijo sin mirar la pantalla");
+    e.factorFijo = -1.0f;
+    CHECK(cerca(e.factor(1280.0f, 720.0f), 1.0f),
+          "un factor fijo no valido se trata como 1");
+}
+
 } // namespace
 
 int main() {
@@ -445,6 +560,10 @@ int main() {
     widgetSinIdentificador();
     losWidgetsFueraDelRatonNoSeActivan();
     propiedadesDinamicasDeWidgets();
+    geometriaAnclaEnUnPunto();
+    geometriaEstirada();
+    geometriaAnidadaYEscalada();
+    escaladoDelCanvas();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
