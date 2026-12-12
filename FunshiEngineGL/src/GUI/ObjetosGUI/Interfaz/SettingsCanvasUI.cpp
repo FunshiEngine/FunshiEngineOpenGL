@@ -146,10 +146,25 @@ void SettingsRectTransformUI::dibujar(RectTransformUI& rect) {
 
     // Preajustes: anclas y pivote en una de las nueve posiciones, o estirado
     // en los dos ejes.
-    if (ImGui::BeginCombo(etiqueta(Texto::RectUIPreajustes).c_str(), "")) {
-        const Texto nombres[] = {Texto::ArribaIzquierda, Texto::ArribaCentro, Texto::ArribaDerecha,
-                                 Texto::MedioIzquierda,  Texto::Centro,       Texto::MedioDerecha,
-                                 Texto::AbajoIzquierda,  Texto::AbajoCentro,  Texto::AbajoDerecha};
+    const Texto nombres[] = {Texto::ArribaIzquierda, Texto::ArribaCentro, Texto::ArribaDerecha,
+                             Texto::MedioIzquierda,  Texto::Centro,       Texto::MedioDerecha,
+                             Texto::AbajoIzquierda,  Texto::AbajoCentro,  Texto::AbajoDerecha};
+    // La vista previa nombra el preajuste que coincide con las anclas y el
+    // pivote actuales; con otros valores queda vacia.
+    const char* actual = "";
+    if (d.anclaMin[0] == 0.0f && d.anclaMin[1] == 0.0f && d.anclaMax[0] == 1.0f &&
+        d.anclaMax[1] == 1.0f) {
+        actual = Localizacion::tr(Texto::RectUIEstirar);
+    }
+    for (int i = 0; i < 9; ++i) {
+        const float x = 0.5f * static_cast<float>(i % 3);
+        const float y = 0.5f * static_cast<float>(i / 3);
+        if (d.anclaMin[0] == x && d.anclaMax[0] == x && d.pivote[0] == x &&
+            d.anclaMin[1] == y && d.anclaMax[1] == y && d.pivote[1] == y) {
+            actual = Localizacion::tr(nombres[i]);
+        }
+    }
+    if (ImGui::BeginCombo(etiqueta(Texto::RectUIPreajustes).c_str(), actual)) {
         for (int i = 0; i < 9; ++i) {
             if (ImGui::Selectable(Localizacion::tr(nombres[i]))) {
                 const float x = 0.5f * static_cast<float>(i % 3);

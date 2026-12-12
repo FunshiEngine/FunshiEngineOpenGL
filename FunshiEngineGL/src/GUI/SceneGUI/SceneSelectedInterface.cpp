@@ -30,6 +30,7 @@
 #include "../../Herramientas/IconosGUI/IconosGUI.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
+#include "MenuCrearInterfaz.h"
 
 using Localizacion::Texto;
 
@@ -100,6 +101,7 @@ void SceneSelectedInterface::contentGUI() {
                 if (objeto) setReturnableEntity(objeto);
             }
         }
+        MenuCrearInterfaz::dibujar(editor, scene);
         ImGui::EndPopup();
     }
 }

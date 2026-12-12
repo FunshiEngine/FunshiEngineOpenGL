@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../GUI/SceneGUI/MenuCrearInterfaz.h"
 #include "../Comandos/Objetos/CrearObjetoComando.h"
 #include "../Localizacion/Localizacion.h"
 #include "../Mods/Api/RegistroPanelesMods.h"
@@ -116,6 +117,7 @@ void GameScene::pintarMenuContextualViewport() {
     if (ImGui::MenuItem(Localizacion::etiqueta(Texto::AgregarCamara).c_str())) {
         agregarCamaraEnVistaActiva();
     }
+    MenuCrearInterfaz::dibujar(editorController.get(), sceneRegistry.get());
 
     ImGui::Separator();
 

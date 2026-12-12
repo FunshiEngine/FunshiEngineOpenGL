@@ -689,6 +689,10 @@ TEXTO(UIColorPulsado, "Color pulsado")
 TEXTO(UIBotonAyuda, "El texto del botón es un objeto hijo con Texto de interfaz.")
 TEXTO(UINecesitaCanvas, "Necesita un Canvas en el objeto o en uno de sus padres")
 TEXTO(UINecesitaRect, "Falta el Rectángulo de interfaz: sin él el elemento no se coloca.")
+TEXTO(CrearPanelUI, "Panel")
+TEXTO(CrearImagenUI, "Imagen")
+TEXTO(CrearTextoUI, "Texto")
+TEXTO(CrearBotonUI, "Botón")
 #endif
 
 #if TEXTOS_BLOQUE < 0 || TEXTOS_BLOQUE == 1
@@ -1340,6 +1344,10 @@ TEXTO(UIColorPulsado, "Pressed color")
 TEXTO(UIBotonAyuda, "The button's label is a child object with UI text.")
 TEXTO(UINecesitaCanvas, "Needs a Canvas on the object or one of its parents")
 TEXTO(UINecesitaRect, "The UI rect is missing: without it the element is not laid out.")
+TEXTO(CrearPanelUI, "Panel")
+TEXTO(CrearImagenUI, "Image")
+TEXTO(CrearTextoUI, "Text")
+TEXTO(CrearBotonUI, "Button")
 #endif
 
 #if TEXTOS_BLOQUE < 0 || TEXTOS_BLOQUE == 2
@@ -1991,6 +1999,10 @@ TEXTO(UIColorPulsado, "Cor pressionado")
 TEXTO(UIBotonAyuda, "O texto do botão é um objeto filho com Texto de interface.")
 TEXTO(UINecesitaCanvas, "Precisa de um Canvas no objeto ou em um dos pais")
 TEXTO(UINecesitaRect, "Falta o Retângulo de interface: sem ele o elemento não é posicionado.")
+TEXTO(CrearPanelUI, "Painel")
+TEXTO(CrearImagenUI, "Imagem")
+TEXTO(CrearTextoUI, "Texto")
+TEXTO(CrearBotonUI, "Botão")
 #endif
 
 #if TEXTOS_BLOQUE < 0 || TEXTOS_BLOQUE == 3
@@ -2642,6 +2654,10 @@ TEXTO(UIColorPulsado, "Цвет при нажатии")
 TEXTO(UIBotonAyuda, "Надпись кнопки — дочерний объект с текстом интерфейса.")
 TEXTO(UINecesitaCanvas, "Нужен Канвас на объекте или одном из его родителей")
 TEXTO(UINecesitaRect, "Нет прямоугольника интерфейса: без него элемент не размещается.")
+TEXTO(CrearPanelUI, "Панель")
+TEXTO(CrearImagenUI, "Изображение")
+TEXTO(CrearTextoUI, "Текст")
+TEXTO(CrearBotonUI, "Кнопка")
 #endif
 
 #if TEXTOS_BLOQUE < 0 || TEXTOS_BLOQUE == 4
@@ -3302,6 +3318,10 @@ TEXTO(UIColorPulsado, "Farbe gedrückt")
 TEXTO(UIBotonAyuda, "Die Beschriftung der Schaltfläche ist ein Kindobjekt mit UI-Text.")
 TEXTO(UINecesitaCanvas, "Benötigt ein Canvas am Objekt oder an einem Elternobjekt")
 TEXTO(UINecesitaRect, "Das UI-Rechteck fehlt: ohne es wird das Element nicht platziert.")
+TEXTO(CrearPanelUI, "Panel")
+TEXTO(CrearImagenUI, "Bild")
+TEXTO(CrearTextoUI, "Text")
+TEXTO(CrearBotonUI, "Schaltfläche")
 #endif
 
 #if TEXTOS_BLOQUE < 0 || TEXTOS_BLOQUE == 5
@@ -3929,4 +3949,8 @@ TEXTO(UIColorPulsado, "押下時の色")
 TEXTO(UIBotonAyuda, "ボタンのラベルは UI テキストを持つ子オブジェクトです。")
 TEXTO(UINecesitaCanvas, "このオブジェクトか親にキャンバスが必要です")
 TEXTO(UINecesitaRect, "UI 矩形がありません。これがないと要素は配置されません。")
+TEXTO(CrearPanelUI, "パネル")
+TEXTO(CrearImagenUI, "画像")
+TEXTO(CrearTextoUI, "テキスト")
+TEXTO(CrearBotonUI, "ボタン")
 #endif
