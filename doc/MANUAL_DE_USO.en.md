@@ -312,12 +312,30 @@ drop the selection).
   shininess or texture), so you see the effect of the change without leaving
   the panel. The sphere uses the textures of the diffuse slot; the other slots
   are applied just like in the scene.
-- **Inspector:** the "Add component" button opens the component popup; each
-  one has its own panel (Transform, Light with type/attenuation/color, etc.).
-  Each component is listed with its icon to the left of its name; the icon
-  comes from the component type (it is not saved in the scene) and the full
-  image set is in `Imagenes/GUI-Image/Component-Image/`. It is drawn
-  18 px wide, so the detail of the small icons is readable.
+- **Inspector:** the object's name goes at the top (full width, with its ID in
+  gray) followed by its tag. Each component is a box with a header: an arrow to
+  fold it, its icon, its name in bold and a three-dot menu (or right-click on
+  the header) with Move up, Move down and Delete component. Components that have
+  an active switch (Rigid body, game interfaces) show it as a checkbox in the
+  header. Inside the box each property is a row: the name on the left (38% of
+  the width) and the value on the right. Vectors show X, Y and Z on a single
+  row, each axis with a colored tab that can also be dragged to change the
+  value. The `Transform` shows Position, Rotation and Scale; rotation is edited
+  in degrees as Euler angles (it is still stored as angle + axis) and its
+  changes can be undone with `Ctrl+Z`. The "Add component" button at the bottom
+  of the list (or right-clicking an empty spot) opens the component menu. The
+  icon comes from the component type (it is not saved in the scene) and the full
+  image set is in `Imagenes/GUI-Image/Component-Image/`.
+- **Inspector boxes:** a block with the object's icon sits left of the name; the
+  tag is picked from a drop-down that also lets you type a new one. The panel
+  uses a neutral gray palette and blue is kept for checkboxes, selection and
+  focus. In **Model**, the Mesh row shows the file with its icon: drop a model
+  on it from the explorer, or the round button opens the list of the project's
+  3D models with a search box. In **Light**, Type is a drop-down, colors are
+  swatches that open the picker (Diffuse also in hex) and attenuation goes in a
+  collapsible section. In **colliders** the Radius is applied when you release
+  the field or press Enter, with no Confirm button, and can be undone with
+  `Ctrl+Z`; the same goes for changing the mesh.
 - **Hierarchy:** drag an object onto another in the tree to reparent it; the
   engine rejects cycles and the root. "Freeze children" freezes the transform
   of the children while the parent is being edited.
@@ -728,7 +746,7 @@ asset's full path) when dragging. Receivers in the editor:
 
 | Drop target | Component | What it stores |
 |---|---|---|
-| Inspector **Model** panel | `Model` | full path (4096 buffer) |
+| **Mesh** row of the Model panel | `Model` | full path (4096 buffer) |
 | Inspector **Script** panel | `Script` | full path of the source (`std::string`) |
 | Inspector **Audio source** panel | `AudioSource` | path of the audio file |
 | Inspector **Music** panel | `Musica` | path of the track (added to the list) |

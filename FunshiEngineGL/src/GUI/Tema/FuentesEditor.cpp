@@ -26,7 +26,25 @@
 
 namespace FuentesEditor {
 
+namespace {
+ImFont* fuenteNegrita = nullptr;
+
+// Agrega el japones a la ultima fuente cargada (las fuentes de ImGui no tienen
+// respaldo entre si: cada una lleva sus glifos).
+void fusionarJapones(const std::string& japonesa) {
+    if (japonesa.empty()) return;
+    ImFontConfig fusion;
+    fusion.MergeMode = true;
+    ImGui::GetIO().Fonts->AddFontFromFileTTF(japonesa.c_str(), kTamanoBase, &fusion);
+}
+}  // namespace
+
+ImFont* negrita() {
+    return fuenteNegrita ? fuenteNegrita : ImGui::GetFont();
+}
+
 bool cargar() {
+    fuenteNegrita = nullptr;
     ImGuiIO& io = ImGui::GetIO();
     const std::string latina = RutasIconos::resolverRecurso("Fuentes", "NotoSans-Regular.ttf");
     const std::string japonesa = RutasIconos::resolverRecurso("Fuentes", "NotoSansJP-Regular.otf");
@@ -37,13 +55,20 @@ bool cargar() {
         return false;
     }
     io.Fonts->AddFontFromFileTTF(latina.c_str(), kTamanoBase);
-    if (!japonesa.empty()) {
-        ImFontConfig fusion;
-        fusion.MergeMode = true;
-        io.Fonts->AddFontFromFileTTF(japonesa.c_str(), kTamanoBase, &fusion);
-    } else {
+    fusionarJapones(japonesa);
+    if (japonesa.empty()) {
         std::cerr << "[fuentes] no se encontro Fuentes/NotoSansJP-Regular.otf: el japones no "
                      "se va a ver\n";
+    }
+    // La negrita va despues: la primera fuente del atlas es la de toda la
+    // interfaz.
+    const std::string negritaRuta = RutasIconos::resolverRecurso("Fuentes", "NotoSans-Bold.ttf");
+    if (!negritaRuta.empty()) {
+        fuenteNegrita = io.Fonts->AddFontFromFileTTF(negritaRuta.c_str(), kTamanoBase);
+        fusionarJapones(japonesa);
+    } else {
+        std::cerr << "[fuentes] no se encontro Fuentes/NotoSans-Bold.ttf: los titulos usan la "
+                     "fuente regular\n";
     }
     ImGui::GetStyle().FontSizeBase = kTamanoBase;
     return true;

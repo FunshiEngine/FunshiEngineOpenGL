@@ -1,0 +1,175 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#ifndef GUI_WIDGETS_WIDGETS_H
+#define GUI_WIDGETS_WIDGETS_H
+
+// Controles compartidos del Inspector, para que todos los paneles se vean
+// iguales: una columna de etiquetas a la izquierda y el valor a la derecha,
+// vectores en una sola fila con X/Y/Z de colores y cada componente en una
+// caja con su cabecera. Solo necesitan el contexto de ImGui (se prueban sin
+// ventana, ver tests/WidgetsTests.cpp).
+
+#include <imgui.h>
+
+namespace Widgets {
+
+// Estado de una edicion: cambio en este cuadro, empezo (se activo el campo) o
+// termino (se solto despues de cambiar). Con empezo/termino un panel arma un
+// solo comando de deshacer por arrastre, no uno por cuadro.
+struct Edicion {
+    bool cambio = false;
+    bool empezo = false;
+    bool termino = false;
+    Edicion& operator|=(const Edicion& otra) {
+        cambio = cambio || otra.cambio;
+        empezo = empezo || otra.empezo;
+        termino = termino || otra.termino;
+        return *this;
+    }
+    explicit operator bool() const { return cambio; }
+};
+
+// Fuente de los titulos de las cajas (Noto Sans Bold). Sin fijar, se usa la
+// fuente vigente.
+void fijarFuenteTitulo(ImFont* fuente);
+
+// Grises neutros del Inspector: fondo del panel, cajas, campos y botones. El
+// azul del acento queda para las casillas, la seleccion y el foco. Se derivan
+// del tema vigente: con texto claro (tema oscuro) son grises oscuros y con
+// texto oscuro (tema claro), grises claros.
+struct Paleta {
+    ImVec4 ventana;
+    ImVec4 caja;
+    ImVec4 cabecera;
+    ImVec4 cabeceraEncima;
+    ImVec4 borde;
+    ImVec4 campo;
+    ImVec4 campoEncima;
+    ImVec4 campoActivo;
+    ImVec4 bordeCampo;
+    ImVec4 boton;
+    ImVec4 botonEncima;
+};
+Paleta paleta();
+
+// Aplica la paleta y las medidas compactas del Inspector (filas mas bajas,
+// campos con borde). Se llama ANTES de ImGui::Begin de la ventana, porque el
+// fondo y el margen de la ventana se toman al abrirla, y se cierra con
+// terminarEstilo() despues de ImGui::End.
+void comenzarEstilo();
+void terminarEstilo();
+
+// Lado de los iconos de las cabeceras de las cajas.
+float ladoIconoCabecera();
+
+// Color de cada eje: 0 = X (rojo), 1 = Y (verde), 2 = Z (azul). En el modo
+// blanco y negro devuelve tres grises distinguibles.
+ImU32 colorEje(int eje);
+
+// Proporcion del ancho que ocupa la columna de etiquetas.
+constexpr float kProporcionEtiqueta = 0.38f;
+
+// Borde derecho del contenido: el de la caja abierta o el de la ventana.
+float bordeDerecho();
+
+// Ancho de la columna de etiquetas en la fila actual.
+float anchoEtiqueta();
+
+// Dibuja la etiqueta de una fila (recortada con "..." si no entra, con el
+// texto completo en el tooltip) y deja el cursor al inicio de la columna del
+// valor. Lo que se dibuje despues debe usar anchoValor().
+void etiqueta(const char* texto);
+
+// Ancho que queda desde el cursor hasta el borde derecho.
+float anchoValor();
+
+// Filas listas: etiqueta + control.
+Edicion campoFloat(const char* texto, float* valor, float paso = 0.05f, float minimo = 0.0f,
+                   float maximo = 0.0f, const char* formato = "%.2f");
+Edicion campoVector(const char* texto, float* valores, int componentes, float paso = 0.05f,
+                    float minimo = 0.0f, float maximo = 0.0f, const char* formato = "%.2f");
+inline Edicion campoVector3(const char* texto, float valores[3], float paso = 0.05f,
+                            float minimo = 0.0f, float maximo = 0.0f,
+                            const char* formato = "%.2f") {
+    return campoVector(texto, valores, 3, paso, minimo, maximo, formato);
+}
+inline Edicion campoVector2(const char* texto, float valores[2], float paso = 0.05f,
+                            float minimo = 0.0f, float maximo = 0.0f,
+                            const char* formato = "%.2f") {
+    return campoVector(texto, valores, 2, paso, minimo, maximo, formato);
+}
+bool casilla(const char* texto, bool* valor);
+// Tres casillas X/Y/Z en una fila (por ejemplo, bloqueos de ejes).
+bool ejesBool(const char* texto, bool* x, bool* y, bool* z);
+// Muestra de color y, si conHex, su valor hexadecimal editable al lado; al
+// hacer clic en la muestra se abre el selector.
+Edicion campoColor(const char* texto, float* rgb, bool conHex = true);
+
+// Referencia a un asset u objeto: un campo hundido con icono y nombre, o
+// "nombreVacio" en gris si no hay nada, y un boton redondo para elegir de una
+// lista.
+// Al volver, el ultimo item es el campo: el panel puede llamar a
+// BeginDragDropTarget() para aceptar lo que se suelte encima.
+struct CampoObjeto {
+    const char* nombre = nullptr;      // nullptr o "" = vacio
+    const char* nombreVacio = "";      // por ejemplo "Ninguno (Modelo)"
+    const char* detalle = nullptr;     // tooltip (ruta completa)
+    ImTextureID icono = ImTextureID_Invalid;
+};
+struct AccionCampoObjeto {
+    bool elegir = false;   // se apreto el boton de la derecha
+    bool doble = false;    // doble clic sobre el campo
+};
+AccionCampoObjeto campoObjeto(const char* texto, const CampoObjeto& campo);
+
+// Subgrupo plegable dentro de una caja. Si devuelve true, cerrar con
+// terminarSeccion().
+bool seccion(const char* titulo, bool abiertaPorDefecto = false);
+void terminarSeccion();
+
+// Boton centrado y ancho (por ejemplo "Agregar componente").
+bool botonAncho(const char* texto);
+
+// Bloque cuadrado con el icono del objeto, del alto de dos filas, para la
+// cabecera del Inspector. Deja el cursor a su derecha, en la primera fila.
+void bloqueIcono(ImTextureID icono);
+
+// Caja de un componente: cabecera con flecha, icono, casilla de activo
+// opcional, titulo en negrita y menu (tres puntos) a la derecha, y debajo el
+// contenido con fondo y borde. Despues de comenzarCaja el ultimo item es la
+// cabecera, asi el panel puede colgarle el menu contextual y el arrastre
+// igual que a un CollapsingHeader. Siempre cerrar con terminarCaja(), este
+// abierta o no.
+struct OpcionesCaja {
+    ImTextureID icono = ImTextureID_Invalid;
+    bool* activo = nullptr;          // nullptr = sin casilla
+    bool abiertaPorDefecto = true;
+    bool forzarAbierta = false;      // abre la caja en este cuadro
+};
+struct ResultadoCaja {
+    bool abierta = false;
+    bool abrirMenu = false;          // clic en los tres puntos
+    bool cambioActivo = false;       // se toco la casilla
+};
+ResultadoCaja comenzarCaja(const char* titulo, const char* id, const OpcionesCaja& opciones = {});
+void terminarCaja();
+
+}  // namespace Widgets
+
+#endif

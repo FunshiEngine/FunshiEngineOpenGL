@@ -313,12 +313,31 @@ soltar a seleção).
   muda (cor, brilho ou textura), então o efeito da mudança é visto sem sair do
   painel. A esfera usa as texturas do slot difuso; os demais slots são
   aplicados como na cena.
-- **Inspetor:** o botão "Adicionar componente" abre o popup de componentes; cada
-  um tem o seu próprio painel (Transform, Luz com tipo/atenuação/cor etc.).
-  Cada componente aparece com o seu ícone à esquerda do nome; o ícone vem do
-  tipo de componente (não é salvo na cena) e o conjunto completo de imagens
-  está em `Imagenes/GUI-Image/Component-Image/`. Ele é desenhado com 18 px de
-  lado, para que o detalhe dos ícones pequenos seja legível.
+- **Inspetor:** no topo ficam o nome do objeto (em toda a largura, com o seu ID
+  em cinza) e a sua tag. Cada componente é uma caixa com cabeçalho: seta para
+  recolhê-la, ícone, nome em negrito e um menu de três pontos (ou clique direito
+  no cabeçalho) com Mover para cima, Mover para baixo e Excluir componente. Os
+  componentes que têm interruptor de ativo (Corpo rígido, interfaces de jogo) o
+  mostram como caixa de seleção no cabeçalho. Dentro da caixa cada propriedade é
+  uma linha: o nome à esquerda (38% da largura) e o valor à direita. Os vetores
+  mostram X, Y e Z em uma só linha, cada eixo com uma etiqueta colorida que
+  também pode ser arrastada para mudar o valor. O `Transform` mostra Posição,
+  Rotação e Escala; a rotação é editada em graus como ângulos de Euler
+  (internamente continua salva como ângulo + eixo) e as suas mudanças são
+  desfeitas com `Ctrl+Z`. O botão "Adicionar componente" no fim da lista (ou
+  clique direito em um lugar vazio) abre o menu de componentes. O ícone vem do
+  tipo de componente (não é salvo na cena) e o conjunto completo de imagens está
+  em `Imagenes/GUI-Image/Component-Image/`.
+- **Caixas do Inspetor:** à esquerda do nome fica um bloco com o ícone do
+  objeto; a etiqueta é escolhida numa lista suspensa que também permite digitar
+  uma nova. O painel usa uma paleta cinza neutra e o azul fica para caixas de
+  seleção, seleção e foco. Em **Modelo**, a linha Malha mostra o arquivo com o
+  seu ícone: solte um modelo nela a partir do explorador, ou o botão redondo
+  abre a lista de modelos 3D do projeto com busca. Em **Luz**, o Tipo é uma
+  lista suspensa, as cores são amostras que abrem o seletor (Difuso também em
+  hexadecimal) e a atenuação fica numa seção recolhível. Nos **colisores** o
+  Raio é aplicado ao soltar o campo ou com Enter, sem botão Confirmar, e é
+  desfeito com `Ctrl+Z`; o mesmo vale para trocar a malha.
 - **Hierarquia:** arraste um objeto sobre outro na árvore para mudar o pai; o
   motor rejeita ciclos e a raiz. "Congelar filhos" congela a transformação dos
   filhos durante a edição do pai.
@@ -729,7 +748,7 @@ O explorador de arquivos (árvore + grade) emite o payload ImGui `ARCHIVO_PATH`
 
 | Destino ao soltar | Componente | O que salva |
 |---|---|---|
-| Painel **Model** do Inspetor | `Model` | caminho completo (buffer 4096) |
+| Linha **Malha** do painel Modelo | `Model` | caminho completo (buffer 4096) |
 | Painel **Script** do Inspetor | `Script` | caminho completo da fonte (`std::string`) |
 | Painel **Fonte de áudio** do Inspetor | `AudioSource` | caminho do arquivo de áudio |
 | Painel **Música** do Inspetor | `Musica` | caminho da faixa (é adicionada à lista) |

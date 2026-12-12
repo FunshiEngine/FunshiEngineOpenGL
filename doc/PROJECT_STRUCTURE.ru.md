@@ -158,6 +158,8 @@ FunshiEngineGL/                          ← raíz del repo
 │   ├── SombrasTests.cpp                 ← mapas de sombras
 │   ├── ShadersTests.cpp                 ← sistema de shaders
 │   ├── TemaEditorTests.cpp              ← TemaEditor (perfil de apariencia del editor)
+│   ├── WidgetsTests.cpp                 ← controles del inspector (cajas, filas, vectores)
+│   ├── RotacionEulerTests.cpp           ← rotacion del Transform en grados de Euler
 │   ├── PrefabTests.cpp                  ← prefabs: guardar → instanciar → round-trip
 │   ├── TilemapTests.cpp                 ← tileset (JSON estilo Tiled) y componente Tilemap
 │   ├── InterfaceComponentTests.cpp      ← round-trip binario del InterfaceComponent
@@ -376,9 +378,17 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   │                              Arma el estilo desde cero y lo escala con EscalaInterfaz
         │   │   ├── EscalaInterfaz.h/.cpp  ← escala vigente: la del monitor o la elegida en Opciones,
         │   │   │                              acotada a [0.5, 4]; tomarCambio() pide reaplicar el estilo
-        │   │   ├── FuentesEditor.h/.cpp   ← carga Noto Sans + Noto Sans JP (fusionada) desde Fuentes/;
+        │   │   ├── FuentesEditor.h/.cpp   ← carga Noto Sans + Noto Sans JP (fusionada) desde Fuentes/,
+        │   │   │                              y Noto Sans Bold para los titulos de las cajas (negrita());
         │   │   │                              si faltan, usa la fuente interna de ImGui
         │   │   └── Escala.h               ← Ui::px(n): medida fija de la GUI escalada con la fuente
+        │   ├── Widgets/
+        │   │   └── Widgets.h/.cpp         ← controles del inspector: cajas con cabecera (flecha, icono,
+        │   │                                  titulo en negrita, casilla de activo y menu de tres puntos),
+        │   │                                  filas etiqueta/valor (etiqueta al 38 %) y vectores X/Y/Z en
+        │   │                                  una fila. Trae su paleta gris (paleta, comenzarEstilo/terminarEstilo),
+        │   │                                  color con muestra + hex, campo de objeto con boton redondo y
+        │   │                                  bloque de icono del objeto; ver tests/WidgetsTests.cpp
         │   ├── FileManagerGUI/             ← TreeFilesInterface + ContentFolderInterface
         │   │                                  (vistas del explorador; conversan con FileManager)
         │   │   ├── SoltarEnCarpeta.h       ← helper header-only del arrastre: mueve y publica
@@ -399,10 +409,14 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   └── MenuGUI.h/.cpp          ← fachada pública del paquete
         │   ├── ObjetosGUI/
         │   │   ├── SettingsObjectInterface.h/.cpp ← inspector: crea Settings* por componente
-        │   │   │                                 y dibuja el icono de cada componente a la
-        │   │   │                                 izquierda de su nombre (IResolutorIconos)
+        │   │   │                                 y dibuja cada componente en una caja
+        │   │   │                                 (Widgets) con su icono (IResolutorIconos)
         │   │   ├── SettingsComponent.h
-        │   │   ├── Transform/SettingsTransform.h/.cpp ← transform + checkbox "Gizmo activo"
+        │   │   ├── CambioPanel.h/.cpp      ← deshacer de los paneles: guarda el cambio en
+        │   │   │                                 GestorComandos y vuelve a hallar el objeto por id
+        │   │   ├── Transform/SettingsTransform.h/.cpp ← transform en filas X/Y/Z con deshacer
+        │   │   │                                 + checkbox "Gizmo activo"
+        │   │   ├── Transform/RotacionEuler.h/.cpp ← angulo + eje <-> grados de Euler del inspector
         │   │   ├── Color/  Model/  Script/
         │   │   ├── Material/SettingsMaterial.*  Light/SettingsLight.*
         │   │   ├── Material/EditorMaterialGUI.* ← editor de un material (preset, colores
@@ -1489,9 +1503,9 @@ miniaudio, stb, json, miniz, ImGuiColorTextEdit — остаются как ес
 ручного перечисления. Файлы ImGui собираются отдельно из `src/ImGui/`, а
 ImGuizmo — из `ImGuizmo/` (вне `src/`).
 
-Помимо исполняемого файла, проект определяет **сорок девять целей тестов без
+Помимо исполняемого файла, проект определяет **пятьдесят одну целей тестов без
 окна**, зарегистрированных в CTest (`scripts-java-tests` регистрируется только
-с `-DFUNSHI_JAVA=ON`; двадцать пять из них существуют только с
+с `-DFUNSHI_JAVA=ON`; двадцать семь из них существуют только с
 `BUILD_ENGINE=ON` — `catalogo-componentes-tests`, `comandos-tests`,
 `emisor-particulas-tests`, `escena-serializacion-tests`, `exportacion-tests`,
 `iconos-componentes-tests`, `iluminacion-tests`, `inspeccion-escena-tests`,
@@ -1499,7 +1513,7 @@ ImGuizmo — из `ImGuizmo/` (вне `src/`).
 `malla-regiones-tests`, `manifiesto-assets-tests`,
 `materiales-regiones-tests`, `orquestador-estado-tests`, `prefab-tests`,
 `preview-material-tests`, `primitivas3d-tests`, `scripts-java-tests`,
-`serializacion-tests`, `shaders-tests`, `sombras-tests`, `tema-tests`,
+`serializacion-tests`, `shaders-tests`, `sombras-tests`, `tema-tests`, `widgets-tests`, `rotacion-euler-tests`,
 `tilemap-tests`, `ui-component-tests` и `webui-runtime-tests`; остальные двадцать
 четыре собираются и с `BUILD_ENGINE=OFF`):
 
@@ -1665,6 +1679,12 @@ ImGuizmo — из `ImGuizmo/` (вне `src/`).
 - `tema-tests` (39): `TemaEditor` (применение профиля `Apariencia`): акцент
   доходит до всех ролей ImGui, а режим Ч/Б делает палитру монохромной; масштаб
   интерфейса не накапливается при повторном применении и остаётся в пределах.
+- `widgets-tests` (15): элементы управления Инспектора (`GUI/Widgets`): блок
+  оставляет заголовок последним элементом, соблюдает начальное состояние, сужает
+  правый край содержимого и не оставляет список отрисовки разделённым; подпись
+  занимает 38 %, а векторы заканчиваются ровно у края.
+- `rotacion-euler-tests` (30): преобразование вращения `Transform` (угол + ось) в
+  градусы Эйлера и обратно со сравнением матриц, которые строит движок.
 - `idiomas-tests` (25): шесть языков `Textos.inc` по порядку и со своими
   названиями, ни одного непереведённого текста, те же `%`, что и в языке 0, и
   глиф в Noto Sans / Noto Sans JP для каждого символа каждого текста.
@@ -2027,6 +2047,19 @@ GameScene → coordina todos los subsistemas del frame
   `EscalaInterfaz`: при масштабе 2 отступы удваиваются один раз, даже если стиль
   применяется дважды, автоматический выбор следует за монитором, значение
   ограничено [0.5, 4], а о каждом изменении сообщается один раз.
+- `tests/WidgetsTests.cpp`: общие элементы управления Инспектора (`GUI/Widgets`),
+  только с контекстом ImGui. Рисует целые кадры и проверяет, что после
+  `comenzarCaja` последним элементом остаётся заголовок (к нему привязаны
+  контекстное меню и перетаскивание), что блок открывается, закрывается или
+  открывается принудительно согласно параметрам, что содержимое заканчивается с
+  отступом от края (и во вложенных блоках) и после закрытия возвращается к краю
+  окна, что список отрисовки не остаётся разделённым, что колонка значения
+  начинается на 38 % ширины, что две строки векторов заканчиваются ровно у края и
+  что оси X/Y/Z имеют разные цвета, а в чёрно-белом режиме — оттенки серого.
+- `tests/RotacionEulerTests.cpp`: `RotacionEuler` (угол + ось ↔ градусы Эйлера
+  Инспектора). Без вращения получается (0, 0, 0); главные оси дают ожидаемый угол;
+  а для нескольких значений Эйлера путь туда и обратно даёт нормированную ось,
+  кратчайший угол и ту же матрицу, что строит движок через `glm::rotate`.
 - `tests/IdiomasTests.cpp`: языки редактора. Проверяет, что все шесть блоков на
   месте и по порядку (`es`, `en`, `pt`, `ru`, `de`, `ja`), что ни в одном нет
   пустых текстов, что у каждого перевода те же спецификаторы printf, что и в

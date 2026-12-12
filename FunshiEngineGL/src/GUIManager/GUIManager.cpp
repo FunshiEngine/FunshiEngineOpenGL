@@ -64,6 +64,8 @@ GUIManager::GUIManager(GLFWwindow* window)
     resolutorIconos =
         std::make_unique<CatalogoIconos>(*iconosGUI, *reglaIconos);
     settingGUI->setResolutorIconos(resolutorIconos.get());
+    settingGUI->setIconosGUI(iconosGUI.get());
+    settingGUI->setArchivos(fileManager.get());
     menuBarGUI->setIconosGUI(iconosGUI.get());
     statusBarGUI = std::make_unique<StatusBarInterface>(true);
     // La barra de estado es donde el explorador avisa del resultado de una

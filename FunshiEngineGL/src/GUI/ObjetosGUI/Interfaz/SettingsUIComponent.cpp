@@ -94,6 +94,18 @@ SettingsUIComponent::SettingsUIComponent(GameObject* gameObject)
     : SettingsComponent(demangle(typeid(UIComponent).name())),
       gameObject(gameObject) {}
 
+// La casilla de activo va en la cabecera de la caja del inspector.
+bool SettingsUIComponent::tieneActivoEnCabecera() {
+    return objetivo<UIComponent>(gameObject) != nullptr;
+}
+bool SettingsUIComponent::activoEnCabecera() {
+    UIComponent* comp = objetivo<UIComponent>(gameObject);
+    return comp && comp->estaActivo();
+}
+void SettingsUIComponent::fijarActivoEnCabecera(bool activo) {
+    if (UIComponent* comp = objetivo<UIComponent>(gameObject)) comp->setActivo(activo);
+}
+
 void SettingsUIComponent::showDataComponent() {
     UIComponent* comp = objetivo<UIComponent>(gameObject);
     if (!comp) return;
@@ -118,9 +130,6 @@ void SettingsUIComponent::showDataComponent() {
         ImGui::TextUnformatted(Localizacion::tr(Texto::AsignarInterfazAUnScript));
         ImGui::EndDragDropSource();
     }
-
-    bool activo = comp->estaActivo();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Activa).c_str(), &activo)) comp->setActivo(activo);
 
     float z = comp->getZ();
     if (ImGui::DragFloat("Z", &z, 0.1f)) comp->setZ(z);

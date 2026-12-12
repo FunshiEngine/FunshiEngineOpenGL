@@ -326,13 +326,35 @@ Auswahl auf (um in die Wurzel einzufügen oder die Auswahl zu lösen).
   oder Textur) selbst neu gezeichnet, sodass man die Wirkung sieht, ohne das
   Panel zu verlassen. Die Kugel nutzt die Texturen des Diffus-Slots; die übrigen
   Slots wirken wie in der Szene.
-- **Inspektor:** Die Schaltfläche „Komponente hinzufügen“ öffnet das
-  Komponenten-Popup; jede Komponente hat ihr eigenes Panel (Transform, Licht mit
-  Typ/Abschwächung/Farbe usw.). Jede Komponente wird mit ihrem Symbol links vom
-  Namen aufgeführt; das Symbol ergibt sich aus dem Komponententyp (es wird
-  nicht in der Szene gespeichert), und der vollständige Bildsatz liegt in
-  `Imagenes/GUI-Image/Component-Image/`. Es wird mit 18 px Kantenlänge
-  gezeichnet, damit die Details der kleinen Symbole lesbar sind.
+- **Inspektor:** Oben stehen der Name des Objekts (über die ganze Breite, mit
+  seiner ID in Grau) und sein Tag. Jede Komponente ist eine Box mit Kopfzeile:
+  ein Pfeil zum Einklappen, das Symbol, der Name in Fett und ein
+  Drei-Punkte-Menü (oder Rechtsklick auf die Kopfzeile) mit Nach oben
+  verschieben, Nach unten verschieben und Komponente löschen. Komponenten mit
+  einem Aktiv-Schalter (Starrkörper, Spieloberflächen) zeigen ihn als
+  Kontrollkästchen in der Kopfzeile. In der Box ist jede Eigenschaft eine Zeile:
+  der Name links (38 % der Breite) und der Wert rechts. Vektoren zeigen X, Y und
+  Z in einer Zeile, jede Achse mit einem farbigen Reiter, den man ebenfalls
+  ziehen kann, um den Wert zu ändern. Der `Transform` zeigt Position, Rotation
+  und Skalierung; die Rotation wird in Grad als Euler-Winkel bearbeitet (intern
+  weiterhin als Winkel + Achse gespeichert), und Änderungen lassen sich mit
+  `Strg+Z` rückgängig machen. Die Schaltfläche „Komponente hinzufügen“ am Ende
+  der Liste (oder ein Rechtsklick auf eine freie Stelle) öffnet das
+  Komponentenmenü. Das Symbol ergibt sich aus dem Komponententyp (es wird nicht
+  in der Szene gespeichert), und der vollständige Bildsatz liegt in
+  `Imagenes/GUI-Image/Component-Image/`.
+- **Boxen im Inspektor:** Links neben dem Namen steht ein Block mit dem Symbol
+  des Objekts; der Tag wird in einer Auswahlliste gewählt, in die man auch einen
+  neuen eintippen kann. Das Panel nutzt eine neutrale graue Palette, Blau bleibt
+  für Kontrollkästchen, Auswahl und Fokus. Unter **Modell** zeigt die Zeile Mesh
+  die Datei mit ihrem Symbol: Ein Modell aus dem Explorer kann darauf gezogen
+  werden, oder die runde Schaltfläche öffnet die Liste der 3D-Modelle des
+  Projekts mit Suchfeld. Unter **Licht** ist der Typ eine Auswahlliste, Farben
+  sind Farbfelder, die den Farbwähler öffnen (Diffus auch hexadezimal), und die
+  Abschwächung liegt in einem einklappbaren Abschnitt. Bei **Collidern** wird
+  der Radius beim Loslassen des Felds oder mit Enter übernommen, ohne
+  Bestätigen-Schaltfläche, und lässt sich mit `Strg+Z` rückgängig machen;
+  dasselbe gilt für den Wechsel des Meshes.
 - **Hierarchie:** Ziehen Sie im Baum ein Objekt auf ein anderes, um das
   Elternobjekt zu ändern; die Engine lehnt Zyklen und die Wurzel ab. „Kinder
   einfrieren“ friert die Transformation der Kinder ein, während das
@@ -767,7 +789,7 @@ Der Datei-Explorer (Baum + Raster) sendet beim Ziehen die ImGui-Payload
 
 | Ablageziel | Komponente | Was gespeichert wird |
 |---|---|---|
-| Panel **Model** im Inspektor | `Model` | vollständiger Pfad (Puffer 4096) |
+| Zeile **Mesh** im Panel Modell | `Model` | vollständiger Pfad (Puffer 4096) |
 | Panel **Script** im Inspektor | `Script` | vollständiger Pfad der Quelle (`std::string`) |
 | Panel **Audioquelle** im Inspektor | `AudioSource` | Pfad der Audiodatei |
 | Panel **Musik** im Inspektor | `Musica` | Pfad des Titels (wird der Liste hinzugefügt) |

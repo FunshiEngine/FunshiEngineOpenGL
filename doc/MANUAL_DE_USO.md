@@ -316,12 +316,32 @@ seleccion).
   brillo o textura), asi que se ve el efecto del cambio sin salir del panel.
   La esfera usa las texturas del slot difuso; el resto de slots se aplican
   igual que en la escena.
-- **Inspector:** boton "Agregar componente" abre el popup de componentes; cada
-  uno tiene su panel propio (Transform, Luz con tipo/atenuacion/color, etc.).
-  Cada componente se lista con su icono a la izquierda del nombre; el icono
-  viene del tipo de componente (no se guarda en la escena) y el juego de
-  imagenes completo esta en `Imagenes/GUI-Image/Component-Image/`. Se dibuja
-  a 18 px de lado, para que se lea el detalle de los icones pequenos.
+- **Inspector:** arriba van el nombre del objeto (a todo el ancho, con su ID en
+  gris) y su etiqueta. Cada componente es una caja con cabecera: flecha para
+  plegarla, icono, nombre en negrita y un menu de tres puntos (o clic derecho en
+  la cabecera) con Mover arriba, Mover abajo y Eliminar componente. Los
+  componentes que tienen interruptor de activo (Cuerpo rigido, interfaces de
+  juego) lo muestran como casilla en la cabecera. Dentro de la caja cada
+  propiedad es una fila: el nombre a la izquierda (38 % del ancho) y el valor a
+  la derecha. Los vectores muestran X, Y y Z en una sola fila, cada eje con una
+  ficha de color que tambien se arrastra para cambiar el valor. El `Transform`
+  muestra Posicion, Rotacion y Escala; la rotacion se edita en grados como
+  angulos de Euler (internamente se sigue guardando angulo + eje) y sus cambios
+  se deshacen con `Ctrl+Z`. El boton "Agregar componente" al pie de la lista (o
+  clic derecho en un lugar vacio) abre el menu de componentes. El icono viene
+  del tipo de componente (no se guarda en la escena) y el juego de imagenes
+  completo esta en `Imagenes/GUI-Image/Component-Image/`.
+- **Cajas del Inspector:** a la izquierda del nombre va un bloque con el icono
+  del objeto; la etiqueta se elige en un desplegable que tambien deja escribir
+  una nueva. El panel usa una paleta gris neutra y el azul queda para casillas,
+  seleccion y foco. En **Modelo**, la fila Malla muestra el archivo con su
+  icono: se le suelta un modelo desde el explorador, o el boton redondo abre la
+  lista de modelos 3D del proyecto con buscador. En **Luz**, el Tipo es un
+  desplegable, los colores son muestras que abren el selector (Difuso tambien en
+  hexadecimal) y la atenuacion va en una seccion plegable. En los
+  **colisionadores** el Radio se aplica al soltar el campo o con Enter, sin
+  boton Confirmar, y se deshace con `Ctrl+Z`; lo mismo vale para cambiar la
+  malla.
 - **Jerarquia:** arrastra un objeto sobre otro en el arbol para reparentar; el
   motor rechaza ciclos y la raiz. "Childs Freeze" congela la transformacion de
   los hijos durante la edicion del padre.
@@ -737,7 +757,7 @@ El explorador de archivos (arbol + grid) emite el payload ImGui
 
 | Destino del drop | Componente | Que guarda |
 |---|---|---|
-| Panel **Model** del Inspector | `Model` | path completo (buffer 4096) |
+| Fila **Malla** del panel Modelo | `Model` | path completo (buffer 4096) |
 | Panel **Script** del Inspector | `Script` | path completo del fuente (`std::string`) |
 | Panel **Fuente de audio** del Inspector | `AudioSource` | ruta del archivo de audio |
 | Panel **Musica** del Inspector | `Musica` | ruta de la pista (se anade a la lista) |

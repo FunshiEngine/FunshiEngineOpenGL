@@ -59,6 +59,18 @@ bool esHtml(const std::string& ruta) {
 SettingsInterface::SettingsInterface(GameObject* gameObject)
     : SettingsComponent(demangle(typeid(InterfaceComponent).name())), gameObject(gameObject) {}
 
+// La casilla de activa va en la cabecera de la caja del inspector.
+bool SettingsInterface::tieneActivoEnCabecera() {
+    return objetivo<InterfaceComponent>(gameObject) != nullptr;
+}
+bool SettingsInterface::activoEnCabecera() {
+    InterfaceComponent* comp = objetivo<InterfaceComponent>(gameObject);
+    return comp && comp->estaActiva();
+}
+void SettingsInterface::fijarActivoEnCabecera(bool activo) {
+    if (InterfaceComponent* comp = objetivo<InterfaceComponent>(gameObject)) comp->setActivo(activo);
+}
+
 void SettingsInterface::showDataComponent() {
     InterfaceComponent* comp = objetivo<InterfaceComponent>(gameObject);
     if (!comp) return;
@@ -98,10 +110,6 @@ void SettingsInterface::showDataComponent() {
         }
         ImGui::EndDragDropTarget();
     }
-
-    bool activo = comp->estaActiva();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Activa).c_str(), &activo))
-        comp->setActivo(activo);
 
     const char* nombresAncla[TOTAL_ANCLAS];
     for (int i = 0; i < TOTAL_ANCLAS; ++i) nombresAncla[i] = Localizacion::tr(TEXTOS_ANCLA[i]);
