@@ -21,6 +21,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -28,6 +29,7 @@
 
 #include "../FunshiEngineGL/src/Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/CanvasUI.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Nucleo/CatalogoComponentes.h"
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
 #include "../FunshiEngineGL/src/Objetos/GameObjectFactory.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/RecolectorCanvas.h"
@@ -266,11 +268,33 @@ void raton() {
 
 } // namespace
 
+// Los elementos solo se agregan dentro de un Canvas, en el objeto o en un padre.
+void requisitoCanvas() {
+    const auto& catalogo = CatalogoComponentes::instancia();
+    auto suelto = GameObjectFactory::createSimpleObject(nullptr, "Suelto");
+    auto lienzo = GameObjectFactory::createSimpleObject(nullptr, "Lienzo");
+    lienzo->addComponent(std::make_unique<Canvas>());
+    auto hijo = GameObjectFactory::createSimpleObject(nullptr, "Hijo");
+    hijo->setParentEntity(lienzo.get());
+    for (const char* tipo : {"RectTransformUI", "ImagenUI", "PanelUI", "TextoUI", "BotonUI"}) {
+        const DescriptorComponente* d = catalogo.buscar(tipo);
+        CHECK(d && d->prerequisito, std::string(tipo) + " declara que necesita un Canvas");
+        if (!d || !d->prerequisito) continue;
+        CHECK(!d->prerequisito(*suelto), std::string(tipo) + " no se agrega fuera de un Canvas");
+        CHECK(d->prerequisito(*lienzo) && d->prerequisito(*hijo),
+              std::string(tipo) + " se agrega en el Canvas o en un hijo");
+    }
+    const DescriptorComponente* c = catalogo.buscar("Canvas");
+    CHECK(c && (!c->prerequisito || c->prerequisito(*suelto)), "el Canvas se agrega en cualquier objeto");
+    CHECK(catalogo.buscar("UIComponent") == nullptr, "la interfaz nativa anterior ya no esta en el catalogo");
+}
+
 int main() {
     recoleccion();
     ordenYRectangulos();
     boton();
     raton();
+    requisitoCanvas();
     if (fallos == 0) {
         std::cout << "OK: " << total << " comprobaciones" << std::endl;
         return 0;

@@ -66,7 +66,6 @@
 #include "../Objetos/Componentes/Audio/Musica.h"
 #include "../Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "../Objetos/Componentes/Interfaz/CanvasUI.h"
-#include "../Objetos/Componentes/Interfaz/UIComponent.h"
 #include "../Configuracion/EditorConfig.h"
 #include "Editor/GizmoController.h"
 #include "../Objetos/Componentes/Juego2D/Tilemap.h"

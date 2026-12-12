@@ -28,7 +28,6 @@
 #include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/InterfazGrafica.h"
-#include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/UIComponent.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Nucleo/CatalogoComponentes.h"
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/InterfacesJuego.h"
@@ -118,16 +117,7 @@ void probarMulticapaSerializacionYMigracion() {
     check(recargada.estado().leer("vida") == "85",
           "round-trip preserva EstadoInterfazCompartido");
 
-    // Migracion retrocompatible desde UIComponent e InterfaceComponent.
-    UIComponent legacyUi;
-    legacyUi.setZ(3.0f);
-    legacyUi.lienzo().agregar(lbl);
-    auto migUi = InterfazGrafica::desdeUIComponent(legacyUi);
-    check(migUi && migUi->getZ() == 3.0f && migUi->capas().size() == 1 &&
-              migUi->capas()[0].tipo == TipoCapaInterfaz::Nativa &&
-              migUi->capas()[0].lienzoNativo.widgets().size() == 1,
-          "migracion sin perdida desde UIComponent");
-
+    // Migracion retrocompatible desde InterfaceComponent.
     InterfaceComponent legacyWeb;
     legacyWeb.setZ(7.0f);
     legacyWeb.setRutaHtml("UI/menu.html");

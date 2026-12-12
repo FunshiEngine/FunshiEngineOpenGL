@@ -29,7 +29,6 @@
 
 #include "../Nucleo/Component.h"
 #include "InterfaceComponent.h"
-#include "UIComponent.h"
 #include "../../../UI/LienzoUI.h"
 #include "../../../UI/SistemaUI.h"
 
@@ -192,9 +191,7 @@ public:
     // temporal o devuelve el texto resuelto de un widget.
     bool hayInteractivoSobre() const noexcept;
 
-    // Migracion retrocompatible sin perdida desde los componentes previos.
-    static std::unique_ptr<InterfazGrafica> desdeUIComponent(
-        const UIComponent& ui, const std::string& idCapa = "capa_nativa");
+    // Migracion retrocompatible sin perdida desde InterfaceComponent.
     static std::unique_ptr<InterfazGrafica> desdeInterfaceComponent(
         const InterfaceComponent& web, const std::string& idCapa = "capa_web");
 

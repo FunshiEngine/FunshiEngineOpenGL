@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -110,6 +111,18 @@ bool editarTextoLargo(const char* nombre, std::string& texto) {
 
 void SettingsCanvas::dibujar(Canvas& canvas) {
     auto& d = canvas.datos();
+    // Origen de arrastre: lleva el nombre del objeto del Canvas para
+    // asignarlo a un campo de script de tipo Canvas.
+    ImGui::Button(Localizacion::tr(Texto::AsignarInterfazAUnScript));
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", Localizacion::tr(Texto::ArrastraAUnCampoDe));
+    if (gameObject_ && ImGui::BeginDragDropSource()) {
+        const char* dueno = gameObject_->inputName;
+        ImGui::SetDragDropPayload("COMPONENTE_INTERFAZ", dueno, std::strlen(dueno) + 1);
+        ImGui::TextUnformatted(gameObject_->inputName);
+        ImGui::EndDragDropSource();
+    }
+
     // Por ahora solo el modo Pantalla; Camara y Mundo llegan despues.
     ImGui::BeginDisabled();
     std::uint8_t modo = 0;

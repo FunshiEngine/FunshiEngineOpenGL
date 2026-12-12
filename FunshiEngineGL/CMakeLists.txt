@@ -757,7 +757,7 @@ endif()
 # Necesita funshi_engine (SceneRegistry/SceneSerializer/EditorController), asi
 # que al igual que comandos-tests solo se compila con BUILD_ENGINE=ON.
 add_executable(escena-serializacion-tests
-    ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests10.cpp
+    ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests10.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests11.cpp
 )
 target_include_directories(escena-serializacion-tests PRIVATE
     ${SRC_DIR}
@@ -1512,27 +1512,6 @@ set_target_properties(interface-component-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME interface-component-tests COMMAND interface-component-tests)
-
-# --- Pruebas del UIComponent (interfaz de juego nativa) ---------------------
-# El componente guarda la lista de widgets del HUD nativo y su colocacion: el
-# round-trip binario comprueba que todos los campos vuelven iguales y que un
-# payload corrupto se acota sin desalinear la lectura. Necesita funshi_engine
-# (el componente vive en el motor).
-add_executable(ui-component-tests
-    ${FUNSHI_TESTS_CI_DIR}/UIComponentTests.cpp
-)
-target_include_directories(ui-component-tests PRIVATE
-    ${SRC_DIR}
-    ${CMAKE_SOURCE_DIR}/External
-    ${CMAKE_SOURCE_DIR}/External/imgui
-)
-target_link_libraries(ui-component-tests PRIVATE funshi_engine)
-set_target_properties(ui-component-tests PROPERTIES
-    CXX_STANDARD 17
-    CXX_STANDARD_REQUIRED ON
-    CXX_EXTENSIONS OFF
-)
-add_test(NAME ui-component-tests COMMAND ui-component-tests)
 
 # --- Pruebas del runtime de interfaces web (HUD) ----------------------------
 # WebUIRuntime (registro/seleccion/despacho) y VistasWebUI (ciclo de vida de las

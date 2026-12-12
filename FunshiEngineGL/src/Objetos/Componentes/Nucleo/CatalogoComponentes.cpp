@@ -46,7 +46,6 @@
 #include "../Juego2D/Tilemap.h"
 #include "../Terreno/Terreno.h"
 #include "../Escena/Transform.h"
-#include "../Interfaz/UIComponent.h"
 #include "../Interfaz/InterfazGrafica.h"
 #include "../Interfaz/CanvasUI.h"
 #include "../../GameObject.h"
@@ -82,7 +81,6 @@
 #include "../../../GUI/ObjetosGUI/Terreno/SettingsTerreno.h"
 #include "../../../GUI/ObjetosGUI/Tilemap/SettingsTilemap.h"
 #include "../../../GUI/ObjetosGUI/Transform/SettingsTransform.h"
-#include "../../../GUI/ObjetosGUI/Interfaz/SettingsUIComponent.h"
 #include "../../../GUI/ObjetosGUI/Interfaz/SettingsInterfazGrafica.h"
 #include "../../../GUI/ObjetosGUI/Interfaz/SettingsCanvasUI.h"
 
@@ -482,18 +480,6 @@ CatalogoComponentes::CatalogoComponentes() {
         },
         [](Component*, GameObject* o, const ContextoPanel&) {
             return std::unique_ptr<SettingsComponent>(new SettingsInterface(o));
-        });
-    // Interfaz de juego NATIVA: los widgets los dibuja el motor, sin
-    // navegador web. Convive con la interfaz HTML.
-    add("UIComponent", Texto::CompInterfazNativa,
-        DimensionesComponente::Ambas, "",
-        kIconoInterfazNativa,
-        [](GameObject&) {
-            return std::unique_ptr<Component>(new UIComponent());
-        },
-        [](Component*, GameObject* o, const ContextoPanel&) {
-            return std::unique_ptr<SettingsComponent>(
-                new SettingsUIComponent(o));
         });
     // Componente unificado que agrupa capas Nativa, Web y Kotlin UI.
     add("InterfazGrafica", Texto::CompInterfazGrafica,

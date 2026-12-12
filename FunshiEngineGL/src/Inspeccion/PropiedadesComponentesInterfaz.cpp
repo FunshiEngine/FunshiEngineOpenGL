@@ -111,19 +111,14 @@ void CatalogoPropiedades::registrarInterfaz() {
             [](InterfaceComponent* i, float v) { i->setZ(v); }),
     });
 
-    // --- UIComponent (interfaz de juego nativa) --------------------------
-    // Como con el Tilemap (que solo expone el tileset), la lista de widgets es
-    // un dato compuesto que se edita en el inspector: aqui se exponen las
-    // propiedades simples del componente.
-    registrar("UIComponent", {
-        propiedadBooleana<UIComponent>(
-            "active", "Activa",
-            [](UIComponent* i) { return i->estaActivo(); },
-            [](UIComponent* i, bool v) { i->setActivo(v); }),
-        propiedadFlotante<UIComponent>(
-            "z", "Orden de apilado",
-            [](UIComponent* i) { return i->getZ(); },
-            [](UIComponent* i, float v) { i->setZ(v); }),
+    // --- Canvas (interfaz de juego nativa) -------------------------------
+    // Los elementos son objetos hijos con sus propios componentes; aqui solo
+    // se expone el orden de dibujo entre canvases.
+    registrar("Canvas", {
+        propiedadEntera<Canvas>(
+            "orden", "Orden de dibujo",
+            [](Canvas* c) { return static_cast<int>(c->datos().orden); },
+            [](Canvas* c, int v) { c->datos().orden = v; }),
     });
 
     // --- Script ----------------------------------------------------------

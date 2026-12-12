@@ -53,7 +53,7 @@
 #include "../Objetos/Componentes/Terreno/Terreno.h"
 #include "../Objetos/Componentes/Colliders/TerrenoCollider.h"
 #include "../Objetos/Componentes/Escena/Transform.h"
-#include "../Objetos/Componentes/Interfaz/UIComponent.h"
+#include "../Objetos/Componentes/Interfaz/CanvasUI.h"
 
 namespace MotorInspeccion {
 

@@ -18,6 +18,9 @@
 */
 #include "EntityDetalle.h"
 
+#include <cstdint>
+#include <fstream>
+
 void Entity::serializeGlobalAtributes() {
 
     serializeExternalAtributes();
@@ -214,6 +217,36 @@ void Entity::serializeEntityComponents() {
     }
 }
 
+namespace {
+
+// Las escenas guardadas con la interfaz nativa anterior (UIComponent) traen su
+// bloque binario; se salta entero para que el resto del objeto siga alineado.
+// Formato: marca, version, activo, z, tamano del bloque y el bloque.
+void saltarInterfazNativaAnterior(std::ifstream* file) {
+    constexpr std::size_t kMarca = 0x55494A31u;
+    constexpr std::size_t kCota = 4u * 1024u * 1024u;
+    std::size_t marca = 0;
+    file->read(reinterpret_cast<char*>(&marca), sizeof(marca));
+    if (!file->good() || marca != kMarca) {
+        file->setstate(std::ios::failbit);
+        return;
+    }
+    std::uint8_t version = 0, activo = 0;
+    float z = 0.0f;
+    std::size_t tamano = 0;
+    file->read(reinterpret_cast<char*>(&version), sizeof(version));
+    file->read(reinterpret_cast<char*>(&activo), sizeof(activo));
+    file->read(reinterpret_cast<char*>(&z), sizeof(z));
+    file->read(reinterpret_cast<char*>(&tamano), sizeof(tamano));
+    if (!file->good() || tamano > kCota) {
+        file->setstate(std::ios::failbit);
+        return;
+    }
+    file->seekg(static_cast<std::streamoff>(tamano), std::ios::cur);
+}
+
+} // namespace
+
 void Entity::deserializeEntityComponents(GameObject& owner) {
 
     auto* file =
@@ -281,6 +314,17 @@ void Entity::deserializeEntityComponents(GameObject& owner) {
                 std::move(component)
             );
 
+        }
+        else if (typeName == "UIComponent") {
+
+            std::cerr
+                << "La interfaz nativa anterior (UIComponent) ya no existe; "
+                   "se ignora. Usa un Canvas.\n";
+
+            saltarInterfazNativaAnterior(file);
+
+            if (!file->good())
+                return;
         }
         else {
 

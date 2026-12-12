@@ -319,7 +319,7 @@ void reescrituraDeReferencias() {
               raiz + PATH_SEP + "Sonidos/disparo.wav",
           "el archivo de audio queda bajo el nombre nuevo");
 
-    // 6. InterfaceComponent, UIComponent y EmisorParticulas tambien se reescriben.
+    // 6. InterfaceComponent, ImagenUI y EmisorParticulas tambien se reescriben.
     {
         auto extra = std::make_unique<SimpleObject>();
         auto iface = std::make_unique<InterfaceComponent>();
@@ -327,14 +327,10 @@ void reescrituraDeReferencias() {
         InterfaceComponent* refIface = iface.get();
         extra->addComponent(std::move(iface));
 
-        auto ui = std::make_unique<UIComponent>();
-        WidgetUI img;
-        img.id = "icono";
-        img.tipo = TipoWidgetUI::Imagen;
-        img.rutaTextura = raiz + PATH_SEP + "UI" + PATH_SEP + "corazon.png";
-        ui->lienzo().agregar(img);
-        UIComponent* refUi = ui.get();
-        extra->addComponent(std::move(ui));
+        auto imagen = std::make_unique<ImagenUI>();
+        imagen->datos().rutaTextura = raiz + PATH_SEP + "UI" + PATH_SEP + "corazon.png";
+        ImagenUI* refImagen = imagen.get();
+        extra->addComponent(std::move(imagen));
 
         auto emisor = std::make_unique<EmisorParticulas>();
         emisor->setRutaPerfil(raiz + PATH_SEP + "UI" + PATH_SEP + "humo.json");
@@ -347,12 +343,12 @@ void reescrituraDeReferencias() {
         const int cambiosExtra = RutasReescritura::reescribirEnEscena(
             &listaExtra, raiz + PATH_SEP + "UI", raiz + PATH_SEP + "Interfaz");
         CHECK(cambiosExtra == 4,
-              "RutasReescritura actualiza InterfaceComponent, UIComponent y EmisorParticulas");
+              "RutasReescritura actualiza InterfaceComponent, ImagenUI y EmisorParticulas");
         CHECK(refIface->getRutaHtml() == raiz + PATH_SEP + "Interfaz" + PATH_SEP + "hud.html",
               "InterfaceComponent queda bajo el prefijo nuevo");
-        CHECK(refUi->lienzo().widgets()[0].rutaTextura ==
+        CHECK(refImagen->datos().rutaTextura ==
                   raiz + PATH_SEP + "Interfaz" + PATH_SEP + "corazon.png",
-              "UIComponent actualiza rutaTextura de sus widgets");
+              "ImagenUI actualiza su rutaTextura");
         CHECK(refEmisor->rutaPerfil() == raiz + PATH_SEP + "Interfaz" + PATH_SEP + "humo.json" &&
                   refEmisor->texturaParticula() ==
                       raiz + PATH_SEP + "Interfaz" + PATH_SEP + "gota.png",

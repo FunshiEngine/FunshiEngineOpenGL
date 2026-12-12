@@ -64,7 +64,6 @@ class VigilanteEscenaExterna;
 struct ImDrawList;
 class PreviewMaterial;
 class UIRenderer;
-class UIComponent;
 class InterfazGrafica;
 
 namespace Rendering {

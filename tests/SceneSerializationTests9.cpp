@@ -582,6 +582,7 @@ int main() {
     spriteRendererSerializaRoundTrip();
     propiedadesDeEscenaSobrevivenElGuardado();
     escenaViejaTomaLaNieblaDelSkybox();
+    canvasSobreviveElGuardado();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
