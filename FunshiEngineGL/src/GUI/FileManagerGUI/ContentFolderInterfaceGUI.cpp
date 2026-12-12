@@ -199,6 +199,12 @@ void ContentFolderInterface::initGUI() {
         if (renombre.esCarpeta) sel->contadorCambios++;
     }
 
+    // El "+" del panel Proyecto pide el script aca, donde vive el dialogo.
+    if (sel->pedirNuevoScript) {
+        abrirPopupTipoScript = true;
+        sel->pedirNuevoScript = false;
+    }
+
     // Modal para seleccionar tipo de script (C++ o Java)
     if (abrirPopupTipoScript) {
         ImGui::OpenPopup("###Seleccionar Tipo de Script");

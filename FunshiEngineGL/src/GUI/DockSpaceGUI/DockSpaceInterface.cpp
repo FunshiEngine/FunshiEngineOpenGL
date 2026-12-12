@@ -18,6 +18,7 @@
 */
 #include "DockSpaceInterface.h"
 #include "../WindowNames.h"
+#include "../Widgets/Widgets.h"
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <array>
@@ -70,10 +71,15 @@ void DockSpaceInterface::initGUI() {
 }
 
 void DockSpaceInterface::contentGUI() {
-    // PassthruCentralNode: el nodo central queda transparente y deja ver la escena 3D
+    // PassthruCentralNode: el nodo central queda transparente y deja ver la escena 3D.
+    // Las pestanas de los paneles se dibujan aca, por eso el estilo gris de
+    // las pestanas va alrededor del DockSpace y no en el tema global.
+    Widgets::comenzarEstiloPestanas();
     ImGui::DockSpaceOverViewport(dockspaceId,
                                  ImGui::GetMainViewport(),
-                                 ImGuiDockNodeFlags_PassthruCentralNode);
+                                 ImGuiDockNodeFlags_PassthruCentralNode |
+                                     Widgets::banderasNodosDock());
+    Widgets::terminarEstiloPestanas();
 }
 
 void DockSpaceInterface::endGUI() {}

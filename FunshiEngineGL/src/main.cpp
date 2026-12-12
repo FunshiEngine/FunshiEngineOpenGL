@@ -154,6 +154,10 @@ static int EjecutarMotor(int argc, char* argv[])
         };
         menuBarEscena->setAccionesEditor(std::move(acciones));
     }
+    // Boton "+" de la Jerarquia: las mismas acciones que el menu Objeto.
+    if (SceneSelectedInterface* jerarquia = managerOfGUI->getSelecteableGUI())
+        jerarquia->setAccionesCrear([scene] { scene->crearObjetoSimple(); },
+                                    [scene] { scene->agregarCamaraEnVistaActiva(); });
     Time::start();
 
     // Resolucion de la raiz de datos y recuperacion de datos previos. Va antes

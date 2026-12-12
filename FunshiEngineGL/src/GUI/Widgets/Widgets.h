@@ -195,6 +195,9 @@ struct OpcionesCaja {
     bool* activo = nullptr;          // nullptr = sin casilla
     bool abiertaPorDefecto = true;
     bool forzarAbierta = false;      // abre la caja en este cuadro
+    // Estira el fondo hasta abajo de la ventana: en un panel con una sola
+    // caja (Jerarquia, Proyecto) no queda una franja vacia debajo.
+    bool hastaAbajo = false;
 };
 struct ResultadoCaja {
     bool abierta = false;
@@ -203,6 +206,65 @@ struct ResultadoCaja {
 };
 ResultadoCaja comenzarCaja(const char* titulo, const char* id, const OpcionesCaja& opciones = {});
 void terminarCaja();
+
+// ---------------------------------------------------------------------------
+// Controles de los demas paneles (Jerarquia, Proyecto, Contenido, Consola y
+// barras), con los mismos grises que el Inspector.
+// ---------------------------------------------------------------------------
+
+// Pestanas de las ventanas acopladas: grises, con una linea fina del acento
+// arriba de la activa, sin el boton de menu del nodo y con la cruz de cerrar
+// solo al pasar el mouse. Va alrededor del DockSpace, que es donde ImGui
+// dibuja las pestanas.
+void comenzarEstiloPestanas();
+void terminarEstiloPestanas();
+
+// Banderas de los nodos del DockSpace que acompanan a ese estilo.
+int banderasNodosDock();
+
+// Franja gris arriba de un panel, de borde a borde, con sus controles (boton
+// "+", buscador, ...). Se llama justo despues de Begin.
+void comenzarBarraPanel();
+void terminarBarraPanel();
+
+// Campo de busqueda con una lupa dibujada a la izquierda y la pista en gris.
+// ancho <= 0 ocupa lo que queda de la fila. Devuelve true si cambio el texto.
+bool campoBuscar(const char* id, char* buffer, size_t tamano, float ancho = 0.0f,
+                 const char* pista = nullptr);
+
+// Boton "+" con una flechita que indica que abre un menu.
+bool botonMas(const char* id, const char* ayuda = nullptr);
+
+// Boton cuadrado del alto de una fila con un icono centrado.
+bool botonIcono(const char* id, ImTextureID icono, const char* ayuda = nullptr);
+
+// Grupo de botones pegados (Mover|Rotar|Escalar, Registro|Terminal, ...),
+// grises y con el acento en el elegido. Cada boton puede tener icono, texto o
+// los dos.
+struct Segmento {
+    ImTextureID icono = ImTextureID_Invalid;
+    const char* texto = nullptr;
+    const char* ayuda = nullptr;
+};
+// Una sola opcion: devuelve true al elegir otra, con su indice en elegido.
+bool grupoSegmentado(const char* id, const Segmento* segmentos, int cantidad, int* elegido);
+// Interruptores independientes (Grilla|Gizmos): devuelve el indice del que se
+// apreto en este cuadro o -1; el panel cambia su estado.
+int grupoInterruptores(const char* id, const Segmento* segmentos, int cantidad,
+                       const bool* activos);
+
+// Filas de las listas (Jerarquia y carpetas de Proyecto): alto comun, fondo
+// de seleccion (acento suave con una marca a la izquierda) y contenido (icono
+// chico, texto y un dato en gris a la derecha, por ejemplo la cantidad).
+float altoFila();
+void fondoFila(const ImVec2& minimo, const ImVec2& maximo, bool seleccionada, bool encima);
+void contenidoFila(const ImVec2& inicio, float alto, ImTextureID icono, const char* texto,
+                   const char* extra, float derecha);
+
+// Simbolo de nivel de un mensaje: circulo de color con una letra (i, !, x).
+enum class Nivel { Info = 0, Aviso = 1, Error = 2 };
+ImU32 colorNivel(Nivel nivel);
+void simboloNivel(ImDrawList* lista, const ImVec2& centro, Nivel nivel, float radio);
 
 }  // namespace Widgets
 

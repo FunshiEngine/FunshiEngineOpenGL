@@ -64,6 +64,7 @@ GUIManager::GUIManager(GLFWwindow* window)
     resolutorIconos =
         std::make_unique<CatalogoIconos>(*iconosGUI, *reglaIconos);
     settingGUI->setResolutorIconos(resolutorIconos.get());
+    selecteableGUI->setResolutorIconos(resolutorIconos.get());
     settingGUI->setIconosGUI(iconosGUI.get());
     settingGUI->setArchivos(fileManager.get());
     menuBarGUI->setIconosGUI(iconosGUI.get());

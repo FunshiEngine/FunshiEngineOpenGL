@@ -1,0 +1,333 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+// Controles de los paneles que no son el Inspector: pestanas, barras de
+// panel, buscadores, grupos de botones pegados y filas de listas. Usan la
+// misma paleta de grises que las cajas del Inspector (Widgets.cpp).
+
+#include "Widgets.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include <imgui_internal.h>
+
+#include "../Tema/Escala.h"
+
+namespace Widgets {
+
+namespace {
+
+ImVec4 gris(float v, float a = 1.0f) { return ImVec4(v, v, v, a); }
+
+bool temaOscuro() {
+    const ImVec4 t = ImGui::GetStyle().Colors[ImGuiCol_Text];
+    return t.x * 0.299f + t.y * 0.587f + t.z * 0.114f > 0.5f;
+}
+
+ImVec4 acento(float alfa) {
+    const ImVec4 a = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
+    return ImVec4(a.x, a.y, a.z, alfa);
+}
+
+ImU32 u32(const ImVec4& c) { return ImGui::GetColorU32(c); }
+
+float redondeoControl() { return Ui::px(3.0f); }
+
+// Lo que el estilo de pestanas cambia fuera de la pila de ImGui (no tiene
+// variable de estilo propia) y hay que devolver al terminar.
+struct EstiloGuardado {
+    ImGuiDir menuVentana = ImGuiDir_Left;
+    float cerrarElegida = -1.0f;
+    bool activo = false;
+};
+EstiloGuardado guardado;
+constexpr int kColoresPestanas = 10;
+constexpr int kMedidasPestanas = 4;
+
+// Dibuja los segmentos y devuelve el indice del apretado (o -1). activo(i)
+// dice si el segmento i va con el acento.
+template <typename Activo>
+int dibujarSegmentos(const char* id, const Segmento* segmentos, int cantidad, Activo&& activo) {
+    if (cantidad <= 0) return -1;
+    ImGui::PushID(id);
+    ImDrawList* lista = ImGui::GetWindowDrawList();
+    const ImGuiStyle& estilo = ImGui::GetStyle();
+    const float alto = ImGui::GetFrameHeight();
+    const float lado = std::round(alto - Ui::px(8.0f));
+    const ImVec2 inicio = ImGui::GetCursorScreenPos();
+    const Paleta p = paleta();
+    float x = inicio.x;
+    int apretado = -1;
+    for (int i = 0; i < cantidad; ++i) {
+        const Segmento& s = segmentos[i];
+        const bool conIcono = s.icono != ImTextureID_Invalid;
+        const bool conTexto = s.texto != nullptr && s.texto[0] != '\0';
+        const float anchoTexto = conTexto ? ImGui::CalcTextSize(s.texto, nullptr, true).x : 0.0f;
+        float ancho = estilo.FramePadding.x * 2.0f + anchoTexto;
+        if (conIcono) ancho += lado + (conTexto ? Ui::px(6.0f) : 0.0f);
+        if (!conTexto) ancho = std::max(ancho, alto + Ui::px(6.0f));
+
+        ImGui::SetCursorScreenPos(ImVec2(x, inicio.y));
+        ImGui::PushID(i);
+        if (ImGui::InvisibleButton("##segmento", ImVec2(ancho, alto))) apretado = i;
+        const bool encima = ImGui::IsItemHovered();
+        if (encima && s.ayuda) ImGui::SetTooltip("%s", s.ayuda);
+        ImGui::PopID();
+
+        ImDrawFlags esquinas = ImDrawFlags_RoundCornersNone;
+        if (cantidad == 1)
+            esquinas = ImDrawFlags_RoundCornersAll;
+        else if (i == 0)
+            esquinas = ImDrawFlags_RoundCornersLeft;
+        else if (i == cantidad - 1)
+            esquinas = ImDrawFlags_RoundCornersRight;
+        const bool elegido = activo(i);
+        const ImVec4 fondo = elegido ? acento(0.85f) : (encima ? p.botonEncima : p.cabecera);
+        lista->AddRectFilled(ImVec2(x, inicio.y), ImVec2(x + ancho, inicio.y + alto), u32(fondo),
+                             redondeoControl(), esquinas);
+
+        float cx = x + estilo.FramePadding.x;
+        if (!conTexto) cx = x + (ancho - lado) * 0.5f;
+        if (conIcono) {
+            const float y = inicio.y + (alto - lado) * 0.5f;
+            lista->AddImage(s.icono, ImVec2(cx, y), ImVec2(cx + lado, y + lado));
+            cx += lado + Ui::px(6.0f);
+        }
+        if (conTexto)
+            lista->AddText(ImVec2(cx, inicio.y + estilo.FramePadding.y),
+                           ImGui::GetColorU32(ImGuiCol_Text), s.texto,
+                           ImGui::FindRenderedTextEnd(s.texto));
+        // Una linea de un pixel separa los segmentos.
+        x += ancho + 1.0f;
+    }
+    lista->AddRect(inicio, ImVec2(x - 1.0f, inicio.y + alto), u32(p.borde), redondeoControl());
+    ImGui::SetCursorScreenPos(inicio);
+    ImGui::Dummy(ImVec2(x - 1.0f - inicio.x, alto));
+    ImGui::PopID();
+    return apretado;
+}
+
+}  // namespace
+
+void comenzarEstiloPestanas() {
+    const bool oscuro = temaOscuro();
+    const Paleta p = paleta();
+    const ImVec4 fondoBarra = oscuro ? gris(0.11f) : gris(0.82f);
+    const ImVec4 pestana = oscuro ? gris(0.12f) : gris(0.84f);
+    const ImVec4 encima = oscuro ? gris(0.22f) : gris(0.90f);
+    ImGui::PushStyleColor(ImGuiCol_TitleBg, fondoBarra);
+    ImGui::PushStyleColor(ImGuiCol_TitleBgActive, fondoBarra);
+    ImGui::PushStyleColor(ImGuiCol_TitleBgCollapsed, fondoBarra);
+    ImGui::PushStyleColor(ImGuiCol_Tab, pestana);
+    ImGui::PushStyleColor(ImGuiCol_TabHovered, encima);
+    ImGui::PushStyleColor(ImGuiCol_TabSelected, p.ventana);
+    ImGui::PushStyleColor(ImGuiCol_TabSelectedOverline, acento(1.0f));
+    ImGui::PushStyleColor(ImGuiCol_TabDimmed, pestana);
+    ImGui::PushStyleColor(ImGuiCol_TabDimmedSelected, p.ventana);
+    ImGui::PushStyleColor(ImGuiCol_TabDimmedSelectedOverline, oscuro ? gris(0.40f) : gris(0.60f));
+    ImGui::PushStyleVar(ImGuiStyleVar_TabRounding, Ui::px(3.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_TabBorderSize, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_TabBarOverlineSize, 2.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_TabBarBorderSize, 1.0f);
+
+    // ImGui guarda los colores de la pestana de cada ventana acoplada cuando
+    // la ventana hace Begin (DockStyle) y los usa al dibujar el nodo. Los
+    // paneles hacen Begin con el tema global, asi que aca se pisan con los de
+    // este estilo antes de que el DockSpace dibuje las pestanas.
+    const ImGuiCol roles[ImGuiWindowDockStyleCol_COUNT] = {
+        ImGuiCol_Text, ImGuiCol_TabHovered, ImGuiCol_Tab, ImGuiCol_TabSelected,
+        ImGuiCol_TabSelectedOverline, ImGuiCol_TabDimmed, ImGuiCol_TabDimmedSelected,
+        ImGuiCol_TabDimmedSelectedOverline};
+    for (ImGuiWindow* ventana : GImGui->Windows) {
+        if (!ventana->DockNode) continue;
+        for (int i = ImGuiWindowDockStyleCol_TabHovered; i < ImGuiWindowDockStyleCol_COUNT; ++i)
+            ventana->DockStyle.Colors[i] = ImGui::GetColorU32(roles[i]);
+    }
+
+    ImGuiStyle& estilo = ImGui::GetStyle();
+    guardado.menuVentana = estilo.WindowMenuButtonPosition;
+    guardado.cerrarElegida = estilo.TabCloseButtonMinWidthSelected;
+    guardado.activo = true;
+    estilo.WindowMenuButtonPosition = ImGuiDir_None;
+    estilo.TabCloseButtonMinWidthSelected = 0.0f;
+}
+
+void terminarEstiloPestanas() {
+    ImGui::PopStyleVar(kMedidasPestanas);
+    ImGui::PopStyleColor(kColoresPestanas);
+    if (!guardado.activo) return;
+    ImGuiStyle& estilo = ImGui::GetStyle();
+    estilo.WindowMenuButtonPosition = guardado.menuVentana;
+    estilo.TabCloseButtonMinWidthSelected = guardado.cerrarElegida;
+    guardado.activo = false;
+}
+
+int banderasNodosDock() {
+    return ImGuiDockNodeFlags_NoWindowMenuButton | ImGuiDockNodeFlags_NoCloseButton;
+}
+
+void comenzarBarraPanel() {
+    ImGuiWindow* ventana = ImGui::GetCurrentWindow();
+    const ImGuiStyle& estilo = ImGui::GetStyle();
+    const bool oscuro = temaOscuro();
+    const float alto = ImGui::GetFrameHeight() + Ui::px(8.0f);
+    // La franja va de borde a borde de la ventana, sin el relleno interior.
+    const float arriba = ventana->InnerRect.Min.y;
+    const ImVec2 minimo(ventana->InnerRect.Min.x, arriba);
+    const ImVec2 maximo(ventana->InnerRect.Max.x, arriba + alto);
+    ImDrawList* lista = ventana->DrawList;
+    lista->AddRectFilled(minimo, maximo, u32(oscuro ? gris(0.185f) : gris(0.88f)));
+    lista->AddLine(ImVec2(minimo.x, maximo.y - 1.0f), ImVec2(maximo.x, maximo.y - 1.0f),
+                   u32(paleta().borde));
+    ImGui::SetCursorScreenPos(
+        ImVec2(ImGui::GetCursorScreenPos().x, arriba + (alto - ImGui::GetFrameHeight()) * 0.5f));
+    (void)estilo;
+}
+
+void terminarBarraPanel() {
+    ImGuiWindow* ventana = ImGui::GetCurrentWindow();
+    const float alto = ImGui::GetFrameHeight() + Ui::px(8.0f);
+    ImGui::SetCursorScreenPos(ImVec2(ventana->DC.CursorStartPos.x,
+                                     ventana->InnerRect.Min.y + alto + Ui::px(6.0f)));
+    ImGui::Dummy(ImVec2(0.0f, 0.0f));
+}
+
+bool campoBuscar(const char* id, char* buffer, size_t tamano, float ancho, const char* pista) {
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    if (ancho <= 0.0f) ancho = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        ImVec2(Ui::px(24.0f), ImGui::GetStyle().FramePadding.y));
+    ImGui::SetNextItemWidth(ancho);
+    const bool cambio =
+        ImGui::InputTextWithHint(id, pista ? pista : "", buffer, tamano);
+    ImGui::PopStyleVar();
+    const float alto = ImGui::GetFrameHeight();
+    const ImVec2 c(p.x + Ui::px(12.0f), p.y + alto * 0.5f - Ui::px(1.0f));
+    const ImU32 color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    ImDrawList* lista = ImGui::GetWindowDrawList();
+    const float r = Ui::px(4.5f);
+    lista->AddCircle(c, r, color, 0, Ui::px(1.5f));
+    const float d = r * 0.71f;
+    lista->AddLine(ImVec2(c.x + d, c.y + d), ImVec2(c.x + d + Ui::px(3.5f), c.y + d + Ui::px(3.5f)),
+                   color, Ui::px(1.6f));
+    return cambio;
+}
+
+bool botonMas(const char* id, const char* ayuda) {
+    const float alto = ImGui::GetFrameHeight();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const bool apretado = ImGui::Button(id, ImVec2(alto + Ui::px(10.0f), alto));
+    if (ayuda && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", ayuda);
+    ImDrawList* lista = ImGui::GetWindowDrawList();
+    const ImU32 texto = ImGui::GetColorU32(ImGuiCol_Text);
+    const ImVec2 c(p.x + alto * 0.5f, p.y + alto * 0.5f);
+    const float brazo = Ui::px(5.0f);
+    lista->AddLine(ImVec2(c.x - brazo, c.y), ImVec2(c.x + brazo, c.y), texto, Ui::px(2.0f));
+    lista->AddLine(ImVec2(c.x, c.y - brazo), ImVec2(c.x, c.y + brazo), texto, Ui::px(2.0f));
+    ImGui::RenderArrow(lista, ImVec2(p.x + alto + Ui::px(1.0f), c.y - Ui::px(3.5f)),
+                       ImGui::GetColorU32(ImGuiCol_TextDisabled), ImGuiDir_Down, 0.5f);
+    return apretado;
+}
+
+bool botonIcono(const char* id, ImTextureID icono, const char* ayuda) {
+    const float alto = ImGui::GetFrameHeight();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const bool apretado = ImGui::Button(id, ImVec2(alto, alto));
+    if (ayuda && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", ayuda);
+    if (icono != ImTextureID_Invalid) {
+        const float m = Ui::px(4.0f);
+        ImGui::GetWindowDrawList()->AddImage(icono, ImVec2(p.x + m, p.y + m),
+                                             ImVec2(p.x + alto - m, p.y + alto - m));
+    }
+    return apretado;
+}
+
+bool grupoSegmentado(const char* id, const Segmento* segmentos, int cantidad, int* elegido) {
+    const int actual = elegido ? *elegido : -1;
+    const int apretado =
+        dibujarSegmentos(id, segmentos, cantidad, [actual](int i) { return i == actual; });
+    if (apretado < 0 || apretado == actual) return false;
+    if (elegido) *elegido = apretado;
+    return true;
+}
+
+int grupoInterruptores(const char* id, const Segmento* segmentos, int cantidad,
+                       const bool* activos) {
+    return dibujarSegmentos(id, segmentos, cantidad,
+                            [activos](int i) { return activos && activos[i]; });
+}
+
+float altoFila() { return std::round(ImGui::GetTextLineHeight() + Ui::px(6.0f)); }
+
+void fondoFila(const ImVec2& minimo, const ImVec2& maximo, bool seleccionada, bool encima) {
+    ImDrawList* lista = ImGui::GetWindowDrawList();
+    if (seleccionada) {
+        lista->AddRectFilled(minimo, maximo, u32(acento(0.30f)), redondeoControl());
+        lista->AddRectFilled(minimo, ImVec2(minimo.x + Ui::px(2.0f), maximo.y), u32(acento(1.0f)),
+                             Ui::px(1.0f));
+    } else if (encima) {
+        lista->AddRectFilled(minimo, maximo, u32(paleta().cabeceraEncima), redondeoControl());
+    }
+}
+
+void contenidoFila(const ImVec2& inicio, float alto, ImTextureID icono, const char* texto,
+                   const char* extra, float derecha) {
+    ImDrawList* lista = ImGui::GetWindowDrawList();
+    float x = inicio.x;
+    const float lado = std::round(ImGui::GetFontSize() - 1.0f);
+    if (icono != ImTextureID_Invalid) {
+        const float y = inicio.y + (alto - lado) * 0.5f;
+        lista->AddImage(icono, ImVec2(x, y), ImVec2(x + lado, y + lado));
+        x += lado + Ui::px(6.0f);
+    }
+    const float yTexto = inicio.y + (alto - ImGui::GetFontSize()) * 0.5f;
+    float limite = derecha - Ui::px(6.0f);
+    if (extra && extra[0] != '\0') {
+        const ImVec2 t = ImGui::CalcTextSize(extra);
+        lista->AddText(ImVec2(derecha - t.x - Ui::px(6.0f), yTexto),
+                       ImGui::GetColorU32(ImGuiCol_TextDisabled), extra);
+        limite -= t.x + Ui::px(8.0f);
+    }
+    if (texto && texto[0] != '\0') {
+        const char* fin = ImGui::FindRenderedTextEnd(texto);
+        const ImVec2 t = ImGui::CalcTextSize(texto, fin);
+        ImGui::RenderTextEllipsis(lista, ImVec2(x, yTexto), ImVec2(limite, yTexto + t.y), limite,
+                                  texto, fin, &t);
+    }
+}
+
+ImU32 colorNivel(Nivel nivel) {
+    switch (nivel) {
+        case Nivel::Aviso: return u32(ImVec4(0.93f, 0.70f, 0.25f, 1.0f));
+        case Nivel::Error: return u32(ImVec4(0.90f, 0.33f, 0.30f, 1.0f));
+        case Nivel::Info:
+        default: return u32(ImVec4(0.55f, 0.65f, 0.80f, 1.0f));
+    }
+}
+
+void simboloNivel(ImDrawList* lista, const ImVec2& centro, Nivel nivel, float radio) {
+    static const char* letras[] = {"i", "!", "x"};
+    const char* letra = letras[static_cast<int>(nivel)];
+    lista->AddCircleFilled(centro, radio, colorNivel(nivel));
+    const ImVec2 t = ImGui::CalcTextSize(letra);
+    lista->AddText(ImVec2(std::round(centro.x - t.x * 0.5f), std::round(centro.y - t.y * 0.5f)),
+                   IM_COL32(20, 20, 20, 255), letra);
+}
+
+}  // namespace Widgets

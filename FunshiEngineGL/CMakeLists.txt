@@ -1451,6 +1451,7 @@ add_executable(widgets-tests
     ${SRC_DIR}/ImGui/imgui_tables.cpp
     ${SRC_DIR}/ImGui/imgui_widgets.cpp
     ${SRC_DIR}/GUI/Widgets/Widgets.cpp
+    ${SRC_DIR}/GUI/Widgets/WidgetsPanel.cpp
     ${FUNSHI_TESTS_CI_DIR}/WidgetsTests.cpp
 )
 target_include_directories(widgets-tests PRIVATE ${SRC_DIR} ${SRC_DIR}/ImGui)

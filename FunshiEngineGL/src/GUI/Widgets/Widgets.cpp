@@ -84,6 +84,7 @@ struct EstadoCaja {
     float derecha = 0.0f;
     float finCabecera = 0.0f;
     bool abierta = false;
+    bool hastaAbajo = false;
     float workMaxAnterior = 0.0f;
     float contenidoMaxAnterior = 0.0f;
 };
@@ -658,6 +659,7 @@ ResultadoCaja comenzarCaja(const char* titulo, const char* id, const OpcionesCaj
     if (pulsada && !ImGui::IsDragDropActive()) abierta = !abierta;
     estado->SetBool(idAbierta, abierta);
     caja.abierta = abierta;
+    caja.hastaAbajo = opciones.hastaAbajo;
     caja.finCabecera = caja.inicio.y + alto;
 
     // Fondo de la cabecera, debajo de todo.
@@ -742,6 +744,14 @@ void terminarCaja() {
         ventana->WorkRect.Max.x = caja.workMaxAnterior;
         ventana->ContentRegionRect.Max.x = caja.contenidoMaxAnterior;
         fondo = std::max(caja.finCabecera, ventana->DC.CursorMaxPos.y) + margenArribaCaja();
+        if (caja.hastaAbajo) {
+            // Hasta el borde visible de la ventana, dejando el margen de abajo
+            // y lo que suma el Dummy final: asi no aparece la barra de scroll.
+            const ImGuiStyle& estilo = ImGui::GetStyle();
+            const float limite = ventana->InnerRect.Max.y - ventana->WindowPadding.y -
+                                 Ui::px(2.0f) - estilo.ItemSpacing.y;
+            fondo = std::max(fondo, limite);
+        }
     }
 
     caja.divisor.SetCurrentChannel(caja.lista, 0);
