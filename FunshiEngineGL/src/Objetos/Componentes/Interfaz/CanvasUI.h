@@ -38,14 +38,26 @@ class GameObject;
 // Los datos y el formato los define FunshiEngineSceneSerialization; cada
 // componente guarda la struct de la biblioteca y la escribe con sus codecs,
 // asi el motor, la CLI y el MCP leen los mismos bytes.
+// Rutas de archivos dentro de los datos: en la escena van relativas a la raiz
+// de assets del proyecto y en memoria absolutas. Los tipos sin rutas no hacen
+// nada.
+template <typename Datos>
+void rutasParaGuardar(Datos&) {}
+template <typename Datos>
+void rutasAlCargar(Datos&) {}
+void rutasParaGuardar(funshi::escena::ImagenUI& datos);
+void rutasAlCargar(funshi::escena::ImagenUI& datos);
+
 template <typename Datos>
 class ComponenteUI : public Component {
 protected:
     Datos datos_;
 
     void serializeComponent(std::ofstream* file) override {
+        Datos copia = datos_;
+        rutasParaGuardar(copia);
         funshi::escena::Escritor out;
-        funshi::escena::escribirDatos(out, datos_);
+        funshi::escena::escribirDatos(out, copia);
         AdaptadorFlujo::escribir(file, out);
     }
 
@@ -61,6 +73,7 @@ protected:
             return;
         }
         datos_ = std::get<Datos>(datos);
+        rutasAlCargar(datos_);
     }
 
 public:

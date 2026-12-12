@@ -19,6 +19,16 @@
 #include "CanvasUI.h"
 
 #include "../../GameObject.h"
+#include "../../../Configuracion/EditorConfig.h"
+
+void rutasParaGuardar(funshi::escena::ImagenUI& datos) {
+    datos.rutaTextura = EditorConfig::relativizarRuta(datos.rutaTextura);
+}
+
+void rutasAlCargar(funshi::escena::ImagenUI& datos) {
+    if (!datos.rutaTextura.empty())
+        datos.rutaTextura = EditorConfig::absolutizarRuta(datos.rutaTextura);
+}
 
 GameObject* canvasQueContiene(GameObject& objeto) {
     for (Entity* e = &objeto; e; e = e->getParentEntity()) {

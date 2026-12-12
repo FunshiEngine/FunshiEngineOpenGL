@@ -25,7 +25,7 @@
 #include "../FunshiEngineGL/src/GUI/EditorTexto/EditorTextoInterface.h"
 #include "../FunshiEngineGL/src/Input/InputScripts.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/EmisorParticulas.h"
-#include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/UIComponent.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/CanvasUI.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Juego2D/Animador2D.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/Material.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/SpriteRenderer.h"
@@ -372,14 +372,18 @@ void apiScriptsV14() {
     Material* matPtr = mat.get();
     obj->addComponent(std::move(mat));
 
-    auto ui = std::make_unique<UIComponent>();
-    UIComponent* uiPtr = ui.get();
-    WidgetUI barra;
-    barra.id = "vida";
-    barra.tipo = TipoWidgetUI::Panel;
-    barra.tamano = {100.0f, 12.0f};
-    uiPtr->lienzo().agregar(barra);
-    obj->addComponent(std::move(ui));
+    obj->addComponent(std::make_unique<Canvas>());
+    GameObject* barraObj =
+        registro.createObject(std::make_unique<SimpleObject>(), obj);
+    std::snprintf(barraObj->inputName, sizeof(barraObj->inputName), "vida");
+    auto rect = std::make_unique<RectTransformUI>();
+    RectTransformUI* rectPtr = rect.get();
+    rectPtr->datos().tamano[0] = 100.0f;
+    rectPtr->datos().tamano[1] = 12.0f;
+    barraObj->addComponent(std::move(rect));
+    auto panel = std::make_unique<PanelUI>();
+    PanelUI* panelPtr = panel.get();
+    barraObj->addComponent(std::move(panel));
 
     GameObject* camaraObj =
         registro.createObject(std::make_unique<SimpleObject>(), raiz);
@@ -461,21 +465,22 @@ void apiScriptsV14() {
     srv->fijarCursorBloqueado(false);
     CHECK(!srv->cursorBloqueado(), "fijarCursorBloqueado(false) libera cursor");
 
-    // 5. UIComponent dinamico
+    // 5. Canvas dinamico
     void* hud = srv->interfazNativaDeObjeto("Heroe");
-    CHECK(hud == uiPtr, "interfazNativaDeObjeto encuentra el UIComponent");
+    CHECK(hud == obj, "interfazNativaDeObjeto encuentra el Canvas");
     CHECK(srv->interfazNativaEstablecerTamanoWidget(hud, "vida", 65.0f, 14.0f) &&
-              uiPtr->lienzo().widgets()[0].tamano.x == 65.0f,
+              rectPtr->datos().tamano[0] == 65.0f &&
+              rectPtr->datos().tamano[1] == 14.0f,
           "interfazNativaEstablecerTamanoWidget cambia tamano de barra");
     CHECK(srv->interfazNativaEstablecerColorWidget(hud, "vida", 1.0f, 0.0f,
                                                    0.0f, 0.8f) &&
-              uiPtr->lienzo().widgets()[0].color.r == 1.0f &&
-              uiPtr->lienzo().widgets()[0].color.a == 0.8f,
+              panelPtr->datos().color[0] == 1.0f &&
+              panelPtr->datos().color[3] == 0.8f,
           "interfazNativaEstablecerColorWidget cambia color RGBA");
     CHECK(srv->interfazNativaEstablecerPosicionWidget(hud, "vida", 25.0f,
                                                       30.0f) &&
-              uiPtr->lienzo().widgets()[0].desplazamiento.x == 25.0f &&
-              uiPtr->lienzo().widgets()[0].desplazamiento.y == 30.0f,
+              rectPtr->datos().posicion[0] == 25.0f &&
+              rectPtr->datos().posicion[1] == 30.0f,
           "interfazNativaEstablecerPosicionWidget cambia posicion");
 
     // 6. Camara activa

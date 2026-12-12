@@ -70,12 +70,41 @@ const char* serviciosInterfazValor(void* interfaz, const char* rutaJson) {
 
 namespace {
 
-// --- Interfaz de juego NATIVA (HUD que dibuja el motor) --------------------
-// Mismas reglas que la interfaz web: el handle es opaco (un puntero al
-// UIComponent del objeto) y toda funcion tolera un handle nulo.
-UIComponent* componenteInterfazNativa(const void* interfaz) {
-    return const_cast<UIComponent*>(
-        static_cast<const UIComponent*>(interfaz));
+// --- Interfaz de juego NATIVA (Canvas que dibuja el motor) -----------------
+// Mismas reglas que la interfaz web: el handle es opaco (un puntero al objeto
+// que tiene el Canvas) y toda funcion tolera un handle nulo. Un widget es un
+// elemento del Canvas y su identificador es el nombre de ese objeto.
+GameObject* objetoCanvas(const void* interfaz) {
+    return const_cast<GameObject*>(static_cast<const GameObject*>(interfaz));
+}
+
+Canvas* canvasDe(const void* interfaz) {
+    GameObject* objeto = objetoCanvas(interfaz);
+    return objeto ? objeto->getComponent<Canvas>() : nullptr;
+}
+
+GameObject* elementoDe(const void* interfaz, const char* idWidget) {
+    GameObject* objeto = objetoCanvas(interfaz);
+    if (!objeto || !idWidget) return nullptr;
+    return RecolectorCanvas::elementoPorNombre(*objeto, idWidget);
+}
+
+// Texto del elemento: el suyo o, en un boton, el del primer hijo que lo tenga.
+TextoUI* textoDe(GameObject& elemento, int profundidad = 0) {
+    if (auto* texto = elemento.getComponent<TextoUI>()) return texto;
+    if (profundidad > 8) return nullptr;
+    for (Entity* e : elemento.getChildEntities()) {
+        auto* hijo = dynamic_cast<GameObject*>(e);
+        if (!hijo) continue;
+        if (TextoUI* texto = textoDe(*hijo, profundidad + 1)) return texto;
+    }
+    return nullptr;
+}
+
+bool finitos(std::initializer_list<float> valores) {
+    for (float v : valores)
+        if (!std::isfinite(v)) return false;
+    return true;
 }
 
 }  // namespace
@@ -84,39 +113,40 @@ void* serviciosInterfazNativaDeObjeto(const char* nombreObjeto) {
     if (!nombreObjeto) return nullptr;
     GameObject* objeto =
         static_cast<GameObject*>(serviciosObjetoPorNombre(nombreObjeto));
-    return objeto ? objeto->getComponent<UIComponent>() : nullptr;
+    return objeto ? canvasQueContiene(*objeto) : nullptr;
 }
 
 bool serviciosInterfazNativaVisible(const void* interfaz) {
-    const UIComponent* c = static_cast<const UIComponent*>(interfaz);
-    return c ? c->estaActivo() : false;
+    const GameObject* objeto = objetoCanvas(interfaz);
+    return objeto ? objeto->estaActivoEnJerarquia() : false;
 }
 
 void serviciosInterfazNativaEstablecerVisible(void* interfaz, bool visible) {
-    UIComponent* c = componenteInterfazNativa(interfaz);
-    if (!c) return;
-    c->setActivo(visible);
+    if (GameObject* objeto = objetoCanvas(interfaz)) objeto->setState(visible);
 }
 
 bool serviciosInterfazNativaEstablecerTexto(void* interfaz,
                                               const char* idWidget,
                                               const char* texto) {
-    UIComponent* c = componenteInterfazNativa(interfaz);
-    if (!c || !idWidget || !texto) return false;
-    return c->lienzo().establecerTexto(idWidget, texto);
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    TextoUI* t = elemento ? textoDe(*elemento) : nullptr;
+    if (!t || !texto) return false;
+    t->datos().texto = texto;
+    return true;
 }
 
 bool serviciosInterfazNativaEstablecerVisibleWidget(void* interfaz,
                                                       const char* idWidget,
                                                       bool visible) {
-    UIComponent* c = componenteInterfazNativa(interfaz);
-    if (!c || !idWidget) return false;
-    return c->lienzo().establecerVisible(idWidget, visible);
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    if (!elemento) return false;
+    elemento->setState(visible);
+    return true;
 }
 
 bool serviciosInterfazNativaBotonPulsado(void* interfaz,
                                           const char* idWidget) {
-    UIComponent* c = componenteInterfazNativa(interfaz);
+    Canvas* c = canvasDe(interfaz);
     if (!c || !idWidget) return false;
     return c->sistema().fuePulsado(idWidget);
 }
@@ -124,31 +154,49 @@ bool serviciosInterfazNativaBotonPulsado(void* interfaz,
 bool serviciosInterfazNativaEstablecerTamanoWidget(void* interfaz,
                                                    const char* idWidget,
                                                    float w, float h) {
-    UIComponent* c = componenteInterfazNativa(interfaz);
-    if (!c || !idWidget) return false;
-    return c->lienzo().establecerTamano(idWidget, w, h);
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    auto* rt = elemento ? elemento->getComponent<RectTransformUI>() : nullptr;
+    if (!rt || !finitos({w, h})) return false;
+    rt->datos().tamano[0] = w;
+    rt->datos().tamano[1] = h;
+    return true;
 }
 
 bool serviciosInterfazNativaEstablecerColorWidget(void* interfaz,
                                                   const char* idWidget,
                                                   float r, float g, float b,
                                                   float a) {
-    UIComponent* c = componenteInterfazNativa(interfaz);
-    if (!c || !idWidget) return false;
-    return c->lienzo().establecerColor(idWidget, r, g, b, a);
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    if (!elemento || !finitos({r, g, b, a})) return false;
+    // El color visible del elemento: el del panel, la imagen, el boton (su
+    // color normal) o el texto, en ese orden.
+    float* color = nullptr;
+    if (auto* p = elemento->getComponent<PanelUI>()) color = p->datos().color;
+    else if (auto* i = elemento->getComponent<ImagenUI>()) color = i->datos().color;
+    else if (auto* bt = elemento->getComponent<BotonUI>()) color = bt->datos().colorNormal;
+    else if (auto* t = elemento->getComponent<TextoUI>()) color = t->datos().color;
+    if (!color) return false;
+    color[0] = r;
+    color[1] = g;
+    color[2] = b;
+    color[3] = a;
+    return true;
 }
 
 bool serviciosInterfazNativaEstablecerPosicionWidget(void* interfaz,
                                                      const char* idWidget,
                                                      float x, float y) {
-    UIComponent* c = componenteInterfazNativa(interfaz);
-    if (!c || !idWidget) return false;
-    return c->lienzo().establecerPosicion(idWidget, x, y);
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    auto* rt = elemento ? elemento->getComponent<RectTransformUI>() : nullptr;
+    if (!rt || !finitos({x, y})) return false;
+    rt->datos().posicion[0] = x;
+    rt->datos().posicion[1] = y;
+    return true;
 }
 
 bool serviciosInterfazNativaBotonSobre(const void* interfaz,
                                        const char* idWidget) {
-    const UIComponent* c = static_cast<const UIComponent*>(interfaz);
+    const Canvas* c = canvasDe(interfaz);
     if (!c || !idWidget) return false;
     return c->sistema().estaSobre(idWidget);
 }
@@ -156,21 +204,24 @@ bool serviciosInterfazNativaBotonSobre(const void* interfaz,
 bool serviciosInterfazNativaEstablecerTexturaWidget(void* interfaz,
                                                     const char* idWidget,
                                                     const char* ruta) {
-    UIComponent* c = componenteInterfazNativa(interfaz);
-    if (!c || !idWidget || !ruta) return false;
-    const std::string abs = ruta[0] ? EditorConfig::absolutizarRuta(ruta) : std::string();
-    return c->lienzo().establecerTextura(idWidget, abs);
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    auto* imagen = elemento ? elemento->getComponent<ImagenUI>() : nullptr;
+    if (!imagen || !ruta) return false;
+    imagen->datos().rutaTextura =
+        ruta[0] ? EditorConfig::absolutizarRuta(ruta) : std::string();
+    return true;
 }
 
 const char* serviciosInterfazNativaListarWidgets(const void* interfaz) {
     static thread_local std::string lista;
     lista.clear();
-    const UIComponent* c = static_cast<const UIComponent*>(interfaz);
-    if (!c) return "";
-    const auto& widgets = c->lienzo().widgets();
-    for (std::size_t i = 0; i < widgets.size(); ++i) {
+    GameObject* objeto = objetoCanvas(interfaz);
+    if (!objeto) return "";
+    const std::vector<std::string> nombres =
+        RecolectorCanvas::nombresDeElementos(*objeto);
+    for (std::size_t i = 0; i < nombres.size(); ++i) {
         if (i > 0) lista.push_back('\n');
-        lista.append(widgets[i].id);
+        lista.append(nombres[i]);
     }
     return lista.c_str();
 }

@@ -311,23 +311,25 @@ struct ScriptServices {
     // Volumen del bus de musica (todas las pistas juntas, de 0 a 1).
     void (*volumenMusica)(float volumen);
 
-    // --- v9: interfaz de juego NATIVA (HUD que dibuja el motor) ---
+    // --- v9: interfaz de juego NATIVA (Canvas que dibuja el motor) ---
     // Mismas reglas que las interfaces web: el handle (`interfaz`) es opaco
-    // (un puntero al UIComponent del objeto que la tiene) y toda funcion
-    // tolera un handle nulo (no hace nada). Se distingue de la interfaz web
-    // por el prefijo: son dos sistemas distintos que pueden convivir en la
-    // misma escena.
-    // Handle de la interfaz nativa del objeto `nombreObjeto`, o nullptr si no
-    // existe o no tiene UIComponent.
+    // (un puntero al objeto que tiene el Canvas) y toda funcion tolera un
+    // handle nulo (no hace nada). Un widget es un elemento del Canvas y su
+    // identificador es el nombre de ese objeto. Se distingue de la interfaz
+    // web por el prefijo: son dos sistemas distintos que pueden convivir en
+    // la misma escena.
+    // Handle del Canvas del objeto `nombreObjeto` (el suyo o el del Canvas que
+    // lo contiene), o nullptr si no existe o no esta en un Canvas.
     void* (*interfazNativaDeObjeto)(const char* nombreObjeto);
-    // Si la interfaz nativa esta activa (visible).
+    // Si el objeto del Canvas esta activo (visible).
     bool (*interfazNativaVisible)(const void* interfaz);
     void (*interfazNativaEstablecerVisible)(void* interfaz, bool visible);
-    // Cambia el texto de un widget (por su identificador). Devuelve false si
-    // no hay ningun widget con ese identificador.
+    // Cambia el texto de un elemento (el suyo o, en un boton, el de su hijo
+    // con texto). Devuelve false si no hay elemento con ese nombre o no tiene
+    // texto.
     bool (*interfazNativaEstablecerTexto)(void* interfaz, const char* idWidget,
                                            const char* texto);
-    // Muestra u oculta un widget. Devuelve false si no existe.
+    // Activa o desactiva el objeto del elemento. Devuelve false si no existe.
     bool (*interfazNativaEstablecerVisibleWidget)(void* interfaz,
                                                    const char* idWidget,
                                                    bool visible);
@@ -340,10 +342,11 @@ struct ScriptServices {
     bool (*botonMousePresionado)(int boton);
     bool (*botonMouseSoltado)(int boton);
     // Bloqueo del cursor en modo juego (FPS/TPS): true captura el cursor para
-    // mirar 360 grados; false lo libera para menus con botones UIComponent.
+    // mirar 360 grados; false lo libera para menus con botones del Canvas.
     void (*fijarCursorBloqueado)(bool bloqueado);
     bool (*cursorBloqueado)();
-    // Propiedades dinamicas de widgets en UIComponent (barras de vida, progreso).
+    // Tamano y posicion (los del RectTransformUI) y color de un elemento del
+    // Canvas (barras de vida, progreso).
     bool (*interfazNativaEstablecerTamanoWidget)(void* interfaz,
                                                  const char* idWidget, float w,
                                                  float h);
@@ -363,7 +366,7 @@ struct ScriptServices {
     // Agrega un CubeCollider con semiejes no-uniformes (hx, hy, hz).
     bool (*agregarColliderCaja)(void* objeto, float hx, float hy, float hz);
 
-    // --- v13 (runtime v18): hover y textura dinamica en UIComponent ---
+    // --- v13 (runtime v18): hover y textura dinamica en el Canvas ---
     bool (*interfazNativaBotonSobre)(const void* interfaz, const char* idWidget);
     bool (*interfazNativaEstablecerTexturaWidget)(void* interfaz,
                                                   const char* idWidget,
@@ -390,7 +393,7 @@ struct ScriptServices {
     int (*objetosPorNombre)(const char* nombre, void** salida, int maxCantidad);
     // Distancia euclidea 3D entre las posiciones globales de dos objetos.
     float (*distanciaEntreObjetos)(const void* a, const void* b);
-    // Lista de IDs de widgets de un UIComponent separados por '\n' (valida hasta
+    // Nombres de los elementos de un Canvas separados por '\n' (valida hasta
     // la siguiente llamada).
     const char* (*interfazNativaListarWidgets)(const void* interfaz);
 

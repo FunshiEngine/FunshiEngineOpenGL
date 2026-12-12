@@ -223,8 +223,10 @@ void GameScene::configurarResolverObjetosScripts() {
     ReflejoScripts::fijarResolverObjetos(buscarObjeto);
 
     // Referencias a componentes (TagTipo::Componente): un campo reflejado puede
-    // apuntar al InterfaceComponent (interfaz web) o al UIComponent (interfaz
-    // nativa) de otro objeto. El tipo se especifica por nombre.
+    // apuntar al InterfaceComponent (interfaz web) o al Canvas (interfaz
+    // nativa) de otro objeto. El tipo se especifica por nombre. El Canvas se
+    // entrega como el objeto que lo tiene, que es el handle de las funciones
+    // de interfaz nativa.
     ReflejoScripts::fijarResolverComponentes(ReflejoScripts::ResolverComponentes{
         [buscarObjeto](const std::string& nombre,
                        const std::string& tipo) -> void* {
@@ -234,14 +236,14 @@ void GameScene::configurarResolverObjetosScripts() {
                 return static_cast<void*>(
                     objeto->getComponent<InterfaceComponent>());
             }
-            if (tipo == "UIComponent") {
-                return static_cast<void*>(objeto->getComponent<UIComponent>());
+            if (tipo == "Canvas") {
+                return static_cast<void*>(canvasQueContiene(*objeto));
             }
             return nullptr;
         },
         [this](const void* componente, const std::string& tipo) -> std::string {
             if (!componente) return std::string();
-            if (tipo != "InterfaceComponent" && tipo != "UIComponent")
+            if (tipo != "InterfaceComponent" && tipo != "Canvas")
                 return std::string();
             auto* objetos = getGameObjectsScene();
             if (!objetos || objetos->isEmpty()) return std::string();
@@ -252,8 +254,7 @@ void GameScene::configurarResolverObjetosScripts() {
                     (tipo == "InterfaceComponent")
                         ? (o->getComponent<InterfaceComponent>() ==
                            static_cast<const InterfaceComponent*>(componente))
-                        : (o->getComponent<UIComponent>() ==
-                           static_cast<const UIComponent*>(componente));
+                        : (o == static_cast<const GameObject*>(componente));
                 if (coincide) return o->inputName;
                 pos = (pos != objetos->last()) ? objetos->next(pos) : nullptr;
             }

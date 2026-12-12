@@ -231,8 +231,8 @@ jstring nativoInterfazValor(JNIEnv* env, jclass, jlong interfaz,
     return env->NewStringUTF(nuevoNombreUTF8(valor).c_str());
 }
 
-// --- Interfaz de juego NATIVA (HUD que dibuja el motor): el handle viaja como
-// long igual que el de la interfaz web, pero apunta al UIComponent.
+// --- Interfaz de juego NATIVA (Canvas que dibuja el motor): el handle viaja como
+// long igual que el de la interfaz web, pero apunta al objeto del Canvas.
 jlong nativoInterfazNativaDeObjeto(JNIEnv* env, jclass, jstring nombreObjeto) {
     if (!nombreObjeto) return 0;
     const std::string texto = leerCadena(env, nombreObjeto);
