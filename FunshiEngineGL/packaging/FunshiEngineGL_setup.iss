@@ -17,7 +17,7 @@
 ; ============================================================================
 
 #define MiNombre "FunshiEngineGL"
-#define MiVersion "0.6.3"
+#define MiVersion "0.6.31"
 #define MiCanal "alpha"          ; demo | alpha | beta | rc
 #define MiExe "FunshiEngineGL.exe"
 ; MiEdicion se construye con + (expresion evaluada por ISPP): un literal de
