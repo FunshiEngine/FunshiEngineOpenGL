@@ -1572,7 +1572,7 @@ twenty-four also build with `BUILD_ENGINE=OFF`):
   `MinHeap`/`MaxHeap`, `ListMergeSort` and `ArbolBinarioEnlazado`; plus the
   `Throwable` contract (the message reaches intact whoever catches the
   exception as `std::exception`).
-- `rendering-tests` (178): geometry of the modern pipeline's lines
+- `rendering-tests` (199): geometry of the modern pipeline's lines
   (`LineBuilder`): expansion of each segment into the quad the shader widens,
   per-endpoint color (the grid's fade), polylines, edges with out-of-range
   indices and a 12-edge box; plus the axis guide (`GuiaEje`): origin and
@@ -1588,7 +1588,9 @@ twenty-four also build with `BUILD_ENGINE=OFF`):
   plus the effective colors of the gradient sky (`Cielo`): both ends with B/W
   and theme resolved; and the identity of the Skybox cubemap (`CacheCubemap`):
   the key that decides how often to upload it to the GPU again changes only if a
-  path or its modification date changes. CPU only, no OpenGL.
+  path or its modification date changes; and which aids the scene view draws
+  with Shaded | Wireframe and Grid | Gizmos (`OpcionesVistaEscena`), none in
+  Game. CPU only, no OpenGL.
 - `scripts-tests` (173): `SerializeField` reflection (scalars, arrays, nested
   groups and references to components through `REFLECT_COMPONENTE`, with their
   resolution by the owner object's name) and its binary round trip; the flags

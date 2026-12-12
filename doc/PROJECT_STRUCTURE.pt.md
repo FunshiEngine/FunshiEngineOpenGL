@@ -1564,7 +1564,7 @@ quatro restantes também compilam com `BUILD_ENGINE=OFF`):
   `MinHeap`/`MaxHeap`, `ListMergeSort` e `ArbolBinarioEnlazado`; mais o contrato
   de `Throwable` (a mensagem chega intacta a quem captura a exceção como
   `std::exception`).
-- `rendering-tests` (178): geometria das linhas do pipeline moderno
+- `rendering-tests` (199): geometria das linhas do pipeline moderno
   (`LineBuilder`): expansão de cada segmento no quad que o shader alarga, cor
   por extremo (esmaecimento da grade), polilinhas, arestas com índices fora do
   intervalo e caixa de 12 arestas; mais a guia de eixo (`GuiaEje`): origem e
@@ -1579,8 +1579,9 @@ quatro restantes também compilam com `BUILD_ENGINE=OFF`):
   depende do raio; mais as cores efetivas do céu em degradê (`Cielo`): os dois
   extremos com P/B e tema resolvidos; e a identidade do cubemap do Skybox
   (`CacheCubemap`): a chave que decide de quanto em quanto voltar a enviá-lo à
-  GPU só muda se mudar um caminho ou sua data de modificação. Só CPU, sem
-  OpenGL.
+  GPU só muda se mudar um caminho ou sua data de modificação; e quais ajudas a
+  vista da cena desenha com Sombreado | Malha e Grade | Gizmos
+  (`OpcionesVistaEscena`), nenhuma no Jogo. Só CPU, sem OpenGL.
 - `scripts-tests` (173): reflexão `SerializeField` (escalares, arrays, grupos
   aninhados e referências a componentes por `REFLECT_COMPONENTE`, com sua
   resolução pelo nome do objeto dono) e sua ida e volta binária; o contrato de

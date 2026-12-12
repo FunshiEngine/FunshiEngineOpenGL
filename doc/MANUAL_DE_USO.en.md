@@ -262,6 +262,16 @@ The default panels are **Hierarchy** and **Project** on the left, **Scene view**
 in the middle, **Inspector** on the right, and **Content** and **Console** at the
 bottom.
 
+Above the image, the **scene view bar** has three groups. **Escritorio |
+Telefono** (desktop or phone) chooses whether the scene is shown as on the
+computer or inside the phone simulator. **Shaded | Wireframe** draws objects
+with their materials and lights, or only with the edges of their triangles.
+**Grid** and **Gizmos** turn each aid on or off separately: Grid hides the
+editor floor, and Gizmos hides the move arrows, the axis guide and the markers
+of lights, cameras and colliders (clicking an object still selects it).
+Wireframe only changes the scene view (camera previews and the game stay shaded)
+and does not appear on OpenGL ES (Android), which cannot draw edges.
+
 | Key / action | Function |
 |---|---|
 | `W` `A` `S` `D` | Move the editor's free camera (normalized diagonals). Only in Editing or Debug, with the interfaces hidden (`E`) or the right button held on the viewport |
@@ -462,10 +472,11 @@ component if not.
 
 ### Floor grid
 
-The scene comes with an object called **"Grilla"** with the `Grid` component:
-it is the editor's floor and it is always drawn while the component is visible,
-except during Game, when it is hidden together with the other visual aids of
-the editor. Its Inspector panel has only two controls:
+The scene comes with an object called **"Grilla"** with the `Grid` component: it
+is the editor's floor and it is always drawn while the component is visible and
+the **Grid** button of the scene view is on, except during Game, when it is
+hidden together with the other visual aids of the editor. Its Inspector panel
+has only two controls:
 
 - **Visible**: turns the grid on or off.
 - **Color**: the color of the lines. The factory one is an almost white ice
@@ -1169,8 +1180,9 @@ below it: Audio, Appearance, Controls, Shortcuts and Projects. Each tab is a box
   (mouse look, 0.02 to 5.0) and *Movement sensitivity* (`WASD` speed,
   0.1 to 5.0).
 
-There is also a **Reset configuration** button (outside the tabs) that
-returns **all** settings to their defaults, keeping the project name.
+There is also a **Reset configuration** button (at the bottom, next to **Back**,
+outside the tabs) that returns **all** settings to their defaults, keeping the
+project name. It asks for confirmation before applying.
 
 *Fade radius* is the radius of the floor's horizon circle, in world units: the
 grid is drawn up to there and fades towards its edge, and the axis guide fades

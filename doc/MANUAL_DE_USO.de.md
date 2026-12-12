@@ -274,6 +274,17 @@ Die Standard-Panels sind **Hierarchie** und **Projekt** links,
 **Szenenansicht** in der Mitte, **Inspektor** rechts sowie **Inhalt** und
 **Konsole** unten.
 
+Über dem Bild hat die **Leiste der Szenenansicht** drei Gruppen. **Escritorio |
+Telefono** wählt, ob die Szene wie am Computer oder im Telefonsimulator gezeigt
+wird. **Schattiert | Drahtgitter** zeichnet die Objekte mit Materialien und
+Licht oder nur mit den Kanten ihrer Dreiecke. **Raster** und **Gizmos** schalten
+jede Hilfe einzeln ein oder aus: Raster blendet den Boden des Editors aus,
+Gizmos blendet die Verschiebepfeile, die Achsenführung und die Markierungen von
+Lichtern, Kameras und Collidern aus (ein Klick auf ein Objekt wählt es weiterhin
+aus). Drahtgitter ändert nur die Szenenansicht (Kameravorschauen und das Spiel
+bleiben schattiert) und erscheint nicht unter OpenGL ES (Android), das keine
+Kanten zeichnen kann.
+
 | Taste / Aktion | Funktion |
 |---|---|
 | `W` `A` `S` `D` | Die freie Kamera des Editors bewegen (normalisierte Diagonalen). Nur im Bearbeitungs- oder Debug-Modus, mit ausgeblendeten Oberflächen (`E`) oder gedrückter rechter Maustaste über dem Viewport |
@@ -490,9 +501,9 @@ vorhanden, oder fügt die Komponente hinzu.
 
 Die Szene enthält ein Objekt namens **„Grilla“** mit der Komponente `Grid`: Es
 ist der Boden des Editors und wird immer gezeichnet, solange die Komponente
-sichtbar ist, außer im Spielmodus, wo es zusammen mit den übrigen visuellen
-Hilfen des Editors ausgeblendet wird. Sein Panel im Inspektor hat nur zwei
-Steuerelemente:
+sichtbar und die Schaltfläche **Raster** der Szenenansicht eingeschaltet ist,
+außer im Spielmodus, wo es zusammen mit den übrigen visuellen Hilfen des Editors
+ausgeblendet wird. Sein Panel im Inspektor hat nur zwei Steuerelemente:
 
 - **Sichtbar**: schaltet das Raster ein oder aus.
 - **Farbe**: die Farbe der Linien. Ab Werk ist es ein fast weißes Eisweiß
@@ -1242,9 +1253,10 @@ Reiter ist eine Box:
   (Mouse-Look, 0.02 bis 5.0) und *Bewegungsempfindlichkeit*
   (Geschwindigkeit von `WASD`, 0.1 bis 5.0).
 
-Außerdem gibt es eine Schaltfläche **Einstellungen zurücksetzen** (außerhalb der
-Registerkarten), die **alle** Einstellungen auf die Standardwerte zurücksetzt
-und dabei den Projektnamen behält.
+Außerdem gibt es eine Schaltfläche **Einstellungen zurücksetzen** (unten neben
+**Zurück**, außerhalb der Registerkarten), die **alle** Einstellungen auf die
+Standardwerte zurücksetzt und dabei den Projektnamen behält. Vor dem
+Zurücksetzen fragt sie nach einer Bestätigung.
 
 *Ausblendradius* ist der Radius des Horizontkreises des Bodens in
 Welteinheiten: Das Raster wird bis dorthin gezeichnet und blendet zum Rand hin

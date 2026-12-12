@@ -1428,7 +1428,7 @@ stb、json、miniz、ImGuiColorTextEdit— はそのままです）。例外は 
 - `estructuras-tests`（91）：`ListaDE`、`ArbolEnlazado`、`PriorityListaDE`、
   `MinHeap`/`MaxHeap`、`ListMergeSort`、`ArbolBinarioEnlazado`。さらに `Throwable` の契約
   （例外を `std::exception` として捕まえた側にメッセージがそのまま届く）。
-- `rendering-tests`（178）：現代的なパイプラインの線のジオメトリー（`LineBuilder`）：各線分を
+- `rendering-tests`（199）：現代的なパイプラインの線のジオメトリー（`LineBuilder`）：各線分を
   シェーダーが太らせる quad に展開、端点ごとの色（グリッドのフェード）、ポリライン、範囲外の
   インデックスを持つ辺、12 辺の箱。さらに軸ガイド（`GuiaEje`）：ワールドでの原点と方向、
   オブジェクトとともに回転するローカルの方向、スケールに対する正規化、軸ごとの色、同じ色の
@@ -1438,7 +1438,9 @@ stb、json、miniz、ImGuiColorTextEdit— はそのままです）。例外は 
   から一定の比率で求めた開始位置、範囲に収めた半径（有限、巨大、負、ゼロ）、半径に依存しない
   カーブの形。さらにグラデーションの空の実効色（`Cielo`）：白黒とテーマを解決した両端。そして
   スカイボックスのキューブマップの同一性（`CacheCubemap`）：GPU に再アップロードする頻度を決める
-  キーは、パスかその更新日時が変わったときだけ変わります。CPU のみで、OpenGL なし。
+  キーは、パスかその更新日時が変わったときだけ変わります。さらに、シェーディング |
+  ワイヤーフレームとグリッド | ギズモに応じてシーンビューが描く補助表示
+  （`OpcionesVistaEscena`）と、ゲーム中は何も描かないことも確認します。CPU のみで、OpenGL なし。
 - `scripts-tests`（173）：`SerializeField` のリフレクション（スカラー、配列、入れ子のグループ、
   `REFLECT_COMPONENTE` によるコンポーネントへの参照と、持ち主のオブジェクト名による解決）と、その
   バイナリーの往復。`BackendCpp` がスクリプトをコンパイルするフラグの契約（CRT、`/EHsc`、

@@ -263,6 +263,16 @@ Os painéis padrão são **Hierarquia** e **Projeto** à esquerda, **Vista
 da cena** no centro, **Inspetor** à direita e **Conteúdo** e **Console**
 embaixo.
 
+Acima da imagem, a **barra da vista da cena** tem três grupos. **Escritorio |
+Telefono** escolhe se a cena aparece como no computador ou dentro do simulador
+de telefone. **Sombreado | Malha** desenha os objetos com seus materiais e luzes
+ou só com as arestas dos triângulos. **Grade** e **Gizmos** ligam ou desligam
+cada ajuda separadamente: Grade oculta o chão do editor e Gizmos oculta as setas
+de mover, a guia de eixo e os marcadores de luzes, câmeras e colisores (o clique
+num objeto continua selecionando-o). Malha só muda a vista da cena (as
+pré-visualizações de câmera e o jogo continuam sombreados) e não aparece em
+OpenGL ES (Android), que não consegue desenhar arestas.
+
 | Tecla / ação | Função |
 |---|---|
 | `W` `A` `S` `D` | Mover a câmera livre do editor (diagonais normalizadas). Só em Edição ou Depuração, com as interfaces ocultas (`E`) ou o botão direito pressionado sobre o viewport |
@@ -465,10 +475,11 @@ adiciona se não.
 
 ### Grade do chão
 
-A cena traz um objeto chamado **"Grilla"** com o componente `Grid`: é o
-chão do editor e é desenhado sempre que o componente estiver visível, exceto
-durante o Jogo, quando é ocultado junto com as demais ajudas visuais do editor.
-O seu painel no Inspetor tem só dois controles:
+A cena traz um objeto chamado **"Grilla"** com o componente `Grid`: é o chão do
+editor e é desenhado sempre que o componente estiver visível e o botão **Grade**
+da vista da cena estiver ligado, exceto durante o Jogo, quando é ocultado junto
+com as demais ajudas visuais do editor. O seu painel no Inspetor tem só dois
+controles:
 
 - **Visível**: liga ou desliga a grade.
 - **Cor**: a cor das linhas. A de fábrica é um branco gelo quase branco
@@ -1170,8 +1181,9 @@ Controles, Atalhos e Projetos. Cada aba é uma caixa:
   (mouse look, 0.02 a 5.0) e *Sensibilidade de movimento* (velocidade de
   `WASD`, 0.1 a 5.0).
 
-Além disso, há um botão **Restaurar configurações** (fora das abas) que volta
-**todas** as configurações aos padrões, mantendo o nome do projeto.
+Além disso, há um botão **Restaurar configurações** (embaixo, ao lado de
+**Voltar**, fora das abas) que volta **todas** as configurações aos padrões,
+mantendo o nome do projeto. Antes de aplicar, pede confirmação.
 
 *Raio de esmaecimento* é o raio do círculo-horizonte do chão, em unidades do
 mundo: a grade é desenhada até ali e esmaece em direção à borda, e a guia de

@@ -1638,7 +1638,7 @@ vierundzwanzig bauen auch mit `BUILD_ENGINE=OFF`):
   `MinHeap`/`MaxHeap`, `ListMergeSort` und `ArbolBinarioEnlazado`; dazu der
   Vertrag von `Throwable` (die Nachricht kommt unverändert bei dem an, der die
   Ausnahme als `std::exception` fängt).
-- `rendering-tests` (178): Geometrie der Linien der modernen Pipeline
+- `rendering-tests` (199): Geometrie der Linien der modernen Pipeline
   (`LineBuilder`): Erweiterung jedes Segments zu dem Quad, das der Shader
   verbreitert, Farbe pro Endpunkt (Ausblenden des Rasters), Polylinien, Kanten
   mit Indizes außerhalb des Bereichs und eine Box mit 12 Kanten; dazu die
@@ -1647,8 +1647,8 @@ vierundzwanzig bauen auch mit `BUILD_ENGINE=OFF`):
   Achse, die effektive Farbe, die die Achse von einem gleichfarbigen Raster
   abhebt, ohne die Konvention (X rot, Y grün, Z blau) oder ihre Deckkraft zu
   verlieren, Beschneiden der Geraden bis zum Horizont mit dem 3D-Abstand zur
-  Kamera, Ausblenden pro Vertex und die defensiven Ablehnungen (ungültige
-  Achse, NaN/Inf, entartete Achse, entarteter Horizont, Gerade außerhalb des
+  Kamera, Ausblenden pro Vertex und die defensiven Ablehnungen (ungültige Achse,
+  NaN/Inf, entartete Achse, entarteter Horizont, Gerade außerhalb des
   Horizonts); dazu das Ausblenden des Bodens (`Difuminado`): der Beginn, in
   konstantem Verhältnis aus dem gewählten Radius abgeleitet, der begrenzte
   Radius (endlich, riesig, negativ und null) und die Form der Kurve, die nicht
@@ -1656,7 +1656,9 @@ vierundzwanzig bauen auch mit `BUILD_ENGINE=OFF`):
   beide Enden mit aufgelöstem S/W und Design; und die Identität der
   Skybox-Cubemap (`CacheCubemap`): Der Schlüssel, der entscheidet, wann sie
   erneut auf die GPU geladen wird, ändert sich nur, wenn sich ein Pfad oder sein
-  Änderungsdatum ändert. Nur CPU, ohne OpenGL.
+  Änderungsdatum ändert; und welche Hilfen die Szenenansicht mit Schattiert |
+  Drahtgitter und Raster | Gizmos zeichnet (`OpcionesVistaEscena`), im Spiel
+  keine. Nur CPU, ohne OpenGL.
 - `scripts-tests` (173): Reflexion von `SerializeField` (Skalare, Arrays,
   verschachtelte Gruppen und Referenzen auf Komponenten über
   `REFLECT_COMPONENTE`, mit ihrer Auflösung über den Namen des Besitzerobjekts)

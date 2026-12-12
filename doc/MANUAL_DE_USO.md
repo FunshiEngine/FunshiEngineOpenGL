@@ -267,6 +267,17 @@ Los paneles por defecto son **Jerarquía** y **Proyecto** a la izquierda,
 **Vista de escena** en el centro, **Inspector** a la derecha y **Contenido** y
 **Consola** abajo.
 
+Arriba de la imagen, la **barra de la vista de escena** tiene tres grupos.
+**Escritorio | Telefono** elige si la escena se ve como en la computadora o
+dentro del simulador de telefono. **Sombreado | Malla** dibuja los objetos con
+sus materiales y luces o solo con las aristas de sus triangulos. **Grilla** y
+**Gizmos** prenden o apagan cada ayuda por separado: Grilla oculta el piso del
+editor y Gizmos oculta las flechas para mover, la guia de eje y los marcadores
+de luces, camaras y colisionadores (el clic en un objeto lo sigue
+seleccionando). Malla solo cambia la vista de escena (las vistas previas de
+camara y el juego siguen sombreados) y no aparece en OpenGL ES (Android), que no
+puede dibujar aristas.
+
 | Tecla / accion | Funcion |
 |---|---|
 | `W` `A` `S` `D` | Mover la camara libre del editor (diagonales normalizadas). Solo en Edicion o Depuracion, con las interfaces ocultas (`E`) o el clic derecho sostenido sobre el viewport |
@@ -471,9 +482,10 @@ agrega si no.
 ### Grilla del suelo
 
 La escena trae un objeto llamado **"Grilla"** con el componente `Grid`: es el
-piso del editor y se dibuja siempre que el componente este visible, excepto
-durante Juego, cuando se oculta junto con las demas ayudas visuales del editor.
-Su panel en el Inspector tiene solo dos controles:
+piso del editor y se dibuja siempre que el componente este visible y el boton
+**Grilla** de la vista de escena este prendido, excepto durante Juego, cuando se
+oculta junto con las demas ayudas visuales del editor. Su panel en el Inspector
+tiene solo dos controles:
 
 - **Visible**: enciende o apaga la grilla.
 - **Color**: el color de las lineas. El que trae de fabrica es un blanco hielo
@@ -1190,9 +1202,9 @@ Audio, Apariencia, Controles, Atajos y Proyectos. Cada pestaña es una caja:
   (mouse-look, 0.02 a 5.0) y *Sensibilidad de movimiento* (velocidad de
   `WASD`, 0.1 a 5.0).
 
-Ademas hay un boton **Restablecer configuración** (fuera de las pestañas) que
-vuelve **toda** la configuracion a los defaults, conservando el nombre del
-proyecto.
+Ademas hay un boton **Restablecer configuración** (abajo, junto a **Volver**,
+fuera de las pestañas) que vuelve **toda** la configuracion a los defaults,
+conservando el nombre del proyecto. Antes de aplicarse pide confirmacion.
 
 *Radio de difuminado* es el radio del circulo-horizonte del piso, en unidades de
 mundo: la grilla se dibuja hasta ahi y se difumina hacia su borde, y la guia de
