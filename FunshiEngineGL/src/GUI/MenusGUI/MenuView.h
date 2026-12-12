@@ -39,6 +39,8 @@ struct GLFWwindow;
 // modelo y, ante los clics del usuario, delega la accion de vuelta al modelo
 // (la clase base es la vista). Asi la interfaz se puede reemplazar o recorrer
 // sin tocar la logica, y cada pantalla se reimplementa sin afectar a las demas.
+class IconosGUI;
+
 class MenuView : public GeneralUserInterface {
 private:
     MenuModel* model;
@@ -54,7 +56,6 @@ private:
     // Igual que ContentFolderInterface, se abre un frame despues de pedirlo
     // para que ImGui registre bien el popup.
     char nombreCrearBuffer[256] = "";
-    bool abrirModalCrearProyecto = false;
     // Modal de renombre: proyecto original en edicion y bandera que pide abrir
     // el modal ("Renombrar", con InputText propio + Confirmar/Cancelar). Igual
     // que ContentFolderInterface (abrirPopupRenombrar), se abre un frame
@@ -74,6 +75,22 @@ private:
     char nombreImportarBuffer[256] = "";
     void elegirOrigenImportar(const std::string& ruta);
 
+    // Iconos del editor (cubo, carpeta, ajustes); sin ellos las pantallas se
+    // dibujan igual, sin imagenes.
+    IconosGUI* iconos_ = nullptr;
+    ImTextureID icono(const char* ruta) const;
+    // Pestana elegida en Opciones (Audio, Apariencia, Controles, Atajos,
+    // Proyectos).
+    int pestanaOpciones_ = 0;
+    // Alto de la tarjeta del menu principal en el cuadro anterior, para
+    // centrarla en la pantalla.
+    float altoTarjetaPrincipal_ = 0.0f;
+    // Fecha de la ultima modificacion del proyecto elegido ("12/12 18:43"),
+    // leida una vez por proyecto.
+    std::string proyectoFecha_;
+    std::string fechaModificacion_;
+    const std::string& fechaModificacion(const std::string& proyecto);
+
     void renderizarPrincipal();
     void renderizarOpciones();
     void renderizarPestanaProyectosOpciones();
@@ -83,10 +100,11 @@ private:
     void renderizarSeccionCrearProyecto();
     void renderizarSeccionProyectos();
     void renderizarSeccionImportar();
-    void renderizarModalCrearProyecto();
+    void renderizarContenidoImportar();
 
 public:
     MenuView(MenuModel* model, StartMenuPresenter* presenter, GLFWwindow* window);
+    void setIconosGUI(IconosGUI* iconos) noexcept { iconos_ = iconos; }
 
     void initGUI() override;
     void contentGUI() override;

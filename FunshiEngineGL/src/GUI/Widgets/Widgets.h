@@ -48,6 +48,8 @@ struct Edicion {
 // Fuente de los titulos de las cajas (Noto Sans Bold). Sin fijar, se usa la
 // fuente vigente.
 void fijarFuenteTitulo(ImFont* fuente);
+// Fuente de los titulos (negrita); la actual si no se fijo ninguna.
+ImFont* fuenteNegrita();
 
 // Grises neutros del Inspector: fondo del panel, cajas, campos y botones. El
 // azul del acento queda para las casillas, la seleccion y el foco. Se derivan
@@ -136,6 +138,9 @@ bool campoCombo(const char* texto, int* actual, const char* const* opciones, int
 bool campoTexto(const char* texto, char* buffer, size_t tamano, int banderas = 0);
 // Texto de ayuda en gris, a todo el ancho de la caja y con salto de linea.
 void nota(const char* formato, ...) IM_FMTARGS(1);
+// Texto gris que empieza en la columna del valor y se ajusta al borde derecho
+// de la caja (para aclaraciones debajo de un campo).
+void notaValor(const char* texto);
 
 // Muestra de color y, si conHex, su valor hexadecimal editable al lado; al
 // hacer clic en la muestra se abre el selector.
@@ -198,6 +203,9 @@ struct OpcionesCaja {
     // Estira el fondo hasta abajo de la ventana: en un panel con una sola
     // caja (Jerarquia, Proyecto) no queda una franja vacia debajo.
     bool hastaAbajo = false;
+    // Sin el menu de tres puntos (cajas sin acciones, como las del menu de
+    // inicio).
+    bool sinMenu = false;
 };
 struct ResultadoCaja {
     bool abierta = false;
@@ -283,6 +291,21 @@ void terminarEstiloMenus();
 // al elegirla (y el menu se cierra).
 bool opcionMenu(const char* texto, ImTextureID icono = ImTextureID_Invalid,
                 const char* atajo = nullptr, bool marcada = false, bool habilitada = true);
+
+// Boton principal: fondo del acento y texto blanco, para la accion que se
+// espera en la pantalla (Iniciar estudio, Crear proyecto). Ancho 0 = todo el
+// ancho disponible.
+bool botonPrincipal(const char* texto, const ImVec2& tamano);
+// Fila grande del menu de inicio: icono, titulo, descripcion en gris y una
+// flecha a la derecha. Ocupa todo el ancho disponible.
+bool filaMenu(const char* id, ImTextureID icono, const char* titulo, const char* descripcion);
+// Tarjeta para elegir entre opciones grandes (2D / 3D): zona de imagen arriba,
+// titulo en negrita y texto envuelto. La elegida lleva borde del acento y una
+// tilde. La imagen va centrada en su zona; sin imagen, la zona queda libre y
+// quien llama puede dibujar en ella (el rectangulo de la tarjeta es el del
+// ultimo item; la zona de imagen es su mitad de arriba).
+bool tarjetaOpcion(const char* id, const ImVec2& tamano, const char* titulo, const char* texto,
+                   bool elegida, ImTextureID imagen = ImTextureID_Invalid);
 
 // Simbolo de nivel de un mensaje: circulo de color con una letra (i, !, x).
 enum class Nivel { Info = 0, Aviso = 1, Error = 2 };

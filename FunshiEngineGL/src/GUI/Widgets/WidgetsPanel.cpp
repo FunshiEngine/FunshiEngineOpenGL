@@ -578,4 +578,84 @@ bool opcionMenu(const char* texto, ImTextureID icono, const char* atajo, bool ma
     return elegida && habilitada;
 }
 
+bool botonPrincipal(const char* texto, const ImVec2& tamano) {
+    ImVec2 tam = tamano;
+    if (tam.x <= 0.0f) tam.x = ImGui::GetContentRegionAvail().x;
+    ImGui::PushStyleColor(ImGuiCol_Button, acento(0.85f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, acento(1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, acento(0.70f));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+    const bool apretado = ImGui::Button(texto, tam);
+    ImGui::PopStyleColor(4);
+    return apretado;
+}
+
+bool filaMenu(const char* id, ImTextureID icono, const char* titulo, const char* descripcion) {
+    const Paleta p = paleta();
+    ImDrawList* lista = ImGui::GetWindowDrawList();
+    const ImVec2 inicio = ImGui::GetCursorScreenPos();
+    const float ancho = ImGui::GetContentRegionAvail().x;
+    const float linea = ImGui::GetTextLineHeight();
+    const float alto = std::round(linea * 2.0f + Ui::px(18.0f));
+    const bool apretado = ImGui::InvisibleButton(id, ImVec2(ancho, alto));
+    const bool encima = ImGui::IsItemHovered();
+    const ImVec2 fin(inicio.x + ancho, inicio.y + alto);
+    lista->AddRectFilled(inicio, fin, u32(encima ? p.botonEncima : p.cabecera), Ui::px(4.0f));
+    lista->AddRect(inicio, fin, u32(p.borde), Ui::px(4.0f));
+    const float lado = std::round(linea * 1.6f);
+    const float x = inicio.x + Ui::px(12.0f);
+    if (icono != ImTextureID_Invalid)
+        lista->AddImage(icono, ImVec2(x, inicio.y + (alto - lado) * 0.5f),
+                        ImVec2(x + lado, inicio.y + (alto + lado) * 0.5f));
+    const float xTexto = x + lado + Ui::px(14.0f);
+    const float yTitulo = inicio.y + Ui::px(8.0f);
+    lista->AddText(ImVec2(xTexto, yTitulo), ImGui::GetColorU32(ImGuiCol_Text), titulo,
+                   ImGui::FindRenderedTextEnd(titulo));
+    if (descripcion)
+        lista->AddText(ImVec2(xTexto, yTitulo + linea + Ui::px(2.0f)),
+                       ImGui::GetColorU32(ImGuiCol_TextDisabled), descripcion);
+    ImGui::RenderArrow(lista, ImVec2(fin.x - Ui::px(22.0f), inicio.y + alto * 0.5f - linea * 0.35f),
+                       ImGui::GetColorU32(ImGuiCol_TextDisabled), ImGuiDir_Right, 0.7f);
+    return apretado;
+}
+
+bool tarjetaOpcion(const char* id, const ImVec2& tamano, const char* titulo, const char* texto,
+                   bool elegida, ImTextureID imagen) {
+    const Paleta p = paleta();
+    ImDrawList* lista = ImGui::GetWindowDrawList();
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const bool apretado = ImGui::InvisibleButton(id, tamano);
+    const bool encima = ImGui::IsItemHovered();
+    const ImVec2 b(a.x + tamano.x, a.y + tamano.y);
+    const float redondeo = Ui::px(5.0f);
+    const float altoImagen = std::round(tamano.y * 0.50f);
+    lista->AddRectFilled(a, b, u32(p.caja), redondeo);
+    lista->AddRectFilled(a, ImVec2(b.x, a.y + altoImagen), u32(encima ? p.cabeceraEncima : p.cabecera),
+                         redondeo, ImDrawFlags_RoundCornersTop);
+    if (imagen != ImTextureID_Invalid) {
+        const float lado = std::round(altoImagen * 0.66f);
+        const ImVec2 c((a.x + b.x) * 0.5f, a.y + altoImagen * 0.5f);
+        lista->AddImage(imagen, ImVec2(c.x - lado * 0.5f, c.y - lado * 0.5f),
+                        ImVec2(c.x + lado * 0.5f, c.y + lado * 0.5f));
+    }
+    lista->AddRect(a, b, u32(elegida ? acento(1.0f) : p.borde), redondeo, 0,
+                   elegida ? Ui::px(2.0f) : 1.0f);
+    if (elegida) {
+        const float r = Ui::px(9.0f);
+        const ImVec2 c(b.x - Ui::px(18.0f), a.y + Ui::px(18.0f));
+        lista->AddCircleFilled(c, r, u32(acento(1.0f)));
+        ImGui::RenderCheckMark(lista, ImVec2(c.x - r * 0.55f, c.y - r * 0.55f), IM_COL32_WHITE,
+                               r * 1.1f);
+    }
+    const float margen = Ui::px(12.0f);
+    float y = a.y + altoImagen + Ui::px(10.0f);
+    lista->AddText(fuenteNegrita(), ImGui::GetFontSize(), ImVec2(a.x + margen, y),
+                   ImGui::GetColorU32(ImGuiCol_Text), titulo);
+    y += ImGui::GetTextLineHeight() + Ui::px(8.0f);
+    if (texto)
+        lista->AddText(nullptr, 0.0f, ImVec2(a.x + margen, y), ImGui::GetColorU32(ImGuiCol_TextDisabled),
+                       texto, nullptr, tamano.x - margen * 2.0f);
+    return apretado;
+}
+
 }  // namespace Widgets

@@ -68,6 +68,7 @@ GUIManager::GUIManager(GLFWwindow* window)
     settingGUI->setIconosGUI(iconosGUI.get());
     settingGUI->setArchivos(fileManager.get());
     menuBarGUI->setIconosGUI(iconosGUI.get());
+    menuGUI->setIconosGUI(iconosGUI.get());
     statusBarGUI = std::make_unique<StatusBarInterface>(true);
     // La barra de estado es donde el explorador avisa del resultado de una
     // importacion (archivos pegados o arrastrados, errores al copiar).

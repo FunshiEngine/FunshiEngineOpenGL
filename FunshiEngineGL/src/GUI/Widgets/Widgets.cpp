@@ -118,6 +118,7 @@ Edicion edicionDelItem(bool cambio) {
 }  // namespace
 
 void fijarFuenteTitulo(ImFont* fuente) { fuenteTitulo = fuente; }
+ImFont* fuenteNegrita() { return fuenteTitulo ? fuenteTitulo : ImGui::GetFont(); }
 
 Paleta paleta() {
     Paleta p;
@@ -407,6 +408,16 @@ void nota(const char* formato, ...) {
     ImGui::PopStyleColor();
 }
 
+void notaValor(const char* texto) {
+    const float borde = bordeDerecho() - ImGui::GetWindowPos().x + ImGui::GetScrollX();
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + anchoEtiqueta());
+    ImGui::PushTextWrapPos(borde);
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextUnformatted(texto);
+    ImGui::PopStyleColor();
+    ImGui::PopTextWrapPos();
+}
+
 bool ejesBool(const char* texto, bool* x, bool* y, bool* z) {
     bool* ejes[3] = {x, y, z};
     static const char* letras[3] = {"X", "Y", "Z"};
@@ -693,16 +704,20 @@ ResultadoCaja comenzarCaja(const char* titulo, const char* id, const OpcionesCaj
         x += altoCasilla + Ui::px(6.0f);
     }
 
-    // Menu de tres puntos a la derecha.
-    const float xMenu = caja.derecha - alto;
-    ImGui::SetCursorScreenPos(ImVec2(xMenu, caja.inicio.y));
-    resultado.abrirMenu = ImGui::InvisibleButton("##menu", ImVec2(alto, alto));
-    if (ImGui::IsItemHovered())
-        caja.lista->AddCircleFilled(ImVec2(xMenu + alto * 0.5f, medio), alto * 0.36f,
-                                    ImGui::GetColorU32(ImGuiCol_ButtonHovered));
-    const float radio = std::max(1.0f, Ui::px(1.5f));
-    for (int i = -1; i <= 1; ++i)
-        caja.lista->AddCircleFilled(ImVec2(xMenu + alto * 0.5f, medio + i * Ui::px(4.5f)), radio, c.textoTenue);
+    // Menu de tres puntos a la derecha (salvo en las cajas que no tienen
+    // acciones, donde los puntos no harian nada).
+    const float xMenu = opciones.sinMenu ? caja.derecha - Ui::px(6.0f) : caja.derecha - alto;
+    if (!opciones.sinMenu) {
+        ImGui::SetCursorScreenPos(ImVec2(xMenu, caja.inicio.y));
+        resultado.abrirMenu = ImGui::InvisibleButton("##menu", ImVec2(alto, alto));
+        if (ImGui::IsItemHovered())
+            caja.lista->AddCircleFilled(ImVec2(xMenu + alto * 0.5f, medio), alto * 0.36f,
+                                        ImGui::GetColorU32(ImGuiCol_ButtonHovered));
+        const float radio = std::max(1.0f, Ui::px(1.5f));
+        for (int i = -1; i <= 1; ++i)
+            caja.lista->AddCircleFilled(ImVec2(xMenu + alto * 0.5f, medio + i * Ui::px(4.5f)), radio,
+                                        c.textoTenue);
+    }
 
     // Titulo en negrita, recortado antes del menu.
     ImGui::PushFont(fuenteTitulo, 0.0f);

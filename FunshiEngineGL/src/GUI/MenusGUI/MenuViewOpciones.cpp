@@ -17,6 +17,9 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MenuViewDetalle.h"
+#include "../Widgets/Widgets.h"
+
+#include <cmath>
 
 #include <cstdio>
 #include "../../Localizacion/Localizacion.h"
@@ -24,60 +27,101 @@
 using Localizacion::Texto;
 
 void MenuView::renderizarOpciones() {
-    // Columna centrada con scroll.
+    // Una ventana centrada: titulo, la caja General (idioma, que afecta a
+    // todo), las pestanas como grupo segmentado y la caja de la pestana
+    // elegida, con "Volver" abajo.
     const ImVec2 win = ImGui::GetWindowSize();
-    // Escalado con la fuente y acotado al ancho de la ventana, asi la columna
-    // no se sale en pantallas chicas ni queda angosta con escala alta.
-    const float ancho = std::min(Ui::px(460.0f), win.x - Ui::px(32.0f));
-    const float arriba = Ui::px(50.0f);
-    const float altoInferior = Ui::px(90.0f); // deja lugar al boton "Volver"
+    const float ancho = std::min(Ui::px(640.0f), win.x - Ui::px(32.0f));
+    const float arriba = Ui::px(60.0f);
+    Widgets::comenzarEstilo();
+    const Widgets::Paleta paleta = Widgets::paleta();
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, Ui::px(16.0f, 14.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, Ui::px(6.0f));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, paleta.ventana);
+    ImGui::PushStyleColor(ImGuiCol_Border, paleta.borde);
+    ImGui::SetCursorPos(ImVec2(std::floor((win.x - ancho) * 0.5f), arriba));
+    ImGui::BeginChild("##ventanaOpciones", ImVec2(ancho, std::max(win.y - arriba * 2.0f, Ui::px(200.0f))),
+                      ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
+                      ImGuiWindowFlags_NoScrollbar);
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(2);
 
-    ImGui::SetCursorPos(ImVec2((win.x - ancho) * 0.5f, arriba));
-    ImGui::BeginChild("##opciones", ImVec2(ancho, win.y - arriba - altoInferior),
-                      false, ImGuiWindowFlags_AlwaysVerticalScrollbar);
-
-    ImGui::TextUnformatted(model->traducir(Texto::Opciones));
-    ImGui::Separator();
-
-    // Idioma: afecta a todas las pestanas, por eso vive fuera de ellas.
+    // Titulo con el engranaje.
     {
-        ImGui::TextUnformatted(model->traducir(Texto::Idioma));
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const float lado = std::round(Ui::px(24.0f));
+        const ImTextureID engranaje = icono("MenuBar/settings-white.png");
+        if (engranaje != ImTextureID_Invalid)
+            ImGui::GetWindowDrawList()->AddImage(engranaje, p, ImVec2(p.x + lado, p.y + lado));
+        ImGui::SetCursorScreenPos(ImVec2(p.x + lado + Ui::px(10.0f), p.y));
+        ImGui::PushFont(Widgets::fuenteNegrita(), ImGui::GetFontSize() * 1.3f);
+        ImGui::TextUnformatted(model->traducir(Texto::Opciones));
+        ImGui::PopFont();
+        ImGui::Dummy(ImVec2(0.0f, Ui::px(4.0f)));
+    }
+
+    Widgets::OpcionesCaja opcionesGeneral;
+    opcionesGeneral.icono = icono("MenuBar/settings-white.png");
+    opcionesGeneral.sinMenu = true;
+    if (Widgets::comenzarCaja(model->traducir(Texto::General), "##cajaGeneral", opcionesGeneral)
+            .abierta) {
+        // Idioma: afecta a todas las pestanas, por eso vive fuera de ellas.
+        // El modelo guarda codigos ("es"); el combo muestra los nombres.
+        Widgets::etiqueta(model->traducir(Texto::Idioma));
         const std::vector<std::string>& idiomas = model->getIdiomas();
         const std::string& actual = model->getIdioma();
-        ImGui::SetNextItemWidth(-1.0f);
-        // El modelo guarda codigos ("es"); el combo muestra los nombres.
-        if (ImGui::BeginCombo("##idioma",
-                              Localizacion::nombreIdioma(actual).c_str())) {
+        ImGui::SetNextItemWidth(Widgets::anchoValor());
+        if (ImGui::BeginCombo("##idioma", Localizacion::nombreIdioma(actual).c_str())) {
             for (const std::string& opcion : idiomas) {
                 const bool seleccionada = (opcion == actual);
-                if (ImGui::Selectable(Localizacion::nombreIdioma(opcion).c_str(),
-                                      seleccionada)) {
+                if (ImGui::Selectable(Localizacion::nombreIdioma(opcion).c_str(), seleccionada))
                     model->setIdioma(opcion);
-                }
                 if (seleccionada) ImGui::SetItemDefaultFocus();
             }
             ImGui::EndCombo();
         }
     }
+    Widgets::terminarCaja();
 
-    ImGui::Spacing();
+    // Pestanas.
+    const Widgets::Segmento pestanas[] = {
+        {ImTextureID_Invalid, model->traducir(Texto::Audio), nullptr},
+        {ImTextureID_Invalid, model->traducir(Texto::Apariencia), nullptr},
+        {ImTextureID_Invalid, model->traducir(Texto::Controles), nullptr},
+        {ImTextureID_Invalid, "Atajos", nullptr},
+        {ImTextureID_Invalid, model->traducir(Texto::Proyectos), nullptr}};
+    Widgets::grupoSegmentado("##pestanasOpciones", pestanas, 5, &pestanaOpciones_);
+    ImGui::Dummy(ImVec2(0.0f, Ui::px(2.0f)));
 
-    if (ImGui::BeginTabBar("##pestanasOpciones")) {
+    // Contenido de la pestana con scroll; "Volver" queda fijo abajo.
+    const float altoVolver = ImGui::GetFrameHeight() + Ui::px(8.0f);
+    ImGui::BeginChild("##contenidoOpciones",
+                      ImVec2(0.0f, -(altoVolver + ImGui::GetStyle().ItemSpacing.y * 2.0f)));
+    auto cajaPestana = [this](const char* titulo, const char* id, const char* rutaIcono) {
+        Widgets::OpcionesCaja opciones;
+        opciones.icono = rutaIcono ? icono(rutaIcono) : ImTextureID_Invalid;
+        opciones.sinMenu = true;
+        opciones.hastaAbajo = true;
+        return Widgets::comenzarCaja(titulo, id, opciones).abierta;
+    };
+    {
         // ---- Audio: volumen maestro de efectos de sonido. ----
-        if (ImGui::BeginTabItem(model->traducir(Texto::Audio))) {
-            float volumen = model->getVolumenMaestro();
-            ImGui::SetNextItemWidth(-1.0f);
-            if (ImGui::SliderFloat("##volumenMaestro", &volumen, 0.0f, 1.0f,
-                                   "%.2f")) {
-                model->setVolumenMaestro(volumen);
+        if (pestanaOpciones_ == 0) {
+            if (cajaPestana(model->traducir(Texto::Audio), "##cajaAudio",
+                            "Component-Image/Sonidos/audio-white.png")) {
+                float volumen = model->getVolumenMaestro();
+                if (Widgets::campoDeslizador(model->traducir(Texto::VolumenMaestro), &volumen, 0.0f,
+                                             1.0f, "%.2f"))
+                    model->setVolumenMaestro(volumen);
+                Widgets::notaValor(Localizacion::tr(Texto::AfectaATodosLosEfectos));
             }
-            ImGui::TextDisabled(
-                "%s", Localizacion::tr(Texto::AfectaATodosLosEfectos));
-            ImGui::EndTabItem();
+            Widgets::terminarCaja();
         }
 
         // ---- Apariencia: tema, B/N, acento y fondos de cielo. ----
-        if (ImGui::BeginTabItem(model->traducir(Texto::Apariencia))) {
+        if (pestanaOpciones_ == 1) {
+          if (cajaPestana(model->traducir(Texto::Apariencia), "##cajaApariencia",
+                          "Component-Image/Skybox/skybox-white.png")) {
             // Escala de la interfaz: automatica (la del monitor) o un factor fijo.
             static const float kEscalas[] = {0.0f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f};
             const float escala = model->getEscalaInterfaz();
@@ -86,8 +130,8 @@ void MenuView::renderizarOpciones() {
                 std::snprintf(actual, sizeof(actual), "%s", model->traducir(Texto::EscalaAutomatica));
             else
                 std::snprintf(actual, sizeof(actual), "%d %%", static_cast<int>(escala * 100.0f + 0.5f));
-            ImGui::TextUnformatted(model->traducir(Texto::EscalaDeLaInterfaz));
-            ImGui::SetNextItemWidth(-1.0f);
+            Widgets::etiqueta(model->traducir(Texto::EscalaDeLaInterfaz));
+            ImGui::SetNextItemWidth(Widgets::anchoValor());
             if (ImGui::BeginCombo("##escalaInterfaz", actual)) {
                 for (float opcion : kEscalas) {
                     char etiquetaOpcion[48];
@@ -101,8 +145,6 @@ void MenuView::renderizarOpciones() {
                 }
                 ImGui::EndCombo();
             }
-            ImGui::Spacing();
-            ImGui::TextUnformatted(model->traducir(Texto::RadioDifuminado));
             // Radio del circulo-horizonte de la grilla y de la guia de eje,
             // en unidades de mundo: por debajo del slider el piso se ve mas
             // cerca y con menos lineas (mas performant); por encima llega mas
@@ -111,11 +153,9 @@ void MenuView::renderizarOpciones() {
             {
                 Apariencia apRadio = model->getApariencia();
                 float radio = apRadio.radioDifuminado;
-                ImGui::SetNextItemWidth(-1.0f);
-                if (ImGui::SliderFloat("##radioDifuminado", &radio,
-                                       AparienciaUtil::kRadioDifuminadoMinimo,
-                                       AparienciaUtil::kRadioDifuminadoMaximo,
-                                       "%.0f")) {
+                if (Widgets::campoDeslizador(model->traducir(Texto::RadioDifuminado), &radio,
+                                             AparienciaUtil::kRadioDifuminadoMinimo,
+                                             AparienciaUtil::kRadioDifuminadoMaximo, "%.0f")) {
                     apRadio.radioDifuminado = radio;
                     model->setApariencia(apRadio);
                 }
@@ -127,56 +167,57 @@ void MenuView::renderizarOpciones() {
             Apariencia ap = model->getApariencia();
             bool cambio = false;
 
-            cambio |= ImGui::Checkbox(etiqueta(model, Texto::TemaClaro).c_str(),
-                                      &ap.temaClaro);
-            cambio |= ImGui::Checkbox(etiqueta(model, Texto::ModoBN).c_str(),
-                                      &ap.blancoYNegro);
-            ImGui::TextUnformatted(model->traducir(Texto::ColorAcento));
-            // Acento solo RGB (ColorEdit3 = ColorEdit4 + NoAlpha): el alpha
-            // del perfil no participa del tema (cada rol aporta su propia
-            // transparencia, ver TemaEditor::acento), asi que no se expone la
-            // barra de alpha que podia apagar los checks, los grabs y los
-            // enlaces de la interfaz. ColorEdit3 preserva acento[3] tal como
-            // estaba guardado.
-            cambio |= ImGui::ColorEdit3("##acento", ap.acento);
-            ImGui::TextUnformatted(model->traducir(Texto::ColorCieloSuperior));
-            cambio |= ImGui::ColorEdit3("##cieloSuperior", ap.fondoSuperior);
-            ImGui::TextUnformatted(model->traducir(Texto::ColorCieloInferior));
-            cambio |= ImGui::ColorEdit3("##cieloInferior", ap.fondoInferior);
-            ImGui::TextDisabled("%s", model->traducir(Texto::AyudaBN));
+            cambio |= Widgets::casilla(model->traducir(Texto::TemaClaro), &ap.temaClaro);
+            cambio |= Widgets::casilla(model->traducir(Texto::ModoBN), &ap.blancoYNegro);
+            // Acento solo RGB: el alpha del perfil no participa del tema (cada
+            // rol aporta su propia transparencia, ver TemaEditor::acento), asi
+            // que no se expone; el campo edita los tres primeros valores y
+            // acento[3] queda como estaba guardado.
+            cambio |= static_cast<bool>(
+                Widgets::campoColor(model->traducir(Texto::ColorAcento), ap.acento));
+            cambio |= static_cast<bool>(
+                Widgets::campoColor(model->traducir(Texto::ColorCieloSuperior), ap.fondoSuperior));
+            cambio |= static_cast<bool>(
+                Widgets::campoColor(model->traducir(Texto::ColorCieloInferior), ap.fondoInferior));
+            {
+                // El texto trae saltos de linea pensados para el ancho viejo: aca se ajusta solo.
+                std::string ayuda = model->traducir(Texto::AyudaBN);
+                for (char& c : ayuda)
+                    if (c == '\n') c = ' ';
+                Widgets::notaValor(ayuda.c_str());
+            }
 
-            if (ImGui::Button(etiqueta(model, Texto::RestablecerApariencia).c_str(),
-                              ImVec2(-1.0f, 0.0f))) {
+            if (Widgets::botonAncho(etiqueta(model, Texto::RestablecerApariencia).c_str())) {
                 ap.restablecer();
                 cambio = true;
             }
 
             if (cambio) model->setApariencia(ap);
-            ImGui::EndTabItem();
+          }
+          Widgets::terminarCaja();
         }
 
         // ---- Controles: sensibilidad de camara y de movimiento. ----
-        if (ImGui::BeginTabItem(model->traducir(Texto::Controles))) {
-            ImGui::TextUnformatted(model->traducir(Texto::SensibilidadCamara));
-            float sensibilidad = model->getSensibilidadCamara();
-            ImGui::SetNextItemWidth(-1.0f);
-            if (ImGui::SliderFloat("##sensibilidad", &sensibilidad, 0.02f,
-                                   5.0f, "%.2f")) {
-                model->setSensibilidadCamara(sensibilidad);
+        if (pestanaOpciones_ == 2) {
+            if (cajaPestana(model->traducir(Texto::Controles), "##cajaControles",
+                            "gamepad-white.png")) {
+                float sensibilidad = model->getSensibilidadCamara();
+                if (Widgets::campoDeslizador(model->traducir(Texto::SensibilidadCamara),
+                                             &sensibilidad, 0.02f, 5.0f, "%.2f"))
+                    model->setSensibilidadCamara(sensibilidad);
+                float movimiento = model->getSensibilidadMovimientoCamara();
+                if (Widgets::campoDeslizador(model->traducir(Texto::SensibilidadMovimiento),
+                                             &movimiento, 0.1f, 5.0f, "%.2f"))
+                    model->setSensibilidadMovimientoCamara(movimiento);
             }
-
-            ImGui::TextUnformatted(model->traducir(Texto::SensibilidadMovimiento));
-            float movimiento = model->getSensibilidadMovimientoCamara();
-            ImGui::SetNextItemWidth(-1.0f);
-            if (ImGui::SliderFloat("##sensibilidadMovimiento", &movimiento,
-                                   0.1f, 5.0f, "%.2f")) {
-                model->setSensibilidadMovimientoCamara(movimiento);
-            }
-            ImGui::EndTabItem();
+            Widgets::terminarCaja();
         }
 
         // ---- Atajos: perfiles globales (3D/2D), personalizados y por proyecto. ----
-        if (ImGui::BeginTabItem("Atajos")) {
+        if (pestanaOpciones_ == 3) {
+          if (cajaPestana("Atajos", "##cajaAtajos", "gamepad-white.png")) {
+            // Borde derecho de la caja: los botones de tecla se alinean contra el.
+            const float bordeAtajos = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
             static int accionCapturando = -1;
             static char filtroAtajos[64] = "";
             static char nuevoPerfilNombre[64] = "";
@@ -228,7 +269,7 @@ void MenuView::renderizarOpciones() {
             const bool esPersonalizado =
                 perfilEditando != GestorPerfilesAtajosEditor::kPerfilGlobal3D &&
                 perfilEditando != GestorPerfilesAtajosEditor::kPerfilGlobal2D;
-            ImGui::SetNextItemWidth(ancho - Ui::px(esPersonalizado ? 170.0f : 95.0f));
+            ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - Ui::px(esPersonalizado ? 160.0f : 80.0f));
             ImGui::InputTextWithHint("##nuevoPerfilNombre", "Nuevo perfil...",
                                      nuevoPerfilNombre, sizeof(nuevoPerfilNombre));
             ImGui::SameLine();
@@ -455,7 +496,8 @@ void MenuView::renderizarOpciones() {
                 } else {
                     ImGui::TextUnformatted(m.etiqueta);
                 }
-                ImGui::SameLine(ancho - Ui::px(155.0f));
+                ImGui::SameLine(bordeAtajos - Ui::px(110.0f) - ImGui::GetStyle().ItemSpacing.x -
+                                ImGui::GetFrameHeight());
                 const bool capturando = (accionCapturando == idx);
                 const std::string textoBtn =
                     capturando ? "Pulsa tecla..." : mapaActual.obtener(m.accion).formatear();
@@ -463,7 +505,7 @@ void MenuView::renderizarOpciones() {
                     accionCapturando = capturando ? -1 : idx;
                 }
                 ImGui::SameLine();
-                if (ImGui::SmallButton("R")) {
+                if (ImGui::Button("R", ImVec2(ImGui::GetFrameHeight(), 0.0f))) {
                     GestorPerfilesAtajosEditor copia = model->getPerfilesAtajos();
                     if (MapaAtajosEditor* mapa = copia.obtenerMutable(perfilEditando)) {
                         mapa->restablecerAccion(m.accion, modoDefecto2D);
@@ -484,25 +526,25 @@ void MenuView::renderizarOpciones() {
                 }
                 accionCapturando = -1;
             }
-            ImGui::EndTabItem();
+          }
+          Widgets::terminarCaja();
         }
 
         // ---- Proyectos: sistemas de exportacion, scripting y Pruebas y Entorno. ----
-        if (ImGui::BeginTabItem("Proyectos")) {
-            renderizarPestanaProyectosOpciones();
-            ImGui::EndTabItem();
+        if (pestanaOpciones_ == 4) {
+            if (cajaPestana(model->traducir(Texto::Proyectos), "##cajaProyectosOpciones",
+                            "package-white.png"))
+                renderizarPestanaProyectosOpciones();
+            Widgets::terminarCaja();
         }
-
-        ImGui::EndTabBar();
     }
-
     ImGui::EndChild();
 
-    // Boton "Volver" fijo abajo, centrado, fuera del area con scroll.
-    ImGui::SetCursorPos(ImVec2((win.x - Ui::px(kBotonAncho)) * 0.5f,
-                               win.y - altoInferior + Ui::px(20.0f)));
-    if (ImGui::Button(etiqueta(model, Texto::Volver).c_str(),
-                      ImVec2(Ui::px(kBotonAncho), Ui::px(kBotonAlto)))) {
+    // "Volver" fijo abajo, centrado, fuera del area con scroll.
+    const float anchoVolver = Ui::px(180.0f);
+    ImGui::SetCursorPosX(std::floor((ImGui::GetWindowWidth() - anchoVolver) * 0.5f));
+    if (ImGui::Button(etiqueta(model, Texto::Volver).c_str(), ImVec2(anchoVolver, altoVolver)))
         model->volver();
-    }
+    ImGui::EndChild();
+    Widgets::terminarEstilo();
 }
