@@ -21,6 +21,13 @@
 
 #include "../Nucleo/Component.h"
 
+// Solo se declara: Transform.h lo incluyen targets que no enlazan la
+// biblioteca (scripts-tests y otros), asi que el encabezado de
+// FunshiEngineSceneSerialization se incluye en Transform.cpp.
+namespace funshi::escena {
+struct Transform;
+}
+
 // Las funciones libres de matrices se declaran aqui y se definen en
 // Transform.cpp (evitan exponer glm en el header).
 void buildMatrixFromTransform(class Transform* t, float outMatrix[16]);
@@ -34,6 +41,10 @@ private:
 
     void serializeComponent(std::ofstream* fileNamePathContentObject) override;
     void deserializeComponent(std::ifstream* fileNamePathContentObject) override;
+
+    // Conversion con el Transform de FunshiEngineSceneSerialization.
+    funshi::escena::Transform aDatosEscena() const;
+    void desdeDatosEscena(const funshi::escena::Transform& datos);
 
 public:
     Transform();
