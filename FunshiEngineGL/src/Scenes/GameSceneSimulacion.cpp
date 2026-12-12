@@ -191,7 +191,7 @@ void GameScene::limpiarRuntimeSimulacion() {
     // una nueva partida no arrastre datos de la anterior.
     estadoInterfaces_.vaciar();
     overlayInterfaces_.vaciar();
-    interfacesNativas_.clear();
+    canvasesJuego_.clear();
     interfacesGraficas_.clear();
 }
 

@@ -1180,6 +1180,29 @@ if(WIN32)
     target_compile_definitions(interfaces-juego-tests PRIVATE _HAS_STD_BYTE=0)
 endif()
 
+# Canvas: que objetos se dibujan, en que orden y con que rectangulo, y que
+# widget recibe el raton. Necesita funshi_engine (GameObject).
+add_executable(canvas-tests
+    ${FUNSHI_TESTS_CI_DIR}/CanvasTests.cpp
+)
+target_include_directories(canvas-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(canvas-tests PRIVATE funshi_engine)
+set_target_properties(canvas-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME canvas-tests COMMAND canvas-tests)
+
+if(WIN32)
+    target_link_libraries(canvas-tests PRIVATE dbghelp)
+    target_compile_definitions(canvas-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
+
 # --- Pruebas headless del tileset (JSON estilo Tiled) y del componente Tilemap
 # Cubre el parseo del tileset, la geometria de la grilla, el flag de solidez por
 # tile, el pintado por capas, el horneado de la malla, el round-trip binario y

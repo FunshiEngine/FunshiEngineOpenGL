@@ -23,6 +23,8 @@
 #include <variant>
 
 #include "../Nucleo/Component.h"
+#include "../../../UI/LienzoUI.h"
+#include "../../../UI/SistemaUI.h"
 #include "../../../Scenes/Serializacion/AdaptadorFlujo.h"
 #include "funshi/escena/Componentes.h"
 
@@ -67,7 +69,20 @@ public:
     void fijarDatos(const Datos& datos) { datos_ = datos; }
 };
 
-class Canvas : public ComponenteUI<funshi::escena::Canvas> {};
+// El Canvas guarda ademas el estado del juego: los widgets que salen de sus
+// elementos en el ultimo frame y que widget tiene el raton. Ese estado no se
+// guarda en la escena.
+class Canvas : public ComponenteUI<funshi::escena::Canvas> {
+public:
+    LienzoUI& lienzo() noexcept { return lienzo_; }
+    const LienzoUI& lienzo() const noexcept { return lienzo_; }
+    SistemaUI& sistema() noexcept { return sistema_; }
+    const SistemaUI& sistema() const noexcept { return sistema_; }
+
+private:
+    LienzoUI lienzo_;
+    SistemaUI sistema_;
+};
 class RectTransformUI : public ComponenteUI<funshi::escena::RectTransformUI> {};
 class ImagenUI : public ComponenteUI<funshi::escena::ImagenUI> {};
 class PanelUI : public ComponenteUI<funshi::escena::PanelUI> {};

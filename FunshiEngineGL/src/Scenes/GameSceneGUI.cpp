@@ -237,15 +237,14 @@ bool GameScene::interfazNativaHabilitada() const noexcept {
 }
 
 void GameScene::actualizarInterfazNativa() {
-    interfacesNativas_.clear();
+    canvasesJuego_.clear();
     interfacesGraficas_.clear();
     if (!interfazNativaHabilitada()) return;
 
-    interfacesNativas_ =
-        InterfacesJuego::recolectarUINativas(getGameObjectsScene());
+    canvasesJuego_ = RecolectorCanvas::recolectar(getGameObjectsScene());
     interfacesGraficas_ =
         InterfacesJuego::recolectarInterfacesGraficas(getGameObjectsScene());
-    if (interfacesNativas_.empty() && interfacesGraficas_.empty()) return;
+    if (canvasesJuego_.empty() && interfacesGraficas_.empty()) return;
 
     // El raton llega por el mismo canal que el resto de la GUI (el ImGuiIO).
     // Sin contexto de ImGui no hay puntero que mirar.
@@ -305,15 +304,20 @@ void GameScene::actualizarInterfazNativa() {
             }
         }
     }
-    for (auto it = interfacesNativas_.rbegin();
-         it != interfacesNativas_.rend(); ++it) {
-        UIComponent* interfaz = *it;
-        if (!interfaz) continue;
-        interfaz->actualizarInteraccion(capturado ? entradaBloqueada : entrada,
-                                        ancho, alto);
-        if (!capturado && interfaz->sistema().hayInteractivoSobre()) {
-            capturado = true;
+    // Los widgets de cada Canvas se rehacen en cada frame con el tamano de la
+    // pantalla; el de mas arriba recibe el raton primero.
+    for (GameObject* objeto : canvasesJuego_) {
+        if (Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr) {
+            RecolectorCanvas::construir(*objeto, ancho, alto, canvas->lienzo());
+            canvas->lienzo().layout(ancho, alto);
         }
+    }
+    for (auto it = canvasesJuego_.rbegin(); it != canvasesJuego_.rend(); ++it) {
+        Canvas* canvas = *it ? (*it)->getComponent<Canvas>() : nullptr;
+        if (!canvas) continue;
+        canvas->sistema().actualizar(canvas->lienzo(),
+                                     capturado ? entradaBloqueada : entrada);
+        if (canvas->sistema().ratonTapado()) capturado = true;
     }
 }
 
@@ -321,13 +325,14 @@ void GameScene::pintarInterfazNativa() {
     if (!interfazNativaHabilitada()) return;
     if (!uiRenderer_) return;
 
-    if (interfacesNativas_.empty() && interfacesGraficas_.empty()) {
-        interfacesNativas_ =
-            InterfacesJuego::recolectarUINativas(getGameObjectsScene());
+    bool canvasesSinConstruir = false;
+    if (canvasesJuego_.empty() && interfacesGraficas_.empty()) {
+        canvasesJuego_ = RecolectorCanvas::recolectar(getGameObjectsScene());
         interfacesGraficas_ =
             InterfacesJuego::recolectarInterfacesGraficas(getGameObjectsScene());
+        canvasesSinConstruir = true;
     }
-    if (interfacesNativas_.empty() && interfacesGraficas_.empty()) return;
+    if (canvasesJuego_.empty() && interfacesGraficas_.empty()) return;
 
     const ImGuiIO& io = ImGui::GetIO();
     ImDrawList* dibujo = ImGui::GetForegroundDrawList();
@@ -361,9 +366,15 @@ void GameScene::pintarInterfazNativa() {
                       margenesSegurosUI_.abajo);
     }
 
-    for (UIComponent* interfaz : interfacesNativas_) {
-        interfaz->lienzo().layout(anchoLayout, altoLayout);
-        uiRenderer_->dibujar(interfaz->lienzo(), interfaz->sistema(), dibujo,
+    for (GameObject* objeto : canvasesJuego_) {
+        Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr;
+        if (!canvas) continue;
+        if (canvasesSinConstruir) {
+            RecolectorCanvas::construir(*objeto, anchoLayout, altoLayout,
+                                        canvas->lienzo());
+        }
+        canvas->lienzo().layout(anchoLayout, altoLayout);
+        uiRenderer_->dibujar(canvas->lienzo(), canvas->sistema(), dibujo,
                              origenX, origenY, escalaUi);
     }
     for (InterfazGrafica* ig : interfacesGraficas_) {
@@ -400,8 +411,9 @@ void GameScene::pintarInterfazNativa() {
 }
 
 bool GameScene::ratonSobreInterfazNativa() const noexcept {
-    for (const UIComponent* interfaz : interfacesNativas_) {
-        if (interfaz && interfaz->sistema().hayInteractivoSobre()) return true;
+    for (GameObject* objeto : canvasesJuego_) {
+        const Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr;
+        if (canvas && canvas->sistema().ratonTapado()) return true;
     }
     for (const InterfazGrafica* ig : interfacesGraficas_) {
         if (ig && ig->hayInteractivoSobre()) return true;

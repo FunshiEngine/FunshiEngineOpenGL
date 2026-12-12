@@ -208,12 +208,12 @@ private:
     // pintarInterfacesJuego() lo sincroniza con las vistas.
     EstadoInterfaces estadoInterfaces_;
     // Renderer de la interfaz de juego NATIVA (HUD que dibuja el motor, sin
-    // navegador web). Traduce el lienzo de cada UIComponent a primitivas de
+    // navegador web). Traduce los widgets de cada Canvas a primitivas de
     // ImGui y cachea las texturas del proyecto que usa.
     std::unique_ptr<UIRenderer> uiRenderer_;
-    // Interfaces nativas activas de la escena, recolectadas en el frame. Se
-    // ordenan por z (la de mayor z queda encima).
-    std::vector<UIComponent*> interfacesNativas_;
+    // Objetos con Canvas de la escena, recolectados en el frame en su orden
+    // de dibujo (el ultimo queda encima).
+    std::vector<GameObject*> canvasesJuego_;
     std::vector<InterfazGrafica*> interfacesGraficas_;
     // Dimension del proyecto (2D plano / 3D con profundidad). La fija main y el
     // gestor de proyectos antes de cargar la escena; gobierna la siembra de la
