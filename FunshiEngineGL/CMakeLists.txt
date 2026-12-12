@@ -1904,11 +1904,10 @@ add_test(NAME configuracion-tests COMMAND configuracion-tests)
 add_executable(escenas-tests
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
-    ${SRC_DIR}/Scenes/Indice/IndiceEscenas.cpp
     ${SRC_DIR}/Scenes/Indice/CatalogoEscenasJuego.cpp
     ${FUNSHI_TESTS_CI_DIR}/IndiceEscenasTests.cpp
 )
-target_link_libraries(escenas-tests PRIVATE funshi_diagnostics_core)
+target_link_libraries(escenas-tests PRIVATE funshi_diagnostics_core funshi_escena)
 target_include_directories(escenas-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})
 set_target_properties(escenas-tests PROPERTIES
     CXX_STANDARD 17
