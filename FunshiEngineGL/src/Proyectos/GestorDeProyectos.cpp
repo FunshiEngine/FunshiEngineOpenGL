@@ -272,8 +272,10 @@ void GestorDeProyectos::reflejarProyectoEnMenuBar() const {
     // un proyecto: sin el no se pone ningun nombre).
     if (proyectoActual_.empty())
         return;
-    if (auto* menuBar = gui_->getMenuBarGUI())
+    if (auto* menuBar = gui_->getMenuBarGUI()) {
         menuBar->setProyectoActual(proyectoActual_);
+        menuBar->setDimensionProyecto(config_.datos().dimension == DimensionProyecto::DosD);
+    }
 }
 
 void GestorDeProyectos::manejarArchivosReubicados(
@@ -336,6 +338,8 @@ void GestorDeProyectos::entrar(const std::string& destino) {
     // ventanas no están en g.Windows y nacen flotando (se separan del dock).
     config_.cargarProyecto(proyectoActual_);
     gui_->restaurarEstadosVentanas(config_.datos().estadoVentanas);
+    // La dimension recien se conoce con la config cargada.
+    reflejarProyectoEnMenuBar();
 
     // Cargar la escena del nuevo proyecto si existe. La dimension se fija ANTES
     // de cargar: la siembra de la grilla y la camara inicial dependen de ella.

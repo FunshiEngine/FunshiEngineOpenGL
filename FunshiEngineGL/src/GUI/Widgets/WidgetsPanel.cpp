@@ -63,6 +63,19 @@ constexpr int kMedidasPestanas = 4;
 
 // Dibuja los segmentos y devuelve el indice del apretado (o -1). activo(i)
 // dice si el segmento i va con el acento.
+float anchoSegmento(const Segmento& s) {
+    const ImGuiStyle& estilo = ImGui::GetStyle();
+    const float alto = ImGui::GetFrameHeight();
+    const float lado = std::round(alto - Ui::px(8.0f));
+    const bool conIcono = s.icono != ImTextureID_Invalid;
+    const bool conTexto = s.texto != nullptr && s.texto[0] != '\0';
+    const float anchoTexto = conTexto ? ImGui::CalcTextSize(s.texto, nullptr, true).x : 0.0f;
+    float ancho = estilo.FramePadding.x * 2.0f + anchoTexto;
+    if (conIcono) ancho += lado + (conTexto ? Ui::px(6.0f) : 0.0f);
+    if (!conTexto) ancho = std::max(ancho, alto + Ui::px(6.0f));
+    return ancho;
+}
+
 template <typename Activo>
 int dibujarSegmentos(const char* id, const Segmento* segmentos, int cantidad, Activo&& activo) {
     if (cantidad <= 0) return -1;
@@ -79,10 +92,7 @@ int dibujarSegmentos(const char* id, const Segmento* segmentos, int cantidad, Ac
         const Segmento& s = segmentos[i];
         const bool conIcono = s.icono != ImTextureID_Invalid;
         const bool conTexto = s.texto != nullptr && s.texto[0] != '\0';
-        const float anchoTexto = conTexto ? ImGui::CalcTextSize(s.texto, nullptr, true).x : 0.0f;
-        float ancho = estilo.FramePadding.x * 2.0f + anchoTexto;
-        if (conIcono) ancho += lado + (conTexto ? Ui::px(6.0f) : 0.0f);
-        if (!conTexto) ancho = std::max(ancho, alto + Ui::px(6.0f));
+        const float ancho = anchoSegmento(s);
 
         ImGui::SetCursorScreenPos(ImVec2(x, inicio.y));
         ImGui::PushID(i);
@@ -266,6 +276,12 @@ bool grupoSegmentado(const char* id, const Segmento* segmentos, int cantidad, in
     if (apretado < 0 || apretado == actual) return false;
     if (elegido) *elegido = apretado;
     return true;
+}
+
+float anchoGrupo(const Segmento* segmentos, int cantidad) {
+    float ancho = 0.0f;
+    for (int i = 0; i < cantidad; ++i) ancho += anchoSegmento(segmentos[i]) + 1.0f;
+    return cantidad > 0 ? ancho - 1.0f : 0.0f;
 }
 
 int grupoInterruptores(const char* id, const Segmento* segmentos, int cantidad,
@@ -487,6 +503,79 @@ void tarjeta(const ImVec2& minimo, const ImVec2& maximo, ImTextureID icono, cons
     linea(tipo, yNombre + altoTexto + Ui::px(1.0f), ImGui::GetColorU32(ImGuiCol_TextDisabled));
     lista->AddRect(minimo, maximo, seleccionada ? u32(acento(1.0f)) : u32(p.borde), r, 0,
                    seleccionada ? Ui::px(2.0f) : 1.0f);
+}
+
+void comenzarEstiloMenus() {
+    const bool oscuro = temaOscuro();
+    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, Ui::px(6.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, Ui::px(6.0f, 6.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Ui::px(6.0f), Ui::px(2.0f)));
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, oscuro ? gris(0.20f) : gris(0.96f));
+    ImGui::PushStyleColor(ImGuiCol_Border, oscuro ? gris(0.07f) : gris(0.70f));
+    ImGui::PushStyleColor(ImGuiCol_Separator, oscuro ? gris(0.12f) : gris(0.80f));
+    // La opcion abierta de la barra: gris, sin el azul del tema.
+    ImGui::PushStyleColor(ImGuiCol_Header, oscuro ? gris(0.27f) : gris(0.80f));
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, oscuro ? gris(0.27f) : gris(0.80f));
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, oscuro ? gris(0.30f) : gris(0.76f));
+}
+
+void terminarEstiloMenus() {
+    ImGui::PopStyleColor(6);
+    ImGui::PopStyleVar(4);
+}
+
+bool opcionMenu(const char* texto, ImTextureID icono, const char* atajo, bool marcada,
+                bool habilitada) {
+    const bool oscuro = temaOscuro();
+    const float alto = ImGui::GetTextLineHeight() + Ui::px(10.0f);
+    const float lado = ImGui::GetFontSize();
+    const float margen = Ui::px(8.0f);
+    const ImVec2 tamTexto = ImGui::CalcTextSize(texto, nullptr, true);
+    const bool conAtajo = atajo && atajo[0];
+    const ImVec2 tamAtajo = conAtajo ? ImGui::CalcTextSize(atajo) : ImVec2(0.0f, 0.0f);
+    const float anchoAtajo = conAtajo ? tamAtajo.x + Ui::px(12.0f) : 0.0f;
+    const float necesario = margen + lado + Ui::px(8.0f) + tamTexto.x +
+                            (conAtajo ? Ui::px(28.0f) + anchoAtajo : Ui::px(12.0f));
+    const float ancho = std::max(necesario, ImGui::GetContentRegionAvail().x);
+
+    ImGui::BeginDisabled(!habilitada);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const ImVec4 nada(0.0f, 0.0f, 0.0f, 0.0f);
+    ImGui::PushStyleColor(ImGuiCol_Header, nada);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, nada);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, nada);
+    ImGui::PushID(texto);
+    const bool elegida = ImGui::Selectable("##opcion", false, ImGuiSelectableFlags_None,
+                                           ImVec2(ancho, alto));
+    ImGui::PopID();
+    ImGui::PopStyleColor(3);
+    const bool encima = ImGui::IsItemHovered();
+    ImDrawList* lista = ImGui::GetWindowDrawList();
+    if (encima && habilitada)
+        lista->AddRectFilled(p, ImVec2(p.x + ancho, p.y + alto),
+                             u32(oscuro ? gris(0.30f) : gris(0.86f)), Ui::px(4.0f));
+    const float yTexto = p.y + (alto - ImGui::GetTextLineHeight()) * 0.5f;
+    const ImVec2 icono0(p.x + margen, p.y + (alto - lado) * 0.5f);
+    if (marcada) {
+        ImGui::RenderCheckMark(lista, ImVec2(icono0.x + lado * 0.1f, icono0.y + lado * 0.1f),
+                               u32(acento(1.0f)), lado * 0.8f);
+    } else if (icono != ImTextureID_Invalid) {
+        lista->AddImage(icono, icono0, ImVec2(icono0.x + lado, icono0.y + lado), ImVec2(0, 0),
+                        ImVec2(1, 1), ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, 0.9f)));
+    }
+    lista->AddText(ImVec2(icono0.x + lado + Ui::px(8.0f), yTexto), ImGui::GetColorU32(ImGuiCol_Text),
+                   texto, ImGui::FindRenderedTextEnd(texto));
+    if (conAtajo) {
+        const float derecha = p.x + ancho - Ui::px(4.0f);
+        lista->AddRectFilled(ImVec2(derecha - anchoAtajo, p.y + Ui::px(3.0f)),
+                             ImVec2(derecha, p.y + alto - Ui::px(3.0f)),
+                             u32(oscuro ? gris(0.15f) : gris(0.88f)), Ui::px(3.0f));
+        lista->AddText(ImVec2(derecha - anchoAtajo + Ui::px(6.0f), yTexto),
+                       ImGui::GetColorU32(ImGuiCol_TextDisabled), atajo);
+    }
+    ImGui::EndDisabled();
+    return elegida && habilitada;
 }
 
 }  // namespace Widgets

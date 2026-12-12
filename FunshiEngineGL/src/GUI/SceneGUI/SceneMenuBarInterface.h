@@ -84,6 +84,7 @@ protected:
     AccionesEditor acciones_;
     bool abrirAtajos_ = false;
     bool abrirAcercaDe_ = false;
+    bool dosD_ = false;
 
     // Las tres franjas fijas del editor: la barra de menu de la ventana, la
     // barra de herramientas debajo y la barra de estado abajo de todo.
@@ -97,6 +98,9 @@ protected:
     void dibujarMenuAyuda();
     void dibujarVentanasAyuda();
     std::string textoAtajo(AccionEditor accion) const;
+    // Icono de GUI-Image (ruta relativa a esa carpeta); invalido sin iconos.
+    ImTextureID icono(const char* ruta) const;
+    void publicarVentana(const char* nombre, bool abierta);
 
 public:
     SceneMenuBarInterface(bool stateGUI);
@@ -120,6 +124,9 @@ public:
         acciones_ = std::move(acciones);
     }
     void setEditorEventBus(EditorEventBus* bus);
+    // Dimension del proyecto abierto, que la barra de menu muestra junto a su
+    // nombre ("Demo · 3D").
+    void setDimensionProyecto(bool dosD) noexcept;
     void setVentanas(const std::map<std::string, bool>& estados);
     void setPanelesMods(
         const std::vector<std::pair<std::string, std::string>>& paneles);

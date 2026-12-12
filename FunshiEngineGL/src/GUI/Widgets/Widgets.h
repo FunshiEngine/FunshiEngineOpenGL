@@ -248,6 +248,8 @@ struct Segmento {
 };
 // Una sola opcion: devuelve true al elegir otra, con su indice en elegido.
 bool grupoSegmentado(const char* id, const Segmento* segmentos, int cantidad, int* elegido);
+// Ancho que ocupa un grupo segmentado (para centrarlo o alinearlo a la derecha).
+float anchoGrupo(const Segmento* segmentos, int cantidad);
 // Interruptores independientes (Grilla|Gizmos): devuelve el indice del que se
 // apreto en este cuadro o -1; el panel cambia su estado.
 int grupoInterruptores(const char* id, const Segmento* segmentos, int cantidad,
@@ -271,6 +273,16 @@ int migas(const char* id, const char* const* partes, int cantidad, ImTextureID i
 // en gris. Solo dibuja; el elemento (boton invisible) lo pone el panel.
 void tarjeta(const ImVec2& minimo, const ImVec2& maximo, ImTextureID icono, const char* nombre,
              const char* tipo, bool seleccionada, bool encima);
+
+// Menus desplegables redondeados, con fondo gris y filas con aire. Va
+// alrededor de la barra de menus (y de cualquier menu contextual).
+void comenzarEstiloMenus();
+void terminarEstiloMenus();
+// Opcion de un menu: icono (o la marca si esta tildada), texto y el atajo en
+// una pastilla gris a la derecha. Deshabilitada se ve atenuada. Devuelve true
+// al elegirla (y el menu se cierra).
+bool opcionMenu(const char* texto, ImTextureID icono = ImTextureID_Invalid,
+                const char* atajo = nullptr, bool marcada = false, bool habilitada = true);
 
 // Simbolo de nivel de un mensaje: circulo de color con una letra (i, !, x).
 enum class Nivel { Info = 0, Aviso = 1, Error = 2 };

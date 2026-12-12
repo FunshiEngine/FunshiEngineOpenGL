@@ -55,7 +55,11 @@ public:
 
     // Dibuja la barra de controles del simulador (dispositivo, rotar, safe-area,
     // acceso a Emulador / scrcpy). Devuelve la altura consumida.
-    float renderBarraControles();
+    // Barra superpuesta de la vista de escena: Escritorio|Telefono como grupo
+    // segmentado gris y, con el telefono, sus controles. Los iconos son
+    // opcionales (sin ellos el grupo muestra solo el texto).
+    float renderBarraControles(ImTextureID iconoEscritorio = ImTextureID_Invalid,
+                               ImTextureID iconoTelefono = ImTextureID_Invalid);
 
     // Dibuja el fondo oscuro, el chasis del telefono, la textura de escena,
     // notch, barra de gestos, safe-area opcional e indicador tactil.

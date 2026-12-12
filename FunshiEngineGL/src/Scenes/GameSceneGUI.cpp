@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../Herramientas/IconosGUI/IconosGUI.h"
 #include "../Comandos/Objetos/CrearObjetoComando.h"
 #include "../Localizacion/Localizacion.h"
 #include "../Mods/Api/RegistroPanelesMods.h"
@@ -426,7 +427,13 @@ void GameScene::pintarPanelSceneView() {
     if (visible) {
         ImGui::SetCursorPos(ImVec2(ImGui::GetCursorPosX() + 6.0f,
                                    ImGui::GetCursorPosY() + 4.0f));
-        simuladorTelefono_.renderBarraControles();
+        IconosGUI* iconos = managerGUI->getIconosGUI();
+        simuladorTelefono_.renderBarraControles(
+            iconos ? iconos->getIconoComponente(
+                         "GUI-Image/Component-Image/Camara/camera-white.png")
+                   : ImTextureID_Invalid,
+            iconos ? iconos->getIconoComponente("GUI-Image/gamepad-white.png")
+                   : ImTextureID_Invalid);
 
         const ImVec2 pos = ImGui::GetCursorScreenPos();
         const ImVec2 avail = ImGui::GetContentRegionAvail();
