@@ -419,9 +419,9 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   │                                 (drag & drop), volumen, fundido, repetición
         │   │   ├── Interface/SettingsInterface.* ← ruta del .html de la interfaz
         │   │   │                                 (drag & drop) + activa, ancla, tamaño y z
-        │   │   ├── Interfaz/SettingsUIComponent.* ← lista de widgets del HUD nativo:
-        │   │   │                                 tipo, ancla, desplazamiento, tamaño,
-        │   │   │                                 colores, texto, ruta de imagen y orden
+        │   │   ├── Interfaz/SettingsCanvasUI.* ← paneles del Canvas y de sus elementos:
+        │   │   │                                 escalado, rectángulo con anclas y pivote,
+        │   │   │                                 colores, texto, imagen y estados del botón
         │   │   ├── Skybox/SettingsSkybox.*       ← visible + las seis caras del cubemap
         │   │   │   └── SelectorArchivoCubemap.h ← modal de elección de cara (header-only):
         │   │   │                                la lógica que decide (extensiones válidas,
@@ -624,9 +624,9 @@ FunshiEngineGL/                          ← raíz del repo
         │       ├── EmisorParticulas.h/.cpp ← emisor de partículas: tasa, vida, velocidad,
         │       │                            tamaño, color, cono de emisión y perfil de
         │       │                            efecto opcional (serial FPT1)
-        │       ├── UIComponent.h/.cpp     ← interfaz de juego nativa (HUD que dibuja el
-        │       │                            motor): lista de widgets con su colocacion
-        │       │                            (serial UIJ1, con tamaño de bloque acotado)
+        │       ├── CanvasUI.h/.cpp        ← interfaz de juego nativa: el Canvas y sus
+        │       │                            elementos (rectángulo, imagen, panel, texto
+        │       │                            y botón) con los datos de la librería de escena
         │       ├── RigidBody/RigidBody.h/.cpp ← cuerpo Bullet sincronizado, habilitable, con detección de apoyo (RAII); masa, gravedad por cuerpo (uso+escala), friccion y freeze por ejes via setGravity/setFriction/setLinearFactor/setAngularFactor, serial v3 con lectura de v1 y v2
         │       └── Colliders/
         │           ├── Collider.h/.cpp   ← base abstracta; radio; visibilidad persistente y gizmo
@@ -915,11 +915,12 @@ ImGui в `GUI/Estado/EstadoInterfazImGui`), а отрисовка панели �
     размещает виджеты (девять привязок, смещение и размер), а `SistemaUI`
     отвечает, над каким виджетом мышь и какой был нажат. Состояние
     взаимодействия пересоздаётся каждый кадр и не сериализуется.
-  - Компонент `UIComponent` хранит холст (то, что сериализуется) и живое
-    состояние (то, что нет). Это новый тип, а не расширение
-    `InterfaceComponent`: имя сохраняемого типа **и есть** формат данных, так
-    что расширение веб-компонента потребовало бы версионировать его двоичные
-    данные.
+  - Интерфейс собирается из объектов: `Canvas` в корне и по одному дочернему
+    объекту на элемент (`RectTransformUI` с `PanelUI`, `ImagenUI`, `TextoUI`
+    или `BotonUI`). Данные и их формат берутся из библиотеки сцены.
+    `RecolectorCanvas` (`src/Scenes/Juego/`) обходит иерархию каждого активного
+    Canvas и каждый кадр собирает его `LienzoUI`; состояние взаимодействия
+    хранится в компоненте и не сериализуется.
   - Рендерер (`src/Rendering/UIRenderer.*`) — **единственное** место системы,
     знающее об ImGui: он переводит прямоугольники раскладки в
     `AddRectFilled` / `AddText` / `AddImage` переднего draw list. Компонента он
@@ -1451,7 +1452,7 @@ Strategy + реестр, как бэкенды звука и скриптов:
 
 | Модуль | Подпапки |
 |--------|-------------|
-| `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), резолверы, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, UIComponent), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
+| `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), резолверы, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, CanvasUI), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
 | `Rendering/` | `Lineas/`, `Mallas/` (MeshGPU, MeshRenderer, DibujoModelo), `Cielo/`, `Render2D/` (Sprite, Tilemap, частицы, UI), `Escena/` (SceneRenderer, RenderTarget, ProyeccionCamara), `Texturas/`, `Sombras/`, `Shaders/`, `Backend/`, `Preview/` |
 | `Comandos/` | `Objetos/`, `Componentes/`, `Transform/` (`IComando.h` и `GestorComandos.h` в корне) |
 | `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety); `GameScene` в корне |
@@ -1500,7 +1501,7 @@ ImGuizmo — из `ImGuizmo/` (вне `src/`).
 `materiales-regiones-tests`, `orquestador-estado-tests`, `prefab-tests`,
 `preview-material-tests`, `primitivas3d-tests`, `scripts-java-tests`,
 `serializacion-tests`, `shaders-tests`, `sombras-tests`, `tema-tests`,
-`tilemap-tests`, `ui-component-tests` и `webui-runtime-tests`; остальные двадцать
+`tilemap-tests`, `canvas-tests` и `webui-runtime-tests`; остальные двадцать
 четыре собираются и с `BUILD_ENGINE=OFF`):
 
 - `filemanager-tests` (190 в Linux; 181 в Windows с MinGW, 183 с MSVC):
@@ -1625,12 +1626,11 @@ ImGuizmo — из `ImGuizmo/` (вне `src/`).
   смена текста и видимости, попадание мыши в виджет и фронт нажатия (щелчок
   отмечается только в том кадре, где произошёл), наложение (мышь получает
   верхний виджет) и невидимый виджет (не рисуется и не получает мышь).
-- `ui-component-tests` (27): двоичная сериализация `UIComponent`: круговой
-  проход списка виджетов (идентификатор, тип, привязка, смещение, размер,
-  цвета, текст, путь к текстуре и видимость), значения по умолчанию, чужие
-  данные, которые нельзя читать сверх нужного (маркер после них сохраняется), и
-  значения вне диапазона (тип, привязка и число виджетов), ограничиваемые без
-  сбоя выравнивания чтения.
+- `canvas-tests` (44): Canvas, собранный из иерархии: собираются только
+  активные Canvas, которые не висят под другим; порядок отрисовки,
+  прямоугольники и масштабирование под другое разрешение; кнопка с
+  изображением и текстом; панели и изображения перекрывают мышь, а тексты
+  нет; элементы добавляются только внутри Canvas.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (формат полосы окна
   «Состояние» с ограничением при `hecha > total` и `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` и
@@ -1759,7 +1759,7 @@ ImGuizmo — из `ImGuizmo/` (вне `src/`).
 `prefab-tests`, `iluminacion-tests`, `exportacion-tests`,
 `iconos-componentes-tests`, `malla-regiones-tests`,
 `materiales-regiones-tests`, `preview-material-tests`, `primitivas3d-tests`,
-`emisor-particulas-tests`, `inspeccion-escena-tests` и `ui-component-tests`),
+`emisor-particulas-tests`, `inspeccion-escena-tests` и `canvas-tests`),
 те, что требуют glm (`interface-component-tests`, `webui-runtime-tests`,
 `shaders-tests` и `sombras-tests`), те, что компилируют исходники ImGui
 (`tema-tests`), те, что используют только ядро диагностики
@@ -2082,10 +2082,9 @@ GameScene → coordina todos los subsistemas del frame
   изменении размера экрана, поиск по идентификатору, смену текста и видимости,
   попадание мыши в виджет и фронт нажатия, наложение (мышь получает верхний
   виджет) и то, что невидимый виджет не рисуется и не получает мышь.
-- `tests/UIComponentTests.cpp`: двоичная сериализация `UIComponent` (нативный
-  HUD): круговой проход списка виджетов, значения по умолчанию, чужие данные,
-  которые нельзя читать сверх нужного (маркер после них сохраняется), и значения
-  вне диапазона, ограничиваемые без сбоя выравнивания чтения.
+- `tests/CanvasTests.cpp`: Canvas, собранный из иерархии объектов: сбор,
+  порядок отрисовки, прямоугольники и масштабирование, кнопка с изображением и
+  текстом, какой элемент забирает мышь и требование Canvas в каталоге.
 - Наборы тестов запускаются через `ctest`: сборка с движком регистрирует **49**
   тестов (47 включены, 2 отключены), а сборка без окна (`BUILD_ENGINE=OFF`) —
   **24** (23 включены, 1 отключён).

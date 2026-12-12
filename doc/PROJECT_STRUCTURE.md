@@ -419,9 +419,9 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   │                                 (drag & drop), volumen, fundido, repetición
         │   │   ├── Interface/SettingsInterface.* ← ruta del .html de la interfaz
         │   │   │                                 (drag & drop) + activa, ancla, tamaño y z
-        │   │   ├── Interfaz/SettingsUIComponent.* ← lista de widgets del HUD nativo:
-        │   │   │                                 tipo, ancla, desplazamiento, tamaño,
-        │   │   │                                 colores, texto, ruta de imagen y orden
+        │   │   ├── Interfaz/SettingsCanvasUI.* ← paneles del Canvas y de sus elementos:
+        │   │   │                                 escalado, rectángulo con anclas y pivote,
+        │   │   │                                 colores, texto, imagen y estados del botón
         │   │   ├── Skybox/SettingsSkybox.*       ← visible + las seis caras del cubemap
         │   │   │   └── SelectorArchivoCubemap.h ← modal de elección de cara (header-only):
         │   │   │                                la lógica que decide (extensiones válidas,
@@ -624,9 +624,9 @@ FunshiEngineGL/                          ← raíz del repo
         │       ├── EmisorParticulas.h/.cpp ← emisor de partículas: tasa, vida, velocidad,
         │       │                            tamaño, color, cono de emisión y perfil de
         │       │                            efecto opcional (serial FPT1)
-        │       ├── UIComponent.h/.cpp     ← interfaz de juego nativa (HUD que dibuja el
-        │       │                            motor): lista de widgets con su colocacion
-        │       │                            (serial UIJ1, con tamaño de bloque acotado)
+        │       ├── CanvasUI.h/.cpp        ← interfaz de juego nativa: el Canvas y sus
+        │       │                            elementos (rectángulo, imagen, panel, texto
+        │       │                            y botón) con los datos de la librería de escena
         │       ├── RigidBody/RigidBody.h/.cpp ← cuerpo Bullet sincronizado, habilitable, con detección de apoyo (RAII); masa, gravedad por cuerpo (uso+escala), friccion y freeze por ejes via setGravity/setFriction/setLinearFactor/setAngularFactor, serial v3 con lectura de v1 y v2
         │       └── Colliders/
         │           ├── Collider.h/.cpp   ← base abstracta; radio; visibilidad persistente y gizmo
@@ -916,11 +916,12 @@ solo como orquestador de arranque y bucle.
     `LienzoUI` coloca los widgets (los nueve anclajes, desplazamiento y
     tamaño) y `SistemaUI` responde qué widget tiene el ratón encima y cuál se
     pulsó. El estado de interacción se reconstruye cada frame: no se serializa.
-  - El componente `UIComponent` guarda el lienzo (lo que se serializa) y el
-    estado vivo (lo que no). Es un tipo nuevo, no una ampliación de
-    `InterfaceComponent`: el nombre del tipo persistido **es** el formato de
-    datos, así que ampliar el componente web habría obligado a versionar su
-    payload binario.
+  - La interfaz se arma con objetos: un `Canvas` en la raíz y un objeto hijo por
+    elemento (`RectTransformUI` con `PanelUI`, `ImagenUI`, `TextoUI` o
+    `BotonUI`). Los datos y su formato vienen de la librería de escena.
+    `RecolectorCanvas` (`src/Scenes/Juego/`) recorre la jerarquía de cada Canvas
+    activo y arma su `LienzoUI` en cada frame; el estado de interacción vive en
+    el componente y no se serializa.
   - El renderer (`src/Rendering/UIRenderer.*`) es el **único** punto del
     sistema que sabe de ImGui: traduce los rectángulos del layout a
     `AddRectFilled` / `AddText` / `AddImage` del draw list de primer plano.
@@ -1432,7 +1433,7 @@ Los módulos con muchos archivos se agrupan en subcarpetas por responsabilidad
 
 | Módulo | Subcarpetas |
 |--------|-------------|
-| `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), resolvedores, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, UIComponent), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
+| `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), resolvedores, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, CanvasUI), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
 | `Rendering/` | `Lineas/`, `Mallas/` (MeshGPU, MeshRenderer, DibujoModelo), `Cielo/`, `Render2D/` (Sprite, Tilemap, Partículas, UI), `Escena/` (SceneRenderer, RenderTarget, ProyeccionCamara), `Texturas/`, `Sombras/`, `Shaders/`, `Backend/`, `Preview/` |
 | `Comandos/` | `Objetos/`, `Componentes/`, `Transform/` (`IComando.h` y `GestorComandos.h` en la raíz) |
 | `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety); `GameScene` en la raíz |
@@ -1479,7 +1480,7 @@ headless** registrados en CTest (`scripts-java-tests` solo se registra con
 `materiales-regiones-tests`, `orquestador-estado-tests`, `prefab-tests`,
 `preview-material-tests`, `primitivas3d-tests`, `scripts-java-tests`,
 `serializacion-tests`, `shaders-tests`, `sombras-tests`, `tema-tests`,
-`tilemap-tests`, `ui-component-tests` y `webui-runtime-tests`—; los veinticuatro
+`tilemap-tests`, `canvas-tests` y `webui-runtime-tests`—; los veinticuatro
 restantes compilan también con `BUILD_ENGINE=OFF`):
 
 - `filemanager-tests` (190 en Linux; 181 en Windows con MinGW, 183 con MSVC): ejercita `GestorDeArchivos`/`FileManager`/`FileSystemWatcher`
@@ -1604,12 +1605,11 @@ restantes compilan también con `BUILD_ENGINE=OFF`):
   el acierto del ratón sobre un widget y el flanco de pulsación (un clic se
   marca solo en el frame en que ocurre), el apilado (el widget de encima recibe
   el ratón) y el widget invisible (no se dibuja ni recibe el ratón).
-- `ui-component-tests` (27): serialización binaria del `UIComponent`: round-trip
-  de la lista de widgets (identificador, tipo, anclaje, desplazamiento, tamaño,
-  colores, texto, ruta de textura y visibilidad), los valores por defecto, un
-  payload ajeno que no debe consumirse de más (el centinela posterior sobrevive)
-  y los valores fuera de rango (tipo, anclaje y cantidad de widgets) acotados
-  sin desalinear la lectura.
+- `canvas-tests` (44): el Canvas armado desde la jerarquía: que solo se
+  recolectan los Canvas activos que no cuelgan de otro, el orden de dibujo, los
+  rectángulos y el escalado a otra resolución, el botón con su imagen y su
+  texto, que los paneles y las imágenes tapen el ratón y los textos no, y que
+  los elementos solo se agreguen dentro de un Canvas.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (formato de la barra de la
   ventana Estado, acotado ante `hecha > total` y `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` y `EstadoInterfaces`
@@ -1736,7 +1736,7 @@ enlazan `funshi_engine` (`comandos-tests`, `escena-serializacion-tests`,
 `interfaces-juego-tests`, `prefab-tests`, `iluminacion-tests`,
 `exportacion-tests`, `iconos-componentes-tests`, `malla-regiones-tests`,
 `materiales-regiones-tests`, `preview-material-tests`, `primitivas3d-tests`,
-`emisor-particulas-tests`, `inspeccion-escena-tests` y `ui-component-tests`),
+`emisor-particulas-tests`, `inspeccion-escena-tests` y `canvas-tests`),
 los que necesitan glm (`interface-component-tests`, `webui-runtime-tests`,
 `shaders-tests` y `sombras-tests`), los que compilan las fuentes de ImGui
 (`tema-tests`), los que usan solo el core de diagnóstico
@@ -2057,10 +2057,9 @@ GameScene → coordina todos los subsistemas del frame
   identificador, el cambio de texto y de visibilidad, el acierto del raton
   sobre un widget y el flanco de pulsacion, el apilado (el widget de encima
   recibe el raton) y que un widget invisible no se dibuja ni recibe el raton.
-- `tests/UIComponentTests.cpp`: la serializacion binaria del `UIComponent` (el
-  HUD nativo): el round-trip de la lista de widgets, los valores por defecto, un
-  payload ajeno que no debe consumirse de mas (el centinela posterior sobrevive)
-  y los valores fuera de rango acotados sin desalinear la lectura.
+- `tests/CanvasTests.cpp`: el Canvas armado desde la jerarquía de objetos:
+  recolección, orden de dibujo, rectángulos y escalado, el botón con su imagen y
+  su texto, quién se queda el ratón y el requisito de Canvas del catálogo.
 - Las suites de prueba se ejecutan con `ctest`: el build con motor registra
   **49** tests (47 habilitados y 2 deshabilitados) y el build headless
   (`BUILD_ENGINE=OFF`) registra **24** (23 habilitados y 1 deshabilitado).

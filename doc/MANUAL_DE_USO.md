@@ -303,7 +303,7 @@ seleccion).
 - **Componentes:** `Transform`, `Color`, `Model`, `Material`, `Materiales`, `Light`,
   `CameraComponent`, `Grid`, `Skybox`, `SpriteRenderer`, `Animador2D`, `Tilemap`, `Terreno`,
   colliders (esfera / cubo / malla / tilemap / terreno), `RigidBody`, `AudioSource`,
-  `InterfaceComponent`, `UIComponent`, `EmisorParticulas`, `Sombras` y `Script`.
+  `InterfaceComponent`, `Canvas`, `RectTransformUI`, `ImagenUI`, `PanelUI`, `TextoUI`, `BotonUI`, `EmisorParticulas`, `Sombras` y `Script`.
 - **Materiales por region (`Materiales`):** cada parte de la malla (la cara de
   un cubo, la parte de un personaje) puede llevar su propio material y sus
   texturas. El panel lista una entrada por region; "Sincronizar con el modelo"
@@ -1313,7 +1313,7 @@ Declaralos entre `REFLECT_INICIO(<Clase>)` y `REFLECT_FIN` (pueden ir en zona
 |---|---|---|
 | `REFLECT_CAMPO(nombre)` | `int`, `float`, `double`, `bool`, `std::string`, `vec3` | `int vidas = 3;` |
 | `REFLECT_CAMPO(objetivo)` | `GameObject*` | referencia asignable arrastrando un objeto desde la jerarquia |
-| `REFLECT_COMPONENTE(hud, "InterfaceComponent")` | `T*` de un componente | referencia a un componente de otro objeto; se asigna arrastrando el componente desde su inspector. El tipo se escribe como texto (`"InterfaceComponent"` para la interfaz web o `"UIComponent"` para la nativa) |
+| `REFLECT_COMPONENTE(hud, "InterfaceComponent")` | `T*` de un componente | referencia a un componente de otro objeto; se asigna arrastrando el componente desde su inspector. El tipo se escribe como texto (`"InterfaceComponent"` para la interfaz web o `"Canvas"` para la nativa) |
 | `REFLECT_ARRAY(puntos)` | `std::vector<T>` de primitivas / `vec3` / `std::vector<GameObject*>` | `std::vector<float> ratios;` |
 | `REFLECT_GRUPO(misil)` | struct anidado con su propio bloque `REFLECT_*` | `Misil misil;` |
 | `REFLECT_GRUPOS(oleadas)` | `std::vector<S>` de structs reflejados | `std::vector<Oleada> oleadas;` |
@@ -1511,7 +1511,7 @@ Misma convencion APPEND-ONLY con `servicios->version` al final.
 | `servicios->reproducirMusica(ruta,vol,fundido)` (v8) | `bool (const char*, float, float)` | reproduce una pista de musica por **ruta** (relativa a `src<proyecto>/` o absoluta); `false` si el archivo no existe. Si la pista no esta en la lista del componente `Musica`, suena sola |
 | `servicios->detenerMusica(fundido)` (v8) | `void (float)` | detiene la musica (con fundido de salida opcional) |
 | `servicios->volumenMusica(vol)` (v8) | `void (float)` | volumen del bus de musica (todas las pistas juntas, de 0 a 1) |
-| `servicios->interfazNativaDeObjeto(nombre)` (v9) | `void* (const char*)` | handle de la interfaz **nativa** (HUD que dibuja el motor) del objeto con ese nombre, o `nullptr` si no existe o no tiene `UIComponent`. El handle es opaco: identifica el componente |
+| `servicios->interfazNativaDeObjeto(nombre)` (v9) | `void* (const char*)` | handle de la interfaz **nativa** (HUD que dibuja el motor) del objeto con ese nombre, o `nullptr` si no existe o no esta dentro de un `Canvas`. El handle es opaco: identifica el objeto del Canvas |
 | `servicios->interfazNativaVisible(iface)` (v9) | `bool (const void*)` | si la interfaz nativa esta activa (visible) |
 | `servicios->interfazNativaEstablecerVisible(iface,visible)` (v9) | `void (void*, bool)` | muestra u oculta la interfaz nativa |
 | `servicios->interfazNativaEstablecerTexto(iface,id,texto)` (v9) | `bool (void*, const char*, const char*)` | cambia el texto del widget con ese identificador; `false` si no hay ningun widget con ese identificador |
@@ -2146,7 +2146,7 @@ Las variables disponibles por tipo de componente (entre paréntesis, los valores
 | `AudioSource` | `clipPath`, `volume`, `loop`, `autoplay` |
 | `Musica` | `volume`, `fadeDuration`, `autoplay`, `repeatList` |
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
-| `UIComponent` | `active`, `z` |
+| `Canvas` | `orden` |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
 | `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
@@ -2284,61 +2284,70 @@ altera como a cualquier otro: `scene.component.create` con el tipo
 
 ---
 
-## 21. Interfaz de juego nativa (HUD del motor)
+## 21. Interfaz de juego nativa (Canvas)
 
 La seccion 9 describe la interfaz **web** (una pagina `.html` que se muestra
-dentro del juego). Esta describe la interfaz **nativa**: un conjunto de widgets
-(etiquetas, botones, imagenes y paneles) que dibuja el motor, sin navegador de
-por medio y sin que el usuario tenga que saber HTML.
+dentro del juego). Esta describe la interfaz **nativa**: paneles, imagenes,
+textos y botones que dibuja el motor, sin navegador de por medio y sin que el
+usuario tenga que saber HTML.
 
-Las dos conviven: una escena puede tener una interfaz web y una nativa, o
-varias nativas.
+Las dos conviven: una escena puede tener una interfaz web y uno o varios
+Canvas.
 
-### 21.1 Que se puede editar
+### 21.1 Crear la interfaz
 
-- Agrega `UIComponent` a un GameObject desde el inspector (pestaña "Agregar
-  componente", entrada "Interfaz de juego (nativa)").
-- El panel del componente tiene:
-  - **Activa**: apaga o enciende el HUD sin quitar el componente.
-  - **Z**: el orden de apilado entre varias interfaces nativas (la de mayor z
-    queda encima).
-  - **Anadir widget**: el menu para agregar un widget del tipo que corresponda.
-- Cada widget se edita en su propia entrada de la lista (la flecha del titulo
-  la abre):
-  - **Identificador**: el nombre con el que un script consulta el widget. Es
-    lo que permite referirse a "vida" o "botonStart" sin conocer el orden de la
-    lista. No tiene que ser unico, pero conviene que lo sea.
-  - **Tipo**: `Panel`, `Etiqueta`, `Imagen` o `Boton`.
-  - **Ancla**: la posicion de la pantalla a la que se pega (las nueve
-    posiciones, como la interfaz web).
-  - **Desplazamiento**: pixeles de separacion respecto al ancla.
-  - **Tamano**: ancho y alto del widget, en pixeles.
-  - **Color**: el color de fondo (panel y boton) o del texto (etiqueta).
-  - **Color del texto**: el color del texto (boton y etiqueta).
-  - **Texto**: lo que escribe la etiqueta o el boton.
-  - **Tamano del texto**: el cuerpo con el que se dibuja.
-  - **Ruta de la imagen** (solo en las imagenes): se arrastra un archivo del
-    proyecto; la ruta se guarda relativa a la carpeta de assets.
-  - **Visible**: apaga el widget sin quitarlo de la lista.
-  - **Subir** / **Bajar**: cambian el orden de apilado (el ultimo de la lista se
-    dibuja encima).
-  - **Quitar widget**: lo saca de la lista.
+- Clic derecho en la jerarquia o en la vista de escena, menu **Interfaz**:
+  **Canvas**, **Panel**, **Imagen**, **Texto** o **Botón**.
+- Si el objeto seleccionado esta dentro de un Canvas, el elemento nuevo se crea
+  como hijo suyo. Si no, se crea un Canvas nuevo y el elemento va dentro.
+- El **Botón** trae un hijo de texto con la etiqueta, estirado sobre todo el
+  boton.
+- Cada elemento es un objeto de la jerarquia: se renombra, se reordena, se
+  activa o se desactiva y se deshace como cualquier otro objeto. Un objeto
+  desactivado se oculta junto con sus hijos.
+- Los componentes de interfaz (`RectTransformUI`, `ImagenUI`, `PanelUI`,
+  `TextoUI` y `BotonUI`) solo se agregan en un objeto que tenga un `Canvas` o
+  que cuelgue de uno.
 
-### 21.2 Colocacion
+### 21.2 Componentes
 
-Cada widget se ancla a una de las nueve posiciones de la pantalla y crece desde
-ahi hacia el lado que le corresponde: el de arriba centro queda centrado en
-horizontal, el de abajo derecha pegado a la esquina, y asi con los demas. El
-desplazamiento lo separa del punto de anclaje y el tamano decide cuanto
-ocupa.
+- **Canvas**: la raiz de una interfaz.
+  - **Modo**: por ahora solo **Pantalla** (encima de todo el juego).
+  - **Orden de dibujo**: entre varios Canvas, el de mayor orden queda encima.
+  - **Escalado**: **Píxeles constantes**, con un **Factor de escala** fijo, o
+    **Escalar con la pantalla**, con una **Resolución de referencia** y un
+    valor **Ancho o alto** que va de seguir el ancho (0) a seguir el alto (1).
+- **RectTransformUI**: el rectangulo del elemento respecto al de su padre.
+  - **Ancla mínima** y **Ancla máxima**: fracciones de 0 a 1 desde arriba a la
+    izquierda del padre. Si coinciden, el elemento queda pegado a ese punto; si
+    difieren, se estira con el padre y el tamaño se suma al tramo. Los
+    preajustes ofrecen las nueve posiciones y **Estirar**.
+  - **Pivote**: el punto del elemento que se coloca en el ancla.
+  - **Posición** y **Tamaño**: en pixeles de la resolucion de referencia.
+- **PanelUI**: un rectangulo de color. **Tapa el ratón** decide si tapa los
+  clics a lo que hay debajo.
+- **ImagenUI**: una textura teñida por un color. La ruta se guarda relativa a
+  la carpeta de assets.
+- **TextoUI**: texto, tamaño de fuente, color, alineacion (izquierda, centro o
+  derecha) y **Ajustar líneas**. El tamaño escala con el Canvas.
+- **BotonUI**: colores normal, al pasar el raton y al pulsar, e
+  **Interactivo**. Si el objeto tiene una `ImagenUI`, el boton usa su textura y
+  toma su color como tinte. Un boton no interactivo se ve atenuado y no recibe
+  clics.
 
-La colocacion se recalcula sola cuando cambia el tamano de la ventana.
+Un objeto sin `RectTransformUI` no dibuja nada, y sus hijos se colocan respecto
+al rectangulo de su padre.
 
-### 21.3 El raton
+### 21.3 Orden y raton
 
-El boton es el unico widget interactivo: es el que recibe el clic. Cuando el
-puntero esta encima de un boton, el boton se aclara y **el juego deja de girar
-la camara con el raton** (el boton se queda el raton).
+Dentro de un Canvas se dibuja en el orden de la jerarquia: el padre antes que
+sus hijos y, entre hermanos, el de mas abajo queda encima. La colocacion se
+recalcula sola cuando cambia el tamaño de la ventana.
+
+El boton es el unico elemento interactivo. El elemento de mas arriba que esta
+bajo el puntero se queda el raton: si es un boton recibe el clic, y si es un
+panel o una imagen que bloquea el raton, tapa lo de abajo. Mientras el puntero
+esta sobre la interfaz, **el juego deja de girar la camara con el raton**.
 
 El clic se entrega **por consulta**, no por callback: un script pregunta en su
 actualizacion si el boton se pulso en este frame. El estado se borra al
@@ -2346,13 +2355,14 @@ terminar el frame, asi que un clic no se repite.
 
 ### 21.4 Desde los scripts
 
-La interfaz nativa se maneja con el handle del objeto. En C++ se puede
-declarar el campo y **arrastrar la interfaz** desde su inspector al campo
-(igual que con la interfaz web):
+El handle de la interfaz es el objeto que tiene el `Canvas`, y cada widget es
+un elemento hijo que se busca por su **nombre**, a cualquier profundidad. En
+C++ se puede declarar el campo y arrastrar el Canvas desde su inspector (boton
+**Asignar interfaz a un script**):
 
 ```cpp
-// El campo apunta al UIComponent del objeto arrastrado.
-REFLECT_COMPONENTE(hud, "UIComponent")
+// El campo apunta al objeto del Canvas arrastrado.
+REFLECT_COMPONENTE(hud, "Canvas")
 ```
 
 Y tambien se puede obtener por el nombre del objeto:
@@ -2375,19 +2385,28 @@ if (Nativo.interfazNativaBotonPulsado(hud, "botonStart")) {
 }
 ```
 
-Las seis funciones estan en la tabla de servicios de la seccion 13.4 (C++) y
-en la tabla de la seccion 15.2 (Java). Todas toleran un handle nulo (no hace
-nada) y devuelven `false` si no hay ningun widget con ese identificador.
+`interfazNativaDeObjeto` acepta el nombre del objeto del Canvas o el de
+cualquier objeto que cuelgue de el. `interfazNativaEstablecerVisible` activa o
+desactiva el objeto del Canvas, y `interfazNativaEstablecerTexto` cambia el
+`TextoUI` del elemento o, si no tiene, el del primer texto que tenga dentro
+(como la etiqueta de un boton).
+
+Las funciones estan en la tabla de servicios de la seccion 13.4 (C++) y en la
+tabla de la seccion 15.2 (Java). Todas toleran un handle nulo (no hacen nada) y
+devuelven `false` si no hay ningun elemento con ese nombre.
 
 ### 21.5 Diferencias con la interfaz web
 
-- La nativa no necesita ningun motor de navegador: el motor dibuja los widgets
-  con su propio dibujado de pantalla.
-- La tipografia es la de la fuente que trae el motor, escalada por widget. No
+- La nativa no necesita ningun motor de navegador: el motor dibuja los
+  elementos con su propio dibujado de pantalla.
+- La tipografia es la de la fuente que trae el motor, escalada por elemento. No
   hay TTF propia todavia.
 - La colocacion es respecto a la **ventana**, no respecto al viewport 3D: en el
-  editor, con los paneles visibles, el HUD se ve encima de ellos.
-- El texto y la visibilidad de un widget se cambian por su identificador; no
-  hay un arbol de estado con JSON como en la interfaz web.
+  editor, con los paneles visibles, el Canvas se ve encima de ellos.
+- Los elementos se buscan por nombre; no hay un arbol de estado con JSON como
+  en la interfaz web.
+- Las escenas guardadas con el componente anterior de interfaz nativa
+  (`UIComponent`) cargan sin el: el motor avisa y la interfaz se rehace con un
+  Canvas.
 
 ---

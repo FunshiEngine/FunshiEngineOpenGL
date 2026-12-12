@@ -313,7 +313,7 @@ Auswahl auf (um in die Wurzel einzufügen oder die Auswahl zu lösen).
 - **Komponenten:** `Transform`, `Color`, `Model`, `Material`, `Materiales`, `Light`,
   `CameraComponent`, `Grid`, `Skybox`, `SpriteRenderer`, `Animador2D`, `Tilemap`, `Terreno`,
   Collider (Kugel / Würfel / Mesh / Tilemap / Gelände), `RigidBody`, `AudioSource`,
-  `InterfaceComponent`, `UIComponent`, `EmisorParticulas`, `Sombras` und `Script`.
+  `InterfaceComponent`, `Canvas`, `RectTransformUI`, `ImagenUI`, `PanelUI`, `TextoUI`, `BotonUI`, `EmisorParticulas`, `Sombras` und `Script`.
 - **Materialien pro Region (`Materiales`):** Jeder Teil des Meshes (die Seite
   eines Würfels, der Teil einer Figur) kann ein eigenes Material und eigene
   Texturen haben. Das Panel listet einen Eintrag pro Region; „Mit dem Modell
@@ -1367,7 +1367,7 @@ Sie werden zwischen `REFLECT_INICIO(<Klasse>)` und `REFLECT_FIN` deklariert
 |---|---|---|
 | `REFLECT_CAMPO(nombre)` | `int`, `float`, `double`, `bool`, `std::string`, `vec3` | `int vidas = 3;` |
 | `REFLECT_CAMPO(objetivo)` | `GameObject*` | Referenz, die durch Ziehen eines Objekts aus der Hierarchie zugewiesen wird |
-| `REFLECT_COMPONENTE(hud, "InterfaceComponent")` | `T*` einer Komponente | Referenz auf eine Komponente eines anderen Objekts; wird durch Ziehen der Komponente aus ihrem Inspektor zugewiesen. Der Typ wird als Text geschrieben (`"InterfaceComponent"` für die Weboberfläche oder `"UIComponent"` für die native) |
+| `REFLECT_COMPONENTE(hud, "InterfaceComponent")` | `T*` einer Komponente | Referenz auf eine Komponente eines anderen Objekts; wird durch Ziehen der Komponente aus ihrem Inspektor zugewiesen. Der Typ wird als Text geschrieben (`"InterfaceComponent"` für die Weboberfläche oder `"Canvas"` für die native) |
 | `REFLECT_ARRAY(puntos)` | `std::vector<T>` aus Primitiven / `vec3` / `std::vector<GameObject*>` | `std::vector<float> ratios;` |
 | `REFLECT_GRUPO(misil)` | verschachtelte Struktur mit eigenem `REFLECT_*`-Block | `Misil misil;` |
 | `REFLECT_GRUPOS(oleadas)` | `std::vector<S>` reflektierter Strukturen | `std::vector<Oleada> oleadas;` |
@@ -1568,7 +1568,7 @@ Dieselbe APPEND-ONLY-Konvention mit `servicios->version` am Ende.
 | `servicios->reproducirMusica(ruta,vol,fundido)` (v8) | `bool (const char*, float, float)` | spielt einen Musiktitel über seinen **Pfad** ab (relativ zu `src<Projekt>/` oder absolut); `false`, wenn die Datei nicht existiert. Steht der Titel nicht in der Liste der Komponente `Musica`, läuft er für sich allein |
 | `servicios->detenerMusica(fundido)` (v8) | `void (float)` | stoppt die Musik (mit optionalem Ausblenden) |
 | `servicios->volumenMusica(vol)` (v8) | `void (float)` | Lautstärke des Musikbusses (alle Titel zusammen, 0 bis 1) |
-| `servicios->interfazNativaDeObjeto(nombre)` (v9) | `void* (const char*)` | Handle der **nativen** Oberfläche (von der Engine gezeichnetes HUD) des Objekts mit diesem Namen oder `nullptr`, wenn es nicht existiert oder keine `UIComponent` hat. Das Handle ist opak: Es identifiziert die Komponente |
+| `servicios->interfazNativaDeObjeto(nombre)` (v9) | `void* (const char*)` | Handle der **nativen** Oberfläche (von der Engine gezeichnetes HUD) des Objekts mit diesem Namen oder `nullptr`, wenn es nicht existiert oder nicht in einem `Canvas` liegt. Das Handle ist opak: Es identifiziert das Canvas-Objekt |
 | `servicios->interfazNativaVisible(iface)` (v9) | `bool (const void*)` | ob die native Oberfläche aktiv (sichtbar) ist |
 | `servicios->interfazNativaEstablecerVisible(iface,visible)` (v9) | `void (void*, bool)` | zeigt oder verbirgt die native Oberfläche |
 | `servicios->interfazNativaEstablecerTexto(iface,id,texto)` (v9) | `bool (void*, const char*, const char*)` | ändert den Text des Widgets mit dieser Kennung; `false`, wenn kein Widget diese Kennung hat |
@@ -2237,7 +2237,7 @@ Die je Komponententyp verfügbaren Variablen (in Klammern die zulässigen Werte 
 | `AudioSource` | `clipPath`, `volume`, `loop`, `autoplay` |
 | `Musica` | `volume`, `fadeDuration`, `autoplay`, `repeatList` |
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
-| `UIComponent` | `active`, `z` |
+| `Canvas` | `orden` |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
 | `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
@@ -2376,84 +2376,95 @@ dem Typ `EmisorParticulas` und `scene.component.set` mit seinen Variablen
 
 ---
 
-## 21. Native Spieloberfläche (HUD der Engine)
+## 21. Native Spieloberfläche (Canvas)
 
 Abschnitt 9 beschreibt die **Web**-Oberfläche (eine `.html`-Seite, die im Spiel
-angezeigt wird). Dieser Abschnitt beschreibt die **native** Oberfläche: eine
-Menge von Widgets (Beschriftungen, Schaltflächen, Bilder und Panels), die die
-Engine selbst zeichnet, ohne Browser dazwischen und ohne dass der Benutzer HTML
-können muss.
+angezeigt wird). Dieser beschreibt die **native** Oberfläche: Panels, Bilder,
+Texte und Schaltflächen, die die Engine zeichnet, ohne Browser und ohne dass
+man HTML kennen muss.
 
-Beide existieren nebeneinander: Eine Szene kann eine Web- und eine native
-Oberfläche haben oder mehrere native.
+Beide bestehen nebeneinander: Eine Szene kann eine Weboberfläche und ein oder
+mehrere Canvas haben.
 
-### 21.1 Was sich bearbeiten lässt
+### 21.1 Die Oberfläche anlegen
 
-- Fügen Sie einem GameObject über den Inspektor `UIComponent` hinzu (Tab
-  „Komponente hinzufügen“, Eintrag „Spieloberfläche (nativ)“).
-- Das Panel der Komponente enthält:
-  - **Aktiv**: schaltet das HUD aus oder ein, ohne die Komponente zu entfernen.
-  - **Z**: die Stapelreihenfolge zwischen mehreren nativen Oberflächen (die mit
-    dem größten z liegt oben).
-  - **Widget hinzufügen**: das Menü, um ein Widget des passenden Typs
-    hinzuzufügen.
-- Jedes Widget wird in seinem eigenen Listeneintrag bearbeitet (der Pfeil im
-  Titel klappt ihn auf):
-  - **Bezeichner**: der Name, über den ein Skript das Widget abfragt. Damit
-    lässt sich auf „vida“ oder „botonStart“ verweisen, ohne die Reihenfolge der
-    Liste zu kennen. Er muss nicht eindeutig sein, sollte es aber.
-  - **Typ**: `Panel`, `Beschriftung`, `Bild` oder `Schaltfläche`.
-  - **Anker**: die Bildschirmposition, an der es haftet (die neun Positionen,
-    wie bei der Weboberfläche).
-  - **Versatz**: Abstand in Pixeln zum Anker.
-  - **Größe**: Breite und Höhe des Widgets in Pixeln.
-  - **Farbe**: die Hintergrundfarbe (Panel und Schaltfläche) oder die
-    Textfarbe (Beschriftung).
-  - **Textfarbe**: die Farbe des Texts (Schaltfläche und Beschriftung).
-  - **Text**: was die Beschriftung oder die Schaltfläche anzeigt.
-  - **Textgröße**: der Schriftgrad, mit dem gezeichnet wird.
-  - **Pfad** (nur bei Bildern): Eine Projektdatei wird darauf gezogen; der Pfad
-    wird relativ zum Assets-Ordner gespeichert.
-  - **Sichtbar**: blendet das Widget aus, ohne es aus der Liste zu entfernen.
-  - **Nach oben** / **Nach unten**: ändern die Stapelreihenfolge (das letzte
-    der Liste wird oben gezeichnet).
-  - **Widget entfernen**: nimmt es aus der Liste.
+- Rechtsklick in der Hierarchie oder in der Szenenansicht, Menü **UI**:
+  **Canvas**, **Panel**, **Bild**, **Text** oder **Schaltfläche**.
+- Liegt das ausgewählte Objekt in einem Canvas, wird das neue Element als sein
+  Kind angelegt. Sonst wird ein neuer Canvas angelegt und das Element kommt
+  hinein.
+- Die **Schaltfläche** bringt ein Text-Kind mit der Beschriftung mit, über die
+  ganze Schaltfläche gestreckt.
+- Jedes Element ist ein Objekt der Hierarchie: Es wird umbenannt, umsortiert,
+  aktiviert oder deaktiviert und rückgängig gemacht wie jedes andere Objekt.
+  Ein deaktiviertes Objekt wird mitsamt seinen Kindern ausgeblendet.
+- Die Oberflächenkomponenten (`RectTransformUI`, `ImagenUI`, `PanelUI`,
+  `TextoUI` und `BotonUI`) lassen sich nur einem Objekt hinzufügen, das einen
+  `Canvas` hat oder unter einem hängt.
 
-### 21.2 Platzierung
+### 21.2 Komponenten
 
-Jedes Widget ist an einer der neun Bildschirmpositionen verankert und wächst
-von dort in die passende Richtung: Das obere mittlere ist horizontal
-zentriert, das untere rechte klebt an der Ecke, und so weiter. Der Versatz
-rückt es vom Ankerpunkt ab, und die Größe bestimmt, wie viel Platz es
-einnimmt.
+- **Canvas**: die Wurzel einer Oberfläche.
+  - **Modus**: vorerst nur **Bildschirm** (über dem ganzen Spiel).
+  - **Zeichenreihenfolge**: Bei mehreren Canvas liegt der mit der höchsten
+    Reihenfolge oben.
+  - **Skalierung**: **Konstante Pixel** mit einem festen
+    **Skalierungsfaktor** oder **Mit Bildschirm skalieren** mit einer
+    **Referenzauflösung** und einem Wert **Breite oder Höhe**, der von „folgt
+    der Breite“ (0) bis „folgt der Höhe“ (1) reicht.
+- **RectTransformUI**: das Rechteck des Elements relativ zu dem seines
+  Elternteils.
+  - **Anker min** und **Anker max**: Anteile von 0 bis 1 ab der oberen linken
+    Ecke des Elternteils. Stimmen sie überein, bleibt das Element an diesem
+    Punkt; unterscheiden sie sich, streckt es sich mit dem Elternteil und die
+    Größe wird zur Spanne addiert. Die Voreinstellungen bieten die neun
+    Positionen und **Strecken**.
+  - **Pivot**: der Punkt des Elements, der auf den Anker gesetzt wird.
+  - **Position** und **Größe**: in Pixeln der Referenzauflösung.
+- **PanelUI**: ein farbiges Rechteck. **Blockiert den Zeiger** entscheidet, ob
+  es Klicks auf das Darunterliegende abfängt.
+- **ImagenUI**: eine von einer Farbe getönte Textur. Der Pfad wird relativ zum
+  Assets-Ordner gespeichert.
+- **TextoUI**: Text, Schriftgröße, Farbe, Ausrichtung (links, mittig oder
+  rechts) und **Zeilen umbrechen**. Die Größe skaliert mit dem Canvas.
+- **BotonUI**: Farben für normal, Zeiger darüber und gedrückt, sowie
+  **Interaktiv**. Hat das Objekt eine `ImagenUI`, nutzt die Schaltfläche deren
+  Textur und nimmt deren Farbe als Tönung. Eine nicht interaktive Schaltfläche
+  wirkt abgedunkelt und bekommt keine Klicks.
 
-Die Platzierung wird automatisch neu berechnet, wenn sich die Fenstergröße
+Ein Objekt ohne `RectTransformUI` zeichnet nichts, und seine Kinder werden
+relativ zum Rechteck seines Elternteils platziert.
+
+### 21.3 Reihenfolge und Maus
+
+In einem Canvas wird in der Reihenfolge der Hierarchie gezeichnet: das
+Elternteil vor seinen Kindern und unter Geschwistern liegt das unterste oben.
+Die Platzierung wird von selbst neu berechnet, wenn sich die Fenstergröße
 ändert.
 
-### 21.3 Die Maus
-
-Die Schaltfläche ist das einzige interaktive Widget: Sie empfängt den Klick.
-Befindet sich der Zeiger über einer Schaltfläche, hellt sie sich auf und **das
-Spiel dreht die Kamera nicht mehr mit der Maus** (die Schaltfläche behält die
-Maus).
+Die Schaltfläche ist das einzige interaktive Element. Das oberste Element unter
+dem Zeiger bekommt die Maus: Eine Schaltfläche erhält den Klick, und ein Panel
+oder Bild, das den Zeiger blockiert, verdeckt das Darunterliegende. Solange der
+Zeiger über der Oberfläche ist, **dreht das Spiel die Kamera nicht mehr mit der
+Maus**.
 
 Der Klick wird **per Abfrage** geliefert, nicht per Callback: Ein Skript fragt
 in seinem Update, ob die Schaltfläche in diesem Frame gedrückt wurde. Der
-Zustand wird am Ende des Frames gelöscht, sodass sich ein Klick nicht
-wiederholt.
+Zustand wird am Ende des Frames gelöscht, ein Klick wiederholt sich also nicht.
 
 ### 21.4 Aus Skripten
 
-Die native Oberfläche wird über das Handle des Objekts gesteuert. In C++ kann
-man das Feld deklarieren und **die Oberfläche** aus ihrem Inspektor auf das
-Feld **ziehen** (wie bei der Weboberfläche):
+Das Handle der Oberfläche ist das Objekt mit dem `Canvas`, und jedes Widget ist
+ein Kindelement, das über seinen **Namen** gesucht wird, in beliebiger Tiefe.
+In C++ kann man das Feld deklarieren und den Canvas aus seinem Inspektor
+ziehen (Schaltfläche **Oberfläche einem Skript zuweisen**):
 
 ```cpp
-// El campo apunta al UIComponent del objeto arrastrado.
-REFLECT_COMPONENTE(hud, "UIComponent")
+// El campo apunta al objeto del Canvas arrastrado.
+REFLECT_COMPONENTE(hud, "Canvas")
 ```
 
-Sie lässt sich auch über den Namen des Objekts ermitteln:
+Man kann sie auch über den Namen des Objekts holen:
 
 ```cpp
 // C++
@@ -2473,20 +2484,28 @@ if (Nativo.interfazNativaBotonPulsado(hud, "botonStart")) {
 }
 ```
 
-Die sechs Funktionen stehen in der Diensttabelle von Abschnitt 13.4 (C++) und
-in der Tabelle von Abschnitt 15.2 (Java). Alle vertragen ein Null-Handle (sie
-tun dann nichts) und geben `false` zurück, wenn es kein Widget mit diesem
-Bezeichner gibt.
+`interfazNativaDeObjeto` nimmt den Namen des Canvas-Objekts oder eines
+beliebigen Objekts, das darunter hängt. `interfazNativaEstablecerVisible`
+aktiviert oder deaktiviert das Canvas-Objekt, und
+`interfazNativaEstablecerTexto` ändert die `TextoUI` des Elements oder, wenn es
+keine hat, den ersten Text darin (etwa die Beschriftung einer Schaltfläche).
+
+Die Funktionen stehen in der Diensttabelle von Abschnitt 13.4 (C++) und in der
+Tabelle von Abschnitt 15.2 (Java). Alle vertragen ein Null-Handle (sie tun
+nichts) und geben `false` zurück, wenn kein Element diesen Namen hat.
 
 ### 21.5 Unterschiede zur Weboberfläche
 
-- Die native Oberfläche braucht keine Browser-Engine: Die Engine zeichnet die
-  Widgets mit ihrer eigenen Bildschirmausgabe.
-- Die Typografie ist die der Schrift, die die Engine mitbringt, pro Widget
+- Die native braucht keine Browser-Engine: Die Engine zeichnet die Elemente
+  mit ihrer eigenen Bildschirmzeichnung.
+- Die Schrift ist die mitgelieferte Schriftart der Engine, pro Element
   skaliert. Eine eigene TTF gibt es noch nicht.
 - Die Platzierung bezieht sich auf das **Fenster**, nicht auf den 3D-Viewport:
-  Im Editor wird das HUD bei sichtbaren Panels über ihnen gezeichnet.
-- Text und Sichtbarkeit eines Widgets werden über seinen Bezeichner geändert;
-  einen JSON-Zustandsbaum wie bei der Weboberfläche gibt es nicht.
+  Im Editor wird der Canvas bei sichtbaren Panels über ihnen gezeichnet.
+- Elemente werden über den Namen gesucht; es gibt keinen JSON-Zustandsbaum wie
+  bei der Weboberfläche.
+- Szenen, die mit der früheren nativen Oberflächenkomponente (`UIComponent`)
+  gespeichert wurden, laden ohne sie: Die Engine warnt, und die Oberfläche wird
+  mit einem Canvas neu aufgebaut.
 
 ---

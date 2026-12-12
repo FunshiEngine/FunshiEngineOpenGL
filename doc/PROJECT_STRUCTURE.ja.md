@@ -404,9 +404,9 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   │                                 (drag & drop), volumen, fundido, repetición
         │   │   ├── Interface/SettingsInterface.* ← ruta del .html de la interfaz
         │   │   │                                 (drag & drop) + activa, ancla, tamaño y z
-        │   │   ├── Interfaz/SettingsUIComponent.* ← lista de widgets del HUD nativo:
-        │   │   │                                 tipo, ancla, desplazamiento, tamaño,
-        │   │   │                                 colores, texto, ruta de imagen y orden
+        │   │   ├── Interfaz/SettingsCanvasUI.* ← paneles del Canvas y de sus elementos:
+        │   │   │                                 escalado, rectángulo con anclas y pivote,
+        │   │   │                                 colores, texto, imagen y estados del botón
         │   │   ├── Skybox/SettingsSkybox.*       ← visible + las seis caras del cubemap
         │   │   │   └── SelectorArchivoCubemap.h ← modal de elección de cara (header-only):
         │   │   │                                la lógica que decide (extensiones válidas,
@@ -609,9 +609,9 @@ FunshiEngineGL/                          ← raíz del repo
         │       ├── EmisorParticulas.h/.cpp ← emisor de partículas: tasa, vida, velocidad,
         │       │                            tamaño, color, cono de emisión y perfil de
         │       │                            efecto opcional (serial FPT1)
-        │       ├── UIComponent.h/.cpp     ← interfaz de juego nativa (HUD que dibuja el
-        │       │                            motor): lista de widgets con su colocacion
-        │       │                            (serial UIJ1, con tamaño de bloque acotado)
+        │       ├── CanvasUI.h/.cpp        ← interfaz de juego nativa: el Canvas y sus
+        │       │                            elementos (rectángulo, imagen, panel, texto
+        │       │                            y botón) con los datos de la librería de escena
         │       ├── RigidBody/RigidBody.h/.cpp ← cuerpo Bullet sincronizado, habilitable, con detección de apoyo (RAII); masa, gravedad por cuerpo (uso+escala), friccion y freeze por ejes via setGravity/setFriction/setLinearFactor/setAngularFactor, serial v3 con lectura de v1 y v2
         │       └── Colliders/
         │           ├── Collider.h/.cpp   ← base abstracta; radio; visibilidad persistente y gizmo
@@ -882,10 +882,7 @@ main.cpp
     同じくヘッドレスのターゲットで丸ごとテストします。`LienzoUI` がウィジェットを配置し（9 つの
     アンカー、オフセット、サイズ）、`SistemaUI` がマウスがどのウィジェットの上にあり、どれが
     押されたかを答えます。操作の状態は毎フレーム作り直され、シリアライズしません。
-  - `UIComponent` コンポーネントはキャンバス（シリアライズするもの）とライブの状態（しないもの）を
-    保持します。`InterfaceComponent` の拡張ではなく新しい型です。保存される型名 **そのもの** が
-    データ形式なので、Web コンポーネントを拡張するとそのバイナリーのデータをバージョン管理しなければ
-    ならなかったからです。
+  - インターフェースはオブジェクトで組み立てる。ルートに `Canvas`、要素ごとに子オブジェクト（`RectTransformUI` と `PanelUI`、`ImagenUI`、`TextoUI`、`BotonUI` のいずれか）。データと形式はシーンライブラリーのもの。`RecolectorCanvas`（`src/Scenes/Juego/`）が有効な各 Canvas のヒエラルキーをたどり、フレームごとに `LienzoUI` を組み立てる。操作の状態はコンポーネントにあり、シリアライズしない。
   - レンダラー（`src/Rendering/UIRenderer.*`）は、システムの中で ImGui を知る **唯一** の場所です。
     レイアウトの矩形を、前面の draw list の `AddRectFilled` / `AddText` / `AddImage` に変換します。
     コンポーネントは知らず、配置済みのキャンバスを受け取ります。
@@ -1317,7 +1314,7 @@ Windows ではさらに `opengl32` と `dbghelp`（`RuntimeException` のスタ�
 
 | モジュール | サブフォルダー |
 |--------|-------------|
-| `Objetos/Componentes/` | `Nucleo/`（Component、ComponentFactory、CatalogoComponentes）、`Escena/`（Transform、CameraComponent、Light、Grid）、`Render/`（Model、Material(es)、リゾルバー、Color、Skybox、SpriteRenderer）、`Audio/`、`Interfaz/`（InterfaceComponent、UIComponent）、`Juego2D/`（Tilemap、Animador2D）、`Efectos/`（EmisorParticulas）、`Scripting/`（Script）、`Colliders/`、`RigidBody/`、`Sombras/` |
+| `Objetos/Componentes/` | `Nucleo/`（Component、ComponentFactory、CatalogoComponentes）、`Escena/`（Transform、CameraComponent、Light、Grid）、`Render/`（Model、Material(es)、リゾルバー、Color、Skybox、SpriteRenderer）、`Audio/`、`Interfaz/`（InterfaceComponent、CanvasUI）、`Juego2D/`（Tilemap、Animador2D）、`Efectos/`（EmisorParticulas）、`Scripting/`（Script）、`Colliders/`、`RigidBody/`、`Sombras/` |
 | `Rendering/` | `Lineas/`、`Mallas/`（MeshGPU、MeshRenderer、DibujoModelo）、`Cielo/`、`Render2D/`（Sprite、Tilemap、パーティクル、UI）、`Escena/`（SceneRenderer、RenderTarget、ProyeccionCamara）、`Texturas/`、`Sombras/`、`Shaders/`、`Backend/`、`Preview/` |
 | `Comandos/` | `Objetos/`、`Componentes/`、`Transform/`（`IComando.h` と `GestorComandos.h` はルート） |
 | `Scenes/` | `Serializacion/`、`Editor/`（EditorController、GizmoController）、`Registro/`（SceneRegistry）、`Juego/`（InterfacesJuego、CameraFrameSafety）。`GameScene` はルート |
@@ -1359,7 +1356,7 @@ stb、json、miniz、ImGuiColorTextEdit— はそのままです）。例外は 
 `manifiesto-assets-tests`、`materiales-regiones-tests`、`orquestador-estado-tests`、
 `prefab-tests`、`preview-material-tests`、`primitivas3d-tests`、`scripts-java-tests`、
 `serializacion-tests`、`shaders-tests`、`sombras-tests`、`tema-tests`、`tilemap-tests`、
-`ui-component-tests`、`webui-runtime-tests`— 。残りの 24 個は `BUILD_ENGINE=OFF` でも
+`canvas-tests`、`webui-runtime-tests`— 。残りの 24 個は `BUILD_ENGINE=OFF` でも
 ビルドできます）：
 
 - `filemanager-tests`（Linux で 190、Windows の MinGW で 181、MSVC で 183）：一時的なプロジェクトに
@@ -1452,10 +1449,7 @@ stb、json、miniz、ImGuiColorTextEdit— はそのままです）。例外は 
   再計算、識別子による検索、テキストと表示の変更、ウィジェット上のマウスの当たり判定と押下の
   エッジ（クリックは起きたフレームだけで記録）、重なり（上のウィジェットがマウスを受け取る）、
   非表示のウィジェット（描かれず、マウスも受け取らない）。
-- `ui-component-tests`（27）：`UIComponent` のバイナリーシリアライズ：ウィジェットの一覧
-  （識別子、種類、アンカー、オフセット、サイズ、色、テキスト、テクスチャのパス、表示）の往復、
-  既定値、読みすぎてはいけない他のデータ（後ろの目印が残る）、範囲外の値（種類、アンカー、
-  ウィジェット数）を読み取りの位置をずらさずに範囲内に収めること。
+- `canvas-tests`（44）：ヒエラルキーから組み立てる Canvas。別の Canvas の下にない有効な Canvas だけを集めること、描画順、矩形と別解像度へのスケーリング、画像とテキストを持つボタン、パネルと画像はマウスを遮りテキストは遮らないこと、要素は Canvas の中にしか追加できないこと。
 - `barra-progreso-tests`（8）：`BarraProgresoTexto`（ステータスウィンドウのバーの形式。
   `hecha > total` と `total == 0` のときも範囲内に収める）。
 - `webui-runtime-tests`（57）：null バックエンド上の `WebUIRuntime`、`VistasWebUI`、
@@ -1552,7 +1546,7 @@ stb、json、miniz、ImGuiColorTextEdit— はそのままです）。例外は 
 `catalogo-componentes-tests`、`tilemap-tests`、`interfaces-juego-tests`、`prefab-tests`、
 `iluminacion-tests`、`exportacion-tests`、`iconos-componentes-tests`、`malla-regiones-tests`、
 `materiales-regiones-tests`、`preview-material-tests`、`primitivas3d-tests`、
-`emisor-particulas-tests`、`inspeccion-escena-tests`、`ui-component-tests`）、glm が必要なもの
+`emisor-particulas-tests`、`inspeccion-escena-tests`、`canvas-tests`）、glm が必要なもの
 （`interface-component-tests`、`webui-runtime-tests`、`shaders-tests`、`sombras-tests`）、ImGui の
 ソースをコンパイルするもの（`tema-tests`）、診断のコアだけを使うもの（`manifiesto-assets-tests`
 と `orquestador-estado-tests`）、そして Java バックエンド（`scripts-java-tests`）です。残りは
@@ -1830,9 +1824,7 @@ GameScene → coordina todos los subsistemas del frame
   サイズが変わったときのレイアウトの再計算、識別子による検索、テキストと表示の変更、ウィジェット上の
   マウスの当たり判定と押下のエッジ、重なり（上のウィジェットがマウスを受け取る）、非表示の
   ウィジェットが描かれずマウスも受け取らないことを確認します。
-- `tests/UIComponentTests.cpp`：`UIComponent`（ネイティブの HUD）のバイナリーシリアライズ：
-  ウィジェットの一覧の往復、既定値、読みすぎてはいけない他のデータ（後ろの目印が残る）、読み取りの
-  位置をずらさずに範囲内に収める範囲外の値。
+- `tests/CanvasTests.cpp`：オブジェクトのヒエラルキーから組み立てる Canvas。収集、描画順、矩形とスケーリング、画像とテキストを持つボタン、どの要素がマウスを取るか、カタログの Canvas 必須条件。
 - テストスイートは `ctest` で実行します。エンジンありのビルドは **49** 個のテスト（47 個が有効、
   2 個が無効）を、ヘッドレスのビルド（`BUILD_ENGINE=OFF`）は **24** 個（23 個が有効、1 個が無効）
   を登録します。
