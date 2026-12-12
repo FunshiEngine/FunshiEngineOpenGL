@@ -68,6 +68,11 @@ public:
         int camaraActivaId = -1;
         // Camara libre del viewport del editor (persistida por proyecto).
         CamaraEdicion camaraEdicion;
+        // Escena abierta (id del indice de escenas; vacio = la principal) y el
+        // estado de las otras escenas por id. Los dos campos de arriba son los
+        // de la escena abierta; al cambiar de escena se guardan aca.
+        std::string escenaAbierta;
+        std::map<std::string, EstadoEscenaEditor> estadoEscenas;
         // Dimension del proyecto (2D/3D), fijada al crearlo. Los proyectos
         // previos a este campo se leen como 3D.
         DimensionProyecto dimension = DimensionProyecto::TresD;

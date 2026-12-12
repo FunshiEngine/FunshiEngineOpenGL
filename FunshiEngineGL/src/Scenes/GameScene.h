@@ -314,6 +314,12 @@ public:
     bool isSimulacionPausada() const noexcept;
     void setSimulacionPausada(bool pausada) noexcept;
     void loadScene(const std::string& pathTxt, const std::string& semiPath);
+    // Cambios de edicion que todavia no se guardaron (lo pregunta el cambio de
+    // escena antes de abrir otra).
+    bool tieneCambiosSinGuardar() const noexcept;
+    // Vacia deshacer/rehacer: los comandos guardan ids de la escena abierta y
+    // no valen para otra.
+    void limpiarDeshacer();
     // Asegura la estructura de carpetas del proyecto (Memory/ y src<nombre>/).
     // La llama main al arrancar y al cambiar de proyecto.
     void configurarProyecto(const std::string& nombreProyecto);

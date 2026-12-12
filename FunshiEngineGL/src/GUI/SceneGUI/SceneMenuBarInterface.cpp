@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SceneMenuBarInterface.h"
+#include "../Escenas/PanelEscenas.h"
 #include "../WindowNames.h"
 #include "../../Herramientas/IconosGUI/IconosGUI.h"
 #include "../../Localizacion/Localizacion.h"
@@ -114,7 +115,7 @@ static const char* etiquetaVentana(const std::string& nombre) {
         nombre == WindowNames::SelectedObjects || nombre == WindowNames::Status ||
         nombre == WindowNames::Terminal || nombre == WindowNames::EditorTexto ||
         nombre == WindowNames::AnimacionesParticulas ||
-        nombre == WindowNames::CameraList)
+        nombre == WindowNames::CameraList || nombre == WindowNames::Escenas)
         return WindowNames::nombreVisible(nombre);
     return nullptr;
 }
@@ -139,6 +140,25 @@ void SceneMenuBarInterface::contentGUI() {
     ImGui::BeginDisabled(modoJuego_ && *modoJuego_);
     ImGui::BeginMenuBar();
     if (ImGui::BeginMenu(Localizacion::etiqueta(Texto::Archivo).c_str())) {
+        if (panelEscenas_ && panelEscenas_->conectado()) {
+            if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevaEscena).c_str()))
+                panelEscenas_->solicitarNueva();
+            if (ImGui::BeginMenu(Localizacion::etiqueta(Texto::AbrirEscena).c_str())) {
+                if (const auto* indice = panelEscenas_->indice()) {
+                    const std::string actual = panelEscenas_->actual();
+                    std::string elegida;
+                    for (const IndiceEscenas::Entrada& e : indice->escenas) {
+                        ImGui::PushID(e.id.c_str());
+                        if (ImGui::MenuItem(e.nombre.c_str(), nullptr, e.id == actual))
+                            elegida = e.id;
+                        ImGui::PopID();
+                    }
+                    if (!elegida.empty()) panelEscenas_->solicitarAbrir(elegida);
+                }
+                ImGui::EndMenu();
+            }
+            ImGui::Separator();
+        }
         if (ImGui::MenuItem(Localizacion::etiqueta(Texto::ExportarJuego).c_str())) {
             abrirDialogoExportacion();
         }
@@ -160,7 +180,8 @@ void SceneMenuBarInterface::contentGUI() {
             WindowNames::BrowseFile, WindowNames::ShowFolder,
             WindowNames::SelectedObjects, WindowNames::Status,
             WindowNames::Terminal, WindowNames::EditorTexto,
-            WindowNames::AnimacionesParticulas, WindowNames::CameraList};
+            WindowNames::AnimacionesParticulas, WindowNames::CameraList,
+            WindowNames::Escenas};
         for (const char* nombre : kVentanasEditables) {
             const char* etiqueta = etiquetaVentana(nombre);
             if (!etiqueta) continue;

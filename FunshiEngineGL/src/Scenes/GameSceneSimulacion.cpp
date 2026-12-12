@@ -339,3 +339,13 @@ void GameScene::recargarEscenaDesdeDisco() {
         managerGUI->getStatusBarGUI()->mostrarMensaje("Escena recargada (cambios externos)");
     }
 }
+
+bool GameScene::tieneCambiosSinGuardar() const noexcept {
+    return vigilanteEscena_ && vigilanteEscena_->tieneCambiosSinGuardar();
+}
+
+void GameScene::limpiarDeshacer() {
+    if (editorController && editorController->getGestorComandos())
+        editorController->getGestorComandos()->limpiar();
+    ultimoTamUndo_ = 0;
+}

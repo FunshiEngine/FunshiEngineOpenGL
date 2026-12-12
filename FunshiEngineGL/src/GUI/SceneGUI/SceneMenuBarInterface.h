@@ -34,6 +34,8 @@ using namespace std;
 
 class IconosGUI;
 
+class PanelEscenas;
+
 class SceneMenuBarInterface : public GeneralUserInterface {
 public:
     enum class AccionSimulacion {
@@ -52,6 +54,7 @@ protected:
     std::function<void(AccionSimulacion)> accionSimulacion_;
     IconosGUI* iconosGUI_ = nullptr;
     EditorEventBus* busEditor = nullptr;
+    PanelEscenas* panelEscenas_ = nullptr;
     std::map<std::string, bool> ventanas_;
     // Paneles que aportan los mods cargados: clave de la ventana y etiqueta
     // visible en el menu. La lista cambia con los mods que se cargan, asi que
@@ -72,6 +75,8 @@ public:
     void setIconosGUI(IconosGUI* iconos) noexcept;
     void setGizmoGlobal(bool* target);
     void setEditorEventBus(EditorEventBus* bus);
+    // Ventana Escenas: el menu Archivo la usa para abrir y crear escenas.
+    void setPanelEscenas(PanelEscenas* panel) { panelEscenas_ = panel; }
     void setVentanas(const std::map<std::string, bool>& estados);
     void setPanelesMods(
         const std::vector<std::pair<std::string, std::string>>& paneles);

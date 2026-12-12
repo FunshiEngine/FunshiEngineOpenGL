@@ -56,6 +56,8 @@ void GameScene::GUI() {
     pintarVentanaAccionesJuego();
     pintarVistaInterfaz();
     if (managerGUI) managerGUI->getStatusBarGUI()->printGUI();
+    // Escenas: no se cambia de escena con el juego corriendo.
+    if (PanelEscenas* escenas = managerGUI->getPanelEscenasGUI()) escenas->printGUI();
     ImGui::EndDisabled();
     menuBarGUI->printGUI();
     if (TerminalInterface* terminal = managerGUI->getTerminalGUI())

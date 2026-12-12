@@ -485,6 +485,14 @@ std::string rutaSceneDir(const std::string& nombreProyecto) {
     return directorioBinarios(nombreProyecto) + "/Scene/";
 }
 
+std::string rutaIndiceEscenas(const std::string& nombreProyecto) {
+    return directorioMemory(nombreProyecto) + "/Escenas.json";
+}
+
+std::string rutaEscena(const std::string& nombreProyecto, const std::string& prefijoRelativo) {
+    return directorioMemory(nombreProyecto) + "/" + prefijoRelativo;
+}
+
 std::string rutaImguiIni(const std::string& nombreProyecto) {
     return directorioMemory(nombreProyecto) + "/imgui.ini";
 }

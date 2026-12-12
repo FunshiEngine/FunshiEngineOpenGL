@@ -40,6 +40,7 @@ inline constexpr const char* CameraList     = "Camaras";
 inline constexpr const char* InputActions   = "ControlesJuego";
 inline constexpr const char* VistaInterfaz  = "Vista de interfaz";
 inline constexpr const char* AnimacionesParticulas = "Animaciones y Particulas";
+inline constexpr const char* Escenas        = "Escenas";
 
 // Titulo para ImGui::Begin: "<nombre visible en el idioma vigente>###<nombre>".
 // ImGui arma el ID de la ventana solo con la parte desde "###", asi que el

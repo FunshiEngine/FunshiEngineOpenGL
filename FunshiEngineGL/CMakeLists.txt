@@ -1888,7 +1888,7 @@ add_executable(configuracion-tests
     ${SRC_DIR}/Configuracion/ConfigPersistence.cpp
     ${SRC_DIR}/Configuracion/EditorConfig.cpp
     ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests2.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests3.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests4.cpp
-    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp
+    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests7.cpp
 )
 target_link_libraries(configuracion-tests PRIVATE funshi_diagnostics_core)
 target_include_directories(configuracion-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})
@@ -1898,6 +1898,23 @@ set_target_properties(configuracion-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME configuracion-tests COMMAND configuracion-tests)
+
+# Indice de escenas (varias escenas por proyecto): modulo puro, se prueba
+# headless sin pila grafica.
+add_executable(escenas-tests
+    ${SRC_DIR}/Configuracion/ProjectPaths.cpp
+    ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
+    ${SRC_DIR}/Scenes/Indice/IndiceEscenas.cpp
+    ${FUNSHI_TESTS_CI_DIR}/IndiceEscenasTests.cpp
+)
+target_link_libraries(escenas-tests PRIVATE funshi_diagnostics_core)
+target_include_directories(escenas-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})
+set_target_properties(escenas-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME escenas-tests COMMAND escenas-tests)
 
 # EditorEventBus (canal tipado de GUI interna, Fase 2) se prueba headless como
 # los anteriores: subscribe/publish/unsubscribe con payload declarativo, sin
