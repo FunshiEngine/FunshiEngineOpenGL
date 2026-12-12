@@ -42,6 +42,10 @@ struct GLFWwindow;
 class IconosGUI;
 
 class MenuView : public GeneralUserInterface {
+public:
+    // Cuanto mas grande que el editor se dibuja el menu de inicio.
+    static constexpr float kEscalaMenu = 1.3f;
+
 private:
     MenuModel* model;
     // Decisiones que afectan al resto del motor (cerrar el menu = "Iniciar

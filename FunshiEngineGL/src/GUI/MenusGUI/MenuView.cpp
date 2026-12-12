@@ -53,6 +53,10 @@ void MenuView::initGUI() {
         fondoMenu = ImVec4(fondoMenu.x * 0.94f, fondoMenu.y * 0.94f, fondoMenu.z * 0.94f, 1.0f);
     ImGui::PushStyleColor(ImGuiCol_WindowBg, fondoMenu);
     ImGui::Begin(getNameGui().c_str(), &stateGUI, getFlagGui());
+    // El menu ocupa toda la pantalla con poco contenido: se dibuja con letra
+    // mas grande que el editor. Todas sus medidas usan Ui::px, asi que cajas,
+    // botones y margenes crecen en la misma proporcion.
+    ImGui::PushFont(nullptr, ImGui::GetFontSize() * kEscalaMenu);
 }
 
 void MenuView::contentGUI() {
@@ -73,6 +77,7 @@ void MenuView::contentGUI() {
 }
 
 void MenuView::endGUI() {
+    ImGui::PopFont();
     ImGui::End();
     ImGui::PopStyleVar();
     ImGui::PopStyleColor();
