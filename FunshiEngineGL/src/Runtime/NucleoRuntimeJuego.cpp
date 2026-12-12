@@ -58,11 +58,17 @@ bool NucleoRuntimeJuego::iniciar(const std::string& directorioDatos) {
     escena_->setDimension(configJuego.dimension);
 
     std::error_code ec;
-    const std::string sceneBBDD = base + "scenes/Scene.db";
-    const std::string sceneDir = base + "scenes/SceneDir";
-    if (fs::exists(sceneBBDD, ec)) {
-        escena_->loadScene(sceneBBDD, sceneDir);
-        escena_->setActiveCameraById(configJuego.camaraActivaId);
+    CatalogoEscenasJuego::Catalogo escenasJuego;
+    std::string errorEscenas;
+    if (CatalogoEscenasJuego::leerExportado(base + "scenes", escenasJuego,
+                                             errorEscenas)) {
+        const CatalogoEscenasJuego::Escena* inicial =
+            CatalogoEscenasJuego::actual(escenasJuego);
+        escena_->loadScene(inicial->rutaBBDD, inicial->rutaDir);
+        escena_->setActiveCameraById(inicial->camaraActivaId >= 0
+                                         ? inicial->camaraActivaId
+                                         : configJuego.camaraActivaId);
+        escena_->fijarFuenteEscenas([escenasJuego]() { return escenasJuego; });
     }
 
     escena_->configurarProyecto(configJuego.proyecto);

@@ -141,9 +141,11 @@ void SceneMenuBarInterface::contentGUI() {
     ImGui::BeginMenuBar();
     if (ImGui::BeginMenu(Localizacion::etiqueta(Texto::Archivo).c_str())) {
         if (panelEscenas_ && panelEscenas_->conectado()) {
-            if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevaEscena).c_str()))
+            const bool libre = !panelEscenas_->bloqueado();
+            if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevaEscena).c_str(), nullptr,
+                                false, libre))
                 panelEscenas_->solicitarNueva();
-            if (ImGui::BeginMenu(Localizacion::etiqueta(Texto::AbrirEscena).c_str())) {
+            if (ImGui::BeginMenu(Localizacion::etiqueta(Texto::AbrirEscena).c_str(), libre)) {
                 if (const auto* indice = panelEscenas_->indice()) {
                     const std::string actual = panelEscenas_->actual();
                     std::string elegida;

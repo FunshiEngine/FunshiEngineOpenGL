@@ -144,19 +144,7 @@ bool GameScene::restaurarSnapshotSimulacion() {
     sceneSerializer->load(indiceSnapshot_,
                           (std::filesystem::path(directorioSnapshot_) / "Scene")
                               .string());
-    if (editorController) editorController->registerSceneRigidBodies();
-    if (selecteableGUI) {
-        selecteableGUI->bindScene(sceneRegistry.get(), editorController.get(),
-                                   &events);
-        selecteableGUI->setReturnableEntity(nullptr);
-    }
-    if (managerGUI) managerGUI->removeSettingsGUI();
-    requestedActiveCamera = nullptr;
-    activeCameraObject = nullptr;
-    activeCamera = nullptr;
-    contadorCamaras = 0;
-    setActiveCameraById(camaraActivaAlIniciar);
-    getGameObjectsScene();
+    prepararEscenaCargadaJuego(camaraActivaAlIniciar);
     return true;
 }
 
@@ -196,6 +184,7 @@ void GameScene::limpiarRuntimeSimulacion() {
     }
     sincronizarAudioPlay(false);
     MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+    MotorScript::inyectarEscenasScript(nullptr);
     inputScripts.reset();
     // Limpia el estado JSON de las interfaces y descarga sus vistas para que
     // una nueva partida no arrastre datos de la anterior.
@@ -224,12 +213,18 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
     rutaEscenaTxt_ = pathTxt;
     directorioEscena_ = semiPath;
     if (!semiPath.empty()) {
-        // semiPath es <proyecto>/Memory/Binarios/Scene -> subir dos niveles a Memory/
+        // semiPath es <proyecto>/Memory/Binarios/Scene (escena principal) o
+        // <proyecto>/Memory/Binarios/Escenas/<id>/Scene: se sube hasta la
+        // carpeta Binarios y su padre es Memory/.
         std::filesystem::path pScene(semiPath);
         if (pScene.filename().empty()) pScene = pScene.parent_path();
-        const std::filesystem::path pBin = pScene.parent_path();
-        if (pBin.filename() == "Binarios") {
-            directorioMemoryProyecto_ = pBin.parent_path().string();
+        for (std::filesystem::path pBin = pScene.parent_path();
+             !pBin.empty() && pBin != pBin.parent_path();
+             pBin = pBin.parent_path()) {
+            if (pBin.filename() == "Binarios") {
+                directorioMemoryProyecto_ = pBin.parent_path().string();
+                break;
+            }
         }
     }
     if (assetManager) assetManager->clearFailedMeshes();

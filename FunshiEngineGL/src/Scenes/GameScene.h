@@ -19,6 +19,7 @@
 #ifndef GAMESCENE_H
 #define GAMESCENE_H
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -38,6 +39,7 @@
 #include "../WebUI/EstadoInterfaces.h"
 #include "../GUI/SimuladorMovil/SimuladorTelefonoGUI.h"
 #include "Juego/OverlayInterfaces.h"
+#include "Indice/CatalogoEscenasJuego.h"
 class CameraComponent;
 class EditorController;
 class Transform;
@@ -224,6 +226,21 @@ private:
     bool restaurarSnapshotSimulacion();
     void eliminarSnapshotSimulacion() noexcept;
     void limpiarRuntimeSimulacion();
+    // Varias escenas en un juego en marcha. La fuente da las escenas del
+    // proyecto y la abierta; se lee al entrar en Play. La escena con la que se
+    // dio Play vive en el snapshot: volver a ella la restaura de ahi, asi no
+    // se pierden ediciones sin guardar.
+    std::function<CatalogoEscenasJuego::Catalogo()> fuenteEscenas_;
+    CatalogoEscenasJuego::Catalogo catalogoJuego_;
+    std::string escenaInicioJuegoId_;
+    std::string escenaJuegoId_;
+    std::string cambioEscenaPendiente_;
+    bool cambiandoEscena_ = false;
+    void conectarEscenasScript();
+    void aplicarCambioEscenaPendiente();
+    bool cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena);
+    // Deja la escena cargada lista para jugar (cuerpos, seleccion, camara).
+    void prepararEscenaCargadaJuego(int camaraActivaId);
     // Viewport principal embebido en el panel dockable "Scene view".
     std::unique_ptr<RenderTarget> sceneViewTarget_;
     float sceneViewX_ = 0.0f;
@@ -320,6 +337,13 @@ public:
     // Vacia deshacer/rehacer: los comandos guardan ids de la escena abierta y
     // no valen para otra.
     void limpiarDeshacer();
+    // Escenas que puede abrir el juego en marcha (scripts: cargarEscena).
+    void fijarFuenteEscenas(std::function<CatalogoEscenasJuego::Catalogo()> fuente);
+    // Pide pasar a otra escena (por nombre o id) al terminar el frame. Solo
+    // durante Play; false si no existe.
+    bool solicitarCambioEscena(const std::string& nombreOId);
+    // Id de la escena que se esta jugando ("" fuera de Play).
+    const std::string& escenaJuegoActual() const noexcept { return escenaJuegoId_; }
     // Asegura la estructura de carpetas del proyecto (Memory/ y src<nombre>/).
     // La llama main al arrancar y al cambiar de proyecto.
     void configurarProyecto(const std::string& nombreProyecto);

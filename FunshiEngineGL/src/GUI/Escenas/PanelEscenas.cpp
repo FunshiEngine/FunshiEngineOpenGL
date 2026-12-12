@@ -66,7 +66,11 @@ void PanelEscenas::printGUI() {
     if (stateGUI) {
         const bool mostrar =
             ImGui::Begin(WindowNames::titulo(nameGUI).c_str(), &stateGUI, flagGUI);
-        if (mostrar) contentGUI();
+        if (mostrar) {
+            ImGui::BeginDisabled(bloqueado_);
+            contentGUI();
+            ImGui::EndDisabled();
+        }
         ImGui::End();
     }
     dibujarDialogos();
@@ -156,7 +160,7 @@ void PanelEscenas::dibujarLista() {
 }
 
 void PanelEscenas::solicitarAbrir(const std::string& id) {
-    if (!conectado() || id == acciones_.actual()) return;
+    if (!conectado() || bloqueado_ || id == acciones_.actual()) return;
     idObjetivo_ = id;
     pendiente_ = Pendiente::Abrir;
     if (acciones_.hayCambios())
@@ -166,7 +170,7 @@ void PanelEscenas::solicitarAbrir(const std::string& id) {
 }
 
 void PanelEscenas::solicitarNueva() {
-    if (!conectado()) return;
+    if (!conectado() || bloqueado_) return;
     nombre_[0] = '\0';
     pedirDialogo(Dialogo::Nueva);
 }

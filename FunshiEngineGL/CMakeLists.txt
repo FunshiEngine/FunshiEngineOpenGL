@@ -1905,6 +1905,7 @@ add_executable(escenas-tests
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
     ${SRC_DIR}/Scenes/Indice/IndiceEscenas.cpp
+    ${SRC_DIR}/Scenes/Indice/CatalogoEscenasJuego.cpp
     ${FUNSHI_TESTS_CI_DIR}/IndiceEscenasTests.cpp
 )
 target_link_libraries(escenas-tests PRIVATE funshi_diagnostics_core)

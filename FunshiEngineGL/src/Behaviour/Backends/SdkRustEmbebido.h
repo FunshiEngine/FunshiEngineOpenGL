@@ -194,6 +194,10 @@ pub struct ScriptServices {
     pub interfaz_estado_fijar: extern "C" fn(*mut c_void, *const c_char, *const c_char) -> bool,
     pub interfaz_estado_leer: extern "C" fn(*const c_void, *const c_char) -> *const c_char,
     pub interfaz_capa_boton_pulsado: extern "C" fn(*const c_void, *const c_char, *const c_char) -> bool,
+    pub cargar_escena: extern "C" fn(*const c_char) -> bool,
+    pub escena_actual: extern "C" fn() -> *const c_char,
+    pub cantidad_escenas: extern "C" fn() -> c_int,
+    pub nombre_escena: extern "C" fn(c_int) -> *const c_char,
     pub version: c_int,
 }
 
@@ -300,6 +304,43 @@ impl Input {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct Escenas {
+    srv: *const ScriptServices,
+}
+
+impl Escenas {
+    fn disponible(&self) -> bool {
+        !self.srv.is_null() && unsafe { (*self.srv).version } >= 18
+    }
+
+    fn texto(p: *const c_char) -> String {
+        if p.is_null() { String::new() } else { unsafe { CStr::from_ptr(p).to_string_lossy().into_owned() } }
+    }
+
+    /// Pasa a la escena con ese nombre al terminar el frame.
+    pub fn cargar(&self, nombre: &str) -> bool {
+        if !self.disponible() { return false; }
+        let Ok(c) = CString::new(nombre) else { return false; };
+        unsafe { ((*self.srv).cargar_escena)(c.as_ptr()) }
+    }
+
+    pub fn actual(&self) -> String {
+        if !self.disponible() { return String::new(); }
+        Self::texto(unsafe { ((*self.srv).escena_actual)() })
+    }
+
+    pub fn cantidad(&self) -> i32 {
+        if !self.disponible() { return 0; }
+        unsafe { ((*self.srv).cantidad_escenas)() }
+    }
+
+    pub fn nombre(&self, indice: i32) -> String {
+        if !self.disponible() { return String::new(); }
+        Self::texto(unsafe { ((*self.srv).nombre_escena)(indice) })
+    }
+}
+
 pub struct Contexto {
     pub api: *const ApiScriptGameObject,
     pub srv: *const ScriptServices,
@@ -309,6 +350,7 @@ pub struct Contexto {
 impl Contexto {
     pub fn propio(&self) -> Entidad { Entidad { api: self.api, ptr: self.owner } }
     pub fn input(&self) -> Input { Input { srv: self.srv } }
+    pub fn escenas(&self) -> Escenas { Escenas { srv: self.srv } }
     pub fn imprimir(&self, texto: &str) {
         if self.api.is_null() { return; }
         if let Ok(c) = CString::new(texto) {

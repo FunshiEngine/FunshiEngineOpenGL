@@ -359,7 +359,14 @@ const ScriptServices* tablaServicios() {
         [](void*, const char*, const char*) { return true; },
         [](const void*, const char*) { return "100"; },
         [](const void*, const char*, const char*) { return false; },
-        17,  // version
+        // --- v18 (runtime v23): escenas del proyecto ---
+        [](const char* nombre) { return nombre && std::string(nombre) == "Nivel 1"; },
+        []() { return "Principal"; },
+        []() { return 2; },
+        [](int indice) {
+            return indice == 0 ? "Principal" : indice == 1 ? "Nivel 1" : "";
+        },
+        18,  // version
     };
     return &servicios;
 }

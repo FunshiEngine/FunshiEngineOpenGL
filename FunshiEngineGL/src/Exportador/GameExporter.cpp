@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameExporterDetalle.h"
+#include "ExportarEscenas.h"
 #include "../Behaviour/Backends/ResolucionKotlin.h"
 
 namespace {
@@ -425,42 +426,19 @@ bool GameExporter::copiarAssetsYDependencias(const std::string& buildDir) {
 
     std::error_code ec;
 
-    // 1. Copiar la base de datos de escenas (.db con GameObjects, componentes, jerarquía)
-    const std::string sceneBBDDOrigen = EditorConfig::rutaSceneBBDD(cfg_.nombreProyecto);
-    const std::string sceneBBDDDestino = cfg_.directorioSalida + "/scenes/Scene.db";
-    
-    if (!fs::exists(sceneBBDDOrigen, ec)) {
-        log("No existe la base de datos de escenas: " + sceneBBDDOrigen);
-        return false;
-    }
-    
-    fs::create_directories(fs::path(sceneBBDDDestino).parent_path(), ec);
-    fs::copy_file(sceneBBDDOrigen, sceneBBDDDestino, 
-                  fs::copy_options::overwrite_existing, ec);
-    if (ec) {
-        log("Error copiando Scene.db: " + ec.message());
-        return false;
-    }
-
-    // 2. Copiar el directorio de escenas (assets de las escenas: modelos, texturas, etc.)
-    // La ruta del proyecto viene con barra final (".../Scene/"): con ella, la
-    // copia falla con "no such file or directory", asi que se normaliza.
-    std::string sceneDirOrigen = EditorConfig::rutaSceneDir(cfg_.nombreProyecto);
-    while (!sceneDirOrigen.empty() &&
-           (sceneDirOrigen.back() == '/' || sceneDirOrigen.back() == '\\')) {
-        sceneDirOrigen.pop_back();
-    }
-    const std::string sceneDirDestino = cfg_.directorioSalida + "/scenes/SceneDir";
-    
-    if (fs::exists(sceneDirOrigen, ec)) {
-        fs::create_directories(fs::path(sceneDirDestino).parent_path(), ec);
-        fs::copy(sceneDirOrigen, sceneDirDestino,
-                 fs::copy_options::recursive | fs::copy_options::overwrite_existing,
-                 ec);
-        if (ec) {
-            log("Error copiando SceneDir: " + ec.message());
+    // 1-2. Escenas del proyecto: cada una en scenes/<id>/ (Scene.db y la
+    // carpeta SceneDir con sus objetos) y la lista en scenes/Escenas.json.
+    {
+        ExportarEscenas::Resultado escenas;
+        std::string error;
+        if (!ExportarEscenas::copiar(
+                cfg_.nombreProyecto, cfg_.directorioSalida + "/scenes",
+                [this](const std::string& m) { log(m); }, escenas, error)) {
+            log("Error copiando las escenas: " + error);
             return false;
         }
+        camaraEscenaInicial_ = escenas.camaraInicial;
+        log("Escenas exportadas: " + std::to_string(escenas.copiadas));
     }
 
     // 3. Copiar los scripts del usuario (C++ y Java) - se compilan en runtime

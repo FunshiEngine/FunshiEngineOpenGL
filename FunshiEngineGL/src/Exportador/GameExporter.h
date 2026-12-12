@@ -115,6 +115,8 @@ public:
     static std::string directorioBuildTemporal();
 
 private:
+    // Camara activa de la escena inicial (la fija la copia de escenas).
+    int camaraEscenaInicial_ = -1;
     Config cfg_;
     std::thread hiloExportacion_;
     // El pool de hilos (opcional): si esta inyectado, la exportacion corre

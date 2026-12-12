@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 22;
+constexpr int versionRuntimeScript = 23;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -430,6 +430,16 @@ struct ScriptServices {
     bool (*interfazCapaBotonPulsado)(const void* interfazGrafica,
                                      const char* idCapa, const char* idWidget);
 
+    // --- v18 (runtime v23): escenas del proyecto ---
+    // Pide pasar a la escena con ese nombre (sin distinguir mayusculas) o id.
+    // El cambio se aplica al terminar el frame; false si no existe.
+    bool (*cargarEscena)(const char* nombre);
+    // Nombre de la escena abierta ("" sin escenas).
+    const char* (*escenaActual)();
+    int (*cantidadEscenas)();
+    // Nombre de la escena en esa posicion ("" fuera de rango).
+    const char* (*nombreEscena)(int indice);
+
     // Version de la tabla (siempre al final).
     int version;
 };
@@ -449,6 +459,18 @@ void inyectarServiciosScript(
     SistemaParticulas* particulas = nullptr,
     bool (*fijarCamara)(void* contexto, GameObject* camara) = nullptr,
     void* contextoCamara = nullptr);
+
+// Escenas que ve un juego en marcha. GameScene las cablea al entrar en Play y
+// las desconecta (nullptr) al salir. Los textos devueltos valen hasta el
+// siguiente cambio de escena.
+struct ServiciosEscenasScript {
+    void* contexto = nullptr;
+    bool (*solicitar)(void* contexto, const char* nombre) = nullptr;
+    const char* (*actual)(void* contexto) = nullptr;
+    int (*cantidad)(void* contexto) = nullptr;
+    const char* (*nombre)(void* contexto, int indice) = nullptr;
+};
+void inyectarEscenasScript(const ServiciosEscenasScript* servicios);
 
 // Aplica las peticiones de crear/clonar/destruir/agregar acumuladas por los
 // scripts durante el frame. La llama GameScene al terminar de actualizar los

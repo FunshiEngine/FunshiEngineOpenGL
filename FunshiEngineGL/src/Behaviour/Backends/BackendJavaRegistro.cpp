@@ -346,6 +346,17 @@ bool registrarNativos(const std::string& clasesDir, std::string& error) {
         {const_cast<char*>("interfazCapaBotonPulsado"),
          const_cast<char*>("(JLjava/lang/String;Ljava/lang/String;)Z"),
          reinterpret_cast<void*>(&nativoInterfazCapaBotonPulsado)},
+        {const_cast<char*>("cargarEscena"),
+         const_cast<char*>("(Ljava/lang/String;)Z"),
+         reinterpret_cast<void*>(&nativoCargarEscena)},
+        {const_cast<char*>("escenaActual"),
+         const_cast<char*>("()Ljava/lang/String;"),
+         reinterpret_cast<void*>(&nativoEscenaActual)},
+        {const_cast<char*>("cantidadEscenas"), const_cast<char*>("()I"),
+         reinterpret_cast<void*>(&nativoCantidadEscenas)},
+        {const_cast<char*>("nombreEscena"),
+         const_cast<char*>("(I)Ljava/lang/String;"),
+         reinterpret_cast<void*>(&nativoNombreEscena)},
     };
     if (env->RegisterNatives(nativo, metodos,
                              sizeof(metodos) / sizeof(metodos[0])) != JNI_OK) {

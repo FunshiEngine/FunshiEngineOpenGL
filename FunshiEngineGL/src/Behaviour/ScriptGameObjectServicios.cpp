@@ -28,6 +28,29 @@ void detenerSonidosScript() {
         [](int handle) { if (g_audio) g_audio->detener(handle); });
 }
 
+ServiciosEscenasScript g_escenas;
+
+bool serviciosCargarEscena(const char* nombre) {
+    if (!nombre || !g_escenas.solicitar) return false;
+    return g_escenas.solicitar(g_escenas.contexto, nombre);
+}
+
+const char* serviciosEscenaActual() {
+    if (!g_escenas.actual) return "";
+    const char* nombre = g_escenas.actual(g_escenas.contexto);
+    return nombre ? nombre : "";
+}
+
+int serviciosCantidadEscenas() {
+    return g_escenas.cantidad ? g_escenas.cantidad(g_escenas.contexto) : 0;
+}
+
+const char* serviciosNombreEscena(int indice) {
+    if (!g_escenas.nombre) return "";
+    const char* nombre = g_escenas.nombre(g_escenas.contexto, indice);
+    return nombre ? nombre : "";
+}
+
 void descartarPeticionesObjetos() {
     altasPendientes_.clear();
     componentesPendientes_.clear();
@@ -145,7 +168,12 @@ const ScriptServices* tablaServicios() {
         /* .interfazEstadoFijar = */ serviciosInterfazEstadoFijar,
         /* .interfazEstadoLeer = */ serviciosInterfazEstadoLeer,
         /* .interfazCapaBotonPulsado = */ serviciosInterfazCapaBotonPulsado,
-        /* .version           = */ 17,
+        /* --- v18 (runtime v23): escenas del proyecto --- */
+        /* .cargarEscena      = */ serviciosCargarEscena,
+        /* .escenaActual      = */ serviciosEscenaActual,
+        /* .cantidadEscenas   = */ serviciosCantidadEscenas,
+        /* .nombreEscena      = */ serviciosNombreEscena,
+        /* .version           = */ 18,
     };
     return &tabla;
 }
@@ -172,6 +200,10 @@ void inyectarServiciosScript(
     g_particulas = particulas;
     g_fijarCamara = fijarCamara;
     g_contextoCamara = contextoCamara;
+}
+
+void inyectarEscenasScript(const ServiciosEscenasScript* servicios) {
+    g_escenas = servicios ? *servicios : ServiciosEscenasScript{};
 }
 
 void procesarPeticionesObjetos() {

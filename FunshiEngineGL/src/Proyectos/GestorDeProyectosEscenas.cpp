@@ -22,6 +22,7 @@
 
 #include <filesystem>
 #include <iostream>
+#include <map>
 
 #include "../Configuracion/ProjectPaths.h"
 #include "../GUIManager/GUIManager.h"
@@ -69,7 +70,9 @@ void GestorDeProyectos::cargarIndiceEscenas() {
     // abierta; en un proyecto anterior a las escenas, la principal.
     const std::string duenaCamara =
         d.escenaAbierta.empty() ? std::string(IndiceEscenas::kIdPrincipal) : d.escenaAbierta;
-    const IndiceEscenas::Entrada* abrir = IndiceEscenas::buscarPorId(indice_, duenaCamara);
+    const IndiceEscenas::Entrada* abrir =
+        arrancarEnInicial_ ? &IndiceEscenas::inicial(indice_)
+                           : IndiceEscenas::buscarPorId(indice_, duenaCamara);
     if (!abrir) abrir = &IndiceEscenas::inicial(indice_);
     escenaActualId_ = abrir->id;
     if (escenaActualId_ != duenaCamara) {
@@ -99,6 +102,8 @@ void GestorDeProyectos::cargarEscenaActual() {
 bool GestorDeProyectos::abrirEscena(const std::string& id, bool guardarAntes) {
     if (proyectoActual_.empty() || !IndiceEscenas::buscarPorId(indice_, id)) return false;
     if (id == escenaActualId_) return true;
+    // Con el juego en marcha la escena cargada no es la del editor.
+    if (scene_->isStart()) return false;
     if (guardarAntes) scene_->saveScene(prefijoEscenaActual());
 
     EditorConfig::Datos& d = config_.datos();
@@ -122,6 +127,10 @@ bool GestorDeProyectos::crearEscena(const std::string& nombre, bool guardarAntes
                                     std::string& error) {
     if (proyectoActual_.empty()) {
         error = "no hay proyecto abierto";
+        return false;
+    }
+    if (scene_->isStart()) {
+        error = "no se crean escenas con el juego en marcha";
         return false;
     }
     IndiceEscenas::Indice nuevo = indice_;
@@ -245,4 +254,16 @@ bool GestorDeProyectos::marcarEscenaInicial(const std::string& id, std::string& 
     }
     if (alCambiarEscena_) alCambiarEscena_();
     return true;
+}
+
+CatalogoEscenasJuego::Catalogo GestorDeProyectos::catalogoJuego() const {
+    if (proyectoActual_.empty()) return {};
+    // Camara activa de cada escena: la guardada al dejarla y, para la abierta,
+    // la que tiene ahora la escena.
+    std::map<std::string, int> camaras;
+    for (const auto& [id, estado] : config_.datos().estadoEscenas)
+        camaras[id] = estado.camaraActivaId;
+    camaras[escenaActualId_] = scene_->getActiveCameraId();
+    return CatalogoEscenasJuego::desdeIndice(indice_, escenaActualId_, camaras,
+                                             &ProjectPaths::rutaEscena, proyectoActual_);
 }

@@ -115,6 +115,15 @@ object Input {
     fun restablecer(): Boolean = Nativo.accionRestablecer()
 }
 
+object Escenas {
+    // Pasa a la escena con ese nombre al terminar el frame.
+    fun cargar(nombre: String): Boolean = Nativo.cargarEscena(nombre)
+    fun actual(): String = Nativo.escenaActual() ?: ""
+    fun cantidad(): Int = Nativo.cantidadEscenas()
+    fun nombre(indice: Int): String = Nativo.nombreEscena(indice) ?: ""
+    fun nombres(): List<String> = (0 until cantidad()).map { nombre(it) }
+}
+
 abstract class ScriptFunshi : Comportamiento {
     override fun iniciar(objeto: Long) {
         iniciar(Entidad(objeto))

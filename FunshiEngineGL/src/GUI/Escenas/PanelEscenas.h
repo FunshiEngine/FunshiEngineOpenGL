@@ -64,7 +64,12 @@ public:
     void contentGUI() override;
     void printGUI() override;
 
+    // Con el juego en marcha no se cambia ni se crea ninguna escena.
+    void setBloqueado(bool bloqueado) noexcept { bloqueado_ = bloqueado; }
+    bool bloqueado() const noexcept { return bloqueado_; }
+
 private:
+    bool bloqueado_ = false;
     enum class Dialogo { Ninguno, Nueva, Renombrar, Duplicar, Borrar, CambiosSinGuardar };
     // Que se hace despues de responder "cambios sin guardar".
     enum class Pendiente { Ninguno, Abrir, Crear };

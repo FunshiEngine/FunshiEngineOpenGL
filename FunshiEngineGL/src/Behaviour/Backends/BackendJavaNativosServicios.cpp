@@ -568,3 +568,25 @@ jboolean nativoInterfazCapaBotonPulsado(JNIEnv* env, jclass, jlong ig,
                ? JNI_TRUE
                : JNI_FALSE;
 }
+
+jboolean nativoCargarEscena(JNIEnv* env, jclass, jstring nombre) {
+    if (!nombre) return JNI_FALSE;
+    const std::string n = leerCadena(env, nombre);
+    return MotorScript::tablaServicios()->cargarEscena(n.c_str()) ? JNI_TRUE
+                                                                  : JNI_FALSE;
+}
+
+jstring nativoEscenaActual(JNIEnv* env, jclass) {
+    const char* s = MotorScript::tablaServicios()->escenaActual();
+    return env->NewStringUTF(s ? nuevoNombreUTF8(s).c_str() : "");
+}
+
+jint nativoCantidadEscenas(JNIEnv*, jclass) {
+    return static_cast<jint>(MotorScript::tablaServicios()->cantidadEscenas());
+}
+
+jstring nativoNombreEscena(JNIEnv* env, jclass, jint indice) {
+    const char* s =
+        MotorScript::tablaServicios()->nombreEscena(static_cast<int>(indice));
+    return env->NewStringUTF(s ? nuevoNombreUTF8(s).c_str() : "");
+}

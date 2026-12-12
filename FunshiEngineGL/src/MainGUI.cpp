@@ -228,6 +228,9 @@ void configurarGUI(ContextoEditor& c) {
         });
     }
 
+    // En Play los scripts pueden pasar a cualquier escena del proyecto.
+    if (scene) scene->fijarFuenteEscenas([&gestor]() { return gestor.catalogoJuego(); });
+
     // Ventana Escenas: el panel pide y el gestor de proyectos guarda, cambia y
     // lleva el indice. El titulo de la ventana muestra proyecto y escena.
     if (managerOfGUI && !modoJuegoExportado) {

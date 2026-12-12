@@ -110,6 +110,16 @@ void GameScene::update(float value) {
     // pose del collider desde una posicion descartada. Se empuja el body a
     // la pose VISUAL actual antes de arrancar.
     if (start && !previousStart) {
+        // Un inicio de Play lee las escenas del proyecto; tras un cambio de
+        // escena pedido por un script se conserva lo que ya se sabia.
+        if (!cambiandoEscena_) {
+            catalogoJuego_ =
+                fuenteEscenas_ ? fuenteEscenas_() : CatalogoEscenasJuego::Catalogo{};
+            escenaInicioJuegoId_ = catalogoJuego_.actual;
+            escenaJuegoId_ = catalogoJuego_.actual;
+        }
+        cambiandoEscena_ = false;
+        cambioEscenaPendiente_.clear();
         inputScripts.reset();
         if (directorioSnapshot_.empty()) guardarSnapshotSimulacion();
         // El undo guarda ids de edicion: al entrar en play la escena puede
@@ -156,6 +166,7 @@ void GameScene::update(float value) {
             audioEngine.get(), sceneRegistry.get(), &inputScripts,
             phisics.get(), editorController.get(), &estadoInterfaces_,
             &sistemaParticulas, fijarCamaraDesdeScript, this);
+        conectarEscenasScript();
 
         // Todos los scripts que necesitan (re)compilarse entran a la cola: su
         // progreso se ve en la barra "Estado" antes de bloquear con g++/javac.
@@ -173,7 +184,16 @@ void GameScene::update(float value) {
         if (!restaurarSnapshotSimulacion()) {
             std::cerr << "[escena] no se pudo restaurar el estado inicial "
                          "al terminar la simulacion\n";
+            // Si el juego paso a otra escena, el editor no puede quedarse con
+            // ella: se vuelve a abrir la escena del editor desde disco.
+            if (escenaJuegoId_ != escenaInicioJuegoId_ && !rutaEscenaTxt_.empty())
+                loadScene(rutaEscenaTxt_, directorioEscena_);
         }
+        catalogoJuego_ = {};
+        escenaInicioJuegoId_.clear();
+        escenaJuegoId_.clear();
+        cambioEscenaPendiente_.clear();
+        cambiandoEscena_ = false;
         eliminarSnapshotSimulacion();
         // Como al entrar: la restauracion reasigna el mundo y los ids
         // guardados en el historial ya no corresponden.
@@ -251,6 +271,9 @@ void GameScene::update(float value) {
         // Altas/bajas de objetos pedidas por scripts: tras el recorrido (crear
         // o borrar adentro reconstruiria la vista e invalidaria el iterador).
         MotorScript::procesarPeticionesObjetos();
+        // Cambio de escena pedido por un script: despues de recorrer y
+        // modificar los objetos de la escena que se deja.
+        aplicarCambioEscenaPendiente();
     }
 
     // Overlay de carga de scripts: mientras hay trabajo en cola se mantiene

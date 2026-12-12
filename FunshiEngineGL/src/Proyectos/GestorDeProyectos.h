@@ -24,6 +24,7 @@
 
 #include "../Configuracion/EditorConfig.h"
 #include "LayoutInterfazProyecto.h"
+#include "../Scenes/Indice/CatalogoEscenasJuego.h"
 #include "../Scenes/Indice/IndiceEscenas.h"
 
 struct ImGuiIO;
@@ -130,6 +131,12 @@ public:
     bool borrarEscena(const std::string& id, std::string& error);
     bool marcarEscenaInicial(const std::string& id, std::string& error);
     void fijarAlCambiarEscena(std::function<void()> cb) { alCambiarEscena_ = std::move(cb); }
+    // Escenas del proyecto para el juego en marcha (Play): nombre, archivos y
+    // camara activa de cada una, con la abierta como actual.
+    CatalogoEscenasJuego::Catalogo catalogoJuego() const;
+    // Abrir un proyecto como juego: arranca en la escena inicial y no en la
+    // ultima abierta en el editor.
+    void fijarArrancarEnEscenaInicial(bool inicial) noexcept { arrancarEnInicial_ = inicial; }
 
 private:
     EditorConfig& config_;
@@ -142,6 +149,7 @@ private:
     LayoutInterfazProyecto layout_;
     std::function<void()> alCambiarProyecto_;
     std::function<void()> alCambiarEscena_;
+    bool arrancarEnInicial_ = false;
     IndiceEscenas::Indice indice_ = IndiceEscenas::porDefecto();
     std::string escenaActualId_ = IndiceEscenas::kIdPrincipal;
     // Lee el indice del proyecto actual y elige la escena a abrir: la ultima

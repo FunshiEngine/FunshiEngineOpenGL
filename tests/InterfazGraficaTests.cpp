@@ -22,6 +22,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "../FunshiEngineGL/src/Behaviour/ScriptGameObject.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
@@ -167,6 +168,51 @@ void probarPrioridadEntradaPorZLocalYScriptServicesV17() {
     check(srv != nullptr && srv->version >= 17 &&
               MotorScript::versionRuntimeScript >= 22,
           "ScriptServices expone v17 y versionRuntimeScript >= 22");
+
+    // ScriptServices v18: escenas del proyecto
+    {
+        struct Fuente {
+            std::vector<std::string> nombres{"Principal", "Nivel 1"};
+            std::string pedida;
+        };
+        Fuente fuente;
+        MotorScript::ServiciosEscenasScript escenas;
+        escenas.contexto = &fuente;
+        escenas.solicitar = [](void* c, const char* nombre) {
+            auto* f = static_cast<Fuente*>(c);
+            if (std::string(nombre) != "Nivel 1") return false;
+            f->pedida = nombre;
+            return true;
+        };
+        escenas.actual = [](void* c) {
+            return static_cast<Fuente*>(c)->nombres[0].c_str();
+        };
+        escenas.cantidad = [](void* c) {
+            return static_cast<int>(static_cast<Fuente*>(c)->nombres.size());
+        };
+        escenas.nombre = [](void* c, int i) -> const char* {
+            auto* f = static_cast<Fuente*>(c);
+            if (i < 0 || i >= static_cast<int>(f->nombres.size())) return nullptr;
+            return f->nombres[static_cast<std::size_t>(i)].c_str();
+        };
+        check(srv->version >= 18 && MotorScript::versionRuntimeScript >= 23,
+              "ScriptServices expone v18 y versionRuntimeScript >= 23");
+        check(!srv->cargarEscena("Nivel 1") && srv->cantidadEscenas() == 0 &&
+                  std::string(srv->escenaActual()).empty(),
+              "sin escenas cableadas los servicios no hacen nada");
+        MotorScript::inyectarEscenasScript(&escenas);
+        check(srv->cantidadEscenas() == 2 &&
+                  std::string(srv->escenaActual()) == "Principal" &&
+                  std::string(srv->nombreEscena(1)) == "Nivel 1" &&
+                  std::string(srv->nombreEscena(7)).empty(),
+              "los servicios leen las escenas cableadas");
+        check(srv->cargarEscena("Nivel 1") && fuente.pedida == "Nivel 1" &&
+                  !srv->cargarEscena("No existe") && !srv->cargarEscena(nullptr),
+              "cargarEscena pide el cambio solo para escenas existentes");
+        MotorScript::inyectarEscenasScript(nullptr);
+        check(srv->cantidadEscenas() == 0,
+              "inyectarEscenasScript(nullptr) desconecta las escenas");
+    }
 
     SceneRegistry reg;
     auto go = std::make_unique<GameObject>();

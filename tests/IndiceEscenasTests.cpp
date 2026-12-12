@@ -21,11 +21,13 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <set>
 #include <string>
 
 #include "TempPruebas.h"
 #include "../FunshiEngineGL/src/Configuracion/ProjectPaths.h"
+#include "../FunshiEngineGL/src/Scenes/Indice/CatalogoEscenasJuego.h"
 #include "../FunshiEngineGL/src/Scenes/Indice/IndiceEscenas.h"
 
 namespace fs = std::filesystem;
@@ -146,6 +148,67 @@ int main() {
         CHECK(leer(ruta, leido, error) && leido.inicial == "a",
               "una inicial que no existe pasa a la primera escena");
         fs::remove_all(base);
+    }
+
+    // Catalogo de escenas del juego en marcha (Play y juego exportado).
+    {
+        Indice i = porDefecto();
+        Entrada nivel;
+        CHECK(crear(i, "Nivel 1", nivel, error), "se crea Nivel 1 para el catalogo");
+        CHECK(marcarInicial(i, nivel.id, error), "Nivel 1 queda como inicial");
+        const std::map<std::string, int> camaras{{kIdPrincipal, 4}};
+        const CatalogoEscenasJuego::Catalogo c = CatalogoEscenasJuego::desdeIndice(
+            i, kIdPrincipal, camaras, &ProjectPaths::rutaEscena, "P");
+        CHECK(c.escenas.size() == 2 && c.actual == kIdPrincipal,
+              "el catalogo del editor tiene todas las escenas y la abierta");
+        CHECK(c.escenas[0].rutaBBDD == ProjectPaths::rutaSceneBBDD("P") &&
+                  c.escenas[0].camaraActivaId == 4 && c.escenas[1].camaraActivaId == -1,
+              "la escena principal usa sus archivos de siempre y su camara");
+        CHECK(c.escenas[1].rutaDir ==
+                  ProjectPaths::rutaEscena("P", prefijoPara(nivel.id)) + "/",
+              "una escena nueva usa su carpeta por id");
+        const auto* porNombre = CatalogoEscenasJuego::buscar(c, "nivel 1");
+        CHECK(porNombre && porNombre->id == nivel.id,
+              "se busca por nombre sin distinguir mayusculas");
+        const auto* porIdBuscado = CatalogoEscenasJuego::buscar(c, nivel.id);
+        CHECK(porIdBuscado && porIdBuscado->nombre == "Nivel 1", "tambien se busca por id");
+        CHECK(!CatalogoEscenasJuego::buscar(c, "Nivel 9"), "una escena que no existe no se halla");
+        CHECK(CatalogoEscenasJuego::actual(c) && CatalogoEscenasJuego::actual(c)->id == kIdPrincipal,
+              "actual devuelve la escena abierta");
+
+        // Juego exportado: scenes/Escenas.json con una carpeta por escena.
+        const fs::path scenes = TempPruebas::rutaUnica("catalogo-escenas");
+        fs::create_directories(scenes);
+        CatalogoEscenasJuego::Catalogo leido;
+        CHECK(!CatalogoEscenasJuego::leerExportado(scenes.string(), leido, error),
+              "una carpeta sin escenas no da catalogo");
+        escribirTexto(scenes / "Scene.db", "x");
+        CHECK(CatalogoEscenasJuego::leerExportado(scenes.string(), leido, error) &&
+                  leido.escenas.size() == 1 && leido.actual == kIdPrincipal &&
+                  leido.escenas[0].rutaBBDD == (scenes / "Scene.db").string() &&
+                  leido.escenas[0].rutaDir == (scenes / "SceneDir").string(),
+              "un juego exportado antes de las escenas usa scenes/Scene.db");
+        const nlohmann::json j = CatalogoEscenasJuego::exportadoAJson(i, camaras);
+        escribirTexto(scenes / "Escenas.json", j.dump());
+        CHECK(CatalogoEscenasJuego::leerExportado(scenes.string(), leido, error) &&
+                  leido.escenas.size() == 2 && leido.actual == nivel.id,
+              "el juego exportado arranca en la escena inicial");
+        const auto* principal = CatalogoEscenasJuego::porId(leido, kIdPrincipal);
+        CHECK(principal && principal->camaraActivaId == 4 &&
+                  principal->rutaBBDD == (scenes / kIdPrincipal / "Scene.db").string() &&
+                  principal->rutaDir == (scenes / kIdPrincipal / "SceneDir").string(),
+              "cada escena exportada vive en scenes/<id>/ con su camara");
+        escribirTexto(scenes / "Escenas.json", R"({"version":1,"inicial":"zz","escenas":[
+            {"id":"../fuera","nombre":"Mala"},{"id":5,"nombre":"Rara"},
+            {"id":"ok","nombre":"Buena","camaraActivaId":"no"}]})");
+        CHECK(CatalogoEscenasJuego::leerExportado(scenes.string(), leido, error) &&
+                  leido.escenas.size() == 1 && leido.actual == "ok" &&
+                  leido.escenas[0].camaraActivaId == -1,
+              "ids que salen de scenes/ o de otro tipo se ignoran");
+        escribirTexto(scenes / "Escenas.json", "{roto");
+        CHECK(!CatalogoEscenasJuego::leerExportado(scenes.string(), leido, error),
+              "un Escenas.json roto no se usa");
+        fs::remove_all(scenes);
     }
 
     std::cout << (fallos == 0 ? "OK: " : "FALLOS: ") << (total - fallos) << "/" << total

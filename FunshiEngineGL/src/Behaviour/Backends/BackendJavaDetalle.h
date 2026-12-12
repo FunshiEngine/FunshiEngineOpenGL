@@ -457,6 +457,10 @@ jboolean nativoInterfazEstadoFijar(JNIEnv* env, jclass, jlong ig, jstring clave,
 jstring nativoInterfazEstadoLeer(JNIEnv* env, jclass, jlong ig, jstring clave);
 jboolean nativoInterfazCapaBotonPulsado(JNIEnv* env, jclass, jlong ig,
                                         jstring idCapa, jstring idWidget);
+jboolean nativoCargarEscena(JNIEnv* env, jclass, jstring nombre);
+jstring nativoEscenaActual(JNIEnv* env, jclass);
+jint nativoCantidadEscenas(JNIEnv*, jclass);
+jstring nativoNombreEscena(JNIEnv* env, jclass, jint indice);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
 bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
                               std::string& sdkDirOut,
