@@ -74,6 +74,11 @@ GameObject* canvasRaiz(GameObject& objeto);
 // Su posicion la da el rectangulo de la interfaz, no la transformacion 3D.
 bool enCanvasDePantalla(GameObject& objeto);
 
+// Si la transformacion 3D del objeto no tiene efecto porque lo ubica un
+// Canvas: los elementos de cualquier Canvas y el Canvas mismo, salvo el de
+// modo Mundo (que se coloca en la escena con su transformacion).
+bool sinTransformacion(GameObject& objeto);
+
 // Elemento del Canvas (descendiente de `canvas` con RectTransformUI) con ese
 // nombre, o nulo. Si hay varios con el mismo nombre, el primero en la
 // jerarquia.

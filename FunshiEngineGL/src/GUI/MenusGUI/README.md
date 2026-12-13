@@ -66,9 +66,9 @@ Todas las transiciones son asignaciones triviales del enum `vista`.
 
 | Vista | Contenido |
 |---|---|
-| `Principal` | Botones centrados: "Iniciar estudio", "Configurar proyecto" (etiqueta con el nombre actual), "Opciones" (etiqueta con el idioma actual), "Salir". |
-| `Opciones` | Título "Opciones", selector de idioma (`BeginCombo` sobre las opciones del modelo) y slider de sensibilidad de cámara, "Volver". |
-| `ConfigProyecto` | Título "Configurar proyecto", `InputText` del nombre del proyecto (buffer de 128 en la vista), "Volver". |
+| `Principal` | Tarjeta centrada: logo, nombre y versión; caja **Proyecto actual** (nombre, tipo 2D/3D y fecha de la última modificación, o un aviso si no hay proyecto elegido) con el botón "Iniciar estudio" (deshabilitado sin proyecto); filas "Configurar proyecto", "Opciones" y "Salir" con ícono y descripción. |
+| `Opciones` | Título "Opciones", caja **General** con el idioma y pestañas segmentadas (Audio, Apariencia, Controles, Atajos, Proyectos); cada pestaña es una caja que llega hasta abajo. "Volver" centrado abajo. |
+| `ConfigProyecto` | A la izquierda, caja "Configurar proyecto" con Crear proyecto, Proyectos (con la cantidad) e Importar proyecto, y "Volver" abajo. A la derecha, la sección elegida: tarjetas 2D/3D y caja **Datos del proyecto** (nombre y botón "Crear proyecto", sin ventana emergente), la lista de proyectos (doble clic entra; botón derecho renombra o elimina) o la importación. |
 | `Ninguna` | Menú oculto → corre el editor (equivale a "Iniciar estudio"). |
 
 ## Opciones del menú (vista Opciones) — efecto en vivo y persistencia

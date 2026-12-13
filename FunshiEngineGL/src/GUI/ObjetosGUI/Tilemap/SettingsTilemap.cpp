@@ -36,8 +36,29 @@
 #include "../../../Scenes/Editor/HerramientaTilemap.h"
 #include "../../../Localizacion/Localizacion.h"
 #include "../../Tema/Escala.h"
+#include "../../Tema/TemaEditor.h"
+#include "../../Widgets/Widgets.h"
+#include "../SelectorArchivoProyecto.h"
 
 using Localizacion::Texto;
+using Localizacion::tr;
+
+namespace {
+
+// Texto en el color de error, con salto de linea.
+void textoError(const char* texto) {
+    ImGui::PushStyleColor(ImGuiCol_Text, TemaEditor::color(TemaEditor::RolColor::Error));
+    ImGui::TextWrapped("%s", texto);
+    ImGui::PopStyleColor();
+}
+
+// Un tileset es un .json o una imagen (que se convierte al soltarla).
+bool esTilesetOImagen(const std::string& ruta) {
+    return SelectorArchivoProyecto::extension(ruta) == ".json" ||
+           TiposArchivo::clasificar(ruta) == TipoArchivo::Imagen;
+}
+
+}  // namespace
 
 SettingsTilemap::SettingsTilemap(GameObject* objeto, EditorController* editor)
     : SettingsComponent(demangle(typeid(Tilemap).name())),
@@ -50,19 +71,20 @@ Component* SettingsTilemap::getComponent() {
 }
 
 void SettingsTilemap::showDataComponent() {
-    Tilemap* tilemap =
-        objetivo<Tilemap>(gameObject_);
+    Tilemap* tilemap = objetivo<Tilemap>(gameObject_);
     if (!tilemap) return;
 
     dibujarTileset(tilemap);
     dibujarImagenPendiente(tilemap);
 
     if (!tilemap->tilesetValido()) {
-        if (tilemap->getRutaTileset().empty())
-            ImGui::TextDisabled("%s", Localizacion::tr(Texto::AsignaUnTilesetJSONDe));
-        else
-            ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram),
-                               Localizacion::tr(Texto::Tileset), tilemap->getUltimoErrorTileset().c_str());
+        if (tilemap->getRutaTileset().empty()) {
+            Widgets::nota("%s", tr(Texto::AsignaUnTilesetJSONDe));
+        } else {
+            char texto[512];
+            std::snprintf(texto, sizeof(texto), tr(Texto::Tileset), tilemap->getUltimoErrorTileset().c_str());
+            textoError(texto);
+        }
         return;
     }
 
@@ -70,58 +92,54 @@ void SettingsTilemap::showDataComponent() {
     // Panel desplegado: el pincel queda activo en la escena (salvo que se lo
     // haya pausado). Este metodo solo corre con el panel desplegado.
     if (herramienta) herramienta->marcarPanelAbierto();
-    ImGui::SeparatorText(Localizacion::tr(Texto::Capas));
-    dibujarCapas(tilemap, herramienta);
-    if (herramienta) {
-        ImGui::SeparatorText(Localizacion::tr(Texto::Pintar));
-        dibujarHerramienta(*herramienta);
+    if (Widgets::seccion(tr(Texto::Capas), true)) {
+        dibujarCapas(tilemap, herramienta);
+        Widgets::terminarSeccion();
     }
-    ImGui::SeparatorText(Localizacion::tr(Texto::Paleta));
-    dibujarPaleta(tilemap, herramienta);
+    if (herramienta && Widgets::seccion(tr(Texto::Pintar), true)) {
+        dibujarHerramienta(*herramienta);
+        Widgets::terminarSeccion();
+    }
+    if (Widgets::seccion(tr(Texto::Paleta), true)) {
+        dibujarPaleta(tilemap, herramienta);
+        Widgets::terminarSeccion();
+    }
 }
 
 void SettingsTilemap::dibujarTileset(Tilemap* tilemap) {
-    const std::string& ruta = tilemap->getRutaTileset();
-    const char* texto =
-        ruta.empty() ? Localizacion::tr(Texto::ArrastraTilesetJson) : ruta.c_str();
-    const float anchoBoton =
-        ImGui::CalcTextSize(texto).x + ImGui::GetStyle().FramePadding.x * 2.0f;
-    ImGui::SetNextItemWidth(anchoBoton);
-    ImGui::Button(texto);
-    if (ImGui::BeginDragDropTarget()) {
-        if (const ImGuiPayload* payload =
-                ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
-            const std::string rutaNueva = static_cast<const char*>(payload->Data);
-            const TipoArchivo tipo = TiposArchivo::clasificar(rutaNueva);
-            if (tipo == TipoArchivo::Imagen) {
-                // Una imagen se usa directo como tileset: se pide el tamano del
-                // tile (dibujarImagenPendiente) y se genera el .json al lado.
-                int ancho = 0, alto = 0, canales = 0;
-                errorImagen_.clear();
-                if (stbi_info(rutaNueva.c_str(), &ancho, &alto, &canales)) {
-                    imagenPendiente_ = rutaNueva;
-                    anchoImagenPendiente_ = ancho;
-                    altoImagenPendiente_ = alto;
-                }
-            } else {
-                Tileset validacion;
-                std::string error;
-                if (cargarTilesetDesdeJson(rutaNueva, validacion, error))
-                    tilemap->setRutaTileset(rutaNueva);
+    // Campo del tileset: un .json de la lista del proyecto o arrastrado. Una
+    // imagen se usa directo como tileset: se pide el tamano del tile
+    // (dibujarImagenPendiente) y se genera el .json al lado.
+    CampoArchivo campo;
+    campo.etiqueta = "Tileset";
+    campo.vacio = tr(Texto::NingunTileset);
+    std::string rutaNueva;
+    if (campoArchivo(&contexto_, campo, tilemap->getRutaTileset(), esTilesetOImagen, rutaNueva)) {
+        if (rutaNueva.empty()) {
+            tilemap->setRutaTileset(std::string());
+        } else if (TiposArchivo::clasificar(rutaNueva) == TipoArchivo::Imagen) {
+            int ancho = 0, alto = 0, canales = 0;
+            errorImagen_.clear();
+            if (stbi_info(rutaNueva.c_str(), &ancho, &alto, &canales)) {
+                imagenPendiente_ = rutaNueva;
+                anchoImagenPendiente_ = ancho;
+                altoImagenPendiente_ = alto;
             }
+        } else {
+            Tileset validacion;
+            std::string error;
+            if (cargarTilesetDesdeJson(rutaNueva, validacion, error)) tilemap->setRutaTileset(rutaNueva);
+            else errorImagen_ = error;
         }
-        ImGui::EndDragDropTarget();
     }
-    ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Recargar).c_str())) tilemap->recargarTileset();
-    ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Quitar).c_str())) tilemap->setRutaTileset(std::string());
 
     if (tilemap->tilesetValido()) {
         const Tileset& ts = tilemap->getTileset();
-        ImGui::Text(Localizacion::tr(Texto::TilesetXTilesXPx), ts.columns,
-                    ts.rows, ts.tileWidth, ts.tileHeight, ts.tileCount);
+        Widgets::nota(tr(Texto::TilesetXTilesXPx), ts.columns, ts.rows, ts.tileWidth, ts.tileHeight,
+                      ts.tileCount);
     }
+    if (!tilemap->getRutaTileset().empty() && Widgets::botonAncho(tr(Texto::Recargar)))
+        tilemap->recargarTileset();
 }
 
 void SettingsTilemap::dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herramienta) {
@@ -130,75 +148,80 @@ void SettingsTilemap::dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herrami
     if (capaActiva_ >= total) capaActiva_ = total - 1;
     if (capaActiva_ < 0) capaActiva_ = 0;
 
+    // Una fila por capa: nombre y medidas (se elige con un clic), casillas de
+    // visible y colision y un boton para quitarla, alineados a la derecha.
+    const ImGuiStyle& estilo = ImGui::GetStyle();
+    const float alto = ImGui::GetFrameHeight();
+    const char* textoVis = tr(Texto::Vis);
+    const char* textoCol = tr(Texto::Col);
+    const float casillaVis = alto + estilo.ItemInnerSpacing.x + ImGui::CalcTextSize(textoVis).x;
+    const float casillaCol = alto + estilo.ItemInnerSpacing.x + ImGui::CalcTextSize(textoCol).x;
+    const float derecha = casillaVis + casillaCol + alto + estilo.ItemSpacing.x * 3.0f;
     for (int i = 0; i < total; ++i) {
         const CapaTilemap* c = tilemap->capa(i);
         if (!c) continue;
         ImGui::PushID(i);
         char etiqueta[96];
-        std::snprintf(etiqueta, sizeof(etiqueta), "%s (%dx%d)", c->nombre.c_str(),
-                      c->ancho, c->alto);
-        if (ImGui::Selectable(etiqueta, i == capaActiva_, 0, Ui::px(160.0f, 0.0f)))
+        std::snprintf(etiqueta, sizeof(etiqueta), "%s (%dx%d)", c->nombre.c_str(), c->ancho, c->alto);
+        if (ImGui::Selectable(etiqueta, i == capaActiva_, 0,
+                              ImVec2(std::max(1.0f, Widgets::anchoValor() - derecha), alto)))
             capaActiva_ = i;
         ImGui::SameLine();
         bool visible = c->visible;
-        if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Vis).c_str(), &visible)) tilemap->setCapaVisible(i, visible);
+        if (ImGui::Checkbox(textoVis, &visible)) tilemap->setCapaVisible(i, visible);
         ImGui::SameLine();
         bool colision = c->colision;
-        if (ImGui::Checkbox(
-                Localizacion::etiqueta(Texto::Col).c_str(), &colision)) tilemap->setCapaColision(i, colision);
+        if (ImGui::Checkbox(textoCol, &colision)) tilemap->setCapaColision(i, colision);
         ImGui::SameLine();
-        if (ImGui::SmallButton("X")) {
+        const bool quitar = ImGui::Button("x", ImVec2(alto, alto));
+        ImGui::PopID();
+        if (quitar) {
             tilemap->eliminarCapa(i);
-            if (capaActiva_ >= tilemap->cantidadCapas())
-                capaActiva_ = tilemap->cantidadCapas() - 1;
-            ImGui::PopID();
+            if (capaActiva_ >= tilemap->cantidadCapas()) capaActiva_ = tilemap->cantidadCapas() - 1;
             break;
         }
-        ImGui::PopID();
     }
 
-    ImGui::SetNextItemWidth(Ui::px(80.0f));
-    ImGui::InputInt("##ancho", &anchoCapaNueva_);
+    // Capa nueva: ancho y alto en celdas y el boton en la misma fila.
+    Widgets::etiqueta(tr(Texto::Tamano));
+    const char* textoAgregar = tr(Texto::AgregarCapa);
+    const float boton = ImGui::CalcTextSize(textoAgregar).x + estilo.FramePadding.x * 2.0f;
+    const float campos = std::max(2.0f, Widgets::anchoValor() - boton - estilo.ItemSpacing.x * 2.0f);
+    ImGui::SetNextItemWidth(std::floor(campos * 0.5f));
+    ImGui::DragInt("##ancho", &anchoCapaNueva_, 0.2f, 1, 100000);
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(Ui::px(80.0f));
-    ImGui::InputInt("##alto", &altoCapaNueva_);
+    ImGui::SetNextItemWidth(campos - std::floor(campos * 0.5f));
+    ImGui::DragInt("##alto", &altoCapaNueva_, 0.2f, 1, 100000);
     if (anchoCapaNueva_ < 1) anchoCapaNueva_ = 1;
     if (altoCapaNueva_ < 1) altoCapaNueva_ = 1;
     ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::AgregarCapa).c_str())) {
-        const int indice =
-            tilemap->agregarCapa("Capa", anchoCapaNueva_, altoCapaNueva_, false);
+    if (ImGui::Button(textoAgregar)) {
+        const int indice = tilemap->agregarCapa("Capa", anchoCapaNueva_, altoCapaNueva_, false);
         if (indice >= 0) capaActiva_ = indice;
     }
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", Localizacion::tr(Texto::AnchoXAltoCeldasDe));
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr(Texto::AnchoXAltoCeldasDe));
     if (herramienta) herramienta->setCapa(capaActiva_);
 }
 
 void SettingsTilemap::dibujarHerramienta(HerramientaTilemap& herramienta) {
+    const char* modos[] = {tr(Texto::Pincel), tr(Texto::Borrador), tr(Texto::Relleno), tr(Texto::Rectangulo)};
+    static_assert(static_cast<int>(HerramientaTilemap::Modo::Pincel) == 0 &&
+                      static_cast<int>(HerramientaTilemap::Modo::Borrador) == 1 &&
+                      static_cast<int>(HerramientaTilemap::Modo::Relleno) == 2 &&
+                      static_cast<int>(HerramientaTilemap::Modo::Rectangulo) == 3,
+                  "los botones siguen el orden del enum");
+    int modo = static_cast<int>(herramienta.modo());
+    if (Widgets::segmentado(modos, 4, &modo)) herramienta.setModo(static_cast<HerramientaTilemap::Modo>(modo));
+
     // El pincel se activa solo con el panel desplegado; se puede pausar para
     // usar el gizmo o seleccionar otro objeto sin plegar el panel.
     if (herramienta.pausado()) {
-        ImGui::TextDisabled("%s", Localizacion::tr(Texto::PincelEnPausa));
-        if (ImGui::Button(Localizacion::etiqueta(Texto::VolverAPintar).c_str())) herramienta.retomar();
+        Widgets::nota("%s", tr(Texto::PincelEnPausa));
+        if (Widgets::botonAncho(tr(Texto::VolverAPintar))) herramienta.retomar();
     } else {
-        ImGui::TextWrapped("%s", Localizacion::tr(Texto::PincelActivo));
-        if (ImGui::Button(Localizacion::etiqueta(Texto::SalirDelPincel).c_str())) herramienta.pausar();
+        Widgets::nota("%s", tr(Texto::PincelActivo));
+        if (Widgets::botonAncho(tr(Texto::SalirDelPincel))) herramienta.pausar();
     }
-    int modo = static_cast<int>(herramienta.modo());
-    ImGui::RadioButton(
-            Localizacion::etiqueta(Texto::Pincel).c_str(), &modo, static_cast<int>(HerramientaTilemap::Modo::Pincel));
-    ImGui::SameLine();
-    ImGui::RadioButton(
-            Localizacion::etiqueta(Texto::Borrador).c_str(),
-            &modo, static_cast<int>(HerramientaTilemap::Modo::Borrador));
-    ImGui::SameLine();
-    ImGui::RadioButton(
-            Localizacion::etiqueta(Texto::Relleno).c_str(), &modo, static_cast<int>(HerramientaTilemap::Modo::Relleno));
-    ImGui::SameLine();
-    ImGui::RadioButton(Localizacion::etiqueta(Texto::Rectangulo).c_str(), &modo,
-                       static_cast<int>(HerramientaTilemap::Modo::Rectangulo));
-    herramienta.setModo(static_cast<HerramientaTilemap::Modo>(modo));
 }
 
 void SettingsTilemap::liberarAtlas() {
@@ -281,33 +304,35 @@ void SettingsTilemap::dibujarPaleta(Tilemap* tilemap, HerramientaTilemap* herram
 }
 
 void SettingsTilemap::dibujarImagenPendiente(Tilemap* tilemap) {
-    if (imagenPendiente_.empty()) return;
-    ImGui::Separator();
-    ImGui::TextWrapped(Localizacion::tr(Texto::ImagenComoTileset),
-                       std::filesystem::path(imagenPendiente_).filename().string().c_str(),
-                       anchoImagenPendiente_, altoImagenPendiente_);
-    ImGui::TextUnformatted(Localizacion::tr(Texto::TamanoDelTile));
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
-    ImGui::InputInt("##anchoTile", &anchoTile_);
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
-    ImGui::InputInt("##altoTile", &altoTile_);
-    anchoTile_ = std::max(1, anchoTile_);
-    altoTile_ = std::max(1, altoTile_);
-    if (ImGui::Button(Localizacion::etiqueta(Texto::CrearTileset).c_str())) {
-        std::string rutaTileset;
-        if (escribirTilesetDesdeImagen(imagenPendiente_, anchoImagenPendiente_, altoImagenPendiente_,
-                                       anchoTile_, altoTile_, rutaTileset, errorImagen_)) {
-            tilemap->setRutaTileset(rutaTileset);
+    if (!imagenPendiente_.empty()) {
+        Widgets::nota(tr(Texto::ImagenComoTileset),
+                      std::filesystem::path(imagenPendiente_).filename().string().c_str(),
+                      anchoImagenPendiente_, altoImagenPendiente_);
+        int tile[2] = {anchoTile_, altoTile_};
+        Widgets::etiqueta(tr(Texto::TamanoTile));
+        const float separacion = ImGui::GetStyle().ItemSpacing.x;
+        const float mitad = std::floor((Widgets::anchoValor() - separacion) * 0.5f);
+        ImGui::SetNextItemWidth(mitad);
+        ImGui::DragInt("##anchoTile", &tile[0], 0.2f, 1, 4096, "%d px");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(Widgets::anchoValor());
+        ImGui::DragInt("##altoTile", &tile[1], 0.2f, 1, 4096, "%d px");
+        anchoTile_ = std::max(1, tile[0]);
+        altoTile_ = std::max(1, tile[1]);
+        const char* botones[] = {tr(Texto::CrearTileset), tr(Texto::Cancelar)};
+        const int apretado = Widgets::filaBotones(botones, 2);
+        if (apretado == 0) {
+            std::string rutaTileset;
+            if (escribirTilesetDesdeImagen(imagenPendiente_, anchoImagenPendiente_, altoImagenPendiente_,
+                                           anchoTile_, altoTile_, rutaTileset, errorImagen_)) {
+                tilemap->setRutaTileset(rutaTileset);
+                imagenPendiente_.clear();
+                errorImagen_.clear();
+            }
+        } else if (apretado == 1) {
             imagenPendiente_.clear();
             errorImagen_.clear();
         }
     }
-    ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str())) {
-        imagenPendiente_.clear();
-        errorImagen_.clear();
-    }
-    if (!errorImagen_.empty())
-        ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram), "%s", errorImagen_.c_str());
+    if (!errorImagen_.empty()) textoError(errorImagen_.c_str());
 }

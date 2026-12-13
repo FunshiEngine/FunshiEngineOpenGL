@@ -44,6 +44,10 @@ struct FileSelection {
     std::string rutaVisible;
     std::string navegacionPendiente;
     unsigned long contadorCambios = 0;
+    // El boton "+" del panel Proyecto pide un script nuevo en la carpeta
+    // elegida; el panel Contenido, que tiene el dialogo de tipo de script, lo
+    // atiende y lo apaga.
+    bool pedirNuevoScript = false;
 };
 
 #endif

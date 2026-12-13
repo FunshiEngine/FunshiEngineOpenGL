@@ -23,6 +23,7 @@
 
 class Material;
 class IPreviewMaterial;
+struct EntornoPanel;
 
 // Editor de un material: preset, colores del modelo de iluminacion, brillo y
 // los cuatro slots de textura.
@@ -36,6 +37,7 @@ class IPreviewMaterial;
 // el editor funciona igual, solo que sin la imagen.
 bool dibujarEditorMaterial(Material& material, int& presetAplicado,
                             IPreviewMaterial* preview = nullptr,
-                            const std::string& clave = std::string());
+                            const std::string& clave = std::string(),
+                            const EntornoPanel* entorno = nullptr);
 
 #endif // EDITORMATERIALGUI_H

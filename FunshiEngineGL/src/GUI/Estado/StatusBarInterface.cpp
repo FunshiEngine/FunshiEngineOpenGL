@@ -29,19 +29,22 @@
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../../Diagnosticos/RegistroDiagnosticos.h"
 
+#include "../Widgets/Widgets.h"
+#include "../Widgets/Busqueda.h"
+#include "../Tema/Escala.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <nlohmann/json.hpp>
 #include "../../Localizacion/Localizacion.h"
 
 using Localizacion::Texto;
 
 StatusBarInterface::StatusBarInterface(bool stateGUI)
-    : GeneralUserInterface(WindowNames::Status, stateGUI,
-                           ImGuiWindowFlags_MenuBar),
-      estadoPublicado_(stateGUI) {}
+    : GeneralUserInterface(WindowNames::Status, stateGUI, ImGuiWindowFlags_None) {}
 
 void StatusBarInterface::bindScene(SceneRegistry* scene) { scene_ = scene; }
 
@@ -77,112 +80,136 @@ void StatusBarInterface::mostrarMensaje(const std::string& mensaje) {
     temporizadorMensaje_ = 4.0f;
 }
 
-void StatusBarInterface::dibujarToolchain() {
+namespace {
+
+using LineasConsola::Linea;
+using LineasConsola::Nivel;
+
+std::string conFormato(const char* formato, const std::string& valor) {
+    char buffer[1024];
+    std::snprintf(buffer, sizeof(buffer), formato, valor.c_str());
+    return buffer;
+}
+
+Linea info(std::string texto) {
+    Linea l;
+    l.texto = LineasConsola::unaLinea(std::move(texto));
+    return l;
+}
+
+Nivel nivelDe(NivelDiagnostico nivel) {
+    switch (nivel) {
+    case NivelDiagnostico::Advertencia: return Nivel::Aviso;
+    case NivelDiagnostico::Error:
+    case NivelDiagnostico::Critico: return Nivel::Error;
+    default: return Nivel::Info;
+    }
+}
+
+std::string claveLinea(const Linea& l) {
+    return std::to_string(static_cast<int>(l.nivel)) + '\x1f' + l.texto;
+}
+
+}  // namespace
+
+std::vector<LineasConsola::Linea> StatusBarInterface::recogerLineas() {
+    std::vector<Linea> lineas;
+
+    // Herramientas externas: informacion fija, sin hora.
     if (!toolchainListo_) {
         toolchain_ = ScriptRuntime::estadoHerramientas();
         toolchainListo_ = true;
     }
-
-    ImGui::SeparatorText(Localizacion::tr(Texto::HerramientasExternas));
-    ImGui::BulletText(Localizacion::tr(Texto::CompiladorC),
-                      toolchain_.compiladorCpp.empty()
-                          ? Localizacion::tr(Texto::CompiladorNoDetectado)
-                          : toolchain_.compiladorCpp.c_str());
-    ImGui::BulletText(Localizacion::tr(Texto::CacheDeArtefactos),
-                      toolchain_.cache.empty() ? "-" : toolchain_.cache.c_str());
+    lineas.push_back(info(conFormato(Localizacion::tr(Texto::CompiladorC),
+                                     toolchain_.compiladorCpp.empty()
+                                         ? Localizacion::tr(Texto::CompiladorNoDetectado)
+                                         : toolchain_.compiladorCpp)));
+    lineas.push_back(info(conFormato(Localizacion::tr(Texto::CacheDeArtefactos),
+                                     toolchain_.cache.empty() ? "-" : toolchain_.cache)));
     if (toolchain_.soporteJava) {
-        ImGui::BulletText(Localizacion::tr(Texto::Javac),
-                          toolchain_.javac.empty()
-                              ? Localizacion::tr(Texto::JavacNoEncontrado)
-                              : toolchain_.javac.c_str());
-        ImGui::BulletText(Localizacion::tr(Texto::Libjvm),
-                          toolchain_.libjvm.empty()
-                              ? Localizacion::tr(Texto::LibjvmNoEncontrada)
-                              : toolchain_.libjvm.c_str());
-        ImGui::BulletText(Localizacion::tr(Texto::JVM),
-                          toolchain_.jvmArrancada
-                              ? Localizacion::tr(Texto::JvmArrancada)
-                              : Localizacion::tr(Texto::JvmPendiente));
+        lineas.push_back(info(conFormato(Localizacion::tr(Texto::Javac),
+                                         toolchain_.javac.empty()
+                                             ? Localizacion::tr(Texto::JavacNoEncontrado)
+                                             : toolchain_.javac)));
+        lineas.push_back(info(conFormato(Localizacion::tr(Texto::Libjvm),
+                                         toolchain_.libjvm.empty()
+                                             ? Localizacion::tr(Texto::LibjvmNoEncontrada)
+                                             : toolchain_.libjvm)));
+        lineas.push_back(info(conFormato(Localizacion::tr(Texto::JVM),
+                                         toolchain_.jvmArrancada
+                                             ? Localizacion::tr(Texto::JvmArrancada)
+                                             : Localizacion::tr(Texto::JvmPendiente))));
     } else {
-        ImGui::BulletText("%s", Localizacion::tr(Texto::ScriptsJavaBackendNoCompilado));
+        lineas.push_back(info(Localizacion::tr(Texto::ScriptsJavaBackendNoCompilado)));
     }
-}
 
-void StatusBarInterface::contentGUI() {
-    dibujarToolchain();
-
-    // Estado de scripts como log simple
-    ImGui::SeparatorText(Localizacion::tr(Texto::ScriptsDeLaEscena));
-
-    if (!scene_) {
-        ImGui::TextDisabled("%s", Localizacion::tr(Texto::SinEscena));
-    } else {
+    // Scripts de la escena: uno por linea con su estado.
+    if (scene_) {
         ListaDE<GameObject*>* objs = scene_->getGameObjects();
-        if (!objs || objs->isEmpty()) {
-            ImGui::TextDisabled("%s", Localizacion::tr(Texto::NoHayObjetos));
-        } else {
-            bool alguno = false;
-            Position<GameObject*>* pos = objs->first();
-            while (pos && pos->getElement()) {
-                GameObject* objeto = pos->getElement();
-                ListaDE<Component*>* componentes = objeto->getComponents();
-                if (componentes && !componentes->isEmpty()) {
-                    Position<Component*>* posicion = componentes->first();
-                    while (posicion) {
-                        if (Script* s =
-                                dynamic_cast<Script*>(posicion->getElement())) {
-                            alguno = true;
-                            std::string fuente = s->rutaFuente();
-                            std::string estado;
-                            if (compilando_ && fuente == actual_)
-                                estado = "cargando " +
-                                         std::to_string(
-                                             BarraProgresoTexto::porcentaje(
-                                                 hecha_, total_)) +
-                                         "%";
-                            else if (s->estaCargado())
-                                estado = "cargado";
-                            else if (!s->ultimoError().empty())
-                                estado = "error";
-                            else
-                                estado = "esperando";
-                            ImGui::BulletText(
-                                "%s  [%s]",
-                                fuente.empty() ? Localizacion::tr(Texto::SinFuente)
-                                               : fuente.c_str(),
-                                estado.c_str());
-                            if (!s->ultimoError().empty())
-                                ImGui::TextWrapped("-> %s",
-                                                   s->ultimoError().c_str());
-                        }
-                        posicion = posicion != componentes->last()
-                                       ? componentes->next(posicion)
-                                       : nullptr;
+        Position<GameObject*>* pos = (objs && !objs->isEmpty()) ? objs->first() : nullptr;
+        while (pos && pos->getElement()) {
+            ListaDE<Component*>* componentes = pos->getElement()->getComponents();
+            Position<Component*>* posicion =
+                (componentes && !componentes->isEmpty()) ? componentes->first() : nullptr;
+            while (posicion) {
+                if (Script* script = dynamic_cast<Script*>(posicion->getElement())) {
+                    const std::string fuente = script->rutaFuente().empty()
+                                                   ? std::string(Localizacion::tr(Texto::SinFuente))
+                                                   : script->rutaFuente();
+                    Linea l;
+                    if (compilando_ && script->rutaFuente() == actual_) {
+                        l.texto = fuente + ": cargando " +
+                                  std::to_string(BarraProgresoTexto::porcentaje(hecha_, total_)) + "%";
+                    } else if (script->estaCargado()) {
+                        l.texto = fuente + ": cargado";
+                    } else if (!script->ultimoError().empty()) {
+                        l.nivel = Nivel::Error;
+                        l.texto = LineasConsola::unaLinea(fuente + ": " + script->ultimoError());
+                        l.detalle = script->ultimoError();
+                    } else {
+                        l.texto = fuente + ": esperando";
                     }
+                    lineas.push_back(std::move(l));
                 }
-                pos = (pos != objs->last()) ? objs->next(pos) : nullptr;
+                posicion = posicion != componentes->last() ? componentes->next(posicion) : nullptr;
             }
-            if (!alguno) ImGui::TextDisabled("%s", Localizacion::tr(Texto::NoHayScriptsEnLa));
+            pos = (pos != objs->last()) ? objs->next(pos) : nullptr;
         }
     }
 
-    dibujarDiagnosticos();
-
-    // Mensaje temporal (progreso de compilacion o exportacion)
-    if (!mensajeTemporal_.empty()) {
-        ImGui::Separator();
-        ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Exito), "%s",
-                           mensajeTemporal_.c_str());
+    // Diagnosticos: con hora local, modulo y mensaje; el proyecto y la traza
+    // quedan en el detalle.
+    for (const EventoDiagnostico& evento : RegistroDiagnosticos::global().ultimos(200)) {
+        Linea l;
+        l.nivel = nivelDe(evento.nivel);
+        l.hora = LineasConsola::horaLocal(evento.fechaUtc);
+        l.texto = LineasConsola::unaLinea(evento.modulo.empty() ? evento.mensaje
+                                                                : evento.modulo + ": " + evento.mensaje);
+        if (evento.mensaje.find('\n') != std::string::npos) l.detalle = evento.mensaje;
+        if (!evento.proyecto.empty()) {
+            if (!l.detalle.empty()) l.detalle += '\n';
+            l.detalle += conFormato(Localizacion::tr(Texto::Proyecto), evento.proyecto);
+        }
+        if (!evento.traza.empty()) {
+            if (!l.detalle.empty()) l.detalle += '\n';
+            l.detalle += evento.traza;
+        }
+        lineas.push_back(std::move(l));
     }
+
+    // Mensaje temporal (progreso de compilacion o exportacion).
+    if (!mensajeTemporal_.empty()) lineas.push_back(info(mensajeTemporal_));
+
+    lineas = LineasConsola::agrupar(lineas);
+    for (int& c : cantidades_) c = 0;
+    for (const Linea& l : lineas) cantidades_[static_cast<int>(l.nivel)] += l.repeticiones;
+    return lineas;
 }
 
-void StatusBarInterface::dibujarDiagnosticos() {
-    ImGui::SeparatorText(Localizacion::tr(Texto::ConsolaDeEstadoLog));
-
-    // Botones de gestion del log: limpiar (con respaldo) y recuperar.
-    auto& registro = RegistroDiagnosticos::global();
+void StatusBarInterface::revisarArchivoLog() {
     // El log es del proyecto activo: si el registro cambio de archivo (se
     // entro a otro proyecto), el respaldo tambien es el de ese proyecto.
+    auto& registro = RegistroDiagnosticos::global();
     if (registro.archivo() != archivoLogVisto_) {
         archivoLogVisto_ = registro.archivo();
         rutaRespaldo_ = archivoLogVisto_;
@@ -190,112 +217,172 @@ void StatusBarInterface::dibujarDiagnosticos() {
         std::error_code ec;
         hayRespaldo_ = std::filesystem::file_size(rutaRespaldo_, ec) > 0 && !ec;
     }
-    bool hayEventos = !registro.ultimos(1).empty();
-    // Fila de botones propia, arriba del recuadro: siempre en el mismo lugar
-    // (Limpiar deshabilitado si no hay nada) para que ni la fila ni el recuadro
-    // se aplasten.
-    if (!hayEventos) ImGui::BeginDisabled();
-    const bool limpiar = ImGui::Button(Localizacion::etiqueta(Texto::LimpiarLog).c_str());
-    if (!hayEventos) ImGui::EndDisabled();
-    if (hayEventos && limpiar) {
-        // Leer el contenido actual del archivo de log.
-        std::ifstream entrada(registro.archivo(),
-                              std::ios::in | std::ios::binary);
-        std::string contenidoActual(
-            (std::istreambuf_iterator<char>(entrada)),
-            std::istreambuf_iterator<char>());
+}
 
-        std::ofstream salida(rutaRespaldo_,
-                             std::ios::out | std::ios::binary | std::ios::trunc);
-        if (salida) {
-            salida << contenidoActual;
-            salida.flush();
-            hayRespaldo_ = true;
-        }
-        // Vaciar el log principal (memoria + archivo).
-        registro.limpiarTodo();
+void StatusBarInterface::limpiarRegistro() {
+    // Antes de vaciar se guarda una copia, para poder recuperarla.
+    auto& registro = RegistroDiagnosticos::global();
+    std::ifstream entrada(registro.archivo(), std::ios::in | std::ios::binary);
+    std::string contenidoActual((std::istreambuf_iterator<char>(entrada)),
+                                std::istreambuf_iterator<char>());
+    std::ofstream salida(rutaRespaldo_, std::ios::out | std::ios::binary | std::ios::trunc);
+    if (salida) {
+        salida << contenidoActual;
+        salida.flush();
+        hayRespaldo_ = true;
     }
-    if (hayRespaldo_) ImGui::SameLine();
-    if (hayRespaldo_ && ImGui::Button(Localizacion::etiqueta(Texto::Recuperar).c_str())) {
-        // Insertar el contenido del respaldo ANTES del contenido actual,
-        // para que se muestre en orden cronologico correcto.
-        auto eventosRespaldo =
-            RegistroDiagnosticos::leerArchivo(rutaRespaldo_, 10000);
-        if (!eventosRespaldo.empty()) {
-            registro.insertarAntes(std::move(eventosRespaldo));
-        }
-        // Vaciar el respaldo tras recuperar.
-        std::ofstream salida(rutaRespaldo_,
-                             std::ios::out | std::ios::binary | std::ios::trunc);
-        hayRespaldo_ = false;
-    }
+    registro.limpiarTodo();
+    elegida_.clear();
+}
+
+void StatusBarInterface::recuperarRegistro() {
+    // El respaldo va ANTES del contenido actual, en orden cronologico.
+    auto eventosRespaldo = RegistroDiagnosticos::leerArchivo(rutaRespaldo_, 10000);
+    if (!eventosRespaldo.empty())
+        RegistroDiagnosticos::global().insertarAntes(std::move(eventosRespaldo));
+    std::ofstream salida(rutaRespaldo_, std::ios::out | std::ios::binary | std::ios::trunc);
+    hayRespaldo_ = false;
+}
+
+void StatusBarInterface::dibujarBarraRegistro() {
+    revisarArchivoLog();
+    const bool hayEventos = !RegistroDiagnosticos::global().ultimos(1).empty();
+    ImGui::BeginDisabled(!hayEventos);
+    if (ImGui::Button(Localizacion::etiqueta(Texto::Limpiar, "###limpiarRegistro").c_str()))
+        limpiarRegistro();
+    ImGui::EndDisabled();
     if (hayRespaldo_) {
-        ImGui::SameLine();
-        ImGui::TextDisabled("%s", Localizacion::tr(Texto::HayRespaldoDeLog));
+        ImGui::SameLine(0.0f, Ui::px(4.0f));
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Recuperar, "###recuperarRegistro").c_str()))
+            recuperarRegistro();
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", Localizacion::tr(Texto::HayRespaldoDeLog));
     }
-
-    const auto eventos = registro.ultimos(100);
-    if (eventos.empty()) {
-        ImGui::TextDisabled("%s", Localizacion::tr(Texto::NoHayDiagnosticosRegistrados));
-        return;
+    ImGui::SameLine(0.0f, Ui::px(12.0f));
+    const int apretado = Widgets::filtrosNivel("##niveles", cantidades_, nivelesVisibles_);
+    if (apretado >= 0) nivelesVisibles_[apretado] = !nivelesVisibles_[apretado];
+    if (ImGui::IsItemHovered()) {
+        // Ayuda segun el boton que esta bajo el mouse.
+        const float x = ImGui::GetIO().MousePos.x - ImGui::GetItemRectMin().x;
+        const float tercio = ImGui::GetItemRectSize().x / 3.0f;
+        const int i = std::clamp(static_cast<int>(x / std::max(1.0f, tercio)), 0, 2);
+        static const Texto ayudas[] = {Texto::MostrarInformacion, Texto::MostrarAvisos,
+                                       Texto::MostrarErrores};
+        ImGui::SetTooltip("%s", Localizacion::tr(ayudas[i]));
     }
+    // Buscador pegado a la derecha.
+    const float anchoBuscar = Ui::px(230.0f);
+    ImGui::SameLine(0.0f, Ui::px(12.0f));
+    const float sobra = ImGui::GetContentRegionAvail().x - anchoBuscar;
+    if (sobra > 0.0f) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sobra);
+    Widgets::campoBuscar("##buscarRegistro", busqueda_, sizeof(busqueda_),
+                         std::min(anchoBuscar, ImGui::GetContentRegionAvail().x),
+                         Localizacion::tr(Texto::Buscar));
+}
 
-    const bool mostrarContenido =
-        ImGui::BeginChild("DiagnosticosRecientes",
-                          ImVec2(0.0f, std::max(ImGui::GetContentRegionAvail().y,
-                                                ImGui::GetTextLineHeightWithSpacing() * 6.0f)),
-                          true);
-    if (mostrarContenido) {
-        for (std::size_t i = 0; i < eventos.size(); ++i) {
-            const EventoDiagnostico& evento = eventos[i];
-            ImGui::PushID(static_cast<int>(i));
-            const std::string nivel =
-                RegistroDiagnosticos::nombreNivel(evento.nivel);
-            ImVec4 color(0.82f, 0.84f, 0.88f, 1.0f);
-            if (evento.nivel == NivelDiagnostico::Advertencia)
-                color = TemaEditor::color(TemaEditor::RolColor::Aviso);
-            else if (evento.nivel == NivelDiagnostico::Error ||
-                     evento.nivel == NivelDiagnostico::Critico)
-                color = TemaEditor::color(TemaEditor::RolColor::Error);
-            ImGui::TextColored(color, "[%s] [%s] %s", evento.fechaUtc.c_str(),
-                               nivel.c_str(), evento.modulo.c_str());
-            ImGui::TextWrapped("%s", evento.mensaje.c_str());
-            if (!evento.proyecto.empty())
-                ImGui::TextDisabled(Localizacion::tr(Texto::Proyecto), evento.proyecto.c_str());
-            if (!evento.traza.empty() && ImGui::TreeNode(Localizacion::etiqueta(Texto::Traza).c_str())) {
-                ImGui::TextWrapped("%s", evento.traza.c_str());
-                ImGui::TreePop();
-            }
-            ImGui::Separator();
-            ImGui::PopID();
+void StatusBarInterface::contentGUI() {
+    revisarArchivoLog();
+    const std::vector<Linea> lineas = recogerLineas();
+    const bool buscando = !Busqueda::filtroVacio(busqueda_);
+
+    ImDrawList* lista = ImGui::GetWindowDrawList();
+    const Widgets::Paleta paleta = Widgets::paleta();
+    const float ancho = ImGui::GetContentRegionAvail().x;
+    const float alto = ImGui::GetTextLineHeight() + Ui::px(8.0f);
+    const float radio = std::floor(ImGui::GetTextLineHeight() * 0.36f);
+    const float xHora = Ui::px(28.0f);
+    const float xTexto = xHora + ImGui::CalcTextSize("00:00:00").x + Ui::px(14.0f);
+    const ImVec2 inicio = ImGui::GetCursorScreenPos();
+
+    // Fondo de las filas en un canal y su contenido en otro, para que el
+    // detalle de la elegida (texto normal de ImGui) quede sobre su fondo.
+    ImDrawListSplitter capas;
+    capas.Split(lista, 2);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
+    int fila = 0;
+    float ultimo = inicio.y;
+    for (const Linea& l : lineas) {
+        if (!nivelesVisibles_[static_cast<int>(l.nivel)]) continue;
+        if (buscando && !Busqueda::coincide(l.texto, busqueda_) &&
+            !Busqueda::coincide(l.detalle, busqueda_))
+            continue;
+        const std::string clave = claveLinea(l);
+        const bool elegida = clave == elegida_;
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        ImGui::PushID(clave.c_str());
+        if (ImGui::InvisibleButton("##linea", ImVec2(ancho, alto)))
+            elegida_ = elegida ? std::string() : clave;
+        const bool encima = ImGui::IsItemHovered();
+        ImGui::PopID();
+
+        float abajo = p.y + alto;
+        capas.SetCurrentChannel(lista, 1);
+        Widgets::simboloNivel(lista, ImVec2(p.x + Ui::px(14.0f), p.y + alto * 0.5f),
+                              static_cast<Widgets::Nivel>(l.nivel), radio);
+        const float yTexto = p.y + (alto - ImGui::GetTextLineHeight()) * 0.5f;
+        if (!l.hora.empty())
+            lista->AddText(ImVec2(p.x + xHora, yTexto), ImGui::GetColorU32(ImGuiCol_TextDisabled),
+                           l.hora.c_str());
+        float derecha = p.x + ancho - Ui::px(8.0f);
+        if (l.repeticiones > 1) {
+            Widgets::insigniaCantidad(lista, derecha, p.y + alto * 0.5f, l.repeticiones);
+            derecha -= Ui::px(36.0f);
         }
+        ImGui::PushStyleColor(ImGuiCol_Text, Widgets::colorTextoNivel(static_cast<Widgets::Nivel>(l.nivel)));
+        const char* fin = l.texto.c_str() + l.texto.size();
+        const ImVec2 tam = ImGui::CalcTextSize(l.texto.c_str(), fin);
+        ImGui::RenderTextEllipsis(lista, ImVec2(p.x + xTexto, yTexto),
+                                  ImVec2(derecha, yTexto + tam.y), derecha, l.texto.c_str(), fin, &tam);
+        ImGui::PopStyleColor();
+        if (encima && !elegida && p.x + xTexto + tam.x > derecha)
+            ImGui::SetTooltip("%s", l.texto.c_str());
+
+        // La elegida muestra su detalle debajo (error completo, proyecto,
+        // traza).
+        if (elegida && !l.detalle.empty()) {
+            ImGui::SetCursorScreenPos(ImVec2(p.x + xTexto, p.y + alto));
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ancho - xTexto - Ui::px(10.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+            ImGui::TextUnformatted(l.detalle.c_str());
+            ImGui::PopStyleColor();
+            ImGui::PopTextWrapPos();
+            abajo = ImGui::GetItemRectMax().y + Ui::px(6.0f);
+            ImGui::SetCursorScreenPos(ImVec2(p.x, abajo));
+        }
+
+        capas.SetCurrentChannel(lista, 0);
+        ImVec4 fondo = fila % 2 ? paleta.caja : paleta.cabecera;
+        if (elegida) {
+            const ImVec4 a = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
+            fondo = ImVec4(a.x, a.y, a.z, 0.30f);
+        } else if (encima) {
+            fondo = paleta.cabeceraEncima;
+        }
+        lista->AddRectFilled(p, ImVec2(p.x + ancho, abajo), ImGui::GetColorU32(fondo));
+        ultimo = abajo;
+        ++fila;
     }
-    ImGui::EndChild();
+    ImGui::PopStyleVar();
+    capas.Merge(lista);
+
+    if (fila == 0) {
+        ImGui::TextDisabled("%s", Localizacion::tr(buscando ? Texto::SinResultados : Texto::SinMensajes));
+    } else {
+        lista->AddRect(inicio, ImVec2(inicio.x + ancho, ultimo), ImGui::GetColorU32(paleta.borde),
+                       Ui::px(4.0f));
+        ImGui::SetCursorScreenPos(ImVec2(inicio.x, ultimo));
+        ImGui::Dummy(ImVec2(0.0f, Ui::px(4.0f)));
+    }
 }
 
 void StatusBarInterface::printGUI() {
-    if (stateGUI) {
-        initGUI();
-        contentGUI();
-        endGUI();
-    }
-
-    // Temporizador para mensaje temporal
+    // Ya no tiene ventana propia: su contenido se dibuja en la pestana
+    // "Registro" de la Consola. Aca solo corre el temporizador del mensaje.
     if (temporizadorMensaje_ > 0.0f) {
         temporizadorMensaje_ -= Time::getDeltaTime();
         if (temporizadorMensaje_ <= 0.0f) {
             mensajeTemporal_.clear();
             temporizadorMensaje_ = 0.0f;
         }
-    }
-
-    // Notificar cambios de visibilidad al bus de GUI
-    if (busEditor && stateGUI != estadoPublicado_) {
-        EditorEvent ev;
-        ev.type = EditorEventType::VentanaEstadoCambio;
-        ev.nombreVentana = WindowNames::Status;
-        ev.abierta = stateGUI;
-        busEditor->publish(ev);
-        estadoPublicado_ = stateGUI;
     }
 }

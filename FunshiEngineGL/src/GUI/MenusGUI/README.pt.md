@@ -66,9 +66,9 @@ Todas as transições são atribuições triviais do enum `vista`.
 
 | Vista | Conteúdo |
 |---|---|
-| `Principal` | Botões centralizados: "Iniciar estúdio", "Configurar projeto" (rótulo com o nome atual), "Opções" (rótulo com o idioma atual), "Sair". |
-| `Opciones` | Título "Opções", seletor de idioma (`BeginCombo` sobre as opções do modelo) e slider de sensibilidade da câmera, "Voltar". |
-| `ConfigProyecto` | Título "Configurar projeto", `InputText` do nome do projeto (buffer de 128 na vista), "Voltar". |
+| `Principal` | Cartão centralizado: logo, nome e versão; caixa **Projeto atual** (nome, tipo 2D/3D e data da última modificação, ou um aviso se nenhum projeto foi escolhido) com o botão "Iniciar estúdio" (desabilitado sem projeto); linhas "Configurar projeto", "Opções" e "Sair" com ícone e descrição. |
+| `Opciones` | Título "Opções", caixa **Geral** com o idioma e abas segmentadas (Áudio, Aparência, Controles, Atalhos, Projetos); cada aba é uma caixa que vai até embaixo. "Voltar" centralizado embaixo. |
+| `ConfigProyecto` | À esquerda, caixa "Configurar projeto" com Criar projeto, Projetos (com a quantidade) e Importar projeto, e "Voltar" embaixo. À direita, a seção escolhida: cartões 2D/3D e caixa **Dados do projeto** (nome e botão "Criar projeto", sem janela pop-up), a lista de projetos (clique duplo entra; botão direito renomeia ou exclui) ou a importação. |
 | `Ninguna` | Menu oculto → o editor roda (equivale a "Iniciar estúdio"). |
 
 ## Opções do menu (vista Opções) — efeito ao vivo e persistência

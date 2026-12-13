@@ -353,6 +353,27 @@ static void testShadersDeSombras() {
           "el shader de mallas sabe cuantos mapas hay");
 }
 
+static void testShaderInterfaz3D() {
+    std::cout << "-- shaders: el Canvas en Camara y Mundo tiene su programa"
+              << std::endl;
+
+    BackendFalso backend;
+    Rendering::GestorShaders gestor(backend);
+
+    CHECK(gestor.tiene("ui3d"), "el gestor conoce el programa de la interfaz 3D");
+    gestor.obtener("ui3d");
+    CHECK(backend.ultimoVertex.find("uView") != std::string::npos &&
+              backend.ultimoVertex.find("uProjection") != std::string::npos,
+          "el vertice se proyecta con la camara de la pasada");
+    CHECK(backend.ultimoFragment.find("uModo") != std::string::npos,
+          "el fragmento elige color, imagen o texto");
+    CHECK(backend.ultimoFragment.find("smoothstep") != std::string::npos &&
+              backend.ultimoFragment.find("fwidth") != std::string::npos,
+          "el texto se recorta del campo de distancia con borde suave");
+    CHECK(backend.ultimoFragment.find("discard") != std::string::npos,
+          "los pixeles transparentes no se dibujan");
+}
+
 int main() {
     testPreprocesadorIncluye();
     testPreprocesadorAnidados();
@@ -361,6 +382,7 @@ int main() {
     testGestorPreprocesaElFuente();
     testGestorInvalidar();
     testShadersDeSombras();
+    testShaderInterfaz3D();
 
     std::cout << "ShadersTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

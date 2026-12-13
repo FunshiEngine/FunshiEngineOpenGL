@@ -28,6 +28,8 @@
 
 // Paneles del inspector de los componentes del Canvas. Editan los datos del
 // componente directamente, como el resto de los paneles simples.
+class EditorController;
+
 template <typename C>
 class SettingsComponenteUI : public SettingsComponent {
 protected:
@@ -48,10 +50,18 @@ public:
 
 class SettingsCanvas : public SettingsComponenteUI<Canvas> {
 public:
-    using SettingsComponenteUI::SettingsComponenteUI;
+    // `editor` da la escena para ofrecer sus camaras en el modo Camara (puede
+    // ser nulo: entonces el nombre se escribe a mano).
+    SettingsCanvas(GameObject* objeto, EditorController* editor)
+        : SettingsComponenteUI(objeto), editor_(editor) {}
 
 protected:
     void dibujar(Canvas& canvas) override;
+
+private:
+    void editarCamara(funshi::escena::Canvas& datos);
+
+    EditorController* editor_ = nullptr;
 };
 
 class SettingsRectTransformUI : public SettingsComponenteUI<RectTransformUI> {

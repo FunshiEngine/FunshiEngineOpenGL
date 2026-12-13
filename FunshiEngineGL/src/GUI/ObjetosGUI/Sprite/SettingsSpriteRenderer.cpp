@@ -27,6 +27,12 @@
 #include "../../../Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../../../Objetos/GameObject.h"
 #include "../../../Localizacion/Localizacion.h"
+#include "../../../Herramientas/IconosGUI/IconosGUI.h"
+#include "../CambioPanel.h"
+#include "../Skybox/SelectorArchivoCubemap.h"
+#include "../../Widgets/Widgets.h"
+
+#include <filesystem>
 
 using Localizacion::Texto;
 
@@ -38,51 +44,77 @@ Component* SettingsSpriteRenderer::getComponent() {
     return objetivo<SpriteRenderer>(gameObject_);
 }
 
+void SettingsSpriteRenderer::asignarTextura(const std::string& ruta) {
+    SpriteRenderer* sprite = objetivo<SpriteRenderer>(gameObject_);
+    if (!sprite || ruta == sprite->getRutaTextura()) return;
+    // Se sondea el formato antes de asignar: si no es una imagen valida, el
+    // componente no se toca. Una ruta vacia quita la textura.
+    int ancho = 0;
+    int alto = 0;
+    if (!ruta.empty() && !StbImageLoader::dimensiones(ruta, ancho, alto)) return;
+    auto buscar = CambioPanel::localizador(
+        contexto_.editor, contexto_.objeto ? contexto_.objeto : gameObject_, sprite,
+        [](GameObject* o) -> Component* { return o->getComponent<SpriteRenderer>(); });
+    const std::string anterior = sprite->getRutaTextura();
+    auto fijar = [buscar](const std::string& valor) {
+        if (auto* s = dynamic_cast<SpriteRenderer*>(buscar())) s->setRutaTextura(valor);
+    };
+    CambioPanel::ejecutar(contexto_.editor, "Cambiar la textura del sprite",
+                          [fijar, ruta]() { fijar(ruta); },
+                          [fijar, anterior]() { fijar(anterior); });
+}
+
 void SettingsSpriteRenderer::showDataComponent() {
     SpriteRenderer* sprite =
         objetivo<SpriteRenderer>(gameObject_);
     if (!sprite) return;
+    using Localizacion::tr;
 
-    // Ruta de textura: el path (o el placeholder) es el target del drag & drop
-    // de archivos. El filtro sondea el formato de imagen antes de asignar la
-    // ruta; si no es imagen valida, no se toca el componente.
-    const std::string& ruta = sprite->getRutaTextura();
-    const char* texto = ruta.empty() ? Localizacion::tr(Texto::ArrastraTextura) : ruta.c_str();
-    const float anchoBoton =
-        ImGui::CalcTextSize(texto).x + ImGui::GetStyle().FramePadding.x * 2.0f;
-    ImGui::SetNextItemWidth(anchoBoton);
-    ImGui::Button(texto);
+    // Textura: campo de imagen con icono; se le suelta una imagen del
+    // explorador o el boton redondo abre la lista de imagenes del proyecto
+    // (con "Ninguna" para quitarla).
+    const std::string ruta = sprite->getRutaTextura();
+    const std::string nombre = std::filesystem::path(ruta).filename().string();
+    Widgets::CampoObjeto campo;
+    campo.nombre = nombre.c_str();
+    campo.nombreVacio = tr(Texto::NingunaImagen);
+    campo.detalle = ruta.c_str();
+    if (contexto_.iconos && !ruta.empty())
+        campo.icono = contexto_.iconos->getIconoPorExtension(SelectorArchivoProyecto::extension(ruta));
+    const Widgets::AccionCampoObjeto accion = Widgets::campoObjeto(tr(Texto::Textura), campo);
     if (ImGui::BeginDragDropTarget()) {
-        if (const ImGuiPayload* payload =
-                ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
-            const char* rutaNueva =
-                static_cast<const char*>(payload->Data);
-            int ancho = 0;
-            int alto = 0;
-            if (StbImageLoader::dimensiones(rutaNueva, ancho, alto))
-                sprite->setRutaTextura(rutaNueva);
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
+            if (payload->Data) asignarTextura(static_cast<const char*>(payload->Data));
         }
         ImGui::EndDragDropTarget();
     }
-    ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Quitar).c_str())) sprite->setRutaTextura(std::string());
+    if (accion.elegir)
+        selector_.abrir(contexto_, [](const std::string& r) {
+            return SelectorArchivoCubemap::esImagenCubemap(r);
+        });
+    SelectorArchivoProyecto::Textos textos;
+    textos.pista = tr(Texto::BuscarArchivo);
+    textos.vacia = tr(Texto::SinArchivosEnProyecto);
+    textos.ninguno = tr(Texto::NingunaImagen);
+    std::string elegida;
+    if (selector_.dibujar(contexto_, ruta, textos, elegida)) asignarTextura(elegida);
 
     float tamano[2] = {sprite->getTamano()[0], sprite->getTamano()[1]};
-    if (ImGui::DragFloat2(Localizacion::etiqueta(Texto::Tamano).c_str(), tamano, 0.05f, 0.0f, 0.0f, "%.3f"))
+    if (Widgets::campoVector2(tr(Texto::Tamano), tamano, 0.05f, 0.0f, 0.0f, "%.3f"))
         sprite->setTamano(tamano[0], tamano[1]);
 
     float tinte[4] = {sprite->getTint()[0], sprite->getTint()[1],
                       sprite->getTint()[2], sprite->getTint()[3]};
-    if (ImGui::ColorEdit4(Localizacion::etiqueta(Texto::Tinte).c_str(), tinte))
+    if (Widgets::campoColor4(tr(Texto::Tinte), tinte))
         sprite->setTint(tinte[0], tinte[1], tinte[2], tinte[3]);
 
     float uv[4] = {sprite->getUvRect()[0], sprite->getUvRect()[1],
                    sprite->getUvRect()[2], sprite->getUvRect()[3]};
-    if (ImGui::DragFloat4(Localizacion::etiqueta(Texto::RegionUV).c_str(), uv, 0.01f, 0.0f, 1.0f, "%.3f"))
+    if (Widgets::campoVector(tr(Texto::RegionUV), uv, 4, 0.01f, 0.0f, 1.0f, "%.3f"))
         sprite->setUvRect(uv[0], uv[1], uv[2], uv[3]);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip(
-            "%s", Localizacion::tr(Texto::U0V0U1V1Recorte));
+            "%s", tr(Texto::U0V0U1V1Recorte));
 
-    ImGui::TextDisabled("%s", Localizacion::tr(Texto::ElOrdenEnPantallaLo));
+    Widgets::nota("%s", tr(Texto::ElOrdenEnPantallaLo));
 }

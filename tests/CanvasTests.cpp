@@ -342,6 +342,8 @@ void elementosResueltos() {
           "con el canvas fuera del modo pantalla no cuenta");
 }
 
+void pruebasCanvas3D();
+
 int main() {
     recoleccion();
     ordenYRectangulos();
@@ -349,6 +351,7 @@ int main() {
     raton();
     requisitoCanvas();
     elementosResueltos();
+    pruebasCanvas3D();
     if (fallos == 0) {
         std::cout << "OK: " << total << " comprobaciones" << std::endl;
         return 0;

@@ -21,6 +21,7 @@
 
 #include <functional>
 #include <string>
+#include <unordered_set>
 
 #include "../../Herramientas/TreeGUI/TreeGUI.h"
 
@@ -29,6 +30,7 @@ class SceneRegistry;
 class EditorController;
 class EventBus;
 class IconosGUI;
+class CatalogoIconos;
 
 /**
  * Widget reutilizable que dibuja la jerarquia de la escena: una fila por
@@ -59,7 +61,14 @@ public:
     void setNombreEscena(std::function<std::string()> nombre) {
         nombreEscena_ = std::move(nombre);
     }
+    // Icono de cada fila segun el componente principal del objeto.
+    void setResolutorIconos(const CatalogoIconos* resolutor);
+    // Texto del buscador: muestra los objetos cuyo nombre lo contiene y sus
+    // padres (abiertos), y oculta el resto. nullptr o "" muestra todo.
+    void setFiltro(const char* filtro);
     void draw();
+    // true si el ultimo draw() con filtro no encontro ningun objeto.
+    bool sinResultados() const noexcept { return sinResultados_; }
 
 
 private:
@@ -74,12 +83,25 @@ private:
     void dibujarDialogosModales();
     void manejarAtajos();
     static bool esDescendiente(GameObject* nodo, GameObject* ancestro);
+    void prepararFiltro();
+    ImTextureID iconoDe(GameObject* object) const;
 
     SceneRegistry* scene = nullptr;
     EditorController* editor = nullptr;
     EventBus* events = nullptr;
     size_t eventSubscription = 0;
     IconosGUI* iconosGUI = nullptr;
+    const CatalogoIconos* resolutorIconos_ = nullptr;
+
+    // Buscador: texto vigente, objetos que se muestran con el filtro y
+    // objetos que tienen hijos (sin hijos la fila no lleva flecha).
+    std::string filtro_;
+    std::unordered_set<const GameObject*> visibles_;
+    std::unordered_set<const GameObject*> conHijos_;
+    bool sinResultados_ = false;
+    // Borde izquierdo de las filas: el fondo de la seleccion va de aca al
+    // borde derecho, cubriendo tambien la sangria de los hijos.
+    float izquierdaFilas_ = 0.0f;
 
     // Nodos abiertos en la jerarquia (estado de colapso persistente).
     TreeIG::OpenState openNodes;

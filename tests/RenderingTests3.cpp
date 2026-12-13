@@ -41,6 +41,37 @@ void testShaderSprites() {
           "el fragment aplica el tinte y descarta los fragmentos transparentes");
 }
 
+// Barra de la vista de escena: en Edicion cada boton manda sobre su ayuda; la
+// malla ademas necesita un backend que dibuje aristas.
+void testAyudasVistaEscenaEnEdicion() {
+    OpcionesVistaEscena opciones;
+    AyudasVistaEscena ayudas = resolverAyudasVistaEscena(opciones, false, true);
+    CHECK(ayudas.grilla && ayudas.gizmos && !ayudas.malla,
+          "de entrada la vista va sombreada con grilla y gizmos");
+
+    opciones.malla = true;
+    opciones.grilla = false;
+    ayudas = resolverAyudasVistaEscena(opciones, false, true);
+    CHECK(ayudas.malla && !ayudas.grilla && ayudas.gizmos,
+          "Malla y Grilla apagada cambian solo lo suyo");
+
+    opciones.gizmos = false;
+    ayudas = resolverAyudasVistaEscena(opciones, false, true);
+    CHECK(!ayudas.gizmos, "Gizmos apagado esconde flechas y marcadores");
+
+    ayudas = resolverAyudasVistaEscena(opciones, false, false);
+    CHECK(!ayudas.malla, "sin aristas en el backend la escena queda sombreada");
+}
+
+// En Juego no hay ayudas del editor ni malla, se elija lo que se elija.
+void testAyudasVistaEscenaEnJuego() {
+    OpcionesVistaEscena opciones;
+    opciones.malla = true;
+    const AyudasVistaEscena ayudas = resolverAyudasVistaEscena(opciones, true, true);
+    CHECK(!ayudas.grilla && !ayudas.gizmos && !ayudas.malla,
+          "en Juego no se dibuja grilla, gizmos ni malla");
+}
+
 int main() {
     testConstantes();
     testVacio();
@@ -68,6 +99,8 @@ int main() {
     testCacheCubemapClave();
     testPrimitivaQuad2D();
     testShaderSprites();
+    testAyudasVistaEscenaEnEdicion();
+    testAyudasVistaEscenaEnJuego();
 
     std::cout << "Resultado: " << (total - fallos) << "/" << total
               << " OK" << std::endl;

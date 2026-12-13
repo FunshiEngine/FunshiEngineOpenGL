@@ -91,7 +91,12 @@ void GizmoController::procesarSeleccion(ImGuiIO& io, CameraComponent* camara,
     // disparador que enciende las interfaces de edicion (el mismo sistema que
     // activa el gizmo). Clic en zona vacia deselecciona y vuelve a la
     // navegacion libre (gizmo e interfaces se ocultan).
-    const bool puedeSeleccionar = vpEnPanel_ ? vpHovered_ : !io.WantCaptureMouse;
+    // En el panel cuenta solo la imagen de la escena: un clic en la barra de
+    // arriba (Escritorio, Malla, Grilla...) no deselecciona.
+    const bool dentroImagen = io.MousePos.x >= rx && io.MousePos.x < rx + rw &&
+                              io.MousePos.y >= ry && io.MousePos.y < ry + rh;
+    const bool puedeSeleccionar =
+        vpEnPanel_ ? (vpHovered_ && dentroImagen) : !io.WantCaptureMouse;
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !cambioSeleccionBloqueado_) {
         if (puedeSeleccionar && !isCapturingInput()) {
             GameObject* clicked =

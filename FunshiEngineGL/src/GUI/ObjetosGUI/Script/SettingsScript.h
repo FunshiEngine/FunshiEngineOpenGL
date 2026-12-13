@@ -20,6 +20,7 @@
 #define SETTINGSSCRIPT_H
 #include "../SettingsComponent.h"
 #include "../../../Objetos/Componentes/Scripting/Script.h"
+#include "../SelectorArchivoProyecto.h"
 
 class SettingsScript : public SettingsComponent {
 protected:
@@ -30,6 +31,7 @@ protected:
     // al SIGUIENTE frame: compilar con cl.exe/javac adentro del handler de
     // drop congelaba la ventana en plena interaccion de ImGui (H-4).
     bool cargaDiferidaPendiente_ = false;
+    SelectorArchivoProyecto selector_;
 public:
     explicit SettingsScript(Script* script);
     void iniciarEdicionNombre();

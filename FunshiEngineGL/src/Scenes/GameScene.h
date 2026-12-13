@@ -36,8 +36,11 @@
 #include "../Objetos/Componentes/Render/ResolvedorMateriales.h"
 #include "../Particulas/SistemaParticulas.h"
 #include "Editor/HerramientaCanvas.h"
+#include "Editor/HerramientaCanvas3D.h"
 #include "Editor/OperacionGizmo.h"
+#include "Editor/OpcionesVistaEscena.h"
 #include "../WebUI/EstadoInterfaces.h"
+#include "../UI/EntradaUI.h"
 #include "../GUI/SimuladorMovil/SimuladorTelefonoGUI.h"
 #include "Juego/OverlayInterfaces.h"
 #include "Indice/CambioEscenaJuego.h"
@@ -215,6 +218,9 @@ private:
     // Objetos con Canvas de la escena, recolectados en el frame en su orden
     // de dibujo (el ultimo queda encima).
     std::vector<GameObject*> canvasesJuego_;
+    // Canvas en modo Camara y Mundo: se dibujan en la escena y reciben el
+    // raton por un rayo desde la camara del juego.
+    std::vector<GameObject*> canvases3DJuego_;
     std::vector<InterfazGrafica*> interfacesGraficas_;
     // Dimension del proyecto (2D plano / 3D con profundidad). La fija main y el
     // gestor de proyectos antes de cargar la escena; gobierna la siembra de la
@@ -265,6 +271,9 @@ private:
     SimuladorTelefonoGUI simuladorTelefono_;
     // Edicion del Canvas seleccionado sobre la vista de la escena.
     HerramientaCanvas herramientaCanvas_;
+    HerramientaCanvas3D herramientaCanvas3D_;
+    // Sombreado|Malla y Grilla|Gizmos de la barra de la vista de escena.
+    OpcionesVistaEscena opcionesVistaEscena_;
     struct MargenesSegurosUI {
         float izquierda = 0.0f;
         float derecha = 0.0f;
@@ -391,6 +400,10 @@ public:
     // Si el puntero esta encima de un boton del HUD nativo: el juego no debe
     // seguir girando la camara con el raton mientras el boton lo tiene.
     bool ratonSobreInterfazNativa() const noexcept;
+    // Raton de los Canvas en modo Camara y Mundo (despues de los de Pantalla:
+    // si ya lo tomo uno de ellos, estos lo reciben bloqueado).
+    void actualizarCanvas3D(const EntradaUI& entrada, Vec2UI raton,
+                            float anchoVista, float altoVista, bool capturado);
     void gameScene();
     void setGizmoOperation(OperacionGizmo operation);
     OperacionGizmo getGizmoOperation() const;
@@ -454,6 +467,8 @@ public:
     // camara activa, activa su vista previa y la deja seleccionada para
     // ubicarla con el gizmo. Ventana "Camaras" -> "Agregar camara".
     GameObject* agregarCamaraEnVistaActiva();
+    // Crea un objeto simple en la raiz (deshacible) y lo selecciona.
+    GameObject* crearObjetoSimple();
 
     // Visibilidad de los paneles del editor; E solo cambia esta bandera y no
     // altera la seleccion ni los overlays de Depuracion.

@@ -64,12 +64,23 @@ GUIManager::GUIManager(GLFWwindow* window)
     resolutorIconos =
         std::make_unique<CatalogoIconos>(*iconosGUI, *reglaIconos);
     settingGUI->setResolutorIconos(resolutorIconos.get());
+    selecteableGUI->setResolutorIconos(resolutorIconos.get());
+    settingGUI->setIconosGUI(iconosGUI.get());
+    settingGUI->setArchivos(fileManager.get());
     menuBarGUI->setIconosGUI(iconosGUI.get());
+    menuGUI->setIconosGUI(iconosGUI.get());
     statusBarGUI = std::make_unique<StatusBarInterface>(true);
     // La barra de estado es donde el explorador avisa del resultado de una
     // importacion (archivos pegados o arrastrados, errores al copiar).
     contentOfThisFolder->setStatusBar(statusBarGUI.get());
     terminalGUI = std::make_unique<TerminalInterface>(true);
+    // El registro ya no tiene ventana propia: se dibuja en la Consola.
+    terminalGUI->setContenidoRegistro(
+        [estado = statusBarGUI.get()] { estado->contentGUI(); });
+    terminalGUI->setBarraRegistro(
+        [estado = statusBarGUI.get()] { estado->dibujarBarraRegistro(); });
+    menuBarGUI->setMostrarRegistro(
+        [consola = terminalGUI.get()] { consola->mostrarRegistro(); });
     // Cada ventana se registra al crearse: el gestor no lleva una lista fija,
     // asi que agregar una ventana no obliga a tocar el estado ni el menu. La
     // ventana se registra DESPUES de existir: registrarla antes guardaria un
@@ -80,7 +91,6 @@ GUIManager::GUIManager(GLFWwindow* window)
     registrarVentana(treeFilesGUI.get());
     registrarVentana(contentOfThisFolder.get());
     registrarVentana(dockSpaceGUI.get());
-    registrarVentana(statusBarGUI.get());
     registrarVentana(terminalGUI.get());
     // Editor de texto: oculto hasta que se abre un archivo (o desde Ventanas).
     editorTextoGUI = std::make_unique<EditorTextoInterface>();

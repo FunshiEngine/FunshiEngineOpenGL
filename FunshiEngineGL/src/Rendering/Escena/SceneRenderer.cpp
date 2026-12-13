@@ -30,6 +30,7 @@ SceneRenderer::SceneRenderer(Rendering::Backend::IRenderBackend& backend)
     tilemapRenderer_.setBackend(backend);
     terrenoRenderer_.setBackend(backend);
     particulasRenderer_.setBackend(&backend);
+    canvasRenderer3D_.setBackend(backend);
 }
 
 SceneRenderer::~SceneRenderer() = default;
@@ -40,6 +41,7 @@ void SceneRenderer::setTextureManager(TextureManager* textureManager) noexcept {
     tilemapRenderer_.setTextureManager(textureManager);
     terrenoRenderer_.setTextureManager(textureManager);
     particulasRenderer_.setTextureManager(textureManager);
+    canvasRenderer3D_.setTextureManager(textureManager);
 }
 
 void SceneRenderer::setResolvedorMateriales(
@@ -57,6 +59,7 @@ void SceneRenderer::setGestorShaders(Rendering::GestorShaders* gestorShaders) no
     tilemapRenderer_.setGestorShaders(gestorShaders);
     terrenoRenderer_.setGestorShaders(gestorShaders);
     particulasRenderer_.setGestorShaders(gestorShaders);
+    canvasRenderer3D_.setGestorShaders(gestorShaders);
 }
 
 void SceneRenderer::destruir() {
@@ -79,6 +82,7 @@ void SceneRenderer::destruir() {
     // contexto GL todavia vive).
     spriteRenderer_.destruir();
     particulasRenderer_.destruir();
+    canvasRenderer3D_.destruir();
     // Mallas horneadas por tilemap, su shader y sus texturas de atlas.
     tilemapRenderer_.destruir();
     // Texturas, quadtrees y grilla de los terrenos.
@@ -106,6 +110,12 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
     // pasadas (el mapa depende de la luz, no de la camara). Va antes que las
     // vistas previas para que estas tambien vean la sombra.
     prepararSombras(ctx, camara);
+    // Los lotes de los Canvas que no se dibujen en este frame se liberan al
+    // salir, sea cual sea el camino.
+    struct FinFrameCanvas {
+        Rendering::CanvasRenderer3D& r;
+        ~FinFrameCanvas() { r.finFrame(); }
+    } finFrameCanvas{canvasRenderer3D_};
 
     dibujarViewportsPrevios(ctx);
 
@@ -260,6 +270,12 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     // la unica via de iluminacion que queda.
     prepararLucesFrame(ctx);
 
+    // Vista "Malla": objetos, terrenos, tilemaps y sprites con solo sus
+    // aristas. El cielo y la grilla ya se dibujaron y las particulas y la
+    // guia de eje quedan como siempre.
+    const bool enMalla = esPasadaPrincipal && ctx.modoMalla;
+    if (enMalla) backend.setWireframeEnabled(true);
+
     dibujarGameObjectsConOjo(ctx, camaraOjo, view, projection);
 
     // Terrenos: opacos, con el entorno de luces que acaba de usar la pasada
@@ -273,10 +289,16 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     // Sprites 2D: despues de las mallas (que ya escribieron profundidad) y
     // antes de la guia de eje, para que la recta del editor quede por encima.
     dibujarSprites(ctx, view, projection);
+    if (enMalla) backend.setWireframeEnabled(false);
 
     // Particululas: despues de los sprites, para que el humo y las chispas
     // queden por encima del plano de juego.
     dibujarParticulas(ctx, view, projection);
+
+    // Canvas en modo Camara y Mundo: despues de todo lo opaco y lo
+    // transparente de la escena, para mezclarse encima de lo que tapan.
+    dibujarCanvas3D(ctx, view, projection, camaraOjo, viewportAncho,
+                    viewportAlto, esPasadaPrincipal);
 
     // Guia de eje: despues de los objetos para que la recta se vea por encima
     // de la malla, y solo en la pasada principal.

@@ -19,6 +19,7 @@
 #include "UIRenderer.h"
 
 #include "../../Assets/Imagenes/TextureManager.h"
+#include "../../UI/EstiloWidgetUI.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -28,14 +29,9 @@
 
 namespace {
 
-// Margen interior de los widgets con texto (en pixeles).
-constexpr float kMargenTexto = 2.0f;
+using EstiloWidgetUI::kMargenTexto;
 // Redondeo de los rectangulos (en pixeles).
 constexpr float kRedondeo = 2.0f;
-// Cuanto se aclara el boton que tiene el raton encima.
-constexpr float kClaroHover = 0.25f;
-// Cuanto se oscurece un boton que no acepta el raton.
-constexpr float kAtenuadoInactivo = 0.6f;
 
 // Convierte un color 0..1 al color empaquetado de ImGui.
 ImU32 colorU32(const ColorUI& color) {
@@ -185,22 +181,8 @@ void UIRenderer::dibujar(const LienzoUI& lienzo, const SistemaUI& sistema,
             break;
         }
         case TipoWidgetUI::Boton: {
-            ColorUI fondo = widget.color;
-            if (!widget.interactivo) {
-                fondo.r *= kAtenuadoInactivo;
-                fondo.g *= kAtenuadoInactivo;
-                fondo.b *= kAtenuadoInactivo;
-            } else if (widget.coloresDeEstado) {
-                if (sistema.pulsadoIndice(i)) {
-                    fondo = widget.colorPulsado;
-                } else if (sistema.sobreIndice(i)) {
-                    fondo = widget.colorSobre;
-                }
-            } else if (sistema.sobreIndice(i)) {
-                fondo.r = std::min(1.0f, fondo.r + kClaroHover);
-                fondo.g = std::min(1.0f, fondo.g + kClaroHover);
-                fondo.b = std::min(1.0f, fondo.b + kClaroHover);
-            }
+            const ColorUI fondo = EstiloWidgetUI::fondoBoton(
+                widget, sistema.sobreIndice(i), sistema.pulsadoIndice(i));
             const ImTextureID texturaBoton = widget.rutaTextura.empty()
                                                  ? ImTextureID_Invalid
                                                  : texturaDe(widget.rutaTextura);

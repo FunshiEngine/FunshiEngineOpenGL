@@ -46,6 +46,12 @@ int fallos = 0;
         }                                                                     \
     } while (0)
 
+// El catalogo arma las rutas con '/', y fs::path usa '\\' en Windows: se
+// comparan ya normalizadas para que la prueba valga en los dos sistemas.
+bool mismaRuta(const std::string& a, const fs::path& b) {
+    return fs::path(a).lexically_normal() == b.lexically_normal();
+}
+
 void escribirTexto(const fs::path& ruta, const std::string& texto) {
     std::ofstream f(ruta, std::ios::trunc);
     f << texto;
@@ -185,8 +191,8 @@ int main() {
         escribirTexto(scenes / "Scene.db", "x");
         CHECK(CatalogoEscenasJuego::leerExportado(scenes.string(), leido, error) &&
                   leido.escenas.size() == 1 && leido.actual == kIdPrincipal &&
-                  leido.escenas[0].rutaBBDD == (scenes / "Scene.db").string() &&
-                  leido.escenas[0].rutaDir == (scenes / "SceneDir").string(),
+                  mismaRuta(leido.escenas[0].rutaBBDD, scenes / "Scene.db") &&
+                  mismaRuta(leido.escenas[0].rutaDir, scenes / "SceneDir"),
               "un juego exportado antes de las escenas usa scenes/Scene.db");
         const nlohmann::json j = CatalogoEscenasJuego::exportadoAJson(i, camaras);
         escribirTexto(scenes / "Escenas.json", j.dump());
@@ -195,8 +201,8 @@ int main() {
               "el juego exportado arranca en la escena inicial");
         const auto* principal = CatalogoEscenasJuego::porId(leido, kIdPrincipal);
         CHECK(principal && principal->camaraActivaId == 4 &&
-                  principal->rutaBBDD == (scenes / kIdPrincipal / "Scene.db").string() &&
-                  principal->rutaDir == (scenes / kIdPrincipal / "SceneDir").string(),
+                  mismaRuta(principal->rutaBBDD, scenes / kIdPrincipal / "Scene.db") &&
+                  mismaRuta(principal->rutaDir, scenes / kIdPrincipal / "SceneDir"),
               "cada escena exportada vive en scenes/<id>/ con su camara");
         escribirTexto(scenes / "Escenas.json", R"({"version":1,"inicial":"zz","escenas":[
             {"id":"../fuera","nombre":"Mala"},{"id":5,"nombre":"Rara"},
