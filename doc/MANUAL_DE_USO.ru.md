@@ -1225,6 +1225,126 @@ FunshiEngine-DATA\Exportaciones\MiJuego\MiJuego.exe
   компонента их не повторяет: в ней остаются назначенный исходник и его поля
   SerializeField.
 
+### Фоновые задачи
+
+Долгое вычисление (поиск пути, генерация карты, чтение большого файла) не
+должно тормозить игру. Скрипт отправляет его в другой поток и получает
+результат в главном потоке:
+
+```cpp
+enSegundoPlano([this] { ruta = buscarCamino(destino); },  // другой поток
+               [this] { seguir(ruta); });                  // главный поток
+despues(2.0f, [this] { abrirPuerta(); });   // через 2 с игрового времени (пауза не считается)
+```
+
+- В фоновой работе нельзя использовать `api` и `servicios`: вне главного
+  потока они ничего не делают и пишут предупреждение в журнал. Сначала
+  прочитайте данные, затем вычислите и примените результат во второй функции.
+- `enHiloPrincipal(f)` выполняет `f` перед следующим `onUpdate`; её можно
+  вызывать из фоновой работы. `cancelarTarea(id)` отменяет задачу; внутри
+  долгой работы `tareaCancelada()` подсказывает, стоит ли прерваться.
+  `esHiloPrincipal()` сообщает, в каком потоке выполняется код.
+- Всё запрошенное принадлежит скрипту: оно отменяется само, когда скрипт
+  останавливается, перезагружается или меняется сцена.
+- Java: `Nativo.tareaEnSegundoPlano(trabajo, alTerminar)`,
+  `Nativo.tareaDespues(segundos, f)` и т. д. Kotlin: `Tareas.enSegundoPlano({ ... }) { r -> ... }`.
+  Rust: `ctx.tareas().en_segundo_plano(...)`.
+
+### Сетевые игры
+
+Один игрок открывает партию (сервер), остальные подключаются. Сообщения
+имеют тип (имя) и данные, собранные с помощью `EscritorMensaje`; читаются
+они через `LectorMensaje` в том же порядке.
+
+```cpp
+void onStart(GameObject*) override {
+    red().alConectarJugador([](int jugador) { /* кто-то вошёл */ });
+    red().alRecibir("disparo", [this](int jugador, MotorScript::LectorMensaje& m) {
+        float x = m.real();
+        float z = m.real();
+        disparar(jugador, x, z);
+    });
+    red().iniciarServidor(7777);              // или red().conectar("192.168.0.10", 7777)
+}
+// ...
+red().enviarATodos("disparo",
+                   MotorScript::EscritorMensaje().real(x).real(z),
+                   MotorScript::CanalRed::EnOrden);
+```
+
+- `iniciarServidor(puerto, maxJugadores, clave, idJuego, dedicado)`: с
+  `clave` войти может только тот, кто её знает; ненулевой `idJuego` не
+  пускает другие игры; при `dedicado` сервер сам не играет.
+  `conectar(direccion, puerto, clave, datosEntrada)` принимает IP или имя
+  хоста; `datosEntrada` приходит на сервер, который решает в `alPedirEntrada`.
+  `desconectar()` закрывает соединение.
+- Каналы: `NoConfiable` (может потеряться; для часто отправляемых позиций, до
+  1100 байт), `Confiable` (доходит всегда) и `EnOrden` (доходит всегда и по
+  порядку).
+- `enviar(jugador, ...)` отправляет одному игроку; `enviarATodos` — от сервера
+  всем или от клиента серверу. Сервер — это игрок 0.
+- Уведомления: `alConectarJugador`, `alDesconectarJugador(jugador, motivo)`,
+  `alConectarse`, `alFallarConexion(motivo)`, `alPerderConexion(motivo)`,
+  `alPedirEntrada(jugador, texto)` и `alEscenaListaEnTodos(escena)`. Каждое
+  возвращает id для `quitarOyente`. Слушатели принадлежат скрипту и
+  удаляются при его остановке или перезагрузке.
+- Партия продолжается при смене сцены и во время паузы (сообщения, пришедшие
+  в паузе, ждут продолжения игры). Она закрывается при остановке игры.
+- `miId()`, `jugadores()`, `ping(jugador)`, `perdida(jugador)` и
+  `ultimoMotivo()` показывают состояние партии.
+- Прежние сетевые функции таблицы `servicios` (`redIniciarHost`,
+  `redConectar`, `redEnviar`, `redRecibir`...) продолжают работать.
+- Java и Kotlin используют класс `Red`: `Red.iniciarServidor(7777)`,
+  `Red.alRecibir("disparo", (jugador, m) -> { float x = m.real(); })`.
+  Rust: `ctx.red()` с `Escritor` и `Lector`.
+- По сети передаются сообщения: каждый скрипт сам решает, какие объекты
+  обновлять по ним. Объекты не копируются автоматически с одной машины на
+  другую.
+
+### Сцены и данные партии
+
+В проекте может быть несколько сцен. Из скриптов:
+
+```cpp
+escenas().cargar("Nivel 2");      // по имени или id, в конце кадра
+escenas().cargarIndice(1);        // по позиции в списке проекта
+escenas().recargar();             // та же сцена с начала
+
+escenas().alCargarEscena([this](const std::string& escena, const std::string& anterior) {
+    // новая сцена открыта, и все её скрипты прошли через onStart
+});
+escenas().alDescargarEscena([this](const std::string& escena, const std::string& siguiente) {
+    partida().fijar("vidas", vidas);  // до остановки скриптов
+});
+```
+
+- В каждом кадре учитывается только первый запрос на смену сцены. `actual()`,
+  `actualId()`, `actualIndice()`, `cantidad()`, `nombre(i)` и `existe(nombre)`
+  описывают список сцен. При входе в Play `alCargarEscena` приходит с пустым
+  `anterior`.
+- Фоновая музыка продолжает играть при смене сцены, если новая сцена не
+  приносит свою. Если у неё есть свой компонент Музыка, играет он.
+- **Данные партии:** `partida()` хранит именованные значения (число, текст,
+  да/нет или JSON), которые переходят из сцены в сцену и переживают
+  перезагрузку скриптов. Они стираются при остановке игры.
+
+```cpp
+partida().fijar("vidas", 3);
+partida().fijarJson("inventario", R"({"llaves":2})");
+int vidas = static_cast<int>(partida().numero("vidas", 3));
+partida().guardar("partidas/ranura1.json");   // относительно папки игры
+partida().cargar("partidas/ranura1.json");    // при ошибке ничего не меняется
+```
+
+- **По сети:** сервер вызывает `red().cambiarEscenaParaTodos("Nivel 2")`. Все
+  загружают сцену, и когда все готовы, сервер получает
+  `alEscenaListaEnTodos`. Пока сцена загружается, входящие сообщения ждут
+  скриптов новой сцены и не теряются. Опоздавший игрок сразу попадает в сцену
+  партии.
+- Java: классы `Escena` и `Partida` (`Escena.alCargar((escena, anterior) -> { })`,
+  `Partida.fijar("vidas", 3)`). Kotlin: `Escenas.alCargarEscena { escena, anterior -> }`
+  и `Partida`. Rust: `ctx.escenas().al_cargar_escena(...)` и `ctx.partida()`.
+
 ---
 
 ## 14. Скрипты на C++: полный справочник
