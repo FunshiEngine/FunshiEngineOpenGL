@@ -113,12 +113,29 @@ void CatalogoPropiedades::registrarInterfaz() {
 
     // --- Canvas (interfaz de juego nativa) -------------------------------
     // Los elementos son objetos hijos con sus propios componentes; aqui solo
-    // se expone el orden de dibujo entre canvases.
+    // se exponen el orden de dibujo entre canvases y donde se dibuja.
     registrar("Canvas", {
         propiedadEntera<Canvas>(
             "orden", "Orden de dibujo",
             [](Canvas* c) { return static_cast<int>(c->datos().orden); },
             [](Canvas* c, int v) { c->datos().orden = v; }),
+        conDefecto(propiedadEnumeracion<Canvas>(
+            "renderMode", "Modo", {"Pantalla", "Camara", "Mundo"},
+            [](Canvas* c) { return static_cast<int>(c->datos().modo); },
+            [](Canvas* c, int v) { c->datos().modo = static_cast<std::uint8_t>(v); }),
+            "Pantalla"),
+        propiedadTexto<Canvas>(
+            "camera", "Camara (vacio: la activa del juego)",
+            [](Canvas* c) { return c->datos().camara; },
+            [](Canvas* c, const std::string& v) { c->datos().camara = v; }),
+        conDefecto(conMinimo(propiedadFlotante<Canvas>(
+            "planeDistance", "Distancia a la camara",
+            [](Canvas* c) { return c->datos().distancia; },
+            [](Canvas* c, float v) { c->datos().distancia = v; }), 0.001f), "5"),
+        conDefecto(conMinimo(propiedadFlotante<Canvas>(
+            "pixelsPerUnit", "Pixeles por unidad",
+            [](Canvas* c) { return c->datos().pixelesPorUnidad; },
+            [](Canvas* c, float v) { c->datos().pixelesPorUnidad = v; }), 0.001f), "100"),
     });
 
     // --- Script ----------------------------------------------------------

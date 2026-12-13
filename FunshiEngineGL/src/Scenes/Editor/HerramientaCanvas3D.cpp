@@ -126,23 +126,54 @@ bool HerramientaCanvas3D::procesar(EditorController& editor, SceneRegistry* regi
     if (canvases.empty()) return false;
     glm::vec3 o, d;
     if (!rayo(vista, camaraEditor, o, d)) return false;
-    const std::vector<Canvas3D::Impacto> impactos = Canvas3D::impactos(
+    std::vector<Canvas3D::Impacto> impactos = Canvas3D::impactos(
         canvases, objetos, camaraJuego, nullptr, o, d, vista.ancho, vista.alto);
     if (impactos.empty()) return false;
-    const Canvas3D::Impacto& impacto = impactos.front();
-    GameObject* canvas = impacto.canvas;
+    // En el editor los Canvas de camara se ven desde afuera: cuenta solo la
+    // distancia, no que en el juego vayan por encima.
+    std::stable_sort(impactos.begin(), impactos.end(),
+                     [](const Canvas3D::Impacto& a, const Canvas3D::Impacto& b) {
+                         return a.t < b.t;
+                     });
 
-    float ancho = 0.0f, alto = 0.0f;
-    Canvas3D::tamano(*canvas, vista.ancho, vista.alto, ancho, alto);
-    const std::vector<RecolectorCanvas::ElementoCanvas> elementos =
-        RecolectorCanvas::resolver(*canvas, ancho, alto);
+    // Gana el Canvas mas cercano con un elemento bajo el raton; las zonas
+    // vacias no tapan a los de atras. Si ninguno tiene elemento ahi, se
+    // elige el Canvas de Mundo mas cercano y, si no hay, el primero.
+    const Canvas3D::Impacto* elegidoImpacto = nullptr;
+    std::vector<RecolectorCanvas::ElementoCanvas> elementos;
     const RecolectorCanvas::ElementoCanvas* arriba = nullptr;
-    for (auto it = elementos.rbegin(); it != elementos.rend(); ++it) {
-        if (it->rect.contiene(impacto.x, impacto.y)) {
-            arriba = &*it;
+    float ancho = 0.0f, alto = 0.0f;
+    auto resolverEn = [&](const Canvas3D::Impacto& i) {
+        Canvas3D::tamano(*i.canvas, vista.ancho, vista.alto, ancho, alto);
+        elementos = RecolectorCanvas::resolver(*i.canvas, ancho, alto);
+        arriba = nullptr;
+        for (auto it = elementos.rbegin(); it != elementos.rend(); ++it) {
+            if (it->rect.contiene(i.x, i.y)) {
+                arriba = &*it;
+                break;
+            }
+        }
+    };
+    for (const Canvas3D::Impacto& i : impactos) {
+        resolverEn(i);
+        if (arriba) {
+            elegidoImpacto = &i;
             break;
         }
     }
+    if (!elegidoImpacto) {
+        elegidoImpacto = &impactos.front();
+        for (const Canvas3D::Impacto& i : impactos) {
+            if (Canvas3D::modoDe(*i.canvas) == Canvas3D::Mundo) {
+                elegidoImpacto = &i;
+                break;
+            }
+        }
+        resolverEn(*elegidoImpacto);
+    }
+    const Canvas3D::Impacto& impacto = *elegidoImpacto;
+    GameObject* canvas = impacto.canvas;
+
     auto elementoDe = [&](const GameObject* objeto) -> const RecolectorCanvas::ElementoCanvas* {
         for (const auto& e : elementos)
             if (e.objeto == objeto) return &e;
