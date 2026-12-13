@@ -472,6 +472,9 @@ int main() {
         }
     }
 
+    // 7e. Script con campos vec3: carga sin depender de simbolos del motor.
+    probarScriptConVec3(dir);
+
     // 8. Limpieza.
     fs::remove_all(dir, ec);
 
