@@ -538,6 +538,13 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── UIRenderer.h/.cpp          ← dibuja la interfaz de juego nativa con el
         │   │                                draw list de ImGui (el unico punto del sistema
         │   │                                que sabe de ImGui) y cachea las texturas
+        │   ├── UI/                        ← Canvas en modo Cámara y Mundo
+        │   │   ├── AtlasFuente.h/.cpp     ← atlas SDF de Noto Sans (ASCII, Latin-1 y €),
+        │   │   │                            medidas de glifos y corte de líneas
+        │   │   ├── GeometriaCanvas.h/.cpp ← quads del lienzo ya colocado sobre el plano
+        │   │   │                            del Canvas (paneles, imágenes y texto)
+        │   │   └── CanvasRenderer3D.h/.cpp ← sube esos quads por Canvas y los dibuja con
+        │   │                                el shader "ui3d" (prueba de profundidad)
         │   ├── GrillaRenderer.h/.cpp       ← geometría/lógica de grilla infinita
         │   ├── GuiaEje.h/.cpp              ← guía de eje con contraste
         │   ├── TextureGL.h/.cpp            ← wrapper de textura 2D + cubemap
@@ -741,6 +748,11 @@ FunshiEngineGL/                          ← raíz del repo
             │                                escena: recorre TODOS los objetos y devuelve las
             │                                InterfaceComponent activas y con ruta, ordenadas por
             │                                z (lógica pura, sin GL ni GUI, probada headless)
+            ├── Juego/Canvas3D.h/.cpp     ← Canvas en modo Cámara y Mundo: su plano, los
+            │                                cortes del rayo del ratón y la oclusión por
+            │                                colisionadores
+            ├── Juego/PlanoCanvas.h/.cpp  ← plano de un Canvas: delante de una cámara o en
+            │                                el XY de un Transform; píxel ↔ punto de mundo
             ├── GizmoController.h/.cpp   ← gizmo ImGuizmo + picking (desde GameScene): estado
             │                                (operación/global/listo), arrastre con
             │                                TransformComando (historial) y congelación de
@@ -927,6 +939,15 @@ startup and loop orchestrator.
     selected Canvas over the scene view and edits its elements' rectangles
     with the mouse (move, handles and pivot, with undo); the math lives in
     `src/UI/EdicionRectUI.*`. The 3D gizmo is not used with those elements.
+  - **Camera** and **World** mode Canvases are drawn in the 3D scene.
+    `Canvas3D` and `PlanoCanvas` (`src/Scenes/Juego/`) give each one its plane
+    (in front of a camera or on its Transform's XY) and cut the mouse ray with
+    it; a closer `CubeCollider` or `EsfereCollider` blocks the click.
+    `GeometriaCanvas` turns the layout into quads on that plane and
+    `CanvasRenderer3D` draws them with the `ui3d` shader after particles, with
+    depth testing; text uses the SDF atlas from `AtlasFuente`
+    (`src/Rendering/UI/`). In the editor, `HerramientaCanvas3D` selects and
+    drags their elements with a ray from the editor camera.
   - The renderer (`src/Rendering/UIRenderer.*`) is the **only** point of the
     system that knows about ImGui: it translates the layout's rectangles into
     `AddRectFilled` / `AddText` / `AddImage` of the foreground draw list. It does
@@ -1453,7 +1474,7 @@ folder level gathers more than about ten loose files):
 | `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), resolvers, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, CanvasUI), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
 | `Rendering/` | `Lineas/`, `Mallas/` (MeshGPU, MeshRenderer, DibujoModelo), `Cielo/`, `Render2D/` (Sprite, Tilemap, Particles, UI), `Escena/` (SceneRenderer, RenderTarget, ProyeccionCamara), `Texturas/`, `Sombras/`, `Shaders/`, `Backend/`, `Preview/` |
 | `Comandos/` | `Objetos/`, `Componentes/`, `Transform/` (`IComando.h` and `GestorComandos.h` at the root) |
-| `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety); `GameScene` at the root |
+| `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety, Canvas3D, PlanoCanvas); `GameScene` at the root |
 | `Assets/` | `Mallas/`, `Imagenes/`, `Tiles/` (`AssetPath.h` and `AssetException.h` at the root) |
 | `Mods/` | `Formato/` (ZIP, manifest, version), `Carga/`, `Api/` |
 | `FileManager/` | `Portapapeles/`, `Drop/`, `Procesos/` |
@@ -1624,13 +1645,18 @@ twenty-four also build with `BUILD_ENGINE=OFF`):
   Also mouse editing: fitting the screen in the view, moving, resizing from
   each edge with the opposite one fixed and moving the pivot without moving
   the rectangle.
-- `canvas-tests` (59): the Canvas built from the hierarchy: only active
+- `canvas-tests` (99): the Canvas built from the hierarchy: only active
   Canvases that do not hang from another one are collected, the drawing order,
   the rectangles and scaling to another resolution, the button with its image
   and text, panels and images blocking the mouse while texts do not, and
   elements only being added inside a Canvas.
   Also the resolved elements with their parent rectangle, the outermost
   Canvas of an object and whether it is inside a Screen-mode Canvas.
+  Also the plane of the Camera and World modes, the ray cut, the order of the
+  hits and occlusion by a `CubeCollider`.
+- `atlas-tests` (26): the `AtlasFuente` SDF atlas: ASCII, Latin-1 and € glyphs,
+  the `?` fallback, the width of a text, UTF-8 decoding, line breaking and the
+  geometry of a panel and a text on the plane.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (format of the Status
   window's bar, clamped for `hecha > total` and `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` and

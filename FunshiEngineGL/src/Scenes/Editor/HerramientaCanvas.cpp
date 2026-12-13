@@ -25,6 +25,7 @@
 
 #include <imgui.h>
 
+#include "EdicionCanvasComun.h"
 #include "EditorController.h"
 #include "../Registro/SceneRegistry.h"
 #include "../../Comandos/Componentes/AjustarRectUIComando.h"
@@ -34,6 +35,11 @@
 #include "../../Rendering/Render2D/UIRenderer.h"
 
 namespace {
+
+using EdicionCanvasComun::escribir;
+using EdicionCanvasComun::geometriaDe;
+using EdicionCanvasComun::hijoHacia;
+using EdicionCanvasComun::iguales;
 
 // Margen alrededor del marco cuando se encuadra en la vista.
 constexpr float kMargen = 28.0f;
@@ -45,36 +51,6 @@ constexpr float kTolerancia = 3.0f;
 // Lado minimo de un elemento al redimensionarlo (pixeles de la pantalla).
 constexpr float kLadoMinimo = 2.0f;
 
-GeometriaUI geometriaDe(const funshi::escena::RectTransformUI& d) {
-    GeometriaUI g;
-    g.anclaMin = Vec2UI{d.anclaMin[0], d.anclaMin[1]};
-    g.anclaMax = Vec2UI{d.anclaMax[0], d.anclaMax[1]};
-    g.pivote = Vec2UI{d.pivote[0], d.pivote[1]};
-    g.posicion = Vec2UI{d.posicion[0], d.posicion[1]};
-    g.tamano = Vec2UI{d.tamano[0], d.tamano[1]};
-    return g;
-}
-
-void escribir(const GeometriaUI& g, funshi::escena::RectTransformUI& d) {
-    d.pivote[0] = g.pivote.x;
-    d.pivote[1] = g.pivote.y;
-    d.posicion[0] = g.posicion.x;
-    d.posicion[1] = g.posicion.y;
-    d.tamano[0] = g.tamano.x;
-    d.tamano[1] = g.tamano.y;
-}
-
-bool iguales(const funshi::escena::RectTransformUI& a,
-             const funshi::escena::RectTransformUI& b) {
-    for (int i = 0; i < 2; ++i) {
-        if (a.anclaMin[i] != b.anclaMin[i] || a.anclaMax[i] != b.anclaMax[i] ||
-            a.pivote[i] != b.pivote[i] || a.posicion[i] != b.posicion[i] ||
-            a.tamano[i] != b.tamano[i])
-            return false;
-    }
-    return true;
-}
-
 // Coordenada en la vista de un lado del asa (-1 inicio, 0 medio, 1 fin).
 float lado(float inicio, float largo, int cual) {
     return cual < 0 ? inicio : (cual > 0 ? inicio + largo : inicio + largo * 0.5f);
@@ -85,19 +61,6 @@ ImGuiMouseCursor cursorDe(LadosAsaUI lados) {
     if (lados.x == 0) return ImGuiMouseCursor_ResizeNS;
     if (lados.y == 0) return ImGuiMouseCursor_ResizeEW;
     return lados.x == lados.y ? ImGuiMouseCursor_ResizeNWSE : ImGuiMouseCursor_ResizeNESW;
-}
-
-// Hijo directo de `ancestro` en el camino hacia `objeto`, o nulo si
-// `ancestro` no contiene a `objeto`.
-GameObject* hijoHacia(GameObject* ancestro, GameObject* objeto) {
-    if (!ancestro || !objeto) return nullptr;
-    int profundidad = 0;
-    for (Entity* e = objeto; e && profundidad < 256; ++profundidad) {
-        Entity* padre = e->getParentEntity();
-        if (padre == ancestro) return dynamic_cast<GameObject*>(e);
-        e = padre;
-    }
-    return nullptr;
 }
 
 ImU32 colorAcento(const float c[4], float alfa) {
@@ -278,17 +241,8 @@ bool HerramientaCanvas::procesar(EditorController& editor, SceneRegistry* regist
     // ancestro comun que lleva al de mas arriba), asi un clic sobre la
     // etiqueta de un boton elige el boton y no el texto.
     if (arriba) {
-        GameObject* contexto = canvas_;
-        for (Entity* e = seleccionado; e; e = e->getParentEntity()) {
-            auto* go = dynamic_cast<GameObject*>(e);
-            if (go && (go == arriba->objeto || hijoHacia(go, arriba->objeto))) {
-                contexto = go;
-                break;
-            }
-            if (go == canvas_) break;
-        }
-        GameObject* elegido = hijoHacia(contexto, arriba->objeto);
-        if (!elegido) elegido = arriba->objeto;
+        GameObject* elegido = EdicionCanvasComun::elegirDelMismoNivel(
+            canvas_, seleccionado, arriba->objeto);
         if (elegido != seleccionado) editor.selectObject(elegido);
         if (const auto* e = elementoDe(elegido)) empezar(elegido, *e, Arrastre::Mover);
         return true;

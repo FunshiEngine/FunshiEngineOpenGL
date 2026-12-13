@@ -28,6 +28,9 @@
 
 #include "../../../Assets/Imagenes/StbImageLoader.h"
 #include "../../../Localizacion/Localizacion.h"
+#include "../../../Objetos/Componentes/Escena/CameraComponent.h"
+#include "../../../Scenes/Editor/EditorController.h"
+#include "../../../Scenes/Registro/SceneRegistry.h"
 #include "../../Tema/TemaEditor.h"
 
 using Localizacion::Texto;
@@ -123,12 +126,23 @@ void SettingsCanvas::dibujar(Canvas& canvas) {
         ImGui::EndDragDropSource();
     }
 
-    // Por ahora solo el modo Pantalla; Camara y Mundo llegan despues.
-    ImGui::BeginDisabled();
-    std::uint8_t modo = 0;
-    const Texto modos[] = {Texto::CanvasModoPantalla};
-    comboByte(etiqueta(Texto::CanvasModoDibujo).c_str(), modo, modos, 1);
-    ImGui::EndDisabled();
+    const Texto modos[] = {Texto::CanvasModoPantalla, Texto::CanvasModoCamara,
+                           Texto::CanvasModoMundo};
+    comboByte(etiqueta(Texto::CanvasModoDibujo).c_str(), d.modo, modos, 3);
+    if (d.modo == 1) {
+        editarCamara(d);
+        if (ImGui::DragFloat(etiqueta(Texto::CanvasDistanciaPlano).c_str(), &d.distancia,
+                             0.05f, 0.01f, 10000.0f, "%.2f"))
+            d.distancia = std::clamp(d.distancia, 0.01f, 10000.0f);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", Localizacion::tr(Texto::CanvasDistanciaAyuda));
+    } else if (d.modo == 2) {
+        if (ImGui::DragFloat(etiqueta(Texto::CanvasPixelesPorUnidad).c_str(),
+                             &d.pixelesPorUnidad, 1.0f, 1.0f, 100000.0f, "%.0f"))
+            d.pixelesPorUnidad = std::clamp(d.pixelesPorUnidad, 1.0f, 100000.0f);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", Localizacion::tr(Texto::CanvasPixelesPorUnidadAyuda));
+    }
 
     int orden = d.orden;
     if (ImGui::DragInt(etiqueta(Texto::CanvasOrden).c_str(), &orden, 0.1f)) d.orden = orden;
@@ -149,6 +163,39 @@ void SettingsCanvas::dibujar(Canvas& canvas) {
             d.mezcla = std::clamp(d.mezcla, 0.0f, 1.0f);
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", Localizacion::tr(Texto::CanvasMezclaAyuda));
+    }
+}
+
+void SettingsCanvas::editarCamara(funshi::escena::Canvas& d) {
+    // Las camaras de la escena, por nombre; la primera opcion (vacia) es la
+    // camara activa del juego.
+    std::vector<std::string> camaras;
+    SceneRegistry* escena = editor_ ? editor_->getScene() : nullptr;
+    if (ListaDE<GameObject*>* objetos = escena ? escena->getGameObjects() : nullptr;
+        objetos && !objetos->isEmpty()) {
+        for (Position<GameObject*>* pos = objetos->first(); pos;
+             pos = (pos != objetos->last()) ? objetos->next(pos) : nullptr) {
+            GameObject* o = pos->getElement();
+            if (o && o->getComponent<CameraComponent>()) camaras.emplace_back(o->inputName);
+        }
+    }
+    const char* actual =
+        d.camara.empty() ? Localizacion::tr(Texto::CanvasCamaraActiva) : d.camara.c_str();
+    if (ImGui::BeginCombo(etiqueta(Texto::CanvasCamaraObjeto).c_str(), actual)) {
+        if (ImGui::Selectable(Localizacion::tr(Texto::CanvasCamaraActiva), d.camara.empty()))
+            d.camara.clear();
+        for (const std::string& nombre : camaras) {
+            if (ImGui::Selectable(nombre.c_str(), nombre == d.camara)) d.camara = nombre;
+        }
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", Localizacion::tr(Texto::CanvasCamaraAyuda));
+    // Un nombre que ya no existe se avisa: el Canvas usa la camara activa.
+    if (!d.camara.empty() &&
+        std::find(camaras.begin(), camaras.end(), d.camara) == camaras.end() && escena) {
+        TemaEditor::texto(TemaEditor::RolColor::Aviso, "%s",
+                          Localizacion::tr(Texto::CanvasCamaraNoEncontrada));
     }
 }
 

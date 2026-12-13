@@ -192,6 +192,7 @@ void GameScene::limpiarRuntimeSimulacion() {
     estadoInterfaces_.vaciar();
     overlayInterfaces_.vaciar();
     canvasesJuego_.clear();
+    canvases3DJuego_.clear();
     interfacesGraficas_.clear();
 }
 

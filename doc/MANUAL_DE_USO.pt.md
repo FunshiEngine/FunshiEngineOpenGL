@@ -2116,7 +2116,7 @@ As variáveis disponíveis por tipo de componente (entre parênteses, os valores
 | `AudioSource` | `clipPath`, `volume`, `loop`, `autoplay` |
 | `Musica` | `volume`, `fadeDuration`, `autoplay`, `repeatList` |
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
-| `Canvas` | `orden` |
+| `Canvas` | `orden`, `renderMode` (`Pantalla`, `Camara`, `Mundo`), `camera` (nome do objeto com a câmera; vazio: a ativa do jogo), `planeDistance` (> 0), `pixelsPerUnit` (> 0) |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
 | `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
@@ -2290,7 +2290,9 @@ As duas convivem: uma cena pode ter uma interface web e um ou vários Canvas.
 ### 21.2 Componentes
 
 - **Canvas**: a raiz de uma interface.
-  - **Modo**: por enquanto só **Tela** (por cima de todo o jogo).
+  - **Modo**: **Tela** (por cima de todo o jogo), **Câmera** (num plano à
+    frente de uma câmera) ou **Mundo** (uma placa dentro da cena). Os dois
+    últimos são explicados na seção 21.6.
   - **Ordem de desenho**: entre vários Canvas, o de maior ordem fica por cima.
   - **Escala**: **Pixels constantes**, com um **Fator de escala** fixo, ou
     **Escalar com a tela**, com uma **Resolução de referência** e um valor
@@ -2388,5 +2390,50 @@ seção 15.2 (Java). Todas toleram um handle nulo (não fazem nada) e devolvem
 - As cenas salvas com o componente anterior de interface nativa
   (`UIComponent`) carregam sem ele: o motor avisa e a interface é refeita com
   um Canvas.
+
+### 21.6 Canvas no espaço: modos Câmera e Mundo
+
+Os modos **Câmera** e **Mundo** desenham o Canvas num plano da cena 3D em vez
+de por cima da janela. Os elementos, a escala e os scripts são os mesmos do
+modo Tela.
+
+- **Câmera**: o Canvas ocupa um plano à frente de uma câmera, na **Distância**
+  escolhida (em unidades de mundo), e preenche exatamente o que essa câmera vê.
+  Serve para um HUD que fica atrás dos objetos mais próximos que o plano, ou
+  para uma interface com perspectiva.
+  - **Câmera**: o objeto com a câmera. Com **Câmera ativa do jogo** segue a que
+    estiver ativa a cada momento. Se o nome não existir, o inspetor avisa e é
+    usada a ativa.
+  - Só é visto pela sua câmera. O editor também o mostra na sua vista, à frente
+    dessa câmera, para poder montá-lo.
+- **Mundo**: o Canvas é uma placa dentro da cena, no plano XY do seu Transform
+  e voltado para +Z. Move-se, gira e escala com o gizmo como qualquer objeto, e
+  os seus elementos o acompanham.
+  - **Pixels por unidade**: quantos pixels da resolução de referência cabem
+    numa unidade de mundo. Com 100, um Canvas de 400 × 200 mede 4 × 2 unidades.
+  - O tamanho do Canvas é a sua resolução de referência e não muda com a
+    janela.
+- **Profundidade e texto**: os objetos mais próximos tapam o Canvas. O texto é
+  desenhado com a fonte Noto Sans que vem com o motor e fica nítido de perto e
+  de longe. Ao exportar, o jogo leva a fonte na pasta `Fuentes`.
+- **Mouse**: o clique é calculado com um raio a partir da câmera ativa, e um
+  colisor (`CubeCollider` ou `EsfereCollider`) mais próximo que o Canvas o
+  bloqueia. Os Canvas do modo Tela recebem o mouse antes de todos. Depois, se
+  vários Canvas ficam sob o ponteiro, vão primeiro os do modo Câmera e depois do
+  mais próximo ao mais distante. Um elemento que bloqueia o mouse o corta para
+  os de trás; uma área vazia o deixa passar.
+- **Multijogador**: a rede do motor não replica objetos; cada jogador carrega
+  a mesma cena e desenha os seus Canvas. Uma placa no modo Mundo é vista por
+  todos, cada um pela sua câmera, e um HUD no modo Câmera é só do jogador
+  local. Uma mudança feita por script (um texto, ocultar o Canvas) fica nessa
+  máquina: para que os outros a vejam, o script a envia com `redEnviar` e cada
+  um a aplica ao recebê-la. Os cliques são sempre locais. Para um HUD, convém
+  deixar a câmera em **Câmera ativa do jogo**: se os avatares de outros
+  jogadores tiverem uma câmera com o mesmo nome, o nome poderia escolher uma
+  delas.
+- **No editor**: o Canvas aparece na vista de cena. Clicar num elemento o
+  seleciona e arrastá-lo o move sobre o plano do Canvas; Ctrl+Z desfaz. Clicar
+  numa área vazia seleciona o Canvas. A vista marca o contorno do Canvas e o do
+  elemento selecionado.
 
 ---

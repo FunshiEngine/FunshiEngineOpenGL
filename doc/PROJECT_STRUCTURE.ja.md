@@ -524,6 +524,13 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── UIRenderer.h/.cpp          ← dibuja la interfaz de juego nativa con el
         │   │                                draw list de ImGui (el unico punto del sistema
         │   │                                que sabe de ImGui) y cachea las texturas
+        │   ├── UI/                        ← Canvas en modo Cámara y Mundo
+        │   │   ├── AtlasFuente.h/.cpp     ← atlas SDF de Noto Sans (ASCII, Latin-1 y €),
+        │   │   │                            medidas de glifos y corte de líneas
+        │   │   ├── GeometriaCanvas.h/.cpp ← quads del lienzo ya colocado sobre el plano
+        │   │   │                            del Canvas (paneles, imágenes y texto)
+        │   │   └── CanvasRenderer3D.h/.cpp ← sube esos quads por Canvas y los dibuja con
+        │   │                                el shader "ui3d" (prueba de profundidad)
         │   ├── GrillaRenderer.h/.cpp       ← geometría/lógica de grilla infinita
         │   ├── GuiaEje.h/.cpp              ← guía de eje con contraste
         │   ├── TextureGL.h/.cpp            ← wrapper de textura 2D + cubemap
@@ -727,6 +734,11 @@ FunshiEngineGL/                          ← raíz del repo
             │                                escena: recorre TODOS los objetos y devuelve las
             │                                InterfaceComponent activas y con ruta, ordenadas por
             │                                z (lógica pura, sin GL ni GUI, probada headless)
+            ├── Juego/Canvas3D.h/.cpp     ← Canvas en modo Cámara y Mundo: su plano, los
+            │                                cortes del rayo del ratón y la oclusión por
+            │                                colisionadores
+            ├── Juego/PlanoCanvas.h/.cpp  ← plano de un Canvas: delante de una cámara o en
+            │                                el XY de un Transform; píxel ↔ punto de mundo
             ├── GizmoController.h/.cpp   ← gizmo ImGuizmo + picking (desde GameScene): estado
             │                                (operación/global/listo), arrastre con
             │                                TransformComando (historial) y congelación de
@@ -885,6 +897,7 @@ main.cpp
     押されたかを答えます。操作の状態は毎フレーム作り直され、シリアライズしません。
   - インターフェースはオブジェクトで組み立てる。ルートに `Canvas`、要素ごとに子オブジェクト（`RectTransformUI` と `PanelUI`、`ImagenUI`、`TextoUI`、`BotonUI` のいずれか）。データと形式はシーンライブラリーのもの。`RecolectorCanvas`（`src/Scenes/Juego/`）が有効な各 Canvas のヒエラルキーをたどり、フレームごとに `LienzoUI` を組み立てる。操作の状態はコンポーネントにあり、シリアライズしない。
   - エディターでは `HerramientaCanvas`（`src/Scenes/Editor/`）が選択中の Canvas をシーンビューの上に描き、要素の矩形をマウスで編集する（移動、ハンドル、ピボット。元に戻せる）。計算は `src/UI/EdicionRectUI.*` にある。これらの要素では 3D ギズモは使わない。
+  - **カメラ** と **ワールド** モードの Canvas は 3D シーンに描く。`Canvas3D` と `PlanoCanvas`（`src/Scenes/Juego/`）がそれぞれの平面（カメラの前、または Transform の XY 平面）を求め、マウスのレイと交差させる。手前の `CubeCollider` や `EsfereCollider` はクリックを遮る。`GeometriaCanvas` がレイアウトをその平面上のクアッドにし、`CanvasRenderer3D` がパーティクルの後に `ui3d` シェーダーで深度テスト付きで描く。テキストは `AtlasFuente`（`src/Rendering/UI/`）の SDF アトラスを使う。エディターでは `HerramientaCanvas3D` が編集カメラからのレイで要素を選択・ドラッグする。
   - レンダラー（`src/Rendering/UIRenderer.*`）は、システムの中で ImGui を知る **唯一** の場所です。
     レイアウトの矩形を、前面の draw list の `AddRectFilled` / `AddText` / `AddImage` に変換します。
     コンポーネントは知らず、配置済みのキャンバスを受け取ります。
@@ -1319,7 +1332,7 @@ Windows ではさらに `opengl32` と `dbghelp`（`RuntimeException` のスタ�
 | `Objetos/Componentes/` | `Nucleo/`（Component、ComponentFactory、CatalogoComponentes）、`Escena/`（Transform、CameraComponent、Light、Grid）、`Render/`（Model、Material(es)、リゾルバー、Color、Skybox、SpriteRenderer）、`Audio/`、`Interfaz/`（InterfaceComponent、CanvasUI）、`Juego2D/`（Tilemap、Animador2D）、`Efectos/`（EmisorParticulas）、`Scripting/`（Script）、`Colliders/`、`RigidBody/`、`Sombras/` |
 | `Rendering/` | `Lineas/`、`Mallas/`（MeshGPU、MeshRenderer、DibujoModelo）、`Cielo/`、`Render2D/`（Sprite、Tilemap、パーティクル、UI）、`Escena/`（SceneRenderer、RenderTarget、ProyeccionCamara）、`Texturas/`、`Sombras/`、`Shaders/`、`Backend/`、`Preview/` |
 | `Comandos/` | `Objetos/`、`Componentes/`、`Transform/`（`IComando.h` と `GestorComandos.h` はルート） |
-| `Scenes/` | `Serializacion/`、`Editor/`（EditorController、GizmoController）、`Registro/`（SceneRegistry）、`Juego/`（InterfacesJuego、CameraFrameSafety）。`GameScene` はルート |
+| `Scenes/` | `Serializacion/`、`Editor/`（EditorController、GizmoController）、`Registro/`（SceneRegistry）、`Juego/`（InterfacesJuego、CameraFrameSafety、Canvas3D、PlanoCanvas）。`GameScene` はルート |
 | `Assets/` | `Mallas/`、`Imagenes/`、`Tiles/`（`AssetPath.h` と `AssetException.h` はルート） |
 | `Mods/` | `Formato/`（ZIP、マニフェスト、バージョン）、`Carga/`、`Api/` |
 | `FileManager/` | `Portapapeles/`、`Drop/`、`Procesos/` |
@@ -1451,7 +1464,8 @@ stb、json、miniz、ImGuiColorTextEdit— はそのままです）。例外は 
   再計算、識別子による検索、テキストと表示の変更、ウィジェット上のマウスの当たり判定と押下の
   エッジ（クリックは起きたフレームだけで記録）、重なり（上のウィジェットがマウスを受け取る）、
   非表示のウィジェット（描かれず、マウスも受け取らない）。マウスでの編集（ビューへの画面の収め方、移動、反対側を固定した各辺からのサイズ変更、矩形を動かさないピボットの移動）も。
-- `canvas-tests`（59）：ヒエラルキーから組み立てる Canvas。別の Canvas の下にない有効な Canvas だけを集めること、描画順、矩形と別解像度へのスケーリング、画像とテキストを持つボタン、パネルと画像はマウスを遮りテキストは遮らないこと、要素は Canvas の中にしか追加できないこと。解決済みの要素と親の矩形、オブジェクトのいちばん外側の Canvas、スクリーンモードの Canvas の中にあるかどうかも。
+- `canvas-tests`（99）：ヒエラルキーから組み立てる Canvas。別の Canvas の下にない有効な Canvas だけを集めること、描画順、矩形と別解像度へのスケーリング、画像とテキストを持つボタン、パネルと画像はマウスを遮りテキストは遮らないこと、要素は Canvas の中にしか追加できないこと。解決済みの要素と親の矩形、オブジェクトのいちばん外側の Canvas、スクリーンモードの Canvas の中にあるかどうかも。カメラモードとワールドモードの平面、レイの交差、ヒットの順序、`CubeCollider` による遮蔽も。
+- `atlas-tests`（26）：`AtlasFuente` の SDF アトラス。ASCII・Latin-1・€ のグリフ、`?` への置き換え、テキストの幅、UTF-8 の解読、改行、平面上のパネルとテキストのジオメトリ。
 - `barra-progreso-tests`（8）：`BarraProgresoTexto`（ステータスウィンドウのバーの形式。
   `hecha > total` と `total == 0` のときも範囲内に収める）。
 - `webui-runtime-tests`（57）：null バックエンド上の `WebUIRuntime`、`VistasWebUI`、

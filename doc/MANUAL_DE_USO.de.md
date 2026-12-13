@@ -2237,7 +2237,7 @@ Die je Komponententyp verfügbaren Variablen (in Klammern die zulässigen Werte 
 | `AudioSource` | `clipPath`, `volume`, `loop`, `autoplay` |
 | `Musica` | `volume`, `fadeDuration`, `autoplay`, `repeatList` |
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
-| `Canvas` | `orden` |
+| `Canvas` | `orden`, `renderMode` (`Pantalla`, `Camara`, `Mundo`), `camera` (Name des Objekts mit der Kamera; leer: die aktive Kamera des Spiels), `planeDistance` (> 0), `pixelsPerUnit` (> 0) |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
 | `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
@@ -2419,7 +2419,9 @@ mehrere Canvas haben.
 ### 21.2 Komponenten
 
 - **Canvas**: die Wurzel einer Oberfläche.
-  - **Modus**: vorerst nur **Bildschirm** (über dem ganzen Spiel).
+  - **Modus**: **Bildschirm** (über dem ganzen Spiel), **Kamera** (auf einer
+    Ebene vor einer Kamera) oder **Welt** (ein Schild in der Szene). Die
+    letzten beiden erklärt Abschnitt 21.6.
   - **Zeichenreihenfolge**: Bei mehreren Canvas liegt der mit der höchsten
     Reihenfolge oben.
   - **Skalierung**: **Konstante Pixel** mit einem festen
@@ -2521,5 +2523,53 @@ nichts) und geben `false` zurück, wenn kein Element diesen Namen hat.
 - Szenen, die mit der früheren nativen Oberflächenkomponente (`UIComponent`)
   gespeichert wurden, laden ohne sie: Die Engine warnt, und die Oberfläche wird
   mit einem Canvas neu aufgebaut.
+
+### 21.6 Canvas im Raum: Modi Kamera und Welt
+
+Die Modi **Kamera** und **Welt** zeichnen den Canvas auf einer Ebene der
+3D-Szene statt über dem Fenster. Elemente, Skalierung und Skripte funktionieren
+wie im Bildschirmmodus.
+
+- **Kamera**: Der Canvas füllt eine Ebene vor einer Kamera im gewählten
+  **Abstand** (in Welteinheiten) und deckt genau das ab, was diese Kamera
+  sieht. Das eignet sich für ein HUD, das hinter Objekten liegt, die näher als
+  die Ebene sind, oder für eine Oberfläche mit Perspektive.
+  - **Kamera**: das Objekt mit der Kamera. **Aktive Kamera des Spiels** folgt
+    der jeweils aktiven Kamera. Gibt es den Namen nicht, warnt der Inspektor und
+    die aktive Kamera wird verwendet.
+  - Nur seine Kamera sieht ihn. Der Editor zeigt ihn auch in seiner Ansicht vor
+    dieser Kamera, damit er sich aufbauen lässt.
+- **Welt**: Der Canvas ist ein Schild in der Szene, auf der XY-Ebene seines
+  Transforms und nach +Z gerichtet. Er wird mit dem Gizmo wie jedes Objekt
+  verschoben, gedreht und skaliert, und seine Elemente folgen ihm.
+  - **Pixel pro Einheit**: wie viele Pixel der Referenzauflösung in eine
+    Welteinheit passen. Bei 100 misst ein Canvas mit 400 × 200 genau 4 × 2
+    Einheiten.
+  - Die Größe des Canvas ist seine Referenzauflösung und ändert sich nicht mit
+    dem Fenster.
+- **Tiefe und Text**: Nähere Objekte verdecken den Canvas. Text wird mit der
+  mitgelieferten Schriftart Noto Sans gezeichnet und bleibt aus der Nähe wie aus
+  der Ferne scharf. Beim Export nimmt das Spiel die Schrift im Ordner `Fuentes`
+  mit.
+- **Maus**: Der Klick wird mit einem Strahl von der aktiven Kamera berechnet,
+  und ein Collider (`CubeCollider` oder `EsfereCollider`), der näher als der
+  Canvas liegt, blockiert ihn. Canvas im Bildschirmmodus bekommen die Maus vor
+  allen anderen. Liegen danach mehrere Canvas unter dem Zeiger, kommen zuerst
+  die im Kameramodus und dann die übrigen vom nächsten zum fernsten. Ein
+  Element, das die Maus blockiert, hält sie für die dahinter auf; eine leere
+  Fläche lässt sie durch.
+- **Mehrspieler**: Das Netzwerk der Engine repliziert keine Objekte; jeder
+  Spieler lädt dieselbe Szene und zeichnet seine eigenen Canvas. Ein Schild im
+  Weltmodus sehen alle, jeder aus seiner Kamera, und ein HUD im Kameramodus
+  gehört nur dem lokalen Spieler. Eine Änderung per Skript (ein Text, den
+  Canvas ausblenden) bleibt auf diesem Rechner: Damit die anderen sie sehen,
+  schickt das Skript sie mit `redEnviar`, und jeder wendet sie beim Empfang
+  an. Klicks sind immer lokal. Für ein HUD lässt man die Kamera am besten auf
+  **Aktive Kamera des Spiels**: Tragen die Avatare anderer Spieler eine Kamera
+  mit demselben Namen, könnte der Name eine davon wählen.
+- **Im Editor**: Der Canvas ist in der Szenenansicht sichtbar. Ein Klick auf ein
+  Element wählt es aus, Ziehen verschiebt es auf der Ebene des Canvas; Strg+Z
+  macht es rückgängig. Ein Klick auf eine leere Fläche wählt den Canvas. Die
+  Ansicht umrandet den Canvas und das ausgewählte Element.
 
 ---

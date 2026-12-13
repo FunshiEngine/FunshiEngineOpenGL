@@ -32,6 +32,7 @@
 #include "../Render2D/ParticulasRenderer.h"
 #include "../Render2D/TilemapRenderer.h"
 #include "../Terreno/TerrenoRenderer.h"
+#include "../UI/CanvasRenderer3D.h"
 
 // Clases de otras capas que la pasada de render necesita (solo data CPU).
 class GameObject;
@@ -137,6 +138,12 @@ class AssetManager;
         // Color de limpieza del fondo ya resuelto por la escena. nullptr: el
         // del perfil de apariencia.
         const float* fondo = nullptr;
+        // Camara activa del juego: la de los Canvas en modo Camara que no
+        // nombran ninguna.
+        GameObject* camaraJuego = nullptr;
+        // Vista del editor (no en modo juego): la pasada principal muestra
+        // tambien los Canvas en modo Camara, delante de su camara.
+        bool vistaEditor = false;
     };
 
     // Renderiza las vistas previas y la pasada principal de la escena desde la
@@ -188,6 +195,12 @@ private:
     // para que un sprite no quede tapado por el estado del pipeline anterior.
     // Particululas: se dibujan despues de los sprites, con el mismo criterio
     // (no escriben profundidad; el orden de dibujo decide el solapamiento).
+    // Canvas en modo Camara y Mundo, en el plano que les toca, del mas
+    // lejano al mas cercano.
+    void dibujarCanvas3D(const FrameContext& ctx, const float view[16],
+                         const float projection[16], GameObject* camaraOjo,
+                         int viewportAncho, int viewportAlto,
+                         bool esPasadaPrincipal);
     void dibujarParticulas(const FrameContext& ctx, const float view[16],
                            const float projection[16]);
     void dibujarSprites(const FrameContext& ctx, const float view[16],
@@ -260,6 +273,7 @@ private:
     // Pasada de terrenos: GPU y quadtree por terreno, rehechos por revision.
     Rendering::TerrenoRenderer terrenoRenderer_;
     Rendering::ParticulasRenderer particulasRenderer_;
+    Rendering::CanvasRenderer3D canvasRenderer3D_;
     // Programas del cielo: el del degradado (triangulo a pantalla completa) y el
     // del cubemap del componente Skybox. Se crean en la primera pasada que los
     // necesita y se reusan: ShaderProgram cachea las locations de los uniforms
