@@ -35,3 +35,8 @@ bool Hilos::esHiloPrincipal() {
     std::lock_guard<std::mutex> lock(g_candadoHiloPrincipal);
     return g_hiloPrincipal == std::this_thread::get_id();
 }
+
+bool Hilos::hiloPrincipalFijado() {
+    std::lock_guard<std::mutex> lock(g_candadoHiloPrincipal);
+    return g_hiloPrincipal != std::thread::id();
+}

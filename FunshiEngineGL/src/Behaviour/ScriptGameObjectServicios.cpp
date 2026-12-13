@@ -19,7 +19,6 @@
 #include "ScriptGameObjectDetalle.h"
 #include "../Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../Scenes/Registro/PropiedadesEscenaRaiz.h"
-#include "../Red/SesionRed.h"
 
 namespace MotorScript {
 
@@ -106,6 +105,28 @@ const char* serviciosNombreEscena(int indice) {
     return nombre ? nombre : "";
 }
 
+bool serviciosCargarEscenaIndice(int indice) {
+    return g_escenas.solicitarIndice && g_escenas.solicitarIndice(g_escenas.contexto, indice);
+}
+
+bool serviciosRecargarEscena() {
+    return g_escenas.recargar && g_escenas.recargar(g_escenas.contexto);
+}
+
+const char* serviciosEscenaActualId() {
+    if (!g_escenas.actualId) return "";
+    const char* id = g_escenas.actualId(g_escenas.contexto);
+    return id ? id : "";
+}
+
+int serviciosEscenaActualIndice() {
+    return g_escenas.actualIndice ? g_escenas.actualIndice(g_escenas.contexto) : -1;
+}
+
+bool serviciosExisteEscena(const char* nombre) {
+    return nombre && g_escenas.existe && g_escenas.existe(g_escenas.contexto, nombre);
+}
+
 void descartarPeticionesObjetos() {
     altasPendientes_.clear();
     componentesPendientes_.clear();
@@ -114,131 +135,181 @@ void descartarPeticionesObjetos() {
 
 }  // namespace
 
+
+// Entradas de la tabla con nombre (el guardia de hilo necesita una funcion).
+namespace {
+auto tablaServ_GravedadGlobalX() { return serviciosGravedadGlobalEje(0); }
+auto tablaServ_GravedadGlobalY() { return serviciosGravedadGlobalEje(1); }
+auto tablaServ_GravedadGlobalZ() { return serviciosGravedadGlobalEje(2); }
+}  // namespace
+
 const ScriptServices* tablaServicios() {
     static const ScriptServices tabla = {
-        /* .reproducirSonido  = */ serviciosReproducirSonido,
-        /* .detenerSonido     = */ serviciosDetenerSonido,
-        /* .objetoPorNombre   = */ serviciosObjetoPorNombre,
-        /* .objetoPorId       = */ serviciosObjetoPorId,
-        /* .objetoPorEtiqueta = */ serviciosObjetoPorEtiqueta,
-        /* .teclaSostiene     = */ serviciosTeclaSostiene,
-        /* .teclaPresionada   = */ serviciosTeclaPresionada,
-        /* .teclaSoltada      = */ serviciosTeclaSoltada,
-        /* .deltaMouseX       = */ serviciosDeltaMouseX,
-        /* .deltaMouseY       = */ serviciosDeltaMouseY,
-        /* .fijarGravedadGlobal = */ serviciosFijarGravedadGlobal,
+        /* .reproducirSonido  = */ SOLO_HILO_PRINCIPAL(serviciosReproducirSonido),
+        /* .detenerSonido     = */ SOLO_HILO_PRINCIPAL(serviciosDetenerSonido),
+        /* .objetoPorNombre   = */ SOLO_HILO_PRINCIPAL(serviciosObjetoPorNombre),
+        /* .objetoPorId       = */ SOLO_HILO_PRINCIPAL(serviciosObjetoPorId),
+        /* .objetoPorEtiqueta = */ SOLO_HILO_PRINCIPAL(serviciosObjetoPorEtiqueta),
+        /* .teclaSostiene     = */ SOLO_HILO_PRINCIPAL(serviciosTeclaSostiene),
+        /* .teclaPresionada   = */ SOLO_HILO_PRINCIPAL(serviciosTeclaPresionada),
+        /* .teclaSoltada      = */ SOLO_HILO_PRINCIPAL(serviciosTeclaSoltada),
+        /* .deltaMouseX       = */ SOLO_HILO_PRINCIPAL(serviciosDeltaMouseX),
+        /* .deltaMouseY       = */ SOLO_HILO_PRINCIPAL(serviciosDeltaMouseY),
+        /* .fijarGravedadGlobal = */ SOLO_HILO_PRINCIPAL(serviciosFijarGravedadGlobal),
         /* .gravedadGlobalX   = */
-        []() { return serviciosGravedadGlobalEje(0); },
+        SOLO_HILO_PRINCIPAL(tablaServ_GravedadGlobalX),
         /* .gravedadGlobalY   = */
-        []() { return serviciosGravedadGlobalEje(1); },
+        SOLO_HILO_PRINCIPAL(tablaServ_GravedadGlobalY),
         /* .gravedadGlobalZ   = */
-        []() { return serviciosGravedadGlobalEje(2); },
-        /* .crearObjeto       = */ serviciosCrearObjeto,
-        /* .destruirObjeto    = */ serviciosDestruirObjeto,
-        /* .clonarObjeto      = */ serviciosClonarObjeto,
-        /* .agregarColliderEsfera = */ serviciosAgregarColliderEsfera,
-        /* .agregarColliderCubo = */ serviciosAgregarColliderCubo,
-        /* .agregarRigidBody  = */ serviciosAgregarRigidBody,
-        /* .objetoDeCollider  = */ serviciosObjetoDeCollider,
-        /* .raycast           = */ serviciosRaycast,
-        /* .puntoImpactoX     = */ serviciosPuntoImpactoX,
-        /* .puntoImpactoY     = */ serviciosPuntoImpactoY,
-        /* .puntoImpactoZ     = */ serviciosPuntoImpactoZ,
-        /* .normalImpactoX    = */ serviciosNormalImpactoX,
-        /* .normalImpactoY    = */ serviciosNormalImpactoY,
-        /* .normalImpactoZ    = */ serviciosNormalImpactoZ,
-        /* .distanciaImpacto  = */ serviciosDistanciaImpacto,
-        /* .instanciarPrefab  = */ serviciosInstanciarPrefab,
-        /* .listarPrefabs     = */ serviciosListarPrefabs,
-        /* .interfazDeObjeto  = */ serviciosInterfazDeObjeto,
-        /* .interfazActiva    = */ serviciosInterfazActiva,
-        /* .interfazEstablecerActiva = */ serviciosInterfazEstablecerActiva,
-        /* .interfazEstablecerEstado = */ serviciosInterfazEstablecerEstado,
-        /* .interfazEstablecerValor  = */ serviciosInterfazEstablecerValor,
-        /* .interfazValor     = */ serviciosInterfazValor,
-        /* .reproducirMusica  = */ serviciosReproducirMusica,
-        /* .detenerMusica     = */ serviciosDetenerMusica,
-        /* .volumenMusica     = */ serviciosVolumenMusica,
-        /* .interfazNativaDeObjeto = */ serviciosInterfazNativaDeObjeto,
-        /* .interfazNativaVisible = */ serviciosInterfazNativaVisible,
+        SOLO_HILO_PRINCIPAL(tablaServ_GravedadGlobalZ),
+        /* .crearObjeto       = */ SOLO_HILO_PRINCIPAL(serviciosCrearObjeto),
+        /* .destruirObjeto    = */ SOLO_HILO_PRINCIPAL(serviciosDestruirObjeto),
+        /* .clonarObjeto      = */ SOLO_HILO_PRINCIPAL(serviciosClonarObjeto),
+        /* .agregarColliderEsfera = */ SOLO_HILO_PRINCIPAL(serviciosAgregarColliderEsfera),
+        /* .agregarColliderCubo = */ SOLO_HILO_PRINCIPAL(serviciosAgregarColliderCubo),
+        /* .agregarRigidBody  = */ SOLO_HILO_PRINCIPAL(serviciosAgregarRigidBody),
+        /* .objetoDeCollider  = */ SOLO_HILO_PRINCIPAL(serviciosObjetoDeCollider),
+        /* .raycast           = */ SOLO_HILO_PRINCIPAL(serviciosRaycast),
+        /* .puntoImpactoX     = */ SOLO_HILO_PRINCIPAL(serviciosPuntoImpactoX),
+        /* .puntoImpactoY     = */ SOLO_HILO_PRINCIPAL(serviciosPuntoImpactoY),
+        /* .puntoImpactoZ     = */ SOLO_HILO_PRINCIPAL(serviciosPuntoImpactoZ),
+        /* .normalImpactoX    = */ SOLO_HILO_PRINCIPAL(serviciosNormalImpactoX),
+        /* .normalImpactoY    = */ SOLO_HILO_PRINCIPAL(serviciosNormalImpactoY),
+        /* .normalImpactoZ    = */ SOLO_HILO_PRINCIPAL(serviciosNormalImpactoZ),
+        /* .distanciaImpacto  = */ SOLO_HILO_PRINCIPAL(serviciosDistanciaImpacto),
+        /* .instanciarPrefab  = */ SOLO_HILO_PRINCIPAL(serviciosInstanciarPrefab),
+        /* .listarPrefabs     = */ SOLO_HILO_PRINCIPAL(serviciosListarPrefabs),
+        /* .interfazDeObjeto  = */ SOLO_HILO_PRINCIPAL(serviciosInterfazDeObjeto),
+        /* .interfazActiva    = */ SOLO_HILO_PRINCIPAL(serviciosInterfazActiva),
+        /* .interfazEstablecerActiva = */ SOLO_HILO_PRINCIPAL(serviciosInterfazEstablecerActiva),
+        /* .interfazEstablecerEstado = */ SOLO_HILO_PRINCIPAL(serviciosInterfazEstablecerEstado),
+        /* .interfazEstablecerValor  = */ SOLO_HILO_PRINCIPAL(serviciosInterfazEstablecerValor),
+        /* .interfazValor     = */ SOLO_HILO_PRINCIPAL(serviciosInterfazValor),
+        /* .reproducirMusica  = */ SOLO_HILO_PRINCIPAL(serviciosReproducirMusica),
+        /* .detenerMusica     = */ SOLO_HILO_PRINCIPAL(serviciosDetenerMusica),
+        /* .volumenMusica     = */ SOLO_HILO_PRINCIPAL(serviciosVolumenMusica),
+        /* .interfazNativaDeObjeto = */ SOLO_HILO_PRINCIPAL(serviciosInterfazNativaDeObjeto),
+        /* .interfazNativaVisible = */ SOLO_HILO_PRINCIPAL(serviciosInterfazNativaVisible),
         /* .interfazNativaEstablecerVisible = */
-        serviciosInterfazNativaEstablecerVisible,
+        SOLO_HILO_PRINCIPAL(serviciosInterfazNativaEstablecerVisible),
         /* .interfazNativaEstablecerTexto = */
-        serviciosInterfazNativaEstablecerTexto,
+        SOLO_HILO_PRINCIPAL(serviciosInterfazNativaEstablecerTexto),
         /* .interfazNativaEstablecerVisibleWidget = */
-        serviciosInterfazNativaEstablecerVisibleWidget,
+        SOLO_HILO_PRINCIPAL(serviciosInterfazNativaEstablecerVisibleWidget),
         /* .interfazNativaBotonPulsado = */
-        serviciosInterfazNativaBotonPulsado,
+        SOLO_HILO_PRINCIPAL(serviciosInterfazNativaBotonPulsado),
         /* --- v11 (runtime v14) --- */
-        /* .botonMouseSostiene = */ serviciosBotonMouseSostiene,
-        /* .botonMousePresionado = */ serviciosBotonMousePresionado,
-        /* .botonMouseSoltado = */ serviciosBotonMouseSoltado,
-        /* .fijarCursorBloqueado = */ serviciosFijarCursorBloqueado,
-        /* .cursorBloqueado = */ serviciosCursorBloqueado,
+        /* .botonMouseSostiene = */ SOLO_HILO_PRINCIPAL(serviciosBotonMouseSostiene),
+        /* .botonMousePresionado = */ SOLO_HILO_PRINCIPAL(serviciosBotonMousePresionado),
+        /* .botonMouseSoltado = */ SOLO_HILO_PRINCIPAL(serviciosBotonMouseSoltado),
+        /* .fijarCursorBloqueado = */ SOLO_HILO_PRINCIPAL(serviciosFijarCursorBloqueado),
+        /* .cursorBloqueado = */ SOLO_HILO_PRINCIPAL(serviciosCursorBloqueado),
         /* .interfazNativaEstablecerTamanoWidget = */
-        serviciosInterfazNativaEstablecerTamanoWidget,
+        SOLO_HILO_PRINCIPAL(serviciosInterfazNativaEstablecerTamanoWidget),
         /* .interfazNativaEstablecerColorWidget = */
-        serviciosInterfazNativaEstablecerColorWidget,
+        SOLO_HILO_PRINCIPAL(serviciosInterfazNativaEstablecerColorWidget),
         /* .interfazNativaEstablecerPosicionWidget = */
-        serviciosInterfazNativaEstablecerPosicionWidget,
-        /* .fijarCamaraActiva = */ serviciosFijarCamaraActiva,
+        SOLO_HILO_PRINCIPAL(serviciosInterfazNativaEstablecerPosicionWidget),
+        /* .fijarCamaraActiva = */ SOLO_HILO_PRINCIPAL(serviciosFijarCamaraActiva),
         /* --- v12 (runtime v17) --- */
-        /* .reproducirSonidoEn = */ serviciosReproducirSonidoEn,
-        /* .agregarColliderCaja = */ serviciosAgregarColliderCaja,
+        /* .reproducirSonidoEn = */ SOLO_HILO_PRINCIPAL(serviciosReproducirSonidoEn),
+        /* .agregarColliderCaja = */ SOLO_HILO_PRINCIPAL(serviciosAgregarColliderCaja),
         /* --- v13 (runtime v18) --- */
-        /* .interfazNativaBotonSobre = */ serviciosInterfazNativaBotonSobre,
+        /* .interfazNativaBotonSobre = */ SOLO_HILO_PRINCIPAL(serviciosInterfazNativaBotonSobre),
         /* .interfazNativaEstablecerTexturaWidget = */
-        serviciosInterfazNativaEstablecerTexturaWidget,
+        SOLO_HILO_PRINCIPAL(serviciosInterfazNativaEstablecerTexturaWidget),
         /* --- v14 (runtime v19): red UDP nativa --- */
-        /* .redIniciarHost    = */ serviciosRedIniciarHost,
-        /* .redConectar       = */ serviciosRedConectar,
-        /* .redCerrar         = */ serviciosRedCerrar,
-        /* .redEstado         = */ serviciosRedEstado,
-        /* .redMiPeerId       = */ serviciosRedMiPeerId,
-        /* .redCantidadPeers  = */ serviciosRedCantidadPeers,
-        /* .redEnviar         = */ serviciosRedEnviar,
-        /* .redRecibir        = */ serviciosRedRecibir,
+        /* .redIniciarHost    = */ SOLO_HILO_PRINCIPAL(serviciosRedIniciarHost),
+        /* .redConectar       = */ SOLO_HILO_PRINCIPAL(serviciosRedConectar),
+        /* .redCerrar         = */ SOLO_HILO_PRINCIPAL(serviciosRedCerrar),
+        /* .redEstado         = */ SOLO_HILO_PRINCIPAL(serviciosRedEstado),
+        /* .redMiPeerId       = */ SOLO_HILO_PRINCIPAL(serviciosRedMiPeerId),
+        /* .redCantidadPeers  = */ SOLO_HILO_PRINCIPAL(serviciosRedCantidadPeers),
+        /* .redEnviar         = */ SOLO_HILO_PRINCIPAL(serviciosRedEnviar),
+        /* .redRecibir        = */ SOLO_HILO_PRINCIPAL(serviciosRedRecibir),
         /* --- v15 (runtime v20) --- */
-        /* .objetosPorEtiqueta = */ serviciosObjetosPorEtiqueta,
-        /* .objetosPorNombre   = */ serviciosObjetosPorNombre,
-        /* .distanciaEntreObjetos = */ serviciosDistanciaEntreObjetos,
-        /* .interfazNativaListarWidgets = */ serviciosInterfazNativaListarWidgets,
+        /* .objetosPorEtiqueta = */ SOLO_HILO_PRINCIPAL(serviciosObjetosPorEtiqueta),
+        /* .objetosPorNombre   = */ SOLO_HILO_PRINCIPAL(serviciosObjetosPorNombre),
+        /* .distanciaEntreObjetos = */ SOLO_HILO_PRINCIPAL(serviciosDistanciaEntreObjetos),
+        /* .interfazNativaListarWidgets = */ SOLO_HILO_PRINCIPAL(serviciosInterfazNativaListarWidgets),
         /* --- v16 (runtime v21): Input Actions --- */
-        /* .accionActiva      = */ serviciosAccionActiva,
-        /* .accionPresionada  = */ serviciosAccionPresionada,
-        /* .accionSoltada     = */ serviciosAccionSoltada,
-        /* .accionValor       = */ serviciosAccionValor,
-        /* .accionEje2D       = */ serviciosAccionEje2D,
-        /* .accionDefinir     = */ serviciosAccionDefinir,
-        /* .accionAgregarBinding = */ serviciosAccionAgregarBinding,
-        /* .accionReemplazarBindings = */ serviciosAccionReemplazarBindings,
-        /* .accionUltimaTeclaPresionada = */ serviciosAccionUltimaTeclaPresionada,
-        /* .accionListarJson  = */ serviciosAccionListarJson,
-        /* .accionGuardarPerfil = */ serviciosAccionGuardarPerfil,
-        /* .accionRestablecer = */ serviciosAccionRestablecer,
+        /* .accionActiva      = */ SOLO_HILO_PRINCIPAL(serviciosAccionActiva),
+        /* .accionPresionada  = */ SOLO_HILO_PRINCIPAL(serviciosAccionPresionada),
+        /* .accionSoltada     = */ SOLO_HILO_PRINCIPAL(serviciosAccionSoltada),
+        /* .accionValor       = */ SOLO_HILO_PRINCIPAL(serviciosAccionValor),
+        /* .accionEje2D       = */ SOLO_HILO_PRINCIPAL(serviciosAccionEje2D),
+        /* .accionDefinir     = */ SOLO_HILO_PRINCIPAL(serviciosAccionDefinir),
+        /* .accionAgregarBinding = */ SOLO_HILO_PRINCIPAL(serviciosAccionAgregarBinding),
+        /* .accionReemplazarBindings = */ SOLO_HILO_PRINCIPAL(serviciosAccionReemplazarBindings),
+        /* .accionUltimaTeclaPresionada = */ SOLO_HILO_PRINCIPAL(serviciosAccionUltimaTeclaPresionada),
+        /* .accionListarJson  = */ SOLO_HILO_PRINCIPAL(serviciosAccionListarJson),
+        /* .accionGuardarPerfil = */ SOLO_HILO_PRINCIPAL(serviciosAccionGuardarPerfil),
+        /* .accionRestablecer = */ SOLO_HILO_PRINCIPAL(serviciosAccionRestablecer),
         /* --- v17 (runtime v22): InterfazGrafica unificada --- */
-        /* .interfazGraficaDeObjeto = */ serviciosInterfazGraficaDeObjeto,
-        /* .interfazCapaActiva = */ serviciosInterfazCapaActiva,
-        /* .interfazCapaEstablecerActiva = */ serviciosInterfazCapaEstablecerActiva,
-        /* .interfazEstadoFijar = */ serviciosInterfazEstadoFijar,
-        /* .interfazEstadoLeer = */ serviciosInterfazEstadoLeer,
-        /* .interfazCapaBotonPulsado = */ serviciosInterfazCapaBotonPulsado,
+        /* .interfazGraficaDeObjeto = */ SOLO_HILO_PRINCIPAL(serviciosInterfazGraficaDeObjeto),
+        /* .interfazCapaActiva = */ SOLO_HILO_PRINCIPAL(serviciosInterfazCapaActiva),
+        /* .interfazCapaEstablecerActiva = */ SOLO_HILO_PRINCIPAL(serviciosInterfazCapaEstablecerActiva),
+        /* .interfazEstadoFijar = */ SOLO_HILO_PRINCIPAL(serviciosInterfazEstadoFijar),
+        /* .interfazEstadoLeer = */ SOLO_HILO_PRINCIPAL(serviciosInterfazEstadoLeer),
+        /* .interfazCapaBotonPulsado = */ SOLO_HILO_PRINCIPAL(serviciosInterfazCapaBotonPulsado),
         /* --- v18 (runtime v23): escenas del proyecto --- */
-        /* .cargarEscena      = */ serviciosCargarEscena,
-        /* .escenaActual      = */ serviciosEscenaActual,
-        /* .cantidadEscenas   = */ serviciosCantidadEscenas,
-        /* .nombreEscena      = */ serviciosNombreEscena,
+        /* .cargarEscena      = */ SOLO_HILO_PRINCIPAL(serviciosCargarEscena),
+        /* .escenaActual      = */ SOLO_HILO_PRINCIPAL(serviciosEscenaActual),
+        /* .cantidadEscenas   = */ SOLO_HILO_PRINCIPAL(serviciosCantidadEscenas),
+        /* .nombreEscena      = */ SOLO_HILO_PRINCIPAL(serviciosNombreEscena),
         /* --- v19 (runtime v24): propiedades de la escena abierta --- */
-        /* .luzAmbiente       = */ serviciosLuzAmbiente,
-        /* .fijarLuzAmbiente  = */ serviciosFijarLuzAmbiente,
-        /* .nieblaActiva      = */ serviciosNieblaActiva,
-        /* .fijarNieblaActiva = */ serviciosFijarNieblaActiva,
-        /* .colorNiebla       = */ serviciosColorNiebla,
-        /* .fijarColorNiebla  = */ serviciosFijarColorNiebla,
-        /* .nieblaInicio      = */ serviciosNieblaInicio,
-        /* .nieblaFin         = */ serviciosNieblaFin,
-        /* .fijarDistanciaNiebla = */ serviciosFijarDistanciaNiebla,
-        /* .version           = */ 19,
+        /* .luzAmbiente       = */ SOLO_HILO_PRINCIPAL(serviciosLuzAmbiente),
+        /* .fijarLuzAmbiente  = */ SOLO_HILO_PRINCIPAL(serviciosFijarLuzAmbiente),
+        /* .nieblaActiva      = */ SOLO_HILO_PRINCIPAL(serviciosNieblaActiva),
+        /* .fijarNieblaActiva = */ SOLO_HILO_PRINCIPAL(serviciosFijarNieblaActiva),
+        /* .colorNiebla       = */ SOLO_HILO_PRINCIPAL(serviciosColorNiebla),
+        /* .fijarColorNiebla  = */ SOLO_HILO_PRINCIPAL(serviciosFijarColorNiebla),
+        /* .nieblaInicio      = */ SOLO_HILO_PRINCIPAL(serviciosNieblaInicio),
+        /* .nieblaFin         = */ SOLO_HILO_PRINCIPAL(serviciosNieblaFin),
+        /* .fijarDistanciaNiebla = */ SOLO_HILO_PRINCIPAL(serviciosFijarDistanciaNiebla),
+        /* .tareaEnSegundoPlano  = */ serviciosTareaEnSegundoPlano,
+        /* .tareaEnHiloPrincipal = */ serviciosTareaEnHiloPrincipal,
+        /* .tareaDespues      = */ serviciosTareaDespues,
+        /* .tareaCancelar     = */ serviciosTareaCancelar,
+        /* .tareaCancelada    = */ serviciosTareaCancelada,
+        /* .esHiloPrincipal   = */ serviciosEsHiloPrincipal,
+        /* --- v21 (runtime v26): red para partidas --- */
+        /* .redIniciarServidor = */ SOLO_HILO_PRINCIPAL(serviciosRedIniciarServidor),
+        /* .redConectarA      = */ SOLO_HILO_PRINCIPAL(serviciosRedConectarA),
+        /* .redExpulsar       = */ SOLO_HILO_PRINCIPAL(serviciosRedExpulsar),
+        /* .redJugadores      = */ SOLO_HILO_PRINCIPAL(serviciosRedJugadores),
+        /* .redPing           = */ SOLO_HILO_PRINCIPAL(serviciosRedPing),
+        /* .redPerdida        = */ SOLO_HILO_PRINCIPAL(serviciosRedPerdida),
+        /* .redUltimoMotivo   = */ SOLO_HILO_PRINCIPAL(serviciosRedUltimoMotivo),
+        /* .redEnviarMensaje  = */ SOLO_HILO_PRINCIPAL(serviciosRedEnviarMensaje),
+        /* .redRecibirMensaje = */ SOLO_HILO_PRINCIPAL(serviciosRedRecibirMensaje),
+        /* .redSuscribir      = */ SOLO_HILO_PRINCIPAL(serviciosRedSuscribir),
+        /* .redDesuscribir    = */ SOLO_HILO_PRINCIPAL(serviciosRedDesuscribir),
+        /* --- v22 (runtime v27): escenas y datos de la partida --- */
+        /* .cargarEscenaIndice = */ SOLO_HILO_PRINCIPAL(serviciosCargarEscenaIndice),
+        /* .recargarEscena    = */ SOLO_HILO_PRINCIPAL(serviciosRecargarEscena),
+        /* .escenaActualId    = */ SOLO_HILO_PRINCIPAL(serviciosEscenaActualId),
+        /* .escenaActualIndice = */ SOLO_HILO_PRINCIPAL(serviciosEscenaActualIndice),
+        /* .existeEscena      = */ SOLO_HILO_PRINCIPAL(serviciosExisteEscena),
+        /* .escenaSuscribir   = */ SOLO_HILO_PRINCIPAL(serviciosEscenaSuscribir),
+        /* .escenaDesuscribir = */ SOLO_HILO_PRINCIPAL(serviciosEscenaDesuscribir),
+        /* .redCambiarEscenaParaTodos = */ SOLO_HILO_PRINCIPAL(serviciosRedCambiarEscenaParaTodos),
+        /* .partidaFijarNumero = */ SOLO_HILO_PRINCIPAL(serviciosPartidaFijarNumero),
+        /* .partidaFijarTexto = */ SOLO_HILO_PRINCIPAL(serviciosPartidaFijarTexto),
+        /* .partidaFijarLogico = */ SOLO_HILO_PRINCIPAL(serviciosPartidaFijarLogico),
+        /* .partidaFijarJson  = */ SOLO_HILO_PRINCIPAL(serviciosPartidaFijarJson),
+        /* .partidaTipo       = */ SOLO_HILO_PRINCIPAL(serviciosPartidaTipo),
+        /* .partidaNumero     = */ SOLO_HILO_PRINCIPAL(serviciosPartidaNumero),
+        /* .partidaTexto      = */ SOLO_HILO_PRINCIPAL(serviciosPartidaTexto),
+        /* .partidaLogico     = */ SOLO_HILO_PRINCIPAL(serviciosPartidaLogico),
+        /* .partidaJson       = */ SOLO_HILO_PRINCIPAL(serviciosPartidaJson),
+        /* .partidaBorrar     = */ SOLO_HILO_PRINCIPAL(serviciosPartidaBorrar),
+        /* .partidaLimpiar    = */ SOLO_HILO_PRINCIPAL(serviciosPartidaLimpiar),
+        /* .partidaCantidad   = */ SOLO_HILO_PRINCIPAL(serviciosPartidaCantidad),
+        /* .partidaClave      = */ SOLO_HILO_PRINCIPAL(serviciosPartidaClave),
+        /* .partidaGuardar    = */ SOLO_HILO_PRINCIPAL(serviciosPartidaGuardar),
+        /* .partidaCargar     = */ SOLO_HILO_PRINCIPAL(serviciosPartidaCargar),
+        /* .version           = */ 22,
     };
     return &tabla;
 }
@@ -251,10 +322,9 @@ void inyectarServiciosScript(
     EstadoInterfaces* interfaces, SistemaParticulas* particulas,
     bool (*fijarCamara)(void* contexto, GameObject* camara),
     void* contextoCamara) {
-    if (!audio && !escena && !input) {
-        detenerSonidosScript();
-        FunshiRed::sesionRedGlobal().cerrar();
-    }
+    // La sesion de red no se cierra aca: GameScene la cierra al terminar la
+    // partida y la deja abierta en un cambio de escena.
+    if (!audio && !escena && !input) detenerSonidosScript();
     if (!escena) descartarPeticionesObjetos();
     g_audio = audio;
     g_escena = escena;

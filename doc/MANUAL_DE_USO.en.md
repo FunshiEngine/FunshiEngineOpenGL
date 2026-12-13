@@ -1278,6 +1278,124 @@ inside the project that the editor hot-compiles and runs during Debug and Game.
   component's panel does not repeat them: it keeps the assigned source and its
   SerializeField fields.
 
+### Background tasks
+
+A long computation (finding a path, generating a map, reading a large file)
+does not have to stall the game. The script sends it to another thread and
+gets the result back on the main thread:
+
+```cpp
+enSegundoPlano([this] { ruta = buscarCamino(destino); },  // another thread
+               [this] { seguir(ruta); });                  // main thread
+despues(2.0f, [this] { abrirPuerta(); });   // after 2 s of game time (pause does not count)
+```
+
+- The work must not use `api` or `servicios`: outside the main thread they do
+  nothing and leave a warning in the log. Read the data first, compute, and
+  apply the result in the second function.
+- `enHiloPrincipal(f)` runs `f` before the next `onUpdate` and can be called
+  from a background job. `cancelarTarea(id)` cancels; inside a long job,
+  `tareaCancelada()` says whether to stop early. `esHiloPrincipal()` tells
+  which thread you are on.
+- Everything requested belongs to the script: it is cancelled automatically
+  when the script stops, reloads or the scene changes.
+- Java: `Nativo.tareaEnSegundoPlano(trabajo, alTerminar)`,
+  `Nativo.tareaDespues(segundos, f)`, etc. Kotlin: `Tareas.enSegundoPlano({ ... }) { r -> ... }`.
+  Rust: `ctx.tareas().en_segundo_plano(...)`.
+
+### Network games
+
+One player opens the game (server) and the others connect. Messages carry a
+type (a name) and data built with `EscritorMensaje`; they are read with
+`LectorMensaje` in the same order.
+
+```cpp
+void onStart(GameObject*) override {
+    red().alConectarJugador([](int jugador) { /* someone joined */ });
+    red().alRecibir("disparo", [this](int jugador, MotorScript::LectorMensaje& m) {
+        float x = m.real();
+        float z = m.real();
+        disparar(jugador, x, z);
+    });
+    red().iniciarServidor(7777);              // or red().conectar("192.168.0.10", 7777)
+}
+// ...
+red().enviarATodos("disparo",
+                   MotorScript::EscritorMensaje().real(x).real(z),
+                   MotorScript::CanalRed::EnOrden);
+```
+
+- `iniciarServidor(puerto, maxJugadores, clave, idJuego, dedicado)`: with a
+  `clave` only players who know it can join; a non-zero `idJuego` keeps other
+  games out; `dedicado` means the server does not play. `conectar(direccion,
+  puerto, clave, datosEntrada)` accepts an IP or a host name; `datosEntrada`
+  reaches the server, which decides in `alPedirEntrada`. `desconectar()` closes.
+- Channels: `NoConfiable` (may be lost; for positions sent often, up to 1100
+  bytes), `Confiable` (always arrives) and `EnOrden` (always arrives, in order).
+- `enviar(jugador, ...)` sends to one player; `enviarATodos` sends from the
+  server to everyone, or from a client to the server. The server is player 0.
+- Notifications: `alConectarJugador`, `alDesconectarJugador(jugador, motivo)`,
+  `alConectarse`, `alFallarConexion(motivo)`, `alPerderConexion(motivo)`,
+  `alPedirEntrada(jugador, texto)` and `alEscenaListaEnTodos(escena)`. Each one
+  returns an id for `quitarOyente`. Listeners belong to the script and are
+  removed when it stops or reloads.
+- The game keeps running across scene changes and during pause (messages that
+  arrive while paused wait until the game resumes). It closes when the game
+  stops.
+- `miId()`, `jugadores()`, `ping(jugador)`, `perdida(jugador)` and
+  `ultimoMotivo()` report the state of the game.
+- The earlier network functions of the `servicios` table (`redIniciarHost`,
+  `redConectar`, `redEnviar`, `redRecibir`...) still work.
+- Java and Kotlin use the `Red` class: `Red.iniciarServidor(7777)`,
+  `Red.alRecibir("disparo", (jugador, m) -> { float x = m.real(); })`.
+  Rust: `ctx.red()` with `Escritor` and `Lector`.
+- What travels are messages: each script decides which objects it updates with
+  them. Objects are not copied automatically from one machine to another.
+
+### Scenes and game data
+
+A project can have several scenes. From scripts:
+
+```cpp
+escenas().cargar("Nivel 2");      // by name or id, at the end of the frame
+escenas().cargarIndice(1);        // by position in the project list
+escenas().recargar();             // the same scene from the start
+
+escenas().alCargarEscena([this](const std::string& escena, const std::string& anterior) {
+    // the new scene is open and all its scripts went through onStart
+});
+escenas().alDescargarEscena([this](const std::string& escena, const std::string& siguiente) {
+    partida().fijar("vidas", vidas);  // before the scripts stop
+});
+```
+
+- Only the first change request of each frame counts. `actual()`,
+  `actualId()`, `actualIndice()`, `cantidad()`, `nombre(i)` and
+  `existe(nombre)` describe the scene list. On entering Play,
+  `alCargarEscena` arrives with an empty `anterior`.
+- Background music keeps playing across a scene change if the new scene does
+  not bring its own. If it has its own Music component, that one plays.
+- **Game data:** `partida()` stores named values (number, text, yes/no or
+  JSON) that carry over from one scene to the next and survive script
+  reloads. They are cleared when the game stops.
+
+```cpp
+partida().fijar("vidas", 3);
+partida().fijarJson("inventario", R"({"llaves":2})");
+int vidas = static_cast<int>(partida().numero("vidas", 3));
+partida().guardar("partidas/ranura1.json");   // relative to the game folder
+partida().cargar("partidas/ranura1.json");    // on failure nothing changes
+```
+
+- **Over the network:** the server calls `red().cambiarEscenaParaTodos("Nivel 2")`.
+  Everyone loads the scene and, once all are ready, the server receives
+  `alEscenaListaEnTodos`. While a scene loads, incoming messages wait for the
+  new scene's scripts, so none are lost. A player who joins late goes straight
+  to the game's scene.
+- Java: classes `Escena` and `Partida` (`Escena.alCargar((escena, anterior) -> { })`,
+  `Partida.fijar("vidas", 3)`). Kotlin: `Escenas.alCargarEscena { escena, anterior -> }`
+  and `Partida`. Rust: `ctx.escenas().al_cargar_escena(...)` and `ctx.partida()`.
+
 ---
 
 ## 14. C++ scripting: full reference

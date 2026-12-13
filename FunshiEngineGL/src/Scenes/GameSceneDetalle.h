@@ -34,6 +34,8 @@
 #include "../Fisicas/ContactoFisico.h"
 #include "../Iluminacion/LightSystem.h"
 #include "../Objetos/Componentes/Scripting/Script.h"
+#include "../Behaviour/ScriptRuntime.h"
+#include "../Hilos/TareasScript.h"
 #include "../Objetos/Componentes/Escena/Transform.h"
 #include "../Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "../Objetos/Componentes/Escena/Grid.h"

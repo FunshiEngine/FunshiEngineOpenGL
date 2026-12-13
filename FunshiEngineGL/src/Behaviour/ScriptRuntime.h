@@ -19,6 +19,7 @@
 #ifndef SCRIPTRUNTIME_H
 #define SCRIPTRUNTIME_H
 
+#include <functional>
 #include <string>
 
 #include "ComportamientoCargado.h"
@@ -29,6 +30,8 @@ class BackendScript;
 // Registro de backends de lenguaje (por extension del fuente) y despacho del
 // ciclo de vida de comportamientos. Es agnostico del lenguaje: el Fuente .cpp
 // se resuelve con BackendCpp y el .java con BackendJava (si FUNSHI_JAVA=ON).
+class TareasScript;
+
 class ScriptRuntime {
 public:
     static const char* lenguajeDeFuente(const std::string& fuente);
@@ -61,6 +64,16 @@ public:
     // Cierre de la aplicacion: apaga los backends (p. ej. DestroyJavaVM para
     // el JVM). Debe invocarse despues de descargar todos los comportamientos.
     static void apagarScripts();
+
+    // Tareas de los scripts (segundo plano, hilo principal, esperas). Cada
+    // tarea es del comportamiento que la pidio: se cancelan y se esperan al
+    // llamar onStop y antes de descargar ese comportamiento.
+    static TareasScript& tareas();
+
+    // Lo que un script deja registrado fuera de sus tareas (por ejemplo los
+    // oyentes de red) se suelta con estas funciones: se llaman con la
+    // instancia al detenerla o descargarla, y con nullptr al apagar todo.
+    static void alSoltarScript(std::function<void(const void* instancia)> funcion);
 
     // Resultado de compilar un script (para la barra "Estado" del editor).
     struct ResultadoCarga {

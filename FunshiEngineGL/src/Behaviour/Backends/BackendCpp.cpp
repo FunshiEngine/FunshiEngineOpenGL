@@ -351,6 +351,9 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
     // La fábrica recibe la tabla pero el template no la guarda: el motor la
     // inyecta acá para que `this->api` quede siempre disponible en el script.
     instancia->conectarApi(MotorScript::tablaApi());
+    // Lo mismo con los servicios de escena (audio, escenas, red, tareas):
+    // sin esto `this->servicios` quedaba nulo en los scripts C++.
+    instancia->servicios = MotorScript::tablaServicios();
 
     salida.fuente = fuente;
     salida.lenguaje = "cpp";

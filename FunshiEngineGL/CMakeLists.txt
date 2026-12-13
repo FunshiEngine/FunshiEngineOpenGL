@@ -516,6 +516,8 @@ if(BUILD_ENGINE)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${SRC_DIR}/Behaviour/IScriptBehaviour.h"
                 "${SRC_DIR}/Behaviour/ScriptGameObject.h"
+                "${SRC_DIR}/Behaviour/RedScript.h"
+                "${SRC_DIR}/Behaviour/EscenaScript.h"
                 "${CMAKE_BINARY_DIR}/include/Behaviour"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${SRC_DIR}/Behaviour/Reflection/BehaviourReflection.h"
@@ -1812,6 +1814,103 @@ set_target_properties(hilos-tests PROPERTIES
 )
 add_test(NAME hilos-tests COMMAND hilos-tests)
 
+# --- Pruebas headless de las tareas de scripts ---------------------------------
+# Trabajo en segundo plano, vuelta al hilo principal, esperas, cancelacion y
+# que detener a un script espere lo suyo y no deje nada que toque su codigo.
+add_executable(tareas-script-tests
+    ${SRC_DIR}/Hilos/MotorHilos.cpp
+    ${SRC_DIR}/Hilos/HiloActual.cpp
+    ${SRC_DIR}/Hilos/TareasScript.cpp
+    ${FUNSHI_TESTS_CI_DIR}/TareasScriptTests.cpp
+)
+target_include_directories(tareas-script-tests PRIVATE ${SRC_DIR})
+target_link_libraries(tareas-script-tests PRIVATE funshi_diagnostics_core)
+set_target_properties(tareas-script-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME tareas-script-tests COMMAND tareas-script-tests)
+set_tests_properties(tareas-script-tests PROPERTIES TIMEOUT 60)
+
+# --- Pruebas headless de la sesion de red ------------------------------------
+# Saludo con desafio, rechazos (lleno, otra version, otro juego), desconexiones
+# falsas, confiables con perdida simulada, cola llena, buffer chico y que la
+# conexion aguante una pausa larga. Solo compila src/Red, todo en 127.0.0.1.
+add_executable(red-sesion-tests
+    ${SRC_DIR}/Red/ProtocoloRed.cpp
+    ${SRC_DIR}/Red/SesionRed.cpp
+    ${SRC_DIR}/Red/SocketUdp.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/red_sesion_tests.cpp
+)
+target_include_directories(red-sesion-tests PRIVATE ${SRC_DIR})
+if(WIN32)
+    target_link_libraries(red-sesion-tests PRIVATE ws2_32)
+endif()
+set_target_properties(red-sesion-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME red-sesion-tests COMMAND red-sesion-tests)
+set_tests_properties(red-sesion-tests PROPERTIES TIMEOUT 120)
+
+# API de red para scripts (RedScripts) sobre la sesion: entrada con clave y
+# aprobacion, mensajes con tipo, canales, mensajes grandes, expulsion, ping,
+# nombres y oyentes. Todo en 127.0.0.1.
+add_executable(red-scripts-tests
+    ${SRC_DIR}/Red/ProtocoloRed.cpp
+    ${SRC_DIR}/Red/SesionRed.cpp
+    ${SRC_DIR}/Red/SocketUdp.cpp
+    ${SRC_DIR}/Red/RedScripts.cpp
+    ${SRC_DIR}/Hilos/MotorHilos.cpp
+    ${SRC_DIR}/Hilos/HiloActual.cpp
+    ${SRC_DIR}/Hilos/TareasScript.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/red_scripts_tests.cpp
+)
+target_include_directories(red-scripts-tests PRIVATE ${SRC_DIR})
+target_link_libraries(red-scripts-tests PRIVATE funshi_diagnostics_core)
+find_package(Threads QUIET)
+if(Threads_FOUND)
+    target_link_libraries(red-scripts-tests PRIVATE Threads::Threads)
+endif()
+if(WIN32)
+    target_link_libraries(red-scripts-tests PRIVATE ws2_32)
+endif()
+set_target_properties(red-scripts-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME red-scripts-tests COMMAND red-scripts-tests)
+set_tests_properties(red-scripts-tests PROPERTIES TIMEOUT 180)
+
+# Escenas para scripts: el pedido de cambio (primero gana, por posicion,
+# recargar), los avisos de carga y descarga y los datos de la partida.
+add_executable(escenas-scripts-tests
+    ${SRC_DIR}/Scenes/Indice/CatalogoEscenasJuego.cpp
+    ${SRC_DIR}/Scenes/Indice/CambioEscenaJuego.cpp
+    ${SRC_DIR}/Behaviour/AvisosEscenaScript.cpp
+    ${SRC_DIR}/Behaviour/DatosPartida.cpp
+    ${SRC_DIR}/Configuracion/ProjectPaths.cpp
+    ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
+    ${SRC_DIR}/Hilos/MotorHilos.cpp
+    ${SRC_DIR}/Hilos/HiloActual.cpp
+    ${SRC_DIR}/Hilos/TareasScript.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/escenas_scripts_tests.cpp
+)
+target_include_directories(escenas-scripts-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})
+target_link_libraries(escenas-scripts-tests PRIVATE funshi_diagnostics_core funshi_escena)
+if(Threads_FOUND)
+    target_link_libraries(escenas-scripts-tests PRIVATE Threads::Threads)
+endif()
+set_target_properties(escenas-scripts-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME escenas-scripts-tests COMMAND escenas-scripts-tests)
+
 # --- Pruebas headless del formato de la barra de progreso en texto ---
 # BarraProgresoTexto es header-only y puro (solo std): acotado de `hecha` a
 # `[0, total]` y caso `total == 0`, sin enlazar funshi_engine.
@@ -2224,6 +2323,18 @@ add_executable(scripts-runtime-tests
     ${SRC_DIR}/Behaviour/Backends/BackendCpp.cpp
     ${SRC_DIR}/Behaviour/Backends/BackendRust.cpp
     ${SRC_DIR}/Behaviour/ScriptRuntime.cpp
+    ${SRC_DIR}/Hilos/MotorHilos.cpp
+    ${SRC_DIR}/Hilos/HiloActual.cpp
+    ${SRC_DIR}/Hilos/TareasScript.cpp
+    ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosTareas.cpp
+    ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosRed.cpp
+    ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosEscenas.cpp
+    ${SRC_DIR}/Behaviour/AvisosEscenaScript.cpp
+    ${SRC_DIR}/Behaviour/DatosPartida.cpp
+    ${SRC_DIR}/Red/ProtocoloRed.cpp
+    ${SRC_DIR}/Red/SesionRed.cpp
+    ${SRC_DIR}/Red/SocketUdp.cpp
+    ${SRC_DIR}/Red/RedScripts.cpp
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
     ${SRC_DIR}/Matematicas/StructVec3.cpp
@@ -2250,6 +2361,9 @@ endif()
 find_package(Threads QUIET)
 if(Threads_FOUND)
     target_link_libraries(scripts-runtime-tests PRIVATE Threads::Threads)
+endif()
+if(WIN32)
+    target_link_libraries(scripts-runtime-tests PRIVATE ws2_32)
 endif()
 add_test(NAME scripts-runtime-tests COMMAND scripts-runtime-tests)
 # El test devuelve 77 cuando no hay compilador C++ (p. ej. Windows sin cl.exe
@@ -2334,8 +2448,22 @@ if(FUNSHI_JAVA)
         ${SRC_DIR}/Behaviour/Backends/BackendJavaJdk.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosObjeto.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosServicios.cpp
+        ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosTareas.cpp
+        ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosRed.cpp
+        ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosEscenas.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendKotlin.cpp
         ${SRC_DIR}/Behaviour/ScriptRuntime.cpp
+        ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosRed.cpp
+        ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosEscenas.cpp
+        ${SRC_DIR}/Behaviour/AvisosEscenaScript.cpp
+        ${SRC_DIR}/Behaviour/DatosPartida.cpp
+        ${SRC_DIR}/Red/ProtocoloRed.cpp
+        ${SRC_DIR}/Red/SesionRed.cpp
+        ${SRC_DIR}/Red/SocketUdp.cpp
+        ${SRC_DIR}/Red/RedScripts.cpp
+        ${SRC_DIR}/Hilos/MotorHilos.cpp
+        ${SRC_DIR}/Hilos/HiloActual.cpp
+        ${SRC_DIR}/Hilos/TareasScript.cpp
         ${SRC_DIR}/Configuracion/ProjectPaths.cpp
         ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
         ${SRC_DIR}/Matematicas/StructVec3.cpp
@@ -2369,6 +2497,9 @@ if(FUNSHI_JAVA)
     find_package(Threads QUIET)
     if(Threads_FOUND)
         target_link_libraries(scripts-java-tests PRIVATE Threads::Threads)
+    endif()
+    if(WIN32)
+        target_link_libraries(scripts-java-tests PRIVATE ws2_32)
     endif()
     add_test(NAME scripts-java-tests COMMAND scripts-java-tests)
     set_tests_properties(scripts-java-tests PROPERTIES SKIP_RETURN_CODE 77 RESOURCE_LOCK jvm_scripts_cache)

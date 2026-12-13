@@ -20,6 +20,16 @@
 
 namespace {
 
+// Fuentes del SDK de red, escenas y partida (Red, EscritorMensaje,
+// LectorMensaje, Escena, Partida).
+std::vector<std::string> rutasSdkRed(const std::string& sdkDir) {
+    return {(fs::path(sdkDir) / "Red.java").string(),
+            (fs::path(sdkDir) / "EscritorMensaje.java").string(),
+            (fs::path(sdkDir) / "LectorMensaje.java").string(),
+            (fs::path(sdkDir) / "Escena.java").string(),
+            (fs::path(sdkDir) / "Partida.java").string()};
+}
+
 std::string firmarCaracter(const std::string& tipo) {
     if (tipo == "int") return "I";
     if (tipo == "long") return "J";
@@ -103,11 +113,22 @@ bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
     escribirSiCambia(sdkComportamiento, SRC_COMPORTAMIENTO);
     escribirSiCambia(sdkNativo, SRC_NATIVO);
     escribirSiCambia(sdkCargador, SRC_CARGADOR);
+    const std::vector<std::string> sdkRed = rutasSdkRed(sdkDir);
+    escribirSiCambia(sdkRed[0], SRC_RED);
+    escribirSiCambia(sdkRed[1], SRC_ESCRITOR_MENSAJE);
+    escribirSiCambia(sdkRed[2], SRC_LECTOR_MENSAJE);
+    escribirSiCambia(sdkRed[3], SRC_ESCENA);
+    escribirSiCambia(sdkRed[4], SRC_PARTIDA);
 
     const bool sdkListo =
         fs::exists(fs::path(clasesDir) / "Comportamiento.class", ec) &&
         fs::exists(fs::path(clasesDir) / "Nativo.class", ec) &&
-        fs::exists(fs::path(clasesDir) / "Cargador.class", ec);
+        fs::exists(fs::path(clasesDir) / "Cargador.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "Red.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "EscritorMensaje.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "LectorMensaje.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "Escena.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "Partida.class", ec);
     if (!sdkListo) {
         const std::string javac = javacExe();
         if (!ResolucionJdk::compiladorEjecutable(javac)) {
@@ -115,9 +136,10 @@ bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
                     contextoHerramientas(clasesDir);
             return false;
         }
-        const std::vector<std::string> argv = {
+        std::vector<std::string> argv = {
             javac, "-d", clasesDir, "-cp", clasesDir,
             sdkComportamiento, sdkNativo, sdkCargador};
+        argv.insert(argv.end(), sdkRed.begin(), sdkRed.end());
         if (Proceso::ejecutar(argv, logPath) != 0) {
             error = "Error al compilar el SDK JVM:\n" + leerArchivo(logPath);
             return false;
@@ -178,10 +200,12 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
             (fs::path(sdkDir) / "Comportamiento.java").string();
         const std::string sdkNativo = (fs::path(sdkDir) / "Nativo.java").string();
         const std::string sdkCargador = (fs::path(sdkDir) / "Cargador.java").string();
-        const std::vector<std::string> argv = {
+        std::vector<std::string> argv = {
             javac,          "-d",          clasesDir,     "-cp",
-            clasesDir,      sdkComportamiento, sdkNativo, sdkCargador,
-            fuente};
+            clasesDir,      sdkComportamiento, sdkNativo, sdkCargador};
+        const std::vector<std::string> sdkRed = rutasSdkRed(sdkDir);
+        argv.insert(argv.end(), sdkRed.begin(), sdkRed.end());
+        argv.push_back(fuente);
         int rc = Proceso::ejecutar(argv, logPath);
         if (rc != 0) {
             error = "Error al compilar el script Java:\n" + leerArchivo(logPath);
