@@ -40,13 +40,14 @@
 #include "../RigidBody/RigidBody.h"
 #include "../Scripting/Script.h"
 #include "../Render/Skybox.h"
+#include "../Escena/PropiedadesEscena.h"
 #include "../Sombras/Sombras.h"
 #include "../Render/SpriteRenderer.h"
 #include "../Juego2D/Tilemap.h"
 #include "../Terreno/Terreno.h"
 #include "../Escena/Transform.h"
-#include "../Interfaz/UIComponent.h"
 #include "../Interfaz/InterfazGrafica.h"
+#include "../Interfaz/CanvasUI.h"
 #include "../../GameObject.h"
 
 #include "../../../Herramientas/TypeUtils.h"
@@ -74,17 +75,19 @@
 #include "../../../GUI/ObjetosGUI/RigidBody/SettingsRigidBody.h"
 #include "../../../GUI/ObjetosGUI/Script/SettingsScript.h"
 #include "../../../GUI/ObjetosGUI/Skybox/SettingsSkybox.h"
+#include "../../../GUI/ObjetosGUI/Escena/SettingsPropiedadesEscena.h"
 #include "../../../GUI/ObjetosGUI/Sombras/SettingsSombras.h"
 #include "../../../GUI/ObjetosGUI/Sprite/SettingsSpriteRenderer.h"
 #include "../../../GUI/ObjetosGUI/Terreno/SettingsTerreno.h"
 #include "../../../GUI/ObjetosGUI/Tilemap/SettingsTilemap.h"
 #include "../../../GUI/ObjetosGUI/Transform/SettingsTransform.h"
-#include "../../../GUI/ObjetosGUI/Interfaz/SettingsUIComponent.h"
 #include "../../../GUI/ObjetosGUI/Interfaz/SettingsInterfazGrafica.h"
+#include "../../../GUI/ObjetosGUI/Interfaz/SettingsCanvasUI.h"
 
 namespace {
 
 constexpr const char* kSubmenuColliders = "Add Collider";
+constexpr const char* kSubmenuInterfaz = "Add UI";
 
 // Iconos de componente (ruta relativa a la carpeta de imagenes del motor).
 // Los dibuja el inspector a la izquierda del nombre del componente. El icono
@@ -102,6 +105,8 @@ constexpr const char* kIconoLuz =
     "GUI-Image/Component-Image/Iluminacion/comp-light-directional-white.png";
 constexpr const char* kIconoModelo =
     "GUI-Image/Component-Image/Model/model-white.png";
+constexpr const char* kIconoPropiedadesEscena =
+    "GUI-Image/Component-Image/Escena/scene-settings-white.png";
 constexpr const char* kIconoSkybox =
     "GUI-Image/Component-Image/Skybox/skybox-white.png";
 constexpr const char* kIconoSprite =
@@ -134,6 +139,18 @@ constexpr const char* kIconoInterfaz =
 // icono de canvas y no el de la interfaz web.
 constexpr const char* kIconoInterfazNativa =
     "GUI-Image/Component-Image/comp-canvas-white.png";
+constexpr const char* kIconoCanvas =
+    "GUI-Image/Component-Image/comp-canvas-white.png";
+constexpr const char* kIconoRectUI =
+    "GUI-Image/Component-Image/comp-rect-transform-white.png";
+constexpr const char* kIconoImagenUI =
+    "GUI-Image/Component-Image/Sprite/sprite-white.png";
+constexpr const char* kIconoPanelUI =
+    "GUI-Image/Component-Image/Interfaces/ui-white.png";
+constexpr const char* kIconoTextoUI =
+    "GUI-Image/Component-Image/Interfaces/comp-ui-text-white.png";
+constexpr const char* kIconoBotonUI =
+    "GUI-Image/Component-Image/Interfaces/comp-ui-button-white.png";
 
 } // namespace
 
@@ -157,6 +174,7 @@ CatalogoComponentes::CatalogoComponentes() {
         d.dimensiones = dim;
         d.submenu = std::move(submenu);
         if (d.submenu == kSubmenuColliders) d.textoSubmenu = Texto::SubmenuColisionadores;
+        if (d.submenu == kSubmenuInterfaz) d.textoSubmenu = Texto::SubmenuInterfazUI;
         d.icono = std::move(icono);
         d.prerequisito = std::move(prereq);
         d.requisito = std::move(requisito);
@@ -230,9 +248,20 @@ CatalogoComponentes::CatalogoComponentes() {
     add("Skybox", Texto::CompSkybox, DimensionesComponente::TresD, "",
         kIconoSkybox,
         [](GameObject&) { return std::unique_ptr<Component>(new Skybox()); },
-        [](Component*, GameObject* o, const ContextoPanel&) {
-            return std::unique_ptr<SettingsComponent>(new SettingsSkybox(o));
+        [](Component*, GameObject* o, const ContextoPanel& ctx) {
+            return std::unique_ptr<SettingsComponent>(new SettingsSkybox(o, ctx.editor));
         });
+    // Propiedades de la escena: solo en la raiz, nunca desde el menu.
+    add("PropiedadesEscena", Texto::CompPropiedadesEscena,
+        DimensionesComponente::Ambas, "", kIconoPropiedadesEscena,
+        [](GameObject&) {
+            return std::unique_ptr<Component>(new PropiedadesEscena());
+        },
+        [](Component*, GameObject* o, const ContextoPanel& ctx) {
+            return std::unique_ptr<SettingsComponent>(
+                new SettingsPropiedadesEscena(o, ctx.editor, ctx.dimension));
+        });
+    items_.back().soloRaiz = true;
     // Terreno: alturas, pintura y huecos en un .ftern del proyecto.
     add("Terreno", Texto::CompTerreno, DimensionesComponente::TresD, "",
         kIconoTerreno,
@@ -452,18 +481,6 @@ CatalogoComponentes::CatalogoComponentes() {
         [](Component*, GameObject* o, const ContextoPanel&) {
             return std::unique_ptr<SettingsComponent>(new SettingsInterface(o));
         });
-    // Interfaz de juego NATIVA: los widgets los dibuja el motor, sin
-    // navegador web. Convive con la interfaz HTML.
-    add("UIComponent", Texto::CompInterfazNativa,
-        DimensionesComponente::Ambas, "",
-        kIconoInterfazNativa,
-        [](GameObject&) {
-            return std::unique_ptr<Component>(new UIComponent());
-        },
-        [](Component*, GameObject* o, const ContextoPanel&) {
-            return std::unique_ptr<SettingsComponent>(
-                new SettingsUIComponent(o));
-        });
     // Componente unificado que agrupa capas Nativa, Web y Kotlin UI.
     add("InterfazGrafica", Texto::CompInterfazGrafica,
         DimensionesComponente::Ambas, "",
@@ -475,6 +492,52 @@ CatalogoComponentes::CatalogoComponentes() {
             return std::unique_ptr<SettingsComponent>(
                 new SettingsInterfazGrafica(o));
         });
+
+    // Canvas: el objeto con Canvas es la raiz de una interfaz; sus elementos
+    // son objetos hijos con un rectangulo y un componente visual.
+    add("Canvas", Texto::CompCanvas, DimensionesComponente::Ambas, kSubmenuInterfaz,
+        kIconoCanvas,
+        [](GameObject&) { return std::unique_ptr<Component>(new Canvas()); },
+        [](Component*, GameObject* o, const ContextoPanel& ctx) {
+            return std::unique_ptr<SettingsComponent>(new SettingsCanvas(o, ctx.editor));
+        });
+    auto exigeCanvas = [](GameObject& o) { return canvasQueContiene(o) != nullptr; };
+    const char* kRequisitoCanvas = "necesita un Canvas en el objeto o en uno de sus padres";
+    add("RectTransformUI", Texto::CompRectTransformUI, DimensionesComponente::Ambas,
+        kSubmenuInterfaz, kIconoRectUI,
+        [](GameObject&) { return std::unique_ptr<Component>(new RectTransformUI()); },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(new SettingsRectTransformUI(o));
+        },
+        exigeCanvas, "", kRequisitoCanvas);
+    add("ImagenUI", Texto::CompImagenUI, DimensionesComponente::Ambas, kSubmenuInterfaz,
+        kIconoImagenUI,
+        [](GameObject&) { return std::unique_ptr<Component>(new ImagenUI()); },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(new SettingsImagenUI(o));
+        },
+        exigeCanvas, "", kRequisitoCanvas);
+    add("PanelUI", Texto::CompPanelUI, DimensionesComponente::Ambas, kSubmenuInterfaz,
+        kIconoPanelUI,
+        [](GameObject&) { return std::unique_ptr<Component>(new PanelUI()); },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(new SettingsPanelUI(o));
+        },
+        exigeCanvas, "", kRequisitoCanvas);
+    add("TextoUI", Texto::CompTextoUI, DimensionesComponente::Ambas, kSubmenuInterfaz,
+        kIconoTextoUI,
+        [](GameObject&) { return std::unique_ptr<Component>(new TextoUI()); },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(new SettingsTextoUI(o));
+        },
+        exigeCanvas, "", kRequisitoCanvas);
+    add("BotonUI", Texto::CompBotonUI, DimensionesComponente::Ambas, kSubmenuInterfaz,
+        kIconoBotonUI,
+        [](GameObject&) { return std::unique_ptr<Component>(new BotonUI()); },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(new SettingsBotonUI(o));
+        },
+        exigeCanvas, "", kRequisitoCanvas);
 }
 
 const CatalogoComponentes& CatalogoComponentes::instancia() {

@@ -71,6 +71,7 @@
 #include "Localizacion/Localizacion.h"
 #include "GUI/Tema/EscalaInterfaz.h"
 #include "GUI/Tema/FuentesEditor.h"
+#include "GUI/Widgets/Widgets.h"
 #include <iostream>
 #include <cstdio>
 #include <ctime>

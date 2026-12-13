@@ -25,44 +25,71 @@
 
 using Localizacion::Texto;
 #include <imgui.h>
+#include <filesystem>
 #include <iostream>
 #include <string>
+
+#include "../CambioPanel.h"
+#include "../../Widgets/Widgets.h"
+#include "../../../Herramientas/IconosGUI/IconosGUI.h"
 
 SettingsModel::SettingsModel(GameObject* objeto)
     : SettingsComponent(demangle(typeid(Model).name())),
       myModel(objeto ? objeto->getComponent<Model>() : nullptr) {}
 
-void SettingsModel::showDataComponent() {
-    // 1. Obtener texto a mostrar
-    const std::string& path = myModel->getPath();
-    const char* displayText = path.empty() ? Localizacion::tr(Texto::ArrastraModelo) : path.c_str();
-
-    // 2. Calcular ancho exacto del texto + padding
-    float textWidth = ImGui::CalcTextSize(displayText).x;
-    float buttonWidth = textWidth + ImGui::GetStyle().FramePadding.x * 2;
-
-    // 4. Boton ajustado al texto (pegado a izquierda)
-    ImGui::SetNextItemWidth(buttonWidth);
-    if (ImGui::Button(displayText)) {
-        // Accion opcional al click
+void SettingsModel::asignarRuta(const std::string& ruta) {
+    if (!myModel || ruta == myModel->getPath()) return;
+    // Se filtra aqui y no en Model::setPath: el componente guarda cualquier
+    // cadena porque todas las rutas se serializan, y el formato solo importa
+    // al elegir el archivo que se va a cargar.
+    if (!AssimpMeshLoader::puedeLeerFormato(ruta)) {
+        std::cerr << "[Model] archivo no es un formato 3D que Assimp "
+                     "pueda importar; ruta sin asignar: "
+                  << ruta << std::endl;
+        return;
     }
+    auto buscar = CambioPanel::localizador(
+        contexto_.editor, contexto_.objeto, myModel,
+        [](GameObject* o) -> Component* { return o->getComponent<Model>(); });
+    const std::string anterior = myModel->getPath();
+    auto fijar = [buscar](const std::string& valor) {
+        if (Model* m = dynamic_cast<Model*>(buscar())) m->setPath(valor);
+    };
+    CambioPanel::ejecutar(contexto_.editor, "Cambiar la malla",
+                          [fijar, ruta]() { fijar(ruta); },
+                          [fijar, anterior]() { fijar(anterior); });
+}
 
-    // 5. Drag & Drop
+void SettingsModel::showDataComponent() {
+    if (!myModel) return;
+    using Localizacion::tr;
+    const std::string& ruta = myModel->getPath();
+    const std::string nombre = std::filesystem::path(ruta).filename().string();
+
+    Widgets::CampoObjeto campo;
+    campo.nombre = nombre.c_str();
+    campo.nombreVacio = tr(Texto::NingunModelo);
+    campo.detalle = ruta.c_str();
+    if (contexto_.iconos && !ruta.empty())
+        campo.icono = contexto_.iconos->getIconoPorExtension(SelectorArchivoProyecto::extension(ruta));
+    const Widgets::AccionCampoObjeto accion = Widgets::campoObjeto(tr(Texto::Malla), campo);
+
+    // Se puede soltar un archivo del explorador sobre el campo.
     if (ImGui::BeginDragDropTarget()) {
-        if (const ImGuiPayload* payload =
-                ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
-            const char* path = (const char*)payload->Data;
-            // Se filtra aqui y no en Model::setPath: el componente guarda
-            // cualquier cadena porque todas las rutas se serializan, y el
-            // formato solo importa al elegir el archivo que se va a cargar.
-            if (AssimpMeshLoader::puedeLeerFormato(path)) {
-                myModel->setPath(path);
-            } else {
-                std::cerr << "[Model] archivo no es un formato 3D que Assimp "
-                             "pueda importar; ruta sin asignar: "
-                          << path << std::endl;
-            }
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
+            if (payload->Data) asignarRuta(static_cast<const char*>(payload->Data));
         }
         ImGui::EndDragDropTarget();
     }
+
+    // El boton de la derecha abre la lista de modelos del proyecto.
+    if (accion.elegir)
+        selector_.abrir(contexto_, [](const std::string& r) {
+            return AssimpMeshLoader::puedeLeerFormato(r);
+        });
+    SelectorArchivoProyecto::Textos textos;
+    textos.pista = tr(Texto::BuscarModelo);
+    textos.vacia = tr(Texto::SinModelosEnProyecto);
+    std::string elegida;
+    if (selector_.dibujar(contexto_, ruta, textos, elegida)) asignarRuta(elegida);
 }

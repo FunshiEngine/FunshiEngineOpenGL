@@ -130,6 +130,35 @@ void SceneObjectTree::dibujarDialogosModales() {
         }
     }
 
+    // Dialogo Vaciar escena: quita todos los objetos de la raiz en un solo
+    // paso de deshacer.
+    if (dialogoActivo == DialogoTipo::VaciarEscena) {
+        if (dialogoRecienAbierto) {
+            ImGui::OpenPopup("###DialogoVaciarEscena");
+            dialogoRecienAbierto = false;
+        }
+        if (ImGui::BeginPopupModal(
+                Localizacion::etiqueta(Texto::VaciarEscena, "###DialogoVaciarEscena").c_str(),
+                nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::Text(Localizacion::tr(Texto::ConfirmarVaciarEscena),
+                        nombreEscenaVisible().c_str());
+            ImGui::Separator();
+            if (ImGui::Button(Localizacion::etiqueta(Texto::VaciarEscena).c_str(), Ui::px(140, 0))) {
+                vaciarEscenaPendiente_ = true;
+                dialogoActivo = DialogoTipo::Ninguno;
+                objetoEnDialogo = nullptr;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
+                dialogoActivo = DialogoTipo::Ninguno;
+                objetoEnDialogo = nullptr;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+
     // Dialogo Crear Prefab
     if (dialogoActivo == DialogoTipo::CrearPrefab) {
         if (dialogoRecienAbierto) {
@@ -188,6 +217,18 @@ void SceneObjectTree::applyDeferredOperations() {
             comandos->ejecutar(std::make_unique<ReparentarComando>(
                 editor, objetoADesanidar, raiz, scene));
         objetoADesanidar = nullptr;
+    }
+
+    if (vaciarEscenaPendiente_) {
+        vaciarEscenaPendiente_ = false;
+        if (editor && comandos && scene) {
+            renombrando = nullptr;
+            objetoSeleccionPendiente = nullptr;
+            objetoCopiado = nullptr;
+            cortePendiente = false;
+            openNodes.clear();
+            comandos->ejecutar(std::make_unique<LimpiarEscenaComando>(editor, scene));
+        }
     }
 
     if (objetoAEliminar) {

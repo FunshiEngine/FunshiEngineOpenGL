@@ -17,6 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ScriptGameObjectDetalle.h"
+#include "../Objetos/Componentes/Escena/PropiedadesEscena.h"
+#include "../Scenes/Registro/PropiedadesEscenaRaiz.h"
 #include "../Red/SesionRed.h"
 
 namespace MotorScript {
@@ -26,6 +28,82 @@ namespace {
 void detenerSonidosScript() {
     g_sonidosScript.detenerTodos(
         [](int handle) { if (g_audio) g_audio->detener(handle); });
+}
+
+ServiciosEscenasScript g_escenas;
+
+PropiedadesEscena* propiedadesAbiertas() {
+    return g_escena ? PropiedadesEscenaRaiz::de(g_escena) : nullptr;
+}
+
+float canal(const float* color, int indice) {
+    return (color && indice >= 0 && indice < 3) ? color[indice] : 0.0f;
+}
+
+float serviciosLuzAmbiente(int indice) {
+    PropiedadesEscena* p = propiedadesAbiertas();
+    return p ? canal(p->luzAmbiente(), indice) : 0.0f;
+}
+
+void serviciosFijarLuzAmbiente(float r, float g, float b) {
+    if (PropiedadesEscena* p = propiedadesAbiertas())
+        p->fijarLuzAmbiente(r, g, b);
+}
+
+bool serviciosNieblaActiva() {
+    PropiedadesEscena* p = propiedadesAbiertas();
+    return p && p->nieblaActiva();
+}
+
+void serviciosFijarNieblaActiva(bool activa) {
+    if (PropiedadesEscena* p = propiedadesAbiertas())
+        p->fijarNieblaActiva(activa);
+}
+
+float serviciosColorNiebla(int indice) {
+    PropiedadesEscena* p = propiedadesAbiertas();
+    return p ? canal(p->nieblaColor(), indice) : 0.0f;
+}
+
+void serviciosFijarColorNiebla(float r, float g, float b) {
+    if (PropiedadesEscena* p = propiedadesAbiertas())
+        p->fijarNieblaColor(r, g, b);
+}
+
+float serviciosNieblaInicio() {
+    PropiedadesEscena* p = propiedadesAbiertas();
+    return p ? p->nieblaInicio() : 0.0f;
+}
+
+float serviciosNieblaFin() {
+    PropiedadesEscena* p = propiedadesAbiertas();
+    return p ? p->nieblaFin() : 0.0f;
+}
+
+void serviciosFijarDistanciaNiebla(float inicio, float fin) {
+    if (PropiedadesEscena* p = propiedadesAbiertas())
+        p->fijarNieblaDistancias(inicio, fin);
+}
+
+bool serviciosCargarEscena(const char* nombre) {
+    if (!nombre || !g_escenas.solicitar) return false;
+    return g_escenas.solicitar(g_escenas.contexto, nombre);
+}
+
+const char* serviciosEscenaActual() {
+    if (!g_escenas.actual) return "";
+    const char* nombre = g_escenas.actual(g_escenas.contexto);
+    return nombre ? nombre : "";
+}
+
+int serviciosCantidadEscenas() {
+    return g_escenas.cantidad ? g_escenas.cantidad(g_escenas.contexto) : 0;
+}
+
+const char* serviciosNombreEscena(int indice) {
+    if (!g_escenas.nombre) return "";
+    const char* nombre = g_escenas.nombre(g_escenas.contexto, indice);
+    return nombre ? nombre : "";
 }
 
 void descartarPeticionesObjetos() {
@@ -145,7 +223,22 @@ const ScriptServices* tablaServicios() {
         /* .interfazEstadoFijar = */ serviciosInterfazEstadoFijar,
         /* .interfazEstadoLeer = */ serviciosInterfazEstadoLeer,
         /* .interfazCapaBotonPulsado = */ serviciosInterfazCapaBotonPulsado,
-        /* .version           = */ 17,
+        /* --- v18 (runtime v23): escenas del proyecto --- */
+        /* .cargarEscena      = */ serviciosCargarEscena,
+        /* .escenaActual      = */ serviciosEscenaActual,
+        /* .cantidadEscenas   = */ serviciosCantidadEscenas,
+        /* .nombreEscena      = */ serviciosNombreEscena,
+        /* --- v19 (runtime v24): propiedades de la escena abierta --- */
+        /* .luzAmbiente       = */ serviciosLuzAmbiente,
+        /* .fijarLuzAmbiente  = */ serviciosFijarLuzAmbiente,
+        /* .nieblaActiva      = */ serviciosNieblaActiva,
+        /* .fijarNieblaActiva = */ serviciosFijarNieblaActiva,
+        /* .colorNiebla       = */ serviciosColorNiebla,
+        /* .fijarColorNiebla  = */ serviciosFijarColorNiebla,
+        /* .nieblaInicio      = */ serviciosNieblaInicio,
+        /* .nieblaFin         = */ serviciosNieblaFin,
+        /* .fijarDistanciaNiebla = */ serviciosFijarDistanciaNiebla,
+        /* .version           = */ 19,
     };
     return &tabla;
 }
@@ -172,6 +265,10 @@ void inyectarServiciosScript(
     g_particulas = particulas;
     g_fijarCamara = fijarCamara;
     g_contextoCamara = contextoCamara;
+}
+
+void inyectarEscenasScript(const ServiciosEscenasScript* servicios) {
+    g_escenas = servicios ? *servicios : ServiciosEscenasScript{};
 }
 
 void procesarPeticionesObjetos() {

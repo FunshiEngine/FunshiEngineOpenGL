@@ -54,6 +54,7 @@ void GestorDeProyectos::prepararProyectoAlArrancar() {
     // gizmo de la config anterior (o con los defaults) en vez de los del
     // proyecto pedido.
     config_.cargarProyecto(proyectoActual_);
+    cargarIndiceEscenas();
     gui_->configurarProyecto(proyectoActual_);
     // Estructura del proyecto y puntero del creador a Memory/Interfaces
     // (debe correr antes del primer frame).
@@ -75,7 +76,7 @@ void GestorDeProyectos::guardarProyectoCompleto() {
         return;
     }
     // Escena completa: binarios (.db) + manifiesto de assets (JSON).
-    scene_->saveScene(EditorConfig::rutaScenePrefijo(proyectoActual_));
+    scene_->saveScene(prefijoEscenaActual());
     // Se recogen los valores actuales (menu, ventanas, gizmo) tal como se
     // hace al salir: pudieron cambiar en la sesion.
     EditorConfig::Datos& cfg = config_.datos();
@@ -272,8 +273,10 @@ void GestorDeProyectos::reflejarProyectoEnMenuBar() const {
     // un proyecto: sin el no se pone ningun nombre).
     if (proyectoActual_.empty())
         return;
-    if (auto* menuBar = gui_->getMenuBarGUI())
+    if (auto* menuBar = gui_->getMenuBarGUI()) {
         menuBar->setProyectoActual(proyectoActual_);
+        menuBar->setDimensionProyecto(config_.datos().dimension == DimensionProyecto::DosD);
+    }
 }
 
 void GestorDeProyectos::manejarArchivosReubicados(
@@ -290,7 +293,7 @@ void GestorDeProyectos::manejarArchivosReubicados(
     if (cambios > 0) {
         std::cout << "Referencias reescritas (" << cambios << ") por '"
                   << rutaAnterior << "' -> '" << rutaNueva << "'\n";
-        scene_->saveScene(EditorConfig::rutaScenePrefijo(proyectoActual_));
+        scene_->saveScene(prefijoEscenaActual());
     }
 }
 
@@ -335,13 +338,18 @@ void GestorDeProyectos::entrar(const std::string& destino) {
     // para re-aplicar DockId. Si la visibilidad se restaura después, las
     // ventanas no están en g.Windows y nacen flotando (se separan del dock).
     config_.cargarProyecto(proyectoActual_);
+    cargarIndiceEscenas();
     gui_->restaurarEstadosVentanas(config_.datos().estadoVentanas);
+    // La dimension recien se conoce con la config cargada.
+    reflejarProyectoEnMenuBar();
 
     // Cargar la escena del nuevo proyecto si existe. La dimension se fija ANTES
     // de cargar: la siembra de la grilla y la camara inicial dependen de ella.
     scene_->setDimension(config_.datos().dimension);
-    scene_->loadScene(EditorConfig::rutaSceneBBDD(proyectoActual_),
-                      EditorConfig::rutaSceneDir(proyectoActual_));
+    // El historial de deshacer es del proyecto que se deja: sus ids no valen
+    // en la escena que entra.
+    scene_->limpiarDeshacer();
+    scene_->loadScene(rutaBBDDEscenaActual(), rutaDirEscenaActual());
 
     // Aplicar resto de estado de la escena (gizmo, cámara, etc.)
     scene_->setVentanaCamarasAbierta(config_.datos().ventanaCamarasAbierta);
@@ -351,4 +359,5 @@ void GestorDeProyectos::entrar(const std::string& destino) {
     scene_->setActiveCameraById(config_.datos().camaraActivaId);
     scene_->aplicarEstadoCamaraEdicion(config_.datos().camaraEdicion);
     if (alCambiarProyecto_) alCambiarProyecto_();
+    if (alCambiarEscena_) alCambiarEscena_();
 }

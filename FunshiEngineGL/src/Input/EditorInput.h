@@ -85,6 +85,12 @@ public:
     }
     const MapaAtajosEditor& getMapaAtajos() const noexcept { return mapaAtajos_; }
 
+    // Acciones de edicion que comparten los atajos y el menu Editar. Cada una
+    // avisa en la barra de estado que paso. No corren en modo Juego.
+    void deshacer();
+    void rehacer();
+    void eliminarSeleccion();
+
     // Estado de la orbita para que la GUI dibuje la barra lateral del radio.
     // El input no dibuja: entrega los datos y la GUI los presenta.
     EstadoOrbita estadoOrbita() const;

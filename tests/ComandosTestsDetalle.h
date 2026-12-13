@@ -49,6 +49,10 @@
 #include "Comandos/Componentes/AgregarComponenteComando.h"
 #include "Comandos/Componentes/QuitarComponenteComando.h"
 #include "Comandos/Objetos/LimpiarEscenaComando.h"
+#include "Comandos/Componentes/AjustarPropiedadesEscenaComando.h"
+#include "Objetos/Componentes/Escena/CameraComponent.h"
+#include "Objetos/Componentes/Escena/PropiedadesEscena.h"
+#include "Scenes/Registro/PropiedadesEscenaRaiz.h"
 #include "Comandos/Objetos/DuplicarObjetoComando.h"
 #include "Comandos/Componentes/AjustarVariableComando.h"
 #include "Comandos/Objetos/EstablecerTagComando.h"
@@ -92,6 +96,8 @@ void probarTransform();
 void probarAgregarComponente();
 void probarQuitarComponente();
 void probarLimpiarEscena();
+void probarLimpiarEscenaConservaCamara();
+void probarAjustarPropiedadesEscena();
 void probarRedoCadena();
 GameObject* crearConCuerpo(SceneRegistry* scene, EditorController* editor, const char* nombre, float masa = 1.0f);
 void probarBorrarConFisica();

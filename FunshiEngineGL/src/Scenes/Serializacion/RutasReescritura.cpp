@@ -31,7 +31,7 @@
 #include "Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "Objetos/Componentes/Interfaz/InterfaceComponent.h"
-#include "Objetos/Componentes/Interfaz/UIComponent.h"
+#include "Objetos/Componentes/Interfaz/CanvasUI.h"
 #include "Objetos/Componentes/Render/Material.h"
 #include "Objetos/Componentes/Audio/Musica.h"
 #include "Objetos/Componentes/Render/Model.h"
@@ -216,14 +216,9 @@ int paraSlotsDe(Component& componente, Operar&& operar) {
             interfaz->setRutaHtml(p);
         });
     }
-    if (auto* ui = dynamic_cast<UIComponent*>(&componente)) {
-        int cambios = 0;
-        for (WidgetUI& widget : ui->lienzo().widgets()) {
-            cambios += operar(widget.rutaTextura, [&widget](const std::string& p) {
-                widget.rutaTextura = p;
-            });
-        }
-        return cambios;
+    if (auto* imagen = dynamic_cast<ImagenUI*>(&componente)) {
+        std::string& ruta = imagen->datos().rutaTextura;
+        return operar(ruta, [&ruta](const std::string& p) { ruta = p; });
     }
     if (auto* emisor = dynamic_cast<EmisorParticulas*>(&componente)) {
         int cambios = 0;

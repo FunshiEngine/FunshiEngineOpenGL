@@ -106,7 +106,7 @@ void SceneRenderer::dibujarMarcadorCamara(GameObject* object) {
 
 void SceneRenderer::dibujarGrillaEditor(const FrameContext& ctx,
                                         const float camaraMundo[3]) {
-    if (!ctx.mostrarVisualesDepuracion) return;
+    if (!ctx.mostrarGrilla) return;
     auto* gameObjects = ctx.gameObjects;
 
     if (!gameObjects || gameObjects->isEmpty()) return;
@@ -184,7 +184,7 @@ bool SceneRenderer::colorReferenciaGuia(const FrameContext& ctx,
         }
     }
 
-    AparienciaUtil::fondoEfectivo(*ctx.apariencia, out);
+    colorFondo(ctx, out);
     return true;
 }
 
@@ -236,8 +236,7 @@ void SceneRenderer::dibujarViewportsPrevios(const FrameContext& ctx) {
             // El FBO hereda el estado GL; se fija el fondo del perfil para
             // que la vista previa use el mismo color que la pasada principal.
             float fondoPreview[3] = {0.f, 0.f, 0.f};
-            if (ctx.apariencia)
-                AparienciaUtil::fondoEfectivo(*ctx.apariencia, fondoPreview);
+            colorFondo(ctx, fondoPreview);
             backend.clearScreen(fondoPreview);
 
             float view[16], projection[16];

@@ -22,15 +22,34 @@
 #include "../../../Objetos/Componentes/Escena/Transform.h"
 #include "../../../Configuracion/DimensionProyecto.h"
 
+#include <memory>
+
+#include <glm/glm.hpp>
+
 class GameObject;
+class TransformComando;
 
 class SettingsTransform : public SettingsComponent {
     Transform* componentTransform;
     GameObject* ownerObject;
     // Dimension del proyecto: en 2D la rotacion se limita al eje Z (el plano).
     DimensionProyecto dimension_ = DimensionProyecto::TresD;
+    // Edicion en curso desde el panel: guarda el estado de antes y al soltar
+    // el campo queda en el historial como un solo paso de Ctrl+Z.
+    std::unique_ptr<TransformComando> edicion_;
+    // Rotacion en Euler tal como la escribio el panel. Mientras el Transform
+    // conserve la rotacion que el panel le dio, se muestran estos valores y
+    // no los recalculados (que pueden saltar, p. ej. de 190 a -170 grados).
+    glm::vec3 euler_ = glm::vec3(0.0f);
+    float rotacionEscrita_[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    bool eulerValido_ = false;
+
+    bool editaElObjeto() const;
+    void empezarEdicion();
+    void terminarEdicion();
 public:
     explicit SettingsTransform(Transform* componentTransform, GameObject* ownerObject = nullptr);
+    ~SettingsTransform() override;
     void setDimension(DimensionProyecto dimension) noexcept { dimension_ = dimension; }
     virtual void showDataComponent() override;
     void alFijarObjetivo() override {

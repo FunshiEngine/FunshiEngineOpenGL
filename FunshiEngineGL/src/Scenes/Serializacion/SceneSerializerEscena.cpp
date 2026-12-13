@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SceneSerializerDetalle.h"
+#include "../Registro/PropiedadesEscenaRaiz.h"
 
 namespace {
 
@@ -135,6 +136,9 @@ bool SceneSerializer::load(
         file.close();
         return false;
     }
+
+    // Escenas guardadas antes de PropiedadesEscena: la raiz no las trae.
+    PropiedadesEscenaRaiz::garantizar(*scene);
 
     if (file.bad()) {
         cargaCompleta = false;

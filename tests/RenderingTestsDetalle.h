@@ -35,6 +35,7 @@
 #include "../FunshiEngineGL/src/Rendering/Lineas/GuiaEje.h"
 #include "../FunshiEngineGL/src/Rendering/Lineas/LineBuilder.h"
 #include "../FunshiEngineGL/src/Rendering/Shaders/ShaderSources.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/OpcionesVistaEscena.h"
 #define CHECK(cond, msg)                                                      \
     do {                                                                      \
         ++total;                                                              \
@@ -95,5 +96,7 @@ void testCieloColoresEfectivos();
 void testCacheCubemapClave();
 void testPrimitivaQuad2D();
 void testShaderSprites();
+void testAyudasVistaEscenaEnEdicion();
+void testAyudasVistaEscenaEnJuego();
 
 #endif

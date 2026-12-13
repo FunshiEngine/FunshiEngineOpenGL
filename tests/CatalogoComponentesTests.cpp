@@ -336,8 +336,25 @@ void sombras() {
           "el componente de sombras nace con mapa");
 }
 
+// Las propiedades de la escena viven solo en la raiz: el menu "Agregar
+// componente" no las ofrece, pero la carga de una escena si las crea.
+void propiedadesEscenaSoloEnRaiz() {
+    const auto& cat = CatalogoComponentes::instancia();
+    const DescriptorComponente* props = cat.buscar("PropiedadesEscena");
+    CHECK(props != nullptr, "las propiedades de la escena estan en el catalogo");
+    CHECK(props && props->soloRaiz, "las propiedades de la escena son solo de la raiz");
+    int soloRaiz = 0;
+    for (const DescriptorComponente& d : cat.descriptores())
+        if (d.soloRaiz) ++soloRaiz;
+    CHECK(soloRaiz == 1, "ningun otro componente queda fuera del menu");
+    auto raiz = GameObjectFactory::createSimpleObject(nullptr);
+    CHECK(ComponentFactory::create("PropiedadesEscena", *raiz) != nullptr,
+          "la carga de una escena puede crear sus propiedades");
+}
+
 int main() {
     catalogoCompleto();
+    propiedadesEscenaSoloEnRaiz();
     factoryCreaDesdeCatalogo();
     filtroDimensiones();
     requisitos();

@@ -183,7 +183,7 @@ if(NOT TARGET funshi_escena)
         include(FetchContent)
         FetchContent_Declare(funshi_escena
             GIT_REPOSITORY https://github.com/FunshiEngine/FunshiEngineSceneSerialization.git
-            GIT_TAG 2623ff245440d5601d59f7f9fb074a34bc9d99ba)
+            GIT_TAG 584342ff3c6fabb0d92ad62883e5a01dc649c651)
         FetchContent_MakeAvailable(funshi_escena)
     endif()
 endif()
@@ -757,7 +757,7 @@ endif()
 # Necesita funshi_engine (SceneRegistry/SceneSerializer/EditorController), asi
 # que al igual que comandos-tests solo se compila con BUILD_ENGINE=ON.
 add_executable(escena-serializacion-tests
-    ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp
+    ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests10.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests11.cpp
 )
 target_include_directories(escena-serializacion-tests PRIVATE
     ${SRC_DIR}
@@ -1180,6 +1180,55 @@ if(WIN32)
     target_compile_definitions(interfaces-juego-tests PRIVATE _HAS_STD_BYTE=0)
 endif()
 
+# Canvas: que objetos se dibujan, en que orden y con que rectangulo, y que
+# widget recibe el raton. Necesita funshi_engine (GameObject).
+add_executable(canvas-tests
+    ${FUNSHI_TESTS_CI_DIR}/CanvasTests.cpp
+    ${FUNSHI_TESTS_CI_DIR}/CanvasTests3D.cpp
+)
+target_include_directories(canvas-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(canvas-tests PRIVATE funshi_engine)
+set_target_properties(canvas-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME canvas-tests COMMAND canvas-tests)
+
+# --- Pruebas headless del atlas de la fuente y de la geometria del Canvas en
+# modo Camara y Mundo (sin GL: el atlas y los triangulos se arman en CPU).
+add_executable(atlas-tests
+    ${FUNSHI_TESTS_CI_DIR}/AtlasFuenteTests.cpp
+)
+target_include_directories(atlas-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(atlas-tests PRIVATE funshi_engine)
+target_compile_definitions(atlas-tests PRIVATE
+    FUNSHI_FUENTES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Fuentes")
+set_target_properties(atlas-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME atlas-tests COMMAND atlas-tests)
+
+if(WIN32)
+    target_link_libraries(atlas-tests PRIVATE dbghelp)
+    target_compile_definitions(atlas-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
+
+if(WIN32)
+    target_link_libraries(canvas-tests PRIVATE dbghelp)
+    target_compile_definitions(canvas-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
+
 # --- Pruebas headless del tileset (JSON estilo Tiled) y del componente Tilemap
 # Cubre el parseo del tileset, la geometria de la grilla, el flag de solidez por
 # tile, el pintado por capas, el horneado de la malla, el round-trip binario y
@@ -1442,6 +1491,26 @@ set_target_properties(tema-tests PROPERTIES
 )
 add_test(NAME tema-tests COMMAND tema-tests)
 
+# Controles compartidos del Inspector (GUI/Widgets): cajas con cabecera, filas
+# con la columna de etiquetas al 38% y vectores X/Y/Z en una fila. Se dibujan
+# cuadros sin backend y se mira la geometria y el estado que dejan.
+add_executable(widgets-tests
+    ${SRC_DIR}/ImGui/imgui.cpp
+    ${SRC_DIR}/ImGui/imgui_draw.cpp
+    ${SRC_DIR}/ImGui/imgui_tables.cpp
+    ${SRC_DIR}/ImGui/imgui_widgets.cpp
+    ${SRC_DIR}/GUI/Widgets/Widgets.cpp
+    ${SRC_DIR}/GUI/Widgets/WidgetsPanel.cpp
+    ${FUNSHI_TESTS_CI_DIR}/WidgetsTests.cpp
+)
+target_include_directories(widgets-tests PRIVATE ${SRC_DIR} ${SRC_DIR}/ImGui)
+set_target_properties(widgets-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME widgets-tests COMMAND widgets-tests)
+
 # Idiomas del editor (Textos.inc): todos los textos traducidos, los mismos %
 # que el idioma 0 y un glifo en las fuentes de Fuentes/ para cada caracter.
 add_executable(idiomas-tests
@@ -1490,26 +1559,22 @@ set_target_properties(interface-component-tests PROPERTIES
 )
 add_test(NAME interface-component-tests COMMAND interface-component-tests)
 
-# --- Pruebas del UIComponent (interfaz de juego nativa) ---------------------
-# El componente guarda la lista de widgets del HUD nativo y su colocacion: el
-# round-trip binario comprueba que todos los campos vuelven iguales y que un
-# payload corrupto se acota sin desalinear la lectura. Necesita funshi_engine
-# (el componente vive en el motor).
-add_executable(ui-component-tests
-    ${FUNSHI_TESTS_CI_DIR}/UIComponentTests.cpp
+# --- Pruebas de la rotacion en grados de Euler del Inspector ----------------
+# El Transform guarda angulo + eje; el Inspector muestra Euler. La prueba
+# comprueba que la conversion de ida y vuelta conserva la rotacion. Usa glm,
+# por eso vive en el bloque del motor.
+add_executable(rotacion-euler-tests
+    ${SRC_DIR}/GUI/ObjetosGUI/Transform/RotacionEuler.cpp
+    ${FUNSHI_TESTS_CI_DIR}/RotacionEulerTests.cpp
 )
-target_include_directories(ui-component-tests PRIVATE
-    ${SRC_DIR}
-    ${CMAKE_SOURCE_DIR}/External
-    ${CMAKE_SOURCE_DIR}/External/imgui
-)
-target_link_libraries(ui-component-tests PRIVATE funshi_engine)
-set_target_properties(ui-component-tests PROPERTIES
+target_link_libraries(rotacion-euler-tests PRIVATE funshi_glm)
+target_include_directories(rotacion-euler-tests PRIVATE ${SRC_DIR})
+set_target_properties(rotacion-euler-tests PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS OFF
 )
-add_test(NAME ui-component-tests COMMAND ui-component-tests)
+add_test(NAME rotacion-euler-tests COMMAND rotacion-euler-tests)
 
 # --- Pruebas del runtime de interfaces web (HUD) ----------------------------
 # WebUIRuntime (registro/seleccion/despacho) y VistasWebUI (ciclo de vida de las
@@ -1614,9 +1679,11 @@ if(WIN32)
     target_link_libraries(manifiesto-assets-tests PRIVATE dbghelp)
     target_link_libraries(orquestador-estado-tests PRIVATE dbghelp)
     target_link_libraries(tema-tests PRIVATE dbghelp)
+    target_link_libraries(widgets-tests PRIVATE dbghelp)
     target_compile_definitions(manifiesto-assets-tests PRIVATE _HAS_STD_BYTE=0)
     target_compile_definitions(orquestador-estado-tests PRIVATE _HAS_STD_BYTE=0)
     target_compile_definitions(tema-tests PRIVATE _HAS_STD_BYTE=0)
+    target_compile_definitions(widgets-tests PRIVATE _HAS_STD_BYTE=0)
     target_compile_definitions(interface-component-tests PRIVATE _HAS_STD_BYTE=0)
     target_compile_definitions(webui-runtime-tests PRIVATE _HAS_STD_BYTE=0)
     target_compile_definitions(iluminacion-tests PRIVATE _HAS_STD_BYTE=0)
@@ -1888,7 +1955,7 @@ add_executable(configuracion-tests
     ${SRC_DIR}/Configuracion/ConfigPersistence.cpp
     ${SRC_DIR}/Configuracion/EditorConfig.cpp
     ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests2.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests3.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests4.cpp
-    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp
+    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests7.cpp
 )
 target_link_libraries(configuracion-tests PRIVATE funshi_diagnostics_core)
 target_include_directories(configuracion-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})
@@ -1898,6 +1965,23 @@ set_target_properties(configuracion-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME configuracion-tests COMMAND configuracion-tests)
+
+# Indice de escenas (varias escenas por proyecto): modulo puro, se prueba
+# headless sin pila grafica.
+add_executable(escenas-tests
+    ${SRC_DIR}/Configuracion/ProjectPaths.cpp
+    ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
+    ${SRC_DIR}/Scenes/Indice/CatalogoEscenasJuego.cpp
+    ${FUNSHI_TESTS_CI_DIR}/IndiceEscenasTests.cpp
+)
+target_link_libraries(escenas-tests PRIVATE funshi_diagnostics_core funshi_escena)
+target_include_directories(escenas-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})
+set_target_properties(escenas-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME escenas-tests COMMAND escenas-tests)
 
 # EditorEventBus (canal tipado de GUI interna, Fase 2) se prueba headless como
 # los anteriores: subscribe/publish/unsubscribe con payload declarativo, sin
@@ -2084,9 +2168,12 @@ add_test(NAME particulas-tests COMMAND particulas-tests)
 
 # Interfaz de juego nativa (CPU pura): colocacion de los widgets en pantalla
 # (los nueve anclajes), busqueda por identificador, cambio de texto y de
-# visibilidad y estado de interaccion con el raton. No toca OpenGL ni glm, asi
-# que compila y corre tambien en el build sin motor.
+# visibilidad, estado de interaccion con el raton y la edicion del rectangulo
+# de un elemento con el raton. No toca OpenGL ni glm, asi que compila y corre
+# tambien en el build sin motor.
 add_executable(interfaz-ui-tests
+    ${SRC_DIR}/UI/EdicionRectUI.cpp
+    ${SRC_DIR}/UI/LayoutCanvas.cpp
     ${SRC_DIR}/UI/LienzoUI.cpp
     ${SRC_DIR}/UI/SistemaUI.cpp
     ${FUNSHI_TESTS_CI_DIR}/InterfazUITests.cpp

@@ -32,6 +32,9 @@ class SettingsInterface : public SettingsComponent {
 public:
     explicit SettingsInterface(GameObject* gameObject);
     void showDataComponent() override;
+    bool tieneActivoEnCabecera() override;
+    bool activoEnCabecera() override;
+    void fijarActivoEnCabecera(bool activo) override;
     Component* getComponent() override { return objetivo<InterfaceComponent>(gameObject); }
 };
 

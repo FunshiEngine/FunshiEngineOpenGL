@@ -115,6 +115,28 @@ object Input {
     fun restablecer(): Boolean = Nativo.accionRestablecer()
 }
 
+object Escenas {
+    // Pasa a la escena con ese nombre al terminar el frame.
+    fun cargar(nombre: String): Boolean = Nativo.cargarEscena(nombre)
+    fun actual(): String = Nativo.escenaActual() ?: ""
+    fun cantidad(): Int = Nativo.cantidadEscenas()
+    fun nombre(indice: Int): String = Nativo.nombreEscena(indice) ?: ""
+    fun nombres(): List<String> = (0 until cantidad()).map { nombre(it) }
+
+    // Propiedades de la escena abierta. Colores de 0 a 1 como (r, g, b).
+    fun luzAmbiente(): Triple<Float, Float, Float> =
+        Triple(Nativo.luzAmbiente(0), Nativo.luzAmbiente(1), Nativo.luzAmbiente(2))
+    fun fijarLuzAmbiente(r: Float, g: Float, b: Float) = Nativo.fijarLuzAmbiente(r, g, b)
+    fun nieblaActiva(): Boolean = Nativo.nieblaActiva()
+    fun fijarNieblaActiva(activa: Boolean) = Nativo.fijarNieblaActiva(activa)
+    fun colorNiebla(): Triple<Float, Float, Float> =
+        Triple(Nativo.colorNiebla(0), Nativo.colorNiebla(1), Nativo.colorNiebla(2))
+    fun fijarColorNiebla(r: Float, g: Float, b: Float) = Nativo.fijarColorNiebla(r, g, b)
+    // Donde empieza la niebla y donde ya tapa todo, medido desde la camara.
+    fun distanciaNiebla(): Pair<Float, Float> = Pair(Nativo.nieblaInicio(), Nativo.nieblaFin())
+    fun fijarDistanciaNiebla(inicio: Float, fin: Float) = Nativo.fijarDistanciaNiebla(inicio, fin)
+}
+
 abstract class ScriptFunshi : Comportamiento {
     override fun iniciar(objeto: Long) {
         iniciar(Entidad(objeto))

@@ -212,6 +212,8 @@ int main() {
     probarAgregarComponente();
     probarQuitarComponente();
     probarLimpiarEscena();
+    probarLimpiarEscenaConservaCamara();
+    probarAjustarPropiedadesEscena();
     probarRedoCadena();
     probarBorrarConFisica();
     probarDuplicar();

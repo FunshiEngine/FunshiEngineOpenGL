@@ -20,6 +20,7 @@
 #define SETTINGSMUSICA_H
 
 #include "../SettingsComponent.h"
+#include "../SelectorArchivoProyecto.h"
 #include "../../../Objetos/GameObject.h"
 #include "../../../Objetos/Componentes/Audio/Musica.h"
 
@@ -34,6 +35,7 @@ class SettingsMusica : public SettingsComponent {
 private:
     GameObject* gameObject = nullptr;
     AudioEngine* motor = nullptr;
+    SelectorArchivoProyecto selector_;
 
 public:
     explicit SettingsMusica(GameObject* gameObject);

@@ -228,15 +228,24 @@ int EjecutarJuego(int argc, char* argv[]) {
     // encontrar y la pantalla en negro).
     EditorConfig::fijarRaizAssets(dirEjecutable);
     scene->setDimension(configJuego.dimension);
-    const std::string sceneBBDD = dirEjecutableConBarra + "scenes/Scene.db";
-    const std::string sceneDir = dirEjecutableConBarra + "scenes/SceneDir";
-    
-    if (fs::exists(sceneBBDD)) {
-        scene->loadScene(sceneBBDD, sceneDir);
-        scene->setActiveCameraById(configJuego.camaraActivaId);
-        std::cout << "[juego] Escena cargada desde: " << sceneBBDD << '\n';
+    // Escenas del juego: scenes/Escenas.json con una carpeta por escena (o,
+    // en un juego exportado antes de las escenas, scenes/Scene.db). Arranca en
+    // la inicial y los scripts pueden pasar a cualquiera.
+    CatalogoEscenasJuego::Catalogo escenasJuego;
+    std::string errorEscenas;
+    if (CatalogoEscenasJuego::leerExportado(dirEjecutableConBarra + "scenes",
+                                             escenasJuego, errorEscenas)) {
+        const CatalogoEscenasJuego::Escena* inicial =
+            CatalogoEscenasJuego::actual(escenasJuego);
+        scene->loadScene(inicial->rutaBBDD, inicial->rutaDir);
+        scene->setActiveCameraById(inicial->camaraActivaId >= 0
+                                       ? inicial->camaraActivaId
+                                       : configJuego.camaraActivaId);
+        scene->fijarFuenteEscenas([escenasJuego]() { return escenasJuego; });
+        std::cout << "[juego] Escena '" << inicial->nombre << "' cargada desde: "
+                  << inicial->rutaBBDD << '\n';
     } else {
-        std::cerr << "[juego] ADVERTENCIA: No se encontro Scene.db en: " << sceneBBDD << '\n';
+        std::cerr << "[juego] ADVERTENCIA: " << errorEscenas << '\n';
         std::cerr << "[juego] Iniciando con escena vacia (el juego seguira ejecutandose)\n";
         // No cargar escena - GameScene arranca con una escena vacía por defecto
     }
@@ -324,8 +333,11 @@ int EjecutarJuego(int argc, char* argv[]) {
         // los drivers) y ni el cielo ni la geometria se dibujan: la pantalla
         // queda en negro. El editor hace lo mismo desde el arranque del
         // frame; el juego exportado lo hace aqui.
-        FondoEscena::limpiar(Rendering::Backend::activeBackend(),
-                             scene->getApariencia());
+        {
+            float fondo[3];
+            scene->colorFondo(fondo);
+            FondoEscena::limpiar(Rendering::Backend::activeBackend(), fondo);
+        }
 
         scene->gameScene();
 

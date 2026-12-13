@@ -231,8 +231,8 @@ jstring nativoInterfazValor(JNIEnv* env, jclass, jlong interfaz,
     return env->NewStringUTF(nuevoNombreUTF8(valor).c_str());
 }
 
-// --- Interfaz de juego NATIVA (HUD que dibuja el motor): el handle viaja como
-// long igual que el de la interfaz web, pero apunta al UIComponent.
+// --- Interfaz de juego NATIVA (Canvas que dibuja el motor): el handle viaja como
+// long igual que el de la interfaz web, pero apunta al objeto del Canvas.
 jlong nativoInterfazNativaDeObjeto(JNIEnv* env, jclass, jstring nombreObjeto) {
     if (!nombreObjeto) return 0;
     const std::string texto = leerCadena(env, nombreObjeto);
@@ -567,4 +567,62 @@ jboolean nativoInterfazCapaBotonPulsado(JNIEnv* env, jclass, jlong ig,
                comoObjeto(ig), c.c_str(), w.c_str())
                ? JNI_TRUE
                : JNI_FALSE;
+}
+
+jboolean nativoCargarEscena(JNIEnv* env, jclass, jstring nombre) {
+    if (!nombre) return JNI_FALSE;
+    const std::string n = leerCadena(env, nombre);
+    return MotorScript::tablaServicios()->cargarEscena(n.c_str()) ? JNI_TRUE
+                                                                  : JNI_FALSE;
+}
+
+jstring nativoEscenaActual(JNIEnv* env, jclass) {
+    const char* s = MotorScript::tablaServicios()->escenaActual();
+    return env->NewStringUTF(s ? nuevoNombreUTF8(s).c_str() : "");
+}
+
+jint nativoCantidadEscenas(JNIEnv*, jclass) {
+    return static_cast<jint>(MotorScript::tablaServicios()->cantidadEscenas());
+}
+
+jstring nativoNombreEscena(JNIEnv* env, jclass, jint indice) {
+    const char* s =
+        MotorScript::tablaServicios()->nombreEscena(static_cast<int>(indice));
+    return env->NewStringUTF(s ? nuevoNombreUTF8(s).c_str() : "");
+}
+
+jfloat nativoLuzAmbiente(JNIEnv*, jclass, jint canal) {
+    return MotorScript::tablaServicios()->luzAmbiente(static_cast<int>(canal));
+}
+
+void nativoFijarLuzAmbiente(JNIEnv*, jclass, jfloat r, jfloat g, jfloat b) {
+    MotorScript::tablaServicios()->fijarLuzAmbiente(r, g, b);
+}
+
+jboolean nativoNieblaActiva(JNIEnv*, jclass) {
+    return MotorScript::tablaServicios()->nieblaActiva() ? JNI_TRUE : JNI_FALSE;
+}
+
+void nativoFijarNieblaActiva(JNIEnv*, jclass, jboolean activa) {
+    MotorScript::tablaServicios()->fijarNieblaActiva(activa == JNI_TRUE);
+}
+
+jfloat nativoColorNiebla(JNIEnv*, jclass, jint canal) {
+    return MotorScript::tablaServicios()->colorNiebla(static_cast<int>(canal));
+}
+
+void nativoFijarColorNiebla(JNIEnv*, jclass, jfloat r, jfloat g, jfloat b) {
+    MotorScript::tablaServicios()->fijarColorNiebla(r, g, b);
+}
+
+jfloat nativoNieblaInicio(JNIEnv*, jclass) {
+    return MotorScript::tablaServicios()->nieblaInicio();
+}
+
+jfloat nativoNieblaFin(JNIEnv*, jclass) {
+    return MotorScript::tablaServicios()->nieblaFin();
+}
+
+void nativoFijarDistanciaNiebla(JNIEnv*, jclass, jfloat inicio, jfloat fin) {
+    MotorScript::tablaServicios()->fijarDistanciaNiebla(inicio, fin);
 }

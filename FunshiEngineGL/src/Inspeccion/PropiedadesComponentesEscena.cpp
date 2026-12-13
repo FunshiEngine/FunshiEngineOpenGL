@@ -222,6 +222,69 @@ void CatalogoPropiedades::registrarEscena() {
             [](Skybox* s) { return s->getCaraMenosZ(); },
             [](Skybox* s, const std::string& v) { s->setCaraMenosZ(v); }),
     });
+
+    // --- Propiedades de la escena (solo en la raiz) ------------------------
+    // La gravedad llega a la fisica sola en el siguiente frame.
+    registrar("PropiedadesEscena", {
+        propiedadVec3<PropiedadesEscena>(
+            "ambientLight", "Luz ambiente",
+            [](PropiedadesEscena* p) {
+                const float* v = p->luzAmbiente();
+                return std::array<float, 3>{v[0], v[1], v[2]};
+            },
+            [](PropiedadesEscena* p, float r, float g, float b) {
+                p->fijarLuzAmbiente(r, g, b);
+            }),
+        propiedadBooleana<PropiedadesEscena>(
+            "fogEnabled", "Usar niebla",
+            [](PropiedadesEscena* p) { return p->nieblaActiva(); },
+            [](PropiedadesEscena* p, bool v) { p->fijarNieblaActiva(v); }),
+        propiedadVec3<PropiedadesEscena>(
+            "fogColor", "Color de la niebla",
+            [](PropiedadesEscena* p) {
+                const float* v = p->nieblaColor();
+                return std::array<float, 3>{v[0], v[1], v[2]};
+            },
+            [](PropiedadesEscena* p, float r, float g, float b) {
+                p->fijarNieblaColor(r, g, b);
+            }),
+        // Inicio y fin se fijan juntos en el componente: al escribir uno se
+        // conserva el otro.
+        propiedadFlotante<PropiedadesEscena>(
+            "fogStart", "Niebla empieza a",
+            [](PropiedadesEscena* p) { return p->nieblaInicio(); },
+            [](PropiedadesEscena* p, float v) {
+                p->fijarNieblaDistancias(v, p->nieblaFin());
+            }),
+        propiedadFlotante<PropiedadesEscena>(
+            "fogEnd", "Niebla cubre todo a",
+            [](PropiedadesEscena* p) { return p->nieblaFin(); },
+            [](PropiedadesEscena* p, float v) {
+                p->fijarNieblaDistancias(p->nieblaInicio(), v);
+            }),
+        propiedadVec3<PropiedadesEscena>(
+            "gravity", "Gravedad",
+            [](PropiedadesEscena* p) {
+                const float* v = p->gravedad();
+                return std::array<float, 3>{v[0], v[1], v[2]};
+            },
+            [](PropiedadesEscena* p, float x, float y, float z) {
+                p->fijarGravedad(x, y, z);
+            }),
+        propiedadBooleana<PropiedadesEscena>(
+            "ownBackground2D", "Fondo 2D propio",
+            [](PropiedadesEscena* p) { return p->fondo2DPropio(); },
+            [](PropiedadesEscena* p, bool v) { p->fijarFondo2DPropio(v); }),
+        propiedadVec3<PropiedadesEscena>(
+            "background2D", "Color de fondo 2D",
+            [](PropiedadesEscena* p) {
+                const float* v = p->fondo2D();
+                return std::array<float, 3>{v[0], v[1], v[2]};
+            },
+            [](PropiedadesEscena* p, float r, float g, float b) {
+                p->fijarFondo2D(r, g, b);
+            }),
+    });
 }
 
 }  // namespace MotorInspeccion

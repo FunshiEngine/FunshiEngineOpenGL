@@ -65,16 +65,20 @@ cmake --build FunshiEngineGL/build -j$(nproc)
 
 **Primeros pasos:**
 
-1. En el menu de inicio elegi idioma y sensibilidad de camara. Abri **Configurar proyecto**: a la izquierda se lista la
-   carpeta de proyectos (cada carpeta de `FunshiEngine-DATA/` es un proyecto);
-   elegi uno con click o crea uno escribiendo su nombre en el campo de la
-   derecha y pulsando **Confirmar**. Con boton derecho sobre un proyecto se
-   abre **Editar nombre**: escribi el nuevo nombre y el modal lo confirma,
+1. El menu de inicio muestra la caja **Proyecto actual** con el proyecto elegido
+   (nombre, tipo 2D o 3D y fecha de la ultima modificacion) y el boton
+   **Iniciar estudio**. En **Opciones** se eligen el idioma, el audio, la
+   apariencia, los controles y los atajos. Abri **Configurar proyecto**: la
+   caja de la izquierda tiene **Crear proyecto**, **Proyectos** e
+   **Importar proyecto**. Para crear uno, elegi la tarjeta 2D o 3D y escribi
+   su nombre en la caja **Datos del proyecto**; el boton **Crear proyecto** lo
+   crea con sus carpetas. En **Proyectos** elegi uno con un clic (doble clic
+   entra directo al editor). Con boton derecho sobre un proyecto se abre
+   **Editar nombre**: escribi el nuevo nombre y el modal lo confirma,
    renombrando la carpeta en el acto. El mismo menu contextual ofrece
    **Eliminar proyecto**: el modal pide confirmacion y borra de disco la
    escena, los assets y la configuracion de ese proyecto (irreversible). Si
    eliminabas el proyecto abierto, el motor vuelve al estado "sin proyecto".
-   "Iniciar estudio" crea el proyecto y sus carpetas automaticamente.
 2. Navega la escena con `W`/`A`/`S`/`D`, `Espacio`/`Shift` y el mouse (nav FPS).
    `E` oculta los paneles; `Escape` vuelve al menu desde edicion y termina la
    simulacion desde Depuración o Juego.
@@ -249,6 +253,31 @@ de estado avisa en vez de ignorar el atajo.
 
 ## 3. Recorrido del editor
 
+Arriba esta la **barra de menu** (Archivo, Editar, Objeto, Ventanas, Gizmo, Android
+y Ayuda). **Editar** tiene Deshacer, Rehacer y Eliminar seleccionado; **Objeto** crea
+un objeto simple o una camara; **Ayuda** muestra los atajos de teclado vigentes y la
+version del motor. Debajo, la **barra de herramientas** elige la herramienta del
+gizmo (Mover, Rotar, Escalar) y sus ejes (Local o Global), tiene en el centro los botones de la simulacion (Juego y Depuración; mientras corre,
+Pausa, Reset y Terminar). El nombre del proyecto y su tipo (2D o 3D) se ven a la
+derecha de la barra de menu. Abajo de todo, la
+**barra de estado** muestra el ultimo mensaje del registro y la cantidad de errores y
+advertencias, y los cuadros por segundo; un clic abre la pestaña **Registro** de la Consola.
+
+Los paneles por defecto son **Jerarquía** y **Proyecto** a la izquierda,
+**Vista de escena** en el centro, **Inspector** a la derecha y **Contenido** y
+**Consola** abajo.
+
+Arriba de la imagen, la **barra de la vista de escena** tiene tres grupos.
+**Escritorio | Telefono** elige si la escena se ve como en la computadora o
+dentro del simulador de telefono. **Sombreado | Malla** dibuja los objetos con
+sus materiales y luces o solo con las aristas de sus triangulos. **Grilla** y
+**Gizmos** prenden o apagan cada ayuda por separado: Grilla oculta el piso del
+editor y Gizmos oculta las flechas para mover, la guia de eje y los marcadores
+de luces, camaras y colisionadores (el clic en un objeto lo sigue
+seleccionando). Malla solo cambia la vista de escena (las vistas previas de
+camara y el juego siguen sombreados) y no aparece en OpenGL ES (Android), que no
+puede dibujar aristas.
+
 | Tecla / accion | Funcion |
 |---|---|
 | `W` `A` `S` `D` | Mover la camara libre del editor (diagonales normalizadas). Solo en Edicion o Depuracion, con las interfaces ocultas (`E`) o el clic derecho sostenido sobre el viewport |
@@ -264,7 +293,7 @@ de estado avisa en vez de ignorar el atajo.
 | `Ctrl+Y` | Rehacer accion deshecha (redo) |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar / cortar / pegar el objeto seleccionado de la jerarquia (ver seccion 4) |
 | `Ctrl+D` | Borrar el objeto seleccionado sin dialogo de confirmacion (se recupera con `Ctrl+Z`) |
-| `Escape` | Durante Depuracion o Juego: terminar y restaurar la escena al estado previo al inicio. En edicion: volver al menu; en el menu: no hace nada |
+| `Escape` | Durante Depuracion o Juego: terminar y restaurar la escena al estado previo al inicio. En edicion: volver al menu; en el menu: no hace nada. Con un menu o una ventana emergente abierta, solo la cierra |
 | `1` / `T` | Gizmo: traslacion (apaga la guia de eje) |
 | `2` / `R` | Gizmo: rotacion (apaga la guia de eje) |
 | `3` / `U` | Gizmo: escala (la `Y` suelta la tomo la guia de eje; apaga la guia) |
@@ -303,7 +332,7 @@ seleccion).
 - **Componentes:** `Transform`, `Color`, `Model`, `Material`, `Materiales`, `Light`,
   `CameraComponent`, `Grid`, `Skybox`, `SpriteRenderer`, `Animador2D`, `Tilemap`, `Terreno`,
   colliders (esfera / cubo / malla / tilemap / terreno), `RigidBody`, `AudioSource`,
-  `InterfaceComponent`, `UIComponent`, `EmisorParticulas`, `Sombras` y `Script`.
+  `InterfaceComponent`, `Canvas`, `RectTransformUI`, `ImagenUI`, `PanelUI`, `TextoUI`, `BotonUI`, `EmisorParticulas`, `Sombras` y `Script`.
 - **Materiales por region (`Materiales`):** cada parte de la malla (la cara de
   un cubo, la parte de un personaje) puede llevar su propio material y sus
   texturas. El panel lista una entrada por region; "Sincronizar con el modelo"
@@ -316,12 +345,32 @@ seleccion).
   brillo o textura), asi que se ve el efecto del cambio sin salir del panel.
   La esfera usa las texturas del slot difuso; el resto de slots se aplican
   igual que en la escena.
-- **Inspector:** boton "Agregar componente" abre el popup de componentes; cada
-  uno tiene su panel propio (Transform, Luz con tipo/atenuacion/color, etc.).
-  Cada componente se lista con su icono a la izquierda del nombre; el icono
-  viene del tipo de componente (no se guarda en la escena) y el juego de
-  imagenes completo esta en `Imagenes/GUI-Image/Component-Image/`. Se dibuja
-  a 18 px de lado, para que se lea el detalle de los icones pequenos.
+- **Inspector:** arriba van el nombre del objeto (a todo el ancho, con su ID en
+  gris) y su etiqueta. Cada componente es una caja con cabecera: flecha para
+  plegarla, icono, nombre en negrita y un menu de tres puntos (o clic derecho en
+  la cabecera) con Mover arriba, Mover abajo y Eliminar componente. Los
+  componentes que tienen interruptor de activo (Cuerpo rigido, interfaces de
+  juego) lo muestran como casilla en la cabecera. Dentro de la caja cada
+  propiedad es una fila: el nombre a la izquierda (38 % del ancho) y el valor a
+  la derecha. Los vectores muestran X, Y y Z en una sola fila, cada eje con una
+  ficha de color que tambien se arrastra para cambiar el valor. El `Transform`
+  muestra Posicion, Rotacion y Escala; la rotacion se edita en grados como
+  angulos de Euler (internamente se sigue guardando angulo + eje) y sus cambios
+  se deshacen con `Ctrl+Z`. El boton "Agregar componente" al pie de la lista (o
+  clic derecho en un lugar vacio) abre el menu de componentes. El icono viene
+  del tipo de componente (no se guarda en la escena) y el juego de imagenes
+  completo esta en `Imagenes/GUI-Image/Component-Image/`.
+- **Cajas del Inspector:** a la izquierda del nombre va un bloque con el icono
+  del objeto; la etiqueta se elige en un desplegable que tambien deja escribir
+  una nueva. El panel usa una paleta gris neutra y el azul queda para casillas,
+  seleccion y foco. En **Modelo**, la fila Malla muestra el archivo con su
+  icono: se le suelta un modelo desde el explorador, o el boton redondo abre la
+  lista de modelos 3D del proyecto con buscador. En **Luz**, el Tipo es un
+  desplegable, los colores son muestras que abren el selector (Difuso tambien en
+  hexadecimal) y la atenuacion va en una seccion plegable. En los
+  **colisionadores** el Radio se aplica al soltar el campo o con Enter, sin
+  boton Confirmar, y se deshace con `Ctrl+Z`; lo mismo vale para cambiar la
+  malla.
 - **Jerarquia:** arrastra un objeto sobre otro en el arbol para reparentar; el
   motor rechaza ciclos y la raiz. "Childs Freeze" congela la transformacion de
   los hijos durante la edicion del padre.
@@ -343,7 +392,7 @@ escena con IDs nuevos; el original no se toca.
 
 **Crear un prefab**
 
-1. Selecciona el objeto raiz en la jerarquía (**Objetos seleccionados**).
+1. Selecciona el objeto raiz en la jerarquía (**Jerarquía**).
 2. Clic derecho sobre el objeto y elige **Crear prefab**.
 3. Escribe el nombre y confirma. El archivo aparece en
    `Prefabs/<nombre>.prefab` dentro de los assets del proyecto y se lista en
@@ -433,9 +482,10 @@ agrega si no.
 ### Grilla del suelo
 
 La escena trae un objeto llamado **"Grilla"** con el componente `Grid`: es el
-piso del editor y se dibuja siempre que el componente este visible, excepto
-durante Juego, cuando se oculta junto con las demas ayudas visuales del editor.
-Su panel en el Inspector tiene solo dos controles:
+piso del editor y se dibuja siempre que el componente este visible y el boton
+**Grilla** de la vista de escena este prendido, excepto durante Juego, cuando se
+oculta junto con las demas ayudas visuales del editor. Su panel en el Inspector
+tiene solo dos controles:
 
 - **Visible**: enciende o apaga la grilla.
 - **Color**: el color de las lineas. El que trae de fabrica es un blanco hielo
@@ -699,7 +749,7 @@ que edita el componente, no el transform del objeto) todavia no genera comando.
 
 ### 6.1 Mover y copiar dentro del explorador
 
-El panel **Vista de contenido** lleva el nombre de la carpeta que esta
+El panel **Contenido** lleva el nombre de la carpeta que esta
 mostrando en su barra superior (pasa el raton por encima para ver la ruta
 completa). Hay dos vistas del mismo arbol -- el grid de esa ventana y el arbol
 de la izquierda -- y arrastrar un archivo o una carpeta sirve para las dos:
@@ -737,7 +787,7 @@ El explorador de archivos (arbol + grid) emite el payload ImGui
 
 | Destino del drop | Componente | Que guarda |
 |---|---|---|
-| Panel **Model** del Inspector | `Model` | path completo (buffer 4096) |
+| Fila **Malla** del panel Modelo | `Model` | path completo (buffer 4096) |
 | Panel **Script** del Inspector | `Script` | path completo del fuente (`std::string`) |
 | Panel **Fuente de audio** del Inspector | `AudioSource` | ruta del archivo de audio |
 | Panel **Musica** del Inspector | `Musica` | ruta de la pista (se anade a la lista) |
@@ -761,7 +811,7 @@ menos 4096 bytes, de modo que paths largos no se truncan (el componente
 
 **Modelos 3D (.obj/.fbx/... que admita Assimp):**
 
-1. En la jerarquia (**Objetos seleccionados**), selecciona el objeto que llevara el
+1. En la jerarquia (**Jerarquía**), selecciona el objeto que llevara el
    modelo o crealo (clic derecho → **New GameObject**).
 2. **Add Component → Model**: aparece el panel **Model** del Inspector con el
    boton "[Arrastra modelo]".
@@ -771,15 +821,15 @@ menos 4096 bytes, de modo que paths largos no se truncan (el componente
 4. Si no se ve, revisa que la camara apunte hacia el objeto y que el objeto
    tenga un **Transform** con la escala/posicion esperadas.
 
-Importante: soltar un `.obj` (o cualquier asset) sobre **Vista de contenido**
+Importante: soltar un `.obj` (o cualquier asset) sobre el panel **Contenido**
 solo lo mueve o copia entre carpetas del proyecto; **no lo coloca en la
 escena**. Para instanciarlo como modelo 3D usa el panel **Model** del objeto en
-**Objetos seleccionados** (arriba).
+**Jerarquía** (arriba).
 
 **Instanciar prefab por drag & drop:**
 1. En el explorador, localiza un archivo `.prefab` en la carpeta `Prefabs/`
    de los assets del proyecto.
-2. Arrástralo y suéltalo sobre cualquier objeto del panel **Objetos seleccionados**
+2. Arrástralo y suéltalo sobre cualquier objeto del panel **Jerarquía**
    (la jerarquía de la escena).
 3. La instancia se crea en la raíz de la escena y se selecciona
    automáticamente.
@@ -823,8 +873,8 @@ portapapeles del sistema.
 
 | Como | Donde cae |
 |---|---|
-| **Arrastrar** archivos desde el explorador del sistema sobre la ventana del editor | Se copian en la carpeta que se esta viendo en **Vista de contenido** |
-| **Ctrl+V** con la ventana **Vista de contenido** enfocada | Se copian en la carpeta que se esta viendo |
+| **Arrastrar** archivos desde el explorador del sistema sobre la ventana del editor | Se copian en la carpeta que se esta viendo en el panel **Contenido** |
+| **Ctrl+V** con la ventana **Contenido** enfocada | Se copian en la carpeta que se esta viendo |
 
 Detalles que conviene saber:
 
@@ -835,7 +885,7 @@ Detalles que conviene saber:
   `notas (2).txt`... El archivo que ya estaba conserva su contenido. Es la
   misma politica que aplica el explorador del sistema.
 - **Las carpetas se copian enteras**, con todo su contenido.
-- **El resultado se avisa en la barra de estado** (ventana *Estado*), tanto si
+- **El resultado se avisa en la barra de estado** (pestaña *Registro* de la Consola), tanto si
   la importacion funciono como si algun elemento no se pudo copiar. Un
   elemento que falla no impide que se copien los demas.
 - Importar no cambia ninguna ruta de la escena (no hay ningun asset que se
@@ -1115,7 +1165,10 @@ FunshiEngine-DATA\Exportaciones\MiJuego\MiJuego.exe
 
 ## 12. Apariencia y configuración del editor
 
-La vista **Opciones** del menú de inicio tiene tres pestañas:
+La vista **Opciones** del menú de inicio tiene arriba la caja **General** con el
+idioma (Español, English, Português, Русский, Deutsch o 日本語; cambia los textos
+al instante y se recuerda al volver a abrir el editor) y debajo cinco pestañas:
+Audio, Apariencia, Controles, Atajos y Proyectos. Cada pestaña es una caja:
 
 - **Audio:** *Volumen maestro* (0.0 silenciado, 1.0 maxima): afecta a todos los
   efectos de sonido de la escena (`AudioSource`). Se aplica al instante y se
@@ -1145,15 +1198,13 @@ La vista **Opciones** del menú de inicio tiene tres pestañas:
     en las chicas. Se aplica al instante, sigue al monitor si se mueve la
     ventana a otro y se recuerda al volver a abrir el editor. El reset general
     la devuelve a *Automatica*.
-- **Controles:** idioma (Español, English, Português, Русский, Deutsch o
-  日本語; cambia los textos al instante y se recuerda al volver a abrir el
-  editor), *Sensibilidad de camara*
+- **Controles:** *Sensibilidad de camara*
   (mouse-look, 0.02 a 5.0) y *Sensibilidad de movimiento* (velocidad de
   `WASD`, 0.1 a 5.0).
 
-Ademas hay un boton **Restablecer configuración** (fuera de las pestañas) que
-vuelve **toda** la configuracion a los defaults, conservando el nombre del
-proyecto.
+Ademas hay un boton **Restablecer configuración** (abajo, junto a **Volver**,
+fuera de las pestañas) que vuelve **toda** la configuracion a los defaults,
+conservando el nombre del proyecto. Antes de aplicarse pide confirmacion.
 
 *Radio de difuminado* es el radio del circulo-horizonte del piso, en unidades de
 mundo: la grilla se dibuja hasta ahi y se difumina hacia su borde, y la guia de
@@ -1248,9 +1299,9 @@ ejecuta durante Depuración y Juego.
   componente `Transform` los almacene internamente en grados.
 - Hot reload por mtime del fuente: durante la simulación, guardar el `.cpp`/`.java`
   recompila y recarga el comportamiento conservando los valores.
-- La ventana **Barra de estado** muestra el toolchain (compilador C++, javac, libjvm,
+- La pestaña **Registro** de la **Consola** muestra el toolchain (compilador C++, javac, libjvm,
   cache) y el resultado de compilacion/carga de cada script de la escena.
-- Los errores de carga/compilacion se informan en la ventana **Barra de estado** y en el
+- Los errores de carga/compilacion se informan en la pestaña **Registro** de la **Consola** y en el
   log del motor (`logs/FunshiEngineGL_*.log` en la carpeta de datos, seccion 2);
   el panel del componente no los repite: queda con el fuente asignado y sus
   SerializeField.
@@ -1313,7 +1364,7 @@ Declaralos entre `REFLECT_INICIO(<Clase>)` y `REFLECT_FIN` (pueden ir en zona
 |---|---|---|
 | `REFLECT_CAMPO(nombre)` | `int`, `float`, `double`, `bool`, `std::string`, `vec3` | `int vidas = 3;` |
 | `REFLECT_CAMPO(objetivo)` | `GameObject*` | referencia asignable arrastrando un objeto desde la jerarquia |
-| `REFLECT_COMPONENTE(hud, "InterfaceComponent")` | `T*` de un componente | referencia a un componente de otro objeto; se asigna arrastrando el componente desde su inspector. El tipo se escribe como texto (`"InterfaceComponent"` para la interfaz web o `"UIComponent"` para la nativa) |
+| `REFLECT_COMPONENTE(hud, "InterfaceComponent")` | `T*` de un componente | referencia a un componente de otro objeto; se asigna arrastrando el componente desde su inspector. El tipo se escribe como texto (`"InterfaceComponent"` para la interfaz web o `"Canvas"` para la nativa) |
 | `REFLECT_ARRAY(puntos)` | `std::vector<T>` de primitivas / `vec3` / `std::vector<GameObject*>` | `std::vector<float> ratios;` |
 | `REFLECT_GRUPO(misil)` | struct anidado con su propio bloque `REFLECT_*` | `Misil misil;` |
 | `REFLECT_GRUPOS(oleadas)` | `std::vector<S>` de structs reflejados | `std::vector<Oleada> oleadas;` |
@@ -1511,7 +1562,7 @@ Misma convencion APPEND-ONLY con `servicios->version` al final.
 | `servicios->reproducirMusica(ruta,vol,fundido)` (v8) | `bool (const char*, float, float)` | reproduce una pista de musica por **ruta** (relativa a `src<proyecto>/` o absoluta); `false` si el archivo no existe. Si la pista no esta en la lista del componente `Musica`, suena sola |
 | `servicios->detenerMusica(fundido)` (v8) | `void (float)` | detiene la musica (con fundido de salida opcional) |
 | `servicios->volumenMusica(vol)` (v8) | `void (float)` | volumen del bus de musica (todas las pistas juntas, de 0 a 1) |
-| `servicios->interfazNativaDeObjeto(nombre)` (v9) | `void* (const char*)` | handle de la interfaz **nativa** (HUD que dibuja el motor) del objeto con ese nombre, o `nullptr` si no existe o no tiene `UIComponent`. El handle es opaco: identifica el componente |
+| `servicios->interfazNativaDeObjeto(nombre)` (v9) | `void* (const char*)` | handle de la interfaz **nativa** (HUD que dibuja el motor) del objeto con ese nombre, o `nullptr` si no existe o no esta dentro de un `Canvas`. El handle es opaco: identifica el objeto del Canvas |
 | `servicios->interfazNativaVisible(iface)` (v9) | `bool (const void*)` | si la interfaz nativa esta activa (visible) |
 | `servicios->interfazNativaEstablecerVisible(iface,visible)` (v9) | `void (void*, bool)` | muestra u oculta la interfaz nativa |
 | `servicios->interfazNativaEstablecerTexto(iface,id,texto)` (v9) | `bool (void*, const char*, const char*)` | cambia el texto del widget con ese identificador; `false` si no hay ningun widget con ese identificador |
@@ -1589,7 +1640,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 - La clase compilada se llama `FUNSHI_<ClassName>`: el mismo template
   (`FUNSHI_NOMBRE_CLASE`) compila para cualquier `<ClassName>.cpp`.
 - El cache de artefactos compilados y la ruta del compilador se muestran en
-  la ventana Estado.
+  la pestaña Registro de la Consola.
 - **Windows:** el motor invoca `cl.exe` a traves de `vcvars64.bat` del mismo
   toolset MSVC, porque `cl.exe` resuelve los headers del CRT (incluido
   `<cstddef>`) y las librerias por `INCLUDE`/`LIB`. Con esto el editor funciona
@@ -1609,7 +1660,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
   motor, pero solo si esa ruta existe en este equipo (en el paquete instalado no
   existe, porque es la del equipo que lo publico); y si no, `cl` en Windows con
   Visual Studio instalado o `g++` en Linux, macOS y Windows con MinGW. La ruta
-  final se muestra en la ventana Estado. Si `FUNSHI_CXX` apunta a algo que no
+  final se muestra en la pestaña Registro de la Consola. Si `FUNSHI_CXX` apunta a algo que no
   existe, el motor lo avisa por log y lo usa tal cual.
 - **Export de la fabrica en Windows/MSVC:** la funcion
   `FUNSHI_CREAR_COMPORTAMIENTO` tiene que declararse con
@@ -1626,7 +1677,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 ## 15. Scripting Java (JNI)
 
 Requiere que el motor se haya compilado con el JDK disponible
-(`FUNSHI_JAVA=ON`); la ventana Estado muestra `javac`, `libjvm` y si el
+(`FUNSHI_JAVA=ON`); la pestaña Registro de la Consola muestra `javac`, `libjvm` y si el
 soporte esta activo.
 
 En runtime hace falta un **JDK** (no un JRE) porque el motor compila el
@@ -1767,9 +1818,9 @@ public void actualizar(long objeto, double deltaTime) {
   Windows sería reescribir una `.dll` que está cargada (y el sistema lo
   rechaza).
 - **Java:** igual, con el classloader child-first; la JVM se reutiliza.
-- **Ventana Estado:** para cada script muestra nombre, ok/error y mensaje
+- **Pestaña Registro de la Consola:** para cada script muestra nombre, ok/error y mensaje
   (errores de compilacion incluidos), ademas del toolchain detectado.
-- **Errores de carga/compilacion C++ y Java** aparecen en la ventana Estado y
+- **Errores de carga/compilacion C++ y Java** aparecen en la pestaña Registro de la Consola y
   se publican en el registro estructurado compartido. El mensaje
   contextual del componente conserva el error de su fuente; corregilo y vuelve
   a cargar el script.
@@ -1803,9 +1854,10 @@ archivos se siguen abriendo con la aplicación del sistema.
 
 ## 17. Terminal integrada
 
-El panel **Terminal** abre una shell del sistema dentro del editor. Se acopla
-por defecto en la zona inferior y también se puede mostrar u ocultar desde
-**Ventanas → Terminal**. Su directorio de trabajo es la raíz del proyecto
+La pestaña **Terminal** de la ventana **Consola** abre una shell del sistema dentro
+del editor. La Consola se acopla por defecto en la zona inferior y también se puede
+mostrar u ocultar desde **Ventanas → Consola**; su otra pestaña, **Registro**, tiene
+las herramientas externas, los scripts de la escena y el log de diagnosticos. Su directorio de trabajo es la raíz del proyecto
 activo; al cambiar de proyecto se cierra la sesión anterior.
 Ocultar el panel conserva la sesión en ejecución.
 
@@ -2146,7 +2198,7 @@ Las variables disponibles por tipo de componente (entre paréntesis, los valores
 | `AudioSource` | `clipPath`, `volume`, `loop`, `autoplay` |
 | `Musica` | `volume`, `fadeDuration`, `autoplay`, `repeatList` |
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
-| `UIComponent` | `active`, `z` |
+| `Canvas` | `orden`, `renderMode` (`Pantalla`, `Camara`, `Mundo`), `camera` (nombre del objeto con la cámara; vacío: la activa del juego), `planeDistance` (> 0), `pixelsPerUnit` (> 0) |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
 | `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
@@ -2255,7 +2307,7 @@ genera el archivo que después se arrastra sobre un emisor.
   existente.
 - Arrastrar un `.json` de perfil sobre la zona de carga de la pestaña lo trae
   de vuelta al editor para retocarlo y regenerarlo.
-- Los **prefabs** se manejan desde **Objetos seleccionados**: se instancian
+- Los **prefabs** se manejan desde la **Jerarquía**: se instancian
   arrastrando su `.prefab` sobre el panel y se guardan con clic derecho sobre
   el objeto (**Crear prefab**). El flujo completo está en el capítulo 4,
   "Prefabs: reutilizar jerarquías completas".
@@ -2284,61 +2336,84 @@ altera como a cualquier otro: `scene.component.create` con el tipo
 
 ---
 
-## 21. Interfaz de juego nativa (HUD del motor)
+## 21. Interfaz de juego nativa (Canvas)
 
 La seccion 9 describe la interfaz **web** (una pagina `.html` que se muestra
-dentro del juego). Esta describe la interfaz **nativa**: un conjunto de widgets
-(etiquetas, botones, imagenes y paneles) que dibuja el motor, sin navegador de
-por medio y sin que el usuario tenga que saber HTML.
+dentro del juego). Esta describe la interfaz **nativa**: paneles, imagenes,
+textos y botones que dibuja el motor, sin navegador de por medio y sin que el
+usuario tenga que saber HTML.
 
-Las dos conviven: una escena puede tener una interfaz web y una nativa, o
-varias nativas.
+Las dos conviven: una escena puede tener una interfaz web y uno o varios
+Canvas.
 
-### 21.1 Que se puede editar
+### 21.1 Crear la interfaz
 
-- Agrega `UIComponent` a un GameObject desde el inspector (pestaña "Agregar
-  componente", entrada "Interfaz de juego (nativa)").
-- El panel del componente tiene:
-  - **Activa**: apaga o enciende el HUD sin quitar el componente.
-  - **Z**: el orden de apilado entre varias interfaces nativas (la de mayor z
-    queda encima).
-  - **Anadir widget**: el menu para agregar un widget del tipo que corresponda.
-- Cada widget se edita en su propia entrada de la lista (la flecha del titulo
-  la abre):
-  - **Identificador**: el nombre con el que un script consulta el widget. Es
-    lo que permite referirse a "vida" o "botonStart" sin conocer el orden de la
-    lista. No tiene que ser unico, pero conviene que lo sea.
-  - **Tipo**: `Panel`, `Etiqueta`, `Imagen` o `Boton`.
-  - **Ancla**: la posicion de la pantalla a la que se pega (las nueve
-    posiciones, como la interfaz web).
-  - **Desplazamiento**: pixeles de separacion respecto al ancla.
-  - **Tamano**: ancho y alto del widget, en pixeles.
-  - **Color**: el color de fondo (panel y boton) o del texto (etiqueta).
-  - **Color del texto**: el color del texto (boton y etiqueta).
-  - **Texto**: lo que escribe la etiqueta o el boton.
-  - **Tamano del texto**: el cuerpo con el que se dibuja.
-  - **Ruta de la imagen** (solo en las imagenes): se arrastra un archivo del
-    proyecto; la ruta se guarda relativa a la carpeta de assets.
-  - **Visible**: apaga el widget sin quitarlo de la lista.
-  - **Subir** / **Bajar**: cambian el orden de apilado (el ultimo de la lista se
-    dibuja encima).
-  - **Quitar widget**: lo saca de la lista.
+- Clic derecho en la jerarquia o en la vista de escena, menu **Interfaz**:
+  **Canvas**, **Panel**, **Imagen**, **Texto** o **Botón**.
+- Si el objeto seleccionado esta dentro de un Canvas, el elemento nuevo se crea
+  como hijo suyo. Si no, se crea un Canvas nuevo y el elemento va dentro.
+- El **Botón** trae un hijo de texto con la etiqueta, estirado sobre todo el
+  boton.
+- Cada elemento es un objeto de la jerarquia: se renombra, se reordena, se
+  activa o se desactiva y se deshace como cualquier otro objeto. Un objeto
+  desactivado se oculta junto con sus hijos.
+- Los componentes de interfaz (`RectTransformUI`, `ImagenUI`, `PanelUI`,
+  `TextoUI` y `BotonUI`) solo se agregan en un objeto que tenga un `Canvas` o
+  que cuelgue de uno.
+- **En la vista de escena**: al seleccionar un Canvas o uno de sus elementos,
+  la vista muestra la pantalla del Canvas en un marco del tamaño de su
+  resolución de referencia (con el simulador de teléfono, la pantalla del
+  teléfono). Con esos objetos no aparece el gizmo 3D, y el inspector oculta la
+  sección Transformación, porque la posición la da el rectángulo.
+  - Clic en un elemento lo selecciona y arrastrarlo lo mueve. Se elige el
+    elemento del mismo nivel que la selección; el doble clic entra al hijo que
+    está debajo (por ejemplo, la etiqueta de un botón). Clic en una zona vacía
+    del marco selecciona el Canvas.
+  - Las asas del elemento seleccionado cambian su tamaño con el borde opuesto
+    quieto. El punto es el pivote: se arrastra sin mover el elemento. Los
+    rombos marcan las anclas. Cada cambio se deshace con Ctrl+Z.
 
-### 21.2 Colocacion
+### 21.2 Componentes
 
-Cada widget se ancla a una de las nueve posiciones de la pantalla y crece desde
-ahi hacia el lado que le corresponde: el de arriba centro queda centrado en
-horizontal, el de abajo derecha pegado a la esquina, y asi con los demas. El
-desplazamiento lo separa del punto de anclaje y el tamano decide cuanto
-ocupa.
+- **Canvas**: la raiz de una interfaz.
+  - **Modo**: **Pantalla** (encima de todo el juego), **Cámara** (en un plano
+    delante de una cámara) o **Mundo** (un cartel dentro de la escena). Los dos
+    últimos se explican en la sección 21.6.
+  - **Orden de dibujo**: entre varios Canvas, el de mayor orden queda encima.
+  - **Escalado**: **Píxeles constantes**, con un **Factor de escala** fijo, o
+    **Escalar con la pantalla**, con una **Resolución de referencia** y un
+    valor **Ancho o alto** que va de seguir el ancho (0) a seguir el alto (1).
+- **RectTransformUI**: el rectangulo del elemento respecto al de su padre.
+  - **Ancla mínima** y **Ancla máxima**: fracciones de 0 a 1 desde arriba a la
+    izquierda del padre. Si coinciden, el elemento queda pegado a ese punto; si
+    difieren, se estira con el padre y el tamaño se suma al tramo. Los
+    preajustes ofrecen las nueve posiciones y **Estirar**.
+  - **Pivote**: el punto del elemento que se coloca en el ancla.
+  - **Posición** y **Tamaño**: en pixeles de la resolucion de referencia.
+- **PanelUI**: un rectangulo de color. **Tapa el ratón** decide si tapa los
+  clics a lo que hay debajo.
+- **ImagenUI**: una textura teñida por un color. La ruta se guarda relativa a
+  la carpeta de assets.
+- **TextoUI**: texto, tamaño de fuente, color, alineacion (izquierda, centro o
+  derecha) y **Ajustar líneas**. El tamaño escala con el Canvas.
+- **BotonUI**: colores normal, al pasar el raton y al pulsar, e
+  **Interactivo**. Si el objeto tiene una `ImagenUI`, el boton usa su textura y
+  toma su color como tinte. Un boton no interactivo se ve atenuado y no recibe
+  clics.
 
-La colocacion se recalcula sola cuando cambia el tamano de la ventana.
+Un objeto sin `RectTransformUI` no dibuja nada, y sus hijos se colocan respecto
+al rectangulo de su padre.
 
-### 21.3 El raton
+### 21.3 Orden y raton
 
-El boton es el unico widget interactivo: es el que recibe el clic. Cuando el
-puntero esta encima de un boton, el boton se aclara y **el juego deja de girar
-la camara con el raton** (el boton se queda el raton).
+Dentro de un Canvas se dibuja en el orden de la jerarquia: el padre antes que
+sus hijos y, entre hermanos, el de mas abajo queda encima. La colocacion se
+recalcula sola cuando cambia el tamaño de la ventana.
+
+El boton es el unico elemento interactivo. El elemento de mas arriba que esta
+bajo el puntero se queda el raton: si es un boton recibe el clic, y si es un
+panel o una imagen que bloquea el raton, tapa lo de abajo. Mientras el puntero
+esta sobre la interfaz, **el juego deja de girar la camara con el raton**.
 
 El clic se entrega **por consulta**, no por callback: un script pregunta en su
 actualizacion si el boton se pulso en este frame. El estado se borra al
@@ -2346,13 +2421,14 @@ terminar el frame, asi que un clic no se repite.
 
 ### 21.4 Desde los scripts
 
-La interfaz nativa se maneja con el handle del objeto. En C++ se puede
-declarar el campo y **arrastrar la interfaz** desde su inspector al campo
-(igual que con la interfaz web):
+El handle de la interfaz es el objeto que tiene el `Canvas`, y cada widget es
+un elemento hijo que se busca por su **nombre**, a cualquier profundidad. En
+C++ se puede declarar el campo y arrastrar el Canvas desde su inspector (boton
+**Asignar interfaz a un script**):
 
 ```cpp
-// El campo apunta al UIComponent del objeto arrastrado.
-REFLECT_COMPONENTE(hud, "UIComponent")
+// El campo apunta al objeto del Canvas arrastrado.
+REFLECT_COMPONENTE(hud, "Canvas")
 ```
 
 Y tambien se puede obtener por el nombre del objeto:
@@ -2375,19 +2451,74 @@ if (Nativo.interfazNativaBotonPulsado(hud, "botonStart")) {
 }
 ```
 
-Las seis funciones estan en la tabla de servicios de la seccion 13.4 (C++) y
-en la tabla de la seccion 15.2 (Java). Todas toleran un handle nulo (no hace
-nada) y devuelven `false` si no hay ningun widget con ese identificador.
+`interfazNativaDeObjeto` acepta el nombre del objeto del Canvas o el de
+cualquier objeto que cuelgue de el. `interfazNativaEstablecerVisible` activa o
+desactiva el objeto del Canvas, y `interfazNativaEstablecerTexto` cambia el
+`TextoUI` del elemento o, si no tiene, el del primer texto que tenga dentro
+(como la etiqueta de un boton).
+
+Las funciones estan en la tabla de servicios de la seccion 13.4 (C++) y en la
+tabla de la seccion 15.2 (Java). Todas toleran un handle nulo (no hacen nada) y
+devuelven `false` si no hay ningun elemento con ese nombre.
 
 ### 21.5 Diferencias con la interfaz web
 
-- La nativa no necesita ningun motor de navegador: el motor dibuja los widgets
-  con su propio dibujado de pantalla.
-- La tipografia es la de la fuente que trae el motor, escalada por widget. No
+- La nativa no necesita ningun motor de navegador: el motor dibuja los
+  elementos con su propio dibujado de pantalla.
+- La tipografia es la de la fuente que trae el motor, escalada por elemento. No
   hay TTF propia todavia.
 - La colocacion es respecto a la **ventana**, no respecto al viewport 3D: en el
-  editor, con los paneles visibles, el HUD se ve encima de ellos.
-- El texto y la visibilidad de un widget se cambian por su identificador; no
-  hay un arbol de estado con JSON como en la interfaz web.
+  editor, con los paneles visibles, el Canvas se ve encima de ellos.
+- Los elementos se buscan por nombre; no hay un arbol de estado con JSON como
+  en la interfaz web.
+- Las escenas guardadas con el componente anterior de interfaz nativa
+  (`UIComponent`) cargan sin el: el motor avisa y la interfaz se rehace con un
+  Canvas.
+
+### 21.6 Canvas en el espacio: modos Cámara y Mundo
+
+Los modos **Cámara** y **Mundo** dibujan el Canvas en un plano de la escena 3D
+en lugar de encima de la ventana. Los elementos, el escalado y los scripts son
+los mismos que en el modo Pantalla.
+
+- **Cámara**: el Canvas ocupa un plano delante de una cámara, a la
+  **Distancia** elegida (en unidades de mundo), y llena justo lo que esa cámara
+  ve. Sirve para un HUD que queda detrás de los objetos más cercanos que el
+  plano, o para una interfaz con perspectiva.
+  - **Cámara**: el objeto con la cámara. Con **Cámara activa del juego** sigue
+    a la que esté activa en cada momento. Si el nombre no existe, el inspector
+    lo avisa y se usa la activa.
+  - Solo se ve desde su cámara. El editor lo muestra también en su vista,
+    delante de esa cámara, para poder armarlo.
+- **Mundo**: el Canvas es un cartel dentro de la escena, en el plano XY de su
+  Transform y mirando hacia +Z. Se mueve, gira y escala con el gizmo como
+  cualquier objeto, y sus elementos lo acompañan.
+  - **Píxeles por unidad**: cuántos pixeles de la resolución de referencia
+    entran en una unidad de mundo. Con 100, un Canvas de 400 × 200 mide 4 × 2
+    unidades.
+  - El tamaño del Canvas es su resolución de referencia y no cambia con la
+    ventana.
+- **Profundidad y texto**: los objetos más cercanos tapan al Canvas. El texto
+  se dibuja con la fuente Noto Sans que trae el motor y se ve nítido de cerca y
+  de lejos. Al exportar, el juego lleva la fuente en la carpeta `Fuentes`.
+- **Ratón**: el clic se calcula con un rayo desde la cámara activa, y un
+  colisionador (`CubeCollider` o `EsfereCollider`) más cercano que el Canvas lo
+  tapa. Los Canvas de modo Pantalla reciben el ratón antes que todos. Después,
+  si varios Canvas quedan bajo el puntero, van primero los de modo Cámara y
+  luego del más cercano al más lejano. Un elemento que tapa el ratón lo corta
+  para los de atrás; una zona vacía lo deja pasar.
+- **Multijugador**: la red del motor no replica objetos; cada jugador carga la
+  misma escena y dibuja sus Canvas. Un cartel en modo Mundo lo ven todos, cada
+  uno desde su cámara, y un HUD en modo Cámara es solo del jugador local. Un
+  cambio hecho por script (un texto, ocultar el Canvas) queda en esa máquina:
+  para que lo vean los demás, el script lo manda con `redEnviar` y cada uno lo
+  aplica al recibirlo. Los clics son siempre locales. Para un HUD conviene
+  dejar la cámara en **Cámara activa del juego**: si los avatares de otros
+  jugadores tienen una cámara con el mismo nombre, el nombre podría elegir
+  una de ellas.
+- **En el editor**: el Canvas se ve en la vista de escena. Clic en un elemento
+  lo selecciona y arrastrarlo lo mueve sobre el plano del Canvas; Ctrl+Z lo
+  deshace. Clic en una zona vacía selecciona el Canvas. La vista marca el
+  contorno del Canvas y el del elemento seleccionado.
 
 ---

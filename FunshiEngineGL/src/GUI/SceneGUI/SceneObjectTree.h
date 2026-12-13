@@ -19,7 +19,9 @@
 #ifndef SCENE_OBJECT_TREE_H
 #define SCENE_OBJECT_TREE_H
 
+#include <functional>
 #include <string>
+#include <unordered_set>
 
 #include "../../Herramientas/TreeGUI/TreeGUI.h"
 
@@ -28,6 +30,7 @@ class SceneRegistry;
 class EditorController;
 class EventBus;
 class IconosGUI;
+class CatalogoIconos;
 
 /**
  * Widget reutilizable que dibuja la jerarquia de la escena: una fila por
@@ -53,23 +56,52 @@ public:
     void bindScene(SceneRegistry* value, EditorController* controller,
                    EventBus* bus);
     void setIconosGUI(IconosGUI* iconos);
+    // Nombre de la escena abierta, para la fila de la raiz. Sin el, la fila
+    // muestra el nombre del objeto raiz.
+    void setNombreEscena(std::function<std::string()> nombre) {
+        nombreEscena_ = std::move(nombre);
+    }
+    // Icono de cada fila segun el componente principal del objeto.
+    void setResolutorIconos(const CatalogoIconos* resolutor);
+    // Texto del buscador: muestra los objetos cuyo nombre lo contiene y sus
+    // padres (abiertos), y oculta el resto. nullptr o "" muestra todo.
+    void setFiltro(const char* filtro);
     void draw();
+    // true si el ultimo draw() con filtro no encontro ningun objeto.
+    bool sinResultados() const noexcept { return sinResultados_; }
 
 
 private:
     TreeIG::RowResult drawRow(GameObject* object, bool wasOpen);
+    // Fila de la escena (la raiz): la selecciona para ver sus propiedades y
+    // ofrece vaciarla. Tambien recibe objetos para llevarlos a la raiz.
+    void dibujarFilaEscena();
+    std::string nombreEscenaVisible() const;
     void applyDeferredOperations();
     void resetState();
     void unbind();
     void dibujarDialogosModales();
     void manejarAtajos();
     static bool esDescendiente(GameObject* nodo, GameObject* ancestro);
+    void prepararFiltro();
+    ImTextureID iconoDe(GameObject* object) const;
 
     SceneRegistry* scene = nullptr;
     EditorController* editor = nullptr;
     EventBus* events = nullptr;
     size_t eventSubscription = 0;
     IconosGUI* iconosGUI = nullptr;
+    const CatalogoIconos* resolutorIconos_ = nullptr;
+
+    // Buscador: texto vigente, objetos que se muestran con el filtro y
+    // objetos que tienen hijos (sin hijos la fila no lleva flecha).
+    std::string filtro_;
+    std::unordered_set<const GameObject*> visibles_;
+    std::unordered_set<const GameObject*> conHijos_;
+    bool sinResultados_ = false;
+    // Borde izquierdo de las filas: el fondo de la seleccion va de aca al
+    // borde derecho, cubriendo tambien la sangria de los hijos.
+    float izquierdaFilas_ = 0.0f;
 
     // Nodos abiertos en la jerarquia (estado de colapso persistente).
     TreeIG::OpenState openNodes;
@@ -97,7 +129,10 @@ private:
     GameObject* objetoADesanidar = nullptr;
 
     // Estado de dialogos modales (click derecho -> Cambiar ID / Renombrar / Eliminar).
-    enum class DialogoTipo { Ninguno, CambiarID, Renombrar, Eliminar, CrearPrefab };
+    std::function<std::string()> nombreEscena_;
+    bool vaciarEscenaPendiente_ = false;
+
+    enum class DialogoTipo { Ninguno, CambiarID, Renombrar, Eliminar, CrearPrefab, VaciarEscena };
     DialogoTipo dialogoActivo = DialogoTipo::Ninguno;
     GameObject* objetoEnDialogo = nullptr;
     char bufferDialogo[256] = "";
