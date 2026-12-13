@@ -19,6 +19,7 @@
 #ifndef SCENE_OBJECT_TREE_H
 #define SCENE_OBJECT_TREE_H
 
+#include <functional>
 #include <string>
 #include <unordered_set>
 
@@ -55,6 +56,11 @@ public:
     void bindScene(SceneRegistry* value, EditorController* controller,
                    EventBus* bus);
     void setIconosGUI(IconosGUI* iconos);
+    // Nombre de la escena abierta, para la fila de la raiz. Sin el, la fila
+    // muestra el nombre del objeto raiz.
+    void setNombreEscena(std::function<std::string()> nombre) {
+        nombreEscena_ = std::move(nombre);
+    }
     // Icono de cada fila segun el componente principal del objeto.
     void setResolutorIconos(const CatalogoIconos* resolutor);
     // Texto del buscador: muestra los objetos cuyo nombre lo contiene y sus
@@ -67,6 +73,10 @@ public:
 
 private:
     TreeIG::RowResult drawRow(GameObject* object, bool wasOpen);
+    // Fila de la escena (la raiz): la selecciona para ver sus propiedades y
+    // ofrece vaciarla. Tambien recibe objetos para llevarlos a la raiz.
+    void dibujarFilaEscena();
+    std::string nombreEscenaVisible() const;
     void applyDeferredOperations();
     void resetState();
     void unbind();
@@ -119,7 +129,10 @@ private:
     GameObject* objetoADesanidar = nullptr;
 
     // Estado de dialogos modales (click derecho -> Cambiar ID / Renombrar / Eliminar).
-    enum class DialogoTipo { Ninguno, CambiarID, Renombrar, Eliminar, CrearPrefab };
+    std::function<std::string()> nombreEscena_;
+    bool vaciarEscenaPendiente_ = false;
+
+    enum class DialogoTipo { Ninguno, CambiarID, Renombrar, Eliminar, CrearPrefab, VaciarEscena };
     DialogoTipo dialogoActivo = DialogoTipo::Ninguno;
     GameObject* objetoEnDialogo = nullptr;
     char bufferDialogo[256] = "";

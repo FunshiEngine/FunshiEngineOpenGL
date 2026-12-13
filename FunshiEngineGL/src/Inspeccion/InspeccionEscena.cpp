@@ -157,9 +157,16 @@ std::optional<VistaObjeto> InspeccionEscena::objetoPorId(int id) {
     return vistaDe(objeto);
 }
 
+// El id 0 es la escena misma: solo se ven y se cambian sus propiedades (los
+// componentes que viven en la raiz), nunca su transform ni su nombre.
+GameObject* InspeccionEscena::raizSiEsEscena(int id) const {
+    return (escena_ && id == 0) ? escena_->getRoot() : nullptr;
+}
+
 std::vector<VistaComponente> InspeccionEscena::componentesDe(int idObjeto) {
     std::vector<VistaComponente> resultado;
-    GameObject* objeto = objetoPorIdInterno(idObjeto);
+    GameObject* raiz = raizSiEsEscena(idObjeto);
+    GameObject* objeto = raiz ? raiz : objetoPorIdInterno(idObjeto);
     if (!objeto) return resultado;
     auto* componentes = objeto->getComponents();
     if (!componentes || componentes->isEmpty()) return resultado;
@@ -176,6 +183,7 @@ std::vector<VistaComponente> InspeccionEscena::componentesDe(int idObjeto) {
         vista.tipo = nombreSimpleTipo(typeid(*componente));
         const DescriptorComponente* descriptor =
             CatalogoComponentes::instancia().buscar(vista.tipo);
+        if (raiz && !(descriptor && descriptor->soloRaiz)) continue;
         vista.etiqueta = descriptor ? descriptor->etiqueta : vista.tipo;
 
         const std::vector<DefPropiedad>* propiedades =
@@ -267,6 +275,11 @@ bool InspeccionEscena::crearComponente(int idObjeto, const std::string& tipo,
         error = "no existe el componente '" + tipo + "'";
         return false;
     }
+    if (descriptor->soloRaiz) {
+        error = "el componente " + descriptor->nombre +
+                " pertenece a la escena y no se agrega a mano";
+        return false;
+    }
     // Un objeto no puede tener dos componentes del mismo tipo: el motor
     // busca el primero (con dos Transform, el render se quedaria con el
     // primero y la escena quedaria desincronizada). Todos los objetos ya
@@ -310,6 +323,13 @@ bool InspeccionEscena::quitarComponente(int idObjeto, const std::string& tipo,
                 " no tiene el componente " + canonico;
         return false;
     }
+    const DescriptorComponente* descriptor =
+        CatalogoComponentes::instancia().buscar(canonico);
+    if (descriptor && descriptor->soloRaiz) {
+        error = "el componente " + canonico +
+                " pertenece a la escena y no se puede quitar";
+        return false;
+    }
     editor_->getGestorComandos()->ejecutar(
         std::make_unique<QuitarComponenteComando>(editor_, objeto, canonico, escena_));
     return true;
@@ -320,7 +340,8 @@ bool InspeccionEscena::asignarVariable(int idObjeto,
                                        const std::string& variable,
                                        const std::string& valor,
                                        std::string& error) {
-    GameObject* objeto = objetoPorIdInterno(idObjeto);
+    GameObject* raiz = raizSiEsEscena(idObjeto);
+    GameObject* objeto = raiz ? raiz : objetoPorIdInterno(idObjeto);
     if (!objeto) {
         error = "no existe el objeto " + std::to_string(idObjeto);
         return false;
@@ -329,6 +350,15 @@ bool InspeccionEscena::asignarVariable(int idObjeto,
     if (canonico.empty()) {
         error = "no existe el componente '" + tipoComponente + "'";
         return false;
+    }
+    if (raiz) {
+        const DescriptorComponente* descriptor =
+            CatalogoComponentes::instancia().buscar(canonico);
+        if (!descriptor || !descriptor->soloRaiz) {
+            error = "la escena (id 0) solo tiene sus propiedades; " + canonico +
+                    " va en un objeto";
+            return false;
+        }
     }
     const DefPropiedad* propiedad =
         CatalogoPropiedades::instancia().buscar(canonico, variable);

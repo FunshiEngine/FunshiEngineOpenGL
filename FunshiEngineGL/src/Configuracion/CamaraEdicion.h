@@ -32,4 +32,11 @@ struct CamaraEdicion {
     int proyeccion = 0;
 };
 
+// Estado del editor que es propio de cada escena del proyecto: la camara
+// activa elegida con "Usar" y la camara libre del viewport.
+struct EstadoEscenaEditor {
+    int camaraActivaId = -1;
+    CamaraEdicion camaraEdicion;
+};
+
 #endif // CAMARAEDICION_H

@@ -54,6 +54,11 @@ public:
     // boton del HUD.
     bool hayInteractivoSobre() const { return interactivoSobre_; }
 
+    // Si el raton esta encima de un widget que lo tapa (un panel o una imagen
+    // que bloquea el raton) o de uno interactivo. El juego no usa el clic
+    // mientras sea asi.
+    bool ratonTapado() const { return ratonTapado_; }
+
     // Identificador del widget interactivo que tiene el raton encima (vacio
     // si no hay ninguno).
     const std::string& interactivoSobre() const { return idInteractivoSobre_; }
@@ -89,6 +94,7 @@ private:
     std::vector<std::string> ids_;
     std::string idInteractivoSobre_;
     bool interactivoSobre_ = false;
+    bool ratonTapado_ = false;
 };
 
 #endif // SISTEMAUI_H

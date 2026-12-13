@@ -32,7 +32,12 @@ class LimpiarEscenaComando : public IComando {
 private:
     EditorController* editorController;
     SceneRegistry* sceneRegistry;
-    std::vector<std::unique_ptr<GameObject>> objetosEliminados;
+    // Un subarbol por cada hijo directo de la raiz, en el orden en que
+    // estaban, para devolverlos igual al deshacer.
+    std::vector<std::vector<std::unique_ptr<GameObject>>> subarboles;
+    // Cuantos de esos hijos iban antes del objeto que se queda (la camara):
+    // al deshacer vuelve a su lugar entre ellos. -1 si no habia camara.
+    int indiceConservado = -1;
 
 public:
     LimpiarEscenaComando(EditorController* ec, SceneRegistry* sr);

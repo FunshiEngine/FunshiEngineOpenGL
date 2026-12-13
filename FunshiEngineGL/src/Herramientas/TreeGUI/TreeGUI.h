@@ -54,6 +54,8 @@ struct RowResult {
 template <typename T, typename Fn>
 void forEachChild(TNodo<T>* node, Fn&& fn) {
     ListaDE<TNodo<T>*>* children = node->getChilds();
+    // Una carpeta vacia no tiene hijos: first() lanza con la lista vacia.
+    if (!children || children->isEmpty()) return;
     Position<TNodo<T>*>* child = children->first();
     while (child) {
         fn(child->getElement());

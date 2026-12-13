@@ -22,6 +22,7 @@
 
 #include "ScriptGameObject.h"
 #include <cmath>
+#include <initializer_list>
 #include <cstdio>
 #include <cstring>
 #include <iostream>
@@ -50,7 +51,8 @@
 #include "../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "../Objetos/Componentes/Interfaz/InterfazGrafica.h"
-#include "../Objetos/Componentes/Interfaz/UIComponent.h"
+#include "../Objetos/Componentes/Interfaz/CanvasUI.h"
+#include "../Scenes/Juego/RecolectorCanvas.h"
 #include "../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "../Objetos/Componentes/Efectos/EmisorParticulas.h"

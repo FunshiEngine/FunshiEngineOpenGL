@@ -32,6 +32,7 @@
 #include "../Render2D/ParticulasRenderer.h"
 #include "../Render2D/TilemapRenderer.h"
 #include "../Terreno/TerrenoRenderer.h"
+#include "../UI/CanvasRenderer3D.h"
 
 // Clases de otras capas que la pasada de render necesita (solo data CPU).
 class GameObject;
@@ -47,6 +48,7 @@ class GestorShaders;
 struct Apariencia;
 struct LightData;
 class Skybox;
+class PropiedadesEscena;
 
 template <typename T>
 class ListaDE;
@@ -130,6 +132,18 @@ class AssetManager;
         // Sistema de particulas de la escena: el renderer dibuja lo que hay
         // sin saber de donde viene (el emisor es de la capa de entidades).
         const SistemaParticulas* sistemaParticulas = nullptr;
+        // Propiedades de la escena (niebla). nullptr: la niebla sale del
+        // primer Skybox visible, como en las escenas viejas.
+        const PropiedadesEscena* propiedadesEscena = nullptr;
+        // Color de limpieza del fondo ya resuelto por la escena. nullptr: el
+        // del perfil de apariencia.
+        const float* fondo = nullptr;
+        // Camara activa del juego: la de los Canvas en modo Camara que no
+        // nombran ninguna.
+        GameObject* camaraJuego = nullptr;
+        // Vista del editor (no en modo juego): la pasada principal muestra
+        // tambien los Canvas en modo Camara, delante de su camara.
+        bool vistaEditor = false;
         // Botones de la barra de la vista de escena (OpcionesVistaEscena.h):
         // grilla del piso y objetos dibujados solo con sus aristas. La malla
         // solo se aplica a la pasada principal; las vistas previas de camara
@@ -160,6 +174,9 @@ class AssetManager;
     void destruir();
 
 private:
+    // Color de limpieza del fondo de la pasada: el que resolvio la escena o,
+    // si no lo dio, el del perfil de apariencia.
+    static void colorFondo(const FrameContext& ctx, float out[3]);
     void dibujarViewportsPrevios(const FrameContext& ctx);
     void dibujarEscena(const FrameContext& ctx, const float view[16],
                        const float projection[16], GameObject* camaraOjo,
@@ -184,6 +201,12 @@ private:
     // para que un sprite no quede tapado por el estado del pipeline anterior.
     // Particululas: se dibujan despues de los sprites, con el mismo criterio
     // (no escriben profundidad; el orden de dibujo decide el solapamiento).
+    // Canvas en modo Camara y Mundo, en el plano que les toca, del mas
+    // lejano al mas cercano.
+    void dibujarCanvas3D(const FrameContext& ctx, const float view[16],
+                         const float projection[16], GameObject* camaraOjo,
+                         int viewportAncho, int viewportAlto,
+                         bool esPasadaPrincipal);
     void dibujarParticulas(const FrameContext& ctx, const float view[16],
                            const float projection[16]);
     void dibujarSprites(const FrameContext& ctx, const float view[16],
@@ -256,6 +279,7 @@ private:
     // Pasada de terrenos: GPU y quadtree por terreno, rehechos por revision.
     Rendering::TerrenoRenderer terrenoRenderer_;
     Rendering::ParticulasRenderer particulasRenderer_;
+    Rendering::CanvasRenderer3D canvasRenderer3D_;
     // Programas del cielo: el del degradado (triangulo a pantalla completa) y el
     // del cubemap del componente Skybox. Se crean en la primera pasada que los
     // necesita y se reusan: ShaderProgram cachea las locations de los uniforms

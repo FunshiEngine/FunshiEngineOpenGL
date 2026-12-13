@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SceneRendererDetalle.h"
+#include "../../Objetos/Componentes/Escena/PropiedadesEscena.h"
 
 SceneRenderer::SceneRenderer(Rendering::Backend::IRenderBackend& backend)
     : backend_(backend),
@@ -29,6 +30,7 @@ SceneRenderer::SceneRenderer(Rendering::Backend::IRenderBackend& backend)
     tilemapRenderer_.setBackend(backend);
     terrenoRenderer_.setBackend(backend);
     particulasRenderer_.setBackend(&backend);
+    canvasRenderer3D_.setBackend(backend);
 }
 
 SceneRenderer::~SceneRenderer() = default;
@@ -39,6 +41,7 @@ void SceneRenderer::setTextureManager(TextureManager* textureManager) noexcept {
     tilemapRenderer_.setTextureManager(textureManager);
     terrenoRenderer_.setTextureManager(textureManager);
     particulasRenderer_.setTextureManager(textureManager);
+    canvasRenderer3D_.setTextureManager(textureManager);
 }
 
 void SceneRenderer::setResolvedorMateriales(
@@ -56,6 +59,7 @@ void SceneRenderer::setGestorShaders(Rendering::GestorShaders* gestorShaders) no
     tilemapRenderer_.setGestorShaders(gestorShaders);
     terrenoRenderer_.setGestorShaders(gestorShaders);
     particulasRenderer_.setGestorShaders(gestorShaders);
+    canvasRenderer3D_.setGestorShaders(gestorShaders);
 }
 
 void SceneRenderer::destruir() {
@@ -78,6 +82,7 @@ void SceneRenderer::destruir() {
     // contexto GL todavia vive).
     spriteRenderer_.destruir();
     particulasRenderer_.destruir();
+    canvasRenderer3D_.destruir();
     // Mallas horneadas por tilemap, su shader y sus texturas de atlas.
     tilemapRenderer_.destruir();
     // Texturas, quadtrees y grilla de los terrenos.
@@ -88,12 +93,29 @@ void SceneRenderer::destruir() {
 // Pasada principal
 // ---------------------------------------------------------------------------
 
+void SceneRenderer::colorFondo(const FrameContext& ctx, float out[3]) {
+    if (ctx.fondo) {
+        out[0] = ctx.fondo[0];
+        out[1] = ctx.fondo[1];
+        out[2] = ctx.fondo[2];
+        return;
+    }
+    out[0] = out[1] = out[2] = 0.0f;
+    if (ctx.apariencia) AparienciaUtil::fondoEfectivo(*ctx.apariencia, out);
+}
+
 void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObject,
                            CameraComponent* camara) {
     // Sombras: el mapa se calcula una vez por frame y lo usan todas las
     // pasadas (el mapa depende de la luz, no de la camara). Va antes que las
     // vistas previas para que estas tambien vean la sombra.
     prepararSombras(ctx, camara);
+    // Los lotes de los Canvas que no se dibujen en este frame se liberan al
+    // salir, sea cual sea el camino.
+    struct FinFrameCanvas {
+        Rendering::CanvasRenderer3D& r;
+        ~FinFrameCanvas() { r.finFrame(); }
+    } finFrameCanvas{canvasRenderer3D_};
 
     dibujarViewportsPrevios(ctx);
 
@@ -109,8 +131,7 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
             ctx.destinoPrincipal->bind();
             backend.setViewport(0, 0, ctx.destinoAncho, ctx.destinoAlto);
             float fondoPanel[3] = {0.f, 0.f, 0.f};
-            if (ctx.apariencia)
-                AparienciaUtil::fondoEfectivo(*ctx.apariencia, fondoPanel);
+            colorFondo(ctx, fondoPanel);
             backend.clearScreen(fondoPanel);
 
             float view[16], projection[16];
@@ -214,7 +235,14 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
             float colorNiebla[3] = {0.78f, 0.72f, 0.60f};
             float inicioNiebla = 22.0f;
             float finNiebla = 95.0f;
-            if (ctx.gameObjects && !ctx.gameObjects->isEmpty()) {
+            if (const PropiedadesEscena* props = ctx.propiedadesEscena) {
+                nieblaActiva = props->nieblaActiva();
+                colorNiebla[0] = props->nieblaColor()[0];
+                colorNiebla[1] = props->nieblaColor()[1];
+                colorNiebla[2] = props->nieblaColor()[2];
+                inicioNiebla = props->nieblaInicio();
+                finNiebla = props->nieblaFin();
+            } else if (ctx.gameObjects && !ctx.gameObjects->isEmpty()) {
                 Position<GameObject*>* pos = ctx.gameObjects->first();
                 while (pos && pos->getElement()) {
                     Skybox* sb = pos->getElement()->getComponent<Skybox>();
@@ -266,6 +294,11 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     // Particululas: despues de los sprites, para que el humo y las chispas
     // queden por encima del plano de juego.
     dibujarParticulas(ctx, view, projection);
+
+    // Canvas en modo Camara y Mundo: despues de todo lo opaco y lo
+    // transparente de la escena, para mezclarse encima de lo que tapan.
+    dibujarCanvas3D(ctx, view, projection, camaraOjo, viewportAncho,
+                    viewportAlto, esPasadaPrincipal);
 
     // Guia de eje: despues de los objetos para que la recta se vea por encima
     // de la malla, y solo en la pasada principal.

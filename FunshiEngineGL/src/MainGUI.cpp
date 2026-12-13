@@ -229,8 +229,56 @@ void configurarGUI(ContextoEditor& c) {
         });
     }
 
-    const std::string sceneBBDD = EditorConfig::rutaSceneBBDD(gestor.proyectoActual());
-    const std::string sceneDir = EditorConfig::rutaSceneDir(gestor.proyectoActual());
+    // En Play los scripts pueden pasar a cualquier escena del proyecto.
+    if (scene) scene->fijarFuenteEscenas([&gestor]() { return gestor.catalogoJuego(); });
+
+    // Ventana Escenas: el panel pide y el gestor de proyectos guarda, cambia y
+    // lleva el indice. El titulo de la ventana muestra proyecto y escena.
+    if (managerOfGUI && !modoJuegoExportado) {
+        auto actualizarTitulo = [&gestor, window]() {
+            if (!window || !gestor.hayProyecto()) return;
+            const std::string titulo = gestor.proyectoActual() + " \u2014 " +
+                                       gestor.escenaActual().nombre +
+                                       " \u2014 FunshiEngineGL";
+            glfwSetWindowTitle(window, titulo.c_str());
+        };
+        gestor.fijarAlCambiarEscena(actualizarTitulo);
+        actualizarTitulo();
+        if (PanelEscenas* panel = managerOfGUI->getPanelEscenasGUI()) {
+            AccionesEscenas a;
+            a.indice = [&gestor]() -> const IndiceEscenas::Indice& {
+                return gestor.indiceEscenas();
+            };
+            a.actual = [&gestor]() { return gestor.escenaActual().id; };
+            a.hayCambios = [scene]() { return scene && scene->tieneCambiosSinGuardar(); };
+            a.abrir = [&gestor](const std::string& id, bool guardar) {
+                return gestor.abrirEscena(id, guardar);
+            };
+            a.crear = [&gestor](const std::string& nombre, bool guardar, std::string& error) {
+                return gestor.crearEscena(nombre, guardar, error);
+            };
+            a.duplicar = [&gestor](const std::string& id, const std::string& nombre,
+                                   std::string& error) {
+                return gestor.duplicarEscena(id, nombre, error);
+            };
+            a.renombrar = [&gestor](const std::string& id, const std::string& nombre,
+                                    std::string& error) {
+                return gestor.renombrarEscena(id, nombre, error);
+            };
+            a.borrar = [&gestor](const std::string& id, std::string& error) {
+                return gestor.borrarEscena(id, error);
+            };
+            a.marcarInicial = [&gestor](const std::string& id, std::string& error) {
+                return gestor.marcarEscenaInicial(id, error);
+            };
+            panel->setAcciones(std::move(a));
+        }
+    }
+
+    // La escena que se abre es la del indice de escenas del proyecto (la ultima
+    // abierta, o la inicial); sin indice, la de siempre.
+    const std::string sceneBBDD = gestor.rutaBBDDEscenaActual();
+    const std::string sceneDir = gestor.rutaDirEscenaActual();
     // La dimension del proyecto se fija ANTES de cargar la escena: la siembra
     // de la grilla y la posicion de la camara inicial dependen de ella.
     scene->setDimension(editorConfig.datos().dimension);

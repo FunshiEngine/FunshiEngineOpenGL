@@ -260,6 +260,8 @@ static int EjecutarMotor(int argc, char* argv[])
         if (input) input->setMapaAtajos(editorConfig.resolverAtajosActivos());
     });
 
+    // Abrir el proyecto como juego arranca en su escena inicial.
+    gestor.fijarArrancarEnEscenaInicial(modoJuegoExportado);
     if (gestor.hayProyecto())
         gestor.prepararProyectoAlArrancar();
 

@@ -101,6 +101,12 @@ void GameScene::gameScene() {
     // Proyecto 2D: la pasada omite el cielo y el difuminado por distancia.
     ctx.modo2D = dimensionProyecto == DimensionProyecto::DosD;
     ctx.sistemaParticulas = &sistemaParticulas;
+    ctx.propiedadesEscena = propiedadesEscena();
+    float fondo[3];
+    colorFondo(fondo);
+    ctx.fondo = fondo;
+    ctx.camaraJuego = activeCameraObject;
+    ctx.vistaEditor = managerGUI != nullptr && !modoJuego;
 
     // Audio 3D: el listener vive en la camara del viewport actual.
     if (audioEngine && camaraOjo) {
@@ -119,6 +125,9 @@ void GameScene::gameScene() {
     // Pintado de tiles en la escena: si la herramienta usa el clic, la escena
     // no selecciona ni mueve el gizmo con el.
     bool pintandoTiles = false;
+    // El Canvas seleccionado se edita sobre la vista: el clic que usa no
+    // selecciona objetos de la escena.
+    bool canvasUsaRaton = false;
     // Un panel desplegado que retiene el foco (p. ej. Tilemap) bloquea el cambio
     // de seleccion por clic mientras siga desplegado.
     const bool focoRetenido = editorController && editorController->tomarFocoRetenido();
@@ -126,18 +135,7 @@ void GameScene::gameScene() {
     if (!modoJuego && editorController) {
         // Donde se ve la escena: el panel Scene view (con el editor visible)
         // o la ventana entera. Los pinceles llevan el mouse a esa zona.
-        VistaEscena vista;
-        if (usarPanelSceneView) {
-            vista.x = sceneViewX_;
-            vista.y = sceneViewY_;
-            vista.ancho = sceneViewW_;
-            vista.alto = sceneViewH_;
-            vista.mouseEncima = sceneViewHovered_;
-        } else {
-            vista.ancho = io.DisplaySize.x;
-            vista.alto = io.DisplaySize.y;
-            vista.mouseEncima = !io.WantCaptureMouse;
-        }
+        const VistaEscena vista = vistaEscenaEditor(usarPanelSceneView);
         HerramientaTilemap& herramienta = editorController->getHerramientaTilemap();
         GameObject* seleccionado = editorController->getSelectedObject();
         herramienta.procesar(camara, seleccionado, sceneRegistry.get(),
@@ -150,7 +148,20 @@ void GameScene::gameScene() {
                         editorController->getGestorComandos(),
                         sceneRenderer ? &sceneRenderer->getTerrenoRenderer() : nullptr, vista);
         pintandoTiles = pintandoTiles || pincel.activa();
-    } else if (sceneRenderer) {
+        if (!pintandoTiles)
+            canvasUsaRaton = herramientaCanvas_.procesar(
+                *editorController, sceneRegistry.get(), vista, pantallaCanvasEditor());
+        // Canvas en modo Camara y Mundo: clic y arrastre sobre su plano. El
+        // gizmo, si esta bajo el raton, tiene prioridad.
+        if (!pintandoTiles && !canvasUsaRaton && !isGizmoCapturingInput())
+            canvasUsaRaton = herramientaCanvas3D_.procesar(
+                *editorController, sceneRegistry.get(), vista, camara,
+                getGameObjectsScene(), activeCameraObject);
+    } else {
+        herramientaCanvas_.reiniciar();
+        herramientaCanvas3D_.reiniciar();
+    }
+    if ((modoJuego || !editorController) && sceneRenderer) {
         // En Juego no hay pincel: se borra el anillo.
         sceneRenderer->getTerrenoRenderer().setPincel(nullptr, glm::vec3(0.0f), 0.0f,
                                                       glm::vec3(0.0f));
@@ -161,6 +172,7 @@ void GameScene::gameScene() {
         gizmoController_->setViewportRect(sceneViewX_, sceneViewY_, sceneViewW_,
                                           sceneViewH_, usarPanelSceneView,
                                           sceneViewHovered_, nullptr);
+        gizmoController_->setCambioSeleccionBloqueado(focoRetenido || canvasUsaRaton);
         gizmoController_->procesarSeleccion(io, camara, getGameObjectsScene());
     }
 
@@ -192,6 +204,14 @@ void GameScene::gameScene() {
     // El HUD nativo (widgets del motor) se dibuja encima de todo: es la
     // interfaz del juego y no depende de la GUI del editor.
     pintarInterfazNativa();
+    if (!modoJuego && editorController && !pintandoTiles) {
+        ImDrawList* dibujo = usarPanelSceneView ? sceneViewDrawList_
+                                                : ImGui::GetBackgroundDrawList();
+        herramientaCanvas_.dibujar(dibujo, uiRenderer_.get(),
+                                   editorController->getSelectedObject(),
+                                   vistaEscenaEditor(usarPanelSceneView),
+                                   pantallaCanvasEditor(), getApariencia().acento);
+    }
 
     if (usandoCamaraJuego &&
         !CameraFrameSafety::validarCamara(sceneRegistry.get(),
@@ -205,9 +225,19 @@ void GameScene::gameScene() {
         return;
     }
 
+    // Los elementos de un Canvas en modo Pantalla se editan con su
+    // rectangulo, no con el gizmo 3D.
+    // Tampoco los de los Canvas en modo Camara y Mundo (el Canvas de Mundo
+    // si: se coloca en la escena con su transformacion).
+    GameObject* seleccionCanvas =
+        editorController ? editorController->getSelectedObject() : nullptr;
+    const bool sinGizmoPorCanvas =
+        herramientaCanvas_.activa() ||
+        (seleccionCanvas && RecolectorCanvas::sinTransformacion(*seleccionCanvas));
     // Con Gizmos apagado no hay flechas: la seleccion por clic sigue igual.
-    if (!ayudas.gizmos && gizmoController_) gizmoController_->apagar();
-    if (ayudas.gizmos && gizmoController_ && !pintandoTiles) {
+    if (gizmoController_ && (!ayudas.gizmos || sinGizmoPorCanvas))
+        gizmoController_->apagar();
+    if (ayudas.gizmos && gizmoController_ && !pintandoTiles && !sinGizmoPorCanvas) {
         gizmoController_->setViewportRect(sceneViewX_, sceneViewY_, sceneViewW_,
                                           sceneViewH_, usarPanelSceneView,
                                           sceneViewHovered_, sceneViewDrawList_);
@@ -315,4 +345,37 @@ bool GameScene::isEditorActivo() const {
 
 void GameScene::clearSelection() {
     if (selecteableGUI) selecteableGUI->setReturnableEntity(nullptr);
+}
+
+VistaEscena GameScene::vistaEscenaEditor(bool usarPanelSceneView) const {
+    const ImGuiIO& io = ImGui::GetIO();
+    VistaEscena vista;
+    if (usarPanelSceneView) {
+        vista.x = sceneViewX_;
+        vista.y = sceneViewY_;
+        vista.ancho = sceneViewW_;
+        vista.alto = sceneViewH_;
+        vista.mouseEncima = sceneViewHovered_;
+    } else {
+        vista.ancho = io.DisplaySize.x;
+        vista.alto = io.DisplaySize.y;
+        vista.mouseEncima = !io.WantCaptureMouse;
+    }
+    return vista;
+}
+
+PantallaCanvasEditor GameScene::pantallaCanvasEditor() const {
+    PantallaCanvasEditor pantalla;
+    if (managerGUI != nullptr && simuladorTelefono_.activo() &&
+        simuladorTelefono_.rectPantalla().valida()) {
+        const ResolucionMovil res = simuladorTelefono_.resolucionActual();
+        const RectPantallaSimulada& rp = simuladorTelefono_.rectPantalla();
+        pantalla.fija = true;
+        pantalla.x = rp.x;
+        pantalla.y = rp.y;
+        pantalla.escala = rp.escala;
+        pantalla.ancho = static_cast<float>(res.ancho);
+        pantalla.alto = static_cast<float>(res.alto);
+    }
+    return pantalla;
 }

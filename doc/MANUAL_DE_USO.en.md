@@ -325,7 +325,7 @@ drop the selection).
 - **Components:** `Transform`, `Color`, `Model`, `Material`, `Materiales`, `Light`,
   `CameraComponent`, `Grid`, `Skybox`, `SpriteRenderer`, `Animador2D`, `Tilemap`, `Terreno`,
   colliders (sphere / cube / mesh / tilemap / terrain), `RigidBody`, `AudioSource`,
-  `InterfaceComponent`, `UIComponent`, `EmisorParticulas`, `Sombras` and `Script`.
+  `InterfaceComponent`, `Canvas`, `RectTransformUI`, `ImagenUI`, `PanelUI`, `TextoUI`, `BotonUI`, `EmisorParticulas`, `Sombras` and `Script`.
 - **Materials by region (`Materiales`):** each part of the mesh (the face of
   a cube, the part of a character) can have its own material and textures.
   The panel lists one entry per region; "Sync with the model" adds the regions
@@ -1336,7 +1336,7 @@ the `public` or `private` area; the macro opens `public`). Supported types:
 |---|---|---|
 | `REFLECT_CAMPO(nombre)` | `int`, `float`, `double`, `bool`, `std::string`, `vec3` | `int vidas = 3;` |
 | `REFLECT_CAMPO(objetivo)` | `GameObject*` | reference assigned by dragging an object from the hierarchy |
-| `REFLECT_COMPONENTE(hud, "InterfaceComponent")` | `T*` of a component | reference to a component of another object; assigned by dragging the component from its inspector. The type is written as text (`"InterfaceComponent"` for the web interface or `"UIComponent"` for the native one) |
+| `REFLECT_COMPONENTE(hud, "InterfaceComponent")` | `T*` of a component | reference to a component of another object; assigned by dragging the component from its inspector. The type is written as text (`"InterfaceComponent"` for the web interface or `"Canvas"` for the native one) |
 | `REFLECT_ARRAY(puntos)` | `std::vector<T>` of primitives / `vec3` / `std::vector<GameObject*>` | `std::vector<float> ratios;` |
 | `REFLECT_GRUPO(misil)` | nested struct with its own `REFLECT_*` block | `Misil misil;` |
 | `REFLECT_GRUPOS(oleadas)` | `std::vector<S>` of reflected structs | `std::vector<Oleada> oleadas;` |
@@ -1534,7 +1534,7 @@ Same APPEND-ONLY convention with `servicios->version` at the end.
 | `servicios->reproducirMusica(ruta,vol,fundido)` (v8) | `bool (const char*, float, float)` | plays a music track by **path** (relative to `src<project>/` or absolute); `false` if the file does not exist. If the track is not in the `Musica` component's list, it plays on its own |
 | `servicios->detenerMusica(fundido)` (v8) | `void (float)` | stops the music (with an optional fade-out) |
 | `servicios->volumenMusica(vol)` (v8) | `void (float)` | volume of the music bus (all tracks together, 0 to 1) |
-| `servicios->interfazNativaDeObjeto(nombre)` (v9) | `void* (const char*)` | handle of the **native** interface (HUD drawn by the engine) of the object with that name, or `nullptr` if it does not exist or has no `UIComponent`. The handle is opaque: it identifies the component |
+| `servicios->interfazNativaDeObjeto(nombre)` (v9) | `void* (const char*)` | handle of the **native** interface (HUD drawn by the engine) of the object with that name, or `nullptr` if it does not exist or is not inside a `Canvas`. The handle is opaque: it identifies the Canvas object |
 | `servicios->interfazNativaVisible(iface)` (v9) | `bool (const void*)` | whether the native interface is active (visible) |
 | `servicios->interfazNativaEstablecerVisible(iface,visible)` (v9) | `void (void*, bool)` | shows or hides the native interface |
 | `servicios->interfazNativaEstablecerTexto(iface,id,texto)` (v9) | `bool (void*, const char*, const char*)` | changes the text of the widget with that identifier; `false` if no widget has that identifier |
@@ -2167,7 +2167,7 @@ The variables available per component type (in parentheses, the allowed values o
 | `AudioSource` | `clipPath`, `volume`, `loop`, `autoplay` |
 | `Musica` | `volume`, `fadeDuration`, `autoplay`, `repeatList` |
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
-| `UIComponent` | `active`, `z` |
+| `Canvas` | `orden`, `renderMode` (`Pantalla`, `Camara`, `Mundo`), `camera` (name of the object with the camera; empty: the game's active camera), `planeDistance` (> 0), `pixelsPerUnit` (> 0) |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
 | `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
@@ -2305,76 +2305,97 @@ changes it like any other: `scene.component.create` with the
 
 ---
 
-## 21. Native game interface (engine HUD)
+## 21. Native game interface (Canvas)
 
 Section 9 describes the **web** interface (an `.html` page shown inside the
-game). This one describes the **native** interface: a set of widgets (labels,
-buttons, images and panels) drawn by the engine, with no browser in between and
-without the user needing to know HTML.
+game). This one describes the **native** interface: panels, images, texts and
+buttons drawn by the engine, with no browser involved and no HTML needed.
 
-Both coexist: a scene can have a web interface and a native one, or several
-native ones.
+Both coexist: a scene can have a web interface and one or more Canvases.
 
-### 21.1 What can be edited
+### 21.1 Creating the interface
 
-- Add `UIComponent` to a GameObject from the inspector ("Add component" tab,
-  "Game interface (native)" entry).
-- The component's panel has:
-  - **Active**: turns the HUD off or on without removing the component.
-  - **Z**: the stacking order among several native interfaces (the one with
-    the highest z is on top).
-  - **Add widget**: the menu to add a widget of the appropriate type.
-- Each widget is edited in its own list entry (the arrow in the title opens
-  it):
-  - **Identifier**: the name a script uses to look up the widget. It is what
-    lets you refer to "vida" or "botonStart" without knowing the order of the
-    list. It does not have to be unique, but it is better if it is.
-  - **Type**: `Panel`, `Label`, `Image` or `Button`.
-  - **Anchor**: the screen position it sticks to (the nine positions, like the
-    web interface).
-  - **Offset**: pixels of separation from the anchor.
-  - **Size**: width and height of the widget, in pixels.
-  - **Color**: the background color (panel and button) or the text color
-    (label).
-  - **Text color**: the text color (button and label).
-  - **Text**: what the label or the button writes.
-  - **Text size**: the font size it is drawn with.
-  - **Path** (images only): a project file is dragged onto it; the path is
-    saved relative to the assets folder.
-  - **Visible**: turns the widget off without removing it from the list.
-  - **Move up** / **Move down**: change the stacking order (the last one in
-    the list is drawn on top).
-  - **Remove widget**: takes it out of the list.
+- Right-click in the hierarchy or in the scene view, **UI** menu: **Canvas**,
+  **Panel**, **Image**, **Text** or **Button**.
+- If the selected object is inside a Canvas, the new element is created as its
+  child. Otherwise a new Canvas is created and the element goes inside it.
+- The **Button** comes with a text child holding the label, stretched over the
+  whole button.
+- Each element is a hierarchy object: it is renamed, reordered, enabled or
+  disabled and undone like any other object. A disabled object is hidden
+  together with its children.
+- The interface components (`RectTransformUI`, `ImagenUI`, `PanelUI`,
+  `TextoUI` and `BotonUI`) can only be added to an object that has a `Canvas`
+  or hangs from one.
+- **In the scene view**: when a Canvas or one of its elements is selected, the
+  view shows the Canvas screen in a frame the size of its reference resolution
+  (with the phone simulator, the phone's screen). The 3D gizmo does not appear
+  with those objects, and the inspector hides the Transform section, because
+  the rectangle sets the position.
+  - Clicking an element selects it and dragging it moves it. The element at
+    the same level as the selection is picked; a double click goes into the
+    child underneath (for example, a button's label). Clicking an empty area
+    of the frame selects the Canvas.
+  - The handles of the selected element resize it with the opposite edge
+    fixed. The dot is the pivot: dragging it does not move the element. The
+    diamonds mark the anchors. Every change is undone with Ctrl+Z.
 
-### 21.2 Placement
+### 21.2 Components
 
-Each widget is anchored to one of the nine screen positions and grows from
-there towards the side that corresponds to it: the top-center one is centered
-horizontally, the bottom-right one sticks to the corner, and so on. The offset
-separates it from the anchor point and the size decides how much space it
-takes.
+- **Canvas**: the root of an interface.
+  - **Mode**: **Screen** (on top of the whole game), **Camera** (on a plane in
+    front of a camera) or **World** (a sign inside the scene). The last two are
+    explained in section 21.6.
+  - **Sort order**: among several Canvases, the one with the highest order is
+    drawn on top.
+  - **Scaling**: **Constant pixels**, with a fixed **Scale factor**, or **Scale
+    with screen**, with a **Reference resolution** and a **Width or height**
+    value that goes from following the width (0) to following the height (1).
+- **RectTransformUI**: the element's rectangle relative to its parent's.
+  - **Anchor min** and **Anchor max**: fractions from 0 to 1 from the parent's
+    top left. When they match, the element sticks to that point; when they
+    differ, it stretches with the parent and the size is added to the span.
+    The presets offer the nine positions and **Stretch**.
+  - **Pivot**: the point of the element that is placed on the anchor.
+  - **Position** and **Size**: in pixels of the reference resolution.
+- **PanelUI**: a colored rectangle. **Blocks the pointer** decides whether it
+  hides clicks from what lies below.
+- **ImagenUI**: a texture tinted by a color. The path is saved relative to the
+  assets folder.
+- **TextoUI**: text, font size, color, alignment (left, center or right) and
+  **Wrap lines**. The size scales with the Canvas.
+- **BotonUI**: normal, hover and pressed colors, and **Interactable**. If the
+  object has an `ImagenUI`, the button uses its texture and takes its color as
+  a tint. A button that is not interactable looks dimmed and gets no clicks.
 
-Placement is recalculated by itself when the window size changes.
+An object without `RectTransformUI` draws nothing, and its children are placed
+relative to its parent's rectangle.
 
-### 21.3 The mouse
+### 21.3 Order and mouse
 
-The button is the only interactive widget: it is the one that receives the
-click. When the pointer is over a button, the button lightens and **the game
-stops rotating the camera with the mouse** (the button keeps the mouse).
+Inside a Canvas, drawing follows the hierarchy order: the parent before its
+children and, among siblings, the lowest one ends up on top. Placement is
+recomputed on its own when the window size changes.
 
-The click is delivered **by polling**, not by callback: a script asks in its
-update whether the button was pressed in this frame. The state is cleared when
-the frame ends, so a click is not repeated.
+The button is the only interactive element. The topmost element under the
+pointer takes the mouse: a button gets the click, and a panel or image that
+blocks the pointer hides what lies below. While the pointer is over the
+interface, **the game stops turning the camera with the mouse**.
+
+The click is delivered **by query**, not by callback: a script asks in its
+update whether the button was pressed this frame. The state is cleared at the
+end of the frame, so a click does not repeat.
 
 ### 21.4 From scripts
 
-The native interface is handled through the object's handle. In C++ you can
-declare the field and **drag the interface** from its inspector onto the field
-(as with the web interface):
+The interface handle is the object that holds the `Canvas`, and each widget is
+a child element looked up by its **name**, at any depth. In C++ you can declare
+the field and drag the Canvas from its inspector (**Assign interface to a
+script** button):
 
 ```cpp
-// El campo apunta al UIComponent del objeto arrastrado.
-REFLECT_COMPONENTE(hud, "UIComponent")
+// El campo apunta al objeto del Canvas arrastrado.
+REFLECT_COMPONENTE(hud, "Canvas")
 ```
 
 It can also be obtained by the object's name:
@@ -2397,19 +2418,73 @@ if (Nativo.interfazNativaBotonPulsado(hud, "botonStart")) {
 }
 ```
 
-The six functions are in the services table of section 13.4 (C++) and in the
-table of section 15.2 (Java). All of them tolerate a null handle (it does
-nothing) and return `false` if there is no widget with that identifier.
+`interfazNativaDeObjeto` accepts the name of the Canvas object or of any object
+that hangs from it. `interfazNativaEstablecerVisible` enables or disables the
+Canvas object, and `interfazNativaEstablecerTexto` changes the element's
+`TextoUI` or, if it has none, the first text inside it (such as a button's
+label).
+
+The functions are in the services table of section 13.4 (C++) and in the
+table of section 15.2 (Java). All of them tolerate a null handle (they do
+nothing) and return `false` if no element has that name.
 
 ### 21.5 Differences from the web interface
 
-- The native one does not need any browser engine: the engine draws the
-  widgets with its own screen drawing.
-- The typography is that of the font the engine ships, scaled per widget.
-  There is no TTF of its own yet.
+- The native one needs no browser engine: the engine draws the elements with
+  its own screen drawing.
+- The typeface is the font shipped with the engine, scaled per element. There
+  is no custom TTF yet.
 - Placement is relative to the **window**, not to the 3D viewport: in the
-  editor, with the panels visible, the HUD is drawn on top of them.
-- A widget's text and visibility are changed through its identifier; there is
-  no JSON state tree as in the web interface.
+  editor, with the panels visible, the Canvas is drawn over them.
+- Elements are looked up by name; there is no JSON state tree as in the web
+  interface.
+- Scenes saved with the previous native interface component (`UIComponent`)
+  load without it: the engine warns and the interface is rebuilt with a
+  Canvas.
+
+### 21.6 Canvas in space: Camera and World modes
+
+The **Camera** and **World** modes draw the Canvas on a plane of the 3D scene
+instead of on top of the window. Elements, scaling and scripts work the same as
+in Screen mode.
+
+- **Camera**: the Canvas fills a plane in front of a camera, at the chosen
+  **Distance** (in world units), and covers exactly what that camera sees. Use
+  it for a HUD that stays behind objects closer than the plane, or for an
+  interface with perspective.
+  - **Camera**: the object with the camera. **Game's active camera** follows
+    whichever camera is active at each moment. If the name does not exist, the
+    inspector warns and the active camera is used.
+  - Only its camera sees it. The editor also shows it in its view, in front of
+    that camera, so it can be built.
+- **World**: the Canvas is a sign inside the scene, on the XY plane of its
+  Transform and facing +Z. It is moved, rotated and scaled with the gizmo like
+  any object, and its elements follow it.
+  - **Pixels per unit**: how many reference-resolution pixels fit in one world
+    unit. With 100, a 400 × 200 Canvas measures 4 × 2 units.
+  - The Canvas size is its reference resolution and does not change with the
+    window.
+- **Depth and text**: closer objects hide the Canvas. Text is drawn with the
+  Noto Sans font shipped with the engine and stays sharp up close and far away.
+  When exporting, the game carries the font in the `Fuentes` folder.
+- **Mouse**: the click is computed with a ray from the active camera, and a
+  collider (`CubeCollider` or `EsfereCollider`) closer than the Canvas blocks
+  it. Screen-mode Canvases get the mouse before all others. Then, if several
+  Canvases are under the pointer, Camera-mode ones go first and the rest from
+  nearest to farthest. An element that blocks the mouse stops it for the ones
+  behind; an empty area lets it through.
+- **Multiplayer**: the engine's networking does not replicate objects; each
+  player loads the same scene and draws its own Canvases. Everyone sees a
+  World-mode sign, each from their own camera, and a Camera-mode HUD belongs
+  only to the local player. A change made by a script (a text, hiding the
+  Canvas) stays on that machine: for others to see it, the script sends it
+  with `redEnviar` and each player applies it on receipt. Clicks are always
+  local. For a HUD, leave the camera on **Game's active camera**: if other
+  players' avatars carry a camera with the same name, the name could pick one
+  of them.
+- **In the editor**: the Canvas is visible in the scene view. Clicking an
+  element selects it and dragging moves it on the Canvas plane; Ctrl+Z undoes
+  it. Clicking an empty area selects the Canvas. The view outlines the Canvas
+  and the selected element.
 
 ---

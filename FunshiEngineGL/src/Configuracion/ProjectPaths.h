@@ -112,6 +112,10 @@ std::string rutaConfiguracionProyecto(const std::string& nombreProyecto); // <Me
 std::string rutaScenePrefijo(const std::string& nombreProyecto);
 std::string rutaSceneBBDD(const std::string& nombreProyecto);
 std::string rutaSceneDir(const std::string& nombreProyecto);
+// Varias escenas: indice <Memory>/Escenas.json y prefijo absoluto de una
+// escena a partir del suyo relativo a Memory (ver Scenes/Indice/IndiceEscenas.h).
+std::string rutaIndiceEscenas(const std::string& nombreProyecto);
+std::string rutaEscena(const std::string& nombreProyecto, const std::string& prefijoRelativo);
 std::string rutaImguiIni(const std::string& nombreProyecto);
 
 // Exportacion: <Exportaciones>/<nombreExportacion>/

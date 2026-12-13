@@ -20,6 +20,8 @@
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
 #include "../Tema/Escala.h"
+#include "../../Objetos/ObjetoEscena.h"
+#include "../../Scenes/Juego/RecolectorCanvas.h"
 #include "../Widgets/Widgets.h"
 #include "../../Herramientas/IconosGUI/IconosGUI.h"
 
@@ -40,6 +42,10 @@ void SettingsObjectInterface::initGUI() {
 void SettingsObjectInterface::contentGUI() {
     if (!object) return;
 
+    // La raiz de la escena no tiene nombre ni tag propios: el nombre es el de
+    // la escena (se cambia en el panel Escenas) y solo lleva sus propiedades.
+    const bool esRaiz = dynamic_cast<ObjetoEscena*>(object) != nullptr;
+
     auto cargarBufferTag = [&](const std::string& tag) {
         tagBuffer_.fill('\0');
         std::memcpy(tagBuffer_.data(), tag.data(),
@@ -53,6 +59,7 @@ void SettingsObjectInterface::contentGUI() {
         cargarBufferTag(tagActual);
     }
 
+    if (!esRaiz) {
     // Cabecera del objeto: el icono del objeto en un bloque a la izquierda y,
     // a su lado, el nombre con el ID en gris y debajo la etiqueta (tag). El
     // nombre identifica al objeto en la jerarquia; el tag lo agrupa para los
@@ -104,6 +111,7 @@ void SettingsObjectInterface::contentGUI() {
     }
     ImGui::EndGroup();
     ImGui::Dummy(ImVec2(0.0f, Ui::px(2.0f)));
+    }
 
     // MOSTRAMOS COMPONENTES
     iterandoComponentes = true;
@@ -117,6 +125,12 @@ void SettingsObjectInterface::contentGUI() {
     // en el objeto (evita punteros colgantes si el evento de estructura
     // no se proceso a tiempo).
     purgarSettingsHuerfanos();
+
+    // En los elementos de un Canvas manda el rectangulo: la transformacion 3D
+    // no tiene efecto y se oculta del inspector. El Canvas en modo Mundo la
+    // conserva, porque con ella se coloca en la escena.
+    const bool ocultarTransform =
+        !esRaiz && RecolectorCanvas::sinTransformacion(*object);
 
     if (!listaDESettingsComponent->isEmpty()) {
         Position<SettingsComponent*>* position =
@@ -167,6 +181,9 @@ void SettingsObjectInterface::contentGUI() {
                     }
                 }
             }
+            if (componenteValido && ocultarTransform &&
+                dynamic_cast<Transform*>(componenteReal))
+                componenteValido = false;
             if (!componenteValido) {
                 ImGui::PopID();
                 position = (position != listaDESettingsComponent->last())
@@ -197,6 +214,9 @@ void SettingsObjectInterface::contentGUI() {
             // de tres puntos; debajo, el panel del componente.
             SettingsScript* scriptSettings =
                 dynamic_cast<SettingsScript*>(comp);
+            const DescriptorComponente* descriptor =
+                CatalogoComponentes::instancia().buscar(comp->getTipoComponente());
+            const bool soloRaiz = descriptor && descriptor->soloRaiz;
             Widgets::OpcionesCaja opciones;
             if (resolutorIconos_)
                 opciones.icono = resolutorIconos_->iconoPara(comp->getTipoComponente());
@@ -217,8 +237,8 @@ void SettingsObjectInterface::contentGUI() {
 
             // El menu se abre con clic derecho en la cabecera o con los tres
             // puntos.
-            if (caja.abrirMenu) ImGui::OpenPopup("ComponentContext");
-            if (ImGui::BeginPopupContextItem(
+            if (!soloRaiz && caja.abrirMenu) ImGui::OpenPopup("ComponentContext");
+            if (!soloRaiz && ImGui::BeginPopupContextItem(
                     "ComponentContext",
                     ImGuiPopupFlags_MouseButtonRight)) {
                 if (scriptSettings &&
@@ -334,7 +354,7 @@ void SettingsObjectInterface::contentGUI() {
     bool abrirMenuAgregar = false;
     ImVec2 posMenuAgregar;
     float anchoMenuAgregar = 0.0f;
-    if (object && editor) {
+    if (object && editor && !esRaiz) {
         ImGui::Dummy(ImVec2(0.0f, Ui::px(4.0f)));
         if (Widgets::botonAncho(Localizacion::etiqueta(Texto::AgregarComponente).c_str())) {
             abrirMenuAgregar = true;
@@ -346,7 +366,7 @@ void SettingsObjectInterface::contentGUI() {
     // Toda la ventana es destino de archivos: los campos de cada panel tienen
     // su propio destino y, como ImGui entrega el payload al destino mas chico
     // bajo el mouse, este solo recibe lo que se suelta fuera de ellos.
-    if (object) {
+    if (object && !esRaiz) {
         ImGuiWindow* ventana = ImGui::GetCurrentWindow();
         if (ImGui::BeginDragDropTargetCustom(ventana->InnerRect,
                                              ImGui::GetID("##InspectorDropArchivo"))) {
@@ -385,7 +405,7 @@ void SettingsObjectInterface::contentGUI() {
         ImGui::SetNextWindowPos(posMenuAgregar);
         ImGui::SetNextWindowSizeConstraints(ImVec2(anchoMenuAgregar, 0.0f), ImVec2(FLT_MAX, FLT_MAX));
     }
-    if (ImGui::BeginPopupContextWindow(
+    if (!esRaiz && ImGui::BeginPopupContextWindow(
             "InspectorAddComponentPopup",
             ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
         if (object && editor) {
@@ -411,6 +431,7 @@ void SettingsObjectInterface::contentGUI() {
                 CatalogoComponentes::instancia().descriptores();
 
             auto visible = [&](const DescriptorComponente& d) {
+                if (d.soloRaiz) return false;
                 if (!dimensionesIncluyen(d.dimensiones, dimension)) return false;
                 if (d.prerequisito && !d.prerequisito(*object)) return false;
                 return true;

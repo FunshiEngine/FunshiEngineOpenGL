@@ -55,7 +55,8 @@ void GizmoController::dibujarYRastrear(ImGuiIO& io, CameraComponent* camara,
         // vieja (el puntero en si es estable: globalTransformCache del owner).
         if (target.owner)
             target.parentGlobal = target.owner->getGlobalTransform();
-    } else if (selected) {
+    } else if (selected && selected->getParentEntity()) {
+        // La raiz (la escena) no se mueve: no lleva gizmo.
         // Collider offset primero: si su transform local tiene el gizmo
         // encendido se edita el offset; si no, el transform del objeto.
         if (Collider* collider = selected->getComponent<Collider>()) {

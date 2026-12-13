@@ -45,6 +45,7 @@ constexpr TituloVentana kTitulos[] = {
     {VistaInterfaz, Texto::VentanaVistaInterfaz},
     {SceneView, Texto::VentanaVistaEscena},
     {AnimacionesParticulas, Texto::VentanaAnimacionesParticulas},
+    {Escenas, Texto::VentanaEscenas},
 };
 
 const TituloVentana* buscar(const std::string& nombre) {

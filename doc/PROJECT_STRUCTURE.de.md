@@ -448,9 +448,9 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   │                                 (drag & drop), volumen, fundido, repetición
         │   │   ├── Interface/SettingsInterface.* ← ruta del .html de la interfaz
         │   │   │                                 (drag & drop) + activa, ancla, tamaño y z
-        │   │   ├── Interfaz/SettingsUIComponent.* ← lista de widgets del HUD nativo:
-        │   │   │                                 tipo, ancla, desplazamiento, tamaño,
-        │   │   │                                 colores, texto, ruta de imagen y orden
+        │   │   ├── Interfaz/SettingsCanvasUI.* ← paneles del Canvas y de sus elementos:
+        │   │   │                                 escalado, rectángulo con anclas y pivote,
+        │   │   │                                 colores, texto, imagen y estados del botón
         │   │   ├── Skybox/SettingsSkybox.*       ← visible + las seis caras del cubemap
         │   │   │   └── SelectorArchivoCubemap.h ← modal de elección de cara (header-only):
         │   │   │                                la lógica que decide (extensiones válidas,
@@ -570,6 +570,13 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── UIRenderer.h/.cpp          ← dibuja la interfaz de juego nativa con el
         │   │                                draw list de ImGui (el unico punto del sistema
         │   │                                que sabe de ImGui) y cachea las texturas
+        │   ├── UI/                        ← Canvas en modo Cámara y Mundo
+        │   │   ├── AtlasFuente.h/.cpp     ← atlas SDF de Noto Sans (ASCII, Latin-1 y €),
+        │   │   │                            medidas de glifos y corte de líneas
+        │   │   ├── GeometriaCanvas.h/.cpp ← quads del lienzo ya colocado sobre el plano
+        │   │   │                            del Canvas (paneles, imágenes y texto)
+        │   │   └── CanvasRenderer3D.h/.cpp ← sube esos quads por Canvas y los dibuja con
+        │   │                                el shader "ui3d" (prueba de profundidad)
         │   ├── GrillaRenderer.h/.cpp       ← geometría/lógica de grilla infinita
         │   ├── GuiaEje.h/.cpp              ← guía de eje con contraste
         │   ├── TextureGL.h/.cpp            ← wrapper de textura 2D + cubemap
@@ -655,9 +662,9 @@ FunshiEngineGL/                          ← raíz del repo
         │       ├── EmisorParticulas.h/.cpp ← emisor de partículas: tasa, vida, velocidad,
         │       │                            tamaño, color, cono de emisión y perfil de
         │       │                            efecto opcional (serial FPT1)
-        │       ├── UIComponent.h/.cpp     ← interfaz de juego nativa (HUD que dibuja el
-        │       │                            motor): lista de widgets con su colocacion
-        │       │                            (serial UIJ1, con tamaño de bloque acotado)
+        │       ├── CanvasUI.h/.cpp        ← interfaz de juego nativa: el Canvas y sus
+        │       │                            elementos (rectángulo, imagen, panel, texto
+        │       │                            y botón) con los datos de la librería de escena
         │       ├── RigidBody/RigidBody.h/.cpp ← cuerpo Bullet sincronizado, habilitable, con detección de apoyo (RAII); masa, gravedad por cuerpo (uso+escala), friccion y freeze por ejes via setGravity/setFriction/setLinearFactor/setAngularFactor, serial v3 con lectura de v1 y v2
         │       └── Colliders/
         │           ├── Collider.h/.cpp   ← base abstracta; radio; visibilidad persistente y gizmo
@@ -698,6 +705,7 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── AjustarVariableComando.h/.cpp ← escribe una variable de un componente
         │   │                                (los accesores se inyectan: el comando no
         │   │                                depende del catálogo de propiedades)
+        │   ├── AjustarRectUIComando.h/.cpp ← rectángulo de un elemento de Canvas editado con el ratón
         │   ├── EstablecerTagComando.h/.cpp ← fija la etiqueta (tag) de un objeto
         │   └── LimpiarEscenaComando.h/.cpp
         ├── Inspeccion/                  ← API publica del motor para herramientas
@@ -772,6 +780,11 @@ FunshiEngineGL/                          ← raíz del repo
             │                                escena: recorre TODOS los objetos y devuelve las
             │                                InterfaceComponent activas y con ruta, ordenadas por
             │                                z (lógica pura, sin GL ni GUI, probada headless)
+            ├── Juego/Canvas3D.h/.cpp     ← Canvas en modo Cámara y Mundo: su plano, los
+            │                                cortes del rayo del ratón y la oclusión por
+            │                                colisionadores
+            ├── Juego/PlanoCanvas.h/.cpp  ← plano de un Canvas: delante de una cámara o en
+            │                                el XY de un Transform; píxel ↔ punto de mundo
             ├── GizmoController.h/.cpp   ← gizmo ImGuizmo + picking (desde GameScene): estado
             │                                (operación/global/listo), arrastre con
             │                                TransformComando (historial) y congelación de
@@ -955,11 +968,27 @@ als Orchestrator für Start und Schleife.
     und Größe), und `SistemaUI` beantwortet, über welchem Widget die Maus ist und
     welches gedrückt wurde. Der Interaktionszustand wird in jedem Frame neu
     aufgebaut: Er wird nicht serialisiert.
-  - Die Komponente `UIComponent` speichert die Leinwand (was serialisiert wird)
-    und den Live-Zustand (was nicht serialisiert wird). Sie ist ein neuer Typ,
-    keine Erweiterung von `InterfaceComponent`: Der Name des gespeicherten Typs
-    **ist** das Datenformat, daher hätte eine Erweiterung der Webkomponente eine
-    Versionierung ihrer binären Nutzdaten erzwungen.
+  - Die Oberfläche besteht aus Objekten: ein `Canvas` an der Wurzel und ein
+    Kindobjekt pro Element (`RectTransformUI` mit `PanelUI`, `ImagenUI`,
+    `TextoUI` oder `BotonUI`). Die Daten und ihr Format kommen aus der
+    Szenenbibliothek. `RecolectorCanvas` (`src/Scenes/Juego/`) durchläuft die
+    Hierarchie jedes aktiven Canvas und baut in jedem Frame dessen `LienzoUI`;
+    der Interaktionszustand lebt in der Komponente und wird nicht serialisiert.
+  - Im Editor zeichnet `HerramientaCanvas` (`src/Scenes/Editor/`) den
+    ausgewählten Canvas über der Szenenansicht und bearbeitet die Rechtecke
+    seiner Elemente mit der Maus (verschieben, Griffe und Pivot, mit
+    Rückgängig); die Rechnung steckt in `src/UI/EdicionRectUI.*`. Bei diesen
+    Elementen wird das 3D-Gizmo nicht verwendet.
+  - Canvas im Modus **Kamera** und **Welt** werden in der 3D-Szene
+    gezeichnet. `Canvas3D` und `PlanoCanvas` (`src/Scenes/Juego/`) liefern
+    jeweils die Ebene (vor einer Kamera oder auf der XY-Ebene des Transforms)
+    und schneiden den Mausstrahl mit ihr; ein näherer `CubeCollider` oder
+    `EsfereCollider` blockiert den Klick. `GeometriaCanvas` macht aus dem
+    Layout Quads auf dieser Ebene, und `CanvasRenderer3D` zeichnet sie nach den
+    Partikeln mit dem Shader `ui3d` und Tiefentest; Text nutzt den SDF-Atlas
+    von `AtlasFuente` (`src/Rendering/UI/`). Im Editor wählt
+    `HerramientaCanvas3D` ihre Elemente mit einem Strahl von der Editorkamera
+    aus und zieht sie.
   - Der Renderer (`src/Rendering/UIRenderer.*`) ist der **einzige** Punkt des
     Systems, der ImGui kennt: Er übersetzt die Rechtecke des Layouts in
     `AddRectFilled` / `AddText` / `AddImage` der Vordergrund-Draw-List. Die
@@ -1519,10 +1548,10 @@ Module mit vielen Dateien sind nach Verantwortung in Unterordnern gruppiert
 
 | Modul | Unterordner |
 |--------|-------------|
-| `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), Resolver, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, UIComponent), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
+| `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), Resolver, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, CanvasUI), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
 | `Rendering/` | `Lineas/`, `Mallas/` (MeshGPU, MeshRenderer, DibujoModelo), `Cielo/`, `Render2D/` (Sprite, Tilemap, Partikel, UI), `Escena/` (SceneRenderer, RenderTarget, ProyeccionCamara), `Texturas/`, `Sombras/`, `Shaders/`, `Backend/`, `Preview/` |
 | `Comandos/` | `Objetos/`, `Componentes/`, `Transform/` (`IComando.h` und `GestorComandos.h` in der Wurzel) |
-| `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety); `GameScene` in der Wurzel |
+| `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety, Canvas3D, PlanoCanvas); `GameScene` in der Wurzel |
 | `Assets/` | `Mallas/`, `Imagenes/`, `Tiles/` (`AssetPath.h` und `AssetException.h` in der Wurzel) |
 | `Mods/` | `Formato/` (ZIP, Manifest, Version), `Carga/`, `Api/` |
 | `FileManager/` | `Portapapeles/`, `Drop/`, `Procesos/` |
@@ -1569,7 +1598,7 @@ nur mit `BUILD_ENGINE=ON` —`catalogo-componentes-tests`, `comandos-tests`,
 `materiales-regiones-tests`, `orquestador-estado-tests`, `prefab-tests`,
 `preview-material-tests`, `primitivas3d-tests`, `scripts-java-tests`,
 `serializacion-tests`, `shaders-tests`, `sombras-tests`, `tema-tests`, `widgets-tests`, `rotacion-euler-tests`,
-`tilemap-tests`, `ui-component-tests` und `webui-runtime-tests`—; die übrigen
+`tilemap-tests`, `canvas-tests` und `webui-runtime-tests`—; die übrigen
 vierundzwanzig bauen auch mit `BUILD_ENGINE=OFF`):
 
 - `filemanager-tests` (190 unter Linux; 181 unter Windows mit MinGW, 183 mit
@@ -1704,19 +1733,31 @@ vierundzwanzig bauen auch mit `BUILD_ENGINE=OFF`):
   `InterfaceComponent` (Pfad der `.html` + Platzierung): Roundtrip des neuen
   Formats und Lesen des alten Formats (nur der Name), ohne zu viele Bytes zu
   verbrauchen, was den Rest des Objekts verschieben würde.
-- `interfaz-ui-tests` (67): die native Spieloberfläche (reine CPU, läuft auch im
+- `interfaz-ui-tests` (113): die native Spieloberfläche (reine CPU, läuft auch im
   Build ohne Engine): Platzierung der Widgets mit den neun Ankern und ihrem
   Versatz, Neuberechnung des Layouts bei geänderter Bildschirmgröße, Suche nach
   Bezeichner, Ändern von Text und Sichtbarkeit, Treffertest der Maus auf einem
   Widget und die Druckflanke (ein Klick wird nur in dem Frame markiert, in dem
   er geschieht), Stapelung (das obere Widget bekommt die Maus) und das
   unsichtbare Widget (es wird weder gezeichnet noch bekommt es die Maus).
-- `ui-component-tests` (27): binäre Serialisierung von `UIComponent`: Roundtrip
-  der Widget-Liste (Bezeichner, Typ, Anker, Versatz, Größe, Farben, Text,
-  Texturpfad und Sichtbarkeit), Standardwerte, fremde Nutzdaten, die nicht
-  übermäßig gelesen werden dürfen (der Marker dahinter bleibt erhalten), und
-  Werte außerhalb des Bereichs (Typ, Anker und Anzahl der Widgets), die begrenzt
-  werden, ohne das Lesen zu verschieben.
+  Außerdem die Bearbeitung mit der Maus: Einpassen des Bildschirms in die
+  Ansicht, Verschieben, Größenänderung an jeder Kante bei fester Gegenkante
+  und Verschieben des Pivots, ohne das Rechteck zu bewegen.
+- `canvas-tests` (99): der aus der Hierarchie gebaute Canvas: Es werden nur
+  aktive Canvas gesammelt, die nicht unter einem anderen hängen; die
+  Zeichenreihenfolge, die Rechtecke und die Skalierung auf eine andere
+  Auflösung, die Schaltfläche mit Bild und Text, dass Panels und Bilder die Maus
+  blockieren und Texte nicht, und dass Elemente nur in einem Canvas
+  hinzugefügt werden.
+  Außerdem die aufgelösten Elemente mit dem Rechteck ihres Elternteils, der
+  äußerste Canvas eines Objekts und ob es in einem Canvas im Bildschirmmodus
+  liegt.
+  Außerdem die Ebene der Modi Kamera und Welt, der Strahlschnitt, die
+  Reihenfolge der Treffer und die Verdeckung durch einen `CubeCollider`.
+- `atlas-tests` (26): der SDF-Atlas von `AtlasFuente`: Glyphen für ASCII,
+  Latin-1 und €, der Ersatz durch `?`, die Breite eines Texts, das Lesen von
+  UTF-8, der Zeilenumbruch und die Geometrie eines Panels und eines Texts auf
+  der Ebene.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (Format der Leiste im Fenster
   „Status“, begrenzt bei `hecha > total` und `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` und
@@ -1868,7 +1909,7 @@ die, die `funshi_engine` linken (`comandos-tests`,
 `prefab-tests`, `iluminacion-tests`, `exportacion-tests`,
 `iconos-componentes-tests`, `malla-regiones-tests`,
 `materiales-regiones-tests`, `preview-material-tests`, `primitivas3d-tests`,
-`emisor-particulas-tests`, `inspeccion-escena-tests` und `ui-component-tests`),
+`emisor-particulas-tests`, `inspeccion-escena-tests` und `canvas-tests`),
 die, die glm brauchen (`interface-component-tests`, `webui-runtime-tests`,
 `shaders-tests` und `sombras-tests`), die, die die Quellen von ImGui kompilieren
 (`tema-tests`), die, die nur den Diagnosekern verwenden
@@ -2229,11 +2270,10 @@ GameScene → coordina todos los subsistemas del frame
   einem Widget und die Druckflanke, die Stapelung (das obere Widget bekommt die
   Maus) und dass ein unsichtbares Widget weder gezeichnet wird noch die Maus
   bekommt.
-- `tests/UIComponentTests.cpp`: die binäre Serialisierung von `UIComponent` (dem
-  nativen HUD): der Roundtrip der Widget-Liste, die Standardwerte, fremde
-  Nutzdaten, die nicht übermäßig gelesen werden dürfen (der Marker dahinter
-  bleibt erhalten), und Werte außerhalb des Bereichs, die begrenzt werden, ohne
-  das Lesen zu verschieben.
+- `tests/CanvasTests.cpp`: der aus der Objekthierarchie gebaute Canvas:
+  Sammeln, Zeichenreihenfolge, Rechtecke und Skalierung, die Schaltfläche mit
+  Bild und Text, welches Element die Maus bekommt und die Canvas-Voraussetzung
+  des Katalogs.
 - Die Test-Suiten laufen mit `ctest`: Der Build mit Engine registriert **49**
   Tests (47 aktiviert und 2 deaktiviert), der Headless-Build
   (`BUILD_ENGINE=OFF`) registriert **24** (23 aktiviert und 1 deaktiviert).

@@ -51,6 +51,7 @@ void DockSpaceInterface::initGUI() {
         // antes el contenido era "Show Folder " (con espacio) escrito a
         // mano en dos sitios y un rename rompia el anclaje del dock.
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::SelectedObjects).c_str(), left);
+        ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::Escenas).c_str(),        left);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::BrowseFile).c_str(),     leftBottom);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::Settings).c_str(),       right);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::SceneView).c_str(),      central);
@@ -59,6 +60,7 @@ void DockSpaceInterface::initGUI() {
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::CameraList).c_str(),   right);
 
         ultimoDockValido_[WindowNames::SelectedObjects] = left;
+        ultimoDockValido_[WindowNames::Escenas] = left;
         ultimoDockValido_[WindowNames::BrowseFile] = leftBottom;
         ultimoDockValido_[WindowNames::Settings] = right;
         ultimoDockValido_[WindowNames::SceneView] = central;
@@ -114,11 +116,11 @@ void DockSpaceInterface::repararVentanasFlotantes() {
             : primeraHoja(root);
     if (!hojaAlternativa) return;
 
-    const std::array<const char*, 7> nombres = {
+    const std::array<const char*, 8> nombres = {
         WindowNames::SelectedObjects, WindowNames::BrowseFile,
         WindowNames::Settings, WindowNames::SceneView,
         WindowNames::ShowFolder, WindowNames::Terminal,
-        WindowNames::CameraList};
+        WindowNames::CameraList, WindowNames::Escenas};
     std::vector<ImGuiWindow*> ventanas;
     for (const char* nombre : nombres) {
         if (ImGuiWindow* window =
@@ -153,8 +155,15 @@ void DockSpaceInterface::repararVentanasFlotantes() {
         ImGuiID destino = hojaAlternativa->ID;
         const auto ultimo = ultimoDockValido_.find(nombre);
         if (ultimo != ultimoDockValido_.end() &&
-            esHojaDelDockspace(ultimo->second))
+            esHojaDelDockspace(ultimo->second)) {
             destino = ultimo->second;
+        } else if (nombre == WindowNames::Escenas) {
+            // Una ventana nueva en un layout guardado de antes: va como
+            // pestana junto al arbol de objetos y no tapa la vista de escena.
+            const auto objetos = ultimoDockValido_.find(WindowNames::SelectedObjects);
+            if (objetos != ultimoDockValido_.end() && esHojaDelDockspace(objetos->second))
+                destino = objetos->second;
+        }
         ImGui::DockBuilderDockWindow(window->Name, destino);
         ultimoDockValido_[nombre] = destino;
     }

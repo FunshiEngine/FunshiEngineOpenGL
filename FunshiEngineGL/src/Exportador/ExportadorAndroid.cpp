@@ -30,6 +30,7 @@
 #include "../FileManager/Procesos/Proceso.h"
 #include "../Toolchains/GestorToolchains.h"
 #include "ConfigJuegoExportado.h"
+#include "ExportarEscenas.h"
 
 namespace fs = std::filesystem;
 
@@ -560,23 +561,21 @@ bool generarProyectoGradle(
         escribirArchivo(cppDir / "CMakeLists.txt", cm.str());
     }
 
-    // 8. Copiar escena, InputActions.json, assets y scripts del proyecto
-    const std::string sceneBBDDOrigen = EditorConfig::rutaSceneBBDD(nombreProyecto);
-    if (fs::exists(sceneBBDDOrigen, ec)) {
-        fs::create_directories(assetsDataDir / "scenes", ec);
-        fs::copy_file(sceneBBDDOrigen, assetsDataDir / "scenes" / "Scene.db",
-                      fs::copy_options::overwrite_existing, ec);
-    }
-
-    std::string sceneDirOrigen = EditorConfig::rutaSceneDir(nombreProyecto);
-    while (!sceneDirOrigen.empty() &&
-           (sceneDirOrigen.back() == '/' || sceneDirOrigen.back() == '\\')) {
-        sceneDirOrigen.pop_back();
-    }
-    if (fs::exists(sceneDirOrigen, ec)) {
-        fs::copy(sceneDirOrigen, assetsDataDir / "scenes" / "SceneDir",
-                 fs::copy_options::recursive | fs::copy_options::overwrite_existing,
-                 ec);
+    // 8. Copiar escenas, InputActions.json, assets y scripts del proyecto.
+    // Cada escena va a scenes/<id>/ con la lista en scenes/Escenas.json.
+    int camaraEscenaInicial = -1;
+    {
+        ExportarEscenas::Resultado escenas;
+        std::string errorEscenas;
+        // Como antes, un proyecto sin escena guardada se exporta igual (el
+        // juego arranca vacio); el motivo queda en el log.
+        if (ExportarEscenas::copiar(nombreProyecto, (assetsDataDir / "scenes").string(),
+                                    log, escenas, errorEscenas)) {
+            camaraEscenaInicial = escenas.camaraInicial;
+            log("Escenas exportadas: " + std::to_string(escenas.copiadas));
+        } else {
+            log("Escenas no exportadas: " + errorEscenas);
+        }
     }
 
     const std::string inputActionsOrigen =
@@ -623,6 +622,7 @@ bool generarProyectoGradle(
     ConfigJuegoExportado::Datos datosExport;
     datosExport.proyecto = nombreProyecto;
     datosExport.modoJuego = true;
+    datosExport.camaraActivaId = camaraEscenaInicial;
     ConfigJuegoExportado::escribir(
         ConfigJuegoExportado::rutaPorDefecto(assetsDataDir.string()),
         datosExport);

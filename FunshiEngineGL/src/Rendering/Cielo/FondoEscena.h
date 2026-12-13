@@ -50,6 +50,13 @@ inline void limpiar(Rendering::Backend::IRenderBackend& backend,
     backend.clearScreen(nullptr);
 }
 
+// Limpia con un color ya resuelto (p. ej. el fondo propio de una escena 2D).
+inline void limpiar(Rendering::Backend::IRenderBackend& backend,
+                      const float fondo[3]) {
+    backend.setClearColor(fondo);
+    backend.clearScreen(nullptr);
+}
+
 } // namespace FondoEscena
 
 #endif // FONDOESCENA_H

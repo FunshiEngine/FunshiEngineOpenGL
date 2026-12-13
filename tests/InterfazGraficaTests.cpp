@@ -22,16 +22,18 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "../FunshiEngineGL/src/Behaviour/ScriptGameObject.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/InterfazGrafica.h"
-#include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/UIComponent.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Nucleo/CatalogoComponentes.h"
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/InterfacesJuego.h"
 #include "../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h"
+#include "../FunshiEngineGL/src/Scenes/Registro/PropiedadesEscenaRaiz.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../FunshiEngineGL/src/UI/KotlinUI/MotorInterfazKotlin.h"
 
 #if defined(FUNSHI_JAVA)
@@ -115,16 +117,7 @@ void probarMulticapaSerializacionYMigracion() {
     check(recargada.estado().leer("vida") == "85",
           "round-trip preserva EstadoInterfazCompartido");
 
-    // Migracion retrocompatible desde UIComponent e InterfaceComponent.
-    UIComponent legacyUi;
-    legacyUi.setZ(3.0f);
-    legacyUi.lienzo().agregar(lbl);
-    auto migUi = InterfazGrafica::desdeUIComponent(legacyUi);
-    check(migUi && migUi->getZ() == 3.0f && migUi->capas().size() == 1 &&
-              migUi->capas()[0].tipo == TipoCapaInterfaz::Nativa &&
-              migUi->capas()[0].lienzoNativo.widgets().size() == 1,
-          "migracion sin perdida desde UIComponent");
-
+    // Migracion retrocompatible desde InterfaceComponent.
     InterfaceComponent legacyWeb;
     legacyWeb.setZ(7.0f);
     legacyWeb.setRutaHtml("UI/menu.html");
@@ -167,6 +160,81 @@ void probarPrioridadEntradaPorZLocalYScriptServicesV17() {
     check(srv != nullptr && srv->version >= 17 &&
               MotorScript::versionRuntimeScript >= 22,
           "ScriptServices expone v17 y versionRuntimeScript >= 22");
+
+    // ScriptServices v18: escenas del proyecto
+    {
+        struct Fuente {
+            std::vector<std::string> nombres{"Principal", "Nivel 1"};
+            std::string pedida;
+        };
+        Fuente fuente;
+        MotorScript::ServiciosEscenasScript escenas;
+        escenas.contexto = &fuente;
+        escenas.solicitar = [](void* c, const char* nombre) {
+            auto* f = static_cast<Fuente*>(c);
+            if (std::string(nombre) != "Nivel 1") return false;
+            f->pedida = nombre;
+            return true;
+        };
+        escenas.actual = [](void* c) {
+            return static_cast<Fuente*>(c)->nombres[0].c_str();
+        };
+        escenas.cantidad = [](void* c) {
+            return static_cast<int>(static_cast<Fuente*>(c)->nombres.size());
+        };
+        escenas.nombre = [](void* c, int i) -> const char* {
+            auto* f = static_cast<Fuente*>(c);
+            if (i < 0 || i >= static_cast<int>(f->nombres.size())) return nullptr;
+            return f->nombres[static_cast<std::size_t>(i)].c_str();
+        };
+        check(srv->version >= 18 && MotorScript::versionRuntimeScript >= 23,
+              "ScriptServices expone v18 y versionRuntimeScript >= 23");
+        check(!srv->cargarEscena("Nivel 1") && srv->cantidadEscenas() == 0 &&
+                  std::string(srv->escenaActual()).empty(),
+              "sin escenas cableadas los servicios no hacen nada");
+        MotorScript::inyectarEscenasScript(&escenas);
+        check(srv->cantidadEscenas() == 2 &&
+                  std::string(srv->escenaActual()) == "Principal" &&
+                  std::string(srv->nombreEscena(1)) == "Nivel 1" &&
+                  std::string(srv->nombreEscena(7)).empty(),
+              "los servicios leen las escenas cableadas");
+        check(srv->cargarEscena("Nivel 1") && fuente.pedida == "Nivel 1" &&
+                  !srv->cargarEscena("No existe") && !srv->cargarEscena(nullptr),
+              "cargarEscena pide el cambio solo para escenas existentes");
+        MotorScript::inyectarEscenasScript(nullptr);
+        check(srv->cantidadEscenas() == 0,
+              "inyectarEscenasScript(nullptr) desconecta las escenas");
+    }
+
+    // ScriptServices v19: propiedades de la escena abierta
+    {
+        check(srv->version >= 19 && MotorScript::versionRuntimeScript >= 24,
+              "ScriptServices expone v19 y versionRuntimeScript >= 24");
+        check(srv->luzAmbiente(0) == 0.0f && !srv->nieblaActiva() &&
+                  srv->nieblaFin() == 0.0f,
+              "sin escena los lectores de propiedades devuelven cero");
+        srv->fijarNieblaActiva(true);  // sin escena no hace nada ni se cae
+
+        SceneRegistry escena;
+        MotorScript::inyectarServiciosScript(nullptr, &escena, nullptr);
+        srv->fijarLuzAmbiente(0.2f, 0.4f, 0.6f);
+        srv->fijarNieblaActiva(true);
+        srv->fijarColorNiebla(0.9f, 0.8f, 0.7f);
+        srv->fijarDistanciaNiebla(5.0f, 40.0f);
+        srv->fijarGravedadGlobal(0.0f, -3.0f, 0.0f);
+        check(srv->luzAmbiente(1) == 0.4f && srv->luzAmbiente(9) == 0.0f,
+              "luzAmbiente lee por canal");
+        check(srv->nieblaActiva() && srv->colorNiebla(2) == 0.7f &&
+                  srv->nieblaInicio() == 5.0f && srv->nieblaFin() == 40.0f,
+              "los scripts leen y cambian la niebla de la escena");
+        const PropiedadesEscena* props = PropiedadesEscenaRaiz::de(&escena);
+        check(props && props->luzAmbiente()[2] == 0.6f &&
+                  props->nieblaActiva() && props->gravedad()[1] == -3.0f,
+              "los cambios quedan en las propiedades de la raiz, gravedad incluida");
+        MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+        check(!srv->nieblaActiva(),
+              "al desconectar la escena los servicios dejan de leerla");
+    }
 
     SceneRegistry reg;
     auto go = std::make_unique<GameObject>();

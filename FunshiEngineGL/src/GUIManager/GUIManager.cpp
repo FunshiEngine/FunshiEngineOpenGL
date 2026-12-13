@@ -101,6 +101,14 @@ GUIManager::GUIManager(GLFWwindow* window)
     animacionesParticulasGUI =
         std::make_unique<AnimacionesParticulasInterface>();
     registrarVentana(animacionesParticulasGUI.get());
+    panelEscenasGUI = std::make_unique<PanelEscenas>(true);
+    registrarVentana(panelEscenasGUI.get());
+    // El menu Archivo abre y crea escenas con los mismos dialogos del panel.
+    menuBarGUI->setPanelEscenas(panelEscenasGUI.get());
+    // La jerarquia muestra la escena abierta como fila de la raiz.
+    selecteableGUI->setNombreEscena([panel = panelEscenasGUI.get()]() {
+        return panel->nombreActual();
+    });
     // El estado de la interfaz y la barra de la orbita son piezas de la GUI:
     // las usa el input (que consulta el estado) y main (que dibuja la barra).
     estadoInterfaz = std::make_unique<EstadoInterfazImGui>();

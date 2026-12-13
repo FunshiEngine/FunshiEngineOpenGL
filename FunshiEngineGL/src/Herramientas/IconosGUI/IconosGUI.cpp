@@ -46,7 +46,7 @@ IconosGUI::~IconosGUI() {
     // en vez de repetir el bloque destroyTexture2D para cada miembro.
     Rendering::Backend::Handle* iconos[] = {
         &iconoCarpeta, &iconoArchivo, &iconoCpp, &iconoHpp, &iconoJava,
-        &iconoGameObject, &iconoDepuracion, &iconoPlay, &iconoPausa,
+        &iconoGameObject, &iconoEscena, &iconoDepuracion, &iconoPlay, &iconoPausa,
         &iconoReset, &iconoStop, &iconoLogo, &iconoBlend, &iconoCsv, &iconoExr,
         &iconoFbx, &iconoHdr, &iconoJpeg, &iconoJpg, &iconoJson, &iconoMax,
         &iconoMaya, &iconoMp3, &iconoObj, &iconoPrefab, &iconoOgg, &iconoOtf, &iconoPng,
@@ -76,6 +76,7 @@ void IconosGUI::init() {
     iconoHpp = cargarPNG("File-Image/hpp.png");
     iconoJava = cargarPNG("File-Image/java.png");
     iconoGameObject = cargarPNG("GUI-Image/Inspector/cubo.png");
+    iconoEscena = cargarPNG("GUI-Image/Inspector/scene-white.png");
     iconoDepuracion = cargarPNG("GUI-Image/MenuBar/debug-button-white.png");
     iconoPlay = cargarPNG("GUI-Image/MenuBar/play-button-triangle-white.png");
     iconoPausa = cargarPNG("GUI-Image/MenuBar/pause-button-white.png");

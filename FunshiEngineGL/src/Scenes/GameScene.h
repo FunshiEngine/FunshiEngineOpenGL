@@ -19,6 +19,7 @@
 #ifndef GAMESCENE_H
 #define GAMESCENE_H
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -34,17 +35,22 @@
 #include "../Configuracion/DimensionProyecto.h"
 #include "../Objetos/Componentes/Render/ResolvedorMateriales.h"
 #include "../Particulas/SistemaParticulas.h"
+#include "Editor/HerramientaCanvas.h"
+#include "Editor/HerramientaCanvas3D.h"
 #include "Editor/OperacionGizmo.h"
 #include "Editor/OpcionesVistaEscena.h"
 #include "../WebUI/EstadoInterfaces.h"
+#include "../UI/EntradaUI.h"
 #include "../GUI/SimuladorMovil/SimuladorTelefonoGUI.h"
 #include "Juego/OverlayInterfaces.h"
+#include "Indice/CatalogoEscenasJuego.h"
 class CameraComponent;
 class EditorController;
 class Transform;
 class GUIManager;
 class GameObject;
 class PhysicsEngine;
+class PropiedadesEscena;
 class SceneMenuBarInterface;
 class SceneRegistry;
 class SceneSelectedInterface;
@@ -62,7 +68,6 @@ class VigilanteEscenaExterna;
 struct ImDrawList;
 class PreviewMaterial;
 class UIRenderer;
-class UIComponent;
 class InterfazGrafica;
 
 namespace Rendering {
@@ -103,6 +108,10 @@ private:
     float menuViewportY_ = 0.0f;
     std::unique_ptr<SceneRegistry> sceneRegistry;
     std::unique_ptr<PhysicsEngine> phisics;
+    // Ultima gravedad de la escena empujada al motor de fisica.
+    const PhysicsEngine* fisicaSincronizada_ = nullptr;
+    const PropiedadesEscena* propiedadesSincronizadas_ = nullptr;
+    float gravedadAplicada_[3] = {0.0f, 0.0f, 0.0f};
     // Registro central de assets (meshes CPU compartidos). Se inyecta a
     // EditorController y SceneSerializer para que cada Modelos3D pida su
     // geometria al cache (Flyweight) en lugar de parsear Assimp por objeto.
@@ -202,12 +211,15 @@ private:
     // pintarInterfacesJuego() lo sincroniza con las vistas.
     EstadoInterfaces estadoInterfaces_;
     // Renderer de la interfaz de juego NATIVA (HUD que dibuja el motor, sin
-    // navegador web). Traduce el lienzo de cada UIComponent a primitivas de
+    // navegador web). Traduce los widgets de cada Canvas a primitivas de
     // ImGui y cachea las texturas del proyecto que usa.
     std::unique_ptr<UIRenderer> uiRenderer_;
-    // Interfaces nativas activas de la escena, recolectadas en el frame. Se
-    // ordenan por z (la de mayor z queda encima).
-    std::vector<UIComponent*> interfacesNativas_;
+    // Objetos con Canvas de la escena, recolectados en el frame en su orden
+    // de dibujo (el ultimo queda encima).
+    std::vector<GameObject*> canvasesJuego_;
+    // Canvas en modo Camara y Mundo: se dibujan en la escena y reciben el
+    // raton por un rayo desde la camara del juego.
+    std::vector<GameObject*> canvases3DJuego_;
     std::vector<InterfazGrafica*> interfacesGraficas_;
     // Dimension del proyecto (2D plano / 3D con profundidad). La fija main y el
     // gestor de proyectos antes de cargar la escena; gobierna la siembra de la
@@ -225,6 +237,21 @@ private:
     bool restaurarSnapshotSimulacion();
     void eliminarSnapshotSimulacion() noexcept;
     void limpiarRuntimeSimulacion();
+    // Varias escenas en un juego en marcha. La fuente da las escenas del
+    // proyecto y la abierta; se lee al entrar en Play. La escena con la que se
+    // dio Play vive en el snapshot: volver a ella la restaura de ahi, asi no
+    // se pierden ediciones sin guardar.
+    std::function<CatalogoEscenasJuego::Catalogo()> fuenteEscenas_;
+    CatalogoEscenasJuego::Catalogo catalogoJuego_;
+    std::string escenaInicioJuegoId_;
+    std::string escenaJuegoId_;
+    std::string cambioEscenaPendiente_;
+    bool cambiandoEscena_ = false;
+    void conectarEscenasScript();
+    void aplicarCambioEscenaPendiente();
+    bool cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena);
+    // Deja la escena cargada lista para jugar (cuerpos, seleccion, camara).
+    void prepararEscenaCargadaJuego(int camaraActivaId);
     // Viewport principal embebido en el panel dockable "Scene view".
     std::unique_ptr<RenderTarget> sceneViewTarget_;
     float sceneViewX_ = 0.0f;
@@ -235,6 +262,9 @@ private:
     bool sceneViewHovered_ = false;
     ImDrawList* sceneViewDrawList_ = nullptr;
     SimuladorTelefonoGUI simuladorTelefono_;
+    // Edicion del Canvas seleccionado sobre la vista de la escena.
+    HerramientaCanvas herramientaCanvas_;
+    HerramientaCanvas3D herramientaCanvas3D_;
     // Sombreado|Malla y Grilla|Gizmos de la barra de la vista de escena.
     OpcionesVistaEscena opcionesVistaEscena_;
     struct MargenesSegurosUI {
@@ -259,6 +289,10 @@ private:
     void actualizarInterfazNativa();
     // Dibuja el overlay de las interfaces nativas.
     void pintarInterfazNativa();
+    // Zona donde se ve la escena en el editor (el panel Scene view o la
+    // ventana entera) y la pantalla del Canvas en ella.
+    VistaEscena vistaEscenaEditor(bool usarPanelSceneView) const;
+    PantallaCanvasEditor pantallaCanvasEditor() const;
     // Si la interfaz nativa se dibuja en este momento: en el juego exportado
     // siempre; en el editor, solo en modo juego.
     bool interfazNativaHabilitada() const noexcept;
@@ -317,6 +351,19 @@ public:
     bool isSimulacionPausada() const noexcept;
     void setSimulacionPausada(bool pausada) noexcept;
     void loadScene(const std::string& pathTxt, const std::string& semiPath);
+    // Cambios de edicion que todavia no se guardaron (lo pregunta el cambio de
+    // escena antes de abrir otra).
+    bool tieneCambiosSinGuardar() const noexcept;
+    // Vacia deshacer/rehacer: los comandos guardan ids de la escena abierta y
+    // no valen para otra.
+    void limpiarDeshacer();
+    // Escenas que puede abrir el juego en marcha (scripts: cargarEscena).
+    void fijarFuenteEscenas(std::function<CatalogoEscenasJuego::Catalogo()> fuente);
+    // Pide pasar a otra escena (por nombre o id) al terminar el frame. Solo
+    // durante Play; false si no existe.
+    bool solicitarCambioEscena(const std::string& nombreOId);
+    // Id de la escena que se esta jugando ("" fuera de Play).
+    const std::string& escenaJuegoActual() const noexcept { return escenaJuegoId_; }
     // Asegura la estructura de carpetas del proyecto (Memory/ y src<nombre>/).
     // La llama main al arrancar y al cambiar de proyecto.
     void configurarProyecto(const std::string& nombreProyecto);
@@ -346,6 +393,10 @@ public:
     // Si el puntero esta encima de un boton del HUD nativo: el juego no debe
     // seguir girando la camara con el raton mientras el boton lo tiene.
     bool ratonSobreInterfazNativa() const noexcept;
+    // Raton de los Canvas en modo Camara y Mundo (despues de los de Pantalla:
+    // si ya lo tomo uno de ellos, estos lo reciben bloqueado).
+    void actualizarCanvas3D(const EntradaUI& entrada, Vec2UI raton,
+                            float anchoVista, float altoVista, bool capturado);
     void gameScene();
     void setGizmoOperation(OperacionGizmo operation);
     OperacionGizmo getGizmoOperation() const;
@@ -451,6 +502,16 @@ public:
     // fondo de la vista 3D y el color de la grilla.
     const Apariencia& getApariencia() const noexcept;
     void setApariencia(const Apariencia& valor) noexcept;
+
+    // Propiedades de la escena cargada (las de su raiz), o nullptr.
+    PropiedadesEscena* propiedadesEscena() const;
+    // Color con el que se limpia el fondo: el propio de la escena en 2D si lo
+    // tiene, si no el del perfil de apariencia.
+    void colorFondo(float out[3]) const;
+    // Aplica la luz ambiente y la gravedad de la escena. La gravedad solo se
+    // empuja al motor de fisica cuando cambia, asi un script que la ajusta
+    // directo en el motor no queda pisado en el frame siguiente.
+    void aplicarPropiedadesEscena();
 
     // Estado de la ventana "Camaras" (persistido por EditorConfig).
     bool getVentanaCamarasAbierta() const noexcept;

@@ -17,6 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ScriptGameObjectDetalle.h"
+#include "../Objetos/Componentes/Escena/PropiedadesEscena.h"
+#include "../Scenes/Registro/PropiedadesEscenaRaiz.h"
 #include "../Red/SesionRed.h"
 
 namespace MotorScript {
@@ -199,6 +201,12 @@ bool serviciosFijarCamaraActiva(void* objetoCamara) {
 
 void serviciosFijarGravedadGlobal(float x, float y, float z) {
     if (g_fisica) g_fisica->fijarGravedad(x, y, z);
+    // La escena guarda su gravedad: si no se actualiza, el valor viejo
+    // volveria a la fisica en cuanto alguien toque las propiedades.
+    if (g_escena) {
+        if (PropiedadesEscena* p = PropiedadesEscenaRaiz::de(g_escena))
+            p->fijarGravedad(x, y, z);
+    }
 }
 
 float serviciosGravedadGlobalEje(int eje) {

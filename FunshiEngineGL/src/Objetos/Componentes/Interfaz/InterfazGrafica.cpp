@@ -432,16 +432,6 @@ bool InterfazGrafica::hayInteractivoSobre() const noexcept {
     return false;
 }
 
-std::unique_ptr<InterfazGrafica> InterfazGrafica::desdeUIComponent(
-    const UIComponent& ui, const std::string& idCapa) {
-    auto res = std::make_unique<InterfazGrafica>();
-    res->setActiva(ui.estaActivo());
-    res->setZ(ui.getZ());
-    CapaInterfaz& capa = res->agregarCapaNativa(idCapa, 0.0f);
-    capa.lienzoNativo = ui.lienzo();
-    return res;
-}
-
 std::unique_ptr<InterfazGrafica> InterfazGrafica::desdeInterfaceComponent(
     const InterfaceComponent& web, const std::string& idCapa) {
     auto res = std::make_unique<InterfazGrafica>();

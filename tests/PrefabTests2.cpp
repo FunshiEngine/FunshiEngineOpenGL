@@ -253,6 +253,22 @@ void nombresDeComponentePortables() {
           "el catalogo encuentra Transform por su nombre con namespace");
 }
 
+void raizDeEscenaNoEsPrefab() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_prefab_raiz");
+    EditorConfig::limpiarRaizAssets();
+    EditorConfig::fijarRaizAssets(carpeta.ruta().string());
+
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    PrefabLibrary* biblioteca = editor.getPrefabLibrary();
+    CHECK(biblioteca && biblioteca->crearPrefab("Escena", registry.getRoot(),
+                                                &editor) == nullptr,
+          "la raiz de la escena no se convierte en prefab");
+    EditorConfig::limpiarRaizAssets();
+}
+
 int main() {
     nombresDeComponentePortables();
     roundTripPrefabBasico();
@@ -265,6 +281,7 @@ int main() {
     multiplesInstanciasMismoPrefab();
     prefabHijoConComponenteExtra();
     serviciosListarPrefabs();
+    raizDeEscenaNoEsPrefab();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

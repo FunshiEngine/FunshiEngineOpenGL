@@ -30,6 +30,7 @@
 #include "../../Herramientas/IconosGUI/IconosGUI.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
+#include "MenuCrearInterfaz.h"
 #include "../Widgets/Widgets.h"
 #include "../Tema/Escala.h"
 
@@ -143,6 +144,7 @@ void SceneSelectedInterface::contentGUI() {
                 if (objeto) setReturnableEntity(objeto);
             }
         }
+        MenuCrearInterfaz::dibujar(editor, scene);
         ImGui::EndPopup();
     }
     ImGui::EndChild();

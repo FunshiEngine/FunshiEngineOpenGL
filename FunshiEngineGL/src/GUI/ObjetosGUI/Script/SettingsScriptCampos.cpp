@@ -85,7 +85,7 @@ bool editarReferenciaComponente(std::string& nombre, const std::string& tipo) {
                 ImGui::AcceptDragDropPayload("COMPONENTE_INTERFAZ")) {
             // El payload lleva el nombre del objeto dueno del componente
             // (la interfaz web o la nativa).
-            if (tipo == "InterfaceComponent" || tipo == "UIComponent") {
+            if (tipo == "InterfaceComponent" || tipo == "Canvas") {
                 const char* dueno = static_cast<const char*>(payload->Data);
                 if (dueno && *dueno) {
                     nombre = dueno;

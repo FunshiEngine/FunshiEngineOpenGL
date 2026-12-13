@@ -17,12 +17,17 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../GUI/SceneGUI/MenuCrearInterfaz.h"
 #include "../Herramientas/IconosGUI/IconosGUI.h"
 #include "../Comandos/Objetos/CrearObjetoComando.h"
 #include "../Localizacion/Localizacion.h"
 #include "../Mods/Api/RegistroPanelesMods.h"
 #include "../Objetos/GameObjectFactory.h"
 #include "../Objetos/Componentes/Interfaz/InterfazGrafica.h"
+#include "Editor/RayoPantalla.h"
+#include "Juego/Canvas3D.h"
+#include <algorithm>
+#include <glm/gtc/type_ptr.hpp>
 #include "../GUI/WindowNames.h"
 
 using Localizacion::Texto;
@@ -43,7 +48,12 @@ void GameScene::GUI() {
     ImGui::BeginDisabled(!menuActivo);
     ImGui::BeginDisabled(modoJuego);
     selecteableGUI->printGUI();
-    if (gameObjects->isElement(selecteableGUI->getReturnableEntity())) {
+    // La raiz no esta en la lista de objetos, pero se inspecciona igual: el
+    // inspector muestra las propiedades de la escena.
+    GameObject* inspeccionado = selecteableGUI->getReturnableEntity();
+    const bool esRaiz = inspeccionado && sceneRegistry &&
+                        inspeccionado == sceneRegistry->getRoot();
+    if (esRaiz || gameObjects->isElement(inspeccionado)) {
         SettingsObjectInterface* settings =
             managerGUI->getSettingGUI(selecteableGUI->getReturnableEntity());
         if (settings) {
@@ -57,6 +67,11 @@ void GameScene::GUI() {
     pintarVentanaAccionesJuego();
     pintarVistaInterfaz();
     if (managerGUI) managerGUI->getStatusBarGUI()->printGUI();
+    // Escenas: no se cambia de escena con el juego corriendo.
+    if (PanelEscenas* escenas = managerGUI->getPanelEscenasGUI()) {
+        escenas->setBloqueado(start || previousStart);
+        escenas->printGUI();
+    }
     ImGui::EndDisabled();
     menuBarGUI->printGUI();
     if (TerminalInterface* terminal = managerGUI->getTerminalGUI())
@@ -111,6 +126,7 @@ void GameScene::pintarMenuContextualViewport() {
     if (ImGui::MenuItem(Localizacion::etiqueta(Texto::AgregarCamara).c_str())) {
         agregarCamaraEnVistaActiva();
     }
+    MenuCrearInterfaz::dibujar(editorController.get(), sceneRegistry.get());
 
     ImGui::Separator();
 
@@ -230,15 +246,18 @@ bool GameScene::interfazNativaHabilitada() const noexcept {
 }
 
 void GameScene::actualizarInterfazNativa() {
-    interfacesNativas_.clear();
+    canvasesJuego_.clear();
+    canvases3DJuego_.clear();
     interfacesGraficas_.clear();
     if (!interfazNativaHabilitada()) return;
 
-    interfacesNativas_ =
-        InterfacesJuego::recolectarUINativas(getGameObjectsScene());
+    canvasesJuego_ = Canvas3D::recolectarPantalla(getGameObjectsScene());
+    canvases3DJuego_ = Canvas3D::recolectar(getGameObjectsScene());
     interfacesGraficas_ =
         InterfacesJuego::recolectarInterfacesGraficas(getGameObjectsScene());
-    if (interfacesNativas_.empty() && interfacesGraficas_.empty()) return;
+    if (canvasesJuego_.empty() && canvases3DJuego_.empty() &&
+        interfacesGraficas_.empty())
+        return;
 
     // El raton llega por el mismo canal que el resto de la GUI (el ImGuiIO).
     // Sin contexto de ImGui no hay puntero que mirar.
@@ -246,6 +265,11 @@ void GameScene::actualizarInterfazNativa() {
 
     const ImGuiIO& io = ImGui::GetIO();
     EntradaUI entrada;
+    // La escena 3D ocupa toda la vista (sin los margenes seguros del HUD):
+    // el rayo de los Canvas de Camara y Mundo sale de esa vista.
+    Vec2UI raton3D{io.MousePos.x, io.MousePos.y};
+    float ancho3D = io.DisplaySize.x;
+    float alto3D = io.DisplaySize.y;
     float ancho = io.DisplaySize.x;
     float alto = io.DisplaySize.y;
     if (managerGUI != nullptr && simuladorTelefono_.activo() &&
@@ -262,6 +286,9 @@ void GameScene::actualizarInterfazNativa() {
         entrada.posicion.y = ly;
         entrada.botonIzquierdo = dentro && io.MouseDown[0];
         entrada.clicIzquierdo = dentro && io.MouseClicked[0];
+        raton3D = entrada.posicion;
+        ancho3D = ancho;
+        alto3D = alto;
     } else {
         const float mIzq = (managerGUI == nullptr) ? margenesSegurosUI_.izquierda : 0.0f;
         const float mDer = (managerGUI == nullptr) ? margenesSegurosUI_.derecha : 0.0f;
@@ -298,15 +325,78 @@ void GameScene::actualizarInterfazNativa() {
             }
         }
     }
-    for (auto it = interfacesNativas_.rbegin();
-         it != interfacesNativas_.rend(); ++it) {
-        UIComponent* interfaz = *it;
-        if (!interfaz) continue;
-        interfaz->actualizarInteraccion(capturado ? entradaBloqueada : entrada,
-                                        ancho, alto);
-        if (!capturado && interfaz->sistema().hayInteractivoSobre()) {
-            capturado = true;
+    // Los widgets de cada Canvas se rehacen en cada frame con el tamano de la
+    // pantalla; el de mas arriba recibe el raton primero.
+    for (GameObject* objeto : canvasesJuego_) {
+        if (Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr) {
+            RecolectorCanvas::construir(*objeto, ancho, alto, canvas->lienzo());
+            canvas->lienzo().layout(ancho, alto);
         }
+    }
+    for (auto it = canvasesJuego_.rbegin(); it != canvasesJuego_.rend(); ++it) {
+        Canvas* canvas = *it ? (*it)->getComponent<Canvas>() : nullptr;
+        if (!canvas) continue;
+        canvas->sistema().actualizar(canvas->lienzo(),
+                                     capturado ? entradaBloqueada : entrada);
+        if (canvas->sistema().ratonTapado()) capturado = true;
+    }
+    actualizarCanvas3D(entrada, raton3D, ancho3D, alto3D, capturado);
+}
+
+void GameScene::actualizarCanvas3D(const EntradaUI& entrada, Vec2UI raton,
+                                   float anchoVista, float altoVista,
+                                   bool capturado) {
+    if (canvases3DJuego_.empty()) return;
+    const EntradaUI entradaBloqueada{Vec2UI{-1e6f, -1e6f}, false, false};
+
+    // Cada Canvas arma sus widgets con el tamano de su superficie (la vista
+    // en Camara, la resolucion de referencia en Mundo).
+    for (GameObject* objeto : canvases3DJuego_) {
+        Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr;
+        if (!canvas) continue;
+        float ancho = 0.0f;
+        float alto = 0.0f;
+        Canvas3D::tamano(*objeto, anchoVista, altoVista, ancho, alto);
+        RecolectorCanvas::construir(*objeto, ancho, alto, canvas->lienzo());
+        canvas->lienzo().layout(ancho, alto);
+    }
+
+    // Rayo del raton con la camara del juego: la vista que se ve en Play.
+    std::vector<Canvas3D::Impacto> impactos;
+    CameraComponent* camara = getActiveCamera();
+    if (!capturado && camara && anchoVista > 0.0f && altoVista > 0.0f) {
+        float vista[16], proyeccion[16];
+        camara->getViewMatrix(vista);
+        camara->getProjectionMatrix(proyeccion, anchoVista / altoVista);
+        Rayo rayo;
+        if (RayoPantalla::desdePixel(raton.x, raton.y, anchoVista, altoVista,
+                                     glm::make_mat4(vista),
+                                     glm::make_mat4(proyeccion), rayo)) {
+            impactos = Canvas3D::impactos(canvases3DJuego_, getGameObjectsScene(),
+                                          activeCameraObject, activeCameraObject,
+                                          rayo.origen,
+                                          rayo.direccion, anchoVista, altoVista);
+        }
+    }
+
+    // El raton entra al primer Canvas que corta; si ese no lo tapa (cae en
+    // un hueco), pasa al siguiente. Los demas lo reciben bloqueado, para que
+    // pierdan el hover.
+    std::vector<GameObject*> atendidos;
+    for (const Canvas3D::Impacto& impacto : impactos) {
+        Canvas* canvas = impacto.canvas->getComponent<Canvas>();
+        if (!canvas) continue;
+        EntradaUI local = capturado ? entradaBloqueada : entrada;
+        if (!capturado) local.posicion = Vec2UI{impacto.x, impacto.y};
+        canvas->sistema().actualizar(canvas->lienzo(), local);
+        if (canvas->sistema().ratonTapado()) capturado = true;
+        atendidos.push_back(impacto.canvas);
+    }
+    for (GameObject* objeto : canvases3DJuego_) {
+        if (std::find(atendidos.begin(), atendidos.end(), objeto) != atendidos.end())
+            continue;
+        if (Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr)
+            canvas->sistema().actualizar(canvas->lienzo(), entradaBloqueada);
     }
 }
 
@@ -314,13 +404,14 @@ void GameScene::pintarInterfazNativa() {
     if (!interfazNativaHabilitada()) return;
     if (!uiRenderer_) return;
 
-    if (interfacesNativas_.empty() && interfacesGraficas_.empty()) {
-        interfacesNativas_ =
-            InterfacesJuego::recolectarUINativas(getGameObjectsScene());
+    bool canvasesSinConstruir = false;
+    if (canvasesJuego_.empty() && interfacesGraficas_.empty()) {
+        canvasesJuego_ = Canvas3D::recolectarPantalla(getGameObjectsScene());
         interfacesGraficas_ =
             InterfacesJuego::recolectarInterfacesGraficas(getGameObjectsScene());
+        canvasesSinConstruir = true;
     }
-    if (interfacesNativas_.empty() && interfacesGraficas_.empty()) return;
+    if (canvasesJuego_.empty() && interfacesGraficas_.empty()) return;
 
     const ImGuiIO& io = ImGui::GetIO();
     ImDrawList* dibujo = ImGui::GetForegroundDrawList();
@@ -354,9 +445,15 @@ void GameScene::pintarInterfazNativa() {
                       margenesSegurosUI_.abajo);
     }
 
-    for (UIComponent* interfaz : interfacesNativas_) {
-        interfaz->lienzo().layout(anchoLayout, altoLayout);
-        uiRenderer_->dibujar(interfaz->lienzo(), interfaz->sistema(), dibujo,
+    for (GameObject* objeto : canvasesJuego_) {
+        Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr;
+        if (!canvas) continue;
+        if (canvasesSinConstruir) {
+            RecolectorCanvas::construir(*objeto, anchoLayout, altoLayout,
+                                        canvas->lienzo());
+        }
+        canvas->lienzo().layout(anchoLayout, altoLayout);
+        uiRenderer_->dibujar(canvas->lienzo(), canvas->sistema(), dibujo,
                              origenX, origenY, escalaUi);
     }
     for (InterfazGrafica* ig : interfacesGraficas_) {
@@ -393,8 +490,13 @@ void GameScene::pintarInterfazNativa() {
 }
 
 bool GameScene::ratonSobreInterfazNativa() const noexcept {
-    for (const UIComponent* interfaz : interfacesNativas_) {
-        if (interfaz && interfaz->sistema().hayInteractivoSobre()) return true;
+    for (GameObject* objeto : canvasesJuego_) {
+        const Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr;
+        if (canvas && canvas->sistema().ratonTapado()) return true;
+    }
+    for (GameObject* objeto : canvases3DJuego_) {
+        const Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr;
+        if (canvas && canvas->sistema().ratonTapado()) return true;
     }
     for (const InterfazGrafica* ig : interfacesGraficas_) {
         if (ig && ig->hayInteractivoSobre()) return true;

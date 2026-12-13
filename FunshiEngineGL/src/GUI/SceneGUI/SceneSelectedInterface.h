@@ -20,6 +20,7 @@
 #define SCENESELECTEDINTERFACE_H
 #include <iostream>
 #include <string>
+#include <functional>
 #include <memory>
 #include <functional>
 #include "../ObjetosGUI/SettingsObjectInterface.h"
@@ -63,6 +64,9 @@ public:
     SceneSelectedInterface(bool stateGUI);
 
     void bindScene(SceneRegistry* value, EditorController* controller, EventBus* bus);
+    void setNombreEscena(std::function<std::string()> nombre) {
+        sceneTree.setNombreEscena(std::move(nombre));
+    }
     void setIconosGUI(IconosGUI* iconosG) {
         iconosGUI = iconosG;
         sceneTree.setIconosGUI(iconosG);

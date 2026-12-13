@@ -29,6 +29,7 @@
 #include "../../Comandos/Objetos/BorrarObjetoComando.h"
 #include "../../Comandos/Objetos/ReparentarComando.h"
 #include "../../Comandos/Objetos/DuplicarObjetoComando.h"
+#include "../../Comandos/Objetos/LimpiarEscenaComando.h"
 #include "../../Comandos/GestorComandos.h"
 #include "../../Objetos/Prefab.h"
 #include "../../Objetos/PrefabLibrary.h"
