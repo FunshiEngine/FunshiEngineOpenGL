@@ -24,6 +24,18 @@
 #include <imgui_impl_opengl3.h>
 
 class Component;
+class EditorController;
+class FileManager;
+class GameObject;
+class IconosGUI;
+
+// Lo que el Inspector le pasa a cada panel antes de dibujarlo.
+struct EntornoPanel {
+    EditorController* editor = nullptr;   // deshacer, escena
+    GameObject* objeto = nullptr;         // objeto inspeccionado
+    IconosGUI* iconos = nullptr;          // iconos de archivos
+    const FileManager* archivos = nullptr; // carpeta del proyecto
+};
 
 class SettingsComponent {
 protected:
@@ -33,6 +45,11 @@ protected:
     // Con dos componentes del mismo tipo en el objeto, cada panel edita el
     // suyo y el inspector sabe cual quedo huerfano sin leer el puntero.
     Component* objetivo_ = nullptr;
+    // Editor del inspector (lo fija antes de dibujar el panel): da acceso al
+    // gestor de comandos para que las ediciones se puedan deshacer. Puede ser
+    // nullptr en paneles creados fuera del inspector.
+    EditorController* editor_ = nullptr;
+    EntornoPanel contexto_;
 
     // El componente del panel como T: el fijado por el inspector o, si no hay
     // (paneles creados fuera del inspector), el primero de ese tipo del objeto.
@@ -64,5 +81,18 @@ public:
     void setMostrarVisualesDepuracion(bool mostrar) noexcept {
         mostrarVisualesDepuracion_ = mostrar;
     }
+    void fijarEditor(EditorController* editor) noexcept {
+        editor_ = editor;
+        contexto_.editor = editor;
+    }
+    void fijarContexto(const EntornoPanel& contexto) noexcept {
+        contexto_ = contexto;
+        editor_ = contexto.editor;
+    }
+    // Componentes con bandera de "activo": el inspector la muestra como
+    // casilla en la cabecera de la caja en lugar de dentro del panel.
+    virtual bool tieneActivoEnCabecera() { return false; }
+    virtual bool activoEnCabecera() { return true; }
+    virtual void fijarActivoEnCabecera(bool) {}
 };
 #endif

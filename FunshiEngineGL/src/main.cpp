@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MainDetalle.h"
+#include "Scenes/Editor/EditorController.h"
 
 // Estado global de la aplicacion (declarado en MainDetalle.h).
 int ventanaHeightEjeY, ventanaWidthEjeX;
@@ -127,6 +128,36 @@ static int EjecutarMotor(int argc, char* argv[])
                         break;
                 }
             });
+    // Menus Editar y Objeto: las mismas acciones que los atajos de teclado y
+    // el menu contextual del viewport.
+    if (SceneMenuBarInterface* menuBarEscena = managerOfGUI->getMenuBarGUI()) {
+        SceneMenuBarInterface::AccionesEditor acciones;
+        acciones.deshacer = [input] { input->deshacer(); };
+        acciones.rehacer = [input] { input->rehacer(); };
+        acciones.eliminarSeleccion = [input] { input->eliminarSeleccion(); };
+        acciones.nuevoObjeto = [scene] { scene->crearObjetoSimple(); };
+        acciones.nuevaCamara = [scene] { scene->agregarCamaraEnVistaActiva(); };
+        acciones.puedeDeshacer = [scene] {
+            EditorController* ec = scene->getEditorController();
+            return ec && ec->getGestorComandos()->puedeDeshacer();
+        };
+        acciones.puedeRehacer = [scene] {
+            EditorController* ec = scene->getEditorController();
+            return ec && ec->getGestorComandos()->puedeRehacer();
+        };
+        acciones.haySeleccion = [scene] {
+            EditorController* ec = scene->getEditorController();
+            return ec && ec->getSelectedObject() != nullptr;
+        };
+        acciones.atajos = [input]() -> const MapaAtajosEditor* {
+            return &input->getMapaAtajos();
+        };
+        menuBarEscena->setAccionesEditor(std::move(acciones));
+    }
+    // Boton "+" de la Jerarquia: las mismas acciones que el menu Objeto.
+    if (SceneSelectedInterface* jerarquia = managerOfGUI->getSelecteableGUI())
+        jerarquia->setAccionesCrear([scene] { scene->crearObjetoSimple(); },
+                                    [scene] { scene->agregarCamaraEnVistaActiva(); });
     Time::start();
 
     // Resolucion de la raiz de datos y recuperacion de datos previos. Va antes

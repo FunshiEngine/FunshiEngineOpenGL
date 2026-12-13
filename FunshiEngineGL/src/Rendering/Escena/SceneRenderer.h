@@ -144,6 +144,12 @@ class AssetManager;
         // Vista del editor (no en modo juego): la pasada principal muestra
         // tambien los Canvas en modo Camara, delante de su camara.
         bool vistaEditor = false;
+        // Botones de la barra de la vista de escena (OpcionesVistaEscena.h):
+        // grilla del piso y objetos dibujados solo con sus aristas. La malla
+        // solo se aplica a la pasada principal; las vistas previas de camara
+        // muestran lo que vera el juego.
+        bool mostrarGrilla = true;
+        bool modoMalla = false;
     };
 
     // Renderiza las vistas previas y la pasada principal de la escena desde la

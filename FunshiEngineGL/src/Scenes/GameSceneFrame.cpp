@@ -52,7 +52,13 @@ void GameScene::gameScene() {
     ctx.gameObjects = getGameObjectsScene();
     ctx.apariencia = &apariencia;
     ctx.deltaTime = deltaTime;
-    ctx.mostrarVisualesDepuracion = !modoJuego;
+    // Ayudas del editor segun la barra de la vista de escena (en Juego no hay
+    // ninguna): Gizmos apaga los marcadores, la guia de eje y las flechas.
+    const AyudasVistaEscena ayudas = resolverAyudasVistaEscena(
+        opcionesVistaEscena_, modoJuego, backend_.supportsWireframe());
+    ctx.mostrarVisualesDepuracion = ayudas.gizmos;
+    ctx.mostrarGrilla = ayudas.grilla;
+    ctx.modoMalla = ayudas.malla;
     ctx.selectedObject =
         editorController ? editorController->getSelectedObject() : nullptr;
     ctx.lights = luces;
@@ -89,7 +95,7 @@ void GameScene::gameScene() {
     // el mismo sistema de referencia que el gizmo. Depuracion conserva el
     // overlay aunque E oculte los paneles; Juego lo omite junto con los demas
     // visuales auxiliares.
-    ctx.guiaEje = !modoJuego ? getGuiaEje() : GuiaEje::kSinGuia;
+    ctx.guiaEje = ayudas.gizmos ? getGuiaEje() : GuiaEje::kSinGuia;
     ctx.guiaCoordenadasGlobales = isGizmoGlobal();
     ctx.assetManager = assetManager.get();
     // Proyecto 2D: la pasada omite el cielo y el difuminado por distancia.
@@ -228,8 +234,10 @@ void GameScene::gameScene() {
     const bool sinGizmoPorCanvas =
         herramientaCanvas_.activa() ||
         (seleccionCanvas && RecolectorCanvas::sinTransformacion(*seleccionCanvas));
-    if (gizmoController_ && sinGizmoPorCanvas) gizmoController_->apagar();
-    if (!modoJuego && gizmoController_ && !pintandoTiles && !sinGizmoPorCanvas) {
+    // Con Gizmos apagado no hay flechas: la seleccion por clic sigue igual.
+    if (gizmoController_ && (!ayudas.gizmos || sinGizmoPorCanvas))
+        gizmoController_->apagar();
+    if (ayudas.gizmos && gizmoController_ && !pintandoTiles && !sinGizmoPorCanvas) {
         gizmoController_->setViewportRect(sceneViewX_, sceneViewY_, sceneViewW_,
                                           sceneViewH_, usarPanelSceneView,
                                           sceneViewHovered_, sceneViewDrawList_);

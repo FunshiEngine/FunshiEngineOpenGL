@@ -21,7 +21,9 @@
 
 SettingsObjectInterface::SettingsObjectInterface(GameObject* object,
                                                  bool stateGUI)
-    : GeneralUserInterface("Settings", stateGUI, ImGuiWindowFlags_MenuBar) {
+    // Sin barra de menu: el Inspector no tiene menu propio y la barra vacia
+    // dejaba una franja gris entre la pestana y el contenido.
+    : GeneralUserInterface("Settings", stateGUI, ImGuiWindowFlags_None) {
     this->object = object;
     listaDESettingsComponent = new ListaDE<SettingsComponent*>();
     if (object && !object->getComponents()->isEmpty()) {

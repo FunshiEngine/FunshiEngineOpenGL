@@ -87,15 +87,7 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
     // enfocado el editor cede la tecla: ahi Ctrl+Z es el deshacer del campo.
     if (mapaAtajos_.coincide(AccionEditor::Deshacer, key, mods) &&
         action == GLFW_PRESS) {
-        if (scene && (!orquestador || !orquestador->enModoJuego()) &&
-            !AtajosEditor::cedeAlCampoDeTexto(capturaTeclado())) {
-            if (auto* ec = scene->getEditorController()) {
-                const std::string descripcion = ec->deshacer();
-                scene->mostrarMensaje(descripcion.empty()
-                                          ? std::string(Localizacion::tr(Texto::NadaQueDeshacer))
-                                          : Localizacion::formato(Texto::DeshacerX, descripcion.c_str()));
-            }
-        }
+        if (!AtajosEditor::cedeAlCampoDeTexto(capturaTeclado())) deshacer();
         return;
     }
 
@@ -106,15 +98,7 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
     // tecla al campo de texto (que tiene su propio rehacer).
     if (mapaAtajos_.coincide(AccionEditor::Rehacer, key, mods) &&
         action == GLFW_PRESS) {
-        if (scene && (!orquestador || !orquestador->enModoJuego()) &&
-            !AtajosEditor::cedeAlCampoDeTexto(capturaTeclado())) {
-            if (auto* ec = scene->getEditorController()) {
-                const std::string descripcion = ec->rehacer();
-                scene->mostrarMensaje(descripcion.empty()
-                                          ? std::string(Localizacion::tr(Texto::NadaQueRehacer))
-                                          : Localizacion::formato(Texto::RehacerX, descripcion.c_str()));
-            }
-        }
+        if (!AtajosEditor::cedeAlCampoDeTexto(capturaTeclado())) rehacer();
         return;
     }
 
@@ -124,33 +108,7 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
     // corre en Juego. La raiz no se borra por diseno.
     if (mapaAtajos_.coincide(AccionEditor::EliminarSeleccion, key, mods) &&
         action == GLFW_PRESS) {
-        if (scene && (!orquestador || !orquestador->enModoJuego()) &&
-            !AtajosEditor::cedeAlCampoDeTexto(capturaTeclado())) {
-            if (auto* ec = scene->getEditorController()) {
-                // Con el pincel del Tilemap activo y celdas seleccionadas
-                // (Shift + arrastre), Ctrl+D borra esos tiles, no el objeto.
-                HerramientaTilemap& pincel = ec->getHerramientaTilemap();
-                if (pincel.activa() && pincel.haySeleccion()) {
-                    if (pincel.borrarSeleccion(ec->getSelectedObject(), ec->getScene(),
-                                               ec->getGestorComandos()))
-                        scene->mostrarMensaje(Localizacion::tr(Texto::TilesBorrados));
-                    return;
-                }
-                GameObject* seleccionado = ec->getSelectedObject();
-                SceneRegistry* registro = ec->getScene();
-                if (seleccionado && registro &&
-                    seleccionado != registro->getRoot()) {
-                    const std::string nombre = seleccionado->inputName;
-                    ec->getGestorComandos()->ejecutar(
-                        std::make_unique<BorrarObjetoComando>(
-                            ec, seleccionado, registro));
-                    scene->mostrarMensaje(
-                        Localizacion::formato(Texto::EliminadoConDeshacer, nombre.c_str()));
-                } else {
-                    scene->mostrarMensaje(Localizacion::tr(Texto::NadaQueBorrar));
-                }
-            }
-        }
+        if (!AtajosEditor::cedeAlCampoDeTexto(capturaTeclado())) eliminarSeleccion();
         return;
     }
 
@@ -348,5 +306,51 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
                 scene->setGizmoOperation(OperacionGizmo::Escalar);
             }
         }
+    }
+}
+
+void EditorInput::deshacer() {
+    if (!scene || (orquestador && orquestador->enModoJuego())) return;
+    if (auto* ec = scene->getEditorController()) {
+        const std::string descripcion = ec->deshacer();
+        scene->mostrarMensaje(descripcion.empty()
+                                  ? std::string(Localizacion::tr(Texto::NadaQueDeshacer))
+                                  : Localizacion::formato(Texto::DeshacerX, descripcion.c_str()));
+    }
+}
+
+void EditorInput::rehacer() {
+    if (!scene || (orquestador && orquestador->enModoJuego())) return;
+    if (auto* ec = scene->getEditorController()) {
+        const std::string descripcion = ec->rehacer();
+        scene->mostrarMensaje(descripcion.empty()
+                                  ? std::string(Localizacion::tr(Texto::NadaQueRehacer))
+                                  : Localizacion::formato(Texto::RehacerX, descripcion.c_str()));
+    }
+}
+
+void EditorInput::eliminarSeleccion() {
+    if (!scene || (orquestador && orquestador->enModoJuego())) return;
+    auto* ec = scene->getEditorController();
+    if (!ec) return;
+    // Con el pincel del Tilemap activo y celdas seleccionadas
+    // (Shift + arrastre), Ctrl+D borra esos tiles, no el objeto.
+    HerramientaTilemap& pincel = ec->getHerramientaTilemap();
+    if (pincel.activa() && pincel.haySeleccion()) {
+        if (pincel.borrarSeleccion(ec->getSelectedObject(), ec->getScene(),
+                                   ec->getGestorComandos()))
+            scene->mostrarMensaje(Localizacion::tr(Texto::TilesBorrados));
+        return;
+    }
+    GameObject* seleccionado = ec->getSelectedObject();
+    SceneRegistry* registro = ec->getScene();
+    if (seleccionado && registro && seleccionado != registro->getRoot()) {
+        const std::string nombre = seleccionado->inputName;
+        ec->getGestorComandos()->ejecutar(
+            std::make_unique<BorrarObjetoComando>(ec, seleccionado, registro));
+        scene->mostrarMensaje(
+            Localizacion::formato(Texto::EliminadoConDeshacer, nombre.c_str()));
+    } else {
+        scene->mostrarMensaje(Localizacion::tr(Texto::NadaQueBorrar));
     }
 }

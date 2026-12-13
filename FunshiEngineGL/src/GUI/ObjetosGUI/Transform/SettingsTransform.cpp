@@ -27,6 +27,13 @@
 #include <glm/gtx/matrix_decompose.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include "../../../Localizacion/Localizacion.h"
+#include "../../../Comandos/Transform/TransformComando.h"
+#include "../../../Scenes/Editor/EditorController.h"
+#include "../../Widgets/Widgets.h"
+#include "RotacionEuler.h"
+
+#include <cmath>
+#include <cstring>
 
 using Localizacion::Texto;
 
@@ -34,6 +41,33 @@ SettingsTransform::SettingsTransform(Transform* componentTransform, GameObject* 
     : SettingsComponent(demangle(typeid(Transform).name())),
       componentTransform(componentTransform),
       ownerObject(ownerObject) {}
+
+SettingsTransform::~SettingsTransform() = default;
+
+// Solo el transform propio del objeto va al historial: el de un collider o
+// un offset no es el que restaura TransformComando.
+bool SettingsTransform::editaElObjeto() const {
+    return editor_ && ownerObject && ownerObject->getId() > 0 &&
+           ownerObject->getComponent<Transform>() == componentTransform;
+}
+
+void SettingsTransform::empezarEdicion() {
+    if (edicion_ || !editaElObjeto()) return;
+    // El constructor toma el estado actual como el "anterior".
+    edicion_ = std::make_unique<TransformComando>(editor_, ownerObject, editor_->getScene());
+}
+
+void SettingsTransform::terminarEdicion() {
+    if (!edicion_) return;
+    if (editaElObjeto() && editor_->getGestorComandos()) {
+        const float* p = componentTransform->getTranslatef();
+        const float* r = componentTransform->getRotatef();
+        const float* e = componentTransform->getScalef();
+        edicion_->setNuevoEstado(p[0], p[1], p[2], r[0], r[1], r[2], r[3], e[0], e[1], e[2]);
+        editor_->getGestorComandos()->ejecutar(std::move(edicion_));
+    }
+    edicion_.reset();
+}
 
 void SettingsTransform::showDataComponent() {
     float* trans = componentTransform->getTranslatef();
@@ -81,53 +115,56 @@ void SettingsTransform::showDataComponent() {
         }
     };
 
-    ImGui::Text("%s", Localizacion::tr(Texto::Posicion));
-    if (ImGui::DragFloat("Xt", &trans[0], 0.05f, 0.0f, 0.0f, "%.2f") |
-        ImGui::DragFloat("Yt", &trans[1], 0.05f, 0.0f, 0.0f, "%.2f") |
-        ImGui::DragFloat("Zt", &trans[2], 0.05f, 0.0f, 0.0f, "%.2f")) {
-        snapshotChildren();
-        componentTransform->setTranslatef(trans[0], trans[1], trans[2]);
-        applyFreeze();
-        syncFisica();
-    }
+    // Una fila por propiedad con X, Y y Z lado a lado. Cada edicion arranca
+    // un comando de deshacer al activar el campo y lo cierra al soltarlo.
+    auto alEditar = [&](const Widgets::Edicion& e, auto&& aplicar) {
+        if (e.empezo) empezarEdicion();
+        if (e.cambio) {
+            snapshotChildren();
+            aplicar();
+            applyFreeze();
+            syncFisica();
+        }
+        if (e.termino) terminarEdicion();
+    };
 
-    ImGui::Text("%s", Localizacion::tr(Texto::Escala));
-    if (ImGui::DragFloat("Xs", &scale[0], 0.01f, 0.001f, 100.0f, "%.3f") |
-        ImGui::DragFloat("Ys", &scale[1], 0.01f, 0.001f, 100.0f, "%.3f") |
-        ImGui::DragFloat("Zs", &scale[2], 0.01f, 0.001f, 100.0f, "%.3f")) {
-        snapshotChildren();
-        componentTransform->setScalef(scale[0], scale[1], scale[2]);
-        applyFreeze();
-        syncFisica();
-    }
+    alEditar(Widgets::campoVector3(Localizacion::tr(Texto::Posicion), trans, 0.05f, 0.0f, 0.0f, "%.2f"),
+             [&] { componentTransform->setTranslatef(trans[0], trans[1], trans[2]); });
 
-    ImGui::Text("%s", Localizacion::tr(Texto::RotacionDelTransform));
+    const char* textoRotacion = Localizacion::tr(Texto::RotacionDelTransform);
     if (dimension_ == DimensionProyecto::DosD) {
         // En 2D la unica rotacion con sentido es alrededor de Z (perpendicular
         // al plano XY); se oculta el eje y se fija al escribir.
         float anguloZ = rot[0];
-        if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Angulo).c_str(), &anguloZ, 0.5f, -360.0f, 360.0f,
-                             "%.1f deg")) {
-            snapshotChildren();
-            componentTransform->setRotatef(anguloZ, 0.0f, 0.0f, 1.0f);
-            applyFreeze();
-            syncFisica();
+        alEditar(Widgets::campoFloat(textoRotacion, &anguloZ, 0.5f, -360.0f, 360.0f, "%.1f°"),
+                 [&] { componentTransform->setRotatef(anguloZ, 0.0f, 0.0f, 1.0f); });
+    } else {
+        // Se muestra en grados de Euler; se sigue guardando angulo + eje.
+        bool rotacionAjena = !eulerValido_;
+        for (int i = 0; i < 4 && !rotacionAjena; ++i)
+            rotacionAjena = std::fabs(rot[i] - rotacionEscrita_[i]) > 1e-5f;
+        if (rotacionAjena) {
+            euler_ = RotacionEuler::aEuler(rot[0], glm::vec3(rot[1], rot[2], rot[3]));
+            std::memcpy(rotacionEscrita_, rot, sizeof(rotacionEscrita_));
+            eulerValido_ = true;
         }
-    } else if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Angulo).c_str(), &rot[0], 0.5f, -360.0f, 360.0f,
-                                "%.1f deg") |
-               ImGui::DragFloat("Xr", &rot[1], 0.01f, -1.0f, 1.0f, "%.2f") |
-               ImGui::DragFloat("Yr", &rot[2], 0.01f, -1.0f, 1.0f, "%.2f") |
-               ImGui::DragFloat("Zr", &rot[3], 0.01f, -1.0f, 1.0f, "%.2f")) {
-        snapshotChildren();
-        componentTransform->setRotatef(rot[0], rot[1], rot[2], rot[3]);
-        applyFreeze();
-        syncFisica();
+        float euler[3] = {euler_.x, euler_.y, euler_.z};
+        alEditar(Widgets::campoVector3(textoRotacion, euler, 0.5f, 0.0f, 0.0f, "%.1f°"), [&] {
+            euler_ = glm::vec3(euler[0], euler[1], euler[2]);
+            float angulo = 0.0f;
+            glm::vec3 eje(0.0f, 0.0f, 1.0f);
+            RotacionEuler::desdeEuler(euler_, angulo, eje);
+            componentTransform->setRotatef(angulo, eje.x, eje.y, eje.z);
+            std::memcpy(rotacionEscrita_, componentTransform->getRotatef(), sizeof(rotacionEscrita_));
+        });
     }
 
-    ImGui::Separator();
-    ImGui::Checkbox(Localizacion::etiqueta(Texto::CongelarHijos).c_str(), &componentTransform->childsFreeze);
+    alEditar(Widgets::campoVector3(Localizacion::tr(Texto::Escala), scale, 0.01f, 0.001f, 100.0f, "%.3f"),
+             [&] { componentTransform->setScalef(scale[0], scale[1], scale[2]); });
+
+    Widgets::casilla(Localizacion::tr(Texto::CongelarHijos), &componentTransform->childsFreeze);
     // Gizmo activo/dormido de ESTE transform: desmarcarlo apaga el gizmo del
     // objeto (o del offset del collider cuando es el transform del collider)
     // sin tener que deseleccionar.
-    ImGui::Checkbox(Localizacion::etiqueta(Texto::GizmoActivo).c_str(), &componentTransform->gizmoHabilitado);
+    Widgets::casilla(Localizacion::tr(Texto::GizmoActivo), &componentTransform->gizmoHabilitado);
 }

@@ -22,6 +22,7 @@
 #include "../../../Objetos/Componentes/Render/Color.h"
 #include <imgui.h>
 #include "../../../Localizacion/Localizacion.h"
+#include "../../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 
@@ -29,6 +30,6 @@ SettingsColor::SettingsColor(GameObject* gameObject)
     : SettingsComponent(demangle(typeid(Color).name())), gameObject(gameObject) {}
 
 void SettingsColor::showDataComponent() {
-    ImGui::ColorEdit3(Localizacion::etiqueta(Texto::Color).c_str(), gameObject->auxColor);
+    Widgets::campoColor(Localizacion::tr(Texto::Color), gameObject->auxColor);
     gameObject->setColor(gameObject->auxColor);
 }

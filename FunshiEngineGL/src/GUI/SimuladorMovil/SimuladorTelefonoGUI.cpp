@@ -21,7 +21,13 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "../../Localizacion/Localizacion.h"
+#include "../../Scenes/Editor/OpcionesVistaEscena.h"
 #include "../../Toolchains/GestorToolchains.h"
+#include "../Tema/Escala.h"
+#include "../Widgets/Widgets.h"
+
+using Localizacion::Texto;
 
 PerfilDispositivoMovil SimuladorTelefonoGUI::perfilActual() const noexcept {
     const auto& lista = SimuladorMovilUtil::perfilesPredefinidos();
@@ -38,19 +44,45 @@ PerfilDispositivoMovil SimuladorTelefonoGUI::perfilActual() const noexcept {
     return custom;
 }
 
-float SimuladorTelefonoGUI::renderBarraControles() {
+float SimuladorTelefonoGUI::renderBarraControles(ImTextureID iconoEscritorio,
+                                                  ImTextureID iconoTelefono,
+                                                  OpcionesVistaEscena* opcionesVista,
+                                                  bool mallaDisponible) {
     const float inicioY = ImGui::GetCursorPosY();
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6.0f, 3.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f, 4.0f));
+    Widgets::comenzarEstilo();
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(Ui::px(6.0f), Ui::px(3.0f)));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Ui::px(8.0f), Ui::px(4.0f)));
 
-    if (activo_) {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.14f, 0.52f, 0.66f, 1.0f));
-    }
-    if (ImGui::Button(activo_ ? "Vista: Telefono" : "Vista: Escritorio")) {
-        activo_ = !activo_;
-    }
-    if (activo_) {
-        ImGui::PopStyleColor();
+    const Widgets::Segmento vistas[] = {{iconoEscritorio, "Escritorio", nullptr},
+                                        {iconoTelefono, "Telefono", nullptr}};
+    int vista = activo_ ? 1 : 0;
+    if (Widgets::grupoSegmentado("##vistaEscena", vistas, 2, &vista)) activo_ = vista == 1;
+
+    // Como se dibuja la escena y que ayudas del editor se ven. Entre grupos va
+    // un poco mas de aire que entre botones sueltos.
+    if (opcionesVista) {
+        const float separacionGrupos = Ui::px(14.0f);
+        if (mallaDisponible) {
+            ImGui::SameLine(0.0f, separacionGrupos);
+            const Widgets::Segmento modos[] = {
+                {ImTextureID_Invalid, Localizacion::tr(Texto::VistaSombreado),
+                 Localizacion::tr(Texto::AyudaVistaSombreado)},
+                {ImTextureID_Invalid, Localizacion::tr(Texto::VistaMalla),
+                 Localizacion::tr(Texto::AyudaVistaMalla)}};
+            int modo = opcionesVista->malla ? 1 : 0;
+            if (Widgets::grupoSegmentado("##modoVistaEscena", modos, 2, &modo))
+                opcionesVista->malla = modo == 1;
+        }
+        ImGui::SameLine(0.0f, separacionGrupos);
+        const Widgets::Segmento ayudas[] = {
+            {ImTextureID_Invalid, Localizacion::tr(Texto::VistaGrilla),
+             Localizacion::tr(Texto::AyudaVistaGrilla)},
+            {ImTextureID_Invalid, Localizacion::tr(Texto::VistaGizmos),
+             Localizacion::tr(Texto::AyudaVistaGizmos)}};
+        const bool activas[] = {opcionesVista->grilla, opcionesVista->gizmos};
+        const int ayuda = Widgets::grupoInterruptores("##ayudasVistaEscena", ayudas, 2, activas);
+        if (ayuda == 0) opcionesVista->grilla = !opcionesVista->grilla;
+        if (ayuda == 1) opcionesVista->gizmos = !opcionesVista->gizmos;
     }
 
     if (activo_) {
@@ -84,17 +116,19 @@ float SimuladorTelefonoGUI::renderBarraControles() {
         }
 
         ImGui::SameLine();
-        if (ImGui::Button(orientacion_ == OrientacionMovil::Horizontal
-                              ? "Rotar [H]"
-                              : "Rotar [V]")) {
+        const Widgets::Segmento orientaciones[] = {{ImTextureID_Invalid, "Horizontal", nullptr},
+                                                   {ImTextureID_Invalid, "Vertical", nullptr}};
+        int orientacion = orientacion_ == OrientacionMovil::Horizontal ? 0 : 1;
+        if (Widgets::grupoSegmentado("##orientacionMovil", orientaciones, 2, &orientacion))
             alternarOrientacion();
-        }
 
         ImGui::SameLine();
-        ImGui::Checkbox("Safe Area", &mostrarSafeArea_);
-
-        ImGui::SameLine();
-        ImGui::Checkbox("Tactil", &simularTactil_);
+        const Widgets::Segmento opciones[] = {{ImTextureID_Invalid, "Safe Area", nullptr},
+                                              {ImTextureID_Invalid, "Tactil", nullptr}};
+        const bool activas[] = {mostrarSafeArea_, simularTactil_};
+        const int opcion = Widgets::grupoInterruptores("##opcionesMovil", opciones, 2, activas);
+        if (opcion == 0) mostrarSafeArea_ = !mostrarSafeArea_;
+        if (opcion == 1) simularTactil_ = !simularTactil_;
 
         ImGui::SameLine();
         if (ImGui::Button("Dispositivo...")) {
@@ -142,6 +176,7 @@ float SimuladorTelefonoGUI::renderBarraControles() {
     }
 
     ImGui::PopStyleVar(2);
+    Widgets::terminarEstilo();
     return ImGui::GetCursorPosY() - inicioY;
 }
 

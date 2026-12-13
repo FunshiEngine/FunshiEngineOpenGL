@@ -270,6 +270,12 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     // la unica via de iluminacion que queda.
     prepararLucesFrame(ctx);
 
+    // Vista "Malla": objetos, terrenos, tilemaps y sprites con solo sus
+    // aristas. El cielo y la grilla ya se dibujaron y las particulas y la
+    // guia de eje quedan como siempre.
+    const bool enMalla = esPasadaPrincipal && ctx.modoMalla;
+    if (enMalla) backend.setWireframeEnabled(true);
+
     dibujarGameObjectsConOjo(ctx, camaraOjo, view, projection);
 
     // Terrenos: opacos, con el entorno de luces que acaba de usar la pasada
@@ -283,6 +289,7 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     // Sprites 2D: despues de las mallas (que ya escribieron profundidad) y
     // antes de la guia de eje, para que la recta del editor quede por encima.
     dibujarSprites(ctx, view, projection);
+    if (enMalla) backend.setWireframeEnabled(false);
 
     // Particululas: despues de los sprites, para que el humo y las chispas
     // queden por encima del plano de juego.

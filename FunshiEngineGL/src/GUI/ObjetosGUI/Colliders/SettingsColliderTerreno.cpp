@@ -21,6 +21,7 @@
 #include <typeinfo>
 
 #include <imgui.h>
+#include "../../Widgets/Widgets.h"
 
 #include "../../../Fisicas/FormaFisicaTerreno.h"
 #include "../../../Herramientas/TypeUtils.h"
@@ -50,20 +51,24 @@ Component* SettingsColliderTerreno::getComponent() { return collider_; }
 void SettingsColliderTerreno::showDataComponent() {
     if (!collider_) return;
     bool visible = collider_->estaVisibleEnEscena();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::VisibleEnEscena).c_str(), &visible))
+    if (Widgets::casilla(Localizacion::tr(Texto::VisibleEnEscena), &visible))
         collider_->setVisibleEnEscena(visible);
+    // Texto de ayuda en gris, a todo el ancho de la caja.
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     ImGui::TextWrapped("%s", Localizacion::tr(Texto::TerrenoColliderInfo));
     if (const FormaFisicaTerreno* forma = collider_->forma()) {
         if (forma->bloquesPorLado() > 0)
-            ImGui::TextDisabled(Localizacion::tr(Texto::TerrenoColliderBloques),
-                                forma->bloquesHeightfield(), forma->bloquesMalla(),
-                                forma->bloquesVacios());
+            ImGui::TextWrapped(Localizacion::tr(Texto::TerrenoColliderBloques),
+                               forma->bloquesHeightfield(), forma->bloquesMalla(),
+                               forma->bloquesVacios());
     }
-    if (ImGui::Button(Localizacion::etiqueta(Texto::RecargarColision).c_str())) {
+    ImGui::PopStyleColor();
+    if (Widgets::botonAncho(Localizacion::tr(Texto::RecargarColision))) {
         // refreshRigidBody invalida la forma, saca el cuerpo viejo del mundo y
         // lo recrea con los datos actuales del terreno.
         if (editor_ && collider_->getOwner()) editor_->refreshRigidBody(collider_->getOwner());
         else collider_->invalidateCollisionShape();
     }
+    settingsTransform_->fijarContexto(contexto_);
     settingsTransform_->showDataComponent();
 }

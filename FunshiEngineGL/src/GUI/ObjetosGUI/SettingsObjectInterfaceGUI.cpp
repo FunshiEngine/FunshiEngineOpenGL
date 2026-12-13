@@ -22,12 +22,19 @@
 #include "../Tema/Escala.h"
 #include "../../Objetos/ObjetoEscena.h"
 #include "../../Scenes/Juego/RecolectorCanvas.h"
+#include "../Widgets/Widgets.h"
+#include "../../Herramientas/IconosGUI/IconosGUI.h"
+
+#include <algorithm>
+#include <cfloat>
 
 #include <cstdio>
 
 using Localizacion::Texto;
 
 void SettingsObjectInterface::initGUI() {
+    // Grises neutros y filas compactas del Inspector (ver Widgets::Paleta).
+    Widgets::comenzarEstilo();
     ImGui::Begin(WindowNames::titulo(getNameGui()).c_str(), &stateGUI, getFlagGui());
     ImGui::PushID(object);
 }
@@ -53,44 +60,66 @@ void SettingsObjectInterface::contentGUI() {
     }
 
     if (!esRaiz) {
-
-    // Nombre y tag son datos distintos: el nombre identifica al objeto en la
-    // jerarquia; el tag lo agrupa para los scripts (varios objetos comparten
-    // tag). Antes solo se mostraba el tag y se confundia con el nombre.
-    ImGui::TextUnformatted(Localizacion::tr(Texto::Nombre));
-    ImGui::SetNextItemWidth(Ui::px(180.0f));
-    ImGui::InputText("##NombreObjeto", object->inputName, sizeof(object->inputName));
-
-    ImGui::TextUnformatted(Localizacion::tr(Texto::Tag));
-    ImGui::SetNextItemWidth(Ui::px(180.0f));
-    const bool confirmarEnter = ImGui::InputText(
-        "##TagObject", tagBuffer_.data(), tagBuffer_.size(),
-        ImGuiInputTextFlags_EnterReturnsTrue);
-    if (confirmarEnter || ImGui::IsItemDeactivatedAfterEdit()) {
-        object->setTag(tagBuffer_.data());
-        cargarBufferTag(object->getTag());
+    // Cabecera del objeto: el icono del objeto en un bloque a la izquierda y,
+    // a su lado, el nombre con el ID en gris y debajo la etiqueta (tag). El
+    // nombre identifica al objeto en la jerarquia; el tag lo agrupa para los
+    // scripts (varios objetos comparten tag).
+    Widgets::bloqueIcono(iconosGUI_ ? iconosGUI_->getIconoGameObject() : ImTextureID_Invalid);
+    ImGui::BeginGroup();
+    {
+        char textoId[32];
+        std::snprintf(textoId, sizeof(textoId), Localizacion::tr(Texto::IdDelObjeto),
+                      object->getId());
+        const float anchoId = ImGui::CalcTextSize(textoId).x + ImGui::GetStyle().ItemSpacing.x;
+        ImGui::SetNextItemWidth(std::max(1.0f, ImGui::GetContentRegionAvail().x - anchoId));
+        ImGui::InputTextWithHint("##NombreObjeto", Localizacion::tr(Texto::Nombre),
+                                 object->inputName, sizeof(object->inputName));
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("%s", textoId);
     }
-    // Selector desplegable compacto (solo flecha, sin duplicar el texto del
-    // tag al lado del campo editable) para elegir un tag ya registrado.
-    ImGui::SameLine(0.0f, Ui::px(4.0f));
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(Localizacion::tr(Texto::EtiquetaObjeto));
+    ImGui::SameLine(0.0f, Ui::px(8.0f));
+    ImGui::SetNextItemWidth(std::max(1.0f, ImGui::GetContentRegionAvail().x));
+    // Un solo desplegable: arriba se escribe una etiqueta nueva (Enter la
+    // aplica) y debajo se elige una de las ya registradas.
     const std::string tagVigente = object->getTag();
-    if (ImGui::BeginCombo("##TagsRegistrados", "", ImGuiComboFlags_NoPreview)) {
+    if (ImGui::BeginCombo("##TagObjeto", tagVigente.c_str())) {
+        if (ImGui::IsWindowAppearing()) {
+            cargarBufferTag(tagVigente);
+            ImGui::SetKeyboardFocusHere();
+        }
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        if (ImGui::InputTextWithHint("##TagNuevo", Localizacion::tr(Texto::EtiquetaObjeto),
+                                     tagBuffer_.data(), tagBuffer_.size(),
+                                     ImGuiInputTextFlags_EnterReturnsTrue)) {
+            object->setTag(tagBuffer_.data());
+            cargarBufferTag(object->getTag());
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::Separator();
         for (const std::string& tag : TagRegistry::registrados()) {
             const bool seleccionado = tag == tagVigente;
             if (ImGui::Selectable(tag.c_str(), seleccionado)) {
                 object->setTag(tag);
                 cargarBufferTag(object->getTag());
             }
-            if (seleccionado) ImGui::SetItemDefaultFocus();
         }
         ImGui::EndCombo();
     }
-    ImGui::Separator();
+    ImGui::EndGroup();
+    ImGui::Dummy(ImVec2(0.0f, Ui::px(2.0f)));
     }
 
     // MOSTRAMOS COMPONENTES
     iterandoComponentes = true;
     componenteABorrar = nullptr;
+    // Mover arriba/abajo desde el menu de la caja: se aplica al terminar el
+    // recorrido, asi el panel movido no se dibuja dos veces en este cuadro.
+    SettingsComponent* componenteAMover = nullptr;
+    int direccionMovimiento = 0;
 
     // Purga preventiva: elimina settings de componentes que ya no existen
     // en el objeto (evita punteros colgantes si el evento de estructura
@@ -180,42 +209,54 @@ void SettingsObjectInterface::contentGUI() {
                 compName = d ? Localizacion::tr(d->texto) : tipo;
             }
             if (compName.empty()) compName = Localizacion::tr(Texto::Componente);
-            // ID fijo: plegar un componente no se pierde al cambiar de idioma.
-            const std::string encabezado = compName + "###encabezado";
-
-            // Icono del componente a la izquierda de su nombre. Se dibuja antes
-            // del encabezado (y antes de SetNextItemOpen, que aplica al
-            // encabezado): si se dibujara despues, el popup contextual y el
-            // arrastre quedarian anclados al icono y no al nombre.
-            if (resolutorIconos_) {
-                const ImTextureID icono =
-                    resolutorIconos_->iconoPara(comp->getTipoComponente());
-                if (icono != ImTextureID_Invalid) {
-                    ImGui::Image(icono, ImVec2(kTamanoIconoComponente,
-                                              kTamanoIconoComponente));
-                    ImGui::SameLine();
-                }
-            }
-
+            // Cada componente es una caja: cabecera con flecha, icono, casilla
+            // de activo (si el componente la tiene), nombre en negrita y menu
+            // de tres puntos; debajo, el panel del componente.
             SettingsScript* scriptSettings =
                 dynamic_cast<SettingsScript*>(comp);
-            if (scriptSettings && scriptSettings->estaEditandoNombre())
-                ImGui::SetNextItemOpen(true, ImGuiCond_Always);
             const DescriptorComponente* descriptor =
                 CatalogoComponentes::instancia().buscar(comp->getTipoComponente());
             const bool soloRaiz = descriptor && descriptor->soloRaiz;
-            bool open = ImGui::CollapsingHeader(
-                encabezado.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+            Widgets::OpcionesCaja opciones;
+            if (resolutorIconos_)
+                opciones.icono = resolutorIconos_->iconoPara(comp->getTipoComponente());
+            bool activo = true;
+            if (comp->tieneActivoEnCabecera()) {
+                activo = comp->activoEnCabecera();
+                opciones.activo = &activo;
+            }
+            opciones.forzarAbierta = scriptSettings && scriptSettings->estaEditandoNombre();
+            // ID fijo: plegar un componente no se pierde al cambiar de idioma.
+            const Widgets::ResultadoCaja caja =
+                Widgets::comenzarCaja(compName.c_str(), "##caja", opciones);
+            if (caja.cambioActivo) comp->fijarActivoEnCabecera(activo);
+            const bool open = caja.abierta;
             // Desplegado y con foco retenido: el objeto no pierde la seleccion
             // por un clic en la escena hasta que se pliegue el panel.
             if (open && comp->retieneFoco() && editor) editor->retenerFoco();
 
+            // El menu se abre con clic derecho en la cabecera o con los tres
+            // puntos.
+            if (!soloRaiz && caja.abrirMenu) ImGui::OpenPopup("ComponentContext");
             if (!soloRaiz && ImGui::BeginPopupContextItem(
                     "ComponentContext",
                     ImGuiPopupFlags_MouseButtonRight)) {
                 if (scriptSettings &&
                     ImGui::MenuItem(Localizacion::etiqueta(Texto::RenombrarComponente).c_str()))
                     scriptSettings->iniciarEdicionNombre();
+                const bool esPrimero = position == listaDESettingsComponent->first();
+                const bool esUltimo = position == listaDESettingsComponent->last();
+                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::SubirComponente).c_str(),
+                                    nullptr, false, !esPrimero)) {
+                    componenteAMover = comp;
+                    direccionMovimiento = -1;
+                }
+                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::BajarComponente).c_str(),
+                                    nullptr, false, !esUltimo)) {
+                    componenteAMover = comp;
+                    direccionMovimiento = 1;
+                }
+                ImGui::Separator();
                 if (ImGui::MenuItem(Localizacion::etiqueta(Texto::EliminarComponente).c_str())) {
                     Component* target = comp->getComponent();
                     // Por el gestor: Ctrl+Z restaura el componente quitado.
@@ -231,6 +272,7 @@ void SettingsObjectInterface::contentGUI() {
                         object->deleteComponent(target);
                     componenteABorrar = comp;
                     ImGui::EndPopup();
+                    Widgets::terminarCaja();
                     ImGui::PopID();
                     break;
                 }
@@ -276,8 +318,15 @@ void SettingsObjectInterface::contentGUI() {
             if (open) {
                 comp->setMostrarVisualesDepuracion(
                     mostrarVisualesDepuracion_);
+                EntornoPanel contexto;
+                contexto.editor = editor;
+                contexto.objeto = object;
+                contexto.iconos = iconosGUI_;
+                contexto.archivos = archivos_;
+                comp->fijarContexto(contexto);
                 comp->showDataComponent();
             }
+            Widgets::terminarCaja();
 
             ImGui::PopID();
             position = (position != listaDESettingsComponent->last())
@@ -287,6 +336,32 @@ void SettingsObjectInterface::contentGUI() {
     }
 
     iterandoComponentes = false;
+
+    if (componenteAMover && !componenteABorrar) {
+        auto pos = listaDESettingsComponent->whatElementPosition(componenteAMover);
+        if (pos) {
+            Position<SettingsComponent*>* otra = nullptr;
+            if (direccionMovimiento < 0 && pos != listaDESettingsComponent->first())
+                otra = listaDESettingsComponent->prev(pos);
+            else if (direccionMovimiento > 0 && pos != listaDESettingsComponent->last())
+                otra = listaDESettingsComponent->next(pos);
+            if (otra) listaDESettingsComponent->swapPositions(pos, otra);
+        }
+    }
+
+    // Boton para agregar componentes; el mismo menu sale con clic derecho en
+    // un lugar vacio del inspector.
+    bool abrirMenuAgregar = false;
+    ImVec2 posMenuAgregar;
+    float anchoMenuAgregar = 0.0f;
+    if (object && editor && !esRaiz) {
+        ImGui::Dummy(ImVec2(0.0f, Ui::px(4.0f)));
+        if (Widgets::botonAncho(Localizacion::etiqueta(Texto::AgregarComponente).c_str())) {
+            abrirMenuAgregar = true;
+            posMenuAgregar = ImVec2(ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y);
+            anchoMenuAgregar = ImGui::GetItemRectSize().x;
+        }
+    }
 
     // Toda la ventana es destino de archivos: los campos de cada panel tienen
     // su propio destino y, como ImGui entrega el payload al destino mas chico
@@ -325,6 +400,11 @@ void SettingsObjectInterface::contentGUI() {
     }
 
     // Menu contextual en area vacia del inspector: agregar componente
+    if (abrirMenuAgregar) {
+        ImGui::OpenPopup("InspectorAddComponentPopup");
+        ImGui::SetNextWindowPos(posMenuAgregar);
+        ImGui::SetNextWindowSizeConstraints(ImVec2(anchoMenuAgregar, 0.0f), ImVec2(FLT_MAX, FLT_MAX));
+    }
     if (!esRaiz && ImGui::BeginPopupContextWindow(
             "InspectorAddComponentPopup",
             ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
@@ -404,6 +484,7 @@ void SettingsObjectInterface::contentGUI() {
 void SettingsObjectInterface::endGUI() {
     ImGui::PopID();
     ImGui::End();
+    Widgets::terminarEstilo();
 }
 
 void SettingsObjectInterface::printGUI() {

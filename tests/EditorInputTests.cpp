@@ -125,6 +125,23 @@ int main() {
         io.WantCaptureKeyboard = false;
         CHECK(!estado.capturaTeclado(),
               "con la bandera apagada la interfaz no captura el teclado");
+
+        // Un menu abierto se lleva el teclado aunque ImGui no lo pida: Escape
+        // cierra el menu y no saca al editor al menu de inicio.
+        io.DisplaySize = ImVec2(800.0f, 600.0f);
+        io.DeltaTime = 1.0f / 60.0f;
+        io.Fonts->Build();
+        ImGui::NewFrame();
+        ImGui::OpenPopup("##menuDePrueba");
+        const bool abierto = ImGui::BeginPopup("##menuDePrueba");
+        CHECK(abierto, "el popup de prueba se abre");
+        io.WantCaptureKeyboard = false;
+        CHECK(estado.capturaTeclado(),
+              "con un menu abierto la interfaz captura el teclado");
+        CHECK(estado.motivoCapturaTeclado() == "menu o popup abierto",
+              "el motivo nombra el menu abierto");
+        if (abierto) ImGui::EndPopup();
+        ImGui::EndFrame();
     }
     ImGui::DestroyContext();
 

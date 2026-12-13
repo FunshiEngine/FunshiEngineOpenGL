@@ -20,6 +20,7 @@
 #define SETTINGSAUDIOSOURCE_H
 
 #include "../SettingsComponent.h"
+#include "../SelectorArchivoProyecto.h"
 #include "../../../Objetos/GameObject.h"
 #include "../../../Objetos/Componentes/Audio/AudioSource.h"
 
@@ -33,6 +34,8 @@ class SettingsAudioSource : public SettingsComponent {
 private:
     GameObject* gameObject = nullptr;
     AudioEngine* motor = nullptr;
+    SelectorArchivoProyecto selector_;
+    void asignarClip(const std::string& ruta);
 
 public:
     explicit SettingsAudioSource(GameObject* gameObject);

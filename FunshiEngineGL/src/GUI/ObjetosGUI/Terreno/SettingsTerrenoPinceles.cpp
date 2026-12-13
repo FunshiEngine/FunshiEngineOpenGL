@@ -26,6 +26,8 @@
 
 #include <imgui.h>
 
+#include "../../Widgets/Widgets.h"
+
 #include "../../../Localizacion/Localizacion.h"
 #include "../../../Objetos/Componentes/Terreno/Terreno.h"
 #include "../../../Scenes/Editor/EditorController.h"
@@ -51,6 +53,12 @@ constexpr BotonPincel kBotones[] = {
     {Texto::TerrenoPincelTapar, true, ModoPincelTerreno::Tapar},
 };
 
+// Fila con un deslizador a todo el ancho del valor.
+bool filaDeslizador(const char* texto, float* valor, float minimo, float maximo,
+                    ImGuiSliderFlags banderas = 0) {
+    return Widgets::campoDeslizador(texto, valor, minimo, maximo, "%.2f", banderas).cambio;
+}
+
 }  // namespace
 
 void SettingsTerreno::dibujarPinceles(Terreno& terreno) {
@@ -58,73 +66,65 @@ void SettingsTerreno::dibujarPinceles(Terreno& terreno) {
     HerramientaTerreno& herramienta = editor_->getHerramientaTerreno();
     // Panel desplegado: el pincel elegido queda activo en la escena.
     herramienta.marcarPanelAbierto();
-    if (!ImGui::CollapsingHeader(Localizacion::etiqueta(Texto::TerrenoPinceles).c_str(),
-                                 ImGuiTreeNodeFlags_DefaultOpen))
-        return;
+    using Localizacion::tr;
+    if (!Widgets::seccion(tr(Texto::TerrenoPinceles), true)) return;
 
     OpcionesPincelTerreno& o = herramienta.opciones();
-    // Botones en filas que se cortan segun el ancho del panel.
-    const float derecha = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    // Botones de pincel en una grilla de cuatro columnas que ocupa el ancho de
+    // la caja; el elegido queda resaltado.
     const ImGuiStyle& estilo = ImGui::GetStyle();
+    const char* textos[std::size(kBotones)];
+    int elegido = -1;
     for (std::size_t i = 0; i < std::size(kBotones); ++i) {
         const BotonPincel& b = kBotones[i];
-        const char* texto = Localizacion::tr(b.texto);
-        const bool elegido = b.hayPincel ? herramienta.hayPincel() && o.modo == b.modo
-                                         : !herramienta.hayPincel();
-        if (i > 0) {
-            const float ancho = ImGui::CalcTextSize(texto).x + estilo.FramePadding.x * 2.0f;
-            if (ImGui::GetItemRectMax().x + estilo.ItemSpacing.x + ancho <= derecha)
-                ImGui::SameLine();
-        }
-        if (elegido) ImGui::PushStyleColor(ImGuiCol_Button, estilo.Colors[ImGuiCol_ButtonActive]);
-        ImGui::PushID(static_cast<int>(i));
-        if (ImGui::Button(texto)) {
-            if (b.hayPincel) herramienta.elegir(b.modo);
-            else herramienta.soltar();
-        }
-        ImGui::PopID();
-        if (elegido) ImGui::PopStyleColor();
+        textos[i] = tr(b.texto);
+        const bool activo = b.hayPincel ? herramienta.hayPincel() && o.modo == b.modo : !herramienta.hayPincel();
+        if (activo) elegido = static_cast<int>(i);
     }
-    if (!herramienta.hayPincel()) return;
+    if (Widgets::segmentado(textos, static_cast<int>(std::size(kBotones)), &elegido, 4)) {
+        const BotonPincel& b = kBotones[static_cast<std::size_t>(elegido)];
+        if (b.hayPincel) herramienta.elegir(b.modo);
+        else herramienta.soltar();
+    }
 
-    const float maximoRadio = std::max(std::max(terreno.ancho(), terreno.largo()) * 0.5f, 1.0f);
-    ImGui::SliderFloat(Localizacion::etiqueta(Texto::TerrenoPincelRadio).c_str(), &o.radio, 0.1f,
-                       maximoRadio, "%.2f", ImGuiSliderFlags_Logarithmic);
-    o.radio = std::clamp(o.radio, 0.1f, maximoRadio);
-    const bool conFuerza = o.modo != ModoPincelTerreno::Hueco && o.modo != ModoPincelTerreno::Tapar;
-    if (conFuerza) {
-        ImGui::SliderFloat(Localizacion::etiqueta(Texto::TerrenoPincelFuerza).c_str(), &o.fuerza,
-                           0.0f, 1.0f, "%.2f");
-        ImGui::SliderFloat(Localizacion::etiqueta(Texto::TerrenoPincelDureza).c_str(), &o.dureza,
-                           0.0f, 1.0f, "%.2f");
-    }
-    if (o.modo == ModoPincelTerreno::Fijar) {
-        ImGui::SliderFloat(Localizacion::etiqueta(Texto::TerrenoPincelAltura).c_str(), &o.altura,
-                           0.0f, terreno.alto(), "%.2f");
-        ImGui::TextDisabled("%s", Localizacion::tr(Texto::TerrenoPincelAyudaFijar));
-    }
-    if (o.modo == ModoPincelTerreno::Hueco)
-        ImGui::TextWrapped("%s", Localizacion::tr(Texto::TerrenoPincelAyudaHueco));
-    if (o.modo == ModoPincelTerreno::Pintar) {
-        ImGui::TextUnformatted(Localizacion::tr(Texto::TerrenoPincelCapa));
-        o.capa = std::clamp(o.capa, 0, terreno.cantidadCapas() - 1);
-        // Lista de las capas con su color; con muchas, se desplaza.
-        const float alturaFila = ImGui::GetFrameHeightWithSpacing();
-        const float alto = alturaFila * static_cast<float>(std::min(terreno.cantidadCapas(), 8)) +
-                           ImGui::GetStyle().FramePadding.y * 2.0f;
-        if (ImGui::BeginChild("##capasPincel", ImVec2(0.0f, alto), ImGuiChildFlags_Borders)) {
-            for (int i = 0; i < terreno.cantidadCapas(); ++i) {
-                const CapaTerreno& capa = terreno.capa(i);
-                ImGui::PushID(i);
-                ImGui::ColorButton("##color",
-                                   ImVec4(capa.color[0], capa.color[1], capa.color[2], 1.0f),
-                                   ImGuiColorEditFlags_NoTooltip);
-                ImGui::SameLine();
-                if (ImGui::Selectable(capa.nombre.c_str(), o.capa == i)) o.capa = i;
-                ImGui::PopID();
-            }
+    if (herramienta.hayPincel()) {
+        const float maximoRadio = std::max(std::max(terreno.ancho(), terreno.largo()) * 0.5f, 1.0f);
+        filaDeslizador(tr(Texto::TerrenoPincelRadio), &o.radio, 0.1f, maximoRadio,
+                       ImGuiSliderFlags_Logarithmic);
+        o.radio = std::clamp(o.radio, 0.1f, maximoRadio);
+        const bool conFuerza = o.modo != ModoPincelTerreno::Hueco && o.modo != ModoPincelTerreno::Tapar;
+        if (conFuerza) {
+            filaDeslizador(tr(Texto::TerrenoPincelFuerza), &o.fuerza, 0.0f, 1.0f);
+            filaDeslizador(tr(Texto::TerrenoPincelDureza), &o.dureza, 0.0f, 1.0f);
         }
-        ImGui::EndChild();
+        if (o.modo == ModoPincelTerreno::Fijar) {
+            filaDeslizador(tr(Texto::TerrenoPincelAltura), &o.altura, 0.0f, terreno.alto());
+            Widgets::nota("%s", tr(Texto::TerrenoPincelAyudaFijar));
+        }
+        if (o.modo == ModoPincelTerreno::Hueco) Widgets::nota("%s", tr(Texto::TerrenoPincelAyudaHueco));
+        if (o.modo == ModoPincelTerreno::Pintar) {
+            o.capa = std::clamp(o.capa, 0, terreno.cantidadCapas() - 1);
+            // Lista de las capas con su color, en la columna del valor; con
+            // muchas, se desplaza.
+            Widgets::etiqueta(tr(Texto::TerrenoPincelCapa));
+            const float alturaFila = ImGui::GetFrameHeightWithSpacing();
+            const float altoLista =
+                alturaFila * static_cast<float>(std::min(terreno.cantidadCapas(), 8)) + estilo.FramePadding.y * 2.0f;
+            if (ImGui::BeginChild("##capasPincel", ImVec2(Widgets::anchoValor(), altoLista),
+                                  ImGuiChildFlags_Borders)) {
+                for (int i = 0; i < terreno.cantidadCapas(); ++i) {
+                    const CapaTerreno& capa = terreno.capa(i);
+                    ImGui::PushID(i);
+                    ImGui::ColorButton("##color", ImVec4(capa.color[0], capa.color[1], capa.color[2], 1.0f),
+                                       ImGuiColorEditFlags_NoTooltip);
+                    ImGui::SameLine();
+                    if (ImGui::Selectable(capa.nombre.c_str(), o.capa == i)) o.capa = i;
+                    ImGui::PopID();
+                }
+            }
+            ImGui::EndChild();
+        }
+        Widgets::nota("%s", tr(Texto::TerrenoPincelAyuda));
     }
-    ImGui::TextDisabled("%s", Localizacion::tr(Texto::TerrenoPincelAyuda));
+    Widgets::terminarSeccion();
 }

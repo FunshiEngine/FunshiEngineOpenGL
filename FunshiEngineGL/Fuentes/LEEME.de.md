@@ -10,6 +10,7 @@ Atlas erst, wenn sie verwendet wird.
 | Datei | Abdeckung | Herkunft | Lizenz |
 |-------|-----------|----------|--------|
 | `NotoSans-Regular.ttf` | Lateinisch (es, en, pt, de) und Kyrillisch (ru) | github.com/notofonts/notofonts.github.io (`fonts/NotoSans/hinted/ttf/`) | SIL OFL 1.1 (`OFL-NotoSans.txt`) |
+| `NotoSans-Bold.ttf` | Gleiche Abdeckung wie Regular, fett (Titel der Inspector-Boxen) | github.com/notofonts/notofonts.github.io (`fonts/NotoSans/hinted/ttf/`) | SIL OFL 1.1 (`OFL-NotoSans.txt`) |
 | `NotoSansJP-Regular.otf` | Japanisch (Kana und Kanji) | github.com/notofonts/noto-cjk (`Sans/SubsetOTF/JP/`) | SIL OFL 1.1 (`OFL-NotoSansCJK.txt`) |
 
 Sie werden neben der ausführbaren Datei gesucht, wie `Imagenes/` (siehe `GUI/Tema/FuentesEditor`).

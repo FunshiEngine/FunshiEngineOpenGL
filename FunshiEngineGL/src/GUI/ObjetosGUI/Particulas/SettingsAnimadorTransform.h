@@ -20,12 +20,14 @@
 #define SETTINGSANIMADORTRANSFORM_H
 
 #include "../SettingsComponent.h"
+#include "../SelectorArchivoProyecto.h"
 #include "../../../Objetos/GameObject.h"
 #include "../../../Objetos/Componentes/Efectos/AnimadorTransform.h"
 
 // Panel del animador de Transform (keyframes 3D/2D) en el inspector.
 class SettingsAnimadorTransform : public SettingsComponent {
     GameObject* gameObject;
+    SelectorArchivoProyecto selector_;
 
 public:
     explicit SettingsAnimadorTransform(GameObject* gameObject);
