@@ -512,7 +512,7 @@ FunshiEngineGL/                          ← raíz del repo
         │                                  de la interfaz
         ├── ImGui/                        ← Dear ImGui v1.x integrado (+ backends glfw/opengl3)
         ├── Matematicas/
-        │   └── StructVec3.h/.cpp         ← vec3 propio
+        │   └── StructVec3.h              ← vec3 propio
         ├── Mods/
         │   ├── ManifiestoMod.h/.cpp      ← parseo y validación de ManifiestoMod.json
         │   ├── ModVersion.h/.cpp         ← versiones X.Y.Z y rangos (versionMotor/versionMin)
