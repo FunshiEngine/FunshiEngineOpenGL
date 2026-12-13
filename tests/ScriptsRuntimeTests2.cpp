@@ -352,6 +352,76 @@ int main() {
         }
     }
 
+    // 7c. Red desde un script C++ real: abre la partida con clave, aprueba o
+    //     rechaza la entrada, recibe un mensaje con tipo y contesta; al
+    //     descargarlo sus oyentes se quitan.
+    {
+        using namespace FunshiRed;
+        const std::string fuenteRed = (dir / "ConRed.cpp").string();
+        escribirFuente(fuenteRed, fuenteScriptRed("ConRed"));
+        ComportamientoCargado conRed;
+        std::string errorRed;
+        const bool okRed =
+            ScriptRuntime::compilarYCargar(fuenteRed, "ConRed", conRed, errorRed);
+        CHECK(okRed, "el script con red compila y carga");
+        if (!okRed) std::cout << "  Error del backend: " << errorRed << std::endl;
+        if (okRed && conRed.valido()) {
+            auto campo = [&](const char* nombre) {
+                for (const auto& v : extraerCampos(conRed))
+                    if (v.nombre == nombre) return v.como<int>();
+                return -999;
+            };
+            RedScripts& global = RedScripts::global();
+            ScriptRuntime::llamarInicio(conRed, nullptr);
+            CHECK(global.esServidor(), "el script abrio la partida");
+            CHECK(global.oyentes(conRed.instancia) == 3, "el script dejo 3 oyentes");
+            const int puerto = global.sesion().puertoLocal();
+
+            SesionRed sesionCliente;
+            RedScripts cliente(sesionCliente);
+            int eco = 0;
+            std::string textoEco;
+            int dc = 0;
+            cliente.suscribir(&dc, AvisoRed::Recibir, "eco", [&](DatosAvisoRed& d) {
+                MotorScript::LectorMensaje m(d.datos, d.tam);
+                eco = m.entero();
+                textoEco = m.texto();
+            });
+            auto bombearRed = [&](std::function<bool()> listo) {
+                for (int i = 0; i < 600 && !listo(); ++i) {
+                    global.actualizar(0.016f);
+                    cliente.actualizar(0.016f);
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                }
+                return listo();
+            };
+            OpcionesConexionRed oc;
+            oc.clave = "sala";
+            oc.datosEntrada = "malo";
+            cliente.conectar("127.0.0.1", puerto, oc);
+            bombearRed([&] { return cliente.estado() == EstadoRed::Desconectado; });
+            CHECK(campo("rechazados") == 1 &&
+                      cliente.ultimoMotivo() == MotivoRed::RechazadoPorServidor,
+                  "el script rechaza al que pide entrar como 'malo'");
+
+            oc.datosEntrada = "Ivan";
+            cliente.conectar("127.0.0.1", puerto, oc);
+            CHECK(bombearRed([&] { return campo("conectados") == 1; }),
+                  "el script se entera de que entro un jugador");
+            MotorScript::EscritorMensaje m;
+            m.entero(21);
+            cliente.enviar(-1, "hola", m.datos(), m.tam(), FunshiRed::CanalRed::EnOrden);
+            CHECK(bombearRed([&] { return eco != 0; }), "el script contesta");
+            CHECK(campo("recibidos") == 1 && campo("ultimo") == 21,
+                  "el script lee el entero del mensaje");
+            CHECK(eco == 42 && textoEco == "eco", "la respuesta llega armada");
+
+            ScriptRuntime::descargar(conRed, nullptr);
+            CHECK(global.oyentes() == 0, "descargar el script quita sus oyentes");
+            global.desconectar();
+        }
+    }
+
     // 8. Limpieza.
     fs::remove_all(dir, ec);
 

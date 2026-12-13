@@ -123,8 +123,9 @@ const ApiScriptGameObject* tablaApi() {
     return &tabla;
 }
 
-// Solo las tareas (v20) son reales: las prueba el script de tareas de punta a
-// punta. El resto de los servicios queda nulo.
+// Solo las tareas (v20), la red (v14 y v21) y el estado de la red son reales:
+// los prueban los scripts de tareas y de red de punta a punta. El resto de los
+// servicios queda nulo.
 const ScriptServices* tablaServicios() {
     static const ScriptServices servicios = [] {
         ScriptServices s{};
@@ -134,7 +135,26 @@ const ScriptServices* tablaServicios() {
         s.tareaCancelar = &serviciosTareaCancelar;
         s.tareaCancelada = &serviciosTareaCancelada;
         s.esHiloPrincipal = &serviciosEsHiloPrincipal;
-        s.version = 20;
+        s.redIniciarHost = &serviciosRedIniciarHost;
+        s.redConectar = &serviciosRedConectar;
+        s.redCerrar = &serviciosRedCerrar;
+        s.redEstado = &serviciosRedEstado;
+        s.redMiPeerId = &serviciosRedMiPeerId;
+        s.redCantidadPeers = &serviciosRedCantidadPeers;
+        s.redEnviar = &serviciosRedEnviar;
+        s.redRecibir = &serviciosRedRecibir;
+        s.redIniciarServidor = &serviciosRedIniciarServidor;
+        s.redConectarA = &serviciosRedConectarA;
+        s.redExpulsar = &serviciosRedExpulsar;
+        s.redJugadores = &serviciosRedJugadores;
+        s.redPing = &serviciosRedPing;
+        s.redPerdida = &serviciosRedPerdida;
+        s.redUltimoMotivo = &serviciosRedUltimoMotivo;
+        s.redEnviarMensaje = &serviciosRedEnviarMensaje;
+        s.redRecibirMensaje = &serviciosRedRecibirMensaje;
+        s.redSuscribir = &serviciosRedSuscribir;
+        s.redDesuscribir = &serviciosRedDesuscribir;
+        s.version = 21;
         return s;
     }();
     return &servicios;
@@ -224,6 +244,53 @@ std::string fuenteScriptTareas(const std::string& clase) {
         "            });\n"
         "        despues(0.05f, [this] { esperas += 1; });\n"
         "        despues(1000.0f, [this] { esperas += 100; });\n"
+        "    }\n"
+        "    void onUpdate(GameObject*, float) override {}\n"
+        "\n"
+        "    std::vector<::ReflejoScripts::DefCampo>\n"
+        "    camposReflejados() const override { return reflexion(); }\n"
+        "};\n"
+        "\n"
+        "extern \"C\" IScriptBehaviour* FUNSHI_CREAR_COMPORTAMIENTO(\n"
+        "    const MotorScript::ApiScriptGameObject* api) {\n"
+        "    (void)api;\n"
+        "    return new FUNSHI_NOMBRE_CLASE();\n"
+        "}\n";
+}
+
+std::string fuenteScriptRed(const std::string& clase) {
+    return
+        "#include \"Behaviour/IScriptBehaviour.h\"\n"
+        "\n"
+        "class FUNSHI_NOMBRE_CLASE : public IScriptBehaviour {\n"
+        "public:\n"
+        "    int conectados = 0;\n"
+        "    int recibidos = 0;\n"
+        "    int ultimo = 0;\n"
+        "    int rechazados = 0;\n"
+        "\n"
+        "    REFLECT_INICIO(FUNSHI_NOMBRE_CLASE)\n"
+        "        REFLECT_CAMPO(conectados)\n"
+        "        REFLECT_CAMPO(recibidos)\n"
+        "        REFLECT_CAMPO(ultimo)\n"
+        "        REFLECT_CAMPO(rechazados)\n"
+        "    REFLECT_FIN\n"
+        "\n"
+        "    void onStart(GameObject*) override {\n"
+        "        using namespace MotorScript;\n"
+        "        red().alPedirEntrada([this](int, const std::string& texto) {\n"
+        "            if (texto == \"malo\") { ++rechazados; return false; }\n"
+        "            return true;\n"
+        "        });\n"
+        "        red().alConectarJugador([this](int) { ++conectados; });\n"
+        "        red().alRecibir(\"hola\", [this](int jugador, LectorMensaje& m) {\n"
+        "            ++recibidos;\n"
+        "            ultimo = m.entero();\n"
+        "            EscritorMensaje r;\n"
+        "            r.entero(ultimo * 2).texto(\"eco\");\n"
+        "            red().enviar(jugador, \"eco\", r);\n"
+        "        });\n"
+        "        red().iniciarServidor(0, 4, \"sala\");\n"
         "    }\n"
         "    void onUpdate(GameObject*, float) override {}\n"
         "\n"

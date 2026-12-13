@@ -19,6 +19,7 @@
 #ifndef SCRIPTRUNTIME_H
 #define SCRIPTRUNTIME_H
 
+#include <functional>
 #include <string>
 
 #include "ComportamientoCargado.h"
@@ -68,6 +69,11 @@ public:
     // tarea es del comportamiento que la pidio: se cancelan y se esperan al
     // llamar onStop y antes de descargar ese comportamiento.
     static TareasScript& tareas();
+
+    // Lo que un script deja registrado fuera de sus tareas (por ejemplo los
+    // oyentes de red) se suelta con estas funciones: se llaman con la
+    // instancia al detenerla o descargarla, y con nullptr al apagar todo.
+    static void alSoltarScript(std::function<void(const void* instancia)> funcion);
 
     // Resultado de compilar un script (para la barra "Estado" del editor).
     struct ResultadoCarga {

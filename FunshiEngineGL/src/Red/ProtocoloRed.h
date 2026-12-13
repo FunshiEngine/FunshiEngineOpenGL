@@ -28,7 +28,7 @@ namespace FunshiRed {
 constexpr std::uint32_t kMagicPaquete = 0x464E5348u;  // "FNSH"
 // Version del protocolo. Va en el saludo: un cliente y un servidor de
 // versiones distintas no se conectan (el servidor contesta con un rechazo).
-constexpr std::uint16_t kVersionProtocolo = 2;
+constexpr std::uint16_t kVersionProtocolo = 3;
 constexpr int kTamCabeceraPaquete = 14;
 constexpr int kMaxPayloadPaquete = 1180;
 constexpr int kMaxPaqueteTotal = kTamCabeceraPaquete + kMaxPayloadPaquete;
@@ -64,12 +64,18 @@ enum class MotivoRed : std::uint16_t {
     ClaveIncorrecta = 6,
     EnvioPerdido    = 7,  // un mensaje confiable no se pudo entregar
     CerradaLocal    = 8,  // la cerro este lado
+    RechazadoPorServidor = 9,   // el servidor no lo dejo entrar (alPedirEntrada)
+    Expulsado            = 10,  // el servidor lo saco de la partida
+    NombreNoResuelto     = 11,  // la direccion no corresponde a ningun equipo
+    SinEntrada           = 12,  // no completo la entrada a tiempo
 };
 
 struct CabeceraPaquete {
     std::uint32_t magic = kMagicPaquete;
     TipoPaquete tipo = TipoPaquete::DatosUnreliable;
-    std::uint8_t canal = 0;  // 0 = unreliable-sequenced, 1 = reliable
+    // bit 0: confiable. bit 1: mensaje de la API de red de scripts (con tipo
+    // y canal propios), para no mezclarlo con los mensajes crudos.
+    std::uint8_t canal = 0;
     std::uint16_t seq = 0;
     std::uint16_t ack = 0;
     std::uint16_t peerId = 0;

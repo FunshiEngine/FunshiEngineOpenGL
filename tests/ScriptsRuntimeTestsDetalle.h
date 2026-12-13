@@ -47,6 +47,9 @@
 #include "../FunshiEngineGL/src/Behaviour/Reflection/BehaviourReflection.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptServiciosTareas.h"
+#include "../FunshiEngineGL/src/Behaviour/ScriptServiciosRed.h"
+#include "../FunshiEngineGL/src/Behaviour/RedScript.h"
+#include "../FunshiEngineGL/src/Red/RedScripts.h"
 #include "../FunshiEngineGL/src/Hilos/TareasScript.h"
 #include "../FunshiEngineGL/src/Hilos/HiloActual.h"
 #include "../FunshiEngineGL/src/Diagnosticos/RegistroDiagnosticos.h"
@@ -96,6 +99,7 @@ const ApiScriptGameObject* tablaApi();
 bool casiIgual(float a, float b);
 std::string fuenteScript(const std::string& clase);
 std::string fuenteScriptTareas(const std::string& clase);
+std::string fuenteScriptRed(const std::string& clase);
 bool hayCompilador();
 void escribirFuente(const std::string& ruta, const std::string& contenido);
 void tocarFuente(const std::string& ruta);

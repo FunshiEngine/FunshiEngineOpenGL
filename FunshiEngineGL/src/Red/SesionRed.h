@@ -22,6 +22,7 @@
 #include "ProtocoloRed.h"
 #include "SocketUdp.h"
 
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <string>
@@ -38,6 +39,9 @@ enum class EstadoSesion : int {
 
 struct MensajeRecibido {
     int peerId = 0;
+    bool confiable = false;
+    // true: lo mando la API de red de scripts (RedScripts), con su cabecera.
+    bool capa = false;
     std::vector<std::uint8_t> datos;
 };
 
@@ -80,7 +84,12 @@ public:
     bool iniciarHost(std::uint16_t puerto, int maxClientes = 10,
                      const std::string& ipEscucha = std::string());
     bool conectarCliente(const std::string& ip, std::uint16_t puerto);
+    // Igual, con la direccion ya resuelta (sin buscar nombres en la red).
+    bool conectarCliente(const DireccionUdp& direccion);
     void cerrar();
+
+    // Solo el servidor: saca a un jugador y le avisa el motivo.
+    bool expulsar(int peerId, MotivoRed motivo);
 
     void actualizar(float dt);
 
@@ -88,13 +97,17 @@ public:
     // peerDestino > 0: envio directo a ese peer (desde host).
     // Devuelve false si el mensaje no se pudo encolar para algun destino
     // (sin conexion, tamano invalido o cola de confiables llena).
-    bool enviar(int peerDestino, const void* datos, int tam, bool confiable);
+    bool enviar(int peerDestino, const void* datos, int tam, bool confiable,
+                bool capa = false);
 
     // Extrae el proximo mensaje de la cola y devuelve su tamano en bytes.
     // 0: no hay mensajes. Negativo: el buffer no alcanza; el valor es menos
     // el tamano necesario y el mensaje queda en la cola (con buffer nulo o
     // maxTam 0 sirve para preguntar el tamano del proximo mensaje).
     int recibir(int* outPeerId, void* buffer, int maxTam);
+
+    // Saca el proximo mensaje entero de la cola. false si no hay.
+    bool tomarMensaje(MensajeRecibido& out);
 
     // Saca el proximo evento de la cola. false si no hay.
     bool tomarEvento(EventoRed& out);
@@ -111,7 +124,19 @@ public:
     EstadoSesion estado() const noexcept { return estado_; }
     int miPeerId() const noexcept { return miPeerId_; }
     int cantidadPeers() const noexcept;
+    // Ids de los jugadores conectados (en el cliente, solo el servidor: 0).
+    std::vector<int> peersActivos() const;
+    // Ida y vuelta con ese jugador en milisegundos, medida con los pings.
+    // -1 si todavia no hay medida o el jugador no esta.
+    float ping(int peerId) const noexcept;
+    // Fraccion (0 a 1) de paquetes recientes que hubo que reenviar o que no
+    // tuvieron respuesta. -1 si el jugador no esta.
+    float perdida(int peerId) const noexcept;
     std::uint16_t puertoLocal() const noexcept { return socket_.puertoLocal(); }
+
+    // Cuantos confiables mas se le pueden mandar ya a ese jugador (-1: el
+    // jugador no esta). Sirve para no partir un mensaje que no entra entero.
+    int espacioConfiable(int peerId) const noexcept;
 
     // Para pruebas: cuantos paquetes confiables esperan ACK en total.
     int pendientesAck() const noexcept;
@@ -128,6 +153,7 @@ private:
         std::vector<std::uint8_t> paqueteCodificado;
         float tiempoDesdeEnvio = 0.0f;
         float tiempoTotal = 0.0f;
+        bool reenviado = false;
     };
 
     struct PeerRemoto {
@@ -137,6 +163,11 @@ private:
         std::uint64_t token = 0;  // prueba de identidad para la desconexion
         float tiempoSinActividad = 0.0f;
         float tiempoPing = 0.0f;
+        std::uint16_t seqPing = 0;
+        bool esperandoPong = false;
+        std::chrono::steady_clock::time_point envioPing{};
+        float rttMs = -1.0f;
+        float perdida = 0.0f;
         std::uint16_t proxSeqUnrel = 1;
         std::uint16_t proxSeqRel = 1;
         std::uint16_t ultimoSeqUnrelRec = 0;
@@ -177,7 +208,8 @@ private:
                                 const std::uint8_t* payload);
     void manejarDatosRecibidos(PeerRemoto& peer, const CabeceraPaquete& cab,
                                const std::uint8_t* payload);
-    bool enviarAPeer(PeerRemoto& peer, const void* datos, int tam, bool confiable);
+    bool enviarAPeer(PeerRemoto& peer, const void* datos, int tam, bool confiable,
+                     bool capa);
     void enviarPaquete(const DireccionUdp& dest, TipoPaquete tipo,
                        std::uint16_t peerId, std::uint16_t ack = 0,
                        const void* payload = nullptr, int tamPayload = 0);
@@ -191,6 +223,9 @@ private:
     MotivoRed validarSaludo(const CabeceraPaquete& cab, const std::uint8_t* payload,
                             int tamMinimo) const;
     void soltarPeerHost(PeerRemoto& peer, MotivoRed motivo);
+    const PeerRemoto* peerPorId(int peerId) const noexcept;
+    void recibirPong(PeerRemoto& peer, std::uint16_t seq);
+    static void anotarPerdida(PeerRemoto& peer, bool perdido) noexcept;
     void cerrarPorMotivo(MotivoRed motivo);
     void reiniciar();
 };

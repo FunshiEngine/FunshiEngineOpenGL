@@ -31,6 +31,7 @@
 #include <vector>
 #include "ScriptAudioHandles.h"
 #include "ScriptServiciosTareas.h"
+#include "ScriptServiciosRed.h"
 #include "../Objetos/GameObject.h"
 #include "../Objetos/GameObjectFactory.h"
 #include "../Objetos/ClonadorObjetos.h"
@@ -163,14 +164,7 @@ bool serviciosInterfazNativaEstablecerPosicionWidget(void* interfaz, const char*
 bool serviciosInterfazNativaBotonSobre(const void* interfaz, const char* idWidget);
 bool serviciosInterfazNativaEstablecerTexturaWidget(void* interfaz, const char* idWidget, const char* ruta);
 bool serviciosFijarCamaraActiva(void* objetoCamara);
-bool serviciosRedIniciarHost(int puerto, int maxClientes);
-bool serviciosRedConectar(const char* ip, int puerto);
-void serviciosRedCerrar();
-int serviciosRedEstado();
-int serviciosRedMiPeerId();
-int serviciosRedCantidadPeers();
-bool serviciosRedEnviar(int peerDestino, const void* datos, int tam, bool confiable);
-int serviciosRedRecibir(int* outPeerId, void* buffer, int maxTam);
+// Red (v14 y v21): ver ScriptServiciosRed.h.
 // Tareas (v20) y guardia de hilo: ver ScriptServiciosTareas.h.
 
 // Envuelve una funcion de las tablas de scripts: fuera del hilo principal no

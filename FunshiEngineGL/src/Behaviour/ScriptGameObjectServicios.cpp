@@ -19,7 +19,6 @@
 #include "ScriptGameObjectDetalle.h"
 #include "../Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../Scenes/Registro/PropiedadesEscenaRaiz.h"
-#include "../Red/SesionRed.h"
 
 namespace MotorScript {
 
@@ -252,7 +251,19 @@ const ScriptServices* tablaServicios() {
         /* .tareaCancelar     = */ serviciosTareaCancelar,
         /* .tareaCancelada    = */ serviciosTareaCancelada,
         /* .esHiloPrincipal   = */ serviciosEsHiloPrincipal,
-        /* .version           = */ 20,
+        /* --- v21 (runtime v26): red para partidas --- */
+        /* .redIniciarServidor = */ SOLO_HILO_PRINCIPAL(serviciosRedIniciarServidor),
+        /* .redConectarA      = */ SOLO_HILO_PRINCIPAL(serviciosRedConectarA),
+        /* .redExpulsar       = */ SOLO_HILO_PRINCIPAL(serviciosRedExpulsar),
+        /* .redJugadores      = */ SOLO_HILO_PRINCIPAL(serviciosRedJugadores),
+        /* .redPing           = */ SOLO_HILO_PRINCIPAL(serviciosRedPing),
+        /* .redPerdida        = */ SOLO_HILO_PRINCIPAL(serviciosRedPerdida),
+        /* .redUltimoMotivo   = */ SOLO_HILO_PRINCIPAL(serviciosRedUltimoMotivo),
+        /* .redEnviarMensaje  = */ SOLO_HILO_PRINCIPAL(serviciosRedEnviarMensaje),
+        /* .redRecibirMensaje = */ SOLO_HILO_PRINCIPAL(serviciosRedRecibirMensaje),
+        /* .redSuscribir      = */ SOLO_HILO_PRINCIPAL(serviciosRedSuscribir),
+        /* .redDesuscribir    = */ SOLO_HILO_PRINCIPAL(serviciosRedDesuscribir),
+        /* .version           = */ 21,
     };
     return &tabla;
 }

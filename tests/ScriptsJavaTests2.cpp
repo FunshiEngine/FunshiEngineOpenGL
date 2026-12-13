@@ -432,6 +432,96 @@ int main() {
         }
     }
 
+    // Red desde Java: el script abre la partida con clave, decide quien
+    // entra, recibe un mensaje armado y contesta; descargar quita sus oyentes.
+    {
+        using namespace FunshiRed;
+        const std::string fuenteRed = (dir / "ConRedJava.java").string();
+        {
+            std::ofstream f(fuenteRed);
+            f << "public class ConRedJava implements Comportamiento {\n"
+                 "    public int conectados = 0;\n"
+                 "    public int ultimo = 0;\n"
+                 "    public int rechazados = 0;\n"
+                 "    @Override public void iniciar(long o) {\n"
+                 "        Red.alPedirEntrada((j, texto) -> {\n"
+                 "            if (texto.equals(\"malo\")) { rechazados++; return false; }\n"
+                 "            return true;\n"
+                 "        });\n"
+                 "        Red.alConectarJugador(j -> conectados++);\n"
+                 "        Red.alRecibir(\"hola\", (j, m) -> {\n"
+                 "            ultimo = m.entero();\n"
+                 "            String nombre = m.texto();\n"
+                 "            Red.enviar(j, \"eco\", new EscritorMensaje().entero(ultimo * 2)\n"
+                 "                .texto(\"eco \" + nombre), Red.EN_ORDEN);\n"
+                 "        });\n"
+                 "        Red.iniciarServidor(0, 4, \"sala\");\n"
+                 "    }\n"
+                 "    @Override public void actualizar(long o, double dt) {}\n"
+                 "}\n";
+        }
+        ComportamientoCargado conRed;
+        std::string errorRed;
+        const bool okRed =
+            ScriptRuntime::compilarYCargar(fuenteRed, "ConRedJava", conRed, errorRed);
+        CHECK(okRed, "el script Java con red compila y carga");
+        if (!okRed) std::cout << "  Error: " << errorRed << std::endl;
+        if (okRed) {
+            auto campo = [&](const char* nombre) {
+                const auto vals = ScriptRuntime::extraer(conRed);
+                const ValorCampo* v = buscar(vals, nombre);
+                return v ? v->como<int>() : -999;
+            };
+            RedScripts& global = RedScripts::global();
+            ScriptRuntime::llamarInicio(conRed, nullptr);
+            CHECK(global.esServidor(), "Java: el script abrio la partida");
+            CHECK(global.oyentes(conRed.instancia) == 3, "Java: el script dejo 3 oyentes");
+            SesionRed sesionCliente;
+            RedScripts cliente(sesionCliente);
+            int eco = 0;
+            std::string textoEco;
+            int dc = 0;
+            cliente.suscribir(&dc, AvisoRed::Recibir, "eco", [&](DatosAvisoRed& d) {
+                if (d.tam >= 6) {
+                    std::memcpy(&eco, d.datos, 4);
+                    const int n = d.datos[4] | (d.datos[5] << 8);
+                    if (6 + n <= d.tam)
+                        textoEco.assign(reinterpret_cast<const char*>(d.datos + 6),
+                                        static_cast<std::size_t>(n));
+                }
+            });
+            auto bombear = [&](const std::function<bool()>& listo) {
+                for (int i = 0; i < 600 && !listo(); ++i) {
+                    global.actualizar(0.016f);
+                    cliente.actualizar(0.016f);
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                }
+                return listo();
+            };
+            const int puerto = global.sesion().puertoLocal();
+            OpcionesConexionRed oc;
+            oc.clave = "sala";
+            oc.datosEntrada = "malo";
+            cliente.conectar("127.0.0.1", puerto, oc);
+            bombear([&] { return cliente.estado() == EstadoRed::Desconectado; });
+            CHECK(campo("rechazados") == 1 &&
+                      cliente.ultimoMotivo() == MotivoRed::RechazadoPorServidor,
+                  "Java: alPedirEntrada deja afuera a 'malo'");
+            oc.datosEntrada = "Ivan";
+            cliente.conectar("127.0.0.1", puerto, oc);
+            CHECK(bombear([&] { return campo("conectados") == 1; }),
+                  "Java: alConectarJugador se entera");
+            const unsigned char hola[] = {21, 0, 0, 0, 3, 0, 'A', 'n', 'a'};
+            cliente.enviar(-1, "hola", hola, sizeof(hola), CanalRed::EnOrden);
+            CHECK(bombear([&] { return eco != 0; }), "Java: el script contesta");
+            CHECK(campo("ultimo") == 21 && eco == 42 && textoEco == "eco Ana",
+                  "Java: LectorMensaje y EscritorMensaje arman y leen el mensaje");
+            ScriptRuntime::descargar(conRed);
+            CHECK(global.oyentes() == 0, "Java: descargar quita los oyentes del script");
+            global.desconectar();
+        }
+    }
+
     fs::remove_all(dir, ec);
     std::cout << "ScriptsJava: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

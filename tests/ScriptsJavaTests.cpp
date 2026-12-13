@@ -325,15 +325,15 @@ const ScriptServices* tablaServicios() {
         // --- v13 (runtime v18) ---
         [](const void*, const char*) { return false; },  // interfazNativaBotonSobre
         [](void*, const char*, const char*) { return true; },  // interfazNativaEstablecerTexturaWidget
-        // --- v14 (runtime v19): red UDP ---
-        [](int, int) { return false; },          // redIniciarHost
-        [](const char*, int) { return false; },  // redConectar
-        []() {},                                 // redCerrar
-        []() { return 0; },                      // redEstado
-        []() { return -1; },                     // redMiPeerId
-        []() { return 0; },                      // redCantidadPeers
-        [](int, const void*, int, bool) { return false; },  // redEnviar
-        [](int*, void*, int) { return 0; },      // redRecibir
+        // --- v14 (runtime v19): red UDP (real: la prueba el script de red) ---
+        &serviciosRedIniciarHost,
+        &serviciosRedConectar,
+        &serviciosRedCerrar,
+        &serviciosRedEstado,
+        &serviciosRedMiPeerId,
+        &serviciosRedCantidadPeers,
+        &serviciosRedEnviar,
+        &serviciosRedRecibir,
         // --- v15 (runtime v20): consultas multiples, distancia y listado HUD ---
         [](const char*, void**, int) { return 0; },          // objetosPorEtiqueta
         [](const char*, void**, int) { return 0; },          // objetosPorNombre
@@ -384,7 +384,19 @@ const ScriptServices* tablaServicios() {
         [](int) { return false; },
         []() { return false; },
         []() { return true; },
-        20,  // version
+        // --- v21 (runtime v26): red para partidas (real) ---
+        &serviciosRedIniciarServidor,
+        &serviciosRedConectarA,
+        &serviciosRedExpulsar,
+        &serviciosRedJugadores,
+        &serviciosRedPing,
+        &serviciosRedPerdida,
+        &serviciosRedUltimoMotivo,
+        &serviciosRedEnviarMensaje,
+        &serviciosRedRecibirMensaje,
+        &serviciosRedSuscribir,
+        &serviciosRedDesuscribir,
+        21,  // version
     };
     return &servicios;
 }

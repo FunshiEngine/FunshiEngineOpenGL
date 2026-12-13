@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 25;
+constexpr int versionRuntimeScript = 26;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -183,6 +183,20 @@ namespace MotorScript {
 // objeto. Los scripts acceden via `this->servicios->...` (IScriptBehaviour
 // expone el puntero `servicios`).
 //
+// Lo que recibe un oyente de red (v21). Los punteros valen solo durante la
+// llamada; para guardar los datos hay que copiarlos.
+struct AvisoRedScript {
+    int aviso;          // 1..7, ver redSuscribir
+    int jugador;        // quien entro, se fue, pidio entrar o mando el mensaje
+    int motivo;         // por que se corto o fallo (ver MotivoRed)
+    const char* tipo;   // Recibir: tipo del mensaje
+    const void* datos;  // Recibir: bytes del mensaje
+    int tam;
+    int canal;          // Recibir: 0 no confiable, 1 confiable, 2 en orden
+    const char* texto;  // PedirEntrada: lo que mando el jugador al conectar
+    bool aceptar;       // PedirEntrada: ponerlo en false lo deja afuera
+};
+
 // Convencion APPEND-ONLY igual que ApiScriptGameObject, con campo `version`
 // final para guardas `if (servicios->version >= N)`.
 struct ScriptServices {
@@ -490,6 +504,56 @@ struct ScriptServices {
     // Dentro de un trabajo: true si se cancelo su tarea.
     bool (*tareaCancelada)();
     bool (*esHiloPrincipal)();
+
+    // --- v21 (runtime v26): red para partidas ---
+    // Las funciones v14 siguen andando: redIniciarHost es iniciarServidor
+    // sin clave, redCerrar desconecta, redEstado da 0 desconectado,
+    // 1 servidor, 2 conectando y 3 conectado, y redEnviar/redRecibir mandan
+    // bytes sueltos entre jugadores que ya entraron.
+    // Abre la partida en ese puerto (0: uno libre). clave vacia o nula:
+    // entra cualquiera. idJuego != 0 deja afuera a otros juegos. ipEscucha
+    // vacia: todas las interfaces. jugadorLocal false: servidor dedicado, sin
+    // jugador 0.
+    bool (*redIniciarServidor)(int puerto, int maxJugadores, const char* clave,
+                               unsigned idJuego, const char* ipEscucha,
+                               bool jugadorLocal);
+    // direccion puede ser una IP o un nombre ("mi-servidor.com"); un nombre
+    // se busca sin trabar el juego. datosEntrada es un texto para el
+    // servidor (por ejemplo el nombre del jugador, hasta 256 bytes). El
+    // resultado llega por los avisos Conectarse o FallarConexion.
+    bool (*redConectarA)(const char* direccion, int puerto, const char* clave,
+                         const char* datosEntrada, unsigned idJuego);
+    // Solo el servidor. El jugador se entera con el motivo Expulsado.
+    bool (*redExpulsar)(int jugador);
+    // Ids de los jugadores en la partida (incluido el 0 del servidor y el
+    // propio). Llena hasta maxCantidad y devuelve el total.
+    int (*redJugadores)(int* salida, int maxCantidad);
+    // Ida y vuelta en milisegundos (-1 si no se sabe) y fraccion de paquetes
+    // perdidos (0..1). En el cliente, del servidor (jugador 0).
+    float (*redPing)(int jugador);
+    float (*redPerdida)(int jugador);
+    // Motivo de la ultima desconexion o falla (0 ninguno).
+    int (*redUltimoMotivo)();
+    // destino -1: a todos (servidor) o al servidor (cliente). tipo: hasta 32
+    // letras. canal 0 no confiable (hasta 1100 bytes), 1 confiable, 2 en
+    // orden (hasta 64 KB).
+    bool (*redEnviarMensaje)(int destino, const char* tipo, const void* datos,
+                             int tam, int canal);
+    // Mensajes que no tomo ningun oyente. Devuelve 1 si saco uno (outTam con
+    // su tamano), 0 si no hay, y -1 si buffer es chico: outTam dice cuanto
+    // hace falta y el mensaje queda para la proxima.
+    int (*redRecibirMensaje)(int* outJugador, char* outTipo, int maxTipo,
+                             int* outCanal, void* buffer, int maxTam, int* outTam);
+    // Llama a oyente en el hilo principal cada vez que pasa `aviso`:
+    // 1 ConectarJugador, 2 DesconectarJugador, 3 Conectarse, 4 FallarConexion,
+    // 5 PerderConexion, 6 PedirEntrada, 7 Recibir (tipo vacio o nulo: todos;
+    // si no, solo ese tipo). El oyente es del script que lo registra y se
+    // quita solo al detenerlo. liberar (opcional) se llama una sola vez al
+    // quitarlo. Devuelve un id > 0, o 0 si no se pudo (y ya llamo a liberar).
+    int (*redSuscribir)(int aviso, const char* tipo,
+                        void (*oyente)(void* datos, AvisoRedScript* aviso),
+                        void (*liberar)(void* datos), void* datos);
+    bool (*redDesuscribir)(int id);
 
     // Version de la tabla (siempre al final).
     int version;

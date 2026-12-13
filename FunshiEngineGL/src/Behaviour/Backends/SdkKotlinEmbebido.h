@@ -165,6 +165,12 @@ object Tareas {
     fun esHiloPrincipal(): Boolean = Nativo.esHiloPrincipal()
 }
 
+// Red: se usa la clase Red del SDK (la misma que en Java) con lambdas:
+//
+//   Red.iniciarServidor(7777)
+//   Red.alRecibir("disparo") { jugador, m -> val x = m.real() }
+//   Red.enviarATodos("disparo", EscritorMensaje().real(x), Red.EN_ORDEN)
+
 abstract class ScriptFunshi : Comportamiento {
     override fun iniciar(objeto: Long) {
         iniciar(Entidad(objeto))

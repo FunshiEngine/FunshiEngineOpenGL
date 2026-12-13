@@ -17,7 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
-#include "../Red/SesionRed.h"
+#include "../Red/RedScripts.h"
 
 void GameScene::emitirParticulas(float deltaTime) {
     if (deltaTime <= 0.0f) return;
@@ -259,9 +259,13 @@ void GameScene::update(float value) {
     // (GameObject::update escribe en los Transforms via RigidBody).
     procesarColaCompilacion();
     // La red avanza aunque el juego este en pausa o se mueva un gizmo: si no,
-    // los otros jugadores dejan de recibir pings y se desconectan. Lo que
-    // llega en la pausa espera en la cola hasta que los scripts lo lean.
-    if (start) FunshiRed::sesionRedGlobal().actualizar(value);
+    // los otros jugadores dejan de recibir pings y se desconectan. Los avisos
+    // que llegan en la pausa esperan y se entregan al seguir.
+    if (start) {
+        FunshiRed::RedScripts& red = FunshiRed::RedScripts::global();
+        red.retenerAvisos(gizmoInUse() || simulacionPausada);
+        red.actualizar(value);
+    }
     if (start && !gizmoInUse() && !simulacionPausada) {
         // Tareas de scripts: resultados de trabajos en segundo plano, lo
         // pedido para el hilo principal y esperas cumplidas, antes de los

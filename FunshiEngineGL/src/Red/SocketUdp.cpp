@@ -63,6 +63,15 @@ bool DireccionUdp::desdeTexto(const std::string& host, std::uint16_t puertoHost,
         return true;
     }
 
+#ifdef _WIN32
+    // getaddrinfo necesita Winsock iniciado aunque todavia no haya socket (la
+    // resolucion puede correr en otro hilo, antes de abrir el cliente).
+    WSADATA wsa{};
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return false;
+    struct LimpiarWsa {
+        ~LimpiarWsa() { WSACleanup(); }
+    } limpiarWsa;
+#endif
     addrinfo hints{};
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_DGRAM;
@@ -75,6 +84,11 @@ bool DireccionUdp::desdeTexto(const std::string& host, std::uint16_t puertoHost,
     out.puerto = puertoHost;
     freeaddrinfo(res);
     return true;
+}
+
+bool DireccionUdp::esIpLiteral(const std::string& host) {
+    in_addr addr{};
+    return !host.empty() && inet_pton(AF_INET, host.c_str(), &addr) == 1;
 }
 
 std::string DireccionUdp::aTexto() const {

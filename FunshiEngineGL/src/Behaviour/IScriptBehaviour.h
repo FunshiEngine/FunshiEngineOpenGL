@@ -20,6 +20,7 @@
 #define ISCRIPTBEHAVIOUR_H
 #include "Reflection/BehaviourReflection.h"
 #include "ScriptGameObject.h"
+#include "RedScript.h"
 
 #include <functional>
 #include <utility>
@@ -130,6 +131,9 @@ public:
     bool esHiloPrincipal() const {
         return !servicios || servicios->version < 20 || servicios->esHiloPrincipal();
     }
+
+    // --- Red (servicios v21): ver RedScript.h ---
+    MotorScript::Red red() const { return MotorScript::Red(servicios); }
 
     // Campos editables (SerializeField). Los scripts que usan las macros
     // REFLECT_* la implementan automaticamente; sin reflexion devuelve vacio.

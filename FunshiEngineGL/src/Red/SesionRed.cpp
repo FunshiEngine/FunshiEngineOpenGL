@@ -91,11 +91,21 @@ bool SesionRed::iniciarHost(std::uint16_t puerto, int maxClientes,
 }
 
 bool SesionRed::conectarCliente(const std::string& ip, std::uint16_t puerto) {
+    DireccionUdp dirHost{};
+    if (!DireccionUdp::desdeTexto(ip, puerto, dirHost)) {
+        cerrar();
+        eventos_.clear();
+        ultimoMotivo_ = MotivoRed::NombreNoResuelto;
+        return false;
+    }
+    return conectarCliente(dirHost);
+}
+
+bool SesionRed::conectarCliente(const DireccionUdp& dirHost) {
     cerrar();
     eventos_.clear();
     ultimoMotivo_ = MotivoRed::Ninguno;
-    DireccionUdp dirHost{};
-    if (!DireccionUdp::desdeTexto(ip, puerto, dirHost)) return false;
+    if (!dirHost.valida()) return false;
     if (!socket_.abrirCliente()) return false;
 
     peers_[0] = PeerRemoto{};
@@ -130,6 +140,22 @@ void SesionRed::cerrar() {
         ultimoMotivo_ = MotivoRed::CerradaLocal;
     }
     reiniciar();
+}
+
+bool SesionRed::expulsar(int peerId, MotivoRed motivo) {
+    if (estado_ != EstadoSesion::Host || peerId < 1 || peerId > kMaxClientes ||
+        !peers_[peerId].activo)
+        return false;
+    PeerRemoto& peer = peers_[peerId];
+    std::uint8_t token[8];
+    escribirU64(token, peer.token);
+    // El aviso no es confiable: se manda dos veces. Si igual se pierde, el
+    // cliente se entera al rato porque el servidor deja de contestarle.
+    for (int i = 0; i < 2; ++i)
+        enviarPaquete(peer.direccion, TipoPaquete::Desconexion, 0,
+                      static_cast<std::uint16_t>(motivo), token, sizeof(token));
+    soltarPeerHost(peer, motivo);
+    return true;
 }
 
 void SesionRed::cerrarPorMotivo(MotivoRed motivo) {
@@ -168,12 +194,74 @@ int SesionRed::cantidadPeers() const noexcept {
     return (estado_ == EstadoSesion::Conectado) ? 1 : 0;
 }
 
+std::vector<int> SesionRed::peersActivos() const {
+    std::vector<int> ids;
+    if (estado_ == EstadoSesion::Host) {
+        for (int i = 1; i <= kMaxClientes; ++i)
+            if (peers_[i].activo) ids.push_back(i);
+    } else if (estado_ == EstadoSesion::Conectado && peers_[0].activo) {
+        ids.push_back(0);
+    }
+    return ids;
+}
+
+const SesionRed::PeerRemoto* SesionRed::peerPorId(int peerId) const noexcept {
+    if (estado_ == EstadoSesion::Host) {
+        if (peerId >= 1 && peerId <= kMaxClientes && peers_[peerId].activo)
+            return &peers_[peerId];
+        return nullptr;
+    }
+    if (estado_ == EstadoSesion::Conectado && peerId == 0 && peers_[0].activo)
+        return &peers_[0];
+    return nullptr;
+}
+
+int SesionRed::espacioConfiable(int peerId) const noexcept {
+    const PeerRemoto* peer = peerPorId(peerId);
+    if (!peer) return -1;
+    return kMaxPendientes - static_cast<int>(peer->pendientes.size());
+}
+
+float SesionRed::ping(int peerId) const noexcept {
+    const PeerRemoto* peer = peerPorId(peerId);
+    return peer ? peer->rttMs : -1.0f;
+}
+
+float SesionRed::perdida(int peerId) const noexcept {
+    const PeerRemoto* peer = peerPorId(peerId);
+    return peer ? peer->perdida : -1.0f;
+}
+
+void SesionRed::anotarPerdida(PeerRemoto& peer, bool perdido) noexcept {
+    // Promedio movil: cada paquete pesa un 10 %.
+    peer.perdida = peer.perdida * 0.9f + (perdido ? 0.1f : 0.0f);
+}
+
+void SesionRed::recibirPong(PeerRemoto& peer, std::uint16_t seq) {
+    peer.tiempoSinActividad = 0.0f;
+    if (!peer.esperandoPong || seq != peer.seqPing) return;
+    peer.esperandoPong = false;
+    const float muestra = std::chrono::duration<float, std::milli>(
+                              std::chrono::steady_clock::now() - peer.envioPing)
+                              .count();
+    peer.rttMs = peer.rttMs < 0.0f ? muestra : peer.rttMs * 0.875f + muestra * 0.125f;
+    anotarPerdida(peer, false);
+}
+
 int SesionRed::pendientesAck() const noexcept {
     int total = 0;
     for (int i = 0; i <= kMaxClientes; ++i) {
         if (peers_[i].activo) total += static_cast<int>(peers_[i].pendientes.size());
     }
     return total;
+}
+
+bool SesionRed::tomarMensaje(MensajeRecibido& out) {
+    if (socket_.abierto() && estado_ != EstadoSesion::Desconectado) procesarEntrantes();
+    if (colaRecibidos_.empty()) return false;
+    out = std::move(colaRecibidos_.front());
+    colaRecibidos_.pop_front();
+    return true;
 }
 
 bool SesionRed::tomarEvento(EventoRed& out) {
@@ -288,6 +376,7 @@ void SesionRed::soltarPeerHost(PeerRemoto& peer, MotivoRed motivo) {
 void SesionRed::confirmarAck(PeerRemoto& peer, std::uint16_t seqAck) {
     for (auto it = peer.pendientes.begin(); it != peer.pendientes.end(); ++it) {
         if (it->seq == seqAck) {
+            if (!it->reenviado) anotarPerdida(peer, false);
             peer.pendientes.erase(it);
             return;
         }
@@ -343,6 +432,8 @@ void SesionRed::manejarDatosRecibidos(PeerRemoto& peer, const CabeceraPaquete& c
     if (colaRecibidos_.size() >= kMaxColaRecibidos) colaRecibidos_.pop_front();
     MensajeRecibido msg;
     msg.peerId = peer.id;
+    msg.confiable = (cab.canal & 1u) != 0;
+    msg.capa = (cab.canal & 2u) != 0;
     if (payload && cab.payloadTam > 0) {
         msg.datos.assign(payload, payload + cab.payloadTam);
     }
@@ -408,10 +499,10 @@ void SesionRed::procesarPaqueteHost(const DireccionUdp& origen, const CabeceraPa
             break;
         case TipoPaquete::Ping:
             peer->tiempoSinActividad = 0.0f;
-            enviarPaquete(peer->direccion, TipoPaquete::Pong, 0);
+            enviarPaquete(peer->direccion, TipoPaquete::Pong, 0, cab.ack);
             break;
         case TipoPaquete::Pong:
-            peer->tiempoSinActividad = 0.0f;
+            recibirPong(*peer, cab.ack);
             break;
         case TipoPaquete::Desconexion:
             // Solo vale con el token que se le dio a ese jugador: un paquete
@@ -470,15 +561,17 @@ void SesionRed::procesarPaqueteCliente(const DireccionUdp& origen, const Cabecer
         case TipoPaquete::Ping:
             peers_[0].tiempoSinActividad = 0.0f;
             enviarPaquete(peers_[0].direccion, TipoPaquete::Pong,
-                          static_cast<std::uint16_t>(std::max(0, miPeerId_)));
+                          static_cast<std::uint16_t>(std::max(0, miPeerId_)), cab.ack);
             break;
         case TipoPaquete::Pong:
-            peers_[0].tiempoSinActividad = 0.0f;
+            recibirPong(peers_[0], cab.ack);
             break;
         case TipoPaquete::Desconexion:
             if (estado_ == EstadoSesion::Conectado && payload && cab.payloadTam >= 8 &&
                 leerU64(payload) == miToken_) {
-                cerrarPorMotivo(MotivoRed::CerradaPorOtro);
+                // El servidor puede mandar el motivo (expulsado, rechazado).
+                cerrarPorMotivo(cab.ack != 0 ? static_cast<MotivoRed>(cab.ack)
+                                             : MotivoRed::CerradaPorOtro);
             }
             break;
         case TipoPaquete::DatosUnreliable:
@@ -541,8 +634,12 @@ void SesionRed::actualizar(float dt) {
 
         if (peer.tiempoPing >= kIntervaloPing) {
             peer.tiempoPing = 0.0f;
+            if (peer.esperandoPong) anotarPerdida(peer, true);
+            peer.seqPing = static_cast<std::uint16_t>(peer.seqPing + 1);
+            peer.esperandoPong = true;
+            peer.envioPing = std::chrono::steady_clock::now();
             enviarPaquete(peer.direccion, TipoPaquete::Ping,
-                          static_cast<std::uint16_t>(std::max(0, miPeerId_)));
+                          static_cast<std::uint16_t>(std::max(0, miPeerId_)), peer.seqPing);
         }
 
         for (auto& env : peer.pendientes) {
@@ -553,6 +650,8 @@ void SesionRed::actualizar(float dt) {
             if (env.tiempoTotal >= kTimeoutPeer) return MotivoRed::EnvioPerdido;
             if (env.tiempoDesdeEnvio >= kIntervaloRetransmitir) {
                 env.tiempoDesdeEnvio = 0.0f;
+                env.reenviado = true;
+                anotarPerdida(peer, true);
                 enviarCrudo(peer.direccion, env.paqueteCodificado.data(),
                             static_cast<int>(env.paqueteCodificado.size()));
             }
@@ -573,12 +672,13 @@ void SesionRed::actualizar(float dt) {
     }
 }
 
-bool SesionRed::enviarAPeer(PeerRemoto& peer, const void* datos, int tam, bool confiable) {
+bool SesionRed::enviarAPeer(PeerRemoto& peer, const void* datos, int tam, bool confiable,
+                            bool capa) {
     if (!peer.activo || !datos || tam <= 0 || tam > kMaxPayloadPaquete) return false;
     if (confiable && static_cast<int>(peer.pendientes.size()) >= kMaxPendientes) return false;
     CabeceraPaquete cab{};
     cab.tipo = confiable ? TipoPaquete::DatosReliable : TipoPaquete::DatosUnreliable;
-    cab.canal = confiable ? 1 : 0;
+    cab.canal = static_cast<std::uint8_t>((confiable ? 1u : 0u) | (capa ? 2u : 0u));
     cab.seq = confiable ? peer.proxSeqRel++ : peer.proxSeqUnrel++;
     cab.peerId = static_cast<std::uint16_t>(std::max(0, miPeerId_));
     cab.payloadTam = static_cast<std::uint16_t>(tam);
@@ -597,7 +697,8 @@ bool SesionRed::enviarAPeer(PeerRemoto& peer, const void* datos, int tam, bool c
     return true;
 }
 
-bool SesionRed::enviar(int peerDestino, const void* datos, int tam, bool confiable) {
+bool SesionRed::enviar(int peerDestino, const void* datos, int tam, bool confiable,
+                       bool capa) {
     if (!socket_.abierto() || !datos || tam <= 0 || tam > kMaxPayloadPaquete) return false;
     if (estado_ == EstadoSesion::Host) {
         if (peerDestino < 0) {
@@ -606,18 +707,18 @@ bool SesionRed::enviar(int peerDestino, const void* datos, int tam, bool confiab
             for (int i = 1; i <= maxClientes_; ++i) {
                 if (peers_[i].activo) {
                     alguno = true;
-                    if (!enviarAPeer(peers_[i], datos, tam, confiable)) todos = false;
+                    if (!enviarAPeer(peers_[i], datos, tam, confiable, capa)) todos = false;
                 }
             }
             return alguno && todos;
         }
         if (peerDestino >= 1 && peerDestino <= maxClientes_ && peers_[peerDestino].activo) {
-            return enviarAPeer(peers_[peerDestino], datos, tam, confiable);
+            return enviarAPeer(peers_[peerDestino], datos, tam, confiable, capa);
         }
         return false;
     }
     if (estado_ == EstadoSesion::Conectado && peers_[0].activo) {
-        return enviarAPeer(peers_[0], datos, tam, confiable);
+        return enviarAPeer(peers_[0], datos, tam, confiable, capa);
     }
     return false;
 }

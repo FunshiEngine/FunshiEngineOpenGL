@@ -476,6 +476,21 @@ jint nativoTareaDespues(JNIEnv*, jclass, jfloat segundos, jobject funcion);
 jboolean nativoTareaCancelar(JNIEnv*, jclass, jint id);
 jboolean nativoTareaCancelada(JNIEnv*, jclass);
 jboolean nativoEsHiloPrincipal(JNIEnv*, jclass);
+jboolean nativoRedIniciarServidor(JNIEnv*, jclass, jint puerto, jint maxJugadores, jstring clave,
+                                  jint idJuego, jstring ipEscucha, jboolean jugadorLocal);
+jboolean nativoRedConectar(JNIEnv*, jclass, jstring direccion, jint puerto, jstring clave,
+                           jstring datosEntrada, jint idJuego);
+void nativoRedDesconectar(JNIEnv*, jclass);
+jboolean nativoRedExpulsar(JNIEnv*, jclass, jint jugador);
+jint nativoRedEstado(JNIEnv*, jclass);
+jint nativoRedMiId(JNIEnv*, jclass);
+jintArray nativoRedJugadores(JNIEnv*, jclass);
+jfloat nativoRedPing(JNIEnv*, jclass, jint jugador);
+jfloat nativoRedPerdida(JNIEnv*, jclass, jint jugador);
+jint nativoRedUltimoMotivo(JNIEnv*, jclass);
+jboolean nativoRedEnviar(JNIEnv*, jclass, jint destino, jstring tipo, jbyteArray datos, jint canal);
+jint nativoRedSuscribir(JNIEnv*, jclass, jint aviso, jstring tipo, jobject oyente);
+jboolean nativoRedDesuscribir(JNIEnv*, jclass, jint id);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
 bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
                               std::string& sdkDirOut,
@@ -496,6 +511,9 @@ namespace BackendJavaDetalle {
 extern const char* SRC_COMPORTAMIENTO;
 extern const char* SRC_NATIVO;
 extern const char* SRC_CARGADOR;
+extern const char* SRC_RED;
+extern const char* SRC_ESCRITOR_MENSAJE;
+extern const char* SRC_LECTOR_MENSAJE;
 
 }  // namespace BackendJavaDetalle
 using namespace BackendJavaDetalle;
