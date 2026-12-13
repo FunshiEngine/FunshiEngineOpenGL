@@ -548,6 +548,13 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── UIRenderer.h/.cpp          ← dibuja la interfaz de juego nativa con el
         │   │                                draw list de ImGui (el unico punto del sistema
         │   │                                que sabe de ImGui) y cachea las texturas
+        │   ├── UI/                        ← Canvas en modo Cámara y Mundo
+        │   │   ├── AtlasFuente.h/.cpp     ← atlas SDF de Noto Sans (ASCII, Latin-1 y €),
+        │   │   │                            medidas de glifos y corte de líneas
+        │   │   ├── GeometriaCanvas.h/.cpp ← quads del lienzo ya colocado sobre el plano
+        │   │   │                            del Canvas (paneles, imágenes y texto)
+        │   │   └── CanvasRenderer3D.h/.cpp ← sube esos quads por Canvas y los dibuja con
+        │   │                                el shader "ui3d" (prueba de profundidad)
         │   ├── GrillaRenderer.h/.cpp       ← geometría/lógica de grilla infinita
         │   ├── GuiaEje.h/.cpp              ← guía de eje con contraste
         │   ├── TextureGL.h/.cpp            ← wrapper de textura 2D + cubemap
@@ -751,6 +758,11 @@ FunshiEngineGL/                          ← raíz del repo
             │                                escena: recorre TODOS los objetos y devuelve las
             │                                InterfaceComponent activas y con ruta, ordenadas por
             │                                z (lógica pura, sin GL ni GUI, probada headless)
+            ├── Juego/Canvas3D.h/.cpp     ← Canvas en modo Cámara y Mundo: su plano, los
+            │                                cortes del rayo del ratón y la oclusión por
+            │                                colisionadores
+            ├── Juego/PlanoCanvas.h/.cpp  ← plano de un Canvas: delante de una cámara o en
+            │                                el XY de un Transform; píxel ↔ punto de mundo
             ├── GizmoController.h/.cpp   ← gizmo ImGuizmo + picking (desde GameScene): estado
             │                                (operación/global/listo), arrastre con
             │                                TransformComando (historial) y congelación de
@@ -945,6 +957,16 @@ als Orchestrator für Start und Schleife.
     seiner Elemente mit der Maus (verschieben, Griffe und Pivot, mit
     Rückgängig); die Rechnung steckt in `src/UI/EdicionRectUI.*`. Bei diesen
     Elementen wird das 3D-Gizmo nicht verwendet.
+  - Canvas im Modus **Kamera** und **Welt** werden in der 3D-Szene
+    gezeichnet. `Canvas3D` und `PlanoCanvas` (`src/Scenes/Juego/`) liefern
+    jeweils die Ebene (vor einer Kamera oder auf der XY-Ebene des Transforms)
+    und schneiden den Mausstrahl mit ihr; ein näherer `CubeCollider` oder
+    `EsfereCollider` blockiert den Klick. `GeometriaCanvas` macht aus dem
+    Layout Quads auf dieser Ebene, und `CanvasRenderer3D` zeichnet sie nach den
+    Partikeln mit dem Shader `ui3d` und Tiefentest; Text nutzt den SDF-Atlas
+    von `AtlasFuente` (`src/Rendering/UI/`). Im Editor wählt
+    `HerramientaCanvas3D` ihre Elemente mit einem Strahl von der Editorkamera
+    aus und zieht sie.
   - Der Renderer (`src/Rendering/UIRenderer.*`) ist der **einzige** Punkt des
     Systems, der ImGui kennt: Er übersetzt die Rechtecke des Layouts in
     `AddRectFilled` / `AddText` / `AddImage` der Vordergrund-Draw-List. Die
@@ -1507,7 +1529,7 @@ Module mit vielen Dateien sind nach Verantwortung in Unterordnern gruppiert
 | `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), Resolver, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, CanvasUI), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
 | `Rendering/` | `Lineas/`, `Mallas/` (MeshGPU, MeshRenderer, DibujoModelo), `Cielo/`, `Render2D/` (Sprite, Tilemap, Partikel, UI), `Escena/` (SceneRenderer, RenderTarget, ProyeccionCamara), `Texturas/`, `Sombras/`, `Shaders/`, `Backend/`, `Preview/` |
 | `Comandos/` | `Objetos/`, `Componentes/`, `Transform/` (`IComando.h` und `GestorComandos.h` in der Wurzel) |
-| `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety); `GameScene` in der Wurzel |
+| `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety, Canvas3D, PlanoCanvas); `GameScene` in der Wurzel |
 | `Assets/` | `Mallas/`, `Imagenes/`, `Tiles/` (`AssetPath.h` und `AssetException.h` in der Wurzel) |
 | `Mods/` | `Formato/` (ZIP, Manifest, Version), `Carga/`, `Api/` |
 | `FileManager/` | `Portapapeles/`, `Drop/`, `Procesos/` |
@@ -1697,7 +1719,7 @@ vierundzwanzig bauen auch mit `BUILD_ENGINE=OFF`):
   Außerdem die Bearbeitung mit der Maus: Einpassen des Bildschirms in die
   Ansicht, Verschieben, Größenänderung an jeder Kante bei fester Gegenkante
   und Verschieben des Pivots, ohne das Rechteck zu bewegen.
-- `canvas-tests` (59): der aus der Hierarchie gebaute Canvas: Es werden nur
+- `canvas-tests` (99): der aus der Hierarchie gebaute Canvas: Es werden nur
   aktive Canvas gesammelt, die nicht unter einem anderen hängen; die
   Zeichenreihenfolge, die Rechtecke und die Skalierung auf eine andere
   Auflösung, die Schaltfläche mit Bild und Text, dass Panels und Bilder die Maus
@@ -1706,6 +1728,12 @@ vierundzwanzig bauen auch mit `BUILD_ENGINE=OFF`):
   Außerdem die aufgelösten Elemente mit dem Rechteck ihres Elternteils, der
   äußerste Canvas eines Objekts und ob es in einem Canvas im Bildschirmmodus
   liegt.
+  Außerdem die Ebene der Modi Kamera und Welt, der Strahlschnitt, die
+  Reihenfolge der Treffer und die Verdeckung durch einen `CubeCollider`.
+- `atlas-tests` (26): der SDF-Atlas von `AtlasFuente`: Glyphen für ASCII,
+  Latin-1 und €, der Ersatz durch `?`, die Breite eines Texts, das Lesen von
+  UTF-8, der Zeilenumbruch und die Geometrie eines Panels und eines Texts auf
+  der Ebene.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (Format der Leiste im Fenster
   „Status“, begrenzt bei `hecha > total` und `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` und

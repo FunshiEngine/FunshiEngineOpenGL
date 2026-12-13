@@ -539,6 +539,13 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── UIRenderer.h/.cpp          ← dibuja la interfaz de juego nativa con el
         │   │                                draw list de ImGui (el unico punto del sistema
         │   │                                que sabe de ImGui) y cachea las texturas
+        │   ├── UI/                        ← Canvas en modo Cámara y Mundo
+        │   │   ├── AtlasFuente.h/.cpp     ← atlas SDF de Noto Sans (ASCII, Latin-1 y €),
+        │   │   │                            medidas de glifos y corte de líneas
+        │   │   ├── GeometriaCanvas.h/.cpp ← quads del lienzo ya colocado sobre el plano
+        │   │   │                            del Canvas (paneles, imágenes y texto)
+        │   │   └── CanvasRenderer3D.h/.cpp ← sube esos quads por Canvas y los dibuja con
+        │   │                                el shader "ui3d" (prueba de profundidad)
         │   ├── GrillaRenderer.h/.cpp       ← geometría/lógica de grilla infinita
         │   ├── GuiaEje.h/.cpp              ← guía de eje con contraste
         │   ├── TextureGL.h/.cpp            ← wrapper de textura 2D + cubemap
@@ -742,6 +749,11 @@ FunshiEngineGL/                          ← raíz del repo
             │                                escena: recorre TODOS los objetos y devuelve las
             │                                InterfaceComponent activas y con ruta, ordenadas por
             │                                z (lógica pura, sin GL ni GUI, probada headless)
+            ├── Juego/Canvas3D.h/.cpp     ← Canvas en modo Cámara y Mundo: su plano, los
+            │                                cortes del rayo del ratón y la oclusión por
+            │                                colisionadores
+            ├── Juego/PlanoCanvas.h/.cpp  ← plano de un Canvas: delante de una cámara o en
+            │                                el XY de un Transform; píxel ↔ punto de mundo
             ├── GizmoController.h/.cpp   ← gizmo ImGuizmo + picking (desde GameScene): estado
             │                                (operación/global/listo), arrastre con
             │                                TransformComando (historial) y congelación de
@@ -926,6 +938,15 @@ ImGui в `GUI/Estado/EstadoInterfazImGui`), а отрисовка панели �
     Canvas поверх вида сцены и правит прямоугольники его элементов мышью
     (перемещение, маркеры и опорная точка, с отменой); расчёт находится в
     `src/UI/EdicionRectUI.*`. Для этих элементов 3D-гизмо не используется.
+  - Canvas в режимах **Камера** и **Мир** рисуются в 3D-сцене. `Canvas3D` и
+    `PlanoCanvas` (`src/Scenes/Juego/`) дают каждому плоскость (перед камерой
+    или в плоскости XY его Transform) и пересекают с ней луч мыши; более
+    близкий `CubeCollider` или `EsfereCollider` перекрывает щелчок.
+    `GeometriaCanvas` превращает раскладку в квады на этой плоскости, а
+    `CanvasRenderer3D` рисует их шейдером `ui3d` после частиц, с проверкой
+    глубины; текст использует SDF-атлас `AtlasFuente` (`src/Rendering/UI/`).
+    В редакторе `HerramientaCanvas3D` выделяет и перетаскивает их элементы
+    лучом от камеры редактора.
   - Рендерер (`src/Rendering/UIRenderer.*`) — **единственное** место системы,
     знающее об ImGui: он переводит прямоугольники раскладки в
     `AddRectFilled` / `AddText` / `AddImage` переднего draw list. Компонента он
@@ -1460,7 +1481,7 @@ Strategy + реестр, как бэкенды звука и скриптов:
 | `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), резолверы, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, CanvasUI), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
 | `Rendering/` | `Lineas/`, `Mallas/` (MeshGPU, MeshRenderer, DibujoModelo), `Cielo/`, `Render2D/` (Sprite, Tilemap, частицы, UI), `Escena/` (SceneRenderer, RenderTarget, ProyeccionCamara), `Texturas/`, `Sombras/`, `Shaders/`, `Backend/`, `Preview/` |
 | `Comandos/` | `Objetos/`, `Componentes/`, `Transform/` (`IComando.h` и `GestorComandos.h` в корне) |
-| `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety); `GameScene` в корне |
+| `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety, Canvas3D, PlanoCanvas); `GameScene` в корне |
 | `Assets/` | `Mallas/`, `Imagenes/`, `Tiles/` (`AssetPath.h` и `AssetException.h` в корне) |
 | `Mods/` | `Formato/` (ZIP, манифест, версия), `Carga/`, `Api/` |
 | `FileManager/` | `Portapapeles/`, `Drop/`, `Procesos/` |
@@ -1634,13 +1655,18 @@ ImGuizmo — из `ImGuizmo/` (вне `src/`).
   Также правка мышью: вписывание экрана в вид, перемещение, изменение размера
   от каждого края при неподвижном противоположном и перенос опорной точки без
   сдвига прямоугольника.
-- `canvas-tests` (59): Canvas, собранный из иерархии: собираются только
+- `canvas-tests` (99): Canvas, собранный из иерархии: собираются только
   активные Canvas, которые не висят под другим; порядок отрисовки,
   прямоугольники и масштабирование под другое разрешение; кнопка с
   изображением и текстом; панели и изображения перекрывают мышь, а тексты
   нет; элементы добавляются только внутри Canvas.
   Также разрешённые элементы с прямоугольником родителя, самый внешний Canvas
   объекта и то, находится ли он внутри Canvas в режиме «Экран».
+  Также плоскость режимов Камера и Мир, пересечение луча, порядок попаданий
+  и перекрытие коллайдером `CubeCollider`.
+- `atlas-tests` (26): SDF-атлас `AtlasFuente`: глифы ASCII, Latin-1 и €, замена
+  на `?`, ширина текста, разбор UTF-8, перенос строк и геометрия панели и
+  текста на плоскости.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (формат полосы окна
   «Состояние» с ограничением при `hecha > total` и `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` и

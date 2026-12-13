@@ -2119,7 +2119,7 @@ The variables available per component type (in parentheses, the allowed values o
 | `AudioSource` | `clipPath`, `volume`, `loop`, `autoplay` |
 | `Musica` | `volume`, `fadeDuration`, `autoplay`, `repeatList` |
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
-| `Canvas` | `orden` |
+| `Canvas` | `orden`, `renderMode` (`Pantalla`, `Camara`, `Mundo`), `camera` (name of the object with the camera; empty: the game's active camera), `planeDistance` (> 0), `pixelsPerUnit` (> 0) |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
 | `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
@@ -2295,7 +2295,9 @@ Both coexist: a scene can have a web interface and one or more Canvases.
 ### 21.2 Components
 
 - **Canvas**: the root of an interface.
-  - **Mode**: only **Screen** for now (on top of the whole game).
+  - **Mode**: **Screen** (on top of the whole game), **Camera** (on a plane in
+    front of a camera) or **World** (a sign inside the scene). The last two are
+    explained in section 21.6.
   - **Sort order**: among several Canvases, the one with the highest order is
     drawn on top.
   - **Scaling**: **Constant pixels**, with a fixed **Scale factor**, or **Scale
@@ -2391,5 +2393,41 @@ nothing) and return `false` if no element has that name.
 - Scenes saved with the previous native interface component (`UIComponent`)
   load without it: the engine warns and the interface is rebuilt with a
   Canvas.
+
+### 21.6 Canvas in space: Camera and World modes
+
+The **Camera** and **World** modes draw the Canvas on a plane of the 3D scene
+instead of on top of the window. Elements, scaling and scripts work the same as
+in Screen mode.
+
+- **Camera**: the Canvas fills a plane in front of a camera, at the chosen
+  **Distance** (in world units), and covers exactly what that camera sees. Use
+  it for a HUD that stays behind objects closer than the plane, or for an
+  interface with perspective.
+  - **Camera**: the object with the camera. **Game's active camera** follows
+    whichever camera is active at each moment. If the name does not exist, the
+    inspector warns and the active camera is used.
+  - Only its camera sees it. The editor also shows it in its view, in front of
+    that camera, so it can be built.
+- **World**: the Canvas is a sign inside the scene, on the XY plane of its
+  Transform and facing +Z. It is moved, rotated and scaled with the gizmo like
+  any object, and its elements follow it.
+  - **Pixels per unit**: how many reference-resolution pixels fit in one world
+    unit. With 100, a 400 × 200 Canvas measures 4 × 2 units.
+  - The Canvas size is its reference resolution and does not change with the
+    window.
+- **Depth and text**: closer objects hide the Canvas. Text is drawn with the
+  Noto Sans font shipped with the engine and stays sharp up close and far away.
+  When exporting, the game carries the font in the `Fuentes` folder.
+- **Mouse**: the click is computed with a ray from the active camera, and a
+  collider (`CubeCollider` or `EsfereCollider`) closer than the Canvas blocks
+  it. Screen-mode Canvases get the mouse before all others. Then, if several
+  Canvases are under the pointer, Camera-mode ones go first and the rest from
+  nearest to farthest. An element that blocks the mouse stops it for the ones
+  behind; an empty area lets it through.
+- **In the editor**: the Canvas is visible in the scene view. Clicking an
+  element selects it and dragging moves it on the Canvas plane; Ctrl+Z undoes
+  it. Clicking an empty area selects the Canvas. The view outlines the Canvas
+  and the selected element.
 
 ---
