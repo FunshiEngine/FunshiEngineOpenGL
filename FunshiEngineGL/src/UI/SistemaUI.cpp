@@ -40,20 +40,25 @@ void SistemaUI::actualizar(const LienzoUI& lienzo, const EntradaUI& entrada) {
         estado.pulsaEsteFrame = false;
     }
     interactivoSobre_ = false;
+    ratonTapado_ = false;
     idInteractivoSobre_.clear();
 
     if (rectangulos.size() != widgets.size()) return;
 
     // Se busca de arriba hacia abajo (el ultimo de la lista es el que esta
-    // encima): el primero interactivo que contiene el puntero gana.
+    // encima): el primero interactivo que contiene el puntero gana, salvo que
+    // antes aparezca uno que tapa el raton.
     std::size_t indiceObjetivo = LienzoUI::kNoEncontrado;
     for (std::size_t i = widgets.size(); i-- > 0;) {
         const WidgetUI& widget = widgets[i];
         if (!widget.visible) continue;
-        if (!widgetEsInteractivo(widget.tipo)) continue;
+        const bool interactivo =
+            widgetEsInteractivo(widget.tipo) && widget.interactivo;
+        if (!interactivo && !widget.bloqueaRaton) continue;
         const RectUI& rect = rectangulos[i];
         if (!rect.contiene(entrada.posicion.x, entrada.posicion.y)) continue;
-        indiceObjetivo = i;
+        ratonTapado_ = true;
+        if (interactivo) indiceObjetivo = i;
         break;
     }
 

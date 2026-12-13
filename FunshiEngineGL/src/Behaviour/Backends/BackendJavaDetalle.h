@@ -457,6 +457,63 @@ jboolean nativoInterfazEstadoFijar(JNIEnv* env, jclass, jlong ig, jstring clave,
 jstring nativoInterfazEstadoLeer(JNIEnv* env, jclass, jlong ig, jstring clave);
 jboolean nativoInterfazCapaBotonPulsado(JNIEnv* env, jclass, jlong ig,
                                         jstring idCapa, jstring idWidget);
+jboolean nativoCargarEscena(JNIEnv* env, jclass, jstring nombre);
+jstring nativoEscenaActual(JNIEnv* env, jclass);
+jint nativoCantidadEscenas(JNIEnv*, jclass);
+jstring nativoNombreEscena(JNIEnv* env, jclass, jint indice);
+jfloat nativoLuzAmbiente(JNIEnv*, jclass, jint canal);
+void nativoFijarLuzAmbiente(JNIEnv*, jclass, jfloat r, jfloat g, jfloat b);
+jboolean nativoNieblaActiva(JNIEnv*, jclass);
+void nativoFijarNieblaActiva(JNIEnv*, jclass, jboolean activa);
+jfloat nativoColorNiebla(JNIEnv*, jclass, jint canal);
+void nativoFijarColorNiebla(JNIEnv*, jclass, jfloat r, jfloat g, jfloat b);
+jfloat nativoNieblaInicio(JNIEnv*, jclass);
+jfloat nativoNieblaFin(JNIEnv*, jclass);
+void nativoFijarDistanciaNiebla(JNIEnv*, jclass, jfloat inicio, jfloat fin);
+jint nativoTareaEnSegundoPlano(JNIEnv*, jclass, jobject trabajo, jobject alTerminar);
+jint nativoTareaEnHiloPrincipal(JNIEnv*, jclass, jobject funcion);
+jint nativoTareaDespues(JNIEnv*, jclass, jfloat segundos, jobject funcion);
+jboolean nativoTareaCancelar(JNIEnv*, jclass, jint id);
+jboolean nativoTareaCancelada(JNIEnv*, jclass);
+jboolean nativoEsHiloPrincipal(JNIEnv*, jclass);
+jboolean nativoRedIniciarServidor(JNIEnv*, jclass, jint puerto, jint maxJugadores, jstring clave,
+                                  jint idJuego, jstring ipEscucha, jboolean jugadorLocal);
+jboolean nativoRedConectar(JNIEnv*, jclass, jstring direccion, jint puerto, jstring clave,
+                           jstring datosEntrada, jint idJuego);
+void nativoRedDesconectar(JNIEnv*, jclass);
+jboolean nativoRedExpulsar(JNIEnv*, jclass, jint jugador);
+jint nativoRedEstado(JNIEnv*, jclass);
+jint nativoRedMiId(JNIEnv*, jclass);
+jintArray nativoRedJugadores(JNIEnv*, jclass);
+jfloat nativoRedPing(JNIEnv*, jclass, jint jugador);
+jfloat nativoRedPerdida(JNIEnv*, jclass, jint jugador);
+jint nativoRedUltimoMotivo(JNIEnv*, jclass);
+jboolean nativoRedEnviar(JNIEnv*, jclass, jint destino, jstring tipo, jbyteArray datos, jint canal);
+jint nativoRedSuscribir(JNIEnv*, jclass, jint aviso, jstring tipo, jobject oyente);
+jboolean nativoRedDesuscribir(JNIEnv*, jclass, jint id);
+jboolean nativoCargarEscenaIndice(JNIEnv*, jclass, jint indice);
+jboolean nativoRecargarEscena(JNIEnv*, jclass);
+jstring nativoEscenaActualId(JNIEnv*, jclass);
+jint nativoEscenaActualIndice(JNIEnv*, jclass);
+jboolean nativoExisteEscena(JNIEnv*, jclass, jstring nombreOId);
+jint nativoEscenaSuscribir(JNIEnv*, jclass, jint aviso, jobject oyente);
+jboolean nativoEscenaDesuscribir(JNIEnv*, jclass, jint id);
+jboolean nativoRedCambiarEscenaParaTodos(JNIEnv*, jclass, jstring nombre);
+jboolean nativoPartidaFijarNumero(JNIEnv*, jclass, jstring clave, jdouble valor);
+jboolean nativoPartidaFijarTexto(JNIEnv*, jclass, jstring clave, jstring valor);
+jboolean nativoPartidaFijarLogico(JNIEnv*, jclass, jstring clave, jboolean valor);
+jboolean nativoPartidaFijarJson(JNIEnv*, jclass, jstring clave, jstring json);
+jint nativoPartidaTipo(JNIEnv*, jclass, jstring clave);
+jdouble nativoPartidaNumero(JNIEnv*, jclass, jstring clave, jdouble porDefecto);
+jstring nativoPartidaTexto(JNIEnv*, jclass, jstring clave);
+jboolean nativoPartidaLogico(JNIEnv*, jclass, jstring clave, jboolean porDefecto);
+jstring nativoPartidaJson(JNIEnv*, jclass, jstring clave);
+jboolean nativoPartidaBorrar(JNIEnv*, jclass, jstring clave);
+void nativoPartidaLimpiar(JNIEnv*, jclass);
+jint nativoPartidaCantidad(JNIEnv*, jclass);
+jstring nativoPartidaClave(JNIEnv*, jclass, jint indice);
+jboolean nativoPartidaGuardar(JNIEnv*, jclass, jstring ruta);
+jboolean nativoPartidaCargar(JNIEnv*, jclass, jstring ruta);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
 bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
                               std::string& sdkDirOut,
@@ -477,6 +534,11 @@ namespace BackendJavaDetalle {
 extern const char* SRC_COMPORTAMIENTO;
 extern const char* SRC_NATIVO;
 extern const char* SRC_CARGADOR;
+extern const char* SRC_RED;
+extern const char* SRC_ESCRITOR_MENSAJE;
+extern const char* SRC_LECTOR_MENSAJE;
+extern const char* SRC_ESCENA;
+extern const char* SRC_PARTIDA;
 
 }  // namespace BackendJavaDetalle
 using namespace BackendJavaDetalle;

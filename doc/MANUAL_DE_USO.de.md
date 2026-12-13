@@ -66,17 +66,21 @@ cmake --build FunshiEngineGL/build -j$(nproc)
 
 **Erste Schritte:**
 
-1. Wählen Sie im Startmenü Sprache und Kameraempfindlichkeit. Öffnen Sie **Projekt konfigurieren**: Links wird der
-   Projektordner aufgelistet (jeder Ordner in `FunshiEngine-DATA/` ist ein Projekt);
-   wählen Sie eines per Klick oder erstellen Sie eines, indem Sie den Namen in
-   das Feld rechts eingeben und auf **Bestätigen** klicken. Ein Rechtsklick auf
-   ein Projekt öffnet **Namen bearbeiten**: Geben Sie den neuen Namen ein, das
-   Modal bestätigt ihn und benennt den Ordner sofort um. Dasselbe Kontextmenü
-   bietet **Projekt löschen**: Das Modal fragt nach einer Bestätigung und
-   löscht Szene, Assets und Einstellungen dieses Projekts von der Festplatte
-   (unwiderruflich). Löschen Sie das geöffnete Projekt, kehrt die Engine in den
-   Zustand „kein Projekt“ zurück.
-   „Studio starten“ erstellt das Projekt und seine Ordner automatisch.
+1. Das Startmenü zeigt die Box **Aktuelles Projekt** mit dem gewählten Projekt
+   (Name, Typ 2D oder 3D und Datum der letzten Änderung) und die Schaltfläche
+   **Studio starten**. Unter **Optionen** wählen Sie Sprache, Audio,
+   Darstellung, Steuerung und Tastenkürzel. Öffnen Sie **Projekt
+   konfigurieren**: Die Box links enthält **Projekt erstellen**, **Projekte**
+   und **Projekt importieren**. Zum Erstellen wählen Sie die Karte 2D oder 3D
+   und geben den Namen in der Box **Projektdaten** ein; die Schaltfläche
+   **Projekt erstellen** legt es mit seinen Ordnern an. Unter **Projekte**
+   wählen Sie eines per Klick (ein Doppelklick öffnet direkt den Editor). Ein
+   Rechtsklick auf ein Projekt öffnet **Namen bearbeiten**: Geben Sie den
+   neuen Namen ein, das Modal bestätigt ihn und benennt den Ordner sofort um.
+   Dasselbe Kontextmenü bietet **Projekt löschen**: Das Modal fragt nach einer
+   Bestätigung und löscht Szene, Assets und Einstellungen dieses Projekts von
+   der Festplatte (unwiderruflich). Löschen Sie das geöffnete Projekt, kehrt
+   die Engine in den Zustand „kein Projekt“ zurück.
 2. Bewegen Sie sich mit `W`/`A`/`S`/`D`, `Leertaste`/`Umschalt` und der Maus durch die Szene (FPS-Navigation).
    `E` blendet die Panels aus; `Escape` kehrt beim Bearbeiten zum Menü zurück und
    beendet im Debug- oder Spielmodus die Simulation.
@@ -256,6 +260,31 @@ die Statusleiste, statt das Kürzel zu ignorieren.
 
 ## 3. Rundgang durch den Editor
 
+Oben liegt die **Menüleiste** (Datei, Bearbeiten, Objekt, Fenster, Gizmo, Android und
+Hilfe). **Bearbeiten** enthält Rückgängig, Wiederholen und Auswahl löschen; **Objekt**
+erstellt ein einfaches Objekt oder eine Kamera; **Hilfe** zeigt die aktuellen
+Tastenkürzel und die Version der Engine. Darunter wählt die **Werkzeugleiste** das
+Gizmo-Werkzeug (Verschieben, Drehen, Skalieren) und seine Achsen (Lokal oder Global);
+in der Mitte liegen die Schaltflächen der Simulation (Spiel und Debug; während
+sie läuft, Pause, Reset und Beenden). Projektname und Typ (2D oder 3D)
+stehen rechts in der Menüleiste. Ganz
+unten zeigt die **Statusleiste** die letzte Meldung des Protokolls und die Anzahl der Fehler und Warnungen sowie die Bilder pro Sekunde; ein Klick öffnet den Tab **Protokoll** der Konsole.
+
+Die Standard-Panels sind **Hierarchie** und **Projekt** links,
+**Szenenansicht** in der Mitte, **Inspektor** rechts sowie **Inhalt** und
+**Konsole** unten.
+
+Über dem Bild hat die **Leiste der Szenenansicht** drei Gruppen. **Escritorio |
+Telefono** wählt, ob die Szene wie am Computer oder im Telefonsimulator gezeigt
+wird. **Schattiert | Drahtgitter** zeichnet die Objekte mit Materialien und
+Licht oder nur mit den Kanten ihrer Dreiecke. **Raster** und **Gizmos** schalten
+jede Hilfe einzeln ein oder aus: Raster blendet den Boden des Editors aus,
+Gizmos blendet die Verschiebepfeile, die Achsenführung und die Markierungen von
+Lichtern, Kameras und Collidern aus (ein Klick auf ein Objekt wählt es weiterhin
+aus). Drahtgitter ändert nur die Szenenansicht (Kameravorschauen und das Spiel
+bleiben schattiert) und erscheint nicht unter OpenGL ES (Android), das keine
+Kanten zeichnen kann.
+
 | Taste / Aktion | Funktion |
 |---|---|
 | `W` `A` `S` `D` | Die freie Kamera des Editors bewegen (normalisierte Diagonalen). Nur im Bearbeitungs- oder Debug-Modus, mit ausgeblendeten Oberflächen (`E`) oder gedrückter rechter Maustaste über dem Viewport |
@@ -271,7 +300,7 @@ die Statusleiste, statt das Kürzel zu ignorieren.
 | `Strg+Y` | Rückgängig gemachte Aktion wiederherstellen |
 | `Strg+C` / `Strg+X` / `Strg+V` | Ausgewähltes Objekt der Hierarchie kopieren / ausschneiden / einfügen (siehe Abschnitt 4) |
 | `Strg+D` | Ausgewähltes Objekt ohne Bestätigungsdialog löschen (mit `Strg+Z` wiederherstellbar) |
-| `Escape` | Im Debug- oder Spielmodus: beenden und die Szene auf den Zustand vor dem Start zurücksetzen. Beim Bearbeiten: zurück zum Menü; im Menü: keine Wirkung |
+| `Escape` | Im Debug- oder Spielmodus: beenden und die Szene auf den Zustand vor dem Start zurücksetzen. Beim Bearbeiten: zurück zum Menü; im Menü: keine Wirkung. Bei geöffnetem Menü oder Popup schließt sie nur dieses |
 | `1` / `T` | Gizmo: Verschieben (schaltet die Achsenführung aus) |
 | `2` / `R` | Gizmo: Drehen (schaltet die Achsenführung aus) |
 | `3` / `U` | Gizmo: Skalieren (das einzelne `Y` belegt die Achsenführung; schaltet die Führung aus) |
@@ -313,7 +342,7 @@ Auswahl auf (um in die Wurzel einzufügen oder die Auswahl zu lösen).
 - **Komponenten:** `Transform`, `Color`, `Model`, `Material`, `Materiales`, `Light`,
   `CameraComponent`, `Grid`, `Skybox`, `SpriteRenderer`, `Animador2D`, `Tilemap`, `Terreno`,
   Collider (Kugel / Würfel / Mesh / Tilemap / Gelände), `RigidBody`, `AudioSource`,
-  `InterfaceComponent`, `UIComponent`, `EmisorParticulas`, `Sombras` und `Script`.
+  `InterfaceComponent`, `Canvas`, `RectTransformUI`, `ImagenUI`, `PanelUI`, `TextoUI`, `BotonUI`, `EmisorParticulas`, `Sombras` und `Script`.
 - **Materialien pro Region (`Materiales`):** Jeder Teil des Meshes (die Seite
   eines Würfels, der Teil einer Figur) kann ein eigenes Material und eigene
   Texturen haben. Das Panel listet einen Eintrag pro Region; „Mit dem Modell
@@ -326,13 +355,35 @@ Auswahl auf (um in die Wurzel einzufügen oder die Auswahl zu lösen).
   oder Textur) selbst neu gezeichnet, sodass man die Wirkung sieht, ohne das
   Panel zu verlassen. Die Kugel nutzt die Texturen des Diffus-Slots; die übrigen
   Slots wirken wie in der Szene.
-- **Inspektor:** Die Schaltfläche „Komponente hinzufügen“ öffnet das
-  Komponenten-Popup; jede Komponente hat ihr eigenes Panel (Transform, Licht mit
-  Typ/Abschwächung/Farbe usw.). Jede Komponente wird mit ihrem Symbol links vom
-  Namen aufgeführt; das Symbol ergibt sich aus dem Komponententyp (es wird
-  nicht in der Szene gespeichert), und der vollständige Bildsatz liegt in
-  `Imagenes/GUI-Image/Component-Image/`. Es wird mit 18 px Kantenlänge
-  gezeichnet, damit die Details der kleinen Symbole lesbar sind.
+- **Inspektor:** Oben stehen der Name des Objekts (über die ganze Breite, mit
+  seiner ID in Grau) und sein Tag. Jede Komponente ist eine Box mit Kopfzeile:
+  ein Pfeil zum Einklappen, das Symbol, der Name in Fett und ein
+  Drei-Punkte-Menü (oder Rechtsklick auf die Kopfzeile) mit Nach oben
+  verschieben, Nach unten verschieben und Komponente löschen. Komponenten mit
+  einem Aktiv-Schalter (Starrkörper, Spieloberflächen) zeigen ihn als
+  Kontrollkästchen in der Kopfzeile. In der Box ist jede Eigenschaft eine Zeile:
+  der Name links (38 % der Breite) und der Wert rechts. Vektoren zeigen X, Y und
+  Z in einer Zeile, jede Achse mit einem farbigen Reiter, den man ebenfalls
+  ziehen kann, um den Wert zu ändern. Der `Transform` zeigt Position, Rotation
+  und Skalierung; die Rotation wird in Grad als Euler-Winkel bearbeitet (intern
+  weiterhin als Winkel + Achse gespeichert), und Änderungen lassen sich mit
+  `Strg+Z` rückgängig machen. Die Schaltfläche „Komponente hinzufügen“ am Ende
+  der Liste (oder ein Rechtsklick auf eine freie Stelle) öffnet das
+  Komponentenmenü. Das Symbol ergibt sich aus dem Komponententyp (es wird nicht
+  in der Szene gespeichert), und der vollständige Bildsatz liegt in
+  `Imagenes/GUI-Image/Component-Image/`.
+- **Boxen im Inspektor:** Links neben dem Namen steht ein Block mit dem Symbol
+  des Objekts; der Tag wird in einer Auswahlliste gewählt, in die man auch einen
+  neuen eintippen kann. Das Panel nutzt eine neutrale graue Palette, Blau bleibt
+  für Kontrollkästchen, Auswahl und Fokus. Unter **Modell** zeigt die Zeile Mesh
+  die Datei mit ihrem Symbol: Ein Modell aus dem Explorer kann darauf gezogen
+  werden, oder die runde Schaltfläche öffnet die Liste der 3D-Modelle des
+  Projekts mit Suchfeld. Unter **Licht** ist der Typ eine Auswahlliste, Farben
+  sind Farbfelder, die den Farbwähler öffnen (Diffus auch hexadezimal), und die
+  Abschwächung liegt in einem einklappbaren Abschnitt. Bei **Collidern** wird
+  der Radius beim Loslassen des Felds oder mit Enter übernommen, ohne
+  Bestätigen-Schaltfläche, und lässt sich mit `Strg+Z` rückgängig machen;
+  dasselbe gilt für den Wechsel des Meshes.
 - **Hierarchie:** Ziehen Sie im Baum ein Objekt auf ein anderes, um das
   Elternobjekt zu ändern; die Engine lehnt Zyklen und die Wurzel ab. „Kinder
   einfrieren“ friert die Transformation der Kinder ein, während das
@@ -356,7 +407,7 @@ IDs; das Original bleibt unberührt.
 
 **Ein Prefab erstellen**
 
-1. Wählen Sie das Wurzelobjekt in der Hierarchie (**Ausgewählte Objekte**).
+1. Wählen Sie das Wurzelobjekt in der Hierarchie (**Hierarchie**).
 2. Klicken Sie mit der rechten Maustaste auf das Objekt und wählen Sie **Prefab erstellen**.
 3. Geben Sie den Namen ein und bestätigen Sie. Die Datei erscheint unter
    `Prefabs/<name>.prefab` in den Projekt-Assets und wird im
@@ -450,9 +501,9 @@ vorhanden, oder fügt die Komponente hinzu.
 
 Die Szene enthält ein Objekt namens **„Grilla“** mit der Komponente `Grid`: Es
 ist der Boden des Editors und wird immer gezeichnet, solange die Komponente
-sichtbar ist, außer im Spielmodus, wo es zusammen mit den übrigen visuellen
-Hilfen des Editors ausgeblendet wird. Sein Panel im Inspektor hat nur zwei
-Steuerelemente:
+sichtbar und die Schaltfläche **Raster** der Szenenansicht eingeschaltet ist,
+außer im Spielmodus, wo es zusammen mit den übrigen visuellen Hilfen des Editors
+ausgeblendet wird. Sein Panel im Inspektor hat nur zwei Steuerelemente:
 
 - **Sichtbar**: schaltet das Raster ein oder aus.
 - **Farbe**: die Farbe der Linien. Ab Werk ist es ein fast weißes Eisweiß
@@ -727,7 +778,7 @@ erzeugt noch keinen Befehl.
 
 ### 6.1 Verschieben und Kopieren im Explorer
 
-Das Panel **Inhaltsansicht** zeigt den Namen des angezeigten Ordners in seiner
+Das Panel **Inhalt** zeigt den Namen des angezeigten Ordners in seiner
 oberen Leiste (mit der Maus darüberfahren zeigt den vollständigen Pfad). Es gibt
 zwei Ansichten desselben Baums -- das Raster dieses Fensters und den Baum links
 --, und das Ziehen einer Datei oder eines Ordners funktioniert in beiden:
@@ -767,7 +818,7 @@ Der Datei-Explorer (Baum + Raster) sendet beim Ziehen die ImGui-Payload
 
 | Ablageziel | Komponente | Was gespeichert wird |
 |---|---|---|
-| Panel **Model** im Inspektor | `Model` | vollständiger Pfad (Puffer 4096) |
+| Zeile **Mesh** im Panel Modell | `Model` | vollständiger Pfad (Puffer 4096) |
 | Panel **Script** im Inspektor | `Script` | vollständiger Pfad der Quelle (`std::string`) |
 | Panel **Audioquelle** im Inspektor | `AudioSource` | Pfad der Audiodatei |
 | Panel **Musik** im Inspektor | `Musica` | Pfad des Titels (wird der Liste hinzugefügt) |
@@ -793,7 +844,7 @@ vergrößert).
 
 **3D-Modelle (.obj/.fbx/..., die Assimp unterstützt):**
 
-1. Wählen Sie in der Hierarchie (**Ausgewählte Objekte**) das Objekt, das das
+1. Wählen Sie in der Hierarchie (**Hierarchie**) das Objekt, das das
    Modell tragen soll, oder erstellen Sie es (Rechtsklick → **New GameObject**).
 2. **Add Component → Model**: Im Inspektor erscheint das Panel **Model** mit der
    Schaltfläche „[Ziehen Sie ein Modell hierher]“.
@@ -803,16 +854,16 @@ vergrößert).
 4. Ist es nicht zu sehen, prüfen Sie, ob die Kamera auf das Objekt zeigt und ob
    das Objekt einen **Transform** mit der erwarteten Skalierung/Position hat.
 
-Wichtig: Eine `.obj` (oder ein beliebiges Asset) auf der **Inhaltsansicht**
+Wichtig: Eine `.obj` (oder ein beliebiges Asset) auf dem Panel **Inhalt**
 abzulegen verschiebt oder kopiert sie nur zwischen Projektordnern; **in die
 Szene kommt sie dadurch nicht**. Um sie als 3D-Modell zu instanziieren,
-verwenden Sie das Panel **Model** des Objekts unter **Ausgewählte Objekte**
+verwenden Sie das Panel **Model** des Objekts unter **Hierarchie**
 (siehe oben).
 
 **Ein Prefab per Drag & Drop instanziieren:**
 1. Suchen Sie im Explorer eine `.prefab`-Datei im Ordner `Prefabs/` der
    Projekt-Assets.
-2. Ziehen Sie sie auf ein beliebiges Objekt im Panel **Ausgewählte Objekte**
+2. Ziehen Sie sie auf ein beliebiges Objekt im Panel **Hierarchie**
    (die Hierarchie der Szene) und legen Sie sie dort ab.
 3. Die Instanz wird in der Wurzel der Szene erstellt und automatisch
    ausgewählt.
@@ -857,8 +908,8 @@ System-Zwischenablage.
 
 | Wie | Wo es landet |
 |---|---|
-| Dateien aus dem Dateimanager des Systems auf das Editorfenster **ziehen** | Sie werden in den Ordner kopiert, der in der **Inhaltsansicht** angezeigt wird |
-| **Strg+V** bei fokussiertem Fenster **Inhaltsansicht** | Sie werden in den angezeigten Ordner kopiert |
+| Dateien aus dem Dateimanager des Systems auf das Editorfenster **ziehen** | Sie werden in den Ordner kopiert, der im Panel **Inhalt** angezeigt wird |
+| **Strg+V** bei fokussiertem Fenster **Inhalt** | Sie werden in den angezeigten Ordner kopiert |
 
 Gut zu wissen:
 
@@ -869,7 +920,7 @@ Gut zu wissen:
   `notas (1).txt`, `notas (2).txt`... Die vorhandene Datei behält ihren
   Inhalt. Es ist dieselbe Regel, die der Dateimanager des Systems anwendet.
 - **Ordner werden vollständig kopiert**, mit ihrem gesamten Inhalt.
-- **Das Ergebnis wird in der Statusleiste gemeldet** (Fenster *Status*), ob der
+- **Das Ergebnis wird in der Statusleiste gemeldet** (Tab *Protokoll* der Konsole), ob der
   Import gelungen ist oder ein Element nicht kopiert werden konnte. Ein
   fehlschlagendes Element verhindert nicht das Kopieren der übrigen.
 - Der Import ändert keinen Pfad der Szene (kein Asset wechselt den Ort), daher
@@ -1162,7 +1213,11 @@ FunshiEngine-DATA\Exportaciones\MiJuego\MiJuego.exe
 
 ## 12. Darstellung und Einstellungen des Editors
 
-Die Ansicht **Optionen** des Startmenüs hat drei Registerkarten:
+Die Ansicht **Optionen** des Startmenüs hat oben die Box **Allgemein** mit der
+Sprache (Español, English, Português, Русский, Deutsch oder 日本語; ändert die
+Texte sofort und bleibt beim nächsten Öffnen des Editors erhalten) und darunter
+fünf Reiter: Audio, Darstellung, Steuerung, Tastenkürzel und Projekte. Jeder
+Reiter ist eine Box:
 
 - **Audio:** *Gesamtlautstärke* (0.0 stumm, 1.0 maximal): wirkt auf alle
   Soundeffekte der Szene (`AudioSource`). Gilt sofort und bleibt nach dem
@@ -1194,15 +1249,14 @@ Die Ansicht **Optionen** des Startmenüs hat drei Registerkarten:
     nicht riesig wirkt. Sie gilt sofort, folgt dem Monitor, wenn das Fenster auf
     einen anderen verschoben wird, und bleibt beim nächsten Öffnen des Editors
     erhalten. Das allgemeine Zurücksetzen stellt sie wieder auf *Automatisch*.
-- **Steuerung:** Sprache (Español, English, Português, Русский, Deutsch oder
-  日本語; ändert die Texte sofort und bleibt beim nächsten Öffnen des Editors
-  erhalten), *Kameraempfindlichkeit*
+- **Steuerung:** *Kameraempfindlichkeit*
   (Mouse-Look, 0.02 bis 5.0) und *Bewegungsempfindlichkeit*
   (Geschwindigkeit von `WASD`, 0.1 bis 5.0).
 
-Außerdem gibt es eine Schaltfläche **Einstellungen zurücksetzen** (außerhalb der
-Registerkarten), die **alle** Einstellungen auf die Standardwerte zurücksetzt
-und dabei den Projektnamen behält.
+Außerdem gibt es eine Schaltfläche **Einstellungen zurücksetzen** (unten neben
+**Zurück**, außerhalb der Registerkarten), die **alle** Einstellungen auf die
+Standardwerte zurücksetzt und dabei den Projektnamen behält. Vor dem
+Zurücksetzen fragt sie nach einer Bestätigung.
 
 *Ausblendradius* ist der Radius des Horizontkreises des Bodens in
 Welteinheiten: Das Raster wird bis dorthin gezeichnet und blendet zum Rand hin
@@ -1301,12 +1355,136 @@ kompiliert und im Debug- und Spielmodus ausführt.
 - Hot Reload anhand der mtime der Quelle: Während der Simulation kompiliert das
   Speichern der `.cpp`/`.java` das Verhalten neu und lädt es unter Beibehaltung
   der Werte neu.
-- Das Fenster **Statusleiste** zeigt die Toolchain (C++-Compiler, javac,
+- Der Tab **Protokoll** der **Konsole** zeigt die Toolchain (C++-Compiler, javac,
   libjvm, Cache) und das Kompilier-/Ladeergebnis jedes Skripts der Szene.
-- Lade- und Kompilierfehler werden im Fenster **Statusleiste** und im Log der
+- Lade- und Kompilierfehler werden im Tab **Protokoll** der **Konsole** und im Log der
   Engine gemeldet (`logs/FunshiEngineGL_*.log` im Datenordner, Abschnitt 2);
   das Panel der Komponente wiederholt sie nicht: Es behält die zugewiesene
   Quelle und ihre SerializeField-Felder.
+
+### Aufgaben im Hintergrund
+
+Eine lange Berechnung (einen Weg suchen, eine Karte erzeugen, eine große Datei
+lesen) muss das Spiel nicht blockieren. Das Skript schickt sie in einen
+anderen Thread und bekommt das Ergebnis im Hauptthread zurück:
+
+```cpp
+enSegundoPlano([this] { ruta = buscarCamino(destino); },  // anderer Thread
+               [this] { seguir(ruta); });                  // Hauptthread
+despues(2.0f, [this] { abrirPuerta(); });   // nach 2 s Spielzeit (Pause zählt nicht)
+```
+
+- In der Arbeit werden `api` und `servicios` nicht benutzt: außerhalb des
+  Hauptthreads tun sie nichts und schreiben eine Warnung ins Log. Erst die
+  Daten lesen, dann rechnen und das Ergebnis in der zweiten Funktion anwenden.
+- `enHiloPrincipal(f)` führt `f` vor dem nächsten `onUpdate` aus und darf aus
+  einer Hintergrundarbeit aufgerufen werden. `cancelarTarea(id)` bricht ab;
+  in einer langen Arbeit sagt `tareaCancelada()`, ob man aufhören sollte.
+  `esHiloPrincipal()` sagt, in welchem Thread man ist.
+- Alles Angeforderte gehört dem Skript: Es wird automatisch abgebrochen, wenn
+  das Skript stoppt, neu geladen wird oder die Szene wechselt.
+- Java: `Nativo.tareaEnSegundoPlano(trabajo, alTerminar)`,
+  `Nativo.tareaDespues(segundos, f)` usw. Kotlin: `Tareas.enSegundoPlano({ ... }) { r -> ... }`.
+  Rust: `ctx.tareas().en_segundo_plano(...)`.
+
+### Netzwerkspiele
+
+Ein Spieler eröffnet die Partie (Server), die anderen verbinden sich.
+Nachrichten haben einen Typ (einen Namen) und Daten, die mit
+`EscritorMensaje` gebaut werden; gelesen werden sie mit `LectorMensaje` in
+derselben Reihenfolge.
+
+```cpp
+void onStart(GameObject*) override {
+    red().alConectarJugador([](int jugador) { /* jemand ist beigetreten */ });
+    red().alRecibir("disparo", [this](int jugador, MotorScript::LectorMensaje& m) {
+        float x = m.real();
+        float z = m.real();
+        disparar(jugador, x, z);
+    });
+    red().iniciarServidor(7777);              // oder red().conectar("192.168.0.10", 7777)
+}
+// ...
+red().enviarATodos("disparo",
+                   MotorScript::EscritorMensaje().real(x).real(z),
+                   MotorScript::CanalRed::EnOrden);
+```
+
+- `iniciarServidor(puerto, maxJugadores, clave, idJuego, dedicado)`: Mit
+  `clave` kommt nur herein, wer sie kennt; eine `idJuego` ungleich 0 hält
+  andere Spiele draußen; mit `dedicado` spielt der Server nicht mit.
+  `conectar(direccion, puerto, clave, datosEntrada)` nimmt eine IP oder einen
+  Hostnamen; `datosEntrada` erreicht den Server, der in `alPedirEntrada`
+  entscheidet. `desconectar()` schließt.
+- Kanäle: `NoConfiable` (kann verloren gehen; für oft gesendete Positionen,
+  bis 1100 Bytes), `Confiable` (kommt immer an) und `EnOrden` (kommt immer
+  an, in Reihenfolge).
+- `enviar(jugador, ...)` sendet an einen Spieler; `enviarATodos` sendet vom
+  Server an alle oder vom Client an den Server. Der Server ist Spieler 0.
+- Benachrichtigungen: `alConectarJugador`, `alDesconectarJugador(jugador,
+  motivo)`, `alConectarse`, `alFallarConexion(motivo)`,
+  `alPerderConexion(motivo)`, `alPedirEntrada(jugador, texto)` und
+  `alEscenaListaEnTodos(escena)`. Jede gibt eine id für `quitarOyente` zurück.
+  Die Listener gehören dem Skript und werden entfernt, wenn es stoppt oder neu
+  geladen wird.
+- Die Partie läuft über Szenenwechsel und Pausen hinweg weiter (Nachrichten,
+  die in der Pause ankommen, warten, bis das Spiel weiterläuft). Sie wird
+  geschlossen, wenn das Spiel stoppt.
+- `miId()`, `jugadores()`, `ping(jugador)`, `perdida(jugador)` und
+  `ultimoMotivo()` liefern den Zustand der Partie.
+- Die bisherigen Netzwerkfunktionen der Tabelle `servicios`
+  (`redIniciarHost`, `redConectar`, `redEnviar`, `redRecibir`...)
+  funktionieren weiterhin.
+- Java und Kotlin benutzen die Klasse `Red`: `Red.iniciarServidor(7777)`,
+  `Red.alRecibir("disparo", (jugador, m) -> { float x = m.real(); })`.
+  Rust: `ctx.red()` mit `Escritor` und `Lector`.
+- Übertragen werden Nachrichten: Jedes Skript entscheidet, welche Objekte es
+  damit aktualisiert. Objekte werden nicht automatisch von einem Rechner auf
+  einen anderen kopiert.
+
+### Szenen und Spieldaten
+
+Ein Projekt kann mehrere Szenen haben. Aus Skripten:
+
+```cpp
+escenas().cargar("Nivel 2");      // nach Name oder id, am Ende des Frames
+escenas().cargarIndice(1);        // nach Position in der Projektliste
+escenas().recargar();             // dieselbe Szene von vorn
+
+escenas().alCargarEscena([this](const std::string& escena, const std::string& anterior) {
+    // die neue Szene ist offen und alle ihre Skripte liefen durch onStart
+});
+escenas().alDescargarEscena([this](const std::string& escena, const std::string& siguiente) {
+    partida().fijar("vidas", vidas);  // bevor die Skripte stoppen
+});
+```
+
+- Nur die erste Wechselanfrage pro Frame zählt. `actual()`, `actualId()`,
+  `actualIndice()`, `cantidad()`, `nombre(i)` und `existe(nombre)` liefern die
+  Szenenliste. Beim Start von Play kommt `alCargarEscena` mit leerem
+  `anterior`.
+- Die Hintergrundmusik läuft beim Szenenwechsel weiter, wenn die neue Szene
+  keine eigene mitbringt. Hat sie eine eigene Musik-Komponente, spielt diese.
+- **Spieldaten:** `partida()` speichert benannte Werte (Zahl, Text, Ja/Nein
+  oder JSON), die von einer Szene zur nächsten mitgehen und das Neuladen von
+  Skripten überstehen. Sie werden gelöscht, wenn das Spiel stoppt.
+
+```cpp
+partida().fijar("vidas", 3);
+partida().fijarJson("inventario", R"({"llaves":2})");
+int vidas = static_cast<int>(partida().numero("vidas", 3));
+partida().guardar("partidas/ranura1.json");   // relativ zum Spielordner
+partida().cargar("partidas/ranura1.json");    // bei Fehler ändert sich nichts
+```
+
+- **Im Netzwerk:** Der Server ruft `red().cambiarEscenaParaTodos("Nivel 2")`
+  auf. Alle laden die Szene, und wenn alle bereit sind, erhält der Server
+  `alEscenaListaEnTodos`. Während eine Szene lädt, warten eingehende
+  Nachrichten auf die Skripte der neuen Szene und gehen so nicht verloren.
+  Wer spät beitritt, landet direkt in der Szene der Partie.
+- Java: Klassen `Escena` und `Partida` (`Escena.alCargar((escena, anterior) -> { })`,
+  `Partida.fijar("vidas", 3)`). Kotlin: `Escenas.alCargarEscena { escena, anterior -> }`
+  und `Partida`. Rust: `ctx.escenas().al_cargar_escena(...)` und `ctx.partida()`.
 
 ---
 
@@ -1367,7 +1545,7 @@ Sie werden zwischen `REFLECT_INICIO(<Klasse>)` und `REFLECT_FIN` deklariert
 |---|---|---|
 | `REFLECT_CAMPO(nombre)` | `int`, `float`, `double`, `bool`, `std::string`, `vec3` | `int vidas = 3;` |
 | `REFLECT_CAMPO(objetivo)` | `GameObject*` | Referenz, die durch Ziehen eines Objekts aus der Hierarchie zugewiesen wird |
-| `REFLECT_COMPONENTE(hud, "InterfaceComponent")` | `T*` einer Komponente | Referenz auf eine Komponente eines anderen Objekts; wird durch Ziehen der Komponente aus ihrem Inspektor zugewiesen. Der Typ wird als Text geschrieben (`"InterfaceComponent"` für die Weboberfläche oder `"UIComponent"` für die native) |
+| `REFLECT_COMPONENTE(hud, "InterfaceComponent")` | `T*` einer Komponente | Referenz auf eine Komponente eines anderen Objekts; wird durch Ziehen der Komponente aus ihrem Inspektor zugewiesen. Der Typ wird als Text geschrieben (`"InterfaceComponent"` für die Weboberfläche oder `"Canvas"` für die native) |
 | `REFLECT_ARRAY(puntos)` | `std::vector<T>` aus Primitiven / `vec3` / `std::vector<GameObject*>` | `std::vector<float> ratios;` |
 | `REFLECT_GRUPO(misil)` | verschachtelte Struktur mit eigenem `REFLECT_*`-Block | `Misil misil;` |
 | `REFLECT_GRUPOS(oleadas)` | `std::vector<S>` reflektierter Strukturen | `std::vector<Oleada> oleadas;` |
@@ -1568,7 +1746,7 @@ Dieselbe APPEND-ONLY-Konvention mit `servicios->version` am Ende.
 | `servicios->reproducirMusica(ruta,vol,fundido)` (v8) | `bool (const char*, float, float)` | spielt einen Musiktitel über seinen **Pfad** ab (relativ zu `src<Projekt>/` oder absolut); `false`, wenn die Datei nicht existiert. Steht der Titel nicht in der Liste der Komponente `Musica`, läuft er für sich allein |
 | `servicios->detenerMusica(fundido)` (v8) | `void (float)` | stoppt die Musik (mit optionalem Ausblenden) |
 | `servicios->volumenMusica(vol)` (v8) | `void (float)` | Lautstärke des Musikbusses (alle Titel zusammen, 0 bis 1) |
-| `servicios->interfazNativaDeObjeto(nombre)` (v9) | `void* (const char*)` | Handle der **nativen** Oberfläche (von der Engine gezeichnetes HUD) des Objekts mit diesem Namen oder `nullptr`, wenn es nicht existiert oder keine `UIComponent` hat. Das Handle ist opak: Es identifiziert die Komponente |
+| `servicios->interfazNativaDeObjeto(nombre)` (v9) | `void* (const char*)` | Handle der **nativen** Oberfläche (von der Engine gezeichnetes HUD) des Objekts mit diesem Namen oder `nullptr`, wenn es nicht existiert oder nicht in einem `Canvas` liegt. Das Handle ist opak: Es identifiziert das Canvas-Objekt |
 | `servicios->interfazNativaVisible(iface)` (v9) | `bool (const void*)` | ob die native Oberfläche aktiv (sichtbar) ist |
 | `servicios->interfazNativaEstablecerVisible(iface,visible)` (v9) | `void (void*, bool)` | zeigt oder verbirgt die native Oberfläche |
 | `servicios->interfazNativaEstablecerTexto(iface,id,texto)` (v9) | `bool (void*, const char*, const char*)` | ändert den Text des Widgets mit dieser Kennung; `false`, wenn kein Widget diese Kennung hat |
@@ -1647,8 +1825,8 @@ void onUpdate(GameObject* owner, float deltaTime) override {
   und der Rest der STL).
 - Die kompilierte Klasse heißt `FUNSHI_<ClassName>`: Dieselbe Vorlage
   (`FUNSHI_NOMBRE_CLASE`) kompiliert für jede `<ClassName>.cpp`.
-- Der Cache der kompilierten Artefakte und der Compilerpfad werden im Fenster
-  „Status“ angezeigt.
+- Der Cache der kompilierten Artefakte und der Compilerpfad werden im Tab
+  „Protokoll“ der Konsole angezeigt.
 - **Windows:** Die Engine ruft `cl.exe` über `vcvars64.bat` desselben
   MSVC-Toolsets auf, weil `cl.exe` die Header der CRT (einschließlich
   `<cstddef>`) und die Bibliotheken über `INCLUDE`/`LIB` auflöst. Dadurch
@@ -1670,7 +1848,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
   existiert (im installierten Paket nicht, weil es der Pfad der Maschine ist,
   die es veröffentlicht hat); andernfalls `cl` unter Windows mit installiertem
   Visual Studio oder `g++` unter Linux, macOS und Windows mit MinGW. Der
-  endgültige Pfad wird im Fenster „Status“ angezeigt. Zeigt `FUNSHI_CXX` auf
+  endgültige Pfad wird im Tab „Protokoll“ der Konsole angezeigt. Zeigt `FUNSHI_CXX` auf
   etwas, das nicht existiert, meldet die Engine das im Log und verwendet den
   Wert unverändert.
 - **Export der Factory unter Windows/MSVC:** Die Funktion
@@ -1689,7 +1867,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 ## 15. Java-Skripte (JNI)
 
 Voraussetzung ist, dass die Engine mit verfügbarem JDK gebaut wurde
-(`FUNSHI_JAVA=ON`); das Fenster „Status“ zeigt `javac`, `libjvm` und ob die
+(`FUNSHI_JAVA=ON`); der Tab „Protokoll“ der Konsole zeigt `javac`, `libjvm` und ob die
 Unterstützung aktiv ist.
 
 Zur Laufzeit wird ein **JDK** (kein JRE) benötigt, weil die Engine die
@@ -1839,9 +2017,9 @@ public void actualizar(long objeto, double deltaTime) {
   überschreiben (und das lehnt das System ab).
 - **Java:** genauso, mit dem Child-first-Classloader; die JVM wird
   wiederverwendet.
-- **Fenster „Status“:** zeigt für jedes Skript Name, ok/Fehler und Meldung
+- **Tab „Protokoll“ der Konsole:** zeigt für jedes Skript Name, ok/Fehler und Meldung
   (einschließlich Kompilierfehlern) sowie die erkannte Toolchain.
-- **Lade- und Kompilierfehler von C++ und Java** erscheinen im Fenster „Status“
+- **Lade- und Kompilierfehler von C++ und Java** erscheinen im Tab „Protokoll“ der Konsole
   und werden im gemeinsamen strukturierten Log veröffentlicht. Die
   kontextbezogene Meldung der Komponente behält den Fehler ihrer Quelle;
   beheben Sie ihn und laden Sie das Skript erneut.
@@ -1877,9 +2055,11 @@ werden weiterhin mit der Systemanwendung geöffnet.
 
 ## 17. Integriertes Terminal
 
-Das Panel **Terminal** öffnet eine System-Shell im Editor. Standardmäßig ist es
-im unteren Bereich angedockt und lässt sich auch über **Fenster → Terminal**
-ein- und ausblenden. Sein Arbeitsverzeichnis ist das Stammverzeichnis des
+Der Tab **Terminal** des Fensters **Konsole** öffnet eine System-Shell im Editor.
+Standardmäßig ist die Konsole im unteren Bereich angedockt und lässt sich auch über
+**Fenster → Konsole** ein- und ausblenden; ihr anderer Tab, **Protokoll**, enthält die
+externen Werkzeuge, die Skripte der Szene und das Diagnoseprotokoll. Das
+Arbeitsverzeichnis des Terminals ist das Stammverzeichnis des
 aktiven Projekts; beim Wechsel des Projekts wird die vorherige Sitzung
 geschlossen.
 Das Ausblenden des Panels lässt die Sitzung weiterlaufen.
@@ -2237,7 +2417,7 @@ Die je Komponententyp verfügbaren Variablen (in Klammern die zulässigen Werte 
 | `AudioSource` | `clipPath`, `volume`, `loop`, `autoplay` |
 | `Musica` | `volume`, `fadeDuration`, `autoplay`, `repeatList` |
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
-| `UIComponent` | `active`, `z` |
+| `Canvas` | `orden`, `renderMode` (`Pantalla`, `Camara`, `Mundo`), `camera` (Name des Objekts mit der Kamera; leer: die aktive Kamera des Spiels), `planeDistance` (> 0), `pixelsPerUnit` (> 0) |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
 | `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
@@ -2347,7 +2527,7 @@ muss, und erzeugt die Datei, die anschließend auf einen Emitter gezogen wird.
   überschreibt keinen vorhandenen Effekt.
 - Wird eine Profil-`.json` auf den Ladebereich des Tabs gezogen, kommt sie zum
   Nachbearbeiten und erneuten Erzeugen zurück in den Editor.
-- **Prefabs** werden über **Ausgewählte Objekte** verwaltet: Sie werden durch
+- **Prefabs** werden über die **Hierarchie** verwaltet: Sie werden durch
   Ziehen ihrer `.prefab` auf das Panel instanziiert und per Rechtsklick auf das
   Objekt gespeichert (**Prefab erstellen**). Der vollständige Ablauf steht in
   Kapitel 4, „Prefabs: ganze Hierarchien wiederverwenden“.
@@ -2376,84 +2556,111 @@ dem Typ `EmisorParticulas` und `scene.component.set` mit seinen Variablen
 
 ---
 
-## 21. Native Spieloberfläche (HUD der Engine)
+## 21. Native Spieloberfläche (Canvas)
 
 Abschnitt 9 beschreibt die **Web**-Oberfläche (eine `.html`-Seite, die im Spiel
-angezeigt wird). Dieser Abschnitt beschreibt die **native** Oberfläche: eine
-Menge von Widgets (Beschriftungen, Schaltflächen, Bilder und Panels), die die
-Engine selbst zeichnet, ohne Browser dazwischen und ohne dass der Benutzer HTML
-können muss.
+angezeigt wird). Dieser beschreibt die **native** Oberfläche: Panels, Bilder,
+Texte und Schaltflächen, die die Engine zeichnet, ohne Browser und ohne dass
+man HTML kennen muss.
 
-Beide existieren nebeneinander: Eine Szene kann eine Web- und eine native
-Oberfläche haben oder mehrere native.
+Beide bestehen nebeneinander: Eine Szene kann eine Weboberfläche und ein oder
+mehrere Canvas haben.
 
-### 21.1 Was sich bearbeiten lässt
+### 21.1 Die Oberfläche anlegen
 
-- Fügen Sie einem GameObject über den Inspektor `UIComponent` hinzu (Tab
-  „Komponente hinzufügen“, Eintrag „Spieloberfläche (nativ)“).
-- Das Panel der Komponente enthält:
-  - **Aktiv**: schaltet das HUD aus oder ein, ohne die Komponente zu entfernen.
-  - **Z**: die Stapelreihenfolge zwischen mehreren nativen Oberflächen (die mit
-    dem größten z liegt oben).
-  - **Widget hinzufügen**: das Menü, um ein Widget des passenden Typs
-    hinzuzufügen.
-- Jedes Widget wird in seinem eigenen Listeneintrag bearbeitet (der Pfeil im
-  Titel klappt ihn auf):
-  - **Bezeichner**: der Name, über den ein Skript das Widget abfragt. Damit
-    lässt sich auf „vida“ oder „botonStart“ verweisen, ohne die Reihenfolge der
-    Liste zu kennen. Er muss nicht eindeutig sein, sollte es aber.
-  - **Typ**: `Panel`, `Beschriftung`, `Bild` oder `Schaltfläche`.
-  - **Anker**: die Bildschirmposition, an der es haftet (die neun Positionen,
-    wie bei der Weboberfläche).
-  - **Versatz**: Abstand in Pixeln zum Anker.
-  - **Größe**: Breite und Höhe des Widgets in Pixeln.
-  - **Farbe**: die Hintergrundfarbe (Panel und Schaltfläche) oder die
-    Textfarbe (Beschriftung).
-  - **Textfarbe**: die Farbe des Texts (Schaltfläche und Beschriftung).
-  - **Text**: was die Beschriftung oder die Schaltfläche anzeigt.
-  - **Textgröße**: der Schriftgrad, mit dem gezeichnet wird.
-  - **Pfad** (nur bei Bildern): Eine Projektdatei wird darauf gezogen; der Pfad
-    wird relativ zum Assets-Ordner gespeichert.
-  - **Sichtbar**: blendet das Widget aus, ohne es aus der Liste zu entfernen.
-  - **Nach oben** / **Nach unten**: ändern die Stapelreihenfolge (das letzte
-    der Liste wird oben gezeichnet).
-  - **Widget entfernen**: nimmt es aus der Liste.
+- Rechtsklick in der Hierarchie oder in der Szenenansicht, Menü **UI**:
+  **Canvas**, **Panel**, **Bild**, **Text** oder **Schaltfläche**.
+- Liegt das ausgewählte Objekt in einem Canvas, wird das neue Element als sein
+  Kind angelegt. Sonst wird ein neuer Canvas angelegt und das Element kommt
+  hinein.
+- Die **Schaltfläche** bringt ein Text-Kind mit der Beschriftung mit, über die
+  ganze Schaltfläche gestreckt.
+- Jedes Element ist ein Objekt der Hierarchie: Es wird umbenannt, umsortiert,
+  aktiviert oder deaktiviert und rückgängig gemacht wie jedes andere Objekt.
+  Ein deaktiviertes Objekt wird mitsamt seinen Kindern ausgeblendet.
+- Die Oberflächenkomponenten (`RectTransformUI`, `ImagenUI`, `PanelUI`,
+  `TextoUI` und `BotonUI`) lassen sich nur einem Objekt hinzufügen, das einen
+  `Canvas` hat oder unter einem hängt.
+- **In der Szenenansicht**: Ist ein Canvas oder eines seiner Elemente
+  ausgewählt, zeigt die Ansicht den Bildschirm des Canvas in einem Rahmen in
+  der Größe seiner Referenzauflösung (mit dem Telefonsimulator den Bildschirm
+  des Telefons). Bei diesen Objekten erscheint das 3D-Gizmo nicht, und der
+  Inspektor blendet den Abschnitt Transformation aus, weil das Rechteck die
+  Position bestimmt.
+  - Ein Klick auf ein Element wählt es aus, Ziehen verschiebt es. Gewählt wird
+    das Element auf derselben Ebene wie die Auswahl; ein Doppelklick geht in
+    das Kind darunter (zum Beispiel die Beschriftung einer Schaltfläche). Ein
+    Klick auf eine leere Stelle des Rahmens wählt den Canvas.
+  - Die Griffe des ausgewählten Elements ändern seine Größe bei fester
+    Gegenkante. Der Punkt ist der Pivot: Ziehen verschiebt das Element nicht.
+    Die Rauten markieren die Anker. Jede Änderung lässt sich mit Strg+Z
+    rückgängig machen.
 
-### 21.2 Platzierung
+### 21.2 Komponenten
 
-Jedes Widget ist an einer der neun Bildschirmpositionen verankert und wächst
-von dort in die passende Richtung: Das obere mittlere ist horizontal
-zentriert, das untere rechte klebt an der Ecke, und so weiter. Der Versatz
-rückt es vom Ankerpunkt ab, und die Größe bestimmt, wie viel Platz es
-einnimmt.
+- **Canvas**: die Wurzel einer Oberfläche.
+  - **Modus**: **Bildschirm** (über dem ganzen Spiel), **Kamera** (auf einer
+    Ebene vor einer Kamera) oder **Welt** (ein Schild in der Szene). Die
+    letzten beiden erklärt Abschnitt 21.6.
+  - **Zeichenreihenfolge**: Bei mehreren Canvas liegt der mit der höchsten
+    Reihenfolge oben.
+  - **Skalierung**: **Konstante Pixel** mit einem festen
+    **Skalierungsfaktor** oder **Mit Bildschirm skalieren** mit einer
+    **Referenzauflösung** und einem Wert **Breite oder Höhe**, der von „folgt
+    der Breite“ (0) bis „folgt der Höhe“ (1) reicht.
+- **RectTransformUI**: das Rechteck des Elements relativ zu dem seines
+  Elternteils.
+  - **Anker min** und **Anker max**: Anteile von 0 bis 1 ab der oberen linken
+    Ecke des Elternteils. Stimmen sie überein, bleibt das Element an diesem
+    Punkt; unterscheiden sie sich, streckt es sich mit dem Elternteil und die
+    Größe wird zur Spanne addiert. Die Voreinstellungen bieten die neun
+    Positionen und **Strecken**.
+  - **Pivot**: der Punkt des Elements, der auf den Anker gesetzt wird.
+  - **Position** und **Größe**: in Pixeln der Referenzauflösung.
+- **PanelUI**: ein farbiges Rechteck. **Blockiert den Zeiger** entscheidet, ob
+  es Klicks auf das Darunterliegende abfängt.
+- **ImagenUI**: eine von einer Farbe getönte Textur. Der Pfad wird relativ zum
+  Assets-Ordner gespeichert.
+- **TextoUI**: Text, Schriftgröße, Farbe, Ausrichtung (links, mittig oder
+  rechts) und **Zeilen umbrechen**. Die Größe skaliert mit dem Canvas.
+- **BotonUI**: Farben für normal, Zeiger darüber und gedrückt, sowie
+  **Interaktiv**. Hat das Objekt eine `ImagenUI`, nutzt die Schaltfläche deren
+  Textur und nimmt deren Farbe als Tönung. Eine nicht interaktive Schaltfläche
+  wirkt abgedunkelt und bekommt keine Klicks.
 
-Die Platzierung wird automatisch neu berechnet, wenn sich die Fenstergröße
+Ein Objekt ohne `RectTransformUI` zeichnet nichts, und seine Kinder werden
+relativ zum Rechteck seines Elternteils platziert.
+
+### 21.3 Reihenfolge und Maus
+
+In einem Canvas wird in der Reihenfolge der Hierarchie gezeichnet: das
+Elternteil vor seinen Kindern und unter Geschwistern liegt das unterste oben.
+Die Platzierung wird von selbst neu berechnet, wenn sich die Fenstergröße
 ändert.
 
-### 21.3 Die Maus
-
-Die Schaltfläche ist das einzige interaktive Widget: Sie empfängt den Klick.
-Befindet sich der Zeiger über einer Schaltfläche, hellt sie sich auf und **das
-Spiel dreht die Kamera nicht mehr mit der Maus** (die Schaltfläche behält die
-Maus).
+Die Schaltfläche ist das einzige interaktive Element. Das oberste Element unter
+dem Zeiger bekommt die Maus: Eine Schaltfläche erhält den Klick, und ein Panel
+oder Bild, das den Zeiger blockiert, verdeckt das Darunterliegende. Solange der
+Zeiger über der Oberfläche ist, **dreht das Spiel die Kamera nicht mehr mit der
+Maus**.
 
 Der Klick wird **per Abfrage** geliefert, nicht per Callback: Ein Skript fragt
 in seinem Update, ob die Schaltfläche in diesem Frame gedrückt wurde. Der
-Zustand wird am Ende des Frames gelöscht, sodass sich ein Klick nicht
-wiederholt.
+Zustand wird am Ende des Frames gelöscht, ein Klick wiederholt sich also nicht.
 
 ### 21.4 Aus Skripten
 
-Die native Oberfläche wird über das Handle des Objekts gesteuert. In C++ kann
-man das Feld deklarieren und **die Oberfläche** aus ihrem Inspektor auf das
-Feld **ziehen** (wie bei der Weboberfläche):
+Das Handle der Oberfläche ist das Objekt mit dem `Canvas`, und jedes Widget ist
+ein Kindelement, das über seinen **Namen** gesucht wird, in beliebiger Tiefe.
+In C++ kann man das Feld deklarieren und den Canvas aus seinem Inspektor
+ziehen (Schaltfläche **Oberfläche einem Skript zuweisen**):
 
 ```cpp
-// El campo apunta al UIComponent del objeto arrastrado.
-REFLECT_COMPONENTE(hud, "UIComponent")
+// El campo apunta al objeto del Canvas arrastrado.
+REFLECT_COMPONENTE(hud, "Canvas")
 ```
 
-Sie lässt sich auch über den Namen des Objekts ermitteln:
+Man kann sie auch über den Namen des Objekts holen:
 
 ```cpp
 // C++
@@ -2473,20 +2680,76 @@ if (Nativo.interfazNativaBotonPulsado(hud, "botonStart")) {
 }
 ```
 
-Die sechs Funktionen stehen in der Diensttabelle von Abschnitt 13.4 (C++) und
-in der Tabelle von Abschnitt 15.2 (Java). Alle vertragen ein Null-Handle (sie
-tun dann nichts) und geben `false` zurück, wenn es kein Widget mit diesem
-Bezeichner gibt.
+`interfazNativaDeObjeto` nimmt den Namen des Canvas-Objekts oder eines
+beliebigen Objekts, das darunter hängt. `interfazNativaEstablecerVisible`
+aktiviert oder deaktiviert das Canvas-Objekt, und
+`interfazNativaEstablecerTexto` ändert die `TextoUI` des Elements oder, wenn es
+keine hat, den ersten Text darin (etwa die Beschriftung einer Schaltfläche).
+
+Die Funktionen stehen in der Diensttabelle von Abschnitt 13.4 (C++) und in der
+Tabelle von Abschnitt 15.2 (Java). Alle vertragen ein Null-Handle (sie tun
+nichts) und geben `false` zurück, wenn kein Element diesen Namen hat.
 
 ### 21.5 Unterschiede zur Weboberfläche
 
-- Die native Oberfläche braucht keine Browser-Engine: Die Engine zeichnet die
-  Widgets mit ihrer eigenen Bildschirmausgabe.
-- Die Typografie ist die der Schrift, die die Engine mitbringt, pro Widget
+- Die native braucht keine Browser-Engine: Die Engine zeichnet die Elemente
+  mit ihrer eigenen Bildschirmzeichnung.
+- Die Schrift ist die mitgelieferte Schriftart der Engine, pro Element
   skaliert. Eine eigene TTF gibt es noch nicht.
 - Die Platzierung bezieht sich auf das **Fenster**, nicht auf den 3D-Viewport:
-  Im Editor wird das HUD bei sichtbaren Panels über ihnen gezeichnet.
-- Text und Sichtbarkeit eines Widgets werden über seinen Bezeichner geändert;
-  einen JSON-Zustandsbaum wie bei der Weboberfläche gibt es nicht.
+  Im Editor wird der Canvas bei sichtbaren Panels über ihnen gezeichnet.
+- Elemente werden über den Namen gesucht; es gibt keinen JSON-Zustandsbaum wie
+  bei der Weboberfläche.
+- Szenen, die mit der früheren nativen Oberflächenkomponente (`UIComponent`)
+  gespeichert wurden, laden ohne sie: Die Engine warnt, und die Oberfläche wird
+  mit einem Canvas neu aufgebaut.
+
+### 21.6 Canvas im Raum: Modi Kamera und Welt
+
+Die Modi **Kamera** und **Welt** zeichnen den Canvas auf einer Ebene der
+3D-Szene statt über dem Fenster. Elemente, Skalierung und Skripte funktionieren
+wie im Bildschirmmodus.
+
+- **Kamera**: Der Canvas füllt eine Ebene vor einer Kamera im gewählten
+  **Abstand** (in Welteinheiten) und deckt genau das ab, was diese Kamera
+  sieht. Das eignet sich für ein HUD, das hinter Objekten liegt, die näher als
+  die Ebene sind, oder für eine Oberfläche mit Perspektive.
+  - **Kamera**: das Objekt mit der Kamera. **Aktive Kamera des Spiels** folgt
+    der jeweils aktiven Kamera. Gibt es den Namen nicht, warnt der Inspektor und
+    die aktive Kamera wird verwendet.
+  - Nur seine Kamera sieht ihn. Der Editor zeigt ihn auch in seiner Ansicht vor
+    dieser Kamera, damit er sich aufbauen lässt.
+- **Welt**: Der Canvas ist ein Schild in der Szene, auf der XY-Ebene seines
+  Transforms und nach +Z gerichtet. Er wird mit dem Gizmo wie jedes Objekt
+  verschoben, gedreht und skaliert, und seine Elemente folgen ihm.
+  - **Pixel pro Einheit**: wie viele Pixel der Referenzauflösung in eine
+    Welteinheit passen. Bei 100 misst ein Canvas mit 400 × 200 genau 4 × 2
+    Einheiten.
+  - Die Größe des Canvas ist seine Referenzauflösung und ändert sich nicht mit
+    dem Fenster.
+- **Tiefe und Text**: Nähere Objekte verdecken den Canvas. Text wird mit der
+  mitgelieferten Schriftart Noto Sans gezeichnet und bleibt aus der Nähe wie aus
+  der Ferne scharf. Beim Export nimmt das Spiel die Schrift im Ordner `Fuentes`
+  mit.
+- **Maus**: Der Klick wird mit einem Strahl von der aktiven Kamera berechnet,
+  und ein Collider (`CubeCollider` oder `EsfereCollider`), der näher als der
+  Canvas liegt, blockiert ihn. Canvas im Bildschirmmodus bekommen die Maus vor
+  allen anderen. Liegen danach mehrere Canvas unter dem Zeiger, kommen zuerst
+  die im Kameramodus und dann die übrigen vom nächsten zum fernsten. Ein
+  Element, das die Maus blockiert, hält sie für die dahinter auf; eine leere
+  Fläche lässt sie durch.
+- **Mehrspieler**: Das Netzwerk der Engine repliziert keine Objekte; jeder
+  Spieler lädt dieselbe Szene und zeichnet seine eigenen Canvas. Ein Schild im
+  Weltmodus sehen alle, jeder aus seiner Kamera, und ein HUD im Kameramodus
+  gehört nur dem lokalen Spieler. Eine Änderung per Skript (ein Text, den
+  Canvas ausblenden) bleibt auf diesem Rechner: Damit die anderen sie sehen,
+  schickt das Skript sie mit `redEnviar`, und jeder wendet sie beim Empfang
+  an. Klicks sind immer lokal. Für ein HUD lässt man die Kamera am besten auf
+  **Aktive Kamera des Spiels**: Tragen die Avatare anderer Spieler eine Kamera
+  mit demselben Namen, könnte der Name eine davon wählen.
+- **Im Editor**: Der Canvas ist in der Szenenansicht sichtbar. Ein Klick auf ein
+  Element wählt es aus, Ziehen verschiebt es auf der Ebene des Canvas; Strg+Z
+  macht es rückgängig. Ein Klick auf eine leere Fläche wählt den Canvas. Die
+  Ansicht umrandet den Canvas und das ausgewählte Element.
 
 ---

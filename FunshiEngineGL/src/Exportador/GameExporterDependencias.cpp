@@ -324,7 +324,8 @@ bool GameExporter::empaquetarDistribucion(const std::string& buildDir) {
     manifiesto.proyecto = cfg_.nombreProyecto;
     manifiesto.modoJuego = true;
     manifiesto.dimension = configProyecto.dimension;
-    manifiesto.camaraActivaId = configProyecto.camaraActivaId;
+    // La camara con la que arranca el juego es la de su escena inicial.
+    manifiesto.camaraActivaId = camaraEscenaInicial_;
     if (!ConfigJuegoExportado::escribir(
             ConfigJuegoExportado::rutaPorDefecto(cfg_.directorioSalida),
             manifiesto)) {

@@ -19,11 +19,16 @@
 #ifndef SETTINGSMODEL_H
 #define SETTINGSMODEL_H
 #include "../SettingsComponent.h"
+#include "../SelectorArchivoProyecto.h"
 #include "../../../Objetos/Componentes/Render/Model.h"
+
+#include <string>
 
 class SettingsModel : public SettingsComponent {
 protected:
     Model* myModel;
+    SelectorArchivoProyecto selector_;
+    void asignarRuta(const std::string& ruta);
 public:
     explicit SettingsModel(GameObject* objeto);
     void showDataComponent() override;

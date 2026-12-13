@@ -40,6 +40,7 @@
 #include "../GUI/EditorTexto/EditorTextoInterface.h"
 #include "../GUI/ModsGUI/PanelesModsInterface.h"
 #include "../GUI/EfectosGUI/AnimacionesParticulasInterface.h"
+#include "../GUI/Escenas/PanelEscenas.h"
 #include "../Herramientas/IconosGUI/IconosGUI.h"
 #include "../Herramientas/IconosGUI/CatalogoIconos.h"
 #include "../Herramientas/IconosGUI/ReglaIconoCatalogo.h"
@@ -92,6 +93,8 @@ private:
     // Taller de efectos: perfil de particulas configurado en la ventana y
     // generado como archivo de assets (el explorador lo ofrece al arrastre).
     std::unique_ptr<AnimacionesParticulasInterface> animacionesParticulasGUI;
+    // Escenas del proyecto: la lista, el cambio de escena y sus dialogos.
+    std::unique_ptr<PanelEscenas> panelEscenasGUI;
     // Estado de la interfaz (la captura de teclado y mouse de ImGui): el
     // input lo consulta para saber si una tecla es de un widget.
     std::unique_ptr<EstadoInterfazImGui> estadoInterfaz;
@@ -154,6 +157,7 @@ public:
     AnimacionesParticulasInterface* getAnimacionesParticulasGUI() noexcept {
         return animacionesParticulasGUI.get();
     }
+    PanelEscenas* getPanelEscenasGUI() noexcept { return panelEscenasGUI.get(); }
     // Estado de la interfaz: el input lo consulta para saber si el teclado o
     // el mouse pertenecen a un widget.
     IEstadoInterfaz* getEstadoInterfaz() noexcept { return estadoInterfaz.get(); }

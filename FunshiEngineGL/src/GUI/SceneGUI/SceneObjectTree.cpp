@@ -19,6 +19,13 @@
 #include "SceneObjectTreeDetalle.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
+#include "../Widgets/Widgets.h"
+#include "../Widgets/Busqueda.h"
+#include "IconoObjeto.h"
+#include "../../Herramientas/IconosGUI/CatalogoIconos.h"
+
+#include <algorithm>
+#include <functional>
 
 using Localizacion::Texto;
 
@@ -65,6 +72,57 @@ void SceneObjectTree::bindScene(SceneRegistry* value, EditorController* controll
 
 void SceneObjectTree::setIconosGUI(IconosGUI* iconos) { iconosGUI = iconos; }
 
+void SceneObjectTree::setResolutorIconos(const CatalogoIconos* resolutor) {
+    resolutorIconos_ = resolutor;
+}
+
+void SceneObjectTree::setFiltro(const char* filtro) {
+    filtro_ = Busqueda::filtroVacio(filtro) ? std::string() : std::string(filtro);
+}
+
+ImTextureID SceneObjectTree::iconoDe(GameObject* object) const {
+    if (!object) return ImTextureID_Invalid;
+    const std::string tipo = IconoObjeto::tipoParaIcono(
+        [object](const std::string& nombre) { return object->hasComponent(nombre); });
+    ImTextureID icono = ImTextureID_Invalid;
+    if (resolutorIconos_)
+        icono = resolutorIconos_->iconoPara(tipo.empty() ? std::string("Color") : tipo);
+    if (icono == ImTextureID_Invalid && iconosGUI) icono = iconosGUI->getIconoGameObject();
+    return icono;
+}
+
+// Recorre el arbol una vez por cuadro: anota que objetos tienen hijos y, con
+// el buscador escrito, cuales se ven (los que coinciden y sus padres).
+void SceneObjectTree::prepararFiltro() {
+    visibles_.clear();
+    conHijos_.clear();
+    sinResultados_ = false;
+    auto* tree = scene ? scene->getEntitysTree() : nullptr;
+    if (!tree || tree->isEmpty()) return;
+    const bool filtrando = !filtro_.empty();
+    bool algunaCoincidencia = false;
+    // Devuelve true si el nodo o alguno de sus descendientes coincide.
+    std::function<bool(Position<GameObject*>*)> visitar = [&](Position<GameObject*>* pos) {
+        auto* nodo = (TNodo<GameObject*>*)pos;
+        GameObject* objeto = nodo->getElement();
+        bool hijoVisible = false;
+        if (!nodo->getChilds()->isEmpty()) {
+            if (objeto) conHijos_.insert(objeto);
+            TreeIG::forEachChild(nodo, [&](Position<GameObject*>* hijo) {
+                hijoVisible = visitar(hijo) || hijoVisible;
+            });
+        }
+        if (!objeto || !filtrando) return false;
+        const bool coincide = Busqueda::coincide(objeto->inputName, filtro_.c_str());
+        if (coincide) algunaCoincidencia = true;
+        if (coincide || hijoVisible) visibles_.insert(objeto);
+        return coincide || hijoVisible;
+    };
+    TreeIG::forEachChild((TNodo<GameObject*>*)tree->rootOfTree(),
+                         [&](Position<GameObject*>* hijo) { visitar(hijo); });
+    sinResultados_ = filtrando && !algunaCoincidencia;
+}
+
 void SceneObjectTree::resetState() {
     openNodes.clear();
     renombrando = nullptr;
@@ -85,11 +143,21 @@ void SceneObjectTree::draw() {
     auto* tree = scene->getEntitysTree();
     if (!tree || tree->isEmpty()) return;
     objetoBajoMouseAlSoltar_ = nullptr;
+    prepararFiltro();
+    izquierdaFilas_ = ImGui::GetCursorScreenPos().x;
+    dibujarFilaEscena();
+    if (sinResultados_) {
+        ImGui::TextDisabled("%s", Localizacion::tr(Texto::SinResultados));
+    }
+    // Filas compactas con sangria de 16 px por nivel, como en el Inspector.
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
+                        ImVec2(ImGui::GetStyle().ItemSpacing.x, Ui::px(1.0f)));
     // El recorrido generico gestiona PushID, colapso y recursion.
     TreeIG::drawTree(tree, tree->rootOfTree(), openNodes,
                      [this](GameObject* element, bool wasOpen) {
                          return drawRow(element, wasOpen);
                      });
+    ImGui::PopStyleVar();
     if (objetoSeleccionPendiente) {
         const ImVec2 mouse = ImGui::GetIO().MousePos;
         const float deltaX = mouse.x - posicionInicioSeleccion.x;
@@ -119,14 +187,66 @@ void SceneObjectTree::draw() {
     dibujarDialogosModales();
 }
 
+std::string SceneObjectTree::nombreEscenaVisible() const {
+    std::string nombre = nombreEscena_ ? nombreEscena_() : std::string();
+    if (nombre.empty() && scene && scene->getRoot())
+        nombre = scene->getRoot()->inputName;
+    return nombre;
+}
+
+void SceneObjectTree::dibujarFilaEscena() {
+    GameObject* raiz = scene ? scene->getRoot() : nullptr;
+    if (!raiz) return;
+
+    const std::string nombre = nombreEscenaVisible();
+    const bool seleccionada = editor && editor->getSelectedObject() == raiz;
+    ImGui::PushID("##FilaEscena");
+    if (iconosGUI && iconosGUI->getIconoEscena() != ImTextureID_Invalid) {
+        ImGui::Image(iconosGUI->getIconoEscena(), Ui::px(22, 22));
+        ImGui::SameLine();
+    }
+    const std::string etiqueta = nombre + "###FilaEscena";
+    if (ImGui::Selectable(etiqueta.c_str(), seleccionada) && editor)
+        editor->selectObject(raiz);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", Localizacion::tr(Texto::RaizEscenaAyuda));
+
+    if (ImGui::BeginPopupContextItem("MenuEscena")) {
+        ImGui::Text("%s", nombre.c_str());
+        ImGui::Separator();
+        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::VerPropiedadesEscena).c_str()) &&
+            editor)
+            editor->selectObject(raiz);
+        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::VaciarEscena).c_str())) {
+            dialogoActivo = DialogoTipo::VaciarEscena;
+            objetoEnDialogo = raiz;
+            dialogoRecienAbierto = true;
+        }
+        ImGui::EndPopup();
+    }
+
+    // Soltar un objeto sobre la escena lo lleva al nivel superior.
+    if (ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_NODE")) {
+            GameObject* arrastrado = nullptr;
+            std::memcpy(&arrastrado, payload->Data, sizeof(arrastrado));
+            if (arrastrado && arrastrado != raiz &&
+                arrastrado->getParentEntity() != raiz) {
+                objetoAReParentar = arrastrado;
+                objetoPadreNuevo = raiz;
+            }
+        }
+        ImGui::EndDragDropTarget();
+    }
+    ImGui::PopID();
+    ImGui::Separator();
+}
+
 TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
     if (!object) return {};
 
     std::string etiqueta = object->inputName;
     if (etiqueta.empty()) etiqueta = demangle(typeid(*object).name());
-
-    // Mostrar ID a la izquierda del nombre: "123 Nombre"
-    std::string labelConID = std::to_string(object->getId()) + " " + etiqueta;
 
     if (renombrando == object) {
         // Renombrado en linea (doble click o menu Renombrar): Enter commitea,
@@ -146,20 +266,47 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
         return {};
     }
 
-    if (iconosGUI && iconosGUI->getIconoGameObject() != ImTextureID_Invalid) {
-        ImGui::Image(iconosGUI->getIconoGameObject(), Ui::px(22, 22));
-        ImGui::SameLine();
-    }
+    const bool filtrando = !filtro_.empty();
+    if (filtrando && visibles_.count(object) == 0) return {};
 
+    // Fila propia: fondo de seleccion, flecha del TreeNode e icono chico con
+    // el nombre. El TreeNode sigue siendo el item (clic, flecha, arrastre y
+    // menu contextual), pero sin texto ni fondo propios.
     const bool selected = editor && editor->getSelectedObject() == object;
-    ImGuiTreeNodeFlags nodeFlags =
-        ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
-    if (selected) nodeFlags |= ImGuiTreeNodeFlags_Selected;
-    if (wasOpen) nodeFlags |= ImGuiTreeNodeFlags_DefaultOpen;
+    const bool tieneHijos = conHijos_.count(object) != 0;
+    const float alto = Widgets::altoFila();
+    const ImVec2 inicio = ImGui::GetCursorScreenPos();
+    const float derecha = inicio.x + ImGui::GetContentRegionAvail().x;
+    const ImVec2 minimo(std::min(izquierdaFilas_, inicio.x), inicio.y);
+    const ImVec2 maximo(derecha, inicio.y + alto);
+    const bool encima = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
+                        ImGui::IsMouseHoveringRect(minimo, maximo);
+    Widgets::fondoFila(minimo, maximo, selected, encima);
 
-    const bool nodeOpen = ImGui::TreeNodeEx(labelConID.c_str(), nodeFlags, "%s",
-                                            labelConID.c_str());
-    const bool toggled = ImGui::IsItemToggledOpen();
+    ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_OpenOnArrow |
+                                   ImGuiTreeNodeFlags_SpanAvailWidth |
+                                   ImGuiTreeNodeFlags_FramePadding;
+    if (!tieneHijos) nodeFlags |= ImGuiTreeNodeFlags_Leaf;
+    // Con el buscador escrito, los padres de lo encontrado quedan abiertos.
+    const bool forzarAbierto = filtrando && tieneHijos;
+    ImGui::SetNextItemOpen(forzarAbierto || wasOpen, ImGuiCond_Always);
+
+    const ImVec4 nada(0.0f, 0.0f, 0.0f, 0.0f);
+    ImGui::PushStyleColor(ImGuiCol_Header, nada);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, nada);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, nada);
+    const float relleno = Ui::px(4.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        ImVec2(relleno, std::max(0.0f, (alto - ImGui::GetFontSize()) * 0.5f)));
+    const bool nodeOpen = ImGui::TreeNodeEx("##fila", nodeFlags);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor(3);
+    const bool toggled = !forzarAbierto && ImGui::IsItemToggledOpen();
+
+    // El ID va a la derecha, en gris, como la cantidad de las carpetas.
+    const std::string id = std::to_string(object->getId());
+    Widgets::contenidoFila(ImVec2(inicio.x + ImGui::GetFontSize() + relleno * 2.0f, inicio.y), alto,
+                           iconoDe(object), etiqueta.c_str(), id.c_str(), derecha);
 
     // Doble click izquierdo -> iniciar renombrado inline
     if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && editor) {
@@ -177,8 +324,6 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
         objetoBajoMouseAlSoltar_ = object;
     if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && editor)
         editor->selectObject(object);
-    if (hovered)
-        ImGui::SetTooltip(Localizacion::tr(Texto::ID), object->getId());
 
 // Menu contextual con 5 opciones: Cambiar ID, Renombrar, Desanidar a raiz, Crear Prefab, Eliminar
         if (ImGui::BeginPopupContextItem("MenuObjeto")) {

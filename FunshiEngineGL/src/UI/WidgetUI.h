@@ -57,6 +57,19 @@ struct WidgetUI {
     AlineacionTextoUI alineacionTexto = AlineacionTextoUI::Izquierda;
     // Si es true, ajusta automaticamente las lineas al ancho del widget (word-wrap).
     bool ajustarLinea = false;
+    // Si el texto de una etiqueta se centra en el alto del widget (si no, va
+    // arriba).
+    bool centrarVertical = false;
+    // Si un panel o una imagen visible tapa el raton a los widgets que quedan
+    // debajo: un boton tapado no recibe el clic.
+    bool bloqueaRaton = false;
+    // Si un boton acepta el raton. Un boton no interactivo se dibuja atenuado.
+    bool interactivo = true;
+    // Si el boton usa `colorSobre` y `colorPulsado` en lugar de aclarar
+    // `color` cuando tiene el raton encima.
+    bool coloresDeEstado = false;
+    ColorUI colorSobre;
+    ColorUI colorPulsado;
 };
 
 #endif // WIDGETUI_H

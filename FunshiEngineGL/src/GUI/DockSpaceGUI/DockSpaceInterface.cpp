@@ -18,6 +18,7 @@
 */
 #include "DockSpaceInterface.h"
 #include "../WindowNames.h"
+#include "../Widgets/Widgets.h"
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <array>
@@ -30,6 +31,8 @@ DockSpaceInterface::DockSpaceInterface(bool state)
 
 void DockSpaceInterface::initGUI() {
     // Setup del layout inicial (solo la primera vez; luego se persiste en imgui.ini)
+    // La barra de menu ya no es una ventana acoplada: en un layout guardado
+    // antes, su nodo queda vacio e ImGui lo quita solo, sin tocar el resto.
     dockspaceId = ImGui::GetID(WindowNames::EditorDockSpace);
     if (ImGui::DockBuilderGetNode(dockspaceId) == nullptr) {
         ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -39,7 +42,6 @@ void DockSpaceInterface::initGUI() {
         ImGuiID central = dockspaceId;
         ImGuiID left    = ImGui::DockBuilderSplitNode(central, ImGuiDir_Left,  0.20f, nullptr, &central);
         ImGuiID right   = ImGui::DockBuilderSplitNode(central, ImGuiDir_Right, 0.25f, nullptr, &central);
-        ImGuiID top     = ImGui::DockBuilderSplitNode(central, ImGuiDir_Up,    0.06f, nullptr, &central);
         ImGuiID bottom  = ImGui::DockBuilderSplitNode(central, ImGuiDir_Down,  0.25f, nullptr, &central);
 
         // La columna izquierda se divide: arbol de objetos arriba, archivos abajo
@@ -49,27 +51,21 @@ void DockSpaceInterface::initGUI() {
         // antes el contenido era "Show Folder " (con espacio) escrito a
         // mano en dos sitios y un rename rompia el anclaje del dock.
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::SelectedObjects).c_str(), left);
+        ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::Escenas).c_str(),        left);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::BrowseFile).c_str(),     leftBottom);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::Settings).c_str(),       right);
-        ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::MenuBar).c_str(),        top);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::SceneView).c_str(),      central);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::ShowFolder).c_str(),     bottom);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::Terminal).c_str(),       bottom);
-        ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::Status).c_str(),       right);
         ImGui::DockBuilderDockWindow(WindowNames::idImGui(WindowNames::CameraList).c_str(),   right);
 
-        if (ImGuiDockNode* topNode = ImGui::DockBuilderGetNode(top)) {
-            topNode->LocalFlags |= ImGuiDockNodeFlags_NoTabBar;
-        }
-
         ultimoDockValido_[WindowNames::SelectedObjects] = left;
+        ultimoDockValido_[WindowNames::Escenas] = left;
         ultimoDockValido_[WindowNames::BrowseFile] = leftBottom;
         ultimoDockValido_[WindowNames::Settings] = right;
-        ultimoDockValido_[WindowNames::MenuBar] = top;
         ultimoDockValido_[WindowNames::SceneView] = central;
         ultimoDockValido_[WindowNames::ShowFolder] = bottom;
         ultimoDockValido_[WindowNames::Terminal] = bottom;
-        ultimoDockValido_[WindowNames::Status] = right;
         ultimoDockValido_[WindowNames::CameraList] = right;
 
         ImGui::DockBuilderFinish(dockspaceId);
@@ -77,10 +73,15 @@ void DockSpaceInterface::initGUI() {
 }
 
 void DockSpaceInterface::contentGUI() {
-    // PassthruCentralNode: el nodo central queda transparente y deja ver la escena 3D
+    // PassthruCentralNode: el nodo central queda transparente y deja ver la escena 3D.
+    // Las pestanas de los paneles se dibujan aca, por eso el estilo gris de
+    // las pestanas va alrededor del DockSpace y no en el tema global.
+    Widgets::comenzarEstiloPestanas();
     ImGui::DockSpaceOverViewport(dockspaceId,
                                  ImGui::GetMainViewport(),
-                                 ImGuiDockNodeFlags_PassthruCentralNode);
+                                 ImGuiDockNodeFlags_PassthruCentralNode |
+                                     Widgets::banderasNodosDock());
+    Widgets::terminarEstiloPestanas();
 }
 
 void DockSpaceInterface::endGUI() {}
@@ -115,11 +116,11 @@ void DockSpaceInterface::repararVentanasFlotantes() {
             : primeraHoja(root);
     if (!hojaAlternativa) return;
 
-    const std::array<const char*, 9> nombres = {
+    const std::array<const char*, 8> nombres = {
         WindowNames::SelectedObjects, WindowNames::BrowseFile,
-        WindowNames::Settings, WindowNames::MenuBar, WindowNames::SceneView,
-        WindowNames::ShowFolder, WindowNames::Status, WindowNames::Terminal,
-        WindowNames::CameraList};
+        WindowNames::Settings, WindowNames::SceneView,
+        WindowNames::ShowFolder, WindowNames::Terminal,
+        WindowNames::CameraList, WindowNames::Escenas};
     std::vector<ImGuiWindow*> ventanas;
     for (const char* nombre : nombres) {
         if (ImGuiWindow* window =
@@ -154,8 +155,15 @@ void DockSpaceInterface::repararVentanasFlotantes() {
         ImGuiID destino = hojaAlternativa->ID;
         const auto ultimo = ultimoDockValido_.find(nombre);
         if (ultimo != ultimoDockValido_.end() &&
-            esHojaDelDockspace(ultimo->second))
+            esHojaDelDockspace(ultimo->second)) {
             destino = ultimo->second;
+        } else if (nombre == WindowNames::Escenas) {
+            // Una ventana nueva en un layout guardado de antes: va como
+            // pestana junto al arbol de objetos y no tapa la vista de escena.
+            const auto objetos = ultimoDockValido_.find(WindowNames::SelectedObjects);
+            if (objetos != ultimoDockValido_.end() && esHojaDelDockspace(objetos->second))
+                destino = objetos->second;
+        }
         ImGui::DockBuilderDockWindow(window->Name, destino);
         ultimoDockValido_[nombre] = destino;
     }

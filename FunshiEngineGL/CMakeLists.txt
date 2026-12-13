@@ -183,7 +183,7 @@ if(NOT TARGET funshi_escena)
         include(FetchContent)
         FetchContent_Declare(funshi_escena
             GIT_REPOSITORY https://github.com/FunshiEngine/FunshiEngineSceneSerialization.git
-            GIT_TAG 2623ff245440d5601d59f7f9fb074a34bc9d99ba)
+            GIT_TAG 584342ff3c6fabb0d92ad62883e5a01dc649c651)
         FetchContent_MakeAvailable(funshi_escena)
     endif()
 endif()
@@ -516,6 +516,8 @@ if(BUILD_ENGINE)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${SRC_DIR}/Behaviour/IScriptBehaviour.h"
                 "${SRC_DIR}/Behaviour/ScriptGameObject.h"
+                "${SRC_DIR}/Behaviour/RedScript.h"
+                "${SRC_DIR}/Behaviour/EscenaScript.h"
                 "${CMAKE_BINARY_DIR}/include/Behaviour"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${SRC_DIR}/Behaviour/Reflection/BehaviourReflection.h"
@@ -757,7 +759,7 @@ endif()
 # Necesita funshi_engine (SceneRegistry/SceneSerializer/EditorController), asi
 # que al igual que comandos-tests solo se compila con BUILD_ENGINE=ON.
 add_executable(escena-serializacion-tests
-    ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp
+    ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests10.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests11.cpp
 )
 target_include_directories(escena-serializacion-tests PRIVATE
     ${SRC_DIR}
@@ -1180,6 +1182,55 @@ if(WIN32)
     target_compile_definitions(interfaces-juego-tests PRIVATE _HAS_STD_BYTE=0)
 endif()
 
+# Canvas: que objetos se dibujan, en que orden y con que rectangulo, y que
+# widget recibe el raton. Necesita funshi_engine (GameObject).
+add_executable(canvas-tests
+    ${FUNSHI_TESTS_CI_DIR}/CanvasTests.cpp
+    ${FUNSHI_TESTS_CI_DIR}/CanvasTests3D.cpp
+)
+target_include_directories(canvas-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(canvas-tests PRIVATE funshi_engine)
+set_target_properties(canvas-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME canvas-tests COMMAND canvas-tests)
+
+# --- Pruebas headless del atlas de la fuente y de la geometria del Canvas en
+# modo Camara y Mundo (sin GL: el atlas y los triangulos se arman en CPU).
+add_executable(atlas-tests
+    ${FUNSHI_TESTS_CI_DIR}/AtlasFuenteTests.cpp
+)
+target_include_directories(atlas-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(atlas-tests PRIVATE funshi_engine)
+target_compile_definitions(atlas-tests PRIVATE
+    FUNSHI_FUENTES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Fuentes")
+set_target_properties(atlas-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME atlas-tests COMMAND atlas-tests)
+
+if(WIN32)
+    target_link_libraries(atlas-tests PRIVATE dbghelp)
+    target_compile_definitions(atlas-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
+
+if(WIN32)
+    target_link_libraries(canvas-tests PRIVATE dbghelp)
+    target_compile_definitions(canvas-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
+
 # --- Pruebas headless del tileset (JSON estilo Tiled) y del componente Tilemap
 # Cubre el parseo del tileset, la geometria de la grilla, el flag de solidez por
 # tile, el pintado por capas, el horneado de la malla, el round-trip binario y
@@ -1442,6 +1493,26 @@ set_target_properties(tema-tests PROPERTIES
 )
 add_test(NAME tema-tests COMMAND tema-tests)
 
+# Controles compartidos del Inspector (GUI/Widgets): cajas con cabecera, filas
+# con la columna de etiquetas al 38% y vectores X/Y/Z en una fila. Se dibujan
+# cuadros sin backend y se mira la geometria y el estado que dejan.
+add_executable(widgets-tests
+    ${SRC_DIR}/ImGui/imgui.cpp
+    ${SRC_DIR}/ImGui/imgui_draw.cpp
+    ${SRC_DIR}/ImGui/imgui_tables.cpp
+    ${SRC_DIR}/ImGui/imgui_widgets.cpp
+    ${SRC_DIR}/GUI/Widgets/Widgets.cpp
+    ${SRC_DIR}/GUI/Widgets/WidgetsPanel.cpp
+    ${FUNSHI_TESTS_CI_DIR}/WidgetsTests.cpp
+)
+target_include_directories(widgets-tests PRIVATE ${SRC_DIR} ${SRC_DIR}/ImGui)
+set_target_properties(widgets-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME widgets-tests COMMAND widgets-tests)
+
 # Idiomas del editor (Textos.inc): todos los textos traducidos, los mismos %
 # que el idioma 0 y un glifo en las fuentes de Fuentes/ para cada caracter.
 add_executable(idiomas-tests
@@ -1490,26 +1561,22 @@ set_target_properties(interface-component-tests PROPERTIES
 )
 add_test(NAME interface-component-tests COMMAND interface-component-tests)
 
-# --- Pruebas del UIComponent (interfaz de juego nativa) ---------------------
-# El componente guarda la lista de widgets del HUD nativo y su colocacion: el
-# round-trip binario comprueba que todos los campos vuelven iguales y que un
-# payload corrupto se acota sin desalinear la lectura. Necesita funshi_engine
-# (el componente vive en el motor).
-add_executable(ui-component-tests
-    ${FUNSHI_TESTS_CI_DIR}/UIComponentTests.cpp
+# --- Pruebas de la rotacion en grados de Euler del Inspector ----------------
+# El Transform guarda angulo + eje; el Inspector muestra Euler. La prueba
+# comprueba que la conversion de ida y vuelta conserva la rotacion. Usa glm,
+# por eso vive en el bloque del motor.
+add_executable(rotacion-euler-tests
+    ${SRC_DIR}/GUI/ObjetosGUI/Transform/RotacionEuler.cpp
+    ${FUNSHI_TESTS_CI_DIR}/RotacionEulerTests.cpp
 )
-target_include_directories(ui-component-tests PRIVATE
-    ${SRC_DIR}
-    ${CMAKE_SOURCE_DIR}/External
-    ${CMAKE_SOURCE_DIR}/External/imgui
-)
-target_link_libraries(ui-component-tests PRIVATE funshi_engine)
-set_target_properties(ui-component-tests PROPERTIES
+target_link_libraries(rotacion-euler-tests PRIVATE funshi_glm)
+target_include_directories(rotacion-euler-tests PRIVATE ${SRC_DIR})
+set_target_properties(rotacion-euler-tests PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS OFF
 )
-add_test(NAME ui-component-tests COMMAND ui-component-tests)
+add_test(NAME rotacion-euler-tests COMMAND rotacion-euler-tests)
 
 # --- Pruebas del runtime de interfaces web (HUD) ----------------------------
 # WebUIRuntime (registro/seleccion/despacho) y VistasWebUI (ciclo de vida de las
@@ -1614,9 +1681,11 @@ if(WIN32)
     target_link_libraries(manifiesto-assets-tests PRIVATE dbghelp)
     target_link_libraries(orquestador-estado-tests PRIVATE dbghelp)
     target_link_libraries(tema-tests PRIVATE dbghelp)
+    target_link_libraries(widgets-tests PRIVATE dbghelp)
     target_compile_definitions(manifiesto-assets-tests PRIVATE _HAS_STD_BYTE=0)
     target_compile_definitions(orquestador-estado-tests PRIVATE _HAS_STD_BYTE=0)
     target_compile_definitions(tema-tests PRIVATE _HAS_STD_BYTE=0)
+    target_compile_definitions(widgets-tests PRIVATE _HAS_STD_BYTE=0)
     target_compile_definitions(interface-component-tests PRIVATE _HAS_STD_BYTE=0)
     target_compile_definitions(webui-runtime-tests PRIVATE _HAS_STD_BYTE=0)
     target_compile_definitions(iluminacion-tests PRIVATE _HAS_STD_BYTE=0)
@@ -1744,6 +1813,103 @@ set_target_properties(hilos-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME hilos-tests COMMAND hilos-tests)
+
+# --- Pruebas headless de las tareas de scripts ---------------------------------
+# Trabajo en segundo plano, vuelta al hilo principal, esperas, cancelacion y
+# que detener a un script espere lo suyo y no deje nada que toque su codigo.
+add_executable(tareas-script-tests
+    ${SRC_DIR}/Hilos/MotorHilos.cpp
+    ${SRC_DIR}/Hilos/HiloActual.cpp
+    ${SRC_DIR}/Hilos/TareasScript.cpp
+    ${FUNSHI_TESTS_CI_DIR}/TareasScriptTests.cpp
+)
+target_include_directories(tareas-script-tests PRIVATE ${SRC_DIR})
+target_link_libraries(tareas-script-tests PRIVATE funshi_diagnostics_core)
+set_target_properties(tareas-script-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME tareas-script-tests COMMAND tareas-script-tests)
+set_tests_properties(tareas-script-tests PROPERTIES TIMEOUT 60)
+
+# --- Pruebas headless de la sesion de red ------------------------------------
+# Saludo con desafio, rechazos (lleno, otra version, otro juego), desconexiones
+# falsas, confiables con perdida simulada, cola llena, buffer chico y que la
+# conexion aguante una pausa larga. Solo compila src/Red, todo en 127.0.0.1.
+add_executable(red-sesion-tests
+    ${SRC_DIR}/Red/ProtocoloRed.cpp
+    ${SRC_DIR}/Red/SesionRed.cpp
+    ${SRC_DIR}/Red/SocketUdp.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/red_sesion_tests.cpp
+)
+target_include_directories(red-sesion-tests PRIVATE ${SRC_DIR})
+if(WIN32)
+    target_link_libraries(red-sesion-tests PRIVATE ws2_32)
+endif()
+set_target_properties(red-sesion-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME red-sesion-tests COMMAND red-sesion-tests)
+set_tests_properties(red-sesion-tests PROPERTIES TIMEOUT 120)
+
+# API de red para scripts (RedScripts) sobre la sesion: entrada con clave y
+# aprobacion, mensajes con tipo, canales, mensajes grandes, expulsion, ping,
+# nombres y oyentes. Todo en 127.0.0.1.
+add_executable(red-scripts-tests
+    ${SRC_DIR}/Red/ProtocoloRed.cpp
+    ${SRC_DIR}/Red/SesionRed.cpp
+    ${SRC_DIR}/Red/SocketUdp.cpp
+    ${SRC_DIR}/Red/RedScripts.cpp
+    ${SRC_DIR}/Hilos/MotorHilos.cpp
+    ${SRC_DIR}/Hilos/HiloActual.cpp
+    ${SRC_DIR}/Hilos/TareasScript.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/red_scripts_tests.cpp
+)
+target_include_directories(red-scripts-tests PRIVATE ${SRC_DIR})
+target_link_libraries(red-scripts-tests PRIVATE funshi_diagnostics_core)
+find_package(Threads QUIET)
+if(Threads_FOUND)
+    target_link_libraries(red-scripts-tests PRIVATE Threads::Threads)
+endif()
+if(WIN32)
+    target_link_libraries(red-scripts-tests PRIVATE ws2_32)
+endif()
+set_target_properties(red-scripts-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME red-scripts-tests COMMAND red-scripts-tests)
+set_tests_properties(red-scripts-tests PROPERTIES TIMEOUT 180)
+
+# Escenas para scripts: el pedido de cambio (primero gana, por posicion,
+# recargar), los avisos de carga y descarga y los datos de la partida.
+add_executable(escenas-scripts-tests
+    ${SRC_DIR}/Scenes/Indice/CatalogoEscenasJuego.cpp
+    ${SRC_DIR}/Scenes/Indice/CambioEscenaJuego.cpp
+    ${SRC_DIR}/Behaviour/AvisosEscenaScript.cpp
+    ${SRC_DIR}/Behaviour/DatosPartida.cpp
+    ${SRC_DIR}/Configuracion/ProjectPaths.cpp
+    ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
+    ${SRC_DIR}/Hilos/MotorHilos.cpp
+    ${SRC_DIR}/Hilos/HiloActual.cpp
+    ${SRC_DIR}/Hilos/TareasScript.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/escenas_scripts_tests.cpp
+)
+target_include_directories(escenas-scripts-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})
+target_link_libraries(escenas-scripts-tests PRIVATE funshi_diagnostics_core funshi_escena)
+if(Threads_FOUND)
+    target_link_libraries(escenas-scripts-tests PRIVATE Threads::Threads)
+endif()
+set_target_properties(escenas-scripts-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME escenas-scripts-tests COMMAND escenas-scripts-tests)
 
 # --- Pruebas headless del formato de la barra de progreso en texto ---
 # BarraProgresoTexto es header-only y puro (solo std): acotado de `hecha` a
@@ -1888,7 +2054,7 @@ add_executable(configuracion-tests
     ${SRC_DIR}/Configuracion/ConfigPersistence.cpp
     ${SRC_DIR}/Configuracion/EditorConfig.cpp
     ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests2.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests3.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests4.cpp
-    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp
+    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests7.cpp
 )
 target_link_libraries(configuracion-tests PRIVATE funshi_diagnostics_core)
 target_include_directories(configuracion-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})
@@ -1898,6 +2064,23 @@ set_target_properties(configuracion-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME configuracion-tests COMMAND configuracion-tests)
+
+# Indice de escenas (varias escenas por proyecto): modulo puro, se prueba
+# headless sin pila grafica.
+add_executable(escenas-tests
+    ${SRC_DIR}/Configuracion/ProjectPaths.cpp
+    ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
+    ${SRC_DIR}/Scenes/Indice/CatalogoEscenasJuego.cpp
+    ${FUNSHI_TESTS_CI_DIR}/IndiceEscenasTests.cpp
+)
+target_link_libraries(escenas-tests PRIVATE funshi_diagnostics_core funshi_escena)
+target_include_directories(escenas-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})
+set_target_properties(escenas-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME escenas-tests COMMAND escenas-tests)
 
 # EditorEventBus (canal tipado de GUI interna, Fase 2) se prueba headless como
 # los anteriores: subscribe/publish/unsubscribe con payload declarativo, sin
@@ -2084,9 +2267,12 @@ add_test(NAME particulas-tests COMMAND particulas-tests)
 
 # Interfaz de juego nativa (CPU pura): colocacion de los widgets en pantalla
 # (los nueve anclajes), busqueda por identificador, cambio de texto y de
-# visibilidad y estado de interaccion con el raton. No toca OpenGL ni glm, asi
-# que compila y corre tambien en el build sin motor.
+# visibilidad, estado de interaccion con el raton y la edicion del rectangulo
+# de un elemento con el raton. No toca OpenGL ni glm, asi que compila y corre
+# tambien en el build sin motor.
 add_executable(interfaz-ui-tests
+    ${SRC_DIR}/UI/EdicionRectUI.cpp
+    ${SRC_DIR}/UI/LayoutCanvas.cpp
     ${SRC_DIR}/UI/LienzoUI.cpp
     ${SRC_DIR}/UI/SistemaUI.cpp
     ${FUNSHI_TESTS_CI_DIR}/InterfazUITests.cpp
@@ -2137,6 +2323,18 @@ add_executable(scripts-runtime-tests
     ${SRC_DIR}/Behaviour/Backends/BackendCpp.cpp
     ${SRC_DIR}/Behaviour/Backends/BackendRust.cpp
     ${SRC_DIR}/Behaviour/ScriptRuntime.cpp
+    ${SRC_DIR}/Hilos/MotorHilos.cpp
+    ${SRC_DIR}/Hilos/HiloActual.cpp
+    ${SRC_DIR}/Hilos/TareasScript.cpp
+    ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosTareas.cpp
+    ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosRed.cpp
+    ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosEscenas.cpp
+    ${SRC_DIR}/Behaviour/AvisosEscenaScript.cpp
+    ${SRC_DIR}/Behaviour/DatosPartida.cpp
+    ${SRC_DIR}/Red/ProtocoloRed.cpp
+    ${SRC_DIR}/Red/SesionRed.cpp
+    ${SRC_DIR}/Red/SocketUdp.cpp
+    ${SRC_DIR}/Red/RedScripts.cpp
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
     ${SRC_DIR}/Matematicas/StructVec3.cpp
@@ -2163,6 +2361,9 @@ endif()
 find_package(Threads QUIET)
 if(Threads_FOUND)
     target_link_libraries(scripts-runtime-tests PRIVATE Threads::Threads)
+endif()
+if(WIN32)
+    target_link_libraries(scripts-runtime-tests PRIVATE ws2_32)
 endif()
 add_test(NAME scripts-runtime-tests COMMAND scripts-runtime-tests)
 # El test devuelve 77 cuando no hay compilador C++ (p. ej. Windows sin cl.exe
@@ -2247,8 +2448,22 @@ if(FUNSHI_JAVA)
         ${SRC_DIR}/Behaviour/Backends/BackendJavaJdk.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosObjeto.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosServicios.cpp
+        ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosTareas.cpp
+        ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosRed.cpp
+        ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosEscenas.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendKotlin.cpp
         ${SRC_DIR}/Behaviour/ScriptRuntime.cpp
+        ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosRed.cpp
+        ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosEscenas.cpp
+        ${SRC_DIR}/Behaviour/AvisosEscenaScript.cpp
+        ${SRC_DIR}/Behaviour/DatosPartida.cpp
+        ${SRC_DIR}/Red/ProtocoloRed.cpp
+        ${SRC_DIR}/Red/SesionRed.cpp
+        ${SRC_DIR}/Red/SocketUdp.cpp
+        ${SRC_DIR}/Red/RedScripts.cpp
+        ${SRC_DIR}/Hilos/MotorHilos.cpp
+        ${SRC_DIR}/Hilos/HiloActual.cpp
+        ${SRC_DIR}/Hilos/TareasScript.cpp
         ${SRC_DIR}/Configuracion/ProjectPaths.cpp
         ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
         ${SRC_DIR}/Matematicas/StructVec3.cpp
@@ -2282,6 +2497,9 @@ if(FUNSHI_JAVA)
     find_package(Threads QUIET)
     if(Threads_FOUND)
         target_link_libraries(scripts-java-tests PRIVATE Threads::Threads)
+    endif()
+    if(WIN32)
+        target_link_libraries(scripts-java-tests PRIVATE ws2_32)
     endif()
     add_test(NAME scripts-java-tests COMMAND scripts-java-tests)
     set_tests_properties(scripts-java-tests PROPERTIES SKIP_RETURN_CODE 77 RESOURCE_LOCK jvm_scripts_cache)

@@ -17,6 +17,10 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../Behaviour/AvisosEscenaScript.h"
+#include "../Behaviour/DatosPartida.h"
+#include "../Red/RedScripts.h"
+#include <filesystem>
 
 void GameScene::saveScene(const std::string& filename) {
     if (sceneSerializer) sceneSerializer->save(filename);
@@ -144,19 +148,7 @@ bool GameScene::restaurarSnapshotSimulacion() {
     sceneSerializer->load(indiceSnapshot_,
                           (std::filesystem::path(directorioSnapshot_) / "Scene")
                               .string());
-    if (editorController) editorController->registerSceneRigidBodies();
-    if (selecteableGUI) {
-        selecteableGUI->bindScene(sceneRegistry.get(), editorController.get(),
-                                   &events);
-        selecteableGUI->setReturnableEntity(nullptr);
-    }
-    if (managerGUI) managerGUI->removeSettingsGUI();
-    requestedActiveCamera = nullptr;
-    activeCameraObject = nullptr;
-    activeCamera = nullptr;
-    contadorCamaras = 0;
-    setActiveCameraById(camaraActivaAlIniciar);
-    getGameObjectsScene();
+    prepararEscenaCargadaJuego(camaraActivaAlIniciar);
     return true;
 }
 
@@ -172,7 +164,7 @@ void GameScene::eliminarSnapshotSimulacion() noexcept {
     indiceSnapshot_.clear();
 }
 
-void GameScene::limpiarRuntimeSimulacion() {
+void GameScene::limpiarRuntimeSimulacion(bool finPartida) {
     limpiarColaCompilacion();
     auto* gameObjects = getGameObjectsScene();
     if (gameObjects && !gameObjects->isEmpty()) {
@@ -194,14 +186,29 @@ void GameScene::limpiarRuntimeSimulacion() {
             pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
         }
     }
-    sincronizarAudioPlay(false);
+    sincronizarAudioPlay(false, !finPartida);
+    // Tareas sin dueno conocido (o de scripts que no recibieron onStop): no
+    // pasan a la escena ni a la partida siguiente.
+    ScriptRuntime::tareas().detenerTodo();
     MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+    MotorScript::inyectarEscenasScript(nullptr);
+    // La conexion es de la partida, no de la escena: solo se cierra al
+    // terminar o reiniciar la simulacion.
+    FunshiRed::RedScripts::global().fijarPedirEscena(nullptr);
+    if (finPartida) {
+        FunshiRed::RedScripts::global().desconectar();
+        FunshiRed::RedScripts::global().quitarDe(nullptr);
+        // Los datos de la partida duran lo que dura el juego.
+        DatosPartida::global().limpiar();
+        AvisosEscenaScript::global().quitarDe(nullptr);
+    }
     inputScripts.reset();
     // Limpia el estado JSON de las interfaces y descarga sus vistas para que
     // una nueva partida no arrastre datos de la anterior.
     estadoInterfaces_.vaciar();
     overlayInterfaces_.vaciar();
-    interfacesNativas_.clear();
+    canvasesJuego_.clear();
+    canvases3DJuego_.clear();
     interfacesGraficas_.clear();
 }
 
@@ -224,12 +231,18 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
     rutaEscenaTxt_ = pathTxt;
     directorioEscena_ = semiPath;
     if (!semiPath.empty()) {
-        // semiPath es <proyecto>/Memory/Binarios/Scene -> subir dos niveles a Memory/
+        // semiPath es <proyecto>/Memory/Binarios/Scene (escena principal) o
+        // <proyecto>/Memory/Binarios/Escenas/<id>/Scene: se sube hasta la
+        // carpeta Binarios y su padre es Memory/.
         std::filesystem::path pScene(semiPath);
         if (pScene.filename().empty()) pScene = pScene.parent_path();
-        const std::filesystem::path pBin = pScene.parent_path();
-        if (pBin.filename() == "Binarios") {
-            directorioMemoryProyecto_ = pBin.parent_path().string();
+        for (std::filesystem::path pBin = pScene.parent_path();
+             !pBin.empty() && pBin != pBin.parent_path();
+             pBin = pBin.parent_path()) {
+            if (pBin.filename() == "Binarios") {
+                directorioMemoryProyecto_ = pBin.parent_path().string();
+                break;
+            }
         }
     }
     if (assetManager) assetManager->clearFailedMeshes();
@@ -311,6 +324,11 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
 
 void GameScene::recargarEscenaDesdeDisco() {
     if (rutaEscenaTxt_.empty() || directorioEscena_.empty()) return;
+    // Si el archivo ya no esta, la escena se borro desde fuera (CLI o MCP):
+    // cargarla crearia sus archivos de nuevo en una carpeta que ya no existe.
+    // El gestor de proyectos abre otra escena cuando lee el indice cambiado.
+    std::error_code errorRuta;
+    if (!std::filesystem::exists(rutaEscenaTxt_, errorRuta)) return;
     // Vaciar primero los objetos vivos para que los shared_ptr de mallas y
     // texturas queden con refcount=1 y clearUnused* recargue los archivos
     // actualizados en disco (.obj / .png).
@@ -338,4 +356,14 @@ void GameScene::recargarEscenaDesdeDisco() {
     if (managerGUI && managerGUI->getStatusBarGUI()) {
         managerGUI->getStatusBarGUI()->mostrarMensaje("Escena recargada (cambios externos)");
     }
+}
+
+bool GameScene::tieneCambiosSinGuardar() const noexcept {
+    return vigilanteEscena_ && vigilanteEscena_->tieneCambiosSinGuardar();
+}
+
+void GameScene::limpiarDeshacer() {
+    if (editorController && editorController->getGestorComandos())
+        editorController->getGestorComandos()->limpiar();
+    ultimoTamUndo_ = 0;
 }

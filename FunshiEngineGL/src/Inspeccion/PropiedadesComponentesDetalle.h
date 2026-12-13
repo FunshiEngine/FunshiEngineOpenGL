@@ -40,6 +40,7 @@
 #include "../Objetos/Componentes/Escena/Grid.h"
 #include "../Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "../Objetos/Componentes/Escena/Light.h"
+#include "../Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../Objetos/Componentes/Render/Material.h"
 #include "../Objetos/Componentes/Render/Materiales.h"
 #include "../Objetos/Componentes/Render/Model.h"
@@ -52,7 +53,7 @@
 #include "../Objetos/Componentes/Terreno/Terreno.h"
 #include "../Objetos/Componentes/Colliders/TerrenoCollider.h"
 #include "../Objetos/Componentes/Escena/Transform.h"
-#include "../Objetos/Componentes/Interfaz/UIComponent.h"
+#include "../Objetos/Componentes/Interfaz/CanvasUI.h"
 
 namespace MotorInspeccion {
 

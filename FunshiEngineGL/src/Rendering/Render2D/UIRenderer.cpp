@@ -19,6 +19,7 @@
 #include "UIRenderer.h"
 
 #include "../../Assets/Imagenes/TextureManager.h"
+#include "../../UI/EstiloWidgetUI.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -28,12 +29,9 @@
 
 namespace {
 
-// Margen interior de los widgets con texto (en pixeles).
-constexpr float kMargenTexto = 2.0f;
+using EstiloWidgetUI::kMargenTexto;
 // Redondeo de los rectangulos (en pixeles).
 constexpr float kRedondeo = 2.0f;
-// Cuanto se aclara el boton que tiene el raton encima.
-constexpr float kClaroHover = 0.25f;
 
 // Convierte un color 0..1 al color empaquetado de ImGui.
 ImU32 colorU32(const ColorUI& color) {
@@ -174,19 +172,29 @@ void UIRenderer::dibujar(const LienzoUI& lienzo, const SistemaUI& sistema,
             } else if (widget.alineacionTexto == AlineacionTextoUI::Derecha) {
                 posX = rect.x + rect.ancho - margen - medidas.x;
             }
-            const ImVec2 posicion(posX, rect.y + margen);
+            const float posY = widget.centrarVertical
+                                   ? rect.y + (rect.alto - medidas.y) * 0.5f
+                                   : rect.y + margen;
+            const ImVec2 posicion(posX, posY);
             dibujo->AddText(fuente, tamano, posicion, colorU32(widget.colorTexto),
                             widget.texto.c_str(), nullptr, wrapAncho);
             break;
         }
         case TipoWidgetUI::Boton: {
-            ColorUI fondo = widget.color;
-            if (sistema.sobreIndice(i)) {
-                fondo.r = std::min(1.0f, fondo.r + kClaroHover);
-                fondo.g = std::min(1.0f, fondo.g + kClaroHover);
-                fondo.b = std::min(1.0f, fondo.b + kClaroHover);
+            const ColorUI fondo = EstiloWidgetUI::fondoBoton(
+                widget, sistema.sobreIndice(i), sistema.pulsadoIndice(i));
+            const ImTextureID texturaBoton = widget.rutaTextura.empty()
+                                                 ? ImTextureID_Invalid
+                                                 : texturaDe(widget.rutaTextura);
+            if (texturaBoton != ImTextureID_Invalid) {
+                // Con imagen, el color del estado la tine.
+                dibujo->AddImage(ImTextureRef(texturaBoton), minimo, maximo,
+                                 ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f),
+                                 colorU32(fondo));
+            } else {
+                dibujo->AddRectFilled(minimo, maximo, colorU32(fondo),
+                                      kRedondeo * escala);
             }
-            dibujo->AddRectFilled(minimo, maximo, colorU32(fondo), kRedondeo * escala);
             if (widget.texto.empty()) break;
             const float tamano = std::max(6.0f, tamanoTextoEfectivo(widget) * escala);
             const float margen = kMargenTexto * escala;

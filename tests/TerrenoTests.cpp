@@ -28,6 +28,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <initializer_list>
 #include <fstream>
 #include <vector>
 
@@ -36,7 +37,7 @@
 #include "Behaviour/ScriptGameObject.h"
 #include "Fisicas/FormaFisicaTerreno.h"
 #include "Objetos/Componentes/Escena/Transform.h"
-#include "Objetos/Componentes/Interfaz/UIComponent.h"
+#include "Objetos/Componentes/Interfaz/CanvasUI.h"
 #include "Objetos/Componentes/Juego2D/Animador2D.h"
 #include "Objetos/Componentes/Render/SpriteRenderer.h"
 #include "Objetos/Componentes/Terreno/Terreno.h"
@@ -484,11 +485,15 @@ void apiScriptsV20YAnimador2D() {
 
         auto hud = std::make_unique<SimpleObject>();
         std::snprintf(hud->inputName, sizeof(hud->inputName), "HUD");
-        auto* ui = new UIComponent();
-        WidgetUI w1; w1.id = "lbl_vida"; ui->lienzo().agregar(w1);
-        WidgetUI w2; w2.id = "btn_salir"; ui->lienzo().agregar(w2);
-        hud->addComponent(std::unique_ptr<Component>(ui));
-        reg.createObject(std::move(hud));
+        hud->addComponent(std::make_unique<Canvas>());
+        GameObject* hudPtr = reg.createObject(std::move(hud));
+        for (const char* nombre : {"lbl_vida", "btn_salir"}) {
+            GameObject* elemento =
+                reg.createObject(std::make_unique<SimpleObject>(), hudPtr);
+            std::snprintf(elemento->inputName, sizeof(elemento->inputName),
+                          "%s", nombre);
+            elemento->addComponent(std::make_unique<RectTransformUI>());
+        }
 
         MotorScript::inyectarServiciosScript(nullptr, &reg, nullptr);
 

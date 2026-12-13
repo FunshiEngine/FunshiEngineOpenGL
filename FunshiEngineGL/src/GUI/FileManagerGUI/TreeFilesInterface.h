@@ -19,8 +19,10 @@
 #ifndef TREEFILESINTERFACE_H
 #define TREEFILESINTERFACE_H
 
+#include <map>
 #include <set>
 #include <string>
+#include <unordered_set>
 
 #include "../GeneralUserInterface.h"
 #include "../../Herramientas/TreeGUI/TreeGUI.h"
@@ -83,6 +85,17 @@ protected:
     // La visibilidad visual sigue controlada por stateGUI en printGUI().
     bool dockAlive_ = true;
 
+    // Buscador de la barra del panel. Con texto se ven las carpetas cuyo
+    // nombre lo contiene y sus padres, abiertos.
+    char filtro_[128] = "";
+    std::unordered_set<const File*> visibles_;
+    // Carpetas con subcarpetas (las demas no llevan flecha) y cantidad de
+    // elementos de cada una, que se muestra en gris a la derecha.
+    std::unordered_set<const File*> conSubcarpetas_;
+    std::map<const File*, int> cantidades_;
+    bool sinResultados_ = false;
+    float izquierdaFilas_ = 0.0f;
+
 public:
     TreeFilesInterface(bool stateGUI, FileManager* fileManager);
     TreeFilesInterface(const TreeFilesInterface&) = delete;
@@ -105,6 +118,10 @@ private:
     void refrescarArbol();
     void aplicarNavegacionPendiente();
     TreeIG::RowResult drawFolderRow(File* element, bool wasOpen);
+    void prepararFiltro();
+    void menuCarpeta(Carpeta* carpeta);
+    void destinoSoltar(Carpeta* carpeta);
+    void dibujarMenuCrear();
 };
 
 #endif

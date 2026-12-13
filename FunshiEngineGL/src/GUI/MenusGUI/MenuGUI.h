@@ -182,6 +182,7 @@ public:
     // usa para publicar los cambios de apariencia/idioma; las ventanas
     // internas no se pasan punteros entre si.
     void setEditorEventBus(EditorEventBus* bus) noexcept;
+    void setIconosGUI(IconosGUI* iconos) noexcept { view.setIconosGUI(iconos); }
 
 private:
     // Orden de membresia = orden de construccion: el presentador se construye

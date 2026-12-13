@@ -166,6 +166,87 @@ void probarRangosCamara() {
           "el fov rechazado no cambio; pintar y orthoSize se leen de vuelta");
 }
 
+// --- Canvas en el espacio -----------------------------------------------------------
+void probarCanvasEnElEspacio() {
+    using MotorInspeccion::CatalogoPropiedades;
+    using MotorInspeccion::DefPropiedad;
+    const CatalogoPropiedades& catalogo = CatalogoPropiedades::instancia();
+    const DefPropiedad* modo = catalogo.buscar("Canvas", "renderMode");
+    const DefPropiedad* ppu = catalogo.buscar("Canvas", "pixelsPerUnit");
+    const DefPropiedad* distancia = catalogo.buscar("Canvas", "planeDistance");
+    const DefPropiedad* camara = catalogo.buscar("Canvas", "camera");
+    CHECK(modo && ppu && distancia && camara,
+          "el Canvas expone renderMode, camera, planeDistance y pixelsPerUnit");
+    if (!modo || !ppu || !distancia || !camara) return;
+    std::string error;
+    CHECK(modo->tipo == MotorInspeccion::TipoValor::Enumeracion &&
+              modo->porDefecto == "Pantalla" && modo->admitidos.size() == 3,
+          "renderMode admite Pantalla, Camara y Mundo");
+    CHECK(!ppu->validar("0", error) && !distancia->validar("0", error),
+          "pixelsPerUnit y planeDistance no admiten 0");
+
+    SceneRegistry scene;
+    AssetManager assets;
+    EventBus events;
+    EditorController editor(&scene, nullptr, &events, &assets);
+    MotorInspeccion::InspeccionEscena api(&scene, &editor);
+    int id = 0;
+    CHECK(api.crearObjeto("Cartel", 0, id, error) &&
+              api.crearComponente(id, "Canvas", error),
+          "se crea un objeto con Canvas");
+    CHECK(!api.asignarVariable(id, "Canvas", "renderMode", "Holograma", error),
+          "un modo desconocido se rechaza");
+    CHECK(api.asignarVariable(id, "Canvas", "renderMode", "Mundo", error) &&
+              api.asignarVariable(id, "Canvas", "pixelsPerUnit", "50", error) &&
+              api.asignarVariable(id, "Canvas", "planeDistance", "3", error) &&
+              api.asignarVariable(id, "Canvas", "camera", "CamaraHUD", error),
+          "modo, pixeles por unidad, distancia y camara se asignan");
+    std::string leidoModo, leidoPpu, leidoDistancia, leidoCamara;
+    for (const VistaComponente& c : api.componentesDe(id)) {
+        if (c.tipo != "Canvas") continue;
+        for (const MotorInspeccion::VistaVariable& v : c.variables) {
+            if (v.nombre == "renderMode") leidoModo = v.valor;
+            if (v.nombre == "pixelsPerUnit") leidoPpu = v.valor;
+            if (v.nombre == "planeDistance") leidoDistancia = v.valor;
+            if (v.nombre == "camera") leidoCamara = v.valor;
+        }
+    }
+    CHECK(leidoModo == "Mundo" && leidoPpu == "50" && leidoDistancia == "3" &&
+              leidoCamara == "CamaraHUD",
+          "los valores del Canvas se leen de vuelta");
+}
+
+// --- Propiedades de la escena (id 0) ---------------------------------------------
+void probarPropiedadesDeEscena() {
+    Contexto ctx;
+    std::string error;
+    const std::vector<VistaComponente> componentes = ctx.api.componentesDe(0);
+    CHECK(componentes.size() == 1 && componentes[0].tipo == "PropiedadesEscena",
+          "la escena (id 0) muestra solo sus propiedades");
+    bool tieneGravedad = false;
+    if (!componentes.empty())
+        for (const MotorInspeccion::VistaVariable& v : componentes[0].variables)
+            if (v.nombre == "gravity" && v.tipo == "Vec3") tieneGravedad = true;
+    CHECK(tieneGravedad, "las propiedades exponen la gravedad como Vec3");
+
+    CHECK(ctx.api.asignarVariable(0, "PropiedadesEscena", "gravity", "0 -3 0", error) &&
+              ctx.api.asignarVariable(0, "PropiedadesEscena", "fogEnabled", "true", error) &&
+              ctx.api.asignarVariable(0, "PropiedadesEscena", "fogEnd", "40", error),
+          "se asignan gravedad, niebla y distancia de la escena");
+    const PropiedadesEscena* props = PropiedadesEscenaRaiz::de(&ctx.escena);
+    CHECK(props && props->gravedad()[1] == -3.0f && props->nieblaActiva() &&
+              props->nieblaFin() == 40.0f,
+          "los valores quedan en la raiz");
+    ctx.editor.deshacer();
+    CHECK(props && props->nieblaFin() != 40.0f,
+          "asignar una propiedad de la escena se puede deshacer");
+    CHECK(!ctx.api.asignarVariable(0, "Transform", "position", "1 2 3", error) &&
+              !error.empty(),
+          "la escena no acepta componentes de objeto");
+    CHECK(!ctx.api.objetoPorId(0).has_value(),
+          "el id 0 sigue sin ser un objeto de la lista");
+}
+
 int main() {
     probarTextoValor();
     probarCatalogo();
@@ -177,6 +258,8 @@ int main() {
     probarGuardarCargar();
     probarEmisorParticulasTexturePath();
     probarRangosCamara();
+    probarCanvasEnElEspacio();
+    probarPropiedadesDeEscena();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

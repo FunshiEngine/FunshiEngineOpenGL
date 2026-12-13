@@ -16,25 +16,24 @@
 
     SPDX-License-Identifier: Apache-2.0
 */
-#ifndef SETTINGSUICOMPONENT_H
-#define SETTINGSUICOMPONENT_H
+#include "CanvasUI.h"
 
-#include "../SettingsComponent.h"
-#include "../../../Objetos/GameObject.h"
-#include "../../../Objetos/Componentes/Interfaz/UIComponent.h"
+#include "../../GameObject.h"
+#include "../../../Configuracion/EditorConfig.h"
 
-// Inspector del UIComponent: la lista de widgets del HUD nativo (etiquetas,
-// botones, imagenes y paneles) con su colocacion y su estilo, mas la
-// activacion de la interfaz y su orden de apilado.
-class SettingsUIComponent : public SettingsComponent {
-    GameObject* gameObject;
+void rutasParaGuardar(funshi::escena::ImagenUI& datos) {
+    datos.rutaTextura = EditorConfig::relativizarRuta(datos.rutaTextura);
+}
 
-public:
-    explicit SettingsUIComponent(GameObject* gameObject);
-    void showDataComponent() override;
-    Component* getComponent() override {
-        return objetivo<UIComponent>(gameObject);
+void rutasAlCargar(funshi::escena::ImagenUI& datos) {
+    if (!datos.rutaTextura.empty())
+        datos.rutaTextura = EditorConfig::absolutizarRuta(datos.rutaTextura);
+}
+
+GameObject* canvasQueContiene(GameObject& objeto) {
+    for (Entity* e = &objeto; e; e = e->getParentEntity()) {
+        auto* go = dynamic_cast<GameObject*>(e);
+        if (go && go->getComponent<Canvas>()) return go;
     }
-};
-
-#endif // SETTINGSUICOMPONENT_H
+    return nullptr;
+}

@@ -123,8 +123,59 @@ const ApiScriptGameObject* tablaApi() {
     return &tabla;
 }
 
+// Solo las tareas (v20), la red (v14 y v21), los avisos de escena y los datos
+// de la partida (v22) son reales:
+// los prueban los scripts de tareas y de red de punta a punta. El resto de los
+// servicios queda nulo.
 const ScriptServices* tablaServicios() {
-    static const ScriptServices servicios{};
+    static const ScriptServices servicios = [] {
+        ScriptServices s{};
+        s.tareaEnSegundoPlano = &serviciosTareaEnSegundoPlano;
+        s.tareaEnHiloPrincipal = &serviciosTareaEnHiloPrincipal;
+        s.tareaDespues = &serviciosTareaDespues;
+        s.tareaCancelar = &serviciosTareaCancelar;
+        s.tareaCancelada = &serviciosTareaCancelada;
+        s.esHiloPrincipal = &serviciosEsHiloPrincipal;
+        s.redIniciarHost = &serviciosRedIniciarHost;
+        s.redConectar = &serviciosRedConectar;
+        s.redCerrar = &serviciosRedCerrar;
+        s.redEstado = &serviciosRedEstado;
+        s.redMiPeerId = &serviciosRedMiPeerId;
+        s.redCantidadPeers = &serviciosRedCantidadPeers;
+        s.redEnviar = &serviciosRedEnviar;
+        s.redRecibir = &serviciosRedRecibir;
+        s.redIniciarServidor = &serviciosRedIniciarServidor;
+        s.redConectarA = &serviciosRedConectarA;
+        s.redExpulsar = &serviciosRedExpulsar;
+        s.redJugadores = &serviciosRedJugadores;
+        s.redPing = &serviciosRedPing;
+        s.redPerdida = &serviciosRedPerdida;
+        s.redUltimoMotivo = &serviciosRedUltimoMotivo;
+        s.redEnviarMensaje = &serviciosRedEnviarMensaje;
+        s.redRecibirMensaje = &serviciosRedRecibirMensaje;
+        s.redSuscribir = &serviciosRedSuscribir;
+        s.redDesuscribir = &serviciosRedDesuscribir;
+        s.escenaSuscribir = &serviciosEscenaSuscribir;
+        s.escenaDesuscribir = &serviciosEscenaDesuscribir;
+        s.redCambiarEscenaParaTodos = &serviciosRedCambiarEscenaParaTodos;
+        s.partidaFijarNumero = &serviciosPartidaFijarNumero;
+        s.partidaFijarTexto = &serviciosPartidaFijarTexto;
+        s.partidaFijarLogico = &serviciosPartidaFijarLogico;
+        s.partidaFijarJson = &serviciosPartidaFijarJson;
+        s.partidaTipo = &serviciosPartidaTipo;
+        s.partidaNumero = &serviciosPartidaNumero;
+        s.partidaTexto = &serviciosPartidaTexto;
+        s.partidaLogico = &serviciosPartidaLogico;
+        s.partidaJson = &serviciosPartidaJson;
+        s.partidaBorrar = &serviciosPartidaBorrar;
+        s.partidaLimpiar = &serviciosPartidaLimpiar;
+        s.partidaCantidad = &serviciosPartidaCantidad;
+        s.partidaClave = &serviciosPartidaClave;
+        s.partidaGuardar = &serviciosPartidaGuardar;
+        s.partidaCargar = &serviciosPartidaCargar;
+        s.version = 22;
+        return s;
+    }();
     return &servicios;
 }
 
@@ -166,6 +217,153 @@ std::string fuenteScript(const std::string& clase) {
         "        pasos += 30;\n"
         "    }\n"
         "    void onStop(GameObject* owner) override { (void)owner; vidas = -1; }\n"
+        "\n"
+        "    std::vector<::ReflejoScripts::DefCampo>\n"
+        "    camposReflejados() const override { return reflexion(); }\n"
+        "};\n"
+        "\n"
+        "extern \"C\" IScriptBehaviour* FUNSHI_CREAR_COMPORTAMIENTO(\n"
+        "    const MotorScript::ApiScriptGameObject* api) {\n"
+        "    (void)api;\n"
+        "    return new FUNSHI_NOMBRE_CLASE();\n"
+        "}\n";
+}
+
+std::string fuenteScriptTareas(const std::string& clase) {
+    return
+        "#include \"Behaviour/IScriptBehaviour.h\"\n"
+        "#include <memory>\n"
+        "\n"
+        "class FUNSHI_NOMBRE_CLASE : public IScriptBehaviour {\n"
+        "public:\n"
+        "    int resultado = 0;\n"
+        "    int hilos = 0;\n"
+        "    int esperas = 0;\n"
+        "\n"
+        "    REFLECT_INICIO(FUNSHI_NOMBRE_CLASE)\n"
+        "        REFLECT_CAMPO(resultado)\n"
+        "        REFLECT_CAMPO(hilos)\n"
+        "        REFLECT_CAMPO(esperas)\n"
+        "    REFLECT_FIN\n"
+        "\n"
+        "    void onStart(GameObject*) override {\n"
+        "        // El trabajo solo toca su estado; los campos se escriben en\n"
+        "        // alTerminar, ya en el hilo principal.\n"
+        "        struct Estado { int suma = 0; bool otroHilo = false; };\n"
+        "        auto estado = std::make_shared<Estado>();\n"
+        "        enSegundoPlano(\n"
+        "            [this, estado] {\n"
+        "                for (int i = 1; i <= 100; ++i) estado->suma += i;\n"
+        "                estado->otroHilo = !esHiloPrincipal();\n"
+        "            },\n"
+        "            [this, estado] {\n"
+        "                resultado = estado->suma;\n"
+        "                hilos = (estado->otroHilo ? 1 : 0) +\n"
+        "                        (esHiloPrincipal() ? 10 : 0);\n"
+        "            });\n"
+        "        despues(0.05f, [this] { esperas += 1; });\n"
+        "        despues(1000.0f, [this] { esperas += 100; });\n"
+        "    }\n"
+        "    void onUpdate(GameObject*, float) override {}\n"
+        "\n"
+        "    std::vector<::ReflejoScripts::DefCampo>\n"
+        "    camposReflejados() const override { return reflexion(); }\n"
+        "};\n"
+        "\n"
+        "extern \"C\" IScriptBehaviour* FUNSHI_CREAR_COMPORTAMIENTO(\n"
+        "    const MotorScript::ApiScriptGameObject* api) {\n"
+        "    (void)api;\n"
+        "    return new FUNSHI_NOMBRE_CLASE();\n"
+        "}\n";
+}
+
+std::string fuenteScriptRed(const std::string& clase) {
+    return
+        "#include \"Behaviour/IScriptBehaviour.h\"\n"
+        "\n"
+        "class FUNSHI_NOMBRE_CLASE : public IScriptBehaviour {\n"
+        "public:\n"
+        "    int conectados = 0;\n"
+        "    int recibidos = 0;\n"
+        "    int ultimo = 0;\n"
+        "    int rechazados = 0;\n"
+        "\n"
+        "    REFLECT_INICIO(FUNSHI_NOMBRE_CLASE)\n"
+        "        REFLECT_CAMPO(conectados)\n"
+        "        REFLECT_CAMPO(recibidos)\n"
+        "        REFLECT_CAMPO(ultimo)\n"
+        "        REFLECT_CAMPO(rechazados)\n"
+        "    REFLECT_FIN\n"
+        "\n"
+        "    void onStart(GameObject*) override {\n"
+        "        using namespace MotorScript;\n"
+        "        red().alPedirEntrada([this](int, const std::string& texto) {\n"
+        "            if (texto == \"malo\") { ++rechazados; return false; }\n"
+        "            return true;\n"
+        "        });\n"
+        "        red().alConectarJugador([this](int) { ++conectados; });\n"
+        "        red().alRecibir(\"hola\", [this](int jugador, LectorMensaje& m) {\n"
+        "            ++recibidos;\n"
+        "            ultimo = m.entero();\n"
+        "            EscritorMensaje r;\n"
+        "            r.entero(ultimo * 2).texto(\"eco\");\n"
+        "            red().enviar(jugador, \"eco\", r);\n"
+        "        });\n"
+        "        red().iniciarServidor(0, 4, \"sala\");\n"
+        "    }\n"
+        "    void onUpdate(GameObject*, float) override {}\n"
+        "\n"
+        "    std::vector<::ReflejoScripts::DefCampo>\n"
+        "    camposReflejados() const override { return reflexion(); }\n"
+        "};\n"
+        "\n"
+        "extern \"C\" IScriptBehaviour* FUNSHI_CREAR_COMPORTAMIENTO(\n"
+        "    const MotorScript::ApiScriptGameObject* api) {\n"
+        "    (void)api;\n"
+        "    return new FUNSHI_NOMBRE_CLASE();\n"
+        "}\n";
+}
+
+std::string fuenteScriptEscenas(const std::string& clase) {
+    return
+        "#include \"Behaviour/IScriptBehaviour.h\"\n"
+        "\n"
+        "class FUNSHI_NOMBRE_CLASE : public IScriptBehaviour {\n"
+        "public:\n"
+        "    int cargas = 0;\n"
+        "    int descargas = 0;\n"
+        "    int vidas = 0;\n"
+        "    int tipoInventario = 0;\n"
+        "    int porDefectoBien = 0;\n"
+        "    int anteriorBien = 0;\n"
+        "\n"
+        "    REFLECT_INICIO(FUNSHI_NOMBRE_CLASE)\n"
+        "        REFLECT_CAMPO(cargas)\n"
+        "        REFLECT_CAMPO(descargas)\n"
+        "        REFLECT_CAMPO(vidas)\n"
+        "        REFLECT_CAMPO(tipoInventario)\n"
+        "        REFLECT_CAMPO(porDefectoBien)\n"
+        "        REFLECT_CAMPO(anteriorBien)\n"
+        "    REFLECT_FIN\n"
+        "\n"
+        "    void onStart(GameObject*) override {\n"
+        "        escenas().alCargarEscena([this](const std::string& escena,\n"
+        "                                        const std::string& anterior) {\n"
+        "            ++cargas;\n"
+        "            anteriorBien = escena == \"Nivel 2\" && anterior == \"Nivel 1\";\n"
+        "        });\n"
+        "        escenas().alDescargarEscena([this](const std::string&, const std::string&) {\n"
+        "            ++descargas;\n"
+        "            partida().fijar(\"salio\", true);\n"
+        "        });\n"
+        "        partida().fijar(\"vidas\", 3);\n"
+        "        partida().fijarJson(\"inventario\", \"{\\\"llaves\\\":2}\");\n"
+        "        vidas = static_cast<int>(partida().numero(\"vidas\"));\n"
+        "        tipoInventario = static_cast<int>(partida().tipo(\"inventario\"));\n"
+        "        porDefectoBien = partida().texto(\"nombre\", \"nadie\") == \"nadie\" &&\n"
+        "                         partida().claves().size() == 2;\n"
+        "    }\n"
+        "    void onUpdate(GameObject*, float) override {}\n"
         "\n"
         "    std::vector<::ReflejoScripts::DefCampo>\n"
         "    camposReflejados() const override { return reflexion(); }\n"

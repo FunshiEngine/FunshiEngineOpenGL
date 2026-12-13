@@ -165,6 +165,22 @@ std::vector<EventoDiagnostico> RegistroDiagnosticos::todos() const {
     return eventos_;
 }
 
+RegistroDiagnosticos::Resumen RegistroDiagnosticos::resumen() const {
+    std::lock_guard<std::mutex> bloqueo(mutex_);
+    Resumen r;
+    for (const EventoDiagnostico& e : eventos_) {
+        if (e.nivel == NivelDiagnostico::Error || e.nivel == NivelDiagnostico::Critico)
+            ++r.errores;
+        else if (e.nivel == NivelDiagnostico::Advertencia)
+            ++r.advertencias;
+    }
+    if (!eventos_.empty()) {
+        r.hayUltimo = true;
+        r.ultimo = eventos_.back();
+    }
+    return r;
+}
+
 bool RegistroDiagnosticos::limpiarTodo() {
     std::lock_guard<std::mutex> bloqueo(mutex_);
     eventos_.clear();

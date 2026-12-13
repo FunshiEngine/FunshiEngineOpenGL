@@ -60,6 +60,15 @@ public:
                              std::chrono::seconds(3));
     std::vector<EventoDiagnostico> ultimos(std::size_t limite = 100) const;
     std::vector<EventoDiagnostico> todos() const;
+    // Cuenta errores (incluye criticos) y advertencias y copia solo el ultimo
+    // evento: la barra de estado lo pide en cada cuadro sin copiar la lista.
+    struct Resumen {
+        std::size_t errores = 0;
+        std::size_t advertencias = 0;
+        bool hayUltimo = false;
+        EventoDiagnostico ultimo;
+    };
+    Resumen resumen() const;
     std::filesystem::path archivo() const;
     bool limpiarTodo();
     bool insertarAntes(std::vector<EventoDiagnostico> eventos);

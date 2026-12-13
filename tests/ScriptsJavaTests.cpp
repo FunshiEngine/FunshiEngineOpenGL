@@ -325,15 +325,15 @@ const ScriptServices* tablaServicios() {
         // --- v13 (runtime v18) ---
         [](const void*, const char*) { return false; },  // interfazNativaBotonSobre
         [](void*, const char*, const char*) { return true; },  // interfazNativaEstablecerTexturaWidget
-        // --- v14 (runtime v19): red UDP ---
-        [](int, int) { return false; },          // redIniciarHost
-        [](const char*, int) { return false; },  // redConectar
-        []() {},                                 // redCerrar
-        []() { return 0; },                      // redEstado
-        []() { return -1; },                     // redMiPeerId
-        []() { return 0; },                      // redCantidadPeers
-        [](int, const void*, int, bool) { return false; },  // redEnviar
-        [](int*, void*, int) { return 0; },      // redRecibir
+        // --- v14 (runtime v19): red UDP (real: la prueba el script de red) ---
+        &serviciosRedIniciarHost,
+        &serviciosRedConectar,
+        &serviciosRedCerrar,
+        &serviciosRedEstado,
+        &serviciosRedMiPeerId,
+        &serviciosRedCantidadPeers,
+        &serviciosRedEnviar,
+        &serviciosRedRecibir,
         // --- v15 (runtime v20): consultas multiples, distancia y listado HUD ---
         [](const char*, void**, int) { return 0; },          // objetosPorEtiqueta
         [](const char*, void**, int) { return 0; },          // objetosPorNombre
@@ -359,7 +359,68 @@ const ScriptServices* tablaServicios() {
         [](void*, const char*, const char*) { return true; },
         [](const void*, const char*) { return "100"; },
         [](const void*, const char*, const char*) { return false; },
-        17,  // version
+        // --- v18 (runtime v23): escenas del proyecto ---
+        [](const char* nombre) { return nombre && std::string(nombre) == "Nivel 1"; },
+        []() { return "Principal"; },
+        []() { return 2; },
+        [](int indice) {
+            return indice == 0 ? "Principal" : indice == 1 ? "Nivel 1" : "";
+        },
+        // --- v19 (runtime v24): propiedades de la escena abierta ---
+        [](int canal) { return canal == 1 ? 0.5f : 0.25f; },
+        [](float, float, float) {},
+        []() { return true; },
+        [](bool) {},
+        [](int) { return 0.75f; },
+        [](float, float, float) {},
+        []() { return 10.0f; },
+        []() { return 80.0f; },
+        [](float, float) {},
+        // --- v20 (runtime v25): tareas (los nativos de Java usan
+        // ScriptRuntime::tareas() directamente) ---
+        [](void (*)(void*), void (*)(void*), void (*)(void*), void*) { return 0; },
+        [](void (*)(void*), void (*)(void*), void*) { return 0; },
+        [](float, void (*)(void*), void (*)(void*), void*) { return 0; },
+        [](int) { return false; },
+        []() { return false; },
+        []() { return true; },
+        // --- v21 (runtime v26): red para partidas (real) ---
+        &serviciosRedIniciarServidor,
+        &serviciosRedConectarA,
+        &serviciosRedExpulsar,
+        &serviciosRedJugadores,
+        &serviciosRedPing,
+        &serviciosRedPerdida,
+        &serviciosRedUltimoMotivo,
+        &serviciosRedEnviarMensaje,
+        &serviciosRedRecibirMensaje,
+        &serviciosRedSuscribir,
+        &serviciosRedDesuscribir,
+        // --- v22 (runtime v27): escenas (de prueba) y datos de la partida (reales) ---
+        [](int indice) { return indice == 1; },               // cargarEscenaIndice
+        []() { return true; },                                // recargarEscena
+        []() { return "esc_menu"; },                          // escenaActualId
+        []() { return 0; },                                   // escenaActualIndice
+        [](const char* n) { return n && std::string(n) == "Nivel 2"; },  // existeEscena
+        &serviciosEscenaSuscribir,
+        &serviciosEscenaDesuscribir,
+        &serviciosRedCambiarEscenaParaTodos,
+        &serviciosPartidaFijarNumero,
+        &serviciosPartidaFijarTexto,
+        &serviciosPartidaFijarLogico,
+        &serviciosPartidaFijarJson,
+        &serviciosPartidaTipo,
+        &serviciosPartidaNumero,
+        &serviciosPartidaTexto,
+        &serviciosPartidaLogico,
+        &serviciosPartidaJson,
+        &serviciosPartidaBorrar,
+        &serviciosPartidaLimpiar,
+        &serviciosPartidaCantidad,
+        &serviciosPartidaClave,
+        &serviciosPartidaGuardar,
+        &serviciosPartidaCargar,
+        22,  // version
     };
     return &servicios;
 }

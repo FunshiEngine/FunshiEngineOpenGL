@@ -28,7 +28,10 @@ protected:
     SettingsTransform* settingsTransform;
     CubeCollider* myCollider;
     float newRadio;
+    float radioAnterior_ = 0.0f;
+    bool editandoRadio_ = false;
     EditorController* editor = nullptr;
+    void aplicarRadio(float nuevo, float anterior);
 public:
     explicit SettingsColliderCubo(GameObject* objeto);
     ~SettingsColliderCubo();

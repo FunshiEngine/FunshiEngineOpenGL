@@ -46,6 +46,7 @@ public:
     ImTextureID getIconoHpp() const { return aImTexture(iconoHpp); }
     ImTextureID getIconoJava() const { return aImTexture(iconoJava); }
     ImTextureID getIconoGameObject() const { return aImTexture(iconoGameObject); }
+    ImTextureID getIconoEscena() const { return aImTexture(iconoEscena); }
     ImTextureID getIconoLogo() const { return aImTexture(iconoLogo); }
     ImTextureID getIconoDepuracion() const { return aImTexture(iconoDepuracion); }
     ImTextureID getIconoPlay() const { return aImTexture(iconoPlay); }
@@ -79,6 +80,7 @@ private:
     Rendering::Backend::Handle iconoHpp = Rendering::Backend::kInvalidHandle;
     Rendering::Backend::Handle iconoJava = Rendering::Backend::kInvalidHandle;
     Rendering::Backend::Handle iconoGameObject = Rendering::Backend::kInvalidHandle;
+    Rendering::Backend::Handle iconoEscena = Rendering::Backend::kInvalidHandle;
     Rendering::Backend::Handle iconoDepuracion = Rendering::Backend::kInvalidHandle;
     Rendering::Backend::Handle iconoPlay = Rendering::Backend::kInvalidHandle;
     Rendering::Backend::Handle iconoPausa = Rendering::Backend::kInvalidHandle;

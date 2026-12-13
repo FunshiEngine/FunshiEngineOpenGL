@@ -45,6 +45,8 @@
 #include "Inspeccion/PropiedadesComponentes.h"
 #include "Inspeccion/TextoValor.h"
 #include "Objetos/Componentes/Escena/Light.h"
+#include "Objetos/Componentes/Escena/PropiedadesEscena.h"
+#include "Scenes/Registro/PropiedadesEscenaRaiz.h"
 #include "Objetos/Componentes/Escena/Transform.h"
 #include "Objetos/GameObject.h"
 #include "Scenes/Editor/EditorController.h"

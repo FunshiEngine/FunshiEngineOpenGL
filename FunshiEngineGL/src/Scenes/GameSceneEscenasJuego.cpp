@@ -1,0 +1,181 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+// Cambio de escena con el juego en marcha (Play del editor y juego
+// exportado): los scripts piden la escena por nombre y el cambio se aplica al
+// terminar el frame.
+#include "GameSceneDetalle.h"
+
+#include "../Behaviour/AvisosEscenaScript.h"
+#include "../Red/RedScripts.h"
+
+#include <filesystem>
+#include <iostream>
+
+namespace {
+
+bool archivosEscenaExisten(const CatalogoEscenasJuego::Escena& escena) {
+    std::error_code ec;
+    return std::filesystem::is_regular_file(escena.rutaBBDD, ec);
+}
+
+} // namespace
+
+void GameScene::fijarFuenteEscenas(
+    std::function<CatalogoEscenasJuego::Catalogo()> fuente) {
+    fuenteEscenas_ = std::move(fuente);
+}
+
+bool GameScene::solicitarCambioEscena(const std::string& nombreOId) {
+    if (!start) return false;
+    return escenasJuego_.solicitar(nombreOId);
+}
+
+void GameScene::conectarEscenasScript() {
+    // La escena del inicio vuelve desde el snapshot aunque no este guardada.
+    escenasJuego_.fijarDisponible([this](const CatalogoEscenasJuego::Escena& escena) {
+        return (escena.id == escenasJuego_.inicioId() && snapshotSimulacionDisponible()) ||
+               archivosEscenaExisten(escena);
+    });
+    MotorScript::ServiciosEscenasScript servicios;
+    servicios.contexto = this;
+    servicios.solicitar = [](void* contexto, const char* nombre) {
+        return static_cast<GameScene*>(contexto)->solicitarCambioEscena(nombre);
+    };
+    servicios.actual = [](void* contexto) -> const char* {
+        return static_cast<GameScene*>(contexto)->escenasJuego_.actualNombre().c_str();
+    };
+    servicios.cantidad = [](void* contexto) {
+        return static_cast<GameScene*>(contexto)->escenasJuego_.cantidad();
+    };
+    servicios.nombre = [](void* contexto, int indice) -> const char* {
+        return static_cast<GameScene*>(contexto)->escenasJuego_.nombre(indice).c_str();
+    };
+    servicios.solicitarIndice = [](void* contexto, int indice) {
+        auto* escena = static_cast<GameScene*>(contexto);
+        return escena->start && escena->escenasJuego_.solicitarIndice(indice);
+    };
+    servicios.recargar = [](void* contexto) {
+        auto* escena = static_cast<GameScene*>(contexto);
+        return escena->start && escena->escenasJuego_.recargar();
+    };
+    servicios.actualId = [](void* contexto) -> const char* {
+        return static_cast<GameScene*>(contexto)->escenasJuego_.actualId().c_str();
+    };
+    servicios.actualIndice = [](void* contexto) {
+        return static_cast<GameScene*>(contexto)->escenasJuego_.actualIndice();
+    };
+    servicios.existe = [](void* contexto, const char* nombre) {
+        return static_cast<GameScene*>(contexto)->escenasJuego_.existe(nombre);
+    };
+    MotorScript::inyectarEscenasScript(&servicios);
+    // El servidor de la partida tambien puede pedir el cambio.
+    FunshiRed::RedScripts::global().fijarPedirEscena(
+        [this](const std::string& nombre) { return solicitarCambioEscena(nombre); });
+}
+
+void GameScene::prepararEscenaCargadaJuego(int camaraActivaId) {
+    if (editorController) editorController->registerSceneRigidBodies();
+    if (selecteableGUI) {
+        selecteableGUI->bindScene(sceneRegistry.get(), editorController.get(),
+                                   &events);
+        selecteableGUI->setReturnableEntity(nullptr);
+    }
+    if (managerGUI) managerGUI->removeSettingsGUI();
+    requestedActiveCamera = nullptr;
+    activeCameraObject = nullptr;
+    activeCamera = nullptr;
+    contadorCamaras = 0;
+    setActiveCameraById(camaraActivaId);
+    getGameObjectsScene();
+}
+
+bool GameScene::cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena) {
+    if (!sceneSerializer || !archivosEscenaExisten(escena)) return false;
+    sceneSerializer->load(escena.rutaBBDD, escena.rutaDir);
+    // Como al abrirla en el editor: el manifiesto de assets manda sobre las
+    // rutas del .db (en el juego exportado no hay manifiesto).
+    const std::string sufijo = "BBDDObjetos.txt";
+    const std::string& ruta = escena.rutaBBDD;
+    if (ruta.size() > sufijo.size() &&
+        ruta.compare(ruta.size() - sufijo.size(), sufijo.size(), sufijo) == 0) {
+        ManifiestoAssets::cargar(ruta.substr(0, ruta.size() - sufijo.size()) +
+                                     "SceneAssets.json",
+                                 getGameObjectsScene());
+    }
+    prepararEscenaCargadaJuego(escena.camaraActivaId);
+    if (assetManager) assetManager->clearUnusedMeshes();
+    if (textureManager) textureManager->clearUnusedTextures();
+    return true;
+}
+
+void GameScene::aplicarCambioEscenaPendiente() {
+    if (!escenasJuego_.hayPendiente()) return;
+    const std::string id = escenasJuego_.tomarPendiente();
+    const CatalogoEscenasJuego::Escena* encontrada =
+        CatalogoEscenasJuego::porId(escenasJuego_.catalogo(), id);
+    if (!start || !encontrada) return;
+    const CatalogoEscenasJuego::Escena destino = *encontrada;
+    const std::string anterior = escenasJuego_.actualNombre();
+
+    // Los scripts de la escena que se deja se enteran antes de su onStop.
+    AvisosEscenaScript::Datos aviso;
+    aviso.aviso = AvisosEscenaScript::Aviso::DescargarEscena;
+    aviso.escena = anterior;
+    aviso.otra = destino.nombre;
+    AvisosEscenaScript::global().emitir(aviso);
+
+    // Lo que llega por red mientras carga espera a los scripts nuevos.
+    FunshiRed::RedScripts::global().empezarCargaEscena();
+    // Los scripts de la escena que se deja reciben onStop y los sonidos se
+    // cortan, igual que al terminar la partida. La sesion de red, los datos
+    // de la partida y la musica siguen.
+    limpiarRuntimeSimulacion(false);
+    bool cargada = false;
+    if (destino.id == escenasJuego_.inicioId() && snapshotSimulacionDisponible())
+        cargada = restaurarSnapshotSimulacion();
+    if (!cargada) cargada = cargarEscenaJuego(destino);
+    if (cargada) {
+        escenasJuego_.fijarActual(destino.id);
+        std::cout << "[escena] juego en la escena '" << destino.nombre << "'\n";
+    } else {
+        std::cerr << "[escena] no se pudo cargar la escena '" << destino.nombre
+                  << "'\n";
+    }
+    // El proximo frame arranca la escena cargada como un inicio de Play
+    // (servicios, audio y scripts), sin volver a leer el catalogo.
+    cambiandoEscena_ = true;
+    avisoCargaPendiente_ = true;
+    escenaAnteriorAviso_ = anterior;
+    previousStart = false;
+}
+
+void GameScene::avisarEscenaCargadaSiCorresponde() {
+    // Cuando no queda nada por compilar, el recorrido de este frame ya llamo
+    // a onStart de todos los scripts de la escena.
+    if (!avisoCargaPendiente_ || compilacionEnCurso_ || !colaCompilacion_.empty()) return;
+    avisoCargaPendiente_ = false;
+    AvisosEscenaScript::Datos aviso;
+    aviso.aviso = AvisosEscenaScript::Aviso::CargarEscena;
+    aviso.escena = escenasJuego_.actualNombre();
+    aviso.otra = escenaAnteriorAviso_;
+    escenaAnteriorAviso_.clear();
+    AvisosEscenaScript::global().emitir(aviso);
+    // Recien ahora los scripts nuevos tienen sus oyentes de red.
+    FunshiRed::RedScripts::global().terminarCargaEscena();
+}

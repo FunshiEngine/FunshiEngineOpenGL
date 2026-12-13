@@ -80,7 +80,7 @@
 #include "../FunshiEngineGL/src/Objetos/Componentes/Audio/AudioSource.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/InterfaceComponent.h"
-#include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/UIComponent.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/CanvasUI.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/Material.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/Model.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Colliders/EsfereCollider.h"
@@ -232,5 +232,8 @@ void siembraPorDimension();
 void proyeccionDeCamara();
 void spriteRendererSerializaRoundTrip();
 void musicaDesdeScripts();
+void propiedadesDeEscenaSobrevivenElGuardado();
+void escenaViejaTomaLaNieblaDelSkybox();
+void canvasSobreviveElGuardado();
 
 #endif

@@ -115,6 +115,86 @@ object Input {
     fun restablecer(): Boolean = Nativo.accionRestablecer()
 }
 
+object Escenas {
+    // Pasa a la escena (nombre o id) al terminar el frame. Solo vale el
+    // primer pedido de cada frame.
+    fun cargar(nombre: String): Boolean = Nativo.cargarEscena(nombre)
+    // Por posicion en la lista de escenas del proyecto.
+    fun cargarIndice(indice: Int): Boolean = Escena.cargar(indice)
+    // Vuelve a cargar la escena abierta desde el principio.
+    fun recargar(): Boolean = Escena.recargar()
+    fun actual(): String = Nativo.escenaActual() ?: ""
+    fun actualId(): String = Escena.actualId()
+    fun actualIndice(): Int = Escena.actualIndice()
+    fun cantidad(): Int = Nativo.cantidadEscenas()
+    fun nombre(indice: Int): String = Nativo.nombreEscena(indice) ?: ""
+    fun nombres(): List<String> = (0 until cantidad()).map { nombre(it) }
+    fun existe(nombreOId: String): Boolean = Escena.existe(nombreOId)
+
+    // La escena nueva esta abierta y todos sus scripts pasaron por iniciar
+    // (tambien al entrar en Play). anterior es "" al entrar en Play. Los
+    // oyentes son del script: se quitan solos al detenerlo o recargarlo.
+    fun alCargarEscena(f: (escena: String, anterior: String) -> Unit): Int =
+        Escena.alCargar { escena, anterior -> f(escena, anterior) }
+    // Se deja la escena; llega antes de detener sus scripts.
+    fun alDescargarEscena(f: (escena: String, siguiente: String) -> Unit): Int =
+        Escena.alDescargar { escena, siguiente -> f(escena, siguiente) }
+    fun quitarOyente(id: Int): Boolean = Escena.quitarOyente(id)
+
+    // Propiedades de la escena abierta. Colores de 0 a 1 como (r, g, b).
+    fun luzAmbiente(): Triple<Float, Float, Float> =
+        Triple(Nativo.luzAmbiente(0), Nativo.luzAmbiente(1), Nativo.luzAmbiente(2))
+    fun fijarLuzAmbiente(r: Float, g: Float, b: Float) = Nativo.fijarLuzAmbiente(r, g, b)
+    fun nieblaActiva(): Boolean = Nativo.nieblaActiva()
+    fun fijarNieblaActiva(activa: Boolean) = Nativo.fijarNieblaActiva(activa)
+    fun colorNiebla(): Triple<Float, Float, Float> =
+        Triple(Nativo.colorNiebla(0), Nativo.colorNiebla(1), Nativo.colorNiebla(2))
+    fun fijarColorNiebla(r: Float, g: Float, b: Float) = Nativo.fijarColorNiebla(r, g, b)
+    // Donde empieza la niebla y donde ya tapa todo, medido desde la camara.
+    fun distanciaNiebla(): Pair<Float, Float> = Pair(Nativo.nieblaInicio(), Nativo.nieblaFin())
+    fun fijarDistanciaNiebla(inicio: Float, fin: Float) = Nativo.fijarDistanciaNiebla(inicio, fin)
+}
+
+// Tareas del script: trabajo en otro hilo, vuelta al hilo principal y
+// esperas. Todo se cancela al detener o recargar el script y al cambiar de
+// escena. En el trabajo no se usan Entidad, Input ni Escenas (no hacen
+// nada): se calcula y el resultado llega a alTerminar, en el hilo principal.
+//
+//   Tareas.enSegundoPlano({ buscarCamino(destino) }) { ruta -> seguir(ruta) }
+object Tareas {
+    fun <T> enSegundoPlano(trabajo: () -> T, alTerminar: (T) -> Unit = {}): Int {
+        val resultado = java.util.concurrent.atomic.AtomicReference<Any?>()
+        return Nativo.tareaEnSegundoPlano(
+            Runnable { resultado.set(trabajo()) },
+            Runnable {
+                @Suppress("UNCHECKED_CAST")
+                alTerminar(resultado.get() as T)
+            })
+    }
+    // Corre en el hilo principal antes del proximo actualizar; se puede
+    // llamar desde un trabajo en segundo plano.
+    fun enHiloPrincipal(funcion: () -> Unit): Int = Nativo.tareaEnHiloPrincipal(Runnable { funcion() })
+    // Pasados esos segundos de juego (la pausa no cuenta).
+    fun despues(segundos: Float, funcion: () -> Unit): Int =
+        Nativo.tareaDespues(segundos, Runnable { funcion() })
+    fun cancelar(id: Int): Boolean = Nativo.tareaCancelar(id)
+    // Dentro de un trabajo largo: true si se cancelo, para cortar antes.
+    fun cancelada(): Boolean = Nativo.tareaCancelada()
+    fun esHiloPrincipal(): Boolean = Nativo.esHiloPrincipal()
+}
+
+// Datos de la partida: se usa la clase Partida del SDK (la misma que en Java).
+// Pasan de una escena a otra y se borran al detener el juego:
+//
+//   Partida.fijar("vidas", 3)
+//   val vidas = Partida.numero("vidas", 3.0).toInt()
+//
+// Red: se usa la clase Red del SDK (la misma que en Java) con lambdas:
+//
+//   Red.iniciarServidor(7777)
+//   Red.alRecibir("disparo") { jugador, m -> val x = m.real() }
+//   Red.enviarATodos("disparo", EscritorMensaje().real(x), Red.EN_ORDEN)
+
 abstract class ScriptFunshi : Comportamiento {
     override fun iniciar(objeto: Long) {
         iniciar(Entidad(objeto))

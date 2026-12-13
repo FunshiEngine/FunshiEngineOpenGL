@@ -25,7 +25,7 @@
 #include "Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "Objetos/Componentes/Interfaz/InterfaceComponent.h"
-#include "Objetos/Componentes/Interfaz/UIComponent.h"
+#include "Objetos/Componentes/Interfaz/CanvasUI.h"
 #include "Objetos/Componentes/Render/Material.h"
 #include "Objetos/Componentes/Render/Model.h"
 #include "Objetos/Componentes/Scripting/Script.h"
@@ -69,9 +69,8 @@ EntradaAssets recogerDeObjeto(GameObject& objeto) {
                 } else if (auto* interfaz =
                                dynamic_cast<InterfaceComponent*>(componente)) {
                     entrada.interfazHtml = interfaz->getRutaHtml();
-                } else if (auto* ui = dynamic_cast<UIComponent*>(componente)) {
-                    for (const WidgetUI& w : ui->lienzo().widgets())
-                        entrada.uiTexturas.push_back(w.rutaTextura);
+                } else if (auto* imagen = dynamic_cast<ImagenUI*>(componente)) {
+                    entrada.uiTexturas.push_back(imagen->datos().rutaTextura);
                 } else if (auto* emisor =
                                dynamic_cast<EmisorParticulas*>(componente)) {
                     entrada.particulasPerfil = emisor->rutaPerfil();
@@ -179,16 +178,12 @@ int aplicarEnObjeto(GameObject& objeto, const EntradaAssets& entrada) {
                         [interfaz](const std::string& p) {
                             interfaz->setRutaHtml(p);
                         });
-                } else if (auto* ui = dynamic_cast<UIComponent*>(componente)) {
-                    auto& widgets = ui->lienzo().widgets();
-                    const std::size_t limite =
-                        std::min(widgets.size(), entrada.uiTexturas.size());
-                    for (std::size_t i = 0; i < limite; ++i) {
+                } else if (auto* imagen = dynamic_cast<ImagenUI*>(componente)) {
+                    if (!entrada.uiTexturas.empty()) {
+                        std::string& ruta = imagen->datos().rutaTextura;
                         cambios += aplicarCampo(
-                            entrada.uiTexturas[i], widgets[i].rutaTextura,
-                            [&widgets, i](const std::string& p) {
-                                widgets[i].rutaTextura = p;
-                            });
+                            entrada.uiTexturas.front(), ruta,
+                            [&ruta](const std::string& p) { ruta = p; });
                     }
                 } else if (auto* emisor =
                                dynamic_cast<EmisorParticulas*>(componente)) {

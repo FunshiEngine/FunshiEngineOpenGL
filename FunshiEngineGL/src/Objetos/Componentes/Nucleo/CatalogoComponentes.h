@@ -99,6 +99,9 @@ struct DescriptorComponente {
     // Transform"). Vacio si el componente no tiene requisitos. La API de
     // inspeccion lo usa para explicar por que no se pudo agregar.
     std::string requisito;
+    // Solo vive en la raiz de la escena: no aparece en "Agregar componente",
+    // no se puede quitar y la API de inspeccion no lo crea ni lo borra.
+    bool soloRaiz = false;
     // Crea el componente; nullptr si el requisito no se cumple.
     std::function<std::unique_ptr<Component>(GameObject&)> crear;
     // Crea el panel del inspector para un componente ya presente; vacio si el

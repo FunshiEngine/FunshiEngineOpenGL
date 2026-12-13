@@ -70,6 +70,8 @@ private:
     SceneSerializer* serializador_;
 
     GameObject* objetoPorIdInterno(int id) const;
+    // La raiz si `id` es 0 (la escena), nulo en otro caso.
+    GameObject* raizSiEsEscena(int id) const;
 
     // Resumen de un objeto (id, nombre, etiqueta, posiciones y componentes).
     VistaObjeto vistaDe(GameObject* objeto) const;

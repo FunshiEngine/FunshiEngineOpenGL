@@ -71,6 +71,13 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
         // El menu del editor alterna LOCAL/GLOBAL del gizmo editando este mismo
         // bool (mismo patron que el boton play/stop con toggleBool).
         if (menuBarGUI) menuBarGUI->setGizmoGlobal(gizmoController_->direccionGizmoGlobal());
+        if (menuBarGUI)
+            menuBarGUI->setOperacionGizmo(
+                [this]() { return getGizmoOperation(); },
+                [this](OperacionGizmo operacion) {
+                    clearGuiaEje();
+                    setGizmoOperation(operacion);
+                });
     }
     // El renderer resuelve la textura de cada Material con el cache de imagenes
     // de la escena (un solo decode por archivo, imagen compartida).
@@ -171,36 +178,52 @@ AudioEngine* GameScene::getAudioEngine() const noexcept {
 // de reproduccion automatica. Al SALIR de play: detiene todo (evita colas de
 // audio en el editor). El motor se inyecta siempre, para que el inspector
 // pueda probar.
-void GameScene::sincronizarAudioPlay(bool entrarEnPlay) {
+void GameScene::sincronizarAudioPlay(bool entrarEnPlay, bool conservarMusica) {
     auto* gameObjects = getGameObjectsScene();
-    if (!gameObjects || gameObjects->isEmpty()) return;
-    Position<GameObject*>* pos = gameObjects->first();
-    while (pos && pos->getElement()) {
-        GameObject* objeto = pos->getElement();
-        const bool activoEnJerarquia = objeto->estaActivoEnJerarquia();
-        if (AudioSource* source = objeto->getComponent<AudioSource>()) {
-            source->setMotor(audioEngine.get());
-            if (entrarEnPlay) {
-                if (activoEnJerarquia && source->isReproduccionAutomatica() &&
-                    !source->isReproduciendo())
-                    source->reproducir();
-            } else {
-                source->detener();
+    // Con conservarMusica al entrar: si la escena trae musica propia pero
+    // ninguna arranca sola, la de antes se corta (sin musica propia, sigue).
+    Musica* musicaPropia = nullptr;
+    bool suenaMusicaPropia = false;
+    if (gameObjects && !gameObjects->isEmpty()) {
+        Position<GameObject*>* pos = gameObjects->first();
+        while (pos && pos->getElement()) {
+            GameObject* objeto = pos->getElement();
+            const bool activoEnJerarquia = objeto->estaActivoEnJerarquia();
+            if (AudioSource* source = objeto->getComponent<AudioSource>()) {
+                source->setMotor(audioEngine.get());
+                if (entrarEnPlay) {
+                    if (activoEnJerarquia && source->isReproduccionAutomatica() &&
+                        !source->isReproduciendo())
+                        source->reproducir();
+                } else {
+                    source->detener();
+                }
             }
-        }
-        // La musica lleva su propia lista de pistas: al entrar en play suena
-        // la primera y el motor va pasando a las siguientes.
-        if (Musica* musica = objeto->getComponent<Musica>()) {
-            musica->setMotor(audioEngine.get());
-            if (entrarEnPlay) {
-                if (activoEnJerarquia && musica->isReproduccionAutomatica())
-                    musica->reproducir();
-            } else {
-                musica->detener();
+            // La musica lleva su propia lista de pistas: al entrar en play suena
+            // la primera y el motor va pasando a las siguientes.
+            if (Musica* musica = objeto->getComponent<Musica>()) {
+                musica->setMotor(audioEngine.get());
+                if (entrarEnPlay) {
+                    if (activoEnJerarquia) {
+                        if (!musicaPropia) musicaPropia = musica;
+                        if (musica->isReproduccionAutomatica()) {
+                            suenaMusicaPropia = true;
+                            // La misma lista que ya suena sigue sin cortarse.
+                            const bool misma = conservarMusica && audioEngine &&
+                                               audioEngine->musicaSonando() &&
+                                               audioEngine->musicas() == musica->getRutas();
+                            if (!misma) musica->reproducir();
+                        }
+                    }
+                } else if (!conservarMusica) {
+                    musica->detener();
+                }
             }
+            pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
         }
-        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
     }
+    if (entrarEnPlay && conservarMusica && musicaPropia && !suenaMusicaPropia)
+        musicaPropia->detener();
 }
 
 ListaDE<GameObject*>* GameScene::getGameObjectsScene() {
@@ -223,8 +246,10 @@ void GameScene::configurarResolverObjetosScripts() {
     ReflejoScripts::fijarResolverObjetos(buscarObjeto);
 
     // Referencias a componentes (TagTipo::Componente): un campo reflejado puede
-    // apuntar al InterfaceComponent (interfaz web) o al UIComponent (interfaz
-    // nativa) de otro objeto. El tipo se especifica por nombre.
+    // apuntar al InterfaceComponent (interfaz web) o al Canvas (interfaz
+    // nativa) de otro objeto. El tipo se especifica por nombre. El Canvas se
+    // entrega como el objeto que lo tiene, que es el handle de las funciones
+    // de interfaz nativa.
     ReflejoScripts::fijarResolverComponentes(ReflejoScripts::ResolverComponentes{
         [buscarObjeto](const std::string& nombre,
                        const std::string& tipo) -> void* {
@@ -234,14 +259,14 @@ void GameScene::configurarResolverObjetosScripts() {
                 return static_cast<void*>(
                     objeto->getComponent<InterfaceComponent>());
             }
-            if (tipo == "UIComponent") {
-                return static_cast<void*>(objeto->getComponent<UIComponent>());
+            if (tipo == "Canvas") {
+                return static_cast<void*>(canvasQueContiene(*objeto));
             }
             return nullptr;
         },
         [this](const void* componente, const std::string& tipo) -> std::string {
             if (!componente) return std::string();
-            if (tipo != "InterfaceComponent" && tipo != "UIComponent")
+            if (tipo != "InterfaceComponent" && tipo != "Canvas")
                 return std::string();
             auto* objetos = getGameObjectsScene();
             if (!objetos || objetos->isEmpty()) return std::string();
@@ -252,8 +277,7 @@ void GameScene::configurarResolverObjetosScripts() {
                     (tipo == "InterfaceComponent")
                         ? (o->getComponent<InterfaceComponent>() ==
                            static_cast<const InterfaceComponent*>(componente))
-                        : (o->getComponent<UIComponent>() ==
-                           static_cast<const UIComponent*>(componente));
+                        : (o == static_cast<const GameObject*>(componente));
                 if (coincide) return o->inputName;
                 pos = (pos != objetos->last()) ? objetos->next(pos) : nullptr;
             }

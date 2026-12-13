@@ -17,7 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
-#include "../Red/SesionRed.h"
+#include "../Red/RedScripts.h"
 
 void GameScene::emitirParticulas(float deltaTime) {
     if (deltaTime <= 0.0f) return;
@@ -110,6 +110,18 @@ void GameScene::update(float value) {
     // pose del collider desde una posicion descartada. Se empuja el body a
     // la pose VISUAL actual antes de arrancar.
     if (start && !previousStart) {
+        // Un inicio de Play lee las escenas del proyecto; tras un cambio de
+        // escena pedido por un script se conserva lo que ya se sabia.
+        const bool porCambioEscena = cambiandoEscena_;
+        if (!cambiandoEscena_) {
+            escenasJuego_.iniciar(fuenteEscenas_ ? fuenteEscenas_()
+                                                 : CatalogoEscenasJuego::Catalogo{});
+            // Al entrar en Play tambien llega CargarEscena (sin escena anterior).
+            avisoCargaPendiente_ = true;
+            escenaAnteriorAviso_.clear();
+        }
+        cambiandoEscena_ = false;
+        escenasJuego_.tomarPendiente();
         inputScripts.reset();
         if (directorioSnapshot_.empty()) guardarSnapshotSimulacion();
         // El undo guarda ids de edicion: al entrar en play la escena puede
@@ -140,7 +152,7 @@ void GameScene::update(float value) {
         }
 
         // Audio: inyectar el motor y disparar los AudioSource automaticos.
-        sincronizarAudioPlay(true);
+        sincronizarAudioPlay(true, porCambioEscena);
 
         // Scripts: cablear los servicios de escena (audio, busqueda, teclado,
         // particulas y camara activa) a la tabla que consultan los scripts.
@@ -156,6 +168,7 @@ void GameScene::update(float value) {
             audioEngine.get(), sceneRegistry.get(), &inputScripts,
             phisics.get(), editorController.get(), &estadoInterfaces_,
             &sistemaParticulas, fijarCamaraDesdeScript, this);
+        conectarEscenasScript();
 
         // Todos los scripts que necesitan (re)compilarse entran a la cola: su
         // progreso se ve en la barra "Estado" antes de bloquear con g++/javac.
@@ -173,7 +186,16 @@ void GameScene::update(float value) {
         if (!restaurarSnapshotSimulacion()) {
             std::cerr << "[escena] no se pudo restaurar el estado inicial "
                          "al terminar la simulacion\n";
+            // Si el juego paso a otra escena, el editor no puede quedarse con
+            // ella: se vuelve a abrir la escena del editor desde disco.
+            if (escenasJuego_.actualId() != escenasJuego_.inicioId() &&
+                !rutaEscenaTxt_.empty())
+                loadScene(rutaEscenaTxt_, directorioEscena_);
         }
+        escenasJuego_.terminar();
+        cambiandoEscena_ = false;
+        avisoCargaPendiente_ = false;
+        escenaAnteriorAviso_.clear();
         eliminarSnapshotSimulacion();
         // Como al entrar: la restauracion reasigna el mundo y los ids
         // guardados en el historial ya no corresponden.
@@ -194,6 +216,7 @@ void GameScene::update(float value) {
     // La fisica y los scripts SOLO avanzan en modo play (start==true) y sin
     // pausa (F6): con simulacionPausada congelada se congela el motor pero la
     // GUI/editor sigue, para reanudar desde el mismo frame.
+    aplicarPropiedadesEscena();
     if (phisics && start && !gizmoInUse() && !simulacionPausada) {
         auto* objetosFisica = getGameObjectsScene();
         if (objetosFisica && !objetosFisica->isEmpty()) {
@@ -237,8 +260,19 @@ void GameScene::update(float value) {
     // Sincronizar la fisica de vuelta a los GameObjects del mundo
     // (GameObject::update escribe en los Transforms via RigidBody).
     procesarColaCompilacion();
+    // La red avanza aunque el juego este en pausa o se mueva un gizmo: si no,
+    // los otros jugadores dejan de recibir pings y se desconectan. Los avisos
+    // que llegan en la pausa esperan y se entregan al seguir.
+    if (start) {
+        FunshiRed::RedScripts& red = FunshiRed::RedScripts::global();
+        red.retenerAvisos(gizmoInUse() || simulacionPausada);
+        red.actualizar(value);
+    }
     if (start && !gizmoInUse() && !simulacionPausada) {
-        FunshiRed::sesionRedGlobal().actualizar(value);
+        // Tareas de scripts: resultados de trabajos en segundo plano, lo
+        // pedido para el hilo principal y esperas cumplidas, antes de los
+        // onUpdate. En pausa no avanzan.
+        ScriptRuntime::tareas().procesar(value);
         auto* gameObjects = getGameObjectsScene();
         if (!gameObjects->isEmpty()) {
             Position<GameObject*>* pos = gameObjects->first();
@@ -251,6 +285,12 @@ void GameScene::update(float value) {
         // Altas/bajas de objetos pedidas por scripts: tras el recorrido (crear
         // o borrar adentro reconstruiria la vista e invalidaria el iterador).
         MotorScript::procesarPeticionesObjetos();
+        // Con todos los scripts de la escena arrancados: aviso CargarEscena
+        // (y se sueltan los mensajes de red que esperaban).
+        avisarEscenaCargadaSiCorresponde();
+        // Cambio de escena pedido por un script: despues de recorrer y
+        // modificar los objetos de la escena que se deja.
+        aplicarCambioEscenaPendiente();
     }
 
     // Overlay de carga de scripts: mientras hay trabajo en cola se mantiene

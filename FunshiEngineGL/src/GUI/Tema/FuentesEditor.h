@@ -22,6 +22,8 @@
 // Fuente de la interfaz: Noto Sans (latin y cirilico) con Noto Sans JP
 // fusionada para el japones (Fuentes/, ver su LEEME). Cubre los idiomas del
 // editor. Si los archivos no estan, queda la fuente por defecto de ImGui.
+struct ImFont;
+
 namespace FuentesEditor {
 
 // Tamano base de la fuente en px a escala 1 (la escala del monitor u Opciones
@@ -31,6 +33,11 @@ constexpr float kTamanoBase = 15.0f;
 // Carga las fuentes en el atlas del contexto actual. Devuelve false si no se
 // encontraron (se uso la fuente por defecto).
 bool cargar();
+
+// Noto Sans Bold (con el japones fusionado, igual que la regular) para los
+// titulos de las cajas del Inspector. Si Fuentes/NotoSans-Bold.ttf no esta,
+// devuelve la fuente regular: nunca nullptr despues de cargar().
+ImFont* negrita();
 
 }  // namespace FuentesEditor
 

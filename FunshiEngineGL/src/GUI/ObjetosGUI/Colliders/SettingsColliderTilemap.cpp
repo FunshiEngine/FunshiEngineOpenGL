@@ -21,6 +21,7 @@
 #include "../Transform/SettingsTransform.h"
 #include "../../../Objetos/GameObject.h"
 #include <imgui.h>
+#include "../../Widgets/Widgets.h"
 #include "../../../Localizacion/Localizacion.h"
 
 using Localizacion::Texto;
@@ -42,11 +43,13 @@ void SettingsColliderTilemap::setEditor(EditorController* editor) {
 void SettingsColliderTilemap::showDataComponent() {
     if (!myCollider) return;
     bool visible = myCollider->estaVisibleEnEscena();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::VisibleEnEscena).c_str(), &visible))
+    if (Widgets::casilla(Localizacion::tr(Texto::VisibleEnEscena), &visible))
         myCollider->setVisibleEnEscena(visible);
-    ImGui::TextDisabled("%s", Localizacion::tr(Texto::LaFormaSeArmaCon));
-    ImGui::TextDisabled("%s", Localizacion::tr(Texto::ConColisionDelTilemapDel));
-    if (ImGui::Button(Localizacion::etiqueta(Texto::RecargarColision).c_str())) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextWrapped("%s %s", Localizacion::tr(Texto::LaFormaSeArmaCon),
+                       Localizacion::tr(Texto::ConColisionDelTilemapDel));
+    ImGui::PopStyleColor();
+    if (Widgets::botonAncho(Localizacion::tr(Texto::RecargarColision))) {
         // La shape se cachea: al pintar tiles hay que reconstruirla desde los
         // tiles actuales. refreshRigidBody invalida la shape, saca el cuerpo
         // viejo del mundo, lo recrea y lo re-registra.
@@ -58,5 +61,6 @@ void SettingsColliderTilemap::showDataComponent() {
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip(
             "%s", Localizacion::tr(Texto::ReconstruyeLasCajasDesdeLos));
+    settingsTransform->fijarContexto(contexto_);
     settingsTransform->showDataComponent();
 }

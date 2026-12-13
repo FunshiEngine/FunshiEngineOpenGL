@@ -100,8 +100,11 @@ void ejecutarBucle(ContextoEditor& c) {
         // (setClearColor). El backend lo limpia y queda el default framebuffer
         // listo para ImGui y la pasada de la escena. El color sale del perfil
         // de apariencia de la escena, el mismo que usa el juego exportado.
-        FondoEscena::limpiar(Rendering::Backend::activeBackend(),
-                             scene->getApariencia());
+        {
+            float fondo[3];
+            scene->colorFondo(fondo);
+            FondoEscena::limpiar(Rendering::Backend::activeBackend(), fondo);
+        }
 
             // El frame del renderer solo si el backend arranco: con
             // ImGui_ImplOpenGL3_Init() fallido no hay backend data y en Release
@@ -117,6 +120,8 @@ void ejecutarBucle(ContextoEditor& c) {
             // Carga diferida de imgui.ini: DESPUÉS de NewFrame para que g.Windows
             // contenga las ventanas del nuevo proyecto (con stateGUI restaurado).
             gestor.procesarCargaIniDiferida();
+            // El indice de escenas puede cambiar desde la CLI o el MCP.
+            gestor.revisarIndiceEscenasExterno();
 
             //Obtenemos El tam del Frame De La ventana en X y Y
             glfwGetFramebufferSize(window, &ventanaWidthEjeX, &ventanaHeightEjeY);     

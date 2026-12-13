@@ -157,6 +157,8 @@ FunshiEngineGL/                          ← raíz del repo
 │   ├── SombrasTests.cpp                 ← mapas de sombras
 │   ├── ShadersTests.cpp                 ← sistema de shaders
 │   ├── TemaEditorTests.cpp              ← TemaEditor (perfil de apariencia del editor)
+│   ├── WidgetsTests.cpp                 ← controles del editor y logica de sus paneles
+│   ├── RotacionEulerTests.cpp           ← rotacion del Transform en grados de Euler
 │   ├── PrefabTests.cpp                  ← prefabs: guardar → instanciar → round-trip
 │   ├── TilemapTests.cpp                 ← tileset (JSON estilo Tiled) y componente Tilemap
 │   ├── InterfaceComponentTests.cpp      ← round-trip binario del InterfaceComponent
@@ -231,6 +233,9 @@ FunshiEngineGL/                          ← raíz del repo
         │   │                                (audio, teclado, mouse y movimiento físico)
         │   ├── ScriptRuntime.*          ← registro de backends, compilación y hot reload
         │   ├── ComportamientoCargado.h  ← instancia compilada (módulo + campos)
+        │   ├── RedScript.h / EscenaScript.h ← C++ SDK for networking, scenes and game data
+        │   ├── AvisosEscenaScript.*     ← scene load/unload notifications for scripts
+        │   ├── DatosPartida.*           ← game data (carried across scenes; save/load)
         │   ├── Backends/
         │   │   ├── BackendScript.h      ← interfaz de backend (C++/Java)
         │   │   ├── BackendCpp.*         ← compila .cpp→.so/.dll y lo carga (dlopen)
@@ -341,15 +346,17 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── WindowNames.h
         │   ├── DockSpaceGUI/               ← dock principal del editor
         │   ├── Estado/
-        │   │   ├── StatusBarInterface.h/.cpp ← ventana "Estado": toolchain (Compilador/javac/
-        │   │   │                              libjvm) y estado de scripts (compilando/cargado/error)
+        │   │   ├── StatusBarInterface.h/.cpp ← registro del editor: toolchain (compilador, javac,
+        │   │   │                              libjvm), scripts de la escena y diagnósticos. No tiene
+        │   │   │                              ventana propia: se dibuja en la pestaña Registro de la Consola
         │   │   └── EstadoInterfazImGui.h/.cpp ← estado de la interfaz leído de ImGui (si el
         │   │                                  teclado o el mouse pertenecen a un widget)
         │   ├── Navegacion/
         │   │   └── SidebarOrbitaGUI.h/.cpp ← barra lateral con el radio de la órbita de la
         │   │                                  cámara (el input entrega el estado, la GUI dibuja)
         │   ├── Terminal/
-        │   │   └── TerminalInterface.h/.cpp ← panel de shell integrado con cwd del proyecto
+        │   │   └── TerminalInterface.h/.cpp ← ventana "Consola": pestañas Registro (StatusBarInterface)
+        │   │                                 y Terminal (shell integrada con cwd del proyecto)
         │   ├── EditorTexto/
         │   │   ├── DocumentoTexto.h     ← archivo abierto: leer, guardado atómico, cambio en disco
         │   │   │                          y lenguaje por extensión (header-only, con test)
@@ -375,9 +382,19 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   │                              Arma el estilo desde cero y lo escala con EscalaInterfaz
         │   │   ├── EscalaInterfaz.h/.cpp  ← escala vigente: la del monitor o la elegida en Opciones,
         │   │   │                              acotada a [0.5, 4]; tomarCambio() pide reaplicar el estilo
-        │   │   ├── FuentesEditor.h/.cpp   ← carga Noto Sans + Noto Sans JP (fusionada) desde Fuentes/;
+        │   │   ├── FuentesEditor.h/.cpp   ← carga Noto Sans + Noto Sans JP (fusionada) desde Fuentes/,
+        │   │   │                              y Noto Sans Bold para los titulos de las cajas (negrita());
         │   │   │                              si faltan, usa la fuente interna de ImGui
         │   │   └── Escala.h               ← Ui::px(n): medida fija de la GUI escalada con la fuente
+        │   ├── Widgets/
+        │   │   └── Widgets.h/.cpp         ← controles del inspector: cajas con cabecera (flecha, icono,
+        │   │                                  titulo en negrita, casilla de activo y menu de tres puntos),
+        │   │                                  filas etiqueta/valor (etiqueta al 38 %) y vectores X/Y/Z en
+        │   │                                  una fila. Trae su paleta gris (paleta, comenzarEstilo/terminarEstilo),
+        │   │                                  color con muestra + hex, campo de objeto con boton redondo,
+        │   │                                  campo de archivo, rango minimo/maximo, deslizador con el numero
+        │   │                                  aparte, botones segmentados y bloque de icono del objeto;
+        │   │                                  ver tests/WidgetsTests.cpp
         │   ├── FileManagerGUI/             ← TreeFilesInterface + ContentFolderInterface
         │   │                                  (vistas del explorador; conversan con FileManager)
         │   │   ├── SoltarEnCarpeta.h       ← helper header-only del arrastre: mueve y publica
@@ -398,10 +415,16 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   └── MenuGUI.h/.cpp          ← fachada pública del paquete
         │   ├── ObjetosGUI/
         │   │   ├── SettingsObjectInterface.h/.cpp ← inspector: crea Settings* por componente
-        │   │   │                                 y dibuja el icono de cada componente a la
-        │   │   │                                 izquierda de su nombre (IResolutorIconos)
+        │   │   │                                 y dibuja cada componente en una caja
+        │   │   │                                 (Widgets) con su icono (IResolutorIconos)
         │   │   ├── SettingsComponent.h
-        │   │   ├── Transform/SettingsTransform.h/.cpp ← transform + checkbox "Gizmo activo"
+        │   │   ├── SelectorArchivoProyecto.h/.cpp ← elige un archivo del proyecto por extensión
+        │   │   │                                 (popup con buscador) para los campos de archivo
+        │   │   ├── CambioPanel.h/.cpp      ← deshacer de los paneles: guarda el cambio en
+        │   │   │                                 GestorComandos y vuelve a hallar el objeto por id
+        │   │   ├── Transform/SettingsTransform.h/.cpp ← transform en filas X/Y/Z con deshacer
+        │   │   │                                 + checkbox "Gizmo activo"
+        │   │   ├── Transform/RotacionEuler.h/.cpp ← angulo + eje <-> grados de Euler del inspector
         │   │   ├── Color/  Model/  Script/
         │   │   ├── Material/SettingsMaterial.*  Light/SettingsLight.*
         │   │   ├── Material/EditorMaterialGUI.* ← editor de un material (preset, colores
@@ -418,9 +441,9 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   │                                 (drag & drop), volumen, fundido, repetición
         │   │   ├── Interface/SettingsInterface.* ← ruta del .html de la interfaz
         │   │   │                                 (drag & drop) + activa, ancla, tamaño y z
-        │   │   ├── Interfaz/SettingsUIComponent.* ← lista de widgets del HUD nativo:
-        │   │   │                                 tipo, ancla, desplazamiento, tamaño,
-        │   │   │                                 colores, texto, ruta de imagen y orden
+        │   │   ├── Interfaz/SettingsCanvasUI.* ← paneles del Canvas y de sus elementos:
+        │   │   │                                 escalado, rectángulo con anclas y pivote,
+        │   │   │                                 colores, texto, imagen y estados del botón
         │   │   ├── Skybox/SettingsSkybox.*       ← visible + las seis caras del cubemap
         │   │   │   └── SelectorArchivoCubemap.h ← modal de elección de cara (header-only):
         │   │   │                                la lógica que decide (extensiones válidas,
@@ -444,7 +467,9 @@ FunshiEngineGL/                          ← raíz del repo
         │       ├── SceneObjectTree.h/.cpp         ← árbol de objetos (drag & drop para reparentar;
         │       │                                  soltar un .prefab instancia en la raíz y
         │       │                                  Crear prefab guarda la selección)
-        │       └── SceneMenuBarInterface.h/.cpp   ← controles Depuración/Juego/Pausa/Reset/Terminar
+        │       └── SceneMenuBarInterface.h/.cpp   ← franjas fijas del editor: barra de menú (Archivo,
+        │                                           Editar, Objeto, Ventanas, Gizmo, Android, Ayuda), barra de
+        │                                           herramientas (gizmo, simulación) y barra de estado
         ├── GUIManager/
         │   └── GUIManager.h/.cpp         ← fábrica de ventanas y su registro (cada
         │                                  ventana se registra al crearse); posee
@@ -538,6 +563,13 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── UIRenderer.h/.cpp          ← dibuja la interfaz de juego nativa con el
         │   │                                draw list de ImGui (el unico punto del sistema
         │   │                                que sabe de ImGui) y cachea las texturas
+        │   ├── UI/                        ← Canvas en modo Cámara y Mundo
+        │   │   ├── AtlasFuente.h/.cpp     ← atlas SDF de Noto Sans (ASCII, Latin-1 y €),
+        │   │   │                            medidas de glifos y corte de líneas
+        │   │   ├── GeometriaCanvas.h/.cpp ← quads del lienzo ya colocado sobre el plano
+        │   │   │                            del Canvas (paneles, imágenes y texto)
+        │   │   └── CanvasRenderer3D.h/.cpp ← sube esos quads por Canvas y los dibuja con
+        │   │                                el shader "ui3d" (prueba de profundidad)
         │   ├── GrillaRenderer.h/.cpp       ← geometría/lógica de grilla infinita
         │   ├── GuiaEje.h/.cpp              ← guía de eje con contraste
         │   ├── TextureGL.h/.cpp            ← wrapper de textura 2D + cubemap
@@ -623,9 +655,9 @@ FunshiEngineGL/                          ← raíz del repo
         │       ├── EmisorParticulas.h/.cpp ← emisor de partículas: tasa, vida, velocidad,
         │       │                            tamaño, color, cono de emisión y perfil de
         │       │                            efecto opcional (serial FPT1)
-        │       ├── UIComponent.h/.cpp     ← interfaz de juego nativa (HUD que dibuja el
-        │       │                            motor): lista de widgets con su colocacion
-        │       │                            (serial UIJ1, con tamaño de bloque acotado)
+        │       ├── CanvasUI.h/.cpp        ← interfaz de juego nativa: el Canvas y sus
+        │       │                            elementos (rectángulo, imagen, panel, texto
+        │       │                            y botón) con los datos de la librería de escena
         │       ├── RigidBody/RigidBody.h/.cpp ← cuerpo Bullet sincronizado, habilitable, con detección de apoyo (RAII); masa, gravedad por cuerpo (uso+escala), friccion y freeze por ejes via setGravity/setFriction/setLinearFactor/setAngularFactor, serial v3 con lectura de v1 y v2
         │       └── Colliders/
         │           ├── Collider.h/.cpp   ← base abstracta; radio; visibilidad persistente y gizmo
@@ -666,6 +698,7 @@ FunshiEngineGL/                          ← raíz del repo
         │   ├── AjustarVariableComando.h/.cpp ← escribe una variable de un componente
         │   │                                (los accesores se inyectan: el comando no
         │   │                                depende del catálogo de propiedades)
+        │   ├── AjustarRectUIComando.h/.cpp ← rectángulo de un elemento de Canvas editado con el ratón
         │   ├── EstablecerTagComando.h/.cpp ← fija la etiqueta (tag) de un objeto
         │   └── LimpiarEscenaComando.h/.cpp
         ├── Inspeccion/                  ← API publica del motor para herramientas
@@ -740,6 +773,11 @@ FunshiEngineGL/                          ← raíz del repo
             │                                escena: recorre TODOS los objetos y devuelve las
             │                                InterfaceComponent activas y con ruta, ordenadas por
             │                                z (lógica pura, sin GL ni GUI, probada headless)
+            ├── Juego/Canvas3D.h/.cpp     ← Canvas en modo Cámara y Mundo: su plano, los
+            │                                cortes del rayo del ratón y la oclusión por
+            │                                colisionadores
+            ├── Juego/PlanoCanvas.h/.cpp  ← plano de un Canvas: delante de una cámara o en
+            │                                el XY de un Transform; píxel ↔ punto de mundo
             ├── GizmoController.h/.cpp   ← gizmo ImGuizmo + picking (desde GameScene): estado
             │                                (operación/global/listo), arrastre con
             │                                TransformComando (historial) y congelación de
@@ -916,11 +954,25 @@ startup and loop orchestrator.
     `SistemaUI` answers which widget has the mouse over it and which one was
     pressed. The interaction state is rebuilt every frame: it is not
     serialized.
-  - The `UIComponent` component stores the canvas (what is serialized) and the
-    live state (what is not). It is a new type, not an extension of
-    `InterfaceComponent`: the persisted type name **is** the data format, so
-    extending the web component would have forced versioning its binary
-    payload.
+  - The interface is built from objects: a `Canvas` at the root and one child
+    object per element (`RectTransformUI` with `PanelUI`, `ImagenUI`, `TextoUI`
+    or `BotonUI`). The data and its format come from the scene library.
+    `RecolectorCanvas` (`src/Scenes/Juego/`) walks the hierarchy of each active
+    Canvas and builds its `LienzoUI` every frame; the interaction state lives in
+    the component and is not serialized.
+  - In the editor, `HerramientaCanvas` (`src/Scenes/Editor/`) draws the
+    selected Canvas over the scene view and edits its elements' rectangles
+    with the mouse (move, handles and pivot, with undo); the math lives in
+    `src/UI/EdicionRectUI.*`. The 3D gizmo is not used with those elements.
+  - **Camera** and **World** mode Canvases are drawn in the 3D scene.
+    `Canvas3D` and `PlanoCanvas` (`src/Scenes/Juego/`) give each one its plane
+    (in front of a camera or on its Transform's XY) and cut the mouse ray with
+    it; a closer `CubeCollider` or `EsfereCollider` blocks the click.
+    `GeometriaCanvas` turns the layout into quads on that plane and
+    `CanvasRenderer3D` draws them with the `ui3d` shader after particles, with
+    depth testing; text uses the SDF atlas from `AtlasFuente`
+    (`src/Rendering/UI/`). In the editor, `HerramientaCanvas3D` selects and
+    drags their elements with a ray from the editor camera.
   - The renderer (`src/Rendering/UIRenderer.*`) is the **only** point of the
     system that knows about ImGui: it translates the layout's rectangles into
     `AddRectFilled` / `AddText` / `AddImage` of the foreground draw list. It does
@@ -1444,10 +1496,10 @@ folder level gathers more than about ten loose files):
 
 | Module | Subfolders |
 |--------|-------------|
-| `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), resolvers, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, UIComponent), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
+| `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), resolvers, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, CanvasUI), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
 | `Rendering/` | `Lineas/`, `Mallas/` (MeshGPU, MeshRenderer, DibujoModelo), `Cielo/`, `Render2D/` (Sprite, Tilemap, Particles, UI), `Escena/` (SceneRenderer, RenderTarget, ProyeccionCamara), `Texturas/`, `Sombras/`, `Shaders/`, `Backend/`, `Preview/` |
 | `Comandos/` | `Objetos/`, `Componentes/`, `Transform/` (`IComando.h` and `GestorComandos.h` at the root) |
-| `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety); `GameScene` at the root |
+| `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety, Canvas3D, PlanoCanvas); `GameScene` at the root |
 | `Assets/` | `Mallas/`, `Imagenes/`, `Tiles/` (`AssetPath.h` and `AssetException.h` at the root) |
 | `Mods/` | `Formato/` (ZIP, manifest, version), `Carga/`, `Api/` |
 | `FileManager/` | `Portapapeles/`, `Drop/`, `Procesos/` |
@@ -1480,17 +1532,17 @@ through `GLOB_RECURSE CONFIGURE_DEPENDS`. New implementation files join the
 build without listing them by hand. ImGui's files are collected separately
 from `src/ImGui/` and ImGuizmo's from `ImGuizmo/` (outside `src/`).
 
-Besides the executable, the project defines **forty-nine headless test
+Besides the executable, the project defines **fifty-one headless test
 targets** registered in CTest (`scripts-java-tests` is only registered with
-`-DFUNSHI_JAVA=ON`; twenty-five of them only exist with `BUILD_ENGINE=ON`
+`-DFUNSHI_JAVA=ON`; twenty-seven of them only exist with `BUILD_ENGINE=ON`
 —`catalogo-componentes-tests`, `comandos-tests`, `emisor-particulas-tests`,
 `escena-serializacion-tests`, `exportacion-tests`, `iconos-componentes-tests`,
 `iluminacion-tests`, `inspeccion-escena-tests`, `interface-component-tests`,
 `interfaces-juego-tests`, `malla-regiones-tests`, `manifiesto-assets-tests`,
 `materiales-regiones-tests`, `orquestador-estado-tests`, `prefab-tests`,
 `preview-material-tests`, `primitivas3d-tests`, `scripts-java-tests`,
-`serializacion-tests`, `shaders-tests`, `sombras-tests`, `tema-tests`,
-`tilemap-tests`, `ui-component-tests` and `webui-runtime-tests`—; the remaining
+`serializacion-tests`, `shaders-tests`, `sombras-tests`, `tema-tests`, `widgets-tests`, `rotacion-euler-tests`,
+`tilemap-tests`, `canvas-tests` and `webui-runtime-tests`—; the remaining
 twenty-four also build with `BUILD_ENGINE=OFF`):
 
 - `filemanager-tests` (190 on Linux; 181 on Windows with MinGW, 183 with MSVC):
@@ -1550,7 +1602,7 @@ twenty-four also build with `BUILD_ENGINE=OFF`):
   `MinHeap`/`MaxHeap`, `ListMergeSort` and `ArbolBinarioEnlazado`; plus the
   `Throwable` contract (the message reaches intact whoever catches the
   exception as `std::exception`).
-- `rendering-tests` (178): geometry of the modern pipeline's lines
+- `rendering-tests` (199): geometry of the modern pipeline's lines
   (`LineBuilder`): expansion of each segment into the quad the shader widens,
   per-endpoint color (the grid's fade), polylines, edges with out-of-range
   indices and a 12-edge box; plus the axis guide (`GuiaEje`): origin and
@@ -1566,7 +1618,9 @@ twenty-four also build with `BUILD_ENGINE=OFF`):
   plus the effective colors of the gradient sky (`Cielo`): both ends with B/W
   and theme resolved; and the identity of the Skybox cubemap (`CacheCubemap`):
   the key that decides how often to upload it to the GPU again changes only if a
-  path or its modification date changes. CPU only, no OpenGL.
+  path or its modification date changes; and which aids the scene view draws
+  with Shaded | Wireframe and Grid | Gizmos (`OpcionesVistaEscena`), none in
+  Game. CPU only, no OpenGL.
 - `scripts-tests` (173): `SerializeField` reflection (scalars, arrays, nested
   groups and references to components through `REFLECT_COMPONENTE`, with their
   resolution by the owner object's name) and its binary round trip; the flags
@@ -1608,18 +1662,28 @@ twenty-four also build with `BUILD_ENGINE=OFF`):
   (path of the `.html` + placement): round trip of the new format and reading
   the old format (name only) without consuming extra bytes, which would
   misalign the rest of the object.
-- `interfaz-ui-tests` (67): the native game interface (pure CPU, it also runs in
+- `interfaz-ui-tests` (113): the native game interface (pure CPU, it also runs in
   the build without the engine): placement of the widgets with the nine anchors
   and their offset, recomputing the layout when the screen size changes, lookup
   by identifier, changing text and visibility, mouse hit testing on a widget and
   the press edge (a click is marked only in the frame it happens), stacking (the
   widget on top gets the mouse) and the invisible widget (it is neither drawn
   nor receives the mouse).
-- `ui-component-tests` (27): binary serialization of `UIComponent`: round trip
-  of the widget list (identifier, type, anchor, offset, size, colors, text,
-  texture path and visibility), default values, a foreign payload that must not
-  be over-consumed (the sentinel after it survives) and out-of-range values
-  (type, anchor and number of widgets) clamped without misaligning the read.
+  Also mouse editing: fitting the screen in the view, moving, resizing from
+  each edge with the opposite one fixed and moving the pivot without moving
+  the rectangle.
+- `canvas-tests` (99): the Canvas built from the hierarchy: only active
+  Canvases that do not hang from another one are collected, the drawing order,
+  the rectangles and scaling to another resolution, the button with its image
+  and text, panels and images blocking the mouse while texts do not, and
+  elements only being added inside a Canvas.
+  Also the resolved elements with their parent rectangle, the outermost
+  Canvas of an object and whether it is inside a Screen-mode Canvas.
+  Also the plane of the Camera and World modes, the ray cut, the order of the
+  hits and occlusion by a `CubeCollider`.
+- `atlas-tests` (26): the `AtlasFuente` SDF atlas: ASCII, Latin-1 and € glyphs,
+  the `?` fallback, the width of a text, UTF-8 decoding, line breaking and the
+  geometry of a panel and a text on the plane.
 - `barra-progreso-tests` (8): `BarraProgresoTexto` (format of the Status
   window's bar, clamped for `hecha > total` and `total == 0`).
 - `webui-runtime-tests` (57): `WebUIRuntime`, `VistasWebUI` and
@@ -1653,6 +1717,16 @@ twenty-four also build with `BUILD_ENGINE=OFF`):
 - `tema-tests` (39): `TemaEditor` (applying the `Apariencia` profile): the accent
   reaches every ImGui role and B/W mode leaves the palette monochrome; the
   interface scale does not accumulate when reapplied and stays clamped.
+- `widgets-tests` (59): Inspector controls (`GUI/Widgets`): the box leaves its
+  header as the last item, honors its initial state, narrows the content's right
+  edge and does not leave the draw list split; the label takes 38% and vectors end
+  aligned at the edge.
+  It also covers the segmented groups (`anchoGrupo` measures what is drawn, no
+  change without a click), the `hastaAbajo` box that reaches the bottom without a
+  scroll bar and the panels' logic: case-insensitive search, object icon,
+  Content breadcrumbs and Console grouping.
+- `rotacion-euler-tests` (30): converting the `Transform` rotation (angle + axis)
+  to Euler degrees and back, comparing the matrices the engine builds.
 - `idiomas-tests` (25): the six languages of `Textos.inc` in order and with
   their own name, no untranslated text, the same `%` as language 0 and a glyph
   in Noto Sans / Noto Sans JP for every character of every text.
@@ -1742,7 +1816,7 @@ that link `funshi_engine` (`comandos-tests`, `escena-serializacion-tests`,
 `interfaces-juego-tests`, `prefab-tests`, `iluminacion-tests`,
 `exportacion-tests`, `iconos-componentes-tests`, `malla-regiones-tests`,
 `materiales-regiones-tests`, `preview-material-tests`, `primitivas3d-tests`,
-`emisor-particulas-tests`, `inspeccion-escena-tests` and `ui-component-tests`),
+`emisor-particulas-tests`, `inspeccion-escena-tests` and `canvas-tests`),
 the ones that need glm (`interface-component-tests`, `webui-runtime-tests`,
 `shaders-tests` and `sombras-tests`), the ones that compile ImGui's sources
 (`tema-tests`), the ones that use only the diagnostics core
@@ -2010,6 +2084,22 @@ GameScene → coordina todos los subsistemas del frame
   also covers `EscalaInterfaz`: with scale 2 the paddings double only once even
   if the style is applied twice, the automatic preference follows the monitor,
   the value is clamped to [0.5, 4] and each change is reported only once.
+- `tests/WidgetsTests.cpp`: shared Inspector controls (`GUI/Widgets`), with only
+  the ImGui context. It draws whole frames and checks that after `comenzarCaja`
+  the last item is the header (the context menu and dragging hang from it), that
+  the box starts open, closed or forced according to its options, that the content
+  ends a margin before the edge (also in nested boxes) and returns to the window
+  edge when the box closes, that the draw list is not left split, that the value
+  column starts at 38% of the width, that two vector rows end aligned at the edge
+  and that the X/Y/Z axes have different colors, grays in black and white mode.
+  It also covers the segmented groups (`anchoGrupo` measures what is drawn, no
+  change without a click), the `hastaAbajo` box that reaches the bottom without a
+  scroll bar and the panels' logic: case-insensitive search, object icon,
+  Content breadcrumbs and Console grouping.
+- `tests/RotacionEulerTests.cpp`: `RotacionEuler` (angle + axis ↔ the Inspector's
+  Euler degrees). No rotation gives (0, 0, 0); the main axes give the expected
+  angle; and for several Euler values the round trip gives a normalized axis, the
+  shortest angle and the same matrix the engine builds with `glm::rotate`.
 - `tests/IdiomasTests.cpp`: the editor's languages. It checks that the six
   blocks are present in order (`es`, `en`, `pt`, `ru`, `de`, `ja`), that none
   leaves empty texts, that each translation has the same printf specifiers as
@@ -2067,10 +2157,10 @@ GameScene → coordina todos los subsistemas del frame
   and visibility, mouse hit testing on a widget and the press edge, stacking
   (the widget on top gets the mouse) and that an invisible widget is neither
   drawn nor receives the mouse.
-- `tests/UIComponentTests.cpp`: binary serialization of `UIComponent` (the
-  native HUD): the round trip of the widget list, the default values, a foreign
-  payload that must not be over-consumed (the sentinel after it survives) and
-  out-of-range values clamped without misaligning the read.
+- `tests/CanvasTests.cpp`: the Canvas built from the object hierarchy:
+  collection, drawing order, rectangles and scaling, the button with its image
+  and text, which element takes the mouse and the catalog's Canvas
+  requirement.
 - The test suites run with `ctest`: the build with the engine registers **49**
   tests (47 enabled and 2 disabled) and the headless build (`BUILD_ENGINE=OFF`)
   registers **24** (23 enabled and 1 disabled).

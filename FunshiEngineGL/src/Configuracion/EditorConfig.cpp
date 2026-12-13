@@ -265,6 +265,8 @@ void EditorConfig::cargarProyecto(const std::string& nombreProyecto,
     datos_.gizmoGlobal = p.gizmoGlobal;
     datos_.camaraActivaId = p.camaraActivaId;
     datos_.camaraEdicion = p.camaraEdicion;
+    datos_.escenaAbierta = p.escenaAbierta;
+    datos_.estadoEscenas = p.escenas;
     datos_.dimension = p.dimension;
     // Se asigna entero (y no se fusiona) para que entrar a un proyecto sin
     // configuracion arranque en defaults en lugar de heredar los del anterior.
@@ -321,6 +323,12 @@ void EditorConfig::guardarProyecto(const std::string& nombreProyecto,
     p.gizmoGlobal = datos_.gizmoGlobal;
     p.camaraActivaId = datos_.camaraActivaId;
     p.camaraEdicion = datos_.camaraEdicion;
+    p.escenaAbierta = datos_.escenaAbierta;
+    p.escenas = datos_.estadoEscenas;
+    // La escena abierta tambien queda en el mapa, asi su estado sobrevive
+    // aunque la proxima vez se abra otra.
+    if (!datos_.escenaAbierta.empty())
+        p.escenas[datos_.escenaAbierta] = {datos_.camaraActivaId, datos_.camaraEdicion};
     p.dimension = datos_.dimension;
     p.estadoVentanas = datos_.estadoVentanas;
     p.mods = datos_.modsProyecto;

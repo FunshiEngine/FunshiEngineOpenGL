@@ -19,6 +19,7 @@
 
 #include "SettingsMateriales.h"
 
+#include <algorithm>
 #include <cstring>
 #include <exception>
 #include <memory>
@@ -35,6 +36,9 @@
 #include "../Material/EditorMaterialGUI.h"
 #include <imgui.h>
 #include "../../../Localizacion/Localizacion.h"
+#include "../../Widgets/Widgets.h"
+
+#include <cstdio>
 
 using Localizacion::Texto;
 
@@ -56,11 +60,12 @@ void SettingsMateriales::showDataComponent() {
     Materiales* materiales = objetivo<Materiales>(gameObject);
     if (!materiales) return;
 
-    ImGui::TextWrapped(
-        "%s", Localizacion::tr(Texto::CadaRegionDeLaMalla));
+    using Localizacion::tr;
+    Widgets::nota("%s", tr(Texto::CadaRegionDeLaMalla));
 
-    // Sincronizar con el modelo: agrega las regiones que declara el archivo.
-    if (ImGui::Button(Localizacion::etiqueta(Texto::SincronizarConElModelo).c_str())) {
+    if (Widgets::botonAncho(tr(Texto::SincronizarConElModelo))) {
+        // Nombres de material que declara la malla del Model hermano, en el
+        // orden de sus submallas.
         std::vector<std::string> nombres;
         Model* model = gameObject->getComponent<Model>();
         if (model && editor && editor->getAssetManager()) {
@@ -73,37 +78,40 @@ void SettingsMateriales::showDataComponent() {
                     }
                 }
             } catch (const std::exception&) {
-                // El modelo no se pudo cargar: se avisa abajo con el conteo.
             }
         }
         const int anadidas = materiales->sincronizarCon(nombres);
         if (nombres.empty()) {
-            ImGui::Text("%s", Localizacion::tr(Texto::ElModeloNoDeclaraRegiones));
+            mensaje_ = tr(Texto::ElModeloNoDeclaraRegiones);
         } else {
-            ImGui::Text(Localizacion::tr(Texto::RegionesAnadidas), anadidas);
+            char texto[128];
+            std::snprintf(texto, sizeof(texto), tr(Texto::RegionesAnadidas), anadidas);
+            mensaje_ = texto;
         }
     }
 
-    ImGui::Separator();
-
-    // Anadir una region a mano (por si el archivo no declara material).
+    // Nueva region: nombre a la izquierda del valor y Anadir al final de la
+    // fila (tambien con Enter).
     char buffer[256] = {0};
     std::strncpy(buffer, nombreNuevaRegion_.c_str(), sizeof(buffer) - 1);
     buffer[sizeof(buffer) - 1] = '\0';
-    if (ImGui::InputText(Localizacion::etiqueta(Texto::NuevaRegion).c_str(), buffer, sizeof(buffer))) {
-        nombreNuevaRegion_ = buffer;
-    }
+    Widgets::etiqueta(tr(Texto::NuevaRegion));
+    const char* anadir = tr(Texto::Anadir);
+    const float anchoBoton = ImGui::CalcTextSize(anadir).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+    ImGui::SetNextItemWidth(std::max(1.0f, Widgets::anchoValor() - anchoBoton - ImGui::GetStyle().ItemSpacing.x));
+    const bool enter = ImGui::InputText("##nuevaRegion", buffer, sizeof(buffer),
+                                        ImGuiInputTextFlags_EnterReturnsTrue);
+    nombreNuevaRegion_ = buffer;
     ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Anadir).c_str()) && !nombreNuevaRegion_.empty()) {
-        if (!materiales->agregarRegion(nombreNuevaRegion_)) {
-            ImGui::Text("%s", Localizacion::tr(Texto::YaExisteUnaRegionCon));
-        }
+    if ((ImGui::Button(anadir) || enter) && !nombreNuevaRegion_.empty()) {
+        mensaje_ = materiales->agregarRegion(nombreNuevaRegion_) ? std::string()
+                                                                 : tr(Texto::YaExisteUnaRegionCon);
         nombreNuevaRegion_.clear();
     }
+    if (!mensaje_.empty()) Widgets::nota("%s", mensaje_.c_str());
 
-    ImGui::Separator();
-
-    // Una entrada por region: su material y sus texturas.
+    // Cada region es una seccion plegable con su editor de material y, al
+    // pie, Quitar region.
     const std::size_t cantidad = materiales->cantidadRegiones();
     if (presetsAplicados_.size() < cantidad) {
         presetsAplicados_.resize(cantidad, -1);
@@ -111,23 +119,21 @@ void SettingsMateriales::showDataComponent() {
     for (std::size_t i = 0; i < cantidad; ++i) {
         const Materiales::Region& region = materiales->regiones()[i];
         ImGui::PushID(static_cast<int>(i));
-        const bool abierto =
-            ImGui::CollapsingHeader(region.nombre.c_str(),
-                                    ImGuiTreeNodeFlags_DefaultOpen);
-        if (abierto && region.material) {
-            // Cada region tiene su propia vista previa: la clave la
-            // distingue (con el id del objeto y el nombre de la region), para
-            // que se puedan ver a la vez y no se pisen entre objetos.
-            const std::string clave = "region:" +
-                                      std::to_string(gameObject->getId()) +
-                                      ":" + region.nombre;
-            dibujarEditorMaterial(*region.material, presetsAplicados_[i],
-                                  preview, clave);
-        }
-        if (ImGui::SmallButton(Localizacion::etiqueta(Texto::QuitarRegion).c_str())) {
-            materiales->quitarRegion(region.nombre);
-            ImGui::PopID();
-            break; // la lista cambio: se vuelve a dibujar en el proximo frame
+        if (Widgets::seccion(region.nombre.c_str(), true)) {
+            if (region.material) {
+                const std::string clave = "region:" +
+                                          std::to_string(gameObject->getId()) +
+                                          ":" + region.nombre;
+                dibujarEditorMaterial(*region.material, presetsAplicados_[i],
+                                      preview, clave, &contexto_);
+            }
+            const bool quitar = Widgets::botonAncho(tr(Texto::QuitarRegion));
+            Widgets::terminarSeccion();
+            if (quitar) {
+                materiales->quitarRegion(region.nombre);
+                ImGui::PopID();
+                break; // la lista cambio: se vuelve a dibujar en el proximo frame
+            }
         }
         ImGui::PopID();
     }
