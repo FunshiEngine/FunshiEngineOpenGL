@@ -136,8 +136,11 @@ bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
                     contextoHerramientas(clasesDir);
             return false;
         }
+        // Los fuentes se escriben en UTF-8. Sin -encoding, javac anterior a
+        // JDK 18 los lee con la codificacion del sistema (cp1252 en Windows)
+        // y rompe acentos y emojis de los literales.
         std::vector<std::string> argv = {
-            javac, "-d", clasesDir, "-cp", clasesDir,
+            javac, "-encoding", "UTF-8", "-d", clasesDir, "-cp", clasesDir,
             sdkComportamiento, sdkNativo, sdkCargador};
         argv.insert(argv.end(), sdkRed.begin(), sdkRed.end());
         if (Proceso::ejecutar(argv, logPath) != 0) {
@@ -201,8 +204,9 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
         const std::string sdkNativo = (fs::path(sdkDir) / "Nativo.java").string();
         const std::string sdkCargador = (fs::path(sdkDir) / "Cargador.java").string();
         std::vector<std::string> argv = {
-            javac,          "-d",          clasesDir,     "-cp",
-            clasesDir,      sdkComportamiento, sdkNativo, sdkCargador};
+            javac,     "-encoding",       "UTF-8",   "-d",       clasesDir,
+            "-cp",     clasesDir,         sdkComportamiento,     sdkNativo,
+            sdkCargador};
         const std::vector<std::string> sdkRed = rutasSdkRed(sdkDir);
         argv.insert(argv.end(), sdkRed.begin(), sdkRed.end());
         argv.push_back(fuente);
