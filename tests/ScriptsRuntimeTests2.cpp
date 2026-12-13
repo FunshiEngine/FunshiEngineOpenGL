@@ -310,6 +310,48 @@ int main() {
               "compilador");
     }
 
+    // 7b. Tareas desde un script C++ real: el trabajo corre fuera del hilo
+    //     principal, alTerminar y despues vuelven al principal en procesar(),
+    //     y descargar cancela lo que el script dejo pendiente.
+    {
+        Hilos::fijarHiloPrincipal();
+        const std::string fuenteTareas = (dir / "ConTareas.cpp").string();
+        escribirFuente(fuenteTareas, fuenteScriptTareas("ConTareas"));
+        ComportamientoCargado conTareas;
+        std::string errorTareas;
+        const bool okTareas = ScriptRuntime::compilarYCargar(
+            fuenteTareas, "ConTareas", conTareas, errorTareas);
+        CHECK(okTareas, "el script con tareas compila y carga");
+        if (!okTareas) std::cout << "  Error del backend: " << errorTareas << std::endl;
+        if (okTareas && conTareas.valido()) {
+            auto campo = [&](const char* nombre) {
+                for (const auto& v : extraerCampos(conTareas))
+                    if (v.nombre == nombre) return v.como<int>();
+                return -999;
+            };
+            ScriptRuntime::llamarInicio(conTareas, nullptr);
+            CHECK(ScriptRuntime::tareas().activas(conTareas.instancia) == 3,
+                  "onStart dejo 3 tareas del script");
+            for (int i = 0; i < 400 && campo("resultado") == 0; ++i) {
+                ScriptRuntime::tareas().procesar(0.0f);
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            CHECK(campo("resultado") == 5050,
+                  "alTerminar recibe lo calculado en segundo plano");
+            CHECK(campo("hilos") == 11,
+                  "el trabajo corre en otro hilo y alTerminar en el principal");
+            CHECK(campo("esperas") == 0, "despues no corre antes de tiempo");
+            ScriptRuntime::tareas().procesar(0.06f);
+            CHECK(campo("esperas") == 1, "despues(0.05) corre al pasar el tiempo");
+            CHECK(ScriptRuntime::tareas().activas(conTareas.instancia) == 1,
+                  "queda solo la espera larga");
+            ScriptRuntime::descargar(conTareas, nullptr);
+            CHECK(ScriptRuntime::tareas().activas() == 0,
+                  "descargar el script cancela sus tareas");
+            ScriptRuntime::tareas().procesar(5000.0f);
+        }
+    }
+
     // 8. Limpieza.
     fs::remove_all(dir, ec);
 

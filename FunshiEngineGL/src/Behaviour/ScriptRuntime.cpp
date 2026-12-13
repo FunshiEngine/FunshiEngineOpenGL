@@ -26,6 +26,7 @@
 #include "Backends/BackendCpp.h"
 #include "Backends/BackendRust.h"
 #include "Backends/BackendScript.h"
+#include "Hilos/TareasScript.h"
 
 #if defined(FUNSHI_JAVA)
 #include "Backends/BackendJava.h"
@@ -101,7 +102,15 @@ bool ScriptRuntime::compilarYCargar(const std::string& fuente,
     return backend->compilarYCargar(fuente, nombreClase, salida, error);
 }
 
+TareasScript& ScriptRuntime::tareas() {
+    static TareasScript instancia;
+    return instancia;
+}
+
 void ScriptRuntime::descargar(ComportamientoCargado& c) {
+    // Antes de descargar el codigo: nada del script puede seguir corriendo
+    // ni quedar una funcion suya por destruir.
+    if (c.instancia) tareas().detenerDe(c.instancia);
     if (BackendScript* backend = backendPara(c.lenguaje))
         backend->descargar(c);
     else
@@ -109,6 +118,9 @@ void ScriptRuntime::descargar(ComportamientoCargado& c) {
 }
 
 void ScriptRuntime::descargar(ComportamientoCargado& c, GameObject* owner) {
+    // Antes de descargar el codigo: nada del script puede seguir corriendo
+    // ni quedar una funcion suya por destruir.
+    if (c.instancia) tareas().detenerDe(c.instancia);
     if (BackendScript* backend = backendPara(c.lenguaje))
         backend->descargar(c, owner);
     else
@@ -116,24 +128,30 @@ void ScriptRuntime::descargar(ComportamientoCargado& c, GameObject* owner) {
 }
 
 void ScriptRuntime::llamarInicio(ComportamientoCargado& c, GameObject* owner) {
+    TareasScript::DuenoEnCurso dueno(c.instancia);
     if (BackendScript* backend = backendPara(c.lenguaje))
         backend->llamarInicio(c, owner);
 }
 
 void ScriptRuntime::llamarActualizar(ComportamientoCargado& c, GameObject* owner,
                                      float deltaTime) {
+    TareasScript::DuenoEnCurso dueno(c.instancia);
     if (BackendScript* backend = backendPara(c.lenguaje))
         backend->llamarActualizar(c, owner, deltaTime);
 }
 
 void ScriptRuntime::llamarDetener(ComportamientoCargado& c, GameObject* owner) {
+    TareasScript::DuenoEnCurso dueno(c.instancia);
     if (BackendScript* backend = backendPara(c.lenguaje))
         backend->llamarDetener(c, owner);
+    // Lo que el script dejo pendiente no corre despues de onStop.
+    tareas().detenerDe(c.instancia);
 }
 
 void ScriptRuntime::llamarContacto(ComportamientoCargado& c,
                                    GameObject* owner, Collider* propio,
                                    Collider* otro, TipoContacto tipo) {
+    TareasScript::DuenoEnCurso dueno(c.instancia);
     if (BackendScript* backend = backendPara(c.lenguaje))
         backend->llamarContacto(c, owner, propio, otro, tipo);
 }
@@ -191,6 +209,9 @@ ScriptRuntime::EstadoHerramientas ScriptRuntime::estadoHerramientas() {
 }
 
 void ScriptRuntime::apagarScripts() {
+    // Las tareas que queden se liberan antes de apagar los backends (las de
+    // Java sueltan referencias del JVM al liberarse).
+    tareas().detenerTodo();
 #if defined(FUNSHI_JAVA)
     if (BackendJava::jvmArrancada()) BackendJava::apagarJvm();
 #endif

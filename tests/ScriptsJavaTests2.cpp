@@ -371,6 +371,67 @@ int main() {
         std::cout << "  Error informado: " << errorAusente << std::endl;
     }
 
+    // Tareas desde Java: el Runnable de trabajo corre en un hilo del pool
+    // (enganchado a la JVM), alTerminar y tareaDespues en el principal, y
+    // descargar cancela lo pendiente y suelta las referencias.
+    {
+        Hilos::fijarHiloPrincipal();
+        const std::string fuenteTareas = (dir / "ConTareasJava.java").string();
+        {
+            std::ofstream f(fuenteTareas);
+            f << "public class ConTareasJava implements Comportamiento {\n"
+                 "    public int resultado = 0;\n"
+                 "    public int hilos = 0;\n"
+                 "    public int esperas = 0;\n"
+                 "    private int suma = 0;\n"
+                 "    private boolean otroHilo = false;\n"
+                 "    @Override public void iniciar(long o) {\n"
+                 "        Nativo.tareaEnSegundoPlano(() -> {\n"
+                 "            int s = 0;\n"
+                 "            for (int i = 1; i <= 100; i++) s += i;\n"
+                 "            suma = s;\n"
+                 "            otroHilo = !Nativo.esHiloPrincipal();\n"
+                 "        }, () -> {\n"
+                 "            resultado = suma;\n"
+                 "            hilos = (otroHilo ? 1 : 0) + (Nativo.esHiloPrincipal() ? 10 : 0);\n"
+                 "        });\n"
+                 "        Nativo.tareaDespues(0.05f, () -> esperas += 1);\n"
+                 "        Nativo.tareaDespues(1000f, () -> esperas += 100);\n"
+                 "    }\n"
+                 "    @Override public void actualizar(long o, double dt) {}\n"
+                 "}\n";
+        }
+        ComportamientoCargado conTareas;
+        std::string errorTareas;
+        const bool okTareas = ScriptRuntime::compilarYCargar(
+            fuenteTareas, "ConTareasJava", conTareas, errorTareas);
+        CHECK(okTareas, "el script Java con tareas compila y carga");
+        if (!okTareas) std::cout << "  Error: " << errorTareas << std::endl;
+        if (okTareas) {
+            auto campo = [&](const char* nombre) {
+                const auto vals = ScriptRuntime::extraer(conTareas);
+                const ValorCampo* v = buscar(vals, nombre);
+                return v ? v->como<int>() : -999;
+            };
+            ScriptRuntime::llamarInicio(conTareas, nullptr);
+            CHECK(ScriptRuntime::tareas().activas(conTareas.instancia) == 3,
+                  "iniciar dejo 3 tareas del script Java");
+            for (int i = 0; i < 400 && campo("resultado") == 0; ++i) {
+                ScriptRuntime::tareas().procesar(0.0f);
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            CHECK(campo("resultado") == 5050,
+                  "Java: alTerminar recibe lo calculado en segundo plano");
+            CHECK(campo("hilos") == 11,
+                  "Java: el trabajo corre en otro hilo y alTerminar en el principal");
+            ScriptRuntime::tareas().procesar(0.06f);
+            CHECK(campo("esperas") == 1, "Java: tareaDespues corre a tiempo");
+            ScriptRuntime::descargar(conTareas);
+            CHECK(ScriptRuntime::tareas().activas() == 0,
+                  "Java: descargar cancela las tareas del script");
+        }
+    }
+
     fs::remove_all(dir, ec);
     std::cout << "ScriptsJava: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

@@ -123,8 +123,20 @@ const ApiScriptGameObject* tablaApi() {
     return &tabla;
 }
 
+// Solo las tareas (v20) son reales: las prueba el script de tareas de punta a
+// punta. El resto de los servicios queda nulo.
 const ScriptServices* tablaServicios() {
-    static const ScriptServices servicios{};
+    static const ScriptServices servicios = [] {
+        ScriptServices s{};
+        s.tareaEnSegundoPlano = &serviciosTareaEnSegundoPlano;
+        s.tareaEnHiloPrincipal = &serviciosTareaEnHiloPrincipal;
+        s.tareaDespues = &serviciosTareaDespues;
+        s.tareaCancelar = &serviciosTareaCancelar;
+        s.tareaCancelada = &serviciosTareaCancelada;
+        s.esHiloPrincipal = &serviciosEsHiloPrincipal;
+        s.version = 20;
+        return s;
+    }();
     return &servicios;
 }
 
@@ -166,6 +178,54 @@ std::string fuenteScript(const std::string& clase) {
         "        pasos += 30;\n"
         "    }\n"
         "    void onStop(GameObject* owner) override { (void)owner; vidas = -1; }\n"
+        "\n"
+        "    std::vector<::ReflejoScripts::DefCampo>\n"
+        "    camposReflejados() const override { return reflexion(); }\n"
+        "};\n"
+        "\n"
+        "extern \"C\" IScriptBehaviour* FUNSHI_CREAR_COMPORTAMIENTO(\n"
+        "    const MotorScript::ApiScriptGameObject* api) {\n"
+        "    (void)api;\n"
+        "    return new FUNSHI_NOMBRE_CLASE();\n"
+        "}\n";
+}
+
+std::string fuenteScriptTareas(const std::string& clase) {
+    return
+        "#include \"Behaviour/IScriptBehaviour.h\"\n"
+        "#include <memory>\n"
+        "\n"
+        "class FUNSHI_NOMBRE_CLASE : public IScriptBehaviour {\n"
+        "public:\n"
+        "    int resultado = 0;\n"
+        "    int hilos = 0;\n"
+        "    int esperas = 0;\n"
+        "\n"
+        "    REFLECT_INICIO(FUNSHI_NOMBRE_CLASE)\n"
+        "        REFLECT_CAMPO(resultado)\n"
+        "        REFLECT_CAMPO(hilos)\n"
+        "        REFLECT_CAMPO(esperas)\n"
+        "    REFLECT_FIN\n"
+        "\n"
+        "    void onStart(GameObject*) override {\n"
+        "        // El trabajo solo toca su estado; los campos se escriben en\n"
+        "        // alTerminar, ya en el hilo principal.\n"
+        "        struct Estado { int suma = 0; bool otroHilo = false; };\n"
+        "        auto estado = std::make_shared<Estado>();\n"
+        "        enSegundoPlano(\n"
+        "            [this, estado] {\n"
+        "                for (int i = 1; i <= 100; ++i) estado->suma += i;\n"
+        "                estado->otroHilo = !esHiloPrincipal();\n"
+        "            },\n"
+        "            [this, estado] {\n"
+        "                resultado = estado->suma;\n"
+        "                hilos = (estado->otroHilo ? 1 : 0) +\n"
+        "                        (esHiloPrincipal() ? 10 : 0);\n"
+        "            });\n"
+        "        despues(0.05f, [this] { esperas += 1; });\n"
+        "        despues(1000.0f, [this] { esperas += 100; });\n"
+        "    }\n"
+        "    void onUpdate(GameObject*, float) override {}\n"
         "\n"
         "    std::vector<::ReflejoScripts::DefCampo>\n"
         "    camposReflejados() const override { return reflexion(); }\n"

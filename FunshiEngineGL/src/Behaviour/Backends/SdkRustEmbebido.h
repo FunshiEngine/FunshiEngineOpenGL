@@ -210,6 +210,13 @@ pub struct ScriptServices {
     pub niebla_inicio: extern "C" fn() -> f32,
     pub niebla_fin: extern "C" fn() -> f32,
     pub fijar_distancia_niebla: extern "C" fn(f32, f32),
+    // v20: tareas en segundo plano (ver Tareas).
+    pub tarea_en_segundo_plano: extern "C" fn(FuncionTarea, FuncionTarea, FuncionTarea, *mut c_void) -> c_int,
+    pub tarea_en_hilo_principal: extern "C" fn(FuncionTarea, FuncionTarea, *mut c_void) -> c_int,
+    pub tarea_despues: extern "C" fn(f32, FuncionTarea, FuncionTarea, *mut c_void) -> c_int,
+    pub tarea_cancelar: extern "C" fn(c_int) -> bool,
+    pub tarea_cancelada: extern "C" fn() -> bool,
+    pub es_hilo_principal: extern "C" fn() -> bool,
     pub version: c_int,
 }
 
@@ -392,6 +399,124 @@ impl Escenas {
     }
 }
 
+pub type FuncionTarea = Option<extern "C" fn(*mut c_void)>;
+
+/// Tareas del script: trabajo en otro hilo, vuelta al hilo principal y
+/// esperas. Todo lo pedido es de este script y se cancela al detenerlo,
+/// recargarlo o cambiar de escena. En el trabajo no se usan Entidad, Input
+/// ni Escenas (no hacen nada): se calcula y el resultado llega a
+/// `al_terminar`, que corre en el hilo principal.
+///
+/// ```ignore
+/// let ruta_objetivo = objetivo;
+/// ctx.tareas().en_segundo_plano(move || buscar_camino(ruta_objetivo),
+///                               move |ruta| println!("{} pasos", ruta.len()));
+/// ```
+#[derive(Clone, Copy)]
+pub struct Tareas {
+    srv: *const ScriptServices,
+}
+
+// La tabla es del motor y vive mientras corre el juego; las funciones de
+// tareas se pueden llamar desde cualquier hilo.
+unsafe impl Send for Tareas {}
+unsafe impl Sync for Tareas {}
+
+struct EstadoTarea<T, F, G> {
+    trabajo: Option<F>,
+    resultado: Option<T>,
+    al_terminar: Option<G>,
+}
+
+fn sin_panico(que: &str, f: impl FnOnce()) {
+    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).is_err() {
+        eprintln!("[tareas] el {} de una tarea de Rust entro en panico", que);
+    }
+}
+
+extern "C" fn correr_trabajo<T, F: FnOnce() -> T, G: FnOnce(T)>(d: *mut c_void) {
+    let estado = unsafe { &mut *(d as *mut EstadoTarea<T, F, G>) };
+    sin_panico("trabajo", || {
+        if let Some(t) = estado.trabajo.take() { estado.resultado = Some(t()); }
+    });
+}
+
+extern "C" fn correr_al_terminar<T, F: FnOnce() -> T, G: FnOnce(T)>(d: *mut c_void) {
+    let estado = unsafe { &mut *(d as *mut EstadoTarea<T, F, G>) };
+    sin_panico("al_terminar", || {
+        if let (Some(r), Some(g)) = (estado.resultado.take(), estado.al_terminar.take()) { g(r); }
+    });
+}
+
+extern "C" fn liberar_estado<T, F, G>(d: *mut c_void) {
+    drop(unsafe { Box::from_raw(d as *mut EstadoTarea<T, F, G>) });
+}
+
+extern "C" fn correr_funcion<F: FnOnce()>(d: *mut c_void) {
+    let f = unsafe { &mut *(d as *mut Option<F>) };
+    sin_panico("codigo", || { if let Some(f) = f.take() { f(); } });
+}
+
+extern "C" fn liberar_funcion<F>(d: *mut c_void) {
+    drop(unsafe { Box::from_raw(d as *mut Option<F>) });
+}
+
+impl Tareas {
+    fn disponible(&self) -> bool {
+        !self.srv.is_null() && unsafe { (*self.srv).version } >= 20
+    }
+
+    /// Corre `trabajo` en otro hilo y despues `al_terminar(resultado)` en el
+    /// hilo principal. Devuelve el id de la tarea, o 0 si no se pudo.
+    pub fn en_segundo_plano<T, F, G>(&self, trabajo: F, al_terminar: G) -> i32
+    where
+        T: Send + 'static,
+        F: FnOnce() -> T + Send + 'static,
+        G: FnOnce(T) + 'static,
+    {
+        if !self.disponible() { return 0; }
+        let estado: Box<EstadoTarea<T, F, G>> =
+            Box::new(EstadoTarea { trabajo: Some(trabajo), resultado: None, al_terminar: Some(al_terminar) });
+        let d = Box::into_raw(estado) as *mut c_void;
+        unsafe {
+            ((*self.srv).tarea_en_segundo_plano)(
+                Some(correr_trabajo::<T, F, G>),
+                Some(correr_al_terminar::<T, F, G>),
+                Some(liberar_estado::<T, F, G>),
+                d,
+            )
+        }
+    }
+
+    /// Corre `f` en el hilo principal antes del proximo actualizar. Se puede
+    /// llamar desde un trabajo en segundo plano.
+    pub fn en_hilo_principal<F: FnOnce() + Send + 'static>(&self, f: F) -> i32 {
+        if !self.disponible() { return 0; }
+        let d = Box::into_raw(Box::new(Some(f))) as *mut c_void;
+        unsafe { ((*self.srv).tarea_en_hilo_principal)(Some(correr_funcion::<F>), Some(liberar_funcion::<F>), d) }
+    }
+
+    /// Corre `f` pasados esos segundos de juego (la pausa no cuenta).
+    pub fn despues<F: FnOnce() + 'static>(&self, segundos: f32, f: F) -> i32 {
+        if !self.disponible() { return 0; }
+        let d = Box::into_raw(Box::new(Some(f))) as *mut c_void;
+        unsafe { ((*self.srv).tarea_despues)(segundos, Some(correr_funcion::<F>), Some(liberar_funcion::<F>), d) }
+    }
+
+    pub fn cancelar(&self, id: i32) -> bool {
+        self.disponible() && unsafe { ((*self.srv).tarea_cancelar)(id) }
+    }
+
+    /// Dentro de un trabajo largo: true si se cancelo, para cortar antes.
+    pub fn cancelada(&self) -> bool {
+        self.disponible() && unsafe { ((*self.srv).tarea_cancelada)() }
+    }
+
+    pub fn es_hilo_principal(&self) -> bool {
+        !self.disponible() || unsafe { ((*self.srv).es_hilo_principal)() }
+    }
+}
+
 pub struct Contexto {
     pub api: *const ApiScriptGameObject,
     pub srv: *const ScriptServices,
@@ -402,6 +527,7 @@ impl Contexto {
     pub fn propio(&self) -> Entidad { Entidad { api: self.api, ptr: self.owner } }
     pub fn input(&self) -> Input { Input { srv: self.srv } }
     pub fn escenas(&self) -> Escenas { Escenas { srv: self.srv } }
+    pub fn tareas(&self) -> Tareas { Tareas { srv: self.srv } }
     pub fn imprimir(&self, texto: &str) {
         if self.api.is_null() { return; }
         if let Ok(c) = CString::new(texto) {

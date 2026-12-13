@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 24;
+constexpr int versionRuntimeScript = 25;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -462,6 +462,34 @@ struct ScriptServices {
     float (*nieblaInicio)();
     float (*nieblaFin)();
     void (*fijarDistanciaNiebla)(float inicio, float fin);
+
+    // --- v20 (runtime v25): tareas en segundo plano ---
+    // Cada tarea es del script que la pide y se cancela al detenerlo, al
+    // recargarlo o al cambiar de escena. `datos` se pasa a todas las
+    // funciones; `liberar` (opcional) se llama una sola vez, siempre, aunque
+    // la tarea se cancele, para soltar `datos`. Devuelven un id > 0, o 0 si
+    // no se pudo (y entonces ya llamaron a liberar).
+    // trabajo corre en un hilo del motor: ahi no se puede usar ningun otro
+    // servicio ni la api del objeto (no hacen nada y avisan una vez).
+    // alTerminar (opcional) corre despues en el hilo principal, antes del
+    // onUpdate del frame siguiente; no se llama si la tarea se cancelo.
+    int (*tareaEnSegundoPlano)(void (*trabajo)(void* datos),
+                               void (*alTerminar)(void* datos),
+                               void (*liberar)(void* datos), void* datos);
+    // Desde cualquier hilo: corre funcion en el hilo principal, antes del
+    // onUpdate del frame siguiente.
+    int (*tareaEnHiloPrincipal)(void (*funcion)(void* datos),
+                                void (*liberar)(void* datos), void* datos);
+    // Corre funcion en el hilo principal pasados esos segundos de juego (la
+    // pausa no cuenta). 0 = el frame siguiente.
+    int (*tareaDespues)(float segundos, void (*funcion)(void* datos),
+                        void (*liberar)(void* datos), void* datos);
+    // true si la tarea seguia pendiente. Un trabajo que ya corre termina (o
+    // corta antes si mira tareaCancelada) y su alTerminar no se llama.
+    bool (*tareaCancelar)(int id);
+    // Dentro de un trabajo: true si se cancelo su tarea.
+    bool (*tareaCancelada)();
+    bool (*esHiloPrincipal)();
 
     // Version de la tabla (siempre al final).
     int version;

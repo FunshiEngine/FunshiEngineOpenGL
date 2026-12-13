@@ -470,6 +470,12 @@ void nativoFijarColorNiebla(JNIEnv*, jclass, jfloat r, jfloat g, jfloat b);
 jfloat nativoNieblaInicio(JNIEnv*, jclass);
 jfloat nativoNieblaFin(JNIEnv*, jclass);
 void nativoFijarDistanciaNiebla(JNIEnv*, jclass, jfloat inicio, jfloat fin);
+jint nativoTareaEnSegundoPlano(JNIEnv*, jclass, jobject trabajo, jobject alTerminar);
+jint nativoTareaEnHiloPrincipal(JNIEnv*, jclass, jobject funcion);
+jint nativoTareaDespues(JNIEnv*, jclass, jfloat segundos, jobject funcion);
+jboolean nativoTareaCancelar(JNIEnv*, jclass, jint id);
+jboolean nativoTareaCancelada(JNIEnv*, jclass);
+jboolean nativoEsHiloPrincipal(JNIEnv*, jclass);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
 bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
                               std::string& sdkDirOut,

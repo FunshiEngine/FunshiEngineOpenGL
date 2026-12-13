@@ -1747,6 +1747,25 @@ set_target_properties(hilos-tests PROPERTIES
 )
 add_test(NAME hilos-tests COMMAND hilos-tests)
 
+# --- Pruebas headless de las tareas de scripts ---------------------------------
+# Trabajo en segundo plano, vuelta al hilo principal, esperas, cancelacion y
+# que detener a un script espere lo suyo y no deje nada que toque su codigo.
+add_executable(tareas-script-tests
+    ${SRC_DIR}/Hilos/MotorHilos.cpp
+    ${SRC_DIR}/Hilos/HiloActual.cpp
+    ${SRC_DIR}/Hilos/TareasScript.cpp
+    ${FUNSHI_TESTS_CI_DIR}/TareasScriptTests.cpp
+)
+target_include_directories(tareas-script-tests PRIVATE ${SRC_DIR})
+target_link_libraries(tareas-script-tests PRIVATE funshi_diagnostics_core)
+set_target_properties(tareas-script-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME tareas-script-tests COMMAND tareas-script-tests)
+set_tests_properties(tareas-script-tests PROPERTIES TIMEOUT 60)
+
 # --- Pruebas headless de la sesion de red ------------------------------------
 # Saludo con desafio, rechazos (lleno, otra version, otro juego), desconexiones
 # falsas, confiables con perdida simulada, cola llena, buffer chico y que la
@@ -2181,6 +2200,10 @@ add_executable(scripts-runtime-tests
     ${SRC_DIR}/Behaviour/Backends/BackendCpp.cpp
     ${SRC_DIR}/Behaviour/Backends/BackendRust.cpp
     ${SRC_DIR}/Behaviour/ScriptRuntime.cpp
+    ${SRC_DIR}/Hilos/MotorHilos.cpp
+    ${SRC_DIR}/Hilos/HiloActual.cpp
+    ${SRC_DIR}/Hilos/TareasScript.cpp
+    ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosTareas.cpp
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
     ${SRC_DIR}/Matematicas/StructVec3.cpp
@@ -2291,8 +2314,12 @@ if(FUNSHI_JAVA)
         ${SRC_DIR}/Behaviour/Backends/BackendJavaJdk.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosObjeto.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosServicios.cpp
+        ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosTareas.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendKotlin.cpp
         ${SRC_DIR}/Behaviour/ScriptRuntime.cpp
+        ${SRC_DIR}/Hilos/MotorHilos.cpp
+        ${SRC_DIR}/Hilos/HiloActual.cpp
+        ${SRC_DIR}/Hilos/TareasScript.cpp
         ${SRC_DIR}/Configuracion/ProjectPaths.cpp
         ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
         ${SRC_DIR}/Matematicas/StructVec3.cpp

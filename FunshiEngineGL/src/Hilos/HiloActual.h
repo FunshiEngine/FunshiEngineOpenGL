@@ -44,6 +44,9 @@ void fijarHiloPrincipal();
 // true si el hilo que llama es el hilo principal del motor.
 bool esHiloPrincipal();
 
+// true si ya se registro el hilo principal (fijarHiloPrincipal).
+bool hiloPrincipalFijado();
+
 }  // namespace Hilos
 
 #endif  // HILOACTUAL_H

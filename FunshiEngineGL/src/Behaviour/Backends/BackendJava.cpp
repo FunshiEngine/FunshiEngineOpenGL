@@ -175,6 +175,13 @@ const char* SRC_NATIVO =
     "    public static native float nieblaInicio();\n"
     "    public static native float nieblaFin();\n"
     "    public static native void fijarDistanciaNiebla(float inicio, float fin);\n"
+    "    // Tareas: el trabajo corre en otro hilo y alTerminar en el principal.\n"
+    "    public static native int tareaEnSegundoPlano(Runnable trabajo, Runnable alTerminar);\n"
+    "    public static native int tareaEnHiloPrincipal(Runnable funcion);\n"
+    "    public static native int tareaDespues(float segundos, Runnable funcion);\n"
+    "    public static native boolean tareaCancelar(int id);\n"
+    "    public static native boolean tareaCancelada();\n"
+    "    public static native boolean esHiloPrincipal();\n"
     "    private Nativo() {}\n"
     "}\n";
 // Classloader hijo (child-first) para HOT RELOAD real de Java: el classloader

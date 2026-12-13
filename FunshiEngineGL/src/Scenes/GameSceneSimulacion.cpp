@@ -185,6 +185,9 @@ void GameScene::limpiarRuntimeSimulacion(bool finPartida) {
         }
     }
     sincronizarAudioPlay(false);
+    // Tareas sin dueno conocido (o de scripts que no recibieron onStop): no
+    // pasan a la escena ni a la partida siguiente.
+    ScriptRuntime::tareas().detenerTodo();
     MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
     MotorScript::inyectarEscenasScript(nullptr);
     // La conexion es de la partida, no de la escena: solo se cierra al

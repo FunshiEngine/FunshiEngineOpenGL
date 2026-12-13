@@ -29,6 +29,7 @@
 // Si no hay compilador C++ en el entorno el test sale con SKIP (77) para que
 // CI de maquinas minimalistas no lo marque como fallo.
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cmath>
@@ -45,6 +46,9 @@
 #include "../FunshiEngineGL/src/Behaviour/Backends/SondeoToolchain.h"
 #include "../FunshiEngineGL/src/Behaviour/Reflection/BehaviourReflection.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
+#include "../FunshiEngineGL/src/Behaviour/ScriptServiciosTareas.h"
+#include "../FunshiEngineGL/src/Hilos/TareasScript.h"
+#include "../FunshiEngineGL/src/Hilos/HiloActual.h"
 #include "../FunshiEngineGL/src/Diagnosticos/RegistroDiagnosticos.h"
 
 namespace MotorScript {
@@ -91,6 +95,7 @@ const ApiScriptGameObject* tablaApi();
 
 bool casiIgual(float a, float b);
 std::string fuenteScript(const std::string& clase);
+std::string fuenteScriptTareas(const std::string& clase);
 bool hayCompilador();
 void escribirFuente(const std::string& ruta, const std::string& contenido);
 void tocarFuente(const std::string& ruta);

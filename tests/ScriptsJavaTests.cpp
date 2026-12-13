@@ -376,7 +376,15 @@ const ScriptServices* tablaServicios() {
         []() { return 10.0f; },
         []() { return 80.0f; },
         [](float, float) {},
-        19,  // version
+        // --- v20 (runtime v25): tareas (los nativos de Java usan
+        // ScriptRuntime::tareas() directamente) ---
+        [](void (*)(void*), void (*)(void*), void (*)(void*), void*) { return 0; },
+        [](void (*)(void*), void (*)(void*), void*) { return 0; },
+        [](float, void (*)(void*), void (*)(void*), void*) { return 0; },
+        [](int) { return false; },
+        []() { return false; },
+        []() { return true; },
+        20,  // version
     };
     return &servicios;
 }

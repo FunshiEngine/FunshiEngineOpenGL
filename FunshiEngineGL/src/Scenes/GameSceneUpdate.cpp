@@ -263,6 +263,10 @@ void GameScene::update(float value) {
     // llega en la pausa espera en la cola hasta que los scripts lo lean.
     if (start) FunshiRed::sesionRedGlobal().actualizar(value);
     if (start && !gizmoInUse() && !simulacionPausada) {
+        // Tareas de scripts: resultados de trabajos en segundo plano, lo
+        // pedido para el hilo principal y esperas cumplidas, antes de los
+        // onUpdate. En pausa no avanzan.
+        ScriptRuntime::tareas().procesar(value);
         auto* gameObjects = getGameObjectsScene();
         if (!gameObjects->isEmpty()) {
             Position<GameObject*>* pos = gameObjects->first();

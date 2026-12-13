@@ -137,6 +137,34 @@ object Escenas {
     fun fijarDistanciaNiebla(inicio: Float, fin: Float) = Nativo.fijarDistanciaNiebla(inicio, fin)
 }
 
+// Tareas del script: trabajo en otro hilo, vuelta al hilo principal y
+// esperas. Todo se cancela al detener o recargar el script y al cambiar de
+// escena. En el trabajo no se usan Entidad, Input ni Escenas (no hacen
+// nada): se calcula y el resultado llega a alTerminar, en el hilo principal.
+//
+//   Tareas.enSegundoPlano({ buscarCamino(destino) }) { ruta -> seguir(ruta) }
+object Tareas {
+    fun <T> enSegundoPlano(trabajo: () -> T, alTerminar: (T) -> Unit = {}): Int {
+        val resultado = java.util.concurrent.atomic.AtomicReference<Any?>()
+        return Nativo.tareaEnSegundoPlano(
+            Runnable { resultado.set(trabajo()) },
+            Runnable {
+                @Suppress("UNCHECKED_CAST")
+                alTerminar(resultado.get() as T)
+            })
+    }
+    // Corre en el hilo principal antes del proximo actualizar; se puede
+    // llamar desde un trabajo en segundo plano.
+    fun enHiloPrincipal(funcion: () -> Unit): Int = Nativo.tareaEnHiloPrincipal(Runnable { funcion() })
+    // Pasados esos segundos de juego (la pausa no cuenta).
+    fun despues(segundos: Float, funcion: () -> Unit): Int =
+        Nativo.tareaDespues(segundos, Runnable { funcion() })
+    fun cancelar(id: Int): Boolean = Nativo.tareaCancelar(id)
+    // Dentro de un trabajo largo: true si se cancelo, para cortar antes.
+    fun cancelada(): Boolean = Nativo.tareaCancelada()
+    fun esHiloPrincipal(): Boolean = Nativo.esHiloPrincipal()
+}
+
 abstract class ScriptFunshi : Comportamiento {
     override fun iniciar(objeto: Long) {
         iniciar(Entidad(objeto))

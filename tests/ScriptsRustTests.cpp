@@ -20,7 +20,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <chrono>
 #include <string>
+#include <thread>
 
 #include "../FunshiEngineGL/src/Assets/Tipos/TiposArchivo.h"
 #include "../FunshiEngineGL/src/Behaviour/Backends/BackendRust.h"
@@ -28,6 +30,8 @@
 #include "../FunshiEngineGL/src/Behaviour/Backends/SdkRustEmbebido.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptGameObject.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
+#include "../FunshiEngineGL/src/Hilos/HiloActual.h"
+#include "../FunshiEngineGL/src/Hilos/TareasScript.h"
 #include "../FunshiEngineGL/src/Input/InputScripts.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.h"
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
@@ -158,11 +162,102 @@ funshi_script!(MoverRust {
     fs::remove_all(tmpDir, ec);
 }
 
+
+// Tareas desde Rust: el trabajo corre en un hilo del pool, al_terminar y
+// despues vuelven al principal en procesar(), y descargar cancela lo pendiente.
+void probarTareasRustSiDisponible() {
+    if (!BackendRust::disponible()) return;
+    Hilos::fijarHiloPrincipal();
+    const fs::path tmpDir =
+        fs::temp_directory_path() / "funshi_test_scripts_rust_tareas";
+    std::error_code ec;
+    fs::create_directories(tmpDir, ec);
+    const fs::path scriptPath = tmpDir / "TareasRust.rs";
+    {
+        std::ofstream f(scriptPath, std::ios::out | std::ios::trunc);
+        f << R"RUST(
+use funshi_sdk::*;
+use std::cell::Cell;
+use std::rc::Rc;
+
+#[derive(Default)]
+pub struct TareasRust {
+    pub resultado: i32,
+    pub esperas: i32,
+    res: Rc<Cell<i32>>,
+    esp: Rc<Cell<i32>>,
+}
+
+impl Comportamiento for TareasRust {
+    fn iniciar(&mut self, ctx: &Contexto) {
+        let t = ctx.tareas();
+        let res = self.res.clone();
+        t.en_segundo_plano(
+            move || ((1..=100).sum::<i32>(), !t.es_hilo_principal()),
+            move |(suma, otro_hilo)| {
+                let principal = t.es_hilo_principal();
+                res.set(suma + if otro_hilo { 10000 } else { 0 }
+                             + if principal { 100000 } else { 0 });
+            },
+        );
+        let esp = self.esp.clone();
+        t.despues(0.05, move || esp.set(esp.get() + 1));
+        let esp = self.esp.clone();
+        t.despues(1000.0, move || esp.set(esp.get() + 100));
+    }
+
+    fn actualizar(&mut self, _ctx: &Contexto, _dt: f32) {
+        self.resultado = self.res.get();
+        self.esperas = self.esp.get();
+    }
+}
+
+funshi_script!(TareasRust {
+    resultado: i32,
+    esperas: i32,
+});
+)RUST";
+    }
+
+    ComportamientoCargado comp;
+    std::string error;
+    check(ScriptRuntime::compilarYCargar(scriptPath.string(), "TareasRust", comp,
+                                         error),
+          "BackendRust compila y carga TareasRust.rs");
+    if (!error.empty()) std::cerr << "Error Rust: " << error << '\n';
+    if (comp.valido()) {
+        auto campo = [&](const char* nombre) {
+            ScriptRuntime::llamarActualizar(comp, nullptr, 0.0f);
+            for (const auto& c : ScriptRuntime::extraer(comp))
+                if (c.nombre == nombre) return c.como<int>();
+            return -999;
+        };
+        ScriptRuntime::llamarInicio(comp, nullptr);
+        check(ScriptRuntime::tareas().activas(comp.instancia) == 3,
+              "iniciar dejo 3 tareas del script Rust");
+        for (int i = 0; i < 400 && campo("resultado") == 0; ++i) {
+            ScriptRuntime::tareas().procesar(0.0f);
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        // 5050 de la suma + 10000 si el trabajo corrio en otro hilo + 100000
+        // si al_terminar corrio en el principal.
+        check(campo("resultado") == 115050,
+              "Rust: el trabajo corre en otro hilo y al_terminar en el principal "
+              "con el resultado (5050)");
+        ScriptRuntime::tareas().procesar(0.06f);
+        check(campo("esperas") == 1, "Rust: despues corre a tiempo");
+        ScriptRuntime::descargar(comp, nullptr);
+        check(ScriptRuntime::tareas().activas() == 0,
+              "Rust: descargar cancela las tareas del script");
+    }
+    fs::remove_all(tmpDir, ec);
+}
 }  // namespace
 
 int main() {
     probarRegistroYMetadatosRust();
     probarCompilacionYEjecucionRustSiDisponible();
+    probarTareasRustSiDisponible();
     if (fallos > 0) {
         std::cerr << fallos << " pruebas fallaron en scripts-rust-tests\n";
         return 1;

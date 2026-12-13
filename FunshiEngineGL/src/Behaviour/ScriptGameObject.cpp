@@ -514,86 +514,105 @@ int terrenoObtenerCapaDominanteObjeto(const void* objeto, float x, float z) {
 
 }  // namespace
 
+
+// Entradas de la tabla con nombre (el guardia de hilo necesita una funcion).
+namespace {
+auto tablaApi_PosicionX(const void* o) { return posicionEje(o, 0); }
+auto tablaApi_PosicionY(const void* o) { return posicionEje(o, 1); }
+auto tablaApi_PosicionZ(const void* o) { return posicionEje(o, 2); }
+auto tablaApi_RotacionAngulo(const void* o) { return rotacionEje(const_cast<void*>(o), 0); }
+auto tablaApi_RotacionEjeX(const void* o) { return rotacionEje(const_cast<void*>(o), 1); }
+auto tablaApi_RotacionEjeY(const void* o) { return rotacionEje(const_cast<void*>(o), 2); }
+auto tablaApi_RotacionEjeZ(const void* o) { return rotacionEje(const_cast<void*>(o), 3); }
+auto tablaApi_EscalaX(const void* o) { return escalaEje(const_cast<void*>(o), 0); }
+auto tablaApi_EscalaY(const void* o) { return escalaEje(const_cast<void*>(o), 1); }
+auto tablaApi_EscalaZ(const void* o) { return escalaEje(const_cast<void*>(o), 2); }
+auto tablaApi_PosicionCongelada(const void* o, int eje) { return freezeEje(o, eje, false); }
+auto tablaApi_FijarFreezePosicion(void* o, bool x, bool y, bool z) {
+            return fijarFreeze(o, x, y, z, false);
+        }
+auto tablaApi_RotacionCongelada(const void* o, int eje) { return freezeEje(o, eje, true); }
+auto tablaApi_FijarFreezeRotacion(void* o, bool x, bool y, bool z) {
+            return fijarFreeze(o, x, y, z, true);
+        }
+}  // namespace
+
 const ApiScriptGameObject* tablaApi() {
     static const ApiScriptGameObject tabla = {
         /* --- v1 --- */
-        /* .nombre        = */ nombreDelObjeto,
-        /* .posicionX     = */ [](const void* o) { return posicionEje(o, 0); },
-        /* .posicionY     = */ [](const void* o) { return posicionEje(o, 1); },
-        /* .posicionZ     = */ [](const void* o) { return posicionEje(o, 2); },
-        /* .fijarPosicion = */ fijarPosicion,
-        /* .fijarEscala   = */ fijarEscala,
-        /* .fijarRotacionEjes = */ fijarRotacionEjes,
-        /* .imprimirConsola   = */ imprimirConsola,
+        /* .nombre        = */ SOLO_HILO_PRINCIPAL(nombreDelObjeto),
+        /* .posicionX     = */ SOLO_HILO_PRINCIPAL(tablaApi_PosicionX),
+        /* .posicionY     = */ SOLO_HILO_PRINCIPAL(tablaApi_PosicionY),
+        /* .posicionZ     = */ SOLO_HILO_PRINCIPAL(tablaApi_PosicionZ),
+        /* .fijarPosicion = */ SOLO_HILO_PRINCIPAL(fijarPosicion),
+        /* .fijarEscala   = */ SOLO_HILO_PRINCIPAL(fijarEscala),
+        /* .fijarRotacionEjes = */ SOLO_HILO_PRINCIPAL(fijarRotacionEjes),
+        /* .imprimirConsola   = */ imprimirConsola,  // se puede usar desde cualquier hilo
         /* --- v2 --- */
-        /* .rotacionAngulo = */ [](const void* o) { return rotacionEje(const_cast<void*>(o), 0); },
-        /* .rotacionEjeX   = */ [](const void* o) { return rotacionEje(const_cast<void*>(o), 1); },
-        /* .rotacionEjeY   = */ [](const void* o) { return rotacionEje(const_cast<void*>(o), 2); },
-        /* .rotacionEjeZ   = */ [](const void* o) { return rotacionEje(const_cast<void*>(o), 3); },
-        /* .escalaX        = */ [](const void* o) { return escalaEje(const_cast<void*>(o), 0); },
-        /* .escalaY        = */ [](const void* o) { return escalaEje(const_cast<void*>(o), 1); },
-        /* .escalaZ        = */ [](const void* o) { return escalaEje(const_cast<void*>(o), 2); },
-        /* .fijarVelocidadHorizontal = */ fijarVelocidadHorizontal,
-        /* .saltar         = */ saltar,
-        /* .etiqueta       = */ etiquetaObjeto,
-        /* .tieneEtiqueta  = */ tieneEtiqueta,
-        /* .objetoDeCollider = */ objetoDeCollider,
-        /* .masa           = */ masaObjeto,
-        /* .fijarMasa      = */ fijarMasaObjeto,
-        /* .usaGravedad    = */ usaGravedadObjeto,
-        /* .fijarUsoGravedad = */ fijarUsoGravedadObjeto,
-        /* .escalaGravedad = */ escalaGravedadObjeto,
-        /* .fijarEscalaGravedad = */ fijarEscalaGravedadObjeto,
-        /* .friccion       = */ friccionObjeto,
-        /* .fijarFriccion  = */ fijarFriccionObjeto,
+        /* .rotacionAngulo = */ SOLO_HILO_PRINCIPAL(tablaApi_RotacionAngulo),
+        /* .rotacionEjeX   = */ SOLO_HILO_PRINCIPAL(tablaApi_RotacionEjeX),
+        /* .rotacionEjeY   = */ SOLO_HILO_PRINCIPAL(tablaApi_RotacionEjeY),
+        /* .rotacionEjeZ   = */ SOLO_HILO_PRINCIPAL(tablaApi_RotacionEjeZ),
+        /* .escalaX        = */ SOLO_HILO_PRINCIPAL(tablaApi_EscalaX),
+        /* .escalaY        = */ SOLO_HILO_PRINCIPAL(tablaApi_EscalaY),
+        /* .escalaZ        = */ SOLO_HILO_PRINCIPAL(tablaApi_EscalaZ),
+        /* .fijarVelocidadHorizontal = */ SOLO_HILO_PRINCIPAL(fijarVelocidadHorizontal),
+        /* .saltar         = */ SOLO_HILO_PRINCIPAL(saltar),
+        /* .etiqueta       = */ SOLO_HILO_PRINCIPAL(etiquetaObjeto),
+        /* .tieneEtiqueta  = */ SOLO_HILO_PRINCIPAL(tieneEtiqueta),
+        /* .objetoDeCollider = */ SOLO_HILO_PRINCIPAL(objetoDeCollider),
+        /* .masa           = */ SOLO_HILO_PRINCIPAL(masaObjeto),
+        /* .fijarMasa      = */ SOLO_HILO_PRINCIPAL(fijarMasaObjeto),
+        /* .usaGravedad    = */ SOLO_HILO_PRINCIPAL(usaGravedadObjeto),
+        /* .fijarUsoGravedad = */ SOLO_HILO_PRINCIPAL(fijarUsoGravedadObjeto),
+        /* .escalaGravedad = */ SOLO_HILO_PRINCIPAL(escalaGravedadObjeto),
+        /* .fijarEscalaGravedad = */ SOLO_HILO_PRINCIPAL(fijarEscalaGravedadObjeto),
+        /* .friccion       = */ SOLO_HILO_PRINCIPAL(friccionObjeto),
+        /* .fijarFriccion  = */ SOLO_HILO_PRINCIPAL(fijarFriccionObjeto),
         /* .posicionCongelada = */
-        [](const void* o, int eje) { return freezeEje(o, eje, false); },
+        SOLO_HILO_PRINCIPAL(tablaApi_PosicionCongelada),
         /* .fijarFreezePosicion = */
-        [](void* o, bool x, bool y, bool z) {
-            return fijarFreeze(o, x, y, z, false);
-        },
+        SOLO_HILO_PRINCIPAL(tablaApi_FijarFreezePosicion),
         /* .rotacionCongelada = */
-        [](const void* o, int eje) { return freezeEje(o, eje, true); },
+        SOLO_HILO_PRINCIPAL(tablaApi_RotacionCongelada),
         /* .fijarFreezeRotacion = */
-        [](void* o, bool x, bool y, bool z) {
-            return fijarFreeze(o, x, y, z, true);
-        },
+        SOLO_HILO_PRINCIPAL(tablaApi_FijarFreezeRotacion),
         /* --- v6 (runtime v14) --- */
-        /* .emisorActivo = */ emisorActivoObjeto,
-        /* .emisorEstablecerActivo = */ emisorEstablecerActivoObjeto,
-        /* .emisorFijarTasa = */ emisorFijarTasaObjeto,
-        /* .emisorEmitirRafaga = */ emisorEmitirRafagaObjeto,
-        /* .animador2DFijarRango = */ animador2DFijarRangoObjeto,
-        /* .animador2DReproducir = */ animador2DReproducirObjeto,
-        /* .animador2DReiniciar = */ animador2DReiniciarObjeto,
-        /* .spriteFijarTinte = */ spriteFijarTinteObjeto,
-        /* .spriteFijarFlipX = */ spriteFijarFlipXObjeto,
-        /* .estaActivo = */ estaActivoObjeto,
-        /* .fijarActivo = */ fijarActivoObjeto,
-        /* .materialFijarDifuso = */ materialFijarDifusoObjeto,
-        /* .materialFijarEmision = */ materialFijarEmisionObjeto,
+        /* .emisorActivo = */ SOLO_HILO_PRINCIPAL(emisorActivoObjeto),
+        /* .emisorEstablecerActivo = */ SOLO_HILO_PRINCIPAL(emisorEstablecerActivoObjeto),
+        /* .emisorFijarTasa = */ SOLO_HILO_PRINCIPAL(emisorFijarTasaObjeto),
+        /* .emisorEmitirRafaga = */ SOLO_HILO_PRINCIPAL(emisorEmitirRafagaObjeto),
+        /* .animador2DFijarRango = */ SOLO_HILO_PRINCIPAL(animador2DFijarRangoObjeto),
+        /* .animador2DReproducir = */ SOLO_HILO_PRINCIPAL(animador2DReproducirObjeto),
+        /* .animador2DReiniciar = */ SOLO_HILO_PRINCIPAL(animador2DReiniciarObjeto),
+        /* .spriteFijarTinte = */ SOLO_HILO_PRINCIPAL(spriteFijarTinteObjeto),
+        /* .spriteFijarFlipX = */ SOLO_HILO_PRINCIPAL(spriteFijarFlipXObjeto),
+        /* .estaActivo = */ SOLO_HILO_PRINCIPAL(estaActivoObjeto),
+        /* .fijarActivo = */ SOLO_HILO_PRINCIPAL(fijarActivoObjeto),
+        /* .materialFijarDifuso = */ SOLO_HILO_PRINCIPAL(materialFijarDifusoObjeto),
+        /* .materialFijarEmision = */ SOLO_HILO_PRINCIPAL(materialFijarEmisionObjeto),
         /* --- v7 (runtime v15) --- */
-        /* .animadorClip = */ animadorClipObjeto,
-        /* .animadorReproducir = */ animadorReproducirObjeto,
-        /* .animadorPausar = */ animadorPausarObjeto,
-        /* .animadorReiniciar = */ animadorReiniciarObjeto,
+        /* .animadorClip = */ SOLO_HILO_PRINCIPAL(animadorClipObjeto),
+        /* .animadorReproducir = */ SOLO_HILO_PRINCIPAL(animadorReproducirObjeto),
+        /* .animadorPausar = */ SOLO_HILO_PRINCIPAL(animadorPausarObjeto),
+        /* .animadorReiniciar = */ SOLO_HILO_PRINCIPAL(animadorReiniciarObjeto),
         /* --- v8 (runtime v16) --- */
-        /* .esqueletoReproducirClip = */ esqueletoReproducirClipObjeto,
-        /* .esqueletoFijarVelocidad = */ esqueletoFijarVelocidadObjeto,
-        /* .esqueletoPausar = */ esqueletoPausarObjeto,
-        /* .esqueletoReanudar = */ esqueletoReanudarObjeto,
+        /* .esqueletoReproducirClip = */ SOLO_HILO_PRINCIPAL(esqueletoReproducirClipObjeto),
+        /* .esqueletoFijarVelocidad = */ SOLO_HILO_PRINCIPAL(esqueletoFijarVelocidadObjeto),
+        /* .esqueletoPausar = */ SOLO_HILO_PRINCIPAL(esqueletoPausarObjeto),
+        /* .esqueletoReanudar = */ SOLO_HILO_PRINCIPAL(esqueletoReanudarObjeto),
         /* --- v9 (runtime v17) --- */
-        /* .camaraFijarFov = */ camaraFijarFovObjeto,
-        /* .camaraObtenerFov = */ camaraObtenerFovObjeto,
+        /* .camaraFijarFov = */ SOLO_HILO_PRINCIPAL(camaraFijarFovObjeto),
+        /* .camaraObtenerFov = */ SOLO_HILO_PRINCIPAL(camaraObtenerFovObjeto),
         /* --- v10 (runtime v18) --- */
-        /* .materialRegionFijarDifuso = */ materialRegionFijarDifusoObjeto,
-        /* .materialRegionFijarEmision = */ materialRegionFijarEmisionObjeto,
+        /* .materialRegionFijarDifuso = */ SOLO_HILO_PRINCIPAL(materialRegionFijarDifusoObjeto),
+        /* .materialRegionFijarEmision = */ SOLO_HILO_PRINCIPAL(materialRegionFijarEmisionObjeto),
         /* --- v11 (runtime v20) --- */
-        /* .terrenoObtenerAltura = */ terrenoObtenerAlturaObjeto,
-        /* .terrenoObtenerNormal = */ terrenoObtenerNormalObjeto,
-        /* .terrenoEsHueco = */ terrenoEsHuecoObjeto,
-        /* .terrenoObtenerCapaDominante = */ terrenoObtenerCapaDominanteObjeto,
-        /* .spriteFijarTextura = */ spriteFijarTexturaObjeto,
+        /* .terrenoObtenerAltura = */ SOLO_HILO_PRINCIPAL(terrenoObtenerAlturaObjeto),
+        /* .terrenoObtenerNormal = */ SOLO_HILO_PRINCIPAL(terrenoObtenerNormalObjeto),
+        /* .terrenoEsHueco = */ SOLO_HILO_PRINCIPAL(terrenoEsHuecoObjeto),
+        /* .terrenoObtenerCapaDominante = */ SOLO_HILO_PRINCIPAL(terrenoObtenerCapaDominanteObjeto),
+        /* .spriteFijarTextura = */ SOLO_HILO_PRINCIPAL(spriteFijarTexturaObjeto),
         /* .version        = */ 11,
     };
     return &tabla;
