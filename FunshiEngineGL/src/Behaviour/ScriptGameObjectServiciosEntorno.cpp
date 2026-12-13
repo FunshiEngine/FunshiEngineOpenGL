@@ -19,7 +19,6 @@
 #include "ScriptGameObjectDetalle.h"
 #include "../Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../Scenes/Registro/PropiedadesEscenaRaiz.h"
-#include "../Red/SesionRed.h"
 
 namespace MotorScript {
 
@@ -217,42 +216,6 @@ float serviciosGravedadGlobalEje(int eje) {
     if (eje == 0) return x;
     if (eje == 2) return z;
     return y;
-}
-
-bool serviciosRedIniciarHost(int puerto, int maxClientes) {
-    if (puerto < 0 || puerto > 65535) return false;
-    return FunshiRed::sesionRedGlobal().iniciarHost(
-        static_cast<std::uint16_t>(puerto), maxClientes);
-}
-
-bool serviciosRedConectar(const char* ip, int puerto) {
-    if (!ip || ip[0] == '\0' || puerto <= 0 || puerto > 65535) return false;
-    return FunshiRed::sesionRedGlobal().conectarCliente(
-        ip, static_cast<std::uint16_t>(puerto));
-}
-
-void serviciosRedCerrar() {
-    FunshiRed::sesionRedGlobal().cerrar();
-}
-
-int serviciosRedEstado() {
-    return static_cast<int>(FunshiRed::sesionRedGlobal().estado());
-}
-
-int serviciosRedMiPeerId() {
-    return FunshiRed::sesionRedGlobal().miPeerId();
-}
-
-int serviciosRedCantidadPeers() {
-    return FunshiRed::sesionRedGlobal().cantidadPeers();
-}
-
-bool serviciosRedEnviar(int peerDestino, const void* datos, int tam, bool confiable) {
-    return FunshiRed::sesionRedGlobal().enviar(peerDestino, datos, tam, confiable);
-}
-
-int serviciosRedRecibir(int* outPeerId, void* buffer, int maxTam) {
-    return FunshiRed::sesionRedGlobal().recibir(outPeerId, buffer, maxTam);
 }
 
 bool serviciosAccionActiva(const char* nombre) {

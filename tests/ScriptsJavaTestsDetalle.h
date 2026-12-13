@@ -32,11 +32,21 @@
 #include <string>
 #include <vector>
 #include <chrono>
+#include <cstring>
+#include <functional>
+#include <thread>
 #include "TempPruebas.h"
 #include "../FunshiEngineGL/src/Behaviour/Backends/BackendJava.h"
 #include "../FunshiEngineGL/src/Behaviour/Backends/SondeoToolchain.h"
 #include "../FunshiEngineGL/src/Behaviour/Reflection/BehaviourReflection.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
+#include "../FunshiEngineGL/src/Hilos/HiloActual.h"
+#include "../FunshiEngineGL/src/Hilos/TareasScript.h"
+#include "../FunshiEngineGL/src/Behaviour/ScriptServiciosRed.h"
+#include "../FunshiEngineGL/src/Behaviour/ScriptServiciosEscenas.h"
+#include "../FunshiEngineGL/src/Behaviour/AvisosEscenaScript.h"
+#include "../FunshiEngineGL/src/Behaviour/DatosPartida.h"
+#include "../FunshiEngineGL/src/Red/RedScripts.h"
 
 using namespace ReflejoScripts;
 

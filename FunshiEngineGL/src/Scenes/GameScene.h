@@ -43,6 +43,7 @@
 #include "../UI/EntradaUI.h"
 #include "../GUI/SimuladorMovil/SimuladorTelefonoGUI.h"
 #include "Juego/OverlayInterfaces.h"
+#include "Indice/CambioEscenaJuego.h"
 #include "Indice/CatalogoEscenasJuego.h"
 class CameraComponent;
 class EditorController;
@@ -231,24 +232,30 @@ private:
     void configurarResolverObjetosEditor(); // Resolver para modo editor (serializacion, drag&drop)
     // Reproduce/detiene los AudioSource de la escena en las transiciones de
     // modo play (entrar = autoplay de los marcados; salir = detener todo).
-    void sincronizarAudioPlay(bool entrarEnPlay);
+    // conservarMusica: al salir deja sonar la musica; al entrar, la que ya
+    // suena sigue si la escena no trae musica propia o trae la misma lista.
+    void sincronizarAudioPlay(bool entrarEnPlay, bool conservarMusica = false);
     bool guardarSnapshotSimulacion();
     bool snapshotSimulacionDisponible() const;
     bool restaurarSnapshotSimulacion();
     void eliminarSnapshotSimulacion() noexcept;
-    void limpiarRuntimeSimulacion();
+    // finPartida: ademas de detener scripts y audio, cierra la sesion de red.
+    // Un cambio de escena pasa false para que la partida en red siga.
+    void limpiarRuntimeSimulacion(bool finPartida = true);
     // Varias escenas en un juego en marcha. La fuente da las escenas del
     // proyecto y la abierta; se lee al entrar en Play. La escena con la que se
     // dio Play vive en el snapshot: volver a ella la restaura de ahi, asi no
     // se pierden ediciones sin guardar.
     std::function<CatalogoEscenasJuego::Catalogo()> fuenteEscenas_;
-    CatalogoEscenasJuego::Catalogo catalogoJuego_;
-    std::string escenaInicioJuegoId_;
-    std::string escenaJuegoId_;
-    std::string cambioEscenaPendiente_;
+    CambioEscenaJuego escenasJuego_;
     bool cambiandoEscena_ = false;
+    // Aviso CargarEscena para cuando todos los scripts de la escena abierta
+    // pasaron por onStart (escenaAnterior: la que se dejo, "" al entrar).
+    bool avisoCargaPendiente_ = false;
+    std::string escenaAnteriorAviso_;
     void conectarEscenasScript();
     void aplicarCambioEscenaPendiente();
+    void avisarEscenaCargadaSiCorresponde();
     bool cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena);
     // Deja la escena cargada lista para jugar (cuerpos, seleccion, camara).
     void prepararEscenaCargadaJuego(int camaraActivaId);
@@ -363,7 +370,7 @@ public:
     // durante Play; false si no existe.
     bool solicitarCambioEscena(const std::string& nombreOId);
     // Id de la escena que se esta jugando ("" fuera de Play).
-    const std::string& escenaJuegoActual() const noexcept { return escenaJuegoId_; }
+    const std::string& escenaJuegoActual() const noexcept { return escenasJuego_.actualId(); }
     // Asegura la estructura de carpetas del proyecto (Memory/ y src<nombre>/).
     // La llama main al arrancar y al cambiar de proyecto.
     void configurarProyecto(const std::string& nombreProyecto);

@@ -17,6 +17,9 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../Behaviour/AvisosEscenaScript.h"
+#include "../Behaviour/DatosPartida.h"
+#include "../Red/RedScripts.h"
 #include <filesystem>
 
 void GameScene::saveScene(const std::string& filename) {
@@ -161,7 +164,7 @@ void GameScene::eliminarSnapshotSimulacion() noexcept {
     indiceSnapshot_.clear();
 }
 
-void GameScene::limpiarRuntimeSimulacion() {
+void GameScene::limpiarRuntimeSimulacion(bool finPartida) {
     limpiarColaCompilacion();
     auto* gameObjects = getGameObjectsScene();
     if (gameObjects && !gameObjects->isEmpty()) {
@@ -183,9 +186,22 @@ void GameScene::limpiarRuntimeSimulacion() {
             pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
         }
     }
-    sincronizarAudioPlay(false);
+    sincronizarAudioPlay(false, !finPartida);
+    // Tareas sin dueno conocido (o de scripts que no recibieron onStop): no
+    // pasan a la escena ni a la partida siguiente.
+    ScriptRuntime::tareas().detenerTodo();
     MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
     MotorScript::inyectarEscenasScript(nullptr);
+    // La conexion es de la partida, no de la escena: solo se cierra al
+    // terminar o reiniciar la simulacion.
+    FunshiRed::RedScripts::global().fijarPedirEscena(nullptr);
+    if (finPartida) {
+        FunshiRed::RedScripts::global().desconectar();
+        FunshiRed::RedScripts::global().quitarDe(nullptr);
+        // Los datos de la partida duran lo que dura el juego.
+        DatosPartida::global().limpiar();
+        AvisosEscenaScript::global().quitarDe(nullptr);
+    }
     inputScripts.reset();
     // Limpia el estado JSON de las interfaces y descarga sus vistas para que
     // una nueva partida no arrastre datos de la anterior.

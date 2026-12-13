@@ -1362,6 +1362,130 @@ kompiliert und im Debug- und Spielmodus ausführt.
   das Panel der Komponente wiederholt sie nicht: Es behält die zugewiesene
   Quelle und ihre SerializeField-Felder.
 
+### Aufgaben im Hintergrund
+
+Eine lange Berechnung (einen Weg suchen, eine Karte erzeugen, eine große Datei
+lesen) muss das Spiel nicht blockieren. Das Skript schickt sie in einen
+anderen Thread und bekommt das Ergebnis im Hauptthread zurück:
+
+```cpp
+enSegundoPlano([this] { ruta = buscarCamino(destino); },  // anderer Thread
+               [this] { seguir(ruta); });                  // Hauptthread
+despues(2.0f, [this] { abrirPuerta(); });   // nach 2 s Spielzeit (Pause zählt nicht)
+```
+
+- In der Arbeit werden `api` und `servicios` nicht benutzt: außerhalb des
+  Hauptthreads tun sie nichts und schreiben eine Warnung ins Log. Erst die
+  Daten lesen, dann rechnen und das Ergebnis in der zweiten Funktion anwenden.
+- `enHiloPrincipal(f)` führt `f` vor dem nächsten `onUpdate` aus und darf aus
+  einer Hintergrundarbeit aufgerufen werden. `cancelarTarea(id)` bricht ab;
+  in einer langen Arbeit sagt `tareaCancelada()`, ob man aufhören sollte.
+  `esHiloPrincipal()` sagt, in welchem Thread man ist.
+- Alles Angeforderte gehört dem Skript: Es wird automatisch abgebrochen, wenn
+  das Skript stoppt, neu geladen wird oder die Szene wechselt.
+- Java: `Nativo.tareaEnSegundoPlano(trabajo, alTerminar)`,
+  `Nativo.tareaDespues(segundos, f)` usw. Kotlin: `Tareas.enSegundoPlano({ ... }) { r -> ... }`.
+  Rust: `ctx.tareas().en_segundo_plano(...)`.
+
+### Netzwerkspiele
+
+Ein Spieler eröffnet die Partie (Server), die anderen verbinden sich.
+Nachrichten haben einen Typ (einen Namen) und Daten, die mit
+`EscritorMensaje` gebaut werden; gelesen werden sie mit `LectorMensaje` in
+derselben Reihenfolge.
+
+```cpp
+void onStart(GameObject*) override {
+    red().alConectarJugador([](int jugador) { /* jemand ist beigetreten */ });
+    red().alRecibir("disparo", [this](int jugador, MotorScript::LectorMensaje& m) {
+        float x = m.real();
+        float z = m.real();
+        disparar(jugador, x, z);
+    });
+    red().iniciarServidor(7777);              // oder red().conectar("192.168.0.10", 7777)
+}
+// ...
+red().enviarATodos("disparo",
+                   MotorScript::EscritorMensaje().real(x).real(z),
+                   MotorScript::CanalRed::EnOrden);
+```
+
+- `iniciarServidor(puerto, maxJugadores, clave, idJuego, dedicado)`: Mit
+  `clave` kommt nur herein, wer sie kennt; eine `idJuego` ungleich 0 hält
+  andere Spiele draußen; mit `dedicado` spielt der Server nicht mit.
+  `conectar(direccion, puerto, clave, datosEntrada)` nimmt eine IP oder einen
+  Hostnamen; `datosEntrada` erreicht den Server, der in `alPedirEntrada`
+  entscheidet. `desconectar()` schließt.
+- Kanäle: `NoConfiable` (kann verloren gehen; für oft gesendete Positionen,
+  bis 1100 Bytes), `Confiable` (kommt immer an) und `EnOrden` (kommt immer
+  an, in Reihenfolge).
+- `enviar(jugador, ...)` sendet an einen Spieler; `enviarATodos` sendet vom
+  Server an alle oder vom Client an den Server. Der Server ist Spieler 0.
+- Benachrichtigungen: `alConectarJugador`, `alDesconectarJugador(jugador,
+  motivo)`, `alConectarse`, `alFallarConexion(motivo)`,
+  `alPerderConexion(motivo)`, `alPedirEntrada(jugador, texto)` und
+  `alEscenaListaEnTodos(escena)`. Jede gibt eine id für `quitarOyente` zurück.
+  Die Listener gehören dem Skript und werden entfernt, wenn es stoppt oder neu
+  geladen wird.
+- Die Partie läuft über Szenenwechsel und Pausen hinweg weiter (Nachrichten,
+  die in der Pause ankommen, warten, bis das Spiel weiterläuft). Sie wird
+  geschlossen, wenn das Spiel stoppt.
+- `miId()`, `jugadores()`, `ping(jugador)`, `perdida(jugador)` und
+  `ultimoMotivo()` liefern den Zustand der Partie.
+- Die bisherigen Netzwerkfunktionen der Tabelle `servicios`
+  (`redIniciarHost`, `redConectar`, `redEnviar`, `redRecibir`...)
+  funktionieren weiterhin.
+- Java und Kotlin benutzen die Klasse `Red`: `Red.iniciarServidor(7777)`,
+  `Red.alRecibir("disparo", (jugador, m) -> { float x = m.real(); })`.
+  Rust: `ctx.red()` mit `Escritor` und `Lector`.
+- Übertragen werden Nachrichten: Jedes Skript entscheidet, welche Objekte es
+  damit aktualisiert. Objekte werden nicht automatisch von einem Rechner auf
+  einen anderen kopiert.
+
+### Szenen und Spieldaten
+
+Ein Projekt kann mehrere Szenen haben. Aus Skripten:
+
+```cpp
+escenas().cargar("Nivel 2");      // nach Name oder id, am Ende des Frames
+escenas().cargarIndice(1);        // nach Position in der Projektliste
+escenas().recargar();             // dieselbe Szene von vorn
+
+escenas().alCargarEscena([this](const std::string& escena, const std::string& anterior) {
+    // die neue Szene ist offen und alle ihre Skripte liefen durch onStart
+});
+escenas().alDescargarEscena([this](const std::string& escena, const std::string& siguiente) {
+    partida().fijar("vidas", vidas);  // bevor die Skripte stoppen
+});
+```
+
+- Nur die erste Wechselanfrage pro Frame zählt. `actual()`, `actualId()`,
+  `actualIndice()`, `cantidad()`, `nombre(i)` und `existe(nombre)` liefern die
+  Szenenliste. Beim Start von Play kommt `alCargarEscena` mit leerem
+  `anterior`.
+- Die Hintergrundmusik läuft beim Szenenwechsel weiter, wenn die neue Szene
+  keine eigene mitbringt. Hat sie eine eigene Musik-Komponente, spielt diese.
+- **Spieldaten:** `partida()` speichert benannte Werte (Zahl, Text, Ja/Nein
+  oder JSON), die von einer Szene zur nächsten mitgehen und das Neuladen von
+  Skripten überstehen. Sie werden gelöscht, wenn das Spiel stoppt.
+
+```cpp
+partida().fijar("vidas", 3);
+partida().fijarJson("inventario", R"({"llaves":2})");
+int vidas = static_cast<int>(partida().numero("vidas", 3));
+partida().guardar("partidas/ranura1.json");   // relativ zum Spielordner
+partida().cargar("partidas/ranura1.json");    // bei Fehler ändert sich nichts
+```
+
+- **Im Netzwerk:** Der Server ruft `red().cambiarEscenaParaTodos("Nivel 2")`
+  auf. Alle laden die Szene, und wenn alle bereit sind, erhält der Server
+  `alEscenaListaEnTodos`. Während eine Szene lädt, warten eingehende
+  Nachrichten auf die Skripte der neuen Szene und gehen so nicht verloren.
+  Wer spät beitritt, landet direkt in der Szene der Partie.
+- Java: Klassen `Escena` und `Partida` (`Escena.alCargar((escena, anterior) -> { })`,
+  `Partida.fijar("vidas", 3)`). Kotlin: `Escenas.alCargarEscena { escena, anterior -> }`
+  und `Partida`. Rust: `ctx.escenas().al_cargar_escena(...)` und `ctx.partida()`.
+
 ---
 
 ## 14. C++-Skripte: vollständige Referenz

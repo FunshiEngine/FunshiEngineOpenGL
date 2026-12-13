@@ -20,6 +20,11 @@
 #define ISCRIPTBEHAVIOUR_H
 #include "Reflection/BehaviourReflection.h"
 #include "ScriptGameObject.h"
+#include "EscenaScript.h"
+#include "RedScript.h"
+
+#include <functional>
+#include <utility>
 
 class Collider;
 
@@ -83,10 +88,70 @@ public:
     // Ciclo opcional invocado al salir de play mode (limpieza del script).
     virtual void onStop(GameObject* owner) { (void)owner; }
 
+    // --- Tareas (servicios v20) ---
+    // Las funciones pueden ser lambdas con captura. Todo lo pedido es de
+    // este script: se cancela al detenerlo, recargarlo o cambiar de escena.
+    //
+    //   enSegundoPlano([this] { ruta = buscarCamino(); },   // otro hilo
+    //                  [this] { seguir(ruta); });           // hilo principal
+    //
+    // En el trabajo no se usan `api` ni `servicios` (no hacen nada): se leen
+    // los datos antes, se calcula y el resultado se aplica en alTerminar.
+    // Devuelven el id de la tarea, o 0 si no se pudo.
+    int enSegundoPlano(std::function<void()> trabajo,
+                       std::function<void()> alTerminar = {}) {
+        if (!servicios || servicios->version < 20 || !trabajo) return 0;
+        auto* datos = new ParTareas{std::move(trabajo), std::move(alTerminar)};
+        return servicios->tareaEnSegundoPlano(
+            &ParTareas::correrPrimera,
+            datos->segunda ? &ParTareas::correrSegunda : nullptr,
+            &ParTareas::liberar, datos);
+    }
+    // Corre la funcion en el hilo principal antes del proximo onUpdate. Se
+    // puede llamar desde un trabajo en segundo plano.
+    int enHiloPrincipal(std::function<void()> funcion) {
+        if (!servicios || servicios->version < 20 || !funcion) return 0;
+        auto* datos = new ParTareas{std::move(funcion), {}};
+        return servicios->tareaEnHiloPrincipal(&ParTareas::correrPrimera,
+                                               &ParTareas::liberar, datos);
+    }
+    // Corre la funcion pasados esos segundos de juego (la pausa no cuenta).
+    int despues(float segundos, std::function<void()> funcion) {
+        if (!servicios || servicios->version < 20 || !funcion) return 0;
+        auto* datos = new ParTareas{std::move(funcion), {}};
+        return servicios->tareaDespues(segundos, &ParTareas::correrPrimera,
+                                       &ParTareas::liberar, datos);
+    }
+    bool cancelarTarea(int id) {
+        return servicios && servicios->version >= 20 && servicios->tareaCancelar(id);
+    }
+    // Dentro de un trabajo largo: true si se cancelo, para cortar antes.
+    bool tareaCancelada() const {
+        return servicios && servicios->version >= 20 && servicios->tareaCancelada();
+    }
+    bool esHiloPrincipal() const {
+        return !servicios || servicios->version < 20 || servicios->esHiloPrincipal();
+    }
+
+    // --- Red (servicios v21): ver RedScript.h ---
+    MotorScript::Red red() const { return MotorScript::Red(servicios); }
+    // --- Escenas y datos de la partida (v18 y v22): ver EscenaScript.h ---
+    MotorScript::Escenas escenas() const { return MotorScript::Escenas(servicios); }
+    MotorScript::Partida partida() const { return MotorScript::Partida(servicios); }
+
     // Campos editables (SerializeField). Los scripts que usan las macros
     // REFLECT_* la implementan automaticamente; sin reflexion devuelve vacio.
     virtual std::vector<ReflejoScripts::DefCampo> camposReflejados() const {
         return {};
     }
+
+private:
+    struct ParTareas {
+        std::function<void()> primera;
+        std::function<void()> segunda;
+        static void correrPrimera(void* d) { static_cast<ParTareas*>(d)->primera(); }
+        static void correrSegunda(void* d) { static_cast<ParTareas*>(d)->segunda(); }
+        static void liberar(void* d) { delete static_cast<ParTareas*>(d); }
+    };
 };
 #endif

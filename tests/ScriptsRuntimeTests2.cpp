@@ -310,6 +310,168 @@ int main() {
               "compilador");
     }
 
+    // 7b. Tareas desde un script C++ real: el trabajo corre fuera del hilo
+    //     principal, alTerminar y despues vuelven al principal en procesar(),
+    //     y descargar cancela lo que el script dejo pendiente.
+    {
+        Hilos::fijarHiloPrincipal();
+        const std::string fuenteTareas = (dir / "ConTareas.cpp").string();
+        escribirFuente(fuenteTareas, fuenteScriptTareas("ConTareas"));
+        ComportamientoCargado conTareas;
+        std::string errorTareas;
+        const bool okTareas = ScriptRuntime::compilarYCargar(
+            fuenteTareas, "ConTareas", conTareas, errorTareas);
+        CHECK(okTareas, "el script con tareas compila y carga");
+        if (!okTareas) std::cout << "  Error del backend: " << errorTareas << std::endl;
+        if (okTareas && conTareas.valido()) {
+            auto campo = [&](const char* nombre) {
+                for (const auto& v : extraerCampos(conTareas))
+                    if (v.nombre == nombre) return v.como<int>();
+                return -999;
+            };
+            ScriptRuntime::llamarInicio(conTareas, nullptr);
+            CHECK(ScriptRuntime::tareas().activas(conTareas.instancia) == 3,
+                  "onStart dejo 3 tareas del script");
+            for (int i = 0; i < 400 && campo("resultado") == 0; ++i) {
+                ScriptRuntime::tareas().procesar(0.0f);
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            CHECK(campo("resultado") == 5050,
+                  "alTerminar recibe lo calculado en segundo plano");
+            CHECK(campo("hilos") == 11,
+                  "el trabajo corre en otro hilo y alTerminar en el principal");
+            CHECK(campo("esperas") == 0, "despues no corre antes de tiempo");
+            ScriptRuntime::tareas().procesar(0.06f);
+            CHECK(campo("esperas") == 1, "despues(0.05) corre al pasar el tiempo");
+            CHECK(ScriptRuntime::tareas().activas(conTareas.instancia) == 1,
+                  "queda solo la espera larga");
+            ScriptRuntime::descargar(conTareas, nullptr);
+            CHECK(ScriptRuntime::tareas().activas() == 0,
+                  "descargar el script cancela sus tareas");
+            ScriptRuntime::tareas().procesar(5000.0f);
+        }
+    }
+
+    // 7c. Red desde un script C++ real: abre la partida con clave, aprueba o
+    //     rechaza la entrada, recibe un mensaje con tipo y contesta; al
+    //     descargarlo sus oyentes se quitan.
+    {
+        using namespace FunshiRed;
+        const std::string fuenteRed = (dir / "ConRed.cpp").string();
+        escribirFuente(fuenteRed, fuenteScriptRed("ConRed"));
+        ComportamientoCargado conRed;
+        std::string errorRed;
+        const bool okRed =
+            ScriptRuntime::compilarYCargar(fuenteRed, "ConRed", conRed, errorRed);
+        CHECK(okRed, "el script con red compila y carga");
+        if (!okRed) std::cout << "  Error del backend: " << errorRed << std::endl;
+        if (okRed && conRed.valido()) {
+            auto campo = [&](const char* nombre) {
+                for (const auto& v : extraerCampos(conRed))
+                    if (v.nombre == nombre) return v.como<int>();
+                return -999;
+            };
+            RedScripts& global = RedScripts::global();
+            ScriptRuntime::llamarInicio(conRed, nullptr);
+            CHECK(global.esServidor(), "el script abrio la partida");
+            CHECK(global.oyentes(conRed.instancia) == 3, "el script dejo 3 oyentes");
+            const int puerto = global.sesion().puertoLocal();
+
+            SesionRed sesionCliente;
+            RedScripts cliente(sesionCliente);
+            int eco = 0;
+            std::string textoEco;
+            int dc = 0;
+            cliente.suscribir(&dc, AvisoRed::Recibir, "eco", [&](DatosAvisoRed& d) {
+                MotorScript::LectorMensaje m(d.datos, d.tam);
+                eco = m.entero();
+                textoEco = m.texto();
+            });
+            auto bombearRed = [&](std::function<bool()> listo) {
+                for (int i = 0; i < 600 && !listo(); ++i) {
+                    global.actualizar(0.016f);
+                    cliente.actualizar(0.016f);
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                }
+                return listo();
+            };
+            OpcionesConexionRed oc;
+            oc.clave = "sala";
+            oc.datosEntrada = "malo";
+            cliente.conectar("127.0.0.1", puerto, oc);
+            bombearRed([&] { return cliente.estado() == EstadoRed::Desconectado; });
+            CHECK(campo("rechazados") == 1 &&
+                      cliente.ultimoMotivo() == MotivoRed::RechazadoPorServidor,
+                  "el script rechaza al que pide entrar como 'malo'");
+
+            oc.datosEntrada = "Ivan";
+            cliente.conectar("127.0.0.1", puerto, oc);
+            CHECK(bombearRed([&] { return campo("conectados") == 1; }),
+                  "el script se entera de que entro un jugador");
+            MotorScript::EscritorMensaje m;
+            m.entero(21);
+            cliente.enviar(-1, "hola", m.datos(), m.tam(), FunshiRed::CanalRed::EnOrden);
+            CHECK(bombearRed([&] { return eco != 0; }), "el script contesta");
+            CHECK(campo("recibidos") == 1 && campo("ultimo") == 21,
+                  "el script lee el entero del mensaje");
+            CHECK(eco == 42 && textoEco == "eco", "la respuesta llega armada");
+
+            ScriptRuntime::descargar(conRed, nullptr);
+            CHECK(global.oyentes() == 0, "descargar el script quita sus oyentes");
+            global.desconectar();
+        }
+    }
+
+    // 7d. Escenas y datos de la partida desde un script C++ real: avisos de
+    //     carga y descarga con su dueno, y datos que quedan al descargarlo.
+    {
+        const std::string fuenteEsc = (dir / "ConEscenas.cpp").string();
+        escribirFuente(fuenteEsc, fuenteScriptEscenas("ConEscenas"));
+        ComportamientoCargado conEsc;
+        std::string errorEsc;
+        const bool okEsc =
+            ScriptRuntime::compilarYCargar(fuenteEsc, "ConEscenas", conEsc, errorEsc);
+        CHECK(okEsc, "el script con escenas compila y carga");
+        if (!okEsc) std::cout << "  Error del backend: " << errorEsc << std::endl;
+        if (okEsc && conEsc.valido()) {
+            auto campo = [&](const char* nombre) {
+                for (const auto& v : extraerCampos(conEsc))
+                    if (v.nombre == nombre) return v.como<int>();
+                return -999;
+            };
+            DatosPartida::global().limpiar();
+            AvisosEscenaScript& avisos = AvisosEscenaScript::global();
+            ScriptRuntime::llamarInicio(conEsc, nullptr);
+            CHECK(avisos.oyentes(conEsc.instancia) == 2, "el script dejo 2 oyentes de escena");
+            CHECK(campo("vidas") == 3, "el script guarda y lee un numero de la partida");
+            CHECK(campo("tipoInventario") == 4, "el JSON queda como JSON");
+            CHECK(campo("porDefectoBien") == 1, "texto por defecto y lista de claves");
+
+            AvisosEscenaScript::Datos descargar;
+            descargar.aviso = AvisosEscenaScript::Aviso::DescargarEscena;
+            descargar.escena = "Nivel 1";
+            descargar.otra = "Nivel 2";
+            avisos.emitir(descargar);
+            CHECK(campo("descargas") == 1 && campo("cargas") == 0,
+                  "el aviso de descarga llega solo a su oyente");
+            CHECK(DatosPartida::global().logico("salio"),
+                  "el oyente escribe en la partida");
+            AvisosEscenaScript::Datos cargar;
+            cargar.aviso = AvisosEscenaScript::Aviso::CargarEscena;
+            cargar.escena = "Nivel 2";
+            cargar.otra = "Nivel 1";
+            avisos.emitir(cargar);
+            CHECK(campo("cargas") == 1 && campo("anteriorBien") == 1,
+                  "el aviso de carga trae la escena y la anterior");
+
+            ScriptRuntime::descargar(conEsc, nullptr);
+            CHECK(avisos.oyentes() == 0, "descargar el script quita sus oyentes de escena");
+            CHECK(DatosPartida::global().numero("vidas") == 3,
+                  "los datos de la partida quedan al descargar el script");
+            DatosPartida::global().limpiar();
+        }
+    }
+
     // 8. Limpieza.
     fs::remove_all(dir, ec);
 

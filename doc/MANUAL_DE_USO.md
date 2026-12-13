@@ -1306,6 +1306,124 @@ ejecuta durante Depuración y Juego.
   el panel del componente no los repite: queda con el fuente asignado y sus
   SerializeField.
 
+### Tareas en segundo plano
+
+Un calculo largo (buscar un camino, generar un mapa, leer un archivo grande)
+no tiene que trabar el juego. El script lo manda a otro hilo y recibe el
+resultado en el hilo principal:
+
+```cpp
+enSegundoPlano([this] { ruta = buscarCamino(destino); },  // otro hilo
+               [this] { seguir(ruta); });                  // hilo principal
+despues(2.0f, [this] { abrirPuerta(); });   // a los 2 s de juego (la pausa no cuenta)
+```
+
+- En el trabajo no se usan `api` ni `servicios`: fuera del hilo principal no
+  hacen nada y dejan un aviso en el log. Se leen los datos antes, se calcula y
+  el resultado se aplica en la segunda funcion.
+- `enHiloPrincipal(f)` corre `f` antes del proximo `onUpdate` y se puede
+  llamar desde un trabajo. `cancelarTarea(id)` cancela; dentro de un trabajo
+  largo, `tareaCancelada()` dice si conviene cortar. `esHiloPrincipal()` dice
+  en que hilo se esta.
+- Todo lo pedido es del script: se cancela solo al detenerlo, recargarlo o
+  cambiar de escena.
+- Java: `Nativo.tareaEnSegundoPlano(trabajo, alTerminar)`,
+  `Nativo.tareaDespues(segundos, f)`, etc. Kotlin: `Tareas.enSegundoPlano({ ... }) { r -> ... }`.
+  Rust: `ctx.tareas().en_segundo_plano(...)`.
+
+### Partidas en red
+
+Un jugador abre la partida (servidor) y los demas se conectan. Los mensajes
+llevan un tipo (un nombre) y datos armados con `EscritorMensaje`; se leen con
+`LectorMensaje` en el mismo orden.
+
+```cpp
+void onStart(GameObject*) override {
+    red().alConectarJugador([](int jugador) { /* entro alguien */ });
+    red().alRecibir("disparo", [this](int jugador, MotorScript::LectorMensaje& m) {
+        float x = m.real();
+        float z = m.real();
+        disparar(jugador, x, z);
+    });
+    red().iniciarServidor(7777);              // o red().conectar("192.168.0.10", 7777)
+}
+// ...
+red().enviarATodos("disparo",
+                   MotorScript::EscritorMensaje().real(x).real(z),
+                   MotorScript::CanalRed::EnOrden);
+```
+
+- `iniciarServidor(puerto, maxJugadores, clave, idJuego, dedicado)`: con
+  `clave` solo entra quien la sabe; `idJuego` distinto de 0 deja afuera a otros
+  juegos; `dedicado` hace que el servidor no juegue. `conectar(direccion,
+  puerto, clave, datosEntrada)` acepta una IP o un nombre; `datosEntrada` llega
+  al servidor, que decide con `alPedirEntrada`. `desconectar()` cierra.
+- Canales: `NoConfiable` (puede perderse; para posiciones que se mandan
+  seguido, hasta 1100 bytes), `Confiable` (llega siempre) y `EnOrden` (llega
+  siempre y en orden).
+- `enviar(jugador, ...)` manda a uno; `enviarATodos` manda del servidor a
+  todos, o del cliente al servidor. El servidor es el jugador 0.
+- Avisos: `alConectarJugador`, `alDesconectarJugador(jugador, motivo)`,
+  `alConectarse`, `alFallarConexion(motivo)`, `alPerderConexion(motivo)`,
+  `alPedirEntrada(jugador, texto)` y `alEscenaListaEnTodos(escena)`. Cada uno
+  devuelve un id para `quitarOyente`. Los oyentes son del script: se quitan
+  solos al detenerlo o recargarlo.
+- La partida sigue al cambiar de escena y durante la pausa (los mensajes que
+  llegan en pausa esperan a que el juego siga). Se cierra al detener el juego.
+- `miId()`, `jugadores()`, `ping(jugador)`, `perdida(jugador)` y
+  `ultimoMotivo()` dan el estado de la partida.
+- Las funciones de red anteriores de la tabla `servicios` (`redIniciarHost`,
+  `redConectar`, `redEnviar`, `redRecibir`...) siguen andando.
+- Java y Kotlin usan la clase `Red`: `Red.iniciarServidor(7777)`,
+  `Red.alRecibir("disparo", (jugador, m) -> { float x = m.real(); })`.
+  Rust: `ctx.red()` con `Escritor` y `Lector`.
+- Lo que se manda son mensajes: cada script decide que objetos actualiza con
+  ellos. No hay objetos que se copien solos de una maquina a otra.
+
+### Escenas y datos de la partida
+
+Un proyecto puede tener varias escenas. Desde los scripts:
+
+```cpp
+escenas().cargar("Nivel 2");      // por nombre o id, al terminar el frame
+escenas().cargarIndice(1);        // por posicion en la lista del proyecto
+escenas().recargar();             // la misma escena desde el principio
+
+escenas().alCargarEscena([this](const std::string& escena, const std::string& anterior) {
+    // la escena nueva esta abierta y todos sus scripts pasaron por onStart
+});
+escenas().alDescargarEscena([this](const std::string& escena, const std::string& siguiente) {
+    partida().fijar("vidas", vidas);  // antes de que se detengan los scripts
+});
+```
+
+- Solo vale el primer pedido de cambio de cada frame. `actual()`,
+  `actualId()`, `actualIndice()`, `cantidad()`, `nombre(i)` y `existe(nombre)`
+  dan la lista de escenas. Al entrar en Play, `alCargarEscena` llega con
+  `anterior` vacio.
+- La musica de fondo sigue sonando al cambiar de escena si la escena nueva no
+  trae otra. Si trae su propio componente Musica, suena esa.
+- **Datos de la partida:** `partida()` guarda valores con nombre (numero,
+  texto, si/no o JSON) que pasan de una escena a otra y sobreviven a las
+  recargas de scripts. Se borran al detener el juego.
+
+```cpp
+partida().fijar("vidas", 3);
+partida().fijarJson("inventario", R"({"llaves":2})");
+int vidas = static_cast<int>(partida().numero("vidas", 3));
+partida().guardar("partidas/ranura1.json");   // relativo a la carpeta del juego
+partida().cargar("partidas/ranura1.json");    // si falla, no cambia nada
+```
+
+- **En red:** el servidor llama a `red().cambiarEscenaParaTodos("Nivel 2")`.
+  Todos cargan la escena y, cuando estan todos listos, el servidor recibe
+  `alEscenaListaEnTodos`. Mientras una escena carga, los mensajes que llegan
+  esperan a los scripts de la escena nueva, asi que no se pierden. Quien entra
+  tarde va directo a la escena de la partida.
+- Java: clases `Escena` y `Partida` (`Escena.alCargar((escena, anterior) -> { })`,
+  `Partida.fijar("vidas", 3)`). Kotlin: `Escenas.alCargarEscena { escena, anterior -> }`
+  y `Partida`. Rust: `ctx.escenas().al_cargar_escena(...)` y `ctx.partida()`.
+
 ---
 
 ## 14. Scripting C++: referencia completa

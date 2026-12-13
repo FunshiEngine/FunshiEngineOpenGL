@@ -169,6 +169,8 @@ pub struct ScriptServices {
     pub red_mi_peer_id: extern "C" fn() -> c_int,
     pub red_cantidad_peers: extern "C" fn() -> c_int,
     pub red_enviar: extern "C" fn(c_int, *const c_void, c_int, bool) -> bool,
+    // Bytes leidos, 0 sin mensajes, o -tam si el buffer no alcanza (el
+    // mensaje queda en la cola).
     pub red_recibir: extern "C" fn(*mut c_int, *mut c_void, c_int) -> c_int,
     pub objetos_por_etiqueta: extern "C" fn(*const c_char, *mut *mut c_void, c_int) -> c_int,
     pub objetos_por_nombre: extern "C" fn(*const c_char, *mut *mut c_void, c_int) -> c_int,
@@ -208,6 +210,49 @@ pub struct ScriptServices {
     pub niebla_inicio: extern "C" fn() -> f32,
     pub niebla_fin: extern "C" fn() -> f32,
     pub fijar_distancia_niebla: extern "C" fn(f32, f32),
+    // v20: tareas en segundo plano (ver Tareas).
+    pub tarea_en_segundo_plano: extern "C" fn(FuncionTarea, FuncionTarea, FuncionTarea, *mut c_void) -> c_int,
+    pub tarea_en_hilo_principal: extern "C" fn(FuncionTarea, FuncionTarea, *mut c_void) -> c_int,
+    pub tarea_despues: extern "C" fn(f32, FuncionTarea, FuncionTarea, *mut c_void) -> c_int,
+    pub tarea_cancelar: extern "C" fn(c_int) -> bool,
+    pub tarea_cancelada: extern "C" fn() -> bool,
+    pub es_hilo_principal: extern "C" fn() -> bool,
+    // v21: red para partidas (ver Red).
+    pub red_iniciar_servidor: extern "C" fn(c_int, c_int, *const c_char, u32, *const c_char, bool) -> bool,
+    pub red_conectar_a: extern "C" fn(*const c_char, c_int, *const c_char, *const c_char, u32) -> bool,
+    pub red_expulsar: extern "C" fn(c_int) -> bool,
+    pub red_jugadores: extern "C" fn(*mut c_int, c_int) -> c_int,
+    pub red_ping: extern "C" fn(c_int) -> f32,
+    pub red_perdida: extern "C" fn(c_int) -> f32,
+    pub red_ultimo_motivo: extern "C" fn() -> c_int,
+    pub red_enviar_mensaje: extern "C" fn(c_int, *const c_char, *const c_void, c_int, c_int) -> bool,
+    pub red_recibir_mensaje: extern "C" fn(*mut c_int, *mut c_char, c_int, *mut c_int, *mut c_void, c_int, *mut c_int) -> c_int,
+    pub red_suscribir: extern "C" fn(c_int, *const c_char, OyenteRedC, FuncionTarea, *mut c_void) -> c_int,
+    pub red_desuscribir: extern "C" fn(c_int) -> bool,
+    // v22: escenas y datos de la partida (ver Escenas y Partida).
+    pub cargar_escena_indice: extern "C" fn(c_int) -> bool,
+    pub recargar_escena: extern "C" fn() -> bool,
+    pub escena_actual_id: extern "C" fn() -> *const c_char,
+    pub escena_actual_indice: extern "C" fn() -> c_int,
+    pub existe_escena: extern "C" fn(*const c_char) -> bool,
+    pub escena_suscribir: extern "C" fn(c_int, OyenteEscenaC, FuncionTarea, *mut c_void) -> c_int,
+    pub escena_desuscribir: extern "C" fn(c_int) -> bool,
+    pub red_cambiar_escena_para_todos: extern "C" fn(*const c_char) -> bool,
+    pub partida_fijar_numero: extern "C" fn(*const c_char, f64) -> bool,
+    pub partida_fijar_texto: extern "C" fn(*const c_char, *const c_char) -> bool,
+    pub partida_fijar_logico: extern "C" fn(*const c_char, bool) -> bool,
+    pub partida_fijar_json: extern "C" fn(*const c_char, *const c_char) -> bool,
+    pub partida_tipo: extern "C" fn(*const c_char) -> c_int,
+    pub partida_numero: extern "C" fn(*const c_char, f64) -> f64,
+    pub partida_texto: extern "C" fn(*const c_char) -> *const c_char,
+    pub partida_logico: extern "C" fn(*const c_char, bool) -> bool,
+    pub partida_json: extern "C" fn(*const c_char) -> *const c_char,
+    pub partida_borrar: extern "C" fn(*const c_char) -> bool,
+    pub partida_limpiar: extern "C" fn(),
+    pub partida_cantidad: extern "C" fn() -> c_int,
+    pub partida_clave: extern "C" fn(c_int) -> *const c_char,
+    pub partida_guardar: extern "C" fn(*const c_char) -> bool,
+    pub partida_cargar: extern "C" fn(*const c_char) -> bool,
     pub version: c_int,
 }
 
@@ -350,6 +395,63 @@ impl Escenas {
         Self::texto(unsafe { ((*self.srv).nombre_escena)(indice) })
     }
 
+    fn v22(&self) -> bool {
+        !self.srv.is_null() && unsafe { (*self.srv).version } >= 22
+    }
+
+    /// Como `cargar`, por posicion en la lista de escenas del proyecto. Solo
+    /// vale el primer pedido de cada frame.
+    pub fn cargar_indice(&self, indice: i32) -> bool {
+        self.v22() && unsafe { ((*self.srv).cargar_escena_indice)(indice) }
+    }
+
+    /// Vuelve a cargar la escena abierta desde el principio.
+    pub fn recargar(&self) -> bool {
+        self.v22() && unsafe { ((*self.srv).recargar_escena)() }
+    }
+
+    pub fn actual_id(&self) -> String {
+        if !self.v22() { return String::new(); }
+        Self::texto(unsafe { ((*self.srv).escena_actual_id)() })
+    }
+
+    /// Posicion de la escena abierta (-1 sin escenas).
+    pub fn actual_indice(&self) -> i32 {
+        if !self.v22() { return -1; }
+        unsafe { ((*self.srv).escena_actual_indice)() }
+    }
+
+    pub fn existe(&self, nombre_o_id: &str) -> bool {
+        if !self.v22() { return false; }
+        let c = cadena(nombre_o_id);
+        unsafe { ((*self.srv).existe_escena)(c.as_ptr()) }
+    }
+
+    fn suscribir(&self, aviso: i32, f: OyenteEscena) -> i32 {
+        if !self.v22() { return 0; }
+        let d = Box::into_raw(Box::new(f)) as *mut c_void;
+        unsafe {
+            ((*self.srv).escena_suscribir)(aviso, Some(llamar_oyente_escena),
+                                           Some(liberar_oyente_escena), d)
+        }
+    }
+
+    /// La escena nueva esta abierta y todos sus scripts pasaron por
+    /// `iniciar` (tambien al entrar en Play): (escena, anterior). anterior es
+    /// "" al entrar en Play. El oyente es de este script y se quita solo.
+    pub fn al_cargar_escena<F: FnMut(&str, &str) + 'static>(&self, f: F) -> i32 {
+        self.suscribir(1, Box::new(f))
+    }
+
+    /// Se deja la escena, antes de detener sus scripts: (escena, siguiente).
+    pub fn al_descargar_escena<F: FnMut(&str, &str) + 'static>(&self, f: F) -> i32 {
+        self.suscribir(2, Box::new(f))
+    }
+
+    pub fn quitar_oyente(&self, id: i32) -> bool {
+        self.v22() && unsafe { ((*self.srv).escena_desuscribir)(id) }
+    }
+
     /// Luz ambiente de la escena abierta (colores de 0 a 1).
     pub fn luz_ambiente(&self) -> Vec3 {
         if !self.disponible() { return Vec3::default(); }
@@ -390,6 +492,574 @@ impl Escenas {
     }
 }
 
+pub type FuncionTarea = Option<extern "C" fn(*mut c_void)>;
+
+// --- Escenas y partida (v22) --------------------------------------------------
+
+#[repr(C)]
+pub struct AvisoEscenaC {
+    pub aviso: c_int,
+    pub escena: *const c_char,
+    pub otra: *const c_char,
+}
+
+pub type OyenteEscenaC = Option<extern "C" fn(*mut c_void, *const AvisoEscenaC)>;
+
+type OyenteEscena = Box<dyn FnMut(&str, &str)>;
+
+extern "C" fn llamar_oyente_escena(d: *mut c_void, a: *const AvisoEscenaC) {
+    if d.is_null() || a.is_null() { return; }
+    let f = unsafe { &mut *(d as *mut OyenteEscena) };
+    let a = unsafe { &*a };
+    let escena = texto_c(a.escena);
+    let otra = texto_c(a.otra);
+    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&escena, &otra))).is_err() {
+        eprintln!("[escenas] un oyente de escena de Rust entro en panico");
+    }
+}
+
+extern "C" fn liberar_oyente_escena(d: *mut c_void) {
+    drop(unsafe { Box::from_raw(d as *mut OyenteEscena) });
+}
+
+/// Que hay guardado en una clave de la partida.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TipoDato {
+    Ninguno = 0,
+    Numero = 1,
+    Texto = 2,
+    Logico = 3,
+    /// Una lista o un objeto.
+    Json = 4,
+}
+
+/// Datos de la partida: pasan de una escena a otra y sobreviven a las
+/// recargas de scripts; se borran al detener el juego. Claves de 1 a 256
+/// letras. Todo desde el hilo principal.
+///
+/// ```ignore
+/// let partida = ctx.partida();
+/// partida.fijar_numero("vidas", 3.0);
+/// let vidas = partida.numero("vidas", 3.0) as i32;
+/// partida.guardar("partidas/ranura1.json");
+/// ```
+pub struct Partida {
+    srv: *const ScriptServices,
+}
+
+impl Partida {
+    fn disponible(&self) -> bool {
+        !self.srv.is_null() && unsafe { (*self.srv).version } >= 22
+    }
+
+    pub fn fijar_numero(&self, clave: &str, valor: f64) -> bool {
+        if !self.disponible() { return false; }
+        let c = cadena(clave);
+        unsafe { ((*self.srv).partida_fijar_numero)(c.as_ptr(), valor) }
+    }
+    pub fn fijar_texto(&self, clave: &str, valor: &str) -> bool {
+        if !self.disponible() { return false; }
+        let (c, v) = (cadena(clave), cadena(valor));
+        unsafe { ((*self.srv).partida_fijar_texto)(c.as_ptr(), v.as_ptr()) }
+    }
+    pub fn fijar_logico(&self, clave: &str, valor: bool) -> bool {
+        if !self.disponible() { return false; }
+        let c = cadena(clave);
+        unsafe { ((*self.srv).partida_fijar_logico)(c.as_ptr(), valor) }
+    }
+    /// false si `json` no es JSON valido.
+    pub fn fijar_json(&self, clave: &str, json: &str) -> bool {
+        if !self.disponible() { return false; }
+        let (c, j) = (cadena(clave), cadena(json));
+        unsafe { ((*self.srv).partida_fijar_json)(c.as_ptr(), j.as_ptr()) }
+    }
+
+    pub fn tipo(&self, clave: &str) -> TipoDato {
+        if !self.disponible() { return TipoDato::Ninguno; }
+        let c = cadena(clave);
+        match unsafe { ((*self.srv).partida_tipo)(c.as_ptr()) } {
+            1 => TipoDato::Numero,
+            2 => TipoDato::Texto,
+            3 => TipoDato::Logico,
+            4 => TipoDato::Json,
+            _ => TipoDato::Ninguno,
+        }
+    }
+    pub fn existe(&self, clave: &str) -> bool { self.tipo(clave) != TipoDato::Ninguno }
+
+    /// Sin la clave, o de otro tipo: `por_defecto`.
+    pub fn numero(&self, clave: &str, por_defecto: f64) -> f64 {
+        if !self.disponible() { return por_defecto; }
+        let c = cadena(clave);
+        unsafe { ((*self.srv).partida_numero)(c.as_ptr(), por_defecto) }
+    }
+    /// None sin la clave o si no es texto.
+    pub fn texto(&self, clave: &str) -> Option<String> {
+        if !self.disponible() { return None; }
+        let c = cadena(clave);
+        let p = unsafe { ((*self.srv).partida_texto)(c.as_ptr()) };
+        if p.is_null() { None } else { Some(texto_c(p)) }
+    }
+    pub fn logico(&self, clave: &str, por_defecto: bool) -> bool {
+        if !self.disponible() { return por_defecto; }
+        let c = cadena(clave);
+        unsafe { ((*self.srv).partida_logico)(c.as_ptr(), por_defecto) }
+    }
+    /// Cualquier valor como JSON; None sin la clave.
+    pub fn json(&self, clave: &str) -> Option<String> {
+        if !self.disponible() { return None; }
+        let c = cadena(clave);
+        let p = unsafe { ((*self.srv).partida_json)(c.as_ptr()) };
+        if p.is_null() { None } else { Some(texto_c(p)) }
+    }
+
+    pub fn borrar(&self, clave: &str) -> bool {
+        if !self.disponible() { return false; }
+        let c = cadena(clave);
+        unsafe { ((*self.srv).partida_borrar)(c.as_ptr()) }
+    }
+    pub fn limpiar(&self) {
+        if self.disponible() { unsafe { ((*self.srv).partida_limpiar)() } }
+    }
+    pub fn cantidad(&self) -> i32 {
+        if !self.disponible() { return 0; }
+        unsafe { ((*self.srv).partida_cantidad)() }
+    }
+    /// En orden alfabetico.
+    pub fn claves(&self) -> Vec<String> {
+        (0..self.cantidad())
+            .map(|i| texto_c(unsafe { ((*self.srv).partida_clave)(i) }))
+            .collect()
+    }
+
+    /// Todo a un archivo JSON (relativo a la carpeta del juego) y de vuelta.
+    /// `cargar` reemplaza todo y, si falla, no cambia nada.
+    pub fn guardar(&self, ruta: &str) -> bool {
+        if !self.disponible() { return false; }
+        let r = cadena(ruta);
+        unsafe { ((*self.srv).partida_guardar)(r.as_ptr()) }
+    }
+    pub fn cargar(&self, ruta: &str) -> bool {
+        if !self.disponible() { return false; }
+        let r = cadena(ruta);
+        unsafe { ((*self.srv).partida_cargar)(r.as_ptr()) }
+    }
+}
+
+/// Tareas del script: trabajo en otro hilo, vuelta al hilo principal y
+/// esperas. Todo lo pedido es de este script y se cancela al detenerlo,
+/// recargarlo o cambiar de escena. En el trabajo no se usan Entidad, Input
+/// ni Escenas (no hacen nada): se calcula y el resultado llega a
+/// `al_terminar`, que corre en el hilo principal.
+///
+/// ```ignore
+/// let ruta_objetivo = objetivo;
+/// ctx.tareas().en_segundo_plano(move || buscar_camino(ruta_objetivo),
+///                               move |ruta| println!("{} pasos", ruta.len()));
+/// ```
+#[derive(Clone, Copy)]
+pub struct Tareas {
+    srv: *const ScriptServices,
+}
+
+// La tabla es del motor y vive mientras corre el juego; las funciones de
+// tareas se pueden llamar desde cualquier hilo.
+unsafe impl Send for Tareas {}
+unsafe impl Sync for Tareas {}
+
+struct EstadoTarea<T, F, G> {
+    trabajo: Option<F>,
+    resultado: Option<T>,
+    al_terminar: Option<G>,
+}
+
+fn sin_panico(que: &str, f: impl FnOnce()) {
+    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).is_err() {
+        eprintln!("[tareas] el {} de una tarea de Rust entro en panico", que);
+    }
+}
+
+extern "C" fn correr_trabajo<T, F: FnOnce() -> T, G: FnOnce(T)>(d: *mut c_void) {
+    let estado = unsafe { &mut *(d as *mut EstadoTarea<T, F, G>) };
+    sin_panico("trabajo", || {
+        if let Some(t) = estado.trabajo.take() { estado.resultado = Some(t()); }
+    });
+}
+
+extern "C" fn correr_al_terminar<T, F: FnOnce() -> T, G: FnOnce(T)>(d: *mut c_void) {
+    let estado = unsafe { &mut *(d as *mut EstadoTarea<T, F, G>) };
+    sin_panico("al_terminar", || {
+        if let (Some(r), Some(g)) = (estado.resultado.take(), estado.al_terminar.take()) { g(r); }
+    });
+}
+
+extern "C" fn liberar_estado<T, F, G>(d: *mut c_void) {
+    drop(unsafe { Box::from_raw(d as *mut EstadoTarea<T, F, G>) });
+}
+
+extern "C" fn correr_funcion<F: FnOnce()>(d: *mut c_void) {
+    let f = unsafe { &mut *(d as *mut Option<F>) };
+    sin_panico("codigo", || { if let Some(f) = f.take() { f(); } });
+}
+
+extern "C" fn liberar_funcion<F>(d: *mut c_void) {
+    drop(unsafe { Box::from_raw(d as *mut Option<F>) });
+}
+
+impl Tareas {
+    fn disponible(&self) -> bool {
+        !self.srv.is_null() && unsafe { (*self.srv).version } >= 20
+    }
+
+    /// Corre `trabajo` en otro hilo y despues `al_terminar(resultado)` en el
+    /// hilo principal. Devuelve el id de la tarea, o 0 si no se pudo.
+    pub fn en_segundo_plano<T, F, G>(&self, trabajo: F, al_terminar: G) -> i32
+    where
+        T: Send + 'static,
+        F: FnOnce() -> T + Send + 'static,
+        G: FnOnce(T) + 'static,
+    {
+        if !self.disponible() { return 0; }
+        let estado: Box<EstadoTarea<T, F, G>> =
+            Box::new(EstadoTarea { trabajo: Some(trabajo), resultado: None, al_terminar: Some(al_terminar) });
+        let d = Box::into_raw(estado) as *mut c_void;
+        unsafe {
+            ((*self.srv).tarea_en_segundo_plano)(
+                Some(correr_trabajo::<T, F, G>),
+                Some(correr_al_terminar::<T, F, G>),
+                Some(liberar_estado::<T, F, G>),
+                d,
+            )
+        }
+    }
+
+    /// Corre `f` en el hilo principal antes del proximo actualizar. Se puede
+    /// llamar desde un trabajo en segundo plano.
+    pub fn en_hilo_principal<F: FnOnce() + Send + 'static>(&self, f: F) -> i32 {
+        if !self.disponible() { return 0; }
+        let d = Box::into_raw(Box::new(Some(f))) as *mut c_void;
+        unsafe { ((*self.srv).tarea_en_hilo_principal)(Some(correr_funcion::<F>), Some(liberar_funcion::<F>), d) }
+    }
+
+    /// Corre `f` pasados esos segundos de juego (la pausa no cuenta).
+    pub fn despues<F: FnOnce() + 'static>(&self, segundos: f32, f: F) -> i32 {
+        if !self.disponible() { return 0; }
+        let d = Box::into_raw(Box::new(Some(f))) as *mut c_void;
+        unsafe { ((*self.srv).tarea_despues)(segundos, Some(correr_funcion::<F>), Some(liberar_funcion::<F>), d) }
+    }
+
+    pub fn cancelar(&self, id: i32) -> bool {
+        self.disponible() && unsafe { ((*self.srv).tarea_cancelar)(id) }
+    }
+
+    /// Dentro de un trabajo largo: true si se cancelo, para cortar antes.
+    pub fn cancelada(&self) -> bool {
+        self.disponible() && unsafe { ((*self.srv).tarea_cancelada)() }
+    }
+
+    pub fn es_hilo_principal(&self) -> bool {
+        !self.disponible() || unsafe { ((*self.srv).es_hilo_principal)() }
+    }
+}
+
+// --- Red (v21) ---------------------------------------------------------------
+
+#[repr(C)]
+pub struct AvisoRedC {
+    pub aviso: c_int,
+    pub jugador: c_int,
+    pub motivo: c_int,
+    pub tipo: *const c_char,
+    pub datos: *const c_void,
+    pub tam: c_int,
+    pub canal: c_int,
+    pub texto: *const c_char,
+    pub aceptar: bool,
+}
+
+pub type OyenteRedC = Option<extern "C" fn(*mut c_void, *mut AvisoRedC)>;
+
+/// Como viaja un mensaje.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Canal {
+    /// Puede perderse (posiciones que se mandan seguido). Hasta 1100 bytes.
+    NoConfiable = 0,
+    /// Llega siempre, en cualquier orden.
+    Confiable = 1,
+    /// Llega siempre y en el orden en que se mando.
+    EnOrden = 2,
+}
+
+/// Por que se corto o fallo una conexion.
+pub mod motivo {
+    pub const NINGUNO: i32 = 0;
+    pub const CERRADA_POR_OTRO: i32 = 1;
+    pub const SIN_RESPUESTA: i32 = 2;
+    pub const SERVIDOR_LLENO: i32 = 3;
+    pub const VERSION_DISTINTA: i32 = 4;
+    pub const JUEGO_DISTINTO: i32 = 5;
+    pub const CLAVE_INCORRECTA: i32 = 6;
+    pub const ENVIO_PERDIDO: i32 = 7;
+    pub const CERRADA_LOCAL: i32 = 8;
+    pub const RECHAZADO_POR_SERVIDOR: i32 = 9;
+    pub const EXPULSADO: i32 = 10;
+    pub const NOMBRE_NO_RESUELTO: i32 = 11;
+    pub const SIN_ENTRADA: i32 = 12;
+}
+
+/// Arma un mensaje: numeros en little-endian, textos con su largo delante.
+#[derive(Default, Clone)]
+pub struct Escritor {
+    bytes: Vec<u8>,
+}
+
+impl Escritor {
+    pub fn new() -> Self { Self::default() }
+    pub fn entero(&mut self, v: i32) -> &mut Self { self.bytes.extend_from_slice(&v.to_le_bytes()); self }
+    pub fn real(&mut self, v: f32) -> &mut Self { self.bytes.extend_from_slice(&v.to_le_bytes()); self }
+    pub fn logico(&mut self, v: bool) -> &mut Self { self.bytes.push(v as u8); self }
+    pub fn texto(&mut self, v: &str) -> &mut Self {
+        let b = v.as_bytes();
+        let n = b.len().min(65535);
+        self.bytes.extend_from_slice(&(n as u16).to_le_bytes());
+        self.bytes.extend_from_slice(&b[..n]);
+        self
+    }
+    pub fn bytes(&mut self, v: &[u8]) -> &mut Self { self.bytes.extend_from_slice(v); self }
+    pub fn datos(&self) -> &[u8] { &self.bytes }
+}
+
+/// Lee un mensaje en el mismo orden en que se armo. Si faltan datos
+/// devuelve 0, false o "" y `ok()` pasa a false.
+pub struct Lector<'a> {
+    datos: &'a [u8],
+    pos: usize,
+    ok: bool,
+}
+
+impl<'a> Lector<'a> {
+    pub fn new(datos: &'a [u8]) -> Self { Lector { datos, pos: 0, ok: true } }
+    fn tomar(&mut self, n: usize) -> Option<&'a [u8]> {
+        if self.pos + n > self.datos.len() { self.ok = false; self.pos = self.datos.len(); return None; }
+        let s = &self.datos[self.pos..self.pos + n];
+        self.pos += n;
+        Some(s)
+    }
+    pub fn entero(&mut self) -> i32 {
+        self.tomar(4).map(|b| i32::from_le_bytes([b[0], b[1], b[2], b[3]])).unwrap_or(0)
+    }
+    pub fn real(&mut self) -> f32 {
+        self.tomar(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).unwrap_or(0.0)
+    }
+    pub fn logico(&mut self) -> bool { self.tomar(1).map(|b| b[0] != 0).unwrap_or(false) }
+    pub fn texto(&mut self) -> String {
+        let n = match self.tomar(2) { Some(b) => u16::from_le_bytes([b[0], b[1]]) as usize, None => return String::new() };
+        self.tomar(n).map(|b| String::from_utf8_lossy(b).into_owned()).unwrap_or_default()
+    }
+    pub fn datos(&self) -> &'a [u8] { self.datos }
+    pub fn quedan(&self) -> usize { self.datos.len() - self.pos }
+    pub fn ok(&self) -> bool { self.ok }
+}
+
+type OyenteRed = Box<dyn FnMut(&mut AvisoRedC)>;
+
+extern "C" fn llamar_oyente_red(d: *mut c_void, a: *mut AvisoRedC) {
+    if d.is_null() || a.is_null() { return; }
+    let f = unsafe { &mut *(d as *mut OyenteRed) };
+    let a = unsafe { &mut *a };
+    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(a))).is_err() {
+        eprintln!("[red] un oyente de red de Rust entro en panico");
+    }
+}
+
+extern "C" fn liberar_oyente_red(d: *mut c_void) {
+    drop(unsafe { Box::from_raw(d as *mut OyenteRed) });
+}
+
+fn texto_c(p: *const c_char) -> String {
+    if p.is_null() { String::new() } else { unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned() }
+}
+
+fn cadena(s: &str) -> CString { CString::new(s).unwrap_or_default() }
+
+/// Partidas en red. Los oyentes son de este script: se quitan solos al
+/// detenerlo, recargarlo o cambiar de escena. Todo desde el hilo principal.
+///
+/// ```ignore
+/// let red = ctx.red();
+/// red.iniciar_servidor(7777, 8, "");
+/// red.al_recibir("disparo", |jugador, m| { let x = m.real(); });
+/// red.enviar_a_todos("disparo", Escritor::new().real(1.5).datos(), Canal::EnOrden);
+/// ```
+#[derive(Clone, Copy)]
+pub struct Red {
+    srv: *const ScriptServices,
+}
+
+impl Red {
+    /// false si este motor no trae la red nueva.
+    pub fn disponible(&self) -> bool {
+        !self.srv.is_null() && unsafe { (*self.srv).version } >= 21
+    }
+
+    /// Abre la partida. clave vacia: entra cualquiera.
+    pub fn iniciar_servidor(&self, puerto: i32, max_jugadores: i32, clave: &str) -> bool {
+        self.iniciar_servidor_con(puerto, max_jugadores, clave, 0, false, "")
+    }
+
+    /// id_juego != 0 deja afuera a otros juegos; dedicado: el servidor no juega.
+    pub fn iniciar_servidor_con(&self, puerto: i32, max_jugadores: i32, clave: &str, id_juego: u32,
+                                dedicado: bool, ip_escucha: &str) -> bool {
+        if !self.disponible() { return false; }
+        let (c, ip) = (cadena(clave), cadena(ip_escucha));
+        unsafe { ((*self.srv).red_iniciar_servidor)(puerto, max_jugadores, c.as_ptr(), id_juego, ip.as_ptr(), !dedicado) }
+    }
+
+    /// direccion: IP o nombre. datos_entrada llega al servidor (al_pedir_entrada).
+    pub fn conectar(&self, direccion: &str, puerto: i32, clave: &str, datos_entrada: &str) -> bool {
+        self.conectar_con(direccion, puerto, clave, datos_entrada, 0)
+    }
+
+    pub fn conectar_con(&self, direccion: &str, puerto: i32, clave: &str, datos_entrada: &str,
+                        id_juego: u32) -> bool {
+        if !self.disponible() { return false; }
+        let (d, c, e) = (cadena(direccion), cadena(clave), cadena(datos_entrada));
+        unsafe { ((*self.srv).red_conectar_a)(d.as_ptr(), puerto, c.as_ptr(), e.as_ptr(), id_juego) }
+    }
+
+    pub fn desconectar(&self) { if self.disponible() { unsafe { ((*self.srv).red_cerrar)() } } }
+    pub fn expulsar(&self, jugador: i32) -> bool {
+        self.disponible() && unsafe { ((*self.srv).red_expulsar)(jugador) }
+    }
+    fn estado(&self) -> i32 { if self.disponible() { unsafe { ((*self.srv).red_estado)() } } else { 0 } }
+    pub fn es_servidor(&self) -> bool { self.estado() == 1 }
+    pub fn conectando(&self) -> bool { self.estado() == 2 }
+    pub fn esta_conectado(&self) -> bool { self.estado() == 3 }
+    pub fn en_partida(&self) -> bool { self.es_servidor() || self.esta_conectado() }
+    /// 0 el servidor, 1.. los clientes, -1 sin partida.
+    pub fn mi_id(&self) -> i32 { if self.disponible() { unsafe { ((*self.srv).red_mi_peer_id)() } } else { -1 } }
+    pub fn jugadores(&self) -> Vec<i32> {
+        if !self.disponible() { return Vec::new(); }
+        let n = unsafe { ((*self.srv).red_jugadores)(std::ptr::null_mut(), 0) };
+        let mut v = vec![0i32; n.max(0) as usize];
+        let m = unsafe { ((*self.srv).red_jugadores)(v.as_mut_ptr(), n) };
+        v.truncate(m.max(0).min(n.max(0)) as usize);
+        v
+    }
+    /// Ida y vuelta en milisegundos (-1 si no se sabe).
+    pub fn ping(&self, jugador: i32) -> f32 {
+        if self.disponible() { unsafe { ((*self.srv).red_ping)(jugador) } } else { -1.0 }
+    }
+    /// Fraccion de paquetes perdidos (0..1).
+    pub fn perdida(&self, jugador: i32) -> f32 {
+        if self.disponible() { unsafe { ((*self.srv).red_perdida)(jugador) } } else { 0.0 }
+    }
+    /// Ver el modulo `motivo`.
+    pub fn ultimo_motivo(&self) -> i32 {
+        if self.disponible() { unsafe { ((*self.srv).red_ultimo_motivo)() } } else { 0 }
+    }
+
+    pub fn enviar(&self, jugador: i32, tipo: &str, datos: &[u8], canal: Canal) -> bool {
+        if !self.disponible() { return false; }
+        let t = cadena(tipo);
+        unsafe {
+            ((*self.srv).red_enviar_mensaje)(jugador, t.as_ptr(), datos.as_ptr() as *const c_void,
+                                             datos.len() as c_int, canal as c_int)
+        }
+    }
+    /// Del servidor a todos; del cliente, al servidor.
+    pub fn enviar_a_todos(&self, tipo: &str, datos: &[u8], canal: Canal) -> bool {
+        self.enviar(-1, tipo, datos, canal)
+    }
+
+    /// Mensajes que no tomo ningun oyente: (jugador, tipo, datos).
+    pub fn recibir(&self) -> Option<(i32, String, Vec<u8>)> {
+        if !self.disponible() { return None; }
+        let (mut jugador, mut canal, mut tam) = (0 as c_int, 0 as c_int, 0 as c_int);
+        let mut tipo = [0 as c_char; 40];
+        let r = unsafe {
+            ((*self.srv).red_recibir_mensaje)(&mut jugador, tipo.as_mut_ptr(), 40, &mut canal,
+                                              std::ptr::null_mut(), 0, &mut tam)
+        };
+        if r == 0 { return None; }
+        let mut datos = vec![0u8; tam.max(0) as usize];
+        let r = unsafe {
+            ((*self.srv).red_recibir_mensaje)(&mut jugador, tipo.as_mut_ptr(), 40, &mut canal,
+                                              datos.as_mut_ptr() as *mut c_void, tam, &mut tam)
+        };
+        if r != 1 { return None; }
+        Some((jugador, texto_c(tipo.as_ptr()), datos))
+    }
+
+    fn suscribir(&self, aviso: i32, tipo: &str, f: OyenteRed) -> i32 {
+        if !self.disponible() { return 0; }
+        let t = cadena(tipo);
+        let d = Box::into_raw(Box::new(f)) as *mut c_void;
+        unsafe {
+            ((*self.srv).red_suscribir)(aviso, t.as_ptr(), Some(llamar_oyente_red),
+                                        Some(liberar_oyente_red), d)
+        }
+    }
+
+    /// Llega un mensaje de ese tipo ("" = de cualquiera).
+    pub fn al_recibir<F: FnMut(i32, &mut Lector) + 'static>(&self, tipo: &str, mut f: F) -> i32 {
+        self.suscribir(7, tipo, Box::new(move |a: &mut AvisoRedC| {
+            let datos: &[u8] = if a.datos.is_null() || a.tam <= 0 { &[] } else {
+                unsafe { std::slice::from_raw_parts(a.datos as *const u8, a.tam as usize) }
+            };
+            let mut m = Lector::new(datos);
+            f(a.jugador, &mut m);
+        }))
+    }
+    /// Servidor: entro un jugador.
+    pub fn al_conectar_jugador<F: FnMut(i32) + 'static>(&self, mut f: F) -> i32 {
+        self.suscribir(1, "", Box::new(move |a: &mut AvisoRedC| f(a.jugador)))
+    }
+    /// Servidor: se fue un jugador (jugador, motivo).
+    pub fn al_desconectar_jugador<F: FnMut(i32, i32) + 'static>(&self, mut f: F) -> i32 {
+        self.suscribir(2, "", Box::new(move |a: &mut AvisoRedC| f(a.jugador, a.motivo)))
+    }
+    /// Cliente: entre a la partida.
+    pub fn al_conectarse<F: FnMut() + 'static>(&self, mut f: F) -> i32 {
+        self.suscribir(3, "", Box::new(move |_a: &mut AvisoRedC| f()))
+    }
+    /// Cliente: no pude entrar (motivo).
+    pub fn al_fallar_conexion<F: FnMut(i32) + 'static>(&self, mut f: F) -> i32 {
+        self.suscribir(4, "", Box::new(move |a: &mut AvisoRedC| f(a.motivo)))
+    }
+    /// Cliente: estaba adentro y se corto (motivo).
+    pub fn al_perder_conexion<F: FnMut(i32) + 'static>(&self, mut f: F) -> i32 {
+        self.suscribir(5, "", Box::new(move |a: &mut AvisoRedC| f(a.motivo)))
+    }
+    /// Servidor: alguien quiere entrar con ese texto. false lo deja afuera.
+    pub fn al_pedir_entrada<F: FnMut(i32, &str) -> bool + 'static>(&self, mut f: F) -> i32 {
+        self.suscribir(6, "", Box::new(move |a: &mut AvisoRedC| {
+            let texto = texto_c(a.texto);
+            a.aceptar = f(a.jugador, &texto);
+        }))
+    }
+    pub fn quitar_oyente(&self, id: i32) -> bool {
+        self.disponible() && unsafe { ((*self.srv).red_desuscribir)(id) }
+    }
+
+    fn v22(&self) -> bool {
+        !self.srv.is_null() && unsafe { (*self.srv).version } >= 22
+    }
+    /// Solo el servidor: todos los jugadores pasan a esa escena (nombre o
+    /// id). Mientras carga, los mensajes esperan a los scripts de la escena
+    /// nueva.
+    pub fn cambiar_escena_para_todos(&self, escena: &str) -> bool {
+        if !self.v22() { return false; }
+        let c = cadena(escena);
+        unsafe { ((*self.srv).red_cambiar_escena_para_todos)(c.as_ptr()) }
+    }
+    /// Servidor: todos los jugadores terminaron de cargar la escena.
+    pub fn al_escena_lista_en_todos<F: FnMut(&str) + 'static>(&self, mut f: F) -> i32 {
+        if !self.v22() { return 0; }
+        self.suscribir(8, "", Box::new(move |a: &mut AvisoRedC| f(&texto_c(a.texto))))
+    }
+}
+
 pub struct Contexto {
     pub api: *const ApiScriptGameObject,
     pub srv: *const ScriptServices,
@@ -400,6 +1070,9 @@ impl Contexto {
     pub fn propio(&self) -> Entidad { Entidad { api: self.api, ptr: self.owner } }
     pub fn input(&self) -> Input { Input { srv: self.srv } }
     pub fn escenas(&self) -> Escenas { Escenas { srv: self.srv } }
+    pub fn tareas(&self) -> Tareas { Tareas { srv: self.srv } }
+    pub fn red(&self) -> Red { Red { srv: self.srv } }
+    pub fn partida(&self) -> Partida { Partida { srv: self.srv } }
     pub fn imprimir(&self, texto: &str) {
         if self.api.is_null() { return; }
         if let Ok(c) = CString::new(texto) {

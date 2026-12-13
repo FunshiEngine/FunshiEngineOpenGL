@@ -30,6 +30,9 @@
 #include <string>
 #include <vector>
 #include "ScriptAudioHandles.h"
+#include "ScriptServiciosTareas.h"
+#include "ScriptServiciosEscenas.h"
+#include "ScriptServiciosRed.h"
 #include "../Objetos/GameObject.h"
 #include "../Objetos/GameObjectFactory.h"
 #include "../Objetos/ClonadorObjetos.h"
@@ -162,14 +165,29 @@ bool serviciosInterfazNativaEstablecerPosicionWidget(void* interfaz, const char*
 bool serviciosInterfazNativaBotonSobre(const void* interfaz, const char* idWidget);
 bool serviciosInterfazNativaEstablecerTexturaWidget(void* interfaz, const char* idWidget, const char* ruta);
 bool serviciosFijarCamaraActiva(void* objetoCamara);
-bool serviciosRedIniciarHost(int puerto, int maxClientes);
-bool serviciosRedConectar(const char* ip, int puerto);
-void serviciosRedCerrar();
-int serviciosRedEstado();
-int serviciosRedMiPeerId();
-int serviciosRedCantidadPeers();
-bool serviciosRedEnviar(int peerDestino, const void* datos, int tam, bool confiable);
-int serviciosRedRecibir(int* outPeerId, void* buffer, int maxTam);
+// Red (v14 y v21): ver ScriptServiciosRed.h.
+// Tareas (v20) y guardia de hilo: ver ScriptServiciosTareas.h.
+
+// Envuelve una funcion de las tablas de scripts: fuera del hilo principal no
+// la llama y devuelve un valor neutro (0, false, nullptr o "").
+template <typename R>
+inline R valorNeutroScript() { return R(); }
+template <>
+inline const char* valorNeutroScript<const char*>() { return ""; }
+template <>
+inline void valorNeutroScript<void>() {}
+
+template <typename Firma, Firma F>
+struct GuardiaHiloScript;
+template <typename R, typename... A, R (*F)(A...)>
+struct GuardiaHiloScript<R (*)(A...), F> {
+    static R llamar(A... args) {
+        if (!enHiloPrincipalScript(nullptr)) return valorNeutroScript<R>();
+        return F(args...);
+    }
+};
+#define SOLO_HILO_PRINCIPAL(f) \
+    (&::MotorScript::GuardiaHiloScript<decltype(&(f)), &(f)>::llamar)
 int serviciosObjetosPorEtiqueta(const char* etiqueta, void** salida, int maxCantidad);
 int serviciosObjetosPorNombre(const char* nombre, void** salida, int maxCantidad);
 float serviciosDistanciaEntreObjetos(const void* a, const void* b);

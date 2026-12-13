@@ -25,6 +25,7 @@
 
 #include "Configuracion/EditorConfig.h"
 
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -95,6 +96,8 @@ struct AudioEngine::Impl {
     // candados. Se declara DESPUES de backend para destruirse antes que el
     // backend del que depende.
     std::unique_ptr<GestorMusica> gestorMusica;
+    // Copia de gestorMusica->sonando() para el hilo de juego.
+    std::atomic<bool> musicaSonando{false};
     std::unique_ptr<IAudioBackend> backend;
     std::thread hilo;
     int proximoHandle = 0;
@@ -185,6 +188,8 @@ void ejecutarComando(AudioEngine::Impl* imp, const Comando& c) {
             if (imp->gestorMusica) imp->gestorMusica->actualizar(c.deltaTime);
             break;
     }
+    imp->musicaSonando.store(imp->gestorMusica && imp->gestorMusica->sonando(),
+                             std::memory_order_relaxed);
 }
 
 // Hilo de trabajo: proceso comandos y, cada ~200 ms incluso en reposo, llama al
@@ -420,6 +425,10 @@ bool AudioEngine::reproducirMusica(const std::string& ruta, float volumen,
     }
     impl_->cv.notify_one();
     return true;
+}
+
+bool AudioEngine::musicaSonando() const {
+    return impl_ && impl_->musicaSonando.load(std::memory_order_relaxed);
 }
 
 void AudioEngine::detenerMusica(float duracionFundido) {

@@ -36,8 +36,12 @@ struct DireccionUdp {
     }
     bool valida() const noexcept { return ipRed != 0 && puerto != 0; }
 
+    // host puede ser una IP o un nombre; con un nombre consulta la red y
+    // puede tardar (no usar en el hilo principal si no es una IP).
     static bool desdeTexto(const std::string& host, std::uint16_t puertoHost,
                            DireccionUdp& out);
+    // true si el texto es una IPv4 escrita con numeros.
+    static bool esIpLiteral(const std::string& host);
     std::string aTexto() const;
 };
 
@@ -50,7 +54,10 @@ public:
     SocketUdp(const SocketUdp&) = delete;
     SocketUdp& operator=(const SocketUdp&) = delete;
 
-    bool abrirServidor(std::uint16_t puerto);
+    // ipRed: interfaz donde escuchar, en orden de red; 0 = todas.
+    // El puerto queda para este socket solo: si otro proceso ya lo usa,
+    // falla en vez de compartirlo.
+    bool abrirServidor(std::uint16_t puerto, std::uint32_t ipRed = 0);
     bool abrirCliente();
     void cerrar();
 
