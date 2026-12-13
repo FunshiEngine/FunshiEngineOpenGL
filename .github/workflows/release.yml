@@ -100,6 +100,30 @@ jobs:
             -BuildDir "$env:GITHUB_WORKSPACE\build\Release" `
             -VcpkgInstalled "C:\vcpkg\installed\x64-windows"
 
+      # Paquete portable que instala Funshi Hub: la misma carpeta que copia el
+      # setup.exe, comprimida dentro de FunshiEngineGL/. Va antes de compilar el
+      # instalador porque Inno deja el setup.exe en dist\instalador.
+      - name: Paquete portable para Funshi Hub (zip)
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          $dest = Join-Path $env:RUNNER_TEMP "portable\FunshiEngineGL"
+          New-Item -ItemType Directory -Force -Path "$dest\licencia" | Out-Null
+          Get-ChildItem "FunshiEngineGL\packaging\dist" -Exclude instalador |
+            Copy-Item -Destination $dest -Recurse -Force
+          Copy-Item LICENSE, NOTICE, THIRD_PARTY_NOTICES.md "$dest\licencia"
+          if (-not (Test-Path "$dest\FunshiEngineGL.exe")) { Write-Error "Falta FunshiEngineGL.exe en el paquete portable"; exit 1 }
+          New-Item -ItemType Directory -Force -Path portable | Out-Null
+          Compress-Archive -Path $dest -DestinationPath "portable\FunshiEngineGL-$ver-windows-x64.zip"
+          Get-Item portable\*.zip | Format-Table Name, Length
+
+      - name: Subir paquete portable de Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: portable-windows
+          path: portable/*.zip
+          if-no-files-found: error
+
       - name: Versionar instalador con el tag
         shell: pwsh
         run: |
@@ -191,6 +215,26 @@ jobs:
       - name: Montar datos del paquete IFW (binario + libs locales)
         run: chmod +x FunshiEngineGL/packaging/stage_dist_linux.sh && FunshiEngineGL/packaging/stage_dist_linux.sh build/FunshiEngineGL
 
+      # Paquete portable que instala Funshi Hub: los mismos datos del paquete
+      # IFW (binario con RPATH $ORIGIN/lib y sus bibliotecas) dentro de FunshiEngineGL/.
+      - name: Paquete portable para Funshi Hub (tar.gz)
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          RAIZ="$RUNNER_TEMP/portable"
+          mkdir -p "$RAIZ/FunshiEngineGL/licencia" portable
+          cp -a FunshiEngineGL/packaging/ifw/packages/com.funshi.engine/data/. "$RAIZ/FunshiEngineGL/"
+          cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$RAIZ/FunshiEngineGL/licencia/"
+          test -x "$RAIZ/FunshiEngineGL/FunshiEngineGL"
+          tar -czf "portable/FunshiEngineGL-$VER-linux-x64.tar.gz" -C "$RAIZ" FunshiEngineGL
+          ls -la portable
+
+      - name: Subir paquete portable de Linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: portable-linux
+          path: portable/*.tar.gz
+          if-no-files-found: error
+
       - name: Instalar Qt Installer Framework (aqtinstall)
         run: |
           pip install --quiet aqtinstall
@@ -244,6 +288,34 @@ jobs:
           name: installer-linux
           path: release
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-windows
+          path: release
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-linux
+          path: release
+
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: FunshiEngineGL/packaging/apps-compatibles.json
+          sparse-checkout-cone-mode: false
+          path: fuente
+
+      # hub.json: las apps con las que se probo esta version. Funshi Hub lo lee
+      # para instalar cada version del motor con sus apps.
+      - name: hub.json y SHA256SUMS.txt
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          jq --arg v "$VER" '{esquema: 1, motor: $v} + .' \
+            fuente/FunshiEngineGL/packaging/apps-compatibles.json > release/hub.json
+          cat release/hub.json
+          cd release
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Listar instaladores
         run: ls -la release/
 
@@ -257,4 +329,5 @@ jobs:
 
             - Linux: instalador Qt IFW (.run) con dependencias locales en lib/ y RUNPATH `$ORIGIN/lib`.
             - Windows: instalador Inno Setup (.exe) para x64.
+            - Funshi Hub: paquetes portables (`FunshiEngineGL-<versión>-windows-x64.zip` y `-linux-x64.tar.gz`) y `hub.json` con las apps que van con esta versión.
           files: release/*
