@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Acciones de los workflows. Van todas juntas en un solo PR para que
+  # upload-artifact y download-artifact suban siempre a la misma versión.
+  - package-ecosystem: github-actions
+    directory: /
+    # Flujo de ramas: personal -> develop -> test -> master. Dependabot entra por develop.
+    target-branch: develop
+    schedule:
+      interval: weekly
+    groups:
+      acciones:
+        patterns: ["*"]
