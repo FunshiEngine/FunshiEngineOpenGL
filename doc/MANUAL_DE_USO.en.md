@@ -2425,6 +2425,15 @@ in Screen mode.
   Canvases are under the pointer, Camera-mode ones go first and the rest from
   nearest to farthest. An element that blocks the mouse stops it for the ones
   behind; an empty area lets it through.
+- **Multiplayer**: the engine's networking does not replicate objects; each
+  player loads the same scene and draws its own Canvases. Everyone sees a
+  World-mode sign, each from their own camera, and a Camera-mode HUD belongs
+  only to the local player. A change made by a script (a text, hiding the
+  Canvas) stays on that machine: for others to see it, the script sends it
+  with `redEnviar` and each player applies it on receipt. Clicks are always
+  local. For a HUD, leave the camera on **Game's active camera**: if other
+  players' avatars carry a camera with the same name, the name could pick one
+  of them.
 - **In the editor**: the Canvas is visible in the scene view. Clicking an
   element selects it and dragging moves it on the Canvas plane; Ctrl+Z undoes
   it. Clicking an empty area selects the Canvas. The view outlines the Canvas

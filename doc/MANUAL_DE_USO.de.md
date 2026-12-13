@@ -2558,6 +2558,15 @@ wie im Bildschirmmodus.
   die im Kameramodus und dann die übrigen vom nächsten zum fernsten. Ein
   Element, das die Maus blockiert, hält sie für die dahinter auf; eine leere
   Fläche lässt sie durch.
+- **Mehrspieler**: Das Netzwerk der Engine repliziert keine Objekte; jeder
+  Spieler lädt dieselbe Szene und zeichnet seine eigenen Canvas. Ein Schild im
+  Weltmodus sehen alle, jeder aus seiner Kamera, und ein HUD im Kameramodus
+  gehört nur dem lokalen Spieler. Eine Änderung per Skript (ein Text, den
+  Canvas ausblenden) bleibt auf diesem Rechner: Damit die anderen sie sehen,
+  schickt das Skript sie mit `redEnviar`, und jeder wendet sie beim Empfang
+  an. Klicks sind immer lokal. Für ein HUD lässt man die Kamera am besten auf
+  **Aktive Kamera des Spiels**: Tragen die Avatare anderer Spieler eine Kamera
+  mit demselben Namen, könnte der Name eine davon wählen.
 - **Im Editor**: Der Canvas ist in der Szenenansicht sichtbar. Ein Klick auf ein
   Element wählt es aus, Ziehen verschiebt es auf der Ebene des Canvas; Strg+Z
   macht es rückgängig. Ein Klick auf eine leere Fläche wählt den Canvas. Die

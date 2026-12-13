@@ -2422,6 +2422,15 @@ modo Tela.
   vários Canvas ficam sob o ponteiro, vão primeiro os do modo Câmera e depois do
   mais próximo ao mais distante. Um elemento que bloqueia o mouse o corta para
   os de trás; uma área vazia o deixa passar.
+- **Multijogador**: a rede do motor não replica objetos; cada jogador carrega
+  a mesma cena e desenha os seus Canvas. Uma placa no modo Mundo é vista por
+  todos, cada um pela sua câmera, e um HUD no modo Câmera é só do jogador
+  local. Uma mudança feita por script (um texto, ocultar o Canvas) fica nessa
+  máquina: para que os outros a vejam, o script a envia com `redEnviar` e cada
+  um a aplica ao recebê-la. Os cliques são sempre locais. Para um HUD, convém
+  deixar a câmera em **Câmera ativa do jogo**: se os avatares de outros
+  jogadores tiverem uma câmera com o mesmo nome, o nome poderia escolher uma
+  delas.
 - **No editor**: o Canvas aparece na vista de cena. Clicar num elemento o
   seleciona e arrastá-lo o move sobre o plano do Canvas; Ctrl+Z desfaz. Clicar
   numa área vazia seleciona o Canvas. A vista marca o contorno do Canvas e o do

@@ -2455,6 +2455,15 @@ los mismos que en el modo Pantalla.
   si varios Canvas quedan bajo el puntero, van primero los de modo Cámara y
   luego del más cercano al más lejano. Un elemento que tapa el ratón lo corta
   para los de atrás; una zona vacía lo deja pasar.
+- **Multijugador**: la red del motor no replica objetos; cada jugador carga la
+  misma escena y dibuja sus Canvas. Un cartel en modo Mundo lo ven todos, cada
+  uno desde su cámara, y un HUD en modo Cámara es solo del jugador local. Un
+  cambio hecho por script (un texto, ocultar el Canvas) queda en esa máquina:
+  para que lo vean los demás, el script lo manda con `redEnviar` y cada uno lo
+  aplica al recibirlo. Los clics son siempre locales. Para un HUD conviene
+  dejar la cámara en **Cámara activa del juego**: si los avatares de otros
+  jugadores tienen una cámara con el mismo nombre, el nombre podría elegir
+  una de ellas.
 - **En el editor**: el Canvas se ve en la vista de escena. Clic en un elemento
   lo selecciona y arrastrarlo lo mueve sobre el plano del Canvas; Ctrl+Z lo
   deshace. Clic en una zona vacía selecciona el Canvas. La vista marca el
