@@ -104,6 +104,8 @@ std::string fuenteScript(const std::string& clase);
 std::string fuenteScriptTareas(const std::string& clase);
 std::string fuenteScriptRed(const std::string& clase);
 std::string fuenteScriptEscenas(const std::string& clase);
+std::string fuenteScriptVec3();
+void probarScriptConVec3(const fs::path& dir);
 bool hayCompilador();
 void escribirFuente(const std::string& ruta, const std::string& contenido);
 void tocarFuente(const std::string& ruta);
