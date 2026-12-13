@@ -34,6 +34,11 @@ std::string motivoDeCaptura() {
     if (ImGui::GetTopMostPopupModal() != nullptr) {
         return std::string("popup modal ") + ImGui::GetTopMostPopupModal()->Name;
     }
+    // Un menu o un popup comun tambien: Escape lo cierra y no tiene que
+    // sacar al editor al menu de inicio.
+    if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) {
+        return "menu o popup abierto";
+    }
     if (io.WantTextInput) {
         ImGuiWindow* ventana = ImGui::GetCurrentContext()->ActiveIdWindow;
         return std::string("campo de texto en edicion en ") +
@@ -54,7 +59,10 @@ bool EstadoInterfazImGui::capturaTeclado() const {
     // arrancar antes de crearlo (la ventana se registra antes que el
     // contexto) y el juego exportado puede no tener interfaz alguna.
     if (ImGui::GetCurrentContext() == nullptr) return false;
-    return ImGui::GetIO().WantCaptureKeyboard;
+    // Con un menu abierto ImGui no siempre pide el teclado (la navegacion con
+    // teclado esta apagada), pero la tecla igual es del menu.
+    return ImGui::GetIO().WantCaptureKeyboard ||
+           ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
 }
 
 bool EstadoInterfazImGui::capturaMouse() const {

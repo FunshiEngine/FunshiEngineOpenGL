@@ -19,12 +19,14 @@
 #include "SettingsAnimador2D.h"
 
 #include <imgui.h>
+#include <cstdio>
 
 #include "../../../Herramientas/TypeUtils.h"
 #include "../../../Objetos/Componentes/Juego2D/Animador2D.h"
 #include "../../../Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../../../Objetos/GameObject.h"
 #include "../../../Localizacion/Localizacion.h"
+#include "../../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 
@@ -41,44 +43,46 @@ void SettingsAnimador2D::showDataComponent() {
         objetivo<Animador2D>(gameObject_);
     if (!anim) return;
 
+    using Localizacion::tr;
     if (gameObject_->getComponent<SpriteRenderer>() == nullptr) {
-        ImGui::TextDisabled("%s", Localizacion::tr(Texto::RequiereUnSpriteRendererEnEl));
+        Widgets::nota("%s", tr(Texto::RequiereUnSpriteRendererEnEl));
         return;
     }
 
     int columnas = anim->getColumnas();
-    if (ImGui::DragInt(Localizacion::etiqueta(Texto::Columnas).c_str(), &columnas, 0.1f, 1, 256))
+    if (Widgets::campoEntero(tr(Texto::Columnas), &columnas, 0.1f, 1, 256))
         anim->setColumnas(columnas);
     int filas = anim->getFilas();
-    if (ImGui::DragInt(Localizacion::etiqueta(Texto::Filas).c_str(), &filas, 0.1f, 1, 256))
+    if (Widgets::campoEntero(tr(Texto::Filas), &filas, 0.1f, 1, 256))
         anim->setFilas(filas);
 
     float fps = anim->getFps();
-    if (ImGui::DragFloat("FPS", &fps, 0.1f, 0.1f, 240.0f, "%.1f"))
+    if (Widgets::campoFloat("FPS", &fps, 0.1f, 0.1f, 240.0f, "%.1f"))
         anim->setFps(fps);
 
     int primer = anim->getPrimerFrame();
-    if (ImGui::DragInt(Localizacion::etiqueta(Texto::PrimerFrame).c_str(), &primer, 0.1f, 0, 65535))
+    if (Widgets::campoEntero(tr(Texto::PrimerFrame), &primer, 0.1f, 0, 65535))
         anim->setPrimerFrame(primer);
     int ultimo = anim->getUltimoFrame();
-    if (ImGui::DragInt(Localizacion::etiqueta(Texto::UltimoFrame).c_str(), &ultimo, 0.1f, -1, 65535)) {
+    if (Widgets::campoEntero(tr(Texto::UltimoFrame), &ultimo, 0.1f, -1, 65535)) {
         if (ultimo >= 0 && ultimo < primer) ultimo = primer;
         anim->setUltimoFrame(ultimo);
     }
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", Localizacion::tr(Texto::UltimoFrame0UsaHasta));
+        ImGui::SetTooltip("%s", tr(Texto::UltimoFrame0UsaHasta));
 
     bool reproduciendo = anim->getReproduciendo();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Reproduciendo).c_str(), &reproduciendo))
+    if (Widgets::casilla(tr(Texto::Reproduciendo), &reproduciendo))
         anim->setReproduciendo(reproduciendo);
-    ImGui::SameLine();
     bool bucle = anim->getBucle();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Bucle).c_str(), &bucle)) anim->setBucle(bucle);
+    if (Widgets::casilla(tr(Texto::Bucle), &bucle)) anim->setBucle(bucle);
 
-    ImGui::Text(Localizacion::tr(Texto::FrameActual), anim->getFrameActual(),
-                anim->getTotalFrames());
-    ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Reiniciar).c_str())) anim->reiniciar();
+    // Frame actual en la columna de la etiqueta y Reiniciar como valor.
+    char frame[64];
+    std::snprintf(frame, sizeof(frame), tr(Texto::FrameActual), anim->getFrameActual(),
+                  anim->getTotalFrames());
+    Widgets::etiqueta(frame);
+    if (ImGui::Button(tr(Texto::Reiniciar), ImVec2(Widgets::anchoValor(), 0.0f))) anim->reiniciar();
 
-    ImGui::TextDisabled("%s", Localizacion::tr(Texto::RecortaLaTexturaDelSpriteRenderer));
+    Widgets::nota("%s", tr(Texto::RecortaLaTexturaDelSpriteRenderer));
 }

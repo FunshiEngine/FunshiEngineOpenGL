@@ -78,6 +78,18 @@ private:
     // la ruta mostrada o su mtime; el dibujo del grid usa este cache en vez
     // de re-scanear cada frame. Las entradas vienen de FileManager.
     std::vector<FileManager::EntradaDirectorio> cacheEntradas;
+    // Tipo legible de cada entrada del cache (se calcula al leer el
+    // directorio: un .json se abre para saber que es).
+    std::vector<std::string> cacheTipos;
+
+    // Barra del panel: buscador, tamano de las tarjetas y la tarjeta elegida
+    // con un clic (ruta completa).
+    char filtro_[128] = "";
+    float tamanoTarjetas_ = 1.0f;
+    std::string seleccionado_;
+    // Clic derecho en el vacio del grid (ventana hija): el menu "agregar"
+    // vive en la ventana del panel y se abre en el cuadro siguiente.
+    bool abrirMenuAgregar_ = false;
 
     // Bandera de vida para el sistema de dock: SIEMPRE true. Garantiza que
     // la ventana exista en g.Windows cada frame para que ImGui pueda re-aplicar
@@ -95,6 +107,10 @@ private:
     StatusBarInterface* statusBar_ = nullptr;
 
     std::string crearNuevoElemento();
+    // Ruta en migas, buscador y control de tamano arriba del grid.
+    void dibujarBarra(FileSelection* sel);
+    // Vuelve a una carpeta de la ruta (las migas).
+    void irACarpeta(FileSelection* sel, const std::string& ruta);
     void recorrer(const std::string& path);
 
     // Importa en `destino` los archivos que vienen de fuera del proyecto

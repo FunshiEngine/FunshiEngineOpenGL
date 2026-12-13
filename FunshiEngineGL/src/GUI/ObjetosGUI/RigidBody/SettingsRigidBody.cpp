@@ -22,6 +22,7 @@
 #include "../../../Objetos/Componentes/RigidBody/RigidBody.h"
 #include "../../../Scenes/Editor/EditorController.h"
 #include <imgui.h>
+#include "../../Widgets/Widgets.h"
 #include "../../../Localizacion/Localizacion.h"
 
 using Localizacion::Texto;
@@ -34,58 +35,48 @@ void SettingsRigidBody::setEditor(EditorController* editor) {
     this->editor = editor;
 }
 
+// La casilla de activo va en la cabecera de la caja del inspector.
+bool SettingsRigidBody::tieneActivoEnCabecera() { return myCollider != nullptr; }
+bool SettingsRigidBody::activoEnCabecera() { return myCollider && myCollider->estaActivo(); }
+void SettingsRigidBody::fijarActivoEnCabecera(bool activo) {
+    if (myCollider) myCollider->setActivo(activo);
+}
+
 void SettingsRigidBody::showDataComponent() {
-    bool activo = myCollider->estaActivo();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Activo).c_str(), &activo)) myCollider->setActivo(activo);
-    bool sensor = myCollider->esSensor();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::SensorTrigger).c_str(), &sensor))
-        myCollider->fijarSensor(sensor);
+    if (!myCollider) return;
+    using Localizacion::tr;
+    EditorController* ed = editor_ ? editor_ : editor;
+
     float masa = myCollider->masa();
-    if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Masa).c_str(), &masa, 0.1f, 0.0f, 100.0f)) {
+    if (Widgets::campoFloat(tr(Texto::Masa), &masa, 0.1f, 0.0f, 100.0f, "%.2f")) {
         const bool eraEstatico = myCollider->masa() == 0.0f;
-        if (myCollider->fijarMasa(masa) && editor &&
-            myCollider->getCollider() &&
-            myCollider->getCollider()->getOwner() &&
-            (eraEstatico != (masa == 0.0f))) {
+        if (myCollider->fijarMasa(masa) && ed && myCollider->getCollider() &&
+            myCollider->getCollider()->getOwner() && (eraEstatico != (masa == 0.0f))) {
             // Cruzar entre estatico y dinamico cambia la naturaleza del
             // cuerpo en Bullet: reconstruirlo via el editor lo re-registra.
-            editor->refreshRigidBody(
-                myCollider->getCollider()->getOwner());
+            ed->refreshRigidBody(myCollider->getCollider()->getOwner());
         }
     }
     bool usaGravedad = myCollider->usaGravedad();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::UsaGravedad).c_str(), &usaGravedad))
+    if (Widgets::casilla(tr(Texto::UsaGravedad), &usaGravedad))
         myCollider->fijarUsoGravedad(usaGravedad);
     float escala = myCollider->escalaGravedad();
-    if (ImGui::DragFloat(Localizacion::etiqueta(Texto::EscalaGravedad).c_str(), &escala, 0.05f, -5.0f, 5.0f))
+    if (Widgets::campoFloat(tr(Texto::EscalaGravedad), &escala, 0.05f, -5.0f, 5.0f, "%.2f"))
         myCollider->fijarEscalaGravedad(escala);
     float friccion = myCollider->friccion();
-    if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Friccion).c_str(), &friccion, 0.05f, 0.0f, 10.0f))
+    if (Widgets::campoFloat(tr(Texto::Friccion), &friccion, 0.05f, 0.0f, 10.0f, "%.2f"))
         myCollider->fijarFriccion(friccion);
-    if (ImGui::TreeNode(Localizacion::etiqueta(Texto::BloquearPosicion).c_str())) {
-        bool x = myCollider->posicionCongelada(0);
-        bool y = myCollider->posicionCongelada(1);
-        bool z = myCollider->posicionCongelada(2);
-        bool cambio = false;
-        cambio |= ImGui::Checkbox("X", &x);
-        ImGui::SameLine();
-        cambio |= ImGui::Checkbox("Y", &y);
-        ImGui::SameLine();
-        cambio |= ImGui::Checkbox("Z", &z);
-        if (cambio) myCollider->fijarFreezePosicion(x, y, z);
-        ImGui::TreePop();
-    }
-    if (ImGui::TreeNode(Localizacion::etiqueta(Texto::BloquearRotacion).c_str())) {
-        bool x = myCollider->rotacionCongelada(0);
-        bool y = myCollider->rotacionCongelada(1);
-        bool z = myCollider->rotacionCongelada(2);
-        bool cambio = false;
-        cambio |= ImGui::Checkbox("X##rot", &x);
-        ImGui::SameLine();
-        cambio |= ImGui::Checkbox("Y##rot", &y);
-        ImGui::SameLine();
-        cambio |= ImGui::Checkbox("Z##rot", &z);
-        if (cambio) myCollider->fijarFreezeRotacion(x, y, z);
-        ImGui::TreePop();
-    }
+    bool sensor = myCollider->esSensor();
+    if (Widgets::casilla(tr(Texto::SensorTrigger), &sensor)) myCollider->fijarSensor(sensor);
+
+    bool px = myCollider->posicionCongelada(0);
+    bool py = myCollider->posicionCongelada(1);
+    bool pz = myCollider->posicionCongelada(2);
+    if (Widgets::ejesBool(tr(Texto::BloquearPosicion), &px, &py, &pz))
+        myCollider->fijarFreezePosicion(px, py, pz);
+    bool rx = myCollider->rotacionCongelada(0);
+    bool ry = myCollider->rotacionCongelada(1);
+    bool rz = myCollider->rotacionCongelada(2);
+    if (Widgets::ejesBool(tr(Texto::BloquearRotacion), &rx, &ry, &rz))
+        myCollider->fijarFreezeRotacion(rx, ry, rz);
 }

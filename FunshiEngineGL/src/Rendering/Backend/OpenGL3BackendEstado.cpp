@@ -122,6 +122,22 @@ void OpenGL3Backend::setDepthFunc(DepthFunc func) {
     glDepthFunc(func == DepthFunc::LessEqual ? GL_LEQUAL : GL_LESS);
 }
 
+bool OpenGL3Backend::supportsWireframe() const {
+#if !defined(FUNSHI_GLES3) && !defined(__ANDROID__)
+    return true;
+#else
+    return false;
+#endif
+}
+
+void OpenGL3Backend::setWireframeEnabled(bool enabled) {
+#if !defined(FUNSHI_GLES3) && !defined(__ANDROID__)
+    glPolygonMode(GL_FRONT_AND_BACK, enabled ? GL_LINE : GL_FILL);
+#else
+    (void)enabled;
+#endif
+}
+
 // ---------------------------------------------------------------------------
 // Pasada a pantalla completa (sin atributos)
 // ---------------------------------------------------------------------------

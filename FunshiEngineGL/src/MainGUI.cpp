@@ -54,6 +54,7 @@ void configurarGUI(ContextoEditor& c) {
     // Fuente de la interfaz (Noto Sans + Noto Sans JP) y escala: la del monitor
     // de la ventana o la elegida en Opciones. TemaEditor las aplica al estilo.
     FuentesEditor::cargar();
+    Widgets::fijarFuenteTitulo(FuentesEditor::negrita());
     {
         float escalaX = 1.0f, escalaY = 1.0f;
         glfwGetWindowContentScale(window, &escalaX, &escalaY);

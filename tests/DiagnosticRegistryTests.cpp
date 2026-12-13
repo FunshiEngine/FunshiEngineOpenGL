@@ -59,6 +59,22 @@ int main() {
     const fs::path archivo = carpeta.ruta() / "diagnosticos.jsonl";
 
     {
+        RegistroDiagnosticos registro(carpeta.ruta() / "resumen.jsonl", 10);
+        RegistroDiagnosticos::Resumen vacio = registro.resumen();
+        CHECK(!vacio.hayUltimo && vacio.errores == 0 && vacio.advertencias == 0,
+              "sin eventos el resumen esta vacio");
+        registro.registrar(crearEvento("aviso", NivelDiagnostico::Advertencia));
+        registro.registrar(crearEvento("falla", NivelDiagnostico::Error));
+        registro.registrar(crearEvento("grave", NivelDiagnostico::Critico));
+        registro.registrar(crearEvento("dato", NivelDiagnostico::Informacion));
+        const RegistroDiagnosticos::Resumen r = registro.resumen();
+        CHECK(r.errores == 2, "el resumen cuenta errores y criticos juntos");
+        CHECK(r.advertencias == 1, "el resumen cuenta las advertencias");
+        CHECK(r.hayUltimo && r.ultimo.mensaje == "dato",
+              "el resumen trae el ultimo evento");
+    }
+
+    {
         RegistroDiagnosticos registro(archivo, 3);
         CHECK(registro.ultimos().empty(),
               "el registro nuevo empieza sin eventos");

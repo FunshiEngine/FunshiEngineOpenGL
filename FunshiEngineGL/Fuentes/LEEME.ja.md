@@ -9,6 +9,7 @@
 | ファイル | 対象 | 入手元 | ライセンス |
 |----------|------|--------|------------|
 | `NotoSans-Regular.ttf` | ラテン文字（es、en、pt、de）とキリル文字（ru） | github.com/notofonts/notofonts.github.io (`fonts/NotoSans/hinted/ttf/`) | SIL OFL 1.1 (`OFL-NotoSans.txt`) |
+| `NotoSans-Bold.ttf` | Regular と同じ範囲の太字（インスペクターのボックスの見出し） | github.com/notofonts/notofonts.github.io (`fonts/NotoSans/hinted/ttf/`) | SIL OFL 1.1 (`OFL-NotoSans.txt`) |
 | `NotoSansJP-Regular.otf` | 日本語（かなと漢字） | github.com/notofonts/noto-cjk (`Sans/SubsetOTF/JP/`) | SIL OFL 1.1 (`OFL-NotoSansCJK.txt`) |
 
 `Imagenes/` と同じく実行ファイルの隣から探します（`GUI/Tema/FuentesEditor` を参照）。

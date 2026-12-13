@@ -22,6 +22,8 @@
 #include "../../../Objetos/Componentes/Interfaz/InterfaceComponent.h"
 
 #include <imgui.h>
+#include "../../Widgets/Widgets.h"
+#include "../SelectorArchivoProyecto.h"
 
 #include <cctype>
 #include <cstring>
@@ -59,72 +61,66 @@ bool esHtml(const std::string& ruta) {
 SettingsInterface::SettingsInterface(GameObject* gameObject)
     : SettingsComponent(demangle(typeid(InterfaceComponent).name())), gameObject(gameObject) {}
 
+// La casilla de activa va en la cabecera de la caja del inspector.
+bool SettingsInterface::tieneActivoEnCabecera() {
+    return objetivo<InterfaceComponent>(gameObject) != nullptr;
+}
+bool SettingsInterface::activoEnCabecera() {
+    InterfaceComponent* comp = objetivo<InterfaceComponent>(gameObject);
+    return comp && comp->estaActiva();
+}
+void SettingsInterface::fijarActivoEnCabecera(bool activo) {
+    if (InterfaceComponent* comp = objetivo<InterfaceComponent>(gameObject)) comp->setActivo(activo);
+}
+
 void SettingsInterface::showDataComponent() {
     InterfaceComponent* comp = objetivo<InterfaceComponent>(gameObject);
     if (!comp) return;
+    using Localizacion::tr;
 
+    // Archivo .html de la interfaz: de la lista del proyecto o arrastrado
+    // desde el explorador.
+    CampoArchivo campoHtml;
+    campoHtml.etiqueta = tr(Texto::ArchivoHtml);
+    campoHtml.vacio = tr(Texto::NingunHtml);
+    std::string nuevaRuta;
+    if (campoArchivo(&contexto_, campoHtml, comp->getRutaHtml(), esHtml, nuevaRuta))
+        comp->setRutaHtml(nuevaRuta);
+
+    const char* nombresAncla[TOTAL_ANCLAS];
+    for (int i = 0; i < TOTAL_ANCLAS; ++i) nombresAncla[i] = tr(TEXTOS_ANCLA[i]);
+    int ancla = static_cast<int>(comp->getAncla());
+    if (Widgets::campoCombo(tr(Texto::Ancla), &ancla, nombresAncla, TOTAL_ANCLAS))
+        comp->setAncla(static_cast<AnclaInterfaz>(ancla));
+
+    glm::vec2 desplazamiento = comp->getDesplazamiento();
+    if (Widgets::campoVector2(tr(Texto::Desplazamiento), &desplazamiento.x, 1.0f, 0.0f, 0.0f, "%.0f"))
+        comp->setDesplazamiento(desplazamiento);
+
+    bool tamanoAuto = comp->usaTamanoAuto();
+    if (Widgets::casilla(tr(Texto::TamanoAutomaticoCSS), &tamanoAuto)) comp->setTamanoAuto(tamanoAuto);
+    if (!comp->usaTamanoAuto()) {
+        glm::vec2 tamano = comp->getTamano();
+        if (Widgets::campoVector2(tr(Texto::Tamano), &tamano.x, 1.0f, 0.0f, 0.0f, "%.0f"))
+            comp->setTamano(tamano);
+    }
+
+    float z = comp->getZ();
+    if (Widgets::campoFloat("Z", &z, 0.1f)) comp->setZ(z);
 
     // Origen de arrastre: lleva el nombre del objeto dueño de la interfaz para
     // asignarla a un campo TagTipo::Componente de un script.
     const std::string etiquetaDrag =
         std::string("Interfaz de: ") +
-        (gameObject->inputName[0] != '\0' ? gameObject->inputName
-                                          : "(objeto)");
-    ImGui::Button(etiquetaDrag.c_str());
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip(
-            "%s", Localizacion::tr(Texto::ArrastraAUnCampoDe));
+        (gameObject->inputName[0] != '\0' ? gameObject->inputName : "(objeto)");
+    Widgets::botonAncho(etiquetaDrag.c_str());
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr(Texto::ArrastraAUnCampoDe));
     if (ImGui::BeginDragDropSource()) {
         const char* dueno = gameObject->inputName;
-        ImGui::SetDragDropPayload("COMPONENTE_INTERFAZ", dueno,
-                                  std::strlen(dueno) + 1);
-        ImGui::TextUnformatted(Localizacion::tr(Texto::AsignarInterfazAUnScript));
+        ImGui::SetDragDropPayload("COMPONENTE_INTERFAZ", dueno, std::strlen(dueno) + 1);
+        ImGui::TextUnformatted(tr(Texto::AsignarInterfazAUnScript));
         ImGui::EndDragDropSource();
     }
 
-    // Boton con la ruta actual: es el destino del arrastre desde el explorador.
-    const std::string& ruta = comp->getRutaHtml();
-    const char* texto = ruta.empty() ? Localizacion::tr(Texto::ArrastraHtml) : ruta.c_str();
-    const float ancho = ImGui::CalcTextSize(texto).x +
-                        ImGui::GetStyle().FramePadding.x * 2.0f;
-    ImGui::SetNextItemWidth(ancho);
-    ImGui::Button(texto);
-    if (ImGui::BeginDragDropTarget()) {
-        if (const ImGuiPayload* payload =
-                ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
-            const char* rutaSoltada = static_cast<const char*>(payload->Data);
-            if (esHtml(rutaSoltada))
-                comp->setRutaHtml(rutaSoltada);
-        }
-        ImGui::EndDragDropTarget();
-    }
-
-    bool activo = comp->estaActiva();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Activa).c_str(), &activo))
-        comp->setActivo(activo);
-
-    const char* nombresAncla[TOTAL_ANCLAS];
-    for (int i = 0; i < TOTAL_ANCLAS; ++i) nombresAncla[i] = Localizacion::tr(TEXTOS_ANCLA[i]);
-    int ancla = static_cast<int>(comp->getAncla());
-    if (ImGui::Combo(Localizacion::etiqueta(Texto::Ancla).c_str(), &ancla, nombresAncla, TOTAL_ANCLAS))
-        comp->setAncla(static_cast<AnclaInterfaz>(ancla));
-
-    glm::vec2 desplazamiento = comp->getDesplazamiento();
-    if (ImGui::DragFloat2(Localizacion::etiqueta(Texto::Desplazamiento).c_str(), &desplazamiento.x, 1.0f))
-        comp->setDesplazamiento(desplazamiento);
-
-    bool tamanoAuto = comp->usaTamanoAuto();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::TamanoAutomaticoCSS).c_str(), &tamanoAuto))
-        comp->setTamanoAuto(tamanoAuto);
-    if (!comp->usaTamanoAuto()) {
-        glm::vec2 tamano = comp->getTamano();
-        if (ImGui::DragFloat2(Localizacion::etiqueta(Texto::Tamano).c_str(), &tamano.x, 1.0f))
-            comp->setTamano(tamano);
-    }
-
-    float z = comp->getZ();
-    if (ImGui::DragFloat("Z", &z, 0.1f))
-        comp->setZ(z);
-
-    ImGui::TextDisabled("%s", Localizacion::tr(Texto::SeMuestraEnModoPlay));
+    Widgets::nota("%s", tr(Texto::SeMuestraEnModoPlay));
 }

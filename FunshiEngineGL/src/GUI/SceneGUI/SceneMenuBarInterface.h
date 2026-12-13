@@ -28,6 +28,8 @@
 #include "../ObjetosGUI/SettingsObjectInterface.h"
 #include "../../Events/EditorEventBus.h"
 #include "../Export/ExportDialog.h"
+#include "../../Scenes/Editor/OperacionGizmo.h"
+#include "../../Configuracion/AtajosTecladoEditor.h"
 #include <imgui.h>
 
 using namespace std;
@@ -42,6 +44,22 @@ public:
         Pausa,
         Reset,
         Terminar
+    };
+
+    // Lo que hacen los menus Editar y Objeto. Las acciones viven en el input
+    // y en la escena (las mismas que los atajos y el menu del viewport); la
+    // barra solo las llama.
+    struct AccionesEditor {
+        std::function<void()> deshacer;
+        std::function<void()> rehacer;
+        std::function<void()> eliminarSeleccion;
+        std::function<void()> nuevoObjeto;
+        std::function<void()> nuevaCamara;
+        std::function<bool()> puedeDeshacer;
+        std::function<bool()> puedeRehacer;
+        std::function<bool()> haySeleccion;
+        // Mapa de atajos vigente, para mostrar la tecla al lado de cada accion.
+        std::function<const MapaAtajosEditor*()> atajos;
     };
 
 protected:
@@ -60,6 +78,29 @@ protected:
     std::unique_ptr<ExportDialog> exportDialog_;
     bool mostrarExportDialog_ = false;
     std::string proyectoActual_;
+    std::function<OperacionGizmo()> leerOperacion_;
+    std::function<void(OperacionGizmo)> fijarOperacion_;
+    std::function<void()> mostrarRegistro_;
+    AccionesEditor acciones_;
+    bool abrirAtajos_ = false;
+    bool abrirAcercaDe_ = false;
+    bool dosD_ = false;
+
+    // Las tres franjas fijas del editor: la barra de menu de la ventana, la
+    // barra de herramientas debajo y la barra de estado abajo de todo.
+    void dibujarMenus();
+    void dibujarHerramientas();
+    void dibujarBotonesSimulacion(float alto);
+    void dibujarBarraEstado();
+    void abrirRegistro();
+    void dibujarMenuEditar();
+    void dibujarMenuObjeto();
+    void dibujarMenuAyuda();
+    void dibujarVentanasAyuda();
+    std::string textoAtajo(AccionEditor accion) const;
+    // Icono de GUI-Image (ruta relativa a esa carpeta); invalido sin iconos.
+    ImTextureID icono(const char* ruta) const;
+    void publicarVentana(const char* nombre, bool abierta);
 
 public:
     SceneMenuBarInterface(bool stateGUI);
@@ -71,7 +112,21 @@ public:
         std::function<void(AccionSimulacion)> accion);
     void setIconosGUI(IconosGUI* iconos) noexcept;
     void setGizmoGlobal(bool* target);
+    // Herramienta del gizmo (mover, rotar, escalar) que muestra y cambia la
+    // barra de herramientas; la escena es la duena del valor.
+    void setOperacionGizmo(std::function<OperacionGizmo()> leer,
+                           std::function<void(OperacionGizmo)> fijar);
+    // Elige la pestana del registro en la Consola (clic en la barra de estado).
+    void setMostrarRegistro(std::function<void()> mostrar) {
+        mostrarRegistro_ = std::move(mostrar);
+    }
+    void setAccionesEditor(AccionesEditor acciones) {
+        acciones_ = std::move(acciones);
+    }
     void setEditorEventBus(EditorEventBus* bus);
+    // Dimension del proyecto abierto, que la barra de menu muestra junto a su
+    // nombre ("Demo · 3D").
+    void setDimensionProyecto(bool dosD) noexcept;
     void setVentanas(const std::map<std::string, bool>& estados);
     void setPanelesMods(
         const std::vector<std::pair<std::string, std::string>>& paneles);

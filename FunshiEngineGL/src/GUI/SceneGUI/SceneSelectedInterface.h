@@ -21,6 +21,7 @@
 #include <iostream>
 #include <string>
 #include <memory>
+#include <functional>
 #include "../ObjetosGUI/SettingsObjectInterface.h"
 #include "../../Estructuras/Trees/ArbolesEnlazados/ArbolEnlazado.h"
 #include "../../Objetos/GameObject.h"
@@ -33,6 +34,7 @@ class SceneRegistry;
 class EditorController;
 class EventBus;
 class IconosGUI;
+class CatalogoIconos;
 
 // Ventana "SelectedObjects": jerarquia de la escena.
 //
@@ -50,6 +52,13 @@ protected:
 
     IconosGUI* iconosGUI = nullptr;
 
+    // Buscador de la barra del panel y acciones del boton "+" (las mismas
+    // que el menu Objeto).
+    char filtro_[128] = "";
+    std::function<void()> crearObjeto_;
+    std::function<void()> crearCamara_;
+    void dibujarMenuCrear();
+
 public:
     SceneSelectedInterface(bool stateGUI);
 
@@ -57,6 +66,13 @@ public:
     void setIconosGUI(IconosGUI* iconosG) {
         iconosGUI = iconosG;
         sceneTree.setIconosGUI(iconosG);
+    }
+    void setResolutorIconos(const CatalogoIconos* resolutor) {
+        sceneTree.setResolutorIconos(resolutor);
+    }
+    void setAccionesCrear(std::function<void()> objeto, std::function<void()> camara) {
+        crearObjeto_ = std::move(objeto);
+        crearCamara_ = std::move(camara);
     }
 
     virtual ArbolEnlazado<GameObject*>* getEntitysTree();
