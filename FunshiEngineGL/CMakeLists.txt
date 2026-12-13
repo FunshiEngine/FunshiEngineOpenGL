@@ -1747,6 +1747,28 @@ set_target_properties(hilos-tests PROPERTIES
 )
 add_test(NAME hilos-tests COMMAND hilos-tests)
 
+# --- Pruebas headless de la sesion de red ------------------------------------
+# Saludo con desafio, rechazos (lleno, otra version, otro juego), desconexiones
+# falsas, confiables con perdida simulada, cola llena, buffer chico y que la
+# conexion aguante una pausa larga. Solo compila src/Red, todo en 127.0.0.1.
+add_executable(red-sesion-tests
+    ${SRC_DIR}/Red/ProtocoloRed.cpp
+    ${SRC_DIR}/Red/SesionRed.cpp
+    ${SRC_DIR}/Red/SocketUdp.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/red_sesion_tests.cpp
+)
+target_include_directories(red-sesion-tests PRIVATE ${SRC_DIR})
+if(WIN32)
+    target_link_libraries(red-sesion-tests PRIVATE ws2_32)
+endif()
+set_target_properties(red-sesion-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME red-sesion-tests COMMAND red-sesion-tests)
+set_tests_properties(red-sesion-tests PROPERTIES TIMEOUT 120)
+
 # --- Pruebas headless del formato de la barra de progreso en texto ---
 # BarraProgresoTexto es header-only y puro (solo std): acotado de `hecha` a
 # `[0, total]` y caso `total == 0`, sin enlazar funshi_engine.

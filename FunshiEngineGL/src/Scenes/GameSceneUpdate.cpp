@@ -258,8 +258,11 @@ void GameScene::update(float value) {
     // Sincronizar la fisica de vuelta a los GameObjects del mundo
     // (GameObject::update escribe en los Transforms via RigidBody).
     procesarColaCompilacion();
+    // La red avanza aunque el juego este en pausa o se mueva un gizmo: si no,
+    // los otros jugadores dejan de recibir pings y se desconectan. Lo que
+    // llega en la pausa espera en la cola hasta que los scripts lo lean.
+    if (start) FunshiRed::sesionRedGlobal().actualizar(value);
     if (start && !gizmoInUse() && !simulacionPausada) {
-        FunshiRed::sesionRedGlobal().actualizar(value);
         auto* gameObjects = getGameObjectsScene();
         if (!gameObjects->isEmpty()) {
             Position<GameObject*>* pos = gameObjects->first();

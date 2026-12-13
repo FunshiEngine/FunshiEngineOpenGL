@@ -123,8 +123,9 @@ void GameScene::aplicarCambioEscenaPendiente() {
     const CatalogoEscenasJuego::Escena destino = *encontrada;
 
     // Los scripts de la escena que se deja reciben onStop y el audio se
-    // corta, igual que al terminar la partida.
-    limpiarRuntimeSimulacion();
+    // corta, igual que al terminar la partida. La sesion de red sigue
+    // abierta: los jugadores conectados no se caen al cambiar de escena.
+    limpiarRuntimeSimulacion(false);
     bool cargada = false;
     if (destino.id == escenaInicioJuegoId_ && snapshotSimulacionDisponible())
         cargada = restaurarSnapshotSimulacion();

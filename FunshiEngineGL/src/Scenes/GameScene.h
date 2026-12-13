@@ -230,7 +230,9 @@ private:
     bool snapshotSimulacionDisponible() const;
     bool restaurarSnapshotSimulacion();
     void eliminarSnapshotSimulacion() noexcept;
-    void limpiarRuntimeSimulacion();
+    // finPartida: ademas de detener scripts y audio, cierra la sesion de red.
+    // Un cambio de escena pasa false para que la partida en red siga.
+    void limpiarRuntimeSimulacion(bool finPartida = true);
     // Varias escenas en un juego en marcha. La fuente da las escenas del
     // proyecto y la abierta; se lee al entrar en Play. La escena con la que se
     // dio Play vive en el snapshot: volver a ella la restaura de ahi, asi no

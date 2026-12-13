@@ -169,6 +169,8 @@ pub struct ScriptServices {
     pub red_mi_peer_id: extern "C" fn() -> c_int,
     pub red_cantidad_peers: extern "C" fn() -> c_int,
     pub red_enviar: extern "C" fn(c_int, *const c_void, c_int, bool) -> bool,
+    // Bytes leidos, 0 sin mensajes, o -tam si el buffer no alcanza (el
+    // mensaje queda en la cola).
     pub red_recibir: extern "C" fn(*mut c_int, *mut c_void, c_int) -> c_int,
     pub objetos_por_etiqueta: extern "C" fn(*const c_char, *mut *mut c_void, c_int) -> c_int,
     pub objetos_por_nombre: extern "C" fn(*const c_char, *mut *mut c_void, c_int) -> c_int,

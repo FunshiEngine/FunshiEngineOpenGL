@@ -251,10 +251,9 @@ void inyectarServiciosScript(
     EstadoInterfaces* interfaces, SistemaParticulas* particulas,
     bool (*fijarCamara)(void* contexto, GameObject* camara),
     void* contextoCamara) {
-    if (!audio && !escena && !input) {
-        detenerSonidosScript();
-        FunshiRed::sesionRedGlobal().cerrar();
-    }
+    // La sesion de red no se cierra aca: GameScene la cierra al terminar la
+    // partida y la deja abierta en un cambio de escena.
+    if (!audio && !escena && !input) detenerSonidosScript();
     if (!escena) descartarPeticionesObjetos();
     g_audio = audio;
     g_escena = escena;

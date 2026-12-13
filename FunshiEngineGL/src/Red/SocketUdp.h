@@ -50,7 +50,10 @@ public:
     SocketUdp(const SocketUdp&) = delete;
     SocketUdp& operator=(const SocketUdp&) = delete;
 
-    bool abrirServidor(std::uint16_t puerto);
+    // ipRed: interfaz donde escuchar, en orden de red; 0 = todas.
+    // El puerto queda para este socket solo: si otro proceso ya lo usa,
+    // falla en vez de compartirlo.
+    bool abrirServidor(std::uint16_t puerto, std::uint32_t ipRed = 0);
     bool abrirCliente();
     void cerrar();
 

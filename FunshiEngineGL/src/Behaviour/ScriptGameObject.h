@@ -383,7 +383,10 @@ struct ScriptServices {
     int (*redCantidadPeers)();
     // peerDestino == -1: broadcast (en host) o al servidor (en cliente).
     bool (*redEnviar)(int peerDestino, const void* datos, int tam, bool confiable);
-    // Devuelve bytes leidos (0 si no hay mensajes pendientes, -1 si error).
+    // Devuelve los bytes leidos, o 0 si no hay mensajes pendientes. Si el
+    // buffer es nulo o mas chico que el mensaje devuelve el tamano necesario
+    // en negativo (-tam) y el mensaje queda en la cola para la proxima
+    // llamada; ya no se recorta.
     int (*redRecibir)(int* outPeerId, void* buffer, int maxTam);
 
     // --- v15 (runtime v20): consultas multiples, distancia y listado de HUD ---

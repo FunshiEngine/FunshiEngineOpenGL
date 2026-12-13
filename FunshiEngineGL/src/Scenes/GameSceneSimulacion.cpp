@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../Red/SesionRed.h"
 #include <filesystem>
 
 void GameScene::saveScene(const std::string& filename) {
@@ -161,7 +162,7 @@ void GameScene::eliminarSnapshotSimulacion() noexcept {
     indiceSnapshot_.clear();
 }
 
-void GameScene::limpiarRuntimeSimulacion() {
+void GameScene::limpiarRuntimeSimulacion(bool finPartida) {
     limpiarColaCompilacion();
     auto* gameObjects = getGameObjectsScene();
     if (gameObjects && !gameObjects->isEmpty()) {
@@ -186,6 +187,9 @@ void GameScene::limpiarRuntimeSimulacion() {
     sincronizarAudioPlay(false);
     MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
     MotorScript::inyectarEscenasScript(nullptr);
+    // La conexion es de la partida, no de la escena: solo se cierra al
+    // terminar o reiniciar la simulacion.
+    if (finPartida) FunshiRed::sesionRedGlobal().cerrar();
     inputScripts.reset();
     // Limpia el estado JSON de las interfaces y descarga sus vistas para que
     // una nueva partida no arrastre datos de la anterior.

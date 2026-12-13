@@ -23,7 +23,11 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <winsock2.h>
+#include <mstcpip.h>
 #include <ws2tcpip.h>
+#ifndef SIO_UDP_CONNRESET
+#define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
+#endif
 #else
 #include <arpa/inet.h>
 #include <cerrno>
@@ -118,20 +122,27 @@ bool SocketUdp::crearNoBloqueante() {
     return true;
 }
 
-bool SocketUdp::abrirServidor(std::uint16_t puerto) {
+bool SocketUdp::abrirServidor(std::uint16_t puerto, std::uint32_t ipRed) {
     if (!crearNoBloqueante()) return false;
 
-    const int reuse = 1;
 #ifdef _WIN32
-    setsockopt(static_cast<SOCKET>(fd_), SOL_SOCKET, SO_REUSEADDR,
-               reinterpret_cast<const char*>(&reuse), sizeof(reuse));
-#else
-    setsockopt(fd_, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+    // Sin esto Windows deja que otro proceso abra el mismo puerto y le robe
+    // los paquetes. En Linux y macOS, sin SO_REUSEADDR, el puerto ya es
+    // exclusivo.
+    const int exclusivo = 1;
+    setsockopt(static_cast<SOCKET>(fd_), SOL_SOCKET, SO_EXCLUSIVEADDRUSE,
+               reinterpret_cast<const char*>(&exclusivo), sizeof(exclusivo));
+    // Un "puerto inalcanzable" de un jugador que se fue no debe cortar la
+    // lectura de los paquetes de los demas.
+    BOOL reportar = FALSE;
+    DWORD devueltos = 0;
+    WSAIoctl(static_cast<SOCKET>(fd_), SIO_UDP_CONNRESET, &reportar, sizeof(reportar),
+             nullptr, 0, &devueltos, nullptr, nullptr);
 #endif
 
     sockaddr_in sin{};
     sin.sin_family = AF_INET;
-    sin.sin_addr.s_addr = htonl(INADDR_ANY);
+    sin.sin_addr.s_addr = ipRed != 0 ? ipRed : htonl(INADDR_ANY);
     sin.sin_port = htons(puerto);
 
 #ifdef _WIN32
@@ -157,7 +168,7 @@ bool SocketUdp::abrirServidor(std::uint16_t puerto) {
     return true;
 }
 
-bool SocketUdp::abrirCliente() { return abrirServidor(0); }
+bool SocketUdp::abrirCliente() { return abrirServidor(0, 0); }
 
 void SocketUdp::cerrar() {
     if (abierto()) {
@@ -203,7 +214,10 @@ int SocketUdp::recibir(DireccionUdp& origen, void* buffer, int maxTam) const {
                            reinterpret_cast<sockaddr*>(&sin), &len);
     if (n == SOCKET_ERROR) {
         const int err = WSAGetLastError();
-        if (err == WSAEWOULDBLOCK || err == WSAECONNRESET) return 0;
+        if (err == WSAEWOULDBLOCK) return 0;
+        // Un aviso de "puerto inalcanzable" (si SIO_UDP_CONNRESET no se pudo
+        // apagar) no es un error del socket: se sigue leyendo.
+        if (err == WSAECONNRESET) return 0;
         return -1;
     }
 #else
