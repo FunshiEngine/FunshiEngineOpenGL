@@ -21,6 +21,7 @@
 
 #include "../GeneralUserInterface.h"
 #include "../../Behaviour/ScriptRuntime.h"
+#include "LineasConsola.h"
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -28,9 +29,9 @@
 class SceneRegistry;
 class EditorEventBus;
 
-// Ventana "Estado": muestra el toolchain externo (compilador C++, javac,
-// libjvm, cache de artefactos) y el estado de los scripts de la escena
-// como lineas de log simples.
+// Registro del editor: muestra el toolchain externo (compilador C++, javac,
+// libjvm, cache de artefactos), el estado de los scripts de la escena y los
+// diagnosticos. Se dibuja dentro de la pestana "Registro" de la Consola.
 class StatusBarInterface : public GeneralUserInterface {
 private:
     SceneRegistry* scene_ = nullptr;
@@ -47,9 +48,6 @@ private:
     float temporizadorMensaje_ = 0.0f;
     // Canal de GUI interna (lo posee GUIManager; puntero NO propietario).
     EditorEventBus* busEditor = nullptr;
-    // Ultimo estado publicado en el bus (evita republicar en cada frame);
-    // se inicializa con el estado de fabrica para no notificar la restauracion.
-    bool estadoPublicado_ = false;
     // Respaldo del log de diagnosticos: ruta del archivo y si hay uno vigente.
     // Respaldo de "Limpiar": al lado del archivo del log vigente (cada proyecto
     // tiene el suyo). Se recalcula cuando el registro cambia de archivo.
@@ -57,8 +55,19 @@ private:
     std::filesystem::path archivoLogVisto_;
     bool hayRespaldo_ = false;
 
-    void dibujarToolchain();
-    void dibujarDiagnosticos();
+    // Registro de la Consola: filtros por nivel, busqueda y la linea elegida
+    // (por su nivel y texto, que no cambian al llegar mensajes nuevos).
+    bool nivelesVisibles_[3] = {true, true, true};
+    char busqueda_[128] = "";
+    std::string elegida_;
+    int cantidades_[3] = {0, 0, 0};
+
+    // Junta en lineas el toolchain, los scripts de la escena, los
+    // diagnosticos y el mensaje temporal, con los repetidos agrupados.
+    std::vector<LineasConsola::Linea> recogerLineas();
+    void limpiarRegistro();
+    void recuperarRegistro();
+    void revisarArchivoLog();
 
 public:
     explicit StatusBarInterface(bool stateGUI);
@@ -74,6 +83,9 @@ public:
     // Muestra un mensaje temporal en la barra de estado (p. ej. resultado de exportacion).
     void mostrarMensaje(const std::string& mensaje);
 
+    // Controles del registro en la barra de la Consola: Limpiar, Recuperar,
+    // filtros por nivel con su cantidad y buscador a la derecha.
+    void dibujarBarraRegistro();
     void contentGUI() override;
     void printGUI() override;
 };

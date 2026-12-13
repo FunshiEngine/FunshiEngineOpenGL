@@ -28,6 +28,7 @@
 #include "../../../Configuracion/EditorConfig.h"
 #include "../../../Localizacion/Localizacion.h"
 #include "../../Tema/TemaEditor.h"
+#include "../../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 
@@ -51,34 +52,28 @@ void SettingsAnimadorTransform::showDataComponent() {
     AnimadorTransform* animador = objetivo<AnimadorTransform>(gameObject);
     if (!animador) return;
 
+    using Localizacion::tr;
     bool reproduciendo = animador->reproduciendo();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Reproduciendo).c_str(),
-                        &reproduciendo)) {
+    if (Widgets::casilla(tr(Texto::Reproduciendo), &reproduciendo))
         animador->setReproduciendo(reproduciendo);
-    }
 
     bool bucle = animador->bucle();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Bucle).c_str(), &bucle)) {
-        animador->setBucle(bucle);
-    }
+    if (Widgets::casilla(tr(Texto::Bucle), &bucle)) animador->setBucle(bucle);
 
     float velocidad = animador->velocidad();
-    if (ImGui::DragFloat("Velocidad##animTransform", &velocidad, 0.05f, 0.0f,
-                         20.0f, "%.2fx")) {
+    if (Widgets::campoFloat(tr(Texto::Velocidad), &velocidad, 0.05f, 0.0f, 20.0f, "%.2fx"))
         animador->setVelocidad(velocidad);
-    }
 
-    ImGui::Separator();
-    char buffer[1024];
-    std::snprintf(buffer, sizeof(buffer), "%s", animador->rutaClip().c_str());
-    if (ImGui::InputText(Localizacion::etiqueta(Texto::Ruta, "##clip").c_str(),
-                         buffer, sizeof(buffer))) {
-        animador->setRutaClip(std::string(buffer));
-    }
-
-    ImGui::PushID("ClipAnimacionDrop");
-    ImGui::Button(animador->rutaClip().empty() ? "Arrastra un clip .anim.json"
-                                               : animador->rutaClip().c_str());
+    // Clip: campo con el nombre del .anim.json; se le suelta un clip del
+    // explorador y el boton redondo abre la lista de clips del proyecto (con
+    // "Ninguno" para quitarlo). La ruta completa queda en el tooltip.
+    const std::string ruta = animador->rutaClip();
+    const std::string nombre = std::filesystem::path(ruta).filename().string();
+    Widgets::CampoObjeto campo;
+    campo.nombre = nombre.c_str();
+    campo.nombreVacio = tr(Texto::NingunClip);
+    campo.detalle = ruta.c_str();
+    const Widgets::AccionCampoObjeto accion = Widgets::campoObjeto("Clip", campo);
     if (ImGui::BeginDragDropTarget()) {
         if (const ImGuiPayload* payload =
                 ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
@@ -90,29 +85,34 @@ void SettingsAnimadorTransform::showDataComponent() {
         }
         ImGui::EndDragDropTarget();
     }
-    ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Quitar).c_str())) {
-        animador->setRutaClip("");
-    }
-    ImGui::PopID();
+    if (accion.elegir)
+        selector_.abrir(contexto_, [](const std::string& r) { return esClipJson(r.c_str()); });
+    SelectorArchivoProyecto::Textos textos;
+    textos.pista = tr(Texto::BuscarArchivo);
+    textos.vacia = tr(Texto::SinArchivosEnProyecto);
+    textos.ninguno = tr(Texto::NingunClip);
+    std::string elegida;
+    if (selector_.dibujar(contexto_, ruta, textos, elegida))
+        animador->setRutaClip(elegida.empty() ? std::string()
+                                              : EditorConfig::relativizarRuta(elegida));
 
     if (const auto& clip = animador->clip()) {
         const float dur = clip->duracion();
-        ImGui::Text("Clip: %s (%zu keyframes, %.2f s)",
-                    clip->nombre.empty() ? "(sin nombre)" : clip->nombre.c_str(),
-                    clip->keyframes.size(), dur);
+        Widgets::nota("Clip: %s (%zu keyframes, %.2f s)",
+                      clip->nombre.empty() ? "(sin nombre)" : clip->nombre.c_str(),
+                      clip->keyframes.size(), dur);
         float t = animador->tiempoActual();
-        if (dur > 0.0f && ImGui::SliderFloat("Tiempo##animTransform", &t, 0.0f,
-                                             dur, "%.2f s")) {
+        if (dur > 0.0f && Widgets::campoFloat("Tiempo", &t, 0.01f, 0.0f, dur, "%.2f s")) {
             animador->setTiempoActual(t);
             if (gameObject) animador->aplicarPoseActual(*gameObject);
         }
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Reiniciar).c_str())) {
+        if (Widgets::botonAncho(tr(Texto::Reiniciar))) {
             animador->reiniciar();
             if (gameObject) animador->aplicarPoseActual(*gameObject);
         }
     } else if (!animador->errorClip().empty()) {
-        ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error),
-                           "%s", animador->errorClip().c_str());
+        ImGui::PushStyleColor(ImGuiCol_Text, TemaEditor::color(TemaEditor::RolColor::Error));
+        ImGui::TextWrapped("%s", animador->errorClip().c_str());
+        ImGui::PopStyleColor();
     }
 }

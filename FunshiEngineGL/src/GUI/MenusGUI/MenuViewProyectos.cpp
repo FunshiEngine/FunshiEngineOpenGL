@@ -19,135 +19,103 @@
 #include "MenuViewDetalle.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
+#include "../Widgets/Widgets.h"
+#include "../../Herramientas/IconosGUI/IconosGUI.h"
+
+#include <cfloat>
+#include <cmath>
 
 using Localizacion::Texto;
 
 namespace {
 
-// Dibuja una tarjeta de dimension dentro de la seccion "Crear proyecto": area
-// reservada para la imagen (con la forma de ejemplo dibujada: cuadrado 2D /
-// cubo 3D), el titulo y la descripcion accesible. El clic se registra sobre
-// TODA la tarjeta (Selectable a tam completo); el contenido se dibuja encima
-// con el draw list sin robarle la interaccion. Devuelve true si el usuario
-// hizo clic en la tarjeta.
-bool tarjetaDimension(const MenuModel* model, const char* id,
-                      DimensionProyecto dimension, bool seleccionada,
-                      ImVec2 tam) {
-    const ImVec2 p = ImGui::GetCursorScreenPos();
-    const bool clic = ImGui::Selectable(("##" + std::string(id)).c_str(),
-                                        seleccionada, 0, tam);
+// Fila de la lista de secciones (y de proyectos): fondo de seleccion, icono,
+// texto y un dato en gris a la derecha. Devuelve true con el clic.
+bool filaLista(const char* id, ImTextureID icono, const char* texto, const char* extra,
+               bool elegida, bool habilitada = true) {
+    const float alto = std::round(Widgets::altoFila() + Ui::px(4.0f));
+    const ImVec2 inicio = ImGui::GetCursorScreenPos();
+    const float ancho = ImGui::GetContentRegionAvail().x;
+    ImGui::BeginDisabled(!habilitada);
+    const bool clic = ImGui::InvisibleButton(id, ImVec2(ancho, alto));
+    const bool encima = ImGui::IsItemHovered();
+    const ImVec2 fin(inicio.x + ancho, inicio.y + alto);
+    Widgets::fondoFila(inicio, fin, elegida, encima && habilitada);
+    Widgets::contenidoFila(ImVec2(inicio.x + Ui::px(6.0f), inicio.y), alto, icono, texto, extra,
+                           fin.x);
+    ImGui::EndDisabled();
+    return clic && habilitada;
+}
 
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    const ImU32 borde = ImGui::GetColorU32(ImGuiCol_Border);
-    const ImU32 forma = ImGui::GetColorU32(ImGuiCol_Text);
-    const ImU32 fondoImagen = ImGui::GetColorU32(ImGuiCol_WindowBg);
-
-    const float pad = Ui::px(16.0f);
-    const ImVec2 imgIni(p.x + pad, p.y + pad);
-    const ImVec2 imgFin(imgIni.x + tam.x - 2.0f * pad,
-                        imgIni.y + Ui::px(kImagenAlto));
-
-    // Lugar reservado para la imagen del tipo de proyecto. Por ahora se dibuja
-    // la forma de ejemplo (cuadrado 2D / cubo 3D) en ese lugar; la imagen real
-    // reemplazara la forma. No se indica que falta la imagen: el usuario la
-    // pondra luego, no se marca como pendiente ninguna carga.
-    dl->AddRectFilled(imgIni, imgFin, fondoImagen);
-    dl->AddRect(imgIni, imgFin, borde);
-    const ImVec2 c((imgIni.x + imgFin.x) * 0.5f, (imgIni.y + imgFin.y) * 0.5f);
-    const float lado =
-        std::min(imgFin.x - imgIni.x, imgFin.y - imgIni.y) * 0.32f;
-    if (dimension == DimensionProyecto::DosD) {
-        // Cuadrado: la forma que describe "plano" para la tarjeta 2D.
-        const ImVec2 a(c.x - lado, c.y - lado);
-        const ImVec2 b(c.x + lado, c.y + lado);
-        dl->AddRectFilled(a, b, forma);
-        dl->AddRect(a, b, borde);
-    } else {
-        // Cubo alambrico: cara trasera desplazada en diagonal, aristas que
-        // unen las dos caras y cara frontal.
-        const float s = lado * 0.6f;
-        const float dx = lado * 0.4f;
-        const float dy = -lado * 0.32f;
-        const ImVec2 f0(c.x - s, c.y - s);
-        const ImVec2 f1(c.x + s, c.y + s);
-        const ImVec2 t0(f0.x + dx, f0.y + dy);
-        const ImVec2 t1(f1.x + dx, f1.y + dy);
-        dl->AddRect(t0, t1, forma);
-        dl->AddLine(t0, f0, forma);
-        dl->AddLine(ImVec2(t0.x, t1.y), ImVec2(f0.x, f1.y), forma);
-        dl->AddLine(ImVec2(t1.x, t0.y), ImVec2(f1.x, f0.y), forma);
-        dl->AddLine(t1, f1, forma);
-        dl->AddRect(f0, f1, forma);
-    }
-
-    // Titulo y descripcion dentro de la tarjeta. Se dibujan con el draw list y
-    // NO con widgets de layout: un Text mueve el cursor y deja la linea actual
-    // sobre el texto interno, con lo que SameLine (que alinea la segunda
-    // tarjeta) tomaba esa linea en vez del tope de la tarjeta. Dibujados aparte,
-    // el unico item de layout es el Selectable, asi que la tarjeta se comporta
-    // como un bloque y las dos quedan alineadas por arriba.
-    const std::string titulo =
-        model->traducir(dimension == DimensionProyecto::DosD ? Texto::Dimension2D
-                                                             : Texto::Dimension3D);
-    const std::string descripcion =
-        model->traducir(dimension == DimensionProyecto::DosD ? Texto::Descripcion2D
-                                                             : Texto::Descripcion3D);
-    const ImU32 colorTexto = ImGui::GetColorU32(ImGuiCol_Text);
-    ImFont* fuente = ImGui::GetFont();
-    const float tamFuente = ImGui::GetFontSize();
-    const float textoX = p.x + pad;
-    const float textoAncho = tam.x - 2.0f * pad;
-    float textoY = p.y + pad + Ui::px(kImagenAlto) + Ui::px(12.0f);
-    dl->AddText(fuente, tamFuente, ImVec2(textoX, textoY), colorTexto,
-                titulo.c_str());
-    textoY += ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemSpacing.y;
-    dl->AddText(fuente, tamFuente, ImVec2(textoX, textoY), colorTexto,
-                descripcion.c_str(), nullptr, textoAncho);
-    return clic;
+// Cuadrado blanco de la tarjeta 2D, en la zona de imagen de la tarjeta recien
+// dibujada (la mitad de arriba).
+void dibujarCuadrado2D() {
+    const ImVec2 a = ImGui::GetItemRectMin();
+    const ImVec2 b = ImGui::GetItemRectMax();
+    const float altoImagen = std::round((b.y - a.y) * 0.50f);
+    const float lado = std::round(altoImagen * 0.28f);
+    const ImVec2 c((a.x + b.x) * 0.5f, a.y + altoImagen * 0.5f);
+    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(c.x - lado, c.y - lado),
+                                              ImVec2(c.x + lado, c.y + lado),
+                                              IM_COL32(240, 240, 240, 255), Ui::px(3.0f));
 }
 
 }  // namespace
 
 void MenuView::renderizarConfigProyecto() {
+    // Una ventana con margen: a la izquierda la caja de secciones y "Volver",
+    // a la derecha las cajas de la seccion activa.
     const ImVec2 win = ImGui::GetWindowSize();
-    const float altoContenido = win.y - 2.0f * Ui::px(kMargen) - Ui::px(20.0f);
+    const ImVec2 margen = Ui::px(48.0f, 40.0f);
+    Widgets::comenzarEstilo();
+    const Widgets::Paleta paleta = Widgets::paleta();
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, Ui::px(14.0f, 14.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, Ui::px(6.0f));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, paleta.ventana);
+    ImGui::PushStyleColor(ImGuiCol_Border, paleta.borde);
+    ImGui::SetCursorPos(margen);
+    ImGui::BeginChild("##ventanaConfigProyecto",
+                      ImVec2(win.x - margen.x * 2.0f, win.y - margen.y * 2.0f),
+                      ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
+                      ImGuiWindowFlags_NoScrollbar);
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(2);
 
-    // Barra izquierda fija: navegacion entre las secciones. El pie lleva el
-    // boton "Volver" que regresa al menu principal.
-    ImGui::SetCursorPos(ImVec2(Ui::px(kMargen), Ui::px(kMargen)));
-    ImGui::BeginChild("##barraSecciones", ImVec2(Ui::px(kBarraAncho), altoContenido),
-                      true);
-    ImGui::TextUnformatted(model->traducir(Texto::ConfigProyecto));
-    ImGui::Separator();
-
+    // Columna izquierda: secciones.
+    const float anchoBarra = Ui::px(270.0f);
+    ImGui::BeginChild("##barraSecciones", ImVec2(anchoBarra, 0.0f));
     const MenuModel::SeccionConfig activa = model->getSeccionConfig();
-    if (ImGui::Selectable(etiqueta(model, Texto::CrearProyecto).c_str(),
-                          activa == MenuModel::SeccionConfig::CrearProyecto)) {
-        model->setSeccionConfig(MenuModel::SeccionConfig::CrearProyecto);
+    Widgets::OpcionesCaja opcionesSecciones;
+    opcionesSecciones.icono = iconos_ ? iconos_->getIconoCarpeta() : ImTextureID_Invalid;
+    opcionesSecciones.sinMenu = true;
+    if (Widgets::comenzarCaja(model->traducir(Texto::ConfigProyecto), "##cajaSecciones",
+                              opcionesSecciones)
+            .abierta) {
+        if (filaLista("##seccionCrear", icono("Inspector/cubo.png"),
+                      model->traducir(Texto::CrearProyecto), nullptr,
+                      activa == MenuModel::SeccionConfig::CrearProyecto))
+            model->setSeccionConfig(MenuModel::SeccionConfig::CrearProyecto);
+        const std::string cantidad = std::to_string(model->getProyectosDisponibles().size());
+        if (filaLista("##seccionProyectos",
+                      iconos_ ? iconos_->getIconoCarpeta() : ImTextureID_Invalid,
+                      model->traducir(Texto::Proyectos), cantidad.c_str(),
+                      activa == MenuModel::SeccionConfig::Proyectos))
+            model->setSeccionConfig(MenuModel::SeccionConfig::Proyectos);
+        filaLista("##seccionImportar", icono("Inspector/prefab-white.png"),
+                  model->traducir(Texto::ImportarProyecto), nullptr,
+                  activa == MenuModel::SeccionConfig::Importar, false);
     }
-    if (ImGui::Selectable(etiqueta(model, Texto::Proyectos).c_str(),
-                          activa == MenuModel::SeccionConfig::Proyectos)) {
-        model->setSeccionConfig(MenuModel::SeccionConfig::Proyectos);
-    }
-    ImGui::BeginDisabled();
-    ImGui::Selectable(etiqueta(model, Texto::ImportarProyecto).c_str(),
-                      activa == MenuModel::SeccionConfig::Importar);
-    ImGui::EndDisabled();
-
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-    if (ImGui::Button(etiqueta(model, Texto::Volver).c_str(), ImVec2(-1.0f, 0.0f))) {
+    Widgets::terminarCaja();
+    const float altoVolver = ImGui::GetFrameHeight() + Ui::px(8.0f);
+    ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY(), ImGui::GetWindowHeight() - altoVolver));
+    if (ImGui::Button(etiqueta(model, Texto::Volver).c_str(), ImVec2(-FLT_MIN, altoVolver))) {
         model->volver();
     }
     ImGui::EndChild();
 
-    // Panel derecho: la seccion activa de la barra.
-    const float panelX = Ui::px(kMargen) + Ui::px(kBarraAncho) + Ui::px(kMargen);
-    const float panelAncho = std::max(win.x - panelX - Ui::px(kMargen), 1.0f);
-    ImGui::SetCursorPos(ImVec2(panelX, Ui::px(kMargen)));
-    ImGui::BeginChild("##panelSeccion", ImVec2(panelAncho, altoContenido), false,
-                      ImGuiWindowFlags_AlwaysVerticalScrollbar);
+    // Columna derecha: la seccion activa.
+    ImGui::SameLine(0.0f, Ui::px(14.0f));
+    ImGui::BeginChild("##panelSeccion", ImVec2(0.0f, 0.0f));
     switch (activa) {
     case MenuModel::SeccionConfig::CrearProyecto:
         renderizarSeccionCrearProyecto();
@@ -160,71 +128,112 @@ void MenuView::renderizarConfigProyecto() {
         break;
     }
     ImGui::EndChild();
-
-    renderizarModalCrearProyecto();
+    ImGui::EndChild();
+    Widgets::terminarEstilo();
 }
 
 void MenuView::renderizarSeccionCrearProyecto() {
-    ImGui::TextUnformatted(model->traducir(Texto::Dimension));
-    ImGui::Separator();
-    ImGui::Spacing();
-
-    // Tarjetas 2D y 3D: elegir una abre el dialogo de creacion con esa
-    // dimension. Las dos quedan visibles una al lado de la otra, alineadas por
-    // su borde superior. Cada tarjeta es un unico item de layout (su contenido
-    // va al draw list), asi que SameLine las alinea por el tope.
+    Widgets::OpcionesCaja opcionesTipo;
+    opcionesTipo.icono = icono("Inspector/cubo.png");
+    opcionesTipo.sinMenu = true;
     const DimensionProyecto actual = model->getDimensionProyecto();
-    const bool clic2D = tarjetaDimension(
-        model, "2d", DimensionProyecto::DosD,
-        actual == DimensionProyecto::DosD,
-        ImVec2(Ui::px(kTarjetaAncho), Ui::px(kTarjetaAlto)));
-    ImGui::SameLine(0.0f, Ui::px(kEspacioTarjetas));
-    const bool clic3D = tarjetaDimension(
-        model, "3d", DimensionProyecto::TresD,
-        actual == DimensionProyecto::TresD,
-        ImVec2(Ui::px(kTarjetaAncho), Ui::px(kTarjetaAlto)));
-
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-    // Advertencia de que el tipo de proyecto no se puede revertir: se muestra
-    // debajo de las opciones, como pide el diseno.
-    ImGui::TextWrapped("%s", model->traducir(Texto::AvisoNoRevertir));
-
-    if (clic2D || clic3D) {
-        model->setDimensionProyecto(clic2D ? DimensionProyecto::DosD
-                                           : DimensionProyecto::TresD);
-        // El dialogo pide solo el nombre y su campo arranca vacio en cada
-        // apertura (respuesta cerrada de diseno).
-        nombreCrearBuffer[0] = '\0';
-        abrirModalCrearProyecto = true;
+    if (Widgets::comenzarCaja(model->traducir(Texto::Dimension), "##cajaTipoProyecto", opcionesTipo)
+            .abierta) {
+        // Tarjetas 2D y 3D lado a lado; la elegida es la que se crea.
+        const float espacio = Ui::px(12.0f);
+        const float ancho =
+            std::min(Ui::px(300.0f), (ImGui::GetContentRegionAvail().x - espacio) * 0.5f);
+        const ImVec2 tam(ancho, Ui::px(230.0f));
+        if (Widgets::tarjetaOpcion("##tarjeta2D", tam, model->traducir(Texto::Dimension2D),
+                                   model->traducir(Texto::Descripcion2D),
+                                   actual == DimensionProyecto::DosD))
+            model->setDimensionProyecto(DimensionProyecto::DosD);
+        dibujarCuadrado2D();
+        ImGui::SameLine(0.0f, espacio);
+        if (Widgets::tarjetaOpcion("##tarjeta3D", tam, model->traducir(Texto::Dimension3D),
+                                   model->traducir(Texto::Descripcion3D),
+                                   actual == DimensionProyecto::TresD, icono("Inspector/cubo.png")))
+            model->setDimensionProyecto(DimensionProyecto::TresD);
+        ImGui::Dummy(ImVec2(0.0f, Ui::px(4.0f)));
+        // El tipo no se puede revertir: aviso con su simbolo.
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const float radio = std::round(ImGui::GetTextLineHeight() * 0.40f);
+        Widgets::simboloNivel(ImGui::GetWindowDrawList(),
+                              ImVec2(p.x + radio + Ui::px(1.0f), p.y + ImGui::GetTextLineHeight() * 0.5f),
+                              Widgets::Nivel::Aviso, radio);
+        ImGui::SetCursorScreenPos(ImVec2(p.x + radio * 2.0f + Ui::px(8.0f), p.y));
+        ImGui::PushTextWrapPos(Widgets::bordeDerecho() - ImGui::GetWindowPos().x);
+        ImGui::TextDisabled("%s", model->traducir(Texto::AvisoNoRevertir));
+        ImGui::PopTextWrapPos();
     }
+    Widgets::terminarCaja();
+
+    Widgets::OpcionesCaja opcionesDatos;
+    opcionesDatos.icono = icono("Component-Image/Tag/comp-tag-white.png");
+    opcionesDatos.sinMenu = true;
+    if (Widgets::comenzarCaja(model->traducir(Texto::DatosDelProyecto), "##cajaDatosProyecto",
+                              opcionesDatos)
+            .abierta) {
+        Widgets::campoTexto(model->traducir(Texto::Nombre), nombreCrearBuffer,
+                            sizeof(nombreCrearBuffer));
+        // Validacion: no vacio y no repetido. Mientras no sea valido se avisa
+        // y no se puede crear.
+        const std::string nombre = nombreCrearBuffer;
+        const bool vacio = nombre.empty();
+        const bool repetido = model->existeProyecto(nombre);
+        const bool esValido = !vacio && !repetido;
+        if (!esValido) {
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + Widgets::anchoEtiqueta());
+            ImGui::TextDisabled("%s", model->traducir(vacio ? Texto::NombreVacio : Texto::NombreRepetido));
+        }
+        ImGui::Dummy(ImVec2(0.0f, Ui::px(2.0f)));
+        const float anchoBoton = Ui::px(160.0f);
+        ImGui::SetCursorScreenPos(
+            ImVec2(Widgets::bordeDerecho() - anchoBoton, ImGui::GetCursorScreenPos().y));
+        ImGui::BeginDisabled(!esValido);
+        const bool crear = Widgets::botonPrincipal(
+            etiqueta(model, Texto::CrearElProyecto).c_str(),
+            ImVec2(anchoBoton, ImGui::GetFrameHeight() + Ui::px(8.0f)));
+        ImGui::EndDisabled();
+        if (crear && esValido) {
+            // La dimension ya esta en el modelo (la tarjeta elegida). Crear
+            // registra el nombre nuevo y la intencion Crear; main la consume al
+            // sincronizar proyectos (que decide crear vs abrir segun exista la
+            // carpeta).
+            model->setNombreProyecto(nombre);
+            model->setAccionProyecto(MenuModel::AccionProyecto::Crear);
+            nombreCrearBuffer[0] = '\0';
+        }
+    }
+    Widgets::terminarCaja();
 }
 
 void MenuView::renderizarSeccionProyectos() {
-    // Encabezado de la seccion: cual proyecto esta activo ahora mismo.
-    ImGui::TextWrapped("%s: %s", model->traducir(Texto::ProyectoActual),
-                       model->getNombreProyecto().c_str());
-    ImGui::Separator();
-    ImGui::Spacing();
-
-    // Los proyectos son las carpetas de <directorioBase>/FunshiEngine-DATA. Elegir
-    // una carpeta la vuelve el proyecto activo con la intencion Abrir (el
-    // gestor de proyectos decide crear vs abrir mirando la existencia real de
-    // la carpeta; la intencion solo redacta los mensajes).
+    // Una caja con los proyectos (las carpetas de <directorioBase>/
+    // FunshiEngine-DATA): elegir una la vuelve el proyecto activo con la
+    // intencion Abrir (el gestor de proyectos decide crear vs abrir mirando la
+    // existencia real de la carpeta; la intencion solo redacta los mensajes).
+    Widgets::OpcionesCaja opcionesLista;
+    opcionesLista.icono = iconos_ ? iconos_->getIconoCarpeta() : ImTextureID_Invalid;
+    opcionesLista.sinMenu = true;
+    opcionesLista.hastaAbajo = true;
+    const bool abierta =
+        Widgets::comenzarCaja(model->traducir(Texto::Proyectos), "##cajaProyectos", opcionesLista)
+            .abierta;
     const std::vector<std::string>& proyectos = model->getProyectosDisponibles();
-    if (proyectos.empty()) {
+    if (abierta && proyectos.empty()) {
         ImGui::TextDisabled("%s", model->traducir(Texto::SinProyectos));
-    } else {
+    } else if (abierta) {
+        const ImTextureID iconoEscena = icono("Inspector/scene-white.png");
         for (size_t i = 0; i < proyectos.size(); i++) {
             const std::string& nombre = proyectos[i];
             const bool seleccionado = (nombre == model->getNombreProyecto());
-            // ID unico por fila (incluye el indice) para que ningun Selectable
+            const char* dimension =
+                model->getDimensionDeProyecto(nombre) == DimensionProyecto::DosD ? "2D" : "3D";
+            // ID unico por fila (incluye el indice) para que ninguna fila
             // colisione, incluso si dos carpetas tienen el mismo nombre.
-            if (ImGui::Selectable((nombre + "###proyecto" +
-                                   std::to_string(i))
-                                      .c_str(),
-                                  seleccionado)) {
+            const std::string id = "##proyecto" + std::to_string(i);
+            if (filaLista(id.c_str(), iconoEscena, nombre.c_str(), dimension, seleccionado)) {
                 if (nombre != model->getNombreProyecto()) {
                     model->setNombreProyecto(nombre);
                     model->setAccionProyecto(MenuModel::AccionProyecto::Abrir);
@@ -245,8 +254,10 @@ void MenuView::renderizarSeccionProyectos() {
             // con InputText para el nuevo nombre + botones Renombrar/Cancelar
             // (igual que ContentFolderInterface). El renombre se registra en
             // el modelo y lo ejecuta main en disco.
+            Widgets::comenzarEstiloMenus();
             if (ImGui::BeginPopupContextItem()) {
-                if (ImGui::MenuItem(etiqueta(model, Texto::EditarNombre).c_str())) {
+                if (Widgets::opcionMenu(etiqueta(model, Texto::EditarNombre).c_str(),
+                                        icono("Component-Image/Tag/comp-tag-white.png"))) {
                     proyectoRenombrando = nombre;
                     std::memset(nombreRenombrarBuffer, 0,
                                 sizeof(nombreRenombrarBuffer));
@@ -255,16 +266,19 @@ void MenuView::renderizarSeccionProyectos() {
                     abrirModalRenombrar = true;
                     ImGui::CloseCurrentPopup();
                 }
-                if (ImGui::MenuItem(
-                        etiqueta(model, Texto::EliminarProyecto).c_str())) {
+                if (Widgets::opcionMenu(etiqueta(model, Texto::EliminarProyecto).c_str(),
+                                        icono("MenuBar/stop-button-white.png"))) {
                     proyectoEliminando = nombre;
                     abrirModalEliminar = true;
                     ImGui::CloseCurrentPopup();
                 }
                 ImGui::EndPopup();
             }
+            Widgets::terminarEstiloMenus();
         }
     }
+
+    Widgets::terminarCaja();
 
     if (abrirModalRenombrar) {
         ImGui::OpenPopup("###RenombrarProyecto");
@@ -340,57 +354,4 @@ void MenuView::renderizarSeccionProyectos() {
         }
         ImGui::EndPopup();
     }
-}
-
-void MenuView::renderizarModalCrearProyecto() {
-    if (abrirModalCrearProyecto) {
-        ImGui::OpenPopup("###CrearProyecto");
-        abrirModalCrearProyecto = false;
-    }
-    if (!ImGui::BeginPopupModal(
-            Localizacion::etiqueta(Texto::TituloCrearProyecto, "###CrearProyecto").c_str(), NULL,
-                                ImGuiWindowFlags_AlwaysAutoResize)) {
-        return;
-    }
-
-    ImGui::Text("%s", model->traducir(Texto::Nombre));
-    ImGui::InputText("##nombreCrearProyecto", nombreCrearBuffer,
-                     sizeof(nombreCrearBuffer));
-
-    // Validacion del dialogo: no vacio y no repetido. Mientras no sea valido
-    // se avisa al usuario y se impide confirmar/crear (respuesta cerrada de
-    // diseno de F1).
-    const std::string nombre = nombreCrearBuffer;
-    const bool vacio = nombre.empty();
-    const bool repetido = model->existeProyecto(nombre);
-    const bool esValido = !vacio && !repetido;
-    if (vacio) {
-        ImGui::TextDisabled("%s", model->traducir(Texto::NombreVacio));
-    } else if (repetido) {
-        ImGui::TextDisabled("%s", model->traducir(Texto::NombreRepetido));
-    } else {
-        ImGui::Spacing();
-    }
-
-    if (!esValido) ImGui::BeginDisabled();
-    const bool confirmado =
-        ImGui::Button(etiqueta(model, Texto::Crear).c_str(), Ui::px(140, 0)) ||
-        (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Enter));
-    if (!esValido) ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (ImGui::Button(etiqueta(model, Texto::Cancelar).c_str(), Ui::px(140, 0))) {
-        nombreCrearBuffer[0] = '\0';
-        ImGui::CloseCurrentPopup();
-    }
-    if (confirmado && esValido) {
-        // La dimension ya esta en el modelo (se fijo al elegir la tarjeta). El
-        // confirmar registra el nombre nuevo y la intencion Crear; main la
-        // consume al sincronizar proyectos (que decide crear vs abrir segun
-        // exista la carpeta).
-        model->setNombreProyecto(nombre);
-        model->setAccionProyecto(MenuModel::AccionProyecto::Crear);
-        nombreCrearBuffer[0] = '\0';
-        ImGui::CloseCurrentPopup();
-    }
-    ImGui::EndPopup();
 }

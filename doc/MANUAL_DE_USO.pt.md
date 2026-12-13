@@ -65,16 +65,19 @@ cmake --build FunshiEngineGL/build -j$(nproc)
 
 **Primeiros passos:**
 
-1. No menu inicial escolha o idioma e a sensibilidade da câmera. Abra **Configurar projeto**: à esquerda aparece a
-   pasta de projetos (cada pasta de `FunshiEngine-DATA/` é um projeto);
-   escolha um com um clique ou crie um digitando o nome no campo da
-   direita e clicando em **Confirmar**. Com o botão direito sobre um projeto
-   abre-se **Editar nome**: digite o novo nome e o modal o confirma,
-   renomeando a pasta na hora. O mesmo menu de contexto oferece
+1. O menu inicial mostra a caixa **Projeto atual** com o projeto escolhido
+   (nome, tipo 2D ou 3D e data da última modificação) e o botão **Iniciar
+   estúdio**. Em **Opções** escolhem-se o idioma, o áudio, a aparência, os
+   controles e os atalhos. Abra **Configurar projeto**: a caixa da esquerda
+   tem **Criar projeto**, **Projetos** e **Importar projeto**. Para criar um,
+   escolha o cartão 2D ou 3D e digite o nome na caixa **Dados do projeto**; o
+   botão **Criar projeto** o cria com suas pastas. Em **Projetos** escolha um
+   com um clique (clique duplo entra direto no editor). Com o botão direito
+   sobre um projeto abre-se **Editar nome**: digite o novo nome e o modal o
+   confirma, renomeando a pasta na hora. O mesmo menu de contexto oferece
    **Excluir projeto**: o modal pede confirmação e apaga do disco a cena, os
    assets e as configurações desse projeto (irreversível). Se você excluir o
    projeto aberto, o motor volta ao estado "sem projeto".
-   "Iniciar estúdio" cria o projeto e suas pastas automaticamente.
 2. Navegue pela cena com `W`/`A`/`S`/`D`, `Espaço`/`Shift` e o mouse (navegação FPS).
    `E` oculta os painéis; `Escape` volta ao menu durante a edição e encerra a
    simulação em Depuração ou Jogo.
@@ -246,6 +249,30 @@ avisa em vez de ignorar o atalho.
 
 ## 3. Tour pelo editor
 
+No topo fica a **barra de menu** (Arquivo, Editar, Objeto, Janelas, Gizmo, Android e
+Ajuda). **Editar** tem Desfazer, Refazer e Excluir selecionado; **Objeto** cria um
+objeto simples ou uma câmera; **Ajuda** mostra os atalhos de teclado vigentes e a
+versão do motor. Logo abaixo, a **barra de ferramentas** escolhe a ferramenta do gizmo
+(Mover, Rotacionar, Escalar) e seus eixos (Local ou Global), tem no centro os botões da simulação (Jogo e Depuração; durante a execução,
+Pausar, Reset e Encerrar). O nome do projeto e seu tipo (2D ou 3D) aparecem
+à direita da barra de menu. Bem embaixo, a **barra de estado** mostra a
+última mensagem do registro e a quantidade de erros e avisos, além dos quadros por segundo; um clique abre a aba
+**Registro** do Console.
+
+Os painéis padrão são **Hierarquia** e **Projeto** à esquerda, **Vista
+da cena** no centro, **Inspetor** à direita e **Conteúdo** e **Console**
+embaixo.
+
+Acima da imagem, a **barra da vista da cena** tem três grupos. **Escritorio |
+Telefono** escolhe se a cena aparece como no computador ou dentro do simulador
+de telefone. **Sombreado | Malha** desenha os objetos com seus materiais e luzes
+ou só com as arestas dos triângulos. **Grade** e **Gizmos** ligam ou desligam
+cada ajuda separadamente: Grade oculta o chão do editor e Gizmos oculta as setas
+de mover, a guia de eixo e os marcadores de luzes, câmeras e colisores (o clique
+num objeto continua selecionando-o). Malha só muda a vista da cena (as
+pré-visualizações de câmera e o jogo continuam sombreados) e não aparece em
+OpenGL ES (Android), que não consegue desenhar arestas.
+
 | Tecla / ação | Função |
 |---|---|
 | `W` `A` `S` `D` | Mover a câmera livre do editor (diagonais normalizadas). Só em Edição ou Depuração, com as interfaces ocultas (`E`) ou o botão direito pressionado sobre o viewport |
@@ -261,7 +288,7 @@ avisa em vez de ignorar o atalho.
 | `Ctrl+Y` | Refazer a ação desfeita |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar / recortar / colar o objeto selecionado da hierarquia (veja a seção 4) |
 | `Ctrl+D` | Excluir o objeto selecionado sem diálogo de confirmação (recupera-se com `Ctrl+Z`) |
-| `Escape` | Durante Depuração ou Jogo: encerrar e restaurar a cena ao estado anterior ao início. Na edição: voltar ao menu; no menu: não faz nada |
+| `Escape` | Durante Depuração ou Jogo: encerrar e restaurar a cena ao estado anterior ao início. Na edição: voltar ao menu; no menu: não faz nada. Com um menu ou uma janela pop-up aberta, só a fecha |
 | `1` / `T` | Gizmo: translação (desliga a guia de eixo) |
 | `2` / `R` | Gizmo: rotação (desliga a guia de eixo) |
 | `3` / `U` | Gizmo: escala (o `Y` sozinho é usado pela guia de eixo; desliga a guia) |
@@ -313,12 +340,31 @@ soltar a seleção).
   muda (cor, brilho ou textura), então o efeito da mudança é visto sem sair do
   painel. A esfera usa as texturas do slot difuso; os demais slots são
   aplicados como na cena.
-- **Inspetor:** o botão "Adicionar componente" abre o popup de componentes; cada
-  um tem o seu próprio painel (Transform, Luz com tipo/atenuação/cor etc.).
-  Cada componente aparece com o seu ícone à esquerda do nome; o ícone vem do
-  tipo de componente (não é salvo na cena) e o conjunto completo de imagens
-  está em `Imagenes/GUI-Image/Component-Image/`. Ele é desenhado com 18 px de
-  lado, para que o detalhe dos ícones pequenos seja legível.
+- **Inspetor:** no topo ficam o nome do objeto (em toda a largura, com o seu ID
+  em cinza) e a sua tag. Cada componente é uma caixa com cabeçalho: seta para
+  recolhê-la, ícone, nome em negrito e um menu de três pontos (ou clique direito
+  no cabeçalho) com Mover para cima, Mover para baixo e Excluir componente. Os
+  componentes que têm interruptor de ativo (Corpo rígido, interfaces de jogo) o
+  mostram como caixa de seleção no cabeçalho. Dentro da caixa cada propriedade é
+  uma linha: o nome à esquerda (38% da largura) e o valor à direita. Os vetores
+  mostram X, Y e Z em uma só linha, cada eixo com uma etiqueta colorida que
+  também pode ser arrastada para mudar o valor. O `Transform` mostra Posição,
+  Rotação e Escala; a rotação é editada em graus como ângulos de Euler
+  (internamente continua salva como ângulo + eixo) e as suas mudanças são
+  desfeitas com `Ctrl+Z`. O botão "Adicionar componente" no fim da lista (ou
+  clique direito em um lugar vazio) abre o menu de componentes. O ícone vem do
+  tipo de componente (não é salvo na cena) e o conjunto completo de imagens está
+  em `Imagenes/GUI-Image/Component-Image/`.
+- **Caixas do Inspetor:** à esquerda do nome fica um bloco com o ícone do
+  objeto; a etiqueta é escolhida numa lista suspensa que também permite digitar
+  uma nova. O painel usa uma paleta cinza neutra e o azul fica para caixas de
+  seleção, seleção e foco. Em **Modelo**, a linha Malha mostra o arquivo com o
+  seu ícone: solte um modelo nela a partir do explorador, ou o botão redondo
+  abre a lista de modelos 3D do projeto com busca. Em **Luz**, o Tipo é uma
+  lista suspensa, as cores são amostras que abrem o seletor (Difuso também em
+  hexadecimal) e a atenuação fica numa seção recolhível. Nos **colisores** o
+  Raio é aplicado ao soltar o campo ou com Enter, sem botão Confirmar, e é
+  desfeito com `Ctrl+Z`; o mesmo vale para trocar a malha.
 - **Hierarquia:** arraste um objeto sobre outro na árvore para mudar o pai; o
   motor rejeita ciclos e a raiz. "Congelar filhos" congela a transformação dos
   filhos durante a edição do pai.
@@ -340,7 +386,7 @@ com IDs novos; o original não é tocado.
 
 **Criar um prefab**
 
-1. Selecione o objeto raiz na hierarquia (**Objetos selecionados**).
+1. Selecione o objeto raiz na hierarquia (**Hierarquia**).
 2. Clique com o botão direito sobre o objeto e escolha **Criar prefab**.
 3. Digite o nome e confirme. O arquivo aparece em
    `Prefabs/<nome>.prefab` dentro dos assets do projeto e é listado no
@@ -429,10 +475,11 @@ adiciona se não.
 
 ### Grade do chão
 
-A cena traz um objeto chamado **"Grilla"** com o componente `Grid`: é o
-chão do editor e é desenhado sempre que o componente estiver visível, exceto
-durante o Jogo, quando é ocultado junto com as demais ajudas visuais do editor.
-O seu painel no Inspetor tem só dois controles:
+A cena traz um objeto chamado **"Grilla"** com o componente `Grid`: é o chão do
+editor e é desenhado sempre que o componente estiver visível e o botão **Grade**
+da vista da cena estiver ligado, exceto durante o Jogo, quando é ocultado junto
+com as demais ajudas visuais do editor. O seu painel no Inspetor tem só dois
+controles:
 
 - **Visível**: liga ou desliga a grade.
 - **Cor**: a cor das linhas. A de fábrica é um branco gelo quase branco
@@ -691,7 +738,7 @@ edita o componente, não o transform do objeto) ainda não gera comando.
 
 ### 6.1 Mover e copiar dentro do explorador
 
-O painel **Vista de conteúdo** mostra o nome da pasta exibida na sua barra
+O painel **Conteúdo** mostra o nome da pasta exibida na sua barra
 superior (passe o mouse por cima para ver o caminho completo). Há duas vistas
 da mesma árvore -- a grade dessa janela e a árvore da esquerda -- e arrastar um
 arquivo ou uma pasta serve para as duas:
@@ -729,7 +776,7 @@ O explorador de arquivos (árvore + grade) emite o payload ImGui `ARCHIVO_PATH`
 
 | Destino ao soltar | Componente | O que salva |
 |---|---|---|
-| Painel **Model** do Inspetor | `Model` | caminho completo (buffer 4096) |
+| Linha **Malha** do painel Modelo | `Model` | caminho completo (buffer 4096) |
 | Painel **Script** do Inspetor | `Script` | caminho completo da fonte (`std::string`) |
 | Painel **Fonte de áudio** do Inspetor | `AudioSource` | caminho do arquivo de áudio |
 | Painel **Música** do Inspetor | `Musica` | caminho da faixa (é adicionada à lista) |
@@ -752,7 +799,7 @@ menos 4096 bytes, de modo que caminhos longos não são truncados (o componente
 
 **Modelos 3D (.obj/.fbx/... suportados pelo Assimp):**
 
-1. Na hierarquia (**Objetos selecionados**), selecione o objeto que terá o
+1. Na hierarquia (**Hierarquia**), selecione o objeto que terá o
    modelo ou crie-o (clique direito → **New GameObject**).
 2. **Add Component → Model**: aparece o painel **Model** do Inspetor com o
    botão "[Arraste um modelo]".
@@ -761,7 +808,7 @@ menos 4096 bytes, de modo que caminhos longos não são truncados (o componente
 4. Se não aparecer, verifique se a câmera aponta para o objeto e se o objeto
    tem um **Transform** com a escala/posição esperadas.
 
-Importante: soltar um `.obj` (ou qualquer asset) sobre a **Vista de conteúdo**
+Importante: soltar um `.obj` (ou qualquer asset) sobre o painel **Conteúdo**
 só o move ou copia entre pastas do projeto; **não o coloca na cena**. Para
 instanciá-lo como modelo 3D use o painel **Model** do objeto em **Objetos
 selecionados** (acima).
@@ -769,7 +816,7 @@ selecionados** (acima).
 **Instanciar um prefab por arrastar e soltar:**
 1. No explorador, localize um arquivo `.prefab` na pasta `Prefabs/` dos assets
    do projeto.
-2. Arraste-o e solte-o sobre qualquer objeto do painel **Objetos selecionados**
+2. Arraste-o e solte-o sobre qualquer objeto do painel **Hierarquia**
    (a hierarquia da cena).
 3. A instância é criada na raiz da cena e selecionada automaticamente.
 
@@ -813,8 +860,8 @@ sistema.
 
 | Como | Onde cai |
 |---|---|
-| **Arrastar** arquivos do explorador do sistema sobre a janela do editor | São copiados para a pasta exibida na **Vista de conteúdo** |
-| **Ctrl+V** com a janela **Vista de conteúdo** em foco | São copiados para a pasta exibida |
+| **Arrastar** arquivos do explorador do sistema sobre a janela do editor | São copiados para a pasta exibida no painel **Conteúdo** |
+| **Ctrl+V** com a janela **Conteúdo** em foco | São copiados para a pasta exibida |
 
 Detalhes que convém saber:
 
@@ -825,7 +872,7 @@ Detalhes que convém saber:
   `notas (2).txt`... O arquivo que já estava mantém o seu conteúdo. É a mesma
   política que o explorador do sistema aplica.
 - **As pastas são copiadas inteiras**, com todo o seu conteúdo.
-- **O resultado é avisado na barra de estado** (janela *Estado*), tanto se a
+- **O resultado é avisado na barra de estado** (aba *Registro* do Console), tanto se a
   importação funcionou quanto se algum item não pôde ser copiado. Um item que
   falha não impede que os demais sejam copiados.
 - Importar não muda nenhum caminho da cena (nenhum asset muda de lugar), então
@@ -1098,7 +1145,10 @@ FunshiEngine-DATA\Exportaciones\MiJuego\MiJuego.exe
 
 ## 12. Aparência e configurações do editor
 
-A vista **Opções** do menu inicial tem três abas:
+A vista **Opções** do menu inicial tem no alto a caixa **Geral** com o idioma
+(Español, English, Português, Русский, Deutsch ou 日本語; muda os textos na hora e
+é lembrado ao abrir o editor de novo) e embaixo cinco abas: Áudio, Aparência,
+Controles, Atalhos e Projetos. Cada aba é uma caixa:
 
 - **Áudio:** *Volume principal* (0.0 mudo, 1.0 máximo): afeta todos os efeitos
   sonoros da cena (`AudioSource`). Aplica-se na hora e é mantido ao fechar o
@@ -1127,14 +1177,13 @@ A vista **Opções** do menu inicial tem três abas:
     gigante nas pequenas. Aplica-se na hora, acompanha o monitor se a janela
     for movida para outro e é lembrada ao abrir o editor de novo. O reset geral
     a volta para *Automática*.
-- **Controles:** idioma (Español, English, Português, Русский, Deutsch ou
-  日本語; muda os textos na hora e é lembrado ao abrir o editor de novo),
-  *Sensibilidade da câmera*
+- **Controles:** *Sensibilidade da câmera*
   (mouse look, 0.02 a 5.0) e *Sensibilidade de movimento* (velocidade de
   `WASD`, 0.1 a 5.0).
 
-Além disso, há um botão **Restaurar configurações** (fora das abas) que volta
-**todas** as configurações aos padrões, mantendo o nome do projeto.
+Além disso, há um botão **Restaurar configurações** (embaixo, ao lado de
+**Voltar**, fora das abas) que volta **todas** as configurações aos padrões,
+mantendo o nome do projeto. Antes de aplicar, pede confirmação.
 
 *Raio de esmaecimento* é o raio do círculo-horizonte do chão, em unidades do
 mundo: a grade é desenhada até ali e esmaece em direção à borda, e a guia de
@@ -1225,9 +1274,9 @@ durante a Depuração e o Jogo.
   `Transform` os guarde internamente em graus.
 - Hot reload pelo mtime da fonte: durante a simulação, salvar o `.cpp`/`.java`
   recompila e recarrega o comportamento mantendo os valores.
-- A janela **Barra de estado** mostra o toolchain (compilador C++, javac,
+- A aba **Registro** do **Console** mostra o toolchain (compilador C++, javac,
   libjvm, cache) e o resultado da compilação/carga de cada script da cena.
-- Os erros de carga/compilação são informados na janela **Barra de estado** e
+- Os erros de carga/compilação são informados na aba **Registro** do **Console** e
   no log do motor (`logs/FunshiEngineGL_*.log` na pasta de dados, seção 2); o
   painel do componente não os repete: ele fica com a fonte atribuída e os seus
   SerializeField.
@@ -1585,7 +1634,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
   compilado, mas só se esse caminho existir nesta máquina (no pacote instalado
   não existe, porque é o da máquina que o publicou); senão, `cl` no Windows com
   Visual Studio instalado ou `g++` no Linux, no macOS e no Windows com MinGW. O
-  caminho final aparece na janela Estado. Se `FUNSHI_CXX` apontar para algo que
+  caminho final aparece na aba Registro do Console. Se `FUNSHI_CXX` apontar para algo que
   não existe, o motor avisa no log e o usa assim mesmo.
 - **Export da fábrica no Windows/MSVC:** a função `FUNSHI_CREAR_COMPORTAMIENTO`
   precisa ser declarada com `FUNSHI_COMPORTAMIENTO_EXPORT` (é assim que o editor
@@ -1601,7 +1650,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 ## 15. Scripts em Java (JNI)
 
 Requer que o motor tenha sido compilado com o JDK disponível
-(`FUNSHI_JAVA=ON`); a janela Estado mostra `javac`, `libjvm` e se o suporte
+(`FUNSHI_JAVA=ON`); a aba Registro do Console mostra `javac`, `libjvm` e se o suporte
 está ativo.
 
 Em tempo de execução é preciso um **JDK** (não um JRE), porque o motor compila
@@ -1740,9 +1789,9 @@ public void actualizar(long objeto, double deltaTime) {
   usa o artefato que já está atualizado em vez de compilá-lo de novo, o que no
   Windows significaria reescrever uma `.dll` carregada (e o sistema recusa).
 - **Java:** igual, com o classloader child-first; a JVM é reutilizada.
-- **Janela Estado:** para cada script mostra nome, ok/erro e mensagem (erros de
+- **Aba Registro do Console:** para cada script mostra nome, ok/erro e mensagem (erros de
   compilação incluídos), além do toolchain detectado.
-- **Erros de carga/compilação C++ e Java** aparecem na janela Estado e são
+- **Erros de carga/compilação C++ e Java** aparecem na aba Registro do Console e são
   publicados no registro estruturado compartilhado. A mensagem contextual do
   componente mantém o erro do seu fonte; corrija-o e carregue o script de novo.
 - Se um callback do script lançar uma exceção durante a execução, o motor guarda
@@ -1774,9 +1823,10 @@ continuam abrindo com o aplicativo do sistema.
 
 ## 17. Terminal integrado
 
-O painel **Terminal** abre um shell do sistema dentro do editor. Por padrão fica
-acoplado na área inferior e também pode ser mostrado ou ocultado em **Janelas →
-Terminal**. Seu diretório de trabalho é a raiz do projeto ativo; ao trocar de
+A aba **Terminal** da janela **Console** abre um shell do sistema dentro do editor.
+Por padrão o Console fica acoplado na área inferior e também pode ser mostrado ou
+ocultado em **Janelas → Console**; a outra aba, **Registro**, tem as ferramentas
+externas, os scripts da cena e o log de diagnósticos. Seu diretório de trabalho é a raiz do projeto ativo; ao trocar de
 projeto, a sessão anterior é encerrada.
 Ocultar o painel mantém a sessão em execução.
 
@@ -2223,7 +2273,7 @@ depois é arrastado sobre um emissor.
   nome válido e não sobrescreve um efeito existente.
 - Arrastar um `.json` de perfil sobre a área de carga da aba o traz de volta
   ao editor para retocá-lo e regerá-lo.
-- Os **prefabs** são gerenciados em **Objetos selecionados**: são instanciados
+- Os **prefabs** são gerenciados na **Hierarquia**: são instanciados
   arrastando seu `.prefab` sobre o painel e salvos com clique direito sobre o
   objeto (**Criar prefab**). O fluxo completo está no capítulo 4, "Prefabs:
   reutilizar hierarquias completas".

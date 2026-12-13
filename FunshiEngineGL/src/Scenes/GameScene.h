@@ -35,6 +35,7 @@
 #include "../Objetos/Componentes/Render/ResolvedorMateriales.h"
 #include "../Particulas/SistemaParticulas.h"
 #include "Editor/OperacionGizmo.h"
+#include "Editor/OpcionesVistaEscena.h"
 #include "../WebUI/EstadoInterfaces.h"
 #include "../GUI/SimuladorMovil/SimuladorTelefonoGUI.h"
 #include "Juego/OverlayInterfaces.h"
@@ -234,6 +235,8 @@ private:
     bool sceneViewHovered_ = false;
     ImDrawList* sceneViewDrawList_ = nullptr;
     SimuladorTelefonoGUI simuladorTelefono_;
+    // Sombreado|Malla y Grilla|Gizmos de la barra de la vista de escena.
+    OpcionesVistaEscena opcionesVistaEscena_;
     struct MargenesSegurosUI {
         float izquierda = 0.0f;
         float derecha = 0.0f;
@@ -406,6 +409,8 @@ public:
     // camara activa, activa su vista previa y la deja seleccionada para
     // ubicarla con el gizmo. Ventana "Camaras" -> "Agregar camara".
     GameObject* agregarCamaraEnVistaActiva();
+    // Crea un objeto simple en la raiz (deshacible) y lo selecciona.
+    GameObject* crearObjetoSimple();
 
     // Visibilidad de los paneles del editor; E solo cambia esta bandera y no
     // altera la seleccion ni los overlays de Depuracion.

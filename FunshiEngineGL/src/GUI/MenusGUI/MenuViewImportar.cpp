@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MenuViewDetalle.h"
+#include "../Widgets/Widgets.h"
 #include "TextosImportar.h"
 #include "../../Configuracion/ProjectPaths.h"
 #include "../../FileManager/FileManager.h"
@@ -42,9 +43,16 @@ void MenuView::elegirOrigenImportar(const std::string& ruta) {
 }
 
 void MenuView::renderizarSeccionImportar() {
-    ImGui::TextUnformatted(model->traducir(Texto::ImportarProyecto));
-    ImGui::Separator();
-    ImGui::Spacing();
+    Widgets::OpcionesCaja opciones;
+    opciones.sinMenu = true;
+    const bool abierta =
+        Widgets::comenzarCaja(model->traducir(Texto::ImportarProyecto), "##cajaImportar", opciones)
+            .abierta;
+    if (abierta) renderizarContenidoImportar();
+    Widgets::terminarCaja();
+}
+
+void MenuView::renderizarContenidoImportar() {
     ImGui::TextWrapped("%s", model->traducir(Texto::ImportarAyuda));
     ImGui::Spacing();
 

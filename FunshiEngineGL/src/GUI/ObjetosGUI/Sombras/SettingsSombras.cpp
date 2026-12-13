@@ -23,6 +23,7 @@
 #include "../../../Objetos/Componentes/Sombras/Sombras.h"
 #include <imgui.h>
 #include "../../../Localizacion/Localizacion.h"
+#include "../../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 
@@ -34,7 +35,7 @@ void SettingsSombras::showDataComponent() {
     if (!sombras) return;
 
     bool activado = sombras->estaActivado();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::ProyectaSombra).c_str(), &activado)) {
+    if (Widgets::casilla(Localizacion::tr(Texto::ProyectaSombra), &activado)) {
         sombras->setActivado(activado);
     }
 
@@ -44,20 +45,20 @@ void SettingsSombras::showDataComponent() {
     int actual = 0;
     for (int i = 0; i < 5; ++i)
         if (kResoluciones[i] == sombras->getResolucion()) actual = i;
-    if (ImGui::Combo(Localizacion::etiqueta(Texto::Resolucion).c_str(), &actual, kEtiquetas, 5)) {
+    if (Widgets::campoCombo(Localizacion::tr(Texto::Resolucion), &actual, kEtiquetas, 5)) {
         sombras->setResolucion(kResoluciones[actual]);
     }
 
     float sesgo = sombras->getSesgo();
-    if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Sesgo).c_str(), &sesgo, 0.001f, 0.f,
-                         Sombras::kSesgoMaximo, "%.3f")) {
+    if (Widgets::campoFloat(Localizacion::tr(Texto::Sesgo), &sesgo, 0.001f, 0.f,
+                            Sombras::kSesgoMaximo, "%.3f")) {
         sombras->setSesgo(sesgo);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", Localizacion::tr(Texto::SubeSiAparecenRayasAcne));
 
     float fuerza = sombras->getFuerza();
-    if (ImGui::SliderFloat(Localizacion::etiqueta(Texto::Fuerza).c_str(), &fuerza, 0.f, 1.f)) {
+    if (Widgets::campoFloat(Localizacion::tr(Texto::Fuerza), &fuerza, 0.005f, 0.f, 1.f)) {
         sombras->setFuerza(fuerza);
     }
 
@@ -67,8 +68,7 @@ void SettingsSombras::showDataComponent() {
     const bool direccional = luz && luz->getType() == LightType::DIRECTIONAL;
     if (direccional) {
         float radio = sombras->getRadio();
-        if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Radio).c_str(), &radio, 0.25f, 0.5f,
-                             1000.f)) {
+        if (Widgets::campoFloat(Localizacion::tr(Texto::Radio), &radio, 0.25f, 0.5f, 1000.f)) {
             sombras->setRadio(radio);
         }
         if (ImGui::IsItemHovered())
@@ -77,8 +77,7 @@ void SettingsSombras::showDataComponent() {
     }
 
     float distancia = sombras->getDistancia();
-    if (ImGui::DragFloat(Localizacion::etiqueta(Texto::Distancia).c_str(), &distancia, 0.5f, 1.f,
-                         5000.f)) {
+    if (Widgets::campoFloat(Localizacion::tr(Texto::Distancia), &distancia, 0.5f, 1.f, 5000.f)) {
         sombras->setDistancia(distancia);
     }
 }

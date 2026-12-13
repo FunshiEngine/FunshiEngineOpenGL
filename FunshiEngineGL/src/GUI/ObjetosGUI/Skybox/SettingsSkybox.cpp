@@ -21,11 +21,14 @@
 #include "../../../Assets/Imagenes/StbImageLoader.h"
 #include "../../../Objetos/Componentes/Render/Skybox.h"
 #include "../../../Objetos/GameObject.h"
+#include "../../../Herramientas/IconosGUI/IconosGUI.h"
 
 #include <cstring>
+#include <filesystem>
 
 #include <imgui.h>
 #include "../../../Localizacion/Localizacion.h"
+#include "../../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 
@@ -57,8 +60,7 @@ void SettingsSkybox::showDataComponent() {
     if (!skybox) return;
 
     bool visible = skybox->getVisible();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Visible).c_str(), &visible)) skybox->setVisible(visible);
-    ImGui::Separator();
+    if (Widgets::casilla(Localizacion::tr(Texto::Visible), &visible)) skybox->setVisible(visible);
 
     // Seis caras en el orden que espera la pasada del cubemap (+X, -X, +Y,
     // -Y, +Z, -Z). El par getter/setter se pasa por puntero a miembro para no
@@ -86,15 +88,20 @@ void SettingsSkybox::showDataComponent() {
         rutas[i] = (skybox->*caras[i].getter)();
     }
 
+    // Cada cara es un campo de imagen: nombre del archivo con su icono, se le
+    // suelta una imagen del explorador y el boton redondo abre el selector.
     for (int i = 0; i < SelectorArchivoCubemap::kCaras; ++i) {
         ImGui::PushID(i);
-        char buf[512];
-        std::strncpy(buf, rutas[i].c_str(), sizeof(buf) - 1);
-        buf[sizeof(buf) - 1] = '\0';
-        ImGui::SetNextItemWidth(-60.0f);
-        if (ImGui::InputText(Localizacion::etiqueta(caras[i].texto).c_str(), buf, sizeof(buf))) {
-            (skybox->*caras[i].setter)(buf);
-        }
+        const std::filesystem::path ruta(rutas[i]);
+        const std::string nombre = ruta.filename().string();
+        Widgets::CampoObjeto campo;
+        campo.nombre = nombre.c_str();
+        campo.nombreVacio = Localizacion::tr(Texto::NingunaImagen);
+        campo.detalle = rutas[i].c_str();
+        if (contexto_.iconos && !rutas[i].empty())
+            campo.icono = contexto_.iconos->getIconoPorExtension(ruta.extension().string());
+        const Widgets::AccionCampoObjeto accion =
+            Widgets::campoObjeto(Localizacion::tr(caras[i].texto), campo);
         // Arrastrar y soltar desde el explorador, igual que la malla y el
         // script: el payload lleva la ruta ya absoluta. Esta version de ImGui
         // no admite predicado en AcceptDragDropPayload (devuelve el payload
@@ -103,36 +110,31 @@ void SettingsSkybox::showDataComponent() {
         if (ImGui::BeginDragDropTarget()) {
             if (const ImGuiPayload* payload =
                     ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
-                const std::string ruta =
+                const std::string soltada =
                     static_cast<const char*>(payload->Data);
-                if (SelectorArchivoCubemap::esImagenCubemap(ruta)) {
-                    (skybox->*caras[i].setter)(ruta);
+                if (SelectorArchivoCubemap::esImagenCubemap(soltada)) {
+                    (skybox->*caras[i].setter)(soltada);
                 }
             }
             ImGui::EndDragDropTarget();
         }
-        ImGui::SameLine();
-        if (ImGui::SmallButton("...##browseCubemap")) {
-            selector_.solicitar(rutas[i], i);
-        }
+        if (accion.elegir) selector_.solicitar(rutas[i], i);
         ImGui::PopID();
     }
 
-    ImGui::TextDisabled(
-        "%s", Localizacion::tr(Texto::FormatosPNGJPGTGABMP));
+    Widgets::nota("%s", Localizacion::tr(Texto::FormatosPNGJPGTGABMP));
 
     // Avisos de las dos condiciones que hacen que el motor caiga al degradado:
     // una cara sin asignar, o una cara que no mide lo mismo que la +X.
     const int sinAsignar = SelectorArchivoCubemap::carasSinAsignar(rutas);
     if (sinAsignar > 0) {
-        ImGui::TextDisabled(Localizacion::tr(Texto::FaltanDe6CarasHasta),
-                            sinAsignar);
+        Widgets::nota(Localizacion::tr(Texto::FaltanDe6CarasHasta), sinAsignar);
     } else {
         sondearDimensiones(rutas);
         const int distinta = SelectorArchivoCubemap::caraConDimensionDistinta(
             dims_);
         if (distinta >= 0) {
-            ImGui::TextDisabled(
+            Widgets::nota(
                 Localizacion::tr(Texto::MideXYLaX),
                 Localizacion::tr(caras[distinta].texto), dims_[distinta].ancho,
                 dims_[distinta].alto, dims_[0].ancho, dims_[0].alto);

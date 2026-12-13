@@ -34,6 +34,8 @@ class EditorController;
 class AudioEngine;
 class EventBus;
 class IPreviewMaterial;
+class IconosGUI;
+class FileManager;
 
 class SettingsObjectInterface : public GeneralUserInterface {
 private:
@@ -49,6 +51,10 @@ private:
     EventBus* events = nullptr;
     // Iconos de componente (inyectado por la escena via GUIManager).
     IResolutorIconos* resolutorIconos_ = nullptr;
+    // Iconos de archivos y del objeto, y carpeta del proyecto para elegir
+    // assets desde los paneles (inyectados via GUIManager; pueden ser nullptr).
+    IconosGUI* iconosGUI_ = nullptr;
+    const FileManager* archivos_ = nullptr;
     // Vista previa de material (inyectado por la escena via GUIManager): la
     // esfera de muestra del panel del material. Puede ser nullptr.
     IPreviewMaterial* previewMaterial_ = nullptr;
@@ -108,6 +114,8 @@ public:
     void setResolutorIconos(IResolutorIconos* resolutor) {
         resolutorIconos_ = resolutor;
     }
+    void setIconosGUI(IconosGUI* iconos) { iconosGUI_ = iconos; }
+    void setArchivos(const FileManager* archivos) { archivos_ = archivos; }
     // Vista previa de material (la esfera de muestra). Puede ser nullptr:
     // entonces los paneles de material se dibujan sin vista previa.
     void setPreviewMaterial(IPreviewMaterial* preview) {

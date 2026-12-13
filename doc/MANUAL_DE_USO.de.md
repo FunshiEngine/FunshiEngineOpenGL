@@ -66,17 +66,21 @@ cmake --build FunshiEngineGL/build -j$(nproc)
 
 **Erste Schritte:**
 
-1. Wählen Sie im Startmenü Sprache und Kameraempfindlichkeit. Öffnen Sie **Projekt konfigurieren**: Links wird der
-   Projektordner aufgelistet (jeder Ordner in `FunshiEngine-DATA/` ist ein Projekt);
-   wählen Sie eines per Klick oder erstellen Sie eines, indem Sie den Namen in
-   das Feld rechts eingeben und auf **Bestätigen** klicken. Ein Rechtsklick auf
-   ein Projekt öffnet **Namen bearbeiten**: Geben Sie den neuen Namen ein, das
-   Modal bestätigt ihn und benennt den Ordner sofort um. Dasselbe Kontextmenü
-   bietet **Projekt löschen**: Das Modal fragt nach einer Bestätigung und
-   löscht Szene, Assets und Einstellungen dieses Projekts von der Festplatte
-   (unwiderruflich). Löschen Sie das geöffnete Projekt, kehrt die Engine in den
-   Zustand „kein Projekt“ zurück.
-   „Studio starten“ erstellt das Projekt und seine Ordner automatisch.
+1. Das Startmenü zeigt die Box **Aktuelles Projekt** mit dem gewählten Projekt
+   (Name, Typ 2D oder 3D und Datum der letzten Änderung) und die Schaltfläche
+   **Studio starten**. Unter **Optionen** wählen Sie Sprache, Audio,
+   Darstellung, Steuerung und Tastenkürzel. Öffnen Sie **Projekt
+   konfigurieren**: Die Box links enthält **Projekt erstellen**, **Projekte**
+   und **Projekt importieren**. Zum Erstellen wählen Sie die Karte 2D oder 3D
+   und geben den Namen in der Box **Projektdaten** ein; die Schaltfläche
+   **Projekt erstellen** legt es mit seinen Ordnern an. Unter **Projekte**
+   wählen Sie eines per Klick (ein Doppelklick öffnet direkt den Editor). Ein
+   Rechtsklick auf ein Projekt öffnet **Namen bearbeiten**: Geben Sie den
+   neuen Namen ein, das Modal bestätigt ihn und benennt den Ordner sofort um.
+   Dasselbe Kontextmenü bietet **Projekt löschen**: Das Modal fragt nach einer
+   Bestätigung und löscht Szene, Assets und Einstellungen dieses Projekts von
+   der Festplatte (unwiderruflich). Löschen Sie das geöffnete Projekt, kehrt
+   die Engine in den Zustand „kein Projekt“ zurück.
 2. Bewegen Sie sich mit `W`/`A`/`S`/`D`, `Leertaste`/`Umschalt` und der Maus durch die Szene (FPS-Navigation).
    `E` blendet die Panels aus; `Escape` kehrt beim Bearbeiten zum Menü zurück und
    beendet im Debug- oder Spielmodus die Simulation.
@@ -256,6 +260,31 @@ die Statusleiste, statt das Kürzel zu ignorieren.
 
 ## 3. Rundgang durch den Editor
 
+Oben liegt die **Menüleiste** (Datei, Bearbeiten, Objekt, Fenster, Gizmo, Android und
+Hilfe). **Bearbeiten** enthält Rückgängig, Wiederholen und Auswahl löschen; **Objekt**
+erstellt ein einfaches Objekt oder eine Kamera; **Hilfe** zeigt die aktuellen
+Tastenkürzel und die Version der Engine. Darunter wählt die **Werkzeugleiste** das
+Gizmo-Werkzeug (Verschieben, Drehen, Skalieren) und seine Achsen (Lokal oder Global);
+in der Mitte liegen die Schaltflächen der Simulation (Spiel und Debug; während
+sie läuft, Pause, Reset und Beenden). Projektname und Typ (2D oder 3D)
+stehen rechts in der Menüleiste. Ganz
+unten zeigt die **Statusleiste** die letzte Meldung des Protokolls und die Anzahl der Fehler und Warnungen sowie die Bilder pro Sekunde; ein Klick öffnet den Tab **Protokoll** der Konsole.
+
+Die Standard-Panels sind **Hierarchie** und **Projekt** links,
+**Szenenansicht** in der Mitte, **Inspektor** rechts sowie **Inhalt** und
+**Konsole** unten.
+
+Über dem Bild hat die **Leiste der Szenenansicht** drei Gruppen. **Escritorio |
+Telefono** wählt, ob die Szene wie am Computer oder im Telefonsimulator gezeigt
+wird. **Schattiert | Drahtgitter** zeichnet die Objekte mit Materialien und
+Licht oder nur mit den Kanten ihrer Dreiecke. **Raster** und **Gizmos** schalten
+jede Hilfe einzeln ein oder aus: Raster blendet den Boden des Editors aus,
+Gizmos blendet die Verschiebepfeile, die Achsenführung und die Markierungen von
+Lichtern, Kameras und Collidern aus (ein Klick auf ein Objekt wählt es weiterhin
+aus). Drahtgitter ändert nur die Szenenansicht (Kameravorschauen und das Spiel
+bleiben schattiert) und erscheint nicht unter OpenGL ES (Android), das keine
+Kanten zeichnen kann.
+
 | Taste / Aktion | Funktion |
 |---|---|
 | `W` `A` `S` `D` | Die freie Kamera des Editors bewegen (normalisierte Diagonalen). Nur im Bearbeitungs- oder Debug-Modus, mit ausgeblendeten Oberflächen (`E`) oder gedrückter rechter Maustaste über dem Viewport |
@@ -271,7 +300,7 @@ die Statusleiste, statt das Kürzel zu ignorieren.
 | `Strg+Y` | Rückgängig gemachte Aktion wiederherstellen |
 | `Strg+C` / `Strg+X` / `Strg+V` | Ausgewähltes Objekt der Hierarchie kopieren / ausschneiden / einfügen (siehe Abschnitt 4) |
 | `Strg+D` | Ausgewähltes Objekt ohne Bestätigungsdialog löschen (mit `Strg+Z` wiederherstellbar) |
-| `Escape` | Im Debug- oder Spielmodus: beenden und die Szene auf den Zustand vor dem Start zurücksetzen. Beim Bearbeiten: zurück zum Menü; im Menü: keine Wirkung |
+| `Escape` | Im Debug- oder Spielmodus: beenden und die Szene auf den Zustand vor dem Start zurücksetzen. Beim Bearbeiten: zurück zum Menü; im Menü: keine Wirkung. Bei geöffnetem Menü oder Popup schließt sie nur dieses |
 | `1` / `T` | Gizmo: Verschieben (schaltet die Achsenführung aus) |
 | `2` / `R` | Gizmo: Drehen (schaltet die Achsenführung aus) |
 | `3` / `U` | Gizmo: Skalieren (das einzelne `Y` belegt die Achsenführung; schaltet die Führung aus) |
@@ -326,13 +355,35 @@ Auswahl auf (um in die Wurzel einzufügen oder die Auswahl zu lösen).
   oder Textur) selbst neu gezeichnet, sodass man die Wirkung sieht, ohne das
   Panel zu verlassen. Die Kugel nutzt die Texturen des Diffus-Slots; die übrigen
   Slots wirken wie in der Szene.
-- **Inspektor:** Die Schaltfläche „Komponente hinzufügen“ öffnet das
-  Komponenten-Popup; jede Komponente hat ihr eigenes Panel (Transform, Licht mit
-  Typ/Abschwächung/Farbe usw.). Jede Komponente wird mit ihrem Symbol links vom
-  Namen aufgeführt; das Symbol ergibt sich aus dem Komponententyp (es wird
-  nicht in der Szene gespeichert), und der vollständige Bildsatz liegt in
-  `Imagenes/GUI-Image/Component-Image/`. Es wird mit 18 px Kantenlänge
-  gezeichnet, damit die Details der kleinen Symbole lesbar sind.
+- **Inspektor:** Oben stehen der Name des Objekts (über die ganze Breite, mit
+  seiner ID in Grau) und sein Tag. Jede Komponente ist eine Box mit Kopfzeile:
+  ein Pfeil zum Einklappen, das Symbol, der Name in Fett und ein
+  Drei-Punkte-Menü (oder Rechtsklick auf die Kopfzeile) mit Nach oben
+  verschieben, Nach unten verschieben und Komponente löschen. Komponenten mit
+  einem Aktiv-Schalter (Starrkörper, Spieloberflächen) zeigen ihn als
+  Kontrollkästchen in der Kopfzeile. In der Box ist jede Eigenschaft eine Zeile:
+  der Name links (38 % der Breite) und der Wert rechts. Vektoren zeigen X, Y und
+  Z in einer Zeile, jede Achse mit einem farbigen Reiter, den man ebenfalls
+  ziehen kann, um den Wert zu ändern. Der `Transform` zeigt Position, Rotation
+  und Skalierung; die Rotation wird in Grad als Euler-Winkel bearbeitet (intern
+  weiterhin als Winkel + Achse gespeichert), und Änderungen lassen sich mit
+  `Strg+Z` rückgängig machen. Die Schaltfläche „Komponente hinzufügen“ am Ende
+  der Liste (oder ein Rechtsklick auf eine freie Stelle) öffnet das
+  Komponentenmenü. Das Symbol ergibt sich aus dem Komponententyp (es wird nicht
+  in der Szene gespeichert), und der vollständige Bildsatz liegt in
+  `Imagenes/GUI-Image/Component-Image/`.
+- **Boxen im Inspektor:** Links neben dem Namen steht ein Block mit dem Symbol
+  des Objekts; der Tag wird in einer Auswahlliste gewählt, in die man auch einen
+  neuen eintippen kann. Das Panel nutzt eine neutrale graue Palette, Blau bleibt
+  für Kontrollkästchen, Auswahl und Fokus. Unter **Modell** zeigt die Zeile Mesh
+  die Datei mit ihrem Symbol: Ein Modell aus dem Explorer kann darauf gezogen
+  werden, oder die runde Schaltfläche öffnet die Liste der 3D-Modelle des
+  Projekts mit Suchfeld. Unter **Licht** ist der Typ eine Auswahlliste, Farben
+  sind Farbfelder, die den Farbwähler öffnen (Diffus auch hexadezimal), und die
+  Abschwächung liegt in einem einklappbaren Abschnitt. Bei **Collidern** wird
+  der Radius beim Loslassen des Felds oder mit Enter übernommen, ohne
+  Bestätigen-Schaltfläche, und lässt sich mit `Strg+Z` rückgängig machen;
+  dasselbe gilt für den Wechsel des Meshes.
 - **Hierarchie:** Ziehen Sie im Baum ein Objekt auf ein anderes, um das
   Elternobjekt zu ändern; die Engine lehnt Zyklen und die Wurzel ab. „Kinder
   einfrieren“ friert die Transformation der Kinder ein, während das
@@ -356,7 +407,7 @@ IDs; das Original bleibt unberührt.
 
 **Ein Prefab erstellen**
 
-1. Wählen Sie das Wurzelobjekt in der Hierarchie (**Ausgewählte Objekte**).
+1. Wählen Sie das Wurzelobjekt in der Hierarchie (**Hierarchie**).
 2. Klicken Sie mit der rechten Maustaste auf das Objekt und wählen Sie **Prefab erstellen**.
 3. Geben Sie den Namen ein und bestätigen Sie. Die Datei erscheint unter
    `Prefabs/<name>.prefab` in den Projekt-Assets und wird im
@@ -450,9 +501,9 @@ vorhanden, oder fügt die Komponente hinzu.
 
 Die Szene enthält ein Objekt namens **„Grilla“** mit der Komponente `Grid`: Es
 ist der Boden des Editors und wird immer gezeichnet, solange die Komponente
-sichtbar ist, außer im Spielmodus, wo es zusammen mit den übrigen visuellen
-Hilfen des Editors ausgeblendet wird. Sein Panel im Inspektor hat nur zwei
-Steuerelemente:
+sichtbar und die Schaltfläche **Raster** der Szenenansicht eingeschaltet ist,
+außer im Spielmodus, wo es zusammen mit den übrigen visuellen Hilfen des Editors
+ausgeblendet wird. Sein Panel im Inspektor hat nur zwei Steuerelemente:
 
 - **Sichtbar**: schaltet das Raster ein oder aus.
 - **Farbe**: die Farbe der Linien. Ab Werk ist es ein fast weißes Eisweiß
@@ -727,7 +778,7 @@ erzeugt noch keinen Befehl.
 
 ### 6.1 Verschieben und Kopieren im Explorer
 
-Das Panel **Inhaltsansicht** zeigt den Namen des angezeigten Ordners in seiner
+Das Panel **Inhalt** zeigt den Namen des angezeigten Ordners in seiner
 oberen Leiste (mit der Maus darüberfahren zeigt den vollständigen Pfad). Es gibt
 zwei Ansichten desselben Baums -- das Raster dieses Fensters und den Baum links
 --, und das Ziehen einer Datei oder eines Ordners funktioniert in beiden:
@@ -767,7 +818,7 @@ Der Datei-Explorer (Baum + Raster) sendet beim Ziehen die ImGui-Payload
 
 | Ablageziel | Komponente | Was gespeichert wird |
 |---|---|---|
-| Panel **Model** im Inspektor | `Model` | vollständiger Pfad (Puffer 4096) |
+| Zeile **Mesh** im Panel Modell | `Model` | vollständiger Pfad (Puffer 4096) |
 | Panel **Script** im Inspektor | `Script` | vollständiger Pfad der Quelle (`std::string`) |
 | Panel **Audioquelle** im Inspektor | `AudioSource` | Pfad der Audiodatei |
 | Panel **Musik** im Inspektor | `Musica` | Pfad des Titels (wird der Liste hinzugefügt) |
@@ -793,7 +844,7 @@ vergrößert).
 
 **3D-Modelle (.obj/.fbx/..., die Assimp unterstützt):**
 
-1. Wählen Sie in der Hierarchie (**Ausgewählte Objekte**) das Objekt, das das
+1. Wählen Sie in der Hierarchie (**Hierarchie**) das Objekt, das das
    Modell tragen soll, oder erstellen Sie es (Rechtsklick → **New GameObject**).
 2. **Add Component → Model**: Im Inspektor erscheint das Panel **Model** mit der
    Schaltfläche „[Ziehen Sie ein Modell hierher]“.
@@ -803,16 +854,16 @@ vergrößert).
 4. Ist es nicht zu sehen, prüfen Sie, ob die Kamera auf das Objekt zeigt und ob
    das Objekt einen **Transform** mit der erwarteten Skalierung/Position hat.
 
-Wichtig: Eine `.obj` (oder ein beliebiges Asset) auf der **Inhaltsansicht**
+Wichtig: Eine `.obj` (oder ein beliebiges Asset) auf dem Panel **Inhalt**
 abzulegen verschiebt oder kopiert sie nur zwischen Projektordnern; **in die
 Szene kommt sie dadurch nicht**. Um sie als 3D-Modell zu instanziieren,
-verwenden Sie das Panel **Model** des Objekts unter **Ausgewählte Objekte**
+verwenden Sie das Panel **Model** des Objekts unter **Hierarchie**
 (siehe oben).
 
 **Ein Prefab per Drag & Drop instanziieren:**
 1. Suchen Sie im Explorer eine `.prefab`-Datei im Ordner `Prefabs/` der
    Projekt-Assets.
-2. Ziehen Sie sie auf ein beliebiges Objekt im Panel **Ausgewählte Objekte**
+2. Ziehen Sie sie auf ein beliebiges Objekt im Panel **Hierarchie**
    (die Hierarchie der Szene) und legen Sie sie dort ab.
 3. Die Instanz wird in der Wurzel der Szene erstellt und automatisch
    ausgewählt.
@@ -857,8 +908,8 @@ System-Zwischenablage.
 
 | Wie | Wo es landet |
 |---|---|
-| Dateien aus dem Dateimanager des Systems auf das Editorfenster **ziehen** | Sie werden in den Ordner kopiert, der in der **Inhaltsansicht** angezeigt wird |
-| **Strg+V** bei fokussiertem Fenster **Inhaltsansicht** | Sie werden in den angezeigten Ordner kopiert |
+| Dateien aus dem Dateimanager des Systems auf das Editorfenster **ziehen** | Sie werden in den Ordner kopiert, der im Panel **Inhalt** angezeigt wird |
+| **Strg+V** bei fokussiertem Fenster **Inhalt** | Sie werden in den angezeigten Ordner kopiert |
 
 Gut zu wissen:
 
@@ -869,7 +920,7 @@ Gut zu wissen:
   `notas (1).txt`, `notas (2).txt`... Die vorhandene Datei behält ihren
   Inhalt. Es ist dieselbe Regel, die der Dateimanager des Systems anwendet.
 - **Ordner werden vollständig kopiert**, mit ihrem gesamten Inhalt.
-- **Das Ergebnis wird in der Statusleiste gemeldet** (Fenster *Status*), ob der
+- **Das Ergebnis wird in der Statusleiste gemeldet** (Tab *Protokoll* der Konsole), ob der
   Import gelungen ist oder ein Element nicht kopiert werden konnte. Ein
   fehlschlagendes Element verhindert nicht das Kopieren der übrigen.
 - Der Import ändert keinen Pfad der Szene (kein Asset wechselt den Ort), daher
@@ -1162,7 +1213,11 @@ FunshiEngine-DATA\Exportaciones\MiJuego\MiJuego.exe
 
 ## 12. Darstellung und Einstellungen des Editors
 
-Die Ansicht **Optionen** des Startmenüs hat drei Registerkarten:
+Die Ansicht **Optionen** des Startmenüs hat oben die Box **Allgemein** mit der
+Sprache (Español, English, Português, Русский, Deutsch oder 日本語; ändert die
+Texte sofort und bleibt beim nächsten Öffnen des Editors erhalten) und darunter
+fünf Reiter: Audio, Darstellung, Steuerung, Tastenkürzel und Projekte. Jeder
+Reiter ist eine Box:
 
 - **Audio:** *Gesamtlautstärke* (0.0 stumm, 1.0 maximal): wirkt auf alle
   Soundeffekte der Szene (`AudioSource`). Gilt sofort und bleibt nach dem
@@ -1194,15 +1249,14 @@ Die Ansicht **Optionen** des Startmenüs hat drei Registerkarten:
     nicht riesig wirkt. Sie gilt sofort, folgt dem Monitor, wenn das Fenster auf
     einen anderen verschoben wird, und bleibt beim nächsten Öffnen des Editors
     erhalten. Das allgemeine Zurücksetzen stellt sie wieder auf *Automatisch*.
-- **Steuerung:** Sprache (Español, English, Português, Русский, Deutsch oder
-  日本語; ändert die Texte sofort und bleibt beim nächsten Öffnen des Editors
-  erhalten), *Kameraempfindlichkeit*
+- **Steuerung:** *Kameraempfindlichkeit*
   (Mouse-Look, 0.02 bis 5.0) und *Bewegungsempfindlichkeit*
   (Geschwindigkeit von `WASD`, 0.1 bis 5.0).
 
-Außerdem gibt es eine Schaltfläche **Einstellungen zurücksetzen** (außerhalb der
-Registerkarten), die **alle** Einstellungen auf die Standardwerte zurücksetzt
-und dabei den Projektnamen behält.
+Außerdem gibt es eine Schaltfläche **Einstellungen zurücksetzen** (unten neben
+**Zurück**, außerhalb der Registerkarten), die **alle** Einstellungen auf die
+Standardwerte zurücksetzt und dabei den Projektnamen behält. Vor dem
+Zurücksetzen fragt sie nach einer Bestätigung.
 
 *Ausblendradius* ist der Radius des Horizontkreises des Bodens in
 Welteinheiten: Das Raster wird bis dorthin gezeichnet und blendet zum Rand hin
@@ -1301,9 +1355,9 @@ kompiliert und im Debug- und Spielmodus ausführt.
 - Hot Reload anhand der mtime der Quelle: Während der Simulation kompiliert das
   Speichern der `.cpp`/`.java` das Verhalten neu und lädt es unter Beibehaltung
   der Werte neu.
-- Das Fenster **Statusleiste** zeigt die Toolchain (C++-Compiler, javac,
+- Der Tab **Protokoll** der **Konsole** zeigt die Toolchain (C++-Compiler, javac,
   libjvm, Cache) und das Kompilier-/Ladeergebnis jedes Skripts der Szene.
-- Lade- und Kompilierfehler werden im Fenster **Statusleiste** und im Log der
+- Lade- und Kompilierfehler werden im Tab **Protokoll** der **Konsole** und im Log der
   Engine gemeldet (`logs/FunshiEngineGL_*.log` im Datenordner, Abschnitt 2);
   das Panel der Komponente wiederholt sie nicht: Es behält die zugewiesene
   Quelle und ihre SerializeField-Felder.
@@ -1647,8 +1701,8 @@ void onUpdate(GameObject* owner, float deltaTime) override {
   und der Rest der STL).
 - Die kompilierte Klasse heißt `FUNSHI_<ClassName>`: Dieselbe Vorlage
   (`FUNSHI_NOMBRE_CLASE`) kompiliert für jede `<ClassName>.cpp`.
-- Der Cache der kompilierten Artefakte und der Compilerpfad werden im Fenster
-  „Status“ angezeigt.
+- Der Cache der kompilierten Artefakte und der Compilerpfad werden im Tab
+  „Protokoll“ der Konsole angezeigt.
 - **Windows:** Die Engine ruft `cl.exe` über `vcvars64.bat` desselben
   MSVC-Toolsets auf, weil `cl.exe` die Header der CRT (einschließlich
   `<cstddef>`) und die Bibliotheken über `INCLUDE`/`LIB` auflöst. Dadurch
@@ -1670,7 +1724,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
   existiert (im installierten Paket nicht, weil es der Pfad der Maschine ist,
   die es veröffentlicht hat); andernfalls `cl` unter Windows mit installiertem
   Visual Studio oder `g++` unter Linux, macOS und Windows mit MinGW. Der
-  endgültige Pfad wird im Fenster „Status“ angezeigt. Zeigt `FUNSHI_CXX` auf
+  endgültige Pfad wird im Tab „Protokoll“ der Konsole angezeigt. Zeigt `FUNSHI_CXX` auf
   etwas, das nicht existiert, meldet die Engine das im Log und verwendet den
   Wert unverändert.
 - **Export der Factory unter Windows/MSVC:** Die Funktion
@@ -1689,7 +1743,7 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 ## 15. Java-Skripte (JNI)
 
 Voraussetzung ist, dass die Engine mit verfügbarem JDK gebaut wurde
-(`FUNSHI_JAVA=ON`); das Fenster „Status“ zeigt `javac`, `libjvm` und ob die
+(`FUNSHI_JAVA=ON`); der Tab „Protokoll“ der Konsole zeigt `javac`, `libjvm` und ob die
 Unterstützung aktiv ist.
 
 Zur Laufzeit wird ein **JDK** (kein JRE) benötigt, weil die Engine die
@@ -1839,9 +1893,9 @@ public void actualizar(long objeto, double deltaTime) {
   überschreiben (und das lehnt das System ab).
 - **Java:** genauso, mit dem Child-first-Classloader; die JVM wird
   wiederverwendet.
-- **Fenster „Status“:** zeigt für jedes Skript Name, ok/Fehler und Meldung
+- **Tab „Protokoll“ der Konsole:** zeigt für jedes Skript Name, ok/Fehler und Meldung
   (einschließlich Kompilierfehlern) sowie die erkannte Toolchain.
-- **Lade- und Kompilierfehler von C++ und Java** erscheinen im Fenster „Status“
+- **Lade- und Kompilierfehler von C++ und Java** erscheinen im Tab „Protokoll“ der Konsole
   und werden im gemeinsamen strukturierten Log veröffentlicht. Die
   kontextbezogene Meldung der Komponente behält den Fehler ihrer Quelle;
   beheben Sie ihn und laden Sie das Skript erneut.
@@ -1877,9 +1931,11 @@ werden weiterhin mit der Systemanwendung geöffnet.
 
 ## 17. Integriertes Terminal
 
-Das Panel **Terminal** öffnet eine System-Shell im Editor. Standardmäßig ist es
-im unteren Bereich angedockt und lässt sich auch über **Fenster → Terminal**
-ein- und ausblenden. Sein Arbeitsverzeichnis ist das Stammverzeichnis des
+Der Tab **Terminal** des Fensters **Konsole** öffnet eine System-Shell im Editor.
+Standardmäßig ist die Konsole im unteren Bereich angedockt und lässt sich auch über
+**Fenster → Konsole** ein- und ausblenden; ihr anderer Tab, **Protokoll**, enthält die
+externen Werkzeuge, die Skripte der Szene und das Diagnoseprotokoll. Das
+Arbeitsverzeichnis des Terminals ist das Stammverzeichnis des
 aktiven Projekts; beim Wechsel des Projekts wird die vorherige Sitzung
 geschlossen.
 Das Ausblenden des Panels lässt die Sitzung weiterlaufen.
@@ -2347,7 +2403,7 @@ muss, und erzeugt die Datei, die anschließend auf einen Emitter gezogen wird.
   überschreibt keinen vorhandenen Effekt.
 - Wird eine Profil-`.json` auf den Ladebereich des Tabs gezogen, kommt sie zum
   Nachbearbeiten und erneuten Erzeugen zurück in den Editor.
-- **Prefabs** werden über **Ausgewählte Objekte** verwaltet: Sie werden durch
+- **Prefabs** werden über die **Hierarchie** verwaltet: Sie werden durch
   Ziehen ihrer `.prefab` auf das Panel instanziiert und per Rechtsklick auf das
   Objekt gespeichert (**Prefab erstellen**). Der vollständige Ablauf steht in
   Kapitel 4, „Prefabs: ganze Hierarchien wiederverwenden“.

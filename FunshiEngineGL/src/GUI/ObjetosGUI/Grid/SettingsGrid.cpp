@@ -21,6 +21,7 @@
 #include "../../../Objetos/Componentes/Escena/Grid.h"
 #include "../../../Objetos/GameObject.h"
 #include "../../../Localizacion/Localizacion.h"
+#include "../../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 
@@ -34,16 +35,15 @@ void SettingsGrid::showDataComponent() {
     // El checkbox de la grilla vive aca (en sus settings), no mas como entrada
     // fija en la jerarquia.
     bool visible = grid->getVisible();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Visible).c_str(), &visible)) grid->setVisible(visible);
-    ImGui::Separator();
+    if (Widgets::casilla(Localizacion::tr(Texto::Visible), &visible)) grid->setVisible(visible);
 
     float color[3] = {grid->getColor()[0], grid->getColor()[1], grid->getColor()[2]};
-    if (ImGui::ColorEdit3(Localizacion::etiqueta(Texto::Color).c_str(), color)) {
+    if (Widgets::campoColor(Localizacion::tr(Texto::Color), color)) {
         grid->setColor(color[0], color[1], color[2]);
     }
 
     // La grilla es infinita con densidad FIJA de lineas (secundarias cada 1
     // unidad, principales cada 5) y difuminado en el horizonte: NO hay
     // tamano ni separacion configurables (se eliminaron por diseño).
-    ImGui::TextDisabled("%s", Localizacion::tr(Texto::GrillaInfinitaConDensidadFija));
+    Widgets::nota("%s", Localizacion::tr(Texto::GrillaInfinitaConDensidadFija));
 }

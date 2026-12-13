@@ -23,10 +23,12 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <utility>
 #include <filesystem>
 #include <cmath>
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
+#include "../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 
@@ -326,9 +328,45 @@ void TerminalInterface::contentGUI() {
     ImGui::EndChild();
 }
 
+void TerminalInterface::setContenidoRegistro(std::function<void()> dibujar) {
+    contenidoRegistro_ = std::move(dibujar);
+}
+
+void TerminalInterface::mostrarRegistro() { elegirRegistro_ = true; }
+
+void TerminalInterface::setBarraRegistro(std::function<void()> dibujar) {
+    barraRegistro_ = std::move(dibujar);
+}
+
 void TerminalInterface::printGUI() {
     if (!stateGUI) return;
+    // Mismos grises que el Inspector; arriba, una barra con Registro|Terminal
+    // y los controles de la vista elegida.
+    Widgets::comenzarEstilo();
     const bool mostrar = ImGui::Begin(WindowNames::titulo(nameGUI).c_str(), &stateGUI, flagGUI);
-    if (mostrar) contentGUI();
+    if (mostrar) {
+        if (elegirRegistro_) vista_ = 0;
+        elegirRegistro_ = false;
+        if (!contenidoRegistro_) vista_ = 1;
+        const std::string registro = Localizacion::tr(Texto::PestanaRegistro);
+        const std::string terminal = Localizacion::tr(Texto::PestanaTerminal);
+        const Widgets::Segmento vistas[] = {{ImTextureID_Invalid, registro.c_str(), nullptr},
+                                            {ImTextureID_Invalid, terminal.c_str(), nullptr}};
+        Widgets::comenzarBarraPanel();
+        Widgets::grupoSegmentado("##vistaConsola", vistas, 2, &vista_);
+        if (vista_ == 0 && barraRegistro_) {
+            ImGui::SameLine(0.0f, Ui::px(12.0f));
+            barraRegistro_();
+        }
+        Widgets::terminarBarraPanel();
+        if (vista_ == 0 && contenidoRegistro_) {
+            ImGui::BeginChild("##ContenidoRegistro");
+            contenidoRegistro_();
+            ImGui::EndChild();
+        } else {
+            contentGUI();
+        }
+    }
     ImGui::End();
+    Widgets::terminarEstilo();
 }

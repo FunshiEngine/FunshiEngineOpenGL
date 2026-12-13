@@ -35,6 +35,11 @@
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
 #include "../Tema/Escala.h"
+#include "../Widgets/Widgets.h"
+#include "../Widgets/Busqueda.h"
+
+#include <algorithm>
+#include <functional>
 
 using Localizacion::Texto;
 
@@ -116,7 +121,7 @@ bool estaEnSubarbol(ArbolEnlazado<File*>* arbol, Carpeta* carpeta, Carpeta* obje
 } // namespace
 
 TreeFilesInterface::TreeFilesInterface(bool stateGUI, FileManager* fileManager)
-    : GeneralUserInterface(WindowNames::BrowseFile, stateGUI, ImGuiWindowFlags_MenuBar),
+    : GeneralUserInterface(WindowNames::BrowseFile, stateGUI, ImGuiWindowFlags_None),
       fileManager(fileManager),
       arbolDeArchivos(fileManager->getArbol()) {
     if (arbolDeArchivos && !arbolDeArchivos->isEmpty()) {
@@ -133,38 +138,144 @@ void TreeFilesInterface::setEditorEventBus(EditorEventBus* bus) noexcept {
     eventoArchivos_ = bus;
 }
 
+// Recorre el arbol una vez por cuadro: cantidad de elementos de cada carpeta,
+// cuales tienen subcarpetas y, con el buscador escrito, cuales se ven (las
+// que coinciden y sus padres).
+void TreeFilesInterface::prepararFiltro() {
+    visibles_.clear();
+    conSubcarpetas_.clear();
+    cantidades_.clear();
+    sinResultados_ = false;
+    if (!arbolDeArchivos || arbolDeArchivos->isEmpty()) return;
+    const bool filtrando = !Busqueda::filtroVacio(filtro_);
+    bool algunaCoincidencia = false;
+    std::function<bool(Position<File*>*)> visitar = [&](Position<File*>* pos) {
+        auto* nodo = (TNodo<File*>*)pos;
+        File* elemento = nodo->getElement();
+        if (!dynamic_cast<Carpeta*>(elemento)) return false;
+        int cantidad = 0;
+        bool hijoVisible = false;
+        TreeIG::forEachChild(nodo, [&](Position<File*>* hijo) {
+            ++cantidad;
+            if (dynamic_cast<Carpeta*>(hijo->getElement())) {
+                conSubcarpetas_.insert(elemento);
+                hijoVisible = visitar(hijo) || hijoVisible;
+            }
+        });
+        cantidades_[elemento] = cantidad;
+        if (!filtrando) return false;
+        const bool coincide = Busqueda::coincide(elemento->getPathName(), filtro_);
+        if (coincide) algunaCoincidencia = true;
+        if (coincide || hijoVisible) visibles_.insert(elemento);
+        return coincide || hijoVisible;
+    };
+    visitar(arbolDeArchivos->rootOfTree());
+    sinResultados_ = filtrando && !algunaCoincidencia;
+}
+
+// Soltar un "ARCHIVO_PATH" (grid u otro origen) sobre la carpeta lo MUEVE a
+// ella, siempre: arrastrar desde el panel de contenido hasta una carpeta del
+// arbol es cortar y pegar, sin opcion de copia. Es el mismo helper que usa el
+// grid, y al mover publica ArchivosReubicados para que el gestor de proyectos
+// reescriba las referencias de la escena (mallas, texturas, scripts).
+//
+// El tooltip va ANTES de aceptar el payload: en cuanto se acepta, el arrastre
+// termina y ya no hay nada sobre lo que hovering.
+void TreeFilesInterface::destinoSoltar(Carpeta* carpeta) {
+    if (const ImGuiPayload* arrastre = ImGui::GetDragDropPayload()) {
+        if (strcmp(arrastre->DataType, "ARCHIVO_PATH") == 0 && ImGui::IsItemHovered()) {
+            ImGui::SetTooltip(Localizacion::tr(Texto::MoverA), carpeta->getPathName().c_str());
+        }
+    }
+    if (ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* aceptado = ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
+            const char* origen = static_cast<const char*>(aceptado->Data);
+            if (origen)
+                soltarEnCarpeta(fileManager, eventoArchivos_, origen, rutaDe(carpeta), false,
+                                nullptr);
+        }
+        ImGui::EndDragDropTarget();
+    }
+}
+
+void TreeFilesInterface::menuCarpeta(Carpeta* folderRoot) {
+    if (!ImGui::BeginPopupContextItem("MenuContextualCarpeta")) return;
+    ImGui::Text(Localizacion::tr(Texto::Carpeta), folderRoot->getPathName().c_str());
+    ImGui::Separator();
+    const bool esRaiz = (arbolDeArchivos && !arbolDeArchivos->isEmpty() &&
+                         folderRoot == arbolDeArchivos->rootOfTree()->getElement());
+    if (!esRaiz && ImGui::MenuItem(Localizacion::etiqueta(Texto::RenombrarCarpeta).c_str())) {
+        // El modal compartido con el grid se encarga del disco y del
+        // aviso a la escena; aca se registra la RUTA (no el puntero: un
+        // rescaneo reconstruye el arbol y deja punteros colgando) y el
+        // rescaneo se pide al confirmar.
+        modalRenombrar.solicitar(rutaDe(folderRoot), true, folderRoot->getPathName());
+    }
+    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevaCarpeta).c_str())) {
+        errorNuevaCarpeta.clear();
+        abrirPopupNombre = true;
+        memset(nombreNuevo, 0, sizeof(nombreNuevo));
+        rutaPadreNuevaCarpeta = rutaDe(folderRoot);
+        ImGui::CloseCurrentPopup();
+    }
+    if (!esRaiz && ImGui::MenuItem(Localizacion::etiqueta(Texto::EliminarCarpeta).c_str())) {
+        carpetaAConfirmar = rutaDe(folderRoot);
+        confirmarEliminar = true;
+    }
+    ImGui::EndPopup();
+}
+
 TreeIG::RowResult TreeFilesInterface::drawFolderRow(File* element, bool wasOpen) {
     Carpeta* folderRoot = dynamic_cast<Carpeta*>(element);
     if (!folderRoot) return {};
+    const bool filtrando = !Busqueda::filtroVacio(filtro_);
+    if (filtrando && visibles_.count(element) == 0) return {};
     FileSelection* sel = fileManager->getSelection();
 
+    // Fila propia, igual que la Jerarquia: fondo de seleccion, flecha del
+    // TreeNode, icono chico, nombre y la cantidad de elementos en gris.
     const bool isSelected = (sel->carpetaActual == folderRoot);
-    ImGuiTreeNodeFlags nodeFlags =
-        ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
+    const bool tieneSubcarpetas = conSubcarpetas_.count(element) != 0;
+    const float alto = Widgets::altoFila();
+    const ImVec2 inicio = ImGui::GetCursorScreenPos();
+    const float derecha = inicio.x + ImGui::GetContentRegionAvail().x;
+    const ImVec2 minimo(std::min(izquierdaFilas_, inicio.x), inicio.y);
+    const ImVec2 maximo(derecha, inicio.y + alto);
+    const bool encima = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
+                        ImGui::IsMouseHoveringRect(minimo, maximo);
+    Widgets::fondoFila(minimo, maximo, isSelected, encima);
 
-    if (isSelected) nodeFlags |= ImGuiTreeNodeFlags_Selected;
-    if (wasOpen) nodeFlags |= ImGuiTreeNodeFlags_DefaultOpen;
+    ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_OpenOnArrow |
+                                   ImGuiTreeNodeFlags_SpanAvailWidth |
+                                   ImGuiTreeNodeFlags_FramePadding;
+    if (!tieneSubcarpetas) nodeFlags |= ImGuiTreeNodeFlags_Leaf;
+    const bool forzarAbierto = filtrando && tieneSubcarpetas;
+    ImGui::SetNextItemOpen(forzarAbierto || wasOpen, ImGuiCond_Always);
 
-    if (iconosGUI && iconosGUI->getIconoCarpeta() != ImTextureID_Invalid) {
-        ImGui::Image(iconosGUI->getIconoCarpeta(), Ui::px(22, 22));
-        ImGui::SameLine();
-        // El icono tambien abre el menu contextual: el click derecho tiene que
-        // caer en cualquier parte visible de la fila, no solo en el texto del
-        // nodo (que empieza despues del icono).
-        ImGui::OpenPopupOnItemClick("MenuContextualCarpeta",
-                                    ImGuiPopupFlags_MouseButtonRight);
-    }
+    const ImVec4 nada(0.0f, 0.0f, 0.0f, 0.0f);
+    ImGui::PushStyleColor(ImGuiCol_Header, nada);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, nada);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, nada);
+    const float relleno = Ui::px(4.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        ImVec2(relleno, std::max(0.0f, (alto - ImGui::GetFontSize()) * 0.5f)));
+    const bool nodeOpen = ImGui::TreeNodeEx("##carpeta", nodeFlags);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor(3);
+    const bool toggled = !forzarAbierto && ImGui::IsItemToggledOpen();
 
-    const bool nodeOpen = ImGui::TreeNodeEx(
-        folderRoot->getPathName().c_str(), nodeFlags, "%s",
-        folderRoot->getPathName().c_str());
-    const bool toggled = ImGui::IsItemToggledOpen();
-
-    if (ImGui::IsItemClicked()) {
+    if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
         sel->carpetaActual = folderRoot;
         sel->rutaVisible = rutaDe(folderRoot);
         sel->navegacionPendiente.clear();
     }
+
+    const auto cantidad = cantidades_.find(element);
+    const std::string extra =
+        cantidad != cantidades_.end() ? std::to_string(cantidad->second) : std::string();
+    Widgets::contenidoFila(ImVec2(inicio.x + ImGui::GetFontSize() + relleno * 2.0f, inicio.y), alto,
+                           iconosGUI ? iconosGUI->getIconoCarpeta() : ImTextureID_Invalid,
+                           folderRoot->getPathName().c_str(), extra.c_str(), derecha);
 
     // Drag source: arrastrar esta carpeta a otra carpeta del arbol
     // (mismo payload ARCHIVO_PATH que usa el grid, para reutilizar drop target)
@@ -175,79 +286,48 @@ TreeIG::RowResult TreeFilesInterface::drawFolderRow(File* element, bool wasOpen)
         ImGui::Text(Localizacion::tr(Texto::MoviendoCarpeta), folderRoot->getPathName().c_str());
         ImGui::EndDragDropSource();
     }
-
-    // Obtener el rect exacto de la fila del TreeNode (header) para superponer
-    // un boton invisible que cubra TODA la anchura y sirva de drop target.
-    // SpanAvailWidth extiende la seleccion pero NO el rect de drag&drop.
-    // Este boton invisible se posiciona con SetCursorScreenPos sobre el rect
-    // del item recien dibujado (el TreeNode), asi no agrega espacio visual.
-    ImVec2 rowMin = ImGui::GetItemRectMin();
-    ImVec2 rowMax = ImGui::GetItemRectMax();
-    ImVec2 rowSize = ImVec2(rowMax.x - rowMin.x, rowMax.y - rowMin.y);
-    ImGui::SetCursorScreenPos(rowMin);
-    ImGui::InvisibleButton(
-        ("##DropTarget" + std::to_string(reinterpret_cast<uintptr_t>(folderRoot))).c_str(),
-        rowSize);
-
-    // Destino de drag&drop: soltar un "ARCHIVO_PATH" (grid u otro origen)
-    // sobre la fila lo MUEVE a esta carpeta, siempre: arrastrar desde el
-    // panel de contenido hasta una carpeta del arbol es cortar y pegar, sin
-    // opcion de copia. Es el mismo helper que usa el grid, y al mover
-    // publica ArchivosReubicados para que el gestor de proyectos
-    // reescriba las referencias de la escena (mallas, texturas, scripts).
-    //
-    // El tooltip va ANTES de aceptar el payload: en cuanto se acepta, el
-    // arrastre termina y ya no hay nada sobre lo que hovering.
-    if (const ImGuiPayload* arrastre = ImGui::GetDragDropPayload()) {
-        if (strcmp(arrastre->DataType, "ARCHIVO_PATH") == 0 &&
-            ImGui::IsItemHovered()) {
-            ImGui::SetTooltip(Localizacion::tr(Texto::MoverA), folderRoot->getPathName().c_str());
-        }
-    }
-    if (ImGui::BeginDragDropTarget()) {
-        if (const ImGuiPayload* aceptado =
-                ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
-            const char* origen = static_cast<const char*>(aceptado->Data);
-            if (origen)
-                soltarEnCarpeta(fileManager, eventoArchivos_, origen,
-                                rutaDe(folderRoot), false, nullptr);
-        }
-        ImGui::EndDragDropTarget();
-    }
-
-    if (ImGui::BeginPopupContextItem("MenuContextualCarpeta")) {
-        ImGui::Text(Localizacion::tr(Texto::Carpeta), folderRoot->getPathName().c_str());
-        ImGui::Separator();
-        const bool esRaiz = (arbolDeArchivos && !arbolDeArchivos->isEmpty() &&
-                             folderRoot == arbolDeArchivos->rootOfTree()->getElement());
-        if (!esRaiz && ImGui::MenuItem(Localizacion::etiqueta(Texto::RenombrarCarpeta).c_str())) {
-            // El modal compartido con el grid se encarga del disco y del
-            // aviso a la escena; aca se registra la RUTA (no el puntero: un
-            // rescaneo reconstruye el arbol y deja punteros colgando) y el
-            // rescaneo se pide al confirmar.
-            modalRenombrar.solicitar(rutaDe(folderRoot), true,
-                                     folderRoot->getPathName());
-        }
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevaCarpeta).c_str())) {
-            errorNuevaCarpeta.clear();
-            abrirPopupNombre = true;
-            memset(nombreNuevo, 0, sizeof(nombreNuevo));
-            rutaPadreNuevaCarpeta = rutaDe(folderRoot);
-            ImGui::CloseCurrentPopup();
-        }
-        if (!esRaiz && ImGui::MenuItem(Localizacion::etiqueta(Texto::EliminarCarpeta).c_str())) {
-            carpetaAConfirmar = rutaDe(folderRoot);
-            confirmarEliminar = true;
-        }
-        ImGui::EndPopup();
-    }
+    destinoSoltar(folderRoot);
+    menuCarpeta(folderRoot);
     return {nodeOpen, toggled};
+}
+
+void TreeFilesInterface::dibujarMenuCrear() {
+    if (!ImGui::BeginPopup("##crearEnProyecto")) return;
+    FileSelection* sel = fileManager->getSelection();
+    Carpeta* destino = sel->carpetaActual;
+    if (!destino && arbolDeArchivos && !arbolDeArchivos->isEmpty())
+        destino = dynamic_cast<Carpeta*>(arbolDeArchivos->rootOfTree()->getElement());
+    if (destino) {
+        ImGui::TextDisabled(Localizacion::tr(Texto::Carpeta), destino->getPathName().c_str());
+        ImGui::Separator();
+    }
+    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevaCarpeta).c_str(), nullptr, false,
+                        destino != nullptr)) {
+        errorNuevaCarpeta.clear();
+        abrirPopupNombre = true;
+        memset(nombreNuevo, 0, sizeof(nombreNuevo));
+        rutaPadreNuevaCarpeta = rutaDe(destino);
+    }
+    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoScript).c_str(), nullptr, false,
+                        destino != nullptr)) {
+        // El dialogo del tipo de script vive en el panel Contenido: se le pide
+        // ahi, en la carpeta elegida, y se lo trae al frente.
+        if (sel->carpetaActual != destino) {
+            sel->carpetaActual = destino;
+            sel->rutaVisible = rutaDe(destino);
+        }
+        sel->pedirNuevoScript = true;
+        ImGui::SetWindowFocus(WindowNames::idImGui(WindowNames::ShowFolder).c_str());
+    }
+    ImGui::EndPopup();
 }
 
 void TreeFilesInterface::initGUI() {
     // Usa dockAlive_ (siempre true) para que la ventana exista en g.Windows
     // cada frame y ImGui pueda re-aplicar su DockId al restaurar el ini.
     // stateGUI controla solo la visibilidad visual (usuario cierra con X).
+    // Mismos grises y medidas que el Inspector.
+    Widgets::comenzarEstilo();
     ImGui::Begin(WindowNames::titulo(getNameGui()).c_str(), &dockAlive_, getFlagGui());
 
     if (confirmarEliminar && !carpetaAConfirmar.empty()) {
@@ -402,17 +482,55 @@ void TreeFilesInterface::contentGUI() {
     // vigente: asi el doble clic sobrevive a un rescaneo programado.
     aplicarNavegacionPendiente();
 
-    if (!arbolDeArchivos->isEmpty()) {
-        TreeIG::drawTreeKeyed(
-            arbolDeArchivos, arbolDeArchivos->rootOfTree(), openPaths,
-            [this](File* element, bool wasOpen) {
-                return drawFolderRow(element, wasOpen);
-            },
-            [](File* element) -> std::string {
-                return rutaDeElemento(element);
-            },
-            true);
+    // Barra del panel: "+" para crear en la carpeta elegida y buscador.
+    Widgets::comenzarBarraPanel();
+    if (Widgets::botonMas("##crear", Localizacion::tr(Texto::Crear)))
+        ImGui::OpenPopup("##crearEnProyecto");
+    ImGui::SameLine(0.0f, Ui::px(6.0f));
+    Widgets::campoBuscar("##buscarProyecto", filtro_, sizeof(filtro_), 0.0f,
+                         Localizacion::tr(Texto::Buscar));
+    Widgets::terminarBarraPanel();
+    dibujarMenuCrear();
+
+    // La lista va en una ventana hija: la barra queda fija al desplazarse.
+    ImGui::BeginChild("##listaProyecto", ImVec2(0.0f, 0.0f));
+    Carpeta* raiz = arbolDeArchivos->isEmpty()
+                        ? nullptr
+                        : dynamic_cast<Carpeta*>(arbolDeArchivos->rootOfTree()->getElement());
+    if (raiz) {
+        // La carpeta raiz del proyecto es la caja; sus carpetas, las filas.
+        prepararFiltro();
+        Widgets::OpcionesCaja opciones;
+        if (iconosGUI) opciones.icono = iconosGUI->getIconoCarpeta();
+        opciones.hastaAbajo = true;
+        ImGui::PushID("raiz");
+        const Widgets::ResultadoCaja caja =
+            Widgets::comenzarCaja(raiz->getPathName().c_str(), "caja", opciones);
+        // La cabecera recibe lo que se suelta (se mueve a la raiz) y tiene el
+        // menu de la carpeta, tambien desde los tres puntos.
+        destinoSoltar(raiz);
+        if (caja.abrirMenu) ImGui::OpenPopup("MenuContextualCarpeta");
+        menuCarpeta(raiz);
+        ImGui::PopID();
+        if (caja.abierta) {
+            if (sinResultados_) ImGui::TextDisabled("%s", Localizacion::tr(Texto::SinResultados));
+            izquierdaFilas_ = ImGui::GetCursorScreenPos().x;
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
+                                ImVec2(ImGui::GetStyle().ItemSpacing.x, Ui::px(1.0f)));
+            TreeIG::drawTreeKeyed(
+                arbolDeArchivos, arbolDeArchivos->rootOfTree(), openPaths,
+                [this](File* element, bool wasOpen) {
+                    return drawFolderRow(element, wasOpen);
+                },
+                [](File* element) -> std::string {
+                    return rutaDeElemento(element);
+                },
+                false);
+            ImGui::PopStyleVar();
+        }
+        Widgets::terminarCaja();
     }
+    ImGui::EndChild();
 
     // Borrado diferido (fuera del recorrido del arbol). La ruta se resuelve
     // contra el arbol VIGENTE del frame: si un rescaneo reconstruyo el arbol
@@ -439,7 +557,10 @@ void TreeFilesInterface::contentGUI() {
     }
 }
 
-void TreeFilesInterface::endGUI() { ImGui::End(); }
+void TreeFilesInterface::endGUI() {
+    ImGui::End();
+    Widgets::terminarEstilo();
+}
 
 void TreeFilesInterface::printGUI() {
     // La ventana SIEMPRE existe en g.Windows (initGUI/endGUI cada frame)

@@ -24,6 +24,7 @@
 
 #include "../../../Assets/Mallas/Mesh.h"
 #include "../../../Localizacion/Localizacion.h"
+#include "../../Widgets/Widgets.h"
 #include "../../../Objetos/Componentes/Render/Model.h"
 
 using Localizacion::Texto;
@@ -36,28 +37,21 @@ void SettingsAnimadorEsqueletico::showDataComponent() {
     AnimadorEsqueletico* anim = objetivo<AnimadorEsqueletico>(gameObject);
     if (!anim) return;
 
+    using Localizacion::tr;
     bool reproduciendo = anim->reproduciendo();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Reproduciendo).c_str(),
-                        &reproduciendo)) {
+    if (Widgets::casilla(tr(Texto::Reproduciendo), &reproduciendo))
         anim->setReproduciendo(reproduciendo);
-    }
 
     bool bucle = anim->bucle();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Bucle).c_str(), &bucle)) {
-        anim->setBucle(bucle);
-    }
+    if (Widgets::casilla(tr(Texto::Bucle), &bucle)) anim->setBucle(bucle);
 
     float velocidad = anim->velocidad();
-    if (ImGui::DragFloat("Velocidad##animEsq", &velocidad, 0.05f, 0.0f, 20.0f,
-                         "%.2fx")) {
+    if (Widgets::campoFloat(tr(Texto::Velocidad), &velocidad, 0.05f, 0.0f, 20.0f, "%.2fx"))
         anim->setVelocidad(velocidad);
-    }
 
     float blend = anim->duracionBlend();
-    if (ImGui::DragFloat("Blending (s)##animEsq", &blend, 0.02f, 0.0f, 5.0f,
-                         "%.2f s")) {
+    if (Widgets::campoFloat("Blending", &blend, 0.02f, 0.0f, 5.0f, "%.2f s"))
         anim->setDuracionBlend(blend);
-    }
 
     // Selector de clip: si el Model hermano ya tiene esqueleto con clips, se
     // ofrece un combo; si no, un campo de texto libre.
@@ -69,7 +63,9 @@ void SettingsAnimadorEsqueletico::showDataComponent() {
         const std::string& actual = anim->clipActivo();
         const char* preview = actual.empty() ? clips[0].nombre.c_str()
                                              : actual.c_str();
-        if (ImGui::BeginCombo("Clip##animEsq", preview)) {
+        Widgets::etiqueta("Clip");
+        ImGui::SetNextItemWidth(Widgets::anchoValor());
+        if (ImGui::BeginCombo("##clip", preview)) {
             for (const ClipEsqueletico& c : clips) {
                 const bool seleccionado =
                     (actual.empty() && &c == &clips[0]) ||
@@ -82,19 +78,16 @@ void SettingsAnimadorEsqueletico::showDataComponent() {
             }
             ImGui::EndCombo();
         }
-        ImGui::Text("Huesos: %zu | Clips: %zu | Tiempo: %.2f s",
-                    malla->esqueleto->huesos.size(), clips.size(),
-                    anim->tiempoActual());
+        Widgets::nota("Huesos: %zu | Clips: %zu | Tiempo: %.2f s",
+                      malla->esqueleto->huesos.size(), clips.size(),
+                      anim->tiempoActual());
     } else {
         char buf[256];
         std::snprintf(buf, sizeof(buf), "%s", anim->clipActivo().c_str());
-        if (ImGui::InputText("Clip##animEsqTxt", buf, sizeof(buf))) {
+        if (Widgets::campoTexto("Clip", buf, sizeof(buf)))
             anim->setClipActivo(std::string(buf));
-        }
-        ImGui::TextDisabled("Requiere un componente Model con esqueleto.");
+        Widgets::nota("Requiere un componente Model con esqueleto.");
     }
 
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Reiniciar).c_str())) {
-        anim->reiniciar();
-    }
+    if (Widgets::botonAncho(tr(Texto::Reiniciar))) anim->reiniciar();
 }

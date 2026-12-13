@@ -41,7 +41,7 @@ void SettingsMaterial::showDataComponent() {
     // pisa el de este, que se dibuja al seleccionar otro objeto).
     const std::string clave =
         "material:" + std::to_string(gameObject->getId());
-    dibujarEditorMaterial(*material, presetAplicado, preview, clave);
+    dibujarEditorMaterial(*material, presetAplicado, preview, clave, &contexto_);
 }
 
 Component* SettingsMaterial::getComponent() {

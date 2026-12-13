@@ -106,7 +106,7 @@ void SceneRenderer::dibujarMarcadorCamara(GameObject* object) {
 
 void SceneRenderer::dibujarGrillaEditor(const FrameContext& ctx,
                                         const float camaraMundo[3]) {
-    if (!ctx.mostrarVisualesDepuracion) return;
+    if (!ctx.mostrarGrilla) return;
     auto* gameObjects = ctx.gameObjects;
 
     if (!gameObjects || gameObjects->isEmpty()) return;

@@ -66,9 +66,9 @@ All transitions are trivial assignments of the `vista` enum.
 
 | View | Content |
 |---|---|
-| `Principal` | Centered buttons: "Start studio", "Configure project" (label with the current name), "Options" (label with the current language), "Exit". |
-| `Opciones` | "Options" title, language selector (`BeginCombo` over the model's options) and camera sensitivity slider, "Back". |
-| `ConfigProyecto` | "Configure project" title, `InputText` for the project name (128-byte buffer in the view), "Back". |
+| `Principal` | Centered card: logo, name and version; **Current project** box (name, 2D/3D type and last modification date, or a hint when no project is chosen) with the "Start studio" button (disabled without a project); "Configure project", "Options" and "Exit" rows with icon and description. |
+| `Opciones` | "Options" title, **General** box with the language and segmented tabs (Audio, Appearance, Controls, Shortcuts, Projects); each tab is a box that reaches the bottom. "Back" centered at the bottom. |
+| `ConfigProyecto` | On the left, a "Configure project" box with Create project, Projects (with the count) and Import project, and "Back" at the bottom. On the right, the chosen section: 2D/3D cards and the **Project details** box (name and "Create project" button, no popup), the project list (double click enters; right click renames or deletes) or the import. |
 | `Ninguna` | Menu hidden → the editor runs (same as "Start studio"). |
 
 ## Menu options (Options view) — live effect and persistence

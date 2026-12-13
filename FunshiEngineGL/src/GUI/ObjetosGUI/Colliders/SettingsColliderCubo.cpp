@@ -23,6 +23,8 @@
 #include "../../../Objetos/Componentes/Colliders/CubeCollider.h"
 #include "../../../Scenes/Editor/EditorController.h"
 #include <imgui.h>
+#include "../CambioPanel.h"
+#include "../../Widgets/Widgets.h"
 #include "../../../Localizacion/Localizacion.h"
 
 using Localizacion::Texto;
@@ -41,24 +43,49 @@ void SettingsColliderCubo::setEditor(EditorController* editor) {
     this->editor = editor;
 }
 
+void SettingsColliderCubo::aplicarRadio(float nuevo, float anterior) {
+    EditorController* ed = contexto_.editor ? contexto_.editor : editor;
+    auto buscar = CambioPanel::localizador(
+        ed, contexto_.objeto, myCollider,
+        [](GameObject* o) -> Component* { return o->getComponent<CubeCollider>(); });
+    // La shape de Bullet se cachea con el radio viejo: sin reconstruirla, la
+    // fisica sigue chocando con la caja del radio anterior. refreshRigidBody
+    // invalida la shape, saca el cuerpo viejo del mundo, lo recrea y lo
+    // vuelve a registrar.
+    auto fijar = [buscar, ed](float radio) {
+        auto* collider = dynamic_cast<CubeCollider*>(buscar());
+        if (!collider) return;
+        collider->setRadio(radio);
+        if (ed && collider->getOwner())
+            ed->refreshRigidBody(collider->getOwner());
+        else
+            collider->invalidateCollisionShape();
+    };
+    CambioPanel::ejecutar(ed, "Cambiar el radio del colisionador",
+                          [fijar, nuevo]() { fijar(nuevo); },
+                          [fijar, anterior]() { fijar(anterior); });
+}
+
 void SettingsColliderCubo::showDataComponent() {
+    if (!myCollider) return;
+    using Localizacion::tr;
     bool visible = myCollider->estaVisibleEnEscena();
-    if (ImGui::Checkbox(Localizacion::etiqueta(Texto::VisibleEnEscena).c_str(), &visible))
+    if (Widgets::casilla(tr(Texto::VisibleEnEscena), &visible))
         myCollider->setVisibleEnEscena(visible);
-    ImGui::InputFloat(Localizacion::etiqueta(Texto::Radio).c_str(), &newRadio);
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Confirmar).c_str())) {
-        if (newRadio > 0 && newRadio != myCollider->getRadio()) {
-            myCollider->setRadio(newRadio);
-            // La shape de Bullet se cachea con el radio viejo: sin
-            // reconstruirla, la fisica sigue chocando con la caja del radio
-            // INICIAL (p.ej. 5) y el cuerpo en el mundo seria recreado sin la
-            // shape nueva. refreshRigidBody invalida la shape, saca el cuerpo
-            // viejo del mundo, lo recrea y re-registra.
-            if (editor && myCollider->getOwner())
-                editor->refreshRigidBody(myCollider->getOwner());
-            else
-                myCollider->invalidateCollisionShape();
-        }
+
+    // El radio se aplica al soltar el arrastre o con Enter, con deshacer.
+    if (!editandoRadio_) newRadio = myCollider->getRadio();
+    const Widgets::Edicion e =
+        Widgets::campoFloat(tr(Texto::Radio), &newRadio, 0.01f, 0.001f, 1000.0f, "%.2f");
+    if (e.empezo) {
+        editandoRadio_ = true;
+        radioAnterior_ = myCollider->getRadio();
     }
+    if (ImGui::IsItemDeactivated()) {
+        editandoRadio_ = false;
+        if (newRadio > 0.0f && newRadio != radioAnterior_) aplicarRadio(newRadio, radioAnterior_);
+    }
+
+    settingsTransform->fijarContexto(contexto_);
     settingsTransform->showDataComponent();
 }
