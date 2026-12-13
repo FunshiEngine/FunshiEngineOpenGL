@@ -1184,6 +1184,7 @@ endif()
 # widget recibe el raton. Necesita funshi_engine (GameObject).
 add_executable(canvas-tests
     ${FUNSHI_TESTS_CI_DIR}/CanvasTests.cpp
+    ${FUNSHI_TESTS_CI_DIR}/CanvasTests3D.cpp
 )
 target_include_directories(canvas-tests PRIVATE
     ${SRC_DIR}
@@ -1197,6 +1198,31 @@ set_target_properties(canvas-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME canvas-tests COMMAND canvas-tests)
+
+# --- Pruebas headless del atlas de la fuente y de la geometria del Canvas en
+# modo Camara y Mundo (sin GL: el atlas y los triangulos se arman en CPU).
+add_executable(atlas-tests
+    ${FUNSHI_TESTS_CI_DIR}/AtlasFuenteTests.cpp
+)
+target_include_directories(atlas-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(atlas-tests PRIVATE funshi_engine)
+target_compile_definitions(atlas-tests PRIVATE
+    FUNSHI_FUENTES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Fuentes")
+set_target_properties(atlas-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME atlas-tests COMMAND atlas-tests)
+
+if(WIN32)
+    target_link_libraries(atlas-tests PRIVATE dbghelp)
+    target_compile_definitions(atlas-tests PRIVATE _HAS_STD_BYTE=0)
+endif()
 
 if(WIN32)
     target_link_libraries(canvas-tests PRIVATE dbghelp)

@@ -19,6 +19,7 @@
 #include "GameExporterDetalle.h"
 #include "ExportarEscenas.h"
 #include "../Behaviour/Backends/ResolucionKotlin.h"
+#include "../Herramientas/IconosGUI/RutasIconos.h"
 
 namespace {
 
@@ -507,6 +508,27 @@ bool GameExporter::copiarAssetsYDependencias(const std::string& buildDir) {
             }
         }
         log("Assets del proyecto copiados a la raíz");
+    }
+
+    // 5b. Fuente del texto de los Canvas en modo Camara y Mundo (se dibuja en
+    // la escena, sin ImGui) y su licencia, que la acompana.
+    {
+        const fs::path destinoFuentes = fs::path(cfg_.directorioSalida) / "Fuentes";
+        bool copiada = false;
+        for (const char* nombre : {"NotoSans-Regular.ttf", "OFL-NotoSans.txt"}) {
+            const std::string origen = RutasIconos::resolverRecurso("Fuentes", nombre);
+            if (origen.empty()) continue;
+            fs::create_directories(destinoFuentes, ec);
+            fs::copy_file(origen, destinoFuentes / nombre,
+                          fs::copy_options::overwrite_existing, ec);
+            if (ec) {
+                log(std::string("Error copiando Fuentes/") + nombre + ": " + ec.message());
+                ec.clear();
+            } else {
+                copiada = true;
+            }
+        }
+        if (copiada) log("Fuente de la interfaz copiada a Fuentes/");
     }
 
     // 6. Dependencias de sistema (.so/.dll) que el binario necesita para arrancar

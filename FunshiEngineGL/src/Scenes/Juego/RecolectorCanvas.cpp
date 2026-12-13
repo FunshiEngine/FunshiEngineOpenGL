@@ -213,6 +213,14 @@ bool enCanvasDePantalla(GameObject& objeto) {
     return c && c->datos().modo == 0;
 }
 
+bool sinTransformacion(GameObject& objeto) {
+    GameObject* raiz = canvasRaiz(objeto);
+    if (!raiz) return false;
+    const Canvas* c = raiz->getComponent<Canvas>();
+    // Modo 2: Mundo.
+    return !(raiz == &objeto && c && c->datos().modo == 2);
+}
+
 void construir(GameObject& canvas, float ancho, float alto, LienzoUI& salida) {
     salida = LienzoUI{};
     if (!canvas.getComponent<Canvas>()) return;

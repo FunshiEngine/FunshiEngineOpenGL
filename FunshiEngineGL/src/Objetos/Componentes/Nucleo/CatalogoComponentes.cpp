@@ -498,8 +498,8 @@ CatalogoComponentes::CatalogoComponentes() {
     add("Canvas", Texto::CompCanvas, DimensionesComponente::Ambas, kSubmenuInterfaz,
         kIconoCanvas,
         [](GameObject&) { return std::unique_ptr<Component>(new Canvas()); },
-        [](Component*, GameObject* o, const ContextoPanel&) {
-            return std::unique_ptr<SettingsComponent>(new SettingsCanvas(o));
+        [](Component*, GameObject* o, const ContextoPanel& ctx) {
+            return std::unique_ptr<SettingsComponent>(new SettingsCanvas(o, ctx.editor));
         });
     auto exigeCanvas = [](GameObject& o) { return canvasQueContiene(o) != nullptr; };
     const char* kRequisitoCanvas = "necesita un Canvas en el objeto o en uno de sus padres";
