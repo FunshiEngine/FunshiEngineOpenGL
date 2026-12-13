@@ -2147,7 +2147,6 @@ add_test(NAME menu-tests COMMAND menu-tests)
 add_executable(assetmanager-tests
     ${SRC_DIR}/Assets/Mallas/AssetManager.cpp
     ${SRC_DIR}/Assets/Mallas/Mesh.cpp
-    ${SRC_DIR}/Matematicas/StructVec3.cpp
     ${SRC_DIR}/ExcepcionesCPP/RuntimeException.cpp
     ${FUNSHI_TESTS_CI_DIR}/AssetManagerTests.cpp
 )
@@ -2237,7 +2236,6 @@ add_executable(rendering-tests
     ${SRC_DIR}/Rendering/Lineas/LineBuilder.cpp
     ${SRC_DIR}/Rendering/Lineas/GuiaEje.cpp
     ${SRC_DIR}/Rendering/Cielo/Difuminado.cpp
-    ${SRC_DIR}/Matematicas/StructVec3.cpp
     ${FUNSHI_TESTS_CI_DIR}/RenderingTests.cpp ${FUNSHI_TESTS_CI_DIR}/RenderingTests2.cpp ${FUNSHI_TESTS_CI_DIR}/RenderingTests3.cpp
 )
 set_target_properties(rendering-tests PROPERTIES
@@ -2293,7 +2291,6 @@ add_executable(scripts-tests
     ${SRC_DIR}/Behaviour/Reflection/BehaviourReflectionValores.cpp
     ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
     ${SRC_DIR}/Input/InputScripts.cpp
-    ${SRC_DIR}/Matematicas/StructVec3.cpp
     ${FUNSHI_TESTS_CI_DIR}/ScriptsTests.cpp ${FUNSHI_TESTS_CI_DIR}/ScriptsTests2.cpp ${FUNSHI_TESTS_CI_DIR}/ScriptsTests3.cpp ${FUNSHI_TESTS_CI_DIR}/ScriptsTests4.cpp
 )
 # El contrato de flags con el que se compilan los scripts C++ se verifica en
@@ -2337,8 +2334,8 @@ add_executable(scripts-runtime-tests
     ${SRC_DIR}/Red/RedScripts.cpp
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
-    ${SRC_DIR}/Matematicas/StructVec3.cpp
     ${FUNSHI_TESTS_CI_DIR}/ScriptsRuntimeTests.cpp ${FUNSHI_TESTS_CI_DIR}/ScriptsRuntimeTests2.cpp
+    ${FUNSHI_TESTS_CI_DIR}/ScriptsRuntimeTests3.cpp
 )
 set_target_properties(scripts-runtime-tests PROPERTIES
     CXX_STANDARD 17
@@ -2466,7 +2463,6 @@ if(FUNSHI_JAVA)
         ${SRC_DIR}/Hilos/TareasScript.cpp
         ${SRC_DIR}/Configuracion/ProjectPaths.cpp
         ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
-        ${SRC_DIR}/Matematicas/StructVec3.cpp
         ${FUNSHI_TESTS_CI_DIR}/ScriptsJavaTests.cpp ${FUNSHI_TESTS_CI_DIR}/ScriptsJavaTests2.cpp
     )
     set_target_properties(scripts-java-tests PROPERTIES
