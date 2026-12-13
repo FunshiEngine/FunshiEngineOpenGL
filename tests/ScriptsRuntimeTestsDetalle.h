@@ -48,6 +48,9 @@
 #include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptServiciosTareas.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptServiciosRed.h"
+#include "../FunshiEngineGL/src/Behaviour/ScriptServiciosEscenas.h"
+#include "../FunshiEngineGL/src/Behaviour/AvisosEscenaScript.h"
+#include "../FunshiEngineGL/src/Behaviour/DatosPartida.h"
 #include "../FunshiEngineGL/src/Behaviour/RedScript.h"
 #include "../FunshiEngineGL/src/Red/RedScripts.h"
 #include "../FunshiEngineGL/src/Hilos/TareasScript.h"
@@ -100,6 +103,7 @@ bool casiIgual(float a, float b);
 std::string fuenteScript(const std::string& clase);
 std::string fuenteScriptTareas(const std::string& clase);
 std::string fuenteScriptRed(const std::string& clase);
+std::string fuenteScriptEscenas(const std::string& clase);
 bool hayCompilador();
 void escribirFuente(const std::string& ruta, const std::string& contenido);
 void tocarFuente(const std::string& ruta);

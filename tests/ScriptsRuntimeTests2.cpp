@@ -422,6 +422,56 @@ int main() {
         }
     }
 
+    // 7d. Escenas y datos de la partida desde un script C++ real: avisos de
+    //     carga y descarga con su dueno, y datos que quedan al descargarlo.
+    {
+        const std::string fuenteEsc = (dir / "ConEscenas.cpp").string();
+        escribirFuente(fuenteEsc, fuenteScriptEscenas("ConEscenas"));
+        ComportamientoCargado conEsc;
+        std::string errorEsc;
+        const bool okEsc =
+            ScriptRuntime::compilarYCargar(fuenteEsc, "ConEscenas", conEsc, errorEsc);
+        CHECK(okEsc, "el script con escenas compila y carga");
+        if (!okEsc) std::cout << "  Error del backend: " << errorEsc << std::endl;
+        if (okEsc && conEsc.valido()) {
+            auto campo = [&](const char* nombre) {
+                for (const auto& v : extraerCampos(conEsc))
+                    if (v.nombre == nombre) return v.como<int>();
+                return -999;
+            };
+            DatosPartida::global().limpiar();
+            AvisosEscenaScript& avisos = AvisosEscenaScript::global();
+            ScriptRuntime::llamarInicio(conEsc, nullptr);
+            CHECK(avisos.oyentes(conEsc.instancia) == 2, "el script dejo 2 oyentes de escena");
+            CHECK(campo("vidas") == 3, "el script guarda y lee un numero de la partida");
+            CHECK(campo("tipoInventario") == 4, "el JSON queda como JSON");
+            CHECK(campo("porDefectoBien") == 1, "texto por defecto y lista de claves");
+
+            AvisosEscenaScript::Datos descargar;
+            descargar.aviso = AvisosEscenaScript::Aviso::DescargarEscena;
+            descargar.escena = "Nivel 1";
+            descargar.otra = "Nivel 2";
+            avisos.emitir(descargar);
+            CHECK(campo("descargas") == 1 && campo("cargas") == 0,
+                  "el aviso de descarga llega solo a su oyente");
+            CHECK(DatosPartida::global().logico("salio"),
+                  "el oyente escribe en la partida");
+            AvisosEscenaScript::Datos cargar;
+            cargar.aviso = AvisosEscenaScript::Aviso::CargarEscena;
+            cargar.escena = "Nivel 2";
+            cargar.otra = "Nivel 1";
+            avisos.emitir(cargar);
+            CHECK(campo("cargas") == 1 && campo("anteriorBien") == 1,
+                  "el aviso de carga trae la escena y la anterior");
+
+            ScriptRuntime::descargar(conEsc, nullptr);
+            CHECK(avisos.oyentes() == 0, "descargar el script quita sus oyentes de escena");
+            CHECK(DatosPartida::global().numero("vidas") == 3,
+                  "los datos de la partida quedan al descargar el script");
+            DatosPartida::global().limpiar();
+        }
+    }
+
     // 8. Limpieza.
     fs::remove_all(dir, ec);
 

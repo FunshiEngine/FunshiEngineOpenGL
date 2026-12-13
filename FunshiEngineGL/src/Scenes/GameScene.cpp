@@ -171,36 +171,52 @@ AudioEngine* GameScene::getAudioEngine() const noexcept {
 // de reproduccion automatica. Al SALIR de play: detiene todo (evita colas de
 // audio en el editor). El motor se inyecta siempre, para que el inspector
 // pueda probar.
-void GameScene::sincronizarAudioPlay(bool entrarEnPlay) {
+void GameScene::sincronizarAudioPlay(bool entrarEnPlay, bool conservarMusica) {
     auto* gameObjects = getGameObjectsScene();
-    if (!gameObjects || gameObjects->isEmpty()) return;
-    Position<GameObject*>* pos = gameObjects->first();
-    while (pos && pos->getElement()) {
-        GameObject* objeto = pos->getElement();
-        const bool activoEnJerarquia = objeto->estaActivoEnJerarquia();
-        if (AudioSource* source = objeto->getComponent<AudioSource>()) {
-            source->setMotor(audioEngine.get());
-            if (entrarEnPlay) {
-                if (activoEnJerarquia && source->isReproduccionAutomatica() &&
-                    !source->isReproduciendo())
-                    source->reproducir();
-            } else {
-                source->detener();
+    // Con conservarMusica al entrar: si la escena trae musica propia pero
+    // ninguna arranca sola, la de antes se corta (sin musica propia, sigue).
+    Musica* musicaPropia = nullptr;
+    bool suenaMusicaPropia = false;
+    if (gameObjects && !gameObjects->isEmpty()) {
+        Position<GameObject*>* pos = gameObjects->first();
+        while (pos && pos->getElement()) {
+            GameObject* objeto = pos->getElement();
+            const bool activoEnJerarquia = objeto->estaActivoEnJerarquia();
+            if (AudioSource* source = objeto->getComponent<AudioSource>()) {
+                source->setMotor(audioEngine.get());
+                if (entrarEnPlay) {
+                    if (activoEnJerarquia && source->isReproduccionAutomatica() &&
+                        !source->isReproduciendo())
+                        source->reproducir();
+                } else {
+                    source->detener();
+                }
             }
-        }
-        // La musica lleva su propia lista de pistas: al entrar en play suena
-        // la primera y el motor va pasando a las siguientes.
-        if (Musica* musica = objeto->getComponent<Musica>()) {
-            musica->setMotor(audioEngine.get());
-            if (entrarEnPlay) {
-                if (activoEnJerarquia && musica->isReproduccionAutomatica())
-                    musica->reproducir();
-            } else {
-                musica->detener();
+            // La musica lleva su propia lista de pistas: al entrar en play suena
+            // la primera y el motor va pasando a las siguientes.
+            if (Musica* musica = objeto->getComponent<Musica>()) {
+                musica->setMotor(audioEngine.get());
+                if (entrarEnPlay) {
+                    if (activoEnJerarquia) {
+                        if (!musicaPropia) musicaPropia = musica;
+                        if (musica->isReproduccionAutomatica()) {
+                            suenaMusicaPropia = true;
+                            // La misma lista que ya suena sigue sin cortarse.
+                            const bool misma = conservarMusica && audioEngine &&
+                                               audioEngine->musicaSonando() &&
+                                               audioEngine->musicas() == musica->getRutas();
+                            if (!misma) musica->reproducir();
+                        }
+                    }
+                } else if (!conservarMusica) {
+                    musica->detener();
+                }
             }
+            pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
         }
-        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
     }
+    if (entrarEnPlay && conservarMusica && musicaPropia && !suenaMusicaPropia)
+        musicaPropia->detener();
 }
 
 ListaDE<GameObject*>* GameScene::getGameObjectsScene() {

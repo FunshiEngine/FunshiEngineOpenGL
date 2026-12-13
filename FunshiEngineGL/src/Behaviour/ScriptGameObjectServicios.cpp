@@ -105,6 +105,28 @@ const char* serviciosNombreEscena(int indice) {
     return nombre ? nombre : "";
 }
 
+bool serviciosCargarEscenaIndice(int indice) {
+    return g_escenas.solicitarIndice && g_escenas.solicitarIndice(g_escenas.contexto, indice);
+}
+
+bool serviciosRecargarEscena() {
+    return g_escenas.recargar && g_escenas.recargar(g_escenas.contexto);
+}
+
+const char* serviciosEscenaActualId() {
+    if (!g_escenas.actualId) return "";
+    const char* id = g_escenas.actualId(g_escenas.contexto);
+    return id ? id : "";
+}
+
+int serviciosEscenaActualIndice() {
+    return g_escenas.actualIndice ? g_escenas.actualIndice(g_escenas.contexto) : -1;
+}
+
+bool serviciosExisteEscena(const char* nombre) {
+    return nombre && g_escenas.existe && g_escenas.existe(g_escenas.contexto, nombre);
+}
+
 void descartarPeticionesObjetos() {
     altasPendientes_.clear();
     componentesPendientes_.clear();
@@ -263,7 +285,31 @@ const ScriptServices* tablaServicios() {
         /* .redRecibirMensaje = */ SOLO_HILO_PRINCIPAL(serviciosRedRecibirMensaje),
         /* .redSuscribir      = */ SOLO_HILO_PRINCIPAL(serviciosRedSuscribir),
         /* .redDesuscribir    = */ SOLO_HILO_PRINCIPAL(serviciosRedDesuscribir),
-        /* .version           = */ 21,
+        /* --- v22 (runtime v27): escenas y datos de la partida --- */
+        /* .cargarEscenaIndice = */ SOLO_HILO_PRINCIPAL(serviciosCargarEscenaIndice),
+        /* .recargarEscena    = */ SOLO_HILO_PRINCIPAL(serviciosRecargarEscena),
+        /* .escenaActualId    = */ SOLO_HILO_PRINCIPAL(serviciosEscenaActualId),
+        /* .escenaActualIndice = */ SOLO_HILO_PRINCIPAL(serviciosEscenaActualIndice),
+        /* .existeEscena      = */ SOLO_HILO_PRINCIPAL(serviciosExisteEscena),
+        /* .escenaSuscribir   = */ SOLO_HILO_PRINCIPAL(serviciosEscenaSuscribir),
+        /* .escenaDesuscribir = */ SOLO_HILO_PRINCIPAL(serviciosEscenaDesuscribir),
+        /* .redCambiarEscenaParaTodos = */ SOLO_HILO_PRINCIPAL(serviciosRedCambiarEscenaParaTodos),
+        /* .partidaFijarNumero = */ SOLO_HILO_PRINCIPAL(serviciosPartidaFijarNumero),
+        /* .partidaFijarTexto = */ SOLO_HILO_PRINCIPAL(serviciosPartidaFijarTexto),
+        /* .partidaFijarLogico = */ SOLO_HILO_PRINCIPAL(serviciosPartidaFijarLogico),
+        /* .partidaFijarJson  = */ SOLO_HILO_PRINCIPAL(serviciosPartidaFijarJson),
+        /* .partidaTipo       = */ SOLO_HILO_PRINCIPAL(serviciosPartidaTipo),
+        /* .partidaNumero     = */ SOLO_HILO_PRINCIPAL(serviciosPartidaNumero),
+        /* .partidaTexto      = */ SOLO_HILO_PRINCIPAL(serviciosPartidaTexto),
+        /* .partidaLogico     = */ SOLO_HILO_PRINCIPAL(serviciosPartidaLogico),
+        /* .partidaJson       = */ SOLO_HILO_PRINCIPAL(serviciosPartidaJson),
+        /* .partidaBorrar     = */ SOLO_HILO_PRINCIPAL(serviciosPartidaBorrar),
+        /* .partidaLimpiar    = */ SOLO_HILO_PRINCIPAL(serviciosPartidaLimpiar),
+        /* .partidaCantidad   = */ SOLO_HILO_PRINCIPAL(serviciosPartidaCantidad),
+        /* .partidaClave      = */ SOLO_HILO_PRINCIPAL(serviciosPartidaClave),
+        /* .partidaGuardar    = */ SOLO_HILO_PRINCIPAL(serviciosPartidaGuardar),
+        /* .partidaCargar     = */ SOLO_HILO_PRINCIPAL(serviciosPartidaCargar),
+        /* .version           = */ 22,
     };
     return &tabla;
 }

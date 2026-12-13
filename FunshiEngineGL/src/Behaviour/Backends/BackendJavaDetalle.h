@@ -491,6 +491,29 @@ jint nativoRedUltimoMotivo(JNIEnv*, jclass);
 jboolean nativoRedEnviar(JNIEnv*, jclass, jint destino, jstring tipo, jbyteArray datos, jint canal);
 jint nativoRedSuscribir(JNIEnv*, jclass, jint aviso, jstring tipo, jobject oyente);
 jboolean nativoRedDesuscribir(JNIEnv*, jclass, jint id);
+jboolean nativoCargarEscenaIndice(JNIEnv*, jclass, jint indice);
+jboolean nativoRecargarEscena(JNIEnv*, jclass);
+jstring nativoEscenaActualId(JNIEnv*, jclass);
+jint nativoEscenaActualIndice(JNIEnv*, jclass);
+jboolean nativoExisteEscena(JNIEnv*, jclass, jstring nombreOId);
+jint nativoEscenaSuscribir(JNIEnv*, jclass, jint aviso, jobject oyente);
+jboolean nativoEscenaDesuscribir(JNIEnv*, jclass, jint id);
+jboolean nativoRedCambiarEscenaParaTodos(JNIEnv*, jclass, jstring nombre);
+jboolean nativoPartidaFijarNumero(JNIEnv*, jclass, jstring clave, jdouble valor);
+jboolean nativoPartidaFijarTexto(JNIEnv*, jclass, jstring clave, jstring valor);
+jboolean nativoPartidaFijarLogico(JNIEnv*, jclass, jstring clave, jboolean valor);
+jboolean nativoPartidaFijarJson(JNIEnv*, jclass, jstring clave, jstring json);
+jint nativoPartidaTipo(JNIEnv*, jclass, jstring clave);
+jdouble nativoPartidaNumero(JNIEnv*, jclass, jstring clave, jdouble porDefecto);
+jstring nativoPartidaTexto(JNIEnv*, jclass, jstring clave);
+jboolean nativoPartidaLogico(JNIEnv*, jclass, jstring clave, jboolean porDefecto);
+jstring nativoPartidaJson(JNIEnv*, jclass, jstring clave);
+jboolean nativoPartidaBorrar(JNIEnv*, jclass, jstring clave);
+void nativoPartidaLimpiar(JNIEnv*, jclass);
+jint nativoPartidaCantidad(JNIEnv*, jclass);
+jstring nativoPartidaClave(JNIEnv*, jclass, jint indice);
+jboolean nativoPartidaGuardar(JNIEnv*, jclass, jstring ruta);
+jboolean nativoPartidaCargar(JNIEnv*, jclass, jstring ruta);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
 bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
                               std::string& sdkDirOut,
@@ -514,6 +537,8 @@ extern const char* SRC_CARGADOR;
 extern const char* SRC_RED;
 extern const char* SRC_ESCRITOR_MENSAJE;
 extern const char* SRC_LECTOR_MENSAJE;
+extern const char* SRC_ESCENA;
+extern const char* SRC_PARTIDA;
 
 }  // namespace BackendJavaDetalle
 using namespace BackendJavaDetalle;

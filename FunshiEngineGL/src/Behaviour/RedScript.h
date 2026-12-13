@@ -286,6 +286,21 @@ public:
     }
     bool quitarOyente(int id) const { return s_ && s_->redDesuscribir(id); }
 
+    // --- Escenas (servicios v22) ---
+    // Solo el servidor: pasa a esa escena junto con todos los jugadores (los
+    // que entran despues van directo a ella). Mientras una escena carga, los
+    // mensajes esperan a los scripts de la escena nueva.
+    bool cambiarEscenaParaTodos(const std::string& escena) const {
+        return s_ && s_->version >= 22 && s_->redCambiarEscenaParaTodos(escena.c_str());
+    }
+    // Servidor: todos los jugadores terminaron de cargar esa escena.
+    int alEscenaListaEnTodos(std::function<void(const std::string& escena)> f) const {
+        if (!s_ || s_->version < 22) return 0;
+        return suscribir(8, "", [f](AvisoRedScript& a) {
+            f(a.texto ? std::string(a.texto) : std::string());
+        });
+    }
+
 private:
     const ScriptServices* s_;
 

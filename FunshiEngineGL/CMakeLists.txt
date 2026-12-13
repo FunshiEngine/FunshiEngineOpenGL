@@ -517,6 +517,7 @@ if(BUILD_ENGINE)
                 "${SRC_DIR}/Behaviour/IScriptBehaviour.h"
                 "${SRC_DIR}/Behaviour/ScriptGameObject.h"
                 "${SRC_DIR}/Behaviour/RedScript.h"
+                "${SRC_DIR}/Behaviour/EscenaScript.h"
                 "${CMAKE_BINARY_DIR}/include/Behaviour"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${SRC_DIR}/Behaviour/Reflection/BehaviourReflection.h"
@@ -1819,6 +1820,32 @@ set_target_properties(red-scripts-tests PROPERTIES
 add_test(NAME red-scripts-tests COMMAND red-scripts-tests)
 set_tests_properties(red-scripts-tests PROPERTIES TIMEOUT 180)
 
+# Escenas para scripts: el pedido de cambio (primero gana, por posicion,
+# recargar), los avisos de carga y descarga y los datos de la partida.
+add_executable(escenas-scripts-tests
+    ${SRC_DIR}/Scenes/Indice/CatalogoEscenasJuego.cpp
+    ${SRC_DIR}/Scenes/Indice/CambioEscenaJuego.cpp
+    ${SRC_DIR}/Behaviour/AvisosEscenaScript.cpp
+    ${SRC_DIR}/Behaviour/DatosPartida.cpp
+    ${SRC_DIR}/Configuracion/ProjectPaths.cpp
+    ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
+    ${SRC_DIR}/Hilos/MotorHilos.cpp
+    ${SRC_DIR}/Hilos/HiloActual.cpp
+    ${SRC_DIR}/Hilos/TareasScript.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/escenas_scripts_tests.cpp
+)
+target_include_directories(escenas-scripts-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})
+target_link_libraries(escenas-scripts-tests PRIVATE funshi_diagnostics_core funshi_escena)
+if(Threads_FOUND)
+    target_link_libraries(escenas-scripts-tests PRIVATE Threads::Threads)
+endif()
+set_target_properties(escenas-scripts-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME escenas-scripts-tests COMMAND escenas-scripts-tests)
+
 # --- Pruebas headless del formato de la barra de progreso en texto ---
 # BarraProgresoTexto es header-only y puro (solo std): acotado de `hecha` a
 # `[0, total]` y caso `total == 0`, sin enlazar funshi_engine.
@@ -2236,6 +2263,9 @@ add_executable(scripts-runtime-tests
     ${SRC_DIR}/Hilos/TareasScript.cpp
     ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosTareas.cpp
     ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosRed.cpp
+    ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosEscenas.cpp
+    ${SRC_DIR}/Behaviour/AvisosEscenaScript.cpp
+    ${SRC_DIR}/Behaviour/DatosPartida.cpp
     ${SRC_DIR}/Red/ProtocoloRed.cpp
     ${SRC_DIR}/Red/SesionRed.cpp
     ${SRC_DIR}/Red/SocketUdp.cpp
@@ -2355,9 +2385,13 @@ if(FUNSHI_JAVA)
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosServicios.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosTareas.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosRed.cpp
+        ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosEscenas.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendKotlin.cpp
         ${SRC_DIR}/Behaviour/ScriptRuntime.cpp
         ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosRed.cpp
+        ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosEscenas.cpp
+        ${SRC_DIR}/Behaviour/AvisosEscenaScript.cpp
+        ${SRC_DIR}/Behaviour/DatosPartida.cpp
         ${SRC_DIR}/Red/ProtocoloRed.cpp
         ${SRC_DIR}/Red/SesionRed.cpp
         ${SRC_DIR}/Red/SocketUdp.cpp

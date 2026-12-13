@@ -21,6 +21,9 @@
 // terminar el frame.
 #include "GameSceneDetalle.h"
 
+#include "../Behaviour/AvisosEscenaScript.h"
+#include "../Red/RedScripts.h"
+
 #include <filesystem>
 #include <iostream>
 
@@ -39,44 +42,51 @@ void GameScene::fijarFuenteEscenas(
 }
 
 bool GameScene::solicitarCambioEscena(const std::string& nombreOId) {
-    if (!start || escenaJuegoId_.empty()) return false;
-    const CatalogoEscenasJuego::Escena* escena =
-        CatalogoEscenasJuego::buscar(catalogoJuego_, nombreOId);
-    if (!escena) return false;
-    // La escena del inicio vuelve desde el snapshot aunque no este guardada.
-    const bool desdeSnapshot =
-        escena->id == escenaInicioJuegoId_ && snapshotSimulacionDisponible();
-    if (!desdeSnapshot && !archivosEscenaExisten(*escena)) {
-        std::cerr << "[escena] la escena '" << escena->nombre
-                  << "' no tiene archivos guardados\n";
-        return false;
-    }
-    cambioEscenaPendiente_ = escena->id;
-    return true;
+    if (!start) return false;
+    return escenasJuego_.solicitar(nombreOId);
 }
 
 void GameScene::conectarEscenasScript() {
+    // La escena del inicio vuelve desde el snapshot aunque no este guardada.
+    escenasJuego_.fijarDisponible([this](const CatalogoEscenasJuego::Escena& escena) {
+        return (escena.id == escenasJuego_.inicioId() && snapshotSimulacionDisponible()) ||
+               archivosEscenaExisten(escena);
+    });
     MotorScript::ServiciosEscenasScript servicios;
     servicios.contexto = this;
     servicios.solicitar = [](void* contexto, const char* nombre) {
         return static_cast<GameScene*>(contexto)->solicitarCambioEscena(nombre);
     };
     servicios.actual = [](void* contexto) -> const char* {
-        const auto* escena = static_cast<GameScene*>(contexto);
-        const CatalogoEscenasJuego::Escena* e =
-            CatalogoEscenasJuego::porId(escena->catalogoJuego_, escena->escenaJuegoId_);
-        return e ? e->nombre.c_str() : "";
+        return static_cast<GameScene*>(contexto)->escenasJuego_.actualNombre().c_str();
     };
     servicios.cantidad = [](void* contexto) {
-        return static_cast<int>(
-            static_cast<GameScene*>(contexto)->catalogoJuego_.escenas.size());
+        return static_cast<GameScene*>(contexto)->escenasJuego_.cantidad();
     };
     servicios.nombre = [](void* contexto, int indice) -> const char* {
-        const auto& escenas = static_cast<GameScene*>(contexto)->catalogoJuego_.escenas;
-        if (indice < 0 || indice >= static_cast<int>(escenas.size())) return "";
-        return escenas[static_cast<std::size_t>(indice)].nombre.c_str();
+        return static_cast<GameScene*>(contexto)->escenasJuego_.nombre(indice).c_str();
+    };
+    servicios.solicitarIndice = [](void* contexto, int indice) {
+        auto* escena = static_cast<GameScene*>(contexto);
+        return escena->start && escena->escenasJuego_.solicitarIndice(indice);
+    };
+    servicios.recargar = [](void* contexto) {
+        auto* escena = static_cast<GameScene*>(contexto);
+        return escena->start && escena->escenasJuego_.recargar();
+    };
+    servicios.actualId = [](void* contexto) -> const char* {
+        return static_cast<GameScene*>(contexto)->escenasJuego_.actualId().c_str();
+    };
+    servicios.actualIndice = [](void* contexto) {
+        return static_cast<GameScene*>(contexto)->escenasJuego_.actualIndice();
+    };
+    servicios.existe = [](void* contexto, const char* nombre) {
+        return static_cast<GameScene*>(contexto)->escenasJuego_.existe(nombre);
     };
     MotorScript::inyectarEscenasScript(&servicios);
+    // El servidor de la partida tambien puede pedir el cambio.
+    FunshiRed::RedScripts::global().fijarPedirEscena(
+        [this](const std::string& nombre) { return solicitarCambioEscena(nombre); });
 }
 
 void GameScene::prepararEscenaCargadaJuego(int camaraActivaId) {
@@ -115,23 +125,33 @@ bool GameScene::cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena) {
 }
 
 void GameScene::aplicarCambioEscenaPendiente() {
-    if (cambioEscenaPendiente_.empty()) return;
-    const std::string id = cambioEscenaPendiente_;
-    cambioEscenaPendiente_.clear();
-    const CatalogoEscenasJuego::Escena* encontrada = CatalogoEscenasJuego::porId(catalogoJuego_, id);
+    if (!escenasJuego_.hayPendiente()) return;
+    const std::string id = escenasJuego_.tomarPendiente();
+    const CatalogoEscenasJuego::Escena* encontrada =
+        CatalogoEscenasJuego::porId(escenasJuego_.catalogo(), id);
     if (!start || !encontrada) return;
     const CatalogoEscenasJuego::Escena destino = *encontrada;
+    const std::string anterior = escenasJuego_.actualNombre();
 
-    // Los scripts de la escena que se deja reciben onStop y el audio se
-    // corta, igual que al terminar la partida. La sesion de red sigue
-    // abierta: los jugadores conectados no se caen al cambiar de escena.
+    // Los scripts de la escena que se deja se enteran antes de su onStop.
+    AvisosEscenaScript::Datos aviso;
+    aviso.aviso = AvisosEscenaScript::Aviso::DescargarEscena;
+    aviso.escena = anterior;
+    aviso.otra = destino.nombre;
+    AvisosEscenaScript::global().emitir(aviso);
+
+    // Lo que llega por red mientras carga espera a los scripts nuevos.
+    FunshiRed::RedScripts::global().empezarCargaEscena();
+    // Los scripts de la escena que se deja reciben onStop y los sonidos se
+    // cortan, igual que al terminar la partida. La sesion de red, los datos
+    // de la partida y la musica siguen.
     limpiarRuntimeSimulacion(false);
     bool cargada = false;
-    if (destino.id == escenaInicioJuegoId_ && snapshotSimulacionDisponible())
+    if (destino.id == escenasJuego_.inicioId() && snapshotSimulacionDisponible())
         cargada = restaurarSnapshotSimulacion();
     if (!cargada) cargada = cargarEscenaJuego(destino);
     if (cargada) {
-        escenaJuegoId_ = destino.id;
+        escenasJuego_.fijarActual(destino.id);
         std::cout << "[escena] juego en la escena '" << destino.nombre << "'\n";
     } else {
         std::cerr << "[escena] no se pudo cargar la escena '" << destino.nombre
@@ -140,5 +160,22 @@ void GameScene::aplicarCambioEscenaPendiente() {
     // El proximo frame arranca la escena cargada como un inicio de Play
     // (servicios, audio y scripts), sin volver a leer el catalogo.
     cambiandoEscena_ = true;
+    avisoCargaPendiente_ = true;
+    escenaAnteriorAviso_ = anterior;
     previousStart = false;
+}
+
+void GameScene::avisarEscenaCargadaSiCorresponde() {
+    // Cuando no queda nada por compilar, el recorrido de este frame ya llamo
+    // a onStart de todos los scripts de la escena.
+    if (!avisoCargaPendiente_ || compilacionEnCurso_ || !colaCompilacion_.empty()) return;
+    avisoCargaPendiente_ = false;
+    AvisosEscenaScript::Datos aviso;
+    aviso.aviso = AvisosEscenaScript::Aviso::CargarEscena;
+    aviso.escena = escenasJuego_.actualNombre();
+    aviso.otra = escenaAnteriorAviso_;
+    escenaAnteriorAviso_.clear();
+    AvisosEscenaScript::global().emitir(aviso);
+    // Recien ahora los scripts nuevos tienen sus oyentes de red.
+    FunshiRed::RedScripts::global().terminarCargaEscena();
 }

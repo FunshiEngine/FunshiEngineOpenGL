@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 26;
+constexpr int versionRuntimeScript = 27;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -186,15 +186,24 @@ namespace MotorScript {
 // Lo que recibe un oyente de red (v21). Los punteros valen solo durante la
 // llamada; para guardar los datos hay que copiarlos.
 struct AvisoRedScript {
-    int aviso;          // 1..7, ver redSuscribir
+    int aviso;          // 1..8, ver redSuscribir
     int jugador;        // quien entro, se fue, pidio entrar o mando el mensaje
     int motivo;         // por que se corto o fallo (ver MotivoRed)
     const char* tipo;   // Recibir: tipo del mensaje
     const void* datos;  // Recibir: bytes del mensaje
     int tam;
     int canal;          // Recibir: 0 no confiable, 1 confiable, 2 en orden
-    const char* texto;  // PedirEntrada: lo que mando el jugador al conectar
+    const char* texto;  // PedirEntrada: lo que mando el jugador al conectar;
+                        // EscenaListaEnTodos: la escena
     bool aceptar;       // PedirEntrada: ponerlo en false lo deja afuera
+};
+
+// Lo que recibe un oyente de escena (v22). Los textos valen solo durante la
+// llamada.
+struct AvisoEscenaScript {
+    int aviso;           // 1 CargarEscena, 2 DescargarEscena
+    const char* escena;  // la que se abrio (1) o la que se deja (2)
+    const char* otra;    // la que se dejo (1, "" al entrar en Play) o a la que se va (2)
 };
 
 // Convencion APPEND-ONLY igual que ApiScriptGameObject, con campo `version`
@@ -547,13 +556,64 @@ struct ScriptServices {
     // Llama a oyente en el hilo principal cada vez que pasa `aviso`:
     // 1 ConectarJugador, 2 DesconectarJugador, 3 Conectarse, 4 FallarConexion,
     // 5 PerderConexion, 6 PedirEntrada, 7 Recibir (tipo vacio o nulo: todos;
-    // si no, solo ese tipo). El oyente es del script que lo registra y se
+    // si no, solo ese tipo), 8 EscenaListaEnTodos (v22). El oyente es del script que lo registra y se
     // quita solo al detenerlo. liberar (opcional) se llama una sola vez al
     // quitarlo. Devuelve un id > 0, o 0 si no se pudo (y ya llamo a liberar).
     int (*redSuscribir)(int aviso, const char* tipo,
                         void (*oyente)(void* datos, AvisoRedScript* aviso),
                         void (*liberar)(void* datos), void* datos);
     bool (*redDesuscribir)(int id);
+
+    // --- v22 (runtime v27): escenas y datos de la partida ---
+    // Como cargarEscena, por posicion en la lista de escenas del proyecto.
+    // Solo vale el primer pedido de cada frame: los demas devuelven false.
+    bool (*cargarEscenaIndice)(int indice);
+    // Vuelve a cargar la escena abierta desde el principio.
+    bool (*recargarEscena)();
+    // Id de la escena abierta ("" sin escenas) y su posicion (-1).
+    const char* (*escenaActualId)();
+    int (*escenaActualIndice)();
+    bool (*existeEscena)(const char* nombreOId);
+    // Llama a oyente en el hilo principal: 1 CargarEscena, cuando la escena
+    // nueva esta abierta y todos sus scripts pasaron por onStart (tambien al
+    // entrar en Play); 2 DescargarEscena, a los scripts de la escena que se
+    // deja, antes de su onStop. El oyente es del script que lo registra y se
+    // quita solo al detenerlo. Devuelve un id > 0, o 0 (y ya llamo a liberar).
+    int (*escenaSuscribir)(int aviso,
+                           void (*oyente)(void* datos, const AvisoEscenaScript* aviso),
+                           void (*liberar)(void* datos), void* datos);
+    bool (*escenaDesuscribir)(int id);
+    // Solo el servidor: pasa a esa escena junto con todos los jugadores. Los
+    // clientes cargan y avisan; cuando estan todos llega el aviso de red 8
+    // EscenaListaEnTodos. Mientras una escena carga, los mensajes de red
+    // esperan a los scripts nuevos. false si no es servidor, si la escena no
+    // existe o si el cambio anterior no termino.
+    bool (*redCambiarEscenaParaTodos)(const char* nombre);
+    // Datos de la partida: sobreviven a los cambios de escena y a las
+    // recargas de scripts, y se borran al detener el juego. Clave de 1 a 256
+    // letras. Los textos devueltos valen hasta la proxima llamada a partida*.
+    bool (*partidaFijarNumero)(const char* clave, double valor);
+    bool (*partidaFijarTexto)(const char* clave, const char* valor);
+    bool (*partidaFijarLogico)(const char* clave, bool valor);
+    // false si valorJson no es JSON valido.
+    bool (*partidaFijarJson)(const char* clave, const char* valorJson);
+    // 0 no existe, 1 numero, 2 texto, 3 logico, 4 JSON (lista u objeto).
+    int (*partidaTipo)(const char* clave);
+    // Sin la clave, o de otro tipo: porDefecto (texto: nullptr).
+    double (*partidaNumero)(const char* clave, double porDefecto);
+    const char* (*partidaTexto)(const char* clave);
+    bool (*partidaLogico)(const char* clave, bool porDefecto);
+    // Cualquier valor como JSON; nullptr sin la clave.
+    const char* (*partidaJson)(const char* clave);
+    bool (*partidaBorrar)(const char* clave);
+    void (*partidaLimpiar)();
+    // Claves en orden alfabetico (nullptr fuera de rango).
+    int (*partidaCantidad)();
+    const char* (*partidaClave)(int indice);
+    // Todo a un archivo JSON (ruta relativa a la carpeta de trabajo del
+    // juego) y de vuelta; cargar reemplaza todo y, si falla, no cambia nada.
+    bool (*partidaGuardar)(const char* ruta);
+    bool (*partidaCargar)(const char* ruta);
 
     // Version de la tabla (siempre al final).
     int version;
@@ -584,6 +644,11 @@ struct ServiciosEscenasScript {
     const char* (*actual)(void* contexto) = nullptr;
     int (*cantidad)(void* contexto) = nullptr;
     const char* (*nombre)(void* contexto, int indice) = nullptr;
+    bool (*solicitarIndice)(void* contexto, int indice) = nullptr;
+    bool (*recargar)(void* contexto) = nullptr;
+    const char* (*actualId)(void* contexto) = nullptr;
+    int (*actualIndice)(void* contexto) = nullptr;
+    bool (*existe)(void* contexto, const char* nombre) = nullptr;
 };
 void inyectarEscenasScript(const ServiciosEscenasScript* servicios);
 

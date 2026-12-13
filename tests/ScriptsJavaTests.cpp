@@ -396,7 +396,31 @@ const ScriptServices* tablaServicios() {
         &serviciosRedRecibirMensaje,
         &serviciosRedSuscribir,
         &serviciosRedDesuscribir,
-        21,  // version
+        // --- v22 (runtime v27): escenas (de prueba) y datos de la partida (reales) ---
+        [](int indice) { return indice == 1; },               // cargarEscenaIndice
+        []() { return true; },                                // recargarEscena
+        []() { return "esc_menu"; },                          // escenaActualId
+        []() { return 0; },                                   // escenaActualIndice
+        [](const char* n) { return n && std::string(n) == "Nivel 2"; },  // existeEscena
+        &serviciosEscenaSuscribir,
+        &serviciosEscenaDesuscribir,
+        &serviciosRedCambiarEscenaParaTodos,
+        &serviciosPartidaFijarNumero,
+        &serviciosPartidaFijarTexto,
+        &serviciosPartidaFijarLogico,
+        &serviciosPartidaFijarJson,
+        &serviciosPartidaTipo,
+        &serviciosPartidaNumero,
+        &serviciosPartidaTexto,
+        &serviciosPartidaLogico,
+        &serviciosPartidaJson,
+        &serviciosPartidaBorrar,
+        &serviciosPartidaLimpiar,
+        &serviciosPartidaCantidad,
+        &serviciosPartidaClave,
+        &serviciosPartidaGuardar,
+        &serviciosPartidaCargar,
+        22,  // version
     };
     return &servicios;
 }

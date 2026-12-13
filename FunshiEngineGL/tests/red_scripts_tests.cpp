@@ -542,6 +542,182 @@ void pruebaPausa() {
 
 }  // namespace
 
+// Un equipo de la prueba que hace de "juego": anota las escenas que le piden
+// y las carga cuando la prueba lo dice (como GameScene al terminar el frame
+// y arrancar los scripts nuevos).
+struct JuegoFalso {
+    std::vector<std::string> pedidas;
+    bool aceptar = true;
+    void conectar(RedScripts& red) {
+        red.fijarPedirEscena([this](const std::string& nombre) {
+            if (!aceptar) return false;
+            pedidas.push_back(nombre);
+            return true;
+        });
+    }
+};
+
+void enviarTexto(RedScripts& red, int destino, const std::string& tipo, const std::string& t) {
+    red.enviar(destino, tipo, t.data(), static_cast<int>(t.size()), CanalRed::EnOrden);
+}
+
+bool contiene(const std::vector<std::string>& v, const std::string& t) {
+    for (const auto& x : v)
+        if (x == t) return true;
+    return false;
+}
+
+void pruebaEscenaParaTodos() {
+    SesionRed sesionServidor, sesionA, sesionB;
+    RedScripts servidor{sesionServidor}, a{sesionA}, b{sesionB};
+    JuegoFalso js, ja, jb;
+    js.conectar(servidor);
+    ja.conectar(a);
+    jb.conectar(b);
+    Registro rs, ra, rb;
+    int viejoS = 0, viejoA = 0, viejoB = 0;
+    escuchar(servidor, rs, &viejoS);
+    escuchar(a, ra, &viejoA);
+    escuchar(b, rb, &viejoB);
+    servidor.suscribir(&viejoS, AvisoRed::EscenaListaEnTodos, std::string(),
+                       [&rs](DatosAvisoRed& d) { rs.avisos.push_back(d); });
+
+    CHECK(servidor.iniciarServidor(0, 4), "el servidor abre");
+    const int puerto = sesionServidor.puertoLocal();
+    CHECK(a.conectar("127.0.0.1", puerto) && b.conectar("127.0.0.1", puerto),
+          "los dos clientes conectan");
+    std::vector<RedScripts*> todas{&servidor, &a, &b};
+    CHECK(bombearHasta(todas, [&] {
+              return a.estaConectado() && b.estaConectado() &&
+                     servidor.cantidadConectados() == 2;
+          }),
+          "los dos clientes entran");
+
+    CHECK(!a.cambiarEscenaParaTodos("Nivel"), "un cliente no puede cambiar la escena de todos");
+    js.aceptar = false;
+    CHECK(!servidor.cambiarEscenaParaTodos("NoExiste"),
+          "si la escena no se puede cargar en el servidor no se pide a nadie");
+    CHECK(!servidor.cambiandoEscenaParaTodos(), "y no queda un cambio a medias");
+    js.aceptar = true;
+
+    CHECK(servidor.cambiarEscenaParaTodos("Nivel"), "el servidor pide la escena para todos");
+    CHECK(js.pedidas.size() == 1 && js.pedidas[0] == "Nivel",
+          "el servidor tambien pasa a la escena");
+    CHECK(servidor.cambiandoEscenaParaTodos(), "el cambio queda en curso");
+    CHECK(servidor.escenaDeLaPartida() == "Nivel", "la escena de la partida queda anotada");
+    CHECK(!servidor.cambiarEscenaParaTodos("Otra"), "no se pide otra hasta que terminen");
+    CHECK(servidor.cargandoEscena(), "el servidor retiene lo que llega mientras carga");
+    // Lo que el servidor manda despues del pedido es para la escena nueva.
+    enviarTexto(servidor, -1, "estado", "despues");
+
+    CHECK(bombearHasta(todas, [&] { return !ja.pedidas.empty() && !jb.pedidas.empty(); }),
+          "a los dos clientes les llega el pedido");
+    CHECK(ja.pedidas[0] == "Nivel" && jb.pedidas[0] == "Nivel", "con el nombre de la escena");
+    CHECK(a.cargandoEscena() && b.cargandoEscena(), "los clientes retienen mientras cargan");
+    bombearHasta(todas, [&] { return a.retenidosPorEscena() > 0 && b.retenidosPorEscena() > 0; });
+    CHECK(a.retenidosPorEscena() > 0, "el mensaje que vino despues espera la escena nueva");
+    CHECK(!contiene(ra.textos, "despues"), "los oyentes de la escena vieja no lo reciben");
+
+    // Un cliente manda algo al servidor mientras el servidor carga: espera.
+    const std::size_t textosServidor = rs.textos.size();
+    enviarTexto(a, 0, "hola", "en-carga");
+    bombear(todas, 20);
+    CHECK(rs.textos.size() == textosServidor, "el servidor no lo entrega mientras carga");
+
+    // El cliente A termina de cargar: los scripts viejos se fueron y hay uno nuevo.
+    a.quitarDe(&viejoA);
+    Registro raNueva;
+    int nuevoA = 0;
+    escuchar(a, raNueva, &nuevoA);
+    a.terminarCargaEscena();
+    CHECK(!a.cargandoEscena() && a.retenidosPorEscena() == 0, "A suelta lo retenido");
+    CHECK(contiene(raNueva.textos, "despues"), "el script nuevo de A recibe lo que esperaba");
+
+    // El servidor termina su carga; falta B.
+    servidor.quitarDe(&viejoS);
+    Registro rsNueva;
+    int nuevoS = 0;
+    escuchar(servidor, rsNueva, &nuevoS);
+    servidor.suscribir(&nuevoS, AvisoRed::EscenaListaEnTodos, std::string(),
+                       [&rsNueva](DatosAvisoRed& d) { rsNueva.avisos.push_back(d); });
+    servidor.terminarCargaEscena();
+    CHECK(contiene(rsNueva.textos, "en-carga"), "el script nuevo del servidor recibe lo retenido");
+    bombear(todas, 30);
+    CHECK(rsNueva.cuenta(AvisoRed::EscenaListaEnTodos) == 0, "sin B no estan todos");
+
+    b.quitarDe(&viejoB);
+    Registro rbNueva;
+    int nuevoB = 0;
+    escuchar(b, rbNueva, &nuevoB);
+    b.terminarCargaEscena();
+    CHECK(bombearHasta(todas, [&] { return rsNueva.cuenta(AvisoRed::EscenaListaEnTodos) > 0; }),
+          "cuando B termina, el servidor sabe que estan todos");
+    const DatosAvisoRed* lista = rsNueva.ultimo(AvisoRed::EscenaListaEnTodos);
+    CHECK(lista && lista->texto == "Nivel", "el aviso trae la escena");
+    bombear(todas, 20);
+    CHECK(rsNueva.cuenta(AvisoRed::EscenaListaEnTodos) == 1, "el aviso llega una sola vez");
+    CHECK(!servidor.cambiandoEscenaParaTodos(), "el cambio termino");
+    CHECK(contiene(rbNueva.textos, "despues"), "B tambien recibe lo que esperaba");
+    CHECK(a.estaConectado() && b.estaConectado() && servidor.cantidadConectados() == 2,
+          "nadie se desconecto por el cambio");
+
+    // Despues del cambio los mensajes van directo.
+    enviarTexto(servidor, -1, "estado", "normal");
+    CHECK(bombearHasta(todas, [&] { return contiene(raNueva.textos, "normal"); }),
+          "despues del cambio los mensajes llegan sin esperar");
+
+    // Uno que entra tarde va a la escena de la partida.
+    SesionRed sesionC;
+    RedScripts c{sesionC};
+    JuegoFalso jc;
+    jc.conectar(c);
+    CHECK(c.conectar("127.0.0.1", puerto), "un tercero conecta tarde");
+    std::vector<RedScripts*> cuatro{&servidor, &a, &b, &c};
+    CHECK(bombearHasta(cuatro, [&] { return !jc.pedidas.empty(); }),
+          "el que llega tarde recibe la escena de la partida");
+    CHECK(!jc.pedidas.empty() && jc.pedidas[0] == "Nivel", "es la escena que se pidio para todos");
+    c.terminarCargaEscena();
+    bombear(cuatro, 20);
+    CHECK(rsNueva.cuenta(AvisoRed::EscenaListaEnTodos) == 1,
+          "su carga no repite el aviso de todos");
+
+    // Un jugador se va en medio de un cambio: no se lo espera.
+    CHECK(servidor.cambiarEscenaParaTodos("Final"), "el servidor pide otra escena");
+    CHECK(bombearHasta(cuatro, [&] {
+              return ja.pedidas.size() == 2 && jb.pedidas.size() == 2 && jc.pedidas.size() == 2;
+          }),
+          "les llega a todos");
+    b.desconectar();
+    servidor.terminarCargaEscena();
+    a.terminarCargaEscena();
+    c.terminarCargaEscena();
+    std::vector<RedScripts*> sinB{&servidor, &a, &c};
+    CHECK(bombearHasta(sinB, [&] { return rsNueva.cuenta(AvisoRed::EscenaListaEnTodos) == 2; }),
+          "el que se fue no traba el aviso");
+    const DatosAvisoRed* final = rsNueva.ultimo(AvisoRed::EscenaListaEnTodos);
+    CHECK(final && final->texto == "Final", "el aviso trae la escena nueva");
+
+    // Un cliente que no puede cargar lo pedido avisa enseguida.
+    jc.aceptar = false;
+    CHECK(servidor.cambiarEscenaParaTodos("Rota"), "el servidor pide una escena que C no tiene");
+    CHECK(bombearHasta(sinB, [&] { return ja.pedidas.size() == 3; }), "A la recibe");
+    bombear(sinB, 20);
+    CHECK(!c.cargandoEscena(), "C sigue en su escena sin quedar trabado");
+    servidor.terminarCargaEscena();
+    a.terminarCargaEscena();
+    CHECK(bombearHasta(sinB, [&] { return rsNueva.cuenta(AvisoRed::EscenaListaEnTodos) == 3; }),
+          "el servidor no queda esperando a C");
+
+    // Cerrar suelta lo retenido y olvida el cambio.
+    servidor.empezarCargaEscena();
+    servidor.desconectar();
+    CHECK(!servidor.cargandoEscena() && servidor.retenidosPorEscena() == 0,
+          "desconectar no deja nada retenido");
+    CHECK(servidor.escenaDeLaPartida().empty(), "ni la escena de la partida");
+    a.desconectar();
+    c.desconectar();
+}
+
 int main() {
     pruebaEntradaSimple();
     pruebaClave();
@@ -555,6 +731,7 @@ int main() {
     pruebaNombres();
     pruebaOyentes();
     pruebaPausa();
+    pruebaEscenaParaTodos();
     if (fallos > 0) {
         std::cerr << "FALLOS: " << fallos << " de " << total << " comprobaciones\n";
         return 1;

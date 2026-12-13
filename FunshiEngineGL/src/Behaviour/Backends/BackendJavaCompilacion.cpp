@@ -20,11 +20,14 @@
 
 namespace {
 
-// Fuentes del SDK de red (Red, EscritorMensaje, LectorMensaje).
+// Fuentes del SDK de red, escenas y partida (Red, EscritorMensaje,
+// LectorMensaje, Escena, Partida).
 std::vector<std::string> rutasSdkRed(const std::string& sdkDir) {
     return {(fs::path(sdkDir) / "Red.java").string(),
             (fs::path(sdkDir) / "EscritorMensaje.java").string(),
-            (fs::path(sdkDir) / "LectorMensaje.java").string()};
+            (fs::path(sdkDir) / "LectorMensaje.java").string(),
+            (fs::path(sdkDir) / "Escena.java").string(),
+            (fs::path(sdkDir) / "Partida.java").string()};
 }
 
 std::string firmarCaracter(const std::string& tipo) {
@@ -114,6 +117,8 @@ bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
     escribirSiCambia(sdkRed[0], SRC_RED);
     escribirSiCambia(sdkRed[1], SRC_ESCRITOR_MENSAJE);
     escribirSiCambia(sdkRed[2], SRC_LECTOR_MENSAJE);
+    escribirSiCambia(sdkRed[3], SRC_ESCENA);
+    escribirSiCambia(sdkRed[4], SRC_PARTIDA);
 
     const bool sdkListo =
         fs::exists(fs::path(clasesDir) / "Comportamiento.class", ec) &&
@@ -121,7 +126,9 @@ bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
         fs::exists(fs::path(clasesDir) / "Cargador.class", ec) &&
         fs::exists(fs::path(clasesDir) / "Red.class", ec) &&
         fs::exists(fs::path(clasesDir) / "EscritorMensaje.class", ec) &&
-        fs::exists(fs::path(clasesDir) / "LectorMensaje.class", ec);
+        fs::exists(fs::path(clasesDir) / "LectorMensaje.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "Escena.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "Partida.class", ec);
     if (!sdkListo) {
         const std::string javac = javacExe();
         if (!ResolucionJdk::compiladorEjecutable(javac)) {

@@ -20,6 +20,7 @@
 #define ISCRIPTBEHAVIOUR_H
 #include "Reflection/BehaviourReflection.h"
 #include "ScriptGameObject.h"
+#include "EscenaScript.h"
 #include "RedScript.h"
 
 #include <functional>
@@ -134,6 +135,9 @@ public:
 
     // --- Red (servicios v21): ver RedScript.h ---
     MotorScript::Red red() const { return MotorScript::Red(servicios); }
+    // --- Escenas y datos de la partida (v18 y v22): ver EscenaScript.h ---
+    MotorScript::Escenas escenas() const { return MotorScript::Escenas(servicios); }
+    MotorScript::Partida partida() const { return MotorScript::Partida(servicios); }
 
     // Campos editables (SerializeField). Los scripts que usan las macros
     // REFLECT_* la implementan automaticamente; sin reflexion devuelve vacio.

@@ -229,6 +229,30 @@ pub struct ScriptServices {
     pub red_recibir_mensaje: extern "C" fn(*mut c_int, *mut c_char, c_int, *mut c_int, *mut c_void, c_int, *mut c_int) -> c_int,
     pub red_suscribir: extern "C" fn(c_int, *const c_char, OyenteRedC, FuncionTarea, *mut c_void) -> c_int,
     pub red_desuscribir: extern "C" fn(c_int) -> bool,
+    // v22: escenas y datos de la partida (ver Escenas y Partida).
+    pub cargar_escena_indice: extern "C" fn(c_int) -> bool,
+    pub recargar_escena: extern "C" fn() -> bool,
+    pub escena_actual_id: extern "C" fn() -> *const c_char,
+    pub escena_actual_indice: extern "C" fn() -> c_int,
+    pub existe_escena: extern "C" fn(*const c_char) -> bool,
+    pub escena_suscribir: extern "C" fn(c_int, OyenteEscenaC, FuncionTarea, *mut c_void) -> c_int,
+    pub escena_desuscribir: extern "C" fn(c_int) -> bool,
+    pub red_cambiar_escena_para_todos: extern "C" fn(*const c_char) -> bool,
+    pub partida_fijar_numero: extern "C" fn(*const c_char, f64) -> bool,
+    pub partida_fijar_texto: extern "C" fn(*const c_char, *const c_char) -> bool,
+    pub partida_fijar_logico: extern "C" fn(*const c_char, bool) -> bool,
+    pub partida_fijar_json: extern "C" fn(*const c_char, *const c_char) -> bool,
+    pub partida_tipo: extern "C" fn(*const c_char) -> c_int,
+    pub partida_numero: extern "C" fn(*const c_char, f64) -> f64,
+    pub partida_texto: extern "C" fn(*const c_char) -> *const c_char,
+    pub partida_logico: extern "C" fn(*const c_char, bool) -> bool,
+    pub partida_json: extern "C" fn(*const c_char) -> *const c_char,
+    pub partida_borrar: extern "C" fn(*const c_char) -> bool,
+    pub partida_limpiar: extern "C" fn(),
+    pub partida_cantidad: extern "C" fn() -> c_int,
+    pub partida_clave: extern "C" fn(c_int) -> *const c_char,
+    pub partida_guardar: extern "C" fn(*const c_char) -> bool,
+    pub partida_cargar: extern "C" fn(*const c_char) -> bool,
     pub version: c_int,
 }
 
@@ -371,6 +395,63 @@ impl Escenas {
         Self::texto(unsafe { ((*self.srv).nombre_escena)(indice) })
     }
 
+    fn v22(&self) -> bool {
+        !self.srv.is_null() && unsafe { (*self.srv).version } >= 22
+    }
+
+    /// Como `cargar`, por posicion en la lista de escenas del proyecto. Solo
+    /// vale el primer pedido de cada frame.
+    pub fn cargar_indice(&self, indice: i32) -> bool {
+        self.v22() && unsafe { ((*self.srv).cargar_escena_indice)(indice) }
+    }
+
+    /// Vuelve a cargar la escena abierta desde el principio.
+    pub fn recargar(&self) -> bool {
+        self.v22() && unsafe { ((*self.srv).recargar_escena)() }
+    }
+
+    pub fn actual_id(&self) -> String {
+        if !self.v22() { return String::new(); }
+        Self::texto(unsafe { ((*self.srv).escena_actual_id)() })
+    }
+
+    /// Posicion de la escena abierta (-1 sin escenas).
+    pub fn actual_indice(&self) -> i32 {
+        if !self.v22() { return -1; }
+        unsafe { ((*self.srv).escena_actual_indice)() }
+    }
+
+    pub fn existe(&self, nombre_o_id: &str) -> bool {
+        if !self.v22() { return false; }
+        let c = cadena(nombre_o_id);
+        unsafe { ((*self.srv).existe_escena)(c.as_ptr()) }
+    }
+
+    fn suscribir(&self, aviso: i32, f: OyenteEscena) -> i32 {
+        if !self.v22() { return 0; }
+        let d = Box::into_raw(Box::new(f)) as *mut c_void;
+        unsafe {
+            ((*self.srv).escena_suscribir)(aviso, Some(llamar_oyente_escena),
+                                           Some(liberar_oyente_escena), d)
+        }
+    }
+
+    /// La escena nueva esta abierta y todos sus scripts pasaron por
+    /// `iniciar` (tambien al entrar en Play): (escena, anterior). anterior es
+    /// "" al entrar en Play. El oyente es de este script y se quita solo.
+    pub fn al_cargar_escena<F: FnMut(&str, &str) + 'static>(&self, f: F) -> i32 {
+        self.suscribir(1, Box::new(f))
+    }
+
+    /// Se deja la escena, antes de detener sus scripts: (escena, siguiente).
+    pub fn al_descargar_escena<F: FnMut(&str, &str) + 'static>(&self, f: F) -> i32 {
+        self.suscribir(2, Box::new(f))
+    }
+
+    pub fn quitar_oyente(&self, id: i32) -> bool {
+        self.v22() && unsafe { ((*self.srv).escena_desuscribir)(id) }
+    }
+
     /// Luz ambiente de la escena abierta (colores de 0 a 1).
     pub fn luz_ambiente(&self) -> Vec3 {
         if !self.disponible() { return Vec3::default(); }
@@ -412,6 +493,158 @@ impl Escenas {
 }
 
 pub type FuncionTarea = Option<extern "C" fn(*mut c_void)>;
+
+// --- Escenas y partida (v22) --------------------------------------------------
+
+#[repr(C)]
+pub struct AvisoEscenaC {
+    pub aviso: c_int,
+    pub escena: *const c_char,
+    pub otra: *const c_char,
+}
+
+pub type OyenteEscenaC = Option<extern "C" fn(*mut c_void, *const AvisoEscenaC)>;
+
+type OyenteEscena = Box<dyn FnMut(&str, &str)>;
+
+extern "C" fn llamar_oyente_escena(d: *mut c_void, a: *const AvisoEscenaC) {
+    if d.is_null() || a.is_null() { return; }
+    let f = unsafe { &mut *(d as *mut OyenteEscena) };
+    let a = unsafe { &*a };
+    let escena = texto_c(a.escena);
+    let otra = texto_c(a.otra);
+    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&escena, &otra))).is_err() {
+        eprintln!("[escenas] un oyente de escena de Rust entro en panico");
+    }
+}
+
+extern "C" fn liberar_oyente_escena(d: *mut c_void) {
+    drop(unsafe { Box::from_raw(d as *mut OyenteEscena) });
+}
+
+/// Que hay guardado en una clave de la partida.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TipoDato {
+    Ninguno = 0,
+    Numero = 1,
+    Texto = 2,
+    Logico = 3,
+    /// Una lista o un objeto.
+    Json = 4,
+}
+
+/// Datos de la partida: pasan de una escena a otra y sobreviven a las
+/// recargas de scripts; se borran al detener el juego. Claves de 1 a 256
+/// letras. Todo desde el hilo principal.
+///
+/// ```ignore
+/// let partida = ctx.partida();
+/// partida.fijar_numero("vidas", 3.0);
+/// let vidas = partida.numero("vidas", 3.0) as i32;
+/// partida.guardar("partidas/ranura1.json");
+/// ```
+pub struct Partida {
+    srv: *const ScriptServices,
+}
+
+impl Partida {
+    fn disponible(&self) -> bool {
+        !self.srv.is_null() && unsafe { (*self.srv).version } >= 22
+    }
+
+    pub fn fijar_numero(&self, clave: &str, valor: f64) -> bool {
+        if !self.disponible() { return false; }
+        let c = cadena(clave);
+        unsafe { ((*self.srv).partida_fijar_numero)(c.as_ptr(), valor) }
+    }
+    pub fn fijar_texto(&self, clave: &str, valor: &str) -> bool {
+        if !self.disponible() { return false; }
+        let (c, v) = (cadena(clave), cadena(valor));
+        unsafe { ((*self.srv).partida_fijar_texto)(c.as_ptr(), v.as_ptr()) }
+    }
+    pub fn fijar_logico(&self, clave: &str, valor: bool) -> bool {
+        if !self.disponible() { return false; }
+        let c = cadena(clave);
+        unsafe { ((*self.srv).partida_fijar_logico)(c.as_ptr(), valor) }
+    }
+    /// false si `json` no es JSON valido.
+    pub fn fijar_json(&self, clave: &str, json: &str) -> bool {
+        if !self.disponible() { return false; }
+        let (c, j) = (cadena(clave), cadena(json));
+        unsafe { ((*self.srv).partida_fijar_json)(c.as_ptr(), j.as_ptr()) }
+    }
+
+    pub fn tipo(&self, clave: &str) -> TipoDato {
+        if !self.disponible() { return TipoDato::Ninguno; }
+        let c = cadena(clave);
+        match unsafe { ((*self.srv).partida_tipo)(c.as_ptr()) } {
+            1 => TipoDato::Numero,
+            2 => TipoDato::Texto,
+            3 => TipoDato::Logico,
+            4 => TipoDato::Json,
+            _ => TipoDato::Ninguno,
+        }
+    }
+    pub fn existe(&self, clave: &str) -> bool { self.tipo(clave) != TipoDato::Ninguno }
+
+    /// Sin la clave, o de otro tipo: `por_defecto`.
+    pub fn numero(&self, clave: &str, por_defecto: f64) -> f64 {
+        if !self.disponible() { return por_defecto; }
+        let c = cadena(clave);
+        unsafe { ((*self.srv).partida_numero)(c.as_ptr(), por_defecto) }
+    }
+    /// None sin la clave o si no es texto.
+    pub fn texto(&self, clave: &str) -> Option<String> {
+        if !self.disponible() { return None; }
+        let c = cadena(clave);
+        let p = unsafe { ((*self.srv).partida_texto)(c.as_ptr()) };
+        if p.is_null() { None } else { Some(texto_c(p)) }
+    }
+    pub fn logico(&self, clave: &str, por_defecto: bool) -> bool {
+        if !self.disponible() { return por_defecto; }
+        let c = cadena(clave);
+        unsafe { ((*self.srv).partida_logico)(c.as_ptr(), por_defecto) }
+    }
+    /// Cualquier valor como JSON; None sin la clave.
+    pub fn json(&self, clave: &str) -> Option<String> {
+        if !self.disponible() { return None; }
+        let c = cadena(clave);
+        let p = unsafe { ((*self.srv).partida_json)(c.as_ptr()) };
+        if p.is_null() { None } else { Some(texto_c(p)) }
+    }
+
+    pub fn borrar(&self, clave: &str) -> bool {
+        if !self.disponible() { return false; }
+        let c = cadena(clave);
+        unsafe { ((*self.srv).partida_borrar)(c.as_ptr()) }
+    }
+    pub fn limpiar(&self) {
+        if self.disponible() { unsafe { ((*self.srv).partida_limpiar)() } }
+    }
+    pub fn cantidad(&self) -> i32 {
+        if !self.disponible() { return 0; }
+        unsafe { ((*self.srv).partida_cantidad)() }
+    }
+    /// En orden alfabetico.
+    pub fn claves(&self) -> Vec<String> {
+        (0..self.cantidad())
+            .map(|i| texto_c(unsafe { ((*self.srv).partida_clave)(i) }))
+            .collect()
+    }
+
+    /// Todo a un archivo JSON (relativo a la carpeta del juego) y de vuelta.
+    /// `cargar` reemplaza todo y, si falla, no cambia nada.
+    pub fn guardar(&self, ruta: &str) -> bool {
+        if !self.disponible() { return false; }
+        let r = cadena(ruta);
+        unsafe { ((*self.srv).partida_guardar)(r.as_ptr()) }
+    }
+    pub fn cargar(&self, ruta: &str) -> bool {
+        if !self.disponible() { return false; }
+        let r = cadena(ruta);
+        unsafe { ((*self.srv).partida_cargar)(r.as_ptr()) }
+    }
+}
 
 /// Tareas del script: trabajo en otro hilo, vuelta al hilo principal y
 /// esperas. Todo lo pedido es de este script y se cancela al detenerlo,
@@ -808,6 +1041,23 @@ impl Red {
     pub fn quitar_oyente(&self, id: i32) -> bool {
         self.disponible() && unsafe { ((*self.srv).red_desuscribir)(id) }
     }
+
+    fn v22(&self) -> bool {
+        !self.srv.is_null() && unsafe { (*self.srv).version } >= 22
+    }
+    /// Solo el servidor: todos los jugadores pasan a esa escena (nombre o
+    /// id). Mientras carga, los mensajes esperan a los scripts de la escena
+    /// nueva.
+    pub fn cambiar_escena_para_todos(&self, escena: &str) -> bool {
+        if !self.v22() { return false; }
+        let c = cadena(escena);
+        unsafe { ((*self.srv).red_cambiar_escena_para_todos)(c.as_ptr()) }
+    }
+    /// Servidor: todos los jugadores terminaron de cargar la escena.
+    pub fn al_escena_lista_en_todos<F: FnMut(&str) + 'static>(&self, mut f: F) -> i32 {
+        if !self.v22() { return 0; }
+        self.suscribir(8, "", Box::new(move |a: &mut AvisoRedC| f(&texto_c(a.texto))))
+    }
 }
 
 pub struct Contexto {
@@ -822,6 +1072,7 @@ impl Contexto {
     pub fn escenas(&self) -> Escenas { Escenas { srv: self.srv } }
     pub fn tareas(&self) -> Tareas { Tareas { srv: self.srv } }
     pub fn red(&self) -> Red { Red { srv: self.srv } }
+    pub fn partida(&self) -> Partida { Partida { srv: self.srv } }
     pub fn imprimir(&self, texto: &str) {
         if self.api.is_null() { return; }
         if let Ok(c) = CString::new(texto) {

@@ -36,6 +36,8 @@
 #include "../FunshiEngineGL/src/Hilos/TareasScript.h"
 #include "../FunshiEngineGL/src/Input/InputScripts.h"
 #include "../FunshiEngineGL/src/Red/RedScripts.h"
+#include "../FunshiEngineGL/src/Behaviour/AvisosEscenaScript.h"
+#include "../FunshiEngineGL/src/Behaviour/DatosPartida.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.h"
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
 
@@ -380,6 +382,114 @@ funshi_script!(RedRust {
     }
     fs::remove_all(tmpDir, ec);
 }
+// Escenas y partida desde Rust: avisos con su dueno y datos que quedan al
+// descargar el script.
+void probarEscenasRustSiDisponible() {
+    if (!BackendRust::disponible()) return;
+    const fs::path tmpDir = fs::temp_directory_path() / "funshi_test_scripts_rust_escenas";
+    std::error_code ec;
+    fs::create_directories(tmpDir, ec);
+    const fs::path scriptPath = tmpDir / "EscenasRust.rs";
+    {
+        std::ofstream f(scriptPath, std::ios::out | std::ios::trunc);
+        f << R"RUST(
+use funshi_sdk::*;
+use std::cell::Cell;
+use std::rc::Rc;
+
+#[derive(Default)]
+pub struct EscenasRust {
+    pub cargas: i32,
+    pub descargas: i32,
+    pub bien: i32,
+    pub anterior_bien: i32,
+    car: Rc<Cell<i32>>,
+    des: Rc<Cell<i32>>,
+    ant: Rc<Cell<i32>>,
+}
+
+impl Comportamiento for EscenasRust {
+    fn iniciar(&mut self, ctx: &Contexto) {
+        let car = self.car.clone();
+        let ant = self.ant.clone();
+        ctx.escenas().al_cargar_escena(move |escena, anterior| {
+            car.set(car.get() + 1);
+            if escena == "Nivel 2" && anterior == "Nivel 1" { ant.set(1); }
+        });
+        let des = self.des.clone();
+        let srv = ctx.srv;
+        ctx.escenas().al_descargar_escena(move |_escena, _siguiente| {
+            des.set(des.get() + 1);
+            Contexto { api: std::ptr::null(), srv, owner: std::ptr::null_mut() }
+                .partida().fijar_logico("salio", true);
+        });
+        let p = ctx.partida();
+        p.fijar_numero("vidas", 3.0);
+        p.fijar_texto("nombre", "Iván");
+        let ok = !p.fijar_json("roto", "{") && p.fijar_json("inventario", "[1,2]")
+            && p.tipo("inventario") == TipoDato::Json
+            && p.numero("vidas", 0.0) == 3.0
+            && p.texto("nombre").as_deref() == Some("Iván")
+            && p.texto("falta").is_none()
+            && p.claves() == vec!["inventario".to_string(), "nombre".to_string(), "vidas".to_string()];
+        self.bien = if ok { 1 } else { 0 };
+    }
+
+    fn actualizar(&mut self, _ctx: &Contexto, _dt: f32) {
+        self.cargas = self.car.get();
+        self.descargas = self.des.get();
+        self.anterior_bien = self.ant.get();
+    }
+}
+
+funshi_script!(EscenasRust {
+    cargas: i32,
+    descargas: i32,
+    bien: i32,
+    anterior_bien: i32,
+});
+)RUST";
+    }
+
+    ComportamientoCargado comp;
+    std::string error;
+    check(ScriptRuntime::compilarYCargar(scriptPath.string(), "EscenasRust", comp, error),
+          "BackendRust compila y carga EscenasRust.rs");
+    if (!error.empty()) std::cerr << "Error Rust: " << error << '\n';
+    if (comp.valido()) {
+        auto campo = [&](const char* nombre) {
+            ScriptRuntime::llamarActualizar(comp, nullptr, 0.0f);
+            for (const auto& c : ScriptRuntime::extraer(comp))
+                if (c.nombre == nombre) return c.como<int>();
+            return -999;
+        };
+        DatosPartida& partida = DatosPartida::global();
+        partida.limpiar();
+        AvisosEscenaScript& avisos = AvisosEscenaScript::global();
+        ScriptRuntime::llamarInicio(comp, nullptr);
+        check(avisos.oyentes(comp.instancia) == 2, "Rust: el script dejo 2 oyentes de escena");
+        check(campo("bien") == 1, "Rust: numeros, textos, JSON y claves de la partida");
+        AvisosEscenaScript::Datos descargar;
+        descargar.aviso = AvisosEscenaScript::Aviso::DescargarEscena;
+        descargar.escena = "Nivel 1";
+        descargar.otra = "Nivel 2";
+        avisos.emitir(descargar);
+        check(campo("descargas") == 1 && campo("cargas") == 0 && partida.logico("salio"),
+              "Rust: el aviso de descarga llega solo a su oyente");
+        AvisosEscenaScript::Datos cargar;
+        cargar.aviso = AvisosEscenaScript::Aviso::CargarEscena;
+        cargar.escena = "Nivel 2";
+        cargar.otra = "Nivel 1";
+        avisos.emitir(cargar);
+        check(campo("cargas") == 1 && campo("anterior_bien") == 1,
+              "Rust: el aviso de carga trae la escena y la anterior");
+        ScriptRuntime::descargar(comp, nullptr);
+        check(avisos.oyentes() == 0, "Rust: descargar quita los oyentes de escena");
+        check(partida.numero("vidas", 0) == 3, "Rust: los datos quedan al descargar el script");
+        partida.limpiar();
+    }
+    fs::remove_all(tmpDir, ec);
+}
 }  // namespace
 
 int main() {
@@ -387,6 +497,7 @@ int main() {
     probarCompilacionYEjecucionRustSiDisponible();
     probarTareasRustSiDisponible();
     probarRedRustSiDisponible();
+    probarEscenasRustSiDisponible();
     if (fallos > 0) {
         std::cerr << fallos << " pruebas fallaron en scripts-rust-tests\n";
         return 1;

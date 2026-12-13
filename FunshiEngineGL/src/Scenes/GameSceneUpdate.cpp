@@ -112,14 +112,16 @@ void GameScene::update(float value) {
     if (start && !previousStart) {
         // Un inicio de Play lee las escenas del proyecto; tras un cambio de
         // escena pedido por un script se conserva lo que ya se sabia.
+        const bool porCambioEscena = cambiandoEscena_;
         if (!cambiandoEscena_) {
-            catalogoJuego_ =
-                fuenteEscenas_ ? fuenteEscenas_() : CatalogoEscenasJuego::Catalogo{};
-            escenaInicioJuegoId_ = catalogoJuego_.actual;
-            escenaJuegoId_ = catalogoJuego_.actual;
+            escenasJuego_.iniciar(fuenteEscenas_ ? fuenteEscenas_()
+                                                 : CatalogoEscenasJuego::Catalogo{});
+            // Al entrar en Play tambien llega CargarEscena (sin escena anterior).
+            avisoCargaPendiente_ = true;
+            escenaAnteriorAviso_.clear();
         }
         cambiandoEscena_ = false;
-        cambioEscenaPendiente_.clear();
+        escenasJuego_.tomarPendiente();
         inputScripts.reset();
         if (directorioSnapshot_.empty()) guardarSnapshotSimulacion();
         // El undo guarda ids de edicion: al entrar en play la escena puede
@@ -150,7 +152,7 @@ void GameScene::update(float value) {
         }
 
         // Audio: inyectar el motor y disparar los AudioSource automaticos.
-        sincronizarAudioPlay(true);
+        sincronizarAudioPlay(true, porCambioEscena);
 
         // Scripts: cablear los servicios de escena (audio, busqueda, teclado,
         // particulas y camara activa) a la tabla que consultan los scripts.
@@ -186,14 +188,14 @@ void GameScene::update(float value) {
                          "al terminar la simulacion\n";
             // Si el juego paso a otra escena, el editor no puede quedarse con
             // ella: se vuelve a abrir la escena del editor desde disco.
-            if (escenaJuegoId_ != escenaInicioJuegoId_ && !rutaEscenaTxt_.empty())
+            if (escenasJuego_.actualId() != escenasJuego_.inicioId() &&
+                !rutaEscenaTxt_.empty())
                 loadScene(rutaEscenaTxt_, directorioEscena_);
         }
-        catalogoJuego_ = {};
-        escenaInicioJuegoId_.clear();
-        escenaJuegoId_.clear();
-        cambioEscenaPendiente_.clear();
+        escenasJuego_.terminar();
         cambiandoEscena_ = false;
+        avisoCargaPendiente_ = false;
+        escenaAnteriorAviso_.clear();
         eliminarSnapshotSimulacion();
         // Como al entrar: la restauracion reasigna el mundo y los ids
         // guardados en el historial ya no corresponden.
@@ -283,6 +285,9 @@ void GameScene::update(float value) {
         // Altas/bajas de objetos pedidas por scripts: tras el recorrido (crear
         // o borrar adentro reconstruiria la vista e invalidaria el iterador).
         MotorScript::procesarPeticionesObjetos();
+        // Con todos los scripts de la escena arrancados: aviso CargarEscena
+        // (y se sueltan los mensajes de red que esperaban).
+        avisarEscenaCargadaSiCorresponde();
         // Cambio de escena pedido por un script: despues de recorrer y
         // modificar los objetos de la escena que se deja.
         aplicarCambioEscenaPendiente();

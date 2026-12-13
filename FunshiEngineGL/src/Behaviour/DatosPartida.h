@@ -1,0 +1,82 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#ifndef DATOS_PARTIDA_H
+#define DATOS_PARTIDA_H
+
+// Datos de la partida para los scripts: pares clave/valor (numero, texto,
+// verdadero/falso o JSON) que sobreviven a los cambios de escena y a las
+// recargas de scripts, y se borran al detener el juego. Se pueden guardar en
+// un archivo y volver a leer (por ejemplo para guardar el progreso).
+// Todo se usa desde el hilo principal.
+
+#include <cstddef>
+#include <map>
+#include <string>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+class DatosPartida {
+public:
+    enum class Tipo : int { Ninguno = 0, Numero = 1, Texto = 2, Logico = 3, Json = 4 };
+
+    static constexpr std::size_t kMaxClave = 256;
+    static constexpr std::size_t kMaxClaves = 65536;
+    // Tope de un texto o JSON guardado en una clave y de un archivo leido.
+    static constexpr std::size_t kMaxTexto = 4 * 1024 * 1024;
+    static constexpr std::size_t kMaxArchivo = 64 * 1024 * 1024;
+
+    bool fijarNumero(const std::string& clave, double valor);
+    bool fijarTexto(const std::string& clave, const std::string& valor);
+    bool fijarLogico(const std::string& clave, bool valor);
+    // valorJson tiene que ser JSON valido; false si no lo es.
+    bool fijarJson(const std::string& clave, const std::string& valorJson);
+
+    Tipo tipo(const std::string& clave) const;
+    bool existe(const std::string& clave) const;
+    // Sin la clave, o si es de otro tipo, devuelve porDefecto.
+    double numero(const std::string& clave, double porDefecto = 0.0) const;
+    std::string texto(const std::string& clave, const std::string& porDefecto = {}) const;
+    bool logico(const std::string& clave, bool porDefecto = false) const;
+    // El valor como JSON (cualquier tipo); "" sin la clave.
+    std::string json(const std::string& clave) const;
+
+    bool borrar(const std::string& clave);
+    void limpiar();
+    std::size_t cantidad() const noexcept { return valores_.size(); }
+    // Claves en orden alfabetico.
+    std::vector<std::string> claves() const;
+
+    // Escribe todo como un objeto JSON (primero a un temporal y despues lo
+    // reemplaza, asi un corte no deja el archivo a medias).
+    bool guardar(const std::string& ruta, std::string* error = nullptr) const;
+    // Reemplaza todo por lo del archivo. Si falla, no cambia nada.
+    bool cargar(const std::string& ruta, std::string* error = nullptr);
+
+    static DatosPartida& global();
+
+private:
+    std::map<std::string, nlohmann::json> valores_;
+
+    bool fijar(const std::string& clave, nlohmann::json valor);
+    static bool claveValida(const std::string& clave);
+    static Tipo tipoDe(const nlohmann::json& valor);
+};
+
+#endif

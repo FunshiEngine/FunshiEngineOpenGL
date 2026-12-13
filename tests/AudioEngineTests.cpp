@@ -207,6 +207,7 @@ void probarColaMusica() {
     BackendFalso* observador = backend.get();
     AudioEngine motor(std::move(backend));
     motor.esperarPilaVacia();  // el comando Iniciar crea el reproductor
+    CHECK(!motor.musicaSonando(), "sin pedir nada no hay musica sonando");
 
     motor.establecerMusicas({tema});
     motor.esperarPilaVacia();
@@ -229,6 +230,7 @@ void probarColaMusica() {
           "el backend abrio la pista");
     CHECK(contiene(observador->llamadas, "reproducir:1"),
           "el backend arranco la pista");
+    CHECK(motor.musicaSonando(), "el motor sabe que hay musica sonando");
 
     // El tick de la escena llega al reproductor: este consulta el estado de
     // la pista que suena.
@@ -250,6 +252,7 @@ void probarColaMusica() {
     motor.detenerMusica(0.0f);
     motor.esperarPilaVacia();
     CHECK(observador->abiertas.empty(), "detener cierra la pista");
+    CHECK(!motor.musicaSonando(), "despues de detener no hay musica sonando");
     CHECK(contiene(observador->llamadas, "detener:1"), "el backend detiene la pista");
 }
 

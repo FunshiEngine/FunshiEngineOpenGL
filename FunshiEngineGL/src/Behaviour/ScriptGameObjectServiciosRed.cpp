@@ -162,7 +162,7 @@ int serviciosRedSuscribir(int aviso, const char* tipo,
     RedScripts::Funcion soltar;
     if (liberar) soltar = [liberar, datos] { liberar(datos); };
     if (!oyente || aviso < static_cast<int>(AvisoRed::ConectarJugador) ||
-        aviso > static_cast<int>(AvisoRed::Recibir)) {
+        aviso > static_cast<int>(AvisoRed::EscenaListaEnTodos)) {
         if (soltar) soltar();
         return 0;
     }

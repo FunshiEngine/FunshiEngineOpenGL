@@ -42,6 +42,9 @@ constexpr std::uint8_t kUltimo = 0x20;
 constexpr std::uint8_t kBienvenida = 1;  // servidor -> cliente: numero (u64)
 constexpr std::uint8_t kEntrada = 2;     // cliente -> servidor: prueba (u64) + texto
 constexpr std::uint8_t kAceptado = 3;    // servidor -> cliente
+// Cambio de escena para todos.
+constexpr std::uint8_t kEscena = 4;       // servidor -> cliente: nombre
+constexpr std::uint8_t kEscenaLista = 5;  // cliente -> servidor: nombre
 
 constexpr int kTamTrozo = 1100;
 constexpr std::size_t kMaxColaTipada = 1024;
@@ -97,6 +100,12 @@ void RedScripts::reiniciarEstado() {
     equipos_.clear();
     colaTipada_.clear();
     colaCruda_.clear();
+    escenaRemota_.clear();
+    escenaPartida_.clear();
+    sincronizando_ = false;
+    escenaSync_.clear();
+    faltanListos_.clear();
+    localListo_ = false;
 }
 
 bool RedScripts::iniciarServidor(int puerto, int maxJugadores,
@@ -164,6 +173,8 @@ void RedScripts::desconectar() {
     }
     reiniciarEstado();
     avisosRetenidos_.clear();  // eran de la partida que se cierra
+    retenidosEscena_.clear();
+    cargandoEscena_ = false;
 }
 
 bool RedScripts::expulsar(int jugador) {
@@ -286,7 +297,37 @@ std::size_t RedScripts::oyentes(Dueno dueno) const {
 
 void RedScripts::retenerAvisos(bool retener) { retenerAvisos_ = retener; }
 
+void RedScripts::retenerPorEscena(bool mensaje, const DatosAvisoRed& datos) {
+    if (retenidosEscena_.size() >= kMaxAvisosRetenidos) retenidosEscena_.pop_front();
+    RetenidoEscena r;
+    r.mensaje = mensaje;
+    r.datos = datos;
+    if (datos.datos && datos.tam > 0) r.bytes.assign(datos.datos, datos.datos + datos.tam);
+    r.datos.datos = nullptr;
+    retenidosEscena_.push_back(std::move(r));
+}
+
+void RedScripts::entregarRetenidosEscena() {
+    while (!cargandoEscena_ && !retenidosEscena_.empty()) {
+        RetenidoEscena r = std::move(retenidosEscena_.front());
+        retenidosEscena_.pop_front();
+        const std::uint8_t* bytes = r.bytes.empty() ? nullptr : r.bytes.data();
+        if (r.mensaje) {
+            entregar(r.datos.jugador, std::move(r.datos.tipo), r.datos.canal, bytes,
+                     static_cast<int>(r.bytes.size()));
+        } else {
+            r.datos.datos = bytes;
+            avisar(r.datos);
+        }
+    }
+}
+
 void RedScripts::avisar(DatosAvisoRed& datos) {
+    // PedirEntrada no espera: el servidor decide en el momento.
+    if (cargandoEscena_ && datos.aviso != AvisoRed::PedirEntrada) {
+        retenerPorEscena(false, datos);
+        return;
+    }
     if (retenerAvisos_ && datos.aviso != AvisoRed::PedirEntrada) {
         if (avisosRetenidos_.size() >= kMaxAvisosRetenidos) avisosRetenidos_.pop_front();
         AvisoRetenido r;
@@ -489,6 +530,11 @@ void RedScripts::entregar(int jugador, std::string tipo, CanalRed canal,
     d.datos = datos;
     d.tam = tam;
     d.canal = canal;
+    // Con una escena cargando, el mensaje espera a los oyentes de la nueva.
+    if (cargandoEscena_) {
+        retenerPorEscena(true, d);
+        return;
+    }
     bool tomado = false;
     for (const auto& par : suscripciones_) {
         const Suscripcion& s = *par.second;
@@ -526,6 +572,14 @@ void RedScripts::procesarControl(Equipo& equipo, int jugador, const std::uint8_t
     if (tam < 1) return;
     const std::uint8_t codigo = p[0];
     if (estado_ == EstadoRed::Servidor) {
+        if (codigo == kEscenaLista && equipo.aprobado) {
+            const int largo = std::min(tam - 1, kMaxNombreEscena);
+            if (sincronizando_ &&
+                std::string(reinterpret_cast<const char*>(p + 1),
+                            static_cast<std::size_t>(largo)) == escenaSync_)
+                marcarListo(jugador);
+            return;
+        }
         if (codigo != kEntrada || equipo.aprobado || tam < 9) return;
         const std::uint64_t prueba = leerU64(p + 1);
         if (!opcServidor_.clave.empty() &&
@@ -536,6 +590,12 @@ void RedScripts::procesarControl(Equipo& equipo, int jugador, const std::uint8_t
         const int largo = std::min(tam - 9, kMaxDatosEntrada);
         aprobar(jugador, equipo,
                 std::string(reinterpret_cast<const char*>(p + 9), static_cast<std::size_t>(largo)));
+        return;
+    }
+    if (estado_ == EstadoRed::Conectado && codigo == kEscena) {
+        const int largo = std::min(tam - 1, kMaxNombreEscena);
+        recibirPedidoEscena(std::string(reinterpret_cast<const char*>(p + 1),
+                                        static_cast<std::size_t>(largo)));
         return;
     }
     if (estado_ != EstadoRed::Conectando) return;
@@ -568,6 +628,85 @@ void RedScripts::aprobar(int jugador, Equipo& equipo, const std::string& texto) 
     entro.aviso = AvisoRed::ConectarJugador;
     entro.jugador = jugador;
     avisar(entro);
+    // El que llega tarde va directo a la escena de la partida.
+    if (estado_ != EstadoRed::Servidor || escenaPartida_.empty()) return;
+    auto it = equipos_.find(jugador);
+    if (it == equipos_.end() || !it->second.aprobado) return;
+    if (mandarEscena(jugador, escenaPartida_) && sincronizando_ &&
+        std::find(faltanListos_.begin(), faltanListos_.end(), jugador) == faltanListos_.end())
+        faltanListos_.push_back(jugador);
+}
+
+// --- Escenas ---------------------------------------------------------------
+
+bool RedScripts::mandarEscena(int jugador, const std::string& nombre) {
+    std::vector<std::uint8_t> datos(nombre.begin(), nombre.end());
+    return enviarControl(jugador, kEscena, datos);
+}
+
+bool RedScripts::cambiarEscenaParaTodos(const std::string& nombre) {
+    if (estado_ != EstadoRed::Servidor) return false;
+    if (nombre.empty() || nombre.size() > static_cast<std::size_t>(kMaxNombreEscena))
+        return false;
+    if (sincronizando_) {
+        std::cerr << "[red] todavia no terminaron de cargar '" << escenaSync_
+                  << "'; se ignora el cambio a '" << nombre << "'\n";
+        return false;
+    }
+    if (!pedirEscena_ || !pedirEscena_(nombre)) return false;
+    sincronizando_ = true;
+    escenaSync_ = nombre;
+    escenaPartida_ = nombre;
+    localListo_ = false;
+    faltanListos_.clear();
+    cargandoEscena_ = true;
+    for (auto& par : equipos_) {
+        if (!par.second.aprobado) continue;
+        if (mandarEscena(par.first, nombre)) faltanListos_.push_back(par.first);
+    }
+    return true;
+}
+
+void RedScripts::recibirPedidoEscena(const std::string& nombre) {
+    // Desde aca, lo que llega es para la escena nueva.
+    cargandoEscena_ = true;
+    escenaRemota_ = nombre;
+    if (!pedirEscena_ || !pedirEscena_(nombre)) {
+        std::cerr << "[red] el servidor pidio la escena '" << nombre
+                  << "' pero no se pudo cargar; se sigue en la actual\n";
+        terminarCargaEscena();
+    }
+}
+
+void RedScripts::terminarCargaEscena() {
+    if (!cargandoEscena_) return;
+    cargandoEscena_ = false;
+    if (estado_ == EstadoRed::Conectado && !escenaRemota_.empty()) {
+        std::vector<std::uint8_t> datos(escenaRemota_.begin(), escenaRemota_.end());
+        enviarControl(0, kEscenaLista, datos);
+    }
+    escenaRemota_.clear();
+    entregarRetenidosEscena();
+    if (sincronizando_ && estado_ == EstadoRed::Servidor && !cargandoEscena_) {
+        localListo_ = true;
+        comprobarEscenaLista();
+    }
+}
+
+void RedScripts::marcarListo(int jugador) {
+    faltanListos_.erase(std::remove(faltanListos_.begin(), faltanListos_.end(), jugador),
+                        faltanListos_.end());
+    comprobarEscenaLista();
+}
+
+void RedScripts::comprobarEscenaLista() {
+    if (!sincronizando_ || !localListo_ || !faltanListos_.empty()) return;
+    sincronizando_ = false;
+    DatosAvisoRed d;
+    d.aviso = AvisoRed::EscenaListaEnTodos;
+    d.jugador = -1;
+    d.texto = escenaSync_;
+    avisar(d);
 }
 
 void RedScripts::entrarCliente() {
@@ -740,6 +879,8 @@ void RedScripts::procesarEventosSesion() {
                     d.jugador = ev.peerId;
                     d.motivo = ev.motivo;
                     avisar(d);
+                    // Si se estaba esperando que cargue, ya no se lo espera.
+                    if (estado_ == EstadoRed::Servidor) marcarListo(ev.peerId);
                 }
                 break;
             }

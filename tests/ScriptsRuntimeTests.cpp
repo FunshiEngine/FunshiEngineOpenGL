@@ -123,7 +123,8 @@ const ApiScriptGameObject* tablaApi() {
     return &tabla;
 }
 
-// Solo las tareas (v20), la red (v14 y v21) y el estado de la red son reales:
+// Solo las tareas (v20), la red (v14 y v21), los avisos de escena y los datos
+// de la partida (v22) son reales:
 // los prueban los scripts de tareas y de red de punta a punta. El resto de los
 // servicios queda nulo.
 const ScriptServices* tablaServicios() {
@@ -154,7 +155,25 @@ const ScriptServices* tablaServicios() {
         s.redRecibirMensaje = &serviciosRedRecibirMensaje;
         s.redSuscribir = &serviciosRedSuscribir;
         s.redDesuscribir = &serviciosRedDesuscribir;
-        s.version = 21;
+        s.escenaSuscribir = &serviciosEscenaSuscribir;
+        s.escenaDesuscribir = &serviciosEscenaDesuscribir;
+        s.redCambiarEscenaParaTodos = &serviciosRedCambiarEscenaParaTodos;
+        s.partidaFijarNumero = &serviciosPartidaFijarNumero;
+        s.partidaFijarTexto = &serviciosPartidaFijarTexto;
+        s.partidaFijarLogico = &serviciosPartidaFijarLogico;
+        s.partidaFijarJson = &serviciosPartidaFijarJson;
+        s.partidaTipo = &serviciosPartidaTipo;
+        s.partidaNumero = &serviciosPartidaNumero;
+        s.partidaTexto = &serviciosPartidaTexto;
+        s.partidaLogico = &serviciosPartidaLogico;
+        s.partidaJson = &serviciosPartidaJson;
+        s.partidaBorrar = &serviciosPartidaBorrar;
+        s.partidaLimpiar = &serviciosPartidaLimpiar;
+        s.partidaCantidad = &serviciosPartidaCantidad;
+        s.partidaClave = &serviciosPartidaClave;
+        s.partidaGuardar = &serviciosPartidaGuardar;
+        s.partidaCargar = &serviciosPartidaCargar;
+        s.version = 22;
         return s;
     }();
     return &servicios;
@@ -291,6 +310,58 @@ std::string fuenteScriptRed(const std::string& clase) {
         "            red().enviar(jugador, \"eco\", r);\n"
         "        });\n"
         "        red().iniciarServidor(0, 4, \"sala\");\n"
+        "    }\n"
+        "    void onUpdate(GameObject*, float) override {}\n"
+        "\n"
+        "    std::vector<::ReflejoScripts::DefCampo>\n"
+        "    camposReflejados() const override { return reflexion(); }\n"
+        "};\n"
+        "\n"
+        "extern \"C\" IScriptBehaviour* FUNSHI_CREAR_COMPORTAMIENTO(\n"
+        "    const MotorScript::ApiScriptGameObject* api) {\n"
+        "    (void)api;\n"
+        "    return new FUNSHI_NOMBRE_CLASE();\n"
+        "}\n";
+}
+
+std::string fuenteScriptEscenas(const std::string& clase) {
+    return
+        "#include \"Behaviour/IScriptBehaviour.h\"\n"
+        "\n"
+        "class FUNSHI_NOMBRE_CLASE : public IScriptBehaviour {\n"
+        "public:\n"
+        "    int cargas = 0;\n"
+        "    int descargas = 0;\n"
+        "    int vidas = 0;\n"
+        "    int tipoInventario = 0;\n"
+        "    int porDefectoBien = 0;\n"
+        "    int anteriorBien = 0;\n"
+        "\n"
+        "    REFLECT_INICIO(FUNSHI_NOMBRE_CLASE)\n"
+        "        REFLECT_CAMPO(cargas)\n"
+        "        REFLECT_CAMPO(descargas)\n"
+        "        REFLECT_CAMPO(vidas)\n"
+        "        REFLECT_CAMPO(tipoInventario)\n"
+        "        REFLECT_CAMPO(porDefectoBien)\n"
+        "        REFLECT_CAMPO(anteriorBien)\n"
+        "    REFLECT_FIN\n"
+        "\n"
+        "    void onStart(GameObject*) override {\n"
+        "        escenas().alCargarEscena([this](const std::string& escena,\n"
+        "                                        const std::string& anterior) {\n"
+        "            ++cargas;\n"
+        "            anteriorBien = escena == \"Nivel 2\" && anterior == \"Nivel 1\";\n"
+        "        });\n"
+        "        escenas().alDescargarEscena([this](const std::string&, const std::string&) {\n"
+        "            ++descargas;\n"
+        "            partida().fijar(\"salio\", true);\n"
+        "        });\n"
+        "        partida().fijar(\"vidas\", 3);\n"
+        "        partida().fijarJson(\"inventario\", \"{\\\"llaves\\\":2}\");\n"
+        "        vidas = static_cast<int>(partida().numero(\"vidas\"));\n"
+        "        tipoInventario = static_cast<int>(partida().tipo(\"inventario\"));\n"
+        "        porDefectoBien = partida().texto(\"nombre\", \"nadie\") == \"nadie\" &&\n"
+        "                         partida().claves().size() == 2;\n"
         "    }\n"
         "    void onUpdate(GameObject*, float) override {}\n"
         "\n"

@@ -31,7 +31,11 @@
 //     entrar, llego un mensaje) que llaman a funciones de los scripts en el
 //     hilo principal; cada oyente es del script que lo registro;
 //   - la direccion puede ser un nombre: se busca en otro hilo sin trabar el
-//     juego.
+//     juego;
+//   - el servidor puede llevar a todos a otra escena: cada cliente la carga
+//     y avisa, y el servidor se entera cuando estan todos (aviso
+//     EscenaListaEnTodos). Mientras una escena carga, los mensajes y avisos
+//     que llegan esperan y se entregan a los scripts de la escena nueva.
 // Los mensajes crudos de la API vieja (redEnviar/redRecibir) siguen andando y
 // viajan aparte. Todo se usa desde el hilo principal.
 
@@ -61,6 +65,7 @@ enum class AvisoRed : int {
     PerderConexion     = 5,  // cliente: estaba adentro y se corto (con motivo)
     PedirEntrada       = 6,  // servidor: un jugador quiere entrar; puede rechazarlo
     Recibir            = 7,  // llego un mensaje (de un tipo o de cualquiera)
+    EscenaListaEnTodos = 8,  // servidor: todos cargaron la escena (texto: nombre)
 };
 
 enum class EstadoRed : int {
@@ -79,7 +84,8 @@ struct DatosAvisoRed {
     const std::uint8_t* datos = nullptr; // Recibir
     int tam = 0;
     CanalRed canal = CanalRed::NoConfiable;
-    std::string texto;                   // PedirEntrada: lo que mando el cliente
+    std::string texto;                   // PedirEntrada: lo que mando el cliente;
+                                         // EscenaListaEnTodos: la escena
     bool aceptar = true;                 // PedirEntrada: false lo rechaza
 };
 
@@ -109,6 +115,7 @@ public:
     static constexpr int kMaxDatosEntrada = 256;
     // Tiempo para completar la entrada despues del saludo.
     static constexpr float kTiempoEntrada = 6.0f;
+    static constexpr int kMaxNombreEscena = 256;
 
     explicit RedScripts(SesionRed& sesion);
     ~RedScripts();
@@ -171,6 +178,30 @@ public:
     void retenerAvisos(bool retener);
     std::size_t avisosRetenidos() const noexcept { return avisosRetenidos_.size(); }
 
+    // --- Escenas ---
+    // El juego pide el cambio de escena con esta funcion (GameScene la fija;
+    // devuelve false si la escena no existe o ya hay otro cambio pedido).
+    using PedirEscena = std::function<bool(const std::string& nombre)>;
+    void fijarPedirEscena(PedirEscena pedir) { pedirEscena_ = std::move(pedir); }
+    // Solo el servidor: pasa a esa escena y les pide a los clientes que
+    // tambien pasen (viaja en orden con los mensajes EnOrden). Cuando todos
+    // la cargaron llega el aviso EscenaListaEnTodos. Un jugador que entra
+    // despues va directo a la ultima escena pedida. false si no es
+    // servidor, si la escena no existe o si todavia no termino el cambio
+    // anterior.
+    bool cambiarEscenaParaTodos(const std::string& nombre);
+    bool cambiandoEscenaParaTodos() const noexcept { return sincronizando_; }
+    // La ultima escena que el servidor pidio para todos ("" ninguna).
+    const std::string& escenaDeLaPartida() const noexcept { return escenaPartida_; }
+    // GameScene marca la carga de cualquier escena: desde empezar hasta
+    // terminar, lo que llega espera (los oyentes de la escena vieja ya no
+    // estan y los de la nueva todavia no). terminar avisa al servidor si
+    // fue el quien pidio el cambio.
+    void empezarCargaEscena() { cargandoEscena_ = true; }
+    void terminarCargaEscena();
+    bool cargandoEscena() const noexcept { return cargandoEscena_; }
+    std::size_t retenidosPorEscena() const noexcept { return retenidosEscena_.size(); }
+
     SesionRed& sesion() noexcept { return sesion_; }
 
     static RedScripts& global();
@@ -215,6 +246,11 @@ private:
         std::vector<std::uint8_t> bytes;
     };
     static constexpr std::size_t kMaxAvisosRetenidos = 4096;
+    struct RetenidoEscena {
+        bool mensaje = false;  // true: pasa por entregar; false: por avisar
+        DatosAvisoRed datos;
+        std::vector<std::uint8_t> bytes;
+    };
 
     SesionRed& sesion_;
     EstadoRed estado_ = EstadoRed::Desconectado;
@@ -231,6 +267,15 @@ private:
     bool avisoColaLlena_ = false;
     bool retenerAvisos_ = false;
     std::deque<AvisoRetenido> avisosRetenidos_;
+    PedirEscena pedirEscena_;
+    bool cargandoEscena_ = false;
+    std::deque<RetenidoEscena> retenidosEscena_;
+    std::string escenaRemota_;    // cliente: la que pidio el servidor
+    std::string escenaPartida_;   // servidor: la ultima pedida para todos
+    bool sincronizando_ = false;  // servidor: esperando a que carguen
+    std::string escenaSync_;
+    std::vector<int> faltanListos_;
+    bool localListo_ = false;
 
     void reiniciarEstado();
     void procesarEventosSesion();
@@ -246,6 +291,12 @@ private:
     void avisar(DatosAvisoRed& datos);
     void llamarOyentes(DatosAvisoRed& datos);
     void entregarRetenidos();
+    void retenerPorEscena(bool mensaje, const DatosAvisoRed& datos);
+    void entregarRetenidosEscena();
+    bool mandarEscena(int jugador, const std::string& nombre);
+    void recibirPedidoEscena(const std::string& nombre);
+    void marcarListo(int jugador);
+    void comprobarEscenaLista();
     void soltar(const std::shared_ptr<Suscripcion>& s);
     bool enviarCapa(int jugador, Equipo& equipo, std::uint8_t marcaBase,
                     const std::vector<std::uint8_t>& cuerpo, bool confiable);

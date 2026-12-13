@@ -31,6 +31,7 @@
 #include <vector>
 #include "ScriptAudioHandles.h"
 #include "ScriptServiciosTareas.h"
+#include "ScriptServiciosEscenas.h"
 #include "ScriptServiciosRed.h"
 #include "../Objetos/GameObject.h"
 #include "../Objetos/GameObjectFactory.h"
