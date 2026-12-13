@@ -234,6 +234,9 @@ FunshiEngineGL/                          ← raíz del repo
         │   │                                (audio, teclado, mouse y movimiento físico)
         │   ├── ScriptRuntime.*          ← registro de backends, compilación y hot reload
         │   ├── ComportamientoCargado.h  ← instancia compilada (módulo + campos)
+        │   ├── RedScript.h / EscenaScript.h ← C++ SDK сети, сцен и данных партии
+        │   ├── AvisosEscenaScript.*     ← уведомления скриптам о загрузке и выгрузке сцены
+        │   ├── DatosPartida.*           ← данные партии (переходят между сценами; сохранение/загрузка)
         │   ├── Backends/
         │   │   ├── BackendScript.h      ← interfaz de backend (C++/Java)
         │   │   ├── BackendCpp.*         ← compila .cpp→.so/.dll y lo carga (dlopen)

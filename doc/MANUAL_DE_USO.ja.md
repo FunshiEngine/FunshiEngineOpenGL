@@ -1146,6 +1146,121 @@ Deutsch、日本語。テキストはすぐに切り替わり、次回エディ�
   コンポーネントのパネルはそれを繰り返さず、割り当てたソースとその SerializeField の
   フィールドを表示し続けます。
 
+### バックグラウンドタスク
+
+長い計算(経路探索、マップ生成、大きなファイルの読み込み)でゲームを止める必要は
+ありません。スクリプトはそれを別のスレッドに送り、結果をメインスレッドで受け取ります。
+
+```cpp
+enSegundoPlano([this] { ruta = buscarCamino(destino); },  // 別スレッド
+               [this] { seguir(ruta); });                  // メインスレッド
+despues(2.0f, [this] { abrirPuerta(); });   // ゲーム時間で 2 秒後(ポーズ中は数えない)
+```
+
+- バックグラウンドの処理では `api` と `servicios` を使いません。メインスレッド以外では
+  何もせず、ログに警告を残します。先にデータを読み、計算し、結果は 2 つ目の関数で
+  反映します。
+- `enHiloPrincipal(f)` は次の `onUpdate` の前に `f` を実行し、バックグラウンドの処理から
+  呼べます。`cancelarTarea(id)` で取り消し、長い処理の中では `tareaCancelada()` で
+  中断すべきか分かります。`esHiloPrincipal()` は今どのスレッドかを返します。
+- 依頼したものはすべてスクリプトのものです。スクリプトの停止、再読み込み、
+  シーン切り替えで自動的に取り消されます。
+- Java: `Nativo.tareaEnSegundoPlano(trabajo, alTerminar)`、
+  `Nativo.tareaDespues(segundos, f)` など。Kotlin: `Tareas.enSegundoPlano({ ... }) { r -> ... }`。
+  Rust: `ctx.tareas().en_segundo_plano(...)`。
+
+### ネットワーク対戦
+
+1 人のプレイヤーがゲームを開き(サーバー)、ほかのプレイヤーが接続します。
+メッセージには種類(名前)と `EscritorMensaje` で組み立てたデータがあり、
+`LectorMensaje` で同じ順番に読み取ります。
+
+```cpp
+void onStart(GameObject*) override {
+    red().alConectarJugador([](int jugador) { /* 誰かが参加した */ });
+    red().alRecibir("disparo", [this](int jugador, MotorScript::LectorMensaje& m) {
+        float x = m.real();
+        float z = m.real();
+        disparar(jugador, x, z);
+    });
+    red().iniciarServidor(7777);              // または red().conectar("192.168.0.10", 7777)
+}
+// ...
+red().enviarATodos("disparo",
+                   MotorScript::EscritorMensaje().real(x).real(z),
+                   MotorScript::CanalRed::EnOrden);
+```
+
+- `iniciarServidor(puerto, maxJugadores, clave, idJuego, dedicado)`: `clave` を
+  指定すると、それを知っている人だけが参加できます。0 以外の `idJuego` はほかの
+  ゲームを締め出します。`dedicado` ではサーバー自身はプレイしません。
+  `conectar(direccion, puerto, clave, datosEntrada)` は IP かホスト名を受け付けます。
+  `datosEntrada` はサーバーに届き、サーバーは `alPedirEntrada` で判断します。
+  `desconectar()` で閉じます。
+- チャンネル: `NoConfiable`(失われることがある。頻繁に送る位置向け、1100 バイトまで)、
+  `Confiable`(必ず届く)、`EnOrden`(必ず順番どおりに届く)。
+- `enviar(jugador, ...)` は 1 人に送ります。`enviarATodos` はサーバーから全員へ、
+  またはクライアントからサーバーへ送ります。サーバーはプレイヤー 0 です。
+- 通知: `alConectarJugador`、`alDesconectarJugador(jugador, motivo)`、
+  `alConectarse`、`alFallarConexion(motivo)`、`alPerderConexion(motivo)`、
+  `alPedirEntrada(jugador, texto)`、`alEscenaListaEnTodos(escena)`。それぞれ
+  `quitarOyente` 用の id を返します。リスナーはスクリプトのもので、停止や
+  再読み込みで外れます。
+- ゲームはシーン切り替え中もポーズ中も続きます(ポーズ中に届いたメッセージは
+  再開まで待ちます)。ゲームを停止すると閉じます。
+- `miId()`、`jugadores()`、`ping(jugador)`、`perdida(jugador)`、`ultimoMotivo()` で
+  状態が分かります。
+- `servicios` テーブルの以前のネットワーク関数(`redIniciarHost`、`redConectar`、
+  `redEnviar`、`redRecibir`...)も引き続き使えます。
+- Java と Kotlin は `Red` クラスを使います: `Red.iniciarServidor(7777)`、
+  `Red.alRecibir("disparo", (jugador, m) -> { float x = m.real(); })`。
+  Rust: `ctx.red()` と `Escritor`、`Lector`。
+- 送られるのはメッセージです。どのオブジェクトをそれで更新するかは各スクリプトが
+  決めます。オブジェクトが自動でほかのマシンにコピーされることはありません。
+
+### シーンとゲームデータ
+
+プロジェクトには複数のシーンを置けます。スクリプトからは次のように使います。
+
+```cpp
+escenas().cargar("Nivel 2");      // 名前か id で、フレームの終わりに
+escenas().cargarIndice(1);        // プロジェクトの一覧での位置で
+escenas().recargar();             // 同じシーンを最初から
+
+escenas().alCargarEscena([this](const std::string& escena, const std::string& anterior) {
+    // 新しいシーンが開き、そのスクリプトがすべて onStart を通った
+});
+escenas().alDescargarEscena([this](const std::string& escena, const std::string& siguiente) {
+    partida().fijar("vidas", vidas);  // スクリプトが止まる前に
+});
+```
+
+- 1 フレームで有効なのは最初の切り替え要求だけです。`actual()`、`actualId()`、
+  `actualIndice()`、`cantidad()`、`nombre(i)`、`existe(nombre)` でシーン一覧が
+  分かります。Play に入ると `alCargarEscena` は空の `anterior` で届きます。
+- 新しいシーンに独自の音楽がなければ、BGM はシーンを切り替えても鳴り続けます。
+  独自の Music コンポーネントがあれば、そちらが鳴ります。
+- **ゲームデータ:** `partida()` は名前付きの値(数値、テキスト、はい/いいえ、JSON)を
+  保存します。シーンをまたいで残り、スクリプトの再読み込みでも消えません。
+  ゲームを停止すると消えます。
+
+```cpp
+partida().fijar("vidas", 3);
+partida().fijarJson("inventario", R"({"llaves":2})");
+int vidas = static_cast<int>(partida().numero("vidas", 3));
+partida().guardar("partidas/ranura1.json");   // ゲームフォルダからの相対パス
+partida().cargar("partidas/ranura1.json");    // 失敗したら何も変わらない
+```
+
+- **ネットワークでは:** サーバーが `red().cambiarEscenaParaTodos("Nivel 2")` を
+  呼びます。全員がシーンを読み込み、全員の準備ができるとサーバーに
+  `alEscenaListaEnTodos` が届きます。シーンの読み込み中に届いたメッセージは新しい
+  シーンのスクリプトを待つので、失われません。遅れて参加したプレイヤーは
+  ゲームのシーンに直接入ります。
+- Java: `Escena` と `Partida` クラス(`Escena.alCargar((escena, anterior) -> { })`、
+  `Partida.fijar("vidas", 3)`)。Kotlin: `Escenas.alCargarEscena { escena, anterior -> }`
+  と `Partida`。Rust: `ctx.escenas().al_cargar_escena(...)` と `ctx.partida()`。
+
 ---
 
 ## 14. C++ スクリプト：完全リファレンス

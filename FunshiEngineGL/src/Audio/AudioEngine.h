@@ -93,6 +93,9 @@ public:
                            float duracionFundido = -1.0f);
     // Detiene la musica (con fundido de salida opcional).
     void detenerMusica(float duracionFundido = 0.0f);
+    // true si hay una pista sonando (lo que el hilo de audio vio por ultima
+    // vez; una pista pedida recien puede tardar un instante en contar).
+    bool musicaSonando() const;
     // Volumen del bus de musica (todas las pistas juntas).
     void setVolumenMusica(float volumen);
     // Silencia el bus sin perder el volumen pedido.

@@ -24,31 +24,49 @@ namespace FunshiRed {
 
 namespace {
 
-inline void escribirU16(std::uint8_t* p, std::uint16_t v) {
-    p[0] = static_cast<std::uint8_t>(v & 0xFFu);
-    p[1] = static_cast<std::uint8_t>((v >> 8) & 0xFFu);
+inline std::uint64_t rotl(std::uint64_t x, int b) noexcept {
+    return (x << b) | (x >> (64 - b));
 }
 
-inline void escribirU32(std::uint8_t* p, std::uint32_t v) {
-    p[0] = static_cast<std::uint8_t>(v & 0xFFu);
-    p[1] = static_cast<std::uint8_t>((v >> 8) & 0xFFu);
-    p[2] = static_cast<std::uint8_t>((v >> 16) & 0xFFu);
-    p[3] = static_cast<std::uint8_t>((v >> 24) & 0xFFu);
-}
-
-inline std::uint16_t leerU16(const std::uint8_t* p) {
-    return static_cast<std::uint16_t>(p[0]) |
-           (static_cast<std::uint16_t>(p[1]) << 8);
-}
-
-inline std::uint32_t leerU32(const std::uint8_t* p) {
-    return static_cast<std::uint32_t>(p[0]) |
-           (static_cast<std::uint32_t>(p[1]) << 8) |
-           (static_cast<std::uint32_t>(p[2]) << 16) |
-           (static_cast<std::uint32_t>(p[3]) << 24);
+inline void ronda(std::uint64_t& v0, std::uint64_t& v1, std::uint64_t& v2,
+                  std::uint64_t& v3) noexcept {
+    v0 += v1; v1 = rotl(v1, 13); v1 ^= v0; v0 = rotl(v0, 32);
+    v2 += v3; v3 = rotl(v3, 16); v3 ^= v2;
+    v0 += v3; v3 = rotl(v3, 21); v3 ^= v0;
+    v2 += v1; v1 = rotl(v1, 17); v1 ^= v2; v2 = rotl(v2, 32);
 }
 
 }  // namespace
+
+std::uint64_t sipHash24(const std::uint8_t clave[16], const void* datos,
+                        std::size_t tam) noexcept {
+    const std::uint64_t k0 = leerU64(clave);
+    const std::uint64_t k1 = leerU64(clave + 8);
+    std::uint64_t v0 = 0x736f6d6570736575ULL ^ k0;
+    std::uint64_t v1 = 0x646f72616e646f6dULL ^ k1;
+    std::uint64_t v2 = 0x6c7967656e657261ULL ^ k0;
+    std::uint64_t v3 = 0x7465646279746573ULL ^ k1;
+    const auto* p = static_cast<const std::uint8_t*>(datos);
+    const std::size_t bloques = tam / 8;
+    for (std::size_t i = 0; i < bloques; ++i) {
+        const std::uint64_t m = leerU64(p + 8 * i);
+        v3 ^= m;
+        ronda(v0, v1, v2, v3);
+        ronda(v0, v1, v2, v3);
+        v0 ^= m;
+    }
+    std::uint64_t b = static_cast<std::uint64_t>(tam) << 56;
+    const std::uint8_t* resto = p + 8 * bloques;
+    for (std::size_t i = 0; i < (tam & 7u); ++i)
+        b |= static_cast<std::uint64_t>(resto[i]) << (8 * i);
+    v3 ^= b;
+    ronda(v0, v1, v2, v3);
+    ronda(v0, v1, v2, v3);
+    v0 ^= b;
+    v2 ^= 0xFFu;
+    for (int i = 0; i < 4; ++i) ronda(v0, v1, v2, v3);
+    return v0 ^ v1 ^ v2 ^ v3;
+}
 
 int codificarPaquete(const CabeceraPaquete& cab, const void* payload,
                      std::uint8_t* outBuf, int maxOut) {
