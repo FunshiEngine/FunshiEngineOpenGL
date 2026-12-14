@@ -35,7 +35,7 @@ jobs:
           }
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -43,7 +43,7 @@ jobs:
       # La cache acelera builds posteriores (Assimp/Bullet tardan ~10 min la
       # primera vez desde cero).
       - name: Cache dependencias vcpkg
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: C:\vcpkg\installed
           key: vcpkg-x64-windows-v1
@@ -100,7 +100,7 @@ jobs:
           & $iscc "$env:GITHUB_WORKSPACE\FunshiEngineGL\packaging\FunshiEngineGL_setup.iss"
 
       - name: Subir instalador como artefacto
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: FunshiEngineGL-setup
           path: FunshiEngineGL\packaging\dist\instalador\*.exe
