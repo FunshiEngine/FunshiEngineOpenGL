@@ -12,7 +12,7 @@ jobs:
     name: Engine + tests (Ubuntu)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -78,7 +78,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -102,7 +102,7 @@ jobs:
     name: Pruebas headless (multi-config)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -126,12 +126,12 @@ jobs:
     name: Engine + tests (Windows + MSVC)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
       - name: Restaurar cache de dependencias vcpkg
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: C:\vcpkg\installed
           key: vcpkg-x64-windows-v1
@@ -142,7 +142,7 @@ jobs:
 
       - name: Guardar cache de dependencias vcpkg
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: C:\vcpkg\installed
           key: vcpkg-x64-windows-v1
@@ -163,7 +163,7 @@ jobs:
         run: cmake --build build --config Release --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests interface-component-tests barra-progreso-tests scripts-java-tests scripts-kotlin-tests scripts-rust-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests canvas-tests atlas-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests terreno-tests input-actions-tests interfaz-grafica-tests android-support-tests toolchains-tests simulador-telefono-tests interfaces-juego-tests webui-runtime-tests mods-tests exportacion-tests escena-recarga-externa-tests red-tests animador-transform-tests animador-esqueletico-tests idiomas-tests widgets-tests rotacion-euler-tests
 
       - name: Ejecutar pruebas
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 5
           max_attempts: 3
@@ -175,11 +175,11 @@ jobs:
     name: Scripts Java (Ubuntu + JDK)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
