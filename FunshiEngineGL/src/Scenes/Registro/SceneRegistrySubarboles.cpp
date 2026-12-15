@@ -112,6 +112,7 @@ std::vector<std::unique_ptr<GameObject>> SceneRegistry::takeSubtree(GameObject* 
         for (auto it = ownedGameObjects.begin(); it != ownedGameObjects.end();
              ++it) {
             if (it->get() == go) {
+                if (go && go->getId() != 0) idsLibres_.insert(go->getId());
                 result.push_back(std::move(*it));
                 ownedGameObjects.erase(it);
                 break;
@@ -160,6 +161,7 @@ std::vector<std::unique_ptr<GameObject>> SceneRegistry::takeAllNonRoot() {
         for (auto it = ownedGameObjects.begin(); it != ownedGameObjects.end();
              ++it) {
             if (it->get() == go) {
+                if (go && go->getId() != 0) idsLibres_.insert(go->getId());
                 result.push_back(std::move(*it));
                 ownedGameObjects.erase(it);
                 break;
@@ -201,6 +203,13 @@ GameObject* SceneRegistry::restoreSubtree(
         if (obj->getId() == 0) continue;
         if (contains(obj.get())) continue;
 
+        // Si otro objeto reutilizo el id mientras estaba fuera, se reasigna
+        // para no dejar ids duplicados; si sigue libre, se retira de libres.
+        if (getObjectByID(obj->getId()) != nullptr) {
+            obj->setId(reservarSiguienteId());
+        } else {
+            idsLibres_.erase(obj->getId());
+        }
         restoredObjects.push_back(obj.get());
         ownedGameObjects.emplace_back(std::move(obj));
     }

@@ -237,3 +237,59 @@ void transformUnicoPorObjeto() {
     CHECK(scripts == 2,
           "la guarda de Transform unico no impide componentes repetibles como Script");
 }
+
+// --- #11: Reutilizacion de IDs liberados en SceneRegistry --------------------
+void reutilizacionDeIdsLiberados() {
+    SceneRegistry registry;
+    GameObject* raiz = registry.getRoot();
+    GameObject* a = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "A"), raiz);
+    GameObject* b = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "B"), raiz);
+    GameObject* c = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "C"), raiz);
+    GameObject* d = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "D"), raiz);
+    CHECK(a && b && c && d, "se crean los cuatro objetos iniciales");
+    const int idA = a->getId();
+    const int idB = b->getId();
+    const int idC = c->getId();
+    const int idD = d->getId();
+    CHECK(idA == 1 && idB == 2 && idC == 3 && idD == 4,
+          "los ids iniciales se asignan secuencialmente 1..4");
+
+    // Borrar 3 y luego 2: el siguiente disponible debe ser el menor libre (2).
+    CHECK(registry.deleteObject(c), "se borra el objeto 3");
+    CHECK(registry.deleteObject(b), "se borra el objeto 2");
+    CHECK(registry.siguienteIdDisponible() == 2,
+          "siguienteIdDisponible devuelve el menor id libre (2)");
+
+    GameObject* e = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "E"), raiz);
+    CHECK(e && e->getId() == 2, "el nuevo objeto reutiliza primero el id 2");
+    GameObject* f = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "F"), raiz);
+    CHECK(f && f->getId() == 3, "el siguiente reutiliza el id 3");
+    GameObject* g = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "G"), raiz);
+    CHECK(g && g->getId() == 5, "sin ids libres vuelve a max+1 (5)");
+
+    // Flujo undo: extraer subarbol libera su id; restaurarlo lo reclama sin duplicar.
+    auto extraido = registry.takeSubtree(e);
+    CHECK(extraido.size() == 1 && registry.siguienteIdDisponible() == 2,
+          "takeSubtree libera el id 2 para reutilizacion");
+    GameObject* restaurado = registry.restoreSubtree(std::move(extraido), raiz);
+    CHECK(restaurado && restaurado->getId() == 2,
+          "restoreSubtree recupera el id 2 si nadie lo tomo");
+    CHECK(registry.siguienteIdDisponible() == 6,
+          "tras restaurar el id 2 ya no queda libre");
+
+    // Colision controlada: si alguien tomo el id mientras estaba fuera, restore
+    // reasigna para no duplicar ids vivos.
+    auto extraido2 = registry.takeSubtree(restaurado);
+    GameObject* intruso = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "Intruso"), raiz);
+    CHECK(intruso && intruso->getId() == 2,
+          "un objeto nuevo puede reutilizar el id extraido");
+    GameObject* restauradoSinChoque = registry.restoreSubtree(std::move(extraido2), raiz);
+    CHECK(restauradoSinChoque && restauradoSinChoque->getId() != 2 &&
+              restauradoSinChoque->getId() > 0,
+          "restoreSubtree reasigna el id si ya estaba ocupado por otro objeto vivo");
+
+    // clear limpia los ids libres.
+    registry.clear();
+    CHECK(registry.siguienteIdDisponible() == 1,
+          "clear vacia los ids libres y vuelve a empezar en 1");
+}
