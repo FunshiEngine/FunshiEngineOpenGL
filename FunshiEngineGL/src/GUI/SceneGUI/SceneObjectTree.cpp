@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SceneObjectTreeDetalle.h"
+#include "../../Scenes/Editor/SeleccionMultiple.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
 #include "../Widgets/Widgets.h"
@@ -132,6 +133,10 @@ void SceneObjectTree::resetState(bool limpiarNodosAbiertos) {
     renombrando = nullptr;
     objetoSeleccionPendiente = nullptr;
     objetoBajoMouseAlSoltar_ = nullptr;
+    anclaSeleccion_ = nullptr;
+    seleccionConShiftPendiente_ = false;
+    seleccionConCtrlPendiente_ = false;
+    ordenVisible_.clear();
     objetoAEliminar = nullptr;
     objetoAReParentar = nullptr;
     objetoPadreNuevo = nullptr;
@@ -147,6 +152,7 @@ void SceneObjectTree::draw() {
     auto* tree = scene->getEntitysTree();
     if (!tree || tree->isEmpty()) return;
     objetoBajoMouseAlSoltar_ = nullptr;
+    ordenVisible_.clear();
     prepararFiltro();
     izquierdaFilas_ = ImGui::GetCursorScreenPos().x;
     dibujarFilaEscena();
@@ -178,9 +184,31 @@ void SceneObjectTree::draw() {
             umbralArrastre * umbralArrastre) {
             objetoSeleccionPendiente = nullptr;
         } else if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
-            if (objetoBajoMouseAlSoltar_ == objetoSeleccionPendiente && editor)
-                editor->selectObject(objetoSeleccionPendiente);
+            if (objetoBajoMouseAlSoltar_ == objetoSeleccionPendiente && editor) {
+                if (seleccionConShiftPendiente_) {
+                    GameObject* ancla =
+                        (anclaSeleccion_ && scene && scene->contains(anclaSeleccion_))
+                            ? anclaSeleccion_
+                            : editor->getSelectedObject();
+                    auto rango = SeleccionMultiple::calcularRango(
+                        ordenVisible_, ancla, objetoSeleccionPendiente);
+                    if (!rango.empty()) {
+                        editor->seleccionarLista(rango, objetoSeleccionPendiente);
+                    } else {
+                        editor->agregarASeleccion(objetoSeleccionPendiente);
+                    }
+                    if (!anclaSeleccion_) anclaSeleccion_ = objetoSeleccionPendiente;
+                } else if (seleccionConCtrlPendiente_) {
+                    editor->alternarSeleccion(objetoSeleccionPendiente);
+                    anclaSeleccion_ = objetoSeleccionPendiente;
+                } else {
+                    editor->selectObject(objetoSeleccionPendiente);
+                    anclaSeleccion_ = objetoSeleccionPendiente;
+                }
+            }
             objetoSeleccionPendiente = nullptr;
+            seleccionConShiftPendiente_ = false;
+            seleccionConCtrlPendiente_ = false;
         }
     }
     applyDeferredOperations();
@@ -279,11 +307,12 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
 
     const bool filtrando = !filtro_.empty();
     if (filtrando && visibles_.count(object) == 0) return {};
+    ordenVisible_.push_back(object);
 
     // Fila propia: fondo de seleccion, flecha del TreeNode e icono chico con
     // el nombre. El TreeNode sigue siendo el item (clic, flecha, arrastre y
     // menu contextual), pero sin texto ni fondo propios.
-    const bool selected = editor && editor->getSelectedObject() == object;
+    const bool selected = editor && editor->estaSeleccionado(object);
     const bool tieneHijos = conHijos_.count(object) != 0;
     const float alto = Widgets::altoFila();
     const ImVec2 inicio = ImGui::GetCursorScreenPos();
@@ -330,11 +359,17 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
     if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
         objetoSeleccionPendiente = object;
         posicionInicioSeleccion = ImGui::GetIO().MousePos;
+        seleccionConShiftPendiente_ = ImGui::GetIO().KeyShift;
+        seleccionConCtrlPendiente_ = ImGui::GetIO().KeyCtrl;
     }
     if (hovered && ImGui::IsMouseReleased(ImGuiMouseButton_Left))
         objetoBajoMouseAlSoltar_ = object;
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && editor)
-        editor->selectObject(object);
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && editor) {
+        if (!editor->estaSeleccionado(object)) {
+            editor->selectObject(object);
+            anclaSeleccion_ = object;
+        }
+    }
 
 // Menu contextual con 5 opciones: Cambiar ID, Renombrar, Desanidar a raiz, Crear Prefab, Eliminar
         if (ImGui::BeginPopupContextItem("MenuObjeto")) {

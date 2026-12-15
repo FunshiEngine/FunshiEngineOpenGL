@@ -102,10 +102,14 @@ void GizmoController::procesarSeleccion(ImGuiIO& io, CameraComponent* camara,
             GameObject* clicked =
                 pickObject(io.MousePos.x, io.MousePos.y, camara, objetos);
             if (clicked) {
-                if (seleccion_) seleccion_->setReturnableEntity(clicked);
+                if (io.KeyShift && controlador_) {
+                    controlador_->alternarSeleccion(clicked);
+                } else if (seleccion_) {
+                    seleccion_->setReturnableEntity(clicked);
+                }
                 if (operation_ == OperacionGizmo::Ninguna)
                     operation_ = OperacionGizmo::Trasladar;
-            } else {
+            } else if (!io.KeyShift) {
                 if (seleccion_) seleccion_->setReturnableEntity(nullptr);
             }
         }

@@ -237,5 +237,6 @@ void escenaViejaTomaLaNieblaDelSkybox();
 void canvasSobreviveElGuardado();
 void transformUnicoPorObjeto();
 void reutilizacionDeIdsLiberados();
+void seleccionMultipleConShift();
 
 #endif

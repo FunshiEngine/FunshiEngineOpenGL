@@ -194,9 +194,23 @@ void SceneObjectTree::dibujarDialogosModales() {
 void SceneObjectTree::applyDeferredOperations() {
     GestorComandos* comandos =
         editor ? editor->getGestorComandos() : nullptr;
-    if (objetoAReParentar && objetoPadreNuevo && editor && comandos)
-        comandos->ejecutar(std::make_unique<ReparentarComando>(
-            editor, objetoAReParentar, objetoPadreNuevo, scene));
+    if (objetoAReParentar && objetoPadreNuevo && editor && comandos) {
+        if (editor->cantidadSeleccion() > 1 &&
+            editor->estaSeleccionado(objetoAReParentar)) {
+            const auto objetivos = editor->seleccionSinDescendientes();
+            for (GameObject* obj : objetivos) {
+                if (!obj || obj == objetoPadreNuevo ||
+                    esDescendiente(objetoPadreNuevo, obj)) {
+                    continue;
+                }
+                comandos->ejecutar(std::make_unique<ReparentarComando>(
+                    editor, obj, objetoPadreNuevo, scene));
+            }
+        } else {
+            comandos->ejecutar(std::make_unique<ReparentarComando>(
+                editor, objetoAReParentar, objetoPadreNuevo, scene));
+        }
+    }
     objetoAReParentar = nullptr;
     objetoPadreNuevo = nullptr;
 
@@ -234,11 +248,23 @@ void SceneObjectTree::applyDeferredOperations() {
     if (objetoAEliminar) {
         GameObject* doomed = objetoAEliminar;
         objetoAEliminar = nullptr;
-        openNodeIds_.erase(doomed->getId());
-        if (renombrando == doomed) renombrando = nullptr;
-        if (editor && comandos)
-            comandos->ejecutar(
-                std::make_unique<BorrarObjetoComando>(editor, doomed, scene));
+        if (editor && comandos && editor->cantidadSeleccion() > 1 &&
+            editor->estaSeleccionado(doomed)) {
+            const auto objetivos = editor->seleccionSinDescendientes();
+            for (GameObject* obj : objetivos) {
+                if (!obj) continue;
+                openNodeIds_.erase(obj->getId());
+                if (renombrando == obj) renombrando = nullptr;
+                comandos->ejecutar(
+                    std::make_unique<BorrarObjetoComando>(editor, obj, scene));
+            }
+        } else {
+            openNodeIds_.erase(doomed->getId());
+            if (renombrando == doomed) renombrando = nullptr;
+            if (editor && comandos)
+                comandos->ejecutar(
+                    std::make_unique<BorrarObjetoComando>(editor, doomed, scene));
+        }
     }
 
     if (objetoAPegar) {

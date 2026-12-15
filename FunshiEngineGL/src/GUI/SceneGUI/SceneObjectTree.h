@@ -71,6 +71,9 @@ public:
     bool sinResultados() const noexcept { return sinResultados_; }
 
     const std::set<int>& nodosAbiertos() const noexcept { return openNodeIds_; }
+    const std::vector<GameObject*>& ordenVisible() const noexcept {
+        return ordenVisible_;
+    }
     void fijarNodosAbiertos(const std::set<int>& ids) {
         openNodeIds_ = ids;
         sincronizarAperturaImGui_ = true;
@@ -117,6 +120,10 @@ private:
     GameObject* objetoSeleccionPendiente = nullptr;
     ImVec2 posicionInicioSeleccion = ImVec2(0.0f, 0.0f);
     GameObject* objetoBajoMouseAlSoltar_ = nullptr;
+    GameObject* anclaSeleccion_ = nullptr;
+    bool seleccionConShiftPendiente_ = false;
+    bool seleccionConCtrlPendiente_ = false;
+    std::vector<GameObject*> ordenVisible_;
     // Operaciones diferidas: esperan al final del recorrido para mutar el
     // arbol con seguridad.
     GameObject* objetoAEliminar = nullptr;

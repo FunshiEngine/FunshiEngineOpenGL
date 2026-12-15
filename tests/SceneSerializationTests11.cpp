@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SceneSerializationTestsDetalle.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/SeleccionMultiple.h"
 
 #include <cstdint>
 
@@ -292,4 +293,54 @@ void reutilizacionDeIdsLiberados() {
     registry.clear();
     CHECK(registry.siguienteIdDisponible() == 1,
           "clear vacia los ids libres y vuelve a empezar en 1");
+}
+
+// --- #3: Seleccion multiple con Shift en EditorController --------------------
+void seleccionMultipleConShift() {
+    // Helpers puros de rango y alternancia.
+    const std::vector<int> orden = {10, 20, 30, 40, 50};
+    const auto rAdelante = SeleccionMultiple::calcularRango(orden, 20, 40);
+    CHECK(rAdelante.size() == 3 && rAdelante[0] == 20 && rAdelante[2] == 40,
+          "calcularRango hacia adelante incluye ancla y destino");
+    const auto rAtras = SeleccionMultiple::calcularRango(orden, 40, 20);
+    CHECK(rAtras.size() == 3 && rAtras[0] == 20 && rAtras[2] == 40,
+          "calcularRango hacia atras devuelve el rango en orden visible");
+
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    GameObject* raiz = registry.getRoot();
+    GameObject* padre = editor.createGameObject(GameObjectFactory::createSimpleObject(raiz, "Padre"), raiz);
+    GameObject* hijo = editor.createGameObject(GameObjectFactory::createSimpleObject(padre, "Hijo"), padre);
+    GameObject* hermano = editor.createGameObject(GameObjectFactory::createSimpleObject(raiz, "Hermano"), raiz);
+
+    editor.selectObject(padre);
+    editor.agregarASeleccion(hijo);
+    editor.agregarASeleccion(hermano);
+    CHECK(editor.cantidadSeleccion() == 3 &&
+              editor.estaSeleccionado(padre) &&
+              editor.estaSeleccionado(hijo) &&
+              editor.estaSeleccionado(hermano) &&
+              editor.getSelectedObject() == hermano,
+          "agregarASeleccion arma seleccion multiple y actualiza el primario");
+
+    // Al operar en lote, el hijo cubierto por su padre seleccionado se filtra.
+    const auto raices = editor.seleccionSinDescendientes();
+    CHECK(raices.size() == 2 &&
+              SeleccionMultiple::contiene(raices, padre) &&
+              SeleccionMultiple::contiene(raices, hermano) &&
+              !SeleccionMultiple::contiene(raices, hijo),
+          "seleccionSinDescendientes omite descendientes ya cubiertos por su ancestro");
+
+    // Alternar quita el objeto y promueve otro a primario.
+    editor.alternarSeleccion(hermano);
+    CHECK(editor.cantidadSeleccion() == 2 && !editor.estaSeleccionado(hermano) &&
+              editor.getSelectedObject() == hijo,
+          "alternarSeleccion quita del conjunto y actualiza el primario");
+
+    // Borrar un ancestro limpia tanto el padre como el hijo de la seleccion.
+    editor.deleteGameObject(padre);
+    CHECK(editor.cantidadSeleccion() == 0 && editor.getSelectedObject() == nullptr,
+          "borrar un ancestro depura todo su subarbol de la seleccion multiple");
 }

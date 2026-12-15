@@ -342,14 +342,26 @@ void EditorInput::eliminarSeleccion() {
             scene->mostrarMensaje(Localizacion::tr(Texto::TilesBorrados));
         return;
     }
-    GameObject* seleccionado = ec->getSelectedObject();
     SceneRegistry* registro = ec->getScene();
-    if (seleccionado && registro && seleccionado != registro->getRoot()) {
-        const std::string nombre = seleccionado->inputName;
-        ec->getGestorComandos()->ejecutar(
-            std::make_unique<BorrarObjetoComando>(ec, seleccionado, registro));
-        scene->mostrarMensaje(
-            Localizacion::formato(Texto::EliminadoConDeshacer, nombre.c_str()));
+    const auto objetivos = ec->seleccionSinDescendientes();
+    if (!objetivos.empty() && registro) {
+        if (objetivos.size() == 1) {
+            GameObject* seleccionado = objetivos[0];
+            const std::string nombre = seleccionado->inputName;
+            ec->getGestorComandos()->ejecutar(
+                std::make_unique<BorrarObjetoComando>(ec, seleccionado, registro));
+            scene->mostrarMensaje(
+                Localizacion::formato(Texto::EliminadoConDeshacer, nombre.c_str()));
+        } else {
+            const std::size_t cantidad = objetivos.size();
+            for (GameObject* obj : objetivos) {
+                ec->getGestorComandos()->ejecutar(
+                    std::make_unique<BorrarObjetoComando>(ec, obj, registro));
+            }
+            const std::string resumen = std::to_string(cantidad);
+            scene->mostrarMensaje(
+                Localizacion::formato(Texto::EliminadoConDeshacer, resumen.c_str()));
+        }
     } else {
         scene->mostrarMensaje(Localizacion::tr(Texto::NadaQueBorrar));
     }

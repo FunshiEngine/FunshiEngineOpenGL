@@ -69,10 +69,12 @@ private:
     // crea el controlador para que compartan meshes (Flyweight).
     AssetManager* assets = nullptr;
 
-    // Unica fuente de verdad de la seleccion del editor. GUI, gizmo e
-    // inspectores leen de aqui y publican cambios con selectObject() para que
-    // el resto de sistemas se sincronize via EventBus.
+    // Unica fuente de verdad de la seleccion del editor. `selected` es el
+    // objeto primario (ancla de gizmo e inspectores); `seleccion_` guarda la
+    // seleccion multiple ordenada (siempre contiene a `selected` cuando no es
+    // nulo).
     GameObject* selected = nullptr;
+    std::vector<GameObject*> seleccion_;
 
     // Objetivo del gizmo cuando NO es el transform del objeto seleccionado
     // (p. ej. el offset local de un collider). Se limpia al cambiar de
@@ -105,6 +107,8 @@ private:
 
     // true si el proyecto actual es 2D, segun el proveedor inyectado.
     bool proyectoEs2D() const;
+    void notificarCambioSeleccion(GameObject* anteriorPrimario);
+    void depurarSeleccionSubarbol(GameObject* raizSubarbol);
 
 public:
     EditorController(SceneRegistry* scene, PhysicsEngine* physics = nullptr,
@@ -175,8 +179,21 @@ public:
 
     // Seleccion del editor: unica fuente de verdad compartida por GUI y gizmo.
     GameObject* getSelectedObject() const noexcept { return selected; }
+    const std::vector<GameObject*>& getSeleccion() const noexcept {
+        return seleccion_;
+    }
+    std::size_t cantidadSeleccion() const noexcept { return seleccion_.size(); }
+    bool estaSeleccionado(const GameObject* object) const noexcept;
     // Valida que el objeto siga en la escena y propaga ObjectSelected.
     void selectObject(GameObject* object);
+    void agregarASeleccion(GameObject* object);
+    void quitarDeSeleccion(GameObject* object);
+    void alternarSeleccion(GameObject* object);
+    void seleccionarLista(const std::vector<GameObject*>& objetos,
+                          GameObject* primario = nullptr);
+    // Seleccion filtrada para operaciones en lote (sin raiz ni descendientes
+    // cuyo ancestro ya esta seleccionado).
+    std::vector<GameObject*> seleccionSinDescendientes() const;
     void clearSelection();
 
     // Objetivo del gizmo: si se setea un GizmoTarget, el gizmo de GameScene
