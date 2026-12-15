@@ -325,7 +325,11 @@ void Entity::deserializeEntityComponents(GameObject& owner) {
             addComponent(
                 std::move(component)
             );
-            cargados.push_back(crudo);
+            // Si addComponent rechazo un componente duplicado (p. ej. un
+            // segundo Transform en una escena vieja), no guardamos el puntero
+            // liberado para la fase post-carga.
+            if (components->isElement(crudo))
+                cargados.push_back(crudo);
 
         }
         else if (typeName == "UIComponent") {

@@ -235,5 +235,6 @@ void musicaDesdeScripts();
 void propiedadesDeEscenaSobrevivenElGuardado();
 void escenaViejaTomaLaNieblaDelSkybox();
 void canvasSobreviveElGuardado();
+void transformUnicoPorObjeto();
 
 #endif

@@ -186,3 +186,54 @@ void canvasSobreviveElGuardado() {
     CHECK(despues && despues->datos().orden == 7,
           "el bloque de la interfaz nativa anterior se salta y lo que sigue se lee bien");
 }
+
+// --- #7: Cada objeto tiene un unico Transform (incluidas las camaras) --------
+void transformUnicoPorObjeto() {
+    auto contarTransforms = [](GameObject* obj) -> int {
+        int cuenta = 0;
+        if (!obj || !obj->getComponents() || obj->getComponents()->isEmpty()) return 0;
+        auto* lista = obj->getComponents();
+        for (auto* p = lista->first(); p != nullptr;
+             p = (p != lista->last()) ? lista->next(p) : nullptr) {
+            if (dynamic_cast<Transform*>(p->getElement())) ++cuenta;
+        }
+        return cuenta;
+    };
+
+    auto obj = GameObjectFactory::createSimpleObject(nullptr, "CamaraPrueba");
+    CHECK(contarTransforms(obj.get()) == 1,
+          "un SimpleObject nace con exactamente un Transform");
+
+    Transform* original = obj->getComponent<Transform>();
+    if (original) original->setTranslatef(1.0f, 2.0f, 3.0f);
+
+    // Intentar agregar un segundo Transform debe ser ignorado sin alterar el original.
+    auto duplicado = std::make_unique<Transform>();
+    duplicado->setTranslatef(99.0f, 99.0f, 99.0f);
+    obj->addComponent(std::move(duplicado));
+
+    CHECK(contarTransforms(obj.get()) == 1,
+          "Entity::addComponent rechaza un segundo Transform");
+    CHECK(obj->getComponent<Transform>() == original &&
+              original && original->getTranslatef()[0] == 1.0f &&
+              original->getTranslatef()[1] == 2.0f &&
+              original->getTranslatef()[2] == 3.0f,
+          "el Transform original se conserva intacto tras rechazar un duplicado");
+
+    // Agregar CameraComponent reutilizando el Transform no duplica el Transform.
+    obj->addComponent(std::make_unique<CameraComponent>());
+    CHECK(contarTransforms(obj.get()) == 1 && obj->getComponent<CameraComponent>() != nullptr,
+          "una camara conserva un unico Transform");
+
+    // Otros componentes repetibles (como Script) siguen pudiendo agregarse varias veces.
+    obj->addComponent(std::make_unique<Script>());
+    obj->addComponent(std::make_unique<Script>());
+    int scripts = 0;
+    auto* lista = obj->getComponents();
+    for (auto* p = lista->first(); p != nullptr;
+         p = (p != lista->last()) ? lista->next(p) : nullptr) {
+        if (dynamic_cast<Script*>(p->getElement())) ++scripts;
+    }
+    CHECK(scripts == 2,
+          "la guarda de Transform unico no impide componentes repetibles como Script");
+}
