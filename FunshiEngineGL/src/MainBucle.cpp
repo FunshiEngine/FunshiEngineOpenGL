@@ -78,6 +78,12 @@ void ejecutarBucle(ContextoEditor& c) {
         scene->setStart(orquestadorDeGUI.enSimulacion());
         scene->setModoJuego(orquestadorDeGUI.enModoJuego());
         scene->setSimulacionPausada(orquestadorDeGUI.simulacionPausada());
+        if (orquestadorDeGUI.consumirSolicitudOcultarEditor()) {
+            if (managerOfGUI->espacioActivo() != EspacioTrabajoEditor::Escena) {
+                managerOfGUI->setEspacioActivo(EspacioTrabajoEditor::Escena);
+            }
+            scene->setMenuActivo(false);
+        }
         input->aplicarModoCursor(window);
         if (orquestadorDeGUI.consumirSolicitudReset())
             scene->solicitarResetSimulacion();
