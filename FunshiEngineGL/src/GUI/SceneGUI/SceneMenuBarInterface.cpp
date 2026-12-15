@@ -449,9 +449,23 @@ void SceneMenuBarInterface::dibujarHerramientas() {
                                             ImVec2(max.x, max.y - 1.0f),
                                             ImGui::GetColorU32(ImGuiCol_Border));
 
-        // Izquierda: herramienta del gizmo y su sistema de ejes (solo en Escena).
+        // Izquierda: modo de viewport (Seleccion/Pan), herramienta del gizmo y
+        // sistema de ejes (solo en Escena).
         const bool enJuego = modoJuego_ && *modoJuego_;
         ImGui::BeginDisabled(enJuego || espacioActivo_ != EspacioTrabajoEditor::Escena);
+        if (leerModoViewport_ && fijarModoViewport_) {
+            const Widgets::Segmento modos[] = {
+                {ImTextureID_Invalid, Localizacion::tr(Texto::ModoSeleccion),
+                 Localizacion::tr(Texto::AyudaModoSeleccion)},
+                {ImTextureID_Invalid, Localizacion::tr(Texto::ModoPan),
+                 Localizacion::tr(Texto::AyudaModoPan)}};
+            int elegido = ModoViewportUtil::esPan(leerModoViewport_()) ? 1 : 0;
+            if (Widgets::grupoSegmentado("##modoViewport", modos, 2, &elegido)) {
+                fijarModoViewport_(elegido == 1 ? ModoViewport::Pan
+                                                : ModoViewport::Seleccion);
+            }
+            ImGui::SameLine(0.0f, Ui::px(10.0f));
+        }
         if (leerOperacion_ && fijarOperacion_) {
             const Widgets::Segmento herramientas[] = {
                 {icono("Component-Image/Transform/comp-transform-white.png"),

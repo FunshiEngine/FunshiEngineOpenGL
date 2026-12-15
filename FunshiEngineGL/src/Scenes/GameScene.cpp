@@ -79,6 +79,10 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
                     clearGuiaEje();
                     setGizmoOperation(operacion);
                 });
+        if (menuBarGUI)
+            menuBarGUI->setModoViewport(
+                [this]() { return getModoViewport(); },
+                [this](ModoViewport modo) { setModoViewport(modo); });
     }
     // El renderer resuelve la textura de cada Material con el cache de imagenes
     // de la escena (un solo decode por archivo, imagen compartida).

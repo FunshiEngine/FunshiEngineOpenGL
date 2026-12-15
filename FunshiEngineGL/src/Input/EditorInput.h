@@ -164,6 +164,10 @@ private:
     float arrastreDerechoAcumulado_ = 0.0f;
     double clicDerechoX_ = 0.0;
     double clicDerechoY_ = 0.0;
+    // Pan con boton izquierdo cuando el modo de viewport es ModoViewport::Pan.
+    bool panIzquierdoActivo_ = false;
+    float arrastreIzquierdoAcumulado_ = 0.0f;
+    bool panIzquierdoConShift_ = false;
     bool cursorOcultoPorC = false;
 
     // Orbita con clic derecho y cursor capturado por C, solo con GUI oculta.

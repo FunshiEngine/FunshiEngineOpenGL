@@ -30,6 +30,7 @@
 #include "../../Events/EditorEventBus.h"
 #include "../Export/ExportDialog.h"
 #include "../../Scenes/Editor/OperacionGizmo.h"
+#include "../../Scenes/Editor/ModoViewport.h"
 #include "../../Configuracion/AtajosTecladoEditor.h"
 #include <imgui.h>
 
@@ -85,6 +86,8 @@ protected:
     std::string proyectoActual_;
     std::function<OperacionGizmo()> leerOperacion_;
     std::function<void(OperacionGizmo)> fijarOperacion_;
+    std::function<ModoViewport()> leerModoViewport_;
+    std::function<void(ModoViewport)> fijarModoViewport_;
     std::function<void()> mostrarRegistro_;
     AccionesEditor acciones_;
     bool abrirAtajos_ = false;
@@ -124,6 +127,11 @@ public:
     // barra de herramientas; la escena es la duena del valor.
     void setOperacionGizmo(std::function<OperacionGizmo()> leer,
                            std::function<void(OperacionGizmo)> fijar);
+    void setModoViewport(std::function<ModoViewport()> leer,
+                         std::function<void(ModoViewport)> fijar) {
+        leerModoViewport_ = std::move(leer);
+        fijarModoViewport_ = std::move(fijar);
+    }
     // Elige la pestana del registro en la Consola (clic en la barra de estado).
     void setMostrarRegistro(std::function<void()> mostrar) {
         mostrarRegistro_ = std::move(mostrar);

@@ -22,6 +22,7 @@
 template <typename E> class ListaDE;
 #include "HerramientaTerreno.h"
 #include "HerramientaTilemap.h"
+#include "ModoViewport.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -100,6 +101,7 @@ private:
     HerramientaTilemap herramientaTilemap;
     // Pinceles del terreno: lo comparten el panel del Terreno y la escena.
     HerramientaTerreno herramientaTerreno;
+    ModoViewport modoViewport_ = ModoViewport::Seleccion;
     bool focoRetenido_ = false;
 
     // Biblioteca de prefabs (deleter definido en .cpp para evitar incluir header)
@@ -222,6 +224,8 @@ public:
     GestorComandos* getGestorComandos() noexcept { return &gestorComandos; }
     HerramientaTilemap& getHerramientaTilemap() noexcept { return herramientaTilemap; }
     HerramientaTerreno& getHerramientaTerreno() noexcept { return herramientaTerreno; }
+    ModoViewport getModoViewport() const noexcept { return modoViewport_; }
+    void setModoViewport(ModoViewport modo) noexcept { modoViewport_ = modo; }
 
     // Un panel desplegado del inspector que retiene el foco (retieneFoco) lo
     // avisa en cada frame que se dibuja; mientras tanto el clic en la escena no

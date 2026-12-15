@@ -68,6 +68,7 @@ void GameScene::gameScene() {
     ctx.globalAmbient = lightSystem.getGlobalAmbient();
     ctx.framebufferWidth = fbW;
     ctx.framebufferHeight = fbH;
+    ultimoFbH_ = fbH;
     // En el editor con GUI visible, renderiza la escena 3D al FBO del panel "Scene view".
     // En modo juego (Play) o con GUI oculta (E), dibuja a pantalla completa, con
     // una transicion suave entre el rect del panel y toda la ventana.
@@ -191,6 +192,7 @@ void GameScene::gameScene() {
         herramientaCanvas_.reiniciar();
         herramientaCanvas3D_.reiniciar();
     }
+    canvasUsaRatonUltimoFrame_ = canvasUsaRaton;
     if ((modoJuego || !editorController) && sceneRenderer) {
         // En Juego no hay pincel: se borra el anillo.
         sceneRenderer->getTerrenoRenderer().setPincel(nullptr, glm::vec3(0.0f), 0.0f,
@@ -202,8 +204,24 @@ void GameScene::gameScene() {
         gizmoController_->setViewportRect(sceneViewX_, sceneViewY_, sceneViewW_,
                                           sceneViewH_, usarPanelSceneView,
                                           sceneViewHovered_, nullptr);
-        gizmoController_->setCambioSeleccionBloqueado(focoRetenido || canvasUsaRaton);
+        const bool enModoPan =
+            ModoViewportUtil::esPan(getModoViewport());
+        gizmoController_->setCambioSeleccionBloqueado(
+            focoRetenido || canvasUsaRaton || enModoPan);
         gizmoController_->procesarSeleccion(io, camara, getGameObjectsScene());
+        // En modo Pan, un clic izquierdo sin arrastre (< 6 px) delega aca al
+        // soltar el boton para conservar la seleccion por clic.
+        if (seleccionClicPendiente_) {
+            seleccionClicPendiente_ = false;
+            if (!focoRetenido && !canvasUsaRaton) {
+                gizmoController_->setCambioSeleccionBloqueado(false);
+                gizmoController_->seleccionarEnPosicion(
+                    seleccionClicX_, seleccionClicY_, seleccionClicShift_,
+                    camara, getGameObjectsScene());
+            }
+        }
+    } else {
+        seleccionClicPendiente_ = false;
     }
 
     /*
@@ -387,6 +405,28 @@ void GameScene::setMenuActivo(bool activo) noexcept { menuActivo = activo; }
 
 bool GameScene::isEditorActivo() const {
     return menuActivo;
+}
+
+ModoViewport GameScene::getModoViewport() const noexcept {
+    return editorController ? editorController->getModoViewport()
+                            : ModoViewport::Seleccion;
+}
+
+void GameScene::setModoViewport(ModoViewport modo) noexcept {
+    if (editorController) editorController->setModoViewport(modo);
+}
+
+bool GameScene::viewportPanBloqueado() const noexcept {
+    if (isGizmoCapturingInput() || canvasUsaRatonUltimoFrame_) return true;
+    if (editorController) {
+        if (editorController->getHerramientaTerreno().activa()) return true;
+        GameObject* sel = editorController->getSelectedObject();
+        if (editorController->getHerramientaTilemap().activa() && sel &&
+            sel->getComponent<Tilemap>() != nullptr) {
+            return true;
+        }
+    }
+    return false;
 }
 
 float GameScene::alphaEditorGUI() const noexcept {

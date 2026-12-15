@@ -350,6 +350,14 @@ void CameraComponent::moverDireccion(const float direccion[3], float dt) {
     escribirATransform();
 }
 
+void CameraComponent::desplazarPlanoVista(float deltaDerecha, float deltaArriba) {
+    leerDesdeTransform();
+    m_pos[0] += -m_left[0] * deltaDerecha + m_up[0] * deltaArriba;
+    m_pos[1] += -m_left[1] * deltaDerecha + m_up[1] * deltaArriba;
+    m_pos[2] += -m_left[2] * deltaDerecha + m_up[2] * deltaArriba;
+    escribirATransform();
+}
+
 void CameraComponent::updateYaw(float dYawX, float dYawY) {
     leerDesdeTransform();
     yawX += dYawX;

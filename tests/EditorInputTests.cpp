@@ -44,6 +44,7 @@
 #include "../FunshiEngineGL/src/GUI/Estado/EstadoInterfazImGui.h"
 #include "../FunshiEngineGL/src/GUI/Navegacion/SidebarOrbitaGUI.h"
 #include "../FunshiEngineGL/src/GUI/SceneGUI/SeleccionArbol.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/ModoViewport.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/OperacionGizmo.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/TransicionViewport.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/Zoom2D.h"
@@ -314,6 +315,27 @@ int main() {
         const auto todos = SeleccionArbol::todosSinRaiz(visibles, 10, 0);
         CHECK(todos.size() == 3 && todos[0] == 20 && todos[2] == 40,
               "Ctrl+A selecciona todos los visibles excluyendo la raiz");
+    }
+
+    // --- 9. Modo de interaccion del viewport: Pan vs Seleccion (#1) ----------
+    {
+        CHECK(!ModoViewportUtil::esPan(ModoViewport::Seleccion),
+              "Seleccion no es Pan");
+        CHECK(ModoViewportUtil::esPan(ModoViewport::Pan),
+              "Pan se reconoce como modo Pan");
+        CHECK(!ModoViewportUtil::superoUmbralArrastre(5.9f) &&
+                  ModoViewportUtil::superoUmbralArrastre(6.0f),
+              "el umbral de 6 px distingue clic de arrastre");
+
+        float der = 0.0f, arr = 0.0f;
+        // En ortografica: orthoSize=5 (altura visible=10) sobre 500 px -> 100 px = 2 unidades.
+        ModoViewportUtil::desplazamientoMundo(100.0f, 50.0f, true, 5.0f, 500.0f, 1.0f, der, arr);
+        CHECK(cerca(der, -2.0f) && cerca(arr, 1.0f),
+              "pan 2D mueve la camara en sentido inverso al arrastre con escala exacta");
+
+        ModoViewportUtil::desplazamientoMundo(10.0f, -20.0f, false, 5.0f, 500.0f, 2.0f, der, arr);
+        CHECK(der < 0.0f && arr < 0.0f,
+              "pan 3D en perspectiva traduce dx/dy al plano de la camara");
     }
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
