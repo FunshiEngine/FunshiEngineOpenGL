@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "Editor/TransicionViewport.h"
 
 GameObject* GameScene::pickObject(float mouseX, float mouseY) {
     if (!gizmoController_) return nullptr;
@@ -68,13 +69,39 @@ void GameScene::gameScene() {
     ctx.framebufferWidth = fbW;
     ctx.framebufferHeight = fbH;
     // En el editor con GUI visible, renderiza la escena 3D al FBO del panel "Scene view".
-    // En modo juego (Play) o con GUI oculta (E), dibuja a pantalla completa.
-    const bool usarPanelSceneView =
+    // En modo juego (Play) o con GUI oculta (E), dibuja a pantalla completa, con
+    // una transicion suave entre el rect del panel y toda la ventana.
+    const bool quierePanelSceneView =
         (managerGUI != nullptr && menuActivo && !modoJuego);
+    const float objetivoTransicion = quierePanelSceneView ? 0.0f : 1.0f;
+    const bool puedeTransicionar =
+        managerGUI != nullptr && !simuladorTelefono_.activo() &&
+        sceneViewW_ > 4.0f && sceneViewH_ > 4.0f;
+    if (!transicionViewportInicializada_ || !puedeTransicionar) {
+        transicionViewport_ = objetivoTransicion;
+        transicionViewportInicializada_ = true;
+    } else {
+        transicionViewport_ = TransicionViewport::avanzar(
+            transicionViewport_, objetivoTransicion, deltaTime);
+    }
+    const bool transicionandoViewport =
+        puedeTransicionar && TransicionViewport::enCurso(transicionViewport_);
+    const TransicionViewport::RectViewport rectCompleto{
+        0.0f, 0.0f, static_cast<float>(fbW), static_cast<float>(fbH)};
+    const TransicionViewport::RectViewport rectPanel{
+        sceneViewX_, sceneViewY_, sceneViewW_, sceneViewH_};
+    const TransicionViewport::RectViewport rectTransicion =
+        transicionandoViewport
+            ? TransicionViewport::interpolar(rectPanel, rectCompleto,
+                                             transicionViewport_)
+            : rectPanel;
+
+    const bool usarPanelSceneView = quierePanelSceneView;
+    const bool usarFboSceneView = usarPanelSceneView || transicionandoViewport;
     const bool usarSimuladorTelefonoEnPlay =
         (managerGUI != nullptr && modoJuego && simuladorTelefono_.activo());
     sceneViewActivo_ = usarPanelSceneView;
-    if (usarPanelSceneView || usarSimuladorTelefonoEnPlay) {
+    if (usarFboSceneView || usarSimuladorTelefonoEnPlay) {
         if (!sceneViewTarget_) {
             sceneViewTarget_ = std::make_unique<RenderTarget>(backend_);
         }
@@ -83,6 +110,9 @@ void GameScene::gameScene() {
             const ResolucionMovil res = simuladorTelefono_.resolucionActual();
             ctx.destinoAncho = res.ancho;
             ctx.destinoAlto = res.alto;
+        } else if (transicionandoViewport) {
+            ctx.destinoAncho = std::max(4, static_cast<int>(rectTransicion.w));
+            ctx.destinoAlto = std::max(4, static_cast<int>(rectTransicion.h));
         } else {
             ctx.destinoAncho = (sceneViewW_ > 4.0f) ? static_cast<int>(sceneViewW_) : fbW;
             ctx.destinoAlto = (sceneViewH_ > 4.0f) ? static_cast<int>(sceneViewH_) : fbH;
@@ -185,6 +215,22 @@ void GameScene::gameScene() {
     }
 
     GUI();
+    // Durante la transicion suave panel <-> pantalla completa, dibujamos el FBO
+    // en el rect interpolado sobre el fondo (bajo los paneles que se desvanecen).
+    if (transicionandoViewport && sceneViewTarget_ &&
+        sceneViewTarget_->getColorTexture() != Rendering::Backend::kInvalidHandle &&
+        rectTransicion.valido()) {
+        ImTextureID tex = reinterpret_cast<ImTextureID>(
+            backend_.imguiTextureId(sceneViewTarget_->getColorTexture()));
+        if (tex != ImTextureID_Invalid) {
+            ImGui::GetBackgroundDrawList()->AddImage(
+                tex,
+                ImVec2(rectTransicion.x, rectTransicion.y),
+                ImVec2(rectTransicion.x + rectTransicion.w,
+                       rectTransicion.y + rectTransicion.h),
+                ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+        }
+    }
     // Archivos del explorador soltados sobre la escena (viewport): crean el
     // objeto que corresponde a su tipo donde apunta el mouse.
     if (!modoJuego && managerGUI && editorController)
@@ -341,6 +387,14 @@ void GameScene::setMenuActivo(bool activo) noexcept { menuActivo = activo; }
 
 bool GameScene::isEditorActivo() const {
     return menuActivo;
+}
+
+float GameScene::alphaEditorGUI() const noexcept {
+    if (!managerGUI || modoJuego) return 0.0f;
+    if (TransicionViewport::enCurso(transicionViewport_)) {
+        return 1.0f - TransicionViewport::smoothstep(transicionViewport_);
+    }
+    return menuActivo ? 1.0f : 0.0f;
 }
 
 void GameScene::clearSelection() {

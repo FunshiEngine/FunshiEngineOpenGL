@@ -251,7 +251,7 @@ void ejecutarBucle(ContextoEditor& c) {
                 if (espacioActual == EspacioTrabajoEditor::Escena) {
                     ImGui::PushStyleVar(
                         ImGuiStyleVar_Alpha,
-                        scene->isEditorGUIVisible() ? 1.0f : 0.0f);
+                        scene->alphaEditorGUI());
                     managerOfGUI->getDockSpaceGUI()->printGUI();
                     ImGui::BeginDisabled(scene->isModoJuego() ||
                                          !scene->isEditorGUIVisible());

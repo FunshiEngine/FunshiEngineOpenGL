@@ -268,6 +268,9 @@ private:
     bool sceneViewActivo_ = false;
     bool sceneViewHovered_ = false;
     ImDrawList* sceneViewDrawList_ = nullptr;
+    // Transicion suave panel SceneView (0) <-> pantalla completa (1).
+    float transicionViewport_ = 0.0f;
+    bool transicionViewportInicializada_ = false;
     SimuladorTelefonoGUI simuladorTelefono_;
     // Edicion del Canvas seleccionado sobre la vista de la escena.
     HerramientaCanvas herramientaCanvas_;
@@ -479,6 +482,8 @@ public:
     void setMenuActivo(bool activo) noexcept;
     bool isEditorActivo() const;
     bool isEditorGUIVisible() const noexcept;
+    // Factor de opacidad [0,1] de los paneles del editor durante la transicion.
+    float alphaEditorGUI() const noexcept;
     bool isModoJuego() const noexcept;
     bool ratonSobreSceneView() const noexcept { return sceneViewActivo_ && sceneViewHovered_; }
     void clearSelection();

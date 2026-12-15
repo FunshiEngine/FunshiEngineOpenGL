@@ -44,6 +44,7 @@
 #include "../FunshiEngineGL/src/GUI/Estado/EstadoInterfazImGui.h"
 #include "../FunshiEngineGL/src/GUI/Navegacion/SidebarOrbitaGUI.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/OperacionGizmo.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/TransicionViewport.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/Zoom2D.h"
 
 #include "ImGuizmo.h"
@@ -258,6 +259,35 @@ int main() {
               "alejar demasiado acota al maximo kMaximo");
         CHECK(cerca(Zoom2D::aplicar(base, std::nanf("")), base),
               "un yoffset NaN conserva el valor actual");
+    }
+
+    // --- 7. Transicion suave del viewport (#9) -------------------------------
+    {
+        const TransicionViewport::RectViewport panel{100.0f, 50.0f, 800.0f, 450.0f};
+        const TransicionViewport::RectViewport completo{0.0f, 0.0f, 1280.0f, 720.0f};
+        const auto r0 = TransicionViewport::interpolar(panel, completo, 0.0f);
+        CHECK(cerca(r0.x, 100.0f) && cerca(r0.y, 50.0f) &&
+                  cerca(r0.w, 800.0f) && cerca(r0.h, 450.0f),
+              "en t=0 la interpolacion coincide con el rect del panel");
+        const auto rMid = TransicionViewport::interpolar(panel, completo, 0.5f);
+        CHECK(cerca(rMid.x, 50.0f) && cerca(rMid.y, 25.0f) &&
+                  cerca(rMid.w, 1040.0f) && cerca(rMid.h, 585.0f),
+              "en t=0.5 smoothstep esta en el punto medio exacto");
+        const auto r1 = TransicionViewport::interpolar(panel, completo, 1.0f);
+        CHECK(cerca(r1.x, 0.0f) && cerca(r1.y, 0.0f) &&
+                  cerca(r1.w, 1280.0f) && cerca(r1.h, 720.0f),
+              "en t=1 la interpolacion coincide con pantalla completa");
+
+        float t = 0.0f;
+        t = TransicionViewport::avanzar(t, 1.0f, 0.09f, 0.18f);
+        CHECK(cerca(t, 0.5f) && TransicionViewport::enCurso(t),
+              "avanzar la mitad de la duracion llega a 0.5 y esta en curso");
+        t = TransicionViewport::avanzar(t, 1.0f, 0.5f, 0.18f);
+        CHECK(cerca(t, 1.0f) && !TransicionViewport::enCurso(t),
+              "avanzar mas alla de la duracion satura en 1.0");
+        t = TransicionViewport::avanzar(t, 0.0f, 0.09f, 0.18f);
+        CHECK(cerca(t, 0.5f) && TransicionViewport::enCurso(t),
+              "volver hacia el panel retrocede suavemente");
     }
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
