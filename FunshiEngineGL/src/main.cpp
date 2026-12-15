@@ -137,6 +137,7 @@ static int EjecutarMotor(int argc, char* argv[])
         SceneMenuBarInterface::AccionesEditor acciones;
         acciones.deshacer = [input] { input->deshacer(); };
         acciones.rehacer = [input] { input->rehacer(); };
+        acciones.seleccionarTodo = [input] { input->seleccionarTodo(); };
         acciones.eliminarSeleccion = [input] { input->eliminarSeleccion(); };
         acciones.nuevoObjeto = [scene] { scene->crearObjetoSimple(); };
         acciones.nuevaCamara = [scene] { scene->agregarCamaraEnVistaActiva(); };

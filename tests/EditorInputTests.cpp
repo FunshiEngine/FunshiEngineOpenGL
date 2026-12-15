@@ -43,6 +43,7 @@
 #include "../FunshiEngineGL/src/Configuracion/AtajosTecladoEditor.h"
 #include "../FunshiEngineGL/src/GUI/Estado/EstadoInterfazImGui.h"
 #include "../FunshiEngineGL/src/GUI/Navegacion/SidebarOrbitaGUI.h"
+#include "../FunshiEngineGL/src/GUI/SceneGUI/SeleccionArbol.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/OperacionGizmo.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/TransicionViewport.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/Zoom2D.h"
@@ -288,6 +289,31 @@ int main() {
         t = TransicionViewport::avanzar(t, 0.0f, 0.09f, 0.18f);
         CHECK(cerca(t, 0.5f) && TransicionViewport::enCurso(t),
               "volver hacia el panel retrocede suavemente");
+    }
+
+    // --- 8. Navegacion Ctrl+D y Ctrl+A sobre orden visible (#4) --------------
+    {
+        const MapaAtajosEditor def = MapaAtajosEditor::porDefecto3D();
+        CHECK(def.obtener(AccionEditor::EliminarSeleccion).tecla == "DELETE" &&
+                  !def.obtener(AccionEditor::EliminarSeleccion).ctrl,
+              "EliminarSeleccion usa DELETE por defecto");
+        CHECK(def.obtener(AccionEditor::SeleccionarAnterior).tecla == "D" &&
+                  def.obtener(AccionEditor::SeleccionarAnterior).ctrl,
+              "SeleccionarAnterior usa Ctrl+D por defecto");
+        CHECK(def.obtener(AccionEditor::SeleccionarTodo).tecla == "A" &&
+                  def.obtener(AccionEditor::SeleccionarTodo).ctrl,
+              "SeleccionarTodo usa Ctrl+A por defecto");
+
+        const std::vector<int> visibles = {10, 20, 30, 40};
+        CHECK(SeleccionArbol::anteriorVisible(visibles, 30, 0) == 20,
+              "Ctrl+D sube al elemento visible inmediatamente anterior");
+        CHECK(SeleccionArbol::anteriorVisible(visibles, 10, 0) == 10,
+              "en el primero de la jerarquia se mantiene en el primero");
+        CHECK(SeleccionArbol::anteriorVisible(visibles, 999, 0) == 40,
+              "sin seleccion previa elige el ultimo visible");
+        const auto todos = SeleccionArbol::todosSinRaiz(visibles, 10, 0);
+        CHECK(todos.size() == 3 && todos[0] == 20 && todos[2] == 40,
+              "Ctrl+A selecciona todos los visibles excluyendo la raiz");
     }
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total

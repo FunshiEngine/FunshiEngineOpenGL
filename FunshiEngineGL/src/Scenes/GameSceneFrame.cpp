@@ -401,6 +401,28 @@ void GameScene::clearSelection() {
     if (selecteableGUI) selecteableGUI->setReturnableEntity(nullptr);
 }
 
+std::vector<GameObject*> GameScene::objetosVisiblesArbol() const {
+    std::vector<GameObject*> out;
+    if (!sceneRegistry) return out;
+    GameObject* raiz = sceneRegistry->getRoot();
+    if (selecteableGUI) {
+        const auto& visibles = selecteableGUI->arbolObjetos().ordenVisible();
+        for (GameObject* obj : visibles) {
+            if (obj && obj != raiz && sceneRegistry->contains(obj))
+                out.push_back(obj);
+        }
+        if (!out.empty()) return out;
+    }
+    auto* lista = sceneRegistry->getGameObjects();
+    if (!lista || lista->isEmpty()) return out;
+    for (auto* p = lista->first(); p != nullptr;
+         p = (p != lista->last()) ? lista->next(p) : nullptr) {
+        GameObject* obj = p->getElement();
+        if (obj && obj != raiz) out.push_back(obj);
+    }
+    return out;
+}
+
 VistaEscena GameScene::vistaEscenaEditor(bool usarPanelSceneView) const {
     const ImGuiIO& io = ImGui::GetIO();
     VistaEscena vista;

@@ -487,6 +487,9 @@ public:
     bool isModoJuego() const noexcept;
     bool ratonSobreSceneView() const noexcept { return sceneViewActivo_ && sceneViewHovered_; }
     void clearSelection();
+    // Lista ordenada de objetos visibles en la jerarquia (sin raiz); si el
+    // arbol aun no se dibujo, cae a los objetos vivos del registro.
+    std::vector<GameObject*> objetosVisiblesArbol() const;
 
     // Acceso al controlador del editor para comandos (undo/redo)
     // Sistema de particulas de la escena.

@@ -55,6 +55,7 @@ public:
     struct AccionesEditor {
         std::function<void()> deshacer;
         std::function<void()> rehacer;
+        std::function<void()> seleccionarTodo;
         std::function<void()> eliminarSeleccion;
         std::function<void()> nuevoObjeto;
         std::function<void()> nuevaCamara;

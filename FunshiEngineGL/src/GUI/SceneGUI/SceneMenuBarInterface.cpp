@@ -322,6 +322,8 @@ void SceneMenuBarInterface::dibujarMenuEditar() {
     item(Texto::MenuRehacer, "MenuBar/restart-button-white.png", AccionEditor::Rehacer,
          acciones_.rehacer, acciones_.puedeRehacer);
     ImGui::Separator();
+    item(Texto::MenuSeleccionarTodo, "Inspector/cubo.png",
+         AccionEditor::SeleccionarTodo, acciones_.seleccionarTodo, nullptr);
     item(Texto::MenuEliminarSeleccion, "MenuBar/stop-button-white.png",
          AccionEditor::EliminarSeleccion, acciones_.eliminarSeleccion, acciones_.haySeleccion);
     ImGui::EndMenu();

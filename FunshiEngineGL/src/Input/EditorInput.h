@@ -95,6 +95,8 @@ public:
     void deshacer();
     void rehacer();
     void eliminarSeleccion();
+    void seleccionarAnterior();
+    void seleccionarTodo();
 
     // Estado de la orbita para que la GUI dibuje la barra lateral del radio.
     // El input no dibuja: entrega los datos y la GUI los presenta.
