@@ -101,6 +101,9 @@ static int EjecutarMotor(int argc, char* argv[])
     EditorInput* input =
         new EditorInput(scene, &appStateMachine, &orquestadorDeGUI,
                         managerOfGUI->getEstadoInterfaz());
+    input->setEnEspacioEscena([managerOfGUI]() {
+        return managerOfGUI->espacioActivo() == EspacioTrabajoEditor::Escena;
+    });
     // Los controles del menu de escena piden transiciones al orquestador,
     // unica fuente de verdad para Depuracion, Juego, pausa, reset y fin.
     if (SceneMenuBarInterface* menuBarEscena = managerOfGUI->getMenuBarGUI())

@@ -44,6 +44,7 @@
 #include "../FunshiEngineGL/src/GUI/Estado/EstadoInterfazImGui.h"
 #include "../FunshiEngineGL/src/GUI/Navegacion/SidebarOrbitaGUI.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/OperacionGizmo.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/Zoom2D.h"
 
 #include "ImGuizmo.h"
 
@@ -238,6 +239,25 @@ int main() {
         gestor.renombrarProyecto("Pong", "SuperPong");
         CHECK(gestor.resolverParaProyecto("SuperPong", true).obtener(AccionEditor::CamaraSubir).tecla == "I",
               "renombrarProyecto migra la asociacion de perfil");
+    }
+
+    // --- 6. Zoom 2D con la rueda (#5) ----------------------------------------
+    {
+        const float base = 5.0f;
+        CHECK(cerca(Zoom2D::aplicar(base, 0.0f), base),
+              "sin desplazamiento de rueda el orthoSize no cambia");
+        const float acercado = Zoom2D::aplicar(base, 1.0f);
+        CHECK(acercado < base && cerca(acercado, base * Zoom2D::kFactorPorNotch),
+              "rueda arriba acerca multiplicando por kFactorPorNotch");
+        const float alejado = Zoom2D::aplicar(base, -1.0f);
+        CHECK(alejado > base && cerca(alejado, base / Zoom2D::kFactorPorNotch),
+              "rueda abajo aleja dividiendo por kFactorPorNotch");
+        CHECK(cerca(Zoom2D::aplicar(0.11f, 50.0f), Zoom2D::kMinimo),
+              "acercar demasiado acota al minimo kMinimo");
+        CHECK(cerca(Zoom2D::aplicar(190.0f, -50.0f), Zoom2D::kMaximo),
+              "alejar demasiado acota al maximo kMaximo");
+        CHECK(cerca(Zoom2D::aplicar(base, std::nanf("")), base),
+              "un yoffset NaN conserva el valor actual");
     }
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total

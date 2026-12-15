@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "EditorInputDetalle.h"
+#include "../Scenes/Editor/Zoom2D.h"
 
 void EditorInput::onMouseButton(GLFWwindow* window, int button, int action,
                                 int mods) {
@@ -192,7 +193,20 @@ void EditorInput::onMouse(GLFWwindow* window, double xpos, double ypos) {
 void EditorInput::onScroll(GLFWwindow* window, double xoffset, double yoffset) {
     (void)window;
     (void)xoffset;
-    if (modoJuegoActivo()) return;
+    if (modoJuegoActivo() || !enEspacioEscena()) return;
+    // Proyecto 2D: la rueda hace zoom ortografico (ver mas cerca/lejos) cuando
+    // el cursor esta sobre el viewport o los paneles del editor estan ocultos.
+    // En 2D no hay orbita, asi que esta es la unica accion de la rueda.
+    if (scene && scene->getDimensionProyecto() == DimensionProyecto::DosD &&
+        !orbitando &&
+        (scene->ratonSobreSceneView() || !scene->isEditorGUIVisible())) {
+        if (CameraComponent* camara = scene->getViewportCamera()) {
+            camara->setOrthoSize(
+                Zoom2D::aplicar(camara->getOrthoSize(),
+                                static_cast<float>(yoffset)));
+        }
+        return;
+    }
     // Ajustar radio de orbita con la rueda del mouse solo durante orbita.
     // Invertido: rueda arriba (yoffset>0) = decrementa, abajo = incrementa.
     if (!orbitando) return;

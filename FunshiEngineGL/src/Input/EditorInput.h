@@ -77,6 +77,11 @@ public:
     // Se inyecta desde main (patron del EditorEventBus): EditorInput no
     // conoce proyectos ni configuracion.
     void setAccionGuardar(std::function<void()> accion);
+    // Consulta si el editor esta en el espacio Escena (evita que rueda/atajos
+    // del viewport actuen mientras el usuario trabaja en Animaciones/Sprites).
+    void setEnEspacioEscena(std::function<bool()> consulta) {
+        enEspacioEscena_ = std::move(consulta);
+    }
 
     // Mapa configurable de teclas y atajos del editor (en vivo desde Opciones).
     void setMapaAtajos(const MapaAtajosEditor& mapa) noexcept {
@@ -114,6 +119,9 @@ private:
     // edicion de la maquina.
     bool dentroDelEditor() const noexcept;
     bool modoJuegoActivo() const noexcept;
+    bool enEspacioEscena() const noexcept {
+        return !enEspacioEscena_ || enEspacioEscena_();
+    }
     void limpiarMovimientoCamara() noexcept;
 
     // Estado de la interfaz: si el teclado o el mouse pertenecen a un widget.
@@ -134,6 +142,7 @@ private:
     // Guardado en caliente (Ctrl+S): inyectado por main con la misma rutina
     // que el guardado al salir.
     std::function<void()> accionGuardar;
+    std::function<bool()> enEspacioEscena_;
     MapaAtajosEditor mapaAtajos_;
 
     // Maquina de estado del movimiento: que teclas estan APRETADAS ahora
