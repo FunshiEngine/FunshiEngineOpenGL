@@ -18,6 +18,7 @@
 #include "Assets/Imagenes/TextureManager.h"
 #include "Configuracion/EditorConfig.h"
 #include "Events/EventBus.h"
+#include "GUI/EspaciosTrabajo/ExploradorSpritesDatos.h"
 #include "GUI/SceneGUI/SceneObjectTree.h"
 #include "Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "Objetos/Componentes/Efectos/AnimadorTransform.h"
@@ -339,6 +340,61 @@ void probarInvalidacionTexturasYArbol() {
               "bindScene con preservarEstado=true debe conservar nodos abiertos");
 }
 
+void probarExploradorSpritesDatos(const fs::path& dir) {
+    const fs::path raiz = dir / "assets_sprites";
+    const fs::path sub = raiz / "Personajes";
+    std::error_code ec;
+    fs::create_directories(sub, ec);
+    std::ofstream(raiz / "fondo.png") << "x";
+    std::ofstream(raiz / "notas.txt") << "x";
+    std::ofstream(sub / "idle.png") << "x";
+    std::ofstream(sub / "run_1.JPG") << "x";
+    std::ofstream(sub / "run_2.tga") << "x";
+
+    VERIFICAR(ExploradorSpritesDatos::esImagenSprite("hero.PNG") &&
+                  ExploradorSpritesDatos::esImagenSprite("a.tga") &&
+                  !ExploradorSpritesDatos::esImagenSprite("notas.txt"),
+              "esImagenSprite clasifica extensiones de imagen sin distinguir mayusculas");
+
+    const auto entradasRaiz =
+        ExploradorSpritesDatos::listarCarpeta(raiz.string(), raiz.string());
+    VERIFICAR(entradasRaiz.size() == 2 &&
+                  entradasRaiz[0].esCarpeta && entradasRaiz[0].nombre == "Personajes" &&
+                  !entradasRaiz[1].esCarpeta && entradasRaiz[1].nombre == "fondo.png",
+              "listarCarpeta ordena carpetas primero, ignora no-imagenes y lista sprites");
+
+    const auto filtradas =
+        ExploradorSpritesDatos::listarCarpeta(raiz.string(), sub.string(), "run");
+    VERIFICAR(filtradas.size() == 2 &&
+                  filtradas[0].nombre == "run_1.JPG" &&
+                  filtradas[1].nombre == "run_2.tga",
+              "listarCarpeta aplica filtro de busqueda sin distinguir mayusculas");
+
+    const auto migas =
+        ExploradorSpritesDatos::partesMigas(raiz.string(), sub.string());
+    VERIFICAR(migas.size() == 2 && migas[1] == "Personajes",
+              "partesMigas construye los segmentos de navegacion");
+    VERIFICAR(ExploradorSpritesDatos::acotarACarpetaRaiz(
+                  raiz.string(), (raiz / "..").string()) ==
+                  ExploradorSpritesDatos::acotarACarpetaRaiz(raiz.string(), raiz.string()),
+              "acotarACarpetaRaiz impide escapar por encima de la raiz de assets");
+
+    // Seleccion simple, Ctrl (alternar) y Shift (rango).
+    const std::vector<std::string> orden = {
+        "Personajes/idle.png", "Personajes/run_1.JPG", "Personajes/run_2.tga"};
+    std::vector<std::string> sel;
+    std::string ancla;
+    ExploradorSpritesDatos::aplicarSeleccionClick(sel, ancla, orden, orden[0], false, false);
+    VERIFICAR(sel.size() == 1 && sel[0] == orden[0],
+              "clic simple selecciona una unica imagen");
+    ExploradorSpritesDatos::aplicarSeleccionClick(sel, ancla, orden, orden[2], false, true);
+    VERIFICAR(sel.size() == 3 && sel[0] == orden[0] && sel[2] == orden[2],
+              "Shift+clic selecciona el rango completo de sprites");
+    ExploradorSpritesDatos::aplicarSeleccionClick(sel, ancla, orden, orden[1], true, false);
+    VERIFICAR(sel.size() == 2 && !SeleccionMultiple::contiene(sel, orden[1]),
+              "Ctrl+clic alterna la pertenencia del sprite en la seleccion");
+}
+
 }  // namespace
 
 int main() {
@@ -347,6 +403,7 @@ int main() {
     probarAnimadoresSerializacionYOrden(dir);
     probarLienzoSpriteYPng(dir);
     probarInvalidacionTexturasYArbol();
+    probarExploradorSpritesDatos(dir);
 
     std::error_code ec;
     fs::remove_all(dir, ec);

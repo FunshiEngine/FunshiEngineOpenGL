@@ -18,6 +18,7 @@
 
 #include "../../Configuracion/EditorConfig.h"
 #include "../../Configuracion/ProjectPaths.h"
+#include "../../Localizacion/Localizacion.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "../../Objetos/Componentes/Juego2D/Animador2D.h"
@@ -559,6 +560,68 @@ void EditorAnimaciones::renderizarPantallaCompleta(float x, float y, float ancho
         ImGui::BeginChild("##AnimInspectorDer", ImVec2(0, altoRestante), true);
         dibujarInspectorDerecho(anchoDer);
         ImGui::EndChild();
+
+        ExploradorSpritesDatos::Resultado resSprites;
+        if (exploradorSprites_.dibujar(resSprites) && resSprites.confirmado &&
+            !resSprites.rutasRelativas.empty()) {
+            EstadoAnimacion* est = grafo_.buscarEstado(estadoSeleccionadoId_);
+            if (resSprites.rutasRelativas.size() == 1) {
+                if (est && est->tipo == TipoEstadoAnimacion::Sprite2D) {
+                    est->rutaTextura = resSprites.rutasRelativas[0];
+                    if (resSprites.comoSpritesheet) {
+                        est->columnas = std::max(1, resSprites.columnas);
+                        est->filas = std::max(1, resSprites.filas);
+                        est->primerFrame = 0;
+                        est->ultimoFrame = -1;
+                    }
+                    marcarSucio();
+                    mensajeEstado_ = "Sprite asignado: " + est->rutaTextura;
+                    mensajeEsError_ = false;
+                }
+            } else {
+                // Multi-seleccion: creamos un estado Sprite2D por cada imagen
+                // seleccionada (la primera puede completar el estado vacio actual).
+                float baseX = est ? est->posX : 120.0f;
+                float baseY = est ? est->posY : 120.0f;
+                int creados = 0;
+                for (std::size_t i = 0; i < resSprites.rutasRelativas.size(); ++i) {
+                    const std::string& ruta = resSprites.rutasRelativas[i];
+                    if (i == 0 && est && est->tipo == TipoEstadoAnimacion::Sprite2D &&
+                        est->rutaTextura.empty()) {
+                        est->rutaTextura = ruta;
+                        est->columnas = 1;
+                        est->filas = 1;
+                        est->primerFrame = 0;
+                        est->ultimoFrame = -1;
+                        ++creados;
+                        continue;
+                    }
+                    EstadoAnimacion nuevo;
+                    nuevo.id = grafo_.siguienteIdEstado();
+                    std::string baseNombre = fs::path(ruta).stem().string();
+                    if (baseNombre.empty())
+                        baseNombre = "Sprite_" + std::to_string(nuevo.id);
+                    nuevo.nombre = baseNombre;
+                    nuevo.tipo = TipoEstadoAnimacion::Sprite2D;
+                    nuevo.rutaTextura = ruta;
+                    nuevo.columnas = 1;
+                    nuevo.filas = 1;
+                    nuevo.primerFrame = 0;
+                    nuevo.ultimoFrame = -1;
+                    nuevo.posX = baseX + static_cast<float>(creados) * 210.0f;
+                    nuevo.posY = baseY + (creados > 0 ? 100.0f : 0.0f);
+                    nuevo.esInicial = grafo_.estados.empty();
+                    grafo_.estados.push_back(nuevo);
+                    estadoSeleccionadoId_ = nuevo.id;
+                    ++creados;
+                }
+                marcarSucio();
+                mensajeEstado_ = std::to_string(resSprites.rutasRelativas.size()) +
+                                 " sprites agregados al diagrama.";
+                mensajeEsError_ = false;
+            }
+            refrescarArchivosProyecto();
+        }
     }
     ImGui::End();
     ImGui::PopStyleVar();
@@ -1160,6 +1223,12 @@ void EditorAnimaciones::dibujarInspectorDerecho(float ancho) {
                     }
                 }
                 ImGui::EndCombo();
+            }
+            if (ImGui::Button(Localizacion::tr(Localizacion::Texto::ExplorarSprites),
+                              ImVec2(-1.0f, 0.0f))) {
+                exploradorSprites_.abrir(EditorConfig::raizAssetsFijada(),
+                                         est->rutaTextura, est->columnas,
+                                         est->filas);
             }
 
             if (ImGui::DragInt("Columnas", &est->columnas, 0.1f, 1, 256)) {
