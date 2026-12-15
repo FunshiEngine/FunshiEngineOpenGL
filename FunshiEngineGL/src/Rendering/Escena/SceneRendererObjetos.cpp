@@ -156,7 +156,11 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
             colliderTransform->gizmoHabilitado;
         if (collider &&
             (collider->estaVisibleEnEscena() || gizmoSeleccionado)) {
-            collider->dibujarCollider();
+            float colorCollider[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+            if (ctx.apariencia) {
+                AparienciaUtil::colorColliderEfectivo(*ctx.apariencia, colorCollider);
+            }
+            collider->dibujarCollider(colorCollider);
         }
     }
 }

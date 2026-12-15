@@ -181,6 +181,8 @@ void MenuView::renderizarOpciones() {
                 Widgets::campoColor(model->traducir(Texto::ColorCieloSuperior), ap.fondoSuperior));
             cambio |= static_cast<bool>(
                 Widgets::campoColor(model->traducir(Texto::ColorCieloInferior), ap.fondoInferior));
+            cambio |= static_cast<bool>(
+                Widgets::campoColor4(model->traducir(Texto::ColorCollider), ap.colorCollider));
             {
                 // El texto trae saltos de linea pensados para el ancho viejo: aca se ajusta solo.
                 std::string ayuda = model->traducir(Texto::AyudaBN);
