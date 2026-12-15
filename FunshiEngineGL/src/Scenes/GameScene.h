@@ -173,6 +173,7 @@ private:
     // estados (funcion de marco de F5/F6/F7).
     bool simulacionPausada = false;
     bool modoJuego = false;
+    bool simulacionEraModoJuego_ = false;
     bool resetSimulacionPendiente = false;
     int camaraActivaAlIniciar = -1;
     std::string directorioEscena_;

@@ -27,6 +27,7 @@
 #include <iostream>
 
 #include "../FunshiEngineGL/src/Input/AtajosEditor.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/ReglasSimulacion.h"
 #include "../FunshiEngineGL/src/States/ApplicationStateMachine.h"
 #include "../FunshiEngineGL/src/States/OrquestadorEstadoGUI.h"
 
@@ -345,6 +346,18 @@ void autoOcultarEditorAlSimular() {
           "en Juego tambien se consume una sola vez");
 }
 
+// --- #8: Regla pura de conservacion de cambios en Depuracion -----------------
+void reglasDeSimulacionAlDetener() {
+    CHECK(!ReglasSimulacion::debeRestaurarSnapshotAlDetener(false, false),
+          "en Depuracion sobre la misma escena se conservan los cambios");
+    CHECK(ReglasSimulacion::debeRestaurarSnapshotAlDetener(false, true),
+          "en Depuracion con cambio de escena se restaura para no pisar otra escena");
+    CHECK(ReglasSimulacion::debeRestaurarSnapshotAlDetener(true, false),
+          "en Juego sobre la misma escena siempre se restaura el snapshot");
+    CHECK(ReglasSimulacion::debeRestaurarSnapshotAlDetener(true, true),
+          "en Juego con cambio de escena siempre se restaura el snapshot");
+}
+
 } // namespace
 
 int main() {
@@ -362,6 +375,7 @@ int main() {
     resetNoSolicitadoFueraDeSimulacion();
     atajosFrenteAlCampoDeTexto();
     autoOcultarEditorAlSimular();
+    reglasDeSimulacionAlDetener();
 
     std::cout << "orquestador-estado-tests: " << total << " comprobaciones, "
               << fallos << " fallos." << std::endl;
