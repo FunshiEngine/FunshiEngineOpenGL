@@ -50,7 +50,7 @@ std::vector<Tramo> recolectarTramos(const Tilemap& tilemap) {
     const Tileset& ts = tilemap.getTileset();
 
     const auto esSolido = [&ts](std::uint32_t id) {
-        return id > 0 && id < ts.solido.size() && ts.solido[id] != 0;
+        return ts.esSolido(id);
     };
 
     for (int capa = 0; capa < tilemap.cantidadCapas(); ++capa) {
