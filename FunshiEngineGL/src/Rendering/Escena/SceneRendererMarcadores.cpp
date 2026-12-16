@@ -51,7 +51,8 @@ void SceneRenderer::dibujarMarcadorLuz(GameObject* object) {
 
 // Gizmo visual de una camara secundaria: frustum de vision alambre cian. La
 // camara activa no dibuja el suyo (seria visera en la propia vista).
-void SceneRenderer::dibujarMarcadorCamara(GameObject* object) {
+void SceneRenderer::dibujarMarcadorCamara(const FrameContext& ctx,
+                                          GameObject* object) {
     CameraComponent* camara = object->getComponent<CameraComponent>();
     Transform* transform = object->getGlobalTransform();
     if (!camara || !transform) return;
@@ -59,10 +60,15 @@ void SceneRenderer::dibujarMarcadorCamara(GameObject* object) {
     float modelArr[16];
     buildMatrixFromTransform(transform, modelArr);
 
-    ImGuiIO& io = ImGui::GetIO();
-    const float aspect = (io.DisplaySize.x > 0.f && io.DisplaySize.y > 0.f)
-                             ? io.DisplaySize.x / io.DisplaySize.y
-                             : 1.77f;
+    float aspect = 1.77f;
+    if (ctx.destinoAncho > 0 && ctx.destinoAlto > 0) {
+        aspect = static_cast<float>(ctx.destinoAncho) /
+                 static_cast<float>(ctx.destinoAlto);
+    } else if (ImGui::GetCurrentContext()) {
+        ImGuiIO& io = ImGui::GetIO();
+        if (io.DisplaySize.x > 0.f && io.DisplaySize.y > 0.f)
+            aspect = io.DisplaySize.x / io.DisplaySize.y;
+    }
 
     const float tanHalf =
         std::tan(camara->getFov() * 0.5f * 3.14159265358979f / 180.f);
@@ -105,8 +111,13 @@ void SceneRenderer::dibujarMarcadorCamara(GameObject* object) {
 }
 
 void SceneRenderer::dibujarGrillaEditor(const FrameContext& ctx,
-                                        const float camaraMundo[3]) {
+                                        const float camaraMundo[3],
+                                        const float projection[16]) {
     if (!ctx.mostrarGrilla) return;
+    if (ctx.modo2D) {
+        dibujarGrilla2D(ctx, camaraMundo, projection);
+        return;
+    }
     auto* gameObjects = ctx.gameObjects;
 
     if (!gameObjects || gameObjects->isEmpty()) return;
@@ -123,6 +134,82 @@ void SceneRenderer::dibujarGrillaEditor(const FrameContext& ctx,
 
         pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
     }
+}
+
+void SceneRenderer::dibujarGrilla2D(const FrameContext& ctx,
+                                    const float camaraMundo[3],
+                                    const float projection[16]) {
+    if (!camaraMundo || !projection) return;
+
+    float halfW = (std::fabs(projection[0]) > 1e-5f)
+                      ? 1.0f / std::fabs(projection[0])
+                      : 20.0f;
+    float halfH = (std::fabs(projection[5]) > 1e-5f)
+                      ? 1.0f / std::fabs(projection[5])
+                      : 12.0f;
+    halfW = std::clamp(halfW, 0.5f, 5000.0f);
+    halfH = std::clamp(halfH, 0.5f, 5000.0f);
+
+    float paso = 1.0f;
+    while ((halfH * 2.0f) / paso > 60.0f) paso *= 5.0f;
+    while ((halfW * 2.0f) / paso > 100.0f) paso *= 5.0f;
+
+    const float camX = camaraMundo[0];
+    const float camY = camaraMundo[1];
+    const int minIx = static_cast<int>(std::floor((camX - halfW) / paso)) - 1;
+    const int maxIx = static_cast<int>(std::ceil((camX + halfW) / paso)) + 1;
+    const int minIy = static_cast<int>(std::floor((camY - halfH) / paso)) - 1;
+    const int maxIy = static_cast<int>(std::ceil((camY + halfH) / paso)) + 1;
+    const float xInicio = static_cast<float>(minIx) * paso;
+    const float xFin = static_cast<float>(maxIx) * paso;
+    const float yInicio = static_cast<float>(minIy) * paso;
+    const float yFin = static_cast<float>(maxIy) * paso;
+
+    float fondo[3] = {0.0f, 0.0f, 0.0f};
+    colorFondo(ctx, fondo);
+    const float lum =
+        0.299f * fondo[0] + 0.587f * fondo[1] + 0.114f * fondo[2];
+    const float baseGris = (lum < 0.5f) ? 0.78f : 0.20f;
+    const float colorMenor[4] = {baseGris, baseGris, baseGris, 0.14f};
+    const float colorMayor[4] = {baseGris, baseGris, baseGris, 0.28f};
+    const float colorEjeX[4] = {0.86f, 0.30f, 0.30f, 0.65f};
+    const float colorEjeY[4] = {0.30f, 0.78f, 0.38f, 0.65f};
+
+    LineBuilder menores;
+    LineBuilder mayores;
+    LineBuilder ejes;
+
+    for (int ix = minIx; ix <= maxIx; ++ix) {
+        const float x = static_cast<float>(ix) * paso;
+        const float a[3] = {x, yInicio, 0.0f};
+        const float b[3] = {x, yFin, 0.0f};
+        if (ix == 0) {
+            ejes.agregarSegmento(a, b, colorEjeY);
+        } else if (ix % 5 == 0) {
+            mayores.agregarSegmento(a, b, colorMayor);
+        } else {
+            menores.agregarSegmento(a, b, colorMenor);
+        }
+    }
+    for (int iy = minIy; iy <= maxIy; ++iy) {
+        const float y = static_cast<float>(iy) * paso;
+        const float a[3] = {xInicio, y, 0.0f};
+        const float b[3] = {xFin, y, 0.0f};
+        if (iy == 0) {
+            ejes.agregarSegmento(a, b, colorEjeX);
+        } else if (iy % 5 == 0) {
+            mayores.agregarSegmento(a, b, colorMayor);
+        } else {
+            menores.agregarSegmento(a, b, colorMenor);
+        }
+    }
+
+    backend_.setBlendMode(Rendering::Backend::BlendMode::Alpha);
+    backend_.setDepthMask(false);
+    if (!menores.vacio()) lineRenderer().dibujar(menores, marcadoresBatch_, nullptr, 1.0f);
+    if (!mayores.vacio()) lineRenderer().dibujar(mayores, marcadoresBatch_, nullptr, 1.3f);
+    if (!ejes.vacio()) lineRenderer().dibujar(ejes, marcadoresBatch_, nullptr, 1.8f);
+    backend_.setDepthMask(true);
 }
 
 void SceneRenderer::dibujarGrilla(const FrameContext& ctx, GameObject* object,

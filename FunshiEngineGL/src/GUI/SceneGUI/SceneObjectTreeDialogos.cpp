@@ -225,6 +225,128 @@ void SceneObjectTree::applyDeferredOperations() {
     archivoSoltado_.clear();
     objetoDestinoArchivo_ = nullptr;
 
+    // Componente arrastrado desde el Inspector y soltado sobre un GameObject:
+    // se clona y se asigna al destino con soporte de deshacer (Ctrl+Z).
+    if (componenteSoltado_ && objetoDestinoComponente_ && editor && scene &&
+        scene->contains(objetoDestinoComponente_) &&
+        objetoDestinoComponente_ != scene->getRoot()) {
+        GameObject* origen = scene->getObjectByID(origenObjetoComponente_);
+        GameObject* destino = objetoDestinoComponente_;
+        Component* comp = componenteSoltado_;
+        ListaDE<Component*>* listaOrigen = origen ? origen->getComponents() : nullptr;
+        if (origen && origen != destino && listaOrigen &&
+            listaOrigen->isElement(comp)) {
+            const std::string tipo = nombreSimpleTipo(typeid(*comp));
+            const DescriptorComponente* desc =
+                CatalogoComponentes::instancia().buscar(tipo);
+            const bool bloqueadoPorRaiz = desc && desc->soloRaiz;
+            const bool cumplePrerequisito =
+                !desc || !desc->prerequisito || desc->prerequisito(*destino);
+            if (!bloqueadoPorRaiz && cumplePrerequisito) {
+                if (tipo == "Transform") {
+                    Transform* tOrigen = dynamic_cast<Transform*>(comp);
+                    Transform* tDestino = destino->getComponent<Transform>();
+                    if (tOrigen && tDestino) {
+                        const float* p = tOrigen->getTranslatef();
+                        const float* r = tOrigen->getRotatef();
+                        const float* s = tOrigen->getScalef();
+                        if (comandos) {
+                            auto cmd = std::make_unique<TransformComando>(
+                                editor, destino, scene);
+                            cmd->setNuevoEstado(p[0], p[1], p[2], r[0], r[1],
+                                                r[2], r[3], s[0], s[1], s[2]);
+                            comandos->ejecutar(std::move(cmd));
+                        } else {
+                            tDestino->setTranslatef(p[0], p[1], p[2]);
+                            tDestino->setRotatef(r[0], r[1], r[2], r[3]);
+                            tDestino->setScalef(s[0], s[1], s[2]);
+                            if (RigidBody* rb = destino->getComponent<RigidBody>())
+                                rb->syncGameObjectToPhysics();
+                            if (events)
+                                events->publish(
+                                    {SceneEventType::ComponentChanged, destino, nullptr});
+                        }
+                    }
+                } else {
+                    std::unique_ptr<Component> clon =
+                        ClonadorObjetos::clonarComponente(comp, *destino);
+                    if (clon) {
+                        if (Model* modelo = dynamic_cast<Model*>(clon.get())) {
+                            modelo->setAssetManager(editor->getAssetManager());
+                        }
+                        const bool repetible = (tipo == "Script");
+                        if (!repetible && destino->hasComponent(tipo)) {
+                            if (comandos) {
+                                comandos->ejecutar(
+                                    std::make_unique<QuitarComponenteComando>(
+                                        editor, destino, tipo, scene));
+                            } else if (Component* prev =
+                                           destino->getComponentByName(tipo)) {
+                                editor->removeComponent(destino, prev);
+                            }
+                        }
+                        if (comandos) {
+                            comandos->ejecutar(
+                                std::make_unique<AgregarComponenteComando>(
+                                    editor, destino, std::move(clon), scene));
+                        } else {
+                            editor->addComponent(destino, std::move(clon));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    origenObjetoComponente_ = -1;
+    componenteSoltado_ = nullptr;
+    objetoDestinoComponente_ = nullptr;
+
+    if (crearSimplePendiente_ || crearUiPendiente_) {
+        const bool simple = crearSimplePendiente_;
+        const bool ui = crearUiPendiente_;
+        const MenuCrearInterfaz::ElementoUI elementoUi = elementoUiPendiente_;
+        GameObject* padre = padreCreacionPendiente_;
+        crearSimplePendiente_ = false;
+        crearUiPendiente_ = false;
+        padreCreacionPendiente_ = nullptr;
+
+        if (editor && scene) {
+            GameObject* raiz = scene->getRoot();
+            if (!padre || !scene->contains(padre)) padre = raiz;
+
+            auto expandirAncestros = [this, raiz](GameObject* hijo) {
+                for (Entity* p = hijo ? hijo->getParentEntity() : nullptr; p;
+                     p = p->getParentEntity()) {
+                    GameObject* go = dynamic_cast<GameObject*>(p);
+                    if (go && go != raiz) {
+                        openNodeIds_.insert(go->getId());
+                        sincronizarAperturaImGui_ = true;
+                    }
+                }
+            };
+
+            if (simple && comandos) {
+                auto comando = std::make_unique<CrearObjetoComando>(
+                    editor, scene,
+                    GameObjectFactory::createSimpleObject(raiz),
+                    padre);
+                CrearObjetoComando* cmd = comando.get();
+                comandos->ejecutar(std::move(comando));
+                if (GameObject* creado = scene->getObjectByID(cmd->idCreado())) {
+                    expandirAncestros(creado);
+                    editor->selectObject(creado);
+                    anclaSeleccion_ = creado;
+                }
+            } else if (ui) {
+                if (GameObject* creado = MenuCrearInterfaz::crear(
+                        editor, scene, elementoUi, padre, true)) {
+                    expandirAncestros(creado);
+                    anclaSeleccion_ = creado;
+                }
+            }
+        }
+    }
+
     if (objetoADesanidar) {
         GameObject* raiz = scene ? scene->getRoot() : nullptr;
         if (editor && comandos && raiz)

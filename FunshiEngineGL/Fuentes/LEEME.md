@@ -10,6 +10,7 @@ demanda, asi que la fuente japonesa no infla el atlas hasta que se usan.
 |---------|-------|--------|----------|
 | `NotoSans-Regular.ttf` | latin (es, en, pt, de) y cirilico (ru) | github.com/notofonts/notofonts.github.io (`fonts/NotoSans/hinted/ttf/`) | SIL OFL 1.1 (`OFL-NotoSans.txt`) |
 | `NotoSans-Bold.ttf` | la misma cobertura que la Regular, en negrita (títulos de las cajas del Inspector) | github.com/notofonts/notofonts.github.io (`fonts/NotoSans/hinted/ttf/`) | SIL OFL 1.1 (`OFL-NotoSans.txt`) |
+| `NotoSansMono-Regular.ttf` | fuente monoespaciada (latín, cirílico, símbolos y cajas) para la terminal integrada | github.com/notofonts/notofonts.github.io (`fonts/NotoSansMono/hinted/ttf/`) | SIL OFL 1.1 (`OFL-NotoSans.txt`) |
 | `NotoSansJP-Regular.otf` | japones (kana y kanji) | github.com/notofonts/noto-cjk (`Sans/SubsetOTF/JP/`) | SIL OFL 1.1 (`OFL-NotoSansCJK.txt`) |
 
 Se buscan junto al ejecutable como `Imagenes/` (ver `GUI/Tema/FuentesEditor`).

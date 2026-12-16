@@ -1321,22 +1321,134 @@ void TextEditor::EnterCharacter(ImWchar aChar, bool aShift)
 
 	assert(!mLines.empty());
 
+	if (aChar == '\t' && aShift)
+	{
+		// Shift+Tab en una sola linea: desindenta un nivel al inicio de la linea.
+		auto& line = mLines[coord.mLine];
+		int quitar = 0;
+		if (!line.empty())
+		{
+			if (line.front().mChar == '\t')
+				quitar = 1;
+			else
+			{
+				const int paso = mTabSize > 0 ? mTabSize : 4;
+				while (quitar < paso && quitar < (int)line.size() && line[quitar].mChar == ' ')
+					++quitar;
+			}
+		}
+		if (quitar > 0)
+		{
+			const Coordinates inicioLinea(coord.mLine, 0);
+			const Coordinates finQuitar(coord.mLine, GetCharacterColumn(coord.mLine, quitar));
+			u.mRemovedStart = inicioLinea;
+			u.mRemovedEnd = finQuitar;
+			u.mRemoved = GetText(inicioLinea, finQuitar);
+			line.erase(line.begin(), line.begin() + quitar);
+			const int colNueva = std::max(0, coord.mColumn - finQuitar.mColumn);
+			SetCursorPosition(Coordinates(coord.mLine, colNueva));
+			u.mAdded.clear();
+			u.mAddedStart = inicioLinea;
+			u.mAddedEnd = inicioLinea;
+			u.mAfter = mState;
+			AddUndo(u);
+			mTextChanged = true;
+			Colorize(coord.mLine - 1, 3);
+			EnsureCursorVisible();
+		}
+		return;
+	}
+
 	if (aChar == '\n')
 	{
+		const int cindex = GetCharacterIndex(coord);
+		std::string baseIndent;
+		bool aumentarNivel = false;
+		bool dividirCierre = false;
+		{
+			const auto& srcLine = mLines[coord.mLine];
+			if (mLanguageDefinition.mAutoIndentation)
+			{
+				const int limiteIndent = std::min(cindex, (int)srcLine.size());
+				for (int it = 0; it < limiteIndent && isascii(srcLine[it].mChar) && isblank(srcLine[it].mChar); ++it)
+					baseIndent.push_back((char)srcLine[it].mChar);
+
+				char ultimoNoBlanco = '\0';
+				for (int it = std::min(cindex, (int)srcLine.size()) - 1; it >= 0; --it)
+				{
+					const unsigned char ch = (unsigned char)srcLine[it].mChar;
+					if (ch != ' ' && ch != '\t')
+					{
+						ultimoNoBlanco = (char)ch;
+						break;
+					}
+				}
+				aumentarNivel = (ultimoNoBlanco == '{' || ultimoNoBlanco == '[' ||
+				                 ultimoNoBlanco == '(' || ultimoNoBlanco == ':');
+
+				if (ultimoNoBlanco == '{' || ultimoNoBlanco == '[' || ultimoNoBlanco == '(')
+				{
+					const char cierreEsperado = (ultimoNoBlanco == '{') ? '}'
+					                          : (ultimoNoBlanco == '[') ? ']' : ')';
+					for (int it = cindex; it < (int)srcLine.size(); ++it)
+					{
+						const unsigned char ch = (unsigned char)srcLine[it].mChar;
+						if (ch == ' ' || ch == '\t') continue;
+						dividirCierre = ((char)ch == cierreEsperado);
+						break;
+					}
+				}
+			}
+		}
+
+		std::string pasoIndent;
+		if (aumentarNivel)
+		{
+			const bool usaTabs = (baseIndent.find('\t') != std::string::npos);
+			if (usaTabs)
+				pasoIndent = "\t";
+			else
+				pasoIndent.assign(mTabSize > 0 ? (size_t)mTabSize : 4u, ' ');
+		}
+		const std::string indentNueva = baseIndent + pasoIndent;
+
 		InsertLine(coord.mLine + 1);
+		if (dividirCierre)
+			InsertLine(coord.mLine + 2);
+
 		auto& line = mLines[coord.mLine];
 		auto& newLine = mLines[coord.mLine + 1];
 
-		if (mLanguageDefinition.mAutoIndentation)
-			for (size_t it = 0; it < line.size() && isascii(line[it].mChar) && isblank(line[it].mChar); ++it)
-				newLine.push_back(line[it]);
+		for (char ch : indentNueva)
+			newLine.push_back(Glyph(ch, PaletteIndex::Default));
 
 		const size_t whitespaceSize = newLine.size();
-		auto cindex = GetCharacterIndex(coord);
-		newLine.insert(newLine.end(), line.begin() + cindex, line.end());
-		line.erase(line.begin() + cindex, line.begin() + line.size());
-		SetCursorPosition(Coordinates(coord.mLine + 1, GetCharacterColumn(coord.mLine + 1, (int)whitespaceSize)));
-		u.mAdded = (char)aChar;
+		if (dividirCierre)
+		{
+			auto& closingLine = mLines[coord.mLine + 2];
+			for (char ch : baseIndent)
+				closingLine.push_back(Glyph(ch, PaletteIndex::Default));
+			closingLine.insert(closingLine.end(), line.begin() + cindex, line.end());
+			line.erase(line.begin() + cindex, line.end());
+			SetCursorPosition(Coordinates(coord.mLine + 1, GetCharacterColumn(coord.mLine + 1, (int)whitespaceSize)));
+			u.mAdded = "\n" + indentNueva + "\n" + baseIndent;
+			u.mAddedEnd = Coordinates(coord.mLine + 2, GetCharacterColumn(coord.mLine + 2, (int)baseIndent.size()));
+		}
+		else
+		{
+			newLine.insert(newLine.end(), line.begin() + cindex, line.end());
+			line.erase(line.begin() + cindex, line.end());
+			SetCursorPosition(Coordinates(coord.mLine + 1, GetCharacterColumn(coord.mLine + 1, (int)whitespaceSize)));
+			u.mAdded = "\n" + indentNueva;
+			u.mAddedEnd = GetActualCursorCoordinates();
+		}
+
+		mTextChanged = true;
+		u.mAfter = mState;
+		AddUndo(u);
+		Colorize(coord.mLine - 1, dividirCierre ? 4 : 3);
+		EnsureCursorVisible();
+		return;
 	}
 	else
 	{
@@ -1347,6 +1459,54 @@ void TextEditor::EnterCharacter(ImWchar aChar, bool aShift)
 			buf[e] = '\0';
 			auto& line = mLines[coord.mLine];
 			auto cindex = GetCharacterIndex(coord);
+
+			// Desindentado automatico al escribir un cierre ('}', ']', ')') en una
+			// linea que solo tiene sangria antes del cursor.
+			if (mLanguageDefinition.mAutoIndentation && !mOverwrite && u.mRemoved.empty() &&
+			    (aChar == '}' || aChar == ']' || aChar == ')') && cindex > 0)
+			{
+				bool soloSangria = true;
+				for (int it = 0; it < cindex && it < (int)line.size(); ++it)
+				{
+					const unsigned char ch = (unsigned char)line[it].mChar;
+					if (ch != ' ' && ch != '\t')
+					{
+						soloSangria = false;
+						break;
+					}
+				}
+				if (soloSangria)
+				{
+					int quitar = 0;
+					if (line[cindex - 1].mChar == '\t')
+					{
+						quitar = 1;
+					}
+					else if (line[cindex - 1].mChar == ' ')
+					{
+						const int paso = mTabSize > 0 ? mTabSize : 4;
+						quitar = std::min(cindex, ((cindex - 1) % paso) + 1);
+						for (int k = 0; k < quitar; ++k)
+						{
+							if (line[cindex - 1 - k].mChar != ' ')
+							{
+								quitar = k;
+								break;
+							}
+						}
+					}
+					if (quitar > 0)
+					{
+						const Coordinates desde(coord.mLine, GetCharacterColumn(coord.mLine, cindex - quitar));
+						u.mRemovedStart = desde;
+						u.mRemovedEnd = coord;
+						u.mRemoved = GetText(desde, coord);
+						line.erase(line.begin() + (cindex - quitar), line.begin() + cindex);
+						cindex -= quitar;
+						u.mAddedStart = desde;
+					}
+				}
+			}
 
 			if (mOverwrite && cindex < (int)line.size())
 			{

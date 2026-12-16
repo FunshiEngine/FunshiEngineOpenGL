@@ -110,14 +110,18 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
     if (managerGUI) {
         vigilanteEscena_ = std::make_unique<VigilanteEscenaExterna>();
         tokenEventosDirty_ = events.subscribe([this](const SceneEvent& ev) {
-            if (cargandoEscena_ || start || !vigilanteEscena_) return;
+            if (cargandoEscena_ || !vigilanteEscena_) return;
             switch (ev.type) {
                 case SceneEventType::ObjectCreated:
                 case SceneEventType::ObjectDeleted:
                 case SceneEventType::ObjectReparented:
                 case SceneEventType::ComponentChanged:
                 case SceneEventType::ComponentStructureChanged:
-                    vigilanteEscena_->fijarCambiosSinGuardar(true);
+                    if (start) {
+                        if (!modoJuego) edicionEnDepuracion_ = true;
+                    } else {
+                        vigilanteEscena_->fijarCambiosSinGuardar(true);
+                    }
                     break;
                 default:
                     break;

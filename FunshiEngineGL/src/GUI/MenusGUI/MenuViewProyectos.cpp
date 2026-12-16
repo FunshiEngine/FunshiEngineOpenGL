@@ -89,12 +89,6 @@ void dibujarEscena2D(bool elegida) {
     dl->AddConvexPolyFilled(colinaIzq, 3, colFondo1);
     dl->AddConvexPolyFilled(colinaDer, 3, colFondo2);
 
-    // Nube minimalista plana arriba a la izquierda (libre del check de arriba-derecha).
-    const ImU32 colNube = conAlfa(txt, 0.13f);
-    dl->AddRectFilled(pt(0.14f, 0.22f), pt(0.30f, 0.30f), colNube, Ui::px(4.0f));
-    dl->AddCircleFilled(pt(0.19f, 0.22f), Ui::px(5.0f), colNube);
-    dl->AddCircleFilled(pt(0.25f, 0.23f), Ui::px(4.0f), colNube);
-
     // Suelo plano inferior y dos plataformas escalonadas.
     const ImU32 colSuelo = mezclar(fondo, txt, 0.28f, 1.0f);
     const ImU32 colBordeSuelo = mezclar(fondo, txt, 0.46f, 1.0f);
@@ -219,34 +213,38 @@ void dibujarEscena3D(bool elegida) {
         dl->AddLine(ImVec2(a.x, y), ImVec2(b.x, y), conAlfa(txt, 0.08f + t * 0.10f), 1.0f);
     }
 
-    // Bloque 3D isometrico/sombreado a la derecha (refuerza volumen).
-    const ImVec2 blk(a.x + w * 0.76f, a.y + h * 0.67f);
-    const float bx = Ui::px(12.0f);
-    const float by = Ui::px(5.5f);
-    const float bz = Ui::px(13.0f);
-    dl->AddEllipseFilled(ImVec2(blk.x, blk.y + bz * 0.55f), ImVec2(bx * 1.05f, by * 0.85f),
-                         conAlfa(fondo, 0.50f));
-    const ImVec2 caraSup[] = {
-        ImVec2(blk.x, blk.y - by - bz * 0.45f),
-        ImVec2(blk.x + bx, blk.y - bz * 0.45f),
-        ImVec2(blk.x, blk.y + by - bz * 0.45f),
-        ImVec2(blk.x - bx, blk.y - bz * 0.45f),
+    // Cubo 3D alineado en perspectiva de 1 punto hacia el mismo punto de fuga
+    // de la grilla (base paralela a las filas horizontales y profundidad hacia `fuga`).
+    const auto haciaFuga = [&](ImVec2 p, float d) {
+        return ImVec2(p.x + (fuga.x - p.x) * d, p.y + (fuga.y - p.y) * d);
     };
-    const ImVec2 caraIzq[] = {
-        ImVec2(blk.x - bx, blk.y - bz * 0.45f),
-        ImVec2(blk.x, blk.y + by - bz * 0.45f),
-        ImVec2(blk.x, blk.y + by + bz * 0.55f),
-        ImVec2(blk.x - bx, blk.y + bz * 0.55f),
+    const float ladoCubo = Ui::px(18.0f);
+    const float x0 = a.x + w * 0.72f;
+    const float x1 = x0 + ladoCubo;
+    const float yBot = a.y + h * 0.81f;
+    const float yTop = yBot - ladoCubo;
+    const float profCubo = 0.32f;
+    const ImVec2 fTL(x0, yTop), fTR(x1, yTop), fBR(x1, yBot), fBL(x0, yBot);
+    const ImVec2 bTL = haciaFuga(fTL, profCubo);
+    const ImVec2 bTR = haciaFuga(fTR, profCubo);
+    const ImVec2 bBL = haciaFuga(fBL, profCubo);
+    const ImVec2 bBR = haciaFuga(fBR, profCubo);
+
+    const ImVec2 sombraCubo[] = {
+        ImVec2(fBL.x + Ui::px(1.5f), fBL.y + Ui::px(1.0f)),
+        ImVec2(fBR.x + Ui::px(3.5f), fBR.y + Ui::px(1.0f)),
+        ImVec2(bBR.x + Ui::px(2.5f), bBR.y + Ui::px(1.0f)),
+        ImVec2(bBL.x + Ui::px(1.0f), bBL.y + Ui::px(1.0f)),
     };
-    const ImVec2 caraDer[] = {
-        ImVec2(blk.x, blk.y + by - bz * 0.45f),
-        ImVec2(blk.x + bx, blk.y - bz * 0.45f),
-        ImVec2(blk.x + bx, blk.y + bz * 0.55f),
-        ImVec2(blk.x, blk.y + by + bz * 0.55f),
-    };
+    dl->AddConvexPolyFilled(sombraCubo, 4, conAlfa(fondo, 0.50f));
+    const ImVec2 caraSup[] = {bTL, bTR, fTR, fTL};
+    const ImVec2 caraIzq[] = {bTL, fTL, fBL, bBL};
+    const ImVec2 caraFrente[] = {fTL, fTR, fBR, fBL};
     dl->AddConvexPolyFilled(caraSup, 4, mezclar(fondo, txt, 0.44f, 1.0f));
-    dl->AddConvexPolyFilled(caraIzq, 4, mezclar(fondo, txt, 0.28f, 1.0f));
-    dl->AddConvexPolyFilled(caraDer, 4, mezclar(fondo, txt, 0.18f, 1.0f));
+    dl->AddConvexPolyFilled(caraIzq, 4, mezclar(fondo, txt, 0.20f, 1.0f));
+    dl->AddConvexPolyFilled(caraFrente, 4, mezclar(fondo, txt, 0.31f, 1.0f));
+    dl->AddLine(fTL, fTR, conAlfa(txt, 0.22f), 1.0f);
+    dl->AddLine(fTL, fBL, conAlfa(txt, 0.18f), 1.0f);
 
     // Cristal 3D lejano en la linea de profundidad (acento + sombra proyectada).
     const ImVec2 objC(a.x + w * 0.56f, a.y + h * 0.52f);
@@ -288,6 +286,11 @@ void dibujarEscena3D(bool elegida) {
     dl->AddCircleFilled(cCab, rCab, conAlfa(txt, 0.96f));
     dl->AddCircleFilled(ImVec2(cCab.x - rCab * 0.25f, cCab.y - rCab * 0.25f),
                         rCab * 0.32f, IM_COL32(255, 255, 255, 55));
+    const ImU32 colOjo = conAlfa(fondo, 0.95f);
+    dl->AddCircleFilled(ImVec2(cCab.x + Ui::px(1.0f), cCab.y - Ui::px(0.5f)),
+                        Ui::px(1.2f), colOjo);
+    dl->AddCircleFilled(ImVec2(cCab.x + Ui::px(3.6f), cCab.y - Ui::px(0.5f)),
+                        Ui::px(1.2f), colOjo);
 
     // Mini ejes 3D (X, Y, Z) discretos abajo a la izquierda.
     const ImVec2 orig(a.x + Ui::px(12.0f), a.y + h - Ui::px(10.0f));

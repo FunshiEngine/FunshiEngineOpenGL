@@ -266,6 +266,35 @@ int main() {
             }
         }
     }
+
+    // 9. Entorno TERM/COLORTERM para TUIs modernas y escritura segura tras exit (sin SIGPIPE).
+    {
+        TerminalSession sesionEnv;
+        std::string errorEnv;
+        const bool okEnv = sesionEnv.iniciar(shellDeLaPlataforma(), directorio,
+                                             80, 24, errorEnv);
+        CHECK(okEnv, "iniciar sesion para verificar TERM/COLORTERM (" + errorEnv + ")");
+        if (okEnv) {
+            sesionEnv.escribir("printf 'ENV:%s:%s\\n' \"$TERM\" \"$COLORTERM\"\nexit 0\n");
+            std::string salidaEnv;
+            const auto limite =
+                std::chrono::steady_clock::now() + std::chrono::milliseconds(5000);
+            while (std::chrono::steady_clock::now() < limite) {
+                salidaEnv += sesionEnv.leerSalida();
+                if (salidaEnv.find("ENV:xterm-256color:truecolor") != std::string::npos &&
+                    !sesionEnv.estaActiva())
+                    break;
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+            CHECK(salidaEnv.find("ENV:xterm-256color:truecolor") != std::string::npos,
+                  "la shell hereda TERM=xterm-256color y COLORTERM=truecolor");
+            // Escribir cuando el hijo ya termino no debe disparar SIGPIPE.
+            (void)sesionEnv.escribir("despues_de_exit\n");
+            CHECK(true, "escribir tras salida del proceso hijo no dispara SIGPIPE");
+            CHECK(detenerConTimeout(sesionEnv, 5000),
+                  "detener() tras salida limpia regresa rapido");
+        }
+    }
 #endif
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total

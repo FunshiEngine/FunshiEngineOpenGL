@@ -206,6 +206,26 @@ void SettingsTilemap::dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herrami
         if (indice >= 0) capaActiva_ = indice;
     }
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr(Texto::AnchoXAltoCeldasDe));
+
+    // Transform local de la capa activa (posicion XYZ, rotacion Z y escala XY).
+    if (const CapaTilemap* activa = tilemap->capa(capaActiva_)) {
+        ImGui::Separator();
+        ImGui::PushID(capaActiva_);
+        float pos[3] = {activa->posicion[0], activa->posicion[1], activa->posicion[2]};
+        if (Widgets::campoVector3(tr(Texto::Posicion), pos, 0.1f)) {
+            tilemap->setCapaPosicion(capaActiva_, pos[0], pos[1], pos[2]);
+        }
+        float rotZ = activa->rotacionZ;
+        if (Widgets::campoVector(tr(Texto::Rotacion), &rotZ, 1, 0.5f)) {
+            tilemap->setCapaRotacionZ(capaActiva_, rotZ);
+        }
+        float esc[2] = {activa->escala[0], activa->escala[1]};
+        if (Widgets::campoVector2(tr(Texto::Escala), esc, 0.05f)) {
+            tilemap->setCapaEscala(capaActiva_, esc[0], esc[1]);
+        }
+        ImGui::PopID();
+    }
+
     if (herramienta) herramienta->setCapa(capaActiva_);
 }
 

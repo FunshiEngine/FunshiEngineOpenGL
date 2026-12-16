@@ -19,6 +19,7 @@
 #include "ContentFolderInterfaceDetalle.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../EditorTexto/DocumentoTexto.h"
+#include "../../Configuracion/AppsPorExtension.h"
 #include "../../Events/EditorEventBus.h"
 #include "../Tema/Escala.h"
 #include "../Widgets/Widgets.h"
@@ -292,8 +293,44 @@ void ContentFolderInterface::recorrer(const std::string& path) {
         Widgets::tarjeta(minimo, maximo, icono, nombre.c_str(), tipo.c_str(),
                          seleccionado_ == fullPath, ImGui::IsItemHovered());
 
-        // Menu contextual de la celda -> Renombrar / Eliminar (archivo o carpeta).
+        // Menu contextual de la celda -> Abrir / Configurar app / Renombrar / Eliminar.
         if (ImGui::BeginPopupContextItem("PopRenombrar")) {
+            if (!esCarpeta && DocumentoTexto::esEditable(fullPath)) {
+                const std::string extNorm = AppsPorExtension::normalizarExtension(extension);
+                const std::string appExt = AppsPorExtension::obtener(extNorm);
+                if (eventoArchivos_ && ImGui::MenuItem("Abrir en Editor de texto")) {
+                    EditorEvent ev;
+                    ev.type = EditorEventType::AbrirEnEditorTexto;
+                    ev.ruta = fullPath;
+                    eventoArchivos_->publish(ev);
+                    ImGui::CloseCurrentPopup();
+                }
+                if (!appExt.empty()) {
+                    const std::string lblApp =
+                        "Abrir con " + AppsPorExtension::nombreLegible(appExt);
+                    if (ImGui::MenuItem(lblApp.c_str())) {
+                        if (!FileManager::abrirConAppExterna(appExt, fullPath) && eventoArchivos_) {
+                            EditorEvent ev;
+                            ev.type = EditorEventType::AbrirEnEditorTexto;
+                            ev.ruta = fullPath;
+                            eventoArchivos_->publish(ev);
+                        }
+                        ImGui::CloseCurrentPopup();
+                    }
+                }
+                if (!extNorm.empty()) {
+                    const std::string lblConfig =
+                        "Establecer app por defecto (" + extNorm + ")...";
+                    if (ImGui::MenuItem(lblConfig.c_str())) {
+                        extensionConfigApp_ = extNorm;
+                        std::snprintf(comandoAppExtension_, sizeof(comandoAppExtension_), "%s",
+                                      appExt.c_str());
+                        abrirPopupAppExtension_ = true;
+                        ImGui::CloseCurrentPopup();
+                    }
+                }
+                ImGui::Separator();
+            }
             if (ImGui::MenuItem(Localizacion::etiqueta(Texto::Renombrar).c_str())) {
                 // El modal compartido se encarga del disco y del aviso a la
                 // escena; aca solo se le pasa el elemento y su nombre actual.
@@ -376,10 +413,15 @@ void ContentFolderInterface::recorrer(const std::string& path) {
                     abrir.ruta = fullPath;
                     eventoArchivos_->publish(abrir);
                 } else if (DocumentoTexto::esEditable(fullPath) && eventoArchivos_) {
-                    EditorEvent abrir;
-                    abrir.type = EditorEventType::AbrirEnEditorTexto;
-                    abrir.ruta = fullPath;
-                    eventoArchivos_->publish(abrir);
+                    const std::string appExt = AppsPorExtension::obtener(extension);
+                    if (!appExt.empty() && FileManager::abrirConAppExterna(appExt, fullPath)) {
+                        // Abierto con la aplicacion externa configurada para esta extension.
+                    } else {
+                        EditorEvent abrir;
+                        abrir.type = EditorEventType::AbrirEnEditorTexto;
+                        abrir.ruta = fullPath;
+                        eventoArchivos_->publish(abrir);
+                    }
                 } else {
                     FileManager::abrirConAppPredeterminada(fullPath);
                 }

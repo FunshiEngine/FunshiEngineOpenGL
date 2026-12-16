@@ -40,6 +40,8 @@ void GameScene::saveScene(const std::string& filename) {
         vigilanteEscena_->marcarSincronizadoConDisco();
         recargaExternaPendiente_ = false;
     }
+    cambiosAntesDeSimulacion_ = false;
+    edicionEnDepuracion_ = false;
     if (editorController && editorController->getGestorComandos()) {
         ultimoTamUndo_ = editorController->getGestorComandos()->cantidadDeshacer();
     }
@@ -150,6 +152,14 @@ bool GameScene::snapshotSimulacionDisponible() const {
 
 bool GameScene::restaurarSnapshotSimulacion() {
     if (!sceneSerializer || !snapshotSimulacionDisponible()) return false;
+
+    struct GuardCargaSnapshot {
+        bool& bandera;
+        bool previo;
+        explicit GuardCargaSnapshot(bool& b) : bandera(b), previo(b) { bandera = true; }
+        ~GuardCargaSnapshot() { bandera = previo; }
+    };
+    const GuardCargaSnapshot guardCarga(cargandoEscena_);
 
     const int idSeleccionadoPrevio =
         (selecteableGUI && selecteableGUI->getReturnableEntity())
@@ -333,12 +343,20 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
     configurarResolverObjetosEditor();
     if (assetManager) assetManager->clearUnusedMeshes();
     if (textureManager) textureManager->clearUnusedTextures();
+    if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
+        for (auto* p = objs->first(); p != nullptr;
+             p = (p != objs->last()) ? objs->next(p) : nullptr) {
+            if (GameObject* o = p->getElement()) o->setDirty(false);
+        }
+    }
     if (vigilanteEscena_) {
         vigilanteEscena_->configurar(directorioMemoryProyecto_, rutaEscenaTxt_,
                                      directorioEscena_);
         vigilanteEscena_->fijarCambiosSinGuardar(false);
         recargaExternaPendiente_ = false;
     }
+    cambiosAntesDeSimulacion_ = false;
+    edicionEnDepuracion_ = false;
     if (editorController && editorController->getGestorComandos()) {
         ultimoTamUndo_ = editorController->getGestorComandos()->cantidadDeshacer();
     }

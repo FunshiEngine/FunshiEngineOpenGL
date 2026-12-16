@@ -37,6 +37,7 @@
 #include "../FunshiEngineGL/src/Exportador/ConfigJuegoExportado.h"
 #include "../FunshiEngineGL/src/Exportador/EstadoExportacion.h"
 #include "../FunshiEngineGL/src/Exportador/GameExporter.h"
+#include "../FunshiEngineGL/src/Exportador/IconoYFirmaExportacion.h"
 #include "../FunshiEngineGL/src/Exportador/ImportacionesPE.h"
 #include "../FunshiEngineGL/src/Exportador/PrecondicionesExportacion.h"
 #include "../FunshiEngineGL/src/GUI/Export/ExportDialog.h"
@@ -409,9 +410,10 @@ static void comprobarManifiestoExportado() {
     origen.modoJuego = true;
     origen.dimension = DimensionProyecto::DosD;
     origen.camaraActivaId = 7;
+    origen.icono = "icon.png";
 
     CHECK(ConfigJuegoExportado::escribir(ruta, origen),
-          "se escribe JuegoExportado.json con dimension y camara activa");
+          "se escribe JuegoExportado.json con dimension, camara activa e icono");
 
     ConfigJuegoExportado::Datos leido;
     CHECK(ConfigJuegoExportado::leer(ruta, leido),
@@ -422,6 +424,8 @@ static void comprobarManifiestoExportado() {
           "el manifiesto conserva dimension 2D");
     CHECK(leido.camaraActivaId == 7,
           "el manifiesto conserva camaraActivaId");
+    CHECK(leido.icono == "icon.png",
+          "el manifiesto conserva la ruta relativa del icono");
 
     // Compatibilidad hacia atras: un manifiesto viejo sin dimension/camara
     // cae a 3D y seleccion automatica (-1).
@@ -433,8 +437,77 @@ static void comprobarManifiestoExportado() {
     CHECK(ConfigJuegoExportado::leer(ruta, leidoLegado),
           "un manifiesto previo sin dimension/camara se lee igual");
     CHECK(leidoLegado.dimension == DimensionProyecto::TresD &&
-              leidoLegado.camaraActivaId == -1,
-          "un manifiesto previo usa defaults 3D y camara -1");
+              leidoLegado.camaraActivaId == -1 && leidoLegado.icono.empty(),
+          "un manifiesto previo usa defaults 3D, camara -1 y sin icono");
+}
+
+void comprobarIconoYFirma() {
+    CarpetaTemporal dir("icono_y_firma");
+
+    // 1. SHA-256 vector estandar ("abc").
+    const std::string archivoAbc = (dir.ruta / "abc.txt").string();
+    {
+        std::ofstream f(archivoAbc, std::ios::binary | std::ios::trunc);
+        f << "abc";
+    }
+    std::string hex, err;
+    CHECK(IconoYFirmaExportacion::calcularSha256Archivo(archivoAbc, hex, err) &&
+              hex == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+          "SHA-256 coincide con el vector estandar FIPS 180-4");
+
+    // 2. Generacion de .ico desde un BMP valido (2x2 rojo, 24bpp) + .rc.
+    const std::string rutaBmp = (dir.ruta / "test.bmp").string();
+    {
+        const unsigned char bmp[70] = {
+            'B','M', 70,0,0,0, 0,0,0,0, 54,0,0,0,
+            40,0,0,0, 2,0,0,0, 2,0,0,0, 1,0, 24,0, 0,0,0,0, 16,0,0,0,
+            0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0,
+            0,0,255, 0,255,0, 0,0,
+            255,0,0, 255,255,255, 0,0
+        };
+        std::ofstream f(rutaBmp, std::ios::binary | std::ios::trunc);
+        f.write(reinterpret_cast<const char*>(bmp), sizeof(bmp));
+    }
+    const std::string rutaIco = (dir.ruta / "app_icon.ico").string();
+    CHECK(IconoYFirmaExportacion::generarArchivoIco(rutaBmp, rutaIco, err),
+          "genera un .ico valido a partir de una imagen");
+    CHECK(IconoYFirmaExportacion::esArchivoIcoValido(rutaIco),
+          "el .ico generado tiene cabecera ICONDIR valida");
+
+    const std::string rutaRc = (dir.ruta / "app_icon.rc").string();
+    CHECK(IconoYFirmaExportacion::generarArchivoRcIcono("app_icon.ico", rutaRc, err),
+          "genera el archivo .rc para recursos Windows");
+
+    // 3. Validaciones de icono y firma.
+    ConfigIconoExportacion cfgIcono;
+    cfgIcono.rutaIcono = rutaBmp;
+    CHECK(IconoYFirmaExportacion::validarIcono(cfgIcono, false, err),
+          "desktop acepta imagen BMP/PNG/ICO valida");
+    CHECK(!IconoYFirmaExportacion::validarIcono(cfgIcono, true, err),
+          "Android rechaza icono que no sea PNG");
+
+    ConfigFirmaExportacion cfgFirma;
+    cfgFirma.habilitar = true;
+    CHECK(!IconoYFirmaExportacion::validarFirma(true, false, cfgFirma, err),
+          "firma Windows exige certificado .pfx/.p12 existente");
+    CHECK(!IconoYFirmaExportacion::validarFirma(false, true, cfgFirma, err),
+          "firma Android exige keystore y alias");
+    cfgFirma.rutaKeystore = archivoAbc;
+    cfgFirma.aliasClave = "release";
+    CHECK(IconoYFirmaExportacion::validarFirma(false, true, cfgFirma, err),
+          "firma Android valida cuando existen keystore y alias");
+
+    // 4. Lanzador Linux .desktop con icono.
+    CHECK(IconoYFirmaExportacion::escribirLanzadorLinuxDesktop(
+              dir.ruta.string(), "MiJuego", "MiJuegoBin", "icon.png", err),
+          "escribe el lanzador Linux .desktop");
+    std::ifstream fDesk(dir.ruta / "MiJuegoBin.desktop");
+    std::string contenidoDesk((std::istreambuf_iterator<char>(fDesk)),
+                              std::istreambuf_iterator<char>());
+    CHECK(contenidoDesk.find("Icon=") != std::string::npos &&
+              contenidoDesk.find("icon.png") != std::string::npos &&
+              contenidoDesk.find("Exec=") != std::string::npos,
+          "el lanzador .desktop referencia el ejecutable y el icono");
 }
 
 int main() {
@@ -446,6 +519,7 @@ int main() {
     comprobarLogExportacion();
     comprobarDirectorioBuild();
     comprobarManifiestoExportado();
+    comprobarIconoYFirma();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

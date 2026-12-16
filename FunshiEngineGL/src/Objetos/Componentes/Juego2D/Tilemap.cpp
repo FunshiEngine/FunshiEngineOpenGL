@@ -19,6 +19,7 @@
 #include "Tilemap.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 
@@ -26,10 +27,23 @@
 #include "../../../Configuracion/EditorConfig.h"
 
 namespace {
-// Marcador y version del payload binario. v1 = ruta del tileset, numero de
-// capas y, por capa, nombre, flags (visible/colision), dimensiones y los ids.
+// Marcador y version del payload binario.
+// v1 = ruta del tileset, numero de capas y, por capa, nombre, flags, dims, ids.
+// v2 = agrega transform local por capa (posicion[3], rotacionZ, escala[2]).
 const char kTilemapMagic[4] = {'F', 'T', 'M', '1'};
-const std::uint32_t kTilemapVersion = 1;
+const std::uint32_t kTilemapVersion = 2;
+constexpr float kGradosARadianes = 3.14159265358979323846f / 180.0f;
+
+vec3 transformarPuntoCapa(const CapaTilemap& c, float lx, float ly) {
+    const float sx = lx * c.escala[0];
+    const float sy = ly * c.escala[1];
+    const float rad = c.rotacionZ * kGradosARadianes;
+    const float cs = std::cos(rad);
+    const float sn = std::sin(rad);
+    return vec3(c.posicion[0] + sx * cs - sy * sn,
+                c.posicion[1] + sx * sn + sy * cs,
+                c.posicion[2]);
+}
 
 // Cotas defensivas del deserializador: acotan memoria y desalineaciones.
 const std::uint32_t kMaxCapas = 256;
@@ -140,6 +154,53 @@ void Tilemap::setCapaNombre(int indice, const std::string& nombre) {
     c->nombre = nombre.empty() ? "Capa" : nombre;
 }
 
+void Tilemap::setCapaPosicion(int indice, float x, float y, float z) {
+    CapaTilemap* c = capa(indice);
+    if (!c) return;
+    if (c->posicion[0] == x && c->posicion[1] == y && c->posicion[2] == z) return;
+    c->posicion[0] = x;
+    c->posicion[1] = y;
+    c->posicion[2] = z;
+    ++revision_;
+}
+
+void Tilemap::setCapaRotacionZ(int indice, float grados) {
+    CapaTilemap* c = capa(indice);
+    if (!c || c->rotacionZ == grados) return;
+    c->rotacionZ = grados;
+    ++revision_;
+}
+
+void Tilemap::setCapaEscala(int indice, float sx, float sy) {
+    CapaTilemap* c = capa(indice);
+    if (!c) return;
+    if (std::fabs(sx) < 1e-4f) sx = (sx < 0.0f) ? -1e-4f : 1e-4f;
+    if (std::fabs(sy) < 1e-4f) sy = (sy < 0.0f) ? -1e-4f : 1e-4f;
+    if (c->escala[0] == sx && c->escala[1] == sy) return;
+    c->escala[0] = sx;
+    c->escala[1] = sy;
+    ++revision_;
+}
+
+void Tilemap::matrizLocalCapa(int indice, float out[16]) const {
+    if (!out) return;
+    for (int i = 0; i < 16; ++i) out[i] = (i % 5 == 0) ? 1.0f : 0.0f;
+    const CapaTilemap* c = capa(indice);
+    if (!c) return;
+    const float rad = c->rotacionZ * kGradosARadianes;
+    const float cs = std::cos(rad);
+    const float sn = std::sin(rad);
+    // Column-major: T(posicion) * Rz(rotacionZ) * S(sx, sy, 1)
+    out[0] = cs * c->escala[0];
+    out[1] = sn * c->escala[0];
+    out[4] = -sn * c->escala[1];
+    out[5] = cs * c->escala[1];
+    out[10] = 1.0f;
+    out[12] = c->posicion[0];
+    out[13] = c->posicion[1];
+    out[14] = c->posicion[2];
+}
+
 void Tilemap::pintar(int indice, int x, int y, std::uint32_t id) {
     CapaTilemap* c = capa(indice);
     if (!c) return;
@@ -182,10 +243,10 @@ bool Tilemap::construirGeometria(Mesh& out) const {
 
                 const unsigned int base =
                     static_cast<unsigned int>(out.vertices.size());
-                out.vertices.push_back(vec3(cx - 0.5f, cy - 0.5f, 0.0f));
-                out.vertices.push_back(vec3(cx + 0.5f, cy - 0.5f, 0.0f));
-                out.vertices.push_back(vec3(cx + 0.5f, cy + 0.5f, 0.0f));
-                out.vertices.push_back(vec3(cx - 0.5f, cy + 0.5f, 0.0f));
+                out.vertices.push_back(transformarPuntoCapa(c, cx - 0.5f, cy - 0.5f));
+                out.vertices.push_back(transformarPuntoCapa(c, cx + 0.5f, cy - 0.5f));
+                out.vertices.push_back(transformarPuntoCapa(c, cx + 0.5f, cy + 0.5f));
+                out.vertices.push_back(transformarPuntoCapa(c, cx - 0.5f, cy + 0.5f));
                 out.uvs.push_back(vec2(uv[0], uv[1]));
                 out.uvs.push_back(vec2(uv[2], uv[1]));
                 out.uvs.push_back(vec2(uv[2], uv[3]));
@@ -240,6 +301,9 @@ void Tilemap::serializeComponent(std::ofstream* file) {
         const std::int32_t alto = c.alto;
         file->write(reinterpret_cast<const char*>(&ancho), sizeof(ancho));
         file->write(reinterpret_cast<const char*>(&alto), sizeof(alto));
+        file->write(reinterpret_cast<const char*>(c.posicion), sizeof(c.posicion));
+        file->write(reinterpret_cast<const char*>(&c.rotacionZ), sizeof(c.rotacionZ));
+        file->write(reinterpret_cast<const char*>(c.escala), sizeof(c.escala));
         if (!c.tiles.empty())
             file->write(reinterpret_cast<const char*>(c.tiles.data()),
                         static_cast<std::streamsize>(c.tiles.size() *
@@ -260,7 +324,7 @@ void Tilemap::deserializeComponent(std::ifstream* file) {
 
     std::uint32_t version = 0;
     file->read(reinterpret_cast<char*>(&version), sizeof(version));
-    if (version != kTilemapVersion) return;
+    if (version != 1 && version != kTilemapVersion) return;
 
     std::string relativa;
     leerCadena(file, relativa, kMaxRutaTileset);
@@ -287,6 +351,13 @@ void Tilemap::deserializeComponent(std::ifstream* file) {
         alto = std::clamp(alto, 0, kMaxLadoGrilla);
         c.ancho = ancho;
         c.alto = alto;
+        if (version >= 2) {
+            file->read(reinterpret_cast<char*>(c.posicion), sizeof(c.posicion));
+            file->read(reinterpret_cast<char*>(&c.rotacionZ), sizeof(c.rotacionZ));
+            file->read(reinterpret_cast<char*>(c.escala), sizeof(c.escala));
+            if (std::fabs(c.escala[0]) < 1e-4f) c.escala[0] = 1.0f;
+            if (std::fabs(c.escala[1]) < 1e-4f) c.escala[1] = 1.0f;
+        }
 
         const std::size_t celdas = static_cast<std::size_t>(ancho) *
                                    static_cast<std::size_t>(alto);

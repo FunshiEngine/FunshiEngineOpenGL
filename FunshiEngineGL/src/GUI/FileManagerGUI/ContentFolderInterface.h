@@ -74,6 +74,11 @@ private:
     bool abrirPopupTipoScript = false;
     int tipoScriptSeleccionado = 0; // 0 = C++, 1 = Java
 
+    // Modal para configurar aplicacion externa por defecto segun extension de script.
+    bool abrirPopupAppExtension_ = false;
+    std::string extensionConfigApp_;
+    char comandoAppExtension_[512] = "";
+
     // Cache del grid: el directorio se lee en disco SOLO cuando cambia
     // la ruta mostrada o su mtime; el dibujo del grid usa este cache en vez
     // de re-scanear cada frame. Las entradas vienen de FileManager.

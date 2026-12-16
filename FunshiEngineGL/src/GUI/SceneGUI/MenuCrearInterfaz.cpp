@@ -114,16 +114,27 @@ GameObject* crearConComando(EditorController* editor, SceneRegistry* escena,
 } // namespace
 
 GameObject* crear(EditorController* editor, SceneRegistry* escena,
-                  ElementoUI elemento) {
+                  ElementoUI elemento,
+                  GameObject* padreExplicito,
+                  bool usarPadreExplicito) {
     if (!editor || !escena) return nullptr;
     GameObject* raiz = escena->getRoot();
 
-    GameObject* padre = raiz;
+    GameObject* padreBase = raiz;
+    if (usarPadreExplicito) {
+        padreBase = (padreExplicito && escena->contains(padreExplicito))
+                        ? padreExplicito
+                        : raiz;
+    }
+
+    GameObject* padre = padreBase;
     std::unique_ptr<GameObject> canvasNuevo;
     if (elemento != ElementoUI::Canvas) {
-        GameObject* seleccionado = editor->getSelectedObject();
-        if (seleccionado && seleccionado != raiz && canvasQueContiene(*seleccionado)) {
-            padre = seleccionado;
+        GameObject* candidato = usarPadreExplicito
+                                    ? padreBase
+                                    : editor->getSelectedObject();
+        if (candidato && candidato != raiz && canvasQueContiene(*candidato)) {
+            padre = candidato;
         } else {
             canvasNuevo = armar(escena, ElementoUI::Canvas);
         }
@@ -136,7 +147,7 @@ GameObject* crear(EditorController* editor, SceneRegistry* escena,
     // despues, y deshacer el comando se lleva el subarbol entero.
     GameObject* creado = nullptr;
     if (canvasNuevo) {
-        GameObject* canvas = crearConComando(editor, escena, std::move(canvasNuevo), raiz);
+        GameObject* canvas = crearConComando(editor, escena, std::move(canvasNuevo), padreBase);
         if (!canvas) return nullptr;
         creado = editor->createGameObject(std::move(objeto), canvas);
     } else {
@@ -156,9 +167,9 @@ GameObject* crear(EditorController* editor, SceneRegistry* escena,
     return creado;
 }
 
-void dibujar(EditorController* editor, SceneRegistry* escena) {
+bool dibujarDiferido(ElementoUI& outElemento) {
     if (!ImGui::BeginMenu(Localizacion::etiqueta(Localizacion::Texto::SubmenuInterfazUI).c_str()))
-        return;
+        return false;
     struct Opcion {
         Localizacion::Texto texto;
         ElementoUI elemento;
@@ -170,12 +181,23 @@ void dibujar(EditorController* editor, SceneRegistry* escena) {
         {Localizacion::Texto::CrearTextoUI, ElementoUI::Texto},
         {Localizacion::Texto::CrearBotonUI, ElementoUI::Boton},
     };
+    bool elegido = false;
     for (const Opcion& opcion : kOpciones) {
         if (ImGui::MenuItem(Localizacion::etiqueta(opcion.texto).c_str())) {
-            crear(editor, escena, opcion.elemento);
+            outElemento = opcion.elemento;
+            elegido = true;
         }
     }
     ImGui::EndMenu();
+    return elegido;
+}
+
+void dibujar(EditorController* editor, SceneRegistry* escena,
+             GameObject* padreExplicito, bool usarPadreExplicito) {
+    ElementoUI elemento = ElementoUI::Canvas;
+    if (dibujarDiferido(elemento)) {
+        crear(editor, escena, elemento, padreExplicito, usarPadreExplicito);
+    }
 }
 
 } // namespace MenuCrearInterfaz
