@@ -537,7 +537,6 @@ bool opcionMenu(const char* texto, ImTextureID icono, const char* atajo, bool ma
     const float anchoAtajo = conAtajo ? tamAtajo.x + Ui::px(12.0f) : 0.0f;
     const float necesario = margen + lado + Ui::px(8.0f) + tamTexto.x +
                             (conAtajo ? Ui::px(28.0f) + anchoAtajo : Ui::px(12.0f));
-    const float ancho = std::max(necesario, ImGui::GetContentRegionAvail().x);
 
     ImGui::BeginDisabled(!habilitada);
     const ImVec2 p = ImGui::GetCursorScreenPos();
@@ -546,10 +545,17 @@ bool opcionMenu(const char* texto, ImTextureID icono, const char* atajo, bool ma
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, nada);
     ImGui::PushStyleColor(ImGuiCol_HeaderActive, nada);
     ImGui::PushID(texto);
-    const bool elegida = ImGui::Selectable("##opcion", false, ImGuiSelectableFlags_None,
-                                           ImVec2(ancho, alto));
+    // Reportar solo el ancho intrinseco `necesario` a ItemSize evita que popups
+    // con AlwaysAutoResize (BeginPopupContextItem/BeginPopup/BeginMenu)
+    // realimenten GetContentRegionAvail() y se estiren hacia la derecha cada
+    // frame; SpanAvailWidth expande el area interactiva al ancho del popup.
+    const bool elegida = ImGui::Selectable(
+        "##opcion", false,
+        ImGuiSelectableFlags_SpanAvailWidth | ImGuiSelectableFlags_NoPadWithHalfSpacing,
+        ImVec2(necesario, alto));
     ImGui::PopID();
     ImGui::PopStyleColor(3);
+    const float ancho = std::max(necesario, ImGui::GetItemRectMax().x - p.x);
     const bool encima = ImGui::IsItemHovered();
     ImDrawList* lista = ImGui::GetWindowDrawList();
     if (encima && habilitada)

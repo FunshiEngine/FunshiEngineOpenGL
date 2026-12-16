@@ -19,6 +19,8 @@
 #ifndef CONFIGURACION_PROYECTO_REGISTRO_PROYECTOS_H
 #define CONFIGURACION_PROYECTO_REGISTRO_PROYECTOS_H
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -44,6 +46,9 @@ constexpr const char* kNombreArchivo = "proyectos.json";
 struct Entrada {
     std::string nombre;
     std::string ruta;
+    // Marca de tiempo monotonica (epoch ms) de la ultima apertura/creacion.
+    // 0 indica que todavia no se abrio desde el editor.
+    std::int64_t ultimoAcceso = 0;
 };
 
 // Ruta por defecto del registro: <Proyects>/proyectos.json.
@@ -94,6 +99,18 @@ bool renombrar(const std::string& viejo, const std::string& nuevo,
 // personalizadas existentes, y garantiza que `proyectos.json` exista en disco.
 bool sincronizarConCarpeta(const std::string& raizProyects, std::string& error,
                            const std::string& rutaArchivo = std::string());
+
+// Registra la apertura/creacion reciente de un proyecto en proyectos.json
+// actualizando su ultimoAcceso de forma estrictamente creciente.
+bool marcarAcceso(const std::string& nombre, std::string& error,
+                  const std::string& rutaArchivo = std::string());
+
+// Devuelve hasta `limite` nombres de proyectos abiertos recientemente
+// ordenados del mas reciente al mas antiguo. Si `priorizado` no esta vacio y
+// existe en el registro, se coloca siempre primero (sin duplicados).
+std::vector<std::string> recientes(std::size_t limite = 4,
+                                   const std::string& priorizado = std::string(),
+                                   const std::string& rutaArchivo = std::string());
 
 // Invalida la cache interna (util en pruebas).
 void invalidarCache();

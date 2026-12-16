@@ -177,6 +177,10 @@ public:
     // Llamar al inicio de cada frame, DESPUÉS de ImGui::NewFrame().
     // Si hay una carga pendiente, la ejecuta y limpia la bandera.
     void procesarCargaIniDiferida();
+    // Asegura que al abrir/entrar a un proyecto el espacio activo sea Escena y
+    // el primer panel visible sea "Vista de escena" (y no "Editor de texto").
+    void enfocarVistaEscenaAlEntrar();
+    void aplicarFocoVistaEscenaSiPendiente();
 };
 
 #endif  // GESTOR_PROYECTOS_H

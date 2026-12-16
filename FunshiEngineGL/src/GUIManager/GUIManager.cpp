@@ -237,7 +237,12 @@ void GUIManager::restaurarEstadosVentanas(const std::map<std::string, bool>& est
     for (GeneralUserInterface* ventana : ventanasPersistentes()) {
         if (!ventana) continue;
         auto it = estados.find(ventana->getNameGui());
-        if (it != estados.end()) ventana->setStateGui(it->second);
+        if (it != estados.end()) {
+            ventana->setStateGui(it->second);
+        } else if (ventana == editorTextoGUI.get()) {
+            // El editor de texto arranca oculto salvo que se abra explicitamente.
+            ventana->setStateGui(false);
+        }
     }
     // Los paneles de los mods no son ventanas del registro central: su estado
     // vive en el registro de paneles de mods (por su clave de ventana).

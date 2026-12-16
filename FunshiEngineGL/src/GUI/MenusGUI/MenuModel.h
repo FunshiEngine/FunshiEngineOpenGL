@@ -97,6 +97,13 @@ public:
     const std::vector<std::string>& getProyectosDisponibles() const noexcept;
     void setProyectosDisponibles(const std::vector<std::string>& proyectos);
 
+    // Ultimos proyectos abiertos (hasta 4), priorizando el recien creado si hay.
+    const std::vector<std::string>& getProyectosRecientes() const noexcept;
+    void setProyectosRecientes(const std::vector<std::string>& proyectos);
+
+    const std::string& getUltimoProyectoCreado() const noexcept;
+    void setUltimoProyectoCreado(const std::string& nombre);
+
     // True si ya hay un proyecto con ese nombre en la lista. Coteja sin
     // distinguir mayusculas en Windows (su filesystem tampoco las distingue) y
     // distinguiendo en Linux, igual que la unicidad real de las carpetas.
@@ -231,6 +238,8 @@ private:
     std::string ubicacionCrearProyecto;
     std::string nombreProyecto = "Nuevo Proyecto";
     std::vector<std::string> proyectosDisponibles;
+    std::vector<std::string> proyectosRecientes;
+    std::string ultimoProyectoCreado;
     std::map<std::string, DimensionProyecto> dimensionesProyectos;
     std::map<std::string, std::string> rutasProyectos;
     // Carpeta original en edicion por click derecho (vacia = confirmar normal).

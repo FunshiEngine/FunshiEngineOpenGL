@@ -109,7 +109,10 @@ private:
     void renderizarConfigProyecto();
     void renderizarSeccionCrearProyecto();
     void renderizarSeccionProyectos();
-    void renderizarListaProyectos(const char* idCaja, bool hastaAbajo);
+    void renderizarListaProyectos(const std::vector<std::string>& proyectos,
+                                  Localizacion::Texto titulo,
+                                  Localizacion::Texto textoVacio,
+                                  const char* idCaja, bool hastaAbajo);
     void renderizarModalesProyectos();
     void renderizarSeccionImportar();
     void renderizarContenidoImportar();

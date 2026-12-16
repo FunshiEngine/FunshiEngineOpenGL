@@ -22,6 +22,7 @@
 #include <imgui_internal.h>
 
 #include "../Configuracion/ProjectPaths.h"
+#include "../GUI/WindowNames.h"
 
 void LayoutInterfazProyecto::aplicarProyecto(const std::string& nombreProyecto) {
     // El layout (posiciones de ventanas y docks) se guarda en Memory del
@@ -41,6 +42,7 @@ void LayoutInterfazProyecto::conmutarProyecto(
     // La carga del entrante se difiere: se ejecuta en el frame siguiente al
     // cambio, cuando sus ventanas ya existen.
     cargaPendiente_ = !ini_.empty();
+    enfocarVistaEscenaPendiente_ = !ini_.empty();
     rutaCarga_ = ini_;
 }
 
@@ -70,4 +72,19 @@ void LayoutInterfazProyecto::procesarCargaDiferida() {
     }
     cargaPendiente_ = false;
     rutaCarga_.clear();
+}
+
+void LayoutInterfazProyecto::aplicarFocoVistaEscenaSiPendiente() {
+    if (!enfocarVistaEscenaPendiente_ || cargaPendiente_) return;
+    ImGuiWindow* vistaEscena =
+        ImGui::FindWindowByName(WindowNames::idImGui(WindowNames::SceneView).c_str());
+    if (!vistaEscena) return;
+    if (vistaEscena->DockNode != nullptr) {
+        vistaEscena->DockNode->SelectedTabId = vistaEscena->TabId;
+        if (vistaEscena->DockNode->TabBar != nullptr) {
+            vistaEscena->DockNode->TabBar->NextSelectedTabId = vistaEscena->TabId;
+        }
+    }
+    ImGui::FocusWindow(vistaEscena);
+    enfocarVistaEscenaPendiente_ = false;
 }

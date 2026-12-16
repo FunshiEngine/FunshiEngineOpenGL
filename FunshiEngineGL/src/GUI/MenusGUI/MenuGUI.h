@@ -175,6 +175,11 @@ public:
     void setUbicacionCrearProyecto(const std::string& ubicacion) noexcept;
     void limpiarUbicacionCrearProyecto() noexcept;
 
+    // Nombre del proyecto creado en esta sesion para priorizarlo primero en la
+    // lista de proyectos recientes debajo de "Datos del proyecto".
+    const std::string& getUltimoProyectoCreado() const noexcept;
+    void setUltimoProyectoCreado(const std::string& nombre) noexcept;
+
     // Refresca el listado de proyectos disponibles mostrado en el menu: los
     // proyectos SON las carpetas del directorio base de FunshiEngine-DATA. La
     // fachada lo lee del disco y lo vuelca al modelo (nunca la vista); main lo

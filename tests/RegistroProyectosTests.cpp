@@ -231,6 +231,53 @@ void probarCicloDeVidaUbicacionesExternas(const fs::path& raizPrueba) {
           "la entrada se retiro de proyectos.json");
 }
 
+void probarRecientesYPrioridad(const fs::path& base) {
+    const fs::path reg = base / "Proyects" / "proyectos.json";
+    std::string err;
+    for (int i = 1; i <= 6; ++i) {
+        const std::string nombre = "Juego" + std::to_string(i);
+        const fs::path dir = base / "Coleccion" / nombre;
+        fs::create_directories(dir);
+        CHECK(RegistroProyectos::registrar(nombre, dir.string(), err, reg.string()),
+              "registra proyecto para prueba de recientes");
+    }
+
+    CHECK(RegistroProyectos::recientes(4, "", reg.string()).empty(),
+          "proyectos nunca abiertos no figuran en recientes");
+
+    for (int i = 1; i <= 6; ++i) {
+        const std::string nombre = "Juego" + std::to_string(i);
+        CHECK(RegistroProyectos::marcarAcceso(nombre, err, reg.string()),
+              "marcarAcceso persiste ultimoAcceso");
+    }
+
+    RegistroProyectos::invalidarCache();
+    const auto top4 = RegistroProyectos::recientes(4, "", reg.string());
+    CHECK(top4.size() == 4 && top4[0] == "Juego6" && top4[1] == "Juego5" &&
+              top4[2] == "Juego4" && top4[3] == "Juego3",
+          "recientes(4) devuelve los ultimos 4 abiertos en orden inverso");
+
+    CHECK(RegistroProyectos::marcarAcceso("Juego2", err, reg.string()),
+          "reabrir Juego2 actualiza su ultimoAcceso");
+    const auto trasReabrir = RegistroProyectos::recientes(4, "", reg.string());
+    CHECK(trasReabrir.size() == 4 && trasReabrir[0] == "Juego2" &&
+              trasReabrir[1] == "Juego6" && trasReabrir[2] == "Juego5" &&
+              trasReabrir[3] == "Juego4",
+          "reabrir un proyecto anterior lo promueve al primer lugar");
+
+    const auto conPriorizado = RegistroProyectos::recientes(4, "Juego1", reg.string());
+    CHECK(conPriorizado.size() == 4 && conPriorizado[0] == "Juego1" &&
+              conPriorizado[1] == "Juego2" && conPriorizado[2] == "Juego6" &&
+              conPriorizado[3] == "Juego5",
+          "el proyecto recien creado priorizado queda siempre primero en los 4 recientes");
+
+    const auto priorizadoYaEnTop = RegistroProyectos::recientes(4, "Juego6", reg.string());
+    CHECK(priorizadoYaEnTop.size() == 4 && priorizadoYaEnTop[0] == "Juego6" &&
+              priorizadoYaEnTop[1] == "Juego2" && priorizadoYaEnTop[2] == "Juego5" &&
+              priorizadoYaEnTop[3] == "Juego4",
+          "priorizar un proyecto ya reciente no genera duplicados");
+}
+
 }  // namespace
 
 int main() {
@@ -242,6 +289,7 @@ int main() {
 
     probarCrudRegistroAislado(carpeta.ruta() / "aislado");
     probarCicloDeVidaUbicacionesExternas(carpeta.ruta() / "ciclo");
+    probarRecientesYPrioridad(carpeta.ruta() / "recientes");
 
     std::cout << "Pruebas: " << total << ", fallos: " << fallos << std::endl;
     std::cout << (fallos == 0 ? "REGISTRO PROYECTOS TESTS OK"
