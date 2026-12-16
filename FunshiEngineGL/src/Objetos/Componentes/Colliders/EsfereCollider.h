@@ -26,6 +26,6 @@ public:
                    GameObject* owner = nullptr);
 
     std::unique_ptr<btCollisionShape> createCollisionShape() override;
-    void dibujarCollider() override;
+    void dibujarCollider(const float color[4]) override;
 };
 #endif

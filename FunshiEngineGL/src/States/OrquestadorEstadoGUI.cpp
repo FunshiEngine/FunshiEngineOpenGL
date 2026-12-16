@@ -44,6 +44,7 @@ void OrquestadorEstadoGUI::manejarTeclaEscape() noexcept
         // Misma regla que F7: cortar la simulacion y dejar la pausa limpia
         // para el proximo play.
         simulacionPausada_ = false;
+        solicitudOcultarEditor_ = false;
         maquina->transitionTo(ApplicationState::Editing);
         return;
     }
@@ -87,12 +88,14 @@ void OrquestadorEstadoGUI::manejarTeclaSimulacion(TeclaSimulacion tecla) noexcep
         case TeclaSimulacion::Depuracion:
             if (maquina->is(ApplicationState::Editing)) {
                 simulacionPausada_ = false;
+                solicitudOcultarEditor_ = true;
                 maquina->transitionTo(ApplicationState::Debugging);
             }
             break;
         case TeclaSimulacion::Juego:
             if (maquina->is(ApplicationState::Editing)) {
                 simulacionPausada_ = false;
+                solicitudOcultarEditor_ = true;
                 maquina->transitionTo(ApplicationState::Playing);
             }
             break;
@@ -104,6 +107,7 @@ void OrquestadorEstadoGUI::manejarTeclaSimulacion(TeclaSimulacion tecla) noexcep
         case TeclaSimulacion::Stop:
             if (enSimulacion()) {
                 simulacionPausada_ = false;
+                solicitudOcultarEditor_ = false;
                 maquina->transitionTo(ApplicationState::Editing);
             }
             break;
@@ -137,6 +141,13 @@ bool OrquestadorEstadoGUI::consumirSolicitudReset() noexcept
 {
     const bool solicitada = solicitudReset_;
     solicitudReset_ = false;
+    return solicitada;
+}
+
+bool OrquestadorEstadoGUI::consumirSolicitudOcultarEditor() noexcept
+{
+    const bool solicitada = solicitudOcultarEditor_;
+    solicitudOcultarEditor_ = false;
     return solicitada;
 }
 

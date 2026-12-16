@@ -33,6 +33,11 @@ rm -rf "${DATA_DIR:?}/Fuentes"
 cp -r "$PROJECT_DIR/Fuentes" "$DATA_DIR/Fuentes"
 echo "  [ok] Fuentes/"
 
+# Sincroniza el icono de aplicacion Linux (usado por los .desktop y hicolor).
+mkdir -p "$DATA_DIR/Imagenes"
+install -m 644 "$PROJECT_DIR/packaging/icon/logo_256.png" "$DATA_DIR/Imagenes/logo_256.png"
+echo "  [ok] Imagenes/logo_256.png"
+
 echo "== [2/5] Librerias dinamicas (ldd) =="
 mkdir -p "$DATA_DIR/lib"
 find "$DATA_DIR/lib" -mindepth 1 -maxdepth 1 -type l -o -type f | xargs -r rm -f

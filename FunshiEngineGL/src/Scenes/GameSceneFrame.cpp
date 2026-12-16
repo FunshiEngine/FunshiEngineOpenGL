@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "Editor/TransicionViewport.h"
 
 GameObject* GameScene::pickObject(float mouseX, float mouseY) {
     if (!gizmoController_) return nullptr;
@@ -67,14 +68,41 @@ void GameScene::gameScene() {
     ctx.globalAmbient = lightSystem.getGlobalAmbient();
     ctx.framebufferWidth = fbW;
     ctx.framebufferHeight = fbH;
+    ultimoFbH_ = fbH;
     // En el editor con GUI visible, renderiza la escena 3D al FBO del panel "Scene view".
-    // En modo juego (Play) o con GUI oculta (E), dibuja a pantalla completa.
-    const bool usarPanelSceneView =
+    // En modo juego (Play) o con GUI oculta (E), dibuja a pantalla completa, con
+    // una transicion suave entre el rect del panel y toda la ventana.
+    const bool quierePanelSceneView =
         (managerGUI != nullptr && menuActivo && !modoJuego);
+    const float objetivoTransicion = quierePanelSceneView ? 0.0f : 1.0f;
+    const bool puedeTransicionar =
+        managerGUI != nullptr && !simuladorTelefono_.activo() &&
+        sceneViewW_ > 4.0f && sceneViewH_ > 4.0f;
+    if (!transicionViewportInicializada_ || !puedeTransicionar) {
+        transicionViewport_ = objetivoTransicion;
+        transicionViewportInicializada_ = true;
+    } else {
+        transicionViewport_ = TransicionViewport::avanzar(
+            transicionViewport_, objetivoTransicion, deltaTime);
+    }
+    const bool transicionandoViewport =
+        puedeTransicionar && TransicionViewport::enCurso(transicionViewport_);
+    const TransicionViewport::RectViewport rectCompleto{
+        0.0f, 0.0f, static_cast<float>(fbW), static_cast<float>(fbH)};
+    const TransicionViewport::RectViewport rectPanel{
+        sceneViewX_, sceneViewY_, sceneViewW_, sceneViewH_};
+    const TransicionViewport::RectViewport rectTransicion =
+        transicionandoViewport
+            ? TransicionViewport::interpolar(rectPanel, rectCompleto,
+                                             transicionViewport_)
+            : rectPanel;
+
+    const bool usarPanelSceneView = quierePanelSceneView;
+    const bool usarFboSceneView = usarPanelSceneView || transicionandoViewport;
     const bool usarSimuladorTelefonoEnPlay =
         (managerGUI != nullptr && modoJuego && simuladorTelefono_.activo());
     sceneViewActivo_ = usarPanelSceneView;
-    if (usarPanelSceneView || usarSimuladorTelefonoEnPlay) {
+    if (usarFboSceneView || usarSimuladorTelefonoEnPlay) {
         if (!sceneViewTarget_) {
             sceneViewTarget_ = std::make_unique<RenderTarget>(backend_);
         }
@@ -83,6 +111,9 @@ void GameScene::gameScene() {
             const ResolucionMovil res = simuladorTelefono_.resolucionActual();
             ctx.destinoAncho = res.ancho;
             ctx.destinoAlto = res.alto;
+        } else if (transicionandoViewport) {
+            ctx.destinoAncho = std::max(4, static_cast<int>(rectTransicion.w));
+            ctx.destinoAlto = std::max(4, static_cast<int>(rectTransicion.h));
         } else {
             ctx.destinoAncho = (sceneViewW_ > 4.0f) ? static_cast<int>(sceneViewW_) : fbW;
             ctx.destinoAlto = (sceneViewH_ > 4.0f) ? static_cast<int>(sceneViewH_) : fbH;
@@ -161,6 +192,7 @@ void GameScene::gameScene() {
         herramientaCanvas_.reiniciar();
         herramientaCanvas3D_.reiniciar();
     }
+    canvasUsaRatonUltimoFrame_ = canvasUsaRaton;
     if ((modoJuego || !editorController) && sceneRenderer) {
         // En Juego no hay pincel: se borra el anillo.
         sceneRenderer->getTerrenoRenderer().setPincel(nullptr, glm::vec3(0.0f), 0.0f,
@@ -172,8 +204,24 @@ void GameScene::gameScene() {
         gizmoController_->setViewportRect(sceneViewX_, sceneViewY_, sceneViewW_,
                                           sceneViewH_, usarPanelSceneView,
                                           sceneViewHovered_, nullptr);
-        gizmoController_->setCambioSeleccionBloqueado(focoRetenido || canvasUsaRaton);
+        const bool enModoPan =
+            ModoViewportUtil::esPan(getModoViewport());
+        gizmoController_->setCambioSeleccionBloqueado(
+            focoRetenido || canvasUsaRaton || enModoPan);
         gizmoController_->procesarSeleccion(io, camara, getGameObjectsScene());
+        // En modo Pan, un clic izquierdo sin arrastre (< 6 px) delega aca al
+        // soltar el boton para conservar la seleccion por clic.
+        if (seleccionClicPendiente_) {
+            seleccionClicPendiente_ = false;
+            if (!focoRetenido && !canvasUsaRaton) {
+                gizmoController_->setCambioSeleccionBloqueado(false);
+                gizmoController_->seleccionarEnPosicion(
+                    seleccionClicX_, seleccionClicY_, seleccionClicShift_,
+                    camara, getGameObjectsScene());
+            }
+        }
+    } else {
+        seleccionClicPendiente_ = false;
     }
 
     /*
@@ -185,6 +233,22 @@ void GameScene::gameScene() {
     }
 
     GUI();
+    // Durante la transicion suave panel <-> pantalla completa, dibujamos el FBO
+    // en el rect interpolado sobre el fondo (bajo los paneles que se desvanecen).
+    if (transicionandoViewport && sceneViewTarget_ &&
+        sceneViewTarget_->getColorTexture() != Rendering::Backend::kInvalidHandle &&
+        rectTransicion.valido()) {
+        ImTextureID tex = reinterpret_cast<ImTextureID>(
+            backend_.imguiTextureId(sceneViewTarget_->getColorTexture()));
+        if (tex != ImTextureID_Invalid) {
+            ImGui::GetBackgroundDrawList()->AddImage(
+                tex,
+                ImVec2(rectTransicion.x, rectTransicion.y),
+                ImVec2(rectTransicion.x + rectTransicion.w,
+                       rectTransicion.y + rectTransicion.h),
+                ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+        }
+    }
     // Archivos del explorador soltados sobre la escena (viewport): crean el
     // objeto que corresponde a su tipo donde apunta el mouse.
     if (!modoJuego && managerGUI && editorController)
@@ -343,8 +407,60 @@ bool GameScene::isEditorActivo() const {
     return menuActivo;
 }
 
+ModoViewport GameScene::getModoViewport() const noexcept {
+    return editorController ? editorController->getModoViewport()
+                            : ModoViewport::Seleccion;
+}
+
+void GameScene::setModoViewport(ModoViewport modo) noexcept {
+    if (editorController) editorController->setModoViewport(modo);
+}
+
+bool GameScene::viewportPanBloqueado() const noexcept {
+    if (isGizmoCapturingInput() || canvasUsaRatonUltimoFrame_) return true;
+    if (editorController) {
+        if (editorController->getHerramientaTerreno().activa()) return true;
+        GameObject* sel = editorController->getSelectedObject();
+        if (editorController->getHerramientaTilemap().activa() && sel &&
+            sel->getComponent<Tilemap>() != nullptr) {
+            return true;
+        }
+    }
+    return false;
+}
+
+float GameScene::alphaEditorGUI() const noexcept {
+    if (!managerGUI || modoJuego) return 0.0f;
+    if (TransicionViewport::enCurso(transicionViewport_)) {
+        return 1.0f - TransicionViewport::smoothstep(transicionViewport_);
+    }
+    return menuActivo ? 1.0f : 0.0f;
+}
+
 void GameScene::clearSelection() {
     if (selecteableGUI) selecteableGUI->setReturnableEntity(nullptr);
+}
+
+std::vector<GameObject*> GameScene::objetosVisiblesArbol() const {
+    std::vector<GameObject*> out;
+    if (!sceneRegistry) return out;
+    GameObject* raiz = sceneRegistry->getRoot();
+    if (selecteableGUI) {
+        const auto& visibles = selecteableGUI->arbolObjetos().ordenVisible();
+        for (GameObject* obj : visibles) {
+            if (obj && obj != raiz && sceneRegistry->contains(obj))
+                out.push_back(obj);
+        }
+        if (!out.empty()) return out;
+    }
+    auto* lista = sceneRegistry->getGameObjects();
+    if (!lista || lista->isEmpty()) return out;
+    for (auto* p = lista->first(); p != nullptr;
+         p = (p != lista->last()) ? lista->next(p) : nullptr) {
+        GameObject* obj = p->getElement();
+        if (obj && obj != raiz) out.push_back(obj);
+    }
+    return out;
 }
 
 VistaEscena GameScene::vistaEscenaEditor(bool usarPanelSceneView) const {

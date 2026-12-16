@@ -90,7 +90,7 @@ TerrenoCollider::Sincronizacion TerrenoCollider::sincronizar() {
     return Sincronizacion::Region;
 }
 
-void TerrenoCollider::dibujarCollider() {
+void TerrenoCollider::dibujarCollider(const float color[4]) {
     const Terreno* terreno = terrenoDe(owner);
     if (!terreno || !terreno->tieneDatos()) return;
     const auto* datos = terreno->datos();
@@ -130,8 +130,9 @@ void TerrenoCollider::dibujarCollider() {
     Transform myT = getGlobalTransform();
     float modelArr[16];
     buildMatrixFromTransform(&myT, modelArr);
-    const float color[4] = {0.2f, 0.9f, 0.4f, 1.0f};
+    static constexpr float kVerde[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    const float* trazo = color ? color : kVerde;
     LineBuilder builder;
-    for (const CajaBloque& caja : cajas_) builder.agregarCaja(caja.centro, caja.semilado, color);
+    for (const CajaBloque& caja : cajas_) builder.agregarCaja(caja.centro, caja.semilado, trazo);
     lineRenderer().dibujar(builder, obtenerWireBatch(), modelArr, kAnchoWire);
 }

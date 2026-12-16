@@ -47,12 +47,12 @@ jobs:
           # -dev) queda para el nombre del instalador.
           "numerica=$($v -replace '-.*$', '')" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
       - name: Restaurar cache de dependencias vcpkg
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: C:\vcpkg\installed
           key: vcpkg-x64-windows-v1
@@ -63,7 +63,7 @@ jobs:
 
       - name: Guardar cache de dependencias vcpkg
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: C:\vcpkg\installed
           key: vcpkg-x64-windows-v1
@@ -82,10 +82,10 @@ jobs:
         run: cmake --build build --config Release --target FunshiEngineGL runtime-compile-check
 
       - name: Compilar pruebas
-        run: cmake --build build --config Release --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests interface-component-tests barra-progreso-tests scripts-java-tests scripts-kotlin-tests scripts-rust-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests canvas-tests atlas-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests terreno-tests input-actions-tests interfaz-grafica-tests android-support-tests toolchains-tests simulador-telefono-tests interfaces-juego-tests webui-runtime-tests mods-tests exportacion-tests escena-recarga-externa-tests red-tests animador-transform-tests animador-esqueletico-tests idiomas-tests widgets-tests rotacion-euler-tests
+        run: cmake --build build --config Release --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests interface-component-tests barra-progreso-tests scripts-java-tests scripts-kotlin-tests scripts-rust-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests canvas-tests atlas-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests terreno-tests input-actions-tests interfaz-grafica-tests android-support-tests toolchains-tests simulador-telefono-tests interfaces-juego-tests webui-runtime-tests mods-tests exportacion-tests escena-recarga-externa-tests red-tests animador-transform-tests animador-esqueletico-tests animacion-estados-y-sprites-tests idiomas-tests widgets-tests rotacion-euler-tests
 
       - name: Ejecutar pruebas
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 5
           max_attempts: 3
@@ -118,7 +118,7 @@ jobs:
           Get-Item portable\*.zip | Format-Table Name, Length
 
       - name: Subir paquete portable de Windows
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: portable-windows
           path: portable/*.zip
@@ -145,7 +145,7 @@ jobs:
           & $iscc "FunshiEngineGL\packaging\FunshiEngineGL_setup.iss"
 
       - name: Subir setup.exe como artefacto
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: setup-windows
           path: FunshiEngineGL\packaging\dist\instalador\*.exe
@@ -175,7 +175,7 @@ jobs:
           # -dev) queda para el nombre del instalador.
           echo "numerica=${v%%-*}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -202,10 +202,10 @@ jobs:
         run: cmake --build build --target FunshiEngineGL runtime-compile-check
 
       - name: Compilar pruebas
-        run: cmake --build build --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests scripts-java-tests scripts-kotlin-tests scripts-rust-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests canvas-tests atlas-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests terreno-tests input-actions-tests interfaz-grafica-tests android-support-tests toolchains-tests simulador-telefono-tests interfaces-juego-tests barra-progreso-tests interface-component-tests webui-runtime-tests mods-tests exportacion-tests escena-recarga-externa-tests red-tests animador-transform-tests animador-esqueletico-tests idiomas-tests widgets-tests rotacion-euler-tests
+        run: cmake --build build --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests scripts-java-tests scripts-kotlin-tests scripts-rust-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests canvas-tests atlas-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests terreno-tests input-actions-tests interfaz-grafica-tests android-support-tests toolchains-tests simulador-telefono-tests interfaces-juego-tests barra-progreso-tests interface-component-tests webui-runtime-tests mods-tests exportacion-tests escena-recarga-externa-tests red-tests animador-transform-tests animador-esqueletico-tests animacion-estados-y-sprites-tests idiomas-tests widgets-tests rotacion-euler-tests
 
       - name: Ejecutar pruebas
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 5
           max_attempts: 3
@@ -229,7 +229,7 @@ jobs:
           ls -la portable
 
       - name: Subir paquete portable de Linux
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: portable-linux
           path: portable/*.tar.gz
@@ -264,7 +264,7 @@ jobs:
             "FunshiEngineGL-${{ steps.ver.outputs.version }}-linux-x64.run"
 
       - name: Subir instalador .run como artefacto
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: installer-linux
           path: ./FunshiEngineGL-*-linux-x64.run
@@ -278,27 +278,27 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: setup-windows
           path: release
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: installer-linux
           path: release
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: portable-windows
           path: release
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: portable-linux
           path: release
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: FunshiEngineGL/packaging/apps-compatibles.json
           sparse-checkout-cone-mode: false

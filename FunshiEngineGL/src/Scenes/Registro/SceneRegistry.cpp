@@ -117,7 +117,10 @@ GameObject* SceneRegistry::createObject(std::unique_ptr<GameObject> object,
     if (!parentPosition) return nullptr;
 
     if (object->getId() == 0) {
-        object->setId(siguienteIdDisponible());
+        object->setId(reservarSiguienteId());
+    } else {
+        // Un id explicito (deserializacion/clon) deja de estar libre.
+        idsLibres_.erase(object->getId());
     }
 
     GameObject* raw = object.get();
@@ -130,10 +133,21 @@ GameObject* SceneRegistry::createObject(std::unique_ptr<GameObject> object,
 }
 
 int SceneRegistry::siguienteIdDisponible() const noexcept {
+    // Reutiliza primero los ids liberados por borrados definitivos.
+    if (!idsLibres_.empty()) return *idsLibres_.begin();
     int nextId = 1;
     for (const auto& candidate : ownedGameObjects)
         nextId = std::max(nextId, candidate->getId() + 1);
     return nextId;
+}
+
+int SceneRegistry::reservarSiguienteId() {
+    if (!idsLibres_.empty()) {
+        const int id = *idsLibres_.begin();
+        idsLibres_.erase(idsLibres_.begin());
+        return id;
+    }
+    return siguienteIdDisponible();
 }
 
 bool SceneRegistry::replaceRoot(std::unique_ptr<GameObject> root) {
@@ -165,9 +179,8 @@ bool SceneRegistry::deleteObject(GameObject* object) {
     // descendientes se seguian guardando (colgando de la raiz al recargar).
     std::vector<std::unique_ptr<GameObject>> subarbol = takeSubtree(object);
     if (subarbol.empty()) return false;
-    // takeSubtree devuelve el subarbol en preorden (padre antes que hijos): se
-    // destruye de los hijos hacia el padre, que es el orden seguro (un hijo
-    // nunca sobrevive a su padre).
+    // takeSubtree ya registro los ids extraidos en idsLibres_ y devolvio el
+    // subarbol en preorden (padre antes que hijos): se destruye de hijos a padre.
     while (!subarbol.empty()) subarbol.pop_back();
     return true;
 }
@@ -231,6 +244,8 @@ void SceneRegistry::clear() {
     gameObjects.clear();
     while (!entitys.isEmpty()) entitys.deleteRoot();
     ownedGameObjects.clear();
+    // Escena nueva: los ids liberados de la anterior no aplican.
+    idsLibres_.clear();
     createDefaultRoot();
 }
 

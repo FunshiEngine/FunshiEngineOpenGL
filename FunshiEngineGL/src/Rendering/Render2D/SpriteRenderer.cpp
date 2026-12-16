@@ -90,8 +90,13 @@ bool SpriteRenderer::inicializar() {
 }
 
 bool SpriteRenderer::enlazarTextura(const std::string& path, bool filtroCercano) {
-    if (path.empty() || texturasFallidas_.count(path) != 0) return false;
-    if (!textureManager_) return false;
+    if (path.empty() || !textureManager_) return false;
+    if (textureManager_->version() != versionTexturas_) {
+        gpuTexturas_.clear();
+        texturasFallidas_.clear();
+        versionTexturas_ = textureManager_->version();
+    }
+    if (texturasFallidas_.count(path) != 0) return false;
     try {
         std::shared_ptr<const Image> image = textureManager_->getTexture(path);
         const std::uintptr_t clave =

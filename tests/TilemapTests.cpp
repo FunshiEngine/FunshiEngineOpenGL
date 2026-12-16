@@ -68,24 +68,45 @@ void tilesetValidoYMetadatos(const std::string& rutaTileset) {
 
     CHECK(ts.solido.size() == 8, "hay un flag de solidez por tile");
     CHECK(ts.solido[2] == 1 && ts.solido[5] == 1,
-          "los tiles marcados como solid son solidos");
+          "los tiles marcados como solid son solidos en la tabla local");
     CHECK(ts.solido[0] == 0 && ts.solido[7] == 0,
           "los tiles sin propiedad solid no son solidos");
+    // Convencion 1-based en esSolido (id 0 = vacio; id 3 -> local 2, id 6 -> local 5).
+    CHECK(!ts.esSolido(0) && !ts.esSolido(1) && !ts.esSolido(8) && !ts.esSolido(9),
+          "esSolido respeta id 0 vacio y rango 1..tileCount");
+    CHECK(ts.esSolido(3) && ts.esSolido(6),
+          "esSolido traduce ids 1-based a la tabla local 0-based");
 
     float uv[4] = {};
     ts.uvDeTile(0, uv);
+    CHECK(casi(uv[0], 0.0f) && casi(uv[1], 0.0f) && casi(uv[2], 1.0f) && casi(uv[3], 1.0f),
+          "el tile 0 (vacio) devuelve el fallback [0,0,1,1]");
+
+    ts.uvDeTile(1, uv);
     const float insetU = 0.5f / 64.0f;
     const float insetV = 0.5f / 32.0f;
     CHECK(casi(uv[0], 0.0f + insetU) && casi(uv[2], 0.25f - insetU),
-          "el tile 0 abarca la primera columna del atlas en U");
+          "el tile 1 abarca la primera columna del atlas en U");
     CHECK(casi(uv[1], 0.5f + insetV) && casi(uv[3], 1.0f - insetV),
-          "el tile 0 abarca la fila superior del atlas en V");
+          "el tile 1 abarca la fila superior del atlas en V");
 
-    ts.uvDeTile(5, uv);
+    ts.uvDeTile(4, uv);
+    CHECK(casi(uv[0], 0.75f + insetU) && casi(uv[2], 1.0f - insetU),
+          "el tile columns (4) abarca la ultima columna de la fila 0 en U");
+    CHECK(casi(uv[1], 0.5f + insetV) && casi(uv[3], 1.0f - insetV),
+          "el tile columns (4) abarca la fila superior en V");
+
+    ts.uvDeTile(6, uv);
     CHECK(casi(uv[0], 0.25f + insetU) && casi(uv[2], 0.5f - insetU),
-          "el tile 5 (fila 1, col 1) usa la segunda columna en U");
+          "el tile 6 (indice 5: fila 1, col 1) usa la segunda columna en U");
     CHECK(casi(uv[1], 0.0f + insetV) && casi(uv[3], 0.5f - insetV),
-          "el tile 5 usa la fila inferior del atlas en V");
+          "el tile 6 usa la fila inferior del atlas en V");
+
+    ts.uvDeTile(8, uv);
+    CHECK(casi(uv[0], 0.75f + insetU) && casi(uv[2], 1.0f - insetU),
+          "el tile tileCount (8) abarca la ultima columna en U");
+    CHECK(casi(uv[1], 0.0f + insetV) && casi(uv[3], 0.5f - insetV),
+          "el tile tileCount (8) abarca la fila inferior en V");
 
     const std::string rutaImagen = ts.rutaImagenAbsoluta(rutaTileset);
     CHECK(!rutaImagen.empty() && rutaImagen.find("atlas.png") != std::string::npos,
@@ -265,14 +286,15 @@ void tilemapColliderTramos(const std::string& rutaTileset) {
           "sin tiles solidos no hay cajas");
 
     // Fila 0: un tramo de tres (x=0..2). Fila 1: dos tramos de uno (x=0 y x=2).
-    // El tile 1 no es solido y la capa sin colision no aporta aunque use el 5.
-    tm->pintar(capaCol, 0, 0, 2);
-    tm->pintar(capaCol, 1, 0, 2);
-    tm->pintar(capaCol, 2, 0, 2);
-    tm->pintar(capaCol, 0, 1, 2);
-    tm->pintar(capaCol, 2, 1, 2);
+    // Con ids 1-based, el tile 3 corresponde al local id=2 (solido) y el tile 6
+    // al local id=5 (solido); el tile 1 no es solido y la capa sin colision no aporta.
+    tm->pintar(capaCol, 0, 0, 3);
+    tm->pintar(capaCol, 1, 0, 3);
+    tm->pintar(capaCol, 2, 0, 3);
+    tm->pintar(capaCol, 0, 1, 3);
+    tm->pintar(capaCol, 2, 1, 3);
     tm->pintar(capaCol, 3, 1, 1);
-    tm->pintar(1, 3, 0, 5);
+    tm->pintar(1, 3, 0, 6);
 
     col->invalidateCollisionShape();
     auto* compuesta = TiposShapeBullet::comoCompuesta(col->getCollisionShape());
@@ -292,7 +314,7 @@ void tilemapColliderTramos(const std::string& rutaTileset) {
 
     // El colisionador no cambia la colision al editar tiles si la shape sigue
     // cacheada: al invalidarla se reconstruye con los tiles actuales.
-    tm->pintar(capaCol, 1, 1, 2);
+    tm->pintar(capaCol, 1, 1, 3);
     auto* cacheada = TiposShapeBullet::comoCompuesta(col->getCollisionShape());
     CHECK(cacheada && cacheada->getNumChildShapes() == 3,
           "la shape cacheada no cambia hasta invalidarla");

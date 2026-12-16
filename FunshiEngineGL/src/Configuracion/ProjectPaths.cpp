@@ -27,6 +27,7 @@
 #endif
 
 #include "ProjectPaths.h"
+#include "Proyecto/RegistroProyectos.h"
 
 #include <cctype>
 #include <cstdlib>
@@ -76,7 +77,10 @@ bool esReservado(const std::string& nombre) {
         // Cache de los mods (CargadorMods::directorioCacheMods): se crea al
         // cargar mods, tambien en la raiz de datos; sin reserva, la migracion
         // la movia a Proyects/ como un proyecto falso llamado "cache".
-        "cache"
+        "cache",
+        // Toolchains descargados (Android SDK/NDK/emulador/scrcpy/Rust/Kotlin):
+        // viven en la raiz de datos y no deben migrarse como proyectos legacy.
+        "Toolchains"
     };
     for (const char* r : reservados) {
         if (nombre == r) return true;
@@ -431,8 +435,24 @@ std::string directorioToolchains() {
     return directorioBase() + "/Toolchains";
 }
 
+std::string rutaRegistroProyectos() {
+    return directorioProyects() + "/" + RegistroProyectos::kNombreArchivo;
+}
+
+std::string directorioProyectoEn(const std::string& ubicacionPadre,
+                                 const std::string& nombreProyecto) {
+    const std::string nombre = nombreProyecto.empty() ? "Nuevo Proyecto" : nombreProyecto;
+    if (ubicacionPadre.empty()) return directorioProyects() + "/" + nombre;
+    const std::string basePadre = RegistroProyectos::normalizarRuta(ubicacionPadre);
+    if (basePadre.empty()) return directorioProyects() + "/" + nombre;
+    return (fs::path(basePadre) / nombre).string();
+}
+
 std::string directorioProyecto(const std::string& nombreProyecto) {
     const std::string nombre = nombreProyecto.empty() ? "Nuevo Proyecto" : nombreProyecto;
+    if (auto registrada = RegistroProyectos::buscarRuta(nombre)) {
+        if (!registrada->empty()) return *registrada;
+    }
     return directorioProyects() + "/" + nombre;
 }
 

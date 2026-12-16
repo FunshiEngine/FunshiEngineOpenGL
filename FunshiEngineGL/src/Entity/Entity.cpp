@@ -90,6 +90,15 @@ void Entity::addComponent(
     if (!component || components->isElement(component.get()))
         return;
 
+    // Transform es unico por objeto: Entity ya crea uno en el constructor.
+    // Rechazar un segundo evita el bug de objetos (p. ej. la camara) con dos
+    // Transforms. La guarda se limita a Transform: otros componentes pueden
+    // repetirse legitimamente.
+    if (dynamic_cast<Transform*>(component.get()) &&
+        getComponent<Transform>() != nullptr) {
+        return;
+    }
+
     Component* rawComponent = component.get();
 
     componentOwners.emplace_back(

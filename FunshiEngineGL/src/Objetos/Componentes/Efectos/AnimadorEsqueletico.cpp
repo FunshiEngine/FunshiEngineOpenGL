@@ -25,13 +25,16 @@
 
 #include "../../../Animacion/EvaluadorEsqueleto.h"
 #include "../../../Assets/Mallas/Mesh.h"
+#include "../../../Configuracion/EditorConfig.h"
 #include "../../GameObject.h"
 #include "../Render/Model.h"
 
 namespace {
 
 const char kAnimadorEsqueleticoMagicV1[4] = {'F', 'A', 'S', '1'};
+const char kAnimadorEsqueleticoMagicV2[4] = {'F', 'A', 'S', '2'};
 constexpr std::size_t kMaxNombreClip = 1024;
+constexpr std::size_t kMaxRutaGrafo = 4096;
 constexpr float kMaxVelocidad = 100.0f;
 constexpr float kMaxBlend = 10.0f;
 
@@ -83,8 +86,57 @@ void AnimadorEsqueletico::setDuracionBlend(float segundos) noexcept {
 
 void AnimadorEsqueletico::reiniciar() noexcept {
     tiempoActual_ = 0.0f;
+    clipFinalizado_ = false;
     duracionBlendActiva_ = 0.0f;
     tiempoBlend_ = 0.0f;
+}
+
+void AnimadorEsqueletico::setRutaGrafoEstado(const std::string& ruta) {
+    rutaGrafoEstado_ = ruta;
+    recargarGrafoEstado();
+}
+
+void AnimadorEsqueletico::setGrafoEnMemoria(
+    std::shared_ptr<const GrafoAnimacion> grafo) {
+    grafo_ = std::move(grafo);
+    errorGrafo_.clear();
+    ultimoEstadoAplicadoId_ = 0;
+    clipFinalizado_ = false;
+    maquina_.reiniciarConGrafo(grafo_.get());
+    aplicarEstadoActual(0.0f);
+}
+
+void AnimadorEsqueletico::recargarGrafoEstado() {
+    grafo_.reset();
+    errorGrafo_.clear();
+    ultimoEstadoAplicadoId_ = 0;
+    clipFinalizado_ = false;
+    if (rutaGrafoEstado_.empty()) {
+        maquina_.reiniciarConGrafo(nullptr);
+        return;
+    }
+    auto cargado = std::make_shared<GrafoAnimacion>();
+    std::string error;
+    if (!cargarGrafoAnimacionDesdeJson(
+            EditorConfig::absolutizarRuta(rutaGrafoEstado_), *cargado, error)) {
+        errorGrafo_ = error;
+        maquina_.reiniciarConGrafo(nullptr);
+        return;
+    }
+    grafo_ = cargado;
+    maquina_.reiniciarConGrafo(grafo_.get());
+    aplicarEstadoActual(0.0f);
+}
+
+void AnimadorEsqueletico::aplicarEstadoActual(float blendOverride) {
+    const EstadoAnimacion* estado = maquina_.estadoActual();
+    if (!estado) return;
+    ultimoEstadoAplicadoId_ = estado->id;
+    clipFinalizado_ = false;
+    setVelocidad(estado->velocidad);
+    const float blend =
+        blendOverride >= 0.0f ? blendOverride : estado->duracionBlend;
+    reproducirClip(estado->rutaClip, blend, estado->bucle);
 }
 
 int AnimadorEsqueletico::resolverIndiceClip(const DatosEsqueleto& esqueleto,
@@ -97,6 +149,17 @@ int AnimadorEsqueletico::resolverIndiceClip(const DatosEsqueleto& esqueleto,
 
 void AnimadorEsqueletico::evaluar(const DatosEsqueleto& esqueleto,
                                   float deltaTime) {
+    if (grafo_) {
+        if (ultimoEstadoAplicadoId_ != maquina_.estadoActualId()) {
+            aplicarEstadoActual(0.0f);
+        } else {
+            float blend = -1.0f;
+            if (maquina_.evaluarTransiciones(clipFinalizado_, &blend)) {
+                aplicarEstadoActual(blend);
+            }
+        }
+    }
+
     if (esqueleto.huesos.empty()) return;
 
     const int idxActual = resolverIndiceClip(esqueleto, clipActivo_);
@@ -114,6 +177,7 @@ void AnimadorEsqueletico::evaluar(const DatosEsqueleto& esqueleto,
                 } else if (tiempoActual_ >= dur) {
                     tiempoActual_ = dur;
                     reproduciendo_ = false;
+                    clipFinalizado_ = true;
                 }
             }
         }
@@ -139,6 +203,10 @@ void AnimadorEsqueletico::evaluar(const DatosEsqueleto& esqueleto,
     }
 }
 
+void AnimadorEsqueletico::onLoaded(GameObject& /*owner*/) {
+    if (!rutaGrafoEstado_.empty()) recargarGrafoEstado();
+}
+
 void AnimadorEsqueletico::onUpdate(GameObject& owner, float deltaTime) {
     Model* modelo = owner.getComponent<Model>();
     const Mesh* malla = modelo ? modelo->getMesh() : nullptr;
@@ -148,8 +216,8 @@ void AnimadorEsqueletico::onUpdate(GameObject& owner, float deltaTime) {
 
 void AnimadorEsqueletico::serializeComponent(std::ofstream* file) {
     if (!file || !file->is_open()) return;
-    file->write(kAnimadorEsqueleticoMagicV1,
-                sizeof(kAnimadorEsqueleticoMagicV1));
+    file->write(kAnimadorEsqueleticoMagicV2,
+                sizeof(kAnimadorEsqueleticoMagicV2));
     file->write(reinterpret_cast<const char*>(&velocidad_), sizeof(float));
     file->write(reinterpret_cast<const char*>(&duracionBlend_), sizeof(float));
     const std::uint8_t flags[2] = {
@@ -161,6 +229,11 @@ void AnimadorEsqueletico::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&len), sizeof(len));
     if (len > 0)
         file->write(clipActivo_.data(), static_cast<std::streamsize>(len));
+    const std::string grafoRel = EditorConfig::relativizarRuta(rutaGrafoEstado_);
+    const std::uint32_t lenGrafo = static_cast<std::uint32_t>(grafoRel.size());
+    file->write(reinterpret_cast<const char*>(&lenGrafo), sizeof(lenGrafo));
+    if (lenGrafo > 0)
+        file->write(grafoRel.data(), static_cast<std::streamsize>(lenGrafo));
 }
 
 void AnimadorEsqueletico::deserializeComponent(std::ifstream* file) {
@@ -168,10 +241,13 @@ void AnimadorEsqueletico::deserializeComponent(std::ifstream* file) {
 
     char magic[4] = {};
     file->read(magic, sizeof(magic));
-    const bool conDatos =
-        file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
-        std::memcmp(magic, kAnimadorEsqueleticoMagicV1, sizeof(magic)) == 0;
-    if (!conDatos) {
+    const bool leido =
+        file->gcount() == static_cast<std::streamsize>(sizeof(magic));
+    const bool esV1 =
+        leido && std::memcmp(magic, kAnimadorEsqueleticoMagicV1, sizeof(magic)) == 0;
+    const bool esV2 =
+        leido && std::memcmp(magic, kAnimadorEsqueleticoMagicV2, sizeof(magic)) == 0;
+    if (!esV1 && !esV2) {
         file->seekg(-static_cast<std::streamoff>(sizeof(magic)), std::ios::cur);
         return;
     }
@@ -198,5 +274,20 @@ void AnimadorEsqueletico::deserializeComponent(std::ifstream* file) {
         if (len > 0)
             file->read(clipActivo_.data(), static_cast<std::streamsize>(len));
     }
+
+    rutaGrafoEstado_.clear();
+    if (esV2) {
+        std::uint32_t lenGrafo = 0;
+        file->read(reinterpret_cast<char*>(&lenGrafo), sizeof(lenGrafo));
+        if (lenGrafo > kMaxRutaGrafo) {
+            file->seekg(static_cast<std::streamoff>(lenGrafo), std::ios::cur);
+        } else {
+            rutaGrafoEstado_.assign(lenGrafo, '\0');
+            if (lenGrafo > 0)
+                file->read(rutaGrafoEstado_.data(),
+                           static_cast<std::streamsize>(lenGrafo));
+        }
+    }
+    ultimoEstadoAplicadoId_ = 0;
     reiniciar();
 }

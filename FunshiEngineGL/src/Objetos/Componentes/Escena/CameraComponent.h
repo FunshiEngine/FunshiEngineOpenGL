@@ -108,6 +108,9 @@ public:
     // speed*dt a cada eje. Reemplaza el encadenamiento de forward/left que
     // hacian las callbacks antes (la diagonal salia a sqrt(2) y con jitter).
     void moverDireccion(const float direccion[3], float dt);
+    // Desplaza la camara en su plano de vista (ejes derecha y arriba) en
+    // unidades de mundo exactas, independiente de speed/dt (pan del viewport).
+    void desplazarPlanoVista(float deltaDerecha, float deltaArriba);
     void updateYaw(float dYawX, float dYawY);
 
     // Orbita: la camara gira alrededor de un punto origen manteniendo la

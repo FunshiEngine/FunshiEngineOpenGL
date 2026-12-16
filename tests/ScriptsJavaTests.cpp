@@ -205,7 +205,13 @@ const ApiScriptGameObject* tablaApi() {
         [](const void*, float, float) { return false; },
         [](const void*, float, float) { return 2; },
         [](void*, const char* ruta) { return ruta && ruta[0] != '\0'; },
-        11,
+        // --- v12 (runtime v23) ---
+        [](void*, const char*, bool) { return true; },
+        [](void*, const char*, int) { return true; },
+        [](void*, const char*, float) { return true; },
+        [](void*, const char*) { return true; },
+        [](const void*) { return "Idle"; },
+        12,
     };
     return &tabla;
 }

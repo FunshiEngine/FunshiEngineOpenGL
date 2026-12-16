@@ -308,6 +308,29 @@ void ContentFolderInterface::recorrer(const std::string& path) {
                     ImGui::CloseCurrentPopup();
                 }
             } else {
+                if (eventoArchivos_ && (extension == ".png" || extension == ".jpg" ||
+                                        extension == ".jpeg" || extension == ".bmp" ||
+                                        extension == ".tga")) {
+                    if (ImGui::MenuItem("Editar en pestana Sprites")) {
+                        EditorEvent ev;
+                        ev.type = EditorEventType::AbrirEnEditorSprites;
+                        ev.ruta = fullPath;
+                        eventoArchivos_->publish(ev);
+                        ImGui::CloseCurrentPopup();
+                    }
+                    ImGui::Separator();
+                } else if (eventoArchivos_ &&
+                           nombre.size() > 15 &&
+                           nombre.compare(nombre.size() - 15, 15, ".animgraph.json") == 0) {
+                    if (ImGui::MenuItem("Abrir en pestana Animaciones")) {
+                        EditorEvent ev;
+                        ev.type = EditorEventType::AbrirEnAnimaciones;
+                        ev.ruta = fullPath;
+                        eventoArchivos_->publish(ev);
+                        ImGui::CloseCurrentPopup();
+                    }
+                    ImGui::Separator();
+                }
                 if (ImGui::MenuItem(Localizacion::etiqueta(Texto::EliminarArchivo).c_str())) {
                     archivoAEliminar = fullPath;
                     confirmarEliminarArchivo = true;
@@ -338,7 +361,21 @@ void ContentFolderInterface::recorrer(const std::string& path) {
                 // nativa vive en FileManager; aqui solo se delega).
                 // Los archivos de texto y scripts se abren en el editor de
                 // texto del motor; el resto, con la app del sistema.
-                if (DocumentoTexto::esEditable(fullPath) && eventoArchivos_) {
+                if (eventoArchivos_ &&
+                    nombre.size() > 15 &&
+                    nombre.compare(nombre.size() - 15, 15, ".animgraph.json") == 0) {
+                    EditorEvent abrir;
+                    abrir.type = EditorEventType::AbrirEnAnimaciones;
+                    abrir.ruta = fullPath;
+                    eventoArchivos_->publish(abrir);
+                } else if (eventoArchivos_ &&
+                           (extension == ".png" || extension == ".bmp" ||
+                            extension == ".tga")) {
+                    EditorEvent abrir;
+                    abrir.type = EditorEventType::AbrirEnEditorSprites;
+                    abrir.ruta = fullPath;
+                    eventoArchivos_->publish(abrir);
+                } else if (DocumentoTexto::esEditable(fullPath) && eventoArchivos_) {
                     EditorEvent abrir;
                     abrir.type = EditorEventType::AbrirEnEditorTexto;
                     abrir.ruta = fullPath;

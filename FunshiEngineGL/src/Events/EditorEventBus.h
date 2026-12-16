@@ -53,6 +53,8 @@ enum class EditorEventType {
     AbrirEnEditorTexto,   // doble clic en un archivo de texto del explorador -> editor de texto (ruta)
     EscalaInterfazCambio, // escala de la interfaz elegida en Opciones (0 = la del monitor)
     AtajosEditorCambio,   // mapa de atajos/teclas del editor -> EditorInput + Configuracion.json
+    AbrirEnAnimaciones,   // cambia a pestaña pantalla completa Animaciones (objeto y/o ruta .animgraph.json)
+    AbrirEnEditorSprites, // cambia a pestaña pantalla completa Sprites (ruta .png opcional)
 };
 
 // Datos declarativos segun el tipo (punteros NO propietarios; cadenas por
@@ -91,6 +93,9 @@ struct EditorEvent {
     // (igual que SceneEvent.object, pero semantica: «cambio la camara activa»,
     // no «se selecciono un objeto»). nullptr = camara automatica.
     GameObject* camara = nullptr;
+
+    // Para AbrirEnAnimaciones: objeto opcional con animador.
+    GameObject* objeto = nullptr;
 
     // Para AparienciaCambio: el perfil COMPLETO (tema, B/N, acento y fondo).
     // Se transporta por valor como un DTO puro, sin punteros a la escena.

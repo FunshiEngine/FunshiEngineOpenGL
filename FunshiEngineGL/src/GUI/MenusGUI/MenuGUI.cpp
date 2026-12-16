@@ -19,6 +19,7 @@
 #include "MenuGUI.h"
 #include "../../Configuracion/ConfigPersistence.h"
 #include "../../Configuracion/EditorConfig.h"
+#include "../../Configuracion/ProjectManager.h"
 #include "../../Events/EditorEventBus.h"
 
 #include <algorithm>
@@ -152,6 +153,18 @@ void MenuGUI::limpiarProyectoAEliminar() noexcept {
     model.limpiarProyectoAEliminar();
 }
 
+const std::string& MenuGUI::getProyectoADesvincular() const noexcept {
+    return model.getProyectoADesvincular();
+}
+
+void MenuGUI::setProyectoADesvincular(const std::string& nombre) noexcept {
+    model.setProyectoADesvincular(nombre);
+}
+
+void MenuGUI::limpiarProyectoADesvincular() noexcept {
+    model.limpiarProyectoADesvincular();
+}
+
 const MenuModel::PedidoImportar& MenuGUI::getImportacion() const noexcept {
     return model.getImportacion();
 }
@@ -190,30 +203,34 @@ void MenuGUI::setDimensionProyecto(DimensionProyecto dimension) noexcept {
     model.setDimensionProyecto(dimension);
 }
 
+const std::string& MenuGUI::getUbicacionCrearProyecto() const noexcept {
+    return model.getUbicacionCrearProyecto();
+}
+
+void MenuGUI::setUbicacionCrearProyecto(const std::string& ubicacion) noexcept {
+    model.setUbicacionCrearProyecto(ubicacion);
+}
+
+void MenuGUI::limpiarUbicacionCrearProyecto() noexcept {
+    model.limpiarUbicacionCrearProyecto();
+}
+
 void MenuGUI::actualizarProyectos() {
-    // Los proyectos son carpetas de FunshiEngine-DATA/Proyects/ (una por
-    // proyecto: Memory + src<Nombre>). Vista unica, sin duplicar la logica;
-    // los accesos fallidos se toleran silenciosamente (no hay proyectos).
+    // Los proyectos se descubren desde el registro persistente proyectos.json
+    // unido con las carpetas locales de Proyects/ (ProjectManager::descubrirProyectos).
+    const std::vector<ProjectManager::Proyecto> descubiertos =
+        ProjectManager::descubrirProyectos();
     std::vector<std::string> proyectos;
-    const std::string base = EditorConfig::directorioProyects();
-    std::error_code ec;
-    std::filesystem::directory_iterator it(base, ec);
-    const std::filesystem::directory_iterator fin;
-    for (; it != fin; it.increment(ec)) {
-        if (ec) break;
-        // Las carpetas ocultas (".importando-X" de una importacion en curso o
-        // cortada) no son proyectos.
-        const std::string nombre = it->path().filename().string();
-        if (it->is_directory(ec) && !nombre.empty() && nombre[0] != '.') {
-            proyectos.push_back(nombre);
-        }
-    }
-    std::sort(proyectos.begin(), proyectos.end());
+    proyectos.reserve(descubiertos.size());
     std::map<std::string, DimensionProyecto> dims;
-    for (const std::string& p : proyectos) {
-        dims[p] = ConfigPersistence::cargarProyecto(p).dimension;
+    std::map<std::string, std::string> rutas;
+    for (const ProjectManager::Proyecto& p : descubiertos) {
+        proyectos.push_back(p.nombre);
+        dims[p.nombre] = ConfigPersistence::cargarProyecto(p.nombre).dimension;
+        rutas[p.nombre] = p.ruta;
     }
     model.setDimensionesProyectos(std::move(dims));
+    model.setRutasProyectos(std::move(rutas));
     model.setProyectosDisponibles(std::move(proyectos));
 }
 

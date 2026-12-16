@@ -18,6 +18,7 @@
 */
 #include "ProjectManager.h"
 #include "Proyecto/ArchivoProyecto.h"
+#include "Proyecto/RegistroProyectos.h"
 
 #include <filesystem>
 #include <algorithm>
@@ -115,6 +116,11 @@ void ProjectManager::asegurarEstructuraBase() {
     migrarProyectosAntiguos();
     migrarConfiguracionGlobal();
 
+    // Sincronizar el archivo persistente proyectos.json con las carpetas
+    // existentes en Proyects/ sin pisar proyectos ubicados en otras rutas.
+    std::string errorRegistro;
+    RegistroProyectos::sincronizarConCarpeta(ProjectPaths::directorioProyects(), errorRegistro);
+
     // Proyectos creados antes de que existiera el .fnep: se les genera el
     // suyo (nunca se pisa uno existente).
     for (const Proyecto& proyecto : descubrirProyectos()) {
@@ -125,25 +131,45 @@ void ProjectManager::asegurarEstructuraBase() {
 
 std::vector<ProjectManager::Proyecto> ProjectManager::descubrirProyectos() {
     std::vector<Proyecto> lista;
-    const std::string proyectsDir = ProjectPaths::directorioProyects();
-    std::error_code ec;
 
-    if (!std::filesystem::exists(proyectsDir, ec)) return lista;
-
-    for (const auto& entry : std::filesystem::directory_iterator(proyectsDir, ec)) {
-        if (!entry.is_directory(ec)) continue;
-        const std::string nombre = entry.path().filename().string();
-        if (!ProjectPaths::esNombreValido(nombre)) continue;
-        // Carpetas ocultas (".importando-X" de ImportarProyecto): no son proyectos.
-        if (nombre[0] == '.') continue;
-
+    auto agregarSiNoEsta = [&lista](const std::string& nombre, const std::string& rutaDir) {
+        if (!ProjectPaths::esNombreValido(nombre) || nombre[0] == '.') return;
+        const std::string norm = RegistroProyectos::normalizarRuta(rutaDir);
+        if (norm.empty() || !existeDir(norm)) return;
+        for (const Proyecto& previa : lista) {
+            if (RegistroProyectos::mismosNombres(previa.nombre, nombre)) return;
+        }
         Proyecto p;
         p.nombre = nombre;
-        p.ruta = entry.path().string();
-        p.rutaSrc = ProjectPaths::directorioSrc(nombre);
-        p.valido = esProyectoValido(nombre);
+        p.ruta = norm;
+        p.rutaSrc = norm + "/" + ProjectPaths::nombreRaizSrc(nombre);
+        p.valido = existeDir(norm + "/Memory") && existeDir(p.rutaSrc);
         lista.push_back(std::move(p));
+    };
+
+    // 1) Proyectos registrados en <Proyects>/proyectos.json (pueden vivir en
+    //    cualquier ubicacion del disco).
+    for (const RegistroProyectos::Entrada& e : RegistroProyectos::leer()) {
+        agregarSiNoEsta(e.nombre, e.ruta);
     }
+
+    // 2) Respaldo/retrocompatibilidad: carpetas locales en Proyects/ que aun
+    //    no esten en proyectos.json.
+    const std::string proyectsDir = ProjectPaths::directorioProyects();
+    std::error_code ec;
+    if (std::filesystem::exists(proyectsDir, ec)) {
+        for (const auto& entry : std::filesystem::directory_iterator(proyectsDir, ec)) {
+            if (ec) break;
+            std::error_code ecDir;
+            if (!entry.is_directory(ecDir) || ecDir) continue;
+            const std::string nombre = entry.path().filename().string();
+            agregarSiNoEsta(nombre, entry.path().string());
+        }
+    }
+
+    std::sort(lista.begin(), lista.end(), [](const Proyecto& a, const Proyecto& b) {
+        return a.nombre < b.nombre;
+    });
     return lista;
 }
 
@@ -154,23 +180,38 @@ std::optional<ProjectManager::Proyecto> ProjectManager::buscarProyecto(const std
 
     Proyecto p;
     p.nombre = nombre;
-    p.ruta = ruta;
-    p.rutaSrc = ProjectPaths::directorioSrc(nombre);
-    p.valido = esProyectoValido(nombre);
+    p.ruta = RegistroProyectos::normalizarRuta(ruta);
+    p.rutaSrc = p.ruta + "/" + ProjectPaths::nombreRaizSrc(nombre);
+    p.valido = existeDir(p.ruta + "/Memory") && existeDir(p.rutaSrc);
     return p;
 }
 
-bool ProjectManager::crearProyecto(const std::string& nombre) {
+bool ProjectManager::crearProyecto(const std::string& nombre,
+                                   const std::string& ubicacionPadre) {
     if (!ProjectPaths::esNombreValido(nombre)) return false;
+
+    std::string rutaObjetivo;
+    if (!ubicacionPadre.empty()) {
+        rutaObjetivo = ProjectPaths::directorioProyectoEn(ubicacionPadre, nombre);
+        std::string errorReg;
+        if (!RegistroProyectos::registrar(nombre, rutaObjetivo, errorReg)) return false;
+    } else {
+        rutaObjetivo = ProjectPaths::directorioProyecto(nombre);
+    }
 
     // Si el proyecto ya existe, se completa la estructura que le falta.
     if (!crearEstructuraProyecto(nombre)) return false;
+
+    std::string errorReg;
+    RegistroProyectos::registrar(nombre, rutaObjetivo, errorReg);
+
     std::string error;
     return ArchivoProyecto::asegurar(nombre, error);
 }
 
 bool ProjectManager::crearProyectoNuevo(const std::string& nombre,
-                                        std::error_code& error) {
+                                        std::error_code& error,
+                                        const std::string& ubicacionPadre) {
     namespace fs = std::filesystem;
     error.clear();
     if (!ProjectPaths::esNombreValido(nombre) || nombre == "." || nombre == "..") {
@@ -178,8 +219,21 @@ bool ProjectManager::crearProyectoNuevo(const std::string& nombre,
         return false;
     }
 
-    const fs::path raiz(ProjectPaths::directorioProyects());
-    const fs::path proyecto(ProjectPaths::directorioProyecto(nombre));
+    // Si ya hay un proyecto existente registrado con ese nombre, no se pisa.
+    if (auto existente = RegistroProyectos::buscarRuta(nombre);
+        existente && existeDir(*existente)) {
+        error = std::make_error_code(std::errc::file_exists);
+        return false;
+    }
+
+    const fs::path raiz(ubicacionPadre.empty()
+                            ? ProjectPaths::directorioProyects()
+                            : RegistroProyectos::normalizarRuta(ubicacionPadre));
+    if (raiz.empty()) {
+        error = std::make_error_code(std::errc::invalid_argument);
+        return false;
+    }
+    const fs::path proyecto = raiz / nombre;
     fs::create_directories(raiz, error);
     if (error) return false;
 
@@ -195,19 +249,21 @@ bool ProjectManager::crearProyectoNuevo(const std::string& nombre,
     // la raiz de assets (src<nombre>). Las carpetas de assets del usuario
     // (sonidos, scripts, mods...) las crea el usuario cuando las necesita.
     const std::vector<fs::path> directorios = {
-        fs::path(ProjectPaths::directorioMemory(nombre)) / "Binarios" / "Scene",
-        fs::path(ProjectPaths::directorioSrc(nombre))};
+        proyecto / "Memory" / "Binarios" / "Scene",
+        proyecto / ProjectPaths::nombreRaizSrc(nombre)};
     std::vector<fs::path> creados;
+    auto revertir = [&creados, &proyecto]() {
+        for (auto it = creados.rbegin(); it != creados.rend(); ++it) {
+            std::error_code ignorado;
+            fs::remove(*it, ignorado);
+        }
+        std::error_code ignorado;
+        fs::remove(proyecto, ignorado);
+    };
     for (const fs::path& directorio : directorios) {
         error.clear();
         if (!fs::create_directories(directorio, error) && error) {
-            // El rollback solo retira directorios vacios, nunca contenido ajeno.
-            for (auto it = creados.rbegin(); it != creados.rend(); ++it) {
-                std::error_code ignorado;
-                fs::remove(*it, ignorado);
-            }
-            std::error_code ignorado;
-            fs::remove(proyecto, ignorado);
+            revertir();
             return false;
         }
         fs::path actual = directorio;
@@ -216,8 +272,19 @@ bool ProjectManager::crearProyectoNuevo(const std::string& nombre,
             actual = actual.parent_path();
         }
     }
+
+    std::string errorRegistro;
+    if (!RegistroProyectos::registrar(nombre, proyecto.string(), errorRegistro)) {
+        revertir();
+        error = std::make_error_code(std::errc::io_error);
+        return false;
+    }
+
     std::string errorFnep;
     if (!ArchivoProyecto::asegurar(nombre, errorFnep)) {
+        std::string ignoradoErr;
+        RegistroProyectos::eliminar(nombre, ignoradoErr);
+        revertir();
         error = std::make_error_code(std::errc::io_error);
         return false;
     }
@@ -229,9 +296,18 @@ bool ProjectManager::renombrarProyecto(const std::string& viejo, const std::stri
         return false;
 
     const std::string rutaViejo = ProjectPaths::directorioProyecto(viejo);
-    const std::string rutaNuevo = ProjectPaths::directorioProyecto(nuevo);
+    if (!existeDir(rutaViejo)) return false;
 
-    if (!existeDir(rutaViejo) || existeDir(rutaNuevo)) return false;
+    // Si ya existe otro proyecto registrado con el nombre destino, no colisionar.
+    if (auto existenteNuevo = RegistroProyectos::buscarRuta(nuevo);
+        existenteNuevo && existeDir(*existenteNuevo)) {
+        return false;
+    }
+
+    // Renombrar en la misma ubicacion padre donde vive el proyecto.
+    const std::filesystem::path padre = std::filesystem::path(rutaViejo).parent_path();
+    const std::string rutaNuevo = (padre / nuevo).string();
+    if (existeDir(rutaNuevo)) return false;
 
     std::error_code ec;
     std::filesystem::rename(rutaViejo, rutaNuevo, ec);
@@ -246,6 +322,11 @@ bool ProjectManager::renombrarProyecto(const std::string& viejo, const std::stri
         std::filesystem::rename(srcViejo, srcNuevo, ec);
         if (ec) return false;
     }
+    // Actualizar proyectos.json ANTES de asegurar el .fnep para que rutaDe(nuevo)
+    // apunte a la nueva carpeta.
+    std::string errorReg;
+    if (!RegistroProyectos::renombrar(viejo, nuevo, rutaNuevo, errorReg)) return false;
+
     // El .fnep lleva el nombre del proyecto: se reescribe con el nuevo.
     ec.clear();
     std::filesystem::remove(rutaNuevo + "/" + viejo + ".fnep", ec);
@@ -260,7 +341,17 @@ bool ProjectManager::eliminarProyecto(const std::string& nombre) {
 
     std::error_code ec;
     std::filesystem::remove_all(ruta, ec);
-    return !ec;
+    if (ec) return false;
+
+    std::string errorReg;
+    RegistroProyectos::eliminar(nombre, errorReg);
+    return true;
+}
+
+bool ProjectManager::desvincularProyecto(const std::string& nombre) {
+    if (!ProjectPaths::esNombreValido(nombre)) return false;
+    std::string errorReg;
+    return RegistroProyectos::eliminar(nombre, errorReg);
 }
 
 bool ProjectManager::esProyectoValido(const std::string& nombre) {

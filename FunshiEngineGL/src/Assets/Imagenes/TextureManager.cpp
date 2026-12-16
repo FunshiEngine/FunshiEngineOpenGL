@@ -43,6 +43,7 @@ void TextureManager::putTexture(const std::string& path,
     if (!image || image->isEmpty())
         throw TextureLoadException(path, "no se puede registrar una imagen vacia");
     textures_[AssetPath::normalize(path)] = std::move(image);
+    ++version_;
 }
 
 bool TextureManager::containsTexture(const std::string& path) const {
@@ -53,6 +54,12 @@ size_t TextureManager::textureCount() const { return textures_.size(); }
 
 void TextureManager::removeTexture(const std::string& path) {
     textures_.erase(AssetPath::normalize(path));
+    ++version_;
+}
+
+void TextureManager::invalidarTextura(const std::string& path) {
+    textures_.erase(AssetPath::normalize(path));
+    ++version_;
 }
 
 void TextureManager::clearUnusedTextures() {

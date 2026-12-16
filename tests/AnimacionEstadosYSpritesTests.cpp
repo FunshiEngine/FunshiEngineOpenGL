@@ -1,0 +1,417 @@
+/*
+    FunshiEngineGL - Pruebas headless de diagramas de animacion, editor de
+    sprites, serializacion de animadores y preservacion del arbol de escena.
+    SPDX-License-Identifier: Apache-2.0
+*/
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <set>
+#include <string>
+
+#include "Animacion/GrafoAnimacion.h"
+#include "Assets/Imagenes/Image.h"
+#include "Assets/Imagenes/LienzoSprite.h"
+#include "Assets/Imagenes/TextureManager.h"
+#include "Configuracion/EditorConfig.h"
+#include "Events/EventBus.h"
+#include "GUI/EspaciosTrabajo/ExploradorSpritesDatos.h"
+#include "GUI/SceneGUI/SceneObjectTree.h"
+#include "Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
+#include "Objetos/Componentes/Efectos/AnimadorTransform.h"
+#include "Objetos/Componentes/Juego2D/Animador2D.h"
+#include "Objetos/Componentes/Render/SpriteRenderer.h"
+#include "Objetos/GameObject.h"
+#include "Scenes/Registro/SceneRegistry.h"
+
+namespace fs = std::filesystem;
+
+namespace {
+
+int fallos = 0;
+
+#define VERIFICAR(cond, msg)                                                   \
+    do {                                                                       \
+        if (!(cond)) {                                                         \
+            std::cerr << "[FAIL] " << __FILE__ << ":" << __LINE__ << " -> "    \
+                      << (msg) << "\n";                                        \
+            ++fallos;                                                          \
+        }                                                                      \
+    } while (0)
+
+fs::path crearTempDir(const std::string& sufijo) {
+    fs::path dir = fs::temp_directory_path() / ("funshi_test_" + sufijo);
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir, ec);
+    return dir;
+}
+
+void probarGrafoAnimacionYMaquina(const fs::path& dir) {
+    GrafoAnimacion g = GrafoAnimacion::crearPorDefecto("Heroe");
+    g.estados[0].nombre = "Idle";
+    g.estados[0].columnas = 4;
+    g.estados[0].filas = 1;
+    g.estados[0].primerFrame = 0;
+    g.estados[0].ultimoFrame = 1;
+    g.estados[0].fps = 6.0f;
+
+    EstadoAnimacion run;
+    run.id = g.siguienteIdEstado();
+    run.nombre = "Run";
+    run.columnas = 4;
+    run.filas = 1;
+    run.primerFrame = 2;
+    run.ultimoFrame = 3;
+    run.fps = 12.0f;
+    run.bucle = true;
+    g.estados.push_back(run);
+
+    EstadoAnimacion ataque;
+    ataque.id = g.siguienteIdEstado();
+    ataque.nombre = "Attack";
+    ataque.columnas = 2;
+    ataque.filas = 1;
+    ataque.primerFrame = 0;
+    ataque.ultimoFrame = 1;
+    ataque.fps = 10.0f;
+    ataque.bucle = false;
+    g.estados.push_back(ataque);
+
+    ParametroAnimacion pVel;
+    pVel.nombre = "velocidad";
+    pVel.tipo = TipoParametroAnimacion::Float;
+    pVel.valorFloat = 0.0f;
+    g.parametros.push_back(pVel);
+
+    ParametroAnimacion pAtq;
+    pAtq.nombre = "atacar";
+    pAtq.tipo = TipoParametroAnimacion::Trigger;
+    g.parametros.push_back(pAtq);
+
+    // Idle -> Run cuando velocidad > 0.1
+    TransicionAnimacion t1;
+    t1.id = g.siguienteIdTransicion();
+    t1.desdeId = g.estados[0].id;
+    t1.haciaId = run.id;
+    t1.condiciones.push_back(
+        {"velocidad", OperadorCondicionAnim::Mayor, 0.1f, 0});
+    g.transiciones.push_back(t1);
+
+    // Run -> Idle cuando velocidad <= 0.1
+    TransicionAnimacion t2;
+    t2.id = g.siguienteIdTransicion();
+    t2.desdeId = run.id;
+    t2.haciaId = g.estados[0].id;
+    t2.condiciones.push_back(
+        {"velocidad", OperadorCondicionAnim::MenorIgual, 0.1f, 0});
+    g.transiciones.push_back(t2);
+
+    // Any State -> Attack cuando trigger atacar disparado
+    TransicionAnimacion t3;
+    t3.id = g.siguienteIdTransicion();
+    t3.desdeId = kIdCualquierEstado;
+    t3.haciaId = ataque.id;
+    t3.duracionBlend = 0.05f;
+    t3.condiciones.push_back(
+        {"atacar", OperadorCondicionAnim::Disparado, 0.0f, 0});
+    g.transiciones.push_back(t3);
+
+    // Attack -> Idle al finalizar clip
+    TransicionAnimacion t4;
+    t4.id = g.siguienteIdTransicion();
+    t4.desdeId = ataque.id;
+    t4.haciaId = g.estados[0].id;
+    t4.esperarFinClip = true;
+    g.transiciones.push_back(t4);
+
+    const std::string ruta = (dir / "heroe.animgraph.json").string();
+    std::string error;
+    VERIFICAR(guardarGrafoAnimacionAJson(ruta, g, error),
+              "guardarGrafoAnimacionAJson fallo: " + error);
+
+    GrafoAnimacion cargado;
+    VERIFICAR(cargarGrafoAnimacionDesdeJson(ruta, cargado, error),
+              "cargarGrafoAnimacionDesdeJson fallo: " + error);
+    VERIFICAR(cargado.estados.size() == 3, "Deben cargarse 3 estados");
+    VERIFICAR(cargado.transiciones.size() == 4, "Deben cargarse 4 transiciones");
+    VERIFICAR(cargado.parametros.size() == 2, "Deben cargarse 2 parametros");
+
+    MaquinaEstadosAnimacion m;
+    m.reiniciarConGrafo(&cargado);
+    VERIFICAR(m.nombreEstadoActual() == "Idle", "Estado inicial debe ser Idle");
+
+    m.setFloat("velocidad", 2.5f);
+    VERIFICAR(m.evaluarTransiciones(false), "Debe transicionar Idle -> Run");
+    VERIFICAR(m.nombreEstadoActual() == "Run", "Debe estar en Run");
+
+    float blend = -1.0f;
+    m.dispararTrigger("atacar");
+    VERIFICAR(m.evaluarTransiciones(false, &blend),
+              "Debe transicionar AnyState -> Attack");
+    VERIFICAR(m.nombreEstadoActual() == "Attack", "Debe estar en Attack");
+    VERIFICAR(std::fabs(blend - 0.05f) < 1e-4f, "Blend de Attack debe ser 0.05");
+
+    // Mientras el clip no termino, Attack no debe volver a Idle
+    VERIFICAR(!m.evaluarTransiciones(false),
+              "No debe salir de Attack antes de clipFinalizado");
+    VERIFICAR(m.evaluarTransiciones(true),
+              "Debe salir de Attack al terminar clip");
+    VERIFICAR(m.nombreEstadoActual() == "Idle", "Debe volver a Idle");
+}
+
+void probarAnimadoresSerializacionYOrden(const fs::path& dir) {
+    EditorConfig::fijarRaizAssets(dir.string());
+
+    // Crear un grafo en disco
+    GrafoAnimacion g = GrafoAnimacion::crearPorDefecto("Npc");
+    g.estados[0].columnas = 4;
+    g.estados[0].filas = 2;
+    g.estados[0].primerFrame = 3;
+    g.estados[0].ultimoFrame = 7;
+    g.estados[0].fps = 12.0f;
+    const std::string rutaGrafo = (dir / "npc.animgraph.json").string();
+    std::string error;
+    VERIFICAR(guardarGrafoAnimacionAJson(rutaGrafo, g, error),
+              "Guardar grafo para animadores");
+
+    // 1) Animador2D agregado ANTES que SpriteRenderer: onLoaded debe diferirse
+    // y aplicar el uvRect del primer frame (frame 3 en grilla 4x2 => col=3, fila=0).
+    const std::string dirObj = (dir / "entidad_anim").string();
+    fs::create_directories(dirObj);
+    {
+        GameObject obj;
+        obj.setId(7);
+        std::snprintf(obj.inputName, sizeof(obj.inputName), "%s", "Heroe2D");
+        auto anim2d = std::make_unique<Animador2D>();
+        anim2d->setColumnas(4);
+        anim2d->setFilas(2);
+        anim2d->setPrimerFrame(3);
+        anim2d->setUltimoFrame(7);
+        anim2d->setFps(12.0f);
+        anim2d->setRutaGrafoEstado(rutaGrafo);
+        obj.addComponent(std::move(anim2d));
+
+        auto sprite = std::make_unique<SpriteRenderer>();
+        sprite->setUvRect(0.0f, 0.0f, 1.0f, 1.0f);
+        obj.addComponent(std::move(sprite));
+
+        auto animTr = std::make_unique<AnimadorTransform>();
+        animTr->setVelocidad(1.5f);
+        animTr->setRutaGrafoEstado(rutaGrafo);
+        obj.addComponent(std::move(animTr));
+
+        auto animEsq = std::make_unique<AnimadorEsqueletico>();
+        animEsq->setClipActivo("Walk");
+        animEsq->setRutaGrafoEstado(rutaGrafo);
+        obj.addComponent(std::move(animEsq));
+
+        VERIFICAR(obj.saveEntity(dirObj), "Guardar entidad en disco");
+    }
+
+    {
+        GameObject cargado;
+        cargado.setId(7);
+        VERIFICAR(cargado.loadEntity(dirObj), "Cargar entidad desde disco");
+
+        auto* anim2d = cargado.getComponent<Animador2D>();
+        auto* sprite = cargado.getComponent<SpriteRenderer>();
+        auto* animTr = cargado.getComponent<AnimadorTransform>();
+        auto* animEsq = cargado.getComponent<AnimadorEsqueletico>();
+        VERIFICAR(anim2d != nullptr && sprite != nullptr,
+                  "Animador2D y SpriteRenderer deben cargarse");
+        VERIFICAR(animTr != nullptr && animEsq != nullptr,
+                  "AnimadorTransform y AnimadorEsqueletico deben cargarse");
+        if (anim2d && sprite) {
+            VERIFICAR(anim2d->getColumnas() == 4 && anim2d->getFilas() == 2,
+                      "Grilla 4x2 preservada");
+            VERIFICAR(!anim2d->rutaGrafoEstado().empty(),
+                      "rutaGrafoEstado preservada en Animador2D");
+            VERIFICAR(anim2d->grafo() != nullptr,
+                      "Grafo cargado automaticamente en onLoaded");
+            // Frame 3 de 4x2: col=3 (u0=0.75, u1=1.0), fila=0 (v0=0.0, v1=0.5)
+            const float* uv = sprite->getUvRect();
+            VERIFICAR(std::fabs(uv[0] - 0.75f) < 1e-4f &&
+                          std::fabs(uv[2] - 1.0f) < 1e-4f &&
+                          std::fabs(uv[3] - 0.5f) < 1e-4f,
+                      "onLoaded diferido debe aplicar UV del frame 3 al SpriteRenderer");
+        }
+        if (animTr) {
+            VERIFICAR(!animTr->rutaGrafoEstado().empty(),
+                      "rutaGrafoEstado preservada en AnimadorTransform");
+        }
+        if (animEsq) {
+            VERIFICAR(animEsq->clipActivo() == "Walk" || animEsq->grafo() != nullptr,
+                      "AnimadorEsqueletico restaurado con grafo");
+            VERIFICAR(!animEsq->rutaGrafoEstado().empty(),
+                      "rutaGrafoEstado preservada en AnimadorEsqueletico");
+        }
+    }
+    EditorConfig::fijarRaizAssets("");
+}
+
+void probarLienzoSpriteYPng(const fs::path& dir) {
+    LienzoSprite lienzo;
+    VERIFICAR(lienzo.crearNuevo(16, 16, {0, 0, 0, 0}), "Crear lienzo 16x16");
+
+    const ColorPixel rojo{255, 0, 0, 255};
+    const ColorPixel azul{0, 80, 255, 255};
+    const ColorPixel verde{0, 220, 60, 255};
+
+    // Pincel con simetria horizontal
+    lienzo.guardarSnapshot();
+    lienzo.pintarPincel(2, 3, 0, rojo, true, false);
+    VERIFICAR(lienzo.obtenerPixel(2, 3) == rojo, "Pixel pintado en (2,3)");
+    VERIFICAR(lienzo.obtenerPixel(13, 3) == rojo,
+              "Simetria horizontal debe pintar en (13,3)");
+
+    // Undo / Redo
+    VERIFICAR(lienzo.deshacer(), "Undo debe restaurar");
+    VERIFICAR(lienzo.obtenerPixel(2, 3).a == 0, "Undo debe limpiar (2,3)");
+    VERIFICAR(lienzo.rehacer(), "Redo debe reaplicar");
+    VERIFICAR(lienzo.obtenerPixel(2, 3) == rojo, "Redo debe restaurar (2,3)");
+
+    // Rectangulo + cubeta
+    lienzo.dibujarRectangulo(0, 0, 15, 15, false, 1, azul);
+    VERIFICAR(lienzo.obtenerPixel(0, 0) == azul, "Esquina rectangulo azul");
+    const int pintados = lienzo.rellenarCubeta(8, 8, verde);
+    VERIFICAR(pintados > 100, "Flood-fill interior debe pintar >100 pixeles");
+    VERIFICAR(lienzo.obtenerPixel(8, 8) == verde, "Centro relleno verde");
+
+    // Guardar PNG y volver a cargar
+    const std::string rutaPng = (dir / "sprite_editado.png").string();
+    std::string error;
+    VERIFICAR(lienzo.guardarPng(rutaPng, error),
+              "guardarPng fallo: " + error);
+
+    LienzoSprite recargado;
+    VERIFICAR(recargado.cargarDesdeArchivo(rutaPng, error),
+              "cargarDesdeArchivo fallo: " + error);
+    VERIFICAR(recargado.ancho() == 16 && recargado.alto() == 16,
+              "Dimensiones PNG 16x16 exactas");
+    VERIFICAR(recargado.obtenerPixel(0, 0) == azul, "Pixel (0,0) PNG exacto");
+    VERIFICAR(recargado.obtenerPixel(8, 8) == verde, "Pixel (8,8) PNG exacto");
+    VERIFICAR(recargado.obtenerPixel(2, 3) == rojo, "Pixel (2,3) PNG exacto");
+
+    // Rotar 90 y redimensionar
+    recargado.rotar90Horario();
+    VERIFICAR(recargado.ancho() == 16 && recargado.alto() == 16,
+              "Rotacion 90 mantiene tamano cuadrado");
+    VERIFICAR(recargado.redimensionar(32, 32, true),
+              "Redimensionar a 32x32 Nearest");
+    VERIFICAR(recargado.ancho() == 32 && recargado.alto() == 32,
+              "Nuevo tamano 32x32");
+}
+
+void probarInvalidacionTexturasYArbol() {
+    TextureManager tm;
+    const auto v0 = tm.version();
+    auto img = std::make_shared<Image>();
+    img->width = 2;
+    img->height = 2;
+    img->pixels.assign(16, 255);
+    tm.putTexture("Sprites/test.png", img);
+    VERIFICAR(tm.version() > v0, "putTexture debe incrementar version");
+    const auto v1 = tm.version();
+    tm.invalidarTextura("Sprites/test.png");
+    VERIFICAR(tm.version() > v1, "invalidarTextura debe incrementar version");
+    VERIFICAR(!tm.containsTexture("Sprites/test.png"),
+              "invalidarTextura debe remover la entrada vieja");
+
+    // Preservacion del estado abierto del arbol por ID tras SceneCleared y bindScene
+    SceneRegistry reg;
+    EventBus bus;
+    SceneObjectTree arbol;
+    arbol.bindScene(&reg, nullptr, &bus, false);
+    const std::set<int> esperados = {10, 25, 42};
+    arbol.fijarNodosAbiertos(esperados);
+
+    SceneEvent ev;
+    ev.type = SceneEventType::SceneCleared;
+    bus.publish(ev);
+    VERIFICAR(arbol.nodosAbiertos() == esperados,
+              "SceneCleared no debe colapsar los IDs abiertos del arbol");
+
+    arbol.bindScene(&reg, nullptr, &bus, true);
+    VERIFICAR(arbol.nodosAbiertos() == esperados,
+              "bindScene con preservarEstado=true debe conservar nodos abiertos");
+}
+
+void probarExploradorSpritesDatos(const fs::path& dir) {
+    const fs::path raiz = dir / "assets_sprites";
+    const fs::path sub = raiz / "Personajes";
+    std::error_code ec;
+    fs::create_directories(sub, ec);
+    std::ofstream(raiz / "fondo.png") << "x";
+    std::ofstream(raiz / "notas.txt") << "x";
+    std::ofstream(sub / "idle.png") << "x";
+    std::ofstream(sub / "run_1.JPG") << "x";
+    std::ofstream(sub / "run_2.tga") << "x";
+
+    VERIFICAR(ExploradorSpritesDatos::esImagenSprite("hero.PNG") &&
+                  ExploradorSpritesDatos::esImagenSprite("a.tga") &&
+                  !ExploradorSpritesDatos::esImagenSprite("notas.txt"),
+              "esImagenSprite clasifica extensiones de imagen sin distinguir mayusculas");
+
+    const auto entradasRaiz =
+        ExploradorSpritesDatos::listarCarpeta(raiz.string(), raiz.string());
+    VERIFICAR(entradasRaiz.size() == 2 &&
+                  entradasRaiz[0].esCarpeta && entradasRaiz[0].nombre == "Personajes" &&
+                  !entradasRaiz[1].esCarpeta && entradasRaiz[1].nombre == "fondo.png",
+              "listarCarpeta ordena carpetas primero, ignora no-imagenes y lista sprites");
+
+    const auto filtradas =
+        ExploradorSpritesDatos::listarCarpeta(raiz.string(), sub.string(), "run");
+    VERIFICAR(filtradas.size() == 2 &&
+                  filtradas[0].nombre == "run_1.JPG" &&
+                  filtradas[1].nombre == "run_2.tga",
+              "listarCarpeta aplica filtro de busqueda sin distinguir mayusculas");
+
+    const auto migas =
+        ExploradorSpritesDatos::partesMigas(raiz.string(), sub.string());
+    VERIFICAR(migas.size() == 2 && migas[1] == "Personajes",
+              "partesMigas construye los segmentos de navegacion");
+    VERIFICAR(ExploradorSpritesDatos::acotarACarpetaRaiz(
+                  raiz.string(), (raiz / "..").string()) ==
+                  ExploradorSpritesDatos::acotarACarpetaRaiz(raiz.string(), raiz.string()),
+              "acotarACarpetaRaiz impide escapar por encima de la raiz de assets");
+
+    // Seleccion simple, Ctrl (alternar) y Shift (rango).
+    const std::vector<std::string> orden = {
+        "Personajes/idle.png", "Personajes/run_1.JPG", "Personajes/run_2.tga"};
+    std::vector<std::string> sel;
+    std::string ancla;
+    ExploradorSpritesDatos::aplicarSeleccionClick(sel, ancla, orden, orden[0], false, false);
+    VERIFICAR(sel.size() == 1 && sel[0] == orden[0],
+              "clic simple selecciona una unica imagen");
+    ExploradorSpritesDatos::aplicarSeleccionClick(sel, ancla, orden, orden[2], false, true);
+    VERIFICAR(sel.size() == 3 && sel[0] == orden[0] && sel[2] == orden[2],
+              "Shift+clic selecciona el rango completo de sprites");
+    ExploradorSpritesDatos::aplicarSeleccionClick(sel, ancla, orden, orden[1], true, false);
+    VERIFICAR(sel.size() == 2 && !SeleccionMultiple::contiene(sel, orden[1]),
+              "Ctrl+clic alterna la pertenencia del sprite en la seleccion");
+}
+
+}  // namespace
+
+int main() {
+    const fs::path dir = crearTempDir("anim_estados_sprites");
+    probarGrafoAnimacionYMaquina(dir);
+    probarAnimadoresSerializacionYOrden(dir);
+    probarLienzoSpriteYPng(dir);
+    probarInvalidacionTexturasYArbol();
+    probarExploradorSpritesDatos(dir);
+
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+
+    if (fallos == 0) {
+        std::cout << "[OK] Todas las pruebas de animaciones, estados, sprites y arbol pasaron.\n";
+        return 0;
+    }
+    std::cerr << "[ERROR] Fallos totales: " << fallos << "\n";
+    return 1;
+}

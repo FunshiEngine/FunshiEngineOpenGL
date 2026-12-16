@@ -41,12 +41,13 @@ SceneSelectedInterface::SceneSelectedInterface(bool state)
 
 void SceneSelectedInterface::bindScene(SceneRegistry* value,
                                        EditorController* controller,
-                                       EventBus* bus) {
+                                       EventBus* bus,
+                                       bool preservarEstado) {
     scene = value;
     editor = controller;
-    sceneTree.bindScene(value, controller, bus);
+    sceneTree.bindScene(value, controller, bus, preservarEstado);
     // Al cambiar de escena la seleccion anterior queda fuera de contexto.
-    if (editor) editor->clearSelection();
+    if (editor && !preservarEstado) editor->clearSelection();
 }
 
 ArbolEnlazado<GameObject*>* SceneSelectedInterface::getEntitysTree() {

@@ -141,8 +141,12 @@ public:
     void setProyectoAEliminar(const std::string& nombre) noexcept;
     void limpiarProyectoAEliminar() noexcept;
 
-    // Importar proyecto (passthrough al modelo): la vista pide la copia y main
-    // la ejecuta y deja el resultado.
+    const std::string& getProyectoADesvincular() const noexcept;
+    void setProyectoADesvincular(const std::string& nombre) noexcept;
+    void limpiarProyectoADesvincular() noexcept;
+
+    // Importar proyecto (passthrough al modelo): la vista pide vincular o
+    // copiar y main ejecuta la operacion y deja el resultado.
     const MenuModel::PedidoImportar& getImportacion() const noexcept;
     void limpiarImportacion() noexcept;
     void setResultadoImportacion(const MenuModel::ResultadoImportar& resultado);
@@ -163,10 +167,13 @@ public:
     void setAccionProyecto(MenuModel::AccionProyecto accion) noexcept;
     void limpiarAccionProyecto() noexcept;
 
-    // Dimension elegida para el proyecto nuevo en la seccion "Crear proyecto".
-    // La lee el gestor al crear y la persiste en la config del proyecto.
+    // Dimension y ubicacion padre elegidas para el proyecto nuevo en la
+    // seccion "Crear proyecto". Las lee el gestor al crear.
     DimensionProyecto getDimensionProyecto() const noexcept;
     void setDimensionProyecto(DimensionProyecto dimension) noexcept;
+    const std::string& getUbicacionCrearProyecto() const noexcept;
+    void setUbicacionCrearProyecto(const std::string& ubicacion) noexcept;
+    void limpiarUbicacionCrearProyecto() noexcept;
 
     // Refresca el listado de proyectos disponibles mostrado en el menu: los
     // proyectos SON las carpetas del directorio base de FunshiEngine-DATA. La

@@ -194,9 +194,23 @@ void SceneObjectTree::dibujarDialogosModales() {
 void SceneObjectTree::applyDeferredOperations() {
     GestorComandos* comandos =
         editor ? editor->getGestorComandos() : nullptr;
-    if (objetoAReParentar && objetoPadreNuevo && editor && comandos)
-        comandos->ejecutar(std::make_unique<ReparentarComando>(
-            editor, objetoAReParentar, objetoPadreNuevo, scene));
+    if (objetoAReParentar && objetoPadreNuevo && editor && comandos) {
+        if (editor->cantidadSeleccion() > 1 &&
+            editor->estaSeleccionado(objetoAReParentar)) {
+            const auto objetivos = editor->seleccionSinDescendientes();
+            for (GameObject* obj : objetivos) {
+                if (!obj || obj == objetoPadreNuevo ||
+                    esDescendiente(objetoPadreNuevo, obj)) {
+                    continue;
+                }
+                comandos->ejecutar(std::make_unique<ReparentarComando>(
+                    editor, obj, objetoPadreNuevo, scene));
+            }
+        } else {
+            comandos->ejecutar(std::make_unique<ReparentarComando>(
+                editor, objetoAReParentar, objetoPadreNuevo, scene));
+        }
+    }
     objetoAReParentar = nullptr;
     objetoPadreNuevo = nullptr;
 
@@ -226,7 +240,7 @@ void SceneObjectTree::applyDeferredOperations() {
             objetoSeleccionPendiente = nullptr;
             objetoCopiado = nullptr;
             cortePendiente = false;
-            openNodes.clear();
+            openNodeIds_.clear();
             comandos->ejecutar(std::make_unique<LimpiarEscenaComando>(editor, scene));
         }
     }
@@ -234,11 +248,23 @@ void SceneObjectTree::applyDeferredOperations() {
     if (objetoAEliminar) {
         GameObject* doomed = objetoAEliminar;
         objetoAEliminar = nullptr;
-        openNodes.erase(static_cast<const void*>(doomed));
-        if (renombrando == doomed) renombrando = nullptr;
-        if (editor && comandos)
-            comandos->ejecutar(
-                std::make_unique<BorrarObjetoComando>(editor, doomed, scene));
+        if (editor && comandos && editor->cantidadSeleccion() > 1 &&
+            editor->estaSeleccionado(doomed)) {
+            const auto objetivos = editor->seleccionSinDescendientes();
+            for (GameObject* obj : objetivos) {
+                if (!obj) continue;
+                openNodeIds_.erase(obj->getId());
+                if (renombrando == obj) renombrando = nullptr;
+                comandos->ejecutar(
+                    std::make_unique<BorrarObjetoComando>(editor, obj, scene));
+            }
+        } else {
+            openNodeIds_.erase(doomed->getId());
+            if (renombrando == doomed) renombrando = nullptr;
+            if (editor && comandos)
+                comandos->ejecutar(
+                    std::make_unique<BorrarObjetoComando>(editor, doomed, scene));
+        }
     }
 
     if (objetoAPegar) {
@@ -262,7 +288,7 @@ void SceneObjectTree::applyDeferredOperations() {
             // Tambien por el gestor: el corte completo se deshace en dos
             // Ctrl+Z (borrado y duplicado).
             if (cortePendiente) {
-                openNodes.erase(static_cast<const void*>(fuente));
+                openNodeIds_.erase(fuente->getId());
                 if (renombrando == fuente) renombrando = nullptr;
                 if (GestorComandos* comandos = editor->getGestorComandos())
                     comandos->ejecutar(std::make_unique<BorrarObjetoComando>(

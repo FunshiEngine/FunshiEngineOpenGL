@@ -51,14 +51,19 @@ struct Tileset {
                tileHeight > 0 && columns > 0 && rows > 0;
     }
 
+    // El id de tile es 1-based (0 = celda vacia, convencion de Tiled); el
+    // vector solido es 0-based, por eso se resta uno.
     bool esSolido(std::uint32_t id) const {
-        return id < solido.size() && solido[id] != 0;
+        if (id == 0) return false;
+        const std::uint32_t indice = id - 1;
+        return indice < solido.size() && solido[indice] != 0;
     }
 
     // Region UV [u0, v0, u1, v1] del tile con la orientacion de la textura tal
     // como la sube el motor (stb la carga espejada en vertical: v=0 es el borde
-    // inferior de la imagen). Aplica un inset de medio texel para que el
-    // muestreo con mipmaps no absorba el tile vecino.
+    // inferior de la imagen). El id es 1-based (0 = celda vacia, convencion de
+    // Tiled): se resta uno para indexar la grilla del atlas. Aplica un inset de
+    // medio texel para que el muestreo con mipmaps no absorba el tile vecino.
     void uvDeTile(std::uint32_t id, float out[4]) const;
 
     // Ruta absoluta de la imagen a partir de la ruta absoluta del archivo del

@@ -19,6 +19,10 @@
 #ifndef OBJETOS_ANIMADOR2D_H
 #define OBJETOS_ANIMADOR2D_H
 
+#include <memory>
+#include <string>
+
+#include "../../../Animacion/GrafoAnimacion.h"
 #include "../Nucleo/Component.h"
 
 // Animador de una planilla de sprites: divide la textura del SpriteRenderer
@@ -63,6 +67,39 @@ public:
     void reiniciar() {
         frameActual_ = primerFrame_ < 0 ? 0 : primerFrame_;
         acumulador_ = 0.0f;
+        clipFinalizado_ = false;
+    }
+
+    // Diagrama de estados opcional (.animgraph.json). Si esta asignado y
+    // cargado, controla textura, grilla, rango, fps y bucle por estado.
+    const std::string& rutaGrafoEstado() const noexcept { return rutaGrafoEstado_; }
+    void setRutaGrafoEstado(const std::string& ruta);
+    void setGrafoEnMemoria(std::shared_ptr<const GrafoAnimacion> grafo);
+    const std::shared_ptr<const GrafoAnimacion>& grafo() const noexcept {
+        return grafo_;
+    }
+    const std::string& errorGrafo() const noexcept { return errorGrafo_; }
+    void recargarGrafoEstado();
+
+    MaquinaEstadosAnimacion& maquinaEstados() noexcept { return maquina_; }
+    const MaquinaEstadosAnimacion& maquinaEstados() const noexcept {
+        return maquina_;
+    }
+
+    void setParamBool(const std::string& nombre, bool valor) {
+        maquina_.setBool(nombre, valor);
+    }
+    void setParamInt(const std::string& nombre, int valor) {
+        maquina_.setInt(nombre, valor);
+    }
+    void setParamFloat(const std::string& nombre, float valor) {
+        maquina_.setFloat(nombre, valor);
+    }
+    void dispararTrigger(const std::string& nombre) {
+        maquina_.dispararTrigger(nombre);
+    }
+    std::string nombreEstadoActual() const {
+        return maquina_.nombreEstadoActual();
     }
 
     // Aplica el uvRect del frameActual_ al SpriteRenderer hermano sin avanzar
@@ -80,6 +117,7 @@ public:
 private:
     // Ultimo fotograma valido de la grilla (ultimoFrame_ < 0 = el ultimo).
     int finEfectivo() const;
+    void aplicarEstadoActual(GameObject* owner);
 
     int columnas_ = 1;
     int filas_ = 1;
@@ -88,10 +126,16 @@ private:
     float fps_ = 8.0f;
     bool bucle_ = true;
     bool reproduciendo_ = true;
+    std::string rutaGrafoEstado_;
 
     // Estado de ejecucion (no serializado).
     int frameActual_ = 0;
     float acumulador_ = 0.0f;
+    bool clipFinalizado_ = false;
+    int ultimoEstadoAplicadoId_ = 0;
+    std::shared_ptr<const GrafoAnimacion> grafo_;
+    std::string errorGrafo_;
+    MaquinaEstadosAnimacion maquina_;
 };
 
 #endif

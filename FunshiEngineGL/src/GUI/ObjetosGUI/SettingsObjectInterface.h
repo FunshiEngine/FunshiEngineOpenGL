@@ -33,6 +33,7 @@ class Component;
 class EditorController;
 class AudioEngine;
 class EventBus;
+class EditorEventBus;
 class IPreviewMaterial;
 class IconosGUI;
 class FileManager;
@@ -49,6 +50,7 @@ private:
     EditorController* editor = nullptr;
     AudioEngine* audioMotor = nullptr;
     EventBus* events = nullptr;
+    EditorEventBus* editorEventBus_ = nullptr;
     // Iconos de componente (inyectado por la escena via GUIManager).
     IResolutorIconos* resolutorIconos_ = nullptr;
     // Iconos de archivos y del objeto, y carpeta del proyecto para elegir
@@ -109,6 +111,9 @@ public:
     // Canal de eventos de la escena: el inspector se suscribe para desvincularse
     // cuando el objeto inspeccionado se borra o se limpia la escena.
     void setEventBus(EventBus* bus);
+    void setEditorEventBus(EditorEventBus* bus) noexcept {
+        editorEventBus_ = bus;
+    }
     // Resolvedor de iconos de componente (dibuja el icono a la izquierda del
     // nombre). Puede ser nullptr: entonces los componentes se listan sin icono.
     void setResolutorIconos(IResolutorIconos* resolutor) {

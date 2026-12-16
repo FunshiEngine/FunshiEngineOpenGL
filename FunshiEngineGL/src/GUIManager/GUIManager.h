@@ -41,6 +41,9 @@
 #include "../GUI/ModsGUI/PanelesModsInterface.h"
 #include "../GUI/EfectosGUI/AnimacionesParticulasInterface.h"
 #include "../GUI/Escenas/PanelEscenas.h"
+#include "../GUI/EspaciosTrabajo/EditorAnimaciones.h"
+#include "../GUI/EspaciosTrabajo/EditorSprites.h"
+#include "../GUI/EspaciosTrabajo/EspacioTrabajo.h"
 #include "../Herramientas/IconosGUI/IconosGUI.h"
 #include "../Herramientas/IconosGUI/CatalogoIconos.h"
 #include "../Herramientas/IconosGUI/ReglaIconoCatalogo.h"
@@ -57,6 +60,7 @@ class EventBus;
 class GameObject;
 class AudioEngine;
 class IPreviewMaterial;
+class TextureManager;
 
 using namespace std;
 
@@ -95,6 +99,10 @@ private:
     std::unique_ptr<AnimacionesParticulasInterface> animacionesParticulasGUI;
     // Escenas del proyecto: la lista, el cambio de escena y sus dialogos.
     std::unique_ptr<PanelEscenas> panelEscenasGUI;
+    // Espacios de trabajo a pantalla completa (pestanas Animaciones / Sprites).
+    std::unique_ptr<EditorAnimaciones> editorAnimacionesGUI;
+    std::unique_ptr<EditorSprites> editorSpritesGUI;
+    EspacioTrabajoEditor espacioActivo_ = EspacioTrabajoEditor::Escena;
     // Estado de la interfaz (la captura de teclado y mouse de ImGui): el
     // input lo consulta para saber si una tecla es de un widget.
     std::unique_ptr<EstadoInterfazImGui> estadoInterfaz;
@@ -158,6 +166,17 @@ public:
         return animacionesParticulasGUI.get();
     }
     PanelEscenas* getPanelEscenasGUI() noexcept { return panelEscenasGUI.get(); }
+    EditorAnimaciones* getEditorAnimacionesGUI() noexcept {
+        return editorAnimacionesGUI.get();
+    }
+    EditorSprites* getEditorSpritesGUI() noexcept {
+        return editorSpritesGUI.get();
+    }
+    EspacioTrabajoEditor espacioActivo() const noexcept {
+        return espacioActivo_;
+    }
+    void setEspacioActivo(EspacioTrabajoEditor espacio) noexcept;
+    void setTextureManager(TextureManager* manager);
     // Estado de la interfaz: el input lo consulta para saber si el teclado o
     // el mouse pertenecen a un widget.
     IEstadoInterfaz* getEstadoInterfaz() noexcept { return estadoInterfaz.get(); }

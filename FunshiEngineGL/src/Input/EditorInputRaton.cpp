@@ -17,6 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "EditorInputDetalle.h"
+#include "../Scenes/Editor/ModoViewport.h"
+#include "../Scenes/Editor/Zoom2D.h"
 
 void EditorInput::onMouseButton(GLFWwindow* window, int button, int action,
                                 int mods) {
@@ -32,6 +34,45 @@ void EditorInput::onMouseButton(GLFWwindow* window, int button, int action,
             action == GLFW_PRESS && cursorVisible &&
             scene->ratonSobreInterfazNativa();
         if (!sobreInterfaz) scene->registrarBotonMouseScript(button, action);
+    }
+    if (button == GLFW_MOUSE_BUTTON_LEFT) {
+        if (modoJuegoActivo() || !enEspacioEscena() || !scene ||
+            !ModoViewportUtil::esPan(scene->getModoViewport())) {
+            panIzquierdoActivo_ = false;
+            arrastreIzquierdoAcumulado_ = 0.0f;
+            return;
+        }
+        if (action == GLFW_PRESS) {
+            const bool editorActivo = scene->isEditorActivo();
+            const bool sobreSceneView = scene->ratonSobreSceneView();
+            const bool puedePan =
+                dentroDelEditor() &&
+                (!editorActivo || sobreSceneView || !capturaMouse()) &&
+                !scene->viewportPanBloqueado();
+            if (puedePan) {
+                panIzquierdoActivo_ = true;
+                arrastreIzquierdoAcumulado_ = 0.0f;
+                panIzquierdoConShift_ = (mods & GLFW_MOD_SHIFT) != 0;
+                if (window) glfwGetCursorPos(window, &lastMousePosX, &lastMousePosY);
+                firstTimeMouseX = false;
+                firstTimeMouseY = false;
+            }
+        } else if (action == GLFW_RELEASE) {
+            if (panIzquierdoActivo_) {
+                const bool fueClicSinArrastre =
+                    !ModoViewportUtil::superoUmbralArrastre(arrastreIzquierdoAcumulado_);
+                const bool conShift = panIzquierdoConShift_;
+                panIzquierdoActivo_ = false;
+                arrastreIzquierdoAcumulado_ = 0.0f;
+                if (fueClicSinArrastre && window) {
+                    double mx = 0.0, my = 0.0;
+                    glfwGetCursorPos(window, &mx, &my);
+                    scene->solicitarSeleccionClic(
+                        static_cast<float>(mx), static_cast<float>(my), conShift);
+                }
+            }
+        }
+        return;
     }
     if (button != GLFW_MOUSE_BUTTON_RIGHT) return;
     if (modoJuegoActivo()) {
@@ -156,6 +197,32 @@ void EditorInput::onMouse(GLFWwindow* window, double xpos, double ypos) {
         arrastreDerechoAcumulado_ += std::fabs(dx) + std::fabs(dy);
     }
 
+    // Pan con boton izquierdo en ModoViewport::Pan (se cancela si se cambia de
+    // modo, se sale del espacio Escena o se bloquea por gizmo/pincel/canvas).
+    if (panIzquierdoActivo_) {
+        if (!enEspacioEscena() || !scene ||
+            !ModoViewportUtil::esPan(scene->getModoViewport()) ||
+            scene->viewportPanBloqueado() ||
+            (window && glfwGetWindowAttrib(window, GLFW_FOCUSED) == GLFW_FALSE)) {
+            panIzquierdoActivo_ = false;
+            arrastreIzquierdoAcumulado_ = 0.0f;
+        } else {
+            arrastreIzquierdoAcumulado_ += std::fabs(dx) + std::fabs(dy);
+            if (CameraComponent* camara = scene->getViewportCamera()) {
+                const bool ortografica =
+                    camara->getProjection() == CameraComponent::Projection::Orthographic;
+                float der = 0.0f;
+                float arr = 0.0f;
+                ModoViewportUtil::desplazamientoMundo(
+                    dx, dy, ortografica, camara->getOrthoSize(),
+                    scene->altoViewportActivo(),
+                    scene->getSensibilidadMovimientoCamara(), der, arr);
+                camara->desplazarPlanoVista(der, arr);
+            }
+            return;
+        }
+    }
+
     const bool gizmoCapturing = scene && scene->isGizmoCapturingInput();
     const bool editorActivo = scene && scene->isEditorActivo();
     // El mouse solo rota la camara cuando el cursor esta capturado o mientras
@@ -192,7 +259,20 @@ void EditorInput::onMouse(GLFWwindow* window, double xpos, double ypos) {
 void EditorInput::onScroll(GLFWwindow* window, double xoffset, double yoffset) {
     (void)window;
     (void)xoffset;
-    if (modoJuegoActivo()) return;
+    if (modoJuegoActivo() || !enEspacioEscena()) return;
+    // Proyecto 2D: la rueda hace zoom ortografico (ver mas cerca/lejos) cuando
+    // el cursor esta sobre el viewport o los paneles del editor estan ocultos.
+    // En 2D no hay orbita, asi que esta es la unica accion de la rueda.
+    if (scene && scene->getDimensionProyecto() == DimensionProyecto::DosD &&
+        !orbitando &&
+        (scene->ratonSobreSceneView() || !scene->isEditorGUIVisible())) {
+        if (CameraComponent* camara = scene->getViewportCamera()) {
+            camara->setOrthoSize(
+                Zoom2D::aplicar(camara->getOrthoSize(),
+                                static_cast<float>(yoffset)));
+        }
+        return;
+    }
     // Ajustar radio de orbita con la rueda del mouse solo durante orbita.
     // Invertido: rueda arriba (yoffset>0) = decrementa, abajo = incrementa.
     if (!orbitando) return;

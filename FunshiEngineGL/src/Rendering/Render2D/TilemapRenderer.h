@@ -111,6 +111,7 @@ private:
     std::unordered_map<const void*, MallaCacheada> mallas_;
     std::unordered_map<const void*, std::unique_ptr<TextureGL>> gpuTexturas_;
     std::unordered_set<std::string> texturasFallidas_;
+    std::uint64_t versionTexturas_ = 0;
 };
 
 } // namespace Rendering

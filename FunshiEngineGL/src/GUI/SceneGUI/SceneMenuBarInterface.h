@@ -26,9 +26,11 @@
 #include <utility>
 #include <vector>
 #include "../ObjetosGUI/SettingsObjectInterface.h"
+#include "../EspaciosTrabajo/EspacioTrabajo.h"
 #include "../../Events/EditorEventBus.h"
 #include "../Export/ExportDialog.h"
 #include "../../Scenes/Editor/OperacionGizmo.h"
+#include "../../Scenes/Editor/ModoViewport.h"
 #include "../../Configuracion/AtajosTecladoEditor.h"
 #include <imgui.h>
 
@@ -54,6 +56,7 @@ public:
     struct AccionesEditor {
         std::function<void()> deshacer;
         std::function<void()> rehacer;
+        std::function<void()> seleccionarTodo;
         std::function<void()> eliminarSeleccion;
         std::function<void()> nuevoObjeto;
         std::function<void()> nuevaCamara;
@@ -83,17 +86,22 @@ protected:
     std::string proyectoActual_;
     std::function<OperacionGizmo()> leerOperacion_;
     std::function<void(OperacionGizmo)> fijarOperacion_;
+    std::function<ModoViewport()> leerModoViewport_;
+    std::function<void(ModoViewport)> fijarModoViewport_;
     std::function<void()> mostrarRegistro_;
     AccionesEditor acciones_;
     bool abrirAtajos_ = false;
     bool abrirAcercaDe_ = false;
     bool dosD_ = false;
+    EspacioTrabajoEditor espacioActivo_ = EspacioTrabajoEditor::Escena;
+    std::function<void(EspacioTrabajoEditor)> onCambiarEspacio_;
 
     // Las tres franjas fijas del editor: la barra de menu de la ventana, la
     // barra de herramientas debajo y la barra de estado abajo de todo.
     void dibujarMenus();
     void dibujarHerramientas();
     void dibujarBotonesSimulacion(float alto);
+    void dibujarEspaciosTrabajo();
     void dibujarBarraEstado();
     void abrirRegistro();
     void dibujarMenuEditar();
@@ -119,6 +127,11 @@ public:
     // barra de herramientas; la escena es la duena del valor.
     void setOperacionGizmo(std::function<OperacionGizmo()> leer,
                            std::function<void(OperacionGizmo)> fijar);
+    void setModoViewport(std::function<ModoViewport()> leer,
+                         std::function<void(ModoViewport)> fijar) {
+        leerModoViewport_ = std::move(leer);
+        fijarModoViewport_ = std::move(fijar);
+    }
     // Elige la pestana del registro en la Consola (clic en la barra de estado).
     void setMostrarRegistro(std::function<void()> mostrar) {
         mostrarRegistro_ = std::move(mostrar);
@@ -136,6 +149,13 @@ public:
     void setPanelesMods(
         const std::vector<std::pair<std::string, std::string>>& paneles);
     void setProyectoActual(const std::string& proyecto);
+    void setEspacioActivo(EspacioTrabajoEditor espacio) noexcept {
+        espacioActivo_ = espacio;
+    }
+    void setOnCambiarEspacio(std::function<void(EspacioTrabajoEditor)> cb) {
+        onCambiarEspacio_ = std::move(cb);
+    }
+    void printGUIFijaArriba(float x, float y, float ancho, float alto);
 
     // Proyecto activo que la barra refleja (lo usa el dialogo de exportacion
     // para saber que proyecto exportar).

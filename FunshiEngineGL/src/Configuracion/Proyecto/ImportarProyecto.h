@@ -59,6 +59,12 @@ struct Origen {
 Origen analizar(const std::string& ruta, const std::string& raizProyectos);
 Origen analizar(const std::string& ruta);
 
+// Analiza un proyecto en cualquier ubicacion del disco para vincularlo o
+// importarlo en proyectos.json. Solo rechaza con YaEstaEnProyectos si esa
+// carpeta exacta ya figura registrada en `rutaRegistro`.
+Origen analizarParaRegistro(const std::string& ruta,
+                            const std::string& rutaRegistro = std::string());
+
 // Problema del nombre con el que entraria el proyecto (Ninguno si sirve).
 Problema validarNombre(const std::string& nombre, const std::string& raizProyectos);
 
@@ -67,6 +73,17 @@ Problema validarNombre(const std::string& nombre, const std::string& raizProyect
 Problema importar(const Origen& origen, const std::string& nombreDestino,
                   const std::string& raizProyectos);
 Problema importar(const Origen& origen, const std::string& nombreDestino);
+
+// Copia el proyecto a <ubicacionDestino>/<nombreDestino> y lo registra en
+// `rutaRegistro` (por defecto proyectos.json).
+Problema importarEn(const Origen& origen, const std::string& nombreDestino,
+                    const std::string& ubicacionDestino,
+                    const std::string& rutaRegistro = std::string());
+
+// Vincula un proyecto existente en su ubicacion actual registrandolo en
+// `rutaRegistro` (por defecto proyectos.json) sin duplicar archivos.
+Problema vincular(const Origen& origen, const std::string& nombreDestino,
+                  const std::string& rutaRegistro = std::string());
 
 }  // namespace ImportarProyecto
 

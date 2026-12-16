@@ -39,6 +39,7 @@
 #include "Editor/HerramientaCanvas3D.h"
 #include "Editor/OperacionGizmo.h"
 #include "Editor/OpcionesVistaEscena.h"
+#include "Editor/ModoViewport.h"
 #include "../WebUI/EstadoInterfaces.h"
 #include "../UI/EntradaUI.h"
 #include "../GUI/SimuladorMovil/SimuladorTelefonoGUI.h"
@@ -172,6 +173,7 @@ private:
     // estados (funcion de marco de F5/F6/F7).
     bool simulacionPausada = false;
     bool modoJuego = false;
+    bool simulacionEraModoJuego_ = false;
     bool resetSimulacionPendiente = false;
     int camaraActivaAlIniciar = -1;
     std::string directorioEscena_;
@@ -258,7 +260,7 @@ private:
     void avisarEscenaCargadaSiCorresponde();
     bool cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena);
     // Deja la escena cargada lista para jugar (cuerpos, seleccion, camara).
-    void prepararEscenaCargadaJuego(int camaraActivaId);
+    void prepararEscenaCargadaJuego(int camaraActivaId, bool preservarEstado = false);
     // Viewport principal embebido en el panel dockable "Scene view".
     std::unique_ptr<RenderTarget> sceneViewTarget_;
     float sceneViewX_ = 0.0f;
@@ -268,10 +270,19 @@ private:
     bool sceneViewActivo_ = false;
     bool sceneViewHovered_ = false;
     ImDrawList* sceneViewDrawList_ = nullptr;
+    // Transicion suave panel SceneView (0) <-> pantalla completa (1).
+    float transicionViewport_ = 0.0f;
+    bool transicionViewportInicializada_ = false;
     SimuladorTelefonoGUI simuladorTelefono_;
     // Edicion del Canvas seleccionado sobre la vista de la escena.
     HerramientaCanvas herramientaCanvas_;
     HerramientaCanvas3D herramientaCanvas3D_;
+    bool canvasUsaRatonUltimoFrame_ = false;
+    bool seleccionClicPendiente_ = false;
+    float seleccionClicX_ = 0.0f;
+    float seleccionClicY_ = 0.0f;
+    bool seleccionClicShift_ = false;
+    int ultimoFbH_ = 720;
     // Sombreado|Malla y Grilla|Gizmos de la barra de la vista de escena.
     OpcionesVistaEscena opcionesVistaEscena_;
     struct MargenesSegurosUI {
@@ -479,9 +490,28 @@ public:
     void setMenuActivo(bool activo) noexcept;
     bool isEditorActivo() const;
     bool isEditorGUIVisible() const noexcept;
+    // Factor de opacidad [0,1] de los paneles del editor durante la transicion.
+    float alphaEditorGUI() const noexcept;
     bool isModoJuego() const noexcept;
     bool ratonSobreSceneView() const noexcept { return sceneViewActivo_ && sceneViewHovered_; }
+    ModoViewport getModoViewport() const noexcept;
+    void setModoViewport(ModoViewport modo) noexcept;
+    bool viewportPanBloqueado() const noexcept;
+    float altoViewportActivo() const noexcept {
+        return (sceneViewActivo_ && sceneViewH_ > 1.0f)
+                   ? sceneViewH_
+                   : static_cast<float>(ultimoFbH_ > 1 ? ultimoFbH_ : 720);
+    }
+    void solicitarSeleccionClic(float x, float y, bool conShift) noexcept {
+        seleccionClicPendiente_ = true;
+        seleccionClicX_ = x;
+        seleccionClicY_ = y;
+        seleccionClicShift_ = conShift;
+    }
     void clearSelection();
+    // Lista ordenada de objetos visibles en la jerarquia (sin raiz); si el
+    // arbol aun no se dibujo, cae a los objetos vivos del registro.
+    std::vector<GameObject*> objetosVisiblesArbol() const;
 
     // Acceso al controlador del editor para comandos (undo/redo)
     // Sistema de particulas de la escena.

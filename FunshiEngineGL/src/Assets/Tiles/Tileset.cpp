@@ -39,9 +39,12 @@ int leerEntero(const nlohmann::json& objeto, const char* campo, int porDefecto) 
 void Tileset::uvDeTile(std::uint32_t id, float out[4]) const {
     out[0] = 0.0f; out[1] = 0.0f; out[2] = 1.0f; out[3] = 1.0f;
     if (!esValido()) return;
+    // id 1-based (0 = vacio): el indice real en la grilla es id - 1.
+    if (id == 0 || id > static_cast<std::uint32_t>(tileCount)) return;
+    const std::uint32_t indice = id - 1;
 
-    const std::uint32_t col = id % static_cast<std::uint32_t>(columns);
-    const std::uint32_t fila = id / static_cast<std::uint32_t>(columns);
+    const std::uint32_t col = indice % static_cast<std::uint32_t>(columns);
+    const std::uint32_t fila = indice / static_cast<std::uint32_t>(columns);
     const float invW = 1.0f / static_cast<float>(imageWidth);
     const float invH = 1.0f / static_cast<float>(imageHeight);
     const float pasoX = static_cast<float>(tileWidth + spacing);

@@ -127,6 +127,10 @@ public:
 
     void procesarSeleccion(ImGuiIO& io, CameraComponent* camara,
                            ListaDE<GameObject*>* objetos);
+    // Seleccion puntual diferida (p. ej. clic sin arrastre en modo Pan).
+    void seleccionarEnPosicion(float mouseX, float mouseY, bool conShift,
+                               CameraComponent* camara,
+                               ListaDE<GameObject*>* objetos);
 
     // Navegacion libre (sin E y sin objeto seleccionado): la escena apaga el
     // gizmo y no dibuja GUI (solo la escena 3D).

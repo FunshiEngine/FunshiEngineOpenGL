@@ -30,8 +30,9 @@
 
 namespace {
 
-// Marcador binario del payload de AnimadorTransform (v1).
+// Marcadores binarios del payload de AnimadorTransform (v1 y v2 con grafo).
 const char kAnimadorTransformMagicV1[4] = {'F', 'A', '3', '1'};
+const char kAnimadorTransformMagicV2[4] = {'F', 'A', '3', '2'};
 constexpr std::size_t kMaxRutaClip = 4096;
 constexpr float kMaxVelocidad = 100.0f;
 
@@ -60,7 +61,62 @@ AnimadorTransform::AnimadorTransform() = default;
 void AnimadorTransform::setRutaClip(const std::string& ruta) {
     rutaClip_ = ruta;
     tiempoActual_ = 0.0f;
+    clipFinalizado_ = false;
     recargarClip();
+}
+
+void AnimadorTransform::setRutaGrafoEstado(const std::string& ruta) {
+    rutaGrafoEstado_ = ruta;
+    recargarGrafoEstado();
+}
+
+void AnimadorTransform::setGrafoEnMemoria(
+    std::shared_ptr<const GrafoAnimacion> grafo) {
+    grafo_ = std::move(grafo);
+    errorGrafo_.clear();
+    ultimoEstadoAplicadoId_ = 0;
+    clipFinalizado_ = false;
+    maquina_.reiniciarConGrafo(grafo_.get());
+    aplicarEstadoActual();
+}
+
+void AnimadorTransform::recargarGrafoEstado() {
+    grafo_.reset();
+    errorGrafo_.clear();
+    ultimoEstadoAplicadoId_ = 0;
+    clipFinalizado_ = false;
+    if (rutaGrafoEstado_.empty()) {
+        maquina_.reiniciarConGrafo(nullptr);
+        return;
+    }
+    auto cargado = std::make_shared<GrafoAnimacion>();
+    std::string error;
+    if (!cargarGrafoAnimacionDesdeJson(
+            EditorConfig::absolutizarRuta(rutaGrafoEstado_), *cargado, error)) {
+        errorGrafo_ = error;
+        maquina_.reiniciarConGrafo(nullptr);
+        return;
+    }
+    grafo_ = cargado;
+    maquina_.reiniciarConGrafo(grafo_.get());
+    aplicarEstadoActual();
+}
+
+void AnimadorTransform::aplicarEstadoActual() {
+    const EstadoAnimacion* estado = maquina_.estadoActual();
+    if (!estado) return;
+    ultimoEstadoAplicadoId_ = estado->id;
+    setVelocidad(estado->velocidad);
+    bucle_ = estado->bucle;
+    reproduciendo_ = true;
+    clipFinalizado_ = false;
+    tiempoActual_ = 0.0f;
+    if (!estado->rutaClip.empty() && estado->rutaClip != rutaClip_) {
+        rutaClip_ = estado->rutaClip;
+        recargarClip();
+    } else if (!estado->rutaClip.empty() && !clip_) {
+        recargarClip();
+    }
 }
 
 void AnimadorTransform::setClipEnMemoria(
@@ -123,6 +179,13 @@ void AnimadorTransform::aplicarPoseActual(GameObject& owner) const {
 }
 
 void AnimadorTransform::onUpdate(GameObject& owner, float deltaTime) {
+    if (grafo_) {
+        if (ultimoEstadoAplicadoId_ != maquina_.estadoActualId()) {
+            aplicarEstadoActual();
+        } else if (maquina_.evaluarTransiciones(clipFinalizado_)) {
+            aplicarEstadoActual();
+        }
+    }
     if (!reproduciendo_ || !clip_ || clip_->keyframes.empty()) return;
     if (deltaTime <= 0.0f || velocidad_ <= 0.0f) return;
 
@@ -135,6 +198,7 @@ void AnimadorTransform::onUpdate(GameObject& owner, float deltaTime) {
         } else if (tiempoActual_ >= dur) {
             tiempoActual_ = dur;
             reproduciendo_ = false;
+            clipFinalizado_ = true;
         }
     }
     aplicarPoseActual(owner);
@@ -142,7 +206,7 @@ void AnimadorTransform::onUpdate(GameObject& owner, float deltaTime) {
 
 void AnimadorTransform::serializeComponent(std::ofstream* file) {
     if (!file || !file->is_open()) return;
-    file->write(kAnimadorTransformMagicV1, sizeof(kAnimadorTransformMagicV1));
+    file->write(kAnimadorTransformMagicV2, sizeof(kAnimadorTransformMagicV2));
     file->write(reinterpret_cast<const char*>(&velocidad_), sizeof(float));
     const std::uint8_t flags[2] = {
         static_cast<std::uint8_t>(bucle_ ? 1 : 0),
@@ -150,6 +214,7 @@ void AnimadorTransform::serializeComponent(std::ofstream* file) {
     };
     file->write(reinterpret_cast<const char*>(flags), sizeof(flags));
     escribirPath(file, EditorConfig::relativizarRuta(rutaClip_));
+    escribirPath(file, EditorConfig::relativizarRuta(rutaGrafoEstado_));
 }
 
 void AnimadorTransform::deserializeComponent(std::ifstream* file) {
@@ -157,10 +222,13 @@ void AnimadorTransform::deserializeComponent(std::ifstream* file) {
 
     char magic[4] = {};
     file->read(magic, sizeof(magic));
-    const bool conDatos =
-        file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
-        std::memcmp(magic, kAnimadorTransformMagicV1, sizeof(magic)) == 0;
-    if (!conDatos) {
+    const bool leido =
+        file->gcount() == static_cast<std::streamsize>(sizeof(magic));
+    const bool esV1 =
+        leido && std::memcmp(magic, kAnimadorTransformMagicV1, sizeof(magic)) == 0;
+    const bool esV2 =
+        leido && std::memcmp(magic, kAnimadorTransformMagicV2, sizeof(magic)) == 0;
+    if (!esV1 && !esV2) {
         file->seekg(-static_cast<std::streamoff>(sizeof(magic)), std::ios::cur);
         return;
     }
@@ -175,9 +243,17 @@ void AnimadorTransform::deserializeComponent(std::ifstream* file) {
     reproduciendo_ = flags[1] != 0;
 
     leerPath(file, rutaClip_);
+    rutaGrafoEstado_.clear();
+    if (esV2) leerPath(file, rutaGrafoEstado_);
     tiempoActual_ = 0.0f;
+    clipFinalizado_ = false;
+    ultimoEstadoAplicadoId_ = 0;
 }
 
 void AnimadorTransform::onLoaded(GameObject& /*owner*/) {
-    recargarClip();
+    if (!rutaGrafoEstado_.empty()) {
+        recargarGrafoEstado();
+    } else {
+        recargarClip();
+    }
 }

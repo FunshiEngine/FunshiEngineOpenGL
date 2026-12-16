@@ -42,29 +42,39 @@ public:
     // Idempotente: seguro llamar al arrancar.
     static void asegurarEstructuraBase();
 
-    // Lista proyectos descubiertos en Proyects/ (solo directorios válidos).
+    // Lista proyectos descubiertos en proyectos.json y en Proyects/
+    // (solo directorios existentes en disco, deduplicados por nombre).
     static std::vector<Proyecto> descubrirProyectos();
 
-    // Busca proyecto por nombre exacto.
+    // Busca proyecto por nombre exacto (consulta proyectos.json y respaldo Proyects/).
     static std::optional<Proyecto> buscarProyecto(const std::string& nombre);
 
-    // Crea un nuevo proyecto con estructura completa.
-    // Devuelve false si nombre inválido, ya existe, o fallo E/S.
-    static bool crearProyecto(const std::string& nombre);
+    // Crea un nuevo proyecto con estructura completa en `ubicacionPadre`
+    // (si esta vacia, usa ProjectPaths::directorioProyects()) y lo registra en
+    // proyectos.json. Devuelve false si nombre invalido o fallo E/S.
+    static bool crearProyecto(const std::string& nombre,
+                              const std::string& ubicacionPadre = std::string());
 
     // Crea un proyecto nuevo sin migrar ni alterar un directorio existente.
-    // La carpeta se reserva de forma exclusiva dentro de la raiz fija del motor.
+    // La carpeta se reserva de forma exclusiva en `ubicacionPadre` (o en
+    // Proyects/ si esta vacia) y se registra en proyectos.json.
     // Si falla la preparacion, solo intenta retirar las carpetas vacias que creo.
     static bool crearProyectoNuevo(const std::string& nombre,
-                                   std::error_code& error);
+                                   std::error_code& error,
+                                   const std::string& ubicacionPadre = std::string());
 
-    // Renombra proyecto en disco: <viejo> -> <nuevo> (incluye src<viejo> -> src<nuevo>).
-    // Devuelve false si origen no existe, destino existe, nombre inválido, o fallo E/S.
+    // Renombra proyecto en disco (en su misma carpeta padre):
+    // <padre>/<viejo> -> <padre>/<nuevo> (incluye src<viejo> -> src<nuevo>)
+    // y actualiza proyectos.json.
+    // Devuelve false si origen no existe, destino existe, nombre invalido o fallo E/S.
     static bool renombrarProyecto(const std::string& viejo, const std::string& nuevo);
 
-    // Elimina proyecto completo (recursivo). Irreversible.
+    // Elimina proyecto completo (recursivo) y lo quita de proyectos.json. Irreversible.
     // Devuelve false si no existe o fallo E/S.
     static bool eliminarProyecto(const std::string& nombre);
+
+    // Quita un proyecto de proyectos.json sin borrar su carpeta del disco.
+    static bool desvincularProyecto(const std::string& nombre);
 
     // Verifica si un proyecto tiene estructura mínima válida.
     static bool esProyectoValido(const std::string& nombre);

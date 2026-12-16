@@ -67,8 +67,13 @@ CameraComponent* GameScene::getActiveCamera() {
         if (creada) {
             std::snprintf(creada->inputName, sizeof(creada->inputName),
                           "CamaraPrincipal");
-            creada->addComponent(std::make_unique<Transform>());
+            // Entity ya nace con su Transform: se reutiliza en vez de agregar
+            // un segundo (bug de la camara con dos Transforms).
             Transform* transform = creada->getComponent<Transform>();
+            if (!transform) {
+                creada->addComponent(std::make_unique<Transform>());
+                transform = creada->getComponent<Transform>();
+            }
             if (transform) {
                 const SiembraEscena::PosicionInicial pos =
                     SiembraEscena::posicionCamaraInicial(dimensionProyecto);
@@ -97,8 +102,12 @@ void GameScene::asegurarCamaraEdicion() {
     if (camaraEdicionObjeto_) return;
     auto objeto = std::make_unique<SimpleObject>();
     std::snprintf(objeto->inputName, sizeof(objeto->inputName), "CamaraEdicion");
-    objeto->addComponent(std::make_unique<Transform>());
-    if (Transform* transform = objeto->getComponent<Transform>()) {
+    Transform* transform = objeto->getComponent<Transform>();
+    if (!transform) {
+        objeto->addComponent(std::make_unique<Transform>());
+        transform = objeto->getComponent<Transform>();
+    }
+    if (transform) {
         const SiembraEscena::PosicionInicial pos =
             SiembraEscena::posicionCamaraInicial(dimensionProyecto);
         transform->setTranslatef(pos.x, pos.y, pos.z);
@@ -255,8 +264,11 @@ GameObject* GameScene::agregarCamaraEnVistaActiva() {
         std::make_unique<SimpleObject>(), nullptr);
     if (!creada) return nullptr;
 
-    creada->addComponent(std::make_unique<Transform>());
     Transform* transform = creada->getComponent<Transform>();
+    if (!transform) {
+        creada->addComponent(std::make_unique<Transform>());
+        transform = creada->getComponent<Transform>();
+    }
     if (transform) {
         if (transformOrigen) {
             transform->setTranslatef(transformOrigen->getTranslatef()[0],

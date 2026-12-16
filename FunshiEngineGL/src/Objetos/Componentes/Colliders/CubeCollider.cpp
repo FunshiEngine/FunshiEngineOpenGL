@@ -94,16 +94,17 @@ std::unique_ptr<btCollisionShape> CubeCollider::createCollisionShape() {
         btVector3(halfExtents_[0], halfExtents_[1], halfExtents_[2]));
 }
 
-void CubeCollider::dibujarCollider() {
+void CubeCollider::dibujarCollider(const float color[4]) {
     Transform globalT = getGlobalTransform();
 
     float modelArr[16];
     buildMatrixFromTransform(&globalT, modelArr);
 
-    const float verde[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    static constexpr float kVerde[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    const float* trazo = color ? color : kVerde;
     const float origen[3] = {0.0f, 0.0f, 0.0f};
 
     LineBuilder builder;
-    builder.agregarCaja(origen, halfExtents_, verde);
+    builder.agregarCaja(origen, halfExtents_, trazo);
     lineRenderer().dibujar(builder, obtenerWireBatch(), modelArr, kAnchoWire);
 }

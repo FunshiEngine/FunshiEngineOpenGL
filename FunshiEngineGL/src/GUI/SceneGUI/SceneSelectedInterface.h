@@ -63,7 +63,9 @@ protected:
 public:
     SceneSelectedInterface(bool stateGUI);
 
-    void bindScene(SceneRegistry* value, EditorController* controller, EventBus* bus);
+    void bindScene(SceneRegistry* value, EditorController* controller, EventBus* bus,
+                   bool preservarEstado = false);
+    SceneObjectTree& arbolObjetos() noexcept { return sceneTree; }
     void setNombreEscena(std::function<std::string()> nombre) {
         sceneTree.setNombreEscena(std::move(nombre));
     }
