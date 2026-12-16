@@ -21,6 +21,8 @@
 bool TerminalSession::escribir(const std::string& texto) {
     if (!impl_->activa.load(std::memory_order_acquire)) return false;
 #if defined(_WIN32)
+    std::lock_guard<std::mutex> lock(impl_->mutexControl);
+    if (impl_->entrada == INVALID_HANDLE_VALUE) return false;
     std::size_t offset = 0;
     while (offset < texto.size()) {
         DWORD escritos = 0;
@@ -33,10 +35,12 @@ bool TerminalSession::escribir(const std::string& texto) {
     }
     return true;
 #else
+    ignorarSigpipeUnaVez();
+    std::lock_guard<std::mutex> lock(impl_->mutexControl);
+    if (impl_->terminal < 0) return false;
     std::size_t offset = 0;
-    // Reintentos acotados ante EAGAIN (buffer PTY lleno). poll(POLLOUT)
-    // espera a que el descriptor esté listo para escritura.
-    constexpr int kMaxReintentosEagain = 5;
+    // Reintentos cortos y acotados ante EAGAIN para no bloquear el hilo UI.
+    constexpr int kMaxReintentosEagain = 3;
     int reintentosEagain = 0;
     while (offset < texto.size()) {
         const ssize_t escritos = ::write(impl_->terminal, texto.data() + offset,
@@ -46,7 +50,7 @@ bool TerminalSession::escribir(const std::string& texto) {
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
                 if (reintentosEagain >= kMaxReintentosEagain) return false;
                 struct pollfd fd = {impl_->terminal, POLLOUT, 0};
-                if (::poll(&fd, 1, 200) <= 0) {
+                if (::poll(&fd, 1, 15) <= 0) {
                     ++reintentosEagain;
                     continue;
                 }
@@ -66,6 +70,7 @@ bool TerminalSession::escribir(const std::string& texto) {
 void TerminalSession::redimensionar(unsigned columnas, unsigned filas) {
     columnas = std::max(1u, columnas);
     filas = std::max(1u, filas);
+    std::lock_guard<std::mutex> lock(impl_->mutexControl);
 #if defined(_WIN32)
     if (impl_->pseudoconsola) {
         const COORD tamano{static_cast<SHORT>(std::min(columnas, 32767u)),
@@ -79,7 +84,7 @@ void TerminalSession::redimensionar(unsigned columnas, unsigned filas) {
             std::min(columnas, static_cast<unsigned>(USHRT_MAX)));
         tamano.ws_row = static_cast<unsigned short>(
             std::min(filas, static_cast<unsigned>(USHRT_MAX)));
-        ioctl(impl_->terminal, TIOCSWINSZ, &tamano);
+        ::ioctl(impl_->terminal, TIOCSWINSZ, &tamano);
     }
 #endif
 }
@@ -130,44 +135,49 @@ void TerminalSession::detener() {
 #else
     // Pedir la parada y colgar el grupo de la shell. Si la shell muere, el
     // lector drena la salida final hasta el cierre del esclavo; si la ignora
-    // y sigue emitiendo, la ventana absoluta de gracia lo saca igual.
+    // y sigue emitiendo, la ventana acotada de gracia + drenado acotado lo saca.
     impl_->parada.store(true, std::memory_order_release);
     impl_->condicionLector.notify_all();
-    if (impl_->proceso > 0) kill(-impl_->proceso, SIGHUP);
+    pid_t pidActual = -1;
     {
-        std::unique_lock<std::mutex> bloqueo(impl_->mutexLector);
-        impl_->condicionLector.wait_for(
-            bloqueo, std::chrono::seconds(5),
-            [this] { return impl_->lecturaTerminada.load(std::memory_order_acquire); });
+        std::lock_guard<std::mutex> lock(impl_->mutexControl);
+        pidActual = impl_->proceso;
     }
-    if (!impl_->lecturaTerminada.load(std::memory_order_acquire)) {
-        if (impl_->proceso > 0) kill(-impl_->proceso, SIGKILL);
-        std::unique_lock<std::mutex> bloqueo(impl_->mutexLector);
-        impl_->condicionLector.wait_for(
-            bloqueo, std::chrono::seconds(5),
-            [this] { return impl_->lecturaTerminada.load(std::memory_order_acquire); });
+    if (pidActual > 0) ::kill(-pidActual, SIGHUP);
+    if (impl_->hiloLectura.joinable()) {
+        {
+            std::unique_lock<std::mutex> bloqueo(impl_->mutexLector);
+            impl_->condicionLector.wait_for(
+                bloqueo, std::chrono::milliseconds(1200),
+                [this] { return impl_->lecturaTerminada.load(std::memory_order_acquire); });
+        }
+        if (!impl_->lecturaTerminada.load(std::memory_order_acquire)) {
+            if (pidActual > 0) ::kill(-pidActual, SIGKILL);
+            std::unique_lock<std::mutex> bloqueo(impl_->mutexLector);
+            impl_->condicionLector.wait_for(
+                bloqueo, std::chrono::milliseconds(1500),
+                [this] { return impl_->lecturaTerminada.load(std::memory_order_acquire); });
+        }
+        impl_->hiloLectura.join();
     }
-    if (impl_->hiloLectura.joinable()) impl_->hiloLectura.join();
-    if (impl_->terminal >= 0) {
-        ::close(impl_->terminal);
-        impl_->terminal = -1;
-    }
-    if (impl_->proceso > 0) {
-        // Evitar doble reap: si el lector ya lo reapeo, solo marcar. El lector
-        // solo marca cuando waitpid devolvio el pid, asi que aqui el hijo
-        // sigue vivo o ya no es hijo nuestro (ECHILD).
-        if (!impl_->hijoReapeado.load(std::memory_order_acquire)) {
-            int estado = 0;
-            pid_t resultado = waitpid(impl_->proceso, &estado, WNOHANG);
-            if (resultado == 0) {
-                // El hijo sigue vivo: se mata al grupo y se espera a que
-                // termine, para no dejar un zombie.
-                kill(-impl_->proceso, SIGKILL);
-                while (waitpid(impl_->proceso, &estado, 0) < 0 && errno == EINTR) {
+    {
+        std::lock_guard<std::mutex> lock(impl_->mutexControl);
+        if (impl_->terminal >= 0) {
+            ::close(impl_->terminal);
+            impl_->terminal = -1;
+        }
+        if (impl_->proceso > 0) {
+            if (!impl_->hijoReapeado.load(std::memory_order_acquire)) {
+                int estado = 0;
+                const pid_t resultado = ::waitpid(impl_->proceso, &estado, WNOHANG);
+                if (resultado == 0) {
+                    ::kill(-impl_->proceso, SIGKILL);
+                    while (::waitpid(impl_->proceso, &estado, 0) < 0 && errno == EINTR) {
+                    }
                 }
             }
+            impl_->proceso = -1;
         }
-        impl_->proceso = -1;
     }
     impl_->activa.store(false, std::memory_order_release);
 #endif

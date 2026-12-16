@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "ExportadorAndroid.h"
+#include "IconoYFirmaExportacion.h"
 
 class MotorHilos;
 
@@ -60,6 +61,8 @@ public:
         std::string nombreProyectoExportado; // nombre de la carpeta de exportación
         Plataforma plataforma = Plataforma::Linux;
         std::string directorioSalida;     // FunshiEngine-DATA/Exportaciones/<nombre>/
+        ConfigIconoExportacion icono;     // icono del ejecutable / app (opcional)
+        ConfigFirmaExportacion firma;     // firma digital del ejecutable / paquete (opcional)
         ConfigAndroidExportacion android; // opciones especificas de Android (APK/AAB/NDK)
         // Callbacks de progreso (se ejecutan en hilo del editor)
         std::function<void(const std::string& mensaje)> onLog;

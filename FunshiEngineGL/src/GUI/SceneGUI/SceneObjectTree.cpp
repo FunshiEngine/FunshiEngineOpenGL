@@ -65,6 +65,12 @@ void SceneObjectTree::bindScene(SceneRegistry* value, EditorController* controll
                     objetoAPegar = nullptr;
                     padreDePegado = nullptr;
                 }
+                if (objetoDestinoComponente_ == event.object ||
+                    (event.object && event.object->getId() == origenObjetoComponente_)) {
+                    origenObjetoComponente_ = -1;
+                    componenteSoltado_ = nullptr;
+                    objetoDestinoComponente_ = nullptr;
+                }
             } else if (event.type == SceneEventType::SceneCleared) {
                 // Limpiar solo punteros transitorios: conservar openNodeIds_ para
                 // que el arbol no se cierre al terminar una simulacion o recargar.
@@ -145,6 +151,12 @@ void SceneObjectTree::resetState(bool limpiarNodosAbiertos) {
     cortePendiente = false;
     objetoAPegar = nullptr;
     padreDePegado = nullptr;
+    origenObjetoComponente_ = -1;
+    componenteSoltado_ = nullptr;
+    objetoDestinoComponente_ = nullptr;
+    padreCreacionPendiente_ = nullptr;
+    crearSimplePendiente_ = false;
+    crearUiPendiente_ = false;
 }
 
 void SceneObjectTree::draw() {
@@ -247,11 +259,26 @@ void SceneObjectTree::dibujarFilaEscena() {
     const std::string etiqueta = nombre + "###FilaEscena";
     if (ImGui::Selectable(etiqueta.c_str(), seleccionada) && editor)
         editor->selectObject(raiz);
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && editor)
+        editor->selectObject(raiz);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", Localizacion::tr(Texto::RaizEscenaAyuda));
 
     if (ImGui::BeginPopupContextItem("MenuEscena")) {
         ImGui::Text("%s", nombre.c_str());
+        ImGui::Separator();
+        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str())) {
+            padreCreacionPendiente_ = raiz;
+            crearSimplePendiente_ = true;
+            crearUiPendiente_ = false;
+        }
+        MenuCrearInterfaz::ElementoUI elementoUi = MenuCrearInterfaz::ElementoUI::Canvas;
+        if (MenuCrearInterfaz::dibujarDiferido(elementoUi)) {
+            padreCreacionPendiente_ = raiz;
+            crearSimplePendiente_ = false;
+            crearUiPendiente_ = true;
+            elementoUiPendiente_ = elementoUi;
+        }
         ImGui::Separator();
         if (ImGui::MenuItem(Localizacion::etiqueta(Texto::VerPropiedadesEscena).c_str()) &&
             editor)
@@ -371,9 +398,22 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
         }
     }
 
-// Menu contextual con 5 opciones: Cambiar ID, Renombrar, Desanidar a raiz, Crear Prefab, Eliminar
+// Menu contextual del objeto: crear hijos anidados + Cambiar ID, Renombrar, Desanidar a raiz, Crear Prefab, Eliminar
         if (ImGui::BeginPopupContextItem("MenuObjeto")) {
             ImGui::Text("%s", etiqueta.c_str());
+            ImGui::Separator();
+            if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str())) {
+                padreCreacionPendiente_ = object;
+                crearSimplePendiente_ = true;
+                crearUiPendiente_ = false;
+            }
+            MenuCrearInterfaz::ElementoUI elementoUi = MenuCrearInterfaz::ElementoUI::Canvas;
+            if (MenuCrearInterfaz::dibujarDiferido(elementoUi)) {
+                padreCreacionPendiente_ = object;
+                crearSimplePendiente_ = false;
+                crearUiPendiente_ = true;
+                elementoUiPendiente_ = elementoUi;
+            }
             ImGui::Separator();
             if (ImGui::MenuItem(Localizacion::etiqueta(Texto::CambiarID).c_str())) {
                 dialogoActivo = DialogoTipo::CambiarID;
@@ -437,6 +477,22 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
             if (rutaSoltada && *rutaSoltada && editor) {
                 archivoSoltado_ = rutaSoltada;
                 objetoDestinoArchivo_ = object;
+            }
+        }
+        // Componente arrastrado desde el Inspector sobre la fila: se clona y
+        // asigna al objeto destino al terminar el recorrido del arbol.
+        if (const ImGuiPayload* compPayload =
+                ImGui::AcceptDragDropPayload(ArrastreComponente::kPayload)) {
+            if (compPayload->Data &&
+                compPayload->DataSize == sizeof(ArrastreComponente::Payload)) {
+                ArrastreComponente::Payload datos;
+                std::memcpy(&datos, compPayload->Data, sizeof(datos));
+                if (datos.componente && datos.origenObjetoId > 0 &&
+                    datos.origenObjetoId != object->getId()) {
+                    origenObjetoComponente_ = datos.origenObjetoId;
+                    componenteSoltado_ = datos.componente;
+                    objetoDestinoComponente_ = object;
+                }
             }
         }
         ImGui::EndDragDropTarget();

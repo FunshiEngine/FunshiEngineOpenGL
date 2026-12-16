@@ -28,9 +28,19 @@ GameObject* GameScene::pickObject(float mouseX, float mouseY) {
 void GameScene::gameScene() {
     // Asegura que la escena siempre tenga su camara de juego sembrada.
     getActiveCamera();
-    const bool usandoCamaraJuego = (modoJuego || !managerGUI);
-    CameraComponent* camara = getViewportCamera();
-    GameObject* camaraOjo = getViewportCameraObject();
+    GameObject* objetoSeleccionado =
+        editorController ? editorController->getSelectedObject() : nullptr;
+    const bool vistaPreviaEscenaCompleta =
+        !modoJuego && managerGUI != nullptr &&
+        HerramientaCanvas::mostrarTodoEnRaiz(
+            objetoSeleccionado,
+            sceneRegistry ? sceneRegistry->getRoot() : nullptr);
+    const bool usandoCamaraJuego =
+        (modoJuego || !managerGUI || vistaPreviaEscenaCompleta);
+    CameraComponent* camara =
+        usandoCamaraJuego ? getActiveCamera() : getViewportCamera();
+    GameObject* camaraOjo =
+        usandoCamaraJuego ? activeCameraObject : getViewportCameraObject();
     if (!camara) return;
 
     if (!ImGui::GetCurrentContext()) return;
@@ -58,10 +68,9 @@ void GameScene::gameScene() {
     const AyudasVistaEscena ayudas = resolverAyudasVistaEscena(
         opcionesVistaEscena_, modoJuego, backend_.supportsWireframe());
     ctx.mostrarVisualesDepuracion = ayudas.gizmos;
-    ctx.mostrarGrilla = ayudas.grilla;
+    ctx.mostrarGrilla = ayudas.grilla && !vistaPreviaEscenaCompleta;
     ctx.modoMalla = ayudas.malla;
-    ctx.selectedObject =
-        editorController ? editorController->getSelectedObject() : nullptr;
+    ctx.selectedObject = objetoSeleccionado;
     ctx.lights = luces;
     ctx.lightCount = numLuces;
     ctx.lightOwners = duenosLuces;
@@ -163,7 +172,9 @@ void GameScene::gameScene() {
     // de seleccion por clic mientras siga desplegado.
     const bool focoRetenido = editorController && editorController->tomarFocoRetenido();
     if (gizmoController_) gizmoController_->setCambioSeleccionBloqueado(focoRetenido);
-    if (!modoJuego && editorController) {
+    const bool sceneViewOcultaAntesGui =
+        usarPanelSceneView && sceneViewDrawList_ == nullptr;
+    if (!modoJuego && editorController && !sceneViewOcultaAntesGui) {
         // Donde se ve la escena: el panel Scene view (con el editor visible)
         // o la ventana entera. Los pinceles llevan el mouse a esa zona.
         const VistaEscena vista = vistaEscenaEditor(usarPanelSceneView);
@@ -200,10 +211,10 @@ void GameScene::gameScene() {
     }
     // La colision de los terrenos sigue a sus datos (pinceles, deshacer, CLI).
     if (editorController) editorController->sincronizarTerrenos(getGameObjectsScene());
-    if (!modoJuego && gizmoController_ && !pintandoTiles) {
+    if (!modoJuego && gizmoController_ && !pintandoTiles && !sceneViewOcultaAntesGui) {
         gizmoController_->setViewportRect(sceneViewX_, sceneViewY_, sceneViewW_,
                                           sceneViewH_, usarPanelSceneView,
-                                          sceneViewHovered_, nullptr);
+                                          sceneViewHovered_, sceneViewDrawList_);
         const bool enModoPan =
             ModoViewportUtil::esPan(getModoViewport());
         gizmoController_->setCambioSeleccionBloqueado(
@@ -271,10 +282,17 @@ void GameScene::gameScene() {
     if (!modoJuego && editorController && !pintandoTiles) {
         ImDrawList* dibujo = usarPanelSceneView ? sceneViewDrawList_
                                                 : ImGui::GetBackgroundDrawList();
-        herramientaCanvas_.dibujar(dibujo, uiRenderer_.get(),
-                                   editorController->getSelectedObject(),
-                                   vistaEscenaEditor(usarPanelSceneView),
-                                   pantallaCanvasEditor(), getApariencia().acento);
+        GameObject* seleccionado = editorController->getSelectedObject();
+        const VistaEscena vista = vistaEscenaEditor(usarPanelSceneView);
+        const PantallaCanvasEditor pantalla = pantallaCanvasEditor();
+        if (HerramientaCanvas::mostrarTodoEnRaiz(
+                seleccionado, sceneRegistry ? sceneRegistry->getRoot() : nullptr)) {
+            herramientaCanvas_.dibujarEscenaCompleta(
+                dibujo, uiRenderer_.get(), getGameObjectsScene(), vista, pantalla);
+        } else {
+            herramientaCanvas_.dibujar(dibujo, uiRenderer_.get(), seleccionado,
+                                       vista, pantalla, getApariencia().acento);
+        }
     }
 
     if (usandoCamaraJuego &&
@@ -298,10 +316,14 @@ void GameScene::gameScene() {
     const bool sinGizmoPorCanvas =
         herramientaCanvas_.activa() ||
         (seleccionCanvas && RecolectorCanvas::sinTransformacion(*seleccionCanvas));
-    // Con Gizmos apagado no hay flechas: la seleccion por clic sigue igual.
-    if (gizmoController_ && (!ayudas.gizmos || sinGizmoPorCanvas))
+    const bool sceneViewOculta =
+        usarPanelSceneView && sceneViewDrawList_ == nullptr;
+    // Con Gizmos apagado o con la vista de escena oculta tras otra pestana
+    // (p. ej. Editor de texto) no se dibujan ejes ni flechas.
+    if (gizmoController_ && (!ayudas.gizmos || sinGizmoPorCanvas || sceneViewOculta))
         gizmoController_->apagar();
-    if (ayudas.gizmos && gizmoController_ && !pintandoTiles && !sinGizmoPorCanvas) {
+    if (ayudas.gizmos && gizmoController_ && !pintandoTiles &&
+        !sinGizmoPorCanvas && !sceneViewOculta) {
         gizmoController_->setViewportRect(sceneViewX_, sceneViewY_, sceneViewW_,
                                           sceneViewH_, usarPanelSceneView,
                                           sceneViewHovered_, sceneViewDrawList_);

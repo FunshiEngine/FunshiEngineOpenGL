@@ -238,5 +238,13 @@ void canvasSobreviveElGuardado();
 void transformUnicoPorObjeto();
 void reutilizacionDeIdsLiberados();
 void seleccionMultipleConShift();
+void borrarTextoDeBotonDesapareceAlInstante();
+void clonarComponenteParaOtroObjeto();
+void mostrarTodoEnRaizDeEscena();
+void undoSobreviveGuardarYRestaurarSnapshot();
+void creacionContextualEnJerarquia();
+void consolaScriptsPersisteEnRegistro();
+void scriptConservaReferenciasObjetoAlGuardar();
+void autoIndentacionEditorTexto();
 
 #endif

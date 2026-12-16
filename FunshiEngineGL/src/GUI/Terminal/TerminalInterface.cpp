@@ -17,37 +17,36 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "TerminalInterface.h"
+#include "TerminalGlifos.h"
+#include "../../Terminal/TerminalUnicode.h"
+#include "../Tema/FuentesEditor.h"
 #include "../Tema/TemaEditor.h"
-
 #include "../WindowNames.h"
-#include <imgui.h>
-
-#include <algorithm>
-#include <utility>
-#include <filesystem>
-#include <cmath>
-#include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
 #include "../Widgets/Widgets.h"
+#include "../../Localizacion/Localizacion.h"
+
+#include <imgui.h>
+#include <imgui_internal.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <utility>
+
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
 
 using Localizacion::Texto;
 
 namespace {
 
-std::string secuenciaTeclaTerminal(ImGuiKey tecla) {
-    switch (tecla) {
-        case ImGuiKey_UpArrow: return "\x1b[A";
-        case ImGuiKey_DownArrow: return "\x1b[B";
-        case ImGuiKey_RightArrow: return "\x1b[C";
-        case ImGuiKey_LeftArrow: return "\x1b[D";
-        case ImGuiKey_Home: return "\x1b[H";
-        case ImGuiKey_End: return "\x1b[F";
-        case ImGuiKey_Delete: return "\x1b[3~";
-        case ImGuiKey_Backspace: return "\x7f";
-        case ImGuiKey_Escape: return "\x1b";
-        default: return {};
-    }
-}
+constexpr ImU32 kFondoTerminal = IM_COL32(20, 20, 20, 255);
+constexpr ImU32 kTextoDefecto = IM_COL32(229, 229, 229, 255);
+constexpr ImU32 kColorSeleccion = IM_COL32(80, 145, 235, 95);
 
 std::string caracterUtf8(unsigned int caracter) {
     std::string resultado;
@@ -59,92 +58,149 @@ std::string caracterUtf8(unsigned int caracter) {
     } else if (caracter <= 0xFFFFu &&
                (caracter < 0xD800u || caracter > 0xDFFFu)) {
         resultado.push_back(static_cast<char>(0xE0u | (caracter >> 12)));
-        resultado.push_back(
-            static_cast<char>(0x80u | ((caracter >> 6) & 0x3Fu)));
+        resultado.push_back(static_cast<char>(0x80u | ((caracter >> 6) & 0x3Fu)));
         resultado.push_back(static_cast<char>(0x80u | (caracter & 0x3Fu)));
     } else if (caracter > 0xFFFFu && caracter <= 0x10FFFFu) {
         resultado.push_back(static_cast<char>(0xF0u | (caracter >> 18)));
-        resultado.push_back(
-            static_cast<char>(0x80u | ((caracter >> 12) & 0x3Fu)));
-        resultado.push_back(
-            static_cast<char>(0x80u | ((caracter >> 6) & 0x3Fu)));
+        resultado.push_back(static_cast<char>(0x80u | ((caracter >> 12) & 0x3Fu)));
+        resultado.push_back(static_cast<char>(0x80u | ((caracter >> 6) & 0x3Fu)));
         resultado.push_back(static_cast<char>(0x80u | (caracter & 0x3Fu)));
     }
     return resultado;
 }
 
-ImU32 colorTerminal(int indice, bool fondo) {
-    static const ImU32 paleta[16] = {
-        IM_COL32(0, 0, 0, 255), IM_COL32(205, 49, 49, 255), IM_COL32(13, 188, 121, 255), IM_COL32(229, 229, 16, 255),
-        IM_COL32(36, 114, 200, 255), IM_COL32(188, 63, 188, 255), IM_COL32(17, 168, 205, 255), IM_COL32(229, 229, 229, 255),
-        IM_COL32(102, 102, 102, 255), IM_COL32(241, 76, 76, 255), IM_COL32(35, 209, 139, 255), IM_COL32(245, 245, 67, 255),
-        IM_COL32(59, 142, 234, 255), IM_COL32(214, 112, 214, 255), IM_COL32(41, 184, 219, 255), IM_COL32(255, 255, 255, 255)};
-    if (fondo && indice == 0) return IM_COL32(20, 20, 20, 255);
-    return paleta[std::clamp(indice, 0, 15)];
+void resolverColoresCelda(const TerminalEmulator::Celda& c, ImU32& fg, ImU32& bg,
+                          bool& pintarBg) {
+    std::uint8_t fr = 229, fgG = 229, fb = 229;
+    if (c.primerPlanoRgb) {
+        fr = c.fgR;
+        fgG = c.fgG;
+        fb = c.fgB;
+    } else {
+        int idx = c.primerPlano;
+        if (c.negrita && idx >= 0 && idx <= 7) idx += 8;
+        TerminalEmulator::resolverColor256(idx, fr, fgG, fb);
+    }
+
+    std::uint8_t br = 20, bgG = 20, bb = 20;
+    pintarBg = c.fondoDefinido;
+    if (c.fondoDefinido) {
+        if (c.fondoRgb) {
+            br = c.bgR;
+            bgG = c.bgG;
+            bb = c.bgB;
+        } else {
+            TerminalEmulator::resolverColor256(c.fondo, br, bgG, bb);
+        }
+    }
+
+    if (c.inverso) {
+        std::swap(fr, br);
+        std::swap(fgG, bgG);
+        std::swap(fb, bb);
+        pintarBg = true;
+    }
+
+    const auto alfaFg = static_cast<std::uint8_t>(c.tenue ? 155 : 255);
+    fg = IM_COL32(fr, fgG, fb, alfaFg);
+    bg = IM_COL32(br, bgG, bb, 255);
 }
 
+int codigoModificadorXterm(const ImGuiIO& io) {
+    int mod = 1;
+    if (io.KeyShift) mod += 1;
+    if (io.KeyAlt) mod += 2;
+    if (io.KeyCtrl) mod += 4;
+    return mod;
 }
+
+std::string secuenciaEspecialXterm(ImGuiKey tecla, int mod, bool cursorApp) {
+    auto flechaOHomeEnd = [&](char letra) {
+        if (mod == 1) {
+            return std::string("\x1b") + (cursorApp ? "O" : "[") + letra;
+        }
+        return std::string("\x1b[1;") + std::to_string(mod) + letra;
+    };
+    auto tilde = [&](int codigo) {
+        if (mod == 1) return std::string("\x1b[") + std::to_string(codigo) + "~";
+        return std::string("\x1b[") + std::to_string(codigo) + ";" +
+               std::to_string(mod) + "~";
+    };
+    auto f1a4 = [&](char letra) {
+        if (mod == 1) return std::string("\x1bO") + letra;
+        return std::string("\x1b[1;") + std::to_string(mod) + letra;
+    };
+
+    switch (tecla) {
+        case ImGuiKey_UpArrow: return flechaOHomeEnd('A');
+        case ImGuiKey_DownArrow: return flechaOHomeEnd('B');
+        case ImGuiKey_RightArrow: return flechaOHomeEnd('C');
+        case ImGuiKey_LeftArrow: return flechaOHomeEnd('D');
+        case ImGuiKey_Home: return flechaOHomeEnd('H');
+        case ImGuiKey_End: return flechaOHomeEnd('F');
+        case ImGuiKey_Insert: return tilde(2);
+        case ImGuiKey_Delete: return tilde(3);
+        case ImGuiKey_PageUp: return tilde(5);
+        case ImGuiKey_PageDown: return tilde(6);
+        case ImGuiKey_F1: return f1a4('P');
+        case ImGuiKey_F2: return f1a4('Q');
+        case ImGuiKey_F3: return f1a4('R');
+        case ImGuiKey_F4: return f1a4('S');
+        case ImGuiKey_F5: return tilde(15);
+        case ImGuiKey_F6: return tilde(17);
+        case ImGuiKey_F7: return tilde(18);
+        case ImGuiKey_F8: return tilde(19);
+        case ImGuiKey_F9: return tilde(20);
+        case ImGuiKey_F10: return tilde(21);
+        case ImGuiKey_F11: return tilde(23);
+        case ImGuiKey_F12: return tilde(24);
+        default: return {};
+    }
+}
+
+bool esAsciiSimpleBatch(const std::string& texto) {
+    if (texto.size() != 1) return false;
+    const auto b = static_cast<unsigned char>(texto[0]);
+    return b >= 0x20 && b <= 0x7E;
+}
+
+}  // namespace
 
 TerminalInterface::TerminalInterface(bool visible)
     : GeneralUserInterface(WindowNames::Terminal, visible, ImGuiWindowFlags_None) {
 #if defined(_WIN32)
-    shells_ = {"cmd.exe", "powershell.exe", "pwsh.exe"};
+    shells_ = {"powershell.exe", "pwsh.exe", "cmd.exe"};
     shellActual_ = "powershell.exe";
 #else
-    shells_ = {"/bin/bash", "/bin/sh", "/usr/bin/zsh"};
-    shellActual_ = "/bin/bash";
+    auto agregarSiExiste = [this](const std::string& ruta) {
+        if (ruta.empty()) return;
+        if (::access(ruta.c_str(), X_OK) != 0) return;
+        if (std::find(shells_.begin(), shells_.end(), ruta) == shells_.end()) {
+            shells_.push_back(ruta);
+        }
+    };
+    if (const char* envShell = std::getenv("SHELL")) {
+        agregarSiExiste(envShell);
+    }
+    agregarSiExiste("/bin/bash");
+    agregarSiExiste("/usr/bin/zsh");
+    agregarSiExiste("/bin/zsh");
+    agregarSiExiste("/usr/bin/fish");
+    agregarSiExiste("/bin/sh");
+    if (shells_.empty()) shells_.push_back("/bin/sh");
+    shellActual_ = shells_.front();
 #endif
     emulador_.redimensionar(80, 24);
 }
 
 TerminalInterface::~TerminalInterface() { sesion_.detener(); }
 
-int TerminalInterface::filtrarCaracter(ImGuiInputTextCallbackData* datos) {
-    auto* interfaz = static_cast<TerminalInterface*>(datos->UserData);
-    if (!interfaz->sesion_.estaActiva()) return 0;
-
-    switch (datos->EventFlag) {
-        case ImGuiInputTextFlags_CallbackCharFilter: {
-            // Caracteres imprimibles (incluye UTF-8 via InputQueueCharacters del backend)
-            if (datos->EventChar >= 0x20) {
-                const std::string utf8 = caracterUtf8(static_cast<unsigned int>(datos->EventChar));
-                if (!utf8.empty()) interfaz->sesion_.escribir(utf8);
-            }
-            // Retornar 1 = filtrar (no agregar al buffer del InputText)
-            return 1;
-        }
-
-        case ImGuiInputTextFlags_CallbackCompletion: {
-            // Tab - enviar \t al terminal
-            interfaz->sesion_.escribir("\t");
-            return 0;
-        }
-
-        case ImGuiInputTextFlags_CallbackHistory: {
-            // Flechas arriba/abajo - enviar secuencias ANSI
-            const std::string secuencia = (datos->EventKey == ImGuiKey_UpArrow ||
-                                           datos->EventKey == ImGuiKey_DownArrow)
-                                              ? secuenciaTeclaTerminal(datos->EventKey)
-                                              : std::string{};
-            if (!secuencia.empty()) interfaz->sesion_.escribir(secuencia);
-            return 0;
-        }
-
-        case ImGuiInputTextFlags_CallbackEdit: {
-            // Cualquier edición del buffer (Backspace, Delete, Ctrl+X, etc.)
-            // El buffer ya refleja el cambio; aquí solo reenviamos teclas
-            // de control que no generan carácter imprimible y no son
-            // manejadas por Completion/History.
-            return 0;
-        }
-    }
-    return 0;
-}
-
 void TerminalInterface::setDirectorioProyecto(const std::string& directorio) {
     if (directorioProyecto_ == directorio) return;
     directorioProyecto_ = directorio;
     if (sesion_.estaActiva()) sesion_.detener();
+    limpiarSeleccion();
+    desplazamientoHistorial_ = 0;
 }
 
 void TerminalInterface::iniciar() {
@@ -157,23 +213,341 @@ void TerminalInterface::iniciar() {
     sesionIniciada_ = true;
     emulador_ = TerminalEmulator{};
     emulador_.redimensionar(columnas_, filas_);
+    desplazamientoHistorial_ = 0;
+    limpiarSeleccion();
+    enfocada_ = true;
+}
+
+void TerminalInterface::limpiarSeleccion() {
+    seleccionando_ = false;
+    tieneSeleccion_ = false;
+    selIniCol_ = selIniFila_ = selFinCol_ = selFinFila_ = 0;
+}
+
+const TerminalEmulator::Celda* TerminalInterface::celdaVisibleEn(unsigned x, unsigned y) const {
+    if (x >= emulador_.columnas() || y >= emulador_.filas()) return nullptr;
+    const auto& hist = emulador_.historial();
+    const int offset =
+        emulador_.enPantallaAlternativa()
+            ? 0
+            : std::clamp(desplazamientoHistorial_, 0, static_cast<int>(hist.size()));
+    const int lineaGlobal = static_cast<int>(hist.size()) - offset + static_cast<int>(y);
+    if (lineaGlobal < 0) return nullptr;
+    if (lineaGlobal < static_cast<int>(hist.size())) {
+        const auto& fila = hist[static_cast<std::size_t>(lineaGlobal)];
+        return x < fila.size() ? &fila[x] : nullptr;
+    }
+    const unsigned yPantalla = static_cast<unsigned>(lineaGlobal - static_cast<int>(hist.size()));
+    const auto& rejilla = emulador_.celdasVisibles();
+    const std::size_t idx =
+        static_cast<std::size_t>(yPantalla) * emulador_.columnas() + x;
+    return idx < rejilla.size() ? &rejilla[idx] : nullptr;
+}
+
+void TerminalInterface::copiarSeleccionAlPortapapeles() const {
+    if (!tieneSeleccion_) return;
+    int r0 = selIniFila_, c0 = selIniCol_;
+    int r1 = selFinFila_, c1 = selFinCol_;
+    if (r0 > r1 || (r0 == r1 && c0 > c1)) {
+        std::swap(r0, r1);
+        std::swap(c0, c1);
+    }
+    std::string salida;
+    for (int y = r0; y <= r1; ++y) {
+        if (y < 0 || y >= static_cast<int>(emulador_.filas())) continue;
+        const int colIni = (y == r0) ? std::max(0, c0) : 0;
+        const int colFin =
+            (y == r1) ? std::min(static_cast<int>(emulador_.columnas()) - 1, c1)
+                      : static_cast<int>(emulador_.columnas()) - 1;
+        std::string linea;
+        for (int x = colIni; x <= colFin; ++x) {
+            const auto* c = celdaVisibleEn(static_cast<unsigned>(x),
+                                           static_cast<unsigned>(y));
+            if (!c || c->continuacionAncha) continue;
+            linea += c->texto;
+        }
+        while (!linea.empty() && linea.back() == ' ') linea.pop_back();
+        if (y > r0) salida.push_back('\n');
+        salida += linea;
+    }
+    if (!salida.empty()) ImGui::SetClipboardText(salida.c_str());
+}
+
+void TerminalInterface::enviarPegadoPortapapeles() {
+    if (!sesion_.estaActiva()) return;
+    const char* clip = ImGui::GetClipboardText();
+    if (!clip || clip[0] == '\0') return;
+    std::string texto;
+    texto.reserve(std::strlen(clip) + 16);
+    if (emulador_.pegadoCorchetes()) texto += "\x1b[200~";
+    for (const char* p = clip; *p != '\0'; ++p) {
+        if (*p == '\r' && *(p + 1) == '\n') {
+            texto.push_back('\r');
+            ++p;
+        } else if (*p == '\n') {
+            texto.push_back('\r');
+        } else {
+            texto.push_back(*p);
+        }
+    }
+    if (emulador_.pegadoCorchetes()) texto += "\x1b[201~";
+    desplazamientoHistorial_ = 0;
+    sesion_.escribir(texto);
+}
+
+void TerminalInterface::enviarEventoRaton(int boton, int col1, int fila1,
+                                          bool presionado, bool movimiento) {
+    if (!sesion_.estaActiva()) return;
+    int cb = boton;
+    if (movimiento) cb += 32;
+    const ImGuiIO& io = ImGui::GetIO();
+    if (io.KeyShift) cb += 4;
+    if (io.KeyAlt) cb += 8;
+    if (io.KeyCtrl) cb += 16;
+
+    if (emulador_.ratonSgr()) {
+        std::string seq = "\x1b[<" + std::to_string(cb) + ";" +
+                          std::to_string(col1) + ";" + std::to_string(fila1) +
+                          (presionado ? "M" : "m");
+        sesion_.escribir(seq);
+    } else if (col1 <= 223 && fila1 <= 223) {
+        const int cod = presionado ? cb : 3;
+        std::string seq = "\x1b[M";
+        seq.push_back(static_cast<char>(32 + cod));
+        seq.push_back(static_cast<char>(32 + col1));
+        seq.push_back(static_cast<char>(32 + fila1));
+        sesion_.escribir(seq);
+    }
+}
+
+void TerminalInterface::procesarRatonTerminal(const ImVec2& origen,
+                                              float anchoCaracter,
+                                              float altoLinea, bool hovered) {
+    const ImGuiIO& io = ImGui::GetIO();
+    const ImVec2 mouse = io.MousePos;
+    const int col = std::clamp(
+        static_cast<int>(std::floor((mouse.x - origen.x) / std::max(anchoCaracter, 1.0f))),
+        0, static_cast<int>(emulador_.columnas()) - 1);
+    const int fila = std::clamp(
+        static_cast<int>(std::floor((mouse.y - origen.y) / std::max(altoLinea, 1.0f))),
+        0, static_cast<int>(emulador_.filas()) - 1);
+
+    // Clic fuera de la terminal quita el foco del teclado para devolver atajos al editor.
+    if (!hovered && (ImGui::IsMouseClicked(ImGuiMouseButton_Left) ||
+                     ImGui::IsMouseClicked(ImGuiMouseButton_Right))) {
+        enfocada_ = false;
+        seleccionando_ = false;
+        return;
+    }
+
+    const bool modoTuiRaton =
+        sesion_.estaActiva() && emulador_.modoRaton() != 0 && !io.KeyShift;
+
+    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        enfocada_ = true;
+    }
+
+    if (modoTuiRaton) {
+        if (hovered && io.MouseWheel != 0.0f) {
+            const int pasos = std::max(1, static_cast<int>(std::round(std::fabs(io.MouseWheel) * 3.0f)));
+            const int btnRueda = io.MouseWheel > 0.0f ? 64 : 65;
+            for (int i = 0; i < pasos; ++i) {
+                enviarEventoRaton(btnRueda, col + 1, fila + 1, true, false);
+            }
+        }
+        const int botones[3] = {ImGuiMouseButton_Left, ImGuiMouseButton_Middle,
+                                ImGuiMouseButton_Right};
+        const int codigos[3] = {0, 1, 2};
+        for (int i = 0; i < 3; ++i) {
+            if (hovered && ImGui::IsMouseClicked(botones[i])) {
+                ratonBotonActivo_ = codigos[i];
+                ratonUltCol_ = col;
+                ratonUltFila_ = fila;
+                enviarEventoRaton(codigos[i], col + 1, fila + 1, true, false);
+            }
+            if (ratonBotonActivo_ == codigos[i] && ImGui::IsMouseReleased(botones[i])) {
+                enviarEventoRaton(codigos[i], col + 1, fila + 1, false, false);
+                ratonBotonActivo_ = -1;
+            }
+        }
+        if (col != ratonUltCol_ || fila != ratonUltFila_) {
+            if (ratonBotonActivo_ >= 0 &&
+                (emulador_.modoRaton() == 1002 || emulador_.modoRaton() == 1003)) {
+                enviarEventoRaton(ratonBotonActivo_, col + 1, fila + 1, true, true);
+                ratonUltCol_ = col;
+                ratonUltFila_ = fila;
+            } else if (hovered && ratonBotonActivo_ < 0 && emulador_.modoRaton() == 1003) {
+                enviarEventoRaton(3, col + 1, fila + 1, true, true);
+                ratonUltCol_ = col;
+                ratonUltFila_ = fila;
+            }
+        }
+        return;
+    }
+
+    // Modo normal (shell o Shift mantenido): scrollback + seleccion con raton.
+    if (hovered && !emulador_.enPantallaAlternativa() && io.MouseWheel != 0.0f) {
+        const int delta = static_cast<int>(std::round(io.MouseWheel * 3.0f));
+        const int maxOffset = static_cast<int>(emulador_.historial().size());
+        desplazamientoHistorial_ =
+            std::clamp(desplazamientoHistorial_ + delta, 0, maxOffset);
+    }
+
+    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        seleccionando_ = true;
+        tieneSeleccion_ = false;
+        selIniCol_ = selFinCol_ = col;
+        selIniFila_ = selFinFila_ = fila;
+    } else if (seleccionando_ && ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+        selFinCol_ = col;
+        selFinFila_ = fila;
+        tieneSeleccion_ = (selIniCol_ != selFinCol_ || selIniFila_ != selFinFila_);
+    } else if (seleccionando_) {
+        seleccionando_ = false;
+    }
+}
+
+void TerminalInterface::procesarTecladoTerminal() {
+    if (!enfocada_ || !sesion_.estaActiva()) return;
+    if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
+        return;
+
+    ImGuiIO& io = ImGui::GetIO();
+    // Reclamar teclado e impedir que Escape o Ctrl+1/2/3/Z/Y disparen atajos del editor.
+    ImGui::SetNextFrameWantCaptureKeyboard(true);
+    if (ImGuiContext* ctx = ImGui::GetCurrentContext()) {
+        ctx->WantTextInputNextFrame = 1;
+    }
+
+    auto enviar = [&](const std::string& bytes) {
+        if (bytes.empty()) return;
+        desplazamientoHistorial_ = 0;
+        limpiarSeleccion();
+        sesion_.escribir(bytes);
+    };
+
+    // Portapapeles estandar de terminal: Ctrl+Shift+C / Ctrl+Shift+V / Shift+Insert.
+    if (io.KeyCtrl && io.KeyShift && !io.KeyAlt) {
+        if (ImGui::IsKeyPressed(ImGuiKey_C, false)) {
+            copiarSeleccionAlPortapapeles();
+            io.InputQueueCharacters.resize(0);
+            return;
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_V, false)) {
+            enviarPegadoPortapapeles();
+            io.InputQueueCharacters.resize(0);
+            return;
+        }
+    }
+    if (io.KeyShift && !io.KeyCtrl && !io.KeyAlt &&
+        ImGui::IsKeyPressed(ImGuiKey_Insert, false)) {
+        enviarPegadoPortapapeles();
+        io.InputQueueCharacters.resize(0);
+        return;
+    }
+
+    // Enter / Shift+Enter / Alt+Enter.
+    if (ImGui::IsKeyPressed(ImGuiKey_Enter, true) ||
+        ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, true)) {
+        if (io.KeyAlt) enviar("\x1b\r");
+        else if (io.KeyShift) enviar("\n");
+        else enviar("\r");
+    }
+
+    // Tab / Shift+Tab (cambio de modo/agente en OpenCode).
+    if (ImGui::IsKeyPressed(ImGuiKey_Tab, true)) {
+        enviar(io.KeyShift ? "\x1b[Z" : "\t");
+    }
+
+    // Backspace y Escape.
+    if (ImGui::IsKeyPressed(ImGuiKey_Backspace, true)) {
+        if (io.KeyAlt) enviar("\x1b\x7f");
+        else if (io.KeyCtrl) enviar("\x08");
+        else enviar("\x7f");
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        enviar("\x1b");
+    }
+
+    // Flechas, navegacion y teclas de funcion F1..F12 con modificadores xterm.
+    const int mod = codigoModificadorXterm(io);
+    const bool cursorApp = emulador_.cursorAplicacion();
+    const ImGuiKey especiales[] = {
+        ImGuiKey_UpArrow,   ImGuiKey_DownArrow, ImGuiKey_LeftArrow,
+        ImGuiKey_RightArrow, ImGuiKey_Home,     ImGuiKey_End,
+        ImGuiKey_Insert,    ImGuiKey_Delete,    ImGuiKey_PageUp,
+        ImGuiKey_PageDown,  ImGuiKey_F1,        ImGuiKey_F2,
+        ImGuiKey_F3,        ImGuiKey_F4,        ImGuiKey_F5,
+        ImGuiKey_F6,        ImGuiKey_F7,        ImGuiKey_F8,
+        ImGuiKey_F9,        ImGuiKey_F10,       ImGuiKey_F11,
+        ImGuiKey_F12,
+    };
+    for (ImGuiKey tecla : especiales) {
+        if (ImGui::IsKeyPressed(tecla, true)) {
+            enviar(secuenciaEspecialXterm(tecla, mod, cursorApp));
+        }
+    }
+
+    // Combinaciones Ctrl+A..Z y controles comunes.
+    if (io.KeyCtrl && !io.KeyAlt) {
+        for (int k = ImGuiKey_A; k <= ImGuiKey_Z; ++k) {
+            if (ImGui::IsKeyPressed(static_cast<ImGuiKey>(k), true)) {
+                const char ctrlChar = static_cast<char>(k - ImGuiKey_A + 1);
+                enviar(std::string(1, ctrlChar));
+            }
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_Space, true)) {
+            enviar(std::string(1, '\0'));
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_LeftBracket, true)) {
+            enviar("\x1b");
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_Backslash, true)) {
+            enviar("\x1c");
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_RightBracket, true)) {
+            enviar("\x1d");
+        }
+        // Descartar cola de caracteres para no duplicar letras con Ctrl.
+        io.InputQueueCharacters.resize(0);
+        return;
+    }
+
+    // Texto imprimible (ASCII + UTF-8 + Alt+<caracter>) desde InputQueueCharacters.
+    if (!io.InputQueueCharacters.empty()) {
+        std::string texto;
+        for (int i = 0; i < io.InputQueueCharacters.Size; ++i) {
+            const unsigned int cp = static_cast<unsigned int>(io.InputQueueCharacters[i]);
+            if (cp < 0x20u || cp == 0x7Fu) continue;
+            if (io.KeyAlt && !io.KeyCtrl) texto.push_back('\x1b');
+            texto += caracterUtf8(cp);
+        }
+        io.InputQueueCharacters.resize(0);
+        if (!texto.empty()) enviar(texto);
+    }
 }
 
 void TerminalInterface::contentGUI() {
-    // Solo el nombre del proyecto (la carpeta), no la ruta completa.
+    // Barra de controles de la terminal (proyecto, selector de shell, iniciar/detener).
     std::string nombreProyecto =
         std::filesystem::path(directorioProyecto_).lexically_normal().filename().string();
-    if (nombreProyecto.empty() && !directorioProyecto_.empty())
-        nombreProyecto = std::filesystem::path(directorioProyecto_).lexically_normal()
-                             .parent_path().filename().string();
+    if (nombreProyecto.empty() && !directorioProyecto_.empty()) {
+        nombreProyecto = std::filesystem::path(directorioProyecto_)
+                             .lexically_normal()
+                             .parent_path()
+                             .filename()
+                             .string();
+    }
     ImGui::Text(Localizacion::tr(Texto::Proyecto),
-                nombreProyecto.empty() ? Localizacion::tr(Texto::SinProyecto) : nombreProyecto.c_str());
+                nombreProyecto.empty() ? Localizacion::tr(Texto::SinProyecto)
+                                       : nombreProyecto.c_str());
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(Ui::px(200.0f));
-    if (!sesion_.estaActiva() && ImGui::BeginCombo(
-            Localizacion::etiqueta(Texto::Shell).c_str(), shellActual_.c_str())) {
+    ImGui::SetNextItemWidth(Ui::px(180.0f));
+    if (!sesion_.estaActiva() &&
+        ImGui::BeginCombo(Localizacion::etiqueta(Texto::Shell).c_str(),
+                          shellActual_.c_str())) {
         for (const std::string& shell : shells_) {
-            const bool seleccionada = shell == shellActual_;
+            const bool seleccionada = (shell == shellActual_);
             if (ImGui::Selectable(shell.c_str(), seleccionada)) shellActual_ = shell;
             if (seleccionada) ImGui::SetItemDefaultFocus();
         }
@@ -181,151 +555,334 @@ void TerminalInterface::contentGUI() {
     }
     ImGui::SameLine();
     if (!sesion_.estaActiva()) {
-        // El arranque se difiere hasta conocer el tamaño real del panel: la
-        // sesión debe nacer con la cuadrícula de la vista, no con la del frame
-        // anterior ni con la dimensión por defecto.
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Iniciar).c_str())) iniciarPendiente_ = true;
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Iniciar).c_str()))
+            iniciarPendiente_ = true;
     } else if (ImGui::Button(Localizacion::etiqueta(Texto::Interrumpir).c_str())) {
         sesion_.escribir("\x03");
     }
     ImGui::SameLine();
-    if (sesion_.estaActiva() && ImGui::Button(Localizacion::etiqueta(Texto::CerrarSesion).c_str())) sesion_.detener();
-    if (!error_.empty()) ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error), "%s", error_.c_str());
+    if (sesion_.estaActiva() &&
+        ImGui::Button(Localizacion::etiqueta(Texto::CerrarSesion).c_str())) {
+        sesion_.detener();
+        enfocada_ = false;
+    }
+    if (!error_.empty()) {
+        ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error), "%s",
+                           error_.c_str());
+    }
 
-    const float altoLinea = ImGui::GetTextLineHeight();
-    const float anchoCaracter = std::max(ImGui::CalcTextSize("M").x, 1.0f);
+    // Medir la rejilla usando la fuente monoespaciada dedicada (Noto Sans Mono).
+    ImFont* fuenteMono = FuentesEditor::monoespaciada();
+    ImGui::PushFont(fuenteMono);
+    const float altoLinea = std::max(1.0f, std::ceil(ImGui::GetTextLineHeight()));
+    const float anchoCaracter = std::max(1.0f, std::round(ImGui::CalcTextSize("M").x));
     const ImVec2 disponible = ImGui::GetContentRegionAvail();
-    const float altoEntrada = ImGui::GetFrameHeightWithSpacing();
-    columnas_ = static_cast<unsigned>(std::clamp(std::floor(disponible.x / anchoCaracter), 20.0f, 500.0f));
-    filas_ = static_cast<unsigned>(std::clamp(std::floor((disponible.y - altoEntrada) / std::max(altoLinea, 1.0f)), 5.0f, 300.0f));
+    const float padX = Ui::px(8.0f);
+    const float padY = Ui::px(6.0f);
+    const float areaW = std::max(40.0f, disponible.x - padX * 2.0f);
+    const float areaH = std::max(40.0f, disponible.y - padY * 2.0f);
+
+    columnas_ = static_cast<unsigned>(
+        std::clamp(std::floor(areaW / anchoCaracter), 20.0f, 500.0f));
+    filas_ = static_cast<unsigned>(
+        std::clamp(std::floor(areaH / altoLinea), 5.0f, 300.0f));
+
     if (columnas_ != emulador_.columnas() || filas_ != emulador_.filas()) {
         emulador_.redimensionar(columnas_, filas_);
         if (sesion_.estaActiva()) sesion_.redimensionar(columnas_, filas_);
+        limpiarSeleccion();
     }
     if (iniciarPendiente_) {
         iniciarPendiente_ = false;
         iniciar();
     }
-    // La salida se drena siempre, también después de que la shell termina: si
-    // solo se leyera mientras estaActiva() lo último que emitió la shell antes
-    // de salir quedaría sin pintar.
-    emulador_.procesar(sesion_.leerSalida());
+
+    // Drenar siempre la salida pendiente (incluso justo tras cerrarse la shell).
+    const std::string nuevaSalida = sesion_.leerSalida();
+    if (!nuevaSalida.empty()) {
+        const std::size_t histAntes = emulador_.historial().size();
+        emulador_.procesar(nuevaSalida);
+        if (desplazamientoHistorial_ > 0 && !emulador_.enPantallaAlternativa()) {
+            const std::size_t histDespues = emulador_.historial().size();
+            if (histDespues > histAntes) {
+                desplazamientoHistorial_ = std::min(
+                    desplazamientoHistorial_ + static_cast<int>(histDespues - histAntes),
+                    static_cast<int>(histDespues));
+            }
+        }
+    }
     const std::string respuestas = emulador_.tomarRespuestas();
     if (sesion_.estaActiva() && !respuestas.empty()) sesion_.escribir(respuestas);
 
-    // Al reaparecer el panel sin sesión (se ocultó o la shell terminó) se
-    // borra una sola vez: así la salida final drenada queda visible y no
-    // arrastra restos de la terminal anterior.
     if (!sesion_.estaActiva() && !panelMostrado_) {
         panelMostrado_ = true;
         emulador_ = TerminalEmulator{};
         emulador_.redimensionar(columnas_, filas_);
+        desplazamientoHistorial_ = 0;
+        limpiarSeleccion();
     } else if (sesion_.estaActiva()) {
         panelMostrado_ = false;
     }
 
-    // InputText INVISIBLE para captura de teclado. Se crea ANTES del área de
-    // la terminal para que podamos enfocarlo desde el click en el área.
-    // Flags: EnterReturnsTrue para detectar Enter, callbacks para chars/Tab/flechas,
-    // AllowTabInput para que Tab no navegue sino vaya al callback.
-    static bool terminalQuiereFoco = false;
-    if (sesion_.estaActiva()) {
-        ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue
-                                  | ImGuiInputTextFlags_CallbackCharFilter
-                                  | ImGuiInputTextFlags_CallbackCompletion
-                                  | ImGuiInputTextFlags_CallbackHistory
-                                  | ImGuiInputTextFlags_AllowTabInput
-                                  | ImGuiInputTextFlags_NoHorizontalScroll;
+    if (!sesionIniciada_) {
+        ImGui::PopFont();
+        return;
+    }
 
-        // Foco inicial al aparecer la ventana, o si el área de terminal lo pidió
-        if (ImGui::IsWindowAppearing() || terminalQuiereFoco) {
-            ImGui::SetKeyboardFocusHere();
-            terminalQuiereFoco = false;
-        }
+    // Foco inicial si se entra a la ventana con sesion activa.
+    if (ImGui::IsWindowAppearing() && sesion_.estaActiva()) {
+        enfocada_ = true;
+    }
+    if (!ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
+        enfocada_ = false;
+    }
 
-        static char inputBuffer[4096] = {};
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, kFondoTerminal);
+    ImGui::PushStyleColor(
+        ImGuiCol_Border,
+        enfocada_ ? ImGui::GetColorU32(ImGuiCol_ButtonActive)
+                  : ImGui::GetColorU32(ImGuiCol_Border));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(padX, padY));
+    ImGui::BeginChild("TerminalPantalla", ImVec2(0.0f, std::max(40.0f, disponible.y)),
+                      ImGuiChildFlags_Borders,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
-        // InputText invisible: ancho 1px (no 0, para que sea focusable), sin frame, sin fondo
-        ImGui::SetNextItemWidth(1.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, 0));
-        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(0, 0, 0, 0));
-        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, IM_COL32(0, 0, 0, 0));
-        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, IM_COL32(0, 0, 0, 0));
-        bool enterPressed = ImGui::InputText("##TerminalInputHidden", inputBuffer, IM_ARRAYSIZE(inputBuffer),
-                                             flags, TerminalInterface::filtrarCaracter, this);
-        ImGui::PopStyleColor(3);
-        ImGui::PopStyleVar(2);
+    const ImVec2 origen = ImGui::GetCursorScreenPos();
+    const float rejillaW = anchoCaracter * static_cast<float>(emulador_.columnas());
+    const float rejillaH = altoLinea * static_cast<float>(emulador_.filas());
+    ImDrawList* dibujo = ImGui::GetWindowDrawList();
+    dibujo->PushClipRect(origen, ImVec2(origen.x + rejillaW + 1.0f, origen.y + rejillaH + 1.0f),
+                         true);
 
-        // Manejo de teclas especiales NO cubiertas por callbacks: se envian como
-        // secuencias del mapa unico (izquierda/derecha incluidas; el InputText
-        // las consumiria moviendo su propio cursor sobre un buffer vacio).
-        // Enter se maneja aparte porque EnterReturnsTrue desactiva el item
-        if (ImGui::IsItemActive()) {
-            ImGuiIO& io = ImGui::GetIO();
+    // Normalizar rango de seleccion si existe.
+    int sR0 = selIniFila_, sC0 = selIniCol_, sR1 = selFinFila_, sC1 = selFinCol_;
+    if (sR0 > sR1 || (sR0 == sR1 && sC0 > sC1)) {
+        std::swap(sR0, sR1);
+        std::swap(sC0, sC1);
+    }
+    auto estaSeleccionada = [&](int x, int y) {
+        if (!tieneSeleccion_) return false;
+        if (y < sR0 || y > sR1) return false;
+        if (y == sR0 && x < sC0) return false;
+        if (y == sR1 && x > sC1) return false;
+        return true;
+    };
 
-            const ImGuiKey teclas[] = {ImGuiKey_LeftArrow, ImGuiKey_RightArrow,
-                                       ImGuiKey_Backspace, ImGuiKey_Delete,
-                                       ImGuiKey_Home, ImGuiKey_End,
-                                       ImGuiKey_Escape};
-            for (ImGuiKey tecla : teclas) {
-                const std::string secuencia = secuenciaTeclaTerminal(tecla);
-                if (!secuencia.empty() && ImGui::IsKeyPressed(tecla, true))
-                    sesion_.escribir(secuencia);
+    const unsigned cols = emulador_.columnas();
+    const unsigned rows = emulador_.filas();
+
+    // Pasada 1: fondos fusionados por tramo horizontal (reduce llamadas y vertices).
+    for (unsigned y = 0; y < rows; ++y) {
+        const float py = origen.y + altoLinea * static_cast<float>(y);
+        unsigned x = 0;
+        while (x < cols) {
+            const auto* celda = celdaVisibleEn(x, y);
+            if (!celda) {
+                ++x;
+                continue;
             }
-            // Ctrl+A-Z (INCLUYE Ctrl+C=3, que ImGui usa para Copy pero nosotros
-            // queremos que vaya al terminal como SIGINT)
-            if (io.KeyCtrl && !io.KeyAlt) {
-                for (int key = ImGuiKey_A; key <= ImGuiKey_Z; ++key) {
-                    if (ImGui::IsKeyPressed(static_cast<ImGuiKey>(key), true)) {
-                        char ctrlChar = static_cast<char>(key - ImGuiKey_A + 1);
-                        // Solo saltamos los que ImGui maneja nativamente en InputText
-                        // y que NO queremos en el terminal: V(peg), X(cort), Z(desh), Y(reh), A(sel.todo)
-                        // Ctrl+C (3) SÍ lo enviamos al terminal (SIGINT)
-                        if (ctrlChar != 22 && ctrlChar != 24 && ctrlChar != 26 &&
-                            ctrlChar != 25 && ctrlChar != 1) {
-                            sesion_.escribir(std::string(1, ctrlChar));
-                        }
-                    }
+            ImU32 fg = kTextoDefecto, bg = kFondoTerminal;
+            bool pintarBg = false;
+            resolverColoresCelda(*celda, fg, bg, pintarBg);
+            if (!pintarBg) {
+                ++x;
+                continue;
+            }
+            unsigned fin = x + 1;
+            while (fin < cols) {
+                const auto* sig = celdaVisibleEn(fin, y);
+                if (!sig) break;
+                ImU32 sFg = 0, sBg = 0;
+                bool sPintar = false;
+                resolverColoresCelda(*sig, sFg, sBg, sPintar);
+                if (!sPintar || sBg != bg) break;
+                ++fin;
+            }
+            dibujo->AddRectFilled(
+                ImVec2(origen.x + anchoCaracter * static_cast<float>(x), py),
+                ImVec2(origen.x + anchoCaracter * static_cast<float>(fin), py + altoLinea),
+                bg);
+            x = fin;
+        }
+        // Resaltado de seleccion de texto.
+        if (tieneSeleccion_) {
+            for (unsigned sx = 0; sx < cols; ++sx) {
+                if (!estaSeleccionada(static_cast<int>(sx), static_cast<int>(y))) continue;
+                unsigned sfin = sx + 1;
+                while (sfin < cols &&
+                       estaSeleccionada(static_cast<int>(sfin), static_cast<int>(y))) {
+                    ++sfin;
+                }
+                dibujo->AddRectFilled(
+                    ImVec2(origen.x + anchoCaracter * static_cast<float>(sx), py),
+                    ImVec2(origen.x + anchoCaracter * static_cast<float>(sfin), py + altoLinea),
+                    kColorSeleccion);
+                sx = sfin;
+            }
+        }
+    }
+
+    // Pasada 2: glifos vectoriales (box-drawing/bloques/Braille), texto en
+    // tramos ASCII agrupados y decoraciones (subrayado/tachado).
+    std::string run;
+    run.reserve(cols);
+    for (unsigned y = 0; y < rows; ++y) {
+        const float py = origen.y + altoLinea * static_cast<float>(y);
+        unsigned x = 0;
+        while (x < cols) {
+            const auto* celda = celdaVisibleEn(x, y);
+            if (!celda || celda->continuacionAncha) {
+                ++x;
+                continue;
+            }
+            ImU32 fg = kTextoDefecto, bg = kFondoTerminal;
+            bool pintarBg = false;
+            resolverColoresCelda(*celda, fg, bg, pintarBg);
+
+            const ImVec2 pos(origen.x + anchoCaracter * static_cast<float>(x), py);
+            const bool esEspacio = celda->texto.empty() || celda->texto == " ";
+            if (esEspacio) {
+                if (celda->subrayado) {
+                    dibujo->AddLine(ImVec2(pos.x, py + altoLinea - 1.0f),
+                                    ImVec2(pos.x + anchoCaracter, py + altoLinea - 1.0f), fg, 1.0f);
+                }
+                if (celda->tachado) {
+                    dibujo->AddLine(ImVec2(pos.x, py + altoLinea * 0.5f),
+                                    ImVec2(pos.x + anchoCaracter, py + altoLinea * 0.5f), fg, 1.0f);
+                }
+                ++x;
+                continue;
+            }
+
+            if (esAsciiSimpleBatch(celda->texto)) {
+                run.clear();
+                const unsigned inicioX = x;
+                const bool negrita = celda->negrita;
+                const bool subrayado = celda->subrayado;
+                const bool tachado = celda->tachado;
+                while (x < cols) {
+                    const auto* c = celdaVisibleEn(x, y);
+                    if (!c || c->continuacionAncha || !esAsciiSimpleBatch(c->texto)) break;
+                    ImU32 cFg = 0, cBg = 0;
+                    bool cPintar = false;
+                    resolverColoresCelda(*c, cFg, cBg, cPintar);
+                    if (cFg != fg || c->negrita != negrita ||
+                        c->subrayado != subrayado || c->tachado != tachado)
+                        break;
+                    run.push_back(c->texto[0]);
+                    ++x;
+                }
+                const float runW = anchoCaracter * static_cast<float>(x - inicioX);
+                dibujo->AddText(pos, fg, run.c_str(), run.c_str() + run.size());
+                if (negrita) {
+                    dibujo->AddText(ImVec2(pos.x + 0.6f, pos.y), fg, run.c_str(),
+                                    run.c_str() + run.size());
+                }
+                if (subrayado) {
+                    dibujo->AddLine(ImVec2(pos.x, py + altoLinea - 1.0f),
+                                    ImVec2(pos.x + runW, py + altoLinea - 1.0f), fg, 1.0f);
+                }
+                if (tachado) {
+                    dibujo->AddLine(ImVec2(pos.x, py + altoLinea * 0.5f),
+                                    ImVec2(pos.x + runW, py + altoLinea * 0.5f), fg, 1.0f);
+                }
+                continue;
+            }
+
+            // Glifo Unicode no-ASCII: box-drawing/bloques/Braille vectoriales o texto.
+            const char32_t cp = TerminalUnicode::decodificarUtf8(celda->texto);
+            const bool esAncho =
+                (x + 1 < cols) && celdaVisibleEn(x + 1, y) &&
+                celdaVisibleEn(x + 1, y)->continuacionAncha;
+            const float wCelda = esAncho ? anchoCaracter * 2.0f : anchoCaracter;
+            if (!TerminalGlifos::dibujarVectorial(dibujo, cp, pos, wCelda, altoLinea, fg)) {
+                dibujo->AddText(pos, fg, celda->texto.c_str());
+                if (celda->negrita) {
+                    dibujo->AddText(ImVec2(pos.x + 0.6f, pos.y), fg, celda->texto.c_str());
                 }
             }
+            if (celda->subrayado) {
+                dibujo->AddLine(ImVec2(pos.x, py + altoLinea - 1.0f),
+                                ImVec2(pos.x + wCelda, py + altoLinea - 1.0f), fg, 1.0f);
+            }
+            if (celda->tachado) {
+                dibujo->AddLine(ImVec2(pos.x, py + altoLinea * 0.5f),
+                                ImVec2(pos.x + wCelda, py + altoLinea * 0.5f), fg, 1.0f);
+            }
+            x += esAncho ? 2u : 1u;
         }
+    }
 
-        // Enter: EnterReturnsTrue retorna true y desactiva el item en este frame.
-        // enterPressed será true solo en el frame exacto de la pulsación.
-        if (enterPressed) {
-            sesion_.escribir("\r");
-            ImGui::SetKeyboardFocusHere(-1);
-            inputBuffer[0] = '\0';
+    // Cursor de la terminal (solo cuando estamos en la vista en vivo).
+    if (sesion_.estaActiva() && emulador_.cursorVisible() &&
+        (emulador_.enPantallaAlternativa() || desplazamientoHistorial_ == 0)) {
+        const unsigned cx = std::min(emulador_.cursorX(), cols - 1);
+        const unsigned cy = std::min(emulador_.cursorY(), rows - 1);
+        const ImVec2 cp(origen.x + anchoCaracter * static_cast<float>(cx),
+                        origen.y + altoLinea * static_cast<float>(cy));
+        const ImU32 colCursor = IM_COL32(235, 235, 235, enfocada_ ? 210 : 120);
+        switch (emulador_.formaCursor()) {
+            case TerminalEmulator::FormaCursor::Barra:
+                dibujo->AddRectFilled(cp, ImVec2(cp.x + std::max(2.0f, Ui::px(2.0f)),
+                                                 cp.y + altoLinea),
+                                      colCursor);
+                break;
+            case TerminalEmulator::FormaCursor::Subrayado:
+                dibujo->AddRectFilled(
+                    ImVec2(cp.x, cp.y + altoLinea - std::max(2.0f, Ui::px(2.0f))),
+                    ImVec2(cp.x + anchoCaracter, cp.y + altoLinea), colCursor);
+                break;
+            case TerminalEmulator::FormaCursor::Bloque:
+                if (enfocada_) {
+                    dibujo->AddRectFilled(cp, ImVec2(cp.x + anchoCaracter, cp.y + altoLinea),
+                                          IM_COL32(230, 230, 230, 120));
+                }
+                dibujo->AddRect(cp, ImVec2(cp.x + anchoCaracter, cp.y + altoLinea),
+                                colCursor);
+                break;
         }
     }
 
-    if (!sesionIniciada_) return;
+    dibujo->PopClipRect();
+    ImGui::Dummy(ImVec2(rejillaW, rejillaH));
 
-    // Área de la terminal: click para enfocar el input invisible
-    ImGui::BeginChild("TerminalPantalla", ImVec2(0, std::max(40.0f, disponible.y - altoEntrada)), true,
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    const ImVec2 origen = ImGui::GetCursorScreenPos();
-    ImDrawList* dibujo = ImGui::GetWindowDrawList();
-    for (unsigned y = 0; y < emulador_.filas(); ++y) {
-        for (unsigned x = 0; x < emulador_.columnas(); ++x) {
-            const auto& celda = emulador_.celdas()[static_cast<std::size_t>(y) * emulador_.columnas() + x];
-            const ImVec2 posicion(origen.x + anchoCaracter * x, origen.y + altoLinea * y);
-            if (celda.fondoDefinido) dibujo->AddRectFilled(posicion, ImVec2(posicion.x + anchoCaracter, posicion.y + altoLinea), colorTerminal(celda.fondo, true));
-            if (celda.texto != " ") dibujo->AddText(posicion, colorTerminal(celda.primerPlano, false), celda.texto.c_str());
-            if (sesion_.estaActiva() && emulador_.cursorVisible() && x == emulador_.cursorX() && y == emulador_.cursorY())
-                dibujo->AddRect(posicion, ImVec2(posicion.x + anchoCaracter, posicion.y + altoLinea), IM_COL32(230, 230, 230, 220));
+    const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+    procesarRatonTerminal(origen, anchoCaracter, altoLinea, hovered);
+
+    // Menu contextual con clic derecho cuando la app TUI no captura el raton.
+    if (!sesion_.estaActiva() || emulador_.modoRaton() == 0 || ImGui::GetIO().KeyShift) {
+        Widgets::comenzarEstiloMenus();
+        if (ImGui::BeginPopupContextWindow("##MenuTerminal",
+                                            ImGuiPopupFlags_MouseButtonRight)) {
+            if (Widgets::opcionMenu("Copiar", ImTextureID_Invalid, "Ctrl+Shift+C", false,
+                                    tieneSeleccion_)) {
+                copiarSeleccionAlPortapapeles();
+            }
+            if (Widgets::opcionMenu("Pegar", ImTextureID_Invalid, "Ctrl+Shift+V", false,
+                                    sesion_.estaActiva())) {
+                enviarPegadoPortapapeles();
+            }
+            ImGui::Separator();
+            if (Widgets::opcionMenu("Limpiar pantalla", ImTextureID_Invalid, "Ctrl+L", false,
+                                    sesion_.estaActiva())) {
+                emulador_.limpiarHistorial();
+                desplazamientoHistorial_ = 0;
+                sesion_.escribir("\x0c");
+            }
+            if (Widgets::opcionMenu("Reiniciar sesion")) {
+                iniciarPendiente_ = true;
+            }
+            ImGui::EndPopup();
         }
+        Widgets::terminarEstiloMenus();
     }
-    ImGui::Dummy(ImVec2(anchoCaracter * emulador_.columnas(), altoLinea * emulador_.filas()));
-    
-    // Click en el área de terminal -> pide foco para el InputText invisible
-    if (sesion_.estaActiva() && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
-        ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-        terminalQuiereFoco = true;
-    }
-    
+
     ImGui::EndChild();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor(2);
+    ImGui::PopFont();
+
+    procesarTecladoTerminal();
 }
 
 void TerminalInterface::setContenidoRegistro(std::function<void()> dibujar) {
@@ -339,9 +896,10 @@ void TerminalInterface::setBarraRegistro(std::function<void()> dibujar) {
 }
 
 void TerminalInterface::printGUI() {
-    if (!stateGUI) return;
-    // Mismos grises que el Inspector; arriba, una barra con Registro|Terminal
-    // y los controles de la vista elegida.
+    if (!stateGUI) {
+        enfocada_ = false;
+        return;
+    }
     Widgets::comenzarEstilo();
     const bool mostrar = ImGui::Begin(WindowNames::titulo(nameGUI).c_str(), &stateGUI, flagGUI);
     if (mostrar) {
@@ -360,12 +918,15 @@ void TerminalInterface::printGUI() {
         }
         Widgets::terminarBarraPanel();
         if (vista_ == 0 && contenidoRegistro_) {
+            enfocada_ = false;
             ImGui::BeginChild("##ContenidoRegistro");
             contenidoRegistro_();
             ImGui::EndChild();
         } else {
             contentGUI();
         }
+    } else {
+        enfocada_ = false;
     }
     ImGui::End();
     Widgets::terminarEstilo();

@@ -179,7 +179,7 @@ std::vector<LineasConsola::Linea> StatusBarInterface::recogerLineas() {
 
     // Diagnosticos: con hora local, modulo y mensaje; el proyecto y la traza
     // quedan en el detalle.
-    for (const EventoDiagnostico& evento : RegistroDiagnosticos::global().ultimos(200)) {
+    for (const EventoDiagnostico& evento : RegistroDiagnosticos::global().ultimos(500)) {
         Linea l;
         l.nivel = nivelDe(evento.nivel);
         l.hora = LineasConsola::horaLocal(evento.fechaUtc);

@@ -66,6 +66,25 @@ GameObject* GizmoController::pickObject(float mouseX, float mouseY,
                     boxMin = glm::vec3(bMin.x, bMin.y, bMin.z);
                     boxMax = glm::vec3(bMax.x, bMax.y, bMax.z);
                 }
+            } else if (auto* sprite = obj->getComponent<SpriteRenderer>()) {
+                const float halfW = std::max(0.05f, std::fabs(sprite->getTamano()[0]) * 0.5f);
+                const float halfH = std::max(0.05f, std::fabs(sprite->getTamano()[1]) * 0.5f);
+                boxMin = glm::vec3(-halfW, -halfH, -0.05f);
+                boxMax = glm::vec3(halfW, halfH, 0.05f);
+            } else if (auto* tilemap = obj->getComponent<Tilemap>()) {
+                const Mesh& malla = tilemap->mallaHorneada();
+                if (!malla.vertices.empty()) {
+                    glm::vec3 tMin(1e30f, 1e30f, -0.05f);
+                    glm::vec3 tMax(-1e30f, -1e30f, 0.05f);
+                    for (const vec3& v : malla.vertices) {
+                        tMin.x = std::min(tMin.x, v.x);
+                        tMin.y = std::min(tMin.y, v.y);
+                        tMax.x = std::max(tMax.x, v.x);
+                        tMax.y = std::max(tMax.y, v.y);
+                    }
+                    boxMin = tMin;
+                    boxMax = tMax;
+                }
             } else if (auto* sc = obj->getComponent<EsfereCollider>()) {
                 float r = sc->getRadio();
                 boxMin = glm::vec3(-r, -r, -r);

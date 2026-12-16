@@ -315,6 +315,56 @@ bool GameExporter::empaquetarDistribucion(const std::string& buildDir) {
         }
     }
 
+    // Copiar icono junto al binario para la ventana GLFW (Linux/Windows) y
+    // generar lanzador .desktop en Linux.
+    std::string nombreIconoExportado;
+    if (!cfg_.icono.rutaIcono.empty() && fs::is_regular_file(cfg_.icono.rutaIcono, ec)) {
+        std::string ext = fs::path(cfg_.icono.rutaIcono).extension().string();
+        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
+        if (ext.empty()) ext = ".png";
+        // Para la ventana GLFW se copia la imagen (si no es .ico, que stb_image no decodifica).
+        const std::string nombreDestino = "icon" + ext;
+        fs::copy_file(cfg_.icono.rutaIcono, cfg_.directorioSalida + "/" + nombreDestino,
+                      fs::copy_options::overwrite_existing, ec);
+        if (!ec) {
+            if (ext != ".ico") nombreIconoExportado = nombreDestino;
+            log("Icono copiado a: " + nombreDestino);
+            if (cfg_.plataforma == Plataforma::Linux) {
+                std::string errDesktop;
+                if (IconoYFirmaExportacion::escribirLanzadorLinuxDesktop(
+                        cfg_.directorioSalida, cfg_.nombreProyecto,
+                        cfg_.nombreEjecutable, nombreDestino, errDesktop)) {
+                    log("Lanzador Linux .desktop generado con icono");
+                } else {
+                    log("Aviso lanzador .desktop: " + errDesktop);
+                }
+            }
+        } else {
+            log("Error copiando el icono: " + ec.message());
+            ec.clear();
+        }
+    }
+
+    // Firma digital del ejecutable (si se habilito).
+    if (cfg_.firma.habilitar) {
+        std::string errFirma;
+        const bool okFirma =
+            (cfg_.plataforma == Plataforma::Windows)
+                ? IconoYFirmaExportacion::firmarEjecutableWindows(
+                      exeDst, cfg_.firma, rutaLog_, errFirma)
+                : IconoYFirmaExportacion::firmarEjecutableLinux(
+                      exeDst, cfg_.firma, rutaLog_, errFirma);
+        if (!okFirma) {
+            log("Error al firmar el ejecutable: " + errFirma);
+            return false;
+        }
+        log(cfg_.plataforma == Plataforma::Windows
+                ? "Ejecutable Windows firmado digitalmente (Authenticode SHA-256)"
+                : "Ejecutable Linux firmado (.sha256 + firma GPG .asc)");
+    }
+
     // Manifiesto de arranque: main_juego.cpp lo lee junto al binario y arranca
     // directo en modo juego (sin editor) sobre el proyecto exportado, con la
     // dimension y la camara activa configuradas en el proyecto.
@@ -326,6 +376,7 @@ bool GameExporter::empaquetarDistribucion(const std::string& buildDir) {
     manifiesto.dimension = configProyecto.dimension;
     // La camara con la que arranca el juego es la de su escena inicial.
     manifiesto.camaraActivaId = camaraEscenaInicial_;
+    manifiesto.icono = nombreIconoExportado;
     if (!ConfigJuegoExportado::escribir(
             ConfigJuegoExportado::rutaPorDefecto(cfg_.directorioSalida),
             manifiesto)) {

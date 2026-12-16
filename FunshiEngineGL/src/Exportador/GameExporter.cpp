@@ -210,11 +210,27 @@ void GameExporter::runExportacionInterna() {
         " (proyecto: " + cfg_.nombreProyecto + ")");
 
     if (cfg_.plataforma == Plataforma::Android) {
+        ConfigAndroidExportacion cfgAndroid = cfg_.android;
+        if (cfgAndroid.icono.rutaIcono.empty() && !cfg_.icono.rutaIcono.empty())
+            cfgAndroid.icono = cfg_.icono;
+        if (!cfgAndroid.firma.habilitar && cfg_.firma.habilitar)
+            cfgAndroid.firma = cfg_.firma;
+
+        std::string errValidacion;
+        if (!IconoYFirmaExportacion::validarIcono(cfgAndroid.icono, true, errValidacion)) {
+            finalizar(false, errValidacion);
+            return;
+        }
+        if (!IconoYFirmaExportacion::validarFirma(false, true, cfgAndroid.firma, errValidacion)) {
+            finalizar(false, errValidacion);
+            return;
+        }
+
         std::string errAndroid;
         const std::string engineSrc = raizDelEngine();
         const bool ok = ExportadorAndroid::exportar(
             cfg_.nombreProyecto, cfg_.nombreEjecutable, cfg_.directorioSalida,
-            engineSrc, cfg_.android, rutaLog_,
+            engineSrc, cfgAndroid, rutaLog_,
             [this](const std::string& m) { log(m); },
             [this](float p, const std::string& e) { progreso(p, e); },
             errAndroid);
@@ -226,6 +242,19 @@ void GameExporter::runExportacionInterna() {
         finalizar(true, "Exportación Android completada en: " +
                             cfg_.directorioSalida);
         return;
+    }
+
+    {
+        std::string errValidacion;
+        const bool esWin = (cfg_.plataforma == Plataforma::Windows);
+        if (!IconoYFirmaExportacion::validarIcono(cfg_.icono, false, errValidacion)) {
+            finalizar(false, errValidacion);
+            return;
+        }
+        if (!IconoYFirmaExportacion::validarFirma(esWin, false, cfg_.firma, errValidacion)) {
+            finalizar(false, errValidacion);
+            return;
+        }
     }
 
     progreso(0.05f, "Preparando directorio de build");
@@ -328,7 +357,7 @@ add_subdirectory("@ENGINE@" engine_build)
 # El juego usa su propio punto de entrada (main_juego.cpp): NO incluye codigo
 # del editor (GUIManager, MenuGUI, paneles, atajos de editor).
 # JuegoExportado.json junto al binario fija proyecto y modo juego.
-add_executable(@EXE@ "@ENGINE@/src/Runtime/main_juego.cpp")
+add_executable(@EXE@ "@ENGINE@/src/Runtime/main_juego.cpp" @WIN_RC@)
 target_link_libraries(@EXE@ PRIVATE funshi_engine)
 if(WIN32)
     set_target_properties(@EXE@ PROPERTIES WIN32_EXECUTABLE TRUE)
@@ -338,6 +367,23 @@ endif()
 # Linux el binario las resuelve via $ORIGIN/lib (BUILD_RPATH).
 set_target_properties(@EXE@ PROPERTIES BUILD_RPATH "$ORIGIN/lib")
 )";
+    // Icono embebido en el .exe de Windows mediante recurso .rc (windres/rc).
+    std::string recursoWinRc;
+    if (cfg_.plataforma == Plataforma::Windows && !cfg_.icono.rutaIcono.empty()) {
+        const std::string rutaIco = buildDir + "/app_icon.ico";
+        const std::string rutaRc = buildDir + "/app_icon.rc";
+        std::string errIcono;
+        if (!IconoYFirmaExportacion::generarArchivoIco(cfg_.icono.rutaIcono, rutaIco,
+                                                       errIcono) ||
+            !IconoYFirmaExportacion::generarArchivoRcIcono("app_icon.ico", rutaRc,
+                                                           errIcono)) {
+            log("Error preparando el icono Windows: " + errIcono);
+            return false;
+        }
+        recursoWinRc = "\"app_icon.rc\"";
+        log("Icono Windows preparado (app_icon.ico + app_icon.rc)");
+    }
+
     const bool usaHtml = proyectoUsaInterfazHtml(cfg_.nombreProyecto);
 #ifdef FUNSHI_CEF
     const bool habilitarCef = usaHtml;
@@ -346,6 +392,7 @@ set_target_properties(@EXE@ PROPERTIES BUILD_RPATH "$ORIGIN/lib")
 #endif
     reemplazarTodo(cmakeContent, "@ENGINE@", engineSrc);
     reemplazarTodo(cmakeContent, "@EXE@", cfg_.nombreEjecutable);
+    reemplazarTodo(cmakeContent, "@WIN_RC@", recursoWinRc);
     reemplazarTodo(cmakeContent, "@WEBUI@", usaHtml ? "ON" : "OFF");
     reemplazarTodo(cmakeContent, "@CEF@", habilitarCef ? "ON" : "OFF");
 

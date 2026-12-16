@@ -34,12 +34,24 @@ namespace MenuCrearInterfaz {
 enum class ElementoUI { Canvas, Panel, Imagen, Texto, Boton };
 
 // Dibuja el submenu dentro de un popup ya abierto.
-void dibujar(EditorController* editor, SceneRegistry* escena);
+// Si `usarPadreExplicito` es true, el objeto nuevo se anida bajo
+// `padreExplicito` (o bajo la raiz de la escena si es nulo/raiz) sin depender
+// de la seleccion actual.
+void dibujar(EditorController* editor, SceneRegistry* escena,
+             GameObject* padreExplicito = nullptr,
+             bool usarPadreExplicito = false);
+
+// Dibuja el submenu sin mutar la escena al instante (para menus contextuales
+// dentro del recorrido del arbol): devuelve true y rellena `outElemento` si
+// el usuario eligio una opcion.
+bool dibujarDiferido(ElementoUI& outElemento);
 
 // Crea el elemento y lo deja seleccionado. Devuelve el objeto del elemento
 // (nulo si no se pudo).
 GameObject* crear(EditorController* editor, SceneRegistry* escena,
-                  ElementoUI elemento);
+                  ElementoUI elemento,
+                  GameObject* padreExplicito = nullptr,
+                  bool usarPadreExplicito = false);
 
 } // namespace MenuCrearInterfaz
 

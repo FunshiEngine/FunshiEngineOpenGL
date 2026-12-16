@@ -228,8 +228,12 @@ void BackendJava::inyectar(
             break;
         }
         case TagTipo::Objeto: {
-            void* destino = MotorScript::tablaServicios()->objetoPorNombre(
-                valor->como<std::string>().c_str());
+            const std::string& nombre = valor->como<std::string>();
+            void* destino = nullptr;
+            if (!nombre.empty()) {
+                destino = MotorScript::tablaServicios()->objetoPorNombre(nombre.c_str());
+                if (!destino) destino = ReflejoScripts::resolverObjetoPorNombre(nombre);
+            }
             env->SetLongField(objeto, id, static_cast<jlong>(
                                                reinterpret_cast<intptr_t>(destino)));
             break;

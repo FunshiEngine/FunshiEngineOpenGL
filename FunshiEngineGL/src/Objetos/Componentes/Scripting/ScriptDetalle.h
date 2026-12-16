@@ -43,6 +43,7 @@ ReflejoScripts::DefCampo metadatosCampo(
     ReflejoScripts::DefCampo copia;
     copia.nombre = campo.nombre;
     copia.tag = campo.tag;
+    copia.tipoComponente = campo.tipoComponente;
     copia.subcampos.reserve(campo.subcampos.size());
     for (const ReflejoScripts::DefCampo& subcampo : campo.subcampos)
         copia.subcampos.push_back(metadatosCampo(subcampo));
