@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "EditorConfigTestsDetalle.h"
+#include "../FunshiEngineGL/src/Configuracion/Proyecto/RegistroProyectos.h"
 
 // 4c. Colores del cielo (fondoSuperior/fondoInferior): compatibilidad con
 //     "fondo" antiguo (se copia a ambos), modo B/N fuerza ambos a
@@ -106,6 +107,8 @@ void seccion11() {
         CHECK(!baseMotor.empty(), "directorioBaseDatos no vacio");
 
         const std::string proyNombre = "JuegoPrueba";
+        std::string errReg;
+        RegistroProyectos::eliminar(proyNombre, errReg);
         const std::string proyDir  = EditorConfig::directorioProyecto(proyNombre);
         const std::string memDir   = EditorConfig::directorioMemory(proyNombre);
         const std::string srcDir   = EditorConfig::directorioSrc(proyNombre);
@@ -185,6 +188,7 @@ void seccion11() {
         // Limpieza de prueba
         std::error_code ec;
         fs::remove_all(proyDir, ec);
+        RegistroProyectos::eliminar(proyNombre, errReg);
     }
 }
 
