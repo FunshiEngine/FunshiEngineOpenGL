@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
@@ -101,11 +102,16 @@ std::vector<Entrada> parsearDesdeDisco(const std::string& ruta) {
         Entrada e;
         e.nombre = nombre;
         e.ruta = normalizarRuta(dir);
+        if (item.contains("ultimoAcceso") && item["ultimoAcceso"].is_number_integer()) {
+            const std::int64_t ts = item["ultimoAcceso"].get<std::int64_t>();
+            e.ultimoAcceso = ts > 0 ? ts : 0;
+        }
 
         bool duplicado = false;
         for (Entrada& previa : resultado) {
             if (mismosNombres(previa.nombre, e.nombre)) {
                 previa.ruta = e.ruta;
+                previa.ultimoAcceso = std::max(previa.ultimoAcceso, e.ultimoAcceso);
                 duplicado = true;
                 break;
             }
@@ -213,7 +219,7 @@ bool guardar(const std::vector<Entrada>& entradasIn, std::string& error,
     for (const Entrada& e : entradasIn) {
         if (e.nombre.empty() || e.ruta.empty() || !ProjectPaths::esNombreValido(e.nombre))
             continue;
-        Entrada limpia{e.nombre, normalizarRuta(e.ruta)};
+        Entrada limpia{e.nombre, normalizarRuta(e.ruta), e.ultimoAcceso > 0 ? e.ultimoAcceso : 0};
         bool reemplazada = false;
         for (Entrada& previa : entradas) {
             if (mismosNombres(previa.nombre, limpia.nombre)) {
@@ -230,7 +236,9 @@ bool guardar(const std::vector<Entrada>& entradasIn, std::string& error,
 
     nlohmann::json lista = nlohmann::json::array();
     for (const Entrada& e : entradas) {
-        lista.push_back({{"nombre", e.nombre}, {"ruta", e.ruta}});
+        nlohmann::json item = {{"nombre", e.nombre}, {"ruta", e.ruta}};
+        if (e.ultimoAcceso > 0) item["ultimoAcceso"] = e.ultimoAcceso;
+        lista.push_back(std::move(item));
     }
     nlohmann::json j = {
         {"formato", kFormato},
@@ -419,6 +427,85 @@ bool sincronizarConCarpeta(const std::string& raizProyects, std::string& error,
         return true;
     }
     return guardar(entradas, error, ruta);
+}
+
+bool marcarAcceso(const std::string& nombre, std::string& error,
+                  const std::string& rutaArchivo) {
+    if (nombre.empty() || !ProjectPaths::esNombreValido(nombre)) {
+        error = "Nombre de proyecto invalido";
+        return false;
+    }
+    std::vector<Entrada> entradas = leerConCache(rutaArchivo);
+    const std::int64_t ahora = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                   std::chrono::system_clock::now().time_since_epoch())
+                                   .count();
+    std::int64_t maxAcceso = 0;
+    for (const Entrada& e : entradas) {
+        if (e.ultimoAcceso > maxAcceso) maxAcceso = e.ultimoAcceso;
+    }
+    const std::int64_t nuevoAcceso = std::max<std::int64_t>(ahora, maxAcceso + 1);
+
+    bool encontrado = false;
+    for (Entrada& e : entradas) {
+        if (mismosNombres(e.nombre, nombre)) {
+            e.ultimoAcceso = nuevoAcceso;
+            encontrado = true;
+            break;
+        }
+    }
+    if (!encontrado) {
+        if (!rutaArchivo.empty()) {
+            error = "Proyecto no encontrado en el registro";
+            return false;
+        }
+        const std::string dir = ProjectPaths::directorioProyecto(nombre);
+        std::error_code ec;
+        if (!fs::is_directory(dir, ec) || ec) {
+            error = "Proyecto no encontrado en disco";
+            return false;
+        }
+        entradas.push_back(Entrada{nombre, normalizarRuta(dir), nuevoAcceso});
+    }
+    return guardar(entradas, error, rutaArchivo);
+}
+
+std::vector<std::string> recientes(std::size_t limite, const std::string& priorizado,
+                                   const std::string& rutaArchivo) {
+    std::vector<std::string> resultado;
+    if (limite == 0) return resultado;
+
+    const std::vector<Entrada> entradas = leerConCache(rutaArchivo);
+    std::string nombrePriorizado;
+    if (!priorizado.empty()) {
+        for (const Entrada& e : entradas) {
+            if (mismosNombres(e.nombre, priorizado)) {
+                nombrePriorizado = e.nombre;
+                break;
+            }
+        }
+    }
+
+    std::vector<const Entrada*> abiertos;
+    abiertos.reserve(entradas.size());
+    for (const Entrada& e : entradas) {
+        if (e.ultimoAcceso <= 0) continue;
+        if (!nombrePriorizado.empty() && mismosNombres(e.nombre, nombrePriorizado)) continue;
+        abiertos.push_back(&e);
+    }
+    std::sort(abiertos.begin(), abiertos.end(), [](const Entrada* a, const Entrada* b) {
+        if (a->ultimoAcceso != b->ultimoAcceso) return a->ultimoAcceso > b->ultimoAcceso;
+        return a->nombre < b->nombre;
+    });
+
+    resultado.reserve(limite);
+    if (!nombrePriorizado.empty()) {
+        resultado.push_back(nombrePriorizado);
+    }
+    for (const Entrada* e : abiertos) {
+        if (resultado.size() >= limite) break;
+        resultado.push_back(e->nombre);
+    }
+    return resultado;
 }
 
 void invalidarCache() {

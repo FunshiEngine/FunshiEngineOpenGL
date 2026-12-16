@@ -20,11 +20,13 @@
 #include "../../Configuracion/ConfigPersistence.h"
 #include "../../Configuracion/EditorConfig.h"
 #include "../../Configuracion/ProjectManager.h"
+#include "../../Configuracion/Proyecto/RegistroProyectos.h"
 #include "../../Events/EditorEventBus.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 MenuGUI::MenuGUI(GLFWwindow* window)
@@ -215,6 +217,14 @@ void MenuGUI::limpiarUbicacionCrearProyecto() noexcept {
     model.limpiarUbicacionCrearProyecto();
 }
 
+const std::string& MenuGUI::getUltimoProyectoCreado() const noexcept {
+    return model.getUltimoProyectoCreado();
+}
+
+void MenuGUI::setUltimoProyectoCreado(const std::string& nombre) noexcept {
+    model.setUltimoProyectoCreado(nombre);
+}
+
 void MenuGUI::actualizarProyectos() {
     // Los proyectos se descubren desde el registro persistente proyectos.json
     // unido con las carpetas locales de Proyects/ (ProjectManager::descubrirProyectos).
@@ -222,16 +232,33 @@ void MenuGUI::actualizarProyectos() {
         ProjectManager::descubrirProyectos();
     std::vector<std::string> proyectos;
     proyectos.reserve(descubiertos.size());
+    std::unordered_set<std::string> existentes;
+    existentes.reserve(descubiertos.size());
     std::map<std::string, DimensionProyecto> dims;
     std::map<std::string, std::string> rutas;
     for (const ProjectManager::Proyecto& p : descubiertos) {
         proyectos.push_back(p.nombre);
+        existentes.insert(p.nombre);
         dims[p.nombre] = ConfigPersistence::cargarProyecto(p.nombre).dimension;
         rutas[p.nombre] = p.ruta;
     }
+
+    // Ultimos 4 proyectos abiertos (priorizando el recien creado si sigue existiendo).
+    constexpr std::size_t kMaxRecientes = 4;
+    const std::vector<std::string> candidatosRecientes =
+        RegistroProyectos::recientes(descubiertos.size(), model.getUltimoProyectoCreado());
+    std::vector<std::string> recientes;
+    recientes.reserve(kMaxRecientes);
+    for (const std::string& nombre : candidatosRecientes) {
+        if (existentes.find(nombre) == existentes.end()) continue;
+        recientes.push_back(nombre);
+        if (recientes.size() >= kMaxRecientes) break;
+    }
+
     model.setDimensionesProyectos(std::move(dims));
     model.setRutasProyectos(std::move(rutas));
     model.setProyectosDisponibles(std::move(proyectos));
+    model.setProyectosRecientes(std::move(recientes));
 }
 
 const std::string& MenuGUI::getIdioma() const noexcept {

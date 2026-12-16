@@ -110,6 +110,22 @@ void MenuModel::setProyectosDisponibles(const std::vector<std::string>& proyecto
     proyectosDisponibles = proyectos;
 }
 
+const std::vector<std::string>& MenuModel::getProyectosRecientes() const noexcept {
+    return proyectosRecientes;
+}
+
+void MenuModel::setProyectosRecientes(const std::vector<std::string>& proyectos) {
+    proyectosRecientes = proyectos;
+}
+
+const std::string& MenuModel::getUltimoProyectoCreado() const noexcept {
+    return ultimoProyectoCreado;
+}
+
+void MenuModel::setUltimoProyectoCreado(const std::string& nombre) {
+    ultimoProyectoCreado = nombre;
+}
+
 bool MenuModel::existeProyecto(const std::string& nombre) const {
     if (nombre.empty()) return false;
 #ifdef _WIN32
