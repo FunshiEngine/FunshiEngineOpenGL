@@ -53,12 +53,13 @@ std::unique_ptr<btCollisionShape> MallaCollider::createCollisionShape() {
     return hull;
 }
 
-void MallaCollider::dibujarCollider() {
+void MallaCollider::dibujarCollider(const float color[4]) {
     Transform globalT = getGlobalTransform();
     float modelArr[16];
     buildMatrixFromTransform(&globalT, modelArr);
 
-    const float verde[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    static constexpr float kVerde[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    const float* trazo = color ? color : kVerde;
 
     LineBuilder builder;
 
@@ -80,12 +81,12 @@ void MallaCollider::dibujarCollider() {
         }
         builder.agregarPolilinea(anillo.data(),
                                  static_cast<std::size_t>(numPoints), true,
-                                 verde);
+                                 trazo);
     } else {
         // Respaldo grafico: caja envolvente rapida al radio.
         const float origen[3] = {0.0f, 0.0f, 0.0f};
         const float semilado[3] = {getRadio(), getRadio(), getRadio()};
-        builder.agregarCaja(origen, semilado, verde);
+        builder.agregarCaja(origen, semilado, trazo);
     }
 
     lineRenderer().dibujar(builder, obtenerWireBatch(), modelArr, kAnchoWire);

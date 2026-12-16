@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "EditorInputDetalle.h"
+#include "../GUI/SceneGUI/SeleccionArbol.h"
 #include "../Localizacion/Localizacion.h"
 #include "../Scenes/Editor/HerramientaTilemap.h"
 
@@ -102,13 +103,29 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
         return;
     }
 
-    // Ctrl+D: borrado rapido del seleccionado, sin dialogo de confirmacion.
-    // Va por el gestor (BorrarObjetoComando): Ctrl+Z lo recupera. Como
-    // Ctrl+Z/Y, cede ante un campo de texto (ahi la tecla es del campo) y no
-    // corre en Juego. La raiz no se borra por diseno.
+    // Supr (configurable): borrado rapido del seleccionado (o seleccion
+    // multiple), sin dialogo de confirmacion. Va por BorrarObjetoComando.
     if (mapaAtajos_.coincide(AccionEditor::EliminarSeleccion, key, mods) &&
         action == GLFW_PRESS) {
-        if (!AtajosEditor::cedeAlCampoDeTexto(capturaTeclado())) eliminarSeleccion();
+        if (enEspacioEscena() && !AtajosEditor::cedeAlCampoDeTexto(capturaTeclado()))
+            eliminarSeleccion();
+        return;
+    }
+
+    // Ctrl+D (configurable): sube la seleccion al objeto visible anterior en
+    // la jerarquia (admite repeticion al mantener pulsado).
+    if (mapaAtajos_.coincide(AccionEditor::SeleccionarAnterior, key, mods) &&
+        (action == GLFW_PRESS || action == GLFW_REPEAT)) {
+        if (enEspacioEscena() && !AtajosEditor::cedeAlCampoDeTexto(capturaTeclado()))
+            seleccionarAnterior();
+        return;
+    }
+
+    // Ctrl+A (configurable): selecciona todos los objetos visibles no raiz.
+    if (mapaAtajos_.coincide(AccionEditor::SeleccionarTodo, key, mods) &&
+        action == GLFW_PRESS) {
+        if (enEspacioEscena() && !AtajosEditor::cedeAlCampoDeTexto(capturaTeclado()))
+            seleccionarTodo();
         return;
     }
 
@@ -342,15 +359,48 @@ void EditorInput::eliminarSeleccion() {
             scene->mostrarMensaje(Localizacion::tr(Texto::TilesBorrados));
         return;
     }
-    GameObject* seleccionado = ec->getSelectedObject();
     SceneRegistry* registro = ec->getScene();
-    if (seleccionado && registro && seleccionado != registro->getRoot()) {
-        const std::string nombre = seleccionado->inputName;
-        ec->getGestorComandos()->ejecutar(
-            std::make_unique<BorrarObjetoComando>(ec, seleccionado, registro));
-        scene->mostrarMensaje(
-            Localizacion::formato(Texto::EliminadoConDeshacer, nombre.c_str()));
+    const auto objetivos = ec->seleccionSinDescendientes();
+    if (!objetivos.empty() && registro) {
+        if (objetivos.size() == 1) {
+            GameObject* seleccionado = objetivos[0];
+            const std::string nombre = seleccionado->inputName;
+            ec->getGestorComandos()->ejecutar(
+                std::make_unique<BorrarObjetoComando>(ec, seleccionado, registro));
+            scene->mostrarMensaje(
+                Localizacion::formato(Texto::EliminadoConDeshacer, nombre.c_str()));
+        } else {
+            const std::size_t cantidad = objetivos.size();
+            for (GameObject* obj : objetivos) {
+                ec->getGestorComandos()->ejecutar(
+                    std::make_unique<BorrarObjetoComando>(ec, obj, registro));
+            }
+            const std::string resumen = std::to_string(cantidad);
+            scene->mostrarMensaje(
+                Localizacion::formato(Texto::EliminadoConDeshacer, resumen.c_str()));
+        }
     } else {
         scene->mostrarMensaje(Localizacion::tr(Texto::NadaQueBorrar));
     }
+}
+
+void EditorInput::seleccionarAnterior() {
+    if (!scene || (orquestador && orquestador->enModoJuego())) return;
+    auto* ec = scene->getEditorController();
+    if (!ec) return;
+    const auto visibles = scene->objetosVisiblesArbol();
+    GameObject* anterior = SeleccionArbol::anteriorVisible<GameObject*>(
+        visibles, ec->getSelectedObject(), nullptr);
+    if (anterior) ec->selectObject(anterior);
+}
+
+void EditorInput::seleccionarTodo() {
+    if (!scene || (orquestador && orquestador->enModoJuego())) return;
+    auto* ec = scene->getEditorController();
+    if (!ec) return;
+    SceneRegistry* registro = ec->getScene();
+    GameObject* raiz = registro ? registro->getRoot() : nullptr;
+    const auto visibles = SeleccionArbol::todosSinRaiz<GameObject*>(
+        scene->objetosVisiblesArbol(), raiz, nullptr);
+    if (!visibles.empty()) ec->seleccionarLista(visibles);
 }

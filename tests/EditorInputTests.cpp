@@ -43,7 +43,11 @@
 #include "../FunshiEngineGL/src/Configuracion/AtajosTecladoEditor.h"
 #include "../FunshiEngineGL/src/GUI/Estado/EstadoInterfazImGui.h"
 #include "../FunshiEngineGL/src/GUI/Navegacion/SidebarOrbitaGUI.h"
+#include "../FunshiEngineGL/src/GUI/SceneGUI/SeleccionArbol.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/ModoViewport.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/OperacionGizmo.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/TransicionViewport.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/Zoom2D.h"
 
 #include "ImGuizmo.h"
 
@@ -238,6 +242,100 @@ int main() {
         gestor.renombrarProyecto("Pong", "SuperPong");
         CHECK(gestor.resolverParaProyecto("SuperPong", true).obtener(AccionEditor::CamaraSubir).tecla == "I",
               "renombrarProyecto migra la asociacion de perfil");
+    }
+
+    // --- 6. Zoom 2D con la rueda (#5) ----------------------------------------
+    {
+        const float base = 5.0f;
+        CHECK(cerca(Zoom2D::aplicar(base, 0.0f), base),
+              "sin desplazamiento de rueda el orthoSize no cambia");
+        const float acercado = Zoom2D::aplicar(base, 1.0f);
+        CHECK(acercado < base && cerca(acercado, base * Zoom2D::kFactorPorNotch),
+              "rueda arriba acerca multiplicando por kFactorPorNotch");
+        const float alejado = Zoom2D::aplicar(base, -1.0f);
+        CHECK(alejado > base && cerca(alejado, base / Zoom2D::kFactorPorNotch),
+              "rueda abajo aleja dividiendo por kFactorPorNotch");
+        CHECK(cerca(Zoom2D::aplicar(0.11f, 50.0f), Zoom2D::kMinimo),
+              "acercar demasiado acota al minimo kMinimo");
+        CHECK(cerca(Zoom2D::aplicar(190.0f, -50.0f), Zoom2D::kMaximo),
+              "alejar demasiado acota al maximo kMaximo");
+        CHECK(cerca(Zoom2D::aplicar(base, std::nanf("")), base),
+              "un yoffset NaN conserva el valor actual");
+    }
+
+    // --- 7. Transicion suave del viewport (#9) -------------------------------
+    {
+        const TransicionViewport::RectViewport panel{100.0f, 50.0f, 800.0f, 450.0f};
+        const TransicionViewport::RectViewport completo{0.0f, 0.0f, 1280.0f, 720.0f};
+        const auto r0 = TransicionViewport::interpolar(panel, completo, 0.0f);
+        CHECK(cerca(r0.x, 100.0f) && cerca(r0.y, 50.0f) &&
+                  cerca(r0.w, 800.0f) && cerca(r0.h, 450.0f),
+              "en t=0 la interpolacion coincide con el rect del panel");
+        const auto rMid = TransicionViewport::interpolar(panel, completo, 0.5f);
+        CHECK(cerca(rMid.x, 50.0f) && cerca(rMid.y, 25.0f) &&
+                  cerca(rMid.w, 1040.0f) && cerca(rMid.h, 585.0f),
+              "en t=0.5 smoothstep esta en el punto medio exacto");
+        const auto r1 = TransicionViewport::interpolar(panel, completo, 1.0f);
+        CHECK(cerca(r1.x, 0.0f) && cerca(r1.y, 0.0f) &&
+                  cerca(r1.w, 1280.0f) && cerca(r1.h, 720.0f),
+              "en t=1 la interpolacion coincide con pantalla completa");
+
+        float t = 0.0f;
+        t = TransicionViewport::avanzar(t, 1.0f, 0.09f, 0.18f);
+        CHECK(cerca(t, 0.5f) && TransicionViewport::enCurso(t),
+              "avanzar la mitad de la duracion llega a 0.5 y esta en curso");
+        t = TransicionViewport::avanzar(t, 1.0f, 0.5f, 0.18f);
+        CHECK(cerca(t, 1.0f) && !TransicionViewport::enCurso(t),
+              "avanzar mas alla de la duracion satura en 1.0");
+        t = TransicionViewport::avanzar(t, 0.0f, 0.09f, 0.18f);
+        CHECK(cerca(t, 0.5f) && TransicionViewport::enCurso(t),
+              "volver hacia el panel retrocede suavemente");
+    }
+
+    // --- 8. Navegacion Ctrl+D y Ctrl+A sobre orden visible (#4) --------------
+    {
+        const MapaAtajosEditor def = MapaAtajosEditor::porDefecto3D();
+        CHECK(def.obtener(AccionEditor::EliminarSeleccion).tecla == "DELETE" &&
+                  !def.obtener(AccionEditor::EliminarSeleccion).ctrl,
+              "EliminarSeleccion usa DELETE por defecto");
+        CHECK(def.obtener(AccionEditor::SeleccionarAnterior).tecla == "D" &&
+                  def.obtener(AccionEditor::SeleccionarAnterior).ctrl,
+              "SeleccionarAnterior usa Ctrl+D por defecto");
+        CHECK(def.obtener(AccionEditor::SeleccionarTodo).tecla == "A" &&
+                  def.obtener(AccionEditor::SeleccionarTodo).ctrl,
+              "SeleccionarTodo usa Ctrl+A por defecto");
+
+        const std::vector<int> visibles = {10, 20, 30, 40};
+        CHECK(SeleccionArbol::anteriorVisible(visibles, 30, 0) == 20,
+              "Ctrl+D sube al elemento visible inmediatamente anterior");
+        CHECK(SeleccionArbol::anteriorVisible(visibles, 10, 0) == 10,
+              "en el primero de la jerarquia se mantiene en el primero");
+        CHECK(SeleccionArbol::anteriorVisible(visibles, 999, 0) == 40,
+              "sin seleccion previa elige el ultimo visible");
+        const auto todos = SeleccionArbol::todosSinRaiz(visibles, 10, 0);
+        CHECK(todos.size() == 3 && todos[0] == 20 && todos[2] == 40,
+              "Ctrl+A selecciona todos los visibles excluyendo la raiz");
+    }
+
+    // --- 9. Modo de interaccion del viewport: Pan vs Seleccion (#1) ----------
+    {
+        CHECK(!ModoViewportUtil::esPan(ModoViewport::Seleccion),
+              "Seleccion no es Pan");
+        CHECK(ModoViewportUtil::esPan(ModoViewport::Pan),
+              "Pan se reconoce como modo Pan");
+        CHECK(!ModoViewportUtil::superoUmbralArrastre(5.9f) &&
+                  ModoViewportUtil::superoUmbralArrastre(6.0f),
+              "el umbral de 6 px distingue clic de arrastre");
+
+        float der = 0.0f, arr = 0.0f;
+        // En ortografica: orthoSize=5 (altura visible=10) sobre 500 px -> 100 px = 2 unidades.
+        ModoViewportUtil::desplazamientoMundo(100.0f, 50.0f, true, 5.0f, 500.0f, 1.0f, der, arr);
+        CHECK(cerca(der, -2.0f) && cerca(arr, 1.0f),
+              "pan 2D mueve la camara en sentido inverso al arrastre con escala exacta");
+
+        ModoViewportUtil::desplazamientoMundo(10.0f, -20.0f, false, 5.0f, 500.0f, 2.0f, der, arr);
+        CHECK(der < 0.0f && arr < 0.0f,
+              "pan 3D en perspectiva traduce dx/dy al plano de la camara");
     }
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total

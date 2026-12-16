@@ -33,10 +33,12 @@
 #include "../../Objetos/Prefab.h"
 #include "../../Objetos/PrefabLibrary.h"
 #include "../../Objetos/Componentes/Audio/AudioSource.h"
+#include "../../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "../../Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "../../Objetos/Componentes/Escena/Transform.h"
 #include "../../Objetos/Componentes/Interfaz/InterfaceComponent.h"
+#include "../../Objetos/Componentes/Juego2D/Animador2D.h"
 #include "../../Objetos/Componentes/Juego2D/Tilemap.h"
 #include "../../Objetos/Componentes/Render/Model.h"
 #include "../../Objetos/Componentes/Render/SpriteRenderer.h"
@@ -112,6 +114,15 @@ bool configurar(EditorController& editor, GameObject& objeto, TipoArchivo tipo,
         return true;
     case TipoArchivo::ClipAnimacion:
         componenteDe<AnimadorTransform>(objeto, nuevo)->setRutaClip(ruta);
+        return true;
+    case TipoArchivo::GrafoAnimacion:
+        if (auto* animEsq = objeto.getComponent<AnimadorEsqueletico>()) {
+            animEsq->setRutaGrafoEstado(ruta);
+        } else if (auto* animTr = objeto.getComponent<AnimadorTransform>()) {
+            animTr->setRutaGrafoEstado(ruta);
+        } else {
+            componenteDe<Animador2D>(objeto, nuevo)->setRutaGrafoEstado(ruta);
+        }
         return true;
     case TipoArchivo::InterfazHtml:
         componenteDe<InterfaceComponent>(objeto, nuevo)->setRutaHtml(ruta);

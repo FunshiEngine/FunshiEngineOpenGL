@@ -25,6 +25,7 @@
 #include <nlohmann/json.hpp>
 
 #include "../ProjectPaths.h"
+#include "RegistroProyectos.h"
 
 #ifndef FUNSHI_VERSION_STR
 #define FUNSHI_VERSION_STR "0.0.0"
@@ -141,15 +142,36 @@ std::optional<std::string> resolverApertura(const std::string& rutaFnep,
                                             std::string& error) {
     const std::optional<Datos> datos = leer(rutaFnep, error);
     if (!datos) return std::nullopt;
-    // El .fnep vive en la carpeta de su proyecto: si se copio a otro lado, la
-    // carpeta en la que esta no es la del proyecto y no se abre otro por error.
+    // El .fnep vive en la carpeta de su proyecto (puede estar en Proyects/ o en
+    // cualquier ubicacion registrada/externa valida): si se copio suelto a otro
+    // lado sin la estructura Memory/ + src<nombre>/, no se abre otro por error.
     const fs::path carpeta = fs::path(rutaFnep).parent_path();
-    if (!mismaRuta(carpeta, ProjectPaths::directorioProyecto(datos->nombre))) {
+    std::error_code ec;
+    const bool tieneEstructura =
+        fs::is_directory(carpeta / "Memory", ec) && !ec &&
+        fs::is_directory(carpeta / ProjectPaths::nombreRaizSrc(datos->nombre), ec) && !ec;
+    if (!tieneEstructura) {
         error = "el .fnep de '" + datos->nombre +
-                "' no esta en la carpeta del proyecto (" +
-                ProjectPaths::directorioProyecto(datos->nombre) + ")";
+                "' no esta dentro de una carpeta de proyecto valida (" +
+                carpeta.string() + ")";
         return std::nullopt;
     }
+
+    const std::string carpetaNorm = RegistroProyectos::normalizarRuta(carpeta.string());
+    if (auto registrada = RegistroProyectos::buscarRuta(datos->nombre)) {
+        std::error_code ecReg;
+        if (!mismaRuta(carpeta, fs::path(*registrada)) &&
+            fs::is_directory(*registrada, ecReg) && !ecReg) {
+            error = "ya existe otro proyecto llamado '" + datos->nombre +
+                    "' registrado en " + *registrada;
+            return std::nullopt;
+        }
+    }
+
+    // Registrar automaticamente la ubicacion del proyecto en proyectos.json
+    // para que ProjectPaths::directorioProyecto(nombre) la resuelva.
+    std::string errorReg;
+    RegistroProyectos::registrar(datos->nombre, carpetaNorm, errorReg);
     return datos->nombre;
 }
 

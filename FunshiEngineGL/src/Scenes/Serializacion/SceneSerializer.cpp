@@ -164,7 +164,7 @@ void SceneSerializer::savePreOrder(
      * escribir nada, sin perder el objeto.
      */
     if (object->getId() == 0 && object != scene->getRoot()) {
-        const int reasignado = scene->siguienteIdDisponible();
+        const int reasignado = scene->reservarSiguienteId();
         std::cerr << "[escena] hijo con id=0 al guardar; se reasigna id="
                   << reasignado << " para no pisar ObjectN0.db ('"
                   << object->inputName << "')\n";

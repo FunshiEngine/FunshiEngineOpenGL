@@ -23,6 +23,7 @@
 #include <string>
 
 #include "../../../Animacion/ClipAnimacion.h"
+#include "../../../Animacion/GrafoAnimacion.h"
 #include "../Nucleo/Component.h"
 
 // Componente de animacion declarativa de Transform (3D y 2D): reproduce un
@@ -64,7 +65,41 @@ public:
     void setTiempoActual(float tiempo) noexcept;
     float duracion() const noexcept { return clip_ ? clip_->duracion() : 0.0f; }
 
-    void reiniciar() noexcept { tiempoActual_ = 0.0f; }
+    void reiniciar() noexcept {
+        tiempoActual_ = 0.0f;
+        clipFinalizado_ = false;
+    }
+
+    // Diagrama de estados opcional (.animgraph.json).
+    const std::string& rutaGrafoEstado() const noexcept { return rutaGrafoEstado_; }
+    void setRutaGrafoEstado(const std::string& ruta);
+    void setGrafoEnMemoria(std::shared_ptr<const GrafoAnimacion> grafo);
+    const std::shared_ptr<const GrafoAnimacion>& grafo() const noexcept {
+        return grafo_;
+    }
+    const std::string& errorGrafo() const noexcept { return errorGrafo_; }
+    void recargarGrafoEstado();
+
+    MaquinaEstadosAnimacion& maquinaEstados() noexcept { return maquina_; }
+    const MaquinaEstadosAnimacion& maquinaEstados() const noexcept {
+        return maquina_;
+    }
+
+    void setParamBool(const std::string& nombre, bool valor) {
+        maquina_.setBool(nombre, valor);
+    }
+    void setParamInt(const std::string& nombre, int valor) {
+        maquina_.setInt(nombre, valor);
+    }
+    void setParamFloat(const std::string& nombre, float valor) {
+        maquina_.setFloat(nombre, valor);
+    }
+    void dispararTrigger(const std::string& nombre) {
+        maquina_.dispararTrigger(nombre);
+    }
+    std::string nombreEstadoActual() const {
+        return maquina_.nombreEstadoActual();
+    }
 
     // Aplica la pose del instante `tiempoActual_` al Transform del objeto
     // (sin avanzar el reloj). Util para vista previa o tras reiniciar.
@@ -79,16 +114,23 @@ protected:
 
 private:
     void recargarClip();
+    void aplicarEstadoActual();
 
     std::string rutaClip_;
+    std::string rutaGrafoEstado_;
     float velocidad_ = 1.0f;
     bool bucle_ = true;
     bool reproduciendo_ = true;
 
     // Estado de ejecucion (no se serializa).
     float tiempoActual_ = 0.0f;
+    bool clipFinalizado_ = false;
+    int ultimoEstadoAplicadoId_ = 0;
     std::shared_ptr<const ClipAnimacion> clip_;
     std::string errorClip_;
+    std::shared_ptr<const GrafoAnimacion> grafo_;
+    std::string errorGrafo_;
+    MaquinaEstadosAnimacion maquina_;
 };
 
 #endif // OBJETOS_ANIMADORTRANSFORM_H

@@ -63,6 +63,8 @@ protected:
     // perfil, que es solo la etiqueta que muestra el inspector).
     char nombreArchivo_[128] = "";
     char nombreArchivoClip_[128] = "";
+    std::string rutaClipAbierto_;
+    std::string baseClipAbierto_;
     // Resultado de la ultima operacion (generar o cargar), para feedback en
     // la ventana misma.
     std::string mensaje_;

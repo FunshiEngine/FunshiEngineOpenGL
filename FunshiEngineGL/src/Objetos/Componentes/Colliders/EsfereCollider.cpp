@@ -39,7 +39,7 @@ std::unique_ptr<btCollisionShape> EsfereCollider::createCollisionShape() {
     return std::make_unique<btSphereShape>(radio);
 }
 
-void EsfereCollider::dibujarCollider() {
+void EsfereCollider::dibujarCollider(const float color[4]) {
     Transform globalT = getGlobalTransform();
 
     const float PI = 3.14159265358979323846f;
@@ -47,7 +47,8 @@ void EsfereCollider::dibujarCollider() {
     float modelArr[16];
     buildMatrixFromTransform(&globalT, modelArr);
 
-    const float verde[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    static constexpr float kVerde[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    const float* trazo = color ? color : kVerde;
     const int meridians = 8;
     const int parallels = 4;
 
@@ -67,7 +68,7 @@ void EsfereCollider::dibujarCollider() {
             pts[p][2] = radio * cosf(lat) * sinf(angle);
         }
 
-        builder.agregarPolilinea(&pts[0][0], 21, false, verde);
+        builder.agregarPolilinea(&pts[0][0], 21, false, trazo);
     }
 
     for (int p = 1; p <= parallels; ++p) {
@@ -81,7 +82,7 @@ void EsfereCollider::dibujarCollider() {
             pts[m][2] = radio * cosf(lat) * sinf(lon);
         }
 
-        builder.agregarPolilinea(&pts[0][0], 40, true, verde);
+        builder.agregarPolilinea(&pts[0][0], 40, true, trazo);
     }
 
     lineRenderer().dibujar(builder, obtenerWireBatch(), modelArr, kAnchoWire);

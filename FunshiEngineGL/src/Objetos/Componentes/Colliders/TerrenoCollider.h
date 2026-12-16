@@ -41,7 +41,7 @@ public:
     ~TerrenoCollider() override;
 
     std::unique_ptr<btCollisionShape> createCollisionShape() override;
-    void dibujarCollider() override;
+    void dibujarCollider(const float color[4]) override;
     bool soloEstatico() const override { return true; }
 
     enum class Sincronizacion {

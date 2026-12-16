@@ -103,7 +103,7 @@ public:
     // getCollisionShape() (se usa cuando cambia la malla del modelo).
     void invalidateCollisionShape();
 
-    virtual void dibujarCollider() = 0;
+    virtual void dibujarCollider(const float color[4]) = 0;
     // true si la forma solo sirve para un cuerpo estatico (Bullet no mueve
     // heightfields ni mallas concavas): el RigidBody la simula con masa 0.
     virtual bool soloEstatico() const { return false; }

@@ -28,10 +28,12 @@
 #include "Configuracion/EditorConfig.h"
 #include "Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "Objetos/Componentes/Audio/AudioSource.h"
+#include "Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "Objetos/Componentes/Interfaz/CanvasUI.h"
+#include "Objetos/Componentes/Juego2D/Animador2D.h"
 #include "Objetos/Componentes/Render/Material.h"
 #include "Objetos/Componentes/Audio/Musica.h"
 #include "Objetos/Componentes/Render/Model.h"
@@ -247,8 +249,22 @@ int paraSlotsDe(Component& componente, Operar&& operar) {
         return cambios;
     }
     if (auto* animador = dynamic_cast<AnimadorTransform*>(&componente)) {
-        return operar(animador->rutaClip(), [animador](const std::string& p) {
+        int cambios = operar(animador->rutaClip(), [animador](const std::string& p) {
             animador->setRutaClip(p);
+        });
+        cambios += operar(animador->rutaGrafoEstado(), [animador](const std::string& p) {
+            animador->setRutaGrafoEstado(p);
+        });
+        return cambios;
+    }
+    if (auto* anim2d = dynamic_cast<Animador2D*>(&componente)) {
+        return operar(anim2d->rutaGrafoEstado(), [anim2d](const std::string& p) {
+            anim2d->setRutaGrafoEstado(p);
+        });
+    }
+    if (auto* animEsq = dynamic_cast<AnimadorEsqueletico*>(&componente)) {
+        return operar(animEsq->rutaGrafoEstado(), [animEsq](const std::string& p) {
+            animEsq->setRutaGrafoEstado(p);
         });
     }
     return 0;

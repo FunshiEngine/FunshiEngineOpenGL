@@ -39,7 +39,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 27;
+constexpr int versionRuntimeScript = 28;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -152,6 +152,14 @@ struct ApiScriptGameObject {
     int (*terrenoObtenerCapaDominante)(const void* objeto, float x, float z);
     // Cambia la textura del SpriteRenderer en runtime (ruta relativa a src/ o absoluta).
     bool (*spriteFijarTextura)(void* objeto, const char* ruta);
+
+    // --- v12 (runtime v28): parametros de diagrama de estados de animacion ---
+    // Actuan sobre Animador2D, AnimadorTransform o AnimadorEsqueletico del objeto.
+    bool (*animSetBool)(void* objeto, const char* parametro, bool valor);
+    bool (*animSetInt)(void* objeto, const char* parametro, int valor);
+    bool (*animSetFloat)(void* objeto, const char* parametro, float valor);
+    bool (*animTrigger)(void* objeto, const char* parametro);
+    const char* (*animEstadoActual)(const void* objeto);
 
     // Version de la tabla (siempre al final).
     int version;

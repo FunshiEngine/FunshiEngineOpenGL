@@ -142,6 +142,8 @@ FunshiEngineGL/refactor_gui.py
 .agentes/
 # Memoria de trabajo del agente kilo (planes locales)
 .kilo/
+# Datos locales de SynapseCode
+.synapsecode/
 
 
 # Local ImGui configuration

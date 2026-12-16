@@ -81,6 +81,18 @@ void MenuModel::setDimensionProyecto(DimensionProyecto dimension) {
     dimensionProyecto = dimension;
 }
 
+const std::string& MenuModel::getUbicacionCrearProyecto() const noexcept {
+    return ubicacionCrearProyecto;
+}
+
+void MenuModel::setUbicacionCrearProyecto(const std::string& ubicacion) {
+    ubicacionCrearProyecto = ubicacion;
+}
+
+void MenuModel::limpiarUbicacionCrearProyecto() noexcept {
+    ubicacionCrearProyecto.clear();
+}
+
 const std::string& MenuModel::getNombreProyecto() const noexcept {
     return nombreProyecto;
 }
@@ -138,11 +150,24 @@ void MenuModel::setProyectoAEliminar(const std::string& nombre) {
 
 void MenuModel::limpiarProyectoAEliminar() noexcept { proyectoAEliminar.clear(); }
 
+const std::string& MenuModel::getProyectoADesvincular() const noexcept {
+    return proyectoADesvincular;
+}
+
+void MenuModel::setProyectoADesvincular(const std::string& nombre) {
+    proyectoADesvincular = nombre;
+}
+
+void MenuModel::limpiarProyectoADesvincular() noexcept { proyectoADesvincular.clear(); }
+
 const MenuModel::PedidoImportar& MenuModel::getImportacion() const noexcept { return importacion; }
 
-void MenuModel::pedirImportacion(const std::string& carpeta, const std::string& nombre) {
+void MenuModel::pedirImportacion(const std::string& carpeta, const std::string& nombre,
+                                 bool copiar, const std::string& destinoPadre) {
     importacion.carpeta = carpeta;
     importacion.nombre = nombre;
+    importacion.copiar = copiar;
+    importacion.destinoPadre = destinoPadre;
     resultadoImportacion = ResultadoImportar{};  // el mensaje viejo ya no aplica
 }
 
@@ -260,6 +285,17 @@ DimensionProyecto MenuModel::getDimensionDeProyecto(
     if (it != dimensionesProyectos.end()) return it->second;
     if (nombre == nombreProyecto) return dimensionProyecto;
     return DimensionProyecto::TresD;
+}
+
+void MenuModel::setRutasProyectos(std::map<std::string, std::string> rutas) {
+    rutasProyectos = std::move(rutas);
+}
+
+const std::string& MenuModel::getRutaDeProyecto(
+    const std::string& nombre) const noexcept {
+    static const std::string kVacia;
+    const auto it = rutasProyectos.find(nombre);
+    return it != rutasProyectos.end() ? it->second : kVacia;
 }
 
 void MenuModel::restablecerConfiguracion() {

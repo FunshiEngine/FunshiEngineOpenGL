@@ -24,6 +24,12 @@
 
 void GameScene::saveScene(const std::string& filename) {
     if (sceneSerializer) sceneSerializer->save(filename);
+    if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
+        for (auto* p = objs->first(); p != nullptr;
+             p = (p != objs->last()) ? objs->next(p) : nullptr) {
+            if (GameObject* o = p->getElement()) o->setDirty(false);
+        }
+    }
     // Manifiesto de assets (add-on): se regenera en CADA guardado, asi el
     // JSON centraliza siempre el estado vigente de las rutas (mover/renombrar
     // assets lo renueva de paso). Es independiente del .db binario.
@@ -145,10 +151,26 @@ bool GameScene::snapshotSimulacionDisponible() const {
 bool GameScene::restaurarSnapshotSimulacion() {
     if (!sceneSerializer || !snapshotSimulacionDisponible()) return false;
 
+    const int idSeleccionadoPrevio =
+        (selecteableGUI && selecteableGUI->getReturnableEntity())
+            ? selecteableGUI->getReturnableEntity()->getId()
+            : -1;
+    const std::set<int> nodosAbiertosPrevios =
+        selecteableGUI ? selecteableGUI->arbolObjetos().nodosAbiertos()
+                       : std::set<int>{};
+
     sceneSerializer->load(indiceSnapshot_,
                           (std::filesystem::path(directorioSnapshot_) / "Scene")
                               .string());
-    prepararEscenaCargadaJuego(camaraActivaAlIniciar);
+    prepararEscenaCargadaJuego(camaraActivaAlIniciar, /*preservarEstado=*/true);
+    if (selecteableGUI) {
+        selecteableGUI->arbolObjetos().fijarNodosAbiertos(nodosAbiertosPrevios);
+        GameObject* restaurado =
+            (idSeleccionadoPrevio >= 0 && sceneRegistry)
+                ? sceneRegistry->getObjectByID(idSeleccionadoPrevio)
+                : nullptr;
+        selecteableGUI->setReturnableEntity(restaurado);
+    }
     return true;
 }
 
@@ -329,6 +351,13 @@ void GameScene::recargarEscenaDesdeDisco() {
     // El gestor de proyectos abre otra escena cuando lee el indice cambiado.
     std::error_code errorRuta;
     if (!std::filesystem::exists(rutaEscenaTxt_, errorRuta)) return;
+    const int idSeleccionadoPrevio =
+        (selecteableGUI && selecteableGUI->getReturnableEntity())
+            ? selecteableGUI->getReturnableEntity()->getId()
+            : -1;
+    const std::set<int> nodosAbiertosPrevios =
+        selecteableGUI ? selecteableGUI->arbolObjetos().nodosAbiertos()
+                       : std::set<int>{};
     // Vaciar primero los objetos vivos para que los shared_ptr de mallas y
     // texturas queden con refcount=1 y clearUnused* recargue los archivos
     // actualizados en disco (.obj / .png).
@@ -347,6 +376,14 @@ void GameScene::recargarEscenaDesdeDisco() {
     }
     if (textureManager) textureManager->clearUnusedTextures();
     loadScene(rutaEscenaTxt_, directorioEscena_);
+    if (selecteableGUI) {
+        selecteableGUI->arbolObjetos().fijarNodosAbiertos(nodosAbiertosPrevios);
+        if (idSeleccionadoPrevio >= 0 && sceneRegistry) {
+            if (GameObject* restaurado = sceneRegistry->getObjectByID(idSeleccionadoPrevio)) {
+                selecteableGUI->setReturnableEntity(restaurado);
+            }
+        }
+    }
     if (vigilanteEscena_) {
         vigilanteEscena_->fijarCambiosSinGuardar(false);
         vigilanteEscena_->marcarSincronizadoConDisco();

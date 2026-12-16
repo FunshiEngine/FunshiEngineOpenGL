@@ -60,6 +60,8 @@ private:
     // Igual que ContentFolderInterface, se abre un frame despues de pedirlo
     // para que ImGui registre bien el popup.
     char nombreCrearBuffer[256] = "";
+    char ubicacionCrearBuffer[512] = "";
+    bool ubicacionCrearInicializada_ = false;
     // Modal de renombre: proyecto original en edicion y bandera que pide abrir
     // el modal ("Renombrar", con InputText propio + Confirmar/Cancelar). Igual
     // que ContentFolderInterface (abrirPopupRenombrar), se abre un frame
@@ -73,10 +75,14 @@ private:
     bool abrirModalEliminar = false;
 
     // Seccion Importar: lo que eligio el usuario (analizado una vez, al
-    // elegirlo, no en cada frame) y el nombre con el que entraria.
+    // elegirlo, no en cada frame), el modo (vincular o copiar), el nombre y
+    // la ubicacion destino para copia.
     ImportarProyecto::Origen origenImportar;
     bool hayOrigenImportar = false;
     char nombreImportarBuffer[256] = "";
+    int modoImportar_ = 0;  // 0 = vincular en sitio, 1 = copiar a ubicacion
+    char ubicacionImportarBuffer[512] = "";
+    bool ubicacionImportarInicializada_ = false;
     void elegirOrigenImportar(const std::string& ruta);
 
     // Iconos del editor (cubo, carpeta, ajustes); sin ellos las pantallas se
@@ -103,6 +109,8 @@ private:
     void renderizarConfigProyecto();
     void renderizarSeccionCrearProyecto();
     void renderizarSeccionProyectos();
+    void renderizarListaProyectos(const char* idCaja, bool hastaAbajo);
+    void renderizarModalesProyectos();
     void renderizarSeccionImportar();
     void renderizarContenidoImportar();
 

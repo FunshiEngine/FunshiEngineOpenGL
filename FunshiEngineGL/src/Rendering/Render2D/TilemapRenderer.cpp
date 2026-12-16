@@ -74,8 +74,13 @@ bool TilemapRenderer::inicializar() {
 }
 
 bool TilemapRenderer::enlazarTextura(const std::string& path) {
-    if (path.empty() || texturasFallidas_.count(path) != 0) return false;
-    if (!textureManager_) return false;
+    if (path.empty() || !textureManager_) return false;
+    if (textureManager_->version() != versionTexturas_) {
+        gpuTexturas_.clear();
+        texturasFallidas_.clear();
+        versionTexturas_ = textureManager_->version();
+    }
+    if (texturasFallidas_.count(path) != 0) return false;
     try {
         std::shared_ptr<const Image> image = textureManager_->getTexture(path);
         auto it = gpuTexturas_.find(image.get());

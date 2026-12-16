@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.15)
 # que es lo que hace el workflow al publicar: así el número del .exe y el del
 # instalador salen del mismo tag, en vez de dos números escritos a mano que
 # nadie sincroniza.
-set(FUNSHI_VERSION "0.6.31" CACHE STRING "Versión del producto (X.Y.Z)")
+set(FUNSHI_VERSION "0.6.34" CACHE STRING "Versión del producto (X.Y.Z)")
 # C y CXX: el proyecto es C++, pero las distribuciones de CEF (cef_variables.cmake)
 # corren CHECK_C_COMPILER_FLAG en configure y CMake exige el lenguaje habilitado.
 project(FunshiEngineGL VERSION ${FUNSHI_VERSION} LANGUAGES C CXX)
@@ -84,6 +84,7 @@ list(REMOVE_ITEM SOURCES
     ${SRC_DIR}/Configuracion/ProjectManager.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ArchivoProyecto.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ImportarProyecto.cpp
+    ${SRC_DIR}/Configuracion/Proyecto/RegistroProyectos.cpp
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
     ${SRC_DIR}/Diagnosticos/RegistroDiagnosticos.cpp
@@ -107,6 +108,7 @@ add_library(funshi_project_core STATIC
     ${SRC_DIR}/Configuracion/ProjectManager.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ArchivoProyecto.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ImportarProyecto.cpp
+    ${SRC_DIR}/Configuracion/Proyecto/RegistroProyectos.cpp
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/Configuracion/UbicacionMotor.cpp)
 target_include_directories(funshi_project_core PUBLIC ${SRC_DIR}
@@ -890,6 +892,23 @@ set_target_properties(animador-esqueletico-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME animador-esqueletico-tests COMMAND animador-esqueletico-tests)
+
+# --- Pruebas headless de diagramas de animacion, editor de sprites y arbol ----
+add_executable(animacion-estados-y-sprites-tests
+    ${FUNSHI_TESTS_CI_DIR}/AnimacionEstadosYSpritesTests.cpp
+)
+target_include_directories(animacion-estados-y-sprites-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(animacion-estados-y-sprites-tests PRIVATE funshi_engine)
+set_target_properties(animacion-estados-y-sprites-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME animacion-estados-y-sprites-tests COMMAND animacion-estados-y-sprites-tests)
 
 # --- Prueba headless del campo texturaParticula del emisor -------------------
 add_executable(particulas-textura-tests
@@ -2025,6 +2044,16 @@ set_target_properties(importar-proyecto-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME importar-proyecto-tests COMMAND importar-proyecto-tests)
+
+# Registro persistente de proyectos (proyectos.json) y ubicaciones externas.
+add_executable(registro-proyectos-tests ${FUNSHI_TESTS_CI_DIR}/RegistroProyectosTests.cpp)
+target_link_libraries(registro-proyectos-tests PRIVATE funshi_project_core)
+set_target_properties(registro-proyectos-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME registro-proyectos-tests COMMAND registro-proyectos-tests)
 
 # Runner de procesos sin shell (Proceso, H-3 nivel 2): round-trip de argv con
 # argumentos hostiles (espacios, &, comilla, barra final, vacio) relanzando

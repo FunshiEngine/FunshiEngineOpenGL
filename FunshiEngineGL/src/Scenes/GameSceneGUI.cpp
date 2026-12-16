@@ -44,7 +44,7 @@ void GameScene::GUI() {
     if (!managerGUI) return;
     
     auto* gameObjects = getGameObjectsScene();
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, menuActivo ? 1.0f : 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alphaEditorGUI());
     ImGui::BeginDisabled(!menuActivo);
     ImGui::BeginDisabled(modoJuego);
     selecteableGUI->printGUI();

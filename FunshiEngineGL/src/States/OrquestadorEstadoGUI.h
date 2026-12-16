@@ -72,6 +72,10 @@ public:
     void iniciarJuego() noexcept;
     void solicitarReset() noexcept;
     bool consumirSolicitudReset() noexcept;
+    // Solicitud de consumo unico para ocultar los paneles del editor al iniciar
+    // Play o Depuracion (equivalente a pulsar la tecla de ocultar). El usuario
+    // puede volver a mostrar el editor en cualquier momento.
+    bool consumirSolicitudOcultarEditor() noexcept;
 
     // Reflejos por frame (lo que main pregunta en el bucle):
     bool menuDebeEstarVisible() const noexcept;   // MainMenu activo
@@ -98,6 +102,7 @@ private:
     // se limpia al entrar/salir de play para que nunca quede heredada.
     bool simulacionPausada_ = false;
     bool solicitudReset_ = false;
+    bool solicitudOcultarEditor_ = false;
 };
 
 #endif // ORQUESTADOR_ESTADO_GUI_H

@@ -34,6 +34,7 @@ enum class TipoArchivo {
     Tileset,
     PerfilParticulas,
     ClipAnimacion,
+    GrafoAnimacion,
     InterfazHtml,
     ScriptCpp,
     ScriptJava,

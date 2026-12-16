@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "Editor/ReglasSimulacion.h"
 #include "../Red/RedScripts.h"
 
 void GameScene::emitirParticulas(float deltaTime) {
@@ -53,6 +54,17 @@ void GameScene::update(float value) {
                 if (tamUndo != ultimoTamUndo_) {
                     ultimoTamUndo_ = tamUndo;
                     if (tamUndo > 0) vigilanteEscena_->fijarCambiosSinGuardar(true);
+                }
+            }
+            if (!vigilanteEscena_->tieneCambiosSinGuardar()) {
+                if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
+                    for (auto* p = objs->first(); p != nullptr;
+                         p = (p != objs->last()) ? objs->next(p) : nullptr) {
+                        if (GameObject* o = p->getElement(); o && o->isDirty()) {
+                            vigilanteEscena_->fijarCambiosSinGuardar(true);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -114,6 +126,7 @@ void GameScene::update(float value) {
         // escena pedido por un script se conserva lo que ya se sabia.
         const bool porCambioEscena = cambiandoEscena_;
         if (!cambiandoEscena_) {
+            simulacionEraModoJuego_ = modoJuego;
             escenasJuego_.iniciar(fuenteEscenas_ ? fuenteEscenas_()
                                                  : CatalogoEscenasJuego::Catalogo{});
             // Al entrar en Play tambien llega CargarEscena (sin escena anterior).
@@ -179,28 +192,41 @@ void GameScene::update(float value) {
                   << std::endl;
     }
 
-    // Al terminar: avisar a los scripts para que hagan limpieza (onStop) y
-    // restaurar el estado previo a cualquiera de los modos de simulacion.
+    // Al terminar: avisar a los scripts para que hagan limpieza (onStop).
+    // En Juego (o si se cambio de escena) se restaura el snapshot inicial; en
+    // Depuracion sobre la misma escena se conservan las ediciones del usuario.
     if (previousStart && !start) {
         limpiarRuntimeSimulacion();
-        if (!restaurarSnapshotSimulacion()) {
-            std::cerr << "[escena] no se pudo restaurar el estado inicial "
-                         "al terminar la simulacion\n";
-            // Si el juego paso a otra escena, el editor no puede quedarse con
-            // ella: se vuelve a abrir la escena del editor desde disco.
-            if (escenasJuego_.actualId() != escenasJuego_.inicioId() &&
-                !rutaEscenaTxt_.empty())
-                loadScene(rutaEscenaTxt_, directorioEscena_);
+        const bool cambioDeEscena =
+            escenasJuego_.actualId() != escenasJuego_.inicioId();
+        const bool restaurar = ReglasSimulacion::debeRestaurarSnapshotAlDetener(
+            simulacionEraModoJuego_, cambioDeEscena);
+        if (restaurar) {
+            if (!restaurarSnapshotSimulacion()) {
+                std::cerr << "[escena] no se pudo restaurar el estado inicial "
+                             "al terminar la simulacion\n";
+                // Si el juego paso a otra escena, el editor no puede quedarse con
+                // ella: se vuelve a abrir la escena del editor desde disco.
+                if (cambioDeEscena && !rutaEscenaTxt_.empty())
+                    loadScene(rutaEscenaTxt_, directorioEscena_);
+            }
+            // Como al entrar: la restauracion reasigna el mundo y los ids
+            // guardados en el historial ya no corresponden.
+            if (editorController && editorController->getGestorComandos())
+                editorController->getGestorComandos()->limpiar();
+        } else {
+            // Depuracion en la misma escena: conservar arbol y ediciones del
+            // usuario, resincronizar cuerpos y evitar que el vigilante pise
+            // estos cambios con una recarga desde disco.
+            if (editorController) editorController->registerSceneRigidBodies();
+            if (vigilanteEscena_) vigilanteEscena_->fijarCambiosSinGuardar(true);
         }
         escenasJuego_.terminar();
         cambiandoEscena_ = false;
         avisoCargaPendiente_ = false;
         escenaAnteriorAviso_.clear();
+        simulacionEraModoJuego_ = false;
         eliminarSnapshotSimulacion();
-        // Como al entrar: la restauracion reasigna el mundo y los ids
-        // guardados en el historial ya no corresponden.
-        if (editorController && editorController->getGestorComandos())
-            editorController->getGestorComandos()->limpiar();
 
         std::cout << "[escena] simulacion detenida: audio cortado, servicios "
                      "desconectados y scripts avisados con onStop"

@@ -57,6 +57,7 @@ struct EntradaAssets {
     std::string particulasPerfil;
     std::string particulasTextura;
     std::string animacionClip;
+    std::string animacionGrafo;
 
     EntradaAssets() { texturas.fill(std::string()); }
 };

@@ -22,10 +22,12 @@
 #include <map>
 
 #include "ManifiestoAssetsCore.h"
+#include "Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "Objetos/Componentes/Interfaz/CanvasUI.h"
+#include "Objetos/Componentes/Juego2D/Animador2D.h"
 #include "Objetos/Componentes/Render/Material.h"
 #include "Objetos/Componentes/Render/Model.h"
 #include "Objetos/Componentes/Scripting/Script.h"
@@ -78,6 +80,16 @@ EntradaAssets recogerDeObjeto(GameObject& objeto) {
                 } else if (auto* animador =
                                dynamic_cast<AnimadorTransform*>(componente)) {
                     entrada.animacionClip = animador->rutaClip();
+                    if (!animador->rutaGrafoEstado().empty())
+                        entrada.animacionGrafo = animador->rutaGrafoEstado();
+                } else if (auto* anim2d =
+                               dynamic_cast<Animador2D*>(componente)) {
+                    if (!anim2d->rutaGrafoEstado().empty())
+                        entrada.animacionGrafo = anim2d->rutaGrafoEstado();
+                } else if (auto* animEsq =
+                               dynamic_cast<AnimadorEsqueletico*>(componente)) {
+                    if (!animEsq->rutaGrafoEstado().empty())
+                        entrada.animacionGrafo = animEsq->rutaGrafoEstado();
                 }
             }
             pos = (pos == componentes->last()) ? nullptr : componentes->next(pos);
@@ -203,6 +215,25 @@ int aplicarEnObjeto(GameObject& objeto, const EntradaAssets& entrada) {
                         entrada.animacionClip, animador->rutaClip(),
                         [animador](const std::string& p) {
                             animador->setRutaClip(p);
+                        });
+                    cambios += aplicarCampo(
+                        entrada.animacionGrafo, animador->rutaGrafoEstado(),
+                        [animador](const std::string& p) {
+                            animador->setRutaGrafoEstado(p);
+                        });
+                } else if (auto* anim2d =
+                               dynamic_cast<Animador2D*>(componente)) {
+                    cambios += aplicarCampo(
+                        entrada.animacionGrafo, anim2d->rutaGrafoEstado(),
+                        [anim2d](const std::string& p) {
+                            anim2d->setRutaGrafoEstado(p);
+                        });
+                } else if (auto* animEsq =
+                               dynamic_cast<AnimadorEsqueletico*>(componente)) {
+                    cambios += aplicarCampo(
+                        entrada.animacionGrafo, animEsq->rutaGrafoEstado(),
+                        [animEsq](const std::string& p) {
+                            animEsq->setRutaGrafoEstado(p);
                         });
                 }
             }

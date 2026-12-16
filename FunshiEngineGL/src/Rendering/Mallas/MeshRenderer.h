@@ -188,6 +188,7 @@ private:
     std::unordered_map<const Image*, std::unique_ptr<TextureGL>> gpuTexturas_;
     // Paths de textura que ya fallaron al cargar: no se reintentan por frame.
     std::unordered_set<std::string> texturasFallidas_;
+    std::uint64_t versionTexturas_ = 0;
     // Mallas sin normales por vertice (no dibujables): el aviso por consola se
     // emite una sola vez por malla, no por frame.
     std::unordered_set<const Mesh*> mallasSinNormales_;

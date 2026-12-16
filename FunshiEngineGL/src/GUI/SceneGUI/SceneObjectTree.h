@@ -54,7 +54,7 @@ public:
     SceneObjectTree& operator=(const SceneObjectTree&) = delete;
 
     void bindScene(SceneRegistry* value, EditorController* controller,
-                   EventBus* bus);
+                   EventBus* bus, bool preservarEstado = false);
     void setIconosGUI(IconosGUI* iconos);
     // Nombre de la escena abierta, para la fila de la raiz. Sin el, la fila
     // muestra el nombre del objeto raiz.
@@ -70,6 +70,14 @@ public:
     // true si el ultimo draw() con filtro no encontro ningun objeto.
     bool sinResultados() const noexcept { return sinResultados_; }
 
+    const std::set<int>& nodosAbiertos() const noexcept { return openNodeIds_; }
+    const std::vector<GameObject*>& ordenVisible() const noexcept {
+        return ordenVisible_;
+    }
+    void fijarNodosAbiertos(const std::set<int>& ids) {
+        openNodeIds_ = ids;
+        sincronizarAperturaImGui_ = true;
+    }
 
 private:
     TreeIG::RowResult drawRow(GameObject* object, bool wasOpen);
@@ -78,7 +86,7 @@ private:
     void dibujarFilaEscena();
     std::string nombreEscenaVisible() const;
     void applyDeferredOperations();
-    void resetState();
+    void resetState(bool limpiarNodosAbiertos = true);
     void unbind();
     void dibujarDialogosModales();
     void manejarAtajos();
@@ -103,13 +111,19 @@ private:
     // borde derecho, cubriendo tambien la sangria de los hijos.
     float izquierdaFilas_ = 0.0f;
 
-    // Nodos abiertos en la jerarquia (estado de colapso persistente).
-    TreeIG::OpenState openNodes;
+    // Nodos abiertos en la jerarquia indexados por ID estable del GameObject,
+    // de modo que el arbol no se colapse al restaurar snapshot de simulacion.
+    std::set<int> openNodeIds_;
+    bool sincronizarAperturaImGui_ = false;
     // Estado de renombrado en linea (doble click o menu Renombrar).
     GameObject* renombrando = nullptr;
     GameObject* objetoSeleccionPendiente = nullptr;
     ImVec2 posicionInicioSeleccion = ImVec2(0.0f, 0.0f);
     GameObject* objetoBajoMouseAlSoltar_ = nullptr;
+    GameObject* anclaSeleccion_ = nullptr;
+    bool seleccionConShiftPendiente_ = false;
+    bool seleccionConCtrlPendiente_ = false;
+    std::vector<GameObject*> ordenVisible_;
     // Operaciones diferidas: esperan al final del recorrido para mutar el
     // arbol con seguridad.
     GameObject* objetoAEliminar = nullptr;

@@ -48,6 +48,22 @@ bool esJson(const char* ruta) {
     return extension == ".json";
 }
 
+std::string quitarSufijoClip(std::string nombre) {
+    auto minus = [](std::string s) {
+        std::transform(s.begin(), s.end(), s.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return s;
+    };
+    const std::string low = minus(nombre);
+    if (low.size() > 10 && low.compare(low.size() - 10, 10, ".anim.json") == 0) {
+        return nombre.substr(0, nombre.size() - 10);
+    }
+    if (low.size() > 5 && low.compare(low.size() - 5, 5, ".json") == 0) {
+        return nombre.substr(0, nombre.size() - 5);
+    }
+    return nombre;
+}
+
 }  // namespace
 
 AnimacionesParticulasInterface::AnimacionesParticulasInterface()
@@ -159,10 +175,14 @@ void AnimacionesParticulasInterface::pestanaAnimaciones() {
                 std::string error;
                 if (cargarClipDesdeJson(rutaSoltada, cargado, error)) {
                     clip_ = std::move(cargado);
+                    rutaClipAbierto_ = rutaSoltada;
+                    baseClipAbierto_ = quitarSufijoClip(
+                        std::filesystem::path(rutaSoltada).filename().string());
                     std::snprintf(nombreArchivoClip_,
                                   sizeof(nombreArchivoClip_), "%s",
-                                  clip_.nombre.c_str());
-                    mensaje_ = "Clip cargado desde el archivo.";
+                                  baseClipAbierto_.c_str());
+                    mensaje_ = "Clip cargado desde " +
+                               EditorConfig::relativizarRuta(rutaSoltada);
                     mensajeError_ = false;
                 } else {
                     mensaje_ = "No es un clip valido: " + error;
@@ -352,7 +372,9 @@ void AnimacionesParticulasInterface::generarPerfil() {
 }
 
 void AnimacionesParticulasInterface::generarClipAnimacion() {
-    const std::string nombre = nombreArchivoClip_;
+    std::string nombre = quitarSufijoClip(nombreArchivoClip_);
+    while (!nombre.empty() && nombre.front() == ' ') nombre.erase(nombre.begin());
+    while (!nombre.empty() && nombre.back() == ' ') nombre.pop_back();
     if (nombre.empty()) {
         mensaje_ = "Escribe el nombre del archivo del clip.";
         mensajeError_ = true;
@@ -369,16 +391,22 @@ void AnimacionesParticulasInterface::generarClipAnimacion() {
         mensajeError_ = true;
         return;
     }
-    const std::string ruta =
-        (std::filesystem::path(raiz) / "Animaciones" / (nombre + ".anim.json"))
-            .string();
+    std::string ruta;
+    if (!rutaClipAbierto_.empty() && nombre == baseClipAbierto_) {
+        ruta = rutaClipAbierto_;
+    } else {
+        ruta = (std::filesystem::path(raiz) / "Animaciones" / (nombre + ".anim.json"))
+                   .string();
+    }
     std::string error;
     if (!guardarClipAJson(ruta, clip_, error)) {
-        mensaje_ = "No se pudo generar el clip: " + error;
+        mensaje_ = "No se pudo guardar el clip: " + error;
         mensajeError_ = true;
         return;
     }
-    mensaje_ = "Clip generado en " + EditorConfig::relativizarRuta(ruta) +
+    rutaClipAbierto_ = ruta;
+    baseClipAbierto_ = nombre;
+    mensaje_ = "Clip guardado en " + EditorConfig::relativizarRuta(ruta) +
                " (aparece en el explorador de contenido).";
     mensajeError_ = false;
 }

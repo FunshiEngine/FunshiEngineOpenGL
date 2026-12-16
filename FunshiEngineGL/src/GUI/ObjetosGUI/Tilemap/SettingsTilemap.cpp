@@ -124,6 +124,10 @@ void SettingsTilemap::dibujarTileset(Tilemap* tilemap) {
                 imagenPendiente_ = rutaNueva;
                 anchoImagenPendiente_ = ancho;
                 altoImagenPendiente_ = alto;
+                // Si la imagen es mas chica que el tamano de tile actual,
+                // ajustamos al tamano de la imagen para que pueda crearse de una.
+                if (ancho > 0 && anchoTile_ > ancho) anchoTile_ = ancho;
+                if (alto > 0 && altoTile_ > alto) altoTile_ = alto;
             }
         } else {
             Tileset validacion;
@@ -138,8 +142,10 @@ void SettingsTilemap::dibujarTileset(Tilemap* tilemap) {
         Widgets::nota(tr(Texto::TilesetXTilesXPx), ts.columns, ts.rows, ts.tileWidth, ts.tileHeight,
                       ts.tileCount);
     }
-    if (!tilemap->getRutaTileset().empty() && Widgets::botonAncho(tr(Texto::Recargar)))
+    if (!tilemap->getRutaTileset().empty() && Widgets::botonAncho(tr(Texto::Recargar))) {
         tilemap->recargarTileset();
+        liberarAtlas();
+    }
 }
 
 void SettingsTilemap::dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herramienta) {
@@ -238,6 +244,7 @@ void SettingsTilemap::asegurarAtlas(Tilemap* tilemap) {
     rutaAtlas_ = ruta;
     int ancho = 0, alto = 0, canales = 0;
     // Sin volteo: ImGui muestrea con el origen arriba a la izquierda.
+    stbi_set_flip_vertically_on_load(0);
     unsigned char* pixeles = stbi_load(ruta.c_str(), &ancho, &alto, &canales, 4);
     if (!pixeles) return;
     Rendering::Backend::Image2D imagen;
@@ -262,8 +269,8 @@ void SettingsTilemap::dibujarPaleta(Tilemap* tilemap, HerramientaTilemap* herram
     const int porFila =
         std::max(1, static_cast<int>(disponible / (lado + ImGui::GetStyle().ItemSpacing.x + 8.0f)));
     ImGui::BeginChild("paleta", Ui::px(0, 180), true);
-    // El id 0 es la celda vacia: la paleta arranca en 1.
-    for (int id = 1; id < ts.tileCount; ++id) {
+    // El id 0 es la celda vacia: los tiles validos van de 1 a tileCount (inclusive).
+    for (int id = 1; id <= ts.tileCount; ++id) {
         ImGui::PushID(id);
         const bool activo = elegido == static_cast<std::uint32_t>(id);
         if (activo)
@@ -293,8 +300,7 @@ void SettingsTilemap::dibujarPaleta(Tilemap* tilemap, HerramientaTilemap* herram
                     herramienta->setModo(HerramientaTilemap::Modo::Pincel);
             }
         }
-        const bool solido = id < static_cast<int>(ts.solido.size()) &&
-                            ts.solido[static_cast<std::size_t>(id)] != 0;
+        const bool solido = ts.esSolido(static_cast<std::uint32_t>(id));
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip(Localizacion::tr(solido ? Texto::TileSolido : Texto::TileN), id);
         ImGui::PopID();

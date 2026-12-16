@@ -27,6 +27,7 @@
 #include <iostream>
 
 #include "../FunshiEngineGL/src/Input/AtajosEditor.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/ReglasSimulacion.h"
 #include "../FunshiEngineGL/src/States/ApplicationStateMachine.h"
 #include "../FunshiEngineGL/src/States/OrquestadorEstadoGUI.h"
 
@@ -305,6 +306,58 @@ void atajosFrenteAlCampoDeTexto() {
           "Ctrl+Z/Ctrl+Y son del editor cuando no hay campo enfocado");
 }
 
+// --- #10: Auto-ocultar el editor al iniciar Depuracion o Juego ---------------
+void autoOcultarEditorAlSimular() {
+    ApplicationStateMachine maquina;
+    OrquestadorEstadoGUI orquestador(&maquina);
+    CHECK(!orquestador.consumirSolicitudOcultarEditor(),
+          "sin simulacion no se solicita ocultar el editor");
+
+    orquestador.iniciarEstudio();
+    CHECK(!orquestador.consumirSolicitudOcultarEditor(),
+          "entrar al editor no pide ocultarlo");
+
+    // Depuracion: marca una sola vez.
+    orquestador.manejarTeclaSimulacion(Tecla::Depuracion);
+    CHECK(orquestador.consumirSolicitudOcultarEditor(),
+          "iniciar Depuracion solicita ocultar el editor");
+    CHECK(!orquestador.consumirSolicitudOcultarEditor(),
+          "la solicitud de ocultar se consume una sola vez");
+
+    // Pausa, reanudar, reset y stop NO vuelven a ocultar.
+    orquestador.manejarTeclaSimulacion(Tecla::Pausa);
+    CHECK(!orquestador.consumirSolicitudOcultarEditor(),
+          "pausar no vuelve a ocultar el editor");
+    orquestador.manejarTeclaSimulacion(Tecla::Pausa);
+    CHECK(!orquestador.consumirSolicitudOcultarEditor(),
+          "reanudar no vuelve a ocultar el editor");
+    orquestador.manejarTeclaSimulacion(Tecla::Reset);
+    CHECK(!orquestador.consumirSolicitudOcultarEditor(),
+          "reset no oculta el editor");
+    orquestador.manejarTeclaSimulacion(Tecla::Stop);
+    CHECK(!orquestador.consumirSolicitudOcultarEditor(),
+          "detener no oculta el editor");
+
+    // Juego: tambien marca una sola vez.
+    orquestador.manejarTeclaSimulacion(Tecla::Juego);
+    CHECK(orquestador.consumirSolicitudOcultarEditor(),
+          "iniciar Juego solicita ocultar el editor");
+    CHECK(!orquestador.consumirSolicitudOcultarEditor(),
+          "en Juego tambien se consume una sola vez");
+}
+
+// --- #8: Regla pura de conservacion de cambios en Depuracion -----------------
+void reglasDeSimulacionAlDetener() {
+    CHECK(!ReglasSimulacion::debeRestaurarSnapshotAlDetener(false, false),
+          "en Depuracion sobre la misma escena se conservan los cambios");
+    CHECK(ReglasSimulacion::debeRestaurarSnapshotAlDetener(false, true),
+          "en Depuracion con cambio de escena se restaura para no pisar otra escena");
+    CHECK(ReglasSimulacion::debeRestaurarSnapshotAlDetener(true, false),
+          "en Juego sobre la misma escena siempre se restaura el snapshot");
+    CHECK(ReglasSimulacion::debeRestaurarSnapshotAlDetener(true, true),
+          "en Juego con cambio de escena siempre se restaura el snapshot");
+}
+
 } // namespace
 
 int main() {
@@ -321,6 +374,8 @@ int main() {
     juegoBloqueadoYReset();
     resetNoSolicitadoFueraDeSimulacion();
     atajosFrenteAlCampoDeTexto();
+    autoOcultarEditorAlSimular();
+    reglasDeSimulacionAlDetener();
 
     std::cout << "orquestador-estado-tests: " << total << " comprobaciones, "
               << fallos << " fallos." << std::endl;

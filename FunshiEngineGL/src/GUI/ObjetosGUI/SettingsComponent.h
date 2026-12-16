@@ -25,6 +25,7 @@
 
 class Component;
 class EditorController;
+class EditorEventBus;
 class FileManager;
 class GameObject;
 class IconosGUI;
@@ -50,6 +51,7 @@ protected:
     // nullptr en paneles creados fuera del inspector.
     EditorController* editor_ = nullptr;
     EntornoPanel contexto_;
+    EditorEventBus* editorEventBus_ = nullptr;
 
     // El componente del panel como T: el fijado por el inspector o, si no hay
     // (paneles creados fuera del inspector), el primero de ese tipo del objeto.
@@ -88,6 +90,9 @@ public:
     void fijarContexto(const EntornoPanel& contexto) noexcept {
         contexto_ = contexto;
         editor_ = contexto.editor;
+    }
+    void setEditorEventBus(EditorEventBus* bus) noexcept {
+        editorEventBus_ = bus;
     }
     // Componentes con bandera de "activo": el inspector la muestra como
     // casilla en la cabecera de la caja en lugar de dentro del panel.

@@ -55,6 +55,7 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
         managerGUI->bindScene(sceneRegistry.get(), editorController.get(), &events,
                               [this]() { return getDimensionProyecto(); });
         managerGUI->setAudioEngine(audioEngine.get());
+        managerGUI->setTextureManager(textureManager.get());
     }
     // El controlador restringe los cuerpos al plano cuando el proyecto es 2D;
     // lee la dimension viva de la escena por este proveedor.
@@ -78,6 +79,10 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
                     clearGuiaEje();
                     setGizmoOperation(operacion);
                 });
+        if (menuBarGUI)
+            menuBarGUI->setModoViewport(
+                [this]() { return getModoViewport(); },
+                [this](ModoViewport modo) { setModoViewport(modo); });
     }
     // El renderer resuelve la textura de cada Material con el cache de imagenes
     // de la escena (un solo decode por archivo, imagen compartida).
