@@ -145,7 +145,10 @@ void SceneSelectedInterface::contentGUI() {
                 if (objeto) setReturnableEntity(objeto);
             }
         }
-        MenuCrearInterfaz::dibujar(editor, scene);
+        // Click derecho en espacio vacio crea siempre como hijo directo de la
+        // escena, sin anidar en lo que estuviera seleccionado.
+        MenuCrearInterfaz::dibujar(editor, scene,
+                                   scene ? scene->getRoot() : nullptr, true);
         ImGui::EndPopup();
     }
     ImGui::EndChild();

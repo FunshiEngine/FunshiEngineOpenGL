@@ -179,14 +179,31 @@ void GameScene::aplicarEstadoCamaraEdicion(const CamaraEdicion& estado) {
     CameraComponent* camara = camaraEdicionObjeto_->getComponent<CameraComponent>();
     if (!transform || !camara) return;
     if (estado.configurada) {
-        transform->setTranslatef(estado.posicion[0], estado.posicion[1], estado.posicion[2]);
-        transform->setRotatef(estado.rotacion[0], estado.rotacion[1],
-                              estado.rotacion[2], estado.rotacion[3]);
-        camara->setFov(estado.fov);
-        camara->setOrthoSize(estado.orthoSize);
-        camara->setProjection(estado.proyeccion == 1
-                                  ? CameraComponent::Projection::Orthographic
-                                  : CameraComponent::Projection::Perspective);
+        float posX = estado.posicion[0];
+        float posY = estado.posicion[1];
+        float posZ = estado.posicion[2];
+        if (dimensionProyecto == DimensionProyecto::DosD) {
+            // En proyectos 2D la camara de edicion mira siempre el plano XY de
+            // frente en proyeccion ortografica: sanea estados heredados de 3D o
+            // desplazados detras del plano z=0.
+            if (posZ <= 1.0f) {
+                posZ = SiembraEscena::posicionCamaraInicial(DimensionProyecto::DosD).z;
+            }
+            transform->setTranslatef(posX, posY, posZ);
+            transform->setRotatef(0.0f, 0.0f, 1.0f, 0.0f);
+            camara->setFov(estado.fov);
+            camara->setOrthoSize(estado.orthoSize > 0.05f ? estado.orthoSize : 5.0f);
+            camara->setProjection(CameraComponent::Projection::Orthographic);
+        } else {
+            transform->setTranslatef(posX, posY, posZ);
+            transform->setRotatef(estado.rotacion[0], estado.rotacion[1],
+                                  estado.rotacion[2], estado.rotacion[3]);
+            camara->setFov(estado.fov);
+            camara->setOrthoSize(estado.orthoSize);
+            camara->setProjection(estado.proyeccion == 1
+                                      ? CameraComponent::Projection::Orthographic
+                                      : CameraComponent::Projection::Perspective);
+        }
     } else {
         const SiembraEscena::PosicionInicial pos =
             SiembraEscena::posicionCamaraInicial(dimensionProyecto);
@@ -203,6 +220,21 @@ void GameScene::aplicarEstadoCamaraEdicion(const CamaraEdicion& estado) {
 
 void GameScene::setDimension(DimensionProyecto dimension) noexcept {
     dimensionProyecto = dimension;
+    if (camaraEdicionObjeto_ && dimensionProyecto == DimensionProyecto::DosD) {
+        if (Transform* t = camaraEdicionObjeto_->getComponent<Transform>()) {
+            const float* p = t->getTranslatef();
+            const float z =
+                p[2] <= 1.0f
+                    ? SiembraEscena::posicionCamaraInicial(DimensionProyecto::DosD).z
+                    : p[2];
+            t->setTranslatef(p[0], p[1], z);
+            t->setRotatef(0.0f, 0.0f, 1.0f, 0.0f);
+        }
+        if (CameraComponent* cam = camaraEdicionObjeto_->getComponent<CameraComponent>()) {
+            cam->setProjection(CameraComponent::Projection::Orthographic);
+            cam->onLoaded(*camaraEdicionObjeto_);
+        }
+    }
 }
 
 DimensionProyecto GameScene::getDimensionProyecto() const noexcept {

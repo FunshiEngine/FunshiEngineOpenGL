@@ -26,6 +26,7 @@
 #include "../../Assets/Imagenes/Image.h"
 #include "../../Assets/Mallas/Mesh.h"
 #include "../../Assets/Imagenes/TextureManager.h"
+#include "../../Configuracion/EditorConfig.h"
 #include "../Shaders/ShaderProgram.h"
 #include "../Shaders/GestorShaders.h"
 #include "../Texturas/TextureGL.h"
@@ -80,21 +81,22 @@ bool TilemapRenderer::enlazarTextura(const std::string& path) {
         texturasFallidas_.clear();
         versionTexturas_ = textureManager_->version();
     }
-    if (texturasFallidas_.count(path) != 0) return false;
+    const std::string rutaResuelta = EditorConfig::absolutizarRuta(path);
+    if (texturasFallidas_.count(rutaResuelta) != 0) return false;
     try {
-        std::shared_ptr<const Image> image = textureManager_->getTexture(path);
+        std::shared_ptr<const Image> image = textureManager_->getTexture(rutaResuelta);
         auto it = gpuTexturas_.find(image.get());
         if (it == gpuTexturas_.end()) {
             if (!backend_) return false;
             auto gpu = std::make_unique<TextureGL>(*backend_);
-            gpu->upload(*image);
+            gpu->upload(*image, Rendering::Backend::TextureFilter::Nearest, true);
             it = gpuTexturas_.emplace(image.get(), std::move(gpu)).first;
         }
         it->second->bindUnit(0);
         shader_->setInt("uTexture", 0);
         return true;
     } catch (const std::exception& e) {
-        texturasFallidas_.insert(path);
+        texturasFallidas_.insert(rutaResuelta);
         registrarExcepcionDiagnostica("Rendering/TilemapRenderer", e,
                                       NivelDiagnostico::Advertencia);
         std::cerr << "[TilemapRenderer] Textura '" << path << "': " << e.what()
@@ -159,11 +161,12 @@ bool TilemapRenderer::dibujar(const TilemapDraw& draw) {
     if (!asegurarMalla(draw.id, *draw.malla, draw.revision, malla, indices))
         return false;
 
+    // Activar el shader ANTES de enlazarTextura (setInt requiere el programa activo).
+    shader_->use();
     const bool conTextura =
         draw.rutaTextura && draw.rutaTextura[0] != '\0' &&
         enlazarTextura(draw.rutaTextura);
 
-    shader_->use();
     shader_->setMat4("uModel", glm::make_mat4(draw.model));
     shader_->setMat4("uView", glm::make_mat4(draw.view));
     shader_->setMat4("uProjection", glm::make_mat4(draw.projection));
@@ -178,6 +181,7 @@ bool TilemapRenderer::dibujar(const TilemapDraw& draw) {
 
     if (!backend_) return false;
     auto& backend = *backend_;
+    backend.setBlendMode(Backend::BlendMode::Alpha);
     backend.setBlendEnabled(true);
     backend.setDepthMask(false);
     backend.drawMesh(malla, 0, indices);

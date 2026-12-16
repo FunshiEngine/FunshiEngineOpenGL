@@ -46,8 +46,8 @@ struct Matrices {
 
 // El mouse se cuenta desde la esquina de la vista de la escena y la proyeccion
 // usa su proporcion.
-bool calcular(CameraComponent* camara, GameObject* objeto, const VistaEscena& vistaEscena,
-              Matrices& m) {
+bool calcular(CameraComponent* camara, GameObject* objeto, const Tilemap* tilemap,
+              int indiceCapa, const VistaEscena& vistaEscena, Matrices& m) {
     Transform* global = objeto->getGlobalTransform();
     if (!camara || !global || !vistaEscena.valida()) return false;
     const ImGuiIO& io = ImGui::GetIO();
@@ -57,6 +57,11 @@ bool calcular(CameraComponent* camara, GameObject* objeto, const VistaEscena& vi
     camara->getProjectionMatrix(proyeccion, vistaEscena.aspecto());
     buildMatrixFromTransform(global, modelo);
     m.modelo = glm::make_mat4(modelo);
+    if (tilemap && tilemap->capa(indiceCapa)) {
+        float localCapa[16];
+        tilemap->matrizLocalCapa(indiceCapa, localCapa);
+        m.modelo = m.modelo * glm::make_mat4(localCapa);
+    }
     m.vistaProyeccion = glm::make_mat4(proyeccion) * glm::make_mat4(vista);
 
     Rayo rayo;
@@ -175,7 +180,7 @@ bool HerramientaTilemap::procesar(CameraComponent* camara, GameObject* seleccion
     }
 
     Matrices m;
-    if (!calcular(camara, seleccionado, vista, m)) return false;
+    if (!calcular(camara, seleccionado, tilemap, capa_, vista, m)) return false;
 
     const CapaTilemap* capaActiva = tilemap->capa(capa_);
     if (capaActiva)

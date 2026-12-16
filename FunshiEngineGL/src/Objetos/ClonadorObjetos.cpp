@@ -34,8 +34,13 @@
 
 namespace {
 
-bool copiarComponente(GameObject* destino, Component* origen) {
-    if (!destino || !origen) return false;
+std::unique_ptr<Component> clonarComponenteInterno(Component* origen,
+                                                   GameObject& destino,
+                                                   bool permitirTransform) {
+    if (!origen) return nullptr;
+    const std::string tipo = nombreSimpleTipo(typeid(*origen));
+    if (tipo == "Transform" && !permitirTransform) return nullptr;
+
     namespace fs = std::filesystem;
     static int contadorClon = 0;
     const fs::path temporal =
@@ -43,38 +48,52 @@ bool copiarComponente(GameObject* destino, Component* origen) {
         ("funshi_clon_" + std::to_string(++contadorClon) + ".bin");
     {
         std::ofstream salida(temporal, std::ios::binary);
-        if (!salida) return false;
+        if (!salida) return nullptr;
         origen->saveComponent(&salida);
-        if (!salida) return false;
+        if (!salida) return nullptr;
     }
     std::ifstream entrada(temporal, std::ios::binary);
     if (!entrada) {
         std::error_code ec;
         fs::remove(temporal, ec);
-        return false;
+        return nullptr;
     }
-    const std::string tipo = nombreSimpleTipo(typeid(*origen));
-    bool ok = false;
+
+    std::unique_ptr<Component> resultado;
     if (tipo == "Transform") {
         // El objeto ya nace con su Transform (lo pone Entity): se copian los
         // datos sobre el existente en vez de agregar un segundo.
-        if (Transform* t = destino->getComponent<Transform>()) {
+        if (Transform* t = destino.getComponent<Transform>()) {
             t->loadComponent(&entrada);
-            ok = static_cast<bool>(entrada);
+            if (entrada) t->onLoaded(destino);
         }
     } else if (std::unique_ptr<Component> nuevo =
-                   ComponentFactory::create(tipo, *destino)) {
+                   ComponentFactory::create(tipo, destino)) {
         nuevo->loadComponent(&entrada);
         if (entrada) {
-            destino->addComponent(std::move(nuevo));
-            ok = true;
+            nuevo->onLoaded(destino);
+            resultado = std::move(nuevo);
         }
     } else {
         std::cerr << "[clon] componente sin fabrica: " << tipo << std::endl;
     }
     std::error_code ec;
     fs::remove(temporal, ec);
-    return ok;
+    return resultado;
+}
+
+bool copiarComponente(GameObject* destino, Component* origen) {
+    if (!destino || !origen) return false;
+    const std::string tipo = nombreSimpleTipo(typeid(*origen));
+    if (tipo == "Transform") {
+        clonarComponenteInterno(origen, *destino, true);
+        return destino->getComponent<Transform>() != nullptr;
+    }
+    std::unique_ptr<Component> nuevo =
+        clonarComponenteInterno(origen, *destino, false);
+    if (!nuevo) return false;
+    destino->addComponent(std::move(nuevo));
+    return true;
 }
 
 void clonarNodo(GameObject* original, GameObject* padre,
@@ -125,6 +144,11 @@ std::string ClonadorObjetos::nombreLibre(const std::string& base,
     }
     tomados.push_back(candidato);
     return candidato;
+}
+
+std::unique_ptr<Component> ClonadorObjetos::clonarComponente(
+    Component* origen, GameObject& destino) {
+    return clonarComponenteInterno(origen, destino, false);
 }
 
 std::vector<std::pair<std::unique_ptr<GameObject>, GameObject*>>

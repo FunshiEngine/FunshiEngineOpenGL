@@ -45,6 +45,11 @@ void fijarResolverObjetos(ResolverObjeto resolver) {
     g_resolver = std::move(resolver);
 }
 
+GameObject* resolverObjetoPorNombre(const std::string& nombre) {
+    if (nombre.empty() || !g_resolver) return nullptr;
+    return g_resolver(nombre);
+}
+
 void fijarResolverComponentes(ResolverComponentes resolvers) {
     g_resolverComp = std::move(resolvers);
 }

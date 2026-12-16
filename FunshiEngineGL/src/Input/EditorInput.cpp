@@ -240,10 +240,20 @@ void EditorInput::aplicarMovimiento(float deltaTime) {
     float x = 0.f, y = 0.f, z = 0.f;
     if (teclaDerecha) x += 1.0f;
     if (teclaIzquierda) x -= 1.0f;
-    if (teclaArriba) y += 1.0f;
-    if (teclaAbajo) y -= 1.0f;
-    if (teclaAdelante) z += 1.0f;
-    if (teclaAtras) z -= 1.0f;
+    const bool es2D =
+        scene->getDimensionProyecto() == DimensionProyecto::DosD;
+    if (es2D) {
+        // En 2D (plano XY con camara ortografica): W/S desplazan en +Y/-Y en
+        // lugar de empujar la camara por Z (que cruzaba z=0 y dejaba todos los
+        // sprites/tilemaps detras del plano cercano).
+        if (teclaAdelante || teclaArriba) y += 1.0f;
+        if (teclaAtras || teclaAbajo) y -= 1.0f;
+    } else {
+        if (teclaArriba) y += 1.0f;
+        if (teclaAbajo) y -= 1.0f;
+        if (teclaAdelante) z += 1.0f;
+        if (teclaAtras) z -= 1.0f;
+    }
     if (x == 0.f && y == 0.f && z == 0.f) return;
     if (mouseDerechoParaNavegar) clicDerechoEnViewport_ = false;
 

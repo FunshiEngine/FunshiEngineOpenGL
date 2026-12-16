@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ScriptGameObjectDetalle.h"
+#include "../Diagnosticos/RegistroDiagnosticos.h"
 
 namespace MotorScript {
 
@@ -201,7 +202,13 @@ float escalaEje(void* objeto, int indice) {
 }
 
 void imprimirConsola(const char* texto) {
-    if (texto) std::cout << "[script] " << texto << std::endl;
+    if (!texto) return;
+    std::cout << "[script] " << texto << std::endl;
+    EventoDiagnostico evento;
+    evento.nivel = NivelDiagnostico::Informacion;
+    evento.modulo = "Script";
+    evento.mensaje = texto;
+    RegistroDiagnosticos::global().registrar(std::move(evento));
 }
 
 EmisorParticulas* emisorDe(const void* objeto) {

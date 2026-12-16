@@ -183,6 +183,8 @@ private:
     size_t tokenEventosDirty_ = 0;
     bool cargandoEscena_ = false;
     bool recargaExternaPendiente_ = false;
+    bool cambiosAntesDeSimulacion_ = false;
+    bool edicionEnDepuracion_ = false;
     std::size_t ultimoTamUndo_ = 0;
     void recargarEscenaDesdeDisco();
     std::string directorioSnapshot_;

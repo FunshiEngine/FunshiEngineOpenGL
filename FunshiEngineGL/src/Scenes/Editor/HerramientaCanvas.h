@@ -32,6 +32,7 @@ class EditorController;
 class GameObject;
 class SceneRegistry;
 class UIRenderer;
+template <typename T> class ListaDE;
 struct ImDrawList;
 
 // Donde se ve la pantalla del Canvas en la vista de la escena. Sin marco
@@ -72,6 +73,18 @@ public:
     void dibujar(ImDrawList* dibujo, UIRenderer* renderer, GameObject* seleccionado,
                  const VistaEscena& vista, const PantallaCanvasEditor& pantalla,
                  const float acento[4]);
+
+    // Vista compuesta al seleccionar la raiz de la escena (p. ej. "Gameplay"):
+    // superpone todos los Canvas en modo Pantalla e InterfazGrafica activos
+    // directamente sobre la escena 2D/3D, sin velo ni asas de edicion.
+    static bool mostrarTodoEnRaiz(const GameObject* seleccionado,
+                                  const GameObject* raiz) noexcept {
+        return seleccionado != nullptr && raiz != nullptr && seleccionado == raiz;
+    }
+    void dibujarEscenaCompleta(ImDrawList* dibujo, UIRenderer* renderer,
+                               ListaDE<GameObject*>* objetos,
+                               const VistaEscena& vista,
+                               const PantallaCanvasEditor& pantalla);
 
     // Hay un Canvas en edicion: el gizmo 3D no se usa con sus elementos.
     bool activa() const noexcept { return canvas_ != nullptr; }

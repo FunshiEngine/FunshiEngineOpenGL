@@ -104,8 +104,8 @@ void Script::extraerValores() {
 }
 
 void Script::recargar(GameObject* owner) {
-    extraerValores();
     if (arrancado_) {
+        extraerValores();
         ScriptRuntime::llamarDetener(comportamiento_, owner);
         if (comportamiento_.falloRuntime)
             error_ = comportamiento_.errorRuntime;
@@ -148,6 +148,11 @@ void Script::actualizar(GameObject* owner, float deltaTime) {
     if (!comportamiento_.valido()) return;
 
     if (!arrancado_) {
+        // Reinyectar valores justo antes de iniciar: si el script se cargo en
+        // edicion (o un objeto referenciado se agrego despues), ahora la escena
+        // de juego esta activa y todas las referencias se resuelven a punteros vivos.
+        if (!valores_.empty())
+            ScriptRuntime::inyectar(comportamiento_, valores_);
         ScriptRuntime::llamarInicio(comportamiento_, owner);
         arrancado_ = true;
     }

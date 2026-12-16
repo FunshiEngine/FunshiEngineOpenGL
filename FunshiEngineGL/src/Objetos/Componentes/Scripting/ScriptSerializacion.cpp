@@ -135,8 +135,12 @@ void Script::serializeComponent(std::ofstream* f) {
     f->write(reinterpret_cast<const char*>(&nameLength), sizeof(size_t));
     f->write(nameClass.c_str(), nameLength);
 
-    // 3. Valores de SerializeField (arbol autodescriptivo)
-    extraerValores();
+    // 3. Valores de SerializeField (arbol autodescriptivo).
+    // Solo se extraen desde la instancia viva cuando el script esta corriendo
+    // (Play): en modo edicion `valores_` ya es la fuente de verdad del
+    // Inspector, y leer una instancia inactiva cuyos punteros de objeto/
+    // componente aun no se resolvieron pisaria referencias arrastradas con "".
+    if (arrancado_) extraerValores();
     ReflejoScripts::guardarValoresCampos(*f, valores_);
 
     const size_t nombreLength = nombreComponente_.size();

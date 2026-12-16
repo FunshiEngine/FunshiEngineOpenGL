@@ -141,7 +141,7 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
 
     if (ctx.mostrarVisualesDepuracion &&
         object->getComponent<CameraComponent>() && object != camaraOjo)
-        dibujarMarcadorCamara(object);
+        dibujarMarcadorCamara(ctx, object);
 
     // La visibilidad persistente es independiente del gizmo de edicion del
     // offset, que solo dibuja el collider del objeto seleccionado.
@@ -210,9 +210,10 @@ void SceneRenderer::dibujarSprites(const FrameContext& ctx, const float view[16]
 
     // Atras->adelante: el primero en dibujarse queda debajo. Con depth mask off
     // en la pasada, el que se dibuja despues siempre gana el pixel, asi que
-    // este orden define el solapamiento entre sprites.
-    std::sort(entradas.begin(), entradas.end(),
-              [](const Entrada& a, const Entrada& b) { return a.z < b.z; });
+    // este orden define el solapamiento entre sprites (stable_sort preserva el
+    // orden de la jerarquia cuando varios sprites comparten Z=0).
+    std::stable_sort(entradas.begin(), entradas.end(),
+                     [](const Entrada& a, const Entrada& b) { return a.z < b.z; });
 
     for (const Entrada& e : entradas) {
         const std::string& ruta = e.sprite->getRutaTextura();
@@ -268,8 +269,8 @@ void SceneRenderer::dibujarTilemaps(const FrameContext& ctx,
     }
     if (entradas.empty()) return;
 
-    std::sort(entradas.begin(), entradas.end(),
-              [](const Entrada& a, const Entrada& b) { return a.z < b.z; });
+    std::stable_sort(entradas.begin(), entradas.end(),
+                     [](const Entrada& a, const Entrada& b) { return a.z < b.z; });
 
     for (const Entrada& e : entradas) {
         Rendering::TilemapDraw draw;

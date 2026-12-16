@@ -20,6 +20,14 @@
 
 void GizmoController::dibujarYRastrear(ImGuiIO& io, CameraComponent* camara,
                                        bool modo2D) {
+    // Si el editor usa el panel Vista de escena y este esta oculto (p. ej.
+    // detras de la pestana del Editor de texto), apagar el gizmo en vez de
+    // caer al ForegroundDrawList (que lo pintaria atravesado sobre otros paneles).
+    if (vpEnPanel_ && (!vpDrawList_ || vpW_ <= 1.0f || vpH_ <= 1.0f)) {
+        apagar();
+        return;
+    }
+
     // Matrices de la vista activa: las necesita el gizmo (la pasada principal
     // ya las aplico por su cuenta; aca se recalculan para ImGuizmo). El aspect
     // se trunca igual que en GameScene cuando se pasa al renderer (fbW/fbH).
@@ -30,6 +38,10 @@ void GizmoController::dibujarYRastrear(ImGuiIO& io, CameraComponent* camara,
     const int fbW = static_cast<int>((vpEnPanel_ && vpW_ > 1.0f) ? vpW_ : io.DisplaySize.x);
     const int fbH = static_cast<int>((vpEnPanel_ && vpH_ > 1.0f) ? vpH_ : io.DisplaySize.y);
     if (fbW <= 0 || fbH <= 0) return;
+    ImGuizmo::BeginFrame();
+    ImGuizmo::Enable(true);
+    ImGuizmo::SetOrthographic(
+        camara->getProjection() == CameraComponent::Projection::Orthographic);
     ImGuizmo::SetDrawlist(vpDrawList_ ? vpDrawList_ : ImGui::GetForegroundDrawList());
     ImGuizmo::SetRect(rx, ry, static_cast<float>(fbW), static_cast<float>(fbH));
     camara->getProjectionMatrix(
@@ -160,10 +172,19 @@ void GizmoController::dibujarYRastrear(ImGuiIO& io, CameraComponent* camara,
         // escritura de vuelta al local.
         const ImGuizmo::MODE modoGizmo =
             global_ ? ImGuizmo::WORLD : ImGuizmo::LOCAL;
+        if (vpEnPanel_ && vpDrawList_) {
+            vpDrawList_->PushClipRect(
+                ImVec2(rx, ry),
+                ImVec2(rx + static_cast<float>(fbW), ry + static_cast<float>(fbH)),
+                true);
+        }
         ImGuizmo::Manipulate(view, projection,
                              static_cast<ImGuizmo::OPERATION>(operacionEfectiva),
                              modoGizmo, matrix, nullptr,
                              nullptr, nullptr, nullptr);
+        if (vpEnPanel_ && vpDrawList_) {
+            vpDrawList_->PopClipRect();
+        }
         listo_ = true;
 
         // Arrastre del gizmo: UNA foto del transform al iniciar el drag (antes

@@ -27,10 +27,13 @@
 
 #include "EdicionCanvasComun.h"
 #include "EditorController.h"
+#include "../Juego/Canvas3D.h"
+#include "../Juego/InterfacesJuego.h"
 #include "../Registro/SceneRegistry.h"
 #include "../../Comandos/Componentes/AjustarRectUIComando.h"
 #include "../../Comandos/GestorComandos.h"
 #include "../../Objetos/Componentes/Interfaz/CanvasUI.h"
+#include "../../Objetos/Componentes/Interfaz/InterfazGrafica.h"
 #include "../../Objetos/GameObject.h"
 #include "../../Rendering/Render2D/UIRenderer.h"
 
@@ -368,5 +371,69 @@ void HerramientaCanvas::dibujar(ImDrawList* dibujo, UIRenderer* renderer,
         }
     }
 
+    dibujo->PopClipRect();
+}
+
+void HerramientaCanvas::dibujarEscenaCompleta(ImDrawList* dibujo,
+                                              UIRenderer* renderer,
+                                              ListaDE<GameObject*>* objetos,
+                                              const VistaEscena& vista,
+                                              const PantallaCanvasEditor& pantalla) {
+    canvas_ = nullptr;
+    elementos_.clear();
+    if (!dibujo || !renderer || !objetos || !vista.valida()) return;
+
+    const std::vector<GameObject*> canvases = Canvas3D::recolectarPantalla(objetos);
+    const std::vector<InterfazGrafica*> interfaces =
+        InterfacesJuego::recolectarInterfacesGraficas(objetos);
+    if (canvases.empty() && interfaces.empty()) return;
+
+    float origenX = vista.x;
+    float origenY = vista.y;
+    float ancho = vista.ancho;
+    float alto = vista.alto;
+    float escala = 1.0f;
+    if (pantalla.fija && pantalla.ancho > 0.0f && pantalla.alto > 0.0f) {
+        origenX = pantalla.x;
+        origenY = pantalla.y;
+        ancho = pantalla.ancho;
+        alto = pantalla.alto;
+        escala = pantalla.escala > 0.0f ? pantalla.escala : 1.0f;
+    }
+
+    const ImVec2 clipMin(origenX, origenY);
+    const ImVec2 clipMax(origenX + ancho * escala, origenY + alto * escala);
+    dibujo->PushClipRect(ImVec2(vista.x, vista.y),
+                         ImVec2(vista.x + vista.ancho, vista.y + vista.alto), true);
+    dibujo->PushClipRect(clipMin, clipMax, true);
+
+    for (GameObject* objeto : canvases) {
+        if (!objeto || !objeto->getComponent<Canvas>()) continue;
+        RecolectorCanvas::construir(*objeto, ancho, alto, lienzo_);
+        lienzo_.layout(ancho, alto);
+        renderer->dibujar(lienzo_, sistema_, dibujo, origenX, origenY, escala);
+    }
+
+    for (InterfazGrafica* ig : interfaces) {
+        if (!ig || !ig->estaActiva()) continue;
+        const bool hayEstado = !ig->estado().entradas().empty();
+        for (CapaInterfaz* capa : ig->capasActivasOrdenadas()) {
+            if (!capa) continue;
+            if (capa->tipo != TipoCapaInterfaz::Nativa &&
+                capa->tipo != TipoCapaInterfaz::Kotlin)
+                continue;
+            LienzoUI copia = capa->lienzoNativo;
+            if (hayEstado) {
+                for (WidgetUI& w : copia.widgets()) {
+                    if (!w.texto.empty() && w.texto.find("{{") != std::string::npos)
+                        w.texto = ig->estado().resolverPlaceholders(w.texto);
+                }
+            }
+            copia.layout(ancho, alto);
+            renderer->dibujar(copia, sistema_, dibujo, origenX, origenY, escala);
+        }
+    }
+
+    dibujo->PopClipRect();
     dibujo->PopClipRect();
 }

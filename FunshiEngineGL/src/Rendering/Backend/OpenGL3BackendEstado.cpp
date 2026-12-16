@@ -100,14 +100,35 @@ void OpenGL3Backend::setBlendMode(BlendMode mode) {
 }
 
 void OpenGL3Backend::aplicarBlend() {
-    // glBlendFunc es GL 1.1: esta en el gl.h de Windows y de Linux, asi que
-    // no hace falta cargarla por puntero como las funciones del perfil core.
+    // Usar glBlendFuncSeparate cuando este disponible para conservar el canal
+    // alpha del FBO (SceneView) en 1.0 al mezclar sprites/elementos 2D con
+    // transparencia; si no, ImGui vuelve a multiplicar por ese alpha y el
+    // fondo del panel se transparenta a traves de los sprites.
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+    if (modoBlend_ == BlendMode::Additive) {
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
+    } else {
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
+                            GL_ONE_MINUS_SRC_ALPHA);
+    }
+#else
+    cargar("glBlendFuncSeparate", pfnBlendFuncSeparate);
+    if (pfnBlendFuncSeparate) {
+        if (modoBlend_ == BlendMode::Additive) {
+            pfnBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
+        } else {
+            pfnBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
+                                 GL_ONE_MINUS_SRC_ALPHA);
+        }
+        return;
+    }
     if (modoBlend_ == BlendMode::Additive) {
         // Sumar el color: el fuego y las chispas brillan sobre el fondo.
         glBlendFunc(GL_SRC_ALPHA, GL_ONE);
     } else {
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     }
+#endif
 }
 
 void OpenGL3Backend::setDepthTestEnabled(bool enabled) {

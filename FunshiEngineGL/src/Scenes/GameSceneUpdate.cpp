@@ -67,6 +67,30 @@ void GameScene::update(float value) {
                     }
                 }
             }
+        } else {
+            // En Depuracion (editor vivo con simulacion): registrar si el
+            // usuario modifico realmente algo para no pedir guardar en vano
+            // al cambiar de escena despues de salir sin haber editado.
+            if (gizmoInUse()) edicionEnDepuracion_ = true;
+            if (editorController && editorController->getGestorComandos()) {
+                const std::size_t tamUndo =
+                    editorController->getGestorComandos()->cantidadDeshacer();
+                if (tamUndo != ultimoTamUndo_) {
+                    ultimoTamUndo_ = tamUndo;
+                    edicionEnDepuracion_ = true;
+                }
+            }
+            if (!edicionEnDepuracion_) {
+                if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
+                    for (auto* p = objs->first(); p != nullptr;
+                         p = (p != objs->last()) ? objs->next(p) : nullptr) {
+                        if (GameObject* o = p->getElement(); o && o->isDirty()) {
+                            edicionEnDepuracion_ = true;
+                            break;
+                        }
+                    }
+                }
+            }
         }
         if (vigilanteEscena_->actualizarYDetectarCambioExterno(value)) {
             if (!start && !vigilanteEscena_->tieneCambiosSinGuardar()) {
@@ -127,6 +151,9 @@ void GameScene::update(float value) {
         const bool porCambioEscena = cambiandoEscena_;
         if (!cambiandoEscena_) {
             simulacionEraModoJuego_ = modoJuego;
+            cambiosAntesDeSimulacion_ =
+                vigilanteEscena_ && vigilanteEscena_->tieneCambiosSinGuardar();
+            edicionEnDepuracion_ = false;
             escenasJuego_.iniciar(fuenteEscenas_ ? fuenteEscenas_()
                                                  : CatalogoEscenasJuego::Catalogo{});
             // Al entrar en Play tambien llega CargarEscena (sin escena anterior).
@@ -137,11 +164,9 @@ void GameScene::update(float value) {
         escenasJuego_.tomarPendiente();
         inputScripts.reset();
         if (directorioSnapshot_.empty()) guardarSnapshotSimulacion();
-        // El undo guarda ids de edicion: al entrar en play la escena puede
-        // mutar y al salir se restaura el snapshot (los ids caducan). Sin
-        // limpiar, un Ctrl+Z posterior operaria sobre objetos ajenos.
-        if (editorController && editorController->getGestorComandos())
-            editorController->getGestorComandos()->limpiar();
+        // El historial de deshacer (Ctrl+Z) se conserva al entrar en Play:
+        // los comandos operan por ID estable y el snapshot restaura exactamente
+        // la escena previa con los mismos IDs al detener la simulacion.
         // Feedback visual inmediato: aunque no haya nada que recompilar, se ve
         // que "Activar" disparo la carga/verificacion de scripts.
         overlayProgresoVisible_ = true;
@@ -209,18 +234,39 @@ void GameScene::update(float value) {
                 // ella: se vuelve a abrir la escena del editor desde disco.
                 if (cambioDeEscena && !rutaEscenaTxt_.empty())
                     loadScene(rutaEscenaTxt_, directorioEscena_);
+                // Solo si fallo la restauracion del snapshot se invalida el
+                // historial de deshacer (la escena pudo recargarse desde disco).
+                if (editorController && editorController->getGestorComandos())
+                    editorController->getGestorComandos()->limpiar();
+            } else {
+                // La escena volvio exactamente al estado previo a Play: conservar
+                // el estado de guardado que tenia antes de simular.
+                if (!cambiosAntesDeSimulacion_) {
+                    if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
+                        for (auto* p = objs->first(); p != nullptr;
+                             p = (p != objs->last()) ? objs->next(p) : nullptr) {
+                            if (GameObject* o = p->getElement()) o->setDirty(false);
+                        }
+                    }
+                }
+                if (vigilanteEscena_)
+                    vigilanteEscena_->fijarCambiosSinGuardar(cambiosAntesDeSimulacion_);
+                if (editorController && editorController->getGestorComandos())
+                    ultimoTamUndo_ =
+                        editorController->getGestorComandos()->cantidadDeshacer();
             }
-            // Como al entrar: la restauracion reasigna el mundo y los ids
-            // guardados en el historial ya no corresponden.
-            if (editorController && editorController->getGestorComandos())
-                editorController->getGestorComandos()->limpiar();
         } else {
             // Depuracion en la misma escena: conservar arbol y ediciones del
-            // usuario, resincronizar cuerpos y evitar que el vigilante pise
-            // estos cambios con una recarga desde disco.
+            // usuario, resincronizar cuerpos y solo marcar sin guardar si hubo
+            // cambios previos o ediciones durante la depuracion.
             if (editorController) editorController->registerSceneRigidBodies();
-            if (vigilanteEscena_) vigilanteEscena_->fijarCambiosSinGuardar(true);
+            if (vigilanteEscena_) {
+                vigilanteEscena_->fijarCambiosSinGuardar(
+                    cambiosAntesDeSimulacion_ || edicionEnDepuracion_);
+            }
         }
+        cambiosAntesDeSimulacion_ = false;
+        edicionEnDepuracion_ = false;
         escenasJuego_.terminar();
         cambiandoEscena_ = false;
         avisoCargaPendiente_ = false;

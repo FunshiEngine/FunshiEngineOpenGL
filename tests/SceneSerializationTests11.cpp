@@ -17,7 +17,16 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SceneSerializationTestsDetalle.h"
+#include "../FunshiEngineGL/src/Comandos/Componentes/AgregarComponenteComando.h"
+#include "../FunshiEngineGL/src/Comandos/Objetos/BorrarObjetoComando.h"
+#include "../FunshiEngineGL/src/Comandos/Objetos/CrearObjetoComando.h"
+#include "../FunshiEngineGL/src/GUI/SceneGUI/MenuCrearInterfaz.h"
+#include "../FunshiEngineGL/src/Objetos/ClonadorObjetos.h"
+#include <ImGuiColorTextEdit/TextEditor.h>
+#include "../FunshiEngineGL/src/Objetos/Componentes/Render/SpriteRenderer.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/HerramientaCanvas.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/SeleccionMultiple.h"
+#include "../FunshiEngineGL/src/Scenes/Juego/RecolectorCanvas.h"
 
 #include <cstdint>
 
@@ -343,4 +352,306 @@ void seleccionMultipleConShift() {
     editor.deleteGameObject(padre);
     CHECK(editor.cantidadSeleccion() == 0 && editor.getSelectedObject() == nullptr,
           "borrar un ancestro depura todo su subarbol de la seleccion multiple");
+}
+
+// --- Borrar el Texto hijo de un BotonUI lo quita al instante sin esperar a Play ---
+void borrarTextoDeBotonDesapareceAlInstante() {
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    GameObject* raiz = registry.getRoot();
+
+    GameObject* canvasObj = crearHijo(editor, raiz, "Canvas");
+    canvasObj->addComponent(std::make_unique<Canvas>());
+
+    GameObject* botonObj = crearHijo(editor, canvasObj, "Boton");
+    botonObj->addComponent(std::make_unique<RectTransformUI>());
+    botonObj->addComponent(std::make_unique<BotonUI>());
+
+    GameObject* textoObj = crearHijo(editor, botonObj, "Texto");
+    textoObj->addComponent(std::make_unique<RectTransformUI>());
+    auto textoComp = std::make_unique<TextoUI>();
+    textoComp->datos().texto = "Jugar";
+    textoObj->addComponent(std::move(textoComp));
+
+    LienzoUI lienzo;
+    RecolectorCanvas::construir(*canvasObj, 1280.0f, 720.0f, lienzo);
+    CHECK(lienzo.widgets().size() == 2 &&
+              lienzo.widgets()[0].tipo == TipoWidgetUI::Boton &&
+              lienzo.widgets()[1].tipo == TipoWidgetUI::Etiqueta &&
+              lienzo.widgets()[1].texto == "Jugar",
+          "antes de borrar, el boton tiene su etiqueta de texto hija");
+
+    // Borrar por el comando real del editor (deja el subarbol vivo en undo).
+    editor.getGestorComandos()->ejecutar(
+        std::make_unique<BorrarObjetoComando>(&editor, textoObj, &registry));
+    CHECK(botonObj->getChildEntities().empty(),
+          "al borrar el Texto hijo, se desacopla de inmediato de childEntities del boton");
+
+    RecolectorCanvas::construir(*canvasObj, 1280.0f, 720.0f, lienzo);
+    CHECK(lienzo.widgets().size() == 1 &&
+              lienzo.widgets()[0].tipo == TipoWidgetUI::Boton,
+          "el texto borrado desaparece al instante del Canvas sin necesidad de dar Play");
+
+    // Ctrl+Z lo restaura completo bajo el boton.
+    editor.getGestorComandos()->deshacer();
+    CHECK(botonObj->getChildEntities().size() == 1,
+          "deshacer vuelve a adjuntar el Texto hijo al boton");
+    RecolectorCanvas::construir(*canvasObj, 1280.0f, 720.0f, lienzo);
+    CHECK(lienzo.widgets().size() == 2 &&
+              lienzo.widgets()[1].tipo == TipoWidgetUI::Etiqueta &&
+              lienzo.widgets()[1].texto == "Jugar",
+          "deshacer restaura inmediatamente el texto del boton");
+}
+
+// --- Clonar y asignar un componente arrastrado a otro GameObject -------------
+void clonarComponenteParaOtroObjeto() {
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    GameObject* raiz = registry.getRoot();
+
+    GameObject* origen = crearHijo(editor, raiz, "Jugador");
+    auto sp = std::make_unique<SpriteRenderer>();
+    sp->setTamano(3.5f, 2.25f);
+    sp->setTint(0.2f, 0.4f, 0.8f, 0.9f);
+    sp->setUvRect(0.25f, 0.0f, 0.5f, 0.5f);
+    sp->setFiltroCercano(true);
+    SpriteRenderer* spRaw = sp.get();
+    origen->addComponent(std::move(sp));
+
+    GameObject* destino = crearHijo(editor, raiz, "Enemigo");
+    CHECK(ClonadorObjetos::clonarComponente(origen->getComponent<Transform>(), *destino) ==
+              nullptr,
+          "clonarComponente no duplica Transform");
+
+    std::unique_ptr<Component> clon =
+        ClonadorObjetos::clonarComponente(spRaw, *destino);
+    CHECK(clon != nullptr && clon.get() != spRaw,
+          "clonarComponente crea una instancia nueva e independiente");
+    editor.getGestorComandos()->ejecutar(
+        std::make_unique<AgregarComponenteComando>(&editor, destino, std::move(clon),
+                                                   &registry));
+
+    SpriteRenderer* spDestino = destino->getComponent<SpriteRenderer>();
+    CHECK(spDestino != nullptr && spDestino != spRaw &&
+              std::abs(spDestino->getTamano()[0] - 3.5f) < 1e-5f &&
+              std::abs(spDestino->getTamano()[1] - 2.25f) < 1e-5f &&
+              std::abs(spDestino->getTint()[2] - 0.8f) < 1e-5f &&
+              spDestino->getFiltroCercano(),
+          "el componente clonado conserva todas sus propiedades en el objeto destino");
+
+    editor.getGestorComandos()->deshacer();
+    CHECK(destino->getComponent<SpriteRenderer>() == nullptr,
+          "deshacer quita el componente asignado por arrastre");
+}
+
+// --- Vista compuesta de escena + interfaces al seleccionar la raiz -----------
+void mostrarTodoEnRaizDeEscena() {
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    GameObject* raiz = registry.getRoot();
+    GameObject* otro = crearHijo(editor, raiz, "Jugador");
+
+    CHECK(HerramientaCanvas::mostrarTodoEnRaiz(raiz, raiz),
+          "seleccionar la raiz de la escena activa la vista compuesta");
+    CHECK(!HerramientaCanvas::mostrarTodoEnRaiz(otro, raiz),
+          "un objeto hijo no activa la vista compuesta de raiz");
+    CHECK(!HerramientaCanvas::mostrarTodoEnRaiz(nullptr, raiz),
+          "sin seleccion no activa la vista compuesta");
+}
+
+// --- Ctrl+Z de borrado sigue funcionando tras guardar y restaurar snapshot (Play -> Stop) ---
+void undoSobreviveGuardarYRestaurarSnapshot() {
+    CarpetaCanvas dir("funshi_undo_play_snapshot");
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    SceneSerializer serializer(&registry, &editor, &assets);
+
+    GameObject* raiz = registry.getRoot();
+    GameObject* contenedor = crearHijo(editor, raiz, "Contenedor");
+    GameObject* borrable = crearHijo(editor, contenedor, "ElementoBorrable");
+    const int idContenedor = contenedor->getId();
+    const int idBorrable = borrable->getId();
+
+    // 1. El usuario borra un objeto antes de dar Play.
+    editor.getGestorComandos()->ejecutar(
+        std::make_unique<BorrarObjetoComando>(&editor, borrable, &registry));
+    CHECK(registry.getObjectByID(idBorrable) == nullptr &&
+              editor.getGestorComandos()->puedeDeshacer(),
+          "el objeto queda borrado y el comando vive en el historial de undo");
+
+    // 2. Simula Play -> Stop: guardar snapshot de la escena sin el objeto y
+    //    restaurarlo en el mismo registry (con los mismos IDs).
+    serializer.save(dir.prefijo);
+    serializer.load(dir.pathTxt, dir.semiPath);
+    CHECK(registry.getObjectByID(idContenedor) != nullptr &&
+              registry.getObjectByID(idBorrable) == nullptr,
+          "el snapshot restaurado conserva el contenedor y no tiene el borrado");
+
+    // 3. Ctrl+Z despues de salir de Play debe restaurar el objeto bajo su padre.
+    editor.getGestorComandos()->deshacer();
+    GameObject* restaurado = registry.getObjectByID(idBorrable);
+    GameObject* padreRestaurado = registry.getObjectByID(idContenedor);
+    CHECK(restaurado != nullptr && padreRestaurado != nullptr &&
+              restaurado->getParentEntity() == padreRestaurado &&
+              std::string(restaurado->inputName) == "ElementoBorrable",
+          "Ctrl+Z tras Play->Stop restaura el objeto borrado bajo su padre original");
+}
+
+// --- Creacion contextual en Jerarquia: padre explicito vs espacio vacio (raiz) ---
+void creacionContextualEnJerarquia() {
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    GameObject* raiz = registry.getRoot();
+
+    GameObject* player = crearHijo(editor, raiz, "Player");
+    GameObject* hud = MenuCrearInterfaz::crear(
+        &editor, &registry, MenuCrearInterfaz::ElementoUI::Canvas, raiz, true);
+    CHECK(hud && hud->getParentEntity() == raiz,
+          "crear Canvas con padre explicito raiz cuelga directamente de la escena");
+
+    // 1. Con `hud` seleccionado, crear en espacio vacio (padreExplicito = raiz)
+    //    NO anida dentro de `hud`: crea un Canvas nuevo directo bajo la raiz.
+    editor.selectObject(hud);
+    GameObject* textoEnVacio = MenuCrearInterfaz::crear(
+        &editor, &registry, MenuCrearInterfaz::ElementoUI::Texto, raiz, true);
+    CHECK(textoEnVacio != nullptr &&
+              textoEnVacio->getParentEntity() != hud &&
+              textoEnVacio->getParentEntity() != nullptr &&
+              textoEnVacio->getParentEntity()->getParentEntity() == raiz,
+          "click derecho en vacio crea UI bajo la escena aunque otro Canvas este seleccionado");
+
+    // 2. Click derecho sobre `hud` (padreExplicito = hud) anida directamente en `hud`
+    //    aunque otro objeto este seleccionado.
+    editor.selectObject(player);
+    GameObject* textoEnHud = MenuCrearInterfaz::crear(
+        &editor, &registry, MenuCrearInterfaz::ElementoUI::Texto, hud, true);
+    CHECK(textoEnHud != nullptr && textoEnHud->getParentEntity() == hud,
+          "click derecho sobre un Canvas anida el elemento UI directamente como su hijo");
+
+    // 3. Click derecho sobre `player` -> Nuevo objeto simple anida bajo `player`
+    //    y se deshace con Ctrl+Z.
+    auto cmdSimple = std::make_unique<CrearObjetoComando>(
+        &editor, &registry, GameObjectFactory::createSimpleObject(raiz), player);
+    const int idEsperado = -1;
+    (void)idEsperado;
+    CrearObjetoComando* refCmd = cmdSimple.get();
+    editor.getGestorComandos()->ejecutar(std::move(cmdSimple));
+    GameObject* hijoPlayer = registry.getObjectByID(refCmd->idCreado());
+    CHECK(hijoPlayer != nullptr && hijoPlayer->getParentEntity() == player,
+          "crear objeto simple sobre otro objeto lo anida automaticamente");
+
+    // 4. Click derecho sobre `player` -> Interfaz > Canvas anida el Canvas bajo `player`.
+    GameObject* canvasEnPlayer = MenuCrearInterfaz::crear(
+        &editor, &registry, MenuCrearInterfaz::ElementoUI::Canvas, player, true);
+    CHECK(canvasEnPlayer != nullptr && canvasEnPlayer->getParentEntity() == player,
+          "crear Canvas sobre un objeto lo anida como hijo de ese objeto");
+}
+
+// --- Mensajes de consola de scripts se persisten en RegistroDiagnosticos ---
+void consolaScriptsPersisteEnRegistro() {
+    CarpetaCanvas dir("funshi_consola_scripts");
+    const std::filesystem::path logPrevio = RegistroDiagnosticos::global().archivo();
+    const std::string proyectoPrevio = RegistroDiagnosticos::global().proyecto();
+    RegistroDiagnosticos::global().cambiarArchivo(
+        fs::path(dir.prefijo) / "diagnosticos_test.jsonl", "TestProyecto");
+
+    MotorScript::tablaApi()->imprimirConsola("Control Play: Boton pulsado");
+    const auto eventos = RegistroDiagnosticos::global().ultimos(10);
+    bool encontrado = false;
+    for (const EventoDiagnostico& e : eventos) {
+        if (e.modulo == "Script" && e.mensaje == "Control Play: Boton pulsado" &&
+            e.nivel == NivelDiagnostico::Informacion) {
+            encontrado = true;
+            break;
+        }
+    }
+    CHECK(encontrado,
+          "imprimirConsola registra el mensaje en RegistroDiagnosticos para Consola -> Registro");
+
+    RegistroDiagnosticos::global().cambiarArchivo(logPrevio, proyectoPrevio);
+}
+
+// --- Guardar en edicion conserva referencias de objetos y componentes en Script ---
+void scriptConservaReferenciasObjetoAlGuardar() {
+    CarpetaCanvas dir("funshi_script_refs_save");
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    SceneSerializer serializer(&registry, &editor, &assets);
+
+    GameObject* raiz = registry.getRoot();
+    GameObject* boton = crearHijo(editor, raiz, "BotonJugar");
+    (void)boton;
+    GameObject* menu = crearHijo(editor, raiz, "Menu");
+    auto script = std::make_unique<Script>();
+    script->setDllPath("/tmp/Menu.java");
+
+    ReflejoScripts::ValorCampo vObj;
+    vObj.nombre = "botonJugar";
+    vObj.tag = ReflejoScripts::TagTipo::Objeto;
+    vObj.contenido = std::string("BotonJugar");
+
+    ReflejoScripts::ValorCampo vComp;
+    vComp.nombre = "hud";
+    vComp.tag = ReflejoScripts::TagTipo::Componente;
+    vComp.contenido = std::string("Gui_Stats");
+
+    script->obtenerValores() = {vObj, vComp};
+    menu->addComponent(std::move(script));
+
+    // Guardar sin resolver activo (como ocurre en modo edicion con g_escena=null)
+    ReflejoScripts::fijarResolverObjetos({});
+    serializer.save(dir.prefijo);
+
+    SceneRegistry recargada;
+    EditorController editor2(&recargada, nullptr, &events, &assets);
+    SceneSerializer serializer2(&recargada, &editor2, &assets);
+    serializer2.load(dir.pathTxt, dir.semiPath);
+
+    GameObject* menu2 = buscarPorNombre(recargada.getRoot(), "Menu");
+    Script* script2 = menu2 ? menu2->getComponent<Script>() : nullptr;
+    CHECK(script2 && script2->obtenerValores().size() == 2 &&
+              script2->obtenerValores()[0].tag == ReflejoScripts::TagTipo::Objeto &&
+              script2->obtenerValores()[0].como<std::string>() == "BotonJugar" &&
+              script2->obtenerValores()[1].tag == ReflejoScripts::TagTipo::Componente &&
+              script2->obtenerValores()[1].como<std::string>() == "Gui_Stats",
+          "guardar y recargar en edicion preserva los objetos/componentes asignados por drag&drop en Script");
+}
+
+// --- Tabulado automatico en el editor de texto nativo ---
+void autoIndentacionEditorTexto() {
+    TextEditor ed;
+    ed.SetLanguageDefinition(TextEditor::LanguageDefinition::CPlusPlus());
+    ed.SetTabSize(4);
+    ed.SetText("void f() {}");
+    // Cursor justo entre '{' y '}' (columna 10)
+    ed.SetCursorPosition(TextEditor::Coordinates(0, 10));
+    ed.EnterCharacter('\n', false);
+    const std::string dividido = ed.GetText();
+    CHECK(dividido == "void f() {\n    \n}\n",
+          "Enter entre { y } indenta el bloque y baja el cierre alineado");
+    CHECK(ed.GetCursorPosition().mLine == 1 && ed.GetCursorPosition().mColumn == 4,
+          "el cursor queda indentado dentro del bloque tras Enter");
+
+    ed.Undo();
+    CHECK(ed.GetText() == "void f() {}\n",
+          "Ctrl+Z deshace por completo el Enter con auto-indentacion");
+
+    // Escribir '}' en una linea con sangria vacia desindenta un nivel
+    ed.SetText("void f() {\n    ");
+    ed.SetCursorPosition(TextEditor::Coordinates(1, 4));
+    ed.EnterCharacter('}', false);
+    CHECK(ed.GetText() == "void f() {\n}\n",
+          "escribir } al inicio de una linea indentada desindenta automaticamente");
 }
