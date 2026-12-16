@@ -27,6 +27,7 @@
 #endif
 
 #include "ProjectPaths.h"
+#include "Proyecto/RegistroProyectos.h"
 
 #include <cctype>
 #include <cstdlib>
@@ -434,8 +435,24 @@ std::string directorioToolchains() {
     return directorioBase() + "/Toolchains";
 }
 
+std::string rutaRegistroProyectos() {
+    return directorioProyects() + "/" + RegistroProyectos::kNombreArchivo;
+}
+
+std::string directorioProyectoEn(const std::string& ubicacionPadre,
+                                 const std::string& nombreProyecto) {
+    const std::string nombre = nombreProyecto.empty() ? "Nuevo Proyecto" : nombreProyecto;
+    if (ubicacionPadre.empty()) return directorioProyects() + "/" + nombre;
+    const std::string basePadre = RegistroProyectos::normalizarRuta(ubicacionPadre);
+    if (basePadre.empty()) return directorioProyects() + "/" + nombre;
+    return (fs::path(basePadre) / nombre).string();
+}
+
 std::string directorioProyecto(const std::string& nombreProyecto) {
     const std::string nombre = nombreProyecto.empty() ? "Nuevo Proyecto" : nombreProyecto;
+    if (auto registrada = RegistroProyectos::buscarRuta(nombre)) {
+        if (!registrada->empty()) return *registrada;
+    }
     return directorioProyects() + "/" + nombre;
 }
 

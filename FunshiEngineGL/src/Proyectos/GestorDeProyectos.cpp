@@ -26,6 +26,8 @@
 #include "../Scenes/GameScene.h"
 #include "../Scenes/Serializacion/RutasReescritura.h"
 #include "../GUI/MenusGUI/TextosImportar.h"
+#include "../Configuracion/ProjectManager.h"
+#include "../Configuracion/ProjectPaths.h"
 #include "../Configuracion/Proyecto/ImportarProyecto.h"
 #include "../Localizacion/Localizacion.h"
 #include "../Diagnosticos/RegistroDiagnosticos.h"
@@ -118,8 +120,11 @@ void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
         const std::string aRenombrar = menu_->getProyectoARenombrar();
         if (!aRenombrar.empty()) {
             // Flujo de renombre (click derecho -> Editar nombre).
+            const fs::path rutaOrigen(EditorConfig::directorioProyecto(aRenombrar));
+            const fs::path rutaDestinoRenombre = rutaOrigen.parent_path() / nombreMenu;
             const bool destinoExiste =
-                fs::exists(EditorConfig::directorioProyecto(nombreMenu));
+                ProjectManager::buscarProyecto(nombreMenu).has_value() ||
+                fs::exists(rutaDestinoRenombre);
             if (!destinoExiste) {
                 // Guardar el estado vigente ANTES de mover la carpeta
                 // (la vieja desaparece); luego renombrar y entrar.
@@ -139,6 +144,7 @@ void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
                         guardarEstadoActivo();
                         entrar(nombreMenu);
                     }
+                    menu_->actualizarProyectos();
                 } else {
                     // Fallo de E/S: no renombrar, no conmutar.
                     menu_->limpiarProyectoARenombrar();
@@ -150,22 +156,31 @@ void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
                 entrar(nombreMenu);
             }
         } else {
-            const bool destinoExiste =
-                fs::exists(EditorConfig::directorioProyecto(nombreMenu));
             const MenuModel::AccionProyecto accion =
                 menu_->getAccionProyecto();
             const bool esCrear = accion == MenuModel::AccionProyecto::Crear;
+            const std::string ubicacionCrear = menu_->getUbicacionCrearProyecto();
+            const std::string rutaDestino =
+                esCrear ? ProjectPaths::directorioProyectoEn(ubicacionCrear, nombreMenu)
+                        : EditorConfig::directorioProyecto(nombreMenu);
+            const bool destinoExiste =
+                fs::exists(rutaDestino) ||
+                (esCrear && ProjectManager::buscarProyecto(nombreMenu).has_value());
             bool proceder = true;
             bool crearNuevo = false;
             if (esCrear && destinoExiste) {
                 // Defensa: el dialogo de creacion ya bloquea nombres repetidos.
                 // Si una carrera creo la carpeta entre medio, no se pisa su
-                // configuracion: se avisa y se abre la existente.
+                // configuracion: se avisa y se abre la existente si esta registrada.
                 std::cerr << "[proyectos] '" << nombreMenu
                           << "' ya existe: no se crea\n";
                 if (auto* status = gui_->getStatusBarGUI())
                     status->mostrarMensaje(
                         Localizacion::tr(Texto::ElProyectoYaExisteNo));
+                if (!ProjectManager::buscarProyecto(nombreMenu).has_value()) {
+                    menu_->setNombreProyecto(proyectoActual_);
+                    proceder = false;
+                }
             } else if (!destinoExiste && !esCrear) {
                 // Abrir (o un nombre sin accion explicita) hacia una carpeta
                 // inexistente no debe inventar un proyecto nuevo en silencio.
@@ -174,6 +189,7 @@ void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
                 if (auto* status = gui_->getStatusBarGUI())
                     status->mostrarMensaje(
                         Localizacion::tr(Texto::ElProyectoNoExisteNo));
+                menu_->setNombreProyecto(proyectoActual_);
                 proceder = false;
             } else if (esCrear) {
                 crearNuevo = true;
@@ -184,15 +200,28 @@ void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
                 // ambos proyectos).
                 guardarEstadoActivo();
                 if (crearNuevo) {
-                    // Proyecto nuevo: partir de los defaults de un proyecto sin
-                    // configuracion y persistir la dimension elegida ANTES de
-                    // entrar, para que cargarProyecto no la reemplace con su
+                    // Proyecto nuevo: crear en la ubicacion elegida, registrar
+                    // en proyectos.json y persistir la dimension elegida ANTES
+                    // de entrar, para que cargarProyecto no la reemplace con su
                     // default (3D).
-                    config_.cargarProyecto(nombreMenu);
-                    config_.datos().dimension = menu_->getDimensionProyecto();
-                    config_.guardarProyecto(nombreMenu);
+                    std::error_code ecCrear;
+                    if (!ProjectManager::crearProyectoNuevo(nombreMenu, ecCrear, ubicacionCrear)) {
+                        std::cerr << "[proyectos] error al crear '" << nombreMenu
+                                  << "' en '" << rutaDestino << "': " << ecCrear.message() << "\n";
+                        menu_->setNombreProyecto(proyectoActual_);
+                        proceder = false;
+                    } else {
+                        config_.cargarProyecto(nombreMenu);
+                        config_.datos().dimension = menu_->getDimensionProyecto();
+                        config_.guardarProyecto(nombreMenu);
+                    }
                 }
-                entrar(nombreMenu);
+                if (proceder) {
+                    entrar(nombreMenu);
+                    menu_->setNombreProyecto(nombreMenu);
+                    config_.guardarGeneral();
+                    menu_->actualizarProyectos();
+                }
             }
         }
     } else {
@@ -202,42 +231,40 @@ void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
     // La intencion se consume en cada sincronizacion, se convierta o no en
     // cambio de proyecto (una defensa avisa y no entra).
     menu_->limpiarAccionProyecto();
+    menu_->limpiarUbicacionCrearProyecto();
 }
 
 void GestorDeProyectos::eliminarProyectoDesdeMenu() {
-    // Eliminacion de proyecto (click derecho -> Eliminar proyecto),
-    // confirmada desde el modal. Consumo unico por confirmacion: se borra la
-    // carpeta de disco y, si era el proyecto activo, se vuelve al estado "sin
-    // proyecto" del primer arranque. La escena en memoria se descarta con la
-    // proxima carga de escena y al salir no se guarda (guardia
-    // `if (!proyectoActual_.empty())` de guardarProyectoCompleto); el
-    // explorador queda apuntando a un src inexistente hasta que se elija otro
-    // proyecto (mismo estado que sin proyecto elegido).
-    if (const std::string& aEliminar = menu_->getProyectoAEliminar();
-        !aEliminar.empty()) {
-        const bool eraActivo = (aEliminar == proyectoActual_);
+    auto limpiarActivoSiCorresponde = [this](const std::string& nombre) {
+        if (nombre != proyectoActual_) return;
+        proyectoActual_.clear();
+        RegistroDiagnosticos::global().usarProyecto("");
+        config_.datos().nombreProyecto.clear();
+        config_.datos().dimension = DimensionProyecto::TresD;
+        config_.guardarGeneral();
+        menu_->setNombreProyecto("");
+        EditorConfig::limpiarRaizAssets();
+        layout_.aplicarProyecto("");
+        if (alCambiarProyecto_) alCambiarProyecto_();
+    };
+
+    if (const std::string aEliminar = menu_->getProyectoAEliminar(); !aEliminar.empty()) {
         if (EditorConfig::eliminarProyecto(aEliminar)) {
             config_.datos().perfilesAtajos.eliminarProyecto(aEliminar);
             menu_->setPerfilesAtajos(config_.datos().perfilesAtajos);
             config_.solicitarGuardadoGeneral();
-            if (eraActivo) {
-                proyectoActual_.clear();
-                // Sin proyecto: vuelve el log global.
-                RegistroDiagnosticos::global().usarProyecto("");
-                config_.datos().nombreProyecto.clear();
-                config_.datos().dimension = DimensionProyecto::TresD;
-                config_.guardarGeneral();
-                menu_->setNombreProyecto("");
-                // Sin proyecto: las rutas se guardan/cargan sin relativizar
-                // (passthrough) hasta elegir uno nuevo.
-                EditorConfig::limpiarRaizAssets();
-                // Olvidar el layout del proyecto borrado: ImGui no debe
-                // reescribirlo (ni recrear su folder) al salir.
-                layout_.aplicarProyecto("");
-                if (alCambiarProyecto_) alCambiarProyecto_();
-            }
+            limpiarActivoSiCorresponde(aEliminar);
+            menu_->actualizarProyectos();
         }
         menu_->limpiarProyectoAEliminar();
+    }
+
+    if (const std::string aDesvincular = menu_->getProyectoADesvincular(); !aDesvincular.empty()) {
+        if (ProjectManager::desvincularProyecto(aDesvincular)) {
+            limpiarActivoSiCorresponde(aDesvincular);
+            menu_->actualizarProyectos();
+        }
+        menu_->limpiarProyectoADesvincular();
     }
 }
 
@@ -246,10 +273,12 @@ void GestorDeProyectos::importarProyectoDesdeMenu() {
     if (pedido.carpeta.empty()) return;
     menu_->limpiarImportacion();
 
-    // Se vuelve a analizar en el momento de copiar: entre la eleccion y el
+    // Se vuelve a analizar en el momento de importar: entre la eleccion y el
     // clic el origen pudo cambiar en disco.
-    const ImportarProyecto::Origen origen = ImportarProyecto::analizar(pedido.carpeta);
-    const ImportarProyecto::Problema problema = ImportarProyecto::importar(origen, pedido.nombre);
+    const ImportarProyecto::Origen origen = ImportarProyecto::analizarParaRegistro(pedido.carpeta);
+    const ImportarProyecto::Problema problema =
+        pedido.copiar ? ImportarProyecto::importarEn(origen, pedido.nombre, pedido.destinoPadre)
+                      : ImportarProyecto::vincular(origen, pedido.nombre);
 
     MenuModel::ResultadoImportar resultado;
     resultado.hay = true;
@@ -258,7 +287,13 @@ void GestorDeProyectos::importarProyectoDesdeMenu() {
     resultado.nombre = pedido.nombre;
     menu_->setResultadoImportacion(resultado);
     if (resultado.exito) {
-        std::cerr << "[proyectos] importado '" << pedido.nombre << "' desde " << origen.carpeta << "\n";
+        std::cerr << "[proyectos] " << (pedido.copiar ? "importado (copia)" : "vinculado")
+                  << " '" << pedido.nombre << "' desde " << origen.carpeta << "\n";
+        guardarEstadoActivo();
+        entrar(pedido.nombre);
+        menu_->setNombreProyecto(pedido.nombre);
+        config_.guardarGeneral();
+        menu_->actualizarProyectos();
     } else {
         std::cerr << "[proyectos] no se pudo importar desde " << pedido.carpeta << "\n";
     }

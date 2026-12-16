@@ -23,6 +23,7 @@
 
 #include "../ProjectPaths.h"
 #include "ArchivoProyecto.h"
+#include "RegistroProyectos.h"
 
 namespace fs = std::filesystem;
 
@@ -124,6 +125,15 @@ Origen analizar(const std::string& ruta) {
     return analizar(ruta, ProjectPaths::directorioProyects());
 }
 
+Origen analizarParaRegistro(const std::string& ruta, const std::string& rutaRegistro) {
+    Origen origen = analizar(ruta, std::string());
+    if (!origen.valido()) return origen;
+    if (RegistroProyectos::buscarPorRuta(origen.carpeta, rutaRegistro).has_value()) {
+        origen.problema = Problema::YaEstaEnProyectos;
+    }
+    return origen;
+}
+
 Problema validarNombre(const std::string& nombre, const std::string& raizProyectos) {
     // Un nombre que empieza con '.' quedaria oculto y choca con la carpeta
     // temporal de la copia.
@@ -196,7 +206,86 @@ Problema importar(const Origen& origen, const std::string& nombreDestino,
 }
 
 Problema importar(const Origen& origen, const std::string& nombreDestino) {
-    return importar(origen, nombreDestino, ProjectPaths::directorioProyects());
+    return importarEn(origen, nombreDestino, ProjectPaths::directorioProyects());
+}
+
+Problema importarEn(const Origen& origen, const std::string& nombreDestino,
+                    const std::string& ubicacionDestino,
+                    const std::string& rutaRegistro) {
+    if (!origen.valido()) return origen.problema;
+    if (!ProjectPaths::esNombreValido(nombreDestino) || nombreDestino[0] == '.')
+        return Problema::NombreInvalido;
+
+    if (auto existente = RegistroProyectos::buscarRuta(nombreDestino, rutaRegistro);
+        existente && esDirectorio(fs::path(*existente))) {
+        return Problema::NombreRepetido;
+    }
+
+    const std::string destinoBase =
+        ubicacionDestino.empty() ? ProjectPaths::directorioProyects()
+                                 : RegistroProyectos::normalizarRuta(ubicacionDestino);
+    if (destinoBase.empty()) return Problema::ErrorCopia;
+
+    const Problema res = importar(origen, nombreDestino, destinoBase);
+    if (res != Problema::Ninguno) return res;
+
+    const std::string carpetaDestino = (fs::path(destinoBase) / nombreDestino).string();
+    std::string errorReg;
+    if (!RegistroProyectos::registrar(nombreDestino, carpetaDestino, errorReg, rutaRegistro))
+        return Problema::ErrorCopia;
+    return Problema::Ninguno;
+}
+
+Problema vincular(const Origen& origen, const std::string& nombreDestino,
+                  const std::string& rutaRegistro) {
+    if (!origen.valido()) return origen.problema;
+    if (!ProjectPaths::esNombreValido(nombreDestino) || nombreDestino[0] == '.')
+        return Problema::NombreInvalido;
+
+    if (RegistroProyectos::buscarPorRuta(origen.carpeta, rutaRegistro).has_value())
+        return Problema::YaEstaEnProyectos;
+
+    if (auto existente = RegistroProyectos::buscarRuta(nombreDestino, rutaRegistro);
+        existente && esDirectorio(fs::path(*existente))) {
+        return Problema::NombreRepetido;
+    }
+
+    const fs::path carpeta(origen.carpeta);
+    std::error_code ec;
+    if (!esDirectorio(carpeta)) return Problema::NoExiste;
+
+    // Si se pide vincular con otro nombre, ajustar src<Nombre> y el .fnep en sitio.
+    if (nombreDestino != origen.nombre) {
+        const fs::path srcViejo = carpeta / ProjectPaths::nombreRaizSrc(origen.nombre);
+        const fs::path srcNuevo = carpeta / ProjectPaths::nombreRaizSrc(nombreDestino);
+        if (!esDirectorio(srcViejo) || fs::exists(srcNuevo, ec)) return Problema::ErrorCopia;
+        ec.clear();
+        fs::rename(srcViejo, srcNuevo, ec);
+        if (ec) return Problema::ErrorCopia;
+
+        for (fs::directory_iterator it(carpeta, ec), fin; !ec && it != fin; it.increment(ec)) {
+            if (it->path().extension() == ".fnep") {
+                std::error_code ignorado;
+                fs::remove(it->path(), ignorado);
+            }
+        }
+    }
+
+    const fs::path fnepFinal = carpeta / (nombreDestino + ".fnep");
+    ec.clear();
+    if (nombreDestino != origen.nombre || !fs::exists(fnepFinal, ec)) {
+        ArchivoProyecto::Datos datos;
+        datos.nombre = nombreDestino;
+        datos.motor = origen.motor;
+        std::string errorFnep;
+        if (!ArchivoProyecto::escribir(fnepFinal.string(), datos, errorFnep))
+            return Problema::ErrorCopia;
+    }
+
+    std::string errorReg;
+    if (!RegistroProyectos::registrar(nombreDestino, carpeta.string(), errorReg, rutaRegistro))
+        return Problema::ErrorCopia;
+    return Problema::Ninguno;
 }
 
 }  // namespace ImportarProyecto

@@ -84,6 +84,7 @@ list(REMOVE_ITEM SOURCES
     ${SRC_DIR}/Configuracion/ProjectManager.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ArchivoProyecto.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ImportarProyecto.cpp
+    ${SRC_DIR}/Configuracion/Proyecto/RegistroProyectos.cpp
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
     ${SRC_DIR}/Diagnosticos/RegistroDiagnosticos.cpp
@@ -107,6 +108,7 @@ add_library(funshi_project_core STATIC
     ${SRC_DIR}/Configuracion/ProjectManager.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ArchivoProyecto.cpp
     ${SRC_DIR}/Configuracion/Proyecto/ImportarProyecto.cpp
+    ${SRC_DIR}/Configuracion/Proyecto/RegistroProyectos.cpp
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/Configuracion/UbicacionMotor.cpp)
 target_include_directories(funshi_project_core PUBLIC ${SRC_DIR}
@@ -2042,6 +2044,16 @@ set_target_properties(importar-proyecto-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME importar-proyecto-tests COMMAND importar-proyecto-tests)
+
+# Registro persistente de proyectos (proyectos.json) y ubicaciones externas.
+add_executable(registro-proyectos-tests ${FUNSHI_TESTS_CI_DIR}/RegistroProyectosTests.cpp)
+target_link_libraries(registro-proyectos-tests PRIVATE funshi_project_core)
+set_target_properties(registro-proyectos-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME registro-proyectos-tests COMMAND registro-proyectos-tests)
 
 # Runner de procesos sin shell (Proceso, H-3 nivel 2): round-trip de argv con
 # argumentos hostiles (espacios, &, comilla, barra final, vacio) relanzando

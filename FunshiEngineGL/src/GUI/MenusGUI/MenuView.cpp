@@ -214,6 +214,10 @@ void MenuView::renderizarPrincipal() {
                 ImGui::TextDisabled("%s  \xC2\xB7  %s", tipo, modificado);
             }
             ImGui::EndGroup();
+            const std::string& rutaProyecto = model->getRutaDeProyecto(nombre);
+            if (!rutaProyecto.empty() && ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("%s", rutaProyecto.c_str());
+            }
         }
         ImGui::Dummy(ImVec2(0.0f, Ui::px(2.0f)));
         ImGui::BeginDisabled(sinProyectoElegido);

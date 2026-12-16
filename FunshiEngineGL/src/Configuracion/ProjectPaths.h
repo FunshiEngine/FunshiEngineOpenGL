@@ -94,7 +94,17 @@ std::string directorioConfiguraciones();
 std::string directorioExportaciones();
 std::string directorioToolchains();
 
-// Proyecto especifico: <Proyects>/<nombre>
+// Archivo persistente con el indice de proyectos y sus ubicaciones en disco:
+// <Proyects>/proyectos.json
+std::string rutaRegistroProyectos();
+
+// Carpeta de un proyecto dentro de una ubicacion padre elegida:
+// <ubicacionPadre>/<nombre> (si ubicacionPadre esta vacia, usa directorioProyects()).
+std::string directorioProyectoEn(const std::string& ubicacionPadre,
+                                 const std::string& nombreProyecto);
+
+// Proyecto especifico: resuelve desde proyectos.json si esta registrado,
+// o cae al respaldo historico <Proyects>/<nombre>.
 std::string directorioProyecto(const std::string& nombreProyecto);
 
 // Subcarpetas del proyecto
