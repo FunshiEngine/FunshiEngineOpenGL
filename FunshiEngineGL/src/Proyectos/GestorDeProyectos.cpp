@@ -23,12 +23,14 @@
 
 #include "../GUIManager/GUIManager.h"
 #include "../GUI/MenusGUI/MenuGUI.h"
+#include "../GUI/WindowNames.h"
 #include "../Scenes/GameScene.h"
 #include "../Scenes/Serializacion/RutasReescritura.h"
 #include "../GUI/MenusGUI/TextosImportar.h"
 #include "../Configuracion/ProjectManager.h"
 #include "../Configuracion/ProjectPaths.h"
 #include "../Configuracion/Proyecto/ImportarProyecto.h"
+#include "../Configuracion/Proyecto/RegistroProyectos.h"
 #include "../Localizacion/Localizacion.h"
 #include "../Diagnosticos/RegistroDiagnosticos.h"
 
@@ -48,6 +50,10 @@ void GestorDeProyectos::prepararProyectoAlArrancar() {
     if (proyectoActual_.empty())
         return;
     EditorConfig::asegurarEstructuraProyecto(proyectoActual_);
+    {
+        std::string errAcceso;
+        RegistroProyectos::marcarAcceso(proyectoActual_, errAcceso);
+    }
     // Cada proyecto tiene su propio log de la consola de estado.
     RegistroDiagnosticos::global().usarProyecto(proyectoActual_);
     // Recargar la configuracion del proyecto resuelto: al arrancar con
@@ -65,6 +71,7 @@ void GestorDeProyectos::prepararProyectoAlArrancar() {
     // de exportacion sale de ahi. Sin este reflejo, arrancar con --proyecto
     // dejaba el dialogo sin proyecto y la exportacion no se podia lanzar.
     reflejarProyectoEnMenuBar();
+    enfocarVistaEscenaAlEntrar();
     if (alCambiarProyecto_) alCambiarProyecto_();
 }
 
@@ -131,6 +138,9 @@ void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
                 if (aRenombrar == proyectoActual_)
                     guardarEstadoActivo();
                 if (EditorConfig::renombrarProyecto(aRenombrar, nombreMenu)) {
+                    if (menu_->getUltimoProyectoCreado() == aRenombrar) {
+                        menu_->setUltimoProyectoCreado(nombreMenu);
+                    }
                     config_.datos().perfilesAtajos.renombrarProyecto(aRenombrar, nombreMenu);
                     menu_->setPerfilesAtajos(config_.datos().perfilesAtajos);
                     config_.solicitarGuardadoGeneral();
@@ -218,6 +228,9 @@ void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
                 }
                 if (proceder) {
                     entrar(nombreMenu);
+                    if (crearNuevo) {
+                        menu_->setUltimoProyectoCreado(nombreMenu);
+                    }
                     menu_->setNombreProyecto(nombreMenu);
                     config_.guardarGeneral();
                     menu_->actualizarProyectos();
@@ -236,6 +249,9 @@ void GestorDeProyectos::sincronizarProyectoDesdeMenu() {
 
 void GestorDeProyectos::eliminarProyectoDesdeMenu() {
     auto limpiarActivoSiCorresponde = [this](const std::string& nombre) {
+        if (menu_->getUltimoProyectoCreado() == nombre) {
+            menu_->setUltimoProyectoCreado("");
+        }
         if (nombre != proyectoActual_) return;
         proyectoActual_.clear();
         RegistroDiagnosticos::global().usarProyecto("");
@@ -303,6 +319,20 @@ void GestorDeProyectos::procesarCargaIniDiferida() {
     layout_.procesarCargaDiferida();
 }
 
+void GestorDeProyectos::enfocarVistaEscenaAlEntrar() {
+    if (gui_) {
+        gui_->setEspacioActivo(EspacioTrabajoEditor::Escena);
+        // Al abrir un proyecto, evitar que un Editor de texto vacio/flotante
+        // tape la Vista de escena como primer panel visible.
+        gui_->setEstadoVentana(WindowNames::EditorTexto, false);
+    }
+    layout_.pedirFocoVistaEscena();
+}
+
+void GestorDeProyectos::aplicarFocoVistaEscenaSiPendiente() {
+    layout_.aplicarFocoVistaEscenaSiPendiente();
+}
+
 void GestorDeProyectos::reflejarProyectoEnMenuBar() const {
     // Actualizar proyecto actual en el menu bar para exportación (solo si hay
     // un proyecto: sin el no se pone ningun nombre).
@@ -350,6 +380,10 @@ void GestorDeProyectos::guardarEstadoActivo() {
 void GestorDeProyectos::entrar(const std::string& destino) {
     // Cambiar al nuevo proyecto
     proyectoActual_ = destino;
+    {
+        std::string errAcceso;
+        RegistroProyectos::marcarAcceso(proyectoActual_, errAcceso);
+    }
     // Cada proyecto tiene su propio log de la consola de estado.
     RegistroDiagnosticos::global().usarProyecto(proyectoActual_);
     // Contexto de rutas de la serializacion: la raiz de assets del proyecto
@@ -375,6 +409,7 @@ void GestorDeProyectos::entrar(const std::string& destino) {
     config_.cargarProyecto(proyectoActual_);
     cargarIndiceEscenas();
     gui_->restaurarEstadosVentanas(config_.datos().estadoVentanas);
+    enfocarVistaEscenaAlEntrar();
     // La dimension recien se conoce con la config cargada.
     reflejarProyectoEnMenuBar();
 
