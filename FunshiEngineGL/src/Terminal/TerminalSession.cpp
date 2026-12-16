@@ -104,10 +104,12 @@ bool TerminalSession::iniciar(const std::string& shell,
         if (shell == "cmd.exe") linea += L" /Q";
         else if (shell == "powershell.exe") linea += L" -NoLogo -NoExit";
         else if (shell == "pwsh.exe") linea += L" -NoLogo -NoExit";
-        // Construir bloque de entorno Unicode heredado garantizando
+        // Construir bloque de entorno Unicode heredado (ordenado por nombre
+        // sin distinguir mayusculas, como exige CreateProcessW) garantizando
         // TERM=xterm-256color y COLORTERM=truecolor para TUIs modernas.
         std::vector<wchar_t> bloqueEntorno;
         if (LPWCH rawEnv = GetEnvironmentStringsW()) {
+            std::vector<std::wstring> entradas;
             bool tieneTerm = false;
             bool tieneColorTerm = false;
             for (const wchar_t* p = rawEnv; *p != L'\0'; p += wcslen(p) + 1) {
@@ -123,24 +125,34 @@ bool TerminalSession::iniciar(const std::string& shell,
                     entrada = L"COLORTERM=truecolor";
                     tieneColorTerm = true;
                 }
-                bloqueEntorno.insert(bloqueEntorno.end(), entrada.begin(), entrada.end());
-                bloqueEntorno.push_back(L'\0');
+                entradas.push_back(std::move(entrada));
             }
             FreeEnvironmentStringsW(rawEnv);
-            if (!tieneTerm) {
-                const std::wstring s = L"TERM=xterm-256color";
-                bloqueEntorno.insert(bloqueEntorno.end(), s.begin(), s.end());
-                bloqueEntorno.push_back(L'\0');
-            }
-            if (!tieneColorTerm) {
-                const std::wstring s = L"COLORTERM=truecolor";
-                bloqueEntorno.insert(bloqueEntorno.end(), s.begin(), s.end());
+            if (!tieneTerm) entradas.emplace_back(L"TERM=xterm-256color");
+            if (!tieneColorTerm) entradas.emplace_back(L"COLORTERM=truecolor");
+            std::sort(entradas.begin(), entradas.end(),
+                      [](const std::wstring& a, const std::wstring& b) {
+                          auto nombre = [](const std::wstring& s) -> std::wstring {
+                              const std::size_t eq = s.find(L'=', s.empty() ? 0 : 1);
+                              return eq == std::wstring::npos ? s : s.substr(0, eq);
+                          };
+                          return _wcsicmp(nombre(a).c_str(), nombre(b).c_str()) < 0;
+                      });
+            for (const std::wstring& e : entradas) {
+                bloqueEntorno.insert(bloqueEntorno.end(), e.begin(), e.end());
                 bloqueEntorno.push_back(L'\0');
             }
             bloqueEntorno.push_back(L'\0');
         }
         STARTUPINFOEXW inicio{};
         inicio.StartupInfo.cb = sizeof(inicio);
+        // STARTF_USESTDHANDLES con handles nulos evita que la shell herede los
+        // pipes redirigidos del proceso padre (p. ej. freopen de logs o CTest)
+        // y fuerza que stdin/stdout/stderr se enlacen al ConPTY.
+        inicio.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        inicio.StartupInfo.hStdInput = nullptr;
+        inicio.StartupInfo.hStdOutput = nullptr;
+        inicio.StartupInfo.hStdError = nullptr;
         inicio.lpAttributeList = atributos;
         PROCESS_INFORMATION info{};
         const DWORD flagsCreacion =
