@@ -376,9 +376,66 @@ bool generarProyectoGradle(
     const std::string ndkVersionNombre =
         envLocal.tieneNdk() ? fs::path(envLocal.ndkRoot).filename().string() : std::string();
 
+    // 3b. Firma release Android (keystore.properties) e icono de launcher (mipmap).
+    const bool tieneFirmaRelease =
+        cfg.firma.habilitar && !cfg.firma.rutaKeystore.empty() &&
+        !cfg.firma.aliasClave.empty();
+    if (tieneFirmaRelease) {
+        std::string errFirma;
+        if (!IconoYFirmaExportacion::validarFirma(false, true, cfg.firma, errFirma)) {
+            errorOut = errFirma;
+            return false;
+        }
+        auto escaparProp = [](const std::string& s) {
+            std::string out;
+            out.reserve(s.size());
+            for (char c : s) {
+                if (c == '\\') out += "\\\\";
+                else if (c == '\n') out += "\\n";
+                else if (c == '\r') out += "\\r";
+                else out.push_back(c);
+            }
+            return out;
+        };
+        std::ostringstream kp;
+        kp << "storeFile=" << escaparRutaCMake(cfg.firma.rutaKeystore) << "\n"
+           << "storePassword=" << escaparProp(cfg.firma.passwordKeystore) << "\n"
+           << "keyAlias=" << escaparProp(cfg.firma.aliasClave) << "\n"
+           << "keyPassword="
+           << escaparProp(cfg.firma.passwordClave.empty() ? cfg.firma.passwordKeystore
+                                                          : cfg.firma.passwordClave)
+           << "\n";
+        if (!escribirArchivo(raiz / "keystore.properties", kp.str())) {
+            errorOut = "No se pudo escribir keystore.properties para firma Android.";
+            return false;
+        }
+        if (logFn) logFn("Firma release Android configurada (keystore.properties)");
+    }
+
+    bool tieneIconoAndroid = false;
+    if (!cfg.icono.rutaIcono.empty()) {
+        std::string errIcono;
+        if (!IconoYFirmaExportacion::validarIcono(cfg.icono, true, errIcono) ||
+            !IconoYFirmaExportacion::instalarIconoAndroid(
+                cfg.icono.rutaIcono, (mainDir / "res").string(), errIcono)) {
+            errorOut = errIcono;
+            return false;
+        }
+        tieneIconoAndroid = true;
+        if (logFn) logFn("Icono Android instalado en res/mipmap-*/ic_launcher.png");
+    }
+
     // 4. app/build.gradle.kts
     {
         std::ostringstream g;
+        if (tieneFirmaRelease) {
+            g << "import java.util.Properties\n"
+              << "import java.io.FileInputStream\n\n"
+              << "val keystoreProps = Properties().apply {\n"
+              << "    val f = rootProject.file(\"keystore.properties\")\n"
+              << "    if (f.exists()) load(FileInputStream(f))\n"
+              << "}\n\n";
+        }
         g << "plugins {\n"
           << "    id(\"com.android.application\")\n"
           << "    id(\"org.jetbrains.kotlin.android\")\n"
@@ -404,13 +461,29 @@ bool generarProyectoGradle(
           << "                arguments += listOf(\"-DFUNSHI_GLES3=ON\", \"-DBUILD_RUNTIME=ON\", \"-DANDROID_STL=c++_shared\")\n"
           << "            }\n"
           << "        }\n"
-          << "    }\n\n"
-          << "    buildTypes {\n"
-          << "        release {\n"
-          << "            signingConfig = signingConfigs.getByName(\"debug\")\n"
-          << "        }\n"
-          << "    }\n\n"
-          << "    buildFeatures {\n"
+          << "    }\n\n";
+        if (tieneFirmaRelease) {
+            g << "    signingConfigs {\n"
+              << "        create(\"release\") {\n"
+              << "            storeFile = file(keystoreProps.getProperty(\"storeFile\"))\n"
+              << "            storePassword = keystoreProps.getProperty(\"storePassword\")\n"
+              << "            keyAlias = keystoreProps.getProperty(\"keyAlias\")\n"
+              << "            keyPassword = keystoreProps.getProperty(\"keyPassword\")\n"
+              << "        }\n"
+              << "    }\n\n"
+              << "    buildTypes {\n"
+              << "        release {\n"
+              << "            signingConfig = signingConfigs.getByName(\"release\")\n"
+              << "        }\n"
+              << "    }\n\n";
+        } else {
+            g << "    buildTypes {\n"
+              << "        release {\n"
+              << "            signingConfig = signingConfigs.getByName(\"debug\")\n"
+              << "        }\n"
+              << "    }\n\n";
+        }
+        g << "    buildFeatures {\n"
           << "        prefab = true\n"
           << "    }\n\n"
           << "    externalNativeBuild {\n"
@@ -443,8 +516,12 @@ bool generarProyectoGradle(
           << "    <uses-feature android:glEsVersion=\"0x00030000\" android:required=\"true\" />\n"
           << "    <uses-permission android:name=\"android.permission.INTERNET\" />\n"
           << "    <application\n"
-          << "        android:label=\"" << appLabel << "\"\n"
-          << "        android:theme=\"@style/Theme.AppCompat.NoActionBar\"\n"
+          << "        android:label=\"" << appLabel << "\"\n";
+        if (tieneIconoAndroid) {
+            m << "        android:icon=\"@mipmap/ic_launcher\"\n"
+              << "        android:roundIcon=\"@mipmap/ic_launcher_round\"\n";
+        }
+        m << "        android:theme=\"@style/Theme.AppCompat.NoActionBar\"\n"
           << "        android:hasCode=\"true\"\n"
           << "        android:hardwareAccelerated=\"true\">\n"
           << "        <activity\n"
