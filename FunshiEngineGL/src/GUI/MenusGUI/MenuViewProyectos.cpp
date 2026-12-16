@@ -51,17 +51,254 @@ bool filaLista(const char* id, ImTextureID icono, const char* texto, const char*
     return clic && habilitada;
 }
 
-// Cuadrado blanco de la tarjeta 2D, en la zona de imagen de la tarjeta recien
-// dibujada (la mitad de arriba).
-void dibujarCuadrado2D() {
+ImU32 conAlfa(ImVec4 c, float alfa) {
+    c.w = alfa;
+    return ImGui::ColorConvertFloat4ToU32(c);
+}
+
+ImU32 mezclar(const ImVec4& a, const ImVec4& b, float t, float alfa = 1.0f) {
+    ImVec4 r(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, alfa);
+    return ImGui::ColorConvertFloat4ToU32(r);
+}
+
+// Ilustracion minimalista de escena 2D (plataformas laterales + personaje +
+// coleccionable + mini ejes X/Y) en la mitad superior de la tarjeta recien dibujada.
+void dibujarEscena2D(bool elegida) {
     const ImVec2 a = ImGui::GetItemRectMin();
     const ImVec2 b = ImGui::GetItemRectMax();
-    const float altoImagen = std::round((b.y - a.y) * 0.50f);
-    const float lado = std::round(altoImagen * 0.28f);
-    const ImVec2 c((a.x + b.x) * 0.5f, a.y + altoImagen * 0.5f);
-    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(c.x - lado, c.y - lado),
-                                              ImVec2(c.x + lado, c.y + lado),
-                                              IM_COL32(240, 240, 240, 255), Ui::px(3.0f));
+    const float w = b.x - a.x;
+    const float h = std::round((b.y - a.y) * 0.50f);
+    if (w <= 12.0f || h <= 12.0f) return;
+
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const Widgets::Paleta pal = Widgets::paleta();
+    const ImVec4 txt = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+    const ImVec4 acento = ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive);
+    const ImVec4 fondo = pal.cabecera;
+
+    const float pad = Ui::px(2.0f);
+    dl->PushClipRect(ImVec2(a.x + pad, a.y + pad), ImVec2(b.x - pad, a.y + h - 1.0f), true);
+
+    const auto pt = [&](float nx, float ny) { return ImVec2(a.x + w * nx, a.y + h * ny); };
+
+    // Colinas planas muy suaves al fondo (sensacion de escenario 2D sin ruido).
+    const ImU32 colFondo1 = mezclar(fondo, txt, 0.08f, 1.0f);
+    const ImU32 colFondo2 = mezclar(fondo, txt, 0.13f, 1.0f);
+    const ImVec2 colinaIzq[] = {pt(0.00f, 0.84f), pt(0.18f, 0.54f), pt(0.38f, 0.84f)};
+    const ImVec2 colinaDer[] = {pt(0.46f, 0.84f), pt(0.66f, 0.48f), pt(0.90f, 0.84f)};
+    dl->AddConvexPolyFilled(colinaIzq, 3, colFondo1);
+    dl->AddConvexPolyFilled(colinaDer, 3, colFondo2);
+
+    // Nube minimalista plana arriba a la izquierda (libre del check de arriba-derecha).
+    const ImU32 colNube = conAlfa(txt, 0.13f);
+    dl->AddRectFilled(pt(0.14f, 0.22f), pt(0.30f, 0.30f), colNube, Ui::px(4.0f));
+    dl->AddCircleFilled(pt(0.19f, 0.22f), Ui::px(5.0f), colNube);
+    dl->AddCircleFilled(pt(0.25f, 0.23f), Ui::px(4.0f), colNube);
+
+    // Suelo plano inferior y dos plataformas escalonadas.
+    const ImU32 colSuelo = mezclar(fondo, txt, 0.28f, 1.0f);
+    const ImU32 colBordeSuelo = mezclar(fondo, txt, 0.46f, 1.0f);
+    const float ySuelo = a.y + h * 0.80f;
+    dl->AddRectFilled(ImVec2(a.x, ySuelo), ImVec2(b.x, a.y + h), colSuelo);
+    dl->AddLine(ImVec2(a.x, ySuelo), ImVec2(b.x, ySuelo), colBordeSuelo, Ui::px(1.5f));
+
+    // Plataforma media (izquierda-centro) y plataforma alta (derecha).
+    const float radPlat = Ui::px(2.5f);
+    const ImVec2 p1a = pt(0.24f, 0.62f), p1b = pt(0.48f, 0.69f);
+    const ImVec2 p2a = pt(0.58f, 0.46f), p2b = pt(0.80f, 0.53f);
+    dl->AddRectFilled(p1a, p1b, colSuelo, radPlat);
+    dl->AddLine(ImVec2(p1a.x + radPlat, p1a.y), ImVec2(p1b.x - radPlat, p1a.y),
+                colBordeSuelo, Ui::px(1.5f));
+    dl->AddRectFilled(p2a, p2b, colSuelo, radPlat);
+    dl->AddLine(ImVec2(p2a.x + radPlat, p2a.y), ImVec2(p2b.x - radPlat, p2a.y),
+                colBordeSuelo, Ui::px(1.5f));
+
+    // Personaje 2D minimalista sobre la plataforma media (sombra + cuerpo + cabeza + ojos).
+    const float cx = a.x + w * 0.36f;
+    const float baseY = p1a.y;
+    const float bw = Ui::px(11.0f);
+    const float bh = Ui::px(14.0f);
+    const float rCabeza = Ui::px(5.2f);
+    dl->AddRectFilled(ImVec2(cx - bw * 0.55f, baseY - Ui::px(1.5f)),
+                      ImVec2(cx + bw * 0.55f, baseY + Ui::px(1.0f)),
+                      conAlfa(fondo, 0.55f), Ui::px(1.0f));
+    const ImU32 colCuerpo = elegida ? mezclar(txt, acento, 0.35f, 1.0f) : conAlfa(txt, 0.92f);
+    const ImU32 colCabeza = conAlfa(txt, 0.96f);
+    const ImU32 colOjo = conAlfa(fondo, 0.95f);
+    dl->AddRectFilled(ImVec2(cx - bw * 0.5f, baseY - bh),
+                      ImVec2(cx + bw * 0.5f, baseY - Ui::px(1.0f)), colCuerpo, Ui::px(4.0f));
+    const ImVec2 centroCabeza(cx, baseY - bh - rCabeza * 0.65f);
+    dl->AddCircleFilled(centroCabeza, rCabeza, colCabeza);
+    dl->AddCircleFilled(ImVec2(centroCabeza.x + Ui::px(1.2f), centroCabeza.y - Ui::px(0.5f)),
+                        Ui::px(1.1f), colOjo);
+    dl->AddCircleFilled(ImVec2(centroCabeza.x + Ui::px(3.5f), centroCabeza.y - Ui::px(0.5f)),
+                        Ui::px(1.1f), colOjo);
+
+    // Coleccionable / objetivo (rombo brillante) flotando sobre la plataforma alta.
+    const ImVec2 gemC(a.x + w * 0.69f, p2a.y - Ui::px(12.0f));
+    const float gr = Ui::px(5.5f);
+    dl->AddCircleFilled(gemC, gr * 1.55f, conAlfa(acento, 0.22f));
+    const ImVec2 rombo[] = {
+        ImVec2(gemC.x, gemC.y - gr),
+        ImVec2(gemC.x + gr * 0.78f, gemC.y),
+        ImVec2(gemC.x, gemC.y + gr),
+        ImVec2(gemC.x - gr * 0.78f, gemC.y),
+    };
+    dl->AddConvexPolyFilled(rombo, 4, conAlfa(acento, 0.95f));
+    dl->AddPolyline(rombo, 4, conAlfa(txt, 0.45f), ImDrawFlags_Closed, 1.0f);
+
+    // Mini ejes 2D (X, Y) discretos abajo a la izquierda.
+    const ImVec2 orig(a.x + Ui::px(12.0f), ySuelo - Ui::px(8.0f));
+    const float eje = Ui::px(11.0f);
+    dl->AddLine(orig, ImVec2(orig.x + eje, orig.y), Widgets::colorEje(0), Ui::px(1.5f));
+    dl->AddLine(orig, ImVec2(orig.x, orig.y - eje), Widgets::colorEje(1), Ui::px(1.5f));
+    dl->AddCircleFilled(orig, Ui::px(1.6f), conAlfa(txt, 0.75f));
+
+    dl->PopClipRect();
+}
+
+// Ilustracion minimalista de escena 3D (grilla en perspectiva + montanas low-poly +
+// bloque con volumen + personaje con sombra + objetivo lejano + mini ejes X/Y/Z).
+void dibujarEscena3D(bool elegida) {
+    const ImVec2 a = ImGui::GetItemRectMin();
+    const ImVec2 b = ImGui::GetItemRectMax();
+    const float w = b.x - a.x;
+    const float h = std::round((b.y - a.y) * 0.50f);
+    if (w <= 12.0f || h <= 12.0f) return;
+
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const Widgets::Paleta pal = Widgets::paleta();
+    const ImVec4 txt = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+    const ImVec4 acento = ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive);
+    const ImVec4 fondo = pal.cabecera;
+
+    const float pad = Ui::px(2.0f);
+    dl->PushClipRect(ImVec2(a.x + pad, a.y + pad), ImVec2(b.x - pad, a.y + h - 1.0f), true);
+
+    const float yHorizonte = a.y + h * 0.44f;
+    const ImVec2 fuga(a.x + w * 0.56f, yHorizonte);
+
+    // Plano del suelo con tono ligeramente distinto al cielo.
+    dl->AddRectFilled(ImVec2(a.x, yHorizonte), ImVec2(b.x, a.y + h),
+                      mezclar(fondo, txt, 0.05f, 1.0f));
+
+    // Montanas low-poly minimalistas (cara iluminada + cara en sombra) sobre el horizonte.
+    const ImU32 colLuzM = mezclar(fondo, txt, 0.22f, 1.0f);
+    const ImU32 colSombraM = mezclar(fondo, txt, 0.12f, 1.0f);
+    {
+        const ImVec2 pico(a.x + w * 0.26f, a.y + h * 0.16f);
+        const ImVec2 baseIzq(a.x + w * 0.06f, yHorizonte);
+        const ImVec2 cresta(a.x + w * 0.28f, yHorizonte);
+        const ImVec2 baseDer(a.x + w * 0.46f, yHorizonte);
+        const ImVec2 izq[] = {baseIzq, pico, cresta};
+        const ImVec2 der[] = {cresta, pico, baseDer};
+        dl->AddConvexPolyFilled(izq, 3, colLuzM);
+        dl->AddConvexPolyFilled(der, 3, colSombraM);
+    }
+    {
+        const ImVec2 pico(a.x + w * 0.68f, a.y + h * 0.22f);
+        const ImVec2 baseIzq(a.x + w * 0.50f, yHorizonte);
+        const ImVec2 cresta(a.x + w * 0.69f, yHorizonte);
+        const ImVec2 baseDer(a.x + w * 0.84f, yHorizonte);
+        const ImVec2 izq[] = {baseIzq, pico, cresta};
+        const ImVec2 der[] = {cresta, pico, baseDer};
+        dl->AddConvexPolyFilled(izq, 3, colLuzM);
+        dl->AddConvexPolyFilled(der, 3, colSombraM);
+    }
+
+    // Grilla 3D en perspectiva hacia el punto de fuga.
+    const ImU32 colGrilla = conAlfa(txt, 0.14f);
+    dl->AddLine(ImVec2(a.x, yHorizonte), ImVec2(b.x, yHorizonte), conAlfa(txt, 0.22f), 1.0f);
+    for (int i = -3; i <= 3; ++i) {
+        const float xAbajo = fuga.x + static_cast<float>(i) * (w * 0.21f);
+        dl->AddLine(fuga, ImVec2(xAbajo, a.y + h), colGrilla, 1.0f);
+    }
+    const float filasProf[] = {0.14f, 0.34f, 0.60f, 0.88f};
+    for (float t : filasProf) {
+        const float y = yHorizonte + (a.y + h - yHorizonte) * t;
+        dl->AddLine(ImVec2(a.x, y), ImVec2(b.x, y), conAlfa(txt, 0.08f + t * 0.10f), 1.0f);
+    }
+
+    // Bloque 3D isometrico/sombreado a la derecha (refuerza volumen).
+    const ImVec2 blk(a.x + w * 0.76f, a.y + h * 0.67f);
+    const float bx = Ui::px(12.0f);
+    const float by = Ui::px(5.5f);
+    const float bz = Ui::px(13.0f);
+    dl->AddEllipseFilled(ImVec2(blk.x, blk.y + bz * 0.55f), ImVec2(bx * 1.05f, by * 0.85f),
+                         conAlfa(fondo, 0.50f));
+    const ImVec2 caraSup[] = {
+        ImVec2(blk.x, blk.y - by - bz * 0.45f),
+        ImVec2(blk.x + bx, blk.y - bz * 0.45f),
+        ImVec2(blk.x, blk.y + by - bz * 0.45f),
+        ImVec2(blk.x - bx, blk.y - bz * 0.45f),
+    };
+    const ImVec2 caraIzq[] = {
+        ImVec2(blk.x - bx, blk.y - bz * 0.45f),
+        ImVec2(blk.x, blk.y + by - bz * 0.45f),
+        ImVec2(blk.x, blk.y + by + bz * 0.55f),
+        ImVec2(blk.x - bx, blk.y + bz * 0.55f),
+    };
+    const ImVec2 caraDer[] = {
+        ImVec2(blk.x, blk.y + by - bz * 0.45f),
+        ImVec2(blk.x + bx, blk.y - bz * 0.45f),
+        ImVec2(blk.x + bx, blk.y + bz * 0.55f),
+        ImVec2(blk.x, blk.y + by + bz * 0.55f),
+    };
+    dl->AddConvexPolyFilled(caraSup, 4, mezclar(fondo, txt, 0.44f, 1.0f));
+    dl->AddConvexPolyFilled(caraIzq, 4, mezclar(fondo, txt, 0.28f, 1.0f));
+    dl->AddConvexPolyFilled(caraDer, 4, mezclar(fondo, txt, 0.18f, 1.0f));
+
+    // Cristal 3D lejano en la linea de profundidad (acento + sombra proyectada).
+    const ImVec2 objC(a.x + w * 0.56f, a.y + h * 0.52f);
+    const float orad = Ui::px(6.0f);
+    dl->AddEllipseFilled(ImVec2(objC.x, objC.y + Ui::px(11.0f)),
+                         ImVec2(orad * 0.9f, orad * 0.35f), conAlfa(fondo, 0.50f));
+    dl->AddCircleFilled(objC, orad * 1.6f, conAlfa(acento, 0.20f));
+    const ImVec2 cristIzq[] = {
+        ImVec2(objC.x, objC.y - orad),
+        ImVec2(objC.x, objC.y + orad),
+        ImVec2(objC.x - orad * 0.72f, objC.y),
+    };
+    const ImVec2 cristDer[] = {
+        ImVec2(objC.x, objC.y - orad),
+        ImVec2(objC.x + orad * 0.72f, objC.y),
+        ImVec2(objC.x, objC.y + orad),
+    };
+    dl->AddConvexPolyFilled(cristIzq, 3, mezclar(acento, txt, 0.25f, 0.96f));
+    dl->AddConvexPolyFilled(cristDer, 3, conAlfa(acento, 0.78f));
+
+    // Personaje 3D en primer plano (sombra eliptica + cuerpo con sombreado + cabeza).
+    const float px = a.x + w * 0.34f;
+    const float py = a.y + h * 0.84f;
+    const float cw = Ui::px(13.0f);
+    const float ch = Ui::px(18.0f);
+    const float rCab = Ui::px(6.0f);
+    dl->AddEllipseFilled(ImVec2(px + Ui::px(2.0f), py),
+                         ImVec2(cw * 0.78f, Ui::px(3.6f)), conAlfa(fondo, 0.62f));
+    const ImU32 colCuerpoLuz = elegida ? mezclar(txt, acento, 0.32f, 1.0f) : conAlfa(txt, 0.92f);
+    const ImU32 colCuerpoSombra = elegida ? mezclar(acento, fondo, 0.35f, 0.92f)
+                                          : mezclar(txt, fondo, 0.32f, 0.95f);
+    dl->AddRectFilled(ImVec2(px - cw * 0.5f, py - ch),
+                      ImVec2(px + cw * 0.5f, py - Ui::px(1.5f)), colCuerpoLuz, Ui::px(5.0f));
+    // Cara derecha sutilmente sombreada para volumen 3D.
+    dl->AddRectFilled(ImVec2(px + cw * 0.04f, py - ch + Ui::px(1.0f)),
+                      ImVec2(px + cw * 0.5f, py - Ui::px(1.5f)), colCuerpoSombra, Ui::px(4.0f),
+                      ImDrawFlags_RoundCornersRight);
+    const ImVec2 cCab(px, py - ch - rCab * 0.72f);
+    dl->AddCircleFilled(cCab, rCab, conAlfa(txt, 0.96f));
+    dl->AddCircleFilled(ImVec2(cCab.x - rCab * 0.25f, cCab.y - rCab * 0.25f),
+                        rCab * 0.32f, IM_COL32(255, 255, 255, 55));
+
+    // Mini ejes 3D (X, Y, Z) discretos abajo a la izquierda.
+    const ImVec2 orig(a.x + Ui::px(12.0f), a.y + h - Ui::px(10.0f));
+    const float eje = Ui::px(11.0f);
+    dl->AddLine(orig, ImVec2(orig.x + eje, orig.y), Widgets::colorEje(0), Ui::px(1.5f));
+    dl->AddLine(orig, ImVec2(orig.x, orig.y - eje), Widgets::colorEje(1), Ui::px(1.5f));
+    dl->AddLine(orig, ImVec2(orig.x + eje * 0.65f, orig.y - eje * 0.50f),
+                Widgets::colorEje(2), Ui::px(1.5f));
+    dl->AddCircleFilled(orig, Ui::px(1.6f), conAlfa(txt, 0.75f));
+
+    dl->PopClipRect();
 }
 
 }  // namespace
@@ -160,12 +397,13 @@ void MenuView::renderizarSeccionCrearProyecto() {
                                    model->traducir(Texto::Descripcion2D),
                                    actual == DimensionProyecto::DosD))
             model->setDimensionProyecto(DimensionProyecto::DosD);
-        dibujarCuadrado2D();
+        dibujarEscena2D(actual == DimensionProyecto::DosD);
         ImGui::SameLine(0.0f, espacio);
         if (Widgets::tarjetaOpcion("##tarjeta3D", tam, model->traducir(Texto::Dimension3D),
                                    model->traducir(Texto::Descripcion3D),
-                                   actual == DimensionProyecto::TresD, icono("Inspector/cubo.png")))
+                                   actual == DimensionProyecto::TresD))
             model->setDimensionProyecto(DimensionProyecto::TresD);
+        dibujarEscena3D(actual == DimensionProyecto::TresD);
         ImGui::Dummy(ImVec2(0.0f, Ui::px(4.0f)));
         // El tipo no se puede revertir: aviso con su simbolo.
         const ImVec2 p = ImGui::GetCursorScreenPos();
@@ -265,25 +503,29 @@ void MenuView::renderizarSeccionCrearProyecto() {
     }
     Widgets::terminarCaja();
 
-    // Debajo de "Datos del proyecto" se muestran los proyectos registrados con
-    // el proyecto activo/recien creado seleccionado por defecto.
-    renderizarListaProyectos("##cajaProyectosCrear", true);
+    // Debajo de "Datos del proyecto" se muestran los ultimos 4 proyectos abiertos
+    // (priorizando el proyecto recien creado si corresponde).
+    renderizarListaProyectos(model->getProyectosRecientes(), Texto::ProyectosRecientes,
+                             Texto::SinProyectosRecientes, "##cajaProyectosCrear", true);
 }
 
 void MenuView::renderizarSeccionProyectos() {
-    renderizarListaProyectos("##cajaProyectos", true);
+    renderizarListaProyectos(model->getProyectosDisponibles(), Texto::Proyectos,
+                             Texto::SinProyectos, "##cajaProyectos", true);
 }
 
-void MenuView::renderizarListaProyectos(const char* idCaja, bool hastaAbajo) {
+void MenuView::renderizarListaProyectos(const std::vector<std::string>& proyectos,
+                                        Localizacion::Texto titulo,
+                                        Localizacion::Texto textoVacio,
+                                        const char* idCaja, bool hastaAbajo) {
     Widgets::OpcionesCaja opcionesLista;
     opcionesLista.icono = iconos_ ? iconos_->getIconoCarpeta() : ImTextureID_Invalid;
     opcionesLista.sinMenu = true;
     opcionesLista.hastaAbajo = hastaAbajo;
     const bool abierta =
-        Widgets::comenzarCaja(model->traducir(Texto::Proyectos), idCaja, opcionesLista).abierta;
-    const std::vector<std::string>& proyectos = model->getProyectosDisponibles();
+        Widgets::comenzarCaja(model->traducir(titulo), idCaja, opcionesLista).abierta;
     if (abierta && proyectos.empty()) {
-        ImGui::TextDisabled("%s", model->traducir(Texto::SinProyectos));
+        ImGui::TextDisabled("%s", model->traducir(textoVacio));
     } else if (abierta) {
         const ImTextureID iconoEscena = icono("Inspector/scene-white.png");
         for (size_t i = 0; i < proyectos.size(); i++) {
@@ -316,6 +558,17 @@ void MenuView::renderizarListaProyectos(const char* idCaja, bool hastaAbajo) {
             }
             Widgets::comenzarEstiloMenus();
             if (ImGui::BeginPopupContextItem()) {
+                if (Widgets::opcionMenu(etiqueta(model, Texto::AbrirEscenaItem).c_str(),
+                                        iconoEscena)) {
+                    if (nombre != model->getNombreProyecto()) {
+                        model->setNombreProyecto(nombre);
+                        model->setAccionProyecto(MenuModel::AccionProyecto::Abrir);
+                    }
+                    model->limpiarProyectoARenombrar();
+                    presenter->PedirCierre();
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::Separator();
                 if (Widgets::opcionMenu(etiqueta(model, Texto::EditarNombre).c_str(),
                                         icono("Component-Image/Tag/comp-tag-white.png"))) {
                     proyectoRenombrando = nombre;

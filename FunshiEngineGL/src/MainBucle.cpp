@@ -159,6 +159,7 @@ void ejecutarBucle(ContextoEditor& c) {
                     // panel "ShowFolder" (que se auto-oculta sin seleccion).
                     // Al salir, la config recoge el estado real y lo persiste.
                     managerOfGUI->setEstadoVentana(WindowNames::BrowseFile, true);
+                    gestor.enfocarVistaEscenaAlEntrar();
                     // Actualizar proyecto actual en el menu bar para exportación
                     gestor.reflejarProyectoEnMenuBar();
                     // Se descarta el delta de look acumulado del clic en
@@ -265,6 +266,7 @@ void ejecutarBucle(ContextoEditor& c) {
                     // que entrego el mod.
                     managerOfGUI->getPanelesModsGUI()->printGUI();
                     managerOfGUI->getDockSpaceGUI()->repararVentanasFlotantes();
+                    gestor.aplicarFocoVistaEscenaSiPendiente();
                 } else {
                     // Espacios de trabajo a pantalla completa: ocultan el
                     // DockSpace y paneles de Escena, dejando las franjas fijas

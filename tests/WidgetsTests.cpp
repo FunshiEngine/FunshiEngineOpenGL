@@ -421,6 +421,35 @@ void laConsolaAgrupaLosMensajesRepetidos() {
           "una fecha UTC se muestra como HH:MM:SS");
 }
 
+void elPopupDeOpcionMenuNoCreceInfinitamente() {
+    crearContexto();
+    float anchoFrame2 = 0.0f;
+    float anchoFrame15 = 0.0f;
+    for (int f = 0; f < 16; ++f) {
+        cuadro([&] {
+            if (f == 0) ImGui::OpenPopup("##popupMenuPrueba");
+            Widgets::comenzarEstiloMenus();
+            if (ImGui::BeginPopup("##popupMenuPrueba")) {
+                Widgets::opcionMenu("Abrir");
+                Widgets::opcionMenu("Editar nombre");
+                Widgets::opcionMenu("Quitar de la lista");
+                ImGui::Separator();
+                Widgets::opcionMenu("Eliminar proyecto", ImTextureID_Invalid, "Del");
+                const float anchoActual = ImGui::GetWindowWidth();
+                if (f == 2) anchoFrame2 = anchoActual;
+                if (f == 15) anchoFrame15 = anchoActual;
+                ImGui::EndPopup();
+            }
+            Widgets::terminarEstiloMenus();
+        });
+    }
+    CHECK(anchoFrame2 > 40.0f && anchoFrame2 < 400.0f,
+          "el popup con Widgets::opcionMenu tiene un ancho acotado");
+    CHECK(cerca(anchoFrame2, anchoFrame15, 0.5f),
+          "el popup con Widgets::opcionMenu no se estira hacia la derecha entre frames");
+    ImGui::DestroyContext();
+}
+
 }  // namespace
 
 int main() {
@@ -443,6 +472,7 @@ int main() {
     elIconoDelObjetoSaleDelComponenteMasRepresentativo();
     lasMigasArmanCadaCarpetaConSuRuta();
     laConsolaAgrupaLosMensajesRepetidos();
+    elPopupDeOpcionMenuNoCreceInfinitamente();
     std::cout << (total - fallos) << "/" << total << " pruebas de widgets OK" << std::endl;
     return fallos == 0 ? 0 : 1;
 }
