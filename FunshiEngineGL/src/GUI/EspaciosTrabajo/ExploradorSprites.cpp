@@ -130,12 +130,12 @@ bool ExploradorSprites::dibujar(ExploradorSpritesDatos::Resultado& out) {
     ImGui::SetNextWindowSize(ImVec2(Ui::px(820.0f), Ui::px(560.0f)), ImGuiCond_Appearing);
 
     bool confirmado = false;
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, Widgets::paleta().ventana);
     if (!ImGui::BeginPopupModal(titulo.c_str(), &abierto_, ImGuiWindowFlags_NoSavedSettings)) {
+        ImGui::PopStyleColor();
         if (!abierto_) liberarMiniaturas();
         return false;
     }
-
-    Widgets::comenzarEstilo();
 
     // Franja superior: migas de carpeta + buscador + refrescar.
     const std::vector<std::string> partes =
@@ -320,8 +320,8 @@ bool ExploradorSprites::dibujar(ExploradorSpritesDatos::Resultado& out) {
         ImGui::CloseCurrentPopup();
     }
 
-    Widgets::terminarEstilo();
     ImGui::EndPopup();
+    ImGui::PopStyleColor();
     if (!abierto_) liberarMiniaturas();
     return confirmado;
 }

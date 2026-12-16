@@ -109,6 +109,7 @@ private:
     std::vector<std::string> archivosTextura_;
     std::vector<std::string> archivosClip_;
     bool archivosEscaneados_ = false;
+    char filtroGrafos_[64] = "";
     ExploradorSprites exploradorSprites_;
 };
 

@@ -26,6 +26,9 @@
 #include "../../Objetos/GameObject.h"
 #include "../../Scenes/Registro/SceneRegistry.h"
 #include "../Tema/Escala.h"
+#include "../Tema/TemaEditor.h"
+#include "../Widgets/Busqueda.h"
+#include "../Widgets/Widgets.h"
 
 namespace fs = std::filesystem;
 
@@ -157,6 +160,44 @@ bool tieneAlgunAnimador(GameObject* obj) {
     return obj->getComponent<Animador2D>() != nullptr ||
            obj->getComponent<AnimadorTransform>() != nullptr ||
            obj->getComponent<AnimadorEsqueletico>() != nullptr;
+}
+
+bool esTemaOscuro() {
+    const ImVec4 t = ImGui::GetStyle().Colors[ImGuiCol_Text];
+    return t.x * 0.299f + t.y * 0.587f + t.z * 0.114f > 0.5f;
+}
+
+ImVec4 acentoConAlfa(float alfa) {
+    const ImVec4 a = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
+    return ImVec4(a.x, a.y, a.z, alfa);
+}
+
+ImVec4 colorConAlfa(const ImVec4& base, float alfa) {
+    return ImVec4(base.x, base.y, base.z, alfa);
+}
+
+ImU32 textoSobre(const ImVec4& fondo) {
+    const float lum = fondo.x * 0.299f + fondo.y * 0.587f + fondo.z * 0.114f;
+    return lum > 0.58f ? IM_COL32(24, 24, 24, 255) : IM_COL32(248, 248, 248, 255);
+}
+
+void dibujarFondoAjedrez(ImDrawList* dl, const ImVec2& minP, const ImVec2& maxP,
+                         float celda) {
+    const bool oscuro = esTemaOscuro();
+    const ImU32 par =
+        oscuro ? IM_COL32(62, 62, 62, 255) : IM_COL32(226, 226, 226, 255);
+    const ImU32 impar =
+        oscuro ? IM_COL32(46, 46, 46, 255) : IM_COL32(204, 204, 204, 255);
+    for (float y = minP.y; y < maxP.y; y += celda) {
+        for (float x = minP.x; x < maxP.x; x += celda) {
+            const int ix = static_cast<int>((x - minP.x) / celda);
+            const int iy = static_cast<int>((y - minP.y) / celda);
+            dl->AddRectFilled(
+                ImVec2(x, y),
+                ImVec2(std::min(x + celda, maxP.x), std::min(y + celda, maxP.y)),
+                ((ix + iy) % 2 == 0) ? par : impar);
+        }
+    }
 }
 
 }  // namespace
@@ -525,9 +566,10 @@ void EditorAnimaciones::renderizarPantallaCompleta(float x, float y, float ancho
     const ImGuiWindowFlags flags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
-        ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoDocking;
+        ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoDocking |
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Ui::px(8), Ui::px(8)));
+    Widgets::comenzarEstilo();
     if (ImGui::Begin("##EspacioAnimaciones", nullptr, flags)) {
         // Atajo Ctrl+S para guardar el grafo.
         const ImGuiIO& io = ImGui::GetIO();
@@ -536,28 +578,38 @@ void EditorAnimaciones::renderizarPantallaCompleta(float x, float y, float ancho
         }
 
         dibujarBarraSuperior();
-        ImGui::Separator();
 
-        const float anchoIzq = Ui::px(270.0f);
-        const float anchoDer = Ui::px(320.0f);
-        const float altoRestante = ImGui::GetContentRegionAvail().y;
+        const Widgets::Paleta pal = Widgets::paleta();
+        const float anchoIzq = Ui::px(280.0f);
+        const float anchoDer = Ui::px(330.0f);
+        const float altoRestante = std::max(Ui::px(80.0f), ImGui::GetContentRegionAvail().y);
 
-        ImGui::BeginChild("##AnimPanelIzq", ImVec2(anchoIzq, altoRestante), true);
+        ImGui::BeginChild("##AnimPanelIzq", ImVec2(anchoIzq, altoRestante),
+                          ImGuiChildFlags_None);
         dibujarPanelIzquierdo(anchoIzq);
         ImGui::EndChild();
 
         ImGui::SameLine();
 
         const float anchoCentro =
-            std::max(Ui::px(240.0f), ImGui::GetContentRegionAvail().x - anchoDer - Ui::px(8.0f));
+            std::max(Ui::px(240.0f),
+                     ImGui::GetContentRegionAvail().x - anchoDer - Ui::px(6.0f));
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, pal.campo);
+        ImGui::PushStyleColor(ImGuiCol_Border, pal.borde);
+        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, Ui::px(4.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, Ui::px(4.0f, 4.0f));
         ImGui::BeginChild("##AnimCanvasCentro", ImVec2(anchoCentro, altoRestante),
-                          true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+                          ImGuiChildFlags_Borders,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         dibujarCanvasCentral();
         ImGui::EndChild();
+        ImGui::PopStyleVar(2);
+        ImGui::PopStyleColor(2);
 
         ImGui::SameLine();
 
-        ImGui::BeginChild("##AnimInspectorDer", ImVec2(0, altoRestante), true);
+        ImGui::BeginChild("##AnimInspectorDer", ImVec2(0, altoRestante),
+                          ImGuiChildFlags_None);
         dibujarInspectorDerecho(anchoDer);
         ImGui::EndChild();
 
@@ -624,12 +676,14 @@ void EditorAnimaciones::renderizarPantallaCompleta(float x, float y, float ancho
         }
     }
     ImGui::End();
-    ImGui::PopStyleVar();
+    Widgets::terminarEstilo();
 }
 
 void EditorAnimaciones::dibujarBarraSuperior() {
+    Widgets::comenzarBarraPanel();
+
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Grafo:");
+    ImGui::TextDisabled("Grafo");
     ImGui::SameLine();
     ImGui::SetNextItemWidth(Ui::px(180.0f));
     if (ImGui::InputText("##NombreGrafo", nombreArchivo_, sizeof(nombreArchivo_))) {
@@ -637,15 +691,17 @@ void EditorAnimaciones::dibujarBarraSuperior() {
         marcarSucio();
     }
     if (sucio_) {
-        ImGui::SameLine();
-        ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.25f, 1.0f), "*");
+        ImGui::SameLine(0.0f, Ui::px(4.0f));
+        ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Aviso), "*");
     }
 
-    ImGui::SameLine();
+    ImGui::SameLine(0.0f, Ui::px(10.0f));
     if (ImGui::Button("Nuevo")) nuevoGrafo();
     ImGui::SameLine();
-    if (ImGui::Button("Guardar (Ctrl+S)")) guardarActual();
-    ImGui::SameLine();
+    if (Widgets::botonPrincipal("Guardar (Ctrl+S)", ImVec2(Ui::px(124.0f), 0.0f)))
+        guardarActual();
+
+    ImGui::SameLine(0.0f, Ui::px(10.0f));
     if (ImGui::Button("+ Estado")) {
         EstadoAnimacion nuevo;
         nuevo.id = grafo_.siguienteIdEstado();
@@ -670,162 +726,231 @@ void EditorAnimaciones::dibujarBarraSuperior() {
         asignarAObjetoVinculado();
     }
     if (!mensajeEstado_.empty()) {
-        ImGui::SameLine();
-        const ImVec4 col = mensajeEsError_
-                               ? ImVec4(1.0f, 0.42f, 0.42f, 1.0f)
-                               : ImVec4(0.45f, 0.90f, 0.55f, 1.0f);
-        ImGui::TextColored(col, "  %s", mensajeEstado_.c_str());
+        ImGui::SameLine(0.0f, Ui::px(12.0f));
+        ImGui::AlignTextToFramePadding();
+        const TemaEditor::RolColor rol =
+            mensajeEsError_ ? TemaEditor::RolColor::Error : TemaEditor::RolColor::Exito;
+        ImGui::TextColored(TemaEditor::color(rol), "%s", mensajeEstado_.c_str());
     }
+
+    Widgets::terminarBarraPanel();
 }
 
 void EditorAnimaciones::dibujarPanelIzquierdo(float /*ancho*/) {
-    // 1) Objeto de escena vinculado
-    ImGui::TextDisabled("OBJETO DE ESCENA");
-    GameObject* actual = resolverObjetoVinculado();
-    const char* etiquetaObj =
-        (actual && actual->inputName[0] != '\0') ? actual->inputName : "(ninguno)";
-    ImGui::SetNextItemWidth(-1.0f);
-    if (ImGui::BeginCombo("##ObjAnimCombo", etiquetaObj)) {
-        if (ImGui::Selectable("(ninguno)", actual == nullptr))
-            objetoVinculadoId_ = -1;
-        if (scene_ && scene_->getGameObjects()) {
-            auto* objs = scene_->getGameObjects();
-            auto* pos = objs->first();
-            while (pos != nullptr) {
-                GameObject* o = pos->getElement();
-                if (o && tieneAlgunAnimador(o)) {
-                    const bool sel = (o->getId() == objetoVinculadoId_);
-                    std::string label = std::string(o->inputName) + " (#" +
-                                        std::to_string(o->getId()) + ")";
-                    if (ImGui::Selectable(label.c_str(), sel)) {
-                        abrirParaObjeto(o);
-                    }
-                }
-                pos = (pos == objs->last()) ? nullptr : objs->next(pos);
-            }
-        }
-        ImGui::EndCombo();
-    }
+    Widgets::OpcionesCaja op;
+    op.sinMenu = true;
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
+    // 1) Objeto de escena vinculado
+    if (Widgets::comenzarCaja("Objeto de escena", "##CajaObjetoAnim", op).abierta) {
+        GameObject* actual = resolverObjetoVinculado();
+        const char* etiquetaObj =
+            (actual && actual->inputName[0] != '\0') ? actual->inputName : "(ninguno)";
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::BeginCombo("##ObjAnimCombo", etiquetaObj)) {
+            if (ImGui::Selectable("(ninguno)", actual == nullptr))
+                objetoVinculadoId_ = -1;
+            if (scene_ && scene_->getGameObjects()) {
+                auto* objs = scene_->getGameObjects();
+                auto* pos = objs->first();
+                while (pos != nullptr) {
+                    GameObject* o = pos->getElement();
+                    if (o && tieneAlgunAnimador(o)) {
+                        const bool sel = (o->getId() == objetoVinculadoId_);
+                        std::string label = std::string(o->inputName) + " (#" +
+                                            std::to_string(o->getId()) + ")";
+                        if (ImGui::Selectable(label.c_str(), sel)) {
+                            abrirParaObjeto(o);
+                        }
+                    }
+                    pos = (pos == objs->last()) ? nullptr : objs->next(pos);
+                }
+            }
+            ImGui::EndCombo();
+        }
+    }
+    Widgets::terminarCaja();
 
     // 2) Archivos .animgraph.json del proyecto
-    ImGui::TextDisabled("DIAGRAMAS DEL PROYECTO");
-    ImGui::SameLine();
-    if (ImGui::SmallButton("Refrescar")) refrescarArchivosProyecto();
-
-    ImGui::BeginChild("##ListaGrafos", ImVec2(0, Ui::px(110.0f)), true);
-    if (archivosGrafo_.empty()) {
-        ImGui::TextDisabled("Sin .animgraph.json en src/");
-    } else {
-        for (const std::string& ruta : archivosGrafo_) {
-            const std::string nombre = fs::path(ruta).filename().string();
-            const bool sel = (ruta == rutaAbierta_);
-            if (ImGui::Selectable(nombre.c_str(), sel)) {
-                abrirArchivo(ruta);
-            }
+    if (Widgets::comenzarCaja("Diagramas del proyecto", "##CajaGrafosAnim", op).abierta) {
+        const float anchoRefrescar = Ui::px(72.0f);
+        const float anchoBuscar = std::max(
+            Ui::px(80.0f), ImGui::GetContentRegionAvail().x - anchoRefrescar - Ui::px(6.0f));
+        Widgets::campoBuscar("##BuscarGrafos", filtroGrafos_, sizeof(filtroGrafos_),
+                             anchoBuscar, "Buscar...");
+        ImGui::SameLine();
+        if (ImGui::Button("Refrescar", ImVec2(anchoRefrescar, 0.0f))) {
+            refrescarArchivosProyecto();
         }
-    }
-    ImGui::EndChild();
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
+        ImGui::Spacing();
+        ImGui::BeginChild("##ListaGrafos", ImVec2(0.0f, Ui::px(116.0f)),
+                          ImGuiChildFlags_None);
+        if (archivosGrafo_.empty()) {
+            Widgets::nota("Sin .animgraph.json en src/");
+        } else {
+            int visibles = 0;
+            const float alto = Widgets::altoFila();
+            for (int i = 0; i < static_cast<int>(archivosGrafo_.size()); ++i) {
+                const std::string& ruta = archivosGrafo_[static_cast<std::size_t>(i)];
+                const std::string nombre = fs::path(ruta).filename().string();
+                if (!Busqueda::coincide(nombre, filtroGrafos_)) continue;
+                ++visibles;
+                const bool sel = (ruta == rutaAbierta_);
+                ImGui::PushID(i);
+                const ImVec2 ini = ImGui::GetCursorScreenPos();
+                const float anchoFila = ImGui::GetContentRegionAvail().x;
+                const ImVec2 fin(ini.x + anchoFila, ini.y + alto);
+                if (ImGui::InvisibleButton("##itemGrafo",
+                                           ImVec2(std::max(1.0f, anchoFila), alto))) {
+                    abrirArchivo(ruta);
+                }
+                const bool encima = ImGui::IsItemHovered();
+                Widgets::fondoFila(ini, fin, sel, encima);
+                Widgets::contenidoFila(ImVec2(ini.x + Ui::px(6.0f), ini.y), alto,
+                                       ImTextureID_Invalid, nombre.c_str(), nullptr, fin.x);
+                if (encima) ImGui::SetTooltip("%s", nombre.c_str());
+                ImGui::PopID();
+            }
+            if (visibles == 0) Widgets::nota("Sin coincidencias.");
+        }
+        ImGui::EndChild();
+    }
+    Widgets::terminarCaja();
 
     // 3) Parametros y pruebas en vivo
-    ImGui::TextDisabled("PARAMETROS (PRUEBA EN VIVO)");
-    ImGui::SetNextItemWidth(Ui::px(120.0f));
-    ImGui::InputText("##NuevoParamNombre", nuevoParamNombre_,
-                     sizeof(nuevoParamNombre_));
-    ImGui::SameLine();
-    const char* tipos[] = {"Bool", "Int", "Float", "Trigger"};
-    ImGui::SetNextItemWidth(Ui::px(80.0f));
-    ImGui::Combo("##NuevoParamTipo", &nuevoParamTipo_, tipos, 4);
-    ImGui::SameLine();
-    if (ImGui::Button("+##AddParam")) {
-        std::string nom = nuevoParamNombre_;
-        if (!nom.empty() && !grafo_.buscarParametro(nom)) {
-            ParametroAnimacion p;
-            p.nombre = nom;
-            p.tipo = static_cast<TipoParametroAnimacion>(nuevoParamTipo_);
-            grafo_.parametros.push_back(p);
+    Widgets::OpcionesCaja opParams;
+    opParams.sinMenu = true;
+    opParams.hastaAbajo = true;
+    if (Widgets::comenzarCaja("Parametros (prueba)", "##CajaParamsAnim", opParams).abierta) {
+        const float anchoBoton = ImGui::GetFrameHeight();
+        const float anchoTipo = Ui::px(76.0f);
+        const float sep = Ui::px(4.0f);
+        const float anchoNombre = std::max(
+            Ui::px(70.0f),
+            ImGui::GetContentRegionAvail().x - anchoTipo - anchoBoton - sep * 2.0f);
+        ImGui::SetNextItemWidth(anchoNombre);
+        ImGui::InputTextWithHint("##NuevoParamNombre", "nombre...",
+                                 nuevoParamNombre_, sizeof(nuevoParamNombre_));
+        ImGui::SameLine(0.0f, sep);
+        const char* tipos[] = {"Bool", "Int", "Float", "Trigger"};
+        ImGui::SetNextItemWidth(anchoTipo);
+        ImGui::Combo("##NuevoParamTipo", &nuevoParamTipo_, tipos, 4);
+        ImGui::SameLine(0.0f, sep);
+        if (ImGui::Button("+##AddParam", ImVec2(anchoBoton, 0.0f))) {
+            std::string nom = nuevoParamNombre_;
+            if (!nom.empty() && !grafo_.buscarParametro(nom)) {
+                ParametroAnimacion p;
+                p.nombre = nom;
+                p.tipo = static_cast<TipoParametroAnimacion>(nuevoParamTipo_);
+                grafo_.parametros.push_back(p);
+                marcarSucio();
+            }
+        }
+
+        ImGui::Spacing();
+        const float altoParams = std::max(Ui::px(80.0f), ImGui::GetContentRegionAvail().y);
+        ImGui::BeginChild("##ListaParams", ImVec2(0.0f, altoParams), ImGuiChildFlags_None);
+        if (grafo_.parametros.empty()) {
+            Widgets::nota("Agrega parametros para probar transiciones en vivo.");
+        }
+        int eliminarIdx = -1;
+        for (int i = 0; i < static_cast<int>(grafo_.parametros.size()); ++i) {
+            ParametroAnimacion& p = grafo_.parametros[static_cast<std::size_t>(i)];
+            ImGui::PushID(i);
+
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(p.nombre.c_str());
+            ImGui::SameLine();
+            ImGui::TextDisabled("[%s]", nombreTipoParam(p.tipo));
+            const float anchoX = ImGui::GetFrameHeight();
+            ImGui::SameLine(std::max(0.0f, ImGui::GetContentRegionAvail().x - anchoX));
+            if (ImGui::Button("x##DelParam", ImVec2(anchoX, 0.0f))) eliminarIdx = i;
+
+            // Control en vivo sobre previewMaquina_ (y actualiza valor por defecto).
+            if (p.tipo == TipoParametroAnimacion::Bool) {
+                bool v = previewMaquina_.getBool(p.nombre, p.valorBool);
+                if (Widgets::casilla("Activo", &v)) {
+                    previewMaquina_.setBool(p.nombre, v);
+                    p.valorBool = v;
+                    marcarSucio();
+                }
+            } else if (p.tipo == TipoParametroAnimacion::Int) {
+                int v = previewMaquina_.getInt(p.nombre, p.valorInt);
+                if (Widgets::campoEntero("Valor", &v, 0.2f)) {
+                    previewMaquina_.setInt(p.nombre, v);
+                    p.valorInt = v;
+                    marcarSucio();
+                }
+            } else if (p.tipo == TipoParametroAnimacion::Float) {
+                float v = previewMaquina_.getFloat(p.nombre, p.valorFloat);
+                if (Widgets::campoFloat("Valor", &v, 0.05f)) {
+                    previewMaquina_.setFloat(p.nombre, v);
+                    p.valorFloat = v;
+                    marcarSucio();
+                }
+            } else {
+                if (Widgets::botonAncho("Disparar Trigger")) {
+                    previewMaquina_.dispararTrigger(p.nombre);
+                }
+            }
+            if (i + 1 < static_cast<int>(grafo_.parametros.size())) {
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+            }
+            ImGui::PopID();
+        }
+        if (eliminarIdx >= 0) {
+            grafo_.parametros.erase(grafo_.parametros.begin() + eliminarIdx);
             marcarSucio();
         }
+        ImGui::EndChild();
     }
-
-    ImGui::BeginChild("##ListaParams", ImVec2(0, 0), true);
-    int eliminarIdx = -1;
-    for (int i = 0; i < static_cast<int>(grafo_.parametros.size()); ++i) {
-        ParametroAnimacion& p = grafo_.parametros[static_cast<std::size_t>(i)];
-        ImGui::PushID(i);
-        ImGui::Text("%s", p.nombre.c_str());
-        ImGui::SameLine();
-        ImGui::TextDisabled("[%s]", nombreTipoParam(p.tipo));
-        ImGui::SameLine();
-        if (ImGui::SmallButton("X")) eliminarIdx = i;
-
-        // Control en vivo sobre previewMaquina_ (y actualiza valor por defecto).
-        if (p.tipo == TipoParametroAnimacion::Bool) {
-            bool v = previewMaquina_.getBool(p.nombre, p.valorBool);
-            if (ImGui::Checkbox("Activo", &v)) {
-                previewMaquina_.setBool(p.nombre, v);
-                p.valorBool = v;
-                marcarSucio();
-            }
-        } else if (p.tipo == TipoParametroAnimacion::Int) {
-            int v = previewMaquina_.getInt(p.nombre, p.valorInt);
-            ImGui::SetNextItemWidth(-1.0f);
-            if (ImGui::DragInt("##IntVal", &v, 0.2f)) {
-                previewMaquina_.setInt(p.nombre, v);
-                p.valorInt = v;
-                marcarSucio();
-            }
-        } else if (p.tipo == TipoParametroAnimacion::Float) {
-            float v = previewMaquina_.getFloat(p.nombre, p.valorFloat);
-            ImGui::SetNextItemWidth(-1.0f);
-            if (ImGui::DragFloat("##FloatVal", &v, 0.05f)) {
-                previewMaquina_.setFloat(p.nombre, v);
-                p.valorFloat = v;
-                marcarSucio();
-            }
-        } else {
-            if (ImGui::Button("Disparar Trigger", ImVec2(-1.0f, 0.0f))) {
-                previewMaquina_.dispararTrigger(p.nombre);
-            }
-        }
-        ImGui::Separator();
-        ImGui::PopID();
-    }
-    if (eliminarIdx >= 0) {
-        grafo_.parametros.erase(grafo_.parametros.begin() + eliminarIdx);
-        marcarSucio();
-    }
-    ImGui::EndChild();
+    Widgets::terminarCaja();
 }
 
 void EditorAnimaciones::dibujarCanvasCentral() {
+    const Widgets::Paleta pal = Widgets::paleta();
+    const bool oscuro = esTemaOscuro();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 canvasPos = ImGui::GetCursorScreenPos();
     const ImVec2 canvasSize = ImGui::GetContentRegionAvail();
     const ImVec2 canvasMax(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y);
 
-    // Fondo y grilla
-    dl->AddRectFilled(canvasPos, canvasMax, IM_COL32(22, 24, 30, 255));
+    // Fondo neutro y grilla fina + grilla mayor
+    const ImU32 fondoCanvas =
+        ImGui::GetColorU32(oscuro ? ImVec4(0.095f, 0.095f, 0.095f, 1.0f)
+                                  : ImVec4(0.88f, 0.88f, 0.88f, 1.0f));
+    const ImU32 colGridMenor =
+        ImGui::GetColorU32(oscuro ? ImVec4(0.145f, 0.145f, 0.145f, 1.0f)
+                                  : ImVec4(0.82f, 0.82f, 0.82f, 1.0f));
+    const ImU32 colGridMayor =
+        ImGui::GetColorU32(oscuro ? ImVec4(0.185f, 0.185f, 0.185f, 1.0f)
+                                  : ImVec4(0.75f, 0.75f, 0.75f, 1.0f));
+    dl->AddRectFilled(canvasPos, canvasMax, fondoCanvas, Ui::px(3.0f));
+
     const float pasoGrid = 32.0f * zoom_;
     if (pasoGrid >= 8.0f) {
+        const float pasoMayor = pasoGrid * 4.0f;
         const float offX = std::fmod(panX_, pasoGrid);
         const float offY = std::fmod(panY_, pasoGrid);
         for (float gx = offX; gx < canvasSize.x; gx += pasoGrid) {
             dl->AddLine(ImVec2(canvasPos.x + gx, canvasPos.y),
-                        ImVec2(canvasPos.x + gx, canvasMax.y),
-                        IM_COL32(38, 42, 52, 255));
+                        ImVec2(canvasPos.x + gx, canvasMax.y), colGridMenor);
         }
         for (float gy = offY; gy < canvasSize.y; gy += pasoGrid) {
             dl->AddLine(ImVec2(canvasPos.x, canvasPos.y + gy),
-                        ImVec2(canvasMax.x, canvasPos.y + gy),
-                        IM_COL32(38, 42, 52, 255));
+                        ImVec2(canvasMax.x, canvasPos.y + gy), colGridMenor);
+        }
+        const float offMX = std::fmod(panX_, pasoMayor);
+        const float offMY = std::fmod(panY_, pasoMayor);
+        for (float gx = offMX; gx < canvasSize.x; gx += pasoMayor) {
+            dl->AddLine(ImVec2(canvasPos.x + gx, canvasPos.y),
+                        ImVec2(canvasPos.x + gx, canvasMax.y), colGridMayor);
+        }
+        for (float gy = offMY; gy < canvasSize.y; gy += pasoMayor) {
+            dl->AddLine(ImVec2(canvasPos.x, canvasPos.y + gy),
+                        ImVec2(canvasMax.x, canvasPos.y + gy), colGridMayor);
         }
     }
 
@@ -880,6 +1005,18 @@ void EditorAnimaciones::dibujarCanvasCentral() {
 
     dl->PushClipRect(canvasPos, canvasMax, true);
 
+    const ImVec4 colAviso = TemaEditor::color(TemaEditor::RolColor::Aviso);
+    const ImVec4 colExito = TemaEditor::color(TemaEditor::RolColor::Exito);
+    const ImU32 colAcento = ImGui::GetColorU32(acentoConAlfa(0.95f));
+    const ImU32 colFlechaNormal =
+        oscuro ? IM_COL32(175, 175, 175, 210) : IM_COL32(90, 90, 90, 215);
+    const ImU32 colFlechaAny = ImGui::GetColorU32(acentoConAlfa(0.80f));
+    const ImU32 colFlechaSel = ImGui::GetColorU32(colorConAlfa(colAviso, 1.0f));
+    const ImU32 colBordeNodo = ImGui::GetColorU32(pal.borde);
+    const ImU32 colTexto = ImGui::GetColorU32(ImGuiCol_Text);
+    const ImU32 colTextoAtenuado = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    const float radioNodo = Ui::px(6.0f);
+
     // 1) Dibujar transiciones
     for (const TransicionAnimacion& tr : grafo_.transiciones) {
         ImVec2 aMin, aMax, bMin, bMax;
@@ -888,11 +1025,10 @@ void EditorAnimaciones::dibujarCanvasCentral() {
         const ImVec2 pIni(aMax.x, (aMin.y + aMax.y) * 0.5f);
         const ImVec2 pFin(bMin.x, (bMin.y + bMax.y) * 0.5f);
         const bool sel = (tr.id == transicionSeleccionadaId_);
-        const ImU32 col = sel ? IM_COL32(255, 198, 72, 255)
-                              : (tr.desdeId == kIdCualquierEstado
-                                     ? IM_COL32(175, 130, 255, 220)
-                                     : IM_COL32(165, 185, 215, 210));
-        dibujarFlecha(dl, pIni, pFin, col, sel ? 3.2f : 2.0f);
+        const ImU32 col =
+            sel ? colFlechaSel
+                : (tr.desdeId == kIdCualquierEstado ? colFlechaAny : colFlechaNormal);
+        dibujarFlecha(dl, pIni, pFin, col, sel ? 3.0f : 2.0f);
     }
 
     // Linea temporal al arrastrar nueva transicion
@@ -900,7 +1036,7 @@ void EditorAnimaciones::dibujarCanvasCentral() {
         ImVec2 aMin, aMax;
         if (rectNodo(transicionDesdeId_, aMin, aMax)) {
             const ImVec2 pIni(aMax.x, (aMin.y + aMax.y) * 0.5f);
-            dibujarFlecha(dl, pIni, io.MousePos, IM_COL32(110, 220, 255, 240), 2.5f);
+            dibujarFlecha(dl, pIni, io.MousePos, colAcento, 2.4f);
         }
     }
 
@@ -908,13 +1044,20 @@ void EditorAnimaciones::dibujarCanvasCentral() {
     {
         ImVec2 nMin, nMax;
         rectNodo(kIdCualquierEstado, nMin, nMax);
-        dl->AddRectFilled(nMin, nMax, IM_COL32(62, 42, 92, 245), 8.0f);
-        dl->AddRect(nMin, nMax, IM_COL32(168, 120, 245, 255), 8.0f, 0, 2.0f);
-        dl->AddText(ImVec2(nMin.x + 12.0f * zoom_, nMin.y + 14.0f * zoom_),
-                    IM_COL32(240, 232, 255, 255), "Cualquier Estado");
+        dl->AddRectFilled(nMin, nMax, ImGui::GetColorU32(pal.cabecera), radioNodo);
+        dl->AddRectFilled(nMin, ImVec2(nMin.x + Ui::px(4.0f), nMax.y), colAcento,
+                          radioNodo, ImDrawFlags_RoundCornersLeft);
+        dl->AddRect(nMin, nMax, ImGui::GetColorU32(acentoConAlfa(0.75f)), radioNodo, 0,
+                    1.5f);
+        ImFont* negrita = Widgets::fuenteNegrita();
+        dl->AddText(negrita, ImGui::GetFontSize(),
+                    ImVec2(nMin.x + 12.0f * zoom_,
+                           nMin.y + ((nMax.y - nMin.y) - ImGui::GetFontSize()) * 0.5f),
+                    colTexto, "Cualquier Estado");
         // Puerto de salida derecho
         const ImVec2 puerto(nMax.x, (nMin.y + nMax.y) * 0.5f);
-        dl->AddCircleFilled(puerto, 6.0f * zoom_, IM_COL32(190, 150, 255, 255));
+        dl->AddCircleFilled(puerto, 5.5f * zoom_, colAcento);
+        dl->AddCircle(puerto, 5.5f * zoom_, colBordeNodo, 0, 1.2f);
     }
 
     // 3) Dibujar nodos de estado
@@ -925,23 +1068,26 @@ void EditorAnimaciones::dibujarCanvasCentral() {
         const bool sel = (est.id == estadoSeleccionadoId_);
         const bool activo = (est.id == idActivoPreview);
 
-        const ImU32 fondo = IM_COL32(38, 43, 54, 248);
-        const ImU32 header =
-            activo ? IM_COL32(215, 145, 32, 255)
-                   : (est.esInicial ? IM_COL32(42, 148, 92, 255)
-                                    : IM_COL32(55, 92, 145, 255));
-        const ImU32 borde = sel ? IM_COL32(255, 215, 95, 255)
-                                : IM_COL32(95, 108, 130, 220);
+        const ImVec4 headerVec =
+            activo ? colorConAlfa(colAviso, 0.92f)
+                   : (est.esInicial ? colorConAlfa(colExito, 0.90f)
+                                    : (sel ? acentoConAlfa(0.85f) : pal.cabecera));
+        const ImU32 borde = sel ? colAcento : colBordeNodo;
 
-        dl->AddRectFilled(nMin, nMax, fondo, 8.0f);
-        dl->AddRectFilled(nMin, ImVec2(nMax.x, nMin.y + 24.0f * zoom_), header,
-                          8.0f, ImDrawFlags_RoundCornersTop);
-        dl->AddRect(nMin, nMax, borde, 8.0f, 0, sel ? 2.6f : 1.5f);
+        dl->AddRectFilled(nMin, nMax, ImGui::GetColorU32(pal.caja), radioNodo);
+        dl->AddRectFilled(nMin, ImVec2(nMax.x, nMin.y + 24.0f * zoom_),
+                          ImGui::GetColorU32(headerVec), radioNodo,
+                          ImDrawFlags_RoundCornersTop);
+        dl->AddLine(ImVec2(nMin.x, nMin.y + 24.0f * zoom_),
+                    ImVec2(nMax.x, nMin.y + 24.0f * zoom_), colBordeNodo);
+        dl->AddRect(nMin, nMax, borde, radioNodo, 0, sel ? 2.2f : 1.2f);
 
         std::string titulo = est.nombre;
         if (est.esInicial) titulo += " [Inicio]";
-        dl->AddText(ImVec2(nMin.x + 8.0f * zoom_, nMin.y + 5.0f * zoom_),
-                    IM_COL32(255, 255, 255, 255), titulo.c_str());
+        ImFont* negrita = Widgets::fuenteNegrita();
+        dl->AddText(negrita, ImGui::GetFontSize(),
+                    ImVec2(nMin.x + 8.0f * zoom_, nMin.y + 4.0f * zoom_),
+                    textoSobre(headerVec), titulo.c_str());
 
         char detalle[96];
         if (est.tipo == TipoEstadoAnimacion::Sprite2D) {
@@ -956,14 +1102,16 @@ void EditorAnimaciones::dibujarCanvasCentral() {
             std::snprintf(detalle, sizeof(detalle), "%s: %s",
                           nombreTipoEstado(est.tipo), clipNombre.c_str());
         }
-        dl->AddText(ImVec2(nMin.x + 8.0f * zoom_, nMin.y + 34.0f * zoom_),
-                    IM_COL32(205, 212, 225, 255), detalle);
+        dl->AddText(ImVec2(nMin.x + 8.0f * zoom_, nMin.y + 36.0f * zoom_),
+                    colTextoAtenuado, detalle);
 
         // Puertos de entrada (izq) y salida (der)
         const ImVec2 pIn(nMin.x, (nMin.y + nMax.y) * 0.5f);
         const ImVec2 pOut(nMax.x, (nMin.y + nMax.y) * 0.5f);
-        dl->AddCircleFilled(pIn, 5.0f * zoom_, IM_COL32(140, 160, 190, 230));
-        dl->AddCircleFilled(pOut, 6.0f * zoom_, IM_COL32(105, 205, 255, 255));
+        dl->AddCircleFilled(pIn, 4.8f * zoom_, ImGui::GetColorU32(pal.botonEncima));
+        dl->AddCircle(pIn, 4.8f * zoom_, colBordeNodo, 0, 1.2f);
+        dl->AddCircleFilled(pOut, 5.5f * zoom_, colAcento);
+        dl->AddCircle(pOut, 5.5f * zoom_, colBordeNodo, 0, 1.2f);
     }
 
     // 4) Interaccion de mouse sobre nodos, puertos y transiciones
@@ -1099,18 +1247,19 @@ void EditorAnimaciones::dibujarCanvasCentral() {
         ImGui::OpenPopup("##MenuCanvasAnim");
     }
 
+    Widgets::comenzarEstiloMenus();
     if (ImGui::BeginPopup("##MenuCanvasAnim")) {
         if (menuContextoNodoId_ > 0) {
-            if (ImGui::MenuItem("Marcar como estado inicial")) {
+            if (Widgets::opcionMenu("Marcar como estado inicial")) {
                 for (EstadoAnimacion& e : grafo_.estados)
                     e.esInicial = (e.id == menuContextoNodoId_);
                 marcarSucio();
             }
-            if (ImGui::MenuItem("Crear transicion desde aqui")) {
+            if (Widgets::opcionMenu("Crear transicion desde aqui")) {
                 creandoTransicion_ = true;
                 transicionDesdeId_ = menuContextoNodoId_;
             }
-            if (ImGui::MenuItem("Duplicar estado")) {
+            if (Widgets::opcionMenu("Duplicar estado")) {
                 if (const EstadoAnimacion* orig = grafo_.buscarEstado(menuContextoNodoId_)) {
                     EstadoAnimacion copia = *orig;
                     copia.id = grafo_.siguienteIdEstado();
@@ -1123,27 +1272,30 @@ void EditorAnimaciones::dibujarCanvasCentral() {
                     marcarSucio();
                 }
             }
-            if (grafo_.estados.size() > 1 && ImGui::MenuItem("Eliminar estado")) {
-                const int idBorrar = menuContextoNodoId_;
-                grafo_.estados.erase(
-                    std::remove_if(grafo_.estados.begin(), grafo_.estados.end(),
-                                   [idBorrar](const EstadoAnimacion& e) {
-                                       return e.id == idBorrar;
-                                   }),
-                    grafo_.estados.end());
-                grafo_.transiciones.erase(
-                    std::remove_if(grafo_.transiciones.begin(),
-                                   grafo_.transiciones.end(),
-                                   [idBorrar](const TransicionAnimacion& t) {
-                                       return t.desdeId == idBorrar ||
-                                              t.haciaId == idBorrar;
-                                   }),
-                    grafo_.transiciones.end());
-                if (estadoSeleccionadoId_ == idBorrar) estadoSeleccionadoId_ = 0;
-                marcarSucio();
+            if (grafo_.estados.size() > 1) {
+                ImGui::Separator();
+                if (Widgets::opcionMenu("Eliminar estado")) {
+                    const int idBorrar = menuContextoNodoId_;
+                    grafo_.estados.erase(
+                        std::remove_if(grafo_.estados.begin(), grafo_.estados.end(),
+                                       [idBorrar](const EstadoAnimacion& e) {
+                                           return e.id == idBorrar;
+                                       }),
+                        grafo_.estados.end());
+                    grafo_.transiciones.erase(
+                        std::remove_if(grafo_.transiciones.begin(),
+                                       grafo_.transiciones.end(),
+                                       [idBorrar](const TransicionAnimacion& t) {
+                                           return t.desdeId == idBorrar ||
+                                                  t.haciaId == idBorrar;
+                                       }),
+                        grafo_.transiciones.end());
+                    if (estadoSeleccionadoId_ == idBorrar) estadoSeleccionadoId_ = 0;
+                    marcarSucio();
+                }
             }
         } else {
-            if (ImGui::MenuItem("Nuevo estado aqui")) {
+            if (Widgets::opcionMenu("Nuevo estado aqui")) {
                 EstadoAnimacion nuevo;
                 nuevo.id = grafo_.siguienteIdEstado();
                 nuevo.nombre = "Estado_" + std::to_string(nuevo.id);
@@ -1156,7 +1308,7 @@ void EditorAnimaciones::dibujarCanvasCentral() {
                 transicionSeleccionadaId_ = 0;
                 marcarSucio();
             }
-            if (ImGui::MenuItem("Centrar vista")) {
+            if (Widgets::opcionMenu("Centrar vista")) {
                 panX_ = 80.0f;
                 panY_ = 60.0f;
                 zoom_ = 1.0f;
@@ -1164,309 +1316,325 @@ void EditorAnimaciones::dibujarCanvasCentral() {
         }
         ImGui::EndPopup();
     }
+    Widgets::terminarEstiloMenus();
 
     // Ayuda discreta en la esquina inferior del lienzo
-    dl->AddText(ImVec2(canvasPos.x + 10.0f, canvasMax.y - 22.0f),
-                IM_COL32(150, 160, 180, 210),
-                "Arrastra desde el punto azul derecho para conectar estados  |  Rueda: zoom  |  Click medio: mover  |  Click derecho: menu");
+    dl->AddText(ImVec2(canvasPos.x + Ui::px(10.0f), canvasMax.y - Ui::px(22.0f)),
+                colTextoAtenuado,
+                "Arrastra desde el punto derecho para conectar estados  |  Rueda: zoom  |  Click medio: mover  |  Click derecho: menu");
 
     dl->PopClipRect();
 }
 
 void EditorAnimaciones::dibujarInspectorDerecho(float ancho) {
-    ImGui::TextDisabled("INSPECTOR");
-    ImGui::Separator();
+    Widgets::OpcionesCaja op;
+    op.sinMenu = true;
 
-    const float altoPreview = Ui::px(220.0f);
-    const float altoPropiedades =
-        std::max(Ui::px(140.0f), ImGui::GetContentRegionAvail().y - altoPreview);
-
-    ImGui::BeginChild("##AnimProps", ImVec2(0, altoPropiedades), false);
-    if (EstadoAnimacion* est = grafo_.buscarEstado(estadoSeleccionadoId_)) {
-        char bufNombre[128];
-        std::snprintf(bufNombre, sizeof(bufNombre), "%s", est->nombre.c_str());
-        if (ImGui::InputText("Nombre", bufNombre, sizeof(bufNombre))) {
-            est->nombre = bufNombre;
-            marcarSucio();
-        }
-
-        bool esIni = est->esInicial;
-        if (ImGui::Checkbox("Estado inicial", &esIni)) {
-            for (EstadoAnimacion& otro : grafo_.estados)
-                otro.esInicial = (otro.id == est->id) ? esIni : false;
-            marcarSucio();
-        }
-
-        int tipoIdx = static_cast<int>(est->tipo);
-        const char* tipos[] = {"Sprite 2D", "Transform (.anim.json)", "Esqueletico 3D"};
-        if (ImGui::Combo("Tipo", &tipoIdx, tipos, 3)) {
-            est->tipo = static_cast<TipoEstadoAnimacion>(tipoIdx);
-            marcarSucio();
-        }
-
-        ImGui::Separator();
-        if (est->tipo == TipoEstadoAnimacion::Sprite2D) {
-            const char* texLabel = est->rutaTextura.empty()
-                                       ? "(usar textura del SpriteRenderer)"
-                                       : est->rutaTextura.c_str();
-            if (ImGui::BeginCombo("Textura", texLabel)) {
-                if (ImGui::Selectable("(usar textura del SpriteRenderer)",
-                                      est->rutaTextura.empty())) {
-                    est->rutaTextura.clear();
-                    marcarSucio();
-                }
-                for (const std::string& tex : archivosTextura_) {
-                    const bool sel = (tex == est->rutaTextura);
-                    if (ImGui::Selectable(tex.c_str(), sel)) {
-                        est->rutaTextura = tex;
-                        marcarSucio();
-                    }
-                }
-                ImGui::EndCombo();
-            }
-            if (ImGui::Button(Localizacion::tr(Localizacion::Texto::ExplorarSprites),
-                              ImVec2(-1.0f, 0.0f))) {
-                exploradorSprites_.abrir(EditorConfig::raizAssetsFijada(),
-                                         est->rutaTextura, est->columnas,
-                                         est->filas);
-            }
-
-            if (ImGui::DragInt("Columnas", &est->columnas, 0.1f, 1, 256)) {
-                est->columnas = std::max(1, est->columnas);
+    if (Widgets::comenzarCaja("Inspector", "##CajaInspectorAnim", op).abierta) {
+        if (EstadoAnimacion* est = grafo_.buscarEstado(estadoSeleccionadoId_)) {
+            char bufNombre[128];
+            std::snprintf(bufNombre, sizeof(bufNombre), "%s", est->nombre.c_str());
+            if (Widgets::campoTexto("Nombre", bufNombre, sizeof(bufNombre))) {
+                est->nombre = bufNombre;
                 marcarSucio();
             }
-            if (ImGui::DragInt("Filas", &est->filas, 0.1f, 1, 256)) {
-                est->filas = std::max(1, est->filas);
-                marcarSucio();
-            }
-            if (ImGui::DragInt("Primer frame", &est->primerFrame, 0.1f, 0,
-                               std::max(0, est->columnas * est->filas - 1))) {
-                marcarSucio();
-            }
-            if (ImGui::DragInt("Ultimo frame (-1=fin)", &est->ultimoFrame, 0.1f,
-                               -1, std::max(0, est->columnas * est->filas - 1))) {
-                marcarSucio();
-            }
-            if (ImGui::DragFloat("FPS", &est->fps, 0.25f, 0.5f, 120.0f, "%.1f")) {
-                marcarSucio();
-            }
-        } else if (est->tipo == TipoEstadoAnimacion::Transform) {
-            const char* clipLabel =
-                est->rutaClip.empty() ? "(seleccionar .anim.json)" : est->rutaClip.c_str();
-            if (ImGui::BeginCombo("Clip", clipLabel)) {
-                for (const std::string& cl : archivosClip_) {
-                    if (ImGui::Selectable(cl.c_str(), cl == est->rutaClip)) {
-                        est->rutaClip = cl;
-                        marcarSucio();
-                    }
-                }
-                ImGui::EndCombo();
-            }
-            if (ImGui::DragFloat("Velocidad", &est->velocidad, 0.05f, 0.0f, 10.0f))
-                marcarSucio();
-        } else {
-            char bufClip[128];
-            std::snprintf(bufClip, sizeof(bufClip), "%s", est->rutaClip.c_str());
-            if (ImGui::InputText("Clip esqueletico", bufClip, sizeof(bufClip))) {
-                est->rutaClip = bufClip;
-                marcarSucio();
-            }
-            if (ImGui::DragFloat("Velocidad", &est->velocidad, 0.05f, 0.0f, 10.0f))
-                marcarSucio();
-            if (ImGui::DragFloat("Blend (s)", &est->duracionBlend, 0.02f, 0.0f, 3.0f))
-                marcarSucio();
-        }
 
-        if (ImGui::Checkbox("Bucle", &est->bucle)) marcarSucio();
-
-        ImGui::Spacing();
-        if (ImGui::Button("Probar este estado", ImVec2(-1.0f, 0.0f))) {
-            previewMaquina_.forzarEstadoPorId(est->id);
-        }
-    } else if (transicionSeleccionadaId_ != 0) {
-        auto it = std::find_if(
-            grafo_.transiciones.begin(), grafo_.transiciones.end(),
-            [this](const TransicionAnimacion& t) {
-                return t.id == transicionSeleccionadaId_;
-            });
-        if (it != grafo_.transiciones.end()) {
-            TransicionAnimacion& tr = *it;
-            const std::string desde =
-                tr.desdeId == kIdCualquierEstado
-                    ? "Cualquier Estado"
-                    : (grafo_.buscarEstado(tr.desdeId)
-                           ? grafo_.buscarEstado(tr.desdeId)->nombre
-                           : "?");
-            const std::string hacia =
-                grafo_.buscarEstado(tr.haciaId)
-                    ? grafo_.buscarEstado(tr.haciaId)->nombre
-                    : "?";
-            ImGui::Text("Transicion: %s -> %s", desde.c_str(), hacia.c_str());
-            if (ImGui::Checkbox("Esperar fin del clip", &tr.esperarFinClip))
-                marcarSucio();
-            if (ImGui::DragFloat("Duracion blend (s)", &tr.duracionBlend, 0.01f,
-                                 0.0f, 3.0f))
-                marcarSucio();
-
-            ImGui::Separator();
-            ImGui::TextDisabled("CONDICIONES (todas deben cumplirse)");
-            int borrarCond = -1;
-            for (int c = 0; c < static_cast<int>(tr.condiciones.size()); ++c) {
-                CondicionTransicionAnim& cond =
-                    tr.condiciones[static_cast<std::size_t>(c)];
-                ImGui::PushID(c);
-                const char* pLabel =
-                    cond.parametro.empty() ? "(parametro)" : cond.parametro.c_str();
-                ImGui::SetNextItemWidth(Ui::px(110.0f));
-                if (ImGui::BeginCombo("##CondParam", pLabel)) {
-                    for (const ParametroAnimacion& p : grafo_.parametros) {
-                        if (ImGui::Selectable(p.nombre.c_str(),
-                                              p.nombre == cond.parametro)) {
-                            cond.parametro = p.nombre;
-                            if (p.tipo == TipoParametroAnimacion::Bool)
-                                cond.operador = OperadorCondicionAnim::EsTrue;
-                            else if (p.tipo == TipoParametroAnimacion::Trigger)
-                                cond.operador = OperadorCondicionAnim::Disparado;
-                            else
-                                cond.operador = OperadorCondicionAnim::Mayor;
-                            marcarSucio();
-                        }
-                    }
-                    ImGui::EndCombo();
-                }
-
-                const ParametroAnimacion* pDef =
-                    grafo_.buscarParametro(cond.parametro);
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(Ui::px(82.0f));
-                if (ImGui::BeginCombo("##CondOp", nombreOperador(cond.operador))) {
-                    auto opcionOp = [&](OperadorCondicionAnim op) {
-                        if (ImGui::Selectable(nombreOperador(op),
-                                              cond.operador == op)) {
-                            cond.operador = op;
-                            marcarSucio();
-                        }
-                    };
-                    if (!pDef || pDef->tipo == TipoParametroAnimacion::Bool) {
-                        opcionOp(OperadorCondicionAnim::EsTrue);
-                        opcionOp(OperadorCondicionAnim::EsFalse);
-                    }
-                    if (!pDef || pDef->tipo == TipoParametroAnimacion::Trigger) {
-                        opcionOp(OperadorCondicionAnim::Disparado);
-                    }
-                    if (!pDef || pDef->tipo == TipoParametroAnimacion::Int ||
-                        pDef->tipo == TipoParametroAnimacion::Float) {
-                        opcionOp(OperadorCondicionAnim::Igual);
-                        opcionOp(OperadorCondicionAnim::Distinto);
-                        opcionOp(OperadorCondicionAnim::Mayor);
-                        opcionOp(OperadorCondicionAnim::MayorIgual);
-                        opcionOp(OperadorCondicionAnim::Menor);
-                        opcionOp(OperadorCondicionAnim::MenorIgual);
-                    }
-                    ImGui::EndCombo();
-                }
-
-                if (pDef && pDef->tipo == TipoParametroAnimacion::Int) {
-                    ImGui::SameLine();
-                    ImGui::SetNextItemWidth(Ui::px(58.0f));
-                    if (ImGui::DragInt("##UmbralI", &cond.umbralInt, 0.2f))
-                        marcarSucio();
-                } else if (pDef && pDef->tipo == TipoParametroAnimacion::Float) {
-                    ImGui::SameLine();
-                    ImGui::SetNextItemWidth(Ui::px(58.0f));
-                    if (ImGui::DragFloat("##UmbralF", &cond.umbralFloat, 0.05f))
-                        marcarSucio();
-                }
-
-                ImGui::SameLine();
-                if (ImGui::SmallButton("X")) borrarCond = c;
-                ImGui::PopID();
-            }
-            if (borrarCond >= 0) {
-                tr.condiciones.erase(tr.condiciones.begin() + borrarCond);
+            bool esIni = est->esInicial;
+            if (Widgets::casilla("Estado inicial", &esIni)) {
+                for (EstadoAnimacion& otro : grafo_.estados)
+                    otro.esInicial = (otro.id == est->id) ? esIni : false;
                 marcarSucio();
             }
-            if (ImGui::Button("+ Agregar condicion")) {
-                CondicionTransicionAnim nc;
-                if (!grafo_.parametros.empty()) {
-                    nc.parametro = grafo_.parametros[0].nombre;
-                    if (grafo_.parametros[0].tipo == TipoParametroAnimacion::Trigger)
-                        nc.operador = OperadorCondicionAnim::Disparado;
-                    else if (grafo_.parametros[0].tipo == TipoParametroAnimacion::Bool)
-                        nc.operador = OperadorCondicionAnim::EsTrue;
-                    else
-                        nc.operador = OperadorCondicionAnim::Mayor;
-                }
-                tr.condiciones.push_back(nc);
+
+            int tipoIdx = static_cast<int>(est->tipo);
+            const char* tipos[] = {"Sprite 2D", "Transform (.anim.json)", "Esqueletico 3D"};
+            if (Widgets::campoCombo("Tipo", &tipoIdx, tipos, 3)) {
+                est->tipo = static_cast<TipoEstadoAnimacion>(tipoIdx);
                 marcarSucio();
             }
 
             ImGui::Spacing();
-            if (ImGui::Button("Eliminar transicion", ImVec2(-1.0f, 0.0f))) {
-                grafo_.transiciones.erase(it);
-                transicionSeleccionadaId_ = 0;
-                marcarSucio();
-            }
-        }
-    } else {
-        ImGui::TextWrapped(
-            "Selecciona un estado o una flecha de transicion en el diagrama "
-            "para editar sus propiedades.");
-    }
-    ImGui::EndChild();
+            ImGui::Separator();
+            ImGui::Spacing();
 
-    ImGui::Separator();
+            if (est->tipo == TipoEstadoAnimacion::Sprite2D) {
+                const char* texLabel = est->rutaTextura.empty()
+                                           ? "(textura del SpriteRenderer)"
+                                           : est->rutaTextura.c_str();
+                Widgets::etiqueta("Textura");
+                ImGui::SetNextItemWidth(Widgets::anchoValor());
+                if (ImGui::BeginCombo("##TexAnim", texLabel)) {
+                    if (ImGui::Selectable("(usar textura del SpriteRenderer)",
+                                          est->rutaTextura.empty())) {
+                        est->rutaTextura.clear();
+                        marcarSucio();
+                    }
+                    for (const std::string& tex : archivosTextura_) {
+                        const bool sel = (tex == est->rutaTextura);
+                        if (ImGui::Selectable(tex.c_str(), sel)) {
+                            est->rutaTextura = tex;
+                            marcarSucio();
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+
+                ImGui::Spacing();
+                if (Widgets::botonAncho(Localizacion::tr(Localizacion::Texto::ExplorarSprites))) {
+                    exploradorSprites_.abrir(EditorConfig::raizAssetsFijada(),
+                                             est->rutaTextura, est->columnas,
+                                             est->filas);
+                }
+                ImGui::Spacing();
+
+                if (Widgets::campoEntero("Columnas", &est->columnas, 0.1f, 1, 256)) {
+                    est->columnas = std::max(1, est->columnas);
+                    marcarSucio();
+                }
+                if (Widgets::campoEntero("Filas", &est->filas, 0.1f, 1, 256)) {
+                    est->filas = std::max(1, est->filas);
+                    marcarSucio();
+                }
+                const int maxFrame = std::max(0, est->columnas * est->filas - 1);
+                if (Widgets::campoEntero("Primer frame", &est->primerFrame, 0.1f, 0, maxFrame)) {
+                    marcarSucio();
+                }
+                if (Widgets::campoEntero("Ultimo frame", &est->ultimoFrame, 0.1f, -1, maxFrame)) {
+                    marcarSucio();
+                }
+                Widgets::notaValor("-1 = hasta el final");
+                if (Widgets::campoFloat("FPS", &est->fps, 0.25f, 0.5f, 120.0f, "%.1f")) {
+                    marcarSucio();
+                }
+            } else if (est->tipo == TipoEstadoAnimacion::Transform) {
+                const char* clipLabel =
+                    est->rutaClip.empty() ? "(seleccionar .anim.json)" : est->rutaClip.c_str();
+                Widgets::etiqueta("Clip");
+                ImGui::SetNextItemWidth(Widgets::anchoValor());
+                if (ImGui::BeginCombo("##ClipAnim", clipLabel)) {
+                    for (const std::string& cl : archivosClip_) {
+                        if (ImGui::Selectable(cl.c_str(), cl == est->rutaClip)) {
+                            est->rutaClip = cl;
+                            marcarSucio();
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+                if (Widgets::campoFloat("Velocidad", &est->velocidad, 0.05f, 0.0f, 10.0f))
+                    marcarSucio();
+            } else {
+                char bufClip[128];
+                std::snprintf(bufClip, sizeof(bufClip), "%s", est->rutaClip.c_str());
+                if (Widgets::campoTexto("Clip", bufClip, sizeof(bufClip))) {
+                    est->rutaClip = bufClip;
+                    marcarSucio();
+                }
+                if (Widgets::campoFloat("Velocidad", &est->velocidad, 0.05f, 0.0f, 10.0f))
+                    marcarSucio();
+                if (Widgets::campoFloat("Blend (s)", &est->duracionBlend, 0.02f, 0.0f, 3.0f))
+                    marcarSucio();
+            }
+
+            if (Widgets::casilla("Bucle", &est->bucle)) marcarSucio();
+
+            ImGui::Spacing();
+            if (Widgets::botonPrincipal("Probar este estado", ImVec2(0.0f, 0.0f))) {
+                previewMaquina_.forzarEstadoPorId(est->id);
+            }
+        } else if (transicionSeleccionadaId_ != 0) {
+            auto it = std::find_if(
+                grafo_.transiciones.begin(), grafo_.transiciones.end(),
+                [this](const TransicionAnimacion& t) {
+                    return t.id == transicionSeleccionadaId_;
+                });
+            if (it != grafo_.transiciones.end()) {
+                TransicionAnimacion& tr = *it;
+                const std::string desde =
+                    tr.desdeId == kIdCualquierEstado
+                        ? "Cualquier Estado"
+                        : (grafo_.buscarEstado(tr.desdeId)
+                               ? grafo_.buscarEstado(tr.desdeId)->nombre
+                               : "?");
+                const std::string hacia =
+                    grafo_.buscarEstado(tr.haciaId)
+                        ? grafo_.buscarEstado(tr.haciaId)->nombre
+                        : "?";
+                ImGui::PushFont(Widgets::fuenteNegrita());
+                ImGui::TextWrapped("%s -> %s", desde.c_str(), hacia.c_str());
+                ImGui::PopFont();
+                ImGui::Spacing();
+
+                if (Widgets::casilla("Esperar fin", &tr.esperarFinClip))
+                    marcarSucio();
+                if (Widgets::campoFloat("Blend (s)", &tr.duracionBlend, 0.01f, 0.0f, 3.0f))
+                    marcarSucio();
+
+                ImGui::Spacing();
+                if (Widgets::seccion("Condiciones (todas)", true)) {
+                    int borrarCond = -1;
+                    for (int c = 0; c < static_cast<int>(tr.condiciones.size()); ++c) {
+                        CondicionTransicionAnim& cond =
+                            tr.condiciones[static_cast<std::size_t>(c)];
+                        ImGui::PushID(c);
+                        const char* pLabel =
+                            cond.parametro.empty() ? "(parametro)" : cond.parametro.c_str();
+                        ImGui::SetNextItemWidth(Ui::px(102.0f));
+                        if (ImGui::BeginCombo("##CondParam", pLabel)) {
+                            for (const ParametroAnimacion& p : grafo_.parametros) {
+                                if (ImGui::Selectable(p.nombre.c_str(),
+                                                      p.nombre == cond.parametro)) {
+                                    cond.parametro = p.nombre;
+                                    if (p.tipo == TipoParametroAnimacion::Bool)
+                                        cond.operador = OperadorCondicionAnim::EsTrue;
+                                    else if (p.tipo == TipoParametroAnimacion::Trigger)
+                                        cond.operador = OperadorCondicionAnim::Disparado;
+                                    else
+                                        cond.operador = OperadorCondicionAnim::Mayor;
+                                    marcarSucio();
+                                }
+                            }
+                            ImGui::EndCombo();
+                        }
+
+                        const ParametroAnimacion* pDef =
+                            grafo_.buscarParametro(cond.parametro);
+                        ImGui::SameLine(0.0f, Ui::px(4.0f));
+                        ImGui::SetNextItemWidth(Ui::px(76.0f));
+                        if (ImGui::BeginCombo("##CondOp", nombreOperador(cond.operador))) {
+                            auto opcionOp = [&](OperadorCondicionAnim opCond) {
+                                if (ImGui::Selectable(nombreOperador(opCond),
+                                                      cond.operador == opCond)) {
+                                    cond.operador = opCond;
+                                    marcarSucio();
+                                }
+                            };
+                            if (!pDef || pDef->tipo == TipoParametroAnimacion::Bool) {
+                                opcionOp(OperadorCondicionAnim::EsTrue);
+                                opcionOp(OperadorCondicionAnim::EsFalse);
+                            }
+                            if (!pDef || pDef->tipo == TipoParametroAnimacion::Trigger) {
+                                opcionOp(OperadorCondicionAnim::Disparado);
+                            }
+                            if (!pDef || pDef->tipo == TipoParametroAnimacion::Int ||
+                                pDef->tipo == TipoParametroAnimacion::Float) {
+                                opcionOp(OperadorCondicionAnim::Igual);
+                                opcionOp(OperadorCondicionAnim::Distinto);
+                                opcionOp(OperadorCondicionAnim::Mayor);
+                                opcionOp(OperadorCondicionAnim::MayorIgual);
+                                opcionOp(OperadorCondicionAnim::Menor);
+                                opcionOp(OperadorCondicionAnim::MenorIgual);
+                            }
+                            ImGui::EndCombo();
+                        }
+
+                        if (pDef && pDef->tipo == TipoParametroAnimacion::Int) {
+                            ImGui::SameLine(0.0f, Ui::px(4.0f));
+                            ImGui::SetNextItemWidth(Ui::px(54.0f));
+                            if (ImGui::DragInt("##UmbralI", &cond.umbralInt, 0.2f))
+                                marcarSucio();
+                        } else if (pDef && pDef->tipo == TipoParametroAnimacion::Float) {
+                            ImGui::SameLine(0.0f, Ui::px(4.0f));
+                            ImGui::SetNextItemWidth(Ui::px(54.0f));
+                            if (ImGui::DragFloat("##UmbralF", &cond.umbralFloat, 0.05f))
+                                marcarSucio();
+                        }
+
+                        ImGui::SameLine(0.0f, Ui::px(4.0f));
+                        if (ImGui::Button("x##DelCond", ImVec2(ImGui::GetFrameHeight(), 0.0f)))
+                            borrarCond = c;
+                        ImGui::PopID();
+                    }
+                    if (borrarCond >= 0) {
+                        tr.condiciones.erase(tr.condiciones.begin() + borrarCond);
+                        marcarSucio();
+                    }
+                    ImGui::Spacing();
+                    if (Widgets::botonAncho("+ Agregar condicion")) {
+                        CondicionTransicionAnim nc;
+                        if (!grafo_.parametros.empty()) {
+                            nc.parametro = grafo_.parametros[0].nombre;
+                            if (grafo_.parametros[0].tipo == TipoParametroAnimacion::Trigger)
+                                nc.operador = OperadorCondicionAnim::Disparado;
+                            else if (grafo_.parametros[0].tipo == TipoParametroAnimacion::Bool)
+                                nc.operador = OperadorCondicionAnim::EsTrue;
+                            else
+                                nc.operador = OperadorCondicionAnim::Mayor;
+                        }
+                        tr.condiciones.push_back(nc);
+                        marcarSucio();
+                    }
+                    Widgets::terminarSeccion();
+                }
+
+                ImGui::Spacing();
+                if (Widgets::botonAncho("Eliminar transicion")) {
+                    grafo_.transiciones.erase(it);
+                    transicionSeleccionadaId_ = 0;
+                    marcarSucio();
+                }
+            }
+        } else {
+            Widgets::nota(
+                "Selecciona un estado o una flecha de transicion en el diagrama "
+                "para editar sus propiedades.");
+        }
+    }
+    Widgets::terminarCaja();
+
     dibujarVistaPrevia(ancho);
 }
 
 void EditorAnimaciones::dibujarVistaPrevia(float /*ancho*/) {
-    ImGui::TextDisabled("VISTA PREVIA EN VIVO");
-    const EstadoAnimacion* est = previewMaquina_.estadoActual();
-    ImGui::Text("Estado activo: %s", est ? est->nombre.c_str() : "(ninguno)");
-    if (ImGui::SmallButton(previewReproduciendo_ ? "Pausar" : "Reproducir"))
-        previewReproduciendo_ = !previewReproduciendo_;
-    ImGui::SameLine();
-    if (ImGui::SmallButton("Reiniciar")) sincronizarPreviewMaquina(true);
+    const Widgets::Paleta pal = Widgets::paleta();
+    Widgets::OpcionesCaja opPreview;
+    opPreview.sinMenu = true;
+    opPreview.hastaAbajo = true;
 
-    if (!est) return;
-    if (est->tipo != TipoEstadoAnimacion::Sprite2D) {
-        ImGui::TextDisabled("Clip: %s",
-                            est->rutaClip.empty() ? "(vacio)" : est->rutaClip.c_str());
-        return;
-    }
+    if (Widgets::comenzarCaja("Vista previa en vivo", "##CajaPreviewAnim", opPreview).abierta) {
+        const EstadoAnimacion* est = previewMaquina_.estadoActual();
+        Widgets::nota("Estado activo: %s", est ? est->nombre.c_str() : "(ninguno)");
 
-    asegurarTexturaPreview(est->rutaTextura);
-    const ImVec2 avail = ImGui::GetContentRegionAvail();
-    const float lado = std::clamp(std::min(avail.x, avail.y - 4.0f), 64.0f, 150.0f);
-    const ImVec2 p0 = ImGui::GetCursorScreenPos();
-    const ImVec2 p1(p0.x + lado, p0.y + lado);
-    ImDrawList* dl = ImGui::GetWindowDrawList();
+        const char* ctrl[] = {previewReproduciendo_ ? "Pausar" : "Reproducir", "Reiniciar"};
+        const int acc = Widgets::filaBotones(ctrl, 2);
+        if (acc == 0) previewReproduciendo_ = !previewReproduciendo_;
+        if (acc == 1) sincronizarPreviewMaquina(true);
 
-    // Fondo ajedrezado
-    const float celda = 10.0f;
-    for (float y = 0.0f; y < lado; y += celda) {
-        for (float x = 0.0f; x < lado; x += celda) {
-            const bool par = (static_cast<int>(x / celda) + static_cast<int>(y / celda)) % 2 == 0;
-            dl->AddRectFilled(ImVec2(p0.x + x, p0.y + y),
-                              ImVec2(std::min(p0.x + x + celda, p1.x),
-                                     std::min(p0.y + y + celda, p1.y)),
-                              par ? IM_COL32(55, 58, 66, 255) : IM_COL32(40, 42, 48, 255));
+        if (est) {
+            if (est->tipo != TipoEstadoAnimacion::Sprite2D) {
+                Widgets::nota("Clip: %s",
+                              est->rutaClip.empty() ? "(vacio)" : est->rutaClip.c_str());
+            } else {
+                asegurarTexturaPreview(est->rutaTextura);
+                ImGui::Spacing();
+                const ImVec2 avail = ImGui::GetContentRegionAvail();
+                const float lado =
+                    std::clamp(std::min(avail.x, avail.y - Ui::px(8.0f)),
+                               Ui::px(80.0f), Ui::px(156.0f));
+                const float offsetX = std::max(0.0f, (avail.x - lado) * 0.5f);
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offsetX);
+                const ImVec2 p0 = ImGui::GetCursorScreenPos();
+                const ImVec2 p1(p0.x + lado, p0.y + lado);
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+
+                dibujarFondoAjedrez(dl, p0, p1, Ui::px(10.0f));
+
+                if (previewTexHandle_ != Rendering::Backend::kInvalidHandle) {
+                    const int cols = std::max(1, est->columnas);
+                    const int filas = std::max(1, est->filas);
+                    const int col = previewFrame_ % cols;
+                    const int fil = previewFrame_ / cols;
+                    const float u0 = static_cast<float>(col) / static_cast<float>(cols);
+                    const float v0 = static_cast<float>(fil) / static_cast<float>(filas);
+                    const float u1 = static_cast<float>(col + 1) / static_cast<float>(cols);
+                    const float v1 = static_cast<float>(fil + 1) / static_cast<float>(filas);
+                    ImTextureID texId = reinterpret_cast<ImTextureID>(
+                        Rendering::Backend::activeBackend().imguiTextureId(previewTexHandle_));
+                    dl->AddImage(texId, p0, p1, ImVec2(u0, v0), ImVec2(u1, v1));
+                }
+                dl->AddRect(p0, p1, ImGui::GetColorU32(pal.borde), Ui::px(3.0f), 0, 1.0f);
+                ImGui::Dummy(ImVec2(lado, lado));
+            }
         }
     }
-
-    if (previewTexHandle_ != Rendering::Backend::kInvalidHandle) {
-        const int cols = std::max(1, est->columnas);
-        const int filas = std::max(1, est->filas);
-        const int col = previewFrame_ % cols;
-        const int fil = previewFrame_ / cols;
-        const float u0 = static_cast<float>(col) / static_cast<float>(cols);
-        const float v0 = static_cast<float>(fil) / static_cast<float>(filas);
-        const float u1 = static_cast<float>(col + 1) / static_cast<float>(cols);
-        const float v1 = static_cast<float>(fil + 1) / static_cast<float>(filas);
-        ImTextureID texId = reinterpret_cast<ImTextureID>(
-            Rendering::Backend::activeBackend().imguiTextureId(previewTexHandle_));
-        dl->AddImage(texId, p0, p1, ImVec2(u0, v0), ImVec2(u1, v1));
-    }
-    dl->AddRect(p0, p1, IM_COL32(110, 120, 140, 220));
-    ImGui::Dummy(ImVec2(lado, lado));
+    Widgets::terminarCaja();
 }

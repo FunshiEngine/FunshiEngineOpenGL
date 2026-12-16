@@ -17,6 +17,9 @@
 #include "../../Assets/Imagenes/TextureManager.h"
 #include "../../Configuracion/EditorConfig.h"
 #include "../Tema/Escala.h"
+#include "../Tema/TemaEditor.h"
+#include "../Widgets/Busqueda.h"
+#include "../Widgets/Widgets.h"
 
 namespace fs = std::filesystem;
 
@@ -67,6 +70,39 @@ constexpr std::array<ColorPixel, 16> kPaletaBase = {{
 
 std::uint8_t floatAByte(float v) noexcept {
     return static_cast<std::uint8_t>(std::clamp(std::round(v * 255.0f), 0.0f, 255.0f));
+}
+
+bool esTemaOscuro() {
+    const ImVec4 t = ImGui::GetStyle().Colors[ImGuiCol_Text];
+    return t.x * 0.299f + t.y * 0.587f + t.z * 0.114f > 0.5f;
+}
+
+ImVec4 acentoConAlfa(float alfa) {
+    const ImVec4 a = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
+    return ImVec4(a.x, a.y, a.z, alfa);
+}
+
+ImVec4 colorConAlfa(const ImVec4& base, float alfa) {
+    return ImVec4(base.x, base.y, base.z, alfa);
+}
+
+void dibujarFondoAjedrez(ImDrawList* dl, const ImVec2& minP, const ImVec2& maxP,
+                         float celda) {
+    const bool oscuro = esTemaOscuro();
+    const ImU32 par =
+        oscuro ? IM_COL32(62, 62, 62, 255) : IM_COL32(226, 226, 226, 255);
+    const ImU32 impar =
+        oscuro ? IM_COL32(46, 46, 46, 255) : IM_COL32(204, 204, 204, 255);
+    for (float y = minP.y; y < maxP.y; y += celda) {
+        for (float x = minP.x; x < maxP.x; x += celda) {
+            const int ix = static_cast<int>((x - minP.x) / celda);
+            const int iy = static_cast<int>((y - minP.y) / celda);
+            dl->AddRectFilled(
+                ImVec2(x, y),
+                ImVec2(std::min(x + celda, maxP.x), std::min(y + celda, maxP.y)),
+                ((ix + iy) % 2 == 0) ? par : impar);
+        }
+    }
 }
 
 }  // namespace
@@ -305,19 +341,21 @@ void EditorSprites::renderizarPantallaCompleta(float x, float y, float ancho,
     const ImGuiWindowFlags flags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
-        ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoDocking;
+        ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoDocking |
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Ui::px(8), Ui::px(8)));
+    Widgets::comenzarEstilo();
     if (ImGui::Begin("##EspacioSprites", nullptr, flags)) {
         manejarAtajosTeclado();
         dibujarBarraSuperior();
-        ImGui::Separator();
 
-        const float anchoIzq = Ui::px(250.0f);
-        const float anchoDer = Ui::px(280.0f);
-        const float altoRestante = ImGui::GetContentRegionAvail().y;
+        const Widgets::Paleta pal = Widgets::paleta();
+        const float anchoIzq = Ui::px(268.0f);
+        const float anchoDer = Ui::px(286.0f);
+        const float altoRestante = std::max(Ui::px(80.0f), ImGui::GetContentRegionAvail().y);
 
-        ImGui::BeginChild("##SpritesPanelIzq", ImVec2(anchoIzq, altoRestante), true);
+        ImGui::BeginChild("##SpritesPanelIzq", ImVec2(anchoIzq, altoRestante),
+                          ImGuiChildFlags_None);
         dibujarPanelIzquierdo();
         ImGui::EndChild();
 
@@ -325,41 +363,52 @@ void EditorSprites::renderizarPantallaCompleta(float x, float y, float ancho,
 
         const float anchoCentro =
             std::max(Ui::px(240.0f),
-                     ImGui::GetContentRegionAvail().x - anchoDer - Ui::px(8.0f));
+                     ImGui::GetContentRegionAvail().x - anchoDer - Ui::px(6.0f));
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, pal.campo);
+        ImGui::PushStyleColor(ImGuiCol_Border, pal.borde);
+        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, Ui::px(4.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, Ui::px(6.0f, 6.0f));
         ImGui::BeginChild("##SpritesCanvasCentro", ImVec2(anchoCentro, altoRestante),
-                          true,
+                          ImGuiChildFlags_Borders,
                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         dibujarCanvasCentral();
         ImGui::EndChild();
+        ImGui::PopStyleVar(2);
+        ImGui::PopStyleColor(2);
 
         ImGui::SameLine();
 
-        ImGui::BeginChild("##SpritesPanelDer", ImVec2(0, altoRestante), true);
+        ImGui::BeginChild("##SpritesPanelDer", ImVec2(0, altoRestante),
+                          ImGuiChildFlags_None);
         dibujarPanelDerecho();
         ImGui::EndChild();
 
         dibujarModales();
     }
     ImGui::End();
-    ImGui::PopStyleVar();
+    Widgets::terminarEstilo();
 }
 
 void EditorSprites::dibujarBarraSuperior() {
+    Widgets::comenzarBarraPanel();
+
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Sprite:");
+    ImGui::TextDisabled("Sprite");
     ImGui::SameLine();
     ImGui::SetNextItemWidth(Ui::px(170.0f));
     ImGui::InputText("##NombreSprite", nombreArchivo_, sizeof(nombreArchivo_));
     if (lienzo_.modificado()) {
-        ImGui::SameLine();
-        ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.25f, 1.0f), "*");
+        ImGui::SameLine(0.0f, Ui::px(4.0f));
+        ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Aviso), "*");
     }
 
-    ImGui::SameLine();
+    ImGui::SameLine(0.0f, Ui::px(10.0f));
     if (ImGui::Button("Nuevo...")) abrirModalNuevo_ = true;
     ImGui::SameLine();
-    if (ImGui::Button("Guardar (Ctrl+S)")) guardarActual();
-    ImGui::SameLine();
+    if (Widgets::botonPrincipal("Guardar (Ctrl+S)", ImVec2(Ui::px(124.0f), 0.0f)))
+        guardarActual();
+
+    ImGui::SameLine(0.0f, Ui::px(10.0f));
     ImGui::BeginDisabled(!lienzo_.puedeDeshacer());
     if (ImGui::Button("Deshacer")) lienzo_.deshacer();
     ImGui::EndDisabled();
@@ -368,128 +417,169 @@ void EditorSprites::dibujarBarraSuperior() {
     if (ImGui::Button("Rehacer")) lienzo_.rehacer();
     ImGui::EndDisabled();
 
-    ImGui::SameLine();
+    ImGui::SameLine(0.0f, Ui::px(10.0f));
     if (ImGui::Button("Encuadrar")) pendienteEncuadrar_ = true;
-    ImGui::SameLine();
-    ImGui::Checkbox("Grilla px", &mostrarGrillaPixeles_);
-    ImGui::SameLine();
-    ImGui::Checkbox("Grilla sheet", &mostrarGrillaSheet_);
+
+    ImGui::SameLine(0.0f, Ui::px(8.0f));
+    const Widgets::Segmento grillas[] = {
+        {ImTextureID_Invalid, "Grilla px", "Mostrar cuadricula de pixeles"},
+        {ImTextureID_Invalid, "Grilla sheet", "Mostrar divisiones de spritesheet"},
+    };
+    const bool grillasActivas[2] = {mostrarGrillaPixeles_, mostrarGrillaSheet_};
+    const int grillaPulsada =
+        Widgets::grupoInterruptores("##grillasSprite", grillas, 2, grillasActivas);
+    if (grillaPulsada == 0) mostrarGrillaPixeles_ = !mostrarGrillaPixeles_;
+    if (grillaPulsada == 1) mostrarGrillaSheet_ = !mostrarGrillaSheet_;
+
     if (mostrarGrillaSheet_) {
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(Ui::px(45.0f));
+        ImGui::SameLine(0.0f, Ui::px(6.0f));
+        ImGui::SetNextItemWidth(Ui::px(46.0f));
         if (ImGui::DragInt("##SheetC", &sheetCols_, 0.1f, 1, 64))
             sheetCols_ = std::max(1, sheetCols_);
-        ImGui::SameLine();
-        ImGui::TextUnformatted("x");
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(Ui::px(45.0f));
+        ImGui::SameLine(0.0f, Ui::px(4.0f));
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("x");
+        ImGui::SameLine(0.0f, Ui::px(4.0f));
+        ImGui::SetNextItemWidth(Ui::px(46.0f));
         if (ImGui::DragInt("##SheetF", &sheetFilas_, 0.1f, 1, 64))
             sheetFilas_ = std::max(1, sheetFilas_);
     }
 
     if (!mensajeEstado_.empty()) {
-        ImGui::SameLine();
-        const ImVec4 col = mensajeEsError_
-                               ? ImVec4(1.0f, 0.42f, 0.42f, 1.0f)
-                               : ImVec4(0.45f, 0.90f, 0.55f, 1.0f);
-        ImGui::TextColored(col, "  %s", mensajeEstado_.c_str());
+        ImGui::SameLine(0.0f, Ui::px(12.0f));
+        ImGui::AlignTextToFramePadding();
+        const TemaEditor::RolColor rol =
+            mensajeEsError_ ? TemaEditor::RolColor::Error : TemaEditor::RolColor::Exito;
+        ImGui::TextColored(TemaEditor::color(rol), "%s", mensajeEstado_.c_str());
     }
+
+    Widgets::terminarBarraPanel();
 }
 
 void EditorSprites::dibujarPanelIzquierdo() {
-    ImGui::TextDisabled("HERRAMIENTAS");
-    auto botonHerramienta = [&](HerramientaSprite h, const char* texto) {
-        const bool activa = (herramienta_ == h);
-        if (activa) {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.48f, 0.78f, 1.0f));
+    Widgets::OpcionesCaja op;
+    op.sinMenu = true;
+
+    if (Widgets::comenzarCaja("Herramientas", "##CajaHerramientasSprites", op).abierta) {
+        const char* etiquetas[] = {
+            "Pincel [B]", "Borrador [E]",
+            "Cubeta [G]", "Gotero [I]",
+            "Linea [L]",  "Rect [R]",
+            "Elipse [O]", "Selec [M]",
+        };
+        int elegida = static_cast<int>(herramienta_);
+        if (Widgets::segmentado(etiquetas, 8, &elegida, 2)) {
+            herramienta_ = static_cast<HerramientaSprite>(elegida);
         }
-        if (ImGui::Button(texto, ImVec2(Ui::px(110.0f), 0.0f))) herramienta_ = h;
-        if (activa) ImGui::PopStyleColor();
-    };
 
-    botonHerramienta(HerramientaSprite::Pincel, "Pincel [B]");
-    ImGui::SameLine();
-    botonHerramienta(HerramientaSprite::Borrador, "Borrador [E]");
+        ImGui::Spacing();
+        if (Widgets::campoEntero("Tamano px", &tamanoPincel_, 0.1f, 1, 16)) {
+            tamanoPincel_ = std::clamp(tamanoPincel_, 1, 16);
+        }
+        Widgets::casilla("Rellenar figuras", &rellenoFiguras_);
+        Widgets::casilla("Simetria H", &simetriaH_);
+        Widgets::casilla("Simetria V", &simetriaV_);
 
-    botonHerramienta(HerramientaSprite::Cubeta, "Cubeta [G]");
-    ImGui::SameLine();
-    botonHerramienta(HerramientaSprite::Cuentagotas, "Gotero [I]");
+        if (tieneSeleccion_) {
+            ImGui::Spacing();
+            if (Widgets::botonAncho("Borrar seleccion (Supr)")) {
+                lienzo_.guardarSnapshot();
+                lienzo_.limpiarRectangulo(selX0_, selY0_, selX1_, selY1_);
+            }
+        }
+    }
+    Widgets::terminarCaja();
 
-    botonHerramienta(HerramientaSprite::Linea, "Linea [L]");
-    ImGui::SameLine();
-    botonHerramienta(HerramientaSprite::Rectangulo, "Rect [R]");
-
-    botonHerramienta(HerramientaSprite::Elipse, "Elipse [O]");
-    ImGui::SameLine();
-    botonHerramienta(HerramientaSprite::Seleccion, "Selec [M]");
-
-    ImGui::Spacing();
-    ImGui::SliderInt("Tamano px", &tamanoPincel_, 1, 16);
-    ImGui::Checkbox("Rellenar figuras", &rellenoFiguras_);
-    ImGui::Checkbox("Simetria Horizontal", &simetriaH_);
-    ImGui::Checkbox("Simetria Vertical", &simetriaV_);
-
-    if (tieneSeleccion_) {
-        if (ImGui::Button("Borrar seleccion (Supr)", ImVec2(-1.0f, 0.0f))) {
+    if (Widgets::comenzarCaja("Transformaciones", "##CajaTransSprites", op).abierta) {
+        const char* filaVoltear[] = {"Voltear H", "Voltear V"};
+        const int accVoltear = Widgets::filaBotones(filaVoltear, 2);
+        if (accVoltear == 0) {
             lienzo_.guardarSnapshot();
-            lienzo_.limpiarRectangulo(selX0_, selY0_, selX1_, selY1_);
+            lienzo_.voltearHorizontal();
+        } else if (accVoltear == 1) {
+            lienzo_.guardarSnapshot();
+            lienzo_.voltearVertical();
+        }
+
+        const char* filaGeo[] = {"Rotar 90°", "Redimensionar..."};
+        const int accGeo = Widgets::filaBotones(filaGeo, 2);
+        if (accGeo == 0) {
+            lienzo_.guardarSnapshot();
+            lienzo_.rotar90Horario();
+            pendienteEncuadrar_ = true;
+        } else if (accGeo == 1) {
+            redimAncho_ = lienzo_.ancho();
+            redimAlto_ = lienzo_.alto();
+            abrirModalRedimensionar_ = true;
         }
     }
+    Widgets::terminarCaja();
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::TextDisabled("TRANSFORMACIONES");
-    if (ImGui::Button("Voltear H", ImVec2(Ui::px(110.0f), 0.0f))) {
-        lienzo_.guardarSnapshot();
-        lienzo_.voltearHorizontal();
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Voltear V", ImVec2(Ui::px(110.0f), 0.0f))) {
-        lienzo_.guardarSnapshot();
-        lienzo_.voltearVertical();
-    }
-    if (ImGui::Button("Rotar 90°", ImVec2(Ui::px(110.0f), 0.0f))) {
-        lienzo_.guardarSnapshot();
-        lienzo_.rotar90Horario();
-        pendienteEncuadrar_ = true;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Redimensionar...", ImVec2(Ui::px(110.0f), 0.0f))) {
-        redimAncho_ = lienzo_.ancho();
-        redimAlto_ = lienzo_.alto();
-        abrirModalRedimensionar_ = true;
-    }
-
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::TextDisabled("SPRITES DEL PROYECTO");
-    ImGui::SameLine();
-    if (ImGui::SmallButton("Refrescar")) refrescarArchivosProyecto();
-
-    ImGui::BeginChild("##ListaPngs", ImVec2(0, 0), true);
-    if (archivosPng_.empty()) {
-        ImGui::TextDisabled("Sin imagenes en src/");
-    } else {
-        for (const std::string& ruta : archivosPng_) {
-            const std::string rel = EditorConfig::relativizarRuta(ruta);
-            const bool sel = (ruta == rutaAbierta_);
-            if (ImGui::Selectable(rel.c_str(), sel)) abrirArchivo(ruta);
+    Widgets::OpcionesCaja opLista;
+    opLista.sinMenu = true;
+    opLista.hastaAbajo = true;
+    if (Widgets::comenzarCaja("Sprites del proyecto", "##CajaListaSprites", opLista).abierta) {
+        const float anchoRefrescar = Ui::px(72.0f);
+        const float anchoBuscar = std::max(
+            Ui::px(80.0f), ImGui::GetContentRegionAvail().x - anchoRefrescar - Ui::px(6.0f));
+        Widgets::campoBuscar("##BuscarSprites", filtroSprites_, sizeof(filtroSprites_),
+                             anchoBuscar, "Buscar...");
+        ImGui::SameLine();
+        if (ImGui::Button("Refrescar", ImVec2(anchoRefrescar, 0.0f))) {
+            refrescarArchivosProyecto();
         }
+
+        ImGui::Spacing();
+        const float altoLista = std::max(Ui::px(90.0f), ImGui::GetContentRegionAvail().y);
+        ImGui::BeginChild("##ListaPngs", ImVec2(0.0f, altoLista), ImGuiChildFlags_None);
+        if (archivosPng_.empty()) {
+            Widgets::nota("Sin imagenes en src/");
+        } else {
+            int visibles = 0;
+            const float alto = Widgets::altoFila();
+            for (int i = 0; i < static_cast<int>(archivosPng_.size()); ++i) {
+                const std::string& ruta = archivosPng_[static_cast<std::size_t>(i)];
+                const std::string rel = EditorConfig::relativizarRuta(ruta);
+                if (!Busqueda::coincide(rel, filtroSprites_)) continue;
+                ++visibles;
+                const bool sel = (ruta == rutaAbierta_);
+                ImGui::PushID(i);
+                const ImVec2 ini = ImGui::GetCursorScreenPos();
+                const float anchoFila = ImGui::GetContentRegionAvail().x;
+                const ImVec2 fin(ini.x + anchoFila, ini.y + alto);
+                if (ImGui::InvisibleButton("##itemPng", ImVec2(std::max(1.0f, anchoFila), alto))) {
+                    abrirArchivo(ruta);
+                }
+                const bool encima = ImGui::IsItemHovered();
+                Widgets::fondoFila(ini, fin, sel, encima);
+                Widgets::contenidoFila(ImVec2(ini.x + Ui::px(6.0f), ini.y), alto,
+                                       ImTextureID_Invalid, rel.c_str(), nullptr, fin.x);
+                if (encima) ImGui::SetTooltip("%s", rel.c_str());
+                ImGui::PopID();
+            }
+            if (visibles == 0) Widgets::nota("Sin coincidencias.");
+        }
+        ImGui::EndChild();
     }
-    ImGui::EndChild();
+    Widgets::terminarCaja();
 }
 
 void EditorSprites::dibujarCanvasCentral() {
+    const Widgets::Paleta pal = Widgets::paleta();
+    const bool oscuro = esTemaOscuro();
     const ImVec2 canvasPos = ImGui::GetCursorScreenPos();
     const ImVec2 canvasSize = ImGui::GetContentRegionAvail();
-    const float altoHud = Ui::px(24.0f);
+    const float altoHud = ImGui::GetTextLineHeight() + Ui::px(10.0f);
     const ImVec2 areaSize(canvasSize.x, std::max(40.0f, canvasSize.y - altoHud));
     const ImVec2 areaMax(canvasPos.x + areaSize.x, canvasPos.y + areaSize.y);
 
     if (pendienteEncuadrar_) encuadrarEnCanvas(areaSize.x, areaSize.y);
 
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(canvasPos, areaMax, IM_COL32(20, 22, 27, 255));
+    const ImU32 fondoCanvas =
+        ImGui::GetColorU32(oscuro ? ImVec4(0.095f, 0.095f, 0.095f, 1.0f)
+                                  : ImVec4(0.87f, 0.87f, 0.87f, 1.0f));
+    dl->AddRectFilled(canvasPos, areaMax, fondoCanvas, Ui::px(3.0f));
 
     ImGui::InvisibleButton("##SpriteCanvasHit", areaSize,
                            ImGuiButtonFlags_MouseButtonLeft |
@@ -523,19 +613,9 @@ void EditorSprites::dibujarCanvasCentral() {
 
     dl->PushClipRect(canvasPos, areaMax, true);
 
-    // 1) Fondo ajedrezado bajo el sprite
+    // 1) Fondo ajedrezado neutro bajo el sprite
     const float celda = std::max(8.0f, zoom_ >= 8.0f ? zoom_ : 10.0f);
-    for (float y = imgMin.y; y < imgMax.y; y += celda) {
-        for (float x = imgMin.x; x < imgMax.x; x += celda) {
-            const int ix = static_cast<int>((x - imgMin.x) / celda);
-            const int iy = static_cast<int>((y - imgMin.y) / celda);
-            dl->AddRectFilled(
-                ImVec2(x, y),
-                ImVec2(std::min(x + celda, imgMax.x), std::min(y + celda, imgMax.y)),
-                ((ix + iy) % 2 == 0) ? IM_COL32(66, 70, 78, 255)
-                                     : IM_COL32(46, 49, 56, 255));
-        }
-    }
+    dibujarFondoAjedrez(dl, imgMin, imgMax, celda);
 
     // 2) Textura del lienzo (pixel-perfect GL_NEAREST)
     if (texHandle_ != Rendering::Backend::kInvalidHandle) {
@@ -546,7 +626,8 @@ void EditorSprites::dibujarCanvasCentral() {
 
     // 3) Grilla de pixeles (si zoom >= 6)
     if (mostrarGrillaPixeles_ && zoom_ >= 6.0f) {
-        const ImU32 colGrid = IM_COL32(255, 255, 255, 36);
+        const ImU32 colGrid =
+            oscuro ? IM_COL32(255, 255, 255, 34) : IM_COL32(0, 0, 0, 34);
         for (int gx = 1; gx < lienzo_.ancho(); ++gx) {
             const float sx = imgMin.x + static_cast<float>(gx) * zoom_;
             dl->AddLine(ImVec2(sx, imgMin.y), ImVec2(sx, imgMax.y), colGrid);
@@ -557,9 +638,9 @@ void EditorSprites::dibujarCanvasCentral() {
         }
     }
 
-    // 4) Grilla de spritesheet
+    // 4) Grilla de spritesheet (usa el color de acento activo)
     if (mostrarGrillaSheet_ && (sheetCols_ > 1 || sheetFilas_ > 1)) {
-        const ImU32 colSheet = IM_COL32(90, 210, 255, 190);
+        const ImU32 colSheet = ImGui::GetColorU32(acentoConAlfa(0.85f));
         const float pasoX = (imgMax.x - imgMin.x) / static_cast<float>(sheetCols_);
         const float pasoY = (imgMax.y - imgMin.y) / static_cast<float>(sheetFilas_);
         for (int c = 1; c < sheetCols_; ++c) {
@@ -572,8 +653,10 @@ void EditorSprites::dibujarCanvasCentral() {
         }
     }
 
-    // Borde del sprite
-    dl->AddRect(imgMin, imgMax, IM_COL32(150, 165, 190, 220), 0.0f, 0, 1.5f);
+    // Borde neutro del sprite
+    const ImU32 colBordeSprite =
+        oscuro ? IM_COL32(150, 150, 150, 200) : IM_COL32(95, 95, 95, 210);
+    dl->AddRect(imgMin, imgMax, colBordeSprite, 0.0f, 0, 1.5f);
 
     // 5) Interaccion de dibujo sobre pixeles
     const int px = static_cast<int>(std::floor((io.MousePos.x - imgMin.x) / zoom_));
@@ -679,200 +762,263 @@ void EditorSprites::dibujarCanvasCentral() {
                       imgMin.y + static_cast<float>(mxY + 1) * zoom_);
     };
 
+    const ImU32 colGuia = ImGui::GetColorU32(
+        colorConAlfa(TemaEditor::color(TemaEditor::RolColor::Aviso), 0.92f));
+    const ImU32 colAcentoFuerte = ImGui::GetColorU32(acentoConAlfa(0.95f));
+    const ImU32 colAcentoRelleno = ImGui::GetColorU32(acentoConAlfa(0.22f));
+
     if (trazando_) {
         if (herramienta_ == HerramientaSprite::Linea) {
             const ImVec2 a(imgMin.x + (static_cast<float>(trazoInicioX_) + 0.5f) * zoom_,
                            imgMin.y + (static_cast<float>(trazoInicioY_) + 0.5f) * zoom_);
             const ImVec2 b(imgMin.x + (static_cast<float>(trazoActualX_) + 0.5f) * zoom_,
                            imgMin.y + (static_cast<float>(trazoActualY_) + 0.5f) * zoom_);
-            dl->AddLine(a, b, IM_COL32(255, 220, 80, 230), 2.0f);
+            dl->AddLine(a, b, colGuia, 2.0f);
         } else if (herramienta_ == HerramientaSprite::Rectangulo ||
                    herramienta_ == HerramientaSprite::Seleccion) {
             ImVec2 rMin, rMax;
             pxARect(trazoInicioX_, trazoInicioY_, trazoActualX_, trazoActualY_,
                     rMin, rMax);
-            dl->AddRect(rMin, rMax, IM_COL32(255, 220, 80, 230), 0.0f, 0, 2.0f);
+            dl->AddRect(rMin, rMax, colGuia, 0.0f, 0, 2.0f);
         } else if (herramienta_ == HerramientaSprite::Elipse) {
             ImVec2 rMin, rMax;
             pxARect(trazoInicioX_, trazoInicioY_, trazoActualX_, trazoActualY_,
                     rMin, rMax);
-            dl->AddRect(rMin, rMax, IM_COL32(120, 225, 255, 190), 0.0f, 0, 1.5f);
+            dl->AddRect(rMin, rMax, colAcentoFuerte, 0.0f, 0, 1.5f);
         }
     }
 
     if (tieneSeleccion_) {
         ImVec2 rMin, rMax;
         pxARect(selX0_, selY0_, selX1_, selY1_, rMin, rMax);
-        dl->AddRectFilled(rMin, rMax, IM_COL32(80, 170, 255, 45));
-        dl->AddRect(rMin, rMax, IM_COL32(110, 205, 255, 240), 0.0f, 0, 2.0f);
+        dl->AddRectFilled(rMin, rMax, colAcentoRelleno);
+        dl->AddRect(rMin, rMax, colAcentoFuerte, 0.0f, 0, 2.0f);
     }
 
-    // Cursor de pixel resaltado
+    // Cursor de pixel con doble contraste (legible sobre cualquier color y tema)
     if (cursorDentro_) {
         const ImVec2 cMin(imgMin.x + static_cast<float>(cursorPxX_ - radio) * zoom_,
                           imgMin.y + static_cast<float>(cursorPxY_ - radio) * zoom_);
         const ImVec2 cMax(imgMin.x + static_cast<float>(cursorPxX_ + radio + 1) * zoom_,
                           imgMin.y + static_cast<float>(cursorPxY_ + radio + 1) * zoom_);
-        dl->AddRect(cMin, cMax, IM_COL32(255, 255, 255, 220), 0.0f, 0, 1.5f);
+        dl->AddRect(ImVec2(cMin.x - 1.0f, cMin.y - 1.0f),
+                    ImVec2(cMax.x + 1.0f, cMax.y + 1.0f),
+                    IM_COL32(0, 0, 0, 180), 0.0f, 0, 1.5f);
+        dl->AddRect(cMin, cMax, IM_COL32(255, 255, 255, 235), 0.0f, 0, 1.5f);
     }
 
     dl->PopClipRect();
 
     // 7) HUD inferior del canvas
-    ImGui::Text("Cursor: %s   |   Lienzo: %dx%d px   |   Zoom: %.0f%%   |   %s",
-                cursorDentro_
-                    ? (std::to_string(cursorPxX_) + ", " + std::to_string(cursorPxY_)).c_str()
-                    : "-",
-                lienzo_.ancho(), lienzo_.alto(), zoom_ * 100.0f,
-                nombreHerramienta(herramienta_));
+    dl->AddLine(ImVec2(canvasPos.x, areaMax.y + Ui::px(2.0f)),
+                ImVec2(areaMax.x, areaMax.y + Ui::px(2.0f)),
+                ImGui::GetColorU32(pal.borde));
+    ImGui::SetCursorScreenPos(ImVec2(canvasPos.x + Ui::px(4.0f), areaMax.y + Ui::px(5.0f)));
+    ImGui::TextDisabled("Cursor: %s   |   Lienzo: %dx%d px   |   Zoom: %.0f%%   |   %s",
+                        cursorDentro_
+                            ? (std::to_string(cursorPxX_) + ", " +
+                               std::to_string(cursorPxY_))
+                                  .c_str()
+                            : "-",
+                        lienzo_.ancho(), lienzo_.alto(), zoom_ * 100.0f,
+                        nombreHerramienta(herramienta_));
 }
 
 void EditorSprites::dibujarPanelDerecho() {
-    ImGui::TextDisabled("COLOR");
-    ImGui::ColorButton("##Prim", ImVec4(colorPrimario_[0], colorPrimario_[1],
-                                        colorPrimario_[2], colorPrimario_[3]),
-                       0, ImVec2(Ui::px(34), Ui::px(34)));
-    ImGui::SameLine();
-    ImGui::ColorButton("##Sec", ImVec4(colorSecundario_[0], colorSecundario_[1],
-                                       colorSecundario_[2], colorSecundario_[3]),
-                       0, ImVec2(Ui::px(28), Ui::px(28)));
-    ImGui::SameLine();
-    if (ImGui::Button("Intercambiar [X]")) {
-        for (int i = 0; i < 4; ++i) std::swap(colorPrimario_[i], colorSecundario_[i]);
-    }
+    const Widgets::Paleta pal = Widgets::paleta();
+    Widgets::OpcionesCaja op;
+    op.sinMenu = true;
 
-    ImGui::ColorPicker4("##PickerSprite", colorPrimario_,
-                        ImGuiColorEditFlags_AlphaBar |
-                            ImGuiColorEditFlags_DisplayRGB |
-                            ImGuiColorEditFlags_DisplayHex |
-                            ImGuiColorEditFlags_NoSidePreview);
-
-    ImGui::Spacing();
-    ImGui::TextDisabled("PALETA");
-    for (int i = 0; i < static_cast<int>(kPaletaBase.size()); ++i) {
-        if (i % 8 != 0) ImGui::SameLine();
-        const ColorPixel c = kPaletaBase[static_cast<std::size_t>(i)];
-        ImGui::PushID(i);
-        const ImVec4 v(c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f);
-        if (ImGui::ColorButton("##Pal", v, ImGuiColorEditFlags_NoTooltip,
-                               ImVec2(Ui::px(24), Ui::px(24)))) {
-            setColorPrimario(c);
-        }
-        ImGui::PopID();
-    }
-
-    if (!coloresRecientes_.empty()) {
-        ImGui::Spacing();
-        ImGui::TextDisabled("RECIENTES");
-        for (int i = 0; i < static_cast<int>(coloresRecientes_.size()); ++i) {
-            if (i % 6 != 0) ImGui::SameLine();
-            const ColorPixel c = coloresRecientes_[static_cast<std::size_t>(i)];
-            ImGui::PushID(100 + i);
-            const ImVec4 v(c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f);
-            if (ImGui::ColorButton("##Rec", v, ImGuiColorEditFlags_NoTooltip,
-                                   ImVec2(Ui::px(24), Ui::px(24)))) {
-                setColorPrimario(c);
-            }
-            ImGui::PopID();
-        }
-    }
-
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::TextDisabled("VISTA PREVIA");
-    const int totalFrames = std::max(1, sheetCols_ * sheetFilas_);
-    if (totalFrames > 1) {
-        if (ImGui::SmallButton(previewAnimando_ ? "Pausar" : "Play"))
-            previewAnimando_ = !previewAnimando_;
+    if (Widgets::comenzarCaja("Color", "##CajaColorSprites", op).abierta) {
+        ImGui::ColorButton("##Prim", ImVec4(colorPrimario_[0], colorPrimario_[1],
+                                            colorPrimario_[2], colorPrimario_[3]),
+                           0, ImVec2(Ui::px(30.0f), Ui::px(30.0f)));
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(Ui::px(110.0f));
-        ImGui::SliderFloat("FPS", &previewFps_, 1.0f, 30.0f, "%.0f");
-        if (previewAnimando_ && previewFps_ > 0.0f) {
-            previewAcum_ += ImGui::GetIO().DeltaTime;
-            const float periodo = 1.0f / previewFps_;
-            while (previewAcum_ >= periodo) {
-                previewAcum_ -= periodo;
-                previewFrame_ = (previewFrame_ + 1) % totalFrames;
-            }
+        ImGui::ColorButton("##Sec", ImVec4(colorSecundario_[0], colorSecundario_[1],
+                                           colorSecundario_[2], colorSecundario_[3]),
+                           0, ImVec2(Ui::px(24.0f), Ui::px(24.0f)));
+        ImGui::SameLine();
+        if (ImGui::Button("Intercambiar [X]", ImVec2(-1.0f, Ui::px(30.0f)))) {
+            for (int i = 0; i < 4; ++i) std::swap(colorPrimario_[i], colorSecundario_[i]);
         }
-    } else {
-        previewFrame_ = 0;
-    }
 
-    const float lado = Ui::px(120.0f);
-    const ImVec2 p0 = ImGui::GetCursorScreenPos();
-    const ImVec2 p1(p0.x + lado, p0.y + lado);
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(p0, p1, IM_COL32(45, 48, 56, 255));
-    if (texHandle_ != Rendering::Backend::kInvalidHandle) {
-        const int col = previewFrame_ % std::max(1, sheetCols_);
-        const int fil = previewFrame_ / std::max(1, sheetCols_);
-        const float u0 = static_cast<float>(col) / static_cast<float>(std::max(1, sheetCols_));
-        const float v0 = static_cast<float>(fil) / static_cast<float>(std::max(1, sheetFilas_));
-        const float u1 = static_cast<float>(col + 1) / static_cast<float>(std::max(1, sheetCols_));
-        const float v1 = static_cast<float>(fil + 1) / static_cast<float>(std::max(1, sheetFilas_));
-        ImTextureID texId = reinterpret_cast<ImTextureID>(
-            Rendering::Backend::activeBackend().imguiTextureId(texHandle_));
-        dl->AddImage(texId, p0, p1, ImVec2(u0, v0), ImVec2(u1, v1));
+        ImGui::Spacing();
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::ColorPicker4("##PickerSprite", colorPrimario_,
+                            ImGuiColorEditFlags_AlphaBar |
+                                ImGuiColorEditFlags_DisplayRGB |
+                                ImGuiColorEditFlags_DisplayHex |
+                                ImGuiColorEditFlags_NoSidePreview);
+
+        ImGui::Spacing();
+        if (Widgets::seccion("Paleta", true)) {
+            const float disp = ImGui::GetContentRegionAvail().x;
+            const float sep = Ui::px(4.0f);
+            const float lado = std::max(Ui::px(18.0f), std::floor((disp - sep * 7.0f) / 8.0f));
+            for (int i = 0; i < static_cast<int>(kPaletaBase.size()); ++i) {
+                if (i % 8 != 0) ImGui::SameLine(0.0f, sep);
+                const ColorPixel c = kPaletaBase[static_cast<std::size_t>(i)];
+                ImGui::PushID(i);
+                const ImVec4 v(c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f);
+                if (ImGui::ColorButton("##Pal", v, ImGuiColorEditFlags_NoTooltip,
+                                       ImVec2(lado, lado))) {
+                    setColorPrimario(c);
+                }
+                ImGui::PopID();
+            }
+            Widgets::terminarSeccion();
+        }
+
+        if (!coloresRecientes_.empty() && Widgets::seccion("Recientes", true)) {
+            const float disp = ImGui::GetContentRegionAvail().x;
+            const float sep = Ui::px(4.0f);
+            const float lado = std::max(Ui::px(18.0f), std::floor((disp - sep * 5.0f) / 6.0f));
+            for (int i = 0; i < static_cast<int>(coloresRecientes_.size()); ++i) {
+                if (i % 6 != 0) ImGui::SameLine(0.0f, sep);
+                const ColorPixel c = coloresRecientes_[static_cast<std::size_t>(i)];
+                ImGui::PushID(100 + i);
+                const ImVec4 v(c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f);
+                if (ImGui::ColorButton("##Rec", v, ImGuiColorEditFlags_NoTooltip,
+                                       ImVec2(lado, lado))) {
+                    setColorPrimario(c);
+                }
+                ImGui::PopID();
+            }
+            Widgets::terminarSeccion();
+        }
     }
-    dl->AddRect(p0, p1, IM_COL32(120, 130, 150, 220));
-    ImGui::Dummy(ImVec2(lado, lado));
+    Widgets::terminarCaja();
+
+    Widgets::OpcionesCaja opPreview;
+    opPreview.sinMenu = true;
+    opPreview.hastaAbajo = true;
+    if (Widgets::comenzarCaja("Vista previa", "##CajaPreviewSprites", opPreview).abierta) {
+        const int totalFrames = std::max(1, sheetCols_ * sheetFilas_);
+        if (totalFrames > 1) {
+            const char* ctrl[] = {previewAnimando_ ? "Pausar" : "Reproducir", "Reiniciar"};
+            const int acc = Widgets::filaBotones(ctrl, 2);
+            if (acc == 0) previewAnimando_ = !previewAnimando_;
+            if (acc == 1) {
+                previewFrame_ = 0;
+                previewAcum_ = 0.0f;
+            }
+            Widgets::campoDeslizador("FPS", &previewFps_, 1.0f, 30.0f, "%.0f");
+            if (previewAnimando_ && previewFps_ > 0.0f) {
+                previewAcum_ += ImGui::GetIO().DeltaTime;
+                const float periodo = 1.0f / previewFps_;
+                while (previewAcum_ >= periodo) {
+                    previewAcum_ -= periodo;
+                    previewFrame_ = (previewFrame_ + 1) % totalFrames;
+                }
+            }
+            ImGui::Spacing();
+        } else {
+            previewFrame_ = 0;
+        }
+
+        const float disp = ImGui::GetContentRegionAvail().x;
+        const float lado = std::clamp(disp, Ui::px(96.0f), Ui::px(140.0f));
+        const float offsetX = std::max(0.0f, (disp - lado) * 0.5f);
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offsetX);
+        const ImVec2 p0 = ImGui::GetCursorScreenPos();
+        const ImVec2 p1(p0.x + lado, p0.y + lado);
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        dibujarFondoAjedrez(dl, p0, p1, Ui::px(10.0f));
+        if (texHandle_ != Rendering::Backend::kInvalidHandle) {
+            const int col = previewFrame_ % std::max(1, sheetCols_);
+            const int fil = previewFrame_ / std::max(1, sheetCols_);
+            const float u0 =
+                static_cast<float>(col) / static_cast<float>(std::max(1, sheetCols_));
+            const float v0 =
+                static_cast<float>(fil) / static_cast<float>(std::max(1, sheetFilas_));
+            const float u1 =
+                static_cast<float>(col + 1) / static_cast<float>(std::max(1, sheetCols_));
+            const float v1 =
+                static_cast<float>(fil + 1) / static_cast<float>(std::max(1, sheetFilas_));
+            ImTextureID texId = reinterpret_cast<ImTextureID>(
+                Rendering::Backend::activeBackend().imguiTextureId(texHandle_));
+            dl->AddImage(texId, p0, p1, ImVec2(u0, v0), ImVec2(u1, v1));
+        }
+        dl->AddRect(p0, p1, ImGui::GetColorU32(pal.borde), Ui::px(3.0f), 0, 1.0f);
+        ImGui::Dummy(ImVec2(lado, lado));
+        if (totalFrames > 1) {
+            Widgets::nota("Frame %d / %d (%dx%d)", previewFrame_ + 1, totalFrames,
+                          sheetCols_, sheetFilas_);
+        }
+    }
+    Widgets::terminarCaja();
 }
 
 void EditorSprites::dibujarModales() {
+    const Widgets::Paleta pal = Widgets::paleta();
+    const ImVec2 centro = ImGui::GetMainViewport()->GetCenter();
+
     if (abrirModalNuevo_) {
         ImGui::OpenPopup("Nuevo Sprite##Modal");
         abrirModalNuevo_ = false;
     }
+    ImGui::SetNextWindowPos(centro, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(Ui::px(360.0f), 0.0f), ImGuiCond_Appearing);
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, pal.ventana);
     if (ImGui::BeginPopupModal("Nuevo Sprite##Modal", nullptr,
-                               ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted("Presets:");
-        const int presets[] = {16, 32, 64, 128, 256};
-        for (int p : presets) {
-            ImGui::SameLine();
-            char lbl[16];
-            std::snprintf(lbl, sizeof(lbl), "%dx%d", p, p);
-            if (ImGui::SmallButton(lbl)) {
-                nuevoAncho_ = p;
-                nuevoAlto_ = p;
-            }
+                               ImGuiWindowFlags_AlwaysAutoResize |
+                                   ImGuiWindowFlags_NoSavedSettings)) {
+        Widgets::nota("Tamano inicial del lienzo:");
+        const char* presetsTxt[] = {"16", "32", "64", "128", "256"};
+        const int presetsVal[] = {16, 32, 64, 128, 256};
+        const int elegido = Widgets::filaBotones(presetsTxt, 5);
+        if (elegido >= 0) {
+            nuevoAncho_ = presetsVal[elegido];
+            nuevoAlto_ = presetsVal[elegido];
         }
-        ImGui::DragInt("Ancho (px)", &nuevoAncho_, 1.0f, 1, 2048);
-        ImGui::DragInt("Alto (px)", &nuevoAlto_, 1.0f, 1, 2048);
-        ImGui::Checkbox("Fondo transparente", &nuevoTransparente_);
+        ImGui::Spacing();
+        Widgets::campoEntero("Ancho (px)", &nuevoAncho_, 1.0f, 1, 2048);
+        Widgets::campoEntero("Alto (px)", &nuevoAlto_, 1.0f, 1, 2048);
+        Widgets::casilla("Fondo transparente", &nuevoTransparente_);
 
-        if (ImGui::Button("Crear", ImVec2(Ui::px(100), 0))) {
+        ImGui::Spacing();
+        if (Widgets::botonPrincipal("Crear", ImVec2(Ui::px(120.0f), 0.0f))) {
             const ColorPixel fondo =
                 nuevoTransparente_ ? ColorPixel{0, 0, 0, 0} : colorPrimarioPx();
             nuevoLienzo(nuevoAncho_, nuevoAlto_, fondo);
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button("Cancelar", ImVec2(Ui::px(100), 0))) {
+        if (ImGui::Button("Cancelar", ImVec2(Ui::px(100.0f), 0.0f)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
     }
+    ImGui::PopStyleColor();
 
     if (abrirModalRedimensionar_) {
         ImGui::OpenPopup("Redimensionar Sprite##Modal");
         abrirModalRedimensionar_ = false;
     }
+    ImGui::SetNextWindowPos(centro, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(Ui::px(360.0f), 0.0f), ImGuiCond_Appearing);
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, pal.ventana);
     if (ImGui::BeginPopupModal("Redimensionar Sprite##Modal", nullptr,
-                               ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::DragInt("Nuevo ancho", &redimAncho_, 1.0f, 1, 2048);
-        ImGui::DragInt("Nuevo alto", &redimAlto_, 1.0f, 1, 2048);
-        ImGui::Checkbox("Reescalar contenido (Nearest)", &redimReescalar_);
-        if (ImGui::Button("Aplicar", ImVec2(Ui::px(100), 0))) {
+                               ImGuiWindowFlags_AlwaysAutoResize |
+                                   ImGuiWindowFlags_NoSavedSettings)) {
+        Widgets::campoEntero("Nuevo ancho", &redimAncho_, 1.0f, 1, 2048);
+        Widgets::campoEntero("Nuevo alto", &redimAlto_, 1.0f, 1, 2048);
+        Widgets::casilla("Reescalar (Nearest)", &redimReescalar_);
+
+        ImGui::Spacing();
+        if (Widgets::botonPrincipal("Aplicar", ImVec2(Ui::px(120.0f), 0.0f))) {
             lienzo_.guardarSnapshot();
             lienzo_.redimensionar(redimAncho_, redimAlto_, redimReescalar_);
             pendienteEncuadrar_ = true;
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button("Cancelar", ImVec2(Ui::px(100), 0))) {
+        if (ImGui::Button("Cancelar", ImVec2(Ui::px(100.0f), 0.0f)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
     }
+    ImGui::PopStyleColor();
 }

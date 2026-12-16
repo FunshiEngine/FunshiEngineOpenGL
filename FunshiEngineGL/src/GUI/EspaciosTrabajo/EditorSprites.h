@@ -154,6 +154,7 @@ private:
     // Archivos PNG del proyecto
     std::vector<std::string> archivosPng_;
     bool archivosEscaneados_ = false;
+    char filtroSprites_[64] = "";
 };
 
 #endif  // GUI_ESPACIOS_TRABAJO_EDITOR_SPRITES_H
