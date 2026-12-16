@@ -18,6 +18,7 @@
 */
 #include "ContentFolderInterfaceDetalle.h"
 #include "CarpetaPadre.h"
+#include "../../Configuracion/AppsPorExtension.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
 #include "../Tema/Escala.h"
@@ -169,6 +170,67 @@ void ContentFolderInterface::initGUI() {
     if (sel->pedirNuevoScript) {
         abrirPopupTipoScript = true;
         sel->pedirNuevoScript = false;
+    }
+
+    // Modal: configurar app externa por defecto para una extension de script.
+    if (abrirPopupAppExtension_) {
+        ImGui::OpenPopup("###AppPorExtension");
+        abrirPopupAppExtension_ = false;
+    }
+    if (ImGui::BeginPopupModal("App por defecto para scripts###AppPorExtension", nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+        ImGui::Text("Extensión: %s", extensionConfigApp_.c_str());
+        ImGui::TextDisabled(
+            "Elegí un ejecutable o comando (ej. code, kate, nvim-qt). Dejalo vacío para usar el Editor de texto nativo.");
+        ImGui::Spacing();
+        const float sep = Ui::px(6.0f);
+        const float anchoExplorar = Ui::px(36.0f);
+        ImGui::SetNextItemWidth(Ui::px(340.0f));
+        const bool enter = ImGui::InputText("##appExtInput", comandoAppExtension_,
+                                            sizeof(comandoAppExtension_),
+                                            ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::SameLine(0.0f, sep);
+        if (ImGui::Button("...##explorarAppExt", ImVec2(anchoExplorar, 0.0f))) {
+            const std::string elegida = FileManager::seleccionarArchivoSistema();
+            if (!elegida.empty()) {
+                std::snprintf(comandoAppExtension_, sizeof(comandoAppExtension_), "%s",
+                              elegida.c_str());
+            }
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Buscar ejecutable en el sistema");
+        }
+        ImGui::Spacing();
+        if (Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Guardar).c_str(),
+                                    ImVec2(Ui::px(110.0f), 0.0f)) ||
+            enter) {
+            AppsPorExtension::establecer(extensionConfigApp_, comandoAppExtension_);
+            if (statusBar_) {
+                const std::string nombreApp = AppsPorExtension::nombreLegible(comandoAppExtension_);
+                statusBar_->mostrarMensaje(
+                    nombreApp.empty()
+                        ? ("Extensión " + extensionConfigApp_ + ": Editor de texto nativo")
+                        : ("Extensión " + extensionConfigApp_ + ": " + nombreApp));
+            }
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Usar editor de texto")) {
+            AppsPorExtension::quitar(extensionConfigApp_);
+            comandoAppExtension_[0] = '\0';
+            if (statusBar_) {
+                statusBar_->mostrarMensaje("Extensión " + extensionConfigApp_ +
+                                           ": Editor de texto nativo");
+            }
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str()) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
     }
 
     // Modal para seleccionar tipo de script (C++ o Java)

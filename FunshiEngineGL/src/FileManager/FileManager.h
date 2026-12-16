@@ -139,6 +139,9 @@ public:
     // sobre un archivo del grid). fork+exec sin shell en Linux (los nombres
     // pueden tener metacaracteres; system() no debe tocar mas shells).
     static bool abrirConAppPredeterminada(const std::string& ruta);
+    // Abre `ruta` pasando el archivo como argumento a un ejecutable/comando
+    // elegido por el usuario (p. ej. "code", "/usr/bin/kate", "notepad++.exe").
+    static bool abrirConAppExterna(const std::string& app, const std::string& ruta);
 
     // Lista una carpeta (sin seguir symlinks) rellenando `salida` con una
     // entrada por item. Devuelve false si la carpeta no se puede leer.

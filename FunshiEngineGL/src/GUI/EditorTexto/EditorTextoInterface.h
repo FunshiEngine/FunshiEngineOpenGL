@@ -28,11 +28,11 @@
 
 class TextEditor;
 
-// Editor de texto y scripts del motor: una pestana por archivo, con resaltado
-// de sintaxis (ImGuiColorTextEdit, en External/), marca de cambios sin guardar,
-// Ctrl+S para guardar la pestana activa y aviso al cerrar con cambios. Si el
-// archivo cambia en disco se recarga solo (o se avisa si hay cambios sin
-// guardar). Se abre con doble clic en un archivo de texto del explorador.
+// Editor de texto y scripts del motor: una pestana por archivo, con fuente
+// monoespaciada (Noto Sans Mono), paleta moderna sincronizada con el tema,
+// barra de herramientas integrada, buscador en linea (Ctrl+F), barra de estado
+// inferior (linea/columna/lenguaje), marca de cambios sin guardar y recarga
+// automatica ante cambios externos.
 class EditorTextoInterface : public GeneralUserInterface {
 public:
     EditorTextoInterface();
@@ -50,6 +50,7 @@ private:
     struct Pestana {
         DocumentoTexto documento;
         std::unique_ptr<TextEditor> editor;
+        std::string nombreLenguaje = "Texto";
         bool sucio = false;
         bool cambioEnDisco = false;
     };
@@ -58,15 +59,27 @@ private:
     void recargar(Pestana& pestana);
     void cerrar(std::size_t indice);
     void revisarDisco();
-    void dibujarMenu();
+    void aplicarPaletaTema(TextEditor& editor) const;
+    void dibujarBarraHerramientas();
+    void dibujarBarraBusqueda(Pestana& pestana);
+    void dibujarBarraEstado(const Pestana& pestana);
+    void dibujarEstadoVacio();
     void dibujarModalCerrar();
+    void buscarEnPestana(Pestana& pestana, bool haciaAtras);
 
     std::vector<std::unique_ptr<Pestana>> pestanas_;
     int activa_ = -1;
     int enfocar_ = -1;
     int pidiendoCerrar_ = -1;
     std::string mensaje_;
+    bool mensajeEsError_ = false;
     double ultimaRevision_ = 0.0;
+
+    // Buscador en linea (Ctrl+F).
+    bool buscando_ = false;
+    bool enfocarBusqueda_ = false;
+    char filtroBusqueda_[256] = "";
+    int totalCoincidencias_ = 0;
 };
 
 #endif

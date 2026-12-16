@@ -39,6 +39,11 @@ bool cargar();
 // devuelve la fuente regular: nunca nullptr despues de cargar().
 ImFont* negrita();
 
+// Noto Sans Mono (con el japones fusionado) para la terminal integrada y el
+// editor de codigo. Si Fuentes/NotoSansMono-Regular.ttf no esta, devuelve la
+// fuente regular: nunca nullptr despues de cargar().
+ImFont* monoespaciada();
+
 }  // namespace FuentesEditor
 
 #endif

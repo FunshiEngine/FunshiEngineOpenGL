@@ -63,13 +63,33 @@ private:
     unsigned columnas_ = 80;
     unsigned filas_ = 24;
     bool iniciarPendiente_ = false;
-    // Rastrea si el emulador ya se limpió desde que no hay sesión: el borrado
-    // es one-shot al reaparecer (no por frame), para conservar la salida
-    // final drenada de la shell terminada.
     bool panelMostrado_ = false;
+    bool enfocada_ = false;
+    int desplazamientoHistorial_ = 0;
+
+    // Seleccion de texto con raton (en coordenadas visibles de fila/columna).
+    bool seleccionando_ = false;
+    bool tieneSeleccion_ = false;
+    int selIniCol_ = 0;
+    int selIniFila_ = 0;
+    int selFinCol_ = 0;
+    int selFinFila_ = 0;
+
+    // Seguimiento de raton SGR/X10 para TUIs (p. ej. OpenCode).
+    int ratonBotonActivo_ = -1;
+    int ratonUltCol_ = -1;
+    int ratonUltFila_ = -1;
 
     void iniciar();
-    static int filtrarCaracter(ImGuiInputTextCallbackData* datos);
+    void limpiarSeleccion();
+    void enviarPegadoPortapapeles();
+    void copiarSeleccionAlPortapapeles() const;
+    void procesarTecladoTerminal();
+    void procesarRatonTerminal(const ImVec2& origen, float anchoCaracter,
+                               float altoLinea, bool hovered);
+    void enviarEventoRaton(int boton, int col1, int fila1, bool presionado,
+                           bool movimiento);
+    const TerminalEmulator::Celda* celdaVisibleEn(unsigned x, unsigned y) const;
 };
 
 #endif

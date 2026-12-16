@@ -28,6 +28,7 @@ namespace FuentesEditor {
 
 namespace {
 ImFont* fuenteNegrita = nullptr;
+ImFont* fuenteMono = nullptr;
 
 // Agrega el japones a la ultima fuente cargada (las fuentes de ImGui no tienen
 // respaldo entre si: cada una lleva sus glifos).
@@ -43,8 +44,13 @@ ImFont* negrita() {
     return fuenteNegrita ? fuenteNegrita : ImGui::GetFont();
 }
 
+ImFont* monoespaciada() {
+    return fuenteMono ? fuenteMono : ImGui::GetFont();
+}
+
 bool cargar() {
     fuenteNegrita = nullptr;
+    fuenteMono = nullptr;
     ImGuiIO& io = ImGui::GetIO();
     const std::string latina = RutasIconos::resolverRecurso("Fuentes", "NotoSans-Regular.ttf");
     const std::string japonesa = RutasIconos::resolverRecurso("Fuentes", "NotoSansJP-Regular.otf");
@@ -69,6 +75,15 @@ bool cargar() {
     } else {
         std::cerr << "[fuentes] no se encontro Fuentes/NotoSans-Bold.ttf: los titulos usan la "
                      "fuente regular\n";
+    }
+    const std::string monoRuta =
+        RutasIconos::resolverRecurso("Fuentes", "NotoSansMono-Regular.ttf");
+    if (!monoRuta.empty()) {
+        fuenteMono = io.Fonts->AddFontFromFileTTF(monoRuta.c_str(), kTamanoBase);
+        fusionarJapones(japonesa);
+    } else {
+        std::cerr << "[fuentes] no se encontro Fuentes/NotoSansMono-Regular.ttf: la terminal "
+                     "usara la fuente regular\n";
     }
     ImGui::GetStyle().FontSizeBase = kTamanoBase;
     return true;

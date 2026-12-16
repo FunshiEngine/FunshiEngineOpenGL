@@ -34,9 +34,11 @@
 #include <pty.h>
 #include <signal.h>
 #include <sys/ioctl.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+extern char** environ;
 #endif
 #include "TerminalSession.h"
 #include <algorithm>
@@ -45,6 +47,7 @@
 #include <chrono>
 #include <climits>
 #include <condition_variable>
+#include <csignal>
 #include <cstring>
 #include <filesystem>
 #include <mutex>
@@ -94,10 +97,18 @@ std::wstring convertirAncho(const std::string& texto) {
 
 #endif
 
+#if !defined(_WIN32)
+inline void ignorarSigpipeUnaVez() {
+    static std::once_flag bandera;
+    std::call_once(bandera, [] { std::signal(SIGPIPE, SIG_IGN); });
+}
+#endif
+
 }  // namespace
 
 struct TerminalSession::Impl {
     mutable std::mutex mutexSalida;
+    mutable std::mutex mutexControl;
     std::string salida;
     std::atomic<bool> activa{false};
     std::thread hiloLectura;
@@ -123,35 +134,36 @@ struct TerminalSession::Impl {
     std::condition_variable condicionLector;
 #endif
 
-    void leer() {
-        char bloque[4096];
 #if defined(_WIN32)
+    void leer(HANDLE pipeLectura) {
+        char bloque[4096];
         // Se lee hasta que el extremo de salida de ConPTY se cierre (ReadFile
         // falla o devuelve 0 tras ClosePseudoConsole), de modo que la salida
         // final emitida por la shell no se descarte.
         for (;;) {
             DWORD leidos = 0;
-            if (!ReadFile(salidaPipe, bloque, sizeof(bloque), &leidos, nullptr) ||
+            if (!ReadFile(pipeLectura, bloque, sizeof(bloque), &leidos, nullptr) ||
                 leidos == 0)
                 break;
             agregarSalida(mutexSalida, salida, bloque, leidos);
         }
+        activa.store(false, std::memory_order_release);
+    }
 #else
+    void leer(int fdTerminal, pid_t pidHijo) {
+        char bloque[4096];
         // El maestro del PTY es no bloqueante; poll() acota la espera para que
         // detener() nunca dependa de close() para despertar el read().
         struct pollfd descriptor {};
-        descriptor.fd = terminal;
+        descriptor.fd = fdTerminal;
         descriptor.events = POLLIN;
-        // Ventana de gracia: al pedir la parada, el lector sigue leyendo 500 ms
-        // mas para no descartar la salida final de la shell (la que se emite
-        // al recibir la senal de parada). El plazo se calcula aqui, en el
-        // hilo que lo usa: compartir el instante con el hilo que pide la
-        // parada lo hacia escribir por un lado y leer por otro, y ademas se
-        // fijaba antes de que existiera (la ventana nunca llegaba a aplicar).
+        // Ventana de gracia: al pedir la parada, el lector sigue leyendo hasta
+        // 350 ms para recoger la salida final de la shell (p. ej. trap HUP) y
+        // luego hace un drenado acotado antes de salir.
         std::chrono::steady_clock::time_point limiteGracia{};
         bool graciaIniciada = false;
         for (;;) {
-            const int listo = ::poll(&descriptor, 1, 100);
+            const int listo = ::poll(&descriptor, 1, 50);
             if (listo < 0) {
                 if (errno == EINTR) continue;
                 break;
@@ -159,55 +171,55 @@ struct TerminalSession::Impl {
             if (parada.load(std::memory_order_acquire)) {
                 if (!graciaIniciada) {
                     limiteGracia = std::chrono::steady_clock::now() +
-                                   std::chrono::milliseconds(500);
+                                   std::chrono::milliseconds(350);
                     graciaIniciada = true;
                 }
                 if (std::chrono::steady_clock::now() >= limiteGracia) {
-                    drenarResto(bloque, sizeof(bloque));
+                    drenarResto(fdTerminal, bloque, sizeof(bloque));
                     break;
                 }
             }
             if (listo == 0) continue;
             if (!(descriptor.revents & (POLLIN | POLLHUP | POLLERR))) continue;
-            const ssize_t leidos = ::read(terminal, bloque, sizeof(bloque));
+            const ssize_t leidos = ::read(fdTerminal, bloque, sizeof(bloque));
             if (leidos > 0) {
                 agregarSalida(mutexSalida, salida, bloque,
                               static_cast<std::size_t>(leidos));
             } else if (leidos < 0 && errno == EINTR) {
                 continue;
             } else if (leidos < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+                if (descriptor.revents & (POLLHUP | POLLERR)) break;
                 continue;
             } else {
-                // EOF o error terminal: reapear el hijo para evitar zombie
-                if (proceso > 0) {
+                // EOF o error terminal: intentar reapear el hijo sin bloquear.
+                if (pidHijo > 0) {
                     int estado = 0;
-                    const pid_t reaped = waitpid(proceso, &estado, WNOHANG);
-                    // Solo se marca como reapeado si el hijo termino de verdad:
-                    // waitpid devuelve 0 cuando el hijo sigue vivo (aun no
-                    // fue reapeado) y -1 si ya no es hijo nuestro. Marcarlo
-                    // en cualquiera de los dos casos dejaba el proceso como
-                    // zombie para siempre.
-                    if (reaped == proceso)
+                    const pid_t reaped = ::waitpid(pidHijo, &estado, WNOHANG);
+                    if (reaped == pidHijo)
                         hijoReapeado.store(true, std::memory_order_release);
                 }
                 break;
             }
         }
-#endif
         activa.store(false, std::memory_order_release);
-#if !defined(_WIN32)
         lecturaTerminada.store(true, std::memory_order_release);
         condicionLector.notify_all();
-#endif
     }
 
-#if !defined(_WIN32)
-    void drenarResto(char* bloque, std::size_t tam) {
-        for (;;) {
-            const ssize_t leidos = ::read(terminal, bloque, tam);
+    void drenarResto(int fdTerminal, char* bloque, std::size_t tam) {
+        // Cota estricta de bytes y tiempo: evita bucle infinito si un proceso
+        // hijo ignora SIGHUP y escribe continuamente en el PTY.
+        constexpr std::size_t kMaxBytesDrenado = 64 * 1024;
+        const auto limite = std::chrono::steady_clock::now() +
+                            std::chrono::milliseconds(20);
+        std::size_t acumulados = 0;
+        while (acumulados < kMaxBytesDrenado &&
+               std::chrono::steady_clock::now() < limite) {
+            const ssize_t leidos = ::read(fdTerminal, bloque, tam);
             if (leidos > 0) {
-                agregarSalida(mutexSalida, salida, bloque,
-                              static_cast<std::size_t>(leidos));
+                const auto n = static_cast<std::size_t>(leidos);
+                agregarSalida(mutexSalida, salida, bloque, n);
+                acumulados += n;
             } else if (leidos < 0 && errno == EINTR) {
                 continue;
             } else {
