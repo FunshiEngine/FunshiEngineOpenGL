@@ -158,6 +158,8 @@ nlohmann::json ConfigPersistence::aparienciaToJson(const Apariencia& a) {
     j["fondoSuperior"] = {a.fondoSuperior[0], a.fondoSuperior[1], a.fondoSuperior[2]};
     j["fondoInferior"] = {a.fondoInferior[0], a.fondoInferior[1], a.fondoInferior[2]};
     j["radioDifuminado"] = a.radioDifuminado;
+    j["colorCollider"] = {a.colorCollider[0], a.colorCollider[1],
+                          a.colorCollider[2], a.colorCollider[3]};
     return j;
 }
 
@@ -233,6 +235,16 @@ Apariencia ConfigPersistence::jsonToApariencia(const nlohmann::json& j) {
             a.radioDifuminado = AparienciaUtil::kRadioDifuminadoMaximo;
         } else {
             a.radioDifuminado = radio;
+        }
+    }
+    if (j.contains("colorCollider") && j["colorCollider"].is_array() &&
+        j["colorCollider"].size() == 4) {
+        for (int i = 0; i < 4; ++i) {
+            if (j["colorCollider"][i].is_number()) {
+                const float v = j["colorCollider"][i].get<float>();
+                a.colorCollider[i] =
+                    std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : a.colorCollider[i];
+            }
         }
     }
     return a;

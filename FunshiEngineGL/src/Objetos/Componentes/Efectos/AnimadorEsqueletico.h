@@ -19,12 +19,14 @@
 #ifndef OBJETOS_ANIMADORESQUELETICO_H
 #define OBJETOS_ANIMADORESQUELETICO_H
 
+#include <memory>
 #include <string>
 #include <vector>
 
 #include <glm/glm.hpp>
 
 #include "../../../Animacion/Esqueleto.h"
+#include "../../../Animacion/GrafoAnimacion.h"
 #include "../Nucleo/Component.h"
 
 // Componente de animacion esquelética (skinning GPU): reproduce los clips
@@ -61,6 +63,37 @@ public:
     float tiempoActual() const noexcept { return tiempoActual_; }
     void reiniciar() noexcept;
 
+    // Diagrama de estados opcional (.animgraph.json).
+    const std::string& rutaGrafoEstado() const noexcept { return rutaGrafoEstado_; }
+    void setRutaGrafoEstado(const std::string& ruta);
+    void setGrafoEnMemoria(std::shared_ptr<const GrafoAnimacion> grafo);
+    const std::shared_ptr<const GrafoAnimacion>& grafo() const noexcept {
+        return grafo_;
+    }
+    const std::string& errorGrafo() const noexcept { return errorGrafo_; }
+    void recargarGrafoEstado();
+
+    MaquinaEstadosAnimacion& maquinaEstados() noexcept { return maquina_; }
+    const MaquinaEstadosAnimacion& maquinaEstados() const noexcept {
+        return maquina_;
+    }
+
+    void setParamBool(const std::string& nombre, bool valor) {
+        maquina_.setBool(nombre, valor);
+    }
+    void setParamInt(const std::string& nombre, int valor) {
+        maquina_.setInt(nombre, valor);
+    }
+    void setParamFloat(const std::string& nombre, float valor) {
+        maquina_.setFloat(nombre, valor);
+    }
+    void dispararTrigger(const std::string& nombre) {
+        maquina_.dispararTrigger(nombre);
+    }
+    std::string nombreEstadoActual() const {
+        return maquina_.nombreEstadoActual();
+    }
+
     // Matrices finales de skinning (uBones[0..N-1]) evaluadas para el frame.
     const std::vector<glm::mat4>& matricesHuesos() const noexcept {
         return matricesHuesos_;
@@ -71,6 +104,7 @@ public:
     // Model (util para pruebas headless o inicializacion explicita).
     void evaluar(const DatosEsqueleto& esqueleto, float deltaTime);
 
+    void onLoaded(GameObject& owner) override;
     void onUpdate(GameObject& owner, float deltaTime) override;
 
 protected:
@@ -80,8 +114,10 @@ protected:
 private:
     int resolverIndiceClip(const DatosEsqueleto& esqueleto,
                            const std::string& nombre) const;
+    void aplicarEstadoActual(float blendOverride = -1.0f);
 
     std::string clipActivo_;
+    std::string rutaGrafoEstado_;
     float velocidad_ = 1.0f;
     bool bucle_ = true;
     bool reproduciendo_ = true;
@@ -89,12 +125,17 @@ private:
 
     // Estado de ejecucion (no se serializa).
     float tiempoActual_ = 0.0f;
+    bool clipFinalizado_ = false;
+    int ultimoEstadoAplicadoId_ = 0;
     std::string clipAnterior_;
     float tiempoAnterior_ = 0.0f;
     bool bucleAnterior_ = true;
     float tiempoBlend_ = 0.0f;
     float duracionBlendActiva_ = 0.0f;
     std::vector<glm::mat4> matricesHuesos_;
+    std::shared_ptr<const GrafoAnimacion> grafo_;
+    std::string errorGrafo_;
+    MaquinaEstadosAnimacion maquina_;
 };
 
 #endif // OBJETOS_ANIMADORESQUELETICO_H

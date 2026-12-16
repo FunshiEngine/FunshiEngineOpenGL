@@ -512,6 +512,104 @@ int terrenoObtenerCapaDominanteObjeto(const void* objeto, float x, float z) {
     return terreno->capaDominanteEn(local.x, local.z);
 }
 
+bool animSetBoolObjeto(void* objeto, const char* parametro, bool valor) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    if (!owner || !parametro || !parametro[0]) return false;
+    bool aplicado = false;
+    if (auto* a = owner->getComponent<Animador2D>()) {
+        a->setParamBool(parametro, valor);
+        aplicado = true;
+    }
+    if (auto* a = owner->getComponent<AnimadorTransform>()) {
+        a->setParamBool(parametro, valor);
+        aplicado = true;
+    }
+    if (auto* a = owner->getComponent<AnimadorEsqueletico>()) {
+        a->setParamBool(parametro, valor);
+        aplicado = true;
+    }
+    return aplicado;
+}
+
+bool animSetIntObjeto(void* objeto, const char* parametro, int valor) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    if (!owner || !parametro || !parametro[0]) return false;
+    bool aplicado = false;
+    if (auto* a = owner->getComponent<Animador2D>()) {
+        a->setParamInt(parametro, valor);
+        aplicado = true;
+    }
+    if (auto* a = owner->getComponent<AnimadorTransform>()) {
+        a->setParamInt(parametro, valor);
+        aplicado = true;
+    }
+    if (auto* a = owner->getComponent<AnimadorEsqueletico>()) {
+        a->setParamInt(parametro, valor);
+        aplicado = true;
+    }
+    return aplicado;
+}
+
+bool animSetFloatObjeto(void* objeto, const char* parametro, float valor) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    if (!owner || !parametro || !parametro[0] || !std::isfinite(valor))
+        return false;
+    bool aplicado = false;
+    if (auto* a = owner->getComponent<Animador2D>()) {
+        a->setParamFloat(parametro, valor);
+        aplicado = true;
+    }
+    if (auto* a = owner->getComponent<AnimadorTransform>()) {
+        a->setParamFloat(parametro, valor);
+        aplicado = true;
+    }
+    if (auto* a = owner->getComponent<AnimadorEsqueletico>()) {
+        a->setParamFloat(parametro, valor);
+        aplicado = true;
+    }
+    return aplicado;
+}
+
+bool animTriggerObjeto(void* objeto, const char* parametro) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    if (!owner || !parametro || !parametro[0]) return false;
+    bool aplicado = false;
+    if (auto* a = owner->getComponent<Animador2D>()) {
+        a->dispararTrigger(parametro);
+        aplicado = true;
+    }
+    if (auto* a = owner->getComponent<AnimadorTransform>()) {
+        a->dispararTrigger(parametro);
+        aplicado = true;
+    }
+    if (auto* a = owner->getComponent<AnimadorEsqueletico>()) {
+        a->dispararTrigger(parametro);
+        aplicado = true;
+    }
+    return aplicado;
+}
+
+const char* animEstadoActualObjeto(const void* objeto) {
+    thread_local std::string buffer;
+    buffer.clear();
+    const GameObject* owner = static_cast<const GameObject*>(objeto);
+    if (!owner) return "";
+    auto* mut = const_cast<GameObject*>(owner);
+    if (auto* a = mut->getComponent<Animador2D>(); a && a->grafo()) {
+        buffer = a->nombreEstadoActual();
+        return buffer.c_str();
+    }
+    if (auto* a = mut->getComponent<AnimadorTransform>(); a && a->grafo()) {
+        buffer = a->nombreEstadoActual();
+        return buffer.c_str();
+    }
+    if (auto* a = mut->getComponent<AnimadorEsqueletico>(); a && a->grafo()) {
+        buffer = a->nombreEstadoActual();
+        return buffer.c_str();
+    }
+    return "";
+}
+
 }  // namespace
 
 
@@ -613,7 +711,13 @@ const ApiScriptGameObject* tablaApi() {
         /* .terrenoEsHueco = */ SOLO_HILO_PRINCIPAL(terrenoEsHuecoObjeto),
         /* .terrenoObtenerCapaDominante = */ SOLO_HILO_PRINCIPAL(terrenoObtenerCapaDominanteObjeto),
         /* .spriteFijarTextura = */ SOLO_HILO_PRINCIPAL(spriteFijarTexturaObjeto),
-        /* .version        = */ 11,
+        /* --- v12 (runtime v28) --- */
+        /* .animSetBool = */ SOLO_HILO_PRINCIPAL(animSetBoolObjeto),
+        /* .animSetInt = */ SOLO_HILO_PRINCIPAL(animSetIntObjeto),
+        /* .animSetFloat = */ SOLO_HILO_PRINCIPAL(animSetFloatObjeto),
+        /* .animTrigger = */ SOLO_HILO_PRINCIPAL(animTriggerObjeto),
+        /* .animEstadoActual = */ SOLO_HILO_PRINCIPAL(animEstadoActualObjeto),
+        /* .version        = */ 12,
     };
     return &tabla;
 }

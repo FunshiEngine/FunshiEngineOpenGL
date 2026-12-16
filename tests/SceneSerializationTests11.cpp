@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SceneSerializationTestsDetalle.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/SeleccionMultiple.h"
 
 #include <cstdint>
 
@@ -185,4 +186,161 @@ void canvasSobreviveElGuardado() {
     auto* despues = viejo ? viejo->getComponent<Canvas>() : nullptr;
     CHECK(despues && despues->datos().orden == 7,
           "el bloque de la interfaz nativa anterior se salta y lo que sigue se lee bien");
+}
+
+// --- #7: Cada objeto tiene un unico Transform (incluidas las camaras) --------
+void transformUnicoPorObjeto() {
+    auto contarTransforms = [](GameObject* obj) -> int {
+        int cuenta = 0;
+        if (!obj || !obj->getComponents() || obj->getComponents()->isEmpty()) return 0;
+        auto* lista = obj->getComponents();
+        for (auto* p = lista->first(); p != nullptr;
+             p = (p != lista->last()) ? lista->next(p) : nullptr) {
+            if (dynamic_cast<Transform*>(p->getElement())) ++cuenta;
+        }
+        return cuenta;
+    };
+
+    auto obj = GameObjectFactory::createSimpleObject(nullptr, "CamaraPrueba");
+    CHECK(contarTransforms(obj.get()) == 1,
+          "un SimpleObject nace con exactamente un Transform");
+
+    Transform* original = obj->getComponent<Transform>();
+    if (original) original->setTranslatef(1.0f, 2.0f, 3.0f);
+
+    // Intentar agregar un segundo Transform debe ser ignorado sin alterar el original.
+    auto duplicado = std::make_unique<Transform>();
+    duplicado->setTranslatef(99.0f, 99.0f, 99.0f);
+    obj->addComponent(std::move(duplicado));
+
+    CHECK(contarTransforms(obj.get()) == 1,
+          "Entity::addComponent rechaza un segundo Transform");
+    CHECK(obj->getComponent<Transform>() == original &&
+              original && original->getTranslatef()[0] == 1.0f &&
+              original->getTranslatef()[1] == 2.0f &&
+              original->getTranslatef()[2] == 3.0f,
+          "el Transform original se conserva intacto tras rechazar un duplicado");
+
+    // Agregar CameraComponent reutilizando el Transform no duplica el Transform.
+    obj->addComponent(std::make_unique<CameraComponent>());
+    CHECK(contarTransforms(obj.get()) == 1 && obj->getComponent<CameraComponent>() != nullptr,
+          "una camara conserva un unico Transform");
+
+    // Otros componentes repetibles (como Script) siguen pudiendo agregarse varias veces.
+    obj->addComponent(std::make_unique<Script>());
+    obj->addComponent(std::make_unique<Script>());
+    int scripts = 0;
+    auto* lista = obj->getComponents();
+    for (auto* p = lista->first(); p != nullptr;
+         p = (p != lista->last()) ? lista->next(p) : nullptr) {
+        if (dynamic_cast<Script*>(p->getElement())) ++scripts;
+    }
+    CHECK(scripts == 2,
+          "la guarda de Transform unico no impide componentes repetibles como Script");
+}
+
+// --- #11: Reutilizacion de IDs liberados en SceneRegistry --------------------
+void reutilizacionDeIdsLiberados() {
+    SceneRegistry registry;
+    GameObject* raiz = registry.getRoot();
+    GameObject* a = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "A"), raiz);
+    GameObject* b = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "B"), raiz);
+    GameObject* c = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "C"), raiz);
+    GameObject* d = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "D"), raiz);
+    CHECK(a && b && c && d, "se crean los cuatro objetos iniciales");
+    const int idA = a->getId();
+    const int idB = b->getId();
+    const int idC = c->getId();
+    const int idD = d->getId();
+    CHECK(idA == 1 && idB == 2 && idC == 3 && idD == 4,
+          "los ids iniciales se asignan secuencialmente 1..4");
+
+    // Borrar 3 y luego 2: el siguiente disponible debe ser el menor libre (2).
+    CHECK(registry.deleteObject(c), "se borra el objeto 3");
+    CHECK(registry.deleteObject(b), "se borra el objeto 2");
+    CHECK(registry.siguienteIdDisponible() == 2,
+          "siguienteIdDisponible devuelve el menor id libre (2)");
+
+    GameObject* e = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "E"), raiz);
+    CHECK(e && e->getId() == 2, "el nuevo objeto reutiliza primero el id 2");
+    GameObject* f = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "F"), raiz);
+    CHECK(f && f->getId() == 3, "el siguiente reutiliza el id 3");
+    GameObject* g = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "G"), raiz);
+    CHECK(g && g->getId() == 5, "sin ids libres vuelve a max+1 (5)");
+
+    // Flujo undo: extraer subarbol libera su id; restaurarlo lo reclama sin duplicar.
+    auto extraido = registry.takeSubtree(e);
+    CHECK(extraido.size() == 1 && registry.siguienteIdDisponible() == 2,
+          "takeSubtree libera el id 2 para reutilizacion");
+    GameObject* restaurado = registry.restoreSubtree(std::move(extraido), raiz);
+    CHECK(restaurado && restaurado->getId() == 2,
+          "restoreSubtree recupera el id 2 si nadie lo tomo");
+    CHECK(registry.siguienteIdDisponible() == 6,
+          "tras restaurar el id 2 ya no queda libre");
+
+    // Colision controlada: si alguien tomo el id mientras estaba fuera, restore
+    // reasigna para no duplicar ids vivos.
+    auto extraido2 = registry.takeSubtree(restaurado);
+    GameObject* intruso = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "Intruso"), raiz);
+    CHECK(intruso && intruso->getId() == 2,
+          "un objeto nuevo puede reutilizar el id extraido");
+    GameObject* restauradoSinChoque = registry.restoreSubtree(std::move(extraido2), raiz);
+    CHECK(restauradoSinChoque && restauradoSinChoque->getId() != 2 &&
+              restauradoSinChoque->getId() > 0,
+          "restoreSubtree reasigna el id si ya estaba ocupado por otro objeto vivo");
+
+    // clear limpia los ids libres.
+    registry.clear();
+    CHECK(registry.siguienteIdDisponible() == 1,
+          "clear vacia los ids libres y vuelve a empezar en 1");
+}
+
+// --- #3: Seleccion multiple con Shift en EditorController --------------------
+void seleccionMultipleConShift() {
+    // Helpers puros de rango y alternancia.
+    const std::vector<int> orden = {10, 20, 30, 40, 50};
+    const auto rAdelante = SeleccionMultiple::calcularRango(orden, 20, 40);
+    CHECK(rAdelante.size() == 3 && rAdelante[0] == 20 && rAdelante[2] == 40,
+          "calcularRango hacia adelante incluye ancla y destino");
+    const auto rAtras = SeleccionMultiple::calcularRango(orden, 40, 20);
+    CHECK(rAtras.size() == 3 && rAtras[0] == 20 && rAtras[2] == 40,
+          "calcularRango hacia atras devuelve el rango en orden visible");
+
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    GameObject* raiz = registry.getRoot();
+    GameObject* padre = editor.createGameObject(GameObjectFactory::createSimpleObject(raiz, "Padre"), raiz);
+    GameObject* hijo = editor.createGameObject(GameObjectFactory::createSimpleObject(padre, "Hijo"), padre);
+    GameObject* hermano = editor.createGameObject(GameObjectFactory::createSimpleObject(raiz, "Hermano"), raiz);
+
+    editor.selectObject(padre);
+    editor.agregarASeleccion(hijo);
+    editor.agregarASeleccion(hermano);
+    CHECK(editor.cantidadSeleccion() == 3 &&
+              editor.estaSeleccionado(padre) &&
+              editor.estaSeleccionado(hijo) &&
+              editor.estaSeleccionado(hermano) &&
+              editor.getSelectedObject() == hermano,
+          "agregarASeleccion arma seleccion multiple y actualiza el primario");
+
+    // Al operar en lote, el hijo cubierto por su padre seleccionado se filtra.
+    const auto raices = editor.seleccionSinDescendientes();
+    CHECK(raices.size() == 2 &&
+              SeleccionMultiple::contiene(raices, padre) &&
+              SeleccionMultiple::contiene(raices, hermano) &&
+              !SeleccionMultiple::contiene(raices, hijo),
+          "seleccionSinDescendientes omite descendientes ya cubiertos por su ancestro");
+
+    // Alternar quita el objeto y promueve otro a primario.
+    editor.alternarSeleccion(hermano);
+    CHECK(editor.cantidadSeleccion() == 2 && !editor.estaSeleccionado(hermano) &&
+              editor.getSelectedObject() == hijo,
+          "alternarSeleccion quita del conjunto y actualiza el primario");
+
+    // Borrar un ancestro limpia tanto el padre como el hijo de la seleccion.
+    editor.deleteGameObject(padre);
+    CHECK(editor.cantidadSeleccion() == 0 && editor.getSelectedObject() == nullptr,
+          "borrar un ancestro depura todo su subarbol de la seleccion multiple");
 }

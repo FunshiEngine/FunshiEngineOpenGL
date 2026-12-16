@@ -50,7 +50,7 @@ std::vector<Tramo> recolectarTramos(const Tilemap& tilemap) {
     const Tileset& ts = tilemap.getTileset();
 
     const auto esSolido = [&ts](std::uint32_t id) {
-        return id > 0 && id < ts.solido.size() && ts.solido[id] != 0;
+        return ts.esSolido(id);
     };
 
     for (int capa = 0; capa < tilemap.cantidadCapas(); ++capa) {
@@ -106,7 +106,7 @@ std::unique_ptr<btCollisionShape> TilemapCollider::createCollisionShape() {
     return std::unique_ptr<btCollisionShape>(compound);
 }
 
-void TilemapCollider::dibujarCollider() {
+void TilemapCollider::dibujarCollider(const float color[4]) {
     if (!owner) return;
     const Tilemap* tilemap = owner->getComponent<Tilemap>();
     if (!tilemap) return;
@@ -115,12 +115,13 @@ void TilemapCollider::dibujarCollider() {
     float modelArr[16];
     buildMatrixFromTransform(&myT, modelArr);
 
-    const float color[4] = {0.2f, 0.9f, 0.4f, 1.0f};
+    static constexpr float kVerde[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    const float* trazo = color ? color : kVerde;
     LineBuilder builder;
     for (const Tramo& t : recolectarTramos(*tilemap)) {
         const float origen[3] = {t.centroX, t.centroY, 0.0f};
         const float semilado[3] = {t.mitadX, 0.5f, kMediaProfundidad};
-        builder.agregarCaja(origen, semilado, color);
+        builder.agregarCaja(origen, semilado, trazo);
     }
     lineRenderer().dibujar(builder, obtenerWireBatch(), modelArr, kAnchoWire);
 }

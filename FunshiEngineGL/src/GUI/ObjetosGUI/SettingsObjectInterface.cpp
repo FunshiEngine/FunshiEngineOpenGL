@@ -201,9 +201,11 @@ void SettingsObjectInterface::crearSettingsFaltantes() {
                         descriptor.crearPanel(componente, object, contexto);
                     // Cada panel edita SU componente (importa cuando hay
                     // varios del mismo tipo en el objeto).
-                    if (panel) panel->fijarObjetivo(componente);
-                    if (panel)
+                    if (panel) {
+                        panel->fijarObjetivo(componente);
+                        panel->setEditorEventBus(editorEventBus_);
                         listaDESettingsComponent->addLast(panel.release());
+                    }
                 }
                 posicion = (posicion != componentes->last())
                                ? componentes->next(posicion)

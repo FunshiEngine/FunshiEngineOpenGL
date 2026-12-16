@@ -74,6 +74,10 @@ struct Apariencia {
     // guia de eje, en unidades de mundo. Acotado a
     // [kRadioDifuminadoMinimo, kRadioDifuminadoMaximo].
     float radioDifuminado = AparienciaUtil::kRadioDifuminadoPorDefecto;
+    // Color RGBA del wireframe de los colliders (caja/esfera/malla/terreno/
+    // tilemap). Default verde historico. Se dibuja en el viewport, no es color
+    // de la GUI.
+    float colorCollider[4] = {0.0f, 1.0f, 0.0f, 1.0f};
 
     // Restablece el perfil a los valores de fabrica.
     void restablecer() { *this = Apariencia{}; }
@@ -88,6 +92,8 @@ inline bool operator==(const Apariencia& a, const Apariencia& b) {
         if (a.fondoSuperior[i] != b.fondoSuperior[i]) return false;
     for (int i = 0; i < 3; ++i)
         if (a.fondoInferior[i] != b.fondoInferior[i]) return false;
+    for (int i = 0; i < 4; ++i)
+        if (a.colorCollider[i] != b.colorCollider[i]) return false;
     return a.temaClaro == b.temaClaro && a.blancoYNegro == b.blancoYNegro &&
            a.radioDifuminado == b.radioDifuminado;
 }
@@ -145,6 +151,19 @@ inline void fondoEfectivoInferior(const Apariencia& ap, float out[3]) {
     out[0] = ap.fondoInferior[0];
     out[1] = ap.fondoInferior[1];
     out[2] = ap.fondoInferior[2];
+}
+
+// Color efectivo del wireframe de los colliders. En modo B/N se fuerza al
+// opuesto al fondo (blanco en tema oscuro, negro en tema claro) conservando el
+// alpha elegido, para que el wireframe nunca se pierda contra el fondo.
+inline void colorColliderEfectivo(const Apariencia& ap, float out[4]) {
+    if (ap.blancoYNegro) {
+        const float v = ap.temaClaro ? 0.0f : 1.0f;
+        out[0] = out[1] = out[2] = v;
+        out[3] = ap.colorCollider[3];
+        return;
+    }
+    for (int i = 0; i < 4; ++i) out[i] = ap.colorCollider[i];
 }
 
 // Color de la grilla segun el perfil: en modo B/N se ignora el color del

@@ -48,7 +48,12 @@ EditorController::EditorController(SceneRegistry* value, PhysicsEngine* world,
     : scene(value), physics(world), events(bus), assets(assetsManager),
       prefabLibrary(new PrefabLibrary(), PrefabLibraryDeleter()) {}
 
-void EditorController::setScene(SceneRegistry* value) noexcept { scene = value; }
+void EditorController::setScene(SceneRegistry* value) noexcept {
+    scene = value;
+    selected = nullptr;
+    seleccion_.clear();
+    clearGizmoTarget();
+}
 void EditorController::setPhysics(PhysicsEngine* value) noexcept { physics = value; }
 void EditorController::setEventBus(EventBus* value) noexcept { events = value; }
 void EditorController::setAssetManager(AssetManager* value) noexcept {
@@ -192,13 +197,9 @@ std::vector<std::unique_ptr<GameObject>> EditorController::extraerSubarbol(
         cuerposDeSubarbol(object, cuerpos);
         for (RigidBody* body : cuerpos) physics->removeRigidBody(body);
     }
-    // La seleccion no debe apuntar adentro de lo extraido (puntero colgante
-    // al restaurar en otro lado); el gizmo tampoco.
-    if (selected && (selected == object || estaDentro(selected, object))) {
-        selected = nullptr;
-        if (events)
-            events->publish({SceneEventType::ObjectSelected, nullptr, nullptr});
-    }
+    // La seleccion (simple o multiple) no debe apuntar adentro de lo extraido
+    // (puntero colgante al restaurar en otro lado); el gizmo tampoco.
+    depurarSeleccionSubarbol(object);
     if (gizmoTarget.owner &&
         (gizmoTarget.owner == object ||
          estaDentro(gizmoTarget.owner, object)))
@@ -255,6 +256,7 @@ void EditorController::clearScene() {
     }
     scene->clear();
     selected = nullptr;
+    seleccion_.clear();
     clearGizmoTarget();
     if (events) {
         events->publish({SceneEventType::SceneCleared, nullptr, nullptr});
@@ -327,24 +329,6 @@ void EditorController::sincronizarTerrenos(ListaDE<GameObject*>* objetos) {
         }
     }
 }
-
-void EditorController::selectObject(GameObject* object) {
-    // Nunca seleccionar un puntero que ya no pertenece a la escena.
-    if (object && scene && !scene->contains(object)) return;
-    // Un cambio de seleccion desarma el gizmo de componentes: el gizmo vuelve
-    // a editar el transform del objeto recien seleccionado. La guia de eje
-    // tambien se apaga: es la recta del objeto anterior, y dejarla prendida
-    // dibujaria un eje flotando donde ya no hay nada que mover.
-    if (selected != object) {
-        clearGizmoTarget();
-        clearGuiaEje();
-    }
-    selected = object;
-    if (events)
-        events->publish({SceneEventType::ObjectSelected, selected, nullptr});
-}
-
-void EditorController::clearSelection() { selectObject(nullptr); }
 
 void EditorController::setGuiaEje(int eje) {
     guiaEje = (eje >= 0 && eje <= 2) ? eje : -1;

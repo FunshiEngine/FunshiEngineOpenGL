@@ -101,3 +101,62 @@ void seccion28(const fs::path& base) {
     const bool sinClave = !j.contains("editor") || !j["editor"].contains("escenaAbierta");
     CHECK(sinClave, "un proyecto sin escenas no agrega la escena abierta");
 }
+
+// Color de wireframe del collider (#6): default, modo B/N, restablecer y JSON.
+void seccion29(const fs::path& base) {
+    Apariencia ap;
+    CHECK(ap.colorCollider[0] == 0.0f && ap.colorCollider[1] == 1.0f &&
+              ap.colorCollider[2] == 0.0f && ap.colorCollider[3] == 1.0f,
+          "colorCollider nace en verde opaco por defecto");
+
+    ap.colorCollider[0] = 0.25f;
+    ap.colorCollider[1] = 0.5f;
+    ap.colorCollider[2] = 0.75f;
+    ap.colorCollider[3] = 0.8f;
+
+    float ef[4] = {};
+    AparienciaUtil::colorColliderEfectivo(ap, ef);
+    CHECK(ef[0] == 0.25f && ef[1] == 0.5f && ef[2] == 0.75f && ef[3] == 0.8f,
+          "sin B/N colorColliderEfectivo devuelve el color elegido");
+
+    ap.blancoYNegro = true;
+    ap.temaClaro = false;
+    AparienciaUtil::colorColliderEfectivo(ap, ef);
+    CHECK(ef[0] == 1.0f && ef[1] == 1.0f && ef[2] == 1.0f && ef[3] == 0.8f,
+          "en B/N oscuro colorColliderEfectivo es blanco conservando alpha");
+
+    ap.temaClaro = true;
+    AparienciaUtil::colorColliderEfectivo(ap, ef);
+    CHECK(ef[0] == 0.0f && ef[1] == 0.0f && ef[2] == 0.0f && ef[3] == 0.8f,
+          "en B/N claro colorColliderEfectivo es negro conservando alpha");
+
+    ap.blancoYNegro = false;
+    const std::string ruta = (base / "color_collider.json").string();
+    ConfigPersistence::General g;
+    g.apariencia = ap;
+    ConfigPersistence::guardarGeneral(g, ruta);
+    const ConfigPersistence::General leida = ConfigPersistence::cargarGeneral(ruta);
+    CHECK(leida.apariencia == ap && leida.apariencia.colorCollider[0] == 0.25f &&
+              leida.apariencia.colorCollider[1] == 0.5f &&
+              leida.apariencia.colorCollider[2] == 0.75f &&
+              leida.apariencia.colorCollider[3] == 0.8f,
+          "colorCollider sobrevive el round-trip JSON de Apariencia");
+
+    // Acotamiento ante valores corruptos/fuera de rango.
+    const std::string rutaCorrupta = (base / "color_collider_corrupto.json").string();
+    {
+        std::ofstream f(rutaCorrupta, std::ios::trunc);
+        f << R"({"apariencia": {"colorCollider": [-2.0, 3.5, 0.5, 1.5]}})";
+    }
+    const ConfigPersistence::General acotada = ConfigPersistence::cargarGeneral(rutaCorrupta);
+    CHECK(acotada.apariencia.colorCollider[0] == 0.0f &&
+              acotada.apariencia.colorCollider[1] == 1.0f &&
+              acotada.apariencia.colorCollider[2] == 0.5f &&
+              acotada.apariencia.colorCollider[3] == 1.0f,
+          "colorCollider fuera de rango se acota a [0, 1]");
+
+    ap.restablecer();
+    CHECK(ap.colorCollider[0] == 0.0f && ap.colorCollider[1] == 1.0f &&
+              ap.colorCollider[2] == 0.0f && ap.colorCollider[3] == 1.0f,
+          "restablecer vuelve colorCollider al verde por defecto");
+}

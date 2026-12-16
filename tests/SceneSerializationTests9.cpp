@@ -583,6 +583,9 @@ int main() {
     propiedadesDeEscenaSobrevivenElGuardado();
     escenaViejaTomaLaNieblaDelSkybox();
     canvasSobreviveElGuardado();
+    transformUnicoPorObjeto();
+    reutilizacionDeIdsLiberados();
+    seleccionMultipleConShift();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

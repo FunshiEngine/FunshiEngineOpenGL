@@ -26,17 +26,19 @@
 #include "../Tema/Escala.h"
 
 #include <cstdio>
+#include <filesystem>
 
 using Localizacion::Texto;
 
 // Seccion "Importar proyecto" de Configurar proyecto. La vista elige el origen
 // con el dialogo del sistema, lo analiza UNA vez (no en cada frame) y pide la
-// importacion al modelo; main hace la copia en disco (GestorDeProyectos) y
-// deja el resultado, que esta vista muestra.
+// importacion al modelo (vincular en su ubicacion actual o copiar a otra
+// ubicacion); GestorDeProyectos ejecuta la operacion, lo registra en
+// proyectos.json y lo deja seleccionado.
 
 void MenuView::elegirOrigenImportar(const std::string& ruta) {
     if (ruta.empty()) return;  // el usuario cancelo el dialogo
-    origenImportar = ImportarProyecto::analizar(ruta);
+    origenImportar = ImportarProyecto::analizarParaRegistro(ruta);
     hayOrigenImportar = true;
     std::snprintf(nombreImportarBuffer, sizeof(nombreImportarBuffer), "%s",
                   origenImportar.nombre.c_str());
@@ -44,7 +46,9 @@ void MenuView::elegirOrigenImportar(const std::string& ruta) {
 
 void MenuView::renderizarSeccionImportar() {
     Widgets::OpcionesCaja opciones;
+    opciones.icono = icono("Inspector/prefab-white.png");
     opciones.sinMenu = true;
+    opciones.hastaAbajo = true;
     const bool abierta =
         Widgets::comenzarCaja(model->traducir(Texto::ImportarProyecto), "##cajaImportar", opciones)
             .abierta;
@@ -53,16 +57,22 @@ void MenuView::renderizarSeccionImportar() {
 }
 
 void MenuView::renderizarContenidoImportar() {
-    ImGui::TextWrapped("%s", model->traducir(Texto::ImportarAyuda));
+    if (!ubicacionImportarInicializada_) {
+        std::snprintf(ubicacionImportarBuffer, sizeof(ubicacionImportarBuffer), "%s",
+                      ProjectPaths::directorioProyects().c_str());
+        ubicacionImportarInicializada_ = true;
+    }
+
+    Widgets::nota("%s", model->traducir(Texto::ImportarAyuda));
     ImGui::Spacing();
 
-    if (ImGui::Button(etiqueta(model, Texto::ElegirCarpeta).c_str()))
-        elegirOrigenImportar(FileManager::seleccionarCarpetaSistema());
-    ImGui::SameLine();
-    if (ImGui::Button(etiqueta(model, Texto::ElegirArchivoFnep).c_str()))
-        elegirOrigenImportar(FileManager::seleccionarArchivoSistema());
+    const char* botonesOrigen[] = {model->traducir(Texto::ElegirCarpeta),
+                                   model->traducir(Texto::ElegirArchivoFnep)};
+    const int accOrigen = Widgets::filaBotones(botonesOrigen, 2);
+    if (accOrigen == 0) elegirOrigenImportar(FileManager::seleccionarCarpetaSistema());
+    if (accOrigen == 1) elegirOrigenImportar(FileManager::seleccionarArchivoSistema());
 
-    // Resultado de la ultima importacion (lo deja main al terminar la copia).
+    // Resultado de la ultima importacion (lo deja main al terminar).
     const MenuModel::ResultadoImportar& resultado = model->getResultadoImportacion();
     if (resultado.hay) {
         ImGui::Spacing();
@@ -89,11 +99,37 @@ void MenuView::renderizarContenidoImportar() {
         return;
     }
 
-    // Nombre con el que entra: por defecto el del origen; si ya hay un
-    // proyecto con ese nombre, el usuario escribe otro.
-    ImGui::TextUnformatted(model->traducir(Texto::NombreEnProyectos));
-    ImGui::SetNextItemWidth(-1.0f);
-    ImGui::InputText("##nombreImportar", nombreImportarBuffer, sizeof(nombreImportarBuffer));
+    ImGui::Spacing();
+    const char* modos[] = {model->traducir(Texto::VincularEnUbicacion),
+                           model->traducir(Texto::CopiarAUbicacion)};
+    Widgets::segmentado(modos, 2, &modoImportar_);
+    ImGui::Spacing();
+
+    Widgets::campoTexto(model->traducir(Texto::Nombre), nombreImportarBuffer,
+                        sizeof(nombreImportarBuffer));
+
+    const bool copiar = (modoImportar_ == 1);
+    std::string destinoCopia;
+    if (copiar) {
+        Widgets::etiqueta(model->traducir(Texto::Ubicacion));
+        const float sep = Ui::px(4.0f);
+        const float anchoExplorar =
+            ImGui::CalcTextSize("...").x + ImGui::GetStyle().FramePadding.x * 2.0f + Ui::px(10.0f);
+        ImGui::SetNextItemWidth(
+            std::max(Ui::px(80.0f), Widgets::anchoValor() - anchoExplorar - sep));
+        ImGui::InputText("##ubicacionImportar", ubicacionImportarBuffer,
+                         sizeof(ubicacionImportarBuffer));
+        ImGui::SameLine(0.0f, sep);
+        if (ImGui::Button("...##explorarUbicImportar", ImVec2(anchoExplorar, 0.0f))) {
+            const std::string elegida = FileManager::seleccionarCarpetaSistema();
+            if (!elegida.empty()) {
+                std::snprintf(ubicacionImportarBuffer, sizeof(ubicacionImportarBuffer), "%s",
+                              elegida.c_str());
+            }
+        }
+        destinoCopia = ubicacionImportarBuffer;
+    }
+
     const std::string nombre = nombreImportarBuffer;
     const char* aviso = nullptr;
     if (nombre.empty())
@@ -102,17 +138,33 @@ void MenuView::renderizarContenidoImportar() {
         aviso = model->traducir(Texto::ImportarNombreInvalido);
     else if (model->existeProyecto(nombre))
         aviso = model->traducir(Texto::NombreRepetido);
-    if (aviso) ImGui::TextDisabled("%s", aviso);
+    else if (copiar && destinoCopia.empty())
+        aviso = model->traducir(Texto::UbicacionInvalida);
+    else if (copiar) {
+        const std::string rutaFinal = ProjectPaths::directorioProyectoEn(destinoCopia, nombre);
+        std::error_code ec;
+        if (std::filesystem::exists(rutaFinal, ec))
+            aviso = model->traducir(Texto::CarpetaYaExiste);
+        else
+            Widgets::notaValor(rutaFinal.c_str());
+    } else {
+        Widgets::notaValor(origenImportar.carpeta.c_str());
+    }
+    if (aviso) Widgets::notaValor(aviso);
 
     ImGui::Spacing();
-    if (aviso) ImGui::BeginDisabled();
-    const bool importar = ImGui::Button(etiqueta(model, Texto::Importar).c_str(), Ui::px(140, 0));
-    if (aviso) ImGui::EndDisabled();
+    ImGui::BeginDisabled(aviso != nullptr);
+    const bool importar = Widgets::botonPrincipal(
+        etiqueta(model, Texto::Importar).c_str(),
+        ImVec2(Ui::px(150.0f), ImGui::GetFrameHeight() + Ui::px(8.0f)));
+    ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button(etiqueta(model, Texto::Cancelar).c_str(), Ui::px(140, 0)))
+    if (ImGui::Button(etiqueta(model, Texto::Cancelar).c_str(),
+                      ImVec2(Ui::px(120.0f), ImGui::GetFrameHeight() + Ui::px(8.0f))))
         hayOrigenImportar = false;
     if (importar && !aviso) {
-        model->pedirImportacion(origenImportar.carpeta, nombre);
+        model->pedirImportacion(origenImportar.carpeta, nombre, copiar,
+                                copiar ? destinoCopia : std::string());
         hayOrigenImportar = false;
     }
 }

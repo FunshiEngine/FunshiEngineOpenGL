@@ -17,6 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MenuViewDetalle.h"
+#include "../../Configuracion/ProjectPaths.h"
+#include "../../FileManager/FileManager.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
 #include "../Widgets/Widgets.h"
@@ -24,6 +26,8 @@
 
 #include <cfloat>
 #include <cmath>
+#include <cstdio>
+#include <filesystem>
 
 using Localizacion::Texto;
 
@@ -101,9 +105,10 @@ void MenuView::renderizarConfigProyecto() {
                       model->traducir(Texto::Proyectos), cantidad.c_str(),
                       activa == MenuModel::SeccionConfig::Proyectos))
             model->setSeccionConfig(MenuModel::SeccionConfig::Proyectos);
-        filaLista("##seccionImportar", icono("Inspector/prefab-white.png"),
-                  model->traducir(Texto::ImportarProyecto), nullptr,
-                  activa == MenuModel::SeccionConfig::Importar, false);
+        if (filaLista("##seccionImportar", icono("Inspector/prefab-white.png"),
+                      model->traducir(Texto::ImportarProyecto), nullptr,
+                      activa == MenuModel::SeccionConfig::Importar, true))
+            model->setSeccionConfig(MenuModel::SeccionConfig::Importar);
     }
     Widgets::terminarCaja();
     const float altoVolver = ImGui::GetFrameHeight() + Ui::px(8.0f);
@@ -127,12 +132,19 @@ void MenuView::renderizarConfigProyecto() {
         renderizarSeccionImportar();
         break;
     }
+    renderizarModalesProyectos();
     ImGui::EndChild();
     ImGui::EndChild();
     Widgets::terminarEstilo();
 }
 
 void MenuView::renderizarSeccionCrearProyecto() {
+    if (!ubicacionCrearInicializada_) {
+        std::snprintf(ubicacionCrearBuffer, sizeof(ubicacionCrearBuffer), "%s",
+                      ProjectPaths::directorioProyects().c_str());
+        ubicacionCrearInicializada_ = true;
+    }
+
     Widgets::OpcionesCaja opcionesTipo;
     opcionesTipo.icono = icono("Inspector/cubo.png");
     opcionesTipo.sinMenu = true;
@@ -143,7 +155,7 @@ void MenuView::renderizarSeccionCrearProyecto() {
         const float espacio = Ui::px(12.0f);
         const float ancho =
             std::min(Ui::px(300.0f), (ImGui::GetContentRegionAvail().x - espacio) * 0.5f);
-        const ImVec2 tam(ancho, Ui::px(230.0f));
+        const ImVec2 tam(ancho, Ui::px(210.0f));
         if (Widgets::tarjetaOpcion("##tarjeta2D", tam, model->traducir(Texto::Dimension2D),
                                    model->traducir(Texto::Descripcion2D),
                                    actual == DimensionProyecto::DosD))
@@ -176,16 +188,62 @@ void MenuView::renderizarSeccionCrearProyecto() {
             .abierta) {
         Widgets::campoTexto(model->traducir(Texto::Nombre), nombreCrearBuffer,
                             sizeof(nombreCrearBuffer));
-        // Validacion: no vacio y no repetido. Mientras no sea valido se avisa
-        // y no se puede crear.
-        const std::string nombre = nombreCrearBuffer;
-        const bool vacio = nombre.empty();
-        const bool repetido = model->existeProyecto(nombre);
-        const bool esValido = !vacio && !repetido;
-        if (!esValido) {
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + Widgets::anchoEtiqueta());
-            ImGui::TextDisabled("%s", model->traducir(vacio ? Texto::NombreVacio : Texto::NombreRepetido));
+
+        // Campo de ubicacion editable + boton para elegir carpeta con el
+        // explorador de archivos del sistema.
+        Widgets::etiqueta(model->traducir(Texto::Ubicacion));
+        const float sep = Ui::px(4.0f);
+        const float anchoExplorar =
+            ImGui::CalcTextSize("...").x + ImGui::GetStyle().FramePadding.x * 2.0f + Ui::px(10.0f);
+        ImGui::SetNextItemWidth(
+            std::max(Ui::px(80.0f), Widgets::anchoValor() - anchoExplorar - sep));
+        ImGui::InputText("##ubicacionCrear", ubicacionCrearBuffer, sizeof(ubicacionCrearBuffer));
+        ImGui::SameLine(0.0f, sep);
+        if (ImGui::Button("...##explorarUbicCrear", ImVec2(anchoExplorar, 0.0f))) {
+            const std::string elegida = FileManager::seleccionarCarpetaSistema();
+            if (!elegida.empty()) {
+                std::snprintf(ubicacionCrearBuffer, sizeof(ubicacionCrearBuffer), "%s",
+                              elegida.c_str());
+            }
         }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", model->traducir(Texto::ElegirCarpeta));
+        }
+
+        // Validacion: nombre valido y unico, ubicacion no vacia y carpeta
+        // destino libre en disco.
+        const std::string nombre = nombreCrearBuffer;
+        const std::string ubicacion = ubicacionCrearBuffer;
+        const bool vacio = nombre.empty();
+        const bool nombreInvalido =
+            !vacio && (!ProjectPaths::esNombreValido(nombre) || nombre[0] == '.');
+        const bool repetido = !vacio && model->existeProyecto(nombre);
+        const bool ubicacionVacia = ubicacion.empty();
+        std::string rutaFinal;
+        bool carpetaOcupada = false;
+        if (!vacio && !nombreInvalido && !ubicacionVacia) {
+            rutaFinal = ProjectPaths::directorioProyectoEn(ubicacion, nombre);
+            std::error_code ec;
+            carpetaOcupada = std::filesystem::exists(rutaFinal, ec);
+        }
+        const bool esValido =
+            !vacio && !nombreInvalido && !repetido && !ubicacionVacia && !carpetaOcupada;
+
+        if (!esValido) {
+            const Texto aviso = vacio
+                                    ? Texto::NombreVacio
+                                    : nombreInvalido
+                                          ? Texto::ImportarNombreInvalido
+                                          : repetido
+                                                ? Texto::NombreRepetido
+                                                : ubicacionVacia
+                                                      ? Texto::UbicacionInvalida
+                                                      : Texto::CarpetaYaExiste;
+            Widgets::notaValor(model->traducir(aviso));
+        } else if (!rutaFinal.empty()) {
+            Widgets::notaValor(rutaFinal.c_str());
+        }
+
         ImGui::Dummy(ImVec2(0.0f, Ui::px(2.0f)));
         const float anchoBoton = Ui::px(160.0f);
         ImGui::SetCursorScreenPos(
@@ -197,29 +255,32 @@ void MenuView::renderizarSeccionCrearProyecto() {
         ImGui::EndDisabled();
         if (crear && esValido) {
             // La dimension ya esta en el modelo (la tarjeta elegida). Crear
-            // registra el nombre nuevo y la intencion Crear; main la consume al
-            // sincronizar proyectos (que decide crear vs abrir segun exista la
-            // carpeta).
+            // registra ubicacion, nombre y la intencion Crear; el gestor crea
+            // el proyecto, lo registra en proyectos.json y lo deja seleccionado.
+            model->setUbicacionCrearProyecto(ubicacion);
             model->setNombreProyecto(nombre);
             model->setAccionProyecto(MenuModel::AccionProyecto::Crear);
             nombreCrearBuffer[0] = '\0';
         }
     }
     Widgets::terminarCaja();
+
+    // Debajo de "Datos del proyecto" se muestran los proyectos registrados con
+    // el proyecto activo/recien creado seleccionado por defecto.
+    renderizarListaProyectos("##cajaProyectosCrear", true);
 }
 
 void MenuView::renderizarSeccionProyectos() {
-    // Una caja con los proyectos (las carpetas de <directorioBase>/
-    // FunshiEngine-DATA): elegir una la vuelve el proyecto activo con la
-    // intencion Abrir (el gestor de proyectos decide crear vs abrir mirando la
-    // existencia real de la carpeta; la intencion solo redacta los mensajes).
+    renderizarListaProyectos("##cajaProyectos", true);
+}
+
+void MenuView::renderizarListaProyectos(const char* idCaja, bool hastaAbajo) {
     Widgets::OpcionesCaja opcionesLista;
     opcionesLista.icono = iconos_ ? iconos_->getIconoCarpeta() : ImTextureID_Invalid;
     opcionesLista.sinMenu = true;
-    opcionesLista.hastaAbajo = true;
+    opcionesLista.hastaAbajo = hastaAbajo;
     const bool abierta =
-        Widgets::comenzarCaja(model->traducir(Texto::Proyectos), "##cajaProyectos", opcionesLista)
-            .abierta;
+        Widgets::comenzarCaja(model->traducir(Texto::Proyectos), idCaja, opcionesLista).abierta;
     const std::vector<std::string>& proyectos = model->getProyectosDisponibles();
     if (abierta && proyectos.empty()) {
         ImGui::TextDisabled("%s", model->traducir(Texto::SinProyectos));
@@ -230,15 +291,19 @@ void MenuView::renderizarSeccionProyectos() {
             const bool seleccionado = (nombre == model->getNombreProyecto());
             const char* dimension =
                 model->getDimensionDeProyecto(nombre) == DimensionProyecto::DosD ? "2D" : "3D";
-            // ID unico por fila (incluye el indice) para que ninguna fila
-            // colisione, incluso si dos carpetas tienen el mismo nombre.
-            const std::string id = "##proyecto" + std::to_string(i);
+            const std::string& rutaProyecto = model->getRutaDeProyecto(nombre);
+            // ID unico por fila (incluye el indice y la caja) para que ninguna
+            // fila colisione.
+            const std::string id = std::string(idCaja) + "_proyecto" + std::to_string(i);
             if (filaLista(id.c_str(), iconoEscena, nombre.c_str(), dimension, seleccionado)) {
                 if (nombre != model->getNombreProyecto()) {
                     model->setNombreProyecto(nombre);
                     model->setAccionProyecto(MenuModel::AccionProyecto::Abrir);
                 }
                 model->limpiarProyectoARenombrar();
+            }
+            if (ImGui::IsItemHovered() && !rutaProyecto.empty()) {
+                ImGui::SetTooltip("%s", rutaProyecto.c_str());
             }
             // Doble clic: elige el proyecto (lo hizo el primer clic) y entra al
             // editor, igual que "Iniciar estudio".
@@ -249,11 +314,6 @@ void MenuView::renderizarSeccionProyectos() {
                 }
                 presenter->PedirCierre();
             }
-            // Popup sin ID explicito: usa el ID del item anterior (unico por
-            // fila). "Editar nombre" abre el modal de renombre: una ventana
-            // con InputText para el nuevo nombre + botones Renombrar/Cancelar
-            // (igual que ContentFolderInterface). El renombre se registra en
-            // el modelo y lo ejecuta main en disco.
             Widgets::comenzarEstiloMenus();
             if (ImGui::BeginPopupContextItem()) {
                 if (Widgets::opcionMenu(etiqueta(model, Texto::EditarNombre).c_str(),
@@ -266,6 +326,12 @@ void MenuView::renderizarSeccionProyectos() {
                     abrirModalRenombrar = true;
                     ImGui::CloseCurrentPopup();
                 }
+                if (Widgets::opcionMenu(etiqueta(model, Texto::QuitarDeLaLista).c_str(),
+                                        icono("Inspector/prefab-white.png"))) {
+                    model->setProyectoADesvincular(nombre);
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::Separator();
                 if (Widgets::opcionMenu(etiqueta(model, Texto::EliminarProyecto).c_str(),
                                         icono("MenuBar/stop-button-white.png"))) {
                     proyectoEliminando = nombre;
@@ -279,7 +345,9 @@ void MenuView::renderizarSeccionProyectos() {
     }
 
     Widgets::terminarCaja();
+}
 
+void MenuView::renderizarModalesProyectos() {
     if (abrirModalRenombrar) {
         ImGui::OpenPopup("###RenombrarProyecto");
         abrirModalRenombrar = false;
@@ -311,10 +379,6 @@ void MenuView::renderizarSeccionProyectos() {
             ImGui::CloseCurrentPopup();
         }
         if (confirmado && esValido) {
-            // Confirmar renombra YA: se fija el nuevo nombre en el modelo y se
-            // registra la carpeta original; main aplica el rename en disco el
-            // proximo frame al detectar el cambio (mismo mecanismo que elegir
-            // un proyecto de la lista).
             model->setProyectoARenombrar(proyectoRenombrando);
             model->setNombreProyecto(nombreRenombrarBuffer);
             proyectoRenombrando.clear();
@@ -336,9 +400,6 @@ void MenuView::renderizarSeccionProyectos() {
         ImGui::Text("%s", model->traducir(Texto::AvisoEliminar));
         ImGui::TextUnformatted(proyectoEliminando.c_str());
         ImGui::Separator();
-        // Confirmar registra en el modelo la carpeta a eliminar; main la borra
-        // de disco el proximo frame al detectar el cambio (mismo mecanismo que
-        // el renombre por click derecho).
         const bool borrarConfirmado =
             ImGui::Button(etiqueta(model, Texto::Eliminar).c_str(), Ui::px(140, 0)) ||
             (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Enter));

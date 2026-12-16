@@ -102,12 +102,36 @@ void GizmoController::procesarSeleccion(ImGuiIO& io, CameraComponent* camara,
             GameObject* clicked =
                 pickObject(io.MousePos.x, io.MousePos.y, camara, objetos);
             if (clicked) {
-                if (seleccion_) seleccion_->setReturnableEntity(clicked);
+                if (io.KeyShift && controlador_) {
+                    controlador_->alternarSeleccion(clicked);
+                } else if (seleccion_) {
+                    seleccion_->setReturnableEntity(clicked);
+                }
                 if (operation_ == OperacionGizmo::Ninguna)
                     operation_ = OperacionGizmo::Trasladar;
-            } else {
+            } else if (!io.KeyShift) {
                 if (seleccion_) seleccion_->setReturnableEntity(nullptr);
             }
         }
+    }
+}
+
+void GizmoController::seleccionarEnPosicion(float mouseX, float mouseY,
+                                            bool conShift,
+                                            CameraComponent* camara,
+                                            ListaDE<GameObject*>* objetos) {
+    if (!camara || !objetos || cambioSeleccionBloqueado_ || isCapturingInput())
+        return;
+    GameObject* clicked = pickObject(mouseX, mouseY, camara, objetos);
+    if (clicked) {
+        if (conShift && controlador_) {
+            controlador_->alternarSeleccion(clicked);
+        } else if (seleccion_) {
+            seleccion_->setReturnableEntity(clicked);
+        }
+        if (operation_ == OperacionGizmo::Ninguna)
+            operation_ = OperacionGizmo::Trasladar;
+    } else if (!conShift) {
+        if (seleccion_) seleccion_->setReturnableEntity(nullptr);
     }
 }

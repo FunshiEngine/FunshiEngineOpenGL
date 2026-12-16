@@ -19,6 +19,7 @@
 #ifndef TEXTUREMANAGER_H
 #define TEXTUREMANAGER_H
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -63,6 +64,13 @@ public:
     size_t textureCount() const;
     void removeTexture(const std::string& path);
 
+    // Invalida el cache de una textura (y fuerza que los renderers recarguen
+    // su textura GPU en el siguiente frame). Util al editar y guardar PNGs.
+    void invalidarTextura(const std::string& path);
+
+    // Contador monotono de invalidaciones/sobrescrituras de texturas.
+    std::uint64_t version() const noexcept { return version_; }
+
     // Evicta las entradas cuyo shared_ptr solo referencia el manager
     // (use_count == 1): no hay usuarios externos vivos de esa imagen.
     void clearUnusedTextures();
@@ -73,6 +81,7 @@ public:
 private:
     std::unordered_map<std::string, std::shared_ptr<Image>> textures_;
     std::unique_ptr<ITextureLoader> loader_;
+    std::uint64_t version_ = 1;
 };
 
 #endif

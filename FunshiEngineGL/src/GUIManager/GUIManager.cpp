@@ -109,6 +109,12 @@ GUIManager::GUIManager(GLFWwindow* window)
     selecteableGUI->setNombreEscena([panel = panelEscenasGUI.get()]() {
         return panel->nombreActual();
     });
+    editorAnimacionesGUI = std::make_unique<EditorAnimaciones>();
+    editorSpritesGUI = std::make_unique<EditorSprites>();
+    menuBarGUI->setOnCambiarEspacio([this](EspacioTrabajoEditor esp) {
+        setEspacioActivo(esp);
+    });
+    settingGUI->setEditorEventBus(&eventosEditor);
     // El estado de la interfaz y la barra de la orbita son piezas de la GUI:
     // las usa el input (que consulta el estado) y main (que dibuja la barra).
     estadoInterfaz = std::make_unique<EstadoInterfazImGui>();
@@ -140,6 +146,21 @@ GUIManager::GUIManager(GLFWwindow* window)
         if (ev.type != EditorEventType::CamaraActivaCambio) return;
         if (editor && ev.camara) editor->selectObject(ev.camara);
     });
+    eventosEditor.subscribe([this](const EditorEvent& ev) {
+        if (ev.type == EditorEventType::AbrirEnAnimaciones && editorAnimacionesGUI) {
+            if (!ev.ruta.empty()) {
+                editorAnimacionesGUI->abrirArchivo(ev.ruta);
+            } else if (ev.objeto) {
+                editorAnimacionesGUI->abrirParaObjeto(ev.objeto);
+            }
+            setEspacioActivo(EspacioTrabajoEditor::Animaciones);
+        } else if (ev.type == EditorEventType::AbrirEnEditorSprites && editorSpritesGUI) {
+            if (!ev.ruta.empty()) {
+                editorSpritesGUI->abrirArchivo(ev.ruta);
+            }
+            setEspacioActivo(EspacioTrabajoEditor::Sprites);
+        }
+    });
 }
 
 GUIManager::~GUIManager() {
@@ -154,6 +175,7 @@ void GUIManager::bindScene(SceneRegistry* scene, EditorController* editor,
     settingGUI->setEditor(editor);
     settingGUI->setAudioEngine(audioMotor);
     settingGUI->setEventBus(events);
+    if (editorAnimacionesGUI) editorAnimacionesGUI->setSceneRegistry(scene);
     if (dimensionProvider) settingGUI->setDimensionProvider(dimensionProvider);
 }
 MenuGUI* GUIManager::getMenuGUI() { return menuGUI.get(); }
@@ -198,6 +220,15 @@ void GUIManager::setAudioEngine(AudioEngine* motor) {
 void GUIManager::setPreviewMaterial(IPreviewMaterial* preview) {
     previewMaterial = preview;
     if (settingGUI) settingGUI->setPreviewMaterial(preview);
+}
+
+void GUIManager::setTextureManager(TextureManager* manager) {
+    if (editorSpritesGUI) editorSpritesGUI->setTextureManager(manager);
+}
+
+void GUIManager::setEspacioActivo(EspacioTrabajoEditor espacio) noexcept {
+    espacioActivo_ = espacio;
+    if (menuBarGUI) menuBarGUI->setEspacioActivo(espacio);
 }
 
 StatusBarInterface* GUIManager::getStatusBarGUI() { return statusBarGUI.get(); }

@@ -20,6 +20,7 @@
 #define SCENE_REGISTRY_H
 
 #include <memory>
+#include <set>
 #include <vector>
 
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
@@ -43,6 +44,11 @@ private:
     // consulta 2 veces por frame y reconstruir siempre fugaba nodos.
     bool viewDirty = true;
 
+    // IDs liberados por borrados definitivos (no deshechos). Se reutilizan del
+    // menor al mayor antes de volver a max+1. restoreSubtree y createObject con
+    // id explicito los retiran para que no se repartan dos veces.
+    std::set<int> idsLibres_;
+
     void createDefaultRoot();
     void refreshTransformOrigins(Position<GameObject*>* parent);
 
@@ -62,10 +68,12 @@ public:
     // Ownership of object is transferred to the registry.
     GameObject* createObject(std::unique_ptr<GameObject> object,
                              GameObject* parent = nullptr);
-    // Mayor id en uso + 1 (minimo 1): el mismo algoritmo que createObject
-    // usa al reasignar id 0, compartido con SceneSerializer::savePreOrder
-    // para sanar hijos con id 0 antes de escribir el indice (H-17).
+    // Menor id libre o max+1 (minimo 1). No reserva: es una consulta para el
+    // serializador y para quien necesite anticipar el id.
     int siguienteIdDisponible() const noexcept;
+    // Toma el menor id libre (lo saca de la lista) o max+1. Lo usa createObject
+    // y el serializador al sanar un hijo con id 0.
+    int reservarSiguienteId();
     bool replaceRoot(std::unique_ptr<GameObject> root);
     bool deleteObject(GameObject* object);
     bool deleteObjectByID(int id);
