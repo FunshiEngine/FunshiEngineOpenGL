@@ -33,10 +33,16 @@ rm -rf "${DATA_DIR:?}/Fuentes"
 cp -r "$PROJECT_DIR/Fuentes" "$DATA_DIR/Fuentes"
 echo "  [ok] Fuentes/"
 
-# Sincroniza el icono de aplicacion Linux (usado por los .desktop y hicolor).
-mkdir -p "$DATA_DIR/Imagenes"
+# Imagenes del editor (File-Image/, GUI-Image/, Logo/, Scene/): se buscan junto al binario.
+if [ ! -d "$PROJECT_DIR/Imagenes" ]; then
+    echo "[ERROR] Falta la carpeta Imagenes en $PROJECT_DIR" >&2
+    exit 1
+fi
+rm -rf "${DATA_DIR:?}/Imagenes"
+cp -r "$PROJECT_DIR/Imagenes" "$DATA_DIR/Imagenes"
+# Icono de aplicacion Linux (usado por los .desktop, hicolor y Funshi Hub).
 install -m 644 "$PROJECT_DIR/packaging/icon/logo_256.png" "$DATA_DIR/Imagenes/logo_256.png"
-echo "  [ok] Imagenes/logo_256.png"
+echo "  [ok] Imagenes/ ($(find "$DATA_DIR/Imagenes" -type f | wc -l) archivos, incluye logo_256.png)"
 
 echo "== [2/5] Librerias dinamicas (ldd) =="
 mkdir -p "$DATA_DIR/lib"
