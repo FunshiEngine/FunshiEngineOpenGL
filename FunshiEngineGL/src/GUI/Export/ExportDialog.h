@@ -81,6 +81,18 @@ private:
     char nombreEjecutable_[256] = "MiJuego";
     char nombreProyectoExportado_[256] = "Exportacion";
     int plataformaIdx_ = 0; // 0 = Linux, 1 = Windows, 2 = Android
+    // Icono del ejecutable / app (Linux, Windows, Android):
+    char rutaIcono_[512] = "";
+    // Firma digital del ejecutable / paquete:
+    bool firmaHabilitada_ = false;
+    char firmaCertificado_[512] = "";
+    char firmaPasswordCert_[128] = "";
+    char firmaTimestamp_[256] = "http://timestamp.digicert.com";
+    char firmaClaveGpg_[128] = "";
+    char firmaKeystore_[512] = "";
+    char firmaPasswordKeystore_[128] = "";
+    char firmaAliasKeystore_[128] = "";
+    char firmaPasswordClave_[128] = "";
     // Opciones especificas de Android:
     char androidPackage_[128] = "com.funshi.juego";
     int androidVersionCode_ = 1;

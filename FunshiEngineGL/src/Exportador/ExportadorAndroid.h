@@ -23,6 +23,8 @@
 #include <string>
 #include <vector>
 
+#include "IconoYFirmaExportacion.h"
+
 struct ConfigAndroidExportacion {
     std::string packageName = "com.funshi.juego";
     int versionCode = 1;
@@ -36,6 +38,8 @@ struct ConfigAndroidExportacion {
     bool desplegarEnDispositivo = false;    // instala y abre el APK via adb al terminar
     std::string serialDispositivo;          // vacio = primer dispositivo adb conectado
     bool soloGenerarProyectoGradle = false; // util para CI/tests sin SDK Android
+    ConfigIconoExportacion icono;           // icono PNG del launcher Android (opcional)
+    ConfigFirmaExportacion firma;           // keystore release para APK/AAB firmado (opcional)
 };
 
 struct EntornoAndroid {

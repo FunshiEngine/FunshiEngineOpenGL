@@ -153,18 +153,6 @@ void SceneMenuBarInterface::dibujarMenus() {
     ImGui::PushStyleColor(ImGuiCol_MenuBarBg, ImVec4(0.115f, 0.115f, 0.115f, 1.0f));
     if (ImGui::BeginMainMenuBar()) {
         ImGui::PopStyleVar();
-        // Marca a la izquierda: el cubo del editor (el isotipo se ve borroso a
-        // este tamano porque su textura no tiene mipmaps).
-        const ImTextureID marca = icono("Inspector/cubo.png");
-        if (marca != ImTextureID_Invalid) {
-            const float lado = std::round(ImGui::GetFontSize() + Ui::px(2.0f));
-            const ImVec2 p = ImGui::GetCursorScreenPos();
-            const float y = p.y + std::floor((ImGui::GetFrameHeight() - lado) * 0.5f);
-            ImGui::GetWindowDrawList()->AddImage(marca, ImVec2(p.x + Ui::px(2.0f), y),
-                                                 ImVec2(p.x + Ui::px(2.0f) + lado, y + lado));
-            ImGui::Dummy(ImVec2(lado + Ui::px(6.0f), lado));
-            ImGui::SameLine();
-        }
         if (ImGui::BeginMenu(Localizacion::etiqueta(Texto::Archivo).c_str())) {
             if (panelEscenas_ && panelEscenas_->conectado()) {
                 const bool libre = !panelEscenas_->bloqueado();
@@ -278,17 +266,6 @@ void SceneMenuBarInterface::dibujarMenus() {
             ImGui::EndMenu();
         }
         dibujarMenuAyuda();
-
-        // Derecha: proyecto abierto y su dimension.
-        if (!proyectoActual_.empty()) {
-            const std::string texto = proyectoActual_ + "  \xC2\xB7  " + (dosD_ ? "2D" : "3D");
-            const float ancho = ImGui::CalcTextSize(texto.c_str()).x;
-            const float x = ImGui::GetWindowWidth() - ancho - Ui::px(14.0f);
-            if (x > ImGui::GetCursorPosX()) {
-                ImGui::SetCursorPosX(x);
-                ImGui::TextDisabled("%s", texto.c_str());
-            }
-        }
         ImGui::EndMainMenuBar();
     } else {
         ImGui::PopStyleVar();

@@ -18,6 +18,7 @@
 */
 #include "EditorConfigTestsDetalle.h"
 
+#include "../FunshiEngineGL/src/Configuracion/AppsPorExtension.h"
 #include "../FunshiEngineGL/src/Configuracion/ConfigPersistence.h"
 
 #include <nlohmann/json.hpp>
@@ -159,4 +160,23 @@ void seccion29(const fs::path& base) {
     CHECK(ap.colorCollider[0] == 0.0f && ap.colorCollider[1] == 1.0f &&
               ap.colorCollider[2] == 0.0f && ap.colorCollider[3] == 1.0f,
           "restablecer vuelve colorCollider al verde por defecto");
+
+    // Aplicacion externa por defecto segun extension de script.
+    const std::string rutaApps = (base / "AppsPorExtension.json").string();
+    AppsPorExtension::invalidarCache();
+    CHECK(AppsPorExtension::obtener(".java", rutaApps).empty(),
+          "sin configurar devuelve vacio (usa Editor de texto nativo)");
+    AppsPorExtension::establecer("JAVA", "/usr/bin/code", rutaApps);
+    AppsPorExtension::establecer(".cpp", "kate", rutaApps);
+    AppsPorExtension::invalidarCache();
+    CHECK(AppsPorExtension::obtener(".java", rutaApps) == "/usr/bin/code" &&
+              AppsPorExtension::obtener("CPP", rutaApps) == "kate",
+          "AppsPorExtension normaliza extensiones y persiste en disco");
+    CHECK(AppsPorExtension::nombreLegible("/usr/bin/code") == "code",
+          "nombreLegible extrae el nombre del ejecutable");
+    AppsPorExtension::quitar(".java", rutaApps);
+    AppsPorExtension::invalidarCache();
+    CHECK(AppsPorExtension::obtener(".java", rutaApps).empty() &&
+              AppsPorExtension::obtener(".cpp", rutaApps) == "kate",
+          "quitar vuelve la extension al Editor de texto nativo sin afectar otras");
 }

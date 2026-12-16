@@ -19,7 +19,9 @@
 #include "ExportDialog.h"
 #include "../Tema/TemaEditor.h"
 
+#include "Exportador/IconoYFirmaExportacion.h"
 #include "Exportador/PrecondicionesExportacion.h"
+#include "FileManager/FileManager.h"
 #include "Toolchains/GestorToolchains.h"
 
 #include <imgui.h>
@@ -193,11 +195,85 @@ void ExportDialog::renderFormulario() {
     ImGui::Combo(Localizacion::etiqueta(Texto::PlataformaObjetivo).c_str(), &plataformaIdx_, etiquetas.data(),
                  static_cast<int>(etiquetas.size()));
 
-    const bool esAndroid =
+    const GameExporter::Plataforma platActual =
         (plataformaIdx_ >= 0 &&
-         plataformaIdx_ < static_cast<int>(plataformas.size()) &&
-         plataformas[static_cast<std::size_t>(plataformaIdx_)] ==
-             GameExporter::Plataforma::Android);
+         plataformaIdx_ < static_cast<int>(plataformas.size()))
+            ? plataformas[static_cast<std::size_t>(plataformaIdx_)]
+            : GameExporter::Plataforma::Linux;
+    const bool esAndroid = (platActual == GameExporter::Plataforma::Android);
+    const bool esWindows = (platActual == GameExporter::Plataforma::Windows);
+
+    // --- Icono del ejecutable / aplicacion (todas las plataformas) ---
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::TextDisabled(esAndroid ? "Icono de la app (.png):"
+                                  : "Icono del ejecutable (.png / .ico / .jpg):");
+    ImGui::SetNextItemWidth(Ui::px(290.0f));
+    ImGui::InputTextWithHint("##RutaIconoExport", "(opcional)", rutaIcono_,
+                             IM_ARRAYSIZE(rutaIcono_));
+    ImGui::SameLine();
+    if (ImGui::Button("Buscar...##IconoExport")) {
+        const std::string elegido = FileManager::seleccionarArchivoSistema();
+        if (!elegido.empty()) {
+            std::snprintf(rutaIcono_, sizeof(rutaIcono_), "%s", elegido.c_str());
+        }
+    }
+    if (rutaIcono_[0] != '\0') {
+        ImGui::SameLine();
+        if (ImGui::Button("Quitar##IconoExport")) rutaIcono_[0] = '\0';
+    }
+
+    // --- Firma digital (se adapta a Windows, Linux o Android) ---
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Checkbox("Firmar ejecutable / paquete digitalmente", &firmaHabilitada_);
+    if (firmaHabilitada_) {
+        if (esWindows) {
+            ImGui::TextDisabled("Firma Authenticode (Windows .pfx / .p12):");
+            ImGui::SetNextItemWidth(Ui::px(290.0f));
+            ImGui::InputTextWithHint("##CertWin", "Ruta al certificado .pfx / .p12",
+                                     firmaCertificado_, IM_ARRAYSIZE(firmaCertificado_));
+            ImGui::SameLine();
+            if (ImGui::Button("Buscar...##CertWin")) {
+                const std::string elegido = FileManager::seleccionarArchivoSistema();
+                if (!elegido.empty()) {
+                    std::snprintf(firmaCertificado_, sizeof(firmaCertificado_), "%s",
+                                  elegido.c_str());
+                }
+            }
+            ImGui::InputText("Contrasena certificado", firmaPasswordCert_,
+                             IM_ARRAYSIZE(firmaPasswordCert_),
+                             ImGuiInputTextFlags_Password);
+            ImGui::InputText("Servidor timestamp", firmaTimestamp_,
+                             IM_ARRAYSIZE(firmaTimestamp_));
+        } else if (esAndroid) {
+            ImGui::TextDisabled("Firma Release Android (Keystore .jks / .keystore):");
+            ImGui::SetNextItemWidth(Ui::px(290.0f));
+            ImGui::InputTextWithHint("##KeystoreAndroid", "Ruta al archivo .jks / .keystore",
+                                     firmaKeystore_, IM_ARRAYSIZE(firmaKeystore_));
+            ImGui::SameLine();
+            if (ImGui::Button("Buscar...##KeystoreAndroid")) {
+                const std::string elegido = FileManager::seleccionarArchivoSistema();
+                if (!elegido.empty()) {
+                    std::snprintf(firmaKeystore_, sizeof(firmaKeystore_), "%s",
+                                  elegido.c_str());
+                }
+            }
+            ImGui::InputText("Contrasena Keystore", firmaPasswordKeystore_,
+                             IM_ARRAYSIZE(firmaPasswordKeystore_),
+                             ImGuiInputTextFlags_Password);
+            ImGui::InputText("Alias de clave", firmaAliasKeystore_,
+                             IM_ARRAYSIZE(firmaAliasKeystore_));
+            ImGui::InputText("Contrasena de clave", firmaPasswordClave_,
+                             IM_ARRAYSIZE(firmaPasswordClave_),
+                             ImGuiInputTextFlags_Password);
+        } else {
+            ImGui::TextDisabled("Firma Linux (SHA-256 + firma GPG separada .asc):");
+            ImGui::InputTextWithHint("Clave GPG", "(vacio = clave GPG por defecto)",
+                                     firmaClaveGpg_, IM_ARRAYSIZE(firmaClaveGpg_));
+        }
+    }
+
     if (esAndroid) {
         if (!dispositivosConsultados_) {
             refrescarDispositivosAndroid();
@@ -418,10 +494,37 @@ void ExportDialog::iniciarExportacion() {
                            : 0;
     cfg.plataforma = plataformas[static_cast<std::size_t>(indice)];
     cfg.directorioSalida = EditorConfig::directorioExportaciones() + "/" + std::string(nombreProyectoExportado_);
+    cfg.icono.rutaIcono = rutaIcono_;
+    cfg.firma.habilitar = firmaHabilitada_;
+    cfg.firma.rutaCertificado = firmaCertificado_;
+    cfg.firma.passwordCertificado = firmaPasswordCert_;
+    cfg.firma.servidorTimestamp = firmaTimestamp_;
+    cfg.firma.claveGpg = firmaClaveGpg_;
+    cfg.firma.rutaKeystore = firmaKeystore_;
+    cfg.firma.passwordKeystore = firmaPasswordKeystore_;
+    cfg.firma.aliasClave = firmaAliasKeystore_;
+    cfg.firma.passwordClave = firmaPasswordClave_;
+
+    {
+        const bool esWin = (cfg.plataforma == GameExporter::Plataforma::Windows);
+        const bool esAnd = (cfg.plataforma == GameExporter::Plataforma::Android);
+        std::string errVal;
+        if (!IconoYFirmaExportacion::validarIcono(cfg.icono, esAnd, errVal)) {
+            estado_.finalizar(false, errVal);
+            return;
+        }
+        if (!IconoYFirmaExportacion::validarFirma(esWin, esAnd, cfg.firma, errVal)) {
+            estado_.finalizar(false, errVal);
+            return;
+        }
+    }
+
     ultimaSalidaExportacion_ = cfg.directorioSalida;
     ultimaExportacionFueAndroid_ = (cfg.plataforma == GameExporter::Plataforma::Android);
     mensajeDespliegue_.clear();
     if (cfg.plataforma == GameExporter::Plataforma::Android) {
+        cfg.android.icono = cfg.icono;
+        cfg.android.firma = cfg.firma;
         cfg.android.packageName = androidPackage_;
         cfg.android.versionCode = androidVersionCode_;
         cfg.android.versionName = androidVersionName_;

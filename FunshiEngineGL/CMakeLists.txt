@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.15)
 # que es lo que hace el workflow al publicar: así el número del .exe y el del
 # instalador salen del mismo tag, en vez de dos números escritos a mano que
 # nadie sincroniza.
-set(FUNSHI_VERSION "0.6.34" CACHE STRING "Versión del producto (X.Y.Z)")
+set(FUNSHI_VERSION "0.6.35" CACHE STRING "Versión del producto (X.Y.Z)")
 # C y CXX: el proyecto es C++, pero las distribuciones de CEF (cef_variables.cmake)
 # corren CHECK_C_COMPILER_FLAG en configure y CMake exige el lenguaje habilitado.
 project(FunshiEngineGL VERSION ${FUNSHI_VERSION} LANGUAGES C CXX)
@@ -1984,8 +1984,6 @@ if(UNIX AND NOT APPLE)
     target_link_libraries(terminal-session-tests PRIVATE util)
 endif()
 add_test(NAME terminal-session-tests COMMAND terminal-session-tests)
-# Deshabilitado: fallo preexistente en develop (9b1d201), ajeno al sistema de mods.
-set_tests_properties(terminal-session-tests PROPERTIES DISABLED TRUE)
 set_tests_properties(terminal-session-tests PROPERTIES
     SKIP_RETURN_CODE 77
     TIMEOUT 120

@@ -37,6 +37,7 @@
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 
+#include "../Assets/Imagenes/StbImageLoader.h"
 #include "../Scenes/GameScene.h"
 #include "../Configuracion/EditorConfig.h"
 #include "../Configuracion/ProjectPaths.h"
@@ -208,6 +209,41 @@ int EjecutarJuego(int argc, char* argv[]) {
         configJuego.proyecto = "JuegoExportado";
     }
     const std::string& nombreProyecto = configJuego.proyecto;
+    if (window && !nombreProyecto.empty()) {
+        glfwSetWindowTitle(window, nombreProyecto.c_str());
+    }
+    // Icono de ventana del juego exportado (si se configuro en la exportacion).
+    if (window && !configJuego.icono.empty()) {
+        const fs::path rutaIcono = fs::path(dirEjecutable) / configJuego.icono;
+        std::error_code ecIcono;
+        if (fs::is_regular_file(rutaIcono, ecIcono) && !ecIcono) {
+            try {
+                StbImageLoader loader;
+                std::shared_ptr<Image> img = loader.load(rutaIcono.string());
+                if (img && !img->isEmpty() && img->width > 0 && img->height > 0) {
+                    // StbImageLoader entrega filas de abajo hacia arriba (OpenGL);
+                    // GLFW espera RGBA de arriba hacia abajo.
+                    const std::size_t stride = static_cast<std::size_t>(img->width) * 4u;
+                    std::vector<unsigned char> pixelesTopDown(img->pixels.size());
+                    for (int y = 0; y < img->height; ++y) {
+                        const std::size_t srcRow =
+                            static_cast<std::size_t>(img->height - 1 - y) * stride;
+                        const std::size_t dstRow = static_cast<std::size_t>(y) * stride;
+                        std::memcpy(pixelesTopDown.data() + dstRow,
+                                    img->pixels.data() + srcRow, stride);
+                    }
+                    GLFWimage glfwIcon{};
+                    glfwIcon.width = img->width;
+                    glfwIcon.height = img->height;
+                    glfwIcon.pixels = pixelesTopDown.data();
+                    glfwSetWindowIcon(window, 1, &glfwIcon);
+                }
+            } catch (const std::exception& e) {
+                std::cerr << "[juego] No se pudo aplicar el icono de ventana: "
+                          << e.what() << '\n';
+            }
+        }
+    }
 
     // 7. Crear directorios de trabajo si no existen (scripts y cache)
     const std::string dirEjecutableConBarra = dirEjecutable.back() == '/' || dirEjecutable.back() == '\\' 

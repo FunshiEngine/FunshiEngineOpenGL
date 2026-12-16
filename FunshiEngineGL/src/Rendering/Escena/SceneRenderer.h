@@ -222,7 +222,7 @@ private:
     void dibujarTerrenos(const FrameContext& ctx, const float view[16],
                          const float projection[16]);
     void dibujarMarcadorLuz(GameObject* object);
-    void dibujarMarcadorCamara(GameObject* object);
+    void dibujarMarcadorCamara(const FrameContext& ctx, GameObject* object);
     // Cielo degradado (fullscreen triangle): se dibuja ANTES que la grilla y
     // los objetos, con depth test habilitado y depth mask deshabilitado, para
     // que quede "detras" de todo sin escribir profundidad. El color sale de la
@@ -249,7 +249,11 @@ private:
     // horizonte con el difuminado de la grilla y el color del eje.
     void dibujarGuiaEje(const FrameContext& ctx, const float camaraMundo[3]);
     void dibujarGrillaEditor(const FrameContext& ctx,
-                             const float camaraMundo[3]);
+                             const float camaraMundo[3],
+                             const float projection[16]);
+    void dibujarGrilla2D(const FrameContext& ctx,
+                         const float camaraMundo[3],
+                         const float projection[16]);
     void dibujarGrilla(const FrameContext& ctx, GameObject* object,
                        const float camaraMundo[3]);
     // Radio del difuminado del piso para este frame: el que eligio el usuario

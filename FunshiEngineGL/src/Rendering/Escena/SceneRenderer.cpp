@@ -224,7 +224,7 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     // La grilla se dibuja como una pasada independiente del renderer de
     // modelos: no depende de Modelos3D ni del recorrido normal de las
     // entidades.
-    dibujarGrillaEditor(ctx, camaraMundo);
+    dibujarGrillaEditor(ctx, camaraMundo, projection);
     if (meshRenderer_) {
         if (ctx.modo2D) {
             meshRenderer_->setHorizonteVisual(0.0f, 1.0e9f);

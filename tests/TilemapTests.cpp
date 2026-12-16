@@ -444,6 +444,7 @@ int main() {
     pincelTilemap(rutaTileset);
     tilesetDesdeImagen(base);
     borrarSeleccionDeCeldas(rutaTileset);
+    transformPorCapa(base, rutaTileset);
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

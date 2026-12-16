@@ -43,6 +43,10 @@ std::unique_ptr<GameObject> SceneRegistry::takeObject(GameObject* object) {
         if (it->get() == object) {
             auto result = std::move(*it);
             ownedGameObjects.erase(it);
+            // Desacoplar del padre vivo en escena (childEntities) para que
+            // recorridos como RecolectorCanvas no sigan viendo el objeto borrado
+            // mientras vive en el historial de deshacer.
+            object->setParentEntity(nullptr);
             refreshGameObjectView();
             return result;
         }
@@ -120,6 +124,13 @@ std::vector<std::unique_ptr<GameObject>> SceneRegistry::takeSubtree(GameObject* 
         }
     }
 
+    // Desacoplar la raiz del subarbol extraido de su padre vivo en escena:
+    // los hijos internos del subarbol conservan su enlace entre si para que
+    // restoreSubtree reconstruya la jerarquia al deshacer (Ctrl+Z), mientras
+    // el padre vivo deja de ver el subarbol borrado en getChildEntities()
+    // (p. ej. al borrar el Texto de un BotonUI).
+    object->setParentEntity(nullptr);
+
     refreshGameObjectView();
     return result;
 }
@@ -166,6 +177,14 @@ std::vector<std::unique_ptr<GameObject>> SceneRegistry::takeAllNonRoot() {
                 ownedGameObjects.erase(it);
                 break;
             }
+        }
+    }
+
+    // Desacoplar de la raiz los objetos de nivel superior extraidos, sin
+    // romper las relaciones internas entre hijos (para restoreSubtree).
+    for (GameObject* go : toTake) {
+        if (go && go->getParentEntity() == root) {
+            go->setParentEntity(nullptr);
         }
     }
 

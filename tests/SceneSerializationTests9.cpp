@@ -586,6 +586,14 @@ int main() {
     transformUnicoPorObjeto();
     reutilizacionDeIdsLiberados();
     seleccionMultipleConShift();
+    borrarTextoDeBotonDesapareceAlInstante();
+    clonarComponenteParaOtroObjeto();
+    mostrarTodoEnRaizDeEscena();
+    undoSobreviveGuardarYRestaurarSnapshot();
+    creacionContextualEnJerarquia();
+    consolaScriptsPersisteEnRegistro();
+    scriptConservaReferenciasObjetoAlGuardar();
+    autoIndentacionEditorTexto();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

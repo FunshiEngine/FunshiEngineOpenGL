@@ -164,6 +164,8 @@ std::vector<ValorCampo> cargarValoresCampos(std::ifstream& in);
 // tiene acceso a la escena actual (GameScene) antes de inyectar campos/objeto.
 using ResolverObjeto = std::function<GameObject*(const std::string& nombre)>;
 void fijarResolverObjetos(ResolverObjeto resolver);
+// Consulta el resolver activo (escena en edicion o en juego) por nombre.
+GameObject* resolverObjetoPorNombre(const std::string& nombre);
 
 // Resolucion de referencias a COMPONENTES de otro objeto (TagTipo::Componente).
 // A diferencia de GameObject*, un componente no tiene un nombre propio ni un

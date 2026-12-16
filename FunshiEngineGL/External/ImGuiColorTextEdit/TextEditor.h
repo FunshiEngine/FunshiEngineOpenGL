@@ -256,6 +256,7 @@ public:
 	void Cut();
 	void Paste();
 	void Delete();
+	void EnterCharacter(ImWchar aChar, bool aShift);
 
 	bool CanUndo() const;
 	bool CanRedo() const;
@@ -337,7 +338,6 @@ private:
 	void RemoveLine(int aStart, int aEnd);
 	void RemoveLine(int aIndex);
 	Line& InsertLine(int aIndex);
-	void EnterCharacter(ImWchar aChar, bool aShift);
 	void Backspace();
 	void DeleteSelection();
 	std::string GetWordUnderCursor() const;

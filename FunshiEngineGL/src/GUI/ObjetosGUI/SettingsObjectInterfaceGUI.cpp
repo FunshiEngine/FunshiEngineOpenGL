@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SettingsObjectInterfaceDetalle.h"
+#include "ArrastreComponente.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
 #include "../Tema/Escala.h"
@@ -281,24 +282,38 @@ void SettingsObjectInterface::contentGUI() {
 
             if (ImGui::BeginDragDropSource(
                     ImGuiDragDropFlags_SourceNoHoldToOpenOthers)) {
-                ImGui::SetDragDropPayload("COMPONENT_DRAG", &comp,
-                                          sizeof(SettingsComponent*));
+                ArrastreComponente::Payload datosArrastre;
+                datosArrastre.settings = comp;
+                if (!esRaiz && !soloRaiz && object && componenteReal) {
+                    datosArrastre.origenObjetoId = object->getId();
+                    datosArrastre.componente = componenteReal;
+                }
+                std::snprintf(datosArrastre.nombreVisible,
+                              sizeof(datosArrastre.nombreVisible), "%s",
+                              compName.c_str());
+                ImGui::SetDragDropPayload(ArrastreComponente::kPayload,
+                                          &datosArrastre, sizeof(datosArrastre));
                 ImGui::Text("%s", compName.c_str());
                 ImGui::EndDragDropSource();
             }
 
             if (ImGui::BeginDragDropTarget()) {
                 if (const ImGuiPayload* payload =
-                        ImGui::AcceptDragDropPayload("COMPONENT_DRAG")) {
-                    SettingsComponent* draggedComp =
-                        *(SettingsComponent**)payload->Data;
-                    auto posA =
-                        listaDESettingsComponent->whatElementPosition(
-                            draggedComp);
-                    auto posB = listaDESettingsComponent->whatElementPosition(
-                        comp);
-                    if (posA && posB && posA != posB) {
-                        listaDESettingsComponent->swapPositions(posA, posB);
+                        ImGui::AcceptDragDropPayload(ArrastreComponente::kPayload)) {
+                    if (payload->Data &&
+                        payload->DataSize == sizeof(ArrastreComponente::Payload)) {
+                        ArrastreComponente::Payload datosArrastre;
+                        std::memcpy(&datosArrastre, payload->Data,
+                                    sizeof(datosArrastre));
+                        SettingsComponent* draggedComp = datosArrastre.settings;
+                        auto posA =
+                            listaDESettingsComponent->whatElementPosition(
+                                draggedComp);
+                        auto posB = listaDESettingsComponent->whatElementPosition(
+                            comp);
+                        if (posA && posB && posA != posB) {
+                            listaDESettingsComponent->swapPositions(posA, posB);
+                        }
                     }
                 }
                 ImGui::EndDragDropTarget();

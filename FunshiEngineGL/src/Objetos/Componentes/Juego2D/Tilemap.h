@@ -38,6 +38,10 @@ struct CapaTilemap {
     bool colision = false;
     int ancho = 0;
     int alto = 0;
+    // Transform local de la capa relativo al Transform del GameObject.
+    float posicion[3] = {0.0f, 0.0f, 0.0f};
+    float rotacionZ = 0.0f;         // grados en el plano XY (eje Z)
+    float escala[2] = {1.0f, 1.0f}; // escala X, Y de la capa
     std::vector<std::uint32_t> tiles;
 };
 
@@ -75,6 +79,12 @@ public:
     void setCapaVisible(int indice, bool visible);
     void setCapaColision(int indice, bool colision);
     void setCapaNombre(int indice, const std::string& nombre);
+    void setCapaPosicion(int indice, float x, float y, float z);
+    void setCapaRotacionZ(int indice, float grados);
+    void setCapaEscala(int indice, float sx, float sy);
+    // Matriz 4x4 (column-major) del transform local de la capa:
+    // T(posicion) * Rz(rotacionZ) * S(escalaX, escalaY, 1).
+    void matrizLocalCapa(int indice, float out[16]) const;
 
     // Pinta la celda (x, y) de la capa con el id dado (0 borra).
     void pintar(int indice, int x, int y, std::uint32_t id);

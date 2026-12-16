@@ -69,3 +69,55 @@ void borrarSeleccionDeCeldas(const std::string& rutaTileset) {
     comandos.deshacer();
     CHECK(t->tileEn(0, 1, 1) == 1 && t->tileEn(0, 2, 2) == 1, "Ctrl+Z devuelve la seleccion borrada entera");
 }
+
+void transformPorCapa(const std::string& base, const std::string& rutaTileset) {
+    Tilemap mapa;
+    mapa.setRutaTileset(rutaTileset);
+    const int c0 = mapa.agregarCapa("Fondo", 2, 2, false);
+    const int c1 = mapa.agregarCapa("Decor", 2, 2, true);
+    mapa.pintar(c0, 0, 0, 1);
+    mapa.pintar(c1, 0, 0, 1);
+
+    mapa.setCapaPosicion(c0, 3.0f, -2.0f, -0.5f);
+    mapa.setCapaEscala(c0, 2.0f, 2.0f);
+    mapa.setCapaPosicion(c1, 10.0f, 5.0f, 0.25f);
+    mapa.setCapaRotacionZ(c1, 90.0f);
+    mapa.setCapaEscala(c1, 1.5f, 0.5f);
+
+    Mesh malla;
+    CHECK(mapa.construirGeometria(malla) && malla.vertices.size() == 8,
+          "construirGeometria incluye ambas capas con transform independiente");
+    // Vertice 0 de c0 corresponde a local (0, -1, 0) -> escala (0, -2) + pos (3, -2, -0.5) = (3, -4, -0.5)
+    CHECK(std::fabs(malla.vertices[0].x - 3.0f) < 1e-4f &&
+              std::fabs(malla.vertices[0].y - (-4.0f)) < 1e-4f &&
+              std::fabs(malla.vertices[0].z - (-0.5f)) < 1e-4f,
+          "la capa 0 aplica su propia posicion y escala a los vertices");
+    // Vertice 4 de c1 corresponde a local (0, -1, 0) -> escala (0, -0.5) -> rot 90 deg (0.5, 0) + pos (10, 5, 0.25)
+    CHECK(std::fabs(malla.vertices[4].x - 10.5f) < 1e-4f &&
+              std::fabs(malla.vertices[4].y - 5.0f) < 1e-4f &&
+              std::fabs(malla.vertices[4].z - 0.25f) < 1e-4f,
+          "la capa 1 aplica su propia posicion, rotacion Z y escala a los vertices");
+
+    const std::string archivo = base + "/tilemap_capas_transform.bin";
+    {
+        std::ofstream out(archivo, std::ios::binary);
+        mapa.saveComponent(&out);
+    }
+    Tilemap recargado;
+    {
+        std::ifstream in(archivo, std::ios::binary);
+        recargado.loadComponent(&in);
+    }
+    const CapaTilemap* rc0 = recargado.capa(0);
+    const CapaTilemap* rc1 = recargado.capa(1);
+    CHECK(rc0 && rc1 &&
+              std::fabs(rc0->posicion[0] - 3.0f) < 1e-5f &&
+              std::fabs(rc0->posicion[1] - (-2.0f)) < 1e-5f &&
+              std::fabs(rc0->posicion[2] - (-0.5f)) < 1e-5f &&
+              std::fabs(rc0->escala[0] - 2.0f) < 1e-5f &&
+              std::fabs(rc1->posicion[0] - 10.0f) < 1e-5f &&
+              std::fabs(rc1->rotacionZ - 90.0f) < 1e-5f &&
+              std::fabs(rc1->escala[0] - 1.5f) < 1e-5f &&
+              std::fabs(rc1->escala[1] - 0.5f) < 1e-5f,
+          "el transform local de cada capa sobrevive la serializacion y recarga");
+}

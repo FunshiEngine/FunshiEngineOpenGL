@@ -75,6 +75,10 @@ bool GizmoController::transformDistinguible(const EstadoTransform& a,
 
 void GizmoController::procesarSeleccion(ImGuiIO& io, CameraComponent* camara,
                                         ListaDE<GameObject*>* objetos) {
+    if (vpEnPanel_ && (!vpDrawList_ || vpW_ <= 1.0f || vpH_ <= 1.0f)) {
+        ImGuizmo::Enable(false);
+        return;
+    }
     const bool ortografica =
         camara &&
         camara->getProjection() == CameraComponent::Projection::Orthographic;
@@ -82,10 +86,11 @@ void GizmoController::procesarSeleccion(ImGuiIO& io, CameraComponent* camara,
     const float ry = vpEnPanel_ ? vpY_ : 0.0f;
     const float rw = (vpEnPanel_ && vpW_ > 1.0f) ? vpW_ : io.DisplaySize.x;
     const float rh = (vpEnPanel_ && vpH_ > 1.0f) ? vpH_ : io.DisplaySize.y;
+    ImGuizmo::BeginFrame();
+    ImGuizmo::Enable(true);
     ImGuizmo::SetOrthographic(ortografica);
     ImGuizmo::SetDrawlist(vpDrawList_ ? vpDrawList_ : ImGui::GetForegroundDrawList());
     ImGuizmo::SetRect(rx, ry, rw, rh);
-    ImGuizmo::BeginFrame();
 
     // Seleccion de objetos con clic en la escena 3D: siempre activa, es el
     // disparador que enciende las interfaces de edicion (el mismo sistema que

@@ -104,14 +104,52 @@ bool TerminalSession::iniciar(const std::string& shell,
         if (shell == "cmd.exe") linea += L" /Q";
         else if (shell == "powershell.exe") linea += L" -NoLogo -NoExit";
         else if (shell == "pwsh.exe") linea += L" -NoLogo -NoExit";
+        // Construir bloque de entorno Unicode heredado garantizando
+        // TERM=xterm-256color y COLORTERM=truecolor para TUIs modernas.
+        std::vector<wchar_t> bloqueEntorno;
+        if (LPWCH rawEnv = GetEnvironmentStringsW()) {
+            bool tieneTerm = false;
+            bool tieneColorTerm = false;
+            for (const wchar_t* p = rawEnv; *p != L'\0'; p += wcslen(p) + 1) {
+                std::wstring entrada(p);
+                auto empiezaIgualI = [&](const wchar_t* prefijo) {
+                    const std::size_t n = wcslen(prefijo);
+                    return entrada.size() >= n && _wcsnicmp(entrada.c_str(), prefijo, n) == 0;
+                };
+                if (empiezaIgualI(L"TERM=")) {
+                    entrada = L"TERM=xterm-256color";
+                    tieneTerm = true;
+                } else if (empiezaIgualI(L"COLORTERM=")) {
+                    entrada = L"COLORTERM=truecolor";
+                    tieneColorTerm = true;
+                }
+                bloqueEntorno.insert(bloqueEntorno.end(), entrada.begin(), entrada.end());
+                bloqueEntorno.push_back(L'\0');
+            }
+            FreeEnvironmentStringsW(rawEnv);
+            if (!tieneTerm) {
+                const std::wstring s = L"TERM=xterm-256color";
+                bloqueEntorno.insert(bloqueEntorno.end(), s.begin(), s.end());
+                bloqueEntorno.push_back(L'\0');
+            }
+            if (!tieneColorTerm) {
+                const std::wstring s = L"COLORTERM=truecolor";
+                bloqueEntorno.insert(bloqueEntorno.end(), s.begin(), s.end());
+                bloqueEntorno.push_back(L'\0');
+            }
+            bloqueEntorno.push_back(L'\0');
+        }
         STARTUPINFOEXW inicio{};
         inicio.StartupInfo.cb = sizeof(inicio);
         inicio.lpAttributeList = atributos;
         PROCESS_INFORMATION info{};
+        const DWORD flagsCreacion =
+            EXTENDED_STARTUPINFO_PRESENT |
+            (bloqueEntorno.empty() ? 0 : CREATE_UNICODE_ENVIRONMENT);
         const BOOL iniciado = CreateProcessW(
-            nullptr, &linea[0], nullptr, nullptr, FALSE,
-            EXTENDED_STARTUPINFO_PRESENT, nullptr, directorioAncho.c_str(),
-            &inicio.StartupInfo, &info);
+            nullptr, &linea[0], nullptr, nullptr, FALSE, flagsCreacion,
+            bloqueEntorno.empty() ? nullptr : bloqueEntorno.data(),
+            directorioAncho.c_str(), &inicio.StartupInfo, &info);
         DeleteProcThreadAttributeList(atributos);
         if (!iniciado) {
             error = "No se pudo iniciar la shell solicitada";
@@ -148,7 +186,7 @@ bool TerminalSession::iniciar(const std::string& shell,
     impl_->entrada = entradaEscritura;
     impl_->salidaPipe = salidaLectura;
     impl_->activa.store(true, std::memory_order_release);
-    impl_->hiloLectura = std::thread([this] { impl_->leer(); });
+    impl_->hiloLectura = std::thread([this, salidaLectura] { impl_->leer(salidaLectura); });
     return true;
 
 fallo_windows:
@@ -162,6 +200,7 @@ fallo_windows:
     }
     return false;
 #else
+    ignorarSigpipeUnaVez();
     if (::access(shell.c_str(), X_OK) != 0) {
         error = "La shell seleccionada no está instalada: " + shell;
         return false;
@@ -171,32 +210,119 @@ fallo_windows:
         std::min(columnas, static_cast<unsigned>(USHRT_MAX)));
     tamano.ws_row = static_cast<unsigned short>(
         std::min(filas, static_cast<unsigned>(USHRT_MAX)));
-    const pid_t hijo = forkpty(&impl_->terminal, nullptr, nullptr, &tamano);
-    if (hijo < 0) {
+
+    // Usar openpty() + fork() limpio en lugar de forkpty(): en un proceso
+    // multihilo (OpenGL, MiniAudio, JVM, watchers) el hijo SOLO puede ejecutar
+    // llamadas async-signal-safe, debe cerrar FDs heredados y resetear señales.
+    int maestro = -1;
+    int esclavo = -1;
+    if (::openpty(&maestro, &esclavo, nullptr, nullptr, &tamano) != 0) {
         error = "No se pudo crear el pseudo-terminal: " +
                 std::string(std::strerror(errno));
         return false;
     }
+    ::fcntl(maestro, F_SETFD, FD_CLOEXEC);
+    ::fcntl(esclavo, F_SETFD, FD_CLOEXEC);
+
+    // Preparar argv y envp ANTES de fork() (ninguna asignacion en el hijo).
+    std::vector<std::string> entorno;
+    bool tieneTerm = false;
+    bool tieneColorTerm = false;
+    bool tieneLang = false;
+    if (environ) {
+        for (char** p = environ; *p != nullptr; ++p) {
+            std::string e(*p);
+            if (e.rfind("TERM=", 0) == 0) {
+                e = "TERM=xterm-256color";
+                tieneTerm = true;
+            } else if (e.rfind("COLORTERM=", 0) == 0) {
+                e = "COLORTERM=truecolor";
+                tieneColorTerm = true;
+            } else if (e.rfind("LANG=", 0) == 0) {
+                const std::string val = e.substr(5);
+                if (val.empty() || val == "C" || val == "POSIX") {
+                    e = "LANG=C.UTF-8";
+                }
+                tieneLang = true;
+            }
+            entorno.push_back(std::move(e));
+        }
+    }
+    if (!tieneTerm) entorno.emplace_back("TERM=xterm-256color");
+    if (!tieneColorTerm) entorno.emplace_back("COLORTERM=truecolor");
+    if (!tieneLang) entorno.emplace_back("LANG=C.UTF-8");
+
+    std::vector<char*> envPtrs;
+    envPtrs.reserve(entorno.size() + 1);
+    for (std::string& e : entorno) envPtrs.push_back(&e[0]);
+    envPtrs.push_back(nullptr);
+
+    std::string shellCopia = shell;
+    std::string flagInteractivo = "-i";
+    std::string dirCopia = directorio;
+    char* argumentos[] = {&shellCopia[0], &flagInteractivo[0], nullptr};
+
+    const long maxFdSistema = ::sysconf(_SC_OPEN_MAX);
+    const int limiteFd = (maxFdSistema > 3 && maxFdSistema < 65536)
+                             ? static_cast<int>(maxFdSistema)
+                             : 4096;
+
+    const pid_t hijo = ::fork();
+    if (hijo < 0) {
+        const int errFork = errno;
+        ::close(maestro);
+        ::close(esclavo);
+        error = "No se pudo crear el proceso de shell: " +
+                std::string(std::strerror(errFork));
+        return false;
+    }
     if (hijo == 0) {
-        if (::chdir(directorio.c_str()) != 0) _exit(126);
-        char* argumentos[] = {const_cast<char*>(shell.c_str()),
-                              const_cast<char*>("-i"), nullptr};
-        ::execvp(argumentos[0], argumentos);
+        // Solo llamadas async-signal-safe a partir de aqui.
+        const int senales[] = {SIGPIPE, SIGINT, SIGQUIT, SIGTSTP, SIGTTIN,
+                               SIGTTOU, SIGHUP, SIGCHLD, SIGTERM};
+        for (int s : senales) std::signal(s, SIG_DFL);
+
+        ::setsid();
+        ::ioctl(esclavo, TIOCSCTTY, 0);
+        ::dup2(esclavo, STDIN_FILENO);
+        ::dup2(esclavo, STDOUT_FILENO);
+        ::dup2(esclavo, STDERR_FILENO);
+        if (esclavo > STDERR_FILENO) ::close(esclavo);
+        if (maestro > STDERR_FILENO) ::close(maestro);
+
+        // Cerrar todos los FDs heredados del motor (GPU/X11/Audio/Sockets/etc.).
+        bool cerradosConRange = false;
+#if defined(SYS_close_range)
+        if (::syscall(SYS_close_range, 3u, ~0u, 0u) == 0) {
+            cerradosConRange = true;
+        }
+#endif
+        if (!cerradosConRange) {
+            for (int fd = 3; fd < limiteFd; ++fd) ::close(fd);
+        }
+
+        if (::chdir(dirCopia.c_str()) != 0) _exit(126);
+        ::execve(argumentos[0], argumentos, envPtrs.data());
         static constexpr char mensaje[] =
             "No se pudo iniciar la shell seleccionada\n";
-        ::write(STDERR_FILENO, mensaje, sizeof(mensaje) - 1);
+        const ssize_t ignorado = ::write(STDERR_FILENO, mensaje, sizeof(mensaje) - 1);
+        (void)ignorado;
         _exit(127);
     }
-    impl_->proceso = hijo;
-    const int banderas = ::fcntl(impl_->terminal, F_GETFL, 0);
-    if (banderas >= 0) ::fcntl(impl_->terminal, F_SETFL, banderas | O_NONBLOCK);
+
+    ::close(esclavo);
+    const int banderas = ::fcntl(maestro, F_GETFL, 0);
+    if (banderas >= 0) ::fcntl(maestro, F_SETFL, banderas | O_NONBLOCK);
+    {
+        std::lock_guard<std::mutex> lock(impl_->mutexControl);
+        impl_->terminal = maestro;
+        impl_->proceso = hijo;
+    }
     impl_->parada.store(false, std::memory_order_release);
-#if !defined(_WIN32)
     impl_->lecturaTerminada.store(false, std::memory_order_release);
-#endif
     impl_->hijoReapeado.store(false, std::memory_order_release);
     impl_->activa.store(true, std::memory_order_release);
-    impl_->hiloLectura = std::thread([this] { impl_->leer(); });
+    impl_->hiloLectura = std::thread([this, maestro, hijo] { impl_->leer(maestro, hijo); });
     return true;
 #endif
 }

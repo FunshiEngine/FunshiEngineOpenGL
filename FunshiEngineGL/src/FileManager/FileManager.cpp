@@ -226,11 +226,40 @@ bool FileManager::abrirConAppPredeterminada(const std::string& ruta) {
     // xdg-open se desprende solo.
     pid_t pid = fork();
     if (pid == 0) {
+        setsid();
         execl("/usr/bin/xdg-open", "xdg-open", ruta.c_str(),
               static_cast<char*>(nullptr));
         _exit(127);
     }
     return pid >= 0;
+#endif
+}
+
+bool FileManager::abrirConAppExterna(const std::string& app, const std::string& ruta) {
+    if (app.empty() || ruta.empty()) return false;
+#if defined(_WIN32)
+    const std::string params = "\"" + ruta + "\"";
+    return ShellExecuteA(NULL, "open", app.c_str(), params.c_str(), NULL, SW_SHOW) > (HINSTANCE)32;
+#elif defined(__linux__)
+    // Validar existencia si se indico una ruta directa (con '/').
+    if (app.find('/') != std::string::npos && ::access(app.c_str(), X_OK) != 0) {
+        return false;
+    }
+    const long maxFd = ::sysconf(_SC_OPEN_MAX);
+    const int limiteFd = (maxFd > 3 && maxFd < 65536) ? static_cast<int>(maxFd) : 1024;
+    std::string appCopia = app;
+    std::string rutaCopia = ruta;
+    char* argv[] = {&appCopia[0], &rutaCopia[0], nullptr};
+    const pid_t pid = ::fork();
+    if (pid == 0) {
+        ::setsid();
+        for (int fd = 3; fd < limiteFd; ++fd) ::close(fd);
+        ::execvp(argv[0], argv);
+        _exit(127);
+    }
+    return pid >= 0;
+#else
+    return false;
 #endif
 }
 

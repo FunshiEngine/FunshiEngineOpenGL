@@ -24,7 +24,9 @@
 #include <unordered_set>
 
 #include "../../Herramientas/TreeGUI/TreeGUI.h"
+#include "MenuCrearInterfaz.h"
 
+class Component;
 class GameObject;
 class SceneRegistry;
 class EditorController;
@@ -132,6 +134,10 @@ private:
     // Archivo del explorador soltado sobre una fila (diferido como el resto).
     std::string archivoSoltado_;
     GameObject* objetoDestinoArchivo_ = nullptr;
+    // Componente arrastrado desde el Inspector y soltado sobre una fila.
+    int origenObjetoComponente_ = -1;
+    Component* componenteSoltado_ = nullptr;
+    GameObject* objetoDestinoComponente_ = nullptr;
     // Portapapeles de copiar/pegar (Ctrl+C/X/V): no es dueño, solo observa.
     // Pegar varias veces el mismo objeto conserva el portapapeles; cortar lo
     // vacia al pegar (es mover). El pegado tambien es diferido.
@@ -139,6 +145,13 @@ private:
     bool cortePendiente = false;
     GameObject* objetoAPegar = nullptr;
     GameObject* padreDePegado = nullptr;
+    // Creacion diferida desde el menu contextual de la escena o de un objeto:
+    // se ejecuta al terminar el recorrido del arbol para no invalidar iteradores.
+    GameObject* padreCreacionPendiente_ = nullptr;
+    bool crearSimplePendiente_ = false;
+    bool crearUiPendiente_ = false;
+    MenuCrearInterfaz::ElementoUI elementoUiPendiente_ =
+        MenuCrearInterfaz::ElementoUI::Canvas;
     // Desanidar a raiz diferido: el objeto a mover a la raiz.
     GameObject* objetoADesanidar = nullptr;
 

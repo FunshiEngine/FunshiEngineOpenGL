@@ -27,6 +27,7 @@
 #include "../../Assets/Mallas/Mesh.h"
 #include "../../Assets/Mallas/Primitivas2D.h"
 #include "../../Assets/Imagenes/TextureManager.h"
+#include "../../Configuracion/EditorConfig.h"
 #include "../Shaders/ShaderProgram.h"
 #include "../Shaders/GestorShaders.h"
 #include "../Texturas/TextureGL.h"
@@ -96,9 +97,10 @@ bool SpriteRenderer::enlazarTextura(const std::string& path, bool filtroCercano)
         texturasFallidas_.clear();
         versionTexturas_ = textureManager_->version();
     }
-    if (texturasFallidas_.count(path) != 0) return false;
+    const std::string rutaResuelta = EditorConfig::absolutizarRuta(path);
+    if (texturasFallidas_.count(rutaResuelta) != 0) return false;
     try {
-        std::shared_ptr<const Image> image = textureManager_->getTexture(path);
+        std::shared_ptr<const Image> image = textureManager_->getTexture(rutaResuelta);
         const std::uintptr_t clave =
             (reinterpret_cast<std::uintptr_t>(image.get()) << 1u) |
             (filtroCercano ? 1u : 0u);
@@ -116,7 +118,7 @@ bool SpriteRenderer::enlazarTextura(const std::string& path, bool filtroCercano)
         shader_->setInt("uTexture", 0);
         return true;
     } catch (const std::exception& e) {
-        texturasFallidas_.insert(path); // no reintentar por frame
+        texturasFallidas_.insert(rutaResuelta); // no reintentar por frame
         registrarExcepcionDiagnostica("Rendering/SpriteRenderer", e,
                                       NivelDiagnostico::Advertencia);
         std::cerr << "[SpriteRenderer] Textura '" << path << "': " << e.what()
@@ -156,6 +158,7 @@ bool SpriteRenderer::dibujar(const SpriteDraw& sprite) {
 
     if (!backend_) return false;
     auto& backend = *backend_;
+    backend.setBlendMode(Backend::BlendMode::Alpha);
     backend.setBlendEnabled(true);
     // Depth test on (de applyBaseState) + depth mask off: los sprites no
     // escriben z-buffer, asi el orden de dibujo (Z creciente, atras->adelante)

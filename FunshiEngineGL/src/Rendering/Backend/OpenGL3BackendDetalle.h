@@ -71,6 +71,7 @@ typedef void (GLAPIENTRY* FN_TexImage3D)(GLenum, GLint, GLint, GLsizei, GLsizei,
                                          GLenum, GLenum, const void*);
 typedef void (GLAPIENTRY* FN_TexSubImage3D)(GLenum, GLint, GLint, GLint, GLint, GLsizei, GLsizei,
                                             GLsizei, GLenum, GLenum, const void*);
+typedef void (GLAPIENTRY* FN_BlendFuncSeparate)(GLenum, GLenum, GLenum, GLenum);
 
 // Punteros compartidos entre OpenGL3Backend.cpp, OpenGL3BackendTargets.cpp y
 // OpenGL3BackendTexturas.cpp (inline en C++17 evita copias privadas nulas por TU).
@@ -87,6 +88,7 @@ inline FN_CheckFramebufferStatus pfnCheckFramebufferStatus = nullptr;
 inline FN_GenerateMipmap pfnGenerateMipmap = nullptr;
 inline FN_TexImage3D pfnTexImage3D = nullptr;
 inline FN_TexSubImage3D pfnTexSubImage3D = nullptr;
+inline FN_BlendFuncSeparate pfnBlendFuncSeparate = nullptr;
 
 namespace {
 
