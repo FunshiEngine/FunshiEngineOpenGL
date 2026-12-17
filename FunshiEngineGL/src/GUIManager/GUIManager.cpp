@@ -26,6 +26,7 @@
 #include "../Mods/Api/RegistroPanelesMods.h"
 
 #include <cstdlib>
+#include <filesystem>
 #include <vector>
 
 GUIManager::GUIManager(GLFWwindow* window)
@@ -111,6 +112,25 @@ GUIManager::GUIManager(GLFWwindow* window)
     });
     editorAnimacionesGUI = std::make_unique<EditorAnimaciones>();
     editorSpritesGUI = std::make_unique<EditorSprites>();
+    contentOfThisFolder->setConsultaArchivoAbierto([this](const std::string& ruta) -> int {
+        if (ruta.empty()) return 0;
+        if (editorTextoGUI) {
+            if (editorTextoGUI->esArchivoActivo(ruta)) return 2;
+            if (editorTextoGUI->estaAbierto(ruta)) return 1;
+        }
+        auto coincide = [&ruta](const std::string& abierta) {
+            if (abierta.empty()) return false;
+            if (ruta == abierta) return true;
+            std::error_code ec;
+            return std::filesystem::weakly_canonical(ruta, ec) ==
+                   std::filesystem::weakly_canonical(abierta, ec);
+        };
+        if (editorSpritesGUI && coincide(editorSpritesGUI->rutaAbierta()))
+            return espacioActivo_ == EspacioTrabajoEditor::Sprites ? 2 : 1;
+        if (editorAnimacionesGUI && coincide(editorAnimacionesGUI->rutaAbierta()))
+            return espacioActivo_ == EspacioTrabajoEditor::Animaciones ? 2 : 1;
+        return 0;
+    });
     menuBarGUI->setOnCambiarEspacio([this](EspacioTrabajoEditor esp) {
         setEspacioActivo(esp);
     });

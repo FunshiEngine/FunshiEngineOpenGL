@@ -542,7 +542,11 @@ void EditorSprites::dibujarPanelIzquierdo() {
                 const std::string rel = EditorConfig::relativizarRuta(ruta);
                 if (!Busqueda::coincide(rel, filtroSprites_)) continue;
                 ++visibles;
-                const bool sel = (ruta == rutaAbierta_);
+                std::error_code ecEq;
+                const bool sel = !rutaAbierta_.empty() &&
+                                 (ruta == rutaAbierta_ ||
+                                  fs::weakly_canonical(ruta, ecEq) ==
+                                      fs::weakly_canonical(rutaAbierta_, ecEq));
                 ImGui::PushID(i);
                 const ImVec2 ini = ImGui::GetCursorScreenPos();
                 const float anchoFila = ImGui::GetContentRegionAvail().x;

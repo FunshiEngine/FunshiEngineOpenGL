@@ -87,9 +87,12 @@ void GizmoController::procesarSeleccion(ImGuiIO& io, CameraComponent* camara,
     const float rw = (vpEnPanel_ && vpW_ > 1.0f) ? vpW_ : io.DisplaySize.x;
     const float rh = (vpEnPanel_ && vpH_ > 1.0f) ? vpH_ : io.DisplaySize.y;
     ImGuizmo::BeginFrame();
-    ImGuizmo::Enable(true);
+    const bool hayPopupAbierto =
+        ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+    ImGuizmo::Enable(!hayPopupAbierto &&
+                     (vpEnPanel_ ? (vpHovered_ || arrastrando_) : !io.WantCaptureMouse));
     ImGuizmo::SetOrthographic(ortografica);
-    ImGuizmo::SetDrawlist(vpDrawList_ ? vpDrawList_ : ImGui::GetForegroundDrawList());
+    ImGuizmo::SetDrawlist(vpDrawList_ ? vpDrawList_ : ImGui::GetBackgroundDrawList());
     ImGuizmo::SetRect(rx, ry, rw, rh);
 
     // Seleccion de objetos con clic en la escena 3D: siempre activa, es el
@@ -101,7 +104,8 @@ void GizmoController::procesarSeleccion(ImGuiIO& io, CameraComponent* camara,
     const bool dentroImagen = io.MousePos.x >= rx && io.MousePos.x < rx + rw &&
                               io.MousePos.y >= ry && io.MousePos.y < ry + rh;
     const bool puedeSeleccionar =
-        vpEnPanel_ ? (vpHovered_ && dentroImagen) : !io.WantCaptureMouse;
+        !hayPopupAbierto &&
+        (vpEnPanel_ ? (vpHovered_ && dentroImagen) : !io.WantCaptureMouse);
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !cambioSeleccionBloqueado_) {
         if (puedeSeleccionar && !isCapturingInput()) {
             GameObject* clicked =

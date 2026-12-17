@@ -80,6 +80,11 @@ void ContentFolderInterface::setStatusBar(StatusBarInterface* barra) noexcept {
     statusBar_ = barra;
 }
 
+void ContentFolderInterface::setConsultaArchivoAbierto(
+    std::function<int(const std::string&)> consulta) {
+    consultaArchivoAbierto_ = std::move(consulta);
+}
+
 void ContentFolderInterface::importarRutas(
     const std::vector<std::string>& rutas, const std::string& destino) {
     if (rutas.empty()) return;
@@ -290,8 +295,11 @@ void ContentFolderInterface::recorrer(const std::string& path) {
             seleccionado_ = fullPath;
         if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) seleccionado_ = fullPath;
         const std::string& tipo = i < cacheTipos.size() ? cacheTipos[i] : std::string();
+        const int estadoAbierto =
+            (!esCarpeta && consultaArchivoAbierto_) ? consultaArchivoAbierto_(fullPath) : 0;
         Widgets::tarjeta(minimo, maximo, icono, nombre.c_str(), tipo.c_str(),
-                         seleccionado_ == fullPath, ImGui::IsItemHovered());
+                         seleccionado_ == fullPath, ImGui::IsItemHovered(),
+                         estadoAbierto >= 1, estadoAbierto >= 2);
 
         // Menu contextual de la celda -> Abrir / Configurar app / Renombrar / Eliminar.
         if (ImGui::BeginPopupContextItem("PopRenombrar")) {
