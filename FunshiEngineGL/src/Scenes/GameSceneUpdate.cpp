@@ -18,6 +18,7 @@
 */
 #include "GameSceneDetalle.h"
 #include "Editor/ReglasSimulacion.h"
+#include "../Behaviour/EventosScript.h"
 #include "../Red/RedScripts.h"
 
 void GameScene::emitirParticulas(float deltaTime) {
@@ -57,7 +58,10 @@ void GameScene::update(float value) {
                 }
             }
             if (!vigilanteEscena_->tieneCambiosSinGuardar()) {
-                if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
+                if (sceneRegistry && sceneRegistry->getRoot() &&
+                    sceneRegistry->getRoot()->isDirty()) {
+                    vigilanteEscena_->fijarCambiosSinGuardar(true);
+                } else if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
                     for (auto* p = objs->first(); p != nullptr;
                          p = (p != objs->last()) ? objs->next(p) : nullptr) {
                         if (GameObject* o = p->getElement(); o && o->isDirty()) {
@@ -81,7 +85,10 @@ void GameScene::update(float value) {
                 }
             }
             if (!edicionEnDepuracion_) {
-                if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
+                if (sceneRegistry && sceneRegistry->getRoot() &&
+                    sceneRegistry->getRoot()->isDirty()) {
+                    edicionEnDepuracion_ = true;
+                } else if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
                     for (auto* p = objs->first(); p != nullptr;
                          p = (p != objs->last()) ? objs->next(p) : nullptr) {
                         if (GameObject* o = p->getElement(); o && o->isDirty()) {
@@ -302,6 +309,7 @@ void GameScene::update(float value) {
                           : nullptr;
             }
         }
+        if (editorController) editorController->sincronizarTilemaps(objetosFisica);
         phisics->stepSimulation(value);
         const auto notificar = [](Collider* propio, Collider* otro,
                                   TipoContacto tipo) {
@@ -326,6 +334,44 @@ void GameScene::update(float value) {
         for (const EventoContacto& evento : phisics->tomarEventosContacto()) {
             notificar(evento.colliderA, evento.colliderB, evento.tipo);
             notificar(evento.colliderB, evento.colliderA, evento.tipo);
+
+            // Emitir evento global de colision a cualquier script suscrito,
+            // sin requerir que el receptor pertenezca a ninguno de los dos
+            // GameObjects involucrados.
+            if (evento.colliderA && evento.colliderB) {
+                GameObject* ownerA = evento.colliderA->getOwner();
+                GameObject* ownerB = evento.colliderB->getOwner();
+                const bool aValido =
+                    ownerA && (!sceneRegistry || sceneRegistry->contains(ownerA)) &&
+                    ownerA->estaActivoEnJerarquia();
+                const bool bValido =
+                    ownerB && (!sceneRegistry || sceneRegistry->contains(ownerB)) &&
+                    ownerB->estaActivoEnJerarquia();
+                if (aValido && bValido) {
+                    EventosScript::DatosColision col;
+                    col.tipoContacto =
+                        evento.tipo == TipoContacto::Inicio        ? 1
+                        : evento.tipo == TipoContacto::Persistencia ? 2
+                                                                    : 3;
+                    col.objetoA = ownerA;
+                    col.objetoB = ownerB;
+                    col.colliderA = evento.colliderA;
+                    col.colliderB = evento.colliderB;
+                    col.idObjetoA = ownerA->getId();
+                    col.idObjetoB = ownerB->getId();
+                    col.nombreA = ownerA->inputName;
+                    col.nombreB = ownerB->inputName;
+                    col.etiquetaA = ownerA->getTag();
+                    col.etiquetaB = ownerB->getTag();
+                    for (int k = 0; k < 3; ++k) {
+                        col.punto[k] = evento.punto[k];
+                        col.normal[k] = evento.normal[k];
+                    }
+                    col.impulso = evento.impulso;
+                    col.esSensor = evento.esSensor;
+                    EventosScript::global().emitirColision(col.tipoContacto, col);
+                }
+            }
         }
     }
 

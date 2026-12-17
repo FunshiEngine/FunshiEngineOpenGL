@@ -18,6 +18,7 @@
 */
 #include "GameSceneDetalle.h"
 #include "../Behaviour/AvisosEscenaScript.h"
+#include "../Behaviour/EventosScript.h"
 #include "../Behaviour/DatosPartida.h"
 #include "../Red/RedScripts.h"
 #include <filesystem>
@@ -228,11 +229,14 @@ void GameScene::limpiarRuntimeSimulacion(bool finPartida) {
     // terminar o reiniciar la simulacion.
     FunshiRed::RedScripts::global().fijarPedirEscena(nullptr);
     if (finPartida) {
+        objetosALlevarEscena_.clear();
+        objetosPersistentesEscena_.clear();
         FunshiRed::RedScripts::global().desconectar();
         FunshiRed::RedScripts::global().quitarDe(nullptr);
         // Los datos de la partida duran lo que dura el juego.
         DatosPartida::global().limpiar();
         AvisosEscenaScript::global().quitarDe(nullptr);
+        EventosScript::global().quitarDe(nullptr);
     }
     inputScripts.reset();
     // Limpia el estado JSON de las interfaces y descarga sus vistas para que

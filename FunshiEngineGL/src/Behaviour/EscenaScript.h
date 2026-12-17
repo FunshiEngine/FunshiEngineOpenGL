@@ -51,7 +51,27 @@ public:
     bool cargar(const std::string& nombre) const {
         return s_ && s_->cargarEscena(nombre.c_str());
     }
+    // Pasa a la escena llevando la instancia de objeto indicada (y sus hijos).
+    bool cargar(const std::string& nombre, void* objeto) const {
+        if (!objeto || !llevar(objeto)) return false;
+        return cargar(nombre);
+    }
     bool cargarIndice(int indice) const { return v22() && s_->cargarEscenaIndice(indice); }
+    bool cargarIndice(int indice, void* objeto) const {
+        if (!objeto || !llevar(objeto)) return false;
+        return cargarIndice(indice);
+    }
+    // Marca una instancia (y sus hijos) para llevarla en el proximo cambio de escena.
+    bool llevar(void* objeto) const {
+        return v23() && objeto && s_->llevarObjetoAEscena(objeto);
+    }
+    // Marca o desmarca una instancia para que sobreviva a todos los cambios de escena.
+    bool mantenerEntreEscenas(void* objeto, bool mantener = true) const {
+        return v23() && objeto && s_->mantenerObjetoEntreEscenas(objeto, mantener);
+    }
+    bool esPersistente(const void* objeto) const {
+        return v23() && objeto && s_->esObjetoPersistente(objeto);
+    }
     // Vuelve a empezar la escena abierta.
     bool recargar() const { return v22() && s_->recargarEscena(); }
     std::string actual() const { return texto(s_ ? s_->escenaActual() : nullptr); }
@@ -83,6 +103,7 @@ private:
     const ScriptServices* s_;
 
     bool v22() const { return s_ && s_->version >= 22; }
+    bool v23() const { return s_ && s_->version >= 23; }
     static std::string texto(const char* t) { return t ? std::string(t) : std::string(); }
 
     struct Oyente {

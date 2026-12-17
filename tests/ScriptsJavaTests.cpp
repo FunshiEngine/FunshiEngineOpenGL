@@ -62,6 +62,8 @@ void* objetoClonado = reinterpret_cast<void*>(static_cast<intptr_t>(0x5000));
 bool musicaReproducida = false;
 bool cursorLockStub = false;
 bool objetoActivoStub = true;
+void* objetoLlevadoStub = nullptr;
+bool objetoPersistenteStub = false;
 
 }  // namespace
 
@@ -426,7 +428,26 @@ const ScriptServices* tablaServicios() {
         &serviciosPartidaClave,
         &serviciosPartidaGuardar,
         &serviciosPartidaCargar,
-        22,  // version
+        // --- v23 (runtime v29): transferencia y persistencia de objetos ---
+        [](void* obj) {
+            if (!obj) return false;
+            objetoLlevadoStub = obj;
+            return true;
+        },
+        [](void* obj, bool mantener) {
+            if (!obj) return false;
+            objetoPersistenteStub = mantener;
+            return true;
+        },
+        [](const void* obj) { return obj != nullptr && objetoPersistenteStub; },
+        // --- v24 (runtime v30): sistema global de eventos ---
+        &serviciosEventoSuscribir,
+        &serviciosEventoDesuscribir,
+        &serviciosEventoPublicar,
+        &serviciosEventoEsDelMotor,
+        &serviciosEventoCantidadSuscriptores,
+        [](const void* obj) { return obj != nullptr; },
+        24,  // version
     };
     return &servicios;
 }

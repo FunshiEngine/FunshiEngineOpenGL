@@ -263,6 +263,12 @@ private:
     bool cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena);
     // Deja la escena cargada lista para jugar (cuerpos, seleccion, camara).
     void prepararEscenaCargadaJuego(int camaraActivaId, bool preservarEstado = false);
+    // Transferencia puntual y persistencia de instancias vivas entre escenas.
+    std::vector<GameObject*> objetosALlevarEscena_;
+    std::vector<GameObject*> objetosPersistentesEscena_;
+    bool llevarObjetoAEscena(GameObject* objeto);
+    bool mantenerObjetoEntreEscenas(GameObject* objeto, bool mantener);
+    bool esObjetoPersistente(const GameObject* objeto) const;
     // Viewport principal embebido en el panel dockable "Scene view".
     std::unique_ptr<RenderTarget> sceneViewTarget_;
     float sceneViewX_ = 0.0f;
