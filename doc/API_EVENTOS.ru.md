@@ -12,7 +12,7 @@ FunshiEngine предоставляет нативную глобальную с
 
 | Константа / Метод | Описание |
 |---|---|
-| `Eventos.COLISION_INICIO` (`"ColisionInicio"`) | Начало контакта между двумя коллайдерами с активным RigidBody. |
+| `Eventos.COLISION_INICIO` (`"ColisionInicio"`) | Начало контакта между двумя коллайдерами (с RigidBody или без него; без RigidBody физический отклик не применяется). |
 | `Eventos.COLISION_PERSISTENCIA` (`"ColisionPersistencia"`) | Продолжение контакта между двумя коллайдерами. |
 | `Eventos.COLISION_FIN` (`"ColisionFin"`) | Завершение контакта между двумя коллайдерами. |
 | `Eventos.ESCENA_CARGADA` (`"EscenaCargada"`) | Движок завершил загрузку и запуск сцены. |

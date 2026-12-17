@@ -12,7 +12,7 @@ Any script can listen to engine events (collisions between GameObjects or scene 
 
 | Constant / Method | Description |
 |---|---|
-| `Eventos.COLISION_INICIO` (`"ColisionInicio"`) | Contact begins between two colliders with an active RigidBody. |
+| `Eventos.COLISION_INICIO` (`"ColisionInicio"`) | Contact begins between two colliders (with or without RigidBody; without RigidBody no physical response is applied). |
 | `Eventos.COLISION_PERSISTENCIA` (`"ColisionPersistencia"`) | Contact continues between two colliders. |
 | `Eventos.COLISION_FIN` (`"ColisionFin"`) | Contact ends between two colliders. |
 | `Eventos.ESCENA_CARGADA` (`"EscenaCargada"`) | The engine finished loading and starting a scene. |

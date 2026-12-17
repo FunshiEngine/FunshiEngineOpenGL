@@ -12,7 +12,7 @@ FunshiEngine は、Java および Kotlin スクリプト向けに公開クラス
 
 | 定数 / メソッド | 説明 |
 |---|---|
-| `Eventos.COLISION_INICIO` (`"ColisionInicio"`) | アクティブな RigidBody を持つ 2 つのコライダー間の接触開始。 |
+| `Eventos.COLISION_INICIO` (`"ColisionInicio"`) | 2 つのコライダー間の接触開始（RigidBody の有無を問わず動作。RigidBody なしでは物理応答なし）。 |
 | `Eventos.COLISION_PERSISTENCIA` (`"ColisionPersistencia"`) | 2 つのコライダー間の接触継続。 |
 | `Eventos.COLISION_FIN` (`"ColisionFin"`) | 2 つのコライダー間の接触終了。 |
 | `Eventos.ESCENA_CARGADA` (`"EscenaCargada"`) | エンジンがシーンの読み込みと初期化を完了した通知。 |

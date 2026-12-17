@@ -12,7 +12,7 @@ Jedes Skript kann Engine-Ereignisse (Kollisionen zwischen GameObjects oder Szene
 
 | Konstante / Methode | Beschreibung |
 |---|---|
-| `Eventos.COLISION_INICIO` (`"ColisionInicio"`) | Kontaktbeginn zwischen zwei Collidern mit aktivem RigidBody. |
+| `Eventos.COLISION_INICIO` (`"ColisionInicio"`) | Kontaktbeginn zwischen zwei Collidern (mit oder ohne RigidBody; ohne RigidBody erfolgt keine physikalische Reaktion). |
 | `Eventos.COLISION_PERSISTENCIA` (`"ColisionPersistencia"`) | Fortdauernder Kontakt zwischen zwei Collidern. |
 | `Eventos.COLISION_FIN` (`"ColisionFin"`) | Ende des Kontakts zwischen zwei Collidern. |
 | `Eventos.ESCENA_CARGADA` (`"EscenaCargada"`) | Die Engine hat eine Szene vollständig geladen und gestartet. |

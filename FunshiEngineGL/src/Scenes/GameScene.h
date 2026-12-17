@@ -52,6 +52,7 @@ class Transform;
 class GUIManager;
 class GameObject;
 class PhysicsEngine;
+class DetectorColisionesSinCuerpo;
 class PropiedadesEscena;
 class SceneMenuBarInterface;
 class SceneRegistry;
@@ -110,6 +111,7 @@ private:
     float menuViewportY_ = 0.0f;
     std::unique_ptr<SceneRegistry> sceneRegistry;
     std::unique_ptr<PhysicsEngine> phisics;
+    std::unique_ptr<DetectorColisionesSinCuerpo> detectorColisionesSinCuerpo_;
     // Ultima gravedad de la escena empujada al motor de fisica.
     const PhysicsEngine* fisicaSincronizada_ = nullptr;
     const PropiedadesEscena* propiedadesSincronizadas_ = nullptr;

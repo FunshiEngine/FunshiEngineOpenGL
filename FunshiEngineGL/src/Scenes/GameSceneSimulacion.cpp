@@ -199,6 +199,7 @@ void GameScene::eliminarSnapshotSimulacion() noexcept {
 
 void GameScene::limpiarRuntimeSimulacion(bool finPartida) {
     limpiarColaCompilacion();
+    if (detectorColisionesSinCuerpo_) detectorColisionesSinCuerpo_->limpiar();
     auto* gameObjects = getGameObjectsScene();
     if (gameObjects && !gameObjects->isEmpty()) {
         Position<GameObject*>* pos = gameObjects->first();

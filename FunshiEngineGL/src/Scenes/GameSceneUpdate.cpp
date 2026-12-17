@@ -331,7 +331,17 @@ void GameScene::update(float value) {
                         : nullptr;
             }
         };
-        for (const EventoContacto& evento : phisics->tomarEventosContacto()) {
+        std::vector<EventoContacto> eventosContacto =
+            phisics->tomarEventosContacto();
+        if (!detectorColisionesSinCuerpo_) {
+            detectorColisionesSinCuerpo_ =
+                std::make_unique<DetectorColisionesSinCuerpo>();
+        }
+        std::vector<EventoContacto> eventosSinCuerpo =
+            detectorColisionesSinCuerpo_->detectar(objetosFisica);
+        eventosContacto.insert(eventosContacto.end(), eventosSinCuerpo.begin(),
+                               eventosSinCuerpo.end());
+        for (const EventoContacto& evento : eventosContacto) {
             notificar(evento.colliderA, evento.colliderB, evento.tipo);
             notificar(evento.colliderB, evento.colliderA, evento.tipo);
 

@@ -12,7 +12,7 @@ Cualquier script puede escuchar eventos del motor (colisiones entre GameObjects 
 
 | Constante / Método | Descripción |
 |---|---|
-| `Eventos.COLISION_INICIO` (`"ColisionInicio"`) | Comienza el contacto entre dos colliders con RigidBody activo. |
+| `Eventos.COLISION_INICIO` (`"ColisionInicio"`) | Comienza el contacto entre dos colliders (con o sin RigidBody; sin RigidBody no aplica respuesta física). |
 | `Eventos.COLISION_PERSISTENCIA` (`"ColisionPersistencia"`) | Continúa el contacto entre dos colliders. |
 | `Eventos.COLISION_FIN` (`"ColisionFin"`) | Termina el contacto entre dos colliders. |
 | `Eventos.ESCENA_CARGADA` (`"EscenaCargada"`) | El motor terminó de cargar e inicializar una escena. |

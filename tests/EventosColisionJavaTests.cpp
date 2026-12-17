@@ -44,6 +44,7 @@
 #include "../FunshiEngineGL/src/Behaviour/ScriptGameObject.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
 #include "../FunshiEngineGL/src/Fisicas/BulletPhysicsAdapter.h"
+#include "../FunshiEngineGL/src/Fisicas/DetectorColisionesSinCuerpo.h"
 #include "../FunshiEngineGL/src/Fisicas/PhysicsEngine.h"
 #include "../FunshiEngineGL/src/Hilos/HiloActual.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Colliders/EsfereCollider.h"
@@ -152,9 +153,9 @@ void probarBusNativoEventosScript() {
     CHECK(bus.oyentes() == 0, "quitarDe(nullptr) limpia todas las suscripciones");
 }
 
-void despacharContactosFisicaAEventos(PhysicsEngine& fisica,
-                                      SceneRegistry& escena) {
-    for (const EventoContacto& evento : fisica.tomarEventosContacto()) {
+void despacharContactosAEventos(const std::vector<EventoContacto>& eventos,
+                                SceneRegistry& escena) {
+    for (const EventoContacto& evento : eventos) {
         if (!evento.colliderA || !evento.colliderB) continue;
         GameObject* ownerA = evento.colliderA->getOwner();
         GameObject* ownerB = evento.colliderB->getOwner();
@@ -184,6 +185,11 @@ void despacharContactosFisicaAEventos(PhysicsEngine& fisica,
         col.esSensor = evento.esSensor;
         EventosScript::global().emitirColision(col.tipoContacto, col);
     }
+}
+
+void despacharContactosFisicaAEventos(PhysicsEngine& fisica,
+                                      SceneRegistry& escena) {
+    despacharContactosAEventos(fisica.tomarEventosContacto(), escena);
 }
 
 void probarIntegracionFisicaYJava() {
@@ -417,6 +423,98 @@ void probarIntegracionFisicaYJava() {
     EventosScript::global().quitarDe(nullptr);
 }
 
+void probarColisionesSinRigidBodyEnJava() {
+    Hilos::fijarHiloPrincipal();
+    EventosScript::global().quitarDe(nullptr);
+
+    SceneRegistry escena;
+    GameObject* raiz = escena.createObject(
+        GameObjectFactory::createSimpleObject(nullptr), nullptr);
+
+    // Dos entidades con Collider y SIN RigidBody, mas una tercera entidad
+    // gestora que escucha ColisionInicio/Persistencia/Fin desde Java.
+    auto objAPtr = GameObjectFactory::createSimpleObject(raiz);
+    std::snprintf(objAPtr->inputName, sizeof(objAPtr->inputName), "EntidadA");
+    objAPtr->setTag("player");
+    objAPtr->getComponent<Transform>()->setTranslatef(0.0f, 0.0f, 0.0f);
+    objAPtr->addComponent(std::make_unique<EsfereCollider>(
+        1.0f, objAPtr->getComponent<Transform>(), objAPtr.get()));
+    GameObject* objA = escena.createObject(std::move(objAPtr), raiz);
+
+    auto objBPtr = GameObjectFactory::createSimpleObject(raiz);
+    std::snprintf(objBPtr->inputName, sizeof(objBPtr->inputName), "EntidadB");
+    objBPtr->setTag("items");
+    objBPtr->getComponent<Transform>()->setTranslatef(1.0f, 0.0f, 0.0f);
+    objBPtr->addComponent(std::make_unique<EsfereCollider>(
+        1.0f, objBPtr->getComponent<Transform>(), objBPtr.get()));
+    GameObject* objB = escena.createObject(std::move(objBPtr), raiz);
+
+    auto gestorPtr = GameObjectFactory::createSimpleObject(raiz);
+    std::snprintf(gestorPtr->inputName, sizeof(gestorPtr->inputName), "Gestor");
+    GameObject* gestor = escena.createObject(std::move(gestorPtr), raiz);
+
+    MotorScript::inyectarServiciosScript(nullptr, &escena, nullptr, nullptr);
+
+    TempPruebas::CarpetaPrueba carpeta("funshi_colision_sin_rb_java");
+    const std::string rutaScript = (carpeta.ruta() / "GestorSinRb.java").string();
+    {
+        std::ofstream f(rutaScript);
+        f << "public class GestorSinRb implements Comportamiento {\n"
+             "    public int inicios = 0;\n"
+             "    public int persistencias = 0;\n"
+             "    public int fines = 0;\n"
+             "    @Override public void iniciar(long objeto) {\n"
+             "        FiltroColision f = FiltroColision.entreEtiquetas(\"player\", \"items\");\n"
+             "        Eventos.alColisionInicio(f, ev -> inicios++);\n"
+             "        Eventos.alColisionPersistencia(f, ev -> persistencias++);\n"
+             "        Eventos.alColisionFin(f, ev -> fines++);\n"
+             "    }\n"
+             "    @Override public void actualizar(long o, double dt) {}\n"
+             "}\n";
+    }
+
+    ComportamientoCargado comp;
+    std::string err;
+    CHECK(ScriptRuntime::compilarYCargar(rutaScript, "GestorSinRb", comp, err),
+          "GestorSinRb compila y carga");
+    if (comp.valido()) {
+        ScriptRuntime::llamarInicio(comp, gestor);
+        DetectorColisionesSinCuerpo detector;
+
+        escena.refreshGameObjectView();
+        despacharContactosAEventos(detector.detectar(escena.getGameObjects()), escena);
+        despacharContactosAEventos(detector.detectar(escena.getGameObjects()), escena);
+
+        objA->getComponent<Transform>()->setTranslatef(15.0f, 0.0f, 0.0f);
+        despacharContactosAEventos(detector.detectar(escena.getGameObjects()), escena);
+
+        auto vals = ScriptRuntime::extraer(comp);
+        CHECK(buscarCampo(vals, "inicios") &&
+                  buscarCampo(vals, "inicios")->como<int>() == 1,
+              "colliders sin RigidBody disparan ColisionInicio");
+        CHECK(buscarCampo(vals, "persistencias") &&
+                  buscarCampo(vals, "persistencias")->como<int>() == 1,
+              "colliders sin RigidBody disparan ColisionPersistencia");
+        CHECK(buscarCampo(vals, "fines") &&
+                  buscarCampo(vals, "fines")->como<int>() == 1,
+              "colliders sin RigidBody disparan ColisionFin al separarse");
+
+        // Volver a juntar y destruir objB: no debe producir lecturas invalidas.
+        objA->getComponent<Transform>()->setTranslatef(1.0f, 0.0f, 0.0f);
+        despacharContactosAEventos(detector.detectar(escena.getGameObjects()), escena);
+        escena.deleteObject(objB);
+        escena.refreshGameObjectView();
+        despacharContactosAEventos(detector.detectar(escena.getGameObjects()), escena);
+
+        ScriptRuntime::descargar(comp, gestor);
+        CHECK(EventosScript::global().oyentes() == 0,
+              "descargar GestorSinRb libera sus suscripciones");
+    }
+
+    MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr, nullptr);
+    EventosScript::global().quitarDe(nullptr);
+}
+
 }  // namespace
 
 int main() {
@@ -430,6 +528,7 @@ int main() {
     }
 
     probarIntegracionFisicaYJava();
+    probarColisionesSinRigidBodyEnJava();
 
     std::cout << "EventosColisionJava: " << total << " verificaciones, "
               << fallos << " fallos" << std::endl;
