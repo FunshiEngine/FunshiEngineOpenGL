@@ -35,23 +35,30 @@ std::vector<InterfaceComponent*> recolectarDeEscena(
     while (posicion != nullptr) {
         GameObject* objeto = posicion->getElement();
         if (objeto != nullptr && objeto->estaActivoEnJerarquia()) {
-            if (auto* interfaz = objeto->getComponent<InterfaceComponent>()) {
-                if (interfaz->estaActiva() &&
-                    !interfaz->getRutaHtml().empty()) {
-                    interfaces.push_back(interfaz);
-                }
-            }
-            if (auto* ig = objeto->getComponent<InterfazGrafica>()) {
-                if (ig->estaActiva()) {
-                    for (CapaInterfaz& capa : ig->capas()) {
-                        if (capa.tipo == TipoCapaInterfaz::Web && capa.activa &&
-                            !capa.web.rutaHtml.empty()) {
-                            if (InterfaceComponent* adapt =
-                                    capa.sincronizarAdaptadorWeb(true, ig->getZ())) {
-                                interfaces.push_back(adapt);
+            ListaDE<Component*>* comps = objeto->getComponents();
+            if (comps && !comps->isEmpty()) {
+                Position<Component*>* pc = comps->first();
+                while (pc != nullptr) {
+                    Component* c = pc->getElement();
+                    if (auto* interfaz = dynamic_cast<InterfaceComponent*>(c)) {
+                        if (interfaz->estaActiva() &&
+                            !interfaz->getRutaHtml().empty()) {
+                            interfaces.push_back(interfaz);
+                        }
+                    } else if (auto* ig = dynamic_cast<InterfazGrafica*>(c)) {
+                        if (ig->estaActiva()) {
+                            for (CapaInterfaz& capa : ig->capas()) {
+                                if (capa.tipo == TipoCapaInterfaz::Web && capa.activa &&
+                                    !capa.web.rutaHtml.empty()) {
+                                    if (InterfaceComponent* adapt =
+                                            capa.sincronizarAdaptadorWeb(true, ig->getZ())) {
+                                        interfaces.push_back(adapt);
+                                    }
+                                }
                             }
                         }
                     }
+                    pc = (pc != comps->last()) ? comps->next(pc) : nullptr;
                 }
             }
         }
@@ -79,8 +86,15 @@ std::vector<InterfazGrafica*> recolectarInterfacesGraficas(
     while (posicion != nullptr) {
         GameObject* objeto = posicion->getElement();
         if (objeto != nullptr && objeto->estaActivoEnJerarquia()) {
-            if (auto* ig = objeto->getComponent<InterfazGrafica>()) {
-                if (ig->estaActiva()) salida.push_back(ig);
+            ListaDE<Component*>* comps = objeto->getComponents();
+            if (comps && !comps->isEmpty()) {
+                Position<Component*>* pc = comps->first();
+                while (pc != nullptr) {
+                    if (auto* ig = dynamic_cast<InterfazGrafica*>(pc->getElement())) {
+                        if (ig->estaActiva()) salida.push_back(ig);
+                    }
+                    pc = (pc != comps->last()) ? comps->next(pc) : nullptr;
+                }
             }
         }
         posicion = (posicion != objetos->last()) ? objetos->next(posicion)

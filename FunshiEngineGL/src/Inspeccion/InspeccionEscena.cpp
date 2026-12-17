@@ -280,13 +280,16 @@ bool InspeccionEscena::crearComponente(int idObjeto, const std::string& tipo,
                 " pertenece a la escena y no se agrega a mano";
         return false;
     }
-    // Un objeto no puede tener dos componentes del mismo tipo: el motor
-    // busca el primero (con dos Transform, el render se quedaria con el
-    // primero y la escena quedaria desincronizada). Todos los objetos ya
-    // nacen con un Transform.
-    if (objeto->getComponentByName(descriptor->nombre)) {
-        error = "el objeto " + std::to_string(idObjeto) +
-                " ya tiene el componente " + descriptor->nombre;
+    // Solo Script e interfaces admiten multiples instancias; los colliders son
+    // exclusivos entre si (a lo sumo 1 Collider por objeto) y el resto es unico.
+    if (!CatalogoComponentes::instancia().puedeAgregar(*objeto, descriptor->nombre)) {
+        if (descriptor->esCollider) {
+            error = "el objeto " + std::to_string(idObjeto) +
+                    " ya tiene un colisionador";
+        } else {
+            error = "el objeto " + std::to_string(idObjeto) +
+                    " ya tiene el componente " + descriptor->nombre;
+        }
         return false;
     }
     if (descriptor->prerequisito && !descriptor->prerequisito(*objeto)) {
