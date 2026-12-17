@@ -445,6 +445,7 @@ int main() {
     tilesetDesdeImagen(base);
     borrarSeleccionDeCeldas(rutaTileset);
     transformPorCapa(base, rutaTileset);
+    colisionesDinamicasPorTile(base, rutaTileset);
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

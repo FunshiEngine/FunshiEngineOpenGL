@@ -90,6 +90,11 @@ public:
     void pintar(int indice, int x, int y, std::uint32_t id);
     std::uint32_t tileEn(int indice, int x, int y) const;
 
+    // Consulta y modificacion de la forma de colision por tile del tileset.
+    ColisionTile colisionDeTile(std::uint32_t id) const;
+    bool fijarColisionTile(std::uint32_t id, const ColisionTile& colision,
+                           bool guardarEnDisco = true);
+
     // Identificador que cambia con cada edicion de tiles o capas. Los consumidores
     // (render, colision) lo usan para rehacer lo que cachean.
     std::uint64_t revision() const { return revision_; }

@@ -18,15 +18,16 @@
 */
 #ifndef TILEMAPCOLLIDER_H
 #define TILEMAPCOLLIDER_H
+#include <cstdint>
 #include "Collider.h"
 
 class GameObject;
 
-// Collider de un Tilemap: arma una shape compuesta con una caja por tramo
-// horizontal de tiles solidos de las capas con colision. La forma se deriva del
-// Tilemap del propio objeto (owner), no de campos propios; al editar los tiles
-// hay que invalidar la shape para reconstruirla (la GUI lo hace al recargar la
-// colision).
+// Collider de un Tilemap: arma una shape compuesta con cajas (tramos fusionados
+// para tiles completos y cajas a medida para rectangulos) y cascos convexos
+// extruidos para poligonos, derivados dinamicamente del Tilemap del dueno.
+// sincronizar() detecta cualquier cambio de revision del Tilemap (pintado,
+// capas, formas por tile) e invalida la shape automaticamente.
 class TilemapCollider : public Collider {
 public:
     TilemapCollider(float radio, Transform* transformOfDadObject,
@@ -34,5 +35,10 @@ public:
 
     std::unique_ptr<btCollisionShape> createCollisionShape() override;
     void dibujarCollider(const float color[4]) override;
+    // Devuelve true si la revision del Tilemap cambio y se invalido la shape.
+    bool sincronizar();
+
+private:
+    std::uint64_t ultimaRevision_ = 0;
 };
 #endif

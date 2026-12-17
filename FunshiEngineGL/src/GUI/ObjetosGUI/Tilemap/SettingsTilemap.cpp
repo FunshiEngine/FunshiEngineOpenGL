@@ -104,6 +104,10 @@ void SettingsTilemap::showDataComponent() {
         dibujarPaleta(tilemap, herramienta);
         Widgets::terminarSeccion();
     }
+    if (Widgets::seccion("Colision por bloque (tile)", true)) {
+        dibujarEditorColisionTile(tilemap, herramienta);
+        Widgets::terminarSeccion();
+    }
 }
 
 void SettingsTilemap::dibujarTileset(Tilemap* tilemap) {
@@ -174,10 +178,16 @@ void SettingsTilemap::dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herrami
             capaActiva_ = i;
         ImGui::SameLine();
         bool visible = c->visible;
-        if (ImGui::Checkbox(textoVis, &visible)) tilemap->setCapaVisible(i, visible);
+        if (ImGui::Checkbox(textoVis, &visible)) {
+            tilemap->setCapaVisible(i, visible);
+            Widgets::notificarEdicion();
+        }
         ImGui::SameLine();
         bool colision = c->colision;
-        if (ImGui::Checkbox(textoCol, &colision)) tilemap->setCapaColision(i, colision);
+        if (ImGui::Checkbox(textoCol, &colision)) {
+            tilemap->setCapaColision(i, colision);
+            Widgets::notificarEdicion();
+        }
         ImGui::SameLine();
         const bool quitar = ImGui::Button("x", ImVec2(alto, alto));
         ImGui::PopID();
@@ -320,7 +330,17 @@ void SettingsTilemap::dibujarPaleta(Tilemap* tilemap, HerramientaTilemap* herram
                     herramienta->setModo(HerramientaTilemap::Modo::Pincel);
             }
         }
-        const bool solido = ts.esSolido(static_cast<std::uint32_t>(id));
+        const ColisionTile col = ts.colisionDe(static_cast<std::uint32_t>(id));
+        const bool solido = col.tieneColision();
+        if (solido) {
+            // Indicador en la paleta para bloques con colision asignada.
+            const ImVec2 bMin = ImGui::GetItemRectMin();
+            const ImVec2 bMax = ImGui::GetItemRectMax();
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            dl->AddRect(bMin, bMax, IM_COL32(76, 217, 120, 210), 2.0f, 0, 1.5f);
+            dl->AddCircleFilled(ImVec2(bMax.x - 5.0f, bMin.y + 5.0f), 3.0f,
+                                IM_COL32(76, 217, 120, 255));
+        }
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip(Localizacion::tr(solido ? Texto::TileSolido : Texto::TileN), id);
         ImGui::PopID();
