@@ -57,7 +57,7 @@ bool editarTexto(const char* etiqueta, std::string& valor, char* buffer, std::si
 // botones para subirla, bajarla o quitarla. Devuelve 0 si se eligio, 1 subir,
 // 2 bajar, 3 quitar o -1.
 int filaCapa(CapaInterfaz& capa, bool seleccionada, bool primera, bool ultima) {
-    ImGui::Checkbox("##activa", &capa.activa);
+    if (ImGui::Checkbox("##activa", &capa.activa)) Widgets::notificarEdicion();
     ImGui::SameLine();
     const float alto = ImGui::GetFrameHeight();
     const float separacion = ImGui::GetStyle().ItemSpacing.x;

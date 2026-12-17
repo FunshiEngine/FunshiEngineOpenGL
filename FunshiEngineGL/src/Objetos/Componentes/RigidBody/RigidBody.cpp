@@ -308,7 +308,7 @@ bool RigidBody::fijarMasa(float masa) {
             const float masaCuerpo = masaEfectiva();
             if (masaCuerpo != 0.0f) shape->calculateLocalInertia(masaCuerpo, inercia);
             rigidBody->setMassProps(masaCuerpo, inercia);
-            if (activo) rigidBody->activate();
+            if (estaSimulacionActiva()) rigidBody->activate();
         }
     }
     return true;
