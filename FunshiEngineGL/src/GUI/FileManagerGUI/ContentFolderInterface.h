@@ -20,6 +20,7 @@
 #define CONTENTFOLDERINTERFACE_H
 
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -110,6 +111,8 @@ private:
     // GUIManager): es donde se avisa del resultado de una importacion
     // (archivos pegados, error al copiar) sin abrir un modal.
     StatusBarInterface* statusBar_ = nullptr;
+    // Consulta inyectada por GUIManager: 0 = cerrado, 1 = abierto, 2 = activo.
+    std::function<int(const std::string&)> consultaArchivoAbierto_;
 
     std::string crearNuevoElemento();
     // Ruta en migas, buscador y control de tamano arriba del grid.
@@ -147,6 +150,8 @@ public:
     void setEditorEventBus(EditorEventBus* bus) noexcept;
     // Barra de estado del editor para los avisos de importacion (opcional).
     void setStatusBar(StatusBarInterface* barra) noexcept;
+    // Consulta opcional para marcar archivos abiertos/activos en el editor.
+    void setConsultaArchivoAbierto(std::function<int(const std::string&)> consulta);
 
     virtual void initGUI() override;
     virtual void contentGUI() override;

@@ -39,10 +39,18 @@ void GizmoController::dibujarYRastrear(ImGuiIO& io, CameraComponent* camara,
     const int fbH = static_cast<int>((vpEnPanel_ && vpH_ > 1.0f) ? vpH_ : io.DisplaySize.y);
     if (fbW <= 0 || fbH <= 0) return;
     ImGuizmo::BeginFrame();
-    ImGuizmo::Enable(true);
+    const bool hayPopupAbierto =
+        ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+    const bool puedeInteractuar =
+        !hayPopupAbierto &&
+        (vpEnPanel_ ? (vpHovered_ || arrastrando_) : (!io.WantCaptureMouse || arrastrando_));
+    ImGuizmo::Enable(puedeInteractuar);
     ImGuizmo::SetOrthographic(
         camara->getProjection() == CameraComponent::Projection::Orthographic);
-    ImGuizmo::SetDrawlist(vpDrawList_ ? vpDrawList_ : ImGui::GetForegroundDrawList());
+    // Nunca dibujar en ForegroundDrawList: sin panel SceneView (vista completa),
+    // BackgroundDrawList asegura que menus, popups y ventanas flotantes queden
+    // siempre encima del gizmo.
+    ImGuizmo::SetDrawlist(vpDrawList_ ? vpDrawList_ : ImGui::GetBackgroundDrawList());
     ImGuizmo::SetRect(rx, ry, static_cast<float>(fbW), static_cast<float>(fbH));
     camara->getProjectionMatrix(
         projection, static_cast<float>(fbW) / static_cast<float>(fbH));

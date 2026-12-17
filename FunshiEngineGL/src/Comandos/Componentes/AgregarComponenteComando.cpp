@@ -44,19 +44,25 @@ void AgregarComponenteComando::ejecutar() {
         return;
     GameObject* obj = sceneRegistry->getObjectByID(objectId);
     if (!obj) return;
+    Component* candidato = componente.get();
     // Por la puerta del editor: registra el cuerpo en fisica si es RigidBody.
-    editorController->addComponent(obj, std::move(componente));
+    agregado_ = editorController->addComponent(obj, std::move(componente));
+    agregadoPtr_ = agregado_ ? candidato : nullptr;
 }
 
 void AgregarComponenteComando::deshacer() {
-    if (!sceneRegistry || !editorController || objectId <= 0 ||
+    if (!agregado_ || !sceneRegistry || !editorController || objectId <= 0 ||
         nombreComponente.empty())
         return;
     GameObject* obj = sceneRegistry->getObjectByID(objectId);
     if (!obj) return;
-    Component* comp = obj->getComponentByName(nombreComponente);
+    Component* comp = agregadoPtr_;
+    if (!comp || !obj->getComponents() || !obj->getComponents()->isElement(comp))
+        comp = obj->getComponentByName(nombreComponente);
     if (comp) {
         componente = editorController->extraerComponente(obj, comp);
+        agregado_ = false;
+        agregadoPtr_ = nullptr;
     }
 }
 

@@ -18,10 +18,13 @@
 */
 #include "SettingsObjectInterfaceDetalle.h"
 #include "ArrastreComponente.h"
+#include "CambioPanel.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../WindowNames.h"
 #include "../Tema/Escala.h"
 #include "../../Objetos/ObjetoEscena.h"
+#include "../../Objetos/PortapapelesComponente.h"
+#include "../../Scenes/Registro/SceneRegistry.h"
 #include "../../Scenes/Juego/RecolectorCanvas.h"
 #include "../Widgets/Widgets.h"
 #include "../../Herramientas/IconosGUI/IconosGUI.h"
@@ -73,8 +76,10 @@ void SettingsObjectInterface::contentGUI() {
                       object->getId());
         const float anchoId = ImGui::CalcTextSize(textoId).x + ImGui::GetStyle().ItemSpacing.x;
         ImGui::SetNextItemWidth(std::max(1.0f, ImGui::GetContentRegionAvail().x - anchoId));
-        ImGui::InputTextWithHint("##NombreObjeto", Localizacion::tr(Texto::Nombre),
-                                 object->inputName, sizeof(object->inputName));
+        if (ImGui::InputTextWithHint("##NombreObjeto", Localizacion::tr(Texto::Nombre),
+                                     object->inputName, sizeof(object->inputName))) {
+            object->setDirty(true);
+        }
         ImGui::SameLine();
         ImGui::AlignTextToFramePadding();
         ImGui::TextDisabled("%s", textoId);
@@ -97,6 +102,7 @@ void SettingsObjectInterface::contentGUI() {
                                      tagBuffer_.data(), tagBuffer_.size(),
                                      ImGuiInputTextFlags_EnterReturnsTrue)) {
             object->setTag(tagBuffer_.data());
+            object->setDirty(true);
             cargarBufferTag(object->getTag());
             ImGui::CloseCurrentPopup();
         }
@@ -105,6 +111,7 @@ void SettingsObjectInterface::contentGUI() {
             const bool seleccionado = tag == tagVigente;
             if (ImGui::Selectable(tag.c_str(), seleccionado)) {
                 object->setTag(tag);
+                object->setDirty(true);
                 cargarBufferTag(object->getTag());
             }
         }
@@ -117,10 +124,12 @@ void SettingsObjectInterface::contentGUI() {
     // MOSTRAMOS COMPONENTES
     iterandoComponentes = true;
     componenteABorrar = nullptr;
-    // Mover arriba/abajo desde el menu de la caja: se aplica al terminar el
-    // recorrido, asi el panel movido no se dibuja dos veces en este cuadro.
+    // Mover arriba/abajo y pegar desde el menu de la caja: se aplican al
+    // terminar el recorrido para no mutar la lista mientras se itera.
     SettingsComponent* componenteAMover = nullptr;
     int direccionMovimiento = 0;
+    bool pegarComoNuevo = false;
+    Component* pegarValoresDestino = nullptr;
 
     // Purga preventiva: elimina settings de componentes que ya no existen
     // en el objeto (evita punteros colgantes si el evento de estructura
@@ -230,7 +239,10 @@ void SettingsObjectInterface::contentGUI() {
             // ID fijo: plegar un componente no se pierde al cambiar de idioma.
             const Widgets::ResultadoCaja caja =
                 Widgets::comenzarCaja(compName.c_str(), "##caja", opciones);
-            if (caja.cambioActivo) comp->fijarActivoEnCabecera(activo);
+            if (caja.cambioActivo) {
+                comp->fijarActivoEnCabecera(activo);
+                object->setDirty(true);
+            }
             const bool open = caja.abierta;
             // Desplegado y con foco retenido: el objeto no pierde la seleccion
             // por un clic en la escena hasta que se pliegue el panel.
@@ -245,6 +257,23 @@ void SettingsObjectInterface::contentGUI() {
                 if (scriptSettings &&
                     ImGui::MenuItem(Localizacion::etiqueta(Texto::RenombrarComponente).c_str()))
                     scriptSettings->iniciarEdicionNombre();
+                PortapapelesComponente& portapapeles =
+                    PortapapelesComponente::instancia();
+                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::CopiarComponente).c_str()))
+                    portapapeles.copiar(*componenteReal);
+                const bool puedePegarValores =
+                    portapapeles.coincideTipo(*componenteReal);
+                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::PegarValoresComponente).c_str(),
+                                    nullptr, false, puedePegarValores)) {
+                    pegarValoresDestino = componenteReal;
+                }
+                const bool puedePegarNuevo =
+                    object && portapapeles.puedePegarComoNuevo(*object);
+                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::PegarComponenteComoNuevo).c_str(),
+                                    nullptr, false, puedePegarNuevo)) {
+                    pegarComoNuevo = true;
+                }
+                ImGui::Separator();
                 const bool esPrimero = position == listaDESettingsComponent->first();
                 const bool esUltimo = position == listaDESettingsComponent->last();
                 if (ImGui::MenuItem(Localizacion::etiqueta(Texto::SubirComponente).c_str(),
@@ -339,7 +368,11 @@ void SettingsObjectInterface::contentGUI() {
                 contexto.iconos = iconosGUI_;
                 contexto.archivos = archivos_;
                 comp->fijarContexto(contexto);
+                const std::uint64_t edicionesAntes = Widgets::contadorEdiciones();
                 comp->showDataComponent();
+                if (Widgets::contadorEdiciones() != edicionesAntes) {
+                    object->setDirty(true);
+                }
             }
             Widgets::terminarCaja();
 
@@ -351,6 +384,81 @@ void SettingsObjectInterface::contentGUI() {
     }
 
     iterandoComponentes = false;
+
+    auto ejecutarAgregarComponente =
+        [&](std::unique_ptr<Component> componente) {
+            if (!componente || !object || !editor) return;
+            if (GestorComandos* comandos = editor->getGestorComandos())
+                comandos->ejecutar(
+                    std::make_unique<AgregarComponenteComando>(
+                        editor, object, std::move(componente),
+                        editor->getScene()));
+            else
+                editor->addComponent(object, std::move(componente));
+        };
+
+    auto ejecutarPegarValores = [&](Component* destinoComp) {
+        PortapapelesComponente& portapapeles = PortapapelesComponente::instancia();
+        if (!destinoComp || !object || !portapapeles.coincideTipo(*destinoComp)) return;
+        std::vector<char> antes;
+        if (!PortapapelesComponente::capturarBytes(*destinoComp, antes)) return;
+        const std::vector<char> despues = portapapeles.bytes();
+        const std::string tipoComp = portapapeles.tipo();
+        EditorController* ed = editor;
+        GameObject* obj = object;
+        int indiceEnTipo = 0;
+        if (ListaDE<Component*>* comps = obj->getComponents(); comps && !comps->isEmpty()) {
+            Position<Component*>* pc = comps->first();
+            while (pc != nullptr) {
+                Component* c = pc->getElement();
+                if (c == destinoComp) break;
+                if (c && nombreSimpleTipo(typeid(*c)) == tipoComp) ++indiceEnTipo;
+                pc = (pc != comps->last()) ? comps->next(pc) : nullptr;
+            }
+        }
+        auto localizar = CambioPanel::localizador(
+            ed, obj, destinoComp, [tipoComp, indiceEnTipo](GameObject* o) -> Component* {
+                if (!o || !o->getComponents() || o->getComponents()->isEmpty()) return nullptr;
+                int vistos = 0;
+                Position<Component*>* pc = o->getComponents()->first();
+                while (pc != nullptr) {
+                    Component* c = pc->getElement();
+                    if (c && nombreSimpleTipo(typeid(*c)) == tipoComp) {
+                        if (vistos == indiceEnTipo) return c;
+                        ++vistos;
+                    }
+                    pc = (pc != o->getComponents()->last()) ? o->getComponents()->next(pc) : nullptr;
+                }
+                return o->getComponentByName(tipoComp);
+            });
+        const int idObj = obj ? obj->getId() : 0;
+        auto aplicar = [ed, obj, idObj, localizar](const std::vector<char>& datos) {
+            Component* c = localizar();
+            if (!c) return;
+            GameObject* dueno = (ed && ed->getScene() && idObj > 0)
+                                    ? ed->getScene()->getObjectByID(idObj)
+                                    : obj;
+            if (!dueno) return;
+            if (ed)
+                ed->aplicarBytesComponente(dueno, c, datos);
+            else if (PortapapelesComponente::aplicarBytes(*c, *dueno, datos))
+                dueno->setDirty(true);
+        };
+        CambioPanel::ejecutar(ed, "Pegar valores del componente",
+                              [aplicar, despues]() { aplicar(despues); },
+                              [aplicar, antes]() { aplicar(antes); });
+    };
+
+    if (pegarValoresDestino && !componenteABorrar) {
+        ejecutarPegarValores(pegarValoresDestino);
+    }
+    if (pegarComoNuevo && !componenteABorrar && object) {
+        if (std::unique_ptr<Component> copia =
+                PortapapelesComponente::instancia().crearCopiaPara(*object)) {
+            ejecutarAgregarComponente(std::move(copia));
+            reconciliarComponentes();
+        }
+    }
 
     if (componenteAMover && !componenteABorrar) {
         auto pos = listaDESettingsComponent->whatElementPosition(componenteAMover);
@@ -424,18 +532,49 @@ void SettingsObjectInterface::contentGUI() {
             "InspectorAddComponentPopup",
             ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
         if (object && editor) {
-            // Alta por el gestor: Ctrl+Z quita el componente agregado.
-            auto agregarViaComando =
-                [&](std::unique_ptr<Component> componente) {
-                    if (!componente) return;
-                    if (GestorComandos* comandos = editor->getGestorComandos())
-                        comandos->ejecutar(
-                            std::make_unique<AgregarComponenteComando>(
-                                editor, object, std::move(componente),
-                                editor->getScene()));
-                    else
-                        editor->addComponent(object, std::move(componente));
-                };
+            // Pegar componente copiado directamente desde clic derecho en el
+            // area vacia del inspector (como nuevo o sobrescribiendo valores).
+            PortapapelesComponente& portapapeles = PortapapelesComponente::instancia();
+            if (portapapeles.tieneDatos()) {
+                const DescriptorComponente* descClip =
+                    CatalogoComponentes::instancia().buscar(portapapeles.tipo());
+                const std::string nombreClip =
+                    descClip ? Localizacion::tr(descClip->texto) : portapapeles.tipo();
+                const bool puedeNuevo = portapapeles.puedePegarComoNuevo(*object);
+                Component* existente = object->getComponentByName(portapapeles.tipo());
+                if (puedeNuevo) {
+                    const std::string label =
+                        std::string(Localizacion::tr(Texto::PegarComponente)) +
+                        " (" + nombreClip + ")###PegarCompNuevo";
+                    if (ImGui::MenuItem(label.c_str())) {
+                        if (std::unique_ptr<Component> copia =
+                                portapapeles.crearCopiaPara(*object)) {
+                            ejecutarAgregarComponente(std::move(copia));
+                        }
+                    }
+                } else if (existente) {
+                    const std::string label =
+                        std::string(Localizacion::tr(Texto::PegarValoresComponente)) +
+                        " (" + nombreClip + ")###PegarCompValores";
+                    if (ImGui::MenuItem(label.c_str())) {
+                        ejecutarPegarValores(existente);
+                    }
+                } else {
+                    const std::string label =
+                        std::string(Localizacion::tr(Texto::PegarComponente)) +
+                        " (" + nombreClip + ")###PegarCompBloqueado";
+                    ImGui::MenuItem(label.c_str(), nullptr, false, false);
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                        if (descClip && descClip->esCollider &&
+                            object->getComponent<Collider>() != nullptr) {
+                            ImGui::SetTooltip("Este objeto ya tiene un colisionador");
+                        } else if (descClip && !descClip->requisito.empty()) {
+                            ImGui::SetTooltip("%s", descClip->requisito.c_str());
+                        }
+                    }
+                }
+                ImGui::Separator();
+            }
 
             // El catalogo define que componentes existen, en que dimension
             // aplican, que requisitos piden y en que submenu se agrupan. El
@@ -455,8 +594,18 @@ void SettingsObjectInterface::contentGUI() {
                 for (const DescriptorComponente& d : descriptores) {
                     if (d.submenu != submenu) continue;
                     if (!visible(d)) continue;
-                    if (ImGui::MenuItem(Localizacion::etiqueta(d.texto).c_str())) {
-                        if (d.crear) agregarViaComando(d.crear(*object));
+                    const bool permitido =
+                        CatalogoComponentes::instancia().puedeAgregar(*object, d.nombre);
+                    if (ImGui::MenuItem(Localizacion::etiqueta(d.texto).c_str(),
+                                        nullptr, false, permitido)) {
+                        if (d.crear) ejecutarAgregarComponente(d.crear(*object));
+                    }
+                    if (!permitido &&
+                        ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                        ImGui::SetTooltip(
+                            "%s", d.esCollider
+                                      ? "Este objeto ya tiene un colisionador"
+                                      : "Este objeto ya tiene este componente");
                     }
                 }
             };

@@ -140,31 +140,31 @@ void dosComponentesIgualesTienenPanelPropio() {
     inspector.setEditor(&editor);
     inspector.setEventBus(&events);
 
-    auto primero = std::make_unique<Color>();
-    auto segundo = std::make_unique<Color>();
-    Color* c1 = primero.get();
-    Color* c2 = segundo.get();
-    CHECK(editor.addComponent(a, std::move(primero)), "se agrega el primer Color");
-    CHECK(editor.addComponent(a, std::move(segundo)), "se agrega el segundo Color");
+    auto primero = std::make_unique<InterfaceComponent>();
+    auto segundo = std::make_unique<InterfaceComponent>();
+    InterfaceComponent* c1 = primero.get();
+    InterfaceComponent* c2 = segundo.get();
+    CHECK(editor.addComponent(a, std::move(primero)), "se agrega el primer InterfaceComponent");
+    CHECK(editor.addComponent(a, std::move(segundo)), "se agrega el segundo InterfaceComponent");
 
     SettingsComponent* p1 = inspector.settingsEnIndice(1);
     SettingsComponent* p2 = inspector.settingsEnIndice(2);
     CHECK(p1 && p1->componenteDelPanel() == c1,
-          "el primer panel de Color edita el primer Color");
+          "el primer panel de InterfaceComponent edita el primero");
     CHECK(p2 && p2->componenteDelPanel() == c2,
-          "el segundo panel de Color edita el segundo Color (no el primero)");
+          "el segundo panel de InterfaceComponent edita el segundo (no el primero)");
     CHECK(p2 && p2->getComponent() == c2,
-          "getComponent() del segundo panel devuelve su propio Color");
+          "getComponent() del segundo panel devuelve su propio InterfaceComponent");
 
-    // Borrar el PRIMER Color: su panel se va y el del segundo sobrevive.
-    CHECK(editor.removeComponent(a, c1), "se borra el primer Color");
+    // Borrar el PRIMER InterfaceComponent: su panel se va y el del segundo sobrevive.
+    CHECK(editor.removeComponent(a, c1), "se borra el primer InterfaceComponent");
     CHECK(inspector.settingsEnIndice(1) == p2,
-          "el panel del segundo Color sobrevive y ocupa el lugar del borrado");
+          "el panel del segundo InterfaceComponent sobrevive y ocupa el lugar del borrado");
     CHECK(inspector.settingsEnIndice(2) == nullptr,
-          "el panel del Color borrado no queda en la lista");
+          "el panel del InterfaceComponent borrado no queda en la lista");
     CHECK(inspector.settingsEnIndice(1) &&
               inspector.settingsEnIndice(1)->componenteDelPanel() == c2,
-          "ningun panel queda apuntando al Color liberado");
+          "ningun panel queda apuntando al InterfaceComponent liberado");
 }
 
 // --- Cambiar de idioma no crea otra ventana ---------------------------------
@@ -594,6 +594,8 @@ int main() {
     consolaScriptsPersisteEnRegistro();
     scriptConservaReferenciasObjetoAlGuardar();
     autoIndentacionEditorTexto();
+    colliderSoloConRigidBodyYCheckboxes();
+    transferenciaObjetosEntreEscenasApi();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

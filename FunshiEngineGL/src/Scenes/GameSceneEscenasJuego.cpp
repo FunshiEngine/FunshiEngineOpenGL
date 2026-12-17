@@ -22,16 +22,58 @@
 #include "GameSceneDetalle.h"
 
 #include "../Behaviour/AvisosEscenaScript.h"
+#include "../Behaviour/EventosScript.h"
 #include "../Red/RedScripts.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
+#include <unordered_set>
+#include <vector>
 
 namespace {
 
 bool archivosEscenaExisten(const CatalogoEscenasJuego::Escena& escena) {
     std::error_code ec;
     return std::filesystem::is_regular_file(escena.rutaBBDD, ec);
+}
+
+bool esDescendienteDeAlguno(const GameObject* candidato,
+                            const std::unordered_set<const GameObject*>& conjunto) {
+    if (!candidato) return false;
+    for (Entity* p = candidato->getParentEntity(); p != nullptr; p = p->getParentEntity()) {
+        if (conjunto.count(static_cast<const GameObject*>(p)) != 0) return true;
+    }
+    return false;
+}
+
+void quitarRigidBodiesDeSubarbol(GameObject* raiz, PhysicsEngine* fisica) {
+    if (!raiz || !fisica) return;
+    if (RigidBody* body = raiz->getComponent<RigidBody>()) fisica->removeRigidBody(body);
+    for (Entity* hijo : raiz->getChildEntities()) {
+        if (auto* go = dynamic_cast<GameObject*>(hijo))
+            quitarRigidBodiesDeSubarbol(go, fisica);
+    }
+}
+
+void refrescarRigidBodiesDeSubarbol(GameObject* raiz, EditorController* editor) {
+    if (!raiz || !editor) return;
+    if (raiz->getComponent<RigidBody>()) editor->refreshRigidBody(raiz);
+    for (Entity* hijo : raiz->getChildEntities()) {
+        if (auto* go = dynamic_cast<GameObject*>(hijo))
+            refrescarRigidBodiesDeSubarbol(go, editor);
+    }
+}
+
+bool subarbolContiene(const GameObject* raiz, const GameObject* buscado) {
+    if (!raiz || !buscado) return false;
+    if (raiz == buscado) return true;
+    for (Entity* hijo : raiz->getChildEntities()) {
+        if (auto* go = dynamic_cast<GameObject*>(hijo)) {
+            if (subarbolContiene(go, buscado)) return true;
+        }
+    }
+    return false;
 }
 
 } // namespace
@@ -44,6 +86,39 @@ void GameScene::fijarFuenteEscenas(
 bool GameScene::solicitarCambioEscena(const std::string& nombreOId) {
     if (!start) return false;
     return escenasJuego_.solicitar(nombreOId);
+}
+
+bool GameScene::llevarObjetoAEscena(GameObject* objeto) {
+    if (!start || !sceneRegistry || !objeto || objeto == sceneRegistry->getRoot() ||
+        !sceneRegistry->contains(objeto))
+        return false;
+    if (std::find(objetosALlevarEscena_.begin(), objetosALlevarEscena_.end(), objeto) ==
+        objetosALlevarEscena_.end()) {
+        objetosALlevarEscena_.push_back(objeto);
+    }
+    return true;
+}
+
+bool GameScene::mantenerObjetoEntreEscenas(GameObject* objeto, bool mantener) {
+    if (!start || !sceneRegistry || !objeto || objeto == sceneRegistry->getRoot() ||
+        !sceneRegistry->contains(objeto))
+        return false;
+    auto it = std::find(objetosPersistentesEscena_.begin(),
+                        objetosPersistentesEscena_.end(), objeto);
+    if (mantener) {
+        if (it == objetosPersistentesEscena_.end())
+            objetosPersistentesEscena_.push_back(objeto);
+    } else if (it != objetosPersistentesEscena_.end()) {
+        objetosPersistentesEscena_.erase(it);
+    }
+    return true;
+}
+
+bool GameScene::esObjetoPersistente(const GameObject* objeto) const {
+    if (!start || !objeto) return false;
+    return std::find(objetosPersistentesEscena_.begin(),
+                     objetosPersistentesEscena_.end(), objeto) !=
+           objetosPersistentesEscena_.end();
 }
 
 void GameScene::conectarEscenasScript() {
@@ -82,6 +157,18 @@ void GameScene::conectarEscenasScript() {
     };
     servicios.existe = [](void* contexto, const char* nombre) {
         return static_cast<GameScene*>(contexto)->escenasJuego_.existe(nombre);
+    };
+    servicios.llevarObjeto = [](void* contexto, void* objeto) {
+        return static_cast<GameScene*>(contexto)->llevarObjetoAEscena(
+            static_cast<GameObject*>(objeto));
+    };
+    servicios.mantenerObjeto = [](void* contexto, void* objeto, bool mantener) {
+        return static_cast<GameScene*>(contexto)->mantenerObjetoEntreEscenas(
+            static_cast<GameObject*>(objeto), mantener);
+    };
+    servicios.esPersistente = [](void* contexto, const void* objeto) {
+        return static_cast<GameScene*>(contexto)->esObjetoPersistente(
+            static_cast<const GameObject*>(objeto));
     };
     MotorScript::inyectarEscenasScript(&servicios);
     // El servidor de la partida tambien puede pedir el cambio.
@@ -140,18 +227,80 @@ void GameScene::aplicarCambioEscenaPendiente() {
     aviso.escena = anterior;
     aviso.otra = destino.nombre;
     AvisosEscenaScript::global().emitir(aviso);
+    {
+        EventosScript::Datos ev;
+        ev.nombre = EventosScript::kEscenaDescargada;
+        ev.datos = anterior;
+        EventosScript::global().emitirMotor(ev);
+    }
 
     // Lo que llega por red mientras carga espera a los scripts nuevos.
     FunshiRed::RedScripts::global().empezarCargaEscena();
+
+    // Extraer instancias vivas (y sus subarboles) marcadas como persistentes o
+    // pasadas para llevar a la escena destino ANTES de detener/vaciar la escena
+    // saliente, conservando componentes, hijos y estado vivo de sus scripts.
+    struct SubarbolTransferido {
+        std::vector<std::unique_ptr<GameObject>> objetos;
+    };
+    std::vector<SubarbolTransferido> transferidos;
+    std::vector<GameObject*> persistentesConservados;
+    GameObject* camaraTransferida = nullptr;
+    if (sceneRegistry) {
+        GameObject* raizEscena = sceneRegistry->getRoot();
+        std::unordered_set<const GameObject*> conjuntoTransferir;
+        std::vector<GameObject*> ordenCandidatos;
+        auto agregarCandidato = [&](GameObject* go) {
+            if (!go || go == raizEscena || !sceneRegistry->contains(go)) return;
+            if (conjuntoTransferir.insert(go).second) ordenCandidatos.push_back(go);
+        };
+        for (GameObject* go : objetosPersistentesEscena_) {
+            if (go && go != raizEscena && sceneRegistry->contains(go)) {
+                persistentesConservados.push_back(go);
+                agregarCandidato(go);
+            }
+        }
+        for (GameObject* go : objetosALlevarEscena_) agregarCandidato(go);
+
+        for (GameObject* go : ordenCandidatos) {
+            if (esDescendienteDeAlguno(go, conjuntoTransferir)) continue;
+            if (activeCameraObject && subarbolContiene(go, activeCameraObject))
+                camaraTransferida = activeCameraObject;
+            quitarRigidBodiesDeSubarbol(go, phisics.get());
+            SubarbolTransferido item;
+            item.objetos = sceneRegistry->takeSubtree(go);
+            if (!item.objetos.empty()) transferidos.push_back(std::move(item));
+        }
+    }
+    objetosALlevarEscena_.clear();
+    objetosPersistentesEscena_.clear();
+
     // Los scripts de la escena que se deja reciben onStop y los sonidos se
-    // cortan, igual que al terminar la partida. La sesion de red, los datos
-    // de la partida y la musica siguen.
+    // cortan, igual que al terminar la partida. Los objetos ya extraidos no
+    // pasan por onStop y conservan sus variables y oyentes de escena.
     limpiarRuntimeSimulacion(false);
     bool cargada = false;
     if (destino.id == escenasJuego_.inicioId() && snapshotSimulacionDisponible())
         cargada = restaurarSnapshotSimulacion();
     if (!cargada) cargada = cargarEscenaJuego(destino);
     if (cargada) {
+        if (sceneRegistry && !transferidos.empty()) {
+            for (SubarbolTransferido& item : transferidos) {
+                GameObject* restaurado = sceneRegistry->restoreSubtree(
+                    std::move(item.objetos), sceneRegistry->getRoot());
+                if (restaurado) {
+                    refrescarRigidBodiesDeSubarbol(restaurado, editorController.get());
+                }
+            }
+            for (GameObject* p : persistentesConservados) {
+                if (p && sceneRegistry->contains(p))
+                    objetosPersistentesEscena_.push_back(p);
+            }
+            if (camaraTransferida && sceneRegistry->contains(camaraTransferida)) {
+                setActiveCamera(camaraTransferida);
+            }
+            getGameObjectsScene();
+        }
         escenasJuego_.fijarActual(destino.id);
         std::cout << "[escena] juego en la escena '" << destino.nombre << "'\n";
     } else {
@@ -177,6 +326,12 @@ void GameScene::avisarEscenaCargadaSiCorresponde() {
     aviso.otra = escenaAnteriorAviso_;
     escenaAnteriorAviso_.clear();
     AvisosEscenaScript::global().emitir(aviso);
+    {
+        EventosScript::Datos ev;
+        ev.nombre = EventosScript::kEscenaCargada;
+        ev.datos = aviso.escena;
+        EventosScript::global().emitirMotor(ev);
+    }
     // Recien ahora los scripts nuevos tienen sus oyentes de red.
     FunshiRed::RedScripts::global().terminarCargaEscena();
 }

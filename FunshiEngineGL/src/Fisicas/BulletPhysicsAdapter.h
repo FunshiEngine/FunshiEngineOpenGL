@@ -36,6 +36,13 @@ private:
     btDefaultMotionState* groundMotionState;
     btRigidBody* groundRigidBody;
     std::unordered_set<RigidBody*> cuerpos_;
+    // Subconjunto de cuerpos_ actualmente insertados en dynamicsWorld: un
+    // RigidBody inactivo (o cuyo objeto esta desactivado) se saca del mundo
+    // para que ningun collider bloquee ni dispare contactos sin RigidBody activo.
+    std::unordered_set<RigidBody*> enMundo_;
+    void sincronizarCuerpoEnMundo(RigidBody* body);
+    void sincronizarTodosEnMundo();
+    void olvidarContactosDe(Collider* quitado);
     // Paso fijo de la simulacion y tope de subpasos por frame.
     static constexpr float kPasoFijo = 1.0f / 60.0f;
     static constexpr int kMaxSubPasos = 8;

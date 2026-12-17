@@ -20,14 +20,19 @@
 
 namespace {
 
-// Fuentes del SDK de red, escenas y partida (Red, EscritorMensaje,
-// LectorMensaje, Escena, Partida).
+// Fuentes del SDK de red, escenas, partida y eventos (Red, EscritorMensaje,
+// LectorMensaje, Escena, Partida, EventoColision, Evento, FiltroColision,
+// Eventos).
 std::vector<std::string> rutasSdkRed(const std::string& sdkDir) {
     return {(fs::path(sdkDir) / "Red.java").string(),
             (fs::path(sdkDir) / "EscritorMensaje.java").string(),
             (fs::path(sdkDir) / "LectorMensaje.java").string(),
             (fs::path(sdkDir) / "Escena.java").string(),
-            (fs::path(sdkDir) / "Partida.java").string()};
+            (fs::path(sdkDir) / "Partida.java").string(),
+            (fs::path(sdkDir) / "EventoColision.java").string(),
+            (fs::path(sdkDir) / "Evento.java").string(),
+            (fs::path(sdkDir) / "FiltroColision.java").string(),
+            (fs::path(sdkDir) / "Eventos.java").string()};
 }
 
 std::string firmarCaracter(const std::string& tipo) {
@@ -119,6 +124,10 @@ bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
     escribirSiCambia(sdkRed[2], SRC_LECTOR_MENSAJE);
     escribirSiCambia(sdkRed[3], SRC_ESCENA);
     escribirSiCambia(sdkRed[4], SRC_PARTIDA);
+    escribirSiCambia(sdkRed[5], SRC_EVENTO_COLISION);
+    escribirSiCambia(sdkRed[6], SRC_EVENTO);
+    escribirSiCambia(sdkRed[7], SRC_FILTRO_COLISION);
+    escribirSiCambia(sdkRed[8], SRC_EVENTOS);
 
     const bool sdkListo =
         fs::exists(fs::path(clasesDir) / "Comportamiento.class", ec) &&
@@ -128,7 +137,11 @@ bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
         fs::exists(fs::path(clasesDir) / "EscritorMensaje.class", ec) &&
         fs::exists(fs::path(clasesDir) / "LectorMensaje.class", ec) &&
         fs::exists(fs::path(clasesDir) / "Escena.class", ec) &&
-        fs::exists(fs::path(clasesDir) / "Partida.class", ec);
+        fs::exists(fs::path(clasesDir) / "Partida.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "EventoColision.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "Evento.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "FiltroColision.class", ec) &&
+        fs::exists(fs::path(clasesDir) / "Eventos.class", ec);
     if (!sdkListo) {
         const std::string javac = javacExe();
         if (!ResolucionJdk::compiladorEjecutable(javac)) {

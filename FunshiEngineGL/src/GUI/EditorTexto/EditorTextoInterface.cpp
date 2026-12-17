@@ -256,6 +256,15 @@ std::string minusculasAscii(std::string s) {
     return s;
 }
 
+std::string normalizarRutaComparacion(const std::string& ruta) {
+    if (ruta.empty()) return {};
+    std::error_code ec;
+    const std::filesystem::path canon = std::filesystem::weakly_canonical(ruta, ec);
+    const std::filesystem::path norm =
+        (!ec && !canon.empty()) ? canon : std::filesystem::path(ruta).lexically_normal();
+    return norm.generic_string();
+}
+
 }  // namespace
 
 EditorTextoInterface::EditorTextoInterface()
@@ -271,9 +280,12 @@ void EditorTextoInterface::aplicarPaletaTema(TextEditor& editor) const {
 
 void EditorTextoInterface::abrir(const std::string& ruta) {
     stateGUI = true;
+    traerAlFrente_ = true;
+    const std::string objetivo = normalizarRutaComparacion(ruta);
     for (std::size_t i = 0; i < pestanas_.size(); ++i) {
-        if (pestanas_[i]->documento.ruta() == ruta) {
+        if (normalizarRutaComparacion(pestanas_[i]->documento.ruta()) == objetivo) {
             enfocar_ = static_cast<int>(i);
+            activa_ = static_cast<int>(i);
             return;
         }
     }
@@ -292,8 +304,30 @@ void EditorTextoInterface::abrir(const std::string& ruta) {
     pestana->editor->SetText(pestana->documento.textoGuardado());
     pestanas_.push_back(std::move(pestana));
     enfocar_ = static_cast<int>(pestanas_.size()) - 1;
+    activa_ = enfocar_;
     mensaje_.clear();
     mensajeEsError_ = false;
+}
+
+bool EditorTextoInterface::estaAbierto(const std::string& ruta) const {
+    if (!stateGUI || ruta.empty()) return false;
+    const std::string objetivo = normalizarRutaComparacion(ruta);
+    for (const auto& pestana : pestanas_) {
+        if (normalizarRutaComparacion(pestana->documento.ruta()) == objetivo) return true;
+    }
+    return false;
+}
+
+bool EditorTextoInterface::esArchivoActivo(const std::string& ruta) const {
+    if (!stateGUI || ruta.empty()) return false;
+    if (activa_ < 0 || activa_ >= static_cast<int>(pestanas_.size())) return false;
+    return normalizarRutaComparacion(pestanas_[static_cast<std::size_t>(activa_)]->documento.ruta()) ==
+           normalizarRutaComparacion(ruta);
+}
+
+std::string EditorTextoInterface::rutaActiva() const {
+    if (!stateGUI || activa_ < 0 || activa_ >= static_cast<int>(pestanas_.size())) return {};
+    return pestanas_[static_cast<std::size_t>(activa_)]->documento.ruta();
 }
 
 void EditorTextoInterface::guardar(Pestana& pestana) {
@@ -601,9 +635,13 @@ void EditorTextoInterface::dibujarModalCerrar() {
 
 void EditorTextoInterface::contentGUI() {
     revisarDisco();
+    if (enfocar_ >= 0 && enfocar_ < static_cast<int>(pestanas_.size())) {
+        activa_ = enfocar_;
+    }
     dibujarBarraHerramientas();
 
     if (pestanas_.empty()) {
+        activa_ = -1;
         dibujarEstadoVacio();
         return;
     }
@@ -620,10 +658,24 @@ void EditorTextoInterface::contentGUI() {
         }
     }
 
+    // Estilo propio de las pestanas de documentos: marca clara del archivo
+    // abierto con linea superior de acento y contraste visible aunque el foco
+    // viva dentro del area de codigo (BeginChild).
+    const ImVec4 acento = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
+    const Widgets::Paleta pal = Widgets::paleta();
+    const ImVec4 tabActiva(
+        pal.ventana.x + (acento.x - pal.ventana.x) * 0.22f,
+        pal.ventana.y + (acento.y - pal.ventana.y) * 0.22f,
+        pal.ventana.z + (acento.z - pal.ventana.z) * 0.22f, 1.0f);
     Widgets::comenzarEstiloPestanas();
+    ImGui::PushStyleColor(ImGuiCol_TabSelected, tabActiva);
+    ImGui::PushStyleColor(ImGuiCol_TabDimmedSelected, tabActiva);
+    ImGui::PushStyleColor(ImGuiCol_TabSelectedOverline, ImVec4(acento.x, acento.y, acento.z, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_TabDimmedSelectedOverline, ImVec4(acento.x, acento.y, acento.z, 0.90f));
     if (ImGui::BeginTabBar("##documentos",
                            ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_AutoSelectNewTabs |
-                               ImGuiTabBarFlags_FittingPolicyScroll)) {
+                               ImGuiTabBarFlags_FittingPolicyScroll |
+                               ImGuiTabBarFlags_DrawSelectedOverline)) {
         int cerrarSinCambios = -1;
         for (std::size_t i = 0; i < pestanas_.size(); ++i) {
             Pestana& pestana = *pestanas_[i];
@@ -694,6 +746,7 @@ void EditorTextoInterface::contentGUI() {
         ImGui::EndTabBar();
         if (cerrarSinCambios >= 0) cerrar(static_cast<std::size_t>(cerrarSinCambios));
     }
+    ImGui::PopStyleColor(4);
     Widgets::terminarEstiloPestanas();
     dibujarModalCerrar();
 }
@@ -702,6 +755,10 @@ void EditorTextoInterface::printGUI() {
     if (!stateGUI) return;
     Widgets::comenzarEstilo();
     ImGui::SetNextWindowSize(ImVec2(Ui::px(760.0f), Ui::px(520.0f)), ImGuiCond_FirstUseEver);
+    if (traerAlFrente_) {
+        ImGui::SetNextWindowFocus();
+        traerAlFrente_ = false;
+    }
     const bool mostrar = ImGui::Begin(WindowNames::titulo(nameGUI).c_str(), &stateGUI, flagGUI);
     if (mostrar) contentGUI();
     ImGui::End();

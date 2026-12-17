@@ -2353,7 +2353,9 @@ add_executable(scripts-runtime-tests
     ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosTareas.cpp
     ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosRed.cpp
     ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosEscenas.cpp
+    ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosEventos.cpp
     ${SRC_DIR}/Behaviour/AvisosEscenaScript.cpp
+    ${SRC_DIR}/Behaviour/EventosScript.cpp
     ${SRC_DIR}/Behaviour/DatosPartida.cpp
     ${SRC_DIR}/Red/ProtocoloRed.cpp
     ${SRC_DIR}/Red/SesionRed.cpp
@@ -2475,11 +2477,15 @@ if(FUNSHI_JAVA)
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosTareas.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosRed.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosEscenas.cpp
+        ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosEventos.cpp
+        ${SRC_DIR}/Behaviour/Backends/BackendJavaSdkEventos.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendKotlin.cpp
         ${SRC_DIR}/Behaviour/ScriptRuntime.cpp
         ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosRed.cpp
         ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosEscenas.cpp
+        ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosEventos.cpp
         ${SRC_DIR}/Behaviour/AvisosEscenaScript.cpp
+        ${SRC_DIR}/Behaviour/EventosScript.cpp
         ${SRC_DIR}/Behaviour/DatosPartida.cpp
         ${SRC_DIR}/Red/ProtocoloRed.cpp
         ${SRC_DIR}/Red/SesionRed.cpp
@@ -2526,6 +2532,27 @@ if(FUNSHI_JAVA)
     endif()
     add_test(NAME scripts-java-tests COMMAND scripts-java-tests)
     set_tests_properties(scripts-java-tests PROPERTIES SKIP_RETURN_CODE 77 RESOURCE_LOCK jvm_scripts_cache)
+
+    # Pruebas end-to-end del sistema global de eventos y notificaciones de
+    # colision (Bullet + EventosScript + scripts Java independientes).
+    if(BUILD_ENGINE)
+        add_executable(eventos-colision-java-tests
+            ${FUNSHI_TESTS_CI_DIR}/EventosColisionJavaTests.cpp
+        )
+        target_include_directories(eventos-colision-java-tests PRIVATE
+            ${SRC_DIR} ${CMAKE_SOURCE_DIR}/External)
+        target_link_libraries(eventos-colision-java-tests PRIVATE funshi_engine)
+        set_target_properties(eventos-colision-java-tests PROPERTIES
+            CXX_STANDARD 17
+            CXX_STANDARD_REQUIRED ON
+            CXX_EXTENSIONS OFF
+        )
+        if(WIN32)
+            target_link_libraries(eventos-colision-java-tests PRIVATE ws2_32)
+        endif()
+        add_test(NAME eventos-colision-java-tests COMMAND eventos-colision-java-tests)
+        set_tests_properties(eventos-colision-java-tests PROPERTIES SKIP_RETURN_CODE 77 RESOURCE_LOCK jvm_scripts_cache)
+    endif()
 
     # Pruebas end-to-end del backend Kotlin (.kt sobre JVM compartida).
     if(BUILD_ENGINE)

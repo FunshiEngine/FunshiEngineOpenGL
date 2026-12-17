@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ScriptGameObjectDetalle.h"
+#include "ScriptServiciosEventos.h"
 #include "../Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../Scenes/Registro/PropiedadesEscenaRaiz.h"
 
@@ -125,6 +126,27 @@ int serviciosEscenaActualIndice() {
 
 bool serviciosExisteEscena(const char* nombre) {
     return nombre && g_escenas.existe && g_escenas.existe(g_escenas.contexto, nombre);
+}
+
+bool serviciosLlevarObjetoAEscena(void* objeto) {
+    return objeto && g_escenas.llevarObjeto &&
+           g_escenas.llevarObjeto(g_escenas.contexto, objeto);
+}
+
+bool serviciosMantenerObjetoEntreEscenas(void* objeto, bool mantener) {
+    return objeto && g_escenas.mantenerObjeto &&
+           g_escenas.mantenerObjeto(g_escenas.contexto, objeto, mantener);
+}
+
+bool serviciosEsObjetoPersistente(const void* objeto) {
+    return objeto && g_escenas.esPersistente &&
+           g_escenas.esPersistente(g_escenas.contexto, objeto);
+}
+
+bool serviciosObjetoValido(const void* objeto) {
+    if (!g_escena || !objeto) return false;
+    return g_escena->contains(
+        const_cast<GameObject*>(static_cast<const GameObject*>(objeto)));
 }
 
 void descartarPeticionesObjetos() {
@@ -309,7 +331,20 @@ const ScriptServices* tablaServicios() {
         /* .partidaClave      = */ SOLO_HILO_PRINCIPAL(serviciosPartidaClave),
         /* .partidaGuardar    = */ SOLO_HILO_PRINCIPAL(serviciosPartidaGuardar),
         /* .partidaCargar     = */ SOLO_HILO_PRINCIPAL(serviciosPartidaCargar),
-        /* .version           = */ 22,
+        /* --- v23 (runtime v29) --- */
+        /* .llevarObjetoAEscena = */ SOLO_HILO_PRINCIPAL(serviciosLlevarObjetoAEscena),
+        /* .mantenerObjetoEntreEscenas = */
+        SOLO_HILO_PRINCIPAL(serviciosMantenerObjetoEntreEscenas),
+        /* .esObjetoPersistente = */ SOLO_HILO_PRINCIPAL(serviciosEsObjetoPersistente),
+        /* --- v24 (runtime v30): sistema global de eventos --- */
+        /* .eventoSuscribir = */ SOLO_HILO_PRINCIPAL(serviciosEventoSuscribir),
+        /* .eventoDesuscribir = */ SOLO_HILO_PRINCIPAL(serviciosEventoDesuscribir),
+        /* .eventoPublicar = */ SOLO_HILO_PRINCIPAL(serviciosEventoPublicar),
+        /* .eventoEsDelMotor = */ SOLO_HILO_PRINCIPAL(serviciosEventoEsDelMotor),
+        /* .eventoCantidadSuscriptores = */
+        SOLO_HILO_PRINCIPAL(serviciosEventoCantidadSuscriptores),
+        /* .objetoValido = */ SOLO_HILO_PRINCIPAL(serviciosObjetoValido),
+        /* .version           = */ 24,
     };
     return &tabla;
 }

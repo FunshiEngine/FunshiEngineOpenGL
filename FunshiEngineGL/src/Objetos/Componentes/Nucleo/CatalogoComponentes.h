@@ -102,6 +102,12 @@ struct DescriptorComponente {
     // Solo vive en la raiz de la escena: no aparece en "Agregar componente",
     // no se puede quitar y la API de inspeccion no lo crea ni lo borra.
     bool soloRaiz = false;
+    // true si un mismo GameObject admite varias instancias de este componente
+    // (solo Script, InterfaceComponent e InterfazGrafica).
+    bool permiteMultiples = false;
+    // true si el componente deriva de Collider: un GameObject solo admite un
+    // Collider en total (RigidBody, render y gizmo asumen uno por objeto).
+    bool esCollider = false;
     // Crea el componente; nullptr si el requisito no se cumple.
     std::function<std::unique_ptr<Component>(GameObject&)> crear;
     // Crea el panel del inspector para un componente ya presente; vacio si el
@@ -127,6 +133,11 @@ public:
     // ("class X"/"struct X") y el alias retrocompatible. Devuelve nullptr si el
     // tipo no esta en el catalogo.
     const DescriptorComponente* buscar(const std::string& nombre) const;
+
+    // Indica si el objeto puede recibir una instancia nueva del componente dado
+    // segun la politica de unicidad (multiples solo Script / interfaces; a lo
+    // sumo un Collider en total por objeto; resto unico por tipo).
+    bool puedeAgregar(const GameObject& objeto, const std::string& tipo) const;
 
 private:
     CatalogoComponentes();

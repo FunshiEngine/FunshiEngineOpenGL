@@ -121,3 +121,78 @@ void transformPorCapa(const std::string& base, const std::string& rutaTileset) {
               std::fabs(rc1->escala[1] - 0.5f) < 1e-5f,
           "el transform local de cada capa sobrevive la serializacion y recarga");
 }
+
+void colisionesDinamicasPorTile(const std::string& base, const std::string& rutaTileset) {
+    // Copiar el tileset de prueba para no mutar el compartido por otros tests.
+    const std::string rutaCopia = base + "/tileset_dinamico.json";
+    {
+        std::ifstream in(rutaTileset, std::ios::binary);
+        std::ofstream out(rutaCopia, std::ios::binary | std::ios::trunc);
+        out << in.rdbuf();
+    }
+
+    auto obj = GameObjectFactory::createSimpleObject(nullptr, "MapaDinamico");
+    obj->addComponent(std::unique_ptr<Component>(new Tilemap()));
+    Tilemap* tm = obj->getComponent<Tilemap>();
+    tm->setRutaTileset(rutaCopia);
+    const int capa = tm->agregarCapa("Col", 4, 2, true);
+
+    obj->addComponent(std::unique_ptr<Component>(
+        new TilemapCollider(5.0f, obj->getComponent<Transform>(), obj.get())));
+    TilemapCollider* col = obj->getComponent<TilemapCollider>();
+
+    // Asignar colision de rectangulo al tile 1 y poligono (rampa) al tile 2.
+    ColisionTile rect;
+    rect.tipo = TipoColisionTile::Rectangulo;
+    rect.minX = 0.0f;
+    rect.minY = 0.5f;
+    rect.maxX = 1.0f;
+    rect.maxY = 1.0f;
+    CHECK(tm->fijarColisionTile(1, rect, true), "se asigna rectangulo al tile 1 y se guarda en JSON");
+
+    ColisionTile rampa;
+    rampa.tipo = TipoColisionTile::Poligono;
+    rampa.vertices = {{0.0f, 1.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}};
+    CHECK(tm->fijarColisionTile(2, rampa, true), "se asigna poligono rampa al tile 2 y se guarda en JSON");
+
+    // Verificar persistencia al recargar el .tileset.json desde disco.
+    Tileset recargado;
+    std::string error;
+    CHECK(cargarTilesetDesdeJson(rutaCopia, recargado, error),
+          "el tileset guardado con colisiones dinamicas se recarga sin error");
+    const ColisionTile c1 = recargado.colisionDe(1);
+    const ColisionTile c2 = recargado.colisionDe(2);
+    CHECK(c1.tipo == TipoColisionTile::Rectangulo &&
+              std::fabs(c1.minY - 0.5f) < 1e-4f && std::fabs(c1.maxY - 1.0f) < 1e-4f,
+          "el rectangulo del tile 1 sobrevive la recarga JSON");
+    CHECK(c2.tipo == TipoColisionTile::Poligono && c2.vertices.size() == 3 &&
+              std::fabs(c2.vertices[1].x - 1.0f) < 1e-4f &&
+              std::fabs(c2.vertices[1].y - 0.0f) < 1e-4f,
+          "el poligono rampa del tile 2 sobrevive la recarga JSON");
+
+    // Pintar los tiles y verificar sincronizar() + formas Bullet generadas.
+    tm->pintar(capa, 0, 0, 1);  // rectangulo
+    tm->pintar(capa, 1, 0, 2);  // poligono
+    CHECK(col->sincronizar(), "sincronizar detecta cambios de revision del Tilemap");
+    CHECK(!col->sincronizar(), "una segunda llamada sin cambios no invalida de nuevo");
+
+    auto* comp = TiposShapeBullet::comoCompuesta(col->getCollisionShape());
+    CHECK(comp && comp->getNumChildShapes() == 2,
+          "la shape compuesta tiene 2 formas (1 caja rectangulo + 1 convex hull poligono)");
+    if (comp && comp->getNumChildShapes() == 2) {
+        auto* caja = TiposShapeBullet::comoCaja(comp->getChildShape(0));
+        CHECK(caja != nullptr && std::fabs(caja->getHalfExtentsWithMargin().y() - 0.25f) < 0.05f,
+              "el rectangulo media-altura produce una btBoxShape de mitad Y = 0.25");
+        CHECK(comp->getChildShape(1)->getShapeType() == CONVEX_HULL_SHAPE_PROXYTYPE,
+              "el poligono produce un btConvexHullShape");
+    }
+
+    // Quitar colision del tile 1 dinamicamente actualiza revision y reduce shapes a 1.
+    ColisionTile ninguna;
+    ninguna.tipo = TipoColisionTile::Ninguna;
+    CHECK(tm->fijarColisionTile(1, ninguna, true), "quitar colision del tile 1 se persiste");
+    CHECK(col->sincronizar(), "sincronizar detecta la edicion de colision del tile");
+    auto* comp2 = TiposShapeBullet::comoCompuesta(col->getCollisionShape());
+    CHECK(comp2 && comp2->getNumChildShapes() == 1,
+          "al quitar colision al tile 1 queda solo la forma del poligono");
+}

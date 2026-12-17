@@ -230,6 +230,7 @@ void SettingsScript::showDataComponent() {
             camb = editarLista<bool>(def.nombre, valor.como<std::vector<bool>>(), false, [](auto&& elemento) {
                 bool dato = elemento;
                 if (!ImGui::Checkbox("##v", &dato)) return false;
+                Widgets::notificarEdicion();
                 elemento = dato;
                 return true;
             });

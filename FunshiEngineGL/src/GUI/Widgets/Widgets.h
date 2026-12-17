@@ -25,6 +25,7 @@
 // caja con su cabecera. Solo necesitan el contexto de ImGui (se prueban sin
 // ventana, ver tests/WidgetsTests.cpp).
 
+#include <cstdint>
 #include <imgui.h>
 
 namespace Widgets {
@@ -45,8 +46,12 @@ struct Edicion {
     explicit operator bool() const { return cambio; }
 };
 
-// Fuente de los titulos de las cajas (Noto Sans Bold). Sin fijar, se usa la
-// fuente vigente.
+// Contador global de ediciones disparadas por controles de Widgets (casillas,
+// campos numericos, combos, ejes, colores, etc.). El Inspector lo lee antes y
+// despues de dibujar cada panel para marcar automaticamente el objeto como
+// modificado (dirty) y no perder cambios al guardar o cambiar de escena.
+std::uint64_t contadorEdiciones() noexcept;
+void notificarEdicion() noexcept;
 void fijarFuenteTitulo(ImFont* fuente);
 // Fuente de los titulos (negrita); la actual si no se fijo ninguna.
 ImFont* fuenteNegrita();
@@ -279,8 +284,10 @@ int migas(const char* id, const char* const* partes, int cantidad, ImTextureID i
 
 // Tarjeta del panel Contenido: caja con el icono arriba, el nombre y el tipo
 // en gris. Solo dibuja; el elemento (boton invisible) lo pone el panel.
+// abierto/activo marcan los archivos actualmente abiertos en el editor.
 void tarjeta(const ImVec2& minimo, const ImVec2& maximo, ImTextureID icono, const char* nombre,
-             const char* tipo, bool seleccionada, bool encima);
+             const char* tipo, bool seleccionada, bool encima, bool abierto = false,
+             bool activo = false);
 
 // Menus desplegables redondeados, con fondo gris y filas con aire. Va
 // alrededor de la barra de menus (y de cualquier menu contextual).

@@ -541,8 +541,7 @@ void GameScene::pintarPanelSceneView() {
         const ImVec2 pos = ImGui::GetCursorScreenPos();
         const ImVec2 avail = ImGui::GetContentRegionAvail();
         sceneViewHovered_ = ImGui::IsWindowHovered(
-            ImGuiHoveredFlags_AllowWhenBlockedByActiveItem |
-            ImGuiHoveredFlags_AllowWhenBlockedByPopup);
+            ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
         sceneViewDrawList_ = ImGui::GetWindowDrawList();
 
         ImTextureID tex = ImTextureID_Invalid;

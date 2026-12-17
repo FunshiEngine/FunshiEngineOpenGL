@@ -52,6 +52,7 @@ class Transform;
 class GUIManager;
 class GameObject;
 class PhysicsEngine;
+class DetectorColisionesSinCuerpo;
 class PropiedadesEscena;
 class SceneMenuBarInterface;
 class SceneRegistry;
@@ -110,6 +111,7 @@ private:
     float menuViewportY_ = 0.0f;
     std::unique_ptr<SceneRegistry> sceneRegistry;
     std::unique_ptr<PhysicsEngine> phisics;
+    std::unique_ptr<DetectorColisionesSinCuerpo> detectorColisionesSinCuerpo_;
     // Ultima gravedad de la escena empujada al motor de fisica.
     const PhysicsEngine* fisicaSincronizada_ = nullptr;
     const PropiedadesEscena* propiedadesSincronizadas_ = nullptr;
@@ -263,6 +265,12 @@ private:
     bool cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena);
     // Deja la escena cargada lista para jugar (cuerpos, seleccion, camara).
     void prepararEscenaCargadaJuego(int camaraActivaId, bool preservarEstado = false);
+    // Transferencia puntual y persistencia de instancias vivas entre escenas.
+    std::vector<GameObject*> objetosALlevarEscena_;
+    std::vector<GameObject*> objetosPersistentesEscena_;
+    bool llevarObjetoAEscena(GameObject* objeto);
+    bool mantenerObjetoEntreEscenas(GameObject* objeto, bool mantener);
+    bool esObjetoPersistente(const GameObject* objeto) const;
     // Viewport principal embebido en el panel dockable "Scene view".
     std::unique_ptr<RenderTarget> sceneViewTarget_;
     float sceneViewX_ = 0.0f;
