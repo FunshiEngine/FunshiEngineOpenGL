@@ -285,6 +285,49 @@ std::string directorioDatosPorUsuario() {
     return directorioDatosUsuario();
 }
 
+namespace {
+
+std::string& nombreJuegoGuardado() {
+    static std::string nombre;
+    return nombre;
+}
+
+std::string sanitizarNombreGuardado(const std::string& texto) {
+    std::string limpio;
+    limpio.reserve(texto.size());
+    for (unsigned char c : texto) {
+        if (std::isalnum(c) || c == '-' || c == '_') {
+            limpio.push_back(static_cast<char>(c));
+        } else if (c == ' ' || c == '.') {
+            limpio.push_back('_');
+        }
+    }
+    return limpio.empty() ? std::string("Juego") : limpio;
+}
+
+}  // namespace
+
+void fijarNombreJuegoActual(const std::string& nombreJuego) {
+    nombreJuegoGuardado() = nombreJuego;
+}
+
+std::string directorioGuardadoJuego(const std::string& nombreJuego) {
+    if (const char* envSave = std::getenv("FUNSHI_SAVE_DIR");
+        envSave && *envSave) {
+        std::error_code ec;
+        fs::path p = fs::u8path(envSave);
+        if (!p.is_absolute()) p = fs::absolute(p, ec);
+        return ec ? std::string(envSave) : p.lexically_normal().string();
+    }
+    const std::string elegido =
+        !nombreJuego.empty() ? nombreJuego : nombreJuegoGuardado();
+    const std::string subcarpeta = sanitizarNombreGuardado(elegido);
+    std::string base = directorioDatosUsuario();
+    if (base.empty()) base = baseResuelta();
+    if (base.empty()) base = ".";
+    return (fs::u8path(base) / "Saves" / subcarpeta).lexically_normal().string();
+}
+
 std::string directorioFunshiHome() {
     return funshiHomeResuelto();
 }

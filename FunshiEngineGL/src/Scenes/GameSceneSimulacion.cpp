@@ -339,6 +339,7 @@ void GameScene::limpiarRuntimeSimulacion(bool finPartida) {
     if (finPartida) {
         objetosALlevarEscena_.clear();
         objetosPersistentesEscena_.clear();
+        persistentesUnicosEscena_.clear();
         FunshiRed::RedScripts::global().desconectar();
         FunshiRed::RedScripts::global().quitarDe(nullptr);
         // Los datos de la partida duran lo que dura el juego.

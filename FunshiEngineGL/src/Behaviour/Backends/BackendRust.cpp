@@ -54,6 +54,8 @@ using FnInyectarJson = void (*)(void*, const char*);
 struct DatosRust {
     FnDestruir destruir = nullptr;
     FnIniciar iniciar = nullptr;
+    FnIniciar activar = nullptr;
+    FnIniciar desactivar = nullptr;
     FnActualizar actualizar = nullptr;
     FnDetener detener = nullptr;
     FnContacto contacto = nullptr;
@@ -279,6 +281,8 @@ bool BackendRust::compilarYCargar(const std::string& fuente,
     const auto fnCrear = reinterpret_cast<FnCrear>(sym("funshi_rs_crear"));
     const auto fnDestruir = reinterpret_cast<FnDestruir>(sym("funshi_rs_destruir"));
     const auto fnIniciar = reinterpret_cast<FnIniciar>(sym("funshi_rs_iniciar"));
+    const auto fnActivar = reinterpret_cast<FnIniciar>(sym("funshi_rs_activar"));
+    const auto fnDesactivar = reinterpret_cast<FnIniciar>(sym("funshi_rs_desactivar"));
     const auto fnActualizar = reinterpret_cast<FnActualizar>(sym("funshi_rs_actualizar"));
     const auto fnDetener = reinterpret_cast<FnDetener>(sym("funshi_rs_detener"));
     const auto fnContacto = reinterpret_cast<FnContacto>(sym("funshi_rs_contacto"));
@@ -306,6 +310,8 @@ bool BackendRust::compilarYCargar(const std::string& fuente,
     auto* datos = new DatosRust();
     datos->destruir = fnDestruir;
     datos->iniciar = fnIniciar;
+    datos->activar = fnActivar;
+    datos->desactivar = fnDesactivar;
     datos->actualizar = fnActualizar;
     datos->detener = fnDetener;
     datos->contacto = fnContacto;
@@ -378,6 +384,21 @@ void BackendRust::llamarInicio(ComportamientoCargado& comportamiento,
     if (!comportamiento.valido() || comportamiento.falloRuntime) return;
     auto* datos = static_cast<DatosRust*>(comportamiento.datos);
     if (datos && datos->iniciar) datos->iniciar(comportamiento.instancia, owner);
+}
+
+void BackendRust::llamarActivar(ComportamientoCargado& comportamiento,
+                                GameObject* owner) {
+    if (!comportamiento.valido() || comportamiento.falloRuntime) return;
+    auto* datos = static_cast<DatosRust*>(comportamiento.datos);
+    if (datos && datos->activar) datos->activar(comportamiento.instancia, owner);
+}
+
+void BackendRust::llamarDesactivar(ComportamientoCargado& comportamiento,
+                                   GameObject* owner) {
+    if (!comportamiento.valido() || comportamiento.falloRuntime) return;
+    auto* datos = static_cast<DatosRust*>(comportamiento.datos);
+    if (datos && datos->desactivar)
+        datos->desactivar(comportamiento.instancia, owner);
 }
 
 void BackendRust::llamarActualizar(ComportamientoCargado& comportamiento,

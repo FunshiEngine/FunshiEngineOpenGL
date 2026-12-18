@@ -311,4 +311,47 @@ void probarHotReloadVersionadoYConcurrencia(const fs::path& dir) {
           "compilacion concurrente comparte artefacto y ejecuta 333 en ambos");
     ScriptRuntime::descargar(h1, nullptr);
     ScriptRuntime::descargar(h2, nullptr);
+
+    // 3. Callbacks onEnable / onDisable via ScriptRuntime::llamarActivar/Desactivar.
+    const std::string fuenteCiclo = (dir / "CicloEnableDisable.cpp").string();
+    escribirFuente(
+        fuenteCiclo,
+        "#include \"Behaviour/IScriptBehaviour.h\"\n"
+        "class FUNSHI_NOMBRE_CLASE : public IScriptBehaviour {\n"
+        "public:\n"
+        "    int activaciones = 0;\n"
+        "    int desactivaciones = 0;\n"
+        "    REFLECT_INICIO(FUNSHI_NOMBRE_CLASE)\n"
+        "        REFLECT_CAMPO(activaciones)\n"
+        "        REFLECT_CAMPO(desactivaciones)\n"
+        "    REFLECT_FIN\n"
+        "    void onStart(GameObject*) override {}\n"
+        "    void onEnable(GameObject*) override { ++activaciones; }\n"
+        "    void onDisable(GameObject*) override { ++desactivaciones; }\n"
+        "    void onUpdate(GameObject*, float) override {}\n"
+        "    std::vector<::ReflejoScripts::DefCampo>\n"
+        "    camposReflejados() const override { return reflexion(); }\n"
+        "};\n"
+        "extern \"C\" IScriptBehaviour* FUNSHI_CREAR_COMPORTAMIENTO(\n"
+        "    const MotorScript::ApiScriptGameObject*) {\n"
+        "    return new FUNSHI_NOMBRE_CLASE();\n"
+        "}\n");
+    ComportamientoCargado ciclo;
+    std::string errCiclo;
+    CHECK(ScriptRuntime::compilarYCargar(fuenteCiclo, "CicloEnableDisable",
+                                         ciclo, errCiclo),
+          "compila script con onEnable/onDisable");
+    ScriptRuntime::llamarInicio(ciclo, nullptr);
+    ScriptRuntime::llamarActivar(ciclo, nullptr);
+    ScriptRuntime::llamarDesactivar(ciclo, nullptr);
+    ScriptRuntime::llamarActivar(ciclo, nullptr);
+    int act = -1;
+    int des = -1;
+    for (const auto& v : extraerCampos(ciclo)) {
+        if (v.nombre == "activaciones") act = v.como<int>();
+        if (v.nombre == "desactivaciones") des = v.como<int>();
+    }
+    CHECK(act == 2 && des == 1,
+          "onEnable/onDisable se invocan y contabilizan correctamente (2 / 1)");
+    ScriptRuntime::descargar(ciclo, nullptr);
 }

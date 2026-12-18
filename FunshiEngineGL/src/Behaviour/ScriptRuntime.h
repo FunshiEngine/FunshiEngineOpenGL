@@ -47,6 +47,8 @@ public:
     static void descargar(ComportamientoCargado& c);
     static void descargar(ComportamientoCargado& c, GameObject* owner);
     static void llamarInicio(ComportamientoCargado& c, GameObject* owner);
+    static void llamarActivar(ComportamientoCargado& c, GameObject* owner);
+    static void llamarDesactivar(ComportamientoCargado& c, GameObject* owner);
     static void llamarActualizar(ComportamientoCargado& c, GameObject* owner,
                                  float deltaTime);
     static void llamarDetener(ComportamientoCargado& c, GameObject* owner);

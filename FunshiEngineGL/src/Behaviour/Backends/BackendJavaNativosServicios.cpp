@@ -55,6 +55,35 @@ jboolean nativoReproducirMusica(JNIEnv* env, jclass, jstring ruta, jfloat volume
                : JNI_FALSE;
 }
 
+jboolean nativoReproducirMusicaBucle(JNIEnv* env, jclass, jstring ruta,
+                                     jfloat volumen, jfloat fundido,
+                                     jboolean bucle) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (!srv || srv->version < 26 || !srv->reproducirMusicaBucle || !ruta)
+        return JNI_FALSE;
+    const std::string archivo = leerCadena(env, ruta);
+    return srv->reproducirMusicaBucle(archivo.c_str(), volumen, fundido,
+                                      bucle == JNI_TRUE)
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jstring nativoMusicaActual(JNIEnv* env, jclass) {
+    const auto* srv = MotorScript::tablaServicios();
+    const char* ruta =
+        (srv && srv->version >= 26 && srv->musicaActual) ? srv->musicaActual()
+                                                         : "";
+    return env->NewStringUTF(ruta ? nuevoNombreUTF8(ruta).c_str() : "");
+}
+
+jboolean nativoMusicaSonando(JNIEnv*, jclass) {
+    const auto* srv = MotorScript::tablaServicios();
+    return (srv && srv->version >= 26 && srv->musicaSonando &&
+            srv->musicaSonando())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
 void nativoDetenerMusica(JNIEnv*, jclass, jfloat fundido) {
     MotorScript::tablaServicios()->detenerMusica(fundido);
 }
@@ -68,6 +97,15 @@ jlong nativoObjetoPorNombre(JNIEnv* env, jclass, jstring nombre) {
     const std::string texto = leerCadena(env, nombre);
     return static_cast<jlong>(reinterpret_cast<intptr_t>(
         MotorScript::tablaServicios()->objetoPorNombre(texto.c_str())));
+}
+
+jlong nativoObjetoActivoPorNombre(JNIEnv* env, jclass, jstring nombre) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (!srv || srv->version < 26 || !srv->objetoActivoPorNombre || !nombre)
+        return 0;
+    const std::string texto = leerCadena(env, nombre);
+    return static_cast<jlong>(reinterpret_cast<intptr_t>(
+        srv->objetoActivoPorNombre(texto.c_str())));
 }
 
 jlong nativoObjetoPorId(JNIEnv*, jclass, jint id) {
@@ -667,4 +705,26 @@ jfloat nativoNieblaFin(JNIEnv*, jclass) {
 
 void nativoFijarDistanciaNiebla(JNIEnv*, jclass, jfloat inicio, jfloat fin) {
     MotorScript::tablaServicios()->fijarDistanciaNiebla(inicio, fin);
+}
+
+jboolean nativoInterfazNativaAlgunBotonSostenido(JNIEnv*, jclass,
+                                                 jlong interfaz) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (!srv || srv->version < 26 || !srv->interfazNativaAlgunBotonSostenido)
+        return JNI_FALSE;
+    return srv->interfazNativaAlgunBotonSostenido(comoObjeto(interfaz))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoInterfazCapaAlgunBotonSostenido(JNIEnv* env, jclass, jlong ig,
+                                               jstring idCapa) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (!srv || srv->version < 26 || !srv->interfazCapaAlgunBotonSostenido ||
+        !idCapa)
+        return JNI_FALSE;
+    const std::string capa = leerCadena(env, idCapa);
+    return srv->interfazCapaAlgunBotonSostenido(comoObjeto(ig), capa.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
 }

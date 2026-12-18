@@ -163,6 +163,18 @@ void ScriptRuntime::llamarInicio(ComportamientoCargado& c, GameObject* owner) {
         backend->llamarInicio(c, owner);
 }
 
+void ScriptRuntime::llamarActivar(ComportamientoCargado& c, GameObject* owner) {
+    TareasScript::DuenoEnCurso dueno(c.instancia);
+    if (BackendScript* backend = backendPara(c.lenguaje))
+        backend->llamarActivar(c, owner);
+}
+
+void ScriptRuntime::llamarDesactivar(ComportamientoCargado& c, GameObject* owner) {
+    TareasScript::DuenoEnCurso dueno(c.instancia);
+    if (BackendScript* backend = backendPara(c.lenguaje))
+        backend->llamarDesactivar(c, owner);
+}
+
 void ScriptRuntime::llamarActualizar(ComportamientoCargado& c, GameObject* owner,
                                      float deltaTime) {
     TareasScript::DuenoEnCurso dueno(c.instancia);

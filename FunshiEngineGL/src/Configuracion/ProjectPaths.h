@@ -47,6 +47,15 @@ std::string rutaEjecutable();
 // Vacia si el proceso no tiene carpeta de usuario definida.
 std::string directorioDatosPorUsuario();
 
+// Nombre logico del proyecto/juego activo para derivar su subcarpeta de
+// guardado portable cuando no existe FUNSHI_SAVE_DIR.
+void fijarNombreJuegoActual(const std::string& nombreJuego);
+
+// Carpeta portable de guardado para scripts y datos de partida:
+//   1. Variable de entorno FUNSHI_SAVE_DIR (Android internalDataPath / override).
+//   2. <directorioDatosPorUsuario()>/Saves/<nombreSanitizado>.
+std::string directorioGuardadoJuego(const std::string& nombreJuego = "");
+
 // Raiz compartida del ecosistema FunshiEngine (FUNSHI_HOME):
 //   1. Variable de entorno FUNSHI_HOME (si esta definida)
 //   2. Windows: %LOCALAPPDATA%\FunshiEngine (respaldo %APPDATA%\FunshiEngine)

@@ -285,6 +285,9 @@ void GameScene::update(float value) {
         // pedido para el hilo principal y esperas cumplidas, antes de los
         // onUpdate. En pausa no avanzan.
         ScriptRuntime::tareas().procesar(value);
+        // Sincronizar onEnable/onDisable incluso sobre objetos inactivos
+        // (GameObject::update salta los desactivados).
+        sincronizarScriptsActivosEscena();
         auto* gameObjects = getGameObjectsScene();
         if (!gameObjects->isEmpty()) {
             Position<GameObject*>* pos = gameObjects->first();

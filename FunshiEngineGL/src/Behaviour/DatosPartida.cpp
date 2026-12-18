@@ -135,16 +135,19 @@ std::vector<std::string> DatosPartida::claves() const {
     return salida;
 }
 
-bool DatosPartida::guardar(const std::string& ruta, std::string* error) const {
+std::string DatosPartida::serializarJson() const {
+    nlohmann::json todo = nlohmann::json::object();
+    for (const auto& par : valores_) todo[par.first] = par.second;
+    return todo.dump(2, ' ', false, nlohmann::json::error_handler_t::replace);
+}
+
+bool DatosPartida::escribirTextoAtomico(const std::string& ruta,
+                                        const std::string& texto,
+                                        std::string* error) {
     if (ruta.empty()) {
         fallo(error, "falta la ruta del archivo");
         return false;
     }
-    nlohmann::json todo = nlohmann::json::object();
-    for (const auto& par : valores_) todo[par.first] = par.second;
-    const std::string texto =
-        todo.dump(2, ' ', false, nlohmann::json::error_handler_t::replace);
-
     std::error_code ec;
     const fs::path destino = fs::u8path(ruta);
     if (destino.has_parent_path()) fs::create_directories(destino.parent_path(), ec);
@@ -179,6 +182,14 @@ bool DatosPartida::guardar(const std::string& ruta, std::string* error) const {
         return false;
     }
     return true;
+}
+
+bool DatosPartida::guardar(const std::string& ruta, std::string* error) const {
+    if (ruta.empty()) {
+        fallo(error, "falta la ruta del archivo");
+        return false;
+    }
+    return escribirTextoAtomico(ruta, serializarJson(), error);
 }
 
 bool DatosPartida::cargar(const std::string& ruta, std::string* error) {

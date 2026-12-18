@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../Configuracion/ProjectPaths.h"
 
 GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& backend)
     : managerGUI(manager),
@@ -119,6 +120,7 @@ GameScene::~GameScene() {
 }
 
 void GameScene::configurarProyecto(const std::string& nombreProyecto) {
+    ProjectPaths::fijarNombreJuegoActual(nombreProyecto);
     std::error_code ec;
     std::filesystem::create_directories(
         EditorConfig::directorioMemory(nombreProyecto), ec);

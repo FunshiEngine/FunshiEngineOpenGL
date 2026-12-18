@@ -42,6 +42,7 @@ private:
     std::vector<ReflejoScripts::ValorCampo> valores_;
     bool cargado_ = false;  // ya se intento cargar el fuente actual
     bool arrancado_ = false; // onStart ya fue invocado (en play mode)
+    bool activoEnPlay_ = false; // ultimo estado activo notificado via onEnable/onDisable
     // En play mode la recompilacion la agenda GameScene (cola con progreso
     // visible en la barra de estado): mientras esta en cola, actualizar() no
     // compila inline y deja que la cola lo haga.
@@ -85,6 +86,7 @@ public:
 
     // Carga/ejecucion
     void iniciarSiNecesario(GameObject* owner);
+    void sincronizarEstadoActivo(GameObject* owner);
     void actualizar(GameObject* owner, float deltaTime);
     void detener(GameObject* owner);
     void notificarContacto(GameObject* owner, Collider* propio,

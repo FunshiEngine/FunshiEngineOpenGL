@@ -62,6 +62,16 @@ public:
 
     virtual void llamarInicio(ComportamientoCargado& comportamiento,
                               GameObject* owner) = 0;
+    virtual void llamarActivar(ComportamientoCargado& comportamiento,
+                               GameObject* owner) {
+        (void)comportamiento;
+        (void)owner;
+    }
+    virtual void llamarDesactivar(ComportamientoCargado& comportamiento,
+                                  GameObject* owner) {
+        (void)comportamiento;
+        (void)owner;
+    }
     virtual void llamarActualizar(ComportamientoCargado& comportamiento,
                                   GameObject* owner, float deltaTime) = 0;
     virtual void llamarDetener(ComportamientoCargado& comportamiento,

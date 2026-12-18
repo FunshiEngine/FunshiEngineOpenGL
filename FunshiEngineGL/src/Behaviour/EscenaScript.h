@@ -69,6 +69,13 @@ public:
     bool mantenerEntreEscenas(void* objeto, bool mantener = true) const {
         return v23() && objeto && s_->mantenerObjetoEntreEscenas(objeto, mantener);
     }
+    // Marca una instancia persistente con clave unica: si ya existe otra
+    // instancia viva con la misma clave, desactiva y destruye el duplicado y
+    // devuelve false.
+    bool mantenerUnico(void* objeto, const std::string& clave) const {
+        return v26() && objeto && !clave.empty() &&
+               s_->mantenerObjetoUnicoEntreEscenas(objeto, clave.c_str());
+    }
     bool esPersistente(const void* objeto) const {
         return v23() && objeto && s_->esObjetoPersistente(objeto);
     }
@@ -104,6 +111,7 @@ private:
 
     bool v22() const { return s_ && s_->version >= 22; }
     bool v23() const { return s_ && s_->version >= 23; }
+    bool v26() const { return s_ && s_->version >= 26; }
     static std::string texto(const char* t) { return t ? std::string(t) : std::string(); }
 
     struct Oyente {
@@ -196,8 +204,45 @@ public:
     bool cargar(const std::string& ruta) const {
         return s_ && s_->partidaCargar(ruta.c_str());
     }
+    // Directorio portable de guardado del juego (v26).
+    std::string directorioGuardado() const {
+        if (!s_ || s_->version < 26 || !s_->directorioGuardado) return {};
+        const char* p = s_->directorioGuardado();
+        return p ? std::string(p) : std::string();
+    }
+    // Guarda o carga en la carpeta portable de usuario (ruta relativa sin '..').
+    bool guardarEnUsuario(const std::string& nombreArchivoRelativo) const {
+        return s_ && s_->version >= 26 && s_->partidaGuardarEnUsuario &&
+               s_->partidaGuardarEnUsuario(nombreArchivoRelativo.c_str());
+    }
+    bool cargarDeUsuario(const std::string& nombreArchivoRelativo) const {
+        return s_ && s_->version >= 26 && s_->partidaCargarDeUsuario &&
+               s_->partidaCargarDeUsuario(nombreArchivoRelativo.c_str());
+    }
+    // Variante asincrona de guardarEnUsuario: serializa en el hilo principal,
+    // escribe en segundo plano y entrega el resultado en el hilo principal.
+    int guardarEnUsuarioAsincrono(const std::string& nombreArchivoRelativo,
+                                  std::function<void(bool)> alTerminar = {}) const {
+        if (!s_ || s_->version < 26 || !s_->partidaGuardarEnUsuarioAsincrono)
+            return 0;
+        if (!alTerminar) {
+            return s_->partidaGuardarEnUsuarioAsincrono(
+                nombreArchivoRelativo.c_str(), nullptr, nullptr, nullptr);
+        }
+        auto* cb = new CallbackGuardado{std::move(alTerminar)};
+        return s_->partidaGuardarEnUsuarioAsincrono(
+            nombreArchivoRelativo.c_str(), &CallbackGuardado::llamar,
+            &CallbackGuardado::liberar, cb);
+    }
 
 private:
+    struct CallbackGuardado {
+        std::function<void(bool)> f;
+        static void llamar(void* d, bool ok) {
+            static_cast<CallbackGuardado*>(d)->f(ok);
+        }
+        static void liberar(void* d) { delete static_cast<CallbackGuardado*>(d); }
+    };
     const ScriptServices* s_;
 };
 

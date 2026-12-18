@@ -143,6 +143,28 @@ void BackendJava::llamarInicio(ComportamientoCargado& comportamiento,
     informarExcepcion(comportamiento, entorno(), "iniciar");
 }
 
+void BackendJava::llamarActivar(ComportamientoCargado& comportamiento,
+                                GameObject* owner) {
+    if (!comportamiento.valido() || comportamiento.falloRuntime) return;
+    auto* datos = static_cast<DatosJava*>(comportamiento.datos);
+    if (!datos || !datos->activar) return;
+    entorno()->CallVoidMethod(
+        static_cast<jobject>(comportamiento.instancia), datos->activar,
+        static_cast<jlong>(reinterpret_cast<intptr_t>(owner)));
+    informarExcepcion(comportamiento, entorno(), "alActivar");
+}
+
+void BackendJava::llamarDesactivar(ComportamientoCargado& comportamiento,
+                                   GameObject* owner) {
+    if (!comportamiento.valido() || comportamiento.falloRuntime) return;
+    auto* datos = static_cast<DatosJava*>(comportamiento.datos);
+    if (!datos || !datos->desactivar) return;
+    entorno()->CallVoidMethod(
+        static_cast<jobject>(comportamiento.instancia), datos->desactivar,
+        static_cast<jlong>(reinterpret_cast<intptr_t>(owner)));
+    informarExcepcion(comportamiento, entorno(), "alDesactivar");
+}
+
 void BackendJava::llamarActualizar(ComportamientoCargado& comportamiento,
                                    GameObject* owner, float deltaTime) {
     if (!comportamiento.valido() || comportamiento.falloRuntime) return;

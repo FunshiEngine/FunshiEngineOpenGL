@@ -328,3 +328,88 @@ jboolean nativoEsObjetoPersistente(JNIEnv*, jclass, jlong objeto) {
     return jb(s->esObjetoPersistente(
         reinterpret_cast<const void*>(static_cast<std::intptr_t>(objeto))));
 }
+
+jboolean nativoMantenerObjetoUnicoEntreEscenas(JNIEnv* env, jclass, jlong objeto,
+                                               jstring clave) {
+    const auto* s = srv();
+    if (!s || s->version < 26 || !s->mantenerObjetoUnicoEntreEscenas ||
+        objeto == 0 || !clave)
+        return JNI_FALSE;
+    const std::string k = leerTexto(env, clave);
+    return jb(s->mantenerObjetoUnicoEntreEscenas(
+        reinterpret_cast<void*>(static_cast<std::intptr_t>(objeto)), k.c_str()));
+}
+
+jstring nativoDirectorioGuardado(JNIEnv* env, jclass) {
+    const auto* s = srv();
+    const char* d = (s && s->version >= 26 && s->directorioGuardado)
+                        ? s->directorioGuardado()
+                        : nullptr;
+    return nuevaCadena(env, d ? d : "");
+}
+
+jboolean nativoPartidaGuardarEnUsuario(JNIEnv* env, jclass,
+                                       jstring nombreArchivoRelativo) {
+    const auto* s = srv();
+    if (!s || s->version < 26 || !s->partidaGuardarEnUsuario ||
+        !nombreArchivoRelativo)
+        return JNI_FALSE;
+    const std::string r = leerTexto(env, nombreArchivoRelativo);
+    return jb(s->partidaGuardarEnUsuario(r.c_str()));
+}
+
+jboolean nativoPartidaCargarDeUsuario(JNIEnv* env, jclass,
+                                      jstring nombreArchivoRelativo) {
+    const auto* s = srv();
+    if (!s || s->version < 26 || !s->partidaCargarDeUsuario ||
+        !nombreArchivoRelativo)
+        return JNI_FALSE;
+    const std::string r = leerTexto(env, nombreArchivoRelativo);
+    return jb(s->partidaCargarDeUsuario(r.c_str()));
+}
+
+namespace {
+
+void llamarAlGuardarJava(void* datos, bool ok) {
+    jobject cb = static_cast<jobject>(datos);
+    JNIEnv* env = envPrincipal();
+    if (!env || !cb) return;
+    jclass clase = env->GetObjectClass(cb);
+    jmethodID metodo = clase ? env->GetMethodID(clase, "listo", "(Z)V") : nullptr;
+    if (!metodo) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        if (clase) env->DeleteLocalRef(clase);
+        return;
+    }
+    env->CallVoidMethod(cb, metodo, ok ? JNI_TRUE : JNI_FALSE);
+    if (env->ExceptionCheck()) {
+        std::cerr << "[partida] el callback AlGuardar de Java lanzo una excepcion:\n";
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+    }
+    env->DeleteLocalRef(clase);
+}
+
+void soltarAlGuardarJava(void* datos) {
+    JNIEnv* env = envPrincipal();
+    if (env && datos) env->DeleteGlobalRef(static_cast<jobject>(datos));
+}
+
+}  // namespace
+
+jint nativoPartidaGuardarEnUsuarioAsincrono(JNIEnv* env, jclass,
+                                            jstring nombreArchivoRelativo,
+                                            jobject alTerminar) {
+    const auto* s = srv();
+    if (!s || s->version < 26 || !s->partidaGuardarEnUsuarioAsincrono ||
+        !nombreArchivoRelativo)
+        return 0;
+    const std::string r = leerTexto(env, nombreArchivoRelativo);
+    if (!alTerminar) {
+        return s->partidaGuardarEnUsuarioAsincrono(r.c_str(), nullptr, nullptr,
+                                                   nullptr);
+    }
+    jobject global = env->NewGlobalRef(alTerminar);
+    return s->partidaGuardarEnUsuarioAsincrono(r.c_str(), &llamarAlGuardarJava,
+                                               &soltarAlGuardarJava, global);
+}

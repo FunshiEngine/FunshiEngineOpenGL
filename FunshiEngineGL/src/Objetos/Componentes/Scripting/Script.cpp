@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ScriptDetalle.h"
+#include "../../GameObject.h"
 
 Script::~Script() {
     liberarComportamiento();
@@ -113,6 +114,10 @@ void Script::extraerValores() {
 void Script::recargar(GameObject* owner) {
     if (arrancado_) {
         extraerValores();
+        if (activoEnPlay_) {
+            ScriptRuntime::llamarDesactivar(comportamiento_, owner);
+            activoEnPlay_ = false;
+        }
         ScriptRuntime::llamarDetener(comportamiento_, owner);
         if (comportamiento_.falloRuntime)
             error_ = comportamiento_.errorRuntime;
@@ -120,6 +125,7 @@ void Script::recargar(GameObject* owner) {
     ScriptRuntime::descargar(comportamiento_);
     cargado_ = false;
     arrancado_ = false;
+    activoEnPlay_ = false;
     cargarSiNecesario();
 }
 
@@ -162,6 +168,25 @@ void Script::iniciarSiNecesario(GameObject* owner) {
         ScriptRuntime::inyectar(comportamiento_, valores_);
     ScriptRuntime::llamarInicio(comportamiento_, owner);
     arrancado_ = true;
+    activoEnPlay_ = !owner || owner->estaActivoEnJerarquia();
+    if (!comportamiento_.falloRuntime && activoEnPlay_) {
+        ScriptRuntime::llamarActivar(comportamiento_, owner);
+    }
+    if (comportamiento_.falloRuntime) error_ = comportamiento_.errorRuntime;
+}
+
+void Script::sincronizarEstadoActivo(GameObject* owner) {
+    if (!arrancado_ || !owner || !comportamiento_.valido() ||
+        comportamiento_.falloRuntime)
+        return;
+    const bool activoAhora = owner->estaActivoEnJerarquia();
+    if (activoAhora == activoEnPlay_) return;
+    activoEnPlay_ = activoAhora;
+    if (activoAhora) {
+        ScriptRuntime::llamarActivar(comportamiento_, owner);
+    } else {
+        ScriptRuntime::llamarDesactivar(comportamiento_, owner);
+    }
     if (comportamiento_.falloRuntime) error_ = comportamiento_.errorRuntime;
 }
 
@@ -214,6 +239,10 @@ void Script::actualizar(GameObject* owner, float deltaTime) {
             ScriptRuntime::inyectar(comportamiento_, valores_);
         ScriptRuntime::llamarInicio(comportamiento_, owner);
         arrancado_ = true;
+        activoEnPlay_ = !owner || owner->estaActivoEnJerarquia();
+        if (!comportamiento_.falloRuntime && activoEnPlay_) {
+            ScriptRuntime::llamarActivar(comportamiento_, owner);
+        }
     }
     if (comportamiento_.falloRuntime) {
         error_ = comportamiento_.errorRuntime;
@@ -225,6 +254,10 @@ void Script::actualizar(GameObject* owner, float deltaTime) {
 
 void Script::detener(GameObject* owner) {
     if (!arrancado_) return;
+    if (activoEnPlay_) {
+        ScriptRuntime::llamarDesactivar(comportamiento_, owner);
+        activoEnPlay_ = false;
+    }
     ScriptRuntime::llamarDetener(comportamiento_, owner);
     if (comportamiento_.falloRuntime) error_ = comportamiento_.errorRuntime;
     arrancado_ = false;
@@ -244,5 +277,6 @@ void Script::liberarComportamiento() {
     ScriptRuntime::descargar(comportamiento_); // sin owner: no dispara onStop
     cargado_ = false;
     arrancado_ = false;
+    activoEnPlay_ = false;
     aplazarCarga_ = false;
 }

@@ -478,6 +478,20 @@ void BackendCpp::llamarInicio(ComportamientoCargado& comportamiento,
     });
 }
 
+void BackendCpp::llamarActivar(ComportamientoCargado& comportamiento,
+                               GameObject* owner) {
+    invocarCallback(comportamiento, "onEnable", [&] {
+        reinterpret_cast<IScriptBehaviour*>(comportamiento.instancia)->onEnable(owner);
+    });
+}
+
+void BackendCpp::llamarDesactivar(ComportamientoCargado& comportamiento,
+                                  GameObject* owner) {
+    invocarCallback(comportamiento, "onDisable", [&] {
+        reinterpret_cast<IScriptBehaviour*>(comportamiento.instancia)->onDisable(owner);
+    });
+}
+
 void BackendCpp::llamarActualizar(ComportamientoCargado& comportamiento,
                                   GameObject* owner, float deltaTime) {
     invocarCallback(comportamiento, "onUpdate", [&] {
