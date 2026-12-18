@@ -231,7 +231,7 @@ bool existeHerramientaEnPath(const char* nombre) {
 }
 
 std::string flagParalelismoBuild() {
-    const unsigned int hilos = std::max(1u, std::thread::hardware_concurrency());
+    const unsigned int hilos = (std::max)(1u, std::thread::hardware_concurrency());
     return "-j" + std::to_string(hilos);
 }
 
