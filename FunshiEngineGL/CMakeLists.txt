@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.15)
 # que es lo que hace el workflow al publicar: así el número del .exe y el del
 # instalador salen del mismo tag, en vez de dos números escritos a mano que
 # nadie sincroniza.
-set(FUNSHI_VERSION "0.6.35" CACHE STRING "Versión del producto (X.Y.Z)")
+set(FUNSHI_VERSION "0.6.36" CACHE STRING "Versión del producto (X.Y.Z)")
 # C y CXX: el proyecto es C++, pero las distribuciones de CEF (cef_variables.cmake)
 # corren CHECK_C_COMPILER_FLAG en configure y CMake exige el lenguaje habilitado.
 project(FunshiEngineGL VERSION ${FUNSHI_VERSION} LANGUAGES C CXX)
@@ -185,7 +185,7 @@ if(NOT TARGET funshi_escena)
         include(FetchContent)
         FetchContent_Declare(funshi_escena
             GIT_REPOSITORY https://github.com/FunshiEngine/FunshiEngineSceneSerialization.git
-            GIT_TAG 584342ff3c6fabb0d92ad62883e5a01dc649c651)
+            GIT_TAG 5d564d2247f298319896520c7a13806f3db84492)
         FetchContent_MakeAvailable(funshi_escena)
     endif()
 endif()
