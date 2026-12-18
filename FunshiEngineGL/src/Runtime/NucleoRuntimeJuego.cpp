@@ -37,6 +37,7 @@ NucleoRuntimeJuego::~NucleoRuntimeJuego() { apagar(); }
 
 bool NucleoRuntimeJuego::iniciar(const std::string& directorioDatos) {
     if (iniciado_) return true;
+    ScriptRuntime::setHotReloadHabilitado(false);
     directorioDatos_ = directorioDatos;
     const std::string base =
         (!directorioDatos_.empty() &&
@@ -70,8 +71,6 @@ bool NucleoRuntimeJuego::iniciar(const std::string& directorioDatos) {
                                          : configJuego.camaraActivaId);
         escena_->fijarFuenteEscenas([escenasJuego]() { return escenasJuego; });
     }
-
-    escena_->configurarProyecto(configJuego.proyecto);
 
     const std::string rutaAcciones = base + "Data/InputActions.json";
     const std::string rutaPerfil = base + "Data/InputActionsPerfil.json";
@@ -173,7 +172,7 @@ void NucleoRuntimeJuego::inyectarTactilVirtual(const std::string& id,
 void NucleoRuntimeJuego::apagar() {
     if (!iniciado_) return;
     if (escena_) {
-        escena_->cerrarSimulacionAntesDeGuardar();
+        escena_->limpiarRuntimeSimulacion(true);
         escena_->descargarScripts();
         escena_.reset();
     }

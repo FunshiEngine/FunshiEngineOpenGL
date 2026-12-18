@@ -120,7 +120,11 @@ void GameScene::update(float value) {
         cambiandoEscena_ = false;
         escenasJuego_.tomarPendiente();
         inputScripts.reset();
-        if (directorioSnapshot_.empty()) guardarSnapshotSimulacion();
+        // El snapshot de simulacion solo existe en el editor para volver al
+        // estado previo al pulsar Stop/Reset; en el juego exportado no se crea.
+        if (managerGUI != nullptr && directorioSnapshot_.empty()) {
+            guardarSnapshotSimulacion();
+        }
         compiladorScripts_.notificarInicioPlay();
         // Los campos de SerializeField que referencian GameObjects se guardan
         // por nombre; aca se configura el resolver hacia los objetos de ESTA

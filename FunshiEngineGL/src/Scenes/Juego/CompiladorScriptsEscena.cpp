@@ -22,7 +22,8 @@
 #include "../../Objetos/GameObject.h"
 #include "../../UI/KotlinUI/MotorInterfazKotlin.h"
 
-void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs) {
+void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs,
+                                               bool inmediato) {
     if (!objs || objs->isEmpty()) return;
 
     bool hayPendientes = false;
@@ -36,7 +37,7 @@ void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs) {
                         dynamic_cast<Script*>(componente->getElement())) {
                     if (s->necesitaCompilar()) {
                         colaCompilacion_.push_back({s, pos->getElement()});
-                        s->setAplazarCarga(true);
+                        if (!inmediato) s->setAplazarCarga(true);
                         hayPendientes = true;
                     }
                 }
@@ -56,6 +57,23 @@ void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs) {
     }
 
     resultadosCarga_.clear();
+    if (inmediato) {
+        // En runtime exportado (scripts precompilados) se cargan todos los
+        // scripts en un unico lote en el Frame 1 antes del primer paso fisico.
+        cargaTotal_ = colaCompilacion_.size();
+        cargaHecha_ = 0;
+        for (const CargaPendiente& item : colaCompilacion_) {
+            item.script->setAplazarCarga(false);
+            ScriptRuntime::ResultadoCarga r;
+            r.nombre = item.script->rutaFuente();
+            r.ok = item.script->aplicarCarga(item.owner);
+            r.mensaje = item.script->ultimoError();
+            resultadosCarga_.push_back(std::move(r));
+            ++cargaHecha_;
+        }
+        limpiarCola();
+        return;
+    }
     faseCarga_ = FaseCarga::Mostrar;
     indiceCarga_ = 0;
     cargaTotal_ = colaCompilacion_.size();
@@ -65,13 +83,17 @@ void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs) {
 }
 
 void CompiladorScriptsEscena::procesar(ListaDE<GameObject*>* objs,
-                                       bool enSimulacion) {
+                                       bool enSimulacion,
+                                       bool esRuntimeExportado) {
     if (!enSimulacion) {
         limpiarCola();
         return;
     }
 
     if (colaCompilacion_.empty()) {
+        // En runtime exportado no existe hot-reload ni barra de progreso de
+        // compilacion: omitimos el escaneo por frame de todos los componentes.
+        if (esRuntimeExportado) return;
         if (!objs || objs->isEmpty()) return;
         bool hay = false;
         Position<GameObject*>* pos = objs->first();

@@ -374,25 +374,28 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
         if (selecteableGUI)
             selecteableGUI->bindScene(sceneRegistry.get(), editorController.get(),
                                        &events);
-        if (managerGUI) managerGUI->removeSettingsGUI();
-        // Las escenas viejas no guardan el objeto "Grilla": se crea sobre la
-        // marcha si falta, conservando la visibilidad por defecto.
-        asegurarGrilla();
+        if (managerGUI) {
+            managerGUI->removeSettingsGUI();
+            // Las escenas viejas no guardan el objeto "Grilla": solo se siembra
+            // en el editor, no en el juego exportado.
+            asegurarGrilla();
+        }
         // Sembrar la camara activa aqui (aun dentro de cargandoEscena_=true)
         // para que el primer frame tras una recarga externa no dispare
         // ObjectCreated y marque falsamente la escena como con cambios sin guardar.
         getActiveCamera();
 
-        // Sanado de referencias rotas: escenas guardadas con un asset que ya
-        // no existe en esa ruta (archivos movidos o renombrados fuera del
-        // motor, o daño de un guardado anterior).
-        const int reparadas =
-            RutasReescritura::sanarRutasInexistentes(getGameObjectsScene());
-        if (reparadas > 0 && !prefijoEscena.empty()) {
-            std::cerr << "[escena] " << reparadas
-                      << " referencias de asset reparadas al cargar; se guarda "
-                         "la escena con las rutas sanadas\n";
-            saveScene(prefijoEscena);
+        // Sanado de referencias rotas: solo en editor (en juego exportado la
+        // carpeta instalada puede ser de solo lectura y no se reescriben escenas).
+        if (managerGUI) {
+            const int reparadas =
+                RutasReescritura::sanarRutasInexistentes(getGameObjectsScene());
+            if (reparadas > 0 && !prefijoEscena.empty()) {
+                std::cerr << "[escena] " << reparadas
+                          << " referencias de asset reparadas al cargar; se guarda "
+                             "la escena con las rutas sanadas\n";
+                saveScene(prefijoEscena);
+            }
         }
     }
     // Configurar resolver para modo editor: permite resolver referencias a

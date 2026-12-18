@@ -85,6 +85,7 @@ typedef jint(JNICALL* FnCrearJavaVM)(JavaVM**, void**, void*);
 using namespace BackendJavaDetalle;
 
 std::string directorioCache();
+void limpiarCacheClasesJvm(JNIEnv* env);
 
 namespace {
 

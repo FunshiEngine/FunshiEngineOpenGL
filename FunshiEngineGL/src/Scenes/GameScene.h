@@ -178,7 +178,6 @@ private:
     bool snapshotSimulacionDisponible() const;
     bool restaurarSnapshotSimulacion();
     void eliminarSnapshotSimulacion() noexcept;
-    void limpiarRuntimeSimulacion(bool finPartida = true);
     void conectarEscenasScript();
     void aplicarCambioEscenaPendiente();
     void avisarEscenaCargadaSiCorresponde();
@@ -212,6 +211,7 @@ public:
     void setModoJuego(bool juego) noexcept;
     void solicitarResetSimulacion() noexcept;
     void cerrarSimulacionAntesDeGuardar();
+    void limpiarRuntimeSimulacion(bool finPartida = true);
     bool isSimulacionPausada() const noexcept;
     void setSimulacionPausada(bool pausada) noexcept;
     void loadScene(const std::string& pathTxt, const std::string& semiPath);

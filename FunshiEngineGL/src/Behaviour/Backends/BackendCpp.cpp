@@ -34,7 +34,9 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <mutex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "../ScriptGameObject.h"
@@ -336,40 +338,57 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
     }
 #endif  // __ANDROID__
 
-    void* manejador = FUNSHI_DLOPEN(artefactoPath);
-    if (!manejador) {
-        std::string detalle;
-#if !defined(_WIN32)
-        const char* d = dlerror();
-        if (d) detalle = d;
-#endif
-        error = "No se pudo cargar el artefacto del script:\n" + artefactoPath;
-        if (!detalle.empty()) error += "\n" + detalle;
-        return false;
-    }
-
     using Fabrica =
         IScriptBehaviour* (*)(const MotorScript::ApiScriptGameObject*);
-    Fabrica fabrica =
-        reinterpret_cast<Fabrica>(FUNSHI_DLSYM(manejador, nombreFabrica()));
-    if (!fabrica) {
-        // En Windows/MSVC este error suele significar que el fuente usa el
-        // template viejo, sin FUNSHI_COMPORTAMIENTO_EXPORT en la fabrica: la
-        // .dll compila, pero el simbolo no se exporta y GetProcAddress no lo
-        // encuentra (H-15). El motor ya pide el export en el link para esos
-        // fuentes, pero los scripts compilados ANTES de ese cambio siguen sin
-        // exportarlo: basta con borrar el artefacto viejo o tocar el fuente
-        // para que recompile.
-        error = "El .so no exporta 'FUNSHI_CREAR_COMPORTAMIENTO'. ¿El fuente "
-                "deriva de IScriptBehaviour y usa el template del motor?";
-        FUNSHI_DLOPENCERRAR(manejador);
-        return false;
+    struct ModuloPrecompilado {
+        void* manejador = nullptr;
+        Fabrica fabrica = nullptr;
+    };
+    static std::mutex mtxModulosPrecompilados;
+    static std::unordered_map<std::string, ModuloPrecompilado> modulosPrecompilados;
+
+    void* manejador = nullptr;
+    Fabrica fabrica = nullptr;
+    if (esPrecompilado) {
+        std::lock_guard<std::mutex> lock(mtxModulosPrecompilados);
+        auto it = modulosPrecompilados.find(artefactoPath);
+        if (it != modulosPrecompilados.end()) {
+            manejador = it->second.manejador;
+            fabrica = it->second.fabrica;
+        }
+    }
+
+    if (!manejador) {
+        manejador = FUNSHI_DLOPEN(artefactoPath);
+        if (!manejador) {
+            std::string detalle;
+#if !defined(_WIN32)
+            const char* d = dlerror();
+            if (d) detalle = d;
+#endif
+            error = "No se pudo cargar el artefacto del script:\n" + artefactoPath;
+            if (!detalle.empty()) error += "\n" + detalle;
+            return false;
+        }
+
+        fabrica =
+            reinterpret_cast<Fabrica>(FUNSHI_DLSYM(manejador, nombreFabrica()));
+        if (!fabrica) {
+            error = "El .so no exporta 'FUNSHI_CREAR_COMPORTAMIENTO'. ¿El fuente "
+                    "deriva de IScriptBehaviour y usa el template del motor?";
+            FUNSHI_DLOPENCERRAR(manejador);
+            return false;
+        }
+        if (esPrecompilado) {
+            std::lock_guard<std::mutex> lock(mtxModulosPrecompilados);
+            modulosPrecompilados[artefactoPath] = ModuloPrecompilado{manejador, fabrica};
+        }
     }
 
     IScriptBehaviour* instancia = fabrica(MotorScript::tablaApi());
     if (!instancia) {
         error = "La fabrica devolvio un comportamiento nulo.";
-        FUNSHI_DLOPENCERRAR(manejador);
+        if (!esPrecompilado) FUNSHI_DLOPENCERRAR(manejador);
         return false;
     }
 
@@ -410,11 +429,14 @@ void BackendCpp::descargar(ComportamientoCargado& comportamiento,
         delete reinterpret_cast<IScriptBehaviour*>(comportamiento.instancia);
     }
     void* manejador = comportamiento.manejador;
+    const bool eraPrecompilado = comportamiento.precompilado;
     // IMPORTANTE: destruir el arbol de campos (std::function con target dentro
     // del .so) ANTES de dlclose; si no, los destructores saltan a codigo
     // descargado y segfaultean.
     comportamiento = ComportamientoCargado{};
-    FUNSHI_DLOPENCERRAR(manejador);
+    if (!eraPrecompilado) {
+        FUNSHI_DLOPENCERRAR(manejador);
+    }
 }
 
 void BackendCpp::llamarInicio(ComportamientoCargado& comportamiento,

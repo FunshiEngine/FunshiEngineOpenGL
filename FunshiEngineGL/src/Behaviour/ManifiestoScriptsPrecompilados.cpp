@@ -23,6 +23,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
+#include <unordered_map>
 
 #include <nlohmann/json.hpp>
 
@@ -57,6 +59,39 @@ bool mismaRutaRelativa(const std::string& a, const std::string& b) {
 std::string nombreArchivo(const std::string& ruta) {
     const std::size_t sep = ruta.find_last_of("/\\");
     return sep == std::string::npos ? ruta : ruta.substr(sep + 1);
+}
+
+std::string claveRutaNorm(const std::string& rutaRel) {
+#if defined(_WIN32)
+    return aMinusculas(rutaRel);
+#else
+    if (rutaRel.size() >= 8 && aMinusculas(rutaRel.substr(0, 8)) == "scripts/") {
+        return "scripts/" + rutaRel.substr(8);
+    }
+    return rutaRel;
+#endif
+}
+
+struct CacheManifiesto {
+    std::string rutaArchivo;
+    std::string dirBaseCanon;
+    fs::file_time_type mtime{};
+    std::uintmax_t tamano = 0;
+    bool valido = false;
+    ManifiestoScriptsPrecompilados manifiesto;
+    std::unordered_map<std::string, std::size_t> porLangRutaClase;
+    std::unordered_map<std::string, std::size_t> porLangRuta;
+    std::unordered_map<std::string, std::pair<int, std::size_t>> porLangNombre;
+};
+
+std::mutex& mutexCacheManifiesto() {
+    static std::mutex m;
+    return m;
+}
+
+std::unordered_map<std::string, CacheManifiesto>& mapaCacheManifiesto() {
+    static std::unordered_map<std::string, CacheManifiesto> mapa;
+    return mapa;
 }
 
 } // namespace
@@ -147,6 +182,10 @@ bool ManifiestoScriptsPrecompilados::escribir(
     if (!out.is_open()) return false;
     out << j.dump(2) << '\n';
     out.close();
+    {
+        std::lock_guard<std::mutex> lock(mutexCacheManifiesto());
+        mapaCacheManifiesto().erase(rutaArchivo);
+    }
     return static_cast<bool>(out);
 }
 
@@ -195,47 +234,88 @@ bool ManifiestoScriptsPrecompilados::buscarArtefacto(
     std::error_code ec;
     if (!fs::is_regular_file(rutaManifiesto, ec) || ec) return false;
 
-    ManifiestoScriptsPrecompilados m;
-    if (!leer(rutaManifiesto, m)) return false;
+    const fs::file_time_type mtime = fs::last_write_time(rutaManifiesto, ec);
+    if (ec) ec.clear();
+    const std::uintmax_t tamano = fs::file_size(rutaManifiesto, ec);
+    if (ec) ec.clear();
 
-    if (m.runtimeVersion != runtimeEsperado) {
-        errorOut =
-            "Manifiesto de scripts precompilados incompatible (runtimeVersion=" +
-            std::to_string(m.runtimeVersion) + ", esperado=" +
-            std::to_string(runtimeEsperado) + "). Reexporte el proyecto.";
-        return false;
-    }
-
-    const std::string claveRel = extraerClaveRelativa(dirBase, fuente);
-    const std::string nombreBase = nombreArchivo(claveRel);
-
-    const EntradaScriptPrecompilado* exacta = nullptr;
-    const EntradaScriptPrecompilado* porRuta = nullptr;
-    const EntradaScriptPrecompilado* porNombre = nullptr;
-    int coincidenciasNombre = 0;
-
-    for (const auto& e : m.entradas) {
-        if (e.lenguaje != lenguaje) continue;
-        if (!claveRel.empty() && mismaRutaRelativa(e.rutaRelativa, claveRel)) {
-            if (!clase.empty() && e.clase == clase) {
-                exacta = &e;
-                break;
+    std::string artefactoRel;
+    {
+        std::lock_guard<std::mutex> lock(mutexCacheManifiesto());
+        auto& mapa = mapaCacheManifiesto();
+        CacheManifiesto& c = mapa[rutaManifiesto];
+        if (!c.valido || c.mtime != mtime || c.tamano != tamano) {
+            c = CacheManifiesto{};
+            c.rutaArchivo = rutaManifiesto;
+            c.mtime = mtime;
+            c.tamano = tamano;
+            std::error_code ecBase;
+            const fs::path baseCanon = fs::weakly_canonical(fs::path(dirBase), ecBase);
+            c.dirBaseCanon = ecBase ? dirBase : baseCanon.string();
+            if (!leer(rutaManifiesto, c.manifiesto)) {
+                return false;
             }
-            if (!porRuta) porRuta = &e;
+            for (std::size_t i = 0; i < c.manifiesto.entradas.size(); ++i) {
+                const auto& e = c.manifiesto.entradas[i];
+                const std::string rNorm = claveRutaNorm(e.rutaRelativa);
+                const std::string kLangRuta = e.lenguaje + "\x1f" + rNorm;
+                if (!e.clase.empty()) {
+                    c.porLangRutaClase.emplace(kLangRuta + "\x1f" + e.clase, i);
+                }
+                c.porLangRuta.emplace(kLangRuta, i);
+                const std::string nom = claveRutaNorm(nombreArchivo(e.rutaRelativa));
+                if (!nom.empty()) {
+                    auto& par = c.porLangNombre[e.lenguaje + "\x1f" + nom];
+                    par.first += 1;
+                    par.second = i;
+                }
+            }
+            c.valido = true;
         }
-        if (!nombreBase.empty() &&
-            mismaRutaRelativa(nombreArchivo(e.rutaRelativa), nombreBase)) {
-            porNombre = &e;
-            ++coincidenciasNombre;
-        }
-    }
 
-    const EntradaScriptPrecompilado* elegida = exacta ? exacta : porRuta;
-    if (!elegida && coincidenciasNombre == 1) elegida = porNombre;
-    if (!elegida) return false;
+        if (c.manifiesto.runtimeVersion != runtimeEsperado) {
+            errorOut =
+                "Manifiesto de scripts precompilados incompatible (runtimeVersion=" +
+                std::to_string(c.manifiesto.runtimeVersion) + ", esperado=" +
+                std::to_string(runtimeEsperado) + "). Reexporte el proyecto.";
+            return false;
+        }
+
+        std::string claveRel;
+        if (!fuente.empty()) {
+            std::error_code ecF;
+            const fs::path fuenteCanon = fs::weakly_canonical(fs::path(fuente), ecF);
+            if (!ecF && !c.dirBaseCanon.empty()) {
+                const fs::path rel = fuenteCanon.lexically_relative(fs::path(c.dirBaseCanon));
+                const std::string relStr = normalizarRutaRelativa(rel.generic_string());
+                if (!relStr.empty() && relStr.rfind("..", 0) != 0) claveRel = relStr;
+            }
+            if (claveRel.empty()) claveRel = extraerClaveRelativa("", fuente);
+        }
+        const std::string rNorm = claveRutaNorm(claveRel);
+        const std::string nombreBase = claveRutaNorm(nombreArchivo(claveRel));
+
+        std::size_t idxElegida = static_cast<std::size_t>(-1);
+        if (!rNorm.empty() && !clase.empty()) {
+            auto it = c.porLangRutaClase.find(lenguaje + "\x1f" + rNorm + "\x1f" + clase);
+            if (it != c.porLangRutaClase.end()) idxElegida = it->second;
+        }
+        if (idxElegida == static_cast<std::size_t>(-1) && !rNorm.empty()) {
+            auto it = c.porLangRuta.find(lenguaje + "\x1f" + rNorm);
+            if (it != c.porLangRuta.end()) idxElegida = it->second;
+        }
+        if (idxElegida == static_cast<std::size_t>(-1) && !nombreBase.empty()) {
+            auto it = c.porLangNombre.find(lenguaje + "\x1f" + nombreBase);
+            if (it != c.porLangNombre.end() && it->second.first == 1) {
+                idxElegida = it->second.second;
+            }
+        }
+        if (idxElegida == static_cast<std::size_t>(-1)) return false;
+        artefactoRel = c.manifiesto.entradas[idxElegida].artefacto;
+    }
 
     const fs::path candidata = fs::path(dirBase) / "scripts_bin" /
-                               fs::path(elegida->artefacto);
+                               fs::path(artefactoRel);
     if (!fs::exists(candidata, ec) || ec) return false;
 
     rutaArtefactoOut = candidata.string();

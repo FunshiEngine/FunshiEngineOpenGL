@@ -153,8 +153,10 @@ int Ventana::getHeight() const {
     return height;
 }
 
-int Ventana::initVentana() {
+int Ventana::initVentana(const std::string& titulo, bool cargarIconoEditor) {
 #if defined(__ANDROID__)
+    (void)titulo;
+    (void)cargarIconoEditor;
     // En Android la ventana y el contexto EGL los gestiona GameActivity/MainAndroid.
     return Rendering::Backend::activeBackend().init() ? 0 : -1;
 #else
@@ -187,13 +189,15 @@ int Ventana::initVentana() {
     // Antialiasing por multisampling (4x): el contexto por defecto de GLFW se
     // crea sin samples y las lineas (grilla, ejes, wireframes) se ven
     // escalonadas ("a dientes"). Con MSAA el framebuffer se suaviza entero.
+    const char* tituloEfectivo =
+        titulo.empty() ? "FunshiEngineGL" : titulo.c_str();
     glfwWindowHint(GLFW_SAMPLES, 4);
-    window = glfwCreateWindow(width, height, "FunshiEngineGL", nullptr, nullptr);
+    window = glfwCreateWindow(width, height, tituloEfectivo, nullptr, nullptr);
     if (!window) {
         // Driver sin framebuffer multisampleado: se reintenta sin MSAA antes
         // de abortar (la escena se dibuja igual, solo sin suavizado de lineas).
         glfwWindowHint(GLFW_SAMPLES, 0);
-        window = glfwCreateWindow(width, height, "FunshiEngineGL", nullptr, nullptr);
+        window = glfwCreateWindow(width, height, tituloEfectivo, nullptr, nullptr);
         if (!window) {
             std::cerr << "[Ventana] No se pudo crear un contexto OpenGL 3.3 core."
                       << " El driver de la GPU no lo soporta o esta actualizado."
@@ -203,10 +207,9 @@ int Ventana::initVentana() {
         }
     }
     glfwMakeContextCurrent(window);
-    // El icono de la barra de titulo (junto al nombre de la aplicacion) se
-    // puede fijar con o sin contexto actual; se aplica apenas la ventana
-    // existe para que el WM lo muestre desde el primer frame.
-    aplicarIconoVentana(window);
+    // El icono de la barra de titulo del editor solo se busca cuando corre el
+    // editor; el juego exportado aplica su propio icono desde JuegoExportado.json.
+    if (cargarIconoEditor) aplicarIconoVentana(window);
     // Carga de las funciones modernas de GL por puntero. Se hace aqui, con el
     // contexto ya activo, y no es opcional: si falta alguna, el engine no sabe
     // dibujar. Los renderers igual la consultan por available() antes de su

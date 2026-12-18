@@ -158,49 +158,10 @@ int EjecutarJuego(int argc, char* argv[]) {
     // HiloActual.h).
     Hilos::fijarHiloPrincipal();
 
-    // 2. Registrar el callback de errores de GLFW antes de crear la ventana.
-    // Ventana::initVentana llama a glfwInit(); no se duplica aqui.
-    glfwSetErrorCallback([](int error, const char* desc) {
-        std::cerr << "[GLFW] error " << error << ": " << desc << '\n';
-    });
-
-    // 3. Crear ventana (Ventana llama a glfwInit internamente, crea la ventana,
-    // inicializa el contexto 3.3 core y carga las funciones de OpenGL).
-    Ventana* auxVentana = new Ventana();
-    // Sin ventana no hay contexto de OpenGL ni entrada: seguir adelante
-    // dejaria el motor operando sobre una ventana nula.
-    if (auxVentana->initVentana() != 0) {
-        std::cerr << "No se pudo crear la ventana de OpenGL 3.3; el juego "
-                     "no puede arrancar\n";
-        delete auxVentana;
-        return -1;
-    }
-    GLFWwindow* window = auxVentana->getWindow();
-
-    // 4. ImGui init (contexto básico, SIN GUIManager del editor)
-    // En juego exportado NO se crean GUIManager, MenuGUI, TreeFilesInterface, etc.
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO(); (void)io;
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-    io.IniFilename = nullptr; // No guardar imgui.ini en juego exportado
-
-    ImGui_ImplGlfw_InitForOpenGL(window, true);
-    // El contexto OpenGL es 3.3 core (ver Ventana::initVentana); el GLSL
-    // version string debe coincidir. "#version 460" provocaba que ImGui no
-    // pudiera compilar sus shaders internos y el frame quedaba en negro.
-    ImGui_ImplOpenGL3_Init("#version 330 core");
-
-    // 5. GameScene (nucleo: render, fisica, scripts, input)
-    // El constructor que NO requiere GUIManager - solo para runtime. El backend
-    // de render se le pasa igual: sin el, la escena no tiene con que dibujar.
-    GameScene* scene = new GameScene(nullptr,
-                                     Rendering::Backend::activeBackend());
-
-    // 6. Leer manifiesto JuegoExportado.json junto al binario para obtener metadatos
-    // El juego exportado NO replica la estructura FunshiEngine-DATA/Proyects: las escenas
-    // y assets están directamente en scenes/ y assets/ junto al ejecutable.
+    // 2. Leer manifiesto JuegoExportado.json ANTES de crear la ventana para
+    // aplicar el titulo del juego desde el inicio y evitar sondeos de logo del
+    // editor. Tambien se desactiva el hot-reload de scripts en produccion.
+    ScriptRuntime::setHotReloadHabilitado(false);
     std::string dirEjecutable = ProjectPaths::directorioEjecutable();
     ConfigJuegoExportado::Datos configJuego;
     if (!ConfigJuegoExportado::leer(
@@ -209,9 +170,37 @@ int EjecutarJuego(int argc, char* argv[]) {
         configJuego.proyecto = "JuegoExportado";
     }
     const std::string& nombreProyecto = configJuego.proyecto;
-    if (window && !nombreProyecto.empty()) {
-        glfwSetWindowTitle(window, nombreProyecto.c_str());
+
+    // 3. Registrar el callback de errores de GLFW antes de crear la ventana.
+    // Ventana::initVentana llama a glfwInit(); no se duplica aqui.
+    glfwSetErrorCallback([](int error, const char* desc) {
+        std::cerr << "[GLFW] error " << error << ": " << desc << '\n';
+    });
+
+    // 4. Crear ventana (Ventana llama a glfwInit internamente, crea la ventana,
+    // inicializa el contexto 3.3 core y carga las funciones de OpenGL).
+    Ventana* auxVentana = new Ventana();
+    if (auxVentana->initVentana(nombreProyecto, false) != 0) {
+        std::cerr << "No se pudo crear la ventana de OpenGL 3.3; el juego "
+                     "no puede arrancar\n";
+        delete auxVentana;
+        return -1;
     }
+    GLFWwindow* window = auxVentana->getWindow();
+
+    // 5. ImGui init (contexto basico, SIN GUIManager ni Docking del editor)
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO(); (void)io;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.IniFilename = nullptr; // No guardar imgui.ini en juego exportado
+
+    ImGui_ImplGlfw_InitForOpenGL(window, true);
+    ImGui_ImplOpenGL3_Init("#version 330 core");
+
+    // 6. GameScene (nucleo: render, fisica, scripts, input)
+    GameScene* scene = new GameScene(nullptr,
+                                     Rendering::Backend::activeBackend());
     // Icono de ventana del juego exportado (si se configuro en la exportacion).
     if (window && !configJuego.icono.empty()) {
         const fs::path rutaIcono = fs::path(dirEjecutable) / configJuego.icono;
@@ -280,10 +269,9 @@ int EjecutarJuego(int argc, char* argv[]) {
         // No cargar escena - GameScene arranca con una escena vacía por defecto
     }
 
-    // configurarProyecto() asegura la estructura de carpetas del proyecto
-    // (Memory/ y src<nombre>/). Debe llamarse DESPUES de loadScene para que la
-    // escena ya exista.
-    scene->configurarProyecto(nombreProyecto);
+    // En juego exportado NO se llama configurarProyecto(): no debe crear
+    // FunshiEngine-DATA/Proyects en la maquina del jugador. Solo se cargan las
+    // acciones de entrada empaquetadas junto al ejecutable.
     {
         const std::string rutaBase =
             dirEjecutableConBarra + "Data/InputActions.json";
@@ -377,10 +365,17 @@ int EjecutarJuego(int argc, char* argv[]) {
         glfwSwapBuffers(window);
     }
 
-    // 14. Cleanup ordenado (igual que main.cpp, sin GUIManager)
-    scene->cerrarSimulacionAntesDeGuardar();
+    // 14. Cleanup ordenado: en juego exportado no se recarga ningun snapshot
+    // al salir; se detienen scripts/servicios y se libera escena antes de cerrar
+    // ImGui y destruir la ventana GL.
+    scene->limpiarRuntimeSimulacion(true);
     scene->descargarScripts();
     ScriptRuntime::apagarScripts();
+
+    delete input;
+    input = nullptr;
+    delete scene;
+    scene = nullptr;
 
 #ifdef FUNSHI_CEF
     WebUIRuntime::apagar();
@@ -390,9 +385,8 @@ int EjecutarJuego(int argc, char* argv[]) {
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
 
-    delete input;
-    delete scene;
     delete auxVentana;
+    auxVentana = nullptr;
     glfwTerminate();
     return 0;
 }

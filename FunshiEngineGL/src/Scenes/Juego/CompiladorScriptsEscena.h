@@ -59,8 +59,9 @@ public:
     static constexpr float kOverlayProgresoMin = 0.7f;
     static constexpr float kOverlayResultadoSeg = 2.2f;
 
-    void encolarIniciales(ListaDE<GameObject*>* objs);
-    void procesar(ListaDE<GameObject*>* objs, bool enSimulacion);
+    void encolarIniciales(ListaDE<GameObject*>* objs, bool inmediato = false);
+    void procesar(ListaDE<GameObject*>* objs, bool enSimulacion,
+                  bool esRuntimeExportado = false);
     void limpiarCola();
     void descargarTodos(ListaDE<GameObject*>* objs);
 

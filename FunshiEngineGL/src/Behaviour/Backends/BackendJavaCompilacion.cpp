@@ -261,6 +261,38 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
                                           error);
 }
 
+namespace {
+
+struct CacheClaseJvm {
+    jobject cargadorGlobal = nullptr;
+    jclass claseGlobal = nullptr;
+    jmethodID constructor = nullptr;
+    jmethodID iniciar = nullptr;
+    jmethodID actualizar = nullptr;
+    jmethodID detener = nullptr;
+    jmethodID colisionInicio = nullptr;
+    jmethodID colisionPersistencia = nullptr;
+    jmethodID colisionFin = nullptr;
+};
+
+std::unordered_map<std::string, CacheClaseJvm>& mapaCacheClasesJvm() {
+    static std::unordered_map<std::string, CacheClaseJvm> mapa;
+    return mapa;
+}
+
+}  // namespace
+
+void limpiarCacheClasesJvm(JNIEnv* env) {
+    auto& mapa = mapaCacheClasesJvm();
+    if (env) {
+        for (auto& [clave, entrada] : mapa) {
+            if (entrada.claseGlobal) env->DeleteGlobalRef(entrada.claseGlobal);
+            if (entrada.cargadorGlobal) env->DeleteGlobalRef(entrada.cargadorGlobal);
+        }
+    }
+    mapa.clear();
+}
+
 bool cargarClaseJvmEnComportamiento(const std::string& clasesDir,
                                     const std::string& nombreClase,
                                     const std::string& fuente,
@@ -280,64 +312,100 @@ bool cargarClaseJvmEnComportamiento(const std::string& clasesDir,
     }
     if (!registrarNativos(clasesDir, error)) return false;
 
-    // El classloader del sistema cachea cada clase por nombre y la JVM no la
-    // redefine aunque javac reescriba el .class; por eso FindClass no bastaria
-    // para el hot reload. Se carga cada script con una instancia FRESCA de un
-    // classloader hijo (child-first) que define la clase desde el binario
-    // recien compilado -> editar un .java aplica sin reiniciar el motor.
-    jclass claseCargador = env->FindClass("Cargador");
-    if (!claseCargador) {
-        error = "No se encontro el SDK 'Cargador' (classloader de hot reload)." +
-                contextoHerramientas(clasesDir) +
-                "\n  motivo:  " + detalleExcepcion(env);
-        return false;
-    }
-    jmethodID ctorCargador =
-        env->GetMethodID(claseCargador, "<init>", "(Ljava/lang/String;)V");
-    if (!ctorCargador) {
-        env->ExceptionClear();
-        error = "El SDK 'Cargador' no tiene constructor (String).";
-        return false;
-    }
-    jmethodID cargarDeCargador =
-        env->GetMethodID(claseCargador, "cargar",
-                         "(Ljava/lang/String;)Ljava/lang/Class;");
-    if (!cargarDeCargador) {
-        env->ExceptionClear();
-        error = "El SDK 'Cargador' no expone cargar(String).";
-        return false;
+    // Clave de cache por directorio de clases, nombre de clase y mtime del
+    // fuente: multiples instancias del mismo script comparten el ClassLoader y
+    // la clase definida; si el fuente cambia (hot reload), el mtime cambia y
+    // se crea un ClassLoader hijo fresco.
+    const std::string claveCache =
+        clasesDir + "\x1f" + nombreClase + "\x1f" + mtimeFuente;
+    auto& cacheClases = mapaCacheClasesJvm();
+    jclass clase = nullptr;
+    jmethodID constructor = nullptr;
+    auto itCache = cacheClases.find(claveCache);
+    if (itCache != cacheClases.end() && itCache->second.claseGlobal &&
+        itCache->second.constructor) {
+        clase = itCache->second.claseGlobal;
+        constructor = itCache->second.constructor;
+    } else {
+        jclass claseCargador = env->FindClass("Cargador");
+        if (!claseCargador) {
+            error = "No se encontro el SDK 'Cargador' (classloader de hot reload)." +
+                    contextoHerramientas(clasesDir) +
+                    "\n  motivo:  " + detalleExcepcion(env);
+            return false;
+        }
+        jmethodID ctorCargador =
+            env->GetMethodID(claseCargador, "<init>", "(Ljava/lang/String;)V");
+        if (!ctorCargador) {
+            env->ExceptionClear();
+            error = "El SDK 'Cargador' no tiene constructor (String).";
+            return false;
+        }
+        jmethodID cargarDeCargador =
+            env->GetMethodID(claseCargador, "cargar",
+                             "(Ljava/lang/String;)Ljava/lang/Class;");
+        if (!cargarDeCargador) {
+            env->ExceptionClear();
+            error = "El SDK 'Cargador' no expone cargar(String).";
+            return false;
+        }
+
+        jstring jBase = env->NewStringUTF(nuevoNombreUTF8(clasesDir).c_str());
+        jobject cargadorObj = env->NewObject(claseCargador, ctorCargador, jBase);
+        env->DeleteLocalRef(jBase);
+        if (!cargadorObj) {
+            error = "No se pudo crear el classloader hijo para '" + nombreClase +
+                    "'." + contextoHerramientas(clasesDir) +
+                    "\n  motivo:  " + detalleExcepcion(env);
+            return false;
+        }
+
+        jstring jNombre = env->NewStringUTF(nombreClase.c_str());
+        jclass claseLocal = static_cast<jclass>(
+            env->CallObjectMethod(cargadorObj, cargarDeCargador, jNombre));
+        env->DeleteLocalRef(jNombre);
+        if (!claseLocal) {
+            error = "No se encontro la clase Java '" + nombreClase +
+                    "' (¿el nombre de la clase coincide con el archivo?)." +
+                    contextoHerramientas(clasesDir) +
+                    "\n  motivo:  " + detalleExcepcion(env);
+            return false;
+        }
+        constructor = env->GetMethodID(claseLocal, "<init>", "()V");
+        if (!constructor) {
+            env->ExceptionClear();
+            error = "La clase Java '" + nombreClase + "' no tiene constructor vacio.";
+            return false;
+        }
+        CacheClaseJvm entrada;
+        entrada.cargadorGlobal = env->NewGlobalRef(cargadorObj);
+        entrada.claseGlobal = static_cast<jclass>(env->NewGlobalRef(claseLocal));
+        entrada.constructor = constructor;
+        entrada.iniciar = env->GetMethodID(claseLocal, "iniciar", "(J)V");
+        entrada.actualizar = env->GetMethodID(claseLocal, "actualizar", "(JD)V");
+        entrada.detener = env->GetMethodID(claseLocal, "detener", "(J)V");
+        entrada.colisionInicio =
+            env->GetMethodID(claseLocal, "colisionInicio", "(JJJ)V");
+        entrada.colisionPersistencia =
+            env->GetMethodID(claseLocal, "colisionPersistencia", "(JJJ)V");
+        entrada.colisionFin = env->GetMethodID(claseLocal, "colisionFin", "(JJJ)V");
+        if (!entrada.cargadorGlobal || !entrada.claseGlobal ||
+            !entrada.iniciar || !entrada.actualizar || !entrada.detener ||
+            !entrada.colisionInicio || !entrada.colisionPersistencia ||
+            !entrada.colisionFin || env->ExceptionCheck()) {
+            const std::string detalle = detalleExcepcion(env);
+            if (entrada.claseGlobal) env->DeleteGlobalRef(entrada.claseGlobal);
+            if (entrada.cargadorGlobal) env->DeleteGlobalRef(entrada.cargadorGlobal);
+            error = "La clase Java '" + nombreClase +
+                    "' debe exponer iniciar(long), actualizar(long,double) y "
+                    "detener(long)." +
+                    (detalle.empty() ? std::string() : "\n  motivo:  " + detalle);
+            return false;
+        }
+        itCache = cacheClases.emplace(claveCache, entrada).first;
+        clase = itCache->second.claseGlobal;
     }
 
-    jstring jBase = env->NewStringUTF(nuevoNombreUTF8(clasesDir).c_str());
-    jobject cargadorObj = env->NewObject(claseCargador, ctorCargador, jBase);
-    env->DeleteLocalRef(jBase);
-    if (!cargadorObj) {
-        error = "No se pudo crear el classloader hijo para '" + nombreClase +
-                "'." + contextoHerramientas(clasesDir) +
-                "\n  motivo:  " + detalleExcepcion(env);
-        return false;
-    }
-
-    jstring jNombre = env->NewStringUTF(nombreClase.c_str());
-    jclass clase = static_cast<jclass>(
-        env->CallObjectMethod(cargadorObj, cargarDeCargador, jNombre));
-    env->DeleteLocalRef(jNombre);
-    if (!clase) {
-        // Aqui es donde aparece el UnsupportedClassVersionError cuando el .class
-        // lo produjo un javac de otra version que la JVM que lo ejecuta: sin el
-        // motivo, el mensaje es indistinguible del de un .class que no existe.
-        error = "No se encontro la clase Java '" + nombreClase +
-                "' (¿el nombre de la clase coincide con el archivo?)." +
-                contextoHerramientas(clasesDir) +
-                "\n  motivo:  " + detalleExcepcion(env);
-        return false;
-    }
-    jmethodID constructor = env->GetMethodID(clase, "<init>", "()V");
-    if (!constructor) {
-        env->ExceptionClear();
-        error = "La clase Java '" + nombreClase + "' no tiene constructor vacio.";
-        return false;
-    }
     jobject objeto = env->NewObject(clase, constructor);
     if (!objeto) {
         env->ExceptionClear();
@@ -346,26 +414,12 @@ bool cargarClaseJvmEnComportamiento(const std::string& clasesDir,
     }
 
     auto* datos = new DatosJava();
-    datos->iniciar = env->GetMethodID(clase, "iniciar", "(J)V");
-    datos->actualizar = env->GetMethodID(clase, "actualizar", "(JD)V");
-    datos->detener = env->GetMethodID(clase, "detener", "(J)V");
-    datos->colisionInicio =
-        env->GetMethodID(clase, "colisionInicio", "(JJJ)V");
-    datos->colisionPersistencia =
-        env->GetMethodID(clase, "colisionPersistencia", "(JJJ)V");
-    datos->colisionFin = env->GetMethodID(clase, "colisionFin", "(JJJ)V");
-    if (!datos->iniciar || !datos->actualizar || !datos->detener ||
-        !datos->colisionInicio || !datos->colisionPersistencia ||
-        !datos->colisionFin ||
-        env->ExceptionCheck()) {
-        const std::string detalle = detalleExcepcion(env);
-        delete datos;
-        error = "La clase Java '" + nombreClase +
-                "' debe exponer iniciar(long), actualizar(long,double) y "
-                "detener(long)." +
-                (detalle.empty() ? std::string() : "\n  motivo:  " + detalle);
-        return false;
-    }
+    datos->iniciar = itCache->second.iniciar;
+    datos->actualizar = itCache->second.actualizar;
+    datos->detener = itCache->second.detener;
+    datos->colisionInicio = itCache->second.colisionInicio;
+    datos->colisionPersistencia = itCache->second.colisionPersistencia;
+    datos->colisionFin = itCache->second.colisionFin;
 
     // Reflexion de campos -> SerializeField. En Java se leen los campos publicos
     // (getFields); en Kotlin las propiedades `var` compilan a backing fields
@@ -475,7 +529,7 @@ bool cargarClaseJvmEnComportamiento(const std::string& clasesDir,
     env->DeleteLocalRef(claseModifier);
 
     datos->clase = static_cast<jclass>(env->NewGlobalRef(clase));
-    datos->cargador = env->NewGlobalRef(cargadorObj);
+    datos->cargador = env->NewGlobalRef(itCache->second.cargadorGlobal);
     if (!datos->clase || !datos->cargador) {
         const std::string detalle = detalleExcepcion(env);
         if (datos->clase) env->DeleteGlobalRef(datos->clase);

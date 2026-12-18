@@ -19,11 +19,13 @@
 #include "GameSceneDetalle.h"
 
 void GameScene::encolarScriptsIniciales() {
-    compiladorScripts_.encolarIniciales(getGameObjectsScene());
+    const bool esRuntimeExportado = (managerGUI == nullptr);
+    compiladorScripts_.encolarIniciales(getGameObjectsScene(), esRuntimeExportado);
 }
 
 void GameScene::procesarColaCompilacion() {
-    compiladorScripts_.procesar(getGameObjectsScene(), start);
+    const bool esRuntimeExportado = (managerGUI == nullptr);
+    compiladorScripts_.procesar(getGameObjectsScene(), start, esRuntimeExportado);
 }
 
 void GameScene::limpiarColaCompilacion() {

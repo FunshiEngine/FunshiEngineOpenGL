@@ -649,6 +649,9 @@ std::string BackendJava::cacheDir() { return directorioCache(); }
 void BackendJava::apagarJvm() {
     Jvm& j = jvm();
     if (!j.jvm) return;
+    if (j.env) {
+        limpiarCacheClasesJvm(j.env);
+    }
     if (j.externa) {
         j.jvm = nullptr;
         j.env = nullptr;
