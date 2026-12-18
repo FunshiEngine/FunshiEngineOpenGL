@@ -199,6 +199,8 @@ void TerminalInterface::setDirectorioProyecto(const std::string& directorio) {
     if (directorioProyecto_ == directorio) return;
     directorioProyecto_ = directorio;
     if (sesion_.estaActiva()) sesion_.detener();
+    sesionIniciada_ = false;
+    enfocada_ = false;
     limpiarSeleccion();
     desplazamientoHistorial_ = 0;
 }
@@ -564,7 +566,12 @@ void TerminalInterface::contentGUI() {
     if (sesion_.estaActiva() &&
         ImGui::Button(Localizacion::etiqueta(Texto::CerrarSesion).c_str())) {
         sesion_.detener();
+        sesionIniciada_ = false;
         enfocada_ = false;
+        emulador_ = TerminalEmulator{};
+        emulador_.redimensionar(columnas_, filas_);
+        desplazamientoHistorial_ = 0;
+        limpiarSeleccion();
     }
     if (!error_.empty()) {
         ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error), "%s",
@@ -614,15 +621,20 @@ void TerminalInterface::contentGUI() {
     const std::string respuestas = emulador_.tomarRespuestas();
     if (sesion_.estaActiva() && !respuestas.empty()) sesion_.escribir(respuestas);
 
-    if (!sesion_.estaActiva() && !panelMostrado_) {
-        panelMostrado_ = true;
-        emulador_ = TerminalEmulator{};
-        emulador_.redimensionar(columnas_, filas_);
-        desplazamientoHistorial_ = 0;
-        limpiarSeleccion();
-    } else if (sesion_.estaActiva()) {
-        panelMostrado_ = false;
+    if (!sesion_.estaActiva()) {
+        sesionIniciada_ = false;
+        enfocada_ = false;
+        if (!panelMostrado_) {
+            panelMostrado_ = true;
+            emulador_ = TerminalEmulator{};
+            emulador_.redimensionar(columnas_, filas_);
+            desplazamientoHistorial_ = 0;
+            limpiarSeleccion();
+        }
+        ImGui::PopFont();
+        return;
     }
+    panelMostrado_ = false;
 
     if (!sesionIniciada_) {
         ImGui::PopFont();
@@ -646,6 +658,15 @@ void TerminalInterface::contentGUI() {
     ImGui::BeginChild("TerminalPantalla", ImVec2(0.0f, std::max(40.0f, disponible.y)),
                       ImGuiChildFlags_Borders,
                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    if (enfocada_) {
+        // Quita el foco/resaltado de navegacion de los controles superiores
+        // (Iniciar/Interrumpir/pestanas) para que el cursor quede solo dentro
+        // de la terminal mientras se escribe.
+        if (ImGuiContext* ctx = ImGui::GetCurrentContext()) {
+            ctx->NavCursorVisible = false;
+        }
+        if (ImGui::IsAnyItemActive()) ImGui::ClearActiveID();
+    }
 
     const ImVec2 origen = ImGui::GetCursorScreenPos();
     const float rejillaW = anchoCaracter * static_cast<float>(emulador_.columnas());
@@ -820,6 +841,13 @@ void TerminalInterface::contentGUI() {
         const unsigned cy = std::min(emulador_.cursorY(), rows - 1);
         const ImVec2 cp(origen.x + anchoCaracter * static_cast<float>(cx),
                         origen.y + altoLinea * static_cast<float>(cy));
+        if (enfocada_) {
+            if (ImGuiContext* ctx = ImGui::GetCurrentContext()) {
+                ctx->PlatformImeData.WantVisible = true;
+                ctx->PlatformImeData.InputPos = cp;
+                ctx->PlatformImeData.InputLineHeight = altoLinea;
+            }
+        }
         const ImU32 colCursor = IM_COL32(235, 235, 235, enfocada_ ? 210 : 120);
         switch (emulador_.formaCursor()) {
             case TerminalEmulator::FormaCursor::Barra:

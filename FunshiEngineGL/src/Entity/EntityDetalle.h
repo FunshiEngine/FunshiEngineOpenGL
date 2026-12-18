@@ -22,7 +22,9 @@
 
 #include "Entity.h"
 #include "../Herramientas/TypeUtils.h"
+#include "../Objetos/Componentes/Nucleo/CatalogoComponentes.h"
 #include "../Objetos/Componentes/Nucleo/ComponentFactory.h"
+#include "../Objetos/Componentes/Colliders/Collider.h"
 #include "../Objetos/GameObject.h"
 #include <algorithm>
 #include <iostream>

@@ -44,7 +44,9 @@
 #include "../FunshiEngineGL/src/Hilos/TareasScript.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptServiciosRed.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptServiciosEscenas.h"
+#include "../FunshiEngineGL/src/Behaviour/ScriptServiciosEventos.h"
 #include "../FunshiEngineGL/src/Behaviour/AvisosEscenaScript.h"
+#include "../FunshiEngineGL/src/Behaviour/EventosScript.h"
 #include "../FunshiEngineGL/src/Behaviour/DatosPartida.h"
 #include "../FunshiEngineGL/src/Red/RedScripts.h"
 

@@ -42,6 +42,10 @@ public:
     // ventana.
     void abrir(const std::string& ruta);
     std::size_t cantidadAbiertos() const noexcept { return pestanas_.size(); }
+    // Indica si el archivo esta abierto en alguna pestana o es la pestana activa.
+    bool estaAbierto(const std::string& ruta) const;
+    bool esArchivoActivo(const std::string& ruta) const;
+    std::string rutaActiva() const;
 
     void contentGUI() override;
     void printGUI() override;
@@ -70,6 +74,7 @@ private:
     std::vector<std::unique_ptr<Pestana>> pestanas_;
     int activa_ = -1;
     int enfocar_ = -1;
+    bool traerAlFrente_ = false;
     int pidiendoCerrar_ = -1;
     std::string mensaje_;
     bool mensajeEsError_ = false;

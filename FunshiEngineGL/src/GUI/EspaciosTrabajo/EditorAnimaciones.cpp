@@ -795,7 +795,11 @@ void EditorAnimaciones::dibujarPanelIzquierdo(float /*ancho*/) {
                 const std::string nombre = fs::path(ruta).filename().string();
                 if (!Busqueda::coincide(nombre, filtroGrafos_)) continue;
                 ++visibles;
-                const bool sel = (ruta == rutaAbierta_);
+                std::error_code ecEq;
+                const bool sel = !rutaAbierta_.empty() &&
+                                 (ruta == rutaAbierta_ ||
+                                  fs::weakly_canonical(ruta, ecEq) ==
+                                      fs::weakly_canonical(rutaAbierta_, ecEq));
                 ImGui::PushID(i);
                 const ImVec2 ini = ImGui::GetCursorScreenPos();
                 const float anchoFila = ImGui::GetContentRegionAvail().x;

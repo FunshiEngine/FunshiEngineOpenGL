@@ -92,6 +92,8 @@ constexpr int kMaxCajas = 8;
 EstadoCaja pilaCajas[kMaxCajas];
 int cajasAbiertas = 0;
 
+std::uint64_t totalEdiciones = 0;
+
 // Marca de "cambio durante este arrastre" para las fichas de eje, que no son
 // campos de ImGui y por eso no tienen IsItemDeactivatedAfterEdit.
 Edicion edicionDeArrastre(ImGuiID id, bool cambio) {
@@ -99,7 +101,10 @@ Edicion edicionDeArrastre(ImGuiID id, bool cambio) {
     ImGuiStorage* estado = ImGui::GetStateStorage();
     e.cambio = cambio;
     e.empezo = ImGui::IsItemActivated();
-    if (cambio) estado->SetBool(id, true);
+    if (cambio) {
+        ++totalEdiciones;
+        estado->SetBool(id, true);
+    }
     if (ImGui::IsItemDeactivated()) {
         e.termino = estado->GetBool(id, false);
         estado->SetBool(id, false);
@@ -110,12 +115,16 @@ Edicion edicionDeArrastre(ImGuiID id, bool cambio) {
 Edicion edicionDelItem(bool cambio) {
     Edicion e;
     e.cambio = cambio;
+    if (cambio) ++totalEdiciones;
     e.empezo = ImGui::IsItemActivated();
     e.termino = ImGui::IsItemDeactivatedAfterEdit();
     return e;
 }
 
 }  // namespace
+
+std::uint64_t contadorEdiciones() noexcept { return totalEdiciones; }
+void notificarEdicion() noexcept { ++totalEdiciones; }
 
 void fijarFuenteTitulo(ImFont* fuente) { fuenteTitulo = fuente; }
 ImFont* fuenteNegrita() { return fuenteTitulo ? fuenteTitulo : ImGui::GetFont(); }
@@ -316,6 +325,7 @@ bool casilla(const char* texto, bool* valor) {
     etiqueta(texto);
     ImGui::PushID(texto);
     const bool cambio = ImGui::Checkbox("##valor", valor);
+    if (cambio) ++totalEdiciones;
     ImGui::PopID();
     return cambio;
 }
@@ -386,6 +396,7 @@ bool campoCombo(const char* texto, int* actual, const char* const* opciones, int
     ImGui::PushID(texto);
     ImGui::SetNextItemWidth(anchoValor());
     const bool cambio = ImGui::Combo("##valor", actual, opciones, cantidad);
+    if (cambio) ++totalEdiciones;
     ImGui::PopID();
     return cambio;
 }
@@ -395,6 +406,7 @@ bool campoTexto(const char* texto, char* buffer, size_t tamano, int banderas) {
     ImGui::PushID(texto);
     ImGui::SetNextItemWidth(anchoValor());
     const bool cambio = ImGui::InputText("##valor", buffer, tamano, banderas);
+    if (cambio) ++totalEdiciones;
     ImGui::PopID();
     return cambio;
 }
@@ -428,6 +440,7 @@ bool ejesBool(const char* texto, bool* x, bool* y, bool* z) {
         if (i > 0) ImGui::SameLine(0.0f, Ui::px(12.0f));
         cambio |= ImGui::Checkbox(letras[i], ejes[i]);
     }
+    if (cambio) ++totalEdiciones;
     ImGui::PopID();
     return cambio;
 }

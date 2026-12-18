@@ -31,6 +31,7 @@
 #include "../GUI/WindowNames.h"
 #include "../Objetos/Componentes/Escena/CameraComponent.h"
 #include "../Fisicas/PhysicsEngine.h"
+#include "../Fisicas/DetectorColisionesSinCuerpo.h"
 #include "../Fisicas/ContactoFisico.h"
 #include "../Iluminacion/LightSystem.h"
 #include "../Objetos/Componentes/Scripting/Script.h"

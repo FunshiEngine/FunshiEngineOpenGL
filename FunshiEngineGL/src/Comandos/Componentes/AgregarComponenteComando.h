@@ -34,6 +34,8 @@ private:
     SceneRegistry* sceneRegistry;
     int objectId = -1;
     std::unique_ptr<Component> componente;
+    Component* agregadoPtr_ = nullptr;
+    bool agregado_ = false;
     std::string nombreComponente;
     std::string nombreObjeto;
 

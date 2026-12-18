@@ -157,6 +157,11 @@ public:
     // el componente vivo en vez de liberarlo. Null si no estaba.
     std::unique_ptr<Component> extraerComponente(GameObject* object,
                                                  Component* component);
+    // Aplica un snapshot binario de PortapapelesComponente sobre un componente
+    // existente de `object`, sincronizando fisica, mallas y tilemap de forma
+    // segura (retira el RigidBody viejo antes de deserializar).
+    bool aplicarBytesComponente(GameObject* object, Component* target,
+                                const std::vector<char>& bytes);
 
     // Registra los RigidBody de TODA la escena en el mundo de fisica. Al
     // deserializar una escena, los componentes se crean con GameObject::
@@ -178,6 +183,9 @@ public:
     // datos (pinceles, deshacer, CLI): los cambios por region rehacen solo sus
     // bloques; el resto recrea la forma. Se llama una vez por frame.
     void sincronizarTerrenos(ListaDE<GameObject*>* objetos);
+    // Reconstruye automaticamente la colision de los Tilemap cuando cambian
+    // sus celdas, capas o formas de colision por tile.
+    void sincronizarTilemaps(ListaDE<GameObject*>* objetos);
 
     // Seleccion del editor: unica fuente de verdad compartida por GUI y gizmo.
     GameObject* getSelectedObject() const noexcept { return selected; }

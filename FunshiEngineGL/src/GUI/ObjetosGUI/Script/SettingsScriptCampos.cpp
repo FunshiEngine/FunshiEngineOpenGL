@@ -153,6 +153,7 @@ bool editarScalar(ReflejoScripts::ValorCampo& valor) {
     case TagTipo::Booleano: {
         bool dato = valor.como<bool>();
         if (ImGui::Checkbox("##v", &dato)) {
+            Widgets::notificarEdicion();
             valor.contenido = dato;
             return true;
         }

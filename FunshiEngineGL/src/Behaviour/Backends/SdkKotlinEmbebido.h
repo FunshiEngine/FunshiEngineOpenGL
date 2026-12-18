@@ -119,8 +119,27 @@ object Escenas {
     // Pasa a la escena (nombre o id) al terminar el frame. Solo vale el
     // primer pedido de cada frame.
     fun cargar(nombre: String): Boolean = Nativo.cargarEscena(nombre)
+    fun cargar(nombre: String, entidad: Entidad): Boolean =
+        entidad.valida && llevar(entidad) && cargar(nombre)
+    fun cargar(nombre: String, handle: Long): Boolean =
+        handle != 0L && llevar(handle) && cargar(nombre)
     // Por posicion en la lista de escenas del proyecto.
     fun cargarIndice(indice: Int): Boolean = Escena.cargar(indice)
+    fun cargarIndice(indice: Int, entidad: Entidad): Boolean =
+        entidad.valida && llevar(entidad) && cargarIndice(indice)
+    fun cargarIndice(indice: Int, handle: Long): Boolean =
+        handle != 0L && llevar(handle) && cargarIndice(indice)
+    // Marca una instancia (y sus hijos) para llevarla en el proximo cambio de escena.
+    fun llevar(entidad: Entidad): Boolean = entidad.valida && Escena.llevar(entidad.handle)
+    fun llevar(handle: Long): Boolean = Escena.llevar(handle)
+    // Marca o desmarca una instancia para que sobreviva a todos los cambios de escena.
+    fun mantenerEntreEscenas(entidad: Entidad, mantener: Boolean = true): Boolean =
+        entidad.valida && Escena.mantenerEntreEscenas(entidad.handle, mantener)
+    fun mantenerEntreEscenas(handle: Long, mantener: Boolean = true): Boolean =
+        Escena.mantenerEntreEscenas(handle, mantener)
+    fun esPersistente(entidad: Entidad): Boolean =
+        entidad.valida && Escena.esPersistente(entidad.handle)
+    fun esPersistente(handle: Long): Boolean = Escena.esPersistente(handle)
     // Vuelve a cargar la escena abierta desde el principio.
     fun recargar(): Boolean = Escena.recargar()
     fun actual(): String = Nativo.escenaActual() ?: ""

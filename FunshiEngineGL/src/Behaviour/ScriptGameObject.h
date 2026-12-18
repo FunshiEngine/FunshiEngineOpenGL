@@ -19,6 +19,8 @@
 #ifndef SCRIPTGAMEOBJECT_H
 #define SCRIPTGAMEOBJECT_H
 
+#include <cstdint>
+
 // Interfaz que ven los scripts sobre GameObject. Para que el .so/.dll de un
 // script NO tenga que enlazar contra el motor (ni depender de las cabeceras que
 // arrastran Bullet/Assimp), el motor inyecta una TABLA DE PUNTEROS A FUNCION:
@@ -39,7 +41,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 28;
+constexpr int versionRuntimeScript = 30;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -212,6 +214,45 @@ struct AvisoEscenaScript {
     int aviso;           // 1 CargarEscena, 2 DescargarEscena
     const char* escena;  // la que se abrio (1) o la que se deja (2)
     const char* otra;    // la que se dejo (1, "" al entrar en Play) o a la que se va (2)
+};
+
+// Filtro de suscripcion al sistema global de eventos (v24). Los punteros de
+// texto pueden ser nulos o vacios cuando no aplican.
+struct FiltroEventoScriptC {
+    const char* nombreEvento;  // nombre del evento a suscribir (no nulo ni vacio)
+    void* objeto;              // filtro opcional por puntero de GameObject
+    const char* etiquetaA;     // filtro opcional por etiqueta de objeto participante
+    const char* etiquetaB;     // filtro opcional de par de etiquetas sin importar orden
+    const char* claveUnica;    // clave opcional para deduplicacion por instancia de script
+};
+
+// Carga util entregada a un oyente del sistema global de eventos (v24). Los
+// punteros de texto valen solo durante la llamada al callback.
+struct EventoScriptC {
+    const char* nombre;
+    int origen;           // 1 Motor, 2 Personalizado
+    const char* datos;    // payload UTF-8 (texto o JSON)
+    void* emisor;         // GameObject opcional que publico el evento
+    bool esColision;
+    int tipoContacto;     // 1 Inicio, 2 Persistencia, 3 Fin
+    void* objetoA;
+    void* objetoB;
+    void* colliderA;
+    void* colliderB;
+    int idObjetoA;
+    int idObjetoB;
+    const char* nombreA;
+    const char* nombreB;
+    const char* etiquetaA;
+    const char* etiquetaB;
+    float puntoX;
+    float puntoY;
+    float puntoZ;
+    float normalX;
+    float normalY;
+    float normalZ;
+    float impulso;
+    bool esSensor;
 };
 
 // Convencion APPEND-ONLY igual que ApiScriptGameObject, con campo `version`
@@ -623,6 +664,27 @@ struct ScriptServices {
     bool (*partidaGuardar)(const char* ruta);
     bool (*partidaCargar)(const char* ruta);
 
+    // --- v23 (runtime v29): transferir y mantener objetos entre escenas ---
+    // Marca la instancia (y su subarbol de hijos) para llevarla a la escena
+    // destino en el proximo cambio de escena (transferencia puntual).
+    bool (*llevarObjetoAEscena)(void* objeto);
+    // Marca o desmarca la instancia como persistente entre escenas: sobrevive
+    // a todos los cambios de escena hasta desmarcarla, destruirla o salir de Play.
+    bool (*mantenerObjetoEntreEscenas)(void* objeto, bool mantener);
+    bool (*esObjetoPersistente)(const void* objeto);
+
+    // --- v24 (runtime v30): sistema global de eventos y colisiones ---
+    std::int64_t (*eventoSuscribir)(
+        const FiltroEventoScriptC* filtro,
+        void (*oyente)(void* datos, const EventoScriptC* evento),
+        void (*liberar)(void* datos), void* datos);
+    bool (*eventoDesuscribir)(std::int64_t id);
+    bool (*eventoPublicar)(const char* nombre, const char* datos, void* emisor);
+    bool (*eventoEsDelMotor)(const char* nombre);
+    int (*eventoCantidadSuscriptores)(const char* nombre);
+    // true si el handle corresponde a un GameObject vivo en la escena actual.
+    bool (*objetoValido)(const void* objeto);
+
     // Version de la tabla (siempre al final).
     int version;
 };
@@ -657,6 +719,9 @@ struct ServiciosEscenasScript {
     const char* (*actualId)(void* contexto) = nullptr;
     int (*actualIndice)(void* contexto) = nullptr;
     bool (*existe)(void* contexto, const char* nombre) = nullptr;
+    bool (*llevarObjeto)(void* contexto, void* objeto) = nullptr;
+    bool (*mantenerObjeto)(void* contexto, void* objeto, bool mantener) = nullptr;
+    bool (*esPersistente)(void* contexto, const void* objeto) = nullptr;
 };
 void inyectarEscenasScript(const ServiciosEscenasScript* servicios);
 

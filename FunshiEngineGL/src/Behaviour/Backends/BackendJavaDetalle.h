@@ -514,6 +514,19 @@ jint nativoPartidaCantidad(JNIEnv*, jclass);
 jstring nativoPartidaClave(JNIEnv*, jclass, jint indice);
 jboolean nativoPartidaGuardar(JNIEnv*, jclass, jstring ruta);
 jboolean nativoPartidaCargar(JNIEnv*, jclass, jstring ruta);
+jboolean nativoLlevarObjetoAEscena(JNIEnv*, jclass, jlong objeto);
+jboolean nativoMantenerObjetoEntreEscenas(JNIEnv*, jclass, jlong objeto, jboolean mantener);
+jboolean nativoEsObjetoPersistente(JNIEnv*, jclass, jlong objeto);
+jlong nativoEventoSuscribir(JNIEnv* env, jclass, jstring nombreEvento,
+                            jlong filtroObjeto, jstring etiquetaA,
+                            jstring etiquetaB, jstring claveUnica,
+                            jobject oyente);
+jboolean nativoEventoDesuscribir(JNIEnv*, jclass, jlong id);
+jboolean nativoEventoPublicar(JNIEnv* env, jclass, jstring nombre,
+                              jstring datos, jlong emisor);
+jboolean nativoEventoEsDelMotor(JNIEnv* env, jclass, jstring nombre);
+jint nativoEventoCantidadSuscriptores(JNIEnv* env, jclass, jstring nombre);
+jboolean nativoObjetoValido(JNIEnv*, jclass, jlong objeto);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
 bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
                               std::string& sdkDirOut,
@@ -539,6 +552,10 @@ extern const char* SRC_ESCRITOR_MENSAJE;
 extern const char* SRC_LECTOR_MENSAJE;
 extern const char* SRC_ESCENA;
 extern const char* SRC_PARTIDA;
+extern const char* SRC_EVENTO;
+extern const char* SRC_EVENTO_COLISION;
+extern const char* SRC_FILTRO_COLISION;
+extern const char* SRC_EVENTOS;
 
 }  // namespace BackendJavaDetalle
 using namespace BackendJavaDetalle;

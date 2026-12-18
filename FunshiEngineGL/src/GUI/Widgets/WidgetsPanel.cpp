@@ -466,7 +466,7 @@ int migas(const char* id, const char* const* partes, int cantidad, ImTextureID i
 }
 
 void tarjeta(const ImVec2& minimo, const ImVec2& maximo, ImTextureID icono, const char* nombre,
-             const char* tipo, bool seleccionada, bool encima) {
+             const char* tipo, bool seleccionada, bool encima, bool abierto, bool activo) {
     const Paleta p = paleta();
     ImDrawList* lista = ImGui::GetWindowDrawList();
     const float ancho = maximo.x - minimo.x;
@@ -501,8 +501,20 @@ void tarjeta(const ImVec2& minimo, const ImVec2& maximo, ImTextureID icono, cons
     const float yNombre = minimo.y + altoIcono + Ui::px(5.0f);
     linea(nombre, yNombre, ImGui::GetColorU32(ImGuiCol_Text));
     linea(tipo, yNombre + altoTexto + Ui::px(1.0f), ImGui::GetColorU32(ImGuiCol_TextDisabled));
-    lista->AddRect(minimo, maximo, seleccionada ? u32(acento(1.0f)) : u32(p.borde), r, 0,
-                   seleccionada ? Ui::px(2.0f) : 1.0f);
+    if (abierto || activo) {
+        // Indicador superior + punto en esquina superior derecha para archivos
+        // actualmente abiertos en el editor (mas intenso en el activo).
+        const ImU32 colMarca = u32(acento(activo ? 1.0f : 0.55f));
+        lista->AddRectFilled(minimo, ImVec2(maximo.x, minimo.y + Ui::px(activo ? 3.0f : 2.0f)),
+                             colMarca, r, ImDrawFlags_RoundCornersTop);
+        const float radio = Ui::px(activo ? 4.0f : 3.2f);
+        lista->AddCircleFilled(
+            ImVec2(maximo.x - Ui::px(7.0f), minimo.y + Ui::px(9.0f)), radio, colMarca);
+    }
+    const ImU32 colBorde =
+        seleccionada ? u32(acento(1.0f)) : (activo ? u32(acento(0.75f)) : u32(p.borde));
+    const float grosorBorde = (seleccionada || activo) ? Ui::px(2.0f) : 1.0f;
+    lista->AddRect(minimo, maximo, colBorde, r, 0, grosorBorde);
 }
 
 void comenzarEstiloMenus() {

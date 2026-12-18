@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <map>
 
 #include "../Objetos/Componentes/RigidBody/RigidBody.h"
 
@@ -54,8 +55,55 @@ BulletPhysicsAdapter::~BulletPhysicsAdapter() {
     delete collisionConfig;
 }
 
+void BulletPhysicsAdapter::sincronizarCuerpoEnMundo(RigidBody* body) {
+    if (!dynamicsWorld || !body) return;
+    btRigidBody* btBody = body->getRigidBody();
+    const bool debeEstar =
+        btBody != nullptr && body->getCollider() != nullptr &&
+        body->estaSimulacionActiva();
+    const bool estaba = enMundo_.count(body) != 0;
+    if (debeEstar && !estaba) {
+        dynamicsWorld->addRigidBody(btBody);
+        enMundo_.insert(body);
+        const btVector3 actual = dynamicsWorld->getGravity();
+        body->aplicarGravedadMundo(actual.x(), actual.y(), actual.z());
+        btBody->activate();
+    } else if (!debeEstar && estaba) {
+        if (btBody) dynamicsWorld->removeRigidBody(btBody);
+        enMundo_.erase(body);
+        body->actualizarEstadoSuelo(false);
+        olvidarContactosDe(body->getCollider());
+    }
+}
+
+void BulletPhysicsAdapter::sincronizarTodosEnMundo() {
+    for (RigidBody* body : cuerpos_) sincronizarCuerpoEnMundo(body);
+}
+
+void BulletPhysicsAdapter::olvidarContactosDe(Collider* quitado) {
+    if (!quitado) return;
+    quitado->limpiarContactos();
+    for (RigidBody* registrado : cuerpos_)
+        if (registrado && registrado->getCollider())
+            registrado->getCollider()->olvidarContacto(quitado);
+    for (auto it = contactosAnteriores_.begin(); it != contactosAnteriores_.end();) {
+        if (it->first == quitado || it->second == quitado) {
+            it = contactosAnteriores_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    eventosContacto_.erase(
+        std::remove_if(eventosContacto_.begin(), eventosContacto_.end(),
+                       [quitado](const EventoContacto& e) {
+                           return e.colliderA == quitado || e.colliderB == quitado;
+                       }),
+        eventosContacto_.end());
+}
+
 void BulletPhysicsAdapter::stepSimulation(float deltaTime) {
     eventosContacto_.clear();
+    sincronizarTodosEnMundo();
     for (RigidBody* body : cuerpos_) {
         if (!body) continue;
         body->actualizarEstadoSuelo(false);
@@ -67,7 +115,14 @@ void BulletPhysicsAdapter::stepSimulation(float deltaTime) {
     // un solo subpaso, Bullet descartaba el resto y todo iba en camara lenta).
     dynamicsWorld->stepSimulation(deltaTime, kMaxSubPasos, kPasoFijo);
 
+    struct DetalleContacto {
+        float punto[3] = {0.0f, 0.0f, 0.0f};
+        float normal[3] = {0.0f, 0.0f, 0.0f};
+        float impulso = 0.0f;
+        bool esSensor = false;
+    };
     std::set<ParColliders> contactosActuales;
+    std::map<ParColliders, DetalleContacto> detallesContacto;
     for (int i = 0; i < dispatcher->getNumManifolds(); ++i) {
         const btPersistentManifold* manifold =
             dispatcher->getManifoldByIndexInternal(i);
@@ -96,29 +151,63 @@ void BulletPhysicsAdapter::stepSimulation(float deltaTime) {
             if (colliderA && colliderB && colliderA != colliderB) {
                 colliderA->registrarContacto(colliderB);
                 colliderB->registrarContacto(colliderA);
-                contactosActuales.insert(ordenarPar(colliderA, colliderB));
+                const ParColliders par = ordenarPar(colliderA, colliderB);
+                contactosActuales.insert(par);
+                DetalleContacto& det = detallesContacto[par];
+                const float imp = static_cast<float>(punto.getAppliedImpulse());
+                if (det.impulso == 0.0f || imp >= det.impulso) {
+                    const btVector3 posMundo =
+                        (punto.getPositionWorldOnA() + punto.getPositionWorldOnB()) *
+                        btScalar(0.5);
+                    det.punto[0] = static_cast<float>(posMundo.x());
+                    det.punto[1] = static_cast<float>(posMundo.y());
+                    det.punto[2] = static_cast<float>(posMundo.z());
+                    const float signo = (par.first == colliderA) ? 1.0f : -1.0f;
+                    det.normal[0] = static_cast<float>(normalHaciaA.x()) * signo;
+                    det.normal[1] = static_cast<float>(normalHaciaA.y()) * signo;
+                    det.normal[2] = static_cast<float>(normalHaciaA.z()) * signo;
+                    det.impulso = imp;
+                }
+                det.esSensor = det.esSensor || (bodyA && bodyA->esSensor()) ||
+                               (bodyB && bodyB->esSensor());
             }
         }
     }
 
     for (const ParColliders& par : contactosActuales) {
-        eventosContacto_.push_back(
-            {par.first, par.second,
-             contactosAnteriores_.count(par) ? TipoContacto::Persistencia
-                                             : TipoContacto::Inicio});
+        EventoContacto ev;
+        ev.colliderA = par.first;
+        ev.colliderB = par.second;
+        ev.tipo = contactosAnteriores_.count(par) ? TipoContacto::Persistencia
+                                                  : TipoContacto::Inicio;
+        const auto itDet = detallesContacto.find(par);
+        if (itDet != detallesContacto.end()) {
+            for (int k = 0; k < 3; ++k) {
+                ev.punto[k] = itDet->second.punto[k];
+                ev.normal[k] = itDet->second.normal[k];
+            }
+            ev.impulso = itDet->second.impulso;
+            ev.esSensor = itDet->second.esSensor;
+        }
+        eventosContacto_.push_back(ev);
     }
-    for (const ParColliders& par : contactosAnteriores_)
-        if (!contactosActuales.count(par))
-            eventosContacto_.push_back(
-                {par.first, par.second, TipoContacto::Fin});
+    for (const ParColliders& par : contactosAnteriores_) {
+        if (!contactosActuales.count(par)) {
+            EventoContacto ev;
+            ev.colliderA = par.first;
+            ev.colliderB = par.second;
+            ev.tipo = TipoContacto::Fin;
+            eventosContacto_.push_back(ev);
+        }
+    }
     contactosAnteriores_ = std::move(contactosActuales);
 }
 
 void BulletPhysicsAdapter::addRigidBody(RigidBody* body) {
     if (!dynamicsWorld || !body || !body->getRigidBody()) return;
-    dynamicsWorld->addRigidBody(body->getRigidBody());
     cuerpos_.insert(body);
-    if (!body->estaActivo())
+    sincronizarCuerpoEnMundo(body);
+    if (!body->estaSimulacionActiva())
         body->getRigidBody()->forceActivationState(DISABLE_SIMULATION);
     // El cuerpo guarda su respuesta a la gravedad por separado (usar/escala):
     // al entrar al mundo se le empuja la gravedad vigente para que rija.
@@ -149,38 +238,17 @@ void BulletPhysicsAdapter::gravedad(float& x, float& y, float& z) const {
 
 void BulletPhysicsAdapter::removeRigidBody(RigidBody* body) {
     if (!body) return;
+    const bool estaba = enMundo_.erase(body) != 0;
     cuerpos_.erase(body);
-    if (dynamicsWorld && body->getRigidBody())
+    if (estaba && dynamicsWorld && body->getRigidBody())
         dynamicsWorld->removeRigidBody(body->getRigidBody());
-    Collider* quitado = body->getCollider();
-    if (quitado) quitado->limpiarContactos();
-    // Ningun collider que quede en el mundo sigue apuntando al que sale.
-    for (RigidBody* registrado : cuerpos_)
-        if (registrado && registrado->getCollider())
-            registrado->getCollider()->olvidarContacto(quitado);
-    // Se olvidan solo los contactos del cuerpo que sale del mundo: los demas
-    // pares siguen siendo los mismos y no deben volver a reportarse como
-    // "Inicio" en el proximo paso. Tampoco se entregan eventos que lo
-    // nombren (su collider puede destruirse despues de esto).
-    for (auto it = contactosAnteriores_.begin(); it != contactosAnteriores_.end();) {
-        if (it->first == quitado || it->second == quitado) {
-            it = contactosAnteriores_.erase(it);
-        } else {
-            ++it;
-        }
-    }
-    eventosContacto_.erase(
-        std::remove_if(eventosContacto_.begin(), eventosContacto_.end(),
-                       [quitado](const EventoContacto& e) {
-                           return e.colliderA == quitado || e.colliderB == quitado;
-                       }),
-        eventosContacto_.end());
+    olvidarContactosDe(body->getCollider());
 }
 
 RigidBody* BulletPhysicsAdapter::cuerpoRegistrado(const btCollisionObject* objeto) const {
     if (!objeto) return nullptr;
     auto* body = static_cast<RigidBody*>(objeto->getUserPointer());
-    if (!body || !cuerpos_.count(body) || !body->estaActivo()) return nullptr;
+    if (!body || !enMundo_.count(body) || !body->estaSimulacionActiva()) return nullptr;
     return body;
 }
 
@@ -201,6 +269,7 @@ ResultadoRaycast BulletPhysicsAdapter::raycast(float ox, float oy, float oz,
                                                 float alcance) {
     ResultadoRaycast resultado;
     if (!dynamicsWorld) return resultado;
+    sincronizarTodosEnMundo();
 
     btVector3 origen(ox, oy, oz);
     btVector3 fin(ox + dx * alcance, oy + dy * alcance, oz + dz * alcance);

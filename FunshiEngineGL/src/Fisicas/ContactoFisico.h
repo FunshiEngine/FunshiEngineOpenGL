@@ -31,6 +31,10 @@ struct EventoContacto {
     Collider* colliderA = nullptr;
     Collider* colliderB = nullptr;
     TipoContacto tipo = TipoContacto::Inicio;
+    float punto[3] = {0.0f, 0.0f, 0.0f};
+    float normal[3] = {0.0f, 0.0f, 0.0f};
+    float impulso = 0.0f;
+    bool esSensor = false;
 };
 
 #endif
