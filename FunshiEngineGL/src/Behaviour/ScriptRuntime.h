@@ -42,6 +42,8 @@ public:
                                 const std::string& nombreClase,
                                 ComportamientoCargado& salida,
                                 std::string& error);
+    static bool tieneArtefactoVigente(const std::string& fuente,
+                                      const std::string& nombreClase);
     static void descargar(ComportamientoCargado& c);
     static void descargar(ComportamientoCargado& c, GameObject* owner);
     static void llamarInicio(ComportamientoCargado& c, GameObject* owner);

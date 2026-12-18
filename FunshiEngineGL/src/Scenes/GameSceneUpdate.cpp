@@ -102,79 +102,7 @@ void GameScene::update(float value) {
     // pose del collider desde una posicion descartada. Se empuja el body a
     // la pose VISUAL actual antes de arrancar.
     if (start && !previousStart) {
-        // Un inicio de Play lee las escenas del proyecto; tras un cambio de
-        // escena pedido por un script se conserva lo que ya se sabia.
-        const bool porCambioEscena = cambiandoEscena_;
-        if (!cambiandoEscena_) {
-            simulacionEraModoJuego_ = modoJuego;
-            if (rastreadorCambios_) {
-                if (rastreadorCambios_->recargaExternaPendiente() &&
-                    !rastreadorCambios_->tieneCambiosSinGuardar()) {
-                    recargarEscenaDesdeDisco();
-                }
-                rastreadorCambios_->setCambiosAntesDeSimulacion(
-                    rastreadorCambios_->tieneCambiosSinGuardar());
-                rastreadorCambios_->setEdicionEnDepuracion(false);
-            }
-            escenasJuego_.iniciar(fuenteEscenas_ ? fuenteEscenas_()
-                                                 : CatalogoEscenasJuego::Catalogo{});
-            // Al entrar en Play tambien llega CargarEscena (sin escena anterior).
-            avisoCargaPendiente_ = true;
-            escenaAnteriorAviso_.clear();
-        }
-        cambiandoEscena_ = false;
-        escenasJuego_.tomarPendiente();
-        inputScripts.reset();
-        // El snapshot de simulacion solo existe en el editor para volver al
-        // estado previo al pulsar Stop/Reset; en el juego exportado no se crea.
-        if (managerGUI != nullptr && directorioSnapshot_.empty()) {
-            guardarSnapshotSimulacion();
-        }
-        compiladorScripts_.notificarInicioPlay();
-        // Los campos de SerializeField que referencian GameObjects se guardan
-        // por nombre; aca se configura el resolver hacia los objetos de ESTA
-        // escena (valido mientras se construye el arbol de valores).
-        auto* gameObjects = getGameObjectsScene();
-        if (!gameObjects->isEmpty()) {
-            Position<GameObject*>* pos = gameObjects->first();
-            while (pos && pos->getElement()) {
-                GameObject* objeto = pos->getElement();
-                if (RigidBody* body = objeto->getComponent<RigidBody>()) {
-                    body->setDuenoActivo(objeto->estaActivoEnJerarquia());
-                    body->syncGameObjectToPhysics();
-                }
-                pos = (pos != gameObjects->last()) ? gameObjects->next(pos)
-                                                   : nullptr;
-            }
-        }
-
-        // Audio: inyectar el motor y disparar los AudioSource automaticos.
-        sincronizarAudioPlay(true, porCambioEscena);
-
-        // Scripts: cablear los servicios de escena (audio, busqueda, teclado,
-        // particulas y camara activa) a la tabla que consultan los scripts.
-        auto fijarCamaraDesdeScript = [](void* contexto,
-                                         GameObject* camara) -> bool {
-            auto* escena = static_cast<GameScene*>(contexto);
-            if (!escena || !camara || !camara->getComponent<CameraComponent>())
-                return false;
-            escena->setActiveCamera(camara);
-            return escena->getActiveCameraId() == camara->getId();
-        };
-        MotorScript::inyectarServiciosScript(
-            audioEngine.get(), sceneRegistry.get(), &inputScripts,
-            phisics.get(), editorController.get(),
-            interfazJuego_ ? &interfazJuego_->estadoInterfaces() : nullptr,
-            &sistemaParticulas, fijarCamaraDesdeScript, this);
-        conectarEscenasScript();
-
-        // Todos los scripts que necesitan (re)compilarse entran a la cola: su
-        // progreso se ve en la barra "Estado" antes de bloquear con g++/javac.
-        encolarScriptsIniciales();
-
-        std::cout << "[escena] simulacion iniciada: audio, servicios de "
-                     "scripts y cola de compilacion armados"
-                  << std::endl;
+        inicializarSimulacionEscena(cambiandoEscena_);
     }
 
     // Al terminar: avisar a los scripts para que hagan limpieza (onStop).
@@ -394,6 +322,80 @@ void GameScene::update(float value) {
             compiladorScripts_.overlayProgresoVisible(),
             compiladorScripts_.overlayResultadoVisible());
     inputScripts.avanzarFrame();
+}
+
+void GameScene::inicializarSimulacionEscena(bool porCambioEscena) {
+    // Un inicio de Play lee las escenas del proyecto; tras un cambio de
+    // escena pedido por un script se conserva lo que ya se sabia.
+    if (!porCambioEscena) {
+        simulacionEraModoJuego_ = modoJuego;
+        if (rastreadorCambios_) {
+            if (rastreadorCambios_->recargaExternaPendiente() &&
+                !rastreadorCambios_->tieneCambiosSinGuardar()) {
+                recargarEscenaDesdeDisco();
+            }
+            rastreadorCambios_->setCambiosAntesDeSimulacion(
+                rastreadorCambios_->tieneCambiosSinGuardar());
+            rastreadorCambios_->setEdicionEnDepuracion(false);
+        }
+        escenasJuego_.iniciar(fuenteEscenas_ ? fuenteEscenas_()
+                                             : CatalogoEscenasJuego::Catalogo{});
+        // Al entrar en Play tambien llega CargarEscena (sin escena anterior).
+        avisoCargaPendiente_ = true;
+        escenaAnteriorAviso_.clear();
+    }
+    cambiandoEscena_ = false;
+    escenasJuego_.tomarPendiente();
+    inputScripts.reset();
+    // El snapshot de simulacion solo existe en el editor para volver al
+    // estado previo al pulsar Stop/Reset; en el juego exportado no se crea.
+    if (managerGUI != nullptr && directorioSnapshot_.empty()) {
+        guardarSnapshotSimulacion();
+    }
+    auto* gameObjects = getGameObjectsScene();
+    if (gameObjects && !gameObjects->isEmpty()) {
+        Position<GameObject*>* pos = gameObjects->first();
+        while (pos && pos->getElement()) {
+            GameObject* objeto = pos->getElement();
+            if (RigidBody* body = objeto->getComponent<RigidBody>()) {
+                body->setDuenoActivo(objeto->estaActivoEnJerarquia());
+                body->syncGameObjectToPhysics();
+            }
+            pos = (pos != gameObjects->last()) ? gameObjects->next(pos)
+                                               : nullptr;
+        }
+    }
+
+    // Audio: inyectar el motor y disparar los AudioSource automaticos.
+    sincronizarAudioPlay(true, porCambioEscena);
+
+    // Scripts: cablear los servicios de escena (audio, busqueda, teclado,
+    // particulas y camara activa) a la tabla que consultan los scripts.
+    auto fijarCamaraDesdeScript = [](void* contexto,
+                                     GameObject* camara) -> bool {
+        auto* escena = static_cast<GameScene*>(contexto);
+        if (!escena || !camara || !camara->getComponent<CameraComponent>())
+            return false;
+        escena->setActiveCamera(camara);
+        return escena->getActiveCameraId() == camara->getId();
+    };
+    MotorScript::inyectarServiciosScript(
+        audioEngine.get(), sceneRegistry.get(), &inputScripts,
+        phisics.get(), editorController.get(),
+        interfazJuego_ ? &interfazJuego_->estadoInterfaces() : nullptr,
+        &sistemaParticulas, fijarCamaraDesdeScript, this);
+    conectarEscenasScript();
+
+    // Los scripts vigentes en cache o precompilados se cargan en lote; solo
+    // los pendientes de compilar entran a la cola progresiva del editor.
+    encolarScriptsIniciales();
+    if (!porCambioEscena || compiladorScripts_.enCurso()) {
+        compiladorScripts_.notificarInicioPlay();
+    }
+
+    std::cout << "[escena] simulacion iniciada: audio, servicios de "
+                 "scripts y cola de compilacion armados"
+              << std::endl;
 }
 
 void GameScene::registrarTeclaScript(int key, int action) {

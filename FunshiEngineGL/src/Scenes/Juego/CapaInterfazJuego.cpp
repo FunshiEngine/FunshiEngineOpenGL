@@ -45,7 +45,13 @@ CapaInterfazJuego::CapaInterfazJuego(Rendering::Backend::IRenderBackend& backend
 
 CapaInterfazJuego::~CapaInterfazJuego() { overlayInterfaces_.vaciar(); }
 
-void CapaInterfazJuego::vaciar() { overlayInterfaces_.vaciar(); }
+void CapaInterfazJuego::vaciar() {
+    overlayInterfaces_.vaciar();
+    canvasesJuego_.clear();
+    canvases3DJuego_.clear();
+    interfacesGraficas_.clear();
+    esperarLiberacionPuntero_ = false;
+}
 
 void CapaInterfazJuego::descargarHud() { overlayInterfaces_.descargarHud(); }
 
@@ -55,6 +61,29 @@ void CapaInterfazJuego::limpiarEstadoSimulacion() {
     canvasesJuego_.clear();
     canvases3DJuego_.clear();
     interfacesGraficas_.clear();
+    esperarLiberacionPuntero_ = true;
+}
+
+void CapaInterfazJuego::filtrarEntradaTrasCambioEscena(
+    EntradaUI& entrada) noexcept {
+    if (!esperarLiberacionPuntero_) return;
+    bool hayPulsado = entrada.botonIzquierdo || entrada.clicIzquierdo;
+    for (const PunteroUI& p : entrada.punteros) {
+        if (p.pulsado || p.clic) {
+            hayPulsado = true;
+            break;
+        }
+    }
+    if (!hayPulsado) {
+        esperarLiberacionPuntero_ = false;
+        return;
+    }
+    entrada.botonIzquierdo = false;
+    entrada.clicIzquierdo = false;
+    for (PunteroUI& p : entrada.punteros) {
+        p.pulsado = false;
+        p.clic = false;
+    }
 }
 
 void CapaInterfazJuego::tecla(int key, int action) {
@@ -128,8 +157,8 @@ void CapaInterfazJuego::actualizarNativa(
         const float mDer = !esEditor ? margenesSeguros_.derecha : 0.0f;
         mArr = !esEditor ? margenesSeguros_.arriba : 0.0f;
         const float mAba = !esEditor ? margenesSeguros_.abajo : 0.0f;
-        ancho = std::max(1.0f, io.DisplaySize.x - mIzq - mDer);
-        alto = std::max(1.0f, io.DisplaySize.y - mArr - mAba);
+        ancho = (std::max)(1.0f, io.DisplaySize.x - mIzq - mDer);
+        alto = (std::max)(1.0f, io.DisplaySize.y - mArr - mAba);
         entrada.posicion.x = io.MousePos.x - mIzq;
         entrada.posicion.y = io.MousePos.y - mArr;
         entrada.botonIzquierdo = io.MouseDown[0];
@@ -160,6 +189,8 @@ void CapaInterfazJuego::actualizarNativa(
             entrada.punteros.push_back(p);
         }
     }
+
+    filtrarEntradaTrasCambioEscena(entrada);
 
     bool capturado = false;
     EntradaUI entradaRestante = entrada;
@@ -294,10 +325,10 @@ void CapaInterfazJuego::pintarNativa(
     } else if (!esEditor) {
         origenX = margenesSeguros_.izquierda;
         origenY = margenesSeguros_.arriba;
-        anchoLayout = std::max(1.0f, io.DisplaySize.x - margenesSeguros_.izquierda -
-                                         margenesSeguros_.derecha);
-        altoLayout = std::max(1.0f, io.DisplaySize.y - margenesSeguros_.arriba -
-                                        margenesSeguros_.abajo);
+        anchoLayout = (std::max)(1.0f, io.DisplaySize.x - margenesSeguros_.izquierda -
+                                           margenesSeguros_.derecha);
+        altoLayout = (std::max)(1.0f, io.DisplaySize.y - margenesSeguros_.arriba -
+                                          margenesSeguros_.abajo);
     }
 
     for (GameObject* objeto : canvasesJuego_) {

@@ -35,7 +35,9 @@
 #include "../FunshiEngineGL/src/Scenes/Editor/RastreadorCambiosEscena.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/SeleccionMultiple.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/AplicadorPropiedadesEscena.h"
+#include "../FunshiEngineGL/src/Scenes/Juego/CapaInterfazJuego.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/CompiladorScriptsEscena.h"
+#include "../FunshiEngineGL/src/Rendering/Backend/IRenderBackend.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/GestorCamarasEscena.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/RecolectorCanvas.h"
 
@@ -1445,5 +1447,43 @@ void colaboradoresGameSceneHeadless() {
         bus.publish({SceneEventType::ObjectCreated, ObjetoHandle{3},
                      ObjetoHandle{}, 3});
         CHECK(true, "destruccion RAII de RastreadorCambiosEscena desuscribe EventBus");
+    }
+
+    // 5. CapaInterfazJuego: cerrojo de liberacion de puntero tras cambio de escena.
+    {
+        CapaInterfazJuego capa(Rendering::Backend::activeBackend(), nullptr);
+        CHECK(!capa.esperandoLiberacionPuntero(),
+              "CapaInterfazJuego nace sin bloqueo de puntero");
+
+        capa.limpiarEstadoSimulacion();
+        CHECK(capa.esperandoLiberacionPuntero(),
+              "limpiarEstadoSimulacion activa el cerrojo de liberacion de puntero");
+
+        // Frame con boton izquierdo y toque aun sostenidos: neutralizados.
+        EntradaUI eSostenido;
+        eSostenido.botonIzquierdo = true;
+        eSostenido.clicIzquierdo = true;
+        eSostenido.punteros.push_back(PunteroUI{1, Vec2UI{10.0f, 10.0f}, true, true});
+        capa.filtrarEntradaTrasCambioEscena(eSostenido);
+        CHECK(!eSostenido.botonIzquierdo && !eSostenido.clicIzquierdo &&
+                  !eSostenido.punteros[0].pulsado && !eSostenido.punteros[0].clic &&
+                  capa.esperandoLiberacionPuntero(),
+              "mientras el puntero sigue pulsado se neutraliza y el cerrojo persiste");
+
+        // Frame con todos los punteros liberados: el cerrojo se desactiva.
+        EntradaUI eLibre;
+        eLibre.botonIzquierdo = false;
+        eLibre.clicIzquierdo = false;
+        capa.filtrarEntradaTrasCambioEscena(eLibre);
+        CHECK(!capa.esperandoLiberacionPuntero(),
+              "un frame con punteros liberados desactiva el cerrojo");
+
+        // Nuevo clic legitimo ya pasa sin filtrarse.
+        EntradaUI eNuevoClic;
+        eNuevoClic.botonIzquierdo = true;
+        eNuevoClic.clicIzquierdo = true;
+        capa.filtrarEntradaTrasCambioEscena(eNuevoClic);
+        CHECK(eNuevoClic.botonIzquierdo && eNuevoClic.clicIzquierdo,
+              "tras liberar el cerrojo los nuevos clics llegan con normalidad");
     }
 }

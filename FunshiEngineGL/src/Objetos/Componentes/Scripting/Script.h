@@ -84,6 +84,7 @@ public:
     }
 
     // Carga/ejecucion
+    void iniciarSiNecesario(GameObject* owner);
     void actualizar(GameObject* owner, float deltaTime);
     void detener(GameObject* owner);
     void notificarContacto(GameObject* owner, Collider* propio,
@@ -98,6 +99,7 @@ public:
     // Cola de compilacion de GameScene (play mode): true si el fuente actual
     // requiere compilarse; aplicarCarga ejecuta esa carga/recompilacion.
     bool necesitaCompilar() const;
+    bool listoEnCache() const;
     bool aplicarCarga(GameObject* owner);
     void setAplazarCarga(bool aplazar) { aplazarCarga_ = aplazar; }
     bool getAplazarCarga() const { return aplazarCarga_; }

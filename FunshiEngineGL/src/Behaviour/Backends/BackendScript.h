@@ -46,6 +46,15 @@ public:
                                  ComportamientoCargado& salida,
                                  std::string& error) = 0;
 
+    // Consulta rapida sin invocar al compilador: true si existe un artefacto
+    // precompilado o en cache vigente para el fuente actual.
+    virtual bool tieneArtefactoVigente(const std::string& fuente,
+                                       const std::string& nombreClase) const {
+        (void)fuente;
+        (void)nombreClase;
+        return false;
+    }
+
     // Libera el artefacto y la instancia (invalida `salida`).
     virtual void descargar(ComportamientoCargado& comportamiento) = 0;
     virtual void descargar(ComportamientoCargado& comportamiento,

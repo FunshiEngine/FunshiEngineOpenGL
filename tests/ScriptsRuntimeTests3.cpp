@@ -239,6 +239,8 @@ void probarHotReloadVersionadoYConcurrencia(const fs::path& dir) {
 
     const std::string fuente = (dir / "HotReloadUnique.cpp").string();
     escribirFuente(fuente, generarFuenteUnique(111));
+    CHECK(!ScriptRuntime::tieneArtefactoVigente(fuente, "HotReloadUnique"),
+          "tieneArtefactoVigente es false antes de compilar");
 
     // 1. Dos componentes vivos comparten v1; al recompilar a v2, el primero
     //    carga el codigo nuevo (222) incluso con STB_GNU_UNIQUE y con el
@@ -249,6 +251,8 @@ void probarHotReloadVersionadoYConcurrencia(const fs::path& dir) {
     std::string errB;
     CHECK(ScriptRuntime::compilarYCargar(fuente, "HotReloadUnique", compA, errA),
           "hot reload unique: compA carga v1");
+    CHECK(ScriptRuntime::tieneArtefactoVigente(fuente, "HotReloadUnique"),
+          "tieneArtefactoVigente es true tras compilar v1");
     CHECK(ScriptRuntime::compilarYCargar(fuente, "HotReloadUnique", compB, errB),
           "hot reload unique: compB comparte v1");
     const std::string artefactoV1 = compA.artefacto;
@@ -259,6 +263,8 @@ void probarHotReloadVersionadoYConcurrencia(const fs::path& dir) {
 
     escribirFuente(fuente, generarFuenteUnique(222));
     tocarFuente(fuente);
+    CHECK(!ScriptRuntime::tieneArtefactoVigente(fuente, "HotReloadUnique"),
+          "tieneArtefactoVigente vuelve a false al modificar el fuente");
 
     ScriptRuntime::descargar(compA, nullptr);
     CHECK(ScriptRuntime::compilarYCargar(fuente, "HotReloadUnique", compA, errA),

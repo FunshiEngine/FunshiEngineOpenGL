@@ -142,6 +142,29 @@ bool Script::necesitaCompilar() const {
     return !dllPath.empty() && (!cargado_ || cambioFuenteConThrottle());
 }
 
+bool Script::listoEnCache() const {
+    return !dllPath.empty() &&
+           ScriptRuntime::tieneArtefactoVigente(dllPath, nameClass);
+}
+
+void Script::iniciarSiNecesario(GameObject* owner) {
+    if (dllPath.empty() || aplazarCarga_ || arrancado_) return;
+    if (!cargado_) {
+        cargarSiNecesario();
+        checkFuenteInicializado_ = true;
+        ultimoCheckFuente_ = std::chrono::steady_clock::now();
+    }
+    if (!comportamiento_.valido() || comportamiento_.falloRuntime) {
+        if (comportamiento_.falloRuntime) error_ = comportamiento_.errorRuntime;
+        return;
+    }
+    if (!valores_.empty())
+        ScriptRuntime::inyectar(comportamiento_, valores_);
+    ScriptRuntime::llamarInicio(comportamiento_, owner);
+    arrancado_ = true;
+    if (comportamiento_.falloRuntime) error_ = comportamiento_.errorRuntime;
+}
+
 bool Script::aplicarCarga(GameObject* owner) {
     if (!dllPath.empty() && !cargado_) {
         cargarSiNecesario();

@@ -179,6 +179,8 @@ private:
     bool restaurarSnapshotSimulacion();
     void eliminarSnapshotSimulacion() noexcept;
     void conectarEscenasScript();
+    void inicializarSimulacionEscena(bool porCambioEscena);
+    void ejecutarInicioScriptsEscena();
     void aplicarCambioEscenaPendiente();
     void avisarEscenaCargadaSiCorresponde();
     bool cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena);

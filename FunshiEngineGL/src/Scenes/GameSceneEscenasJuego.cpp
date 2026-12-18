@@ -306,12 +306,27 @@ void GameScene::aplicarCambioEscenaPendiente() {
         }
         escenasJuego_.fijarActual(destino.id);
         std::cout << "[escena] juego en la escena '" << destino.nombre << "'\n";
+
+        // Inicializar la escena destino de inmediato antes del render de este
+        // frame: servicios, audio, carga en lote de scripts cacheados, pase de
+        // onStart() y recoleccion de HUD, evitando el salto visual de 1 frame.
+        avisoCargaPendiente_ = true;
+        escenaAnteriorAviso_ = anterior;
+        inicializarSimulacionEscena(true);
+        aplicarPropiedadesEscena();
+        if (!compiladorScripts_.enCurso() && compiladorScripts_.colaVacia()) {
+            ejecutarInicioScriptsEscena();
+            MotorScript::procesarPeticionesObjetos();
+            avisarEscenaCargadaSiCorresponde();
+        }
+        actualizarInterfazNativa();
+        cambiandoEscena_ = false;
+        previousStart = true;
+        return;
     } else {
         std::cerr << "[escena] no se pudo cargar la escena '" << destino.nombre
                   << "'\n";
     }
-    // El proximo frame arranca la escena cargada como un inicio de Play
-    // (servicios, audio y scripts), sin volver a leer el catalogo.
     cambiandoEscena_ = true;
     avisoCargaPendiente_ = true;
     escenaAnteriorAviso_ = anterior;

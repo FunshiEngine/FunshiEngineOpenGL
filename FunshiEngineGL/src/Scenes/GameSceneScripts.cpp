@@ -35,3 +35,36 @@ void GameScene::limpiarColaCompilacion() {
 void GameScene::descargarScripts() {
     compiladorScripts_.descargarTodos(getGameObjectsScene());
 }
+
+void GameScene::ejecutarInicioScriptsEscena() {
+    auto* gameObjects = getGameObjectsScene();
+    if (!gameObjects || gameObjects->isEmpty() || !sceneRegistry) return;
+
+    std::vector<ObjetoHandle> handles;
+    Position<GameObject*>* pos = gameObjects->first();
+    while (pos && pos->getElement()) {
+        handles.push_back(pos->getElement()->getHandle());
+        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
+    }
+
+    for (ObjetoHandle h : handles) {
+        GameObject* objeto = sceneRegistry->resolver(h);
+        if (!objeto || !objeto->estaActivoEnJerarquia()) continue;
+        ListaDE<Component*>* componentes = objeto->getComponents();
+        if (!componentes || componentes->isEmpty()) continue;
+        std::vector<Script*> scripts;
+        Position<Component*>* comp = componentes->first();
+        while (comp) {
+            if (Script* s = dynamic_cast<Script*>(comp->getElement())) {
+                scripts.push_back(s);
+            }
+            comp = (comp != componentes->last()) ? componentes->next(comp)
+                                                 : nullptr;
+        }
+        for (Script* s : scripts) {
+            GameObject* vivo = sceneRegistry->resolver(h);
+            if (!vivo || !vivo->estaActivoEnJerarquia()) break;
+            s->iniciarSiNecesario(vivo);
+        }
+    }
+}

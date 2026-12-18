@@ -150,7 +150,8 @@ void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs,
                                                bool inmediato) {
     if (!objs || objs->isEmpty()) return;
 
-    bool hayPendientes = false;
+    std::vector<CargaPendiente> loteInmediato;
+    bool hayPendientesCola = false;
     Position<GameObject*>* pos = objs->first();
     while (pos && pos->getElement()) {
         GameObject* objeto = pos->getElement();
@@ -161,10 +162,15 @@ void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs,
                 if (Script* s =
                         dynamic_cast<Script*>(componente->getElement())) {
                     if (s->necesitaCompilar()) {
-                        colaCompilacion_.push_back(
-                            {s, objeto->getHandle(), objeto});
-                        if (!inmediato) s->setAplazarCarga(true);
-                        hayPendientes = true;
+                        CargaPendiente item{s, objeto->getHandle(), objeto};
+                        if (inmediato || s->listoEnCache()) {
+                            s->setAplazarCarga(false);
+                            loteInmediato.push_back(item);
+                        } else {
+                            colaCompilacion_.push_back(item);
+                            s->setAplazarCarga(true);
+                            hayPendientesCola = true;
+                        }
                     }
                 }
                 componente = componente != componentes->last()
@@ -174,7 +180,7 @@ void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs,
         }
         pos = (pos != objs->last()) ? objs->next(pos) : nullptr;
     }
-    if (!hayPendientes) {
+    if (loteInmediato.empty() && !hayPendientesCola) {
         compilacionEnCurso_ = false;
         cargaActual_.clear();
         cargaTotal_ = 0;
@@ -183,34 +189,31 @@ void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs,
     }
 
     resultadosCarga_.clear();
-    if (inmediato) {
-        // En runtime exportado (scripts precompilados) se cargan todos los
-        // scripts en un unico lote en el Frame 1 antes del primer paso fisico.
-        cargaTotal_ = colaCompilacion_.size();
-        cargaHecha_ = 0;
-        indiceCarga_ = 0;
-        while (indiceCarga_ < colaCompilacion_.size()) {
-            const CargaPendiente item = colaCompilacion_[indiceCarga_];
-            ++indiceCarga_;
-            GameObject* owner = resolverEntradaValida(item, objs);
-            if (!owner) continue;
-            item.script->setAplazarCarga(false);
-            ScriptRuntime::ResultadoCarga r;
-            r.nombre = item.script->rutaFuente();
-            r.ok = item.script->aplicarCarga(owner);
-            if (resolverEntradaValida(item, objs)) {
-                r.mensaje = item.script->ultimoError();
-            }
-            resultadosCarga_.push_back(std::move(r));
-            ++cargaHecha_;
+    cargaTotal_ = loteInmediato.size() + colaCompilacion_.size();
+    cargaHecha_ = 0;
+
+    // Los scripts precompilados o con artefacto vigente en cache se cargan en
+    // un unico lote inmediato en el mismo frame, evitando arranque escalonado.
+    for (const CargaPendiente& item : loteInmediato) {
+        GameObject* owner = resolverEntradaValida(item, objs);
+        if (!owner) continue;
+        item.script->setAplazarCarga(false);
+        ScriptRuntime::ResultadoCarga r;
+        r.nombre = item.script->rutaFuente();
+        r.ok = item.script->aplicarCarga(owner);
+        if (resolverEntradaValida(item, objs)) {
+            r.mensaje = item.script->ultimoError();
         }
+        resultadosCarga_.push_back(std::move(r));
+        ++cargaHecha_;
+    }
+
+    if (colaCompilacion_.empty()) {
         limpiarCola(objs);
         return;
     }
     faseCarga_ = FaseCarga::Mostrar;
     indiceCarga_ = 0;
-    cargaTotal_ = colaCompilacion_.size();
-    cargaHecha_ = 0;
     if (!avanzarHastaSiguienteValido(objs)) {
         limpiarCola(objs);
         return;

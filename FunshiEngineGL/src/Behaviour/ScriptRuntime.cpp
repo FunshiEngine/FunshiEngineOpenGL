@@ -104,6 +104,14 @@ bool ScriptRuntime::compilarYCargar(const std::string& fuente,
     return backend->compilarYCargar(fuente, nombreClase, salida, error);
 }
 
+bool ScriptRuntime::tieneArtefactoVigente(const std::string& fuente,
+                                          const std::string& nombreClase) {
+    const char* lenguaje = lenguajeDeFuente(fuente);
+    if (!*lenguaje) return false;
+    const BackendScript* backend = backendPara(lenguaje);
+    return backend && backend->tieneArtefactoVigente(fuente, nombreClase);
+}
+
 namespace {
 
 std::vector<std::function<void(const void*)>>& funcionesAlSoltar() {
