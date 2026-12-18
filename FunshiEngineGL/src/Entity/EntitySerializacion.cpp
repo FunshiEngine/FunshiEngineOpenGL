@@ -36,12 +36,13 @@ constexpr std::uint32_t kMaxPayloadComponente = 16u * 1024u * 1024u;
 void Entity::serializeGlobalAtributes() {
     auto* file = myBinario->getOfBinariFile();
     if (file && file->is_open()) {
+        const std::uint32_t flags = serializeFlags();
         file->write(reinterpret_cast<const char*>(&kObjetoMagicV2),
                     sizeof(kObjetoMagicV2));
         file->write(reinterpret_cast<const char*>(&kObjetoVersionV2),
                     sizeof(kObjetoVersionV2));
-        file->write(reinterpret_cast<const char*>(&kObjetoFlagsV2),
-                    sizeof(kObjetoFlagsV2));
+        file->write(reinterpret_cast<const char*>(&flags),
+                    sizeof(flags));
     }
 
     serializeExternalAtributes();
@@ -85,6 +86,7 @@ void Entity::serializeTransformOrigin() {
 
 void Entity::deserializeGlobalAtributes() {
     versionSerializacionLectura_ = 1u;
+    flagsSerializacionLectura_ = 0u;
     auto* file = myBinario->getIfBinariFile();
     if (file && file->is_open()) {
         const std::streampos inicio = file->tellg();
@@ -98,7 +100,7 @@ void Entity::deserializeGlobalAtributes() {
             file->read(reinterpret_cast<char*>(&flags), sizeof(flags));
             if (*file && magic == kObjetoMagicV2 && version >= 2u) {
                 versionSerializacionLectura_ = version;
-                (void)flags;
+                flagsSerializacionLectura_ = flags;
             } else {
                 file->clear();
                 file->seekg(inicio);

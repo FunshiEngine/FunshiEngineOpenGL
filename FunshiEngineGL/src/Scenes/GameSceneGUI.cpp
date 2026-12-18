@@ -262,27 +262,23 @@ void GameScene::pintarViewportsGUI() {
         GameObject* objeto = objetos[index];
         if (!target || !objeto) continue;
 
-        char title[96];
-        // "##<id camara>" oculta el sufijo del id de la ventana (el titulo se
-        // ve "Vista previa: <nombre>") y da un ID ESTABLE a ImGui: renombrar la
-        // camara o tener dos con el mismo nombre ya no crea una ventana nueva
-        // ni pierde la posicion/dock guardados en el imgui.ini del proyecto
-        // (antes, "Vista previa: %s" hacia que cada rename mudara el id y la
-        // ventana saltara de lugar).
-        // El titulo se traduce y el ID ("###vistaPrevia<id>") no depende ni
-        // del idioma ni del nombre de la camara.
-        char visible[80];
-        std::snprintf(visible, sizeof(visible), Localizacion::tr(Texto::VistaPreviaCamara),
-                      objeto->inputName[0] != '\0' ? objeto->inputName
-                                                   : Localizacion::tr(Texto::CamaraSinNombre));
-        std::snprintf(title, sizeof(title), "%s###vistaPrevia%d", visible,
-                      static_cast<int>(objeto->getId()));
+        const char* nombreCamara =
+            objeto->inputName[0] != '\0' ? objeto->inputName
+                                         : Localizacion::tr(Texto::CamaraSinNombre);
+        const char* plantilla = Localizacion::tr(Texto::VistaPreviaCamara);
+        const int tamVisible = std::snprintf(nullptr, 0, plantilla, nombreCamara);
+        std::string visible(tamVisible > 0 ? static_cast<std::size_t>(tamVisible) : 0u, '\0');
+        if (tamVisible > 0) {
+            std::snprintf(visible.data(), visible.size() + 1, plantilla, nombreCamara);
+        }
+        const std::string title =
+            visible + "###vistaPrevia" + std::to_string(static_cast<int>(objeto->getId()));
 
         ImGui::SetNextWindowSize(
             ImVec2(static_cast<float>(target->getWidth()) + 16.f,
                    static_cast<float>(target->getHeight()) + 38.f),
             ImGuiCond_Once);
-        ImGui::Begin(title);
+        ImGui::Begin(title.c_str());
         // La textura del FBO tiene origen abajo-izquierda; se voltea el UV
         // vertical ("v" invertida) para que la vista previa no quede dada
         // vuelta. La GUI no ve handles concretos: pide al backend el descriptor

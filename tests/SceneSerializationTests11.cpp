@@ -1031,6 +1031,77 @@ void formatoEscenaV2FramingYCompatibilidadV1() {
         CHECK(obj->getTag() == "tagIntacto",
               "el tag posterior al componente desconocido se conserva intacto");
     }
+
+    // 4. Nombres largos (> 24 bytes) con flag kObjetoFlagNombreExtendido y
+    //    trailer NAM1 retrocompatible.
+    {
+        TempPruebas::CarpetaPrueba carpeta("funshi_nombres_largos_fob2");
+        const fs::path dirScene = carpeta.ruta() / "Scene";
+        fs::create_directories(dirScene);
+
+        const std::string nombreCorto = "PaletaIzq";
+        const std::string nombre29 = "btn_opc_musica_partida_acento";
+        const std::string nombre120(120, 'x');
+
+        auto corto = std::make_unique<SimpleObject>();
+        corto->setId(10);
+        CHECK(corto->setName(nombreCorto), "setName acepta nombre corto");
+        corto->setTag("Jugador");
+        CHECK(corto->saveEntity(dirScene.string()), "guarda objeto con nombre corto");
+
+        auto largo = std::make_unique<SimpleObject>();
+        largo->setId(11);
+        CHECK(largo->setName(nombre29), "setName acepta nombre de 29 bytes");
+        largo->setTag("BotonUI");
+        CHECK(largo->saveEntity(dirScene.string()), "guarda objeto con nombre de 29 bytes");
+
+        auto muyLargo = std::make_unique<SimpleObject>();
+        muyLargo->setId(12);
+        CHECK(muyLargo->setName(nombre120), "setName acepta nombre de 120 bytes");
+        CHECK(muyLargo->saveEntity(dirScene.string()), "guarda objeto con nombre de 120 bytes");
+
+        // Verificar cabecera FOB2 flags: 0 para corto, kObjetoFlagNombreExtendido para largo.
+        auto leerFlags = [](const fs::path& p) {
+            std::ifstream in(p, std::ios::binary);
+            std::uint32_t m = 0, v = 0, fl = 0;
+            in.read(reinterpret_cast<char*>(&m), sizeof(m));
+            in.read(reinterpret_cast<char*>(&v), sizeof(v));
+            in.read(reinterpret_cast<char*>(&fl), sizeof(fl));
+            return fl;
+        };
+        CHECK(leerFlags(dirScene / "ObjectN10.db") == 0u,
+              "nombre <= 24 bytes deja flags FOB2 en 0");
+        CHECK((leerFlags(dirScene / "ObjectN11.db") &
+               Entity::kObjetoFlagNombreExtendido) != 0u,
+              "nombre > 24 bytes activa kObjetoFlagNombreExtendido");
+
+        auto cortoLeido = std::make_unique<SimpleObject>();
+        cortoLeido->setId(10);
+        CHECK(cortoLeido->loadEntity(dirScene.string()) &&
+                  std::string(cortoLeido->getName()) == nombreCorto &&
+                  cortoLeido->getTag() == "Jugador",
+              "round-trip de nombre corto conserva nombre y tag");
+
+        auto largoLeido = std::make_unique<SimpleObject>();
+        largoLeido->setId(11);
+        CHECK(largoLeido->loadEntity(dirScene.string()) &&
+                  std::string(largoLeido->getName()) == nombre29 &&
+                  largoLeido->getTag() == "BotonUI",
+              "round-trip de nombre de 29 bytes conserva nombre completo y tag");
+
+        auto muyLargoLeido = std::make_unique<SimpleObject>();
+        muyLargoLeido->setId(12);
+        CHECK(muyLargoLeido->loadEntity(dirScene.string()) &&
+                  std::string(muyLargoLeido->getName()) == nombre120,
+              "round-trip de nombre de 120 bytes conserva nombre completo");
+
+        // setName avisa y trunca limpiamente si excede 255 bytes.
+        const std::string excesivo(300, 'z');
+        CHECK(!muyLargoLeido->setName(excesivo) &&
+                  std::string(muyLargoLeido->getName()).size() ==
+                      GameObject::kMaxNombre - 1,
+              "setName devuelve false al truncar > 255 bytes con NUL garantizado");
+    }
 }
 
 void eventBusHandlesSegurosYReentrancia() {

@@ -269,6 +269,48 @@ void raizDeEscenaNoEsPrefab() {
     EditorConfig::limpiarRaizAssets();
 }
 
+void prefabNombresLargosV3() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_prefab_nombres_largos");
+    EditorConfig::limpiarRaizAssets();
+    EditorConfig::fijarRaizAssets(carpeta.ruta().string());
+
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    GameObject* raiz = registry.getRoot();
+
+    const std::string nombreRaiz = "panel_configuracion_audio_partida_principal";
+    const std::string nombreHijo = "btn_opc_musica_partida_acento_volumen_general_extra_largo";
+
+    auto objRaiz = GameObjectFactory::createSimpleObject(raiz);
+    objRaiz->setName(nombreRaiz);
+    GameObject* creadoRaiz = editor.createGameObject(std::move(objRaiz), raiz);
+    auto objHijo = GameObjectFactory::createSimpleObject(creadoRaiz);
+    objHijo->setName(nombreHijo);
+    GameObject* creadoHijo = editor.createGameObject(std::move(objHijo), creadoRaiz);
+    CHECK(creadoRaiz && creadoHijo, "prefab v3: objetos con nombres largos creados");
+
+    Prefab prefab("MenuAudioLargo");
+    CHECK(prefab.guardarDesdeObjeto(creadoRaiz, &editor),
+          "prefab v3: guarda jerarquia con nombres largos");
+
+    GameObject* inst = prefab.instanciar(&editor, raiz);
+    CHECK(inst != nullptr, "prefab v3: instancia correctamente");
+    if (inst) {
+        CHECK(std::string(inst->getName()) == nombreRaiz,
+              "prefab v3: conserva nombre largo del objeto raiz");
+        CHECK(inst->getChildEntities().size() == 1,
+              "prefab v3: conserva el hijo");
+        if (inst->getChildEntities().size() == 1) {
+            auto* hijoInst = dynamic_cast<GameObject*>(inst->getChildEntities()[0]);
+            CHECK(hijoInst && std::string(hijoInst->getName()) == nombreHijo,
+                  "prefab v3: conserva nombre largo del hijo");
+        }
+    }
+    EditorConfig::limpiarRaizAssets();
+}
+
 int main() {
     nombresDeComponentePortables();
     roundTripPrefabBasico();
@@ -282,6 +324,7 @@ int main() {
     prefabHijoConComponenteExtra();
     serviciosListarPrefabs();
     raizDeEscenaNoEsPrefab();
+    prefabNombresLargosV3();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

@@ -18,6 +18,8 @@
 */
 #include "Prefab.h"
 
+#include <algorithm>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -61,19 +63,21 @@ namespace fs = std::filesystem;
 
 namespace {
 constexpr std::uint32_t PREFAB_MAGIC = 0x42415250;
-constexpr std::uint32_t PREFAB_VERSION = 2;
+constexpr std::uint32_t PREFAB_VERSION = 3;
 constexpr std::uint32_t PREFAB_MAX_PAYLOAD = 16u * 1024u * 1024u;
 
-// Constantes para serializacion de tag (coinciden con GameObject.cpp)
+// Constantes para serializacion de tag y nombre extendido (coinciden con GameObject.cpp)
 constexpr std::uint32_t TAG_MAGIC = 0x31474154;
 constexpr std::uint32_t TAG_VERSION = 1;
 constexpr std::size_t TAG_MAX_LENGTH = 1024;
+constexpr std::uint32_t NAME_MAGIC = 0x314D414Eu; // "NAM1"
+constexpr std::uint32_t NAME_VERSION = 1u;
 
 struct GameObjectProps {
     bool state = true;
     int id = 0;
     int tam = 1;
-    char inputName[25] = "";
+    char inputName[GameObject::kMaxNombre] = "";
     std::string tag = "Untagged";
 };
 
@@ -87,8 +91,14 @@ void escribirGameObjectProps(GameObject* obj, std::ofstream& out) {
     // tam (int)
     int tam = obj->getTam();
     out.write(reinterpret_cast<const char*>(&tam), sizeof(tam));
-    // inputName (char[25])
-    out.write(obj->inputName, sizeof(obj->inputName));
+    // slot legacy de 25 bytes
+    const std::string nombreCompleto(obj->getName());
+    char nombreLegacy[GameObject::kLargoNombreLegacy] = {};
+    const std::size_t nLegacy =
+        std::min(nombreCompleto.size(), GameObject::kLargoNombreLegacy - 1);
+    if (nLegacy > 0) std::memcpy(nombreLegacy, nombreCompleto.data(), nLegacy);
+    nombreLegacy[nLegacy] = '\0';
+    out.write(nombreLegacy, sizeof(nombreLegacy));
     // tag (magic, version, length, data)
     const std::string& tag = obj->getTag();
     std::uint32_t length = static_cast<std::uint32_t>(tag.size());
@@ -98,14 +108,27 @@ void escribirGameObjectProps(GameObject* obj, std::ofstream& out) {
     if (length > 0) {
         out.write(tag.data(), static_cast<std::streamsize>(length));
     }
+    // bloque NAM1 en PREFAB_VERSION >= 3
+    const std::uint32_t nombreLen = static_cast<std::uint32_t>(
+        std::min(nombreCompleto.size(), GameObject::kMaxNombre - 1));
+    out.write(reinterpret_cast<const char*>(&NAME_MAGIC), sizeof(NAME_MAGIC));
+    out.write(reinterpret_cast<const char*>(&NAME_VERSION), sizeof(NAME_VERSION));
+    out.write(reinterpret_cast<const char*>(&nombreLen), sizeof(nombreLen));
+    if (nombreLen > 0) {
+        out.write(nombreCompleto.data(), static_cast<std::streamsize>(nombreLen));
+    }
 }
 
-GameObjectProps leerGameObjectProps(std::ifstream& in) {
+GameObjectProps leerGameObjectProps(std::ifstream& in, std::uint32_t versionPrefab) {
     GameObjectProps props;
     in.read(reinterpret_cast<char*>(&props.state), sizeof(props.state));
     in.read(reinterpret_cast<char*>(&props.id), sizeof(props.id));
     in.read(reinterpret_cast<char*>(&props.tam), sizeof(props.tam));
-    in.read(props.inputName, sizeof(props.inputName));
+    char nombreLegacy[GameObject::kLargoNombreLegacy] = {};
+    in.read(nombreLegacy, sizeof(nombreLegacy));
+    std::memset(props.inputName, 0, sizeof(props.inputName));
+    std::memcpy(props.inputName, nombreLegacy, GameObject::kLargoNombreLegacy - 1);
+    props.inputName[GameObject::kLargoNombreLegacy - 1] = '\0';
     // tag
     std::uint32_t magic = 0, version = 0, length = 0;
     in.read(reinterpret_cast<char*>(&magic), sizeof(magic));
@@ -116,10 +139,22 @@ GameObjectProps leerGameObjectProps(std::ifstream& in) {
         in.read(props.tag.data(), static_cast<std::streamsize>(length));
     } else {
         props.tag = "Untagged";
-        // Si el tag es invalido, intentar recuperar el stream
         if (magic != TAG_MAGIC || version != TAG_VERSION) {
-            // Retroceder para no perder datos de componentes
             in.seekg(-static_cast<std::streamoff>(sizeof(magic) + sizeof(version) + sizeof(length)), std::ios::cur);
+        }
+    }
+    if (versionPrefab >= 3u) {
+        std::uint32_t nMagic = 0, nVer = 0, nLen = 0;
+        in.read(reinterpret_cast<char*>(&nMagic), sizeof(nMagic));
+        in.read(reinterpret_cast<char*>(&nVer), sizeof(nVer));
+        in.read(reinterpret_cast<char*>(&nLen), sizeof(nLen));
+        if (in && nMagic == NAME_MAGIC && nVer == NAME_VERSION &&
+            nLen < GameObject::kMaxNombre) {
+            std::memset(props.inputName, 0, sizeof(props.inputName));
+            if (nLen > 0) {
+                in.read(props.inputName, static_cast<std::streamsize>(nLen));
+                props.inputName[nLen] = '\0';
+            }
         }
     }
     return props;
@@ -192,8 +227,8 @@ void escribirArbol(GameObject* obj, std::ofstream& out) {
 
 GameObject* leerArbol(std::ifstream& in, EditorController* editor,
                       GameObject* padre, std::uint32_t versionPrefab) {
-    // Leer propiedades del GameObject (state, id, tam, inputName, tag)
-    GameObjectProps props = leerGameObjectProps(in);
+    // Leer propiedades del GameObject (state, id, tam, inputName, tag, NAM1)
+    GameObjectProps props = leerGameObjectProps(in, versionPrefab);
     if (!in) return nullptr;
 
     // Leer número de componentes

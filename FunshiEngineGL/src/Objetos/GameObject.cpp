@@ -23,9 +23,11 @@
 #include "Componentes/Scripting/Script.h"
 #include "TagRegistry.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <iostream>
 #include <utility>
 
@@ -33,6 +35,15 @@ namespace {
 constexpr std::uint32_t kTagMagic = 0x31474154;
 constexpr std::uint32_t kTagVersion = 1;
 constexpr std::size_t kTagMaxLength = 1024;
+constexpr std::uint32_t kNombreMagic = 0x314D414Eu; // "NAM1"
+constexpr std::uint32_t kNombreVersion = 1u;
+
+std::size_t longitudSeguraNombre(const char* buf, std::size_t capacidad) noexcept {
+    if (!buf || capacidad == 0) return 0;
+    const void* fin = std::memchr(buf, '\0', capacidad);
+    return fin ? static_cast<std::size_t>(static_cast<const char*>(fin) - buf)
+               : capacidad - 1;
+}
 std::atomic<std::uint64_t> gSiguienteHandleRuntime{1u};
 
 ObjetoHandle asignarHandleRuntime() noexcept {
@@ -245,6 +256,24 @@ void GameObject::update(float deltaTime) {
 
 
 
+bool GameObject::setName(std::string_view nuevoNombre) {
+    std::memset(inputName, 0, sizeof(inputName));
+    const bool truncado = nuevoNombre.size() >= kMaxNombre;
+    const std::size_t n = std::min(nuevoNombre.size(), kMaxNombre - 1);
+    if (n > 0) std::memcpy(inputName, nuevoNombre.data(), n);
+    inputName[n] = '\0';
+    if (truncado) {
+        std::cerr << "[objeto] nombre truncado a " << (kMaxNombre - 1)
+                  << " bytes: '" << inputName << "'\n";
+    }
+    return !truncado;
+}
+
+std::uint32_t GameObject::serializeFlags() const {
+    const std::size_t len = longitudSeguraNombre(inputName, kMaxNombre);
+    return (len > kLargoNombreLegacy - 1) ? kObjetoFlagNombreExtendido : 0u;
+}
+
 void GameObject::serializeLocalAtributes() {
 
     auto* file =
@@ -265,10 +294,12 @@ void GameObject::serializeLocalAtributes() {
         sizeof(int)
     );
 
-    file->write(
-        inputName,
-        sizeof(inputName)
-    );
+    const std::size_t nombreLen = longitudSeguraNombre(inputName, kMaxNombre);
+    char nombreLegacy[kLargoNombreLegacy] = {};
+    const std::size_t nLegacy = std::min(nombreLen, kLargoNombreLegacy - 1);
+    if (nLegacy > 0) std::memcpy(nombreLegacy, inputName, nLegacy);
+    nombreLegacy[nLegacy] = '\0';
+    file->write(nombreLegacy, sizeof(nombreLegacy));
 
     serializeEntityComponents();
 
@@ -279,14 +310,19 @@ void GameObject::serializeLocalAtributes() {
     file->write(reinterpret_cast<const char*>(&version), sizeof(version));
     file->write(reinterpret_cast<const char*>(&length), sizeof(length));
     file->write(tag_.data(), static_cast<std::streamsize>(length));
+
+    // Trailer opcional NAM1 tras TAG1 solo cuando el nombre supera los 24 bytes
+    // legacy: mantiene compatibilidad binaria exacta con escenas v1/v2.
+    if (nombreLen > kLargoNombreLegacy - 1) {
+        const std::uint32_t nMagic = kNombreMagic;
+        const std::uint32_t nVer = kNombreVersion;
+        const std::uint32_t nLen = static_cast<std::uint32_t>(nombreLen);
+        file->write(reinterpret_cast<const char*>(&nMagic), sizeof(nMagic));
+        file->write(reinterpret_cast<const char*>(&nVer), sizeof(nVer));
+        file->write(reinterpret_cast<const char*>(&nLen), sizeof(nLen));
+        file->write(inputName, static_cast<std::streamsize>(nLen));
+    }
 }
-
-
-
-
-
-
-
 
 void GameObject::deserializeLocalAtributes() {
 
@@ -308,10 +344,11 @@ void GameObject::deserializeLocalAtributes() {
         sizeof(int)
     );
 
-    file->read(
-        inputName,
-        sizeof(inputName)
-    );
+    char nombreLegacy[kLargoNombreLegacy] = {};
+    file->read(nombreLegacy, sizeof(nombreLegacy));
+    std::memset(inputName, 0, sizeof(inputName));
+    std::memcpy(inputName, nombreLegacy, kLargoNombreLegacy - 1);
+    inputName[kLargoNombreLegacy - 1] = '\0';
 
     deserializeEntityComponents(*this);
 
@@ -341,6 +378,31 @@ void GameObject::deserializeLocalAtributes() {
         return;
     }
     setTag(std::move(tag));
+
+    if (versionSerializacionLectura_ >= 2u) {
+        if (file->peek() == std::char_traits<char>::eof()) {
+            file->clear();
+            return;
+        }
+        std::uint32_t nMagic = 0;
+        std::uint32_t nVer = 0;
+        std::uint32_t nLen = 0;
+        file->read(reinterpret_cast<char*>(&nMagic), sizeof(nMagic));
+        file->read(reinterpret_cast<char*>(&nVer), sizeof(nVer));
+        file->read(reinterpret_cast<char*>(&nLen), sizeof(nLen));
+        if (*file && nMagic == kNombreMagic && nVer == kNombreVersion &&
+            nLen > 0 && nLen < kMaxNombre) {
+            std::string nombreExt(nLen, '\0');
+            file->read(nombreExt.data(), static_cast<std::streamsize>(nLen));
+            if (*file) {
+                setName(nombreExt);
+            } else {
+                file->clear();
+            }
+        } else {
+            file->clear();
+        }
+    }
 }
 
 
