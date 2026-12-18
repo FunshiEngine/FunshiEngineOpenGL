@@ -117,10 +117,14 @@ private:
     bool arrastrandoNodo_ = false;
     int nodoArrastradoId_ = 0;  // kIdCualquierEstado o id de estado
     bool creandoTransicion_ = false;
+    bool creandoTransicionPorClick_ = false;
     int transicionDesdeId_ = 0;
+    bool arrastrandoControlTransicion_ = false;
+    int transicionControlArrastradaId_ = 0;
     float menuContextoPosX_ = 120.0f;
     float menuContextoPosY_ = 120.0f;
     int menuContextoNodoId_ = 0;
+    int menuContextoTransicionId_ = 0;
 
     // Proteccion contra perdida de cambios y confirmacion de "Nuevo"
     AccionPendienteGrafo accionPendiente_ = AccionPendienteGrafo::Ninguna;

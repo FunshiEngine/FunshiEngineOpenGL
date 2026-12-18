@@ -12,6 +12,7 @@
 #include <set>
 #include <string>
 
+#include "Animacion/GeometriaGrafoAnimacion.h"
 #include "Animacion/GrafoAnimacion.h"
 #include "Assets/Imagenes/Image.h"
 #include "Assets/Imagenes/LienzoSprite.h"
@@ -442,6 +443,118 @@ void probarConfirmacionNuevoAnimaciones(const fs::path& dir) {
               "solicitarNuevoGrafo no borra el diagrama abierto sin confirmar");
 }
 
+void probarToleranciaConexionYArcosManuales(const fs::path& dir) {
+    using namespace GeometriaGrafoAnimacion;
+
+    // 1. hitPuertoSalida compensado por zoom (minimo 18 px) y z-order inverso.
+    const std::vector<RectNodoAnim> nodos = {
+        {kIdCualquierEstado, 20.0f, 20.0f, 185.0f, 68.0f},
+        {1, 100.0f, 150.0f, 285.0f, 224.0f},
+        {2, 420.0f, 150.0f, 605.0f, 224.0f},
+    };
+    VERIFICAR(hitPuertoSalida(nodos, 285.0f + 16.0f, 187.0f, 0.4f) == 1,
+              "hitPuertoSalida a zoom 0.4 mantiene radio tolerante >= 18 px");
+    VERIFICAR(hitPuertoSalida(nodos, 605.0f + 14.0f, 187.0f, 1.0f) == 2,
+              "hitPuertoSalida detecta el puerto derecho del nodo 2");
+    VERIFICAR(hitPuertoSalida(nodos, 350.0f, 187.0f, 1.0f) == 0,
+              "hitPuertoSalida devuelve 0 en zona vacia");
+
+    // 2. buscarDestinoTransicion: hemisferio izquierdo del puerto de entrada +
+    //    margen magnetico + prioridad interior + exclusion de origen y AnyState.
+    VERIFICAR(buscarDestinoTransicion(nodos, 1, 420.0f - 12.0f, 187.0f, 1.0f) == 2,
+              "soltar en el hemisferio izquierdo del puerto de entrada engancha nodo 2");
+    VERIFICAR(buscarDestinoTransicion(nodos, 1, 500.0f, 150.0f - 14.0f, 1.0f) == 2,
+              "soltar a 14 px por encima del borde superior engancha nodo 2");
+    VERIFICAR(buscarDestinoTransicion(nodos, 1, 180.0f, 187.0f, 1.0f) == 0,
+              "el nodo origen se excluye por defecto");
+    VERIFICAR(buscarDestinoTransicion(nodos, 1, 80.0f, 40.0f, 1.0f) == 0,
+              "Cualquier Estado nunca puede ser destino");
+    VERIFICAR(buscarDestinoTransicion(nodos, 1, 750.0f, 400.0f, 1.0f) == 0,
+              "punto lejano devuelve 0");
+
+    // 3. Anti-solapamiento automatico: par bidireccional y 3 paralelas.
+    GrafoAnimacion g = GrafoAnimacion::crearPorDefecto("Arcos");
+    g.estados[0].posX = 100.0f;
+    g.estados[0].posY = 200.0f;
+    EstadoAnimacion e2;
+    e2.id = g.siguienteIdEstado();
+    e2.nombre = "Correr";
+    e2.posX = 460.0f;
+    e2.posY = 200.0f;
+    g.estados.push_back(e2);
+
+    TransicionAnimacion tAB;
+    tAB.id = 1;
+    tAB.desdeId = 1;
+    tAB.haciaId = 2;
+    TransicionAnimacion tBA;
+    tBA.id = 2;
+    tBA.desdeId = 2;
+    tBA.haciaId = 1;
+    g.transiciones.push_back(tAB);
+    g.transiciones.push_back(tBA);
+
+    const auto arcosBi =
+        calcularGeometriasTransiciones(g, 185.0f, 74.0f, 165.0f, 48.0f);
+    VERIFICAR(arcosBi.size() == 2, "calcula geometria de par bidireccional");
+    const float distBi = std::hypot(
+        arcosBi[0].puntoMedio.x - arcosBi[1].puntoMedio.x,
+        arcosBi[0].puntoMedio.y - arcosBi[1].puntoMedio.y);
+    VERIFICAR(distBi > 40.0f,
+              "transiciones bidireccionales se separan en lados opuestos sin solaparse");
+
+    // Tres paralelas en la misma direccion.
+    g.transiciones.clear();
+    for (int i = 1; i <= 3; ++i) {
+        TransicionAnimacion tp;
+        tp.id = i;
+        tp.desdeId = 1;
+        tp.haciaId = 2;
+        g.transiciones.push_back(tp);
+    }
+    const auto arcosPar =
+        calcularGeometriasTransiciones(g, 185.0f, 74.0f, 165.0f, 48.0f);
+    VERIFICAR(arcosPar.size() == 3 &&
+                  std::fabs(arcosPar[0].puntoMedio.y - arcosPar[1].puntoMedio.y) > 12.0f &&
+                  std::fabs(arcosPar[1].puntoMedio.y - arcosPar[2].puntoMedio.y) > 12.0f,
+              "tres transiciones paralelas obtienen puntos medios separados");
+
+    // 4. Manipulacion directa 1:1 (calcularOffsetDesdePuntoMedio) y hit por menor distancia.
+    const RectNodoAnim rA{1, 100.0f, 200.0f, 285.0f, 274.0f};
+    const RectNodoAnim rB{2, 460.0f, 200.0f, 645.0f, 274.0f};
+    const Vec2Anim objetivo{370.0f, 95.0f};
+    float ox = 0.0f, oy = 0.0f;
+    calcularOffsetDesdePuntoMedio(rA, rB, objetivo, ox, oy);
+    g.transiciones[0].controlManual = true;
+    g.transiciones[0].controlOffsetX = ox;
+    g.transiciones[0].controlOffsetY = oy;
+
+    const auto arcosMan =
+        calcularGeometriasTransiciones(g, 185.0f, 74.0f, 165.0f, 48.0f);
+    const float errMid = std::hypot(arcosMan[0].puntoMedio.x - objetivo.x,
+                                    arcosMan[0].puntoMedio.y - objetivo.y);
+    VERIFICAR(errMid < 0.5f,
+              "calcularOffsetDesdePuntoMedio coloca el punto medio exacto bajo el cursor");
+    VERIFICAR(hitTransicionPantalla(arcosMan, 0.0f, 0.0f, 1.0f, objetivo.x,
+                                    objetivo.y, 10.0f) == 1,
+              "hitTransicionPantalla selecciona la curva mas cercana al cursor");
+
+    // 5. Roundtrip JSON de controlManual + compatibilidad con JSON sin esos campos.
+    const std::string rutaJson = (dir / "arcos_manuales.animgraph.json").string();
+    std::string err;
+    VERIFICAR(guardarGrafoAnimacionAJson(rutaJson, g, err),
+              "guarda grafo con control manual de transicion");
+    GrafoAnimacion recargado;
+    VERIFICAR(cargarGrafoAnimacionDesdeJson(rutaJson, recargado, err),
+              "recarga grafo con control manual de transicion");
+    VERIFICAR(recargado.transiciones.size() == 3 &&
+                  recargado.transiciones[0].controlManual &&
+                  std::fabs(recargado.transiciones[0].controlOffsetX - ox) < 1e-3f &&
+                  std::fabs(recargado.transiciones[0].controlOffsetY - oy) < 1e-3f &&
+                  !recargado.transiciones[1].controlManual,
+              "roundtrip JSON conserva controlManual y mantiene automaticas las demas");
+}
+
 }  // namespace
 
 int main() {
@@ -452,6 +565,7 @@ int main() {
     probarInvalidacionTexturasYArbol();
     probarExploradorSpritesDatos(dir);
     probarConfirmacionNuevoAnimaciones(dir);
+    probarToleranciaConexionYArcosManuales(dir);
 
     std::error_code ec;
     fs::remove_all(dir, ec);

@@ -64,8 +64,12 @@ void EditorAnimaciones::limpiarEstadoInteraccion() noexcept {
     arrastrandoNodo_ = false;
     nodoArrastradoId_ = 0;
     creandoTransicion_ = false;
+    creandoTransicionPorClick_ = false;
     transicionDesdeId_ = 0;
+    arrastrandoControlTransicion_ = false;
+    transicionControlArrastradaId_ = 0;
     menuContextoNodoId_ = 0;
+    menuContextoTransicionId_ = 0;
 }
 
 void EditorAnimaciones::solicitarNuevoGrafo() {
