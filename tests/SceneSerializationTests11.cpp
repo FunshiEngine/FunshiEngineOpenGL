@@ -28,6 +28,7 @@
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Grid.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Light.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/SpriteRenderer.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Scripting/Script.h"
 #include "../FunshiEngineGL/src/Iluminacion/LightSystem.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/HerramientaCanvas.h"
@@ -1254,6 +1255,82 @@ void colaboradoresGameSceneHeadless() {
         comp.limpiarCola();
         CHECK(comp.colaVacia() && !comp.enCurso(),
               "limpiarCola deja el compilador listo");
+
+        // 2b. Proteccion contra use-after-free al destruir objetos o scripts
+        // mientras esperan en la cola de compilacion.
+        SceneRegistry regCola;
+        EventBus busCola;
+        AssetManager assetsCola;
+        EditorController edCola(&regCola, nullptr, &busCola, &assetsCola);
+        comp.vincularEscena(&regCola, &busCola);
+
+        auto crearObjConScript = [&](const char* nombre, const char* ruta)
+            -> std::pair<GameObject*, Script*> {
+            auto nuevo = std::make_unique<GameObject>();
+            nuevo->setName(nombre);
+            GameObject* obj = edCola.createGameObject(std::move(nuevo));
+            auto scPtr = std::make_unique<Script>();
+            Script* sc = scPtr.get();
+            sc->setDllPath(ruta);
+            edCola.addComponent(obj, std::move(scPtr));
+            return {obj, sc};
+        };
+
+        auto [objA, scA] = crearObjConScript("ObjScriptA", "/ruta/inexistente/a.cpp");
+        auto [objB, scB] = crearObjConScript("ObjScriptB", "/ruta/inexistente/b.cpp");
+        (void)objA;
+        (void)scA;
+        (void)scB;
+
+        regCola.refreshGameObjectView();
+        comp.encolarIniciales(regCola.getGameObjects(), false);
+        CHECK(comp.enCurso() && !comp.colaVacia(),
+              "encolarIniciales agrega ambos scripts a la cola");
+
+        // Destruir ObjB mientras espera turno en cola no debe desreferenciarlo.
+        CHECK(edCola.deleteGameObject(objB), "borra ObjB pendiente en cola");
+        regCola.refreshGameObjectView();
+        comp.procesar(regCola.getGameObjects(), true, false); // Mostrar A
+        comp.procesar(regCola.getGameObjects(), true, false); // Compilar A -> salta B
+        CHECK(!comp.enCurso() && comp.colaVacia(),
+              "procesar salta ObjB destruido y finaliza sin UAF");
+
+        // Destruir objeto ya procesado antes de limpiarCola (i < indiceCarga_).
+        auto [objC, scC] = crearObjConScript("ObjScriptC", "/ruta/inexistente/c.cpp");
+        auto [objD, scD] = crearObjConScript("ObjScriptD", "/ruta/inexistente/d.cpp");
+        (void)scC;
+        regCola.refreshGameObjectView();
+        comp.encolarIniciales(regCola.getGameObjects(), false);
+        comp.procesar(regCola.getGameObjects(), true, false); // Mostrar C
+        comp.procesar(regCola.getGameObjects(), true, false); // Compilar C
+        CHECK(edCola.deleteGameObject(objC), "borra ObjC ya compilado");
+        regCola.refreshGameObjectView();
+        comp.limpiarCola(regCola.getGameObjects());
+        CHECK(comp.colaVacia() && !comp.enCurso(),
+              "limpiarCola ignora ObjC destruido sin UAF");
+
+        // Remover el componente Script mientras espera en cola.
+        scD->setDllPath("/ruta/inexistente/d2.cpp");
+        regCola.refreshGameObjectView();
+        comp.encolarIniciales(regCola.getGameObjects(), false);
+        CHECK(edCola.removeComponent(objD, scD),
+              "remueve componente Script pendiente");
+        regCola.refreshGameObjectView();
+        comp.procesar(regCola.getGameObjects(), true, false);
+        CHECK(comp.colaVacia() && !comp.enCurso(),
+              "procesar descarta Script removido sin UAF");
+
+        // SceneCleared descarta la cola entera sin desreferenciar punteros.
+        auto scEPtr = std::make_unique<Script>();
+        scEPtr->setDllPath("/ruta/inexistente/e.cpp");
+        edCola.addComponent(objD, std::move(scEPtr));
+        regCola.refreshGameObjectView();
+        comp.encolarIniciales(regCola.getGameObjects(), false);
+        CHECK(!comp.colaVacia(), "cola poblada antes de clearScene");
+        edCola.clearScene();
+        CHECK(comp.colaVacia() && !comp.enCurso(),
+              "SceneCleared vacia la cola sin UAF");
+        comp.desvincularEscena();
     }
 
     // 3. GestorCamarasEscena: siembra 2D/3D, fallback al borrar y camara edicion.

@@ -61,6 +61,7 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
     editorController->setDimensionProvider(
         [this]() { return getDimensionProyecto(); });
     asegurarGrilla();
+    compiladorScripts_.vincularEscena(sceneRegistry.get(), &events);
     configurarResolverObjetosScripts();
     if (managerGUI) {
         menuBarGUI = managerGUI->getMenuBarGUI(&start);
@@ -103,6 +104,7 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
 }
 
 GameScene::~GameScene() {
+    compiladorScripts_.desvincularEscena();
     rastreadorCambios_.reset();
     ReflejoScripts::fijarResolverObjetos(nullptr);
     ReflejoScripts::fijarResolverComponentes({});

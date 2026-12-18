@@ -25,8 +25,11 @@
 
 #include "../../Behaviour/ScriptRuntime.h"
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
+#include "../../Objetos/ObjetoHandle.h"
 
+class EventBus;
 class GameObject;
+class SceneRegistry;
 class Script;
 
 // Cola de compilacion de scripts en dos fases (Mostrar -> Compilar) y
@@ -35,9 +38,14 @@ class CompiladorScriptsEscena {
 private:
     struct CargaPendiente {
         Script* script = nullptr;
-        GameObject* owner = nullptr;
+        ObjetoHandle ownerHandle{};
+        GameObject* ownerFallback = nullptr;
     };
     enum class FaseCarga { Mostrar, Compilar };
+
+    SceneRegistry* registry_ = nullptr;
+    EventBus* events_ = nullptr;
+    std::size_t tokenEventos_ = 0;
 
     std::vector<CargaPendiente> colaCompilacion_;
     FaseCarga faseCarga_ = FaseCarga::Mostrar;
@@ -55,14 +63,29 @@ private:
     bool overlayResultadoPendiente_ = false;
     bool overlayEnCursoPrev_ = false;
 
+    GameObject* resolverEntradaValida(const CargaPendiente& item,
+                                      ListaDE<GameObject*>* objs) const;
+    bool avanzarHastaSiguienteValido(ListaDE<GameObject*>* objs);
+    void invalidarPorObjeto(ObjetoHandle handle) noexcept;
+    void invalidarComponentesMuertos(ObjetoHandle handle);
+    void descartarColaSinDesreferenciar() noexcept;
+
 public:
     static constexpr float kOverlayProgresoMin = 0.7f;
     static constexpr float kOverlayResultadoSeg = 2.2f;
 
+    CompiladorScriptsEscena() = default;
+    ~CompiladorScriptsEscena();
+    CompiladorScriptsEscena(const CompiladorScriptsEscena&) = delete;
+    CompiladorScriptsEscena& operator=(const CompiladorScriptsEscena&) = delete;
+
+    void vincularEscena(SceneRegistry* registry, EventBus* events);
+    void desvincularEscena();
+
     void encolarIniciales(ListaDE<GameObject*>* objs, bool inmediato = false);
     void procesar(ListaDE<GameObject*>* objs, bool enSimulacion,
                   bool esRuntimeExportado = false);
-    void limpiarCola();
+    void limpiarCola(ListaDE<GameObject*>* objs = nullptr);
     void descargarTodos(ListaDE<GameObject*>* objs);
 
     void notificarInicioPlay() noexcept;

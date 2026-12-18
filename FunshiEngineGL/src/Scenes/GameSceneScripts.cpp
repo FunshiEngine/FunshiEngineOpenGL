@@ -29,7 +29,7 @@ void GameScene::procesarColaCompilacion() {
 }
 
 void GameScene::limpiarColaCompilacion() {
-    compiladorScripts_.limpiarCola();
+    compiladorScripts_.limpiarCola(getGameObjectsScene());
 }
 
 void GameScene::descargarScripts() {
