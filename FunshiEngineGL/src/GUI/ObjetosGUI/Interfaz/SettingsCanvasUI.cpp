@@ -32,6 +32,7 @@
 #include "../../../Scenes/Editor/EditorController.h"
 #include "../../../Scenes/Registro/SceneRegistry.h"
 #include "../../Tema/TemaEditor.h"
+#include "../../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 using Localizacion::etiqueta;
@@ -255,15 +256,17 @@ void SettingsImagenUI::dibujar(ImagenUI& imagen) {
     auto& d = imagen.datos();
     avisosElemento(gameObject_);
     editarTextura(d.rutaTextura);
-    ImGui::ColorEdit4(etiqueta(Texto::Color).c_str(), d.color);
-    ImGui::Checkbox(etiqueta(Texto::UIBloqueaRaton).c_str(), &d.bloqueaRaton);
+    if (ImGui::ColorEdit4(etiqueta(Texto::Color).c_str(), d.color)) Widgets::notificarEdicion();
+    if (ImGui::Checkbox(etiqueta(Texto::UIBloqueaRaton).c_str(), &d.bloqueaRaton))
+        Widgets::notificarEdicion();
 }
 
 void SettingsPanelUI::dibujar(PanelUI& panel) {
     auto& d = panel.datos();
     avisosElemento(gameObject_);
-    ImGui::ColorEdit4(etiqueta(Texto::Color).c_str(), d.color);
-    ImGui::Checkbox(etiqueta(Texto::UIBloqueaRaton).c_str(), &d.bloqueaRaton);
+    if (ImGui::ColorEdit4(etiqueta(Texto::Color).c_str(), d.color)) Widgets::notificarEdicion();
+    if (ImGui::Checkbox(etiqueta(Texto::UIBloqueaRaton).c_str(), &d.bloqueaRaton))
+        Widgets::notificarEdicion();
 }
 
 void SettingsTextoUI::dibujar(TextoUI& texto) {
@@ -271,20 +274,28 @@ void SettingsTextoUI::dibujar(TextoUI& texto) {
     avisosElemento(gameObject_);
     editarTextoLargo(etiqueta(Texto::TextoDelWidget).c_str(), d.texto);
     if (ImGui::DragFloat(etiqueta(Texto::TamanoDelTexto).c_str(), &d.tamanoFuente, 0.25f, 4.0f,
-                         512.0f, "%.1f"))
+                         512.0f, "%.1f")) {
         d.tamanoFuente = std::clamp(d.tamanoFuente, 4.0f, 512.0f);
-    ImGui::ColorEdit4(etiqueta(Texto::ColorDelTexto).c_str(), d.color);
+        Widgets::notificarEdicion();
+    }
+    if (ImGui::ColorEdit4(etiqueta(Texto::ColorDelTexto).c_str(), d.color))
+        Widgets::notificarEdicion();
     const Texto alineaciones[] = {Texto::UIIzquierda, Texto::Centro, Texto::UIDerecha};
     comboByte(etiqueta(Texto::UIAlineacion).c_str(), d.alineacion, alineaciones, 3);
-    ImGui::Checkbox(etiqueta(Texto::UIAjustarLineas).c_str(), &d.ajustarLinea);
+    if (ImGui::Checkbox(etiqueta(Texto::UIAjustarLineas).c_str(), &d.ajustarLinea))
+        Widgets::notificarEdicion();
 }
 
 void SettingsBotonUI::dibujar(BotonUI& boton) {
     auto& d = boton.datos();
     avisosElemento(gameObject_);
-    ImGui::Checkbox(etiqueta(Texto::UIInteractivo).c_str(), &d.interactivo);
-    ImGui::ColorEdit4(etiqueta(Texto::UIColorNormal).c_str(), d.colorNormal);
-    ImGui::ColorEdit4(etiqueta(Texto::UIColorSobre).c_str(), d.colorSobre);
-    ImGui::ColorEdit4(etiqueta(Texto::UIColorPulsado).c_str(), d.colorPulsado);
+    if (ImGui::Checkbox(etiqueta(Texto::UIInteractivo).c_str(), &d.interactivo))
+        Widgets::notificarEdicion();
+    if (ImGui::ColorEdit4(etiqueta(Texto::UIColorNormal).c_str(), d.colorNormal))
+        Widgets::notificarEdicion();
+    if (ImGui::ColorEdit4(etiqueta(Texto::UIColorSobre).c_str(), d.colorSobre))
+        Widgets::notificarEdicion();
+    if (ImGui::ColorEdit4(etiqueta(Texto::UIColorPulsado).c_str(), d.colorPulsado))
+        Widgets::notificarEdicion();
     ayuda(Texto::UIBotonAyuda);
 }

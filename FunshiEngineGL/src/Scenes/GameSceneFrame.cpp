@@ -209,8 +209,11 @@ void GameScene::gameScene() {
         sceneRenderer->getTerrenoRenderer().setPincel(nullptr, glm::vec3(0.0f), 0.0f,
                                                       glm::vec3(0.0f));
     }
-    // La colision de los terrenos sigue a sus datos (pinceles, deshacer, CLI).
-    if (editorController) editorController->sincronizarTerrenos(getGameObjectsScene());
+    // La colision de terrenos y tilemaps sigue a sus datos (pinceles, deshacer, CLI).
+    if (editorController) {
+        editorController->sincronizarTerrenos(getGameObjectsScene());
+        editorController->sincronizarTilemaps(getGameObjectsScene());
+    }
     if (!modoJuego && gizmoController_ && !pintandoTiles && !sceneViewOcultaAntesGui) {
         gizmoController_->setViewportRect(sceneViewX_, sceneViewY_, sceneViewW_,
                                           sceneViewH_, usarPanelSceneView,

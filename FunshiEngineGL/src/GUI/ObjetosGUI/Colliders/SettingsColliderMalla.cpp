@@ -21,6 +21,7 @@
 #include "../Transform/SettingsTransform.h"
 #include "../../../Objetos/GameObject.h"
 #include "../../../Objetos/Componentes/Colliders/MallaCollider.h"
+#include "../../../Objetos/Componentes/RigidBody/RigidBody.h"
 #include "../../../Scenes/Editor/EditorController.h"
 #include <imgui.h>
 #include "../CambioPanel.h"
@@ -71,17 +72,35 @@ void SettingsColliderMalla::showDataComponent() {
     if (Widgets::casilla(tr(Texto::VisibleEnEscena), &visible))
         myCollider->setVisibleEnEscena(visible);
 
-    // El radio se aplica al soltar el arrastre o con Enter, con deshacer.
+    // Actualizacion continua del radio durante el arrastre y registro de un
+    // unico comando de historial al confirmar la edicion.
     if (!editandoRadio_) newRadio = myCollider->getRadio();
     const Widgets::Edicion e =
         Widgets::campoFloat(tr(Texto::Radio), &newRadio, 0.01f, 0.001f, 1000.0f, "%.2f");
-    if (e.empezo) {
+    if (e.empezo || (e.cambio && !editandoRadio_)) {
         editandoRadio_ = true;
         radioAnterior_ = myCollider->getRadio();
     }
+    if (e.cambio && newRadio > 0.0f) {
+        myCollider->setRadio(newRadio);
+        EditorController* ed = contexto_.editor ? contexto_.editor : editor;
+        if (ed && myCollider->getOwner() && myCollider->getOwner()->getComponent<RigidBody>())
+            ed->refreshRigidBody(myCollider->getOwner());
+        else
+            myCollider->invalidateCollisionShape();
+    }
     if (ImGui::IsItemDeactivated()) {
         editandoRadio_ = false;
-        if (newRadio > 0.0f && newRadio != radioAnterior_) aplicarRadio(newRadio, radioAnterior_);
+        if (newRadio > 0.0f && newRadio != radioAnterior_) {
+            aplicarRadio(newRadio, radioAnterior_);
+        } else if (myCollider->getRadio() != radioAnterior_) {
+            myCollider->setRadio(radioAnterior_);
+            EditorController* ed = contexto_.editor ? contexto_.editor : editor;
+            if (ed && myCollider->getOwner() && myCollider->getOwner()->getComponent<RigidBody>())
+                ed->refreshRigidBody(myCollider->getOwner());
+            else
+                myCollider->invalidateCollisionShape();
+        }
     }
 
     settingsTransform->fijarContexto(contexto_);

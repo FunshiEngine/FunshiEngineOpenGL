@@ -81,8 +81,10 @@ public:
     void deleteComponent(Component* component);
     std::unique_ptr<Component> extractComponent(Component* component);
     Component* getComponentByName(const std::string& typeName);
-    bool hasComponent(const std::string& typeName);
+    const Component* getComponentByName(const std::string& typeName) const;
+    bool hasComponent(const std::string& typeName) const;
     ListaDE<Component*>* getComponents();
+    const ListaDE<Component*>* getComponents() const { return components.get(); }
 
     template <typename T>
     T* getComponent() {

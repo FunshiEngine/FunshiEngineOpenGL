@@ -246,5 +246,7 @@ void creacionContextualEnJerarquia();
 void consolaScriptsPersisteEnRegistro();
 void scriptConservaReferenciasObjetoAlGuardar();
 void autoIndentacionEditorTexto();
+void colliderSoloConRigidBodyYCheckboxes();
+void transferenciaObjetosEntreEscenasApi();
 
 #endif

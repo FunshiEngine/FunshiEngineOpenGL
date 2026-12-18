@@ -253,6 +253,22 @@ pub struct ScriptServices {
     pub partida_clave: extern "C" fn(c_int) -> *const c_char,
     pub partida_guardar: extern "C" fn(*const c_char) -> bool,
     pub partida_cargar: extern "C" fn(*const c_char) -> bool,
+    // v23: transferencia y persistencia de instancias entre escenas.
+    pub llevar_objeto_a_escena: extern "C" fn(*mut c_void) -> bool,
+    pub mantener_objeto_entre_escenas: extern "C" fn(*mut c_void, bool) -> bool,
+    pub es_objeto_persistente: extern "C" fn(*const c_void) -> bool,
+    // v24: sistema global de eventos y colisiones.
+    pub evento_suscribir: extern "C" fn(
+        *const c_void,
+        extern "C" fn(*mut c_void, *const c_void),
+        Option<extern "C" fn(*mut c_void)>,
+        *mut c_void,
+    ) -> i64,
+    pub evento_desuscribir: extern "C" fn(i64) -> bool,
+    pub evento_publicar: extern "C" fn(*const c_char, *const c_char, *mut c_void) -> bool,
+    pub evento_es_del_motor: extern "C" fn(*const c_char) -> bool,
+    pub evento_cantidad_suscriptores: extern "C" fn(*const c_char) -> c_int,
+    pub objeto_valido: extern "C" fn(*const c_void) -> bool,
     pub version: c_int,
 }
 
@@ -397,6 +413,36 @@ impl Escenas {
 
     fn v22(&self) -> bool {
         !self.srv.is_null() && unsafe { (*self.srv).version } >= 22
+    }
+
+    fn v23(&self) -> bool {
+        !self.srv.is_null() && unsafe { (*self.srv).version } >= 23
+    }
+
+    /// Marca una instancia (y sus hijos) para llevarla en el proximo cambio de escena.
+    pub fn llevar(&self, entidad: Entidad) -> bool {
+        self.v23() && entidad.valida() && unsafe { ((*self.srv).llevar_objeto_a_escena)(entidad.ptr) }
+    }
+
+    /// Pasa a la escena llevando la instancia indicada (y sus hijos).
+    pub fn cargar_con(&self, nombre: &str, entidad: Entidad) -> bool {
+        self.llevar(entidad) && self.cargar(nombre)
+    }
+
+    /// Pasa a la escena por indice llevando la instancia indicada (y sus hijos).
+    pub fn cargar_indice_con(&self, indice: i32, entidad: Entidad) -> bool {
+        self.llevar(entidad) && self.cargar_indice(indice)
+    }
+
+    /// Marca o desmarca una instancia para que sobreviva a todos los cambios de escena.
+    pub fn mantener_entre_escenas(&self, entidad: Entidad, mantener: bool) -> bool {
+        self.v23() && entidad.valida() &&
+            unsafe { ((*self.srv).mantener_objeto_entre_escenas)(entidad.ptr, mantener) }
+    }
+
+    pub fn es_persistente(&self, entidad: Entidad) -> bool {
+        self.v23() && entidad.valida() &&
+            unsafe { ((*self.srv).es_objeto_persistente)(entidad.ptr) }
     }
 
     /// Como `cargar`, por posicion en la lista de escenas del proyecto. Solo

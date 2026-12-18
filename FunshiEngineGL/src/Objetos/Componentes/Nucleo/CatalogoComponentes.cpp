@@ -332,6 +332,7 @@ CatalogoComponentes::CatalogoComponentes() {
             return std::unique_ptr<SettingsComponent>(s);
         },
         exigeTransform, "", "necesita un Transform");
+    items_.back().esCollider = true;
     add("CubeCollider", Texto::CompColisionadorCubo, DimensionesComponente::Ambas,
         kSubmenuColliders,
         kIconoColliderCubo,
@@ -346,6 +347,7 @@ CatalogoComponentes::CatalogoComponentes() {
             return std::unique_ptr<SettingsComponent>(s);
         },
         exigeTransform, "", "necesita un Transform");
+    items_.back().esCollider = true;
     add("MallaCollider", Texto::CompColisionadorMalla, DimensionesComponente::TresD,
         kSubmenuColliders,
         kIconoColliderMalla,
@@ -360,6 +362,7 @@ CatalogoComponentes::CatalogoComponentes() {
             return std::unique_ptr<SettingsComponent>(s);
         },
         exigeTransform, "", "necesita un Transform");
+    items_.back().esCollider = true;
     add("TilemapCollider", Texto::CompColisionadorTilemap, DimensionesComponente::DosD,
         kSubmenuColliders,
         kIconoColliderTilemap,
@@ -378,6 +381,7 @@ CatalogoComponentes::CatalogoComponentes() {
                    o.getComponent<Tilemap>() != nullptr;
         },
         "", "necesita un Transform y un Tilemap");
+    items_.back().esCollider = true;
     add("TerrenoCollider", Texto::CompColisionadorTerreno, DimensionesComponente::TresD,
         kSubmenuColliders,
         kIconoColliderMalla,
@@ -396,6 +400,7 @@ CatalogoComponentes::CatalogoComponentes() {
                    o.getComponent<Terreno>() != nullptr;
         },
         "", "necesita un Transform y un Terreno");
+    items_.back().esCollider = true;
     add("RigidBody", Texto::CompCuerpoRigido, DimensionesComponente::Ambas, "",
         kIconoRigidBody,
         [](GameObject& o) -> std::unique_ptr<Component> {
@@ -419,6 +424,7 @@ CatalogoComponentes::CatalogoComponentes() {
             return std::unique_ptr<SettingsComponent>(
                 new SettingsScript(dynamic_cast<Script*>(c)));
         });
+    items_.back().permiteMultiples = true;
     add("AudioSource", Texto::CompFuenteAudio, DimensionesComponente::Ambas, "",
         kIconoAudio,
         [](GameObject&) {
@@ -481,6 +487,7 @@ CatalogoComponentes::CatalogoComponentes() {
         [](Component*, GameObject* o, const ContextoPanel&) {
             return std::unique_ptr<SettingsComponent>(new SettingsInterface(o));
         });
+    items_.back().permiteMultiples = true;
     // Componente unificado que agrupa capas Nativa, Web y Kotlin UI.
     add("InterfazGrafica", Texto::CompInterfazGrafica,
         DimensionesComponente::Ambas, "",
@@ -492,6 +499,7 @@ CatalogoComponentes::CatalogoComponentes() {
             return std::unique_ptr<SettingsComponent>(
                 new SettingsInterfazGrafica(o));
         });
+    items_.back().permiteMultiples = true;
 
     // Canvas: el objeto con Canvas es la raiz de una interfaz; sus elementos
     // son objetos hijos con un rectangulo y un componente visual.
@@ -557,4 +565,14 @@ const DescriptorComponente* CatalogoComponentes::buscar(
             return &d;
     }
     return nullptr;
+}
+
+bool CatalogoComponentes::puedeAgregar(const GameObject& objeto,
+                                       const std::string& tipo) const {
+    const std::string normalizado = nombreSimpleTipo(tipo);
+    const DescriptorComponente* d = buscar(normalizado);
+    if (!d) return !objeto.hasComponent(normalizado);
+    if (d->permiteMultiples) return true;
+    if (d->esCollider) return objeto.getComponent<Collider>() == nullptr;
+    return !objeto.hasComponent(d->nombre);
 }

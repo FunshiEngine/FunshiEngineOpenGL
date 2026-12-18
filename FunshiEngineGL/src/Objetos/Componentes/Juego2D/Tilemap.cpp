@@ -219,6 +219,24 @@ std::uint32_t Tilemap::tileEn(int indice, int x, int y) const {
     return c->tiles[static_cast<std::size_t>(y) * c->ancho + x];
 }
 
+ColisionTile Tilemap::colisionDeTile(std::uint32_t id) const {
+    return tileset_.colisionDe(id);
+}
+
+bool Tilemap::fijarColisionTile(std::uint32_t id, const ColisionTile& colision,
+                                bool guardarEnDisco) {
+    if (!tileset_.esValido() || id == 0 ||
+        id > static_cast<std::uint32_t>(tileset_.tileCount))
+        return false;
+    tileset_.fijarColision(id, colision);
+    ++revision_;
+    if (guardarEnDisco && !rutaTileset_.empty()) {
+        return guardarTilesetAJson(EditorConfig::absolutizarRuta(rutaTileset_),
+                                   tileset_, ultimoError_);
+    }
+    return true;
+}
+
 bool Tilemap::construirGeometria(Mesh& out) const {
     out = Mesh{};
     if (!tileset_.esValido()) return false;

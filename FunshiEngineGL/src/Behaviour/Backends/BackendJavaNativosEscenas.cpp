@@ -308,3 +308,23 @@ jboolean nativoPartidaCargar(JNIEnv* env, jclass, jstring ruta) {
     const std::string r = leerTexto(env, ruta);
     return jb(s->partidaCargar(r.c_str()));
 }
+
+jboolean nativoLlevarObjetoAEscena(JNIEnv*, jclass, jlong objeto) {
+    const auto* s = srv();
+    if (!s || s->version < 23 || objeto == 0) return JNI_FALSE;
+    return jb(s->llevarObjetoAEscena(reinterpret_cast<void*>(static_cast<std::intptr_t>(objeto))));
+}
+
+jboolean nativoMantenerObjetoEntreEscenas(JNIEnv*, jclass, jlong objeto, jboolean mantener) {
+    const auto* s = srv();
+    if (!s || s->version < 23 || objeto == 0) return JNI_FALSE;
+    return jb(s->mantenerObjetoEntreEscenas(
+        reinterpret_cast<void*>(static_cast<std::intptr_t>(objeto)), mantener == JNI_TRUE));
+}
+
+jboolean nativoEsObjetoPersistente(JNIEnv*, jclass, jlong objeto) {
+    const auto* s = srv();
+    if (!s || s->version < 23 || objeto == 0) return JNI_FALSE;
+    return jb(s->esObjetoPersistente(
+        reinterpret_cast<const void*>(static_cast<std::intptr_t>(objeto))));
+}

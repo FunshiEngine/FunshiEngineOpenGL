@@ -102,10 +102,9 @@ void SceneSelectedInterface::contentGUI() {
     auto* entitys = getEntitysTree();
     if (entitys) {
         // Toda la escena en una caja, como los componentes del Inspector,
-        // estirada hasta abajo del panel.
+        // estirada hasta abajo del panel. El icono de escena va solo en la
+        // fila de cada escena (SceneObjectTree) para no repetirlo arriba.
         Widgets::OpcionesCaja opciones;
-        if (iconosGUI)
-            opciones.icono = iconosGUI->getIconoComponente("GUI-Image/Inspector/scene-white.png");
         opciones.hastaAbajo = true;
         const Widgets::ResultadoCaja caja = Widgets::comenzarCaja(
             Localizacion::tr(Texto::EscenaPrincipal), "escena", opciones);

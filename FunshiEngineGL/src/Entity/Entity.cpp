@@ -90,13 +90,20 @@ void Entity::addComponent(
     if (!component || components->isElement(component.get()))
         return;
 
-    // Transform es unico por objeto: Entity ya crea uno en el constructor.
-    // Rechazar un segundo evita el bug de objetos (p. ej. la camara) con dos
-    // Transforms. La guarda se limita a Transform: otros componentes pueden
-    // repetirse legitimamente.
-    if (dynamic_cast<Transform*>(component.get()) &&
-        getComponent<Transform>() != nullptr) {
-        return;
+    // Solo Script, InterfaceComponent e InterfazGrafica admiten multiples
+    // instancias por objeto. Los derivados de Collider son mutuamente
+    // exclusivos (maximo uno por objeto) y el resto de componentes es unico
+    // por tipo.
+    const std::string tipo = nombreSimpleTipo(typeid(*component));
+    const DescriptorComponente* desc =
+        CatalogoComponentes::instancia().buscar(tipo);
+    const bool esCollider =
+        (desc && desc->esCollider) ||
+        dynamic_cast<Collider*>(component.get()) != nullptr;
+    if (esCollider) {
+        if (getComponent<Collider>() != nullptr) return;
+    } else if (!desc || !desc->permiteMultiples) {
+        if (hasComponent(desc ? desc->nombre : tipo)) return;
     }
 
     Component* rawComponent = component.get();
@@ -150,10 +157,15 @@ std::unique_ptr<Component> Entity::extractComponent(Component* component) {
 }
 
 Component* Entity::getComponentByName(const std::string& typeName) {
+    return const_cast<Component*>(
+        static_cast<const Entity*>(this)->getComponentByName(typeName));
+}
+
+const Component* Entity::getComponentByName(const std::string& typeName) const {
     if (!components || components->isEmpty()) return nullptr;
     Position<Component*>* position = components->first();
     while (position != nullptr) {
-        Component* comp = position->getElement();
+        const Component* comp = position->getElement();
         if (comp) {
             std::string name = nombreSimpleTipo(typeid(*comp));
             if (name == typeName) return comp;
@@ -165,7 +177,7 @@ Component* Entity::getComponentByName(const std::string& typeName) {
     return nullptr;
 }
 
-bool Entity::hasComponent(const std::string& typeName) {
+bool Entity::hasComponent(const std::string& typeName) const {
     return getComponentByName(typeName) != nullptr;
 }
 

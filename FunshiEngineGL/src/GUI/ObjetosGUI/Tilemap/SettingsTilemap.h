@@ -50,6 +50,8 @@ private:
     void dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herramienta);
     void dibujarHerramienta(HerramientaTilemap& herramienta);
     void dibujarPaleta(Tilemap* tilemap, HerramientaTilemap* herramienta);
+    // Editor de colision por tile (caja completa, rectangulo o poligono).
+    void dibujarEditorColisionTile(Tilemap* tilemap, HerramientaTilemap* herramienta);
     // Textura del atlas para la paleta (se recarga si cambia la imagen).
     void asegurarAtlas(Tilemap* tilemap);
     void liberarAtlas();
@@ -58,6 +60,11 @@ private:
     EditorController* editor_ = nullptr;
     int capaActiva_ = 0;
     std::uint32_t tileLocal_ = 1;
+    bool snapColisionTile_ = true;
+    int verticeArrastrado_ = -1;
+    bool arrastrandoRect_ = false;
+    float rectInicioX_ = 0.0f;
+    float rectInicioY_ = 0.0f;
     int anchoCapaNueva_ = 16;
     int altoCapaNueva_ = 16;
     std::string imagenPendiente_;

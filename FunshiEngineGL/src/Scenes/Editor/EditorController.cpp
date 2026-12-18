@@ -21,11 +21,15 @@
 #include "../Registro/SceneRegistry.h"
 #include "../../Fisicas/PhysicsEngine.h"
 #include "../../Objetos/ClonadorObjetos.h"
+#include "../../Objetos/PortapapelesComponente.h"
 #include "../../Objetos/GameObject.h"
 #include "../../Objetos/NombreUnico.h"
+#include "../../Objetos/Componentes/Juego2D/Tilemap.h"
+#include "../../Objetos/Componentes/Nucleo/CatalogoComponentes.h"
 #include "../../Objetos/Componentes/Render/Model.h"
 #include "../../Objetos/Componentes/RigidBody/RigidBody.h"
 #include "../../Objetos/Componentes/Colliders/TerrenoCollider.h"
+#include "../../Objetos/Componentes/Colliders/TilemapCollider.h"
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../../Objetos/PrefabLibrary.h"
 #include "../../Objetos/Prefab.h"
@@ -330,6 +334,19 @@ void EditorController::sincronizarTerrenos(ListaDE<GameObject*>* objetos) {
     }
 }
 
+void EditorController::sincronizarTilemaps(ListaDE<GameObject*>* objetos) {
+    if (!objetos || objetos->isEmpty()) return;
+    auto* pos = objetos->first();
+    while (pos != nullptr) {
+        GameObject* objeto = pos->getElement();
+        pos = (pos == objetos->last()) ? nullptr : objetos->next(pos);
+        if (!objeto) continue;
+        auto* collider = objeto->getComponent<TilemapCollider>();
+        if (!collider || !collider->sincronizar()) continue;
+        if (physics && objeto->getComponent<RigidBody>()) refreshRigidBody(objeto);
+    }
+}
+
 void EditorController::setGuiaEje(int eje) {
     guiaEje = (eje >= 0 && eje <= 2) ? eje : -1;
 }
@@ -350,11 +367,16 @@ void EditorController::clearGizmoTarget() { gizmoTarget = GizmoTarget{}; }
 bool EditorController::addComponent(GameObject* object,
                                     std::unique_ptr<Component> component) {
     if (!scene || !scene->contains(object) || !component) return false;
+    const std::string tipo = nombreSimpleTipo(typeid(*component));
+    if (!CatalogoComponentes::instancia().puedeAgregar(*object, tipo)) return false;
     RigidBody* body = dynamic_cast<RigidBody*>(component.get());
+    if (Model* model = dynamic_cast<Model*>(component.get()))
+        model->setAssetManager(assets);
     object->addComponent(std::move(component));
     // En un proyecto 2D el cuerpo nace restringido al plano XY.
     if (body && proyectoEs2D()) body->fijarRestricciones2D();
     if (physics && body) physics->addRigidBody(body);
+    object->setDirty(true);
     if (events)
         events->publish({SceneEventType::ComponentStructureChanged, object, nullptr});
     return true;
@@ -392,6 +414,41 @@ std::unique_ptr<Component> EditorController::extraerComponente(
     if (extraido && events)
         events->publish({SceneEventType::ComponentStructureChanged, object, nullptr});
     return extraido;
+}
+
+bool EditorController::aplicarBytesComponente(GameObject* object,
+                                              Component* target,
+                                              const std::vector<char>& bytes) {
+    if (!scene || !scene->contains(object) || !target || bytes.empty())
+        return false;
+    if (!object->getComponents() || !object->getComponents()->isElement(target))
+        return false;
+
+    RigidBody* body = dynamic_cast<RigidBody*>(target);
+    if (body && physics) physics->removeRigidBody(body);
+    if (Model* model = dynamic_cast<Model*>(target))
+        model->setAssetManager(assets);
+
+    const bool ok = PortapapelesComponente::aplicarBytes(*target, *object, bytes);
+    if (body) {
+        if (proyectoEs2D()) body->fijarRestricciones2D();
+        if (physics && body->getRigidBody()) physics->addRigidBody(body);
+    } else if (Collider* collider = dynamic_cast<Collider*>(target)) {
+        if (object->getComponent<RigidBody>())
+            refreshRigidBody(object);
+        else
+            collider->invalidateCollisionShape();
+    } else if (dynamic_cast<Transform*>(target)) {
+        if (RigidBody* rb = object->getComponent<RigidBody>())
+            rb->syncGameObjectToPhysics();
+    } else if (dynamic_cast<Tilemap*>(target)) {
+        if (TilemapCollider* tc = object->getComponent<TilemapCollider>()) {
+            tc->sincronizar();
+            if (object->getComponent<RigidBody>()) refreshRigidBody(object);
+        }
+    }
+    if (ok) object->setDirty(true);
+    return ok;
 }
 
 std::string EditorController::deshacer() {

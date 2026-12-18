@@ -655,3 +655,198 @@ void autoIndentacionEditorTexto() {
     CHECK(ed.GetText() == "void f() {\n}\n",
           "escribir } al inicio de una linea indentada desindenta automaticamente");
 }
+
+// --- Fisicas de Collider solo con RigidBody activo y persistencia de checkboxes ---
+void colliderSoloConRigidBodyYCheckboxes() {
+    // 1. Un objeto con RigidBody inactivo (checkbox apagado) NO bloquea a otros
+    //    cuerpos ni recibe raycast ni dispara contactos.
+    {
+        GameObject obstaculo, cae;
+        Transform* tObs = obstaculo.getComponent<Transform>();
+        Transform* tCae = cae.getComponent<Transform>();
+        tObs->setTranslatef(0.0f, 5.0f, 0.0f);
+        tCae->setTranslatef(0.0f, 7.0f, 0.0f);
+
+        auto colObs = std::make_unique<CubeCollider>(1.0f, tObs, &obstaculo);
+        auto colCae = std::make_unique<EsfereCollider>(0.5f, tCae, &cae);
+        Collider* pObs = colObs.get();
+        Collider* pCae = colCae.get();
+        obstaculo.addComponent(std::move(colObs));
+        cae.addComponent(std::move(colCae));
+
+        auto bObs = std::make_unique<RigidBody>(pObs, 0.0f);
+        auto bCae = std::make_unique<RigidBody>(pCae, 1.0f);
+        RigidBody* rObs = bObs.get();
+        RigidBody* rCae = bCae.get();
+        rObs->setActivo(false);
+        obstaculo.addComponent(std::move(bObs));
+        cae.addComponent(std::move(bCae));
+
+        BulletPhysicsAdapter fisica;
+        fisica.addRigidBody(rObs);
+        fisica.addRigidBody(rCae);
+
+        // Raycast hacia el obstaculo inactivo no debe impactar con el.
+        const ResultadoRaycast rayoInactivo =
+            fisica.raycast(0.0f, 10.0f, 0.0f, 0.0f, -1.0f, 0.0f, 8.0f);
+        CHECK(rayoInactivo.collider != pObs,
+              "un RigidBody desactivado no recibe impactos de raycast");
+
+        // La esfera cae atravesando y=5 sin quedar frenada por el obstaculo inactivo.
+        for (int i = 0; i < 60; ++i) fisica.stepSimulation(1.0f / 60.0f);
+        btTransform tr;
+        rCae->getRigidBody()->getMotionState()->getWorldTransform(tr);
+        CHECK(tr.getOrigin().y() < 4.0f,
+              "una esfera cae atravesando un collider cuyo RigidBody esta desactivado");
+        CHECK(pCae->cantidadContactos() == 0,
+              "un RigidBody desactivado no genera contactos");
+
+        // Al reactivar el RigidBody, el obstaculo vuelve al mundo y responde al raycast.
+        rObs->setActivo(true);
+        const ResultadoRaycast rayoActivo =
+            fisica.raycast(0.0f, 10.0f, 0.0f, 0.0f, -1.0f, 0.0f, 8.0f);
+        CHECK(rayoActivo.impacto && rayoActivo.collider == pObs,
+              "al reactivar el RigidBody vuelve a participar en la fisica");
+
+        fisica.removeRigidBody(rObs);
+        fisica.removeRigidBody(rCae);
+    }
+
+    // 2. Roundtrip completo de checkboxes en componentes (RigidBody, Collider,
+    //    Transform, CameraComponent, SpriteRenderer).
+    {
+        CarpetaCanvas dir("funshi_checkboxes_roundtrip");
+        {
+            SceneRegistry reg;
+            EventBus ev;
+            AssetManager assets;
+            EditorController editor(&reg, nullptr, &ev, &assets);
+            SceneSerializer ser(&reg, &editor, &assets);
+
+            GameObject* obj = crearHijo(editor, reg.getRoot(), "JugadorCheck");
+            obj->getComponent<Transform>()->childsFreeze = true;
+
+            auto col = std::make_unique<CubeCollider>(1.5f, obj->getComponent<Transform>(), obj);
+            col->setVisibleEnEscena(true);
+            Collider* colPtr = col.get();
+            obj->addComponent(std::move(col));
+
+            auto rb = std::make_unique<RigidBody>(colPtr, 2.0f);
+            rb->setActivo(false);
+            rb->fijarUsoGravedad(false);
+            rb->fijarSensor(true);
+            rb->fijarFreezePosicion(true, false, true);
+            rb->fijarFreezeRotacion(false, true, true);
+            obj->addComponent(std::move(rb));
+
+            auto cam = std::make_unique<CameraComponent>();
+            cam->setPintar(true);
+            obj->addComponent(std::move(cam));
+
+            auto spr = std::make_unique<SpriteRenderer>();
+            spr->setFiltroCercano(true);
+            obj->addComponent(std::move(spr));
+
+            ser.save(dir.prefijo);
+        }
+
+        SceneRegistry reg2;
+        EventBus ev2;
+        AssetManager assets2;
+        EditorController editor2(&reg2, nullptr, &ev2, &assets2);
+        SceneSerializer ser2(&reg2, &editor2, &assets2);
+        ser2.load(dir.pathTxt, dir.semiPath);
+
+        GameObject* obj2 = buscarPorNombre(reg2.getRoot(), "JugadorCheck");
+        CHECK(obj2 != nullptr, "el objeto de checkboxes se recarga");
+        if (obj2) {
+            CHECK(obj2->getComponent<Transform>() && obj2->getComponent<Transform>()->childsFreeze,
+                  "Transform::childsFreeze persiste al guardar y recargar");
+            auto* col2 = obj2->getComponent<Collider>();
+            CHECK(col2 && col2->estaVisibleEnEscena(),
+                  "Collider::visibleInScene persiste al guardar y recargar");
+            auto* rb2 = obj2->getComponent<RigidBody>();
+            CHECK(rb2 && !rb2->estaActivo() && !rb2->usaGravedad() && rb2->esSensor() &&
+                      rb2->posicionCongelada(0) && !rb2->posicionCongelada(1) &&
+                      rb2->posicionCongelada(2) && !rb2->rotacionCongelada(0) &&
+                      rb2->rotacionCongelada(1) && rb2->rotacionCongelada(2),
+                  "todos los checkboxes de RigidBody persisten al guardar y recargar");
+            auto* cam2 = obj2->getComponent<CameraComponent>();
+            CHECK(cam2 && cam2->getPintar(),
+                  "CameraComponent::pintar persiste al guardar y recargar");
+            auto* spr2 = obj2->getComponent<SpriteRenderer>();
+            CHECK(spr2 && spr2->getFiltroCercano(),
+                  "SpriteRenderer::filtroCercano persiste al guardar y recargar");
+        }
+    }
+}
+
+// --- API de transferencia/persistencia de objetos entre escenas (v23) ---
+void transferenciaObjetosEntreEscenasApi() {
+    const MotorScript::ScriptServices* srv = MotorScript::tablaServicios();
+    CHECK(srv != nullptr && srv->version >= 23,
+          "ScriptServices expone version >= 23 con transferencia de objetos");
+    CHECK(srv && srv->llevarObjetoAEscena && srv->mantenerObjetoEntreEscenas &&
+              srv->esObjetoPersistente,
+          "los punteros de llevar/mantener/esPersistente estan presentes en la tabla");
+
+    // Verificar contrato de inyeccion de servicios de escenas + preservacion de subarbol.
+    struct EstadoFalso {
+        void* llevado = nullptr;
+        void* persistente = nullptr;
+        std::string escenaPedida;
+    } estado;
+
+    MotorScript::ServiciosEscenasScript s{};
+    s.contexto = &estado;
+    s.solicitar = [](void* ctx, const char* nombre) {
+        static_cast<EstadoFalso*>(ctx)->escenaPedida = nombre ? nombre : "";
+        return true;
+    };
+    s.llevarObjeto = [](void* ctx, void* obj) {
+        static_cast<EstadoFalso*>(ctx)->llevado = obj;
+        return obj != nullptr;
+    };
+    s.mantenerObjeto = [](void* ctx, void* obj, bool mantener) {
+        auto* e = static_cast<EstadoFalso*>(ctx);
+        e->persistente = mantener ? obj : nullptr;
+        return obj != nullptr;
+    };
+    s.esPersistente = [](void* ctx, const void* obj) {
+        return static_cast<EstadoFalso*>(ctx)->persistente == obj;
+    };
+    MotorScript::inyectarEscenasScript(&s);
+
+    SceneRegistry escenaA;
+    auto jugador = GameObjectFactory::createSimpleObject(escenaA.getRoot(), "Jugador");
+    GameObject* ptrJugador = escenaA.createObject(std::move(jugador), nullptr);
+    auto arma = GameObjectFactory::createSimpleObject(ptrJugador, "Espada");
+    GameObject* ptrArma = escenaA.createObject(std::move(arma), ptrJugador);
+    ptrJugador->getComponent<Transform>()->setTranslatef(7.0f, 2.0f, 0.0f);
+
+    CHECK(srv->mantenerObjetoEntreEscenas(ptrJugador, true) &&
+              srv->esObjetoPersistente(ptrJugador),
+          "mantenerEntreEscenas marca la instancia como persistente");
+    CHECK(srv->llevarObjetoAEscena(ptrJugador) && estado.llevado == ptrJugador,
+          "llevarObjetoAEscena registra la instancia a transferir");
+    CHECK(srv->cargarEscena("Nivel2") && estado.escenaPedida == "Nivel2",
+          "cargarEscena solicita el destino tras marcar el objeto");
+
+    // Extraer el subarbol vivo de escenaA y restaurarlo en escenaB conservando
+    // la misma instancia (punteros), sus hijos y componentes.
+    auto subarbol = escenaA.takeSubtree(ptrJugador);
+    CHECK(subarbol.size() == 2 && !escenaA.contains(ptrJugador),
+          "takeSubtree extrae el jugador y su hijo sin destruirlos");
+
+    SceneRegistry escenaB;
+    auto enemigo = GameObjectFactory::createSimpleObject(escenaB.getRoot(), "Enemigo");
+    escenaB.createObject(std::move(enemigo), nullptr);
+    GameObject* restaurado = escenaB.restoreSubtree(std::move(subarbol), escenaB.getRoot());
+    CHECK(restaurado == ptrJugador && escenaB.contains(ptrJugador) && escenaB.contains(ptrArma),
+          "restoreSubtree transfiere la misma instancia viva del jugador y su hijo a la escena destino");
+    CHECK(ptrArma->getParentEntity() == ptrJugador &&
+              std::fabs(ptrJugador->getComponent<Transform>()->getTranslatef()[0] - 7.0f) < 1e-4f,
+          "el subarbol transferido conserva jerarquia interna y estado del transform");
+
+    MotorScript::inyectarEscenasScript(nullptr);
+}

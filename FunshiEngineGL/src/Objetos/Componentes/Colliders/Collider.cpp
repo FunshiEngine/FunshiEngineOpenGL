@@ -101,8 +101,9 @@ LineBatch& Collider::obtenerWireBatch() {
 }
 
 void Collider::setRadio(float radio) {
-    if (radio > 0) {
+    if (radio > 0 && this->radio != radio) {
         this->radio = radio;
+        invalidateCollisionShape();
     }
 }
 
