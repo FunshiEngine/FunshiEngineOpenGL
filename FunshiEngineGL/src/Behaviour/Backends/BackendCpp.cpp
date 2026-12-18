@@ -22,6 +22,7 @@
 #include "../../Mods/Carga/CargaDinamica.h"
 
 #include "BackendCpp.h"
+#include "CacheArtefactosCpp.h"
 #include "ComandoCompilacionCpp.h"
 #include "RutaCabecerasScript.h"
 #include "../ManifiestoScriptsPrecompilados.h"
@@ -169,16 +170,10 @@ std::string mtimeDe(const std::string& ruta) {
 // reescribirlo (permiso denegado); con el artefacto al dia, el segundo
 // componente solo lo vuelve a abrir (la biblioteca se referencia, no se
 // duplica).
-bool artefactoVigente(const std::string& artefactoPath,
-                      const std::string& fuente) {
-    std::error_code ecArtefacto;
-    const auto tArtefacto =
-        std::filesystem::last_write_time(artefactoPath, ecArtefacto);
-    if (ecArtefacto) return false; // no existe o ilegible: hay que compilar
-    std::error_code ecFuente;
-    const auto tFuente = std::filesystem::last_write_time(fuente, ecFuente);
-    if (ecFuente) return false;
-    return tArtefacto >= tFuente;
+bool artefactoDisponible(const std::string& artefactoPath) {
+    std::error_code ec;
+    return std::filesystem::is_regular_file(artefactoPath, ec) && !ec &&
+           std::filesystem::file_size(artefactoPath, ec) > 0 && !ec;
 }
 } // namespace
 
@@ -190,22 +185,22 @@ std::string BackendCpp::compiladorRuta() {
 
 std::string BackendCpp::cacheDir() { return directorioCache(); }
 
-std::string BackendCpp::artefacto(const std::string& fuente) {
-    // La clave del artefacto incluye el CONTRATO de compilacion (compilador +
-    // flags), no solo la ruta del fuente: la decision de recompilar compara
-    // tiempos de archivo y no mira los flags, asi que un cambio de flags
-    // reusaria el artefacto viejo para siempre (un .dll compilado con el CRT
-    // estatico seguiria cargandose y el desajuste de heap no se corregiria
-    // nunca). Cambiar la clave equivale a invalidar el cache: el artefacto
-    // anterior simplemente no se encuentra y se recompila en el proximo uso,
-    // sin que el usuario tenga que borrar %TEMP%/funshi_scripts a mano.
+std::string BackendCpp::hashBaseArtefacto(const std::string& fuente) {
+    std::error_code ec;
+    const auto canon = std::filesystem::weakly_canonical(fuente, ec);
+    const std::string rutaBase = ec ? fuente : canon.string();
     const std::string clave =
-        std::filesystem::weakly_canonical(fuente).string() + "|" + compilador() +
-        "|" + CompilacionCpp::flagsCompilador(std::string()) + "|runtime=" +
+        rutaBase + "|" + compilador() + "|" +
+        CompilacionCpp::flagsCompilador(std::string()) + "|runtime=" +
         std::to_string(MotorScript::versionRuntimeScript);
-    std::size_t hash = std::hash<std::string>{}(clave);
+    return CacheArtefactosCpp::hex64(CacheArtefactosCpp::fnv1a64Texto(clave));
+}
+
+std::string BackendCpp::artefacto(const std::string& fuente,
+                                  const std::string& hashBase) {
+    const std::string version = CacheArtefactosCpp::huellaVersionFuente(fuente);
     return (std::filesystem::path(directorioCache()) /
-            ("script_" + std::to_string(hash) + "." + FUNSHI_ARTEFACTO_EXT))
+            ("script_" + hashBase + "_" + version + "." + FUNSHI_ARTEFACTO_EXT))
         .string();
 }
 
@@ -214,6 +209,7 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
                                  ComportamientoCargado& salida,
                                  std::string& error) {
     std::string artefactoPath;
+    std::string hashBase;
     std::string mtime;
     bool esPrecompilado = false;
 #if defined(__ANDROID__)
@@ -244,102 +240,100 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
     }
 
     if (!esPrecompilado) {
-    std::error_code ec;
-    if (!std::filesystem::exists(fuente, ec)) {
-        error = "El fuente del script no existe:\n" + fuente;
-        return false;
-    }
-
-    try {
-        std::filesystem::create_directories(directorioCache(), ec);
-    } catch (...) {
-    }
-
-    artefactoPath = artefacto(fuente);
-    mtime = mtimeDe(fuente);
-
-    // Compilar solo si el artefacto quedo por detras del fuente (hot reload
-    // y primera carga); si ya esta al dia se usa tal cual, aunque el
-    // componente que lo trae no lo haya cargado nunca.
-    const bool hayQueRecompilar = !artefactoVigente(artefactoPath, fuente);
-    if (hayQueRecompilar) {
-        // Los ARGV del proceso hijo se arman en ComandoCompilacionCpp.h: la
-        // familia del compilador (MSVC o GCC/Clang) decide flags, include y
-        // salida, y el contrato de CRT con el engine lo verifica el test de
-        // esa suite. Sin shell (H-3 nivel 2): cada token va como argumento
-        // propio y la salida la redirige Proceso por handles/fd.
-        static std::atomic<std::uint64_t> contadorLogCpp{1};
-        const std::string logPath =
-            (std::filesystem::path(directorioCache()) /
-             ("compilar_" +
-              std::to_string(contadorLogCpp.fetch_add(1, std::memory_order_relaxed)) +
-              ".log"))
-                .string();
-        CompilacionCpp::DatosComando datos;
-        datos.compilador = compilador();
-        datos.nombreClase = nombreClase;
-        datos.fuente = fuente;
-        // Sin cabeceras del motor el script no puede incluir IScriptBehaviour.h.
-        // Se avisa antes de invocar al compilador: un -I a una ruta inexistente
-        // solo produce el "No such file or directory" del toolchain, que no
-        // explica al usuario que falta el paquete de cabeceras.
-        datos.dirSrc = directorioSrcMotor();
-        if (datos.dirSrc.empty()) {
-            error =
-                "No se encontraron las cabeceras del motor para compilar el "
-                "script C++ (se esperaba la carpeta 'include' junto al "
-                "ejecutable, o la ruta de la variable FUNSHI_SRC_DIR).";
+        std::error_code ec;
+        if (!std::filesystem::exists(fuente, ec)) {
+            error = "El fuente del script no existe:\n" + fuente;
             return false;
         }
-        datos.dirObjetos = directorioCache();
-        datos.artefacto = artefactoPath;
-        const std::vector<std::string> argv =
-            CompilacionCpp::argumentosCompilacion(datos);
 
-        int rc = -1;
-        // Entorno de MSVC: primero el que se deduce de la ruta del compilador
-        // ya resuelto (build de desarrollo, donde la ruta es de esta maquina) y,
-        // si no hay ninguno, el que tenga instalado el usuario. Sin este segundo
-        // paso el paquete publicado no podia compilar un script C++ ni en un
-        // equipo con Visual Studio al lado, porque la ruta horneada no existe
-        // ahi. Se reutiliza datos.compilador y no se vuelve a resolver: la
-        // eleccion se hace una vez para que flags y binario no puedan
-        // discrepar.
-        std::string vcvars = CompilacionCpp::vcvars64Ruta(datos.compilador);
-        if (vcvars.empty())
-            vcvars = CompilacionCpp::vcvars64EnRaices(
-                CompilacionCpp::raicesVisualStudio());
+        const std::string dirCache = directorioCache();
+        try {
+            std::filesystem::create_directories(dirCache, ec);
+        } catch (...) {
+        }
+
+        hashBase = hashBaseArtefacto(fuente);
+        artefactoPath = artefacto(fuente, hashBase);
+        mtime = mtimeDe(fuente);
+
+        // Lock single-flight por ruta de artefacto: dos hilos que solicitan la
+        // misma version de un .cpp se serializan sin frenar scripts distintos.
+        auto mtxArtefacto = CacheArtefactosCpp::lockCompilacion(artefactoPath);
+        std::lock_guard<std::mutex> lockComp(*mtxArtefacto);
+
+        if (!artefactoDisponible(artefactoPath)) {
+            const std::uint64_t idTmp = CacheArtefactosCpp::siguienteIdTemporal();
+            const std::filesystem::path dirTmp =
+                std::filesystem::path(dirCache) /
+                ("tmp_" + std::to_string(idTmp));
+            const std::string logPath = (dirTmp / "compilar.log").string();
+            const std::filesystem::path artefactoTmp =
+                dirTmp / ("modulo." + std::string(FUNSHI_ARTEFACTO_EXT));
+            std::filesystem::create_directories(dirTmp, ec);
+
+            CompilacionCpp::DatosComando datos;
+            datos.compilador = compilador();
+            datos.nombreClase = nombreClase;
+            datos.fuente = fuente;
+            datos.dirSrc = directorioSrcMotor();
+            if (datos.dirSrc.empty()) {
+                std::filesystem::remove_all(dirTmp, ec);
+                error =
+                    "No se encontraron las cabeceras del motor para compilar el "
+                    "script C++ (se esperaba la carpeta 'include' junto al "
+                    "ejecutable, o la ruta de la variable FUNSHI_SRC_DIR).";
+                return false;
+            }
+            datos.dirObjetos = dirTmp.string();
+            datos.artefacto = artefactoTmp.string();
+            const std::vector<std::string> argv =
+                CompilacionCpp::argumentosCompilacion(datos);
+
+            int rc = -1;
+            std::string vcvars = CompilacionCpp::vcvars64Ruta(datos.compilador);
+            if (vcvars.empty())
+                vcvars = CompilacionCpp::vcvars64EnRaices(
+                    CompilacionCpp::raicesVisualStudio());
 #if defined(_WIN32)
-        if (!vcvars.empty()) {
-            // MSVC: cl.exe necesita el entorno del toolset (INCLUDE/LIB/
-            // link.exe). Lo unico que todavia pasa por cmd.exe es la receta
-            // fija del harvest (sin datos de usuario, ver
-            // comandoEntornoVcvars); el compilador corre solo, con ese bloque
-            // UTF-16 como entorno. Si el harvest falla se hereda el entorno
-            // del motor y el error exacto de cl queda en el log.
-            const std::wstring& bloque =
-                CompilacionCpp::entornoVcvars(vcvars);
-            if (!bloque.empty())
-                rc = Proceso::ejecutarConBloque(argv, bloque, logPath);
-            else {
-                std::cerr << "[scripts] entorno de vcvars no disponible; se "
-                             "compila con el entorno heredado\n";
+            if (!vcvars.empty()) {
+                const std::wstring bloque =
+                    CompilacionCpp::entornoVcvars(vcvars);
+                if (!bloque.empty())
+                    rc = Proceso::ejecutarConBloque(argv, bloque, logPath);
+                else {
+                    std::cerr << "[scripts] entorno de vcvars no disponible; se "
+                                 "compila con el entorno heredado\n";
+                    rc = Proceso::ejecutar(argv, logPath);
+                }
+            } else
+#endif
+            {
+                (void)vcvars;
                 rc = Proceso::ejecutar(argv, logPath);
             }
-        } else
-#endif
-        {
-            (void)vcvars; // fuera de MSVC siempre viene vacio
-            rc = Proceso::ejecutar(argv, logPath);
+            if (rc != 0) {
+                std::ifstream log(logPath);
+                std::string contenido((std::istreambuf_iterator<char>(log)),
+                                      std::istreambuf_iterator<char>());
+                std::filesystem::remove_all(dirTmp, ec);
+                error = "Error al compilar el script C++:\n" + contenido;
+                return false;
+            }
+            ec.clear();
+            std::filesystem::rename(artefactoTmp, artefactoPath, ec);
+            if (ec) {
+                ec.clear();
+                std::filesystem::copy_file(
+                    artefactoTmp, artefactoPath,
+                    std::filesystem::copy_options::overwrite_existing, ec);
+            }
+            std::error_code ecClean;
+            std::filesystem::remove_all(dirTmp, ecClean);
+            if (!artefactoDisponible(artefactoPath)) {
+                error = "No se pudo publicar el artefacto compilado:\n" + artefactoPath;
+                return false;
+            }
         }
-        if (rc != 0) {
-            std::ifstream log(logPath);
-            std::string contenido((std::istreambuf_iterator<char>(log)),
-                                  std::istreambuf_iterator<char>());
-            error = "Error al compilar el script C++:\n" + contenido;
-            return false;
-        }
-    }
     }
 #endif  // __ANDROID__
 
@@ -413,6 +407,9 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
     salida.mtimeFuente = mtime;
     salida.cargado = true;
     salida.precompilado = esPrecompilado;
+    if (!esPrecompilado) {
+        CacheArtefactosCpp::registrarCarga(hashBase, artefactoPath, directorioCache());
+    }
     error.clear();
     return true;
 }
@@ -435,12 +432,14 @@ void BackendCpp::descargar(ComportamientoCargado& comportamiento,
     }
     void* manejador = comportamiento.manejador;
     const bool eraPrecompilado = comportamiento.precompilado;
+    const std::string rutaArtefacto = comportamiento.artefacto;
     // IMPORTANTE: destruir el arbol de campos (std::function con target dentro
     // del .so) ANTES de dlclose; si no, los destructores saltan a codigo
     // descargado y segfaultean.
     comportamiento = ComportamientoCargado{};
     if (!eraPrecompilado) {
         FUNSHI_DLOPENCERRAR(manejador);
+        CacheArtefactosCpp::registrarDescarga(rutaArtefacto);
     }
 }
 

@@ -140,7 +140,15 @@ inline std::string flagsFamilia(Familia familia, const std::string& nombreClase)
                " /link /EXPORT:FUNSHI_CREAR_COMPORTAMIENTO";
     }
     // GCC/Clang: Linux, macOS y MinGW (biblioteca compartida con -fPIC).
+    // En Linux ELF, -fno-gnu-unique evita que simbolos STB_GNU_UNIQUE
+    // (statics en templates/inline) queden anclados en la tabla global de
+    // glibc con DF_1_NODELETE impidiendo el hot reload de .so.
+#if defined(__linux__)
+    return "-std=c++17 -shared -fPIC -O2 -fno-gnu-unique -DFUNSHI_NOMBRE_CLASE=" +
+           nombreClase;
+#else
     return "-std=c++17 -shared -fPIC -O2 -DFUNSHI_NOMBRE_CLASE=" + nombreClase;
+#endif
 }
 
 // Flags del toolchain con el que ESTE build compila los scripts.

@@ -478,6 +478,10 @@ int main() {
     // 7f. Carga de script C++ precompilado sin fuente .cpp ni compilador.
     probarScriptPrecompiladoSinCompilador(dir);
 
+    // 7g. Hot reload con STB_GNU_UNIQUE, dos instancias simultaneas y
+    //     compilacion concurrente single-flight.
+    probarHotReloadVersionadoYConcurrencia(dir);
+
     // 8. Limpieza.
     fs::remove_all(dir, ec);
 

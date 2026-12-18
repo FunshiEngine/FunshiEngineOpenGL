@@ -18,6 +18,10 @@
 */
 #include "ScriptDetalle.h"
 
+Script::~Script() {
+    liberarComportamiento();
+}
+
 void Script::setDllPath(std::string dllPath) {
     this->dllPath = dllPath; // guarda el path completo del fuente
     camposInspector_.clear();

@@ -60,6 +60,11 @@ protected:
     void deserializeComponent(std::ifstream* fileNamePathContentObject) override;
 
 public:
+    Script() = default;
+    ~Script() override;
+    Script(const Script&) = delete;
+    Script& operator=(const Script&) = delete;
+
     // API publica historica (GUI existente de drag & drop)
     void setDllPath(std::string dllPath);
     void setRegistroDiagnosticos(RegistroDiagnosticos* registro) noexcept {
