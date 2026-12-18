@@ -20,7 +20,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <cstdio>
 #include <filesystem>
 
 #include <imgui.h>
@@ -68,66 +67,6 @@ void SettingsAnimador2D::showDataComponent() {
         return;
     }
 
-    bool modificado = false;
-    int columnas = anim->getColumnas();
-    if (Widgets::campoEntero(tr(Texto::Columnas), &columnas, 0.1f, 1, 256)) {
-        anim->setColumnas(columnas);
-        modificado = true;
-    }
-    int filas = anim->getFilas();
-    if (Widgets::campoEntero(tr(Texto::Filas), &filas, 0.1f, 1, 256)) {
-        anim->setFilas(filas);
-        modificado = true;
-    }
-
-    float fps = anim->getFps();
-    if (Widgets::campoFloat("FPS", &fps, 0.1f, 0.1f, 240.0f, "%.1f")) {
-        anim->setFps(fps);
-        modificado = true;
-    }
-
-    int primer = anim->getPrimerFrame();
-    if (Widgets::campoEntero(tr(Texto::PrimerFrame), &primer, 0.1f, 0, 65535)) {
-        anim->setPrimerFrame(primer);
-        modificado = true;
-    }
-    int ultimo = anim->getUltimoFrame();
-    if (Widgets::campoEntero(tr(Texto::UltimoFrame), &ultimo, 0.1f, -1, 65535)) {
-        if (ultimo >= 0 && ultimo < primer) ultimo = primer;
-        anim->setUltimoFrame(ultimo);
-        modificado = true;
-    }
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", tr(Texto::UltimoFrame0UsaHasta));
-
-    bool reproduciendo = anim->getReproduciendo();
-    if (Widgets::casilla(tr(Texto::Reproduciendo), &reproduciendo)) {
-        anim->setReproduciendo(reproduciendo);
-        modificado = true;
-    }
-    bool bucle = anim->getBucle();
-    if (Widgets::casilla(tr(Texto::Bucle), &bucle)) {
-        anim->setBucle(bucle);
-        modificado = true;
-    }
-
-    if (modificado && gameObject_) {
-        anim->aplicarFrameActual(*gameObject_);
-        gameObject_->setDirty(true);
-    }
-
-    // Frame actual en la columna de la etiqueta y Reiniciar como valor.
-    char frame[64];
-    std::snprintf(frame, sizeof(frame), tr(Texto::FrameActual), anim->getFrameActual(),
-                  anim->getTotalFrames());
-    Widgets::etiqueta(frame);
-    if (ImGui::Button(tr(Texto::Reiniciar), ImVec2(Widgets::anchoValor(), 0.0f))) {
-        anim->reiniciar();
-        if (gameObject_) anim->aplicarFrameActual(*gameObject_);
-    }
-
-    Widgets::nota("%s", tr(Texto::RecortaLaTexturaDelSpriteRenderer));
-
     // Diagrama de estados (.animgraph.json)
     ImGui::PushID("GrafoAnim2D");
     CampoArchivo campoGrafo;
@@ -152,6 +91,8 @@ void SettingsAnimador2D::showDataComponent() {
             ImGui::TextWrapped("%s", anim->errorGrafo().c_str());
             ImGui::PopStyleColor();
         }
+    } else {
+        Widgets::nota("Configura los estados, frames y FPS desde la pestana Animaciones.");
     }
     if (editorEventBus_ && Widgets::botonAncho("Abrir en pestana Animaciones##2d")) {
         EditorEvent ev;

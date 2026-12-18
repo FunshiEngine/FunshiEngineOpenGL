@@ -22,9 +22,9 @@
 
 class GameObject;
 
-// Panel del componente Animador2D en el inspector: grilla de la planilla
-// (columnas x filas), rango de fotogramas, fps y control de reproduccion. El
-// estado vive en el componente; el panel solo lo edita.
+// Panel del componente Animador2D en el inspector: vincula el diagrama de
+// estados (.animgraph.json) y abre la pestana de Animaciones donde se
+// configuran las planillas, rangos de frames y FPS de cada estado.
 class SettingsAnimador2D : public SettingsComponent {
 protected:
     GameObject* gameObject_ = nullptr;
