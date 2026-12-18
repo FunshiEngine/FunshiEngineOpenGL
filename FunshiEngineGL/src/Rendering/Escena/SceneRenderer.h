@@ -19,6 +19,7 @@
 #ifndef SCENERENDERER_H
 #define SCENERENDERER_H
 
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -309,6 +310,9 @@ private:
     Rendering::Backend::Handle skyboxCubemap_ = Rendering::Backend::kInvalidHandle;
     Rendering::Backend::Handle skyboxCuboMalla_ = Rendering::Backend::kInvalidHandle;
     std::string skyboxClave_;
+    std::string skyboxRutasCache_[6];
+    bool skyboxRutasValidas_ = false;
+    std::chrono::steady_clock::time_point ultimoCheckSkybox_{};
     // Batch de lineas compartido por los marcadores de luz y de camara (ambos
     // son 12 aristas): se sube y se dibuja por gizmo, en un solo draw cada uno.
     LineBatch marcadoresBatch_;

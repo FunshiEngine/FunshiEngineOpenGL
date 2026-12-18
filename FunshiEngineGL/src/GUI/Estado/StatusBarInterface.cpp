@@ -46,7 +46,12 @@ using Localizacion::Texto;
 StatusBarInterface::StatusBarInterface(bool stateGUI)
     : GeneralUserInterface(WindowNames::Status, stateGUI, ImGuiWindowFlags_None) {}
 
-void StatusBarInterface::bindScene(SceneRegistry* scene) { scene_ = scene; }
+void StatusBarInterface::bindScene(SceneRegistry* scene) {
+    if (scene_ != scene) {
+        scene_ = scene;
+        ++revisionEstadoLocal_;
+    }
+}
 
 void StatusBarInterface::setEditorEventBus(EditorEventBus* bus) {
     busEditor = bus;
@@ -68,7 +73,13 @@ void StatusBarInterface::setEstadoCompilacion(
     }
     // Guardar estado para mostrar en contentGUI. Con total 0 no hay progreso
     // valido: se apaga el indicador para que la lista no divida por cero.
-    compilando_ = enCurso && total > 0;
+    const bool nuevoCompilando = enCurso && total > 0;
+    if (compilando_ != nuevoCompilando || actual_ != actual ||
+        hecha_ != hecha || total_ != total ||
+        resultados_.size() != resultados.size()) {
+        ++revisionEstadoLocal_;
+    }
+    compilando_ = nuevoCompilando;
     actual_ = actual;
     hecha_ = hecha;
     total_ = total;
@@ -78,6 +89,7 @@ void StatusBarInterface::setEstadoCompilacion(
 void StatusBarInterface::mostrarMensaje(const std::string& mensaje) {
     mensajeTemporal_ = mensaje;
     temporizadorMensaje_ = 4.0f;
+    ++revisionEstadoLocal_;
 }
 
 namespace {
@@ -280,9 +292,29 @@ void StatusBarInterface::dibujarBarraRegistro() {
                          Localizacion::tr(Texto::Buscar));
 }
 
+const std::vector<LineasConsola::Linea>& StatusBarInterface::obtenerLineasCacheadas() {
+    const std::uint64_t revDiag = RegistroDiagnosticos::global().revision();
+    const std::size_t idiomaActual = Localizacion::idiomaActual();
+    const auto ahora = std::chrono::steady_clock::now();
+    const bool venceEscena =
+        scene_ != nullptr &&
+        (ahora - ultimoRefrescoEscena_ >= std::chrono::milliseconds(500));
+    if (!cacheLineasValida_ || revDiag != ultimaRevisionDiag_ ||
+        revisionEstadoLocal_ != ultimaRevisionLocal_ ||
+        idiomaActual != ultimoIdioma_ || venceEscena) {
+        lineasCache_ = recogerLineas();
+        ultimaRevisionDiag_ = revDiag;
+        ultimaRevisionLocal_ = revisionEstadoLocal_;
+        ultimoIdioma_ = idiomaActual;
+        ultimoRefrescoEscena_ = ahora;
+        cacheLineasValida_ = true;
+    }
+    return lineasCache_;
+}
+
 void StatusBarInterface::contentGUI() {
     revisarArchivoLog();
-    const std::vector<Linea> lineas = recogerLineas();
+    const std::vector<Linea>& lineas = obtenerLineasCacheadas();
     const bool buscando = !Busqueda::filtroVacio(busqueda_);
 
     ImDrawList* lista = ImGui::GetWindowDrawList();
@@ -383,6 +415,7 @@ void StatusBarInterface::printGUI() {
         if (temporizadorMensaje_ <= 0.0f) {
             mensajeTemporal_.clear();
             temporizadorMensaje_ = 0.0f;
+            ++revisionEstadoLocal_;
         }
     }
 }

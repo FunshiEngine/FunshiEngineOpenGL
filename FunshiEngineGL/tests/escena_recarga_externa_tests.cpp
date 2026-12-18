@@ -52,6 +52,14 @@ int main() {
         assert(VigilanteEscenaExterna::hayCambiosSinGuardarEnDisco(dirMem.string(), &pidLeido));
         assert(pidLeido > 0);
 
+        // 2b. Llamar repetidamente fijarCambiosSinGuardar(true) no reescribe el archivo.
+        const fs::path rutaDirty = dirMem / ".editor_dirty";
+        const auto mtimePrev = fs::last_write_time(rutaDirty);
+        fs::last_write_time(rutaDirty, mtimePrev - std::chrono::seconds(10));
+        const auto mtimeMarcado = fs::last_write_time(rutaDirty);
+        vig.fijarCambiosSinGuardar(true);
+        assert(fs::last_write_time(rutaDirty) == mtimeMarcado);
+
         // 3. Limpiar dirty (como al guardar) remueve la bandera.
         vig.fijarCambiosSinGuardar(false);
         assert(!vig.tieneCambiosSinGuardar());

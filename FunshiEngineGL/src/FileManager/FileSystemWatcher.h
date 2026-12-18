@@ -56,6 +56,7 @@ public:
     // Vacía los eventos pendientes del fd (aplicando vigilancia a carpetas
     // recien creadas) y devuelve true si hubo cambios; consume la marca.
     bool huboCambiosYConsumir();
+    bool tieneVigilanciaNativa() const noexcept { return fd_ >= 0; }
 
 private:
     void aplicarVigilanciaRecursiva();

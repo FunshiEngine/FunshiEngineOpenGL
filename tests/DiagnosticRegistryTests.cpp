@@ -209,6 +209,15 @@ int main() {
               "el log de un proyecto vive en su carpeta Memory/Diagnosticos");
         CHECK(RegistroDiagnosticos::archivoDeProyecto("") == RegistroDiagnosticos::archivoPorDefecto(),
               "sin proyecto se usa el log global");
+
+        // La revision avanza en cada mutacion del registro (registrar, limpiar, cambiarArchivo).
+        const std::uint64_t rev0 = registro.revision();
+        registro.registrar(enAlfa);
+        const std::uint64_t rev1 = registro.revision();
+        CHECK(rev1 > rev0, "registrar avanza la revision del registro");
+        registro.limpiarTodo();
+        const std::uint64_t rev2 = registro.revision();
+        CHECK(rev2 > rev1, "limpiarTodo avanza la revision del registro");
     }
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total

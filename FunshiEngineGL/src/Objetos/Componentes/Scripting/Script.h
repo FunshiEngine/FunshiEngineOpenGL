@@ -22,6 +22,7 @@
 #include "../../../Behaviour/ComportamientoCargado.h"
 #include "../../../Fisicas/ContactoFisico.h"
 #include "../Nucleo/Component.h"
+#include <chrono>
 #include <string>
 #include <utility>
 #include <vector>
@@ -47,9 +48,12 @@ private:
     bool aplazarCarga_ = false;
     std::string error_;
     RegistroDiagnosticos* diagnosticos_ = nullptr;
+    mutable std::chrono::steady_clock::time_point ultimoCheckFuente_{};
+    mutable bool checkFuenteInicializado_ = false;
 
     void extraerValores();
     bool cargarActual(std::string& error);
+    bool cambioFuenteConThrottle() const;
 
 protected:
     void serializeComponent(std::ofstream* fileNamePathContentObject) override;

@@ -154,23 +154,39 @@ bool SceneRenderer::dibujarSkyboxCubemap(const Skybox* skybox,
         if (rutas[i].empty()) return false; // Si falta alguna cara, caemos al degradado
     }
 
-    // Identidad de las caras: ruta + fecha de modificacion de cada archivo. La
-    // textura se sube una sola vez por identidad y se reemplaza solo si cambia
-    // algo que la afecta. Sin esto la pasada decodificaba seis imagenes desde
-    // disco, creaba una textura nueva con sus mipmaps y la destruia en CADA
-    // frame, ademas de cada vista previa abierta.
-    std::int64_t mtimes[6];
-    for (int i = 0; i < 6; ++i) mtimes[i] = mtimeSegundos(rutas[i]);
-    const std::string clave = CacheCubemap::claveDeCaras(rutas, mtimes);
-    if (clave != skyboxClave_) {
-        // El intento (exitoso o no) queda registrado: si las caras no se pueden
-        // decodificar, no se vuelve a intentar hasta que cambie un archivo.
-        skyboxClave_ = clave;
-        if (skyboxCubemap_ != Rendering::Backend::kInvalidHandle) {
-            backend.destroyTextureCube(skyboxCubemap_);
-            skyboxCubemap_ = Rendering::Backend::kInvalidHandle;
+    // Identidad de las caras: si las 6 rutas no cambiaron y no vencio el
+    // intervalo de verificacion (1s), omitimos los 6 stat() por frame.
+    bool mismasRutas = skyboxRutasValidas_;
+    if (mismasRutas) {
+        for (int i = 0; i < 6; ++i) {
+            if (rutas[i] != skyboxRutasCache_[i]) {
+                mismasRutas = false;
+                break;
+            }
         }
-        if (!cargarCubemap(rutas)) return false;
+    }
+    const auto ahoraSkybox = std::chrono::steady_clock::now();
+    const bool debeVerificarMtime =
+        !mismasRutas ||
+        (ahoraSkybox - ultimoCheckSkybox_ >= std::chrono::seconds(1));
+    if (debeVerificarMtime) {
+        ultimoCheckSkybox_ = ahoraSkybox;
+        for (int i = 0; i < 6; ++i) skyboxRutasCache_[i] = rutas[i];
+        skyboxRutasValidas_ = true;
+
+        std::int64_t mtimes[6];
+        for (int i = 0; i < 6; ++i) mtimes[i] = mtimeSegundos(rutas[i]);
+        const std::string clave = CacheCubemap::claveDeCaras(rutas, mtimes);
+        if (clave != skyboxClave_) {
+            // El intento (exitoso o no) queda registrado: si las caras no se pueden
+            // decodificar, no se vuelve a intentar hasta que cambie un archivo.
+            skyboxClave_ = clave;
+            if (skyboxCubemap_ != Rendering::Backend::kInvalidHandle) {
+                backend.destroyTextureCube(skyboxCubemap_);
+                skyboxCubemap_ = Rendering::Backend::kInvalidHandle;
+            }
+            if (!cargarCubemap(rutas)) return false;
+        }
     }
     if (skyboxCubemap_ == Rendering::Backend::kInvalidHandle) return false;
 
