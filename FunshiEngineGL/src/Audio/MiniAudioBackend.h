@@ -48,6 +48,7 @@ public:
                           const float* posicion = nullptr) override;
     void detener(int id) override;
     void detenerTodo() override;
+    void limpiarCacheEfectos() override;
     void setVolumenMaestro(float volumen) override;
     void despachar(float deltaTime) override;
 

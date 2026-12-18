@@ -27,6 +27,7 @@
 #include <thread>
 #include <vector>
 
+#include "DescubrimientoScripts.h"
 #include "ExportadorAndroid.h"
 #include "IconoYFirmaExportacion.h"
 
@@ -127,6 +128,7 @@ private:
     MotorHilos* motorHilos_ = nullptr;
     // El hilo de exportacion escribe el estado y el hilo del editor lo lee:
     // los indicadores son atomicos y el mensaje va con un candado.
+    std::atomic<bool> enCurso_{false};
     std::atomic<bool> terminado_{false};
     std::atomic<bool> exito_{false};
     mutable std::mutex mutexEstado_;
@@ -134,6 +136,10 @@ private:
     std::string mensajeFinal_;
     // Archivo de traza de esta exportacion (salida de la compilacion).
     std::string rutaLog_;
+    std::vector<ScriptDescubierto> scriptsDescubiertos_;
+    bool usaInterfazHtml_ = false;
+    bool usaJavaOKotlin_ = false;
+    bool usaKotlin_ = false;
 
     void runExportacion();
     void runExportacionInterna();
@@ -142,6 +148,7 @@ private:
     bool compilarJuego(const std::string& buildDir);
     bool copiarAssetsYDependencias(const std::string& buildDir);
     bool copiarDependenciasRuntime(const std::string& buildDir);
+    bool empaquetarScriptsPrecompilados(const std::string& buildDir);
     bool empaquetarDistribucion(const std::string& buildDir);
     std::string obtenerExtensionEjecutable() const;
     void log(const std::string& msg);

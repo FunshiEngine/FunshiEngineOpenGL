@@ -26,6 +26,7 @@
 #include "../../Configuracion/ProjectPaths.h"
 #include "Diagnosticos/RegistroDiagnosticos.h"
 
+#include <fstream>
 #include <system_error>
 #include <utility>
 
@@ -151,20 +152,48 @@ CargadorMods::ResultadoCarga CargadorMods::cargar(
             continue;
         }
 
-        // Carpeta de cache del mod. Se limpia antes de extraer para no
-        // arrastrar el binario de una version anterior del mismo mod.
+        // Carpeta de cache del mod. Se conserva si el sello (tamano, mtime y
+        // punto de entrada del .fmod) coincide con la extraccion previa.
         const std::filesystem::path carpeta =
             carpetaCacheDelMod(paquete, directorioCache);
-        std::filesystem::remove_all(carpeta, ec);
-        ec.clear();
+        std::string selloActual;
+        {
+            std::error_code ecSello;
+            const auto tamano = std::filesystem::file_size(paquete.paquete, ecSello);
+            const auto mtime = std::filesystem::last_write_time(paquete.paquete, ecSello);
+            if (!ecSello) {
+                selloActual = std::to_string(tamano) + ":" +
+                              std::to_string(mtime.time_since_epoch().count()) + ":" +
+                              manifiesto.puntoEntrada;
+            }
+        }
+        const std::filesystem::path rutaSello = carpeta / ".funshi_sello";
+        bool cacheValida = false;
+        if (!selloActual.empty()) {
+            std::ifstream inSello(rutaSello);
+            std::string selloPrevio;
+            if (inSello && std::getline(inSello, selloPrevio) &&
+                selloPrevio == selloActual &&
+                !localizarBinario(carpeta, manifiesto.puntoEntrada).empty()) {
+                cacheValida = true;
+            }
+        }
+        if (!cacheValida) {
+            std::filesystem::remove_all(carpeta, ec);
+            ec.clear();
 
-        std::string error;
-        if (!LectorZip::extraerTodo(paquete.paquete.string(), carpeta.string(),
-                                    error)) {
-            resultado.fallos.push_back(
-                {archivo, etiqueta + ": no se pudo extraer el paquete (" + error +
-                            ")"});
-            continue;
+            std::string error;
+            if (!LectorZip::extraerTodo(paquete.paquete.string(), carpeta.string(),
+                                        error)) {
+                resultado.fallos.push_back(
+                    {archivo, etiqueta + ": no se pudo extraer el paquete (" + error +
+                                ")"});
+                continue;
+            }
+            if (!selloActual.empty()) {
+                std::ofstream outSello(rutaSello, std::ios::trunc);
+                if (outSello) outSello << selloActual << '\n';
+            }
         }
 
         const std::filesystem::path binario =
@@ -249,6 +278,7 @@ CargadorMods::ResultadoCarga CargadorMods::cargar(
         cargado.rutaBinario = binario;
         cargado.handleDll = handle;
         cargado.interfaz = interfaz;
+        cargado.ambito = paquete.ambito;
 
         // Un mod que implementa dibujar() tiene su propia ventana: el motor la
         // abre con el nombre del mod y llama al callback dentro. Un mod que
@@ -282,6 +312,22 @@ void CargadorMods::descargar(std::vector<ModCargado>& modsCargados) {
         }
     }
     modsCargados.clear();
+}
+
+void CargadorMods::descargarPorAmbito(std::vector<ModCargado>& modsCargados,
+                                      AmbitoMod ambito) {
+    for (std::size_t i = modsCargados.size(); i > 0; --i) {
+        ModCargado& mod = modsCargados[i - 1];
+        if (mod.ambito != ambito) continue;
+        FunshiMods::RegistroPanelesMods::global().quitarMod(mod.id);
+        if (mod.interfaz && mod.interfaz->shutdown) mod.interfaz->shutdown();
+        mod.interfaz = nullptr;
+        if (mod.handleDll) {
+            FUNSHI_DLOPENCERRAR(mod.handleDll);
+            mod.handleDll = nullptr;
+        }
+        modsCargados.erase(modsCargados.begin() + static_cast<std::ptrdiff_t>(i - 1));
+    }
 }
 
 void CargadorMods::actualizar(std::vector<ModCargado>& modsCargados,

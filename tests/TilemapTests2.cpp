@@ -20,6 +20,10 @@
 // seleccion de celdas del pincel (Ctrl+D) como un solo comando.
 
 #include "TilemapTestsDetalle.h"
+#include "../FunshiEngineGL/src/Rendering/Backend/IRenderBackend.h"
+#include "../FunshiEngineGL/src/Rendering/Render2D/TilemapRenderer.h"
+#include "../FunshiEngineGL/src/Rendering/Shaders/GestorShaders.h"
+#include <new>
 
 #include <fstream>
 
@@ -195,4 +199,189 @@ void colisionesDinamicasPorTile(const std::string& base, const std::string& ruta
     auto* comp2 = TiposShapeBullet::comoCompuesta(col->getCollisionShape());
     CHECK(comp2 && comp2->getNumChildShapes() == 1,
           "al quitar colision al tile 1 queda solo la forma del poligono");
+}
+
+void tilemapInstanciaUnicaYRecuperacionRenderer(const std::string& rutaTileset) {
+    // 1. Dos instancias en la misma direccion de memoria nunca colisionan (sin ABA).
+    alignas(Tilemap) unsigned char almacenamiento[sizeof(Tilemap)];
+    Tilemap* primero = new (almacenamiento) Tilemap();
+    const std::uint64_t idPrimero = primero->idInstancia();
+    primero->~Tilemap();
+
+    Tilemap* segundo = new (almacenamiento) Tilemap();
+    const std::uint64_t idSegundo = segundo->idInstancia();
+    segundo->~Tilemap();
+    CHECK(idPrimero > 0 && idSegundo > idPrimero,
+          "Tilemap asigna idInstancia monotono distinto incluso reutilizando direccion");
+
+    // 2. Limpiar ruta de tileset incrementa revision para invalidar mallaCache_.
+    Tilemap tm;
+    tm.setRutaTileset(rutaTileset);
+    CHECK(tm.tilesetValido(), "tileset cargado antes de limpiar ruta");
+    const std::uint64_t revConTileset = tm.revision();
+    tm.setRutaTileset("");
+    CHECK(!tm.tilesetValido() && tm.revision() > revConTileset,
+          "recargarTileset con ruta vacia incrementa revision cuando habia tileset");
+
+    // 3. TilemapRenderer reintenta tras fallo de createMesh, fija depth test y
+    //    limpiarMallas libera las mallas GPU.
+    class BackendTilemapFalso : public Rendering::Backend::IRenderBackend {
+    public:
+        bool fallarSiguienteCreateMesh = false;
+        int createMeshLlamadas = 0;
+        int destroyMeshLlamadas = 0;
+        int drawMeshLlamadas = 0;
+        bool depthTestActivado = false;
+        Rendering::Backend::DepthFunc ultimaDepthFunc =
+            Rendering::Backend::DepthFunc::LessEqual;
+        Rendering::Backend::Handle siguienteHandle = 10;
+
+        bool init() override { return true; }
+        bool available() const override { return true; }
+        Rendering::Backend::Handle createMesh(
+            const Rendering::Backend::MeshData&) override {
+            ++createMeshLlamadas;
+            if (fallarSiguienteCreateMesh) {
+                fallarSiguienteCreateMesh = false;
+                return Rendering::Backend::kInvalidHandle;
+            }
+            return ++siguienteHandle;
+        }
+        void destroyMesh(Rendering::Backend::Handle) override {
+            ++destroyMeshLlamadas;
+        }
+        void drawMesh(Rendering::Backend::Handle, unsigned int,
+                      unsigned int) override {
+            ++drawMeshLlamadas;
+        }
+        Rendering::Backend::Handle createLineBatch(const float*,
+                                                   std::size_t) override {
+            return 1;
+        }
+        void destroyLineBatch(Rendering::Backend::Handle) override {}
+        void updateLineBatch(Rendering::Backend::Handle, const float*,
+                             std::size_t) override {}
+        void drawLineBatch(Rendering::Backend::Handle, unsigned int) override {}
+        Rendering::Backend::Handle createParticulasBatch(const float*,
+                                                         std::size_t) override {
+            return 2;
+        }
+        void destroyParticulasBatch(Rendering::Backend::Handle) override {}
+        void updateParticulasBatch(Rendering::Backend::Handle, const float*,
+                                   std::size_t) override {}
+        void drawParticulasBatch(Rendering::Backend::Handle,
+                                 unsigned int) override {}
+        Rendering::Backend::Handle createTexture2D(
+            const Rendering::Backend::Image2D&) override {
+            return 3;
+        }
+        void destroyTexture2D(Rendering::Backend::Handle) override {}
+        void bindTexture2D(Rendering::Backend::Handle, int) override {}
+        void updateTexture2D(
+            Rendering::Backend::Handle,
+            const Rendering::Backend::Image2D&) override {}
+        void updateTexture2DRegion(
+            Rendering::Backend::Handle, int, int,
+            const Rendering::Backend::Image2D&) override {}
+        Rendering::Backend::Handle createTextureCube(
+            const Rendering::Backend::IRenderBackend::ImageCube&) override {
+            return 4;
+        }
+        void destroyTextureCube(Rendering::Backend::Handle) override {}
+        void bindTextureCube(Rendering::Backend::Handle, int) override {}
+        Rendering::Backend::Handle createProgram(const char*,
+                                                 const char*) override {
+            return 5;
+        }
+        void destroyProgram(Rendering::Backend::Handle) override {}
+        void useProgram(Rendering::Backend::Handle) override {}
+        int uniformLocation(Rendering::Backend::Handle, const char*) override {
+            return 1;
+        }
+        void setUniformMat4(int, const glm::mat4&) override {}
+        void setUniformMat3(int, const glm::mat3&) override {}
+        void setUniformVec3(int, const glm::vec3&) override {}
+        void setUniformVec4(int, const float*) override {}
+        void setUniformFloat(int, float) override {}
+        void setUniformInt(int, int) override {}
+        Rendering::Backend::Handle createRenderTarget(int, int) override {
+            return 6;
+        }
+        void destroyRenderTarget(Rendering::Backend::Handle) override {}
+        void bindRenderTarget(Rendering::Backend::Handle) override {}
+        void bindDefaultFramebuffer() override {}
+        Rendering::Backend::Handle renderTargetColorTexture(
+            Rendering::Backend::Handle) const override {
+            return 7;
+        }
+        Rendering::Backend::Handle createDepthTarget(int) override { return 8; }
+        Rendering::Backend::Handle createDepthTargetCubo(int) override {
+            return 9;
+        }
+        void bindDepthTargetCuboFace(Rendering::Backend::Handle, int) override {}
+        void destroyDepthTarget(Rendering::Backend::Handle) override {}
+        void bindDepthTarget(Rendering::Backend::Handle) override {}
+        Rendering::Backend::Handle depthTargetTexture(
+            Rendering::Backend::Handle) const override {
+            return 10;
+        }
+        void* imguiTextureId(Rendering::Backend::Handle) const override {
+            return nullptr;
+        }
+        void setViewport(int, int, int, int) override {}
+        void clearScreen(const float[3]) override {}
+        void applyBaseState() override {}
+        void setClearColor(const float[3]) override {}
+        const char* diagnosticoGPU() const override { return "falso"; }
+        void setBlendEnabled(bool) override {}
+        void setBlendMode(Rendering::Backend::BlendMode) override {}
+        void setDepthTestEnabled(bool e) override { depthTestActivado = e; }
+        void setDepthMask(bool) override {}
+        void setDepthFunc(Rendering::Backend::DepthFunc f) override {
+            ultimaDepthFunc = f;
+        }
+        void drawFullscreenTriangle() override {}
+    };
+
+    Tilemap mapa;
+    mapa.setRutaTileset(rutaTileset);
+    const int capa = mapa.agregarCapa("Capa", 2, 2, false);
+    mapa.pintar(capa, 0, 0, 1);
+    const Mesh& malla = mapa.mallaHorneada();
+    CHECK(!malla.isEmpty(), "malla horneada no vacia para prueba de renderer");
+
+    BackendTilemapFalso backend;
+    Rendering::GestorShaders shaders(backend);
+    Rendering::TilemapRenderer renderer;
+    renderer.setBackend(backend);
+    renderer.setGestorShaders(&shaders);
+
+    const float identidad[16] = {1, 0, 0, 0, 0, 1, 0, 0,
+                                 0, 0, 1, 0, 0, 0, 0, 1};
+    Rendering::TilemapDraw draw;
+    draw.id = mapa.idInstancia();
+    draw.revision = mapa.revision();
+    draw.malla = &malla;
+    draw.model = identidad;
+    draw.view = identidad;
+    draw.projection = identidad;
+
+    backend.fallarSiguienteCreateMesh = true;
+    CHECK(!renderer.dibujar(draw),
+          "dibujar retorna false si createMesh falla");
+    CHECK(backend.drawMeshLlamadas == 0,
+          "no intenta dibujar con handle invalido");
+
+    // En el siguiente frame con la MISMA revision debe reintentar y dibujar.
+    CHECK(renderer.dibujar(draw),
+          "dibujar se recupera automaticamente en el siguiente frame sin cambiar revision");
+    CHECK(backend.createMeshLlamadas == 2 && backend.drawMeshLlamadas == 1,
+          "createMesh se reintento y dibujo la malla");
+    CHECK(backend.depthTestActivado &&
+              backend.ultimaDepthFunc == Rendering::Backend::kDepthFuncLess,
+          "TilemapRenderer asegura depth test y DepthFunc::Less");
+
+    renderer.limpiarMallas();
+    CHECK(backend.destroyMeshLlamadas == 1,
+          "limpiarMallas libera las mallas GPU cacheadas");
 }

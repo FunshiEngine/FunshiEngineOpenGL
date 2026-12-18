@@ -19,6 +19,7 @@
 #include "ScriptRuntime.h"
 
 #include <algorithm>
+#include <atomic>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -191,6 +192,18 @@ std::vector<ReflejoScripts::ValorCampo> ScriptRuntime::extraer(
     return {};
 }
 
+namespace {
+std::atomic<bool> g_hotReloadHabilitado{true};
+}
+
+void ScriptRuntime::setHotReloadHabilitado(bool habilitado) noexcept {
+    g_hotReloadHabilitado.store(habilitado, std::memory_order_release);
+}
+
+bool ScriptRuntime::hotReloadHabilitado() noexcept {
+    return g_hotReloadHabilitado.load(std::memory_order_acquire);
+}
+
 bool ScriptRuntime::cambioElFuente(const ComportamientoCargado& c) {
 #if defined(__ANDROID__)
     // En Android los scripts van precompilados como .so dentro del APK; no hay
@@ -198,7 +211,8 @@ bool ScriptRuntime::cambioElFuente(const ComportamientoCargado& c) {
     (void)c;
     return false;
 #else
-    if (!c.cargado || c.fuente.empty()) return false;
+    if (!g_hotReloadHabilitado.load(std::memory_order_acquire)) return false;
+    if (!c.cargado || c.precompilado || c.fuente.empty()) return false;
     return mtimeDe(c.fuente) != c.mtimeFuente;
 #endif
 }

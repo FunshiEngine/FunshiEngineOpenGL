@@ -109,6 +109,10 @@ void SceneSerializer::loadPreOrder(
         if (line.empty())
             continue;
 
+        // Cabecera opcional de version global del formato de escena.
+        if (line.rfind("# FUNSHI_SCENE_VERSION ", 0) == 0)
+            continue;
+
         /*
          * Terminó el bloque de hijos del objeto padre
          * correspondiente a esta llamada recursiva.

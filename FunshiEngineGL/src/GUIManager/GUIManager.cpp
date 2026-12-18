@@ -36,15 +36,9 @@ GUIManager::GUIManager(GLFWwindow* window)
       selecteableGUI(new SceneSelectedInterface(true)),
       menuBarGUI(std::make_unique<SceneMenuBarInterface>(true)),
       treeFilesGUI(nullptr), contentOfThisFolder(nullptr) {
-    // No se crea ningun proyecto aqui: antes se corria
-    // asegurarEstructuraProyecto("Nuevo Proyecto") al arrancar y ese proyecto
-    // aparecia aunque ya existiera el proyecto del usuario. La raiz del
-    // FileManager se configura en main con configurarProyecto(proyectoActual).
-    const std::string path = EditorConfig::directorioSrc("Nuevo Proyecto");
-    const std::string rootName = EditorConfig::nombreRaizSrc("Nuevo Proyecto");
-    // El FileManager (fachada + modelo + seleccion) viva tanto como los
-    // paneles que lo consumen. La raiz es el folder src<nombreProyecto>.
-    fileManager = std::make_unique<FileManager>(path, rootName);
+    // El FileManager nace vacio sin watcher ni escaneo de disco hasta que se
+    // seleccione un proyecto mediante configurarProyecto(nombreProyecto).
+    fileManager = std::make_unique<FileManager>("", "");
     treeFilesGUI = std::make_unique<TreeFilesInterface>(true, fileManager.get());
     contentOfThisFolder = std::make_unique<ContentFolderInterface>(false, fileManager.get());
     // Servicios del sistema operativo para el explorador: el portapapeles y
@@ -158,20 +152,24 @@ GUIManager::GUIManager(GLFWwindow* window)
     // reacciona seleccionando el objeto para el inspector (antes GameScene
     // llamaba a EditorController directamente).
     // Doble clic en un archivo de texto del explorador: se abre en el editor.
-    eventosEditor.subscribe([this](const EditorEvent& ev) {
+    tokensEventosEditor_.push_back(eventosEditor.subscribe([this](const EditorEvent& ev) {
         if (ev.type != EditorEventType::AbrirEnEditorTexto || !editorTextoGUI) return;
+        if (dockSpaceGUI) dockSpaceGUI->cancelarRestauracionTabs();
         editorTextoGUI->abrir(ev.ruta);
-    });
-    eventosEditor.subscribe([this](const EditorEvent& ev) {
+    }));
+    tokensEventosEditor_.push_back(eventosEditor.subscribe([this](const EditorEvent& ev) {
         if (ev.type != EditorEventType::CamaraActivaCambio) return;
-        if (editor && ev.camara) editor->selectObject(ev.camara);
-    });
-    eventosEditor.subscribe([this](const EditorEvent& ev) {
+        GameObject* cam = (scene_ && ev.camara) ? scene_->resolver(ev.camara) : nullptr;
+        if (editor && cam) editor->selectObject(cam);
+    }));
+    tokensEventosEditor_.push_back(eventosEditor.subscribe([this](const EditorEvent& ev) {
         if (ev.type == EditorEventType::AbrirEnAnimaciones && editorAnimacionesGUI) {
             if (!ev.ruta.empty()) {
-                editorAnimacionesGUI->abrirArchivo(ev.ruta);
-            } else if (ev.objeto) {
-                editorAnimacionesGUI->abrirParaObjeto(ev.objeto);
+                editorAnimacionesGUI->solicitarAbrirArchivo(ev.ruta);
+            } else if (ev.objeto && scene_) {
+                if (GameObject* go = scene_->resolver(ev.objeto)) {
+                    editorAnimacionesGUI->solicitarAbrirParaObjeto(go);
+                }
             }
             setEspacioActivo(EspacioTrabajoEditor::Animaciones);
         } else if (ev.type == EditorEventType::AbrirEnEditorSprites && editorSpritesGUI) {
@@ -180,15 +178,20 @@ GUIManager::GUIManager(GLFWwindow* window)
             }
             setEspacioActivo(EspacioTrabajoEditor::Sprites);
         }
-    });
+    }));
 }
 
 GUIManager::~GUIManager() {
+    for (std::size_t token : tokensEventosEditor_) {
+        eventosEditor.unsubscribe(token);
+    }
+    tokensEventosEditor_.clear();
 }
 
 void GUIManager::bindScene(SceneRegistry* scene, EditorController* editor,
                            EventBus* events,
                            std::function<DimensionProyecto()> dimensionProvider) {
+    this->scene_ = scene;
     this->editor = editor;
     selecteableGUI->bindScene(scene, editor, events);
     statusBarGUI->bindScene(scene);
@@ -247,6 +250,14 @@ void GUIManager::setTextureManager(TextureManager* manager) {
 }
 
 void GUIManager::setEspacioActivo(EspacioTrabajoEditor espacio) noexcept {
+    if (espacio == espacioActivo_) return;
+    if (espacioActivo_ == EspacioTrabajoEditor::Escena &&
+        espacio != EspacioTrabajoEditor::Escena) {
+        if (dockSpaceGUI) dockSpaceGUI->capturarEstadoTabs();
+    } else if (espacioActivo_ != EspacioTrabajoEditor::Escena &&
+               espacio == EspacioTrabajoEditor::Escena) {
+        if (dockSpaceGUI) dockSpaceGUI->solicitarRestaurarEstadoTabs();
+    }
     espacioActivo_ = espacio;
     if (menuBarGUI) menuBarGUI->setEspacioActivo(espacio);
 }
@@ -308,7 +319,12 @@ std::map<std::string, bool> GUIManager::obtenerEstadosVentanas() const {
 void GUIManager::setEstadoVentana(const std::string& nombre, bool abierta) {
     for (GeneralUserInterface* ventana : ventanasPersistentes()) {
         if (ventana && ventana->getNameGui() == nombre) {
+            const bool estabaCerrada = !ventana->getStateGui();
             ventana->setStateGui(abierta);
+            if (ventana == editorTextoGUI.get() && abierta && estabaCerrada) {
+                editorTextoGUI->solicitarFoco();
+                if (dockSpaceGUI) dockSpaceGUI->cancelarRestauracionTabs();
+            }
             return;
         }
     }
@@ -328,13 +344,29 @@ void GUIManager::sincronizarVentanasMenu(bool ventanaCamarasAbierta) {
 }
 
 void GUIManager::configurarProyecto(const std::string& nombreProyecto) {
-    EditorConfig::asegurarEstructuraProyecto(nombreProyecto);
     const std::string path = EditorConfig::directorioSrc(nombreProyecto);
     const std::string rootName = EditorConfig::nombreRaizSrc(nombreProyecto);
+    espacioActivo_ = EspacioTrabajoEditor::Escena;
+    if (menuBarGUI) menuBarGUI->setEspacioActivo(espacioActivo_);
+    if (dockSpaceGUI) dockSpaceGUI->cancelarRestauracionTabs();
+    if (editorTextoGUI) editorTextoGUI->cerrarTodas();
     if (terminalGUI)
         terminalGUI->setDirectorioProyecto(
             ProjectPaths::directorioProyecto(nombreProyecto));
     if (fileManager) {
         fileManager->setProyecto(path, rootName);
+    }
+    if (editorAnimacionesGUI) {
+        editorAnimacionesGUI->configurarProyecto(path, dimensionProyecto_);
+    }
+    if (editorSpritesGUI) {
+        editorSpritesGUI->configurarProyecto(path);
+    }
+}
+
+void GUIManager::setDimensionProyecto(DimensionProyecto dimension) {
+    dimensionProyecto_ = dimension;
+    if (editorAnimacionesGUI) {
+        editorAnimacionesGUI->setDimensionProyecto(dimension);
     }
 }

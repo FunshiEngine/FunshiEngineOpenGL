@@ -225,7 +225,46 @@ void MenuGUI::setUltimoProyectoCreado(const std::string& nombre) noexcept {
     model.setUltimoProyectoCreado(nombre);
 }
 
+void MenuGUI::invalidarCacheProyectos() noexcept {
+    proyectosSucios_ = true;
+}
+
+void MenuGUI::refrescarProyectosSiCorresponde() {
+    namespace fs = std::filesystem;
+    const auto ahora = std::chrono::steady_clock::now();
+    const bool recienteCambio = ultimoCreadoCache_ != model.getUltimoProyectoCreado();
+    if (!proyectosCargados_ || proyectosSucios_ || recienteCambio) {
+        actualizarProyectos();
+        return;
+    }
+    if (ahora - ultimoCheckProyectos_ < std::chrono::seconds(2)) {
+        return;
+    }
+    ultimoCheckProyectos_ = ahora;
+
+    std::error_code ec;
+    const std::string dirProyects = EditorConfig::directorioProyects();
+    const bool existeDir = fs::is_directory(dirProyects, ec) && !ec;
+    fs::file_time_type mtimeDir{};
+    if (existeDir) {
+        mtimeDir = fs::last_write_time(dirProyects, ec);
+        if (ec) { ec.clear(); mtimeDir = {}; }
+    }
+    const std::string rutaReg = RegistroProyectos::rutaPorDefecto();
+    const bool existeReg = fs::is_regular_file(rutaReg, ec) && !ec;
+    fs::file_time_type mtimeReg{};
+    if (existeReg) {
+        mtimeReg = fs::last_write_time(rutaReg, ec);
+        if (ec) { ec.clear(); mtimeReg = {}; }
+    }
+    if (existeDir != existiaDirProyects_ || mtimeDir != mtimeDirProyects_ ||
+        existeReg != existiaRegistro_ || mtimeReg != mtimeRegistro_) {
+        actualizarProyectos();
+    }
+}
+
 void MenuGUI::actualizarProyectos() {
+    namespace fs = std::filesystem;
     // Los proyectos se descubren desde el registro persistente proyectos.json
     // unido con las carpetas locales de Proyects/ (ProjectManager::descubrirProyectos).
     const std::vector<ProjectManager::Proyecto> descubiertos =
@@ -239,7 +278,28 @@ void MenuGUI::actualizarProyectos() {
     for (const ProjectManager::Proyecto& p : descubiertos) {
         proyectos.push_back(p.nombre);
         existentes.insert(p.nombre);
-        dims[p.nombre] = ConfigPersistence::cargarProyecto(p.nombre).dimension;
+        const std::string rutaCfg =
+            EditorConfig::rutaConfiguracionProyecto(p.nombre);
+        std::error_code ec;
+        const bool existeCfg = fs::is_regular_file(rutaCfg, ec) && !ec;
+        fs::file_time_type mtimeCfg{};
+        if (existeCfg) {
+            mtimeCfg = fs::last_write_time(rutaCfg, ec);
+            if (ec) { ec.clear(); mtimeCfg = {}; }
+        }
+        auto itDim = cacheDimensiones_.find(p.nombre);
+        if (itDim != cacheDimensiones_.end() &&
+            itDim->second.rutaConfig == rutaCfg &&
+            itDim->second.existia == existeCfg &&
+            (!existeCfg || itDim->second.mtime == mtimeCfg)) {
+            dims[p.nombre] = itDim->second.dimension;
+        } else {
+            const DimensionProyecto dim =
+                ConfigPersistence::cargarProyecto(p.nombre).dimension;
+            cacheDimensiones_[p.nombre] =
+                CacheDimensionProyecto{rutaCfg, existeCfg, mtimeCfg, dim};
+            dims[p.nombre] = dim;
+        }
         rutas[p.nombre] = p.ruta;
     }
 
@@ -254,6 +314,23 @@ void MenuGUI::actualizarProyectos() {
         recientes.push_back(nombre);
         if (recientes.size() >= kMaxRecientes) break;
     }
+
+    std::error_code ecStamp;
+    const std::string dirProyects = EditorConfig::directorioProyects();
+    existiaDirProyects_ = fs::is_directory(dirProyects, ecStamp) && !ecStamp;
+    mtimeDirProyects_ = existiaDirProyects_
+                            ? fs::last_write_time(dirProyects, ecStamp)
+                            : fs::file_time_type{};
+    ecStamp.clear();
+    const std::string rutaReg = RegistroProyectos::rutaPorDefecto();
+    existiaRegistro_ = fs::is_regular_file(rutaReg, ecStamp) && !ecStamp;
+    mtimeRegistro_ = existiaRegistro_
+                         ? fs::last_write_time(rutaReg, ecStamp)
+                         : fs::file_time_type{};
+    ultimoCreadoCache_ = model.getUltimoProyectoCreado();
+    ultimoCheckProyectos_ = std::chrono::steady_clock::now();
+    proyectosCargados_ = true;
+    proyectosSucios_ = false;
 
     model.setDimensionesProyectos(std::move(dims));
     model.setRutasProyectos(std::move(rutas));

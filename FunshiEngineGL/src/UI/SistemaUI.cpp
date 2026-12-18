@@ -42,34 +42,69 @@ void SistemaUI::actualizar(const LienzoUI& lienzo, const EntradaUI& entrada) {
     interactivoSobre_ = false;
     ratonTapado_ = false;
     idInteractivoSobre_.clear();
+    punterosTapados_.clear();
+    usoVectorPunteros_ = !entrada.punteros.empty();
 
     if (rectangulos.size() != widgets.size()) return;
 
-    // Se busca de arriba hacia abajo (el ultimo de la lista es el que esta
-    // encima): el primero interactivo que contiene el puntero gana, salvo que
-    // antes aparezca uno que tapa el raton.
-    std::size_t indiceObjetivo = LienzoUI::kNoEncontrado;
-    for (std::size_t i = widgets.size(); i-- > 0;) {
-        const WidgetUI& widget = widgets[i];
-        if (!widget.visible) continue;
-        const bool interactivo =
-            widgetEsInteractivo(widget.tipo) && widget.interactivo;
-        if (!interactivo && !widget.bloqueaRaton) continue;
-        const RectUI& rect = rectangulos[i];
-        if (!rect.contiene(entrada.posicion.x, entrada.posicion.y)) continue;
-        ratonTapado_ = true;
-        if (interactivo) indiceObjetivo = i;
-        break;
+    auto evaluarPuntero = [&](const PunteroUI& p) -> bool {
+        // Se busca de arriba hacia abajo (el ultimo de la lista es el que esta
+        // encima): el primero interactivo que contiene el puntero gana, salvo
+        // que antes aparezca uno que tapa el raton.
+        for (std::size_t i = widgets.size(); i-- > 0;) {
+            const WidgetUI& widget = widgets[i];
+            if (!widget.visible) continue;
+            const bool interactivo =
+                widgetEsInteractivo(widget.tipo) && widget.interactivo;
+            if (!interactivo && !widget.bloqueaRaton) continue;
+            const RectUI& rect = rectangulos[i];
+            if (!rect.contiene(p.posicion.x, p.posicion.y)) continue;
+            ratonTapado_ = true;
+            if (interactivo) {
+                Estado& estado = estados_[i];
+                estado.sobre = true;
+                estado.pulsado = estado.pulsado || p.pulsado;
+                estado.pulsaEsteFrame = estado.pulsaEsteFrame || p.clic;
+                interactivoSobre_ = true;
+                if (idInteractivoSobre_.empty()) {
+                    idInteractivoSobre_ = widgets[i].id;
+                }
+            }
+            return true;
+        }
+        return false;
+    };
+
+    if (usoVectorPunteros_) {
+        punterosTapados_.resize(entrada.punteros.size(), false);
+        for (std::size_t k = 0; k < entrada.punteros.size(); ++k) {
+            punterosTapados_[k] = evaluarPuntero(entrada.punteros[k]);
+        }
+    } else {
+        PunteroUI unico;
+        unico.id = 0;
+        unico.posicion = entrada.posicion;
+        unico.pulsado = entrada.botonIzquierdo;
+        unico.clic = entrada.clicIzquierdo;
+        punterosTapados_.push_back(evaluarPuntero(unico));
     }
+}
 
-    if (indiceObjetivo == LienzoUI::kNoEncontrado) return;
-
-    Estado& estado = estados_[indiceObjetivo];
-    estado.sobre = true;
-    estado.pulsado = entrada.botonIzquierdo;
-    estado.pulsaEsteFrame = entrada.clicIzquierdo;
-    interactivoSobre_ = true;
-    idInteractivoSobre_ = widgets[indiceObjetivo].id;
+EntradaUI SistemaUI::filtrarNoTapados(const EntradaUI& entrada) const {
+    const EntradaUI bloqueada{Vec2UI{-1e6f, -1e6f}, false, false};
+    if (usoVectorPunteros_) {
+        EntradaUI restante = bloqueada;
+        restante.punteros.reserve(entrada.punteros.size());
+        for (std::size_t k = 0; k < entrada.punteros.size(); ++k) {
+            const bool tapado =
+                k < punterosTapados_.size() && punterosTapados_[k];
+            if (!tapado) {
+                restante.punteros.push_back(entrada.punteros[k]);
+            }
+        }
+        return restante;
+    }
+    return ratonTapado_ ? bloqueada : entrada;
 }
 
 std::size_t SistemaUI::indiceDeEstado(const std::string& id) const {

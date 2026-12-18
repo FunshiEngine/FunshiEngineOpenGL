@@ -91,6 +91,7 @@ public:
     }
     void detener(int) override {}
     void detenerTodo() override {}
+    void limpiarCacheEfectos() override { llamadas.push_back("limpiarCacheEfectos"); }
     void setVolumenMaestro(float) override {}
     void despachar(float) override {}
     void setPosicionSonido(int, float, float, float) override {}
@@ -254,6 +255,11 @@ void probarColaMusica() {
     CHECK(observador->abiertas.empty(), "detener cierra la pista");
     CHECK(!motor.musicaSonando(), "despues de detener no hay musica sonando");
     CHECK(contiene(observador->llamadas, "detener:1"), "el backend detiene la pista");
+
+    motor.limpiarCacheEfectos();
+    motor.esperarPilaVacia();
+    CHECK(contiene(observador->llamadas, "limpiarCacheEfectos"),
+          "limpiarCacheEfectos llega al backend desde el hilo de audio");
 }
 
 }  // namespace

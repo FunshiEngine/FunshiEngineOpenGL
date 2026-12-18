@@ -222,6 +222,14 @@ bool cargarGrafoAnimacionDesdeJson(const std::string& rutaAbsoluta,
             t.haciaId = tj.value("haciaId", 0);
             t.esperarFinClip = tj.value("esperarFinClip", false);
             t.duracionBlend = std::max(0.0f, tj.value("duracionBlend", 0.15f));
+            const bool manual = tj.value("controlManual", false);
+            const float ox = tj.value("controlOffsetX", 0.0f);
+            const float oy = tj.value("controlOffsetY", 0.0f);
+            if (manual && std::isfinite(ox) && std::isfinite(oy)) {
+                t.controlManual = true;
+                t.controlOffsetX = ox;
+                t.controlOffsetY = oy;
+            }
             if (tj.contains("condiciones") && tj["condiciones"].is_array()) {
                 for (const auto& cj : tj["condiciones"]) {
                     if (!cj.is_object()) continue;
@@ -297,14 +305,21 @@ bool guardarGrafoAnimacionAJson(const std::string& rutaAbsoluta,
                 {"umbralInt", c.umbralInt},
             });
         }
-        trans.push_back({
+        nlohmann::json tj = {
             {"id", t.id},
             {"desdeId", t.desdeId},
             {"haciaId", t.haciaId},
             {"esperarFinClip", t.esperarFinClip},
             {"duracionBlend", t.duracionBlend},
             {"condiciones", std::move(conds)},
-        });
+        };
+        if (t.controlManual && std::isfinite(t.controlOffsetX) &&
+            std::isfinite(t.controlOffsetY)) {
+            tj["controlManual"] = true;
+            tj["controlOffsetX"] = t.controlOffsetX;
+            tj["controlOffsetY"] = t.controlOffsetY;
+        }
+        trans.push_back(std::move(tj));
     }
     raiz["transiciones"] = std::move(trans);
 

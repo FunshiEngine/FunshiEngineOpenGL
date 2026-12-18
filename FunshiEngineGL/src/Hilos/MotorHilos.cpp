@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <memory>
 
 namespace {
 // Tope de hilos del pool por defecto. El pool es para trabajo en segundo
@@ -35,7 +36,37 @@ std::size_t numeroDeHilosPorDefecto() {
     const std::size_t disponibles = static_cast<std::size_t>(nucleos) - 1u;
     return std::min(disponibles, kHilosMaximosPorDefecto);
 }
+
+std::mutex& mutexPoolCompartido() {
+    static std::mutex m;
+    return m;
+}
+
+std::unique_ptr<MotorHilos>& instanciaPoolCompartido() {
+    static std::unique_ptr<MotorHilos> pool;
+    return pool;
+}
 }  // namespace
+
+MotorHilos& MotorHilos::compartido() {
+    std::lock_guard<std::mutex> lock(mutexPoolCompartido());
+    auto& pool = instanciaPoolCompartido();
+    if (!pool || pool->cerrado()) {
+        pool = std::make_unique<MotorHilos>(0);
+    }
+    return *pool;
+}
+
+void MotorHilos::apagarCompartido() {
+    std::unique_ptr<MotorHilos> pool;
+    {
+        std::lock_guard<std::mutex> lock(mutexPoolCompartido());
+        pool = std::move(instanciaPoolCompartido());
+    }
+    if (pool) {
+        pool->cerrar();
+    }
+}
 
 MotorHilos::MotorHilos(std::size_t numHilos, RegistroDiagnosticos* registro)
     : registro_(registro) {

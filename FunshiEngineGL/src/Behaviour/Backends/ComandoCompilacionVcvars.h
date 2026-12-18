@@ -25,6 +25,7 @@
 // quien incluye ese header sigue viendo todo).
 
 #include "ComandoCompilacionCpp.h"
+#include <mutex>
 
 namespace CompilacionCpp {
 
@@ -221,9 +222,11 @@ inline std::wstring bloqueDesdeSet(const std::wstring& salida) {
 // BackendCpp compila con el entorno heredado y el error exacto de cl queda
 // en el log. El archivo se lee como bytes (UTF-16LE) sin windows.h, para
 // que el header siga siendo seguro en cualquier TU.
-inline const std::wstring& entornoVcvars(const std::string& vcvarsRuta) {
+inline std::wstring entornoVcvars(const std::string& vcvarsRuta) {
+    static std::mutex mtxCache;
     static std::wstring cache;
     static std::string cacheLlave;
+    std::lock_guard<std::mutex> lock(mtxCache);
     if (vcvarsRuta == cacheLlave && !cache.empty())
         return cache;
     cacheLlave = vcvarsRuta;

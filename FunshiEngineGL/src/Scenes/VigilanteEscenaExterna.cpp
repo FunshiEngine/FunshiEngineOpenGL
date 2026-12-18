@@ -129,9 +129,7 @@ void VigilanteEscenaExterna::configurar(const std::string& directorioMemory,
                                         const std::string& pathTxt,
                                         const std::string& semiPath,
                                         float debounceSegundos) {
-    if (directorioMemory_ != directorioMemory) {
-        limpiarBanderaDirty();
-    }
+    limpiarBanderaDirty();
     directorioMemory_ = directorioMemory;
     pathTxt_ = pathTxt;
     semiPath_ = semiPath;
@@ -165,6 +163,7 @@ void VigilanteEscenaExterna::marcarSincronizadoConDisco() {
 }
 
 void VigilanteEscenaExterna::fijarCambiosSinGuardar(bool sucia) {
+    if (cambiosSinGuardar_ == sucia) return;
     cambiosSinGuardar_ = sucia;
     const std::string ruta = rutaBanderaDirty(directorioMemory_);
     if (ruta.empty()) return;
@@ -194,11 +193,14 @@ bool VigilanteEscenaExterna::actualizarYDetectarCambioExterno(float dt) {
     if (dt < 0.0f) dt = 0.0f;
 
     bool revisarSello = false;
+    const bool vigilanciaNativa =
+        vigilanteBinarios_ && vigilanteBinarios_->tieneVigilanciaNativa();
     if (vigilanteBinarios_ && vigilanteBinarios_->huboCambiosYConsumir()) {
         revisarSello = true;
     }
+    const float intervaloPoll = vigilanciaNativa ? 2.5f : 0.35f;
     acumuladorPoll_ += dt;
-    if (acumuladorPoll_ >= 0.35f) {
+    if (acumuladorPoll_ >= intervaloPoll) {
         acumuladorPoll_ = 0.0f;
         revisarSello = true;
     }

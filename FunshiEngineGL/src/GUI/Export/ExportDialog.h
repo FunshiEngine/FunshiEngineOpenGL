@@ -106,6 +106,14 @@ private:
     std::vector<DispositivoAndroid> dispositivosAndroid_;
     int dispositivoAndroidIdx_ = 0;
     bool dispositivosConsultados_ = false;
+    bool desplegarCuandoHayaDispositivo_ = false;
+    struct EstadoAdbAsync {
+        std::mutex mtx;
+        bool consultando = false;
+        bool listo = false;
+        std::vector<DispositivoAndroid> dispositivos;
+    };
+    std::shared_ptr<EstadoAdbAsync> adbAsync_ = std::make_shared<EstadoAdbAsync>();
     std::string ultimaSalidaExportacion_;
     bool ultimaExportacionFueAndroid_ = false;
     std::string mensajeDespliegue_;

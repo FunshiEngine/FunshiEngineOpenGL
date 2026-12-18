@@ -272,6 +272,96 @@ void EditorConfig::cargarProyecto(const std::string& nombreProyecto,
     // configuracion arranque en defaults en lugar de heredar los del anterior.
     datos_.estadoVentanas = p.estadoVentanas;
     datos_.modsProyecto = p.mods;
+
+    baseProyectoDisco_.version = p.version;
+    baseProyectoDisco_.ventanaCamarasAbierta = p.ventanaCamarasAbierta;
+    baseProyectoDisco_.gizmoOperacion = p.gizmoOperacion;
+    baseProyectoDisco_.gizmoGlobal = p.gizmoGlobal;
+    baseProyectoDisco_.camaraActivaId = p.camaraActivaId;
+    baseProyectoDisco_.camaraEdicion = p.camaraEdicion;
+    baseProyectoDisco_.escenaAbierta = p.escenaAbierta;
+    baseProyectoDisco_.escenas = p.escenas;
+    baseProyectoDisco_.dimension = p.dimension;
+    baseProyectoDisco_.estadoVentanas = p.estadoVentanas;
+    baseProyectoDisco_.mods = p.mods;
+    rutaBaseProyectoDisco_ =
+        ruta.empty() ? ProjectPaths::rutaConfiguracionProyecto(nombreProyecto) : ruta;
+    tieneBaseProyectoDisco_ = true;
+}
+
+bool EditorConfig::recargarProyectoExterno(const std::string& nombreProyecto,
+                                           const std::string& ruta) {
+    const std::string rutaReal =
+        ruta.empty() ? ProjectPaths::rutaConfiguracionProyecto(nombreProyecto) : ruta;
+    const ConfigPersistence::Proyecto disco =
+        ConfigPersistence::cargarProyecto(nombreProyecto, rutaReal);
+
+    if (!tieneBaseProyectoDisco_ || rutaBaseProyectoDisco_ != rutaReal) {
+        cargarProyecto(nombreProyecto, rutaReal);
+        return true;
+    }
+
+    bool cambio = false;
+    auto adoptarSiNoTocado = [&cambio](auto& local, const auto& base,
+                                       const auto& valDisco) {
+        if (valDisco != base && local == base) {
+            local = valDisco;
+            cambio = true;
+        }
+    };
+    adoptarSiNoTocado(datos_.ventanaCamarasAbierta,
+                      baseProyectoDisco_.ventanaCamarasAbierta,
+                      disco.ventanaCamarasAbierta);
+    adoptarSiNoTocado(datos_.gizmoOperacion, baseProyectoDisco_.gizmoOperacion,
+                      disco.gizmoOperacion);
+    adoptarSiNoTocado(datos_.gizmoGlobal, baseProyectoDisco_.gizmoGlobal,
+                      disco.gizmoGlobal);
+    adoptarSiNoTocado(datos_.camaraActivaId, baseProyectoDisco_.camaraActivaId,
+                      disco.camaraActivaId);
+    adoptarSiNoTocado(datos_.camaraEdicion, baseProyectoDisco_.camaraEdicion,
+                      disco.camaraEdicion);
+
+    auto fusionarMapa = [&cambio](auto& local, const auto& baseMap,
+                                  const auto& discoMap) {
+        for (const auto& [k, vDisco] : discoMap) {
+            const auto itBase = baseMap.find(k);
+            const auto itLocal = local.find(k);
+            const bool cambioExterno = (itBase == baseMap.end() || itBase->second != vDisco);
+            const bool tocadoLocal =
+                (itBase == baseMap.end()) ? (itLocal != local.end())
+                                          : (itLocal == local.end() || itLocal->second != itBase->second);
+            if (cambioExterno && !tocadoLocal) {
+                local[k] = vDisco;
+                cambio = true;
+            }
+        }
+        for (const auto& [k, vBase] : baseMap) {
+            if (discoMap.find(k) == discoMap.end()) {
+                const auto itLocal = local.find(k);
+                if (itLocal != local.end() && itLocal->second == vBase) {
+                    local.erase(itLocal);
+                    cambio = true;
+                }
+            }
+        }
+    };
+    fusionarMapa(datos_.estadoEscenas, baseProyectoDisco_.escenas, disco.escenas);
+    fusionarMapa(datos_.estadoVentanas, baseProyectoDisco_.estadoVentanas,
+                 disco.estadoVentanas);
+    fusionarMapa(datos_.modsProyecto, baseProyectoDisco_.mods, disco.mods);
+
+    baseProyectoDisco_.version = disco.version;
+    baseProyectoDisco_.ventanaCamarasAbierta = disco.ventanaCamarasAbierta;
+    baseProyectoDisco_.gizmoOperacion = disco.gizmoOperacion;
+    baseProyectoDisco_.gizmoGlobal = disco.gizmoGlobal;
+    baseProyectoDisco_.camaraActivaId = disco.camaraActivaId;
+    baseProyectoDisco_.camaraEdicion = disco.camaraEdicion;
+    baseProyectoDisco_.escenaAbierta = disco.escenaAbierta;
+    baseProyectoDisco_.escenas = disco.escenas;
+    baseProyectoDisco_.dimension = disco.dimension;
+    baseProyectoDisco_.estadoVentanas = disco.estadoVentanas;
+    baseProyectoDisco_.mods = disco.mods;
+    return cambio;
 }
 
 // ============================================================================
@@ -316,6 +406,8 @@ void EditorConfig::guardarGeneral(const std::string& ruta) {
 
 void EditorConfig::guardarProyecto(const std::string& nombreProyecto,
                                    const std::string& ruta) {
+    const std::string rutaReal =
+        ruta.empty() ? ProjectPaths::rutaConfiguracionProyecto(nombreProyecto) : ruta;
     ConfigPersistence::Proyecto p;
     p.version = datos_.version;
     p.ventanaCamarasAbierta = datos_.ventanaCamarasAbierta;
@@ -333,7 +425,49 @@ void EditorConfig::guardarProyecto(const std::string& nombreProyecto,
     p.estadoVentanas = datos_.estadoVentanas;
     p.mods = datos_.modsProyecto;
 
-    ConfigPersistence::guardarProyecto(p, nombreProyecto, ruta);
+    ConfigPersistence::Proyecto base;
+    const ConfigPersistence::Proyecto* ptrBase = nullptr;
+    if (tieneBaseProyectoDisco_ && rutaBaseProyectoDisco_ == rutaReal) {
+        base.version = baseProyectoDisco_.version;
+        base.ventanaCamarasAbierta = baseProyectoDisco_.ventanaCamarasAbierta;
+        base.gizmoOperacion = baseProyectoDisco_.gizmoOperacion;
+        base.gizmoGlobal = baseProyectoDisco_.gizmoGlobal;
+        base.camaraActivaId = baseProyectoDisco_.camaraActivaId;
+        base.camaraEdicion = baseProyectoDisco_.camaraEdicion;
+        base.escenaAbierta = baseProyectoDisco_.escenaAbierta;
+        base.escenas = baseProyectoDisco_.escenas;
+        base.dimension = baseProyectoDisco_.dimension;
+        base.estadoVentanas = baseProyectoDisco_.estadoVentanas;
+        base.mods = baseProyectoDisco_.mods;
+        ptrBase = &base;
+    }
+
+    const ConfigPersistence::Proyecto resultado =
+        ConfigPersistence::guardarProyectoFusionado(p, ptrBase, nombreProyecto, rutaReal);
+    datos_.ventanaCamarasAbierta = resultado.ventanaCamarasAbierta;
+    datos_.gizmoOperacion = resultado.gizmoOperacion;
+    datos_.gizmoGlobal = resultado.gizmoGlobal;
+    datos_.camaraActivaId = resultado.camaraActivaId;
+    datos_.camaraEdicion = resultado.camaraEdicion;
+    datos_.escenaAbierta = resultado.escenaAbierta;
+    datos_.estadoEscenas = resultado.escenas;
+    datos_.dimension = resultado.dimension;
+    datos_.estadoVentanas = resultado.estadoVentanas;
+    datos_.modsProyecto = resultado.mods;
+
+    baseProyectoDisco_.version = resultado.version;
+    baseProyectoDisco_.ventanaCamarasAbierta = resultado.ventanaCamarasAbierta;
+    baseProyectoDisco_.gizmoOperacion = resultado.gizmoOperacion;
+    baseProyectoDisco_.gizmoGlobal = resultado.gizmoGlobal;
+    baseProyectoDisco_.camaraActivaId = resultado.camaraActivaId;
+    baseProyectoDisco_.camaraEdicion = resultado.camaraEdicion;
+    baseProyectoDisco_.escenaAbierta = resultado.escenaAbierta;
+    baseProyectoDisco_.escenas = resultado.escenas;
+    baseProyectoDisco_.dimension = resultado.dimension;
+    baseProyectoDisco_.estadoVentanas = resultado.estadoVentanas;
+    baseProyectoDisco_.mods = resultado.mods;
+    rutaBaseProyectoDisco_ = rutaReal;
+    tieneBaseProyectoDisco_ = true;
 }
 
 // ============================================================================

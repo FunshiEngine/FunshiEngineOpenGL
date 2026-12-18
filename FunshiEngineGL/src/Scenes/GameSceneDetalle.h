@@ -21,8 +21,11 @@
 #define GAMESCENEDETALLE_H
 
 #include "GameScene.h"
-#include "VigilanteEscenaExterna.h"
+#include "Editor/RastreadorCambiosEscena.h"
+#include "Editor/VentanaAccionesJuegoGUI.h"
 #include "Juego/CameraFrameSafety.h"
+#include "Juego/CapaInterfazJuego.h"
+#include "Juego/GestorCamarasEscena.h"
 #include "Registro/SiembraEscena.h"
 #include "../GUIManager/GUIManager.h"
 #include "../Events/EditorEventBus.h"
@@ -86,12 +89,5 @@
 #include <cstdio>
 #include <filesystem>
 #include <chrono>
-
-// Duracion minima del overlay de carga de scripts: aunque la compilacion venga
-// de cache (instantanea) la barra se ve un instante, y al terminar deja un
-// aviso breve con el resultado para que el usuario no dependa de la consola.
-static constexpr float kOverlayProgresoMin = 0.7f;
-
-static constexpr float kOverlayResultadoSeg = 2.2f;
 
 #endif

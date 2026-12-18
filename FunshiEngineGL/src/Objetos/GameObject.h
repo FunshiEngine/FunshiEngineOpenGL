@@ -21,9 +21,12 @@
 
 #include <cfloat>
 #include <memory>
+#include <cstddef>
 #include <string>
+#include <string_view>
 
 #include "../Herramientas/TypeUtils.h"
+#include "ObjetoHandle.h"
 #include "Componentes/Escena/Transform.h"
 #include "../Estructuras/Comparable.h"
 #include "../Entity/Entity.h"
@@ -40,13 +43,20 @@ protected:
     int tam = 1;
     std::string tag_ = "Untagged";
     bool dirty_ = false;  // Para autosave de escena
+    ObjetoHandle handleRuntime_{};
 public:
     explicit GameObject(Entity* origin);
     GameObject();
     ~GameObject() override;
 
-    char inputName[25] = "";
+    static constexpr std::size_t kLargoNombreLegacy = 25;
+    static constexpr std::size_t kMaxNombre = 256;
+
+    char inputName[kMaxNombre] = "";
     color auxColor = {0.0f, 0.0f, 0.0f, 1.0f};
+
+    const char* getName() const noexcept { return inputName; }
+    bool setName(std::string_view nuevoNombre);
 
     int compareTo(GameObject* other) override;
     float distanciaA(GameObject* other);
@@ -62,6 +72,7 @@ public:
     int getTam();
     const std::string& getTag() const noexcept { return tag_; }
     void setTag(std::string tag);
+    ObjetoHandle getHandle() const noexcept { return handleRuntime_; }
 
     // Dirty tracking: indica si el objeto ha cambiado desde el último
     // guardado, para que scene.autosave sepa qué objetos persistir.
@@ -75,6 +86,7 @@ public:
 protected:
     // Atributos propios del objeto de juego (id, nombre, estado, tam y tag):
     // los escribe el objeto porque su formato es parte del binario de escena.
+    std::uint32_t serializeFlags() const override;
     void serializeLocalAtributes() override;
     void deserializeLocalAtributes() override;
 

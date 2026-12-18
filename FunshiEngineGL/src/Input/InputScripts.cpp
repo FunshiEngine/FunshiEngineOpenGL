@@ -185,6 +185,50 @@ void InputScripts::inyectarTactilVirtual(const std::string& id, float valor) {
 
 void InputScripts::limpiarTactilVirtual() { tactilVirtual_.clear(); }
 
+void InputScripts::onToque(int pointerId, int accion, float x, float y) {
+    auto it = std::find_if(toquesActivos_.begin(), toquesActivos_.end(),
+                           [pointerId](const ToqueUI& t) {
+                               return t.id == pointerId;
+                           });
+    if (accion == 0) {  // Presionar
+        if (it == toquesActivos_.end()) {
+            ToqueUI t;
+            t.id = pointerId;
+            t.x = x;
+            t.y = y;
+            t.mantenido = true;
+            t.presionadoEsteFrame = true;
+            t.soltadoEsteFrame = false;
+            toquesActivos_.push_back(t);
+        } else {
+            it->x = x;
+            it->y = y;
+            it->mantenido = true;
+            it->presionadoEsteFrame = true;
+            it->soltadoEsteFrame = false;
+        }
+    } else if (accion == 1) {  // Mover
+        if (it != toquesActivos_.end()) {
+            it->x = x;
+            it->y = y;
+            if (!it->soltadoEsteFrame) it->mantenido = true;
+        }
+    } else if (accion == 2 || accion == 3) {  // Soltar / Cancelar
+        if (it != toquesActivos_.end()) {
+            it->x = x;
+            it->y = y;
+            it->mantenido = false;
+            // Si el toque se presiono y solto en el mismo frame (tap rapido),
+            // se conserva hasta avanzarFrame() para que fuePulsado() dispare.
+            if (accion == 2 && it->presionadoEsteFrame) {
+                it->soltadoEsteFrame = true;
+            } else {
+                toquesActivos_.erase(it);
+            }
+        }
+    }
+}
+
 void InputScripts::inyectarAccionSimulada(const std::string& nombre,
                                           bool activa, float valorX,
                                           float valorY) {
@@ -236,6 +280,15 @@ void InputScripts::avanzarFrame() {
     for (EstadoBoton& b : botonesGamepad_) {
         b.pressEdge = false;
         b.releaseEdge = false;
+    }
+    toquesActivos_.erase(
+        std::remove_if(toquesActivos_.begin(), toquesActivos_.end(),
+                       [](const ToqueUI& t) {
+                           return t.soltadoEsteFrame || !t.mantenido;
+                       }),
+        toquesActivos_.end());
+    for (ToqueUI& t : toquesActivos_) {
+        t.presionadoEsteFrame = false;
     }
     deltaMouseX_ = 0.0f;
     deltaMouseY_ = 0.0f;
@@ -446,6 +499,7 @@ void InputScripts::reset() {
     for (EstadoBoton& b : botonesGamepad_) b = EstadoBoton{};
     ejesGamepad_.fill(0.0f);
     tactilVirtual_.clear();
+    toquesActivos_.clear();
     accionesSimuladas_.clear();
     accionPrevActiva_.clear();
     ultimaTeclaPresionada_.clear();

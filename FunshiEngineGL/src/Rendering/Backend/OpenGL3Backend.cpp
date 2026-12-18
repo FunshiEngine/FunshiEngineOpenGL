@@ -75,20 +75,31 @@ Handle OpenGL3Backend::createMesh(const MeshData& data) {
     if (data.indexCount == 0 || !data.vertices || data.vertexCount == 0)
         return kInvalidHandle;
 
+    drenarErroresPrevios("createMesh");
+
     GLuint vao = 0;
     GLFuncs::pfnGenVertexArrays(1, &vao);
+    if (vao == 0) return kInvalidHandle;
     GLFuncs::pfnBindVertexArray(vao);
 
     GLuint buffers[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     GLFuncs::pfnGenBuffers(8, buffers);
 
-    // Posicion -> atributo 0.
-    if (subirBuffer(GL_ARRAY_BUFFER, buffers[0], data.vertices,
-                    data.vertexCount * 3)) {
-        GLFuncs::pfnEnableVertexAttribArray(0);
-        GLFuncs::pfnVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0,
-                                        (const void*)nullptr);
+    auto abortarMalla = [&]() -> Handle {
+        GLFuncs::pfnBindVertexArray(0);
+        if (GLFuncs::pfnDeleteBuffers) GLFuncs::pfnDeleteBuffers(8, buffers);
+        if (GLFuncs::pfnDeleteVertexArrays) GLFuncs::pfnDeleteVertexArrays(1, &vao);
+        return kInvalidHandle;
+    };
+
+    // Posicion -> atributo 0 (obligatorio para renderizar geometria valida).
+    if (!subirBuffer(GL_ARRAY_BUFFER, buffers[0], data.vertices,
+                     data.vertexCount * 3)) {
+        return abortarMalla();
     }
+    GLFuncs::pfnEnableVertexAttribArray(0);
+    GLFuncs::pfnVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0,
+                                    (const void*)nullptr);
 
     // Normal -> atributo 1 (opcional, si hay una por vertice).
     if (data.normals && data.normalCount == data.vertexCount &&
@@ -152,6 +163,7 @@ Handle OpenGL3Backend::createMesh(const MeshData& data) {
         if (err != GL_NO_ERROR) {
             std::cerr << "[OpenGL3Backend] createMesh index buffer error: " << err
                       << " indexCount=" << data.indexCount << std::endl;
+            return abortarMalla();
         }
     }
 

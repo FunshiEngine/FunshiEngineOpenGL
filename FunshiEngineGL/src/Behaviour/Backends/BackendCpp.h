@@ -49,7 +49,9 @@ public:
                         TipoContacto tipo) override;
 
 private:
-    static std::string artefacto(const std::string& fuente);
+    static std::string hashBaseArtefacto(const std::string& fuente);
+    static std::string artefacto(const std::string& fuente,
+                                 const std::string& hashBase);
 
 public:
     // Informacion del toolchain para la barra de estado del editor.

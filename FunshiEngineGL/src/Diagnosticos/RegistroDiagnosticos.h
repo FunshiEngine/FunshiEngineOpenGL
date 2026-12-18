@@ -19,7 +19,9 @@
 #ifndef REGISTRO_DIAGNOSTICOS_H
 #define REGISTRO_DIAGNOSTICOS_H
 
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <chrono>
 #include <filesystem>
 #include <exception>
@@ -72,6 +74,11 @@ public:
     std::filesystem::path archivo() const;
     bool limpiarTodo();
     bool insertarAntes(std::vector<EventoDiagnostico> eventos);
+    // Contador monotonico que avanza en cada cambio de eventos o archivo:
+    // evita reconstruir vistas de consola cuando no hubo diagnosticos nuevos.
+    std::uint64_t revision() const noexcept {
+        return revision_.load(std::memory_order_acquire);
+    }
 
     // Pasa a escribir y leer en otro archivo: recarga en memoria los eventos de
     // ese archivo. proyecto se anota en los eventos nuevos que no lo traen.
@@ -99,6 +106,7 @@ private:
     std::vector<EventoDiagnostico> eventos_;
     std::unordered_map<std::string, std::chrono::steady_clock::time_point>
         ultimoPorClave_;
+    std::atomic<std::uint64_t> revision_{0};
 
     bool guardarBajoBloqueo(EventoDiagnostico evento);
 };

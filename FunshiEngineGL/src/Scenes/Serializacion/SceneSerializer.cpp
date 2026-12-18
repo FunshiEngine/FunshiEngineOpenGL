@@ -214,6 +214,7 @@ void SceneSerializer::savePreOrder(
         std::cerr << "[escena] no se pudo guardar el binario del objeto id="
                   << object->getId() << " ('" << object->inputName
                   << "') en: " << filename << std::endl;
+        return;
     }
 
     /*
@@ -348,6 +349,7 @@ void SceneSerializer::save(const std::string& filename)
      * que se aviso arriba.
      */
     if (!escenaVacia) {
+        archive << "# FUNSHI_SCENE_VERSION 2\n";
         savePreOrder(
             scene->getEntitysTree()->rootOfTree(),
             archive,

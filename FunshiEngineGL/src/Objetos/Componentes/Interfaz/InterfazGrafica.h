@@ -186,6 +186,12 @@ public:
     // Devuelve true si alguna capa interactiva capturo el puntero.
     bool actualizarInteraccion(const EntradaUI& entrada, float anchoPantalla,
                                float altoPantalla);
+    // Variante que devuelve la entrada filtrada (sin los punteros tapados por
+    // las capas de esta interfaz) para permitir multi-touch entre capas.
+    EntradaUI actualizarInteraccionFiltrando(const EntradaUI& entrada,
+                                             float anchoPantalla,
+                                             float altoPantalla,
+                                             bool* outCapturoAlgo = nullptr);
 
     // Aplica los placeholders `{{clave}}` del estado compartido a una copia
     // temporal o devuelve el texto resuelto de un widget.

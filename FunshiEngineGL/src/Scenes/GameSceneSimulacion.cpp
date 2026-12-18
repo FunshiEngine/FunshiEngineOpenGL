@@ -21,7 +21,102 @@
 #include "../Behaviour/EventosScript.h"
 #include "../Behaviour/DatosPartida.h"
 #include "../Red/RedScripts.h"
+#include "../Objetos/Componentes/Render/Material.h"
+#include "../Objetos/Componentes/Render/Materiales.h"
+#include "../Objetos/Componentes/Render/SpriteRenderer.h"
+#include "../Objetos/Componentes/Render/Skybox.h"
+#include "../Objetos/Componentes/Juego2D/Tilemap.h"
+#include "../Objetos/Componentes/Efectos/EmisorParticulas.h"
+#include "../Objetos/Componentes/Terreno/Terreno.h"
+#include "../Objetos/Componentes/Interfaz/CanvasUI.h"
 #include <filesystem>
+#include <unordered_set>
+
+namespace {
+
+std::vector<std::filesystem::path> candidatosBaseSnapshotSimulacion(
+    const std::string& directorioEscena) {
+    namespace fs = std::filesystem;
+    std::vector<fs::path> candidatos;
+    auto agregar = [&candidatos](const fs::path& p) {
+        if (p.empty()) return;
+        for (const auto& existente : candidatos) {
+            if (existente == p) return;
+        }
+        candidatos.push_back(p);
+    };
+    std::error_code ec;
+#if defined(__linux__)
+    const fs::path shm("/dev/shm");
+    if (fs::is_directory(shm, ec) && !ec) {
+        agregar(shm);
+    }
+    ec.clear();
+#endif
+    const fs::path tempDir = fs::temp_directory_path(ec);
+    if (!ec && !tempDir.empty()) agregar(tempDir);
+    if (!directorioEscena.empty()) {
+        agregar(fs::path(directorioEscena).parent_path());
+    }
+    return candidatos;
+}
+
+std::unordered_set<std::string> recolectarRutasTexturaEscena(
+    ListaDE<GameObject*>* objs) {
+    std::unordered_set<std::string> rutas;
+    if (!objs || objs->isEmpty()) return rutas;
+    auto agregar = [&rutas](const std::string& p) {
+        if (!p.empty()) rutas.insert(EditorConfig::absolutizarRuta(p));
+    };
+    for (auto* pos = objs->first(); pos != nullptr;
+         pos = (pos != objs->last()) ? objs->next(pos) : nullptr) {
+        GameObject* obj = pos->getElement();
+        if (!obj) continue;
+        auto* comps = obj->getComponents();
+        if (!comps || comps->isEmpty()) continue;
+        for (auto* cp = comps->first(); cp != nullptr;
+             cp = (cp != comps->last()) ? comps->next(cp) : nullptr) {
+            Component* c = cp->getElement();
+            if (!c) continue;
+            if (auto* mat = dynamic_cast<Material*>(c)) {
+                agregar(mat->getDiffuseMapPath());
+                agregar(mat->getSpecularMapPath());
+                agregar(mat->getEmissionMapPath());
+                agregar(mat->getNormalMapPath());
+            } else if (auto* mats = dynamic_cast<Materiales*>(c)) {
+                for (const auto& reg : mats->regiones()) {
+                    if (!reg.material) continue;
+                    const Material& m = *reg.material;
+                    agregar(m.getDiffuseMapPath());
+                    agregar(m.getSpecularMapPath());
+                    agregar(m.getEmissionMapPath());
+                    agregar(m.getNormalMapPath());
+                }
+            } else if (auto* spr = dynamic_cast<SpriteRenderer*>(c)) {
+                agregar(spr->getRutaTextura());
+            } else if (auto* tm = dynamic_cast<Tilemap*>(c)) {
+                agregar(tm->rutaImagenTileset());
+            } else if (auto* em = dynamic_cast<EmisorParticulas*>(c)) {
+                agregar(em->texturaParticula());
+            } else if (auto* ter = dynamic_cast<Terreno*>(c)) {
+                for (int i = 0; i < ter->cantidadCapas(); ++i) {
+                    agregar(ter->capa(i).rutaTextura);
+                    agregar(ter->capa(i).rutaNormal);
+                }
+            } else if (auto* sb = dynamic_cast<Skybox*>(c)) {
+                agregar(sb->getCaraMasX());
+                agregar(sb->getCaraMenosX());
+                agregar(sb->getCaraMasY());
+                agregar(sb->getCaraMenosY());
+                agregar(sb->getCaraMasZ());
+                agregar(sb->getCaraMenosZ());
+            }
+        }
+    }
+    return rutas;
+}
+
+}  // namespace
 
 void GameScene::saveScene(const std::string& filename) {
     if (sceneSerializer) sceneSerializer->save(filename);
@@ -36,15 +131,12 @@ void GameScene::saveScene(const std::string& filename) {
     // assets lo renueva de paso). Es independiente del .db binario.
     ManifiestoAssets::guardar(filename + "SceneAssets.json",
                               getGameObjectsScene());
-    if (vigilanteEscena_) {
-        vigilanteEscena_->fijarCambiosSinGuardar(false);
-        vigilanteEscena_->marcarSincronizadoConDisco();
-        recargaExternaPendiente_ = false;
-    }
-    cambiosAntesDeSimulacion_ = false;
-    edicionEnDepuracion_ = false;
-    if (editorController && editorController->getGestorComandos()) {
-        ultimoTamUndo_ = editorController->getGestorComandos()->cantidadDeshacer();
+    if (rastreadorCambios_) {
+        const std::size_t tamUndo =
+            (editorController && editorController->getGestorComandos())
+                ? editorController->getGestorComandos()->cantidadDeshacer()
+                : 0;
+        rastreadorCambios_->registrarGuardado(tamUndo);
     }
 }
 
@@ -78,89 +170,93 @@ bool GameScene::isEditorGUIVisible() const noexcept { return menuActivo; }
 
 bool GameScene::guardarSnapshotSimulacion() {
     eliminarSnapshotSimulacion();
-    if (!sceneSerializer || directorioEscena_.empty()) return false;
+    if (!sceneSerializer) return false;
 
     namespace fs = std::filesystem;
-    std::error_code ec;
     const auto marca = std::chrono::steady_clock::now().time_since_epoch().count();
-    const fs::path base = fs::path(directorioEscena_).parent_path();
-    for (unsigned int intento = 0; intento < 32; ++intento) {
-        const fs::path candidato =
-            base / (".funshi-simulation-" + std::to_string(marca) + "-" +
-                    std::to_string(intento));
-        ec.clear();
-        if (!fs::create_directory(candidato, ec)) {
-            if (ec) return false;
-            continue;
-        }
-        ec.clear();
-        if (!fs::create_directory(candidato / "Scene", ec) || ec) {
-            fs::remove_all(candidato, ec);
-            return false;
-        }
-        directorioSnapshot_ = candidato.string();
-        indiceSnapshot_ = (candidato / "SceneBBDDObjetos.txt").string();
-        break;
-    }
-    if (directorioSnapshot_.empty()) return false;
-
+    const auto bases = candidatosBaseSnapshotSimulacion(directorioEscena_);
     camaraActivaAlIniciar = getActiveCameraId();
-    sceneSerializer->save((fs::path(directorioSnapshot_) / "Scene").string());
-    if (!snapshotSimulacionDisponible()) {
-        std::cerr << "[escena] no se pudo crear el estado inicial de la "
-                     "simulacion; Reset y la restauracion al terminar no "
-                     "estaran disponibles\n";
+
+    for (const fs::path& base : bases) {
+        std::error_code ec;
+        directorioSnapshot_.clear();
+        indiceSnapshot_.clear();
+        for (unsigned int intento = 0; intento < 32; ++intento) {
+            const fs::path candidato =
+                base / (".funshi-simulation-" + std::to_string(marca) + "-" +
+                        std::to_string(intento));
+            ec.clear();
+            if (!fs::create_directory(candidato, ec)) {
+                if (ec) break;
+                continue;
+            }
+            ec.clear();
+            if (!fs::create_directory(candidato / "Scene", ec) || ec) {
+                fs::remove_all(candidato, ec);
+                break;
+            }
+            directorioSnapshot_ = candidato.string();
+            indiceSnapshot_ = (candidato / "SceneBBDDObjetos.txt").string();
+            break;
+        }
+        if (directorioSnapshot_.empty()) continue;
+
+        sceneSerializer->save((fs::path(directorioSnapshot_) / "Scene").string());
+        if (snapshotSimulacionDisponible()) {
+            return true;
+        }
         eliminarSnapshotSimulacion();
-        return false;
     }
-    return true;
+
+    std::cerr << "[escena] no se pudo crear el estado inicial de la "
+                 "simulacion; Reset y la restauracion al terminar no "
+                 "estaran disponibles\n";
+    eliminarSnapshotSimulacion();
+    return false;
 }
 
-bool GameScene::snapshotSimulacionDisponible() const {
-    if (indiceSnapshot_.empty() || directorioSnapshot_.empty()) return false;
+bool GameScene::validarIndiceSnapshot(const std::string& indicePathStr,
+                                      const std::string& directorioScene) {
+    if (indicePathStr.empty() || directorioScene.empty()) return false;
     namespace fs = std::filesystem;
     std::error_code ec;
-    const fs::path indicePath(indiceSnapshot_);
+    const fs::path indicePath(indicePathStr);
     if (!fs::is_regular_file(indicePath, ec) || ec ||
         fs::file_size(indicePath, ec) == 0 || ec)
         return false;
 
-    const fs::path raizBinaria =
-        fs::path(directorioSnapshot_) / "Scene" / "ObjectN0.db";
-    ec.clear();
-    if (!fs::is_regular_file(raizBinaria, ec) || ec ||
-        fs::file_size(raizBinaria, ec) == 0 || ec)
-        return false;
-
-    std::ifstream indice(indiceSnapshot_, std::ios::binary);
+    std::ifstream indice(indicePathStr, std::ios::binary);
     if (!indice.is_open()) return false;
+    std::size_t objetosValidados = 0;
     std::string nombreObjeto;
     while (std::getline(indice, nombreObjeto)) {
         if (!nombreObjeto.empty() && nombreObjeto.back() == '\r')
             nombreObjeto.pop_back();
         if (nombreObjeto.empty() || nombreObjeto == "=>" ||
-            nombreObjeto == "<=")
+            nombreObjeto == "<=" || nombreObjeto[0] == '#')
             continue;
-        const fs::path binario =
-            fs::path(directorioSnapshot_) / "Scene" / nombreObjeto;
+        const fs::path binario = fs::path(directorioScene) / nombreObjeto;
         ec.clear();
         if (!fs::is_regular_file(binario, ec) || ec ||
             fs::file_size(binario, ec) == 0 || ec)
             return false;
+        ++objetosValidados;
     }
-    return !indice.bad() && indice.eof();
+    return objetosValidados > 0 && !indice.bad() && indice.eof();
+}
+
+bool GameScene::snapshotSimulacionDisponible() const {
+    if (indiceSnapshot_.empty() || directorioSnapshot_.empty()) return false;
+    return validarIndiceSnapshot(
+        indiceSnapshot_,
+        (std::filesystem::path(directorioSnapshot_) / "Scene").string());
 }
 
 bool GameScene::restaurarSnapshotSimulacion() {
     if (!sceneSerializer || !snapshotSimulacionDisponible()) return false;
 
-    struct GuardCargaSnapshot {
-        bool& bandera;
-        bool previo;
-        explicit GuardCargaSnapshot(bool& b) : bandera(b), previo(b) { bandera = true; }
-        ~GuardCargaSnapshot() { bandera = previo; }
-    };
-    const GuardCargaSnapshot guardCarga(cargandoEscena_);
+    const auto guardCarga =
+        RastreadorCambiosEscena::guardCargaDe(rastreadorCambios_.get());
 
     const int idSeleccionadoPrevio =
         (selecteableGUI && selecteableGUI->getReturnableEntity())
@@ -170,6 +266,7 @@ bool GameScene::restaurarSnapshotSimulacion() {
         selecteableGUI ? selecteableGUI->arbolObjetos().nodosAbiertos()
                        : std::set<int>{};
 
+    if (sceneRenderer) sceneRenderer->limpiarCachesEscena();
     sceneSerializer->load(indiceSnapshot_,
                           (std::filesystem::path(directorioSnapshot_) / "Scene")
                               .string());
@@ -240,13 +337,7 @@ void GameScene::limpiarRuntimeSimulacion(bool finPartida) {
         EventosScript::global().quitarDe(nullptr);
     }
     inputScripts.reset();
-    // Limpia el estado JSON de las interfaces y descarga sus vistas para que
-    // una nueva partida no arrastre datos de la anterior.
-    estadoInterfaces_.vaciar();
-    overlayInterfaces_.vaciar();
-    canvasesJuego_.clear();
-    canvases3DJuego_.clear();
-    interfacesGraficas_.clear();
+    if (interfazJuego_) interfazJuego_->limpiarEstadoSimulacion();
 }
 
 bool GameScene::isSimulacionPausada() const noexcept { return simulacionPausada; }
@@ -258,13 +349,8 @@ void GameScene::setSimulacionPausada(bool pausada) noexcept {
 }
 
 void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPath) {
-    struct GuardCargaEscena {
-        bool& bandera;
-        bool previo;
-        explicit GuardCargaEscena(bool& b) : bandera(b), previo(b) { bandera = true; }
-        ~GuardCargaEscena() { bandera = previo; }
-    };
-    const GuardCargaEscena guardCarga(cargandoEscena_);
+    const auto guardCarga =
+        RastreadorCambiosEscena::guardCargaDe(rastreadorCambios_.get());
     rutaEscenaTxt_ = pathTxt;
     directorioEscena_ = semiPath;
     if (!semiPath.empty()) {
@@ -284,35 +370,13 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
     }
     if (assetManager) assetManager->clearFailedMeshes();
     if (sceneSerializer) {
+        if (sceneRenderer) sceneRenderer->limpiarCachesEscena();
         sceneSerializer->load(pathTxt, semiPath);
-        // La carga limpia la escena y reconstruye los objetos: los punteros
-        // cacheados de camara apuntarian a memoria liberada (heap-use-after-free
-        // al cambiar de proyecto). Se olvidan aqui; setActiveCameraById o
-        // getActiveCamera los resuelven de nuevo sobre la escena cargada.
-        requestedActiveCamera = nullptr;
-        activeCameraObject = nullptr;
-        activeCamera = nullptr;
-        // Los RigidBody deserializados nunca pasan por EditorController: la
-        // malla se carga despues de los componentes (shape provisional) y el
-        // cuerpo no se registra en el mundo. Aqui se reconstruye la shape con
-        // los vertices recien cargados y se registra el cuerpo.
-        if (editorController) editorController->registerSceneRigidBodies();
-        if (selecteableGUI)
-            selecteableGUI->bindScene(sceneRegistry.get(), editorController.get(),
-                                       &events);
-        if (managerGUI) managerGUI->removeSettingsGUI();
-        // Las escenas viejas no guardan el objeto "Grilla": se crea sobre la
-        // marcha si falta, conservando la visibilidad por defecto.
-        asegurarGrilla();
-        // Sembrar la camara activa aqui (aun dentro de cargandoEscena_=true)
-        // para que el primer frame tras una recarga externa no dispare
-        // ObjectCreated y marque falsamente la escena como con cambios sin guardar.
-        getActiveCamera();
+        if (camaras_) camaras_->limpiarCacheCamaraActiva();
 
-        // Manifiesto de assets (add-on de la serializacion binaria): si
-        // existe, sus rutas tienen precedencia sobre las que dejo el .db.
-        // El pathTxt es <prefijo>BBDDObjetos.txt; el manifiesto comparte el
-        // prefijo con nombre SceneAssets.json.
+        // Manifiesto de assets (add-on de la serializacion binaria): se aplica
+        // ANTES de registrar RigidBodies para que las mallas actualizadas ya
+        // esten disponibles al construir las formas de colision.
         const std::string sufijoBBDD = "BBDDObjetos.txt";
         std::string prefijoEscena; // vacio si el path no tiene ese formato
         if (pathTxt.size() >= sufijoBBDD.size() &&
@@ -324,22 +388,34 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
                                      getGameObjectsScene());
         }
 
-        // Sanado de referencias rotas: escenas guardadas con un asset que ya
-        // no existe en esa ruta (archivos movidos o renombrados fuera del
-        // motor, o daño de un guardado anterior). Con una unica coincidencia
-        // del nombre bajo la raiz de assets la referencia se repara y queda
-        // registrada en el log; con varias o con ninguna no se adivina. Como
-        // la reparacion vive solo en memoria, si algo cambio se persiste ya por
-        // el mismo camino que la reescritura de un move: si no, cada apertura
-        // tendria que sanar otra vez y el manifiesto seguiria reflejando la
-        // ruta vieja.
-        const int reparadas =
-            RutasReescritura::sanarRutasInexistentes(getGameObjectsScene());
-        if (reparadas > 0 && !prefijoEscena.empty()) {
-            std::cerr << "[escena] " << reparadas
-                      << " referencias de asset reparadas al cargar; se guarda "
-                         "la escena con las rutas sanadas\n";
-            saveScene(prefijoEscena);
+        // Los RigidBody deserializados nunca pasan por EditorController: aqui
+        // se reconstruye la shape con los vertices/mallas ya resueltos.
+        if (editorController) editorController->registerSceneRigidBodies();
+        if (selecteableGUI)
+            selecteableGUI->bindScene(sceneRegistry.get(), editorController.get(),
+                                       &events);
+        if (managerGUI) {
+            managerGUI->removeSettingsGUI();
+            // Las escenas viejas no guardan el objeto "Grilla": solo se siembra
+            // en el editor, no en el juego exportado.
+            asegurarGrilla();
+        }
+        // Sembrar la camara activa aqui (aun dentro de cargandoEscena_=true)
+        // para que el primer frame tras una recarga externa no dispare
+        // ObjectCreated y marque falsamente la escena como con cambios sin guardar.
+        getActiveCamera();
+
+        // Sanado de referencias rotas: solo en editor (en juego exportado la
+        // carpeta instalada puede ser de solo lectura y no se reescriben escenas).
+        if (managerGUI) {
+            const int reparadas =
+                RutasReescritura::sanarRutasInexistentes(getGameObjectsScene());
+            if (reparadas > 0 && !prefijoEscena.empty()) {
+                std::cerr << "[escena] " << reparadas
+                          << " referencias de asset reparadas al cargar; se guarda "
+                             "la escena con las rutas sanadas\n";
+                saveScene(prefijoEscena);
+            }
         }
     }
     // Configurar resolver para modo editor: permite resolver referencias a
@@ -347,23 +423,25 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
     // de GameObjects en scripts (inspector) mientras se edita.
     configurarResolverObjetosEditor();
     if (assetManager) assetManager->clearUnusedMeshes();
-    if (textureManager) textureManager->clearUnusedTextures();
+    if (textureManager) {
+        textureManager->conservarSolo(
+            recolectarRutasTexturaEscena(getGameObjectsScene()));
+    }
+    if (sceneRenderer) sceneRenderer->purgarTexturasExpiradas();
     if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
         for (auto* p = objs->first(); p != nullptr;
              p = (p != objs->last()) ? objs->next(p) : nullptr) {
             if (GameObject* o = p->getElement()) o->setDirty(false);
         }
     }
-    if (vigilanteEscena_) {
-        vigilanteEscena_->configurar(directorioMemoryProyecto_, rutaEscenaTxt_,
-                                     directorioEscena_);
-        vigilanteEscena_->fijarCambiosSinGuardar(false);
-        recargaExternaPendiente_ = false;
-    }
-    cambiosAntesDeSimulacion_ = false;
-    edicionEnDepuracion_ = false;
-    if (editorController && editorController->getGestorComandos()) {
-        ultimoTamUndo_ = editorController->getGestorComandos()->cantidadDeshacer();
+    if (rastreadorCambios_) {
+        rastreadorCambios_->configurarDisco(directorioMemoryProyecto_,
+                                            rutaEscenaTxt_, directorioEscena_);
+        const std::size_t tamUndo =
+            (editorController && editorController->getGestorComandos())
+                ? editorController->getGestorComandos()->cantidadDeshacer()
+                : 0;
+        rastreadorCambios_->registrarCarga(tamUndo);
     }
 }
 
@@ -384,19 +462,10 @@ void GameScene::recargarEscenaDesdeDisco() {
     // Vaciar primero los objetos vivos para que los shared_ptr de mallas y
     // texturas queden con refcount=1 y clearUnused* recargue los archivos
     // actualizados en disco (.obj / .png).
-    struct GuardRecarga {
-        bool& bandera;
-        bool previo;
-        explicit GuardRecarga(bool& b) : bandera(b), previo(b) { bandera = true; }
-        ~GuardRecarga() { bandera = previo; }
-    };
-    const GuardRecarga guardRecarga(cargandoEscena_);
-    if (managerGUI) managerGUI->removeSettingsGUI();
+    const auto guardRecarga =
+        RastreadorCambiosEscena::guardCargaDe(rastreadorCambios_.get());
     if (editorController) editorController->clearScene();
-    if (assetManager) {
-        assetManager->clearUnusedMeshes();
-        assetManager->clearFailedMeshes();
-    }
+    if (assetManager) assetManager->clearUnusedMeshes();
     if (textureManager) textureManager->clearUnusedTextures();
     loadScene(rutaEscenaTxt_, directorioEscena_);
     if (selecteableGUI) {
@@ -407,11 +476,7 @@ void GameScene::recargarEscenaDesdeDisco() {
             }
         }
     }
-    if (vigilanteEscena_) {
-        vigilanteEscena_->fijarCambiosSinGuardar(false);
-        vigilanteEscena_->marcarSincronizadoConDisco();
-        recargaExternaPendiente_ = false;
-    }
+    if (rastreadorCambios_) rastreadorCambios_->registrarRecarga();
     std::cout << "[escena] recargada automaticamente por cambios externos en disco\n";
     if (managerGUI && managerGUI->getStatusBarGUI()) {
         managerGUI->getStatusBarGUI()->mostrarMensaje("Escena recargada (cambios externos)");
@@ -419,11 +484,11 @@ void GameScene::recargarEscenaDesdeDisco() {
 }
 
 bool GameScene::tieneCambiosSinGuardar() const noexcept {
-    return vigilanteEscena_ && vigilanteEscena_->tieneCambiosSinGuardar();
+    return rastreadorCambios_ && rastreadorCambios_->tieneCambiosSinGuardar();
 }
 
 void GameScene::limpiarDeshacer() {
     if (editorController && editorController->getGestorComandos())
         editorController->getGestorComandos()->limpiar();
-    ultimoTamUndo_ = 0;
+    if (rastreadorCambios_) rastreadorCambios_->setUltimoTamUndo(0);
 }

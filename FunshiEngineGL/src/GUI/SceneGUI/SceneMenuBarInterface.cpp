@@ -139,7 +139,7 @@ void SceneMenuBarInterface::publicarVentana(const char* nombre, bool abierta) {
     if (!busEditor) return;
     EditorEvent ev;
     ev.type = EditorEventType::VentanaEstadoCambio;
-    ev.nombreVentana = nombre;
+    ev.nombreVentana = nombre ? nombre : "";
     ev.abierta = abierta;
     busEditor->publish(ev);
 }

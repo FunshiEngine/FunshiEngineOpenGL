@@ -152,6 +152,19 @@ bool GameExporter::copiarDependenciasRuntime(const std::string& buildDir) {
     std::vector<std::pair<std::string, std::string>> cierre;
     if (cfg_.plataforma == Plataforma::Windows) {
         cierre = cierreDeDependencias(exe, buscador);
+        std::set<std::string> yaIncluidas;
+        for (const auto& par : cierre) yaIncluidas.insert(par.first);
+        const fs::path dirScriptsBuild = fs::path(buildDir) / "scripts_bin_cpp";
+        if (fs::is_directory(dirScriptsBuild, ec) && !ec) {
+            for (const auto& entry : fs::directory_iterator(dirScriptsBuild, ec)) {
+                if (ec || !entry.is_regular_file(ec)) continue;
+                for (const auto& dep :
+                     cierreDeDependencias(entry.path().string(), buscador)) {
+                    if (yaIncluidas.insert(dep.first).second)
+                        cierre.push_back(dep);
+                }
+            }
+        }
     } else {
         // En Linux las .so van a lib/ con su nombre tal cual: el binario las
         // encuentra por $ORIGIN/lib (BUILD_RPATH del CMake generado).
@@ -217,12 +230,18 @@ std::vector<std::string> GameExporter::directoriosDeDependencias(
         directorios.push_back(compilador.substr(0, separador));
     }
 
-    // Las carpetas del PATH: el toolchain suele estar ahi.
+    // Las carpetas del PATH: el separador corresponde al sistema anfitrion
+    // donde corre el editor, no a la plataforma destino de cross-compilacion.
+    (void)windows;
     if (const char* path = std::getenv("PATH")) {
-        const std::string separadores = windows ? ";" : ":";
+#ifdef _WIN32
+        const char separadorPath = ';';
+#else
+        const char separadorPath = ':';
+#endif
         std::string actual;
         for (const char c : std::string(path)) {
-            if (c == separadores[0]) {
+            if (c == separadorPath) {
                 if (!actual.empty()) directorios.push_back(actual);
                 actual.clear();
             } else {
@@ -298,21 +317,16 @@ bool GameExporter::empaquetarDistribucion(const std::string& buildDir) {
         log("Error copiando el ejecutable: " + ec.message());
         return false;
     }
+#if !defined(_WIN32)
+    if (cfg_.plataforma == Plataforma::Linux) {
+        // Quitar simbolos innecesarios del ejecutable exportado si strip existe.
+        (void)Proceso::ejecutar({"strip", "--strip-unneeded", exeDst}, rutaLog_,
+                                {}, {}, false);
+    }
+#endif
 
-    // Cabeceras que BackendCpp necesita al compilar los scripts C++ en la
-    // primera ejecucion del juego: funshi_cabeceras_script las deja en
-    // <build>/include y el valor horneado FUNSHI_SRC_DIR="include" las busca
-    // junto al binario.
-    const std::string includeOrigen = buildDir + "/include";
-    if (fs::exists(includeOrigen, ec)) {
-        fs::copy(includeOrigen, cfg_.directorioSalida + "/include",
-                 fs::copy_options::recursive |
-                     fs::copy_options::overwrite_existing,
-                 ec);
-        if (ec) {
-            log("Error copiando las cabeceras de script: " + ec.message());
-            return false;
-        }
+    if (!empaquetarScriptsPrecompilados(buildDir)) {
+        return false;
     }
 
     // Copiar icono junto al binario para la ventana GLFW (Linux/Windows) y
@@ -420,6 +434,10 @@ void GameExporter::finalizar(bool ok, const std::string& msg) {
     // El mensaje se escribe antes del indicador: quien vea que la
     // exportacion termino ve tambien el mensaje final.
     terminado_.store(true, std::memory_order_release);
-    cvEstado_.notify_all();
     if (cfg_.onFinalizado) cfg_.onFinalizado(ok, detalle);
+    {
+        std::lock_guard<std::mutex> bloqueo(mutexEstado_);
+        enCurso_.store(false, std::memory_order_release);
+    }
+    cvEstado_.notify_all();
 }

@@ -66,6 +66,12 @@ using namespace std;
 
 class GUIManager {
 private:
+    // El bus del editor se declara primero para sobrevivir a todos los paneles
+    // que conservan un puntero no propietario hacia el durante ~GUIManager().
+    EditorEventBus eventosEditor;
+    std::vector<std::size_t> tokensEventosEditor_;
+    SceneRegistry* scene_ = nullptr;
+
     // Use unique_ptr for owned resources
     // menuGUI es la fachada del paquete MenuGUI (GUI de inicio del motor):
     // GUIManager y main solo conversan con ella, no con las clases internas.
@@ -103,6 +109,7 @@ private:
     std::unique_ptr<EditorAnimaciones> editorAnimacionesGUI;
     std::unique_ptr<EditorSprites> editorSpritesGUI;
     EspacioTrabajoEditor espacioActivo_ = EspacioTrabajoEditor::Escena;
+    DimensionProyecto dimensionProyecto_ = DimensionProyecto::TresD;
     // Estado de la interfaz (la captura de teclado y mouse de ImGui): el
     // input lo consulta para saber si una tecla es de un widget.
     std::unique_ptr<EstadoInterfazImGui> estadoInterfaz;
@@ -118,11 +125,6 @@ private:
     AudioEngine* audioMotor = nullptr;
     // Vista previa de material (inyectada por la escena).
     IPreviewMaterial* previewMaterial = nullptr;
-
-    // Canal de eventos de GUI interna (ARQUITECTURA_ESTADOS_GUI.md §4.2B).
-    // El dueño del bus es GUIManager (su registro central de ventanas): el
-    // menu, la escena y main publican/suscriben sin conocerse entre si.
-    EditorEventBus eventosEditor;
 
     // Registro de ventanas del editor: cada ventana se registra al crearse y
     // el gestor no lleva una lista fija. Asi, restaurar el estado, obtenerlo o
@@ -197,6 +199,7 @@ public:
 
     // Configura la ruta y el nombre del proyecto en el explorador de archivos
     void configurarProyecto(const std::string& nombreProyecto);
+    void setDimensionProyecto(DimensionProyecto dimension);
 
     // Persistencia del estado de las ventanas (EditorConfig): restaura el
     // stateGUI de cada ventana persistente por su nombre y recoge el estado

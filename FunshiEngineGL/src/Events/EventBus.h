@@ -19,10 +19,12 @@
 #ifndef EVENT_BUS_H
 #define EVENT_BUS_H
 
+#include <cstddef>
 #include <functional>
-#include <unordered_map>
+#include <map>
+#include <memory>
 
-class GameObject;
+#include "../Objetos/ObjetoHandle.h"
 
 enum class SceneEventType {
     ObjectCreated,
@@ -34,24 +36,39 @@ enum class SceneEventType {
     ComponentStructureChanged
 };
 
+// Evento de escena sin punteros crudos: identifica objetos mediante handles
+// inmutables de runtime y aporta una instantanea del ID persistente.
 struct SceneEvent {
     SceneEventType type;
-    GameObject* object = nullptr;
-    GameObject* relatedObject = nullptr;
+    ObjetoHandle object{};
+    ObjetoHandle relatedObject{};
+    int objectId = -1;
 };
 
 class EventBus {
 private:
     using Callback = std::function<void(const SceneEvent&)>;
-    std::unordered_map<size_t, Callback> listeners;
-    size_t nextToken = 1;
+    struct Entrada {
+        Callback callback;
+        bool activa = true;
+    };
+
+    std::map<std::size_t, std::shared_ptr<Entrada>> listeners_;
+    std::size_t nextToken_ = 1u;
+    int profundidadEmision_ = 0;
 
 public:
-    size_t subscribe(Callback callback) ;
+    static constexpr int kMaxProfundidadEmision = 16;
 
-    void unsubscribe(size_t token) ;
+    EventBus() = default;
+    ~EventBus() = default;
 
-    void publish(const SceneEvent& event) ;
+    EventBus(const EventBus&) = delete;
+    EventBus& operator=(const EventBus&) = delete;
+
+    std::size_t subscribe(Callback callback);
+    void unsubscribe(std::size_t token);
+    void publish(const SceneEvent& event);
 };
 
 #endif

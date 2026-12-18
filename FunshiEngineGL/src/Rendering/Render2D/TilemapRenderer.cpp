@@ -37,14 +37,19 @@ TilemapRenderer::TilemapRenderer() = default;
 
 TilemapRenderer::~TilemapRenderer() = default;
 
-void TilemapRenderer::destruir() {
-    if (!backend_) return;
-    auto& backend = *backend_;
-    for (auto& entrada : mallas_) {
-        if (entrada.second.malla != Backend::kInvalidHandle)
-            backend.destroyMesh(entrada.second.malla);
+void TilemapRenderer::limpiarMallas() {
+    if (backend_) {
+        for (auto& entrada : mallas_) {
+            if (entrada.second.malla != Backend::kInvalidHandle) {
+                backend_->destroyMesh(entrada.second.malla);
+            }
+        }
     }
     mallas_.clear();
+}
+
+void TilemapRenderer::destruir() {
+    limpiarMallas();
     gpuTexturas_.clear();
     texturasFallidas_.clear();
     shader_.reset();
@@ -105,15 +110,18 @@ bool TilemapRenderer::enlazarTextura(const std::string& path) {
     }
 }
 
-bool TilemapRenderer::asegurarMalla(const void* id, const Mesh& malla,
+bool TilemapRenderer::asegurarMalla(std::uint64_t id, const Mesh& malla,
                                     std::uint64_t revision,
                                     Backend::Handle& outMalla,
                                     int& outIndices) {
+    const int numIndices = static_cast<int>(malla.indices.size());
     auto it = mallas_.find(id);
-    if (it != mallas_.end() && it->second.revision == revision) {
+    if (it != mallas_.end() && it->second.revision == revision &&
+        it->second.indices == numIndices &&
+        it->second.malla != Backend::kInvalidHandle && numIndices > 0) {
         outMalla = it->second.malla;
         outIndices = it->second.indices;
-        return outMalla != Backend::kInvalidHandle && outIndices > 0;
+        return true;
     }
 
     if (!backend_) return false;
@@ -124,9 +132,6 @@ bool TilemapRenderer::asegurarMalla(const void* id, const Mesh& malla,
         mallas_.erase(it);
     }
     if (malla.vertices.empty() || malla.indices.empty()) {
-        MallaCacheada entrada;
-        entrada.revision = revision;
-        mallas_[id] = entrada;
         outMalla = Backend::kInvalidHandle;
         outIndices = 0;
         return false;
@@ -140,14 +145,22 @@ bool TilemapRenderer::asegurarMalla(const void* id, const Mesh& malla,
     data.indices = malla.indices.data();
     data.indexCount = malla.indices.size();
 
+    const Backend::Handle handle = backend.createMesh(data);
+    if (handle == Backend::kInvalidHandle) {
+        // No cachear fallos de creacion para permitir reintento en el proximo frame.
+        outMalla = Backend::kInvalidHandle;
+        outIndices = 0;
+        return false;
+    }
+
     MallaCacheada entrada;
-    entrada.malla = backend.createMesh(data);
+    entrada.malla = handle;
     entrada.revision = revision;
-    entrada.indices = static_cast<int>(malla.indices.size());
+    entrada.indices = numIndices;
     outMalla = entrada.malla;
     outIndices = entrada.indices;
     mallas_[id] = entrada;
-    return outMalla != Backend::kInvalidHandle && outIndices > 0;
+    return outIndices > 0;
 }
 
 bool TilemapRenderer::dibujar(const TilemapDraw& draw) {
@@ -181,6 +194,8 @@ bool TilemapRenderer::dibujar(const TilemapDraw& draw) {
 
     if (!backend_) return false;
     auto& backend = *backend_;
+    backend.setDepthTestEnabled(true);
+    backend.setDepthFunc(Backend::kDepthFuncLess);
     backend.setBlendMode(Backend::BlendMode::Alpha);
     backend.setBlendEnabled(true);
     backend.setDepthMask(false);

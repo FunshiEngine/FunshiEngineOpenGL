@@ -22,6 +22,7 @@
 #include <array>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "Acciones/MapaAccionesJuego.h"
 
@@ -45,10 +46,26 @@ public:
     void actualizarGamepad(const unsigned char* botones, int numBotones,
                            const float* ejes, int numEjes);
 
+    struct ToqueUI {
+        int id = 0;
+        float x = 0.0f;
+        float y = 0.0f;
+        bool mantenido = false;
+        bool presionadoEsteFrame = false;
+        bool soltadoEsteFrame = false;
+    };
+
     // Inyecta un valor para un control tactil virtual (ej. "TOUCH_JUMP" = 1.0,
     // "TOUCH_MOVE_X" = -0.8). Usado por Android y overlays de UI.
     void inyectarTactilVirtual(const std::string& id, float valor);
     void limpiarTactilVirtual();
+
+    // Registra un puntero tactil fisico (accion: 0=Presionar, 1=Mover,
+    // 2=Soltar, 3=Cancelar) para alimentar SistemaUI con soporte multi-touch.
+    void onToque(int pointerId, int accion, float x, float y);
+    const std::vector<ToqueUI>& toquesActivos() const noexcept {
+        return toquesActivos_;
+    }
 
     // Inyeccion directa de una accion semantica (util para CLI scene.simulate
     // y pruebas deterministas).
@@ -136,6 +153,7 @@ private:
     std::array<EstadoBoton, kMaxBotonesGamepad> botonesGamepad_{};
     std::array<float, kMaxEjesGamepad> ejesGamepad_{};
     std::unordered_map<std::string, float> tactilVirtual_;
+    std::vector<ToqueUI> toquesActivos_;
     std::unordered_map<std::string, AccionSimulada> accionesSimuladas_;
     std::unordered_map<std::string, bool> accionPrevActiva_;
     std::string ultimaTeclaPresionada_;

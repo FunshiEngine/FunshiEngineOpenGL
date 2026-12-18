@@ -331,12 +331,24 @@ bool registrar(const std::string& nombre, const std::string& rutaCarpeta,
     std::vector<Entrada> entradas = leerConCache(rutaArchivo);
     const std::string norm = normalizarRuta(rutaCarpeta);
     bool actualizado = false;
+    bool sinCambios = false;
     for (Entrada& e : entradas) {
         if (mismosNombres(e.nombre, nombre)) {
-            e.nombre = nombre;
-            e.ruta = norm;
+            if (e.nombre == nombre && e.ruta == norm) {
+                sinCambios = true;
+            } else {
+                e.nombre = nombre;
+                e.ruta = norm;
+            }
             actualizado = true;
             break;
+        }
+    }
+    if (sinCambios) {
+        std::error_code ec;
+        if (fs::is_regular_file(resolverRutaArchivo(rutaArchivo), ec) && !ec) {
+            error.clear();
+            return true;
         }
     }
     if (!actualizado) {

@@ -26,6 +26,7 @@
 
 #include "../Configuracion/ProjectPaths.h"
 #include "../GUIManager/GUIManager.h"
+#include "../Scenes/Editor/OperacionGizmo.h"
 #include "../Scenes/GameScene.h"
 
 namespace fs = std::filesystem;
@@ -65,7 +66,7 @@ void GestorDeProyectos::cargarIndiceEscenas() {
         std::cerr << "[escenas] " << error << "; se abre la escena principal\n";
         indice_ = IndiceEscenas::porDefecto();
     }
-    recordarSelloIndice();
+    configurarVigilanteMemory();
     EditorConfig::Datos& d = config_.datos();
     // La camara de la config (campos sueltos) es la de la escena que estaba
     // abierta; en un proyecto anterior a las escenas, la principal.
@@ -93,43 +94,93 @@ bool GestorDeProyectos::escribirIndiceEscenas(std::string& error) {
     return ok;
 }
 
-void GestorDeProyectos::recordarSelloIndice() {
-    std::error_code ec;
-    const std::string ruta = ProjectPaths::rutaIndiceEscenas(proyectoActual_);
-    hayArchivoIndice_ = !proyectoActual_.empty() && fs::exists(ruta, ec);
-    selloIndice_ = hayArchivoIndice_ ? fs::last_write_time(ruta, ec) : fs::file_time_type{};
+void GestorDeProyectos::configurarVigilanteMemory() {
+    configExternaPendiente_ = false;
+    indiceExternoPendiente_ = false;
+    if (proyectoActual_.empty()) {
+        vigilanteMemory_.limpiar();
+        return;
+    }
+    vigilanteMemory_.configurar(
+        ProjectPaths::directorioMemory(proyectoActual_),
+        ProjectPaths::rutaConfiguracionProyecto(proyectoActual_),
+        ProjectPaths::rutaIndiceEscenas(proyectoActual_));
 }
 
-void GestorDeProyectos::revisarIndiceEscenasExterno() {
-    if (proyectoActual_.empty() || scene_->isStart()) return;
-    const auto ahora = std::chrono::steady_clock::now();
-    if (ahora - ultimaRevisionIndice_ < std::chrono::seconds(1)) return;
-    ultimaRevisionIndice_ = ahora;
+void GestorDeProyectos::recordarSelloIndice() {
+    vigilanteMemory_.marcarIndiceSincronizado();
+}
 
-    std::error_code ec;
-    const std::string ruta = ProjectPaths::rutaIndiceEscenas(proyectoActual_);
-    const bool hay = fs::exists(ruta, ec);
-    const fs::file_time_type sello = hay ? fs::last_write_time(ruta, ec) : fs::file_time_type{};
-    if (ec || (hay == hayArchivoIndice_ && sello == selloIndice_)) return;
+void GestorDeProyectos::recordarSelloConfig() {
+    vigilanteMemory_.marcarConfigSincronizada();
+}
 
+bool GestorDeProyectos::refrescarIndiceDesdeDiscoSiCambio() {
+    if (proyectoActual_.empty()) return false;
+    if (!vigilanteMemory_.indiceCambioEnDisco()) return false;
     IndiceEscenas::Indice leido;
     std::string error;
+    const std::string ruta = ProjectPaths::rutaIndiceEscenas(proyectoActual_);
     if (!IndiceEscenas::leer(ruta, leido, error)) {
-        // A medio escribir o roto: se vuelve a mirar en la proxima revision.
         std::cerr << "[escenas] " << error << "\n";
-        return;
+        return false;
     }
-    hayArchivoIndice_ = hay;
-    selloIndice_ = sello;
     indice_ = std::move(leido);
-    if (!IndiceEscenas::buscarPorId(indice_, escenaActualId_)) {
-        // La escena abierta ya no esta en el indice: guardar ahora escribiria
-        // sus objetos en archivos que nadie lista, asi que se abre la inicial.
-        std::cerr << "[escenas] la escena abierta se borro fuera del editor; se abre la inicial\n";
-        abrirEscena(IndiceEscenas::inicial(indice_).id, false);
-        return;
+    vigilanteMemory_.marcarIndiceSincronizado();
+    return true;
+}
+
+void GestorDeProyectos::aplicarConfigExternaEnEditor() {
+    if (proyectoActual_.empty()) return;
+    const bool cambio = config_.recargarProyectoExterno(proyectoActual_);
+    vigilanteMemory_.marcarConfigSincronizada();
+    if (!cambio) return;
+
+    const EditorConfig::Datos& d = config_.datos();
+    int camaraObjetivo = d.camaraActivaId;
+    const auto itEsc = d.estadoEscenas.find(escenaActualId_);
+    if (itEsc != d.estadoEscenas.end() && itEsc->second.camaraActivaId != -1) {
+        camaraObjetivo = itEsc->second.camaraActivaId;
     }
-    if (alCambiarEscena_) alCambiarEscena_();
+    scene_->setVentanaCamarasAbierta(d.ventanaCamarasAbierta);
+    scene_->setGizmoOperation(operacionDesdeNumero(d.gizmoOperacion));
+    scene_->setGizmoGlobal(d.gizmoGlobal);
+    scene_->setActiveCameraById(camaraObjetivo);
+    scene_->aplicarEstadoCamaraEdicion(d.camaraEdicion);
+    if (gui_) gui_->restaurarEstadosVentanas(d.estadoVentanas);
+}
+
+void GestorDeProyectos::revisarArchivosExternosProyecto(float dt) {
+    if (proyectoActual_.empty()) return;
+    bool cambioConfig = false;
+    bool cambioIndice = false;
+    vigilanteMemory_.actualizar(dt, cambioConfig, cambioIndice);
+    if (cambioConfig) configExternaPendiente_ = true;
+    if (cambioIndice) indiceExternoPendiente_ = true;
+    if (scene_->isStart()) return;
+
+    if (configExternaPendiente_) {
+        configExternaPendiente_ = false;
+        aplicarConfigExternaEnEditor();
+    }
+    if (indiceExternoPendiente_) {
+        indiceExternoPendiente_ = false;
+        IndiceEscenas::Indice leido;
+        std::string error;
+        const std::string ruta = ProjectPaths::rutaIndiceEscenas(proyectoActual_);
+        if (!IndiceEscenas::leer(ruta, leido, error)) {
+            std::cerr << "[escenas] " << error << "\n";
+            return;
+        }
+        vigilanteMemory_.marcarIndiceSincronizado();
+        indice_ = std::move(leido);
+        if (!IndiceEscenas::buscarPorId(indice_, escenaActualId_)) {
+            std::cerr << "[escenas] la escena abierta se borro fuera del editor; se abre la inicial\n";
+            abrirEscena(IndiceEscenas::inicial(indice_).id, false);
+            return;
+        }
+        if (alCambiarEscena_) alCambiarEscena_();
+    }
 }
 
 void GestorDeProyectos::cargarEscenaActual() {
@@ -161,6 +212,7 @@ bool GestorDeProyectos::abrirEscena(const std::string& id, bool guardarAntes) {
 
     cargarEscenaActual();
     config_.guardarProyecto(proyectoActual_);
+    recordarSelloConfig();
     if (alCambiarEscena_) alCambiarEscena_();
     return true;
 }
@@ -175,6 +227,7 @@ bool GestorDeProyectos::crearEscena(const std::string& nombre, bool guardarAntes
         error = "no se crean escenas con el juego en marcha";
         return false;
     }
+    refrescarIndiceDesdeDiscoSiCambio();
     IndiceEscenas::Indice nuevo = indice_;
     IndiceEscenas::Entrada entrada;
     if (!IndiceEscenas::crear(nuevo, nombre, entrada, error)) return false;
@@ -200,6 +253,7 @@ bool GestorDeProyectos::crearEscena(const std::string& nombre, bool guardarAntes
 
 bool GestorDeProyectos::duplicarEscena(const std::string& id, const std::string& nombre,
                                        std::string& error) {
+    refrescarIndiceDesdeDiscoSiCambio();
     const IndiceEscenas::Entrada* origen = IndiceEscenas::buscarPorId(indice_, id);
     if (!origen) {
         error = "no existe la escena";
@@ -241,6 +295,7 @@ bool GestorDeProyectos::duplicarEscena(const std::string& id, const std::string&
 
 bool GestorDeProyectos::renombrarEscena(const std::string& id, const std::string& nombre,
                                         std::string& error) {
+    refrescarIndiceDesdeDiscoSiCambio();
     IndiceEscenas::Indice nuevo = indice_;
     if (!IndiceEscenas::renombrar(nuevo, id, nombre, error)) return false;
     const IndiceEscenas::Indice anterior = indice_;
@@ -254,6 +309,7 @@ bool GestorDeProyectos::renombrarEscena(const std::string& id, const std::string
 }
 
 bool GestorDeProyectos::borrarEscena(const std::string& id, std::string& error) {
+    refrescarIndiceDesdeDiscoSiCambio();
     const IndiceEscenas::Entrada* entrada = IndiceEscenas::buscarPorId(indice_, id);
     if (!entrada) {
         error = "no existe la escena";
@@ -286,6 +342,7 @@ bool GestorDeProyectos::borrarEscena(const std::string& id, std::string& error) 
 }
 
 bool GestorDeProyectos::marcarEscenaInicial(const std::string& id, std::string& error) {
+    refrescarIndiceDesdeDiscoSiCambio();
     IndiceEscenas::Indice nuevo = indice_;
     if (!IndiceEscenas::marcarInicial(nuevo, id, error)) return false;
     const IndiceEscenas::Indice anterior = indice_;
@@ -298,8 +355,12 @@ bool GestorDeProyectos::marcarEscenaInicial(const std::string& id, std::string& 
     return true;
 }
 
-CatalogoEscenasJuego::Catalogo GestorDeProyectos::catalogoJuego() const {
+CatalogoEscenasJuego::Catalogo GestorDeProyectos::catalogoJuego() {
     if (proyectoActual_.empty()) return {};
+    refrescarIndiceDesdeDiscoSiCambio();
+    if (vigilanteMemory_.configCambioEnDisco()) {
+        aplicarConfigExternaEnEditor();
+    }
     // Camara activa de cada escena: la guardada al dejarla y, para la abierta,
     // la que tiene ahora la escena.
     std::map<std::string, int> camaras;

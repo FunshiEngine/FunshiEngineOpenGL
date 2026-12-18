@@ -267,6 +267,7 @@ void Script::deserializeComponent(std::ifstream* f) {
         return; // setDllPath ya resetea cargado_ y comportamiento_
     }
 
+    liberarComportamiento();
     cargado_ = false;
     comportamiento_ = ComportamientoCargado{};
 }

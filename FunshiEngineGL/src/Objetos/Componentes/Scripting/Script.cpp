@@ -18,6 +18,10 @@
 */
 #include "ScriptDetalle.h"
 
+Script::~Script() {
+    liberarComportamiento();
+}
+
 void Script::setDllPath(std::string dllPath) {
     this->dllPath = dllPath; // guarda el path completo del fuente
     camposInspector_.clear();
@@ -39,10 +43,13 @@ void Script::setDllPath(std::string dllPath) {
         this->nameClass = "Debe ser <ClassName>.cpp, .java, .rs o .kt";
     }
 
-    // El fuente cambio: invalidar lo cargado para que recompile en play mode.
+    // El fuente cambio: liberar handles/instancias previos antes de invalidar
+    // para que recompile limpio en play mode sin filtrar bibliotecas ni refs JNI.
+    liberarComportamiento();
     comportamiento_ = ComportamientoCargado{};
     cargado_ = false;
     arrancado_ = false;
+    checkFuenteInicializado_ = false;
     error_.clear();
 }
 
@@ -116,17 +123,37 @@ void Script::recargar(GameObject* owner) {
     cargarSiNecesario();
 }
 
+bool Script::cambioFuenteConThrottle() const {
+    if (!cargado_ || !comportamiento_.cargado || comportamiento_.precompilado ||
+        !ScriptRuntime::hotReloadHabilitado()) {
+        return false;
+    }
+    const auto ahora = std::chrono::steady_clock::now();
+    if (checkFuenteInicializado_ &&
+        (ahora - ultimoCheckFuente_ < std::chrono::milliseconds(500))) {
+        return false;
+    }
+    ultimoCheckFuente_ = ahora;
+    checkFuenteInicializado_ = true;
+    return ScriptRuntime::cambioElFuente(comportamiento_);
+}
+
 bool Script::necesitaCompilar() const {
-    return !dllPath.empty() &&
-           (!cargado_ || ScriptRuntime::cambioElFuente(comportamiento_));
+    return !dllPath.empty() && (!cargado_ || cambioFuenteConThrottle());
 }
 
 bool Script::aplicarCarga(GameObject* owner) {
     if (!dllPath.empty() && !cargado_) {
         cargarSiNecesario();
+        checkFuenteInicializado_ = true;
+        ultimoCheckFuente_ = std::chrono::steady_clock::now();
         return comportamiento_.valido();
     }
-    if (ScriptRuntime::cambioElFuente(comportamiento_)) recargar(owner);
+    if (ScriptRuntime::cambioElFuente(comportamiento_)) {
+        recargar(owner);
+        checkFuenteInicializado_ = true;
+        ultimoCheckFuente_ = std::chrono::steady_clock::now();
+    }
     return comportamiento_.valido();
 }
 
@@ -135,16 +162,25 @@ void Script::actualizar(GameObject* owner, float deltaTime) {
 
     // La compilacion esta en la cola de GameScene: no compilar inline aca, la
     // cola aplica la carga en su turno (progreso visible en la barra).
-    if (aplazarCarga_ && necesitaCompilar()) return;
+    if (aplazarCarga_) return;
 
-    if (!cargado_) cargarSiNecesario();
+    if (!cargado_) {
+        cargarSiNecesario();
+        checkFuenteInicializado_ = true;
+        ultimoCheckFuente_ = std::chrono::steady_clock::now();
+    }
     if (!comportamiento_.valido() || comportamiento_.falloRuntime) {
         if (comportamiento_.falloRuntime) error_ = comportamiento_.errorRuntime;
         return;
     }
 
-    // Hot reload: si el fuente cambio en disco se recompila y se recarga.
-    if (ScriptRuntime::cambioElFuente(comportamiento_)) recargar(owner);
+    // Hot reload: en editor consulta mtime con throttle; en runtime exportado
+    // hotReloadHabilitado() es false y no toca disco.
+    if (cambioFuenteConThrottle()) {
+        recargar(owner);
+        checkFuenteInicializado_ = true;
+        ultimoCheckFuente_ = std::chrono::steady_clock::now();
+    }
     if (!comportamiento_.valido()) return;
 
     if (!arrancado_) {

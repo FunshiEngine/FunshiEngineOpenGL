@@ -475,6 +475,13 @@ int main() {
     // 7e. Script con campos vec3: carga sin depender de simbolos del motor.
     probarScriptConVec3(dir);
 
+    // 7f. Carga de script C++ precompilado sin fuente .cpp ni compilador.
+    probarScriptPrecompiladoSinCompilador(dir);
+
+    // 7g. Hot reload con STB_GNU_UNIQUE, dos instancias simultaneas y
+    //     compilacion concurrente single-flight.
+    probarHotReloadVersionadoYConcurrencia(dir);
+
     // 8. Limpieza.
     fs::remove_all(dir, ec);
 

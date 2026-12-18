@@ -18,7 +18,11 @@
 */
 #include "BackendKotlin.h"
 
+#include <atomic>
+#include <cstdint>
+
 #include "BackendJavaDetalle.h"
+#include "../ManifiestoScriptsPrecompilados.h"
 #include "ResolucionKotlin.h"
 #include "SdkKotlinEmbebido.h"
 
@@ -110,6 +114,31 @@ bool BackendKotlin::compilarYCargar(const std::string& fuente,
                                     ComportamientoCargado& salida,
                                     std::string& error) {
     std::error_code ec;
+    {
+        std::string dirPrecomp;
+        std::string errManifiesto;
+        const std::string dirBase =
+            ManifiestoScriptsPrecompilados::directorioBaseRuntime();
+        if (ManifiestoScriptsPrecompilados::buscarArtefacto(
+                dirBase, fuente, nombreClase, "kotlin",
+                MotorScript::versionRuntimeScript, dirPrecomp, errManifiesto)) {
+            const fs::path clasePath =
+                fs::path(dirPrecomp) / (nombreClase + ".class");
+            if (fs::is_regular_file(clasePath, ec) && !ec) {
+                if (!cargarClaseJvmEnComportamiento(dirPrecomp, nombreClase,
+                                                    fuente, "precompilado",
+                                                    "kotlin", true, salida,
+                                                    error))
+                    return false;
+                salida.precompilado = true;
+                return true;
+            }
+        } else if (!errManifiesto.empty()) {
+            error = errManifiesto;
+            return false;
+        }
+    }
+
     if (!fs::exists(fuente, ec)) {
         error = "El fuente Kotlin no existe:\n" + fuente;
         return false;
@@ -140,8 +169,13 @@ bool BackendKotlin::compilarYCargar(const std::string& fuente,
                     "\nInstala Kotlin o define FUNSHI_KOTLINC / KOTLIN_HOME.";
             return false;
         }
+        static std::atomic<std::uint64_t> contadorLogKotlin{1};
         const std::string logPath =
-            (fs::path(clasesDir).parent_path() / "kotlinc.log").string();
+            (fs::path(clasesDir).parent_path() /
+             ("kotlinc_" +
+              std::to_string(contadorLogKotlin.fetch_add(1, std::memory_order_relaxed)) +
+              ".log"))
+                .string();
         const std::vector<std::string> argv = {
             kotlinc, "-cp", clasesDir, "-d", clasesDir, fuente};
         if (Proceso::ejecutar(argv, logPath) != 0) {
