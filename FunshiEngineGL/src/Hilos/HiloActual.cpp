@@ -18,25 +18,24 @@
 */
 #include "HiloActual.h"
 
-#include <mutex>
+#include <atomic>
 #include <thread>
 
 namespace {
-std::mutex g_candadoHiloPrincipal;
+std::atomic<bool> g_hiloPrincipalFijado{false};
 std::thread::id g_hiloPrincipal;
 }  // namespace
 
 void Hilos::fijarHiloPrincipal() {
-    std::lock_guard<std::mutex> lock(g_candadoHiloPrincipal);
     g_hiloPrincipal = std::this_thread::get_id();
+    g_hiloPrincipalFijado.store(true, std::memory_order_release);
 }
 
 bool Hilos::esHiloPrincipal() {
-    std::lock_guard<std::mutex> lock(g_candadoHiloPrincipal);
+    if (!g_hiloPrincipalFijado.load(std::memory_order_acquire)) return false;
     return g_hiloPrincipal == std::this_thread::get_id();
 }
 
 bool Hilos::hiloPrincipalFijado() {
-    std::lock_guard<std::mutex> lock(g_candadoHiloPrincipal);
-    return g_hiloPrincipal != std::thread::id();
+    return g_hiloPrincipalFijado.load(std::memory_order_acquire);
 }

@@ -187,10 +187,10 @@ std::shared_ptr<Mesh> AssimpMeshLoader::load(const std::string& path) {
     }
 
     // aiProcess_PreTransformVertices colapsa nodos estaticos pero elimina los
-    // huesos y animaciones; solo se aplica cuando el modelo es estatico.
+    // huesos y animaciones; se aplica en RAM sobre la escena ya parseada sin
+    // reabrir ni volver a leer el archivo desde disco.
     if (!tieneHuesos) {
-        scene = importer.ReadFile(path,
-                                  flagsBase | aiProcess_PreTransformVertices);
+        scene = importer.ApplyPostProcessing(aiProcess_PreTransformVertices);
         if (!scene || (scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) ||
             !scene->mRootNode || scene->mNumMeshes == 0) {
             throw AssetLoadException(path, importer.GetErrorString());

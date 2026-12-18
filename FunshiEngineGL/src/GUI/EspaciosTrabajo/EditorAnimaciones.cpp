@@ -211,7 +211,6 @@ void EditorAnimaciones::asegurarTexturaPreview(const std::string& rutaTextura) {
     if (rutaAbs.empty()) return;
 
     int w = 0, h = 0, ch = 0;
-    stbi_set_flip_vertically_on_load(0);
     unsigned char* data = stbi_load(rutaAbs.c_str(), &w, &h, &ch, 4);
     if (!data || w <= 0 || h <= 0) {
         if (data) stbi_image_free(data);

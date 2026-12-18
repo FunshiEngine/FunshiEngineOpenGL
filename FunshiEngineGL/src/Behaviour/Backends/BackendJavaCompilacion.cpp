@@ -17,6 +17,9 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "BackendJavaDetalle.h"
+
+#include <atomic>
+#include <cstdint>
 #include "../ManifiestoScriptsPrecompilados.h"
 
 namespace {
@@ -206,8 +209,13 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
     std::string clasesDir;
     std::string sdkDir;
     if (!asegurarSdkJavaCompilado(clasesDir, sdkDir, error)) return false;
+    static std::atomic<std::uint64_t> contadorLogJava{1};
     const std::string logPath =
-        (fs::path(clasesDir).parent_path() / "javac.log").string();
+        (fs::path(clasesDir).parent_path() /
+         ("javac_" +
+          std::to_string(contadorLogJava.fetch_add(1, std::memory_order_relaxed)) +
+          ".log"))
+            .string();
 
     auto mtime = [](const std::string& r) {
         std::error_code e;

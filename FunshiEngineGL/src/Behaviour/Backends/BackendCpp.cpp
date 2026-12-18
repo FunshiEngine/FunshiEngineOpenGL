@@ -28,6 +28,7 @@
 #include "../../Configuracion/ProjectPaths.h"
 #include "../../FileManager/Procesos/Proceso.h"
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -267,8 +268,12 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
         // salida, y el contrato de CRT con el engine lo verifica el test de
         // esa suite. Sin shell (H-3 nivel 2): cada token va como argumento
         // propio y la salida la redirige Proceso por handles/fd.
+        static std::atomic<std::uint64_t> contadorLogCpp{1};
         const std::string logPath =
-            (std::filesystem::path(directorioCache()) / "compilar.log")
+            (std::filesystem::path(directorioCache()) /
+             ("compilar_" +
+              std::to_string(contadorLogCpp.fetch_add(1, std::memory_order_relaxed)) +
+              ".log"))
                 .string();
         CompilacionCpp::DatosComando datos;
         datos.compilador = compilador();

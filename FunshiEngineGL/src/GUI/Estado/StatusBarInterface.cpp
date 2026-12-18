@@ -28,6 +28,7 @@
 #include "../../EngineTime.h"
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../../Diagnosticos/RegistroDiagnosticos.h"
+#include "../../Hilos/MotorHilos.h"
 
 #include "../Widgets/Widgets.h"
 #include "../Widgets/Busqueda.h"
@@ -127,10 +128,33 @@ std::string claveLinea(const Linea& l) {
 std::vector<LineasConsola::Linea> StatusBarInterface::recogerLineas() {
     std::vector<Linea> lineas;
 
-    // Herramientas externas: informacion fija, sin hora.
+    // Herramientas externas: se sondean de forma asincrona en MotorHilos para
+    // no bloquear el primer frame al abrir la consola de registro.
     if (!toolchainListo_) {
-        toolchain_ = ScriptRuntime::estadoHerramientas();
-        toolchainListo_ = true;
+        bool recibido = false;
+        {
+            std::lock_guard<std::mutex> lock(toolchainAsync_->mtx);
+            if (toolchainAsync_->listo) {
+                toolchain_ = toolchainAsync_->datos;
+                toolchainListo_ = true;
+                toolchainEnCurso_ = false;
+                recibido = true;
+            }
+        }
+        if (!recibido && !toolchainEnCurso_) {
+            toolchainEnCurso_ = true;
+            auto estado = toolchainAsync_;
+            if (!MotorHilos::compartido().encolar([estado]() {
+                    const auto res = ScriptRuntime::estadoHerramientas();
+                    std::lock_guard<std::mutex> lock(estado->mtx);
+                    estado->datos = res;
+                    estado->listo = true;
+                })) {
+                toolchain_ = ScriptRuntime::estadoHerramientas();
+                toolchainListo_ = true;
+                toolchainEnCurso_ = false;
+            }
+        }
     }
     lineas.push_back(info(conFormato(Localizacion::tr(Texto::CompiladorC),
                                      toolchain_.compiladorCpp.empty()
@@ -293,6 +317,15 @@ void StatusBarInterface::dibujarBarraRegistro() {
 }
 
 const std::vector<LineasConsola::Linea>& StatusBarInterface::obtenerLineasCacheadas() {
+    if (!toolchainListo_ && toolchainAsync_) {
+        std::lock_guard<std::mutex> lock(toolchainAsync_->mtx);
+        if (toolchainAsync_->listo) {
+            toolchain_ = toolchainAsync_->datos;
+            toolchainListo_ = true;
+            toolchainEnCurso_ = false;
+            ++revisionEstadoLocal_;
+        }
+    }
     const std::uint64_t revDiag = RegistroDiagnosticos::global().revision();
     const std::size_t idiomaActual = Localizacion::idiomaActual();
     const auto ahora = std::chrono::steady_clock::now();

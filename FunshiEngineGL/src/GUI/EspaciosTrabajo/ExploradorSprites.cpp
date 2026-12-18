@@ -27,6 +27,7 @@
 #include <stb_image/stb_image.h>
 
 #include "../../Configuracion/EditorConfig.h"
+#include "../../Hilos/MotorHilos.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
 #include "../Widgets/Widgets.h"
@@ -39,6 +40,12 @@ namespace fs = std::filesystem;
 ExploradorSprites::~ExploradorSprites() { liberarMiniaturas(); }
 
 void ExploradorSprites::liberarMiniaturas() {
+    if (asyncEstado_) {
+        asyncEstado_->generacion.fetch_add(1, std::memory_order_release);
+        std::lock_guard<std::mutex> lock(asyncEstado_->mtx);
+        asyncEstado_->listas.clear();
+    }
+    miniaturasEnCurso_.clear();
     if (miniaturas_.empty()) return;
     auto& backend = Rendering::Backend::activeBackend();
     for (auto& par : miniaturas_) {
@@ -107,32 +114,111 @@ void ExploradorSprites::recargarEntradas() {
         raizAssets_, carpetaActual_, std::string(filtro_));
 }
 
+void ExploradorSprites::drenarMiniaturasListas() {
+    if (!asyncEstado_) return;
+    const std::uint64_t genActual =
+        asyncEstado_->generacion.load(std::memory_order_acquire);
+    constexpr int kMaxUploadsPorFrame = 6;
+    int subidas = 0;
+    auto& backend = Rendering::Backend::activeBackend();
+    while (subidas < kMaxUploadsPorFrame) {
+        MiniaturaDecodificada item;
+        {
+            std::lock_guard<std::mutex> lock(asyncEstado_->mtx);
+            if (asyncEstado_->listas.empty()) break;
+            item = std::move(asyncEstado_->listas.front());
+            asyncEstado_->listas.pop_front();
+        }
+        miniaturasEnCurso_.erase(item.ruta);
+        if (item.generacion != genActual) continue;
+        if (miniaturas_.find(item.ruta) != miniaturas_.end()) continue;
+
+        Rendering::Backend::Handle handle = Rendering::Backend::kInvalidHandle;
+        if (!item.pixeles.empty() && item.ancho > 0 && item.alto > 0) {
+            Rendering::Backend::Image2D img;
+            img.width = item.ancho;
+            img.height = item.alto;
+            img.pixels = item.pixeles.data();
+            img.format = Rendering::Backend::TextureFormat::RGBA8;
+            img.filter = Rendering::Backend::TextureFilter::Nearest;
+            img.clampToEdge = true;
+            handle = backend.createTexture2D(img);
+        }
+        miniaturas_.emplace(item.ruta, handle);
+        ++subidas;
+    }
+}
+
 Rendering::Backend::Handle ExploradorSprites::obtenerMiniatura(
     const std::string& rutaAbsoluta) {
     auto it = miniaturas_.find(rutaAbsoluta);
     if (it != miniaturas_.end()) return it->second;
 
-    int w = 0, h = 0, ch = 0;
-    stbi_set_flip_vertically_on_load(0);
-    unsigned char* data = stbi_load(rutaAbsoluta.c_str(), &w, &h, &ch, 4);
-    Rendering::Backend::Handle handle = Rendering::Backend::kInvalidHandle;
-    if (data && w > 0 && h > 0) {
-        Rendering::Backend::Image2D img;
-        img.width = w;
-        img.height = h;
-        img.pixels = data;
-        img.format = Rendering::Backend::TextureFormat::RGBA8;
-        img.filter = Rendering::Backend::TextureFilter::Nearest;
-        img.clampToEdge = true;
-        handle = Rendering::Backend::activeBackend().createTexture2D(img);
+    if (!miniaturasEnCurso_.insert(rutaAbsoluta).second) {
+        return Rendering::Backend::kInvalidHandle;
     }
-    if (data) stbi_image_free(data);
-    miniaturas_.emplace(rutaAbsoluta, handle);
-    return handle;
+
+    auto estado = asyncEstado_;
+    const std::uint64_t gen =
+        estado->generacion.load(std::memory_order_acquire);
+    const std::string rutaCopia = rutaAbsoluta;
+    const bool encolada = MotorHilos::compartido().encolar(
+        [estado, gen, rutaCopia]() {
+            if (estado->generacion.load(std::memory_order_acquire) != gen) return;
+            int w = 0, h = 0, ch = 0;
+            unsigned char* data = stbi_load(rutaCopia.c_str(), &w, &h, &ch, 4);
+            MiniaturaDecodificada out;
+            out.ruta = rutaCopia;
+            out.generacion = gen;
+            if (data && w > 0 && h > 0) {
+                constexpr int kMaxLado = 128;
+                if (w > kMaxLado || h > kMaxLado) {
+                    const float escala =
+                        std::min(static_cast<float>(kMaxLado) / static_cast<float>(w),
+                                 static_cast<float>(kMaxLado) / static_cast<float>(h));
+                    const int nw = std::max(1, static_cast<int>(w * escala));
+                    const int nh = std::max(1, static_cast<int>(h * escala));
+                    out.ancho = nw;
+                    out.alto = nh;
+                    out.pixeles.resize(static_cast<std::size_t>(nw) *
+                                       static_cast<std::size_t>(nh) * 4u);
+                    for (int y = 0; y < nh; ++y) {
+                        const int sy = std::min(h - 1, (y * h) / nh);
+                        for (int x = 0; x < nw; ++x) {
+                            const int sx = std::min(w - 1, (x * w) / nw);
+                            const std::size_t srcOff =
+                                (static_cast<std::size_t>(sy) * static_cast<std::size_t>(w) +
+                                 static_cast<std::size_t>(sx)) * 4u;
+                            const std::size_t dstOff =
+                                (static_cast<std::size_t>(y) * static_cast<std::size_t>(nw) +
+                                 static_cast<std::size_t>(x)) * 4u;
+                            for (std::size_t c = 0; c < 4; ++c) {
+                                out.pixeles[dstOff + c] = data[srcOff + c];
+                            }
+                        }
+                    }
+                } else {
+                    out.ancho = w;
+                    out.alto = h;
+                    const std::size_t bytes =
+                        static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4u;
+                    out.pixeles.assign(data, data + bytes);
+                }
+            }
+            if (data) stbi_image_free(data);
+            if (estado->generacion.load(std::memory_order_acquire) != gen) return;
+            std::lock_guard<std::mutex> lock(estado->mtx);
+            estado->listas.push_back(std::move(out));
+        });
+    if (!encolada) {
+        miniaturasEnCurso_.erase(rutaAbsoluta);
+    }
+    return Rendering::Backend::kInvalidHandle;
 }
 
 bool ExploradorSprites::dibujar(ExploradorSpritesDatos::Resultado& out) {
     out = {};
+    drenarMiniaturasListas();
     const std::string titulo =
         std::string(tr(Texto::ExplorarSprites)) + "###ExploradorSprites";
     if (abrirPendiente_) {

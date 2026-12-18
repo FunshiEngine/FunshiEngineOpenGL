@@ -18,6 +18,7 @@
 */
 #include "MainDetalle.h"
 #include "GUI/Tema/Escala.h"
+#include "Hilos/MotorHilos.h"
 #include <algorithm>
 
 // Bucle principal del editor.
@@ -369,6 +370,9 @@ int cerrarEditor(ContextoEditor& c) {
     mainMenu = nullptr;
     treeFilesInterface = nullptr;
     contentFolderInterface = nullptr;
+
+    // Drenar y cerrar el pool compartido de tareas antes de apagar WebUI/GL.
+    MotorHilos::apagarCompartido();
 
     // Apagado del motor web (CefShutdown): despues de destruir GameScene
     // (que libera las vistas) y antes de cerrar ImGui y la ventana GL.

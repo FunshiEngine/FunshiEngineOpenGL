@@ -19,8 +19,14 @@
 #ifndef GUI_ESPACIOS_TRABAJO_EXPLORADOR_SPRITES_H
 #define GUI_ESPACIOS_TRABAJO_EXPLORADOR_SPRITES_H
 
+#include <atomic>
+#include <cstdint>
+#include <deque>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "ExploradorSpritesDatos.h"
@@ -52,7 +58,21 @@ public:
     void reiniciarProyecto();
 
 private:
+    struct MiniaturaDecodificada {
+        std::string ruta;
+        std::uint64_t generacion = 0;
+        int ancho = 0;
+        int alto = 0;
+        std::vector<unsigned char> pixeles;
+    };
+    struct EstadoMiniaturasAsync {
+        std::mutex mtx;
+        std::deque<MiniaturaDecodificada> listas;
+        std::atomic<std::uint64_t> generacion{1};
+    };
+
     void recargarEntradas();
+    void drenarMiniaturasListas();
     Rendering::Backend::Handle obtenerMiniatura(const std::string& rutaAbsoluta);
 
     bool abrirPendiente_ = false;
@@ -70,6 +90,9 @@ private:
     int filas_ = 1;
 
     std::unordered_map<std::string, Rendering::Backend::Handle> miniaturas_;
+    std::unordered_set<std::string> miniaturasEnCurso_;
+    std::shared_ptr<EstadoMiniaturasAsync> asyncEstado_ =
+        std::make_shared<EstadoMiniaturasAsync>();
 };
 
 #endif  // GUI_ESPACIOS_TRABAJO_EXPLORADOR_SPRITES_H

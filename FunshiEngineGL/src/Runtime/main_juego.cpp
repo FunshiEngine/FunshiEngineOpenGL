@@ -48,6 +48,7 @@
 #include "../Input/EditorInput.h"
 #include "../GUI/Estado/EstadoInterfazImGui.h"
 #include "../Hilos/HiloActual.h"
+#include "../Hilos/MotorHilos.h"
 #include "../Rendering/Backend/IRenderBackend.h"
 #include "../Rendering/Cielo/FondoEscena.h"
 #include "../Behaviour/ScriptRuntime.h"
@@ -376,6 +377,8 @@ int EjecutarJuego(int argc, char* argv[]) {
     input = nullptr;
     delete scene;
     scene = nullptr;
+
+    MotorHilos::apagarCompartido();
 
 #ifdef FUNSHI_CEF
     WebUIRuntime::apagar();

@@ -25,6 +25,8 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -44,7 +46,15 @@ private:
     std::size_t total_ = 0;
     std::vector<ScriptRuntime::ResultadoCarga> resultados_;
     bool toolchainListo_ = false;
+    bool toolchainEnCurso_ = false;
     ScriptRuntime::EstadoHerramientas toolchain_;
+    struct EstadoToolchainAsync {
+        std::mutex mtx;
+        bool listo = false;
+        ScriptRuntime::EstadoHerramientas datos;
+    };
+    std::shared_ptr<EstadoToolchainAsync> toolchainAsync_ =
+        std::make_shared<EstadoToolchainAsync>();
     // Mensaje temporal para feedback (p. ej. exportacion).
     std::string mensajeTemporal_;
     float temporizadorMensaje_ = 0.0f;
