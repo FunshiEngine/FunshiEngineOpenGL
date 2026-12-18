@@ -171,10 +171,10 @@ GUIManager::GUIManager(GLFWwindow* window)
     tokensEventosEditor_.push_back(eventosEditor.subscribe([this](const EditorEvent& ev) {
         if (ev.type == EditorEventType::AbrirEnAnimaciones && editorAnimacionesGUI) {
             if (!ev.ruta.empty()) {
-                editorAnimacionesGUI->abrirArchivo(ev.ruta);
+                editorAnimacionesGUI->solicitarAbrirArchivo(ev.ruta);
             } else if (ev.objeto && scene_) {
                 if (GameObject* go = scene_->resolver(ev.objeto)) {
-                    editorAnimacionesGUI->abrirParaObjeto(go);
+                    editorAnimacionesGUI->solicitarAbrirParaObjeto(go);
                 }
             }
             setEspacioActivo(EspacioTrabajoEditor::Animaciones);

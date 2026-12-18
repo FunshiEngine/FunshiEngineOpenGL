@@ -36,6 +36,36 @@ public:
     // Abre un archivo .animgraph.json desde disco.
     bool abrirArchivo(const std::string& rutaAbsoluta);
 
+    enum class AccionPendienteGrafo {
+        Ninguna,
+        NuevoGrafo,
+        AbrirArchivo,
+        AbrirObjeto
+    };
+
+    enum class ModoConfirmacionGrafo {
+        EjecutarDirecto,
+        ConfirmarNuevo,
+        GuardarODescartar
+    };
+
+    static ModoConfirmacionGrafo evaluarConfirmacion(
+        bool sucio, bool vacioPorDefecto,
+        AccionPendienteGrafo accion) noexcept;
+
+    // Solicitudes protegidas: muestran modal de confirmacion si hay cambios sin
+    // guardar o si "Nuevo" reemplazaria un diagrama existente.
+    void solicitarNuevoGrafo();
+    void solicitarAbrirArchivo(const std::string& rutaAbsoluta);
+    void solicitarAbrirParaObjeto(GameObject* objeto);
+
+    AccionPendienteGrafo accionPendiente() const noexcept {
+        return accionPendiente_;
+    }
+    bool modalConfirmacionPendiente() const noexcept {
+        return abrirModalConfirmar_;
+    }
+
     // Dibuja el espacio de trabajo ocupando el rectangulo indicado (debajo de
     // la barra superior del editor).
     void renderizarPantallaCompleta(float x, float y, float ancho, float alto);
@@ -62,6 +92,10 @@ private:
     void liberarTexturaPreview();
     void sincronizarPreviewMaquina(bool reiniciar = false);
     void marcarSucio();
+    bool grafoEsVacioPorDefecto() const noexcept;
+    void limpiarEstadoInteraccion() noexcept;
+    void ejecutarAccionPendiente();
+    void dibujarModales();
 
     SceneRegistry* scene_ = nullptr;
     int objetoVinculadoId_ = -1;
@@ -87,6 +121,13 @@ private:
     float menuContextoPosX_ = 120.0f;
     float menuContextoPosY_ = 120.0f;
     int menuContextoNodoId_ = 0;
+
+    // Proteccion contra perdida de cambios y confirmacion de "Nuevo"
+    AccionPendienteGrafo accionPendiente_ = AccionPendienteGrafo::Ninguna;
+    std::string rutaPendiente_;
+    int objetoPendienteId_ = -1;
+    bool abrirModalConfirmar_ = false;
+    bool modalSoloConfirmarNuevo_ = false;
 
     // Nuevo parametro
     char nuevoParamNombre_[64] = "corriendo";

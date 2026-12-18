@@ -18,6 +18,7 @@
 #include "Assets/Imagenes/TextureManager.h"
 #include "Configuracion/EditorConfig.h"
 #include "Events/EventBus.h"
+#include "GUI/EspaciosTrabajo/EditorAnimaciones.h"
 #include "GUI/EspaciosTrabajo/ExploradorSpritesDatos.h"
 #include "GUI/SceneGUI/SceneObjectTree.h"
 #include "Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
@@ -395,6 +396,52 @@ void probarExploradorSpritesDatos(const fs::path& dir) {
               "Ctrl+clic alterna la pertenencia del sprite en la seleccion");
 }
 
+void probarConfirmacionNuevoAnimaciones(const fs::path& dir) {
+    using Accion = EditorAnimaciones::AccionPendienteGrafo;
+    using Modo = EditorAnimaciones::ModoConfirmacionGrafo;
+
+    VERIFICAR(EditorAnimaciones::evaluarConfirmacion(false, true, Accion::NuevoGrafo) ==
+                  Modo::EjecutarDirecto,
+              "Nuevo sobre diagrama vacio limpio ejecuta directo");
+    VERIFICAR(EditorAnimaciones::evaluarConfirmacion(false, false, Accion::NuevoGrafo) ==
+                  Modo::ConfirmarNuevo,
+              "Nuevo sobre diagrama cargado pide confirmacion");
+    VERIFICAR(EditorAnimaciones::evaluarConfirmacion(true, true, Accion::NuevoGrafo) ==
+                  Modo::GuardarODescartar,
+              "Nuevo con cambios sin guardar pide guardar o descartar");
+    VERIFICAR(EditorAnimaciones::evaluarConfirmacion(true, false, Accion::AbrirArchivo) ==
+                  Modo::GuardarODescartar,
+              "Abrir otro archivo con cambios sin guardar pide guardar o descartar");
+    VERIFICAR(EditorAnimaciones::evaluarConfirmacion(false, false, Accion::AbrirArchivo) ==
+                  Modo::EjecutarDirecto,
+              "Abrir otro archivo sin cambios pendientes ejecuta directo");
+    VERIFICAR(EditorAnimaciones::evaluarConfirmacion(true, false, Accion::AbrirObjeto) ==
+                  Modo::GuardarODescartar,
+              "Cambiar de objeto con cambios sin guardar pide confirmacion");
+
+    // Prueba de integracion sobre EditorAnimaciones con archivo real en disco.
+    const std::string ruta = (dir / "confirmar_nuevo.animgraph.json").string();
+    GrafoAnimacion g = GrafoAnimacion::crearPorDefecto("Heroe");
+    EstadoAnimacion correr;
+    correr.id = g.siguienteIdEstado();
+    correr.nombre = "Correr";
+    g.estados.push_back(correr);
+    std::string err;
+    VERIFICAR(guardarGrafoAnimacionAJson(ruta, g, err),
+              "guarda diagrama para prueba de confirmacion Nuevo");
+
+    EditorAnimaciones editor;
+    VERIFICAR(editor.abrirArchivo(ruta), "abre diagrama en EditorAnimaciones");
+    VERIFICAR(editor.rutaAbierta() == ruta && !editor.tieneCambiosSinGuardar(),
+              "diagrama abierto queda limpio con ruta registrada");
+
+    editor.solicitarNuevoGrafo();
+    VERIFICAR(editor.modalConfirmacionPendiente() &&
+                  editor.accionPendiente() == Accion::NuevoGrafo &&
+                  editor.rutaAbierta() == ruta,
+              "solicitarNuevoGrafo no borra el diagrama abierto sin confirmar");
+}
+
 }  // namespace
 
 int main() {
@@ -404,6 +451,7 @@ int main() {
     probarLienzoSpriteYPng(dir);
     probarInvalidacionTexturasYArbol();
     probarExploradorSpritesDatos(dir);
+    probarConfirmacionNuevoAnimaciones(dir);
 
     std::error_code ec;
     fs::remove_all(dir, ec);

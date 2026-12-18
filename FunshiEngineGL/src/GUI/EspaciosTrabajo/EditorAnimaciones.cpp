@@ -276,6 +276,7 @@ void EditorAnimaciones::marcarSucio() {
 }
 
 void EditorAnimaciones::nuevoGrafo(TipoEstadoAnimacion tipoInicial) {
+    limpiarEstadoInteraccion();
     grafo_ = GrafoAnimacion::crearPorDefecto("Controlador");
     if (!grafo_.estados.empty()) {
         grafo_.estados[0].tipo = tipoInicial;
@@ -359,6 +360,7 @@ bool EditorAnimaciones::abrirArchivo(const std::string& rutaAbsoluta) {
         mensajeEsError_ = true;
         return false;
     }
+    limpiarEstadoInteraccion();
     grafo_ = std::move(cargado);
     rutaAbierta_ = rutaAbsoluta;
     const std::string base = quitarSufijoGrafo(fs::path(rutaAbsoluta).filename().string());
@@ -674,6 +676,7 @@ void EditorAnimaciones::renderizarPantallaCompleta(float x, float y, float ancho
             }
             refrescarArchivosProyecto();
         }
+        dibujarModales();
     }
     ImGui::End();
     Widgets::terminarEstilo();
@@ -696,7 +699,7 @@ void EditorAnimaciones::dibujarBarraSuperior() {
     }
 
     ImGui::SameLine(0.0f, Ui::px(10.0f));
-    if (ImGui::Button("Nuevo")) nuevoGrafo();
+    if (ImGui::Button("Nuevo")) solicitarNuevoGrafo();
     ImGui::SameLine();
     if (Widgets::botonPrincipal("Guardar (Ctrl+S)", ImVec2(Ui::px(124.0f), 0.0f)))
         guardarActual();
@@ -759,7 +762,7 @@ void EditorAnimaciones::dibujarPanelIzquierdo(float /*ancho*/) {
                         std::string label = std::string(o->inputName) + " (#" +
                                             std::to_string(o->getId()) + ")";
                         if (ImGui::Selectable(label.c_str(), sel)) {
-                            abrirParaObjeto(o);
+                            solicitarAbrirParaObjeto(o);
                         }
                     }
                     pos = (pos == objs->last()) ? nullptr : objs->next(pos);
@@ -806,7 +809,7 @@ void EditorAnimaciones::dibujarPanelIzquierdo(float /*ancho*/) {
                 const ImVec2 fin(ini.x + anchoFila, ini.y + alto);
                 if (ImGui::InvisibleButton("##itemGrafo",
                                            ImVec2(std::max(1.0f, anchoFila), alto))) {
-                    abrirArchivo(ruta);
+                    solicitarAbrirArchivo(ruta);
                 }
                 const bool encima = ImGui::IsItemHovered();
                 Widgets::fondoFila(ini, fin, sel, encima);
