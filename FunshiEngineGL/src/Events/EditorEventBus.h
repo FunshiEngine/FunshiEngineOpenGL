@@ -19,15 +19,15 @@
 #ifndef EDITOR_EVENT_BUS_H
 #define EDITOR_EVENT_BUS_H
 
-#include <functional>
-#include <string>
-#include <unordered_map>
 #include <cstddef>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
 
 #include "../Configuracion/Apariencia.h"
 #include "../Configuracion/AtajosTecladoEditor.h"
-
-class GameObject;
+#include "../Objetos/ObjetoHandle.h"
 
 // Canal tipado de GUI interna (ARQUITECTURA_ESTADOS_GUI.md, §4.2B Fase 2).
 // Complementa al EventBus de escena (src/Events/EventBus.h), que sigue atado
@@ -63,9 +63,9 @@ enum class EditorEventType {
 struct EditorEvent {
     EditorEventType type = EditorEventType::AparienciaCambio;
 
-    // Para VentanaEstadoCambio / VentanaActivaCambio: nombre de ventana (dato
-    // de GUIManager, no de la escena) y el estado abierto/cerrado nuevo.
-    const char* nombreVentana = nullptr;
+    // Para VentanaEstadoCambio / VentanaActivaCambio: nombre de ventana y
+    // nuevo estado de visibilidad.
+    std::string nombreVentana;
     bool abierta = false;
 
     // Para IdiomaCambio: codigo de idioma (Espanol/English). Las etiquetas
@@ -89,13 +89,11 @@ struct EditorEvent {
     // 1.0 = maximo).
     float volumen = 1.0f;
 
-    // Para CamaraActivaCambio: puntero NO propietario al GameObject camara
-    // (igual que SceneEvent.object, pero semantica: «cambio la camara activa»,
-    // no «se selecciono un objeto»). nullptr = camara automatica.
-    GameObject* camara = nullptr;
+    // Para CamaraActivaCambio: handle de runtime de la camara (vacio = automatica).
+    ObjetoHandle camara{};
 
-    // Para AbrirEnAnimaciones: objeto opcional con animador.
-    GameObject* objeto = nullptr;
+    // Para AbrirEnAnimaciones: handle de runtime del objeto con animador.
+    ObjetoHandle objeto{};
 
     // Para AparienciaCambio: el perfil COMPLETO (tema, B/N, acento y fondo).
     // Se transporta por valor como un DTO puro, sin punteros a la escena.
@@ -114,6 +112,7 @@ struct EditorEvent {
 // subscribe() devuelve un token para unsubscribe (mismo contrato que EventBus).
 class EditorEventBus {
 public:
+    static constexpr int kMaxProfundidadEmision = 16;
     using Callback = std::function<void(const EditorEvent&)>;
 
     EditorEventBus() = default;
@@ -122,15 +121,21 @@ public:
     EditorEventBus(const EditorEventBus&) = delete;
     EditorEventBus& operator=(const EditorEventBus&) = delete;
 
-    size_t subscribe(Callback callback);
+    std::size_t subscribe(Callback callback);
 
-    void unsubscribe(size_t token);
+    void unsubscribe(std::size_t token);
 
     void publish(const EditorEvent& event);
 
 private:
-    std::unordered_map<size_t, Callback> listeners;
-    size_t nextToken = 1;
+    struct Entrada {
+        Callback callback;
+        bool activa = true;
+    };
+
+    std::map<std::size_t, std::shared_ptr<Entrada>> listeners_;
+    std::size_t nextToken_ = 1u;
+    int profundidadEmision_ = 0;
 };
 
 #endif // EDITOR_EVENT_BUS_H

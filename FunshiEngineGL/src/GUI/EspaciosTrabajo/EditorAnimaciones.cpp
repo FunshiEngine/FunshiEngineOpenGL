@@ -16,12 +16,15 @@
 #include <imgui.h>
 #include <stb_image/stb_image.h>
 
+#include "../../Animacion/GeometriaGrafoAnimacion.h"
+#include "../../Assets/Mallas/Mesh.h"
 #include "../../Configuracion/EditorConfig.h"
 #include "../../Configuracion/ProjectPaths.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "../../Objetos/Componentes/Juego2D/Animador2D.h"
+#include "../../Objetos/Componentes/Render/Model.h"
 #include "../../Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../../Objetos/GameObject.h"
 #include "../../Scenes/Registro/SceneRegistry.h"
@@ -100,59 +103,29 @@ const char* nombreOperador(OperadorCondicionAnim op) {
     return "==";
 }
 
-float distanciaPuntoSegmento(ImVec2 p, ImVec2 a, ImVec2 b) {
-    const float vx = b.x - a.x;
-    const float vy = b.y - a.y;
-    const float len2 = vx * vx + vy * vy;
-    if (len2 < 1e-4f) {
-        const float dx = p.x - a.x;
-        const float dy = p.y - a.y;
-        return std::sqrt(dx * dx + dy * dy);
-    }
-    float t = ((p.x - a.x) * vx + (p.y - a.y) * vy) / len2;
-    t = std::clamp(t, 0.0f, 1.0f);
-    const float px = a.x + t * vx;
-    const float py = a.y + t * vy;
-    return std::sqrt((p.x - px) * (p.x - px) + (p.y - py) * (p.y - py));
+void dibujarPuntaFlecha(ImDrawList* dl, ImVec2 punta,
+                        GeometriaGrafoAnimacion::Vec2Anim tangente,
+                        ImU32 color, float tamano) {
+    const float tx = tangente.x;
+    const float ty = tangente.y;
+    const ImVec2 nx(-ty, tx);
+    const ImVec2 pA(punta.x - tx * tamano + nx.x * (tamano * 0.52f),
+                    punta.y - ty * tamano + nx.y * (tamano * 0.52f));
+    const ImVec2 pB(punta.x - tx * tamano - nx.x * (tamano * 0.52f),
+                    punta.y - ty * tamano - nx.y * (tamano * 0.52f));
+    dl->AddTriangleFilled(punta, pA, pB, color);
 }
 
-ImVec2 evaluarBezier(ImVec2 p0, ImVec2 p1, ImVec2 p2, ImVec2 p3, float t) {
-    const float u = 1.0f - t;
-    const float tt = t * t;
-    const float uu = u * u;
-    const float uuu = uu * u;
-    const float ttt = tt * t;
-    return ImVec2(uuu * p0.x + 3.0f * uu * t * p1.x + 3.0f * u * tt * p2.x + ttt * p3.x,
-                  uuu * p0.y + 3.0f * uu * t * p1.y + 3.0f * u * tt * p2.y + ttt * p3.y);
-}
-
-void dibujarFlecha(ImDrawList* dl, ImVec2 desde, ImVec2 hacia, ImU32 color,
-                   float grosor) {
-    const float dx = hacia.x - desde.x;
-    const float dy = hacia.y - desde.y;
-    const float len = std::sqrt(dx * dx + dy * dy);
-    const float curva = std::clamp(len * 0.35f, 40.0f, 140.0f);
-    const ImVec2 p1(desde.x + curva, desde.y);
-    const ImVec2 p2(hacia.x - curva, hacia.y);
-    dl->AddBezierCubic(desde, p1, p2, hacia, color, grosor);
-
-    // Punta de flecha en el punto medio (t = 0.55) y en la llegada.
-    const ImVec2 a = evaluarBezier(desde, p1, p2, hacia, 0.50f);
-    const ImVec2 b = evaluarBezier(desde, p1, p2, hacia, 0.56f);
-    float tx = b.x - a.x;
-    float ty = b.y - a.y;
-    const float tlen = std::sqrt(tx * tx + ty * ty);
-    if (tlen > 1e-4f) {
-        tx /= tlen;
-        ty /= tlen;
-        const float sz = 7.5f + grosor;
-        const ImVec2 nx(-ty, tx);
-        const ImVec2 pA(b.x - tx * sz + nx.x * (sz * 0.55f),
-                        b.y - ty * sz + nx.y * (sz * 0.55f));
-        const ImVec2 pB(b.x - tx * sz - nx.x * (sz * 0.55f),
-                        b.y - ty * sz - nx.y * (sz * 0.55f));
-        dl->AddTriangleFilled(b, pA, pB, color);
-    }
+void dibujarArcoCuadratico(ImDrawList* dl, ImVec2 pIni, ImVec2 ctrl,
+                           ImVec2 pFin, ImVec2 pMid,
+                           GeometriaGrafoAnimacion::Vec2Anim tangMid,
+                           GeometriaGrafoAnimacion::Vec2Anim tangFin,
+                           ImU32 color, float grosor, float escalaFlecha) {
+    dl->AddBezierQuadratic(pIni, ctrl, pFin, color, grosor, 24);
+    const float szMid = (6.8f + grosor * 0.7f) * escalaFlecha;
+    const float szFin = (7.4f + grosor * 0.7f) * escalaFlecha;
+    dibujarPuntaFlecha(dl, pMid, tangMid, color, szMid);
+    dibujarPuntaFlecha(dl, pFin, tangFin, color, szFin);
 }
 
 bool tieneAlgunAnimador(GameObject* obj) {
@@ -238,7 +211,6 @@ void EditorAnimaciones::asegurarTexturaPreview(const std::string& rutaTextura) {
     if (rutaAbs.empty()) return;
 
     int w = 0, h = 0, ch = 0;
-    stbi_set_flip_vertically_on_load(0);
     unsigned char* data = stbi_load(rutaAbs.c_str(), &w, &h, &ch, 4);
     if (!data || w <= 0 || h <= 0) {
         if (data) stbi_image_free(data);
@@ -275,7 +247,42 @@ void EditorAnimaciones::marcarSucio() {
     sincronizarPreviewMaquina(false);
 }
 
+TipoEstadoAnimacion EditorAnimaciones::tipoPorDefectoProyecto() const noexcept {
+    return dimensionProyecto_ == DimensionProyecto::DosD
+               ? TipoEstadoAnimacion::Sprite2D
+               : TipoEstadoAnimacion::Esqueletico;
+}
+
+void EditorAnimaciones::configurarProyecto(const std::string& raizAssets,
+                                           DimensionProyecto dimension) {
+    dimensionProyecto_ = dimension;
+    objetoVinculadoId_ = -1;
+    accionPendiente_ = AccionPendienteGrafo::Ninguna;
+    rutaPendiente_.clear();
+    objetoPendienteId_ = -1;
+    abrirModalConfirmar_ = false;
+    modalSoloConfirmarNuevo_ = false;
+    filtroGrafos_[0] = '\0';
+    liberarTexturaPreview();
+    exploradorSprites_.reiniciarProyecto();
+    nuevoGrafo(tipoPorDefectoProyecto());
+    raizProyectoEscaneada_ = raizAssets;
+    archivosEscaneados_ = false;
+    refrescarArchivosProyecto();
+}
+
+void EditorAnimaciones::setDimensionProyecto(DimensionProyecto dimension) {
+    dimensionProyecto_ = dimension;
+    if (grafoEsVacioPorDefecto() && !grafo_.estados.empty()) {
+        grafo_.estados[0].tipo = tipoPorDefectoProyecto();
+        sincronizarPreviewMaquina(true);
+    }
+}
+
+void EditorAnimaciones::nuevoGrafo() { nuevoGrafo(tipoPorDefectoProyecto()); }
+
 void EditorAnimaciones::nuevoGrafo(TipoEstadoAnimacion tipoInicial) {
+    limpiarEstadoInteraccion();
     grafo_ = GrafoAnimacion::crearPorDefecto("Controlador");
     if (!grafo_.estados.empty()) {
         grafo_.estados[0].tipo = tipoInicial;
@@ -359,6 +366,7 @@ bool EditorAnimaciones::abrirArchivo(const std::string& rutaAbsoluta) {
         mensajeEsError_ = true;
         return false;
     }
+    limpiarEstadoInteraccion();
     grafo_ = std::move(cargado);
     rutaAbierta_ = rutaAbsoluta;
     const std::string base = quitarSufijoGrafo(fs::path(rutaAbsoluta).filename().string());
@@ -474,7 +482,10 @@ void EditorAnimaciones::refrescarArchivosProyecto() {
     archivosClip_.clear();
     archivosEscaneados_ = true;
 
-    const std::string raiz = EditorConfig::raizAssetsFijada();
+    const std::string raiz = !raizProyectoEscaneada_.empty()
+                                 ? raizProyectoEscaneada_
+                                 : EditorConfig::raizAssetsFijada();
+    raizProyectoEscaneada_ = raiz;
     if (raiz.empty()) return;
     std::error_code ec;
     if (!fs::is_directory(raiz, ec)) return;
@@ -557,7 +568,15 @@ void EditorAnimaciones::actualizarPreview(float dt) {
 
 void EditorAnimaciones::renderizarPantallaCompleta(float x, float y, float ancho,
                                                    float alto) {
-    if (!archivosEscaneados_) refrescarArchivosProyecto();
+    const std::string raizActual = EditorConfig::raizAssetsFijada();
+    if (!archivosEscaneados_ ||
+        (!raizActual.empty() && raizActual != raizProyectoEscaneada_)) {
+        if (!raizActual.empty() && raizActual != raizProyectoEscaneada_) {
+            configurarProyecto(raizActual, dimensionProyecto_);
+        } else {
+            refrescarArchivosProyecto();
+        }
+    }
 
     actualizarPreview(ImGui::GetIO().DeltaTime);
 
@@ -674,6 +693,7 @@ void EditorAnimaciones::renderizarPantallaCompleta(float x, float y, float ancho
             }
             refrescarArchivosProyecto();
         }
+        dibujarModales();
     }
     ImGui::End();
     Widgets::terminarEstilo();
@@ -696,7 +716,7 @@ void EditorAnimaciones::dibujarBarraSuperior() {
     }
 
     ImGui::SameLine(0.0f, Ui::px(10.0f));
-    if (ImGui::Button("Nuevo")) nuevoGrafo();
+    if (ImGui::Button("Nuevo")) solicitarNuevoGrafo();
     ImGui::SameLine();
     if (Widgets::botonPrincipal("Guardar (Ctrl+S)", ImVec2(Ui::px(124.0f), 0.0f)))
         guardarActual();
@@ -759,7 +779,7 @@ void EditorAnimaciones::dibujarPanelIzquierdo(float /*ancho*/) {
                         std::string label = std::string(o->inputName) + " (#" +
                                             std::to_string(o->getId()) + ")";
                         if (ImGui::Selectable(label.c_str(), sel)) {
-                            abrirParaObjeto(o);
+                            solicitarAbrirParaObjeto(o);
                         }
                     }
                     pos = (pos == objs->last()) ? nullptr : objs->next(pos);
@@ -806,7 +826,7 @@ void EditorAnimaciones::dibujarPanelIzquierdo(float /*ancho*/) {
                 const ImVec2 fin(ini.x + anchoFila, ini.y + alto);
                 if (ImGui::InvisibleButton("##itemGrafo",
                                            ImVec2(std::max(1.0f, anchoFila), alto))) {
-                    abrirArchivo(ruta);
+                    solicitarAbrirArchivo(ruta);
                 }
                 const bool encima = ImGui::IsItemHovered();
                 Widgets::fondoFila(ini, fin, sel, encima);
@@ -1021,26 +1041,159 @@ void EditorAnimaciones::dibujarCanvasCentral() {
     const ImU32 colTextoAtenuado = ImGui::GetColorU32(ImGuiCol_TextDisabled);
     const float radioNodo = Ui::px(6.0f);
 
-    // 1) Dibujar transiciones
-    for (const TransicionAnimacion& tr : grafo_.transiciones) {
-        ImVec2 aMin, aMax, bMin, bMax;
-        if (!rectNodo(tr.desdeId, aMin, aMax) || !rectNodo(tr.haciaId, bMin, bMax))
-            continue;
-        const ImVec2 pIni(aMax.x, (aMin.y + aMax.y) * 0.5f);
-        const ImVec2 pFin(bMin.x, (bMin.y + bMax.y) * 0.5f);
-        const bool sel = (tr.id == transicionSeleccionadaId_);
-        const ImU32 col =
-            sel ? colFlechaSel
-                : (tr.desdeId == kIdCualquierEstado ? colFlechaAny : colFlechaNormal);
-        dibujarFlecha(dl, pIni, pFin, col, sel ? 3.0f : 2.0f);
+    const float origenX = canvasPos.x + panX_;
+    const float origenY = canvasPos.y + panY_;
+
+    // Construir lista unificada de nodos en pantalla y geometrias de arcos en mundo.
+    std::vector<GeometriaGrafoAnimacion::RectNodoAnim> nodosPantalla;
+    nodosPantalla.reserve(grafo_.estados.size() + 1);
+    {
+        ImVec2 mn, mx;
+        rectNodo(kIdCualquierEstado, mn, mx);
+        nodosPantalla.push_back({kIdCualquierEstado, mn.x, mn.y, mx.x, mx.y});
+    }
+    for (const EstadoAnimacion& est : grafo_.estados) {
+        ImVec2 mn, mx;
+        rectNodo(est.id, mn, mx);
+        nodosPantalla.push_back({est.id, mn.x, mn.y, mx.x, mx.y});
     }
 
-    // Linea temporal al arrastrar nueva transicion
+    auto rectMundoDe = [&](int id, GeometriaGrafoAnimacion::RectNodoAnim& out) -> bool {
+        if (id == kIdCualquierEstado) {
+            out = {kIdCualquierEstado, grafo_.posCualquierEstadoX,
+                   grafo_.posCualquierEstadoY,
+                   grafo_.posCualquierEstadoX + kAnyAncho,
+                   grafo_.posCualquierEstadoY + kAnyAlto};
+            return true;
+        }
+        if (const EstadoAnimacion* e = grafo_.buscarEstado(id)) {
+            out = {e->id, e->posX, e->posY, e->posX + kNodoAncho,
+                   e->posY + kNodoAlto};
+            return true;
+        }
+        return false;
+    };
+
+    const std::vector<GeometriaGrafoAnimacion::GeometriaArcoAnim> arcosMundo =
+        GeometriaGrafoAnimacion::calcularGeometriasTransiciones(
+            grafo_, kNodoAncho, kNodoAlto, kAnyAncho, kAnyAlto);
+
+    // Precalculo de hover/snap antes de dibujar para feedback inmediato.
+    const int destinoSnapId =
+        creandoTransicion_
+            ? GeometriaGrafoAnimacion::buscarDestinoTransicion(
+                  nodosPantalla, transicionDesdeId_, io.MousePos.x, io.MousePos.y,
+                  zoom_)
+            : 0;
+    const int puertoSalidaHoverId =
+        (!arrastrandoNodo_ && !arrastrandoControlTransicion_ &&
+         !creandoTransicion_ && canvasHover && !io.KeyAlt)
+            ? GeometriaGrafoAnimacion::hitPuertoSalida(
+                  nodosPantalla, io.MousePos.x, io.MousePos.y, zoom_)
+            : 0;
+    const int transicionHoverId =
+        (!arrastrandoNodo_ && !creandoTransicion_ && canvasHover && !io.KeyAlt)
+            ? GeometriaGrafoAnimacion::hitTransicionPantalla(
+                  arcosMundo, origenX, origenY, zoom_, io.MousePos.x,
+                  io.MousePos.y, 10.0f)
+            : 0;
+
+    int manijaHoverId = 0;
+    const float rManijaHit = std::max(10.0f, 11.0f * zoom_);
+    if (!arrastrandoNodo_ && !creandoTransicion_ && canvasHover && !io.KeyAlt) {
+        float mejorManija = rManijaHit;
+        for (const auto& arco : arcosMundo) {
+            if (arco.transicionId != transicionSeleccionadaId_ &&
+                arco.transicionId != transicionHoverId &&
+                arco.transicionId != transicionControlArrastradaId_) {
+                continue;
+            }
+            const ImVec2 pm = mundoAPantalla(arco.puntoMedio.x, arco.puntoMedio.y);
+            const float d = std::hypot(io.MousePos.x - pm.x, io.MousePos.y - pm.y);
+            if (d <= mejorManija) {
+                mejorManija = d;
+                manijaHoverId = arco.transicionId;
+            }
+        }
+    }
+
+    if (manijaHoverId != 0 || arrastrandoControlTransicion_) {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+    } else if (puertoSalidaHoverId != 0 || destinoSnapId > 0) {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+    }
+
+    const float escalaFlecha = std::clamp(zoom_, 0.65f, 1.35f);
+    const float rVisSalida = std::max(5.5f, 6.5f * zoom_);
+    const float rVisEntrada = std::max(5.0f, 5.5f * zoom_);
+
+    // 1) Dibujar transiciones con anti-solapamiento y manija arrastrable
+    for (const auto& arco : arcosMundo) {
+        const ImVec2 pIniP = mundoAPantalla(arco.pIni.x, arco.pIni.y);
+        const ImVec2 pCtrlP = mundoAPantalla(arco.control.x, arco.control.y);
+        const ImVec2 pFinP = mundoAPantalla(arco.pFin.x, arco.pFin.y);
+        const ImVec2 pMidP = mundoAPantalla(arco.puntoMedio.x, arco.puntoMedio.y);
+
+        const bool sel = (arco.transicionId == transicionSeleccionadaId_);
+        const bool hov = (arco.transicionId == transicionHoverId ||
+                          arco.transicionId == manijaHoverId);
+        const bool arrastrandoEsta =
+            (arrastrandoControlTransicion_ &&
+             arco.transicionId == transicionControlArrastradaId_);
+        const ImU32 col =
+            (sel || arrastrandoEsta)
+                ? colFlechaSel
+                : (hov ? colAcento
+                       : (arco.desdeId == kIdCualquierEstado ? colFlechaAny
+                                                             : colFlechaNormal));
+        const float grosor = (sel || arrastrandoEsta) ? 3.2f : (hov ? 2.8f : 2.0f);
+        dibujarArcoCuadratico(dl, pIniP, pCtrlP, pFinP, pMidP,
+                              arco.tangenteMedio, arco.tangenteFin, col, grosor,
+                              escalaFlecha);
+
+        if (sel || hov || arrastrandoEsta) {
+            const float rVisManija = std::max(5.5f, 6.2f * zoom_);
+            if (arrastrandoEsta || manijaHoverId == arco.transicionId) {
+                dl->AddCircleFilled(pMidP, rVisManija + 3.5f,
+                                    ImGui::GetColorU32(acentoConAlfa(0.28f)));
+            }
+            dl->AddCircleFilled(
+                pMidP, rVisManija,
+                (sel || arrastrandoEsta) ? colFlechaSel
+                                         : ImGui::GetColorU32(pal.caja));
+            dl->AddCircle(pMidP, rVisManija, colBordeNodo, 0, 1.5f);
+        }
+    }
+
+    // Linea temporal al crear nueva transicion (con snap magnetico al borde destino)
     if (creandoTransicion_) {
         ImVec2 aMin, aMax;
         if (rectNodo(transicionDesdeId_, aMin, aMax)) {
             const ImVec2 pIni(aMax.x, (aMin.y + aMax.y) * 0.5f);
-            dibujarFlecha(dl, pIni, io.MousePos, colAcento, 2.4f);
+            ImVec2 pFin = io.MousePos;
+            ImU32 colPrev = ImGui::GetColorU32(acentoConAlfa(0.65f));
+            float grosorPrev = 2.2f;
+            if (destinoSnapId > 0) {
+                ImVec2 bMin, bMax;
+                if (rectNodo(destinoSnapId, bMin, bMax)) {
+                    const GeometriaGrafoAnimacion::RectNodoAnim rDest{
+                        destinoSnapId, bMin.x, bMin.y, bMax.x, bMax.y};
+                    const auto ancla = GeometriaGrafoAnimacion::anclajeBordeRect(
+                        rDest, {pIni.x, pIni.y});
+                    pFin = ImVec2(ancla.x, ancla.y);
+                    colPrev = colAcento;
+                    grosorPrev = 2.8f;
+                }
+            }
+            const ImVec2 pMid((pIni.x + pFin.x) * 0.5f, (pIni.y + pFin.y) * 0.5f);
+            const float dx = pFin.x - pIni.x;
+            const float dy = pFin.y - pIni.y;
+            const float len = std::hypot(dx, dy);
+            const GeometriaGrafoAnimacion::Vec2Anim tang =
+                len > 1e-3f ? GeometriaGrafoAnimacion::Vec2Anim{dx / len, dy / len}
+                            : GeometriaGrafoAnimacion::Vec2Anim{1.0f, 0.0f};
+            dibujarArcoCuadratico(dl, pIni, pMid, pFin, pMid, tang, tang,
+                                  colPrev, grosorPrev, escalaFlecha);
         }
     }
 
@@ -1058,10 +1211,16 @@ void EditorAnimaciones::dibujarCanvasCentral() {
                     ImVec2(nMin.x + 12.0f * zoom_,
                            nMin.y + ((nMax.y - nMin.y) - ImGui::GetFontSize()) * 0.5f),
                     colTexto, "Cualquier Estado");
-        // Puerto de salida derecho
         const ImVec2 puerto(nMax.x, (nMin.y + nMax.y) * 0.5f);
-        dl->AddCircleFilled(puerto, 5.5f * zoom_, colAcento);
-        dl->AddCircle(puerto, 5.5f * zoom_, colBordeNodo, 0, 1.2f);
+        const bool hovPuerto = (puertoSalidaHoverId == kIdCualquierEstado);
+        if (hovPuerto) {
+            dl->AddCircleFilled(puerto, rVisSalida + 4.5f,
+                                ImGui::GetColorU32(acentoConAlfa(0.32f)));
+        }
+        dl->AddCircleFilled(puerto, hovPuerto ? (rVisSalida + 1.2f) : rVisSalida,
+                            colAcento);
+        dl->AddCircle(puerto, hovPuerto ? (rVisSalida + 1.2f) : rVisSalida,
+                      colBordeNodo, 0, 1.2f);
     }
 
     // 3) Dibujar nodos de estado
@@ -1071,12 +1230,20 @@ void EditorAnimaciones::dibujarCanvasCentral() {
         rectNodo(est.id, nMin, nMax);
         const bool sel = (est.id == estadoSeleccionadoId_);
         const bool activo = (est.id == idActivoPreview);
+        const bool esDestinoSnap = (destinoSnapId == est.id);
 
         const ImVec4 headerVec =
             activo ? colorConAlfa(colAviso, 0.92f)
                    : (est.esInicial ? colorConAlfa(colExito, 0.90f)
                                     : (sel ? acentoConAlfa(0.85f) : pal.cabecera));
-        const ImU32 borde = sel ? colAcento : colBordeNodo;
+        const ImU32 borde = esDestinoSnap ? colAcento : (sel ? colAcento : colBordeNodo);
+
+        if (esDestinoSnap) {
+            dl->AddRect(ImVec2(nMin.x - 3.0f, nMin.y - 3.0f),
+                        ImVec2(nMax.x + 3.0f, nMax.y + 3.0f),
+                        ImGui::GetColorU32(acentoConAlfa(0.45f)), radioNodo + 2.0f,
+                        0, 3.0f);
+        }
 
         dl->AddRectFilled(nMin, nMax, ImGui::GetColorU32(pal.caja), radioNodo);
         dl->AddRectFilled(nMin, ImVec2(nMax.x, nMin.y + 24.0f * zoom_),
@@ -1084,7 +1251,8 @@ void EditorAnimaciones::dibujarCanvasCentral() {
                           ImDrawFlags_RoundCornersTop);
         dl->AddLine(ImVec2(nMin.x, nMin.y + 24.0f * zoom_),
                     ImVec2(nMax.x, nMin.y + 24.0f * zoom_), colBordeNodo);
-        dl->AddRect(nMin, nMax, borde, radioNodo, 0, sel ? 2.2f : 1.2f);
+        dl->AddRect(nMin, nMax, borde, radioNodo, 0,
+                    esDestinoSnap ? 3.0f : (sel ? 2.2f : 1.2f));
 
         std::string titulo = est.nombre;
         if (est.esInicial) titulo += " [Inicio]";
@@ -1109,13 +1277,28 @@ void EditorAnimaciones::dibujarCanvasCentral() {
         dl->AddText(ImVec2(nMin.x + 8.0f * zoom_, nMin.y + 36.0f * zoom_),
                     colTextoAtenuado, detalle);
 
-        // Puertos de entrada (izq) y salida (der)
+        // Puertos de entrada (izq) y salida (der) con tamano minimo legible y halo hover
         const ImVec2 pIn(nMin.x, (nMin.y + nMax.y) * 0.5f);
         const ImVec2 pOut(nMax.x, (nMin.y + nMax.y) * 0.5f);
-        dl->AddCircleFilled(pIn, 4.8f * zoom_, ImGui::GetColorU32(pal.botonEncima));
-        dl->AddCircle(pIn, 4.8f * zoom_, colBordeNodo, 0, 1.2f);
-        dl->AddCircleFilled(pOut, 5.5f * zoom_, colAcento);
-        dl->AddCircle(pOut, 5.5f * zoom_, colBordeNodo, 0, 1.2f);
+        if (esDestinoSnap) {
+            dl->AddCircleFilled(pIn, rVisEntrada + 4.5f,
+                                ImGui::GetColorU32(acentoConAlfa(0.35f)));
+            dl->AddCircleFilled(pIn, rVisEntrada + 1.5f, colAcento);
+            dl->AddCircle(pIn, rVisEntrada + 1.5f, colBordeNodo, 0, 1.4f);
+        } else {
+            dl->AddCircleFilled(pIn, rVisEntrada, ImGui::GetColorU32(pal.botonEncima));
+            dl->AddCircle(pIn, rVisEntrada, colBordeNodo, 0, 1.2f);
+        }
+
+        const bool hovOut = (puertoSalidaHoverId == est.id);
+        if (hovOut) {
+            dl->AddCircleFilled(pOut, rVisSalida + 4.5f,
+                                ImGui::GetColorU32(acentoConAlfa(0.32f)));
+        }
+        dl->AddCircleFilled(pOut, hovOut ? (rVisSalida + 1.2f) : rVisSalida,
+                            colAcento);
+        dl->AddCircle(pOut, hovOut ? (rVisSalida + 1.2f) : rVisSalida,
+                      colBordeNodo, 0, 1.2f);
     }
 
     // 4) Interaccion de mouse sobre nodos, puertos y transiciones
@@ -1133,30 +1316,61 @@ void EditorAnimaciones::dibujarCanvasCentral() {
         return 0;
     };
 
-    auto hitPuertoSalida = [&](ImVec2 p) -> int {
-        const float r = std::max(10.0f, 11.0f * zoom_);
-        for (const EstadoAnimacion& est : grafo_.estados) {
-            ImVec2 mn, mx;
-            rectNodo(est.id, mn, mx);
-            const ImVec2 puerto(mx.x, (mn.y + mx.y) * 0.5f);
-            const float dx = p.x - puerto.x;
-            const float dy = p.y - puerto.y;
-            if (dx * dx + dy * dy <= r * r) return est.id;
+    auto crearTransicionHacia = [&](int destino) {
+        if (destino > 0 && destino != transicionDesdeId_) {
+            TransicionAnimacion tr;
+            tr.id = grafo_.siguienteIdTransicion();
+            tr.desdeId = transicionDesdeId_;
+            tr.haciaId = destino;
+            grafo_.transiciones.push_back(tr);
+            transicionSeleccionadaId_ = tr.id;
+            estadoSeleccionadoId_ = 0;
+            marcarSucio();
         }
-        ImVec2 mn, mx;
-        rectNodo(kIdCualquierEstado, mn, mx);
-        const ImVec2 puerto(mx.x, (mn.y + mx.y) * 0.5f);
-        const float dx = p.x - puerto.x;
-        const float dy = p.y - puerto.y;
-        if (dx * dx + dy * dy <= r * r) return kIdCualquierEstado;
-        return 0;
+        creandoTransicion_ = false;
+        creandoTransicionPorClick_ = false;
+        transicionDesdeId_ = 0;
     };
 
+    auto buscarTransicionMutable = [&](int id) -> TransicionAnimacion* {
+        for (TransicionAnimacion& t : grafo_.transiciones) {
+            if (t.id == id) return &t;
+        }
+        return nullptr;
+    };
+
+    // Cancelacion limpia de creacion de transicion con Escape o clic derecho.
+    bool canceloConDerecho = false;
+    if (creandoTransicion_ &&
+        (ImGui::IsKeyPressed(ImGuiKey_Escape) ||
+         (canvasHover && ImGui::IsMouseClicked(ImGuiMouseButton_Right)))) {
+        canceloConDerecho = ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+        creandoTransicion_ = false;
+        creandoTransicionPorClick_ = false;
+        transicionDesdeId_ = 0;
+    }
+
     if (canvasHover && !io.KeyAlt && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-        const int puertoId = hitPuertoSalida(io.MousePos);
-        if (puertoId != 0) {
+        if (creandoTransicion_ && creandoTransicionPorClick_) {
+            crearTransicionHacia(destinoSnapId);
+        } else if (manijaHoverId != 0) {
+            transicionSeleccionadaId_ = manijaHoverId;
+            estadoSeleccionadoId_ = 0;
+            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+                if (TransicionAnimacion* tr = buscarTransicionMutable(manijaHoverId)) {
+                    tr->controlManual = false;
+                    tr->controlOffsetX = 0.0f;
+                    tr->controlOffsetY = 0.0f;
+                    marcarSucio();
+                }
+            } else {
+                arrastrandoControlTransicion_ = true;
+                transicionControlArrastradaId_ = manijaHoverId;
+            }
+        } else if (puertoSalidaHoverId != 0) {
             creandoTransicion_ = true;
-            transicionDesdeId_ = puertoId;
+            creandoTransicionPorClick_ = false;
+            transicionDesdeId_ = puertoSalidaHoverId;
         } else {
             const int nodoId = hitNodo(io.MousePos);
             if (nodoId != 0) {
@@ -1165,44 +1379,41 @@ void EditorAnimaciones::dibujarCanvasCentral() {
                 if (nodoId != kIdCualquierEstado) {
                     estadoSeleccionadoId_ = nodoId;
                     transicionSeleccionadaId_ = 0;
-                    // Doble click fuerza el estado en la vista previa
                     if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
                         previewMaquina_.forzarEstadoPorId(nodoId);
                     }
                 }
             } else {
-                // Probar hit sobre transiciones
-                int trHit = 0;
-                for (const TransicionAnimacion& tr : grafo_.transiciones) {
-                    ImVec2 aMin, aMax, bMin, bMax;
-                    if (!rectNodo(tr.desdeId, aMin, aMax) ||
-                        !rectNodo(tr.haciaId, bMin, bMax))
-                        continue;
-                    const ImVec2 pIni(aMax.x, (aMin.y + aMax.y) * 0.5f);
-                    const ImVec2 pFin(bMin.x, (bMin.y + bMax.y) * 0.5f);
-                    const float len = std::hypot(pFin.x - pIni.x, pFin.y - pIni.y);
-                    const float curva = std::clamp(len * 0.35f, 40.0f, 140.0f);
-                    const ImVec2 c1(pIni.x + curva, pIni.y);
-                    const ImVec2 c2(pFin.x - curva, pFin.y);
-                    ImVec2 prev = pIni;
-                    bool tocada = false;
-                    for (int s = 1; s <= 12; ++s) {
-                        const ImVec2 cur = evaluarBezier(pIni, c1, c2, pFin,
-                                                         static_cast<float>(s) / 12.0f);
-                        if (distanciaPuntoSegmento(io.MousePos, prev, cur) < 9.0f) {
-                            tocada = true;
-                            break;
-                        }
-                        prev = cur;
-                    }
-                    if (tocada) {
-                        trHit = tr.id;
-                        break;
+                transicionSeleccionadaId_ = transicionHoverId;
+                if (transicionHoverId != 0) {
+                    estadoSeleccionadoId_ = 0;
+                    arrastrandoControlTransicion_ = true;
+                    transicionControlArrastradaId_ = transicionHoverId;
+                }
+            }
+        }
+    }
+
+    if (arrastrandoControlTransicion_) {
+        if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            if (ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0f)) {
+                if (TransicionAnimacion* tr =
+                        buscarTransicionMutable(transicionControlArrastradaId_)) {
+                    GeometriaGrafoAnimacion::RectNodoAnim rA, rB;
+                    if (rectMundoDe(tr->desdeId, rA) &&
+                        rectMundoDe(tr->haciaId, rB)) {
+                        const ImVec2 mw = pantallaAMundo(io.MousePos);
+                        GeometriaGrafoAnimacion::calcularOffsetDesdePuntoMedio(
+                            rA, rB, {mw.x, mw.y}, tr->controlOffsetX,
+                            tr->controlOffsetY);
+                        tr->controlManual = true;
+                        marcarSucio();
                     }
                 }
-                transicionSeleccionadaId_ = trHit;
-                if (trHit != 0) estadoSeleccionadoId_ = 0;
             }
+        } else {
+            arrastrandoControlTransicion_ = false;
+            transicionControlArrastradaId_ = 0;
         }
     }
 
@@ -1226,28 +1437,38 @@ void EditorAnimaciones::dibujarCanvasCentral() {
         }
     }
 
-    if (creandoTransicion_ && ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
-        const int destino = hitNodo(io.MousePos);
-        if (destino > 0 && destino != transicionDesdeId_) {
-            TransicionAnimacion tr;
-            tr.id = grafo_.siguienteIdTransicion();
-            tr.desdeId = transicionDesdeId_;
-            tr.haciaId = destino;
-            grafo_.transiciones.push_back(tr);
-            transicionSeleccionadaId_ = tr.id;
-            estadoSeleccionadoId_ = 0;
-            marcarSucio();
-        }
-        creandoTransicion_ = false;
-        transicionDesdeId_ = 0;
+    if (creandoTransicion_ && !creandoTransicionPorClick_ &&
+        ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
+        crearTransicionHacia(destinoSnapId);
+    }
+
+    // Borrado rapido de transicion seleccionada con tecla Delete.
+    if (canvasHover && !io.WantTextInput && transicionSeleccionadaId_ > 0 &&
+        ImGui::IsKeyPressed(ImGuiKey_Delete)) {
+        const int idDel = transicionSeleccionadaId_;
+        grafo_.transiciones.erase(
+            std::remove_if(grafo_.transiciones.begin(), grafo_.transiciones.end(),
+                           [idDel](const TransicionAnimacion& t) {
+                               return t.id == idDel;
+                           }),
+            grafo_.transiciones.end());
+        transicionSeleccionadaId_ = 0;
+        marcarSucio();
     }
 
     // Menu contextual con clic derecho
-    if (canvasHover && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
+    if (!canceloConDerecho && canvasHover &&
+        ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
         const ImVec2 m = pantallaAMundo(io.MousePos);
         menuContextoPosX_ = m.x;
         menuContextoPosY_ = m.y;
         menuContextoNodoId_ = hitNodo(io.MousePos);
+        menuContextoTransicionId_ =
+            (menuContextoNodoId_ == 0) ? transicionHoverId : 0;
+        if (menuContextoTransicionId_ > 0) {
+            transicionSeleccionadaId_ = menuContextoTransicionId_;
+            estadoSeleccionadoId_ = 0;
+        }
         ImGui::OpenPopup("##MenuCanvasAnim");
     }
 
@@ -1261,6 +1482,7 @@ void EditorAnimaciones::dibujarCanvasCentral() {
             }
             if (Widgets::opcionMenu("Crear transicion desde aqui")) {
                 creandoTransicion_ = true;
+                creandoTransicionPorClick_ = true;
                 transicionDesdeId_ = menuContextoNodoId_;
             }
             if (Widgets::opcionMenu("Duplicar estado")) {
@@ -1297,6 +1519,29 @@ void EditorAnimaciones::dibujarCanvasCentral() {
                     if (estadoSeleccionadoId_ == idBorrar) estadoSeleccionadoId_ = 0;
                     marcarSucio();
                 }
+            }
+        } else if (menuContextoTransicionId_ > 0) {
+            TransicionAnimacion* trCtx =
+                buscarTransicionMutable(menuContextoTransicionId_);
+            if (trCtx && trCtx->controlManual &&
+                Widgets::opcionMenu("Restablecer curva automatica")) {
+                trCtx->controlManual = false;
+                trCtx->controlOffsetX = 0.0f;
+                trCtx->controlOffsetY = 0.0f;
+                marcarSucio();
+            }
+            if (Widgets::opcionMenu("Eliminar transicion")) {
+                const int idBorrar = menuContextoTransicionId_;
+                grafo_.transiciones.erase(
+                    std::remove_if(grafo_.transiciones.begin(),
+                                   grafo_.transiciones.end(),
+                                   [idBorrar](const TransicionAnimacion& t) {
+                                       return t.id == idBorrar;
+                                   }),
+                    grafo_.transiciones.end());
+                if (transicionSeleccionadaId_ == idBorrar)
+                    transicionSeleccionadaId_ = 0;
+                marcarSucio();
             }
         } else {
             if (Widgets::opcionMenu("Nuevo estado aqui")) {
@@ -1427,16 +1672,84 @@ void EditorAnimaciones::dibujarInspectorDerecho(float ancho) {
                 if (Widgets::campoFloat("Velocidad", &est->velocidad, 0.05f, 0.0f, 10.0f))
                     marcarSucio();
             } else {
-                char bufClip[128];
-                std::snprintf(bufClip, sizeof(bufClip), "%s", est->rutaClip.c_str());
-                if (Widgets::campoTexto("Clip", bufClip, sizeof(bufClip))) {
-                    est->rutaClip = bufClip;
-                    marcarSucio();
+                GameObject* vinculado = resolverObjetoVinculado();
+                Model* modelo =
+                    vinculado ? vinculado->getComponent<Model>() : nullptr;
+                const Mesh* malla = modelo ? modelo->getMesh() : nullptr;
+                const DatosEsqueleto* esq =
+                    (malla && malla->hasSkinning() && malla->esqueleto)
+                        ? malla->esqueleto.get()
+                        : nullptr;
+
+                if (esq && !esq->clips.empty()) {
+                    const char* clipLabel = est->rutaClip.empty()
+                                                ? esq->clips[0].nombre.c_str()
+                                                : est->rutaClip.c_str();
+                    Widgets::etiqueta("Clip");
+                    ImGui::SetNextItemWidth(Widgets::anchoValor());
+                    if (ImGui::BeginCombo("##ClipEsqAnim", clipLabel)) {
+                        for (const ClipEsqueletico& clip : esq->clips) {
+                            const bool sel = (clip.nombre == est->rutaClip);
+                            char etiquetaClip[160];
+                            std::snprintf(etiquetaClip, sizeof(etiquetaClip),
+                                          "%s (%.2fs)", clip.nombre.c_str(),
+                                          clip.duracionSegundos());
+                            if (ImGui::Selectable(etiquetaClip, sel)) {
+                                est->rutaClip = clip.nombre;
+                                marcarSucio();
+                            }
+                        }
+                        ImGui::EndCombo();
+                    }
+                } else {
+                    char bufClip[128];
+                    std::snprintf(bufClip, sizeof(bufClip), "%s",
+                                  est->rutaClip.c_str());
+                    if (Widgets::campoTexto("Clip", bufClip, sizeof(bufClip))) {
+                        est->rutaClip = bufClip;
+                        marcarSucio();
+                    }
                 }
                 if (Widgets::campoFloat("Velocidad", &est->velocidad, 0.05f, 0.0f, 10.0f))
                     marcarSucio();
                 if (Widgets::campoFloat("Blend (s)", &est->duracionBlend, 0.02f, 0.0f, 3.0f))
                     marcarSucio();
+
+                if (esq) {
+                    Widgets::nota("Esqueleto: %zu huesos | %zu clips",
+                                  esq->huesos.size(), esq->clips.size());
+                    if (!esq->huesos.empty() &&
+                        Widgets::seccion("Huesos del esqueleto", false)) {
+                        ImGui::BeginChild("##ListaHuesosAnim",
+                                          ImVec2(0.0f, Ui::px(110.0f)),
+                                          ImGuiChildFlags_Borders);
+                        if (!esq->nodos.empty()) {
+                            for (std::size_t n = 0; n < esq->nodos.size(); ++n) {
+                                const NodoEsqueleto& nodo = esq->nodos[n];
+                                if (nodo.indiceHueso < 0) continue;
+                                if (nodo.indicePadre >= 0) {
+                                    ImGui::TextDisabled("[%d] %s",
+                                                        nodo.indiceHueso,
+                                                        nodo.nombre.c_str());
+                                } else {
+                                    ImGui::Text("[%d] %s", nodo.indiceHueso,
+                                                nodo.nombre.c_str());
+                                }
+                            }
+                        } else {
+                            for (std::size_t h = 0; h < esq->huesos.size(); ++h) {
+                                ImGui::TextDisabled("[%zu] %s", h,
+                                                    esq->huesos[h].nombre.c_str());
+                            }
+                        }
+                        ImGui::EndChild();
+                        Widgets::terminarSeccion();
+                    }
+                } else {
+                    Widgets::nota(
+                        "Vincula un objeto 3D con Model esqueletico y "
+                        "AnimadorEsqueletico para listar clips y huesos.");
+                }
             }
 
             if (Widgets::casilla("Bucle", &est->bucle)) marcarSucio();
@@ -1472,6 +1785,14 @@ void EditorAnimaciones::dibujarInspectorDerecho(float ancho) {
                     marcarSucio();
                 if (Widgets::campoFloat("Blend (s)", &tr.duracionBlend, 0.01f, 0.0f, 3.0f))
                     marcarSucio();
+                Widgets::nota("Curva: %s", tr.controlManual ? "Manual" : "Automatica");
+                if (tr.controlManual &&
+                    Widgets::botonAncho("Restablecer curva")) {
+                    tr.controlManual = false;
+                    tr.controlOffsetX = 0.0f;
+                    tr.controlOffsetY = 0.0f;
+                    marcarSucio();
+                }
 
                 ImGui::Spacing();
                 if (Widgets::seccion("Condiciones (todas)", true)) {

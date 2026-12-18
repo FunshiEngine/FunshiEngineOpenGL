@@ -22,6 +22,8 @@
 // de una definicion que solo existe en el motor, el script queda con un
 // simbolo sin resolver y la carga falla aca, igual que en el editor.
 #include "ScriptsRuntimeTestsDetalle.h"
+#include "../FunshiEngineGL/src/Behaviour/ManifiestoScriptsPrecompilados.h"
+#include <thread>
 
 std::string fuenteScriptVec3() {
     return
@@ -116,4 +118,191 @@ void probarScriptConVec3(const fs::path& dir) {
                   "el script calcula el producto escalar de dos vec3");
     }
     ScriptRuntime::descargar(conVec3, nullptr);
+}
+
+void probarScriptPrecompiladoSinCompilador(const fs::path& dir) {
+    const fs::path dirExport = dir / "paquete_exportado";
+    const fs::path dirScripts = dirExport / "Scripts";
+    const fs::path dirBinCpp = dirExport / "scripts_bin" / "cpp";
+    std::error_code ec;
+    fs::create_directories(dirScripts, ec);
+    fs::create_directories(dirBinCpp, ec);
+
+    // 1. Compilar una vez para obtener el .so/.dll real del script.
+    const std::string fuenteOriginal = (dirScripts / "SinCompilador.cpp").string();
+    escribirFuente(fuenteOriginal, fuenteScriptVec3());
+    ComportamientoCargado compilado;
+    std::string error;
+    const bool okComp = ScriptRuntime::compilarYCargar(
+        fuenteOriginal, "SinCompilador", compilado, error);
+    CHECK(okComp && compilado.valido(),
+          "compilacion inicial para preparar artefacto precompilado");
+    if (!okComp || !compilado.valido()) return;
+
+    const std::string artefactoOriginal = compilado.artefacto;
+    ScriptRuntime::descargar(compilado, nullptr);
+
+    const std::string nombreBin =
+        fs::path(artefactoOriginal).filename().string();
+    fs::copy_file(artefactoOriginal, dirBinCpp / nombreBin,
+                  fs::copy_options::overwrite_existing, ec);
+    CHECK(!ec, "copia el binario compilado dentro de scripts_bin/cpp");
+
+    // 2. Eliminar el fuente .cpp y publicar scripts_bin/manifiesto.json.
+    fs::remove(fuenteOriginal, ec);
+    CHECK(!fs::exists(fuenteOriginal),
+          "el archivo fuente .cpp ya no existe en el paquete exportado");
+
+    ManifiestoScriptsPrecompilados m;
+    m.version = 1;
+    m.runtimeVersion = MotorScript::versionRuntimeScript;
+    m.plataforma = "linux";
+    m.entradas.push_back({"Scripts/SinCompilador.cpp", "SinCompilador", "cpp",
+                          "cpp/" + nombreBin});
+    CHECK(ManifiestoScriptsPrecompilados::escribir(
+              ManifiestoScriptsPrecompilados::rutaPorDefecto(dirExport.string()),
+              m),
+          "escribe manifiesto de prueba para carga sin compilador");
+
+    // 3. Invalidar FUNSHI_CXX y fijar FUNSHI_PRECOMPILED_DIR al paquete.
+    const char* cxxPrev = std::getenv("FUNSHI_CXX");
+    const std::string cxxGuardado = cxxPrev ? std::string(cxxPrev) : std::string();
+    const bool teniaCxx = cxxPrev != nullptr;
+    fijarVariable("FUNSHI_CXX", "/compilador/inexistente/no_usar");
+    fijarVariable("FUNSHI_PRECOMPILED_DIR", dirExport.string().c_str());
+
+    ComportamientoCargado cargado;
+    error.clear();
+    const bool okPrecomp = ScriptRuntime::compilarYCargar(
+        fuenteOriginal, "SinCompilador", cargado, error);
+    CHECK(okPrecomp && cargado.valido(),
+          "BackendCpp carga el binario precompilado sin fuente ni compilador");
+    if (!okPrecomp) {
+        std::cout << "  Error precompilado: " << error << std::endl;
+    } else {
+        CHECK(cargado.precompilado,
+              "marca el comportamiento como precompilado");
+        CHECK(!ScriptRuntime::cambioElFuente(cargado),
+              "desactiva hot reload para scripts precompilados");
+        ScriptRuntime::llamarActualizar(cargado, nullptr, 0.016f);
+        float largo = 0.0f;
+        for (const auto& v : extraerCampos(cargado)) {
+            if (v.nombre == "largo") largo = v.como<float>();
+        }
+        CHECK(largo > 0.0f,
+              "el script precompilado ejecuta onUpdate correctamente");
+        ScriptRuntime::descargar(cargado, nullptr);
+    }
+
+    // Restaurar variables de entorno.
+    fijarVariable("FUNSHI_PRECOMPILED_DIR", nullptr);
+    fijarVariable("FUNSHI_CXX", teniaCxx ? cxxGuardado.c_str() : nullptr);
+}
+
+void probarHotReloadVersionadoYConcurrencia(const fs::path& dir) {
+    auto generarFuenteUnique = [](int valorRetorno) {
+        return std::string(
+                   "#include \"Behaviour/IScriptBehaviour.h\"\n"
+                   "template <typename T>\n"
+                   "inline int& contadorUnique() { static int v = ") +
+               std::to_string(valorRetorno) +
+               "; return v; }\n"
+               "class FUNSHI_NOMBRE_CLASE : public IScriptBehaviour {\n"
+               "public:\n"
+               "    int resultado = 0;\n"
+               "    REFLECT_INICIO(FUNSHI_NOMBRE_CLASE)\n"
+               "        REFLECT_CAMPO(resultado)\n"
+               "    REFLECT_FIN\n"
+               "    void onStart(GameObject* o) override { (void)o; }\n"
+               "    void onUpdate(GameObject* o, float d) override {\n"
+               "        (void)o; (void)d;\n"
+               "        resultado = contadorUnique<int>();\n"
+               "    }\n"
+               "    void onStop(GameObject* o) override { (void)o; }\n"
+               "    std::vector<::ReflejoScripts::DefCampo>\n"
+               "    camposReflejados() const override { return reflexion(); }\n"
+               "};\n"
+               "extern \"C\" IScriptBehaviour* FUNSHI_CREAR_COMPORTAMIENTO(\n"
+               "    const MotorScript::ApiScriptGameObject* api) {\n"
+               "    (void)api;\n"
+               "    return new FUNSHI_NOMBRE_CLASE();\n"
+               "}\n";
+    };
+
+    auto leerResultado = [](ComportamientoCargado& c) {
+        ScriptRuntime::llamarActualizar(c, nullptr, 0.016f);
+        for (const auto& v : extraerCampos(c)) {
+            if (v.nombre == "resultado") return v.como<int>();
+        }
+        return -1;
+    };
+
+    const std::string fuente = (dir / "HotReloadUnique.cpp").string();
+    escribirFuente(fuente, generarFuenteUnique(111));
+
+    // 1. Dos componentes vivos comparten v1; al recompilar a v2, el primero
+    //    carga el codigo nuevo (222) incluso con STB_GNU_UNIQUE y con el
+    //    segundo componente aun reteniendo v1.
+    ComportamientoCargado compA;
+    ComportamientoCargado compB;
+    std::string errA;
+    std::string errB;
+    CHECK(ScriptRuntime::compilarYCargar(fuente, "HotReloadUnique", compA, errA),
+          "hot reload unique: compA carga v1");
+    CHECK(ScriptRuntime::compilarYCargar(fuente, "HotReloadUnique", compB, errB),
+          "hot reload unique: compB comparte v1");
+    const std::string artefactoV1 = compA.artefacto;
+    CHECK(!artefactoV1.empty() && compB.artefacto == artefactoV1,
+          "hot reload unique: dos instancias comparten el mismo artefacto v1");
+    CHECK(leerResultado(compA) == 111 && leerResultado(compB) == 111,
+          "hot reload unique: ambas instancias ejecutan v1 (111)");
+
+    escribirFuente(fuente, generarFuenteUnique(222));
+    tocarFuente(fuente);
+
+    ScriptRuntime::descargar(compA, nullptr);
+    CHECK(ScriptRuntime::compilarYCargar(fuente, "HotReloadUnique", compA, errA),
+          "hot reload unique: compA recarga v2 mientras compB sigue en v1");
+    const std::string artefactoV2 = compA.artefacto;
+    CHECK(artefactoV2 != artefactoV1,
+          "hot reload unique: v2 genera un nombre de artefacto versionado distinto");
+    CHECK(leerResultado(compA) == 222,
+          "hot reload unique: compA ejecuta codigo nuevo v2 (222)");
+    CHECK(leerResultado(compB) == 111,
+          "hot reload unique: compB sigue ejecutando v1 mientras no se recargue");
+
+    // Al descargar el ultimo consumidor de v1, el artefacto obsoleto v1 se borra
+    // pero el vigente v2 permanece en cache.
+    ScriptRuntime::descargar(compB, nullptr);
+    std::error_code ec;
+    CHECK(!fs::exists(artefactoV1, ec),
+          "hot reload unique: el artefacto obsoleto v1 se elimina al descargar su ultimo usuario");
+    ScriptRuntime::descargar(compA, nullptr);
+    CHECK(fs::exists(artefactoV2, ec),
+          "hot reload unique: el artefacto vigente v2 se conserva en cache tras descargar");
+
+    // 2. Compilacion concurrente del mismo .cpp nuevo desde 2 hilos (single-flight).
+    const std::string fuenteConc = (dir / "ConcurrenteCpp.cpp").string();
+    escribirFuente(fuenteConc, generarFuenteUnique(333));
+    ComportamientoCargado h1;
+    ComportamientoCargado h2;
+    std::string e1;
+    std::string e2;
+    bool ok1 = false;
+    bool ok2 = false;
+    std::thread t1([&]() {
+        ok1 = ScriptRuntime::compilarYCargar(fuenteConc, "ConcurrenteCpp", h1, e1);
+    });
+    std::thread t2([&]() {
+        ok2 = ScriptRuntime::compilarYCargar(fuenteConc, "ConcurrenteCpp", h2, e2);
+    });
+    t1.join();
+    t2.join();
+    CHECK(ok1 && ok2 && h1.valido() && h2.valido(),
+          "compilacion concurrente single-flight del mismo .cpp tiene exito en ambos hilos");
+    CHECK(h1.artefacto == h2.artefacto && leerResultado(h1) == 333 &&
+              leerResultado(h2) == 333,
+          "compilacion concurrente comparte artefacto y ejecuta 333 en ambos");
+    ScriptRuntime::descargar(h1, nullptr);
+    ScriptRuntime::descargar(h2, nullptr);
 }

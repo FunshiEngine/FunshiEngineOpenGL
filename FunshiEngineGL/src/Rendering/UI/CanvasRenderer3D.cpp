@@ -90,7 +90,7 @@ bool CanvasRenderer3D::enlazarImagen(const std::string& ruta) {
     try {
         std::shared_ptr<const Image> imagen = textureManager_->getTexture(ruta);
         if (!imagen || imagen->isEmpty()) throw std::runtime_error("imagen vacia");
-        const auto clave = reinterpret_cast<std::uintptr_t>(imagen.get());
+        const std::uint64_t clave = imagen->idInstancia;
         auto it = imagenes_.find(clave);
         if (it == imagenes_.end()) {
             auto gpu = std::make_unique<TextureGL>(*backend_);
@@ -181,6 +181,13 @@ void CanvasRenderer3D::finFrame() {
         }
     }
     ++frame_;
+}
+
+void CanvasRenderer3D::limpiarEscena() {
+    for (auto& par : canvas_) liberar(par.second);
+    canvas_.clear();
+    imagenes_.clear();
+    imagenesFallidas_.clear();
 }
 
 void CanvasRenderer3D::destruir() {

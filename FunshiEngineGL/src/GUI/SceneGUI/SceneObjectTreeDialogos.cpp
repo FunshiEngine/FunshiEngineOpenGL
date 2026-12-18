@@ -45,7 +45,9 @@ void SceneObjectTree::dibujarDialogosModales() {
                     objetoEnDialogo->setId(nuevoId);
                     if (events)
                         events->publish({SceneEventType::ComponentChanged,
-                                         objetoEnDialogo, nullptr});
+                                         objetoEnDialogo->getHandle(),
+                                         ObjetoHandle{},
+                                         objetoEnDialogo->getId()});
                 }
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
@@ -87,7 +89,9 @@ void SceneObjectTree::dibujarDialogosModales() {
                                   bufferDialogo);
                     if (events)
                         events->publish({SceneEventType::ComponentChanged,
-                                         objetoEnDialogo, nullptr});
+                                         objetoEnDialogo->getHandle(),
+                                         ObjetoHandle{},
+                                         objetoEnDialogo->getId()});
                 }
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
@@ -263,8 +267,10 @@ void SceneObjectTree::applyDeferredOperations() {
                             if (RigidBody* rb = destino->getComponent<RigidBody>())
                                 rb->syncGameObjectToPhysics();
                             if (events)
-                                events->publish(
-                                    {SceneEventType::ComponentChanged, destino, nullptr});
+                                events->publish({SceneEventType::ComponentChanged,
+                                                 destino->getHandle(),
+                                                 ObjetoHandle{},
+                                                 destino->getId()});
                         }
                     }
                 } else {

@@ -374,7 +374,17 @@ std::vector<CapaInterfaz*> InterfazGrafica::capasActivasOrdenadas() {
 bool InterfazGrafica::actualizarInteraccion(const EntradaUI& entrada,
                                             float anchoPantalla,
                                             float altoPantalla) {
-    if (!activo_) return false;
+    bool capturado = false;
+    (void)actualizarInteraccionFiltrando(entrada, anchoPantalla, altoPantalla,
+                                         &capturado);
+    return capturado;
+}
+
+EntradaUI InterfazGrafica::actualizarInteraccionFiltrando(
+    const EntradaUI& entrada, float anchoPantalla, float altoPantalla,
+    bool* outCapturoAlgo) {
+    if (outCapturoAlgo) *outCapturoAlgo = false;
+    if (!activo_) return entrada;
     auto ordenadas = capasActivasOrdenadas();
 
     // 1. Reconciliar capas Kotlin (antes de hit-test para tener layout al dia).
@@ -386,9 +396,10 @@ bool InterfazGrafica::actualizarInteraccion(const EntradaUI& entrada,
         }
     }
 
-    // 2. Despachar entrada de ADELANTE hacia ATRAS (mayor zLocal primero).
+    // 2. Despachar entrada de ADELANTE hacia ATRAS (mayor zLocal primero),
+    //    filtrando por puntero para no bloquear dedos en otras capas.
     bool capturado = false;
-    const EntradaUI entradaBloqueada{Vec2UI{-1e6f, -1e6f}, false, false};
+    EntradaUI restante = entrada;
     for (auto it = ordenadas.rbegin(); it != ordenadas.rend(); ++it) {
         CapaInterfaz* capa = *it;
         if (capa->tipo != TipoCapaInterfaz::Nativa &&
@@ -396,27 +407,31 @@ bool InterfazGrafica::actualizarInteraccion(const EntradaUI& entrada,
             continue;
         }
         capa->lienzoNativo.layout(anchoPantalla, altoPantalla);
-        capa->sistemaNativo.actualizar(capa->lienzoNativo,
-                                       capturado ? entradaBloqueada : entrada);
-        if (!capturado && capa->sistemaNativo.hayInteractivoSobre()) {
+        capa->sistemaNativo.actualizar(capa->lienzoNativo, restante);
+        if (capa->sistemaNativo.hayInteractivoSobre()) {
             capturado = true;
         }
+        restante = capa->sistemaNativo.filtrarNoTapados(restante);
 
-        // Si una capa Kotlin recibio un clic en algun boton, despachar el evento
-        // hacia Kotlin y re-sincronizar si cambio el estado reactivo.
+        // Si una capa Kotlin recibio clics en uno o mas botones, despachar cada
+        // evento hacia Kotlin y re-sincronizar si cambio el estado reactivo.
         if (capa->tipo == TipoCapaInterfaz::Kotlin &&
             capa->handleKotlinRuntime != 0) {
-            const std::string& pulsado = capa->sistemaNativo.idPulsado();
-            if (!pulsado.empty()) {
+            bool cambioEstado = false;
+            for (const std::string& pulsado : capa->sistemaNativo.idsPulsados()) {
                 if (MotorInterfazKotlin::despacharEvento(*capa, estado_, pulsado,
                                                          "click")) {
-                    MotorInterfazKotlin::sincronizarCapa(
-                        *capa, estado_, anchoPantalla, altoPantalla);
+                    cambioEstado = true;
                 }
+            }
+            if (cambioEstado) {
+                MotorInterfazKotlin::sincronizarCapa(
+                    *capa, estado_, anchoPantalla, altoPantalla);
             }
         }
     }
-    return capturado;
+    if (outCapturoAlgo) *outCapturoAlgo = capturado;
+    return restante;
 }
 
 bool InterfazGrafica::hayInteractivoSobre() const noexcept {

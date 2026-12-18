@@ -77,6 +77,13 @@ public:
     std::size_t tareasFallidas() const noexcept;
     bool cerrado() const noexcept;
 
+    // Pool compartido del proceso para tareas en segundo plano no bloqueantes
+    // (decodificacion CPU, sondeo de herramientas, consultas adb, I/O auxiliar).
+    // Debe apagarse explicitamente antes de cerrar el proceso con
+    // apagarCompartido().
+    static MotorHilos& compartido();
+    static void apagarCompartido();
+
 private:
     mutable std::mutex mutex_;
     std::condition_variable cvTrabajo_;  // avisa a los hilos que hay tarea

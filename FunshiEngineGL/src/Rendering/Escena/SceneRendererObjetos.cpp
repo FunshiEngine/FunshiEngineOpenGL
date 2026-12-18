@@ -274,7 +274,7 @@ void SceneRenderer::dibujarTilemaps(const FrameContext& ctx,
 
     for (const Entrada& e : entradas) {
         Rendering::TilemapDraw draw;
-        draw.id = e.tilemap;
+        draw.id = e.tilemap->idInstancia();
         draw.revision = e.tilemap->revision();
         draw.malla = &e.tilemap->mallaHorneada();
         draw.rutaTextura = e.ruta.empty() ? nullptr : e.ruta.c_str();

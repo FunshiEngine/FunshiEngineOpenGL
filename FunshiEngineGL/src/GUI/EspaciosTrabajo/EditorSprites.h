@@ -57,8 +57,15 @@ public:
     // la barra superior del editor).
     void renderizarPantallaCompleta(float x, float y, float ancho, float alto);
 
+    // Reinicia el estado del editor al cambiar de proyecto para no compartir
+    // archivos, lienzos ni caches entre proyectos distintos.
+    void configurarProyecto(const std::string& raizAssets);
+
     bool tieneCambiosSinGuardar() const noexcept { return lienzo_.modificado(); }
     const std::string& rutaAbierta() const noexcept { return rutaAbierta_; }
+    const std::vector<std::string>& archivosProyecto() const noexcept {
+        return archivosPng_;
+    }
 
 private:
     bool guardarActual();
@@ -152,6 +159,7 @@ private:
     bool redimReescalar_ = false;
 
     // Archivos PNG del proyecto
+    std::string raizProyectoEscaneada_;
     std::vector<std::string> archivosPng_;
     bool archivosEscaneados_ = false;
     char filtroSprites_[64] = "";

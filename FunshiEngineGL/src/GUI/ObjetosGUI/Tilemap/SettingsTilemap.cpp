@@ -273,8 +273,7 @@ void SettingsTilemap::asegurarAtlas(Tilemap* tilemap) {
     liberarAtlas();
     rutaAtlas_ = ruta;
     int ancho = 0, alto = 0, canales = 0;
-    // Sin volteo: ImGui muestrea con el origen arriba a la izquierda.
-    stbi_set_flip_vertically_on_load(0);
+    // Sin volteo global (default 0): seguro para decodificacion concurrente.
     unsigned char* pixeles = stbi_load(ruta.c_str(), &ancho, &alto, &canales, 4);
     if (!pixeles) return;
     Rendering::Backend::Image2D imagen;

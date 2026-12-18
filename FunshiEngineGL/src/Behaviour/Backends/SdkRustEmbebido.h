@@ -269,6 +269,12 @@ pub struct ScriptServices {
     pub evento_es_del_motor: extern "C" fn(*const c_char) -> bool,
     pub evento_cantidad_suscriptores: extern "C" fn(*const c_char) -> c_int,
     pub objeto_valido: extern "C" fn(*const c_void) -> bool,
+    // v25: boton mantenido en UI nativa y capas.
+    pub interfaz_nativa_boton_sostiene: extern "C" fn(*const c_void, *const c_char) -> bool,
+    pub interfaz_capa_boton_sostiene:
+        extern "C" fn(*const c_void, *const c_char, *const c_char) -> bool,
+    pub interfaz_capa_boton_sobre:
+        extern "C" fn(*const c_void, *const c_char, *const c_char) -> bool,
     pub version: c_int,
 }
 

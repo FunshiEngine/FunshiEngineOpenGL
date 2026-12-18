@@ -274,10 +274,26 @@ bool EditorSprites::guardarComo(const std::string& nombreBase) {
     return true;
 }
 
+void EditorSprites::configurarProyecto(const std::string& raizAssets) {
+    trazando_ = false;
+    tieneSeleccion_ = false;
+    abrirModalNuevo_ = false;
+    abrirModalRedimensionar_ = false;
+    filtroSprites_[0] = '\0';
+    nuevoLienzo(32, 32, {0, 0, 0, 0});
+    lienzo_.marcarGuardado();
+    raizProyectoEscaneada_ = raizAssets;
+    archivosEscaneados_ = false;
+    refrescarArchivosProyecto();
+}
+
 void EditorSprites::refrescarArchivosProyecto() {
     archivosPng_.clear();
     archivosEscaneados_ = true;
-    const std::string raiz = EditorConfig::raizAssetsFijada();
+    const std::string raiz = !raizProyectoEscaneada_.empty()
+                                 ? raizProyectoEscaneada_
+                                 : EditorConfig::raizAssetsFijada();
+    raizProyectoEscaneada_ = raiz;
     if (raiz.empty()) return;
     std::error_code ec;
     if (!fs::is_directory(raiz, ec)) return;
@@ -333,7 +349,15 @@ void EditorSprites::manejarAtajosTeclado() {
 
 void EditorSprites::renderizarPantallaCompleta(float x, float y, float ancho,
                                                float alto) {
-    if (!archivosEscaneados_) refrescarArchivosProyecto();
+    const std::string raizActual = EditorConfig::raizAssetsFijada();
+    if (!archivosEscaneados_ ||
+        (!raizActual.empty() && raizActual != raizProyectoEscaneada_)) {
+        if (!raizActual.empty() && raizActual != raizProyectoEscaneada_) {
+            configurarProyecto(raizActual);
+        } else {
+            refrescarArchivosProyecto();
+        }
+    }
     sincronizarTexturaGpu();
 
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);

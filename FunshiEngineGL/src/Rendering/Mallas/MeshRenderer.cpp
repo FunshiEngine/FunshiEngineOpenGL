@@ -75,6 +75,23 @@ void MeshRenderer::clearCache() {
     mallasSinNormales_.clear();
 }
 
+void MeshRenderer::limpiarMallas() {
+    gpu_.clear();
+    mallasSinNormales_.clear();
+}
+
+void MeshRenderer::purgarTexturasExpiradas() {
+    for (auto it = gpuTexturas_.begin(); it != gpuTexturas_.end();) {
+        if (it->second.ref.expired()) {
+            it = gpuTexturas_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    texturasFallidas_.clear();
+    if (textureManager_) versionTexturas_ = textureManager_->version();
+}
+
 void MeshRenderer::setLuces(const LightData* luces, int lucesCount,
                             const float* globalAmbient) {
     // El ambiente global puede no venir (el contexto de frame lo deja en
@@ -241,22 +258,21 @@ bool MeshRenderer::enlazarSlotTextura(const std::string& path, int unit,
                                       const char* samplerUniform) {
     if (path.empty() || !textureManager_) return false;
     if (textureManager_->version() != versionTexturas_) {
-        gpuTexturas_.clear();
-        texturasFallidas_.clear();
-        versionTexturas_ = textureManager_->version();
+        purgarTexturasExpiradas();
     }
     if (texturasFallidas_.count(path) != 0) return false;
     try {
         std::shared_ptr<const Image> image = textureManager_->getTexture(path);
-        auto it = gpuTexturas_.find(image.get());
+        const std::uint64_t idImg = image->idInstancia;
+        auto it = gpuTexturas_.find(idImg);
         if (it == gpuTexturas_.end()) {
             if (!backend_) return false;
             auto gpu = std::make_unique<TextureGL>(*backend_);
             gpu->upload(*image, Rendering::Backend::TextureFilter::Linear, false,
                         true);
-            it = gpuTexturas_.emplace(image.get(), std::move(gpu)).first;
+            it = gpuTexturas_.emplace(idImg, TexturaCache{std::move(gpu), image}).first;
         }
-        it->second->bindUnit(unit);
+        it->second.tex->bindUnit(unit);
         shader_->setInt(samplerUniform, unit);
         return true;
     } catch (const std::exception& e) {

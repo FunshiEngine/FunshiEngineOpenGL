@@ -101,6 +101,18 @@ void cargar(const char* nombre, T& destino) {
 #endif
 }
 
+// Vacia errores GL residuales previos antes de una operacion sensible
+// para que no contaminen la comprobacion de estado del llamado actual.
+void drenarErroresPrevios(const char* contexto) {
+    GLenum err = glGetError();
+    if (err == GL_NO_ERROR) return;
+    std::cerr << "[OpenGL3Backend] error GL residual antes de " << contexto
+              << ": " << err << std::endl;
+    int limite = 16;
+    while (glGetError() != GL_NO_ERROR && --limite > 0) {
+    }
+}
+
 // Sube un buffer con N floats y lo enlaza como atributo si hay datos.
 bool subirBuffer(GLenum target, GLuint buffer, const float* data,
                  std::size_t count) {

@@ -89,6 +89,8 @@ const char* SRC_NATIVO =
     "    public static native boolean interfazNativaEstablecerTexto(long interfaz, String idWidget, String texto);\n"
     "    public static native boolean interfazNativaEstablecerVisibleWidget(long interfaz, String idWidget, boolean visible);\n"
     "    public static native boolean interfazNativaBotonPulsado(long interfaz, String idWidget);\n"
+    "    public static native boolean interfazNativaBotonSostiene(long interfaz, String idWidget);\n"
+    "    public static native boolean interfazNativaBotonSobre(long interfaz, String idWidget);\n"
     "    public static native boolean interfazNativaEstablecerTamanoWidget(long interfaz, String idWidget, float w, float h);\n"
     "    public static native boolean interfazNativaEstablecerColorWidget(long interfaz, String idWidget, float r, float g, float b, float a);\n"
     "    public static native boolean interfazNativaEstablecerPosicionWidget(long interfaz, String idWidget, float x, float y);\n"
@@ -162,6 +164,8 @@ const char* SRC_NATIVO =
     "    public static native boolean interfazEstadoFijar(long interfazGrafica, String clave, String valorJson);\n"
     "    public static native String interfazEstadoLeer(long interfazGrafica, String clave);\n"
     "    public static native boolean interfazCapaBotonPulsado(long interfazGrafica, String idCapa, String idWidget);\n"
+    "    public static native boolean interfazCapaBotonSostiene(long interfazGrafica, String idCapa, String idWidget);\n"
+    "    public static native boolean interfazCapaBotonSobre(long interfazGrafica, String idCapa, String idWidget);\n"
     "    public static native boolean cargarEscena(String nombre);\n"
     "    public static native String escenaActual();\n"
     "    public static native int cantidadEscenas();\n"
@@ -649,6 +653,9 @@ std::string BackendJava::cacheDir() { return directorioCache(); }
 void BackendJava::apagarJvm() {
     Jvm& j = jvm();
     if (!j.jvm) return;
+    if (j.env) {
+        limpiarCacheClasesJvm(j.env);
+    }
     if (j.externa) {
         j.jvm = nullptr;
         j.env = nullptr;

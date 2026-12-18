@@ -447,7 +447,20 @@ const ScriptServices* tablaServicios() {
         &serviciosEventoEsDelMotor,
         &serviciosEventoCantidadSuscriptores,
         [](const void* obj) { return obj != nullptr; },
-        24,  // version
+        // --- v25 (runtime v31): boton mantenido en UI nativa y capas ---
+        [](const void* interfaz, const char* id) {
+            return interfaz != nullptr && id != nullptr &&
+                   std::string(id) == "btn_sostenido";
+        },
+        [](const void* ig, const char* capa, const char* id) {
+            return ig != nullptr && capa != nullptr && id != nullptr &&
+                   std::string(id) == "btn_capa_sostenido";
+        },
+        [](const void* ig, const char* capa, const char* id) {
+            return ig != nullptr && capa != nullptr && id != nullptr &&
+                   std::string(id) == "btn_capa_sobre";
+        },
+        25,  // version
     };
     return &servicios;
 }

@@ -48,6 +48,7 @@ public:
                                   const float* posicion = nullptr) = 0;
     virtual void detener(int id) = 0;
     virtual void detenerTodo() = 0;
+    virtual void limpiarCacheEfectos() {}
     virtual void setVolumenMaestro(float volumen) = 0;
 
     // Reposiciona un sonido activo (para que siga a su objeto cada frame).

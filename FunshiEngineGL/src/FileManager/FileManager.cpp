@@ -77,7 +77,7 @@ FileManager::FileManager(const std::string& pathProyect, const std::string& root
     : pathProyect(pathProyect),
       rootName(rootName.empty() ? "FunshiEngine-DATA" : rootName),
       gestor(new GestorDeArchivos(pathProyect, this->rootName)),
-      vigilante(new FileSystemWatcher(pathProyect)) {}
+      vigilante(pathProyect.empty() ? nullptr : new FileSystemWatcher(pathProyect)) {}
 
 FileManager::~FileManager() = default;
 
@@ -85,9 +85,13 @@ void FileManager::setProyecto(const std::string& nuevoPath, const std::string& n
     if (pathProyect == nuevoPath && rootName == nuevoRootName) return;
     pathProyect = nuevoPath;
     rootName = nuevoRootName.empty() ? "FunshiEngine-DATA" : nuevoRootName;
-    std::error_code ec;
-    std::filesystem::create_directories(pathProyect, ec);
-    vigilante = std::make_unique<FileSystemWatcher>(pathProyect);
+    if (pathProyect.empty()) {
+        vigilante.reset();
+    } else {
+        std::error_code ec;
+        std::filesystem::create_directories(pathProyect, ec);
+        vigilante = std::make_unique<FileSystemWatcher>(pathProyect);
+    }
     gestor->setTreeFilePath(pathProyect, rootName);
     FileSelection* sel = getSelection();
     sel->rutaVisible = pathProyect;

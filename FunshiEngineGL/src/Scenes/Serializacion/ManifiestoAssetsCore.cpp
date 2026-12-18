@@ -160,6 +160,7 @@ bool ManifiestoAssetsCore::escribirArchivo(
     const std::string& ruta, const std::map<int, EntradaAssets>& entradas) {
     nlohmann::json documento;
     documento["version"] = VERSION_MANIFIESTO;
+    documento["formatoEscena"] = 2;
     nlohmann::json assets = nlohmann::json::object();
     for (const auto& [id, entrada] : entradas)
         assets[std::to_string(id)] = entradaAJson(entrada);

@@ -19,6 +19,7 @@
 #ifndef IMAGE_H
 #define IMAGE_H
 
+#include <atomic>
 #include <cstdint>
 #include <vector>
 
@@ -28,6 +29,12 @@
 // entre Material que apunten al mismo archivo. El renderer moderno la sube a
 // GPU en un TextureGL, de la misma manera que Mesh -> MeshGPU.
 struct Image {
+    static std::uint64_t generarIdInstancia() noexcept {
+        static std::atomic<std::uint64_t> contador{1};
+        return contador.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    std::uint64_t idInstancia = generarIdInstancia();
     int width = 0;
     int height = 0;
     // Canales ya forzados a RGBA (4) por el loader; el formato se estandariza

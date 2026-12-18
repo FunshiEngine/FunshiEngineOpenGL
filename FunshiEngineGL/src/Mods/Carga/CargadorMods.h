@@ -57,6 +57,8 @@ struct ModCargado {
     void* handleDll = nullptr;
     // Interfaz del mod (nunca es nullptr en un mod cargado con exito).
     FunshiMods::IMod* interfaz = nullptr;
+    // Ambito de origen del mod (motor global o proyecto concreto).
+    AmbitoMod ambito = AmbitoMod::Motor;
 };
 
 class CargadorMods {
@@ -80,6 +82,11 @@ public:
     // Descarga todos los mods en orden inverso al de carga: llama shutdown()
     // (si el mod lo implementa) y cierra el binario. Deja la lista vacia.
     static void descargar(std::vector<ModCargado>& modsCargados);
+
+    // Descarga en orden inverso unicamente los mods cuyo ambito coincide con el
+    // solicitado, conservando los del otro ambito intactos.
+    static void descargarPorAmbito(std::vector<ModCargado>& modsCargados,
+                                   AmbitoMod ambito);
 
     // Actualiza los mods cargados (una vez por frame): llama update() de cada
     // mod que lo implemente. Un mod puede registrar un panel desde aqui.

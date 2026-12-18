@@ -276,6 +276,15 @@ void probarRecientesYPrioridad(const fs::path& base) {
               priorizadoYaEnTop[1] == "Juego2" && priorizadoYaEnTop[2] == "Juego5" &&
               priorizadoYaEnTop[3] == "Juego4",
           "priorizar un proyecto ya reciente no genera duplicados");
+
+    // Registrar exactamente lo mismo no debe reescribir proyectos.json.
+    const auto mtimeAntes = fs::last_write_time(reg);
+    fs::last_write_time(reg, mtimeAntes - std::chrono::seconds(10));
+    const auto mtimeMarcado = fs::last_write_time(reg);
+    CHECK(RegistroProyectos::registrar("Juego1", (base / "Coleccion" / "Juego1").string(), err, reg.string()),
+          "registrar entrada sin cambios retorna exito");
+    CHECK(fs::last_write_time(reg) == mtimeMarcado,
+          "registrar entrada sin cambios no reescribe proyectos.json");
 }
 
 }  // namespace

@@ -74,6 +74,10 @@ public:
     // Cierra el frame: libera los lotes de los Canvas que ya no se dibujan.
     void finFrame();
 
+    // Libera lotes y cache de imagenes al cambiar de escena conservando el
+    // shader y el atlas de la fuente.
+    void limpiarEscena();
+
     void destruir();
 
 private:
@@ -102,7 +106,7 @@ private:
     bool atlasIntentado_ = false;
     Backend::Handle texturaAtlas_ = Backend::kInvalidHandle;
 
-    std::unordered_map<std::uintptr_t, std::unique_ptr<TextureGL>> imagenes_;
+    std::unordered_map<std::uint64_t, std::unique_ptr<TextureGL>> imagenes_;
     std::unordered_set<std::string> imagenesFallidas_;
     std::map<std::pair<const void*, const void*>, Entrada> canvas_;
     std::uint64_t frame_ = 1;

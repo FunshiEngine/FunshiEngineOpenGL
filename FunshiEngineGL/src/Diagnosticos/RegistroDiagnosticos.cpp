@@ -97,6 +97,7 @@ void RegistroDiagnosticos::cambiarArchivo(std::filesystem::path archivo, std::st
     proyecto_ = std::move(proyecto);
     eventos_ = std::move(eventos);
     ultimoPorClave_.clear();
+    revision_.fetch_add(1, std::memory_order_release);
 }
 
 void RegistroDiagnosticos::usarProyecto(const std::string& nombre) {
@@ -133,6 +134,7 @@ bool RegistroDiagnosticos::guardarBajoBloqueo(EventoDiagnostico evento) {
                            static_cast<std::ptrdiff_t>(eventos_.size() -
                                                        maximoEnMemoria_));
     }
+    revision_.fetch_add(1, std::memory_order_release);
 
     std::error_code error;
     if (!archivo_.parent_path().empty()) {
@@ -184,6 +186,7 @@ RegistroDiagnosticos::Resumen RegistroDiagnosticos::resumen() const {
 bool RegistroDiagnosticos::limpiarTodo() {
     std::lock_guard<std::mutex> bloqueo(mutex_);
     eventos_.clear();
+    revision_.fetch_add(1, std::memory_order_release);
 
     std::error_code error;
     if (!archivo_.parent_path().empty()) {
@@ -206,6 +209,7 @@ bool RegistroDiagnosticos::insertarAntes(std::vector<EventoDiagnostico> eventos)
                            static_cast<std::ptrdiff_t>(eventos_.size() -
                                                        maximoEnMemoria_));
     }
+    revision_.fetch_add(1, std::memory_order_release);
 
     std::error_code error;
     if (!archivo_.parent_path().empty()) {

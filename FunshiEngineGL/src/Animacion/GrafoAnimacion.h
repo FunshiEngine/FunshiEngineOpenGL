@@ -89,6 +89,10 @@ struct TransicionAnimacion {
     bool esperarFinClip = false;
     float duracionBlend = 0.15f;
     std::vector<CondicionTransicionAnim> condiciones;
+    // Ajuste manual del arco en coordenadas de mundo respecto al punto medio.
+    bool controlManual = false;
+    float controlOffsetX = 0.0f;
+    float controlOffsetY = 0.0f;
 };
 
 struct GrafoAnimacion {

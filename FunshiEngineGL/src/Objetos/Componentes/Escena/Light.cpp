@@ -18,15 +18,29 @@
 */
 #include "Light.h"
 
+#include <cstdint>
 #include <iostream>
+
+namespace {
+constexpr std::uint32_t kLightMagic = 0x3154474Cu; // "LGT1"
+constexpr std::uint32_t kLightVersion = 1u;
+constexpr std::uint32_t kLightPayloadV1 =
+    sizeof(std::int32_t) + 9u * sizeof(float) + 4u * sizeof(float);
+} // namespace
 
 Light::Light() = default;
 
 void Light::serializeComponent(std::ofstream* file) {
     if (!file || !file->is_open()) return;
 
-    const int typeInt = static_cast<int>(type);
-    file->write(reinterpret_cast<const char*>(&typeInt), sizeof(int));
+    file->write(reinterpret_cast<const char*>(&kLightMagic), sizeof(kLightMagic));
+    file->write(reinterpret_cast<const char*>(&kLightVersion),
+                sizeof(kLightVersion));
+    file->write(reinterpret_cast<const char*>(&kLightPayloadV1),
+                sizeof(kLightPayloadV1));
+
+    const std::int32_t typeInt = static_cast<std::int32_t>(type);
+    file->write(reinterpret_cast<const char*>(&typeInt), sizeof(typeInt));
     file->write(reinterpret_cast<const char*>(ambient), sizeof(ambient));
     file->write(reinterpret_cast<const char*>(diffuse), sizeof(diffuse));
     file->write(reinterpret_cast<const char*>(specular), sizeof(specular));
@@ -41,6 +55,36 @@ void Light::deserializeComponent(std::ifstream* file) {
         std::cerr << "Error: archivo invalido o no abierto para lectura (Light).\n";
         return;
     }
+    const std::streampos inicio = file->tellg();
+    std::uint32_t magic = 0u;
+    file->read(reinterpret_cast<char*>(&magic), sizeof(magic));
+    if (*file && magic == kLightMagic) {
+        std::uint32_t version = 0u;
+        std::uint32_t payloadLen = 0u;
+        file->read(reinterpret_cast<char*>(&version), sizeof(version));
+        file->read(reinterpret_cast<char*>(&payloadLen), sizeof(payloadLen));
+        if (!*file || version < 1u || payloadLen < kLightPayloadV1) {
+            file->setstate(std::ios::failbit);
+            return;
+        }
+        const std::streampos posDatos = file->tellg();
+        std::int32_t typeInt = 0;
+        file->read(reinterpret_cast<char*>(&typeInt), sizeof(typeInt));
+        type = static_cast<LightType>(typeInt);
+        file->read(reinterpret_cast<char*>(ambient), sizeof(ambient));
+        file->read(reinterpret_cast<char*>(diffuse), sizeof(diffuse));
+        file->read(reinterpret_cast<char*>(specular), sizeof(specular));
+        file->read(reinterpret_cast<char*>(&constant), sizeof(float));
+        file->read(reinterpret_cast<char*>(&linear), sizeof(float));
+        file->read(reinterpret_cast<char*>(&quadratic), sizeof(float));
+        file->read(reinterpret_cast<char*>(&spotCutOff), sizeof(float));
+        if (posDatos != std::streampos(-1) && payloadLen > kLightPayloadV1) {
+            file->seekg(posDatos + static_cast<std::streamoff>(payloadLen));
+        }
+        return;
+    }
+    file->clear();
+    file->seekg(inicio);
     int typeInt = 0;
     file->read(reinterpret_cast<char*>(&typeInt), sizeof(int));
     type = static_cast<LightType>(typeInt);

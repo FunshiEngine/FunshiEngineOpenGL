@@ -33,6 +33,8 @@ struct GLFWwindow;
 #include <GLFW/glfw3.h>
 #endif
 
+#include <string>
+
 class Ventana {
 private:
     static Ventana* instance;
@@ -42,11 +44,13 @@ private:
 
 public:
     Ventana();
+    ~Ventana();
     static Ventana& getInstance();
     GLFWwindow* getWindow();
     int getWidth() const;
     int getHeight() const;
-    int initVentana();
+    int initVentana(const std::string& titulo = "FunshiEngineGL",
+                    bool cargarIconoEditor = true);
     void redimension(int ventanaWidthEjeX, int ventanaHeightEjeY);
 };
 

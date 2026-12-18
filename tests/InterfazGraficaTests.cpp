@@ -26,8 +26,11 @@
 
 #include "../FunshiEngineGL/src/Behaviour/ScriptGameObject.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
+#include "../FunshiEngineGL/src/Input/InputScripts.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/CanvasUI.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/InterfazGrafica.h"
+#include "../FunshiEngineGL/src/Scenes/Juego/RecolectorCanvas.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Nucleo/CatalogoComponentes.h"
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/InterfacesJuego.h"
@@ -263,6 +266,101 @@ void probarPrioridadEntradaPorZLocalYScriptServicesV17() {
     auto webs = InterfacesJuego::recolectarDeEscena(reg.getGameObjects());
     check(webs.size() == 1 && webs[0]->getRutaHtml() == "UI/hud.html",
           "InterfacesJuego recolecta capa Web embebida en InterfazGrafica");
+
+    // ScriptServices v25 (runtime v31): interfazNativaBotonSostiene y
+    // interfazCapaBotonSostiene / interfazCapaBotonSobre + InputScripts::onToque.
+    {
+        check(srv->version >= 25 && MotorScript::versionRuntimeScript >= 31,
+              "ScriptServices expone v25 y versionRuntimeScript >= 31");
+
+        auto objCanvas = std::make_unique<GameObject>();
+        objCanvas->setName("HudPong");
+        objCanvas->addComponent(std::make_unique<Canvas>());
+        GameObject* ptrCanvas = reg.createObject(std::move(objCanvas));
+
+        auto objBtn = std::make_unique<GameObject>();
+        objBtn->setName("hud_p1_up");
+        auto rt = std::make_unique<RectTransformUI>();
+        rt->datos().anclaMin[0] = rt->datos().anclaMax[0] = rt->datos().pivote[0] = 0.0f;
+        rt->datos().anclaMin[1] = rt->datos().anclaMax[1] = rt->datos().pivote[1] = 0.0f;
+        rt->datos().posicion[0] = 0.0f;
+        rt->datos().posicion[1] = 0.0f;
+        rt->datos().tamano[0] = 100.0f;
+        rt->datos().tamano[1] = 40.0f;
+        objBtn->addComponent(std::move(rt));
+        objBtn->addComponent(std::make_unique<BotonUI>());
+        GameObject* ptrBtn = reg.createObject(std::move(objBtn), ptrCanvas);
+        (void)ptrBtn;
+
+        Canvas* canvas = ptrCanvas->getComponent<Canvas>();
+        RecolectorCanvas::construir(*ptrCanvas, 1920.0f, 1080.0f, canvas->lienzo());
+        canvas->lienzo().layout(1920.0f, 1080.0f);
+
+        void* hudHandle = srv->interfazNativaDeObjeto("HudPong");
+        check(hudHandle != nullptr, "interfazNativaDeObjeto encuentra HudPong");
+
+        // Frame 1: flanco + sostenido.
+        EntradaUI f1;
+        f1.posicion = {50.0f, 20.0f};
+        f1.botonIzquierdo = true;
+        f1.clicIzquierdo = true;
+        canvas->sistema().actualizar(canvas->lienzo(), f1);
+        check(srv->interfazNativaBotonPulsado(hudHandle, "hud_p1_up") &&
+                  srv->interfazNativaBotonSostiene(hudHandle, "hud_p1_up"),
+              "frame 1: botonPulsado y botonSostiene activos");
+
+        // Frame 2: mantenido sin flanco.
+        EntradaUI f2 = f1;
+        f2.clicIzquierdo = false;
+        canvas->sistema().actualizar(canvas->lienzo(), f2);
+        check(!srv->interfazNativaBotonPulsado(hudHandle, "hud_p1_up") &&
+                  srv->interfazNativaBotonSostiene(hudHandle, "hud_p1_up"),
+              "frame 2: botonPulsado es false pero botonSostiene sigue true");
+
+        // Frame 3: soltado.
+        EntradaUI f3 = f2;
+        f3.botonIzquierdo = false;
+        canvas->sistema().actualizar(canvas->lienzo(), f3);
+        check(!srv->interfazNativaBotonSostiene(hudHandle, "hud_p1_up") &&
+                  srv->interfazNativaBotonSobre(hudHandle, "hud_p1_up"),
+              "frame 3: botonSostiene es false al soltar mientras botonSobre sigue true");
+
+        // Capas de InterfazGrafica: interfazCapaBotonSostiene / Sobre.
+        srv->interfazCapaEstablecerActiva(handle, "base", true);
+        auto* ig = static_cast<InterfazGrafica*>(handle);
+        WidgetUI w;
+        w.id = "btn_pausa";
+        w.tipo = TipoWidgetUI::Boton;
+        w.ancla = AnclaUI::ArribaIzquierda;
+        w.desplazamiento = {0.0f, 0.0f};
+        w.tamano = {100.0f, 40.0f};
+        ig->buscarCapa("base")->lienzoNativo.agregar(w);
+        ig->actualizarInteraccion(f2, 800.0f, 600.0f);
+        check(srv->interfazCapaBotonSostiene(handle, "base", "btn_pausa") &&
+                  srv->interfazCapaBotonSobre(handle, "base", "btn_pausa") &&
+                  !srv->interfazCapaBotonPulsado(handle, "base", "btn_pausa"),
+              "interfazCapaBotonSostiene y Sobre reflejan el estado mantenido");
+
+        // InputScripts::onToque: tap de 1 frame y 2 dedos independientes.
+        InputScripts inp;
+        inp.onToque(0, 0, 10.0f, 20.0f);
+        inp.onToque(0, 2, 10.0f, 20.0f);
+        check(inp.toquesActivos().size() == 1 &&
+                  inp.toquesActivos()[0].presionadoEsteFrame &&
+                  !inp.toquesActivos()[0].mantenido,
+              "tap rapido en 1 frame conserva el flanco hasta avanzarFrame");
+        inp.avanzarFrame();
+        check(inp.toquesActivos().empty(),
+              "avanzarFrame limpia el tap rapido completado");
+
+        inp.onToque(0, 0, 10.0f, 20.0f);
+        inp.onToque(1, 0, 700.0f, 500.0f);
+        inp.avanzarFrame();
+        inp.onToque(1, 2, 700.0f, 500.0f);
+        check(inp.toquesActivos().size() == 1 && inp.toquesActivos()[0].id == 0 &&
+                  inp.toquesActivos()[0].mantenido,
+              "soltar dedo 1 deja intacto el dedo 0 mantenido");
+    }
 
     MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
 }

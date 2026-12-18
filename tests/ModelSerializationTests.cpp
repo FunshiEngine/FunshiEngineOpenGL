@@ -26,6 +26,7 @@
 // std::string con una longitud basura (std::length_error -> abort).
 // Caso real: paths de 117 bytes con el buffer de lectura de 100.
 
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -219,11 +220,21 @@ int main() {
             modelo.saveComponent(&out);
             escribirMarcador(out, marcador);
         }
-        // Lo que quedo en disco es la ruta RELATIVA (no la absoluta original).
+        // Lo que quedo en disco es la ruta RELATIVA en formato versionado MDL1.
         {
             std::ifstream formatoOut(archivo, std::ios::binary);
-            CHECK(leerPayloadCrudo(formatoOut) == "Modelos/Nave/nave.fbx",
-                  "se persiste la ruta relativa a la raiz de assets");
+            std::uint32_t magic = 0, version = 0, payloadLen = 0, pathLen = 0;
+            formatoOut.read(reinterpret_cast<char*>(&magic), sizeof(magic));
+            formatoOut.read(reinterpret_cast<char*>(&version), sizeof(version));
+            formatoOut.read(reinterpret_cast<char*>(&payloadLen), sizeof(payloadLen));
+            formatoOut.read(reinterpret_cast<char*>(&pathLen), sizeof(pathLen));
+            std::string rutaEnDisco(pathLen, '\0');
+            formatoOut.read(rutaEnDisco.data(),
+                            static_cast<std::streamsize>(pathLen));
+            CHECK(magic == 0x314C444Du && version == 1 &&
+                      payloadLen == sizeof(std::uint32_t) + pathLen &&
+                      rutaEnDisco == "Modelos/Nave/nave.fbx",
+                  "se persiste la ruta relativa a la raiz de assets en formato MDL1");
         }
         Model modelo;
         std::ifstream in(archivo, std::ios::binary);

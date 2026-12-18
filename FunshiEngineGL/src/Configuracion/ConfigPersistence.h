@@ -98,10 +98,15 @@ public:
     // Si `ruta` vacío, usa ruta canónica del proyecto.
     static Proyecto cargarProyecto(const std::string& nombreProyecto, const std::string& ruta = "");
 
-    // Guarda configuración de proyecto (incluye el estado de ventanas: es el
-    // único camino de escritura, para que no existan dos formas de persistir
-    // el mismo archivo).
+    // Guarda configuracion de proyecto preservando claves desconocidas de disco.
     static void guardarProyecto(const Proyecto& p, const std::string& nombreProyecto, const std::string& ruta = "");
+
+    // Guarda configuracion de proyecto fusionando sobre el JSON actual de disco
+    // solo los campos que cambiaron respecto a `base` (si no es nulo), para
+    // evitar sobrescribir ediciones concurrentes hechas fuera del editor.
+    static Proyecto guardarProyectoFusionado(const Proyecto& actual, const Proyecto* base,
+                                             const std::string& nombreProyecto,
+                                             const std::string& ruta = "");
 
 private:
     // Helpers para Apariencia

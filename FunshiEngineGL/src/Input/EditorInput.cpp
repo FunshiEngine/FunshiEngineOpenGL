@@ -54,6 +54,12 @@ EditorInput::EditorInput(GameScene* escena, ApplicationStateMachine* maquina,
     instancia = this;
 }
 
+EditorInput::~EditorInput() {
+    if (instancia == this) {
+        instancia = nullptr;
+    }
+}
+
 void EditorInput::registrarCallbacks(GLFWwindow* window) {
     glfwSetKeyCallback(window, EditorInput::teclado_callback);
     glfwSetCursorPosCallback(window, EditorInput::mouse_callback);

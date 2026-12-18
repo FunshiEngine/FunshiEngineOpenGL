@@ -39,8 +39,10 @@ void GameScene::gameScene() {
         (modoJuego || !managerGUI || vistaPreviaEscenaCompleta);
     CameraComponent* camara =
         usandoCamaraJuego ? getActiveCamera() : getViewportCamera();
+    GameObject* camaraActivaObj =
+        camaras_ ? camaras_->getActiveCameraObject() : nullptr;
     GameObject* camaraOjo =
-        usandoCamaraJuego ? activeCameraObject : getViewportCameraObject();
+        usandoCamaraJuego ? camaraActivaObj : getViewportCameraObject();
     if (!camara) return;
 
     if (!ImGui::GetCurrentContext()) return;
@@ -145,7 +147,7 @@ void GameScene::gameScene() {
     float fondo[3];
     colorFondo(fondo);
     ctx.fondo = fondo;
-    ctx.camaraJuego = activeCameraObject;
+    ctx.camaraJuego = camaraActivaObj;
     ctx.vistaEditor = managerGUI != nullptr && !modoJuego;
 
     // Audio 3D: el listener vive en la camara del viewport actual.
@@ -198,7 +200,7 @@ void GameScene::gameScene() {
         if (!pintandoTiles && !canvasUsaRaton && !isGizmoCapturingInput())
             canvasUsaRaton = herramientaCanvas3D_.procesar(
                 *editorController, sceneRegistry.get(), vista, camara,
-                getGameObjectsScene(), activeCameraObject);
+                getGameObjectsScene(), camaraActivaObj);
     } else {
         herramientaCanvas_.reiniciar();
         herramientaCanvas3D_.reiniciar();
@@ -277,8 +279,8 @@ void GameScene::gameScene() {
     // para no tapar la GUI del editor con un overlay a pantalla completa.
     if (!managerGUI || modoJuego)
         pintarInterfacesJuego();
-    else
-        overlayInterfaces_.descargarHud();
+    else if (interfazJuego_)
+        interfazJuego_->descargarHud();
     // El HUD nativo (widgets del motor) se dibuja encima de todo: es la
     // interfaz del juego y no depende de la GUI del editor.
     pintarInterfazNativa();
@@ -288,21 +290,24 @@ void GameScene::gameScene() {
         GameObject* seleccionado = editorController->getSelectedObject();
         const VistaEscena vista = vistaEscenaEditor(usarPanelSceneView);
         const PantallaCanvasEditor pantalla = pantallaCanvasEditor();
+        UIRenderer* rendererUI =
+            interfazJuego_ ? interfazJuego_->uiRenderer() : nullptr;
         if (HerramientaCanvas::mostrarTodoEnRaiz(
                 seleccionado, sceneRegistry ? sceneRegistry->getRoot() : nullptr)) {
             herramientaCanvas_.dibujarEscenaCompleta(
-                dibujo, uiRenderer_.get(), getGameObjectsScene(), vista, pantalla);
+                dibujo, rendererUI, getGameObjectsScene(), vista, pantalla);
         } else {
-            herramientaCanvas_.dibujar(dibujo, uiRenderer_.get(), seleccionado,
+            herramientaCanvas_.dibujar(dibujo, rendererUI, seleccionado,
                                        vista, pantalla, getApariencia().acento);
         }
     }
 
+    GameObject* camaraPostGui =
+        camaras_ ? camaras_->getActiveCameraObject() : nullptr;
     if (usandoCamaraJuego &&
         !CameraFrameSafety::validarCamara(sceneRegistry.get(),
-                                          activeCameraObject, camara)) {
-        activeCamera = nullptr;
-        activeCameraObject = nullptr;
+                                          camaraPostGui, camara)) {
+        if (camaras_) camaras_->limpiarCacheCamaraActiva();
         camara = getActiveCamera();
     }
     if (!camara) {
@@ -333,190 +338,4 @@ void GameScene::gameScene() {
         gizmoController_->dibujarYRastrear(
             io, camara, getDimensionProyecto() == DimensionProyecto::DosD);
     }
-}
-
-void GameScene::mostrarMensaje(const std::string& mensaje) {
-    if (!managerGUI) return;
-    if (StatusBarInterface* barra = managerGUI->getStatusBarGUI())
-        barra->mostrarMensaje(mensaje);
-}
-
-void GameScene::setGizmoOperation(OperacionGizmo operation) {
-    if (gizmoController_) gizmoController_->setGizmoOperation(operation);
-}
-
-OperacionGizmo GameScene::getGizmoOperation() const {
-    if (!gizmoController_) return OperacionGizmo::Trasladar;
-    return gizmoController_->getGizmoOperation();
-}
-
-bool GameScene::isGizmoGlobal() const noexcept {
-    return gizmoController_ && gizmoController_->isGizmoGlobal();
-}
-
-void GameScene::setGizmoGlobal(bool global) noexcept {
-    if (gizmoController_) gizmoController_->setGizmoGlobal(global);
-}
-
-bool GameScene::isGizmoCapturingInput() const {
-    return gizmoController_ && gizmoController_->isCapturingInput();
-}
-
-bool GameScene::gizmoInUse() const {
-    return gizmoController_ && gizmoController_->gizmoInUse();
-}
-
-void GameScene::alternarGuiaEje(int eje) {
-    if (!editorController) return;
-    // Sin objeto seleccionado no hay guia que dibujar: la tecla se ignora en
-    // lugar de dejar prendido un estado invisible que el usuario no puede ver
-    // ni apagar.
-    if (!editorController->getSelectedObject()) {
-        editorController->clearGuiaEje();
-        return;
-    }
-    editorController->alternarGuiaEje(eje);
-}
-
-int GameScene::getGuiaEje() const noexcept {
-    return editorController ? editorController->getGuiaEje() : -1;
-}
-
-bool GameScene::hayGuiaEje() const noexcept {
-    return editorController && editorController->hayGuiaEje();
-}
-
-void GameScene::clearGuiaEje() {
-    if (editorController) editorController->clearGuiaEje();
-}
-
-void GameScene::toggleEditorInterfaces() {
-    menuActivo = !menuActivo;
-}
-
-float GameScene::getSensibilidadCamara() const noexcept {
-    return sensibilidadCamara;
-}
-
-void GameScene::setSensibilidadCamara(float sensibilidad) noexcept {
-    if (sensibilidad > 0.0f) sensibilidadCamara = sensibilidad;
-}
-
-float GameScene::getSensibilidadMovimientoCamara() const noexcept {
-    return sensibilidadMovimientoCamara;
-}
-
-void GameScene::setSensibilidadMovimientoCamara(float sensibilidad) noexcept {
-    if (sensibilidad > 0.0f) sensibilidadMovimientoCamara = sensibilidad;
-}
-
-const Apariencia& GameScene::getApariencia() const noexcept {
-    return apariencia;
-}
-
-void GameScene::setApariencia(const Apariencia& valor) noexcept {
-    apariencia = valor;
-}
-
-bool GameScene::getVentanaCamarasAbierta() const noexcept {
-    return ventanaCamarasAbierta;
-}
-
-void GameScene::setVentanaCamarasAbierta(bool abierta) noexcept {
-    ventanaCamarasAbierta = abierta;
-}
-
-void GameScene::setMenuActivo(bool activo) noexcept { menuActivo = activo; }
-
-bool GameScene::isEditorActivo() const {
-    return menuActivo;
-}
-
-ModoViewport GameScene::getModoViewport() const noexcept {
-    return editorController ? editorController->getModoViewport()
-                            : ModoViewport::Seleccion;
-}
-
-void GameScene::setModoViewport(ModoViewport modo) noexcept {
-    if (editorController) editorController->setModoViewport(modo);
-}
-
-bool GameScene::viewportPanBloqueado() const noexcept {
-    if (isGizmoCapturingInput() || canvasUsaRatonUltimoFrame_) return true;
-    if (editorController) {
-        if (editorController->getHerramientaTerreno().activa()) return true;
-        GameObject* sel = editorController->getSelectedObject();
-        if (editorController->getHerramientaTilemap().activa() && sel &&
-            sel->getComponent<Tilemap>() != nullptr) {
-            return true;
-        }
-    }
-    return false;
-}
-
-float GameScene::alphaEditorGUI() const noexcept {
-    if (!managerGUI || modoJuego) return 0.0f;
-    if (TransicionViewport::enCurso(transicionViewport_)) {
-        return 1.0f - TransicionViewport::smoothstep(transicionViewport_);
-    }
-    return menuActivo ? 1.0f : 0.0f;
-}
-
-void GameScene::clearSelection() {
-    if (selecteableGUI) selecteableGUI->setReturnableEntity(nullptr);
-}
-
-std::vector<GameObject*> GameScene::objetosVisiblesArbol() const {
-    std::vector<GameObject*> out;
-    if (!sceneRegistry) return out;
-    GameObject* raiz = sceneRegistry->getRoot();
-    if (selecteableGUI) {
-        const auto& visibles = selecteableGUI->arbolObjetos().ordenVisible();
-        for (GameObject* obj : visibles) {
-            if (obj && obj != raiz && sceneRegistry->contains(obj))
-                out.push_back(obj);
-        }
-        if (!out.empty()) return out;
-    }
-    auto* lista = sceneRegistry->getGameObjects();
-    if (!lista || lista->isEmpty()) return out;
-    for (auto* p = lista->first(); p != nullptr;
-         p = (p != lista->last()) ? lista->next(p) : nullptr) {
-        GameObject* obj = p->getElement();
-        if (obj && obj != raiz) out.push_back(obj);
-    }
-    return out;
-}
-
-VistaEscena GameScene::vistaEscenaEditor(bool usarPanelSceneView) const {
-    const ImGuiIO& io = ImGui::GetIO();
-    VistaEscena vista;
-    if (usarPanelSceneView) {
-        vista.x = sceneViewX_;
-        vista.y = sceneViewY_;
-        vista.ancho = sceneViewW_;
-        vista.alto = sceneViewH_;
-        vista.mouseEncima = sceneViewHovered_;
-    } else {
-        vista.ancho = io.DisplaySize.x;
-        vista.alto = io.DisplaySize.y;
-        vista.mouseEncima = !io.WantCaptureMouse;
-    }
-    return vista;
-}
-
-PantallaCanvasEditor GameScene::pantallaCanvasEditor() const {
-    PantallaCanvasEditor pantalla;
-    if (managerGUI != nullptr && simuladorTelefono_.activo() &&
-        simuladorTelefono_.rectPantalla().valida()) {
-        const ResolucionMovil res = simuladorTelefono_.resolucionActual();
-        const RectPantallaSimulada& rp = simuladorTelefono_.rectPantalla();
-        pantalla.fija = true;
-        pantalla.x = rp.x;
-        pantalla.y = rp.y;
-        pantalla.escala = rp.escala;
-        pantalla.ancho = static_cast<float>(res.ancho);
-        pantalla.alto = static_cast<float>(res.alto);
-    }
-    return pantalla;
 }

@@ -90,5 +90,6 @@ void tilesetDesdeImagen(const std::string& base);
 void borrarSeleccionDeCeldas(const std::string& rutaTileset);
 void transformPorCapa(const std::string& base, const std::string& rutaTileset);
 void colisionesDinamicasPorTile(const std::string& base, const std::string& rutaTileset);
+void tilemapInstanciaUnicaYRecuperacionRenderer(const std::string& rutaTileset);
 
 #endif

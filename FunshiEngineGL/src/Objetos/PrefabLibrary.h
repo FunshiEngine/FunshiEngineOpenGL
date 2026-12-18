@@ -40,6 +40,9 @@ public:
     // existe deja la cache vacia sin crearla.
     void recargar();
 
+    // Libera todas las entradas en cache (por nombre y por ruta).
+    void limpiar();
+
     // Crea un prefab nuevo a partir de un objeto de la escena.
     // `nombre` debe ser unico (se uniciza si existe).
     Prefab* crearPrefab(const std::string& nombre, GameObject* raiz, EditorController* editor);

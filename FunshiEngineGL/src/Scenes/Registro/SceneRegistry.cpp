@@ -23,23 +23,47 @@ SceneRegistry::SceneRegistry() { createDefaultRoot(); }
 SceneRegistry::~SceneRegistry() {
     gameObjects.clear();
     while (!entitys.isEmpty()) entitys.deleteRoot();
+    indicePorHandle_.clear();
+    posicionPorObjeto_.clear();
+    indicePorId_.clear();
     ownedGameObjects.clear();
+}
+
+void SceneRegistry::registrarIndicesObjeto(GameObject* obj,
+                                           Position<GameObject*>* pos) {
+    if (!obj) return;
+    indicePorHandle_[obj->getHandle().valor] = obj;
+    posicionPorObjeto_[obj] = pos;
+    indicePorId_[obj->getId()] = obj;
+    if (obj->getId() > maxIdVisto_) maxIdVisto_ = obj->getId();
+}
+
+void SceneRegistry::desregistrarIndicesObjeto(GameObject* obj) {
+    if (!obj) return;
+    indicePorHandle_.erase(obj->getHandle().valor);
+    posicionPorObjeto_.erase(obj);
+    auto itId = indicePorId_.find(obj->getId());
+    if (itId != indicePorId_.end() && itId->second == obj) {
+        indicePorId_.erase(itId);
+    }
+}
+
+void SceneRegistry::finalizarCargaLote() {
+    if (enCargaLote_ > 0) --enCargaLote_;
+    if (enCargaLote_ == 0 && viewDirty) {
+        refreshGameObjectView();
+    }
 }
 
 void SceneRegistry::createDefaultRoot() {
     viewDirty = true;
-    // La raiz de la escena es el GameObject "Scene": un contenedor sin
-    // geometria que agrupa como hijos a todas las entidades (objetos y
-    // camaras). Queda excluida de la vista plana (refreshGameObjectView) y no
-    // se dibuja; solo estructura la jerarquia. Es compatible con escenas
-    // viejas: al cargar un binario raiz que habia guardado malla, los bytes
-    // sobrantes quedan sin leer (EOF) y no rompen el formato.
     auto root = std::make_unique<ObjetoEscena>();
     root->setId(0);
     root->setParentEntity(nullptr);
     GameObject* rootRaw = root.get();
     ownedGameObjects.emplace_back(std::move(root));
-    entitys.createRoot(rootRaw);
+    Position<GameObject*>* rootPos = entitys.createRoot(rootRaw);
+    registrarIndicesObjeto(rootRaw, rootPos);
 }
 
 GameObject* SceneRegistry::getRoot() const noexcept {
@@ -50,10 +74,17 @@ GameObject* SceneRegistry::getRoot() const noexcept {
 
 bool SceneRegistry::contains(GameObject* object) const noexcept {
     return object != nullptr &&
-           std::any_of(ownedGameObjects.begin(), ownedGameObjects.end(),
-                       [object](const std::unique_ptr<GameObject>& candidate) {
-                           return candidate.get() == object;
-                       });
+           posicionPorObjeto_.find(object) != posicionPorObjeto_.end();
+}
+
+GameObject* SceneRegistry::resolver(ObjetoHandle handle) const noexcept {
+    if (!handle.valido()) return nullptr;
+    auto it = indicePorHandle_.find(handle.valor);
+    return it != indicePorHandle_.end() ? it->second : nullptr;
+}
+
+bool SceneRegistry::contiene(ObjetoHandle handle) const noexcept {
+    return resolver(handle) != nullptr;
 }
 
 void SceneRegistry::refreshTransformOrigins(Position<GameObject*>* parent) {
@@ -79,23 +110,26 @@ void SceneRegistry::refreshGameObjectView() {
     gameObjects.clear();
     if (entitys.isEmpty()) return;
 
-    refreshTransformOrigins(entitys.rootOfTree());
-    std::function<void(Position<GameObject*>*)> appendChildren =
+    // Pasada unica: sincroniza enlaces padre/hijo y construye la vista plana.
+    std::function<void(Position<GameObject*>*)> recorrerHijos =
         [&](Position<GameObject*>* parent) {
-            if (!entitys.isInternal(parent)) return;
+            if (!parent || !entitys.isInternal(parent)) return;
+            GameObject* parentObj = parent->getElement();
             auto* children = entitys.childsOf(parent);
             if (children && !children->isEmpty()) {
                 Position<Position<GameObject*>*>* child = children->first();
                 while (child) {
                     Position<GameObject*>* childPosition = child->getElement();
-                    gameObjects.addLast(childPosition->getElement());
-                    appendChildren(childPosition);
+                    GameObject* childObj = childPosition->getElement();
+                    childObj->setParentEntity(parentObj);
+                    gameObjects.addLast(childObj);
+                    recorrerHijos(childPosition);
                     child = (child != children->last()) ? children->next(child) : nullptr;
                 }
             }
             delete children;
         };
-    appendChildren(entitys.rootOfTree());
+    recorrerHijos(entitys.rootOfTree());
 }
 
 GameObject* SceneRegistry::createObject(std::unique_ptr<GameObject> object,
@@ -106,14 +140,20 @@ GameObject* SceneRegistry::createObject(std::unique_ptr<GameObject> object,
         object->setOriginTransform(nullptr);
         GameObject* raw = object.get();
         ownedGameObjects.emplace_back(std::move(object));
-        entitys.createRoot(raw);
-        refreshGameObjectView();
+        Position<GameObject*>* rootPos = entitys.createRoot(raw);
+        registrarIndicesObjeto(raw, rootPos);
+        if (enCargaLote_ == 0) refreshGameObjectView();
         return raw;
     }
 
     if (!parent) parent = getRoot();
-    Position<GameObject*>* parentPosition =
-        parent ? entitys.whatIsPositionOf(parent) : nullptr;
+    Position<GameObject*>* parentPosition = nullptr;
+    if (parent) {
+        auto itPos = posicionPorObjeto_.find(parent);
+        if (itPos != posicionPorObjeto_.end()) {
+            parentPosition = itPos->second;
+        }
+    }
     if (!parentPosition) return nullptr;
 
     if (object->getId() == 0) {
@@ -126,15 +166,27 @@ GameObject* SceneRegistry::createObject(std::unique_ptr<GameObject> object,
     GameObject* raw = object.get();
     viewDirty = true;
     ownedGameObjects.emplace_back(std::move(object));
-    entitys.addNodeChildOf(parentPosition, raw);
+    Position<GameObject*>* childPos = entitys.addNodeChildOf(parentPosition, raw);
+    registrarIndicesObjeto(raw, childPos);
     raw->setParentEntity(parent);
-    refreshGameObjectView();
+    if (enCargaLote_ == 0) refreshGameObjectView();
     return raw;
 }
 
 int SceneRegistry::siguienteIdDisponible() const noexcept {
     // Reutiliza primero los ids liberados por borrados definitivos.
     if (!idsLibres_.empty()) return *idsLibres_.begin();
+    if (maxIdVisto_ > 0) {
+        auto it = indicePorId_.find(maxIdVisto_);
+        if (it != indicePorId_.end() && it->second &&
+            it->second->getId() == maxIdVisto_) {
+            int candidato = maxIdVisto_ + 1;
+            while (indicePorId_.find(candidato) != indicePorId_.end()) {
+                ++candidato;
+            }
+            return candidato;
+        }
+    }
     int nextId = 1;
     for (const auto& candidate : ownedGameObjects)
         nextId = std::max(nextId, candidate->getId() + 1);
@@ -147,7 +199,9 @@ int SceneRegistry::reservarSiguienteId() {
         idsLibres_.erase(idsLibres_.begin());
         return id;
     }
-    return siguienteIdDisponible();
+    const int id = siguienteIdDisponible();
+    if (id > maxIdVisto_) maxIdVisto_ = id;
+    return id;
 }
 
 bool SceneRegistry::replaceRoot(std::unique_ptr<GameObject> root) {
@@ -155,18 +209,24 @@ bool SceneRegistry::replaceRoot(std::unique_ptr<GameObject> root) {
     viewDirty = true;
     clear();
     entitys.deleteRoot();
+    indicePorHandle_.clear();
+    posicionPorObjeto_.clear();
+    indicePorId_.clear();
+    maxIdVisto_ = 0;
     ownedGameObjects.clear();
     root->setParentEntity(nullptr);
     GameObject* raw = root.get();
     ownedGameObjects.emplace_back(std::move(root));
-    entitys.createRoot(raw);
-    refreshGameObjectView();
+    Position<GameObject*>* rootPos = entitys.createRoot(raw);
+    registrarIndicesObjeto(raw, rootPos);
+    if (enCargaLote_ == 0) refreshGameObjectView();
     return true;
 }
 
 bool SceneRegistry::deleteObject(GameObject* object) {
-    if (!contains(object) || entitys.isEmpty()) return false;
-    Position<GameObject*>* position = entitys.whatIsPositionOf(object);
+    auto itPos = object ? posicionPorObjeto_.find(object) : posicionPorObjeto_.end();
+    if (itPos == posicionPorObjeto_.end() || entitys.isEmpty()) return false;
+    Position<GameObject*>* position = itPos->second;
     if (!position) return false;
 
     if (position == entitys.rootOfTree()) {
@@ -186,18 +246,18 @@ bool SceneRegistry::deleteObject(GameObject* object) {
 }
 
 bool SceneRegistry::deleteObjectByID(int id) {
-    for (const auto& object : ownedGameObjects) {
-        if (object->getId() == id) return deleteObject(object.get());
-    }
-    return false;
+    GameObject* obj = getObjectByID(id);
+    return obj ? deleteObject(obj) : false;
 }
 
 bool SceneRegistry::reparent(GameObject* object, GameObject* parent) {
-    if (!contains(object) || !contains(parent) || object == parent ||
-        object == getRoot())
+    auto itObj = object ? posicionPorObjeto_.find(object) : posicionPorObjeto_.end();
+    auto itPar = parent ? posicionPorObjeto_.find(parent) : posicionPorObjeto_.end();
+    if (itObj == posicionPorObjeto_.end() || itPar == posicionPorObjeto_.end() ||
+        object == parent || object == getRoot())
         return false;
-    Position<GameObject*>* objectPosition = entitys.whatIsPositionOf(object);
-    Position<GameObject*>* parentPosition = entitys.whatIsPositionOf(parent);
+    Position<GameObject*>* objectPosition = itObj->second;
+    Position<GameObject*>* parentPosition = itPar->second;
     if (!objectPosition || !parentPosition) return false;
 
     try {
@@ -208,6 +268,7 @@ bool SceneRegistry::reparent(GameObject* object, GameObject* parent) {
             current = entitys.dadOf(current);
         }
         entitys.positionToChildOf(parentPosition, objectPosition);
+        posicionPorObjeto_[object] = entitys.whatIsPositionOf(object);
     } catch (...) {
         return false;
     }
@@ -243,6 +304,10 @@ void SceneRegistry::clear() {
     viewDirty = true;
     gameObjects.clear();
     while (!entitys.isEmpty()) entitys.deleteRoot();
+    indicePorHandle_.clear();
+    posicionPorObjeto_.clear();
+    indicePorId_.clear();
+    maxIdVisto_ = 0;
     ownedGameObjects.clear();
     // Escena nueva: los ids liberados de la anterior no aplican.
     idsLibres_.clear();
@@ -250,6 +315,10 @@ void SceneRegistry::clear() {
 }
 
 GameObject* SceneRegistry::getObjectByID(int id) const {
+    auto it = indicePorId_.find(id);
+    if (it != indicePorId_.end() && it->second && it->second->getId() == id) {
+        return it->second;
+    }
     for (const auto& object : ownedGameObjects) {
         if (object && object->getId() == id) {
             return object.get();
