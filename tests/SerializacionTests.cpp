@@ -426,7 +426,8 @@ static void testColorSerializacion() {
             original.saveComponent(&out);
             out.write("Z", 1);
         }
-        CHECK(fs::file_size(ruta) == 3 * sizeof(float) + 1, "el bloque ocupa 3 floats");
+        CHECK(fs::file_size(ruta) == 3 * sizeof(std::uint32_t) + 3 * sizeof(float) + 1,
+              "el bloque versionado ocupa cabecera CLR1 + 3 floats");
         Color leido;
         std::ifstream in(ruta, std::ios::binary);
         leido.loadComponent(&in);
@@ -435,6 +436,26 @@ static void testColorSerializacion() {
         char siguiente = 0;
         in.read(&siguiente, 1);
         CHECK(in.good() && siguiente == 'Z', "el cursor queda justo despues del bloque");
+    }
+
+    // Formato legacy: 3 floats sin cabecera CLR1.
+    {
+        const float rgb[3] = {0.1f, 0.4f, 0.8f};
+        {
+            std::ofstream out(ruta, std::ios::binary | std::ios::trunc);
+            out.write(reinterpret_cast<const char*>(rgb), sizeof(rgb));
+            out.write("Z", 1);
+        }
+        Color leido;
+        std::ifstream in(ruta, std::ios::binary);
+        leido.loadComponent(&in);
+        const float esperado[4] = {0.1f, 0.4f, 0.8f, 1.f};
+        CHECK(iguales(leido.getColor(), esperado, 4),
+              "Color legacy de 12 bytes se lee sin perdida");
+        char siguiente = 0;
+        in.read(&siguiente, 1);
+        CHECK(in.good() && siguiente == 'Z',
+              "Color legacy deja el cursor justo despues del bloque");
     }
 
     {
@@ -451,6 +472,35 @@ static void testColorSerializacion() {
         CHECK(iguales(leido.getColor(), esperado, 4),
               "un bloque truncado no cambia el color");
         CHECK(!in.good(), "un bloque truncado deja el stream en fallo");
+    }
+    // AudioSource legacy v1 sin campo espacial seguido del trailer TAG1:
+    // no debe consumir el primer byte del trailer.
+    {
+        const fs::path rutaAudioLegacy = carpeta.ruta() / "audio_legacy_tag.bin";
+        {
+            std::ofstream out(rutaAudioLegacy, std::ios::binary | std::ios::trunc);
+            const std::string clip = "Audio/fx.wav";
+            const std::size_t len = clip.size();
+            const float vol = 0.75f;
+            const bool lp = true;
+            const bool au = false;
+            out.write(reinterpret_cast<const char*>(&len), sizeof(len));
+            out.write(clip.data(), static_cast<std::streamsize>(len));
+            out.write(reinterpret_cast<const char*>(&vol), sizeof(vol));
+            out.write(reinterpret_cast<const char*>(&lp), sizeof(lp));
+            out.write(reinterpret_cast<const char*>(&au), sizeof(au));
+            const std::uint32_t tagMagic = 0x31474154u; // TAG1
+            out.write(reinterpret_cast<const char*>(&tagMagic), sizeof(tagMagic));
+        }
+        AudioSource leido;
+        std::ifstream in(rutaAudioLegacy, std::ios::binary);
+        leido.loadComponent(&in);
+        CHECK(leido.getRutaClip() == "Audio/fx.wav" && !leido.isEspacial(),
+              "AudioSource legacy conserva clip y espacial=false ante trailer TAG1");
+        std::uint32_t magicSiguiente = 0u;
+        in.read(reinterpret_cast<char*>(&magicSiguiente), sizeof(magicSiguiente));
+        CHECK(in.good() && magicSiguiente == 0x31474154u,
+              "AudioSource legacy no consume el primer byte de TAG1");
     }
 }
 

@@ -1,6 +1,7 @@
 #ifndef ENTITY_H
 #define ENTITY_H
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -39,6 +40,7 @@ protected:
     // (heap-use-after-free). El valor se sobrescribe en cada llamada, pero la
     // direccion es estable mientras la entidad viva.
     Transform globalTransformCache;
+    std::uint32_t versionSerializacionLectura_ = 1;
 
     void clearComponents();
 

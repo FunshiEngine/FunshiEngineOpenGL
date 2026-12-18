@@ -61,7 +61,8 @@ namespace fs = std::filesystem;
 
 namespace {
 constexpr std::uint32_t PREFAB_MAGIC = 0x42415250;
-constexpr std::uint32_t PREFAB_VERSION = 1;
+constexpr std::uint32_t PREFAB_VERSION = 2;
+constexpr std::uint32_t PREFAB_MAX_PAYLOAD = 16u * 1024u * 1024u;
 
 // Constantes para serializacion de tag (coinciden con GameObject.cpp)
 constexpr std::uint32_t TAG_MAGIC = 0x31474154;
@@ -158,7 +159,21 @@ void escribirArbol(GameObject* obj, std::ofstream& out) {
                 std::uint32_t length = static_cast<std::uint32_t>(typeName.size());
                 out.write(reinterpret_cast<const char*>(&length), sizeof(length));
                 out.write(typeName.c_str(), length);
+                const std::streampos posTam = out.tellp();
+                const std::uint32_t tamPlaceholder = 0u;
+                out.write(reinterpret_cast<const char*>(&tamPlaceholder),
+                          sizeof(tamPlaceholder));
+                const std::streampos posInicio = out.tellp();
                 c->saveComponent(&out);
+                const std::streampos posFin = out.tellp();
+                if (posTam != std::streampos(-1) &&
+                    posInicio != std::streampos(-1) && posFin >= posInicio) {
+                    const std::uint32_t tam =
+                        static_cast<std::uint32_t>(posFin - posInicio);
+                    out.seekp(posTam);
+                    out.write(reinterpret_cast<const char*>(&tam), sizeof(tam));
+                    out.seekp(posFin);
+                }
             }
         }
     }
@@ -175,7 +190,8 @@ void escribirArbol(GameObject* obj, std::ofstream& out) {
     }
 }
 
-GameObject* leerArbol(std::ifstream& in, EditorController* editor, GameObject* padre) {
+GameObject* leerArbol(std::ifstream& in, EditorController* editor,
+                      GameObject* padre, std::uint32_t versionPrefab) {
     // Leer propiedades del GameObject (state, id, tam, inputName, tag)
     GameObjectProps props = leerGameObjectProps(in);
     if (!in) return nullptr;
@@ -214,24 +230,32 @@ GameObject* leerArbol(std::ifstream& in, EditorController* editor, GameObject* p
         // el namespace (un build de Windows escribe "class Transform"); se
         // normaliza al nombre simple con el que esta registrado el tipo.
         const std::string tipoSimple = nombreSimpleTipo(typeName);
+        std::uint32_t payloadLen = 0u;
+        std::streampos posInicio(-1);
+        if (versionPrefab >= 2u) {
+            in.read(reinterpret_cast<char*>(&payloadLen), sizeof(payloadLen));
+            if (!in || payloadLen > PREFAB_MAX_PAYLOAD) return nullptr;
+            posInicio = in.tellg();
+        }
 
-        // Crear componente usando ComponentFactory (consistente con deserialización de escena)
         std::unique_ptr<Component> comp = nullptr;
 
-        // Caso especial: Transform - el objeto ya tiene uno de Entity
         if (tipoSimple == "Transform") {
             if (Transform* t = crudo->getComponent<Transform>()) {
                 t->loadComponent(&in);
             }
         } else {
-            // Usar ComponentFactory para los demÃ¡s
             comp = ComponentFactory::create(tipoSimple, *crudo);
             if (comp) {
                 comp->loadComponent(&in);
                 crudo->addComponent(std::move(comp));
-            } else {
+            } else if (versionPrefab < 2u) {
                 return nullptr;
             }
+        }
+        if (versionPrefab >= 2u && posInicio != std::streampos(-1)) {
+            in.clear();
+            in.seekg(posInicio + static_cast<std::streamoff>(payloadLen));
         }
     }
 
@@ -243,7 +267,7 @@ GameObject* leerArbol(std::ifstream& in, EditorController* editor, GameObject* p
     std::uint32_t numHijos = 0;
     in.read(reinterpret_cast<char*>(&numHijos), sizeof(numHijos));
     for (std::uint32_t i = 0; i < numHijos; ++i) {
-        leerArbol(in, editor, insertado);
+        leerArbol(in, editor, insertado, versionPrefab);
     }
     return insertado;
 }
@@ -287,9 +311,10 @@ GameObject* Prefab::instanciar(EditorController* editor, GameObject* padre) {
     std::uint32_t magic = 0, version = 0;
     in.read(reinterpret_cast<char*>(&magic), sizeof(magic));
     in.read(reinterpret_cast<char*>(&version), sizeof(version));
-    if (magic != PREFAB_MAGIC || version != PREFAB_VERSION) return nullptr;
-    
-    return leerArbol(in, editor, padre);
+    if (magic != PREFAB_MAGIC || version < 1u || version > PREFAB_VERSION)
+        return nullptr;
+
+    return leerArbol(in, editor, padre, version);
 }
 
 bool Prefab::existeArchivo() const noexcept {
@@ -305,7 +330,8 @@ bool Prefab::validarArchivo(const std::string& ruta) {
     in.read(reinterpret_cast<char*>(&magic), sizeof(magic));
     in.read(reinterpret_cast<char*>(&version), sizeof(version));
     if (!in) return false;
-    if (magic != PREFAB_MAGIC || version != PREFAB_VERSION) return false;
+    if (magic != PREFAB_MAGIC || version < 1u || version > PREFAB_VERSION)
+        return false;
 
     // Verificar que hay al menos un objeto (numObjetos > 0)
     std::uint32_t numObjetos = 0;

@@ -348,6 +348,7 @@ void SceneSerializer::save(const std::string& filename)
      * que se aviso arriba.
      */
     if (!escenaVacia) {
+        archive << "# FUNSHI_SCENE_VERSION 2\n";
         savePreOrder(
             scene->getEntitysTree()->rootOfTree(),
             archive,
