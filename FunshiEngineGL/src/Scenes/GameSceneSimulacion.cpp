@@ -34,20 +34,31 @@
 
 namespace {
 
-std::filesystem::path directorioBaseSnapshotSimulacion(
+std::vector<std::filesystem::path> candidatosBaseSnapshotSimulacion(
     const std::string& directorioEscena) {
     namespace fs = std::filesystem;
+    std::vector<fs::path> candidatos;
+    auto agregar = [&candidatos](const fs::path& p) {
+        if (p.empty()) return;
+        for (const auto& existente : candidatos) {
+            if (existente == p) return;
+        }
+        candidatos.push_back(p);
+    };
     std::error_code ec;
 #if defined(__linux__)
     const fs::path shm("/dev/shm");
     if (fs::is_directory(shm, ec) && !ec) {
-        return shm;
+        agregar(shm);
     }
     ec.clear();
 #endif
     const fs::path tempDir = fs::temp_directory_path(ec);
-    if (!ec && !tempDir.empty()) return tempDir;
-    return fs::path(directorioEscena).parent_path();
+    if (!ec && !tempDir.empty()) agregar(tempDir);
+    if (!directorioEscena.empty()) {
+        agregar(fs::path(directorioEscena).parent_path());
+    }
+    return candidatos;
 }
 
 std::unordered_set<std::string> recolectarRutasTexturaEscena(
@@ -159,77 +170,86 @@ bool GameScene::isEditorGUIVisible() const noexcept { return menuActivo; }
 
 bool GameScene::guardarSnapshotSimulacion() {
     eliminarSnapshotSimulacion();
-    if (!sceneSerializer || directorioEscena_.empty()) return false;
+    if (!sceneSerializer) return false;
 
     namespace fs = std::filesystem;
-    std::error_code ec;
     const auto marca = std::chrono::steady_clock::now().time_since_epoch().count();
-    const fs::path base = directorioBaseSnapshotSimulacion(directorioEscena_);
-    for (unsigned int intento = 0; intento < 32; ++intento) {
-        const fs::path candidato =
-            base / (".funshi-simulation-" + std::to_string(marca) + "-" +
-                    std::to_string(intento));
-        ec.clear();
-        if (!fs::create_directory(candidato, ec)) {
-            if (ec) return false;
-            continue;
-        }
-        ec.clear();
-        if (!fs::create_directory(candidato / "Scene", ec) || ec) {
-            fs::remove_all(candidato, ec);
-            return false;
-        }
-        directorioSnapshot_ = candidato.string();
-        indiceSnapshot_ = (candidato / "SceneBBDDObjetos.txt").string();
-        break;
-    }
-    if (directorioSnapshot_.empty()) return false;
-
+    const auto bases = candidatosBaseSnapshotSimulacion(directorioEscena_);
     camaraActivaAlIniciar = getActiveCameraId();
-    sceneSerializer->save((fs::path(directorioSnapshot_) / "Scene").string());
-    if (!snapshotSimulacionDisponible()) {
-        std::cerr << "[escena] no se pudo crear el estado inicial de la "
-                     "simulacion; Reset y la restauracion al terminar no "
-                     "estaran disponibles\n";
+
+    for (const fs::path& base : bases) {
+        std::error_code ec;
+        directorioSnapshot_.clear();
+        indiceSnapshot_.clear();
+        for (unsigned int intento = 0; intento < 32; ++intento) {
+            const fs::path candidato =
+                base / (".funshi-simulation-" + std::to_string(marca) + "-" +
+                        std::to_string(intento));
+            ec.clear();
+            if (!fs::create_directory(candidato, ec)) {
+                if (ec) break;
+                continue;
+            }
+            ec.clear();
+            if (!fs::create_directory(candidato / "Scene", ec) || ec) {
+                fs::remove_all(candidato, ec);
+                break;
+            }
+            directorioSnapshot_ = candidato.string();
+            indiceSnapshot_ = (candidato / "SceneBBDDObjetos.txt").string();
+            break;
+        }
+        if (directorioSnapshot_.empty()) continue;
+
+        sceneSerializer->save((fs::path(directorioSnapshot_) / "Scene").string());
+        if (snapshotSimulacionDisponible()) {
+            return true;
+        }
         eliminarSnapshotSimulacion();
-        return false;
     }
-    return true;
+
+    std::cerr << "[escena] no se pudo crear el estado inicial de la "
+                 "simulacion; Reset y la restauracion al terminar no "
+                 "estaran disponibles\n";
+    eliminarSnapshotSimulacion();
+    return false;
 }
 
-bool GameScene::snapshotSimulacionDisponible() const {
-    if (indiceSnapshot_.empty() || directorioSnapshot_.empty()) return false;
+bool GameScene::validarIndiceSnapshot(const std::string& indicePathStr,
+                                      const std::string& directorioScene) {
+    if (indicePathStr.empty() || directorioScene.empty()) return false;
     namespace fs = std::filesystem;
     std::error_code ec;
-    const fs::path indicePath(indiceSnapshot_);
+    const fs::path indicePath(indicePathStr);
     if (!fs::is_regular_file(indicePath, ec) || ec ||
         fs::file_size(indicePath, ec) == 0 || ec)
         return false;
 
-    const fs::path raizBinaria =
-        fs::path(directorioSnapshot_) / "Scene" / "ObjectN0.db";
-    ec.clear();
-    if (!fs::is_regular_file(raizBinaria, ec) || ec ||
-        fs::file_size(raizBinaria, ec) == 0 || ec)
-        return false;
-
-    std::ifstream indice(indiceSnapshot_, std::ios::binary);
+    std::ifstream indice(indicePathStr, std::ios::binary);
     if (!indice.is_open()) return false;
+    std::size_t objetosValidados = 0;
     std::string nombreObjeto;
     while (std::getline(indice, nombreObjeto)) {
         if (!nombreObjeto.empty() && nombreObjeto.back() == '\r')
             nombreObjeto.pop_back();
         if (nombreObjeto.empty() || nombreObjeto == "=>" ||
-            nombreObjeto == "<=")
+            nombreObjeto == "<=" || nombreObjeto[0] == '#')
             continue;
-        const fs::path binario =
-            fs::path(directorioSnapshot_) / "Scene" / nombreObjeto;
+        const fs::path binario = fs::path(directorioScene) / nombreObjeto;
         ec.clear();
         if (!fs::is_regular_file(binario, ec) || ec ||
             fs::file_size(binario, ec) == 0 || ec)
             return false;
+        ++objetosValidados;
     }
-    return !indice.bad() && indice.eof();
+    return objetosValidados > 0 && !indice.bad() && indice.eof();
+}
+
+bool GameScene::snapshotSimulacionDisponible() const {
+    if (indiceSnapshot_.empty() || directorioSnapshot_.empty()) return false;
+    return validarIndiceSnapshot(
+        indiceSnapshot_,
+        (std::filesystem::path(directorioSnapshot_) / "Scene").string());
 }
 
 bool GameScene::restaurarSnapshotSimulacion() {

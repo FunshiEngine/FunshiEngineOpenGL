@@ -217,6 +217,8 @@ public:
     void loadScene(const std::string& pathTxt, const std::string& semiPath);
     bool tieneCambiosSinGuardar() const noexcept;
     void limpiarDeshacer();
+    static bool validarIndiceSnapshot(const std::string& indicePath,
+                                      const std::string& directorioScene);
 
     void fijarFuenteEscenas(std::function<CatalogoEscenasJuego::Catalogo()> fuente);
     bool solicitarCambioEscena(const std::string& nombreOId);

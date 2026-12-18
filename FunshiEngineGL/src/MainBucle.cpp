@@ -129,8 +129,8 @@ void ejecutarBucle(ContextoEditor& c) {
             // Carga diferida de imgui.ini: DESPUÉS de NewFrame para que g.Windows
             // contenga las ventanas del nuevo proyecto (con stateGUI restaurado).
             gestor.procesarCargaIniDiferida();
-            // El indice de escenas puede cambiar desde la CLI o el MCP.
-            gestor.revisarIndiceEscenasExterno();
+            // ConfiguracionProyecto.json y Escenas.json pueden cambiar fuera del editor.
+            gestor.revisarArchivosExternosProyecto(deltaTime);
 
             //Obtenemos El tam del Frame De La ventana en X y Y
             glfwGetFramebufferSize(window, &ventanaWidthEjeX, &ventanaHeightEjeY);     
@@ -340,7 +340,7 @@ int cerrarEditor(ContextoEditor& c) {
     // el gestor no toca nada con proyecto vacio. Con proyecto, guarda
     // escena + manifiesto + config del proyecto (misma rutina que Ctrl+S).
     scene->cerrarSimulacionAntesDeGuardar();
-    gestor.guardarProyectoCompleto();
+    gestor.guardarProyectoCompleto(/*forzarGuardarEscena=*/false);
 
     // Apagado ordenado de los scripts antes de salir: primero se liberan las
     // referencias globales JNI de las instancias y luego se apaga el JVM

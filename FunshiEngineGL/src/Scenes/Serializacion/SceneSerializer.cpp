@@ -214,6 +214,7 @@ void SceneSerializer::savePreOrder(
         std::cerr << "[escena] no se pudo guardar el binario del objeto id="
                   << object->getId() << " ('" << object->inputName
                   << "') en: " << filename << std::endl;
+        return;
     }
 
     /*

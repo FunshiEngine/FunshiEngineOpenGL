@@ -107,6 +107,10 @@ void GameScene::update(float value) {
         if (!cambiandoEscena_) {
             simulacionEraModoJuego_ = modoJuego;
             if (rastreadorCambios_) {
+                if (rastreadorCambios_->recargaExternaPendiente() &&
+                    !rastreadorCambios_->tieneCambiosSinGuardar()) {
+                    recargarEscenaDesdeDisco();
+                }
                 rastreadorCambios_->setCambiosAntesDeSimulacion(
                     rastreadorCambios_->tieneCambiosSinGuardar());
                 rastreadorCambios_->setEdicionEnDepuracion(false);

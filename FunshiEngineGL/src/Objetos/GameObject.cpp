@@ -386,8 +386,11 @@ bool GameObject::saveEntity(std::string filename) {
 
     serializeEntity();
 
+    auto* out = myBinario->getOfBinariFile();
+    if (out) out->flush();
+    const bool ok = out != nullptr && out->good();
     myBinario->ofCloseBinary();
-    return true;
+    return ok;
 }
 
 

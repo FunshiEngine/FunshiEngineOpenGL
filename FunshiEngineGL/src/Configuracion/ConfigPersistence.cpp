@@ -21,12 +21,27 @@
 #include "../Diagnosticos/RegistroDiagnosticos.h"
 
 #include <nlohmann/json.hpp>
+#include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#if defined(_WIN32)
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace {
+
+int pidActualConfig() noexcept {
+#if defined(_WIN32)
+    return _getpid();
+#else
+    return static_cast<int>(getpid());
+#endif
+}
 
 void escribirJson(const std::string& ruta, const nlohmann::json& j) {
     std::error_code ec;
@@ -34,12 +49,12 @@ void escribirJson(const std::string& ruta, const nlohmann::json& j) {
     if (sep != std::string::npos)
         std::filesystem::create_directories(ruta.substr(0, sep), ec);
 
-    // Escritura atomica: primero a un temporal y despues rename encima del
-    // destino. El truncate directo dejaba el JSON cortado si el proceso moria
-    // a mitad de escritura (crash/corte de luz) y la configuracion se perdia;
-    // con el rename el archivo original solo se reemplaza cuando el nuevo ya
-    // esta completo en disco.
-    const std::string temporal = ruta + ".tmp";
+    // Escritura atomica con temporal unico por proceso y secuencia para evitar
+    // colisiones entre editor y herramientas externas sobre el mismo archivo.
+    static std::atomic<std::uint64_t> contadorTmp{1};
+    const std::string temporal =
+        ruta + ".tmp." + std::to_string(pidActualConfig()) + "." +
+        std::to_string(contadorTmp.fetch_add(1, std::memory_order_relaxed));
     {
         std::ofstream out(temporal, std::ios::trunc);
         if (!out.is_open()) return;
@@ -54,8 +69,6 @@ void escribirJson(const std::string& ruta, const nlohmann::json& j) {
     std::filesystem::rename(temporal, ruta, ec);
     if (!ec) return;
 
-    // Respaldo si el rename fallo (p. ej. destino bloqueado en Windows): se
-    // descarta el temporal y se reintenta la escritura directa.
     ec.clear();
     std::filesystem::remove(temporal, ec);
     std::ofstream outDirecto(ruta, std::ios::trunc);
@@ -453,27 +466,97 @@ ConfigPersistence::Proyecto ConfigPersistence::cargarProyecto(const std::string&
 
 void ConfigPersistence::guardarProyecto(const Proyecto& p, const std::string& nombreProyecto,
                                         const std::string& ruta) {
-    const std::string rutaReal = ruta.empty() ? ProjectPaths::rutaConfiguracionProyecto(nombreProyecto) : ruta;
-    nlohmann::json j;
-    j["version"] = p.version;
-    j["editor"]["ventanaCamarasAbierta"] = p.ventanaCamarasAbierta;
-    j["editor"]["gizmoOperacion"] = p.gizmoOperacion;
-    j["editor"]["gizmoGlobal"] = p.gizmoGlobal;
-    j["editor"]["camaraActivaId"] = p.camaraActivaId;
-    if (p.camaraEdicion.configurada)
-        j["editor"]["camaraEdicion"] = camaraEdicionAJson(p.camaraEdicion);
-    if (!p.escenaAbierta.empty()) j["editor"]["escenaAbierta"] = p.escenaAbierta;
-    for (const auto& [id, estado] : p.escenas) {
+    (void)guardarProyectoFusionado(p, nullptr, nombreProyecto, ruta);
+}
+
+ConfigPersistence::Proyecto ConfigPersistence::guardarProyectoFusionado(
+    const Proyecto& actual, const Proyecto* base,
+    const std::string& nombreProyecto, const std::string& ruta) {
+    const std::string rutaReal =
+        ruta.empty() ? ProjectPaths::rutaConfiguracionProyecto(nombreProyecto) : ruta;
+
+    std::error_code ec;
+    const bool existiaEnDisco = std::filesystem::is_regular_file(rutaReal, ec) && !ec;
+    nlohmann::json j = existiaEnDisco ? ::leerJson(rutaReal) : nlohmann::json::object();
+    if (!j.is_object()) j = nlohmann::json::object();
+
+    Proyecto resultado = actual;
+    if (existiaEnDisco && base != nullptr) {
+        const Proyecto disco = cargarProyecto(nombreProyecto, rutaReal);
+        auto resolverCampo = [&](auto& dst, const auto& valLocal,
+                                 const auto& valBase, const auto& valDisco) {
+            dst = (valLocal != valBase) ? valLocal : valDisco;
+        };
+        resolverCampo(resultado.ventanaCamarasAbierta, actual.ventanaCamarasAbierta,
+                      base->ventanaCamarasAbierta, disco.ventanaCamarasAbierta);
+        resolverCampo(resultado.gizmoOperacion, actual.gizmoOperacion,
+                      base->gizmoOperacion, disco.gizmoOperacion);
+        resolverCampo(resultado.gizmoGlobal, actual.gizmoGlobal,
+                      base->gizmoGlobal, disco.gizmoGlobal);
+        resolverCampo(resultado.camaraActivaId, actual.camaraActivaId,
+                      base->camaraActivaId, disco.camaraActivaId);
+        resolverCampo(resultado.camaraEdicion, actual.camaraEdicion,
+                      base->camaraEdicion, disco.camaraEdicion);
+        resolverCampo(resultado.escenaAbierta, actual.escenaAbierta,
+                      base->escenaAbierta, disco.escenaAbierta);
+        resolverCampo(resultado.dimension, actual.dimension,
+                      base->dimension, disco.dimension);
+
+        // Fusion por clave en mapas: se adoptan ediciones externas en claves no
+        // tocadas localmente y se conservan altas, cambios y bajas locales.
+        auto fusionarMapa = [](const auto& local, const auto& baseMap, const auto& discoMap) {
+            auto out = discoMap;
+            for (const auto& [k, v] : local) {
+                const auto itBase = baseMap.find(k);
+                if (itBase == baseMap.end() || itBase->second != v) {
+                    out[k] = v;
+                }
+            }
+            for (const auto& [k, vBase] : baseMap) {
+                (void)vBase;
+                if (local.find(k) == local.end()) {
+                    out.erase(k);
+                }
+            }
+            return out;
+        };
+        resultado.escenas = fusionarMapa(actual.escenas, base->escenas, disco.escenas);
+        resultado.estadoVentanas =
+            fusionarMapa(actual.estadoVentanas, base->estadoVentanas, disco.estadoVentanas);
+        resultado.mods = fusionarMapa(actual.mods, base->mods, disco.mods);
+    }
+
+    j["version"] = resultado.version;
+    if (!j.contains("editor") || !j["editor"].is_object())
+        j["editor"] = nlohmann::json::object();
+    auto& ed = j["editor"];
+    ed["ventanaCamarasAbierta"] = resultado.ventanaCamarasAbierta;
+    ed["gizmoOperacion"] = resultado.gizmoOperacion;
+    ed["gizmoGlobal"] = resultado.gizmoGlobal;
+    ed["camaraActivaId"] = resultado.camaraActivaId;
+    if (resultado.camaraEdicion.configurada)
+        ed["camaraEdicion"] = camaraEdicionAJson(resultado.camaraEdicion);
+    if (!resultado.escenaAbierta.empty()) ed["escenaAbierta"] = resultado.escenaAbierta;
+    nlohmann::json escenasJson = nlohmann::json::object();
+    for (const auto& [id, estado] : resultado.escenas) {
         nlohmann::json e;
         e["camaraActivaId"] = estado.camaraActivaId;
         if (estado.camaraEdicion.configurada)
             e["camaraEdicion"] = camaraEdicionAJson(estado.camaraEdicion);
-        j["editor"]["escenas"][id] = e;
+        escenasJson[id] = e;
     }
-    j["editor"]["dimension"] = dimensionProyectoAEntero(p.dimension);
-    for (const auto& [nombre, abierta] : p.estadoVentanas)
-        j["editor"]["ventanas"][nombre] = abierta;
-    for (const auto& [id, activo] : p.mods)
-        j["mods"][id] = activo;
+    ed["escenas"] = std::move(escenasJson);
+    ed["dimension"] = dimensionProyectoAEntero(resultado.dimension);
+    nlohmann::json ventanasJson = nlohmann::json::object();
+    for (const auto& [nombre, abierta] : resultado.estadoVentanas)
+        ventanasJson[nombre] = abierta;
+    ed["ventanas"] = std::move(ventanasJson);
+    if (!resultado.mods.empty() || j.contains("mods")) {
+        nlohmann::json modsJson = nlohmann::json::object();
+        for (const auto& [id, activo] : resultado.mods)
+            modsJson[id] = activo;
+        j["mods"] = std::move(modsJson);
+    }
     escribirJson(rutaReal, j);
+    return resultado;
 }

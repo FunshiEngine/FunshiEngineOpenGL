@@ -180,3 +180,56 @@ void seccion29(const fs::path& base) {
               AppsPorExtension::obtener(".cpp", rutaApps) == "kate",
           "quitar vuelve la extension al Editor de texto nativo sin afectar otras");
 }
+
+void seccion30(const fs::path& base) {
+    const fs::path dir = base / "concurrencia";
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    const std::string ruta = (dir / "ConfiguracionProyecto.json").string();
+
+    // 1. Claves desconocidas en disco se preservan al guardar.
+    {
+        std::ofstream f(ruta, std::ios::trunc);
+        f << R"({"version":3,"campoExterno":"valor_cli","editor":{"camaraActivaId":2,"extraEditor":42,"ventanas":{"Inspector":true}}})";
+    }
+    EditorConfig cfg;
+    cfg.cargarProyecto("Conc", ruta);
+    CHECK(cfg.datos().camaraActivaId == 2, "cargarProyecto lee camaraActivaId inicial");
+
+    // 2. Herramienta externa cambia camaraActivaId en disco mientras el editor
+    //    solo alterna un panel; guardarProyecto fusiona ambos cambios.
+    {
+        ConfigPersistence::Proyecto ext = ConfigPersistence::cargarProyecto("Conc", ruta);
+        ext.camaraActivaId = 9;
+        ConfigPersistence::guardarProyecto(ext, "Conc", ruta);
+    }
+    cfg.datos().estadoVentanas["Consola"] = true;
+    cfg.guardarProyecto("Conc", ruta);
+
+    const nlohmann::json j = ConfigPersistence::leerJson(ruta);
+    CHECK(j.contains("campoExterno") && j["campoExterno"] == "valor_cli",
+          "guardarProyecto preserva claves desconocidas en la raiz");
+    CHECK(j["editor"].contains("extraEditor") && j["editor"]["extraEditor"] == 42,
+          "guardarProyecto preserva claves desconocidas dentro de editor");
+    CHECK(j["editor"]["camaraActivaId"] == 9,
+          "guardarProyecto conserva camaraActivaId editada externamente");
+    CHECK(j["editor"]["ventanas"]["Consola"] == true &&
+              j["editor"]["ventanas"]["Inspector"] == true,
+          "guardarProyecto conserva cambios locales de paneles junto a los previos");
+
+    // 3. recargarProyectoExterno adopta cambios externos en campos no tocados
+    //    y conserva ediciones locales en campos tocados.
+    cfg.datos().gizmoGlobal = true;
+    {
+        ConfigPersistence::Proyecto ext = ConfigPersistence::cargarProyecto("Conc", ruta);
+        ext.camaraActivaId = 15;
+        ext.ventanaCamarasAbierta = true;
+        ConfigPersistence::guardarProyecto(ext, "Conc", ruta);
+    }
+    const bool cambio = cfg.recargarProyectoExterno("Conc", ruta);
+    CHECK(cambio, "recargarProyectoExterno informa cambios adoptados");
+    CHECK(cfg.datos().camaraActivaId == 15 && cfg.datos().ventanaCamarasAbierta,
+          "recargarProyectoExterno adopta campos cambiados externamente");
+    CHECK(cfg.datos().gizmoGlobal == true,
+          "recargarProyectoExterno conserva campo editado localmente");
+}

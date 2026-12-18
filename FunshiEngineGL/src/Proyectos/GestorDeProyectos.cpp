@@ -80,7 +80,7 @@ void GestorDeProyectos::prepararProyectoAlArrancar() {
     if (alCambiarProyecto_) alCambiarProyecto_();
 }
 
-void GestorDeProyectos::guardarProyectoCompleto() {
+void GestorDeProyectos::guardarProyectoCompleto(bool forzarGuardarEscena) {
     if (proyectoActual_.empty()) {
         // Sin proyecto abierto no hay nada que guardar, pero el aviso tiene que
         // llegar: antes se salia en silencio y Ctrl+S parecia no hacer nada.
@@ -89,8 +89,13 @@ void GestorDeProyectos::guardarProyectoCompleto() {
             status->mostrarMensaje(Localizacion::tr(Texto::NoHayProyectoAbiertoNada));
         return;
     }
-    // Escena completa: binarios (.db) + manifiesto de assets (JSON).
-    scene_->saveScene(prefijoEscenaActual());
+    // Escena completa: binarios (.db) + manifiesto de assets (JSON). Al cerrar
+    // la aplicacion (forzarGuardarEscena == false) solo se escribe si el editor
+    // realmente tiene cambios locales sin guardar, para no sobrescribir cambios
+    // externos recientes.
+    if (forzarGuardarEscena || scene_->tieneCambiosSinGuardar()) {
+        scene_->saveScene(prefijoEscenaActual());
+    }
     // Se recogen los valores actuales (menu, ventanas, gizmo) tal como se
     // hace al salir: pudieron cambiar en la sesion.
     EditorConfig::Datos& cfg = config_.datos();
@@ -108,8 +113,10 @@ void GestorDeProyectos::guardarProyectoCompleto() {
     cfg.perfilesAtajos = menu_->getPerfilesAtajos();
     cfg.atajosEditor = cfg.perfilesAtajos.global3D;
     config_.guardarGeneral();
-    if (!cfg.nombreProyecto.empty())
+    if (!cfg.nombreProyecto.empty()) {
         config_.guardarProyecto(cfg.nombreProyecto);
+        recordarSelloConfig();
+    }
     // Mostrar mensaje en la barra de estado
     if (auto* status = gui_->getStatusBarGUI())
         status->mostrarMensaje(Localizacion::tr(Texto::ProyectoGuardadoCtrlS));
@@ -380,6 +387,7 @@ void GestorDeProyectos::guardarEstadoActivo() {
     config_.datos().camaraEdicion = scene_->obtenerEstadoCamaraEdicion();
     config_.datos().estadoVentanas = gui_->obtenerEstadosVentanas();
     config_.guardarProyecto(proyectoActual_);
+    recordarSelloConfig();
 }
 
 void GestorDeProyectos::entrar(const std::string& destino) {

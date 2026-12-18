@@ -142,7 +142,10 @@ void configurarGUI(ContextoEditor& c) {
             if (ev.nombreVentana == WindowNames::CameraList) {
                 scene->setVentanaCamarasAbierta(ev.abierta);
                 editorConfig.datos().ventanaCamarasAbierta = ev.abierta;
-                editorConfig.guardarProyecto(gestor.proyectoActual());
+                if (gestor.hayProyecto()) {
+                    editorConfig.guardarProyecto(gestor.proyectoActual());
+                    gestor.notificarConfigProyectoGuardada();
+                }
                 return;
             }
             if (ev.nombreVentana == WindowNames::InputActions) {
@@ -151,7 +154,10 @@ void configurarGUI(ContextoEditor& c) {
             }
             editorConfig.datos().estadoVentanas[ev.nombreVentana] = ev.abierta;
             managerOfGUI->setEstadoVentana(ev.nombreVentana.c_str(), ev.abierta);
-            editorConfig.guardarProyecto(gestor.proyectoActual());
+            if (gestor.hayProyecto()) {
+                editorConfig.guardarProyecto(gestor.proyectoActual());
+                gestor.notificarConfigProyectoGuardada();
+            }
         });
         // Sensibilidad: la aplica a la escena al instante y la persiste en la
         // config general (junto a idioma/apariencia). Reemplaza al polling por
@@ -192,12 +198,18 @@ void configurarGUI(ContextoEditor& c) {
         // (ventanas, gizmo, camara). El nombre del proyecto se conserva: el
         // reset no cambia de carpeta/proyecto ni destruye la escena.
         eventosGUI->subscribe(
-            [scene, mainMenu, managerOfGUI, input, &editorConfig](const EditorEvent& ev) {
+            [scene, mainMenu, managerOfGUI, input, &gestor, &editorConfig](const EditorEvent& ev) {
                 if (ev.type != EditorEventType::ReiniciarConfiguracion) return;
                 const std::string nombreConservado = mainMenu->getNombreProyecto();
+                const DimensionProyecto dimConservada = editorConfig.datos().dimension;
+                const std::string escenaConservada = editorConfig.datos().escenaAbierta;
+                const auto estadoEscenasConservado = editorConfig.datos().estadoEscenas;
                 editorConfig.restablecer();
                 auto& cfg = editorConfig.datos();
                 cfg.nombreProyecto = nombreConservado;
+                cfg.dimension = dimConservada;
+                cfg.escenaAbierta = escenaConservada;
+                cfg.estadoEscenas = estadoEscenasConservado;
                 // Reaplicar: los setters del menu publican sus eventos
                 // (conservan persistencia/efecto vivo sin duplicar logica).
                 mainMenu->setIdioma(cfg.idioma);
@@ -215,7 +227,10 @@ void configurarGUI(ContextoEditor& c) {
                 scene->setActiveCameraById(cfg.camaraActivaId);
                 scene->aplicarEstadoCamaraEdicion(cfg.camaraEdicion);
                 managerOfGUI->restaurarEstadosVentanas(cfg.estadoVentanas);
-                editorConfig.guardarProyecto(cfg.nombreProyecto);
+                if (gestor.hayProyecto() && !cfg.nombreProyecto.empty()) {
+                    editorConfig.guardarProyecto(cfg.nombreProyecto);
+                    gestor.notificarConfigProyectoGuardada();
+                }
             });
         // Archivos/carpetas movidos o renombrados en el explorador (arbol o
         // grid): se reescriben en memoria las referencias de la escena cuyo

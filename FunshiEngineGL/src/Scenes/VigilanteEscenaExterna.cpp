@@ -129,9 +129,7 @@ void VigilanteEscenaExterna::configurar(const std::string& directorioMemory,
                                         const std::string& pathTxt,
                                         const std::string& semiPath,
                                         float debounceSegundos) {
-    if (directorioMemory_ != directorioMemory) {
-        limpiarBanderaDirty();
-    }
+    limpiarBanderaDirty();
     directorioMemory_ = directorioMemory;
     pathTxt_ = pathTxt;
     semiPath_ = semiPath;

@@ -226,6 +226,11 @@ public:
     void cargarGeneral(const std::string& ruta = "");
     void guardarProyecto(const std::string& nombreProyecto, const std::string& ruta = "");
     void cargarProyecto(const std::string& nombreProyecto, const std::string& ruta = "");
+    // Recarga cambios externos en ConfiguracionProyecto.json aplicando fusion
+    // de tres vias por campo para conservar ediciones locales y adoptar cambios
+    // hechos fuera del editor. Devuelve true si algun campo en memoria cambio.
+    bool recargarProyectoExterno(const std::string& nombreProyecto,
+                                 const std::string& ruta = "");
 
     // Guardado diferido de la CONFIG GENERAL. Los cambios en vivo de Opciones
     // (apariencia/idioma/sensibilidades) publican un evento mientras el usuario
@@ -255,10 +260,30 @@ public:
     // Vuelve los datos a los defaults de fabrica (accion "Restablecer
     // configuracion" del menu). El llamador (main) conserva luego nombreProyecto
     // para no cambiar de proyecto/carpeta, y reapica escena/ventanas.
-    void restablecer() noexcept { datos_ = Datos{}; }
+    void restablecer() noexcept {
+        datos_ = Datos{};
+        tieneBaseProyectoDisco_ = false;
+    }
 
 private:
+    struct BaseProyectoDisco {
+        int version = 3;
+        bool ventanaCamarasAbierta = false;
+        int gizmoOperacion = 7;
+        bool gizmoGlobal = false;
+        int camaraActivaId = -1;
+        CamaraEdicion camaraEdicion;
+        std::string escenaAbierta;
+        std::map<std::string, EstadoEscenaEditor> escenas;
+        DimensionProyecto dimension = DimensionProyecto::TresD;
+        std::map<std::string, bool> estadoVentanas;
+        std::map<std::string, bool> mods;
+    };
+
     Datos datos_;
+    BaseProyectoDisco baseProyectoDisco_;
+    std::string rutaBaseProyectoDisco_;
+    bool tieneBaseProyectoDisco_ = false;
     // Estado del guardado diferido de la config general (ver arriba).
     bool generalPendiente = false;
     // Ruta destino del guardado pendiente ("" = canonica) para que el volcado
