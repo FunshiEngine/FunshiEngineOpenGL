@@ -216,32 +216,52 @@ bool BackendRust::compilarYCargar(const std::string& fuente,
         }
     }
 
-    // Artefacto unico por compilacion para garantizar hot reload real en dlopen/LoadLibrary.
-    static std::atomic<unsigned long long> contador{0};
+    // Cache por hash de (fuente + mtime): evita recompilar con rustc -O cuando
+    // el archivo no cambio entre instancias o reinicios de Play, mientras
+    // conserva artefactos distintos al editar el fuente (hot reload en dlopen).
     const std::string crate = sanitizarNombreCrate(
         nombreClase.empty() ? fs::path(fuente).stem().string() : nombreClase);
+    std::error_code ecStamp;
+    const auto mtimeFuente = fs::last_write_time(fuente, ecStamp);
+    const auto tamFuente = fs::file_size(fuente, ecStamp);
+    const std::string claveCache =
+        fuente + "|" +
+        std::to_string(ecStamp ? 0LL : static_cast<long long>(mtimeFuente.time_since_epoch().count())) +
+        "|" + std::to_string(ecStamp ? 0ULL : static_cast<unsigned long long>(tamFuente));
+    std::uint64_t hashClave = 14695981039346656037ULL;
+    for (unsigned char c : claveCache) {
+        hashClave ^= static_cast<std::uint64_t>(c);
+        hashClave *= 1099511628211ULL;
+    }
     artefacto =
-        cache / (crate + "_" + std::to_string(++contador) + extensionBiblioteca());
-    const std::string logScript = (cache / (crate + ".log")).string();
+        cache / (crate + "_" + std::to_string(hashClave) + extensionBiblioteca());
+    const bool necesitaCompilar =
+        !fs::is_regular_file(artefacto, ec) || ec ||
+        fs::last_write_time(artefacto, ec) < fs::last_write_time(sdkRlib, ec);
+    if (necesitaCompilar) {
+        ec.clear();
+        const std::string logScript =
+            (cache / (crate + "_" + std::to_string(hashClave) + ".log")).string();
 
-    const std::vector<std::string> argv = {
-        rustc,
-        "--edition",
-        "2021",
-        "--crate-type",
-        "cdylib",
-        "--crate-name",
-        crate,
-        "-O",
-        "--extern",
-        "funshi_sdk=" + sdkRlib.string(),
-        "-o",
-        artefacto.string(),
-        fuente,
-    };
-    if (Proceso::ejecutar(argv, logScript) != 0) {
-        error = "Error al compilar el script Rust:\n" + leerTexto(logScript);
-        return false;
+        const std::vector<std::string> argv = {
+            rustc,
+            "--edition",
+            "2021",
+            "--crate-type",
+            "cdylib",
+            "--crate-name",
+            crate,
+            "-O",
+            "--extern",
+            "funshi_sdk=" + sdkRlib.string(),
+            "-o",
+            artefacto.string(),
+            fuente,
+        };
+        if (Proceso::ejecutar(argv, logScript) != 0) {
+            error = "Error al compilar el script Rust:\n" + leerTexto(logScript);
+            return false;
+        }
     }
     }
 

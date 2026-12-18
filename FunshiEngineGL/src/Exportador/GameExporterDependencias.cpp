@@ -230,12 +230,18 @@ std::vector<std::string> GameExporter::directoriosDeDependencias(
         directorios.push_back(compilador.substr(0, separador));
     }
 
-    // Las carpetas del PATH: el toolchain suele estar ahi.
+    // Las carpetas del PATH: el separador corresponde al sistema anfitrion
+    // donde corre el editor, no a la plataforma destino de cross-compilacion.
+    (void)windows;
     if (const char* path = std::getenv("PATH")) {
-        const std::string separadores = windows ? ";" : ":";
+#ifdef _WIN32
+        const char separadorPath = ';';
+#else
+        const char separadorPath = ':';
+#endif
         std::string actual;
         for (const char c : std::string(path)) {
-            if (c == separadores[0]) {
+            if (c == separadorPath) {
                 if (!actual.empty()) directorios.push_back(actual);
                 actual.clear();
             } else {
@@ -311,6 +317,13 @@ bool GameExporter::empaquetarDistribucion(const std::string& buildDir) {
         log("Error copiando el ejecutable: " + ec.message());
         return false;
     }
+#if !defined(_WIN32)
+    if (cfg_.plataforma == Plataforma::Linux) {
+        // Quitar simbolos innecesarios del ejecutable exportado si strip existe.
+        (void)Proceso::ejecutar({"strip", "--strip-unneeded", exeDst}, rutaLog_,
+                                {}, {}, false);
+    }
+#endif
 
     if (!empaquetarScriptsPrecompilados(buildDir)) {
         return false;

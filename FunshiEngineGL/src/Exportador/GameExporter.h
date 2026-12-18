@@ -137,6 +137,9 @@ private:
     // Archivo de traza de esta exportacion (salida de la compilacion).
     std::string rutaLog_;
     std::vector<ScriptDescubierto> scriptsDescubiertos_;
+    bool usaInterfazHtml_ = false;
+    bool usaJavaOKotlin_ = false;
+    bool usaKotlin_ = false;
 
     void runExportacion();
     void runExportacionInterna();

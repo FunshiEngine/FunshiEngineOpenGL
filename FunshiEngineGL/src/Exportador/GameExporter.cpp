@@ -109,6 +109,145 @@ void copiarRuntimeCef(const std::string& salida) {
 }
 #endif
 
+// Copia un archivo solo si el destino no existe o difiere en tamano o mtime.
+bool copiarArchivoIncremental(const fs::path& src, const fs::path& dst,
+                              std::error_code& ec) {
+    if (fs::is_regular_file(dst, ec) && !ec) {
+        std::error_code ecStat;
+        const auto tamSrc = fs::file_size(src, ecStat);
+        const auto tamDst = fs::file_size(dst, ecStat);
+        const auto tSrc = fs::last_write_time(src, ecStat);
+        const auto tDst = fs::last_write_time(dst, ecStat);
+        if (!ecStat && tamSrc == tamDst && tSrc == tDst) {
+            return true;
+        }
+    }
+    ec.clear();
+    fs::create_directories(dst.parent_path(), ec);
+    if (ec) return false;
+    fs::copy_file(src, dst, fs::copy_options::overwrite_existing, ec);
+    if (ec) return false;
+    std::error_code ecTime;
+    const auto tSrc = fs::last_write_time(src, ecTime);
+    if (!ecTime) fs::last_write_time(dst, tSrc, ecTime);
+    return true;
+}
+
+bool esNombreExcluidoExport(const std::string& nombre, bool omitirScriptsDir) {
+    if (nombre.empty()) return true;
+    if (nombre == ".git" || nombre == ".svn" || nombre == ".DS_Store") return true;
+    if (nombre.rfind(".funshi-simulation-", 0) == 0) return true;
+    if (omitirScriptsDir && (nombre == "Scripts" || nombre == "scripts")) return true;
+    if (nombre.size() > 4 &&
+        (nombre.compare(nombre.size() - 4, 4, ".tmp") == 0 ||
+         nombre.compare(nombre.size() - 4, 4, ".bak") == 0)) {
+        return true;
+    }
+    return false;
+}
+
+bool copiarArbolIncremental(const fs::path& raizSrc, const fs::path& raizDst,
+                            bool omitirScriptsDir, std::string& errorOut) {
+    std::error_code ec;
+    if (!fs::is_directory(raizSrc, ec) || ec) return true;
+    fs::create_directories(raizDst, ec);
+    if (ec) {
+        errorOut = ec.message();
+        return false;
+    }
+    fs::recursive_directory_iterator it(
+        raizSrc, fs::directory_options::skip_permission_denied, ec);
+    const fs::recursive_directory_iterator fin;
+    for (; !ec && it != fin; it.increment(ec)) {
+        const fs::path rel = it->path().lexically_relative(raizSrc);
+        const std::string nombre = it->path().filename().string();
+        const bool esRaizNivel = !rel.has_parent_path();
+        if (esNombreExcluidoExport(nombre, omitirScriptsDir && esRaizNivel)) {
+            if (it->is_directory(ec)) it.disable_recursion_pending();
+            ec.clear();
+            continue;
+        }
+        const fs::path destino = raizDst / rel;
+        if (it->is_directory(ec)) {
+            fs::create_directories(destino, ec);
+            ec.clear();
+            continue;
+        }
+        if (it->is_regular_file(ec)) {
+            if (!copiarArchivoIncremental(it->path(), destino, ec)) {
+                errorOut = it->path().string() + ": " + ec.message();
+                return false;
+            }
+        }
+        ec.clear();
+    }
+    return true;
+}
+
+bool escribirSiCambio(const fs::path& ruta, const std::string& contenido) {
+    std::error_code ec;
+    if (fs::is_regular_file(ruta, ec) && !ec) {
+        std::ifstream in(ruta, std::ios::binary);
+        if (in) {
+            std::string previo((std::istreambuf_iterator<char>(in)),
+                               std::istreambuf_iterator<char>());
+            if (previo == contenido) return true;
+        }
+    }
+    std::ofstream out(ruta, std::ios::binary | std::ios::trunc);
+    if (!out) return false;
+    out.write(contenido.data(), static_cast<std::streamsize>(contenido.size()));
+    return static_cast<bool>(out);
+}
+
+bool existeHerramientaEnPath(const char* nombre) {
+    const char* pathEnv = std::getenv("PATH");
+    if (!pathEnv || !*pathEnv) return false;
+#ifdef _WIN32
+    const char sep = ';';
+#else
+    const char sep = ':';
+#endif
+    std::string pathStr(pathEnv);
+    std::size_t inicio = 0;
+    std::error_code ec;
+    while (inicio <= pathStr.size()) {
+        const std::size_t pos = pathStr.find(sep, inicio);
+        const std::string dir =
+            (pos == std::string::npos) ? pathStr.substr(inicio)
+                                       : pathStr.substr(inicio, pos - inicio);
+        if (!dir.empty()) {
+            const fs::path cand = fs::path(dir) / nombre;
+            if (fs::is_regular_file(cand, ec) && !ec) return true;
+#ifdef _WIN32
+            const fs::path candExe = fs::path(dir) / (std::string(nombre) + ".exe");
+            if (fs::is_regular_file(candExe, ec) && !ec) return true;
+#endif
+        }
+        if (pos == std::string::npos) break;
+        inicio = pos + 1;
+    }
+    return false;
+}
+
+std::string flagParalelismoBuild() {
+    const unsigned int hilos = std::max(1u, std::thread::hardware_concurrency());
+    return "-j" + std::to_string(hilos);
+}
+
+std::string directorioBuildPersistente(GameExporter::Plataforma plataforma,
+                                       bool usaHtml, bool habilitarCef,
+                                       bool usaJava) {
+    const std::string plat =
+        (plataforma == GameExporter::Plataforma::Windows) ? "windows" : "linux";
+    const std::string clave = plat +
+                              (usaHtml ? "_web" : "_noweb") +
+                              (habilitarCef ? "_cef" : "_nocef") +
+                              (usaJava ? "_java" : "_nojava");
+    return (fs::path(ProjectPaths::directorioBase()) / "CacheExportacion" / clave)
+        .string();
+}
+
 }  // namespace
 
 // Sustituye TODAS las apariciones de `busqueda` en `texto` (marcadores del
@@ -267,21 +406,38 @@ void GameExporter::runExportacionInterna() {
 
     progreso(0.05f, "Preparando directorio de build");
 
-    // Directorio temporal de build: uno propio por exportacion, en la carpeta
-    // temporal del sistema. Con un nombre fijo, dos exportaciones (del mismo
-    // proyecto o de distintos) compartian el directorio de compilacion: la
-    // segunda lo vaciaba mientras la primera compilaba, y esta fallaba con
-    // errores de "opening dependency file ... No such file or directory".
-    std::string buildDir = directorioBuildTemporal();
-    std::error_code ec;
-    fs::create_directories(buildDir, ec);
-
     scriptsDescubiertos_ = DescubrimientoScripts::descubrirEnProyecto(
         EditorConfig::directorioSrc(cfg_.nombreProyecto),
         EditorConfig::directorioMemory(cfg_.nombreProyecto) + "/Binarios");
     if (!scriptsDescubiertos_.empty()) {
         log("Scripts detectados en el proyecto: " +
             std::to_string(scriptsDescubiertos_.size()));
+    }
+    usaInterfazHtml_ = proyectoUsaInterfazHtml(cfg_.nombreProyecto);
+    usaJavaOKotlin_ = std::any_of(
+        scriptsDescubiertos_.begin(), scriptsDescubiertos_.end(),
+        [](const ScriptDescubierto& s) {
+            return s.lenguaje == "java" || s.lenguaje == "kotlin";
+        });
+    usaKotlin_ = std::any_of(
+        scriptsDescubiertos_.begin(), scriptsDescubiertos_.end(),
+        [](const ScriptDescubierto& s) { return s.lenguaje == "kotlin"; });
+#ifdef FUNSHI_CEF
+    const bool habilitarCef = usaInterfazHtml_;
+#else
+    const bool habilitarCef = false;
+#endif
+
+    // Cache de build persistente por configuracion (plataforma/webui/cef/java):
+    // reutiliza libfunshi_engine.a y dependencias entre exportaciones sucesivas.
+    std::string buildDir = directorioBuildPersistente(
+        cfg_.plataforma, usaInterfazHtml_, habilitarCef, usaJavaOKotlin_);
+    std::error_code ec;
+    fs::create_directories(buildDir, ec);
+    if (ec) {
+        buildDir = directorioBuildTemporal();
+        ec.clear();
+        fs::create_directories(buildDir, ec);
     }
 
     if (!generarProyectoCMake(buildDir)) {
@@ -312,9 +468,6 @@ void GameExporter::runExportacionInterna() {
         finalizar(false, "Error empaquetando distribución");
         return;
     }
-
-    // Limpiar build temporal
-    fs::remove_all(buildDir, ec);
 
     finalizar(true, "Exportación completada en: " + cfg_.directorioSalida);
 }
@@ -355,9 +508,18 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 # de editor ni pruebas). FUNSHI_JAVA ON incluye soporte de scripts Java via JNI; USE_ASSIMP
 # queda ON porque el motor incluye AssimpMeshLoader sin guards.
 set(BUILD_RUNTIME ON CACHE BOOL "" FORCE)
-set(FUNSHI_JAVA ON CACHE BOOL "" FORCE)
+set(FUNSHI_JAVA @JAVA@ CACHE BOOL "" FORCE)
 set(FUNSHI_WEBUI @WEBUI@ CACHE BOOL "" FORCE)
 set(FUNSHI_CEF @CEF@ CACHE BOOL "" FORCE)
+
+# Eliminacion de secciones no referenciadas en binarios exportados Release.
+if(MSVC)
+    add_compile_options($<$<CONFIG:Release>:/Gy>)
+    add_link_options($<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF>)
+else()
+    add_compile_options($<$<CONFIG:Release>:-ffunction-sections> $<$<CONFIG:Release>:-fdata-sections>)
+    add_link_options($<$<CONFIG:Release>:-Wl,--gc-sections>)
+endif()
 
 # Los sanitizadores (ASan/UBSan) son para el build de trabajo del motor: el
 # toolchain de la exportacion (MinGW) no trae sus runtimes, asi que activarlos
@@ -396,7 +558,7 @@ set_target_properties(@EXE@ PROPERTIES BUILD_RPATH "$ORIGIN/lib")
         log("Icono Windows preparado (app_icon.ico + app_icon.rc)");
     }
 
-    const bool usaHtml = proyectoUsaInterfazHtml(cfg_.nombreProyecto);
+    const bool usaHtml = usaInterfazHtml_;
 #ifdef FUNSHI_CEF
     const bool habilitarCef = usaHtml;
 #else
@@ -405,6 +567,7 @@ set_target_properties(@EXE@ PROPERTIES BUILD_RPATH "$ORIGIN/lib")
     reemplazarTodo(cmakeContent, "@ENGINE@", engineSrc);
     reemplazarTodo(cmakeContent, "@EXE@", cfg_.nombreEjecutable);
     reemplazarTodo(cmakeContent, "@WIN_RC@", recursoWinRc);
+    reemplazarTodo(cmakeContent, "@JAVA@", usaJavaOKotlin_ ? "ON" : "OFF");
     reemplazarTodo(cmakeContent, "@WEBUI@", usaHtml ? "ON" : "OFF");
     reemplazarTodo(cmakeContent, "@CEF@", habilitarCef ? "ON" : "OFF");
 
@@ -415,11 +578,11 @@ set_target_properties(@EXE@ PROPERTIES BUILD_RPATH "$ORIGIN/lib")
         scriptsDescubiertos_, engineSrc, dirSrcProyectoNorm,
         cfg_.plataforma == Plataforma::Windows);
 
-    // Guardar CMakeLists.txt principal
-    std::ofstream cmakeFile(buildDir + "/CMakeLists.txt");
-    if (!cmakeFile) return false;
-    cmakeFile << cmakeContent;
-    cmakeFile.close();
+    // Guardar CMakeLists.txt solo si cambio para no invalidar compilaciones
+    // incrementales en el directorio de cache persistente.
+    if (!escribirSiCambio(fs::path(buildDir) / "CMakeLists.txt", cmakeContent)) {
+        return false;
+    }
 
     // Cross-compile a Windows: el toolchain va en un archivo aparte que se
     // pasa con -DCMAKE_TOOLCHAIN_FILE en el configure. Declarar
@@ -461,33 +624,46 @@ bool GameExporter::compilarEngineRuntime(const std::string& buildDir) {
     // MinGW (si la plataforma objetivo es Windows y la maquina no lo es) se
     // pasa en este configure: es lo unico que hace que CMake cruce compilers.
     std::vector<std::string> argvConfigure = {"cmake", "."};
+    std::error_code ecCache;
+    const bool cacheNueva = !fs::exists(fs::path(buildDir) / "CMakeCache.txt", ecCache);
+    if (cacheNueva && existeHerramientaEnPath("ninja")) {
+        argvConfigure.push_back("-G");
+        argvConfigure.push_back("Ninja");
+    }
+    if (cacheNueva && existeHerramientaEnPath("ccache")) {
+        argvConfigure.push_back("-DCMAKE_CXX_COMPILER_LAUNCHER=ccache");
+    }
+    const std::string cefCacheCompartido =
+        (fs::path(ProjectPaths::directorioBase()) / "CacheExportacion" / "cef_cache")
+            .string();
+    argvConfigure.push_back("-DFUNSHI_CEF_CACHE_DIR=" + cefCacheCompartido);
     if (cfg_.plataforma == Plataforma::Windows && !hostEsWindows())
         argvConfigure.push_back("-DCMAKE_TOOLCHAIN_FILE=" + buildDir +
                                 "/toolchain-mingw.cmake");
     if (Proceso::ejecutar(argvConfigure, rutaLog_, buildDir, {}, false) != 0)
         return false;
     return Proceso::ejecutar(
-               {"cmake", "--build", ".", "--target", "funshi_engine", "-j4"},
+               {"cmake", "--build", ".", "--target", "funshi_engine",
+                flagParalelismoBuild()},
                rutaLog_, buildDir, {}, false) == 0;
 }
 
 bool GameExporter::compilarJuego(const std::string& buildDir) {
-    if (Proceso::ejecutar({"cmake", "--build", ".", "--target",
-                           cfg_.nombreEjecutable, "-j4"},
-                          rutaLog_, buildDir, {}, false) != 0) {
-        return false;
-    }
     const bool hayCpp = std::any_of(
         scriptsDescubiertos_.begin(), scriptsDescubiertos_.end(),
         [](const ScriptDescubierto& s) { return s.lenguaje == "cpp"; });
+    std::vector<std::string> argv = {
+        "cmake", "--build", ".", "--target", cfg_.nombreEjecutable};
     if (hayCpp) {
         log("Precompilando scripts C++ del proyecto...");
-        if (Proceso::ejecutar({"cmake", "--build", ".", "--target",
-                               "funshi_scripts_export", "-j4"},
-                              rutaLog_, buildDir, {}, false) != 0) {
-            log("Error precompilando scripts C++ (revisar traza de exportacion)");
-            return false;
+        argv.push_back("funshi_scripts_export");
+    }
+    argv.push_back(flagParalelismoBuild());
+    if (Proceso::ejecutar(argv, rutaLog_, buildDir, {}, false) != 0) {
+        if (hayCpp) {
+            log("Error compilando el juego o scripts C++ (revisar traza de exportacion)");
         }
+        return false;
     }
     return true;
 }
@@ -537,20 +713,19 @@ bool GameExporter::copiarAssetsYDependencias(const std::string& buildDir) {
     const std::string srcProyecto = EditorConfig::directorioSrc(cfg_.nombreProyecto);
     
     if (fs::exists(srcProyecto, ec)) {
-        // Copiar el contenido completo de srcTest/ a la raíz del juego exportado
-        // Esto incluye Assets/ y cualquier otra carpeta que tenga el proyecto
-        for (const auto& entry : fs::directory_iterator(srcProyecto, ec)) {
-            if (ec) continue;
-            const std::string destino = cfg_.directorioSalida + "/" + entry.path().filename().string();
-            fs::copy(entry.path(), destino,
-                     fs::copy_options::recursive | fs::copy_options::overwrite_existing,
-                     ec);
-            if (ec) {
-                log("Error copiando " + entry.path().string() + ": " + ec.message());
-                return false;
-            }
+        // Copia incremental filtrada: omite archivos sin cambios, .git/,
+        // temporales y Scripts/ fuente cuando no hay scripts sin precompilar.
+        const bool hayScriptsNoCpp = std::any_of(
+            scriptsDescubiertos_.begin(), scriptsDescubiertos_.end(),
+            [](const ScriptDescubierto& s) { return s.lenguaje != "cpp"; });
+        std::string errCopia;
+        if (!copiarArbolIncremental(fs::path(srcProyecto),
+                                    fs::path(cfg_.directorioSalida),
+                                    !hayScriptsNoCpp, errCopia)) {
+            log("Error copiando assets: " + errCopia);
+            return false;
         }
-        log("Assets del proyecto copiados a la raíz");
+        log("Assets del proyecto copiados incrementalmente a la raiz");
     }
 
     // 5b. Fuente del texto de los Canvas en modo Camara y Mundo (se dibuja en
@@ -576,18 +751,18 @@ bool GameExporter::copiarAssetsYDependencias(const std::string& buildDir) {
 
     // 6. Dependencias de sistema (.so/.dll) que el binario necesita para arrancar
     copiarDependenciasRuntime(buildDir);
-    // Si el equipo tiene kotlin-stdlib.jar, empaquetarlo en lib/ para scripts Kotlin.
-    {
+    // Empaquetar kotlin-stdlib.jar en lib/ solo cuando el proyecto usa scripts Kotlin.
+    if (usaKotlin_) {
         const auto hk = ResolucionKotlin::detectar(ProjectPaths::directorioEjecutable());
         if (!hk.stdlibJar.empty() && fs::exists(hk.stdlibJar, ec)) {
             const fs::path dst = fs::path(cfg_.directorioSalida) / "lib" / "kotlin-stdlib.jar";
-            fs::create_directories(dst.parent_path(), ec);
-            fs::copy_file(hk.stdlibJar, dst, fs::copy_options::overwrite_existing, ec);
-            if (!ec) log("kotlin-stdlib.jar empaquetado en lib/");
+            if (copiarArchivoIncremental(hk.stdlibJar, dst, ec)) {
+                log("kotlin-stdlib.jar empaquetado en lib/");
+            }
         }
     }
 #ifdef FUNSHI_CEF
-    if (proyectoUsaInterfazHtml(cfg_.nombreProyecto)) {
+    if (usaInterfazHtml_) {
         copiarRuntimeCef(cfg_.directorioSalida);
     }
 #endif

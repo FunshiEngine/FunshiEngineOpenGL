@@ -343,7 +343,11 @@ if(BUILD_ENGINE)
         set(CEF_SHA1 "d0a822afcf769371e961344b64f5a461066b6a0f")
         # La distribución vive bajo el build dir, no en el source: no contamina
         # el árbol ni el estado de git (ver .gitignore: .cef/, .cef_cache/).
-        set(CEF_CACHE_DIR "${CMAKE_BINARY_DIR}/cef_cache")
+        if(DEFINED FUNSHI_CEF_CACHE_DIR AND NOT "${FUNSHI_CEF_CACHE_DIR}" STREQUAL "")
+            set(CEF_CACHE_DIR "${FUNSHI_CEF_CACHE_DIR}")
+        else()
+            set(CEF_CACHE_DIR "${CMAKE_BINARY_DIR}/cef_cache")
+        endif()
         set(CEF_SRC_DIR "${CMAKE_BINARY_DIR}/cef")
         if(NOT EXISTS "${CEF_CACHE_DIR}")
             file(MAKE_DIRECTORY "${CEF_CACHE_DIR}")

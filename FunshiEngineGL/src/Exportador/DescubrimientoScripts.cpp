@@ -140,11 +140,13 @@ std::string nombreTargetSeguro(const std::string& rutaRelativa,
 void extraerReferenciasBinarias(
     const std::string& rutaArchivo,
     std::vector<std::pair<std::string, std::string>>& salida) {
-    std::ifstream in(rutaArchivo, std::ios::binary);
+    std::ifstream in(rutaArchivo, std::ios::binary | std::ios::ate);
     if (!in.is_open()) return;
-    const std::vector<char> buf((std::istreambuf_iterator<char>(in)),
-                                std::istreambuf_iterator<char>());
-    if (buf.size() < 16) return;
+    const std::streamsize tam = in.tellg();
+    if (tam < 16) return;
+    std::vector<char> buf(static_cast<std::size_t>(tam));
+    in.seekg(0, std::ios::beg);
+    if (!in.read(buf.data(), tam)) return;
 
     // Busca el marcador binario de Script (MAGIC_SCRIPT "FSS1") con validacion
     // estricta de version, longitudes y extension soportada.
