@@ -22,6 +22,7 @@
 
 #include <iostream>
 #include <string>
+#include <vector>
 
 #include "../FunshiEngineGL/src/Events/EditorEventBus.h"
 
@@ -100,7 +101,7 @@ int main() {
         bool abierta = true;
         bus.subscribe([&](const EditorEvent& ev) {
             if (ev.type != EditorEventType::VentanaEstadoCambio) return;
-            nombre = ev.nombreVentana ? ev.nombreVentana : "";
+            nombre = ev.nombreVentana;
             abierta = ev.abierta;
         });
 
@@ -172,6 +173,73 @@ int main() {
         bus.publish(ev);
         CHECK(reinicio, "el evento de reset llega a sus suscriptores");
         CHECK(!apariencia, "no se confunde con AparienciaCambio");
+    }
+
+    // 8. Reentrancia segura: subscribe, unsubscribe propio/ajeno y publish anidado.
+    {
+        EditorEventBus bus;
+        std::vector<int> orden;
+        std::size_t tokA = 0, tokB = 0, tokNuevo = 0;
+        tokA = bus.subscribe([&](const EditorEvent&) {
+            orden.push_back(1);
+            bus.unsubscribe(tokA);
+            bus.unsubscribe(tokB);
+            tokNuevo = bus.subscribe([&](const EditorEvent&) {
+                orden.push_back(3);
+            });
+        });
+        tokB = bus.subscribe([&](const EditorEvent&) {
+            orden.push_back(2);
+        });
+
+        EditorEvent ev;
+        ev.type = EditorEventType::AparienciaCambio;
+        bus.publish(ev);
+        CHECK(orden.size() == 1 && orden[0] == 1,
+              "unsubscribe reentrante omite al listener cancelado y no invoca nuevos en la misma emision");
+
+        bus.publish(ev);
+        CHECK(orden.size() == 2 && orden[1] == 3,
+              "listener suscrito en reentrancia se ejecuta en la siguiente emision");
+        bus.unsubscribe(tokNuevo);
+    }
+
+    // 9. Tope de profundidad en ciclos recursivos de publish.
+    {
+        EditorEventBus bus;
+        int llamadas = 0;
+        bus.subscribe([&](const EditorEvent& ev) {
+            ++llamadas;
+            bus.publish(ev);
+        });
+        EditorEvent ev;
+        ev.type = EditorEventType::ReiniciarConfiguracion;
+        bus.publish(ev);
+        CHECK(llamadas == EditorEventBus::kMaxProfundidadEmision,
+              "corta la recursion exactamente en kMaxProfundidadEmision");
+    }
+
+    // 10. Orden FIFO determinista y handles de objeto por valor.
+    {
+        EditorEventBus bus;
+        std::vector<int> orden;
+        ObjetoHandle recibido{};
+        bus.subscribe([&](const EditorEvent& ev) {
+            orden.push_back(10);
+            recibido = ev.camara;
+        });
+        bus.subscribe([&](const EditorEvent&) { orden.push_back(20); });
+        bus.subscribe([&](const EditorEvent&) { orden.push_back(30); });
+
+        EditorEvent ev;
+        ev.type = EditorEventType::CamaraActivaCambio;
+        ev.camara = ObjetoHandle{42u};
+        bus.publish(ev);
+        CHECK(orden.size() == 3 && orden[0] == 10 && orden[1] == 20 &&
+                  orden[2] == 30,
+              "despacho FIFO determinista por orden de suscripcion");
+        CHECK(recibido == ObjetoHandle{42u},
+              "EditorEvent transporta ObjetoHandle por valor sin punteros crudos");
     }
 
     std::cout << "Pruebas: " << total << ", fallos: " << fallos << std::endl;

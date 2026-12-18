@@ -234,7 +234,8 @@ void elEventoDePropiedadNoReconstruyeElInspector() {
     // Cambio de PROPIEDAD: no debe reconstruir ni crear paneles nuevos.
     const size_t antes = inspector.reconstruccionesSettings();
     const size_t creadosAntes = inspector.settingsCreados();
-    events.publish({SceneEventType::ComponentChanged, a, nullptr});
+    events.publish(
+        {SceneEventType::ComponentChanged, a->getHandle(), ObjetoHandle{}, a->getId()});
     CHECK(inspector.reconstruccionesSettings() == antes,
           "un cambio de propiedad no reconcilia el inspector");
     CHECK(inspector.settingsCreados() == creadosAntes,

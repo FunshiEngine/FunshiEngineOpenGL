@@ -19,12 +19,15 @@
 #ifndef SCENE_REGISTRY_H
 #define SCENE_REGISTRY_H
 
+#include <cstdint>
 #include <memory>
 #include <set>
+#include <unordered_map>
 #include <vector>
 
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../../Estructuras/Trees/ArbolesEnlazados/ArbolEnlazado.h"
+#include "../../Objetos/ObjetoHandle.h"
 
 class GameObject;
 template <typename E> class Position;
@@ -48,6 +51,7 @@ private:
     // menor al mayor antes de volver a max+1. restoreSubtree y createObject con
     // id explicito los retiran para que no se repartan dos veces.
     std::set<int> idsLibres_;
+    std::unordered_map<std::uint64_t, GameObject*> indicePorHandle_;
 
     void createDefaultRoot();
     void refreshTransformOrigins(Position<GameObject*>* parent);
@@ -64,6 +68,8 @@ public:
     // Non-owning pointer into ownedGameObjects.
     GameObject* getRoot() const noexcept;
     bool contains(GameObject* object) const noexcept;
+    GameObject* resolver(ObjetoHandle handle) const noexcept;
+    bool contiene(ObjetoHandle handle) const noexcept;
 
     // Ownership of object is transferred to the registry.
     GameObject* createObject(std::unique_ptr<GameObject> object,

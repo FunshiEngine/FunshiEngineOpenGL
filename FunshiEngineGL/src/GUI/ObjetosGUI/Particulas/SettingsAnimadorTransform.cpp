@@ -156,7 +156,7 @@ void SettingsAnimadorTransform::showDataComponent() {
     if (editorEventBus_ && Widgets::botonAncho("Abrir en pestana Animaciones##tr")) {
         EditorEvent ev;
         ev.type = EditorEventType::AbrirEnAnimaciones;
-        ev.objeto = gameObject;
+        ev.objeto = gameObject ? gameObject->getHandle() : ObjetoHandle{};
         editorEventBus_->publish(ev);
     }
 }

@@ -156,7 +156,7 @@ void SettingsAnimador2D::showDataComponent() {
     if (editorEventBus_ && Widgets::botonAncho("Abrir en pestana Animaciones##2d")) {
         EditorEvent ev;
         ev.type = EditorEventType::AbrirEnAnimaciones;
-        ev.objeto = gameObject_;
+        ev.objeto = gameObject_ ? gameObject_->getHandle() : ObjetoHandle{};
         editorEventBus_->publish(ev);
     }
 }

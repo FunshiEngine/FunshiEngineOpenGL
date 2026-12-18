@@ -24,6 +24,7 @@
 #include <string>
 
 #include "../Herramientas/TypeUtils.h"
+#include "ObjetoHandle.h"
 #include "Componentes/Escena/Transform.h"
 #include "../Estructuras/Comparable.h"
 #include "../Entity/Entity.h"
@@ -40,6 +41,7 @@ protected:
     int tam = 1;
     std::string tag_ = "Untagged";
     bool dirty_ = false;  // Para autosave de escena
+    ObjetoHandle handleRuntime_{};
 public:
     explicit GameObject(Entity* origin);
     GameObject();
@@ -62,6 +64,7 @@ public:
     int getTam();
     const std::string& getTag() const noexcept { return tag_; }
     void setTag(std::string tag);
+    ObjetoHandle getHandle() const noexcept { return handleRuntime_; }
 
     // Dirty tracking: indica si el objeto ha cambiado desde el último
     // guardado, para que scene.autosave sepa qué objetos persistir.

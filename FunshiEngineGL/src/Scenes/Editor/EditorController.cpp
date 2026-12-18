@@ -83,8 +83,11 @@ GameObject* EditorController::createGameObject(std::unique_ptr<GameObject> objec
     if (Model* model = object->getComponent<Model>())
         model->setAssetManager(assets);
     GameObject* created = scene ? scene->createObject(std::move(object), parent) : nullptr;
-    if (created && events)
-        events->publish({SceneEventType::ObjectCreated, created, parent});
+    if (created && events) {
+        events->publish({SceneEventType::ObjectCreated, created->getHandle(),
+                         parent ? parent->getHandle() : ObjetoHandle{},
+                         created->getId()});
+    }
     return created;
 }
 
@@ -135,8 +138,12 @@ bool EditorController::reparentGameObject(GameObject* object, GameObject* parent
         // Queda anotado que reconstruirlo reinicia la velocidad: en edicion es
         // inofensivo, pero reparentar durante Play frena el objeto.
         refreshRigidBody(object);
-        if (events)
-            events->publish({SceneEventType::ObjectReparented, object, parent});
+        if (events) {
+            events->publish({SceneEventType::ObjectReparented,
+                             object ? object->getHandle() : ObjetoHandle{},
+                             parent ? parent->getHandle() : ObjetoHandle{},
+                             object ? object->getId() : -1});
+        }
     }
     return changed;
 }
@@ -208,16 +215,24 @@ std::vector<std::unique_ptr<GameObject>> EditorController::extraerSubarbol(
         (gizmoTarget.owner == object ||
          estaDentro(gizmoTarget.owner, object)))
         clearGizmoTarget();
-    // Un aviso por cada objeto que sale de la escena, de los hijos hacia el
-    // padre: quien observa un descendiente (el inspector mostrando un hijo,
-    // el portapapeles de la jerarquia) tambien tiene que soltarlo.
+    // Capturar handles e IDs antes de extraer para emitir ObjectDeleted con
+    // la escena ya actualizada y sin exponer punteros a objetos extraidos.
+    std::vector<std::pair<ObjetoHandle, int>> avisosBaja;
     if (events) {
         std::vector<GameObject*> objetos;
         objetosDeSubarbol(object, objetos);
-        for (auto it = objetos.rbegin(); it != objetos.rend(); ++it)
-            events->publish({SceneEventType::ObjectDeleted, *it, nullptr});
+        avisosBaja.reserve(objetos.size());
+        for (auto it = objetos.rbegin(); it != objetos.rend(); ++it) {
+            if (*it) avisosBaja.emplace_back((*it)->getHandle(), (*it)->getId());
+        }
     }
     auto nodos = scene->takeSubtree(object);
+    if (events) {
+        for (const auto& par : avisosBaja) {
+            events->publish(
+                {SceneEventType::ObjectDeleted, par.first, ObjetoHandle{}, par.second});
+        }
+    }
     return nodos;
 }
 
@@ -233,6 +248,11 @@ GameObject* EditorController::restaurarSubarbol(
         for (RigidBody* body : cuerpos) {
             if (body->getRigidBody()) physics->addRigidBody(body);
         }
+    }
+    if (events) {
+        events->publish({SceneEventType::ObjectCreated, cima->getHandle(),
+                         parent ? parent->getHandle() : ObjetoHandle{},
+                         cima->getId()});
     }
     return cima;
 }
@@ -263,8 +283,8 @@ void EditorController::clearScene() {
     seleccion_.clear();
     clearGizmoTarget();
     if (events) {
-        events->publish({SceneEventType::SceneCleared, nullptr, nullptr});
-        events->publish({SceneEventType::ObjectSelected, nullptr, nullptr});
+        events->publish({SceneEventType::SceneCleared, ObjetoHandle{}, ObjetoHandle{}, -1});
+        events->publish({SceneEventType::ObjectSelected, ObjetoHandle{}, ObjetoHandle{}, -1});
     }
 }
 
@@ -377,8 +397,10 @@ bool EditorController::addComponent(GameObject* object,
     if (body && proyectoEs2D()) body->fijarRestricciones2D();
     if (physics && body) physics->addRigidBody(body);
     object->setDirty(true);
-    if (events)
-        events->publish({SceneEventType::ComponentStructureChanged, object, nullptr});
+    if (events) {
+        events->publish({SceneEventType::ComponentStructureChanged,
+                         object->getHandle(), ObjetoHandle{}, object->getId()});
+    }
     return true;
 }
 
@@ -411,8 +433,10 @@ std::unique_ptr<Component> EditorController::extraerComponente(
             physics->removeRigidBody(body);
     }
     std::unique_ptr<Component> extraido = object->extractComponent(component);
-    if (extraido && events)
-        events->publish({SceneEventType::ComponentStructureChanged, object, nullptr});
+    if (extraido && events) {
+        events->publish({SceneEventType::ComponentStructureChanged,
+                         object->getHandle(), ObjetoHandle{}, object->getId()});
+    }
     return extraido;
 }
 

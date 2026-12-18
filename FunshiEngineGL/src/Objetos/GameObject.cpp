@@ -23,6 +23,7 @@
 #include "Componentes/Scripting/Script.h"
 #include "TagRegistry.h"
 
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -32,13 +33,21 @@ namespace {
 constexpr std::uint32_t kTagMagic = 0x31474154;
 constexpr std::uint32_t kTagVersion = 1;
 constexpr std::size_t kTagMaxLength = 1024;
+std::atomic<std::uint64_t> gSiguienteHandleRuntime{1u};
+
+ObjetoHandle asignarHandleRuntime() noexcept {
+    return ObjetoHandle{
+        gSiguienteHandleRuntime.fetch_add(1u, std::memory_order_relaxed)};
+}
 }
 
-GameObject::GameObject(Entity* origin) : Entity(origin) {
+GameObject::GameObject(Entity* origin)
+    : Entity(origin), handleRuntime_(asignarHandleRuntime()) {
     TagRegistry::registrar(tag_);
 }
 
-GameObject::GameObject() : Entity() {
+GameObject::GameObject()
+    : Entity(), handleRuntime_(asignarHandleRuntime()) {
     TagRegistry::registrar(tag_);
 }
 

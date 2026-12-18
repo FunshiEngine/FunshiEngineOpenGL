@@ -66,6 +66,12 @@ using namespace std;
 
 class GUIManager {
 private:
+    // El bus del editor se declara primero para sobrevivir a todos los paneles
+    // que conservan un puntero no propietario hacia el durante ~GUIManager().
+    EditorEventBus eventosEditor;
+    std::vector<std::size_t> tokensEventosEditor_;
+    SceneRegistry* scene_ = nullptr;
+
     // Use unique_ptr for owned resources
     // menuGUI es la fachada del paquete MenuGUI (GUI de inicio del motor):
     // GUIManager y main solo conversan con ella, no con las clases internas.
@@ -118,11 +124,6 @@ private:
     AudioEngine* audioMotor = nullptr;
     // Vista previa de material (inyectada por la escena).
     IPreviewMaterial* previewMaterial = nullptr;
-
-    // Canal de eventos de GUI interna (ARQUITECTURA_ESTADOS_GUI.md §4.2B).
-    // El dueño del bus es GUIManager (su registro central de ventanas): el
-    // menu, la escena y main publican/suscriben sin conocerse entre si.
-    EditorEventBus eventosEditor;
 
     // Registro de ventanas del editor: cada ventana se registra al crearse y
     // el gestor no lleva una lista fija. Asi, restaurar el estado, obtenerlo o

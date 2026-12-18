@@ -41,6 +41,7 @@ std::unique_ptr<GameObject> SceneRegistry::takeObject(GameObject* object) {
 
     for (auto it = ownedGameObjects.begin(); it != ownedGameObjects.end(); ++it) {
         if (it->get() == object) {
+            indicePorHandle_.erase(object->getHandle().valor);
             auto result = std::move(*it);
             ownedGameObjects.erase(it);
             // Desacoplar del padre vivo en escena (childEntities) para que
@@ -116,7 +117,10 @@ std::vector<std::unique_ptr<GameObject>> SceneRegistry::takeSubtree(GameObject* 
         for (auto it = ownedGameObjects.begin(); it != ownedGameObjects.end();
              ++it) {
             if (it->get() == go) {
-                if (go && go->getId() != 0) idsLibres_.insert(go->getId());
+                if (go) {
+                    indicePorHandle_.erase(go->getHandle().valor);
+                    if (go->getId() != 0) idsLibres_.insert(go->getId());
+                }
                 result.push_back(std::move(*it));
                 ownedGameObjects.erase(it);
                 break;
@@ -172,7 +176,10 @@ std::vector<std::unique_ptr<GameObject>> SceneRegistry::takeAllNonRoot() {
         for (auto it = ownedGameObjects.begin(); it != ownedGameObjects.end();
              ++it) {
             if (it->get() == go) {
-                if (go && go->getId() != 0) idsLibres_.insert(go->getId());
+                if (go) {
+                    indicePorHandle_.erase(go->getHandle().valor);
+                    if (go->getId() != 0) idsLibres_.insert(go->getId());
+                }
                 result.push_back(std::move(*it));
                 ownedGameObjects.erase(it);
                 break;
@@ -230,6 +237,7 @@ GameObject* SceneRegistry::restoreSubtree(
             idsLibres_.erase(obj->getId());
         }
         restoredObjects.push_back(obj.get());
+        indicePorHandle_[obj->getHandle().valor] = obj.get();
         ownedGameObjects.emplace_back(std::move(obj));
     }
 

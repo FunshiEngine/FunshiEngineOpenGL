@@ -23,6 +23,7 @@ SceneRegistry::SceneRegistry() { createDefaultRoot(); }
 SceneRegistry::~SceneRegistry() {
     gameObjects.clear();
     while (!entitys.isEmpty()) entitys.deleteRoot();
+    indicePorHandle_.clear();
     ownedGameObjects.clear();
 }
 
@@ -38,6 +39,7 @@ void SceneRegistry::createDefaultRoot() {
     root->setId(0);
     root->setParentEntity(nullptr);
     GameObject* rootRaw = root.get();
+    indicePorHandle_[rootRaw->getHandle().valor] = rootRaw;
     ownedGameObjects.emplace_back(std::move(root));
     entitys.createRoot(rootRaw);
 }
@@ -54,6 +56,16 @@ bool SceneRegistry::contains(GameObject* object) const noexcept {
                        [object](const std::unique_ptr<GameObject>& candidate) {
                            return candidate.get() == object;
                        });
+}
+
+GameObject* SceneRegistry::resolver(ObjetoHandle handle) const noexcept {
+    if (!handle.valido()) return nullptr;
+    auto it = indicePorHandle_.find(handle.valor);
+    return it != indicePorHandle_.end() ? it->second : nullptr;
+}
+
+bool SceneRegistry::contiene(ObjetoHandle handle) const noexcept {
+    return resolver(handle) != nullptr;
 }
 
 void SceneRegistry::refreshTransformOrigins(Position<GameObject*>* parent) {
@@ -105,6 +117,7 @@ GameObject* SceneRegistry::createObject(std::unique_ptr<GameObject> object,
         viewDirty = true;
         object->setOriginTransform(nullptr);
         GameObject* raw = object.get();
+        indicePorHandle_[raw->getHandle().valor] = raw;
         ownedGameObjects.emplace_back(std::move(object));
         entitys.createRoot(raw);
         refreshGameObjectView();
@@ -125,6 +138,7 @@ GameObject* SceneRegistry::createObject(std::unique_ptr<GameObject> object,
 
     GameObject* raw = object.get();
     viewDirty = true;
+    indicePorHandle_[raw->getHandle().valor] = raw;
     ownedGameObjects.emplace_back(std::move(object));
     entitys.addNodeChildOf(parentPosition, raw);
     raw->setParentEntity(parent);
@@ -155,9 +169,11 @@ bool SceneRegistry::replaceRoot(std::unique_ptr<GameObject> root) {
     viewDirty = true;
     clear();
     entitys.deleteRoot();
+    indicePorHandle_.clear();
     ownedGameObjects.clear();
     root->setParentEntity(nullptr);
     GameObject* raw = root.get();
+    indicePorHandle_[raw->getHandle().valor] = raw;
     ownedGameObjects.emplace_back(std::move(root));
     entitys.createRoot(raw);
     refreshGameObjectView();
@@ -243,6 +259,7 @@ void SceneRegistry::clear() {
     viewDirty = true;
     gameObjects.clear();
     while (!entitys.isEmpty()) entitys.deleteRoot();
+    indicePorHandle_.clear();
     ownedGameObjects.clear();
     // Escena nueva: los ids liberados de la anterior no aplican.
     idsLibres_.clear();

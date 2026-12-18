@@ -138,19 +138,19 @@ void configurarGUI(ContextoEditor& c) {
         eventosGUI->subscribe([&gestor, &editorConfig, managerOfGUI, scene](
                                   const EditorEvent& ev) {
             if (ev.type != EditorEventType::VentanaEstadoCambio) return;
-            if (!ev.nombreVentana) return;
-            if (std::string(ev.nombreVentana) == WindowNames::CameraList) {
+            if (ev.nombreVentana.empty()) return;
+            if (ev.nombreVentana == WindowNames::CameraList) {
                 scene->setVentanaCamarasAbierta(ev.abierta);
                 editorConfig.datos().ventanaCamarasAbierta = ev.abierta;
                 editorConfig.guardarProyecto(gestor.proyectoActual());
                 return;
             }
-            if (std::string(ev.nombreVentana) == WindowNames::InputActions) {
+            if (ev.nombreVentana == WindowNames::InputActions) {
                 scene->setVentanaAccionesAbierta(ev.abierta);
                 return;
             }
             editorConfig.datos().estadoVentanas[ev.nombreVentana] = ev.abierta;
-            managerOfGUI->setEstadoVentana(ev.nombreVentana, ev.abierta);
+            managerOfGUI->setEstadoVentana(ev.nombreVentana.c_str(), ev.abierta);
             editorConfig.guardarProyecto(gestor.proyectoActual());
         });
         // Sensibilidad: la aplica a la escena al instante y la persiste en la

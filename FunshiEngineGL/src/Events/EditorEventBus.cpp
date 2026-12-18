@@ -18,18 +18,47 @@
 */
 #include "EditorEventBus.h"
 
-size_t EditorEventBus::subscribe(Callback callback) {
-    size_t token = nextToken++;
-    listeners[token] = std::move(callback);
+#include <utility>
+#include <vector>
+
+namespace {
+struct GuardProfundidadEditor {
+    int& contador;
+    explicit GuardProfundidadEditor(int& c) noexcept : contador(c) {
+        ++contador;
+    }
+    ~GuardProfundidadEditor() { --contador; }
+};
+} // namespace
+
+std::size_t EditorEventBus::subscribe(Callback callback) {
+    const std::size_t token = nextToken_++;
+    auto entrada = std::make_shared<Entrada>();
+    entrada->callback = std::move(callback);
+    listeners_.emplace(token, std::move(entrada));
     return token;
 }
 
-void EditorEventBus::unsubscribe(size_t token) {
-    listeners.erase(token);
+void EditorEventBus::unsubscribe(std::size_t token) {
+    auto it = listeners_.find(token);
+    if (it == listeners_.end()) return;
+    if (it->second) it->second->activa = false;
+    listeners_.erase(it);
 }
 
 void EditorEventBus::publish(const EditorEvent& event) {
-    for (auto& pair : listeners) {
-        pair.second(event);
+    if (profundidadEmision_ >= kMaxProfundidadEmision) return;
+    GuardProfundidadEditor guard(profundidadEmision_);
+
+    std::vector<std::shared_ptr<Entrada>> snapshot;
+    snapshot.reserve(listeners_.size());
+    for (const auto& par : listeners_) {
+        if (par.second && par.second->activa) snapshot.push_back(par.second);
+    }
+
+    for (const auto& entrada : snapshot) {
+        if (entrada && entrada->activa && entrada->callback) {
+            entrada->callback(event);
+        }
     }
 }

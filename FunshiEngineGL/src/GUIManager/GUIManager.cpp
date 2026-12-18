@@ -158,20 +158,23 @@ GUIManager::GUIManager(GLFWwindow* window)
     // reacciona seleccionando el objeto para el inspector (antes GameScene
     // llamaba a EditorController directamente).
     // Doble clic en un archivo de texto del explorador: se abre en el editor.
-    eventosEditor.subscribe([this](const EditorEvent& ev) {
+    tokensEventosEditor_.push_back(eventosEditor.subscribe([this](const EditorEvent& ev) {
         if (ev.type != EditorEventType::AbrirEnEditorTexto || !editorTextoGUI) return;
         editorTextoGUI->abrir(ev.ruta);
-    });
-    eventosEditor.subscribe([this](const EditorEvent& ev) {
+    }));
+    tokensEventosEditor_.push_back(eventosEditor.subscribe([this](const EditorEvent& ev) {
         if (ev.type != EditorEventType::CamaraActivaCambio) return;
-        if (editor && ev.camara) editor->selectObject(ev.camara);
-    });
-    eventosEditor.subscribe([this](const EditorEvent& ev) {
+        GameObject* cam = (scene_ && ev.camara) ? scene_->resolver(ev.camara) : nullptr;
+        if (editor && cam) editor->selectObject(cam);
+    }));
+    tokensEventosEditor_.push_back(eventosEditor.subscribe([this](const EditorEvent& ev) {
         if (ev.type == EditorEventType::AbrirEnAnimaciones && editorAnimacionesGUI) {
             if (!ev.ruta.empty()) {
                 editorAnimacionesGUI->abrirArchivo(ev.ruta);
-            } else if (ev.objeto) {
-                editorAnimacionesGUI->abrirParaObjeto(ev.objeto);
+            } else if (ev.objeto && scene_) {
+                if (GameObject* go = scene_->resolver(ev.objeto)) {
+                    editorAnimacionesGUI->abrirParaObjeto(go);
+                }
             }
             setEspacioActivo(EspacioTrabajoEditor::Animaciones);
         } else if (ev.type == EditorEventType::AbrirEnEditorSprites && editorSpritesGUI) {
@@ -180,15 +183,20 @@ GUIManager::GUIManager(GLFWwindow* window)
             }
             setEspacioActivo(EspacioTrabajoEditor::Sprites);
         }
-    });
+    }));
 }
 
 GUIManager::~GUIManager() {
+    for (std::size_t token : tokensEventosEditor_) {
+        eventosEditor.unsubscribe(token);
+    }
+    tokensEventosEditor_.clear();
 }
 
 void GUIManager::bindScene(SceneRegistry* scene, EditorController* editor,
                            EventBus* events,
                            std::function<DimensionProyecto()> dimensionProvider) {
+    this->scene_ = scene;
     this->editor = editor;
     selecteableGUI->bindScene(scene, editor, events);
     statusBarGUI->bindScene(scene);
