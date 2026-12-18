@@ -353,10 +353,26 @@ void GUIManager::configurarProyecto(const std::string& nombreProyecto) {
     EditorConfig::asegurarEstructuraProyecto(nombreProyecto);
     const std::string path = EditorConfig::directorioSrc(nombreProyecto);
     const std::string rootName = EditorConfig::nombreRaizSrc(nombreProyecto);
+    espacioActivo_ = EspacioTrabajoEditor::Escena;
+    if (menuBarGUI) menuBarGUI->setEspacioActivo(espacioActivo_);
+    if (dockSpaceGUI) dockSpaceGUI->cancelarRestauracionTabs();
     if (terminalGUI)
         terminalGUI->setDirectorioProyecto(
             ProjectPaths::directorioProyecto(nombreProyecto));
     if (fileManager) {
         fileManager->setProyecto(path, rootName);
+    }
+    if (editorAnimacionesGUI) {
+        editorAnimacionesGUI->configurarProyecto(path, dimensionProyecto_);
+    }
+    if (editorSpritesGUI) {
+        editorSpritesGUI->configurarProyecto(path);
+    }
+}
+
+void GUIManager::setDimensionProyecto(DimensionProyecto dimension) {
+    dimensionProyecto_ = dimension;
+    if (editorAnimacionesGUI) {
+        editorAnimacionesGUI->setDimensionProyecto(dimension);
     }
 }

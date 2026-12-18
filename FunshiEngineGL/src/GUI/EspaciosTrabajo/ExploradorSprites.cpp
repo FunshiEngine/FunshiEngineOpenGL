@@ -49,6 +49,21 @@ void ExploradorSprites::liberarMiniaturas() {
     miniaturas_.clear();
 }
 
+void ExploradorSprites::reiniciarProyecto() {
+    liberarMiniaturas();
+    abrirPendiente_ = false;
+    abierto_ = false;
+    raizAssets_.clear();
+    carpetaActual_.clear();
+    filtro_[0] = '\0';
+    entradas_.clear();
+    seleccion_.clear();
+    anclaSeleccion_.clear();
+    comoSpritesheet_ = false;
+    columnas_ = 1;
+    filas_ = 1;
+}
+
 void ExploradorSprites::abrir(const std::string& raizAssets,
                               const std::string& rutaRelativaInicial,
                               int columnasActual,

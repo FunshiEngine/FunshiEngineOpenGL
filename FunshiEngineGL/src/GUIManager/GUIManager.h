@@ -109,6 +109,7 @@ private:
     std::unique_ptr<EditorAnimaciones> editorAnimacionesGUI;
     std::unique_ptr<EditorSprites> editorSpritesGUI;
     EspacioTrabajoEditor espacioActivo_ = EspacioTrabajoEditor::Escena;
+    DimensionProyecto dimensionProyecto_ = DimensionProyecto::TresD;
     // Estado de la interfaz (la captura de teclado y mouse de ImGui): el
     // input lo consulta para saber si una tecla es de un widget.
     std::unique_ptr<EstadoInterfazImGui> estadoInterfaz;
@@ -198,6 +199,7 @@ public:
 
     // Configura la ruta y el nombre del proyecto en el explorador de archivos
     void configurarProyecto(const std::string& nombreProyecto);
+    void setDimensionProyecto(DimensionProyecto dimension);
 
     // Persistencia del estado de las ventanas (EditorConfig): restaura el
     // stateGUI de cada ventana persistente por su nombre y recoge el estado

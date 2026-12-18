@@ -20,6 +20,7 @@
 #include "Configuracion/EditorConfig.h"
 #include "Events/EventBus.h"
 #include "GUI/EspaciosTrabajo/EditorAnimaciones.h"
+#include "GUI/EspaciosTrabajo/EditorSprites.h"
 #include "GUI/EspaciosTrabajo/ExploradorSpritesDatos.h"
 #include "GUI/SceneGUI/SceneObjectTree.h"
 #include "Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
@@ -555,6 +556,73 @@ void probarToleranciaConexionYArcosManuales(const fs::path& dir) {
               "roundtrip JSON conserva controlManual y mantiene automaticas las demas");
 }
 
+void probarAislamientoProyectosAnimacionesYSprites(const fs::path& dir) {
+    const fs::path proj2D = dir / "Proyecto2D" / "srcProyecto2D";
+    const fs::path proj3D = dir / "Proyecto3D" / "srcProyecto3D";
+    fs::create_directories(proj2D / "Animaciones");
+    fs::create_directories(proj2D / "Sprites");
+    fs::create_directories(proj3D / "Animaciones");
+    fs::create_directories(proj3D / "Sprites");
+
+    const std::string grafo2D = (proj2D / "Animaciones" / "heroe2d.animgraph.json").string();
+    const std::string grafo3D = (proj3D / "Animaciones" / "personaje3d.animgraph.json").string();
+    std::string err;
+    VERIFICAR(guardarGrafoAnimacionAJson(
+                  grafo2D, GrafoAnimacion::crearPorDefecto("Heroe2D"), err),
+              "crea diagrama de proyecto 2D");
+    VERIFICAR(guardarGrafoAnimacionAJson(
+                  grafo3D, GrafoAnimacion::crearPorDefecto("Personaje3D"), err),
+              "crea diagrama de proyecto 3D");
+
+    const std::string png2D = (proj2D / "Sprites" / "sprite2d.png").string();
+    const std::string png3D = (proj3D / "Sprites" / "textura3d.png").string();
+    LienzoSprite lienzo;
+    lienzo.crearNuevo(4, 4, {255, 0, 0, 255});
+    VERIFICAR(lienzo.guardarPng(png2D, err), "guarda png de proyecto 2D");
+    VERIFICAR(lienzo.guardarPng(png3D, err), "guarda png de proyecto 3D");
+
+    // 1. EditorAnimaciones: cambiar de proyecto 2D a proyecto 3D aisla archivos,
+    //    limpia diagrama abierto y adopta tipo inicial Esqueletico 3D.
+    EditorAnimaciones edAnim;
+    edAnim.configurarProyecto(proj2D.string(), DimensionProyecto::DosD);
+    VERIFICAR(edAnim.archivosGrafoProyecto().size() == 1 &&
+                  edAnim.archivosGrafoProyecto()[0] == grafo2D,
+              "EditorAnimaciones lista solo grafos del proyecto 2D");
+    VERIFICAR(!edAnim.grafoActual().estados.empty() &&
+                  edAnim.grafoActual().estados[0].tipo ==
+                      TipoEstadoAnimacion::Sprite2D,
+              "en proyecto 2D el estado inicial por defecto es Sprite2D");
+    VERIFICAR(edAnim.abrirArchivo(grafo2D) && edAnim.rutaAbierta() == grafo2D,
+              "abre grafo del proyecto 2D");
+
+    edAnim.configurarProyecto(proj3D.string(), DimensionProyecto::TresD);
+    VERIFICAR(edAnim.rutaAbierta().empty() && !edAnim.tieneCambiosSinGuardar(),
+              "cambiar a proyecto 3D limpia el grafo abierto del proyecto 2D");
+    VERIFICAR(edAnim.archivosGrafoProyecto().size() == 1 &&
+                  edAnim.archivosGrafoProyecto()[0] == grafo3D,
+              "EditorAnimaciones en proyecto 3D no muestra archivos del proyecto 2D");
+    VERIFICAR(!edAnim.grafoActual().estados.empty() &&
+                  edAnim.grafoActual().estados[0].tipo ==
+                      TipoEstadoAnimacion::Esqueletico,
+              "en proyecto 3D el estado inicial por defecto es Esqueletico");
+
+    // 2. EditorSprites: cambiar de proyecto aisla archivos PNG y lienzo abierto.
+    EditorSprites edSprites;
+    edSprites.configurarProyecto(proj2D.string());
+    VERIFICAR(edSprites.archivosProyecto().size() == 1 &&
+                  edSprites.archivosProyecto()[0] == png2D,
+              "EditorSprites lista solo sprites del proyecto 2D");
+    VERIFICAR(edSprites.abrirArchivo(png2D) && edSprites.rutaAbierta() == png2D,
+              "abre sprite del proyecto 2D");
+
+    edSprites.configurarProyecto(proj3D.string());
+    VERIFICAR(edSprites.rutaAbierta().empty() && !edSprites.tieneCambiosSinGuardar(),
+              "cambiar a proyecto 3D limpia el sprite abierto del proyecto 2D");
+    VERIFICAR(edSprites.archivosProyecto().size() == 1 &&
+                  edSprites.archivosProyecto()[0] == png3D,
+              "EditorSprites en proyecto 3D no muestra sprites del proyecto 2D");
+}
+
 }  // namespace
 
 int main() {
@@ -566,6 +634,7 @@ int main() {
     probarExploradorSpritesDatos(dir);
     probarConfirmacionNuevoAnimaciones(dir);
     probarToleranciaConexionYArcosManuales(dir);
+    probarAislamientoProyectosAnimacionesYSprites(dir);
 
     std::error_code ec;
     fs::remove_all(dir, ec);

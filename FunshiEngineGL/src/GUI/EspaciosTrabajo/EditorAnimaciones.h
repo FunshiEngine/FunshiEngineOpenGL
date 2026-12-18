@@ -11,6 +11,7 @@
 
 #include "ExploradorSprites.h"
 #include "../../Animacion/GrafoAnimacion.h"
+#include "../../Configuracion/DimensionProyecto.h"
 #include "../../Rendering/Backend/IRenderBackend.h"
 
 class GameObject;
@@ -28,6 +29,19 @@ public:
     EditorAnimaciones& operator=(const EditorAnimaciones&) = delete;
 
     void setSceneRegistry(SceneRegistry* scene) noexcept { scene_ = scene; }
+
+    // Reinicia el espacio de animaciones al cambiar de proyecto para aislar
+    // archivos, diagramas, texturas de preview y tipo por defecto (2D vs 3D).
+    void configurarProyecto(const std::string& raizAssets,
+                            DimensionProyecto dimension);
+    void setDimensionProyecto(DimensionProyecto dimension);
+    DimensionProyecto dimensionProyecto() const noexcept {
+        return dimensionProyecto_;
+    }
+    const std::vector<std::string>& archivosGrafoProyecto() const noexcept {
+        return archivosGrafo_;
+    }
+    const GrafoAnimacion& grafoActual() const noexcept { return grafo_; }
 
     // Abre el editor enfocado en un objeto de la escena: si ya tiene un
     // .animgraph.json lo carga; si no, prepara un grafo base compatible.
@@ -74,7 +88,9 @@ public:
     const std::string& rutaAbierta() const noexcept { return rutaAbierta_; }
 
 private:
-    void nuevoGrafo(TipoEstadoAnimacion tipoInicial = TipoEstadoAnimacion::Sprite2D);
+    TipoEstadoAnimacion tipoPorDefectoProyecto() const noexcept;
+    void nuevoGrafo();
+    void nuevoGrafo(TipoEstadoAnimacion tipoInicial);
     bool guardarActual();
     bool guardarComo(const std::string& nombreBase);
     void asignarAObjetoVinculado();
@@ -98,6 +114,8 @@ private:
     void dibujarModales();
 
     SceneRegistry* scene_ = nullptr;
+    DimensionProyecto dimensionProyecto_ = DimensionProyecto::TresD;
+    std::string raizProyectoEscaneada_;
     int objetoVinculadoId_ = -1;
 
     GrafoAnimacion grafo_;

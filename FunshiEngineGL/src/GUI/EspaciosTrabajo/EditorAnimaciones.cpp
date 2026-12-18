@@ -17,12 +17,14 @@
 #include <stb_image/stb_image.h>
 
 #include "../../Animacion/GeometriaGrafoAnimacion.h"
+#include "../../Assets/Mallas/Mesh.h"
 #include "../../Configuracion/EditorConfig.h"
 #include "../../Configuracion/ProjectPaths.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "../../Objetos/Componentes/Juego2D/Animador2D.h"
+#include "../../Objetos/Componentes/Render/Model.h"
 #include "../../Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../../Objetos/GameObject.h"
 #include "../../Scenes/Registro/SceneRegistry.h"
@@ -246,6 +248,40 @@ void EditorAnimaciones::marcarSucio() {
     sincronizarPreviewMaquina(false);
 }
 
+TipoEstadoAnimacion EditorAnimaciones::tipoPorDefectoProyecto() const noexcept {
+    return dimensionProyecto_ == DimensionProyecto::DosD
+               ? TipoEstadoAnimacion::Sprite2D
+               : TipoEstadoAnimacion::Esqueletico;
+}
+
+void EditorAnimaciones::configurarProyecto(const std::string& raizAssets,
+                                           DimensionProyecto dimension) {
+    dimensionProyecto_ = dimension;
+    objetoVinculadoId_ = -1;
+    accionPendiente_ = AccionPendienteGrafo::Ninguna;
+    rutaPendiente_.clear();
+    objetoPendienteId_ = -1;
+    abrirModalConfirmar_ = false;
+    modalSoloConfirmarNuevo_ = false;
+    filtroGrafos_[0] = '\0';
+    liberarTexturaPreview();
+    exploradorSprites_.reiniciarProyecto();
+    nuevoGrafo(tipoPorDefectoProyecto());
+    raizProyectoEscaneada_ = raizAssets;
+    archivosEscaneados_ = false;
+    refrescarArchivosProyecto();
+}
+
+void EditorAnimaciones::setDimensionProyecto(DimensionProyecto dimension) {
+    dimensionProyecto_ = dimension;
+    if (grafoEsVacioPorDefecto() && !grafo_.estados.empty()) {
+        grafo_.estados[0].tipo = tipoPorDefectoProyecto();
+        sincronizarPreviewMaquina(true);
+    }
+}
+
+void EditorAnimaciones::nuevoGrafo() { nuevoGrafo(tipoPorDefectoProyecto()); }
+
 void EditorAnimaciones::nuevoGrafo(TipoEstadoAnimacion tipoInicial) {
     limpiarEstadoInteraccion();
     grafo_ = GrafoAnimacion::crearPorDefecto("Controlador");
@@ -447,7 +483,10 @@ void EditorAnimaciones::refrescarArchivosProyecto() {
     archivosClip_.clear();
     archivosEscaneados_ = true;
 
-    const std::string raiz = EditorConfig::raizAssetsFijada();
+    const std::string raiz = !raizProyectoEscaneada_.empty()
+                                 ? raizProyectoEscaneada_
+                                 : EditorConfig::raizAssetsFijada();
+    raizProyectoEscaneada_ = raiz;
     if (raiz.empty()) return;
     std::error_code ec;
     if (!fs::is_directory(raiz, ec)) return;
@@ -530,7 +569,15 @@ void EditorAnimaciones::actualizarPreview(float dt) {
 
 void EditorAnimaciones::renderizarPantallaCompleta(float x, float y, float ancho,
                                                    float alto) {
-    if (!archivosEscaneados_) refrescarArchivosProyecto();
+    const std::string raizActual = EditorConfig::raizAssetsFijada();
+    if (!archivosEscaneados_ ||
+        (!raizActual.empty() && raizActual != raizProyectoEscaneada_)) {
+        if (!raizActual.empty() && raizActual != raizProyectoEscaneada_) {
+            configurarProyecto(raizActual, dimensionProyecto_);
+        } else {
+            refrescarArchivosProyecto();
+        }
+    }
 
     actualizarPreview(ImGui::GetIO().DeltaTime);
 
@@ -1626,16 +1673,84 @@ void EditorAnimaciones::dibujarInspectorDerecho(float ancho) {
                 if (Widgets::campoFloat("Velocidad", &est->velocidad, 0.05f, 0.0f, 10.0f))
                     marcarSucio();
             } else {
-                char bufClip[128];
-                std::snprintf(bufClip, sizeof(bufClip), "%s", est->rutaClip.c_str());
-                if (Widgets::campoTexto("Clip", bufClip, sizeof(bufClip))) {
-                    est->rutaClip = bufClip;
-                    marcarSucio();
+                GameObject* vinculado = resolverObjetoVinculado();
+                Model* modelo =
+                    vinculado ? vinculado->getComponent<Model>() : nullptr;
+                const Mesh* malla = modelo ? modelo->getMesh() : nullptr;
+                const DatosEsqueleto* esq =
+                    (malla && malla->hasSkinning() && malla->esqueleto)
+                        ? malla->esqueleto.get()
+                        : nullptr;
+
+                if (esq && !esq->clips.empty()) {
+                    const char* clipLabel = est->rutaClip.empty()
+                                                ? esq->clips[0].nombre.c_str()
+                                                : est->rutaClip.c_str();
+                    Widgets::etiqueta("Clip");
+                    ImGui::SetNextItemWidth(Widgets::anchoValor());
+                    if (ImGui::BeginCombo("##ClipEsqAnim", clipLabel)) {
+                        for (const ClipEsqueletico& clip : esq->clips) {
+                            const bool sel = (clip.nombre == est->rutaClip);
+                            char etiquetaClip[160];
+                            std::snprintf(etiquetaClip, sizeof(etiquetaClip),
+                                          "%s (%.2fs)", clip.nombre.c_str(),
+                                          clip.duracionSegundos());
+                            if (ImGui::Selectable(etiquetaClip, sel)) {
+                                est->rutaClip = clip.nombre;
+                                marcarSucio();
+                            }
+                        }
+                        ImGui::EndCombo();
+                    }
+                } else {
+                    char bufClip[128];
+                    std::snprintf(bufClip, sizeof(bufClip), "%s",
+                                  est->rutaClip.c_str());
+                    if (Widgets::campoTexto("Clip", bufClip, sizeof(bufClip))) {
+                        est->rutaClip = bufClip;
+                        marcarSucio();
+                    }
                 }
                 if (Widgets::campoFloat("Velocidad", &est->velocidad, 0.05f, 0.0f, 10.0f))
                     marcarSucio();
                 if (Widgets::campoFloat("Blend (s)", &est->duracionBlend, 0.02f, 0.0f, 3.0f))
                     marcarSucio();
+
+                if (esq) {
+                    Widgets::nota("Esqueleto: %zu huesos | %zu clips",
+                                  esq->huesos.size(), esq->clips.size());
+                    if (!esq->huesos.empty() &&
+                        Widgets::seccion("Huesos del esqueleto", false)) {
+                        ImGui::BeginChild("##ListaHuesosAnim",
+                                          ImVec2(0.0f, Ui::px(110.0f)),
+                                          ImGuiChildFlags_Borders);
+                        if (!esq->nodos.empty()) {
+                            for (std::size_t n = 0; n < esq->nodos.size(); ++n) {
+                                const NodoEsqueleto& nodo = esq->nodos[n];
+                                if (nodo.indiceHueso < 0) continue;
+                                if (nodo.indicePadre >= 0) {
+                                    ImGui::TextDisabled("[%d] %s",
+                                                        nodo.indiceHueso,
+                                                        nodo.nombre.c_str());
+                                } else {
+                                    ImGui::Text("[%d] %s", nodo.indiceHueso,
+                                                nodo.nombre.c_str());
+                                }
+                            }
+                        } else {
+                            for (std::size_t h = 0; h < esq->huesos.size(); ++h) {
+                                ImGui::TextDisabled("[%zu] %s", h,
+                                                    esq->huesos[h].nombre.c_str());
+                            }
+                        }
+                        ImGui::EndChild();
+                        Widgets::terminarSeccion();
+                    }
+                } else {
+                    Widgets::nota(
+                        "Vincula un objeto 3D con Model esqueletico y "
+                        "AnimadorEsqueletico para listar clips y huesos.");
+                }
             }
 
             if (Widgets::casilla("Bucle", &est->bucle)) marcarSucio();

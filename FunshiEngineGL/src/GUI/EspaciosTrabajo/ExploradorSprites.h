@@ -49,6 +49,7 @@ public:
     bool dibujar(ExploradorSpritesDatos::Resultado& out);
 
     void liberarMiniaturas();
+    void reiniciarProyecto();
 
 private:
     void recargarEntradas();

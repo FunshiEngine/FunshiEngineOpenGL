@@ -63,6 +63,7 @@ void GestorDeProyectos::prepararProyectoAlArrancar() {
     // proyecto pedido.
     config_.cargarProyecto(proyectoActual_);
     cargarIndiceEscenas();
+    gui_->setDimensionProyecto(config_.datos().dimension);
     gui_->configurarProyecto(proyectoActual_);
     // Estructura del proyecto y puntero del creador a Memory/Interfaces
     // (debe correr antes del primer frame).
@@ -408,6 +409,7 @@ void GestorDeProyectos::entrar(const std::string& destino) {
     // ventanas no están en g.Windows y nacen flotando (se separan del dock).
     config_.cargarProyecto(proyectoActual_);
     cargarIndiceEscenas();
+    gui_->setDimensionProyecto(config_.datos().dimension);
     gui_->restaurarEstadosVentanas(config_.datos().estadoVentanas);
     enfocarVistaEscenaAlEntrar();
     // La dimension recien se conoce con la config cargada.
