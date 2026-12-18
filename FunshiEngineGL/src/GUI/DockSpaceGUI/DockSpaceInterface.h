@@ -28,6 +28,10 @@ class DockSpaceInterface : public GeneralUserInterface {
 protected:
     ImGuiID dockspaceId = 0;
     std::unordered_map<std::string, ImGuiID> ultimoDockValido_;
+    std::unordered_map<ImGuiID, ImGuiID> tabsGuardadasPorNodo_;
+    ImGuiID ventanaConFocoId_ = 0;
+    int framesRestaurarTabs_ = 0;
+
 public:
     DockSpaceInterface(bool stateGUI);
     virtual void initGUI() override;
@@ -35,5 +39,15 @@ public:
     virtual void endGUI() override;
     virtual void printGUI() override;
     void repararVentanasFlotantes();
+
+    // Captura las pestanas activas de cada nodo del DockSpace y la ventana con
+    // foco al abandonar el espacio Escena, para restaurarlas al volver.
+    void capturarEstadoTabs();
+    void solicitarRestaurarEstadoTabs() noexcept;
+    void cancelarRestauracionTabs() noexcept;
+    bool restauracionTabsPendiente() const noexcept {
+        return framesRestaurarTabs_ > 0;
+    }
+    void aplicarRestauracionTabsSiPendiente();
 };
 #endif

@@ -268,7 +268,8 @@ std::string normalizarRutaComparacion(const std::string& ruta) {
 }  // namespace
 
 EditorTextoInterface::EditorTextoInterface()
-    : GeneralUserInterface(WindowNames::EditorTexto, false, ImGuiWindowFlags_None) {}
+    : GeneralUserInterface(WindowNames::EditorTexto, false,
+                           ImGuiWindowFlags_NoFocusOnAppearing) {}
 
 EditorTextoInterface::~EditorTextoInterface() = default;
 

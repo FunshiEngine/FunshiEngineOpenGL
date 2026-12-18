@@ -160,6 +160,7 @@ GUIManager::GUIManager(GLFWwindow* window)
     // Doble clic en un archivo de texto del explorador: se abre en el editor.
     tokensEventosEditor_.push_back(eventosEditor.subscribe([this](const EditorEvent& ev) {
         if (ev.type != EditorEventType::AbrirEnEditorTexto || !editorTextoGUI) return;
+        if (dockSpaceGUI) dockSpaceGUI->cancelarRestauracionTabs();
         editorTextoGUI->abrir(ev.ruta);
     }));
     tokensEventosEditor_.push_back(eventosEditor.subscribe([this](const EditorEvent& ev) {
@@ -255,6 +256,14 @@ void GUIManager::setTextureManager(TextureManager* manager) {
 }
 
 void GUIManager::setEspacioActivo(EspacioTrabajoEditor espacio) noexcept {
+    if (espacio == espacioActivo_) return;
+    if (espacioActivo_ == EspacioTrabajoEditor::Escena &&
+        espacio != EspacioTrabajoEditor::Escena) {
+        if (dockSpaceGUI) dockSpaceGUI->capturarEstadoTabs();
+    } else if (espacioActivo_ != EspacioTrabajoEditor::Escena &&
+               espacio == EspacioTrabajoEditor::Escena) {
+        if (dockSpaceGUI) dockSpaceGUI->solicitarRestaurarEstadoTabs();
+    }
     espacioActivo_ = espacio;
     if (menuBarGUI) menuBarGUI->setEspacioActivo(espacio);
 }
@@ -316,7 +325,12 @@ std::map<std::string, bool> GUIManager::obtenerEstadosVentanas() const {
 void GUIManager::setEstadoVentana(const std::string& nombre, bool abierta) {
     for (GeneralUserInterface* ventana : ventanasPersistentes()) {
         if (ventana && ventana->getNameGui() == nombre) {
+            const bool estabaCerrada = !ventana->getStateGui();
             ventana->setStateGui(abierta);
+            if (ventana == editorTextoGUI.get() && abierta && estabaCerrada) {
+                editorTextoGUI->solicitarFoco();
+                if (dockSpaceGUI) dockSpaceGUI->cancelarRestauracionTabs();
+            }
             return;
         }
     }

@@ -266,6 +266,8 @@ void ejecutarBucle(ContextoEditor& c) {
                     // que entrego el mod.
                     managerOfGUI->getPanelesModsGUI()->printGUI();
                     managerOfGUI->getDockSpaceGUI()->repararVentanasFlotantes();
+                    managerOfGUI->getDockSpaceGUI()
+                        ->aplicarRestauracionTabsSiPendiente();
                     gestor.aplicarFocoVistaEscenaSiPendiente();
                 } else {
                     // Espacios de trabajo a pantalla completa: ocultan el

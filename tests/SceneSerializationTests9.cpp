@@ -22,6 +22,7 @@
 #include "../FunshiEngineGL/src/Localizacion/Localizacion.h"
 #include <imgui_internal.h>
 #include <fstream>
+#include "../FunshiEngineGL/src/GUI/DockSpaceGUI/DockSpaceInterface.h"
 #include "../FunshiEngineGL/src/GUI/EditorTexto/EditorTextoInterface.h"
 #include "../FunshiEngineGL/src/Input/InputScripts.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/EmisorParticulas.h"
@@ -533,7 +534,97 @@ void transformHijoEscalaCeroYFiltroSprite() {
     }
 }
 
+void retornoEspacioEscenaPreservaPestanaActiva() {
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    io.DisplaySize = ImVec2(1280.0f, 720.0f);
+    io.DeltaTime = 1.0f / 60.0f;
+    io.IniFilename = nullptr;
+    unsigned char* pixels = nullptr;
+    int texW = 0, texH = 0;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &texW, &texH);
+
+    DockSpaceInterface dockSpace(true);
+    EditorTextoInterface editorTexto;
+    CHECK((editorTexto.getFlagGui() & ImGuiWindowFlags_NoFocusOnAppearing) != 0,
+          "EditorTextoInterface usa ImGuiWindowFlags_NoFocusOnAppearing");
+
+    TempPruebas::CarpetaPrueba dir("funshi_retorno_tabs");
+    const std::string archivo = (dir.ruta() / "script.cpp").string();
+    {
+        std::ofstream out(archivo);
+        out << "int x = 1;\n";
+    }
+    editorTexto.abrir(archivo);
+    CHECK(editorTexto.focoSolicitado(),
+          "EditorTextoInterface::abrir solicita foco explicito");
+
+    auto frameEscena = [&]() {
+        ImGui::NewFrame();
+        dockSpace.printGUI();
+        ImGui::Begin(WindowNames::titulo(WindowNames::SceneView).c_str());
+        ImGui::End();
+        ImGuiWindow* winEscena = ImGui::FindWindowByName(
+            WindowNames::idImGui(WindowNames::SceneView).c_str());
+        if (winEscena && winEscena->DockNode) {
+            ImGui::SetNextWindowDockID(winEscena->DockNode->ID,
+                                       ImGuiCond_FirstUseEver);
+        }
+        editorTexto.printGUI();
+        dockSpace.aplicarRestauracionTabsSiPendiente();
+        ImGui::EndFrame();
+    };
+
+    frameEscena();
+    frameEscena();
+    ImGuiWindow* winEscena = ImGui::FindWindowByName(
+        WindowNames::idImGui(WindowNames::SceneView).c_str());
+    ImGuiWindow* winTexto = ImGui::FindWindowByName(
+        WindowNames::idImGui(WindowNames::EditorTexto).c_str());
+    CHECK(winEscena != nullptr && winTexto != nullptr &&
+              winEscena->DockNode != nullptr &&
+              winEscena->DockNode == winTexto->DockNode,
+          "SceneView y EditorTexto comparten nodo dock");
+
+    if (winEscena && winTexto && winEscena->DockNode) {
+        ImGuiDockNode* nodo = winEscena->DockNode;
+        nodo->SelectedTabId = winEscena->TabId;
+        if (nodo->TabBar) {
+            nodo->TabBar->SelectedTabId = winEscena->TabId;
+            nodo->TabBar->NextSelectedTabId = winEscena->TabId;
+        }
+        ImGui::FocusWindow(winEscena);
+        frameEscena();
+        CHECK(nodo->SelectedTabId == winEscena->TabId,
+              "SceneView queda activa antes de pasar a Animaciones");
+
+        dockSpace.capturarEstadoTabs();
+        for (int i = 0; i < 2; ++i) {
+            ImGui::NewFrame();
+            ImGui::Begin("AnimacionesFullscreen");
+            ImGui::End();
+            ImGui::EndFrame();
+        }
+
+        dockSpace.solicitarRestaurarEstadoTabs();
+        CHECK(dockSpace.restauracionTabsPendiente(),
+              "solicitarRestaurarEstadoTabs programa restauracion");
+        frameEscena();
+        frameEscena();
+        frameEscena();
+        CHECK(nodo->SelectedTabId == winEscena->TabId,
+              "volver desde Animaciones conserva SceneView sin abrir EditorTexto");
+        CHECK(!dockSpace.restauracionTabsPendiente(),
+              "la restauracion concluye tras los frames programados");
+    }
+
+    ImGui::DestroyContext();
+}
+
 int main() {
+    retornoEspacioEscenaPreservaPestanaActiva();
     transformHijoEscalaCeroYFiltroSprite();
     deleteObjectBorraDescendientes();
     estadoActivoHeredadoYUpdate();
