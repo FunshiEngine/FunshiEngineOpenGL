@@ -596,6 +596,9 @@ int main() {
     autoIndentacionEditorTexto();
     colliderSoloConRigidBodyYCheckboxes();
     transferenciaObjetosEntreEscenasApi();
+    formatoEscenaV2FramingYCompatibilidadV1();
+    eventBusHandlesSegurosYReentrancia();
+    colaboradoresGameSceneHeadless();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

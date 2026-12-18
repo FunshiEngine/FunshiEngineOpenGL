@@ -25,13 +25,11 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
       phisics(std::make_unique<PhysicsEngine>()),
       assetManager(
           std::make_unique<AssetManager>(std::make_unique<AssimpMeshLoader>())),
-      // El gestor de shaders es el dueno de los programas: el renderer de la
-      // escena y los demas renderers le piden el programa por nombre.
-      gestorShaders(std::make_unique<Rendering::GestorShaders>(backend)),
-      sceneRenderer(std::make_unique<SceneRenderer>(backend)),
       textureManager(std::make_unique<TextureManager>(
           std::make_unique<StbImageLoader>())),
       resolvedorMateriales_(std::make_unique<ResolvedorMateriales>()),
+      gestorShaders(std::make_unique<Rendering::GestorShaders>(backend)),
+      sceneRenderer(std::make_unique<SceneRenderer>(backend)),
       editorController(
           std::make_unique<EditorController>(sceneRegistry.get(), phisics.get(),
                                               &events, assetManager.get())),
@@ -39,11 +37,12 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
           std::make_unique<SceneSerializer>(sceneRegistry.get(),
                                              editorController.get(),
                                              assetManager.get())),
-      // El backend real es miniaudio; si no hay device de audio, iniciar()
-      // devuelve false y el motor queda en modo mudo (todos los reproducir
-      // devuelven -1), sin romper nada: los clips existen pero no suenan.
       audioEngine(
-          std::make_unique<AudioEngine>(std::make_unique<MiniAudioBackend>())) {
+          std::make_unique<AudioEngine>(std::make_unique<MiniAudioBackend>())),
+      camaras_(std::make_unique<GestorCamarasEscena>(sceneRegistry.get(),
+                                                     editorController.get())),
+      interfazJuego_(std::make_unique<CapaInterfazJuego>(
+          backend_, textureManager.get())) {
     // En modo runtime (exportación de juego) managerGUI es nullptr: no hay
     // selecteableGUI, menuBarGUI ni gizmo. Solo se inicializa lo necesario
     // para el juego: física, render, scripts, audio.
@@ -92,66 +91,25 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
     sceneRenderer->setResolvedorMateriales(resolvedorMateriales_.get());
     // Los renderers piden los programas al gestor de shaders.
     sceneRenderer->setGestorShaders(gestorShaders.get());
-    // Vista previa de material: la esfera de muestra que pinta el panel del
-    // material. Usa el cache de imagenes de la escena (las texturas del
-    // material salen de ahi) y su propio renderer, con luces fijas: asi la
-    // vista previa no depende de las luces de la escena.
-    previewMaterial_ = std::make_unique<PreviewMaterial>(
-        backend_, gestorShaders.get(), textureManager.get());
-    if (managerGUI) managerGUI->setPreviewMaterial(previewMaterial_.get());
-    // Renderer del HUD nativo: usa el backend de la escena para subir a GPU las
-    // texturas de los widgets de imagen y el cache de imagenes de la escena
-    // para decodificarlas (un solo decode por archivo).
-    uiRenderer_ = std::make_unique<UIRenderer>(backend_);
-    uiRenderer_->setTextureManager(textureManager.get());
-
-    // En modo editor, vigilar cambios externos en disco y marcar bandera de
-    // cambios sin guardar ante ediciones locales (desacoplado de cualquier CLI).
+    // Subsistemas exclusivos del editor: en el runtime exportado (managerGUI ==
+    // nullptr) no se instancian vista previa de material ni vigilante de disco.
     if (managerGUI) {
-        vigilanteEscena_ = std::make_unique<VigilanteEscenaExterna>();
-        tokenEventosDirty_ = events.subscribe([this](const SceneEvent& ev) {
-            if (cargandoEscena_ || !vigilanteEscena_) return;
-            switch (ev.type) {
-                case SceneEventType::ObjectCreated:
-                case SceneEventType::ObjectDeleted:
-                case SceneEventType::ObjectReparented:
-                case SceneEventType::ComponentChanged:
-                case SceneEventType::ComponentStructureChanged:
-                    if (start) {
-                        if (!modoJuego) edicionEnDepuracion_ = true;
-                    } else {
-                        vigilanteEscena_->fijarCambiosSinGuardar(true);
-                    }
-                    break;
-                default:
-                    break;
-            }
-        });
+        previewMaterial_ = std::make_unique<PreviewMaterial>(
+            backend_, gestorShaders.get(), textureManager.get());
+        managerGUI->setPreviewMaterial(previewMaterial_.get());
+        rastreadorCambios_ = std::make_unique<RastreadorCambiosEscena>(
+            events, [this]() { return start; }, [this]() { return modoJuego; });
     }
 }
 
 GameScene::~GameScene() {
-    if (tokenEventosDirty_ != 0) {
-        events.unsubscribe(tokenEventosDirty_);
-        tokenEventosDirty_ = 0;
-    }
-    if (vigilanteEscena_) {
-        vigilanteEscena_->limpiarBanderaDirty();
-    }
+    rastreadorCambios_.reset();
     ReflejoScripts::fijarResolverObjetos(nullptr);
     ReflejoScripts::fijarResolverComponentes({});
     eliminarSnapshotSimulacion();
-    // Los renderers sueltan el gestor de shaders antes de que este muera: el
-    // renderer de lineas es un unico global y si guardara el puntero, al
-    // final del programa usaria un gestor ya destruido.
+    // Los renderers sueltan el gestor de shaders antes de que este muera.
     if (sceneRenderer) sceneRenderer->setGestorShaders(nullptr);
-    // Descarga las vistas web vivas antes de que muera la escena (con un backend
-    // real libera sus recursos; con el nulo es no-op).
-    overlayInterfaces_.vaciar();
-    // Libera las geometrias cacheadas del SceneRenderer (meshes SUV + grilla)
-    // si se llegaron a compilar. En el flujo normal main() crea GameScene con
-    // new y no la destruye antes de glfwTerminate, asi que esto es higiene
-    // defensiva (contexto GL vivo).
+    if (interfazJuego_) interfazJuego_->vaciar();
     sceneViewTarget_.reset();
     if (sceneRenderer) sceneRenderer->destruir();
     if (editorController) editorController->clearScene();
