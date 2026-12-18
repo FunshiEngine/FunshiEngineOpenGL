@@ -188,7 +188,7 @@ static int EjecutarMotor(int argc, char* argv[])
     // salir se recogen los valores actuales y se guarda (ver fin de main).
     // La escena es independiente: sigue en sus binarios (SceneSerializer).
     EditorConfig editorConfig;
-    editorConfig.cargar(EditorConfig::rutaPorDefecto());
+    editorConfig.cargarGeneral(EditorConfig::rutaPorDefecto());
     // Ciclo de vida del proyecto activo (entrar/guardar/renombrar/eliminar/
     // exportar + imgui.ini): main delega todo en esta fachada.
     GestorDeProyectos gestor(editorConfig, scene, managerOfGUI, mainMenu);
@@ -236,13 +236,10 @@ static int EjecutarMotor(int argc, char* argv[])
     // binario se cierre).
     std::vector<ModCargado> modsCargados;
     {
+        // Los mods del motor se cargan una sola vez al iniciar; los del
+        // proyecto se cargan y recargan desde alCambiarProyecto_.
         std::vector<CarpetaMods> carpetasMods = {
             {ProjectPaths::directorioMods(), AmbitoMod::Motor}};
-        if (gestor.hayProyecto()) {
-            carpetasMods.push_back({ProjectPaths::directorioModsProyecto(
-                                        gestor.proyectoActual()),
-                                    AmbitoMod::Proyecto});
-        }
         const GestorMods::Resultado modsDescubiertos =
             GestorMods::descubrir(carpetasMods);
         GestorMods::reportar(modsDescubiertos);
@@ -260,8 +257,23 @@ static int EjecutarMotor(int argc, char* argv[])
     FunshiMods::inyectarDatosEscena(FunshiMods::fuenteDatosEscenaMods());
     FunshiMods::fijarNombreProyecto(gestor.proyectoActual().c_str());
 
-    gestor.fijarAlCambiarProyecto([input, &editorConfig]() {
+    gestor.fijarAlCambiarProyecto([input, &editorConfig, &gestor, &modsCargados]() {
         if (input) input->setMapaAtajos(editorConfig.resolverAtajosActivos());
+        CargadorMods::descargarPorAmbito(modsCargados, AmbitoMod::Proyecto);
+        if (gestor.hayProyecto()) {
+            const std::vector<CarpetaMods> carpetasProyecto = {
+                {ProjectPaths::directorioModsProyecto(gestor.proyectoActual()),
+                 AmbitoMod::Proyecto}};
+            const GestorMods::Resultado descubiertos =
+                GestorMods::descubrir(carpetasProyecto);
+            GestorMods::reportar(descubiertos);
+            const CargadorMods::ResultadoCarga cargados =
+                CargadorMods::cargar(descubiertos);
+            CargadorMods::reportar(cargados);
+            for (const ModCargado& mod : cargados.modsCargados) {
+                modsCargados.push_back(mod);
+            }
+        }
     });
 
     // Abrir el proyecto como juego arranca en su escena inicial.

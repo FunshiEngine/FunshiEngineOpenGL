@@ -62,6 +62,9 @@ public:
                    bool bucle = false, const float* posicion = nullptr);
     void detener(int handle);
     void detenerTodo();
+    // Detiene efectos activos y libera la cache de buffers decodificados y
+    // rutas validadas (usado al cambiar de proyecto).
+    void limpiarCacheEfectos();
     void setVolumenMaestro(float volumen);
 
     // Reposiciona un sonido activo (para que siga a su objeto cada frame).

@@ -275,19 +275,22 @@ void configurarGUI(ContextoEditor& c) {
         }
     }
 
-    // La escena que se abre es la del indice de escenas del proyecto (la ultima
-    // abierta, o la inicial); sin indice, la de siempre.
-    const std::string sceneBBDD = gestor.rutaBBDDEscenaActual();
-    const std::string sceneDir = gestor.rutaDirEscenaActual();
-    // La dimension del proyecto se fija ANTES de cargar la escena: la siembra
-    // de la grilla y la posicion de la camara inicial dependen de ella.
-    scene->setDimension(editorConfig.datos().dimension);
-    scene->loadScene(sceneBBDD, sceneDir);
+    // La escena solo se carga si hay proyecto abierto al arrancar (por ejemplo
+    // con --proyecto). En arranque directo al menu se evita cargar una escena
+    // inexistente bajo el proyecto por defecto.
+    if (gestor.hayProyecto()) {
+        const std::string sceneBBDD = gestor.rutaBBDDEscenaActual();
+        const std::string sceneDir = gestor.rutaDirEscenaActual();
+        // La dimension del proyecto se fija ANTES de cargar la escena: la siembra
+        // de la grilla y la posicion de la camara inicial dependen de ella.
+        scene->setDimension(editorConfig.datos().dimension);
+        scene->loadScene(sceneBBDD, sceneDir);
 
-     // Restaura la camara activa elegida con "Usar" (persistida por id). Si el
-     // id ya no existe, GameScene se queda en modo automatico.
-     scene->setActiveCameraById(editorConfig.datos().camaraActivaId);
-     scene->aplicarEstadoCamaraEdicion(editorConfig.datos().camaraEdicion);
+        // Restaura la camara activa elegida con "Usar" (persistida por id). Si el
+        // id ya no existe, GameScene se queda en modo automatico.
+        scene->setActiveCameraById(editorConfig.datos().camaraActivaId);
+        scene->aplicarEstadoCamaraEdicion(editorConfig.datos().camaraEdicion);
+    }
 
     // Guardado en caliente (Ctrl+S) = misma rutina que el guardado al salir
     // (escena + manifiesto + config del proyecto). Lo delega el gestor de

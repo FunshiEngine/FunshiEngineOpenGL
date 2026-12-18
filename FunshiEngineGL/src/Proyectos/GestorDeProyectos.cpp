@@ -25,6 +25,10 @@
 #include "../GUI/MenusGUI/MenuGUI.h"
 #include "../GUI/WindowNames.h"
 #include "../Scenes/GameScene.h"
+#include "../Scenes/Editor/EditorController.h"
+#include "../Audio/AudioEngine.h"
+#include "../Objetos/PrefabLibrary.h"
+#include "../Objetos/TagRegistry.h"
 #include "../Scenes/Serializacion/RutasReescritura.h"
 #include "../GUI/MenusGUI/TextosImportar.h"
 #include "../Configuracion/ProjectManager.h"
@@ -392,9 +396,18 @@ void GestorDeProyectos::entrar(const std::string& destino) {
     // nuevas guardan rutas relativas a ella.
     EditorConfig::fijarRaizAssets(EditorConfig::directorioSrc(proyectoActual_));
     EditorConfig::asegurarEstructuraProyecto(proyectoActual_);
+    // Limpiar estado global/caches del proyecto anterior antes de cargar el
+    // nuevo proyecto para evitar contaminacion cruzada.
+    TagRegistry::reiniciarPorDefecto();
+    if (EditorController* ec = scene_->getEditorController()) {
+        if (PrefabLibrary* prefabs = ec->getPrefabLibrary()) {
+            prefabs->limpiar();
+        }
+    }
+    if (AudioEngine* audio = scene_->getAudioEngine()) {
+        audio->limpiarCacheEfectos();
+    }
     gui_->configurarProyecto(proyectoActual_);
-    // Actualizar proyecto actual en el menu bar para exportación.
-    reflejarProyectoEnMenuBar();
     // Completar la estructura del proyecto entrante.
     scene_->configurarProyecto(proyectoActual_);
     config_.datos().nombreProyecto = proyectoActual_;

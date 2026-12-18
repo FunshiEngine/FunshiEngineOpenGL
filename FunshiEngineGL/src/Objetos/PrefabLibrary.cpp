@@ -33,8 +33,13 @@ std::string PrefabLibrary::directorioPrefabs() const {
     return (base / "Prefabs").string();
 }
 
-void PrefabLibrary::recargar() {
+void PrefabLibrary::limpiar() {
     cache_.clear();
+    cachePorRuta_.clear();
+}
+
+void PrefabLibrary::recargar() {
+    limpiar();
     fs::path dir = directorioPrefabs();
     // Escaneo de solo lectura: si la carpeta no existe no hay nada que
     // listar, pero tampoco se crea. Refrescar no debe tirar carpetas (y con

@@ -42,79 +42,45 @@
 IconosGUI::IconosGUI() {}
 
 IconosGUI::~IconosGUI() {
-    // Todos los iconos cargados se liberan igual; conviene recorrer el array
-    // en vez de repetir el bloque destroyTexture2D para cada miembro.
-    Rendering::Backend::Handle* iconos[] = {
-        &iconoCarpeta, &iconoArchivo, &iconoCpp, &iconoHpp, &iconoJava,
-        &iconoGameObject, &iconoEscena, &iconoDepuracion, &iconoPlay, &iconoPausa,
-        &iconoReset, &iconoStop, &iconoLogo, &iconoBlend, &iconoCsv, &iconoExr,
-        &iconoFbx, &iconoHdr, &iconoJpeg, &iconoJpg, &iconoJson, &iconoMax,
-        &iconoMaya, &iconoMp3, &iconoObj, &iconoPrefab, &iconoOgg, &iconoOtf, &iconoPng,
-        &iconoPsd, &iconoRs, &iconoTga, &iconoTtf, &iconoWav, &iconoXml,
-        &iconoDb, &iconoMtl, &iconoRar, &iconoZip,
-    };
-    for (Rendering::Backend::Handle* icono : iconos) {
-        if (*icono != Rendering::Backend::kInvalidHandle) {
-            Rendering::Backend::activeBackend().destroyTexture2D(*icono);
-            *icono = Rendering::Backend::kInvalidHandle;
-        }
+    if (iconoLogo != Rendering::Backend::kInvalidHandle) {
+        Rendering::Backend::activeBackend().destroyTexture2D(iconoLogo);
+        iconoLogo = Rendering::Backend::kInvalidHandle;
     }
-    // Los iconos de componente se cargaron a demanda: se liberan tambien.
-    for (auto& par : iconosComponentes_) {
+    for (auto& par : cacheIconos_) {
         if (par.second != Rendering::Backend::kInvalidHandle) {
             Rendering::Backend::activeBackend().destroyTexture2D(par.second);
         }
     }
-    iconosComponentes_.clear();
+    cacheIconos_.clear();
+    iconosFallidos_.clear();
 }
 
 void IconosGUI::init() {
     if (inicializado) return;
-    iconoCarpeta = cargarPNG("File-Image/folder.png");
-    iconoArchivo = cargarPNG("File-Image/file.png");
-    iconoCpp = cargarPNG("File-Image/cpp.png");
-    iconoHpp = cargarPNG("File-Image/hpp.png");
-    iconoJava = cargarPNG("File-Image/java.png");
-    iconoGameObject = cargarPNG("GUI-Image/Inspector/cubo.png");
-    iconoEscena = cargarPNG("GUI-Image/Inspector/scene-white.png");
-    iconoDepuracion = cargarPNG("GUI-Image/MenuBar/debug-button-white.png");
-    iconoPlay = cargarPNG("GUI-Image/MenuBar/play-button-triangle-white.png");
-    iconoPausa = cargarPNG("GUI-Image/MenuBar/pause-button-white.png");
-    iconoReset = cargarPNG("GUI-Image/MenuBar/restart-button-white.png");
-    iconoStop = cargarPNG("GUI-Image/MenuBar/stop-button-white.png");
-    // El logo guarda sus dimensiones para que los consumidores respeten la
-    // proporcion del asset a cualquier alto de pantalla.
+    // En arranque frio solo se carga el logo (necesario desde el primer frame
+    // del menu). El resto de los iconos se decodifica y sube a GPU a demanda.
     iconoLogo = cargarPNG("Logo/FunshiEngineGL_Isotipo_Blanco.png", &anchoLogo,
                           &altoLogo);
     if (altoLogo < 1) altoLogo = 1;
-    // Iconos por extension de asset/formato (Imagenes/File-Image/ + nombre.png).
-    iconoBlend = cargarPNG("File-Image/blend.png");
-    iconoCsv = cargarPNG("File-Image/csv.png");
-    iconoExr = cargarPNG("File-Image/exr.png");
-    iconoFbx = cargarPNG("File-Image/fbx.png");
-    iconoHdr = cargarPNG("File-Image/hdr.png");
-    iconoJpeg = cargarPNG("File-Image/jpeg.png");
-    iconoJpg = cargarPNG("File-Image/jpg.png");
-    iconoJson = cargarPNG("File-Image/json.png");
-    iconoMax = cargarPNG("File-Image/max.png");
-    iconoMaya = cargarPNG("File-Image/maya.png");
-    iconoMp3 = cargarPNG("File-Image/mp3.png");
-    iconoObj = cargarPNG("File-Image/obj.png");
-    iconoPrefab = cargarPNG("File-Image/prefab.png");
-    iconoOgg = cargarPNG("File-Image/ogg.png");
-    iconoOtf = cargarPNG("File-Image/otf.png");
-    iconoPng = cargarPNG("File-Image/png.png");
-    iconoPsd = cargarPNG("File-Image/psd.png");
-    iconoRs = cargarPNG("File-Image/rs.png");
-    iconoTga = cargarPNG("File-Image/tga.png");
-    iconoTtf = cargarPNG("File-Image/ttf.png");
-    iconoWav = cargarPNG("File-Image/wav.png");
-    iconoXml = cargarPNG("File-Image/xml.png");
-    iconoDb = cargarPNG("File-Image/db.png");
-    iconoMtl = cargarPNG("File-Image/mtl.png");
-    iconoRar = cargarPNG("File-Image/rar.png");
-    iconoZip = cargarPNG("File-Image/zip.png");
     inicializado = true;
+}
+
+ImTextureID IconosGUI::obtenerIcono(const std::string& rutaRelativa) const {
+    if (rutaRelativa.empty()) return ImTextureID_Invalid;
+    auto it = cacheIconos_.find(rutaRelativa);
+    if (it != cacheIconos_.end()) {
+        return aImTexture(it->second);
+    }
+    if (iconosFallidos_.find(rutaRelativa) != iconosFallidos_.end()) {
+        return ImTextureID_Invalid;
+    }
+    const Rendering::Backend::Handle handle = cargarPNG(rutaRelativa.c_str());
+    if (handle == Rendering::Backend::kInvalidHandle) {
+        iconosFallidos_.insert(rutaRelativa);
+        return ImTextureID_Invalid;
+    }
+    cacheIconos_.emplace(rutaRelativa, handle);
+    return aImTexture(handle);
 }
 
 ImTextureID IconosGUI::aImTexture(Rendering::Backend::Handle handle) {
@@ -180,52 +146,41 @@ ImTextureID IconosGUI::getIconoPorExtension(const std::string& extension) const 
     std::string ext = extension;
     for (auto& c : ext) c = (char)tolower((unsigned char)c);
 
-    if (ext == ".cpp" || ext == ".cc" || ext == ".cxx" || ext == ".c") return aImTexture(iconoCpp);
-    if (ext == ".h" || ext == ".hpp" || ext == ".hh" || ext == ".hxx") return aImTexture(iconoHpp);
-    if (ext == ".java") return aImTexture(iconoJava);
+    if (ext == ".cpp" || ext == ".cc" || ext == ".cxx" || ext == ".c") return obtenerIcono("File-Image/cpp.png");
+    if (ext == ".h" || ext == ".hpp" || ext == ".hh" || ext == ".hxx") return obtenerIcono("File-Image/hpp.png");
+    if (ext == ".java") return obtenerIcono("File-Image/java.png");
 
     // Assets y formatos: modelos, imagenes, audio, fuentes y datos.
-    if (ext == ".blend" || ext == ".blend1") return aImTexture(iconoBlend);      // Blender
-    if (ext == ".max" || ext == ".3ds") return aImTexture(iconoMax);             // 3ds Max
-    if (ext == ".ma" || ext == ".mb") return aImTexture(iconoMaya);              // Maya
-    if (ext == ".fbx") return aImTexture(iconoFbx);
-    if (ext == ".obj") return aImTexture(iconoObj);
-    if (ext == ".prefab") return aImTexture(iconoPrefab);
-    if (ext == ".fnep") return aImTexture(iconoLogo);  // proyecto de FunshiEngine
-    if (ext == ".png") return aImTexture(iconoPng);
-    if (ext == ".jpg" || ext == ".jpe") return aImTexture(iconoJpg);
-    if (ext == ".jpeg") return aImTexture(iconoJpeg);
-    if (ext == ".tga") return aImTexture(iconoTga);
-    if (ext == ".hdr") return aImTexture(iconoHdr);                              // HDR/OpenEXR legacy
-    if (ext == ".exr") return aImTexture(iconoExr);
-    if (ext == ".psd") return aImTexture(iconoPsd);
-    if (ext == ".mp3") return aImTexture(iconoMp3);
-    if (ext == ".wav") return aImTexture(iconoWav);
-    if (ext == ".ogg") return aImTexture(iconoOgg);
-    if (ext == ".ttf") return aImTexture(iconoTtf);
-    if (ext == ".otf") return aImTexture(iconoOtf);
-    if (ext == ".json") return aImTexture(iconoJson);
-    if (ext == ".xml") return aImTexture(iconoXml);
-    if (ext == ".csv") return aImTexture(iconoCsv);
-    if (ext == ".rs") return aImTexture(iconoRs);                                // Rust
-    if (ext == ".db" || ext == ".sqlite" || ext == ".sqlite3") return aImTexture(iconoDb); // Bases de datos
-    if (ext == ".mtl") return aImTexture(iconoMtl);                              // Material Wavefront junto a .obj
-    if (ext == ".rar" || ext == ".7z" || ext == ".tar" || ext == ".gz") return aImTexture(iconoRar);
-    if (ext == ".zip") return aImTexture(iconoZip);
-    return aImTexture(iconoArchivo);
+    if (ext == ".blend" || ext == ".blend1") return obtenerIcono("File-Image/blend.png");
+    if (ext == ".max" || ext == ".3ds") return obtenerIcono("File-Image/max.png");
+    if (ext == ".ma" || ext == ".mb") return obtenerIcono("File-Image/maya.png");
+    if (ext == ".fbx") return obtenerIcono("File-Image/fbx.png");
+    if (ext == ".obj") return obtenerIcono("File-Image/obj.png");
+    if (ext == ".prefab") return obtenerIcono("File-Image/prefab.png");
+    if (ext == ".fnep") return aImTexture(iconoLogo);
+    if (ext == ".png") return obtenerIcono("File-Image/png.png");
+    if (ext == ".jpg" || ext == ".jpe") return obtenerIcono("File-Image/jpg.png");
+    if (ext == ".jpeg") return obtenerIcono("File-Image/jpeg.png");
+    if (ext == ".tga") return obtenerIcono("File-Image/tga.png");
+    if (ext == ".hdr") return obtenerIcono("File-Image/hdr.png");
+    if (ext == ".exr") return obtenerIcono("File-Image/exr.png");
+    if (ext == ".psd") return obtenerIcono("File-Image/psd.png");
+    if (ext == ".mp3") return obtenerIcono("File-Image/mp3.png");
+    if (ext == ".wav") return obtenerIcono("File-Image/wav.png");
+    if (ext == ".ogg") return obtenerIcono("File-Image/ogg.png");
+    if (ext == ".ttf") return obtenerIcono("File-Image/ttf.png");
+    if (ext == ".otf") return obtenerIcono("File-Image/otf.png");
+    if (ext == ".json") return obtenerIcono("File-Image/json.png");
+    if (ext == ".xml") return obtenerIcono("File-Image/xml.png");
+    if (ext == ".csv") return obtenerIcono("File-Image/csv.png");
+    if (ext == ".rs") return obtenerIcono("File-Image/rs.png");
+    if (ext == ".db" || ext == ".sqlite" || ext == ".sqlite3") return obtenerIcono("File-Image/db.png");
+    if (ext == ".mtl") return obtenerIcono("File-Image/mtl.png");
+    if (ext == ".rar" || ext == ".7z" || ext == ".tar" || ext == ".gz") return obtenerIcono("File-Image/rar.png");
+    if (ext == ".zip") return obtenerIcono("File-Image/zip.png");
+    return obtenerIcono("File-Image/file.png");
 }
 
 ImTextureID IconosGUI::getIconoComponente(const std::string& rutaRelativa) {
-    if (rutaRelativa.empty()) return ImTextureID_Invalid;
-    auto it = iconosComponentes_.find(rutaRelativa);
-    if (it != iconosComponentes_.end()) {
-        return aImTexture(it->second);
-    }
-    // Primera vez que se pide ese icono: se carga y se cachea.
-    const Rendering::Backend::Handle handle = cargarPNG(rutaRelativa.c_str());
-    if (handle == Rendering::Backend::kInvalidHandle) {
-        return ImTextureID_Invalid;
-    }
-    iconosComponentes_.emplace(rutaRelativa, handle);
-    return aImTexture(handle);
+    return obtenerIcono(rutaRelativa);
 }

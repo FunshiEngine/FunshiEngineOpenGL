@@ -117,7 +117,9 @@ GameScene::~GameScene() {
 }
 
 void GameScene::configurarProyecto(const std::string& nombreProyecto) {
-    EditorConfig::asegurarEstructuraProyecto(nombreProyecto);
+    std::error_code ec;
+    std::filesystem::create_directories(
+        EditorConfig::directorioMemory(nombreProyecto), ec);
     const std::string rutaAcciones =
         EditorConfig::directorioMemory(nombreProyecto) + "/" +
         MapaAccionesJuego::kNombreArchivoPorDefecto;

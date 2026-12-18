@@ -297,6 +297,7 @@ void EditorTextoInterface::abrir(const std::string& ruta) {
         mensajeEsError_ = true;
         return;
     }
+    pestana->rutaNormalizada = normalizarRutaComparacion(pestana->documento.ruta());
     pestana->editor = std::make_unique<TextEditor>();
     pestana->editor->SetLanguageDefinition(
         definicionParaRuta(ruta, pestana->nombreLenguaje));
@@ -310,11 +311,25 @@ void EditorTextoInterface::abrir(const std::string& ruta) {
     mensajeEsError_ = false;
 }
 
+void EditorTextoInterface::cerrarTodas() {
+    pestanas_.clear();
+    activa_ = -1;
+    enfocar_ = -1;
+    traerAlFrente_ = false;
+    pidiendoCerrar_ = -1;
+    mensaje_.clear();
+    mensajeEsError_ = false;
+    buscando_ = false;
+    enfocarBusqueda_ = false;
+    filtroBusqueda_[0] = '\0';
+    totalCoincidencias_ = 0;
+}
+
 bool EditorTextoInterface::estaAbierto(const std::string& ruta) const {
     if (!stateGUI || ruta.empty()) return false;
     const std::string objetivo = normalizarRutaComparacion(ruta);
     for (const auto& pestana : pestanas_) {
-        if (normalizarRutaComparacion(pestana->documento.ruta()) == objetivo) return true;
+        if (pestana->rutaNormalizada == objetivo) return true;
     }
     return false;
 }
@@ -322,7 +337,7 @@ bool EditorTextoInterface::estaAbierto(const std::string& ruta) const {
 bool EditorTextoInterface::esArchivoActivo(const std::string& ruta) const {
     if (!stateGUI || ruta.empty()) return false;
     if (activa_ < 0 || activa_ >= static_cast<int>(pestanas_.size())) return false;
-    return normalizarRutaComparacion(pestanas_[static_cast<std::size_t>(activa_)]->documento.ruta()) ==
+    return pestanas_[static_cast<std::size_t>(activa_)]->rutaNormalizada ==
            normalizarRutaComparacion(ruta);
 }
 

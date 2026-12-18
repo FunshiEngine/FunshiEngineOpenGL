@@ -187,6 +187,7 @@ void ejecutarBucle(ContextoEditor& c) {
                 orquestadorDeGUI.menuDebeEstarVisible();
             if (menuDebeEstarAbierto != menuReflejadoEnFachada) {
                 mainMenu->SetMenuActivo(menuDebeEstarAbierto);
+                if (menuDebeEstarAbierto) mainMenu->invalidarCacheProyectos();
                 menuReflejadoEnFachada = menuDebeEstarAbierto;
             }
 
@@ -206,9 +207,9 @@ void ejecutarBucle(ContextoEditor& c) {
             gestor.importarProyectoDesdeMenu();
 
             if (mainMenu->ConsultarMenu()) {
-                // Refresca el listado de proyectos (carpetas de FunshiEngine-DATA):
-                // recoge proyectos creados/borrados mientras el menu esta abierto.
-                mainMenu->actualizarProyectos();
+                // Refresco acotado por tiempo y mtime para no escanear disco ni
+                // parsear JSON en cada frame mientras el menu esta visible.
+                mainMenu->refrescarProyectosSiCorresponde();
                 mainMenu->Renderizar();             // la vista dibuja la vista activa del modelo
             }
 

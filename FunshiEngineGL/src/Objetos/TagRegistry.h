@@ -33,6 +33,12 @@ public:
         return std::vector<std::string>(tags().begin(), tags().end());
     }
 
+    static void reiniciarPorDefecto() {
+        tags() = std::set<std::string>{"Untagged",
+            "gameObject", "simpleObject", "iluminacion", "sonido",
+            "interface", "grilla", "camara"};
+    }
+
 private:
     static std::set<std::string>& tags() {
         static std::set<std::string> valores{"Untagged",

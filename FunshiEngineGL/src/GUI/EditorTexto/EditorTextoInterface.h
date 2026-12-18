@@ -41,6 +41,9 @@ public:
     // Abre el archivo (o enfoca su pestana si ya estaba abierto) y muestra la
     // ventana.
     void abrir(const std::string& ruta);
+    // Cierra todas las pestanas abiertas y limpia el estado interno (al cambiar
+    // de proyecto).
+    void cerrarTodas();
     // Solicita traer la ventana al frente en el proximo frame (apertura explicita).
     void solicitarFoco() noexcept { traerAlFrente_ = true; }
     bool focoSolicitado() const noexcept { return traerAlFrente_; }
@@ -56,6 +59,7 @@ public:
 private:
     struct Pestana {
         DocumentoTexto documento;
+        std::string rutaNormalizada;
         std::unique_ptr<TextEditor> editor;
         std::string nombreLenguaje = "Texto";
         bool sucio = false;

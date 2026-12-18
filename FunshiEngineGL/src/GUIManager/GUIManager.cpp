@@ -36,15 +36,9 @@ GUIManager::GUIManager(GLFWwindow* window)
       selecteableGUI(new SceneSelectedInterface(true)),
       menuBarGUI(std::make_unique<SceneMenuBarInterface>(true)),
       treeFilesGUI(nullptr), contentOfThisFolder(nullptr) {
-    // No se crea ningun proyecto aqui: antes se corria
-    // asegurarEstructuraProyecto("Nuevo Proyecto") al arrancar y ese proyecto
-    // aparecia aunque ya existiera el proyecto del usuario. La raiz del
-    // FileManager se configura en main con configurarProyecto(proyectoActual).
-    const std::string path = EditorConfig::directorioSrc("Nuevo Proyecto");
-    const std::string rootName = EditorConfig::nombreRaizSrc("Nuevo Proyecto");
-    // El FileManager (fachada + modelo + seleccion) viva tanto como los
-    // paneles que lo consumen. La raiz es el folder src<nombreProyecto>.
-    fileManager = std::make_unique<FileManager>(path, rootName);
+    // El FileManager nace vacio sin watcher ni escaneo de disco hasta que se
+    // seleccione un proyecto mediante configurarProyecto(nombreProyecto).
+    fileManager = std::make_unique<FileManager>("", "");
     treeFilesGUI = std::make_unique<TreeFilesInterface>(true, fileManager.get());
     contentOfThisFolder = std::make_unique<ContentFolderInterface>(false, fileManager.get());
     // Servicios del sistema operativo para el explorador: el portapapeles y
@@ -350,12 +344,12 @@ void GUIManager::sincronizarVentanasMenu(bool ventanaCamarasAbierta) {
 }
 
 void GUIManager::configurarProyecto(const std::string& nombreProyecto) {
-    EditorConfig::asegurarEstructuraProyecto(nombreProyecto);
     const std::string path = EditorConfig::directorioSrc(nombreProyecto);
     const std::string rootName = EditorConfig::nombreRaizSrc(nombreProyecto);
     espacioActivo_ = EspacioTrabajoEditor::Escena;
     if (menuBarGUI) menuBarGUI->setEspacioActivo(espacioActivo_);
     if (dockSpaceGUI) dockSpaceGUI->cancelarRestauracionTabs();
+    if (editorTextoGUI) editorTextoGUI->cerrarTodas();
     if (terminalGUI)
         terminalGUI->setDirectorioProyecto(
             ProjectPaths::directorioProyecto(nombreProyecto));
