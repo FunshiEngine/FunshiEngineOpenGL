@@ -245,15 +245,9 @@ int EjecutarJuego(int argc, char* argv[]) {
         }
     }
 
-    // 7. Crear directorios de trabajo si no existen (scripts y cache)
-    const std::string dirEjecutableConBarra = dirEjecutable.back() == '/' || dirEjecutable.back() == '\\' 
+    const std::string dirEjecutableConBarra = dirEjecutable.back() == '/' || dirEjecutable.back() == '\\'
         ? dirEjecutable : dirEjecutable + "/";
-    const std::string scriptsDir = dirEjecutableConBarra + "scripts";
-    const std::string cacheDir = dirEjecutableConBarra + "cache";
-    
     std::error_code ec;
-    fs::create_directories(scriptsDir, ec);
-    fs::create_directories(cacheDir, ec);
 
     // 8. Cargar escena desde la estructura simplificada del juego exportado
     // Las escenas están en scenes/ junto al ejecutable, NO en FunshiEngine-DATA/Proyects.

@@ -22,6 +22,7 @@
 // de una definicion que solo existe en el motor, el script queda con un
 // simbolo sin resolver y la carga falla aca, igual que en el editor.
 #include "ScriptsRuntimeTestsDetalle.h"
+#include "../FunshiEngineGL/src/Behaviour/ManifiestoScriptsPrecompilados.h"
 
 std::string fuenteScriptVec3() {
     return
@@ -116,4 +117,83 @@ void probarScriptConVec3(const fs::path& dir) {
                   "el script calcula el producto escalar de dos vec3");
     }
     ScriptRuntime::descargar(conVec3, nullptr);
+}
+
+void probarScriptPrecompiladoSinCompilador(const fs::path& dir) {
+    const fs::path dirExport = dir / "paquete_exportado";
+    const fs::path dirScripts = dirExport / "Scripts";
+    const fs::path dirBinCpp = dirExport / "scripts_bin" / "cpp";
+    std::error_code ec;
+    fs::create_directories(dirScripts, ec);
+    fs::create_directories(dirBinCpp, ec);
+
+    // 1. Compilar una vez para obtener el .so/.dll real del script.
+    const std::string fuenteOriginal = (dirScripts / "SinCompilador.cpp").string();
+    escribirFuente(fuenteOriginal, fuenteScriptVec3());
+    ComportamientoCargado compilado;
+    std::string error;
+    const bool okComp = ScriptRuntime::compilarYCargar(
+        fuenteOriginal, "SinCompilador", compilado, error);
+    CHECK(okComp && compilado.valido(),
+          "compilacion inicial para preparar artefacto precompilado");
+    if (!okComp || !compilado.valido()) return;
+
+    const std::string artefactoOriginal = compilado.artefacto;
+    ScriptRuntime::descargar(compilado, nullptr);
+
+    const std::string nombreBin =
+        fs::path(artefactoOriginal).filename().string();
+    fs::copy_file(artefactoOriginal, dirBinCpp / nombreBin,
+                  fs::copy_options::overwrite_existing, ec);
+    CHECK(!ec, "copia el binario compilado dentro de scripts_bin/cpp");
+
+    // 2. Eliminar el fuente .cpp y publicar scripts_bin/manifiesto.json.
+    fs::remove(fuenteOriginal, ec);
+    CHECK(!fs::exists(fuenteOriginal),
+          "el archivo fuente .cpp ya no existe en el paquete exportado");
+
+    ManifiestoScriptsPrecompilados m;
+    m.version = 1;
+    m.runtimeVersion = MotorScript::versionRuntimeScript;
+    m.plataforma = "linux";
+    m.entradas.push_back({"Scripts/SinCompilador.cpp", "SinCompilador", "cpp",
+                          "cpp/" + nombreBin});
+    CHECK(ManifiestoScriptsPrecompilados::escribir(
+              ManifiestoScriptsPrecompilados::rutaPorDefecto(dirExport.string()),
+              m),
+          "escribe manifiesto de prueba para carga sin compilador");
+
+    // 3. Invalidar FUNSHI_CXX y fijar FUNSHI_PRECOMPILED_DIR al paquete.
+    const char* cxxPrev = std::getenv("FUNSHI_CXX");
+    const std::string cxxGuardado = cxxPrev ? std::string(cxxPrev) : std::string();
+    const bool teniaCxx = cxxPrev != nullptr;
+    fijarVariable("FUNSHI_CXX", "/compilador/inexistente/no_usar");
+    fijarVariable("FUNSHI_PRECOMPILED_DIR", dirExport.string().c_str());
+
+    ComportamientoCargado cargado;
+    error.clear();
+    const bool okPrecomp = ScriptRuntime::compilarYCargar(
+        fuenteOriginal, "SinCompilador", cargado, error);
+    CHECK(okPrecomp && cargado.valido(),
+          "BackendCpp carga el binario precompilado sin fuente ni compilador");
+    if (!okPrecomp) {
+        std::cout << "  Error precompilado: " << error << std::endl;
+    } else {
+        CHECK(cargado.precompilado,
+              "marca el comportamiento como precompilado");
+        CHECK(!ScriptRuntime::cambioElFuente(cargado),
+              "desactiva hot reload para scripts precompilados");
+        ScriptRuntime::llamarActualizar(cargado, nullptr, 0.016f);
+        float largo = 0.0f;
+        for (const auto& v : extraerCampos(cargado)) {
+            if (v.nombre == "largo") largo = v.como<float>();
+        }
+        CHECK(largo > 0.0f,
+              "el script precompilado ejecuta onUpdate correctamente");
+        ScriptRuntime::descargar(cargado, nullptr);
+    }
+
+    // Restaurar variables de entorno.
+    fijarVariable("FUNSHI_PRECOMPILED_DIR", nullptr);
+    fijarVariable("FUNSHI_CXX", teniaCxx ? cxxGuardado.c_str() : nullptr);
 }

@@ -24,6 +24,7 @@
 #include "BackendCpp.h"
 #include "ComandoCompilacionCpp.h"
 #include "RutaCabecerasScript.h"
+#include "../ManifiestoScriptsPrecompilados.h"
 #include "../../Configuracion/ProjectPaths.h"
 #include "../../FileManager/Procesos/Proceso.h"
 
@@ -209,14 +210,37 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
                                  const std::string& nombreClase,
                                  ComportamientoCargado& salida,
                                  std::string& error) {
+    std::string artefactoPath;
+    std::string mtime;
+    bool esPrecompilado = false;
 #if defined(__ANDROID__)
     // En Android los scripts C++ del proyecto se compilan con NDK al empaquetar
     // el APK como libfunshi_script_<stem>.so dentro de nativeLibraryDir.
     const std::string stem = std::filesystem::path(fuente).stem().string();
-    const std::string artefactoPath = "libfunshi_script_" + stem + ".so";
-    const std::string mtime = "android";
+    artefactoPath = "libfunshi_script_" + stem + ".so";
+    mtime = "android";
+    esPrecompilado = true;
     (void)nombreClase;
 #else
+    {
+        std::string rutaPrecomp;
+        std::string errManifiesto;
+        const std::string dirBase =
+            ManifiestoScriptsPrecompilados::directorioBaseRuntime();
+        if (ManifiestoScriptsPrecompilados::buscarArtefacto(
+                dirBase, fuente, nombreClase, "cpp",
+                MotorScript::versionRuntimeScript, rutaPrecomp,
+                errManifiesto)) {
+            artefactoPath = std::move(rutaPrecomp);
+            mtime = "precompilado";
+            esPrecompilado = true;
+        } else if (!errManifiesto.empty()) {
+            error = errManifiesto;
+            return false;
+        }
+    }
+
+    if (!esPrecompilado) {
     std::error_code ec;
     if (!std::filesystem::exists(fuente, ec)) {
         error = "El fuente del script no existe:\n" + fuente;
@@ -228,8 +252,8 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
     } catch (...) {
     }
 
-    const std::string artefactoPath = artefacto(fuente);
-    const std::string mtime = mtimeDe(fuente);
+    artefactoPath = artefacto(fuente);
+    mtime = mtimeDe(fuente);
 
     // Compilar solo si el artefacto quedo por detras del fuente (hot reload
     // y primera carga); si ya esta al dia se usa tal cual, aunque el
@@ -309,6 +333,7 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
             return false;
         }
     }
+    }
 #endif  // __ANDROID__
 
     void* manejador = FUNSHI_DLOPEN(artefactoPath);
@@ -363,6 +388,7 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
     salida.campos = instancia->camposReflejados();
     salida.mtimeFuente = mtime;
     salida.cargado = true;
+    salida.precompilado = esPrecompilado;
     error.clear();
     return true;
 }

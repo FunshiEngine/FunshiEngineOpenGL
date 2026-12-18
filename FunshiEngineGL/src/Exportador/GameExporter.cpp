@@ -268,6 +268,14 @@ void GameExporter::runExportacionInterna() {
     std::error_code ec;
     fs::create_directories(buildDir, ec);
 
+    scriptsDescubiertos_ = DescubrimientoScripts::descubrirEnProyecto(
+        EditorConfig::directorioSrc(cfg_.nombreProyecto),
+        EditorConfig::directorioMemory(cfg_.nombreProyecto) + "/Binarios");
+    if (!scriptsDescubiertos_.empty()) {
+        log("Scripts detectados en el proyecto: " +
+            std::to_string(scriptsDescubiertos_.size()));
+    }
+
     if (!generarProyectoCMake(buildDir)) {
         finalizar(false, "Error generando CMake");
         return;
@@ -280,12 +288,8 @@ void GameExporter::runExportacionInterna() {
     }
     progreso(0.55f, "Runtime del motor compilado");
 
-    // Los scripts C++ del proyecto viajan como fuentes: BackendCpp los compila
-    // en la primera ejecucion del juego, con la clase que declara la escena
-    // (el nombre de clase puede diferir del del archivo, asi que la
-    // exportacion no los precompila).
     if (!compilarJuego(buildDir)) {
-        finalizar(false, "Error compilando el juego");
+        finalizar(false, "Error compilando el juego o sus scripts C++");
         return;
     }
     progreso(0.85f, "Juego compilado");
@@ -396,6 +400,13 @@ set_target_properties(@EXE@ PROPERTIES BUILD_RPATH "$ORIGIN/lib")
     reemplazarTodo(cmakeContent, "@WEBUI@", usaHtml ? "ON" : "OFF");
     reemplazarTodo(cmakeContent, "@CEF@", habilitarCef ? "ON" : "OFF");
 
+    std::string dirSrcProyectoNorm =
+        EditorConfig::directorioSrc(cfg_.nombreProyecto);
+    std::replace(dirSrcProyectoNorm.begin(), dirSrcProyectoNorm.end(), '\\', '/');
+    cmakeContent += DescubrimientoScripts::generarBloqueCMakeScriptsCpp(
+        scriptsDescubiertos_, engineSrc, dirSrcProyectoNorm,
+        cfg_.plataforma == Plataforma::Windows);
+
     // Guardar CMakeLists.txt principal
     std::ofstream cmakeFile(buildDir + "/CMakeLists.txt");
     if (!cmakeFile) return false;
@@ -425,10 +436,6 @@ set(CMAKE_FIND_LIBRARY_CUSTOM_PATH_SUFFIXES "/x86_64-w64-mingw32")
         toolchain.close();
     }
 
-    // Los scripts C++ no llevan subproyecto de compilacion: BackendCpp los
-    // compila en la primera ejecucion del juego con la clase que declara la
-    // escena, y las cabeceras del motor viajan a <salida>/include (ver
-    // empaquetarDistribucion).
     return true;
 }
 
@@ -457,13 +464,24 @@ bool GameExporter::compilarEngineRuntime(const std::string& buildDir) {
 }
 
 bool GameExporter::compilarJuego(const std::string& buildDir) {
-    // El objetivo es el binario con el nombre del ejecutable que pidio el
-    // usuario (el CMake generado lo crea asi); antes era "ExportedGame", el
-    // nombre del project() temporal.
-    return Proceso::ejecutar(
-               {"cmake", "--build", ".", "--target", cfg_.nombreEjecutable,
-                "-j4"},
-               rutaLog_, buildDir, {}, false) == 0;
+    if (Proceso::ejecutar({"cmake", "--build", ".", "--target",
+                           cfg_.nombreEjecutable, "-j4"},
+                          rutaLog_, buildDir, {}, false) != 0) {
+        return false;
+    }
+    const bool hayCpp = std::any_of(
+        scriptsDescubiertos_.begin(), scriptsDescubiertos_.end(),
+        [](const ScriptDescubierto& s) { return s.lenguaje == "cpp"; });
+    if (hayCpp) {
+        log("Precompilando scripts C++ del proyecto...");
+        if (Proceso::ejecutar({"cmake", "--build", ".", "--target",
+                               "funshi_scripts_export", "-j4"},
+                              rutaLog_, buildDir, {}, false) != 0) {
+            log("Error precompilando scripts C++ (revisar traza de exportacion)");
+            return false;
+        }
+    }
+    return true;
 }
 
 bool GameExporter::copiarAssetsYDependencias(const std::string& buildDir) {
@@ -489,37 +507,7 @@ bool GameExporter::copiarAssetsYDependencias(const std::string& buildDir) {
         log("Escenas exportadas: " + std::to_string(escenas.copiadas));
     }
 
-    // 3. Copiar los scripts del usuario (C++ y Java) - se compilan en runtime
-    const std::string scriptsOrigen = EditorConfig::directorioScripts(cfg_.nombreProyecto);
-    const std::string scriptsDestino = cfg_.directorioSalida + "/scripts";
-    
-    if (fs::exists(scriptsOrigen, ec)) {
-        fs::create_directories(scriptsDestino, ec);
-        fs::copy(scriptsOrigen, scriptsDestino,
-                 fs::copy_options::recursive | fs::copy_options::overwrite_existing,
-                 ec);
-        if (ec) {
-            log("Error copiando scripts: " + ec.message());
-            return false;
-        }
-    }
-
-    // 4. Copiar binarios compilados de scripts (si existen) - cachés de BackendCpp/BackendJava
-    const std::string binariosOrigen = EditorConfig::directorioMemory(cfg_.nombreProyecto) + "/Binarios";
-    const std::string binariosDestino = cfg_.directorioSalida + "/cache/scripts";
-    
-    if (fs::exists(binariosOrigen, ec)) {
-        fs::create_directories(binariosDestino, ec);
-        fs::copy(binariosOrigen, binariosDestino,
-                 fs::copy_options::recursive | fs::copy_options::overwrite_existing,
-                 ec);
-        if (ec) {
-            log("Error copiando binarios de scripts: " + ec.message());
-            // No fatal: los scripts se recompilan en la primera ejecución
-        }
-    }
-
-    // 4b. Copiar mapa de acciones de entrada del juego (InputActions.json) si existe
+    // 3. Copiar mapa de acciones de entrada del juego (InputActions.json) si existe
     const std::string inputActionsOrigen =
         EditorConfig::directorioMemory(cfg_.nombreProyecto) + "/InputActions.json";
     const std::string inputActionsDestino =

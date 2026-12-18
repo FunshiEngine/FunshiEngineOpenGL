@@ -198,7 +198,7 @@ bool ScriptRuntime::cambioElFuente(const ComportamientoCargado& c) {
     (void)c;
     return false;
 #else
-    if (!c.cargado || c.fuente.empty()) return false;
+    if (!c.cargado || c.precompilado || c.fuente.empty()) return false;
     return mtimeDe(c.fuente) != c.mtimeFuente;
 #endif
 }

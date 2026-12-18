@@ -19,6 +19,7 @@
 #include "../../Mods/Carga/CargaDinamica.h"
 
 #include "BackendRust.h"
+#include "../ManifiestoScriptsPrecompilados.h"
 
 #include <atomic>
 #include <cstdlib>
@@ -149,6 +150,26 @@ bool BackendRust::compilarYCargar(const std::string& fuente,
                                   ComportamientoCargado& salida,
                                   std::string& error) {
     std::error_code ec;
+    fs::path artefacto;
+    bool esPrecompilado = false;
+    {
+        std::string rutaPrecomp;
+        std::string errManifiesto;
+        const std::string dirBase =
+            ManifiestoScriptsPrecompilados::directorioBaseRuntime();
+        if (ManifiestoScriptsPrecompilados::buscarArtefacto(
+                dirBase, fuente, nombreClase, "rust",
+                MotorScript::versionRuntimeScript, rutaPrecomp,
+                errManifiesto)) {
+            artefacto = fs::path(rutaPrecomp);
+            esPrecompilado = true;
+        } else if (!errManifiesto.empty()) {
+            error = errManifiesto;
+            return false;
+        }
+    }
+
+    if (!esPrecompilado) {
     if (!fs::exists(fuente, ec)) {
         error = "El fuente Rust no existe:\n" + fuente;
         return false;
@@ -199,7 +220,7 @@ bool BackendRust::compilarYCargar(const std::string& fuente,
     static std::atomic<unsigned long long> contador{0};
     const std::string crate = sanitizarNombreCrate(
         nombreClase.empty() ? fs::path(fuente).stem().string() : nombreClase);
-    const fs::path artefacto =
+    artefacto =
         cache / (crate + "_" + std::to_string(++contador) + extensionBiblioteca());
     const std::string logScript = (cache / (crate + ".log")).string();
 
@@ -221,6 +242,7 @@ bool BackendRust::compilarYCargar(const std::string& fuente,
     if (Proceso::ejecutar(argv, logScript) != 0) {
         error = "Error al compilar el script Rust:\n" + leerTexto(logScript);
         return false;
+    }
     }
 
     void* handle = FUNSHI_DLOPEN(artefacto.string());
@@ -301,8 +323,9 @@ bool BackendRust::compilarYCargar(const std::string& fuente,
     salida.instancia = instancia;
     salida.datos = datos;
     salida.campos = std::move(campos);
-    salida.mtimeFuente = mtimeDe(fuente);
+    salida.mtimeFuente = esPrecompilado ? "precompilado" : mtimeDe(fuente);
     salida.cargado = true;
+    salida.precompilado = esPrecompilado;
     error.clear();
     return true;
 }

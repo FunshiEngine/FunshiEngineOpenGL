@@ -19,6 +19,7 @@
 #include "BackendKotlin.h"
 
 #include "BackendJavaDetalle.h"
+#include "../ManifiestoScriptsPrecompilados.h"
 #include "ResolucionKotlin.h"
 #include "SdkKotlinEmbebido.h"
 
@@ -110,6 +111,31 @@ bool BackendKotlin::compilarYCargar(const std::string& fuente,
                                     ComportamientoCargado& salida,
                                     std::string& error) {
     std::error_code ec;
+    {
+        std::string dirPrecomp;
+        std::string errManifiesto;
+        const std::string dirBase =
+            ManifiestoScriptsPrecompilados::directorioBaseRuntime();
+        if (ManifiestoScriptsPrecompilados::buscarArtefacto(
+                dirBase, fuente, nombreClase, "kotlin",
+                MotorScript::versionRuntimeScript, dirPrecomp, errManifiesto)) {
+            const fs::path clasePath =
+                fs::path(dirPrecomp) / (nombreClase + ".class");
+            if (fs::is_regular_file(clasePath, ec) && !ec) {
+                if (!cargarClaseJvmEnComportamiento(dirPrecomp, nombreClase,
+                                                    fuente, "precompilado",
+                                                    "kotlin", true, salida,
+                                                    error))
+                    return false;
+                salida.precompilado = true;
+                return true;
+            }
+        } else if (!errManifiesto.empty()) {
+            error = errManifiesto;
+            return false;
+        }
+    }
+
     if (!fs::exists(fuente, ec)) {
         error = "El fuente Kotlin no existe:\n" + fuente;
         return false;

@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "BackendJavaDetalle.h"
+#include "../ManifiestoScriptsPrecompilados.h"
 
 namespace {
 
@@ -172,6 +173,31 @@ bool BackendJava::compilarYCargar(const std::string& fuente,
                                   ComportamientoCargado& salida,
                                   std::string& error) {
     std::error_code ec;
+    {
+        std::string dirPrecomp;
+        std::string errManifiesto;
+        const std::string dirBase =
+            ManifiestoScriptsPrecompilados::directorioBaseRuntime();
+        if (ManifiestoScriptsPrecompilados::buscarArtefacto(
+                dirBase, fuente, nombreClase, "java",
+                MotorScript::versionRuntimeScript, dirPrecomp, errManifiesto)) {
+            const fs::path clasePath =
+                fs::path(dirPrecomp) / (nombreClase + ".class");
+            if (fs::is_regular_file(clasePath, ec) && !ec) {
+                if (!cargarClaseJvmEnComportamiento(dirPrecomp, nombreClase,
+                                                    fuente, "precompilado",
+                                                    "java", false, salida,
+                                                    error))
+                    return false;
+                salida.precompilado = true;
+                return true;
+            }
+        } else if (!errManifiesto.empty()) {
+            error = errManifiesto;
+            return false;
+        }
+    }
+
     if (!fs::exists(fuente, ec)) {
         error = "El fuente Java no existe:\n" + fuente;
         return false;

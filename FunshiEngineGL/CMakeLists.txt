@@ -2346,6 +2346,7 @@ add_executable(scripts-runtime-tests
     ${SRC_DIR}/Behaviour/Reflection/BehaviourReflectionValores.cpp
     ${SRC_DIR}/Behaviour/Backends/BackendCpp.cpp
     ${SRC_DIR}/Behaviour/Backends/BackendRust.cpp
+    ${SRC_DIR}/Behaviour/ManifiestoScriptsPrecompilados.cpp
     ${SRC_DIR}/Behaviour/ScriptRuntime.cpp
     ${SRC_DIR}/Hilos/MotorHilos.cpp
     ${SRC_DIR}/Hilos/HiloActual.cpp
@@ -2480,6 +2481,7 @@ if(FUNSHI_JAVA)
         ${SRC_DIR}/Behaviour/Backends/BackendJavaNativosEventos.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendJavaSdkEventos.cpp
         ${SRC_DIR}/Behaviour/Backends/BackendKotlin.cpp
+        ${SRC_DIR}/Behaviour/ManifiestoScriptsPrecompilados.cpp
         ${SRC_DIR}/Behaviour/ScriptRuntime.cpp
         ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosRed.cpp
         ${SRC_DIR}/Behaviour/ScriptGameObjectServiciosEscenas.cpp

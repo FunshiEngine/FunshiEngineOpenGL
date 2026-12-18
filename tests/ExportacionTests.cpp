@@ -34,7 +34,9 @@
 #include <iostream>
 #include <string>
 
+#include "../FunshiEngineGL/src/Behaviour/ManifiestoScriptsPrecompilados.h"
 #include "../FunshiEngineGL/src/Exportador/ConfigJuegoExportado.h"
+#include "../FunshiEngineGL/src/Exportador/DescubrimientoScripts.h"
 #include "../FunshiEngineGL/src/Exportador/EstadoExportacion.h"
 #include "../FunshiEngineGL/src/Exportador/GameExporter.h"
 #include "../FunshiEngineGL/src/Exportador/IconoYFirmaExportacion.h"
@@ -510,6 +512,111 @@ void comprobarIconoYFirma() {
           "el lanzador .desktop referencia el ejecutable y el icono");
 }
 
+void comprobarPrecompilacionYManifiestoScripts() {
+    namespace fs = std::filesystem;
+    CarpetaTemporal tmp("scripts_precomp");
+    const fs::path srcDir = tmp.ruta / "srcJuego";
+    const fs::path binDir = tmp.ruta / "Binarios";
+    fs::create_directories(srcDir / "Scripts" / "Jugador");
+    fs::create_directories(srcDir / "Scripts" / "Enemigo");
+    fs::create_directories(srcDir / "Prefabs");
+    fs::create_directories(binDir / "Scene");
+
+    // Dos scripts con el mismo nombre en subcarpetas distintas.
+    {
+        std::ofstream(srcDir / "Scripts" / "Jugador" / "Control.cpp") << "// a\n";
+        std::ofstream(srcDir / "Scripts" / "Enemigo" / "Control.cpp") << "// b\n";
+    }
+
+    // Simular un binario ObjectN1.db con un componente Script cuyo nombre de
+    // clase difiere del stem del archivo.
+    {
+        std::ofstream db(binDir / "Scene" / "ObjectN1.db", std::ios::binary);
+        const std::uint32_t magic = 0x31535346u; // FSS1
+        const std::uint32_t version = 3;
+        const std::string ruta = "Scripts/Jugador/Control.cpp";
+        const std::string clase = "ControlJugadorPersonalizado";
+        const std::size_t rLen = ruta.size();
+        const std::size_t cLen = clase.size();
+        db.write(reinterpret_cast<const char*>(&magic), sizeof(magic));
+        db.write(reinterpret_cast<const char*>(&version), sizeof(version));
+        db.write(reinterpret_cast<const char*>(&rLen), sizeof(rLen));
+        db.write(ruta.data(), static_cast<std::streamsize>(rLen));
+        db.write(reinterpret_cast<const char*>(&cLen), sizeof(cLen));
+        db.write(clase.data(), static_cast<std::streamsize>(cLen));
+    }
+
+    const auto encontrados = DescubrimientoScripts::descubrirEnProyecto(
+        srcDir.string(), binDir.string());
+    CHECK(encontrados.size() == 2,
+          "descubre ambos scripts C++ en subcarpetas distintas");
+    if (encontrados.size() == 2) {
+        CHECK(encontrados[0].nombreTarget != encontrados[1].nombreTarget,
+              "targets CMake sin colision para scripts con igual stem");
+        bool encontroClaseCustom = false;
+        for (const auto& s : encontrados) {
+            if (s.rutaRelativa == "Scripts/Jugador/Control.cpp" &&
+                s.clase == "ControlJugadorPersonalizado") {
+                encontroClaseCustom = true;
+            }
+        }
+        CHECK(encontroClaseCustom,
+              "extrae el nombre de clase real declarado en ObjectN#.db");
+    }
+
+    const std::string bloqueCMake =
+        DescubrimientoScripts::generarBloqueCMakeScriptsCpp(
+            encontrados, "/opt/engine", srcDir.string(), true);
+    CHECK(bloqueCMake.find("funshi_scripts_export") != std::string::npos,
+          "genera target agregador funshi_scripts_export");
+    CHECK(bloqueCMake.find("FUNSHI_NOMBRE_CLASE=ControlJugadorPersonalizado") !=
+              std::string::npos,
+          "pasa el nombre de clase personalizado al compilador");
+    CHECK(bloqueCMake.find("/EXPORT:FUNSHI_CREAR_COMPORTAMIENTO") !=
+              std::string::npos,
+          "exporta la fabrica en MSVC");
+
+    // Roundtrip y busqueda en manifiesto de scripts precompilados.
+    const fs::path dirExport = tmp.ruta / "export";
+    fs::create_directories(dirExport / "scripts_bin" / "cpp");
+    const fs::path binDummy =
+        dirExport / "scripts_bin" / "cpp" / "script_test.so";
+    {
+        std::ofstream(binDummy) << "bin";
+    }
+    ManifiestoScriptsPrecompilados m;
+    m.version = 1;
+    m.runtimeVersion = MotorScript::versionRuntimeScript;
+    m.plataforma = "linux";
+    m.entradas.push_back({"Scripts/Jugador/Control.cpp",
+                          "ControlJugadorPersonalizado", "cpp",
+                          "cpp/script_test.so"});
+    const std::string rutaM =
+        ManifiestoScriptsPrecompilados::rutaPorDefecto(dirExport.string());
+    CHECK(ManifiestoScriptsPrecompilados::escribir(rutaM, m),
+          "escribe scripts_bin/manifiesto.json");
+
+    std::string hallado, err;
+    CHECK(ManifiestoScriptsPrecompilados::buscarArtefacto(
+              dirExport.string(),
+              (dirExport / "Scripts" / "Jugador" / "Control.cpp").string(),
+              "ControlJugadorPersonalizado", "cpp",
+              MotorScript::versionRuntimeScript, hallado, err),
+          "resuelve el artefacto precompilado desde manifiesto.json");
+    CHECK(err.empty() && fs::exists(hallado),
+          "la ruta resuelta existe en scripts_bin/cpp");
+
+    // Rechazo por version de runtime incompatible.
+    CHECK(!ManifiestoScriptsPrecompilados::buscarArtefacto(
+              dirExport.string(),
+              (dirExport / "Scripts" / "Jugador" / "Control.cpp").string(),
+              "ControlJugadorPersonalizado", "cpp",
+              MotorScript::versionRuntimeScript + 1, hallado, err),
+          "rechaza manifiesto con runtimeVersion incompatible");
+    CHECK(!err.empty(),
+          "reporta diagnostico claro cuando runtimeVersion no coincide");
+}
+
 int main() {
     comprobarPrecondiciones();
     comprobarEstado();
@@ -520,6 +627,7 @@ int main() {
     comprobarDirectorioBuild();
     comprobarManifiestoExportado();
     comprobarIconoYFirma();
+    comprobarPrecompilacionYManifiestoScripts();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
