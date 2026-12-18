@@ -54,6 +54,7 @@ public:
     EditorInput(GameScene* escena, ApplicationStateMachine* maquina,
                 OrquestadorEstadoGUI* orquestador,
                 IEstadoInterfaz* estadoInterfaz = nullptr);
+    ~EditorInput();
 
     // Registra las callbacks de GLFW. OJO: se debe llamar ANTES de
     // ImGui_ImplGlfw_InitForOpenGL(window, true): el backend de ImGui guarda

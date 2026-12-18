@@ -347,19 +347,33 @@ int cerrarEditor(ContextoEditor& c) {
     scene->descargarScripts();
     ScriptRuntime::apagarScripts();
 
-    // Apagado del motor web (CefShutdown): despues de descargar las vistas
-    // (las libera GameScene) y antes de romper ImGui/GL. Sin CEF es no-op.
+    // Apagado de los mods antes de destruir escena, GUI e ImGui: cada mod
+    // recibe shutdown() mientras los recursos que pudo consultar siguen vivos.
+    CargadorMods::descargar(modsCargados);
+    FunshiMods::inyectarEscenaMods(nullptr);
+    FunshiMods::fijarContextoImGui(nullptr);
+
+    // Liberacion en orden inverso a la construccion mientras el contexto GL
+    // sigue activo: primero entrada, luego escena (renderer, audio, vigilante
+    // de cambios y vistas web) y por ultimo GUI (terminal PTY, exportador,
+    // vigilante de archivos e iconos).
+    delete input;
+    input = nullptr;
+
+    delete scene;
+    scene = nullptr;
+
+    delete managerOfGUI;
+    managerOfGUI = nullptr;
+    mainMenu = nullptr;
+    treeFilesInterface = nullptr;
+    contentFolderInterface = nullptr;
+
+    // Apagado del motor web (CefShutdown): despues de destruir GameScene
+    // (que libera las vistas) y antes de cerrar ImGui y la ventana GL.
 #ifdef FUNSHI_CEF
     WebUIRuntime::apagar();
 #endif
-
-    // Apagado de los mods: cada uno recibe su shutdown() y despues se cierra
-    // su binario, en orden inverso al de carga. Va antes de romper ImGui: un
-    // mod puede soltar recursos de GUI en su shutdown.
-    CargadorMods::descargar(modsCargados);
-    // El contexto de ImGui deja de ser valido: se retira de la tabla de
-    // servicios antes de destruirlo.
-    FunshiMods::fijarContextoImGui(nullptr);
 
     // Shutdown solo con backend vivo: ImGui_ImplOpenGL3_Shutdown() desreferencia
     // el backend data y en Release no hay assert que lo frene.
@@ -367,6 +381,10 @@ int cerrarEditor(ContextoEditor& c) {
         ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
+
+    delete auxVentana;
+    auxVentana = nullptr;
+    window = nullptr;
 
     glfwTerminate();
 #if FUNSHI_ASAN_ACTIVO

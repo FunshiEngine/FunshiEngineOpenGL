@@ -42,6 +42,7 @@ private:
 
 public:
     Ventana();
+    ~Ventana();
     static Ventana& getInstance();
     GLFWwindow* getWindow();
     int getWidth() const;

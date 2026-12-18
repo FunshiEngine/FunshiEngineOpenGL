@@ -421,6 +421,10 @@ void GameExporter::finalizar(bool ok, const std::string& msg) {
     // El mensaje se escribe antes del indicador: quien vea que la
     // exportacion termino ve tambien el mensaje final.
     terminado_.store(true, std::memory_order_release);
-    cvEstado_.notify_all();
     if (cfg_.onFinalizado) cfg_.onFinalizado(ok, detalle);
+    {
+        std::lock_guard<std::mutex> bloqueo(mutexEstado_);
+        enCurso_.store(false, std::memory_order_release);
+    }
+    cvEstado_.notify_all();
 }

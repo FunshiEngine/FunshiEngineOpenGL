@@ -125,6 +125,18 @@ Ventana::Ventana() {
     instance = this;
 }
 
+Ventana::~Ventana() {
+#if !defined(__ANDROID__)
+    if (window) {
+        glfwDestroyWindow(window);
+        window = nullptr;
+    }
+#endif
+    if (instance == this) {
+        instance = nullptr;
+    }
+}
+
 Ventana& Ventana::getInstance() {
     return *instance;
 }

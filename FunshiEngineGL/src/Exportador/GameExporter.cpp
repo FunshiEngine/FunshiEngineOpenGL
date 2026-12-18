@@ -137,13 +137,13 @@ GameExporter::GameExporter(const Config& cfg) : cfg_(cfg) {
 GameExporter::~GameExporter() {
     if (hiloExportacion_.joinable()) {
         hiloExportacion_.join();
-    } else if (motorHilos_) {
+    } else if (enCurso_.load(std::memory_order_acquire)) {
         // La exportacion corre en el pool: se espera a que termine antes de
         // destruir el exportador (si no, la tarea usaria un objeto ya
-        // destruido).
+        // destruido). Si nunca se llamo iniciar(), enCurso_ es false y no bloquea.
         std::unique_lock<std::mutex> bloqueo(mutexEstado_);
         cvEstado_.wait(bloqueo, [this] {
-            return terminado_.load(std::memory_order_acquire);
+            return !enCurso_.load(std::memory_order_acquire);
         });
     }
 }
@@ -152,18 +152,26 @@ void GameExporter::iniciar() {
     // Un exportador no puede tener dos exportaciones vivas: si la anterior
     // sigue en curso, se espera a que termine. Asignar a un std::thread que ya
     // es joinable termina el proceso.
-    if (hiloExportacion_.joinable()) hiloExportacion_.join();
+    if (hiloExportacion_.joinable()) {
+        hiloExportacion_.join();
+    } else if (enCurso_.load(std::memory_order_acquire)) {
+        std::unique_lock<std::mutex> bloqueo(mutexEstado_);
+        cvEstado_.wait(bloqueo, [this] {
+            return !enCurso_.load(std::memory_order_acquire);
+        });
+    }
     terminado_.store(false, std::memory_order_release);
     exito_.store(false, std::memory_order_release);
     {
         std::lock_guard<std::mutex> bloqueo(mutexEstado_);
         mensajeFinal_.clear();
+        enCurso_.store(true, std::memory_order_release);
     }
     if (motorHilos_) {
         // El trabajo pesado va al pool de hilos del motor; el editor sigue
         // en su hilo y se entera por los callbacks.
         if (!motorHilos_->encolar([this] { runExportacion(); }))
-            finalizar(false, "El motor de hilos no aceptó la exportación");
+            finalizar(false, "El motor de hilos no acepto la exportacion");
         return;
     }
     hiloExportacion_ = std::thread(&GameExporter::runExportacion, this);

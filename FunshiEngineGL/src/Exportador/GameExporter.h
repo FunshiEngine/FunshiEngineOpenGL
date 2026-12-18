@@ -128,6 +128,7 @@ private:
     MotorHilos* motorHilos_ = nullptr;
     // El hilo de exportacion escribe el estado y el hilo del editor lo lee:
     // los indicadores son atomicos y el mensaje va con un candado.
+    std::atomic<bool> enCurso_{false};
     std::atomic<bool> terminado_{false};
     std::atomic<bool> exito_{false};
     mutable std::mutex mutexEstado_;

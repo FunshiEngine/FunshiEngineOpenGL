@@ -39,6 +39,7 @@
 #include "../FunshiEngineGL/src/Exportador/DescubrimientoScripts.h"
 #include "../FunshiEngineGL/src/Exportador/EstadoExportacion.h"
 #include "../FunshiEngineGL/src/Exportador/GameExporter.h"
+#include "../FunshiEngineGL/src/Hilos/MotorHilos.h"
 #include "../FunshiEngineGL/src/Exportador/IconoYFirmaExportacion.h"
 #include "../FunshiEngineGL/src/Exportador/ImportacionesPE.h"
 #include "../FunshiEngineGL/src/Exportador/PrecondicionesExportacion.h"
@@ -617,6 +618,21 @@ void comprobarPrecompilacionYManifiestoScripts() {
           "reporta diagnostico claro cuando runtimeVersion no coincide");
 }
 
+static void comprobarDestruccionExporterConPoolSinIniciar() {
+    MotorHilos pool(1);
+    {
+        GameExporter::Config cfg;
+        cfg.nombreProyecto = "ProyectoSinIniciar";
+        cfg.nombreEjecutable = "Juego";
+        GameExporter exporter(cfg);
+        exporter.setMotorHilos(&pool);
+        CHECK(!exporter.haTerminado(),
+              "exporter sin iniciar reporta haTerminado() == false");
+    }
+    CHECK(true,
+          "destruir GameExporter con MotorHilos asignado sin iniciar no bloquea");
+}
+
 int main() {
     comprobarPrecondiciones();
     comprobarEstado();
@@ -628,6 +644,7 @@ int main() {
     comprobarManifiestoExportado();
     comprobarIconoYFirma();
     comprobarPrecompilacionYManifiestoScripts();
+    comprobarDestruccionExporterConPoolSinIniciar();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
