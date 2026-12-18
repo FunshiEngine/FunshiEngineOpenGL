@@ -62,6 +62,10 @@ void SceneRenderer::setGestorShaders(Rendering::GestorShaders* gestorShaders) no
     canvasRenderer3D_.setGestorShaders(gestorShaders);
 }
 
+void SceneRenderer::limpiarCachesEscena() {
+    tilemapRenderer_.limpiarMallas();
+}
+
 void SceneRenderer::destruir() {
     grillaRenderer_.destruir();
     // Recursos GPU del Skybox cacheados (malla del cubo y textura del cubemap).

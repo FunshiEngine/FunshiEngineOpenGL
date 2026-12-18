@@ -195,6 +195,7 @@ void GameScene::prepararEscenaCargadaJuego(int camaraActivaId, bool preservarEst
 
 bool GameScene::cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena) {
     if (!sceneSerializer || !archivosEscenaExisten(escena)) return false;
+    if (sceneRenderer) sceneRenderer->limpiarCachesEscena();
     sceneSerializer->load(escena.rutaBBDD, escena.rutaDir);
     // Como al abrirla en el editor: el manifiesto de assets manda sobre las
     // rutas del .db (en el juego exportado no hay manifiesto).

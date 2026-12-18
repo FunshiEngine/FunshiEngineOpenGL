@@ -162,6 +162,7 @@ bool GameScene::restaurarSnapshotSimulacion() {
         selecteableGUI ? selecteableGUI->arbolObjetos().nodosAbiertos()
                        : std::set<int>{};
 
+    if (sceneRenderer) sceneRenderer->limpiarCachesEscena();
     sceneSerializer->load(indiceSnapshot_,
                           (std::filesystem::path(directorioSnapshot_) / "Scene")
                               .string());
@@ -265,6 +266,7 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
     }
     if (assetManager) assetManager->clearFailedMeshes();
     if (sceneSerializer) {
+        if (sceneRenderer) sceneRenderer->limpiarCachesEscena();
         sceneSerializer->load(pathTxt, semiPath);
         if (camaras_) camaras_->limpiarCacheCamaraActiva();
         // Los RigidBody deserializados nunca pasan por EditorController: la
@@ -360,6 +362,7 @@ void GameScene::recargarEscenaDesdeDisco() {
     const auto guardRecarga =
         RastreadorCambiosEscena::guardCargaDe(rastreadorCambios_.get());
     if (managerGUI) managerGUI->removeSettingsGUI();
+    if (sceneRenderer) sceneRenderer->limpiarCachesEscena();
     if (editorController) editorController->clearScene();
     if (assetManager) {
         assetManager->clearUnusedMeshes();

@@ -42,7 +42,7 @@ namespace Rendering {
 // Tilemap (capa de entidades): recibe la malla ya horneada en CPU, su revision
 // y la imagen del atlas, para que un modulo no acople al otro.
 struct TilemapDraw {
-    const void* id = nullptr;           // identidad del tilemap (clave de cache)
+    std::uint64_t id = 0;               // identificador monotono de instancia
     std::uint64_t revision = 0;         // cambia al editar tiles/capas
     const Mesh* malla = nullptr;        // geometria horneada en CPU
     const char* rutaTextura = nullptr;  // imagen del atlas (puede ser null)
@@ -85,6 +85,9 @@ public:
     // color plano (tinte).
     bool dibujar(const TilemapDraw& draw);
 
+    // Libera solo las mallas GPU cacheadas (al cambiar o recargar escena).
+    void limpiarMallas();
+
     // Libera las mallas subidas, el shader y las texturas cacheadas.
     void destruir();
 
@@ -93,7 +96,7 @@ private:
     bool enlazarTextura(const std::string& path);
     // Sube la malla a GPU si el tilemap es nuevo o su revision cambio; devuelve
     // el handle y el numero de indices a dibujar.
-    bool asegurarMalla(const void* id, const Mesh& malla, std::uint64_t revision,
+    bool asegurarMalla(std::uint64_t id, const Mesh& malla, std::uint64_t revision,
                        Backend::Handle& outMalla, int& outIndices);
 
     struct MallaCacheada {
@@ -108,7 +111,7 @@ private:
     Rendering::Backend::IRenderBackend* backend_ = nullptr;
     bool shaderFallado_ = false;
     TextureManager* textureManager_ = nullptr;
-    std::unordered_map<const void*, MallaCacheada> mallas_;
+    std::unordered_map<std::uint64_t, MallaCacheada> mallas_;
     std::unordered_map<const void*, std::unique_ptr<TextureGL>> gpuTexturas_;
     std::unordered_set<std::string> texturasFallidas_;
     std::uint64_t versionTexturas_ = 0;

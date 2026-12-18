@@ -148,13 +148,23 @@ void testTextureManager() {
     d.reset();
     {
         auto retenido = manager.getTexture("Texturas/Muro.png"); // use_count 2
+        const std::uint64_t verAntes = manager.version();
         manager.clearUnusedTextures();
         CHECK(manager.containsTexture("Texturas/Muro.png"),
               "imagen retenida sobrevive a clearUnusedTextures");
+        CHECK(manager.version() > verAntes,
+              "clearUnusedTextures incrementa version cuando libera entradas sin uso");
+        const std::uint64_t verSinCambios = manager.version();
+        manager.clearUnusedTextures();
+        CHECK(manager.version() == verSinCambios,
+              "clearUnusedTextures no incrementa version si no libera ninguna entrada");
     }
+    const std::uint64_t verAntesFinal = manager.version();
     manager.clearUnusedTextures();
     CHECK(!manager.containsTexture("Texturas/Muro.png"),
           "imagen sin usuarios externos se evicta");
+    CHECK(manager.version() == verAntesFinal + 1,
+          "evictar la ultima textura invalida version para caches GPU");
 }
 
 } // namespace

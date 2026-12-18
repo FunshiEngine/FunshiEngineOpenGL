@@ -63,12 +63,16 @@ void TextureManager::invalidarTextura(const std::string& path) {
 }
 
 void TextureManager::clearUnusedTextures() {
+    bool borradas = false;
     for (auto it = textures_.begin(); it != textures_.end();) {
-        if (it->second.use_count() == 1)
+        if (it->second.use_count() == 1) {
             it = textures_.erase(it);
-        else
+            borradas = true;
+        } else {
             ++it;
+        }
     }
+    if (borradas) ++version_;
 }
 
 void TextureManager::setLoader(std::unique_ptr<ITextureLoader> loader) {

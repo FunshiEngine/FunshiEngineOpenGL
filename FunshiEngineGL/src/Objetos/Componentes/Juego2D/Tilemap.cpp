@@ -19,6 +19,7 @@
 #include "Tilemap.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -69,9 +70,13 @@ void leerCadena(std::ifstream* file, std::string& texto, std::size_t cota) {
     texto.assign(len, '\0');
     if (len > 0) file->read(texto.data(), static_cast<std::streamsize>(len));
 }
+std::atomic<std::uint64_t> gSiguienteInstanciaTilemap{1};
+
 } // namespace
 
-Tilemap::Tilemap() = default;
+Tilemap::Tilemap()
+    : instanciaId_(gSiguienteInstanciaTilemap.fetch_add(
+          1, std::memory_order_relaxed)) {}
 
 void Tilemap::setRutaTileset(const std::string& ruta) {
     rutaTileset_ = ruta;
@@ -79,9 +84,13 @@ void Tilemap::setRutaTileset(const std::string& ruta) {
 }
 
 void Tilemap::recargarTileset() {
+    const bool teniaTileset = tileset_.esValido();
     tileset_ = Tileset{};
     ultimoError_.clear();
-    if (rutaTileset_.empty()) return;
+    if (rutaTileset_.empty()) {
+        if (teniaTileset) ++revision_;
+        return;
+    }
     if (!cargarTilesetDesdeJson(
             EditorConfig::absolutizarRuta(rutaTileset_), tileset_,
             ultimoError_)) {
