@@ -43,6 +43,7 @@ void GameScene::emitirParticulas(float deltaTime) {
 
 void GameScene::update(float value) {
     deltaTime = value;
+    if (audioEngine) audioEngine->actualizarMusica(value);
 
     if (managerGUI && !modoJuego && rastreadorCambios_) {
         const std::size_t tamUndo =

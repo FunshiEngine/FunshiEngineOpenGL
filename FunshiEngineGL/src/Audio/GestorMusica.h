@@ -71,7 +71,7 @@ public:
     // es inmediato. Devuelve false si la ruta esta vacia o el backend no pudo
     // abrirla.
     bool reproducir(const std::string& ruta, float volumen = 1.0f,
-                    float duracionFundido = -1.0f);
+                    float duracionFundido = -1.0f, bool bucle = false);
     // Pasa a la pista siguiente de la lista (con fundido).
     bool reproducirSiguiente(float volumen = 1.0f, float duracionFundido = -1.0f);
     // Detiene la musica. Con un fundido > 0 el volumen baja a cero antes de
@@ -121,10 +121,11 @@ private:
         float volumenObjetivo = 1.0f;
         int indiceSaliente = -1;
         int indiceEntrante = -1;
+        bool bucleEntrante = false;
     };
 
     bool iniciarCambio(const std::string& ruta, float volumen,
-                       float duracionFundido);
+                       float duracionFundido, bool bucle = false);
     void avanzarFundido(float deltaTime);
     void completarFundido();
     void cancelarEntrada();
@@ -137,10 +138,12 @@ private:
     int idActual_ = 0;
     float volumenActual_ = 0.0f;
     int indiceActual_ = -1;
+    bool bucleActual_ = false;
     std::string rutaActual_;
 
     int idSiguiente_ = 0;
     int indiceSiguiente_ = -1;
+    bool bucleSiguiente_ = false;
     std::string rutaSiguiente_;
 
     Fundido fundido_;

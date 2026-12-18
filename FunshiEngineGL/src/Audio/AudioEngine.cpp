@@ -99,6 +99,8 @@ struct AudioEngine::Impl {
     std::unique_ptr<GestorMusica> gestorMusica;
     // Copia de gestorMusica->sonando() para el hilo de juego.
     std::atomic<bool> musicaSonando{false};
+    std::atomic<bool> musicaPendiente{false};
+    std::string musicaActual;
     std::unique_ptr<IAudioBackend> backend;
     std::thread hilo;
     int proximoHandle = 0;
@@ -178,7 +180,7 @@ void ejecutarComando(AudioEngine::Impl* imp, const Comando& c) {
         case TipoComando::ReproducirMusica:
             if (imp->gestorMusica)
                 imp->gestorMusica->reproducir(c.ruta, c.volumen,
-                                              c.duracionFundido);
+                                              c.duracionFundido, c.bucle);
             break;
         case TipoComando::DetenerMusica:
             if (imp->gestorMusica) imp->gestorMusica->detener(c.duracionFundido);
@@ -193,8 +195,20 @@ void ejecutarComando(AudioEngine::Impl* imp, const Comando& c) {
             if (imp->gestorMusica) imp->gestorMusica->actualizar(c.deltaTime);
             break;
     }
-    imp->musicaSonando.store(imp->gestorMusica && imp->gestorMusica->sonando(),
-                             std::memory_order_relaxed);
+    const bool sonando = imp->gestorMusica && imp->gestorMusica->sonando();
+    const bool enFundido = imp->gestorMusica && imp->gestorMusica->enFundido();
+    imp->musicaSonando.store(sonando, std::memory_order_relaxed);
+    imp->musicaPendiente.store(sonando || enFundido, std::memory_order_relaxed);
+    if (imp->gestorMusica) {
+        const std::string& siguiente = imp->gestorMusica->pistaSiguiente();
+        const std::string& actual = imp->gestorMusica->pistaActual();
+        const std::string& visible = !siguiente.empty() ? siguiente : actual;
+        std::lock_guard<std::mutex> lock(imp->mtx);
+        imp->musicaActual = visible;
+    } else if (c.tipo == TipoComando::Cierre) {
+        std::lock_guard<std::mutex> lock(imp->mtx);
+        imp->musicaActual.clear();
+    }
 }
 
 // Hilo de trabajo: proceso comandos y, cada ~200 ms incluso en reposo, llama al
@@ -419,24 +433,31 @@ std::vector<std::string> AudioEngine::musicas() const {
 }
 
 bool AudioEngine::reproducirMusica(const std::string& ruta, float volumen,
-                                    float duracionFundido) {
+                                    float duracionFundido, bool bucle) {
     if (ruta.empty()) return false; // sin archivo asignado
+    std::string rutaResuelta = ruta;
+    if (!std::filesystem::path(ruta).is_absolute() &&
+        !EditorConfig::raizAssetsFijada().empty()) {
+        rutaResuelta = EditorConfig::absolutizarRuta(ruta);
+    }
     // El archivo se comprueba aqui (hilo de juego) para poder avisar al que
     // lo pidio: el backend solo puede fallar en su hilo, y entonces el que
     // reproduce creeria que la pista salio.
     std::error_code ec;
-    if (!std::filesystem::is_regular_file(ruta, ec)) {
+    if (!std::filesystem::is_regular_file(rutaResuelta, ec)) {
         std::cerr << "[Audio] No se reproduce la pista de musica '" << ruta
                   << "': el archivo no existe\n";
         return false;
     }
     Comando c;
     c.tipo = TipoComando::ReproducirMusica;
-    c.ruta = ruta;
+    c.ruta = rutaResuelta;
     c.volumen = volumen;
     c.duracionFundido = duracionFundido;
+    c.bucle = bucle;
     {
         std::lock_guard<std::mutex> lock(impl_->mtx);
+        impl_->musicaPendiente.store(true, std::memory_order_relaxed);
         impl_->pila.push(std::move(c));
     }
     impl_->cv.notify_one();
@@ -447,12 +468,19 @@ bool AudioEngine::musicaSonando() const {
     return impl_ && impl_->musicaSonando.load(std::memory_order_relaxed);
 }
 
+std::string AudioEngine::musicaActual() const {
+    if (!impl_) return {};
+    std::lock_guard<std::mutex> lock(impl_->mtx);
+    return impl_->musicaActual;
+}
+
 void AudioEngine::detenerMusica(float duracionFundido) {
     Comando c;
     c.tipo = TipoComando::DetenerMusica;
     c.duracionFundido = duracionFundido;
     {
         std::lock_guard<std::mutex> lock(impl_->mtx);
+        impl_->musicaPendiente.store(true, std::memory_order_relaxed);
         impl_->pila.push(std::move(c));
     }
     impl_->cv.notify_one();
@@ -481,7 +509,11 @@ void AudioEngine::silenciarMusica(bool silenciado) {
 }
 
 void AudioEngine::actualizarMusica(float deltaTime) {
-    if (deltaTime < 0.0f) return;
+    if (deltaTime < 0.0f || !impl_) return;
+    if (!impl_->musicaSonando.load(std::memory_order_relaxed) &&
+        !impl_->musicaPendiente.load(std::memory_order_relaxed)) {
+        return;
+    }
     Comando c;
     c.tipo = TipoComando::TickMusica;
     c.deltaTime = deltaTime;

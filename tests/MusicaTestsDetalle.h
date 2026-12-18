@@ -57,6 +57,7 @@ public:
         float volumen = 0.0f;
         bool sonando = false;
         bool terminada = false;
+        bool bucle = false;
         float posicion = 0.0f;
         float duracion = 120.0f;
     };
@@ -125,6 +126,12 @@ public:
         auto it = pistas.find(id);
         if (it == pistas.end()) return;
         it->second.volumen = volumen;
+    }
+
+    void fijarBuclePista(int id, bool bucle) override {
+        auto it = pistas.find(id);
+        if (it == pistas.end()) return;
+        it->second.bucle = bucle;
     }
 
     void volumenBus(float volumen) override { volumenDelBus = volumen; }

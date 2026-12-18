@@ -195,6 +195,11 @@ void GameScene::sincronizarAudioPlay(bool entrarEnPlay, bool conservarMusica) {
     }
     if (entrarEnPlay && conservarMusica && musicaPropia && !suenaMusicaPropia)
         musicaPropia->detener();
+    // Al salir de Play sin conservar musica, cortar tambien cualquier pista
+    // disparada por scripts o en medio de un fundido.
+    if (!entrarEnPlay && !conservarMusica && audioEngine) {
+        audioEngine->detenerMusica(0.0f);
+    }
 }
 
 ListaDE<GameObject*>* GameScene::getGameObjectsScene() {
