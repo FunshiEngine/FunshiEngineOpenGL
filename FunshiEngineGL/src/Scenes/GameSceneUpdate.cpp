@@ -133,12 +133,7 @@ void GameScene::update(float value) {
                     rastreadorCambios_ &&
                     rastreadorCambios_->cambiosAntesDeSimulacion();
                 if (!cambiosPrevios) {
-                    if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
-                        for (auto* p = objs->first(); p != nullptr;
-                             p = (p != objs->last()) ? objs->next(p) : nullptr) {
-                            if (GameObject* o = p->getElement()) o->setDirty(false);
-                        }
-                    }
+                    limpiarDirtyEscena();
                 }
                 if (rastreadorCambios_) {
                     rastreadorCambios_->fijarCambiosSinGuardar(cambiosPrevios);

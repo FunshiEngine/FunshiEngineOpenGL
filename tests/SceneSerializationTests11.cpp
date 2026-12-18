@@ -20,6 +20,7 @@
 #include "../FunshiEngineGL/src/Comandos/Componentes/AgregarComponenteComando.h"
 #include "../FunshiEngineGL/src/Comandos/Objetos/BorrarObjetoComando.h"
 #include "../FunshiEngineGL/src/Comandos/Objetos/CrearObjetoComando.h"
+#include "../FunshiEngineGL/src/GUI/Escenas/PanelEscenas.h"
 #include "../FunshiEngineGL/src/GUI/SceneGUI/MenuCrearInterfaz.h"
 #include "../FunshiEngineGL/src/Objetos/ClonadorObjetos.h"
 #include <ImGuiColorTextEdit/TextEditor.h>
@@ -1485,5 +1486,58 @@ void colaboradoresGameSceneHeadless() {
         capa.filtrarEntradaTrasCambioEscena(eNuevoClic);
         CHECK(eNuevoClic.botonIzquierdo && eNuevoClic.clicIzquierdo,
               "tras liberar el cerrojo los nuevos clics llegan con normalidad");
+    }
+
+    // 6. PanelEscenas: cambio de escena diferido fuera de printGUI/solicitarAbrir.
+    {
+        PanelEscenas panel(true);
+        IndiceEscenas::Indice idx;
+        idx.escenas.push_back({"principal", "Principal", "Scene"});
+        idx.escenas.push_back({"nivel2", "Nivel 2", "Escenas/nivel2/Scene"});
+        idx.inicial = "principal";
+        std::string actual = "principal";
+        std::string abierta;
+        int aperturas = 0;
+
+        AccionesEscenas acc;
+        acc.indice = [&]() -> const IndiceEscenas::Indice& { return idx; };
+        acc.actual = [&]() { return actual; };
+        acc.hayCambios = []() { return false; };
+        acc.abrir = [&](const std::string& id, bool) {
+            abierta = id;
+            actual = id;
+            ++aperturas;
+            return true;
+        };
+        panel.setAcciones(std::move(acc));
+
+        panel.solicitarAbrir("nivel2");
+        CHECK(aperturas == 0 && panel.hayOperacionDiferida(),
+              "solicitarAbrir difiere la apertura en lugar de ejecutarla inline");
+
+        panel.procesarOperacionDiferida();
+        CHECK(aperturas == 1 && abierta == "nivel2" &&
+                  !panel.hayOperacionDiferida(),
+              "procesarOperacionDiferida ejecuta la apertura pendiente una sola vez");
+    }
+
+    // 7. Dirty-tracking de la raiz: limpiar root->setDirty(false) libera dirty.
+    {
+        SceneRegistry regDirty;
+        EventBus busDirty;
+        RastreadorCambiosEscena rast(
+            busDirty, []() { return false; }, []() { return false; });
+        regDirty.getRoot()->setDirty(true);
+        rast.actualizarFrame(0.016f, false, false, 0, &regDirty,
+                             regDirty.getGameObjects());
+        CHECK(rast.tieneCambiosSinGuardar(),
+              "root dirty marca cambios sin guardar en RastreadorCambiosEscena");
+
+        regDirty.getRoot()->setDirty(false);
+        rast.fijarCambiosSinGuardar(false);
+        rast.actualizarFrame(0.016f, false, false, 0, &regDirty,
+                             regDirty.getGameObjects());
+        CHECK(!rast.tieneCambiosSinGuardar(),
+              "al limpiar root->setDirty(false) el rastreador permanece limpio");
     }
 }

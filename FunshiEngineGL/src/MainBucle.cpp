@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MainDetalle.h"
+#include "GUI/Escenas/PanelEscenas.h"
 #include "GUI/Tema/Escala.h"
 #include "Hilos/MotorHilos.h"
 #include <algorithm>
@@ -290,6 +291,10 @@ void ejecutarBucle(ContextoEditor& c) {
                                 vp->WorkPos.x, vp->WorkPos.y, vp->WorkSize.x,
                                 altoEspacio);
                     }
+                }
+                if (PanelEscenas* panelEscenas =
+                        managerOfGUI->getPanelEscenasGUI()) {
+                    panelEscenas->procesarOperacionDiferida();
                 }
             }
             // El estado abierto/cerrado del menu de inicio lo gobierna el

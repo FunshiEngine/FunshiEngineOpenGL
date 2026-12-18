@@ -118,14 +118,21 @@ std::unordered_set<std::string> recolectarRutasTexturaEscena(
 
 }  // namespace
 
-void GameScene::saveScene(const std::string& filename) {
-    if (sceneSerializer) sceneSerializer->save(filename);
+void GameScene::limpiarDirtyEscena() {
+    if (sceneRegistry && sceneRegistry->getRoot()) {
+        sceneRegistry->getRoot()->setDirty(false);
+    }
     if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
         for (auto* p = objs->first(); p != nullptr;
              p = (p != objs->last()) ? objs->next(p) : nullptr) {
             if (GameObject* o = p->getElement()) o->setDirty(false);
         }
     }
+}
+
+void GameScene::saveScene(const std::string& filename) {
+    if (sceneSerializer) sceneSerializer->save(filename);
+    limpiarDirtyEscena();
     // Manifiesto de assets (add-on): se regenera en CADA guardado, asi el
     // JSON centraliza siempre el estado vigente de las rutas (mover/renombrar
     // assets lo renueva de paso). Es independiente del .db binario.
@@ -266,6 +273,9 @@ bool GameScene::restaurarSnapshotSimulacion() {
         selecteableGUI ? selecteableGUI->arbolObjetos().nodosAbiertos()
                        : std::set<int>{};
 
+    if (interfazJuego_) interfazJuego_->vaciar();
+    herramientaCanvas_.reiniciar();
+    herramientaCanvas3D_.reiniciar();
     if (sceneRenderer) sceneRenderer->limpiarCachesEscena();
     sceneSerializer->load(indiceSnapshot_,
                           (std::filesystem::path(directorioSnapshot_) / "Scene")
@@ -368,6 +378,9 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
             }
         }
     }
+    if (interfazJuego_) interfazJuego_->vaciar();
+    herramientaCanvas_.reiniciar();
+    herramientaCanvas3D_.reiniciar();
     if (assetManager) assetManager->clearFailedMeshes();
     if (sceneSerializer) {
         if (sceneRenderer) sceneRenderer->limpiarCachesEscena();
@@ -428,12 +441,7 @@ void GameScene::loadScene(const std::string& pathTxt, const std::string& semiPat
             recolectarRutasTexturaEscena(getGameObjectsScene()));
     }
     if (sceneRenderer) sceneRenderer->purgarTexturasExpiradas();
-    if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
-        for (auto* p = objs->first(); p != nullptr;
-             p = (p != objs->last()) ? objs->next(p) : nullptr) {
-            if (GameObject* o = p->getElement()) o->setDirty(false);
-        }
-    }
+    limpiarDirtyEscena();
     if (rastreadorCambios_) {
         rastreadorCambios_->configurarDisco(directorioMemoryProyecto_,
                                             rutaEscenaTxt_, directorioEscena_);

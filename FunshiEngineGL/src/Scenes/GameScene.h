@@ -174,6 +174,7 @@ private:
     void configurarResolverObjetosEditor();
     void sincronizarAudioPlay(bool entrarEnPlay, bool conservarMusica = false);
     void recargarEscenaDesdeDisco();
+    void limpiarDirtyEscena();
     bool guardarSnapshotSimulacion();
     bool snapshotSimulacionDisponible() const;
     bool restaurarSnapshotSimulacion();

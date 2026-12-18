@@ -195,6 +195,11 @@ void GameScene::prepararEscenaCargadaJuego(int camaraActivaId, bool preservarEst
 
 bool GameScene::cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena) {
     if (!sceneSerializer || !archivosEscenaExisten(escena)) return false;
+    const auto guardCarga =
+        RastreadorCambiosEscena::guardCargaDe(rastreadorCambios_.get());
+    if (interfazJuego_) interfazJuego_->limpiarEstadoSimulacion();
+    herramientaCanvas_.reiniciar();
+    herramientaCanvas3D_.reiniciar();
     if (sceneRenderer) sceneRenderer->limpiarCachesEscena();
     sceneSerializer->load(escena.rutaBBDD, escena.rutaDir);
     // Como al abrirla en el editor: el manifiesto de assets manda sobre las
@@ -208,6 +213,7 @@ bool GameScene::cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena) {
                                  getGameObjectsScene());
     }
     prepararEscenaCargadaJuego(escena.camaraActivaId);
+    limpiarDirtyEscena();
     if (assetManager) assetManager->clearUnusedMeshes();
     if (textureManager) textureManager->clearUnusedTextures();
     return true;
