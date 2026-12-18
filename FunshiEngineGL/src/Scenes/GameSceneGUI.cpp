@@ -17,17 +17,12 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
-#include "../GUI/SceneGUI/MenuCrearInterfaz.h"
+#include "Editor/MenuContextualViewportGUI.h"
 #include "../Herramientas/IconosGUI/IconosGUI.h"
 #include "../Comandos/Objetos/CrearObjetoComando.h"
 #include "../Localizacion/Localizacion.h"
-#include "../Mods/Api/RegistroPanelesMods.h"
 #include "../Objetos/GameObjectFactory.h"
-#include "../Objetos/Componentes/Interfaz/InterfazGrafica.h"
-#include "Editor/RayoPantalla.h"
-#include "Juego/Canvas3D.h"
 #include <algorithm>
-#include <glm/gtc/type_ptr.hpp>
 #include "../GUI/WindowNames.h"
 
 using Localizacion::Texto;
@@ -106,112 +101,19 @@ GameObject* GameScene::crearObjetoSimple() {
 }
 
 void GameScene::pintarMenuContextualViewport() {
-    if (!managerGUI || modoJuego) {
-        menuViewportPendiente_ = false;
-        return;
-    }
-
-    if (menuViewportPendiente_) {
-        ImGui::SetNextWindowPos(ImVec2(menuViewportX_, menuViewportY_),
-                                ImGuiCond_Appearing);
-        ImGui::OpenPopup("###MenuContextualViewport");
-        menuViewportPendiente_ = false;
-    }
-
-    if (!ImGui::BeginPopup("###MenuContextualViewport")) return;
-
-    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str())) {
-        crearObjetoSimple();
-    }
-    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::AgregarCamara).c_str())) {
-        agregarCamaraEnVistaActiva();
-    }
-    MenuCrearInterfaz::dibujar(editorController.get(), sceneRegistry.get());
-
-    ImGui::Separator();
-
-    if (ImGui::BeginMenu(Localizacion::etiqueta(Texto::EstablecerPanel).c_str())) {
-        const auto estados = managerGUI->obtenerEstadosVentanas();
-        EditorEventBus* bus = managerGUI->getEditorEventBus();
-        auto publicarPanel = [&](const char* nombre, bool abrir) {
-            if (abrir && !menuActivo) menuActivo = true;
-            if (bus) {
-                EditorEvent ev;
-                ev.type = EditorEventType::VentanaEstadoCambio;
-                ev.nombreVentana = nombre;
-                ev.abierta = abrir;
-                bus->publish(ev);
-            } else if (std::string(nombre) == WindowNames::CameraList) {
-                ventanaCamarasAbierta = abrir;
-            } else {
-                managerGUI->setEstadoVentana(nombre, abrir);
-            }
-        };
-
-        static const char* kPanelesViewport[] = {
-            WindowNames::MenuBar,
-            WindowNames::SelectedObjects,
-            WindowNames::BrowseFile,
-            WindowNames::ShowFolder,
-            WindowNames::Terminal,
-            WindowNames::EditorTexto,
-            WindowNames::AnimacionesParticulas,
-            WindowNames::CameraList};
-        for (const char* nombre : kPanelesViewport) {
-            const char* etiqueta = WindowNames::nombreVisible(nombre);
-            if (!etiqueta) continue;
-            bool abierta = true;
-            if (std::string(nombre) == WindowNames::CameraList) {
-                abierta = ventanaCamarasAbierta;
-            } else {
-                const auto it = estados.find(nombre);
-                abierta = it != estados.end() ? it->second : true;
-            }
-            if (ImGui::MenuItem(etiqueta, nullptr, abierta)) {
-                publicarPanel(nombre, !abierta);
-            }
-        }
-
-        const auto& panelesMods =
-            FunshiMods::RegistroPanelesMods::global().paneles();
-        if (!panelesMods.empty()) {
-            ImGui::Separator();
-            ImGui::TextDisabled("%s", Localizacion::tr(Texto::PanelesDeMods));
-            for (const FunshiMods::PanelMod& panel : panelesMods) {
-                const auto it = estados.find(panel.nombreVentana);
-                const bool abierta =
-                    it != estados.end() ? it->second : panel.abierta;
-                if (ImGui::MenuItem(panel.titulo.c_str(), nullptr, abierta)) {
-                    publicarPanel(panel.nombreVentana.c_str(), !abierta);
-                }
-            }
-        }
-
-        ImGui::Separator();
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::RestaurarPaneles).c_str())) {
-            static const char* kPanelesPorDefecto[] = {
-                WindowNames::MenuBar,
-                WindowNames::SelectedObjects,
-                WindowNames::BrowseFile,
-                WindowNames::ShowFolder,
-                WindowNames::Terminal};
-            for (const char* nombre : kPanelesPorDefecto) {
-                publicarPanel(nombre, true);
-            }
-            menuActivo = true;
-        }
-        ImGui::EndMenu();
-    }
-
-    ImGui::Separator();
-    if (ImGui::MenuItem(
-            Localizacion::etiqueta(menuActivo ? Texto::OcultarInterfaz
-                                              : Texto::MostrarInterfaz).c_str(),
-            "E")) {
-        menuActivo = !menuActivo;
-    }
-
-    ImGui::EndPopup();
+    MenuContextualViewportGUI::Contexto ctx;
+    ctx.managerGUI = managerGUI;
+    ctx.editorController = editorController.get();
+    ctx.sceneRegistry = sceneRegistry.get();
+    ctx.modoJuego = modoJuego;
+    ctx.menuActivo = &menuActivo;
+    ctx.ventanaCamarasAbierta = &ventanaCamarasAbierta;
+    ctx.menuPendiente = &menuViewportPendiente_;
+    ctx.x = menuViewportX_;
+    ctx.y = menuViewportY_;
+    ctx.crearObjetoSimple = [this]() { crearObjetoSimple(); };
+    ctx.agregarCamara = [this]() { agregarCamaraEnVistaActiva(); };
+    MenuContextualViewportGUI::dibujar(ctx);
 }
 
 void GameScene::pintarInterfacesJuego() {
@@ -230,288 +132,62 @@ void GameScene::pintarInterfacesJuego() {
             ImGui::GetBackgroundDrawList(), tex,
             0.0f, barraH, io.DisplaySize.x, std::max(1.0f, io.DisplaySize.y - barraH));
     }
-    // HUD web: en el juego exportado siempre y en el editor durante el modo
-    // juego (Play). La logica vive en OverlayInterfaces. Con el mouse sobre una
-    // ventana del editor la interfaz se dibuja pero no recibe el input.
+    if (!interfazJuego_) return;
     const bool recibeInput = !managerGUI || !ImGui::GetIO().WantCaptureMouse;
-    overlayInterfaces_.pintarHud(getGameObjectsScene(), &estadoInterfaces_, deltaTime,
-                                 recibeInput);
+    interfazJuego_->pintarWebHud(getGameObjectsScene(), deltaTime, recibeInput);
 }
 
 bool GameScene::interfazNativaHabilitada() const noexcept {
-    // En el juego exportado (sin GUI del editor) la interfaz nativa se dibuja
-    // siempre; en el editor, solo en modo juego, para no tapar los paneles
-    // mientras se edita la escena.
     return managerGUI == nullptr || modoJuego;
 }
 
 void GameScene::actualizarInterfazNativa() {
-    canvasesJuego_.clear();
-    canvases3DJuego_.clear();
-    interfacesGraficas_.clear();
-    if (!interfazNativaHabilitada()) return;
-
-    canvasesJuego_ = Canvas3D::recolectarPantalla(getGameObjectsScene());
-    canvases3DJuego_ = Canvas3D::recolectar(getGameObjectsScene());
-    interfacesGraficas_ =
-        InterfacesJuego::recolectarInterfacesGraficas(getGameObjectsScene());
-    if (canvasesJuego_.empty() && canvases3DJuego_.empty() &&
-        interfacesGraficas_.empty())
-        return;
-
-    // El raton llega por el mismo canal que el resto de la GUI (el ImGuiIO).
-    // Sin contexto de ImGui no hay puntero que mirar.
-    if (ImGui::GetCurrentContext() == nullptr) return;
-
-    const ImGuiIO& io = ImGui::GetIO();
-    EntradaUI entrada;
-    // La escena 3D ocupa toda la vista (sin los margenes seguros del HUD):
-    // el rayo de los Canvas de Camara y Mundo sale de esa vista.
-    Vec2UI raton3D{io.MousePos.x, io.MousePos.y};
-    float ancho3D = io.DisplaySize.x;
-    float alto3D = io.DisplaySize.y;
-    float ancho = io.DisplaySize.x;
-    float alto = io.DisplaySize.y;
-    if (managerGUI != nullptr && simuladorTelefono_.activo() &&
-        simuladorTelefono_.rectPantalla().valida()) {
-        const ResolucionMovil res = simuladorTelefono_.resolucionActual();
-        ancho = static_cast<float>(res.ancho);
-        alto = static_cast<float>(res.alto);
-        float lx = -1e6f;
-        float ly = -1e6f;
-        const bool dentro = SimuladorMovilUtil::mapearPuntoPantalla(
-            io.MousePos.x, io.MousePos.y, simuladorTelefono_.rectPantalla(),
-            res.ancho, res.alto, lx, ly);
-        entrada.posicion.x = lx;
-        entrada.posicion.y = ly;
-        entrada.botonIzquierdo = dentro && io.MouseDown[0];
-        entrada.clicIzquierdo = dentro && io.MouseClicked[0];
-        raton3D = entrada.posicion;
-        ancho3D = ancho;
-        alto3D = alto;
-    } else {
-        const float mIzq = (managerGUI == nullptr) ? margenesSegurosUI_.izquierda : 0.0f;
-        const float mDer = (managerGUI == nullptr) ? margenesSegurosUI_.derecha : 0.0f;
-        const float mArr = (managerGUI == nullptr) ? margenesSegurosUI_.arriba : 0.0f;
-        const float mAba = (managerGUI == nullptr) ? margenesSegurosUI_.abajo : 0.0f;
-        ancho = std::max(1.0f, io.DisplaySize.x - mIzq - mDer);
-        alto = std::max(1.0f, io.DisplaySize.y - mArr - mAba);
-        entrada.posicion.x = io.MousePos.x - mIzq;
-        entrada.posicion.y = io.MousePos.y - mArr;
-        entrada.botonIzquierdo = io.MouseDown[0];
-        entrada.clicIzquierdo = io.MouseClicked[0];
-    }
-
-    bool capturado = false;
-    const EntradaUI entradaBloqueada{Vec2UI{-1e6f, -1e6f}, false, false};
-
-    for (auto it = interfacesGraficas_.rbegin();
-         it != interfacesGraficas_.rend(); ++it) {
-        InterfazGrafica* ig = *it;
-        if (!ig) continue;
-        if (ig->actualizarInteraccion(capturado ? entradaBloqueada : entrada,
-                                      ancho, alto)) {
-            capturado = true;
-        }
-        // Sincronizar estado compartido hacia adaptadores Web de este componente.
-        const std::string estadoJson = ig->estado().serializarJson();
-        for (CapaInterfaz& capa : ig->capas()) {
-            if (capa.tipo == TipoCapaInterfaz::Web && capa.activa &&
-                !capa.web.rutaHtml.empty()) {
-                if (InterfaceComponent* adapt =
-                        capa.sincronizarAdaptadorWeb(true, ig->getZ())) {
-                    estadoInterfaces_.establecerEstado(adapt, estadoJson);
-                }
-            }
-        }
-    }
-    // Los widgets de cada Canvas se rehacen en cada frame con el tamano de la
-    // pantalla; el de mas arriba recibe el raton primero.
-    for (GameObject* objeto : canvasesJuego_) {
-        if (Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr) {
-            RecolectorCanvas::construir(*objeto, ancho, alto, canvas->lienzo());
-            canvas->lienzo().layout(ancho, alto);
-        }
-    }
-    for (auto it = canvasesJuego_.rbegin(); it != canvasesJuego_.rend(); ++it) {
-        Canvas* canvas = *it ? (*it)->getComponent<Canvas>() : nullptr;
-        if (!canvas) continue;
-        canvas->sistema().actualizar(canvas->lienzo(),
-                                     capturado ? entradaBloqueada : entrada);
-        if (canvas->sistema().ratonTapado()) capturado = true;
-    }
-    actualizarCanvas3D(entrada, raton3D, ancho3D, alto3D, capturado);
+    if (!interfazJuego_) return;
+    CameraComponent* camara = getActiveCamera();
+    GameObject* objetoCamara =
+        camaras_ ? camaras_->getActiveCameraObject() : nullptr;
+    interfazJuego_->actualizarNativa(
+        getGameObjectsScene(), interfazNativaHabilitada(),
+        managerGUI != nullptr, &simuladorTelefono_, camara, objetoCamara,
+        &inputScripts);
 }
 
 void GameScene::actualizarCanvas3D(const EntradaUI& entrada, Vec2UI raton,
                                    float anchoVista, float altoVista,
                                    bool capturado) {
-    if (canvases3DJuego_.empty()) return;
-    const EntradaUI entradaBloqueada{Vec2UI{-1e6f, -1e6f}, false, false};
-
-    // Cada Canvas arma sus widgets con el tamano de su superficie (la vista
-    // en Camara, la resolucion de referencia en Mundo).
-    for (GameObject* objeto : canvases3DJuego_) {
-        Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr;
-        if (!canvas) continue;
-        float ancho = 0.0f;
-        float alto = 0.0f;
-        Canvas3D::tamano(*objeto, anchoVista, altoVista, ancho, alto);
-        RecolectorCanvas::construir(*objeto, ancho, alto, canvas->lienzo());
-        canvas->lienzo().layout(ancho, alto);
-    }
-
-    // Rayo del raton con la camara del juego: la vista que se ve en Play.
-    std::vector<Canvas3D::Impacto> impactos;
+    if (!interfazJuego_) return;
     CameraComponent* camara = getActiveCamera();
-    if (!capturado && camara && anchoVista > 0.0f && altoVista > 0.0f) {
-        float vista[16], proyeccion[16];
-        camara->getViewMatrix(vista);
-        camara->getProjectionMatrix(proyeccion, anchoVista / altoVista);
-        Rayo rayo;
-        if (RayoPantalla::desdePixel(raton.x, raton.y, anchoVista, altoVista,
-                                     glm::make_mat4(vista),
-                                     glm::make_mat4(proyeccion), rayo)) {
-            impactos = Canvas3D::impactos(canvases3DJuego_, getGameObjectsScene(),
-                                          activeCameraObject, activeCameraObject,
-                                          rayo.origen,
-                                          rayo.direccion, anchoVista, altoVista);
-        }
-    }
-
-    // El raton entra al primer Canvas que corta; si ese no lo tapa (cae en
-    // un hueco), pasa al siguiente. Los demas lo reciben bloqueado, para que
-    // pierdan el hover.
-    std::vector<GameObject*> atendidos;
-    for (const Canvas3D::Impacto& impacto : impactos) {
-        Canvas* canvas = impacto.canvas->getComponent<Canvas>();
-        if (!canvas) continue;
-        EntradaUI local = capturado ? entradaBloqueada : entrada;
-        if (!capturado) local.posicion = Vec2UI{impacto.x, impacto.y};
-        canvas->sistema().actualizar(canvas->lienzo(), local);
-        if (canvas->sistema().ratonTapado()) capturado = true;
-        atendidos.push_back(impacto.canvas);
-    }
-    for (GameObject* objeto : canvases3DJuego_) {
-        if (std::find(atendidos.begin(), atendidos.end(), objeto) != atendidos.end())
-            continue;
-        if (Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr)
-            canvas->sistema().actualizar(canvas->lienzo(), entradaBloqueada);
-    }
+    GameObject* objetoCamara =
+        camaras_ ? camaras_->getActiveCameraObject() : nullptr;
+    interfazJuego_->actualizarCanvas3D(getGameObjectsScene(), entrada, raton,
+                                       anchoVista, altoVista, capturado, camara,
+                                       objetoCamara);
 }
 
 void GameScene::pintarInterfazNativa() {
-    if (!interfazNativaHabilitada()) return;
-    if (!uiRenderer_) return;
-
-    bool canvasesSinConstruir = false;
-    if (canvasesJuego_.empty() && interfacesGraficas_.empty()) {
-        canvasesJuego_ = Canvas3D::recolectarPantalla(getGameObjectsScene());
-        interfacesGraficas_ =
-            InterfacesJuego::recolectarInterfacesGraficas(getGameObjectsScene());
-        canvasesSinConstruir = true;
-    }
-    if (canvasesJuego_.empty() && interfacesGraficas_.empty()) return;
-
-    const ImGuiIO& io = ImGui::GetIO();
-    ImDrawList* dibujo = ImGui::GetForegroundDrawList();
-    float anchoLayout = io.DisplaySize.x;
-    float altoLayout = io.DisplaySize.y;
-    float origenX = 0.0f;
-    float origenY = 0.0f;
-    float escalaUi = 1.0f;
-    bool enTelefono = false;
-
-    if (managerGUI != nullptr && simuladorTelefono_.activo() &&
-        simuladorTelefono_.rectPantalla().valida()) {
-        const ResolucionMovil res = simuladorTelefono_.resolucionActual();
-        const RectPantallaSimulada& rp = simuladorTelefono_.rectPantalla();
-        anchoLayout = static_cast<float>(res.ancho);
-        altoLayout = static_cast<float>(res.alto);
-        origenX = rp.x;
-        origenY = rp.y;
-        escalaUi = rp.escala;
-        enTelefono = true;
-        dibujo->PushClipRect(ImVec2(rp.x, rp.y),
-                             ImVec2(rp.x + rp.ancho, rp.y + rp.alto), true);
-    } else if (managerGUI == nullptr) {
-        origenX = margenesSegurosUI_.izquierda;
-        origenY = margenesSegurosUI_.arriba;
-        anchoLayout = std::max(
-            1.0f, io.DisplaySize.x - margenesSegurosUI_.izquierda -
-                      margenesSegurosUI_.derecha);
-        altoLayout = std::max(
-            1.0f, io.DisplaySize.y - margenesSegurosUI_.arriba -
-                      margenesSegurosUI_.abajo);
-    }
-
-    for (GameObject* objeto : canvasesJuego_) {
-        Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr;
-        if (!canvas) continue;
-        if (canvasesSinConstruir) {
-            RecolectorCanvas::construir(*objeto, anchoLayout, altoLayout,
-                                        canvas->lienzo());
-        }
-        canvas->lienzo().layout(anchoLayout, altoLayout);
-        uiRenderer_->dibujar(canvas->lienzo(), canvas->sistema(), dibujo,
-                             origenX, origenY, escalaUi);
-    }
-    for (InterfazGrafica* ig : interfacesGraficas_) {
-        if (!ig || !ig->estaActiva()) continue;
-        const bool hayEstado = !ig->estado().entradas().empty();
-        for (CapaInterfaz* capa : ig->capasActivasOrdenadas()) {
-            if (!capa) continue;
-            if (capa->tipo != TipoCapaInterfaz::Nativa &&
-                capa->tipo != TipoCapaInterfaz::Kotlin) {
-                continue;
-            }
-            if (hayEstado) {
-                LienzoUI copia = capa->lienzoNativo;
-                for (WidgetUI& w : copia.widgets()) {
-                    if (!w.texto.empty() && w.texto.find("{{") != std::string::npos) {
-                        w.texto = ig->estado().resolverPlaceholders(w.texto);
-                    }
-                }
-                copia.layout(anchoLayout, altoLayout);
-                uiRenderer_->dibujar(copia, capa->sistemaNativo, dibujo,
-                                     origenX, origenY, escalaUi);
-            } else {
-                capa->lienzoNativo.layout(anchoLayout, altoLayout);
-                uiRenderer_->dibujar(capa->lienzoNativo, capa->sistemaNativo, dibujo,
-                                     origenX, origenY, escalaUi);
-            }
-        }
-    }
-
-    if (enTelefono) {
-        dibujo->PopClipRect();
-        simuladorTelefono_.dibujarIndicadorTactil(dibujo);
-    }
+    if (!interfazJuego_) return;
+    interfazJuego_->pintarNativa(getGameObjectsScene(),
+                                 interfazNativaHabilitada(),
+                                 managerGUI != nullptr, &simuladorTelefono_);
 }
 
 bool GameScene::ratonSobreInterfazNativa() const noexcept {
-    for (GameObject* objeto : canvasesJuego_) {
-        const Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr;
-        if (canvas && canvas->sistema().ratonTapado()) return true;
-    }
-    for (GameObject* objeto : canvases3DJuego_) {
-        const Canvas* canvas = objeto ? objeto->getComponent<Canvas>() : nullptr;
-        if (canvas && canvas->sistema().ratonTapado()) return true;
-    }
-    for (const InterfazGrafica* ig : interfacesGraficas_) {
-        if (ig && ig->hayInteractivoSobre()) return true;
-    }
-    return false;
+    return interfazJuego_ && interfazJuego_->ratonSobreInterfazNativa();
 }
 
 void GameScene::pintarVistaInterfaz() {
-    // Vista previa en la ventana dockable. En el modo juego el estado de los
-    // scripts lo consume el HUD; fuera de el, la previa lo recibe (asi se ve lo
-    // que fijan los scripts sin entrar en Play).
+    if (!interfazJuego_) return;
     GameObject* seleccionado =
         editorController ? editorController->getSelectedObject() : nullptr;
-    overlayInterfaces_.pintarVistaPrevia(seleccionado, modoJuego ? nullptr : &estadoInterfaces_,
-                                         deltaTime, WindowNames::VistaInterfaz);
+    interfazJuego_->pintarVistaPreviaEditor(seleccionado, modoJuego, deltaTime,
+                                            WindowNames::VistaInterfaz);
+}
+
+void GameScene::setMargenesSegurosUI(float izquierda, float derecha,
+                                     float arriba, float abajo) noexcept {
+    if (interfazJuego_) {
+        interfazJuego_->setMargenesSeguros(izquierda, derecha, arriba, abajo);
+    }
 }
 
 void GameScene::pintarPanelSceneView() {
@@ -587,27 +263,23 @@ void GameScene::pintarViewportsGUI() {
         GameObject* objeto = objetos[index];
         if (!target || !objeto) continue;
 
-        char title[96];
-        // "##<id camara>" oculta el sufijo del id de la ventana (el titulo se
-        // ve "Vista previa: <nombre>") y da un ID ESTABLE a ImGui: renombrar la
-        // camara o tener dos con el mismo nombre ya no crea una ventana nueva
-        // ni pierde la posicion/dock guardados en el imgui.ini del proyecto
-        // (antes, "Vista previa: %s" hacia que cada rename mudara el id y la
-        // ventana saltara de lugar).
-        // El titulo se traduce y el ID ("###vistaPrevia<id>") no depende ni
-        // del idioma ni del nombre de la camara.
-        char visible[80];
-        std::snprintf(visible, sizeof(visible), Localizacion::tr(Texto::VistaPreviaCamara),
-                      objeto->inputName[0] != '\0' ? objeto->inputName
-                                                   : Localizacion::tr(Texto::CamaraSinNombre));
-        std::snprintf(title, sizeof(title), "%s###vistaPrevia%d", visible,
-                      static_cast<int>(objeto->getId()));
+        const char* nombreCamara =
+            objeto->inputName[0] != '\0' ? objeto->inputName
+                                         : Localizacion::tr(Texto::CamaraSinNombre);
+        const char* plantilla = Localizacion::tr(Texto::VistaPreviaCamara);
+        const int tamVisible = std::snprintf(nullptr, 0, plantilla, nombreCamara);
+        std::string visible(tamVisible > 0 ? static_cast<std::size_t>(tamVisible) : 0u, '\0');
+        if (tamVisible > 0) {
+            std::snprintf(visible.data(), visible.size() + 1, plantilla, nombreCamara);
+        }
+        const std::string title =
+            visible + "###vistaPrevia" + std::to_string(static_cast<int>(objeto->getId()));
 
         ImGui::SetNextWindowSize(
             ImVec2(static_cast<float>(target->getWidth()) + 16.f,
                    static_cast<float>(target->getHeight()) + 38.f),
             ImGuiCond_Once);
-        ImGui::Begin(title);
+        ImGui::Begin(title.c_str());
         // La textura del FBO tiene origen abajo-izquierda; se voltea el UV
         // vertical ("v" invertida) para que la vista previa no quede dada
         // vuelta. La GUI no ve handles concretos: pide al backend el descriptor
@@ -670,10 +342,13 @@ void GameScene::pintarVentanaCamaras() {
                     objeto->getComponent<CameraComponent>()) {
                 const std::string nombre =
                     objeto->inputName[0] ? objeto->inputName : "Camara";
+                GameObject* solicitada =
+                    camaras_ ? camaras_->getRequestedActiveCamera() : nullptr;
+                GameObject* activaObj =
+                    camaras_ ? camaras_->getActiveCameraObject() : nullptr;
                 const bool esActiva =
-                    objeto == requestedActiveCamera ||
-                    (requestedActiveCamera == nullptr &&
-                     objeto == activeCameraObject);
+                    objeto == solicitada ||
+                    (solicitada == nullptr && objeto == activaObj);
 
                 ImGui::PushID(static_cast<int>(objeto->getId()));
                 if (ImGui::Selectable(nombre.c_str(), esActiva)) {
@@ -685,7 +360,7 @@ void GameScene::pintarVentanaCamaras() {
                     if (managerGUI) {
                         EditorEvent ev;
                         ev.type = EditorEventType::CamaraActivaCambio;
-                        ev.camara = objeto;
+                        ev.camara = objeto ? objeto->getHandle() : ObjetoHandle{};
                         managerGUI->getEditorEventBus()->publish(ev);
                     }
                 }
@@ -700,8 +375,7 @@ void GameScene::pintarVentanaCamaras() {
                 ImGui::SameLine();
                 if (ImGui::SmallButton(Localizacion::etiqueta(Texto::Eliminar).c_str())) {
                     GameObject* objetivo = objeto;
-                    if (objetivo == requestedActiveCamera)
-                        requestedActiveCamera = nullptr;
+                    if (camaras_) camaras_->limpiarSiEsSolicitada(objetivo);
                     if (editorController) editorController->deleteGameObject(objetivo);
                     ImGui::PopID();
                     break; // la lista se muto; se cierra el paso por el frame
@@ -717,177 +391,8 @@ void GameScene::pintarVentanaCamaras() {
 }
 
 void GameScene::pintarVentanaAccionesJuego() {
-    if (!ventanaAccionesAbierta_) return;
-    ImGui::SetNextWindowSize(ImVec2(560.0f, 420.0f), ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("Controles del juego (Input Actions)###ControlesJuego",
-                      &ventanaAccionesAbierta_)) {
-        ImGui::End();
-        return;
-    }
-
-    MapaAccionesJuego& mapa = inputScripts.mapaAcciones();
-
-    ImGui::TextDisabled("Presets:");
-    ImGui::SameLine();
-    if (ImGui::SmallButton("FPS")) {
-        mapa.aplicarPreset("fps");
-        guardarAccionesJuego();
-        mostrarMensaje("Preset FPS aplicado a InputActions.json");
-    }
-    ImGui::SameLine();
-    if (ImGui::SmallButton("Plataformas 2D")) {
-        mapa.aplicarPreset("platformer2d");
-        guardarAccionesJuego();
-        mostrarMensaje("Preset Plataformas 2D aplicado");
-    }
-    ImGui::SameLine();
-    if (ImGui::SmallButton("Top-Down")) {
-        mapa.aplicarPreset("topdown");
-        guardarAccionesJuego();
-        mostrarMensaje("Preset Top-Down aplicado");
-    }
-    ImGui::SameLine();
-    if (ImGui::SmallButton("Guardar")) {
-        if (guardarAccionesJuego()) {
-            mostrarMensaje("InputActions.json guardado");
-        }
-    }
-
-    ImGui::Separator();
-
-    // Formulario para crear nueva accion.
-    static char nuevaNombre[64] = "";
-    static int nuevoTipo = 0;
-    const char* kTipos[] = {"Digital", "Eje1D", "Eje2D"};
-    ImGui::SetNextItemWidth(180.0f);
-    ImGui::InputTextWithHint("##NuevaAccionNombre", "Nombre (ej. Saltar)",
-                             nuevaNombre, sizeof(nuevaNombre));
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(100.0f);
-    ImGui::Combo("##NuevaAccionTipo", &nuevoTipo, kTipos, 3);
-    ImGui::SameLine();
-    if (ImGui::Button("+ Accion") && nuevaNombre[0] != '\0') {
-        const TipoAccionJuego t =
-            nuevoTipo == 1 ? TipoAccionJuego::Eje1D
-                           : (nuevoTipo == 2 ? TipoAccionJuego::Eje2D
-                                             : TipoAccionJuego::Digital);
-        if (mapa.definirAccion(nuevaNombre, t)) {
-            nuevaNombre[0] = '\0';
-            guardarAccionesJuego();
-        }
-    }
-
-    ImGui::Separator();
-
-    // Captura de tecla para un binding en edicion.
-    static std::string capturandoAccion;
-    static char nuevoCodigo[64] = "SPACE";
-    static int nuevoDisp = 0;
-    static float nuevaEscala = 1.0f;
-    static int nuevoComp = 0;
-    const char* kDispositivos[] = {"teclado",       "mouse_boton",
-                                   "mouse_eje",     "gamepad_boton",
-                                   "gamepad_eje",   "tactil_virtual"};
-
-    if (ImGui::BeginChild("##ListaAccionesJuego", ImVec2(0.0f, 0.0f), true)) {
-        const auto accionesCopia = mapa.acciones();
-        for (std::size_t idx = 0; idx < accionesCopia.size(); ++idx) {
-            const AccionJuego& acc = accionesCopia[idx];
-            ImGui::PushID(static_cast<int>(idx));
-            const std::string header =
-                acc.nombre + "  [" + nombreTipoAccion(acc.tipo) + "] (" +
-                std::to_string(acc.bindings.size()) + ")###Acc_" + acc.nombre;
-            bool abierto = ImGui::CollapsingHeader(
-                header.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
-            ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - 75.0f);
-            if (ImGui::SmallButton("Eliminar")) {
-                mapa.eliminarAccion(acc.nombre);
-                guardarAccionesJuego();
-                ImGui::PopID();
-                break;
-            }
-            if (abierto) {
-                for (std::size_t bIdx = 0; bIdx < acc.bindings.size(); ++bIdx) {
-                    const BindingEntrada& b = acc.bindings[bIdx];
-                    ImGui::PushID(static_cast<int>(bIdx));
-                    ImGui::BulletText(
-                        "%s : %s (escala=%.2f, comp=%d, zm=%.2f)",
-                        nombreDispositivoEntrada(b.dispositivo),
-                        b.codigo.c_str(), b.escala, b.componente, b.zonaMuerta);
-                    ImGui::SameLine();
-                    if (ImGui::SmallButton("X")) {
-                        mapa.eliminarBinding(acc.nombre, bIdx);
-                        guardarAccionesJuego();
-                        ImGui::PopID();
-                        break;
-                    }
-                    ImGui::PopID();
-                }
-
-                // Fila para agregar un binding a esta accion.
-                ImGui::Indent();
-                ImGui::SetNextItemWidth(120.0f);
-                ImGui::Combo("##Disp", &nuevoDisp, kDispositivos, 6);
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(110.0f);
-                ImGui::InputText("##Cod", nuevoCodigo, sizeof(nuevoCodigo));
-                ImGui::SameLine();
-                if (capturandoAccion == acc.nombre) {
-                    ImGui::SmallButton("Pulsa tecla...");
-                    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
-                        capturandoAccion.clear();
-                    } else {
-                        for (int k = ImGuiKey_NamedKey_BEGIN;
-                             k < ImGuiKey_NamedKey_END; ++k) {
-                            const ImGuiKey ik = static_cast<ImGuiKey>(k);
-                            if (ik == ImGuiKey_MouseLeft ||
-                                ik == ImGuiKey_MouseRight ||
-                                ik == ImGuiKey_MouseMiddle)
-                                continue;
-                            if (ImGui::IsKeyPressed(ik, false)) {
-                                const char* kn = ImGui::GetKeyName(ik);
-                                if (kn && kn[0] != '\0') {
-                                    std::string cod = kn;
-                                    for (char& c : cod) {
-                                        c = static_cast<char>(std::toupper(
-                                            static_cast<unsigned char>(c)));
-                                    }
-                                    if (cod == "SPACE") cod = "SPACE";
-                                    std::snprintf(nuevoCodigo,
-                                                  sizeof(nuevoCodigo), "%s",
-                                                  cod.c_str());
-                                    nuevoDisp = 0;
-                                    capturandoAccion.clear();
-                                }
-                                break;
-                            }
-                        }
-                    }
-                } else if (ImGui::SmallButton("Capturar")) {
-                    capturandoAccion = acc.nombre;
-                }
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(55.0f);
-                ImGui::InputFloat("##Esc", &nuevaEscala, 0.0f, 0.0f, "%.1f");
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(45.0f);
-                ImGui::InputInt("##Comp", &nuevoComp, 0);
-                ImGui::SameLine();
-                if (ImGui::SmallButton("+ Binding") && nuevoCodigo[0] != '\0') {
-                    BindingEntrada nb;
-                    dispositivoEntradaDesdeNombre(kDispositivos[nuevoDisp],
-                                                  nb.dispositivo);
-                    nb.codigo = nuevoCodigo;
-                    nb.escala = nuevaEscala;
-                    nb.componente = std::clamp(nuevoComp, 0, 1);
-                    mapa.agregarBinding(acc.nombre, nb);
-                    guardarAccionesJuego();
-                }
-                ImGui::Unindent();
-            }
-            ImGui::PopID();
-        }
-    }
-    ImGui::EndChild();
-    ImGui::End();
+    VentanaAccionesJuegoGUI::dibujar(
+        ventanaAccionesAbierta_, inputScripts.mapaAcciones(),
+        [this]() { return guardarAccionesJuego(); },
+        [this](const std::string& mensaje) { mostrarMensaje(mensaje); });
 }

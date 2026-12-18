@@ -56,6 +56,7 @@ struct EstadoAndroid {
     int alto = 0;
     bool activo = false;
     bool imguiActivo = false;
+    int punteroPrimarioImgui = -1;
     NucleoRuntimeJuego nucleo;
     std::string directorioDatos;
 };
@@ -183,31 +184,58 @@ void procesarEntradaTactil(android_app* app, EstadoAndroid& st) {
     for (uint64_t i = 0; i < ib->motionEventsCount; ++i) {
         const GameActivityMotionEvent& ev = ib->motionEvents[i];
         const int action = ev.action & AMOTION_EVENT_ACTION_MASK;
-        NucleoRuntimeJuego::AccionToque tipo = NucleoRuntimeJuego::AccionToque::Mover;
-        if (action == AMOTION_EVENT_ACTION_DOWN || action == AMOTION_EVENT_ACTION_POINTER_DOWN)
-            tipo = NucleoRuntimeJuego::AccionToque::Presionar;
-        else if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_POINTER_UP)
-            tipo = NucleoRuntimeJuego::AccionToque::Soltar;
-        else if (action == AMOTION_EVENT_ACTION_CANCEL)
-            tipo = NucleoRuntimeJuego::AccionToque::Cancelar;
+        const uint32_t actionIndex = static_cast<uint32_t>(
+            (ev.action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >>
+            AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT);
+        const bool esEventoDeUnPuntero =
+            action == AMOTION_EVENT_ACTION_POINTER_DOWN ||
+            action == AMOTION_EVENT_ACTION_POINTER_UP;
 
         for (uint32_t p = 0; p < ev.pointerCount; ++p) {
             const auto& ptr = ev.pointers[p];
             const float x = GameActivityPointerAxes_getX(&ptr);
             const float y = GameActivityPointerAxes_getY(&ptr);
+
+            NucleoRuntimeJuego::AccionToque tipo =
+                NucleoRuntimeJuego::AccionToque::Mover;
+            if (action == AMOTION_EVENT_ACTION_CANCEL) {
+                tipo = NucleoRuntimeJuego::AccionToque::Cancelar;
+            } else if (action == AMOTION_EVENT_ACTION_DOWN ||
+                       (action == AMOTION_EVENT_ACTION_POINTER_DOWN &&
+                        p == actionIndex)) {
+                tipo = NucleoRuntimeJuego::AccionToque::Presionar;
+            } else if (action == AMOTION_EVENT_ACTION_UP ||
+                       (action == AMOTION_EVENT_ACTION_POINTER_UP &&
+                        p == actionIndex)) {
+                tipo = NucleoRuntimeJuego::AccionToque::Soltar;
+            } else if (esEventoDeUnPuntero) {
+                tipo = NucleoRuntimeJuego::AccionToque::Mover;
+            }
+
             st.nucleo.inyectarToque(ptr.id, tipo, x, y);
-            if (io && p == 0) {
-                if (tipo == NucleoRuntimeJuego::AccionToque::Soltar ||
-                    tipo == NucleoRuntimeJuego::AccionToque::Cancelar) {
-                    io->AddMouseButtonEvent(0, false);
-                    io->AddMousePosEvent(-1e6f, -1e6f);
-                } else {
-                    io->AddMousePosEvent(x, y);
-                    if (tipo == NucleoRuntimeJuego::AccionToque::Presionar) {
-                        io->AddMouseButtonEvent(0, true);
+
+            if (io) {
+                if (tipo == NucleoRuntimeJuego::AccionToque::Presionar &&
+                    st.punteroPrimarioImgui < 0) {
+                    st.punteroPrimarioImgui = ptr.id;
+                }
+                if (ptr.id == st.punteroPrimarioImgui) {
+                    if (tipo == NucleoRuntimeJuego::AccionToque::Soltar ||
+                        tipo == NucleoRuntimeJuego::AccionToque::Cancelar) {
+                        io->AddMouseButtonEvent(0, false);
+                        io->AddMousePosEvent(-1e6f, -1e6f);
+                        st.punteroPrimarioImgui = -1;
+                    } else {
+                        io->AddMousePosEvent(x, y);
+                        if (tipo == NucleoRuntimeJuego::AccionToque::Presionar) {
+                            io->AddMouseButtonEvent(0, true);
+                        }
                     }
                 }
             }
+        }
+        if (action == AMOTION_EVENT_ACTION_CANCEL) {
+            st.punteroPrimarioImgui = -1;
         }
     }
     android_app_clear_motion_events(ib);

@@ -44,67 +44,15 @@ void GameScene::emitirParticulas(float deltaTime) {
 void GameScene::update(float value) {
     deltaTime = value;
 
-    if (managerGUI && !modoJuego && vigilanteEscena_) {
-        if (!start) {
-            if (gizmoInUse()) {
-                vigilanteEscena_->fijarCambiosSinGuardar(true);
-            }
-            if (editorController && editorController->getGestorComandos()) {
-                const std::size_t tamUndo =
-                    editorController->getGestorComandos()->cantidadDeshacer();
-                if (tamUndo != ultimoTamUndo_) {
-                    ultimoTamUndo_ = tamUndo;
-                    if (tamUndo > 0) vigilanteEscena_->fijarCambiosSinGuardar(true);
-                }
-            }
-            if (!vigilanteEscena_->tieneCambiosSinGuardar()) {
-                if (sceneRegistry && sceneRegistry->getRoot() &&
-                    sceneRegistry->getRoot()->isDirty()) {
-                    vigilanteEscena_->fijarCambiosSinGuardar(true);
-                } else if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
-                    for (auto* p = objs->first(); p != nullptr;
-                         p = (p != objs->last()) ? objs->next(p) : nullptr) {
-                        if (GameObject* o = p->getElement(); o && o->isDirty()) {
-                            vigilanteEscena_->fijarCambiosSinGuardar(true);
-                            break;
-                        }
-                    }
-                }
-            }
-        } else {
-            // En Depuracion (editor vivo con simulacion): registrar si el
-            // usuario modifico realmente algo para no pedir guardar en vano
-            // al cambiar de escena despues de salir sin haber editado.
-            if (gizmoInUse()) edicionEnDepuracion_ = true;
-            if (editorController && editorController->getGestorComandos()) {
-                const std::size_t tamUndo =
-                    editorController->getGestorComandos()->cantidadDeshacer();
-                if (tamUndo != ultimoTamUndo_) {
-                    ultimoTamUndo_ = tamUndo;
-                    edicionEnDepuracion_ = true;
-                }
-            }
-            if (!edicionEnDepuracion_) {
-                if (sceneRegistry && sceneRegistry->getRoot() &&
-                    sceneRegistry->getRoot()->isDirty()) {
-                    edicionEnDepuracion_ = true;
-                } else if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
-                    for (auto* p = objs->first(); p != nullptr;
-                         p = (p != objs->last()) ? objs->next(p) : nullptr) {
-                        if (GameObject* o = p->getElement(); o && o->isDirty()) {
-                            edicionEnDepuracion_ = true;
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        if (vigilanteEscena_->actualizarYDetectarCambioExterno(value)) {
-            if (!start && !vigilanteEscena_->tieneCambiosSinGuardar()) {
-                recargarEscenaDesdeDisco();
-            } else if (start) {
-                recargaExternaPendiente_ = true;
-            }
+    if (managerGUI && !modoJuego && rastreadorCambios_) {
+        const std::size_t tamUndo =
+            (editorController && editorController->getGestorComandos())
+                ? editorController->getGestorComandos()->cantidadDeshacer()
+                : 0;
+        if (rastreadorCambios_->actualizarFrame(value, start, gizmoInUse(),
+                                                tamUndo, sceneRegistry.get(),
+                                                getGameObjectsScene())) {
+            recargarEscenaDesdeDisco();
         }
     }
 
@@ -158,9 +106,15 @@ void GameScene::update(float value) {
         const bool porCambioEscena = cambiandoEscena_;
         if (!cambiandoEscena_) {
             simulacionEraModoJuego_ = modoJuego;
-            cambiosAntesDeSimulacion_ =
-                vigilanteEscena_ && vigilanteEscena_->tieneCambiosSinGuardar();
-            edicionEnDepuracion_ = false;
+            if (rastreadorCambios_) {
+                if (rastreadorCambios_->recargaExternaPendiente() &&
+                    !rastreadorCambios_->tieneCambiosSinGuardar()) {
+                    recargarEscenaDesdeDisco();
+                }
+                rastreadorCambios_->setCambiosAntesDeSimulacion(
+                    rastreadorCambios_->tieneCambiosSinGuardar());
+                rastreadorCambios_->setEdicionEnDepuracion(false);
+            }
             escenasJuego_.iniciar(fuenteEscenas_ ? fuenteEscenas_()
                                                  : CatalogoEscenasJuego::Catalogo{});
             // Al entrar en Play tambien llega CargarEscena (sin escena anterior).
@@ -170,15 +124,12 @@ void GameScene::update(float value) {
         cambiandoEscena_ = false;
         escenasJuego_.tomarPendiente();
         inputScripts.reset();
-        if (directorioSnapshot_.empty()) guardarSnapshotSimulacion();
-        // El historial de deshacer (Ctrl+Z) se conserva al entrar en Play:
-        // los comandos operan por ID estable y el snapshot restaura exactamente
-        // la escena previa con los mismos IDs al detener la simulacion.
-        // Feedback visual inmediato: aunque no haya nada que recompilar, se ve
-        // que "Activar" disparo la carga/verificacion de scripts.
-        overlayProgresoVisible_ = true;
-        overlayProgresoTimer_ = kOverlayProgresoMin;
-        overlayResultadoPendiente_ = true;
+        // El snapshot de simulacion solo existe en el editor para volver al
+        // estado previo al pulsar Stop/Reset; en el juego exportado no se crea.
+        if (managerGUI != nullptr && directorioSnapshot_.empty()) {
+            guardarSnapshotSimulacion();
+        }
+        compiladorScripts_.notificarInicioPlay();
         // Los campos de SerializeField que referencian GameObjects se guardan
         // por nombre; aca se configura el resolver hacia los objetos de ESTA
         // escena (valido mientras se construye el arbol de valores).
@@ -211,7 +162,8 @@ void GameScene::update(float value) {
         };
         MotorScript::inyectarServiciosScript(
             audioEngine.get(), sceneRegistry.get(), &inputScripts,
-            phisics.get(), editorController.get(), &estadoInterfaces_,
+            phisics.get(), editorController.get(),
+            interfazJuego_ ? &interfazJuego_->estadoInterfaces() : nullptr,
             &sistemaParticulas, fijarCamaraDesdeScript, this);
         conectarEscenasScript();
 
@@ -248,7 +200,10 @@ void GameScene::update(float value) {
             } else {
                 // La escena volvio exactamente al estado previo a Play: conservar
                 // el estado de guardado que tenia antes de simular.
-                if (!cambiosAntesDeSimulacion_) {
+                const bool cambiosPrevios =
+                    rastreadorCambios_ &&
+                    rastreadorCambios_->cambiosAntesDeSimulacion();
+                if (!cambiosPrevios) {
                     if (auto* objs = getGameObjectsScene(); objs && !objs->isEmpty()) {
                         for (auto* p = objs->first(); p != nullptr;
                              p = (p != objs->last()) ? objs->next(p) : nullptr) {
@@ -256,24 +211,29 @@ void GameScene::update(float value) {
                         }
                     }
                 }
-                if (vigilanteEscena_)
-                    vigilanteEscena_->fijarCambiosSinGuardar(cambiosAntesDeSimulacion_);
-                if (editorController && editorController->getGestorComandos())
-                    ultimoTamUndo_ =
-                        editorController->getGestorComandos()->cantidadDeshacer();
+                if (rastreadorCambios_) {
+                    rastreadorCambios_->fijarCambiosSinGuardar(cambiosPrevios);
+                    if (editorController && editorController->getGestorComandos()) {
+                        rastreadorCambios_->setUltimoTamUndo(
+                            editorController->getGestorComandos()->cantidadDeshacer());
+                    }
+                }
             }
         } else {
             // Depuracion en la misma escena: conservar arbol y ediciones del
             // usuario, resincronizar cuerpos y solo marcar sin guardar si hubo
             // cambios previos o ediciones durante la depuracion.
             if (editorController) editorController->registerSceneRigidBodies();
-            if (vigilanteEscena_) {
-                vigilanteEscena_->fijarCambiosSinGuardar(
-                    cambiosAntesDeSimulacion_ || edicionEnDepuracion_);
+            if (rastreadorCambios_) {
+                rastreadorCambios_->fijarCambiosSinGuardar(
+                    rastreadorCambios_->cambiosAntesDeSimulacion() ||
+                    rastreadorCambios_->edicionEnDepuracion());
             }
         }
-        cambiosAntesDeSimulacion_ = false;
-        edicionEnDepuracion_ = false;
+        if (rastreadorCambios_) {
+            rastreadorCambios_->setCambiosAntesDeSimulacion(false);
+            rastreadorCambios_->setEdicionEnDepuracion(false);
+        }
         escenasJuego_.terminar();
         cambiandoEscena_ = false;
         avisoCargaPendiente_ = false;
@@ -284,9 +244,9 @@ void GameScene::update(float value) {
         std::cout << "[escena] simulacion detenida: audio cortado, servicios "
                      "desconectados y scripts avisados con onStop"
                   << std::endl;
-        if (recargaExternaPendiente_ && vigilanteEscena_ &&
-            !vigilanteEscena_->tieneCambiosSinGuardar()) {
-            recargaExternaPendiente_ = false;
+        if (rastreadorCambios_ && rastreadorCambios_->recargaExternaPendiente() &&
+            !rastreadorCambios_->tieneCambiosSinGuardar()) {
+            rastreadorCambios_->setRecargaExternaPendiente(false);
             recargarEscenaDesdeDisco();
         }
     }
@@ -421,46 +381,23 @@ void GameScene::update(float value) {
         aplicarCambioEscenaPendiente();
     }
 
-    // Overlay de carga de scripts: mientras hay trabajo en cola se mantiene
-    // visible un minimo; al terminar deja un aviso breve con el resultado.
-    if (compilacionEnCurso_ && !overlayEnCursoPrev_)
-        overlayResultadoPendiente_ = true;
-    overlayEnCursoPrev_ = compilacionEnCurso_;
-
-    if (compilacionEnCurso_) {
-        overlayProgresoTimer_ = kOverlayProgresoMin;
-        overlayResultadoTimer_ = 0.0f;
-        overlayProgresoVisible_ = true;
-        overlayResultadoVisible_ = false;
-    } else if (overlayProgresoTimer_ > 0.0f) {
-        overlayProgresoTimer_ -= value;
-        if (overlayProgresoTimer_ <= 0.0f) {
-            overlayProgresoVisible_ = false;
-            if (overlayResultadoPendiente_) {
-                overlayResultadoTimer_ = kOverlayResultadoSeg;
-                overlayResultadoVisible_ = true;
-                overlayResultadoPendiente_ = false;
-            }
-        }
-    } else if (overlayResultadoTimer_ > 0.0f) {
-        overlayResultadoTimer_ -= value;
-        if (overlayResultadoTimer_ <= 0.0f) overlayResultadoVisible_ = false;
-    }
+    compiladorScripts_.actualizarOverlay(value);
 
     // Publicar el estado de la compilacion para la barra "Estado" (se dibuja
     // al final del frame, por eso el "Mostrar" de la cola es visible).
     if (managerGUI)
         managerGUI->getStatusBarGUI()->setEstadoCompilacion(
-            compilacionEnCurso_, cargaActual_, cargaHecha_, cargaTotal_,
-            resultadosCarga_, overlayProgresoVisible_,
-            overlayResultadoVisible_);
+            compiladorScripts_.enCurso(), compiladorScripts_.cargaActual(),
+            compiladorScripts_.cargaHecha(), compiladorScripts_.cargaTotal(),
+            compiladorScripts_.resultados(),
+            compiladorScripts_.overlayProgresoVisible(),
+            compiladorScripts_.overlayResultadoVisible());
     inputScripts.avanzarFrame();
 }
 
 void GameScene::registrarTeclaScript(int key, int action) {
     inputScripts.onKey(key, action);
-    // La interfaz web con foco (la que esta bajo el mouse) tambien la recibe.
-    overlayInterfaces_.tecla(key, action);
+    if (interfazJuego_) interfazJuego_->tecla(key, action);
 }
 
 void GameScene::registrarMouseScript(double x, double y) {

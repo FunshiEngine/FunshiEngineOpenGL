@@ -60,6 +60,10 @@ public:
 
     // Hot reload: true si el fuente en disco difiere del que fue compilado.
     static bool cambioElFuente(const ComportamientoCargado& c);
+    // Permite desactivar el hot reload (juegos exportados en produccion) para
+    // evitar consultas stat() sobre archivos fuente.
+    static void setHotReloadHabilitado(bool habilitado) noexcept;
+    static bool hotReloadHabilitado() noexcept;
 
     // Cierre de la aplicacion: apaga los backends (p. ej. DestroyJavaVM para
     // el JVM). Debe invocarse despues de descargar todos los comportamientos.

@@ -50,6 +50,7 @@ enum class TipoComando {
     Reproducir,   // clip (ruta), handle, volumen, bucle
     Detener,      // handle
     DetenerTodo,
+    LimpiarCacheEfectos,
     Volumen,      // volumen maestro
     PosicionSonido, // reposiciona un sonido activo (handle, x, y, z)
     PosicionListener, // reposiciona el listener (camara) para el audio 3D
@@ -155,6 +156,10 @@ void ejecutarComando(AudioEngine::Impl* imp, const Comando& c) {
             break;
         case TipoComando::DetenerTodo:
             imp->backend->detenerTodo();
+            imp->handleAId.clear();
+            break;
+        case TipoComando::LimpiarCacheEfectos:
+            imp->backend->limpiarCacheEfectos();
             imp->handleAId.clear();
             break;
         case TipoComando::Volumen:
@@ -322,6 +327,17 @@ void AudioEngine::detenerTodo() {
     c.tipo = TipoComando::DetenerTodo;
     {
         std::lock_guard<std::mutex> lock(impl_->mtx);
+        impl_->pila.push(std::move(c));
+    }
+    impl_->cv.notify_one();
+}
+
+void AudioEngine::limpiarCacheEfectos() {
+    Comando c;
+    c.tipo = TipoComando::LimpiarCacheEfectos;
+    {
+        std::lock_guard<std::mutex> lock(impl_->mtx);
+        impl_->archivosValidados.clear();
         impl_->pila.push(std::move(c));
     }
     impl_->cv.notify_one();

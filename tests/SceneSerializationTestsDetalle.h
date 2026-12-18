@@ -248,5 +248,8 @@ void scriptConservaReferenciasObjetoAlGuardar();
 void autoIndentacionEditorTexto();
 void colliderSoloConRigidBodyYCheckboxes();
 void transferenciaObjetosEntreEscenasApi();
+void formatoEscenaV2FramingYCompatibilidadV1();
+void eventBusHandlesSegurosYReentrancia();
+void colaboradoresGameSceneHeadless();
 
 #endif

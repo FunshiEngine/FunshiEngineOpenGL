@@ -30,6 +30,22 @@ struct CamaraEdicion {
     float fov = 45.0f;
     float orthoSize = 5.0f;
     int proyeccion = 0;
+
+    bool operator==(const CamaraEdicion& o) const noexcept {
+        return configurada == o.configurada &&
+               posicion[0] == o.posicion[0] &&
+               posicion[1] == o.posicion[1] &&
+               posicion[2] == o.posicion[2] &&
+               rotacion[0] == o.rotacion[0] &&
+               rotacion[1] == o.rotacion[1] &&
+               rotacion[2] == o.rotacion[2] &&
+               rotacion[3] == o.rotacion[3] &&
+               fov == o.fov && orthoSize == o.orthoSize &&
+               proyeccion == o.proyeccion;
+    }
+    bool operator!=(const CamaraEdicion& o) const noexcept {
+        return !(*this == o);
+    }
 };
 
 // Estado del editor que es propio de cada escena del proyecto: la camara
@@ -37,6 +53,14 @@ struct CamaraEdicion {
 struct EstadoEscenaEditor {
     int camaraActivaId = -1;
     CamaraEdicion camaraEdicion;
+
+    bool operator==(const EstadoEscenaEditor& o) const noexcept {
+        return camaraActivaId == o.camaraActivaId &&
+               camaraEdicion == o.camaraEdicion;
+    }
+    bool operator!=(const EstadoEscenaEditor& o) const noexcept {
+        return !(*this == o);
+    }
 };
 
 #endif // CAMARAEDICION_H

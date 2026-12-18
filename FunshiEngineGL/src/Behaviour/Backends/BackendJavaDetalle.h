@@ -85,6 +85,7 @@ typedef jint(JNICALL* FnCrearJavaVM)(JavaVM**, void**, void*);
 using namespace BackendJavaDetalle;
 
 std::string directorioCache();
+void limpiarCacheClasesJvm(JNIEnv* env);
 
 namespace {
 
@@ -392,6 +393,8 @@ void nativoInterfazNativaEstablecerVisible(JNIEnv*, jclass, jlong interfaz, jboo
 jboolean nativoInterfazNativaEstablecerTexto(JNIEnv* env, jclass, jlong interfaz, jstring idWidget, jstring texto);
 jboolean nativoInterfazNativaEstablecerVisibleWidget(JNIEnv* env, jclass, jlong interfaz, jstring idWidget, jboolean visible);
 jboolean nativoInterfazNativaBotonPulsado(JNIEnv* env, jclass, jlong interfaz, jstring idWidget);
+jboolean nativoInterfazNativaBotonSostiene(JNIEnv* env, jclass, jlong interfaz, jstring idWidget);
+jboolean nativoInterfazNativaBotonSobre(JNIEnv* env, jclass, jlong interfaz, jstring idWidget);
 jboolean nativoInterfazNativaEstablecerTamanoWidget(JNIEnv* env, jclass, jlong interfaz, jstring idWidget, jfloat w, jfloat h);
 jboolean nativoInterfazNativaEstablecerColorWidget(JNIEnv* env, jclass, jlong interfaz, jstring idWidget, jfloat r, jfloat g, jfloat b, jfloat a);
 jboolean nativoInterfazNativaEstablecerPosicionWidget(JNIEnv* env, jclass, jlong interfaz, jstring idWidget, jfloat x, jfloat y);
@@ -457,6 +460,10 @@ jboolean nativoInterfazEstadoFijar(JNIEnv* env, jclass, jlong ig, jstring clave,
 jstring nativoInterfazEstadoLeer(JNIEnv* env, jclass, jlong ig, jstring clave);
 jboolean nativoInterfazCapaBotonPulsado(JNIEnv* env, jclass, jlong ig,
                                         jstring idCapa, jstring idWidget);
+jboolean nativoInterfazCapaBotonSostiene(JNIEnv* env, jclass, jlong ig,
+                                         jstring idCapa, jstring idWidget);
+jboolean nativoInterfazCapaBotonSobre(JNIEnv* env, jclass, jlong ig,
+                                      jstring idCapa, jstring idWidget);
 jboolean nativoCargarEscena(JNIEnv* env, jclass, jstring nombre);
 jstring nativoEscenaActual(JNIEnv* env, jclass);
 jint nativoCantidadEscenas(JNIEnv*, jclass);

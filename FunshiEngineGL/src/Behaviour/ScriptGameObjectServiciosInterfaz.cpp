@@ -278,4 +278,31 @@ bool serviciosInterfazCapaBotonPulsado(const void* interfazGrafica,
     return c->sistemaNativo.fuePulsado(idWidget);
 }
 
+bool serviciosInterfazNativaBotonSostiene(const void* interfaz,
+                                          const char* idWidget) {
+    const Canvas* c = canvasDe(interfaz);
+    if (!c || !idWidget) return false;
+    return c->sistema().estaPulsado(idWidget);
+}
+
+bool serviciosInterfazCapaBotonSostiene(const void* interfazGrafica,
+                                        const char* idCapa,
+                                        const char* idWidget) {
+    const auto* ig = static_cast<const InterfazGrafica*>(interfazGrafica);
+    if (!ig || !idCapa || !idWidget) return false;
+    const CapaInterfaz* c = ig->buscarCapa(idCapa);
+    if (!c) return false;
+    return c->sistemaNativo.estaPulsado(idWidget);
+}
+
+bool serviciosInterfazCapaBotonSobre(const void* interfazGrafica,
+                                     const char* idCapa,
+                                     const char* idWidget) {
+    const auto* ig = static_cast<const InterfazGrafica*>(interfazGrafica);
+    if (!ig || !idCapa || !idWidget) return false;
+    const CapaInterfaz* c = ig->buscarCapa(idCapa);
+    if (!c) return false;
+    return c->sistemaNativo.estaSobre(idWidget);
+}
+
 }  // namespace MotorScript

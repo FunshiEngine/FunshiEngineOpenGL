@@ -185,16 +185,17 @@ void GameScene::prepararEscenaCargadaJuego(int camaraActivaId, bool preservarEst
                                    &events, preservarEstado);
         selecteableGUI->setReturnableEntity(nullptr);
     }
-    requestedActiveCamera = nullptr;
-    activeCameraObject = nullptr;
-    activeCamera = nullptr;
-    contadorCamaras = 0;
+    if (camaras_) {
+        camaras_->limpiarCacheCamaraActiva();
+        camaras_->reiniciarContadorCamaras();
+    }
     setActiveCameraById(camaraActivaId);
     getGameObjectsScene();
 }
 
 bool GameScene::cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena) {
     if (!sceneSerializer || !archivosEscenaExisten(escena)) return false;
+    if (sceneRenderer) sceneRenderer->limpiarCachesEscena();
     sceneSerializer->load(escena.rutaBBDD, escena.rutaDir);
     // Como al abrirla en el editor: el manifiesto de assets manda sobre las
     // rutas del .db (en el juego exportado no hay manifiesto).
@@ -262,10 +263,12 @@ void GameScene::aplicarCambioEscenaPendiente() {
         }
         for (GameObject* go : objetosALlevarEscena_) agregarCandidato(go);
 
+        GameObject* camaraActivaObj =
+            camaras_ ? camaras_->getActiveCameraObject() : nullptr;
         for (GameObject* go : ordenCandidatos) {
             if (esDescendienteDeAlguno(go, conjuntoTransferir)) continue;
-            if (activeCameraObject && subarbolContiene(go, activeCameraObject))
-                camaraTransferida = activeCameraObject;
+            if (camaraActivaObj && subarbolContiene(go, camaraActivaObj))
+                camaraTransferida = camaraActivaObj;
             quitarRigidBodiesDeSubarbol(go, phisics.get());
             SubarbolTransferido item;
             item.objetos = sceneRegistry->takeSubtree(go);
@@ -318,7 +321,9 @@ void GameScene::aplicarCambioEscenaPendiente() {
 void GameScene::avisarEscenaCargadaSiCorresponde() {
     // Cuando no queda nada por compilar, el recorrido de este frame ya llamo
     // a onStart de todos los scripts de la escena.
-    if (!avisoCargaPendiente_ || compilacionEnCurso_ || !colaCompilacion_.empty()) return;
+    if (!avisoCargaPendiente_ || compiladorScripts_.enCurso() ||
+        !compiladorScripts_.colaVacia())
+        return;
     avisoCargaPendiente_ = false;
     AvisosEscenaScript::Datos aviso;
     aviso.aviso = AvisosEscenaScript::Aviso::CargarEscena;

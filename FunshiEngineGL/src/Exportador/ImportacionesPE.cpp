@@ -160,10 +160,12 @@ std::vector<std::string> ImportacionesPE::leer(
 
 std::vector<std::string> ImportacionesPE::leer(
     const std::string& rutaEjecutable) {
-    std::ifstream archivo(rutaEjecutable, std::ios::binary);
+    std::ifstream archivo(rutaEjecutable, std::ios::binary | std::ios::ate);
     if (!archivo) return {};
-    const std::vector<unsigned char> datos(
-        (std::istreambuf_iterator<char>(archivo)),
-        std::istreambuf_iterator<char>());
+    const std::streamsize tam = archivo.tellg();
+    if (tam <= 0) return {};
+    std::vector<unsigned char> datos(static_cast<std::size_t>(tam));
+    archivo.seekg(0, std::ios::beg);
+    if (!archivo.read(reinterpret_cast<char*>(datos.data()), tam)) return {};
     return leer(datos);
 }

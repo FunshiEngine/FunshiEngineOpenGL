@@ -288,6 +288,26 @@ jboolean nativoInterfazNativaBotonPulsado(JNIEnv* env, jclass, jlong interfaz,
                : JNI_FALSE;
 }
 
+jboolean nativoInterfazNativaBotonSostiene(JNIEnv* env, jclass, jlong interfaz,
+                                           jstring idWidget) {
+    if (!idWidget) return JNI_FALSE;
+    const std::string id = leerCadena(env, idWidget);
+    return MotorScript::tablaServicios()->interfazNativaBotonSostiene(
+               comoObjeto(interfaz), id.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoInterfazNativaBotonSobre(JNIEnv* env, jclass, jlong interfaz,
+                                        jstring idWidget) {
+    if (!idWidget) return JNI_FALSE;
+    const std::string id = leerCadena(env, idWidget);
+    return MotorScript::tablaServicios()->interfazNativaBotonSobre(
+               comoObjeto(interfaz), id.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
 jboolean nativoInterfazNativaEstablecerTamanoWidget(JNIEnv* env, jclass,
                                                     jlong interfaz,
                                                     jstring idWidget, jfloat w,
@@ -564,6 +584,28 @@ jboolean nativoInterfazCapaBotonPulsado(JNIEnv* env, jclass, jlong ig,
     const std::string c = leerCadena(env, idCapa);
     const std::string w = leerCadena(env, idWidget);
     return MotorScript::tablaServicios()->interfazCapaBotonPulsado(
+               comoObjeto(ig), c.c_str(), w.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoInterfazCapaBotonSostiene(JNIEnv* env, jclass, jlong ig,
+                                         jstring idCapa, jstring idWidget) {
+    if (!idCapa || !idWidget) return JNI_FALSE;
+    const std::string c = leerCadena(env, idCapa);
+    const std::string w = leerCadena(env, idWidget);
+    return MotorScript::tablaServicios()->interfazCapaBotonSostiene(
+               comoObjeto(ig), c.c_str(), w.c_str())
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+jboolean nativoInterfazCapaBotonSobre(JNIEnv* env, jclass, jlong ig,
+                                      jstring idCapa, jstring idWidget) {
+    if (!idCapa || !idWidget) return JNI_FALSE;
+    const std::string c = leerCadena(env, idCapa);
+    const std::string w = leerCadena(env, idWidget);
+    return MotorScript::tablaServicios()->interfazCapaBotonSobre(
                comoObjeto(ig), c.c_str(), w.c_str())
                ? JNI_TRUE
                : JNI_FALSE;

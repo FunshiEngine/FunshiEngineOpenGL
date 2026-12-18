@@ -26,6 +26,7 @@
 
 #include "../Configuracion/EditorConfig.h"
 #include "LayoutInterfazProyecto.h"
+#include "VigilanteArchivosMemory.h"
 #include "../Scenes/Indice/CatalogoEscenasJuego.h"
 #include "../Scenes/Indice/IndiceEscenas.h"
 
@@ -82,9 +83,9 @@ public:
     // escena (Audio/interfaces) antes del primer frame.
     void prepararProyectoAlArrancar();
 
-    // Ctrl+S y cierre de la app: escena (binarios + manifiesto), config general
-    // y config del proyecto. Sin proyecto no toca nada.
-    void guardarProyectoCompleto();
+    // Ctrl+S (forzarGuardarEscena=true) y cierre de la app (false: solo guarda
+    // la escena si tiene cambios sin guardar, evitando pisar ediciones externas).
+    void guardarProyectoCompleto(bool forzarGuardarEscena = true);
 
     // Orquesta el flujo del menu: si el usuario pidio renombrar una carpeta
     // (click derecho -> Editar nombre), elegir un proyecto del listado (Abrir)
@@ -133,13 +134,15 @@ public:
     bool borrarEscena(const std::string& id, std::string& error);
     bool marcarEscenaInicial(const std::string& id, std::string& error);
     void fijarAlCambiarEscena(std::function<void()> cb) { alCambiarEscena_ = std::move(cb); }
-    // Vuelve a leer el indice si otro programa (la CLI o el MCP) lo cambio en
-    // disco. Si borraron la escena abierta, abre la inicial sin guardar. Mira
-    // el archivo como mucho una vez por segundo; con el juego en marcha espera.
-    void revisarIndiceEscenasExterno();
-    // Escenas del proyecto para el juego en marcha (Play): nombre, archivos y
-    // camara activa de cada una, con la abierta como actual.
-    CatalogoEscenasJuego::Catalogo catalogoJuego() const;
+    // Revisa cambios externos en Memory/Escenas.json y
+    // Memory/ConfiguracionProyecto.json usando VigilanteArchivosMemory sin
+    // syscalls por frame; durante Play difiere la aplicacion hasta salir.
+    void revisarArchivosExternosProyecto(float dt);
+    void revisarIndiceEscenasExterno() { revisarArchivosExternosProyecto(0.016f); }
+    void notificarConfigProyectoGuardada() { recordarSelloConfig(); }
+    // Escenas del proyecto para el juego en marcha (Play): refresca indice y
+    // configuracion desde disco si cambiaron externamente.
+    CatalogoEscenasJuego::Catalogo catalogoJuego();
     // Abrir un proyecto como juego: arranca en la escena inicial y no en la
     // ultima abierta en el editor.
     void fijarArrancarEnEscenaInicial(bool inicial) noexcept { arrancarEnInicial_ = inicial; }
@@ -158,12 +161,14 @@ private:
     bool arrancarEnInicial_ = false;
     IndiceEscenas::Indice indice_ = IndiceEscenas::porDefecto();
     std::string escenaActualId_ = IndiceEscenas::kIdPrincipal;
-    // Ultima version del indice que leyo o escribio el editor (fecha de
-    // modificacion; vacio si no hay archivo) y cuando se miro por ultima vez.
-    std::filesystem::file_time_type selloIndice_{};
-    bool hayArchivoIndice_ = false;
-    std::chrono::steady_clock::time_point ultimaRevisionIndice_{};
+    VigilanteArchivosMemory vigilanteMemory_;
+    bool configExternaPendiente_ = false;
+    bool indiceExternoPendiente_ = false;
+    void configurarVigilanteMemory();
     void recordarSelloIndice();
+    void recordarSelloConfig();
+    bool refrescarIndiceDesdeDiscoSiCambio();
+    void aplicarConfigExternaEnEditor();
     // Lee el indice del proyecto actual y elige la escena a abrir: la ultima
     // abierta si sigue en el indice, si no la inicial.
     void cargarIndiceEscenas();

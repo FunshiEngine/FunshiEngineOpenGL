@@ -42,8 +42,12 @@ void EditorController::notificarCambioSeleccion(GameObject* anteriorPrimario) {
         clearGizmoTarget();
         clearGuiaEje();
     }
-    if (events)
-        events->publish({SceneEventType::ObjectSelected, selected, nullptr});
+    if (events) {
+        events->publish({SceneEventType::ObjectSelected,
+                         selected ? selected->getHandle() : ObjetoHandle{},
+                         ObjetoHandle{},
+                         selected ? selected->getId() : -1});
+    }
 }
 
 void EditorController::selectObject(GameObject* object) {

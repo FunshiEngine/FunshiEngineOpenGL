@@ -168,3 +168,70 @@ void DockSpaceInterface::repararVentanasFlotantes() {
         ultimoDockValido_[nombre] = destino;
     }
 }
+
+void DockSpaceInterface::capturarEstadoTabs() {
+    tabsGuardadasPorNodo_.clear();
+    ventanaConFocoId_ = 0;
+    if (!GImGui) return;
+    ImGuiContext& g = *GImGui;
+    ImGuiDockNode* root = ImGui::DockBuilderGetNode(dockspaceId);
+    if (root) {
+        for (int n = 0; n < g.DockContext.Nodes.Data.Size; ++n) {
+            auto* node =
+                static_cast<ImGuiDockNode*>(g.DockContext.Nodes.Data[n].val_p);
+            if (!node || !node->IsLeafNode() || node->SelectedTabId == 0) {
+                continue;
+            }
+            ImGuiDockNode* ancestor = node;
+            while (ancestor->ParentNode) ancestor = ancestor->ParentNode;
+            if (ancestor == root) {
+                tabsGuardadasPorNodo_[node->ID] = node->SelectedTabId;
+            }
+        }
+    }
+    if (g.NavWindow && !(g.NavWindow->Flags & ImGuiWindowFlags_Popup) &&
+        !(g.NavWindow->Flags & ImGuiWindowFlags_Modal)) {
+        ventanaConFocoId_ = g.NavWindow->ID;
+    }
+}
+
+void DockSpaceInterface::solicitarRestaurarEstadoTabs() noexcept {
+    if (!tabsGuardadasPorNodo_.empty() || ventanaConFocoId_ != 0) {
+        framesRestaurarTabs_ = 2;
+    }
+}
+
+void DockSpaceInterface::cancelarRestauracionTabs() noexcept {
+    framesRestaurarTabs_ = 0;
+}
+
+void DockSpaceInterface::aplicarRestauracionTabsSiPendiente() {
+    if (framesRestaurarTabs_ <= 0 || !GImGui) return;
+    if (ImGui::GetTopMostAndVisiblePopupModal() != nullptr) return;
+
+    for (const auto& par : tabsGuardadasPorNodo_) {
+        ImGuiDockNode* node = ImGui::DockBuilderGetNode(par.first);
+        if (!node || !node->IsLeafNode()) continue;
+        bool tabPresente = false;
+        for (int i = 0; i < node->Windows.Size; ++i) {
+            if (node->Windows[i] && node->Windows[i]->TabId == par.second) {
+                tabPresente = true;
+                break;
+            }
+        }
+        if (!tabPresente) continue;
+        node->SelectedTabId = par.second;
+        if (node->TabBar != nullptr) {
+            node->TabBar->SelectedTabId = par.second;
+            node->TabBar->NextSelectedTabId = par.second;
+        }
+    }
+
+    if (ventanaConFocoId_ != 0) {
+        if (ImGuiWindow* win = ImGui::FindWindowByID(ventanaConFocoId_)) {
+            if (win->WasActive) ImGui::FocusWindow(win);
+        }
+    }
+
+    --framesRestaurarTabs_;
+}

@@ -20,6 +20,8 @@
 #define MESH_H
 
 #include <array>
+#include <atomic>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -47,6 +49,12 @@ struct SubMalla {
 // sube a VBO/VAO. Ademas de vertices/normales/UVs, guarda el marco tangente
 // (tangente + bitangente por vertice) para normal mapping en el shader.
 struct Mesh {
+    static std::uint64_t generarIdInstancia() noexcept {
+        static std::atomic<std::uint64_t> contador{1};
+        return contador.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    std::uint64_t idInstancia = generarIdInstancia();
     std::string name;
     std::vector<vec3> vertices;
     std::vector<vec3> normals;

@@ -74,14 +74,27 @@ void ExportDialog::aplicarValoresPorDefectoProyecto() {
 }
 
 void ExportDialog::refrescarDispositivosAndroid() {
-    dispositivosAndroid_.clear();
-    for (const auto& d : GestorToolchains::global().listarDispositivosAdb()) {
-        if (d.estadoAdb == "device") {
-            dispositivosAndroid_.push_back(d);
-        }
+    auto estado = adbAsync_;
+    {
+        std::lock_guard<std::mutex> lock(estado->mtx);
+        if (estado->consultando) return;
+        estado->consultando = true;
     }
-    if (dispositivoAndroidIdx_ >= static_cast<int>(dispositivosAndroid_.size())) {
-        dispositivoAndroidIdx_ = 0;
+    const bool encolada = MotorHilos::compartido().encolar([estado]() {
+        std::vector<DispositivoAndroid> activos;
+        for (const auto& d : GestorToolchains::global().listarDispositivosAdb()) {
+            if (d.estadoAdb == "device") {
+                activos.push_back(d);
+            }
+        }
+        std::lock_guard<std::mutex> lock(estado->mtx);
+        estado->dispositivos = std::move(activos);
+        estado->listo = true;
+        estado->consultando = false;
+    });
+    if (!encolada) {
+        std::lock_guard<std::mutex> lock(estado->mtx);
+        estado->consultando = false;
     }
     dispositivosConsultados_ = true;
 }
@@ -98,6 +111,7 @@ void ExportDialog::seleccionarPlataformaAndroid(bool desplegarAlFinalizar) {
         std::snprintf(nombreProyectoExportado_, sizeof(nombreProyectoExportado_),
                       "%sAndroid", proyectoActual_.c_str());
     }
+    desplegarCuandoHayaDispositivo_ = desplegarAlFinalizar;
     refrescarDispositivosAndroid();
     androidModoDebug_ = true;
     androidGenerarAab_ = false;
@@ -581,6 +595,28 @@ void ExportDialog::encolarFinalizado(bool exito, const std::string& msg) {
 
 // Procesar colas en hilo UI
 void ExportDialog::procesarColas() {
+    if (adbAsync_) {
+        bool actualizar = false;
+        std::vector<DispositivoAndroid> nuevos;
+        {
+            std::lock_guard<std::mutex> lock(adbAsync_->mtx);
+            if (adbAsync_->listo) {
+                nuevos = std::move(adbAsync_->dispositivos);
+                adbAsync_->listo = false;
+                actualizar = true;
+            }
+        }
+        if (actualizar) {
+            dispositivosAndroid_ = std::move(nuevos);
+            if (dispositivoAndroidIdx_ >= static_cast<int>(dispositivosAndroid_.size())) {
+                dispositivoAndroidIdx_ = 0;
+            }
+            if (desplegarCuandoHayaDispositivo_) {
+                androidDesplegarAlFinalizar_ = !dispositivosAndroid_.empty();
+                desplegarCuandoHayaDispositivo_ = false;
+            }
+        }
+    }
     std::lock_guard<std::mutex> lock(mtx_);
     while (!logQueue_.empty()) {
         estado_.registrarLog(logQueue_.front().msg);

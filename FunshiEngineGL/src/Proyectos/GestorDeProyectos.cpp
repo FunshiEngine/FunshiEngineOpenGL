@@ -25,6 +25,10 @@
 #include "../GUI/MenusGUI/MenuGUI.h"
 #include "../GUI/WindowNames.h"
 #include "../Scenes/GameScene.h"
+#include "../Scenes/Editor/EditorController.h"
+#include "../Audio/AudioEngine.h"
+#include "../Objetos/PrefabLibrary.h"
+#include "../Objetos/TagRegistry.h"
 #include "../Scenes/Serializacion/RutasReescritura.h"
 #include "../GUI/MenusGUI/TextosImportar.h"
 #include "../Configuracion/ProjectManager.h"
@@ -63,6 +67,7 @@ void GestorDeProyectos::prepararProyectoAlArrancar() {
     // proyecto pedido.
     config_.cargarProyecto(proyectoActual_);
     cargarIndiceEscenas();
+    gui_->setDimensionProyecto(config_.datos().dimension);
     gui_->configurarProyecto(proyectoActual_);
     // Estructura del proyecto y puntero del creador a Memory/Interfaces
     // (debe correr antes del primer frame).
@@ -75,7 +80,7 @@ void GestorDeProyectos::prepararProyectoAlArrancar() {
     if (alCambiarProyecto_) alCambiarProyecto_();
 }
 
-void GestorDeProyectos::guardarProyectoCompleto() {
+void GestorDeProyectos::guardarProyectoCompleto(bool forzarGuardarEscena) {
     if (proyectoActual_.empty()) {
         // Sin proyecto abierto no hay nada que guardar, pero el aviso tiene que
         // llegar: antes se salia en silencio y Ctrl+S parecia no hacer nada.
@@ -84,8 +89,13 @@ void GestorDeProyectos::guardarProyectoCompleto() {
             status->mostrarMensaje(Localizacion::tr(Texto::NoHayProyectoAbiertoNada));
         return;
     }
-    // Escena completa: binarios (.db) + manifiesto de assets (JSON).
-    scene_->saveScene(prefijoEscenaActual());
+    // Escena completa: binarios (.db) + manifiesto de assets (JSON). Al cerrar
+    // la aplicacion (forzarGuardarEscena == false) solo se escribe si el editor
+    // realmente tiene cambios locales sin guardar, para no sobrescribir cambios
+    // externos recientes.
+    if (forzarGuardarEscena || scene_->tieneCambiosSinGuardar()) {
+        scene_->saveScene(prefijoEscenaActual());
+    }
     // Se recogen los valores actuales (menu, ventanas, gizmo) tal como se
     // hace al salir: pudieron cambiar en la sesion.
     EditorConfig::Datos& cfg = config_.datos();
@@ -103,8 +113,10 @@ void GestorDeProyectos::guardarProyectoCompleto() {
     cfg.perfilesAtajos = menu_->getPerfilesAtajos();
     cfg.atajosEditor = cfg.perfilesAtajos.global3D;
     config_.guardarGeneral();
-    if (!cfg.nombreProyecto.empty())
+    if (!cfg.nombreProyecto.empty()) {
         config_.guardarProyecto(cfg.nombreProyecto);
+        recordarSelloConfig();
+    }
     // Mostrar mensaje en la barra de estado
     if (auto* status = gui_->getStatusBarGUI())
         status->mostrarMensaje(Localizacion::tr(Texto::ProyectoGuardadoCtrlS));
@@ -375,6 +387,7 @@ void GestorDeProyectos::guardarEstadoActivo() {
     config_.datos().camaraEdicion = scene_->obtenerEstadoCamaraEdicion();
     config_.datos().estadoVentanas = gui_->obtenerEstadosVentanas();
     config_.guardarProyecto(proyectoActual_);
+    recordarSelloConfig();
 }
 
 void GestorDeProyectos::entrar(const std::string& destino) {
@@ -391,9 +404,18 @@ void GestorDeProyectos::entrar(const std::string& destino) {
     // nuevas guardan rutas relativas a ella.
     EditorConfig::fijarRaizAssets(EditorConfig::directorioSrc(proyectoActual_));
     EditorConfig::asegurarEstructuraProyecto(proyectoActual_);
+    // Limpiar estado global/caches del proyecto anterior antes de cargar el
+    // nuevo proyecto para evitar contaminacion cruzada.
+    TagRegistry::reiniciarPorDefecto();
+    if (EditorController* ec = scene_->getEditorController()) {
+        if (PrefabLibrary* prefabs = ec->getPrefabLibrary()) {
+            prefabs->limpiar();
+        }
+    }
+    if (AudioEngine* audio = scene_->getAudioEngine()) {
+        audio->limpiarCacheEfectos();
+    }
     gui_->configurarProyecto(proyectoActual_);
-    // Actualizar proyecto actual en el menu bar para exportación.
-    reflejarProyectoEnMenuBar();
     // Completar la estructura del proyecto entrante.
     scene_->configurarProyecto(proyectoActual_);
     config_.datos().nombreProyecto = proyectoActual_;
@@ -408,6 +430,7 @@ void GestorDeProyectos::entrar(const std::string& destino) {
     // ventanas no están en g.Windows y nacen flotando (se separan del dock).
     config_.cargarProyecto(proyectoActual_);
     cargarIndiceEscenas();
+    gui_->setDimensionProyecto(config_.datos().dimension);
     gui_->restaurarEstadosVentanas(config_.datos().estadoVentanas);
     enfocarVistaEscenaAlEntrar();
     // La dimension recien se conoce con la config cargada.

@@ -41,7 +41,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 30;
+constexpr int versionRuntimeScript = 31;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -684,6 +684,15 @@ struct ScriptServices {
     int (*eventoCantidadSuscriptores)(const char* nombre);
     // true si el handle corresponde a un GameObject vivo en la escena actual.
     bool (*objetoValido)(const void* objeto);
+
+    // --- v25 (runtime v31): boton mantenido en UI nativa y capas ---
+    // true mientras algun puntero (raton o dedo tactil) mantiene pulsado el
+    // boton del Canvas o de la capa nativa/Kotlin de InterfazGrafica.
+    bool (*interfazNativaBotonSostiene)(const void* interfaz, const char* idWidget);
+    bool (*interfazCapaBotonSostiene)(const void* interfazGrafica,
+                                      const char* idCapa, const char* idWidget);
+    bool (*interfazCapaBotonSobre)(const void* interfazGrafica,
+                                   const char* idCapa, const char* idWidget);
 
     // Version de la tabla (siempre al final).
     int version;

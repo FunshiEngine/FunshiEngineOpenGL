@@ -75,7 +75,7 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
     // rellena las normales que faltan, de modo que esto solo deberia tocar a
     // mallas construidas a mano).
     if (!mesh || mesh->isEmpty() || !mesh->hasNormals()) {
-        if (mesh && mallasSinNormales_.insert(mesh).second) {
+        if (mesh && mallasSinNormales_.insert(mesh->idInstancia).second) {
             std::cerr << "[MeshRenderer] Malla '" << mesh->name
                       << "' sin normales por vertice: no se dibuja. Use "
                          "Mesh::computeNormals() para generarlas."
@@ -168,7 +168,8 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
 // malla no se puede dibujar.
 const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
     if (!mesh) return nullptr;
-    auto it = gpu_.find(mesh);
+    const std::uint64_t idMesh = mesh->idInstancia;
+    auto it = gpu_.find(idMesh);
     if (it != gpu_.end()) return it->second.get();
 
     if (!backend_) return nullptr;
@@ -204,7 +205,7 @@ const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
                 mesh->indices.empty() ? nullptr : &mesh->indices[0],
                 mesh->indices.size(),
                 boneIdsPtr, boneIdCount, boneWeightsPtr, boneWeightCount);
-    it = gpu_.emplace(mesh, std::move(gpu)).first;
+    it = gpu_.emplace(idMesh, std::move(gpu)).first;
     return it->second.get();
 }
 

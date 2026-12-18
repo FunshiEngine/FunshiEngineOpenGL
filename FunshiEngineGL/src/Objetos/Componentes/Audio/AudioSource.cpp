@@ -23,30 +23,120 @@
 #include "../../GameObject.h"
 #include "Herramientas/LimitesSerializacion.h"
 
+#include <cstdint>
 #include <iostream>
+
+namespace {
+constexpr std::uint32_t kAudioMagic = 0x31445541u; // "AUD1"
+constexpr std::uint32_t kAudioVersion = 1u;
+constexpr std::uint32_t kTagMagicTrailer = 0x31474154u; // "TAG1"
+
+// Detecta si en una escena v1 legacy los bytes siguientes pertenecen al
+// trailer de tag o al nombre del siguiente componente, evitando consumir su
+// primer byte como campo `espacial`.
+bool siguenBytesDeOtroBloqueLegacy(std::ifstream& file) {
+    const std::streampos pos = file.tellg();
+    if (pos == std::streampos(-1)) return false;
+
+    std::uint32_t prefijo = 0u;
+    file.read(reinterpret_cast<char*>(&prefijo), sizeof(prefijo));
+    if (file && prefijo == kTagMagicTrailer) {
+        file.seekg(pos);
+        return true;
+    }
+
+    file.clear();
+    file.seekg(pos);
+    std::size_t posibleLen = 0;
+    file.read(reinterpret_cast<char*>(&posibleLen), sizeof(posibleLen));
+    if (file && posibleLen >= 3 && posibleLen <= 64) {
+        char primero = 0;
+        file.read(&primero, 1);
+        if (file && primero >= 'A' && primero <= 'Z') {
+            file.seekg(pos);
+            return true;
+        }
+    }
+
+    file.clear();
+    file.seekg(pos);
+    return false;
+}
+} // namespace
 
 void AudioSource::serializeComponent(std::ofstream* file) {
     if (!file || !file->is_open()) return;
-    // La ruta del archivo se persiste relativa a la raiz de assets del
-    // proyecto (src<nombre>): asi la escena sigue valida al mover o renombrar
-    // el proyecto entero.
     const std::string rutaGuardada = EditorConfig::relativizarRuta(rutaClip);
-    const std::size_t len = rutaGuardada.size();
+    const std::uint32_t len = static_cast<std::uint32_t>(rutaGuardada.size());
+    const std::uint32_t payloadLen =
+        static_cast<std::uint32_t>(sizeof(len) + len + sizeof(float) + 3u);
+
+    file->write(reinterpret_cast<const char*>(&kAudioMagic),
+                sizeof(kAudioMagic));
+    file->write(reinterpret_cast<const char*>(&kAudioVersion),
+                sizeof(kAudioVersion));
+    file->write(reinterpret_cast<const char*>(&payloadLen), sizeof(payloadLen));
+
     file->write(reinterpret_cast<const char*>(&len), sizeof(len));
-    if (len > 0)
+    if (len > 0u) {
         file->write(rutaGuardada.data(), static_cast<std::streamsize>(len));
+    }
     file->write(reinterpret_cast<const char*>(&volume), sizeof(float));
-    file->write(reinterpret_cast<const char*>(&loop), sizeof(bool));
-    file->write(reinterpret_cast<const char*>(&reproduccionAutomatica),
-                sizeof(bool));
-    file->write(reinterpret_cast<const char*>(&espacial), sizeof(bool));
+    const std::uint8_t bLoop = loop ? 1u : 0u;
+    const std::uint8_t bAuto = reproduccionAutomatica ? 1u : 0u;
+    const std::uint8_t bEsp = espacial ? 1u : 0u;
+    file->write(reinterpret_cast<const char*>(&bLoop), sizeof(bLoop));
+    file->write(reinterpret_cast<const char*>(&bAuto), sizeof(bAuto));
+    file->write(reinterpret_cast<const char*>(&bEsp), sizeof(bEsp));
 }
 
 void AudioSource::deserializeComponent(std::ifstream* file) {
     if (!file || !file->is_open()) return;
+    const std::streampos inicio = file->tellg();
+    std::uint32_t magic = 0u;
+    file->read(reinterpret_cast<char*>(&magic), sizeof(magic));
+    if (*file && magic == kAudioMagic) {
+        std::uint32_t version = 0u;
+        std::uint32_t payloadLen = 0u;
+        file->read(reinterpret_cast<char*>(&version), sizeof(version));
+        file->read(reinterpret_cast<char*>(&payloadLen), sizeof(payloadLen));
+        if (!*file || version < 1u || payloadLen < sizeof(std::uint32_t)) {
+            file->setstate(std::ios::failbit);
+            return;
+        }
+        const std::streampos posDatos = file->tellg();
+        std::uint32_t len = 0u;
+        file->read(reinterpret_cast<char*>(&len), sizeof(len));
+        if (!*file || len > LimitesSerializacion::kRuta) {
+            file->setstate(std::ios::failbit);
+            return;
+        }
+        if (len > 0u) {
+            rutaClip.resize(len);
+            file->read(rutaClip.data(), static_cast<std::streamsize>(len));
+        } else {
+            rutaClip.clear();
+        }
+        rutaClip = EditorConfig::absolutizarRuta(rutaClip);
+        file->read(reinterpret_cast<char*>(&volume), sizeof(float));
+        std::uint8_t bLoop = 0u;
+        std::uint8_t bAuto = 0u;
+        std::uint8_t bEsp = 0u;
+        file->read(reinterpret_cast<char*>(&bLoop), sizeof(bLoop));
+        file->read(reinterpret_cast<char*>(&bAuto), sizeof(bAuto));
+        file->read(reinterpret_cast<char*>(&bEsp), sizeof(bEsp));
+        loop = bLoop != 0u;
+        reproduccionAutomatica = bAuto != 0u;
+        espacial = bEsp != 0u;
+        if (posDatos != std::streampos(-1)) {
+            file->seekg(posDatos + static_cast<std::streamoff>(payloadLen));
+        }
+        return;
+    }
+
+    file->clear();
+    file->seekg(inicio);
     std::size_t len = 0;
-    // La ruta la controla el archivo: sin cota, un valor enorme hace que la
-    // reserva lance `std::length_error` y el motor aborte.
     if (!LimitesSerializacion::leerLongitud(*file, len,
                                             LimitesSerializacion::kRuta, 1,
                                             0)) {
@@ -61,14 +151,16 @@ void AudioSource::deserializeComponent(std::ifstream* file) {
     } else {
         rutaClip.clear();
     }
-    // Escena nueva: relativa a la raiz de assets; sin raiz (sin proyecto) la
-    // ruta se queda como esta.
     rutaClip = EditorConfig::absolutizarRuta(rutaClip);
     file->read(reinterpret_cast<char*>(&volume), sizeof(float));
     file->read(reinterpret_cast<char*>(&loop), sizeof(bool));
     file->read(reinterpret_cast<char*>(&reproduccionAutomatica), sizeof(bool));
-    // `espacial` se agrego despues: las escenas viejas no lo traen, y en ese
-    // caso se conserva el comportamiento historico (sonido global/2D).
+    if (file->peek() == std::char_traits<char>::eof() ||
+        siguenBytesDeOtroBloqueLegacy(*file)) {
+        file->clear();
+        espacial = false;
+        return;
+    }
     bool e = false;
     file->read(reinterpret_cast<char*>(&e), sizeof(bool));
     if (file->fail()) {

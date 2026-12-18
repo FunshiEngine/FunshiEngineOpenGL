@@ -92,7 +92,9 @@ bool GestorDeArchivos::setTreeFilePath(const std::string& path, std::string name
     Position<File*>* rootPosition = newTree->createRoot(root);
     auto* original = treeFilePath;
     treeFilePath = newTree;
-    recorrerDir(path, rootPosition);
+    if (!path.empty()) {
+        recorrerDir(path, rootPosition);
+    }
     if (!compareTreesByPath(original, newTree)) {
         folderActual = rootPosition;
         // Liberar el arbol reemplazado junto a sus File*.

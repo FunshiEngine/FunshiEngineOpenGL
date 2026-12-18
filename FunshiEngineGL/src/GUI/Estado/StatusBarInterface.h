@@ -22,7 +22,11 @@
 #include "../GeneralUserInterface.h"
 #include "../../Behaviour/ScriptRuntime.h"
 #include "LineasConsola.h"
+#include <chrono>
+#include <cstdint>
 #include <filesystem>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -42,7 +46,15 @@ private:
     std::size_t total_ = 0;
     std::vector<ScriptRuntime::ResultadoCarga> resultados_;
     bool toolchainListo_ = false;
+    bool toolchainEnCurso_ = false;
     ScriptRuntime::EstadoHerramientas toolchain_;
+    struct EstadoToolchainAsync {
+        std::mutex mtx;
+        bool listo = false;
+        ScriptRuntime::EstadoHerramientas datos;
+    };
+    std::shared_ptr<EstadoToolchainAsync> toolchainAsync_ =
+        std::make_shared<EstadoToolchainAsync>();
     // Mensaje temporal para feedback (p. ej. exportacion).
     std::string mensajeTemporal_;
     float temporizadorMensaje_ = 0.0f;
@@ -62,8 +74,20 @@ private:
     std::string elegida_;
     int cantidades_[3] = {0, 0, 0};
 
+    // Cache de lineas agrupadas: solo se reconstruye cuando cambian los
+    // diagnosticos, el estado de compilacion, el mensaje temporal, el idioma o
+    // vence el intervalo corto de refresco de scripts en escena.
+    std::vector<LineasConsola::Linea> lineasCache_;
+    bool cacheLineasValida_ = false;
+    std::uint64_t ultimaRevisionDiag_ = 0;
+    std::uint64_t revisionEstadoLocal_ = 0;
+    std::uint64_t ultimaRevisionLocal_ = 0;
+    std::size_t ultimoIdioma_ = 0;
+    std::chrono::steady_clock::time_point ultimoRefrescoEscena_{};
+
     // Junta en lineas el toolchain, los scripts de la escena, los
     // diagnosticos y el mensaje temporal, con los repetidos agrupados.
+    const std::vector<LineasConsola::Linea>& obtenerLineasCacheadas();
     std::vector<LineasConsola::Linea> recogerLineas();
     void limpiarRegistro();
     void recuperarRegistro();

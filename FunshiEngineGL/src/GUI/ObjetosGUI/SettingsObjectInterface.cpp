@@ -71,13 +71,14 @@ void SettingsObjectInterface::setEventBus(EventBus* bus) {
     if (events) {
         eventSubscription = events->subscribe([this](const SceneEvent& event) {
             if (event.type == SceneEventType::ObjectDeleted) {
-                if (event.object == object) {
+                if (object && object->getHandle() == event.object) {
                     desvincular();
                 }
             } else if (event.type == SceneEventType::SceneCleared) {
                 desvincular();
             } else if (event.type == SceneEventType::ComponentStructureChanged) {
-                if (event.object == object && !iterandoComponentes) {
+                if (object && object->getHandle() == event.object &&
+                    !iterandoComponentes) {
                     // Solo el alta/baja de un componente invalida paneles. Un
                     // cambio de propiedad no llega por este evento.
                     reconciliarComponentes();

@@ -48,25 +48,40 @@ void SceneObjectTree::bindScene(SceneRegistry* value, EditorController* controll
     if (events) {
         // Mantener el estado interno coherente con la vida de los objetos.
         eventSubscription = events->subscribe([this](const SceneEvent& event) {
+            auto coincide = [&](const GameObject* ptr) noexcept {
+                return ptr != nullptr && ptr->getHandle() == event.object;
+            };
             if (event.type == SceneEventType::ObjectDeleted) {
-                if (event.object)
-                    openNodeIds_.erase(event.object->getId());
-                if (renombrando == event.object) renombrando = nullptr;
-                if (objetoSeleccionPendiente == event.object)
+                if (event.objectId >= 0) openNodeIds_.erase(event.objectId);
+                if (coincide(renombrando)) renombrando = nullptr;
+                if (coincide(objetoSeleccionPendiente))
                     objetoSeleccionPendiente = nullptr;
-                if (objetoBajoMouseAlSoltar_ == event.object)
+                if (coincide(objetoBajoMouseAlSoltar_))
                     objetoBajoMouseAlSoltar_ = nullptr;
-                // El portapapeles observa: si se borra afuera, se invalida.
-                if (objetoCopiado == event.object) {
+                if (coincide(anclaSeleccion_)) anclaSeleccion_ = nullptr;
+                if (coincide(objetoAEliminar)) objetoAEliminar = nullptr;
+                if (coincide(objetoAReParentar)) objetoAReParentar = nullptr;
+                if (coincide(objetoPadreNuevo)) objetoPadreNuevo = nullptr;
+                if (coincide(objetoDestinoArchivo_))
+                    objetoDestinoArchivo_ = nullptr;
+                if (coincide(padreCreacionPendiente_))
+                    padreCreacionPendiente_ = nullptr;
+                if (coincide(objetoADesanidar)) objetoADesanidar = nullptr;
+                if (coincide(objetoEnDialogo)) {
+                    objetoEnDialogo = nullptr;
+                    dialogoActivo = DialogoTipo::Ninguno;
+                }
+                if (coincide(objetoCopiado)) {
                     objetoCopiado = nullptr;
                     cortePendiente = false;
                 }
-                if (objetoAPegar == event.object) {
+                if (coincide(objetoAPegar) || coincide(padreDePegado)) {
                     objetoAPegar = nullptr;
                     padreDePegado = nullptr;
                 }
-                if (objetoDestinoComponente_ == event.object ||
-                    (event.object && event.object->getId() == origenObjetoComponente_)) {
+                if (coincide(objetoDestinoComponente_) ||
+                    (event.objectId >= 0 &&
+                     event.objectId == origenObjetoComponente_)) {
                     origenObjetoComponente_ = -1;
                     componenteSoltado_ = nullptr;
                     objetoDestinoComponente_ = nullptr;
@@ -326,8 +341,10 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
         if (commit || cancelado || ImGui::IsItemDeactivatedAfterEdit()) {
             renombrando = nullptr;
             if (commit && events)
-                events->publish({SceneEventType::ComponentChanged, object,
-                                 nullptr});
+                events->publish({SceneEventType::ComponentChanged,
+                                 object ? object->getHandle() : ObjetoHandle{},
+                                 ObjetoHandle{},
+                                 object ? object->getId() : -1});
         }
         return {};
     }

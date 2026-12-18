@@ -18,6 +18,7 @@
 */
 #include "Model.h"
 
+#include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
@@ -84,32 +85,86 @@ void Model::onLoaded(GameObject& /*owner*/) {
     cargarMalla();
 }
 
+namespace {
+constexpr std::uint32_t kModelMagic = 0x314C444Du; // "MDL1"
+constexpr std::uint32_t kModelVersion = 1u;
+constexpr std::uint32_t kModelMaxRuta = 4096u;
+} // namespace
+
 void Model::serializeComponent(std::ofstream* fileNamePathContentObject) {
-    // Se persiste relativo a la raiz de assets del proyecto (si esta fijada),
-    // de modo que la escena siga valida al renombrar/mover el proyecto entero.
+    if (!fileNamePathContentObject || !fileNamePathContentObject->is_open())
+        return;
     const std::string almacenar = EditorConfig::relativizarRuta(filePath);
-    size_t len = almacenar.size();
+    const std::uint32_t len = static_cast<std::uint32_t>(almacenar.size());
+    const std::uint32_t payloadLen =
+        static_cast<std::uint32_t>(sizeof(len)) + len;
+    fileNamePathContentObject->write(
+        reinterpret_cast<const char*>(&kModelMagic), sizeof(kModelMagic));
+    fileNamePathContentObject->write(
+        reinterpret_cast<const char*>(&kModelVersion), sizeof(kModelVersion));
+    fileNamePathContentObject->write(
+        reinterpret_cast<const char*>(&payloadLen), sizeof(payloadLen));
     fileNamePathContentObject->write(reinterpret_cast<const char*>(&len),
-                                     sizeof(size_t));
-    if (len > 0) {
-        fileNamePathContentObject->write(almacenar.c_str(), len);
-    } else {
-        std::cout << "No hay un path en el Objeto para almacenarlo"
-                  << std::endl;
+                                     sizeof(len));
+    if (len > 0u) {
+        fileNamePathContentObject->write(almacenar.c_str(),
+                                         static_cast<std::streamsize>(len));
     }
 }
 
 void Model::deserializeComponent(std::ifstream* fileNamePathContentObject) {
+    if (!fileNamePathContentObject || !fileNamePathContentObject->is_open())
+        return;
+
+    const std::streampos inicio = fileNamePathContentObject->tellg();
+    std::uint32_t magic = 0u;
+    fileNamePathContentObject->read(reinterpret_cast<char*>(&magic),
+                                    sizeof(magic));
+    if (*fileNamePathContentObject && magic == kModelMagic) {
+        std::uint32_t version = 0u;
+        std::uint32_t payloadLen = 0u;
+        fileNamePathContentObject->read(reinterpret_cast<char*>(&version),
+                                        sizeof(version));
+        fileNamePathContentObject->read(reinterpret_cast<char*>(&payloadLen),
+                                        sizeof(payloadLen));
+        if (!*fileNamePathContentObject || version < 1u ||
+            payloadLen < sizeof(std::uint32_t)) {
+            fileNamePathContentObject->setstate(std::ios::failbit);
+            return;
+        }
+        const std::streampos posDatos = fileNamePathContentObject->tellg();
+        std::uint32_t len = 0u;
+        fileNamePathContentObject->read(reinterpret_cast<char*>(&len),
+                                        sizeof(len));
+        if (!*fileNamePathContentObject || len > kModelMaxRuta ||
+            sizeof(len) + len > payloadLen) {
+            fileNamePathContentObject->setstate(std::ios::failbit);
+            return;
+        }
+        if (len > 0u) {
+            std::string ruta(len, '\0');
+            fileNamePathContentObject->read(ruta.data(),
+                                            static_cast<std::streamsize>(len));
+            const std::string abs = EditorConfig::absolutizarRuta(ruta);
+            strncpy(filePath, abs.c_str(), sizeof(filePath) - 1);
+            filePath[sizeof(filePath) - 1] = '\0';
+        } else {
+            filePath[0] = '\0';
+        }
+        if (posDatos != std::streampos(-1)) {
+            fileNamePathContentObject->seekg(
+                posDatos + static_cast<std::streamoff>(payloadLen));
+        }
+        return;
+    }
+
+    fileNamePathContentObject->clear();
+    fileNamePathContentObject->seekg(inicio);
     size_t len = 0;
     fileNamePathContentObject->read(reinterpret_cast<char*>(&len),
                                     sizeof(size_t));
 
     if (len > 0) {
-        // El escritor guarda el path completo, que puede superar lo que entra
-        // en filePath: hay que consumir del stream exactamente `len` bytes
-        // aunque se descarte el excedente. Leer de menos desalinea los
-        // componentes siguientes y la carga termina leyendo basura (mismo
-        // criterio que Material::leerPathTextura).
         const size_t toRead = std::min(len, sizeof(filePath) - 1);
         fileNamePathContentObject->read(
             filePath, static_cast<std::streamsize>(toRead));
@@ -119,8 +174,6 @@ void Model::deserializeComponent(std::ifstream* fileNamePathContentObject) {
                 static_cast<std::streamoff>(len - toRead), std::ios::cur);
         }
 
-        // Las escenas nuevas persisten la ruta relativa a la raiz de assets;
-        // las legacy guardaban la absoluta, que deste se deja intacta.
         const std::string abs =
             EditorConfig::absolutizarRuta(std::string(filePath));
         strncpy(filePath, abs.c_str(), sizeof(filePath) - 1);

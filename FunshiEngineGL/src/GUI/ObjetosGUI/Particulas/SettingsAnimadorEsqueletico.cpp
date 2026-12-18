@@ -150,7 +150,7 @@ void SettingsAnimadorEsqueletico::showDataComponent() {
     if (editorEventBus_ && Widgets::botonAncho("Abrir en pestana Animaciones##esq")) {
         EditorEvent ev;
         ev.type = EditorEventType::AbrirEnAnimaciones;
-        ev.objeto = gameObject;
+        ev.objeto = gameObject ? gameObject->getHandle() : ObjetoHandle{};
         editorEventBus_->publish(ev);
     }
 }

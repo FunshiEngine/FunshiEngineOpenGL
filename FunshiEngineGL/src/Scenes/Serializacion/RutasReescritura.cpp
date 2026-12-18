@@ -275,12 +275,6 @@ int paraSlotsDe(Component& componente, Operar&& operar) {
 template <typename Operar>
 int paraSlotsDeObjeto(GameObject& objeto, Operar&& operar) {
     int cambios = 0;
-    if (auto* modelo = objeto.getComponent<Model>()) {
-        cambios += operar(modelo->getPath(),
-                          [modelo](const std::string& p) {
-                              modelo->setPath(p);
-                          });
-    }
     auto* componentes = objeto.getComponents(); // propiedad del objeto
     if (componentes && !componentes->isEmpty()) {
         auto* pos = componentes->first();

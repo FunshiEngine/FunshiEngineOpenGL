@@ -71,6 +71,20 @@ public:
         return {};
     }
 
+    // Identificadores de todos los widgets pulsados en el frame actual (multi-touch).
+    std::vector<std::string> idsPulsados() const {
+        std::vector<std::string> salida;
+        for (std::size_t i = 0; i < estados_.size() && i < ids_.size(); ++i) {
+            if (estados_[i].pulsaEsteFrame) salida.push_back(ids_[i]);
+        }
+        return salida;
+    }
+
+    // Devuelve una copia de `entrada` excluyendo los punteros que fueron
+    // tapados por este sistema en la ultima llamada a `actualizar`, para pasar
+    // el resto a capas o canvases inferiores sin bloquear dedos independientes.
+    EntradaUI filtrarNoTapados(const EntradaUI& entrada) const;
+
     // Borra los flancos de pulsacion (los "pulsado en este frame").
     void limpiarClics();
 
@@ -95,6 +109,8 @@ private:
     std::string idInteractivoSobre_;
     bool interactivoSobre_ = false;
     bool ratonTapado_ = false;
+    std::vector<bool> punterosTapados_;
+    bool usoVectorPunteros_ = false;
 };
 
 #endif // SISTEMAUI_H

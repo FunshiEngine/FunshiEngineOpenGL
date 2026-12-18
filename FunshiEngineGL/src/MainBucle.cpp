@@ -18,6 +18,7 @@
 */
 #include "MainDetalle.h"
 #include "GUI/Tema/Escala.h"
+#include "Hilos/MotorHilos.h"
 #include <algorithm>
 
 // Bucle principal del editor.
@@ -128,8 +129,8 @@ void ejecutarBucle(ContextoEditor& c) {
             // Carga diferida de imgui.ini: DESPUÉS de NewFrame para que g.Windows
             // contenga las ventanas del nuevo proyecto (con stateGUI restaurado).
             gestor.procesarCargaIniDiferida();
-            // El indice de escenas puede cambiar desde la CLI o el MCP.
-            gestor.revisarIndiceEscenasExterno();
+            // ConfiguracionProyecto.json y Escenas.json pueden cambiar fuera del editor.
+            gestor.revisarArchivosExternosProyecto(deltaTime);
 
             //Obtenemos El tam del Frame De La ventana en X y Y
             glfwGetFramebufferSize(window, &ventanaWidthEjeX, &ventanaHeightEjeY);     
@@ -187,6 +188,7 @@ void ejecutarBucle(ContextoEditor& c) {
                 orquestadorDeGUI.menuDebeEstarVisible();
             if (menuDebeEstarAbierto != menuReflejadoEnFachada) {
                 mainMenu->SetMenuActivo(menuDebeEstarAbierto);
+                if (menuDebeEstarAbierto) mainMenu->invalidarCacheProyectos();
                 menuReflejadoEnFachada = menuDebeEstarAbierto;
             }
 
@@ -206,9 +208,9 @@ void ejecutarBucle(ContextoEditor& c) {
             gestor.importarProyectoDesdeMenu();
 
             if (mainMenu->ConsultarMenu()) {
-                // Refresca el listado de proyectos (carpetas de FunshiEngine-DATA):
-                // recoge proyectos creados/borrados mientras el menu esta abierto.
-                mainMenu->actualizarProyectos();
+                // Refresco acotado por tiempo y mtime para no escanear disco ni
+                // parsear JSON en cada frame mientras el menu esta visible.
+                mainMenu->refrescarProyectosSiCorresponde();
                 mainMenu->Renderizar();             // la vista dibuja la vista activa del modelo
             }
 
@@ -266,6 +268,8 @@ void ejecutarBucle(ContextoEditor& c) {
                     // que entrego el mod.
                     managerOfGUI->getPanelesModsGUI()->printGUI();
                     managerOfGUI->getDockSpaceGUI()->repararVentanasFlotantes();
+                    managerOfGUI->getDockSpaceGUI()
+                        ->aplicarRestauracionTabsSiPendiente();
                     gestor.aplicarFocoVistaEscenaSiPendiente();
                 } else {
                     // Espacios de trabajo a pantalla completa: ocultan el
@@ -336,7 +340,7 @@ int cerrarEditor(ContextoEditor& c) {
     // el gestor no toca nada con proyecto vacio. Con proyecto, guarda
     // escena + manifiesto + config del proyecto (misma rutina que Ctrl+S).
     scene->cerrarSimulacionAntesDeGuardar();
-    gestor.guardarProyectoCompleto();
+    gestor.guardarProyectoCompleto(/*forzarGuardarEscena=*/false);
 
     // Apagado ordenado de los scripts antes de salir: primero se liberan las
     // referencias globales JNI de las instancias y luego se apaga el JVM
@@ -345,19 +349,36 @@ int cerrarEditor(ContextoEditor& c) {
     scene->descargarScripts();
     ScriptRuntime::apagarScripts();
 
-    // Apagado del motor web (CefShutdown): despues de descargar las vistas
-    // (las libera GameScene) y antes de romper ImGui/GL. Sin CEF es no-op.
+    // Apagado de los mods antes de destruir escena, GUI e ImGui: cada mod
+    // recibe shutdown() mientras los recursos que pudo consultar siguen vivos.
+    CargadorMods::descargar(modsCargados);
+    FunshiMods::inyectarEscenaMods(nullptr);
+    FunshiMods::fijarContextoImGui(nullptr);
+
+    // Liberacion en orden inverso a la construccion mientras el contexto GL
+    // sigue activo: primero entrada, luego escena (renderer, audio, vigilante
+    // de cambios y vistas web) y por ultimo GUI (terminal PTY, exportador,
+    // vigilante de archivos e iconos).
+    delete input;
+    input = nullptr;
+
+    delete scene;
+    scene = nullptr;
+
+    delete managerOfGUI;
+    managerOfGUI = nullptr;
+    mainMenu = nullptr;
+    treeFilesInterface = nullptr;
+    contentFolderInterface = nullptr;
+
+    // Drenar y cerrar el pool compartido de tareas antes de apagar WebUI/GL.
+    MotorHilos::apagarCompartido();
+
+    // Apagado del motor web (CefShutdown): despues de destruir GameScene
+    // (que libera las vistas) y antes de cerrar ImGui y la ventana GL.
 #ifdef FUNSHI_CEF
     WebUIRuntime::apagar();
 #endif
-
-    // Apagado de los mods: cada uno recibe su shutdown() y despues se cierra
-    // su binario, en orden inverso al de carga. Va antes de romper ImGui: un
-    // mod puede soltar recursos de GUI en su shutdown.
-    CargadorMods::descargar(modsCargados);
-    // El contexto de ImGui deja de ser valido: se retira de la tabla de
-    // servicios antes de destruirlo.
-    FunshiMods::fijarContextoImGui(nullptr);
 
     // Shutdown solo con backend vivo: ImGui_ImplOpenGL3_Shutdown() desreferencia
     // el backend data y en Release no hay assert que lo frene.
@@ -365,6 +386,10 @@ int cerrarEditor(ContextoEditor& c) {
         ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
+
+    delete auxVentana;
+    auxVentana = nullptr;
+    window = nullptr;
 
     glfwTerminate();
 #if FUNSHI_ASAN_ACTIVO

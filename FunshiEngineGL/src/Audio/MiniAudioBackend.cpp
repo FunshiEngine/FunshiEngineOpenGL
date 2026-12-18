@@ -175,17 +175,13 @@ bool MiniAudioBackend::iniciar() {
 
 void MiniAudioBackend::cerrar() {
     if (!impl_->inicializado) return;
-    detenerTodo();
+    limpiarCacheEfectos();
     // Las pistas se cierran antes que el bus: estan colgadas de el.
     for (auto& [id, pista] : impl_->pistas) {
         ma_sound_stop(&pista);
         ma_sound_uninit(&pista);
     }
     impl_->pistas.clear();
-    for (auto& [ruta, proto] : impl_->cacheEfectos) {
-        if (proto) ma_sound_uninit(proto.get());
-    }
-    impl_->cacheEfectos.clear();
     if (impl_->busInicializado) {
         ma_sound_group_uninit(&impl_->bus);
         impl_->busInicializado = false;
@@ -199,6 +195,18 @@ void MiniAudioBackend::cerrar() {
         impl_->dispositivoPropio = false;
     }
     impl_->inicializado = false;
+}
+
+void MiniAudioBackend::limpiarCacheEfectos() {
+    if (!impl_->inicializado) {
+        impl_->cacheEfectos.clear();
+        return;
+    }
+    detenerTodo();
+    for (auto& [ruta, proto] : impl_->cacheEfectos) {
+        if (proto) ma_sound_uninit(proto.get());
+    }
+    impl_->cacheEfectos.clear();
 }
 
 int MiniAudioBackend::reproducirArchivo(const std::string& ruta, float volumen,

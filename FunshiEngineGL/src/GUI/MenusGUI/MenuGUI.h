@@ -56,6 +56,10 @@
 // - MenuModel debe permanecer sin dependencias de ImGui/GLFW (testeable).
 // =====================================================================
 
+#include <chrono>
+#include <filesystem>
+#include <unordered_map>
+
 #include "MenuModel.h"
 #include "MenuView.h"
 #include "StartMenuPresenter.h"
@@ -180,12 +184,12 @@ public:
     const std::string& getUltimoProyectoCreado() const noexcept;
     void setUltimoProyectoCreado(const std::string& nombre) noexcept;
 
-    // Refresca el listado de proyectos disponibles mostrado en el menu: los
-    // proyectos SON las carpetas del directorio base de FunshiEngine-DATA. La
-    // fachada lo lee del disco y lo vuelca al modelo (nunca la vista); main lo
-    // invoca mientras el menu esta visible para reflejar carpetas creadas o
-    // borradas externamente.
+    // Refresca el listado de proyectos disponibles desde disco de inmediato.
     void actualizarProyectos();
+    // Refresca el listado solo si fue invalidado o vencio el intervalo minimo
+    // y cambio el mtime del directorio Proyects/ o de proyectos.json.
+    void refrescarProyectosSiCorresponde();
+    void invalidarCacheProyectos() noexcept;
 
     const std::string& getIdioma() const noexcept;
     void setIdioma(const std::string& valor) noexcept;
@@ -206,6 +210,22 @@ private:
     MenuView view;
     // Puntero NO propietario al bus de GUI interna (lo posee GUIManager).
     EditorEventBus* busEditor = nullptr;
+
+    struct CacheDimensionProyecto {
+        std::string rutaConfig;
+        bool existia = false;
+        std::filesystem::file_time_type mtime{};
+        DimensionProyecto dimension = DimensionProyecto::TresD;
+    };
+    std::unordered_map<std::string, CacheDimensionProyecto> cacheDimensiones_;
+    std::chrono::steady_clock::time_point ultimoCheckProyectos_{};
+    bool proyectosCargados_ = false;
+    bool proyectosSucios_ = true;
+    bool existiaDirProyects_ = false;
+    std::filesystem::file_time_type mtimeDirProyects_{};
+    bool existiaRegistro_ = false;
+    std::filesystem::file_time_type mtimeRegistro_{};
+    std::string ultimoCreadoCache_;
 
     // Traduce un cambio del modelo (MenuModel::Campo) a un evento del bus. Un
     // unico lugar de salida: sirve tanto para los setter de la fachada como

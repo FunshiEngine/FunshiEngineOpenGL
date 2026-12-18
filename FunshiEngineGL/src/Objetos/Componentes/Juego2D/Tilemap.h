@@ -95,6 +95,9 @@ public:
     bool fijarColisionTile(std::uint32_t id, const ColisionTile& colision,
                            bool guardarEnDisco = true);
 
+    // Identificador unico monotono de esta instancia en ejecucion.
+    std::uint64_t idInstancia() const noexcept { return instanciaId_; }
+
     // Identificador que cambia con cada edicion de tiles o capas. Los consumidores
     // (render, colision) lo usan para rehacer lo que cachean.
     std::uint64_t revision() const { return revision_; }
@@ -120,6 +123,7 @@ private:
     Tileset tileset_;
     std::string ultimoError_;
     std::vector<CapaTilemap> capas_;
+    std::uint64_t instanciaId_ = 0;
     std::uint64_t revision_ = 1;
     mutable Mesh mallaCache_;
     mutable std::uint64_t mallaRevision_ = 0;

@@ -23,6 +23,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "Image.h"
 
@@ -74,6 +75,10 @@ public:
     // Evicta las entradas cuyo shared_ptr solo referencia el manager
     // (use_count == 1): no hay usuarios externos vivos de esa imagen.
     void clearUnusedTextures();
+
+    // Evicta las entradas no usadas cuya ruta normalizada no figura en
+    // `rutasActivas`, conservando en RAM las texturas compartidas entre escenas.
+    void conservarSolo(const std::unordered_set<std::string>& rutasActivas);
 
     void setLoader(std::unique_ptr<ITextureLoader> loader);
     const ITextureLoader* loader() const { return loader_.get(); }

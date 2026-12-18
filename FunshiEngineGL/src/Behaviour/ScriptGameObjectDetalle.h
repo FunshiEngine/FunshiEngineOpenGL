@@ -218,6 +218,11 @@ const char* serviciosInterfazEstadoLeer(const void* interfazGrafica,
                                         const char* clave);
 bool serviciosInterfazCapaBotonPulsado(const void* interfazGrafica,
                                        const char* idCapa, const char* idWidget);
+bool serviciosInterfazNativaBotonSostiene(const void* interfaz, const char* idWidget);
+bool serviciosInterfazCapaBotonSostiene(const void* interfazGrafica,
+                                        const char* idCapa, const char* idWidget);
+bool serviciosInterfazCapaBotonSobre(const void* interfazGrafica,
+                                     const char* idCapa, const char* idWidget);
 
 }  // namespace MotorScript
 

@@ -167,12 +167,45 @@ static void testHiloPrincipal() {
           "un hilo del pool no se confunde con el principal");
 }
 
+static void testPoolCompartidoYConcurrenciaHiloPrincipal() {
+    std::cout << "-- hilos: pool compartido y consultas concurrentes lock-free"
+              << std::endl;
+
+    Hilos::fijarHiloPrincipal();
+    MotorHilos& pool = MotorHilos::compartido();
+    std::atomic<int> ejecutadas{0};
+    std::atomic<int> falsosPrincipales{0};
+    constexpr int kTareas = 64;
+    for (int i = 0; i < kTareas; ++i) {
+        CHECK(pool.encolar([&] {
+                  if (Hilos::esHiloPrincipal()) ++falsosPrincipales;
+                  ++ejecutadas;
+              }),
+              "pool compartido acepta tarea");
+    }
+    pool.esperar();
+    CHECK(ejecutadas.load() == kTareas,
+          "todas las tareas del pool compartido se ejecutaron");
+    CHECK(falsosPrincipales.load() == 0,
+          "ningun worker se reporta como hilo principal bajo concurrencia");
+
+    MotorHilos::apagarCompartido();
+    // Debe poder recrearse limpiamente si se vuelve a usar despues de apagar.
+    std::atomic<bool> reencolada{false};
+    CHECK(MotorHilos::compartido().encolar([&] { reencolada = true; }),
+          "pool compartido se recrea tras apagarCompartido");
+    MotorHilos::compartido().esperar();
+    CHECK(reencolada.load(), "tarea tras recreacion del pool se ejecuta");
+    MotorHilos::apagarCompartido();
+}
+
 int main() {
     testTareasSeEjecutanUnaVez();
     testTareaQueLanzaNoTumbaElPool();
     testCierreDrenaLoPendiente();
     testEspera();
     testHiloPrincipal();
+    testPoolCompartidoYConcurrenciaHiloPrincipal();
 
     std::cout << "HilosTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

@@ -365,6 +365,8 @@ bool generarProyectoGradle(
     escribirArchivo(
         raiz / "gradle.properties",
         "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\n"
+        "org.gradle.parallel=true\n"
+        "org.gradle.caching=true\n"
         "android.useAndroidX=true\n"
         "kotlin.code.style=official\n");
     const EntornoAndroid envLocal = detectarEntorno();
@@ -667,11 +669,44 @@ bool generarProyectoGradle(
 
     const std::string srcProyecto = EditorConfig::directorioSrc(nombreProyecto);
     if (fs::exists(srcProyecto, ec)) {
-        for (const auto& entry : fs::directory_iterator(srcProyecto, ec)) {
-            if (ec) continue;
-            fs::copy(entry.path(), assetsDataDir / entry.path().filename(),
-                     fs::copy_options::recursive | fs::copy_options::overwrite_existing,
-                     ec);
+        fs::recursive_directory_iterator it(
+            srcProyecto, fs::directory_options::skip_permission_denied, ec);
+        const fs::recursive_directory_iterator fin;
+        for (; !ec && it != fin; it.increment(ec)) {
+            const std::string nombre = it->path().filename().string();
+            if (nombre == ".git" || nombre == ".svn" || nombre == ".DS_Store" ||
+                nombre.rfind(".funshi-simulation-", 0) == 0) {
+                if (it->is_directory(ec)) it.disable_recursion_pending();
+                ec.clear();
+                continue;
+            }
+            const fs::path rel = it->path().lexically_relative(srcProyecto);
+            const fs::path dst = assetsDataDir / rel;
+            if (it->is_directory(ec)) {
+                fs::create_directories(dst, ec);
+                ec.clear();
+                continue;
+            }
+            if (it->is_regular_file(ec)) {
+                bool copiar = true;
+                if (fs::is_regular_file(dst, ec) && !ec) {
+                    std::error_code ecStat;
+                    if (fs::file_size(it->path(), ecStat) == fs::file_size(dst, ecStat) &&
+                        fs::last_write_time(it->path(), ecStat) == fs::last_write_time(dst, ecStat) &&
+                        !ecStat) {
+                        copiar = false;
+                    }
+                }
+                if (copiar) {
+                    ec.clear();
+                    fs::create_directories(dst.parent_path(), ec);
+                    fs::copy_file(it->path(), dst, fs::copy_options::overwrite_existing, ec);
+                    std::error_code ecT;
+                    const auto tSrc = fs::last_write_time(it->path(), ecT);
+                    if (!ecT) fs::last_write_time(dst, tSrc, ecT);
+                }
+            }
+            ec.clear();
         }
     }
 

@@ -19,11 +19,22 @@
 #ifndef ENTRADAUI_H
 #define ENTRADAUI_H
 
+#include <vector>
+
 #include "TiposUI.h"
 
-// Estado del raton de un frame, en pixeles de pantalla. Lo produce el motor
-// (leyendo el `ImGuiIO`) y lo consume el `SistemaUI`; el modulo puro no sabe
-// de donde viene.
+// Puntero individual (raton o dedo tactil) en pixeles de pantalla.
+struct PunteroUI {
+    int id = 0;
+    Vec2UI posicion;
+    bool pulsado = false;
+    bool clic = false;
+};
+
+// Estado de entrada de punteros de un frame, en pixeles de pantalla. Lo produce
+// el motor (leyendo ImGuiIO y los toques activos) y lo consume SistemaUI.
+// Si `punteros` no esta vacio, SistemaUI evalua exclusivamente `punteros`
+// (soporte multi-touch); si esta vacio, evalua el puntero unico legado.
 struct EntradaUI {
     // Posicion del puntero en pixeles de pantalla.
     Vec2UI posicion;
@@ -32,6 +43,8 @@ struct EntradaUI {
     // Flanco de pulsacion: true solo en el frame en el que el boton se acaba
     // de bajar.
     bool clicIzquierdo = false;
+    // Lista opcional de punteros simultaneos (multi-touch).
+    std::vector<PunteroUI> punteros;
 };
 
 #endif // ENTRADAUI_H
