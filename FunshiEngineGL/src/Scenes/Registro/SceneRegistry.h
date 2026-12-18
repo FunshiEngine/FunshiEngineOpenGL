@@ -52,9 +52,15 @@ private:
     // id explicito los retiran para que no se repartan dos veces.
     std::set<int> idsLibres_;
     std::unordered_map<std::uint64_t, GameObject*> indicePorHandle_;
+    std::unordered_map<const GameObject*, Position<GameObject*>*> posicionPorObjeto_;
+    std::unordered_map<int, GameObject*> indicePorId_;
+    int maxIdVisto_ = 0;
+    int enCargaLote_ = 0;
 
     void createDefaultRoot();
     void refreshTransformOrigins(Position<GameObject*>* parent);
+    void registrarIndicesObjeto(GameObject* obj, Position<GameObject*>* pos);
+    void desregistrarIndicesObjeto(GameObject* obj);
 
 public:
     SceneRegistry();
@@ -65,6 +71,10 @@ public:
     ListaDE<GameObject*>* getGameObjects() noexcept { return &gameObjects; }
 
     void refreshGameObjectView();
+    // Modo carga en lote: difiere refreshGameObjectView() hasta terminar
+    // toda la insercion del arbol (carga O(N) en lugar de O(N^2)).
+    void iniciarCargaLote() noexcept { ++enCargaLote_; }
+    void finalizarCargaLote();
     // Non-owning pointer into ownedGameObjects.
     GameObject* getRoot() const noexcept;
     bool contains(GameObject* object) const noexcept;

@@ -170,9 +170,10 @@ class AssetManager;
         return viewportsObjetos_;
     }
 
-    // Libera caches GPU ligados a la escena actual (mallas de tilemap) sin
-    // descartar shaders ni recursos globales del renderer.
+    // Libera caches GPU ligados a la escena actual sin descartar shaders ni
+    // texturas compartidas (estas se purgan aparte si expiraron).
     void limpiarCachesEscena();
+    void purgarTexturasExpiradas();
 
     // Descarta la geometria cachead en la grilla (higiene defensiva al
     // apagar la aplicacion: el contexto GL puede cerrarse antes que la escena).

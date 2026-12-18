@@ -64,6 +64,13 @@ void SceneRenderer::setGestorShaders(Rendering::GestorShaders* gestorShaders) no
 
 void SceneRenderer::limpiarCachesEscena() {
     tilemapRenderer_.limpiarMallas();
+    if (meshRenderer_) meshRenderer_->limpiarMallas();
+    canvasRenderer3D_.limpiarEscena();
+    terrenoRenderer_.clearCache();
+}
+
+void SceneRenderer::purgarTexturasExpiradas() {
+    if (meshRenderer_) meshRenderer_->purgarTexturasExpiradas();
 }
 
 void SceneRenderer::destruir() {

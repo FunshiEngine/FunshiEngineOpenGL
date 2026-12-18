@@ -75,6 +75,26 @@ void TextureManager::clearUnusedTextures() {
     if (borradas) ++version_;
 }
 
+void TextureManager::conservarSolo(
+    const std::unordered_set<std::string>& rutasActivas) {
+    std::unordered_set<std::string> normalizadas;
+    normalizadas.reserve(rutasActivas.size());
+    for (const std::string& ruta : rutasActivas) {
+        if (!ruta.empty()) normalizadas.insert(AssetPath::normalize(ruta));
+    }
+    bool borradas = false;
+    for (auto it = textures_.begin(); it != textures_.end();) {
+        if (it->second.use_count() == 1 &&
+            normalizadas.find(it->first) == normalizadas.end()) {
+            it = textures_.erase(it);
+            borradas = true;
+        } else {
+            ++it;
+        }
+    }
+    if (borradas) ++version_;
+}
+
 void TextureManager::setLoader(std::unique_ptr<ITextureLoader> loader) {
     loader_ = std::move(loader);
 }

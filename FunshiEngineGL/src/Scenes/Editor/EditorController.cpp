@@ -295,13 +295,18 @@ void EditorController::registerSceneRigidBodies() {
     if (objects && !objects->isEmpty()) {
         auto* position = objects->first();
         while (position) {
-            refreshRigidBody(position->getElement());
+            GameObject* obj = position->getElement();
+            if (obj && obj->getComponent<RigidBody>()) {
+                refreshRigidBody(obj);
+            }
             position = (position != objects->last())
                            ? objects->next(position)
                            : nullptr;
         }
     }
-    refreshRigidBody(scene->getRoot());
+    if (GameObject* root = scene->getRoot(); root && root->getComponent<RigidBody>()) {
+        refreshRigidBody(root);
+    }
 }
 
 void EditorController::refreshRigidBody(GameObject* object) {

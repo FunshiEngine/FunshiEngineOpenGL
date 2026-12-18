@@ -193,9 +193,40 @@ void testVolteoVertical() {
     CHECK(imagen.pixels.size() == 16, "el volteo no cambia el tamano de la imagen");
 }
 
+void testConservarSoloEIdInstancia() {
+    auto imgA = std::make_shared<Image>();
+    imgA->width = 1;
+    imgA->height = 1;
+    imgA->pixels = {255, 0, 0, 255};
+
+    auto imgB = std::make_shared<Image>();
+    imgB->width = 1;
+    imgB->height = 1;
+    imgB->pixels = {0, 255, 0, 255};
+
+    CHECK(imgA->idInstancia != imgB->idInstancia,
+          "cada Image recibe un idInstancia monotonico unico");
+
+    TextureManager tm;
+    tm.putTexture("assets/compartida.png", imgA);
+    tm.putTexture("assets/exclusiva_escena_a.png", imgB);
+    imgA.reset();
+    imgB.reset();
+
+    const std::uint64_t idCompartida = tm.getTexture("assets/compartida.png")->idInstancia;
+    tm.conservarSolo({"assets/compartida.png"});
+    CHECK(tm.containsTexture("assets/compartida.png"),
+          "conservarSolo retiene texturas compartidas entre escenas");
+    CHECK(!tm.containsTexture("assets/exclusiva_escena_a.png"),
+          "conservarSolo evicta texturas no referenciadas por la nueva escena");
+    CHECK(tm.getTexture("assets/compartida.png")->idInstancia == idCompartida,
+          "la textura compartida conserva su misma instancia sin re-decodificar");
+}
+
 int main() {
     testTextureManager();
     testVolteoVertical();
+    testConservarSoloEIdInstancia();
 
     std::cout << "Resultado: " << (total - fallos) << "/" << total << " OK"
               << std::endl;

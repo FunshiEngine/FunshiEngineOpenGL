@@ -161,6 +161,10 @@ public:
     // Libera los MeshGPU/TextureGL cacheados (por ejemplo tras recargar
     // mallas o texturas).
     void clearCache();
+    // Libera los MeshGPU al cambiar de escena conservando las texturas GPU
+    // compartidas (las expiradas se purgan con purgarTexturasExpiradas).
+    void limpiarMallas();
+    void purgarTexturasExpiradas();
 
 private:
     // Resuelve el material de una region de la malla (por su nombre; vacio
@@ -184,14 +188,18 @@ private:
     IResolutorMateriales* resolvedorMateriales_ = nullptr;
     // Backend de render inyectado (crea y destruye los recursos GPU).
     Rendering::Backend::IRenderBackend* backend_ = nullptr;
-    std::unordered_map<const Mesh*, std::unique_ptr<MeshGPU>> gpu_;
-    std::unordered_map<const Image*, std::unique_ptr<TextureGL>> gpuTexturas_;
+    struct TexturaCache {
+        std::unique_ptr<TextureGL> tex;
+        std::weak_ptr<const Image> ref;
+    };
+    std::unordered_map<std::uint64_t, std::unique_ptr<MeshGPU>> gpu_;
+    std::unordered_map<std::uint64_t, TexturaCache> gpuTexturas_;
     // Paths de textura que ya fallaron al cargar: no se reintentan por frame.
     std::unordered_set<std::string> texturasFallidas_;
     std::uint64_t versionTexturas_ = 0;
     // Mallas sin normales por vertice (no dibujables): el aviso por consola se
     // emite una sola vez por malla, no por frame.
-    std::unordered_set<const Mesh*> mallasSinNormales_;
+    std::unordered_set<std::uint64_t> mallasSinNormales_;
     std::vector<LightData> luces_;
     // Mapas de sombra de la pasada actual (los consulta el shader de mallas).
     std::vector<Rendering::ProyectorSombra> sombras_;
