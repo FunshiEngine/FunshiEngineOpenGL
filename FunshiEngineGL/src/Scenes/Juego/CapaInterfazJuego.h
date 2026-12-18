@@ -29,6 +29,7 @@
 
 class CameraComponent;
 class GameObject;
+class InputScripts;
 class InterfazGrafica;
 class SimuladorTelefonoGUI;
 class TextureManager;
@@ -70,7 +71,8 @@ public:
                           bool esEditor,
                           const SimuladorTelefonoGUI* simuladorTelefono,
                           CameraComponent* camaraActiva,
-                          GameObject* objetoCamaraActiva);
+                          GameObject* objetoCamaraActiva,
+                          const InputScripts* inputScripts = nullptr);
     void actualizarCanvas3D(ListaDE<GameObject*>* objetos,
                             const EntradaUI& entrada, Vec2UI raton,
                             float anchoVista, float altoVista, bool capturado,

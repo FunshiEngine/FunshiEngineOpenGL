@@ -627,6 +627,54 @@ void moverElPivote() {
           "el pivote no sale del rectangulo");
 }
 
+void multiTouchYFiltradoPorPuntero() {
+    LienzoUI lienzoSuperior;
+    lienzoSuperior.agregar(widgetBoton("btn_p1", AnclaUI::ArribaIzquierda, 10.0f, 10.0f));
+    lienzoSuperior.agregar(widgetBoton("btn_p2", AnclaUI::AbajoDerecha, 10.0f, 10.0f));
+    lienzoSuperior.layout(kAncho, kAlto);
+
+    // 1. Dos dedos sosteniendo simultaneamente botones distintos.
+    SistemaUI sis;
+    EntradaUI entrada;
+    // Campos escalares falsos: cuando punteros no esta vacio no deben sumarse.
+    entrada.posicion = {50.0f, 30.0f};
+    entrada.botonIzquierdo = false;
+    entrada.clicIzquierdo = true;
+    entrada.punteros = {
+        PunteroUI{0, Vec2UI{50.0f, 30.0f}, true, true},
+        PunteroUI{1, Vec2UI{kAncho - 50.0f, kAlto - 30.0f}, true, false},
+    };
+    sis.actualizar(lienzoSuperior, entrada);
+
+    CHECK(sis.estaPulsado("btn_p1") && sis.fuePulsado("btn_p1"),
+          "multi-touch: dedo 0 pulsa y sostiene btn_p1");
+    CHECK(sis.estaPulsado("btn_p2") && !sis.fuePulsado("btn_p2"),
+          "multi-touch: dedo 1 sostiene btn_p2 en paralelo sin flanco");
+    CHECK(sis.idsPulsados().size() == 1 && sis.idsPulsados()[0] == "btn_p1",
+          "multi-touch: idsPulsados reporta los botones con flanco");
+
+    // 2. Filtrado por puntero entre dos lienzos apilados: dedo 0 cae en
+    //    lienzoSuperior (btn_p1) y dedo 1 queda libre para lienzoInferior.
+    LienzoUI lienzoInferior;
+    lienzoInferior.agregar(widgetBoton("btn_bajo", AnclaUI::Centro, 0.0f, 0.0f));
+    lienzoInferior.layout(kAncho, kAlto);
+
+    EntradaUI dosCapas;
+    dosCapas.punteros = {
+        PunteroUI{0, Vec2UI{50.0f, 30.0f}, true, false},
+        PunteroUI{1, Vec2UI{kAncho * 0.5f, kAlto * 0.5f}, true, true},
+    };
+    sis.actualizar(lienzoSuperior, dosCapas);
+    const EntradaUI restante = sis.filtrarNoTapados(dosCapas);
+    CHECK(restante.punteros.size() == 1 && restante.punteros[0].id == 1,
+          "filtrarNoTapados elimina solo el puntero tapado por la capa superior");
+
+    SistemaUI sisInferior;
+    sisInferior.actualizar(lienzoInferior, restante);
+    CHECK(sisInferior.estaPulsado("btn_bajo") && sisInferior.fuePulsado("btn_bajo"),
+          "dedo 1 alcanza el boton de la capa inferior aunque dedo 0 este en la superior");
+}
+
 } // namespace
 
 int main() {
@@ -653,6 +701,7 @@ int main() {
     moverElRectangulo();
     redimensionarDesdeCadaBorde();
     moverElPivote();
+    multiTouchYFiltradoPorPuntero();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

@@ -148,7 +148,8 @@ void GameScene::actualizarInterfazNativa() {
         camaras_ ? camaras_->getActiveCameraObject() : nullptr;
     interfazJuego_->actualizarNativa(
         getGameObjectsScene(), interfazNativaHabilitada(),
-        managerGUI != nullptr, &simuladorTelefono_, camara, objetoCamara);
+        managerGUI != nullptr, &simuladorTelefono_, camara, objetoCamara,
+        &inputScripts);
 }
 
 void GameScene::actualizarCanvas3D(const EntradaUI& entrada, Vec2UI raton,

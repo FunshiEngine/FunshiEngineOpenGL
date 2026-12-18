@@ -18,6 +18,8 @@
 */
 #include "CapaInterfazJuego.h"
 
+#include "../../Input/InputScripts.h"
+
 #include <algorithm>
 #include <string>
 
@@ -76,7 +78,8 @@ void CapaInterfazJuego::pintarVistaPreviaEditor(GameObject* seleccionado,
 void CapaInterfazJuego::actualizarNativa(
     ListaDE<GameObject*>* objetos, bool habilitada, bool esEditor,
     const SimuladorTelefonoGUI* simuladorTelefono,
-    CameraComponent* camaraActiva, GameObject* objetoCamaraActiva) {
+    CameraComponent* camaraActiva, GameObject* objetoCamaraActiva,
+    const InputScripts* inputScripts) {
     canvasesJuego_.clear();
     canvases3DJuego_.clear();
     interfacesGraficas_.clear();
@@ -98,9 +101,13 @@ void CapaInterfazJuego::actualizarNativa(
     float alto3D = io.DisplaySize.y;
     float ancho = io.DisplaySize.x;
     float alto = io.DisplaySize.y;
+    float mIzq = 0.0f;
+    float mArr = 0.0f;
+    const bool usaSimulador = esEditor && simuladorTelefono &&
+                              simuladorTelefono->activo() &&
+                              simuladorTelefono->rectPantalla().valida();
 
-    if (esEditor && simuladorTelefono && simuladorTelefono->activo() &&
-        simuladorTelefono->rectPantalla().valida()) {
+    if (usaSimulador) {
         const ResolucionMovil res = simuladorTelefono->resolucionActual();
         ancho = static_cast<float>(res.ancho);
         alto = static_cast<float>(res.alto);
@@ -117,9 +124,9 @@ void CapaInterfazJuego::actualizarNativa(
         ancho3D = ancho;
         alto3D = alto;
     } else {
-        const float mIzq = !esEditor ? margenesSeguros_.izquierda : 0.0f;
+        mIzq = !esEditor ? margenesSeguros_.izquierda : 0.0f;
         const float mDer = !esEditor ? margenesSeguros_.derecha : 0.0f;
-        const float mArr = !esEditor ? margenesSeguros_.arriba : 0.0f;
+        mArr = !esEditor ? margenesSeguros_.arriba : 0.0f;
         const float mAba = !esEditor ? margenesSeguros_.abajo : 0.0f;
         ancho = std::max(1.0f, io.DisplaySize.x - mIzq - mDer);
         alto = std::max(1.0f, io.DisplaySize.y - mArr - mAba);
@@ -129,17 +136,42 @@ void CapaInterfazJuego::actualizarNativa(
         entrada.clicIzquierdo = io.MouseClicked[0];
     }
 
+    if (inputScripts && !inputScripts->toquesActivos().empty()) {
+        const auto& toques = inputScripts->toquesActivos();
+        entrada.punteros.reserve(toques.size());
+        for (const InputScripts::ToqueUI& t : toques) {
+            PunteroUI p;
+            p.id = t.id;
+            if (usaSimulador) {
+                const ResolucionMovil res = simuladorTelefono->resolucionActual();
+                float lx = -1e6f;
+                float ly = -1e6f;
+                const bool dentro = SimuladorMovilUtil::mapearPuntoPantalla(
+                    t.x, t.y, simuladorTelefono->rectPantalla(), res.ancho,
+                    res.alto, lx, ly);
+                p.posicion = Vec2UI{lx, ly};
+                p.pulsado = dentro && t.mantenido;
+                p.clic = dentro && t.presionadoEsteFrame;
+            } else {
+                p.posicion = Vec2UI{t.x - mIzq, t.y - mArr};
+                p.pulsado = t.mantenido;
+                p.clic = t.presionadoEsteFrame;
+            }
+            entrada.punteros.push_back(p);
+        }
+    }
+
     bool capturado = false;
-    const EntradaUI entradaBloqueada{Vec2UI{-1e6f, -1e6f}, false, false};
+    EntradaUI entradaRestante = entrada;
 
     for (auto it = interfacesGraficas_.rbegin();
          it != interfacesGraficas_.rend(); ++it) {
         InterfazGrafica* ig = *it;
         if (!ig) continue;
-        if (ig->actualizarInteraccion(capturado ? entradaBloqueada : entrada,
-                                      ancho, alto)) {
-            capturado = true;
-        }
+        bool capturoCapa = false;
+        entradaRestante = ig->actualizarInteraccionFiltrando(
+            entradaRestante, ancho, alto, &capturoCapa);
+        if (capturoCapa) capturado = true;
         const std::string estadoJson = ig->estado().serializarJson();
         for (CapaInterfaz& capa : ig->capas()) {
             if (capa.tipo == TipoCapaInterfaz::Web && capa.activa &&
@@ -161,9 +193,9 @@ void CapaInterfazJuego::actualizarNativa(
     for (auto it = canvasesJuego_.rbegin(); it != canvasesJuego_.rend(); ++it) {
         Canvas* canvas = *it ? (*it)->getComponent<Canvas>() : nullptr;
         if (!canvas) continue;
-        canvas->sistema().actualizar(canvas->lienzo(),
-                                     capturado ? entradaBloqueada : entrada);
+        canvas->sistema().actualizar(canvas->lienzo(), entradaRestante);
         if (canvas->sistema().ratonTapado()) capturado = true;
+        entradaRestante = canvas->sistema().filtrarNoTapados(entradaRestante);
     }
 
     actualizarCanvas3D(objetos, entrada, raton3D, ancho3D, alto3D, capturado,
@@ -208,6 +240,7 @@ void CapaInterfazJuego::actualizarCanvas3D(
         Canvas* canvas = impacto.canvas->getComponent<Canvas>();
         if (!canvas) continue;
         EntradaUI local = capturado ? entradaBloqueada : entrada;
+        local.punteros.clear();
         if (!capturado) local.posicion = Vec2UI{impacto.x, impacto.y};
         canvas->sistema().actualizar(canvas->lienzo(), local);
         if (canvas->sistema().ratonTapado()) capturado = true;

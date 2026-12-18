@@ -344,7 +344,14 @@ const ScriptServices* tablaServicios() {
         /* .eventoCantidadSuscriptores = */
         SOLO_HILO_PRINCIPAL(serviciosEventoCantidadSuscriptores),
         /* .objetoValido = */ SOLO_HILO_PRINCIPAL(serviciosObjetoValido),
-        /* .version           = */ 24,
+        /* --- v25 (runtime v31): boton mantenido en UI nativa y capas --- */
+        /* .interfazNativaBotonSostiene = */
+        SOLO_HILO_PRINCIPAL(serviciosInterfazNativaBotonSostiene),
+        /* .interfazCapaBotonSostiene = */
+        SOLO_HILO_PRINCIPAL(serviciosInterfazCapaBotonSostiene),
+        /* .interfazCapaBotonSobre = */
+        SOLO_HILO_PRINCIPAL(serviciosInterfazCapaBotonSobre),
+        /* .version           = */ 25,
     };
     return &tabla;
 }

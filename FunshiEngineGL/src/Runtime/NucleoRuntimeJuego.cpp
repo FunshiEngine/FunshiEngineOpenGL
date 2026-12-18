@@ -162,6 +162,7 @@ void NucleoRuntimeJuego::inyectarToque(int pointerId, AccionToque accion,
                         ? 1.0f
                         : 0.0f;
     escena_->getInputScripts().inyectarTactilVirtual(idTouch, v);
+    escena_->getInputScripts().onToque(pointerId, static_cast<int>(accion), x, y);
 }
 
 void NucleoRuntimeJuego::inyectarTactilVirtual(const std::string& id,
