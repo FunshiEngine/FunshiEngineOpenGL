@@ -383,19 +383,31 @@ void probarPrioridadEntradaPorZLocalYScriptServicesV17() {
         // objetoActivoPorNombre salta objetos inactivos y bajas pendientes.
         auto dupInactivo = std::make_unique<GameObject>();
         dupInactivo->setName("MenuCanvas");
+        dupInactivo->addComponent(std::make_unique<Canvas>());
         dupInactivo->setState(false);
         GameObject* ptrInactivo = reg.createObject(std::move(dupInactivo));
 
         auto dupActivo = std::make_unique<GameObject>();
         dupActivo->setName("MenuCanvas");
+        dupActivo->addComponent(std::make_unique<Canvas>());
         dupActivo->setState(true);
         GameObject* ptrActivo = reg.createObject(std::move(dupActivo));
+
+        auto pausaOculto = std::make_unique<GameObject>();
+        pausaOculto->setName("CanvasPausa");
+        pausaOculto->addComponent(std::make_unique<Canvas>());
+        pausaOculto->setState(false);
+        GameObject* ptrPausaOculto = reg.createObject(std::move(pausaOculto));
         reg.refreshGameObjectView();
 
         check(srv->objetoPorNombre("MenuCanvas") == ptrInactivo,
               "objetoPorNombre mantiene primera coincidencia en preorden");
         check(srv->objetoActivoPorNombre("MenuCanvas") == ptrActivo,
               "objetoActivoPorNombre salta el duplicado inactivo y devuelve el activo");
+        check(srv->interfazNativaDeObjeto("MenuCanvas") == ptrActivo,
+              "interfazNativaDeObjeto prioriza Canvas activo sobre duplicado inactivo");
+        check(srv->interfazNativaDeObjeto("CanvasPausa") == ptrPausaOculto,
+              "interfazNativaDeObjeto conserva respaldo al unico Canvas inactivo");
 
         // Guardado portable de usuario con FUNSHI_SAVE_DIR temporal + asincrono.
         const std::filesystem::path dirSave =
@@ -454,6 +466,19 @@ void probarPrioridadEntradaPorZLocalYScriptServicesV17() {
         check(srv->partidaCargarDeUsuario("async/progreso_async.json") &&
                   srv->partidaNumero("puntos", 0.0) == 99.0,
               "el archivo escrito asincronamente es legible por cargarDeUsuario");
+
+        // Guardado asincrono persiste en disco aunque se detenga el script/tareas.
+        srv->partidaFijarNumero("puntos", 123.0);
+        const int idPersistente = srv->partidaGuardarEnUsuarioAsincrono(
+            "async/tras_detener.json", nullptr, nullptr, nullptr);
+        check(idPersistente > 0,
+              "partidaGuardarEnUsuarioAsincrono sin callback devuelve id > 0");
+        ScriptRuntime::tareas().detenerTodo();
+        MotorScript::esperarGuardadosUsuarioPendientes();
+        srv->partidaLimpiar();
+        check(srv->partidaCargarDeUsuario("async/tras_detener.json") &&
+                  srv->partidaNumero("puntos", 0.0) == 123.0,
+              "guardado asincrono sobrevive a detenerTodo() sin perderse");
 #ifdef _WIN32
         _putenv_s("FUNSHI_SAVE_DIR", "");
 #else

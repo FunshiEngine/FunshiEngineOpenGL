@@ -759,6 +759,10 @@ void inyectarEscenasScript(const ServiciosEscenasScript* servicios);
 // objetos (mutar la escena a mitad del recorrido invalidaria el iterador).
 void procesarPeticionesObjetos();
 
+// Espera a que terminen las escrituras asincronas de guardado de usuario en
+// vuelo (usado al detener Play y antes de apagar el pool compartido).
+void esperarGuardadosUsuarioPendientes();
+
 } // namespace MotorScript
 
 #endif // SCRIPTGAMEOBJECT_H

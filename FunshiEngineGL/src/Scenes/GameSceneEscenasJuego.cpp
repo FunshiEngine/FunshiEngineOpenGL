@@ -403,6 +403,13 @@ void GameScene::aplicarCambioEscenaPendiente() {
             ejecutarInicioScriptsEscena();
             MotorScript::procesarPeticionesObjetos();
             avisarEscenaCargadaSiCorresponde();
+            // Objetos creados o activados durante onStart()/alCargarEscena y
+            // persistentes cuya visibilidad cambio deben completar inicio y
+            // onEnable()/onDisable() antes de construir y renderizar la UI.
+            MotorScript::procesarPeticionesObjetos();
+            ejecutarInicioScriptsEscena();
+            sincronizarScriptsActivosEscena();
+            MotorScript::procesarPeticionesObjetos();
         }
         actualizarInterfazNativa();
         cambiandoEscena_ = false;

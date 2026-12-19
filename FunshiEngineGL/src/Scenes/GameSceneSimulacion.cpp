@@ -328,15 +328,20 @@ void GameScene::limpiarRuntimeSimulacion(bool finPartida) {
         }
     }
     sincronizarAudioPlay(false, !finPartida);
-    // Tareas sin dueno conocido (o de scripts que no recibieron onStop): no
-    // pasan a la escena ni a la partida siguiente.
-    ScriptRuntime::tareas().detenerTodo();
     MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
     MotorScript::inyectarEscenasScript(nullptr);
     // La conexion es de la partida, no de la escena: solo se cierra al
     // terminar o reiniciar la simulacion.
     FunshiRed::RedScripts::global().fijarPedirEscena(nullptr);
     if (finPartida) {
+        // Drenar escrituras asincronas de guardado antes de detener tareas y
+        // limpiar DatosPartida.
+        MotorScript::esperarGuardadosUsuarioPendientes();
+        // Al salir de Play se cancelan todas las tareas pendientes; en cambios
+        // de escena (finPartida == false) cada script no persistente ya llamo a
+        // script->detener() -> detenerDe(instancia) y los persistentes conservan
+        // sus tareas activas.
+        ScriptRuntime::tareas().detenerTodo();
         objetosALlevarEscena_.clear();
         objetosPersistentesEscena_.clear();
         persistentesUnicosEscena_.clear();

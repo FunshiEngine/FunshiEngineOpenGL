@@ -26,9 +26,13 @@
 #include "ScriptGameObject.h"
 #include "ScriptRuntime.h"
 #include "../Configuracion/ProjectPaths.h"
+#include "../Hilos/MotorHilos.h"
 #include "../Hilos/TareasScript.h"
 #include "../Red/RedScripts.h"
 
+#include <algorithm>
+#include <atomic>
+#include <condition_variable>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -184,7 +188,168 @@ bool resolverRutaGuardadoUsuario(const char* nombreArchivoRelativo,
     return true;
 }
 
+struct EstadoGuardadoUsuario {
+    TareasScript::Dueno dueno = nullptr;
+    void (*cb)(void*, bool) = nullptr;
+    void (*lib)(void*) = nullptr;
+    void* datos = nullptr;
+    bool ok = false;
+    std::atomic<bool> callbackCancelado{false};
+    std::atomic<bool> datosLiberados{false};
+
+    void liberarDatosSeguro() {
+        if (!datosLiberados.exchange(true, std::memory_order_acq_rel)) {
+            if (lib) lib(datos);
+            lib = nullptr;
+            datos = nullptr;
+        }
+    }
+
+    ~EstadoGuardadoUsuario() { liberarDatosSeguro(); }
+};
+
+std::mutex& mutexGuardadosEnVuelo() {
+    static std::mutex m;
+    return m;
+}
+
+std::condition_variable& cvGuardadosEnVuelo() {
+    static std::condition_variable cv;
+    return cv;
+}
+
+std::size_t& contadorGuardadosEnVuelo() {
+    static std::size_t n = 0;
+    return n;
+}
+
+std::vector<std::weak_ptr<EstadoGuardadoUsuario>>& callbacksGuardadoActivos() {
+    static std::vector<std::weak_ptr<EstadoGuardadoUsuario>> v;
+    return v;
+}
+
+std::atomic<int>& proximoIdGuardadoUsuario() {
+    static std::atomic<int> id{1};
+    return id;
+}
+
+void invalidarCallbacksGuardadoDe(const void* dueno) {
+    std::vector<std::shared_ptr<EstadoGuardadoUsuario>> aLiberar;
+    {
+        std::lock_guard<std::mutex> lock(mutexGuardadosEnVuelo());
+        auto& lista = callbacksGuardadoActivos();
+        lista.erase(
+            std::remove_if(lista.begin(), lista.end(),
+                           [&](const std::weak_ptr<EstadoGuardadoUsuario>& w) {
+                               auto s = w.lock();
+                               if (!s) return true;
+                               if (dueno == nullptr || s->dueno == dueno) {
+                                   s->callbackCancelado.store(
+                                       true, std::memory_order_release);
+                                   aLiberar.push_back(std::move(s));
+                                   return true;
+                               }
+                               return false;
+                           }),
+            lista.end());
+    }
+    for (auto& s : aLiberar) {
+        s->cb = nullptr;
+        s->liberarDatosSeguro();
+    }
+}
+
+void asegurarHookSoltarGuardado() {
+    static std::once_flag unaVez;
+    std::call_once(unaVez, [] {
+        ScriptRuntime::alSoltarScript([](const void* instancia) {
+            invalidarCallbacksGuardadoDe(instancia);
+        });
+    });
+}
+
+int despacharGuardadoUsuarioAsincrono(const char* nombreArchivoRelativo,
+                                      std::string json,
+                                      void (*alTerminar)(void* datos, bool ok),
+                                      void (*liberar)(void* datos),
+                                      void* datos) {
+    asegurarHookSoltarGuardado();
+    const TareasScript::Dueno dueno = TareasScript::duenoActual();
+
+    auto estado = std::make_shared<EstadoGuardadoUsuario>();
+    estado->dueno = dueno;
+    estado->cb = alTerminar;
+    estado->lib = liberar;
+    estado->datos = datos;
+
+    std::string ruta;
+    if (!resolverRutaGuardadoUsuario(nombreArchivoRelativo, ruta)) {
+        if (estado->cb) estado->cb(estado->datos, false);
+        estado->liberarDatosSeguro();
+        return 0;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(mutexGuardadosEnVuelo());
+        ++contadorGuardadosEnVuelo();
+        if (estado->cb || estado->lib) {
+            callbacksGuardadoActivos().push_back(estado);
+        }
+    }
+
+    auto ejecutarEscritura = [ruta = std::move(ruta), json = std::move(json),
+                              estado, dueno]() mutable {
+        bool escrito = false;
+        {
+            std::lock_guard<std::mutex> lock(mutexGuardadoUsuario());
+            escrito = DatosPartida::escribirTextoAtomico(ruta, json);
+        }
+
+        bool programarCallback = false;
+        {
+            std::lock_guard<std::mutex> lock(mutexGuardadosEnVuelo());
+            estado->ok = escrito;
+            programarCallback =
+                !estado->callbackCancelado.load(std::memory_order_acquire) &&
+                estado->cb != nullptr;
+            if (!programarCallback) {
+                estado->cb = nullptr;
+            }
+            if (contadorGuardadosEnVuelo() > 0) --contadorGuardadosEnVuelo();
+        }
+        cvGuardadosEnVuelo().notify_all();
+
+        if (programarCallback) {
+            ScriptRuntime::tareas().enHiloPrincipal(
+                dueno,
+                [estado]() {
+                    if (!estado->callbackCancelado.load(
+                            std::memory_order_acquire) &&
+                        estado->cb) {
+                        estado->cb(estado->datos, estado->ok);
+                    }
+                    estado->liberarDatosSeguro();
+                },
+                [estado]() { estado->liberarDatosSeguro(); });
+        }
+    };
+
+    const int id =
+        proximoIdGuardadoUsuario().fetch_add(1, std::memory_order_relaxed);
+    if (!MotorHilos::compartido().encolar(ejecutarEscritura)) {
+        // Si el pool ya esta cerrando, completar sincronamente para no perder el guardado.
+        ejecutarEscritura();
+    }
+    return id;
+}
+
 }  // namespace
+
+void esperarGuardadosUsuarioPendientes() {
+    std::unique_lock<std::mutex> lock(mutexGuardadosEnVuelo());
+    cvGuardadosEnVuelo().wait(
+        lock, [] { return contadorGuardadosEnVuelo() == 0; });
+}
 
 const char* serviciosDirectorioGuardado() {
     return devolver(ProjectPaths::directorioGuardadoJuego());
@@ -209,35 +374,9 @@ int serviciosPartidaGuardarEnUsuarioAsincrono(
     const char* nombreArchivoRelativo,
     void (*alTerminar)(void* datos, bool ok),
     void (*liberar)(void* datos), void* datos) {
-    struct EstadoGuardado {
-        void (*cb)(void*, bool) = nullptr;
-        void (*lib)(void*) = nullptr;
-        void* datos = nullptr;
-        bool ok = false;
-        ~EstadoGuardado() {
-            if (lib) lib(datos);
-        }
-    };
-    auto estado = std::make_shared<EstadoGuardado>();
-    estado->cb = alTerminar;
-    estado->lib = liberar;
-    estado->datos = datos;
-
-    std::string ruta;
-    if (!resolverRutaGuardadoUsuario(nombreArchivoRelativo, ruta)) {
-        if (estado->cb) estado->cb(estado->datos, false);
-        return 0;
-    }
-    const std::string json = DatosPartida::global().serializarJson();
-    auto trabajo = [ruta, json, estado]() {
-        std::lock_guard<std::mutex> lock(mutexGuardadoUsuario());
-        estado->ok = DatosPartida::escribirTextoAtomico(ruta, json);
-    };
-    auto fin = [estado]() {
-        if (estado->cb) estado->cb(estado->datos, estado->ok);
-    };
-    return ScriptRuntime::tareas().enSegundoPlano(
-        TareasScript::duenoActual(), std::move(trabajo), std::move(fin));
+    return despacharGuardadoUsuarioAsincrono(
+        nombreArchivoRelativo, DatosPartida::global().serializarJson(),
+        alTerminar, liberar, datos);
 }
 
 }  // namespace MotorScript

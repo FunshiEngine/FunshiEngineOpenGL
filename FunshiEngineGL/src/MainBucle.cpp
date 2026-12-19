@@ -360,7 +360,9 @@ int cerrarEditor(ContextoEditor& c) {
     FunshiMods::inyectarEscenaMods(nullptr);
     FunshiMods::fijarContextoImGui(nullptr);
 
-    // Drenar y cerrar el pool compartido de tareas antes de destruir escena/GUI.
+    // Drenar escrituras asincronas de guardado y cerrar el pool compartido
+    // antes de destruir escena/GUI.
+    MotorScript::esperarGuardadosUsuarioPendientes();
     MotorHilos::apagarCompartido();
 
     // Liberacion en orden inverso a la construccion mientras el contexto GL
