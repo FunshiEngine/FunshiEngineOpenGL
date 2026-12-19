@@ -279,64 +279,6 @@ void CameraComponent::calculardireccion() {
     }
 }
 
-void CameraComponent::move(const float direction[3], float velocity) {
-    m_pos[0] += direction[0] * velocity;
-    m_pos[1] += direction[1] * velocity;
-    m_pos[2] += direction[2] * velocity;
-}
-
-void CameraComponent::forward(float dt) {
-    leerDesdeTransform(); move(m_dir, speed * dt); escribirATransform();
-}
-void CameraComponent::back(float dt) {
-    leerDesdeTransform(); move(m_dir, -speed * dt); escribirATransform();
-}
-void CameraComponent::left(float dt) {
-    leerDesdeTransform(); move(m_left, speed * dt); escribirATransform();
-}
-void CameraComponent::right(float dt) {
-    leerDesdeTransform(); move(m_left, -speed * dt); escribirATransform();
-}
-void CameraComponent::up(float dt) {
-    leerDesdeTransform(); move(m_up, speed * dt); escribirATransform();
-}
-void CameraComponent::down(float dt) {
-    leerDesdeTransform(); move(m_up, -speed * dt); escribirATransform();
-}
-
-void CameraComponent::forwardRight(float dt) {
-    leerDesdeTransform();
-    const float v = speed * dt;
-    m_pos[0] += (m_dir[0] - m_left[0]) * v;
-    m_pos[1] += (m_dir[1] - m_left[1]) * v;
-    m_pos[2] += (m_dir[2] - m_left[2]) * v;
-    escribirATransform();
-}
-void CameraComponent::forwardLeft(float dt) {
-    leerDesdeTransform();
-    const float v = speed * dt;
-    m_pos[0] += (m_dir[0] + m_left[0]) * v;
-    m_pos[1] += (m_dir[1] + m_left[1]) * v;
-    m_pos[2] += (m_dir[2] + m_left[2]) * v;
-    escribirATransform();
-}
-void CameraComponent::backRight(float dt) {
-    leerDesdeTransform();
-    const float v = speed * dt;
-    m_pos[0] += (-m_dir[0] - m_left[0]) * v;
-    m_pos[1] += (-m_dir[1] - m_left[1]) * v;
-    m_pos[2] += (-m_dir[2] - m_left[2]) * v;
-    escribirATransform();
-}
-void CameraComponent::backLeft(float dt) {
-    leerDesdeTransform();
-    const float v = speed * dt;
-    m_pos[0] += (-m_dir[0] + m_left[0]) * v;
-    m_pos[1] += (-m_dir[1] + m_left[1]) * v;
-    m_pos[2] += (-m_dir[2] + m_left[2]) * v;
-    escribirATransform();
-}
-
 void CameraComponent::moverDireccion(const float direccion[3], float dt) {
     leerDesdeTransform();
     // direccion = [x: derecho, y: arriba, z: adelante]; "derecho" = -left.
