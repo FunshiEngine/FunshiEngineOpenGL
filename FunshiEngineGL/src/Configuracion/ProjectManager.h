@@ -76,9 +76,6 @@ public:
     // Quita un proyecto de proyectos.json sin borrar su carpeta del disco.
     static bool desvincularProyecto(const std::string& nombre);
 
-    // Verifica si un proyecto tiene estructura mínima válida.
-    static bool esProyectoValido(const std::string& nombre);
-
     // El recorrido y el renombrado de la migración legacy, con las rutas
     // inyectadas. Igual que ProjectPaths::copiarArbolSiDestinoVacio, se expone
     // para ejercitar la migración headless con carpetas de verdad, sin depender
