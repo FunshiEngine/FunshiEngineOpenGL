@@ -360,6 +360,9 @@ int cerrarEditor(ContextoEditor& c) {
     FunshiMods::inyectarEscenaMods(nullptr);
     FunshiMods::fijarContextoImGui(nullptr);
 
+    // Drenar y cerrar el pool compartido de tareas antes de destruir escena/GUI.
+    MotorHilos::apagarCompartido();
+
     // Liberacion en orden inverso a la construccion mientras el contexto GL
     // sigue activo: primero entrada, luego escena (renderer, audio, vigilante
     // de cambios y vistas web) y por ultimo GUI (terminal PTY, exportador,
@@ -375,9 +378,6 @@ int cerrarEditor(ContextoEditor& c) {
     mainMenu = nullptr;
     treeFilesInterface = nullptr;
     contentFolderInterface = nullptr;
-
-    // Drenar y cerrar el pool compartido de tareas antes de apagar WebUI/GL.
-    MotorHilos::apagarCompartido();
 
     // Apagado del motor web (CefShutdown): despues de destruir GameScene
     // (que libera las vistas) y antes de cerrar ImGui y la ventana GL.

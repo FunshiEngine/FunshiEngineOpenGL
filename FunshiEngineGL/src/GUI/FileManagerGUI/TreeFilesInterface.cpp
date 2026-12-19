@@ -109,7 +109,7 @@ void trasladarPrefijoEnPaths(std::set<std::string>& paths,
 // Solo compara punteros: no toca el elemento, asi que tambien es seguro si la
 // seleccion ya venia de una rama liberada.
 bool estaEnSubarbol(ArbolEnlazado<File*>* arbol, Carpeta* carpeta, Carpeta* objetivo) {
-    if (!arbol || !arbol->isEmpty() || !carpeta || !objetivo) return false;
+    if (!arbol || arbol->isEmpty() || !carpeta || !objetivo) return false;
     Position<File*>* posicion = arbol->whatIsPositionOf(carpeta);
     while (posicion) {
         if (posicion->getElement() == static_cast<File*>(objetivo)) return true;

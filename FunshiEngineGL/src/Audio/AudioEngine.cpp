@@ -92,16 +92,17 @@ struct AudioEngine::Impl {
     bool repetirMusicas = true;
     // handle propio del motor -> id devuelto por el backend.
     std::unordered_map<int, int> handleAId;
+    // El backend se declara ANTES de gestorMusica para que gestorMusica se
+    // destruya primero y pueda cerrar pistas abiertas sobre un backend valido.
+    std::unique_ptr<IAudioBackend> backend;
     // Reproductor de musica. Vive en el hilo de audio (lo crea el comando
     // Iniciar y solo se usa desde ese hilo), asi que su estado no necesita
-    // candados. Se declara DESPUES de backend para destruirse antes que el
-    // backend del que depende.
+    // candados.
     std::unique_ptr<GestorMusica> gestorMusica;
     // Copia de gestorMusica->sonando() para el hilo de juego.
     std::atomic<bool> musicaSonando{false};
     std::atomic<bool> musicaPendiente{false};
     std::string musicaActual;
-    std::unique_ptr<IAudioBackend> backend;
     std::thread hilo;
     int proximoHandle = 0;
     bool cerrado = false;
@@ -168,6 +169,9 @@ void ejecutarComando(AudioEngine::Impl* imp, const Comando& c) {
             imp->backend->setVolumenMaestro(c.volumen);
             break;
         case TipoComando::Cierre:
+            // Destruir el reproductor de musica ANTES de cerrar el backend para
+            // que cierre las pistas abiertas mientras el dispositivo sigue vivo.
+            imp->gestorMusica.reset();
             imp->backend->cerrar();
             break;
         // --- musica ---

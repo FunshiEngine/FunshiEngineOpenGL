@@ -105,6 +105,10 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
 }
 
 GameScene::~GameScene() {
+    // Desvincular toda la GUI antes de destruir EventBus, SceneRegistry,
+    // EditorController, AudioEngine, TextureManager y PreviewMaterial: evita
+    // use-after-free cuando ~GUIManager() destruye paneles suscritos al bus.
+    if (managerGUI) managerGUI->unbindScene();
     compiladorScripts_.desvincularEscena();
     rastreadorCambios_.reset();
     ReflejoScripts::fijarResolverObjetos(nullptr);

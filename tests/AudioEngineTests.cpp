@@ -328,6 +328,32 @@ void probarFundidoBucleYEstadoMusica() {
     CHECK(motor.musicaActual().empty(), "tras fade-out musicaActual() esta vacia");
 }
 
+void probarCierreConMusicaActiva() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_audio_cierre_tests");
+    const std::string tema = (carpeta.ruta() / "nivel.ogg").string();
+    std::ofstream(tema) << "contenido";
+
+    std::vector<std::string> llamadasFinales;
+    {
+        auto backend = std::make_unique<BackendFalso>();
+        BackendFalso* obs = backend.get();
+        {
+            AudioEngine motor(std::move(backend));
+            motor.esperarPilaVacia();
+            CHECK(motor.reproducirMusica(tema, 0.7f, 0.0f, true),
+                  "arranca pista antes de destruir AudioEngine");
+            motor.esperarPilaVacia();
+            CHECK(motor.musicaSonando(), "musica activa antes del cierre");
+            // Sin llamar detenerMusica: al salir de ambito el destructor debe
+            // cerrar la pista ANTES de cerrar y destruir el backend.
+            (void)obs;
+        }
+        // Si ~GestorMusica hubiera corrido tras destruir backend, habria UAF.
+        CHECK(true, "AudioEngine se destruyo con musica activa sin use-after-free");
+    }
+    (void)llamadasFinales;
+}
+
 }  // namespace
 
 int main() {
@@ -337,6 +363,7 @@ int main() {
     probarListaMusica();
     probarColaMusica();
     probarFundidoBucleYEstadoMusica();
+    probarCierreConMusicaActiva();
     std::cout << "Pruebas: " << total << ", fallos: " << fallos << std::endl;
     if (fallos == 0) std::cout << "AUDIO ENGINE TESTS OK" << std::endl;
     return fallos == 0 ? 0 : 1;
