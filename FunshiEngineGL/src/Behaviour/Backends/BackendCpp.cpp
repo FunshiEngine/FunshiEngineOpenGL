@@ -204,6 +204,34 @@ std::string BackendCpp::artefacto(const std::string& fuente,
         .string();
 }
 
+bool BackendCpp::tieneArtefactoVigente(const std::string& fuente,
+                                       const std::string& nombreClase) const {
+#if defined(__ANDROID__)
+    (void)fuente;
+    (void)nombreClase;
+    return true;
+#else
+    if (fuente.empty()) return false;
+    {
+        std::string rutaPrecomp;
+        std::string errManifiesto;
+        const std::string dirBase =
+            ManifiestoScriptsPrecompilados::directorioBaseRuntime();
+        if (ManifiestoScriptsPrecompilados::buscarArtefacto(
+                dirBase, fuente, nombreClase, "cpp",
+                MotorScript::versionRuntimeScript, rutaPrecomp,
+                errManifiesto)) {
+            return true;
+        }
+    }
+    std::error_code ec;
+    if (!std::filesystem::exists(fuente, ec)) return false;
+    const std::string hashBase = hashBaseArtefacto(fuente);
+    const std::string artefactoPath = artefacto(fuente, hashBase);
+    return artefactoDisponible(artefactoPath);
+#endif
+}
+
 bool BackendCpp::compilarYCargar(const std::string& fuente,
                                  const std::string& nombreClase,
                                  ComportamientoCargado& salida,
@@ -447,6 +475,20 @@ void BackendCpp::llamarInicio(ComportamientoCargado& comportamiento,
                               GameObject* owner) {
     invocarCallback(comportamiento, "onStart", [&] {
         reinterpret_cast<IScriptBehaviour*>(comportamiento.instancia)->onStart(owner);
+    });
+}
+
+void BackendCpp::llamarActivar(ComportamientoCargado& comportamiento,
+                               GameObject* owner) {
+    invocarCallback(comportamiento, "onEnable", [&] {
+        reinterpret_cast<IScriptBehaviour*>(comportamiento.instancia)->onEnable(owner);
+    });
+}
+
+void BackendCpp::llamarDesactivar(ComportamientoCargado& comportamiento,
+                                  GameObject* owner) {
+    invocarCallback(comportamiento, "onDisable", [&] {
+        reinterpret_cast<IScriptBehaviour*>(comportamiento.instancia)->onDisable(owner);
     });
 }
 

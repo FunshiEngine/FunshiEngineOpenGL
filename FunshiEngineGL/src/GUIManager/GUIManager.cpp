@@ -182,10 +182,46 @@ GUIManager::GUIManager(GLFWwindow* window)
 }
 
 GUIManager::~GUIManager() {
+    unbindScene();
     for (std::size_t token : tokensEventosEditor_) {
         eventosEditor.unsubscribe(token);
     }
     tokensEventosEditor_.clear();
+    if (fileManager) {
+        fileManager->setPortapapeles(nullptr);
+        fileManager->setReceptorDrop(nullptr);
+    }
+}
+
+void GUIManager::unbindScene() {
+    scene_ = nullptr;
+    editor = nullptr;
+    audioMotor = nullptr;
+    previewMaterial = nullptr;
+    if (selecteableGUI) {
+        selecteableGUI->bindScene(nullptr, nullptr, nullptr);
+        selecteableGUI->setAccionesCrear({}, {});
+    }
+    if (statusBarGUI) statusBarGUI->bindScene(nullptr);
+    if (settingGUI) {
+        settingGUI->setEventBus(nullptr);
+        settingGUI->setTargetObject(nullptr);
+        settingGUI->setEditor(nullptr);
+        settingGUI->setAudioEngine(nullptr);
+        settingGUI->setPreviewMaterial(nullptr);
+        settingGUI->setDimensionProvider({});
+    }
+    if (editorAnimacionesGUI) editorAnimacionesGUI->setSceneRegistry(nullptr);
+    if (editorSpritesGUI) editorSpritesGUI->setTextureManager(nullptr);
+    if (menuBarGUI) {
+        menuBarGUI->setActivador(nullptr);
+        menuBarGUI->setPausa(nullptr);
+        menuBarGUI->setModoJuego(nullptr);
+        menuBarGUI->setGizmoGlobal(nullptr);
+        menuBarGUI->setOperacionGizmo({}, {});
+        menuBarGUI->setModoViewport({}, {});
+        menuBarGUI->setAccionesEditor({});
+    }
 }
 
 void GUIManager::bindScene(SceneRegistry* scene, EditorController* editor,

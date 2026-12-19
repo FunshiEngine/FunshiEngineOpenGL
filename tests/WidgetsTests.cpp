@@ -450,6 +450,36 @@ void elPopupDeOpcionMenuNoCreceInfinitamente() {
     ImGui::DestroyContext();
 }
 
+void textoSeleccionableYMultilineaMantienenContenidoYAltoAcotado() {
+    crearContexto();
+    const std::string corto = "Error en linea 42";
+    const std::string largo =
+        "Linea 1\nLinea 2\nLinea 3\nLinea 4\nLinea 5\nLinea 6\nLinea 7\nLinea 8\nLinea 9\n"
+        "Linea 10\nLinea 11\nLinea 12\nLinea 13\nLinea 14\nLinea 15";
+    float altoVacio = 0.0f;
+    float altoCorto = 0.0f;
+    float altoLargo = 0.0f;
+    cuadro([&] {
+        Widgets::textoSeleccionable("##selVacio", "");
+        Widgets::textoSeleccionable("##selCorto", corto);
+        Widgets::textoMultilineaSeleccionable("##multiVacio", "", ImVec2(-1.0f, 0.0f), true, nullptr,
+                                              120.0f);
+        altoVacio = ImGui::GetItemRectSize().y;
+        Widgets::textoMultilineaSeleccionable("##multiCorto", corto, ImVec2(-1.0f, 0.0f), true,
+                                              nullptr, 120.0f);
+        altoCorto = ImGui::GetItemRectSize().y;
+        Widgets::textoMultilineaSeleccionable("##multiLargo", largo, ImVec2(-1.0f, 0.0f), false,
+                                              nullptr, 120.0f);
+        altoLargo = ImGui::GetItemRectSize().y;
+    });
+    CHECK(altoVacio > 0.0f, "textoMultilineaSeleccionable vacio tiene alto positivo");
+    CHECK(altoCorto > 0.0f && altoCorto <= 120.5f,
+          "textoMultilineaSeleccionable corto se mantiene acotado");
+    CHECK(altoLargo > altoCorto && altoLargo <= 120.5f,
+          "textoMultilineaSeleccionable largo crece y respeta maxAlto");
+    ImGui::DestroyContext();
+}
+
 }  // namespace
 
 int main() {
@@ -473,6 +503,7 @@ int main() {
     lasMigasArmanCadaCarpetaConSuRuta();
     laConsolaAgrupaLosMensajesRepetidos();
     elPopupDeOpcionMenuNoCreceInfinitamente();
+    textoSeleccionableYMultilineaMantienenContenidoYAltoAcotado();
     std::cout << (total - fallos) << "/" << total << " pruebas de widgets OK" << std::endl;
     return fallos == 0 ? 0 : 1;
 }

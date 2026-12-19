@@ -46,6 +46,13 @@ public:
     bool estaPulsado(const std::string& id) const;
     // Si el boton izquierdo se mantiene pulsado sobre el widget de ese indice.
     bool pulsadoIndice(std::size_t indice) const;
+    // Si algun widget del lienzo esta siendo sostenido por algun puntero.
+    bool hayAlgunPulsado() const noexcept {
+        for (const Estado& e : estados_) {
+            if (e.pulsado) return true;
+        }
+        return false;
+    }
     // Si ese widget recibio el clic en el frame actual (flanco de pulsacion).
     bool fuePulsado(const std::string& id) const;
 

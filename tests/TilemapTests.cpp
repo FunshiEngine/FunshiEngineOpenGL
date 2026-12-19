@@ -447,6 +447,7 @@ int main() {
     transformPorCapa(base, rutaTileset);
     colisionesDinamicasPorTile(base, rutaTileset);
     tilemapInstanciaUnicaYRecuperacionRenderer(rutaTileset);
+    gizmoYOrdenDeCapasTilemap(base, rutaTileset);
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

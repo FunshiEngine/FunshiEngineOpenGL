@@ -93,53 +93,70 @@ int lanzar(const std::wstring& linea,
            const std::string& log,
            const std::string& cwd,
            const wchar_t* bloque,
-           bool truncarLog) {
+           bool truncarLog,
+           const std::string& stdinArchivo = std::string()) {
     STARTUPINFOW si{};
     si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
     PROCESS_INFORMATION pi{};
 
     HANDLE hLog = INVALID_HANDLE_VALUE;
+    HANDLE hIn = INVALID_HANDLE_VALUE;
     BOOL heredarHandles = FALSE;
+
+    SECURITY_ATTRIBUTES atributos{};
+    atributos.nLength = sizeof(atributos);
+    atributos.bInheritHandle = TRUE;
+
+    const std::wstring origenStdin =
+        stdinArchivo.empty() ? std::wstring(L"NUL") : ancho(stdinArchivo);
+    hIn = CreateFileW(origenStdin.c_str(), GENERIC_READ,
+                      FILE_SHARE_READ | FILE_SHARE_WRITE, &atributos,
+                      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hIn == INVALID_HANDLE_VALUE && !stdinArchivo.empty())
+        return -1;
+
     if (!log.empty()) {
-        SECURITY_ATTRIBUTES atributos{};
-        atributos.nLength = sizeof(atributos);
-        atributos.bInheritHandle = TRUE; // el hijo lo recibe via STARTF
         hLog = CreateFileW(ancho(log).c_str(), GENERIC_WRITE,
                            FILE_SHARE_READ | FILE_SHARE_WRITE, &atributos,
                            truncarLog ? CREATE_ALWAYS : OPEN_ALWAYS,
                            FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (hLog == INVALID_HANDLE_VALUE)
+        if (hLog == INVALID_HANDLE_VALUE) {
+            if (hIn != INVALID_HANDLE_VALUE)
+                CloseHandle(hIn);
             return -1;
+        }
         if (!truncarLog) {
-            // Agregar al final: el puntero de escritura va al final del
-            // archivo (si no, el hijo escribiria encima de lo anterior).
             LARGE_INTEGER distancia{};
             if (!SetFilePointerEx(hLog, distancia, nullptr, FILE_END))
                 SetFilePointer(hLog, 0, nullptr, FILE_END);
         }
-        si.dwFlags = STARTF_USESTDHANDLES;
-        si.hStdInput = nullptr;
+        si.dwFlags |= STARTF_USESTDHANDLES;
+        si.hStdInput = (hIn != INVALID_HANDLE_VALUE) ? hIn : nullptr;
         si.hStdOutput = hLog;
         si.hStdError = hLog;
+        heredarHandles = TRUE;
+    } else if (hIn != INVALID_HANDLE_VALUE) {
+        si.dwFlags |= STARTF_USESTDHANDLES;
+        si.hStdInput = hIn;
+        si.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+        si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
         heredarHandles = TRUE;
     }
 
     std::wstring lineaMutable = linea;
     const std::wstring cwdAncho = ancho(cwd);
-    // CREATE_UNICODE_ENVIRONMENT: sin el, CreateProcessW asume que el bloque
-    // es ANSI y lo lee byte a byte — un UTF-16 ("P","A","T","H",0,...) se
-    // corta en el primer NUL, queda una clave sin '=' y la llamada devuelve
-    // ERROR_INVALID_PARAMETER (87). Diagnosticado con la sonda de
-    // FunshiEngineGL/sondas/sonda_bloque.cpp: con el bloque del sistema
-    // (userenv) y hasta con una copia literal del padre daba 87, mientras
-    // CreateProcessA (ANSI por defecto) y .NET (que si pasa el flag) andaban.
     const DWORD flags =
-        bloque ? CREATE_UNICODE_ENVIRONMENT : static_cast<DWORD>(0);
+        CREATE_NO_WINDOW |
+        (bloque ? CREATE_UNICODE_ENVIRONMENT : static_cast<DWORD>(0));
     const BOOL ok = CreateProcessW(
         nullptr, &lineaMutable[0], nullptr, nullptr, heredarHandles, flags,
         const_cast<wchar_t*>(bloque),
         cwd.empty() ? nullptr : cwdAncho.c_str(), &si, &pi);
 
+    if (hIn != INVALID_HANDLE_VALUE)
+        CloseHandle(hIn);
     if (hLog != INVALID_HANDLE_VALUE)
         CloseHandle(hLog);
     if (!ok)
@@ -183,26 +200,37 @@ int ejecutar(const std::vector<std::string>& argv,
              const std::string& cwd,
              const std::vector<std::pair<std::string, std::string>>&
                  entornoExtra,
-             bool truncarLog) {
+             bool truncarLog,
+             const std::string& stdinArchivo) {
     if (argv.empty())
         return -1;
 
 #if defined(_WIN32)
-    const std::wstring linea = ancho(lineaDeArgumentos(argv));
+    const std::wstring linea = ancho(lineaParaEjecutableWindows(argv));
     if (entornoExtra.empty())
-        return lanzar(linea, log, cwd, nullptr, truncarLog);
+        return lanzar(linea, log, cwd, nullptr, truncarLog, stdinArchivo);
     const std::wstring bloque = bloqueConExtra(entornoExtra);
-    return lanzar(linea, log, cwd, bloque.c_str(), truncarLog);
+    return lanzar(linea, log, cwd, bloque.c_str(), truncarLog, stdinArchivo);
 #else
     int fdLog = -1;
     if (!log.empty()) {
-        // truncarLog=false: la salida se agrega al final del archivo, para
-        // que varias etapas compartan el mismo log.
         fdLog = open(log.c_str(),
                      O_WRONLY | O_CREAT | (truncarLog ? O_TRUNC : O_APPEND),
                      0644);
         if (fdLog < 0)
             return -1;
+    }
+
+    int fdIn = -1;
+    if (!stdinArchivo.empty()) {
+        fdIn = open(stdinArchivo.c_str(), O_RDONLY);
+        if (fdIn < 0) {
+            if (fdLog >= 0)
+                close(fdLog);
+            return -1;
+        }
+    } else {
+        fdIn = open("/dev/null", O_RDONLY);
     }
 
     Arreglos args;
@@ -211,7 +239,6 @@ int ejecutar(const std::vector<std::string>& argv,
     Arreglos envio;
     const bool hayExtra = !entornoExtra.empty();
     if (hayExtra) {
-        // Partir del entorno del motor (heredado por fork) + overrides.
         std::vector<std::string> variables;
         for (char** e = ::environ; *e; ++e) {
             const std::string actual(*e);
@@ -232,12 +259,17 @@ int ejecutar(const std::vector<std::string>& argv,
 
     const pid_t pid = fork();
     if (pid < 0) {
+        if (fdIn >= 0)
+            close(fdIn);
         if (fdLog >= 0)
             close(fdLog);
         return -1;
     }
     if (pid == 0) {
-        // Hijo: solo operaciones async-signal-safe hasta el exec.
+        if (fdIn >= 0) {
+            dup2(fdIn, STDIN_FILENO);
+            close(fdIn);
+        }
         if (fdLog >= 0) {
             dup2(fdLog, 1);
             dup2(fdLog, 2);
@@ -252,6 +284,8 @@ int ejecutar(const std::vector<std::string>& argv,
         _exit(127);
     }
 
+    if (fdIn >= 0)
+        close(fdIn);
     if (fdLog >= 0)
         close(fdLog);
     int estado = 0;
@@ -271,9 +305,9 @@ int ejecutarConBloque(const std::vector<std::string>& argv,
                       const std::string& cwd) {
     if (argv.empty())
         return -1;
-    // Copia propia: CreateProcessW puede escribir en los buffers que recibe.
     std::wstring bloque = bloqueEntorno;
-    return lanzar(ancho(lineaDeArgumentos(argv)), log, cwd, &bloque[0], true);
+    return lanzar(ancho(lineaParaEjecutableWindows(argv)), log, cwd,
+                  &bloque[0], true);
 }
 
 int ejecutarCmdCrudo(const std::string& receta, const std::string& log) {

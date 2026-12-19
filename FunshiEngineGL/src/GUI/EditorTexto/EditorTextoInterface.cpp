@@ -567,6 +567,12 @@ void EditorTextoInterface::dibujarBarraEstado(const Pestana& pestana) {
     const std::string corta = rutaCorta(pestana.documento.ruta());
     ImGui::TextDisabled("%s", corta.c_str());
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", pestana.documento.ruta().c_str());
+    if (ImGui::BeginPopupContextItem("##ctxRutaEditor")) {
+        if (ImGui::MenuItem("Copiar ruta")) {
+            ImGui::SetClipboardText(pestana.documento.ruta().c_str());
+        }
+        ImGui::EndPopup();
+    }
 
     const auto cur = pestana.editor ? pestana.editor->GetCursorPosition()
                                     : TextEditor::Coordinates(0, 0);
@@ -746,6 +752,24 @@ void EditorTextoInterface::contentGUI() {
                 ImGui::PushFont(FuentesEditor::monoespaciada());
                 pestana.editor->Render("##texto", ImVec2(0.0f, altoEditor), true);
                 ImGui::PopFont();
+                if (ImGui::BeginPopupContextItem("##ctxEditorCodigo")) {
+                    const bool haySel = pestana.editor->HasSelection();
+                    const bool editable = !pestana.editor->IsReadOnly();
+                    if (ImGui::MenuItem("Copiar", "Ctrl+C", false, haySel)) {
+                        pestana.editor->Copy();
+                    }
+                    if (ImGui::MenuItem("Cortar", "Ctrl+X", false, haySel && editable)) {
+                        pestana.editor->Cut();
+                    }
+                    if (ImGui::MenuItem("Pegar", "Ctrl+V", false, editable)) {
+                        pestana.editor->Paste();
+                    }
+                    ImGui::Separator();
+                    if (ImGui::MenuItem("Seleccionar todo", "Ctrl+A")) {
+                        pestana.editor->SelectAll();
+                    }
+                    ImGui::EndPopup();
+                }
                 if (pestana.editor->IsTextChanged()) {
                     pestana.sucio = pestana.documento.estaSucio(
                         textoNormalizado(*pestana.editor, pestana.documento.textoGuardado()));

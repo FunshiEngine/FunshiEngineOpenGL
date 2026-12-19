@@ -33,6 +33,8 @@ public:
                          const std::string& nombreClase,
                          ComportamientoCargado& salida,
                          std::string& error) override;
+    bool tieneArtefactoVigente(const std::string& fuente,
+                               const std::string& nombreClase) const override;
 
     void descargar(ComportamientoCargado& comportamiento) override;
     void descargar(ComportamientoCargado& comportamiento,
@@ -40,6 +42,10 @@ public:
 
     void llamarInicio(ComportamientoCargado& comportamiento,
                       GameObject* owner) override;
+    void llamarActivar(ComportamientoCargado& comportamiento,
+                       GameObject* owner) override;
+    void llamarDesactivar(ComportamientoCargado& comportamiento,
+                          GameObject* owner) override;
     void llamarActualizar(ComportamientoCargado& comportamiento,
                           GameObject* owner, float deltaTime) override;
     void llamarDetener(ComportamientoCargado& comportamiento,

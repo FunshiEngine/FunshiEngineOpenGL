@@ -143,6 +143,11 @@ bool serviciosEsObjetoPersistente(const void* objeto) {
            g_escenas.esPersistente(g_escenas.contexto, objeto);
 }
 
+bool serviciosMantenerObjetoUnicoEntreEscenas(void* objeto, const char* clave) {
+    return objeto && clave && *clave && g_escenas.mantenerUnico &&
+           g_escenas.mantenerUnico(g_escenas.contexto, objeto, clave);
+}
+
 bool serviciosObjetoValido(const void* objeto) {
     if (!g_escena || !objeto) return false;
     return g_escena->contains(
@@ -351,7 +356,29 @@ const ScriptServices* tablaServicios() {
         SOLO_HILO_PRINCIPAL(serviciosInterfazCapaBotonSostiene),
         /* .interfazCapaBotonSobre = */
         SOLO_HILO_PRINCIPAL(serviciosInterfazCapaBotonSobre),
-        /* .version           = */ 25,
+        /* --- v26 (runtime v32): musica con bucle/estado, busqueda activa,
+           persistencia unica, guardado portable y boton sostenido global --- */
+        /* .reproducirMusicaBucle = */
+        SOLO_HILO_PRINCIPAL(serviciosReproducirMusicaBucle),
+        /* .musicaActual = */ SOLO_HILO_PRINCIPAL(serviciosMusicaActual),
+        /* .musicaSonando = */ SOLO_HILO_PRINCIPAL(serviciosMusicaSonando),
+        /* .objetoActivoPorNombre = */
+        SOLO_HILO_PRINCIPAL(serviciosObjetoActivoPorNombre),
+        /* .mantenerObjetoUnicoEntreEscenas = */
+        SOLO_HILO_PRINCIPAL(serviciosMantenerObjetoUnicoEntreEscenas),
+        /* .directorioGuardado = */
+        SOLO_HILO_PRINCIPAL(serviciosDirectorioGuardado),
+        /* .partidaGuardarEnUsuario = */
+        SOLO_HILO_PRINCIPAL(serviciosPartidaGuardarEnUsuario),
+        /* .partidaCargarDeUsuario = */
+        SOLO_HILO_PRINCIPAL(serviciosPartidaCargarDeUsuario),
+        /* .partidaGuardarEnUsuarioAsincrono = */
+        SOLO_HILO_PRINCIPAL(serviciosPartidaGuardarEnUsuarioAsincrono),
+        /* .interfazNativaAlgunBotonSostenido = */
+        SOLO_HILO_PRINCIPAL(serviciosInterfazNativaAlgunBotonSostenido),
+        /* .interfazCapaAlgunBotonSostenido = */
+        SOLO_HILO_PRINCIPAL(serviciosInterfazCapaAlgunBotonSostenido),
+        /* .version           = */ 26,
     };
     return &tabla;
 }

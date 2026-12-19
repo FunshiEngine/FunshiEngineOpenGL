@@ -64,6 +64,12 @@ public:
     // Pedidos desde el menu Archivo.
     void solicitarAbrir(const std::string& id);
     void solicitarNueva();
+    // Ejecuta fuera de GameScene::GUI() el cambio o creacion de escena
+    // confirmado durante el frame.
+    void procesarOperacionDiferida();
+    bool hayOperacionDiferida() const noexcept {
+        return operacionDiferida_ != Pendiente::Ninguno;
+    }
 
     void contentGUI() override;
     void printGUI() override;
@@ -82,6 +88,10 @@ private:
     Dialogo dialogo_ = Dialogo::Ninguno;
     bool abrirDialogo_ = false;
     Pendiente pendiente_ = Pendiente::Ninguno;
+    Pendiente operacionDiferida_ = Pendiente::Ninguno;
+    bool guardarDiferido_ = false;
+    std::string idDiferido_;
+    std::string nombreDiferido_;
     std::string idObjetivo_;
     std::string nombreObjetivo_;
     char nombre_[128] = {};

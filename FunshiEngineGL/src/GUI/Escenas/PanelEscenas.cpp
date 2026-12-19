@@ -205,17 +205,36 @@ std::string PanelEscenas::validarNombre(const std::string& nombre,
 }
 
 void PanelEscenas::ejecutarPendiente(bool guardar) {
-    const Pendiente p = pendiente_;
+    if (pendiente_ == Pendiente::Ninguno) return;
+    operacionDiferida_ = pendiente_;
+    guardarDiferido_ = guardar;
+    idDiferido_ = idObjetivo_;
+    nombreDiferido_ = nombreObjetivo_;
     pendiente_ = Pendiente::Ninguno;
+}
+
+void PanelEscenas::procesarOperacionDiferida() {
+    if (operacionDiferida_ == Pendiente::Ninguno || !conectado()) return;
+    const Pendiente p = operacionDiferida_;
+    const bool guardar = guardarDiferido_;
+    const std::string id = std::move(idDiferido_);
+    const std::string nombre = std::move(nombreDiferido_);
+    operacionDiferida_ = Pendiente::Ninguno;
+    guardarDiferido_ = false;
+    idDiferido_.clear();
+    nombreDiferido_.clear();
+
     std::string error;
     bool ok = true;
     if (p == Pendiente::Abrir) {
-        ok = acciones_.abrir(idObjetivo_, guardar);
-        if (!ok) error = nombreDe(idObjetivo_);
+        ok = acciones_.abrir(id, guardar);
+        if (!ok) error = nombreDe(id);
     } else if (p == Pendiente::Crear) {
-        ok = acciones_.crear(nombreObjetivo_, guardar, error);
+        ok = acciones_.crear(nombre, guardar, error);
     }
-    aviso_ = ok ? std::string() : Localizacion::formato(Texto::ErrorOperacionEscena, error.c_str());
+    aviso_ = ok ? std::string()
+                : Localizacion::formato(Texto::ErrorOperacionEscena,
+                                        error.c_str());
 }
 
 void PanelEscenas::dibujarDialogos() {

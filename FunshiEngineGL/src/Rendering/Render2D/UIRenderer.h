@@ -51,6 +51,9 @@ public:
         textureManager_ = manager;
     }
 
+    // Destruye las texturas 2D cacheadas en GPU (al cambiar de escena o proyecto).
+    void limpiarTexturas();
+
     // Dibuja los widgets del lienzo en el draw list dado. El lienzo tiene que
     // tener su layout calculado (LienzoUI::layout) para saber donde cae cada
     // widget. El sistema aporta el estado de interaccion (para resaltar el

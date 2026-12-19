@@ -92,6 +92,7 @@ private:
     void limpiarRegistro();
     void recuperarRegistro();
     void revisarArchivoLog();
+    std::string textoRegistroVisible(bool soloElegida);
 
 public:
     explicit StatusBarInterface(bool stateGUI);

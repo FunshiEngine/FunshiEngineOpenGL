@@ -460,7 +460,29 @@ const ScriptServices* tablaServicios() {
             return ig != nullptr && capa != nullptr && id != nullptr &&
                    std::string(id) == "btn_capa_sobre";
         },
-        25,  // version
+        // --- v26 (runtime v32) ---
+        [](const char* ruta, float, float, bool) {
+            return ruta != nullptr && *ruta != '\0';
+        },
+        []() { return "musica/menu.ogg"; },
+        []() { return true; },
+        [](const char* nombre) -> void* {
+            return (nombre && std::string(nombre) == "MenuActivo")
+                       ? reinterpret_cast<void*>(static_cast<intptr_t>(0x5678))
+                       : nullptr;
+        },
+        [](void* obj, const char* clave) {
+            return obj != nullptr && clave != nullptr && *clave != '\0';
+        },
+        &serviciosDirectorioGuardado,
+        &serviciosPartidaGuardarEnUsuario,
+        &serviciosPartidaCargarDeUsuario,
+        &serviciosPartidaGuardarEnUsuarioAsincrono,
+        [](const void* interfaz) { return interfaz != nullptr; },
+        [](const void* ig, const char* capa) {
+            return ig != nullptr && capa != nullptr && *capa != '\0';
+        },
+        26,  // version
     };
     return &servicios;
 }

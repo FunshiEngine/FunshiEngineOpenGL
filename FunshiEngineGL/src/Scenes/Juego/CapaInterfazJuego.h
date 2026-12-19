@@ -61,6 +61,7 @@ private:
     std::vector<GameObject*> canvases3DJuego_;
     std::vector<InterfazGrafica*> interfacesGraficas_;
     MargenesSeguros margenesSeguros_;
+    bool esperarLiberacionPuntero_ = false;
 
 public:
     CapaInterfazJuego(Rendering::Backend::IRenderBackend& backend,
@@ -91,6 +92,10 @@ public:
     void descargarHud();
     void limpiarEstadoSimulacion();
     void vaciar();
+    void filtrarEntradaTrasCambioEscena(EntradaUI& entrada) noexcept;
+    bool esperandoLiberacionPuntero() const noexcept {
+        return esperarLiberacionPuntero_;
+    }
 
     UIRenderer* uiRenderer() noexcept { return uiRenderer_.get(); }
     EstadoInterfaces& estadoInterfaces() noexcept { return estadoInterfaces_; }

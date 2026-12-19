@@ -16,16 +16,20 @@
 
     SPDX-License-Identifier: Apache-2.0
 */
+#include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../FunshiEngineGL/src/Behaviour/ScriptGameObject.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
+#include "../FunshiEngineGL/src/Hilos/TareasScript.h"
 #include "../FunshiEngineGL/src/Input/InputScripts.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/CanvasUI.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/InterfaceComponent.h"
@@ -360,6 +364,102 @@ void probarPrioridadEntradaPorZLocalYScriptServicesV17() {
         check(inp.toquesActivos().size() == 1 && inp.toquesActivos()[0].id == 0 &&
                   inp.toquesActivos()[0].mantenido,
               "soltar dedo 1 deja intacto el dedo 0 mantenido");
+
+        // ScriptServices v26 (runtime v32): algun boton sostenido, busqueda
+        // activa por nombre y guardado portable en carpeta de usuario.
+        check(srv->version >= 26 && MotorScript::versionRuntimeScript >= 32,
+              "ScriptServices expone v26 y versionRuntimeScript >= 32");
+
+        // interfazNativaAlgunBotonSostenido y interfazCapaAlgunBotonSostenido.
+        canvas->sistema().actualizar(canvas->lienzo(), f2);
+        check(srv->interfazNativaAlgunBotonSostenido(hudHandle),
+              "interfazNativaAlgunBotonSostenido es true con boton sostenido");
+        canvas->sistema().actualizar(canvas->lienzo(), f3);
+        check(!srv->interfazNativaAlgunBotonSostenido(hudHandle),
+              "interfazNativaAlgunBotonSostenido es false al soltar");
+        check(srv->interfazCapaAlgunBotonSostenido(handle, "base"),
+              "interfazCapaAlgunBotonSostenido es true mientras la capa sostiene un boton");
+
+        // objetoActivoPorNombre salta objetos inactivos y bajas pendientes.
+        auto dupInactivo = std::make_unique<GameObject>();
+        dupInactivo->setName("MenuCanvas");
+        dupInactivo->setState(false);
+        GameObject* ptrInactivo = reg.createObject(std::move(dupInactivo));
+
+        auto dupActivo = std::make_unique<GameObject>();
+        dupActivo->setName("MenuCanvas");
+        dupActivo->setState(true);
+        GameObject* ptrActivo = reg.createObject(std::move(dupActivo));
+        reg.refreshGameObjectView();
+
+        check(srv->objetoPorNombre("MenuCanvas") == ptrInactivo,
+              "objetoPorNombre mantiene primera coincidencia en preorden");
+        check(srv->objetoActivoPorNombre("MenuCanvas") == ptrActivo,
+              "objetoActivoPorNombre salta el duplicado inactivo y devuelve el activo");
+
+        // Guardado portable de usuario con FUNSHI_SAVE_DIR temporal + asincrono.
+        const std::filesystem::path dirSave =
+            std::filesystem::temp_directory_path() / "funshi_test_save_v26";
+        std::error_code ecSave;
+        std::filesystem::remove_all(dirSave, ecSave);
+#ifdef _WIN32
+        _putenv_s("FUNSHI_SAVE_DIR", dirSave.string().c_str());
+#else
+        setenv("FUNSHI_SAVE_DIR", dirSave.string().c_str(), 1);
+#endif
+        const std::string dirResuelto = srv->directorioGuardado();
+        check(dirResuelto == dirSave.lexically_normal().string(),
+              "directorioGuardado respeta FUNSHI_SAVE_DIR");
+
+        srv->partidaLimpiar();
+        srv->partidaFijarNumero("puntos", 42.0);
+        srv->partidaFijarTexto("nivel", "Final");
+        check(!srv->partidaGuardarEnUsuario("../escape.json"),
+              "partidaGuardarEnUsuario rechaza path traversal '..'");
+        check(srv->partidaGuardarEnUsuario("progreso.json"),
+              "partidaGuardarEnUsuario escribe JSON en FUNSHI_SAVE_DIR");
+        srv->partidaLimpiar();
+        check(srv->partidaNumero("puntos", -1.0) == -1.0,
+              "partidaLimpiar borra estado antes de recargar");
+        check(srv->partidaCargarDeUsuario("progreso.json") &&
+                  srv->partidaNumero("puntos", 0.0) == 42.0 &&
+                  std::string(srv->partidaTexto("nivel")) == "Final",
+              "partidaCargarDeUsuario restaura claves guardadas");
+
+        // Variante asincrona de guardado en usuario.
+        srv->partidaFijarNumero("puntos", 99.0);
+        bool cbInvocado = false;
+        bool cbOk = false;
+        struct EstadoCb {
+            bool* invocado;
+            bool* ok;
+        };
+        auto* est = new EstadoCb{&cbInvocado, &cbOk};
+        const int idAsync = srv->partidaGuardarEnUsuarioAsincrono(
+            "async/progreso_async.json",
+            [](void* d, bool ok) {
+                auto* e = static_cast<EstadoCb*>(d);
+                *e->invocado = true;
+                *e->ok = ok;
+            },
+            [](void* d) { delete static_cast<EstadoCb*>(d); }, est);
+        check(idAsync > 0, "partidaGuardarEnUsuarioAsincrono devuelve id > 0");
+        for (int i = 0; i < 200 && !cbInvocado; ++i) {
+            ScriptRuntime::tareas().procesar(0.016f);
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        check(cbInvocado && cbOk,
+              "partidaGuardarEnUsuarioAsincrono completa callback en hilo principal");
+        srv->partidaLimpiar();
+        check(srv->partidaCargarDeUsuario("async/progreso_async.json") &&
+                  srv->partidaNumero("puntos", 0.0) == 99.0,
+              "el archivo escrito asincronamente es legible por cargarDeUsuario");
+#ifdef _WIN32
+        _putenv_s("FUNSHI_SAVE_DIR", "");
+#else
+        unsetenv("FUNSHI_SAVE_DIR");
+#endif
+        std::filesystem::remove_all(dirSave, ecSave);
     }
 
     MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);

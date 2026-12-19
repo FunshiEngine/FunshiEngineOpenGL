@@ -430,6 +430,103 @@ void notaValor(const char* texto) {
     ImGui::PopTextWrapPos();
 }
 
+void textoSeleccionable(const char* id, const std::string& texto, float ancho,
+                        bool fondoTransparente, const ImVec4* colorTexto) {
+    std::string copia = texto;
+    const float anchoReal =
+        (ancho < 0.0f) ? (std::max)(1.0f, ImGui::GetContentRegionAvail().x) : ancho;
+
+    int coloresExtra = 0;
+    int estilosExtra = 0;
+    if (fondoTransparente) {
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        coloresExtra += 3;
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
+        estilosExtra += 2;
+    }
+    if (colorTexto != nullptr) {
+        ImGui::PushStyleColor(ImGuiCol_Text, *colorTexto);
+        ++coloresExtra;
+    }
+
+    ImGui::SetNextItemWidth(anchoReal);
+    ImGui::InputText(id, copia.data(), copia.size() + 1, ImGuiInputTextFlags_ReadOnly);
+
+    if (estilosExtra > 0) ImGui::PopStyleVar(estilosExtra);
+    if (coloresExtra > 0) ImGui::PopStyleColor(coloresExtra);
+
+    if (ImGui::BeginPopupContextItem()) {
+        if (ImGui::MenuItem("Copiar todo", "Ctrl+C", false, !texto.empty())) {
+            ImGui::SetClipboardText(texto.c_str());
+        }
+        ImGui::EndPopup();
+    }
+}
+
+void textoMultilineaSeleccionable(const char* id, const std::string& texto,
+                                  const ImVec2& tamano, bool fondoTransparente,
+                                  const ImVec4* colorTexto, float maxAlto) {
+    std::string copia = texto;
+    const float anchoReal =
+        (tamano.x <= 0.0f) ? (std::max)(1.0f, ImGui::GetContentRegionAvail().x) : tamano.x;
+
+    float altoReal = tamano.y;
+    if (altoReal <= 0.0f) {
+        const float altoLinea = (std::max)(1.0f, ImGui::GetTextLineHeight());
+        const float anchoChar = (std::max)(1.0f, ImGui::CalcTextSize("M").x);
+        const float charsPorLinea = (std::max)(16.0f, (anchoReal - Ui::px(16.0f)) / anchoChar);
+        int lineas = 1;
+        float enLinea = 0.0f;
+        for (char c : texto) {
+            if (c == '\n') {
+                ++lineas;
+                enLinea = 0.0f;
+            } else {
+                enLinea += 1.0f;
+                if (enLinea >= charsPorLinea) {
+                    ++lineas;
+                    enLinea = 0.0f;
+                }
+            }
+        }
+        const float padY = fondoTransparente ? Ui::px(2.0f)
+                                             : ImGui::GetStyle().FramePadding.y * 2.0f + Ui::px(4.0f);
+        const float tope = (std::max)(altoLinea + padY, Ui::px(maxAlto));
+        altoReal = std::clamp(lineas * altoLinea + padY, altoLinea + padY, tope);
+    }
+
+    int coloresExtra = 0;
+    int estilosExtra = 0;
+    if (fondoTransparente) {
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        coloresExtra += 3;
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
+        estilosExtra += 1;
+    }
+    if (colorTexto != nullptr) {
+        ImGui::PushStyleColor(ImGuiCol_Text, *colorTexto);
+        ++coloresExtra;
+    }
+
+    ImGui::InputTextMultiline(id, copia.data(), copia.size() + 1, ImVec2(anchoReal, altoReal),
+                              ImGuiInputTextFlags_ReadOnly);
+
+    if (estilosExtra > 0) ImGui::PopStyleVar(estilosExtra);
+    if (coloresExtra > 0) ImGui::PopStyleColor(coloresExtra);
+
+    if (ImGui::BeginPopupContextItem()) {
+        if (ImGui::MenuItem("Copiar todo", "Ctrl+C", false, !texto.empty())) {
+            ImGui::SetClipboardText(texto.c_str());
+        }
+        ImGui::EndPopup();
+    }
+}
+
 bool ejesBool(const char* texto, bool* x, bool* y, bool* z) {
     bool* ejes[3] = {x, y, z};
     static const char* letras[3] = {"X", "Y", "Z"};

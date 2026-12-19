@@ -36,6 +36,7 @@
 #include "../WindowNames.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
+#include "../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 
@@ -93,10 +94,10 @@ void AnimacionesParticulasInterface::contentGUI() {
     // El resultado de la ultima operacion sirve en todas las pestañas: se
     // dibuja fuera de ellas para que no desaparezca al cambiar de pestana.
     if (!mensaje_.empty()) {
-        ImGui::TextColored(
-            mensajeError_ ? TemaEditor::color(TemaEditor::RolColor::Error)
-                          : TemaEditor::color(TemaEditor::RolColor::Exito),
-            "%s", mensaje_.c_str());
+        const ImVec4 col = mensajeError_ ? TemaEditor::color(TemaEditor::RolColor::Error)
+                                         : TemaEditor::color(TemaEditor::RolColor::Exito);
+        Widgets::textoMultilineaSeleccionable("##mensajeEfectos", mensaje_,
+                                              ImVec2(-1.0f, 0.0f), true, &col, 90.0f);
     }
 }
 

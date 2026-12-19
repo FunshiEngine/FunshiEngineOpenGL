@@ -144,6 +144,13 @@ private:
     std::string escenaAnteriorAviso_;
     std::vector<GameObject*> objetosALlevarEscena_;
     std::vector<GameObject*> objetosPersistentesEscena_;
+    struct PersistenteUnico {
+        std::string clave;
+        GameObject* objeto = nullptr;
+        std::string escenaOrigenId;
+        int idOriginal = -1;
+    };
+    std::vector<PersistenteUnico> persistentesUnicosEscena_;
 
     // Herramientas y estado del viewport del editor.
     std::unique_ptr<GizmoController> gizmoController_;
@@ -174,17 +181,23 @@ private:
     void configurarResolverObjetosEditor();
     void sincronizarAudioPlay(bool entrarEnPlay, bool conservarMusica = false);
     void recargarEscenaDesdeDisco();
+    void limpiarDirtyEscena();
     bool guardarSnapshotSimulacion();
     bool snapshotSimulacionDisponible() const;
     bool restaurarSnapshotSimulacion();
     void eliminarSnapshotSimulacion() noexcept;
     void conectarEscenasScript();
+    void inicializarSimulacionEscena(bool porCambioEscena);
+    void ejecutarInicioScriptsEscena();
+    void sincronizarScriptsActivosEscena();
     void aplicarCambioEscenaPendiente();
     void avisarEscenaCargadaSiCorresponde();
     bool cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena);
     void prepararEscenaCargadaJuego(int camaraActivaId, bool preservarEstado = false);
     bool llevarObjetoAEscena(GameObject* objeto);
     bool mantenerObjetoEntreEscenas(GameObject* objeto, bool mantener);
+    bool mantenerObjetoUnicoEntreEscenas(GameObject* objeto,
+                                         const std::string& clave);
     bool esObjetoPersistente(const GameObject* objeto) const;
     void pintarPanelSceneView();
     void pintarViewportsGUI();

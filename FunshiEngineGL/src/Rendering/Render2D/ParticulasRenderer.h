@@ -92,7 +92,10 @@ public:
     void dibujar(const SistemaParticulas& sistema, const float view[16],
                  const float projection[16]);
 
-    // Libera los recursos (lotes y texturas).
+    // Libera los lotes y texturas cacheados para la escena actual sin soltar el shader.
+    void limpiarEscena();
+
+    // Libera los recursos (lotes, texturas y shader).
     void destruir();
 };
 

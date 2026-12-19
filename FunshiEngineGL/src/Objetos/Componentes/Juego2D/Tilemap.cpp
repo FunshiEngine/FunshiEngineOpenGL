@@ -72,6 +72,16 @@ void leerCadena(std::ifstream* file, std::string& texto, std::size_t cota) {
 }
 std::atomic<std::uint64_t> gSiguienteInstanciaTilemap{1};
 
+void sincronizarTransformDesdeCapa(CapaTilemap& c) {
+    if (!c.transform) {
+        c.transform = std::make_unique<Transform>();
+        c.transform->gizmoHabilitado = false;
+    }
+    c.transform->setTranslatef(c.posicion[0], c.posicion[1], c.posicion[2]);
+    c.transform->setRotatef(c.rotacionZ, 0.0f, 0.0f, 1.0f);
+    c.transform->setScalef(c.escala[0], c.escala[1], 1.0f);
+}
+
 } // namespace
 
 Tilemap::Tilemap()
@@ -131,6 +141,7 @@ int Tilemap::agregarCapa(const std::string& nombre, int ancho, int alto,
     nueva.tiles.assign(static_cast<std::size_t>(ancho) *
                            static_cast<std::size_t>(alto),
                        0);
+    sincronizarTransformDesdeCapa(nueva);
     capas_.push_back(std::move(nueva));
     ++revision_;
     return cantidadCapas() - 1;
@@ -141,6 +152,33 @@ bool Tilemap::eliminarCapa(int indice) {
     capas_.erase(capas_.begin() + indice);
     ++revision_;
     return true;
+}
+
+bool Tilemap::moverCapa(int indice, int nuevoIndice) {
+    const int total = cantidadCapas();
+    if (indice < 0 || indice >= total || nuevoIndice < 0 || nuevoIndice >= total ||
+        indice == nuevoIndice)
+        return false;
+    CapaTilemap movida = std::move(capas_[static_cast<std::size_t>(indice)]);
+    capas_.erase(capas_.begin() + indice);
+    capas_.insert(capas_.begin() + nuevoIndice, std::move(movida));
+    ++revision_;
+    return true;
+}
+
+std::string Tilemap::generarNombreCapaUnico(const std::string& base) const {
+    const std::string raiz = base.empty() ? "Capa" : base;
+    auto enUso = [this](const std::string& candidato) {
+        for (const CapaTilemap& c : capas_) {
+            if (c.nombre == candidato) return true;
+        }
+        return false;
+    };
+    for (int n = 1; n <= static_cast<int>(kMaxCapas) + 1; ++n) {
+        const std::string candidato = raiz + " " + std::to_string(n);
+        if (!enUso(candidato)) return candidato;
+    }
+    return raiz;
 }
 
 void Tilemap::setCapaVisible(int indice, bool visible) {
@@ -170,6 +208,7 @@ void Tilemap::setCapaPosicion(int indice, float x, float y, float z) {
     c->posicion[0] = x;
     c->posicion[1] = y;
     c->posicion[2] = z;
+    if (c->transform) c->transform->setTranslatef(x, y, z);
     ++revision_;
 }
 
@@ -177,6 +216,7 @@ void Tilemap::setCapaRotacionZ(int indice, float grados) {
     CapaTilemap* c = capa(indice);
     if (!c || c->rotacionZ == grados) return;
     c->rotacionZ = grados;
+    if (c->transform) c->transform->setRotatef(grados, 0.0f, 0.0f, 1.0f);
     ++revision_;
 }
 
@@ -188,7 +228,65 @@ void Tilemap::setCapaEscala(int indice, float sx, float sy) {
     if (c->escala[0] == sx && c->escala[1] == sy) return;
     c->escala[0] = sx;
     c->escala[1] = sy;
+    if (c->transform) c->transform->setScalef(sx, sy, 1.0f);
     ++revision_;
+}
+
+Transform* Tilemap::transformDeCapa(int indice) {
+    CapaTilemap* c = capa(indice);
+    if (!c) return nullptr;
+    if (!c->transform) sincronizarTransformDesdeCapa(*c);
+    return c->transform.get();
+}
+
+void Tilemap::sincronizarDesdeTransformCapa(int indice) {
+    CapaTilemap* c = capa(indice);
+    if (!c || !c->transform) return;
+    const float* pos = c->transform->getTranslatef();
+    const float* rot = c->transform->getRotatef();
+    const float* esc = c->transform->getScalef();
+
+    float angZ = rot[0];
+    if (std::fabs(rot[3]) > 1e-4f) {
+        if (rot[3] < 0.0f) angZ = -angZ;
+    } else if (std::fabs(rot[1]) > 1e-4f || std::fabs(rot[2]) > 1e-4f) {
+        angZ = c->rotacionZ;
+    }
+    if (!std::isfinite(angZ)) angZ = 0.0f;
+
+    const float px = std::isfinite(pos[0]) ? pos[0] : c->posicion[0];
+    const float py = std::isfinite(pos[1]) ? pos[1] : c->posicion[1];
+    const float pz = std::isfinite(pos[2]) ? pos[2] : c->posicion[2];
+    const float sx = std::isfinite(esc[0]) ? esc[0] : c->escala[0];
+    const float sy = std::isfinite(esc[1]) ? esc[1] : c->escala[1];
+
+    setCapaPosicion(indice, px, py, pz);
+    setCapaRotacionZ(indice, angZ);
+    setCapaEscala(indice, sx, sy);
+    c->transform->setRotatef(c->rotacionZ, 0.0f, 0.0f, 1.0f);
+    c->transform->setScalef(c->escala[0], c->escala[1], 1.0f);
+}
+
+int Tilemap::capaConGizmoActivo() const {
+    for (int i = 0; i < cantidadCapas(); ++i) {
+        const CapaTilemap& c = capas_[static_cast<std::size_t>(i)];
+        if (c.transform && c.transform->gizmoHabilitado) return i;
+    }
+    return -1;
+}
+
+void Tilemap::setGizmoCapa(int indice, bool activo) {
+    CapaTilemap* objetivo = capa(indice);
+    if (!objetivo) return;
+    if (activo) {
+        for (int i = 0; i < cantidadCapas(); ++i) {
+            if (i != indice && capas_[static_cast<std::size_t>(i)].transform) {
+                capas_[static_cast<std::size_t>(i)].transform->gizmoHabilitado = false;
+            }
+        }
+    }
+    if (!objetivo->transform) sincronizarTransformDesdeCapa(*objetivo);
+    objetivo->transform->gizmoHabilitado = activo;
 }
 
 void Tilemap::matrizLocalCapa(int indice, float out[16]) const {
@@ -393,6 +491,7 @@ void Tilemap::deserializeComponent(std::ifstream* file) {
             file->read(reinterpret_cast<char*>(c.tiles.data()),
                        static_cast<std::streamsize>(celdas *
                                                     sizeof(std::uint32_t)));
+        sincronizarTransformDesdeCapa(c);
         capas_.push_back(std::move(c));
     }
 

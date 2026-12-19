@@ -20,6 +20,7 @@
 #define SETTINGS_TILEMAP_H
 
 #include <cstdint>
+#include <memory>
 #include <string>
 
 #include "../../../Objetos/Componentes/Juego2D/Tilemap.h"
@@ -29,6 +30,7 @@
 class EditorController;
 class GameObject;
 class HerramientaTilemap;
+class SettingsTransform;
 
 // Inspector del componente Tilemap: asigna el tileset, administra las capas y
 // elige que se pinta (tile de la paleta, herramienta, capa). El pintado se hace
@@ -48,7 +50,7 @@ private:
     // Imagen soltada como tileset: pide el tamano del tile y genera el .json.
     void dibujarImagenPendiente(Tilemap* tilemap);
     void dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herramienta);
-    void dibujarHerramienta(HerramientaTilemap& herramienta);
+    void dibujarHerramienta(Tilemap* tilemap, HerramientaTilemap& herramienta);
     void dibujarPaleta(Tilemap* tilemap, HerramientaTilemap* herramienta);
     // Editor de colision por tile (caja completa, rectangulo o poligono).
     void dibujarEditorColisionTile(Tilemap* tilemap, HerramientaTilemap* herramienta);
@@ -75,6 +77,10 @@ private:
     std::string errorImagen_;
     std::string rutaAtlas_;
     Rendering::Backend::Handle atlas_ = Rendering::Backend::kInvalidHandle;
+    std::unique_ptr<SettingsTransform> settingsTransformCapa_;
+    Transform* ultimoTransformCapa_ = nullptr;
+    char bufferNombreCapa_[128] = "";
+    int ultimaCapaNombre_ = -1;
 };
 
 #endif

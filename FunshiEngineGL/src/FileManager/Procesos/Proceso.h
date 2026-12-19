@@ -89,6 +89,28 @@ inline std::string lineaDeArgumentos(const std::vector<std::string>& argv) {
     return linea;
 }
 
+// Indica si el ejecutable corresponde a un script batch de Windows (.bat/.cmd).
+inline bool esScriptBatchWindows(const std::string& ejecutable) {
+    if (ejecutable.size() < 4)
+        return false;
+    std::string ext = ejecutable.substr(ejecutable.size() - 4);
+    for (char& c : ext) {
+        if (c >= 'A' && c <= 'Z')
+            c = static_cast<char>(c - 'A' + 'a');
+    }
+    return ext == ".bat" || ext == ".cmd";
+}
+
+// Construye la linea de comandos para CreateProcessW. Para .bat/.cmd envuelve
+// con `cmd.exe /d /s /c "..."` para conservar comillas y rutas con espacios.
+inline std::string lineaParaEjecutableWindows(
+    const std::vector<std::string>& argv) {
+    const std::string linea = lineaDeArgumentos(argv);
+    if (!argv.empty() && esScriptBatchWindows(argv[0]))
+        return "cmd.exe /d /s /c \"" + linea + "\"";
+    return linea;
+}
+
 // Lanza argv[0] con argv[1..] SIN shell y espera a que termine.
 //  - log: archivo que recibe stdout+stderr; vacio = el hijo hereda los std del
 //    motor (igual que std::system).
@@ -107,7 +129,8 @@ int ejecutar(const std::vector<std::string>& argv,
              const std::string& cwd = std::string(),
              const std::vector<std::pair<std::string, std::string>>&
                  entornoExtra = {},
-             bool truncarLog = true);
+             bool truncarLog = true,
+             const std::string& stdinArchivo = std::string());
 
 #if defined(_WIN32)
 // Igual que ejecutar() pero con un bloque de entorno COMPLETO ya construido

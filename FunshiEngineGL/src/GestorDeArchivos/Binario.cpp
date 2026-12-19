@@ -39,6 +39,11 @@ Binario::~Binario() {
 std::string Binario::getPath() { return path; }
 
 bool Binario::ofOpenBinary() {
+    if (ofBin) {
+        if (ofBin->is_open()) ofBin->close();
+        delete ofBin;
+        ofBin = nullptr;
+    }
     // Sin std::remove() previo: std::ofstream trunca al abrir, asi que hace lo
     // mismo; y si el abrir falla (directorio inexistente, sin permisos), el
     // archivo que ya estaba en disco queda INTACTO. Antes se borraba primero,
@@ -53,6 +58,11 @@ bool Binario::ofOpenBinary() {
 }
 
 bool Binario::ifOpenBinary() {
+    if (ifBin) {
+        if (ifBin->is_open()) ifBin->close();
+        delete ifBin;
+        ifBin = nullptr;
+    }
     ifBin = new std::ifstream(path, std::ios::binary);
     if (!ifBin->is_open()) {
         std::cerr << "[binario] no se pudo abrir para lectura: " << path

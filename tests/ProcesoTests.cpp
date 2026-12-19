@@ -96,6 +96,17 @@ static int modoHijo(int argc, char** argv) {
         std::cout << "ENV=" << (v ? v : "(nula)") << "\n";
         return 0;
     }
+    if (modo == "stdin") {
+        std::string linea;
+        int leidas = 0;
+        while (std::getline(std::cin, linea)) {
+            if (!linea.empty() && linea.back() == '\r') linea.pop_back();
+            std::cout << "STDIN=" << linea << "\n";
+            ++leidas;
+        }
+        std::cout << "TOTAL=" << leidas << "\n";
+        return 0;
+    }
     return 2;
 }
 
@@ -228,6 +239,41 @@ int main(int argc, char** argv) {
     CHECK(Proceso::lineaDeArgumentos({"C:\\Program Files\\cl.exe", "/c", "a b"}) ==
               "\"C:\\Program Files\\cl.exe\" \"/c\" \"a b\"",
           "la linea completa cita cada argumento y los une con espacios");
+
+    // --- Envoltura segura de scripts batch (.bat/.cmd) -------------------------
+    CHECK(Proceso::esScriptBatchWindows("C:\\Android\\sdkmanager.bat"),
+          "detecta .bat como script batch de Windows");
+    CHECK(Proceso::esScriptBatchWindows("C:\\Tools\\BUILD.CMD"),
+          "detecta .CMD sin distinguir mayusculas");
+    CHECK(!Proceso::esScriptBatchWindows("C:\\Tools\\curl.exe"),
+          "no marca ejecutables .exe como batch");
+    CHECK(Proceso::lineaParaEjecutableWindows(
+              {"C:\\Mi SDK\\sdkmanager.bat", "--sdk_root=C:\\Mi SDK", "platforms;android-34"}) ==
+              "cmd.exe /d /s /c \"\"C:\\Mi SDK\\sdkmanager.bat\" \"--sdk_root=C:\\Mi SDK\" \"platforms;android-34\"\"",
+          "envuelve .bat en cmd.exe /d /s /c conservando comillas y espacios");
+
+    // --- Redireccion de stdin (archivo y EOF por defecto) ----------------------
+    const fs::path archivoIn = dir / "respuestas.txt";
+    {
+        std::ofstream f(archivoIn);
+        f << "y\n";
+        f << "no\n";
+    }
+    const std::string logStdin = (dir / "stdin.log").string();
+    const int rcStdin = Proceso::ejecutar(
+        {copia.string(), "--hijo", "stdin"}, logStdin, std::string(), {}, true,
+        archivoIn.string());
+    CHECK(rcStdin == 0, "el hijo lee stdinArchivo y termina en 0");
+    const std::vector<std::string> lineasIn = lineasDe(logStdin);
+    CHECK(lineasIn.size() == 3 && lineasIn[0] == "STDIN=y" &&
+              lineasIn[1] == "STDIN=no" && lineasIn[2] == "TOTAL=2",
+          "todas las lineas de stdinArchivo llegan integras al hijo");
+
+    const std::string logEof = (dir / "eof.log").string();
+    const int rcEof = Proceso::ejecutar({copia.string(), "--hijo", "stdin"}, logEof);
+    CHECK(rcEof == 0, "sin stdinArchivo el hijo recibe EOF inmediato y no se cuelga");
+    CHECK(contenidoDe(logEof).find("TOTAL=0") != std::string::npos,
+          "sin stdinArchivo el hijo lee 0 lineas");
 
 #if defined(_WIN32)
     // --- Receta cruda de cmd.exe (el unico uso: harvest de vcvars) --------------

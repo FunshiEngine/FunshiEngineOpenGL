@@ -275,6 +275,24 @@ pub struct ScriptServices {
         extern "C" fn(*const c_void, *const c_char, *const c_char) -> bool,
     pub interfaz_capa_boton_sobre:
         extern "C" fn(*const c_void, *const c_char, *const c_char) -> bool,
+    // v26: musica con bucle/estado, busqueda activa, persistencia unica,
+    // guardado portable de usuario y boton sostenido global.
+    pub reproducir_musica_bucle: extern "C" fn(*const c_char, f32, f32, bool) -> bool,
+    pub musica_actual: extern "C" fn() -> *const c_char,
+    pub musica_sonando: extern "C" fn() -> bool,
+    pub objeto_activo_por_nombre: extern "C" fn(*const c_char) -> *mut c_void,
+    pub mantener_objeto_unico_entre_escenas: extern "C" fn(*mut c_void, *const c_char) -> bool,
+    pub directorio_guardado: extern "C" fn() -> *const c_char,
+    pub partida_guardar_en_usuario: extern "C" fn(*const c_char) -> bool,
+    pub partida_cargar_de_usuario: extern "C" fn(*const c_char) -> bool,
+    pub partida_guardar_en_usuario_asincrono: extern "C" fn(
+        *const c_char,
+        Option<extern "C" fn(*mut c_void, bool)>,
+        Option<extern "C" fn(*mut c_void)>,
+        *mut c_void,
+    ) -> c_int,
+    pub interfaz_nativa_algun_boton_sostenido: extern "C" fn(*const c_void) -> bool,
+    pub interfaz_capa_algun_boton_sostenido: extern "C" fn(*const c_void, *const c_char) -> bool,
     pub version: c_int,
 }
 
@@ -425,6 +443,10 @@ impl Escenas {
         !self.srv.is_null() && unsafe { (*self.srv).version } >= 23
     }
 
+    fn v26(&self) -> bool {
+        !self.srv.is_null() && unsafe { (*self.srv).version } >= 26
+    }
+
     /// Marca una instancia (y sus hijos) para llevarla en el proximo cambio de escena.
     pub fn llevar(&self, entidad: Entidad) -> bool {
         self.v23() && entidad.valida() && unsafe { ((*self.srv).llevar_objeto_a_escena)(entidad.ptr) }
@@ -444,6 +466,13 @@ impl Escenas {
     pub fn mantener_entre_escenas(&self, entidad: Entidad, mantener: bool) -> bool {
         self.v23() && entidad.valida() &&
             unsafe { ((*self.srv).mantener_objeto_entre_escenas)(entidad.ptr, mantener) }
+    }
+
+    /// Marca una instancia persistente con clave unica.
+    pub fn mantener_unico(&self, entidad: Entidad, clave: &str) -> bool {
+        if !self.v26() || !entidad.valida() || clave.is_empty() { return false; }
+        let c = cadena(clave);
+        unsafe { ((*self.srv).mantener_objeto_unico_entre_escenas)(entidad.ptr, c.as_ptr()) }
     }
 
     pub fn es_persistente(&self, entidad: Entidad) -> bool {
@@ -695,6 +724,20 @@ impl Partida {
         if !self.disponible() { return false; }
         let r = cadena(ruta);
         unsafe { ((*self.srv).partida_cargar)(r.as_ptr()) }
+    }
+    pub fn directorio_guardado(&self) -> String {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 26 { return String::new(); }
+        texto_c(unsafe { ((*self.srv).directorio_guardado)() })
+    }
+    pub fn guardar_en_usuario(&self, nombre_archivo_relativo: &str) -> bool {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 26 { return false; }
+        let r = cadena(nombre_archivo_relativo);
+        unsafe { ((*self.srv).partida_guardar_en_usuario)(r.as_ptr()) }
+    }
+    pub fn cargar_de_usuario(&self, nombre_archivo_relativo: &str) -> bool {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 26 { return false; }
+        let r = cadena(nombre_archivo_relativo);
+        unsafe { ((*self.srv).partida_cargar_de_usuario)(r.as_ptr()) }
     }
 }
 
@@ -1131,10 +1174,55 @@ impl Contexto {
             unsafe { ((*self.api).imprimir_consola)(c.as_ptr()); }
         }
     }
+    pub fn objeto_por_nombre(&self, nombre: &str) -> Entidad {
+        if self.srv.is_null() { return Entidad { api: self.api, ptr: std::ptr::null_mut() }; }
+        let c = cadena(nombre);
+        let ptr = unsafe { ((*self.srv).objeto_por_nombre)(c.as_ptr()) };
+        Entidad { api: self.api, ptr }
+    }
+    pub fn objeto_activo_por_nombre(&self, nombre: &str) -> Entidad {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 26 {
+            return Entidad { api: self.api, ptr: std::ptr::null_mut() };
+        }
+        let c = cadena(nombre);
+        let ptr = unsafe { ((*self.srv).objeto_activo_por_nombre)(c.as_ptr()) };
+        Entidad { api: self.api, ptr }
+    }
+    pub fn objetos_por_nombre(&self, nombre: &str) -> Vec<Entidad> {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 15 { return Vec::new(); }
+        let c = cadena(nombre);
+        let total = unsafe { ((*self.srv).objetos_por_nombre)(c.as_ptr(), std::ptr::null_mut(), 0) };
+        if total <= 0 { return Vec::new(); }
+        let mut buf: Vec<*mut c_void> = vec![std::ptr::null_mut(); total as usize];
+        let escritos = unsafe { ((*self.srv).objetos_por_nombre)(c.as_ptr(), buf.as_mut_ptr(), total) };
+        let n = (escritos.max(0) as usize).min(buf.len());
+        buf.into_iter().take(n).map(|ptr| Entidad { api: self.api, ptr }).collect()
+    }
+    pub fn reproducir_musica(&self, ruta: &str, volumen: f32, fundido: f32, bucle: bool) -> bool {
+        if self.srv.is_null() { return false; }
+        let c = cadena(ruta);
+        unsafe {
+            if (*self.srv).version >= 26 {
+                ((*self.srv).reproducir_musica_bucle)(c.as_ptr(), volumen, fundido, bucle)
+            } else {
+                ((*self.srv).reproducir_musica)(c.as_ptr(), volumen, fundido)
+            }
+        }
+    }
+    pub fn musica_actual(&self) -> String {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 26 { return String::new(); }
+        texto_c(unsafe { ((*self.srv).musica_actual)() })
+    }
+    pub fn musica_sonando(&self) -> bool {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 26 { return false; }
+        unsafe { ((*self.srv).musica_sonando)() }
+    }
 }
 
 pub trait Comportamiento: Default {
     fn iniciar(&mut self, _ctx: &Contexto) {}
+    fn al_activar(&mut self, _ctx: &Contexto) {}
+    fn al_desactivar(&mut self, _ctx: &Contexto) {}
     fn actualizar(&mut self, _ctx: &Contexto, _dt: f32) {}
     fn detener(&mut self, _ctx: &Contexto) {}
     fn contacto(&mut self, _ctx: &Contexto, _propio: *mut c_void, _otro: *mut c_void, _tipo: i32) {}
@@ -1223,6 +1311,32 @@ macro_rules! funshi_script {
                 let c = &mut *(inst as *mut $crate::ContenedorRust<$tipo>);
                 let ctx = $crate::Contexto { api: c.api, srv: c.srv, owner };
                 <$tipo as $crate::Comportamiento>::iniciar(&mut c.instancia, &ctx);
+            }
+        }
+
+        #[no_mangle]
+        pub extern "C" fn funshi_rs_activar(
+            inst: *mut ::std::os::raw::c_void,
+            owner: *mut ::std::os::raw::c_void,
+        ) {
+            if inst.is_null() { return; }
+            unsafe {
+                let c = &mut *(inst as *mut $crate::ContenedorRust<$tipo>);
+                let ctx = $crate::Contexto { api: c.api, srv: c.srv, owner };
+                <$tipo as $crate::Comportamiento>::al_activar(&mut c.instancia, &ctx);
+            }
+        }
+
+        #[no_mangle]
+        pub extern "C" fn funshi_rs_desactivar(
+            inst: *mut ::std::os::raw::c_void,
+            owner: *mut ::std::os::raw::c_void,
+        ) {
+            if inst.is_null() { return; }
+            unsafe {
+                let c = &mut *(inst as *mut $crate::ContenedorRust<$tipo>);
+                let ctx = $crate::Contexto { api: c.api, srv: c.srv, owner };
+                <$tipo as $crate::Comportamiento>::al_desactivar(&mut c.instancia, &ctx);
             }
         }
 

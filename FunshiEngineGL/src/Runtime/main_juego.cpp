@@ -373,12 +373,12 @@ int EjecutarJuego(int argc, char* argv[]) {
     scene->descargarScripts();
     ScriptRuntime::apagarScripts();
 
+    MotorHilos::apagarCompartido();
+
     delete input;
     input = nullptr;
     delete scene;
     scene = nullptr;
-
-    MotorHilos::apagarCompartido();
 
 #ifdef FUNSHI_CEF
     WebUIRuntime::apagar();
@@ -387,6 +387,8 @@ int EjecutarJuego(int argc, char* argv[]) {
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
+
+    Rendering::Backend::activeBackend().shutdown();
 
     delete auxVentana;
     auxVentana = nullptr;

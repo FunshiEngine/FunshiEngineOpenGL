@@ -29,6 +29,7 @@ class CameraComponent;
 class GameObject;
 class GestorComandos;
 class SceneRegistry;
+struct ImDrawList;
 
 // Pintado de tiles clickeando en la escena.
 //
@@ -75,7 +76,7 @@ public:
     // vista: donde se ve la escena (panel Scene view o pantalla completa).
     bool procesar(CameraComponent* camara, GameObject* seleccionado,
                   SceneRegistry* escena, GestorComandos* comandos,
-                  const VistaEscena& vista);
+                  const VistaEscena& vista, ImDrawList* drawList = nullptr);
 
 private:
     void terminarTrazo(GameObject* objeto, SceneRegistry* escena,
