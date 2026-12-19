@@ -236,7 +236,11 @@ SettingsComponent* SettingsObjectInterface::settingsEnIndice(size_t indice) {
 }
 
 void SettingsObjectInterface::setTargetObject(GameObject* newObject) {
-    if (object == newObject || newObject == nullptr) return;
+    if (newObject == nullptr) {
+        desvincular();
+        return;
+    }
+    if (object == newObject) return;
     object = newObject;
     tagBufferOwner_ = nullptr;
     while (!listaDESettingsComponent->isEmpty()) {

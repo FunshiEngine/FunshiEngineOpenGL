@@ -39,6 +39,7 @@ class OpenGL3Backend : public IRenderBackend {
 public:
     bool init() override;
     bool available() const override { return GLFuncs::available(); }
+    void shutdown() override;
 
     // --- Malla GPU ---
     Handle createMesh(const MeshData& data) override;

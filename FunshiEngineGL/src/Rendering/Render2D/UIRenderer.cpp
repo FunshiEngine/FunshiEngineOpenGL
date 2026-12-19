@@ -57,6 +57,10 @@ UIRenderer::UIRenderer(Rendering::Backend::IRenderBackend& backend) noexcept
     : backend_(backend) {}
 
 UIRenderer::~UIRenderer() {
+    limpiarTexturas();
+}
+
+void UIRenderer::limpiarTexturas() {
     // Las texturas de la interfaz se destruyen antes de que muera el backend.
     for (auto& par : texturas_) {
         if (par.second != Rendering::Backend::kInvalidHandle)

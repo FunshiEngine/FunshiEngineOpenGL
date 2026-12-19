@@ -244,7 +244,13 @@ Handle OpenGL3Backend::createProgram(const char* vertexSource,
     if (!GLFuncs::available()) throw ShaderUnavailableException();
 
     const GLuint vs = compilarEtapa(GL_VERTEX_SHADER, vertexSource);
-    const GLuint fs = compilarEtapa(GL_FRAGMENT_SHADER, fragmentSource);
+    GLuint fs = 0;
+    try {
+        fs = compilarEtapa(GL_FRAGMENT_SHADER, fragmentSource);
+    } catch (...) {
+        GLFuncs::pfnDeleteShader(vs);
+        throw;
+    }
 
     GLuint program = GLFuncs::pfnCreateProgram();
     if (!program) {

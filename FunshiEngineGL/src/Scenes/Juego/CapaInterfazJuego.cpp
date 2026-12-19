@@ -50,6 +50,7 @@ void CapaInterfazJuego::vaciar() {
     canvasesJuego_.clear();
     canvases3DJuego_.clear();
     interfacesGraficas_.clear();
+    if (uiRenderer_) uiRenderer_->limpiarTexturas();
     esperarLiberacionPuntero_ = false;
 }
 
@@ -61,6 +62,7 @@ void CapaInterfazJuego::limpiarEstadoSimulacion() {
     canvasesJuego_.clear();
     canvases3DJuego_.clear();
     interfacesGraficas_.clear();
+    if (uiRenderer_) uiRenderer_->limpiarTexturas();
     esperarLiberacionPuntero_ = true;
 }
 

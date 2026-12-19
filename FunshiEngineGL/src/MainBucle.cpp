@@ -392,6 +392,9 @@ int cerrarEditor(ContextoEditor& c) {
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
 
+    // Liberar recursos internos del backend grafico antes de destruir el contexto GL.
+    Rendering::Backend::activeBackend().shutdown();
+
     delete auxVentana;
     auxVentana = nullptr;
     window = nullptr;
