@@ -142,6 +142,29 @@ FormasTilemap recolectarFormas(const Tilemap& tilemap) {
     }
     return formas;
 }
+// btCompoundShape no libera sus child shapes al destruirse: esta subclase
+// retiene la propiedad de cada btBoxShape / btConvexHullShape para evitar fugas
+// cada vez que se reconstruye o destruye el TilemapCollider.
+class CompoundTilemapShape final : public btCompoundShape {
+public:
+    void agregarForma(const btTransform& transformada,
+                      std::unique_ptr<btCollisionShape> hija) {
+        if (!hija) return;
+        addChildShape(transformada, hija.get());
+        hijas_.push_back(std::move(hija));
+    }
+
+    ~CompoundTilemapShape() override {
+        for (int i = getNumChildShapes() - 1; i >= 0; --i) {
+            removeChildShapeByIndex(i);
+        }
+        hijas_.clear();
+    }
+
+private:
+    std::vector<std::unique_ptr<btCollisionShape>> hijas_;
+};
+
 } // namespace
 
 TilemapCollider::TilemapCollider(float radio, Transform* transformOfDadObject,
@@ -158,14 +181,14 @@ bool TilemapCollider::sincronizar() {
 }
 
 std::unique_ptr<btCollisionShape> TilemapCollider::createCollisionShape() {
-    auto* compound = new btCompoundShape();
+    auto compound = std::make_unique<CompoundTilemapShape>();
 
     Tilemap* tilemap = owner ? owner->getComponent<Tilemap>() : nullptr;
     if (tilemap) {
         ultimaRevision_ = tilemap->revision();
         const FormasTilemap formas = recolectarFormas(*tilemap);
         for (const Tramo& tramo : formas.cajas) {
-            auto* caja = new btBoxShape(
+            auto caja = std::make_unique<btBoxShape>(
                 btVector3(tramo.mitadX, tramo.mitadY, kMediaProfundidad));
             btTransform transformada;
             transformada.setIdentity();
@@ -175,10 +198,10 @@ std::unique_ptr<btCollisionShape> TilemapCollider::createCollisionShape() {
                 transformada.setRotation(
                     btQuaternion(btVector3(0.0f, 0.0f, 1.0f), tramo.rotacionZRad));
             }
-            compound->addChildShape(transformada, caja);
+            compound->agregarForma(transformada, std::move(caja));
         }
         for (const PoligonoLocal& poly : formas.poligonos) {
-            auto* hull = new btConvexHullShape();
+            auto hull = std::make_unique<btConvexHullShape>();
             for (const auto& v : poly.vertices) {
                 hull->addPoint(
                     btVector3(v.first, v.second, poly.centroZ - kMediaProfundidad),
@@ -190,10 +213,10 @@ std::unique_ptr<btCollisionShape> TilemapCollider::createCollisionShape() {
             hull->recalcLocalAabb();
             btTransform identidad;
             identidad.setIdentity();
-            compound->addChildShape(identidad, hull);
+            compound->agregarForma(identidad, std::move(hull));
         }
     }
-    return std::unique_ptr<btCollisionShape>(compound);
+    return compound;
 }
 
 void TilemapCollider::dibujarCollider(const float color[4]) {
