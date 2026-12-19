@@ -122,7 +122,6 @@ public:
     // Inyecta el proveedor de dimension (GameScene). Sin el, el controlador
     // asume 3D y no restringe ningun eje.
     void setDimensionProvider(std::function<DimensionProyecto()> provider);
-    void setPhysics(PhysicsEngine* physics) noexcept;
     void setEventBus(EventBus* events) noexcept;
     void setAssetManager(AssetManager* assetsManager) noexcept;
     // Proveedor de assets de malla: lo consultan los paneles que necesitan los
