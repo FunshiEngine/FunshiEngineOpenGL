@@ -298,6 +298,8 @@ struct DatosJava {
     jclass clase = nullptr;
     jobject cargador = nullptr; // classloader hijo (hot reload de la clase)
     jmethodID iniciar = nullptr;
+    jmethodID activar = nullptr;
+    jmethodID desactivar = nullptr;
     jmethodID actualizar = nullptr;
     jmethodID detener = nullptr;
     jmethodID colisionInicio = nullptr;
@@ -534,6 +536,26 @@ jboolean nativoEventoPublicar(JNIEnv* env, jclass, jstring nombre,
 jboolean nativoEventoEsDelMotor(JNIEnv* env, jclass, jstring nombre);
 jint nativoEventoCantidadSuscriptores(JNIEnv* env, jclass, jstring nombre);
 jboolean nativoObjetoValido(JNIEnv*, jclass, jlong objeto);
+jboolean nativoReproducirMusicaBucle(JNIEnv* env, jclass, jstring ruta,
+                                     jfloat volumen, jfloat fundido,
+                                     jboolean bucle);
+jstring nativoMusicaActual(JNIEnv* env, jclass);
+jboolean nativoMusicaSonando(JNIEnv*, jclass);
+jlong nativoObjetoActivoPorNombre(JNIEnv* env, jclass, jstring nombre);
+jboolean nativoMantenerObjetoUnicoEntreEscenas(JNIEnv* env, jclass, jlong objeto,
+                                               jstring clave);
+jstring nativoDirectorioGuardado(JNIEnv* env, jclass);
+jboolean nativoPartidaGuardarEnUsuario(JNIEnv* env, jclass,
+                                       jstring nombreArchivoRelativo);
+jboolean nativoPartidaCargarDeUsuario(JNIEnv* env, jclass,
+                                      jstring nombreArchivoRelativo);
+jint nativoPartidaGuardarEnUsuarioAsincrono(JNIEnv* env, jclass,
+                                            jstring nombreArchivoRelativo,
+                                            jobject alTerminar);
+jboolean nativoInterfazNativaAlgunBotonSostenido(JNIEnv*, jclass,
+                                                 jlong interfaz);
+jboolean nativoInterfazCapaAlgunBotonSostenido(JNIEnv* env, jclass, jlong ig,
+                                               jstring idCapa);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
 bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
                               std::string& sdkDirOut,

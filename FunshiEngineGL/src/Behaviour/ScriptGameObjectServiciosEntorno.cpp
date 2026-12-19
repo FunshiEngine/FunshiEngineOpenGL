@@ -56,6 +56,23 @@ bool serviciosReproducirMusica(const char* ruta, float volumen, float fundido) {
     return g_audio->reproducirMusica(archivo, volumen, fundido);
 }
 
+bool serviciosReproducirMusicaBucle(const char* ruta, float volumen,
+                                    float fundido, bool bucle) {
+    if (!g_audio || !ruta) return false;
+    const std::string archivo = EditorConfig::absolutizarRuta(ruta);
+    return g_audio->reproducirMusica(archivo, volumen, fundido, bucle);
+}
+
+const char* serviciosMusicaActual() {
+    static thread_local std::string buffer;
+    buffer = g_audio ? g_audio->musicaActual() : std::string();
+    return buffer.c_str();
+}
+
+bool serviciosMusicaSonando() {
+    return g_audio ? g_audio->musicaSonando() : false;
+}
+
 void serviciosDetenerMusica(float fundido) {
     if (g_audio) g_audio->detenerMusica(fundido);
 }
@@ -63,6 +80,17 @@ void serviciosDetenerMusica(float fundido) {
 void serviciosVolumenMusica(float volumen) {
     if (g_audio) g_audio->setVolumenMusica(volumen);
 }
+
+namespace {
+
+bool estaEnBajasPendientes(const GameObject* objeto) {
+    for (const GameObject* marcado : bajasPendientes_) {
+        if (marcado == objeto) return true;
+    }
+    return false;
+}
+
+}  // namespace
 
 void* serviciosObjetoPorNombre(const char* nombre) {
     if (!g_escena || !nombre) return nullptr;
@@ -74,9 +102,24 @@ void* serviciosObjetoPorNombre(const char* nombre) {
     for (auto* nodo = lista->first(); nodo;
          nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
         GameObject* o = nodo->getElement();
-        // Comparacion por texto: ambos son const char* y el == compararia
-        // punteros (el buffer inputName nunca es el literal buscado).
-        if (o && std::strcmp(nombreDelObjeto(o), nombre) == 0) return o;
+        if (o && !estaEnBajasPendientes(o) &&
+            std::strcmp(nombreDelObjeto(o), nombre) == 0)
+            return o;
+    }
+    return nullptr;
+}
+
+void* serviciosObjetoActivoPorNombre(const char* nombre) {
+    if (!g_escena || !nombre) return nullptr;
+    auto* lista = g_escena->getGameObjects();
+    if (!lista || lista->isEmpty()) return nullptr;
+    for (auto* nodo = lista->first(); nodo;
+         nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
+        GameObject* o = nodo->getElement();
+        if (o && !estaEnBajasPendientes(o) && o->estaActivoEnJerarquia() &&
+            std::strcmp(nombreDelObjeto(o), nombre) == 0) {
+            return o;
+        }
     }
     return nullptr;
 }
@@ -88,7 +131,7 @@ void* serviciosObjetoPorId(int id) {
     for (auto* nodo = lista->first(); nodo;
          nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
         GameObject* o = nodo->getElement();
-        if (o && o->getId() == id) return o;
+        if (o && !estaEnBajasPendientes(o) && o->getId() == id) return o;
     }
     return nullptr;
 }
@@ -100,7 +143,7 @@ void* serviciosObjetoPorEtiqueta(const char* etiqueta) {
     for (auto* nodo = lista->first(); nodo;
          nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
         GameObject* o = nodo->getElement();
-        if (o && o->getTag() == etiqueta) return o;
+        if (o && !estaEnBajasPendientes(o) && o->getTag() == etiqueta) return o;
     }
     return nullptr;
 }
@@ -113,7 +156,7 @@ int serviciosObjetosPorEtiqueta(const char* etiqueta, void** salida, int maxCant
     for (auto* nodo = lista->first(); nodo;
          nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
         GameObject* o = nodo->getElement();
-        if (o && o->getTag() == etiqueta) {
+        if (o && !estaEnBajasPendientes(o) && o->getTag() == etiqueta) {
             if (salida && total < maxCantidad) salida[total] = o;
             ++total;
         }
@@ -129,7 +172,8 @@ int serviciosObjetosPorNombre(const char* nombre, void** salida, int maxCantidad
     for (auto* nodo = lista->first(); nodo;
          nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
         GameObject* o = nodo->getElement();
-        if (o && std::strcmp(nombreDelObjeto(o), nombre) == 0) {
+        if (o && !estaEnBajasPendientes(o) &&
+            std::strcmp(nombreDelObjeto(o), nombre) == 0) {
             if (salida && total < maxCantidad) salida[total] = o;
             ++total;
         }

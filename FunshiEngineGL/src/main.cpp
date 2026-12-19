@@ -84,6 +84,9 @@ static int EjecutarMotor(int argc, char* argv[])
         std::cerr << "No se pudo crear la ventana de OpenGL 3.3; el motor "
                      "no puede arrancar\n";
         delete auxVentana;
+#ifdef FUNSHI_CEF
+        WebUIRuntime::apagar();
+#endif
         return -1;
     }
     GLFWwindow* window = auxVentana->getWindow();

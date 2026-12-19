@@ -33,6 +33,7 @@
 #include <shellapi.h>
 #elif defined(__linux__)
 #include <cstdio>
+#include <sys/wait.h>
 #include <unistd.h>
 #endif
 
@@ -173,7 +174,9 @@ std::string FileManager::seleccionarCarpetaSistema() {
     LPITEMIDLIST pidl = SHBrowseForFolderA(&bi);
     if (pidl != 0) {
         char path[4096];
-        if (SHGetPathFromIDListA(pidl, path)) return std::string(path);
+        const bool ok = SHGetPathFromIDListA(pidl, path) != FALSE;
+        CoTaskMemFree(pidl);
+        if (ok) return std::string(path);
     }
     return "";
 #elif defined(__linux__)
@@ -228,14 +231,22 @@ bool FileManager::abrirConAppPredeterminada(const std::string& ruta) {
     // fork+exec (sin shell): los nombres de archivo pueden contener comillas o
     // metacaracteres y system() no debe tener los dedos en la command line.
     // xdg-open se desprende solo.
-    pid_t pid = fork();
+    // Doble fork + waitpid sobre el hijo intermedio para evitar procesos zombie.
+    const pid_t pid = ::fork();
+    if (pid < 0) return false;
     if (pid == 0) {
-        setsid();
-        execl("/usr/bin/xdg-open", "xdg-open", ruta.c_str(),
-              static_cast<char*>(nullptr));
-        _exit(127);
+        const pid_t nieto = ::fork();
+        if (nieto == 0) {
+            ::setsid();
+            ::execl("/usr/bin/xdg-open", "xdg-open", ruta.c_str(),
+                    static_cast<char*>(nullptr));
+            _exit(127);
+        }
+        _exit(nieto >= 0 ? 0 : 1);
     }
-    return pid >= 0;
+    int estado = 0;
+    ::waitpid(pid, &estado, 0);
+    return true;
 #endif
 }
 
@@ -255,13 +266,20 @@ bool FileManager::abrirConAppExterna(const std::string& app, const std::string& 
     std::string rutaCopia = ruta;
     char* argv[] = {&appCopia[0], &rutaCopia[0], nullptr};
     const pid_t pid = ::fork();
+    if (pid < 0) return false;
     if (pid == 0) {
-        ::setsid();
-        for (int fd = 3; fd < limiteFd; ++fd) ::close(fd);
-        ::execvp(argv[0], argv);
-        _exit(127);
+        const pid_t nieto = ::fork();
+        if (nieto == 0) {
+            ::setsid();
+            for (int fd = 3; fd < limiteFd; ++fd) ::close(fd);
+            ::execvp(argv[0], argv);
+            _exit(127);
+        }
+        _exit(nieto >= 0 ? 0 : 1);
     }
-    return pid >= 0;
+    int estado = 0;
+    ::waitpid(pid, &estado, 0);
+    return true;
 #else
     return false;
 #endif

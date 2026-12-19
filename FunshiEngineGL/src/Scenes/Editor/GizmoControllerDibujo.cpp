@@ -67,6 +67,8 @@ void GizmoController::dibujarYRastrear(ImGuiIO& io, CameraComponent* camara,
     // "Gizmo activo" del transform del collider (via SettingsTransform)
     // activa/dormita el gizmo del offset del collider cuando quieras.
     GizmoTarget target;
+    Tilemap* tilemapEditado = nullptr;
+    int capaTilemapEditada = -1;
     if (controlador_ && controlador_->hasGizmoTarget()) {
         target = controlador_->getGizmoTarget();
         // Refrescar el contexto global del duenio cada frame: si el objeto o
@@ -77,14 +79,27 @@ void GizmoController::dibujarYRastrear(ImGuiIO& io, CameraComponent* camara,
             target.parentGlobal = target.owner->getGlobalTransform();
     } else if (selected && selected->getParentEntity()) {
         // La raiz (la escena) no se mueve: no lleva gizmo.
-        // Collider offset primero: si su transform local tiene el gizmo
-        // encendido se edita el offset; si no, el transform del objeto.
-        if (Collider* collider = selected->getComponent<Collider>()) {
-            Transform* colliderTransform = collider->getTransform();
-            if (colliderTransform && colliderTransform->gizmoHabilitado) {
-                target.local = colliderTransform;
-                target.parentGlobal = selected->getGlobalTransform();
-                target.owner = selected;
+        // Prioridad de gizmos locales: capa de Tilemap activa -> offset de Collider -> Transform del objeto.
+        if (Tilemap* tilemap = selected->getComponent<Tilemap>()) {
+            const int capaGizmo = tilemap->capaConGizmoActivo();
+            if (capaGizmo >= 0) {
+                if (Transform* capaTransform = tilemap->transformDeCapa(capaGizmo)) {
+                    target.local = capaTransform;
+                    target.parentGlobal = selected->getGlobalTransform();
+                    target.owner = selected;
+                    tilemapEditado = tilemap;
+                    capaTilemapEditada = capaGizmo;
+                }
+            }
+        }
+        if (!target.local) {
+            if (Collider* collider = selected->getComponent<Collider>()) {
+                Transform* colliderTransform = collider->getTransform();
+                if (colliderTransform && colliderTransform->gizmoHabilitado) {
+                    target.local = colliderTransform;
+                    target.parentGlobal = selected->getGlobalTransform();
+                    target.owner = selected;
+                }
             }
         }
         if (!target.local) {
@@ -115,7 +130,7 @@ void GizmoController::dibujarYRastrear(ImGuiIO& io, CameraComponent* camara,
     // anillo completo giraria fuera del plano, que en una vista ortografica no
     // se puede leer. La traslacion y la escala no cambian.
     int operacionBase = static_cast<int>(operation_);
-    if (modo2D && operacionBase == ImGuizmo::ROTATE)
+    if ((modo2D || tilemapEditado != nullptr) && operacionBase == ImGuizmo::ROTATE)
         operacionBase = ImGuizmo::ROTATE_Z;
     const int operacionEfectiva =
         guiaEje >= GuiaEje::kEjeX && guiaEje <= GuiaEje::kEjeZ
@@ -248,6 +263,10 @@ void GizmoController::dibujarYRastrear(ImGuiIO& io, CameraComponent* camara,
             const float* ptr2 = glm::value_ptr(newLocal);
             for (int i = 0; i < 16; ++i) localMatArr[i] = ptr2[i];
             decomposeMatrixToTransform(localMatArr, localTransform);
+            if (tilemapEditado && capaTilemapEditada >= 0) {
+                tilemapEditado->sincronizarDesdeTransformCapa(capaTilemapEditada);
+                if (target.owner) target.owner->setDirty(true);
+            }
 
             // Congelar hijos SOLO al editar el transform de un objeto; el
             // offset local de un componente (collider) no arrastra hijos.

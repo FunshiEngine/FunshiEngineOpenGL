@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../Configuracion/ProjectPaths.h"
 
 GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& backend)
     : managerGUI(manager),
@@ -61,6 +62,7 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
     editorController->setDimensionProvider(
         [this]() { return getDimensionProyecto(); });
     asegurarGrilla();
+    compiladorScripts_.vincularEscena(sceneRegistry.get(), &events);
     configurarResolverObjetosScripts();
     if (managerGUI) {
         menuBarGUI = managerGUI->getMenuBarGUI(&start);
@@ -103,6 +105,11 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
 }
 
 GameScene::~GameScene() {
+    // Desvincular toda la GUI antes de destruir EventBus, SceneRegistry,
+    // EditorController, AudioEngine, TextureManager y PreviewMaterial: evita
+    // use-after-free cuando ~GUIManager() destruye paneles suscritos al bus.
+    if (managerGUI) managerGUI->unbindScene();
+    compiladorScripts_.desvincularEscena();
     rastreadorCambios_.reset();
     ReflejoScripts::fijarResolverObjetos(nullptr);
     ReflejoScripts::fijarResolverComponentes({});
@@ -117,6 +124,7 @@ GameScene::~GameScene() {
 }
 
 void GameScene::configurarProyecto(const std::string& nombreProyecto) {
+    ProjectPaths::fijarNombreJuegoActual(nombreProyecto);
     std::error_code ec;
     std::filesystem::create_directories(
         EditorConfig::directorioMemory(nombreProyecto), ec);
@@ -193,6 +201,11 @@ void GameScene::sincronizarAudioPlay(bool entrarEnPlay, bool conservarMusica) {
     }
     if (entrarEnPlay && conservarMusica && musicaPropia && !suenaMusicaPropia)
         musicaPropia->detener();
+    // Al salir de Play sin conservar musica, cortar tambien cualquier pista
+    // disparada por scripts o en medio de un fundido.
+    if (!entrarEnPlay && !conservarMusica && audioEngine) {
+        audioEngine->detenerMusica(0.0f);
+    }
 }
 
 ListaDE<GameObject*>* GameScene::getGameObjectsScene() {

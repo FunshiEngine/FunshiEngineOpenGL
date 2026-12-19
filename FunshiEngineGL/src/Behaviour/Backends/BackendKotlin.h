@@ -39,6 +39,10 @@ public:
 
     void llamarInicio(ComportamientoCargado& comportamiento,
                       GameObject* owner) override;
+    void llamarActivar(ComportamientoCargado& comportamiento,
+                       GameObject* owner) override;
+    void llamarDesactivar(ComportamientoCargado& comportamiento,
+                          GameObject* owner) override;
     void llamarActualizar(ComportamientoCargado& comportamiento,
                           GameObject* owner, float deltaTime) override;
     void llamarDetener(ComportamientoCargado& comportamiento,

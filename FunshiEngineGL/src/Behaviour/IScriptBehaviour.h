@@ -85,6 +85,11 @@ public:
         api = tabla;
     }
 
+    // Ciclo opcional invocado al activarse o desactivarse el GameObject en
+    // Play (incluyendo cambios en ancestros de la jerarquia).
+    virtual void onEnable(GameObject* owner) { (void)owner; }
+    virtual void onDisable(GameObject* owner) { (void)owner; }
+
     // Ciclo opcional invocado al salir de play mode (limpieza del script).
     virtual void onStop(GameObject* owner) { (void)owner; }
 

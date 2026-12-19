@@ -182,8 +182,10 @@ void GameScene::gameScene() {
         const VistaEscena vista = vistaEscenaEditor(usarPanelSceneView);
         HerramientaTilemap& herramienta = editorController->getHerramientaTilemap();
         GameObject* seleccionado = editorController->getSelectedObject();
+        ImDrawList* dibujoTilemap =
+            usarPanelSceneView ? sceneViewDrawList_ : ImGui::GetBackgroundDrawList();
         herramienta.procesar(camara, seleccionado, sceneRegistry.get(),
-                             editorController->getGestorComandos(), vista);
+                             editorController->getGestorComandos(), vista, dibujoTilemap);
         pintandoTiles = herramienta.activa() && seleccionado &&
                         seleccionado->getComponent<Tilemap>() != nullptr;
         // Pinceles del terreno: igual que los tiles, el clic es del pincel.

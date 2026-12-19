@@ -41,7 +41,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 31;
+constexpr int versionRuntimeScript = 32;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -694,6 +694,25 @@ struct ScriptServices {
     bool (*interfazCapaBotonSobre)(const void* interfazGrafica,
                                    const char* idCapa, const char* idWidget);
 
+    // --- v26 (runtime v32): musica con bucle/estado, busqueda activa,
+    // persistencia unica, guardado portable de usuario y boton sostenido global ---
+    bool (*reproducirMusicaBucle)(const char* ruta, float volumen,
+                                  float fundido, bool bucle);
+    const char* (*musicaActual)();
+    bool (*musicaSonando)();
+    void* (*objetoActivoPorNombre)(const char* nombre);
+    bool (*mantenerObjetoUnicoEntreEscenas)(void* objeto, const char* clave);
+    const char* (*directorioGuardado)();
+    bool (*partidaGuardarEnUsuario)(const char* nombreArchivoRelativo);
+    bool (*partidaCargarDeUsuario)(const char* nombreArchivoRelativo);
+    int (*partidaGuardarEnUsuarioAsincrono)(
+        const char* nombreArchivoRelativo,
+        void (*alTerminar)(void* datos, bool ok),
+        void (*liberar)(void* datos), void* datos);
+    bool (*interfazNativaAlgunBotonSostenido)(const void* interfaz);
+    bool (*interfazCapaAlgunBotonSostenido)(const void* interfazGrafica,
+                                            const char* idCapa);
+
     // Version de la tabla (siempre al final).
     int version;
 };
@@ -731,6 +750,7 @@ struct ServiciosEscenasScript {
     bool (*llevarObjeto)(void* contexto, void* objeto) = nullptr;
     bool (*mantenerObjeto)(void* contexto, void* objeto, bool mantener) = nullptr;
     bool (*esPersistente)(void* contexto, const void* objeto) = nullptr;
+    bool (*mantenerUnico)(void* contexto, void* objeto, const char* clave) = nullptr;
 };
 void inyectarEscenasScript(const ServiciosEscenasScript* servicios);
 

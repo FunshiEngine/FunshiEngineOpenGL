@@ -137,6 +137,10 @@ object Escenas {
         entidad.valida && Escena.mantenerEntreEscenas(entidad.handle, mantener)
     fun mantenerEntreEscenas(handle: Long, mantener: Boolean = true): Boolean =
         Escena.mantenerEntreEscenas(handle, mantener)
+    fun mantenerUnico(entidad: Entidad, clave: String): Boolean =
+        entidad.valida && Escena.mantenerUnico(entidad.handle, clave)
+    fun mantenerUnico(handle: Long, clave: String): Boolean =
+        Escena.mantenerUnico(handle, clave)
     fun esPersistente(entidad: Entidad): Boolean =
         entidad.valida && Escena.esPersistente(entidad.handle)
     fun esPersistente(handle: Long): Boolean = Escena.esPersistente(handle)
@@ -219,6 +223,14 @@ abstract class ScriptFunshi : Comportamiento {
         iniciar(Entidad(objeto))
     }
 
+    override fun alActivar(objeto: Long) {
+        alActivar(Entidad(objeto))
+    }
+
+    override fun alDesactivar(objeto: Long) {
+        alDesactivar(Entidad(objeto))
+    }
+
     override fun actualizar(objeto: Long, deltaTime: Double) {
         actualizar(Entidad(objeto), deltaTime.toFloat())
     }
@@ -228,13 +240,22 @@ abstract class ScriptFunshi : Comportamiento {
     }
 
     open fun iniciar(objeto: Entidad) {}
+    open fun alActivar(objeto: Entidad) {}
+    open fun alDesactivar(objeto: Entidad) {}
     open fun actualizar(objeto: Entidad, dt: Float) {}
     open fun detener(objeto: Entidad) {}
 
     protected fun imprimir(texto: String) = Nativo.imprimir(texto)
     protected fun reproducirSonido(ruta: String, volumen: Float = 1f, bucle: Boolean = false): Int =
         Nativo.reproducirSonido(ruta, volumen, bucle)
+    protected fun reproducirMusica(ruta: String, volumen: Float = 1f, fundido: Float = 0f, bucle: Boolean = false): Boolean =
+        Nativo.reproducirMusicaBucle(ruta, volumen, fundido, bucle)
+    protected fun musicaActual(): String = Nativo.musicaActual() ?: ""
+    protected fun musicaSonando(): Boolean = Nativo.musicaSonando()
     protected fun objetoPorNombre(nombre: String): Entidad = Entidad(Nativo.objetoPorNombre(nombre))
+    protected fun objetoActivoPorNombre(nombre: String): Entidad = Entidad(Nativo.objetoActivoPorNombre(nombre))
+    protected fun objetosPorNombre(nombre: String): List<Entidad> =
+        Nativo.objetosPorNombre(nombre).map { Entidad(it) }
     protected fun objetoPorEtiqueta(etiqueta: String): Entidad = Entidad(Nativo.objetoPorEtiqueta(etiqueta))
 }
 

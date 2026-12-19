@@ -104,6 +104,14 @@ bool ScriptRuntime::compilarYCargar(const std::string& fuente,
     return backend->compilarYCargar(fuente, nombreClase, salida, error);
 }
 
+bool ScriptRuntime::tieneArtefactoVigente(const std::string& fuente,
+                                          const std::string& nombreClase) {
+    const char* lenguaje = lenguajeDeFuente(fuente);
+    if (!*lenguaje) return false;
+    const BackendScript* backend = backendPara(lenguaje);
+    return backend && backend->tieneArtefactoVigente(fuente, nombreClase);
+}
+
 namespace {
 
 std::vector<std::function<void(const void*)>>& funcionesAlSoltar() {
@@ -153,6 +161,18 @@ void ScriptRuntime::llamarInicio(ComportamientoCargado& c, GameObject* owner) {
     TareasScript::DuenoEnCurso dueno(c.instancia);
     if (BackendScript* backend = backendPara(c.lenguaje))
         backend->llamarInicio(c, owner);
+}
+
+void ScriptRuntime::llamarActivar(ComportamientoCargado& c, GameObject* owner) {
+    TareasScript::DuenoEnCurso dueno(c.instancia);
+    if (BackendScript* backend = backendPara(c.lenguaje))
+        backend->llamarActivar(c, owner);
+}
+
+void ScriptRuntime::llamarDesactivar(ComportamientoCargado& c, GameObject* owner) {
+    TareasScript::DuenoEnCurso dueno(c.instancia);
+    if (BackendScript* backend = backendPara(c.lenguaje))
+        backend->llamarDesactivar(c, owner);
 }
 
 void ScriptRuntime::llamarActualizar(ComportamientoCargado& c, GameObject* owner,

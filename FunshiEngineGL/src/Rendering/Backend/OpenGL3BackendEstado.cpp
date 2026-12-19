@@ -163,6 +163,15 @@ void OpenGL3Backend::setWireframeEnabled(bool enabled) {
 // Pasada a pantalla completa (sin atributos)
 // ---------------------------------------------------------------------------
 
+void OpenGL3Backend::shutdown() {
+    if (vaoPantallaCompleta_ != 0) {
+        if (GLFuncs::pfnDeleteVertexArrays) {
+            GLFuncs::pfnDeleteVertexArrays(1, &vaoPantallaCompleta_);
+        }
+        vaoPantallaCompleta_ = 0;
+    }
+}
+
 void OpenGL3Backend::drawFullscreenTriangle() {
     // El VAO se crea una sola vez y queda vacio a proposito: el shader de la
     // pasada no declara atributos (arma los tres vertices con gl_VertexID), pero

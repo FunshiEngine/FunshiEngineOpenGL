@@ -112,9 +112,14 @@ int serviciosReproducirSonidoEn(const char* ruta, float x, float y, float z,
                                 float volumen, bool bucle);
 void serviciosDetenerSonido(int handle);
 bool serviciosReproducirMusica(const char* ruta, float volumen, float fundido);
+bool serviciosReproducirMusicaBucle(const char* ruta, float volumen,
+                                    float fundido, bool bucle);
+const char* serviciosMusicaActual();
+bool serviciosMusicaSonando();
 void serviciosDetenerMusica(float fundido);
 void serviciosVolumenMusica(float volumen);
 void* serviciosObjetoPorNombre(const char* nombre);
+void* serviciosObjetoActivoPorNombre(const char* nombre);
 void* serviciosObjetoPorId(int id);
 void* serviciosObjetoPorEtiqueta(const char* etiqueta);
 bool serviciosTeclaSostiene(const char* tecla);
@@ -223,6 +228,9 @@ bool serviciosInterfazCapaBotonSostiene(const void* interfazGrafica,
                                         const char* idCapa, const char* idWidget);
 bool serviciosInterfazCapaBotonSobre(const void* interfazGrafica,
                                      const char* idCapa, const char* idWidget);
+bool serviciosInterfazNativaAlgunBotonSostenido(const void* interfaz);
+bool serviciosInterfazCapaAlgunBotonSostenido(const void* interfazGrafica,
+                                              const char* idCapa);
 
 }  // namespace MotorScript
 

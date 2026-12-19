@@ -57,6 +57,12 @@ public:
     // Volumen de una pista (0..1). Se puede cambiar mientras suena.
     virtual void volumenPista(int id, float volumen) = 0;
 
+    // Activa o desactiva el bucle nativo de una pista individual.
+    virtual void fijarBuclePista(int id, bool bucle) {
+        (void)id;
+        (void)bucle;
+    }
+
     // Volumen del bus: el de todas las pistas de musica juntas (0..1).
     virtual void volumenBus(float volumen) = 0;
 

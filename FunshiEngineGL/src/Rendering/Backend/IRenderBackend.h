@@ -113,6 +113,8 @@ public:
     // false si el pipeline moderno no esta disponible.
     virtual bool init() = 0;
     virtual bool available() const = 0;
+    // Libera recursos internos del backend mientras el contexto grafico sigue vivo.
+    virtual void shutdown() {}
 
     // --- Malla GPU (VAO/VBO/EBO o su analogo nativo) -------------------------
     virtual Handle createMesh(const MeshData& data) = 0;

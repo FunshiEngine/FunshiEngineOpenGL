@@ -25,9 +25,12 @@
 #include "DatosPartida.h"
 #include "ScriptGameObject.h"
 #include "ScriptRuntime.h"
+#include "../Configuracion/ProjectPaths.h"
 #include "../Hilos/TareasScript.h"
 #include "../Red/RedScripts.h"
 
+#include <filesystem>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -150,6 +153,91 @@ bool serviciosPartidaGuardar(const char* ruta) {
 
 bool serviciosPartidaCargar(const char* ruta) {
     return DatosPartida::global().cargar(texto(ruta));
+}
+
+namespace {
+
+std::mutex& mutexGuardadoUsuario() {
+    static std::mutex m;
+    return m;
+}
+
+bool resolverRutaGuardadoUsuario(const char* nombreArchivoRelativo,
+                                 std::string& rutaOut) {
+    if (!nombreArchivoRelativo || !*nombreArchivoRelativo) return false;
+    const std::string rel(nombreArchivoRelativo);
+    if (rel.find(':') != std::string::npos) return false;
+    namespace fs = std::filesystem;
+    const fs::path pRel = fs::u8path(rel);
+    if (pRel.is_absolute() || pRel.has_root_name() || pRel.has_root_directory())
+        return false;
+    bool tieneSegmento = false;
+    for (const fs::path& parte : pRel) {
+        const std::string s = parte.u8string();
+        if (s == "..") return false;
+        if (!s.empty() && s != ".") tieneSegmento = true;
+    }
+    if (!tieneSegmento) return false;
+    const std::string base = ProjectPaths::directorioGuardadoJuego();
+    if (base.empty()) return false;
+    rutaOut = (fs::u8path(base) / pRel).lexically_normal().u8string();
+    return true;
+}
+
+}  // namespace
+
+const char* serviciosDirectorioGuardado() {
+    return devolver(ProjectPaths::directorioGuardadoJuego());
+}
+
+bool serviciosPartidaGuardarEnUsuario(const char* nombreArchivoRelativo) {
+    std::string ruta;
+    if (!resolverRutaGuardadoUsuario(nombreArchivoRelativo, ruta)) return false;
+    const std::string json = DatosPartida::global().serializarJson();
+    std::lock_guard<std::mutex> lock(mutexGuardadoUsuario());
+    return DatosPartida::escribirTextoAtomico(ruta, json);
+}
+
+bool serviciosPartidaCargarDeUsuario(const char* nombreArchivoRelativo) {
+    std::string ruta;
+    if (!resolverRutaGuardadoUsuario(nombreArchivoRelativo, ruta)) return false;
+    std::lock_guard<std::mutex> lock(mutexGuardadoUsuario());
+    return DatosPartida::global().cargar(ruta);
+}
+
+int serviciosPartidaGuardarEnUsuarioAsincrono(
+    const char* nombreArchivoRelativo,
+    void (*alTerminar)(void* datos, bool ok),
+    void (*liberar)(void* datos), void* datos) {
+    struct EstadoGuardado {
+        void (*cb)(void*, bool) = nullptr;
+        void (*lib)(void*) = nullptr;
+        void* datos = nullptr;
+        bool ok = false;
+        ~EstadoGuardado() {
+            if (lib) lib(datos);
+        }
+    };
+    auto estado = std::make_shared<EstadoGuardado>();
+    estado->cb = alTerminar;
+    estado->lib = liberar;
+    estado->datos = datos;
+
+    std::string ruta;
+    if (!resolverRutaGuardadoUsuario(nombreArchivoRelativo, ruta)) {
+        if (estado->cb) estado->cb(estado->datos, false);
+        return 0;
+    }
+    const std::string json = DatosPartida::global().serializarJson();
+    auto trabajo = [ruta, json, estado]() {
+        std::lock_guard<std::mutex> lock(mutexGuardadoUsuario());
+        estado->ok = DatosPartida::escribirTextoAtomico(ruta, json);
+    };
+    auto fin = [estado]() {
+        if (estado->cb) estado->cb(estado->datos, estado->ok);
+    };
+    return ScriptRuntime::tareas().enSegundoPlano(
+        TareasScript::duenoActual(), std::move(trabajo), std::move(fin));
 }
 
 }  // namespace MotorScript

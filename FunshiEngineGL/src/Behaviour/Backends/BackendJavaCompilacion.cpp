@@ -276,6 +276,8 @@ struct CacheClaseJvm {
     jclass claseGlobal = nullptr;
     jmethodID constructor = nullptr;
     jmethodID iniciar = nullptr;
+    jmethodID activar = nullptr;
+    jmethodID desactivar = nullptr;
     jmethodID actualizar = nullptr;
     jmethodID detener = nullptr;
     jmethodID colisionInicio = nullptr;
@@ -410,6 +412,10 @@ bool cargarClaseJvmEnComportamiento(const std::string& clasesDir,
                     (detalle.empty() ? std::string() : "\n  motivo:  " + detalle);
             return false;
         }
+        entrada.activar = env->GetMethodID(claseLocal, "alActivar", "(J)V");
+        if (!entrada.activar && env->ExceptionCheck()) env->ExceptionClear();
+        entrada.desactivar = env->GetMethodID(claseLocal, "alDesactivar", "(J)V");
+        if (!entrada.desactivar && env->ExceptionCheck()) env->ExceptionClear();
         itCache = cacheClases.emplace(claveCache, entrada).first;
         clase = itCache->second.claseGlobal;
     }
@@ -423,6 +429,8 @@ bool cargarClaseJvmEnComportamiento(const std::string& clasesDir,
 
     auto* datos = new DatosJava();
     datos->iniciar = itCache->second.iniciar;
+    datos->activar = itCache->second.activar;
+    datos->desactivar = itCache->second.desactivar;
     datos->actualizar = itCache->second.actualizar;
     datos->detener = itCache->second.detener;
     datos->colisionInicio = itCache->second.colisionInicio;

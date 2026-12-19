@@ -93,12 +93,14 @@ public:
     // negativo usa la duracion por defecto del reproductor; 0 cambia de pista
     // de inmediato.
     bool reproducirMusica(const std::string& ruta, float volumen = 1.0f,
-                           float duracionFundido = -1.0f);
+                           float duracionFundido = -1.0f, bool bucle = false);
     // Detiene la musica (con fundido de salida opcional).
     void detenerMusica(float duracionFundido = 0.0f);
     // true si hay una pista sonando (lo que el hilo de audio vio por ultima
     // vez; una pista pedida recien puede tardar un instante en contar).
     bool musicaSonando() const;
+    // Ruta de la pista activa (o entrante durante un fundido); vacia si no hay.
+    std::string musicaActual() const;
     // Volumen del bus de musica (todas las pistas juntas).
     void setVolumenMusica(float volumen);
     // Silencia el bus sin perder el volumen pedido.

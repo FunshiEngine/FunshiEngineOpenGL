@@ -420,6 +420,15 @@ std::unique_ptr<Component> EditorController::extraerComponente(
     // collider que se va a borrar: desarmarlo ANTES de liberar el componente.
     // Hacer dynamic_cast despues de deleteComponent() es use-after-free (el
     // puntero queda colgante y __dynamic_cast muere al leer el RTTI).
+    if (Tilemap* tilemap = dynamic_cast<Tilemap*>(component)) {
+        for (int i = 0; i < tilemap->cantidadCapas(); ++i) {
+            if (const CapaTilemap* c = tilemap->capa(i);
+                c && c->transform && c->transform.get() == gizmoTarget.local) {
+                clearGizmoTarget();
+                break;
+            }
+        }
+    }
     if (Collider* collider = dynamic_cast<Collider*>(component)) {
         if (collider->getTransform() == gizmoTarget.local)
             clearGizmoTarget();
