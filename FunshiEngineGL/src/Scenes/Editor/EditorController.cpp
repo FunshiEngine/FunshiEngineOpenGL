@@ -58,7 +58,6 @@ void EditorController::setScene(SceneRegistry* value) noexcept {
     seleccion_.clear();
     clearGizmoTarget();
 }
-void EditorController::setPhysics(PhysicsEngine* value) noexcept { physics = value; }
 void EditorController::setEventBus(EventBus* value) noexcept { events = value; }
 void EditorController::setAssetManager(AssetManager* value) noexcept {
     assets = value;
