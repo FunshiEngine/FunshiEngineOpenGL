@@ -294,6 +294,14 @@ void StatusBarInterface::dibujarBarraRegistro() {
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", Localizacion::tr(Texto::HayRespaldoDeLog));
     }
+    ImGui::SameLine(0.0f, Ui::px(4.0f));
+    const bool hayLineas = !obtenerLineasCacheadas().empty();
+    ImGui::BeginDisabled(!hayLineas);
+    if (ImGui::Button("Copiar###copiarRegistro")) {
+        const std::string texto = textoRegistroVisible(!elegida_.empty());
+        if (!texto.empty()) ImGui::SetClipboardText(texto.c_str());
+    }
+    ImGui::EndDisabled();
     ImGui::SameLine(0.0f, Ui::px(12.0f));
     const int apretado = Widgets::filtrosNivel("##niveles", cantidades_, nivelesVisibles_);
     if (apretado >= 0) nivelesVisibles_[apretado] = !nivelesVisibles_[apretado];
@@ -345,10 +353,37 @@ const std::vector<LineasConsola::Linea>& StatusBarInterface::obtenerLineasCachea
     return lineasCache_;
 }
 
+std::string StatusBarInterface::textoRegistroVisible(bool soloElegida) {
+    const std::vector<Linea>& lineas = obtenerLineasCacheadas();
+    const bool buscando = !Busqueda::filtroVacio(busqueda_);
+    std::string salida;
+    for (const Linea& l : lineas) {
+        if (!nivelesVisibles_[static_cast<int>(l.nivel)]) continue;
+        if (buscando && !Busqueda::coincide(l.texto, busqueda_) &&
+            !Busqueda::coincide(l.detalle, busqueda_))
+            continue;
+        if (soloElegida && claveLinea(l) != elegida_) continue;
+        if (!salida.empty()) salida += "\n";
+        if (!l.hora.empty()) salida += "[" + l.hora + "] ";
+        salida += l.texto;
+        if (!l.detalle.empty()) {
+            salida += "\n" + l.detalle;
+        }
+    }
+    return salida;
+}
+
 void StatusBarInterface::contentGUI() {
     revisarArchivoLog();
     const std::vector<Linea>& lineas = obtenerLineasCacheadas();
     const bool buscando = !Busqueda::filtroVacio(busqueda_);
+
+    if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
+        !ImGui::IsAnyItemActive() && ImGui::GetIO().KeyCtrl &&
+        ImGui::IsKeyPressed(ImGuiKey_C, false)) {
+        const std::string texto = textoRegistroVisible(!elegida_.empty());
+        if (!texto.empty()) ImGui::SetClipboardText(texto.c_str());
+    }
 
     ImDrawList* lista = ImGui::GetWindowDrawList();
     const Widgets::Paleta paleta = Widgets::paleta();
@@ -378,6 +413,20 @@ void StatusBarInterface::contentGUI() {
         if (ImGui::InvisibleButton("##linea", ImVec2(ancho, alto)))
             elegida_ = elegida ? std::string() : clave;
         const bool encima = ImGui::IsItemHovered();
+        if (ImGui::BeginPopupContextItem("##ctxLinea")) {
+            if (ImGui::MenuItem("Copiar", "Ctrl+C")) {
+                std::string bloque;
+                if (!l.hora.empty()) bloque += "[" + l.hora + "] ";
+                bloque += l.texto;
+                if (!l.detalle.empty()) bloque += "\n" + l.detalle;
+                ImGui::SetClipboardText(bloque.c_str());
+            }
+            if (ImGui::MenuItem("Copiar todo el registro")) {
+                const std::string todo = textoRegistroVisible(false);
+                if (!todo.empty()) ImGui::SetClipboardText(todo.c_str());
+            }
+            ImGui::EndPopup();
+        }
         ImGui::PopID();
 
         float abajo = p.y + alto;
@@ -402,15 +451,21 @@ void StatusBarInterface::contentGUI() {
         if (encima && !elegida && p.x + xTexto + tam.x > derecha)
             ImGui::SetTooltip("%s", l.texto.c_str());
 
-        // La elegida muestra su detalle debajo (error completo, proyecto,
-        // traza).
-        if (elegida && !l.detalle.empty()) {
+        // La elegida muestra el texto completo y su detalle en un campo de solo
+        // lectura seleccionable para poder resaltar y copiar cualquier fragmento.
+        if (elegida) {
+            std::string bloque = l.texto;
+            if (!l.detalle.empty()) {
+                bloque += "\n" + l.detalle;
+            }
             ImGui::SetCursorScreenPos(ImVec2(p.x + xTexto, p.y + alto));
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ancho - xTexto - Ui::px(10.0f));
-            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-            ImGui::TextUnformatted(l.detalle.c_str());
-            ImGui::PopStyleColor();
-            ImGui::PopTextWrapPos();
+            const float anchoDetalle = (std::max)(Ui::px(80.0f), ancho - xTexto - Ui::px(10.0f));
+            const ImVec4 colDetalle = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+            ImGui::PushID(clave.c_str());
+            Widgets::textoMultilineaSeleccionable("##detalleLinea", bloque,
+                                                  ImVec2(anchoDetalle, 0.0f), true, &colDetalle,
+                                                  180.0f);
+            ImGui::PopID();
             abajo = ImGui::GetItemRectMax().y + Ui::px(6.0f);
             ImGui::SetCursorScreenPos(ImVec2(p.x, abajo));
         }
