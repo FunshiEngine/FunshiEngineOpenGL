@@ -20,11 +20,13 @@
 #define OBJETOS_TILEMAP_H
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "../../../Assets/Mallas/Mesh.h"
 #include "../../../Assets/Tiles/Tileset.h"
+#include "../Escena/Transform.h"
 #include "../Nucleo/Component.h"
 
 class GameObject;
@@ -43,6 +45,9 @@ struct CapaTilemap {
     float rotacionZ = 0.0f;         // grados en el plano XY (eje Z)
     float escala[2] = {1.0f, 1.0f}; // escala X, Y de la capa
     std::vector<std::uint32_t> tiles;
+    // Transform local editable desde el Inspector y manipulable con ImGuizmo
+    // (solo estado de edicion/runtime, no se serializa el flag gizmoHabilitado).
+    std::unique_ptr<Transform> transform;
 };
 
 // Componente de mapa de tiles 2D. Guarda la ruta de un tileset externo (JSON
@@ -76,12 +81,22 @@ public:
     int agregarCapa(const std::string& nombre, int ancho, int alto,
                     bool colision);
     bool eliminarCapa(int indice);
+    bool moverCapa(int indice, int nuevoIndice);
+    std::string generarNombreCapaUnico(const std::string& base = "Capa") const;
     void setCapaVisible(int indice, bool visible);
     void setCapaColision(int indice, bool colision);
     void setCapaNombre(int indice, const std::string& nombre);
     void setCapaPosicion(int indice, float x, float y, float z);
     void setCapaRotacionZ(int indice, float grados);
     void setCapaEscala(int indice, float sx, float sy);
+    // Transform local de la capa sincronizado con posicion/rotacionZ/escala.
+    Transform* transformDeCapa(int indice);
+    // Sincroniza posicion/rotacionZ/escala desde el Transform local de la capa.
+    void sincronizarDesdeTransformCapa(int indice);
+    // Indice de la capa con gizmoHabilitado activo, o -1 si ninguna.
+    int capaConGizmoActivo() const;
+    // Activa o desactiva el gizmo de una capa (exclusivo dentro del Tilemap).
+    void setGizmoCapa(int indice, bool activo);
     // Matriz 4x4 (column-major) del transform local de la capa:
     // T(posicion) * Rz(rotacionZ) * S(escalaX, escalaY, 1).
     void matrizLocalCapa(int indice, float out[16]) const;
