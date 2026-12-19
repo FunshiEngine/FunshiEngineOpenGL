@@ -131,6 +131,22 @@ std::string funshiHomeResuelto() {
         if (!p.is_absolute()) p = fs::absolute(p, ec);
         return ec ? std::string(envHome) : p.lexically_normal().string();
     }
+    // Si el ejecutable vive dentro de una version instalada por Funshi Hub
+    // (<HUB>/v/<id>/motor/FunshiEngineGL), usar su home aislado aunque se
+    // haya abierto directamente sin el lanzador del Hub.
+    if (const std::string dirExe = exeDir(); !dirExe.empty()) {
+        std::error_code ec;
+        fs::path carpetaMotor = fs::path(dirExe).lexically_normal();
+        if (carpetaMotor.filename().empty()) carpetaMotor = carpetaMotor.parent_path();
+        if (carpetaMotor.filename() == "motor") {
+            const fs::path carpetaVersion = carpetaMotor.parent_path();
+            const fs::path homeVersion = carpetaVersion / "home";
+            if (fs::is_regular_file(carpetaVersion / "version.json", ec) && !ec &&
+                fs::is_directory(homeVersion, ec) && !ec) {
+                return homeVersion.lexically_normal().string();
+            }
+        }
+    }
 #ifdef _WIN32
     if (const char* localAppData = std::getenv("LOCALAPPDATA"); localAppData && *localAppData) {
         return std::string(localAppData) + "/FunshiEngine";
@@ -283,6 +299,49 @@ std::string rutaEjecutable() {
 
 std::string directorioDatosPorUsuario() {
     return directorioDatosUsuario();
+}
+
+namespace {
+
+std::string& nombreJuegoGuardado() {
+    static std::string nombre;
+    return nombre;
+}
+
+std::string sanitizarNombreGuardado(const std::string& texto) {
+    std::string limpio;
+    limpio.reserve(texto.size());
+    for (unsigned char c : texto) {
+        if (std::isalnum(c) || c == '-' || c == '_') {
+            limpio.push_back(static_cast<char>(c));
+        } else if (c == ' ' || c == '.') {
+            limpio.push_back('_');
+        }
+    }
+    return limpio.empty() ? std::string("Juego") : limpio;
+}
+
+}  // namespace
+
+void fijarNombreJuegoActual(const std::string& nombreJuego) {
+    nombreJuegoGuardado() = nombreJuego;
+}
+
+std::string directorioGuardadoJuego(const std::string& nombreJuego) {
+    if (const char* envSave = std::getenv("FUNSHI_SAVE_DIR");
+        envSave && *envSave) {
+        std::error_code ec;
+        fs::path p = fs::u8path(envSave);
+        if (!p.is_absolute()) p = fs::absolute(p, ec);
+        return ec ? std::string(envSave) : p.lexically_normal().string();
+    }
+    const std::string elegido =
+        !nombreJuego.empty() ? nombreJuego : nombreJuegoGuardado();
+    const std::string subcarpeta = sanitizarNombreGuardado(elegido);
+    std::string base = directorioDatosUsuario();
+    if (base.empty()) base = baseResuelta();
+    if (base.empty()) base = ".";
+    return (fs::u8path(base) / "Saves" / subcarpeta).lexically_normal().string();
 }
 
 std::string directorioFunshiHome() {

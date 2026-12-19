@@ -97,24 +97,53 @@ std::string GestorMusica::rutaSiguienteDeLista() const {
 // --- reproduccion ---
 
 bool GestorMusica::reproducir(const std::string& ruta, float volumen,
-                               float duracionFundido) {
+                               float duracionFundido, bool bucle) {
     if (ruta.empty()) return false;
-    const float duracion = duracionFundido < 0.0f ? duracionFundido_ : duracionFundido;
-    return iniciarCambio(ruta, volumen, duracion);
+    const float volumenObjetivo = limitar(volumen, 0.0f, 1.0f);
+
+    // Si ya esta entrando la misma pista en un fundido, ajustar objetivo y bucle
+    // sin reabrirla ni reiniciar la posicion.
+    if (fundido_.activo && fundido_.idEntrante != 0 && rutaSiguiente_ == ruta) {
+        fundido_.volumenObjetivo = volumenObjetivo;
+        if (bucleSiguiente_ != bucle) {
+            bucleSiguiente_ = bucle;
+            fundido_.bucleEntrante = bucle;
+            backend_.fijarBuclePista(fundido_.idEntrante, bucle);
+        }
+        return true;
+    }
+
+    // Si ya esta sonando esta misma pista sin fundido activo, ajustar volumen y
+    // bucle sin reiniciar desde el principio.
+    if (!fundido_.activo && idActual_ != 0 && rutaActual_ == ruta &&
+        backend_.estadoPista(idActual_) == EstadoPista::Reproduciendo) {
+        volumenActual_ = volumenObjetivo;
+        backend_.volumenPista(idActual_, volumenActual_);
+        if (bucleActual_ != bucle) {
+            bucleActual_ = bucle;
+            backend_.fijarBuclePista(idActual_, bucle);
+        }
+        return true;
+    }
+
+    const float duracion =
+        duracionFundido < 0.0f ? duracionFundido_ : duracionFundido;
+    return iniciarCambio(ruta, volumenObjetivo, duracion, bucle);
 }
 
 bool GestorMusica::reproducirSiguiente(float volumen, float duracionFundido) {
     const std::string siguiente = rutaSiguienteDeLista();
     if (siguiente.empty()) return false;
-    const float duracion = duracionFundido < 0.0f ? duracionFundido_ : duracionFundido;
-    return iniciarCambio(siguiente, volumen, duracion);
+    const float duracion =
+        duracionFundido < 0.0f ? duracionFundido_ : duracionFundido;
+    return iniciarCambio(siguiente, volumen, duracion, false);
 }
 
 // Cambia de pista: abre la nueva, la pone a volumen 0 y deja que el fundido
 // la suba mientras baja la que sonaba. Si no habia ninguna, el fundido solo
 // sube la nueva.
 bool GestorMusica::iniciarCambio(const std::string& ruta, float volumen,
-                                 float duracionFundido) {
+                                 float duracionFundido, bool bucle) {
     if (ruta.empty()) return false;
 
     // Si habia un fundido en curso, la pista que estaba entrando se retira:
@@ -123,6 +152,7 @@ bool GestorMusica::iniciarCambio(const std::string& ruta, float volumen,
 
     const int id = backend_.abrirPista(ruta);
     if (id == 0) return false;
+    backend_.fijarBuclePista(id, bucle);
     if (!backend_.reproducirPista(id, 0.0f)) {
         backend_.cerrarPista(id);
         return false;
@@ -131,7 +161,7 @@ bool GestorMusica::iniciarCambio(const std::string& ruta, float volumen,
     fundido_.activo = true;
     fundido_.idSaliente = idActual_;
     fundido_.idEntrante = id;
-    fundido_.duracion = std::max(0.0f, duracionFundido);
+    fundido_.duracion = (std::max)(0.0f, duracionFundido);
     fundido_.transcurrido = 0.0f;
     fundido_.progreso = 0.0f;
     fundido_.volumenSaliente = volumenActual_;
@@ -139,9 +169,11 @@ bool GestorMusica::iniciarCambio(const std::string& ruta, float volumen,
     fundido_.volumenObjetivo = limitar(volumen, 0.0f, 1.0f);
     fundido_.indiceSaliente = indiceActual_;
     fundido_.indiceEntrante = indiceDe(ruta);
+    fundido_.bucleEntrante = bucle;
 
     idSiguiente_ = id;
     indiceSiguiente_ = fundido_.indiceEntrante;
+    bucleSiguiente_ = bucle;
     rutaSiguiente_ = ruta;
 
     // Sin fundido el cambio es inmediato: la pista nueva suena ya con su
@@ -161,6 +193,7 @@ void GestorMusica::cancelarEntrada() {
     fundido_ = Fundido();
     idSiguiente_ = 0;
     indiceSiguiente_ = -1;
+    bucleSiguiente_ = false;
     rutaSiguiente_.clear();
 }
 
@@ -197,9 +230,11 @@ void GestorMusica::completarFundido() {
     idActual_ = fundido_.idEntrante;
     volumenActual_ = fundido_.volumenObjetivo;
     indiceActual_ = fundido_.indiceEntrante;
+    bucleActual_ = (idActual_ != 0) ? fundido_.bucleEntrante : false;
     rutaActual_ = rutaSiguiente_;
     idSiguiente_ = 0;
     indiceSiguiente_ = -1;
+    bucleSiguiente_ = false;
     rutaSiguiente_.clear();
     fundido_ = Fundido();
 }
@@ -222,6 +257,7 @@ void GestorMusica::detener(float duracionFundido) {
         fundido_.volumenObjetivo = 0.0f;
         fundido_.indiceSaliente = indiceActual_;
         fundido_.indiceEntrante = -1;
+        fundido_.bucleEntrante = false;
         return;
     }
 
@@ -230,6 +266,7 @@ void GestorMusica::detener(float duracionFundido) {
     idActual_ = 0;
     volumenActual_ = 0.0f;
     indiceActual_ = -1;
+    bucleActual_ = false;
     rutaActual_.clear();
 }
 
@@ -250,7 +287,7 @@ void GestorMusica::silenciarBus(bool silenciado) {
 bool GestorMusica::busSilenciado() const { return busSilenciado_; }
 
 void GestorMusica::duracionFundido(float segundos) {
-    duracionFundido_ = std::max(0.0f, segundos);
+    duracionFundido_ = (std::max)(0.0f, segundos);
 }
 
 float GestorMusica::duracionFundidoActual() const { return duracionFundido_; }
@@ -267,16 +304,27 @@ void GestorMusica::actualizar(float deltaTime) {
 
     if (idActual_ == 0) return;
 
-    // La pista actual se acabo: se pasa a la siguiente de la lista.
+    // La pista actual se acabo: si tiene bucle individual activo se relanza;
+    // en caso contrario se pasa a la siguiente de la lista.
     if (backend_.estadoPista(idActual_) == EstadoPista::Terminada) {
+        if (bucleActual_) {
+            if (!backend_.reproducirPista(idActual_, volumenActual_)) {
+                const std::string ruta = rutaActual_;
+                const float vol = volumenActual_;
+                iniciarCambio(ruta, vol, 0.0f, true);
+            }
+            return;
+        }
         const std::string siguiente = rutaSiguienteDeLista();
         if (siguiente.empty()) {
             detener(0.0f);
         } else {
-            iniciarCambio(siguiente, volumenActual_, duracionFundido_);
+            iniciarCambio(siguiente, volumenActual_, duracionFundido_, false);
         }
         return;
     }
+
+    if (bucleActual_) return;
 
     // Si a la pista actual le queda justo el fundido, se empieza el cruce
     // antes de que se acabe: asi una pista entra mientras la otra sale.
@@ -288,7 +336,7 @@ void GestorMusica::actualizar(float deltaTime) {
 
     const std::string siguiente = rutaSiguienteDeLista();
     if (siguiente.empty()) return;
-    iniciarCambio(siguiente, volumenActual_, duracionFundido_);
+    iniciarCambio(siguiente, volumenActual_, duracionFundido_, false);
 }
 
 // --- estado ---
@@ -299,7 +347,9 @@ const std::string& GestorMusica::pistaSiguiente() const {
     return rutaSiguiente_;
 }
 
-bool GestorMusica::sonando() const { return idActual_ != 0; }
+bool GestorMusica::sonando() const {
+    return idActual_ != 0 || (fundido_.activo && fundido_.idEntrante != 0);
+}
 
 bool GestorMusica::enFundido() const { return fundido_.activo; }
 

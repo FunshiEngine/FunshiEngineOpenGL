@@ -305,4 +305,17 @@ bool serviciosInterfazCapaBotonSobre(const void* interfazGrafica,
     return c->sistemaNativo.estaSobre(idWidget);
 }
 
+bool serviciosInterfazNativaAlgunBotonSostenido(const void* interfaz) {
+    const Canvas* c = canvasDe(interfaz);
+    return c ? c->sistema().hayAlgunPulsado() : false;
+}
+
+bool serviciosInterfazCapaAlgunBotonSostenido(const void* interfazGrafica,
+                                              const char* idCapa) {
+    const auto* ig = static_cast<const InterfazGrafica*>(interfazGrafica);
+    if (!ig || !idCapa) return false;
+    const CapaInterfaz* c = ig->buscarCapa(idCapa);
+    return c ? c->sistemaNativo.hayAlgunPulsado() : false;
+}
+
 }  // namespace MotorScript

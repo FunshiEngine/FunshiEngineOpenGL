@@ -143,6 +143,10 @@ public:
     void bindScene(SceneRegistry* scene, EditorController* editor,
                    EventBus* events,
                    std::function<DimensionProyecto()> dimensionProvider = {});
+    // Desvincula todos los paneles de los recursos de la escena (EventBus,
+    // SceneRegistry, EditorController, AudioEngine, TextureManager,
+    // PreviewMaterial y callbacks de MenuBar) antes de destruir GameScene.
+    void unbindScene();
 
     EditorEventBus* getEditorEventBus() noexcept { return &eventosEditor; }
 

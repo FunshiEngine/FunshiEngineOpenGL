@@ -349,6 +349,49 @@ void reproducirSiguiente() {
           "sin lista no se puede reproducir la siguiente");
 }
 
+// Fundido de entrada, bucle individual e idempotencia al pedir la misma pista.
+void bucleIdempotenciaYFundidoEntrada() {
+    BackendFalso backend;
+    GestorMusica gestor(backend);
+
+    // Fundido de entrada desde silencio: sonando() ya es true durante el fade.
+    CHECK(gestor.reproducir("musica/loop.ogg", 0.8f, 1.0f, true),
+          "reproducir con fundido y bucle inicia correctamente");
+    CHECK(gestor.sonando(), "sonando() es true durante el fundido de entrada");
+    CHECK(gestor.enFundido(), "el fundido de entrada esta activo");
+    const int aperturasTrasInicio = backend.siguienteId - 1;
+
+    // Pedir la misma pista durante el fundido no abre un segundo handle.
+    CHECK(gestor.reproducir("musica/loop.ogg", 0.6f, 1.0f, true),
+          "reproducir la misma pista en fundido es idempotente");
+    CHECK(backend.siguienteId - 1 == aperturasTrasInicio,
+          "no se abrio un segundo handle para la misma pista en fundido");
+    CHECK(backend.abiertas() == 1, "solo hay una pista abierta");
+
+    gestor.actualizar(1.0f);
+    CHECK(!gestor.enFundido(), "el fundido de entrada completa");
+    const BackendFalso::Pista* p = backend.buscar("musica/loop.ogg");
+    CHECK(p != nullptr && p->bucle && casiIgual(p->volumen, 0.6f),
+          "la pista quedo con bucle activo y volumen actualizado");
+
+    // Pedir la misma pista ya sonando actualiza volumen sin reabrir.
+    CHECK(gestor.reproducir("musica/loop.ogg", 0.9f, 0.5f, true),
+          "reproducir la misma pista sonando es idempotente");
+    CHECK(backend.siguienteId - 1 == aperturasTrasInicio,
+          "no se reabrio la pista activa");
+    p = backend.buscar("musica/loop.ogg");
+    CHECK(p != nullptr && casiIgual(p->volumen, 0.9f),
+          "el volumen de la pista activa se ajusto sin reinicio");
+
+    // Si el backend reporta Terminada con bucle activo, GestorMusica relanza.
+    backend.terminar("musica/loop.ogg");
+    gestor.actualizar(0.1f);
+    CHECK(gestor.sonando(), "una pista en bucle sigue sonando al terminar");
+    p = backend.buscar("musica/loop.ogg");
+    CHECK(p != nullptr && p->sonando && !p->terminada,
+          "la pista en bucle se relanzo sin cerrarse");
+}
+
 int main() {
     listaVacia();
     listaDePistas();
@@ -366,6 +409,7 @@ int main() {
     bus();
     cancelarEntrada();
     reproducirSiguiente();
+    bucleIdempotenciaYFundidoEntrada();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

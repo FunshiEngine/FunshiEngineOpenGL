@@ -204,6 +204,16 @@ void BackendKotlin::llamarInicio(ComportamientoCargado& comportamiento,
     java_.llamarInicio(comportamiento, owner);
 }
 
+void BackendKotlin::llamarActivar(ComportamientoCargado& comportamiento,
+                                  GameObject* owner) {
+    java_.llamarActivar(comportamiento, owner);
+}
+
+void BackendKotlin::llamarDesactivar(ComportamientoCargado& comportamiento,
+                                     GameObject* owner) {
+    java_.llamarDesactivar(comportamiento, owner);
+}
+
 void BackendKotlin::llamarActualizar(ComportamientoCargado& comportamiento,
                                      GameObject* owner, float deltaTime) {
     java_.llamarActualizar(comportamiento, owner, deltaTime);

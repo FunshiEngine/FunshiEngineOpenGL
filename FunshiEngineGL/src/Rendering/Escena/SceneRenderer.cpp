@@ -65,6 +65,7 @@ void SceneRenderer::setGestorShaders(Rendering::GestorShaders* gestorShaders) no
 void SceneRenderer::limpiarCachesEscena() {
     tilemapRenderer_.limpiarMallas();
     if (meshRenderer_) meshRenderer_->limpiarMallas();
+    particulasRenderer_.limpiarEscena();
     canvasRenderer3D_.limpiarEscena();
     terrenoRenderer_.clearCache();
 }
@@ -98,6 +99,8 @@ void SceneRenderer::destruir() {
     tilemapRenderer_.destruir();
     // Texturas, quadtrees y grilla de los terrenos.
     terrenoRenderer_.clearCache();
+    // Libera el shader cacheado por el singleton de lineas con el contexto GL activo.
+    lineRenderer().reset();
 }
 
 // ---------------------------------------------------------------------------

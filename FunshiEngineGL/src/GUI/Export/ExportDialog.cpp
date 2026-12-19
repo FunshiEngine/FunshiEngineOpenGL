@@ -33,6 +33,7 @@
 #include <filesystem>
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
+#include "../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 
@@ -361,8 +362,9 @@ void ExportDialog::renderFormulario() {
     if (estado_.hayMensaje() &&
         estado_.resultado() == EstadoExportacion::Resultado::Error) {
         ImGui::Spacing();
-        ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error), "%s",
-                           estado_.mensaje().c_str());
+        const ImVec4 colErr = TemaEditor::color(TemaEditor::RolColor::Error);
+        Widgets::textoMultilineaSeleccionable("##errorPrecondExport", estado_.mensaje(),
+                                              ImVec2(-1.0f, 0.0f), true, &colErr, 120.0f);
     }
 
     ImGui::Spacing();
@@ -405,9 +407,8 @@ void ExportDialog::renderProgreso() {
 
     if (estado_.hayMensaje()) {
         ImGui::Spacing();
-        ImGui::BeginChild("Log", Ui::px(400, 150), true);
-        ImGui::TextWrapped("%s", estado_.mensaje().c_str());
-        ImGui::EndChild();
+        Widgets::textoMultilineaSeleccionable("##logExport", estado_.mensaje(),
+                                              Ui::px(400, 150), false);
     }
 
     ImGui::Spacing();
@@ -434,7 +435,11 @@ void ExportDialog::renderResultado() {
     if (estado_.hayMensaje()) {
         const ImVec4 color = exito ? TemaEditor::color(TemaEditor::RolColor::Exito)
                                    : TemaEditor::color(TemaEditor::RolColor::Error);
-        ImGui::TextColored(color, "%s", estado_.mensaje().c_str());
+        Widgets::textoMultilineaSeleccionable("##msgResultadoExport", estado_.mensaje(),
+                                              ImVec2(-1.0f, 0.0f), true, &color, 160.0f);
+        if (ImGui::SmallButton("Copiar###copiarResExport")) {
+            ImGui::SetClipboardText(estado_.mensaje().c_str());
+        }
     }
 
     if (exito && ultimaExportacionFueAndroid_ && !androidGenerarAab_) {
@@ -442,7 +447,8 @@ void ExportDialog::renderResultado() {
             ultimaSalidaExportacion_, androidModoDebug_);
         if (!apk.empty()) {
             ImGui::Spacing();
-            ImGui::TextDisabled("APK: %s", apk.c_str());
+            const ImVec4 colTenue = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+            Widgets::textoSeleccionable("##rutaApkExport", "APK: " + apk, -1.0f, true, &colTenue);
             if (ImGui::Button("Instalar y ejecutar APK en dispositivo")) {
                 refrescarDispositivosAndroid();
                 const std::string serial =
@@ -460,7 +466,8 @@ void ExportDialog::renderResultado() {
                     despliegueExito_
                         ? TemaEditor::color(TemaEditor::RolColor::Exito)
                         : TemaEditor::color(TemaEditor::RolColor::Error);
-                ImGui::TextColored(colD, "%s", mensajeDespliegue_.c_str());
+                Widgets::textoMultilineaSeleccionable("##msgDespliegueExport", mensajeDespliegue_,
+                                                      ImVec2(-1.0f, 0.0f), true, &colD, 110.0f);
             }
         }
     }

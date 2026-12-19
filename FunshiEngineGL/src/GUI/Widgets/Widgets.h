@@ -26,6 +26,7 @@
 // ventana, ver tests/WidgetsTests.cpp).
 
 #include <cstdint>
+#include <string>
 #include <imgui.h>
 
 namespace Widgets {
@@ -146,6 +147,22 @@ void nota(const char* formato, ...) IM_FMTARGS(1);
 // Texto gris que empieza en la columna del valor y se ajusta al borde derecho
 // de la caja (para aclaraciones debajo de un campo).
 void notaValor(const char* texto);
+
+// Texto de solo lectura seleccionable (arrastre, doble clic, Ctrl+A, Ctrl+C
+// y menu contextual para copiar). Si fondoTransparente es true se integra como
+// texto plano sin marco.
+void textoSeleccionable(const char* id, const std::string& texto,
+                        float ancho = -1.0f, bool fondoTransparente = true,
+                        const ImVec4* colorTexto = nullptr);
+
+// Texto multilinea de solo lectura seleccionable con scroll, Ctrl+A/Ctrl+C y
+// menu contextual para copiar. Si tamano.y <= 0 ajusta el alto al contenido
+// hasta maxAlto.
+void textoMultilineaSeleccionable(const char* id, const std::string& texto,
+                                  const ImVec2& tamano = ImVec2(-1.0f, 0.0f),
+                                  bool fondoTransparente = false,
+                                  const ImVec4* colorTexto = nullptr,
+                                  float maxAlto = 240.0f);
 
 // Muestra de color y, si conHex, su valor hexadecimal editable al lado; al
 // hacer clic en la muestra se abre el selector.

@@ -62,6 +62,7 @@ public:
     bool reproducirPista(int id, float volumen) override;
     void detenerPista(int id) override;
     void volumenPista(int id, float volumen) override;
+    void fijarBuclePista(int id, bool bucle) override;
     void volumenBus(float volumen) override;
     void silenciarBus(bool silenciado) override;
     EstadoPista estadoPista(int id) override;

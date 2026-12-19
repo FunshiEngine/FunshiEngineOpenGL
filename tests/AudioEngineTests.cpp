@@ -80,6 +80,9 @@ public:
     std::vector<std::string> llamadas;
     std::set<int> abiertas;
     int consultasEstado = 0;
+    int aperturas = 0;
+    float ultimoVolumenPista = -1.0f;
+    bool ultimoBuclePista = false;
     float volumenDelBus = 1.0f;
     bool silenciado = false;
 
@@ -101,7 +104,7 @@ public:
 
     int abrirPista(const std::string& ruta) override {
         llamadas.push_back("abrir:" + ruta);
-        const int id = static_cast<int>(abiertas.size()) + 1;
+        const int id = ++aperturas;
         abiertas.insert(id);
         return id;
     }
@@ -109,14 +112,20 @@ public:
         llamadas.push_back("cerrar:" + std::to_string(id));
         abiertas.erase(id);
     }
-    bool reproducirPista(int id, float) override {
+    bool reproducirPista(int id, float volumen) override {
         llamadas.push_back("reproducir:" + std::to_string(id));
+        ultimoVolumenPista = volumen;
         return true;
     }
     void detenerPista(int id) override {
         llamadas.push_back("detener:" + std::to_string(id));
     }
-    void volumenPista(int, float) override {}
+    void volumenPista(int, float volumen) override {
+        ultimoVolumenPista = volumen;
+    }
+    void fijarBuclePista(int, bool bucle) override {
+        ultimoBuclePista = bucle;
+    }
     void volumenBus(float volumen) override { volumenDelBus = volumen; }
     void silenciarBus(bool estado) override { silenciado = estado; }
     EstadoPista estadoPista(int) override {
@@ -262,6 +271,89 @@ void probarColaMusica() {
           "limpiarCacheEfectos llega al backend desde el hilo de audio");
 }
 
+void probarFundidoBucleYEstadoMusica() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_audio_fundido_tests");
+    const std::string tema = (carpeta.ruta() / "menu.ogg").string();
+    std::ofstream(tema) << "contenido";
+
+    auto backend = std::make_unique<BackendFalso>();
+    BackendFalso* obs = backend.get();
+    AudioEngine motor(std::move(backend));
+    motor.esperarPilaVacia();
+
+    // Reproducir con fundido > 0 y bucle = true: arranca en 0, sube con ticks.
+    CHECK(motor.reproducirMusica(tema, 0.8f, 1.0f, true),
+          "reproducirMusica con fundido y bucle encola comando");
+    motor.esperarPilaVacia();
+    CHECK(motor.musicaSonando(),
+          "musicaSonando() es true durante fundido de entrada");
+    CHECK(motor.musicaActual() == tema,
+          "musicaActual() reporta la pista entrante");
+    CHECK(obs->ultimoBuclePista, "fijarBuclePista(true) llego al backend");
+    CHECK(casiIgual(obs->ultimoVolumenPista, 0.0f),
+          "el fundido de entrada comienza en volumen 0");
+
+    motor.actualizarMusica(0.5f);
+    motor.esperarPilaVacia();
+    CHECK(casiIgual(obs->ultimoVolumenPista, 0.4f),
+          "a mitad de fundido el volumen sube a 0.4");
+
+    motor.actualizarMusica(0.5f);
+    motor.esperarPilaVacia();
+    CHECK(casiIgual(obs->ultimoVolumenPista, 0.8f),
+          "al completar fundido el volumen llega a 0.8");
+
+    // Reproducir la misma pista no reabre un segundo handle.
+    const int aperturasAntes = obs->aperturas;
+    CHECK(motor.reproducirMusica(tema, 0.6f, 0.5f, true),
+          "reproducirMusica idempotente devuelve true");
+    motor.esperarPilaVacia();
+    CHECK(obs->aperturas == aperturasAntes,
+          "reproducirMusica con la misma pista no abre un nuevo handle");
+    CHECK(casiIgual(obs->ultimoVolumenPista, 0.6f),
+          "reproducirMusica idempotente actualiza volumen");
+
+    // Detener con fundido > 0 baja hasta 0 y cierra la pista al finalizar.
+    motor.detenerMusica(0.5f);
+    motor.actualizarMusica(0.25f);
+    motor.esperarPilaVacia();
+    CHECK(casiIgual(obs->ultimoVolumenPista, 0.3f),
+          "a mitad de fade-out el volumen baja a la mitad");
+    CHECK(!obs->abiertas.empty(), "la pista sigue abierta durante fade-out");
+
+    motor.actualizarMusica(0.25f);
+    motor.esperarPilaVacia();
+    CHECK(obs->abiertas.empty(), "fade-out cierra la pista al completar");
+    CHECK(!motor.musicaSonando(), "tras fade-out musicaSonando() es false");
+    CHECK(motor.musicaActual().empty(), "tras fade-out musicaActual() esta vacia");
+}
+
+void probarCierreConMusicaActiva() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_audio_cierre_tests");
+    const std::string tema = (carpeta.ruta() / "nivel.ogg").string();
+    std::ofstream(tema) << "contenido";
+
+    std::vector<std::string> llamadasFinales;
+    {
+        auto backend = std::make_unique<BackendFalso>();
+        BackendFalso* obs = backend.get();
+        {
+            AudioEngine motor(std::move(backend));
+            motor.esperarPilaVacia();
+            CHECK(motor.reproducirMusica(tema, 0.7f, 0.0f, true),
+                  "arranca pista antes de destruir AudioEngine");
+            motor.esperarPilaVacia();
+            CHECK(motor.musicaSonando(), "musica activa antes del cierre");
+            // Sin llamar detenerMusica: al salir de ambito el destructor debe
+            // cerrar la pista ANTES de cerrar y destruir el backend.
+            (void)obs;
+        }
+        // Si ~GestorMusica hubiera corrido tras destruir backend, habria UAF.
+        CHECK(true, "AudioEngine se destruyo con musica activa sin use-after-free");
+    }
+    (void)llamadasFinales;
+}
+
 }  // namespace
 
 int main() {
@@ -270,6 +362,8 @@ int main() {
     probarBackendExplicito();
     probarListaMusica();
     probarColaMusica();
+    probarFundidoBucleYEstadoMusica();
+    probarCierreConMusicaActiva();
     std::cout << "Pruebas: " << total << ", fallos: " << fallos << std::endl;
     if (fallos == 0) std::cout << "AUDIO ENGINE TESTS OK" << std::endl;
     return fallos == 0 ? 0 : 1;

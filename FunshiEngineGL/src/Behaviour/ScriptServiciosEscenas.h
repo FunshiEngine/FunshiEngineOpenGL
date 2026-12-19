@@ -46,5 +46,12 @@ int serviciosPartidaCantidad();
 const char* serviciosPartidaClave(int indice);
 bool serviciosPartidaGuardar(const char* ruta);
 bool serviciosPartidaCargar(const char* ruta);
+const char* serviciosDirectorioGuardado();
+bool serviciosPartidaGuardarEnUsuario(const char* nombreArchivoRelativo);
+bool serviciosPartidaCargarDeUsuario(const char* nombreArchivoRelativo);
+int serviciosPartidaGuardarEnUsuarioAsincrono(
+    const char* nombreArchivoRelativo,
+    void (*alTerminar)(void* datos, bool ok),
+    void (*liberar)(void* datos), void* datos);
 
 }  // namespace MotorScript

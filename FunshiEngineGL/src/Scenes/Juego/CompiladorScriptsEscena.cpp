@@ -18,27 +18,159 @@
 */
 #include "CompiladorScriptsEscena.h"
 
+#include "../../Events/EventBus.h"
 #include "../../Objetos/Componentes/Scripting/Script.h"
 #include "../../Objetos/GameObject.h"
 #include "../../UI/KotlinUI/MotorInterfazKotlin.h"
+#include "../Registro/SceneRegistry.h"
+
+namespace {
+
+bool objetoContieneScript(GameObject* owner, const Script* script) {
+    if (!owner || !script) return false;
+    ListaDE<Component*>* componentes = owner->getComponents();
+    if (!componentes || componentes->isEmpty()) return false;
+    Position<Component*>* pos = componentes->first();
+    while (pos) {
+        if (pos->getElement() == static_cast<const Component*>(script)) {
+            return true;
+        }
+        pos = (pos != componentes->last()) ? componentes->next(pos) : nullptr;
+    }
+    return false;
+}
+
+} // namespace
+
+CompiladorScriptsEscena::~CompiladorScriptsEscena() { desvincularEscena(); }
+
+void CompiladorScriptsEscena::vincularEscena(SceneRegistry* registry,
+                                             EventBus* events) {
+    desvincularEscena();
+    registry_ = registry;
+    events_ = events;
+    if (events_) {
+        tokenEventos_ = events_->subscribe([this](const SceneEvent& ev) {
+            switch (ev.type) {
+                case SceneEventType::SceneCleared:
+                    descartarColaSinDesreferenciar();
+                    break;
+                case SceneEventType::ObjectDeleted:
+                    invalidarPorObjeto(ev.object);
+                    break;
+                case SceneEventType::ComponentStructureChanged:
+                    invalidarComponentesMuertos(ev.object);
+                    break;
+                default:
+                    break;
+            }
+        });
+    }
+}
+
+void CompiladorScriptsEscena::desvincularEscena() {
+    if (events_ && tokenEventos_ != 0) {
+        events_->unsubscribe(tokenEventos_);
+        tokenEventos_ = 0;
+    }
+    events_ = nullptr;
+    registry_ = nullptr;
+}
+
+GameObject* CompiladorScriptsEscena::resolverEntradaValida(
+    const CargaPendiente& item, ListaDE<GameObject*>* objs) const {
+    if (!item.script) return nullptr;
+    GameObject* owner = nullptr;
+    if (registry_) {
+        if (!item.ownerHandle.valido()) return nullptr;
+        owner = registry_->resolver(item.ownerHandle);
+    } else if (objs && !objs->isEmpty()) {
+        Position<GameObject*>* pos = objs->first();
+        while (pos) {
+            GameObject* candidato = pos->getElement();
+            if (candidato &&
+                ((item.ownerHandle.valido() &&
+                  candidato->getHandle() == item.ownerHandle) ||
+                 (!item.ownerHandle.valido() &&
+                  candidato == item.ownerFallback))) {
+                owner = candidato;
+                break;
+            }
+            pos = (pos != objs->last()) ? objs->next(pos) : nullptr;
+        }
+    }
+    if (!owner) return nullptr;
+    return objetoContieneScript(owner, item.script) ? owner : nullptr;
+}
+
+bool CompiladorScriptsEscena::avanzarHastaSiguienteValido(
+    ListaDE<GameObject*>* objs) {
+    while (indiceCarga_ < colaCompilacion_.size()) {
+        if (resolverEntradaValida(colaCompilacion_[indiceCarga_], objs)) {
+            return true;
+        }
+        colaCompilacion_[indiceCarga_] = {};
+        ++indiceCarga_;
+    }
+    return false;
+}
+
+void CompiladorScriptsEscena::invalidarPorObjeto(ObjetoHandle handle) noexcept {
+    if (!handle.valido()) return;
+    for (CargaPendiente& item : colaCompilacion_) {
+        if (item.ownerHandle == handle) {
+            item = {};
+        }
+    }
+}
+
+void CompiladorScriptsEscena::invalidarComponentesMuertos(ObjetoHandle handle) {
+    if (!registry_) return;
+    for (CargaPendiente& item : colaCompilacion_) {
+        if (!item.script) continue;
+        if (handle.valido() && item.ownerHandle != handle) continue;
+        GameObject* owner = item.ownerHandle.valido()
+                                ? registry_->resolver(item.ownerHandle)
+                                : nullptr;
+        if (!objetoContieneScript(owner, item.script)) {
+            item = {};
+        }
+    }
+}
+
+void CompiladorScriptsEscena::descartarColaSinDesreferenciar() noexcept {
+    colaCompilacion_.clear();
+    indiceCarga_ = 0;
+    faseCarga_ = FaseCarga::Mostrar;
+    compilacionEnCurso_ = false;
+    cargaActual_.clear();
+}
 
 void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs,
                                                bool inmediato) {
     if (!objs || objs->isEmpty()) return;
 
-    bool hayPendientes = false;
+    std::vector<CargaPendiente> loteInmediato;
+    bool hayPendientesCola = false;
     Position<GameObject*>* pos = objs->first();
     while (pos && pos->getElement()) {
-        ListaDE<Component*>* componentes = pos->getElement()->getComponents();
+        GameObject* objeto = pos->getElement();
+        ListaDE<Component*>* componentes = objeto->getComponents();
         if (componentes && !componentes->isEmpty()) {
             Position<Component*>* componente = componentes->first();
             while (componente) {
                 if (Script* s =
                         dynamic_cast<Script*>(componente->getElement())) {
                     if (s->necesitaCompilar()) {
-                        colaCompilacion_.push_back({s, pos->getElement()});
-                        if (!inmediato) s->setAplazarCarga(true);
-                        hayPendientes = true;
+                        CargaPendiente item{s, objeto->getHandle(), objeto};
+                        if (inmediato || s->listoEnCache()) {
+                            s->setAplazarCarga(false);
+                            loteInmediato.push_back(item);
+                        } else {
+                            colaCompilacion_.push_back(item);
+                            s->setAplazarCarga(true);
+                            hayPendientesCola = true;
+                        }
                     }
                 }
                 componente = componente != componentes->last()
@@ -48,7 +180,7 @@ void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs,
         }
         pos = (pos != objs->last()) ? objs->next(pos) : nullptr;
     }
-    if (!hayPendientes) {
+    if (loteInmediato.empty() && !hayPendientesCola) {
         compilacionEnCurso_ = false;
         cargaActual_.clear();
         cargaTotal_ = 0;
@@ -57,36 +189,44 @@ void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs,
     }
 
     resultadosCarga_.clear();
-    if (inmediato) {
-        // En runtime exportado (scripts precompilados) se cargan todos los
-        // scripts en un unico lote en el Frame 1 antes del primer paso fisico.
-        cargaTotal_ = colaCompilacion_.size();
-        cargaHecha_ = 0;
-        for (const CargaPendiente& item : colaCompilacion_) {
-            item.script->setAplazarCarga(false);
-            ScriptRuntime::ResultadoCarga r;
-            r.nombre = item.script->rutaFuente();
-            r.ok = item.script->aplicarCarga(item.owner);
+    cargaTotal_ = loteInmediato.size() + colaCompilacion_.size();
+    cargaHecha_ = 0;
+
+    // Los scripts precompilados o con artefacto vigente en cache se cargan en
+    // un unico lote inmediato en el mismo frame, evitando arranque escalonado.
+    for (const CargaPendiente& item : loteInmediato) {
+        GameObject* owner = resolverEntradaValida(item, objs);
+        if (!owner) continue;
+        item.script->setAplazarCarga(false);
+        ScriptRuntime::ResultadoCarga r;
+        r.nombre = item.script->rutaFuente();
+        r.ok = item.script->aplicarCarga(owner);
+        if (resolverEntradaValida(item, objs)) {
             r.mensaje = item.script->ultimoError();
-            resultadosCarga_.push_back(std::move(r));
-            ++cargaHecha_;
         }
-        limpiarCola();
+        resultadosCarga_.push_back(std::move(r));
+        ++cargaHecha_;
+    }
+
+    if (colaCompilacion_.empty()) {
+        limpiarCola(objs);
         return;
     }
     faseCarga_ = FaseCarga::Mostrar;
     indiceCarga_ = 0;
-    cargaTotal_ = colaCompilacion_.size();
-    cargaHecha_ = 0;
+    if (!avanzarHastaSiguienteValido(objs)) {
+        limpiarCola(objs);
+        return;
+    }
     compilacionEnCurso_ = true;
-    cargaActual_ = colaCompilacion_[0].script->rutaFuente();
+    cargaActual_ = colaCompilacion_[indiceCarga_].script->rutaFuente();
 }
 
 void CompiladorScriptsEscena::procesar(ListaDE<GameObject*>* objs,
                                        bool enSimulacion,
                                        bool esRuntimeExportado) {
     if (!enSimulacion) {
-        limpiarCola();
+        limpiarCola(objs);
         return;
     }
 
@@ -98,15 +238,16 @@ void CompiladorScriptsEscena::procesar(ListaDE<GameObject*>* objs,
         bool hay = false;
         Position<GameObject*>* pos = objs->first();
         while (pos && pos->getElement()) {
-            ListaDE<Component*>* componentes =
-                pos->getElement()->getComponents();
+            GameObject* objeto = pos->getElement();
+            ListaDE<Component*>* componentes = objeto->getComponents();
             if (componentes && !componentes->isEmpty()) {
                 Position<Component*>* componente = componentes->first();
                 while (componente) {
                     if (Script* s =
                             dynamic_cast<Script*>(componente->getElement())) {
                         if (s->necesitaCompilar()) {
-                            colaCompilacion_.push_back({s, pos->getElement()});
+                            colaCompilacion_.push_back(
+                                {s, objeto->getHandle(), objeto});
                             s->setAplazarCarga(true);
                             hay = true;
                         }
@@ -123,9 +264,19 @@ void CompiladorScriptsEscena::procesar(ListaDE<GameObject*>* objs,
             indiceCarga_ = 0;
             cargaTotal_ = colaCompilacion_.size();
             cargaHecha_ = 0;
-            compilacionEnCurso_ = true;
-            cargaActual_ = colaCompilacion_[0].script->rutaFuente();
+            if (avanzarHastaSiguienteValido(objs)) {
+                compilacionEnCurso_ = true;
+                cargaActual_ =
+                    colaCompilacion_[indiceCarga_].script->rutaFuente();
+            } else {
+                limpiarCola(objs);
+            }
         }
+        return;
+    }
+
+    if (!avanzarHastaSiguienteValido(objs)) {
+        limpiarCola(objs);
         return;
     }
 
@@ -136,39 +287,40 @@ void CompiladorScriptsEscena::procesar(ListaDE<GameObject*>* objs,
     }
 
     {
-        const CargaPendiente& item = colaCompilacion_[indiceCarga_];
-        item.script->setAplazarCarga(false);
-        ScriptRuntime::ResultadoCarga r;
-        r.nombre = item.script->rutaFuente();
-        r.ok = item.script->aplicarCarga(item.owner);
-        r.mensaje = item.script->ultimoError();
-        resultadosCarga_.push_back(std::move(r));
-        ++cargaHecha_;
+        const CargaPendiente item = colaCompilacion_[indiceCarga_];
         ++indiceCarga_;
+        if (GameObject* owner = resolverEntradaValida(item, objs)) {
+            item.script->setAplazarCarga(false);
+            ScriptRuntime::ResultadoCarga r;
+            r.nombre = item.script->rutaFuente();
+            r.ok = item.script->aplicarCarga(owner);
+            if (resolverEntradaValida(item, objs)) {
+                r.mensaje = item.script->ultimoError();
+            }
+            resultadosCarga_.push_back(std::move(r));
+            ++cargaHecha_;
+        }
     }
-    if (indiceCarga_ >= colaCompilacion_.size()) {
-        limpiarCola();
-        compilacionEnCurso_ = false;
-        cargaActual_.clear();
+    if (!avanzarHastaSiguienteValido(objs)) {
+        limpiarCola(objs);
     } else {
         faseCarga_ = FaseCarga::Mostrar;
         cargaActual_ = colaCompilacion_[indiceCarga_].script->rutaFuente();
     }
 }
 
-void CompiladorScriptsEscena::limpiarCola() {
-    for (const CargaPendiente& item : colaCompilacion_) {
-        if (item.script) item.script->setAplazarCarga(false);
+void CompiladorScriptsEscena::limpiarCola(ListaDE<GameObject*>* objs) {
+    for (std::size_t i = indiceCarga_; i < colaCompilacion_.size(); ++i) {
+        const CargaPendiente& item = colaCompilacion_[i];
+        if (resolverEntradaValida(item, objs)) {
+            item.script->setAplazarCarga(false);
+        }
     }
-    colaCompilacion_.clear();
-    indiceCarga_ = 0;
-    faseCarga_ = FaseCarga::Mostrar;
-    compilacionEnCurso_ = false;
-    cargaActual_.clear();
+    descartarColaSinDesreferenciar();
 }
 
 void CompiladorScriptsEscena::descargarTodos(ListaDE<GameObject*>* objs) {
-    limpiarCola();
+    limpiarCola(objs);
     MotorInterfazKotlin::limpiarTodas();
     if (!objs || objs->isEmpty()) return;
     Position<GameObject*>* pos = objs->first();

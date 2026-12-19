@@ -139,7 +139,7 @@ ParticulasRenderer::~ParticulasRenderer() {
     destruir();
 }
 
-void ParticulasRenderer::destruir() {
+void ParticulasRenderer::limpiarEscena() {
     if (backend_) {
         for (auto& par : lotes_) {
             if (par.second.handle != Backend::kInvalidHandle)
@@ -148,6 +148,11 @@ void ParticulasRenderer::destruir() {
     }
     lotes_.clear();
     texturas_.clear();
+    texturasFallidas_.clear();
+}
+
+void ParticulasRenderer::destruir() {
+    limpiarEscena();
     shader_.reset();
 }
 

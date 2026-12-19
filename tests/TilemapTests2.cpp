@@ -385,3 +385,82 @@ void tilemapInstanciaUnicaYRecuperacionRenderer(const std::string& rutaTileset) 
     CHECK(backend.destroyMeshLlamadas == 1,
           "limpiarMallas libera las mallas GPU cacheadas");
 }
+
+void gizmoYOrdenDeCapasTilemap(const std::string& base, const std::string& rutaTileset) {
+    Tilemap mapa;
+    mapa.setRutaTileset(rutaTileset);
+
+    const std::string n1 = mapa.generarNombreCapaUnico("Capa");
+    const int i0 = mapa.agregarCapa(n1, 4, 4, false);
+    const std::string n2 = mapa.generarNombreCapaUnico("Capa");
+    const int i1 = mapa.agregarCapa(n2, 4, 4, true);
+    const std::string n3 = mapa.generarNombreCapaUnico("Capa");
+    const int i2 = mapa.agregarCapa(n3, 4, 4, false);
+    CHECK(n1 == "Capa 1" && n2 == "Capa 2" && n3 == "Capa 3",
+          "generarNombreCapaUnico produce nombres correlativos sin colision");
+    CHECK(i0 == 0 && i1 == 1 && i2 == 2, "se crean tres capas consecutivas");
+
+    // Gizmo apagado por defecto en todas las capas y exclusivo al activarlo.
+    CHECK(mapa.capaConGizmoActivo() == -1, "el gizmo de capa arranca desactivado");
+    Transform* t0 = mapa.transformDeCapa(0);
+    Transform* t1 = mapa.transformDeCapa(1);
+    CHECK(t0 != nullptr && t1 != nullptr && !t0->gizmoHabilitado && !t1->gizmoHabilitado,
+          "transformDeCapa inicia con gizmoHabilitado=false");
+
+    mapa.setGizmoCapa(0, true);
+    CHECK(mapa.capaConGizmoActivo() == 0 && t0->gizmoHabilitado && !t1->gizmoHabilitado,
+          "setGizmoCapa activa el gizmo de la capa 0");
+    mapa.setGizmoCapa(1, true);
+    CHECK(mapa.capaConGizmoActivo() == 1 && !t0->gizmoHabilitado && t1->gizmoHabilitado,
+          "activar el gizmo en capa 1 apaga automaticamente el de capa 0");
+
+    // Edicion via Transform + sincronizarDesdeTransformCapa actualiza posicion, rotacionZ con signo y escala.
+    const std::uint64_t revAntes = mapa.revision();
+    t1->setTranslatef(4.5f, -3.0f, 0.2f);
+    t1->setRotatef(45.0f, 0.0f, 0.0f, -1.0f);  // eje -Z => -45 grados en Z
+    t1->setScalef(2.0f, 0.75f, 1.0f);
+    mapa.sincronizarDesdeTransformCapa(1);
+    const CapaTilemap* c1 = mapa.capa(1);
+    CHECK(mapa.revision() > revAntes, "sincronizarDesdeTransformCapa incrementa revision");
+    CHECK(c1 && std::fabs(c1->posicion[0] - 4.5f) < 1e-4f &&
+              std::fabs(c1->posicion[1] - (-3.0f)) < 1e-4f &&
+              std::fabs(c1->posicion[2] - 0.2f) < 1e-4f &&
+              std::fabs(c1->rotacionZ - (-45.0f)) < 1e-4f &&
+              std::fabs(c1->escala[0] - 2.0f) < 1e-4f &&
+              std::fabs(c1->escala[1] - 0.75f) < 1e-4f,
+          "sincronizarDesdeTransformCapa traslada pos/rotZ(con signo)/escala al CapaTilemap");
+
+    // Reordenamiento de capas conserva nombres, tiles y estado de gizmo.
+    const std::uint64_t revOrden = mapa.revision();
+    CHECK(mapa.moverCapa(1, 0), "moverCapa desplaza capa 1 a posicion 0");
+    CHECK(mapa.revision() > revOrden, "moverCapa incrementa revision");
+    CHECK(mapa.capa(0)->nombre == "Capa 2" && mapa.capa(1)->nombre == "Capa 1" &&
+              mapa.capa(2)->nombre == "Capa 3",
+          "el orden de las capas refleja el movimiento");
+    CHECK(mapa.capaConGizmoActivo() == 0,
+          "el gizmo activo acompana a la capa movida a indice 0");
+    CHECK(!mapa.moverCapa(0, 0) && !mapa.moverCapa(-1, 1) && !mapa.moverCapa(0, 99),
+          "moverCapa rechaza indices invalidos o identicos");
+
+    // Visibilidad controla directamente si la capa aporta geometria horneada.
+    mapa.pintar(0, 0, 0, 1);
+    CHECK(!mapa.mallaHorneada().isEmpty(), "capa visible con tile produce malla horneada");
+    mapa.setCapaVisible(0, false);
+    CHECK(mapa.mallaHorneada().isEmpty(), "al ocultar la capa su geometria desaparece de la malla");
+
+    // El estado gizmoHabilitado es solo de editor y no queda encendido al recargar.
+    const std::string archivo = base + "/tilemap_gizmo_orden.bin";
+    {
+        std::ofstream out(archivo, std::ios::binary);
+        mapa.saveComponent(&out);
+    }
+    Tilemap recargado;
+    {
+        std::ifstream in(archivo, std::ios::binary);
+        recargado.loadComponent(&in);
+    }
+    CHECK(recargado.cantidadCapas() == 3 && recargado.capa(0)->nombre == "Capa 2",
+          "el orden y nombres de capas persisten tras recargar");
+    CHECK(recargado.capaConGizmoActivo() == -1,
+          "al recargar ninguna capa queda con gizmo activo por defecto");
+}

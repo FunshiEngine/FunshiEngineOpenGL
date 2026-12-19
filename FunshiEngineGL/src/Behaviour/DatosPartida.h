@@ -63,6 +63,13 @@ public:
     // Claves en orden alfabetico.
     std::vector<std::string> claves() const;
 
+    // Serializa el estado actual a JSON legible (hilo principal).
+    std::string serializarJson() const;
+    // Escribe texto arbitrario de forma atomica (.tmp + rename), reutilizable
+    // por guardado sincronico y asincrono.
+    static bool escribirTextoAtomico(const std::string& ruta,
+                                     const std::string& texto,
+                                     std::string* error = nullptr);
     // Escribe todo como un objeto JSON (primero a un temporal y despues lo
     // reemplaza, asi un corte no deja el archivo a medias).
     bool guardar(const std::string& ruta, std::string* error = nullptr) const;

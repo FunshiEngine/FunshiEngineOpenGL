@@ -110,7 +110,54 @@ bool GameScene::mantenerObjetoEntreEscenas(GameObject* objeto, bool mantener) {
             objetosPersistentesEscena_.push_back(objeto);
     } else if (it != objetosPersistentesEscena_.end()) {
         objetosPersistentesEscena_.erase(it);
+        persistentesUnicosEscena_.erase(
+            std::remove_if(persistentesUnicosEscena_.begin(),
+                           persistentesUnicosEscena_.end(),
+                           [objeto](const PersistenteUnico& u) {
+                               return u.objeto == objeto;
+                           }),
+            persistentesUnicosEscena_.end());
     }
+    return true;
+}
+
+bool GameScene::mantenerObjetoUnicoEntreEscenas(GameObject* objeto,
+                                                const std::string& clave) {
+    if (!start || !sceneRegistry || !objeto || objeto == sceneRegistry->getRoot() ||
+        !sceneRegistry->contains(objeto) || clave.empty())
+        return false;
+
+    persistentesUnicosEscena_.erase(
+        std::remove_if(persistentesUnicosEscena_.begin(),
+                       persistentesUnicosEscena_.end(),
+                       [this](const PersistenteUnico& u) {
+                           return !u.objeto || !sceneRegistry->contains(u.objeto);
+                       }),
+        persistentesUnicosEscena_.end());
+
+    for (const PersistenteUnico& u : persistentesUnicosEscena_) {
+        if (u.clave == clave) {
+            if (u.objeto == objeto) {
+                mantenerObjetoEntreEscenas(objeto, true);
+                return true;
+            }
+            // Ya existe una instancia viva con la misma clave: se desactiva de
+            // inmediato y se programa su destruccion al final del frame.
+            objeto->setState(false);
+            if (const auto* srv = MotorScript::tablaServicios()) {
+                srv->destruirObjeto(objeto);
+            }
+            return false;
+        }
+    }
+
+    if (!mantenerObjetoEntreEscenas(objeto, true)) return false;
+    PersistenteUnico registro;
+    registro.clave = clave;
+    registro.objeto = objeto;
+    registro.escenaOrigenId = escenasJuego_.actualId();
+    registro.idOriginal = objeto->getId();
+    persistentesUnicosEscena_.push_back(std::move(registro));
     return true;
 }
 
@@ -170,6 +217,12 @@ void GameScene::conectarEscenasScript() {
         return static_cast<GameScene*>(contexto)->esObjetoPersistente(
             static_cast<const GameObject*>(objeto));
     };
+    servicios.mantenerUnico = [](void* contexto, void* objeto,
+                                 const char* clave) {
+        return clave && static_cast<GameScene*>(contexto)
+                            ->mantenerObjetoUnicoEntreEscenas(
+                                static_cast<GameObject*>(objeto), clave);
+    };
     MotorScript::inyectarEscenasScript(&servicios);
     // El servidor de la partida tambien puede pedir el cambio.
     FunshiRed::RedScripts::global().fijarPedirEscena(
@@ -195,6 +248,11 @@ void GameScene::prepararEscenaCargadaJuego(int camaraActivaId, bool preservarEst
 
 bool GameScene::cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena) {
     if (!sceneSerializer || !archivosEscenaExisten(escena)) return false;
+    const auto guardCarga =
+        RastreadorCambiosEscena::guardCargaDe(rastreadorCambios_.get());
+    if (interfazJuego_) interfazJuego_->limpiarEstadoSimulacion();
+    herramientaCanvas_.reiniciar();
+    herramientaCanvas3D_.reiniciar();
     if (sceneRenderer) sceneRenderer->limpiarCachesEscena();
     sceneSerializer->load(escena.rutaBBDD, escena.rutaDir);
     // Como al abrirla en el editor: el manifiesto de assets manda sobre las
@@ -208,6 +266,7 @@ bool GameScene::cargarEscenaJuego(const CatalogoEscenasJuego::Escena& escena) {
                                  getGameObjectsScene());
     }
     prepararEscenaCargadaJuego(escena.camaraActivaId);
+    limpiarDirtyEscena();
     if (assetManager) assetManager->clearUnusedMeshes();
     if (textureManager) textureManager->clearUnusedTextures();
     return true;
@@ -246,6 +305,7 @@ void GameScene::aplicarCambioEscenaPendiente() {
     };
     std::vector<SubarbolTransferido> transferidos;
     std::vector<GameObject*> persistentesConservados;
+    std::vector<PersistenteUnico> unicosConservados;
     GameObject* camaraTransferida = nullptr;
     if (sceneRegistry) {
         GameObject* raizEscena = sceneRegistry->getRoot();
@@ -255,6 +315,12 @@ void GameScene::aplicarCambioEscenaPendiente() {
             if (!go || go == raizEscena || !sceneRegistry->contains(go)) return;
             if (conjuntoTransferir.insert(go).second) ordenCandidatos.push_back(go);
         };
+        for (const PersistenteUnico& u : persistentesUnicosEscena_) {
+            if (u.objeto && u.objeto != raizEscena &&
+                sceneRegistry->contains(u.objeto)) {
+                unicosConservados.push_back(u);
+            }
+        }
         for (GameObject* go : objetosPersistentesEscena_) {
             if (go && go != raizEscena && sceneRegistry->contains(go)) {
                 persistentesConservados.push_back(go);
@@ -277,6 +343,7 @@ void GameScene::aplicarCambioEscenaPendiente() {
     }
     objetosALlevarEscena_.clear();
     objetosPersistentesEscena_.clear();
+    persistentesUnicosEscena_.clear();
 
     // Los scripts de la escena que se deja reciben onStop y los sonidos se
     // cortan, igual que al terminar la partida. Los objetos ya extraidos no
@@ -287,6 +354,20 @@ void GameScene::aplicarCambioEscenaPendiente() {
         cargada = restaurarSnapshotSimulacion();
     if (!cargada) cargada = cargarEscenaJuego(destino);
     if (cargada) {
+        // Descartar copias de disco/snapshot de objetos registrados con
+        // mantenerUnico antes de restaurar los persistentes y antes de compilar
+        // o ejecutar onStart() sobre duplicados.
+        if (sceneRegistry && editorController && !unicosConservados.empty()) {
+            const auto guardCarga =
+                RastreadorCambiosEscena::guardCargaDe(rastreadorCambios_.get());
+            for (const PersistenteUnico& u : unicosConservados) {
+                if (u.escenaOrigenId != destino.id || u.idOriginal <= 0) continue;
+                GameObject* duplicado = sceneRegistry->getObjectByID(u.idOriginal);
+                if (duplicado && duplicado != sceneRegistry->getRoot()) {
+                    editorController->deleteGameObject(duplicado);
+                }
+            }
+        }
         if (sceneRegistry && !transferidos.empty()) {
             for (SubarbolTransferido& item : transferidos) {
                 GameObject* restaurado = sceneRegistry->restoreSubtree(
@@ -299,6 +380,10 @@ void GameScene::aplicarCambioEscenaPendiente() {
                 if (p && sceneRegistry->contains(p))
                     objetosPersistentesEscena_.push_back(p);
             }
+            for (const PersistenteUnico& u : unicosConservados) {
+                if (u.objeto && sceneRegistry->contains(u.objeto))
+                    persistentesUnicosEscena_.push_back(u);
+            }
             if (camaraTransferida && sceneRegistry->contains(camaraTransferida)) {
                 setActiveCamera(camaraTransferida);
             }
@@ -306,12 +391,27 @@ void GameScene::aplicarCambioEscenaPendiente() {
         }
         escenasJuego_.fijarActual(destino.id);
         std::cout << "[escena] juego en la escena '" << destino.nombre << "'\n";
+
+        // Inicializar la escena destino de inmediato antes del render de este
+        // frame: servicios, audio, carga en lote de scripts cacheados, pase de
+        // onStart() y recoleccion de HUD, evitando el salto visual de 1 frame.
+        avisoCargaPendiente_ = true;
+        escenaAnteriorAviso_ = anterior;
+        inicializarSimulacionEscena(true);
+        aplicarPropiedadesEscena();
+        if (!compiladorScripts_.enCurso() && compiladorScripts_.colaVacia()) {
+            ejecutarInicioScriptsEscena();
+            MotorScript::procesarPeticionesObjetos();
+            avisarEscenaCargadaSiCorresponde();
+        }
+        actualizarInterfazNativa();
+        cambiandoEscena_ = false;
+        previousStart = true;
+        return;
     } else {
         std::cerr << "[escena] no se pudo cargar la escena '" << destino.nombre
                   << "'\n";
     }
-    // El proximo frame arranca la escena cargada como un inicio de Play
-    // (servicios, audio y scripts), sin volver a leer el catalogo.
     cambiandoEscena_ = true;
     avisoCargaPendiente_ = true;
     escenaAnteriorAviso_ = anterior;

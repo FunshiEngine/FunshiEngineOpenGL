@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MainDetalle.h"
+#include "GUI/Escenas/PanelEscenas.h"
 #include "GUI/Tema/Escala.h"
 #include "Hilos/MotorHilos.h"
 #include <algorithm>
@@ -291,6 +292,10 @@ void ejecutarBucle(ContextoEditor& c) {
                                 altoEspacio);
                     }
                 }
+                if (PanelEscenas* panelEscenas =
+                        managerOfGUI->getPanelEscenasGUI()) {
+                    panelEscenas->procesarOperacionDiferida();
+                }
             }
             // El estado abierto/cerrado del menu de inicio lo gobierna el
             // modelo del paquete MenuGUI (MenuModel), no un bool suelto de main.
@@ -355,6 +360,9 @@ int cerrarEditor(ContextoEditor& c) {
     FunshiMods::inyectarEscenaMods(nullptr);
     FunshiMods::fijarContextoImGui(nullptr);
 
+    // Drenar y cerrar el pool compartido de tareas antes de destruir escena/GUI.
+    MotorHilos::apagarCompartido();
+
     // Liberacion en orden inverso a la construccion mientras el contexto GL
     // sigue activo: primero entrada, luego escena (renderer, audio, vigilante
     // de cambios y vistas web) y por ultimo GUI (terminal PTY, exportador,
@@ -371,9 +379,6 @@ int cerrarEditor(ContextoEditor& c) {
     treeFilesInterface = nullptr;
     contentFolderInterface = nullptr;
 
-    // Drenar y cerrar el pool compartido de tareas antes de apagar WebUI/GL.
-    MotorHilos::apagarCompartido();
-
     // Apagado del motor web (CefShutdown): despues de destruir GameScene
     // (que libera las vistas) y antes de cerrar ImGui y la ventana GL.
 #ifdef FUNSHI_CEF
@@ -386,6 +391,9 @@ int cerrarEditor(ContextoEditor& c) {
         ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
+
+    // Liberar recursos internos del backend grafico antes de destruir el contexto GL.
+    Rendering::Backend::activeBackend().shutdown();
 
     delete auxVentana;
     auxVentana = nullptr;

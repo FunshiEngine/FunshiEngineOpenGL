@@ -20,6 +20,7 @@
 #include "../FunshiEngineGL/src/Comandos/Componentes/AgregarComponenteComando.h"
 #include "../FunshiEngineGL/src/Comandos/Objetos/BorrarObjetoComando.h"
 #include "../FunshiEngineGL/src/Comandos/Objetos/CrearObjetoComando.h"
+#include "../FunshiEngineGL/src/GUI/Escenas/PanelEscenas.h"
 #include "../FunshiEngineGL/src/GUI/SceneGUI/MenuCrearInterfaz.h"
 #include "../FunshiEngineGL/src/Objetos/ClonadorObjetos.h"
 #include <ImGuiColorTextEdit/TextEditor.h>
@@ -28,13 +29,16 @@
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Grid.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Light.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/SpriteRenderer.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Scripting/Script.h"
 #include "../FunshiEngineGL/src/Iluminacion/LightSystem.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/HerramientaCanvas.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/RastreadorCambiosEscena.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/SeleccionMultiple.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/AplicadorPropiedadesEscena.h"
+#include "../FunshiEngineGL/src/Scenes/Juego/CapaInterfazJuego.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/CompiladorScriptsEscena.h"
+#include "../FunshiEngineGL/src/Rendering/Backend/IRenderBackend.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/GestorCamarasEscena.h"
 #include "../FunshiEngineGL/src/Scenes/Juego/RecolectorCanvas.h"
 
@@ -1254,6 +1258,82 @@ void colaboradoresGameSceneHeadless() {
         comp.limpiarCola();
         CHECK(comp.colaVacia() && !comp.enCurso(),
               "limpiarCola deja el compilador listo");
+
+        // 2b. Proteccion contra use-after-free al destruir objetos o scripts
+        // mientras esperan en la cola de compilacion.
+        SceneRegistry regCola;
+        EventBus busCola;
+        AssetManager assetsCola;
+        EditorController edCola(&regCola, nullptr, &busCola, &assetsCola);
+        comp.vincularEscena(&regCola, &busCola);
+
+        auto crearObjConScript = [&](const char* nombre, const char* ruta)
+            -> std::pair<GameObject*, Script*> {
+            auto nuevo = std::make_unique<GameObject>();
+            nuevo->setName(nombre);
+            GameObject* obj = edCola.createGameObject(std::move(nuevo));
+            auto scPtr = std::make_unique<Script>();
+            Script* sc = scPtr.get();
+            sc->setDllPath(ruta);
+            edCola.addComponent(obj, std::move(scPtr));
+            return {obj, sc};
+        };
+
+        auto [objA, scA] = crearObjConScript("ObjScriptA", "/ruta/inexistente/a.cpp");
+        auto [objB, scB] = crearObjConScript("ObjScriptB", "/ruta/inexistente/b.cpp");
+        (void)objA;
+        (void)scA;
+        (void)scB;
+
+        regCola.refreshGameObjectView();
+        comp.encolarIniciales(regCola.getGameObjects(), false);
+        CHECK(comp.enCurso() && !comp.colaVacia(),
+              "encolarIniciales agrega ambos scripts a la cola");
+
+        // Destruir ObjB mientras espera turno en cola no debe desreferenciarlo.
+        CHECK(edCola.deleteGameObject(objB), "borra ObjB pendiente en cola");
+        regCola.refreshGameObjectView();
+        comp.procesar(regCola.getGameObjects(), true, false); // Mostrar A
+        comp.procesar(regCola.getGameObjects(), true, false); // Compilar A -> salta B
+        CHECK(!comp.enCurso() && comp.colaVacia(),
+              "procesar salta ObjB destruido y finaliza sin UAF");
+
+        // Destruir objeto ya procesado antes de limpiarCola (i < indiceCarga_).
+        auto [objC, scC] = crearObjConScript("ObjScriptC", "/ruta/inexistente/c.cpp");
+        auto [objD, scD] = crearObjConScript("ObjScriptD", "/ruta/inexistente/d.cpp");
+        (void)scC;
+        regCola.refreshGameObjectView();
+        comp.encolarIniciales(regCola.getGameObjects(), false);
+        comp.procesar(regCola.getGameObjects(), true, false); // Mostrar C
+        comp.procesar(regCola.getGameObjects(), true, false); // Compilar C
+        CHECK(edCola.deleteGameObject(objC), "borra ObjC ya compilado");
+        regCola.refreshGameObjectView();
+        comp.limpiarCola(regCola.getGameObjects());
+        CHECK(comp.colaVacia() && !comp.enCurso(),
+              "limpiarCola ignora ObjC destruido sin UAF");
+
+        // Remover el componente Script mientras espera en cola.
+        scD->setDllPath("/ruta/inexistente/d2.cpp");
+        regCola.refreshGameObjectView();
+        comp.encolarIniciales(regCola.getGameObjects(), false);
+        CHECK(edCola.removeComponent(objD, scD),
+              "remueve componente Script pendiente");
+        regCola.refreshGameObjectView();
+        comp.procesar(regCola.getGameObjects(), true, false);
+        CHECK(comp.colaVacia() && !comp.enCurso(),
+              "procesar descarta Script removido sin UAF");
+
+        // SceneCleared descarta la cola entera sin desreferenciar punteros.
+        auto scEPtr = std::make_unique<Script>();
+        scEPtr->setDllPath("/ruta/inexistente/e.cpp");
+        edCola.addComponent(objD, std::move(scEPtr));
+        regCola.refreshGameObjectView();
+        comp.encolarIniciales(regCola.getGameObjects(), false);
+        CHECK(!comp.colaVacia(), "cola poblada antes de clearScene");
+        edCola.clearScene();
+        CHECK(comp.colaVacia() && !comp.enCurso(),
+              "SceneCleared vacia la cola sin UAF");
+        comp.desvincularEscena();
     }
 
     // 3. GestorCamarasEscena: siembra 2D/3D, fallback al borrar y camara edicion.
@@ -1368,5 +1448,96 @@ void colaboradoresGameSceneHeadless() {
         bus.publish({SceneEventType::ObjectCreated, ObjetoHandle{3},
                      ObjetoHandle{}, 3});
         CHECK(true, "destruccion RAII de RastreadorCambiosEscena desuscribe EventBus");
+    }
+
+    // 5. CapaInterfazJuego: cerrojo de liberacion de puntero tras cambio de escena.
+    {
+        CapaInterfazJuego capa(Rendering::Backend::activeBackend(), nullptr);
+        CHECK(!capa.esperandoLiberacionPuntero(),
+              "CapaInterfazJuego nace sin bloqueo de puntero");
+
+        capa.limpiarEstadoSimulacion();
+        CHECK(capa.esperandoLiberacionPuntero(),
+              "limpiarEstadoSimulacion activa el cerrojo de liberacion de puntero");
+
+        // Frame con boton izquierdo y toque aun sostenidos: neutralizados.
+        EntradaUI eSostenido;
+        eSostenido.botonIzquierdo = true;
+        eSostenido.clicIzquierdo = true;
+        eSostenido.punteros.push_back(PunteroUI{1, Vec2UI{10.0f, 10.0f}, true, true});
+        capa.filtrarEntradaTrasCambioEscena(eSostenido);
+        CHECK(!eSostenido.botonIzquierdo && !eSostenido.clicIzquierdo &&
+                  !eSostenido.punteros[0].pulsado && !eSostenido.punteros[0].clic &&
+                  capa.esperandoLiberacionPuntero(),
+              "mientras el puntero sigue pulsado se neutraliza y el cerrojo persiste");
+
+        // Frame con todos los punteros liberados: el cerrojo se desactiva.
+        EntradaUI eLibre;
+        eLibre.botonIzquierdo = false;
+        eLibre.clicIzquierdo = false;
+        capa.filtrarEntradaTrasCambioEscena(eLibre);
+        CHECK(!capa.esperandoLiberacionPuntero(),
+              "un frame con punteros liberados desactiva el cerrojo");
+
+        // Nuevo clic legitimo ya pasa sin filtrarse.
+        EntradaUI eNuevoClic;
+        eNuevoClic.botonIzquierdo = true;
+        eNuevoClic.clicIzquierdo = true;
+        capa.filtrarEntradaTrasCambioEscena(eNuevoClic);
+        CHECK(eNuevoClic.botonIzquierdo && eNuevoClic.clicIzquierdo,
+              "tras liberar el cerrojo los nuevos clics llegan con normalidad");
+    }
+
+    // 6. PanelEscenas: cambio de escena diferido fuera de printGUI/solicitarAbrir.
+    {
+        PanelEscenas panel(true);
+        IndiceEscenas::Indice idx;
+        idx.escenas.push_back({"principal", "Principal", "Scene"});
+        idx.escenas.push_back({"nivel2", "Nivel 2", "Escenas/nivel2/Scene"});
+        idx.inicial = "principal";
+        std::string actual = "principal";
+        std::string abierta;
+        int aperturas = 0;
+
+        AccionesEscenas acc;
+        acc.indice = [&]() -> const IndiceEscenas::Indice& { return idx; };
+        acc.actual = [&]() { return actual; };
+        acc.hayCambios = []() { return false; };
+        acc.abrir = [&](const std::string& id, bool) {
+            abierta = id;
+            actual = id;
+            ++aperturas;
+            return true;
+        };
+        panel.setAcciones(std::move(acc));
+
+        panel.solicitarAbrir("nivel2");
+        CHECK(aperturas == 0 && panel.hayOperacionDiferida(),
+              "solicitarAbrir difiere la apertura en lugar de ejecutarla inline");
+
+        panel.procesarOperacionDiferida();
+        CHECK(aperturas == 1 && abierta == "nivel2" &&
+                  !panel.hayOperacionDiferida(),
+              "procesarOperacionDiferida ejecuta la apertura pendiente una sola vez");
+    }
+
+    // 7. Dirty-tracking de la raiz: limpiar root->setDirty(false) libera dirty.
+    {
+        SceneRegistry regDirty;
+        EventBus busDirty;
+        RastreadorCambiosEscena rast(
+            busDirty, []() { return false; }, []() { return false; });
+        regDirty.getRoot()->setDirty(true);
+        rast.actualizarFrame(0.016f, false, false, 0, &regDirty,
+                             regDirty.getGameObjects());
+        CHECK(rast.tieneCambiosSinGuardar(),
+              "root dirty marca cambios sin guardar en RastreadorCambiosEscena");
+
+        regDirty.getRoot()->setDirty(false);
+        rast.fijarCambiosSinGuardar(false);
+        rast.actualizarFrame(0.016f, false, false, 0, &regDirty,
+                             regDirty.getGameObjects());
+        CHECK(!rast.tieneCambiosSinGuardar(),
+              "al limpiar root->setDirty(false) el rastreador permanece limpio");
     }
 }

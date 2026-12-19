@@ -39,17 +39,18 @@
 #include "../../Tema/TemaEditor.h"
 #include "../../Widgets/Widgets.h"
 #include "../SelectorArchivoProyecto.h"
+#include "../Transform/SettingsTransform.h"
 
 using Localizacion::Texto;
 using Localizacion::tr;
 
 namespace {
 
-// Texto en el color de error, con salto de linea.
+// Texto en el color de error, seleccionable y copiable.
 void textoError(const char* texto) {
-    ImGui::PushStyleColor(ImGuiCol_Text, TemaEditor::color(TemaEditor::RolColor::Error));
-    ImGui::TextWrapped("%s", texto);
-    ImGui::PopStyleColor();
+    const ImVec4 col = TemaEditor::color(TemaEditor::RolColor::Error);
+    Widgets::textoMultilineaSeleccionable("##errorTilemap", texto ? std::string(texto) : std::string(),
+                                          ImVec2(-1.0f, 0.0f), true, &col, 100.0f);
 }
 
 // Un tileset es un .json o una imagen (que se convierte al soltarla).
@@ -97,14 +98,14 @@ void SettingsTilemap::showDataComponent() {
         Widgets::terminarSeccion();
     }
     if (herramienta && Widgets::seccion(tr(Texto::Pintar), true)) {
-        dibujarHerramienta(*herramienta);
+        dibujarHerramienta(tilemap, *herramienta);
         Widgets::terminarSeccion();
     }
     if (Widgets::seccion(tr(Texto::Paleta), true)) {
         dibujarPaleta(tilemap, herramienta);
         Widgets::terminarSeccion();
     }
-    if (Widgets::seccion("Colision por bloque (tile)", true)) {
+    if (Widgets::seccion("Colision por bloque (tile)", false)) {
         dibujarEditorColisionTile(tilemap, herramienta);
         Widgets::terminarSeccion();
     }
@@ -158,51 +159,149 @@ void SettingsTilemap::dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herrami
     if (capaActiva_ >= total) capaActiva_ = total - 1;
     if (capaActiva_ < 0) capaActiva_ = 0;
 
-    // Una fila por capa: nombre y medidas (se elige con un clic), casillas de
-    // visible y colision y un boton para quitarla, alineados a la derecha.
     const ImGuiStyle& estilo = ImGui::GetStyle();
+    const Widgets::Paleta pal = Widgets::paleta();
+    const ImVec4 acento = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
     const float alto = ImGui::GetFrameHeight();
-    const char* textoVis = tr(Texto::Vis);
+    const float anchoDisponible = Widgets::anchoValor();
+    const float btnCuadro = alto;
     const char* textoCol = tr(Texto::Col);
-    const float casillaVis = alto + estilo.ItemInnerSpacing.x + ImGui::CalcTextSize(textoVis).x;
-    const float casillaCol = alto + estilo.ItemInnerSpacing.x + ImGui::CalcTextSize(textoCol).x;
-    const float derecha = casillaVis + casillaCol + alto + estilo.ItemSpacing.x * 3.0f;
+    const float anchoCol = alto + estilo.ItemInnerSpacing.x + ImGui::CalcTextSize(textoCol).x;
+    const float anchoDerecha =
+        anchoCol + btnCuadro * 3.0f + estilo.ItemSpacing.x * 4.0f + Ui::px(8.0f);
+
+    if (total == 0) {
+        Widgets::nota("No hay capas todavia. Agrega una capa debajo para empezar a pintar.");
+    }
+
+    // Lista ordenada de capas en tarjetas claramente separadas (arriba -> abajo).
+    ImDrawList* lista = ImGui::GetWindowDrawList();
     for (int i = 0; i < total; ++i) {
         const CapaTilemap* c = tilemap->capa(i);
         if (!c) continue;
+        const bool activa = (i == capaActiva_);
+        const bool oculta = !c->visible;
+        const bool conGizmo = (c->transform && c->transform->gizmoHabilitado);
+
         ImGui::PushID(i);
-        char etiqueta[96];
-        std::snprintf(etiqueta, sizeof(etiqueta), "%s (%dx%d)", c->nombre.c_str(), c->ancho, c->alto);
-        if (ImGui::Selectable(etiqueta, i == capaActiva_, 0,
-                              ImVec2(std::max(1.0f, Widgets::anchoValor() - derecha), alto)))
-            capaActiva_ = i;
-        ImGui::SameLine();
+        const ImVec2 filaMin = ImGui::GetCursorScreenPos();
+        const float altoTarjeta = alto + Ui::px(8.0f);
+        const ImVec2 filaMax(filaMin.x + anchoDisponible, filaMin.y + altoTarjeta);
+
+        ImVec4 fondo = activa
+                           ? ImVec4(pal.caja.x + (acento.x - pal.caja.x) * 0.22f,
+                                    pal.caja.y + (acento.y - pal.caja.y) * 0.22f,
+                                    pal.caja.z + (acento.z - pal.caja.z) * 0.22f, 1.0f)
+                           : (i % 2 == 0 ? pal.caja : pal.cabecera);
+        if (oculta && !activa) {
+            fondo.w = 0.65f;
+        }
+        const ImU32 colorBorde = activa
+                                     ? ImGui::ColorConvertFloat4ToU32(
+                                           ImVec4(acento.x, acento.y, acento.z, 0.85f))
+                                     : ImGui::GetColorU32(pal.borde);
+        lista->AddRectFilled(filaMin, filaMax, ImGui::GetColorU32(fondo), Ui::px(4.0f));
+        lista->AddRect(filaMin, filaMax, colorBorde, Ui::px(4.0f), 0, activa ? 1.5f : 1.0f);
+        if (activa) {
+            lista->AddRectFilled(filaMin, ImVec2(filaMin.x + Ui::px(3.5f), filaMax.y),
+                                 ImGui::ColorConvertFloat4ToU32(acento), Ui::px(2.0f),
+                                 ImDrawFlags_RoundCornersLeft);
+        }
+
+        ImGui::SetCursorScreenPos(ImVec2(filaMin.x + Ui::px(8.0f), filaMin.y + Ui::px(4.0f)));
+
+        // Casilla de visibilidad al frente de la tarjeta.
         bool visible = c->visible;
-        if (ImGui::Checkbox(textoVis, &visible)) {
+        if (ImGui::Checkbox("##vis", &visible)) {
             tilemap->setCapaVisible(i, visible);
             Widgets::notificarEdicion();
         }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", visible ? "Ocultar capa" : "Mostrar capa");
+        }
+
+        ImGui::SameLine(0.0f, Ui::px(6.0f));
+        const float anchoNombre =
+            (std::max)(Ui::px(60.0f), anchoDisponible - anchoDerecha - alto - Ui::px(18.0f));
+        char etiqueta[160];
+        std::snprintf(etiqueta, sizeof(etiqueta), "#%d  %s  (%dx%d)%s%s", i + 1, c->nombre.c_str(),
+                      c->ancho, c->alto, conGizmo ? " [G]" : "", oculta ? " [Oculta]" : "");
+        if (oculta) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        }
+        if (ImGui::Selectable(etiqueta, activa, ImGuiSelectableFlags_AllowOverlap,
+                              ImVec2(anchoNombre, alto))) {
+            capaActiva_ = i;
+        }
+        if (oculta) ImGui::PopStyleColor();
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Capa #%d: %s (%dx%d)%s", i + 1, c->nombre.c_str(), c->ancho, c->alto,
+                              conGizmo ? " - Gizmo activo" : "");
+        }
+
+        // Controles alineados a la derecha: Colision, Subir, Bajar, Quitar.
         ImGui::SameLine();
+        ImGui::SetCursorScreenPos(
+            ImVec2(filaMax.x - anchoDerecha, filaMin.y + Ui::px(4.0f)));
         bool colision = c->colision;
         if (ImGui::Checkbox(textoCol, &colision)) {
             tilemap->setCapaColision(i, colision);
             Widgets::notificarEdicion();
         }
-        ImGui::SameLine();
-        const bool quitar = ImGui::Button("x", ImVec2(alto, alto));
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Activar colision en esta capa");
+
+        ImGui::SameLine(0.0f, estilo.ItemSpacing.x);
+        ImGui::BeginDisabled(i == 0);
+        const bool subir = ImGui::Button("^##subir", ImVec2(btnCuadro, alto));
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Subir capa en el orden");
+
+        ImGui::SameLine(0.0f, estilo.ItemSpacing.x);
+        ImGui::BeginDisabled(i == total - 1);
+        const bool bajar = ImGui::Button("v##bajar", ImVec2(btnCuadro, alto));
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Bajar capa en el orden");
+
+        ImGui::SameLine(0.0f, estilo.ItemSpacing.x);
+        const bool quitar = ImGui::Button("x##quitar", ImVec2(btnCuadro, alto));
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Eliminar capa");
+
+        ImGui::SetCursorScreenPos(ImVec2(filaMin.x, filaMax.y + Ui::px(4.0f)));
         ImGui::PopID();
+
+        if (subir && tilemap->moverCapa(i, i - 1)) {
+            if (capaActiva_ == i) capaActiva_ = i - 1;
+            else if (capaActiva_ == i - 1) capaActiva_ = i;
+            ultimaCapaNombre_ = -1;
+            Widgets::notificarEdicion();
+            break;
+        }
+        if (bajar && tilemap->moverCapa(i, i + 1)) {
+            if (capaActiva_ == i) capaActiva_ = i + 1;
+            else if (capaActiva_ == i + 1) capaActiva_ = i;
+            ultimaCapaNombre_ = -1;
+            Widgets::notificarEdicion();
+            break;
+        }
         if (quitar) {
             tilemap->eliminarCapa(i);
             if (capaActiva_ >= tilemap->cantidadCapas()) capaActiva_ = tilemap->cantidadCapas() - 1;
+            if (capaActiva_ < 0) capaActiva_ = 0;
+            ultimaCapaNombre_ = -1;
+            Widgets::notificarEdicion();
             break;
         }
     }
 
+    ImGui::Spacing();
     // Capa nueva: ancho y alto en celdas y el boton en la misma fila.
     Widgets::etiqueta(tr(Texto::Tamano));
     const char* textoAgregar = tr(Texto::AgregarCapa);
     const float boton = ImGui::CalcTextSize(textoAgregar).x + estilo.FramePadding.x * 2.0f;
-    const float campos = std::max(2.0f, Widgets::anchoValor() - boton - estilo.ItemSpacing.x * 2.0f);
+    const float campos =
+        (std::max)(2.0f, Widgets::anchoValor() - boton - estilo.ItemSpacing.x * 2.0f);
     ImGui::SetNextItemWidth(std::floor(campos * 0.5f));
     ImGui::DragInt("##ancho", &anchoCapaNueva_, 0.2f, 1, 100000);
     ImGui::SameLine();
@@ -212,34 +311,67 @@ void SettingsTilemap::dibujarCapas(Tilemap* tilemap, HerramientaTilemap* herrami
     if (altoCapaNueva_ < 1) altoCapaNueva_ = 1;
     ImGui::SameLine();
     if (ImGui::Button(textoAgregar)) {
-        const int indice = tilemap->agregarCapa("Capa", anchoCapaNueva_, altoCapaNueva_, false);
-        if (indice >= 0) capaActiva_ = indice;
+        const std::string nombreUnico = tilemap->generarNombreCapaUnico("Capa");
+        const int indice =
+            tilemap->agregarCapa(nombreUnico, anchoCapaNueva_, altoCapaNueva_, false);
+        if (indice >= 0) {
+            capaActiva_ = indice;
+            ultimaCapaNombre_ = -1;
+            Widgets::notificarEdicion();
+        }
     }
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr(Texto::AnchoXAltoCeldasDe));
 
-    // Transform local de la capa activa (posicion XYZ, rotacion Z y escala XY).
-    if (const CapaTilemap* activa = tilemap->capa(capaActiva_)) {
+    // Propiedades dedicadas de la capa activa: nombre editable + Transform con Gizmo activo.
+    if (CapaTilemap* activa = tilemap->capa(capaActiva_)) {
+        ImGui::Spacing();
         ImGui::Separator();
         ImGui::PushID(capaActiva_);
-        float pos[3] = {activa->posicion[0], activa->posicion[1], activa->posicion[2]};
-        if (Widgets::campoVector3(tr(Texto::Posicion), pos, 0.1f)) {
-            tilemap->setCapaPosicion(capaActiva_, pos[0], pos[1], pos[2]);
+        ImGui::TextDisabled("Capa activa (#%d)", capaActiva_ + 1);
+        if (!activa->visible) {
+            Widgets::nota("Esta capa esta oculta: activa su casilla de visibilidad para verla y pintar.");
         }
-        float rotZ = activa->rotacionZ;
-        if (Widgets::campoVector(tr(Texto::Rotacion), &rotZ, 1, 0.5f)) {
-            tilemap->setCapaRotacionZ(capaActiva_, rotZ);
+
+        if (ultimaCapaNombre_ != capaActiva_ ||
+            std::string(bufferNombreCapa_) != activa->nombre) {
+            std::snprintf(bufferNombreCapa_, sizeof(bufferNombreCapa_), "%s",
+                          activa->nombre.c_str());
+            ultimaCapaNombre_ = capaActiva_;
         }
-        float esc[2] = {activa->escala[0], activa->escala[1]};
-        if (Widgets::campoVector2(tr(Texto::Escala), esc, 0.05f)) {
-            tilemap->setCapaEscala(capaActiva_, esc[0], esc[1]);
+        if (Widgets::campoTexto(tr(Texto::Nombre), bufferNombreCapa_, sizeof(bufferNombreCapa_))) {
+            tilemap->setCapaNombre(capaActiva_, bufferNombreCapa_);
+            Widgets::notificarEdicion();
+        }
+
+        if (Transform* capaTransform = tilemap->transformDeCapa(capaActiva_)) {
+            if (!settingsTransformCapa_ || ultimoTransformCapa_ != capaTransform) {
+                settingsTransformCapa_ =
+                    std::make_unique<SettingsTransform>(capaTransform, gameObject_);
+                settingsTransformCapa_->setDimension(DimensionProyecto::DosD);
+                ultimoTransformCapa_ = capaTransform;
+            }
+            const bool gizmoAntes = capaTransform->gizmoHabilitado;
+            settingsTransformCapa_->fijarContexto(contexto_);
+            settingsTransformCapa_->showDataComponent();
+            tilemap->sincronizarDesdeTransformCapa(capaActiva_);
+            if (capaTransform->gizmoHabilitado != gizmoAntes) {
+                tilemap->setGizmoCapa(capaActiva_, capaTransform->gizmoHabilitado);
+                if (capaTransform->gizmoHabilitado && herramienta) {
+                    herramienta->pausar();
+                }
+                Widgets::notificarEdicion();
+            }
         }
         ImGui::PopID();
+    } else {
+        settingsTransformCapa_.reset();
+        ultimoTransformCapa_ = nullptr;
     }
 
     if (herramienta) herramienta->setCapa(capaActiva_);
 }
 
-void SettingsTilemap::dibujarHerramienta(HerramientaTilemap& herramienta) {
+void SettingsTilemap::dibujarHerramienta(Tilemap* tilemap, HerramientaTilemap& herramienta) {
     const char* modos[] = {tr(Texto::Pincel), tr(Texto::Borrador), tr(Texto::Relleno), tr(Texto::Rectangulo)};
     static_assert(static_cast<int>(HerramientaTilemap::Modo::Pincel) == 0 &&
                       static_cast<int>(HerramientaTilemap::Modo::Borrador) == 1 &&
@@ -249,9 +381,16 @@ void SettingsTilemap::dibujarHerramienta(HerramientaTilemap& herramienta) {
     int modo = static_cast<int>(herramienta.modo());
     if (Widgets::segmentado(modos, 4, &modo)) herramienta.setModo(static_cast<HerramientaTilemap::Modo>(modo));
 
+    const int capaGizmo = tilemap ? tilemap->capaConGizmoActivo() : -1;
     // El pincel se activa solo con el panel desplegado; se puede pausar para
     // usar el gizmo o seleccionar otro objeto sin plegar el panel.
-    if (herramienta.pausado()) {
+    if (capaGizmo >= 0) {
+        Widgets::nota("Gizmo de capa activo: desactivalo o pulsa 'Volver a pintar' para usar el pincel.");
+        if (Widgets::botonAncho(tr(Texto::VolverAPintar))) {
+            tilemap->setGizmoCapa(capaGizmo, false);
+            herramienta.retomar();
+        }
+    } else if (herramienta.pausado()) {
         Widgets::nota("%s", tr(Texto::PincelEnPausa));
         if (Widgets::botonAncho(tr(Texto::VolverAPintar))) herramienta.retomar();
     } else {
@@ -322,6 +461,9 @@ void SettingsTilemap::dibujarPaleta(Tilemap* tilemap, HerramientaTilemap* herram
         if (activo) ImGui::PopStyleColor();
         if (pulsado) {
             elegido = static_cast<std::uint32_t>(id);
+            if (const int capaGizmo = tilemap->capaConGizmoActivo(); capaGizmo >= 0) {
+                tilemap->setGizmoCapa(capaGizmo, false);
+            }
             if (herramienta) {
                 herramienta->setTile(elegido);
                 herramienta->retomar();  // elegir un tile vuelve a pintar

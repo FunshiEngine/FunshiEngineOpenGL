@@ -24,6 +24,7 @@
 
 #include "../../Toolchains/GestorToolchains.h"
 #include "../Tema/TemaEditor.h"
+#include "../Widgets/Widgets.h"
 
 namespace {
 
@@ -56,7 +57,8 @@ void dibujarTarjetaToolchain(const EstadoSistemaToolchain& st,
                        textoEstadoToolchain(st.estado));
     ImGui::TextDisabled("%s (%s)", st.descripcion.c_str(), st.licencia.c_str());
     if (!st.rutaBase.empty()) {
-        ImGui::TextDisabled("Ruta: %s", st.rutaBase.c_str());
+        const ImVec4 colTenue = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+        Widgets::textoSeleccionable("##rutaBaseTc", "Ruta: " + st.rutaBase, -1.0f, true, &colTenue);
     }
     if (st.instalableEnMotor && st.espacioRequeridoMB > 0) {
         const std::string reqTxt = formatearTamanoMB(st.espacioRequeridoMB);
@@ -142,10 +144,13 @@ void dibujarTarjetaToolchain(const EstadoSistemaToolchain& st,
             const ImVec4 col = tareaPropia.exito
                                    ? TemaEditor::color(TemaEditor::RolColor::Exito)
                                    : TemaEditor::color(TemaEditor::RolColor::Error);
-            ImGui::TextColored(col, "%s", tareaPropia.mensajeFinal.c_str());
+            Widgets::textoMultilineaSeleccionable("##msgFinalTc", tareaPropia.mensajeFinal,
+                                                  ImVec2(-1.0f, 0.0f), true, &col, 110.0f);
         }
         if (abierto) {
-            ImGui::TextDisabled("Archivo: %s", st.rutaLog.c_str());
+            const ImVec4 colTenue = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+            Widgets::textoSeleccionable("##rutaLogTc", "Archivo: " + st.rutaLog, -1.0f, true,
+                                        &colTenue);
             if (ImGui::SmallButton("Recargar log")) {
                 contenidoLogAbierto = gestor.leerLogDe(st.id);
             }
@@ -154,13 +159,20 @@ void dibujarTarjetaToolchain(const EstadoSistemaToolchain& st,
                 gestor.limpiarLogDe(st.id);
                 contenidoLogAbierto.clear();
             }
-            ImGui::BeginChild("##visorLogOpcion", ImVec2(-1.0f, Ui::px(120.0f)), true);
-            if (contenidoLogAbierto.empty()) {
-                ImGui::TextDisabled("Aun no hay registros de descarga para esta opcion.");
-            } else {
-                ImGui::TextWrapped("%s", contenidoLogAbierto.c_str());
+            ImGui::SameLine();
+            ImGui::BeginDisabled(contenidoLogAbierto.empty());
+            if (ImGui::SmallButton("Copiar log")) {
+                ImGui::SetClipboardText(contenidoLogAbierto.c_str());
             }
-            ImGui::EndChild();
+            ImGui::EndDisabled();
+            if (contenidoLogAbierto.empty()) {
+                ImGui::BeginChild("##visorLogOpcionVacio", ImVec2(-1.0f, Ui::px(48.0f)), true);
+                ImGui::TextDisabled("Aun no hay registros de descarga para esta opcion.");
+                ImGui::EndChild();
+            } else {
+                Widgets::textoMultilineaSeleccionable("##visorLogOpcion", contenidoLogAbierto,
+                                                      ImVec2(-1.0f, Ui::px(140.0f)), false);
+            }
         }
     }
     ImGui::PopID();
@@ -203,7 +215,12 @@ void MenuView::renderizarPestanaProyectosOpciones() {
     const std::size_t activas = gestor.cantidadTareasActivas();
     const std::uint64_t reservadoMB = gestor.espacioReservadoActivoMB();
 
-    ImGui::TextDisabled("Carpeta gestionada: %s", gestor.raizToolchains().c_str());
+    {
+        const ImVec4 colTenue = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+        Widgets::textoSeleccionable("##carpetaGestionada",
+                                    "Carpeta gestionada: " + gestor.raizToolchains(), -1.0f, true,
+                                    &colTenue);
+    }
     if (espacioDisco.verificado) {
         const ImVec4 colEspacio =
             (espacioDisco.disponibleMB < 1024)
@@ -310,7 +327,8 @@ void MenuView::renderizarPestanaProyectosOpciones() {
         }
     }
     if (!mensajeAccion.empty()) {
-        ImGui::TextWrapped("%s", mensajeAccion.c_str());
+        Widgets::textoMultilineaSeleccionable("##mensajeAccionTc", mensajeAccion,
+                                              ImVec2(-1.0f, 0.0f), true, nullptr, 100.0f);
     }
 
     // --- Progreso y logs en vivo de todas las descargas activas / recientes ---
@@ -332,15 +350,20 @@ void MenuView::renderizarPestanaProyectosOpciones() {
                 const ImVec4 col = tarea.exito
                                        ? TemaEditor::color(TemaEditor::RolColor::Exito)
                                        : TemaEditor::color(TemaEditor::RolColor::Error);
-                ImGui::TextColored(col, "%s", tarea.mensajeFinal.c_str());
+                Widgets::textoMultilineaSeleccionable("##msgFinalTarea", tarea.mensajeFinal,
+                                                      ImVec2(-1.0f, 0.0f), true, &col, 110.0f);
             }
             if (!tarea.logLineas.empty()) {
-                ImGui::BeginChild("##logToolchains", ImVec2(-1.0f, Ui::px(90.0f)), true);
-                for (const auto& l : tarea.logLineas) {
-                    ImGui::TextUnformatted(l.c_str());
+                std::string logUnido;
+                for (std::size_t i = 0; i < tarea.logLineas.size(); ++i) {
+                    if (i > 0) logUnido += "\n";
+                    logUnido += tarea.logLineas[i];
                 }
-                if (tarea.activa) ImGui::SetScrollHereY(1.0f);
-                ImGui::EndChild();
+                if (ImGui::SmallButton("Copiar log")) {
+                    ImGui::SetClipboardText(logUnido.c_str());
+                }
+                Widgets::textoMultilineaSeleccionable("##logToolchains", logUnido,
+                                                      ImVec2(-1.0f, Ui::px(100.0f)), false);
             }
             ImGui::PopID();
         }

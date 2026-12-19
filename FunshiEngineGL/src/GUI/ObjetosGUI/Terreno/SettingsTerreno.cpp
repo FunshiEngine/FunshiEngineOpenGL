@@ -62,11 +62,11 @@ constexpr int kResoluciones[] = {33, 65, 129, 257, 513, 1025, 2049, 4097};
 constexpr int kCantidadResoluciones =
     static_cast<int>(sizeof(kResoluciones) / sizeof(kResoluciones[0]));
 
-// Texto con el color de un rol (error o aviso), con salto de linea.
+// Texto con el color de un rol (error o aviso), seleccionable y copiable.
 void textoRol(TemaEditor::RolColor rol, const char* texto) {
-    ImGui::PushStyleColor(ImGuiCol_Text, TemaEditor::color(rol));
-    ImGui::TextWrapped("%s", texto);
-    ImGui::PopStyleColor();
+    const ImVec4 col = TemaEditor::color(rol);
+    Widgets::textoMultilineaSeleccionable("##textoRolTerreno", texto ? std::string(texto) : std::string(),
+                                          ImVec2(-1.0f, 0.0f), true, &col, 100.0f);
 }
 
 // Fila con un desplegable de resoluciones (33, 65, ... 4097).

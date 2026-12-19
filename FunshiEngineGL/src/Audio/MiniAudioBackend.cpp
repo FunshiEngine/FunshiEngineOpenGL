@@ -369,6 +369,12 @@ void MiniAudioBackend::volumenPista(int id, float volumen) {
     ma_sound_set_volume(&it->second, volumen);
 }
 
+void MiniAudioBackend::fijarBuclePista(int id, bool bucle) {
+    const auto it = impl_->pistas.find(id);
+    if (it == impl_->pistas.end()) return;
+    ma_sound_set_looping(&it->second, bucle ? MA_TRUE : MA_FALSE);
+}
+
 void MiniAudioBackend::volumenBus(float volumen) {
     impl_->volumenBus = volumen;
     aplicarVolumenBus();
