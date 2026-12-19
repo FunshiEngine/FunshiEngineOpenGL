@@ -131,6 +131,22 @@ std::string funshiHomeResuelto() {
         if (!p.is_absolute()) p = fs::absolute(p, ec);
         return ec ? std::string(envHome) : p.lexically_normal().string();
     }
+    // Si el ejecutable vive dentro de una version instalada por Funshi Hub
+    // (<HUB>/v/<id>/motor/FunshiEngineGL), usar su home aislado aunque se
+    // haya abierto directamente sin el lanzador del Hub.
+    if (const std::string dirExe = exeDir(); !dirExe.empty()) {
+        std::error_code ec;
+        fs::path carpetaMotor = fs::path(dirExe).lexically_normal();
+        if (carpetaMotor.filename().empty()) carpetaMotor = carpetaMotor.parent_path();
+        if (carpetaMotor.filename() == "motor") {
+            const fs::path carpetaVersion = carpetaMotor.parent_path();
+            const fs::path homeVersion = carpetaVersion / "home";
+            if (fs::is_regular_file(carpetaVersion / "version.json", ec) && !ec &&
+                fs::is_directory(homeVersion, ec) && !ec) {
+                return homeVersion.lexically_normal().string();
+            }
+        }
+    }
 #ifdef _WIN32
     if (const char* localAppData = std::getenv("LOCALAPPDATA"); localAppData && *localAppData) {
         return std::string(localAppData) + "/FunshiEngine";

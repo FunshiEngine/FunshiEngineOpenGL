@@ -188,31 +188,23 @@ bool GestorToolchains::ejecutarSdkManager(IdToolchain id,
     const std::string jdk = detectarJdkGestionado(raizToolchains_);
     if (!jdk.empty()) env.push_back({"JAVA_HOME", jdk});
 
-    // Aceptar licencias automaticamente de forma no interactiva antes de instalar.
+    // Aceptar licencias automaticamente por stdin sin invocar shell.
     registrarLog(id, "Aceptando licencias oficiales de Android SDK...");
     const fs::path resp =
         fs::path(raizToolchains_) / ".tmp" / claveDeToolchain(id) / "yes_licenses.txt";
     {
         std::error_code ec;
         fs::create_directories(resp.parent_path(), ec);
-        std::ofstream f(resp);
-        for (int i = 0; i < 64; ++i) f << "y\n";
+        std::ofstream f(resp, std::ios::trunc);
+        for (int i = 0; i < 256; ++i) f << "y\n";
     }
-#if defined(_WIN32)
-    Proceso::ejecutar({"cmd.exe", "/c",
-                       "type \"" + resp.string() + "\" | \"" + sdkMgr +
-                           "\" --sdk_root=\"" + sdkRoot + "\" --licenses"},
-                      logPath, {}, env, false);
-#else
-    Proceso::ejecutar({"/bin/sh", "-c",
-                       "yes | \"" + sdkMgr + "\" --sdk_root=\"" + sdkRoot + "\" --licenses"},
-                      logPath, {}, env, false);
-#endif
+    Proceso::ejecutar({sdkMgr, "--sdk_root=" + sdkRoot, "--licenses"},
+                      logPath, {}, env, false, resp.string());
 
     std::vector<std::string> argv = {sdkMgr, "--sdk_root=" + sdkRoot};
     for (const auto& p : paquetes) argv.push_back(p);
     registrarLog(id, "Ejecutando sdkmanager...");
-    const int rc = Proceso::ejecutar(argv, logPath, {}, env, false);
+    const int rc = Proceso::ejecutar(argv, logPath, {}, env, false, resp.string());
     if (rc != 0) {
         errorOut = "sdkmanager fallo:\n" + leerLogFinal(logPath);
         return false;
@@ -493,21 +485,18 @@ bool GestorToolchains::instalarAndroidEmulator(bool actualizar, std::string& err
         };
         const std::string jdk = detectarJdkGestionado(tcRoot);
         if (!jdk.empty()) env.push_back({"JAVA_HOME", jdk});
-#if defined(_WIN32)
+        const fs::path tmpDir = tcRoot / ".tmp" / claveDeToolchain(id);
+        fs::create_directories(tmpDir, ec);
+        const fs::path respAvd = tmpDir / "no_avd.txt";
+        {
+            std::ofstream f(respAvd, std::ios::trunc);
+            f << "no\n\n";
+        }
         Proceso::ejecutar(
-            {"cmd.exe", "/c",
-             "echo no | \"" + avdMgr + "\" create avd --force -n " +
-                 std::string(kNombreAvdPorDefecto) +
-                 " -k \"system-images;android-34;google_apis;x86_64\" -d pixel_7"},
-            logPath.string(), {}, env, false);
-#else
-        Proceso::ejecutar(
-            {"/bin/sh", "-c",
-             "echo no | \"" + avdMgr + "\" create avd --force -n " +
-                 std::string(kNombreAvdPorDefecto) +
-                 " -k \"system-images;android-34;google_apis;x86_64\" -d pixel_7"},
-            logPath.string(), {}, env, false);
-#endif
+            {avdMgr, "create", "avd", "--force", "-n",
+             std::string(kNombreAvdPorDefecto), "-k",
+             "system-images;android-34;google_apis;x86_64", "-d", "pixel_7"},
+            logPath.string(), {}, env, false, respAvd.string());
     }
 
     actualizarProgreso(id, 1.0f, "Android Emulator y AVD listos.");
