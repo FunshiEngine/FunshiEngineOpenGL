@@ -20,38 +20,6 @@
 
 #include <unordered_set>
 
-std::unique_ptr<GameObject> SceneRegistry::takeObject(GameObject* object) {
-    if (!object || object == getRoot()) {
-        return nullptr;
-    }
-    auto itPos = posicionPorObjeto_.find(object);
-    if (itPos == posicionPorObjeto_.end() || !itPos->second) {
-        return nullptr;
-    }
-    Position<GameObject*>* position = itPos->second;
-
-    viewDirty = true;
-    try {
-        entitys.deleteNode(position);
-    } catch (...) {
-        return nullptr;
-    }
-
-    desregistrarIndicesObjeto(object);
-    for (auto it = ownedGameObjects.begin(); it != ownedGameObjects.end(); ++it) {
-        if (it->get() == object) {
-            auto result = std::move(*it);
-            ownedGameObjects.erase(it);
-            object->setParentEntity(nullptr);
-            if (enCargaLote_ == 0) refreshGameObjectView();
-            return result;
-        }
-    }
-
-    if (enCargaLote_ == 0) refreshGameObjectView();
-    return nullptr;
-}
-
 std::vector<std::unique_ptr<GameObject>> SceneRegistry::takeSubtree(GameObject* object) {
     if (!object || object == getRoot()) {
         return {};
@@ -128,73 +96,6 @@ std::vector<std::unique_ptr<GameObject>> SceneRegistry::takeSubtree(GameObject* 
         result.end());
 
     object->setParentEntity(nullptr);
-
-    if (enCargaLote_ == 0) refreshGameObjectView();
-    return result;
-}
-
-std::vector<std::unique_ptr<GameObject>> SceneRegistry::takeAllNonRoot() {
-    if (entitys.isEmpty()) {
-        return {};
-    }
-    GameObject* root = getRoot();
-    if (!root) {
-        return {};
-    }
-
-    std::vector<GameObject*> toTake;
-    toTake.reserve(ownedGameObjects.size());
-    for (const auto& object : ownedGameObjects) {
-        if (object && object->getId() != 0) {
-            toTake.push_back(object.get());
-        }
-    }
-
-    if (toTake.empty()) {
-        return {};
-    }
-
-    viewDirty = true;
-
-    for (auto rit = toTake.rbegin(); rit != toTake.rend(); ++rit) {
-        try {
-            auto itPos = posicionPorObjeto_.find(*rit);
-            if (itPos != posicionPorObjeto_.end() && itPos->second) {
-                entitys.deleteNode(itPos->second);
-            }
-        } catch (...) {
-        }
-    }
-
-    std::unordered_map<const GameObject*, std::size_t> ordenSalida;
-    ordenSalida.reserve(toTake.size());
-    for (std::size_t i = 0; i < toTake.size(); ++i) {
-        GameObject* go = toTake[i];
-        ordenSalida[go] = i;
-        desregistrarIndicesObjeto(go);
-        if (go && go->getId() != 0) idsLibres_.insert(go->getId());
-    }
-
-    std::vector<std::unique_ptr<GameObject>> result(toTake.size());
-    auto nuevoFin = std::remove_if(
-        ownedGameObjects.begin(), ownedGameObjects.end(),
-        [&](std::unique_ptr<GameObject>& cand) {
-            auto it = ordenSalida.find(cand.get());
-            if (it == ordenSalida.end()) return false;
-            result[it->second] = std::move(cand);
-            return true;
-        });
-    ownedGameObjects.erase(nuevoFin, ownedGameObjects.end());
-    result.erase(
-        std::remove_if(result.begin(), result.end(),
-                       [](const std::unique_ptr<GameObject>& p) { return !p; }),
-        result.end());
-
-    for (GameObject* go : toTake) {
-        if (go && go->getParentEntity() == root) {
-            go->setParentEntity(nullptr);
-        }
-    }
 
     if (enCargaLote_ == 0) refreshGameObjectView();
     return result;
