@@ -30,117 +30,10 @@
 //
 // El backend es falso (no-op): sin pila grafica ni driver.
 
-#include <cstddef>
-#include <iostream>
-#include <string>
-#include <vector>
-
-#include "../FunshiEngineGL/src/Rendering/Backend/IRenderBackend.h"
-#include "../FunshiEngineGL/src/Rendering/Shaders/GestorShaders.h"
-#include "../FunshiEngineGL/src/Rendering/Shaders/PreprocesadorShaders.h"
-#include "../FunshiEngineGL/src/Rendering/Shaders/ShaderException.h"
-
-using Rendering::Backend::BlendMode;
-using Rendering::Backend::DepthFunc;
-using Rendering::Backend::Handle;
-using Rendering::Backend::IRenderBackend;
-using Rendering::Backend::Image2D;
-using Rendering::Backend::MeshData;
-using Rendering::Backend::kInvalidHandle;
+#include "ShadersTestsDetalle.h"
 
 int total = 0;
 int fallos = 0;
-
-#define CHECK(cond, msg)                                                       \
-    do {                                                                       \
-        ++total;                                                               \
-        if (!(cond)) {                                                         \
-            ++fallos;                                                          \
-            std::cout << "  [FALLO] " << msg << std::endl;                     \
-        }                                                                      \
-    } while (0)
-
-// Backend falso: cuenta los programas que se crean y guarda los fuentes que
-// le llegan (para comprobar que el include ya viene resuelto).
-class BackendFalso : public IRenderBackend {
-public:
-    int programasCreados = 0;
-    int programasDestruidos = 0;
-    std::string ultimoVertex;
-    std::string ultimoFragment;
-
-    bool init() override { return true; }
-    bool available() const override { return true; }
-
-    Handle createMesh(const MeshData&) override { return 1; }
-    void destroyMesh(Handle) override {}
-    void drawMesh(Handle, unsigned int, unsigned int) override {}
-
-    Handle createLineBatch(const float*, std::size_t) override { return 2; }
-    void destroyLineBatch(Handle) override {}
-    void updateLineBatch(Handle, const float*, std::size_t) override {}
-    void drawLineBatch(Handle, unsigned int) override {}
-
-    Handle createParticulasBatch(const float*, std::size_t) override { return 5; }
-    void destroyParticulasBatch(Handle) override {}
-    void updateParticulasBatch(Handle, const float*, std::size_t) override {}
-    void drawParticulasBatch(Handle, unsigned int) override {}
-
-    Handle createTexture2D(const Image2D&) override { return 3; }
-    void destroyTexture2D(Handle) override {}
-    void bindTexture2D(Handle, int) override {}
-    void updateTexture2D(Handle, const Image2D&) override {}
-    void updateTexture2DRegion(Handle, int, int, const Image2D&) override {}
-
-    Handle createTextureCube(const IRenderBackend::ImageCube&) override {
-        return 4;
-    }
-    void destroyTextureCube(Handle) override {}
-    void bindTextureCube(Handle, int) override {}
-
-    Handle createProgram(const char* vertexSource,
-                         const char* fragmentSource) override {
-        ++programasCreados;
-        ultimoVertex = vertexSource ? vertexSource : "";
-        ultimoFragment = fragmentSource ? fragmentSource : "";
-        return static_cast<Handle>(100 + programasCreados);
-    }
-    void destroyProgram(Handle) override { ++programasDestruidos; }
-    void useProgram(Handle) override {}
-    int uniformLocation(Handle, const char*) override { return -1; }
-    void setUniformMat4(int, const glm::mat4&) override {}
-    void setUniformMat3(int, const glm::mat3&) override {}
-    void setUniformVec3(int, const glm::vec3&) override {}
-    void setUniformVec4(int, const float*) override {}
-    void setUniformFloat(int, float) override {}
-    void setUniformInt(int, int) override {}
-
-    Handle createRenderTarget(int, int) override { return 5; }
-    void destroyRenderTarget(Handle) override {}
-    void bindRenderTarget(Handle) override {}
-    void bindDefaultFramebuffer() override {}
-    Handle renderTargetColorTexture(Handle) const override { return 6; }
-    void* imguiTextureId(Handle) const override { return nullptr; }
-
-    Handle createDepthTarget(int) override { return 7; }
-    Handle createDepthTargetCubo(int) override { return 8; }
-    void bindDepthTargetCuboFace(Handle, int) override {}
-    void destroyDepthTarget(Handle) override {}
-    void bindDepthTarget(Handle) override {}
-    Handle depthTargetTexture(Handle) const override { return 8; }
-
-    void setViewport(int, int, int, int) override {}
-    void clearScreen(const float[3]) override {}
-    void applyBaseState() override {}
-    void setClearColor(const float[3]) override {}
-    const char* diagnosticoGPU() const override { return "backend falso"; }
-    void setBlendEnabled(bool) override {}
-    void setBlendMode(BlendMode) override {}
-    void setDepthTestEnabled(bool) override {}
-    void setDepthMask(bool) override {}
-    void setDepthFunc(DepthFunc) override {}
-    void drawFullscreenTriangle() override {}
-};
 
 // --- Preprocesador de includes ------------------------------------------------
 
@@ -413,6 +306,8 @@ int main() {
     testShadersDeSombras();
     testShaderInterfaz3D();
     testShadersDeResaltado();
+    testShadersDeEfectos();
+    testEstadoEfectos();
 
     std::cout << "ShadersTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

@@ -18,6 +18,8 @@
 */
 #include "SceneRendererDetalle.h"
 #include "../../Objetos/Componentes/Escena/PropiedadesEscena.h"
+#include "../Efectos/EfectosPantalla.h"
+#include "../Efectos/PasadaEfectos.h"
 
 SceneRenderer::SceneRenderer(Rendering::Backend::IRenderBackend& backend)
     : backend_(backend),
@@ -25,6 +27,7 @@ SceneRenderer::SceneRenderer(Rendering::Backend::IRenderBackend& backend)
       grillaRenderer_(backend),
       pasadaSombras_(backend),
       marcadoresBatch_(backend) {
+    pasadaEfectos_ = std::make_unique<Rendering::PasadaEfectos>(backend);
     meshRenderer_->setBackend(backend);
     spriteRenderer_.setBackend(backend);
     tilemapRenderer_.setBackend(backend);
@@ -51,6 +54,7 @@ void SceneRenderer::setResolvedorMateriales(
 
 void SceneRenderer::setGestorShaders(Rendering::GestorShaders* gestorShaders) noexcept {
     gestorShaders_ = gestorShaders;
+    if (pasadaEfectos_) pasadaEfectos_->setGestorShaders(gestorShaders);
     if (meshRenderer_) meshRenderer_->setGestorShaders(gestorShaders);
     // El renderer de lineas es un unico para el motor (los gizmos de colision
     // lo usan sin recibirlo por parametro).
@@ -76,6 +80,7 @@ void SceneRenderer::purgarTexturasExpiradas() {
 
 void SceneRenderer::destruir() {
     grillaRenderer_.destruir();
+    if (pasadaEfectos_) pasadaEfectos_->destruir();
     // Recursos GPU del Skybox cacheados (malla del cubo y textura del cubemap).
     // Se libera aca con el contexto vivo y se vacia la clave, para que si la
     // escena vuelve a dibujar la pasada suba el cubemap de nuevo en lugar de
@@ -151,6 +156,16 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
 
     auto& backend = backend_;
 
+    // Efectos de pantalla: solo en el juego (Play o juego exportado). Los
+    // fundidos avanzan con el tiempo del frame aunque no haya nada prendido.
+    auto& efectos = Rendering::EfectosPantalla::global();
+    if (!ctx.vistaEditor && pasadaEfectos_) {
+        efectos.avanzar(ctx.deltaTime);
+        pasadaEfectos_->revisarArchivos(efectos);
+    }
+    const bool conEfectos =
+        !ctx.vistaEditor && pasadaEfectos_ && efectos.hayActivos();
+
     // Pass principal: si hay destinoPrincipal (panel "Scene view"), renderiza al FBO
     // con el tamano exacto del panel; si no, dibuja directo al framebuffer principal.
     if (ctx.destinoPrincipal && ctx.destinoAncho > 0 && ctx.destinoAlto > 0 &&
@@ -158,7 +173,12 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
         ctx.destinoPrincipal->resize(ctx.destinoAncho, ctx.destinoAlto);
         if (ctx.destinoPrincipal->getColorTexture() !=
             Rendering::Backend::kInvalidHandle) {
-            ctx.destinoPrincipal->bind();
+            // Con efectos la escena va a una imagen aparte y el ultimo efecto
+            // escribe en el panel.
+            const bool efectosPanel =
+                conEfectos &&
+                pasadaEfectos_->preparar(ctx.destinoAncho, ctx.destinoAlto);
+            if (!efectosPanel) ctx.destinoPrincipal->bind();
             backend.setViewport(0, 0, ctx.destinoAncho, ctx.destinoAlto);
             float fondoPanel[3] = {0.f, 0.f, 0.f};
             colorFondo(ctx, fondoPanel);
@@ -174,9 +194,14 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
 
             dibujarEscena(ctx, view, projection, activeCameraObject,
                           ctx.destinoAncho, ctx.destinoAlto, true);
+            RenderTarget& imagen =
+                efectosPanel ? *pasadaEfectos_->imagenEscena() : *ctx.destinoPrincipal;
             if (hayResaltado)
-                dibujarResaltado(ctx, view, projection, *ctx.destinoPrincipal,
-                                 ctx.destinoAncho, ctx.destinoAlto);
+                dibujarResaltado(ctx, view, projection, imagen, ctx.destinoAncho,
+                                 ctx.destinoAlto);
+            if (efectosPanel)
+                pasadaEfectos_->aplicar(efectos, ctx.destinoPrincipal,
+                                        ctx.destinoAncho, ctx.destinoAlto);
 
             backend.bindDefaultFramebuffer();
             if (ctx.framebufferWidth > 0 && ctx.framebufferHeight > 0) {
@@ -198,7 +223,18 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
 
     // Con resaltado, la escena pasa por un target propio (hace falta leer su
     // profundidad) y despues se copia a la ventana.
-    if (hayResaltado && backend.available() &&
+    // Con efectos la escena va primero a una imagen aparte (limpia con el
+    // fondo de la escena, como hace el llamador con la ventana).
+    const bool efectosVentana =
+        conEfectos &&
+        pasadaEfectos_->preparar(ctx.framebufferWidth, ctx.framebufferHeight);
+    if (efectosVentana) {
+        float fondoVentana[3] = {0.f, 0.f, 0.f};
+        colorFondo(ctx, fondoVentana);
+        backend.clearScreen(fondoVentana);
+    }
+
+    if (!efectosVentana && hayResaltado && backend.available() &&
         dibujarVentanaConResaltado(ctx, activeCameraObject, camara))
         return;
 
@@ -212,6 +248,13 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
 
     dibujarEscena(ctx, view, projection, activeCameraObject, ctx.framebufferWidth,
                   ctx.framebufferHeight, true);
+    if (efectosVentana) {
+        if (hayResaltado)
+            dibujarResaltado(ctx, view, projection, *pasadaEfectos_->imagenEscena(),
+                             ctx.framebufferWidth, ctx.framebufferHeight);
+        pasadaEfectos_->aplicar(efectos, nullptr, ctx.framebufferWidth,
+                                ctx.framebufferHeight);
+    }
 }
 
 // ---------------------------------------------------------------------------

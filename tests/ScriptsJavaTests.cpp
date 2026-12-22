@@ -494,7 +494,11 @@ const ScriptServices* tablaServicios() {
         &serviciosPartidaCargarDeUsuarioOpciones,
         &serviciosPartidaSuscribirCambio,
         &serviciosPartidaDesuscribirCambio,
-        27,  // version
+        [](const char*, float, float) { return false; },
+        [](const char*) { return 0.0f; },
+        [](const char*, int, float) { return false; },
+        []() {},
+        28,  // version
     };
     return &servicios;
 }

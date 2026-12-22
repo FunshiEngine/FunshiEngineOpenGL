@@ -49,6 +49,7 @@ class Tilemap;
 
 namespace Rendering {
 class GestorShaders;
+class PasadaEfectos;
 }  // namespace Rendering
 struct Apariencia;
 struct LightData;
@@ -367,6 +368,10 @@ private:
     std::unique_ptr<RenderTarget> resaltadoMascara_;
     std::unique_ptr<RenderTarget> resaltadoDistancias_;
     std::unique_ptr<RenderTarget> destinoVentana_;
+    // Efectos de pantalla del juego (postproceso): la escena se dibuja en
+    // una imagen aparte y pasa por los efectos que prendieron los scripts.
+    // Solo en el juego (no en la vista del editor).
+    std::unique_ptr<Rendering::PasadaEfectos> pasadaEfectos_;
     std::shared_ptr<ShaderProgram> resaltadoSilueta_;
     std::shared_ptr<ShaderProgram> resaltadoSilueta2D_;
     std::shared_ptr<ShaderProgram> resaltadoDistancia_;

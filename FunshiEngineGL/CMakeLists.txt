@@ -1667,7 +1667,8 @@ add_executable(shaders-tests
     ${SRC_DIR}/Rendering/Shaders/PreprocesadorShaders.cpp
     ${SRC_DIR}/Rendering/Shaders/GestorShaders.cpp
     ${SRC_DIR}/Rendering/Shaders/ShaderProgram.cpp
-    ${FUNSHI_TESTS_CI_DIR}/ShadersTests.cpp
+    ${SRC_DIR}/Rendering/Efectos/EfectosPantalla.cpp
+    ${FUNSHI_TESTS_CI_DIR}/ShadersTests.cpp ${FUNSHI_TESTS_CI_DIR}/ShadersTestsEfectos.cpp
 )
 target_link_libraries(shaders-tests PRIVATE
     funshi_diagnostics_core funshi_glm)

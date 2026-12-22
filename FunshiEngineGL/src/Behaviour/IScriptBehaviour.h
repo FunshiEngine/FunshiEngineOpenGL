@@ -138,6 +138,30 @@ public:
         return !servicios || servicios->version < 20 || servicios->esHiloPrincipal();
     }
 
+    // --- Efectos de pantalla (servicios v28) ---
+    // Ruta de un fragment del proyecto (.frag o .glsl), intensidad de 0 a 1
+    // y segundos para llegar (0 = de una vez). Solo se ven en el juego.
+    //
+    //   fijarEfectoPantalla("Shaders/lento.frag", 1.0f, 0.2f);  // entra en 0,2 s
+    //   fijarEfectoPantalla("Shaders/lento.frag", 0.0f, 0.5f);  // sale en 0,5 s
+    bool fijarEfectoPantalla(const char* nombre, float intensidad,
+                             float segundos = 0.0f) {
+        return servicios && servicios->version >= 28 &&
+               servicios->fijarEfectoPantalla(nombre, intensidad, segundos);
+    }
+    float efectoPantalla(const char* nombre) const {
+        return (servicios && servicios->version >= 28)
+                   ? servicios->efectoPantalla(nombre)
+                   : 0.0f;
+    }
+    bool fijarParametroEfectoPantalla(const char* nombre, int indice, float valor) {
+        return servicios && servicios->version >= 28 &&
+               servicios->fijarParametroEfectoPantalla(nombre, indice, valor);
+    }
+    void quitarEfectosPantalla() {
+        if (servicios && servicios->version >= 28) servicios->quitarEfectosPantalla();
+    }
+
     // --- Red (servicios v21): ver RedScript.h ---
     MotorScript::Red red() const { return MotorScript::Red(servicios); }
     // --- Escenas y datos de la partida (v18 y v22): ver EscenaScript.h ---
