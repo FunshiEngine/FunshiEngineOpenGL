@@ -89,12 +89,19 @@ public:
     // datos incompletos); un fallo de textura no es fatal: cae a color plano.
     bool dibujar(const SpriteDraw& sprite);
 
+    // Silueta del sprite para el resaltado de la seleccion: el mismo quad, la
+    // misma region y la misma textura, con el programa dado (que ya tiene en
+    // uso los uniforms de la pasada). La textura va en la unidad 0.
+    bool dibujarSilueta(const SpriteDraw& sprite, ShaderProgram& programa);
+
     // Libera la malla, el shader y las texturas cacheadas (al apagar el engine).
     void destruir();
 
 private:
     bool inicializar();
     bool enlazarTextura(const std::string& path, bool filtroCercano);
+    // Textura GPU de la imagen (la sube la primera vez); null si no carga.
+    TextureGL* texturaGpu(const std::string& path, bool filtroCercano);
 
     std::shared_ptr<ShaderProgram> shader_;
     Rendering::GestorShaders* gestorShaders_ = nullptr;

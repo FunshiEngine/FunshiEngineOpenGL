@@ -101,6 +101,11 @@ int main() {
     testShaderSprites();
     testAyudasVistaEscenaEnEdicion();
     testAyudasVistaEscenaEnJuego();
+    testResaltadoResolver();
+    testResaltadoAlfaHalo();
+    testResaltadoAlfaOculto();
+    testResaltadoProfundidad();
+    testShaderResaltado();
 
     std::cout << "Resultado: " << (total - fallos) << "/" << total
               << " OK" << std::endl;
