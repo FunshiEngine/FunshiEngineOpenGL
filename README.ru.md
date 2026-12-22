@@ -118,6 +118,7 @@ cd FunshiEngineGL/build && ctest --output-on-failure -j$(nproc)
 - [doc/MANUAL_DE_USO.ru.md](doc/MANUAL_DE_USO.ru.md) – Руководство по редактору и скриптам
 - [doc/PROJECT_STRUCTURE.ru.md](doc/PROJECT_STRUCTURE.ru.md) – Архитектура и структура проекта
 - [doc/FLUJO_DE_RAMAS.ru.md](doc/FLUJO_DE_RAMAS.ru.md) – Правила работы с ветками
+- [doc/CANAL_CONTROL_EDITOR.ru.md](doc/CANAL_CONTROL_EDITOR.ru.md) – Канал управления редактором (управление Игрой и Отладкой из CLI)
 - [doc/DocuTecnicoBugs.ru.md](doc/DocuTecnicoBugs.ru.md) – Технический журнал ошибок
 
 ---

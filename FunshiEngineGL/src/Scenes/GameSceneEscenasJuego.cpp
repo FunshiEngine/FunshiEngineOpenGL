@@ -121,8 +121,9 @@ bool GameScene::mantenerObjetoEntreEscenas(GameObject* objeto, bool mantener) {
     return true;
 }
 
-bool GameScene::mantenerObjetoUnicoEntreEscenas(GameObject* objeto,
-                                                const std::string& clave) {
+bool GameScene::mantenerObjetoUnicoEntreEscenas(
+    GameObject* objeto, const std::string& clave,
+    bool reemplazarCopiasPorNombre) {
     if (!start || !sceneRegistry || !objeto || objeto == sceneRegistry->getRoot() ||
         !sceneRegistry->contains(objeto) || clave.empty())
         return false;
@@ -135,10 +136,16 @@ bool GameScene::mantenerObjetoUnicoEntreEscenas(GameObject* objeto,
                        }),
         persistentesUnicosEscena_.end());
 
-    for (const PersistenteUnico& u : persistentesUnicosEscena_) {
+    for (PersistenteUnico& u : persistentesUnicosEscena_) {
         if (u.clave == clave) {
             if (u.objeto == objeto) {
                 mantenerObjetoEntreEscenas(objeto, true);
+                if (reemplazarCopiasPorNombre) {
+                    u.reemplazarCopiasPorNombre = true;
+                    if (u.nombreOriginal.empty()) {
+                        u.nombreOriginal = objeto->getName();
+                    }
+                }
                 return true;
             }
             // Ya existe una instancia viva con la misma clave: se desactiva de
@@ -157,6 +164,8 @@ bool GameScene::mantenerObjetoUnicoEntreEscenas(GameObject* objeto,
     registro.objeto = objeto;
     registro.escenaOrigenId = escenasJuego_.actualId();
     registro.idOriginal = objeto->getId();
+    registro.nombreOriginal = objeto->getName();
+    registro.reemplazarCopiasPorNombre = reemplazarCopiasPorNombre;
     persistentesUnicosEscena_.push_back(std::move(registro));
     return true;
 }
@@ -221,7 +230,15 @@ void GameScene::conectarEscenasScript() {
                                  const char* clave) {
         return clave && static_cast<GameScene*>(contexto)
                             ->mantenerObjetoUnicoEntreEscenas(
-                                static_cast<GameObject*>(objeto), clave);
+                                static_cast<GameObject*>(objeto), clave, false);
+    };
+    servicios.mantenerUnicoOpciones = [](void* contexto, void* objeto,
+                                         const char* clave,
+                                         bool reemplazarCopiasPorNombre) {
+        return clave && static_cast<GameScene*>(contexto)
+                            ->mantenerObjetoUnicoEntreEscenas(
+                                static_cast<GameObject*>(objeto), clave,
+                                reemplazarCopiasPorNombre);
     };
     MotorScript::inyectarEscenasScript(&servicios);
     // El servidor de la partida tambien puede pedir el cambio.
@@ -361,6 +378,27 @@ void GameScene::aplicarCambioEscenaPendiente() {
             const auto guardCarga =
                 RastreadorCambiosEscena::guardCargaDe(rastreadorCambios_.get());
             for (const PersistenteUnico& u : unicosConservados) {
+                if (u.reemplazarCopiasPorNombre && !u.nombreOriginal.empty()) {
+                    std::vector<GameObject*> aBorrar;
+                    if (auto* lista = sceneRegistry->getGameObjects();
+                        lista && !lista->isEmpty()) {
+                        for (auto* nodo = lista->first(); nodo;
+                             nodo = (nodo != lista->last()) ? lista->next(nodo)
+                                                            : nullptr) {
+                            GameObject* cand = nodo->getElement();
+                            if (cand && cand != sceneRegistry->getRoot() &&
+                                cand->getName() == u.nombreOriginal) {
+                                aBorrar.push_back(cand);
+                            }
+                        }
+                    }
+                    for (GameObject* cand : aBorrar) {
+                        if (sceneRegistry->contains(cand)) {
+                            editorController->deleteGameObject(cand);
+                        }
+                    }
+                    continue;
+                }
                 if (u.escenaOrigenId != destino.id || u.idOriginal <= 0) continue;
                 GameObject* duplicado = sceneRegistry->getObjectByID(u.idOriginal);
                 if (duplicado && duplicado != sceneRegistry->getRoot()) {
@@ -403,6 +441,13 @@ void GameScene::aplicarCambioEscenaPendiente() {
             ejecutarInicioScriptsEscena();
             MotorScript::procesarPeticionesObjetos();
             avisarEscenaCargadaSiCorresponde();
+            // Objetos creados o activados durante onStart()/alCargarEscena y
+            // persistentes cuya visibilidad cambio deben completar inicio y
+            // onEnable()/onDisable() antes de construir y renderizar la UI.
+            MotorScript::procesarPeticionesObjetos();
+            ejecutarInicioScriptsEscena();
+            sincronizarScriptsActivosEscena();
+            MotorScript::procesarPeticionesObjetos();
         }
         actualizarInterfazNativa();
         cambiandoEscena_ = false;

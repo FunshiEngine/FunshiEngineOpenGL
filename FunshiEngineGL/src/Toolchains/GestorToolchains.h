@@ -104,7 +104,6 @@ public:
                             std::vector<std::string>* logOut = nullptr);
     void cancelarTarea();
     void cancelarTarea(IdToolchain id);
-    EstadoTarea estadoTarea() const;
     EstadoTarea estadoTarea(IdToolchain id) const;
     std::vector<EstadoTarea> estadosTareas() const;
     bool tieneTareaActiva(IdToolchain id) const;
@@ -144,7 +143,6 @@ private:
 
     mutable std::mutex mutexTareas_;
     std::array<SlotTarea, kCantidadToolchains> slots_;
-    IdToolchain ultimaTareaIniciada_ = IdToolchain::AndroidExport;
 
     // Serializa solo recursos compartidos en disco (Toolchains/jdk y
     // Toolchains/android) mientras las demas descargas corren en paralelo.

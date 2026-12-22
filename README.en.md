@@ -118,6 +118,7 @@ In CI (GitHub Actions) they run on Ubuntu, Windows (MSVC) and multi-config (Debu
 - [doc/MANUAL_DE_USO.en.md](doc/MANUAL_DE_USO.en.md) – Editor and scripting user guide
 - [doc/PROJECT_STRUCTURE.en.md](doc/PROJECT_STRUCTURE.en.md) – Project architecture and structure
 - [doc/FLUJO_DE_RAMAS.en.md](doc/FLUJO_DE_RAMAS.en.md) – Branching convention
+- [doc/CANAL_CONTROL_EDITOR.en.md](doc/CANAL_CONTROL_EDITOR.en.md) – Editor control channel (drive Play and Debugging from the CLI)
 - [doc/DocuTecnicoBugs.en.md](doc/DocuTecnicoBugs.en.md) – Technical bug log
 
 ---

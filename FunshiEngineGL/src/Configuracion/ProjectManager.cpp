@@ -353,9 +353,3 @@ bool ProjectManager::desvincularProyecto(const std::string& nombre) {
     std::string errorReg;
     return RegistroProyectos::eliminar(nombre, errorReg);
 }
-
-bool ProjectManager::esProyectoValido(const std::string& nombre) {
-    const std::string mem = ProjectPaths::directorioMemory(nombre);
-    const std::string src = ProjectPaths::directorioSrc(nombre);
-    return existeDir(mem) && existeDir(src);
-}

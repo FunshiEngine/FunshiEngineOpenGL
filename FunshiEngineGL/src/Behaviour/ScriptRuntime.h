@@ -32,6 +32,8 @@ class BackendScript;
 // se resuelve con BackendCpp y el .java con BackendJava (si FUNSHI_JAVA=ON).
 class TareasScript;
 
+struct OpcionesCompilacionScript;
+
 class ScriptRuntime {
 public:
     static const char* lenguajeDeFuente(const std::string& fuente);
@@ -42,6 +44,12 @@ public:
                                 const std::string& nombreClase,
                                 ComportamientoCargado& salida,
                                 std::string& error);
+    static bool compilarYCargar(const std::string& fuente,
+                                const std::string& nombreClase,
+                                ComportamientoCargado& salida,
+                                std::string& error,
+                                const OpcionesCompilacionScript& opciones,
+                                std::string* warningsOut = nullptr);
     static bool tieneArtefactoVigente(const std::string& fuente,
                                       const std::string& nombreClase);
     static void descargar(ComportamientoCargado& c);

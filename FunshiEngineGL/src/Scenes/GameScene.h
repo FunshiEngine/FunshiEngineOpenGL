@@ -149,6 +149,8 @@ private:
         GameObject* objeto = nullptr;
         std::string escenaOrigenId;
         int idOriginal = -1;
+        std::string nombreOriginal;
+        bool reemplazarCopiasPorNombre = false;
     };
     std::vector<PersistenteUnico> persistentesUnicosEscena_;
 
@@ -197,7 +199,8 @@ private:
     bool llevarObjetoAEscena(GameObject* objeto);
     bool mantenerObjetoEntreEscenas(GameObject* objeto, bool mantener);
     bool mantenerObjetoUnicoEntreEscenas(GameObject* objeto,
-                                         const std::string& clave);
+                                         const std::string& clave,
+                                         bool reemplazarCopiasPorNombre = false);
     bool esObjetoPersistente(const GameObject* objeto) const;
     void pintarPanelSceneView();
     void pintarViewportsGUI();

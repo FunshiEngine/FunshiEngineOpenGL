@@ -29,6 +29,7 @@
 //     recarga del perfil ocurre al cargar la escena, no al deserializar).
 #include <cmath>
 #include <fstream>
+#include <sstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -240,6 +241,74 @@ void testSerializacionRutaPerfil() {
 
 }  // namespace
 
+void testMezcla() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_particulas_perfil_mezcla");
+    const std::string ruta = (carpeta.ruta() / "fuego.json").string();
+    std::string error;
+
+    // Sin el campo, la mezcla es alfa y el escritor no lo agrega.
+    PerfilParticula perfil = perfilCompleto();
+    CHECK(!perfil.aditiva, "un perfil nuevo usa mezcla alfa");
+    CHECK(guardarPerfilAJson(ruta, perfil, error), "escribe el perfil alfa");
+    {
+        std::ifstream archivo(ruta);
+        std::stringstream texto;
+        texto << archivo.rdbuf();
+        CHECK(texto.str().find("mezcla") == std::string::npos,
+              "un perfil alfa no escribe el campo mezcla");
+    }
+
+    // Aditiva: ida y vuelta.
+    perfil.aditiva = true;
+    CHECK(guardarPerfilAJson(ruta, perfil, error), "escribe el perfil aditivo");
+    PerfilParticula leida;
+    CHECK(cargarPerfilDesdeJson(ruta, leida, error) && leida.aditiva,
+          "la mezcla aditiva sobrevive el ciclo");
+
+    // "alfa" escrito a mano tambien vale; cualquier otro valor es un error.
+    { std::ofstream salida(ruta); salida << R"({"mezcla": "alfa"})"; }
+    leida = PerfilParticula();
+    CHECK(cargarPerfilDesdeJson(ruta, leida, error) && !leida.aditiva,
+          "mezcla alfa explicita se lee como alfa");
+    { std::ofstream salida(ruta); salida << R"({"mezcla": "suma"})"; }
+    CHECK(!cargarPerfilDesdeJson(ruta, leida, error) && !error.empty(),
+          "una mezcla desconocida es un error con motivo");
+}
+
+void testGiroYAtlas() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_particulas_perfil_atlas");
+    const std::string ruta = (carpeta.ruta() / "humo.json").string();
+    std::string error;
+    PerfilParticula perfil = perfilCompleto();
+    perfil.giroMinimo = -1.0f;
+    perfil.giroMaximo = 1.0f;
+    perfil.velocidadGiroMinima = -0.5f;
+    perfil.velocidadGiroMaxima = 0.5f;
+    perfil.atlasColumnas = 4;
+    perfil.atlasFilas = 4;
+    perfil.modoAtlas = PerfilParticula::ModoAtlas::Bucle;
+    perfil.cuadrosPorSegundo = 24.0f;
+    CHECK(guardarPerfilAJson(ruta, perfil, error), "escribe un perfil con giro y atlas");
+    PerfilParticula leida;
+    CHECK(cargarPerfilDesdeJson(ruta, leida, error), "lee el perfil con giro y atlas");
+    CHECK(cerca(leida.giroMinimo, -1.0f) && cerca(leida.giroMaximo, 1.0f) &&
+              cerca(leida.velocidadGiroMinima, -0.5f) && cerca(leida.velocidadGiroMaxima, 0.5f),
+          "el giro sobrevive el ciclo (en el JSON va en grados)");
+    CHECK(leida.atlasColumnas == 4 && leida.atlasFilas == 4 &&
+              leida.modoAtlas == PerfilParticula::ModoAtlas::Bucle &&
+              cerca(leida.cuadrosPorSegundo, 24.0f),
+          "el atlas sobrevive el ciclo");
+    const char* malos[] = {R"({"atlas": [0, 4]})", R"({"atlas": [2.5, 4]})", R"({"modoAtlas": "otro"})",
+                           R"({"giro": [10, -10]})", R"({"cuadrosPorSegundo": -1})"};
+    bool rechazados = true;
+    for (const char* malo : malos) {
+        { std::ofstream salida(ruta); salida << malo; }
+        error.clear();
+        rechazados = rechazados && !cargarPerfilDesdeJson(ruta, leida, error) && !error.empty();
+    }
+    CHECK(rechazados, "un atlas, modo o giro invalido es un error con motivo");
+}
+
 int main() {
     std::cout << "== PARTICULAS PERFIL TESTS ==" << std::endl;
     testIdaYVuelta();
@@ -247,6 +316,8 @@ int main() {
     testRutasMalas();
     testFlujoEmisor();
     testSerializacionRutaPerfil();
+    testMezcla();
+    testGiroYAtlas();
     std::cout << "Pruebas: " << total << ", fallos: " << fallos << std::endl;
     if (fallos == 0) std::cout << "PARTICULAS PERFIL TESTS OK" << std::endl;
     return fallos == 0 ? 0 : 1;

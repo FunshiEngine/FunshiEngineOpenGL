@@ -468,18 +468,16 @@ void TreeFilesInterface::aplicarNavegacionPendiente() {
 void TreeFilesInterface::contentGUI() {
     FileSelection* sel = fileManager->getSelection();
 
-    // Refresco programado (actualizar), por cambio de FS detectado (el panel
-    // de contenido creo/copio una carpeta y subio el contador) o por
-    // cambios hechos FUERA del editor (FileSystemWatcher).
-    if (!arbolDeArchivos || actualizar ||
-        sel->contadorCambios != ultimoContadorVisto ||
+    // Refresco por cambio de FS detectado (el panel de contenido creo/copio
+    // una carpeta y subio el contador) o por cambios hechos FUERA del editor
+    // (FileSystemWatcher).
+    if (!arbolDeArchivos || sel->contadorCambios != ultimoContadorVisto ||
         fileManager->huboCambiosExternos()) {
         refrescarArbol();
-        actualizar = false;
     }
 
     // La navegacion pendiente se aplica DESPUÉS de cualquier refresco y contra el arbol
-    // vigente: asi el doble clic sobrevive a un rescaneo programado.
+    // vigente: asi el doble clic sobrevive a un rescaneo.
     aplicarNavegacionPendiente();
 
     // Barra del panel: "+" para crear en la carpeta elegida y buscador.
@@ -572,5 +570,3 @@ void TreeFilesInterface::printGUI() {
     }
     endGUI();
 }
-
-void TreeFilesInterface::solicitarActualizacion() { actualizar = true; }

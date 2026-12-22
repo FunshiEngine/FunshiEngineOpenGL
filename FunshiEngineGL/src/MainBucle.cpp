@@ -20,6 +20,11 @@
 #include "GUI/Escenas/PanelEscenas.h"
 #include "GUI/Tema/Escala.h"
 #include "Hilos/MotorHilos.h"
+#include "Configuracion/UbicacionMotor.h"
+#include "Control/AccionesControlEditor.h"
+#include "Control/PuenteControlEditor.h"
+#include "Diagnosticos/RegistroDiagnosticos.h"
+#include "Rendering/Backend/IRenderBackend.h"
 #include <algorithm>
 
 // Bucle principal del editor.
@@ -46,6 +51,47 @@ void ejecutarBucle(ContextoEditor& c) {
     const std::string& proyectoCLI = c.argumentos->proyectoCLI;
     const bool& modoJuegoExportado = c.argumentos->modoJuegoExportado;
     (void)auxVentana; (void)window; (void)managerOfGUI; (void)scene; (void)mainMenu; (void)treeFilesInterface; (void)contentFolderInterface; (void)input; (void)editorConfig; (void)gestor; (void)proyectoActual; (void)arranque; (void)modsCargados; (void)menuReflejadoEnFachada; (void)FPS; (void)imguiGl3Listo; (void)proyectoCLI; (void)modoJuegoExportado;
+    // Canal de control para herramientas locales (FunshiCLI: editor.play,
+    // editor.keys, editor.screenshot...). Solo en el editor, no en un juego
+    // exportado; FUNSHI_CONTROL_EDITOR=0 lo apaga.
+    ControlEditor::AccionesControlEditor::Destinos destinosControl;
+    destinosControl.orquestador = &orquestadorDeGUI;
+    destinosControl.input = [&scene]() -> InputScripts* {
+        return scene ? &scene->getInputScripts() : nullptr;
+    };
+    destinosControl.proyecto = [&gestor]() { return gestor.proyectoActual(); };
+    destinosControl.escena = [&gestor]() {
+        return gestor.proyectoActual().empty() ? std::string() : gestor.escenaActual().nombre;
+    };
+    destinosControl.diagnosticos = [](std::size_t limite) {
+        return RegistroDiagnosticos::global().ultimos(limite);
+    };
+    ControlEditor::AccionesControlEditor accionesControl(std::move(destinosControl));
+    ControlEditor::PuenteControlEditor puenteControl(accionesControl);
+    {
+        const char* apagado = std::getenv("FUNSHI_CONTROL_EDITOR");
+        const bool habilitado = !(apagado && std::string(apagado) == "0");
+        if (habilitado && !modoJuegoExportado) {
+#ifdef FUNSHI_VERSION_STR
+            const std::string versionMotor = FUNSHI_VERSION_STR;
+#else
+            const std::string versionMotor;
+#endif
+            std::string errorControl;
+            if (puenteControl.abrir(UbicacionMotor::archivoRegistroHerramienta("engine-control"),
+                                    versionMotor, errorControl)) {
+                std::cout << "[control] canal de control en 127.0.0.1:" << puenteControl.puerto()
+                          << std::endl;
+            } else {
+                std::cerr << "[control] sin canal de control: " << errorControl << std::endl;
+            }
+        }
+    }
+    const auto leerVentana = [&window](int& ancho, int& alto, std::vector<unsigned char>& rgba) {
+        glfwGetFramebufferSize(window, &ancho, &alto);
+        return Rendering::Backend::activeBackend().readWindowPixels(ancho, alto, rgba);
+    };
+
     while (!glfwWindowShouldClose(window)) //BUCLE PRINCIPAL
     {
         // Se despachan los eventos primero: las callbacks (teclado/mouse, el
@@ -53,6 +99,9 @@ void ejecutarBucle(ContextoEditor& c) {
         // vez de esperar el sleep de limitFPS, que antes iba primero y sumaba
         // hasta un frame (~16ms) de latencia a la reaccion del editor.
         glfwPollEvents();
+        // Pedidos del canal de control: antes de reflejar el estado del
+        // orquestador en la escena, asi un play o una tecla valen este cuadro.
+        puenteControl.alComenzarCuadro();
 
 #ifdef FUNSHI_CEF
         // Bucle de mensajes del motor web (external_message_pump): una vez por
@@ -311,8 +360,13 @@ void ejecutarBucle(ContextoEditor& c) {
         if (imguiGl3Listo)
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
+        // Capturas pendientes y avances de cuadros del canal de control: con el
+        // cuadro ya dibujado y antes de mostrarlo.
+        puenteControl.alTerminarCuadro(leerVentana);
+
         glfwSwapBuffers(window);    
     }
+    puenteControl.cerrar();
 }
 
 // Cierre ordenado: guardado, scripts, motor web, mods, ImGui y GLFW.
@@ -360,7 +414,9 @@ int cerrarEditor(ContextoEditor& c) {
     FunshiMods::inyectarEscenaMods(nullptr);
     FunshiMods::fijarContextoImGui(nullptr);
 
-    // Drenar y cerrar el pool compartido de tareas antes de destruir escena/GUI.
+    // Drenar escrituras asincronas de guardado y cerrar el pool compartido
+    // antes de destruir escena/GUI.
+    MotorScript::esperarGuardadosUsuarioPendientes();
     MotorHilos::apagarCompartido();
 
     // Liberacion en orden inverso a la construccion mientras el contexto GL

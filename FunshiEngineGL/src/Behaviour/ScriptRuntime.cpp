@@ -85,6 +85,17 @@ bool ScriptRuntime::compilarYCargar(const std::string& fuente,
                                     const std::string& nombreClase,
                                     ComportamientoCargado& salida,
                                     std::string& error) {
+    return compilarYCargar(fuente, nombreClase, salida, error,
+                           OpcionesCompilacionScript{}, nullptr);
+}
+
+bool ScriptRuntime::compilarYCargar(const std::string& fuente,
+                                    const std::string& nombreClase,
+                                    ComportamientoCargado& salida,
+                                    std::string& error,
+                                    const OpcionesCompilacionScript& opciones,
+                                    std::string* warningsOut) {
+    if (warningsOut) warningsOut->clear();
     const char* lenguaje = lenguajeDeFuente(fuente);
     if (!*lenguaje) {
         error = "El fuente del script debe ser .cpp, .java, .rs o .kt:\n" + fuente;
@@ -101,7 +112,8 @@ bool ScriptRuntime::compilarYCargar(const std::string& fuente,
         }
         return false;
     }
-    return backend->compilarYCargar(fuente, nombreClase, salida, error);
+    return backend->compilarYCargarConOpciones(fuente, nombreClase, salida,
+                                               error, opciones, warningsOut);
 }
 
 bool ScriptRuntime::tieneArtefactoVigente(const std::string& fuente,
