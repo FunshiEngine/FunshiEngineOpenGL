@@ -191,6 +191,8 @@ void MenuView::renderizarOpciones() {
                 Widgets::notaValor(ayuda.c_str());
             }
 
+            cambio |= renderizarColoresApariencia(ap);
+
             if (Widgets::botonAncho(etiqueta(model, Texto::RestablecerApariencia).c_str())) {
                 ap.restablecer();
                 cambio = true;

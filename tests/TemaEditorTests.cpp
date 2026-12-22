@@ -301,6 +301,51 @@ int main() {
         TemaEditor::aplicarEstilo(kVerdeOscuro);
     }
 
+    // Colores personalizados: pisan su rol y los derivados; sin personalizar
+    // el estilo es el mismo de siempre, y el modo B/N los desatura igual.
+    {
+        TemaEditor::aplicarEstilo(kVerdeOscuro);
+        const ImGuiStyle antes = ImGui::GetStyle();
+        Apariencia ap = kVerdeOscuro;
+        ap.rol(RolTema::FondoVentana).fijar(0.3f, 0.1f, 0.1f);
+        ap.rol(RolTema::Borde).fijar(0.9f, 0.2f, 0.2f, 0.8f);
+        ap.rol(RolTema::Campo).fijar(0.1f, 0.3f, 0.1f, 1.0f);
+        ap.rol(RolTema::Texto).fijar(0.9f, 0.9f, 0.5f);
+        TemaEditor::aplicarEstilo(ap);
+        const ImGuiStyle& s = ImGui::GetStyle();
+        CHECK(cerca(s.Colors[ImGuiCol_WindowBg].x, 0.3f) && cerca(s.Colors[ImGuiCol_WindowBg].y, 0.1f),
+              "el fondo de ventana personalizado llega al estilo");
+        CHECK(cerca(s.Colors[ImGuiCol_Border].x, 0.9f) && cerca(s.Colors[ImGuiCol_Border].w, 0.8f),
+              "el borde personalizado llega al estilo");
+        CHECK(cerca(s.Colors[ImGuiCol_Separator].x, s.Colors[ImGuiCol_Border].x),
+              "el separador sigue al borde");
+        CHECK(cerca(s.Colors[ImGuiCol_FrameBg].y, 0.3f), "el campo personalizado llega al estilo");
+        CHECK(cerca(s.Colors[ImGuiCol_Text].z, 0.5f), "el texto personalizado llega al estilo");
+        CHECK(cerca(s.Colors[ImGuiCol_Button].x, antes.Colors[ImGuiCol_Button].x),
+              "los roles no personalizados no cambian");
+
+        TemaEditor::aplicarEstilo(kVerdeOscuro);
+        int distintos = 0;
+        for (int i = 0; i < ImGuiCol_COUNT; ++i) {
+            const ImVec4& a = antes.Colors[i];
+            const ImVec4& b = ImGui::GetStyle().Colors[i];
+            if (!cerca(a.x, b.x) || !cerca(a.y, b.y) || !cerca(a.z, b.z) || !cerca(a.w, b.w))
+                ++distintos;
+        }
+        CHECK(distintos == 0, "al restablecer los colores el estilo vuelve a ser el de siempre");
+
+        Apariencia bn = ap;
+        bn.blancoYNegro = true;
+        TemaEditor::aplicarEstilo(bn);
+        CHECK(rolesConColor() == 0, "en blanco y negro los colores personalizados quedan grises");
+
+        Apariencia estados = kVerdeOscuro;
+        estados.estado(RolEstado::Error).fijar(0.2f, 0.4f, 0.9f);
+        const ImVec4 error = TemaEditor::color(TemaEditor::RolColor::Error, estados);
+        CHECK(cerca(error.x, 0.2f) && cerca(error.z, 0.9f), "el color de estado personalizado se usa");
+        TemaEditor::aplicarEstilo(kVerdeOscuro);
+    }
+
     ImGui::DestroyContext();
 
     std::cout << (fallos == 0 ? "OK: " : "FALLOS: ") << (total - fallos) << "/"
