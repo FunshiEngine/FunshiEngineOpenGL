@@ -58,6 +58,9 @@ public:
         std::function<std::string()> escena;
         // Ultimos eventos del registro de diagnosticos (el mas nuevo al final).
         std::function<std::vector<EventoDiagnostico>(std::size_t)> diagnosticos;
+        // Hora UTC con el formato del registro de diagnosticos. Opcional: sin
+        // ella se usa el reloj del sistema (las pruebas la fijan).
+        std::function<std::string()> ahoraUtc;
     };
 
     enum class Resultado { Listo, Error, Diferido };
@@ -92,11 +95,18 @@ private:
     int cuadrosPedidos_ = 0;
     bool repausarAlTerminar_ = false;
     bool cuadroAnteriorCorrio_ = false;
+    // Desde cuando mostrar la consola: apertura del editor, fin del ultimo
+    // cuadro sin simulacion y comienzo de la ultima simulacion.
+    std::string inicioSesion_;
+    std::string ultimoSinSimular_;
+    std::string inicioUltimaSimulacion_;
+    bool simulabaAntes_ = false;
     std::set<int> teclasMantenidas_;
     std::vector<int> teclasPorSoltar_;
     std::vector<int> botonesPorSoltar_;
 
     bool enSimulacion() const;
+    std::string ahora() const;
     bool pausada() const;
     InputScripts* input() const;
     void olvidarInput();

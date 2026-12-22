@@ -63,6 +63,7 @@ struct EditorFalso {
     OrquestadorEstadoGUI orquestador{&maquina};
     InputScripts input;
     std::vector<EventoDiagnostico> eventos;
+    std::string reloj = "2026-12-22T17:00:00.000Z";
 
     AccionesControlEditor::Destinos destinos() {
         AccionesControlEditor::Destinos d;
@@ -71,6 +72,7 @@ struct EditorFalso {
         d.proyecto = []() { return std::string("PruebaMecanicas"); };
         d.escena = []() { return std::string("Principal"); };
         d.diagnosticos = [this](std::size_t) { return eventos; };
+        d.ahoraUtc = [this]() { return reloj; };
         return d;
     }
 };
@@ -346,6 +348,46 @@ void consola() {
           "module vacio trae todos los modulos");
     CHECK(correr(a, "console", {{"limit", -1}}, res, codigo) == R::Error && codigo == "invalid_args",
           "limit invalido");
+    CHECK(correr(a, "console", {{"since", "ayer"}}, res, codigo) == R::Error && codigo == "invalid_args",
+          "since invalido");
+
+    // Lineas de una sesion anterior (antes de abrir el editor) y de una simulacion.
+    EditorFalso ed2;
+    EventoDiagnostico vieja = evento("Script", "[Prueba] de ayer");
+    vieja.fechaUtc = "2026-12-21T10:00:00.000Z";
+    ed2.eventos = {vieja};
+    ed2.reloj = "2026-12-22T17:00:00.000Z";
+    AccionesControlEditor b(ed2.destinos());
+    ed2.orquestador.iniciarEstudio();
+    EventoDiagnostico editando = evento("Script", "[Prueba] editando");
+    editando.fechaUtc = "2026-12-22T17:10:00.000Z";
+    ed2.eventos.push_back(editando);
+    CHECK(correr(b, "console", {}, res, codigo) == R::Listo && res["lines"].size() == 1 &&
+              res["lines"][0]["message"] == "[Prueba] editando",
+          "sin simulacion, since=play muestra desde la apertura del editor");
+    ed2.reloj = "2026-12-22T17:20:00.000Z";
+    cuadro(b, ed2.input);
+    CHECK(correr(b, "play", {}, res, codigo) == R::Listo, "play para la consola");
+    EventoDiagnostico enJuego = evento("Script", "[Prueba] en juego");
+    enJuego.fechaUtc = "2026-12-22T17:20:00.500Z";
+    ed2.eventos.push_back(enJuego);
+    ed2.reloj = "2026-12-22T17:20:01.000Z";
+    cuadro(b, ed2.input);
+    CHECK(correr(b, "console", {}, res, codigo) == R::Listo && res["lines"].size() == 1 &&
+              res["lines"][0]["message"] == "[Prueba] en juego" && res["since"] == "play",
+          "since=play muestra solo lo de la simulacion actual");
+    CHECK(correr(b, "console", {{"since", "session"}}, res, codigo) == R::Listo &&
+              res["lines"].size() == 2,
+          "since=session excluye sesiones anteriores");
+    CHECK(correr(b, "console", {{"since", "all"}}, res, codigo) == R::Listo &&
+              res["lines"].size() == 3 && res["lines"][0]["message"] == "[Prueba] de ayer",
+          "since=all trae todo");
+    CHECK(correr(b, "stop", {}, res, codigo) == R::Listo, "stop para la consola");
+    ed2.reloj = "2026-12-22T17:30:00.000Z";
+    cuadro(b, ed2.input);
+    CHECK(correr(b, "console", {}, res, codigo) == R::Listo && res["lines"].size() == 1 &&
+              res["lines"][0]["message"] == "[Prueba] en juego",
+          "despues de stop, since=play sigue mostrando la ultima simulacion");
 }
 
 // Cliente UDP minimo: manda un pedido y espera la respuesta mientras el

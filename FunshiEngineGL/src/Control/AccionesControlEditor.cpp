@@ -22,6 +22,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
+#include <cstdio>
+#include <ctime>
 #include <utility>
 
 namespace ControlEditor {
@@ -87,7 +90,30 @@ int botonDe(const nlohmann::json& valor) {
 }  // namespace
 
 AccionesControlEditor::AccionesControlEditor(Destinos destinos)
-    : destinos_(std::move(destinos)) {}
+    : destinos_(std::move(destinos)) {
+    inicioSesion_ = ahora();
+}
+
+// Mismo formato que RegistroDiagnosticos (2026-12-22T18:00:00.123Z), para
+// comparar como texto con la fecha de cada evento.
+std::string AccionesControlEditor::ahora() const {
+    if (destinos_.ahoraUtc) return destinos_.ahoraUtc();
+    using namespace std::chrono;
+    const system_clock::time_point t = system_clock::now();
+    const auto ms = duration_cast<milliseconds>(t.time_since_epoch()) % 1000;
+    const std::time_t segundos = system_clock::to_time_t(t);
+    std::tm utc{};
+#ifdef _WIN32
+    if (gmtime_s(&utc, &segundos) != 0) return {};
+#else
+    if (!gmtime_r(&segundos, &utc)) return {};
+#endif
+    char base[32] = {};
+    std::strftime(base, sizeof(base), "%Y-%m-%dT%H:%M:%S", &utc);
+    char texto[40] = {};
+    std::snprintf(texto, sizeof(texto), "%s.%03lldZ", base, static_cast<long long>(ms.count()));
+    return texto;
+}
 
 bool AccionesControlEditor::enSimulacion() const {
     return destinos_.orquestador && destinos_.orquestador->enSimulacion();
@@ -394,6 +420,20 @@ AccionesControlEditor::Resultado AccionesControlEditor::consola(const nlohmann::
         limite = std::min<std::size_t>(static_cast<std::size_t>(it->get<long long>()),
                                        kMaximoLineasConsola);
     }
+    // since: play (default) = desde que empezo la ultima simulacion, o desde
+    // la apertura si todavia no hubo ninguna; session = desde la apertura del
+    // editor; all = todo lo guardado (incluye sesiones anteriores).
+    const std::string desdeCuando = args.value("since", std::string("play"));
+    std::string desde;
+    if (desdeCuando == "play") {
+        desde = inicioUltimaSimulacion_.empty() ? inicioSesion_ : inicioUltimaSimulacion_;
+    } else if (desdeCuando == "session") {
+        desde = inicioSesion_;
+    } else if (desdeCuando != "all") {
+        codigo = "invalid_args";
+        mensaje = "since tiene que ser play, session o all";
+        return Resultado::Error;
+    }
     // Por defecto, la consola de los scripts; module "" = todos los modulos.
     const std::string modulo = args.value("module", std::string("Script"));
     const std::string contiene = args.value("contains", std::string());
@@ -402,6 +442,7 @@ AccionesControlEditor::Resultado AccionesControlEditor::consola(const nlohmann::
     nlohmann::json lineas = nlohmann::json::array();
     std::vector<const EventoDiagnostico*> elegidos;
     for (auto e = eventos.rbegin(); e != eventos.rend() && elegidos.size() < limite; ++e) {
+        if (!desde.empty() && e->fechaUtc < desde) continue;
         if (!modulo.empty() && e->modulo != modulo) continue;
         if (!contiene.empty() && e->mensaje.find(contiene) == std::string::npos) continue;
         elegidos.push_back(&*e);
@@ -413,6 +454,8 @@ AccionesControlEditor::Resultado AccionesControlEditor::consola(const nlohmann::
                           {"message", (*e)->mensaje}});
     }
     resultado["lines"] = std::move(lineas);
+    resultado["since"] = desdeCuando;
+    if (!desde.empty()) resultado["from"] = desde;
     resultado["frame"] = cuadro_;
     return Resultado::Listo;
 }
@@ -436,6 +479,13 @@ bool AccionesControlEditor::alTerminarCuadro(bool& ok, nlohmann::json& resultado
     const bool simulando = enSimulacion();
     cuadroAnteriorCorrio_ = simulando && !pausada();
     if (!simulando) olvidarInput();
+    // La simulacion pudo empezar en cualquier momento de este cuadro (F5, el
+    // boton o un pedido): sus lineas son posteriores al fin del ultimo cuadro
+    // sin simulacion.
+    if (simulando && !simulabaAntes_)
+        inicioUltimaSimulacion_ = ultimoSinSimular_.empty() ? inicioSesion_ : ultimoSinSimular_;
+    if (!simulando) ultimoSinSimular_ = ahora();
+    simulabaAntes_ = simulando;
     if (!avanceEnCurso()) return false;
 
     if (!simulando) {
