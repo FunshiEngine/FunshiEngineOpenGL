@@ -118,6 +118,7 @@ CI（GitHub Actions）では Ubuntu、Windows（MSVC）、マルチ構成（Debu
 - [doc/MANUAL_DE_USO.ja.md](doc/MANUAL_DE_USO.ja.md) – エディターとスクリプトの使い方
 - [doc/PROJECT_STRUCTURE.ja.md](doc/PROJECT_STRUCTURE.ja.md) – アーキテクチャとプロジェクト構成
 - [doc/FLUJO_DE_RAMAS.ja.md](doc/FLUJO_DE_RAMAS.ja.md) – ブランチの運用ルール
+- [doc/CANAL_CONTROL_EDITOR.ja.md](doc/CANAL_CONTROL_EDITOR.ja.md) – エディターのコントロールチャンネル（CLI からプレイとデバッグを操作）
 - [doc/DocuTecnicoBugs.ja.md](doc/DocuTecnicoBugs.ja.md) – バグの技術記録
 
 ---
