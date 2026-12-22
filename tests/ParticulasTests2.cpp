@@ -18,6 +18,8 @@
 */
 #include "ParticulasTestsDetalle.h"
 
+#include <memory>
+
 void probarLectorPerfil() {
     TempPruebas::CarpetaPrueba carpeta("funshi_particulas_tests");
     const std::string base = carpeta.ruta().string();
@@ -167,6 +169,88 @@ void probarGeometria() {
     CHECK(builder.cantidadVertices() == 12, "Geometria: dos particulas, doce vertices");
 }
 
+// Una particula con perfil nace con el primer punto de sus curvas, no con el
+// color y el tamano del emisor: el motor la dibuja antes de actualizarla.
+void probarNacimientoConPerfil() {
+    auto perfil = std::make_shared<PerfilParticula>();
+    perfil->tamanos = {0.25f, 1.0f};
+    perfil->colores = {{0.4f, 0.0f, 0.0f, 0.9f}, {0.2f, 0.0f, 0.0f, 0.0f}};
+    ParametrosEmisor parametros;
+    parametros.tamanoMinimo = parametros.tamanoMaximo = 2.0f;
+    const float origen[3] = {0.0f, 0.0f, 0.0f};
+    SistemaParticulas sistema;
+    sistema.emitir(parametros, origen, perfil);
+    const Particula& p = sistema.particulas().back();
+    CHECK(std::fabs(p.tamano - 0.5f) < 1e-5f,
+          "Nacimiento: el tamano ya viene escalado por la curva");
+    CHECK(std::fabs(p.color[0] - 0.4f) < 1e-5f && std::fabs(p.color[1]) < 1e-5f &&
+              std::fabs(p.color[3] - 0.9f) < 1e-5f,
+          "Nacimiento: el color es el primero de la curva, no el del emisor");
+    sistema.emitir(parametros, origen);
+    CHECK(std::fabs(sistema.particulas().back().tamano - 2.0f) < 1e-5f &&
+              std::fabs(sistema.particulas().back().color[0] - 1.0f) < 1e-5f,
+          "Nacimiento: sin perfil siguen valiendo los del emisor");
+}
+
+// Atlas: region de cada cuadro, eleccion por modo y cuadro al azar al nacer.
+// Giro: rango al azar que se suma al del emisor.
+void probarAtlasYGiro() {
+    PerfilParticula perfil;
+    perfil.atlasColumnas = 4;
+    perfil.atlasFilas = 2;
+    float uv[4];
+    perfil.regionCuadro(0, uv);
+    CHECK(std::fabs(uv[0]) < 1e-6f && std::fabs(uv[2] - 0.25f) < 1e-6f &&
+              std::fabs(uv[1] - 0.5f) < 1e-6f && std::fabs(uv[3] - 1.0f) < 1e-6f,
+          "Atlas: el cuadro 0 es el de arriba a la izquierda");
+    perfil.regionCuadro(5, uv);
+    CHECK(std::fabs(uv[0] - 0.25f) < 1e-6f && std::fabs(uv[1]) < 1e-6f &&
+              std::fabs(uv[3] - 0.5f) < 1e-6f,
+          "Atlas: el cuadro 5 es el segundo de la fila de abajo");
+    CHECK(perfil.cuadroEn(0.0f, 0.0f, 3) == 0 && perfil.cuadroEn(0.5f, 0.0f, 3) == 4 &&
+              perfil.cuadroEn(1.0f, 0.0f, 3) == 7,
+          "Atlas: en modo vida recorre los cuadros de nacimiento a muerte");
+    perfil.modoAtlas = PerfilParticula::ModoAtlas::Azar;
+    CHECK(perfil.cuadroEn(0.9f, 5.0f, 3) == 3, "Atlas: en modo azar queda el cuadro inicial");
+    perfil.modoAtlas = PerfilParticula::ModoAtlas::Bucle;
+    perfil.cuadrosPorSegundo = 10.0f;
+    CHECK(perfil.cuadroEn(0.0f, 0.55f, 6) == 3,
+          "Atlas: en modo bucle avanza y vuelve a empezar");
+
+    auto conAzar = std::make_shared<PerfilParticula>(perfil);
+    conAzar->modoAtlas = PerfilParticula::ModoAtlas::Azar;
+    conAzar->giroMinimo = 1.0f;
+    conAzar->giroMaximo = 2.0f;
+    conAzar->velocidadGiroMinima = -3.0f;
+    conAzar->velocidadGiroMaxima = 3.0f;
+    ParametrosEmisor parametros;
+    parametros.rotacionInicial = 10.0f;
+    const float origen[3] = {0.0f, 0.0f, 0.0f};
+    SistemaParticulas sistema;
+    bool cuadrosValidos = true, girosValidos = true, distintos = false;
+    int primero = -1;
+    for (int i = 0; i < 200; ++i) {
+        sistema.emitir(parametros, origen, conAzar);
+        const Particula& p = sistema.particulas().back();
+        cuadrosValidos = cuadrosValidos && p.cuadroInicial >= 0 && p.cuadroInicial < 8;
+        girosValidos = girosValidos && p.rotacion >= 11.0f && p.rotacion <= 12.0f &&
+                       p.velocidadRotacion >= -3.0f && p.velocidadRotacion <= 3.0f;
+        if (primero < 0) primero = p.cuadroInicial;
+        else if (p.cuadroInicial != primero) distintos = true;
+    }
+    CHECK(cuadrosValidos && distintos, "Atlas: cada particula nace con un cuadro valido y no todas el mismo");
+    CHECK(girosValidos, "Giro: el giro al azar se suma al del emisor y respeta el rango");
+
+    // Sin rangos ni atlas, la secuencia es la misma que sin perfil.
+    SistemaParticulas a, b;
+    auto plano = std::make_shared<PerfilParticula>();
+    a.emitir(parametros, origen, plano);
+    b.emitir(parametros, origen);
+    CHECK(std::fabs(a.particulas().back().velocidad[0] - b.particulas().back().velocidad[0]) < 1e-6f &&
+              std::fabs(a.particulas().back().velocidad[1] - b.particulas().back().velocidad[1]) < 1e-6f,
+          "Giro: un perfil sin rangos no cambia los numeros al azar del resto");
+}
+
 int main() {
     probarEmision();
     probarCono();
@@ -177,6 +261,8 @@ int main() {
     probarCurvas();
     probarLectorPerfil();
     probarGeometria();
+    probarNacimientoConPerfil();
+    probarAtlasYGiro();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
