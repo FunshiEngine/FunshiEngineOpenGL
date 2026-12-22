@@ -22,7 +22,8 @@
 struct Apariencia;
 
 // Resaltado del objeto seleccionado en la vista de escena: un borde que brilla
-// con el color de acento de la interfaz, un poco difuminado hacia afuera para
+// con el color de resaltado de la interfaz (el acento mientras no se
+// personalice en Opciones > Apariencia), un poco difuminado hacia afuera para
 // que se lea como resaltado y no como una linea mas de la escena.
 //
 // La pasada (SceneRenderer::dibujarResaltado) tiene tres pasos: dibuja la
@@ -64,8 +65,9 @@ struct Parametros {
 
 // Parametros para el perfil dado (null = valores por defecto) y la escala de
 // la interfaz (la misma que usa ImGui; fuera de rango se acota, no finita cae
-// a 1). El color es el acento; en modo blanco y negro es el opuesto al fondo,
-// igual que la grilla, para que siempre se vea.
+// a 1). El color es el de resaltado personalizado o, si no lo hay, el acento;
+// en modo blanco y negro es el opuesto al fondo, igual que la grilla, para que
+// siempre se vea.
 Parametros resolver(const Apariencia* apariencia, float escalaInterfaz);
 
 // Alpha del borde a "distancia" pixeles del pixel visible mas cercano de la

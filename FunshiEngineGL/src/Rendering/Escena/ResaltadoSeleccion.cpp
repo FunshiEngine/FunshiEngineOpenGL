@@ -44,15 +44,12 @@ Parametros resolver(const Apariencia* apariencia, float escalaInterfaz) {
     escala = acotar(escala, kEscalaMinima, kEscalaMaxima);
 
     if (apariencia) {
-        if (apariencia->blancoYNegro) {
-            const float v = apariencia->temaClaro ? 0.0f : 1.0f;
-            p.color[0] = p.color[1] = p.color[2] = v;
-        } else {
-            for (int i = 0; i < 3; ++i) {
-                const float c = apariencia->acento[i];
-                p.color[i] = std::isfinite(c) ? acotar(c, 0.0f, 1.0f) : p.color[i];
-            }
-        }
+        // El color personalizado del resaltado si lo hay; si no, el acento. En
+        // blanco y negro, el opuesto al fondo (AparienciaUtil::resaltadoEfectivo).
+        float color[3];
+        AparienciaUtil::resaltadoEfectivo(*apariencia, color);
+        for (int i = 0; i < 3; ++i)
+            p.color[i] = std::isfinite(color[i]) ? acotar(color[i], 0.0f, 1.0f) : p.color[i];
     }
 
     p.nucleo = kNucleo * escala;

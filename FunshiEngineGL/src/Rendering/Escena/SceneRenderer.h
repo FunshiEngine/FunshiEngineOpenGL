@@ -249,7 +249,7 @@ private:
     bool dibujarVentanaConResaltado(const FrameContext& ctx,
                                     GameObject* activeCameraObject,
                                     CameraComponent* camara);
-    void dibujarMarcadorLuz(GameObject* object);
+    void dibujarMarcadorLuz(GameObject* object, const Apariencia* apariencia);
     void dibujarMarcadorCamara(const FrameContext& ctx, GameObject* object);
     // Cielo degradado (fullscreen triangle): se dibuja ANTES que la grilla y
     // los objetos, con depth test habilitado y depth mask deshabilitado, para

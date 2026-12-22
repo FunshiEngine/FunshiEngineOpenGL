@@ -73,6 +73,12 @@ void testResaltadoResolver() {
               cerca(conAcento.color[2], 0.1f),
           "el borde toma el color de acento de la interfaz");
 
+    ap.resaltado.fijar(0.1f, 0.8f, 0.3f);
+    const Parametros conPropio = resolver(&ap, 1.0f);
+    CHECK(cerca(conPropio.color[0], 0.1f) && cerca(conPropio.color[1], 0.8f) &&
+              cerca(conPropio.color[2], 0.3f),
+          "con un color de resaltado personalizado el borde usa ese y no el acento");
+
     ap.blancoYNegro = true;
     ap.temaClaro = false;
     const Parametros bnOscuro = resolver(&ap, 1.0f);

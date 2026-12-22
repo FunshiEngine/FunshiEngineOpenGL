@@ -65,6 +65,16 @@ constexpr float kMezclaSolapaClara = 0.90f;        // Tab (tema claro)
 constexpr float kMezclaSolapaAtenuada = 0.80f;     // TabDimmed
 constexpr float kMezclaSolapaAtenuadaSel = 0.40f;  // TabDimmedSelected
 
+ImVec4 aImVec4(const ColorOpcional& c) {
+    return ImVec4(c.rgba[0], c.rgba[1], c.rgba[2], c.rgba[3]);
+}
+
+// Pisa el rol de ImGui con el color personalizado, si el usuario fijo uno.
+void pisar(ImGuiStyle& s, const Apariencia& ap, RolTema rol, ImGuiCol col) {
+    const ColorOpcional& c = ap.rol(rol);
+    if (c.personalizado) s.Colors[col] = aImVec4(c);
+}
+
 // Ultimo perfil aplicado: lo usan los paneles al pedir un color por rol.
 Apariencia& perfilVigente() {
     static Apariencia perfil;
@@ -97,6 +107,18 @@ void TemaEditor::aplicarEstilo(const Apariencia& ap) {
     }
 
     ImGuiStyle& s = ImGui::GetStyle();
+
+    // Roles base personalizados: se pisan ANTES de derivar el resto, porque
+    // campos, cabeceras y solapas parten del fondo de la ventana y de la barra
+    // de titulo, y asi acompañan al color nuevo sin tocarlos uno por uno.
+    pisar(s, ap, RolTema::FondoVentana, ImGuiCol_WindowBg);
+    pisar(s, ap, RolTema::FondoPanel, ImGuiCol_ChildBg);
+    pisar(s, ap, RolTema::FondoPopup, ImGuiCol_PopupBg);
+    pisar(s, ap, RolTema::Texto, ImGuiCol_Text);
+    pisar(s, ap, RolTema::TextoAtenuado, ImGuiCol_TextDisabled);
+    pisar(s, ap, RolTema::BarraMenu, ImGuiCol_MenuBarBg);
+    pisar(s, ap, RolTema::BarraTitulo, ImGuiCol_TitleBg);
+    pisar(s, ap, RolTema::BarraTitulo, ImGuiCol_TitleBgCollapsed);
 
     // Geometria coherente para toda la interfaz (bordes suaves y aire).
     s.WindowRounding = 6.0f;
@@ -171,6 +193,9 @@ void TemaEditor::aplicarEstilo(const Apariencia& ap) {
             conAlpha(mezclar(fondo, ac, kTinteCampoOscuro), alfaCampo);
     }
 
+    // Un campo personalizado gana sobre el tinte del acento.
+    pisar(s, ap, RolTema::Campo, ImGuiCol_FrameBg);
+
     // Cabeceras y bordes de tabla: la cabecera se tiñe con el acento (es el
     // fondo con el que Dear ImGui marca la tabla) y los bordes pasan a gris
     // neutro para perder el sesgo azulado del gris de fabrica.
@@ -188,6 +213,7 @@ void TemaEditor::aplicarEstilo(const Apariencia& ap) {
     // y la transparencia, que es lo que usan ventanas, paneles y la propia
     // vista Opciones.
     s.Colors[ImGuiCol_Border] = aGris(s.Colors[ImGuiCol_Border]);
+    pisar(s, ap, RolTema::Borde, ImGuiCol_Border);
     s.Colors[ImGuiCol_Separator] = s.Colors[ImGuiCol_Border];
     s.Colors[ImGuiCol_TreeLines] = s.Colors[ImGuiCol_Border];
 
@@ -233,6 +259,13 @@ void TemaEditor::aplicarEstilo(const Apariencia& ap) {
 }
 
 ImVec4 TemaEditor::color(RolColor rol, const Apariencia& ap) {
+    static_assert(static_cast<int>(RolColor::Atenuado) + 1 == kRolesEstado,
+                  "RolColor y RolEstado deben tener los mismos roles");
+    const ColorOpcional& propio = ap.estados[static_cast<int>(rol)];
+    if (propio.personalizado) {
+        const ImVec4 c(propio.rgba[0], propio.rgba[1], propio.rgba[2], 1.0f);
+        return ap.blancoYNegro ? aGris(c) : c;
+    }
     // Sobre fondo oscuro van tonos claros y saturados; sobre fondo claro,
     // oscuros, para mantener el contraste del texto.
     ImVec4 c;
