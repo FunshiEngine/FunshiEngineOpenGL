@@ -41,7 +41,6 @@ class EditorEventBus;
 // Filesystem comparando su ultimo contador con el de la seleccion.
 class TreeFilesInterface : public GeneralUserInterface {
 protected:
-    bool actualizar = false;
     FileManager* fileManager = nullptr;
     ArbolEnlazado<File*>* arbolDeArchivos = nullptr;
     IconosGUI* iconosGUI = nullptr;
@@ -107,7 +106,6 @@ public:
     // Bus de eventos del editor: se usa para notificar ArchivosReubicados tras
     // un rename exitoso (lo inyecta GUIManager; opcional, default nullptr).
     void setEditorEventBus(EditorEventBus* bus) noexcept;
-    void solicitarActualizacion();
 
     virtual void initGUI() override;
     virtual void contentGUI() override;
