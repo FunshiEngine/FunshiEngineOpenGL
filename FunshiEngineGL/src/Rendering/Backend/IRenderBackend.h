@@ -21,6 +21,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include <glm/glm.hpp>
 
@@ -314,6 +315,15 @@ public:
     // lo implemente).
     virtual bool supportsWireframe() const { return false; }
     virtual void setWireframeEnabled(bool /*enabled*/) {}
+
+    // --- Lectura de la ventana (capturas) -------------------------------------
+    // Lee el framebuffer por defecto (lo que se va a mostrar en la ventana) en
+    // RGBA8, con la fila 0 abajo como glReadPixels. Se llama antes del swap. Un
+    // backend que no lo implemente devuelve false.
+    virtual bool readWindowPixels(int /*width*/, int /*height*/,
+                                  std::vector<unsigned char>& /*rgba*/) {
+        return false;
+    }
 
     // --- Pasada a pantalla completa (sin atributos) ---------------------------
     // Dibuja un triangulo que cubre el viewport con el programa YA en uso. El
