@@ -18,6 +18,8 @@
 */
 #include "ParticulasTestsDetalle.h"
 
+#include <memory>
+
 void probarLectorPerfil() {
     TempPruebas::CarpetaPrueba carpeta("funshi_particulas_tests");
     const std::string base = carpeta.ruta().string();
@@ -167,6 +169,29 @@ void probarGeometria() {
     CHECK(builder.cantidadVertices() == 12, "Geometria: dos particulas, doce vertices");
 }
 
+// Una particula con perfil nace con el primer punto de sus curvas, no con el
+// color y el tamano del emisor: el motor la dibuja antes de actualizarla.
+void probarNacimientoConPerfil() {
+    auto perfil = std::make_shared<PerfilParticula>();
+    perfil->tamanos = {0.25f, 1.0f};
+    perfil->colores = {{0.4f, 0.0f, 0.0f, 0.9f}, {0.2f, 0.0f, 0.0f, 0.0f}};
+    ParametrosEmisor parametros;
+    parametros.tamanoMinimo = parametros.tamanoMaximo = 2.0f;
+    const float origen[3] = {0.0f, 0.0f, 0.0f};
+    SistemaParticulas sistema;
+    sistema.emitir(parametros, origen, perfil);
+    const Particula& p = sistema.particulas().back();
+    CHECK(std::fabs(p.tamano - 0.5f) < 1e-5f,
+          "Nacimiento: el tamano ya viene escalado por la curva");
+    CHECK(std::fabs(p.color[0] - 0.4f) < 1e-5f && std::fabs(p.color[1]) < 1e-5f &&
+              std::fabs(p.color[3] - 0.9f) < 1e-5f,
+          "Nacimiento: el color es el primero de la curva, no el del emisor");
+    sistema.emitir(parametros, origen);
+    CHECK(std::fabs(sistema.particulas().back().tamano - 2.0f) < 1e-5f &&
+              std::fabs(sistema.particulas().back().color[0] - 1.0f) < 1e-5f,
+          "Nacimiento: sin perfil siguen valiendo los del emisor");
+}
+
 int main() {
     probarEmision();
     probarCono();
@@ -177,6 +202,7 @@ int main() {
     probarCurvas();
     probarLectorPerfil();
     probarGeometria();
+    probarNacimientoConPerfil();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

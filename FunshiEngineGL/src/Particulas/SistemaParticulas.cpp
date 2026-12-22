@@ -131,6 +131,16 @@ void SistemaParticulas::emitir(const ParametrosEmisor& parametros,
     nueva.rotacion = parametros.rotacionInicial;
     nueva.velocidadRotacion = parametros.velocidadRotacion;
 
+    // Con perfil, la particula nace ya con el tamano y el color del primer
+    // punto de sus curvas. Antes los tomaba recien en el primer actualizar(),
+    // y como el motor dibuja despues de emitir, el cuadro en que nacia se veia
+    // con el color del emisor (blanco por defecto) y sin escalar: una sangre
+    // o un polvo arrancaban con un destello blanco.
+    if (perfil) {
+        nueva.tamano = nueva.tamanoBase * perfil->multiplicadorTamano(0.0f);
+        perfil->colorEn(0.0f, nueva.color);
+    }
+
     const float magnitud =
         uniforme(parametros.velocidadMinima, parametros.velocidadMaxima);
     float direccion[3];
