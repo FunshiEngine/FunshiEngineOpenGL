@@ -374,6 +374,35 @@ static void testShaderInterfaz3D() {
           "los pixeles transparentes no se dibujan");
 }
 
+// Resaltado de la seleccion: los programas existen y la silueta trae la
+// clasificacion contra la profundidad de la escena ya resuelta.
+void testShadersDeResaltado() {
+    std::cout << "-- shaders: el resaltado de la seleccion tiene sus programas"
+              << std::endl;
+
+    BackendFalso backend;
+    Rendering::GestorShaders gestor(backend);
+
+    const char* nombres[] = {"resaltado_silueta", "resaltado_silueta2d",
+                             "resaltado_distancia", "resaltado_borde",
+                             "copia_pantalla"};
+    for (const char* nombre : nombres)
+        CHECK(gestor.tiene(nombre), "el gestor conoce cada programa del resaltado");
+
+    gestor.obtener("resaltado_silueta");
+    CHECK(backend.ultimoVertex.find("uModelLight") != std::string::npos &&
+              backend.ultimoVertex.find("uBones") != std::string::npos,
+          "la silueta de una malla usa el vertex del pase de profundidad (con skinning)");
+    CHECK(backend.ultimoFragment.find("#include") == std::string::npos &&
+              backend.ultimoFragment.find("mascaraResaltado") != std::string::npos,
+          "la clasificacion de la silueta llega incluida al driver");
+
+    gestor.obtener("resaltado_silueta2d");
+    CHECK(backend.ultimoVertex.find("uUvRect") != std::string::npos &&
+              backend.ultimoFragment.find("mascaraResaltado") != std::string::npos,
+          "la silueta de un sprite recorta su region y clasifica igual");
+}
+
 int main() {
     testPreprocesadorIncluye();
     testPreprocesadorAnidados();
@@ -383,6 +412,7 @@ int main() {
     testGestorInvalidar();
     testShadersDeSombras();
     testShaderInterfaz3D();
+    testShadersDeResaltado();
 
     std::cout << "ShadersTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

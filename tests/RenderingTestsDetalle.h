@@ -98,5 +98,10 @@ void testPrimitivaQuad2D();
 void testShaderSprites();
 void testAyudasVistaEscenaEnEdicion();
 void testAyudasVistaEscenaEnJuego();
+void testResaltadoResolver();
+void testResaltadoAlfaHalo();
+void testResaltadoAlfaOculto();
+void testResaltadoProfundidad();
+void testShaderResaltado();
 
 #endif
