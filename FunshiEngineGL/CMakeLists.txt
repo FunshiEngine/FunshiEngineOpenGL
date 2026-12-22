@@ -1492,6 +1492,33 @@ set_target_properties(orquestador-estado-tests PROPERTIES
 )
 add_test(NAME orquestador-estado-tests COMMAND orquestador-estado-tests)
 
+# Canal de control del editor (FunshiCLI editor.*): protocolo, reglas de
+# Play/Depuracion/Pausa/avance sobre el orquestador, teclas y mouse de los
+# scripts, y una ida y vuelta real por UDP local con captura a PNG. Headless:
+# la lectura de la ventana se reemplaza por una imagen fija.
+add_executable(control-editor-tests
+    ${SRC_DIR}/Control/ProtocoloControl.cpp
+    ${SRC_DIR}/Control/AccionesControlEditor.cpp
+    ${SRC_DIR}/Control/PuenteControlEditor.cpp
+    ${SRC_DIR}/States/ApplicationStateMachine.cpp
+    ${SRC_DIR}/States/OrquestadorEstadoGUI.cpp
+    ${SRC_DIR}/Input/InputScripts.cpp
+    ${SRC_DIR}/Red/SocketUdp.cpp
+    ${FUNSHI_TESTS_CI_DIR}/ControlEditorTests.cpp
+)
+target_include_directories(control-editor-tests PRIVATE ${SRC_DIR} ${CMAKE_SOURCE_DIR}/External)
+target_link_libraries(control-editor-tests PRIVATE funshi_miniz)
+if(WIN32)
+    target_link_libraries(control-editor-tests PRIVATE ws2_32)
+endif()
+set_target_properties(control-editor-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME control-editor-tests COMMAND control-editor-tests)
+set_tests_properties(control-editor-tests PROPERTIES TIMEOUT 60)
+
 # TemaEditor (aplicacion del perfil de apariencia al estilo de ImGui) se prueba
 # headless como los anteriores: el estilo solo necesita el contexto de ImGui,
 # sin backends ni pila grafica. Cubre la regresion "el color de acento no llega
