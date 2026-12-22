@@ -118,6 +118,7 @@ En CI (GitHub Actions) se ejecutan en Ubuntu, Windows (MSVC) y multi-config (Deb
 - [doc/MANUAL_DE_USO.md](doc/MANUAL_DE_USO.md) – Guía de uso del editor y scripting
 - [doc/PROJECT_STRUCTURE.md](doc/PROJECT_STRUCTURE.md) – Arquitectura y estructura del proyecto
 - [doc/FLUJO_DE_RAMAS.md](doc/FLUJO_DE_RAMAS.md) – Convención de ramas
+- [doc/CANAL_CONTROL_EDITOR.md](doc/CANAL_CONTROL_EDITOR.md) – Canal de control del editor (manejar Juego y Depuración desde la CLI)
 - [doc/DocuTecnicoBugs.md](doc/DocuTecnicoBugs.md) – Registro técnico de bugs
 
 ---
