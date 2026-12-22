@@ -29,6 +29,7 @@
 //     recarga del perfil ocurre al cargar la escena, no al deserializar).
 #include <cmath>
 #include <fstream>
+#include <sstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -240,6 +241,40 @@ void testSerializacionRutaPerfil() {
 
 }  // namespace
 
+void testMezcla() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_particulas_perfil_mezcla");
+    const std::string ruta = (carpeta.ruta() / "fuego.json").string();
+    std::string error;
+
+    // Sin el campo, la mezcla es alfa y el escritor no lo agrega.
+    PerfilParticula perfil = perfilCompleto();
+    CHECK(!perfil.aditiva, "un perfil nuevo usa mezcla alfa");
+    CHECK(guardarPerfilAJson(ruta, perfil, error), "escribe el perfil alfa");
+    {
+        std::ifstream archivo(ruta);
+        std::stringstream texto;
+        texto << archivo.rdbuf();
+        CHECK(texto.str().find("mezcla") == std::string::npos,
+              "un perfil alfa no escribe el campo mezcla");
+    }
+
+    // Aditiva: ida y vuelta.
+    perfil.aditiva = true;
+    CHECK(guardarPerfilAJson(ruta, perfil, error), "escribe el perfil aditivo");
+    PerfilParticula leida;
+    CHECK(cargarPerfilDesdeJson(ruta, leida, error) && leida.aditiva,
+          "la mezcla aditiva sobrevive el ciclo");
+
+    // "alfa" escrito a mano tambien vale; cualquier otro valor es un error.
+    { std::ofstream salida(ruta); salida << R"({"mezcla": "alfa"})"; }
+    leida = PerfilParticula();
+    CHECK(cargarPerfilDesdeJson(ruta, leida, error) && !leida.aditiva,
+          "mezcla alfa explicita se lee como alfa");
+    { std::ofstream salida(ruta); salida << R"({"mezcla": "suma"})"; }
+    CHECK(!cargarPerfilDesdeJson(ruta, leida, error) && !error.empty(),
+          "una mezcla desconocida es un error con motivo");
+}
+
 int main() {
     std::cout << "== PARTICULAS PERFIL TESTS ==" << std::endl;
     testIdaYVuelta();
@@ -247,6 +282,7 @@ int main() {
     testRutasMalas();
     testFlujoEmisor();
     testSerializacionRutaPerfil();
+    testMezcla();
     std::cout << "Pruebas: " << total << ", fallos: " << fallos << std::endl;
     if (fallos == 0) std::cout << "PARTICULAS PERFIL TESTS OK" << std::endl;
     return fallos == 0 ? 0 : 1;

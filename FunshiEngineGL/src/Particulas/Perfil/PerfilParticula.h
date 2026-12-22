@@ -53,6 +53,9 @@ struct PerfilParticula {
     std::vector<float> tamanos;
     // Colores RGBA por punto de la curva, con la misma convencion.
     std::vector<std::array<float, 4>> colores;
+    // Mezcla al dibujar: false = alfa normal (humo, sangre, polvo); true =
+    // aditiva, el color se suma al fondo (fuego, chispas, fogonazos).
+    bool aditiva = false;
 
     // Un perfil sin curvas no cambia el tamano ni el color: es valido, pero
     // se comporta como un emisor sin perfil.

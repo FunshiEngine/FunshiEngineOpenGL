@@ -103,9 +103,14 @@ void ParticulasRenderer::dibujar(const SistemaParticulas& sistema,
     const float cameraUp[3] = {view[1], view[5], view[9]};
 
     const float uvRect[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    // Primero los efectos con mezcla alfa (humo, sangre) y despues los
+    // aditivos (fuego, chispas): asi el brillo queda encima del humo.
+    for (int pasada = 0; pasada < 2; ++pasada) {
+    const bool aditivas = pasada == 1;
     for (auto& grupo : grupos) {
         const PerfilParticula* perfil = grupo.first.first;
         const std::string& texturaOverride = grupo.first.second;
+        if ((perfil && perfil->aditiva) != aditivas) continue;
         builder_.limpiar();
         for (const Particula* particula : grupo.second)
             builder_.agregarParticula(*particula, uvRect, cameraRight, cameraUp);
@@ -128,13 +133,17 @@ void ParticulasRenderer::dibujar(const SistemaParticulas& sistema,
         const bool conTextura = enlazarTextura(perfil, texturaOverride);
         shader_->setInt("uUseTexture", conTextura ? 1 : 0);
 
+        backend_->setBlendMode(aditivas ? Backend::BlendMode::Additive
+                                        : Backend::BlendMode::Alpha);
         backend_->setBlendEnabled(true);
         backend_->setDepthMask(false);
         backend_->drawParticulasBatch(lote.handle,
                                       static_cast<unsigned int>(lote.vertices));
         backend_->setDepthMask(true);
         backend_->setBlendEnabled(false);
+        backend_->setBlendMode(Backend::BlendMode::Alpha);
         ShaderProgram::unbind(*backend_);
+    }
     }
 }
 

@@ -79,6 +79,16 @@ bool cargarPerfilDesdeJson(const std::string& rutaAbsoluta, PerfilParticula& out
         perfil.nombre = objeto["nombre"].get<std::string>();
     if (objeto.contains("textura") && objeto["textura"].is_string())
         perfil.textura = objeto["textura"].get<std::string>();
+    if (objeto.contains("mezcla")) {
+        const nlohmann::json& valor = objeto["mezcla"];
+        const std::string mezcla = valor.is_string() ? valor.get<std::string>() : std::string();
+        if (mezcla == "aditiva") {
+            perfil.aditiva = true;
+        } else if (mezcla != "alfa") {
+            error = "el campo 'mezcla' tiene que ser \"alfa\" o \"aditiva\"";
+            return false;
+        }
+    }
 
     std::vector<float> numeros;
     if (!leerNumeros(objeto, "vida", 2, numeros, error)) return false;

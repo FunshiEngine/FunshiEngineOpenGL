@@ -31,6 +31,7 @@
 //     "version": 1,
 //     "nombre": "Humo",
 //     "textura": "particulas/humo.png",
+//     "mezcla": "alfa",
 //     "vida": [0.6, 1.2],
 //     "velocidad": [1.0, 2.0],
 //     "aceleracion": [0.0, -1.0, 0.0],

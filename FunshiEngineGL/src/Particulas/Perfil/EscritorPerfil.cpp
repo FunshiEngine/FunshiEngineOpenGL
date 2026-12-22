@@ -57,6 +57,7 @@ bool guardarPerfilAJson(const std::string& rutaAbsoluta,
     objeto["version"] = 1;
     objeto["nombre"] = perfil.nombre;
     if (!perfil.textura.empty()) objeto["textura"] = perfil.textura;
+    if (perfil.aditiva) objeto["mezcla"] = "aditiva";
     objeto["vida"] = {perfil.vidaMinima, perfil.vidaMaxima};
     objeto["velocidad"] = {perfil.velocidadMinima, perfil.velocidadMaxima};
     objeto["aceleracion"] = {perfil.aceleracion[0], perfil.aceleracion[1],
