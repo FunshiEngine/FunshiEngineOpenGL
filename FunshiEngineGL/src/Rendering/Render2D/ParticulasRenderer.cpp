@@ -19,6 +19,7 @@
 #include "ParticulasRenderer.h"
 
 #include "../../Assets/Imagenes/TextureManager.h"
+#include "../../Configuracion/EditorConfig.h"
 #include "../Shaders/GestorShaders.h"
 #include "../Shaders/ShaderProgram.h"
 #include "../Texturas/TextureGL.h"
@@ -48,9 +49,13 @@ bool ParticulasRenderer::inicializar() {
 
 bool ParticulasRenderer::enlazarTextura(const PerfilParticula* perfil,
                                         const std::string& texturaOverride) {
-    const std::string& ruta = !texturaOverride.empty() ? texturaOverride
-                                                        : (perfil ? perfil->textura : std::string());
-    if (ruta.empty()) return false;
+    const std::string& guardada = !texturaOverride.empty() ? texturaOverride
+                                                            : (perfil ? perfil->textura : std::string());
+    if (guardada.empty()) return false;
+    // El perfil y el emisor guardan la ruta relativa a la carpeta de assets
+    // del proyecto (como los materiales): sin resolverla, el cargador la
+    // buscaba en la carpeta de trabajo y la textura nunca aparecia.
+    const std::string ruta = EditorConfig::absolutizarRuta(guardada);
     if (!textureManager_) return false;
     if (std::find(texturasFallidas_.begin(), texturasFallidas_.end(),
                   ruta) != texturasFallidas_.end())
