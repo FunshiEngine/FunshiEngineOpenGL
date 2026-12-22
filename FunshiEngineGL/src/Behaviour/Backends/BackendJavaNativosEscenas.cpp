@@ -413,3 +413,116 @@ jint nativoPartidaGuardarEnUsuarioAsincrono(JNIEnv* env, jclass,
     return s->partidaGuardarEnUsuarioAsincrono(r.c_str(), &llamarAlGuardarJava,
                                                &soltarAlGuardarJava, global);
 }
+
+namespace {
+
+void llamarAlCambiarDatoJava(void* datos, const char* clave) {
+    jobject oyente = static_cast<jobject>(datos);
+    JNIEnv* env = envPrincipal();
+    if (!env || !oyente) return;
+    jclass clase = env->GetObjectClass(oyente);
+    jmethodID metodo =
+        clase ? env->GetMethodID(clase, "cambio", "(Ljava/lang/String;)V")
+              : nullptr;
+    if (!metodo) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        if (clase) env->DeleteLocalRef(clase);
+        return;
+    }
+    jstring jClave = nuevaCadena(env, clave ? clave : "");
+    env->CallVoidMethod(oyente, metodo, jClave);
+    if (env->ExceptionCheck()) {
+        std::cerr << "[partida] el oyente AlCambiarDato de Java lanzo una excepcion:\n";
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+    }
+    if (jClave) env->DeleteLocalRef(jClave);
+    env->DeleteLocalRef(clase);
+}
+
+}  // namespace
+
+jboolean nativoMantenerObjetoUnicoEntreEscenasOpciones(
+    JNIEnv* env, jclass, jlong objeto, jstring clave,
+    jboolean reemplazarCopiasPorNombre) {
+    const auto* s = srv();
+    if (!s || objeto == 0 || !clave) return JNI_FALSE;
+    const std::string k = leerTexto(env, clave);
+    void* ptr = reinterpret_cast<void*>(static_cast<std::intptr_t>(objeto));
+    if (s->version >= 27 && s->mantenerObjetoUnicoEntreEscenasOpciones) {
+        return jb(s->mantenerObjetoUnicoEntreEscenasOpciones(
+            ptr, k.c_str(), reemplazarCopiasPorNombre == JNI_TRUE));
+    }
+    if (reemplazarCopiasPorNombre == JNI_FALSE && s->version >= 26 &&
+        s->mantenerObjetoUnicoEntreEscenas) {
+        return jb(s->mantenerObjetoUnicoEntreEscenas(ptr, k.c_str()));
+    }
+    return JNI_FALSE;
+}
+
+jboolean nativoPartidaGuardarEnUsuarioPorPrefijo(JNIEnv* env, jclass,
+                                                 jstring nombreArchivoRelativo,
+                                                 jstring prefijo) {
+    const auto* s = srv();
+    if (!s || s->version < 27 || !s->partidaGuardarEnUsuarioPorPrefijo ||
+        !nombreArchivoRelativo)
+        return JNI_FALSE;
+    const std::string r = leerTexto(env, nombreArchivoRelativo);
+    const std::string p = prefijo ? leerTexto(env, prefijo) : std::string();
+    return jb(s->partidaGuardarEnUsuarioPorPrefijo(r.c_str(), p.c_str()));
+}
+
+jint nativoPartidaGuardarEnUsuarioPorPrefijoAsincrono(
+    JNIEnv* env, jclass, jstring nombreArchivoRelativo, jstring prefijo,
+    jobject alTerminar) {
+    const auto* s = srv();
+    if (!s || s->version < 27 ||
+        !s->partidaGuardarEnUsuarioPorPrefijoAsincrono || !nombreArchivoRelativo)
+        return 0;
+    const std::string r = leerTexto(env, nombreArchivoRelativo);
+    const std::string p = prefijo ? leerTexto(env, prefijo) : std::string();
+    if (!alTerminar) {
+        return s->partidaGuardarEnUsuarioPorPrefijoAsincrono(
+            r.c_str(), p.c_str(), nullptr, nullptr, nullptr);
+    }
+    jobject global = env->NewGlobalRef(alTerminar);
+    return s->partidaGuardarEnUsuarioPorPrefijoAsincrono(
+        r.c_str(), p.c_str(), &llamarAlGuardarJava, &soltarAlGuardarJava,
+        global);
+}
+
+jboolean nativoPartidaCargarDeUsuarioOpciones(JNIEnv* env, jclass,
+                                              jstring nombreArchivoRelativo,
+                                              jboolean mezclar) {
+    const auto* s = srv();
+    if (!s || !nombreArchivoRelativo) return JNI_FALSE;
+    const std::string r = leerTexto(env, nombreArchivoRelativo);
+    if (s->version >= 27 && s->partidaCargarDeUsuarioOpciones) {
+        return jb(s->partidaCargarDeUsuarioOpciones(r.c_str(),
+                                                    mezclar == JNI_TRUE));
+    }
+    if (mezclar == JNI_FALSE && s->version >= 26 && s->partidaCargarDeUsuario) {
+        return jb(s->partidaCargarDeUsuario(r.c_str()));
+    }
+    return JNI_FALSE;
+}
+
+jlong nativoPartidaSuscribirCambio(JNIEnv* env, jclass, jstring claveOPrefijo,
+                                   jboolean esPrefijo, jobject oyente) {
+    const auto* s = srv();
+    if (!s || s->version < 27 || !s->partidaSuscribirCambio || !claveOPrefijo ||
+        !oyente)
+        return 0;
+    const std::string pat = leerTexto(env, claveOPrefijo);
+    jobject global = env->NewGlobalRef(oyente);
+    return static_cast<jlong>(s->partidaSuscribirCambio(
+        pat.c_str(), esPrefijo == JNI_TRUE, &llamarAlCambiarDatoJava,
+        &soltarAlGuardarJava, global));
+}
+
+jboolean nativoPartidaDesuscribirCambio(JNIEnv*, jclass, jlong id) {
+    const auto* s = srv();
+    if (!s || s->version < 27 || !s->partidaDesuscribirCambio || id <= 0)
+        return JNI_FALSE;
+    return jb(s->partidaDesuscribirCambio(static_cast<std::uint64_t>(id)));
+}

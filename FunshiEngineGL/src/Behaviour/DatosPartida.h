@@ -26,7 +26,10 @@
 // Todo se usa desde el hilo principal.
 
 #include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -65,6 +68,8 @@ public:
 
     // Serializa el estado actual a JSON legible (hilo principal).
     std::string serializarJson() const;
+    // Serializa solo las claves que comienzan por `prefijo` (o todas si vacio).
+    std::string serializarJsonPorPrefijo(const std::string& prefijo) const;
     // Escribe texto arbitrario de forma atomica (.tmp + rename), reutilizable
     // por guardado sincronico y asincrono.
     static bool escribirTextoAtomico(const std::string& ruta,
@@ -75,13 +80,49 @@ public:
     bool guardar(const std::string& ruta, std::string* error = nullptr) const;
     // Reemplaza todo por lo del archivo. Si falla, no cambia nada.
     bool cargar(const std::string& ruta, std::string* error = nullptr);
+    // Carga desde archivo; con mezclar=true conserva claves previas no presentes.
+    bool cargar(const std::string& ruta, bool mezclar, std::string* error = nullptr);
+
+    // Suscripcion reactiva a cambios de claves (exacta o por prefijo).
+    using CallbackCambio = std::function<void(const std::string& clave)>;
+    std::uint64_t suscribirCambio(const void* dueno, const std::string& patron,
+                                  bool esPrefijo, CallbackCambio cb,
+                                  std::function<void()> liberar = {});
+    bool desuscribirCambio(std::uint64_t id);
+    void quitarOyentesDe(const void* dueno);
 
     static DatosPartida& global();
 
 private:
+    struct SuscripcionCambio {
+        std::uint64_t id = 0;
+        const void* dueno = nullptr;
+        std::string patron;
+        bool esPrefijo = false;
+        CallbackCambio callback;
+        std::function<void()> liberar;
+        bool activa = true;
+        bool enUso = false;
+        bool liberada = false;
+
+        void liberarSeguro() {
+            if (!liberada) {
+                liberada = true;
+                callback = nullptr;
+                auto fn = std::move(liberar);
+                liberar = nullptr;
+                if (fn) fn();
+            }
+        }
+    };
+
     std::map<std::string, nlohmann::json> valores_;
+    std::vector<std::shared_ptr<SuscripcionCambio>> oyentes_;
+    std::uint64_t proximoIdOyente_ = 1;
+    int profundidadEmision_ = 0;
 
     bool fijar(const std::string& clave, nlohmann::json valor);
+    void notificarCambio(const std::string& clave);
     static bool claveValida(const std::string& clave);
     static Tipo tipoDe(const nlohmann::json& valor);
 };

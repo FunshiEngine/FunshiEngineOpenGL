@@ -71,9 +71,16 @@ public:
     }
     // Marca una instancia persistente con clave unica: si ya existe otra
     // instancia viva con la misma clave, desactiva y destruye el duplicado y
-    // devuelve false.
-    bool mantenerUnico(void* objeto, const std::string& clave) const {
-        return v26() && objeto && !clave.empty() &&
+    // devuelve false. Con reemplazarCopiasPorNombre=true descarta tambien
+    // copias del mismo nombre en cualquier escena destino antes de restaurar.
+    bool mantenerUnico(void* objeto, const std::string& clave,
+                       bool reemplazarCopiasPorNombre = false) const {
+        if (!objeto || clave.empty()) return false;
+        if (v27() && s_->mantenerObjetoUnicoEntreEscenasOpciones) {
+            return s_->mantenerObjetoUnicoEntreEscenasOpciones(
+                objeto, clave.c_str(), reemplazarCopiasPorNombre);
+        }
+        return !reemplazarCopiasPorNombre && v26() &&
                s_->mantenerObjetoUnicoEntreEscenas(objeto, clave.c_str());
     }
     bool esPersistente(const void* objeto) const {
@@ -112,6 +119,7 @@ private:
     bool v22() const { return s_ && s_->version >= 22; }
     bool v23() const { return s_ && s_->version >= 23; }
     bool v26() const { return s_ && s_->version >= 26; }
+    bool v27() const { return s_ && s_->version >= 27; }
     static std::string texto(const char* t) { return t ? std::string(t) : std::string(); }
 
     struct Oyente {
@@ -215,8 +223,20 @@ public:
         return s_ && s_->version >= 26 && s_->partidaGuardarEnUsuario &&
                s_->partidaGuardarEnUsuario(nombreArchivoRelativo.c_str());
     }
-    bool cargarDeUsuario(const std::string& nombreArchivoRelativo) const {
-        return s_ && s_->version >= 26 && s_->partidaCargarDeUsuario &&
+    bool guardarEnUsuarioPorPrefijo(const std::string& nombreArchivoRelativo,
+                                    const std::string& prefijo) const {
+        return s_ && s_->version >= 27 && s_->partidaGuardarEnUsuarioPorPrefijo &&
+               s_->partidaGuardarEnUsuarioPorPrefijo(
+                   nombreArchivoRelativo.c_str(), prefijo.c_str());
+    }
+    bool cargarDeUsuario(const std::string& nombreArchivoRelativo,
+                         bool mezclar = false) const {
+        if (!s_) return false;
+        if (s_->version >= 27 && s_->partidaCargarDeUsuarioOpciones) {
+            return s_->partidaCargarDeUsuarioOpciones(
+                nombreArchivoRelativo.c_str(), mezclar);
+        }
+        return !mezclar && s_->version >= 26 && s_->partidaCargarDeUsuario &&
                s_->partidaCargarDeUsuario(nombreArchivoRelativo.c_str());
     }
     // Variante asincrona de guardarEnUsuario: serializa en el hilo principal,
@@ -234,6 +254,36 @@ public:
             nombreArchivoRelativo.c_str(), &CallbackGuardado::llamar,
             &CallbackGuardado::liberar, cb);
     }
+    int guardarEnUsuarioPorPrefijoAsincrono(
+        const std::string& nombreArchivoRelativo, const std::string& prefijo,
+        std::function<void(bool)> alTerminar = {}) const {
+        if (!s_ || s_->version < 27 ||
+            !s_->partidaGuardarEnUsuarioPorPrefijoAsincrono)
+            return 0;
+        if (!alTerminar) {
+            return s_->partidaGuardarEnUsuarioPorPrefijoAsincrono(
+                nombreArchivoRelativo.c_str(), prefijo.c_str(), nullptr,
+                nullptr, nullptr);
+        }
+        auto* cb = new CallbackGuardado{std::move(alTerminar)};
+        return s_->partidaGuardarEnUsuarioPorPrefijoAsincrono(
+            nombreArchivoRelativo.c_str(), prefijo.c_str(),
+            &CallbackGuardado::llamar, &CallbackGuardado::liberar, cb);
+    }
+    // Suscripcion reactiva a cambios de una clave exacta o por prefijo (v27).
+    std::uint64_t alCambiar(const std::string& clave,
+                            std::function<void(const std::string&)> cb) const {
+        return suscribirCambio(clave, false, std::move(cb));
+    }
+    std::uint64_t alCambiarPrefijo(
+        const std::string& prefijo,
+        std::function<void(const std::string&)> cb) const {
+        return suscribirCambio(prefijo, true, std::move(cb));
+    }
+    bool desuscribirCambio(std::uint64_t id) const {
+        return s_ && s_->version >= 27 && s_->partidaDesuscribirCambio &&
+               s_->partidaDesuscribirCambio(id);
+    }
 
 private:
     struct CallbackGuardado {
@@ -243,6 +293,24 @@ private:
         }
         static void liberar(void* d) { delete static_cast<CallbackGuardado*>(d); }
     };
+    struct CallbackCambio {
+        std::function<void(const std::string&)> f;
+        static void llamar(void* d, const char* clave) {
+            static_cast<CallbackCambio*>(d)->f(clave ? std::string(clave)
+                                                     : std::string());
+        }
+        static void liberar(void* d) { delete static_cast<CallbackCambio*>(d); }
+    };
+    std::uint64_t suscribirCambio(
+        const std::string& patron, bool esPrefijo,
+        std::function<void(const std::string&)> cb) const {
+        if (!s_ || s_->version < 27 || !s_->partidaSuscribirCambio || !cb)
+            return 0;
+        auto* o = new CallbackCambio{std::move(cb)};
+        return s_->partidaSuscribirCambio(patron.c_str(), esPrefijo,
+                                          &CallbackCambio::llamar,
+                                          &CallbackCambio::liberar, o);
+    }
     const ScriptServices* s_;
 };
 

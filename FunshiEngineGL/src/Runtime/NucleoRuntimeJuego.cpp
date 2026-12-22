@@ -24,6 +24,7 @@
 #include "../Audio/AudioEngine.h"
 #include "../Behaviour/ScriptRuntime.h"
 #include "../Configuracion/EditorConfig.h"
+#include "../Configuracion/ProjectPaths.h"
 #include "../Exportador/ConfigJuegoExportado.h"
 #include "../Rendering/Backend/IRenderBackend.h"
 #include "../Rendering/Cielo/FondoEscena.h"
@@ -55,6 +56,7 @@ bool NucleoRuntimeJuego::iniciar(const std::string& directorioDatos) {
         configJuego.proyecto = "JuegoExportado";
     }
 
+    ProjectPaths::fijarNombreJuegoActual(configJuego.proyecto);
     EditorConfig::fijarRaizAssets(directorioDatos_);
     escena_->setDimension(configJuego.dimension);
 

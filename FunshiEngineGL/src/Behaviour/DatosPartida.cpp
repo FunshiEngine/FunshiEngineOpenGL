@@ -18,6 +18,7 @@
 */
 #include "DatosPartida.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -55,10 +56,13 @@ bool DatosPartida::fijar(const std::string& clave, nlohmann::json valor) {
         std::cerr << "[partida] no entran mas de " << kMaxClaves << " claves\n";
         return false;
     }
-    if (it != valores_.end())
+    if (it != valores_.end()) {
+        if (it->second == valor) return true;
         it->second = std::move(valor);
-    else
+    } else {
         valores_.emplace(clave, std::move(valor));
+    }
+    notificarCambio(clave);
     return true;
 }
 
@@ -124,9 +128,107 @@ std::string DatosPartida::json(const std::string& clave) const {
     return it->second.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
-bool DatosPartida::borrar(const std::string& clave) { return valores_.erase(clave) != 0; }
+bool DatosPartida::borrar(const std::string& clave) {
+    if (valores_.erase(clave) == 0) return false;
+    notificarCambio(clave);
+    return true;
+}
 
 void DatosPartida::limpiar() { valores_.clear(); }
+
+std::uint64_t DatosPartida::suscribirCambio(const void* dueno,
+                                            const std::string& patron,
+                                            bool esPrefijo, CallbackCambio cb,
+                                            std::function<void()> liberar) {
+    if (!cb || (!esPrefijo && !claveValida(patron)) ||
+        (esPrefijo && patron.size() > kMaxClave)) {
+        if (liberar) liberar();
+        return 0;
+    }
+    auto s = std::make_shared<SuscripcionCambio>();
+    s->id = proximoIdOyente_++;
+    s->dueno = dueno;
+    s->patron = patron;
+    s->esPrefijo = esPrefijo;
+    s->callback = std::move(cb);
+    s->liberar = std::move(liberar);
+    oyentes_.push_back(s);
+    return s->id;
+}
+
+bool DatosPartida::desuscribirCambio(std::uint64_t id) {
+    if (id == 0) return false;
+    for (auto it = oyentes_.begin(); it != oyentes_.end(); ++it) {
+        if ((*it)->id == id && (*it)->activa) {
+            auto s = *it;
+            s->activa = false;
+            if (!s->enUso) {
+                oyentes_.erase(it);
+                s->liberarSeguro();
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+void DatosPartida::quitarOyentesDe(const void* dueno) {
+    std::vector<std::shared_ptr<SuscripcionCambio>> aLiberar;
+    oyentes_.erase(
+        std::remove_if(oyentes_.begin(), oyentes_.end(),
+                       [&](const std::shared_ptr<SuscripcionCambio>& s) {
+                           if (!s) return true;
+                           if (dueno == nullptr || s->dueno == dueno) {
+                               s->activa = false;
+                               if (!s->enUso) {
+                                   aLiberar.push_back(s);
+                                   return true;
+                               }
+                           }
+                           return false;
+                       }),
+        oyentes_.end());
+    for (auto& s : aLiberar) s->liberarSeguro();
+}
+
+void DatosPartida::notificarCambio(const std::string& clave) {
+    constexpr int kMaxProfundidadCambio = 16;
+    if (oyentes_.empty() || profundidadEmision_ >= kMaxProfundidadCambio) return;
+    ++profundidadEmision_;
+    const auto snapshot = oyentes_;
+    for (const auto& s : snapshot) {
+        if (!s || !s->activa || !s->callback) continue;
+        const bool coincide =
+            s->esPrefijo
+                ? (clave.size() >= s->patron.size() &&
+                   clave.compare(0, s->patron.size(), s->patron) == 0)
+                : (clave == s->patron);
+        if (!coincide) continue;
+        s->enUso = true;
+        try {
+            s->callback(clave);
+        } catch (const std::exception& e) {
+            std::cerr << "[partida] excepcion en oyente de '" << clave
+                      << "': " << e.what() << '\n';
+        } catch (...) {
+            std::cerr << "[partida] excepcion desconocida en oyente de '"
+                      << clave << "'\n";
+        }
+        s->enUso = false;
+        if (!s->activa) {
+            s->liberarSeguro();
+        }
+    }
+    --profundidadEmision_;
+    if (profundidadEmision_ == 0) {
+        oyentes_.erase(
+            std::remove_if(oyentes_.begin(), oyentes_.end(),
+                           [](const std::shared_ptr<SuscripcionCambio>& s) {
+                               return !s || !s->activa;
+                           }),
+            oyentes_.end());
+    }
+}
 
 std::vector<std::string> DatosPartida::claves() const {
     std::vector<std::string> salida;
@@ -136,8 +238,20 @@ std::vector<std::string> DatosPartida::claves() const {
 }
 
 std::string DatosPartida::serializarJson() const {
+    return serializarJsonPorPrefijo({});
+}
+
+std::string DatosPartida::serializarJsonPorPrefijo(
+    const std::string& prefijo) const {
     nlohmann::json todo = nlohmann::json::object();
-    for (const auto& par : valores_) todo[par.first] = par.second;
+    for (const auto& par : valores_) {
+        if (!prefijo.empty() &&
+            (par.first.size() < prefijo.size() ||
+             par.first.compare(0, prefijo.size(), prefijo) != 0)) {
+            continue;
+        }
+        todo[par.first] = par.second;
+    }
     return todo.dump(2, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
@@ -193,6 +307,11 @@ bool DatosPartida::guardar(const std::string& ruta, std::string* error) const {
 }
 
 bool DatosPartida::cargar(const std::string& ruta, std::string* error) {
+    return cargar(ruta, false, error);
+}
+
+bool DatosPartida::cargar(const std::string& ruta, bool mezclar,
+                          std::string* error) {
     std::error_code ec;
     const fs::path origen = fs::u8path(ruta);
     if (ruta.empty() || !fs::is_regular_file(origen, ec)) {
@@ -224,7 +343,43 @@ bool DatosPartida::cargar(const std::string& ruta, std::string* error) {
         }
         nuevos.emplace(it.key(), it.value());
     }
-    valores_ = std::move(nuevos);
+    std::vector<std::string> modificadas;
+    if (mezclar) {
+        std::size_t nuevasSinExistir = 0;
+        for (const auto& par : nuevos) {
+            if (valores_.find(par.first) == valores_.end()) ++nuevasSinExistir;
+        }
+        if (valores_.size() + nuevasSinExistir > kMaxClaves) {
+            fallo(error, "la mezcla excede el limite de claves");
+            return false;
+        }
+        for (auto& par : nuevos) {
+            auto it = valores_.find(par.first);
+            if (it == valores_.end()) {
+                modificadas.push_back(par.first);
+                valores_.emplace(par.first, std::move(par.second));
+            } else if (it->second != par.second) {
+                modificadas.push_back(par.first);
+                it->second = std::move(par.second);
+            }
+        }
+    } else {
+        for (const auto& par : valores_) {
+            if (nuevos.find(par.first) == nuevos.end()) {
+                modificadas.push_back(par.first);
+            }
+        }
+        for (const auto& par : nuevos) {
+            auto it = valores_.find(par.first);
+            if (it == valores_.end() || it->second != par.second) {
+                modificadas.push_back(par.first);
+            }
+        }
+        valores_ = std::move(nuevos);
+    }
+    for (const std::string& clave : modificadas) {
+        notificarCambio(clave);
+    }
     return true;
 }
 

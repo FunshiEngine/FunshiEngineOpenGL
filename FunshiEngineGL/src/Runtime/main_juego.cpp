@@ -171,6 +171,7 @@ int EjecutarJuego(int argc, char* argv[]) {
         configJuego.proyecto = "JuegoExportado";
     }
     const std::string& nombreProyecto = configJuego.proyecto;
+    ProjectPaths::fijarNombreJuegoActual(nombreProyecto);
 
     // 3. Registrar el callback de errores de GLFW antes de crear la ventana.
     // Ventana::initVentana llama a glfwInit(); no se duplica aqui.
@@ -373,6 +374,7 @@ int EjecutarJuego(int argc, char* argv[]) {
     scene->descargarScripts();
     ScriptRuntime::apagarScripts();
 
+    MotorScript::esperarGuardadosUsuarioPendientes();
     MotorHilos::apagarCompartido();
 
     delete input;
