@@ -62,7 +62,6 @@ private:
     Transform* getLocalTransform() const;
     void leerDesdeTransform();
     void calculardireccion();
-    void move(const float direction[3], float velocity);
 
 public:
     void escribirATransform();
@@ -92,21 +91,9 @@ public:
     void getProjectionMatrix(float* outMatrix, float aspect,
                              float limiteFarPlane) const;
 
-    // Navegacion FPS (misma API que el viejo Camera).
-    void forward(float dt);
-    void back(float dt);
-    void left(float dt);
-    void right(float dt);
-    void up(float dt);
-    void down(float dt);
-    void forwardRight(float dt);
-    void forwardLeft(float dt);
-    void backRight(float dt);
-    void backLeft(float dt);
-    // Movimiento por vector unitario combinado (WASD en diagonal): el caller
-    // pasa el vector [derecha, arriba, adelante] ya normalizado y esto aplica
-    // speed*dt a cada eje. Reemplaza el encadenamiento de forward/left que
-    // hacian las callbacks antes (la diagonal salia a sqrt(2) y con jitter).
+    // Navegacion FPS por vector unitario combinado (WASD en diagonal): el
+    // caller pasa el vector [derecha, arriba, adelante] ya normalizado y esto
+    // aplica speed*dt a cada eje, asi la diagonal no sale a sqrt(2).
     void moverDireccion(const float direccion[3], float dt);
     // Desplaza la camara en su plano de vista (ejes derecha y arriba) en
     // unidades de mundo exactas, independiente de speed/dt (pan del viewport).

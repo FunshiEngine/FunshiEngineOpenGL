@@ -120,9 +120,6 @@ public:
     // <directorioProyecto>/Memory/ConfiguracionProyecto.json
     static std::string rutaConfiguracionProyecto(const std::string& nombreProyecto = "Nuevo Proyecto");
 
-    // Ruta de compatibilidad: alias de rutaConfiguracionProyecto
-    static std::string rutaConfiguracion(const std::string& nombreProyecto = "Nuevo Proyecto");
-
     // Directorio de binarios de la escena: <directorioMemory>/Binarios
     static std::string directorioBinarios(const std::string& nombreProyecto = "Nuevo Proyecto");
 

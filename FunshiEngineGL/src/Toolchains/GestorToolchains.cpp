@@ -449,16 +449,6 @@ void GestorToolchains::cancelarTarea(IdToolchain id) {
     slots_[indiceDe(id)].cancelar.store(true, std::memory_order_release);
 }
 
-GestorToolchains::EstadoTarea GestorToolchains::estadoTarea() const {
-    std::lock_guard<std::mutex> lock(mutexTareas_);
-    const std::size_t pref = indiceDe(ultimaTareaIniciada_);
-    if (slots_[pref].estado.activa) return slots_[pref].estado;
-    for (const auto& slot : slots_) {
-        if (slot.estado.activa) return slot.estado;
-    }
-    return slots_[pref].estado;
-}
-
 GestorToolchains::EstadoTarea GestorToolchains::estadoTarea(IdToolchain id) const {
     std::lock_guard<std::mutex> lock(mutexTareas_);
     return slots_[indiceDe(id)].estado;
@@ -868,7 +858,6 @@ bool GestorToolchains::iniciarInstalacion(IdToolchain id, bool actualizar) {
         slots_[idx].estado.objetivo = id;
         slots_[idx].estado.etapa =
             actualizar ? "Actualizando dependencias..." : "Iniciando instalacion...";
-        ultimaTareaIniciada_ = id;
     }
     if (hiloPrevio.joinable()) {
         hiloPrevio.join();

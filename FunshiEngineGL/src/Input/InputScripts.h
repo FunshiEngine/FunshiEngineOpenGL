@@ -37,6 +37,9 @@ public:
     // Recibe el evento de teclado (codigo GLFW + action 0/1/2).
     void onKey(int key, int action);
     void onMouseMove(double x, double y);
+    // Suma un movimiento del mouse sin pasar por la posicion del cursor (lo
+    // usa el canal de control del editor para mover la vista desde la CLI).
+    void inyectarDeltaMouse(float dx, float dy);
     // Recibe el evento de boton de mouse (codigo GLFW 0=LEFT, 1=RIGHT, 2=MIDDLE
     // + action 0=RELEASE, 1=PRESS).
     void onMouseButton(int button, int action);

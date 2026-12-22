@@ -62,3 +62,42 @@ void PerfilParticula::colorEn(float f, float salida[4]) const {
         blanco);
     for (int i = 0; i < 4; ++i) salida[i] = color[static_cast<std::size_t>(i)];
 }
+
+int PerfilParticula::cuadroEn(float fraccion, float edad, int cuadroInicial) const {
+    const int total = cuadros();
+    if (total <= 1) return 0;
+    int cuadro = 0;
+    switch (modoAtlas) {
+    case ModoAtlas::Vida: {
+        const float f = std::min(1.0f, std::max(0.0f, fraccion));
+        cuadro = static_cast<int>(f * static_cast<float>(total));
+        break;
+    }
+    case ModoAtlas::Azar:
+        cuadro = cuadroInicial;
+        break;
+    case ModoAtlas::Bucle:
+        cuadro = cuadroInicial +
+                 static_cast<int>(std::floor(std::max(0.0f, edad) * cuadrosPorSegundo));
+        cuadro %= total;
+        break;
+    }
+    return std::min(total - 1, std::max(0, cuadro));
+}
+
+void PerfilParticula::regionCuadro(int cuadro, float uv[4]) const {
+    const int columnas = std::max(1, atlasColumnas);
+    const int filas = std::max(1, atlasFilas);
+    const int total = columnas * filas;
+    const int k = std::min(total - 1, std::max(0, cuadro));
+    const int columna = k % columnas;
+    const int fila = k / columnas;  // fila 0 = arriba de la imagen
+    const float ancho = 1.0f / static_cast<float>(columnas);
+    const float alto = 1.0f / static_cast<float>(filas);
+    uv[0] = static_cast<float>(columna) * ancho;
+    uv[2] = uv[0] + ancho;
+    // La imagen se sube con la primera fila arriba y el quad tiene v hacia
+    // arriba: la fila 0 ocupa la franja de v mas alta.
+    uv[3] = 1.0f - static_cast<float>(fila) * alto;
+    uv[1] = uv[3] - alto;
+}

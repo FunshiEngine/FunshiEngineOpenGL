@@ -30,6 +30,11 @@
 #include "../ComportamientoCargado.h"
 #include "../../Fisicas/ContactoFisico.h"
 
+struct OpcionesCompilacionScript {
+    bool estricto = false;
+    bool capturarWarnings = false;
+};
+
 // Backend de un lenguaje de script: compila el fuente a un artefacto, lo
 // carga, instancia el comportamiento y ejecuta su ciclo. Los mensajes de error
 // de compilacion se devuelven en `error` para mostrarlos en la GUI.
@@ -45,6 +50,15 @@ public:
                                  const std::string& nombreClase,
                                  ComportamientoCargado& salida,
                                  std::string& error) = 0;
+    virtual bool compilarYCargarConOpciones(
+        const std::string& fuente, const std::string& nombreClase,
+        ComportamientoCargado& salida, std::string& error,
+        const OpcionesCompilacionScript& opciones,
+        std::string* warningsOut = nullptr) {
+        (void)opciones;
+        if (warningsOut) warningsOut->clear();
+        return compilarYCargar(fuente, nombreClase, salida, error);
+    }
 
     // Consulta rapida sin invocar al compilador: true si existe un artefacto
     // precompilado o en cache vigente para el fuente actual.

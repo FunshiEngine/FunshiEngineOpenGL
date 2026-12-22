@@ -125,6 +125,7 @@ public:
     void setDepthMask(bool enabled) override;
     bool supportsWireframe() const override;
     void setWireframeEnabled(bool enabled) override;
+    bool readWindowPixels(int width, int height, std::vector<unsigned char>& rgba) override;
     void setDepthFunc(DepthFunc func) override;
 
     // --- Pasada a pantalla completa (sin atributos) ---

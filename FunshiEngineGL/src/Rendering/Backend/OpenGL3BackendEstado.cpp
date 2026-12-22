@@ -159,6 +159,23 @@ void OpenGL3Backend::setWireframeEnabled(bool enabled) {
 #endif
 }
 
+bool OpenGL3Backend::readWindowPixels(int width, int height, std::vector<unsigned char>& rgba) {
+    if (width <= 0 || height <= 0) return false;
+    rgba.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4, 0);
+    // Errores previos de otros pasos no cuentan para esta lectura.
+    for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; ++i) {
+    }
+    // Se lee del back buffer de la ventana (FBO 0) con filas sin relleno.
+    if (pfnBindFramebuffer) pfnBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glReadBuffer(GL_BACK);
+    GLint alineacion = 4;
+    glGetIntegerv(GL_PACK_ALIGNMENT, &alineacion);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    glPixelStorei(GL_PACK_ALIGNMENT, alineacion);
+    return glGetError() == GL_NO_ERROR;
+}
+
 // ---------------------------------------------------------------------------
 // Pasada a pantalla completa (sin atributos)
 // ---------------------------------------------------------------------------

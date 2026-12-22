@@ -131,6 +131,11 @@ void InputScripts::onMouseMove(double x, double y) {
     ultimaPosicionMouseY_ = y;
 }
 
+void InputScripts::inyectarDeltaMouse(float dx, float dy) {
+    deltaMouseX_ += dx;
+    deltaMouseY_ += dy;
+}
+
 void InputScripts::onMouseButton(int button, int action) {
     if (button < 0 || button >= kMaxBotonesMouse) return;
     EstadoBoton& b = botonesMouse_[static_cast<std::size_t>(button)];

@@ -19,6 +19,7 @@
 #include "LectorPerfil.h"
 
 #include <array>
+#include <cmath>
 #include <fstream>
 #include <sstream>
 
@@ -79,6 +80,16 @@ bool cargarPerfilDesdeJson(const std::string& rutaAbsoluta, PerfilParticula& out
         perfil.nombre = objeto["nombre"].get<std::string>();
     if (objeto.contains("textura") && objeto["textura"].is_string())
         perfil.textura = objeto["textura"].get<std::string>();
+    if (objeto.contains("mezcla")) {
+        const nlohmann::json& valor = objeto["mezcla"];
+        const std::string mezcla = valor.is_string() ? valor.get<std::string>() : std::string();
+        if (mezcla == "aditiva") {
+            perfil.aditiva = true;
+        } else if (mezcla != "alfa") {
+            error = "el campo 'mezcla' tiene que ser \"alfa\" o \"aditiva\"";
+            return false;
+        }
+    }
 
     std::vector<float> numeros;
     if (!leerNumeros(objeto, "vida", 2, numeros, error)) return false;
@@ -161,6 +172,58 @@ bool cargarPerfilDesdeJson(const std::string& rutaAbsoluta, PerfilParticula& out
             }
             perfil.colores.push_back(color);
         }
+    }
+
+    constexpr float kGradosARadianes = 3.14159265358979323846f / 180.0f;
+    numeros.clear();
+    if (!leerNumeros(objeto, "giro", 2, numeros, error)) return false;
+    if (numeros.size() == 2) {
+        if (numeros[0] > numeros[1]) {
+            error = "en el campo 'giro' el minimo no puede ser mayor que el maximo";
+            return false;
+        }
+        perfil.giroMinimo = numeros[0] * kGradosARadianes;
+        perfil.giroMaximo = numeros[1] * kGradosARadianes;
+    }
+    numeros.clear();
+    if (!leerNumeros(objeto, "velocidadGiro", 2, numeros, error)) return false;
+    if (numeros.size() == 2) {
+        if (numeros[0] > numeros[1]) {
+            error = "en el campo 'velocidadGiro' el minimo no puede ser mayor que el maximo";
+            return false;
+        }
+        perfil.velocidadGiroMinima = numeros[0] * kGradosARadianes;
+        perfil.velocidadGiroMaxima = numeros[1] * kGradosARadianes;
+    }
+    numeros.clear();
+    if (!leerNumeros(objeto, "atlas", 2, numeros, error)) return false;
+    if (numeros.size() == 2) {
+        if (numeros[0] < 1.0f || numeros[1] < 1.0f || numeros[0] > 64.0f || numeros[1] > 64.0f ||
+            numeros[0] != std::floor(numeros[0]) || numeros[1] != std::floor(numeros[1])) {
+            error = "el campo 'atlas' tiene que ser [columnas, filas] enteros entre 1 y 64";
+            return false;
+        }
+        perfil.atlasColumnas = static_cast<int>(numeros[0]);
+        perfil.atlasFilas = static_cast<int>(numeros[1]);
+    }
+    if (objeto.contains("modoAtlas")) {
+        const nlohmann::json& valor = objeto["modoAtlas"];
+        const std::string modo = valor.is_string() ? valor.get<std::string>() : std::string();
+        if (modo == "vida") perfil.modoAtlas = PerfilParticula::ModoAtlas::Vida;
+        else if (modo == "azar") perfil.modoAtlas = PerfilParticula::ModoAtlas::Azar;
+        else if (modo == "bucle") perfil.modoAtlas = PerfilParticula::ModoAtlas::Bucle;
+        else {
+            error = "el campo 'modoAtlas' tiene que ser \"vida\", \"azar\" o \"bucle\"";
+            return false;
+        }
+    }
+    if (objeto.contains("cuadrosPorSegundo")) {
+        const nlohmann::json& valor = objeto["cuadrosPorSegundo"];
+        if (!valor.is_number() || valor.get<float>() < 0.0f) {
+            error = "el campo 'cuadrosPorSegundo' tiene que ser un numero mayor o igual a cero";
+            return false;
+        }
+        perfil.cuadrosPorSegundo = valor.get<float>();
     }
 
     out = perfil;

@@ -315,12 +315,22 @@ bool estaActivoObjeto(const void* objeto) {
     return owner ? owner->estaActivoEnJerarquia() : false;
 }
 
+void propagarDuenoActivoRigidBodies(GameObject* nodo) {
+    if (!nodo) return;
+    if (RigidBody* body = nodo->getComponent<RigidBody>())
+        body->setDuenoActivo(nodo->estaActivoEnJerarquia());
+    for (Entity* e : nodo->getChildEntities()) {
+        if (auto* hijo = dynamic_cast<GameObject*>(e)) {
+            propagarDuenoActivoRigidBodies(hijo);
+        }
+    }
+}
+
 void fijarActivoObjeto(void* objeto, bool activo) {
     GameObject* owner = static_cast<GameObject*>(objeto);
     if (!owner) return;
     owner->setState(activo);
-    if (RigidBody* body = owner->getComponent<RigidBody>())
-        body->setDuenoActivo(owner->estaActivoEnJerarquia());
+    propagarDuenoActivoRigidBodies(owner);
 }
 
 bool materialFijarDifusoObjeto(void* objeto, float r, float g, float b) {

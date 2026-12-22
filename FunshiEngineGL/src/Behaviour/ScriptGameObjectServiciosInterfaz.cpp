@@ -29,13 +29,56 @@ InterfaceComponent* componenteInterfaz(const void* interfaz) {
         static_cast<const InterfaceComponent*>(interfaz));
 }
 
+bool estaEnBajasPendientesInterfaz(const GameObject* objeto) {
+    for (const GameObject* marcado : bajasPendientes_) {
+        if (marcado == objeto) return true;
+    }
+    return false;
+}
+
+template <typename Extractor>
+auto buscarInterfazPriorizandoActivo(const char* nombreObjeto,
+                                     Extractor&& extraer)
+    -> decltype(extraer(*static_cast<GameObject*>(nullptr))) {
+    using Resultado = decltype(extraer(*static_cast<GameObject*>(nullptr)));
+    if (!g_escena || !nombreObjeto) return nullptr;
+    auto* lista = g_escena->getGameObjects();
+    if (!lista || lista->isEmpty()) return nullptr;
+
+    Resultado respaldoInactivo = nullptr;
+    for (auto* nodo = lista->first(); nodo;
+         nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
+        GameObject* o = nodo->getElement();
+        if (!o || estaEnBajasPendientesInterfaz(o) ||
+            std::strcmp(nombreDelObjeto(o), nombreObjeto) != 0) {
+            continue;
+        }
+        Resultado candidato = extraer(*o);
+        if (!candidato) continue;
+        if (o->estaActivoEnJerarquia()) return candidato;
+        if (!respaldoInactivo) respaldoInactivo = candidato;
+    }
+    return respaldoInactivo;
+}
+
+void sincronizarRigidBodiesSubarbol(GameObject* nodo) {
+    if (!nodo) return;
+    if (RigidBody* body = nodo->getComponent<RigidBody>()) {
+        body->setDuenoActivo(nodo->estaActivoEnJerarquia());
+    }
+    for (Entity* e : nodo->getChildEntities()) {
+        if (auto* hijo = dynamic_cast<GameObject*>(e)) {
+            sincronizarRigidBodiesSubarbol(hijo);
+        }
+    }
+}
+
 }  // namespace
 
 void* serviciosInterfazDeObjeto(const char* nombreObjeto) {
-    if (!nombreObjeto) return nullptr;
-    GameObject* objeto =
-        static_cast<GameObject*>(serviciosObjetoPorNombre(nombreObjeto));
-    return objeto ? objeto->getComponent<InterfaceComponent>() : nullptr;
+    return buscarInterfazPriorizandoActivo(
+        nombreObjeto,
+        [](GameObject& o) { return o.getComponent<InterfaceComponent>(); });
 }
 
 bool serviciosInterfazActiva(const void* interfaz) {
@@ -110,10 +153,8 @@ bool finitos(std::initializer_list<float> valores) {
 }  // namespace
 
 void* serviciosInterfazNativaDeObjeto(const char* nombreObjeto) {
-    if (!nombreObjeto) return nullptr;
-    GameObject* objeto =
-        static_cast<GameObject*>(serviciosObjetoPorNombre(nombreObjeto));
-    return objeto ? canvasQueContiene(*objeto) : nullptr;
+    return buscarInterfazPriorizandoActivo(
+        nombreObjeto, [](GameObject& o) { return canvasQueContiene(o); });
 }
 
 bool serviciosInterfazNativaVisible(const void* interfaz) {
@@ -122,7 +163,20 @@ bool serviciosInterfazNativaVisible(const void* interfaz) {
 }
 
 void serviciosInterfazNativaEstablecerVisible(void* interfaz, bool visible) {
-    if (GameObject* objeto = objetoCanvas(interfaz)) objeto->setState(visible);
+    GameObject* objeto = objetoCanvas(interfaz);
+    if (!objeto) return;
+    if (!canvasDe(interfaz)) {
+        static bool advertenciaEmitida = false;
+        if (!advertenciaEmitida) {
+            advertenciaEmitida = true;
+            std::cerr << "[interfaz] interfazNativaEstablecerVisible se llamo "
+                         "sobre un objeto sin Canvas ('"
+                      << nombreDelObjeto(objeto)
+                      << "'); use api->fijarActivo para objetos generales.\n";
+        }
+    }
+    objeto->setState(visible);
+    sincronizarRigidBodiesSubarbol(objeto);
 }
 
 bool serviciosInterfazNativaEstablecerTexto(void* interfaz,
@@ -227,10 +281,9 @@ const char* serviciosInterfazNativaListarWidgets(const void* interfaz) {
 }
 
 void* serviciosInterfazGraficaDeObjeto(const char* nombreObjeto) {
-    if (!nombreObjeto) return nullptr;
-    GameObject* objeto =
-        static_cast<GameObject*>(serviciosObjetoPorNombre(nombreObjeto));
-    return objeto ? objeto->getComponent<InterfazGrafica>() : nullptr;
+    return buscarInterfazPriorizandoActivo(
+        nombreObjeto,
+        [](GameObject& o) { return o.getComponent<InterfazGrafica>(); });
 }
 
 bool serviciosInterfazCapaActiva(const void* interfazGrafica,

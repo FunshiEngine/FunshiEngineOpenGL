@@ -118,6 +118,7 @@ Na CI (GitHub Actions) eles rodam no Ubuntu, no Windows (MSVC) e em multi-config
 - [doc/MANUAL_DE_USO.pt.md](doc/MANUAL_DE_USO.pt.md) – Guia de uso do editor e de scripts
 - [doc/PROJECT_STRUCTURE.pt.md](doc/PROJECT_STRUCTURE.pt.md) – Arquitetura e estrutura do projeto
 - [doc/FLUJO_DE_RAMAS.pt.md](doc/FLUJO_DE_RAMAS.pt.md) – Convenção de branches
+- [doc/CANAL_CONTROL_EDITOR.pt.md](doc/CANAL_CONTROL_EDITOR.pt.md) – Canal de controle do editor (controlar Jogo e Depuração pela CLI)
 - [doc/DocuTecnicoBugs.pt.md](doc/DocuTecnicoBugs.pt.md) – Registro técnico de bugs
 
 ---

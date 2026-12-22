@@ -236,6 +236,15 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
                                  const std::string& nombreClase,
                                  ComportamientoCargado& salida,
                                  std::string& error) {
+    return compilarYCargarConOpciones(fuente, nombreClase, salida, error,
+                                      OpcionesCompilacionScript{}, nullptr);
+}
+
+bool BackendCpp::compilarYCargarConOpciones(
+    const std::string& fuente, const std::string& nombreClase,
+    ComportamientoCargado& salida, std::string& error,
+    const OpcionesCompilacionScript& opciones, std::string* warningsOut) {
+    if (warningsOut) warningsOut->clear();
     std::string artefactoPath;
     std::string hashBase;
     std::string mtime;
@@ -289,7 +298,9 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
         auto mtxArtefacto = CacheArtefactosCpp::lockCompilacion(artefactoPath);
         std::lock_guard<std::mutex> lockComp(*mtxArtefacto);
 
-        if (!artefactoDisponible(artefactoPath)) {
+        const bool forzarCompilacion =
+            opciones.estricto || opciones.capturarWarnings;
+        if (forzarCompilacion || !artefactoDisponible(artefactoPath)) {
             const std::uint64_t idTmp = CacheArtefactosCpp::siguienteIdTemporal();
             const std::filesystem::path dirTmp =
                 std::filesystem::path(dirCache) /
@@ -314,6 +325,9 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
             }
             datos.dirObjetos = dirTmp.string();
             datos.artefacto = artefactoTmp.string();
+            datos.habilitarWarnings =
+                opciones.capturarWarnings || opciones.estricto;
+            datos.warningsComoErrores = opciones.estricto;
             const std::vector<std::string> argv =
                 CompilacionCpp::argumentosCompilacion(datos);
 
@@ -346,6 +360,12 @@ bool BackendCpp::compilarYCargar(const std::string& fuente,
                 std::filesystem::remove_all(dirTmp, ec);
                 error = "Error al compilar el script C++:\n" + contenido;
                 return false;
+            }
+            if (warningsOut) {
+                std::ifstream log(logPath);
+                std::string contenido((std::istreambuf_iterator<char>(log)),
+                                      std::istreambuf_iterator<char>());
+                if (!contenido.empty()) *warningsOut = std::move(contenido);
             }
             ec.clear();
             std::filesystem::rename(artefactoTmp, artefactoPath, ec);

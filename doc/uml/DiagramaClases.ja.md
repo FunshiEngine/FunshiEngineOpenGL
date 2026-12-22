@@ -515,9 +515,7 @@ classDiagram
         +reparent(object: GameObject*, parent: GameObject*): bool
         +clear()
         +getObjectByID(id: int): GameObject*
-        +takeObject(object: GameObject*): unique_ptr<GameObject>
         +takeSubtree(object: GameObject*): vector<unique_ptr<GameObject>>
-        +takeAllNonRoot(): vector<unique_ptr<GameObject>>
         +restoreSubtree(objects: vector<unique_ptr<GameObject>>, parent: GameObject*): GameObject*
     }
     class GameScene {

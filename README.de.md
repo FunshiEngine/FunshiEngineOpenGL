@@ -118,6 +118,7 @@ In der CI (GitHub Actions) laufen sie unter Ubuntu, Windows (MSVC) und in mehrer
 - [doc/MANUAL_DE_USO.de.md](doc/MANUAL_DE_USO.de.md) – Benutzerhandbuch für Editor und Skripte
 - [doc/PROJECT_STRUCTURE.de.md](doc/PROJECT_STRUCTURE.de.md) – Architektur und Projektstruktur
 - [doc/FLUJO_DE_RAMAS.de.md](doc/FLUJO_DE_RAMAS.de.md) – Branch-Konvention
+- [doc/CANAL_CONTROL_EDITOR.de.md](doc/CANAL_CONTROL_EDITOR.de.md) – Steuerkanal des Editors (Spielmodus und Debugging über die CLI steuern)
 - [doc/DocuTecnicoBugs.de.md](doc/DocuTecnicoBugs.de.md) – Technisches Fehlerprotokoll
 
 ---

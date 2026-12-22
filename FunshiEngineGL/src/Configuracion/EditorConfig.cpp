@@ -77,11 +77,6 @@ std::string EditorConfig::rutaConfiguracionProyecto(const std::string& nombrePro
     return ProjectPaths::rutaConfiguracionProyecto(nombreProyecto);
 }
 
-std::string EditorConfig::rutaConfiguracion(const std::string& nombreProyecto) {
-    // Alias de compatibilidad: apunta a la configuracion del proyecto.
-    return rutaConfiguracionProyecto(nombreProyecto);
-}
-
 std::string EditorConfig::directorioBinarios(const std::string& nombreProyecto) {
     return ProjectPaths::directorioBinarios(nombreProyecto);
 }
