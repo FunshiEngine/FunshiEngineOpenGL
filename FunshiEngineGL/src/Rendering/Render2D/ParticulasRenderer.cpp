@@ -19,6 +19,7 @@
 #include "ParticulasRenderer.h"
 
 #include "../../Assets/Imagenes/TextureManager.h"
+#include "../../Configuracion/EditorConfig.h"
 #include "../Shaders/GestorShaders.h"
 #include "../Shaders/ShaderProgram.h"
 #include "../Texturas/TextureGL.h"
@@ -48,9 +49,13 @@ bool ParticulasRenderer::inicializar() {
 
 bool ParticulasRenderer::enlazarTextura(const PerfilParticula* perfil,
                                         const std::string& texturaOverride) {
-    const std::string& ruta = !texturaOverride.empty() ? texturaOverride
-                                                        : (perfil ? perfil->textura : std::string());
-    if (ruta.empty()) return false;
+    const std::string& guardada = !texturaOverride.empty() ? texturaOverride
+                                                            : (perfil ? perfil->textura : std::string());
+    if (guardada.empty()) return false;
+    // El perfil y el emisor guardan la ruta relativa a la carpeta de assets
+    // del proyecto (como los materiales): sin resolverla, el cargador la
+    // buscaba en la carpeta de trabajo y la textura nunca aparecia.
+    const std::string ruta = EditorConfig::absolutizarRuta(guardada);
     if (!textureManager_) return false;
     if (std::find(texturasFallidas_.begin(), texturasFallidas_.end(),
                   ruta) != texturasFallidas_.end())
@@ -61,7 +66,10 @@ bool ParticulasRenderer::enlazarTextura(const PerfilParticula* perfil,
         if (it == texturas_.end()) {
             if (!backend_) return false;
             auto gpu = std::make_unique<TextureGL>(*backend_);
-            gpu->upload(*imagen);
+            // Con mipmaps: una particula suele verse mucho mas chica que su
+            // textura, y sin ellos la imagen se reduce a saltos y titila.
+            // Borde fijo para que un atlas no tome color del lado opuesto.
+            gpu->upload(*imagen, Backend::TextureFilter::Linear, true, true);
             texturas_.emplace(imagen.get(), std::move(gpu));
         }
         texturas_.at(imagen.get())->bindUnit(0);
@@ -98,12 +106,42 @@ void ParticulasRenderer::dibujar(const SistemaParticulas& sistema,
     const float cameraUp[3] = {view[1], view[5], view[9]};
 
     const float uvRect[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    // Primero los efectos con mezcla alfa (humo, sangre) y despues los
+    // aditivos (fuego, chispas): asi el brillo queda encima del humo.
+    for (int pasada = 0; pasada < 2; ++pasada) {
+    const bool aditivas = pasada == 1;
     for (auto& grupo : grupos) {
         const PerfilParticula* perfil = grupo.first.first;
         const std::string& texturaOverride = grupo.first.second;
+        if ((perfil && perfil->aditiva) != aditivas) continue;
+        std::vector<const Particula*>& lista = grupo.second;
+        if (!aditivas) {
+            // Con mezcla alfa el orden importa: de la mas lejana a la mas
+            // cercana a la camara (z de vista mas negativo primero).
+            std::sort(lista.begin(), lista.end(),
+                      [&view](const Particula* a, const Particula* b) {
+                          const float za = view[2] * a->posicion[0] + view[6] * a->posicion[1] +
+                                           view[10] * a->posicion[2];
+                          const float zb = view[2] * b->posicion[0] + view[6] * b->posicion[1] +
+                                           view[10] * b->posicion[2];
+                          return za < zb;
+                      });
+        }
         builder_.limpiar();
-        for (const Particula* particula : grupo.second)
-            builder_.agregarParticula(*particula, uvRect, cameraRight, cameraUp);
+        const bool conAtlas = perfil && perfil->cuadros() > 1;
+        for (const Particula* particula : lista) {
+            if (conAtlas) {
+                float uv[4];
+                perfil->regionCuadro(
+                    perfil->cuadroEn(particula->fraccionVida(),
+                                     particula->vidaMaxima - particula->vida,
+                                     particula->cuadroInicial),
+                    uv);
+                builder_.agregarParticula(*particula, uv, cameraRight, cameraUp);
+            } else {
+                builder_.agregarParticula(*particula, uvRect, cameraRight, cameraUp);
+            }
+        }
         if (builder_.vacio()) continue;
 
         Lote& lote = lotes_[perfil];
@@ -123,13 +161,17 @@ void ParticulasRenderer::dibujar(const SistemaParticulas& sistema,
         const bool conTextura = enlazarTextura(perfil, texturaOverride);
         shader_->setInt("uUseTexture", conTextura ? 1 : 0);
 
+        backend_->setBlendMode(aditivas ? Backend::BlendMode::Additive
+                                        : Backend::BlendMode::Alpha);
         backend_->setBlendEnabled(true);
         backend_->setDepthMask(false);
         backend_->drawParticulasBatch(lote.handle,
                                       static_cast<unsigned int>(lote.vertices));
         backend_->setDepthMask(true);
         backend_->setBlendEnabled(false);
+        backend_->setBlendMode(Backend::BlendMode::Alpha);
         ShaderProgram::unbind(*backend_);
+    }
     }
 }
 

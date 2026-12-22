@@ -57,6 +57,19 @@ bool guardarPerfilAJson(const std::string& rutaAbsoluta,
     objeto["version"] = 1;
     objeto["nombre"] = perfil.nombre;
     if (!perfil.textura.empty()) objeto["textura"] = perfil.textura;
+    if (perfil.aditiva) objeto["mezcla"] = "aditiva";
+    constexpr float kRadianesAGrados = 180.0f / 3.14159265358979323846f;
+    if (perfil.giroMinimo != 0.0f || perfil.giroMaximo != 0.0f)
+        objeto["giro"] = {perfil.giroMinimo * kRadianesAGrados, perfil.giroMaximo * kRadianesAGrados};
+    if (perfil.velocidadGiroMinima != 0.0f || perfil.velocidadGiroMaxima != 0.0f)
+        objeto["velocidadGiro"] = {perfil.velocidadGiroMinima * kRadianesAGrados,
+                                   perfil.velocidadGiroMaxima * kRadianesAGrados};
+    if (perfil.cuadros() > 1) {
+        objeto["atlas"] = {perfil.atlasColumnas, perfil.atlasFilas};
+        const char* modos[] = {"vida", "azar", "bucle"};
+        objeto["modoAtlas"] = modos[static_cast<int>(perfil.modoAtlas)];
+        if (perfil.cuadrosPorSegundo > 0.0f) objeto["cuadrosPorSegundo"] = perfil.cuadrosPorSegundo;
+    }
     objeto["vida"] = {perfil.vidaMinima, perfil.vidaMaxima};
     objeto["velocidad"] = {perfil.velocidadMinima, perfil.velocidadMaxima};
     objeto["aceleracion"] = {perfil.aceleracion[0], perfil.aceleracion[1],
