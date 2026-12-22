@@ -56,6 +56,32 @@ struct PerfilParticula {
     // Mezcla al dibujar: false = alfa normal (humo, sangre, polvo); true =
     // aditiva, el color se suma al fondo (fuego, chispas, fogonazos).
     bool aditiva = false;
+    // Giro al azar de cada particula (radianes), que se suma al del emisor:
+    // giro inicial entre giroMinimo y giroMaximo y velocidad de giro entre
+    // velocidadGiroMinima y velocidadGiroMaxima. Sin rango, todas las
+    // particulas nacen con el mismo giro y se ven calcadas.
+    float giroMinimo = 0.0f;
+    float giroMaximo = 0.0f;
+    float velocidadGiroMinima = 0.0f;
+    float velocidadGiroMaxima = 0.0f;
+    // Atlas de cuadros: la textura es una grilla de columnas x filas (el
+    // primer cuadro arriba a la izquierda, por filas). Con 1 x 1 no hay atlas.
+    int atlasColumnas = 1;
+    int atlasFilas = 1;
+    // Como elige el cuadro cada particula:
+    //   Vida  = recorre todos los cuadros de su nacimiento a su muerte;
+    //   Azar  = uno fijo al azar (variedad: humo, escombros);
+    //   Bucle = arranca en uno al azar y avanza a cuadrosPorSegundo.
+    enum class ModoAtlas { Vida, Azar, Bucle };
+    ModoAtlas modoAtlas = ModoAtlas::Vida;
+    float cuadrosPorSegundo = 0.0f;
+
+    int cuadros() const { return atlasColumnas * atlasFilas; }
+    // Cuadro que corresponde a una particula con esa fraccion de vida, esa
+    // edad (segundos vividos) y ese cuadro inicial.
+    int cuadroEn(float fraccion, float edad, int cuadroInicial) const;
+    // Region uv (u0, v0, u1, v1) del cuadro, con v hacia arriba como el quad.
+    void regionCuadro(int cuadro, float uv[4]) const;
 
     // Un perfil sin curvas no cambia el tamano ni el color: es valido, pero
     // se comporta como un emisor sin perfil.

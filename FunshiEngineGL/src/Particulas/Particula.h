@@ -60,6 +60,8 @@ struct Particula {
     // Ruta opcional de la textura de particula que sobreescribe la del perfil.
     // Vacia = usar la del perfil.
     std::string texturaOverride;
+    // Cuadro del atlas con el que nacio (modos Azar y Bucle del perfil).
+    int cuadroInicial = 0;
 
     bool viva() const noexcept { return vida > 0.0f; }
 

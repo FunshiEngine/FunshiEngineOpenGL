@@ -66,7 +66,10 @@ bool ParticulasRenderer::enlazarTextura(const PerfilParticula* perfil,
         if (it == texturas_.end()) {
             if (!backend_) return false;
             auto gpu = std::make_unique<TextureGL>(*backend_);
-            gpu->upload(*imagen);
+            // Con mipmaps: una particula suele verse mucho mas chica que su
+            // textura, y sin ellos la imagen se reduce a saltos y titila.
+            // Borde fijo para que un atlas no tome color del lado opuesto.
+            gpu->upload(*imagen, Backend::TextureFilter::Linear, true, true);
             texturas_.emplace(imagen.get(), std::move(gpu));
         }
         texturas_.at(imagen.get())->bindUnit(0);
@@ -111,9 +114,34 @@ void ParticulasRenderer::dibujar(const SistemaParticulas& sistema,
         const PerfilParticula* perfil = grupo.first.first;
         const std::string& texturaOverride = grupo.first.second;
         if ((perfil && perfil->aditiva) != aditivas) continue;
+        std::vector<const Particula*>& lista = grupo.second;
+        if (!aditivas) {
+            // Con mezcla alfa el orden importa: de la mas lejana a la mas
+            // cercana a la camara (z de vista mas negativo primero).
+            std::sort(lista.begin(), lista.end(),
+                      [&view](const Particula* a, const Particula* b) {
+                          const float za = view[2] * a->posicion[0] + view[6] * a->posicion[1] +
+                                           view[10] * a->posicion[2];
+                          const float zb = view[2] * b->posicion[0] + view[6] * b->posicion[1] +
+                                           view[10] * b->posicion[2];
+                          return za < zb;
+                      });
+        }
         builder_.limpiar();
-        for (const Particula* particula : grupo.second)
-            builder_.agregarParticula(*particula, uvRect, cameraRight, cameraUp);
+        const bool conAtlas = perfil && perfil->cuadros() > 1;
+        for (const Particula* particula : lista) {
+            if (conAtlas) {
+                float uv[4];
+                perfil->regionCuadro(
+                    perfil->cuadroEn(particula->fraccionVida(),
+                                     particula->vidaMaxima - particula->vida,
+                                     particula->cuadroInicial),
+                    uv);
+                builder_.agregarParticula(*particula, uv, cameraRight, cameraUp);
+            } else {
+                builder_.agregarParticula(*particula, uvRect, cameraRight, cameraUp);
+            }
+        }
         if (builder_.vacio()) continue;
 
         Lote& lote = lotes_[perfil];

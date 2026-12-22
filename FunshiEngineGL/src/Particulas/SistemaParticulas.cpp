@@ -139,6 +139,17 @@ void SistemaParticulas::emitir(const ParametrosEmisor& parametros,
     if (perfil) {
         nueva.tamano = nueva.tamanoBase * perfil->multiplicadorTamano(0.0f);
         perfil->colorEn(0.0f, nueva.color);
+        // Giro y cuadro al azar. uniforme() no consume numeros con un rango
+        // vacio, asi que un perfil sin estos campos da la misma secuencia
+        // que antes.
+        nueva.rotacion += uniforme(perfil->giroMinimo, perfil->giroMaximo);
+        nueva.velocidadRotacion +=
+            uniforme(perfil->velocidadGiroMinima, perfil->velocidadGiroMaxima);
+        const int total = perfil->cuadros();
+        if (total > 1 && perfil->modoAtlas != PerfilParticula::ModoAtlas::Vida) {
+            nueva.cuadroInicial = std::min(
+                total - 1, static_cast<int>(uniforme(0.0f, static_cast<float>(total))));
+        }
     }
 
     const float magnitud =
