@@ -87,6 +87,10 @@ public:
 
     // Libera solo las mallas GPU cacheadas (al cambiar o recargar escena).
     void limpiarMallas();
+    // Silueta del tilemap para el resaltado de la seleccion: la misma malla
+    // horneada y el mismo atlas, con el programa dado (que ya tiene en uso los
+    // uniforms de la pasada). La textura va en la unidad 0.
+    bool dibujarSilueta(const TilemapDraw& draw, ShaderProgram& programa);
 
     // Libera las mallas subidas, el shader y las texturas cacheadas.
     void destruir();
@@ -94,6 +98,8 @@ public:
 private:
     bool inicializar();
     bool enlazarTextura(const std::string& path);
+    // Textura GPU de la imagen (la sube la primera vez); null si no carga.
+    TextureGL* texturaGpu(const std::string& path);
     // Sube la malla a GPU si el tilemap es nuevo o su revision cambio; devuelve
     // el handle y el numero de indices a dibujar.
     bool asegurarMalla(std::uint64_t id, const Mesh& malla, std::uint64_t revision,

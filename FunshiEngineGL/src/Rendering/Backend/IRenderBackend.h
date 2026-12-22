@@ -243,6 +243,13 @@ public:
     virtual void bindDefaultFramebuffer() = 0;
     // Handle de la textura de color del target (para mostrarla como ImTextureID).
     virtual Handle renderTargetColorTexture(Handle target) const = 0;
+    // Handle de la textura de profundidad del target, para leerla desde un
+    // shader despues de dibujar (el resaltado de la seleccion la compara con la
+    // del objeto). Un backend que guarda la profundidad en un buffer que no se
+    // puede leer devuelve kInvalidHandle, y quien la pide sigue sin ella.
+    virtual Handle renderTargetDepthTexture(Handle /*target*/) const {
+        return kInvalidHandle;
+    }
 
     // --- Objetivo de profundidad (mapa de sombras) ---------------------------
     // FBO con una textura de profundidad y sin color: el pase de sombras

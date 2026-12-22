@@ -29,6 +29,7 @@ void RenderTarget::destroy() {
         target_ = kInvalidHandle;
     }
     colorTex_ = kInvalidHandle;
+    depthTex_ = kInvalidHandle;
     width = 0;
     height = 0;
 }
@@ -42,10 +43,12 @@ void RenderTarget::resize(int w, int h) {
     target_ = backend_->createRenderTarget(w, h);
     if (target_ == kInvalidHandle) {
         colorTex_ = kInvalidHandle;
+        depthTex_ = kInvalidHandle;
         width = height = 0;
         return;
     }
     colorTex_ = backend_->renderTargetColorTexture(target_);
+    depthTex_ = backend_->renderTargetDepthTexture(target_);
     width = w;
     height = h;
 }

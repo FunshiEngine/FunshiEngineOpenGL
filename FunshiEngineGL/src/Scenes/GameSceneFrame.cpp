@@ -18,6 +18,7 @@
 */
 #include "GameSceneDetalle.h"
 #include "Editor/TransicionViewport.h"
+#include "../GUI/Tema/EscalaInterfaz.h"
 
 GameObject* GameScene::pickObject(float mouseX, float mouseY) {
     if (!gizmoController_) return nullptr;
@@ -149,6 +150,7 @@ void GameScene::gameScene() {
     ctx.fondo = fondo;
     ctx.camaraJuego = camaraActivaObj;
     ctx.vistaEditor = managerGUI != nullptr && !modoJuego;
+    ctx.escalaInterfaz = EscalaInterfaz::vigente();
 
     // Audio 3D: el listener vive en la camara del viewport actual.
     if (audioEngine && camaraOjo) {
