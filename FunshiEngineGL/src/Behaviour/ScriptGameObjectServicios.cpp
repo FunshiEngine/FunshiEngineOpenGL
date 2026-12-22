@@ -144,8 +144,26 @@ bool serviciosEsObjetoPersistente(const void* objeto) {
 }
 
 bool serviciosMantenerObjetoUnicoEntreEscenas(void* objeto, const char* clave) {
-    return objeto && clave && *clave && g_escenas.mantenerUnico &&
+    if (!objeto || !clave || !*clave) return false;
+    if (g_escenas.mantenerUnicoOpciones) {
+        return g_escenas.mantenerUnicoOpciones(g_escenas.contexto, objeto,
+                                               clave, false);
+    }
+    return g_escenas.mantenerUnico &&
            g_escenas.mantenerUnico(g_escenas.contexto, objeto, clave);
+}
+
+bool serviciosMantenerObjetoUnicoEntreEscenasOpciones(
+    void* objeto, const char* clave, bool reemplazarCopiasPorNombre) {
+    if (!objeto || !clave || !*clave) return false;
+    if (g_escenas.mantenerUnicoOpciones) {
+        return g_escenas.mantenerUnicoOpciones(
+            g_escenas.contexto, objeto, clave, reemplazarCopiasPorNombre);
+    }
+    if (!reemplazarCopiasPorNombre && g_escenas.mantenerUnico) {
+        return g_escenas.mantenerUnico(g_escenas.contexto, objeto, clave);
+    }
+    return false;
 }
 
 bool serviciosObjetoValido(const void* objeto) {
@@ -378,7 +396,21 @@ const ScriptServices* tablaServicios() {
         SOLO_HILO_PRINCIPAL(serviciosInterfazNativaAlgunBotonSostenido),
         /* .interfazCapaAlgunBotonSostenido = */
         SOLO_HILO_PRINCIPAL(serviciosInterfazCapaAlgunBotonSostenido),
-        /* .version           = */ 26,
+        /* --- v27 (runtime v33): mantenerUnico cross-scene, guardado/carga
+           parcial de DatosPartida por prefijo/mezcla y oyentes reactivos --- */
+        /* .mantenerObjetoUnicoEntreEscenasOpciones = */
+        SOLO_HILO_PRINCIPAL(serviciosMantenerObjetoUnicoEntreEscenasOpciones),
+        /* .partidaGuardarEnUsuarioPorPrefijo = */
+        SOLO_HILO_PRINCIPAL(serviciosPartidaGuardarEnUsuarioPorPrefijo),
+        /* .partidaGuardarEnUsuarioPorPrefijoAsincrono = */
+        SOLO_HILO_PRINCIPAL(serviciosPartidaGuardarEnUsuarioPorPrefijoAsincrono),
+        /* .partidaCargarDeUsuarioOpciones = */
+        SOLO_HILO_PRINCIPAL(serviciosPartidaCargarDeUsuarioOpciones),
+        /* .partidaSuscribirCambio = */
+        SOLO_HILO_PRINCIPAL(serviciosPartidaSuscribirCambio),
+        /* .partidaDesuscribirCambio = */
+        SOLO_HILO_PRINCIPAL(serviciosPartidaDesuscribirCambio),
+        /* .version           = */ 27,
     };
     return &tabla;
 }

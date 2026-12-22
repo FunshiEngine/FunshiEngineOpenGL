@@ -33,6 +33,11 @@ public:
                          const std::string& nombreClase,
                          ComportamientoCargado& salida,
                          std::string& error) override;
+    bool compilarYCargarConOpciones(
+        const std::string& fuente, const std::string& nombreClase,
+        ComportamientoCargado& salida, std::string& error,
+        const OpcionesCompilacionScript& opciones,
+        std::string* warningsOut = nullptr) override;
     bool tieneArtefactoVigente(const std::string& fuente,
                                const std::string& nombreClase) const override;
 

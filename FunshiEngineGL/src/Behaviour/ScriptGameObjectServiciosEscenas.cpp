@@ -379,4 +379,59 @@ int serviciosPartidaGuardarEnUsuarioAsincrono(
         alTerminar, liberar, datos);
 }
 
+bool serviciosPartidaGuardarEnUsuarioPorPrefijo(
+    const char* nombreArchivoRelativo, const char* prefijo) {
+    std::string ruta;
+    if (!resolverRutaGuardadoUsuario(nombreArchivoRelativo, ruta)) return false;
+    const std::string json = DatosPartida::global().serializarJsonPorPrefijo(
+        prefijo ? std::string(prefijo) : std::string());
+    std::lock_guard<std::mutex> lock(mutexGuardadoUsuario());
+    return DatosPartida::escribirTextoAtomico(ruta, json);
+}
+
+int serviciosPartidaGuardarEnUsuarioPorPrefijoAsincrono(
+    const char* nombreArchivoRelativo, const char* prefijo,
+    void (*alTerminar)(void* datos, bool ok),
+    void (*liberar)(void* datos), void* datos) {
+    return despacharGuardadoUsuarioAsincrono(
+        nombreArchivoRelativo,
+        DatosPartida::global().serializarJsonPorPrefijo(
+            prefijo ? std::string(prefijo) : std::string()),
+        alTerminar, liberar, datos);
+}
+
+bool serviciosPartidaCargarDeUsuarioOpciones(
+    const char* nombreArchivoRelativo, bool mezclar) {
+    std::string ruta;
+    if (!resolverRutaGuardadoUsuario(nombreArchivoRelativo, ruta)) return false;
+    std::lock_guard<std::mutex> lock(mutexGuardadoUsuario());
+    return DatosPartida::global().cargar(ruta, mezclar);
+}
+
+std::uint64_t serviciosPartidaSuscribirCambio(
+    const char* claveOPrefijo, bool esPrefijo,
+    void (*cb)(void* datos, const char* clave),
+    void (*liberar)(void* datos), void* datos) {
+    static std::once_flag unaVezPartida;
+    std::call_once(unaVezPartida, [] {
+        ScriptRuntime::alSoltarScript([](const void* instancia) {
+            DatosPartida::global().quitarOyentesDe(instancia);
+        });
+    });
+    if (!claveOPrefijo || !cb) {
+        if (liberar) liberar(datos);
+        return 0;
+    }
+    return DatosPartida::global().suscribirCambio(
+        TareasScript::duenoActual(), claveOPrefijo, esPrefijo,
+        [cb, datos](const std::string& clave) { cb(datos, clave.c_str()); },
+        [liberar, datos]() {
+            if (liberar) liberar(datos);
+        });
+}
+
+bool serviciosPartidaDesuscribirCambio(std::uint64_t id) {
+    return DatosPartida::global().desuscribirCambio(id);
+}
+
 }  // namespace MotorScript

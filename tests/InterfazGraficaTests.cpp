@@ -479,6 +479,70 @@ void probarPrioridadEntradaPorZLocalYScriptServicesV17() {
         check(srv->partidaCargarDeUsuario("async/tras_detener.json") &&
                   srv->partidaNumero("puntos", 0.0) == 123.0,
               "guardado asincrono sobrevive a detenerTodo() sin perderse");
+
+        // SDK v33 (ScriptServices v27): guardado parcial por prefijo, carga con
+        // mezcla y suscripciones reactivas de DatosPartida.
+        check(srv->version >= 27, "ScriptServices alcanza version 27");
+        srv->partidaLimpiar();
+        srv->partidaFijarNumero("prog_puntos", 750.0);
+        srv->partidaFijarTexto("prog_skin", "neon");
+        srv->partidaFijarTexto("efimero_estado", "jugando");
+        check(srv->partidaGuardarEnUsuarioPorPrefijo("perfil_prefijo.json", "prog_"),
+              "partidaGuardarEnUsuarioPorPrefijo escribe subconjunto");
+
+        srv->partidaLimpiar();
+        srv->partidaFijarTexto("efimero_estado", "menu");
+        srv->partidaFijarNumero("prog_puntos", 10.0);
+        check(srv->partidaCargarDeUsuarioOpciones("perfil_prefijo.json", true),
+              "partidaCargarDeUsuarioOpciones(mezclar=true) carga sin borrar claves ajenas");
+        check(std::string(srv->partidaTexto("efimero_estado")) == "menu" &&
+                  srv->partidaNumero("prog_puntos", 0.0) == 750.0 &&
+                  std::string(srv->partidaTexto("prog_skin")) == "neon",
+              "mezclar=true preserva claves efimeras y aplica las del prefijo");
+
+        // Suscripcion reactiva exacta y por prefijo (omitiendo no-op writes).
+        int avisosExactos = 0;
+        int avisosPrefijo = 0;
+        std::string ultimaClavePrefijo;
+        struct ContCambio {
+            int* contador;
+            std::string* ultima;
+        };
+        auto* cExacto = new ContCambio{&avisosExactos, nullptr};
+        auto* cPref = new ContCambio{&avisosPrefijo, &ultimaClavePrefijo};
+        const std::uint64_t idExacto = srv->partidaSuscribirCambio(
+            "prog_puntos", false,
+            [](void* d, const char*) { ++(*static_cast<ContCambio*>(d)->contador); },
+            [](void* d) { delete static_cast<ContCambio*>(d); }, cExacto);
+        const std::uint64_t idPref = srv->partidaSuscribirCambio(
+            "prog_", true,
+            [](void* d, const char* k) {
+                auto* c = static_cast<ContCambio*>(d);
+                ++(*c->contador);
+                if (c->ultima) *c->ultima = k ? k : "";
+            },
+            [](void* d) { delete static_cast<ContCambio*>(d); }, cPref);
+        check(idExacto > 0 && idPref > 0, "partidaSuscribirCambio devuelve ids > 0");
+        // Mismo valor: no debe notificar.
+        srv->partidaFijarNumero("prog_puntos", 750.0);
+        check(avisosExactos == 0 && avisosPrefijo == 0,
+              "fijar el mismo valor no dispara oyentes de cambio");
+        // Valor distinto en clave exacta: dispara ambos.
+        srv->partidaFijarNumero("prog_puntos", 800.0);
+        check(avisosExactos == 1 && avisosPrefijo == 1 &&
+                  ultimaClavePrefijo == "prog_puntos",
+              "cambio real dispara oyente exacto y por prefijo");
+        // Otra clave con mismo prefijo: solo dispara prefijo, no exacto.
+        srv->partidaFijarTexto("prog_skin", "cyber");
+        check(avisosExactos == 1 && avisosPrefijo == 2 &&
+                  ultimaClavePrefijo == "prog_skin",
+              "clave hermana dispara solo prefijo y no exacto");
+        check(srv->partidaDesuscribirCambio(idExacto) &&
+                  srv->partidaDesuscribirCambio(idPref),
+              "partidaDesuscribirCambio da de baja ambos oyentes");
+        srv->partidaFijarNumero("prog_puntos", 900.0);
+        check(avisosExactos == 1 && avisosPrefijo == 2,
+              "tras desuscribir ya no llegan mas notificaciones");
 #ifdef _WIN32
         _putenv_s("FUNSHI_SAVE_DIR", "");
 #else

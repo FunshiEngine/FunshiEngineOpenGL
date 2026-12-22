@@ -347,6 +347,9 @@ void GameScene::limpiarRuntimeSimulacion(bool finPartida) {
         persistentesUnicosEscena_.clear();
         FunshiRed::RedScripts::global().desconectar();
         FunshiRed::RedScripts::global().quitarDe(nullptr);
+        // Quitar oyentes de DatosPartida ANTES de limpiar para no invocar
+        // scripts durante el apagado de Play.
+        DatosPartida::global().quitarOyentesDe(nullptr);
         // Los datos de la partida duran lo que dura el juego.
         DatosPartida::global().limpiar();
         AvisosEscenaScript::global().quitarDe(nullptr);
