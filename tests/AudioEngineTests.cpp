@@ -354,6 +354,49 @@ void probarCierreConMusicaActiva() {
     (void)llamadasFinales;
 }
 
+void probarEstadoMusicaInmediatoSinEsperarPila() {
+    std::cout << "[AudioEngine] Estado inmediato musicaSonando/musicaActual\n";
+    auto tempDir = std::filesystem::temp_directory_path() / "funshi_audio_race_test";
+    std::filesystem::create_directories(tempDir);
+    const std::string tema = (tempDir / "tema.wav").string();
+    {
+        std::ofstream f(tema, std::ios::binary);
+        f << "RIFF";
+    }
+    {
+        auto backend = std::make_unique<BackendFalso>();
+        AudioEngine motor(std::move(backend));
+        motor.esperarPilaVacia();
+
+        // Sin esperarPilaVacia(): reproducirMusica proyecta estado al instante.
+        CHECK(motor.reproducirMusica(tema, 0.8f, 0.5f, true),
+              "reproducirMusica devuelve true para archivo existente");
+        CHECK(motor.musicaSonando(),
+              "musicaSonando() es true inmediatamente tras reproducirMusica");
+        CHECK(motor.musicaActual() == tema,
+              "musicaActual() refleja la pista inmediatamente tras reproducirMusica");
+
+        // Un comando SFX encolado antes/despues no debe limpiar musicaPendiente.
+        motor.reproducir(tema, 0.5f, false);
+        motor.actualizarMusica(0.1f);
+        motor.esperarPilaVacia();
+        CHECK(motor.musicaSonando(),
+              "musicaSonando() sigue true tras procesar cola con SFX intercalado");
+
+        // Sin esperarPilaVacia(): detenerMusica(0.0f) proyecta estado al instante.
+        motor.detenerMusica(0.0f);
+        CHECK(!motor.musicaSonando(),
+              "musicaSonando() es false inmediatamente tras detenerMusica(0)");
+        CHECK(motor.musicaActual().empty(),
+              "musicaActual() queda vacio inmediatamente tras detenerMusica(0)");
+        motor.esperarPilaVacia();
+        CHECK(!motor.musicaSonando(),
+              "musicaSonando() se mantiene false tras procesar DetenerMusica");
+    }
+    std::error_code ec;
+    std::filesystem::remove_all(tempDir, ec);
+}
+
 }  // namespace
 
 int main() {
@@ -364,6 +407,7 @@ int main() {
     probarColaMusica();
     probarFundidoBucleYEstadoMusica();
     probarCierreConMusicaActiva();
+    probarEstadoMusicaInmediatoSinEsperarPila();
     std::cout << "Pruebas: " << total << ", fallos: " << fallos << std::endl;
     if (fallos == 0) std::cout << "AUDIO ENGINE TESTS OK" << std::endl;
     return fallos == 0 ? 0 : 1;

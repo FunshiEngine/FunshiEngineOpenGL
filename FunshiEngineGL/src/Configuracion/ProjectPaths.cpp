@@ -333,7 +333,7 @@ std::string directorioGuardadoJuego(const std::string& nombreJuego) {
         std::error_code ec;
         fs::path p = fs::u8path(envSave);
         if (!p.is_absolute()) p = fs::absolute(p, ec);
-        return ec ? std::string(envSave) : p.lexically_normal().string();
+        return ec ? std::string(envSave) : p.lexically_normal().u8string();
     }
     const std::string elegido =
         !nombreJuego.empty() ? nombreJuego : nombreJuegoGuardado();
@@ -341,7 +341,7 @@ std::string directorioGuardadoJuego(const std::string& nombreJuego) {
     std::string base = directorioDatosUsuario();
     if (base.empty()) base = baseResuelta();
     if (base.empty()) base = ".";
-    return (fs::u8path(base) / "Saves" / subcarpeta).lexically_normal().string();
+    return (fs::u8path(base) / "Saves" / subcarpeta).lexically_normal().u8string();
 }
 
 std::string directorioFunshiHome() {

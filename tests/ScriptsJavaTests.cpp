@@ -482,7 +482,19 @@ const ScriptServices* tablaServicios() {
         [](const void* ig, const char* capa) {
             return ig != nullptr && capa != nullptr && *capa != '\0';
         },
-        26,  // version
+        // --- v27 (runtime v33): mantenerUnico entre escenas con opciones y
+        // guardado/carga parcial de la partida ---
+        [](void* obj, const char* clave, bool) {
+            if (!obj || !clave || *clave == '\0') return false;
+            objetoPersistenteStub = true;
+            return true;
+        },
+        &serviciosPartidaGuardarEnUsuarioPorPrefijo,
+        &serviciosPartidaGuardarEnUsuarioPorPrefijoAsincrono,
+        &serviciosPartidaCargarDeUsuarioOpciones,
+        &serviciosPartidaSuscribirCambio,
+        &serviciosPartidaDesuscribirCambio,
+        27,  // version
     };
     return &servicios;
 }

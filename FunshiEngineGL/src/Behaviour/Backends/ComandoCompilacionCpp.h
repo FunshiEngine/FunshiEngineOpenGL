@@ -166,6 +166,8 @@ struct DatosComando {
     std::string dirSrc;     // carpeta de cabeceras del motor; vacia si no hay
     std::string dirObjetos; // solo MSVC (/Fo)
     std::string artefacto;  // .so/.dll/.dylib de salida
+    bool habilitarWarnings = false;
+    bool warningsComoErrores = false;
 };
 
 // Argumentos del proceso hijo (H-3 nivel 2): SIN shell, SIN citar y SIN el
@@ -199,6 +201,16 @@ argumentosCompilacion(const DatosComando& datos) {
     if (!datos.dirSrc.empty())
         argv.push_back((familia == Familia::Msvc ? "/I" : "-I") +
                        datos.dirSrc);
+    if (datos.habilitarWarnings || datos.warningsComoErrores) {
+        if (familia == Familia::Msvc) {
+            argv.push_back("/W4");
+            if (datos.warningsComoErrores) argv.push_back("/WX");
+        } else {
+            argv.push_back("-Wall");
+            argv.push_back("-Wextra");
+            if (datos.warningsComoErrores) argv.push_back("-Werror");
+        }
+    }
     argv.push_back(datos.fuente);
     if (familia == Familia::Msvc) {
         if (!datos.dirObjetos.empty())

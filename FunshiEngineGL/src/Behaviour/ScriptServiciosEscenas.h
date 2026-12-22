@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace MotorScript {
 
 struct AvisoEscenaScript;
@@ -53,5 +55,18 @@ int serviciosPartidaGuardarEnUsuarioAsincrono(
     const char* nombreArchivoRelativo,
     void (*alTerminar)(void* datos, bool ok),
     void (*liberar)(void* datos), void* datos);
+bool serviciosPartidaGuardarEnUsuarioPorPrefijo(
+    const char* nombreArchivoRelativo, const char* prefijo);
+int serviciosPartidaGuardarEnUsuarioPorPrefijoAsincrono(
+    const char* nombreArchivoRelativo, const char* prefijo,
+    void (*alTerminar)(void* datos, bool ok),
+    void (*liberar)(void* datos), void* datos);
+bool serviciosPartidaCargarDeUsuarioOpciones(
+    const char* nombreArchivoRelativo, bool mezclar);
+std::uint64_t serviciosPartidaSuscribirCambio(
+    const char* claveOPrefijo, bool esPrefijo,
+    void (*cb)(void* datos, const char* clave),
+    void (*liberar)(void* datos), void* datos);
+bool serviciosPartidaDesuscribirCambio(std::uint64_t id);
 
 }  // namespace MotorScript

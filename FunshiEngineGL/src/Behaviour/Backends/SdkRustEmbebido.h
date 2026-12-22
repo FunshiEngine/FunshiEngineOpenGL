@@ -293,6 +293,27 @@ pub struct ScriptServices {
     ) -> c_int,
     pub interfaz_nativa_algun_boton_sostenido: extern "C" fn(*const c_void) -> bool,
     pub interfaz_capa_algun_boton_sostenido: extern "C" fn(*const c_void, *const c_char) -> bool,
+    // v27: mantenerUnico cross-scene, guardado/carga parcial por prefijo/mezcla y oyentes reactivos.
+    pub mantener_objeto_unico_entre_escenas_opciones:
+        extern "C" fn(*mut c_void, *const c_char, bool) -> bool,
+    pub partida_guardar_en_usuario_por_prefijo:
+        extern "C" fn(*const c_char, *const c_char) -> bool,
+    pub partida_guardar_en_usuario_por_prefijo_asincrono: extern "C" fn(
+        *const c_char,
+        *const c_char,
+        Option<extern "C" fn(*mut c_void, bool)>,
+        Option<extern "C" fn(*mut c_void)>,
+        *mut c_void,
+    ) -> c_int,
+    pub partida_cargar_de_usuario_opciones: extern "C" fn(*const c_char, bool) -> bool,
+    pub partida_suscribir_cambio: extern "C" fn(
+        *const c_char,
+        bool,
+        extern "C" fn(*mut c_void, *const c_char),
+        Option<extern "C" fn(*mut c_void)>,
+        *mut c_void,
+    ) -> u64,
+    pub partida_desuscribir_cambio: extern "C" fn(u64) -> bool,
     pub version: c_int,
 }
 
@@ -470,9 +491,31 @@ impl Escenas {
 
     /// Marca una instancia persistente con clave unica.
     pub fn mantener_unico(&self, entidad: Entidad, clave: &str) -> bool {
-        if !self.v26() || !entidad.valida() || clave.is_empty() { return false; }
+        self.mantener_unico_con_opciones(entidad, clave, false)
+    }
+
+    /// Marca una instancia persistente con clave unica; con
+    /// `reemplazar_copias_por_nombre = true` descarta copias con el mismo nombre
+    /// en cualquier escena destino antes de restaurar la instancia persistente.
+    pub fn mantener_unico_con_opciones(
+        &self,
+        entidad: Entidad,
+        clave: &str,
+        reemplazar_copias_por_nombre: bool,
+    ) -> bool {
+        if !entidad.valida() || clave.is_empty() || self.srv.is_null() { return false; }
         let c = cadena(clave);
-        unsafe { ((*self.srv).mantener_objeto_unico_entre_escenas)(entidad.ptr, c.as_ptr()) }
+        unsafe {
+            if (*self.srv).version >= 27 {
+                ((*self.srv).mantener_objeto_unico_entre_escenas_opciones)(
+                    entidad.ptr, c.as_ptr(), reemplazar_copias_por_nombre,
+                )
+            } else if !reemplazar_copias_por_nombre && (*self.srv).version >= 26 {
+                ((*self.srv).mantener_objeto_unico_entre_escenas)(entidad.ptr, c.as_ptr())
+            } else {
+                false
+            }
+        }
     }
 
     pub fn es_persistente(&self, entidad: Entidad) -> bool {
@@ -735,9 +778,51 @@ impl Partida {
         unsafe { ((*self.srv).partida_guardar_en_usuario)(r.as_ptr()) }
     }
     pub fn cargar_de_usuario(&self, nombre_archivo_relativo: &str) -> bool {
-        if self.srv.is_null() || unsafe { (*self.srv).version } < 26 { return false; }
+        self.cargar_de_usuario_con_opciones(nombre_archivo_relativo, false)
+    }
+    pub fn guardar_en_usuario_por_prefijo(&self, nombre_archivo_relativo: &str, prefijo: &str) -> bool {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 27 { return false; }
+        let (r, p) = (cadena(nombre_archivo_relativo), cadena(prefijo));
+        unsafe { ((*self.srv).partida_guardar_en_usuario_por_prefijo)(r.as_ptr(), p.as_ptr()) }
+    }
+    pub fn cargar_de_usuario_con_opciones(&self, nombre_archivo_relativo: &str, mezclar: bool) -> bool {
+        if self.srv.is_null() { return false; }
         let r = cadena(nombre_archivo_relativo);
-        unsafe { ((*self.srv).partida_cargar_de_usuario)(r.as_ptr()) }
+        unsafe {
+            if (*self.srv).version >= 27 {
+                ((*self.srv).partida_cargar_de_usuario_opciones)(r.as_ptr(), mezclar)
+            } else if !mezclar && (*self.srv).version >= 26 {
+                ((*self.srv).partida_cargar_de_usuario)(r.as_ptr())
+            } else {
+                false
+            }
+        }
+    }
+    pub fn al_cambiar<F: FnMut(&str) + 'static>(&self, clave: &str, f: F) -> u64 {
+        self.suscribir_cambio(clave, false, Box::new(f))
+    }
+    pub fn al_cambiar_prefijo<F: FnMut(&str) + 'static>(&self, prefijo: &str, f: F) -> u64 {
+        self.suscribir_cambio(prefijo, true, Box::new(f))
+    }
+    pub fn desuscribir_cambio(&self, id: u64) -> bool {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 27 || id == 0 { return false; }
+        unsafe { ((*self.srv).partida_desuscribir_cambio)(id) }
+    }
+    fn suscribir_cambio(&self, patron: &str, es_prefijo: bool, f: Box<dyn FnMut(&str)>) -> u64 {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 27 { return 0; }
+        extern "C" fn llamar(d: *mut c_void, clave: *const c_char) {
+            let f = unsafe { &mut *(d as *mut Box<dyn FnMut(&str)>) };
+            let c = texto_c(clave);
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&c)));
+        }
+        extern "C" fn liberar(d: *mut c_void) {
+            drop(unsafe { Box::from_raw(d as *mut Box<dyn FnMut(&str)>) });
+        }
+        let p = cadena(patron);
+        let d = Box::into_raw(Box::new(f)) as *mut c_void;
+        unsafe {
+            ((*self.srv).partida_suscribir_cambio)(p.as_ptr(), es_prefijo, llamar, Some(liberar), d)
+        }
     }
 }
 

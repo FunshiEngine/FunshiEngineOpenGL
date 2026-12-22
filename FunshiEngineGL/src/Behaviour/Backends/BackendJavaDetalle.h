@@ -556,6 +556,21 @@ jboolean nativoInterfazNativaAlgunBotonSostenido(JNIEnv*, jclass,
                                                  jlong interfaz);
 jboolean nativoInterfazCapaAlgunBotonSostenido(JNIEnv* env, jclass, jlong ig,
                                                jstring idCapa);
+jboolean nativoMantenerObjetoUnicoEntreEscenasOpciones(
+    JNIEnv* env, jclass, jlong objeto, jstring clave,
+    jboolean reemplazarCopiasPorNombre);
+jboolean nativoPartidaGuardarEnUsuarioPorPrefijo(JNIEnv* env, jclass,
+                                                 jstring nombreArchivoRelativo,
+                                                 jstring prefijo);
+jint nativoPartidaGuardarEnUsuarioPorPrefijoAsincrono(
+    JNIEnv* env, jclass, jstring nombreArchivoRelativo, jstring prefijo,
+    jobject alTerminar);
+jboolean nativoPartidaCargarDeUsuarioOpciones(JNIEnv* env, jclass,
+                                              jstring nombreArchivoRelativo,
+                                              jboolean mezclar);
+jlong nativoPartidaSuscribirCambio(JNIEnv* env, jclass, jstring claveOPrefijo,
+                                   jboolean esPrefijo, jobject oyente);
+jboolean nativoPartidaDesuscribirCambio(JNIEnv*, jclass, jlong id);
 bool registrarNativos(const std::string& clasesDir, std::string& error);
 bool asegurarSdkJavaCompilado(std::string& clasesDirOut,
                               std::string& sdkDirOut,
