@@ -1706,6 +1706,7 @@ add_executable(sombras-tests
     ${SRC_DIR}/Objetos/Componentes/Sombras/Sombras.cpp
     ${SRC_DIR}/Rendering/Sombras/MapaSombras.cpp
     ${SRC_DIR}/Rendering/Escena/DescarteObjetos.cpp
+    ${SRC_DIR}/Rendering/Escena/OrdenDibujo.cpp
     ${FUNSHI_TESTS_CI_DIR}/SombrasTests.cpp ${FUNSHI_TESTS_CI_DIR}/SombrasTests2.cpp
     ${FUNSHI_TESTS_CI_DIR}/SombrasTests3.cpp
 )

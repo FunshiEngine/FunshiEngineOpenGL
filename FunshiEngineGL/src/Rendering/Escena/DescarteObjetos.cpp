@@ -106,4 +106,10 @@ bool DescarteObjetos::descartar(const glm::vec3& mn, const glm::vec3& mx,
     return false;
 }
 
+float distanciaMasLejana(const glm::vec3& punto, const glm::vec3& minimo,
+                         const glm::vec3& maximo) {
+    const glm::vec3 lejos = glm::max(glm::abs(punto - minimo), glm::abs(punto - maximo));
+    return glm::length(lejos);
+}
+
 }  // namespace Rendering

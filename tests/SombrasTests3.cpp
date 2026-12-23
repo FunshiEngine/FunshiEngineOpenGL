@@ -20,6 +20,7 @@
 // el mundo, distancia y tamano minimo en pantalla.
 #include "SombrasTestsDetalle.h"
 #include "../FunshiEngineGL/src/Rendering/Escena/DescarteObjetos.h"
+#include "../FunshiEngineGL/src/Rendering/Escena/OrdenDibujo.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -119,4 +120,42 @@ void testDistanciaYTamano() {
     const DescarteObjetos d4(kVista, orto, 720, tamano);
     CHECK(!descarta(d4, glm::vec3(-0.01f, -0.01f, -0.01f), glm::vec3(0.01f, 0.01f, 0.01f)),
           "en ortografica no se descarta por tamano");
+}
+
+// Orden del cuadro: opacos por tramo de distancia, material y de adelante
+// hacia atras; transparentes al final, de atras hacia adelante.
+void testOrdenDeDibujo() {
+    using Rendering::ClaveDibujo;
+    int matA = 0, matB = 0;
+    std::vector<ClaveDibujo> claves = {
+        {true, 5.0f, &matA, 0},   // transparente cerca
+        {false, 9.0f, &matA, 1},  // opaco lejos (tramo 8-16)
+        {false, 3.0f, &matB, 2},  // opaco cerca (tramo 2-4)
+        {true, 20.0f, &matA, 3},  // transparente lejos
+        {false, 2.5f, &matA, 4},  // mismo tramo que el 2, otro material
+        {false, 3.5f, &matA, 5},  // mismo tramo y material que el 4
+    };
+    Rendering::ordenarDibujos(claves);
+    std::vector<std::size_t> orden;
+    for (const ClaveDibujo& c : claves) orden.push_back(c.indice);
+
+    CHECK(!claves[0].transparente && !claves[3].transparente && claves[4].transparente &&
+              claves[5].transparente,
+          "los opacos van antes que todos los transparentes");
+    CHECK(orden[4] == 3 && orden[5] == 0,
+          "los transparentes van de atras hacia adelante");
+    CHECK(orden[3] == 1, "un opaco de un tramo mas lejano va despues");
+    const bool aJuntos = (orden[0] == 4 && orden[1] == 5) || (orden[1] == 4 && orden[2] == 5);
+    CHECK(aJuntos, "dentro del tramo, los del mismo material van juntos y de adelante hacia atras");
+
+    std::vector<ClaveDibujo> iguales = {{false, 1.0f, &matA, 2}, {false, 1.0f, &matA, 0},
+                                        {false, 1.0f, &matA, 1}};
+    Rendering::ordenarDibujos(iguales);
+    CHECK(iguales[0].indice == 0 && iguales[1].indice == 1 && iguales[2].indice == 2,
+          "con todo igual se respeta el orden de la jerarquia");
+
+    CHECK(std::fabs(Rendering::distanciaMasLejana(glm::vec3(0.f), glm::vec3(-1.f, 0.f, 0.f),
+                                                  glm::vec3(3.f, 4.f, 0.f)) -
+                    5.0f) < 1e-5f,
+          "la esquina mas lejana de la caja");
 }
