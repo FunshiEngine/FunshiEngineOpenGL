@@ -18,9 +18,15 @@
 */
 #include "OrdenDibujo.h"
 
+#include "../../Objetos/Componentes/Render/IMaterial.h"
+
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <functional>
+#include <map>
+#include <tuple>
 
 namespace Rendering {
 
@@ -49,6 +55,60 @@ void ordenarDibujos(std::vector<ClaveDibujo>& claves) {
                   if (a.distancia != b.distancia) return a.distancia < b.distancia;
                   return a.indice < b.indice;
               });
+}
+
+void mezclarFirma(std::size_t& firma, std::size_t valor) {
+    firma ^= valor + static_cast<std::size_t>(0x9e3779b97f4a7c15ull) + (firma << 6) +
+             (firma >> 2);
+}
+
+void mezclarFirma(std::size_t& firma, const float* valores, int cantidad) {
+    for (int i = 0; i < cantidad; ++i) {
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &valores[i], sizeof(bits));
+        mezclarFirma(firma, bits);
+    }
+}
+
+void mezclarFirmaMaterial(std::size_t& firma, const IMaterial& m) {
+    mezclarFirma(firma, m.getAmbient(), 4);
+    mezclarFirma(firma, m.getDiffuse(), 4);
+    mezclarFirma(firma, m.getSpecular(), 4);
+    mezclarFirma(firma, m.getEmission(), 4);
+    const float brillo = m.getShininess();
+    mezclarFirma(firma, &brillo, 1);
+    mezclarFirma(firma, m.getUvScale(), 2);
+    mezclarFirma(firma, m.getUvOffset(), 2);
+    const std::hash<std::string> h;
+    mezclarFirma(firma, h(m.getDiffuseMapPath()));
+    mezclarFirma(firma, h(m.getSpecularMapPath()));
+    mezclarFirma(firma, h(m.getNormalMapPath()));
+    mezclarFirma(firma, h(m.getEmissionMapPath()));
+    mezclarFirma(firma, m.esDobleCara() ? 1u : 0u);
+}
+
+std::vector<std::vector<std::size_t>> agruparInstancias(
+    const std::vector<ClaveInstancia>& claves) {
+    std::vector<std::vector<std::size_t>> grupos;
+    grupos.reserve(claves.size());
+    // Posicion del grupo abierto para cada (malla, firma, espejado).
+    std::map<std::tuple<const void*, std::size_t, bool>, std::size_t> abiertos;
+    for (std::size_t i = 0; i < claves.size(); ++i) {
+        const ClaveInstancia& c = claves[i];
+        if (!c.candidata) {
+            grupos.push_back({i});
+            continue;
+        }
+        const auto clave = std::make_tuple(c.malla, c.firmaMaterial, c.espejada);
+        const auto it = abiertos.find(clave);
+        if (it == abiertos.end()) {
+            abiertos.emplace(clave, grupos.size());
+            grupos.push_back({i});
+        } else {
+            grupos[it->second].push_back(i);
+        }
+    }
+    return grupos;
 }
 
 }  // namespace Rendering

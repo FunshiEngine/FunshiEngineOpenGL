@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MeshRendererDetalle.h"
+#include "../Escena/OrdenDibujo.h"
 
 #include <cstring>
 
@@ -82,6 +83,48 @@ const IMaterial* MeshRenderer::materialPrincipal(GameObject* contexto,
     return materialDeRegion(contexto, mesh->subMallas.front().nombreMaterial);
 }
 
+bool MeshRenderer::puedeInstanciar(const Mesh* mesh) const {
+    return backend_ && backend_->soportaInstanciado() && mesh && !mesh->hasSkinning();
+}
+
+bool MeshRenderer::renderMeshInstanciada(GameObject* contexto, const Mesh* mesh,
+                                         const float* modelos, unsigned int cantidad,
+                                         const float view[16], const float projection[16],
+                                         float distanciaLejana) {
+    if (!puedeInstanciar(mesh) || !modelos || cantidad == 0) return false;
+    // La primera matriz decide el frente (todas las copias tienen el mismo
+    // signo de determinante: el agrupado las separa).
+    return renderMesh(contexto, mesh, modelos, view, projection,
+                      [this, contexto](const std::string& nombreRegion) {
+                          return materialDeRegion(contexto, nombreRegion);
+                      },
+                      distanciaLejana, modelos, cantidad);
+}
+
+std::size_t MeshRenderer::firmaMateriales(GameObject* contexto, const Mesh* mesh) const {
+    std::size_t firma = static_cast<std::size_t>(1469598103934665603ull);
+    auto region = [&](const std::string& nombre) {
+        if (const IMaterial* m = materialDeRegion(contexto, nombre)) {
+            Rendering::mezclarFirma(firma, 1u);
+            Rendering::mezclarFirmaMaterial(firma, *m);
+        } else if (Color* color = contexto ? contexto->getComponent<Color>() : nullptr) {
+            Rendering::mezclarFirma(firma, 2u);
+            Rendering::mezclarFirma(firma, color->getColor(), 4);
+        } else {
+            Rendering::mezclarFirma(firma, 3u);
+        }
+    };
+    if (!mesh || mesh->subMallas.empty()) {
+        region("");
+    } else {
+        for (const SubMalla& r : mesh->subMallas) {
+            if (r.indiceCantidad == 0) continue;
+            region(r.nombreMaterial);
+        }
+    }
+    return firma;
+}
+
 bool MeshRenderer::esTransparente(GameObject* contexto, const Mesh* mesh) const {
     if (!mesh || mesh->subMallas.empty())
         return alfaDifuso(contexto, materialDeRegion(contexto, "")) < 1.0f;
@@ -108,7 +151,9 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
                               const float modelo[16], const float view[16],
                               const float projection[16],
                               const ProveedorMaterial& proveedor,
-                              float distanciaLejana) {
+                              float distanciaLejana, const float* modelosInstancias,
+                              unsigned int cantidadInstancias) {
+    const bool instanciado = modelosInstancias && cantidadInstancias > 0;
     if (!inicializar()) return false;
 
     // Sin malla, vacia o sin normales no hay nada que pintar. Ya no existe el
@@ -173,6 +218,7 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
     } else {
         shader_->setInt("uUseSkinning", 0);
     }
+    shader_->setInt("uInstanciado", instanciado ? 1 : 0);
 
     // El relleno de poligonos es el unico estado valido en un contexto core
     // (no hay glPolygonMode) y el depth test ya lo activa applyBaseState().
@@ -212,7 +258,10 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
         enlazarTexturasSombra();
         carasDe(material);
         mezclaDe(material);
-        gpu->draw();
+        if (instanciado)
+            gpu->drawInstanciado(modelosInstancias, cantidadInstancias);
+        else
+            gpu->draw();
     } else {
         for (const SubMalla& region : mesh->subMallas) {
             if (region.indiceCantidad == 0) continue;
@@ -222,7 +271,11 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
             enlazarTexturasSombra();
             carasDe(material);
             mezclaDe(material);
-            gpu->draw(region.indiceInicio, region.indiceCantidad);
+            if (instanciado)
+                gpu->drawInstanciado(modelosInstancias, cantidadInstancias, region.indiceInicio,
+                                     region.indiceCantidad);
+            else
+                gpu->draw(region.indiceInicio, region.indiceCantidad);
         }
     }
 

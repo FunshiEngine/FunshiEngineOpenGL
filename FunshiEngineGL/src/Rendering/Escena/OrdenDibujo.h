@@ -22,6 +22,8 @@
 #include <cstddef>
 #include <vector>
 
+class IMaterial;
+
 namespace Rendering {
 
 // Una malla visible del cuadro, con lo que hace falta para ordenarla.
@@ -42,6 +44,32 @@ struct ClaveDibujo {
 // - transparentes al final, de atras hacia adelante, para que se mezclen
 //   sobre lo que ya esta dibujado.
 void ordenarDibujos(std::vector<ClaveDibujo>& claves);
+
+// Mezcla en `firma` los valores con que se dibuja un material: colores,
+// brillo, UV, rutas de textura y doble cara. Dos materiales distintos con los
+// mismos valores dan la misma firma (se pueden dibujar juntos).
+void mezclarFirmaMaterial(std::size_t& firma, const IMaterial& material);
+// Mezcla un valor cualquiera en la firma.
+void mezclarFirma(std::size_t& firma, std::size_t valor);
+void mezclarFirma(std::size_t& firma, const float* valores, int cantidad);
+
+// Una malla visible, ya en orden de dibujo, vista desde el instanciado.
+struct ClaveInstancia {
+    // false: se dibuja sola (transparente, con huesos, seleccionada...).
+    bool candidata = false;
+    const void* malla = nullptr;
+    // Firma de los valores de material de cada region.
+    std::size_t firmaMaterial = 0;
+    // Matriz con determinante negativo: el frente de las caras cambia.
+    bool espejada = false;
+};
+
+// Junta las mallas que se pueden dibujar en una sola llamada: candidatas con
+// la misma malla, firma y espejado. Devuelve los grupos (posiciones en
+// `claves`) en el orden de su primer miembro; cada grupo conserva el orden de
+// sus miembros. Las que no se juntan con ninguna quedan en un grupo propio.
+std::vector<std::vector<std::size_t>> agruparInstancias(
+    const std::vector<ClaveInstancia>& claves);
 
 }  // namespace Rendering
 

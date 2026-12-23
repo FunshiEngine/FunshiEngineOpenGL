@@ -134,34 +134,86 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
         }
     };
 
-    if (!cfg.ordenarObjetos || !meshRenderer_) {
+    const bool instanciar = cfg.instanciado && meshRenderer_ && backend_.soportaInstanciado();
+    if ((!cfg.ordenarObjetos && !instanciar) || !meshRenderer_) {
         recorrer(true, true);
     } else {
-        // Orden del cuadro: se juntan las mallas visibles, se ordenan
-        // (opacos cerca primero y por material, transparentes al final de
-        // atras hacia adelante) y despues van los marcadores de depuracion.
+        // Se juntan las mallas visibles del cuadro. Con el orden prendido se
+        // ordenan (opacos cerca primero y por material, transparentes al
+        // final de atras hacia adelante); con el instanciado, las copias
+        // iguales se dibujan en una sola llamada en el lugar de la primera.
+        // Los marcadores de depuracion van despues de todas las mallas.
         std::vector<MallaPendiente> pendientes;
         pendientes_ = &pendientes;
         recorrer(true, false);
         pendientes_ = nullptr;
 
-        std::vector<Rendering::ClaveDibujo> claves;
-        claves.reserve(pendientes.size());
+        std::vector<std::uint8_t> transparente(pendientes.size(), 0);
+        std::vector<std::size_t> orden(pendientes.size());
         for (std::size_t i = 0; i < pendientes.size(); ++i) {
-            const MallaPendiente& p = pendientes[i];
-            Rendering::ClaveDibujo clave;
-            clave.transparente = meshRenderer_->esTransparente(p.objeto, p.malla);
-            clave.distancia = p.distanciaCentro;
-            clave.material = meshRenderer_->materialPrincipal(p.objeto, p.malla);
-            clave.indice = i;
-            claves.push_back(clave);
+            orden[i] = i;
+            transparente[i] =
+                meshRenderer_->esTransparente(pendientes[i].objeto, pendientes[i].malla) ? 1 : 0;
         }
-        Rendering::ordenarDibujos(claves);
-        for (const Rendering::ClaveDibujo& clave : claves) {
-            const MallaPendiente& p = pendientes[clave.indice];
-            meshRenderer_->intentarRenderMesh(p.objeto, p.malla, p.modelo, view, projection,
-                                              ctx.deltaTime, p.distanciaLejana);
-            Rendering::Estadisticas::global().registrarObjetoDibujado();
+        if (cfg.ordenarObjetos) {
+            std::vector<Rendering::ClaveDibujo> claves;
+            claves.reserve(pendientes.size());
+            for (std::size_t i = 0; i < pendientes.size(); ++i) {
+                const MallaPendiente& p = pendientes[i];
+                Rendering::ClaveDibujo clave;
+                clave.transparente = transparente[i] != 0;
+                clave.distancia = p.distanciaCentro;
+                clave.material = meshRenderer_->materialPrincipal(p.objeto, p.malla);
+                clave.indice = i;
+                claves.push_back(clave);
+            }
+            Rendering::ordenarDibujos(claves);
+            for (std::size_t k = 0; k < claves.size(); ++k) orden[k] = claves[k].indice;
+        }
+
+        std::vector<std::vector<std::size_t>> grupos;
+        if (instanciar) {
+            std::vector<Rendering::ClaveInstancia> claves(orden.size());
+            for (std::size_t k = 0; k < orden.size(); ++k) {
+                const MallaPendiente& p = pendientes[orden[k]];
+                Rendering::ClaveInstancia& c = claves[k];
+                c.candidata = !transparente[orden[k]] && p.objeto != ctx.selectedObject &&
+                              meshRenderer_->puedeInstanciar(p.malla);
+                if (!c.candidata) continue;
+                c.malla = p.malla;
+                c.firmaMaterial = meshRenderer_->firmaMateriales(p.objeto, p.malla);
+                c.espejada = glm::determinant(glm::mat3(glm::make_mat4(p.modelo))) < 0.0f;
+            }
+            grupos = Rendering::agruparInstancias(claves);
+        } else {
+            grupos.reserve(orden.size());
+            for (std::size_t k = 0; k < orden.size(); ++k) grupos.push_back({k});
+        }
+
+        std::vector<float> modelos;
+        for (const std::vector<std::size_t>& grupo : grupos) {
+            const MallaPendiente& primero = pendientes[orden[grupo.front()]];
+            if (grupo.size() == 1) {
+                meshRenderer_->intentarRenderMesh(primero.objeto, primero.malla, primero.modelo,
+                                                  view, projection, ctx.deltaTime,
+                                                  primero.distanciaLejana);
+                Rendering::Estadisticas::global().registrarObjetoDibujado();
+                continue;
+            }
+            modelos.clear();
+            float lejana = 0.0f;
+            for (std::size_t k : grupo) {
+                const MallaPendiente& p = pendientes[orden[k]];
+                modelos.insert(modelos.end(), p.modelo, p.modelo + 16);
+                lejana = (lejana < 0.0f || p.distanciaLejana < 0.0f)
+                             ? -1.0f
+                             : std::max(lejana, p.distanciaLejana);
+            }
+            meshRenderer_->renderMeshInstanciada(primero.objeto, primero.malla, modelos.data(),
+                                                 static_cast<unsigned int>(grupo.size()), view,
+                                                 projection, lejana);
+            for (std::size_t n = 0; n < grupo.size(); ++n)
+                Rendering::Estadisticas::global().registrarObjetoDibujado();
         }
         recorrer(false, true);
     }

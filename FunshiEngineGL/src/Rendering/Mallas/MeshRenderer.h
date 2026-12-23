@@ -129,6 +129,19 @@ public:
     const IMaterial* materialPrincipal(GameObject* contexto, const Mesh* mesh) const;
     bool esTransparente(GameObject* contexto, const Mesh* mesh) const;
 
+    // Instanciado: dibuja la malla una vez por cada matriz de `modelos` (16
+    // floats por copia) en una sola llamada por region, con el material que
+    // resuelve `contexto` (todas las copias comparten la firma de material).
+    // false si el backend no lo soporta o la malla tiene huesos.
+    bool puedeInstanciar(const Mesh* mesh) const;
+    bool renderMeshInstanciada(GameObject* contexto, const Mesh* mesh, const float* modelos,
+                               unsigned int cantidad, const float view[16],
+                               const float projection[16], float distanciaLejana);
+    // Firma de los valores con que se dibuja una region (colores, brillo, UV,
+    // texturas, doble cara): dos objetos con la misma firma por region se
+    // pueden dibujar juntos.
+    std::size_t firmaMateriales(GameObject* contexto, const Mesh* mesh) const;
+
     // Dibuja una malla con un material concreto (no resuelto por region) en las
     // matrices dadas. Es el camino de la vista previa de un material: la esfera
     // de muestra se dibuja con el material que se esta editando, sin las
@@ -249,7 +262,9 @@ private:
                     const float modelo[16], const float view[16],
                     const float projection[16],
                     const ProveedorMaterial& proveedor,
-                    float distanciaLejana = -1.0f);
+                    float distanciaLejana = -1.0f,
+                    const float* modelosInstancias = nullptr,
+                    unsigned int cantidadInstancias = 0);
     // Material de una region resuelto con el objeto como contexto.
     const IMaterial* materialDeRegion(GameObject* contexto,
                                       const std::string& nombreRegion) const;

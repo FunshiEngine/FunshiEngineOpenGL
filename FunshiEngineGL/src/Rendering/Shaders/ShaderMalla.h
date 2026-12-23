@@ -24,8 +24,10 @@
 
 // Atributos: 0 = posicion (vec3), 1 = normal (vec3), 2 = uv (vec2),
 // 3 = tangente (vec3), 4 = bitangente (vec3), 5 = boneIds (vec4),
-// 6 = boneWeights (vec4). Cuando uUseSkinning == 1 las matrices uBones deforman
-// posicion, normal y marco TBN antes de aplicar uModel/uNormalMatrix.
+// 6 = boneWeights (vec4), 7-10 = matriz mundo de la instancia (mat4). Cuando
+// uUseSkinning == 1 las matrices uBones deforman posicion, normal y marco TBN
+// antes de aplicar uModel/uNormalMatrix. Con uInstanciado == 1 la matriz
+// mundo sale del atributo de la instancia (nunca junto con huesos).
 inline const char* const kDefaultVertexShader = R"(#version 330 core
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
@@ -34,6 +36,7 @@ layout(location = 3) in vec3 aTangent;
 layout(location = 4) in vec3 aBitangent;
 layout(location = 5) in vec4 aBoneIds;
 layout(location = 6) in vec4 aBoneWeights;
+layout(location = 7) in mat4 aModeloInstancia;
 
 uniform mat4 uModel;
 uniform mat4 uView;
@@ -43,6 +46,7 @@ uniform mat3 uNormalMatrix;
 
 const int MAX_BONES = 100;
 uniform int uUseSkinning;
+uniform int uInstanciado;
 uniform mat4 uBones[MAX_BONES];
 
 out vec3 vNormalWorld;
@@ -78,23 +82,30 @@ void main() {
         bitangentLocal = skinNormal * bitangentLocal;
     }
 
-    vec4 world = uModel * posLocal;
+    mat4 modelo = uModel;
+    mat3 matrizNormal = uNormalMatrix;
+    if (uInstanciado == 1) {
+        modelo = aModeloInstancia;
+        matrizNormal = transpose(inverse(mat3(modelo)));
+    }
+    vec4 world = modelo * posLocal;
     vWorldPos = world.xyz;
-    vNormalWorld = uNormalMatrix * normalLocal;
+    vNormalWorld = matrizNormal * normalLocal;
     vUv = aUv;
 
     // Marco TBN en espacio mundo: la tangente se re-ortogonaliza contra la
     // normal (Gram-Schmidt) y la bitangente compensa la orientacion (handedness)
     // con el signo del producto mixto para que las caras espejadas no se
     // quiebren. Sin normal map el shader no lo usa (todo es muestreo).
-    vec3 t = normalize(uNormalMatrix * tangentLocal);
+    vec3 t = normalize(matrizNormal * tangentLocal);
     vec3 n = normalize(vNormalWorld);
     t = normalize(t - dot(t, n) * n);
     vec3 b = cross(n, t);
-    if (dot(cross(n, t), uNormalMatrix * bitangentLocal) < 0.0) b = -b;
+    if (dot(cross(n, t), matrizNormal * bitangentLocal) < 0.0) b = -b;
     vTbn = mat3(t, b, n);
 
-    gl_Position = uProjection * uModelView * posLocal;
+    gl_Position = (uInstanciado == 1) ? uProjection * (uView * world)
+                                      : uProjection * uModelView * posLocal;
 }
 )";
 

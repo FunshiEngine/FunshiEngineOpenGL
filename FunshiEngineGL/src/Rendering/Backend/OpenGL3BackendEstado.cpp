@@ -202,6 +202,10 @@ bool OpenGL3Backend::readWindowPixels(int width, int height, std::vector<unsigne
 // ---------------------------------------------------------------------------
 
 void OpenGL3Backend::shutdown() {
+    if (vboInstancias_ != 0 && GLFuncs::pfnDeleteBuffers) {
+        GLFuncs::pfnDeleteBuffers(1, &vboInstancias_);
+        vboInstancias_ = 0;
+    }
     if (vaoPantallaCompleta_ != 0) {
         if (GLFuncs::pfnDeleteVertexArrays) {
             GLFuncs::pfnDeleteVertexArrays(1, &vaoPantallaCompleta_);

@@ -127,6 +127,15 @@ public:
     virtual void drawMesh(Handle mesh, unsigned int firstIndex,
                            unsigned int indexCount) = 0;
 
+    // --- Instanciado: muchas copias de una malla en una sola llamada ---------
+    // `modelos`: `cantidad` matrices mundo de 4x4 (column-major, 16 floats
+    // cada una), que el shader de mallas lee como atributos 7-10. Un backend
+    // sin soporte devuelve false en soportaInstanciado() y no se usa.
+    virtual bool soportaInstanciado() const { return false; }
+    virtual void drawMeshInstanced(Handle /*mesh*/, const float* /*modelos*/,
+                                   unsigned int /*cantidad*/, unsigned int /*firstIndex*/,
+                                   unsigned int /*indexCount*/) {}
+
     // --- Batch de lineas (VAO/VBO de la geometria expandida por LineBuilder) --
     // Los vertices vienen en el layout de LineBuilder (12 floats: inicio, fin,
     // lado, avance, rgba) y se dibujan como triangulos con glDrawArrays (la

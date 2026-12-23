@@ -21,6 +21,9 @@
 #include "SombrasTestsDetalle.h"
 #include "../FunshiEngineGL/src/Rendering/Escena/DescarteObjetos.h"
 #include "../FunshiEngineGL/src/Rendering/Escena/OrdenDibujo.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Render/IMaterial.h"
+
+#include <string>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -159,3 +162,83 @@ void testOrdenDeDibujo() {
                     5.0f) < 1e-5f,
           "la esquina mas lejana de la caja");
 }
+
+// Instanciado: se juntan las candidatas con la misma malla, firma y espejado;
+// los grupos salen en el orden de su primer miembro.
+void testAgruparInstancias() {
+    using Rendering::ClaveInstancia;
+    int mallaA = 0, mallaB = 0;
+    const std::vector<ClaveInstancia> claves = {
+        {true, &mallaA, 7, false},   // 0: grupo A
+        {true, &mallaB, 7, false},   // 1: sola (B no se repite)
+        {true, &mallaA, 7, false},   // 2: grupo A
+        {false, &mallaA, 7, false},  // 3: no candidata (p. ej. transparente)
+        {true, &mallaA, 9, false},   // 4: otra firma de material
+        {true, &mallaA, 7, true},    // 5: espejada
+        {true, &mallaA, 7, false},   // 6: grupo A
+    };
+    const auto grupos = Rendering::agruparInstancias(claves);
+    CHECK(grupos.size() == 5, "cinco grupos: A, B, la no candidata, otra firma y la espejada");
+    CHECK(grupos[0] == std::vector<std::size_t>({0, 2, 6}),
+          "las iguales se juntan en el lugar de la primera y en su orden");
+    CHECK(grupos[1] == std::vector<std::size_t>({1}), "una malla sin repetir queda sola");
+    CHECK(grupos[2] == std::vector<std::size_t>({3}), "una no candidata queda sola");
+    CHECK(grupos[3] == std::vector<std::size_t>({4}), "otra firma de material no se junta");
+    CHECK(grupos[4] == std::vector<std::size_t>({5}), "una copia espejada no se junta");
+}
+
+namespace {
+// Material de prueba: solo valores, sin texturas cargadas.
+class MaterialPrueba : public IMaterial {
+public:
+    float ambiente[4] = {0.2f, 0.2f, 0.2f, 1.0f};
+    float difuso[4] = {0.8f, 0.8f, 0.8f, 1.0f};
+    float especular[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    float emision[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    float brillo = 32.0f;
+    std::string mapaDifuso;
+    bool dobleCara = false;
+    const float* getAmbient() const override { return ambiente; }
+    const float* getDiffuse() const override { return difuso; }
+    const float* getSpecular() const override { return especular; }
+    const float* getEmission() const override { return emision; }
+    float getShininess() const override { return brillo; }
+    const std::string& getDiffuseMapPath() const override { return mapaDifuso; }
+    const std::string& getSpecularMapPath() const override { return vacio_; }
+    const std::string& getNormalMapPath() const override { return vacio_; }
+    const std::string& getEmissionMapPath() const override { return vacio_; }
+    bool hasDiffuseMap() const override { return !mapaDifuso.empty(); }
+    bool hasSpecularMap() const override { return false; }
+    bool hasNormalMap() const override { return false; }
+    bool hasEmissionMap() const override { return false; }
+    bool esDobleCara() const override { return dobleCara; }
+
+private:
+    std::string vacio_;
+};
+
+std::size_t firmaDe(const IMaterial& m) {
+    std::size_t firma = 0;
+    Rendering::mezclarFirmaMaterial(firma, m);
+    return firma;
+}
+}  // namespace
+
+// Dos materiales con los mismos valores se dibujan juntos; cualquier valor
+// distinto (color, textura, doble cara) los separa.
+void testFirmaMaterial() {
+    MaterialPrueba a, b;
+    CHECK(firmaDe(a) == firmaDe(b), "mismos valores, misma firma aunque sean dos materiales");
+    b.difuso[0] = 0.5f;
+    CHECK(firmaDe(a) != firmaDe(b), "otro color difuso cambia la firma");
+    b = a;
+    b.mapaDifuso = "Assets/ladrillo.png";
+    CHECK(firmaDe(a) != firmaDe(b), "otra textura cambia la firma");
+    b = a;
+    b.dobleCara = true;
+    CHECK(firmaDe(a) != firmaDe(b), "doble cara cambia la firma");
+    b = a;
+    b.brillo = 8.0f;
+    CHECK(firmaDe(a) != firmaDe(b), "otro brillo cambia la firma");
+}
+

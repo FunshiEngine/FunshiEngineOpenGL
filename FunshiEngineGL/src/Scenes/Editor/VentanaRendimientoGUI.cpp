@@ -88,7 +88,6 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendOrdenarObjetos).c_str(), &d.ordenarObjetos);
         ayuda(Texto::RendAyudaOrdenarObjetos);
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendInstanciado).c_str(), &d.instanciado);
-        sinEfecto();
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendLoteEstatico).c_str(), &d.loteEstatico);
         sinEfecto();
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendOclusion).c_str(), &d.oclusion);

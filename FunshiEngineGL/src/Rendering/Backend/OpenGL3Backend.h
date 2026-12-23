@@ -46,6 +46,9 @@ public:
     void destroyMesh(Handle mesh) override;
     void drawMesh(Handle mesh, unsigned int firstIndex,
                   unsigned int indexCount) override;
+    bool soportaInstanciado() const override;
+    void drawMeshInstanced(Handle mesh, const float* modelos, unsigned int cantidad,
+                           unsigned int firstIndex, unsigned int indexCount) override;
 
     // --- Batch de lineas ---
     Handle createLineBatch(const float* vertices,
@@ -140,6 +143,9 @@ private:
     // en cada malla. applyBaseState lo vuelve a fijar.
     int descarteCaras_ = -1;
     int frenteHorario_ = -1;
+    // VBO compartido para las matrices de las instancias (se rellena en cada
+    // dibujo instanciado).
+    unsigned int vboInstancias_ = 0;
     struct GpuMesh { unsigned int vao; unsigned int buffers[8]; };
     // El batch de lineas es un unico VBO interleaved (el layout lo fija
     // LineBuilder): VAO + el VBO, sin EBO porque la expansion a quads no

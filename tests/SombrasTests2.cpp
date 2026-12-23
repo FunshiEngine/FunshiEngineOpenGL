@@ -224,6 +224,8 @@ void testFrustumDeLaCamara();
 void testCajaEnElMundo();
 void testDistanciaYTamano();
 void testOrdenDeDibujo();
+void testAgruparInstancias();
+void testFirmaMaterial();
 
 int main() {
     testVistaMiraEnLaDireccion();
@@ -255,6 +257,8 @@ int main() {
     testCajaEnElMundo();
     testDistanciaYTamano();
     testOrdenDeDibujo();
+    testAgruparInstancias();
+    testFirmaMaterial();
 
     std::cout << "SombrasTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

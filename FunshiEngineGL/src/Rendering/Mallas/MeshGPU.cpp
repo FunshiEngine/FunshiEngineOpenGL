@@ -90,6 +90,18 @@ void MeshGPU::draw() const {
     backend_->drawMesh(buffer_, 0, getIndexCount());
 }
 
+void MeshGPU::drawInstanciado(const float* modelos, unsigned int cantidad) const {
+    if (buffer_ == kInvalidHandle || indexCount_ == 0) return;
+    backend_->drawMeshInstanced(buffer_, modelos, cantidad, 0, getIndexCount());
+}
+
+void MeshGPU::drawInstanciado(const float* modelos, unsigned int cantidad,
+                              unsigned int firstIndex, unsigned int indexCount) const {
+    if (buffer_ == kInvalidHandle || indexCount == 0) return;
+    if (static_cast<std::size_t>(firstIndex) + indexCount > indexCount_) return;
+    backend_->drawMeshInstanced(buffer_, modelos, cantidad, firstIndex, indexCount);
+}
+
 void MeshGPU::draw(unsigned int firstIndex, unsigned int indexCount) const {
     if (buffer_ == kInvalidHandle || indexCount == 0) return;
     // Un rango que no cabe en la malla se ignora: dibujar de mas leeria
