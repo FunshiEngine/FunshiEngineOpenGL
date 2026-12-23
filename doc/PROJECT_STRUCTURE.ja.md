@@ -102,7 +102,7 @@ FunshiEngineGL/                          ← raíz del repo
 │   └── Repositorio/Repositorio.md       ← comandos esenciales y ejecución del editor
 ├── .github/workflows/ci.yml             ← CI: engine en Ubuntu y en Windows (MSVC) + pruebas headless
 ├── .github/workflows/release.yml        ← instaladores Qt IFW (.run) e Inno (.exe) por tag
-├── .github/workflows/windows-release.yml← build+release específico de Windows
+├── .github/workflows/windows-release.yml← setup.exe de Windows, solo a mano
 ├── .gitignore / .gitattributes
 ├── tests/                               ← suites headless (CTest), una por sistema
 │   ├── FileManagerTests.cpp             ← headless del explorador de archivos
@@ -1188,6 +1188,7 @@ Mod のキーになります。`ImGui::Begin` は `WindowNames::titulo(nombre)` 
     `kIntervaloEscritura`（250 ms）ごとに最大 1 回だけ書き込みます。`guardarGeneral()`
     （Ctrl+S、終了、リセット）は待たずに保留分を書き出します。
   - レイアウトの `imgui.ini` もプロジェクトの隣に保存します（CWD ではありません）。
+- `Proyects/<プロジェクト>/Memory/Rendimiento.json`：ゲームのパフォーマンス設定（プロファイル、描画、品質、影、物理）。**プロジェクトのパフォーマンス** ウィンドウで編集します。`Configuracion/ConfigRendimiento.h`（GL なし、ヘッダーのみ）が読み込みとアトミックな書き込みを行い、各値を範囲内に収め、知らないキーは保持します。エディターはプロジェクトを開くときに、エクスポートされたゲームは `Data/Rendimiento.json` から読み込みます（デスクトップと Android のエクスポーターがコピーします）。ファイルがなければ従来どおりの動作になります。エンジンの他の部分は `ConfigRendimiento::actual()` で参照します。
 - プロジェクトのフォルダー：`Proyects/<プロジェクト>/` に `Memory/`（シーン、プロジェクトの設定、
   `imgui.ini`）と、アセットのルート `src<プロジェクト>/`（メッシュ、テクスチャ、マテリアル、
   ユーザーが作るアセットのフォルダー。エフェクトのウィンドウで生成したエフェクトプロファイルは
@@ -1355,7 +1356,7 @@ Windows ではさらに `opengl32` と `dbghelp`（`RuntimeException` のスタ�
 | モジュール | サブフォルダー |
 |--------|-------------|
 | `Objetos/Componentes/` | `Nucleo/`（Component、ComponentFactory、CatalogoComponentes）、`Escena/`（Transform、CameraComponent、Light、Grid）、`Render/`（Model、Material(es)、リゾルバー、Color、Skybox、SpriteRenderer）、`Audio/`、`Interfaz/`（InterfaceComponent、CanvasUI）、`Juego2D/`（Tilemap、Animador2D）、`Efectos/`（EmisorParticulas、EfectoPantalla）、`Scripting/`（Script）、`Colliders/`、`RigidBody/`、`Sombras/` |
-| `Rendering/` | `Lineas/`、`Mallas/`（MeshGPU、MeshRenderer、DibujoModelo）、`Cielo/`、`Render2D/`（Sprite、Tilemap、パーティクル、UI）、`Escena/`（SceneRenderer、RenderTarget、ProyeccionCamara）、`Texturas/`、`Sombras/`、`Shaders/`、`Backend/`、`Preview/`、`Efectos/`（EfectosPantalla、PasadaEfectos、ResolucionEfectos、ReflexionUniforms、VistaPreviaEfecto、PlantillaEfecto） |
+| `Rendering/` | `Lineas/`、`Mallas/`（MeshGPU、MeshRenderer、DibujoModelo）、`Cielo/`、`Render2D/`（Sprite、Tilemap、パーティクル、UI）、`Escena/`（SceneRenderer、RenderTarget、ProyeccionCamara、DescarteObjetos）、`Texturas/`、`Sombras/`、`Shaders/`、`Backend/`、`Preview/`、`Efectos/`（EfectosPantalla、PasadaEfectos、ResolucionEfectos、ReflexionUniforms、VistaPreviaEfecto、PlantillaEfecto）、`Estadisticas/`（EstadisticasCuadro） |
 | `Comandos/` | `Objetos/`、`Componentes/`、`Transform/`（`IComando.h` と `GestorComandos.h` はルート） |
 | `Scenes/` | `Serializacion/`、`Editor/`（EditorController、GizmoController）、`Registro/`（SceneRegistry）、`Juego/`（InterfacesJuego、CameraFrameSafety、Canvas3D、PlanoCanvas）。`GameScene` はルート |
 | `Assets/` | `Mallas/`、`Imagenes/`、`Tiles/`（`AssetPath.h` と `AssetException.h` はルート） |
@@ -1875,11 +1876,14 @@ GameScene → coordina todos los subsistemas del frame
 - テストスイートは `ctest` で実行します。エンジンありのビルドは **49** 個のテスト（47 個が有効、
   2 個が無効）を、ヘッドレスのビルド（`BUILD_ENGINE=OFF`）は **24** 個（23 個が有効、1 個が無効）
   を登録します。
-- `.github/workflows/ci.yml` は Ubuntu でエンジン全体をビルドし（Release、ASan なし）、テストを
-  実行します。さらに Linux/Windows で `BUILD_ENGINE=OFF` のヘッドレスのテストを、Ubuntu で JDK を
-  使う Java バックエンドを、Windows で **マルチ構成のジェネレーター**（Visual Studio）による
-  ヘッドレスのテストを実行します。マルチ構成では各構成が自分のフォルダーでビルドするので、
-  プロジェクトが configure 時に生成するものは構成ごとでなければなりません。
+- `.github/workflows/ci.yml` は PR と、`master`・`test`・`develop` への push で実行されます。
+  まずドキュメントを検証し、コードの指紋（`.md` と `doc/` を除いたツリー）を計算します。
+  そのコードがすでに CI 全体に合格していれば、ビルドを省略します。そうでなければ Ubuntu で
+  エンジン全体をビルドし（Release、ASan なし）、テストを実行します。さらに Linux/Windows で
+  `BUILD_ENGINE=OFF` のヘッドレスのテストを、Ubuntu で JDK を使う Java バックエンドを実行します。
+  MSVC を使う Windows のジョブは **マルチ構成のジェネレーター**（Visual Studio）を使います。
+  マルチ構成では各構成が自分のフォルダーでビルドするので、プロジェクトが configure 時に
+  生成するものは構成ごとでなければなりません。
 - CI は Windows でも MSVC（既定のジェネレーターと vcpkg の依存ライブラリー）でエンジンを
   ビルドし、**リンク** します。インストーラーを公開するジョブがしていることと同じです。この
   リンクがないと、Visual Studio でだけ起きる失敗（例：型の *class-key* によって名前が変わる
@@ -1894,9 +1898,10 @@ GameScene → coordina todos los subsistemas del frame
   `nombreSimpleTipo()` が作ります。これは class-key の接頭辞を取り除き、名前空間の最後の部分を
   残します。書き込み、読み込み、比較で同じ補助関数を使うので、あるプラットフォームで書いた成果物を
   別のプラットフォームで読めます。
-- `.github/workflows/release.yml` と `windows-release.yml` も、タグによってインストーラーを作る
-  ときにスイート（と `estructuras-tests`）を実行します。Windows のジョブは既定のジェネレーター
-  （マルチ構成）を使い、これは CI のマルチ構成のジョブが確認しているものと同じです。
+- `.github/workflows/release.yml` も、タグによってインストーラーを作るときにスイート
+  （と `estructuras-tests`）を実行します。`windows-release.yml` は同じことを Windows だけ、
+  手動で実行したときだけ行います。Windows のジョブは既定のジェネレーター（マルチ構成）を使い、
+  これは CI の MSVC を使う Windows のジョブと同じです。
 - 各ジョブがビルドするターゲットの一覧は、そのビルドモードで登録されたすべてのスイート
   （`BUILD_ENGINE=ON` で 41、`BUILD_ENGINE=OFF` で 21）をカバーしなければなりません。`ctest` は
   コンパイルしたものだけでなく、ビルドに登録されたすべてのテストを実行し、足りないものは

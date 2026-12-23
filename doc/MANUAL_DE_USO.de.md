@@ -135,6 +135,7 @@ FunshiEngine-DATA/
 │       ├── Memory/
 │       │   ├── Binarios/Scene        ← escenas binarias
 │       │   ├── ConfiguracionProyecto.json
+│       │   ├── Rendimiento.json          ← Leistungsschalter (optional)
 │       │   └── imgui.ini
 │       ├── Mods/                     ← mods del proyecto (.fmod, ver seccion 18)
 │       └── src<proyecto>/            ← assets del proyecto (raiz del explorador)
@@ -286,6 +287,10 @@ Lichtern, Kameras und Collidern aus (ein Klick auf ein Objekt wählt es weiterhi
 aus). Drahtgitter ändert nur die Szenenansicht (Kameravorschauen und das Spiel
 bleiben schattiert) und erscheint nicht unter OpenGL ES (Android), das keine
 Kanten zeichnen kann.
+
+**Statistik** in derselben Gruppe zeigt oben links in der Ansicht, wie lange jedes Bild dauert, wie viel gezeichnet wird (Draw-Calls, Dreiecke, Objekte, Schattendurchgänge) und wie lange die Physik braucht, gemittelt über die letzten 60 Bilder. Was die Vorschauen des Editors zeichnen, wird getrennt gezählt. Dieselben Zahlen liefert der Befehl `stats` des Steuerkanals.
+
+**Projektleistung** (Menü Projekt) bündelt die Leistungsschalter des Spiels: ein Profil (niedrig, mittel, hoch oder benutzerdefiniert) und Kontrollkästchen für Zeichnen (nichts außerhalb der Kamera oder weit Entferntes zeichnen, minimale Bildschirmgröße, Rückseiten, Instancing, statisches Bündeln, Okklusion), Qualität (Detailstufen, Partikel in der Ferne, Animationen außerhalb der Kamera), Schatten (Entfernung, gespeicherte Schatten statischer Lichter, maximale Auflösung) und Physik (Schritte pro Sekunde, Teilschritte, Glättung, ruhende Körper schlafen lassen). **Speichern** schreibt `Memory/Rendimiento.json`, das der Export neben das Spiel kopiert. Ohne diese Datei verhält sich das Spiel wie immer. Optionen, die die Engine noch nicht anwendet, tragen den Hinweis „noch ohne Wirkung“.
 
 | Taste / Aktion | Funktion |
 |---|---|

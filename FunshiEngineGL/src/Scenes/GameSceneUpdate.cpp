@@ -20,6 +20,7 @@
 #include "Editor/ReglasSimulacion.h"
 #include "../Behaviour/EventosScript.h"
 #include "../Red/RedScripts.h"
+#include "../Rendering/Estadisticas/EstadisticasCuadro.h"
 
 void GameScene::emitirParticulas(float deltaTime) {
     if (deltaTime <= 0.0f) return;
@@ -194,7 +195,14 @@ void GameScene::update(float value) {
             }
         }
         if (editorController) editorController->sincronizarTilemaps(objetosFisica);
-        phisics->stepSimulation(value);
+        {
+            Rendering::CronometroEstadisticas tiempo(
+                Rendering::CronometroEstadisticas::Destino::Fisica);
+            phisics->stepSimulation(value);
+        }
+        const EstadisticasMundoFisico mundo = phisics->estadisticas();
+        Rendering::Estadisticas::global().fijarFisica(
+            {mundo.cuerposActivos, mundo.cuerposDormidos, mundo.paresFaseAncha});
         const auto notificar = [](Collider* propio, Collider* otro,
                                   TipoContacto tipo) {
             if (!propio || !otro) return;

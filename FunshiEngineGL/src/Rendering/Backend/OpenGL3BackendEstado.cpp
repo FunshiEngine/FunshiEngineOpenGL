@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "OpenGL3BackendDetalle.h"
+#include "../Estadisticas/EstadisticasCuadro.h"
 
 namespace Rendering::Backend {
 
@@ -203,6 +204,7 @@ void OpenGL3Backend::drawFullscreenTriangle() {
     GLFuncs::pfnBindVertexArray(vaoPantallaCompleta_);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     GLFuncs::pfnBindVertexArray(0);
+    Rendering::Estadisticas::global().registrarDibujo(1);
 }
 
 // ---------------------------------------------------------------------------

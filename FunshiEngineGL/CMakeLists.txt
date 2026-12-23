@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.15)
 # que es lo que hace el workflow al publicar: así el número del .exe y el del
 # instalador salen del mismo tag, en vez de dos números escritos a mano que
 # nadie sincroniza.
-set(FUNSHI_VERSION "0.6.37" CACHE STRING "Versión del producto (X.Y.Z)")
+set(FUNSHI_VERSION "0.6.38" CACHE STRING "Versión del producto (X.Y.Z)")
 # C y CXX: el proyecto es C++, pero las distribuciones de CEF (cef_variables.cmake)
 # corren CHECK_C_COMPILER_FLAG en configure y CMake exige el lenguaje habilitado.
 project(FunshiEngineGL VERSION ${FUNSHI_VERSION} LANGUAGES C CXX)
@@ -56,6 +56,13 @@ endif()
 # pagina de codigos del sistema salvo que se le pida /utf-8.
 if(MSVC)
     add_compile_options(/utf-8)
+endif()
+
+# El generador de Visual Studio compila los archivos de cada proyecto de a uno
+# salvo que se pida /MP (Ninja ya reparte los archivos entre los nucleos).
+option(FUNSHI_MSVC_MP "Compilar en paralelo con /MP (generador de Visual Studio)" ON)
+if(MSVC AND FUNSHI_MSVC_MP AND CMAKE_GENERATOR MATCHES "Visual Studio")
+    add_compile_options(/MP)
 endif()
 
 # Runtime de C++ de MSVC (CMP0091): el engine y las .dll de script que compila
@@ -1499,6 +1506,8 @@ add_test(NAME orquestador-estado-tests COMMAND orquestador-estado-tests)
 add_executable(control-editor-tests
     ${SRC_DIR}/Control/ProtocoloControl.cpp
     ${SRC_DIR}/Control/AccionesControlEditor.cpp
+    ${SRC_DIR}/Control/EstadisticasControl.cpp
+    ${SRC_DIR}/Rendering/Estadisticas/EstadisticasCuadro.cpp
     ${SRC_DIR}/Control/PuenteControlEditor.cpp
     ${SRC_DIR}/States/ApplicationStateMachine.cpp
     ${SRC_DIR}/States/OrquestadorEstadoGUI.cpp
@@ -1696,7 +1705,9 @@ add_executable(sombras-tests
     ${SRC_DIR}/Iluminacion/MatrizLuz.cpp
     ${SRC_DIR}/Objetos/Componentes/Sombras/Sombras.cpp
     ${SRC_DIR}/Rendering/Sombras/MapaSombras.cpp
+    ${SRC_DIR}/Rendering/Escena/DescarteObjetos.cpp
     ${FUNSHI_TESTS_CI_DIR}/SombrasTests.cpp ${FUNSHI_TESTS_CI_DIR}/SombrasTests2.cpp
+    ${FUNSHI_TESTS_CI_DIR}/SombrasTests3.cpp
 )
 target_link_libraries(sombras-tests PRIVATE
     funshi_diagnostics_core funshi_glm)
@@ -2118,7 +2129,7 @@ add_executable(configuracion-tests
     ${SRC_DIR}/Configuracion/EditorConfig.cpp
     ${SRC_DIR}/Configuracion/TemasGuardados.cpp
     ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests2.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests3.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests4.cpp
-    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests6.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests7.cpp
+    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests6.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests7.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests8.cpp
 )
 target_link_libraries(configuracion-tests PRIVATE funshi_diagnostics_core)
 target_include_directories(configuracion-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})

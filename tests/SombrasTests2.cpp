@@ -219,6 +219,11 @@ void testDescartePorVolumen() {
           "una caja al costado de la puntual no se dibuja en todas las caras");
 }
 
+// En SombrasTests3.cpp.
+void testFrustumDeLaCamara();
+void testCajaEnElMundo();
+void testDistanciaYTamano();
+
 int main() {
     testVistaMiraEnLaDireccion();
     testVistaVerticalNoEsNaN();
@@ -245,6 +250,9 @@ int main() {
     testTangenteDelCampo();
     testDireccionalConCamaraAlta();
     testDescartePorVolumen();
+    testFrustumDeLaCamara();
+    testCajaEnElMundo();
+    testDistanciaYTamano();
 
     std::cout << "SombrasTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

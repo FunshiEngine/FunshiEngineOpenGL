@@ -70,6 +70,7 @@
 | `mouse` | `dx`、`dy`、`button`（`left`、`right`、`middle` または 0〜7）、`action`（`press`、`release`、`click`） | スクリプト用のマウス移動とボタン |
 | `screenshot` | `path`（絶対パス） | 表示どおりのウィンドウを PNG で保存 |
 | `console` | `limit`（1〜500）、`module`（既定は `Script`、空はすべて）、`contains`、`since`（`play`、`session`、`all`） | コンソールの最新行 |
+| `stats` | — | パフォーマンスカウンター：`frame`（直前のフレーム）と `average`（最大 60 フレームの平均）。描画呼び出し、三角形、描画・除外したオブジェクト、影のパスとメッシュ、フレーム・描画・物理の ms、動作中・スリープ中のボディとブロードフェーズのペア。`otherDrawCalls` はエディターのプレビューを数えます |
 
 `play`、`debug`、`pause`、`resume`、`stop` は `changed` も返します。
 

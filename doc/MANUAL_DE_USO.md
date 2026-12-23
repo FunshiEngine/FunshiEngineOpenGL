@@ -131,6 +131,7 @@ FunshiEngine-DATA/
 │       ├── Memory/
 │       │   ├── Binarios/Scene        ← escenas binarias
 │       │   ├── ConfiguracionProyecto.json
+│       │   ├── Rendimiento.json          ← interruptores de rendimiento (opcional)
 │       │   └── imgui.ini
 │       ├── Mods/                     ← mods del proyecto (.fmod, ver seccion 18)
 │       └── src<proyecto>/            ← assets del proyecto (raiz del explorador)
@@ -279,6 +280,10 @@ de luces, camaras y colisionadores (el clic en un objeto lo sigue
 seleccionando). Malla solo cambia la vista de escena (las vistas previas de
 camara y el juego siguen sombreados) y no aparece en OpenGL ES (Android), que no
 puede dibujar aristas.
+
+**Estadísticas**, en el mismo grupo, muestra arriba a la izquierda de la vista cuánto tarda cada cuadro, cuánto se dibuja (llamadas de dibujo, triángulos, objetos, pasadas de sombra) y cuánto tarda la física, en promedio de los últimos 60 cuadros. Lo que dibujan las vistas previas del editor se cuenta aparte. Los mismos números se piden con el comando `stats` del canal de control.
+
+**Rendimiento del proyecto** (menú Proyecto) junta los interruptores de rendimiento del juego: un perfil (bajo, medio, alto o personalizado) y casillas de dibujado (descartar lo que queda fuera de la cámara o lejos, tamaño mínimo en pantalla, caras traseras, instanciado, lote estático, oclusión), calidad (niveles de detalle, partículas a lo lejos, animaciones fuera de cámara), sombras (distancia, sombras guardadas de luces estáticas, resolución máxima) y física (pasos por segundo, subpasos, suavizado, dormir cuerpos quietos). **Guardar** escribe `Memory/Rendimiento.json`, que la exportación copia junto al juego. Sin ese archivo el juego se comporta como siempre. Las opciones que el motor todavía no aplica dicen «todavía sin efecto».
 
 | Tecla / accion | Funcion |
 |---|---|

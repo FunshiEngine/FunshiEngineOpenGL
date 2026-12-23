@@ -130,6 +130,7 @@ FunshiEngine-DATA/
 │       ├── Memory/
 │       │   ├── Binarios/Scene        ← escenas binarias
 │       │   ├── ConfiguracionProyecto.json
+│       │   ├── Rendimiento.json          ← performance switches (optional)
 │       │   └── imgui.ini
 │       ├── Mods/                     ← mods del proyecto (.fmod, ver seccion 18)
 │       └── src<proyecto>/            ← assets del proyecto (raiz del explorador)
@@ -273,6 +274,10 @@ editor floor, and Gizmos hides the move arrows, the axis guide and the markers
 of lights, cameras and colliders (clicking an object still selects it).
 Wireframe only changes the scene view (camera previews and the game stay shaded)
 and does not appear on OpenGL ES (Android), which cannot draw edges.
+
+**Statistics**, in the same group, shows at the top left of the view how long each frame takes, how much is drawn (draw calls, triangles, objects, shadow passes) and how long physics takes, averaged over the last 60 frames. What the editor previews draw is counted separately. The same numbers are available through the `stats` command of the control channel.
+
+**Project performance** (Project menu) gathers the game's performance switches: a profile (low, medium, high or custom) and checkboxes for drawing (skip what is outside the camera or far away, minimum on-screen size, back faces, instancing, static batching, occlusion), quality (levels of detail, particles far away, animations outside the camera), shadows (distance, kept shadows of static lights, maximum resolution) and physics (steps per second, substeps, smoothing, letting still bodies sleep). **Save** writes `Memory/Rendimiento.json`, which the export copies next to the game. Without that file the game behaves as always. Options the engine does not apply yet say "no effect yet".
 
 | Key / action | Function |
 |---|---|

@@ -16,6 +16,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "AccionesControlEditor.h"
+#include "EstadisticasControl.h"
+#include "../Rendering/Estadisticas/EstadisticasCuadro.h"
 
 #include "../Input/InputScripts.h"
 #include "../States/OrquestadorEstadoGUI.h"
@@ -173,6 +175,10 @@ AccionesControlEditor::Resultado AccionesControlEditor::ejecutar(const Pedido& p
         pedido.args.is_object() ? pedido.args : nlohmann::json::object();
     if (cmd == "status") {
         resultado = resumenEstado();
+        return Resultado::Listo;
+    }
+    if (cmd == "stats") {
+        resultado = estadisticasJson(Rendering::Estadisticas::global());
         return Resultado::Listo;
     }
     if (avanceEnCurso() && cmd != "console") {
