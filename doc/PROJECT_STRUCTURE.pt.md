@@ -1287,6 +1287,7 @@ Tolerante a arquivos ausentes ou corrompidos: os padrões ficam em
     `kIntervaloEscritura` (250 ms); `guardarGeneral()` (Ctrl+S, saída, reset)
     grava o pendente sem esperar.
   - O layout `imgui.ini` também é salvo junto ao projeto (não no CWD).
+- `Proyects/<projeto>/Memory/Rendimiento.json`: interruptores de desempenho do jogo (perfil, desenho, qualidade, sombras e física), editados na janela **Desempenho do projeto**. `Configuracion/ConfigRendimiento.h` (sem GL, header-only) o lê e escreve de forma atômica, limita cada valor à sua faixa e conserva as chaves que não conhece. O editor o carrega ao abrir o projeto e o jogo exportado a partir de `Data/Rendimiento.json` (os exportadores de desktop e Android o copiam). Sem o arquivo, os valores reproduzem o comportamento de sempre. O resto do motor o lê com `ConfigRendimiento::actual()`.
 - Pasta de um projeto: `Proyects/<projeto>/` com `Memory/` (cena, configuração
   do projeto e `imgui.ini`) e a raiz de assets `src<projeto>/` (meshes,
   texturas, materiais e as pastas de assets que o usuário criar: os perfis de

@@ -1340,6 +1340,7 @@ Tolerant gegenüber fehlenden oder beschädigten Dateien: Die Standardwerte
     sofort.
   - Das Layout `imgui.ini` wird ebenfalls beim Projekt gespeichert (nicht im
     CWD).
+- `Proyects/<projekt>/Memory/Rendimiento.json`: die Leistungsschalter des Spiels (Profil, Zeichnen, Qualität, Schatten und Physik), bearbeitet im Fenster **Projektleistung**. `Configuracion/ConfigRendimiento.h` (ohne GL, nur Header) liest und schreibt sie atomar, begrenzt jeden Wert auf seinen Bereich und behält unbekannte Schlüssel. Der Editor lädt sie beim Öffnen des Projekts, das exportierte Spiel aus `Data/Rendimiento.json` (die Exporter für Desktop und Android kopieren sie). Ohne Datei entsprechen die Werte dem gewohnten Verhalten. Der Rest der Engine liest sie über `ConfigRendimiento::actual()`.
 - Ordner eines Projekts: `Proyects/<projekt>/` mit `Memory/` (Szene,
   Projektkonfiguration und `imgui.ini`) und der Asset-Wurzel `src<projekt>/`
   (Meshes, Texturen, Materialien und die Asset-Ordner, die der Benutzer anlegt:

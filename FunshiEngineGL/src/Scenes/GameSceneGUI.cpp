@@ -61,6 +61,7 @@ void GameScene::GUI() {
     pintarViewportsGUI();
     pintarVentanaCamaras();
     pintarVentanaAccionesJuego();
+    pintarVentanaRendimiento();
     pintarVistaInterfaz();
     if (managerGUI) managerGUI->getStatusBarGUI()->printGUI();
     // Escenas: no se cambia de escena con el juego corriendo.
@@ -398,5 +399,12 @@ void GameScene::pintarVentanaAccionesJuego() {
     VentanaAccionesJuegoGUI::dibujar(
         ventanaAccionesAbierta_, inputScripts.mapaAcciones(),
         [this]() { return guardarAccionesJuego(); },
+        [this](const std::string& mensaje) { mostrarMensaje(mensaje); });
+}
+
+void GameScene::pintarVentanaRendimiento() {
+    VentanaRendimientoGUI::dibujar(
+        ventanaRendimientoAbierta_, ConfigRendimiento::actual(),
+        [this]() { return guardarRendimiento(); },
         [this](const std::string& mensaje) { mostrarMensaje(mensaje); });
 }
