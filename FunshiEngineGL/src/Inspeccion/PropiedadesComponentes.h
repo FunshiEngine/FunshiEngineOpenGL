@@ -95,6 +95,7 @@ private:
     void registrarFisica();
     void registrarRender();
     void registrarInterfaz();
+    void registrarEfectos();
 
     std::vector<std::string> orden_;
     std::unordered_map<std::string, std::vector<DefPropiedad>> mapa_;

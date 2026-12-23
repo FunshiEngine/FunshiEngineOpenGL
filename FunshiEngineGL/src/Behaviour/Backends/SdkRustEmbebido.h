@@ -314,6 +314,11 @@ pub struct ScriptServices {
         *mut c_void,
     ) -> u64,
     pub partida_desuscribir_cambio: extern "C" fn(u64) -> bool,
+    // v28: efectos de pantalla (postproceso).
+    pub fijar_efecto_pantalla: extern "C" fn(*const c_char, f32, f32) -> bool,
+    pub efecto_pantalla: extern "C" fn(*const c_char) -> f32,
+    pub fijar_parametro_efecto_pantalla: extern "C" fn(*const c_char, c_int, f32) -> bool,
+    pub quitar_efectos_pantalla: extern "C" fn(),
     pub version: c_int,
 }
 
@@ -1301,6 +1306,27 @@ impl Contexto {
     pub fn musica_sonando(&self) -> bool {
         if self.srv.is_null() || unsafe { (*self.srv).version } < 26 { return false; }
         unsafe { ((*self.srv).musica_sonando)() }
+    }
+    /// Prende, funde o apaga un efecto de pantalla (la ruta de un .frag o
+    /// .glsl del proyecto). `segundos` = 0 lo cambia de una vez.
+    pub fn fijar_efecto_pantalla(&self, nombre: &str, intensidad: f32, segundos: f32) -> bool {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 28 { return false; }
+        let c = cadena(nombre);
+        unsafe { ((*self.srv).fijar_efecto_pantalla)(c.as_ptr(), intensidad, segundos) }
+    }
+    pub fn efecto_pantalla(&self, nombre: &str) -> f32 {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 28 { return 0.0; }
+        let c = cadena(nombre);
+        unsafe { ((*self.srv).efecto_pantalla)(c.as_ptr()) }
+    }
+    pub fn fijar_parametro_efecto_pantalla(&self, nombre: &str, indice: i32, valor: f32) -> bool {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 28 { return false; }
+        let c = cadena(nombre);
+        unsafe { ((*self.srv).fijar_parametro_efecto_pantalla)(c.as_ptr(), indice, valor) }
+    }
+    pub fn quitar_efectos_pantalla(&self) {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 28 { return; }
+        unsafe { ((*self.srv).quitar_efectos_pantalla)() }
     }
 }
 

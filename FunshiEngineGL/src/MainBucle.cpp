@@ -288,7 +288,7 @@ void ejecutarBucle(ContextoEditor& c) {
                     managerOfGUI->setEspacioActivo(EspacioTrabajoEditor::Escena);
                 }
 
-                // Atajos globales Ctrl+1 / Ctrl+2 / Ctrl+3 para cambiar de espacio.
+                // Atajos globales Ctrl+1 a Ctrl+4 para cambiar de espacio.
                 const ImGuiIO& ioEspacio = ImGui::GetIO();
                 if (!scene->isModoJuego() && ioEspacio.KeyCtrl && !ioEspacio.WantTextInput) {
                     if (ImGui::IsKeyPressed(ImGuiKey_1))
@@ -297,6 +297,8 @@ void ejecutarBucle(ContextoEditor& c) {
                         managerOfGUI->setEspacioActivo(EspacioTrabajoEditor::Animaciones);
                     else if (ImGui::IsKeyPressed(ImGuiKey_3))
                         managerOfGUI->setEspacioActivo(EspacioTrabajoEditor::Sprites);
+                    else if (ImGui::IsKeyPressed(ImGuiKey_4))
+                        managerOfGUI->setEspacioActivo(EspacioTrabajoEditor::Efectos);
                 }
 
                 const EspacioTrabajoEditor espacioActual =
@@ -336,6 +338,11 @@ void ejecutarBucle(ContextoEditor& c) {
                                 altoEspacio);
                     } else if (espacioActual == EspacioTrabajoEditor::Sprites) {
                         managerOfGUI->getEditorSpritesGUI()
+                            ->renderizarPantallaCompleta(
+                                vp->WorkPos.x, vp->WorkPos.y, vp->WorkSize.x,
+                                altoEspacio);
+                    } else if (espacioActual == EspacioTrabajoEditor::Efectos) {
+                        managerOfGUI->getEditorEfectosGUI()
                             ->renderizarPantallaCompleta(
                                 vp->WorkPos.x, vp->WorkPos.y, vp->WorkSize.x,
                                 altoEspacio);

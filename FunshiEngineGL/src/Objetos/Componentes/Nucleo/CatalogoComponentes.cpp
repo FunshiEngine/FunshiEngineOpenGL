@@ -24,6 +24,7 @@
 #include "../Render/Color.h"
 #include "../Efectos/AnimadorEsqueletico.h"
 #include "../Efectos/AnimadorTransform.h"
+#include "../Efectos/EfectoPantalla.h"
 #include "../Efectos/EmisorParticulas.h"
 #include "../Colliders/CubeCollider.h"
 #include "../Colliders/EsfereCollider.h"
@@ -67,6 +68,7 @@
 #include "../../../GUI/ObjetosGUI/Interface/SettingsInterface.h"
 #include "../../../GUI/ObjetosGUI/Particulas/SettingsAnimadorEsqueletico.h"
 #include "../../../GUI/ObjetosGUI/Particulas/SettingsAnimadorTransform.h"
+#include "../../../GUI/ObjetosGUI/Efectos/SettingsEfectoPantalla.h"
 #include "../../../GUI/ObjetosGUI/Particulas/SettingsEmisorParticulas.h"
 #include "../../../GUI/ObjetosGUI/Light/SettingsLight.h"
 #include "../../../GUI/ObjetosGUI/Material/SettingsMaterial.h"
@@ -456,6 +458,15 @@ CatalogoComponentes::CatalogoComponentes() {
             return std::unique_ptr<SettingsComponent>(
                 new SettingsEmisorParticulas(o));
         });
+    // Efecto de pantalla (postproceso con un shader del proyecto): fijo en una
+    // camara o en una zona del mundo. Un objeto puede tener varios.
+    add("EfectoPantalla", Texto::CompEfectoPantalla, DimensionesComponente::Ambas, "",
+        kIconoCamara,
+        [](GameObject&) { return std::unique_ptr<Component>(new EfectoPantalla()); },
+        [](Component*, GameObject* o, const ContextoPanel& ctx) {
+            return std::unique_ptr<SettingsComponent>(new SettingsEfectoPantalla(o, ctx.editor));
+        });
+    items_.back().permiteMultiples = true;
     // Animador de Transform (keyframes 3D/2D por clip JSON).
     add("AnimadorTransform", Texto::CompAnimadorTransform,
         DimensionesComponente::Ambas, "",

@@ -504,23 +504,27 @@ void SceneMenuBarInterface::dibujarEspaciosTrabajo() {
         {ImTextureID_Invalid, "Animaciones",
          "Cambiar al espacio de trabajo Animaciones (Ctrl+2)"},
         {ImTextureID_Invalid, "Sprites",
-         "Cambiar al espacio de trabajo Sprites (Ctrl+3)"}};
+         "Cambiar al espacio de trabajo Sprites (Ctrl+3)"},
+        {ImTextureID_Invalid, "Efectos",
+         "Cambiar al espacio de trabajo Efectos (Ctrl+4)"}};
     static constexpr EspacioTrabajoEditor kEspacios[] = {
         EspacioTrabajoEditor::Escena,
         EspacioTrabajoEditor::Animaciones,
-        EspacioTrabajoEditor::Sprites};
+        EspacioTrabajoEditor::Sprites,
+        EspacioTrabajoEditor::Efectos};
+    constexpr int kCantidad = static_cast<int>(sizeof(kEspacios) / sizeof(kEspacios[0]));
     int elegido = 0;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kCantidad; ++i) {
         if (espacioActivo_ == kEspacios[i]) {
             elegido = i;
             break;
         }
     }
-    const float ancho = Widgets::anchoGrupo(espacios, 3);
+    const float ancho = Widgets::anchoGrupo(espacios, kCantidad);
     const float xDerecha = ImGui::GetWindowWidth() - ancho - Ui::px(8.0f);
     ImGui::SameLine();
     ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX() + Ui::px(8.0f), xDerecha));
-    if (Widgets::grupoSegmentado("##espaciosTrabajo", espacios, 3, &elegido) &&
+    if (Widgets::grupoSegmentado("##espaciosTrabajo", espacios, kCantidad, &elegido) &&
         elegido >= 0 && onCambiarEspacio_) {
         onCambiarEspacio_(kEspacios[elegido]);
     }

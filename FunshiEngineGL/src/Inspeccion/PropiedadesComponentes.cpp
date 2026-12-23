@@ -91,6 +91,7 @@ CatalogoPropiedades::CatalogoPropiedades() {
     registrarFisica();
     registrarRender();
     registrarInterfaz();
+    registrarEfectos();
 
 
     for (auto& par : mapa_) orden_.push_back(par.first);

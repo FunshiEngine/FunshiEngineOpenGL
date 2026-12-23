@@ -20,6 +20,7 @@
 #include "ScriptServiciosEventos.h"
 #include "../Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../Scenes/Registro/PropiedadesEscenaRaiz.h"
+#include "../Rendering/Efectos/EfectosPantalla.h"
 
 namespace MotorScript {
 
@@ -410,7 +411,15 @@ const ScriptServices* tablaServicios() {
         SOLO_HILO_PRINCIPAL(serviciosPartidaSuscribirCambio),
         /* .partidaDesuscribirCambio = */
         SOLO_HILO_PRINCIPAL(serviciosPartidaDesuscribirCambio),
-        /* .version           = */ 27,
+        /* --- v28 (runtime v34): efectos de pantalla --- */
+        /* .fijarEfectoPantalla = */
+        SOLO_HILO_PRINCIPAL(serviciosFijarEfectoPantalla),
+        /* .efectoPantalla = */ SOLO_HILO_PRINCIPAL(serviciosEfectoPantalla),
+        /* .fijarParametroEfectoPantalla = */
+        SOLO_HILO_PRINCIPAL(serviciosFijarParametroEfectoPantalla),
+        /* .quitarEfectosPantalla = */
+        SOLO_HILO_PRINCIPAL(serviciosQuitarEfectosPantalla),
+        /* .version           = */ 28,
     };
     return &tabla;
 }
@@ -425,7 +434,11 @@ void inyectarServiciosScript(
     void* contextoCamara) {
     // La sesion de red no se cierra aca: GameScene la cierra al terminar la
     // partida y la deja abierta en un cambio de escena.
-    if (!audio && !escena && !input) detenerSonidosScript();
+    if (!audio && !escena && !input) {
+        detenerSonidosScript();
+        // Los efectos de pantalla no sobreviven a la partida ni a la escena.
+        Rendering::EfectosPantalla::global().quitarTodos();
+    }
     if (!escena) descartarPeticionesObjetos();
     g_audio = audio;
     g_escena = escena;

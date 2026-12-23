@@ -67,6 +67,11 @@ void GestorShaders::registrarIncorporados() {
                     kResaltadoBordeFragmentShader);
     registrarShader("copia_pantalla", kPantallaCompletaVertexShader,
                     kCopiaPantallaFragmentShader);
+    // Efectos de pantalla (postproceso del juego): los fragments son del
+    // proyecto y comparten el vertice de pantalla completa con UV y el
+    // fragmento "efecto_comun". "efecto_paso" copia la imagen sin cambios.
+    registrarFragmento("efecto_comun", kFragmentoEfectoComun);
+    registrarShader("efecto_paso", kEfectoVertexShader, kEfectoPasoFragmentShader);
 }
 
 void GestorShaders::registrarFragmento(const std::string& nombre,
@@ -107,6 +112,10 @@ bool GestorShaders::tiene(const std::string& nombre) const noexcept {
 
 void GestorShaders::invalidar() {
     programas_.clear();
+}
+
+void GestorShaders::olvidar(const std::string& nombre) {
+    programas_.erase(nombre);
 }
 
 std::size_t GestorShaders::cantidadProgramas() const noexcept {

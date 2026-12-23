@@ -49,6 +49,8 @@ class Tilemap;
 
 namespace Rendering {
 class GestorShaders;
+class PasadaEfectos;
+struct EfectoResuelto;
 }  // namespace Rendering
 struct Apariencia;
 struct LightData;
@@ -240,6 +242,10 @@ private:
     // algo; dibujarResaltado dibuja la silueta en una mascara, comparandola con
     // la profundidad de "destino", y pinta el borde sobre "destino".
     bool recogerResaltado(const FrameContext& ctx);
+    // Efectos de pantalla de los componentes EfectoPantalla de la escena que
+    // se ven desde esta camara (actualiza sus pesos y fundidos).
+    std::vector<Rendering::EfectoResuelto> resolverEfectosComponentes(
+        const FrameContext& ctx, GameObject* camaraObjeto, CameraComponent* camara);
     void dibujarResaltado(const FrameContext& ctx, const float view[16],
                           const float projection[16], RenderTarget& destino,
                           int ancho, int alto);
@@ -367,6 +373,10 @@ private:
     std::unique_ptr<RenderTarget> resaltadoMascara_;
     std::unique_ptr<RenderTarget> resaltadoDistancias_;
     std::unique_ptr<RenderTarget> destinoVentana_;
+    // Efectos de pantalla del juego (postproceso): la escena se dibuja en
+    // una imagen aparte y pasa por los efectos que prendieron los scripts.
+    // Solo en el juego (no en la vista del editor).
+    std::unique_ptr<Rendering::PasadaEfectos> pasadaEfectos_;
     std::shared_ptr<ShaderProgram> resaltadoSilueta_;
     std::shared_ptr<ShaderProgram> resaltadoSilueta2D_;
     std::shared_ptr<ShaderProgram> resaltadoDistancia_;
