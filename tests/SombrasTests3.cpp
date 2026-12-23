@@ -303,3 +303,32 @@ void testCacheSombras() {
     CHECK(!cache.vigente(0, a), "olvidarTodo suelta todo");
 }
 
+
+// Topes de Rendimiento.json: por defecto no cambian nada; con valores,
+// acotan la resolucion, el alcance y el radio de cada luz.
+void testTopesSombrasProyecto() {
+    using Rendering::CandidatoProyector;
+    CandidatoProyector base;
+    base.resolucion = 4096;
+    base.distancia = 60.f;
+    base.radio = 20.f;
+
+    ConfigRendimiento::Sombras porDefecto;
+    CandidatoProyector c = base;
+    Rendering::aplicarTopesProyecto(c, porDefecto);
+    CHECK(c.resolucion == 4096 && c.distancia == 60.f && c.radio == 20.f,
+          "con los valores por defecto las sombras quedan como estaban");
+
+    ConfigRendimiento::Sombras tope;
+    tope.resolucionMaxima = 1024;
+    tope.distancia = 30.f;
+    c = base;
+    Rendering::aplicarTopesProyecto(c, tope);
+    CHECK(c.resolucion == 1024, "la resolucion maxima del proyecto acota el mapa");
+    CHECK(c.distancia == 30.f && c.radio == 20.f,
+          "la distancia acota el alcance y no agranda el radio");
+    tope.distancia = 10.f;
+    c = base;
+    Rendering::aplicarTopesProyecto(c, tope);
+    CHECK(c.radio == 10.f, "la distancia tambien acota el radio de las direccionales");
+}

@@ -81,6 +81,7 @@ void PasadaSombras::recogerCandidatos(const Entrada& entrada) {
         candidato.fuerza = ajustes->getFuerza();
         candidato.radio = ajustes->getRadio();
         candidato.distancia = ajustes->getDistancia();
+        aplicarTopesProyecto(candidato, ConfigRendimiento::actual().sombras);
         candidatos_.push_back(candidato);
     }
 }

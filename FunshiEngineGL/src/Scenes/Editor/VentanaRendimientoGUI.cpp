@@ -121,7 +121,7 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         auto& s = c.sombras;
         cambio |= ImGui::DragFloat(etiqueta(Texto::RendDistanciaSombras).c_str(), &s.distancia,
                                    1.0f, 0.0f, 5000.0f, "%.0f");
-        sinEfecto();
+        ayuda(Texto::RendAyudaDistanciaSombras);
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendSombrasCacheadas).c_str(),
                                   &s.estaticasCacheadas);
         ayuda(Texto::RendAyudaSombrasCacheadas);
@@ -134,7 +134,7 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
             s.resolucionMaxima = resoluciones[indice];
             cambio = true;
         }
-        sinEfecto();
+        ayuda(Texto::RendAyudaResolucionMaxima);
     }
 
     if (ImGui::CollapsingHeader(etiqueta(Texto::RendFisica).c_str())) {
