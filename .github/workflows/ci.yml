@@ -14,11 +14,69 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# actions: read para buscar el artefacto que marca un codigo ya probado.
+permissions:
+  contents: read
+  actions: read
+
 jobs:
+  # Valida la documentacion y decide si hace falta compilar. Los jobs pesados se
+  # saltean cuando el mismo codigo ya paso el CI completo: la huella es el arbol
+  # del repo sin los .md ni doc/ (ni el build ni las pruebas leen Markdown; si
+  # alguna vez lo hicieran, hay que sacarlos de este filtro). Asi un PR que solo
+  # cambia documentacion, o una promocion develop -> test -> master con el mismo
+  # codigo, no vuelve a compilar. Correr a mano o un push a master compila
+  # siempre.
+  preparar:
+    name: Preparar
+    runs-on: ubuntu-latest
+    outputs:
+      huella: ${{ steps.huella.outputs.huella }}
+      saltar: ${{ steps.probado.outputs.saltar }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validar la documentacion en varios idiomas
+        # Cada documento X.md tiene X.en/pt/ru/de/ja.md con la barra de
+        # idiomas y los mismos titulos y bloques de codigo que el original.
+        run: python3 .github/scripts/validar-docs-idiomas.py
+
+      - name: Huella del codigo
+        id: huella
+        run: |
+          huella=$(git ls-tree -r --full-tree HEAD \
+            | awk -F '\t' '$2 !~ /\.md$/ && $2 !~ /^doc\//' \
+            | sha256sum | cut -c1-40)
+          echo "huella=$huella" >> "$GITHUB_OUTPUT"
+          echo "Huella del codigo: \`$huella\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Buscar si ya se probo
+        id: probado
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HUELLA: ${{ steps.huella.outputs.huella }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || \
+             { [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/master" ]; }; then
+            echo "saltar=false" >> "$GITHUB_OUTPUT"
+            echo "Se compila siempre (${{ github.event_name }} ${{ github.ref }})." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          n=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=ci-ok-$HUELLA&per_page=10" \
+                --jq '[.artifacts[] | select(.expired == false)] | length' 2>/dev/null || echo 0)
+          if [ "${n:-0}" -gt 0 ]; then
+            echo "saltar=true" >> "$GITHUB_OUTPUT"
+            echo "Este codigo ya paso el CI completo: se saltean los builds." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "saltar=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # Build COMPLETO del engine en Linux (el entorno real de desarrollo) + las
   # pruebas headless del subsistema FileManager.
   engine-ubuntu:
     name: Engine + tests (Ubuntu)
+    needs: preparar
+    if: needs.preparar.outputs.saltar != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -46,11 +104,6 @@ jobs:
         # compilador de C++, solo el driver al compilar el programa. El
         # validador lo comprueba sin necesidad de GPU.
         run: python3 .github/scripts/validar-glsl.py
-
-      - name: Validar la documentacion en varios idiomas
-        # Cada documento X.md tiene X.en/pt/ru/de/ja.md con la barra de
-        # idiomas y los mismos titulos y bloques de codigo que el original.
-        run: python3 .github/scripts/validar-docs-idiomas.py
 
       - name: Configurar
         run: cmake -B build -S FunshiEngineGL -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_ASAN=OFF -DFUNSHI_JAVA=ON
@@ -81,6 +134,8 @@ jobs:
   # webui-runtime-tests tampoco entran: necesitan glm, que este build no trae.
   tests-multiplataforma:
     name: Pruebas headless (${{ matrix.os }})
+    needs: preparar
+    if: needs.preparar.outputs.saltar != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -112,6 +167,8 @@ jobs:
   # configurar sea por configuracion.
   engine-windows:
     name: Engine + tests (Windows + MSVC)
+    needs: preparar
+    if: needs.preparar.outputs.saltar != 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -173,6 +230,8 @@ jobs:
   # Backend de scripts Java (JNI). Requiere JDK en el runner; solo Linux.
   tests-java:
     name: Scripts Java (Ubuntu + JDK)
+    needs: preparar
+    if: needs.preparar.outputs.saltar != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -192,3 +251,22 @@ jobs:
 
       - name: Ejecutar prueba Java
         run: ctest --test-dir build -R scripts-java-tests --output-on-failure
+
+  # Marca la huella como probada cuando todo paso. Los artefactos se buscan por
+  # nombre en todo el repo (las caches solo se ven desde la misma rama, su base
+  # o master), asi que la marca sirve para cualquier PR o push posterior.
+  registrar:
+    name: Registrar codigo probado
+    needs: [preparar, engine-ubuntu, tests-multiplataforma, engine-windows, tests-java]
+    if: needs.preparar.outputs.saltar != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Escribir la marca
+        run: |
+          printf 'corrida=%s\ncommit=%s\nref=%s\n' "${{ github.run_id }}" "${{ github.sha }}" "${{ github.ref }}" > ci-ok.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ci-ok-${{ needs.preparar.outputs.huella }}
+          path: ci-ok.txt
+          retention-days: 30
