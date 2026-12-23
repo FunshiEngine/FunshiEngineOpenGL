@@ -115,6 +115,10 @@ typedef char GLchar;
 #ifndef GL_DYNAMIC_DRAW
 #define GL_DYNAMIC_DRAW 0x88E8
 #endif
+// Hint de uso para las matrices de instancias (se re-suben en cada dibujo).
+#ifndef GL_STREAM_DRAW
+#define GL_STREAM_DRAW 0x88E0
+#endif
 #ifndef GL_VERTEX_SHADER
 #define GL_VERTEX_SHADER 0x8B31
 #endif
@@ -224,6 +228,12 @@ typedef void (GLAPIENTRY* FN_DeleteBuffers)(GLsizei, const GLuint*);
 typedef void (GLAPIENTRY* FN_BindBuffer)(GLenum, GLuint);
 typedef void (GLAPIENTRY* FN_BufferData)(GLenum, GLsizeiptr, const void*,
                                          GLenum);
+// Instanciado (GL 3.3 core / GLES 3.0). Opcionales: si faltan, el backend
+// sigue disponible y dibuja cada copia por separado.
+typedef void (GLAPIENTRY* FN_VertexAttribDivisor)(GLuint, GLuint);
+typedef void (GLAPIENTRY* FN_DrawElementsInstanced)(GLenum, GLsizei, GLenum,
+                                                    const void*, GLsizei);
+typedef void (GLAPIENTRY* FN_DisableVertexAttribArray)(GLuint);
 
 inline FN_CreateShader pfnCreateShader = nullptr;
 inline FN_ShaderSource pfnShaderSource = nullptr;
@@ -257,6 +267,9 @@ inline FN_GenBuffers pfnGenBuffers = nullptr;
 inline FN_DeleteBuffers pfnDeleteBuffers = nullptr;
 inline FN_BindBuffer pfnBindBuffer = nullptr;
 inline FN_BufferData pfnBufferData = nullptr;
+inline FN_VertexAttribDivisor pfnVertexAttribDivisor = nullptr;
+inline FN_DrawElementsInstanced pfnDrawElementsInstanced = nullptr;
+inline FN_DisableVertexAttribArray pfnDisableVertexAttribArray = nullptr;
 
 // true solo si `init()` pudo resolver todas las funciones de OpenGL que el
 // backend usa. Lo consultan los renderers antes de dibujar.
@@ -306,6 +319,9 @@ inline bool init() {
     pfnDeleteBuffers = &glDeleteBuffers;
     pfnBindBuffer = &glBindBuffer;
     pfnBufferData = &glBufferData;
+    pfnVertexAttribDivisor = &glVertexAttribDivisor;
+    pfnDrawElementsInstanced = &glDrawElementsInstanced;
+    pfnDisableVertexAttribArray = &glDisableVertexAttribArray;
 #else
     cargarFuncion("glCreateShader", pfnCreateShader);
     cargarFuncion("glShaderSource", pfnShaderSource);
@@ -339,6 +355,9 @@ inline bool init() {
     cargarFuncion("glDeleteBuffers", pfnDeleteBuffers);
     cargarFuncion("glBindBuffer", pfnBindBuffer);
     cargarFuncion("glBufferData", pfnBufferData);
+    cargarFuncion("glVertexAttribDivisor", pfnVertexAttribDivisor);
+    cargarFuncion("glDrawElementsInstanced", pfnDrawElementsInstanced);
+    cargarFuncion("glDisableVertexAttribArray", pfnDisableVertexAttribArray);
 #endif
 
     // Resultado de la carga: el backend esta disponible solo si se pudieron
@@ -363,6 +382,12 @@ inline bool init() {
 // una sola funcion dejaria pasar el caso en que falte cualquiera de las
 // demas: los renderers avanzarian y llamarian un puntero de funcion nulo.
 inline bool available() { return inicializado; }
+
+// Instanciado disponible: las tres funciones opcionales se resolvieron.
+inline bool instanciadoDisponible() {
+    return inicializado && pfnVertexAttribDivisor && pfnDrawElementsInstanced &&
+           pfnDisableVertexAttribArray;
+}
 
 } // namespace GLFuncs
 
