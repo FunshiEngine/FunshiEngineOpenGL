@@ -137,5 +137,9 @@ public:
 // Efectos de pantalla (ShadersTestsEfectos.cpp).
 void testShadersDeEfectos();
 void testEstadoEfectos();
+// Efectos de componente (ShadersTestsEfectos2.cpp).
+void testZonasEfectos();
+void testCadenaEfectosComponente();
+void testReflexionUniforms();
 
 #endif  // SHADERSTESTSDETALLE_H

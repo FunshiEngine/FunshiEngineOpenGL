@@ -52,9 +52,7 @@ in vec2 vUv;
 out vec4 FragColor;
 
 uniform sampler2D uEscena;
-// El motor manda el tamano como vec3 (no tiene setter de vec2): se lee con .xy.
-uniform vec3 uTamanoPantalla;
-#define uResolucion (uTamanoPantalla.xy)
+uniform vec2 uResolucion;
 uniform float uTiempo;
 uniform float uTiempoEfecto;
 uniform float uIntensidad;

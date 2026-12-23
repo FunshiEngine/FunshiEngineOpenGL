@@ -308,6 +308,9 @@ int main() {
     testShadersDeResaltado();
     testShadersDeEfectos();
     testEstadoEfectos();
+    testZonasEfectos();
+    testCadenaEfectosComponente();
+    testReflexionUniforms();
 
     std::cout << "ShadersTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

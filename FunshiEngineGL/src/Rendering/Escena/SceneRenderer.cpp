@@ -20,6 +20,7 @@
 #include "../../Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../Efectos/EfectosPantalla.h"
 #include "../Efectos/PasadaEfectos.h"
+#include "../Efectos/ResolucionEfectos.h"
 
 SceneRenderer::SceneRenderer(Rendering::Backend::IRenderBackend& backend)
     : backend_(backend),
@@ -45,6 +46,7 @@ void SceneRenderer::setTextureManager(TextureManager* textureManager) noexcept {
     terrenoRenderer_.setTextureManager(textureManager);
     particulasRenderer_.setTextureManager(textureManager);
     canvasRenderer3D_.setTextureManager(textureManager);
+    if (pasadaEfectos_) pasadaEfectos_->setTextureManager(textureManager);
 }
 
 void SceneRenderer::setResolvedorMateriales(
@@ -156,15 +158,22 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
 
     auto& backend = backend_;
 
-    // Efectos de pantalla: solo en el juego (Play o juego exportado). Los
-    // fundidos avanzan con el tiempo del frame aunque no haya nada prendido.
-    auto& efectos = Rendering::EfectosPantalla::global();
-    if (!ctx.vistaEditor && pasadaEfectos_) {
-        efectos.avanzar(ctx.deltaTime);
+    // Efectos de pantalla: los de componente (fijos en una camara o en una
+    // zona) y los que prenden los scripts. En la vista del editor solo los de
+    // componente que piden previsualizarse. Los fundidos avanzan con el
+    // tiempo del frame aunque no haya nada prendido.
+    static Rendering::EfectosPantalla sinScripts;
+    auto& efectos =
+        ctx.vistaEditor ? sinScripts : Rendering::EfectosPantalla::global();
+    std::vector<Rendering::EfectoResuelto> efectosComponentes;
+    if (pasadaEfectos_) {
+        if (!ctx.vistaEditor) efectos.avanzar(ctx.deltaTime);
         pasadaEfectos_->revisarArchivos(efectos);
+        efectosComponentes = resolverEfectosComponentes(ctx, activeCameraObject, camara);
     }
     const bool conEfectos =
-        !ctx.vistaEditor && pasadaEfectos_ && efectos.hayActivos();
+        pasadaEfectos_ &&
+        Rendering::PasadaEfectos::hayQueDibujar(efectos, efectosComponentes);
 
     // Pass principal: si hay destinoPrincipal (panel "Scene view"), renderiza al FBO
     // con el tamano exacto del panel; si no, dibuja directo al framebuffer principal.
@@ -200,8 +209,9 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
                 dibujarResaltado(ctx, view, projection, imagen, ctx.destinoAncho,
                                  ctx.destinoAlto);
             if (efectosPanel)
-                pasadaEfectos_->aplicar(efectos, ctx.destinoPrincipal,
-                                        ctx.destinoAncho, ctx.destinoAlto);
+                pasadaEfectos_->aplicar(efectos, efectosComponentes,
+                                        ctx.destinoPrincipal, ctx.destinoAncho,
+                                        ctx.destinoAlto);
 
             backend.bindDefaultFramebuffer();
             if (ctx.framebufferWidth > 0 && ctx.framebufferHeight > 0) {
@@ -252,8 +262,8 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
         if (hayResaltado)
             dibujarResaltado(ctx, view, projection, *pasadaEfectos_->imagenEscena(),
                              ctx.framebufferWidth, ctx.framebufferHeight);
-        pasadaEfectos_->aplicar(efectos, nullptr, ctx.framebufferWidth,
-                                ctx.framebufferHeight);
+        pasadaEfectos_->aplicar(efectos, efectosComponentes, nullptr,
+                                ctx.framebufferWidth, ctx.framebufferHeight);
     }
 }
 

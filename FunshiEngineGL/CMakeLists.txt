@@ -185,7 +185,7 @@ if(NOT TARGET funshi_escena)
         include(FetchContent)
         FetchContent_Declare(funshi_escena
             GIT_REPOSITORY https://github.com/FunshiEngine/FunshiEngineSceneSerialization.git
-            GIT_TAG 5d564d2247f298319896520c7a13806f3db84492)
+            GIT_TAG 330add64d61fadde162e98633e4c85e8e6479fdd)
         FetchContent_MakeAvailable(funshi_escena)
     endif()
 endif()
@@ -1668,10 +1668,13 @@ add_executable(shaders-tests
     ${SRC_DIR}/Rendering/Shaders/GestorShaders.cpp
     ${SRC_DIR}/Rendering/Shaders/ShaderProgram.cpp
     ${SRC_DIR}/Rendering/Efectos/EfectosPantalla.cpp
+    ${SRC_DIR}/Rendering/Efectos/ResolucionEfectos.cpp
+    ${SRC_DIR}/Rendering/Efectos/ReflexionUniforms.cpp
     ${FUNSHI_TESTS_CI_DIR}/ShadersTests.cpp ${FUNSHI_TESTS_CI_DIR}/ShadersTestsEfectos.cpp
+    ${FUNSHI_TESTS_CI_DIR}/ShadersTestsEfectos2.cpp
 )
 target_link_libraries(shaders-tests PRIVATE
-    funshi_diagnostics_core funshi_glm)
+    funshi_diagnostics_core funshi_glm funshi_escena)
 target_include_directories(shaders-tests PRIVATE
     ${SRC_DIR}
     ${CMAKE_SOURCE_DIR}/External

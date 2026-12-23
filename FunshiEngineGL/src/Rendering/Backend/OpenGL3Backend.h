@@ -90,6 +90,7 @@ public:
     void setUniformMat4Array(int location, const glm::mat4* values,
                              int count) override;
     void setUniformMat3(int location, const glm::mat3& value) override;
+    void setUniformVec2(int location, float x, float y) override;
     void setUniformVec3(int location, const glm::vec3& value) override;
     void setUniformVec4(int location, const float* value) override;
     void setUniformFloat(int location, float value) override;

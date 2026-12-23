@@ -231,6 +231,9 @@ public:
         if (count > 0 && values) setUniformMat4(location, values[0]);
     }
     virtual void setUniformMat3(int location, const glm::mat3& value) = 0;
+    // vec2 (efectos de pantalla). Por defecto no hace nada, para no romper
+    // los backends falsos de las pruebas.
+    virtual void setUniformVec2(int /*location*/, float /*x*/, float /*y*/) {}
     virtual void setUniformVec3(int location, const glm::vec3& value) = 0;
     virtual void setUniformVec4(int location, const float* value) = 0;
     virtual void setUniformFloat(int location, float value) = 0;
