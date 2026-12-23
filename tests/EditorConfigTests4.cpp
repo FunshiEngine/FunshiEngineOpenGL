@@ -122,6 +122,7 @@ int main() {
     seccion25();
 
     seccion26(base);
+    seccion27(base);
 
     seccion28(base);
     seccion29(base);

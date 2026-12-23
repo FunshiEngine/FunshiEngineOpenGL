@@ -53,6 +53,51 @@ inline constexpr float kRadioDifuminadoMaximo = 600.0f;
 
 } // namespace AparienciaUtil
 
+// Roles base de la interfaz que el usuario puede personalizar. El resto de la
+// paleta (botones, solapas, cabeceras...) se deriva del acento y de estos
+// roles, asi que cambiar un fondo arrastra a los colores que salen de el.
+enum class RolTema : int {
+    FondoVentana,
+    FondoPanel,
+    FondoPopup,
+    Texto,
+    TextoAtenuado,
+    Borde,
+    BarraMenu,
+    BarraTitulo,
+    Campo,
+    Count
+};
+inline constexpr int kRolesTema = static_cast<int>(RolTema::Count);
+
+// Colores con significado (mismo orden que TemaEditor::RolColor).
+enum class RolEstado : int { Error, Aviso, Exito, Atenuado, Count };
+inline constexpr int kRolesEstado = static_cast<int>(RolEstado::Count);
+
+// Color que el usuario puede dejar "del tema" (personalizado = false) o fijar
+// a mano. Mientras no este personalizado, rgba no se usa ni se guarda.
+struct ColorOpcional {
+    bool personalizado = false;
+    float rgba[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+
+    void fijar(float r, float g, float b, float a = 1.0f) {
+        personalizado = true;
+        rgba[0] = r; rgba[1] = g; rgba[2] = b; rgba[3] = a;
+    }
+    void restablecer() { *this = ColorOpcional{}; }
+};
+
+inline bool operator==(const ColorOpcional& a, const ColorOpcional& b) {
+    if (a.personalizado != b.personalizado) return false;
+    if (!a.personalizado) return true;  // sin personalizar, rgba no cuenta
+    for (int i = 0; i < 4; ++i)
+        if (a.rgba[i] != b.rgba[i]) return false;
+    return true;
+}
+inline bool operator!=(const ColorOpcional& a, const ColorOpcional& b) {
+    return !(a == b);
+}
+
 struct Apariencia {
     // Tema base de la interfaz ImGui: false = oscuro (por defecto), true = claro.
     bool temaClaro = false;
@@ -79,6 +124,22 @@ struct Apariencia {
     // de la GUI.
     float colorCollider[4] = {0.0f, 1.0f, 0.0f, 1.0f};
 
+    // Colores personalizados de la interfaz, indexados por RolTema. Los que
+    // quedan sin personalizar toman el valor del tema claro u oscuro.
+    ColorOpcional roles[kRolesTema];
+    // Colores de estado (error, aviso, exito, atenuado), indexados por RolEstado.
+    ColorOpcional estados[kRolesEstado];
+    // Resaltado de la seleccion en la vista: sin personalizar sigue al acento.
+    ColorOpcional resaltado;
+    // Marcadores de la vista: octaedro de las luces y frustum de las camaras.
+    ColorOpcional marcadorLuz;
+    ColorOpcional marcadorCamara;
+
+    ColorOpcional& rol(RolTema r) { return roles[static_cast<int>(r)]; }
+    const ColorOpcional& rol(RolTema r) const { return roles[static_cast<int>(r)]; }
+    ColorOpcional& estado(RolEstado e) { return estados[static_cast<int>(e)]; }
+    const ColorOpcional& estado(RolEstado e) const { return estados[static_cast<int>(e)]; }
+
     // Restablece el perfil a los valores de fabrica.
     void restablecer() { *this = Apariencia{}; }
 };
@@ -94,8 +155,14 @@ inline bool operator==(const Apariencia& a, const Apariencia& b) {
         if (a.fondoInferior[i] != b.fondoInferior[i]) return false;
     for (int i = 0; i < 4; ++i)
         if (a.colorCollider[i] != b.colorCollider[i]) return false;
+    for (int i = 0; i < kRolesTema; ++i)
+        if (a.roles[i] != b.roles[i]) return false;
+    for (int i = 0; i < kRolesEstado; ++i)
+        if (a.estados[i] != b.estados[i]) return false;
     return a.temaClaro == b.temaClaro && a.blancoYNegro == b.blancoYNegro &&
-           a.radioDifuminado == b.radioDifuminado;
+           a.radioDifuminado == b.radioDifuminado &&
+           a.resaltado == b.resaltado && a.marcadorLuz == b.marcadorLuz &&
+           a.marcadorCamara == b.marcadorCamara;
 }
 inline bool operator!=(const Apariencia& a, const Apariencia& b) {
     return !(a == b);
@@ -220,6 +287,88 @@ inline void ejeContraste(const float base[3], const float grilla[3],
     for (int i = 0; i < 3; ++i) {
         float c = base[i] * kRecorte;
         out[i] = (c > 1.f) ? 1.f : c;
+    }
+}
+
+// Nombre estable de cada rol en la configuracion guardada (JSON).
+inline const char* claveRolTema(RolTema r) {
+    switch (r) {
+    case RolTema::FondoVentana: return "fondoVentana";
+    case RolTema::FondoPanel: return "fondoPanel";
+    case RolTema::FondoPopup: return "fondoPopup";
+    case RolTema::Texto: return "texto";
+    case RolTema::TextoAtenuado: return "textoAtenuado";
+    case RolTema::Borde: return "borde";
+    case RolTema::BarraMenu: return "barraMenu";
+    case RolTema::BarraTitulo: return "barraTitulo";
+    case RolTema::Campo: return "campo";
+    case RolTema::Count: break;
+    }
+    return "";
+}
+
+inline const char* claveRolEstado(RolEstado e) {
+    switch (e) {
+    case RolEstado::Error: return "error";
+    case RolEstado::Aviso: return "aviso";
+    case RolEstado::Exito: return "exito";
+    case RolEstado::Atenuado: return "atenuado";
+    case RolEstado::Count: break;
+    }
+    return "";
+}
+
+// Luminancia relativa WCAG 2 (canales sRGB linealizados).
+inline float luminanciaRelativa(const float c[3]) {
+    float lin[3];
+    for (int i = 0; i < 3; ++i) {
+        const float v = c[i] < 0.0f ? 0.0f : (c[i] > 1.0f ? 1.0f : c[i]);
+        lin[i] = v <= 0.04045f ? v / 12.92f
+                               : std::pow((v + 0.055f) / 1.055f, 2.4f);
+    }
+    return 0.2126f * lin[0] + 0.7152f * lin[1] + 0.0722f * lin[2];
+}
+
+// Relacion de contraste WCAG entre dos colores: de 1 (iguales) a 21
+// (negro contra blanco). La vista Opciones avisa por debajo de 4.5 para el
+// texto, que es el minimo recomendado para texto normal.
+inline float contraste(const float a[3], const float b[3]) {
+    const float la = luminanciaRelativa(a);
+    const float lb = luminanciaRelativa(b);
+    const float claro = la > lb ? la : lb;
+    const float oscuro = la > lb ? lb : la;
+    return (claro + 0.05f) / (oscuro + 0.05f);
+}
+inline constexpr float kContrasteTextoMin = 4.5f;
+
+// Color del resaltado de la seleccion: el personalizado si lo hay; si no, el
+// acento. En modo B/N, el opuesto al fondo para que se vea siempre.
+inline void resaltadoEfectivo(const Apariencia& ap, float out[3]) {
+    if (ap.blancoYNegro) {
+        const float v = ap.temaClaro ? 0.0f : 1.0f;
+        out[0] = out[1] = out[2] = v;
+        return;
+    }
+    const float* c = ap.resaltado.personalizado ? ap.resaltado.rgba : ap.acento;
+    out[0] = c[0];
+    out[1] = c[1];
+    out[2] = c[2];
+}
+
+// Colores de los marcadores de la vista (luces amarillas y camaras cian de
+// fabrica). En modo B/N se pasan a gris como el resto de la interfaz.
+inline constexpr float kMarcadorLuzPorDefecto[3] = {1.0f, 0.85f, 0.1f};
+inline constexpr float kMarcadorCamaraPorDefecto[3] = {0.3f, 0.8f, 0.9f};
+
+inline void marcadorEfectivo(const Apariencia& ap, const ColorOpcional& c,
+                             const float porDefecto[3], float out[3]) {
+    const float* base = c.personalizado ? c.rgba : porDefecto;
+    out[0] = base[0];
+    out[1] = base[1];
+    out[2] = base[2];
+    if (ap.blancoYNegro) {
+        const float v = luminancia(out[0], out[1], out[2]);
+        out[0] = out[1] = out[2] = v;
     }
 }
 
