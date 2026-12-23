@@ -41,6 +41,8 @@ dragging them and write scripts with the exact API the engine exposes.
 18. [Editor mods (.fmod)](#18-editor-mods-fmod)
 19. [Scene inspection API](#19-scene-inspection-api)
 20. [Particles and effects](#20-particles-and-effects)
+21. [Native game interface (Canvas)](#21-native-game-interface-canvas)
+22. [Screen effects](#22-screen-effects)
 
 ---
 
@@ -1658,6 +1660,10 @@ Same APPEND-ONLY convention with `servicios->version` at the end.
 | `servicios->interfazNativaEstablecerTexto(iface,id,texto)` (v9) | `bool (void*, const char*, const char*)` | changes the text of the widget with that identifier; `false` if no widget has that identifier |
 | `servicios->interfazNativaEstablecerVisibleWidget(iface,id,visible)` (v9) | `bool (void*, const char*, bool)` | shows or hides a widget; `false` if no widget has that identifier |
 | `servicios->interfazNativaBotonPulsado(iface,id)` (v9) | `bool (void*, const char*)` | whether that button was clicked in the current frame (press edge) |
+| `servicios->fijarEfectoPantalla(ruta,intensidad,segundos)` (v28) | `bool (const char*, float, float)` | path of a project `.frag`/`.glsl`, intensity 0..1 and seconds to get there (0 = at once); `false` if there is no simulation or the path is not a shader (section 22) |
+| `servicios->efectoPantalla(ruta)` (v28) | `float (const char*)` | current intensity of the effect (0 if it is off) |
+| `servicios->fijarParametroEfectoPantalla(ruta,indice,valor)` (v28) | `bool (const char*, int, float)` | sets `uParametros[indice]` (0 to 3) of the effect; it is kept even if the effect is not on yet |
+| `servicios->quitarEfectosPantalla()` (v28) | `void ()` | turns off all script effects |
 
 Mouse deltas accumulate during the frame and are reset when moving on to the
 next one. They are captured in Game and when the cursor is locked during Debug;
@@ -1851,6 +1857,7 @@ are **local** to the object's transform.
 | Prefabs | `Nativo.instanciarPrefab(nombre, padre)`, `Nativo.listarPrefabs()` (returns `String[]`) |
 | Web interfaces (HUD) | `Nativo.interfazDeObjeto(nombre)` (opaque handle, `0` if it does not exist), `Nativo.interfazActiva(iface)`, `Nativo.interfazEstablecerActiva(iface, activa)`, `Nativo.interfazEstablecerEstado(iface, json)`, `Nativo.interfazEstablecerValor(iface, ruta, valorJson)`, `Nativo.interfazValor(iface, ruta)` (JSON text or `null`) |
 | Native interface (engine HUD) | `Nativo.interfazNativaDeObjeto(nombre)` (opaque handle, `0` if it does not exist), `Nativo.interfazNativaVisible(iface)`, `Nativo.interfazNativaEstablecerVisible(iface, visible)`, `Nativo.interfazNativaEstablecerTexto(iface, id, texto)`, `Nativo.interfazNativaEstablecerVisibleWidget(iface, id, visible)`, `Nativo.interfazNativaBotonPulsado(iface, id)` (`true` if that button was clicked in this frame) |
+| Screen effects (v28) | `Nativo.fijarEfectoPantalla(ruta, intensidad, segundos)` (shader path, intensity and seconds; see section 22), `Nativo.efectoPantalla(ruta)`, `Nativo.fijarParametroEfectoPantalla(ruta, indice, valor)`, `Nativo.quitarEfectosPantalla()` |
 | Keyboard | `Nativo.teclaSostiene`, `teclaPresionada`, `teclaSoltada` |
 | Mouse | `Nativo.deltaMouseX`, `Nativo.deltaMouseY` (pixels per frame) |
 
@@ -2604,5 +2611,109 @@ in Screen mode.
   element selects it and dragging moves it on the Canvas plane; Ctrl+Z undoes
   it. Clicking an empty area selects the Canvas. The view outlines the Canvas
   and the selected element.
+
+---
+
+## 22. Screen effects
+
+A screen effect is a fragment shader from the project (`.frag` or `.glsl`)
+applied over the already drawn image of the scene: vignette, tint, slow
+motion, noise, blur, whatever the shader does. The engine ships no effects of
+its own; it ships the chain that applies them, the component that places them
+in the scene and the workspace to write them.
+
+### 22.1 The EfectoPantalla component
+
+It is added like any component (**Add component** → **EfectoPantalla**) and
+an object can have several.
+
+- **Shader**: the project fragment (drag it from the explorer).
+- **Camera mode**: the effect is always visible on the chosen **Camera** (or
+  on the active game camera).
+- **Zone mode**: the effect is visible when the camera is inside a **Box** or
+  a **Sphere** of the given **Size**, centered on the object and rotating and
+  scaling with its Transform. **Blend distance**: units outside the zone over
+  which the effect fades in gradually.
+- **Intensity** (0 to 1), **Fade in** and **Fade out** in seconds.
+- **Order**: effects are applied from lowest to highest. **Priority**: if two
+  zones use the same shader, the one with the highest priority wins.
+- **Preview in editor**: the effect is also visible in the scene view.
+- **Parameters**: the Inspector reads the `uniform`s the shader declares and
+  shows them for editing (float, vec2, vec3, vec4, color and texture). A
+  `vec4` with the word `color` in its comment is edited as a color. If the
+  shader changes, the list updates by itself.
+
+Script effects are applied after component effects.
+
+### 22.2 Writing an effect
+
+The fragment includes `efecto_comun`, which provides the image and the helper
+functions. `uIntensidad` goes from 0 to 1: the effect should blend with the
+original image by that value, so that fades work.
+
+```glsl
+#version 330 core
+#include "efecto_comun"
+
+uniform vec4 uTinte;  // color del tinte
+uniform float uVineta;
+
+void main() {
+    vec3 original = muestra(vUv);
+    vec3 conEfecto = original * uTinte.rgb * vineta(vUv, uVineta);
+    FragColor = vec4(mix(original, conEfecto, uIntensidad), 1.0);
+}
+```
+
+- Inputs: `vUv` (coordinate from 0 to 1), `uEscena` (the image),
+  `uResolucion` (pixels), `uTiempo` (game seconds), `uTiempoEfecto` (seconds
+  since the effect became visible), `uIntensidad` and `uParametros` (vec4 set
+  by scripts).
+- Helpers: `muestra(uv)`, `luminancia(color)`, `azar(p)`, `ruido(p)`,
+  `ruidoFractal(p)`, `desenfoque(uv, radio)`, `distanciaCentro(uv)`,
+  `vineta(uv, fuerza)` and `cuadroCine()`.
+- When the file is saved, the game in Play reloads it by itself. If it does
+  not compile, the effect is skipped and the error goes to the console; the
+  Efectos workspace shows it while you type.
+
+### 22.3 The Efectos workspace
+
+The **Efectos** tab (`Ctrl+4`) is the shader workshop:
+
+- On the left, the project's `.frag` and `.glsl` files and **New effect**,
+  which creates `Efectos/<name>.frag` from a template.
+- In the center, the fragment with GLSL highlighting. **Save** or `Ctrl+S`.
+  Compile errors appear below the code.
+- On the right, the live preview: the effect applied to a test pattern or to
+  a project **Test image**, with the intensity, `uParametros`, the time (it can
+  be paused) and the shader parameters. It recompiles with what you type,
+  without saving.
+- **Add to the selected object** puts an `EfectoPantalla` with that shader
+  and the tested values on the object selected in the scene (`Ctrl+Z` undoes
+  it).
+
+### 22.4 From scripts
+
+A script turns effects on, off and adjusts them without a component. The
+path is relative to the project folder. They are only visible in the game and
+are removed when the simulation stops.
+
+```cpp
+// C++: fades in over 0.2 s and out over 0.5 s
+fijarEfectoPantalla("Efectos/lento.frag", 1.0f, 0.2f);
+fijarParametroEfectoPantalla("Efectos/lento.frag", 0, 0.8f);  // uParametros.x
+fijarEfectoPantalla("Efectos/lento.frag", 0.0f, 0.5f);
+```
+
+```java
+// Java
+Nativo.fijarEfectoPantalla("Efectos/lento.frag", 1.0f, 0.2f);
+float ahora = Nativo.efectoPantalla("Efectos/lento.frag");
+Nativo.quitarEfectosPantalla();
+```
+
+The functions are in the services table of section 13.4 (C++) and in the one
+of section 15.2 (Java). Kotlin and Rust have the same ones
+(`fijarEfectoPantalla`, `fijar_efecto_pantalla`).
 
 ---
