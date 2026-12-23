@@ -44,6 +44,9 @@ struct EstadisticasMundoFisico {
     int cuerposActivos = 0;
     int cuerposDormidos = 0;
     int paresFaseAncha = 0;
+    // El ultimo paso necesito mas subpasos que el tope: se perdio tiempo de
+    // simulacion (el juego va mas lento que el reloj).
+    bool alTopeSubpasos = false;
 };
 
 class IPhysicsBackend {

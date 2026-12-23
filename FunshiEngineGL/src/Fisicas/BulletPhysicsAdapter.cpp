@@ -22,6 +22,7 @@
 #include <functional>
 #include <map>
 
+#include "../Configuracion/ConfigRendimiento.h"
 #include "../Objetos/Componentes/RigidBody/RigidBody.h"
 
 BulletPhysicsAdapter::BulletPhysicsAdapter()
@@ -39,11 +40,41 @@ BulletPhysicsAdapter::BulletPhysicsAdapter()
     btRigidBody::btRigidBodyConstructionInfo info(
         0, groundMotionState, groundShape, btVector3(0, 0, 0));
     groundRigidBody = new btRigidBody(info);
-    dynamicsWorld->addRigidBody(groundRigidBody);
+    aplicarConfiguracion();
+}
+
+void BulletPhysicsAdapter::aplicarConfiguracion() {
+    if (!dynamicsWorld) return;
+    const auto& fisica = ConfigRendimiento::actual().fisica;
+
+    // Piso invisible: entra o sale del mundo segun el proyecto.
+    if (groundRigidBody && fisica.pisoInvisible != pisoEnMundo_) {
+        if (fisica.pisoInvisible)
+            dynamicsWorld->addRigidBody(groundRigidBody);
+        else
+            dynamicsWorld->removeRigidBody(groundRigidBody);
+        pisoEnMundo_ = fisica.pisoInvisible;
+    }
+
+    // Reposo: si cambio, se aplica a los cuerpos que ya estan en el mundo
+    // (los que entren despues lo toman al entrar).
+    if (fisica.dormir != reposoPermitido_) {
+        reposoPermitido_ = fisica.dormir;
+        for (RigidBody* body : enMundo_) aplicarReposo(body);
+    }
+}
+
+void BulletPhysicsAdapter::aplicarReposo(RigidBody* body) const {
+    btRigidBody* btBody = body ? body->getRigidBody() : nullptr;
+    if (!btBody) return;
+    if (!reposoPermitido_)
+        btBody->forceActivationState(DISABLE_DEACTIVATION);
+    else if (btBody->getActivationState() == DISABLE_DEACTIVATION)
+        btBody->forceActivationState(ACTIVE_TAG);
 }
 
 BulletPhysicsAdapter::~BulletPhysicsAdapter() {
-    if (dynamicsWorld && groundRigidBody)
+    if (dynamicsWorld && groundRigidBody && pisoEnMundo_)
         dynamicsWorld->removeRigidBody(groundRigidBody);
     delete groundRigidBody;
     delete groundMotionState;
@@ -65,6 +96,7 @@ void BulletPhysicsAdapter::sincronizarCuerpoEnMundo(RigidBody* body) {
     if (debeEstar && !estaba) {
         dynamicsWorld->addRigidBody(btBody);
         enMundo_.insert(body);
+        if (!reposoPermitido_) aplicarReposo(body);
         const btVector3 actual = dynamicsWorld->getGravity();
         body->aplicarGravedadMundo(actual.x(), actual.y(), actual.z());
         btBody->activate();
@@ -102,6 +134,7 @@ void BulletPhysicsAdapter::olvidarContactosDe(Collider* quitado) {
 
 void BulletPhysicsAdapter::stepSimulation(float deltaTime) {
     eventosContacto_.clear();
+    aplicarConfiguracion();
     sincronizarTodosEnMundo();
     for (RigidBody* body : cuerpos_) {
         if (!body) continue;
@@ -109,10 +142,25 @@ void BulletPhysicsAdapter::stepSimulation(float deltaTime) {
         if (Collider* collider = body->getCollider())
             collider->limpiarContactos();
     }
-    // Paso fijo de 1/60 s con hasta kMaxSubPasos subpasos por frame: la
-    // simulacion avanza en tiempo real aunque el frame tarde mas de 16 ms (con
-    // un solo subpaso, Bullet descartaba el resto y todo iba en camara lenta).
-    dynamicsWorld->stepSimulation(deltaTime, kMaxSubPasos, kPasoFijo);
+
+    // Paso fijo (1/hz del proyecto) con un tope de subpasos por cuadro: la
+    // simulacion avanza en tiempo real aunque el cuadro tarde mas que un paso
+    // (con un solo subpaso, Bullet descartaba el resto y todo iba en camara
+    // lenta). Si un cuadro pide mas subpasos que el tope, Bullet descarta el
+    // excedente: se marca para las estadisticas.
+    const auto& fisica = ConfigRendimiento::actual().fisica;
+    const float paso = 1.0f / static_cast<float>(std::max(1, fisica.hz));
+    const int tope = std::max(1, fisica.subpasosMaximos);
+    alTopeSubpasos_ = false;
+    if (deltaTime > 0.0f) {
+        tiempoAcumulado_ += deltaTime;
+        if (tiempoAcumulado_ >= paso) {
+            const int necesarios = static_cast<int>(tiempoAcumulado_ / paso);
+            tiempoAcumulado_ -= static_cast<float>(necesarios) * paso;
+            alTopeSubpasos_ = necesarios > tope;
+        }
+    }
+    dynamicsWorld->stepSimulation(deltaTime, tope, paso);
 
     // Puntos de contacto del paso, uno por punto de cada manifold. Se
     // ordenan por par sin cambiar el orden de los puntos de un mismo par y se
@@ -272,6 +320,7 @@ ResultadoRaycast BulletPhysicsAdapter::raycast(float ox, float oy, float oz,
                                                 float alcance) {
     ResultadoRaycast resultado;
     if (!dynamicsWorld) return resultado;
+    aplicarConfiguracion();
     sincronizarTodosEnMundo();
 
     btVector3 origen(ox, oy, oz);
@@ -302,6 +351,7 @@ ResultadoRaycast BulletPhysicsAdapter::raycast(float ox, float oy, float oz,
 EstadisticasMundoFisico BulletPhysicsAdapter::estadisticas() const {
     EstadisticasMundoFisico e;
     if (!dynamicsWorld) return e;
+    e.alTopeSubpasos = alTopeSubpasos_;
     const btCollisionObjectArray& objetos = dynamicsWorld->getCollisionObjectArray();
     for (int i = 0; i < objetos.size(); ++i) {
         const btCollisionObject* o = objetos[i];

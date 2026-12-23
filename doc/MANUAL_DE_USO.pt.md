@@ -927,9 +927,13 @@ Detalhes que convém saber:
   conforme a sua escala quando muda. Até a versão anterior ela começava em
   `(0, -1, 0)`: um jogo que dependa dessa queda lenta pode fixá-la com
   `fijarGravedadGlobal(0, -1, 0)` ao começar.
-- A simulação avança com um **passo fixo de 1/60 s**: se um frame demora mais,
-  são feitos vários passos (até 8) para que o tempo simulado acompanhe o real
-  (antes, um frame lento deixava tudo em câmera lenta).
+- A simulação avança com um **passo fixo** (60 por segundo por padrão): se um
+  frame demora mais, são feitos vários passos (até 8 por padrão) para que o
+  tempo simulado acompanhe o real. Os dois valores são alterados em
+  **Desempenho do projeto** (Física). Se um frame precisa de mais passos que o
+  limite, as estatísticas da vista avisam: a simulação vai mais devagar que o
+  relógio. Ali também se desliga o repouso dos corpos parados e o **chão
+  invisível** (um plano em y = -1 debaixo de tudo, ligado por padrão).
 - Enquanto o gizmo é manipulado, `stepSimulation` é pausado (a gravidade poderia
   "ejetar" o objeto); ao soltar, a simulação continua.
 - Gizmo de física dedicado para o colisor ativo.

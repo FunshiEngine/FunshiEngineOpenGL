@@ -1876,6 +1876,15 @@ GameScene → coordina todos los subsistemas del frame
 - テストスイートは `ctest` で実行します。エンジンありのビルドは **49** 個のテスト（47 個が有効、
   2 個が無効）を、ヘッドレスのビルド（`BUILD_ENGINE=OFF`）は **24** 個（23 個が有効、1 個が無効）
   を登録します。
+- `tests/BancoFisica.cpp`（ターゲット `banco-fisica`。`all` と `ctest` の対象外）は、
+  Release での物理の 1 フレームあたりのコストを測ります。落下する箱、積み上げ、
+  多数の静的物体、多数のセンサーです。物理を変更する前後に手動で実行します
+  （`banco-fisica [escala]`）。`DetectorColisionesSinCuerpo` は総当たりではなく X 方向の
+  スイープでペアを探し、候補をシーンの順で処理します。`BulletPhysicsAdapter` は
+  再利用するベクターでイベントを組み立て、ステップ、サブステップの上限、スリープ、
+  見えない床を `ConfigRendimiento::actual().fisica` から取得します。
+  `RigidBody::syncPhysicsToGameObject` は前回の書き込みから何も変わっていなければ
+  計算を省きます。
 - `.github/workflows/ci.yml` は PR と、`master`・`test`・`develop` への push で実行されます。
   まずドキュメントを検証し、コードの指紋（`.md` と `doc/` を除いたツリー）を計算します。
   そのコードがすでに CI 全体に合格していれば、ビルドを省略します。そうでなければ Ubuntu で

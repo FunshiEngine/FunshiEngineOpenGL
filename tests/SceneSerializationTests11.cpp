@@ -1646,3 +1646,89 @@ void syncFisicaSalteaSoloSiNadaCambio() {
           "una escritura directa al transform tambien se corrige");
 }
 
+// Paso, tope de subpasos, reposo y piso invisible salen de Rendimiento.json.
+void fisicaUsaLaConfiguracionDelProyecto() {
+    ConfigRendimiento& config = ConfigRendimiento::actual();
+    const ConfigRendimiento::Fisica original = config.fisica;
+
+    struct Caja {
+        GameObject objeto;
+        RigidBody* rb = nullptr;
+        explicit Caja(float y) {
+            Transform* t = objeto.getComponent<Transform>();
+            t->setTranslatef(0.0f, y, 0.0f);
+            auto col = std::make_unique<EsfereCollider>(0.5f, t, &objeto);
+            Collider* c = col.get();
+            objeto.addComponent(std::move(col));
+            auto cuerpo = std::make_unique<RigidBody>(c, 1.0f);
+            rb = cuerpo.get();
+            objeto.addComponent(std::move(cuerpo));
+        }
+        float vy() const { return rb->getRigidBody()->getLinearVelocity().y(); }
+        float y() const {
+            btTransform t;
+            rb->getRigidBody()->getMotionState()->getWorldTransform(t);
+            return t.getOrigin().y();
+        }
+    };
+
+    // 1. A 30 Hz un cuadro de 1/60 s no alcanza para un paso.
+    {
+        config.fisica.hz = 30;
+        Caja caja(50.0f);
+        BulletPhysicsAdapter fisica;
+        fisica.addRigidBody(caja.rb);
+        fisica.stepSimulation(1.0f / 60.0f);
+        CHECK(caja.vy() == 0.0f, "a 30 Hz medio paso no simula");
+        fisica.stepSimulation(1.0f / 60.0f);
+        CHECK(std::fabs(caja.vy() - (-9.81f / 30.0f)) < 0.01f, "a 30 Hz el paso dura 1/30 s");
+        fisica.removeRigidBody(caja.rb);
+        config.fisica = original;
+    }
+
+    // 2. Con tope de 2 subpasos, un cuadro de 0,1 s pierde tiempo y lo avisa.
+    {
+        config.fisica.subpasosMaximos = 2;
+        Caja caja(50.0f);
+        BulletPhysicsAdapter fisica;
+        fisica.addRigidBody(caja.rb);
+        fisica.stepSimulation(0.1f);
+        CHECK(fisica.estadisticas().alTopeSubpasos, "un cuadro largo marca el tope de subpasos");
+        CHECK(std::fabs(caja.vy() - (-9.81f * 2.0f / 60.0f)) < 0.01f,
+              "con tope 2 solo se simulan dos pasos");
+        fisica.stepSimulation(1.0f / 60.0f);
+        CHECK(!fisica.estadisticas().alTopeSubpasos, "un cuadro normal no marca el tope");
+        fisica.removeRigidBody(caja.rb);
+        config.fisica = original;
+    }
+
+    // 3. Sin reposo, un cuerpo quieto no se duerme.
+    for (bool dormir : {true, false}) {
+        config.fisica.dormir = dormir;
+        Caja caja(20.0f);
+        BulletPhysicsAdapter fisica;
+        fisica.fijarGravedad(0.0f, 0.0f, 0.0f);
+        fisica.addRigidBody(caja.rb);
+        for (int i = 0; i < 240; ++i) fisica.stepSimulation(1.0f / 60.0f);
+        CHECK(caja.rb->getRigidBody()->isActive() == !dormir,
+              (dormir ? "con reposo un cuerpo quieto se duerme"
+                      : "sin reposo un cuerpo quieto sigue activo"));
+        fisica.removeRigidBody(caja.rb);
+        config.fisica = original;
+    }
+
+    // 4. Sin piso invisible, lo que cae pasa de y = -1.
+    for (bool piso : {true, false}) {
+        config.fisica.pisoInvisible = piso;
+        Caja caja(1.0f);
+        BulletPhysicsAdapter fisica;
+        fisica.addRigidBody(caja.rb);
+        for (int i = 0; i < 120; ++i) fisica.stepSimulation(1.0f / 60.0f);
+        CHECK(piso ? caja.y() > -1.0f : caja.y() < -2.0f,
+              (piso ? "con piso invisible el cuerpo queda encima de y = -1"
+                    : "sin piso invisible el cuerpo sigue cayendo"));
+        fisica.removeRigidBody(caja.rb);
+        config.fisica = original;
+    }
+}
+

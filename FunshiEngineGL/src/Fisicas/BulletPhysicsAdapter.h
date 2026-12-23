@@ -43,9 +43,18 @@ private:
     void sincronizarCuerpoEnMundo(RigidBody* body);
     void sincronizarTodosEnMundo();
     void olvidarContactosDe(Collider* quitado);
-    // Paso fijo de la simulacion y tope de subpasos por frame.
-    static constexpr float kPasoFijo = 1.0f / 60.0f;
-    static constexpr int kMaxSubPasos = 8;
+    // Paso y tope de subpasos por cuadro: los del proyecto
+    // (Rendimiento.json: fisica.hz y fisica.subpasosMaximos; 60 y 8 por
+    // defecto). El acumulado imita al de Bullet para saber si un cuadro pidio
+    // mas subpasos que el tope.
+    float tiempoAcumulado_ = 0.0f;
+    bool alTopeSubpasos_ = false;
+    // Reposo aplicado a los cuerpos del mundo (fisica.dormir) y si el piso
+    // invisible esta en el mundo (fisica.pisoInvisible).
+    bool reposoPermitido_ = true;
+    bool pisoEnMundo_ = false;
+    void aplicarConfiguracion();
+    void aplicarReposo(RigidBody* body) const;
     // RigidBody registrado y activo de un objeto de Bullet (userPointer), o
     // nullptr (suelo, cuerpo inactivo o no registrado).
     RigidBody* cuerpoRegistrado(const btCollisionObject* objeto) const;

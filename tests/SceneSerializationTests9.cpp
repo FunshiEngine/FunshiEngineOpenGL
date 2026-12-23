@@ -685,6 +685,7 @@ int main() {
     consolaScriptsPersisteEnRegistro();
     sensoresPorBarridoComoTodosContraTodos();
     syncFisicaSalteaSoloSiNadaCambio();
+    fisicaUsaLaConfiguracionDelProyecto();
     scriptConservaReferenciasObjetoAlGuardar();
     autoIndentacionEditorTexto();
     colliderSoloConRigidBodyYCheckboxes();

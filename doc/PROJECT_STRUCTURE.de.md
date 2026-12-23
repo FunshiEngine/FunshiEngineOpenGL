@@ -2281,6 +2281,17 @@ GameScene → coordina todos los subsistemas del frame
 - Die Test-Suiten laufen mit `ctest`: Der Build mit Engine registriert **49**
   Tests (47 aktiviert und 2 deaktiviert), der Headless-Build
   (`BUILD_ENGINE=OFF`) registriert **24** (23 aktiviert und 1 deaktiviert).
+- `tests/BancoFisica.cpp` (Target `banco-fisica`, außerhalb von `all` und
+  `ctest`) misst die Physikkosten pro Frame in Release: fallende Kisten,
+  Stapel, viele statische Körper und viele Sensoren. Es wird von Hand
+  gestartet (`banco-fisica [escala]`), vor und nach Änderungen an der Physik.
+  `DetectorColisionesSinCuerpo` findet Paare per Sweep entlang X (nicht alle
+  gegen alle) und verarbeitet die Kandidaten in Szenenreihenfolge;
+  `BulletPhysicsAdapter` baut die Ereignisse mit wiederverwendeten Vektoren und
+  nimmt Schritt, Teilschritt-Limit, Schlafen und unsichtbaren Boden aus
+  `ConfigRendimiento::actual().fisica`; `RigidBody::syncPhysicsToGameObject`
+  überspringt die Berechnung, wenn sich seit dem letzten Schreiben nichts
+  geändert hat.
 - `.github/workflows/ci.yml` läuft in PRs und bei Pushes auf `master`, `test` und
   `develop`. Zuerst prüft sie die Dokumentation und berechnet den Fingerabdruck
   des Codes (den Baum ohne die `.md`-Dateien und `doc/`): Hat dieser Code die

@@ -68,6 +68,7 @@
 #include "../FunshiEngineGL/src/Configuracion/EditorConfig.h"
 #include "../FunshiEngineGL/src/Diagnosticos/RegistroDiagnosticos.h"
 #include "../FunshiEngineGL/src/Events/EventBus.h"
+#include "../FunshiEngineGL/src/Configuracion/ConfigRendimiento.h"
 #include "../FunshiEngineGL/src/Fisicas/BulletPhysicsAdapter.h"
 #include "../FunshiEngineGL/src/Fisicas/DetectorColisionesSinCuerpo.h"
 #include "../FunshiEngineGL/src/Fisicas/IPhysicsBackend.h"
@@ -249,6 +250,7 @@ void creacionContextualEnJerarquia();
 void consolaScriptsPersisteEnRegistro();
 void sensoresPorBarridoComoTodosContraTodos();
 void syncFisicaSalteaSoloSiNadaCambio();
+void fisicaUsaLaConfiguracionDelProyecto();
 void scriptConservaReferenciasObjetoAlGuardar();
 void autoIndentacionEditorTexto();
 void colliderSoloConRigidBodyYCheckboxes();

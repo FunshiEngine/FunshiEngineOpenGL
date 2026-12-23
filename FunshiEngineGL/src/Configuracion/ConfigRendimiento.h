@@ -66,6 +66,7 @@ struct ConfigRendimiento {
         int subpasosMaximos = 8;
         bool interpolar = false;
         bool dormir = true;
+        bool pisoInvisible = true;        // plano en y = -1 debajo de todo
     };
 
     static constexpr int kVersion = 1;
@@ -214,6 +215,7 @@ struct ConfigRendimiento {
         f["subpasosMaximos"] = fisica.subpasosMaximos;
         f["interpolar"] = fisica.interpolar;
         f["dormir"] = fisica.dormir;
+        f["pisoInvisible"] = fisica.pisoInvisible;
         return j;
     }
 
@@ -282,6 +284,7 @@ struct ConfigRendimiento {
         leerI(f, "subpasosMaximos", r.fisica.subpasosMaximos);
         leerB(f, "interpolar", r.fisica.interpolar);
         leerB(f, "dormir", r.fisica.dormir);
+        leerB(f, "pisoInvisible", r.fisica.pisoInvisible);
         r.validar();
         return r;
     }
