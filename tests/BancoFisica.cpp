@@ -24,6 +24,7 @@
 #include <btBulletDynamicsCommon.h>
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -31,6 +32,7 @@
 #include <vector>
 
 #include "../FunshiEngineGL/src/Fisicas/BulletPhysicsAdapter.h"
+#include "../FunshiEngineGL/src/Fisicas/CascoConvexo.h"
 #include "../FunshiEngineGL/src/Fisicas/DetectorColisionesSinCuerpo.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Colliders/EsfereCollider.h"
@@ -107,6 +109,63 @@ void medir(const char* nombre, Escena& e, int cuadros) {
                 static_cast<double>(eventos) / cuadros);
 }
 
+// Vertices como los de un modelo importado: esfera UV con la costura y los
+// polos duplicados (otra UV/normal) y una capa interior (piezas por dentro).
+std::vector<vec3> verticesDeModelo() {
+    std::vector<vec3> v;
+    const int anillos = 32, segmentos = 64;
+    for (int capa = 0; capa < 2; ++capa) {
+        const float radio = capa == 0 ? 0.5f : 0.3f;
+        for (int a = 0; a <= anillos; ++a) {
+            const float fi = 3.14159265f * a / anillos;
+            for (int s = 0; s <= segmentos; ++s) {
+                const float te = 6.28318531f * s / segmentos;
+                v.push_back({radio * std::sin(fi) * std::cos(te), radio * std::cos(fi),
+                             radio * std::sin(fi) * std::sin(te)});
+            }
+        }
+    }
+    return v;
+}
+
+// Cascos de MallaCollider: N cuerpos cayendo y apilandose sobre una caja.
+void medirCascos(const char* nombre, std::unique_ptr<btConvexHullShape> forma, int n,
+                 int cuadros) {
+    btDefaultCollisionConfiguration config;
+    btCollisionDispatcher dispatcher(&config);
+    btDbvtBroadphase broadphase;
+    btSequentialImpulseConstraintSolver solver;
+    btDiscreteDynamicsWorld mundo(&dispatcher, &broadphase, &solver, &config);
+    mundo.setGravity(btVector3(0, -9.8f, 0));
+    btBoxShape piso(btVector3(50, 0.5f, 50));
+    btRigidBody suelo(btRigidBody::btRigidBodyConstructionInfo(0, nullptr, &piso));
+    mundo.addRigidBody(&suelo);
+    std::vector<std::unique_ptr<btDefaultMotionState>> estados;
+    std::vector<std::unique_ptr<btRigidBody>> cuerpos;
+    btVector3 inercia;
+    forma->calculateLocalInertia(1.0f, inercia);
+    for (int i = 0; i < n; ++i) {
+        btTransform t;
+        t.setIdentity();
+        t.setOrigin(btVector3((i % 10) * 1.1f, 1.0f + (i / 100) * 1.1f, ((i / 10) % 10) * 1.1f));
+        estados.push_back(std::make_unique<btDefaultMotionState>(t));
+        cuerpos.push_back(std::make_unique<btRigidBody>(
+            btRigidBody::btRigidBodyConstructionInfo(1.0f, estados.back().get(), forma.get(),
+                                                     inercia)));
+        mundo.addRigidBody(cuerpos.back().get());
+    }
+    double total = 0;
+    for (int i = 0; i < cuadros; ++i) {
+        const auto t0 = Reloj::now();
+        mundo.stepSimulation(1.0f / 60.0f, 8, 1.0f / 60.0f);
+        total += ms(Reloj::now() - t0);
+    }
+    std::printf("%-34s paso %7.3f ms | puntos del casco %d\n", nombre, total / cuadros,
+                forma->getNumPoints());
+    for (auto& c : cuerpos) mundo.removeRigidBody(c.get());
+    mundo.removeRigidBody(&suelo);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -142,6 +201,20 @@ int main(int argc, char** argv) {
         for (int i = 0; i < n; ++i) e.sensor((i % 40) * 3.0f, 1.0f, (i / 40) * 3.0f);
         for (int i = 0; i < 100; ++i) e.cubo((i % 10) * 6.0f, 4.0f, (i / 10) * 6.0f, 1.0f);
         medir(("sensores (" + std::to_string(n) + " + 100 cajas)").c_str(), e, cuadros);
+    }
+    {
+        // Como antes: todos los vertices del modelo en el casco.
+        const std::vector<vec3> v = verticesDeModelo();
+        const int n = 300 * escala;
+        auto todos = std::make_unique<btConvexHullShape>();
+        for (const vec3& p : v) todos->addPoint(btVector3(p.x, p.y, p.z), false);
+        todos->recalcLocalAabb();
+        medirCascos(("cascos, todos los vertices (" + std::to_string(n) + ")").c_str(),
+                    std::move(todos), n, cuadros);
+        medirCascos(("cascos, optimizado (" + std::to_string(n) + ")").c_str(),
+                    Fisicas::crearCascoConvexo(v, false), n, cuadros);
+        medirCascos(("cascos, simplificado (" + std::to_string(n) + ")").c_str(),
+                    Fisicas::crearCascoConvexo(v, true), n, cuadros);
     }
     return 0;
 }

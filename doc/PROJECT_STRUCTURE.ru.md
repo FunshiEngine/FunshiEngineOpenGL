@@ -2189,6 +2189,9 @@ GameScene → coordina todos los subsistemas del frame
   и невидимый пол из `ConfigRendimiento::actual().fisica`;
   `RigidBody::syncPhysicsToGameObject` пропускает расчёт, если с последней
   записи ничего не изменилось.
+  `Fisicas/CascoConvexo` строит оболочку `MallaCollider`: всегда
+  `optimizeConvexHull()` (только вершины оболочки), а при
+  `fisica.cascoSimplificado` — `btShapeHull` сверх `kMaxPuntosCasco` (64).
 - `.github/workflows/ci.yml` запускается в PR и при push в `master`, `test` и
   `develop`. Сначала он проверяет документацию и вычисляет отпечаток кода (дерево
   без файлов `.md` и `doc/`): если этот код уже прошёл полный CI, сборки

@@ -43,6 +43,7 @@
 #include <cmath>
 #include <cstdint>
 #include <array>
+#include <cmath>
 #include <filesystem>
 #include <set>
 #include <fstream>
@@ -70,6 +71,7 @@
 #include "../FunshiEngineGL/src/Events/EventBus.h"
 #include "../FunshiEngineGL/src/Configuracion/ConfigRendimiento.h"
 #include "../FunshiEngineGL/src/Fisicas/BulletPhysicsAdapter.h"
+#include "../FunshiEngineGL/src/Fisicas/CascoConvexo.h"
 #include "../FunshiEngineGL/src/Fisicas/DetectorColisionesSinCuerpo.h"
 #include "../FunshiEngineGL/src/Fisicas/IPhysicsBackend.h"
 #include "../FunshiEngineGL/src/Fisicas/PhysicsEngine.h"
@@ -251,6 +253,7 @@ void consolaScriptsPersisteEnRegistro();
 void sensoresPorBarridoComoTodosContraTodos();
 void syncFisicaSalteaSoloSiNadaCambio();
 void fisicaUsaLaConfiguracionDelProyecto();
+void cascoConvexoSoloConVerticesUtiles();
 void materialDobleCaraIdaYVuelta();
 void scriptConservaReferenciasObjetoAlGuardar();
 void autoIndentacionEditorTexto();

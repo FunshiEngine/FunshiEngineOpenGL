@@ -38,8 +38,8 @@ void seccion31(const fs::path& base) {
         CHECK(!c.dibujado.descarteCarasTraseras && !c.dibujado.oclusion,
               "sin archivo: caras traseras y oclusion apagadas");
         CHECK(c.fisica.hz == 60 && c.fisica.subpasosMaximos == 8 && c.fisica.dormir &&
-                  c.fisica.pisoInvisible,
-              "sin archivo: fisica como hoy (60 Hz, 8 subpasos, dormir, piso invisible)");
+                  c.fisica.pisoInvisible && !c.fisica.cascoSimplificado,
+              "sin archivo: fisica como hoy (60 Hz, 8 subpasos, dormir, piso invisible, casco exacto)");
         CHECK(c.perfil == CR::Perfil::Personalizado, "sin archivo: perfil personalizado");
     }
 

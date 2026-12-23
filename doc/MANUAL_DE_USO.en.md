@@ -935,6 +935,11 @@ Details worth knowing:
   statistics warn about it: the simulation runs slower than the clock. There
   you can also turn off sleeping for still bodies and the **invisible floor**
   (a plane at y = -1 under everything, on by default).
+- A **MallaCollider** hull keeps only the outer vertices of the model (the
+  shape is the same and each contact costs less). With **Simplify
+  MallaCollider hulls** (on in new projects), a hull with more than 64 vertices
+  is replaced by an approximate one with few faces: about 15 times cheaper, with
+  a barely different shape.
 - While the gizmo is being dragged, `stepSimulation` is paused (gravity could
   "eject" the object); when it is released, the simulation continues.
 - Dedicated physics gizmo for the active collider.

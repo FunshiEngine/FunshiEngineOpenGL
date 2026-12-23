@@ -146,6 +146,9 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         modificado |= ImGui::Checkbox(etiqueta(Texto::RendDormir).c_str(), &f.dormir);
         modificado |= ImGui::Checkbox(etiqueta(Texto::RendPisoInvisible).c_str(), &f.pisoInvisible);
         ayuda(Texto::RendAyudaPisoInvisible);
+        modificado |= ImGui::Checkbox(etiqueta(Texto::RendCascoSimplificado).c_str(),
+                                      &f.cascoSimplificado);
+        ayuda(Texto::RendAyudaCascoSimplificado);
     }
 
     if (cambio) {

@@ -1780,3 +1780,55 @@ void materialDobleCaraIdaYVuelta() {
     std::error_code ec;
     std::filesystem::remove(ruta, ec);
 }
+
+// Casco de MallaCollider: quedan solo los vertices del casco (misma forma) y,
+// si el proyecto lo pide, un casco de muchos puntos se simplifica.
+void cascoConvexoSoloConVerticesUtiles() {
+    // Cubo como lo trae un modelo: 24 vertices (cada esquina 3 veces, una por
+    // cara) y un punto en el centro.
+    std::vector<vec3> cubo;
+    for (int cara = 0; cara < 3; ++cara)
+        for (int i = 0; i < 8; ++i)
+            cubo.push_back({(i & 1) ? 1.f : -1.f, (i & 2) ? 1.f : -1.f, (i & 4) ? 1.f : -1.f});
+    cubo.push_back({0.f, 0.f, 0.f});
+    auto casco = Fisicas::crearCascoConvexo(cubo, false);
+    CHECK(casco != nullptr, "el cubo tiene casco");
+    CHECK(casco && casco->getNumPoints() == 8,
+          "solo quedan las 8 esquinas (sin duplicados ni el centro)");
+    if (casco) {
+        bool esquinas = true;
+        for (int i = 0; i < casco->getNumPoints(); ++i) {
+            const btVector3& p = casco->getUnscaledPoints()[i];
+            if (std::fabs(std::fabs(p.x()) - 1.f) > 1e-5f || std::fabs(std::fabs(p.y()) - 1.f) > 1e-5f ||
+                std::fabs(std::fabs(p.z()) - 1.f) > 1e-5f)
+                esquinas = false;
+        }
+        CHECK(esquinas, "los puntos que quedan son las esquinas del cubo (misma forma)");
+    }
+
+    // Esfera de muchos vertices: el casco exacto tiene cientos de puntos.
+    std::vector<vec3> esfera;
+    for (int a = 0; a <= 24; ++a)
+        for (int s = 0; s < 48; ++s) {
+            const float fi = 3.14159265f * a / 24, te = 6.28318531f * s / 48;
+            esfera.push_back({std::sin(fi) * std::cos(te), std::cos(fi), std::sin(fi) * std::sin(te)});
+        }
+    auto exacta = Fisicas::crearCascoConvexo(esfera, false);
+    auto simple = Fisicas::crearCascoConvexo(esfera, true);
+    CHECK(exacta && exacta->getNumPoints() > Fisicas::kMaxPuntosCasco,
+          "sin simplificar queda el casco exacto");
+    CHECK(simple && simple->getNumPoints() <= Fisicas::kMaxPuntosCasco,
+          "simplificado no pasa del maximo de puntos");
+    auto cuboSimple = Fisicas::crearCascoConvexo(cubo, true);
+    CHECK(cuboSimple && cuboSimple->getNumPoints() == 8,
+          "un casco chico no se toca aunque se pida simplificar");
+
+    CHECK(Fisicas::crearCascoConvexo({{0.f, 0.f, 0.f}, {1.f, 0.f, 0.f}, {0.f, 1.f, 0.f}}, true) ==
+              nullptr,
+          "con menos de 4 vertices no hay casco");
+    // Cuatro puntos en un plano: el casco exacto se degenera y se usan tal cual.
+    auto plano = Fisicas::crearCascoConvexo(
+        {{0.f, 0.f, 0.f}, {1.f, 0.f, 0.f}, {0.f, 0.f, 1.f}, {1.f, 0.f, 1.f}}, false);
+    CHECK(plano && plano->getNumPoints() == 4, "un plano conserva sus puntos");
+}
+

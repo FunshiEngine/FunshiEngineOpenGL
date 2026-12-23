@@ -1885,6 +1885,9 @@ GameScene → coordina todos los subsistemas del frame
   見えない床を `ConfigRendimiento::actual().fisica` から取得します。
   `RigidBody::syncPhysicsToGameObject` は前回の書き込みから何も変わっていなければ
   計算を省きます。
+  `Fisicas/CascoConvexo` は `MallaCollider` の凸包を作ります。常に
+  `optimizeConvexHull()`（凸包の頂点だけ）を使い、`fisica.cascoSimplificado` では
+  `kMaxPuntosCasco`（64）を超えると `btShapeHull` を使います。
 - `.github/workflows/ci.yml` は PR と、`master`・`test`・`develop` への push で実行されます。
   まずドキュメントを検証し、コードの指紋（`.md` と `doc/` を除いたツリー）を計算します。
   そのコードがすでに CI 全体に合格していれば、ビルドを省略します。そうでなければ Ubuntu で

@@ -2292,6 +2292,9 @@ GameScene → coordina todos los subsistemas del frame
   `ConfigRendimiento::actual().fisica`; `RigidBody::syncPhysicsToGameObject`
   überspringt die Berechnung, wenn sich seit dem letzten Schreiben nichts
   geändert hat.
+  `Fisicas/CascoConvexo` baut die Hülle von `MallaCollider`: immer
+  `optimizeConvexHull()` (nur die Hüllenpunkte) und mit
+  `fisica.cascoSimplificado` `btShapeHull` oberhalb von `kMaxPuntosCasco` (64).
 - `.github/workflows/ci.yml` läuft in PRs und bei Pushes auf `master`, `test` und
   `develop`. Zuerst prüft sie die Dokumentation und berechnet den Fingerabdruck
   des Codes (den Baum ohne die `.md`-Dateien und `doc/`): Hat dieser Code die

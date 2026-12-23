@@ -2175,6 +2175,9 @@ GameScene → coordina todos los subsistemas del frame
   step, the substep cap, sleeping and the invisible floor from
   `ConfigRendimiento::actual().fisica`; `RigidBody::syncPhysicsToGameObject`
   skips the computation if nothing changed since the last write.
+  `Fisicas/CascoConvexo` builds the `MallaCollider` hull: always
+  `optimizeConvexHull()` (only the hull vertices) and, with
+  `fisica.cascoSimplificado`, `btShapeHull` above `kMaxPuntosCasco` (64).
 - `.github/workflows/ci.yml` runs on PRs and on pushes to `master`, `test` and
   `develop`. It first validates the documentation and computes the code
   fingerprint (the tree without the `.md` files or `doc/`): if that code already

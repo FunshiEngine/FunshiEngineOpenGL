@@ -991,6 +991,11 @@ Gut zu wissen:
   läuft langsamer als die Uhr. Dort lassen sich auch das Schlafen ruhender
   Körper und der **unsichtbare Boden** (eine Ebene bei y = -1 unter allem,
   standardmäßig aktiv) ausschalten.
+- Die Hülle eines **MallaCollider** behält nur die äußeren Punkte des Modells
+  (gleiche Form, jeder Kontakt kostet weniger). Mit **MallaCollider-Hüllen
+  vereinfachen** (in neuen Projekten aktiv) wird eine Hülle mit mehr als 64
+  Punkten durch eine angenäherte mit wenigen Flächen ersetzt: etwa 15-mal
+  günstiger, bei kaum anderer Form.
 - Während das Gizmo bedient wird, ist `stepSimulation` pausiert (die
   Schwerkraft könnte das Objekt „wegschleudern“); nach dem Loslassen geht die
   Simulation weiter.

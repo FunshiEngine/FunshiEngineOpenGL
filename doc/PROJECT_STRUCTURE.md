@@ -2164,6 +2164,9 @@ GameScene → coordina todos los subsistemas del frame
   paso, el tope de subpasos, el reposo y el piso invisible de
   `ConfigRendimiento::actual().fisica`; `RigidBody::syncPhysicsToGameObject`
   saltea el cálculo si no cambió nada desde la última escritura.
+  `Fisicas/CascoConvexo` arma el casco de `MallaCollider`: siempre
+  `optimizeConvexHull()` (solo los vértices del casco) y, con
+  `fisica.cascoSimplificado`, `btShapeHull` si pasa de `kMaxPuntosCasco` (64).
 - `.github/workflows/ci.yml` corre en los PR y en los push a `master`, `test` y
   `develop`. Primero valida la documentación y calcula la huella del código (el
   árbol sin los `.md` ni `doc/`): si ese código ya pasó el CI completo, saltea

@@ -936,6 +936,11 @@ Detalhes que convém saber:
   limite, as estatísticas da vista avisam: a simulação vai mais devagar que o
   relógio. Ali também se desliga o repouso dos corpos parados e o **chão
   invisível** (um plano em y = -1 debaixo de tudo, ligado por padrão).
+- O casco de um **MallaCollider** guarda só os vértices de fora do modelo (a
+  forma é a mesma e cada contato custa menos). Com **Simplificar os cascos de
+  MallaCollider** (ligado nos projetos novos), um casco com mais de 64 vértices
+  é trocado por um aproximado de poucas faces: cerca de 15 vezes mais barato,
+  com uma forma quase igual.
 - Enquanto o gizmo é manipulado, `stepSimulation` é pausado (a gravidade poderia
   "ejetar" o objeto); ao soltar, a simulação continua.
 - Gizmo de física dedicado para o colisor ativo.
