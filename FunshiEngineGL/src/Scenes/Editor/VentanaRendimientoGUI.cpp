@@ -84,7 +84,6 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         ImGui::EndDisabled();
         cambio |= ImGui::SliderInt(etiqueta(Texto::RendTamanoMinimo).c_str(), &d.tamanoMinimoPx, 0, 64);
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendCarasTraseras).c_str(), &d.descarteCarasTraseras);
-        sinEfecto();
         ayuda(Texto::RendAyudaCarasTraseras);
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendInstanciado).c_str(), &d.instanciado);
         sinEfecto();

@@ -120,6 +120,8 @@ public:
     void setClearColor(const float color[3]) override;
     const char* diagnosticoGPU() const override;
     void setBlendEnabled(bool enabled) override;
+    void setDescarteCarasTraseras(bool activo) override;
+    void setFrenteHorario(bool horario) override;
     void setBlendMode(BlendMode mode) override;
 
     // --- Estado de profundidad (para el cielo: depth test on + depth mask off)
@@ -134,6 +136,10 @@ public:
     void drawFullscreenTriangle() override;
 
 private:
+    // Estado de caras en cache (-1 = desconocido) para no repetir llamadas GL
+    // en cada malla. applyBaseState lo vuelve a fijar.
+    int descarteCaras_ = -1;
+    int frenteHorario_ = -1;
     struct GpuMesh { unsigned int vao; unsigned int buffers[8]; };
     // El batch de lineas es un unico VBO interleaved (el layout lo fija
     // LineBuilder): VAO + el VBO, sin EBO porque la expansion a quads no

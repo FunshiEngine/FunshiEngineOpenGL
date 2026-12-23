@@ -1541,3 +1541,52 @@ void colaboradoresGameSceneHeadless() {
               "al limpiar root->setDirty(false) el rastreador permanece limpio");
     }
 }
+
+// Material doble cara: sale en v4 (FMtD) y se relee igual; sin doble cara
+// sigue saliendo en v3 (FMtC), que leen tambien los motores anteriores.
+void materialDobleCaraIdaYVuelta() {
+    const std::filesystem::path ruta =
+        std::filesystem::temp_directory_path() / "funshi_material_doble_cara.db";
+    auto escribirYLeer = [&ruta](const Material& origen, Material& destino,
+                                 std::string& marca) {
+        {
+            std::ofstream out(ruta, std::ios::binary | std::ios::trunc);
+            const_cast<Material&>(origen).saveComponent(&out);
+            out << "FIN";  // otro componente detras: la lectura no lo consume
+        }
+        {
+            std::ifstream in(ruta, std::ios::binary);
+            char m[4] = {};
+            in.read(m, 4);
+            marca.assign(m, 4);
+        }
+        std::ifstream in(ruta, std::ios::binary);
+        destino.loadComponent(&in);
+        char resto[3] = {};
+        in.read(resto, 3);
+        return std::string(resto, 3) == "FIN";
+    };
+
+    Material comun;
+    comun.setShininess(12.f);
+    Material leidoComun;
+    leidoComun.setDobleCara(true);
+    std::string marca;
+    const bool alineadoComun = escribirYLeer(comun, leidoComun, marca);
+    CHECK(marca == "FMtC", "un material sin doble cara se escribe en v3 (FMtC)");
+    CHECK(!leidoComun.esDobleCara(), "al leer un v3 la doble cara queda apagada");
+    CHECK(alineadoComun, "la lectura de v3 deja el flujo en el componente siguiente");
+
+    Material doble;
+    doble.setShininess(7.f);
+    doble.setDobleCara(true);
+    Material leidoDoble;
+    const bool alineadoDoble = escribirYLeer(doble, leidoDoble, marca);
+    CHECK(marca == "FMtD", "un material doble cara se escribe en v4 (FMtD)");
+    CHECK(leidoDoble.esDobleCara(), "la doble cara se relee");
+    CHECK(leidoDoble.getShininess() == 7.f, "el resto del material se relee igual");
+    CHECK(alineadoDoble, "la lectura de v4 deja el flujo en el componente siguiente");
+
+    std::error_code ec;
+    std::filesystem::remove(ruta, ec);
+}

@@ -59,6 +59,10 @@ public:
         static const float kCero[2] = {0.0f, 0.0f};
         return kCero;
     }
+
+    // Doble cara: el material no descarta sus caras traseras aunque el
+    // proyecto tenga prendido ese descarte. Falso por defecto.
+    virtual bool esDobleCara() const { return false; }
 };
 
 #endif // IMATERIAL_H

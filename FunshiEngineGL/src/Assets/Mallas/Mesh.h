@@ -124,6 +124,13 @@ struct Mesh {
     // AABB en espacio local. Devuelve false si la malla no tiene vertices.
     bool computeBounds(vec3& outMin, vec3& outMax) const;
 
+    // Proporcion (0..1) de triangulos cuyo frente, segun el orden de sus
+    // vertices (antihorario), apunta al lado contrario de sus normales. Un
+    // modelo exportado con las caras invertidas da cerca de 1: con el descarte
+    // de caras traseras se veria por dentro. Se ignoran los triangulos
+    // degenerados o con normales nulas. 0 si no hay triangulos que medir.
+    float proporcionCarasInvertidas() const;
+
     // Region que contiene un indice dado (nullptr si el indice no pertenece a
     // ninguna region). Con una sola region (el caso de una malla sin
     // materiales) devuelve esa region.
