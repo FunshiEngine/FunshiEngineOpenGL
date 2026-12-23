@@ -1,9 +1,18 @@
 name: CI
 
 on:
+  # push solo en las ramas largas: en el resto de las ramas el PR ya corre el
+  # CI (antes cada PR corria dos veces) y los tags v* los prueba release.yml.
   push:
+    branches: [master, test, develop]
   pull_request:
   workflow_dispatch:
+
+# Un push nuevo a un PR cancela la corrida anterior del mismo PR. En las ramas
+# largas no se cancela nada.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Build COMPLETO del engine en Linux (el entorno real de desarrollo) + las
@@ -50,7 +59,7 @@ jobs:
         run: cmake --build build --target FunshiEngineGL runtime-compile-check
 
       - name: Compilar pruebas
-        run: cmake --build build --config Release --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests registro-proyectos-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests scripts-java-tests eventos-colision-java-tests scripts-kotlin-tests scripts-rust-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests control-editor-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests canvas-tests atlas-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests terreno-tests input-actions-tests interfaz-grafica-tests android-support-tests toolchains-tests simulador-telefono-tests interfaces-juego-tests barra-progreso-tests interface-component-tests webui-runtime-tests mods-tests exportacion-tests escena-recarga-externa-tests red-tests animador-transform-tests animador-esqueletico-tests animacion-estados-y-sprites-tests idiomas-tests widgets-tests rotacion-euler-tests
+        run: cmake --build build --config Release --parallel --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests registro-proyectos-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests scripts-java-tests eventos-colision-java-tests scripts-kotlin-tests scripts-rust-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests control-editor-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests canvas-tests atlas-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests terreno-tests input-actions-tests interfaz-grafica-tests android-support-tests toolchains-tests simulador-telefono-tests interfaces-juego-tests barra-progreso-tests interface-component-tests webui-runtime-tests mods-tests exportacion-tests escena-recarga-externa-tests red-tests animador-transform-tests animador-esqueletico-tests animacion-estados-y-sprites-tests idiomas-tests widgets-tests rotacion-euler-tests
 
       - name: Ejecutar pruebas
         run: ctest --test-dir build -C Release --output-on-failure
@@ -91,30 +100,6 @@ jobs:
       - name: Ejecutar pruebas
         run: ctest --test-dir build --output-on-failure
 
-  # Generador multi-config (Visual Studio): cada configuracion compila en su
-  # propia carpeta, asi que lo que el proyecto genera en tiempo de
-  # configuracion tiene que ser por configuracion. El job de Windows de
-  # release.yml usa el generador por defecto (multi-config) y es el que
-  # publica el instalador, asi que esta suite comprueba que el proyecto se
-  # configura, compila y prueba bien ahi. Sin engine: no hacen falta las
-  # dependencias graficas.
-  tests-multi-config:
-    name: Pruebas headless (multi-config)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-
-      - name: Configurar (multi-config)
-        run: cmake -B build -S FunshiEngineGL -DBUILD_ENGINE=OFF -DENABLE_ASAN=OFF -DFUNSHI_JAVA=OFF
-
-      - name: Compilar pruebas headless
-        run: cmake --build build --config Release --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests registro-proyectos-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests interfaz-ui-tests scripts-tests scripts-runtime-tests audio-tests musica-tests proceso-tests barra-progreso-tests mods-tests
-
-      - name: Ejecutar pruebas
-        run: ctest --test-dir build -C Release --output-on-failure
-
   # Motor completo con MSVC. El job de Windows de release.yml (el que publica
   # el instalador) es el unico que compila y ENLAZA el motor con Visual
   # Studio, y solo corre cuando hay tag: un fallo que solo aparece con MSVC
@@ -122,6 +107,9 @@ jobs:
   # descubre al publicar, cuando corregirlo obliga a rehacer el tag. Este job
   # hace lo mismo en cada push: mismo generador (el por defecto, multi-config)
   # y mismas dependencias (vcpkg), y ademas corre las pruebas.
+  # Ese generador es multi-config (cada configuracion compila en su propia
+  # carpeta): este job tambien comprueba que lo que el proyecto genera al
+  # configurar sea por configuracion.
   engine-windows:
     name: Engine + tests (Windows + MSVC)
     runs-on: windows-latest
@@ -130,22 +118,34 @@ jobs:
         with:
           submodules: true
 
-      - name: Restaurar cache de dependencias vcpkg
-        uses: actions/cache/restore@v6
+      # Cache binaria de vcpkg: cada paquete se guarda por su hash ABI, asi que
+      # una imagen nueva del runner reaprovecha lo que no cambio y solo
+      # recompila lo demas. La clave incluye la imagen y el commit de vcpkg para
+      # que cada combinacion nueva guarde su propia entrada.
+      - name: Clave de la cache binaria de vcpkg
+        id: vcpkg
+        shell: pwsh
+        run: |
+          $raiz = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { 'C:\vcpkg' }
+          $commit = git -C "$raiz" rev-parse HEAD 2>$null
+          if (-not $commit) { $commit = 'sin-commit' }
+          $dir = Join-Path $env:RUNNER_TEMP 'vcpkg-bin'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          "clave=vcpkg-bin-x64-windows-$($env:ImageVersion)-$commit" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "dir=$dir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Cache binaria de vcpkg
+        uses: actions/cache@v6
         with:
-          path: C:\vcpkg\installed
-          key: vcpkg-x64-windows-v1
+          path: ${{ steps.vcpkg.outputs.dir }}
+          key: ${{ steps.vcpkg.outputs.clave }}
+          restore-keys: vcpkg-bin-x64-windows-
 
       - name: Instalar dependencias (vcpkg)
         shell: pwsh
+        env:
+          VCPKG_BINARY_SOURCES: clear;files,${{ steps.vcpkg.outputs.dir }},readwrite
         run: vcpkg install glfw3 assimp bullet3 glm --triplet x64-windows
-
-      - name: Guardar cache de dependencias vcpkg
-        if: always()
-        uses: actions/cache/save@v6
-        with:
-          path: C:\vcpkg\installed
-          key: vcpkg-x64-windows-v1
 
       - name: Configurar
         run: >
@@ -157,10 +157,10 @@ jobs:
           -DFUNSHI_JAVA=ON
 
       - name: Compilar engine
-        run: cmake --build build --config Release --target FunshiEngineGL runtime-compile-check
+        run: cmake --build build --config Release --parallel --target FunshiEngineGL runtime-compile-check
 
       - name: Compilar pruebas
-        run: cmake --build build --config Release --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests registro-proyectos-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests interface-component-tests barra-progreso-tests scripts-java-tests eventos-colision-java-tests scripts-kotlin-tests scripts-rust-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests control-editor-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests canvas-tests atlas-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests terreno-tests input-actions-tests interfaz-grafica-tests android-support-tests toolchains-tests simulador-telefono-tests interfaces-juego-tests webui-runtime-tests mods-tests exportacion-tests escena-recarga-externa-tests red-tests animador-transform-tests animador-esqueletico-tests animacion-estados-y-sprites-tests idiomas-tests widgets-tests rotacion-euler-tests
+        run: cmake --build build --config Release --parallel --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests registro-proyectos-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests interface-component-tests barra-progreso-tests scripts-java-tests eventos-colision-java-tests scripts-kotlin-tests scripts-rust-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests control-editor-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests canvas-tests atlas-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests terreno-tests input-actions-tests interfaz-grafica-tests android-support-tests toolchains-tests simulador-telefono-tests interfaces-juego-tests webui-runtime-tests mods-tests exportacion-tests escena-recarga-externa-tests red-tests animador-transform-tests animador-esqueletico-tests animacion-estados-y-sprites-tests idiomas-tests widgets-tests rotacion-euler-tests
 
       - name: Ejecutar pruebas
         uses: nick-fields/retry@v4
