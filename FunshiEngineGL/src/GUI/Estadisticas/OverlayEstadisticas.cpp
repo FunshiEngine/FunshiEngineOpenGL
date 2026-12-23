@@ -56,6 +56,7 @@ std::vector<std::string> lineas(const Rendering::EstadisticasCuadro& p) {
             Localizacion::formato(Texto::EstadSombrasReutilizadas, p.mapasSombraReutilizados));
     salida.push_back(Localizacion::formato(Texto::EstadFisica, p.msFisica, p.fisica.cuerposActivos,
                                            p.fisica.cuerposDormidos, p.fisica.paresFaseAncha));
+    if (p.fisica.alTopeSubpasos) salida.push_back(Localizacion::tr(Texto::EstadFisicaAlTope));
     salida.push_back(Localizacion::formato(Texto::EstadOtros, p.llamadasDibujoOtros));
     return salida;
 }
