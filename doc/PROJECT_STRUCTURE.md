@@ -2167,6 +2167,11 @@ GameScene → coordina todos los subsistemas del frame
   `Fisicas/CascoConvexo` arma el casco de `MallaCollider`: siempre
   `optimizeConvexHull()` (solo los vértices del casco) y, con
   `fisica.cascoSimplificado`, `btShapeHull` si pasa de `kMaxPuntosCasco` (64).
+  Capas: `fisica.capas`/`fisica.noChocan` (matriz `mascaraCapa`); el adapter
+  inserta cada cuerpo con grupo y máscara de su capa (`FiltroCapasFisica` en la
+  fase ancha) y lo reinserta si cambia la matriz o `RigidBody::revisionCapas()`;
+  `DetectorColisionesSinCuerpo` aplica la misma matriz. `RigidBody` v4
+  (capa, CCD, puedeDormir) se escribe solo si alguno no es el de por defecto.
 - `.github/workflows/ci.yml` corre en los PR y en los push a `master`, `test` y
   `develop`. Primero valida la documentación y calcula la huella del código (el
   árbol sin los `.md` ni `doc/`): si ese código ya pasó el CI completo, saltea

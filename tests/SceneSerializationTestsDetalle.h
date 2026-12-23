@@ -254,6 +254,7 @@ void sensoresPorBarridoComoTodosContraTodos();
 void syncFisicaSalteaSoloSiNadaCambio();
 void fisicaUsaLaConfiguracionDelProyecto();
 void cascoConvexoSoloConVerticesUtiles();
+void capasDeColisionCcdYDormir();
 void materialDobleCaraIdaYVuelta();
 void scriptConservaReferenciasObjetoAlGuardar();
 void autoIndentacionEditorTexto();

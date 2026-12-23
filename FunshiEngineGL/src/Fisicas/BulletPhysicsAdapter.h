@@ -21,9 +21,17 @@
 
 #include "IPhysicsBackend.h"
 #include <btBulletDynamicsCommon.h>
+#include <cstdint>
 #include <set>
 #include <unordered_set>
 #include <vector>
+
+// Filtro de la fase ancha: las capas del proyecto (grupo y mascara de cada
+// cuerpo) y, como el filtro por defecto de Bullet, nunca dos cuerpos
+// estaticos o cinematicos entre si.
+struct FiltroCapasFisica : public btOverlapFilterCallback {
+    bool needBroadphaseCollision(btBroadphaseProxy* a, btBroadphaseProxy* b) const override;
+};
 
 class BulletPhysicsAdapter final : public IPhysicsBackend {
 private:
@@ -55,6 +63,12 @@ private:
     bool pisoEnMundo_ = false;
     void aplicarConfiguracion();
     void aplicarReposo(RigidBody* body) const;
+    // Grupo y mascara de colision de Bullet para una capa del proyecto.
+    static int grupoCapa(int capa);
+    static int mascaraCapa(int capa);
+    // Matriz de capas y revision de capas de los cuerpos ya aplicadas.
+    std::uint64_t firmaCapas_ = 0;
+    FiltroCapasFisica filtroCapas_;
     // RigidBody registrado y activo de un objeto de Bullet (userPointer), o
     // nullptr (suelo, cuerpo inactivo o no registrado).
     RigidBody* cuerpoRegistrado(const btCollisionObject* objeto) const;

@@ -48,6 +48,20 @@ void CatalogoPropiedades::registrarFisica() {
             "sensor", "Sensor (trigger)",
             [](RigidBody* r) { return r->esSensor(); },
             [](RigidBody* r, bool v) { r->fijarSensor(v); }),
+        // Capa de colision (0..31): que capas chocan entre si se define en
+        // el proyecto (Rendimiento.json, fisica.noChocan).
+        propiedadEntera<RigidBody>(
+            "layer", "Capa de colision",
+            [](RigidBody* r) { return r->capaColision(); },
+            [](RigidBody* r, int v) { r->fijarCapaColision(v); }),
+        propiedadEnumeracion<RigidBody>(
+            "ccd", "Colision continua (CCD)", {"Apagado", "Siempre", "Automatico"},
+            [](RigidBody* r) { return r->modoCcd(); },
+            [](RigidBody* r, int v) { r->fijarModoCcd(v); }),
+        propiedadBooleana<RigidBody>(
+            "canSleep", "Puede dormir",
+            [](RigidBody* r) { return r->puedeDormirCuerpo(); },
+            [](RigidBody* r, bool v) { r->fijarPuedeDormir(v); }),
         // Los freeze son por eje: al escribir uno se releen los otros dos para
         // no borrar los que ya estaban puestos.
         propiedadBooleana<RigidBody>(

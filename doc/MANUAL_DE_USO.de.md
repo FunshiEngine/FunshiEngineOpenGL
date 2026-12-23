@@ -996,6 +996,23 @@ Gut zu wissen:
   vereinfachen** (in neuen Projekten aktiv) wird eine Hülle mit mehr als 64
   Punkten durch eine angenäherte mit wenigen Flächen ersetzt: etwa 15-mal
   günstiger, bei kaum anderer Form.
+- **Kollisionsebenen**: Jeder RigidBody wählt seine **Kollisionsebene** (0 bis
+  31), und unter **Projektleistung** (Physik > Kollisionsebenen) bekommen die
+  Ebenen Namen und man legt fest, welche miteinander kollidieren. Zwei nicht
+  angehakte Ebenen durchdringen einander und werden gar nicht erst verglichen,
+  das spart also auch Zeit. Collider ohne RigidBody und der unsichtbare Boden
+  gehören zur Ebene 0.
+- **Kontinuierliche Kollision (CCD)** im RigidBody: Ein sehr schneller Körper
+  (ein Geschoss) kann zwischen zwei Schritten von einer Seite einer dünnen Wand
+  auf die andere springen. Mit **Immer** wird sein Weg in jedem Schritt geprüft,
+  mit **Automatisch** nur, wenn er sich in einem Schritt mehr als einen halben
+  Radius bewegt. Standardmäßig aus.
+- **Darf schlafen** (standardmäßig an): Ausgeschaltet geht dieser Körper nie in
+  Ruhe, auch wenn er stillsteht (nützlich, wenn ein Skript ihn bewegt, ohne ihn
+  anzustoßen).
+- Ein RigidBody mit Ebene, CCD oder ohne Schlafen wird in einem neuen Format
+  gespeichert, das frühere Engine-Versionen nicht lesen; einer, der nichts
+  davon nutzt, wird wie bisher gespeichert.
 - Während das Gizmo bedient wird, ist `stepSimulation` pausiert (die
   Schwerkraft könnte das Objekt „wegschleudern“); nach dem Loslassen geht die
   Simulation weiter.
@@ -2429,7 +2446,7 @@ Die je Komponententyp verfügbaren Variablen (in Klammern die zulässigen Werte 
 | Komponente | Variablen |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
-| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
+| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `layer`, `ccd`, `canSleep`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
 | `CameraComponent` | `fov` (1 bis 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (Live-Vorschau) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |
