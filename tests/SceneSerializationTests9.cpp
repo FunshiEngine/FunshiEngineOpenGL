@@ -683,6 +683,10 @@ int main() {
     undoSobreviveGuardarYRestaurarSnapshot();
     creacionContextualEnJerarquia();
     consolaScriptsPersisteEnRegistro();
+    sensoresPorBarridoComoTodosContraTodos();
+    syncFisicaSalteaSoloSiNadaCambio();
+    fisicaUsaLaConfiguracionDelProyecto();
+    cascoConvexoSoloConVerticesUtiles();
     materialDobleCaraIdaYVuelta();
     scriptConservaReferenciasObjetoAlGuardar();
     autoIndentacionEditorTexto();

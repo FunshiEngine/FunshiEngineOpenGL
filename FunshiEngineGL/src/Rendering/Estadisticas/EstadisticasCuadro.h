@@ -34,6 +34,7 @@ struct EstadisticasFisica {
     int cuerposActivos = 0;
     int cuerposDormidos = 0;
     int paresFaseAncha = 0;
+    bool alTopeSubpasos = false;
 };
 
 struct EstadisticasCuadro {
