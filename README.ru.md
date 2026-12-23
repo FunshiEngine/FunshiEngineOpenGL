@@ -99,7 +99,7 @@ cd FunshiEngineGL/build && ctest --output-on-failure -j$(nproc)
 ./scripts-tests
 ```
 
-В CI (GitHub Actions) они запускаются на Ubuntu, Windows (MSVC) и в нескольких конфигурациях (Debug/Release/RelWithDebInfo/MinSizeRel).
+В CI (GitHub Actions) они запускаются на Ubuntu, Windows (MSVC, генератор с несколькими конфигурациями) и Windows (MinGW, без движка).
 
 ---
 

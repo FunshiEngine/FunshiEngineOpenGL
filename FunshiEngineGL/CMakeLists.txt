@@ -58,6 +58,13 @@ if(MSVC)
     add_compile_options(/utf-8)
 endif()
 
+# El generador de Visual Studio compila los archivos de cada proyecto de a uno
+# salvo que se pida /MP (Ninja ya reparte los archivos entre los nucleos).
+option(FUNSHI_MSVC_MP "Compilar en paralelo con /MP (generador de Visual Studio)" ON)
+if(MSVC AND FUNSHI_MSVC_MP AND CMAKE_GENERATOR MATCHES "Visual Studio")
+    add_compile_options(/MP)
+endif()
+
 # Runtime de C++ de MSVC (CMP0091): el engine y las .dll de script que compila
 # en runtime tienen que usar el MISMO CRT. Los SerializeField cruzan la frontera
 # de la .dll con std::string, std::vector y std::function: la memoria se aloca

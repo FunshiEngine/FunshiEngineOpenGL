@@ -117,7 +117,7 @@ FunshiEngineGL/                          ← raíz del repo
 │   └── Repositorio/Repositorio.md       ← comandos esenciales y ejecución del editor
 ├── .github/workflows/ci.yml             ← CI: engine en Ubuntu y en Windows (MSVC) + pruebas headless
 ├── .github/workflows/release.yml        ← instaladores Qt IFW (.run) e Inno (.exe) por tag
-├── .github/workflows/windows-release.yml← build+release específico de Windows
+├── .github/workflows/windows-release.yml← setup.exe de Windows, solo a mano
 ├── .gitignore / .gitattributes
 ├── tests/                               ← suites headless (CTest), una por sistema
 │   ├── FileManagerTests.cpp             ← headless del explorador de archivos
@@ -2154,12 +2154,15 @@ GameScene → coordina todos los subsistemas del frame
 - Las suites de prueba se ejecutan con `ctest`: el build con motor registra
   **49** tests (47 habilitados y 2 deshabilitados) y el build headless
   (`BUILD_ENGINE=OFF`) registra **24** (23 habilitados y 1 deshabilitado).
-- `.github/workflows/ci.yml` compila el engine completo en Ubuntu (Release, sin
-  ASan) y ejecuta las pruebas; además ejecuta las headless en
-  Linux/Windows con `BUILD_ENGINE=OFF`, el backend Java en Ubuntu con JDK y
-  las headless en Windows con el **generador multi-config** (Visual Studio),
-  donde cada configuración compila en su propia carpeta: lo que el proyecto
-  genera en tiempo de configuración tiene que ser por configuración.
+- `.github/workflows/ci.yml` corre en los PR y en los push a `master`, `test` y
+  `develop`. Primero valida la documentación y calcula la huella del código (el
+  árbol sin los `.md` ni `doc/`): si ese código ya pasó el CI completo, saltea
+  los builds. Si no, compila el engine completo en Ubuntu (Release, sin ASan) y
+  ejecuta las pruebas; además ejecuta las headless en Linux/Windows con
+  `BUILD_ENGINE=OFF` y el backend Java en Ubuntu con JDK. El job de Windows con
+  MSVC usa el **generador multi-config** (Visual Studio), donde cada
+  configuración compila en su propia carpeta: lo que el proyecto genera en
+  tiempo de configuración tiene que ser por configuración.
 - La CI compila y **enlaza** el engine también en Windows con MSVC (generador
   por defecto y dependencias de vcpkg), que es lo que hace el job que publica
   el instalador: sin ese enlace, un fallo que solo aparece con Visual Studio
@@ -2178,10 +2181,11 @@ GameScene → coordina todos los subsistemas del frame
   prefijo de class-key y se queda con el último componente del namespace. Es el
   mismo helper al escribir, al leer y al comparar, de modo que un artefacto
   escrito en una plataforma se lee en la otra.
-- `.github/workflows/release.yml` y `windows-release.yml` también ejecutan la
-  suite (y `estructuras-tests`) al generar los instaladores por tag. El job de
-  Windows usa el generador por defecto (multi-config), que es el mismo que
-  comprueba el job multi-config de la CI.
+- `.github/workflows/release.yml` también ejecuta la suite (y
+  `estructuras-tests`) al generar los instaladores por tag; `windows-release.yml`
+  hace lo mismo solo para Windows y solo a mano. El job de Windows usa el
+  generador por defecto (multi-config), el mismo que el job de Windows con MSVC
+  de la CI.
 - La lista de targets que compila cada job tiene que cubrir todas las suites
   registradas en ese modo de build (41 con `BUILD_ENGINE=ON`, 21 con
   `BUILD_ENGINE=OFF`): `ctest` ejecuta todos los tests registrados en el build,

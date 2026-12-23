@@ -99,7 +99,7 @@ cd FunshiEngineGL/build && ctest --output-on-failure -j$(nproc)
 ./scripts-tests
 ```
 
-In der CI (GitHub Actions) laufen sie unter Ubuntu, Windows (MSVC) und in mehreren Konfigurationen (Debug/Release/RelWithDebInfo/MinSizeRel).
+In der CI (GitHub Actions) laufen sie unter Ubuntu, Windows (MSVC, Multi-Config-Generator) und Windows (MinGW, ohne Engine).
 
 ---
 
