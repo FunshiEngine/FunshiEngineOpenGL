@@ -267,7 +267,7 @@ jobs:
         run: |
           "### ccache (MSVC)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-          & (Join-Path '${{ steps.ccache.outputs.dir }}' 'ccache.exe') -s | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          & (Join-Path '${{ steps.ccache.outputs.dir }}' 'ccache.exe') -sv | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
           '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
   # Backend de scripts Java (JNI). Requiere JDK en el runner; solo Linux.
