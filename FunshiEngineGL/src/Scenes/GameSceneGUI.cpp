@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../GUI/Estadisticas/OverlayEstadisticas.h"
 #include "Editor/MenuContextualViewportGUI.h"
 #include "../Herramientas/IconosGUI/IconosGUI.h"
 #include "../Comandos/Objetos/CrearObjetoComando.h"
@@ -245,6 +246,9 @@ void GameScene::pintarPanelSceneView() {
                 ImGui::Image(tex, avail, ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
             }
         }
+        if (opcionesVistaEscena_.estadisticas)
+            OverlayEstadisticas::dibujar(sceneViewDrawList_, sceneViewX_, sceneViewY_,
+                                         sceneViewW_, sceneViewH_);
     } else {
         sceneViewHovered_ = false;
         sceneViewDrawList_ = nullptr;

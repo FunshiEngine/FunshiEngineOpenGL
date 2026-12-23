@@ -295,3 +295,20 @@ ResultadoRaycast BulletPhysicsAdapter::raycast(float ox, float oy, float oz,
     }
     return resultado;
 }
+
+EstadisticasMundoFisico BulletPhysicsAdapter::estadisticas() const {
+    EstadisticasMundoFisico e;
+    if (!dynamicsWorld) return e;
+    const btCollisionObjectArray& objetos = dynamicsWorld->getCollisionObjectArray();
+    for (int i = 0; i < objetos.size(); ++i) {
+        const btCollisionObject* o = objetos[i];
+        if (!o || o->isStaticObject()) continue;
+        if (o->isActive()) ++e.cuerposActivos;
+        else ++e.cuerposDormidos;
+    }
+    if (btBroadphaseInterface* fase = dynamicsWorld->getBroadphase()) {
+        if (btOverlappingPairCache* pares = fase->getOverlappingPairCache())
+            e.paresFaseAncha = pares->getNumOverlappingPairs();
+    }
+    return e;
+}

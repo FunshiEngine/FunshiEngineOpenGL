@@ -26,6 +26,7 @@ struct OpcionesVistaEscena {
     bool malla = false;   // false = Sombreado, true = Malla (aristas)
     bool grilla = true;   // grilla del piso
     bool gizmos = true;   // flechas para mover, guia de eje y marcadores
+    bool estadisticas = false;  // recuadro de rendimiento sobre la vista
 };
 
 // Lo que dibuja la pasada principal con esas opciones. En Juego no hay ayudas

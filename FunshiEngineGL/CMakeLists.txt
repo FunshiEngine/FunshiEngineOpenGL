@@ -1499,6 +1499,8 @@ add_test(NAME orquestador-estado-tests COMMAND orquestador-estado-tests)
 add_executable(control-editor-tests
     ${SRC_DIR}/Control/ProtocoloControl.cpp
     ${SRC_DIR}/Control/AccionesControlEditor.cpp
+    ${SRC_DIR}/Control/EstadisticasControl.cpp
+    ${SRC_DIR}/Rendering/Estadisticas/EstadisticasCuadro.cpp
     ${SRC_DIR}/Control/PuenteControlEditor.cpp
     ${SRC_DIR}/States/ApplicationStateMachine.cpp
     ${SRC_DIR}/States/OrquestadorEstadoGUI.cpp

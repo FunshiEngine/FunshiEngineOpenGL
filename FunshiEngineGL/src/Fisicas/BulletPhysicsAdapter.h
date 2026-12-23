@@ -65,6 +65,7 @@ public:
     ResultadoRaycast raycast(float ox, float oy, float oz,
                              float dx, float dy, float dz,
                              float alcance) override;
+    EstadisticasMundoFisico estadisticas() const override;
 
 private:
     static ParColliders ordenarPar(Collider* a, Collider* b);
