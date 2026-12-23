@@ -1188,6 +1188,7 @@ Mod のキーになります。`ImGui::Begin` は `WindowNames::titulo(nombre)` 
     `kIntervaloEscritura`（250 ms）ごとに最大 1 回だけ書き込みます。`guardarGeneral()`
     （Ctrl+S、終了、リセット）は待たずに保留分を書き出します。
   - レイアウトの `imgui.ini` もプロジェクトの隣に保存します（CWD ではありません）。
+- `Proyects/<プロジェクト>/Memory/Rendimiento.json`：ゲームのパフォーマンス設定（プロファイル、描画、品質、影、物理）。**プロジェクトのパフォーマンス** ウィンドウで編集します。`Configuracion/ConfigRendimiento.h`（GL なし、ヘッダーのみ）が読み込みとアトミックな書き込みを行い、各値を範囲内に収め、知らないキーは保持します。エディターはプロジェクトを開くときに、エクスポートされたゲームは `Data/Rendimiento.json` から読み込みます（デスクトップと Android のエクスポーターがコピーします）。ファイルがなければ従来どおりの動作になります。エンジンの他の部分は `ConfigRendimiento::actual()` で参照します。
 - プロジェクトのフォルダー：`Proyects/<プロジェクト>/` に `Memory/`（シーン、プロジェクトの設定、
   `imgui.ini`）と、アセットのルート `src<プロジェクト>/`（メッシュ、テクスチャ、マテリアル、
   ユーザーが作るアセットのフォルダー。エフェクトのウィンドウで生成したエフェクトプロファイルは
