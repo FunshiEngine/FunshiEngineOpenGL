@@ -1613,3 +1613,36 @@ void sensoresPorBarridoComoTodosContraTodos() {
     CHECK(enOrden, "los eventos salen en el orden de la escena");
 }
 
+// La sincronizacion fisica -> objeto saltea el calculo solo si no cambio
+// nada; si algo movio al dueno, lo devuelve a la pose del cuerpo como siempre.
+void syncFisicaSalteaSoloSiNadaCambio() {
+    GameObject objeto;
+    Transform* t = objeto.getComponent<Transform>();
+    t->setTranslatef(1.0f, 5.0f, -2.0f);
+    auto col = std::make_unique<CubeCollider>(0.5f, 0.5f, 0.5f, t, &objeto);
+    Collider* c = col.get();
+    objeto.addComponent(std::move(col));
+    auto cuerpo = std::make_unique<RigidBody>(c, 0.0f);
+    RigidBody* rb = cuerpo.get();
+    objeto.addComponent(std::move(cuerpo));
+
+    rb->syncPhysicsToGameObject();
+    const float* p = t->getTranslatef();
+    CHECK(std::fabs(p[0] - 1.0f) < 1e-4f && std::fabs(p[1] - 5.0f) < 1e-4f &&
+              std::fabs(p[2] + 2.0f) < 1e-4f,
+          "la primera sincronizacion deja al objeto en la pose del cuerpo");
+
+    rb->syncPhysicsToGameObject();
+    CHECK(std::fabs(p[1] - 5.0f) < 1e-4f, "sin cambios la pose queda igual");
+
+    t->setTranslatef(9.0f, 9.0f, 9.0f);
+    rb->syncPhysicsToGameObject();
+    CHECK(std::fabs(p[0] - 1.0f) < 1e-4f && std::fabs(p[1] - 5.0f) < 1e-4f,
+          "si algo movio al dueno, vuelve a la pose del cuerpo");
+
+    t->getTranslatef()[0] = 4.0f;  // escritura directa al arreglo
+    rb->syncPhysicsToGameObject();
+    CHECK(std::fabs(p[0] - 1.0f) < 1e-4f,
+          "una escritura directa al transform tambien se corrige");
+}
+

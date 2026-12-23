@@ -684,6 +684,7 @@ int main() {
     creacionContextualEnJerarquia();
     consolaScriptsPersisteEnRegistro();
     sensoresPorBarridoComoTodosContraTodos();
+    syncFisicaSalteaSoloSiNadaCambio();
     scriptConservaReferenciasObjetoAlGuardar();
     autoIndentacionEditorTexto();
     colliderSoloConRigidBodyYCheckboxes();

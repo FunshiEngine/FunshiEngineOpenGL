@@ -248,6 +248,7 @@ void undoSobreviveGuardarYRestaurarSnapshot();
 void creacionContextualEnJerarquia();
 void consolaScriptsPersisteEnRegistro();
 void sensoresPorBarridoComoTodosContraTodos();
+void syncFisicaSalteaSoloSiNadaCambio();
 void scriptConservaReferenciasObjetoAlGuardar();
 void autoIndentacionEditorTexto();
 void colliderSoloConRigidBodyYCheckboxes();
