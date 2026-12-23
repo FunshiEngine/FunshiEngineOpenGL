@@ -1354,8 +1354,8 @@ Windows ではさらに `opengl32` と `dbghelp`（`RuntimeException` のスタ�
 
 | モジュール | サブフォルダー |
 |--------|-------------|
-| `Objetos/Componentes/` | `Nucleo/`（Component、ComponentFactory、CatalogoComponentes）、`Escena/`（Transform、CameraComponent、Light、Grid）、`Render/`（Model、Material(es)、リゾルバー、Color、Skybox、SpriteRenderer）、`Audio/`、`Interfaz/`（InterfaceComponent、CanvasUI）、`Juego2D/`（Tilemap、Animador2D）、`Efectos/`（EmisorParticulas）、`Scripting/`（Script）、`Colliders/`、`RigidBody/`、`Sombras/` |
-| `Rendering/` | `Lineas/`、`Mallas/`（MeshGPU、MeshRenderer、DibujoModelo）、`Cielo/`、`Render2D/`（Sprite、Tilemap、パーティクル、UI）、`Escena/`（SceneRenderer、RenderTarget、ProyeccionCamara）、`Texturas/`、`Sombras/`、`Shaders/`、`Backend/`、`Preview/` |
+| `Objetos/Componentes/` | `Nucleo/`（Component、ComponentFactory、CatalogoComponentes）、`Escena/`（Transform、CameraComponent、Light、Grid）、`Render/`（Model、Material(es)、リゾルバー、Color、Skybox、SpriteRenderer）、`Audio/`、`Interfaz/`（InterfaceComponent、CanvasUI）、`Juego2D/`（Tilemap、Animador2D）、`Efectos/`（EmisorParticulas、EfectoPantalla）、`Scripting/`（Script）、`Colliders/`、`RigidBody/`、`Sombras/` |
+| `Rendering/` | `Lineas/`、`Mallas/`（MeshGPU、MeshRenderer、DibujoModelo）、`Cielo/`、`Render2D/`（Sprite、Tilemap、パーティクル、UI）、`Escena/`（SceneRenderer、RenderTarget、ProyeccionCamara）、`Texturas/`、`Sombras/`、`Shaders/`、`Backend/`、`Preview/`、`Efectos/`（EfectosPantalla、PasadaEfectos、ResolucionEfectos、ReflexionUniforms、VistaPreviaEfecto、PlantillaEfecto） |
 | `Comandos/` | `Objetos/`、`Componentes/`、`Transform/`（`IComando.h` と `GestorComandos.h` はルート） |
 | `Scenes/` | `Serializacion/`、`Editor/`（EditorController、GizmoController）、`Registro/`（SceneRegistry）、`Juego/`（InterfacesJuego、CameraFrameSafety、Canvas3D、PlanoCanvas）。`GameScene` はルート |
 | `Assets/` | `Mallas/`、`Imagenes/`、`Tiles/`（`AssetPath.h` と `AssetException.h` はルート） |

@@ -309,6 +309,12 @@ void OpenGL3Backend::setUniformMat3(int location, const glm::mat3& value) {
     GLFuncs::pfnUniformMatrix3fv(location, 1, GL_FALSE, glm::value_ptr(value));
 }
 
+void OpenGL3Backend::setUniformVec2(int location, float x, float y) {
+    if (location < 0) return;
+    const float v[2] = {x, y};
+    GLFuncs::pfnUniform2fv(location, 1, v);
+}
+
 void OpenGL3Backend::setUniformVec3(int location, const glm::vec3& value) {
     if (location < 0) return;
     GLFuncs::pfnUniform3fv(location, 1, glm::value_ptr(value));

@@ -551,7 +551,25 @@ void probarPrioridadEntradaPorZLocalYScriptServicesV17() {
         std::filesystem::remove_all(dirSave, ecSave);
     }
 
+    // SDK v34 (ScriptServices v28): efectos de pantalla. Al desconectar los
+    // servicios (fin de la partida) se apagan todos.
+    check(srv->version >= 28, "ScriptServices alcanza version 28");
+    check(!srv->fijarEfectoPantalla("sodio", 1.0f, 0.0f) &&
+              !srv->fijarEfectoPantalla(nullptr, 1.0f, 0.0f),
+          "fijarEfectoPantalla rechaza lo que no es un .frag o .glsl");
+    check(srv->fijarEfectoPantalla("Shaders/prueba.frag", 0.6f, 0.0f) &&
+              srv->efectoPantalla("Shaders/prueba.frag") > 0.59f,
+          "fijarEfectoPantalla prende el efecto con su intensidad");
+    check(srv->fijarParametroEfectoPantalla("Shaders/prueba.frag", 1, 2.5f) &&
+              !srv->fijarParametroEfectoPantalla("Shaders/prueba.frag", 7, 1.0f),
+          "fijarParametroEfectoPantalla acepta los indices 0 a 3");
     MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+    check(srv->efectoPantalla("Shaders/prueba.frag") == 0.0f,
+          "desconectar los servicios apaga los efectos de pantalla");
+    srv->fijarEfectoPantalla("Shaders/prueba.frag", 1.0f, 0.0f);
+    srv->quitarEfectosPantalla();
+    check(srv->efectoPantalla("Shaders/prueba.frag") == 0.0f,
+          "quitarEfectosPantalla apaga todo");
 }
 
 void probarKotlinUiDslReactivoSiDisponible() {

@@ -97,6 +97,12 @@ void ShaderProgram::setMat3(const char* name, const glm::mat3& value) {
     backend().setUniformMat3(loc, value);
 }
 
+void ShaderProgram::setVec2(const char* name, float x, float y) {
+    const int loc = findUniform(name);
+    if (loc < 0) return;
+    backend().setUniformVec2(loc, x, y);
+}
+
 void ShaderProgram::setVec3(const char* name, const glm::vec3& value) {
     const int loc = findUniform(name);
     if (loc < 0) return;

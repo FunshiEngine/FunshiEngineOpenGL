@@ -206,6 +206,7 @@ typedef void (GLAPIENTRY* FN_UniformMatrix4fv)(GLint, GLsizei, GLboolean,
                                                const GLfloat*);
 typedef void (GLAPIENTRY* FN_UniformMatrix3fv)(GLint, GLsizei, GLboolean,
                                                const GLfloat*);
+typedef void (GLAPIENTRY* FN_Uniform2fv)(GLint, GLsizei, const GLfloat*);
 typedef void (GLAPIENTRY* FN_Uniform3fv)(GLint, GLsizei, const GLfloat*);
 typedef void (GLAPIENTRY* FN_Uniform4fv)(GLint, GLsizei, const GLfloat*);
 typedef void (GLAPIENTRY* FN_Uniform1f)(GLint, GLfloat);
@@ -241,6 +242,7 @@ inline FN_GetUniformLocation pfnGetUniformLocation = nullptr;
 inline FN_GetAttribLocation pfnGetAttribLocation = nullptr;
 inline FN_UniformMatrix4fv pfnUniformMatrix4fv = nullptr;
 inline FN_UniformMatrix3fv pfnUniformMatrix3fv = nullptr;
+inline FN_Uniform2fv pfnUniform2fv = nullptr;
 inline FN_Uniform3fv pfnUniform3fv = nullptr;
 inline FN_Uniform4fv pfnUniform4fv = nullptr;
 inline FN_Uniform1f pfnUniform1f = nullptr;
@@ -289,6 +291,7 @@ inline bool init() {
     pfnGetAttribLocation = &glGetAttribLocation;
     pfnUniformMatrix4fv = &glUniformMatrix4fv;
     pfnUniformMatrix3fv = &glUniformMatrix3fv;
+    pfnUniform2fv = &glUniform2fv;
     pfnUniform3fv = &glUniform3fv;
     pfnUniform4fv = &glUniform4fv;
     pfnUniform1f = &glUniform1f;
@@ -321,6 +324,7 @@ inline bool init() {
     cargarFuncion("glGetAttribLocation", pfnGetAttribLocation);
     cargarFuncion("glUniformMatrix4fv", pfnUniformMatrix4fv);
     cargarFuncion("glUniformMatrix3fv", pfnUniformMatrix3fv);
+    cargarFuncion("glUniform2fv", pfnUniform2fv);
     cargarFuncion("glUniform3fv", pfnUniform3fv);
     cargarFuncion("glUniform4fv", pfnUniform4fv);
     cargarFuncion("glUniform1f", pfnUniform1f);
@@ -346,7 +350,7 @@ inline bool init() {
                    pfnGetProgramiv && pfnGetProgramInfoLog &&
                    pfnDeleteProgram && pfnUseProgram && pfnGetUniformLocation &&
                    pfnGetAttribLocation && pfnUniformMatrix4fv &&
-                   pfnUniformMatrix3fv && pfnUniform3fv && pfnUniform4fv &&
+                   pfnUniformMatrix3fv && pfnUniform2fv && pfnUniform3fv && pfnUniform4fv &&
                    pfnUniform1f && pfnUniform1i && pfnActiveTexture &&
                    pfnGenVertexArrays && pfnDeleteVertexArrays &&
                    pfnBindVertexArray && pfnEnableVertexAttribArray &&

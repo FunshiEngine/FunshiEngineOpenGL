@@ -541,6 +541,10 @@ jboolean nativoReproducirMusicaBucle(JNIEnv* env, jclass, jstring ruta,
                                      jboolean bucle);
 jstring nativoMusicaActual(JNIEnv* env, jclass);
 jboolean nativoMusicaSonando(JNIEnv*, jclass);
+jboolean nativoFijarEfectoPantalla(JNIEnv*, jclass, jstring, jfloat, jfloat);
+jfloat nativoEfectoPantalla(JNIEnv*, jclass, jstring);
+jboolean nativoFijarParametroEfectoPantalla(JNIEnv*, jclass, jstring, jint, jfloat);
+void nativoQuitarEfectosPantalla(JNIEnv*, jclass);
 jlong nativoObjetoActivoPorNombre(JNIEnv* env, jclass, jstring nombre);
 jboolean nativoMantenerObjetoUnicoEntreEscenas(JNIEnv* env, jclass, jlong objeto,
                                                jstring clave);

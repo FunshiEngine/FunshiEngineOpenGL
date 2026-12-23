@@ -72,6 +72,8 @@ public:
     // Libera los programas compilados (por ejemplo al recargar shaders). Los
     // que se piden despues se vuelven a compilar.
     void invalidar();
+    // Libera solo ese programa (su fuente cambio): se recompila al pedirlo.
+    void olvidar(const std::string& nombre);
 
     std::size_t cantidadProgramas() const noexcept;
 
