@@ -77,15 +77,12 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
                                 ImGuiTreeNodeFlags_DefaultOpen)) {
         auto& d = c.dibujado;
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendDescarteFrustum).c_str(), &d.descarteFrustum);
-        sinEfecto();
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendDescarteDistancia).c_str(), &d.descarteDistancia);
-        sinEfecto();
         ImGui::BeginDisabled(!d.descarteDistancia);
         cambio |= ImGui::DragFloat(etiqueta(Texto::RendDistanciaDescarte).c_str(),
                                    &d.distanciaDescarte, 1.0f, 0.0f, 100000.0f, "%.0f");
         ImGui::EndDisabled();
         cambio |= ImGui::SliderInt(etiqueta(Texto::RendTamanoMinimo).c_str(), &d.tamanoMinimoPx, 0, 64);
-        sinEfecto();
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendCarasTraseras).c_str(), &d.descarteCarasTraseras);
         sinEfecto();
         ayuda(Texto::RendAyudaCarasTraseras);

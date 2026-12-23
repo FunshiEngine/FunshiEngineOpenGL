@@ -216,12 +216,15 @@ void OpenGL3Backend::drawMesh(Handle mesh, unsigned int firstIndex,
     if (g.buffers[5] != 0) {
         GLFuncs::pfnBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g.buffers[5]);
     }
-    // Verificar que hay un programa de shader activo
+#ifndef NDEBUG
+    // Verificar que hay un programa de shader activo. Solo en Debug: leer
+    // estado de GL en cada dibujo frena al driver.
     GLint currentProgram = 0;
     glGetIntegerv(GL_CURRENT_PROGRAM, &currentProgram);
     if (currentProgram == 0) {
         std::cerr << "[OpenGL3Backend] drawMesh: NO HAY PROGRAMA DE SHADER ACTIVO!" << std::endl;
     }
+#endif
     // El puntero del EBO se desplaza al primer indice del rango: asi una
     // region (una sub-malla con material propio) se dibuja sin tocar el resto.
     const std::size_t offset = static_cast<std::size_t>(firstIndex) *
@@ -229,12 +232,14 @@ void OpenGL3Backend::drawMesh(Handle mesh, unsigned int firstIndex,
     glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indexCount),
                    GL_UNSIGNED_INT, (const void*)offset);
     Rendering::Estadisticas::global().registrarDibujo(indexCount / 3u);
+#ifndef NDEBUG
     GLenum err = glGetError();
     if (err != GL_NO_ERROR) {
         std::cerr << "[OpenGL3Backend] drawMesh error: " << err
                   << " mesh=" << mesh << " first=" << firstIndex
                   << " count=" << indexCount << std::endl;
     }
+#endif
     GLFuncs::pfnBindVertexArray(0);
 }
 
