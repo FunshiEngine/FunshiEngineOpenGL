@@ -2039,3 +2039,76 @@ void capasDeColisionCcdYDormir() {
         std::filesystem::remove(ruta, ec);
     }
 }
+
+// CapsuleCollider: shape de Bullet segun el eje, se apoya en el piso a la
+// altura de su media longitud y guarda radio, altura y eje.
+void capsulaColliderFormaYGuardado() {
+    ConfigRendimiento& config = ConfigRendimiento::actual();
+    const ConfigRendimiento::Fisica original = config.fisica;
+
+    {
+        GameObject o;
+        CapsuleCollider c(0.5f, 1.0f, o.getComponent<Transform>(), &o);
+        CHECK(c.getCollisionShape() && c.getCollisionShape()->getShapeType() == CAPSULE_SHAPE_PROXYTYPE,
+              "la capsula usa btCapsuleShape");
+        CHECK(static_cast<btCapsuleShape*>(c.getCollisionShape())->getUpAxis() == 1,
+              "por defecto la capsula va en Y");
+        c.setEje(CapsuleCollider::EjeX);
+        CHECK(static_cast<btCapsuleShape*>(c.getCollisionShape())->getUpAxis() == 0,
+              "al cambiar el eje se rearma la shape");
+        float media[3];
+        c.mediaCaja(media);
+        CHECK(media[0] == 1.0f && media[1] == 0.5f && media[2] == 0.5f,
+              "la caja de la capsula en X mide radio + altura/2 en X");
+    }
+
+    // Parada sobre el piso invisible (y = -1): el centro queda a 1 m.
+    {
+        config.fisica = original;
+        config.fisica.pisoInvisible = true;
+        GameObject o;
+        Transform* t = o.getComponent<Transform>();
+        t->setTranslatef(0.0f, 3.0f, 0.0f);
+        auto col = std::make_unique<CapsuleCollider>(0.5f, 1.0f, t, &o);
+        Collider* pc = col.get();
+        o.addComponent(std::move(col));
+        auto cuerpo = std::make_unique<RigidBody>(pc, 1.0f);
+        RigidBody* rb = cuerpo.get();
+        rb->fijarFreezeRotacion(true, true, true);
+        o.addComponent(std::move(cuerpo));
+        BulletPhysicsAdapter fisica;
+        fisica.addRigidBody(rb);
+        for (int i = 0; i < 240; ++i) fisica.stepSimulation(1.0f / 60.0f);
+        btTransform tr;
+        rb->getRigidBody()->getMotionState()->getWorldTransform(tr);
+        CHECK(std::fabs(tr.getOrigin().y() - 0.0f) < 0.08f,
+              "la capsula de 2 m queda parada con el centro a 1 m del piso");
+        fisica.removeRigidBody(rb);
+        config.fisica = original;
+    }
+
+    // Guardado y lectura.
+    {
+        const std::filesystem::path ruta =
+            std::filesystem::temp_directory_path() / "funshi_capsula.db";
+        GameObject a, b;
+        CapsuleCollider origen(0.3f, 1.4f, a.getComponent<Transform>(), &a);
+        origen.setEje(CapsuleCollider::EjeZ);
+        {
+            std::ofstream out(ruta, std::ios::binary | std::ios::trunc);
+            origen.saveComponent(&out);
+            out << "FIN";
+        }
+        CapsuleCollider leida(1.0f, 1.0f, b.getComponent<Transform>(), &b);
+        std::ifstream in(ruta, std::ios::binary);
+        leida.loadComponent(&in);
+        char resto[3] = {};
+        in.read(resto, 3);
+        CHECK(std::string(resto, 3) == "FIN", "la lectura deja el flujo en el componente siguiente");
+        CHECK(std::fabs(leida.getRadio() - 0.3f) < 1e-6f && std::fabs(leida.getAltura() - 1.4f) < 1e-6f &&
+                  leida.getEje() == CapsuleCollider::EjeZ,
+              "radio, altura y eje se releen");
+        std::error_code ec;
+        std::filesystem::remove(ruta, ec);
+    }
+}

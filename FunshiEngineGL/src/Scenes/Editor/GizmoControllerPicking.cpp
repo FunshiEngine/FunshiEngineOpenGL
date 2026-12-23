@@ -85,6 +85,11 @@ GameObject* GizmoController::pickObject(float mouseX, float mouseY,
                     boxMin = tMin;
                     boxMax = tMax;
                 }
+            } else if (auto* cap = obj->getComponent<CapsuleCollider>()) {
+                float media[3];
+                cap->mediaCaja(media);
+                boxMin = glm::vec3(-media[0], -media[1], -media[2]);
+                boxMax = glm::vec3(media[0], media[1], media[2]);
             } else if (auto* sc = obj->getComponent<EsfereCollider>()) {
                 float r = sc->getRadio();
                 boxMin = glm::vec3(-r, -r, -r);

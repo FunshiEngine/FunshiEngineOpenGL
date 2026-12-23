@@ -688,6 +688,7 @@ int main() {
     fisicaUsaLaConfiguracionDelProyecto();
     cascoConvexoSoloConVerticesUtiles();
     capasDeColisionCcdYDormir();
+    capsulaColliderFormaYGuardado();
     materialDobleCaraIdaYVuelta();
     scriptConservaReferenciasObjetoAlGuardar();
     autoIndentacionEditorTexto();
