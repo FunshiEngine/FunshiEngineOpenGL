@@ -44,7 +44,10 @@ void MenuView::initGUI() {
     ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
     // Fondo un poco mas oscuro que los paneles, asi las tarjetas del menu se
-    // despegan de el.
+    // despegan de el. Se calcula del estilo vigente en cada frame y se saca de
+    // la pila apenas despues del Begin (que es quien pinta el fondo): si
+    // quedara apilado hasta el final del frame, el Pop devolveria el fondo
+    // viejo cuando la apariencia cambia en ese mismo frame.
     ImVec4 fondoMenu = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
     const bool oscuro = fondoMenu.x + fondoMenu.y + fondoMenu.z < 1.5f;
     if (oscuro)
@@ -53,6 +56,7 @@ void MenuView::initGUI() {
         fondoMenu = ImVec4(fondoMenu.x * 0.94f, fondoMenu.y * 0.94f, fondoMenu.z * 0.94f, 1.0f);
     ImGui::PushStyleColor(ImGuiCol_WindowBg, fondoMenu);
     ImGui::Begin(getNameGui().c_str(), &stateGUI, getFlagGui());
+    ImGui::PopStyleColor();
     // El menu ocupa toda la pantalla con poco contenido: se dibuja con letra
     // mas grande que el editor. Todas sus medidas usan Ui::px, asi que cajas,
     // botones y margenes crecen en la misma proporcion.
@@ -80,7 +84,6 @@ void MenuView::endGUI() {
     ImGui::PopFont();
     ImGui::End();
     ImGui::PopStyleVar();
-    ImGui::PopStyleColor();
 }
 
 void MenuView::printGUI() {

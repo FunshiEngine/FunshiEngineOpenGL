@@ -147,6 +147,16 @@ public:
     bool intentarRenderSombra(const Mesh* mesh, const float modelo[16],
                               const ParametrosProfundidad& pase);
 
+    // Silueta del objeto seleccionado (resaltado del editor): dibuja la malla
+    // entera con el programa dado, que ya tiene en uso sus uniforms de la
+    // pasada (profundidad de la escena, proyeccion). Aca se suben la matriz
+    // proyeccion * vista * modelo (uModelLight) y los huesos, igual que en el
+    // pase de profundidad. Devuelve false si la malla no es dibujable.
+    bool intentarRenderSilueta(const Mesh* mesh, const float modelo[16],
+                               const glm::mat4& vistaProyeccion,
+                               ShaderProgram& programa,
+                               const glm::mat4* huesos, int cantidadHuesos);
+
     // Mapas de sombra de la pasada: los proyectores con los que el shader de
     // mallas consulta la profundidad. Los mapas se enlazan a las unidades de
     // textura reservadas para ellos (las del material ocupan las primeras).

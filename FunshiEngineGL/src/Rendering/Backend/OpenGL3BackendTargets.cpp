@@ -31,10 +31,10 @@ Handle OpenGL3Backend::createRenderTarget(int width, int height) {
         return kInvalidHandle;
     }
 
-    GLuint fbo = 0, rbo = 0, colorTex = 0;
+    GLuint fbo = 0, depthTex = 0, colorTex = 0;
     pfnGenFramebuffers(1, &fbo);
-    pfnGenRenderbuffers(1, &rbo);
     glGenTextures(1, &colorTex);
+    glGenTextures(1, &depthTex);
 
     glBindTexture(GL_TEXTURE_2D, colorTex);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -43,17 +43,26 @@ Handle OpenGL3Backend::createRenderTarget(int width, int height) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA,
                  GL_UNSIGNED_BYTE, nullptr);
-    glBindTexture(GL_TEXTURE_2D, 0);
 
-    pfnBindRenderbuffer(GL_RENDERBUFFER, rbo);
-    pfnRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
-    pfnBindRenderbuffer(GL_RENDERBUFFER, 0);
+    // La profundidad va en una textura (no en un renderbuffer) para que una
+    // pasada posterior pueda leerla: el resaltado de la seleccion compara la
+    // profundidad del objeto con la de la escena ya dibujada. Sin comparacion
+    // de hardware y con filtro NEAREST: se lee el valor tal cual.
+    glBindTexture(GL_TEXTURE_2D, depthTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0,
+                 GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+    glBindTexture(GL_TEXTURE_2D, 0);
 
     pfnBindFramebuffer(GL_FRAMEBUFFER, fbo);
     pfnFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
                             colorTex, 0);
-    pfnFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
-                               GL_RENDERBUFFER, rbo);
+    pfnFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D,
+                            depthTex, 0);
 
     const GLenum estado = pfnCheckFramebufferStatus(GL_FRAMEBUFFER);
     if (estado != GL_FRAMEBUFFER_COMPLETE) {
@@ -63,7 +72,7 @@ Handle OpenGL3Backend::createRenderTarget(int width, int height) {
     pfnBindFramebuffer(GL_FRAMEBUFFER, 0);
 
     const Handle handle = static_cast<Handle>(fbo);
-    targets_[handle] = GpuTarget{fbo, rbo, colorTex};
+    targets_[handle] = GpuTarget{fbo, depthTex, colorTex};
     return handle;
 }
 
@@ -75,7 +84,7 @@ void OpenGL3Backend::destroyRenderTarget(Handle target) {
     // Copiar valores ANTES de borrar: el erase destruye el GpuTarget
     // y la referencia 't' quedaría colgando (use-after-free).
     const GLuint fbo = it->second.fbo;
-    const GLuint rbo = it->second.rbo;
+    const GLuint depthTex = it->second.depthTex;
     const GLuint colorTex = it->second.colorTex;
 
     targets_.erase(it);
@@ -83,8 +92,8 @@ void OpenGL3Backend::destroyRenderTarget(Handle target) {
     if (pfnDeleteFramebuffers) {
         pfnDeleteFramebuffers(1, &fbo);
     }
-    if (pfnDeleteRenderbuffers) {
-        pfnDeleteRenderbuffers(1, &rbo);
+    if (depthTex) {
+        glDeleteTextures(1, &depthTex);
     }
     if (colorTex) {
         glDeleteTextures(1, &colorTex);
@@ -116,6 +125,12 @@ Handle OpenGL3Backend::renderTargetColorTexture(Handle target) const {
     const auto it = targets_.find(target);
     if (it == targets_.end()) return kInvalidHandle;
     return static_cast<Handle>(it->second.colorTex);
+}
+
+Handle OpenGL3Backend::renderTargetDepthTexture(Handle target) const {
+    const auto it = targets_.find(target);
+    if (it == targets_.end()) return kInvalidHandle;
+    return static_cast<Handle>(it->second.depthTex);
 }
 
 void* OpenGL3Backend::imguiTextureId(Handle texture) const {

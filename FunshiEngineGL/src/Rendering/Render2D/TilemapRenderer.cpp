@@ -79,35 +79,40 @@ bool TilemapRenderer::inicializar() {
     return true;
 }
 
-bool TilemapRenderer::enlazarTextura(const std::string& path) {
-    if (path.empty() || !textureManager_) return false;
+TextureGL* TilemapRenderer::texturaGpu(const std::string& path) {
+    if (path.empty() || !textureManager_ || !backend_) return nullptr;
     if (textureManager_->version() != versionTexturas_) {
         gpuTexturas_.clear();
         texturasFallidas_.clear();
         versionTexturas_ = textureManager_->version();
     }
     const std::string rutaResuelta = EditorConfig::absolutizarRuta(path);
-    if (texturasFallidas_.count(rutaResuelta) != 0) return false;
+    if (texturasFallidas_.count(rutaResuelta) != 0) return nullptr;
     try {
         std::shared_ptr<const Image> image = textureManager_->getTexture(rutaResuelta);
         auto it = gpuTexturas_.find(image.get());
         if (it == gpuTexturas_.end()) {
-            if (!backend_) return false;
             auto gpu = std::make_unique<TextureGL>(*backend_);
             gpu->upload(*image, Rendering::Backend::TextureFilter::Nearest, true);
             it = gpuTexturas_.emplace(image.get(), std::move(gpu)).first;
         }
-        it->second->bindUnit(0);
-        shader_->setInt("uTexture", 0);
-        return true;
+        return it->second.get();
     } catch (const std::exception& e) {
         texturasFallidas_.insert(rutaResuelta);
         registrarExcepcionDiagnostica("Rendering/TilemapRenderer", e,
                                       NivelDiagnostico::Advertencia);
         std::cerr << "[TilemapRenderer] Textura '" << path << "': " << e.what()
                   << '\n';
-        return false;
+        return nullptr;
     }
+}
+
+bool TilemapRenderer::enlazarTextura(const std::string& path) {
+    TextureGL* textura = texturaGpu(path);
+    if (!textura) return false;
+    textura->bindUnit(0);
+    shader_->setInt("uTexture", 0);
+    return true;
 }
 
 bool TilemapRenderer::asegurarMalla(std::uint64_t id, const Mesh& malla,
@@ -203,6 +208,35 @@ bool TilemapRenderer::dibujar(const TilemapDraw& draw) {
     backend.setDepthMask(true);
     backend.setBlendEnabled(false);
     ShaderProgram::unbind(backend);
+    return true;
+}
+
+bool TilemapRenderer::dibujarSilueta(const TilemapDraw& draw, ShaderProgram& programa) {
+    if (!draw.model || !draw.view || !draw.projection || !draw.malla)
+        return false;
+    if (draw.malla->isEmpty()) return false;
+    if (!inicializar() || !backend_) return false;
+
+    Backend::Handle malla = Backend::kInvalidHandle;
+    int indices = 0;
+    if (!asegurarMalla(draw.id, *draw.malla, draw.revision, malla, indices))
+        return false;
+
+    programa.use();
+    TextureGL* textura = (draw.rutaTextura && draw.rutaTextura[0] != '\0')
+                             ? texturaGpu(draw.rutaTextura)
+                             : nullptr;
+    if (textura) textura->bindUnit(0);
+    const float uvCompleto[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    const float tinteBlanco[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    programa.setMat4("uModel", glm::make_mat4(draw.model));
+    programa.setMat4("uView", glm::make_mat4(draw.view));
+    programa.setMat4("uProjection", glm::make_mat4(draw.projection));
+    programa.setVec4("uUvRect", uvCompleto);
+    programa.setVec4("uTint", draw.tint ? draw.tint : tinteBlanco);
+    programa.setInt("uTexture", 0);
+    programa.setInt("uUseTexture", textura ? 1 : 0);
+    backend_->drawMesh(malla, 0, indices);
     return true;
 }
 
