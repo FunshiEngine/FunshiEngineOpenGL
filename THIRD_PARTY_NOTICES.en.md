@@ -15,10 +15,11 @@ original licenses, summarized below together with their location.
 | OpenGL Mathematics (GLM) | System dependency, with a fallback copy if found on the system | MIT / The Happy Bunny License | OpenGL Mathematics |
 | miniaudio | `FunshiEngineGL/src/Audio/miniaudio.h` | Public domain (dual MIT-0 / MIT / CC0) | David Reid |
 | Chromium Embedded Framework (CEF) 154 | Downloaded at configure time under the build dir (`cef/`), not versioned; runtime copied next to the binary (`libcef.so`/`.dll`, `resources.pak`, `icudtl.dat`, `locales/`) | BSD-3-Clause | The Chromium Embedded Framework Authors |
+| meshoptimizer v0.22 | Downloaded at configure (FetchContent) under the build dir, not versioned | MIT | Copyright (c) 2016-2024 Arseny Kapoulkine |
 
 ## License texts
 
-### MIT (Dear ImGui, ImGuizmo, nlohmann/json, GLM)
+### MIT (Dear ImGui, ImGuizmo, nlohmann/json, GLM, meshoptimizer)
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal

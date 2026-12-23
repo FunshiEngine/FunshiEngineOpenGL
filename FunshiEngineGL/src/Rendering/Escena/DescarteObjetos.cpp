@@ -75,6 +75,16 @@ DescarteObjetos::DescarteObjetos(const glm::mat4& vista, const glm::mat4& proyec
     camara_ = glm::vec3(inversa[3]);
     perspectiva_ = std::fabs(proyeccion[3][3]) < 1e-6f;
     escalaPx_ = proyeccion[1][1] * static_cast<float>(std::max(altoPx, 1)) * 0.5f;
+    escalaFraccion_ = proyeccion[1][1];
+}
+
+float DescarteObjetos::fraccionPantalla(const glm::vec3& mn, const glm::vec3& mx) const {
+    const float radio = glm::length(mx - mn) * 0.5f;
+    // Ortografica: el tamano no depende de la distancia.
+    if (!perspectiva_) return radio * escalaFraccion_;
+    const float centro = glm::length((mn + mx) * 0.5f - camara_);
+    // Diametro / alto visible a esa distancia = (2r / d) * proy11 / 2.
+    return radio / std::max(centro, 1e-4f) * escalaFraccion_;
 }
 
 bool DescarteObjetos::descartar(const glm::vec3& mn, const glm::vec3& mx,

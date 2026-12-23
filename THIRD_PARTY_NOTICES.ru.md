@@ -15,10 +15,11 @@ Apache License 2.0 проекта** (см. `LICENSE` и `NOTICE`): они сох
 | OpenGL Mathematics (GLM) | Системная зависимость, с резервной копией, если найдена в системе | MIT / The Happy Bunny License | OpenGL Mathematics |
 | miniaudio | `FunshiEngineGL/src/Audio/miniaudio.h` | Общественное достояние (на выбор MIT-0 / MIT / CC0) | David Reid |
 | Chromium Embedded Framework (CEF) 154 | Скачивается при configure в каталог сборки (`cef/`), не версионируется; среда выполнения копируется рядом с двоичным файлом (`libcef.so`/`.dll`, `resources.pak`, `icudtl.dat`, `locales/`) | BSD-3-Clause | The Chromium Embedded Framework Authors |
+| meshoptimizer v0.22 | Скачивается при configure (FetchContent) в каталог сборки, не версионируется | MIT | Copyright (c) 2016-2024 Arseny Kapoulkine |
 
 ## Тексты лицензий
 
-### MIT (Dear ImGui, ImGuizmo, nlohmann/json, GLM)
+### MIT (Dear ImGui, ImGuizmo, nlohmann/json, GLM, meshoptimizer)
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal

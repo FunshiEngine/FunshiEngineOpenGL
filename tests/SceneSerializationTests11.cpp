@@ -1590,3 +1590,81 @@ void materialDobleCaraIdaYVuelta() {
     std::error_code ec;
     std::filesystem::remove(ruta, ec);
 }
+
+// Niveles de detalle automaticos: menos triangulos por nivel, los mismos
+// vertices, una region por region de la malla y nada para mallas chicas.
+void nivelesDetalleAutomaticos() {
+    // Esfera UV de 64x32 (4032 triangulos) en dos regiones (mitad de arriba y
+    // de abajo).
+    Mesh esfera;
+    const int anillos = 32, segmentos = 64;
+    for (int a = 0; a <= anillos; ++a)
+        for (int s = 0; s <= segmentos; ++s) {
+            const float fi = 3.14159265f * a / anillos, te = 6.28318531f * s / segmentos;
+            esfera.vertices.push_back(
+                vec3(std::sin(fi) * std::cos(te), std::cos(fi), std::sin(fi) * std::sin(te)));
+        }
+    auto indice = [segmentos](int a, int s) {
+        return static_cast<unsigned int>(a * (segmentos + 1) + s);
+    };
+    for (int a = 0; a < anillos; ++a) {
+        if (a == anillos / 2) {
+            SubMalla arriba;
+            arriba.nombreMaterial = "arriba";
+            arriba.indiceInicio = 0;
+            arriba.indiceCantidad = static_cast<unsigned int>(esfera.indices.size());
+            esfera.subMallas.push_back(arriba);
+        }
+        for (int s = 0; s < segmentos; ++s) {
+            esfera.indices.insert(esfera.indices.end(),
+                                  {indice(a, s), indice(a + 1, s), indice(a, s + 1),
+                                   indice(a, s + 1), indice(a + 1, s), indice(a + 1, s + 1)});
+        }
+    }
+    SubMalla abajo;
+    abajo.nombreMaterial = "abajo";
+    abajo.indiceInicio = esfera.subMallas[0].indiceCantidad;
+    abajo.indiceCantidad =
+        static_cast<unsigned int>(esfera.indices.size()) - esfera.subMallas[0].indiceCantidad;
+    esfera.subMallas.push_back(abajo);
+
+    const Rendering::NivelesDetalle niveles = Rendering::generarNivelesDetalle(esfera);
+    CHECK(niveles.niveles.size() >= 3, "una malla grande tiene al menos dos niveles simplificados");
+    bool bajan = true, dosRegiones = true, dentro = true;
+    for (std::size_t n = 1; n < niveles.niveles.size(); ++n) {
+        if (niveles.niveles[n].triangulos >= niveles.niveles[n - 1].triangulos) bajan = false;
+        if (niveles.niveles[n].regiones.size() != 2) dosRegiones = false;
+        for (const Rendering::RangoIndices& r : niveles.niveles[n].regiones) {
+            if (r.inicio < esfera.indices.size() ||
+                r.inicio + r.cantidad > esfera.indices.size() + niveles.indicesExtra.size())
+                dentro = false;
+        }
+    }
+    CHECK(bajan, "cada nivel tiene menos triangulos que el anterior");
+    CHECK(dosRegiones, "cada nivel conserva las dos regiones");
+    CHECK(dentro, "los rangos de los niveles caen en los indices agregados");
+    bool verticesValidos = true;
+    for (unsigned int i : niveles.indicesExtra)
+        if (i >= esfera.vertices.size()) verticesValidos = false;
+    CHECK(verticesValidos, "los niveles usan los mismos vertices");
+    CHECK(niveles.niveles[0].triangulos == esfera.indices.size() / 3 &&
+              niveles.niveles[0].regiones[1].inicio == abajo.indiceInicio,
+          "el nivel 0 es la malla original");
+
+    Mesh chica;
+    chica.vertices = {vec3(0, 0, 0), vec3(1, 0, 0), vec3(0, 1, 0)};
+    chica.indices = {0, 1, 2};
+    const Rendering::NivelesDetalle soloOriginal = Rendering::generarNivelesDetalle(chica);
+    CHECK(soloOriginal.niveles.size() == 1 && soloOriginal.indicesExtra.empty(),
+          "una malla chica no genera niveles");
+
+    using Rendering::elegirNivelDetalle;
+    CHECK(elegirNivelDetalle(0.5f, 1.0f, 4) == 0, "grande en pantalla: nivel 0");
+    CHECK(elegirNivelDetalle(0.15f, 1.0f, 4) == 1, "un sexto de la pantalla: nivel 1");
+    CHECK(elegirNivelDetalle(0.07f, 1.0f, 4) == 2, "chico: nivel 2");
+    CHECK(elegirNivelDetalle(0.01f, 1.0f, 4) == 3, "muy chico: nivel 3");
+    CHECK(elegirNivelDetalle(0.01f, 1.0f, 2) == 1, "acotado a los niveles que hay");
+    CHECK(elegirNivelDetalle(0.3f, 2.0f, 4) == 1, "un sesgo mas alto baja antes el detalle");
+    CHECK(elegirNivelDetalle(0.01f, 1.0f, 1) == 0, "sin niveles, siempre el 0");
+}
+

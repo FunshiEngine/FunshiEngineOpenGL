@@ -98,8 +98,9 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
                                 ImGuiTreeNodeFlags_DefaultOpen)) {
         auto& q = c.calidad;
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendLod).c_str(), &q.lod);
-        sinEfecto();
         ImGui::BeginDisabled(!q.lod);
+        cambio |= ImGui::Checkbox(etiqueta(Texto::RendLodAutomatico).c_str(), &q.lodAutomatico);
+        ayuda(Texto::RendAyudaLodAutomatico);
         cambio |= ImGui::SliderFloat(etiqueta(Texto::RendSesgoLod).c_str(), &q.sesgoLod, 0.25f, 4.0f, "%.2f");
         ImGui::EndDisabled();
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendParticulasDistancia).c_str(),

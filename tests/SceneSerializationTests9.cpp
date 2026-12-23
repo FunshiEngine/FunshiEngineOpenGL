@@ -691,6 +691,7 @@ int main() {
     formatoEscenaV2FramingYCompatibilidadV1();
     eventBusHandlesSegurosYReentrancia();
     colaboradoresGameSceneHeadless();
+    nivelesDetalleAutomaticos();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

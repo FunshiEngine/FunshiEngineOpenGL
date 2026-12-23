@@ -292,11 +292,13 @@ bool ProjectManager::crearProyectoNuevo(const std::string& nombre,
     }
 
     // Un proyecto nuevo arranca con el descarte de caras traseras (ahorra casi
-    // la mitad de los triangulos) y el orden de dibujo prendidos. Los
+    // la mitad de los triangulos), el orden de dibujo y los niveles de detalle
+    // automaticos prendidos. Los
     // proyectos existentes no tienen este archivo y quedan con los valores por
     // defecto (apagados): se ven igual que antes. Si no se puede escribir, el proyecto sirve igual.
     ConfigRendimiento rendimiento;
     rendimiento.dibujado.descarteCarasTraseras = true;
+    rendimiento.calidad.lodAutomatico = true;
     rendimiento.dibujado.ordenarObjetos = true;
     std::string errorRendimiento;
     if (!rendimiento.guardar(

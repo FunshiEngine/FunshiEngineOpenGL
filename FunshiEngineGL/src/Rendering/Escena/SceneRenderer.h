@@ -330,6 +330,7 @@ private:
         float modelo[16] = {};
         float distanciaLejana = -1.0f;
         float distanciaCentro = 0.0f;
+        int nivelDetalle = 0;
     };
     std::vector<MallaPendiente>* pendientes_ = nullptr;
     // Caja local de cada malla: recorrer los vertices en cada frame cuesta.

@@ -187,6 +187,14 @@ void testAgruparInstancias() {
     CHECK(grupos[2] == std::vector<std::size_t>({3}), "una no candidata queda sola");
     CHECK(grupos[3] == std::vector<std::size_t>({4}), "otra firma de material no se junta");
     CHECK(grupos[4] == std::vector<std::size_t>({5}), "una copia espejada no se junta");
+
+    // Otro nivel de detalle dibuja otros indices: no se junta.
+    std::vector<ClaveInstancia> conNivel = {{true, &mallaA, 7, false, 0},
+                                            {true, &mallaA, 7, false, 1},
+                                            {true, &mallaA, 7, false, 0}};
+    const auto porNivel = Rendering::agruparInstancias(conNivel);
+    CHECK(porNivel.size() == 2 && porNivel[0] == std::vector<std::size_t>({0, 2}),
+          "el nivel de detalle separa los grupos");
 }
 
 namespace {

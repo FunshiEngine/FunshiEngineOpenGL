@@ -40,6 +40,8 @@ void seccion31(const fs::path& base) {
               "sin archivo: caras traseras, orden y oclusion apagados");
         CHECK(c.fisica.hz == 60 && c.fisica.subpasosMaximos == 8 && c.fisica.dormir,
               "sin archivo: fisica como hoy (60 Hz, 8 subpasos, dormir)");
+        CHECK(c.calidad.lod && !c.calidad.lodAutomatico,
+              "sin archivo: LOD general prendido y automatico apagado");
         CHECK(c.perfil == CR::Perfil::Personalizado, "sin archivo: perfil personalizado");
     }
 
