@@ -2179,6 +2179,17 @@ GameScene → coordina todos los subsistemas del frame
   installer does: without that link, a failure that only shows up with Visual
   Studio (for example, a symbol whose name depends on the type's *class-key*)
   is discovered when publishing, when fixing it forces redoing the tag.
+- CI build caches: Ubuntu uses sccache and Windows (MSVC) uses ccache posing as
+  `cl.exe` (action `.github/actions/ccache-msvc`, with `CMAKE_VS_GLOBALS` and
+  `-DFUNSHI_MSVC_MP=OFF`). The engine version lives in the generated header
+  `VersionMotor.h` (from `src/VersionMotor.h.in`) instead of a global
+  definition: a version change recompiles only the files that include it. CMake
+  stops the configuration if a file uses `FUNSHI_VERSION_STR` without including
+  it. `release.yml` does not rebuild a tree it already built
+  (`release-ok-<huella>`) nor repeat the tests on a push of code that already
+  passed CI (`ci-ok-<huella>`). `limpiar-caches.yml` deletes the caches no run
+  can read: those of closed PRs, deleted branches, published tags and old
+  copies within the same family.
 - The *class-key* (`class` or `struct`) a type is declared with is part of the
   symbol name in MSVC: a forward declaration with one key and the definition
   with the other generate two different symbols, and linking fails with
