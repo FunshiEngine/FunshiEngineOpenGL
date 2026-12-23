@@ -37,6 +37,24 @@ bool Mesh::computeBounds(vec3& outMin, vec3& outMax) const {
     return true;
 }
 
+float Mesh::proporcionCarasInvertidas() const {
+    if (normals.size() != vertices.size()) return 0.f;
+    std::size_t medidos = 0;
+    std::size_t invertidos = 0;
+    for (std::size_t i = 0; i + 2 < indices.size(); i += 3) {
+        const unsigned int a = indices[i], b = indices[i + 1], c = indices[i + 2];
+        if (a >= vertices.size() || b >= vertices.size() || c >= vertices.size()) continue;
+        vec3 lado1 = vertices[b] - vertices[a];
+        const vec3 frente = lado1.prodVetorial(vertices[c] - vertices[a]);
+        const vec3 normal = normals[a] + normals[b] + normals[c];
+        if (frente.magnitude() < 1e-12f || normal.magnitude() < 1e-8f) continue;
+        ++medidos;
+        if (frente.dot(normal) < 0.f) ++invertidos;
+    }
+    return medidos == 0 ? 0.f
+                        : static_cast<float>(invertidos) / static_cast<float>(medidos);
+}
+
 bool Mesh::computeNormals(bool soloFaltantes) {
     if (vertices.empty() || indices.empty() || indices.size() % 3 != 0)
         return false;

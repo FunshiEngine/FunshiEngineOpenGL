@@ -103,6 +103,14 @@ bool dibujarEditorMaterial(Material& material, int& presetAplicado,
         cambio = true;
     }
 
+    // Doble cara: sus caras traseras se dibujan aunque el proyecto tenga
+    // prendido el descarte de caras traseras (hojas, telas, planos).
+    bool dobleCara = material.esDobleCara();
+    if (Widgets::casilla(tr(Texto::DobleCara), &dobleCara)) {
+        material.setDobleCara(dobleCara);
+        cambio = true;
+    }
+
     // Texturas: un campo de imagen por slot (vacio = sin textura), en una
     // seccion plegable.
     auto campoTextura = [&](const char* label, const std::string& actual,
