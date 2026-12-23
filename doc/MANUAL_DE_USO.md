@@ -280,6 +280,8 @@ seleccionando). Malla solo cambia la vista de escena (las vistas previas de
 camara y el juego siguen sombreados) y no aparece en OpenGL ES (Android), que no
 puede dibujar aristas.
 
+**Estadísticas**, en el mismo grupo, muestra arriba a la izquierda de la vista cuánto tarda cada cuadro, cuánto se dibuja (llamadas de dibujo, triángulos, objetos, pasadas de sombra) y cuánto tarda la física, en promedio de los últimos 60 cuadros. Lo que dibujan las vistas previas del editor se cuenta aparte. Los mismos números se piden con el comando `stats` del canal de control.
+
 | Tecla / accion | Funcion |
 |---|---|
 | `W` `A` `S` `D` | Mover la camara libre del editor (diagonales normalizadas). Solo en Edicion o Depuracion, con las interfaces ocultas (`E`) o el clic derecho sostenido sobre el viewport |

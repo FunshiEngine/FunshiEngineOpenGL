@@ -38,6 +38,14 @@ struct ResultadoRaycast {
     Collider* collider = nullptr;
 };
 
+// Cuantos cuerpos simula el mundo y cuantos pares de colision revisa la fase
+// ancha, para las estadisticas de rendimiento.
+struct EstadisticasMundoFisico {
+    int cuerposActivos = 0;
+    int cuerposDormidos = 0;
+    int paresFaseAncha = 0;
+};
+
 class IPhysicsBackend {
 public:
     virtual ~IPhysicsBackend() = default;
@@ -57,6 +65,8 @@ public:
     virtual ResultadoRaycast raycast(float ox, float oy, float oz,
                                      float dx, float dy, float dz,
                                      float alcance) = 0;
+    // Solo diagnostico: un backend sin contadores devuelve ceros.
+    virtual EstadisticasMundoFisico estadisticas() const { return {}; }
 };
 
 #endif

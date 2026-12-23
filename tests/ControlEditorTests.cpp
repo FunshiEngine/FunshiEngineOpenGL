@@ -22,6 +22,8 @@
 // ventana se reemplaza por una imagen fija.
 
 #include "../FunshiEngineGL/src/Control/AccionesControlEditor.h"
+#include "../FunshiEngineGL/src/Control/EstadisticasControl.h"
+#include "../FunshiEngineGL/src/Rendering/Estadisticas/EstadisticasCuadro.h"
 #include "../FunshiEngineGL/src/Control/ProtocoloControl.h"
 #include "../FunshiEngineGL/src/Control/PuenteControlEditor.h"
 #include "../FunshiEngineGL/src/Input/InputScripts.h"
@@ -489,6 +491,63 @@ void idaYVueltaPorUdp() {
     fs::remove_all(tmp, ec);
 }
 
+void estadisticas() {
+    using Rendering::Estadisticas;
+    using Rendering::MotivoDescarte;
+    Estadisticas e;
+    // Cuadro 1: dos dibujos de la escena, uno de una vista previa.
+    e.abrirPasadaEscena();
+    e.registrarDibujo(100);
+    e.registrarDibujo(20);
+    e.registrarObjetoDibujado(2);
+    e.registrarDescarte(MotivoDescarte::Frustum);
+    e.registrarMapaSombra();
+    e.sumarMallasEnSombra(3);
+    e.cerrarPasadaEscena();
+    e.registrarDibujo(2);
+    e.fijarFisica({4, 6, 9});
+    e.sumarMsFisica(1.5f);
+    e.cerrarCuadro(16.0f);
+    const auto& u = e.ultimo();
+    CHECK(u.llamadasDibujo == 2 && u.triangulos == 120 && u.llamadasDibujoOtros == 1 &&
+              u.triangulosOtros == 2,
+          "los dibujos de la escena y de las vistas previas van por separado");
+    CHECK(u.objetosDibujados == 2 && u.totalDescartados() == 1 && u.mapasSombra == 1 &&
+              u.mallasEnSombra == 3,
+          "objetos, descartes y sombras del cuadro");
+    CHECK(u.msCuadro == 16.0f && u.msFisica == 1.5f && u.fisica.cuerposDormidos == 6,
+          "tiempos y fisica del cuadro");
+
+    // Cuadro 2: sin dibujos; el promedio queda a mitad de camino y la fisica
+    // (que no corre en todos los cuadros) conserva el ultimo estado.
+    e.cerrarCuadro(8.0f);
+    const auto p = e.promedio();
+    CHECK(e.ultimo().llamadasDibujo == 0 && e.ultimo().fisica.cuerposActivos == 4,
+          "el cuadro nuevo arranca en cero salvo la fisica");
+    CHECK(p.llamadasDibujo == 1 && p.triangulos == 60 && p.msCuadro == 12.0f &&
+              e.cuadrosEnPromedio() == 2,
+          "promedio de los cuadros");
+
+    const json j = ControlEditor::estadisticasJson(e);
+    CHECK(j["frame"]["drawCalls"] == 0 && j["average"]["triangles"] == 60 &&
+              j["average"]["culled"]["frustum"] == 1 && j["average"]["culled"]["total"] == 1 &&
+              j["frame"]["physics"]["broadphasePairs"] == 9 && j["averageFrames"] == 2 &&
+              j["totalFrames"] == 2,
+          "stats en JSON");
+
+    for (int i = 0; i < Estadisticas::kVentana + 5; ++i) e.cerrarCuadro(10.0f);
+    CHECK(e.cuadrosEnPromedio() == Estadisticas::kVentana && e.promedio().msCuadro == 10.0f,
+          "el promedio usa solo los ultimos cuadros");
+
+    EditorFalso ed;
+    AccionesControlEditor a(ed.destinos());
+    json res;
+    std::string codigo;
+    CHECK(correr(a, "stats", {}, res, codigo) == R::Listo && res.contains("frame") &&
+              res.contains("average"),
+          "el comando stats responde en el menu");
+}
+
 }  // namespace
 
 int main() {
@@ -498,6 +557,7 @@ int main() {
     tecladoYMouse();
     consola();
     idaYVueltaPorUdp();
+    estadisticas();
     if (fallos == 0) {
         std::cout << "OK: " << total << " comprobaciones, 0 fallos" << std::endl;
         return 0;

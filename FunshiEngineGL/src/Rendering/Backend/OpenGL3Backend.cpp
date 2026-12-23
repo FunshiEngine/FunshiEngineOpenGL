@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "OpenGL3BackendDetalle.h"
+#include "../Estadisticas/EstadisticasCuadro.h"
 
 namespace Rendering::Backend {
 
@@ -227,6 +228,7 @@ void OpenGL3Backend::drawMesh(Handle mesh, unsigned int firstIndex,
                                 sizeof(unsigned int);
     glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indexCount),
                    GL_UNSIGNED_INT, (const void*)offset);
+    Rendering::Estadisticas::global().registrarDibujo(indexCount / 3u);
     GLenum err = glGetError();
     if (err != GL_NO_ERROR) {
         std::cerr << "[OpenGL3Backend] drawMesh error: " << err
@@ -328,6 +330,7 @@ void OpenGL3Backend::drawLineBatch(Handle batch, unsigned int vertexCount) {
     GLFuncs::pfnBindVertexArray(static_cast<GLuint>(batch));
     glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertexCount));
     GLFuncs::pfnBindVertexArray(0);
+    Rendering::Estadisticas::global().registrarDibujo(vertexCount / 3u);
 }
 
 // ---------------------------------------------------------------------------
@@ -414,6 +417,7 @@ void OpenGL3Backend::drawParticulasBatch(Handle batch, unsigned int vertexCount)
     GLFuncs::pfnBindVertexArray(static_cast<GLuint>(batch));
     glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertexCount));
     GLFuncs::pfnBindVertexArray(0);
+    Rendering::Estadisticas::global().registrarDibujo(vertexCount / 3u);
 }
 
 }  // namespace Rendering::Backend

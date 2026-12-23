@@ -31,6 +31,7 @@
 //   keys   {hold:[], release:[], tap:[]}  teclas de los scripts (nombres de InputScripts)
 //   mouse  {dx, dy, button, action}     delta del mouse y botones (press|release|click)
 //   console {limit, module, contains}   ultimas lineas del registro de diagnosticos
+//   stats                               contadores de rendimiento (ultimo cuadro y promedio)
 
 #include "../Diagnosticos/RegistroDiagnosticos.h"
 #include "ProtocoloControl.h"

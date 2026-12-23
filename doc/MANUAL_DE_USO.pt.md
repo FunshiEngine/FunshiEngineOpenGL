@@ -275,6 +275,8 @@ num objeto continua selecionando-o). Malha só muda a vista da cena (as
 pré-visualizações de câmera e o jogo continuam sombreados) e não aparece em
 OpenGL ES (Android), que não consegue desenhar arestas.
 
+**Estatísticas**, no mesmo grupo, mostra no canto superior esquerdo da vista quanto cada quadro demora, quanto é desenhado (chamadas de desenho, triângulos, objetos, passadas de sombra) e quanto a física demora, em média dos últimos 60 quadros. O que as pré-visualizações do editor desenham é contado à parte. Os mesmos números são obtidos com o comando `stats` do canal de controle.
+
 | Tecla / ação | Função |
 |---|---|
 | `W` `A` `S` `D` | Mover a câmera livre do editor (diagonais normalizadas). Só em Edição ou Depuração, com as interfaces ocultas (`E`) ou o botão direito pressionado sobre o viewport |

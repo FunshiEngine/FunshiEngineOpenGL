@@ -25,7 +25,9 @@
 #include "Control/PuenteControlEditor.h"
 #include "Diagnosticos/RegistroDiagnosticos.h"
 #include "Rendering/Backend/IRenderBackend.h"
+#include "Rendering/Estadisticas/EstadisticasCuadro.h"
 #include <algorithm>
+#include <chrono>
 
 // Bucle principal del editor.
 void ejecutarBucle(ContextoEditor& c) {
@@ -371,7 +373,15 @@ void ejecutarBucle(ContextoEditor& c) {
         // cuadro ya dibujado y antes de mostrarlo.
         puenteControl.alTerminarCuadro(leerVentana);
 
-        glfwSwapBuffers(window);    
+        glfwSwapBuffers(window);
+        {
+            // Estadisticas: el cuadro termina al mostrarse.
+            static auto finAnterior = std::chrono::steady_clock::now();
+            const auto ahora = std::chrono::steady_clock::now();
+            Rendering::Estadisticas::global().cerrarCuadro(
+                std::chrono::duration<float, std::milli>(ahora - finAnterior).count());
+            finAnterior = ahora;
+        }    
     }
     puenteControl.cerrar();
 }
