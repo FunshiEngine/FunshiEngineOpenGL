@@ -2111,8 +2111,9 @@ add_executable(configuracion-tests
     ${SRC_DIR}/Configuracion/Proyecto/ArchivoProyecto.cpp
     ${SRC_DIR}/Configuracion/ConfigPersistence.cpp
     ${SRC_DIR}/Configuracion/EditorConfig.cpp
+    ${SRC_DIR}/Configuracion/TemasGuardados.cpp
     ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests2.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests3.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests4.cpp
-    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests7.cpp
+    ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests5.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests6.cpp ${FUNSHI_TESTS_CI_DIR}/EditorConfigTests7.cpp
 )
 target_link_libraries(configuracion-tests PRIVATE funshi_diagnostics_core)
 target_include_directories(configuracion-tests PRIVATE ${CMAKE_SOURCE_DIR}/External ${SRC_DIR})
@@ -2294,7 +2295,9 @@ add_executable(rendering-tests
     ${SRC_DIR}/Rendering/Lineas/LineBuilder.cpp
     ${SRC_DIR}/Rendering/Lineas/GuiaEje.cpp
     ${SRC_DIR}/Rendering/Cielo/Difuminado.cpp
+    ${SRC_DIR}/Rendering/Escena/ResaltadoSeleccion.cpp
     ${FUNSHI_TESTS_CI_DIR}/RenderingTests.cpp ${FUNSHI_TESTS_CI_DIR}/RenderingTests2.cpp ${FUNSHI_TESTS_CI_DIR}/RenderingTests3.cpp
+    ${FUNSHI_TESTS_CI_DIR}/RenderingTests4.cpp
 )
 set_target_properties(rendering-tests PROPERTIES
     CXX_STANDARD 17

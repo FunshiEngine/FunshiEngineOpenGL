@@ -103,6 +103,7 @@ void seccion23();
 void seccion24();
 void seccion25();
 void seccion26(const fs::path& base);
+void seccion27(const fs::path& base);
 void seccion28(const fs::path& base);
 void seccion29(const fs::path& base);
 void seccion30(const fs::path& base);

@@ -90,15 +90,15 @@ bool SpriteRenderer::inicializar() {
     return true;
 }
 
-bool SpriteRenderer::enlazarTextura(const std::string& path, bool filtroCercano) {
-    if (path.empty() || !textureManager_) return false;
+TextureGL* SpriteRenderer::texturaGpu(const std::string& path, bool filtroCercano) {
+    if (path.empty() || !textureManager_ || !backend_) return nullptr;
     if (textureManager_->version() != versionTexturas_) {
         gpuTexturas_.clear();
         texturasFallidas_.clear();
         versionTexturas_ = textureManager_->version();
     }
     const std::string rutaResuelta = EditorConfig::absolutizarRuta(path);
-    if (texturasFallidas_.count(rutaResuelta) != 0) return false;
+    if (texturasFallidas_.count(rutaResuelta) != 0) return nullptr;
     try {
         std::shared_ptr<const Image> image = textureManager_->getTexture(rutaResuelta);
         const std::uintptr_t clave =
@@ -106,7 +106,6 @@ bool SpriteRenderer::enlazarTextura(const std::string& path, bool filtroCercano)
             (filtroCercano ? 1u : 0u);
         auto it = gpuTexturas_.find(clave);
         if (it == gpuTexturas_.end()) {
-            if (!backend_) return false;
             auto gpu = std::make_unique<TextureGL>(*backend_);
             const auto filtro = filtroCercano
                                     ? Rendering::Backend::TextureFilter::Nearest
@@ -114,17 +113,23 @@ bool SpriteRenderer::enlazarTextura(const std::string& path, bool filtroCercano)
             gpu->upload(*image, filtro, true);
             it = gpuTexturas_.emplace(clave, std::move(gpu)).first;
         }
-        it->second->bindUnit(0);
-        shader_->setInt("uTexture", 0);
-        return true;
+        return it->second.get();
     } catch (const std::exception& e) {
         texturasFallidas_.insert(rutaResuelta); // no reintentar por frame
         registrarExcepcionDiagnostica("Rendering/SpriteRenderer", e,
                                       NivelDiagnostico::Advertencia);
         std::cerr << "[SpriteRenderer] Textura '" << path << "': " << e.what()
                   << '\n';
-        return false;
+        return nullptr;
     }
+}
+
+bool SpriteRenderer::enlazarTextura(const std::string& path, bool filtroCercano) {
+    TextureGL* textura = texturaGpu(path, filtroCercano);
+    if (!textura) return false;
+    textura->bindUnit(0);
+    shader_->setInt("uTexture", 0);
+    return true;
 }
 
 bool SpriteRenderer::dibujar(const SpriteDraw& sprite) {
@@ -168,6 +173,34 @@ bool SpriteRenderer::dibujar(const SpriteDraw& sprite) {
     backend.setDepthMask(true);
     backend.setBlendEnabled(false);
     ShaderProgram::unbind(backend);
+    return true;
+}
+
+bool SpriteRenderer::dibujarSilueta(const SpriteDraw& sprite, ShaderProgram& programa) {
+    if (!sprite.model || !sprite.view || !sprite.projection) return false;
+    if (!inicializar() || !backend_) return false;
+
+    programa.use();
+    TextureGL* textura = (sprite.rutaTextura && sprite.rutaTextura[0] != '\0')
+                             ? texturaGpu(sprite.rutaTextura, sprite.filtroCercano)
+                             : nullptr;
+    if (textura) textura->bindUnit(0);
+
+    glm::mat4 model = glm::make_mat4(sprite.model);
+    if (sprite.tamano) {
+        model[0] *= sprite.tamano[0];
+        model[1] *= sprite.tamano[1];
+    }
+    const float uvDefault[4] = {0.f, 0.f, 1.0f, 1.0f};
+    const float tinteBlanco[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    programa.setMat4("uModel", model);
+    programa.setMat4("uView", glm::make_mat4(sprite.view));
+    programa.setMat4("uProjection", glm::make_mat4(sprite.projection));
+    programa.setVec4("uUvRect", sprite.uvRect ? sprite.uvRect : uvDefault);
+    programa.setVec4("uTint", sprite.tint ? sprite.tint : tinteBlanco);
+    programa.setInt("uTexture", 0);
+    programa.setInt("uUseTexture", textura ? 1 : 0);
+    backend_->drawMesh(quadMalla_, 0, 6);
     return true;
 }
 

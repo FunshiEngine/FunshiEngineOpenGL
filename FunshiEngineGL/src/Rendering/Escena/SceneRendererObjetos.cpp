@@ -137,7 +137,7 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
     }
 
     if (ctx.mostrarVisualesDepuracion && object->getComponent<Light>())
-        dibujarMarcadorLuz(object);
+        dibujarMarcadorLuz(object, ctx.apariencia);
 
     if (ctx.mostrarVisualesDepuracion &&
         object->getComponent<CameraComponent>() && object != camaraOjo)

@@ -101,6 +101,18 @@ void SceneRenderer::destruir() {
     terrenoRenderer_.clearCache();
     // Libera el shader cacheado por el singleton de lineas con el contexto GL activo.
     lineRenderer().reset();
+    // Targets y programas del resaltado de la seleccion.
+    resaltadoMascara_.reset();
+    resaltadoDistancias_.reset();
+    destinoVentana_.reset();
+    resaltadoSilueta_.reset();
+    resaltadoSilueta2D_.reset();
+    resaltadoDistancia_.reset();
+    resaltadoBorde_.reset();
+    copiaPantalla_.reset();
+    resaltadoMallas_.clear();
+    resaltadoSprites_.clear();
+    resaltadoTilemaps_.clear();
 }
 
 // ---------------------------------------------------------------------------
@@ -133,6 +145,10 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
 
     dibujarViewportsPrevios(ctx);
 
+    // Lo que se resalta (seleccion y sus hijos) no depende de la camara: se
+    // junta una vez y lo usa la pasada principal, sea al panel o a la ventana.
+    const bool hayResaltado = recogerResaltado(ctx);
+
     auto& backend = backend_;
 
     // Pass principal: si hay destinoPrincipal (panel "Scene view"), renderiza al FBO
@@ -158,6 +174,9 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
 
             dibujarEscena(ctx, view, projection, activeCameraObject,
                           ctx.destinoAncho, ctx.destinoAlto, true);
+            if (hayResaltado)
+                dibujarResaltado(ctx, view, projection, *ctx.destinoPrincipal,
+                                 ctx.destinoAncho, ctx.destinoAlto);
 
             backend.bindDefaultFramebuffer();
             if (ctx.framebufferWidth > 0 && ctx.framebufferHeight > 0) {
@@ -176,6 +195,12 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
         return;
     }
     backend.setViewport(0, 0, ctx.framebufferWidth, ctx.framebufferHeight);
+
+    // Con resaltado, la escena pasa por un target propio (hace falta leer su
+    // profundidad) y despues se copia a la ventana.
+    if (hayResaltado && backend.available() &&
+        dibujarVentanaConResaltado(ctx, activeCameraObject, camara))
+        return;
 
     float view[16], projection[16];
     camara->getViewMatrix(view);
