@@ -86,13 +86,12 @@ void BulletPhysicsAdapter::olvidarContactosDe(Collider* quitado) {
     for (RigidBody* registrado : cuerpos_)
         if (registrado && registrado->getCollider())
             registrado->getCollider()->olvidarContacto(quitado);
-    for (auto it = contactosAnteriores_.begin(); it != contactosAnteriores_.end();) {
-        if (it->first == quitado || it->second == quitado) {
-            it = contactosAnteriores_.erase(it);
-        } else {
-            ++it;
-        }
-    }
+    contactosAnteriores_.erase(
+        std::remove_if(contactosAnteriores_.begin(), contactosAnteriores_.end(),
+                       [quitado](const ParColliders& par) {
+                           return par.first == quitado || par.second == quitado;
+                       }),
+        contactosAnteriores_.end());
     eventosContacto_.erase(
         std::remove_if(eventosContacto_.begin(), eventosContacto_.end(),
                        [quitado](const EventoContacto& e) {
@@ -115,14 +114,12 @@ void BulletPhysicsAdapter::stepSimulation(float deltaTime) {
     // un solo subpaso, Bullet descartaba el resto y todo iba en camara lenta).
     dynamicsWorld->stepSimulation(deltaTime, kMaxSubPasos, kPasoFijo);
 
-    struct DetalleContacto {
-        float punto[3] = {0.0f, 0.0f, 0.0f};
-        float normal[3] = {0.0f, 0.0f, 0.0f};
-        float impulso = 0.0f;
-        bool esSensor = false;
-    };
-    std::set<ParColliders> contactosActuales;
-    std::map<ParColliders, DetalleContacto> detallesContacto;
+    // Puntos de contacto del paso, uno por punto de cada manifold. Se
+    // ordenan por par sin cambiar el orden de los puntos de un mismo par y se
+    // juntan: de cada par queda el ultimo punto de mayor impulso (el criterio
+    // de siempre) y es sensor si cualquiera de sus puntos lo es. Los vectores
+    // son miembros: no se pide memoria en cada cuadro.
+    puntosPaso_.clear();
     for (int i = 0; i < dispatcher->getNumManifolds(); ++i) {
         const btPersistentManifold* manifold =
             dispatcher->getManifoldByIndexInternal(i);
@@ -130,69 +127,75 @@ void BulletPhysicsAdapter::stepSimulation(float deltaTime) {
             static_cast<const btCollisionObject*>(manifold->getBody0());
         const auto* objetoB =
             static_cast<const btCollisionObject*>(manifold->getBody1());
-        for (int contacto = 0; contacto < manifold->getNumContacts(); ++contacto) {
+        const int cantidad = manifold->getNumContacts();
+        if (cantidad == 0) continue;
+        // El cuerpo de cada lado es el mismo para todos los puntos.
+        RigidBody* bodyA = cuerpoRegistrado(objetoA);
+        RigidBody* bodyB = cuerpoRegistrado(objetoB);
+        Collider* colliderA = bodyA ? bodyA->getCollider() : nullptr;
+        Collider* colliderB = bodyB ? bodyB->getCollider() : nullptr;
+        for (int contacto = 0; contacto < cantidad; ++contacto) {
             const btManifoldPoint& punto = manifold->getContactPoint(contacto);
+            // Solo contactos reales (no los predichos por el margen).
             if (punto.getDistance() > 0.01f) continue;
             const btVector3 normalHaciaA = punto.m_normalWorldOnB;
-            // Cada btRigidBody guarda su RigidBody en el userPointer: se
-            // resuelve en O(1) en vez de recorrer todos los cuerpos por punto.
-            // Solo cuentan los cuerpos registrados y activos (el suelo
-            // infinito no tiene RigidBody).
-            RigidBody* bodyA = cuerpoRegistrado(objetoA);
-            RigidBody* bodyB = cuerpoRegistrado(objetoB);
-            // Un sensor no es suelo: atraviesa lo que detecta y no debe
-            // habilitar saltos al cuerpo que lo toca.
+            // Suelo: la normal apunta hacia arriba desde el otro objeto.
             if (bodyA && !bodyA->esSensor() && normalHaciaA.y() > 0.5f)
                 bodyA->actualizarEstadoSuelo(true);
             if (bodyB && !bodyB->esSensor() && normalHaciaA.y() < -0.5f)
                 bodyB->actualizarEstadoSuelo(true);
-            Collider* colliderA = bodyA ? bodyA->getCollider() : nullptr;
-            Collider* colliderB = bodyB ? bodyB->getCollider() : nullptr;
-            if (colliderA && colliderB && colliderA != colliderB) {
-                colliderA->registrarContacto(colliderB);
-                colliderB->registrarContacto(colliderA);
-                const ParColliders par = ordenarPar(colliderA, colliderB);
-                contactosActuales.insert(par);
-                DetalleContacto& det = detallesContacto[par];
-                const float imp = static_cast<float>(punto.getAppliedImpulse());
-                if (det.impulso == 0.0f || imp >= det.impulso) {
-                    const btVector3 posMundo =
-                        (punto.getPositionWorldOnA() + punto.getPositionWorldOnB()) *
-                        btScalar(0.5);
-                    det.punto[0] = static_cast<float>(posMundo.x());
-                    det.punto[1] = static_cast<float>(posMundo.y());
-                    det.punto[2] = static_cast<float>(posMundo.z());
-                    const float signo = (par.first == colliderA) ? 1.0f : -1.0f;
-                    det.normal[0] = static_cast<float>(normalHaciaA.x()) * signo;
-                    det.normal[1] = static_cast<float>(normalHaciaA.y()) * signo;
-                    det.normal[2] = static_cast<float>(normalHaciaA.z()) * signo;
-                    det.impulso = imp;
-                }
-                det.esSensor = det.esSensor || (bodyA && bodyA->esSensor()) ||
-                               (bodyB && bodyB->esSensor());
-            }
+            if (!colliderA || !colliderB || colliderA == colliderB) continue;
+            colliderA->registrarContacto(colliderB);
+            colliderB->registrarContacto(colliderA);
+            PuntoPaso p;
+            p.par = ordenarPar(colliderA, colliderB);
+            p.impulso = static_cast<float>(punto.getAppliedImpulse());
+            const btVector3 posMundo =
+                (punto.getPositionWorldOnA() + punto.getPositionWorldOnB()) * btScalar(0.5);
+            p.punto[0] = static_cast<float>(posMundo.x());
+            p.punto[1] = static_cast<float>(posMundo.y());
+            p.punto[2] = static_cast<float>(posMundo.z());
+            // Normal desde la perspectiva de par.first.
+            const float signo = (p.par.first == colliderA) ? 1.0f : -1.0f;
+            p.normal[0] = static_cast<float>(normalHaciaA.x()) * signo;
+            p.normal[1] = static_cast<float>(normalHaciaA.y()) * signo;
+            p.normal[2] = static_cast<float>(normalHaciaA.z()) * signo;
+            p.esSensor = (bodyA && bodyA->esSensor()) || (bodyB && bodyB->esSensor());
+            puntosPaso_.push_back(p);
         }
     }
+    std::stable_sort(puntosPaso_.begin(), puntosPaso_.end(),
+                     [](const PuntoPaso& x, const PuntoPaso& y) { return x.par < y.par; });
 
-    for (const ParColliders& par : contactosActuales) {
+    contactosActuales_.clear();
+    for (std::size_t i = 0; i < puntosPaso_.size();) {
+        const ParColliders par = puntosPaso_[i].par;
         EventoContacto ev;
         ev.colliderA = par.first;
         ev.colliderB = par.second;
-        ev.tipo = contactosAnteriores_.count(par) ? TipoContacto::Persistencia
-                                                  : TipoContacto::Inicio;
-        const auto itDet = detallesContacto.find(par);
-        if (itDet != detallesContacto.end()) {
-            for (int k = 0; k < 3; ++k) {
-                ev.punto[k] = itDet->second.punto[k];
-                ev.normal[k] = itDet->second.normal[k];
+        ev.tipo = std::binary_search(contactosAnteriores_.begin(), contactosAnteriores_.end(), par)
+                      ? TipoContacto::Persistencia
+                      : TipoContacto::Inicio;
+        bool primero = true;
+        for (; i < puntosPaso_.size() && puntosPaso_[i].par == par; ++i) {
+            const PuntoPaso& p = puntosPaso_[i];
+            if (primero || ev.impulso == 0.0f || p.impulso >= ev.impulso) {
+                for (int k = 0; k < 3; ++k) {
+                    ev.punto[k] = p.punto[k];
+                    ev.normal[k] = p.normal[k];
+                }
+                ev.impulso = p.impulso;
             }
-            ev.impulso = itDet->second.impulso;
-            ev.esSensor = itDet->second.esSensor;
+            ev.esSensor = ev.esSensor || p.esSensor;
+            primero = false;
         }
+        contactosActuales_.push_back(par);
         eventosContacto_.push_back(ev);
     }
+
+    // Fin: pares del paso anterior que ya no se tocan (en el mismo orden).
     for (const ParColliders& par : contactosAnteriores_) {
-        if (!contactosActuales.count(par)) {
+        if (!std::binary_search(contactosActuales_.begin(), contactosActuales_.end(), par)) {
             EventoContacto ev;
             ev.colliderA = par.first;
             ev.colliderB = par.second;
@@ -200,7 +203,7 @@ void BulletPhysicsAdapter::stepSimulation(float deltaTime) {
             eventosContacto_.push_back(ev);
         }
     }
-    contactosAnteriores_ = std::move(contactosActuales);
+    contactosAnteriores_.swap(contactosActuales_);
 }
 
 void BulletPhysicsAdapter::addRigidBody(RigidBody* body) {
