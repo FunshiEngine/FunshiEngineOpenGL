@@ -1,0 +1,60 @@
+name: Limpiar caches
+
+# Borra las caches que ninguna corrida futura puede leer (PR cerrado, rama
+# borrada, tag ya publicado, copias viejas de vcpkg/ccache) para no llegar al
+# limite de 10 GB del repo: al pasarlo, GitHub desaloja por uso mas viejo y
+# puede llevarse las de master/develop, que son las que leen los PRs nuevos.
+# Detalle en .github/scripts/limpiar-caches.py.
+
+on:
+  pull_request:
+    types: [closed]
+  delete:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+    inputs:
+      simular:
+        description: 'Solo listar lo que se borraria'
+        type: boolean
+        default: true
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: limpiar-caches-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.ref || 'barrido' }}
+
+jobs:
+  limpiar:
+    name: Limpiar caches
+    # El evento delete tambien llega por tags: solo interesan las ramas.
+    if: github.event_name != 'delete' || github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/limpiar-caches.py
+          sparse-checkout-cone-mode: false
+
+      - name: Limpiar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENTO: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          RAMA: ${{ github.event.ref }}
+          SIMULAR: ${{ github.event.inputs.simular }}
+        run: |
+          case "$EVENTO" in
+            pull_request) python3 .github/scripts/limpiar-caches.py --pr "$PR" ;;
+            delete)       python3 .github/scripts/limpiar-caches.py --rama "$RAMA" ;;
+            workflow_dispatch)
+              if [ "$SIMULAR" = "true" ]; then
+                python3 .github/scripts/limpiar-caches.py --barrido --simular
+              else
+                python3 .github/scripts/limpiar-caches.py --barrido
+              fi ;;
+            *)            python3 .github/scripts/limpiar-caches.py --barrido ;;
+          esac

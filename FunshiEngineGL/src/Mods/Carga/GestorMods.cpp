@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GestorMods.h"
+#include "VersionMotor.h"
 
 #include <algorithm>
 #include <cctype>

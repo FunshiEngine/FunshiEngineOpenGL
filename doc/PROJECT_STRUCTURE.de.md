@@ -2297,6 +2297,18 @@ GameScene → coordina todos los subsistemas del frame
   Visual Studio auftritt (zum Beispiel ein Symbol, dessen Name vom *Class-Key*
   des Typs abhängt), erst beim Veröffentlichen entdeckt, wenn seine Behebung
   erzwingt, den Tag neu zu erstellen.
+- Build-Caches der CI: Ubuntu nutzt sccache und Windows (MSVC) nutzt ccache, das
+  sich als `cl.exe` ausgibt (Action `.github/actions/ccache-msvc`, mit
+  `CMAKE_VS_GLOBALS` und `-DFUNSHI_MSVC_MP=OFF`). Die Engine-Version steht im
+  generierten Header `VersionMotor.h` (aus `src/VersionMotor.h.in`) statt in
+  einer globalen Definition: Ein Versionswechsel kompiliert nur die Dateien neu,
+  die ihn einbinden. CMake bricht die Konfiguration ab, wenn eine Datei
+  `FUNSHI_VERSION_STR` ohne den Header verwendet. `release.yml` baut einen
+  bereits gebauten Baum nicht erneut (`release-ok-<huella>`) und wiederholt die
+  Tests beim Push von Code, der die CI schon bestanden hat, nicht
+  (`ci-ok-<huella>`). `limpiar-caches.yml` löscht die Caches, die kein Lauf
+  lesen kann: die geschlossener PRs, gelöschter Branches, veröffentlichter Tags
+  und alte Kopien derselben Familie.
 - Der *Class-Key* (`class` oder `struct`), mit dem ein Typ deklariert wird, ist
   in MSVC Teil des Symbolnamens: Eine Vorwärtsdeklaration mit dem einen Key und
   die Definition mit dem anderen erzeugen zwei verschiedene Symbole, und das

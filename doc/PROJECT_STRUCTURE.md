@@ -2168,6 +2168,17 @@ GameScene → coordina todos los subsistemas del frame
   el instalador: sin ese enlace, un fallo que solo aparece con Visual Studio
   (por ejemplo, un símbolo cuyo nombre depende del *class-key* del tipo) se
   descubre al publicar, cuando corregirlo obliga a rehacer el tag.
+- Cachés de compilación de la CI: Ubuntu usa sccache y Windows (MSVC) usa ccache
+  haciéndose pasar por `cl.exe` (acción `.github/actions/ccache-msvc`, con
+  `CMAKE_VS_GLOBALS` y `-DFUNSHI_MSVC_MP=OFF`). La versión del motor vive en
+  la cabecera generada `VersionMotor.h` (desde `src/VersionMotor.h.in`) y no en
+  una definición global: cambiar de versión recompila solo los archivos que la
+  incluyen. CMake corta la configuración si un archivo usa `FUNSHI_VERSION_STR`
+  sin incluirla. `release.yml` no vuelve a armar un árbol que ya armó
+  (`release-ok-<huella>`) ni repite las pruebas en el push de un código que ya
+  pasó la CI (`ci-ok-<huella>`). `limpiar-caches.yml` borra las cachés que
+  ninguna corrida puede leer: las de PR cerrados, ramas borradas, tags
+  publicados y las copias viejas de una misma familia.
 - El *class-key* (`class` o `struct`) con el que se declara un tipo forma parte
   del nombre del símbolo en MSVC: una declaración adelantada con un key y la
   definición con el otro generan dos símbolos distintos y el enlazado falla

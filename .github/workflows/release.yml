@@ -23,9 +23,73 @@ on:
         description: 'Version a usar (p.ej. 0.5.2). Sin tag, por defecto 0.0.0-dev'
         required: false
 
+# actions: read para buscar los artefactos que marcan un codigo ya probado o
+# ya armado.
+permissions:
+  contents: read
+  actions: read
+
 jobs:
+  # Decide que hace falta, con la misma huella que ci.yml (el arbol del repo sin
+  # los .md ni doc/):
+  #   - armado: este arbol ya armo los instaladores en otro PR (release-ok-<huella>).
+  #     En la cadena de una version (personal -> feature -> develop -> test ->
+  #     master) el mismo arbol pasa por 4 PRs que tocan el packaging: solo el
+  #     primero arma. Un tag o un Run workflow con version arman siempre.
+  #   - probado: este arbol ya paso el CI completo (ci-ok-<huella> de ci.yml).
+  #     El tag entonces no recompila ni corre las pruebas: los instaladores solo
+  #     necesitan el motor, y las pruebas de ese mismo codigo ya pasaron.
+  preparar:
+    name: Preparar
+    runs-on: ubuntu-latest
+    outputs:
+      huella: ${{ steps.huella.outputs.huella }}
+      armado: ${{ steps.buscar.outputs.armado }}
+      probado: ${{ steps.buscar.outputs.probado }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Huella del codigo
+        id: huella
+        run: |
+          huella=$(git ls-tree -r --full-tree HEAD \
+            | awk -F '\t' '$2 !~ /\.md$/ && $2 !~ /^doc\//' \
+            | sha256sum | cut -c1-40)
+          echo "huella=$huella" >> "$GITHUB_OUTPUT"
+          echo "Huella del codigo: \`$huella\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Buscar si ya se armo o se probo
+        id: buscar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HUELLA: ${{ steps.huella.outputs.huella }}
+          EVENTO: ${{ github.event_name }}
+          VERSION: ${{ github.event.inputs.version }}
+        run: |
+          hay() {
+            n=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=$1&per_page=10" \
+                  --jq '[.artifacts[] | select(.expired == false)] | length' 2>/dev/null || echo 0)
+            [ "${n:-0}" -gt 0 ]
+          }
+          if [ "$EVENTO" = "push" ] || { [ "$EVENTO" = "workflow_dispatch" ] && [ -n "$VERSION" ]; }; then
+            echo "armado=false" >> "$GITHUB_OUTPUT"
+          elif hay "release-ok-$HUELLA"; then
+            echo "armado=true" >> "$GITHUB_OUTPUT"
+            echo "Este arbol ya armo los instaladores: se saltean." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "armado=false" >> "$GITHUB_OUTPUT"
+          fi
+          if hay "ci-ok-$HUELLA"; then
+            echo "probado=true" >> "$GITHUB_OUTPUT"
+            echo "Este arbol ya paso el CI completo." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "probado=false" >> "$GITHUB_OUTPUT"
+          fi
+
   instalador-windows:
     name: Windows (Inno Setup)
+    needs: preparar
+    if: needs.preparar.outputs.armado != 'true'
     runs-on: windows-latest
     steps:
       - name: Calcular version
@@ -80,6 +144,22 @@ jobs:
           VCPKG_BINARY_SOURCES: clear;files,${{ steps.vcpkg.outputs.dir }},readwrite
         run: vcpkg install glfw3 assimp bullet3 glm --triplet x64-windows
 
+      # Cache de compilacion de Windows (ccache disfrazado de cl.exe: ver
+      # .github/actions/ccache-msvc). La clave es unica por corrida porque una
+      # cache no se puede sobrescribir; se restaura por prefijo, asi que lee la
+      # mas nueva de la rama, de la base del PR o de master.
+      # limpiar-caches.yml deja una sola por rama.
+      - name: Preparar ccache (MSVC)
+        id: ccache
+        uses: ./.github/actions/ccache-msvc
+
+      - name: Cache de ccache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-msvc-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-msvc-
+
       - name: Configurar CMake
         run: >
           cmake -B build -S FunshiEngineGL
@@ -88,21 +168,36 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release
           -DENABLE_ASAN=OFF
           -DFUNSHI_JAVA=ON
+          -DFUNSHI_MSVC_MP=OFF
+          "-DCMAKE_VS_GLOBALS=${{ steps.ccache.outputs.vs-globals }}"
           -DFUNSHI_VERSION=${{ steps.ver.outputs.numerica }}
 
       - name: Compilar engine
         run: cmake --build build --config Release --parallel --target FunshiEngineGL runtime-compile-check
 
       - name: Compilar pruebas
+        # En un tag con el arbol ya probado por ci.yml no hacen falta.
+        if: github.event_name != 'push' || needs.preparar.outputs.probado != 'true'
         run: cmake --build build --config Release --parallel --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests registro-proyectos-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests interface-component-tests barra-progreso-tests scripts-java-tests eventos-colision-java-tests scripts-kotlin-tests scripts-rust-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests control-editor-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests canvas-tests atlas-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests terreno-tests input-actions-tests interfaz-grafica-tests android-support-tests toolchains-tests simulador-telefono-tests interfaces-juego-tests webui-runtime-tests mods-tests exportacion-tests escena-recarga-externa-tests red-tests animador-transform-tests animador-esqueletico-tests animacion-estados-y-sprites-tests idiomas-tests widgets-tests rotacion-euler-tests
 
       - name: Ejecutar pruebas
+        # En un tag con el arbol ya probado por ci.yml no hacen falta.
+        if: github.event_name != 'push' || needs.preparar.outputs.probado != 'true'
         uses: nick-fields/retry@v4
         with:
           timeout_minutes: 5
           max_attempts: 3
           retry_on: any
           command: ctest --test-dir build -C Release --output-on-failure --verbose
+
+      - name: Estadisticas de ccache
+        if: always() && steps.ccache.outputs.dir != ''
+        shell: pwsh
+        run: |
+          "### ccache (MSVC)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          & (Join-Path '${{ steps.ccache.outputs.dir }}' 'ccache.exe') -sv | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Montar dist (exe + dlls + Imagenes)
         shell: pwsh
@@ -165,6 +260,8 @@ jobs:
 
   instalador-linux:
     name: Linux (Qt Installer Framework)
+    needs: preparar
+    if: needs.preparar.outputs.armado != 'true'
     runs-on: ubuntu-latest
     env:
       SCCACHE_GHA_ENABLED: "true"
@@ -222,9 +319,13 @@ jobs:
         run: cmake --build build --target FunshiEngineGL runtime-compile-check
 
       - name: Compilar pruebas
+        # En un tag con el arbol ya probado por ci.yml no hacen falta.
+        if: github.event_name != 'push' || needs.preparar.outputs.probado != 'true'
         run: cmake --build build --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests registro-proyectos-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests scripts-java-tests eventos-colision-java-tests scripts-kotlin-tests scripts-rust-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests control-editor-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests canvas-tests atlas-tests serializacion-tests proceso-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests terreno-tests input-actions-tests interfaz-grafica-tests android-support-tests toolchains-tests simulador-telefono-tests interfaces-juego-tests barra-progreso-tests interface-component-tests webui-runtime-tests mods-tests exportacion-tests escena-recarga-externa-tests red-tests animador-transform-tests animador-esqueletico-tests animacion-estados-y-sprites-tests idiomas-tests widgets-tests rotacion-euler-tests
 
       - name: Ejecutar pruebas
+        # En un tag con el arbol ya probado por ci.yml no hacen falta.
+        if: github.event_name != 'push' || needs.preparar.outputs.probado != 'true'
         uses: nick-fields/retry@v4
         with:
           timeout_minutes: 5
@@ -289,6 +390,24 @@ jobs:
           name: installer-linux
           path: ./FunshiEngineGL-*-linux-x64.run
           if-no-files-found: error
+
+  # Marca el arbol como armado para que los PRs siguientes de la misma version
+  # no vuelvan a armar. En un tag no hace falta: despues no hay PRs.
+  registrar:
+    name: Registrar arbol armado
+    needs: [preparar, instalador-windows, instalador-linux]
+    if: github.event_name != 'push' && needs.preparar.outputs.armado != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Escribir la marca
+        run: |
+          printf 'corrida=%s\ncommit=%s\nref=%s\n' "${{ github.run_id }}" "${{ github.sha }}" "${{ github.ref }}" > release-ok.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-ok-${{ needs.preparar.outputs.huella }}
+          path: release-ok.txt
+          retention-days: 30
 
   publicar-release:
     name: Publicar GitHub Release
