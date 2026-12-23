@@ -59,7 +59,7 @@ struct ConfigRendimiento {
     };
     struct Sombras {
         float distancia = 0.0f;           // 0 = la de cada luz
-        bool estaticasCacheadas = true;   // solo luces marcadas estaticas
+        bool estaticasCacheadas = true;   // reutilizar los mapas que no cambiaron
         int resolucionMaxima = 4096;
     };
     struct Fisica {

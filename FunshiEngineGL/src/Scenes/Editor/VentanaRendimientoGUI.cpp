@@ -123,7 +123,7 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         sinEfecto();
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendSombrasCacheadas).c_str(),
                                   &s.estaticasCacheadas);
-        sinEfecto();
+        ayuda(Texto::RendAyudaSombrasCacheadas);
         const int resoluciones[] = {512, 1024, 2048, 4096, 8192};
         const char* nombres[] = {"512", "1024", "2048", "4096", "8192"};
         int indice = 3;

@@ -24,6 +24,7 @@
 #include <utility>
 #include <vector>
 
+#include "CacheSombras.h"
 #include "MapaSombras.h"
 
 class AssetManager;
@@ -97,8 +98,14 @@ private:
     void dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4& matriz,
                           const ProyectorSombra& proyector);
 
+    // Firma de lo que va en el mapa del proyector; dibujoCompleto_ dice si
+    // el ultimo dibujo salio entero (si no, no se guarda).
+    FirmaSombra firmaDe(const ProyectorSombra& proyector, const MapaSombras::Mapa& mapa) const;
+
     Backend::IRenderBackend& backend_;
     MapaSombras mapas_;
+    CacheSombras cache_;
+    bool dibujoCompleto_ = true;
     std::vector<CandidatoProyector> candidatos_;
     std::vector<ProyectorSombra> elegidos_;
     std::vector<ProyectorSombra> conMapa_;

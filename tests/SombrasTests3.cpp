@@ -21,8 +21,10 @@
 #include "SombrasTestsDetalle.h"
 #include "../FunshiEngineGL/src/Rendering/Escena/DescarteObjetos.h"
 #include "../FunshiEngineGL/src/Rendering/Escena/OrdenDibujo.h"
+#include "../FunshiEngineGL/src/Rendering/Sombras/CacheSombras.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/IMaterial.h"
 
+#include <algorithm>
 #include <string>
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -240,5 +242,56 @@ void testFirmaMaterial() {
     b = a;
     b.brillo = 8.0f;
     CHECK(firmaDe(a) != firmaDe(b), "otro brillo cambia la firma");
+}
+
+// Un mapa de sombra se reutiliza solo si su firma es la misma que la del
+// dibujo guardado en ese slot.
+void testCacheSombras() {
+    using Rendering::CacheSombras;
+    using Rendering::FirmaSombra;
+    const float matriz[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 3, 1};
+    int malla = 0;
+    auto firmaCon = [&](const float* m) {
+        FirmaSombra f;
+        f.agregar(1024u);
+        f.agregar(&malla);
+        f.agregar(m, 16);
+        return f;
+    };
+
+    CacheSombras cache;
+    const FirmaSombra a = firmaCon(matriz);
+    CHECK(!cache.vigente(0, a), "un slot sin dibujo guardado no esta vigente");
+    cache.recordar(0, a);
+    CHECK(cache.vigente(0, firmaCon(matriz)), "la misma firma reutiliza el mapa");
+    CHECK(!cache.vigente(1, a), "otro slot no comparte el dibujo");
+
+    float movida[16];
+    std::copy(matriz, matriz + 16, movida);
+    movida[12] += 0.001f;
+    CHECK(!cache.vigente(0, firmaCon(movida)), "mover un objeto apenas invalida el mapa");
+
+    FirmaSombra orden1, orden2;
+    orden1.agregar(1u);
+    orden1.agregar(2u);
+    orden2.agregar(2u);
+    orden2.agregar(1u);
+    CHECK(orden1.valor() != orden2.valor(), "el orden de los valores cuenta");
+
+    FirmaSombra animada = firmaCon(matriz);
+    animada.invalidar();
+    CHECK(!cache.vigente(0, animada), "una firma invalida nunca reutiliza");
+    cache.recordar(0, animada);
+    CHECK(!cache.vigente(0, a), "guardar una firma invalida olvida el slot");
+
+    cache.recordar(0, a);
+    cache.recordar(1, a);
+    cache.olvidarDesde(1);
+    CHECK(cache.vigente(0, a) && !cache.vigente(1, a), "olvidarDesde suelta los slots siguientes");
+    cache.olvidar(0);
+    CHECK(!cache.vigente(0, a), "olvidar suelta el slot");
+    cache.recordar(0, a);
+    cache.olvidarTodo();
+    CHECK(!cache.vigente(0, a), "olvidarTodo suelta todo");
 }
 
