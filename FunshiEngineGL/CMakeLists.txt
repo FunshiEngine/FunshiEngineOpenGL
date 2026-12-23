@@ -793,6 +793,12 @@ endif()
 # conservar nombre, id y jerarquia, y que los objetos nuevos nazcan con nombre.
 # Necesita funshi_engine (SceneRegistry/SceneSerializer/EditorController), asi
 # que al igual que comandos-tests solo se compila con BUILD_ENGINE=ON.
+# Banco de pruebas de fisica: mide, no verifica. Fuera de "all" y sin
+# add_test: lo compila solo quien lo pide (ni la CI ni ctest lo corren).
+add_executable(banco-fisica EXCLUDE_FROM_ALL ${FUNSHI_TESTS_CI_DIR}/BancoFisica.cpp)
+target_link_libraries(banco-fisica PRIVATE funshi_engine)
+set_target_properties(banco-fisica PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+
 add_executable(escena-serializacion-tests
     ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests10.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests11.cpp
 )

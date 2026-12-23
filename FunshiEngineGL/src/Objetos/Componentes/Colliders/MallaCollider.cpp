@@ -22,6 +22,8 @@
 #include <btBulletDynamicsCommon.h>
 
 #include "TiposShapeBullet.h"
+#include "../../../Configuracion/ConfigRendimiento.h"
+#include "../../../Fisicas/CascoConvexo.h"
 #include "../../../Objetos/GameObject.h"
 #include "../Render/Model.h"
 #include "../../../Rendering/Lineas/LineBuilder.h"
@@ -38,19 +40,13 @@ MallaCollider::MallaCollider(float radio, Transform* transformOfDadObject,
     : Collider(radio, transformOfDadObject, owner) {}
 
 std::unique_ptr<btCollisionShape> MallaCollider::createCollisionShape() {
-    // Convex hull de los vertices del modelo (es el colisionador geometrico
-    // exacto de la malla). Sin malla cargada se cae a la shape de respaldo.
+    // Casco convexo de los vertices del modelo. Sin malla cargada se cae a la
+    // shape de respaldo. Con fisica.cascoSimplificado, un casco de muchos
+    // vertices se aproxima con pocas caras.
     auto* modelo = owner->getComponent<Model>();
     if (!modelo) return nullptr;
-
-    const std::vector<vec3>& vertices = modelo->getVertices();
-    if (vertices.size() < 4) return nullptr;
-
-    auto hull = std::make_unique<btConvexHullShape>();
-    for (const vec3& v : vertices) {
-        hull->addPoint(btVector3(v.x, v.y, v.z));
-    }
-    return hull;
+    return Fisicas::crearCascoConvexo(modelo->getVertices(),
+                                      ConfigRendimiento::actual().fisica.cascoSimplificado);
 }
 
 void MallaCollider::dibujarCollider(const float color[4]) {

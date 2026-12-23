@@ -2160,6 +2160,18 @@ GameScene → coordina todos los subsistemas del frame
 - As suítes de teste são executadas com `ctest`: o build com motor registra
   **49** testes (47 habilitados e 2 desabilitados) e o build headless
   (`BUILD_ENGINE=OFF`) registra **24** (23 habilitados e 1 desabilitado).
+- `tests/BancoFisica.cpp` (target `banco-fisica`, fora de `all` e de `ctest`)
+  mede o custo por frame da física em Release: caixas caindo, pilhas, muitos
+  estáticos e muitos sensores. Roda-se à mão (`banco-fisica [escala]`) antes e
+  depois de mexer na física. `DetectorColisionesSinCuerpo` busca os pares por
+  varredura em X (não todos contra todos) e processa os candidatos na ordem da
+  cena; `BulletPhysicsAdapter` monta os eventos com vetores reutilizados e
+  toma o passo, o limite de subpassos, o repouso e o chão invisível de
+  `ConfigRendimiento::actual().fisica`; `RigidBody::syncPhysicsToGameObject`
+  pula o cálculo se nada mudou desde a última escrita.
+  `Fisicas/CascoConvexo` monta o casco do `MallaCollider`: sempre
+  `optimizeConvexHull()` (só os vértices do casco) e, com
+  `fisica.cascoSimplificado`, `btShapeHull` acima de `kMaxPuntosCasco` (64).
 - `.github/workflows/ci.yml` roda nos PRs e nos pushes para `master`, `test` e
   `develop`. Primeiro valida a documentação e calcula a impressão digital do
   código (a árvore sem os `.md` nem `doc/`): se esse código já passou pela CI

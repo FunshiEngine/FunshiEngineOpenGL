@@ -945,9 +945,18 @@ Detalles que conviene saber:
   segun su escala al cambiar. Hasta la version anterior arrancaba en
   `(0, -1, 0)`: un juego que dependa de esa caida lenta puede fijarla con
   `fijarGravedadGlobal(0, -1, 0)` al empezar.
-- La simulacion avanza con un **paso fijo de 1/60 s**: si un frame tarda mas,
-  se hacen varios pasos (hasta 8) para que el tiempo simulado siga al real
-  (antes un frame lento hacia que todo fuera en camara lenta).
+- La simulacion avanza con un **paso fijo** (60 por segundo por defecto): si un
+  frame tarda mas, se hacen varios pasos (hasta 8 por defecto) para que el
+  tiempo simulado siga al real. Los dos valores se cambian en **Rendimiento del
+  proyecto** (Física). Si un frame necesita mas pasos que el tope, las
+  estadisticas de la vista lo avisan: la simulacion va mas lenta que el reloj.
+  Ahi tambien se apaga el reposo de los cuerpos quietos y el **piso invisible**
+  (un plano en y = -1 debajo de todo, prendido por defecto).
+- El casco de un **MallaCollider** guarda solo los vértices de afuera del
+  modelo (la forma es la misma y cada contacto cuesta menos). Con
+  **Simplificar los cascos de MallaCollider** (prendido en los proyectos
+  nuevos), un casco de más de 64 vértices se cambia por uno aproximado de pocas
+  caras: unas 15 veces más barato, con una forma apenas distinta.
 - Mientras se manipula el gizmo, `stepSimulation` se pausa (la gravedad podria
   "eyectar" el objeto); al soltar, la simulacion sigue.
 - Gizmo dedicado de fisica para el collider activo.
