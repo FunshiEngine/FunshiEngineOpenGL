@@ -220,6 +220,22 @@ jobs:
           VCPKG_BINARY_SOURCES: clear;files,${{ steps.vcpkg.outputs.dir }},readwrite
         run: vcpkg install glfw3 assimp bullet3 glm --triplet x64-windows
 
+      # Cache de compilacion de Windows (ccache disfrazado de cl.exe: ver
+      # .github/actions/ccache-msvc). La clave es unica por corrida porque una
+      # cache no se puede sobrescribir; se restaura por prefijo, asi que lee la
+      # mas nueva de la rama, de la base del PR o de master.
+      # limpiar-caches.yml deja una sola por rama.
+      - name: Preparar ccache (MSVC)
+        id: ccache
+        uses: ./.github/actions/ccache-msvc
+
+      - name: Cache de ccache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-msvc-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-msvc-
+
       - name: Configurar
         run: >
           cmake -B build -S FunshiEngineGL
@@ -228,6 +244,8 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release
           -DENABLE_ASAN=OFF
           -DFUNSHI_JAVA=ON
+          -DFUNSHI_MSVC_MP=OFF
+          "-DCMAKE_VS_GLOBALS=${{ steps.ccache.outputs.vs-globals }}"
 
       - name: Compilar engine
         run: cmake --build build --config Release --parallel --target FunshiEngineGL runtime-compile-check
@@ -242,6 +260,15 @@ jobs:
           max_attempts: 3
           retry_on: any
           command: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Estadisticas de ccache
+        if: always() && steps.ccache.outputs.dir != ''
+        shell: pwsh
+        run: |
+          "### ccache (MSVC)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          & (Join-Path '${{ steps.ccache.outputs.dir }}' 'ccache.exe') -sv | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
   # Backend de scripts Java (JNI). Requiere JDK en el runner; solo Linux.
   tests-java:

@@ -1888,6 +1888,16 @@ GameScene → coordina todos los subsistemas del frame
   ビルドし、**リンク** します。インストーラーを公開するジョブがしていることと同じです。この
   リンクがないと、Visual Studio でだけ起きる失敗（例：型の *class-key* によって名前が変わる
   シンボル）が公開時に見つかり、修正のためにタグを作り直す羽目になります。
+- CI のビルドキャッシュ: Ubuntu は sccache、Windows（MSVC）は `cl.exe` になりすました
+  ccache を使います（アクション `.github/actions/ccache-msvc`、`CMAKE_VS_GLOBALS` と
+  `-DFUNSHI_MSVC_MP=OFF` 付き）。エンジンのバージョンはグローバル定義ではなく、
+  生成ヘッダー `VersionMotor.h`（`src/VersionMotor.h.in` から）にあります。バージョンを
+  変えても再コンパイルされるのはそれをインクルードするファイルだけです。
+  `FUNSHI_VERSION_STR` をインクルードなしで使うファイルがあると CMake は構成を止めます。
+  `release.yml` はすでにビルドしたツリーを再ビルドせず（`release-ok-<huella>`）、CI を
+  通過済みのコードの push ではテストを繰り返しません（`ci-ok-<huella>`）。
+  `limpiar-caches.yml` はどの実行からも読めないキャッシュを削除します。閉じた PR、
+  削除したブランチ、公開済みのタグのもの、同じ系統の古いコピーです。
 - 型を宣言するときの *class-key*（`class` または `struct`）は MSVC ではシンボル名の一部です。
   一方のキーによる前方宣言と他方のキーによる定義は別々の 2 つのシンボルになり、コードが同じでも
   リンクが `LNK2019` で失敗します（GCC と Clang は無視します）。そのためビルドは警告を出し、その
