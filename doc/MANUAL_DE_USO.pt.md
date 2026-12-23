@@ -280,6 +280,8 @@ OpenGL ES (Android), que não consegue desenhar arestas.
 
 **Desempenho do projeto** (menu Projeto) reúne os interruptores de desempenho do jogo: um perfil (baixo, médio, alto ou personalizado) e caixas de desenho (descartar o que fica fora da câmera ou longe, tamanho mínimo na tela, faces de trás, instanciamento, lote estático, oclusão), qualidade (níveis de detalhe, partículas ao longe, animações fora da câmera), sombras (distância, sombras guardadas de luzes estáticas, resolução máxima) e física (passos por segundo, subpassos, suavização, pôr para dormir corpos parados). **Salvar** escreve `Memory/Rendimiento.json`, que a exportação copia junto ao jogo. Sem esse arquivo o jogo se comporta como sempre. As opções que o motor ainda não aplica dizem «ainda sem efeito».
 
+**Faces de trás**: com a caixa marcada, as faces de trás dos modelos não são desenhadas (quase metade dos triângulos). Os projetos novos vêm com ela marcada e os existentes desmarcada, assim continuam iguais. Um material com **Dupla face** (caixa do Material) desenha as duas faces mesmo assim: serve para folhas, tecidos ou planos vistos dos dois lados. Se um modelo tiver as faces invertidas (seria visto por dentro), o console avisa ao carregá-lo.
+
 | Tecla / ação | Função |
 |---|---|
 | `W` `A` `S` `D` | Mover a câmera livre do editor (diagonais normalizadas). Só em Edição ou Depuração, com as interfaces ocultas (`E`) ou o botão direito pressionado sobre o viewport |
@@ -927,9 +929,18 @@ Detalhes que convém saber:
   conforme a sua escala quando muda. Até a versão anterior ela começava em
   `(0, -1, 0)`: um jogo que dependa dessa queda lenta pode fixá-la com
   `fijarGravedadGlobal(0, -1, 0)` ao começar.
-- A simulação avança com um **passo fixo de 1/60 s**: se um frame demora mais,
-  são feitos vários passos (até 8) para que o tempo simulado acompanhe o real
-  (antes, um frame lento deixava tudo em câmera lenta).
+- A simulação avança com um **passo fixo** (60 por segundo por padrão): se um
+  frame demora mais, são feitos vários passos (até 8 por padrão) para que o
+  tempo simulado acompanhe o real. Os dois valores são alterados em
+  **Desempenho do projeto** (Física). Se um frame precisa de mais passos que o
+  limite, as estatísticas da vista avisam: a simulação vai mais devagar que o
+  relógio. Ali também se desliga o repouso dos corpos parados e o **chão
+  invisível** (um plano em y = -1 debaixo de tudo, ligado por padrão).
+- O casco de um **MallaCollider** guarda só os vértices de fora do modelo (a
+  forma é a mesma e cada contato custa menos). Com **Simplificar os cascos de
+  MallaCollider** (ligado nos projetos novos), um casco com mais de 64 vértices
+  é trocado por um aproximado de poucas faces: cerca de 15 vezes mais barato,
+  com uma forma quase igual.
 - Enquanto o gizmo é manipulado, `stepSimulation` é pausado (a gravidade poderia
   "ejetar" o objeto); ao soltar, a simulação continua.
 - Gizmo de física dedicado para o colisor ativo.

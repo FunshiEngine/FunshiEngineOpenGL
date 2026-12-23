@@ -98,6 +98,10 @@ void CatalogoPropiedades::registrarRender() {
             [](Material* m, float v) {
                 m->setUvOffset(m->getUvOffset()[0], v);
             }),
+        propiedadBooleana<Material>(
+            "doubleSided", "Doble cara",
+            [](Material* m) { return m->esDobleCara(); },
+            [](Material* m, bool v) { m->setDobleCara(v); }),
     });
 
     // --- EmisorParticulas ------------------------------------------------

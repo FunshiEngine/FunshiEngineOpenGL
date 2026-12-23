@@ -30,6 +30,7 @@
 #include "../../Animacion/Esqueleto.h"
 #include "../AssetException.h"
 #include "../AssetPath.h"
+#include "../../Diagnosticos/RegistroDiagnosticos.h"
 
 #ifndef FUNSHI_USE_ASSIMP
 
@@ -351,6 +352,19 @@ std::shared_ptr<Mesh> AssimpMeshLoader::load(const std::string& path) {
         if (n.magnitude() > 1e-8f) continue;
         mesh->computeNormals(true);
         break;
+    }
+
+    // Caras invertidas (orden de vertices contra las normales del archivo):
+    // con el descarte de caras traseras, prendido en los proyectos nuevos, el
+    // modelo se veria por dentro. Se avisa una vez por carga.
+    if (mesh->proporcionCarasInvertidas() > 0.5f) {
+        registrarFalloDiagnostico(
+            "Modelos", "caras_invertidas",
+            "El modelo '" + path +
+                "' parece tener las caras invertidas: con el descarte de caras "
+                "traseras se veria por dentro. Marca su material como Doble cara "
+                "o da vuelta las caras en el programa de modelado.",
+            NivelDiagnostico::Advertencia);
     }
 
     return mesh;

@@ -292,6 +292,8 @@ Kanten zeichnen kann.
 
 **Projektleistung** (Menü Projekt) bündelt die Leistungsschalter des Spiels: ein Profil (niedrig, mittel, hoch oder benutzerdefiniert) und Kontrollkästchen für Zeichnen (nichts außerhalb der Kamera oder weit Entferntes zeichnen, minimale Bildschirmgröße, Rückseiten, Instancing, statisches Bündeln, Okklusion), Qualität (Detailstufen, Partikel in der Ferne, Animationen außerhalb der Kamera), Schatten (Entfernung, gespeicherte Schatten statischer Lichter, maximale Auflösung) und Physik (Schritte pro Sekunde, Teilschritte, Glättung, ruhende Körper schlafen lassen). **Speichern** schreibt `Memory/Rendimiento.json`, das der Export neben das Spiel kopiert. Ohne diese Datei verhält sich das Spiel wie immer. Optionen, die die Engine noch nicht anwendet, tragen den Hinweis „noch ohne Wirkung“.
 
+**Rückseiten**: Mit aktiviertem Kontrollkästchen werden die Rückseiten der Modelle nicht gezeichnet (fast die Hälfte der Dreiecke). Neue Projekte haben es aktiviert, bestehende deaktiviert, damit sie gleich aussehen. Ein Material mit **Doppelseitig** (Kontrollkästchen des Materials) zeichnet trotzdem beide Seiten: für Blätter, Stoff oder Flächen, die von beiden Seiten zu sehen sind. Hat ein Modell umgedrehte Flächen (es wäre von innen zu sehen), warnt die Konsole beim Laden.
+
 | Taste / Aktion | Funktion |
 |---|---|
 | `W` `A` `S` `D` | Die freie Kamera des Editors bewegen (normalisierte Diagonalen). Nur im Bearbeitungs- oder Debug-Modus, mit ausgeblendeten Oberflächen (`E`) oder gedrückter rechter Maustaste über dem Viewport |
@@ -981,10 +983,19 @@ Gut zu wissen:
   je nach Skalierung erneut auf jeden Körper angewendet. Bis zur vorherigen
   Version begann sie bei `(0, -1, 0)`: Ein Spiel, das von diesem langsamen Fall
   abhängt, kann sie zu Beginn mit `fijarGravedadGlobal(0, -1, 0)` setzen.
-- Die Simulation läuft mit einem **festen Schritt von 1/60 s**: Dauert ein
-  Frame länger, werden mehrere Schritte (bis zu 8) ausgeführt, damit die
-  simulierte Zeit der realen folgt (früher ließ ein langsamer Frame alles in
-  Zeitlupe laufen).
+- Die Simulation läuft mit einem **festen Schritt** (standardmäßig 60 pro
+  Sekunde): Dauert ein Frame länger, werden mehrere Schritte gemacht
+  (standardmäßig bis zu 8), damit die simulierte Zeit der realen folgt. Beide
+  Werte werden unter **Projektleistung** (Physik) geändert. Braucht ein Frame
+  mehr Schritte als das Limit, warnt die Statistik der Ansicht: Die Simulation
+  läuft langsamer als die Uhr. Dort lassen sich auch das Schlafen ruhender
+  Körper und der **unsichtbare Boden** (eine Ebene bei y = -1 unter allem,
+  standardmäßig aktiv) ausschalten.
+- Die Hülle eines **MallaCollider** behält nur die äußeren Punkte des Modells
+  (gleiche Form, jeder Kontakt kostet weniger). Mit **MallaCollider-Hüllen
+  vereinfachen** (in neuen Projekten aktiv) wird eine Hülle mit mehr als 64
+  Punkten durch eine angenäherte mit wenigen Flächen ersetzt: etwa 15-mal
+  günstiger, bei kaum anderer Form.
 - Während das Gizmo bedient wird, ist `stepSimulation` pausiert (die
   Schwerkraft könnte das Objekt „wegschleudern“); nach dem Loslassen geht die
   Simulation weiter.

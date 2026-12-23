@@ -84,7 +84,6 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         ImGui::EndDisabled();
         cambio |= ImGui::SliderInt(etiqueta(Texto::RendTamanoMinimo).c_str(), &d.tamanoMinimoPx, 0, 64);
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendCarasTraseras).c_str(), &d.descarteCarasTraseras);
-        sinEfecto();
         ayuda(Texto::RendAyudaCarasTraseras);
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendInstanciado).c_str(), &d.instanciado);
         sinEfecto();
@@ -141,13 +140,15 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         ayuda(Texto::RendAyudaFisica);
         // La fisica no es parte de los perfiles: cambiarla no pasa a personalizado.
         modificado |= ImGui::SliderInt(etiqueta(Texto::RendHz).c_str(), &f.hz, 15, 240);
-        sinEfecto();
         modificado |= ImGui::SliderInt(etiqueta(Texto::RendSubpasos).c_str(), &f.subpasosMaximos, 1, 16);
-        sinEfecto();
         modificado |= ImGui::Checkbox(etiqueta(Texto::RendInterpolar).c_str(), &f.interpolar);
         sinEfecto();
         modificado |= ImGui::Checkbox(etiqueta(Texto::RendDormir).c_str(), &f.dormir);
-        sinEfecto();
+        modificado |= ImGui::Checkbox(etiqueta(Texto::RendPisoInvisible).c_str(), &f.pisoInvisible);
+        ayuda(Texto::RendAyudaPisoInvisible);
+        modificado |= ImGui::Checkbox(etiqueta(Texto::RendCascoSimplificado).c_str(),
+                                      &f.cascoSimplificado);
+        ayuda(Texto::RendAyudaCascoSimplificado);
     }
 
     if (cambio) {

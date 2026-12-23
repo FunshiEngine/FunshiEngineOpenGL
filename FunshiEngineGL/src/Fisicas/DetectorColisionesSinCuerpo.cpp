@@ -20,6 +20,7 @@
 
 #include <btBulletCollisionCommon.h>
 
+#include <algorithm>
 #include <functional>
 #include <unordered_set>
 
@@ -155,17 +156,38 @@ std::vector<EventoContacto> DetectorColisionesSinCuerpo::detectar(
 
     std::set<ParColliders> contactosActuales;
     if (haySinRigidBody && entradas.size() >= 2) {
+        // Fase ancha por barrido en X: se ordenan las cajas por su minimo en X
+        // y cada una solo se compara con las que empiezan antes de que ella
+        // termine. Los candidatos se procesan en el orden (i, j) de la
+        // escena, el mismo que daba comparar todos contra todos, asi los
+        // eventos salen en el mismo orden.
+        std::vector<std::size_t> porX(entradas.size());
+        for (std::size_t k = 0; k < porX.size(); ++k) porX[k] = k;
+        std::sort(porX.begin(), porX.end(), [&entradas](std::size_t a, std::size_t b) {
+            return entradas[a].aabbMin.x() < entradas[b].aabbMin.x();
+        });
+        std::vector<std::pair<std::size_t, std::size_t>> candidatos;
+        for (std::size_t k = 0; k < porX.size(); ++k) {
+            const EntradaCollider& a = entradas[porX[k]];
+            const btScalar finX = a.aabbMax.x() + btScalar(2) * kToleranciaContacto;
+            for (std::size_t m = k + 1; m < porX.size(); ++m) {
+                const EntradaCollider& b = entradas[porX[m]];
+                if (b.aabbMin.x() > finX) break;
+                // Los pares con ambos RigidBody ya los evalua BulletPhysicsAdapter.
+                if (a.tieneRigidBody && b.tieneRigidBody) continue;
+                if (!aabbSeSolapan(a.aabbMin, a.aabbMax, b.aabbMin, b.aabbMax)) continue;
+                candidatos.emplace_back(std::min(porX[k], porX[m]), std::max(porX[k], porX[m]));
+            }
+        }
+        std::sort(candidatos.begin(), candidatos.end());
+
         btCollisionObject objA;
         btCollisionObject objB;
 
-        for (std::size_t i = 0; i < entradas.size(); ++i) {
-            const EntradaCollider& a = entradas[i];
-            for (std::size_t j = i + 1; j < entradas.size(); ++j) {
-                const EntradaCollider& b = entradas[j];
-                // Los pares con ambos RigidBody ya los evalua BulletPhysicsAdapter.
-                if (a.tieneRigidBody && b.tieneRigidBody) continue;
-                if (!aabbSeSolapan(a.aabbMin, a.aabbMax, b.aabbMin, b.aabbMax))
-                    continue;
+        for (const auto& candidato : candidatos) {
+            const EntradaCollider& a = entradas[candidato.first];
+            {
+                const EntradaCollider& b = entradas[candidato.second];
 
                 objA.setCollisionShape(a.shape);
                 objA.setWorldTransform(a.transform);

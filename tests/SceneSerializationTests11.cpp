@@ -1541,3 +1541,294 @@ void colaboradoresGameSceneHeadless() {
               "al limpiar root->setDirty(false) el rastreador permanece limpio");
     }
 }
+
+// Sensores (colliders sin RigidBody): el detector encuentra exactamente los
+// pares que se tocan, en el orden de la escena (i, j), aunque esten
+// desordenados en X.
+void sensoresPorBarridoComoTodosContraTodos() {
+    const float radio = 0.5f;
+    std::vector<std::unique_ptr<GameObject>> objetos;
+    std::vector<Collider*> colliders;
+    std::vector<std::array<float, 3>> posiciones;
+    ListaDE<GameObject*> lista;
+    unsigned semilla = 12345u;
+    auto azar = [&semilla]() {
+        semilla = semilla * 1103515245u + 12345u;
+        return static_cast<float>((semilla >> 8) % 10000u) / 10000.0f;
+    };
+    for (int i = 0; i < 120; ++i) {
+        objetos.push_back(std::make_unique<GameObject>());
+        GameObject* o = objetos.back().get();
+        const std::array<float, 3> p = {azar() * 12.0f, azar() * 3.0f, azar() * 3.0f};
+        o->getComponent<Transform>()->setTranslatef(p[0], p[1], p[2]);
+        auto col = std::make_unique<EsfereCollider>(radio, o->getComponent<Transform>(), o);
+        colliders.push_back(col.get());
+        o->addComponent(std::move(col));
+        posiciones.push_back(p);
+        lista.addLast(o);
+    }
+
+    // Lo esperado: cada par (i, j) cuyas esferas se tocan, en orden (i, j).
+    std::vector<std::pair<Collider*, Collider*>> esperados;
+    for (std::size_t i = 0; i < posiciones.size(); ++i) {
+        for (std::size_t j = i + 1; j < posiciones.size(); ++j) {
+            const float dx = posiciones[i][0] - posiciones[j][0];
+            const float dy = posiciones[i][1] - posiciones[j][1];
+            const float dz = posiciones[i][2] - posiciones[j][2];
+            const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+            // Lejos del borde de tolerancia, para no depender de redondeos.
+            if (std::fabs(d - 2.0f * radio) < 0.02f) continue;
+            if (d < 2.0f * radio) esperados.emplace_back(colliders[i], colliders[j]);
+        }
+    }
+
+    DetectorColisionesSinCuerpo detector;
+    const std::vector<EventoContacto> eventos = detector.detectar(&lista);
+    std::set<std::pair<Collider*, Collider*>> obtenidos;
+    for (const EventoContacto& ev : eventos) obtenidos.insert({ev.colliderA, ev.colliderB});
+    bool todos = true;
+    for (const auto& par : esperados) {
+        const auto ordenado = std::less<Collider*>{}(par.second, par.first)
+                                  ? std::make_pair(par.second, par.first)
+                                  : par;
+        if (!obtenidos.count(ordenado)) todos = false;
+    }
+    CHECK(!esperados.empty(), "la escena de prueba tiene sensores que se tocan");
+    CHECK(todos, "el barrido encuentra todos los pares que se tocan");
+
+    // Orden de la escena: el primer collider de cada par (en la escena) no
+    // retrocede.
+    auto indice = [&colliders](Collider* c) {
+        return static_cast<std::size_t>(std::find(colliders.begin(), colliders.end(), c) -
+                                        colliders.begin());
+    };
+    bool enOrden = true;
+    std::pair<std::size_t, std::size_t> anterior{0, 0};
+    for (const EventoContacto& ev : eventos) {
+        std::size_t a = indice(ev.colliderA), b = indice(ev.colliderB);
+        if (a > b) std::swap(a, b);
+        if (std::make_pair(a, b) < anterior) enOrden = false;
+        anterior = {a, b};
+    }
+    CHECK(enOrden, "los eventos salen en el orden de la escena");
+}
+
+// La sincronizacion fisica -> objeto saltea el calculo solo si no cambio
+// nada; si algo movio al dueno, lo devuelve a la pose del cuerpo como siempre.
+void syncFisicaSalteaSoloSiNadaCambio() {
+    GameObject objeto;
+    Transform* t = objeto.getComponent<Transform>();
+    t->setTranslatef(1.0f, 5.0f, -2.0f);
+    auto col = std::make_unique<CubeCollider>(0.5f, 0.5f, 0.5f, t, &objeto);
+    Collider* c = col.get();
+    objeto.addComponent(std::move(col));
+    auto cuerpo = std::make_unique<RigidBody>(c, 0.0f);
+    RigidBody* rb = cuerpo.get();
+    objeto.addComponent(std::move(cuerpo));
+
+    rb->syncPhysicsToGameObject();
+    const float* p = t->getTranslatef();
+    CHECK(std::fabs(p[0] - 1.0f) < 1e-4f && std::fabs(p[1] - 5.0f) < 1e-4f &&
+              std::fabs(p[2] + 2.0f) < 1e-4f,
+          "la primera sincronizacion deja al objeto en la pose del cuerpo");
+
+    rb->syncPhysicsToGameObject();
+    CHECK(std::fabs(p[1] - 5.0f) < 1e-4f, "sin cambios la pose queda igual");
+
+    t->setTranslatef(9.0f, 9.0f, 9.0f);
+    rb->syncPhysicsToGameObject();
+    CHECK(std::fabs(p[0] - 1.0f) < 1e-4f && std::fabs(p[1] - 5.0f) < 1e-4f,
+          "si algo movio al dueno, vuelve a la pose del cuerpo");
+
+    t->getTranslatef()[0] = 4.0f;  // escritura directa al arreglo
+    rb->syncPhysicsToGameObject();
+    CHECK(std::fabs(p[0] - 1.0f) < 1e-4f,
+          "una escritura directa al transform tambien se corrige");
+}
+
+// Paso, tope de subpasos, reposo y piso invisible salen de Rendimiento.json.
+void fisicaUsaLaConfiguracionDelProyecto() {
+    ConfigRendimiento& config = ConfigRendimiento::actual();
+    const ConfigRendimiento::Fisica original = config.fisica;
+
+    struct Caja {
+        GameObject objeto;
+        RigidBody* rb = nullptr;
+        explicit Caja(float y) {
+            Transform* t = objeto.getComponent<Transform>();
+            t->setTranslatef(0.0f, y, 0.0f);
+            auto col = std::make_unique<EsfereCollider>(0.5f, t, &objeto);
+            Collider* c = col.get();
+            objeto.addComponent(std::move(col));
+            auto cuerpo = std::make_unique<RigidBody>(c, 1.0f);
+            rb = cuerpo.get();
+            objeto.addComponent(std::move(cuerpo));
+        }
+        float vy() const { return rb->getRigidBody()->getLinearVelocity().y(); }
+        float y() const {
+            btTransform t;
+            rb->getRigidBody()->getMotionState()->getWorldTransform(t);
+            return t.getOrigin().y();
+        }
+    };
+
+    // 1. A 30 Hz un cuadro de 1/60 s no alcanza para un paso.
+    {
+        config.fisica.hz = 30;
+        Caja caja(50.0f);
+        BulletPhysicsAdapter fisica;
+        fisica.addRigidBody(caja.rb);
+        fisica.stepSimulation(1.0f / 60.0f);
+        CHECK(caja.vy() == 0.0f, "a 30 Hz medio paso no simula");
+        fisica.stepSimulation(1.0f / 60.0f);
+        CHECK(std::fabs(caja.vy() - (-9.81f / 30.0f)) < 0.01f, "a 30 Hz el paso dura 1/30 s");
+        fisica.removeRigidBody(caja.rb);
+        config.fisica = original;
+    }
+
+    // 2. Con tope de 2 subpasos, un cuadro de 0,1 s pierde tiempo y lo avisa.
+    {
+        config.fisica.subpasosMaximos = 2;
+        Caja caja(50.0f);
+        BulletPhysicsAdapter fisica;
+        fisica.addRigidBody(caja.rb);
+        fisica.stepSimulation(0.1f);
+        CHECK(fisica.estadisticas().alTopeSubpasos, "un cuadro largo marca el tope de subpasos");
+        CHECK(std::fabs(caja.vy() - (-9.81f * 2.0f / 60.0f)) < 0.01f,
+              "con tope 2 solo se simulan dos pasos");
+        fisica.stepSimulation(1.0f / 60.0f);
+        CHECK(!fisica.estadisticas().alTopeSubpasos, "un cuadro normal no marca el tope");
+        fisica.removeRigidBody(caja.rb);
+        config.fisica = original;
+    }
+
+    // 3. Sin reposo, un cuerpo quieto no se duerme.
+    for (bool dormir : {true, false}) {
+        config.fisica.dormir = dormir;
+        Caja caja(20.0f);
+        BulletPhysicsAdapter fisica;
+        fisica.fijarGravedad(0.0f, 0.0f, 0.0f);
+        fisica.addRigidBody(caja.rb);
+        for (int i = 0; i < 240; ++i) fisica.stepSimulation(1.0f / 60.0f);
+        CHECK(caja.rb->getRigidBody()->isActive() == !dormir,
+              (dormir ? "con reposo un cuerpo quieto se duerme"
+                      : "sin reposo un cuerpo quieto sigue activo"));
+        fisica.removeRigidBody(caja.rb);
+        config.fisica = original;
+    }
+
+    // 4. Sin piso invisible, lo que cae pasa de y = -1.
+    for (bool piso : {true, false}) {
+        config.fisica.pisoInvisible = piso;
+        Caja caja(1.0f);
+        BulletPhysicsAdapter fisica;
+        fisica.addRigidBody(caja.rb);
+        for (int i = 0; i < 120; ++i) fisica.stepSimulation(1.0f / 60.0f);
+        CHECK(piso ? caja.y() > -1.0f : caja.y() < -2.0f,
+              (piso ? "con piso invisible el cuerpo queda encima de y = -1"
+                    : "sin piso invisible el cuerpo sigue cayendo"));
+        fisica.removeRigidBody(caja.rb);
+        config.fisica = original;
+    }
+}
+
+// Material doble cara: sale en v4 (FMtD) y se relee igual; sin doble cara
+// sigue saliendo en v3 (FMtC), que leen tambien los motores anteriores.
+void materialDobleCaraIdaYVuelta() {
+    const std::filesystem::path ruta =
+        std::filesystem::temp_directory_path() / "funshi_material_doble_cara.db";
+    auto escribirYLeer = [&ruta](const Material& origen, Material& destino,
+                                 std::string& marca) {
+        {
+            std::ofstream out(ruta, std::ios::binary | std::ios::trunc);
+            const_cast<Material&>(origen).saveComponent(&out);
+            out << "FIN";  // otro componente detras: la lectura no lo consume
+        }
+        {
+            std::ifstream in(ruta, std::ios::binary);
+            char m[4] = {};
+            in.read(m, 4);
+            marca.assign(m, 4);
+        }
+        std::ifstream in(ruta, std::ios::binary);
+        destino.loadComponent(&in);
+        char resto[3] = {};
+        in.read(resto, 3);
+        return std::string(resto, 3) == "FIN";
+    };
+
+    Material comun;
+    comun.setShininess(12.f);
+    Material leidoComun;
+    leidoComun.setDobleCara(true);
+    std::string marca;
+    const bool alineadoComun = escribirYLeer(comun, leidoComun, marca);
+    CHECK(marca == "FMtC", "un material sin doble cara se escribe en v3 (FMtC)");
+    CHECK(!leidoComun.esDobleCara(), "al leer un v3 la doble cara queda apagada");
+    CHECK(alineadoComun, "la lectura de v3 deja el flujo en el componente siguiente");
+
+    Material doble;
+    doble.setShininess(7.f);
+    doble.setDobleCara(true);
+    Material leidoDoble;
+    const bool alineadoDoble = escribirYLeer(doble, leidoDoble, marca);
+    CHECK(marca == "FMtD", "un material doble cara se escribe en v4 (FMtD)");
+    CHECK(leidoDoble.esDobleCara(), "la doble cara se relee");
+    CHECK(leidoDoble.getShininess() == 7.f, "el resto del material se relee igual");
+    CHECK(alineadoDoble, "la lectura de v4 deja el flujo en el componente siguiente");
+
+    std::error_code ec;
+    std::filesystem::remove(ruta, ec);
+}
+
+// Casco de MallaCollider: quedan solo los vertices del casco (misma forma) y,
+// si el proyecto lo pide, un casco de muchos puntos se simplifica.
+void cascoConvexoSoloConVerticesUtiles() {
+    // Cubo como lo trae un modelo: 24 vertices (cada esquina 3 veces, una por
+    // cara) y un punto en el centro.
+    std::vector<vec3> cubo;
+    for (int cara = 0; cara < 3; ++cara)
+        for (int i = 0; i < 8; ++i)
+            cubo.push_back({(i & 1) ? 1.f : -1.f, (i & 2) ? 1.f : -1.f, (i & 4) ? 1.f : -1.f});
+    cubo.push_back({0.f, 0.f, 0.f});
+    auto casco = Fisicas::crearCascoConvexo(cubo, false);
+    CHECK(casco != nullptr, "el cubo tiene casco");
+    CHECK(casco && casco->getNumPoints() == 8,
+          "solo quedan las 8 esquinas (sin duplicados ni el centro)");
+    if (casco) {
+        bool esquinas = true;
+        for (int i = 0; i < casco->getNumPoints(); ++i) {
+            const btVector3& p = casco->getUnscaledPoints()[i];
+            if (std::fabs(std::fabs(p.x()) - 1.f) > 1e-5f || std::fabs(std::fabs(p.y()) - 1.f) > 1e-5f ||
+                std::fabs(std::fabs(p.z()) - 1.f) > 1e-5f)
+                esquinas = false;
+        }
+        CHECK(esquinas, "los puntos que quedan son las esquinas del cubo (misma forma)");
+    }
+
+    // Esfera de muchos vertices: el casco exacto tiene cientos de puntos.
+    std::vector<vec3> esfera;
+    for (int a = 0; a <= 24; ++a)
+        for (int s = 0; s < 48; ++s) {
+            const float fi = 3.14159265f * a / 24, te = 6.28318531f * s / 48;
+            esfera.push_back({std::sin(fi) * std::cos(te), std::cos(fi), std::sin(fi) * std::sin(te)});
+        }
+    auto exacta = Fisicas::crearCascoConvexo(esfera, false);
+    auto simple = Fisicas::crearCascoConvexo(esfera, true);
+    CHECK(exacta && exacta->getNumPoints() > Fisicas::kMaxPuntosCasco,
+          "sin simplificar queda el casco exacto");
+    CHECK(simple && simple->getNumPoints() <= Fisicas::kMaxPuntosCasco,
+          "simplificado no pasa del maximo de puntos");
+    auto cuboSimple = Fisicas::crearCascoConvexo(cubo, true);
+    CHECK(cuboSimple && cuboSimple->getNumPoints() == 8,
+          "un casco chico no se toca aunque se pida simplificar");
+
+    CHECK(Fisicas::crearCascoConvexo({{0.f, 0.f, 0.f}, {1.f, 0.f, 0.f}, {0.f, 1.f, 0.f}}, true) ==
+              nullptr,
+          "con menos de 4 vertices no hay casco");
+    // Cuatro puntos en un plano: el casco exacto se degenera y se usan tal cual.
+    auto plano = Fisicas::crearCascoConvexo(
+        {{0.f, 0.f, 0.f}, {1.f, 0.f, 0.f}, {0.f, 0.f, 1.f}, {1.f, 0.f, 1.f}}, false);
+    CHECK(plano && plano->getNumPoints() == 4, "un plano conserva sus puntos");
+}
+

@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ArchivoProyecto.h"
+#include "VersionMotor.h"
 
 #include <filesystem>
 #include <fstream>

@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "RigidBodyDetalle.h"
+#include <cstring>
 
 RigidBody::RigidBody(Collider* collider, float mass)
     : collider(collider), mass(mass) {
@@ -147,6 +148,25 @@ void RigidBody::syncPhysicsToGameObject() {
     // 1. Pose del cuerpo (posicion + rotacion del GLOBAL del collider).
     btTransform trans;
     rigidBody->getMotionState()->getWorldTransform(trans);
+
+    // Nada cambio desde la ultima escritura: el resultado seria el mismo.
+    btScalar matrizCuerpo[16];
+    trans.getOpenGLMatrix(matrizCuerpo);
+    float cuerpo[16];
+    for (int i = 0; i < 16; ++i) cuerpo[i] = static_cast<float>(matrizCuerpo[i]);
+    float offset[10];
+    std::memcpy(offset, colliderTransform->getTranslatef(), sizeof(float) * 3);
+    std::memcpy(offset + 3, colliderTransform->getRotatef(), sizeof(float) * 4);
+    std::memcpy(offset + 6, colliderTransform->getScalef(), sizeof(float) * 3);
+    float actual[7];
+    std::memcpy(actual, dadTransform->getTranslatef(), sizeof(float) * 3);
+    std::memcpy(actual + 3, dadTransform->getRotatef(), sizeof(float) * 4);
+    if (ultimaSync_.valida &&
+        std::memcmp(cuerpo, ultimaSync_.cuerpo, sizeof(cuerpo)) == 0 &&
+        std::memcmp(offset, ultimaSync_.offset, sizeof(offset)) == 0 &&
+        std::memcmp(actual, ultimaSync_.escrito, sizeof(actual)) == 0)
+        return;
+    ultimaSync_.valida = false;
     glm::vec3 bodyPos;
     glm::quat bodyRot;
     bulletWorldToMatrices(trans, bodyPos, bodyRot);
@@ -186,6 +206,11 @@ void RigidBody::syncPhysicsToGameObject() {
     dadTransform->setTranslatef(t[0], t[1], t[2]);
     float* r = resultado.getRotatef();
     dadTransform->setRotatef(r[0], r[1], r[2], r[3]);
+    std::memcpy(ultimaSync_.cuerpo, cuerpo, sizeof(cuerpo));
+    std::memcpy(ultimaSync_.offset, offset, sizeof(offset));
+    std::memcpy(ultimaSync_.escrito, dadTransform->getTranslatef(), sizeof(float) * 3);
+    std::memcpy(ultimaSync_.escrito + 3, dadTransform->getRotatef(), sizeof(float) * 4);
+    ultimaSync_.valida = true;
 
     // Guardar datos en los arrays (pose global del body, como en createRigidBody)
     pos[0] = bodyPos.x;

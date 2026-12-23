@@ -1296,7 +1296,7 @@ Tolerant of missing or corrupt files: the defaults live in
     at most once every `kIntervaloEscritura` (250 ms); `guardarGeneral()`
     (Ctrl+S, exit, reset) flushes what is pending without waiting.
   - The `imgui.ini` layout is also saved next to the project (not in the CWD).
-- `Proyects/<project>/Memory/Rendimiento.json`: the game's performance switches (profile, drawing, quality, shadows and physics), edited in the **Project performance** window. `Configuracion/ConfigRendimiento.h` (no GL, header-only) reads and writes it atomically, clamps each value to its range and keeps the keys it does not know. The editor loads it when opening the project and the exported game from `Data/Rendimiento.json` (the desktop and Android exporters copy it). Without the file, the values reproduce the usual behaviour. The rest of the engine reads it through `ConfigRendimiento::actual()`.
+- `Proyects/<project>/Memory/Rendimiento.json`: the game's performance switches (profile, drawing, quality, shadows and physics), edited in the **Project performance** window. `Configuracion/ConfigRendimiento.h` (no GL, header-only) reads and writes it atomically, clamps each value to its range and keeps the keys it does not know. The editor loads it when opening the project and the exported game from `Data/Rendimiento.json` (the desktop and Android exporters copy it). Without the file, the values reproduce the usual behaviour. The rest of the engine reads it through `ConfigRendimiento::actual()`. Back-face culling (`dibujado.descarteCarasTraseras`): `MeshRendererDibujo` turns on `GL_CULL_FACE` per draw except for double-sided materials (`IMaterial::esDobleCara()`, saved as Material v4 `FMtD`; without it v3 `FMtC` is still written) and flips the front face under negative scale. `ProjectManager` creates new projects with culling on, and `AssimpMeshLoader` warns when most of a model's faces are flipped (`Mesh::proporcionCarasInvertidas()`).
 - A project's folder: `Proyects/<project>/` with `Memory/` (scene, project
   configuration and `imgui.ini`) and the assets root `src<project>/` (meshes,
   textures, materials and the asset folders the user creates: effect profiles
@@ -2165,6 +2165,19 @@ GameScene → coordina todos los subsistemas del frame
 - The test suites run with `ctest`: the build with the engine registers **49**
   tests (47 enabled and 2 disabled) and the headless build (`BUILD_ENGINE=OFF`)
   registers **24** (23 enabled and 1 disabled).
+- `tests/BancoFisica.cpp` (target `banco-fisica`, outside `all` and `ctest`)
+  measures the per-frame cost of physics in Release: falling boxes, stacks,
+  many static bodies and many sensors. It is run by hand
+  (`banco-fisica [escala]`) before and after touching physics.
+  `DetectorColisionesSinCuerpo` finds pairs with a sweep along X (not all
+  against all) and processes the candidates in scene order;
+  `BulletPhysicsAdapter` builds the events with reused vectors and takes the
+  step, the substep cap, sleeping and the invisible floor from
+  `ConfigRendimiento::actual().fisica`; `RigidBody::syncPhysicsToGameObject`
+  skips the computation if nothing changed since the last write.
+  `Fisicas/CascoConvexo` builds the `MallaCollider` hull: always
+  `optimizeConvexHull()` (only the hull vertices) and, with
+  `fisica.cascoSimplificado`, `btShapeHull` above `kMaxPuntosCasco` (64).
 - `.github/workflows/ci.yml` runs on PRs and on pushes to `master`, `test` and
   `develop`. It first validates the documentation and computes the code
   fingerprint (the tree without the `.md` files or `doc/`): if that code already
@@ -2179,6 +2192,17 @@ GameScene → coordina todos los subsistemas del frame
   installer does: without that link, a failure that only shows up with Visual
   Studio (for example, a symbol whose name depends on the type's *class-key*)
   is discovered when publishing, when fixing it forces redoing the tag.
+- CI build caches: Ubuntu uses sccache and Windows (MSVC) uses ccache posing as
+  `cl.exe` (action `.github/actions/ccache-msvc`, with `CMAKE_VS_GLOBALS` and
+  `-DFUNSHI_MSVC_MP=OFF`). The engine version lives in the generated header
+  `VersionMotor.h` (from `src/VersionMotor.h.in`) instead of a global
+  definition: a version change recompiles only the files that include it. CMake
+  stops the configuration if a file uses `FUNSHI_VERSION_STR` without including
+  it. `release.yml` does not rebuild a tree it already built
+  (`release-ok-<huella>`) nor repeat the tests on a push of code that already
+  passed CI (`ci-ok-<huella>`). `limpiar-caches.yml` deletes the caches no run
+  can read: those of closed PRs, deleted branches, published tags and old
+  copies within the same family.
 - The *class-key* (`class` or `struct`) a type is declared with is part of the
   symbol name in MSVC: a forward declaration with one key and the definition
   with the other generate two different symbols, and linking fails with

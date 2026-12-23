@@ -40,6 +40,15 @@ private:
     // Guarda la posicion y rotacion para serializar
     float pos[3];
     float rot[4]; // quaternion x,y,z,w
+    // Ultima escritura de syncPhysicsToGameObject: si la pose del cuerpo, el
+    // offset del collider y el transform del dueno siguen iguales, volver a
+    // calcular daria lo mismo y se saltea (estaticos y dormidos, sobre todo).
+    struct UltimaSincronizacion {
+        bool valida = false;
+        float cuerpo[16] = {};
+        float offset[10] = {};
+        float escrito[7] = {};
+    } ultimaSync_;
     bool activo = true;
     // Estado efectivo del GameObject dueno en la jerarquia (runtime, no se
     // serializa). Permite suspender el cuerpo fisico cuando el objeto o un
