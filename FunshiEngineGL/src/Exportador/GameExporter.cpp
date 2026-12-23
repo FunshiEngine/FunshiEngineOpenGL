@@ -707,6 +707,19 @@ bool GameExporter::copiarAssetsYDependencias(const std::string& buildDir) {
         }
     }
 
+    // 4. Interruptores de rendimiento del proyecto (Rendimiento.json) si existe
+    const std::string rendimientoOrigen =
+        EditorConfig::directorioMemory(cfg_.nombreProyecto) + "/Rendimiento.json";
+    if (fs::exists(rendimientoOrigen, ec)) {
+        const std::string rendimientoDestino =
+            cfg_.directorioSalida + "/Data/Rendimiento.json";
+        fs::create_directories(fs::path(rendimientoDestino).parent_path(), ec);
+        fs::copy_file(rendimientoOrigen, rendimientoDestino,
+                      fs::copy_options::overwrite_existing, ec);
+        log(ec ? "Error copiando Rendimiento.json: " + ec.message()
+               : std::string("Rendimiento.json copiado a Data/"));
+    }
+
     // 5. Copiar contenido de assets del proyecto (srcTest/Assets/ -> raíz del juego)
     // Las rutas en Scene.db son relativas a Assets/ (ej: "Assets/Modelos/Cube.obj")
     // Para que funcionen en el juego exportado, Assets/ debe estar en la raíz

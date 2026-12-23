@@ -1296,6 +1296,7 @@ Tolerant of missing or corrupt files: the defaults live in
     at most once every `kIntervaloEscritura` (250 ms); `guardarGeneral()`
     (Ctrl+S, exit, reset) flushes what is pending without waiting.
   - The `imgui.ini` layout is also saved next to the project (not in the CWD).
+- `Proyects/<project>/Memory/Rendimiento.json`: the game's performance switches (profile, drawing, quality, shadows and physics), edited in the **Project performance** window. `Configuracion/ConfigRendimiento.h` (no GL, header-only) reads and writes it atomically, clamps each value to its range and keeps the keys it does not know. The editor loads it when opening the project and the exported game from `Data/Rendimiento.json` (the desktop and Android exporters copy it). Without the file, the values reproduce the usual behaviour. The rest of the engine reads it through `ConfigRendimiento::actual()`.
 - A project's folder: `Proyects/<project>/` with `Memory/` (scene, project
   configuration and `imgui.ini`) and the assets root `src<project>/` (meshes,
   textures, materials and the asset folders the user creates: effect profiles

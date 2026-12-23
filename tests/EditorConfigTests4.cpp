@@ -127,6 +127,7 @@ int main() {
     seccion28(base);
     seccion29(base);
     seccion30(base);
+    seccion31(base);
 
     fs::remove_all(base);
     std::cout << "Pruebas: " << total << ", fallos: " << fallos << std::endl;

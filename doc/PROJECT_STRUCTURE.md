@@ -1287,6 +1287,7 @@ coincidir una vez y las ventanas vuelven a su lugar por defecto.
     `kIntervaloEscritura` (250 ms); `guardarGeneral()` (Ctrl+S, salida, reset)
     vuelca el pendiente sin esperar.
   - El layout `imgui.ini` también se guarda junto al proyecto (no en el CWD).
+- `Proyects/<proyecto>/Memory/Rendimiento.json`: interruptores de rendimiento del juego (perfil, dibujado, calidad, sombras y física), editados en la ventana **Rendimiento del proyecto**. `Configuracion/ConfigRendimiento.h` (sin GL, header-only) lo lee y lo escribe de forma atómica, acota cada valor a su rango y conserva las claves que no conoce. Lo cargan el editor al abrir el proyecto y el juego exportado desde `Data/Rendimiento.json` (los exportadores de escritorio y Android lo copian). Sin archivo, los valores reproducen el comportamiento de siempre. El resto del motor lo lee con `ConfigRendimiento::actual()`.
 - Carpeta de un proyecto: `Proyects/<proyecto>/` con `Memory/` (escena,
   configuración del proyecto e `imgui.ini`) y la raíz de
   assets `src<proyecto>/` (meshes, texturas, materiales y las carpetas de
