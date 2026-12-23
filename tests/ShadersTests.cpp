@@ -311,6 +311,7 @@ int main() {
     testZonasEfectos();
     testCadenaEfectosComponente();
     testReflexionUniforms();
+    testPlantillaEfecto();
 
     std::cout << "ShadersTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

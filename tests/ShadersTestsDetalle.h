@@ -141,5 +141,6 @@ void testEstadoEfectos();
 void testZonasEfectos();
 void testCadenaEfectosComponente();
 void testReflexionUniforms();
+void testPlantillaEfecto();
 
 #endif  // SHADERSTESTSDETALLE_H

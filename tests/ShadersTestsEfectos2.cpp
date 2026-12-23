@@ -24,7 +24,10 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "../FunshiEngineGL/src/Rendering/Efectos/PlantillaEfecto.h"
 #include "../FunshiEngineGL/src/Rendering/Efectos/ReflexionUniforms.h"
+#include "../FunshiEngineGL/src/Rendering/Shaders/GestorShaders.h"
+#include "../FunshiEngineGL/src/Rendering/Shaders/ShaderSources.h"
 #include "../FunshiEngineGL/src/Rendering/Efectos/ResolucionEfectos.h"
 #include "ShadersTestsDetalle.h"
 
@@ -216,4 +219,52 @@ void testReflexionUniforms() {
     Rendering::sincronizarParametros(cambiado, params);
     CHECK(params[0].tipo == ParametroEfecto::Vec2 && params[0].valor[0] == 0.0f,
           "si cambia el tipo del uniform el valor vuelve a 0");
+}
+
+void testPlantillaEfecto() {
+    std::cout << "-- efectos: plantilla del taller" << std::endl;
+    using funshi::escena::ParametroEfecto;
+    const std::string fuente = Rendering::plantillaEfecto();
+
+    // Se preprocesa con el fragmento comun como cualquier efecto del proyecto.
+    BackendFalso backend;
+    Rendering::GestorShaders gestor(backend);
+    gestor.registrarShader("taller:vista", kEfectoVertexShader, fuente);
+    bool compilo = true;
+    try {
+        gestor.obtener("taller:vista");
+    } catch (const std::exception&) {
+        compilo = false;
+    }
+    CHECK(compilo && backend.ultimoFragment.find("#include") == std::string::npos &&
+              backend.ultimoFragment.find("uIntensidad") != std::string::npos,
+          "la plantilla incluye efecto_comun y se preprocesa");
+
+    // Sus uniforms aparecen en el Inspector: el tinte como color.
+    const auto uniforms = Rendering::reflejarUniforms(fuente);
+    CHECK(uniforms.size() == 2, "la plantilla declara dos uniforms editables");
+    CHECK(!uniforms.empty() && uniforms[0].nombre == "uTinte" &&
+              uniforms[0].tipo == ParametroEfecto::ColorRGBA,
+          "uTinte se edita como color");
+
+    CHECK(Rendering::nombreArchivoEfecto("Mi efecto") == "Mi_efecto.frag",
+          "los espacios pasan a guion bajo");
+    CHECK(Rendering::nombreArchivoEfecto(" lluvia.FRAG ") == "lluvia.frag",
+          "la extension escrita no se duplica");
+    CHECK(Rendering::nombreArchivoEfecto("../x/y") == "xy.frag",
+          "no se puede salir de la carpeta Efectos");
+    CHECK(Rendering::nombreArchivoEfecto("  ").empty() &&
+              Rendering::nombreArchivoEfecto("!!!").empty() &&
+              Rendering::nombreArchivoEfecto("_ _").empty(),
+          "un nombre sin letras ni numeros no sirve");
+
+    const auto px = Rendering::patronPruebaEfecto(64, 32);
+    CHECK(px.size() == 64u * 32u * 4u, "el patron de prueba tiene el tamano pedido");
+    bool opaco = true, hayRojo = false;
+    for (std::size_t i = 0; i < px.size(); i += 4) {
+        opaco = opaco && px[i + 3] == 255;
+        hayRojo = hayRojo || (px[i] > 200 && px[i + 1] < 80);
+    }
+    CHECK(opaco && hayRojo, "el patron es opaco y tiene circulos de color");
+    CHECK(Rendering::patronPruebaEfecto(0, 10).empty(), "tamano 0 da un patron vacio");
 }

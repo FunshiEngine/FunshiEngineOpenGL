@@ -1670,6 +1670,7 @@ add_executable(shaders-tests
     ${SRC_DIR}/Rendering/Efectos/EfectosPantalla.cpp
     ${SRC_DIR}/Rendering/Efectos/ResolucionEfectos.cpp
     ${SRC_DIR}/Rendering/Efectos/ReflexionUniforms.cpp
+    ${SRC_DIR}/Rendering/Efectos/PlantillaEfecto.cpp
     ${FUNSHI_TESTS_CI_DIR}/ShadersTests.cpp ${FUNSHI_TESTS_CI_DIR}/ShadersTestsEfectos.cpp
     ${FUNSHI_TESTS_CI_DIR}/ShadersTestsEfectos2.cpp
 )
