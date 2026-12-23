@@ -2206,9 +2206,11 @@ GameScene → coordina todos los subsistemas del frame
   установщик: без этой компоновки сбой, проявляющийся только с Visual Studio
   (например, символ, имя которого зависит от *class-key* типа), обнаружился бы
   при публикации, когда исправление требует переделывать тег.
-- Кэши сборки в CI: Ubuntu использует sccache, а Windows (MSVC) — ccache под
-  видом `cl.exe` (действие `.github/actions/ccache-msvc`, с `CMAKE_VS_GLOBALS` и
-  `-DFUNSHI_MSVC_MP=OFF`). Версия движка находится в генерируемом заголовке
+- Кэши сборки в CI: Ubuntu использует sccache, а Windows (MSVC) — ccache:
+  `ci.yml` собирает через Ninja (окружение из `vcvars64.bat`) с ccache в
+  `CMAKE_<LANG>_COMPILER_LAUNCHER`, а `release.yml` — через MSBuild с ccache под
+  видом `cl.exe` (`CMAKE_VS_GLOBALS`). Оба получают его действием
+  `.github/actions/ccache-msvc` и используют `-DFUNSHI_MSVC_MP=OFF`. Версия движка находится в генерируемом заголовке
   `VersionMotor.h` (из `src/VersionMotor.h.in`), а не в глобальном определении:
   смена версии перекомпилирует только файлы, которые его включают. CMake
   прерывает конфигурацию, если файл использует `FUNSHI_VERSION_STR` без этого

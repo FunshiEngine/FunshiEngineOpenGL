@@ -2311,9 +2311,11 @@ GameScene → coordina todos los subsistemas del frame
   Visual Studio auftritt (zum Beispiel ein Symbol, dessen Name vom *Class-Key*
   des Typs abhängt), erst beim Veröffentlichen entdeckt, wenn seine Behebung
   erzwingt, den Tag neu zu erstellen.
-- Build-Caches der CI: Ubuntu nutzt sccache und Windows (MSVC) nutzt ccache, das
-  sich als `cl.exe` ausgibt (Action `.github/actions/ccache-msvc`, mit
-  `CMAKE_VS_GLOBALS` und `-DFUNSHI_MSVC_MP=OFF`). Die Engine-Version steht im
+- Build-Caches der CI: Ubuntu nutzt sccache und Windows (MSVC) nutzt ccache:
+  `ci.yml` baut mit Ninja (Umgebung aus `vcvars64.bat`) und ccache als
+  `CMAKE_<LANG>_COMPILER_LAUNCHER`, `release.yml` mit MSBuild und ccache, das
+  sich als `cl.exe` ausgibt (`CMAKE_VS_GLOBALS`). Beide holen es mit der Action
+  `.github/actions/ccache-msvc` und nutzen `-DFUNSHI_MSVC_MP=OFF`. Die Engine-Version steht im
   generierten Header `VersionMotor.h` (aus `src/VersionMotor.h.in`) statt in
   einer globalen Definition: Ein Versionswechsel kompiliert nur die Dateien neu,
   die ihn einbinden. CMake bricht die Konfiguration ab, wenn eine Datei

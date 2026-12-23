@@ -2186,9 +2186,11 @@ GameScene → coordina todos los subsistemas del frame
   essa linkagem, uma falha que só aparece com o Visual Studio (por exemplo, um
   símbolo cujo nome depende do *class-key* do tipo) é descoberta ao publicar,
   quando corrigi-la obriga a refazer a tag.
-- Caches de compilação da CI: o Ubuntu usa sccache e o Windows (MSVC) usa ccache
-  se passando por `cl.exe` (ação `.github/actions/ccache-msvc`, com
-  `CMAKE_VS_GLOBALS` e `-DFUNSHI_MSVC_MP=OFF`). A versão do motor fica no
+- Caches de compilação da CI: o Ubuntu usa sccache e o Windows (MSVC) usa
+  ccache: em `ci.yml` compila com Ninja (ambiente de `vcvars64.bat`) e ccache
+  como `CMAKE_<LANG>_COMPILER_LAUNCHER`, e em `release.yml` com MSBuild e ccache
+  se passando por `cl.exe` (`CMAKE_VS_GLOBALS`). Os dois o baixam com a ação
+  `.github/actions/ccache-msvc` e usam `-DFUNSHI_MSVC_MP=OFF`. A versão do motor fica no
   cabeçalho gerado `VersionMotor.h` (a partir de `src/VersionMotor.h.in`) e não
   em uma definição global: mudar de versão recompila só os arquivos que o
   incluem. O CMake interrompe a configuração se um arquivo usa
