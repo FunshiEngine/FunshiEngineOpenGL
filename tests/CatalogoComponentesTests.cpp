@@ -372,11 +372,13 @@ void unicidadComponentesYColliders() {
         return n;
     };
 
-    // Solo Script, InterfaceComponent e InterfazGrafica permiten multiples.
+    // Solo Script, InterfaceComponent, InterfazGrafica y EfectoPantalla (varios
+    // efectos en el mismo objeto o zona) permiten multiples.
     for (const DescriptorComponente& d : cat.descriptores()) {
         const bool esperado = d.nombre == "Script" ||
                               d.nombre == "InterfaceComponent" ||
-                              d.nombre == "InterfazGrafica";
+                              d.nombre == "InterfazGrafica" ||
+                              d.nombre == "EfectoPantalla";
         CHECK(d.permiteMultiples == esperado,
               "permiteMultiples coincide con la politica para " + d.nombre);
     }

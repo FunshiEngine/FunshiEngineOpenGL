@@ -41,7 +41,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 33;
+constexpr int versionRuntimeScript = 34;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -730,6 +730,24 @@ struct ScriptServices {
         void (*cb)(void* datos, const char* clave),
         void (*liberar)(void* datos), void* datos);
     bool (*partidaDesuscribirCambio)(std::uint64_t id);
+
+    // --- v28 (runtime v34): efectos de pantalla (postproceso) ---
+    // Prende, funde o apaga un efecto. `nombre` es la ruta de un fragment del
+    // proyecto terminada en .frag o .glsl (relativa a la raiz de assets).
+    // `intensidad` va de 0 (apagado) a 1; `segundos` es el tiempo para
+    // llegar a ella (0 = de una vez). Devuelve false si el nombre no es un
+    // fragment. Solo se ven en el juego, no en la vista del editor, y se
+    // apagan al detener la partida o cambiar de escena.
+    bool (*fijarEfectoPantalla)(const char* nombre, float intensidad,
+                                float segundos);
+    // Intensidad actual del efecto (0 si esta apagado).
+    float (*efectoPantalla)(const char* nombre);
+    // Uno de los cuatro parametros del efecto (indice 0 a 3: x y z w de
+    // uParametros en el shader). Se puede fijar antes de prenderlo.
+    bool (*fijarParametroEfectoPantalla)(const char* nombre, int indice,
+                                         float valor);
+    // Apaga todos los efectos de una vez.
+    void (*quitarEfectosPantalla)();
 
     // Version de la tabla (siempre al final).
     int version;

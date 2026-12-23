@@ -40,6 +40,8 @@
 18. [エディターの Mod（.fmod）](#18-エディターの-modfmod)
 19. [シーン検査 API](#19-シーン検査-api)
 20. [パーティクルとエフェクト](#20-パーティクルとエフェクト)
+21. [ネイティブのゲーム UI（Canvas）](#21-ネイティブのゲーム-uicanvas)
+22. [画面エフェクト](#22-画面エフェクト)
 
 ---
 
@@ -1517,6 +1519,10 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 | `servicios->interfazNativaEstablecerTexto(iface,id,texto)` (v9) | `bool (void*, const char*, const char*)` | その識別子を持つウィジェットのテキストを変える。その識別子のウィジェットがなければ `false` |
 | `servicios->interfazNativaEstablecerVisibleWidget(iface,id,visible)` (v9) | `bool (void*, const char*, bool)` | ウィジェットを表示／非表示にする。その識別子のウィジェットがなければ `false` |
 | `servicios->interfazNativaBotonPulsado(iface,id)` (v9) | `bool (void*, const char*)` | 現在のフレームでそのボタンがクリックされたか（押下エッジ） |
+| `servicios->fijarEfectoPantalla(ruta,intensidad,segundos)` (v28) | `bool (const char*, float, float)` | プロジェクトの `.frag`/`.glsl` のパス、強度 0..1、到達までの秒数（0 = 即時）。シミュレーション中でない場合やパスがシェーダーでない場合は `false`（22 節） |
+| `servicios->efectoPantalla(ruta)` (v28) | `float (const char*)` | エフェクトの現在の強度（オフなら 0） |
+| `servicios->fijarParametroEfectoPantalla(ruta,indice,valor)` (v28) | `bool (const char*, int, float)` | エフェクトの `uParametros[indice]`（0〜3）を設定。エフェクトがまだオンでなくても値は保持されます |
+| `servicios->quitarEfectosPantalla()` (v28) | `void ()` | スクリプトのエフェクトをすべてオフにします |
 
 マウスの移動量はフレームの間に累積され、次のフレームに移るときにリセットされます。
 ゲーム中と、デバッグ中にカーソルがロックされているときに取得されます。シミュレーション
@@ -1692,6 +1698,7 @@ Java からも C++ と同じオブジェクト操作とシーンのサービス�
 | プレハブ | `Nativo.instanciarPrefab(nombre, padre)`、`Nativo.listarPrefabs()`（`String[]` を返す） |
 | Web インターフェース（HUD） | `Nativo.interfazDeObjeto(nombre)`（不透明なハンドル、存在しなければ `0`）、`Nativo.interfazActiva(iface)`、`Nativo.interfazEstablecerActiva(iface, activa)`、`Nativo.interfazEstablecerEstado(iface, json)`、`Nativo.interfazEstablecerValor(iface, ruta, valorJson)`、`Nativo.interfazValor(iface, ruta)`（JSON テキストまたは `null`） |
 | ネイティブインターフェース（エンジンの HUD） | `Nativo.interfazNativaDeObjeto(nombre)`（不透明なハンドル、存在しなければ `0`）、`Nativo.interfazNativaVisible(iface)`、`Nativo.interfazNativaEstablecerVisible(iface, visible)`、`Nativo.interfazNativaEstablecerTexto(iface, id, texto)`、`Nativo.interfazNativaEstablecerVisibleWidget(iface, id, visible)`、`Nativo.interfazNativaBotonPulsado(iface, id)`（このフレームでそのボタンが押されたら `true`） |
+| 画面エフェクト (v28) | `Nativo.fijarEfectoPantalla(ruta, intensidad, segundos)` (シェーダーのパス、強度、秒数。22 節を参照), `Nativo.efectoPantalla(ruta)`, `Nativo.fijarParametroEfectoPantalla(ruta, indice, valor)`, `Nativo.quitarEfectosPantalla()` |
 | キーボード | `Nativo.teclaSostiene`、`teclaPresionada`、`teclaSoltada` |
 | マウス | `Nativo.deltaMouseX`、`Nativo.deltaMouseY`（フレームあたりのピクセル） |
 
@@ -2388,5 +2395,108 @@ null ハンドルを許容し（何もしない）、その名前の要素がな
   選択し、ドラッグすると Canvas の平面上で動きます。Ctrl+Z で元に戻せます。
   空いた場所をクリックすると Canvas を選択します。ビューには Canvas と選択中の
   要素の輪郭が表示されます。
+
+---
+
+## 22. 画面エフェクト
+
+画面エフェクトは、プロジェクトのフラグメントシェーダー（`.frag` または
+`.glsl`）を、描画済みのシーン画像に適用するものです。ビネット、色調、スロー
+モーション、ノイズ、ぼかしなど、シェーダーが行うことなら何でもできます。
+エンジンには独自のエフェクトは含まれていません。含まれるのは、エフェクトを
+適用するチェーン、シーンに配置するコンポーネント、そしてエフェクトを書く
+ためのワークスペースです。
+
+### 22.1 EfectoPantalla コンポーネント
+
+ほかのコンポーネントと同じように追加します（**コンポーネントを追加** →
+**EfectoPantalla**）。1 つのオブジェクトに複数付けられます。
+
+- **シェーダー**：プロジェクトのフラグメント（エクスプローラーからドラッグ）。
+- **カメラモード**：選んだ **カメラ**（またはゲームのアクティブカメラ）で常に
+  表示されます。
+- **ゾーンモード**：オブジェクトを中心とする、指定した **サイズ** の
+  **ボックス** または **球** の中にカメラがあるときに表示されます。ゾーンは
+  Transform に合わせて回転・拡大縮小します。**ブレンド距離**：ゾーンの外側で、
+  エフェクトが徐々に現れる距離（単位）。
+- **強度**（0〜1）、**フェードイン** と **フェードアウト**（秒）。
+- **順序**：小さい順に適用されます。**優先度**：2 つのゾーンが同じシェーダーを
+  使う場合、優先度の高いほうが使われます。
+- **エディターでプレビュー**：シーンビューにもエフェクトを表示します。
+- **パラメーター**：Inspector はシェーダーが宣言した `uniform` を読み取り、
+  編集できるように表示します（float、vec2、vec3、vec4、色、テクスチャ）。
+  コメントに `color` という語がある `vec4` は色として編集します。シェーダーが
+  変わると、リストは自動で更新されます。
+
+スクリプトのエフェクトは、コンポーネントのエフェクトの後に適用されます。
+
+### 22.2 エフェクトの書き方
+
+フラグメントは `efecto_comun` をインクルードします。これが画像と補助関数を
+提供します。`uIntensidad` は 0〜1 の値です。フェードが機能するよう、エフェクト
+はこの値で元の画像と混ぜてください。
+
+```glsl
+#version 330 core
+#include "efecto_comun"
+
+uniform vec4 uTinte;  // color del tinte
+uniform float uVineta;
+
+void main() {
+    vec3 original = muestra(vUv);
+    vec3 conEfecto = original * uTinte.rgb * vineta(vUv, uVineta);
+    FragColor = vec4(mix(original, conEfecto, uIntensidad), 1.0);
+}
+```
+
+- 入力：`vUv`（0〜1 の座標）、`uEscena`（画像）、`uResolucion`（ピクセル）、
+  `uTiempo`（ゲーム秒）、`uTiempoEfecto`（エフェクトが表示されてからの秒数）、
+  `uIntensidad`、`uParametros`（スクリプトが設定する vec4）。
+- 補助関数：`muestra(uv)`、`luminancia(color)`、`azar(p)`、`ruido(p)`、
+  `ruidoFractal(p)`、`desenfoque(uv, radio)`、`distanciaCentro(uv)`、
+  `vineta(uv, fuerza)`、`cuadroCine()`。
+- ファイルを保存すると、Play 中のゲームが自動で再読み込みします。コンパイル
+  できない場合、そのエフェクトはスキップされ、エラーはコンソールに出ます。
+  Efectos ワークスペースでは入力中にエラーが表示されます。
+
+### 22.3 Efectos ワークスペース
+
+**Efectos** タブ（`Ctrl+4`）はシェーダーの作業場です：
+
+- 左側：プロジェクトの `.frag` と `.glsl`、そしてテンプレートから
+  `Efectos/<名前>.frag` を作る **新しいエフェクト**。
+- 中央：GLSL ハイライト付きのフラグメント。**保存** または `Ctrl+S`。
+  コンパイルエラーはコードの下に表示されます。
+- 右側：ライブプレビュー。テストパターンまたはプロジェクトの **テスト画像** に
+  エフェクトを適用し、強度、`uParametros`、時間（一時停止可）、シェーダーの
+  パラメーターを調整できます。保存しなくても、入力に合わせて再コンパイル
+  されます。
+- **選択中のオブジェクトに追加** は、そのシェーダーと試した値を持つ
+  `EfectoPantalla` を、シーンで選択中のオブジェクトに追加します（`Ctrl+Z` で
+  元に戻せます）。
+
+### 22.4 スクリプトから
+
+スクリプトはコンポーネントなしでエフェクトをオン・オフ・調整できます。パスは
+プロジェクトフォルダーからの相対パスです。ゲーム中のみ表示され、シミュレー
+ションを止めると取り除かれます。
+
+```cpp
+// C++：0.2 秒でフェードインし、0.5 秒でフェードアウト
+fijarEfectoPantalla("Efectos/lento.frag", 1.0f, 0.2f);
+fijarParametroEfectoPantalla("Efectos/lento.frag", 0, 0.8f);  // uParametros.x
+fijarEfectoPantalla("Efectos/lento.frag", 0.0f, 0.5f);
+```
+
+```java
+// Java
+Nativo.fijarEfectoPantalla("Efectos/lento.frag", 1.0f, 0.2f);
+float ahora = Nativo.efectoPantalla("Efectos/lento.frag");
+Nativo.quitarEfectosPantalla();
+```
+
+関数は 13.4 節（C++）と 15.2 節（Java）のサービス表にあります。Kotlin と
+Rust にも同じ関数があります（`fijarEfectoPantalla`、`fijar_efecto_pantalla`）。
 
 ---
