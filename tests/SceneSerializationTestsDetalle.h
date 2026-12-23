@@ -244,6 +244,7 @@ void mostrarTodoEnRaizDeEscena();
 void undoSobreviveGuardarYRestaurarSnapshot();
 void creacionContextualEnJerarquia();
 void consolaScriptsPersisteEnRegistro();
+void materialDobleCaraIdaYVuelta();
 void scriptConservaReferenciasObjetoAlGuardar();
 void autoIndentacionEditorTexto();
 void colliderSoloConRigidBodyYCheckboxes();

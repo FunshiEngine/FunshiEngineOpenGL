@@ -326,6 +326,16 @@ public:
     virtual bool supportsWireframe() const { return false; }
     virtual void setWireframeEnabled(bool /*enabled*/) {}
 
+    // --- Caras traseras ----------------------------------------------------
+    // Descarte de las caras traseras (GL_CULL_FACE con GL_BACK) y sentido del
+    // frente: antihorario por defecto, horario para un objeto con escala
+    // negativa (invierte el orden de sus vertices en pantalla). El dibujo de
+    // mallas los prende por llamada y los apaga al terminar; el resto (sprites,
+    // tilemaps, particulas, interfaz, cielo) dibuja con el estado apagado.
+    // No hacen nada en un backend que no los implemente.
+    virtual void setDescarteCarasTraseras(bool /*activo*/) {}
+    virtual void setFrenteHorario(bool /*horario*/) {}
+
     // --- Lectura de la ventana (capturas) -------------------------------------
     // Lee el framebuffer por defecto (lo que se va a mostrar en la ventana) en
     // RGBA8, con la fila 0 abajo como glReadPixels. Se llama antes del swap. Un

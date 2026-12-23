@@ -292,6 +292,8 @@ Kanten zeichnen kann.
 
 **Projektleistung** (Menü Projekt) bündelt die Leistungsschalter des Spiels: ein Profil (niedrig, mittel, hoch oder benutzerdefiniert) und Kontrollkästchen für Zeichnen (nichts außerhalb der Kamera oder weit Entferntes zeichnen, minimale Bildschirmgröße, Rückseiten, Instancing, statisches Bündeln, Okklusion), Qualität (Detailstufen, Partikel in der Ferne, Animationen außerhalb der Kamera), Schatten (Entfernung, gespeicherte Schatten statischer Lichter, maximale Auflösung) und Physik (Schritte pro Sekunde, Teilschritte, Glättung, ruhende Körper schlafen lassen). **Speichern** schreibt `Memory/Rendimiento.json`, das der Export neben das Spiel kopiert. Ohne diese Datei verhält sich das Spiel wie immer. Optionen, die die Engine noch nicht anwendet, tragen den Hinweis „noch ohne Wirkung“.
 
+**Rückseiten**: Mit aktiviertem Kontrollkästchen werden die Rückseiten der Modelle nicht gezeichnet (fast die Hälfte der Dreiecke). Neue Projekte haben es aktiviert, bestehende deaktiviert, damit sie gleich aussehen. Ein Material mit **Doppelseitig** (Kontrollkästchen des Materials) zeichnet trotzdem beide Seiten: für Blätter, Stoff oder Flächen, die von beiden Seiten zu sehen sind. Hat ein Modell umgedrehte Flächen (es wäre von innen zu sehen), warnt die Konsole beim Laden.
+
 | Taste / Aktion | Funktion |
 |---|---|
 | `W` `A` `S` `D` | Die freie Kamera des Editors bewegen (normalisierte Diagonalen). Nur im Bearbeitungs- oder Debug-Modus, mit ausgeblendeten Oberflächen (`E`) oder gedrückter rechter Maustaste über dem Viewport |

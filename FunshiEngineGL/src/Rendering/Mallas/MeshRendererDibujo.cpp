@@ -18,6 +18,10 @@
 */
 #include "MeshRendererDetalle.h"
 
+#include <glm/matrix.hpp>
+
+#include "../../Configuracion/ConfigRendimiento.h"
+
 namespace {
 
 bool matrizFinita(const glm::mat3& m) {
@@ -138,6 +142,18 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
         return false;
     }
 
+    // Caras traseras (Rendimiento.json: dibujado.descarteCarasTraseras): se
+    // descartan salvo en un material doble cara. Con escala negativa el orden
+    // de los vertices en pantalla se invierte y el frente pasa a ser horario.
+    const bool descarteTraseras =
+        ConfigRendimiento::actual().dibujado.descarteCarasTraseras;
+    backend.setFrenteHorario(descarteTraseras &&
+                             glm::determinant(glm::mat3(model)) < 0.0f);
+    auto carasDe = [&backend, descarteTraseras](const IMaterial* material) {
+        backend.setDescarteCarasTraseras(descarteTraseras &&
+                                         !(material && material->esDobleCara()));
+    };
+
     // Malla con regiones (materiales por parte): cada region se dibuja con su
     // material, en el rango de indices que le corresponde. Sin regiones, la
     // malla entera se dibuja de una vez con el material del objeto.
@@ -146,6 +162,7 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
         aplicarMaterial(contexto, material);
         aplicarTexturas(material, mesh);
         enlazarTexturasSombra();
+        carasDe(material);
         gpu->draw();
     } else {
         for (const SubMalla& region : mesh->subMallas) {
@@ -154,10 +171,13 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
             aplicarMaterial(contexto, material);
             aplicarTexturas(material, mesh);
             enlazarTexturasSombra();
+            carasDe(material);
             gpu->draw(region.indiceInicio, region.indiceCantidad);
         }
     }
 
+    backend.setDescarteCarasTraseras(false);
+    backend.setFrenteHorario(false);
     backend.setBlendEnabled(false);
     ShaderProgram::unbind(backend);
     return true;

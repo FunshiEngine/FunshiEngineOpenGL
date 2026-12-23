@@ -45,6 +45,9 @@ private:
     std::string specularMapPath_;
     std::string normalMapPath_;
     std::string emissionMapPath_;
+    // Doble cara: sus caras traseras se dibujan aunque el proyecto tenga
+    // prendido el descarte de caras traseras (Rendimiento.json).
+    bool dobleCara_ = false;
 
     // Lee un path de textura del stream con tope de longitud (formato v2).
     void leerPathTextura(std::ifstream* file, std::string& out);
@@ -88,5 +91,8 @@ public:
     bool hasSpecularMap() const override { return !specularMapPath_.empty(); }
     bool hasNormalMap() const override { return !normalMapPath_.empty(); }
     bool hasEmissionMap() const override { return !emissionMapPath_.empty(); }
+
+    bool esDobleCara() const override { return dobleCara_; }
+    void setDobleCara(bool valor) { dobleCara_ = valor; }
 };
 #endif
