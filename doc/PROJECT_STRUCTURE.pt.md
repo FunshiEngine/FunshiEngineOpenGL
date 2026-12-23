@@ -1287,7 +1287,7 @@ Tolerante a arquivos ausentes ou corrompidos: os padrões ficam em
     `kIntervaloEscritura` (250 ms); `guardarGeneral()` (Ctrl+S, saída, reset)
     grava o pendente sem esperar.
   - O layout `imgui.ini` também é salvo junto ao projeto (não no CWD).
-- `Proyects/<projeto>/Memory/Rendimiento.json`: interruptores de desempenho do jogo (perfil, desenho, qualidade, sombras e física), editados na janela **Desempenho do projeto**. `Configuracion/ConfigRendimiento.h` (sem GL, header-only) o lê e escreve de forma atômica, limita cada valor à sua faixa e conserva as chaves que não conhece. O editor o carrega ao abrir o projeto e o jogo exportado a partir de `Data/Rendimiento.json` (os exportadores de desktop e Android o copiam). Sem o arquivo, os valores reproduzem o comportamento de sempre. O resto do motor o lê com `ConfigRendimiento::actual()`.
+- `Proyects/<projeto>/Memory/Rendimiento.json`: interruptores de desempenho do jogo (perfil, desenho, qualidade, sombras e física), editados na janela **Desempenho do projeto**. `Configuracion/ConfigRendimiento.h` (sem GL, header-only) o lê e escreve de forma atômica, limita cada valor à sua faixa e conserva as chaves que não conhece. O editor o carrega ao abrir o projeto e o jogo exportado a partir de `Data/Rendimiento.json` (os exportadores de desktop e Android o copiam). Sem o arquivo, os valores reproduzem o comportamento de sempre. O resto do motor o lê com `ConfigRendimiento::actual()`. Descarte de faces de trás (`dibujado.descarteCarasTraseras`): `MeshRendererDibujo` liga `GL_CULL_FACE` por desenho, exceto em materiais de dupla face (`IMaterial::esDobleCara()`, salvo como Material v4 `FMtD`; sem dupla face continua sendo escrito v3 `FMtC`), e inverte a frente com escala negativa. `ProjectManager` cria os projetos novos com o descarte ligado, e `AssimpMeshLoader` avisa se a maioria das faces de um modelo está invertida (`Mesh::proporcionCarasInvertidas()`).
 - Pasta de um projeto: `Proyects/<projeto>/` com `Memory/` (cena, configuração
   do projeto e `imgui.ini`) e a raiz de assets `src<projeto>/` (meshes,
   texturas, materiais e as pastas de assets que o usuário criar: os perfis de
@@ -2183,6 +2183,17 @@ GameScene → coordina todos los subsistemas del frame
   essa linkagem, uma falha que só aparece com o Visual Studio (por exemplo, um
   símbolo cujo nome depende do *class-key* do tipo) é descoberta ao publicar,
   quando corrigi-la obriga a refazer a tag.
+- Caches de compilação da CI: o Ubuntu usa sccache e o Windows (MSVC) usa ccache
+  se passando por `cl.exe` (ação `.github/actions/ccache-msvc`, com
+  `CMAKE_VS_GLOBALS` e `-DFUNSHI_MSVC_MP=OFF`). A versão do motor fica no
+  cabeçalho gerado `VersionMotor.h` (a partir de `src/VersionMotor.h.in`) e não
+  em uma definição global: mudar de versão recompila só os arquivos que o
+  incluem. O CMake interrompe a configuração se um arquivo usa
+  `FUNSHI_VERSION_STR` sem incluí-lo. `release.yml` não remonta uma árvore que
+  já montou (`release-ok-<huella>`) nem repete os testes no push de um código
+  que já passou na CI (`ci-ok-<huella>`). `limpiar-caches.yml` apaga os caches
+  que nenhuma execução consegue ler: os de PRs fechados, ramos apagados, tags
+  publicadas e as cópias antigas de uma mesma família.
 - O *class-key* (`class` ou `struct`) com que um tipo é declarado faz parte do
   nome do símbolo no MSVC: uma declaração antecipada com um key e a definição
   com o outro geram dois símbolos distintos e a linkagem falha com `LNK2019`

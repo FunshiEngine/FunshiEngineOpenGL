@@ -1188,7 +1188,7 @@ Mod のキーになります。`ImGui::Begin` は `WindowNames::titulo(nombre)` 
     `kIntervaloEscritura`（250 ms）ごとに最大 1 回だけ書き込みます。`guardarGeneral()`
     （Ctrl+S、終了、リセット）は待たずに保留分を書き出します。
   - レイアウトの `imgui.ini` もプロジェクトの隣に保存します（CWD ではありません）。
-- `Proyects/<プロジェクト>/Memory/Rendimiento.json`：ゲームのパフォーマンス設定（プロファイル、描画、品質、影、物理）。**プロジェクトのパフォーマンス** ウィンドウで編集します。`Configuracion/ConfigRendimiento.h`（GL なし、ヘッダーのみ）が読み込みとアトミックな書き込みを行い、各値を範囲内に収め、知らないキーは保持します。エディターはプロジェクトを開くときに、エクスポートされたゲームは `Data/Rendimiento.json` から読み込みます（デスクトップと Android のエクスポーターがコピーします）。ファイルがなければ従来どおりの動作になります。エンジンの他の部分は `ConfigRendimiento::actual()` で参照します。
+- `Proyects/<プロジェクト>/Memory/Rendimiento.json`：ゲームのパフォーマンス設定（プロファイル、描画、品質、影、物理）。**プロジェクトのパフォーマンス** ウィンドウで編集します。`Configuracion/ConfigRendimiento.h`（GL なし、ヘッダーのみ）が読み込みとアトミックな書き込みを行い、各値を範囲内に収め、知らないキーは保持します。エディターはプロジェクトを開くときに、エクスポートされたゲームは `Data/Rendimiento.json` から読み込みます（デスクトップと Android のエクスポーターがコピーします）。ファイルがなければ従来どおりの動作になります。エンジンの他の部分は `ConfigRendimiento::actual()` で参照します。 裏面カリング（`dibujado.descarteCarasTraseras`）: `MeshRendererDibujo` は描画ごとに `GL_CULL_FACE` を有効にします。ただし両面マテリアル（`IMaterial::esDobleCara()`。Material v4 `FMtD` として保存され、両面でなければ従来どおり v3 `FMtC` で書き込まれます）は除き、負のスケールでは表面の向きを反転します。`ProjectManager` は新しいプロジェクトをカリング有効で作成し、`AssimpMeshLoader` はモデルの面の大半が裏返っていると警告します（`Mesh::proporcionCarasInvertidas()`）。
 - プロジェクトのフォルダー：`Proyects/<プロジェクト>/` に `Memory/`（シーン、プロジェクトの設定、
   `imgui.ini`）と、アセットのルート `src<プロジェクト>/`（メッシュ、テクスチャ、マテリアル、
   ユーザーが作るアセットのフォルダー。エフェクトのウィンドウで生成したエフェクトプロファイルは
@@ -1897,6 +1897,16 @@ GameScene → coordina todos los subsistemas del frame
   ビルドし、**リンク** します。インストーラーを公開するジョブがしていることと同じです。この
   リンクがないと、Visual Studio でだけ起きる失敗（例：型の *class-key* によって名前が変わる
   シンボル）が公開時に見つかり、修正のためにタグを作り直す羽目になります。
+- CI のビルドキャッシュ: Ubuntu は sccache、Windows（MSVC）は `cl.exe` になりすました
+  ccache を使います（アクション `.github/actions/ccache-msvc`、`CMAKE_VS_GLOBALS` と
+  `-DFUNSHI_MSVC_MP=OFF` 付き）。エンジンのバージョンはグローバル定義ではなく、
+  生成ヘッダー `VersionMotor.h`（`src/VersionMotor.h.in` から）にあります。バージョンを
+  変えても再コンパイルされるのはそれをインクルードするファイルだけです。
+  `FUNSHI_VERSION_STR` をインクルードなしで使うファイルがあると CMake は構成を止めます。
+  `release.yml` はすでにビルドしたツリーを再ビルドせず（`release-ok-<huella>`）、CI を
+  通過済みのコードの push ではテストを繰り返しません（`ci-ok-<huella>`）。
+  `limpiar-caches.yml` はどの実行からも読めないキャッシュを削除します。閉じた PR、
+  削除したブランチ、公開済みのタグのもの、同じ系統の古いコピーです。
 - 型を宣言するときの *class-key*（`class` または `struct`）は MSVC ではシンボル名の一部です。
   一方のキーによる前方宣言と他方のキーによる定義は別々の 2 つのシンボルになり、コードが同じでも
   リンクが `LNK2019` で失敗します（GCC と Clang は無視します）。そのためビルドは警告を出し、その

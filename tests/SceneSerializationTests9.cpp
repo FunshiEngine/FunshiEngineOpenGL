@@ -686,6 +686,7 @@ int main() {
     sensoresPorBarridoComoTodosContraTodos();
     syncFisicaSalteaSoloSiNadaCambio();
     fisicaUsaLaConfiguracionDelProyecto();
+    materialDobleCaraIdaYVuelta();
     scriptConservaReferenciasObjetoAlGuardar();
     autoIndentacionEditorTexto();
     colliderSoloConRigidBodyYCheckboxes();

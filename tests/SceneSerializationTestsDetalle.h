@@ -251,6 +251,7 @@ void consolaScriptsPersisteEnRegistro();
 void sensoresPorBarridoComoTodosContraTodos();
 void syncFisicaSalteaSoloSiNadaCambio();
 void fisicaUsaLaConfiguracionDelProyecto();
+void materialDobleCaraIdaYVuelta();
 void scriptConservaReferenciasObjetoAlGuardar();
 void autoIndentacionEditorTexto();
 void colliderSoloConRigidBodyYCheckboxes();

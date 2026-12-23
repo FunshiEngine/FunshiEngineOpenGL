@@ -19,8 +19,10 @@
 #include "ProjectManager.h"
 #include "Proyecto/ArchivoProyecto.h"
 #include "Proyecto/RegistroProyectos.h"
+#include "ConfigRendimiento.h"
 
 #include <filesystem>
+#include <iostream>
 #include <algorithm>
 
 namespace {
@@ -287,6 +289,19 @@ bool ProjectManager::crearProyectoNuevo(const std::string& nombre,
         revertir();
         error = std::make_error_code(std::errc::io_error);
         return false;
+    }
+
+    // Un proyecto nuevo arranca con el descarte de caras traseras prendido
+    // (ahorra casi la mitad de los triangulos). Los proyectos existentes no
+    // tienen este archivo y quedan con el valor por defecto (apagado): se ven
+    // igual que antes. Si no se puede escribir, el proyecto sirve igual.
+    ConfigRendimiento rendimiento;
+    rendimiento.dibujado.descarteCarasTraseras = true;
+    std::string errorRendimiento;
+    if (!rendimiento.guardar(
+            (proyecto / "Memory" / ConfigRendimiento::kNombreArchivo).string(),
+            &errorRendimiento)) {
+        std::cerr << "[Proyecto] " << errorRendimiento << '\n';
     }
     return true;
 }

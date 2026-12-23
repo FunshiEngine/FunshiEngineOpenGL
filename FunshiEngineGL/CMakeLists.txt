@@ -20,10 +20,32 @@ set(FUNSHI_VERSION_COMMA "${FUNSHI_VERSION_COMMA},0")
 # Versión del motor compilada en los binarios (además de la de caché de
 # CMake). El sistema de mods la lee desde código para validar el campo
 # versionMotor del manifiesto, que expresa un rango contra esta versión;
-# por eso tiene que existir en tiempo de compilación. Definición global
-# (no PUBLIC de un target): la consumen la librería del motor, la librería
-# de mods y los targets de test, que se compilan también con BUILD_ENGINE=OFF.
-add_compile_definitions(FUNSHI_VERSION_STR="${FUNSHI_VERSION}")
+# por eso tiene que existir en tiempo de compilación.
+# Va en una cabecera generada (FUNSHI_VERSION_STR en VersionMotor.h) y no en
+# una definición de compilación: una definición entra en la línea de TODOS los
+# archivos y cada cambio de versión recompilaba el motor entero (y vaciaba la
+# caché de compilación del CI). configure_file no reescribe la cabecera si no
+# cambió. El directorio se agrega a todo este CMakeLists (lo ven también las
+# pruebas que compilan esos .cpp sueltos) y va PUBLIC en las bibliotecas que la
+# usan, para quien las consume con add_subdirectory (CLI, juego exportado).
+set(FUNSHI_GENERADO_DIR "${CMAKE_CURRENT_BINARY_DIR}/generado")
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/src/VersionMotor.h.in"
+               "${FUNSHI_GENERADO_DIR}/VersionMotor.h" @ONLY)
+include_directories("${FUNSHI_GENERADO_DIR}")
+# Guardia: un archivo que usa FUNSHI_VERSION_STR sin incluir la cabecera caería
+# en silencio a su valor de reserva ("0.0.0").
+file(GLOB_RECURSE _funshi_fuentes_version
+     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h")
+foreach(_fuente IN LISTS _funshi_fuentes_version)
+    # Uso en codigo: la macro sin "/" antes en la linea (excluye comentarios).
+    file(STRINGS "${_fuente}" _usa REGEX "^[^/]*FUNSHI_VERSION_STR")
+    if(_usa)
+        file(STRINGS "${_fuente}" _incluye REGEX "#include \"VersionMotor.h\"")
+        if(NOT _incluye)
+            message(FATAL_ERROR "${_fuente} usa FUNSHI_VERSION_STR sin #include \"VersionMotor.h\"")
+        endif()
+    endif()
+endforeach()
 
 # Configuración básica
 set(CMAKE_CXX_STANDARD 17)
@@ -119,7 +141,7 @@ add_library(funshi_project_core STATIC
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/Configuracion/UbicacionMotor.cpp)
 target_include_directories(funshi_project_core PUBLIC ${SRC_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/External)
+    ${CMAKE_CURRENT_SOURCE_DIR}/External "${FUNSHI_GENERADO_DIR}")
 target_link_libraries(funshi_project_core PUBLIC funshi_localizacion)
 
 add_library(funshi_diagnostics_core STATIC
@@ -192,7 +214,7 @@ if(NOT TARGET funshi_escena)
         include(FetchContent)
         FetchContent_Declare(funshi_escena
             GIT_REPOSITORY https://github.com/FunshiEngine/FunshiEngineSceneSerialization.git
-            GIT_TAG 330add64d61fadde162e98633e4c85e8e6479fdd)
+            GIT_TAG 3b1a13f70f747d3b096493972bab98b668aae5dd)
         FetchContent_MakeAvailable(funshi_escena)
     endif()
 endif()
@@ -552,8 +574,8 @@ if(BUILD_ENGINE)
     # para el add_subdirectory del proyecto de exportacion sin deducirla de
     # rutas relativas al proyecto (que apuntan a FunshiEngine-DATA/, no al engine).
     target_compile_definitions(funshi_engine
-        PUBLIC FUNSHI_ENGINE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
-               FUNSHI_VERSION_STR="${FUNSHI_VERSION}")
+        PUBLIC FUNSHI_ENGINE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_include_directories(funshi_engine PUBLIC "${FUNSHI_GENERADO_DIR}")
 
 # 1. Configuracion de GLFW / Android NDK
 if(ANDROID)

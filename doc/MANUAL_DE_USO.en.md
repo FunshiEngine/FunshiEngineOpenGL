@@ -279,6 +279,8 @@ and does not appear on OpenGL ES (Android), which cannot draw edges.
 
 **Project performance** (Project menu) gathers the game's performance switches: a profile (low, medium, high or custom) and checkboxes for drawing (skip what is outside the camera or far away, minimum on-screen size, back faces, instancing, static batching, occlusion), quality (levels of detail, particles far away, animations outside the camera), shadows (distance, kept shadows of static lights, maximum resolution) and physics (steps per second, substeps, smoothing, letting still bodies sleep). **Save** writes `Memory/Rendimiento.json`, which the export copies next to the game. Without that file the game behaves as always. Options the engine does not apply yet say "no effect yet".
 
+**Back faces**: with the checkbox on, the back faces of models are not drawn (almost half of the triangles). New projects have it on and existing ones off, so they still look the same. A material with **Double-sided** (Material checkbox) draws both faces anyway: use it for leaves, cloth or planes seen from both sides. If a model has flipped faces (it would look inside out), the console warns when it is loaded.
+
 | Key / action | Function |
 |---|---|
 | `W` `A` `S` `D` | Move the editor's free camera (normalized diagonals). Only in Editing or Debug, with the interfaces hidden (`E`) or the right button held on the viewport |

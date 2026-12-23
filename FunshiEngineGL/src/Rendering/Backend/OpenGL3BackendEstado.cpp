@@ -42,6 +42,12 @@ void OpenGL3Backend::applyBaseState() {
     // modelo, asi que no hay estado fijo que dejar activo.
     glEnable(GL_DEPTH_TEST);
     setDepthFunc(kDepthFuncLess);
+    // Caras: sin descarte y frente antihorario hasta que una malla lo pida.
+    glCullFace(GL_BACK);
+    descarteCaras_ = -1;
+    frenteHorario_ = -1;
+    setDescarteCarasTraseras(false);
+    setFrenteHorario(false);
 #if !defined(FUNSHI_GLES3) && !defined(__ANDROID__)
     // Activacion explicita del framebuffer multisampleado (se pidio 4x en la
     // creacion del contexto): suaviza los bordes de la geometria, incluidas las
@@ -93,6 +99,20 @@ void OpenGL3Backend::setBlendEnabled(bool enabled) {
     } else {
         glDisable(GL_BLEND);
     }
+}
+
+void OpenGL3Backend::setDescarteCarasTraseras(bool activo) {
+    const int valor = activo ? 1 : 0;
+    if (descarteCaras_ == valor) return;
+    descarteCaras_ = valor;
+    if (activo) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
+}
+
+void OpenGL3Backend::setFrenteHorario(bool horario) {
+    const int valor = horario ? 1 : 0;
+    if (frenteHorario_ == valor) return;
+    frenteHorario_ = valor;
+    glFrontFace(horario ? GL_CW : GL_CCW);
 }
 
 void OpenGL3Backend::setBlendMode(BlendMode mode) {

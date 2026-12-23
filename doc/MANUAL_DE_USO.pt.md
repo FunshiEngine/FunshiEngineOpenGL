@@ -280,6 +280,8 @@ OpenGL ES (Android), que não consegue desenhar arestas.
 
 **Desempenho do projeto** (menu Projeto) reúne os interruptores de desempenho do jogo: um perfil (baixo, médio, alto ou personalizado) e caixas de desenho (descartar o que fica fora da câmera ou longe, tamanho mínimo na tela, faces de trás, instanciamento, lote estático, oclusão), qualidade (níveis de detalhe, partículas ao longe, animações fora da câmera), sombras (distância, sombras guardadas de luzes estáticas, resolução máxima) e física (passos por segundo, subpassos, suavização, pôr para dormir corpos parados). **Salvar** escreve `Memory/Rendimiento.json`, que a exportação copia junto ao jogo. Sem esse arquivo o jogo se comporta como sempre. As opções que o motor ainda não aplica dizem «ainda sem efeito».
 
+**Faces de trás**: com a caixa marcada, as faces de trás dos modelos não são desenhadas (quase metade dos triângulos). Os projetos novos vêm com ela marcada e os existentes desmarcada, assim continuam iguais. Um material com **Dupla face** (caixa do Material) desenha as duas faces mesmo assim: serve para folhas, tecidos ou planos vistos dos dois lados. Se um modelo tiver as faces invertidas (seria visto por dentro), o console avisa ao carregá-lo.
+
 | Tecla / ação | Função |
 |---|---|
 | `W` `A` `S` `D` | Mover a câmera livre do editor (diagonais normalizadas). Só em Edição ou Depuração, com as interfaces ocultas (`E`) ou o botão direito pressionado sobre o viewport |

@@ -285,6 +285,8 @@ puede dibujar aristas.
 
 **Rendimiento del proyecto** (menú Proyecto) junta los interruptores de rendimiento del juego: un perfil (bajo, medio, alto o personalizado) y casillas de dibujado (descartar lo que queda fuera de la cámara o lejos, tamaño mínimo en pantalla, caras traseras, instanciado, lote estático, oclusión), calidad (niveles de detalle, partículas a lo lejos, animaciones fuera de cámara), sombras (distancia, sombras guardadas de luces estáticas, resolución máxima) y física (pasos por segundo, subpasos, suavizado, dormir cuerpos quietos). **Guardar** escribe `Memory/Rendimiento.json`, que la exportación copia junto al juego. Sin ese archivo el juego se comporta como siempre. Las opciones que el motor todavía no aplica dicen «todavía sin efecto».
 
+**Caras traseras**: con la casilla prendida no se dibujan las caras de atrás de los modelos (casi la mitad de los triángulos). Los proyectos nuevos la traen prendida y los existentes apagada, así se siguen viendo igual. Un material con **Doble cara** (casilla del Material) dibuja sus dos caras igual: sirve para hojas, telas o planos que se ven de los dos lados. Si un modelo tiene las caras invertidas (se vería por dentro), la consola lo avisa al cargarlo.
+
 | Tecla / accion | Funcion |
 |---|---|
 | `W` `A` `S` `D` | Mover la camara libre del editor (diagonales normalizadas). Solo en Edicion o Depuracion, con las interfaces ocultas (`E`) o el clic derecho sostenido sobre el viewport |

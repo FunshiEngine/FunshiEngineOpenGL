@@ -1340,7 +1340,7 @@ Tolerant gegenüber fehlenden oder beschädigten Dateien: Die Standardwerte
     sofort.
   - Das Layout `imgui.ini` wird ebenfalls beim Projekt gespeichert (nicht im
     CWD).
-- `Proyects/<projekt>/Memory/Rendimiento.json`: die Leistungsschalter des Spiels (Profil, Zeichnen, Qualität, Schatten und Physik), bearbeitet im Fenster **Projektleistung**. `Configuracion/ConfigRendimiento.h` (ohne GL, nur Header) liest und schreibt sie atomar, begrenzt jeden Wert auf seinen Bereich und behält unbekannte Schlüssel. Der Editor lädt sie beim Öffnen des Projekts, das exportierte Spiel aus `Data/Rendimiento.json` (die Exporter für Desktop und Android kopieren sie). Ohne Datei entsprechen die Werte dem gewohnten Verhalten. Der Rest der Engine liest sie über `ConfigRendimiento::actual()`.
+- `Proyects/<projekt>/Memory/Rendimiento.json`: die Leistungsschalter des Spiels (Profil, Zeichnen, Qualität, Schatten und Physik), bearbeitet im Fenster **Projektleistung**. `Configuracion/ConfigRendimiento.h` (ohne GL, nur Header) liest und schreibt sie atomar, begrenzt jeden Wert auf seinen Bereich und behält unbekannte Schlüssel. Der Editor lädt sie beim Öffnen des Projekts, das exportierte Spiel aus `Data/Rendimiento.json` (die Exporter für Desktop und Android kopieren sie). Ohne Datei entsprechen die Werte dem gewohnten Verhalten. Der Rest der Engine liest sie über `ConfigRendimiento::actual()`. Rückseitenentfernung (`dibujado.descarteCarasTraseras`): `MeshRendererDibujo` aktiviert `GL_CULL_FACE` pro Zeichenaufruf, außer bei doppelseitigen Materialien (`IMaterial::esDobleCara()`, gespeichert als Material v4 `FMtD`; ohne diese Option wird weiterhin v3 `FMtC` geschrieben), und dreht die Vorderseite bei negativer Skalierung um. `ProjectManager` legt neue Projekte mit aktivierter Entfernung an, und `AssimpMeshLoader` warnt, wenn die meisten Flächen eines Modells umgedreht sind (`Mesh::proporcionCarasInvertidas()`).
 - Ordner eines Projekts: `Proyects/<projekt>/` mit `Memory/` (Szene,
   Projektkonfiguration und `imgui.ini`) und der Asset-Wurzel `src<projekt>/`
   (Meshes, Texturen, Materialien und die Asset-Ordner, die der Benutzer anlegt:
@@ -2308,6 +2308,18 @@ GameScene → coordina todos los subsistemas del frame
   Visual Studio auftritt (zum Beispiel ein Symbol, dessen Name vom *Class-Key*
   des Typs abhängt), erst beim Veröffentlichen entdeckt, wenn seine Behebung
   erzwingt, den Tag neu zu erstellen.
+- Build-Caches der CI: Ubuntu nutzt sccache und Windows (MSVC) nutzt ccache, das
+  sich als `cl.exe` ausgibt (Action `.github/actions/ccache-msvc`, mit
+  `CMAKE_VS_GLOBALS` und `-DFUNSHI_MSVC_MP=OFF`). Die Engine-Version steht im
+  generierten Header `VersionMotor.h` (aus `src/VersionMotor.h.in`) statt in
+  einer globalen Definition: Ein Versionswechsel kompiliert nur die Dateien neu,
+  die ihn einbinden. CMake bricht die Konfiguration ab, wenn eine Datei
+  `FUNSHI_VERSION_STR` ohne den Header verwendet. `release.yml` baut einen
+  bereits gebauten Baum nicht erneut (`release-ok-<huella>`) und wiederholt die
+  Tests beim Push von Code, der die CI schon bestanden hat, nicht
+  (`ci-ok-<huella>`). `limpiar-caches.yml` löscht die Caches, die kein Lauf
+  lesen kann: die geschlossener PRs, gelöschter Branches, veröffentlichter Tags
+  und alte Kopien derselben Familie.
 - Der *Class-Key* (`class` oder `struct`), mit dem ein Typ deklariert wird, ist
   in MSVC Teil des Symbolnamens: Eine Vorwärtsdeklaration mit dem einen Key und
   die Definition mit dem anderen erzeugen zwei verschiedene Symbole, und das
