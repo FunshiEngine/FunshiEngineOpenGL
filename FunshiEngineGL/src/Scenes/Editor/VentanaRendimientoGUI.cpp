@@ -20,6 +20,10 @@
 
 #include <imgui.h>
 
+#include <algorithm>
+#include <cstdio>
+#include <string>
+
 #include "../../Configuracion/ConfigRendimiento.h"
 #include "../../GUI/WindowNames.h"
 #include "../../Localizacion/Localizacion.h"
@@ -42,6 +46,75 @@ void ayuda(Texto texto) {
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextDisabled("%s", tr(texto));
     ImGui::PopTextWrapPos();
+}
+
+// Capas de colision: nombres y, debajo, la matriz triangular de quien choca
+// con quien (fila i, columna j <= i). Devuelve si algo cambio.
+bool editarCapas(ConfigRendimiento::Fisica& f) {
+    bool modificado = false;
+    if (!ImGui::TreeNode(etiqueta(Texto::RendCapas).c_str())) return false;
+    ayuda(Texto::RendAyudaCapas);
+    // Sin nombres hay una sola capa (la 0); se nombra al editarla o al
+    // agregar otra, asi abrir la seccion no cambia la configuracion.
+    const int n = std::max(1, static_cast<int>(f.capas.size()));
+    auto nombreDe = [&f](int i) -> std::string {
+        if (i < static_cast<int>(f.capas.size())) return f.capas[static_cast<std::size_t>(i)];
+        return i == 0 ? std::string(tr(Texto::RendCapaPorDefecto)) : std::to_string(i);
+    };
+    auto asegurarNombres = [&f, &nombreDe](int hasta) {
+        while (static_cast<int>(f.capas.size()) < hasta)
+            f.capas.push_back(nombreDe(static_cast<int>(f.capas.size())));
+    };
+    for (int i = 0; i < n; ++i) {
+        char nombre[64] = {};
+        std::snprintf(nombre, sizeof(nombre), "%s", nombreDe(i).c_str());
+        ImGui::PushID(i);
+        ImGui::Text("%2d", i);
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(180.0f);
+        if (ImGui::InputText("##nombre", nombre, sizeof(nombre))) {
+            asegurarNombres(i + 1);
+            f.capas[static_cast<std::size_t>(i)] = nombre;
+            modificado = true;
+        }
+        // Matriz: una casilla por cada capa hasta esta.
+        for (int j = 0; j <= i; ++j) {
+            ImGui::SameLine();
+            ImGui::PushID(j);
+            bool chocan = f.chocan(i, j);
+            if (ImGui::Checkbox("##choca", &chocan)) {
+                f.fijarChocan(i, j, chocan);
+                modificado = true;
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s / %s", nombreDe(i).c_str(), nombreDe(j).c_str());
+            ImGui::PopID();
+        }
+        ImGui::PopID();
+    }
+    if (n < ConfigRendimiento::Fisica::kMaxCapas &&
+        ImGui::Button(etiqueta(Texto::RendAgregarCapa).c_str())) {
+        asegurarNombres(n);
+        f.capas.push_back(std::to_string(n));
+        modificado = true;
+    }
+    if (n > 1) {
+        ImGui::SameLine();
+        if (ImGui::Button(etiqueta(Texto::RendQuitarCapa).c_str())) {
+            // La ultima capa se va con sus pares: sus cuerpos vuelven a
+            // chocar con todo.
+            const int ultima = n - 1;
+            f.capas.pop_back();
+            f.noChocan.erase(std::remove_if(f.noChocan.begin(), f.noChocan.end(),
+                                            [ultima](const std::pair<int, int>& par) {
+                                                return par.first == ultima || par.second == ultima;
+                                            }),
+                             f.noChocan.end());
+            modificado = true;
+        }
+    }
+    ImGui::TreePop();
+    return modificado;
 }
 
 } // namespace
@@ -149,6 +222,7 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         modificado |= ImGui::Checkbox(etiqueta(Texto::RendCascoSimplificado).c_str(),
                                       &f.cascoSimplificado);
         ayuda(Texto::RendAyudaCascoSimplificado);
+        modificado |= editarCapas(f);
     }
 
     if (cambio) {

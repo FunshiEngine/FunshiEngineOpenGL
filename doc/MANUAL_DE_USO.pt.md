@@ -941,6 +941,20 @@ Detalhes que convém saber:
   MallaCollider** (ligado nos projetos novos), um casco com mais de 64 vértices
   é trocado por um aproximado de poucas faces: cerca de 15 vezes mais barato,
   com uma forma quase igual.
+- **Camadas de colisão**: cada RigidBody escolhe sua **Camada de colisão** (0 a
+  31) e em **Desempenho do projeto** (Física > Camadas de colisão) as camadas
+  recebem nome e se marca quais colidem entre si. Duas camadas desmarcadas se
+  atravessam e nem chegam a ser comparadas, então também economiza tempo. Os
+  colliders sem RigidBody e o chão invisível são da camada 0.
+- **Colisão contínua (CCD)** no RigidBody: um corpo muito rápido (uma bala) pode
+  pular de um lado ao outro de uma parede fina entre dois passos. Com
+  **Sempre** o percurso é verificado em cada passo; com **Automático**, só quando
+  avança mais de meio raio em um passo. Desligado por padrão.
+- **Pode dormir** (ligado por padrão): desligado, esse corpo nunca entra em
+  repouso mesmo parado (útil se um script o move sem tocá-lo).
+- Um RigidBody que usa camada, CCD ou não pode dormir é salvo em um formato novo
+  que as versões anteriores do motor não leem; um que não usa nada disso é
+  salvo como antes.
 - Enquanto o gizmo é manipulado, `stepSimulation` é pausado (a gravidade poderia
   "ejetar" o objeto); ao soltar, a simulação continua.
 - Gizmo de física dedicado para o colisor ativo.
@@ -2295,7 +2309,7 @@ As variáveis disponíveis por tipo de componente (entre parênteses, os valores
 | Componente | Variáveis |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
-| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
+| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `layer`, `ccd`, `canSleep`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
 | `CameraComponent` | `fov` (1 a 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (pré-visualização ao vivo) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |

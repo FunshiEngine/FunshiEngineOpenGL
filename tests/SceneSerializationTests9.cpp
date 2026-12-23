@@ -687,6 +687,7 @@ int main() {
     syncFisicaSalteaSoloSiNadaCambio();
     fisicaUsaLaConfiguracionDelProyecto();
     cascoConvexoSoloConVerticesUtiles();
+    capasDeColisionCcdYDormir();
     materialDobleCaraIdaYVuelta();
     scriptConservaReferenciasObjetoAlGuardar();
     autoIndentacionEditorTexto();

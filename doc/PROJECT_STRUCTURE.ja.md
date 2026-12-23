@@ -1888,6 +1888,11 @@ GameScene → coordina todos los subsistemas del frame
   `Fisicas/CascoConvexo` は `MallaCollider` の凸包を作ります。常に
   `optimizeConvexHull()`（凸包の頂点だけ）を使い、`fisica.cascoSimplificado` では
   `kMaxPuntosCasco`（64）を超えると `btShapeHull` を使います。
+  レイヤー: `fisica.capas`/`fisica.noChocan`（`mascaraCapa` の行列）。アダプターは
+  各ボディをそのレイヤーのグループとマスクで追加し（ブロードフェーズの
+  `FiltroCapasFisica`）、行列か `RigidBody::revisionCapas()` が変わると追加し直します。
+  `DetectorColisionesSinCuerpo` も同じ行列を使います。`RigidBody` v4（レイヤー、
+  CCD、puedeDormir）はどれかが既定値でないときだけ書き出します。
 - `.github/workflows/ci.yml` は PR と、`master`・`test`・`develop` への push で実行されます。
   まずドキュメントを検証し、コードの指紋（`.md` と `doc/` を除いたツリー）を計算します。
   そのコードがすでに CI 全体に合格していれば、ビルドを省略します。そうでなければ Ubuntu で

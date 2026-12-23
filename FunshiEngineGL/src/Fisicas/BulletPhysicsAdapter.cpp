@@ -37,6 +37,7 @@ BulletPhysicsAdapter::BulletPhysicsAdapter()
           btTransform(btQuaternion(0, 0, 0, 1), btVector3(0, -1, 0)))),
       groundRigidBody(nullptr) {
     dynamicsWorld->setGravity(btVector3(0, kGravedadPorDefectoY, 0));
+    dynamicsWorld->getPairCache()->setOverlapFilterCallback(&filtroCapas_);
     btRigidBody::btRigidBodyConstructionInfo info(
         0, groundMotionState, groundShape, btVector3(0, 0, 0));
     groundRigidBody = new btRigidBody(info);
@@ -47,12 +48,32 @@ void BulletPhysicsAdapter::aplicarConfiguracion() {
     if (!dynamicsWorld) return;
     const auto& fisica = ConfigRendimiento::actual().fisica;
 
-    // Piso invisible: entra o sale del mundo segun el proyecto.
-    if (groundRigidBody && fisica.pisoInvisible != pisoEnMundo_) {
+    // Capas: si cambio la matriz del proyecto o la capa de algun cuerpo, los
+    // cuerpos vuelven a entrar al mundo con su grupo y mascara (asi Bullet
+    // descarta o arma los pares de nuevo).
+    std::uint64_t firmaCapas = RigidBody::revisionCapas() * 1000003u;
+    for (const auto& par : fisica.noChocan)
+        firmaCapas = firmaCapas * 31u + static_cast<std::uint64_t>(par.first * 32 + par.second + 1);
+    const bool capasCambiaron = firmaCapas != firmaCapas_;
+    firmaCapas_ = firmaCapas;
+    if (capasCambiaron) {
+        for (RigidBody* body : enMundo_) {
+            btRigidBody* btBody = body->getRigidBody();
+            if (!btBody) continue;
+            dynamicsWorld->removeRigidBody(btBody);
+            dynamicsWorld->addRigidBody(btBody, grupoCapa(body->capaColision()),
+                                        mascaraCapa(body->capaColision()));
+            btBody->activate();
+        }
+    }
+
+    // Piso invisible: entra o sale del mundo segun el proyecto (es de la
+    // capa 0).
+    if (groundRigidBody && (fisica.pisoInvisible != pisoEnMundo_ ||
+                            (capasCambiaron && pisoEnMundo_))) {
+        if (pisoEnMundo_) dynamicsWorld->removeRigidBody(groundRigidBody);
         if (fisica.pisoInvisible)
-            dynamicsWorld->addRigidBody(groundRigidBody);
-        else
-            dynamicsWorld->removeRigidBody(groundRigidBody);
+            dynamicsWorld->addRigidBody(groundRigidBody, grupoCapa(0), mascaraCapa(0));
         pisoEnMundo_ = fisica.pisoInvisible;
     }
 
@@ -64,10 +85,30 @@ void BulletPhysicsAdapter::aplicarConfiguracion() {
     }
 }
 
+bool FiltroCapasFisica::needBroadphaseCollision(btBroadphaseProxy* a,
+                                                btBroadphaseProxy* b) const {
+    if (!(a->m_collisionFilterGroup & b->m_collisionFilterMask) ||
+        !(b->m_collisionFilterGroup & a->m_collisionFilterMask))
+        return false;
+    const auto* objA = static_cast<const btCollisionObject*>(a->m_clientObject);
+    const auto* objB = static_cast<const btCollisionObject*>(b->m_clientObject);
+    if (objA && objB && objA->isStaticOrKinematicObject() && objB->isStaticOrKinematicObject())
+        return false;
+    return true;
+}
+
+int BulletPhysicsAdapter::grupoCapa(int capa) {
+    return static_cast<int>(1u << static_cast<unsigned>(capa & 31));
+}
+
+int BulletPhysicsAdapter::mascaraCapa(int capa) {
+    return static_cast<int>(ConfigRendimiento::actual().fisica.mascaraCapa(capa & 31));
+}
+
 void BulletPhysicsAdapter::aplicarReposo(RigidBody* body) const {
     btRigidBody* btBody = body ? body->getRigidBody() : nullptr;
     if (!btBody) return;
-    if (!reposoPermitido_)
+    if (!reposoPermitido_ || !body->puedeDormirCuerpo())
         btBody->forceActivationState(DISABLE_DEACTIVATION);
     else if (btBody->getActivationState() == DISABLE_DEACTIVATION)
         btBody->forceActivationState(ACTIVE_TAG);
@@ -94,9 +135,10 @@ void BulletPhysicsAdapter::sincronizarCuerpoEnMundo(RigidBody* body) {
         body->estaSimulacionActiva();
     const bool estaba = enMundo_.count(body) != 0;
     if (debeEstar && !estaba) {
-        dynamicsWorld->addRigidBody(btBody);
+        dynamicsWorld->addRigidBody(btBody, grupoCapa(body->capaColision()),
+                                    mascaraCapa(body->capaColision()));
         enMundo_.insert(body);
-        if (!reposoPermitido_) aplicarReposo(body);
+        if (!reposoPermitido_ || !body->puedeDormirCuerpo()) aplicarReposo(body);
         const btVector3 actual = dynamicsWorld->getGravity();
         body->aplicarGravedadMundo(actual.x(), actual.y(), actual.z());
         btBody->activate();

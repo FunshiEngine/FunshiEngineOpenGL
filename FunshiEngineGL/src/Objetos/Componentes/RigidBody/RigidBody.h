@@ -18,6 +18,7 @@
 */
 #ifndef RIGIDBODY_H
 #define RIGIDBODY_H
+#include <cstdint>
 #include <memory>
 #include "../Colliders/Collider.h"
 #include "../../../Fisicas/IPhysicsBackend.h"
@@ -70,6 +71,12 @@ private:
     // Sensor/trigger: el cuerpo detecta contactos (se reportan como eventos de
     // colision) pero no genera respuesta fisica: el otro cuerpo lo atraviesa.
     bool sensor = false;
+    // v4 (se guarda en v4 solo si alguno no es el de por defecto):
+    // capa de colision (0..31), CCD (0 apagado, 1 siempre, 2 automatico) y
+    // si el cuerpo puede dormir cuando queda quieto.
+    std::uint8_t capa = 0;
+    std::uint8_t ccd = 0;
+    bool puedeDormir = true;
     // Ultima gravedad del mundo conocida (la empuja el backend al registrar
     // el cuerpo y al cambiar la gravedad global). No se serializa: el mundo
     // la repone al cargar la escena.
@@ -137,6 +144,17 @@ public:
     // Sensor/trigger (ver campo): detecta sin respuesta fisica.
     bool esSensor() const { return sensor; }
     void fijarSensor(bool esSensor);
+    // Capas de colision (Rendimiento.json: fisica.capas y fisica.noChocan).
+    int capaColision() const { return capa; }
+    void fijarCapaColision(int nuevaCapa);
+    enum ModoCcd : std::uint8_t { CcdApagado = 0, CcdSiempre = 1, CcdAutomatico = 2 };
+    int modoCcd() const { return ccd; }
+    void fijarModoCcd(int modo);
+    bool puedeDormirCuerpo() const { return puedeDormir; }
+    void fijarPuedeDormir(bool puede);
+    // Sube cada vez que algun cuerpo cambia de capa: el mundo vuelve a
+    // filtrar sus pares.
+    static std::uint64_t revisionCapas();
     // La llama el backend con la gravedad vigente del mundo (al registrar el
     // cuerpo y al cambiar la gravedad global). Cachea y aplica.
     void aplicarGravedadMundo(float x, float y, float z);

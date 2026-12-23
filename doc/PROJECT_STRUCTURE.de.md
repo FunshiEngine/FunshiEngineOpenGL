@@ -2295,6 +2295,12 @@ GameScene → coordina todos los subsistemas del frame
   `Fisicas/CascoConvexo` baut die Hülle von `MallaCollider`: immer
   `optimizeConvexHull()` (nur die Hüllenpunkte) und mit
   `fisica.cascoSimplificado` `btShapeHull` oberhalb von `kMaxPuntosCasco` (64).
+  Ebenen: `fisica.capas`/`fisica.noChocan` (Matrix `mascaraCapa`); der Adapter
+  fügt jeden Körper mit Gruppe und Maske seiner Ebene ein (`FiltroCapasFisica`
+  in der Broadphase) und fügt ihn neu ein, wenn sich die Matrix oder
+  `RigidBody::revisionCapas()` ändert; `DetectorColisionesSinCuerpo` wendet
+  dieselbe Matrix an. `RigidBody` v4 (Ebene, CCD, puedeDormir) wird nur
+  geschrieben, wenn einer der Werte nicht dem Standard entspricht.
 - `.github/workflows/ci.yml` läuft in PRs und bei Pushes auf `master`, `test` und
   `develop`. Zuerst prüft sie die Dokumentation und berechnet den Fingerabdruck
   des Codes (den Baum ohne die `.md`-Dateien und `doc/`): Hat dieser Code die
