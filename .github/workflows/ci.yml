@@ -78,10 +78,18 @@ jobs:
     needs: preparar
     if: needs.preparar.outputs.saltar != 'true'
     runs-on: ubuntu-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true
+
+      # Cache de compilacion: sccache guarda cada objeto en la cache de Actions.
+      # Un PR lee la cache de su base y la de master (el push a master compila
+      # siempre y la deja caliente).
+      - name: Preparar sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
 
       - name: Instalar dependencias
         run: |
@@ -106,7 +114,7 @@ jobs:
         run: python3 .github/scripts/validar-glsl.py
 
       - name: Configurar
-        run: cmake -B build -S FunshiEngineGL -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_ASAN=OFF -DFUNSHI_JAVA=ON
+        run: cmake -B build -S FunshiEngineGL -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_ASAN=OFF -DFUNSHI_JAVA=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: Compilar engine
         run: cmake --build build --target FunshiEngineGL runtime-compile-check
@@ -116,6 +124,14 @@ jobs:
 
       - name: Ejecutar pruebas
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Estadisticas de sccache
+        if: always()
+        run: |
+          echo '### sccache' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          sccache --show-stats >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
   # Pruebas headless multiplataforma: compilan y corren sin la pila grafica en
   # Linux y Windows (con BUILD_ENGINE=OFF no se requieren libs externas).

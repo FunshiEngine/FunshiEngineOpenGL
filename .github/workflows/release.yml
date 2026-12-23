@@ -166,6 +166,8 @@ jobs:
   instalador-linux:
     name: Linux (Qt Installer Framework)
     runs-on: ubuntu-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
     steps:
       - name: Calcular version
         id: ver
@@ -191,6 +193,12 @@ jobs:
         with:
           submodules: true
 
+      # Cache de compilacion: sccache guarda cada objeto en la cache de Actions.
+      # Un PR lee la cache de su base y la de master (el push a master compila
+      # siempre y la deja caliente).
+      - name: Preparar sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
+
       - name: Instalar dependencias
         run: |
           sudo apt-get update
@@ -208,7 +216,7 @@ jobs:
             libfontconfig1 libdbus-1-3 libglib2.0-0
 
       - name: Configurar
-        run: cmake -B build -S FunshiEngineGL -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_ASAN=OFF -DFUNSHI_JAVA=ON -DFUNSHI_VERSION=${{ steps.ver.outputs.numerica }}
+        run: cmake -B build -S FunshiEngineGL -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_ASAN=OFF -DFUNSHI_JAVA=ON -DFUNSHI_VERSION=${{ steps.ver.outputs.numerica }} -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: Compilar engine
         run: cmake --build build --target FunshiEngineGL runtime-compile-check
