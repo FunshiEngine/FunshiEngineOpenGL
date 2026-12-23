@@ -1698,7 +1698,9 @@ add_executable(sombras-tests
     ${SRC_DIR}/Iluminacion/MatrizLuz.cpp
     ${SRC_DIR}/Objetos/Componentes/Sombras/Sombras.cpp
     ${SRC_DIR}/Rendering/Sombras/MapaSombras.cpp
+    ${SRC_DIR}/Rendering/Escena/DescarteObjetos.cpp
     ${FUNSHI_TESTS_CI_DIR}/SombrasTests.cpp ${FUNSHI_TESTS_CI_DIR}/SombrasTests2.cpp
+    ${FUNSHI_TESTS_CI_DIR}/SombrasTests3.cpp
 )
 target_link_libraries(sombras-tests PRIVATE
     funshi_diagnostics_core funshi_glm)
