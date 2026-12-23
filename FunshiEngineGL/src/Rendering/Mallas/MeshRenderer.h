@@ -96,6 +96,8 @@ public:
         horizonteInicio_ = inicio;
         horizonteFin_ = fin;
     }
+    // Mas alla de esta distancia el shader descarta cada pixel de la malla.
+    float horizonteFin() const noexcept { return horizonteFin_; }
     void setNiebla(bool activa, const float color[3], float inicio,
                    float fin) noexcept {
         nieblaActiva_ = activa;
