@@ -683,6 +683,7 @@ int main() {
     undoSobreviveGuardarYRestaurarSnapshot();
     creacionContextualEnJerarquia();
     consolaScriptsPersisteEnRegistro();
+    sensoresPorBarridoComoTodosContraTodos();
     scriptConservaReferenciasObjetoAlGuardar();
     autoIndentacionEditorTexto();
     colliderSoloConRigidBodyYCheckboxes();

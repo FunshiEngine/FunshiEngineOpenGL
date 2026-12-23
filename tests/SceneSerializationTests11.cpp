@@ -1541,3 +1541,75 @@ void colaboradoresGameSceneHeadless() {
               "al limpiar root->setDirty(false) el rastreador permanece limpio");
     }
 }
+
+// Sensores (colliders sin RigidBody): el detector encuentra exactamente los
+// pares que se tocan, en el orden de la escena (i, j), aunque esten
+// desordenados en X.
+void sensoresPorBarridoComoTodosContraTodos() {
+    const float radio = 0.5f;
+    std::vector<std::unique_ptr<GameObject>> objetos;
+    std::vector<Collider*> colliders;
+    std::vector<std::array<float, 3>> posiciones;
+    ListaDE<GameObject*> lista;
+    unsigned semilla = 12345u;
+    auto azar = [&semilla]() {
+        semilla = semilla * 1103515245u + 12345u;
+        return static_cast<float>((semilla >> 8) % 10000u) / 10000.0f;
+    };
+    for (int i = 0; i < 120; ++i) {
+        objetos.push_back(std::make_unique<GameObject>());
+        GameObject* o = objetos.back().get();
+        const std::array<float, 3> p = {azar() * 12.0f, azar() * 3.0f, azar() * 3.0f};
+        o->getComponent<Transform>()->setTranslatef(p[0], p[1], p[2]);
+        auto col = std::make_unique<EsfereCollider>(radio, o->getComponent<Transform>(), o);
+        colliders.push_back(col.get());
+        o->addComponent(std::move(col));
+        posiciones.push_back(p);
+        lista.addLast(o);
+    }
+
+    // Lo esperado: cada par (i, j) cuyas esferas se tocan, en orden (i, j).
+    std::vector<std::pair<Collider*, Collider*>> esperados;
+    for (std::size_t i = 0; i < posiciones.size(); ++i) {
+        for (std::size_t j = i + 1; j < posiciones.size(); ++j) {
+            const float dx = posiciones[i][0] - posiciones[j][0];
+            const float dy = posiciones[i][1] - posiciones[j][1];
+            const float dz = posiciones[i][2] - posiciones[j][2];
+            const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+            // Lejos del borde de tolerancia, para no depender de redondeos.
+            if (std::fabs(d - 2.0f * radio) < 0.02f) continue;
+            if (d < 2.0f * radio) esperados.emplace_back(colliders[i], colliders[j]);
+        }
+    }
+
+    DetectorColisionesSinCuerpo detector;
+    const std::vector<EventoContacto> eventos = detector.detectar(&lista);
+    std::set<std::pair<Collider*, Collider*>> obtenidos;
+    for (const EventoContacto& ev : eventos) obtenidos.insert({ev.colliderA, ev.colliderB});
+    bool todos = true;
+    for (const auto& par : esperados) {
+        const auto ordenado = std::less<Collider*>{}(par.second, par.first)
+                                  ? std::make_pair(par.second, par.first)
+                                  : par;
+        if (!obtenidos.count(ordenado)) todos = false;
+    }
+    CHECK(!esperados.empty(), "la escena de prueba tiene sensores que se tocan");
+    CHECK(todos, "el barrido encuentra todos los pares que se tocan");
+
+    // Orden de la escena: el primer collider de cada par (en la escena) no
+    // retrocede.
+    auto indice = [&colliders](Collider* c) {
+        return static_cast<std::size_t>(std::find(colliders.begin(), colliders.end(), c) -
+                                        colliders.begin());
+    };
+    bool enOrden = true;
+    std::pair<std::size_t, std::size_t> anterior{0, 0};
+    for (const EventoContacto& ev : eventos) {
+        std::size_t a = indice(ev.colliderA), b = indice(ev.colliderB);
+        if (a > b) std::swap(a, b);
+        if (std::make_pair(a, b) < anterior) enOrden = false;
+        anterior = {a, b};
+    }
+    CHECK(enOrden, "los eventos salen en el orden de la escena");
+}
+
