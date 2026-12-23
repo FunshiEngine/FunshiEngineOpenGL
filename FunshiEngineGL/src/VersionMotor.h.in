@@ -1,0 +1,9 @@
+// Generado por CMake desde src/VersionMotor.h.in: no editar el de build/.
+//
+// La version del motor vive en esta cabecera, no en una definicion global de
+// compilacion: asi, al cambiar de version, solo se recompilan los archivos que
+// la incluyen y no todo el motor (en la maquina de desarrollo y en la cache de
+// compilacion del CI).
+#pragma once
+
+#define FUNSHI_VERSION_STR "@FUNSHI_VERSION@"

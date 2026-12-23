@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MenuViewDetalle.h"
+#include "VersionMotor.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../../Configuracion/EditorConfig.h"
 #include "../../Herramientas/IconosGUI/IconosGUI.h"
