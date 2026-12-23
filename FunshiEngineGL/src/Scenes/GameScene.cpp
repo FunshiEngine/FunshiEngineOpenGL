@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../Configuracion/ConfigRendimiento.h"
 #include "../Configuracion/ProjectPaths.h"
 
 GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& backend)
@@ -135,6 +136,25 @@ void GameScene::configurarProyecto(const std::string& nombreProyecto) {
     inputScripts.mapaAcciones().fijarRutaArchivoBase(rutaAcciones);
     inputScripts.mapaAcciones().fijarRutaPerfil(rutaAcciones);
     inputScripts.mapaAcciones().cargarDesdeArchivo(rutaAcciones, true);
+
+    rutaRendimiento_ = EditorConfig::directorioMemory(nombreProyecto) + "/" +
+                       ConfigRendimiento::kNombreArchivo;
+    cargarRendimiento(rutaRendimiento_);
+}
+
+bool GameScene::cargarRendimiento(const std::string& rutaArchivo) {
+    std::string error;
+    const bool ok = ConfigRendimiento::cargar(rutaArchivo, ConfigRendimiento::actual(), &error);
+    if (!error.empty()) std::cerr << "[Rendimiento] " << error << '\n';
+    return ok;
+}
+
+bool GameScene::guardarRendimiento() const {
+    if (rutaRendimiento_.empty()) return false;
+    std::string error;
+    const bool ok = ConfigRendimiento::actual().guardar(rutaRendimiento_, &error);
+    if (!ok) std::cerr << "[Rendimiento] " << error << '\n';
+    return ok;
 }
 
 bool GameScene::cargarAccionesJuego(const std::string& rutaArchivo,

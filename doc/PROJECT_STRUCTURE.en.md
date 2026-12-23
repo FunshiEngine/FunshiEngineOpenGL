@@ -116,7 +116,7 @@ FunshiEngineGL/                          ← raíz del repo
 │   └── Repositorio/Repositorio.md       ← comandos esenciales y ejecución del editor
 ├── .github/workflows/ci.yml             ← CI: engine en Ubuntu y en Windows (MSVC) + pruebas headless
 ├── .github/workflows/release.yml        ← instaladores Qt IFW (.run) e Inno (.exe) por tag
-├── .github/workflows/windows-release.yml← build+release específico de Windows
+├── .github/workflows/windows-release.yml← setup.exe de Windows, solo a mano
 ├── .gitignore / .gitattributes
 ├── tests/                               ← suites headless (CTest), una por sistema
 │   ├── FileManagerTests.cpp             ← headless del explorador de archivos
@@ -1296,6 +1296,7 @@ Tolerant of missing or corrupt files: the defaults live in
     at most once every `kIntervaloEscritura` (250 ms); `guardarGeneral()`
     (Ctrl+S, exit, reset) flushes what is pending without waiting.
   - The `imgui.ini` layout is also saved next to the project (not in the CWD).
+- `Proyects/<project>/Memory/Rendimiento.json`: the game's performance switches (profile, drawing, quality, shadows and physics), edited in the **Project performance** window. `Configuracion/ConfigRendimiento.h` (no GL, header-only) reads and writes it atomically, clamps each value to its range and keeps the keys it does not know. The editor loads it when opening the project and the exported game from `Data/Rendimiento.json` (the desktop and Android exporters copy it). Without the file, the values reproduce the usual behaviour. The rest of the engine reads it through `ConfigRendimiento::actual()`.
 - A project's folder: `Proyects/<project>/` with `Memory/` (scene, project
   configuration and `imgui.ini`) and the assets root `src<project>/` (meshes,
   textures, materials and the asset folders the user creates: effect profiles
@@ -1497,7 +1498,7 @@ folder level gathers more than about ten loose files):
 | Module | Subfolders |
 |--------|-------------|
 | `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), resolvers, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, CanvasUI), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas, EfectoPantalla), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
-| `Rendering/` | `Lineas/`, `Mallas/` (MeshGPU, MeshRenderer, DibujoModelo), `Cielo/`, `Render2D/` (Sprite, Tilemap, Particles, UI), `Escena/` (SceneRenderer, RenderTarget, ProyeccionCamara), `Texturas/`, `Sombras/`, `Shaders/`, `Backend/`, `Preview/`, `Efectos/` (EfectosPantalla, PasadaEfectos, ResolucionEfectos, ReflexionUniforms, VistaPreviaEfecto, PlantillaEfecto) |
+| `Rendering/` | `Lineas/`, `Mallas/` (MeshGPU, MeshRenderer, DibujoModelo), `Cielo/`, `Render2D/` (Sprite, Tilemap, Particles, UI), `Escena/` (SceneRenderer, RenderTarget, ProyeccionCamara, DescarteObjetos), `Texturas/`, `Sombras/`, `Shaders/`, `Backend/`, `Preview/`, `Efectos/` (EfectosPantalla, PasadaEfectos, ResolucionEfectos, ReflexionUniforms, VistaPreviaEfecto, PlantillaEfecto), `Estadisticas/` (EstadisticasCuadro) |
 | `Comandos/` | `Objetos/`, `Componentes/`, `Transform/` (`IComando.h` and `GestorComandos.h` at the root) |
 | `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety, Canvas3D, PlanoCanvas); `GameScene` at the root |
 | `Assets/` | `Mallas/`, `Imagenes/`, `Tiles/` (`AssetPath.h` and `AssetException.h` at the root) |
@@ -2164,12 +2165,15 @@ GameScene → coordina todos los subsistemas del frame
 - The test suites run with `ctest`: the build with the engine registers **49**
   tests (47 enabled and 2 disabled) and the headless build (`BUILD_ENGINE=OFF`)
   registers **24** (23 enabled and 1 disabled).
-- `.github/workflows/ci.yml` builds the full engine on Ubuntu (Release, without
-  ASan) and runs the tests; it also runs the headless ones on Linux/Windows with
-  `BUILD_ENGINE=OFF`, the Java backend on Ubuntu with a JDK and the headless
-  ones on Windows with the **multi-config generator** (Visual Studio), where
-  each configuration builds in its own folder: whatever the project generates
-  at configure time has to be per configuration.
+- `.github/workflows/ci.yml` runs on PRs and on pushes to `master`, `test` and
+  `develop`. It first validates the documentation and computes the code
+  fingerprint (the tree without the `.md` files or `doc/`): if that code already
+  passed the full CI, the builds are skipped. Otherwise it builds the full engine
+  on Ubuntu (Release, without ASan) and runs the tests; it also runs the headless
+  ones on Linux/Windows with `BUILD_ENGINE=OFF` and the Java backend on Ubuntu
+  with a JDK. The Windows job with MSVC uses the **multi-config generator**
+  (Visual Studio), where each configuration builds in its own folder: whatever
+  the project generates at configure time has to be per configuration.
 - The CI also builds and **links** the engine on Windows with MSVC (the default
   generator and vcpkg dependencies), which is what the job that publishes the
   installer does: without that link, a failure that only shows up with Visual
@@ -2188,10 +2192,10 @@ GameScene → coordina todos los subsistemas del frame
   the class-key prefix and keeps the last namespace component. It is the same
   helper when writing, reading and comparing, so an artifact written on one
   platform is read on the other.
-- `.github/workflows/release.yml` and `windows-release.yml` also run the suite
-  (and `estructuras-tests`) when generating the installers by tag. The Windows
-  job uses the default generator (multi-config), which is the same one the CI's
-  multi-config job checks.
+- `.github/workflows/release.yml` also runs the suite (and `estructuras-tests`)
+  when generating the installers by tag; `windows-release.yml` does the same for
+  Windows only and only when run by hand. The Windows job uses the default
+  generator (multi-config), the same one as the CI's Windows job with MSVC.
 - The list of targets each job builds has to cover all the suites registered in
   that build mode (41 with `BUILD_ENGINE=ON`, 21 with `BUILD_ENGINE=OFF`):
   `ctest` runs every test registered in the build, not only the compiled ones,

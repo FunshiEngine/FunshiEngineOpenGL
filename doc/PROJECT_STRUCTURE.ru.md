@@ -117,7 +117,7 @@ FunshiEngineGL/                          ← raíz del repo
 │   └── Repositorio/Repositorio.md       ← comandos esenciales y ejecución del editor
 ├── .github/workflows/ci.yml             ← CI: engine en Ubuntu y en Windows (MSVC) + pruebas headless
 ├── .github/workflows/release.yml        ← instaladores Qt IFW (.run) e Inno (.exe) por tag
-├── .github/workflows/windows-release.yml← build+release específico de Windows
+├── .github/workflows/windows-release.yml← setup.exe de Windows, solo a mano
 ├── .gitignore / .gitattributes
 ├── tests/                               ← suites headless (CTest), una por sistema
 │   ├── FileManagerTests.cpp             ← headless del explorador de archivos
@@ -1302,6 +1302,7 @@ ImGui в `GUI/Estado/EstadoInterfazImGui`), а отрисовка панели �
     `guardarGeneral()` (Ctrl+S, выход, сброс) сбрасывает ожидающее без
     ожидания.
   - Раскладка `imgui.ini` тоже сохраняется рядом с проектом (не в CWD).
+- `Proyects/<проект>/Memory/Rendimiento.json`: переключатели производительности игры (профиль, отрисовка, качество, тени и физика), редактируются в окне **Производительность проекта**. `Configuracion/ConfigRendimiento.h` (без GL, только заголовок) читает и атомарно записывает его, ограничивает каждое значение диапазоном и сохраняет неизвестные ключи. Редактор загружает его при открытии проекта, а экспортированная игра — из `Data/Rendimiento.json` (экспортёры для ПК и Android копируют его). Без файла значения воспроизводят обычное поведение. Остальной движок читает его через `ConfigRendimiento::actual()`.
 - Папка проекта: `Proyects/<проект>/` с `Memory/` (сцена, конфигурация проекта и
   `imgui.ini`) и корнем ресурсов `src<проект>/` (сетки, текстуры, материалы и
   папки ресурсов, которые создаёт пользователь: профили эффектов, созданные в
@@ -1504,7 +1505,7 @@ Strategy + реестр, как бэкенды звука и скриптов:
 | Модуль | Подпапки |
 |--------|-------------|
 | `Objetos/Componentes/` | `Nucleo/` (Component, ComponentFactory, CatalogoComponentes), `Escena/` (Transform, CameraComponent, Light, Grid), `Render/` (Model, Material(es), резолверы, Color, Skybox, SpriteRenderer), `Audio/`, `Interfaz/` (InterfaceComponent, CanvasUI), `Juego2D/` (Tilemap, Animador2D), `Efectos/` (EmisorParticulas, EfectoPantalla), `Scripting/` (Script), `Colliders/`, `RigidBody/`, `Sombras/` |
-| `Rendering/` | `Lineas/`, `Mallas/` (MeshGPU, MeshRenderer, DibujoModelo), `Cielo/`, `Render2D/` (Sprite, Tilemap, частицы, UI), `Escena/` (SceneRenderer, RenderTarget, ProyeccionCamara), `Texturas/`, `Sombras/`, `Shaders/`, `Backend/`, `Preview/`, `Efectos/` (EfectosPantalla, PasadaEfectos, ResolucionEfectos, ReflexionUniforms, VistaPreviaEfecto, PlantillaEfecto) |
+| `Rendering/` | `Lineas/`, `Mallas/` (MeshGPU, MeshRenderer, DibujoModelo), `Cielo/`, `Render2D/` (Sprite, Tilemap, частицы, UI), `Escena/` (SceneRenderer, RenderTarget, ProyeccionCamara, DescarteObjetos), `Texturas/`, `Sombras/`, `Shaders/`, `Backend/`, `Preview/`, `Efectos/` (EfectosPantalla, PasadaEfectos, ResolucionEfectos, ReflexionUniforms, VistaPreviaEfecto, PlantillaEfecto), `Estadisticas/` (EstadisticasCuadro) |
 | `Comandos/` | `Objetos/`, `Componentes/`, `Transform/` (`IComando.h` и `GestorComandos.h` в корне) |
 | `Scenes/` | `Serializacion/`, `Editor/` (EditorController, GizmoController), `Registro/` (SceneRegistry), `Juego/` (InterfacesJuego, CameraFrameSafety, Canvas3D, PlanoCanvas); `GameScene` в корне |
 | `Assets/` | `Mallas/`, `Imagenes/`, `Tiles/` (`AssetPath.h` и `AssetException.h` в корне) |
@@ -2178,12 +2179,15 @@ GameScene → coordina todos los subsistemas del frame
 - Наборы тестов запускаются через `ctest`: сборка с движком регистрирует **49**
   тестов (47 включены, 2 отключены), а сборка без окна (`BUILD_ENGINE=OFF`) —
   **24** (23 включены, 1 отключён).
-- `.github/workflows/ci.yml` собирает полный движок в Ubuntu (Release, без ASan)
-  и запускает тесты; кроме того, запускает тесты без окна в Linux/Windows с
-  `BUILD_ENGINE=OFF`, бэкенд Java в Ubuntu с JDK и тесты без окна в Windows с
-  **генератором с несколькими конфигурациями** (Visual Studio), где каждая
-  конфигурация собирается в своей папке: всё, что проект генерирует на этапе
-  configure, должно быть отдельным для каждой конфигурации.
+- `.github/workflows/ci.yml` запускается в PR и при push в `master`, `test` и
+  `develop`. Сначала он проверяет документацию и вычисляет отпечаток кода (дерево
+  без файлов `.md` и `doc/`): если этот код уже прошёл полный CI, сборки
+  пропускаются. Иначе он собирает полный движок в Ubuntu (Release, без ASan) и
+  запускает тесты; кроме того, запускает тесты без окна в Linux/Windows с
+  `BUILD_ENGINE=OFF` и бэкенд Java в Ubuntu с JDK. Задача для Windows с MSVC
+  использует **генератор с несколькими конфигурациями** (Visual Studio), где
+  каждая конфигурация собирается в своей папке: всё, что проект генерирует на
+  этапе configure, должно быть отдельным для каждой конфигурации.
 - CI также собирает и **компонует** движок в Windows с MSVC (генератор по
   умолчанию и зависимости из vcpkg) — это то, что делает задача, публикующая
   установщик: без этой компоновки сбой, проявляющийся только с Visual Studio
@@ -2202,10 +2206,11 @@ GameScene → coordina todos los subsistemas del frame
   которая убирает префикс class-key и оставляет последний компонент
   пространства имён. Это одна и та же функция при записи, чтении и сравнении,
   поэтому артефакт, записанный на одной платформе, читается на другой.
-- `.github/workflows/release.yml` и `windows-release.yml` тоже запускают набор
-  (и `estructuras-tests`) при сборке установщиков по тегу. Задача для Windows
-  использует генератор по умолчанию (с несколькими конфигурациями) — тот же,
-  что проверяет соответствующая задача CI.
+- `.github/workflows/release.yml` тоже запускает набор (и `estructuras-tests`)
+  при сборке установщиков по тегу; `windows-release.yml` делает то же только для
+  Windows и только при ручном запуске. Задача для Windows использует генератор по
+  умолчанию (с несколькими конфигурациями) — тот же, что и задача CI для Windows
+  с MSVC.
 - Список целей, которые собирает каждая задача, должен покрывать все наборы,
   зарегистрированные в этом режиме сборки (41 с `BUILD_ENGINE=ON`, 21 с
   `BUILD_ENGINE=OFF`): `ctest` запускает все тесты, зарегистрированные в сборке,

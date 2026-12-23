@@ -20,6 +20,7 @@
 #include "../../Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../Efectos/EfectosPantalla.h"
 #include "../Efectos/PasadaEfectos.h"
+#include "../Estadisticas/EstadisticasCuadro.h"
 #include "../Efectos/ResolucionEfectos.h"
 
 SceneRenderer::SceneRenderer(Rendering::Backend::IRenderBackend& backend)
@@ -139,6 +140,12 @@ void SceneRenderer::colorFondo(const FrameContext& ctx, float out[3]) {
 
 void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObject,
                            CameraComponent* camara) {
+    // Estadisticas: lo que se dibuja hasta salir es de la escena.
+    struct PasadaEscena {
+        Rendering::CronometroEstadisticas tiempo{Rendering::CronometroEstadisticas::Destino::Dibujo};
+        PasadaEscena() { Rendering::Estadisticas::global().abrirPasadaEscena(); }
+        ~PasadaEscena() { Rendering::Estadisticas::global().cerrarPasadaEscena(); }
+    } pasadaEscena;
     // Sombras: el mapa se calcula una vez por frame y lo usan todas las
     // pasadas (el mapa depende de la luz, no de la camara). Va antes que las
     // vistas previas para que estas tambien vean la sombra.
@@ -368,7 +375,7 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     const bool enMalla = esPasadaPrincipal && ctx.modoMalla;
     if (enMalla) backend.setWireframeEnabled(true);
 
-    dibujarGameObjectsConOjo(ctx, camaraOjo, view, projection);
+    dibujarGameObjectsConOjo(ctx, camaraOjo, view, projection, viewportAlto);
 
     // Terrenos: opacos, con el entorno de luces que acaba de usar la pasada
     // de objetos.

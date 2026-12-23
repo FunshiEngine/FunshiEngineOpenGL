@@ -17,6 +17,9 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SceneRendererDetalle.h"
+#include "../Estadisticas/EstadisticasCuadro.h"
+#include "DescarteObjetos.h"
+#include "../../Configuracion/ConfigRendimiento.h"
 
 // Recta guia del objeto seleccionado (teclas X/Y/Z): la recta sobre la que
 void SceneRenderer::dibujarGuiaEje(const FrameContext& ctx,
@@ -98,14 +101,60 @@ void SceneRenderer::prepararSombras(const FrameContext& ctx,
 void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                                              GameObject* camaraOjo,
                                              const float view[16],
-                                             const float projection[16]) {
+                                             const float projection[16],
+                                             int altoPx) {
     auto* gameObjects = ctx.gameObjects;
     if (!gameObjects || gameObjects->isEmpty()) return;
+
+    // Reglas de descarte del proyecto (Rendimiento.json). La distancia
+    // maxima nunca pasa del horizonte: mas alla el shader ya descarta cada
+    // pixel, asi que no dibujar esos objetos no cambia la imagen.
+    const auto& cfg = ConfigRendimiento::actual().dibujado;
+    Rendering::ReglasDescarte reglas;
+    reglas.frustum = cfg.descarteFrustum;
+    reglas.distancia = cfg.descarteDistancia;
+    const float horizonte = meshRenderer_ ? meshRenderer_->horizonteFin() : 0.0f;
+    reglas.distanciaMaxima = horizonte < 1.0e8f ? horizonte : 0.0f;
+    if (cfg.distanciaDescarte > 0.0f)
+        reglas.distanciaMaxima = reglas.distanciaMaxima > 0.0f
+                                     ? std::min(reglas.distanciaMaxima, cfg.distanciaDescarte)
+                                     : cfg.distanciaDescarte;
+    reglas.tamanoMinimoPx = cfg.tamanoMinimoPx;
+    const Rendering::DescarteObjetos descarte(glm::make_mat4(view), glm::make_mat4(projection),
+                                              altoPx, reglas);
+    descarte_ = &descarte;
+
     Position<GameObject*>* pos = gameObjects->first();
     while (pos && pos->getElement()) {
         dibujarObjectConOjo(ctx, pos->getElement(), camaraOjo, view, projection);
         pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
     }
+    descarte_ = nullptr;
+    if (limitesMalla_.size() > 4096) limitesMalla_.clear();
+}
+
+bool SceneRenderer::descartarMalla(const FrameContext& ctx, GameObject* object,
+                                   const Mesh* malla, const float modelo[16]) {
+    if (!descarte_ || !malla || object == ctx.selectedObject) return false;
+    // Con huesos la caja de la malla en reposo no vale: no se descarta.
+    if (malla->hasSkinning()) return false;
+    const auto clave = std::make_pair(malla, malla->vertices.size());
+    auto it = limitesMalla_.find(clave);
+    if (it == limitesMalla_.end()) {
+        ::vec3 mn, mx;
+        if (!malla->computeBounds(mn, mx)) return false;
+        it = limitesMalla_
+                 .emplace(clave, std::make_pair(glm::vec3(mn.x, mn.y, mn.z),
+                                                glm::vec3(mx.x, mx.y, mx.z)))
+                 .first;
+    }
+    glm::vec3 minimo, maximo;
+    Rendering::cajaEnMundo(glm::make_mat4(modelo), it->second.first, it->second.second,
+                           minimo, maximo);
+    Rendering::MotivoDescarte motivo;
+    if (!descarte_->descartar(minimo, maximo, motivo)) return false;
+    Rendering::Estadisticas::global().registrarDescarte(motivo);
+    return true;
 }
 
 void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
@@ -128,10 +177,12 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
         if (object->getComponent<Model>() && meshRenderer_ && ctx.assetManager) {
             const DibujoModelo dibujo =
                 resolverDibujoModelo(object, *ctx.assetManager);
-            if (dibujo.valido) {
+            if (dibujo.valido &&
+                !descartarMalla(ctx, object, dibujo.malla, dibujo.modelo)) {
                 meshRenderer_->intentarRenderMesh(
                     object, dibujo.malla, dibujo.modelo, view, projection,
                     ctx.deltaTime);
+                Rendering::Estadisticas::global().registrarObjetoDibujado();
             }
         }
     }

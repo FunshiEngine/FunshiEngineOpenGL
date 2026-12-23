@@ -152,6 +152,10 @@ void configurarGUI(ContextoEditor& c) {
                 scene->setVentanaAccionesAbierta(ev.abierta);
                 return;
             }
+            if (ev.nombreVentana == WindowNames::Rendimiento) {
+                scene->setVentanaRendimientoAbierta(ev.abierta);
+                return;
+            }
             editorConfig.datos().estadoVentanas[ev.nombreVentana] = ev.abierta;
             managerOfGUI->setEstadoVentana(ev.nombreVentana.c_str(), ev.abierta);
             if (gestor.hayProyecto()) {

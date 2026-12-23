@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../GUI/Estadisticas/OverlayEstadisticas.h"
 #include "Editor/MenuContextualViewportGUI.h"
 #include "../Herramientas/IconosGUI/IconosGUI.h"
 #include "../Comandos/Objetos/CrearObjetoComando.h"
@@ -60,6 +61,7 @@ void GameScene::GUI() {
     pintarViewportsGUI();
     pintarVentanaCamaras();
     pintarVentanaAccionesJuego();
+    pintarVentanaRendimiento();
     pintarVistaInterfaz();
     if (managerGUI) managerGUI->getStatusBarGUI()->printGUI();
     // Escenas: no se cambia de escena con el juego corriendo.
@@ -245,6 +247,9 @@ void GameScene::pintarPanelSceneView() {
                 ImGui::Image(tex, avail, ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
             }
         }
+        if (opcionesVistaEscena_.estadisticas)
+            OverlayEstadisticas::dibujar(sceneViewDrawList_, sceneViewX_, sceneViewY_,
+                                         sceneViewW_, sceneViewH_);
     } else {
         sceneViewHovered_ = false;
         sceneViewDrawList_ = nullptr;
@@ -394,5 +399,12 @@ void GameScene::pintarVentanaAccionesJuego() {
     VentanaAccionesJuegoGUI::dibujar(
         ventanaAccionesAbierta_, inputScripts.mapaAcciones(),
         [this]() { return guardarAccionesJuego(); },
+        [this](const std::string& mensaje) { mostrarMensaje(mensaje); });
+}
+
+void GameScene::pintarVentanaRendimiento() {
+    VentanaRendimientoGUI::dibujar(
+        ventanaRendimientoAbierta_, ConfigRendimiento::actual(),
+        [this]() { return guardarRendimiento(); },
         [this](const std::string& mensaje) { mostrarMensaje(mensaje); });
 }

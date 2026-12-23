@@ -88,6 +88,9 @@ private:
     // Estado de paneles auxiliares del editor.
     bool ventanaCamarasAbierta = false;
     bool ventanaAccionesAbierta_ = false;
+    bool ventanaRendimientoAbierta_ = false;
+    // Memory/Rendimiento.json del proyecto abierto (vacia en el juego exportado).
+    std::string rutaRendimiento_;
     bool menuViewportPendiente_ = false;
     float menuViewportX_ = 0.0f;
     float menuViewportY_ = 0.0f;
@@ -247,6 +250,7 @@ public:
     void GUI();
     void pintarVentanaCamaras();
     void pintarVentanaAccionesJuego();
+    void pintarVentanaRendimiento();
     void solicitarMenuContextualViewport(float x, float y) noexcept;
     void update(float deltaTime);
     void emitirParticulas(float deltaTime);
@@ -357,6 +361,13 @@ public:
     void setVentanaAccionesAbierta(bool abierta) noexcept {
         ventanaAccionesAbierta_ = abierta;
     }
+    void setVentanaRendimientoAbierta(bool abierta) noexcept {
+        ventanaRendimientoAbierta_ = abierta;
+    }
+    // Interruptores de rendimiento: carga el archivo en ConfigRendimiento::actual()
+    // (sin archivo, los valores por defecto) y guarda en el del proyecto.
+    bool cargarRendimiento(const std::string& rutaArchivo);
+    bool guardarRendimiento() const;
     void setMargenesSegurosUI(float izquierda, float derecha,
                               float arriba, float abajo) noexcept;
 

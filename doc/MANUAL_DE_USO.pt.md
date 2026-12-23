@@ -130,6 +130,7 @@ FunshiEngine-DATA/
 │       ├── Memory/
 │       │   ├── Binarios/Scene        ← escenas binarias
 │       │   ├── ConfiguracionProyecto.json
+│       │   ├── Rendimiento.json          ← interruptores de desempenho (opcional)
 │       │   └── imgui.ini
 │       ├── Mods/                     ← mods del proyecto (.fmod, ver seccion 18)
 │       └── src<proyecto>/            ← assets del proyecto (raiz del explorador)
@@ -274,6 +275,10 @@ de mover, a guia de eixo e os marcadores de luzes, câmeras e colisores (o cliqu
 num objeto continua selecionando-o). Malha só muda a vista da cena (as
 pré-visualizações de câmera e o jogo continuam sombreados) e não aparece em
 OpenGL ES (Android), que não consegue desenhar arestas.
+
+**Estatísticas**, no mesmo grupo, mostra no canto superior esquerdo da vista quanto cada quadro demora, quanto é desenhado (chamadas de desenho, triângulos, objetos, passadas de sombra) e quanto a física demora, em média dos últimos 60 quadros. O que as pré-visualizações do editor desenham é contado à parte. Os mesmos números são obtidos com o comando `stats` do canal de controle.
+
+**Desempenho do projeto** (menu Projeto) reúne os interruptores de desempenho do jogo: um perfil (baixo, médio, alto ou personalizado) e caixas de desenho (descartar o que fica fora da câmera ou longe, tamanho mínimo na tela, faces de trás, instanciamento, lote estático, oclusão), qualidade (níveis de detalhe, partículas ao longe, animações fora da câmera), sombras (distância, sombras guardadas de luzes estáticas, resolução máxima) e física (passos por segundo, subpassos, suavização, pôr para dormir corpos parados). **Salvar** escreve `Memory/Rendimiento.json`, que a exportação copia junto ao jogo. Sem esse arquivo o jogo se comporta como sempre. As opções que o motor ainda não aplica dizem «ainda sem efeito».
 
 | Tecla / ação | Função |
 |---|---|

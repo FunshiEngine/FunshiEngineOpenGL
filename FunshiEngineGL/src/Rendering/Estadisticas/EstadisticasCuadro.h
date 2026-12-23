@@ -1,0 +1,123 @@
+/*
+    FunshiEngineGL - Motor de juegos 3D con OpenGL e ImGui
+    Copyright 2026 Gianfranco Ivan Enrique
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    SPDX-License-Identifier: Apache-2.0
+*/
+#ifndef ESTADISTICASCUADRO_H
+#define ESTADISTICASCUADRO_H
+
+#include <array>
+#include <cstdint>
+
+// Contadores de rendimiento por cuadro: cuanto se dibuja, cuanto se descarta
+// y cuanto tarda el dibujo y la fisica. Se llenan desde el hilo principal
+// (backend, SceneRenderer, fisica) y se leen en el overlay del viewport y en
+// el comando `stats` del canal de control.
+namespace Rendering {
+
+enum class MotivoDescarte : int { Frustum = 0, Distancia, Tamano, Cantidad };
+
+struct EstadisticasFisica {
+    int cuerposActivos = 0;
+    int cuerposDormidos = 0;
+    int paresFaseAncha = 0;
+};
+
+struct EstadisticasCuadro {
+    // Dibujo de la escena (las vistas previas del editor van en "otros").
+    std::uint32_t llamadasDibujo = 0;
+    std::uint64_t triangulos = 0;
+    std::uint32_t objetosDibujados = 0;
+    std::array<std::uint32_t, static_cast<int>(MotivoDescarte::Cantidad)> descartados{};
+    std::uint32_t instancias = 0;
+    std::uint32_t mapasSombra = 0;
+    std::uint32_t mallasEnSombra = 0;
+    // Lo que se dibuja fuera de la escena (vistas previas, taller de efectos).
+    std::uint32_t llamadasDibujoOtros = 0;
+    std::uint64_t triangulosOtros = 0;
+    // Tiempos de CPU en milisegundos.
+    float msDibujo = 0.0f;
+    float msFisica = 0.0f;
+    float msCuadro = 0.0f;
+    EstadisticasFisica fisica;
+
+    std::uint32_t totalDescartados() const noexcept;
+};
+
+class Estadisticas {
+public:
+    static Estadisticas& global() noexcept;
+
+    // Empieza un cuadro nuevo: lo acumulado pasa a ser el ultimo cuadro y se
+    // suma al promedio. msCuadro es la duracion del cuadro que termina.
+    void cerrarCuadro(float msCuadro) noexcept;
+
+    // Dibujos: cuentan para la escena mientras haya una pasada de escena
+    // abierta, y para "otros" fuera de ella.
+    void registrarDibujo(std::uint64_t triangulos) noexcept;
+    void abrirPasadaEscena() noexcept { ++pasadaEscena_; }
+    void cerrarPasadaEscena() noexcept {
+        if (pasadaEscena_ > 0) --pasadaEscena_;
+    }
+    bool enPasadaEscena() const noexcept { return pasadaEscena_ > 0; }
+
+    void registrarObjetoDibujado(std::uint32_t n = 1) noexcept { actual_.objetosDibujados += n; }
+    void registrarDescarte(MotivoDescarte motivo) noexcept;
+    void registrarInstancias(std::uint32_t n) noexcept { actual_.instancias += n; }
+    // Una pasada de profundidad (un mapa, o una cara de un cubemap).
+    void registrarMapaSombra() noexcept { ++actual_.mapasSombra; }
+    void sumarMallasEnSombra(std::uint32_t n) noexcept { actual_.mallasEnSombra += n; }
+    void sumarMsDibujo(float ms) noexcept { actual_.msDibujo += ms; }
+    void sumarMsFisica(float ms) noexcept { actual_.msFisica += ms; }
+    void fijarFisica(const EstadisticasFisica& f) noexcept { actual_.fisica = f; }
+
+    const EstadisticasCuadro& ultimo() const noexcept { return ultimo_; }
+    // Promedio de los ultimos kVentana cuadros (o de los que haya).
+    EstadisticasCuadro promedio() const noexcept;
+    int cuadrosEnPromedio() const noexcept { return cantidad_; }
+    std::uint64_t cuadrosTotales() const noexcept { return totales_; }
+
+    void reiniciar() noexcept;
+
+    static constexpr int kVentana = 60;
+
+private:
+    EstadisticasCuadro actual_;
+    EstadisticasCuadro ultimo_;
+    std::array<EstadisticasCuadro, kVentana> historial_{};
+    int siguiente_ = 0;
+    int cantidad_ = 0;
+    int pasadaEscena_ = 0;
+    std::uint64_t totales_ = 0;
+};
+
+// Mide el tiempo de un bloque y lo suma al dibujo o a la fisica.
+class CronometroEstadisticas {
+public:
+    enum class Destino { Dibujo, Fisica };
+    explicit CronometroEstadisticas(Destino destino) noexcept;
+    ~CronometroEstadisticas();
+    CronometroEstadisticas(const CronometroEstadisticas&) = delete;
+    CronometroEstadisticas& operator=(const CronometroEstadisticas&) = delete;
+
+private:
+    Destino destino_;
+    std::int64_t inicio_;
+};
+
+}  // namespace Rendering
+
+#endif  // ESTADISTICASCUADRO_H

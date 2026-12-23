@@ -20,6 +20,7 @@
 #define SCENERENDERER_H
 
 #include <chrono>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -48,6 +49,7 @@ class SpriteRenderer;
 class Tilemap;
 
 namespace Rendering {
+class DescarteObjetos;
 class GestorShaders;
 class PasadaEfectos;
 struct EfectoResuelto;
@@ -204,12 +206,17 @@ private:
     // frame (el mapa depende de la luz, no de la camara) y antes de las
     // vistas previas, para que todas las pasadas vean las mismas sombras.
     void prepararSombras(const FrameContext& ctx, CameraComponent* camara);
+    // `altoPx`: alto del destino, para el tamano minimo en pantalla.
     void dibujarGameObjectsConOjo(const FrameContext& ctx, GameObject* camaraOjo,
                                   const float view[16],
-                                  const float projection[16]);
+                                  const float projection[16], int altoPx);
     void dibujarObjectConOjo(const FrameContext& ctx, GameObject* object,
                              GameObject* camaraOjo, const float view[16],
                              const float projection[16]);
+    // true si la malla del objeto queda fuera de la camara, lejos o chica
+    // (segun Rendimiento.json) y no hay que dibujarla.
+    bool descartarMalla(const FrameContext& ctx, GameObject* object, const Mesh* malla,
+                        const float modelo[16]);
     // Pasada de sprites 2D: recoge los objetos con componente SpriteRenderer,
     // los ordena por la Z de su Transform (atras->adelante) y los dibuja con
     // blend activo y sin escritura de profundidad. Va despues de las mallas 3D
@@ -305,6 +312,12 @@ private:
     // Backend de render de la pasada: se inyecta al construir el renderer.
     Rendering::Backend::IRenderBackend& backend_;
     std::unique_ptr<class MeshRenderer> meshRenderer_;
+    // Descarte de la pasada de objetos en curso (nullptr fuera de ella).
+    const Rendering::DescarteObjetos* descarte_ = nullptr;
+    // Caja local de cada malla: recorrer los vertices en cada frame cuesta.
+    // La clave lleva la cantidad de vertices por si la direccion se reusa.
+    std::map<std::pair<const Mesh*, std::size_t>, std::pair<glm::vec3, glm::vec3>>
+        limitesMalla_;
     GrillaRenderer grillaRenderer_;
     // Pasada de sombras (mapas de profundidad por luz que proyecta sombra).
     Rendering::PasadaSombras pasadaSombras_;

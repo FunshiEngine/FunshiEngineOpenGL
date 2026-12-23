@@ -666,6 +666,15 @@ bool generarProyectoGradle(
                       fs::copy_options::overwrite_existing, ec);
         log("InputActions.json incluido en assets/Data/Data/");
     }
+    const std::string rendimientoOrigen =
+        EditorConfig::directorioMemory(nombreProyecto) + "/Rendimiento.json";
+    if (fs::exists(rendimientoOrigen, ec)) {
+        fs::create_directories(assetsDataDir / "Data", ec);
+        fs::copy_file(rendimientoOrigen,
+                      assetsDataDir / "Data" / "Rendimiento.json",
+                      fs::copy_options::overwrite_existing, ec);
+        log("Rendimiento.json incluido en assets/Data/Data/");
+    }
 
     const std::string srcProyecto = EditorConfig::directorioSrc(nombreProyecto);
     if (fs::exists(srcProyecto, ec)) {

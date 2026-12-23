@@ -25,6 +25,7 @@
 #include <glm/gtc/type_ptr.hpp>
 
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
+#include "../Estadisticas/EstadisticasCuadro.h"
 #include "../../Iluminacion/LightSystem.h"
 #include "../../Objetos/Componentes/Escena/Transform.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
@@ -229,6 +230,7 @@ void PasadaSombras::ejecutar(const Entrada& entrada, MeshRenderer& meshRenderer)
             backend_.setDepthFunc(Backend::kDepthFuncLess);
             // El destino no tiene color: limpiar solo deja la profundidad en 1.
             backend_.clearScreen(nullptr);
+            Estadisticas::global().registrarMapaSombra();
             dibujarGeometria(meshRenderer,
                              proyector.esCubemap ? proyector.matricesCara[cara]
                                                  : proyector.matrizLuz,
@@ -237,6 +239,7 @@ void PasadaSombras::ejecutar(const Entrada& entrada, MeshRenderer& meshRenderer)
         conMapa_.push_back(proyector);
     }
     mapas_.liberarDesde(static_cast<int>(conMapa_.size()));
+    Estadisticas::global().sumarMallasEnSombra(static_cast<std::uint32_t>(mallasDibujadas_));
 
     // Vuelta al framebuffer de la ventana: el mapa es cuadrado y dejo el
     // viewport en su lado.
