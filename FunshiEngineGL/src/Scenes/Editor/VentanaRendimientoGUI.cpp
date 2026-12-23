@@ -105,7 +105,7 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         ImGui::EndDisabled();
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendParticulasDistancia).c_str(),
                                   &q.particulasPorDistancia);
-        sinEfecto();
+        ayuda(Texto::RendAyudaParticulasDistancia);
         const char* modos[] = {tr(Texto::RendAnimNormal), tr(Texto::RendAnimReducir),
                                tr(Texto::RendAnimPausar)};
         int modo = static_cast<int>(q.animacionFueraDeCamara);

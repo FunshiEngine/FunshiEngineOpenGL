@@ -113,6 +113,10 @@ private:
     std::unique_ptr<AudioEngine> audioEngine;
     InputScripts inputScripts;
     SistemaParticulas sistemaParticulas;
+    // Posicion de la camara con la que se dibujo el ultimo cuadro: la usan
+    // los emisores para emitir menos de lejos (particulasPorDistancia).
+    bool hayOjoUltimoCuadro_ = false;
+    float ojoUltimoCuadro_[3] = {0.0f, 0.0f, 0.0f};
 
     // Colaboradores cohesivos de dominio (runtime y editor-only).
     AplicadorPropiedadesEscena propiedades_;

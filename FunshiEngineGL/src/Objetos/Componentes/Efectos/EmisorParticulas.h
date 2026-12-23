@@ -66,8 +66,10 @@ public:
     // Suelta las particulas que tocan segun la tasa del emisor y devuelve
     // cuantas emitio. Un frame largo no puede soltar una avalancha: lo
     // pendiente se acota.
+    // `fraccionTasa` (0..1) escala la tasa: la usa la escena para que un
+    // emisor lejano suelte menos (calidad.particulasPorDistancia).
     std::size_t emitir(SistemaParticulas& sistema, const float origen[3],
-                       float deltaTime);
+                       float deltaTime, float fraccionTasa = 1.0f);
     // Suelta de inmediato `cantidad` particulas en `origen`, incluso si la
     // emision continua (`activa_`) esta apagada (explosiones, chispas).
     std::size_t emitirRafaga(SistemaParticulas& sistema, const float origen[3],
@@ -92,5 +94,13 @@ private:
     std::shared_ptr<const PerfilParticula> perfil_;
     std::string errorPerfil_;
 };
+
+// Fraccion de la tasa de un emisor a `distancia` de la camara: entera hasta
+// kDistanciaParticulasPlena / sesgo y despues baja con la distancia (como su
+// tamano en pantalla), sin pasar de kFraccionParticulasMinima. Un sesgo mayor
+// (el de LOD) baja antes.
+constexpr float kDistanciaParticulasPlena = 15.0f;
+constexpr float kFraccionParticulasMinima = 0.1f;
+float fraccionEmisionPorDistancia(float distancia, float sesgo);
 
 #endif
