@@ -126,7 +126,7 @@ FunshiEngineGL/                          ← raíz del repo
 │   └── Repositorio/Repositorio.md       ← comandos esenciales y ejecución del editor
 ├── .github/workflows/ci.yml             ← CI: engine en Ubuntu y en Windows (MSVC) + pruebas headless
 ├── .github/workflows/release.yml        ← instaladores Qt IFW (.run) e Inno (.exe) por tag
-├── .github/workflows/windows-release.yml← build+release específico de Windows
+├── .github/workflows/windows-release.yml← setup.exe de Windows, solo a mano
 ├── .gitignore / .gitattributes
 ├── tests/                               ← suites headless (CTest), una por sistema
 │   ├── FileManagerTests.cpp             ← headless del explorador de archivos
@@ -2281,12 +2281,16 @@ GameScene → coordina todos los subsistemas del frame
 - Die Test-Suiten laufen mit `ctest`: Der Build mit Engine registriert **49**
   Tests (47 aktiviert und 2 deaktiviert), der Headless-Build
   (`BUILD_ENGINE=OFF`) registriert **24** (23 aktiviert und 1 deaktiviert).
-- `.github/workflows/ci.yml` baut die vollständige Engine unter Ubuntu (Release,
-  ohne ASan) und führt die Tests aus; außerdem führt sie die Headless-Tests unter
-  Linux/Windows mit `BUILD_ENGINE=OFF` aus, das Java-Backend unter Ubuntu mit JDK
-  und die Headless-Tests unter Windows mit dem **Multi-Config-Generator** (Visual
-  Studio), bei dem jede Konfiguration in ihrem eigenen Ordner baut: Was das
-  Projekt zur Konfigurationszeit erzeugt, muss pro Konfiguration sein.
+- `.github/workflows/ci.yml` läuft in PRs und bei Pushes auf `master`, `test` und
+  `develop`. Zuerst prüft sie die Dokumentation und berechnet den Fingerabdruck
+  des Codes (den Baum ohne die `.md`-Dateien und `doc/`): Hat dieser Code die
+  vollständige CI bereits bestanden, werden die Builds übersprungen. Andernfalls
+  baut sie die vollständige Engine unter Ubuntu (Release, ohne ASan) und führt
+  die Tests aus; außerdem führt sie die Headless-Tests unter Linux/Windows mit
+  `BUILD_ENGINE=OFF` und das Java-Backend unter Ubuntu mit JDK aus. Der
+  Windows-Job mit MSVC verwendet den **Multi-Config-Generator** (Visual Studio),
+  bei dem jede Konfiguration in ihrem eigenen Ordner baut: Was das Projekt zur
+  Konfigurationszeit erzeugt, muss pro Konfiguration sein.
 - Die CI baut und **linkt** die Engine auch unter Windows mit MSVC
   (Standardgenerator und vcpkg-Abhängigkeiten), was der Job tut, der den
   Installer veröffentlicht: Ohne dieses Linken würde ein Fehler, der nur mit
@@ -2306,10 +2310,11 @@ GameScene → coordina todos los subsistemas del frame
   Class-Key-Präfix entfernt und die letzte Namespace-Komponente behält. Es ist
   derselbe Helfer beim Schreiben, Lesen und Vergleichen, sodass ein auf einer
   Plattform geschriebenes Artefakt auf der anderen gelesen wird.
-- `.github/workflows/release.yml` und `windows-release.yml` führen die Suite
-  (und `estructuras-tests`) ebenfalls aus, wenn die Installer per Tag erzeugt
-  werden. Der Windows-Job verwendet den Standardgenerator (Multi-Config),
-  denselben, den der Multi-Config-Job der CI prüft.
+- `.github/workflows/release.yml` führt die Suite (und `estructuras-tests`)
+  ebenfalls aus, wenn die Installer per Tag erzeugt werden; `windows-release.yml`
+  macht dasselbe nur für Windows und nur bei manuellem Start. Der Windows-Job
+  verwendet den Standardgenerator (Multi-Config), denselben wie der Windows-Job
+  der CI mit MSVC.
 - Die Liste der Targets, die jeder Job baut, muss alle in diesem Build-Modus
   registrierten Suiten abdecken (41 mit `BUILD_ENGINE=ON`, 21 mit
   `BUILD_ENGINE=OFF`): `ctest` führt alle im Build registrierten Tests aus, nicht

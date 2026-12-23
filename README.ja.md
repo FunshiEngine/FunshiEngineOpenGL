@@ -99,7 +99,7 @@ cd FunshiEngineGL/build && ctest --output-on-failure -j$(nproc)
 ./scripts-tests
 ```
 
-CI（GitHub Actions）では Ubuntu、Windows（MSVC）、マルチ構成（Debug/Release/RelWithDebInfo/MinSizeRel）で実行されます。
+CI（GitHub Actions）では Ubuntu、Windows（MSVC、マルチ構成のジェネレーター）、Windows（MinGW、エンジンなし）で実行されます。
 
 ---
 
