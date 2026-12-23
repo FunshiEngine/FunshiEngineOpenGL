@@ -286,6 +286,7 @@ int EjecutarJuego(int argc, char* argv[]) {
         if (fs::exists(rutaPerfil, ec)) {
             scene->cargarAccionesJuego(rutaPerfil, false);
         }
+        scene->cargarRendimiento(dirEjecutableConBarra + "Data/Rendimiento.json");
     }
 
     // 9. Maquina de estados y orquestador

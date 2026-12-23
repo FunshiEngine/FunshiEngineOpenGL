@@ -84,6 +84,8 @@ bool NucleoRuntimeJuego::iniciar(const std::string& directorioDatos) {
         escena_->cargarAccionesJuego(rutaPerfil, false);
     }
 
+    escena_->cargarRendimiento(base + "Data/Rendimiento.json");
+
     Rendering::Backend::activeBackend().applyBaseState();
     escena_->setModoJuego(true);
     escena_->setStart(true);

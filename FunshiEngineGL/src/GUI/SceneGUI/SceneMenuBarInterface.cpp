@@ -182,6 +182,9 @@ void SceneMenuBarInterface::dibujarMenus() {
             if (Widgets::opcionMenu("Controles del juego (Input Actions)",
                                     icono("gamepad-white.png")))
                 publicarVentana(WindowNames::InputActions, true);
+            if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::RendVentana).c_str(),
+                                    icono("Component-Image/comp-settings-white.png")))
+                publicarVentana(WindowNames::Rendimiento, true);
             ImGui::EndMenu();
         }
         dibujarMenuEditar();
