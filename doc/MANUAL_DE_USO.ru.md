@@ -42,6 +42,8 @@
 18. [Моды редактора (.fmod)](#18-моды-редактора-fmod)
 19. [API инспекции сцены](#19-api-инспекции-сцены)
 20. [Частицы и эффекты](#20-частицы-и-эффекты)
+21. [Нативный игровой интерфейс (Canvas)](#21-нативный-игровой-интерфейс-canvas)
+22. [Экранные эффекты](#22-экранные-эффекты)
 
 ---
 
@@ -1657,6 +1659,10 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 | `servicios->interfazNativaEstablecerTexto(iface,id,texto)` (v9) | `bool (void*, const char*, const char*)` | меняет текст виджета с этим идентификатором; `false`, если такого виджета нет |
 | `servicios->interfazNativaEstablecerVisibleWidget(iface,id,visible)` (v9) | `bool (void*, const char*, bool)` | показывает или скрывает виджет; `false`, если такого виджета нет |
 | `servicios->interfazNativaBotonPulsado(iface,id)` (v9) | `bool (void*, const char*)` | был ли щелчок по этой кнопке в текущем кадре (фронт нажатия) |
+| `servicios->fijarEfectoPantalla(ruta,intensidad,segundos)` (v28) | `bool (const char*, float, float)` | путь к `.frag`/`.glsl` проекта, интенсивность 0..1 и секунды на переход (0 = сразу); `false`, если симуляции нет или путь не ведёт к шейдеру (раздел 22) |
+| `servicios->efectoPantalla(ruta)` (v28) | `float (const char*)` | текущая интенсивность эффекта (0, если он выключен) |
+| `servicios->fijarParametroEfectoPantalla(ruta,indice,valor)` (v28) | `bool (const char*, int, float)` | задаёт `uParametros[indice]` (от 0 до 3) эффекта; значение сохраняется, даже если эффект ещё не включён |
+| `servicios->quitarEfectosPantalla()` (v28) | `void ()` | выключает все эффекты скриптов |
 
 Перемещения мыши накапливаются в течение кадра и сбрасываются при переходе к
 следующему. Они захватываются в «Игре» и когда курсор заблокирован во время
@@ -1849,6 +1855,7 @@ Java имеет доступ к тем же операциям над объек
 | Префабы | `Nativo.instanciarPrefab(nombre, padre)`, `Nativo.listarPrefabs()` (возвращает `String[]`) |
 | Веб-интерфейсы (HUD) | `Nativo.interfazDeObjeto(nombre)` (непрозрачный дескриптор, `0`, если его нет), `Nativo.interfazActiva(iface)`, `Nativo.interfazEstablecerActiva(iface, activa)`, `Nativo.interfazEstablecerEstado(iface, json)`, `Nativo.interfazEstablecerValor(iface, ruta, valorJson)`, `Nativo.interfazValor(iface, ruta)` (текст JSON или `null`) |
 | Нативный интерфейс (HUD движка) | `Nativo.interfazNativaDeObjeto(nombre)` (непрозрачный дескриптор, `0`, если его нет), `Nativo.interfazNativaVisible(iface)`, `Nativo.interfazNativaEstablecerVisible(iface, visible)`, `Nativo.interfazNativaEstablecerTexto(iface, id, texto)`, `Nativo.interfazNativaEstablecerVisibleWidget(iface, id, visible)`, `Nativo.interfazNativaBotonPulsado(iface, id)` (`true`, если эту кнопку нажали в этом кадре) |
+| Экранные эффекты (v28) | `Nativo.fijarEfectoPantalla(ruta, intensidad, segundos)` (путь к шейдеру, интенсивность и секунды; см. раздел 22), `Nativo.efectoPantalla(ruta)`, `Nativo.fijarParametroEfectoPantalla(ruta, indice, valor)`, `Nativo.quitarEfectosPantalla()` |
 | Клавиатура | `Nativo.teclaSostiene`, `teclaPresionada`, `teclaSoltada` |
 | Мышь | `Nativo.deltaMouseX`, `Nativo.deltaMouseY` (пиксели за кадр) |
 
@@ -2605,5 +2612,111 @@ if (Nativo.interfazNativaBotonPulsado(hud, "botonStart")) {
   а перетаскивание двигает по плоскости Canvas; Ctrl+Z отменяет. Щелчок по
   пустому месту выделяет Canvas. Вид обводит контур Canvas и выделенного
   элемента.
+
+---
+
+## 22. Экранные эффекты
+
+Экранный эффект — это фрагментный шейдер проекта (`.frag` или `.glsl`),
+который накладывается на уже нарисованное изображение сцены: виньетка,
+тонирование, замедление, шум, размытие — всё, что делает шейдер. Движок не
+содержит собственных эффектов; он даёт цепочку, которая их применяет,
+компонент, который размещает их в сцене, и рабочее пространство для их
+написания.
+
+### 22.1 Компонент EfectoPantalla
+
+Добавляется как любой компонент (**Добавить компонент** → **EfectoPantalla**);
+у объекта их может быть несколько.
+
+- **Шейдер**: фрагмент проекта (перетащите его из проводника).
+- **Режим «Камера»**: эффект всегда виден в выбранной **Камере** (или в
+  активной камере игры).
+- **Режим «Зона»**: эффект виден, когда камера находится внутри **Коробки**
+  или **Сферы** заданного **Размера** с центром в объекте; зона вращается и
+  масштабируется вместе с его Transform. **Расстояние смешивания**: сколько
+  единиц вне зоны эффект постепенно проявляется.
+- **Интенсивность** (от 0 до 1), **Плавное появление** и **Плавное
+  исчезновение** в секундах.
+- **Порядок**: эффекты применяются от меньшего к большему. **Приоритет**: если
+  две зоны используют один шейдер, побеждает зона с большим приоритетом.
+- **Предпросмотр в редакторе**: эффект виден и в окне сцены.
+- **Параметры**: Inspector читает объявленные в шейдере `uniform` и показывает
+  их для редактирования (float, vec2, vec3, vec4, цвет и текстура). `vec4` со
+  словом `color` в комментарии редактируется как цвет. Если шейдер меняется,
+  список обновляется сам.
+
+Эффекты из скриптов применяются после эффектов компонентов.
+
+### 22.2 Как написать эффект
+
+Фрагмент подключает `efecto_comun`, который даёт изображение и
+вспомогательные функции. `uIntensidad` меняется от 0 до 1: эффект должен
+смешиваться с исходным изображением по этому значению, чтобы работали плавные
+переходы.
+
+```glsl
+#version 330 core
+#include "efecto_comun"
+
+uniform vec4 uTinte;  // color del tinte
+uniform float uVineta;
+
+void main() {
+    vec3 original = muestra(vUv);
+    vec3 conEfecto = original * uTinte.rgb * vineta(vUv, uVineta);
+    FragColor = vec4(mix(original, conEfecto, uIntensidad), 1.0);
+}
+```
+
+- Входные данные: `vUv` (координата от 0 до 1), `uEscena` (изображение),
+  `uResolucion` (пиксели), `uTiempo` (секунды игры), `uTiempoEfecto` (секунды с
+  момента появления эффекта), `uIntensidad` и `uParametros` (vec4, который
+  задают скрипты).
+- Вспомогательные функции: `muestra(uv)`, `luminancia(color)`, `azar(p)`,
+  `ruido(p)`, `ruidoFractal(p)`, `desenfoque(uv, radio)`,
+  `distanciaCentro(uv)`, `vineta(uv, fuerza)` и `cuadroCine()`.
+- После сохранения файла игра в режиме Play перезагружает его сама. Если
+  шейдер не компилируется, эффект пропускается, а ошибка выводится в консоль;
+  рабочее пространство Efectos показывает её прямо во время набора.
+
+### 22.3 Рабочее пространство Efectos
+
+Вкладка **Efectos** (`Ctrl+4`) — мастерская шейдеров:
+
+- Слева — файлы `.frag` и `.glsl` проекта и **Новый эффект**, который создаёт
+  `Efectos/<имя>.frag` по шаблону.
+- В центре — фрагмент с подсветкой GLSL. **Сохранить** или `Ctrl+S`. Ошибки
+  компиляции появляются под кодом.
+- Справа — живой предпросмотр: эффект поверх тестового шаблона или
+  **Тестового изображения** проекта, с интенсивностью, `uParametros`, временем
+  (его можно остановить) и параметрами шейдера. Шейдер перекомпилируется по
+  мере набора, без сохранения.
+- **Добавить к выбранному объекту** добавляет `EfectoPantalla` с этим шейдером
+  и проверенными значениями к выбранному в сцене объекту (`Ctrl+Z` отменяет).
+
+### 22.4 Из скриптов
+
+Скрипт включает, выключает и настраивает эффекты без компонента. Путь
+указывается относительно папки проекта. Такие эффекты видны только в игре и
+снимаются при остановке симуляции.
+
+```cpp
+// C++: появляется за 0,2 с и исчезает за 0,5 с
+fijarEfectoPantalla("Efectos/lento.frag", 1.0f, 0.2f);
+fijarParametroEfectoPantalla("Efectos/lento.frag", 0, 0.8f);  // uParametros.x
+fijarEfectoPantalla("Efectos/lento.frag", 0.0f, 0.5f);
+```
+
+```java
+// Java
+Nativo.fijarEfectoPantalla("Efectos/lento.frag", 1.0f, 0.2f);
+float ahora = Nativo.efectoPantalla("Efectos/lento.frag");
+Nativo.quitarEfectosPantalla();
+```
+
+Функции перечислены в таблице сервисов раздела 13.4 (C++) и в таблице
+раздела 15.2 (Java). В Kotlin и Rust есть те же функции
+(`fijarEfectoPantalla`, `fijar_efecto_pantalla`).
 
 ---

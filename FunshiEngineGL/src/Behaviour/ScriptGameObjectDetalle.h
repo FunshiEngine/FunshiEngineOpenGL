@@ -116,6 +116,12 @@ bool serviciosReproducirMusicaBucle(const char* ruta, float volumen,
                                     float fundido, bool bucle);
 const char* serviciosMusicaActual();
 bool serviciosMusicaSonando();
+bool serviciosFijarEfectoPantalla(const char* nombre, float intensidad,
+                                  float segundos);
+float serviciosEfectoPantalla(const char* nombre);
+bool serviciosFijarParametroEfectoPantalla(const char* nombre, int indice,
+                                          float valor);
+void serviciosQuitarEfectosPantalla();
 void serviciosDetenerMusica(float fundido);
 void serviciosVolumenMusica(float volumen);
 void* serviciosObjetoPorNombre(const char* nombre);

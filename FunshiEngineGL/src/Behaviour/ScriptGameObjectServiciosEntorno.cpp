@@ -19,6 +19,7 @@
 #include "ScriptGameObjectDetalle.h"
 #include "../Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../Scenes/Registro/PropiedadesEscenaRaiz.h"
+#include "../Rendering/Efectos/EfectosPantalla.h"
 
 namespace MotorScript {
 
@@ -79,6 +80,32 @@ void serviciosDetenerMusica(float fundido) {
 
 void serviciosVolumenMusica(float volumen) {
     if (g_audio) g_audio->setVolumenMusica(volumen);
+}
+
+// Efectos de pantalla: el estado es del render (EfectosPantalla::global); el
+// fragment se busca contra la raiz de assets, igual que el audio.
+bool serviciosFijarEfectoPantalla(const char* nombre, float intensidad,
+                                  float segundos) {
+    if (!nombre) return false;
+    using Rendering::EfectosPantalla;
+    const std::string n(nombre);
+    if (!EfectosPantalla::esArchivo(n)) return false;
+    return EfectosPantalla::global().fijar(n, intensidad, segundos,
+                                           EditorConfig::absolutizarRuta(n));
+}
+
+float serviciosEfectoPantalla(const char* nombre) {
+    return nombre ? Rendering::EfectosPantalla::global().intensidad(nombre) : 0.0f;
+}
+
+bool serviciosFijarParametroEfectoPantalla(const char* nombre, int indice,
+                                          float valor) {
+    return nombre && Rendering::EfectosPantalla::global().fijarParametro(
+                         nombre, indice, valor);
+}
+
+void serviciosQuitarEfectosPantalla() {
+    Rendering::EfectosPantalla::global().quitarTodos();
 }
 
 namespace {

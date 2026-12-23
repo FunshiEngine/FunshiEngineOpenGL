@@ -252,6 +252,12 @@ abstract class ScriptFunshi : Comportamiento {
         Nativo.reproducirMusicaBucle(ruta, volumen, fundido, bucle)
     protected fun musicaActual(): String = Nativo.musicaActual() ?: ""
     protected fun musicaSonando(): Boolean = Nativo.musicaSonando()
+    protected fun fijarEfectoPantalla(nombre: String, intensidad: Float, segundos: Float = 0f): Boolean =
+        Nativo.fijarEfectoPantalla(nombre, intensidad, segundos)
+    protected fun efectoPantalla(nombre: String): Float = Nativo.efectoPantalla(nombre)
+    protected fun fijarParametroEfectoPantalla(nombre: String, indice: Int, valor: Float): Boolean =
+        Nativo.fijarParametroEfectoPantalla(nombre, indice, valor)
+    protected fun quitarEfectosPantalla() = Nativo.quitarEfectosPantalla()
     protected fun objetoPorNombre(nombre: String): Entidad = Entidad(Nativo.objetoPorNombre(nombre))
     protected fun objetoActivoPorNombre(nombre: String): Entidad = Entidad(Nativo.objetoActivoPorNombre(nombre))
     protected fun objetosPorNombre(nombre: String): List<Entidad> =

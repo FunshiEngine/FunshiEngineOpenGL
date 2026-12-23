@@ -12,7 +12,8 @@
 enum class EspacioTrabajoEditor {
     Escena = 0,
     Animaciones = 1,
-    Sprites = 2
+    Sprites = 2,
+    Efectos = 3
 };
 
 #endif  // GUI_ESPACIO_TRABAJO_H

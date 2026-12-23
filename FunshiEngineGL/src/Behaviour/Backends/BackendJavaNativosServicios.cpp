@@ -84,6 +84,40 @@ jboolean nativoMusicaSonando(JNIEnv*, jclass) {
                : JNI_FALSE;
 }
 
+// Efectos de pantalla (v28).
+jboolean nativoFijarEfectoPantalla(JNIEnv* env, jclass, jstring nombre,
+                                   jfloat intensidad, jfloat segundos) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (!srv || srv->version < 28 || !srv->fijarEfectoPantalla || !nombre)
+        return JNI_FALSE;
+    const std::string n = leerCadena(env, nombre);
+    return srv->fijarEfectoPantalla(n.c_str(), intensidad, segundos) ? JNI_TRUE
+                                                                     : JNI_FALSE;
+}
+
+jfloat nativoEfectoPantalla(JNIEnv* env, jclass, jstring nombre) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (!srv || srv->version < 28 || !srv->efectoPantalla || !nombre) return 0.0f;
+    const std::string n = leerCadena(env, nombre);
+    return srv->efectoPantalla(n.c_str());
+}
+
+jboolean nativoFijarParametroEfectoPantalla(JNIEnv* env, jclass, jstring nombre,
+                                            jint indice, jfloat valor) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (!srv || srv->version < 28 || !srv->fijarParametroEfectoPantalla || !nombre)
+        return JNI_FALSE;
+    const std::string n = leerCadena(env, nombre);
+    return srv->fijarParametroEfectoPantalla(n.c_str(), indice, valor) ? JNI_TRUE
+                                                                       : JNI_FALSE;
+}
+
+void nativoQuitarEfectosPantalla(JNIEnv*, jclass) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (srv && srv->version >= 28 && srv->quitarEfectosPantalla)
+        srv->quitarEfectosPantalla();
+}
+
 void nativoDetenerMusica(JNIEnv*, jclass, jfloat fundido) {
     MotorScript::tablaServicios()->detenerMusica(fundido);
 }

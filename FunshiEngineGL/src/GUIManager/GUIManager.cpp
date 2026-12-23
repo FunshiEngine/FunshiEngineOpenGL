@@ -106,6 +106,7 @@ GUIManager::GUIManager(GLFWwindow* window)
     });
     editorAnimacionesGUI = std::make_unique<EditorAnimaciones>();
     editorSpritesGUI = std::make_unique<EditorSprites>();
+    editorEfectosGUI = std::make_unique<EditorEfectos>();
     contentOfThisFolder->setConsultaArchivoAbierto([this](const std::string& ruta) -> int {
         if (ruta.empty()) return 0;
         if (editorTextoGUI) {
@@ -123,6 +124,8 @@ GUIManager::GUIManager(GLFWwindow* window)
             return espacioActivo_ == EspacioTrabajoEditor::Sprites ? 2 : 1;
         if (editorAnimacionesGUI && coincide(editorAnimacionesGUI->rutaAbierta()))
             return espacioActivo_ == EspacioTrabajoEditor::Animaciones ? 2 : 1;
+        if (editorEfectosGUI && coincide(editorEfectosGUI->rutaAbierta()))
+            return espacioActivo_ == EspacioTrabajoEditor::Efectos ? 2 : 1;
         return 0;
     });
     menuBarGUI->setOnCambiarEspacio([this](EspacioTrabajoEditor esp) {
@@ -213,6 +216,10 @@ void GUIManager::unbindScene() {
     }
     if (editorAnimacionesGUI) editorAnimacionesGUI->setSceneRegistry(nullptr);
     if (editorSpritesGUI) editorSpritesGUI->setTextureManager(nullptr);
+    if (editorEfectosGUI) {
+        editorEfectosGUI->setTextureManager(nullptr);
+        editorEfectosGUI->bindEditor(nullptr, nullptr);
+    }
     if (menuBarGUI) {
         menuBarGUI->setActivador(nullptr);
         menuBarGUI->setPausa(nullptr);
@@ -235,6 +242,7 @@ void GUIManager::bindScene(SceneRegistry* scene, EditorController* editor,
     settingGUI->setAudioEngine(audioMotor);
     settingGUI->setEventBus(events);
     if (editorAnimacionesGUI) editorAnimacionesGUI->setSceneRegistry(scene);
+    if (editorEfectosGUI) editorEfectosGUI->bindEditor(scene, editor);
     if (dimensionProvider) settingGUI->setDimensionProvider(dimensionProvider);
 }
 MenuGUI* GUIManager::getMenuGUI() { return menuGUI.get(); }
@@ -283,6 +291,7 @@ void GUIManager::setPreviewMaterial(IPreviewMaterial* preview) {
 
 void GUIManager::setTextureManager(TextureManager* manager) {
     if (editorSpritesGUI) editorSpritesGUI->setTextureManager(manager);
+    if (editorEfectosGUI) editorEfectosGUI->setTextureManager(manager);
 }
 
 void GUIManager::setEspacioActivo(EspacioTrabajoEditor espacio) noexcept {
@@ -395,6 +404,7 @@ void GUIManager::configurarProyecto(const std::string& nombreProyecto) {
     if (editorAnimacionesGUI) {
         editorAnimacionesGUI->configurarProyecto(path, dimensionProyecto_);
     }
+    if (editorEfectosGUI) editorEfectosGUI->configurarProyecto(path);
     if (editorSpritesGUI) {
         editorSpritesGUI->configurarProyecto(path);
     }

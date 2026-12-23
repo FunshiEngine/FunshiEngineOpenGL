@@ -42,6 +42,7 @@
 #include "../GUI/EfectosGUI/AnimacionesParticulasInterface.h"
 #include "../GUI/Escenas/PanelEscenas.h"
 #include "../GUI/EspaciosTrabajo/EditorAnimaciones.h"
+#include "../GUI/EspaciosTrabajo/EditorEfectos.h"
 #include "../GUI/EspaciosTrabajo/EditorSprites.h"
 #include "../GUI/EspaciosTrabajo/EspacioTrabajo.h"
 #include "../Herramientas/IconosGUI/IconosGUI.h"
@@ -108,6 +109,7 @@ private:
     // Espacios de trabajo a pantalla completa (pestanas Animaciones / Sprites).
     std::unique_ptr<EditorAnimaciones> editorAnimacionesGUI;
     std::unique_ptr<EditorSprites> editorSpritesGUI;
+    std::unique_ptr<EditorEfectos> editorEfectosGUI;
     EspacioTrabajoEditor espacioActivo_ = EspacioTrabajoEditor::Escena;
     DimensionProyecto dimensionProyecto_ = DimensionProyecto::TresD;
     // Estado de la interfaz (la captura de teclado y mouse de ImGui): el
@@ -175,6 +177,7 @@ public:
     EditorAnimaciones* getEditorAnimacionesGUI() noexcept {
         return editorAnimacionesGUI.get();
     }
+    EditorEfectos* getEditorEfectosGUI() noexcept { return editorEfectosGUI.get(); }
     EditorSprites* getEditorSpritesGUI() noexcept {
         return editorSpritesGUI.get();
     }

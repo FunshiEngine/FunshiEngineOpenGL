@@ -37,5 +37,6 @@
 #include "ShaderTerreno.h"
 #include "ShaderUI3D.h"
 #include "ShaderResaltado.h"
+#include "ShaderEfectos.h"
 
 #endif
