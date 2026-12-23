@@ -78,11 +78,15 @@ float SimuladorTelefonoGUI::renderBarraControles(ImTextureID iconoEscritorio,
             {ImTextureID_Invalid, Localizacion::tr(Texto::VistaGrilla),
              Localizacion::tr(Texto::AyudaVistaGrilla)},
             {ImTextureID_Invalid, Localizacion::tr(Texto::VistaGizmos),
-             Localizacion::tr(Texto::AyudaVistaGizmos)}};
-        const bool activas[] = {opcionesVista->grilla, opcionesVista->gizmos};
-        const int ayuda = Widgets::grupoInterruptores("##ayudasVistaEscena", ayudas, 2, activas);
+             Localizacion::tr(Texto::AyudaVistaGizmos)},
+            {ImTextureID_Invalid, Localizacion::tr(Texto::VistaEstadisticas),
+             Localizacion::tr(Texto::AyudaVistaEstadisticas)}};
+        const bool activas[] = {opcionesVista->grilla, opcionesVista->gizmos,
+                                opcionesVista->estadisticas};
+        const int ayuda = Widgets::grupoInterruptores("##ayudasVistaEscena", ayudas, 3, activas);
         if (ayuda == 0) opcionesVista->grilla = !opcionesVista->grilla;
         if (ayuda == 1) opcionesVista->gizmos = !opcionesVista->gizmos;
+        if (ayuda == 2) opcionesVista->estadisticas = !opcionesVista->estadisticas;
     }
 
     if (activo_) {

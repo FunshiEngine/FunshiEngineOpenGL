@@ -274,6 +274,8 @@ of lights, cameras and colliders (clicking an object still selects it).
 Wireframe only changes the scene view (camera previews and the game stay shaded)
 and does not appear on OpenGL ES (Android), which cannot draw edges.
 
+**Statistics**, in the same group, shows at the top left of the view how long each frame takes, how much is drawn (draw calls, triangles, objects, shadow passes) and how long physics takes, averaged over the last 60 frames. What the editor previews draw is counted separately. The same numbers are available through the `stats` command of the control channel.
+
 | Key / action | Function |
 |---|---|
 | `W` `A` `S` `D` | Move the editor's free camera (normalized diagonals). Only in Editing or Debug, with the interfaces hidden (`E`) or the right button held on the viewport |

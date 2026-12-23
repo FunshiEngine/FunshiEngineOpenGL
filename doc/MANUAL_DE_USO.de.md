@@ -287,6 +287,8 @@ aus). Drahtgitter ändert nur die Szenenansicht (Kameravorschauen und das Spiel
 bleiben schattiert) und erscheint nicht unter OpenGL ES (Android), das keine
 Kanten zeichnen kann.
 
+**Statistik** in derselben Gruppe zeigt oben links in der Ansicht, wie lange jedes Bild dauert, wie viel gezeichnet wird (Draw-Calls, Dreiecke, Objekte, Schattendurchgänge) und wie lange die Physik braucht, gemittelt über die letzten 60 Bilder. Was die Vorschauen des Editors zeichnen, wird getrennt gezählt. Dieselben Zahlen liefert der Befehl `stats` des Steuerkanals.
+
 | Taste / Aktion | Funktion |
 |---|---|
 | `W` `A` `S` `D` | Die freie Kamera des Editors bewegen (normalisierte Diagonalen). Nur im Bearbeitungs- oder Debug-Modus, mit ausgeblendeten Oberflächen (`E`) oder gedrückter rechter Maustaste über dem Viewport |

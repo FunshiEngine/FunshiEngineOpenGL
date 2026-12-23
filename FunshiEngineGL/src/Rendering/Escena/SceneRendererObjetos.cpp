@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SceneRendererDetalle.h"
+#include "../Estadisticas/EstadisticasCuadro.h"
 
 // Recta guia del objeto seleccionado (teclas X/Y/Z): la recta sobre la que
 void SceneRenderer::dibujarGuiaEje(const FrameContext& ctx,
@@ -132,6 +133,7 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
                 meshRenderer_->intentarRenderMesh(
                     object, dibujo.malla, dibujo.modelo, view, projection,
                     ctx.deltaTime);
+                Rendering::Estadisticas::global().registrarObjetoDibujado();
             }
         }
     }

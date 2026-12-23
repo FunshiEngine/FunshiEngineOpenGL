@@ -72,6 +72,7 @@ Cada pedido e cada resposta é um único datagrama JSON (no máximo 60 KiB):
 | `mouse` | `dx`, `dy`, `button` (`left`, `right`, `middle` ou 0 a 7), `action` (`press`, `release`, `click`) | Movimento e botões do mouse para os scripts |
 | `screenshot` | `path` (caminho absoluto) | Salva um PNG da janela como ela aparece |
 | `console` | `limit` (1 a 500), `module` (padrão `Script`; vazio = todos), `contains`, `since` (`play`, `session`, `all`) | Últimas linhas do console |
+| `stats` | — | Contadores de desempenho: `frame` (último quadro) e `average` (média de até 60) com chamadas de desenho, triângulos, objetos desenhados e descartados, passadas e malhas de sombra, ms de quadro, desenho e física, e corpos ativos, dormindo e pares da fase ampla; `otherDrawCalls` conta as pré-visualizações do editor |
 
 `play`, `debug`, `pause`, `resume` e `stop` também devolvem `changed`.
 

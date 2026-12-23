@@ -41,6 +41,9 @@ public:
     PhysicsEngine& operator=(const PhysicsEngine&) = delete;
 
     void stepSimulation(float deltaTime);
+    EstadisticasMundoFisico estadisticas() const {
+        return backend_ ? backend_->estadisticas() : EstadisticasMundoFisico{};
+    }
     void addRigidBody(RigidBody* body);
     void removeRigidBody(RigidBody* body);
     std::vector<EventoContacto> tomarEventosContacto();
