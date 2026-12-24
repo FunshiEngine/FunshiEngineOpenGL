@@ -28,6 +28,7 @@
 #include "../../Assets/Imagenes/TextureManager.h"
 #include "../../Diagnosticos/RegistroDiagnosticos.h"
 #include "../../Objetos/Componentes/Terreno/Terreno.h"
+#include "../Escena/DescarteObjetos.h"
 #include "../Mallas/MeshRenderer.h"
 #include "../Shaders/GestorShaders.h"
 #include "../Shaders/ShaderProgram.h"
@@ -251,7 +252,28 @@ bool TerrenoRenderer::dibujar(const Terreno& terreno, const float modelo[16],
     s.setVec3("uPincelCentro", pincelCentro_);
     s.setVec3("uPincelColor", pincelColor_);
 
+    // Con mas luces en la escena de las que ilumina un dibujo, cada nodo usa
+    // las que mas lo alcanzan: su caja (con la altura entera del terreno) en
+    // el mundo.
+    MeshRenderer::LucesSubidas lucesNodo;
+    const bool lucesPorNodo = entorno.lucesPorDibujo();
+    const float celdas = static_cast<float>(std::max(datos.resolucion - 1, 1));
+    const float pasoX = datos.tamanoMundo[0] / celdas;
+    const float pasoZ = datos.tamanoMundo[2] / celdas;
+
     for (const Cdlod::NodoSeleccionado& nodo : seleccion_) {
+        if (lucesPorNodo) {
+            const glm::vec3 minimoLocal(static_cast<float>(nodo.x0) * pasoX, 0.0f,
+                                        static_cast<float>(nodo.z0) * pasoZ);
+            const glm::vec3 maximoLocal(
+                static_cast<float>(nodo.x0 + nodo.tamano) * pasoX, datos.tamanoMundo[1],
+                static_cast<float>(nodo.z0 + nodo.tamano) * pasoZ);
+            glm::vec3 minimo, maximo;
+            Rendering::cajaEnMundo(model, minimoLocal, maximoLocal, minimo, maximo);
+            const glm::vec3 centro = (minimo + maximo) * 0.5f;
+            const float c[3] = {centro.x, centro.y, centro.z};
+            entorno.aplicarLucesPara(s, c, glm::length(maximo - minimo) * 0.5f, lucesNodo);
+        }
         float inicioMorph = 0.0f, finMorph = 0.0f;
         gpu->quadtree.morph(nodo.nivel, parametros.rangoBase, inicioMorph, finMorph);
         s.setVec3("uNodo", glm::vec3(static_cast<float>(nodo.x0), static_cast<float>(nodo.z0),

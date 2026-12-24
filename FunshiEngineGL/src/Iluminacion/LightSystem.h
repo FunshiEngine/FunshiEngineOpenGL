@@ -24,6 +24,8 @@
 // que el renderer de la escena los suba como uniforms del shader. No queda
 // estado de luz en OpenGL: en un contexto core la iluminacion viaja por el
 // shader, y aca no se toca ninguna funcion de GL. Light es solo data.
+#include <vector>
+
 class GameObject;
 
 template <typename T>
@@ -50,7 +52,8 @@ struct LightData {
 
 class LightSystem {
 public:
-    // Slots de luz disponibles (limite de GL_LIGHT0..GL_LIGHT7).
+    // Luces que ilumina cada dibujo (los slots del shader). La escena puede
+    // tener mas: cada dibujo usa las que mas lo alcanzan (SeleccionLuces).
     static constexpr int kMaxLights = 8;
 
     LightSystem();
@@ -61,17 +64,17 @@ public:
 
     const float* getGlobalAmbient() const noexcept { return globalAmbient_; }
 
-    // Version CPU de la pasada de luces: llena luces[] (hasta kMaxLights) con
-    // la misma semantica que el backend parametriza en los slots GL_LIGHT0..7
-    // (escaneo del arbol, posicion = Transform, direccional usa la rotacion
-    // del forward). outCount queda con la cantidad de luces recogidas.
+    // Version CPU de la pasada de luces: llena 'luces' con todas las luces
+    // activas de la escena, en el orden del arbol (posicion = Transform, la
+    // direccional usa la rotacion del forward). No hay tope: el limite de
+    // kMaxLights es por dibujo y lo aplica la seleccion de cada objeto.
     //
     // Si se pasa 'duenos', se llena en paralelo con el objeto que lleva cada
     // luz (mismo indice). El que necesita saber de que objeto sale cada luz
     // (por ejemplo, para leer los ajustes de sombra que tiene adjuntos) lo
-    // tiene asi sin depender de que dos recorridos coincidence.
-    void collectLights(ListaDE<GameObject*>* objects, LightData luces[],
-                       int& outCount, GameObject** duenos = nullptr) const;
+    // tiene asi sin depender de que dos recorridos coincidan.
+    void collectLights(ListaDE<GameObject*>* objects, std::vector<LightData>& luces,
+                       std::vector<GameObject*>* duenos = nullptr) const;
 
 private:
     float globalAmbient_[4] = {0.15f, 0.15f, 0.15f, 1.f};
