@@ -92,14 +92,14 @@ std::vector<std::vector<std::size_t>> agruparInstancias(
     std::vector<std::vector<std::size_t>> grupos;
     grupos.reserve(claves.size());
     // Posicion del grupo abierto para cada (malla, firma, espejado).
-    std::map<std::tuple<const void*, std::size_t, bool>, std::size_t> abiertos;
+    std::map<std::tuple<const void*, std::size_t, bool, int>, std::size_t> abiertos;
     for (std::size_t i = 0; i < claves.size(); ++i) {
         const ClaveInstancia& c = claves[i];
         if (!c.candidata) {
             grupos.push_back({i});
             continue;
         }
-        const auto clave = std::make_tuple(c.malla, c.firmaMaterial, c.espejada);
+        const auto clave = std::make_tuple(c.malla, c.firmaMaterial, c.espejada, c.nivelDetalle);
         const auto it = abiertos.find(clave);
         if (it == abiertos.end()) {
             abiertos.emplace(clave, grupos.size());

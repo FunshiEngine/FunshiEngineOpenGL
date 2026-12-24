@@ -30,6 +30,7 @@
 
 #include "../../Iluminacion/LightSystem.h"
 #include "../Sombras/MapaSombras.h"
+#include "NivelesDetalle.h"
 
 class ShaderProgram;
 
@@ -122,7 +123,7 @@ public:
     bool intentarRenderMesh(GameObject* contexto, const Mesh* mesh,
                             const float modelo[16], const float view[16],
                             const float projection[16], float deltaTime,
-                            float distanciaLejana = -1.0f);
+                            float distanciaLejana = -1.0f, int nivelDetalle = 0);
 
     // Para ordenar el cuadro: material de la primera region del objeto y si
     // alguna region se dibuja con transparencia (alfa difuso < 1).
@@ -136,7 +137,8 @@ public:
     bool puedeInstanciar(const Mesh* mesh) const;
     bool renderMeshInstanciada(GameObject* contexto, const Mesh* mesh, const float* modelos,
                                unsigned int cantidad, const float view[16],
-                               const float projection[16], float distanciaLejana);
+                               const float projection[16], float distanciaLejana,
+                               int nivelDetalle = 0);
     // Firma de los valores con que se dibuja una region (colores, brillo, UV,
     // texturas, doble cara): dos objetos con la misma firma por region se
     // pueden dibujar juntos.
@@ -228,6 +230,9 @@ private:
         std::weak_ptr<const Image> ref;
     };
     std::unordered_map<std::uint64_t, std::unique_ptr<MeshGPU>> gpu_;
+    // Niveles de detalle de cada malla subida con ellos (calidad.lodAutomatico).
+    // Sin entrada: la malla se subio sin niveles.
+    std::unordered_map<std::uint64_t, std::vector<Rendering::NivelDetalle>> nivelesGpu_;
     std::unordered_map<std::uint64_t, TexturaCache> gpuTexturas_;
     // Paths de textura que ya fallaron al cargar: no se reintentan por frame.
     std::unordered_set<std::string> texturasFallidas_;
@@ -264,7 +269,7 @@ private:
                     const ProveedorMaterial& proveedor,
                     float distanciaLejana = -1.0f,
                     const float* modelosInstancias = nullptr,
-                    unsigned int cantidadInstancias = 0);
+                    unsigned int cantidadInstancias = 0, int nivelDetalle = 0);
     // Material de una region resuelto con el objeto como contexto.
     const IMaterial* materialDeRegion(GameObject* contexto,
                                       const std::string& nombreRegion) const;

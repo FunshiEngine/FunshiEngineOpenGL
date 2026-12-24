@@ -36,6 +36,9 @@ private:
     Rendering::Backend::IRenderBackend* backend_ = nullptr;
     Rendering::Backend::Handle buffer_ = 0;
     std::size_t indexCount_ = 0;
+    // Indices de la malla original: draw() sin rango dibuja solo estos. Los
+    // que siguen son los de los niveles de detalle.
+    std::size_t indicesBase_ = 0;
 
     void destroy();
 
@@ -60,6 +63,11 @@ public:
                 std::size_t boneWeightCount = 0);
 
     bool isUploaded() const { return buffer_ != 0; }
+    // Despues de upload: cuantos de los indices subidos son de la malla
+    // original (el resto son niveles de detalle).
+    void fijarIndicesBase(std::size_t cantidad) {
+        indicesBase_ = cantidad < indexCount_ ? cantidad : indexCount_;
+    }
     unsigned int getIndexCount() const {
         return static_cast<unsigned int>(indexCount_);
     }

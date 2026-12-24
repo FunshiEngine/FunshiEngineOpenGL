@@ -650,6 +650,17 @@ else()
     endif()
 endif()
 
+# meshoptimizer: simplificacion de mallas para los niveles de detalle
+# automaticos (Rendering/Mallas/NivelesDetalle). Biblioteca CMake chica, igual
+# en todas las plataformas.
+include(FetchContent)
+FetchContent_Declare(funshi_meshoptimizer
+    GIT_REPOSITORY https://github.com/zeux/meshoptimizer.git
+    GIT_TAG v0.22
+    GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(funshi_meshoptimizer)
+target_link_libraries(funshi_engine PRIVATE meshoptimizer)
+
 # --- Sanitizers --------------------------------------------------------------
 option(ENABLE_ASAN "Enable AddressSanitizer for Debug builds" ON)
 
