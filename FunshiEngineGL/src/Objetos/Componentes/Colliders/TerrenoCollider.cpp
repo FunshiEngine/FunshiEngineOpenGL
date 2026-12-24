@@ -58,7 +58,9 @@ std::unique_ptr<btCollisionShape> TerrenoCollider::createCollisionShape() {
     }
     revisionAlturas_ = terreno->revisionAlturas();
     revisionHuecos_ = terreno->revisionHuecos();
-    auto compuesta = forma_->construir(*terreno->datos());
+    // La colision no necesita el detalle del dibujo: celdas de hasta 0,5 m.
+    const auto& datos = *terreno->datos();
+    auto compuesta = forma_->construir(datos, 0, FormaFisicaTerreno::pasoSimplificado(datos));
     compuesta_ = compuesta.get();
     return compuesta;
 }
@@ -101,7 +103,14 @@ void TerrenoCollider::dibujarCollider(const float color[4]) {
         revisionCajas_ = terreno->revisionAlturas();
         cajas_.clear();
         const int celdas = datos->resolucion - 1;
-        const int chunk = std::clamp(datos->tamanoChunk > 0 ? datos->tamanoChunk : 64, 1, celdas);
+        // Los bloques reales de la forma (en celdas del terreno); sin forma
+        // armada, los que armaria.
+        const int paso = forma_->bloquesPorLado() > 0 ? forma_->paso()
+                                                      : FormaFisicaTerreno::pasoSimplificado(*datos);
+        const int chunkColision = forma_->bloquesPorLado() > 0
+                                      ? forma_->tamanoChunk()
+                                      : (datos->tamanoChunk > 0 ? datos->tamanoChunk : 64);
+        const int chunk = std::clamp(chunkColision * paso, 1, celdas);
         const float pasoX = datos->tamanoMundo[0] / static_cast<float>(celdas);
         const float pasoZ = datos->tamanoMundo[2] / static_cast<float>(celdas);
         for (int z0 = 0; z0 < celdas; z0 += chunk) {

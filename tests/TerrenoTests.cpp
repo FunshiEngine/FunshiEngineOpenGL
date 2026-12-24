@@ -361,6 +361,72 @@ void colision() {
     }
 }
 
+// Colision con menos detalle que el dibujo: 256 celdas de 1/8 de unidad
+// (32 x 32 unidades) con paso 4 son 64 celdas de 0,5.
+void colisionSimplificada() {
+    fa::DatosTerrenoAsset d;
+    d.resolucion = 257;
+    d.tamanoMundo[0] = 32.0f;
+    d.tamanoMundo[1] = 10.0f;
+    d.tamanoMundo[2] = 32.0f;
+    d.tamanoChunk = 16;
+    d.heightmap.assign(257 * 257, 32768);
+    d.holemap.assign(256 * 256, 255);
+    check(FormaFisicaTerreno::pasoSimplificado(d) == 4, "celdas de 0,125 con paso 4 llegan a 0,5");
+    fa::DatosTerrenoAsset grueso = d;
+    grueso.tamanoMundo[0] = grueso.tamanoMundo[2] = 256.0f;
+    check(FormaFisicaTerreno::pasoSimplificado(grueso) == 1, "celdas de 1 unidad no se simplifican");
+    fa::DatosTerrenoAsset fino = d;
+    fino.tamanoMundo[0] = fino.tamanoMundo[2] = 2.0f;
+    check(FormaFisicaTerreno::pasoSimplificado(fino) == 16, "el paso no pasa de 16");
+
+    // Hueco de 24 x 24 celdas finas (3 x 3 m: un bloque entero y parte de sus 8 vecinos) y media celda gruesa
+    // perforada (no alcanza la mayoria).
+    for (int z = 60; z < 84; ++z)
+        for (int x = 60; x < 84; ++x) d.holemap[static_cast<std::size_t>(z * 256 + x)] = 0;
+    for (int z = 200; z < 202; ++z)
+        for (int x = 200; x < 204; ++x) d.holemap[static_cast<std::size_t>(z * 256 + x)] = 0;
+
+    FormaFisicaTerreno forma;
+    auto compuesta = forma.construir(d, 0, 4);
+    check(forma.paso() == 4 && forma.bloquesPorLado() == 16 && forma.tamanoChunk() == 4,
+          "los bloques cubren lo mismo que sin simplificar: 16 celdas del terreno, 4 gruesas");
+    check(forma.bloquesVacios() == 1 && forma.bloquesMalla() == 8 && forma.bloquesHeightfield() == 247,
+          "el hueco grande vacia un bloque y perfora sus 8 vecinos (el medio hueco no cuenta)");
+    const float alturaPlano = 32768.0f / 65535.0f * 10.0f;
+    {
+        Mundo m;
+        m.agregar(compuesta.get(), 0.0f, btVector3(0, 0, 0));
+        check(casi(m.caer(btVector3(25.0f, 12.0f, 25.0f)), alturaPlano + 0.5f, 0.05f),
+              "la esfera se apoya en el terreno simplificado a la misma altura");
+        check(m.caer(btVector3(9.0f, 12.0f, 9.0f)) < alturaPlano - 5.0f,
+              "la esfera cae por el hueco grande");
+        check(casi(m.caer(btVector3(25.25f, 12.0f, 25.1f)), alturaPlano + 0.5f, 0.05f),
+              "un hueco de menos de media celda gruesa no perfora la colision");
+    }
+
+    // Una loma: la colision gruesa coincide con la fina en los vertices que
+    // comparten. Rehacer una region dada en celdas finas.
+    for (int z = 0; z <= 256; ++z)
+        for (int x = 0; x <= 256; ++x)
+            d.heightmap[static_cast<std::size_t>(z * 257 + x)] =
+                static_cast<std::uint16_t>(20000 + x * 100);
+    for (int z = 60; z < 84; ++z)
+        for (int x = 60; x < 84; ++x) d.holemap[static_cast<std::size_t>(z * 256 + x)] = 255;
+    forma.reconstruirRegion(*compuesta, d, 0, 0, 255, 255);
+    check(forma.bloquesMalla() == 0 && forma.bloquesHeightfield() == 256,
+          "al tapar el hueco y rehacer, todo vuelve a ser heightfield");
+    {
+        Mundo m;
+        m.agregar(compuesta.get(), 0.0f, btVector3(0, 0, 0));
+        btCollisionWorld::ClosestRayResultCallback rayo(btVector3(16.0f, 50.0f, 16.0f),
+                                                        btVector3(16.0f, -50.0f, 16.0f));
+        m.world.rayTest(btVector3(16.0f, 50.0f, 16.0f), btVector3(16.0f, -50.0f, 16.0f), rayo);
+        check(rayo.hasHit() && casi(rayo.m_hitPointWorld.y(), d.alturaMundo(128, 128), 0.01f),
+              "en un vertice compartido la altura gruesa es la fina");
+    }
+}
+
 // Seleccion para el mapa de sombra: los nodos se eligen con el volumen de la
 // luz (aqui una ortografica que mira desde arriba la mitad x < 128) y la
 // camara de la vista lejos. Cubre esa mitad sin huecos ni solapes y no dibuja
@@ -532,6 +598,7 @@ int main() {
     seleccionSombra();
     componente(dir);
     colision();
+    colisionSimplificada();
     pinceles(dir);
     capas(dir);
     vertices(dir);
