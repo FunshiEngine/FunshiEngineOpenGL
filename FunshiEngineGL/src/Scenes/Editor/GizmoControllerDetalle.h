@@ -34,6 +34,7 @@
 #include "../../Objetos/Componentes/Escena/CameraComponent.h"
 #include "../../Objetos/Componentes/Colliders/Collider.h"
 #include "../../Objetos/Componentes/Colliders/CubeCollider.h"
+#include "../../Objetos/Componentes/Colliders/CapsuleCollider.h"
 #include "../../Objetos/Componentes/Colliders/EsfereCollider.h"
 #include "../../Objetos/Componentes/RigidBody/RigidBody.h"
 #include "../../Objetos/Componentes/Escena/Transform.h"
