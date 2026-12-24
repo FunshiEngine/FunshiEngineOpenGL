@@ -177,10 +177,37 @@ void MenuView::renderizarOpciones() {
             // acento[3] queda como estaba guardado.
             cambio |= static_cast<bool>(
                 Widgets::campoColor(model->traducir(Texto::ColorAcento), ap.acento));
-            cambio |= static_cast<bool>(
-                Widgets::campoColor(model->traducir(Texto::ColorCieloSuperior), ap.fondoSuperior));
-            cambio |= static_cast<bool>(
-                Widgets::campoColor(model->traducir(Texto::ColorCieloInferior), ap.fondoInferior));
+            {
+                static const Texto kTextosSkybox[kCantidadSkyboxPresets] = {
+                    Texto::SkyboxPresetPersonalizado,
+                    Texto::SkyboxPresetDiaDespejado,
+                    Texto::SkyboxPresetAtardecer,
+                    Texto::SkyboxPresetNocheEstrellada,
+                    Texto::SkyboxPresetNublado,
+                    Texto::SkyboxPresetEstudio,
+                };
+                const int idxActual = static_cast<int>(
+                    AparienciaUtil::skyboxPresetDesdeEntero(static_cast<int>(ap.skyboxPreset)));
+                Widgets::etiqueta(model->traducir(Texto::SkyboxApariencia));
+                ImGui::SetNextItemWidth(Widgets::anchoValor());
+                if (ImGui::BeginCombo("##skyboxPreset", model->traducir(kTextosSkybox[idxActual]))) {
+                    for (int i = 0; i < kCantidadSkyboxPresets; ++i) {
+                        const bool sel = (i == idxActual);
+                        if (ImGui::Selectable(model->traducir(kTextosSkybox[i]), sel)) {
+                            ap.skyboxPreset = static_cast<SkyboxPreset>(i);
+                            cambio = true;
+                        }
+                        if (sel) ImGui::SetItemDefaultFocus();
+                    }
+                    ImGui::EndCombo();
+                }
+            }
+            if (ap.skyboxPreset == SkyboxPreset::Personalizado) {
+                cambio |= static_cast<bool>(
+                    Widgets::campoColor(model->traducir(Texto::ColorCieloSuperior), ap.fondoSuperior));
+                cambio |= static_cast<bool>(
+                    Widgets::campoColor(model->traducir(Texto::ColorCieloInferior), ap.fondoInferior));
+            }
             cambio |= static_cast<bool>(
                 Widgets::campoColor4(model->traducir(Texto::ColorCollider), ap.colorCollider));
             {

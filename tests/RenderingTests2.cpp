@@ -335,6 +335,26 @@ void testCieloColoresEfectivos() {
           "normal: superior personalizado");
     CHECK(cerca(inf[0], 0.8f) && cerca(inf[1], 0.4f) && cerca(inf[2], 0.2f),
           "normal: inferior personalizado");
+
+    // Set basico de skybox: cada preset produce su modo, colores validos y dirSol unitaria.
+    for (int i = 0; i < kCantidadSkyboxPresets; ++i) {
+        Apariencia apPreset;
+        apPreset.skyboxPreset = static_cast<SkyboxPreset>(i);
+        const Cielo::ParametrosCielo p = Cielo::parametrosEfectivos(apPreset);
+        CHECK(p.modo == i, "parametrosEfectivos respeta modo de skyboxPreset");
+        const float lenSol = std::sqrt(p.dirSol[0] * p.dirSol[0] + p.dirSol[1] * p.dirSol[1] +
+                                       p.dirSol[2] * p.dirSol[2]);
+        CHECK(cerca(lenSol, 1.0f), "dirSol siempre esta normalizada");
+    }
+
+    // En modo B/N se anula cualquier preset y se fuerza modo Personalizado monocromo.
+    Apariencia apBnPreset;
+    apBnPreset.skyboxPreset = SkyboxPreset::Atardecer;
+    apBnPreset.blancoYNegro = true;
+    apBnPreset.temaClaro = false;
+    const Cielo::ParametrosCielo pBn = Cielo::parametrosEfectivos(apBnPreset);
+    CHECK(pBn.modo == 0 && cerca(pBn.colorTop[0], 0.0f) && cerca(pBn.colorBottom[0], 0.0f),
+          "B/N prevalece sobre skyboxPreset");
 }
 
 // CacheCubemap: la clave que decide cuando hay que volver a subir el cubemap a

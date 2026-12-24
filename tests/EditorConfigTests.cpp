@@ -517,5 +517,45 @@ void seccion09(const std::string& rutaGeneral) {
                       c.formatear() == "Ctrl+Alt",
                   "roundtrip JSON conserva SeleccionMultipleAlternar solo modificadores");
         }
+
+        // Persistencia de SkyboxPreset en Apariencia: roundtrip de los 6 valores,
+        // igualdad por campos y tolerancia a valores desconocidos/enteros.
+        {
+            Apariencia apBase;
+            Apariencia apOtro;
+            apOtro.skyboxPreset = SkyboxPreset::Atardecer;
+            CHECK(apBase != apOtro, "Apariencia::operator== distingue skyboxPreset");
+
+            for (int i = 0; i < kCantidadSkyboxPresets; ++i) {
+                EditorConfig cfgSky;
+                cfgSky.datos().apariencia.skyboxPreset = static_cast<SkyboxPreset>(i);
+                cfgSky.guardarGeneral(rutaGeneral);
+                EditorConfig leidoSky;
+                leidoSky.cargarGeneral(rutaGeneral);
+                CHECK(static_cast<int>(leidoSky.datos().apariencia.skyboxPreset) == i,
+                      "roundtrip skyboxPreset " + std::to_string(i));
+            }
+
+            {
+                {
+                    std::ofstream f(rutaGeneral, std::ios::trunc);
+                    f << R"({"version": 1, "apariencia": {"skyboxPreset": "desconocido"}})";
+                }
+                EditorConfig leidoDesc;
+                leidoDesc.cargarGeneral(rutaGeneral);
+                CHECK(leidoDesc.datos().apariencia.skyboxPreset == SkyboxPreset::Personalizado,
+                      "skyboxPreset desconocido cae en Personalizado");
+            }
+            {
+                {
+                    std::ofstream f(rutaGeneral, std::ios::trunc);
+                    f << R"({"version": 1, "apariencia": {"skyboxPreset": 3}})";
+                }
+                EditorConfig leidoInt;
+                leidoInt.cargarGeneral(rutaGeneral);
+                CHECK(leidoInt.datos().apariencia.skyboxPreset == SkyboxPreset::NocheEstrellada,
+                      "skyboxPreset entero valido se deserializa");
+            }
+        }
     }
 }
