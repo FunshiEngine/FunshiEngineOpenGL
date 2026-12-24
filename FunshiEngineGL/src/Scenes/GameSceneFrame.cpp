@@ -52,15 +52,14 @@ void GameScene::gameScene() {
     const int fbH = static_cast<int>(io.DisplaySize.y);
     if (fbW <= 0 || fbH <= 0) return;
 
-    // Luces CPU de la pasada (misma semantica que GL_LIGHT0..7): la escena
-    // recoge y el SceneRenderer las aplica al backend y a los uniforms.
-    LightData luces[LightSystem::kMaxLights];
+    // Luces CPU de la pasada: todas las de la escena. Cada dibujo usa las
+    // que mas lo alcanzan (hasta LightSystem::kMaxLights).
+    std::vector<LightData> luces;
     // Dueno de cada luz, en el mismo orden que las luces: lo necesita el pase
     // de sombras para leer los ajustes que tiene adjuntos la luz.
-    GameObject* duenosLuces[LightSystem::kMaxLights] = {};
-    int numLuces = 0;
-    lightSystem.collectLights(getGameObjectsScene(), luces, numLuces,
-                              duenosLuces);
+    std::vector<GameObject*> duenosLuces;
+    lightSystem.collectLights(getGameObjectsScene(), luces, &duenosLuces);
+    const int numLuces = static_cast<int>(luces.size());
 
     SceneRenderer::FrameContext ctx;
     ctx.gameObjects = getGameObjectsScene();
@@ -74,9 +73,9 @@ void GameScene::gameScene() {
     ctx.mostrarGrilla = ayudas.grilla && !vistaPreviaEscenaCompleta;
     ctx.modoMalla = ayudas.malla;
     ctx.selectedObject = objetoSeleccionado;
-    ctx.lights = luces;
+    ctx.lights = luces.data();
     ctx.lightCount = numLuces;
-    ctx.lightOwners = duenosLuces;
+    ctx.lightOwners = duenosLuces.data();
     ctx.globalAmbient = lightSystem.getGlobalAmbient();
     ctx.framebufferWidth = fbW;
     ctx.framebufferHeight = fbH;

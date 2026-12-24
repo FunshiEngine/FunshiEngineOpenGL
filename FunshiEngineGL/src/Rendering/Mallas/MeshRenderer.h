@@ -193,6 +193,25 @@ public:
                                ShaderProgram& programa,
                                const glm::mat4* huesos, int cantidadHuesos);
 
+    // Luces subidas a un programa por la seleccion por dibujo. Con mas de
+    // LightSystem::kMaxLights luces en la escena, cada dibujo sube las que
+    // mas lo alcanzan (SeleccionLuces), y solo si cambiaron respecto de lo
+    // que ya tiene el programa. Cada programa lleva la suya; cantidad -1 es
+    // "nada subido todavia".
+    struct LucesSubidas {
+        int indices[LightSystem::kMaxLights] = {};
+        int cantidad = -1;
+    };
+    // La escena tiene mas luces de las que ilumina un dibujo.
+    bool lucesPorDibujo() const noexcept {
+        return luces_.size() > static_cast<std::size_t>(LightSystem::kMaxLights);
+    }
+    // Sube a 'programa' (ya en uso) las luces de un dibujo cuya esfera en el
+    // mundo es (centro, radio). Sin luces por dibujo no hace nada: ya estan
+    // todas subidas.
+    void aplicarLucesPara(ShaderProgram& programa, const float centro[3], float radio,
+                          LucesSubidas& subidas) const;
+
     // Mapas de sombra de la pasada: los proyectores con los que el shader de
     // mallas consulta la profundidad. Los mapas se enlazan a las unidades de
     // textura reservadas para ellos (las del material ocupan las primeras).
@@ -255,6 +274,18 @@ private:
     // emite una sola vez por malla, no por frame.
     std::unordered_set<std::uint64_t> mallasSinNormales_;
     std::vector<LightData> luces_;
+    // Ambiente de todas las luces sumado al global: no se atenua con la
+    // distancia, asi que vale igual para cualquier seleccion.
+    float ambienteTotal_[3] = {0.15f, 0.15f, 0.15f};
+    LucesSubidas lucesMalla_;
+    // Caja local de cada malla (por idInstancia y cantidad de vertices), solo
+    // para elegir las luces de cada dibujo.
+    struct CajaLocal {
+        std::size_t vertices = 0;
+        glm::vec3 minimo{0.0f};
+        glm::vec3 maximo{0.0f};
+    };
+    std::unordered_map<std::uint64_t, CajaLocal> cajasLocales_;
     // Mapas de sombra de la pasada actual (los consulta el shader de mallas).
     std::vector<Rendering::ProyectorSombra> sombras_;
     float globalAmbient_[3] = {0.15f, 0.15f, 0.15f};
@@ -290,6 +321,13 @@ private:
     void configurarSamplers();
     void aplicarLuces();
     void subirLuces(ShaderProgram& programa) const;
+    // Sube a los slots 0..cantidad-1 las luces de esos indices (sin su
+    // ambiente, que va en el global) y apunta cada sombra a su slot.
+    void subirSlotsLuces(ShaderProgram& programa, const int* indices, int cantidad) const;
+    // Esfera en el mundo de un dibujo (todas las copias si es instanciado),
+    // con la caja local de la malla calculada una vez.
+    bool esferaDibujo(const Mesh* mesh, const float* modelos, unsigned int cantidad,
+                      float centro[3], float& radio);
     // Sube los uniforms del material (contrato IMaterial). Si el material es
     // nullptr, se usa el color del objeto o los valores por defecto.
     void aplicarMaterial(GameObject* objeto, const IMaterial* material);
