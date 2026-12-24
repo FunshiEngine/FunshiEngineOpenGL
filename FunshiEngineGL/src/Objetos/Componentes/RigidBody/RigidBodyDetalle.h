@@ -33,7 +33,9 @@ namespace {
 
 constexpr std::uint32_t kRigidBodyMagic = 0x32444252;
 
-constexpr std::uint32_t kRigidBodyVersion = 3;
+constexpr std::uint32_t kRigidBodyVersion = 4;
+// La que se escribe si capa, CCD y dormir quedan por defecto.
+constexpr std::uint32_t kRigidBodyVersionSinCapas = 3;
 
 }  // namespace
 

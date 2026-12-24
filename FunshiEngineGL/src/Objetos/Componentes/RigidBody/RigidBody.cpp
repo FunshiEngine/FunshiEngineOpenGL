@@ -17,6 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "RigidBodyDetalle.h"
+#include "../../../Configuracion/ConfigRendimiento.h"
+#include <algorithm>
 #include <cstring>
 
 RigidBody::RigidBody(Collider* collider, float mass)
@@ -117,6 +119,29 @@ void RigidBody::aplicarPropiedades() {
     else
         collisionFlags &= ~btCollisionObject::CF_NO_CONTACT_RESPONSE;
     rigidBody->setCollisionFlags(collisionFlags);
+    // CCD: barre una esfera interior entre pasos para que un cuerpo rapido no
+    // atraviese algo fino. Siempre: en todo movimiento; automatico: solo
+    // cuando en un paso recorre mas de medio radio.
+    if (ccd != CcdApagado && rigidBody->getCollisionShape()) {
+        btVector3 centro;
+        btScalar radio = 0;
+        rigidBody->getCollisionShape()->getBoundingSphere(centro, radio);
+        rigidBody->setCcdSweptSphereRadius(radio * btScalar(0.5));
+        rigidBody->setCcdMotionThreshold(ccd == CcdSiempre ? btScalar(1e-7)
+                                                           : radio * btScalar(0.5));
+    } else {
+        rigidBody->setCcdMotionThreshold(0);
+        rigidBody->setCcdSweptSphereRadius(0);
+    }
+    // Duerme solo si el cuerpo y el proyecto (fisica.dormir) lo permiten. Un
+    // cuerpo fuera de simulacion se deja como esta.
+    const int estado = rigidBody->getActivationState();
+    if (estado != DISABLE_SIMULATION) {
+        if (!puedeDormir || !ConfigRendimiento::actual().fisica.dormir)
+            rigidBody->forceActivationState(DISABLE_DEACTIVATION);
+        else if (estado == DISABLE_DEACTIVATION)
+            rigidBody->forceActivationState(ACTIVE_TAG);
+    }
     if (!usarGravedad) {
         rigidBody->setGravity(btVector3(0.0f, 0.0f, 0.0f));
         return;
@@ -393,6 +418,32 @@ void RigidBody::fijarRestricciones2D() {
 
 void RigidBody::fijarSensor(bool esSensor) {
     sensor = esSensor;
+    aplicarPropiedades();
+}
+
+namespace {
+std::uint64_t& contadorCapas() {
+    static std::uint64_t contador = 0;
+    return contador;
+}
+}  // namespace
+
+std::uint64_t RigidBody::revisionCapas() { return contadorCapas(); }
+
+void RigidBody::fijarCapaColision(int nuevaCapa) {
+    const auto acotada = static_cast<std::uint8_t>(std::clamp(nuevaCapa, 0, 31));
+    if (acotada == capa) return;
+    capa = acotada;
+    ++contadorCapas();
+}
+
+void RigidBody::fijarModoCcd(int modo) {
+    ccd = static_cast<std::uint8_t>(std::clamp(modo, 0, 2));
+    aplicarPropiedades();
+}
+
+void RigidBody::fijarPuedeDormir(bool puede) {
+    puedeDormir = puede;
     aplicarPropiedades();
 }
 

@@ -26,6 +26,9 @@
 #include <nlohmann/json.hpp>
 #include <string>
 #include <system_error>
+#include <utility>
+#include <vector>
+#include <cstdint>
 
 // Interruptores de rendimiento del juego (<Proyecto>/Memory/Rendimiento.json).
 // Cada optimizacion del motor se puede apagar por proyecto. Sin archivo, los
@@ -69,6 +72,32 @@ struct ConfigRendimiento {
         bool dormir = true;
         bool pisoInvisible = true;        // plano en y = -1 debajo de todo
         bool cascoSimplificado = false;   // MallaCollider de muchos vertices: casco aproximado
+        // Capas de colision: nombres (la 0 es la de todos por defecto; sin
+        // nombres hay solo esa) y pares de capas que no chocan entre si.
+        std::vector<std::string> capas;
+        std::vector<std::pair<int, int>> noChocan;
+
+        static constexpr int kMaxCapas = 32;
+        // Capas con las que choca `capa` (bit i = capa i).
+        std::uint32_t mascaraCapa(int capa) const {
+            std::uint32_t mascara = 0xFFFFFFFFu;
+            for (const auto& par : noChocan) {
+                if (par.first == capa) mascara &= ~(1u << par.second);
+                if (par.second == capa) mascara &= ~(1u << par.first);
+            }
+            return mascara;
+        }
+        bool chocan(int a, int b) const { return (mascaraCapa(a) >> b) & 1u; }
+        void fijarChocan(int a, int b, bool si) {
+            if (a > b) std::swap(a, b);
+            noChocan.erase(std::remove_if(noChocan.begin(), noChocan.end(),
+                                          [a, b](const std::pair<int, int>& par) {
+                                              return (par.first == a && par.second == b) ||
+                                                     (par.first == b && par.second == a);
+                                          }),
+                           noChocan.end());
+            if (!si) noChocan.emplace_back(a, b);
+        }
     };
 
     static constexpr int kVersion = 1;
@@ -182,6 +211,28 @@ struct ConfigRendimiento {
         }
         acotarI(fisica.hz, 15, 240);
         acotarI(fisica.subpasosMaximos, 1, 16);
+        if (fisica.capas.size() > static_cast<std::size_t>(Fisica::kMaxCapas)) {
+            fisica.capas.resize(Fisica::kMaxCapas);
+            ++corregidos;
+        }
+        {
+            // Pares ordenados (a <= b), dentro de rango y sin repetir.
+            std::vector<std::pair<int, int>> pares;
+            for (auto par : fisica.noChocan) {
+                if (par.first < 0 || par.second < 0 || par.first >= Fisica::kMaxCapas ||
+                    par.second >= Fisica::kMaxCapas) {
+                    ++corregidos;
+                    continue;
+                }
+                if (par.first > par.second) std::swap(par.first, par.second);
+                if (std::find(pares.begin(), pares.end(), par) != pares.end()) {
+                    ++corregidos;
+                    continue;
+                }
+                pares.push_back(par);
+            }
+            fisica.noChocan = std::move(pares);
+        }
         return corregidos;
     }
 
@@ -220,6 +271,12 @@ struct ConfigRendimiento {
         f["dormir"] = fisica.dormir;
         f["pisoInvisible"] = fisica.pisoInvisible;
         f["cascoSimplificado"] = fisica.cascoSimplificado;
+        f["capas"] = fisica.capas;
+        {
+            nlohmann::json pares = nlohmann::json::array();
+            for (const auto& par : fisica.noChocan) pares.push_back({par.first, par.second});
+            f["noChocan"] = pares;
+        }
         return j;
     }
 
@@ -291,6 +348,31 @@ struct ConfigRendimiento {
         leerB(f, "dormir", r.fisica.dormir);
         leerB(f, "pisoInvisible", r.fisica.pisoInvisible);
         leerB(f, "cascoSimplificado", r.fisica.cascoSimplificado);
+        if (f.contains("capas")) {
+            if (!f["capas"].is_array()) {
+                avisar("capas debe ser una lista de nombres");
+            } else {
+                for (const auto& nombre : f["capas"]) {
+                    if (nombre.is_string())
+                        r.fisica.capas.push_back(nombre.get<std::string>());
+                    else
+                        avisar("capas: cada nombre debe ser texto");
+                }
+            }
+        }
+        if (f.contains("noChocan")) {
+            if (!f["noChocan"].is_array()) {
+                avisar("noChocan debe ser una lista de pares [a, b]");
+            } else {
+                for (const auto& par : f["noChocan"]) {
+                    if (par.is_array() && par.size() == 2 && par[0].is_number_integer() &&
+                        par[1].is_number_integer())
+                        r.fisica.noChocan.emplace_back(par[0].get<int>(), par[1].get<int>());
+                    else
+                        avisar("noChocan: cada par debe ser [a, b] con enteros");
+                }
+            }
+        }
         r.validar();
         return r;
     }

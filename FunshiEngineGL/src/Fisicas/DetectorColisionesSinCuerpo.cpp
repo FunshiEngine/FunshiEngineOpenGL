@@ -26,6 +26,7 @@
 
 #include "../Objetos/Componentes/Colliders/Collider.h"
 #include "../Objetos/Componentes/RigidBody/RigidBody.h"
+#include "../Configuracion/ConfigRendimiento.h"
 #include "../Objetos/GameObject.h"
 
 namespace {
@@ -39,6 +40,9 @@ struct EntradaCollider {
     btVector3 aabbMin;
     btVector3 aabbMax;
     bool tieneRigidBody = false;
+    // Capa de colision (la del RigidBody; sin cuerpo, la 0) y con cuales choca.
+    int capa = 0;
+    std::uint32_t mascara = 0xFFFFFFFFu;
 };
 
 struct CallbackPar : public btCollisionWorld::ContactResultCallback {
@@ -151,6 +155,8 @@ std::vector<EventoContacto> DetectorColisionesSinCuerpo::detectar(
         entrada.transform = construirTransformBullet(globalT);
         shape->getAabb(entrada.transform, entrada.aabbMin, entrada.aabbMax);
         entrada.tieneRigidBody = rb != nullptr;
+        entrada.capa = rb ? rb->capaColision() : 0;
+        entrada.mascara = ConfigRendimiento::actual().fisica.mascaraCapa(entrada.capa);
         entradas.push_back(entrada);
     }
 
@@ -175,6 +181,8 @@ std::vector<EventoContacto> DetectorColisionesSinCuerpo::detectar(
                 if (b.aabbMin.x() > finX) break;
                 // Los pares con ambos RigidBody ya los evalua BulletPhysicsAdapter.
                 if (a.tieneRigidBody && b.tieneRigidBody) continue;
+                // Capas que el proyecto marco como que no chocan.
+                if (!((a.mascara >> b.capa) & 1u) || !((b.mascara >> a.capa) & 1u)) continue;
                 if (!aabbSeSolapan(a.aabbMin, a.aabbMax, b.aabbMin, b.aabbMax)) continue;
                 candidatos.emplace_back(std::min(porX[k], porX[m]), std::max(porX[k], porX[m]));
             }
