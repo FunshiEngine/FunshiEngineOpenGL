@@ -61,6 +61,9 @@ struct Mesh {
     std::vector<vec3> tangents;
     std::vector<vec3> bitangents;
     std::vector<vec2> uvs;
+    // Segundo juego de UV, sin solapes, para el lightmap de la luz horneada
+    // (vacio salvo en las mallas derivadas de Rendering/LuzHorneada).
+    std::vector<vec2> uvs2;
     std::vector<unsigned int> indices;
     // Regiones con material propio (vacio si el archivo trae una sola).
     std::vector<SubMalla> subMallas;
