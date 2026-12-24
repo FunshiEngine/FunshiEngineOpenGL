@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SettingsColliderMalla.h"
+#include "SettingsColliderVisual.h"
 
 #include "../Transform/SettingsTransform.h"
 #include "../../../Objetos/GameObject.h"
@@ -68,9 +69,7 @@ void SettingsColliderMalla::aplicarRadio(float nuevo, float anterior) {
 void SettingsColliderMalla::showDataComponent() {
     if (!myCollider) return;
     using Localizacion::tr;
-    bool visible = myCollider->estaVisibleEnEscena();
-    if (Widgets::casilla(tr(Texto::VisibleEnEscena), &visible))
-        myCollider->setVisibleEnEscena(visible);
+    SettingsColliderVisual::dibujar(myCollider);
 
     // Actualizacion continua del radio durante el arrastre y registro de un
     // unico comando de historial al confirmar la edicion.

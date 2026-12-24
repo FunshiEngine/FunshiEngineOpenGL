@@ -223,14 +223,23 @@ inline void fondoEfectivoInferior(const Apariencia& ap, float out[3]) {
 // Color efectivo del wireframe de los colliders. En modo B/N se fuerza al
 // opuesto al fondo (blanco en tema oscuro, negro en tema claro) conservando el
 // alpha elegido, para que el wireframe nunca se pierda contra el fondo.
-inline void colorColliderEfectivo(const Apariencia& ap, float out[4]) {
+inline void colorColliderEfectivo(const Apariencia& ap,
+                                  bool colorPersonalizado,
+                                  const float colorPropio[4],
+                                  float out[4]) {
+    const float* fuente =
+        (colorPersonalizado && colorPropio) ? colorPropio : ap.colorCollider;
     if (ap.blancoYNegro) {
         const float v = ap.temaClaro ? 0.0f : 1.0f;
         out[0] = out[1] = out[2] = v;
-        out[3] = ap.colorCollider[3];
+        out[3] = fuente[3];
         return;
     }
-    for (int i = 0; i < 4; ++i) out[i] = ap.colorCollider[i];
+    for (int i = 0; i < 4; ++i) out[i] = fuente[i];
+}
+
+inline void colorColliderEfectivo(const Apariencia& ap, float out[4]) {
+    colorColliderEfectivo(ap, false, nullptr, out);
 }
 
 // Color de la grilla segun el perfil: en modo B/N se ignora el color del

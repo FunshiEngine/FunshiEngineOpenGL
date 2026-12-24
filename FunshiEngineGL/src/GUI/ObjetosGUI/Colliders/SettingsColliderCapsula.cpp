@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SettingsColliderCapsula.h"
+#include "SettingsColliderVisual.h"
 
 #include <imgui.h>
 
@@ -84,9 +85,7 @@ void SettingsColliderCapsula::registrar(const Forma& nueva, const Forma& anterio
 void SettingsColliderCapsula::showDataComponent() {
     if (!myCollider) return;
     using Localizacion::tr;
-    bool visible = myCollider->estaVisibleEnEscena();
-    if (Widgets::casilla(tr(Texto::VisibleEnEscena), &visible))
-        myCollider->setVisibleEnEscena(visible);
+    SettingsColliderVisual::dibujar(myCollider);
 
     // Radio y altura se actualizan en vivo al arrastrar y dejan un unico
     // comando de historial al soltar.

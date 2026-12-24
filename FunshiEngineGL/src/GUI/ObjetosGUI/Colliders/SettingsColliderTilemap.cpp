@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SettingsColliderTilemap.h"
+#include "SettingsColliderVisual.h"
 
 #include "../Transform/SettingsTransform.h"
 #include "../../../Objetos/GameObject.h"
@@ -42,9 +43,7 @@ void SettingsColliderTilemap::setEditor(EditorController* editor) {
 
 void SettingsColliderTilemap::showDataComponent() {
     if (!myCollider) return;
-    bool visible = myCollider->estaVisibleEnEscena();
-    if (Widgets::casilla(Localizacion::tr(Texto::VisibleEnEscena), &visible))
-        myCollider->setVisibleEnEscena(visible);
+    SettingsColliderVisual::dibujar(myCollider);
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     ImGui::TextWrapped("%s %s", Localizacion::tr(Texto::LaFormaSeArmaCon),
                        Localizacion::tr(Texto::ConColisionDelTilemapDel));
