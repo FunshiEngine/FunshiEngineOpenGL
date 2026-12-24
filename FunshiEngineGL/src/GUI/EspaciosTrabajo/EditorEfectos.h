@@ -107,7 +107,10 @@ private:
     void crearNuevo();
     void agregarAlSeleccionado();
 
+    void dibujarBarraSuperior();
     void dibujarLista(float alto);
+    void dibujarEstadoVacio();
+    void dibujarBarraEstado();
     void dibujarEditor(float alto);
     void dibujarVista(float alto);
     void dibujarValoresPrueba();

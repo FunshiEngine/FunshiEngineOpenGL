@@ -87,7 +87,10 @@ cmake --build FunshiEngineGL/build -j$(nproc)
    `E` blendet die Panels aus; `Escape` kehrt beim Bearbeiten zum Menü zurück. Im
    Debug- oder Spielmodus gehört `Escape` dem Spiel (zum Beispiel für sein
    Pausenmenü) und beendet die Simulation nicht: Sie beenden sie mit der
-   Schaltfläche im Simulationspanel ganz oben oder mit `F7`.
+   Schaltfläche im Simulationspanel ganz oben oder mit `F7`. `E` blendet dieses
+   Panel nicht aus. Hat das Spiel den Mauszeiger gefangen, gibt ihn `Strg` +
+   Rechtsklick frei, damit Sie die Schaltflächen erreichen; ein Klick ins Spiel
+   gibt ihn zurück.
 
 ---
 

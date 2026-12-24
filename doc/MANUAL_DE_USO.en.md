@@ -84,7 +84,9 @@ cmake --build FunshiEngineGL/build -j$(nproc)
    `E` hides the panels; `Escape` returns to the menu while editing. In Debug or
    Game, `Escape` belongs to the game (for example, to open its pause menu) and
    does not end the simulation: end it with the button on the simulation panel,
-   at the very top, or with `F7`.
+   at the very top, or with `F7`. `E` does not hide that panel. If the game has
+   captured the cursor, `Ctrl` + right click releases it so you can reach the
+   buttons; a click on the game gives it back.
 
 ---
 

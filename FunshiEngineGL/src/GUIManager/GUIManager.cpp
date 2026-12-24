@@ -97,6 +97,7 @@ GUIManager::GUIManager(GLFWwindow* window)
         std::make_unique<AnimacionesParticulasInterface>();
     registrarVentana(animacionesParticulasGUI.get());
     panelEscenasGUI = std::make_unique<PanelEscenas>(true);
+    panelEscenasGUI->setIconosGUI(iconosGUI.get());
     registrarVentana(panelEscenasGUI.get());
     // El menu Archivo abre y crea escenas con los mismos dialogos del panel.
     menuBarGUI->setPanelEscenas(panelEscenasGUI.get());
@@ -264,10 +265,6 @@ SettingsObjectInterface* GUIManager::getSettingGUI(GameObject* gameObject) {
 }
 
 void GUIManager::removeSettingsGUI() { settingGUI->setStateGui(false); }
-void GUIManager::setSelecteableGUI(PriorityListaDE<GameObject*>* gameObjects) {
-    // Kept for source compatibility. Scene state is injected with bindScene.
-    (void)gameObjects;
-}
 SceneMenuBarInterface* GUIManager::getMenuBarGUI() {
     return menuBarGUI.get();
 }

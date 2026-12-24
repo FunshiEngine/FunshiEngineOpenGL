@@ -978,19 +978,14 @@ void EditorSprites::dibujarPanelDerecho() {
 }
 
 void EditorSprites::dibujarModales() {
-    const Widgets::Paleta pal = Widgets::paleta();
-    const ImVec2 centro = ImGui::GetMainViewport()->GetCenter();
-
     if (abrirModalNuevo_) {
         ImGui::OpenPopup("Nuevo Sprite##Modal");
         abrirModalNuevo_ = false;
     }
-    ImGui::SetNextWindowPos(centro, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(Ui::px(360.0f), 0.0f), ImGuiCond_Appearing);
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, pal.ventana);
-    if (ImGui::BeginPopupModal("Nuevo Sprite##Modal", nullptr,
+    if (Widgets::comenzarModal("Nuevo Sprite##Modal", nullptr,
                                ImGuiWindowFlags_AlwaysAutoResize |
-                                   ImGuiWindowFlags_NoSavedSettings)) {
+                                   ImGuiWindowFlags_NoSavedSettings,
+                               ImVec2(Ui::px(360.0f), 0.0f))) {
         Widgets::nota("Tamano inicial del lienzo:");
         const char* presetsTxt[] = {"16", "32", "64", "128", "256"};
         const int presetsVal[] = {16, 32, 64, 128, 256};
@@ -1016,20 +1011,17 @@ void EditorSprites::dibujarModales() {
             ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             ImGui::CloseCurrentPopup();
         }
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
-    ImGui::PopStyleColor();
 
     if (abrirModalRedimensionar_) {
         ImGui::OpenPopup("Redimensionar Sprite##Modal");
         abrirModalRedimensionar_ = false;
     }
-    ImGui::SetNextWindowPos(centro, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(Ui::px(360.0f), 0.0f), ImGuiCond_Appearing);
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, pal.ventana);
-    if (ImGui::BeginPopupModal("Redimensionar Sprite##Modal", nullptr,
+    if (Widgets::comenzarModal("Redimensionar Sprite##Modal", nullptr,
                                ImGuiWindowFlags_AlwaysAutoResize |
-                                   ImGuiWindowFlags_NoSavedSettings)) {
+                                   ImGuiWindowFlags_NoSavedSettings,
+                               ImVec2(Ui::px(360.0f), 0.0f))) {
         Widgets::campoEntero("Nuevo ancho", &redimAncho_, 1.0f, 1, 2048);
         Widgets::campoEntero("Nuevo alto", &redimAlto_, 1.0f, 1, 2048);
         Widgets::casilla("Reescalar (Nearest)", &redimReescalar_);
@@ -1046,7 +1038,6 @@ void EditorSprites::dibujarModales() {
             ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             ImGui::CloseCurrentPopup();
         }
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
-    ImGui::PopStyleColor();
 }

@@ -277,45 +277,46 @@ void SettingsObjectInterface::contentGUI() {
             // El menu se abre con clic derecho en la cabecera o con los tres
             // puntos.
             if (!soloRaiz && caja.abrirMenu) ImGui::OpenPopup("ComponentContext");
+            Widgets::comenzarEstiloMenus();
             if (!soloRaiz && ImGui::BeginPopupContextItem(
                     "ComponentContext",
                     ImGuiPopupFlags_MouseButtonRight)) {
                 if (!multiple) {
                 if (scriptSettings &&
-                    ImGui::MenuItem(Localizacion::etiqueta(Texto::RenombrarComponente).c_str()))
+                    Widgets::opcionMenu(Localizacion::etiqueta(Texto::RenombrarComponente).c_str()))
                     scriptSettings->iniciarEdicionNombre();
                 PortapapelesComponente& portapapeles =
                     PortapapelesComponente::instancia();
-                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::CopiarComponente).c_str()))
+                if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::CopiarComponente).c_str()))
                     portapapeles.copiar(*componenteReal);
                 const bool puedePegarValores =
                     portapapeles.coincideTipo(*componenteReal);
-                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::PegarValoresComponente).c_str(),
-                                    nullptr, false, puedePegarValores)) {
+                if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::PegarValoresComponente).c_str(),
+                                        ImTextureID_Invalid, nullptr, false, puedePegarValores)) {
                     pegarValoresDestino = componenteReal;
                 }
                 const bool puedePegarNuevo =
                     object && portapapeles.puedePegarComoNuevo(*object);
-                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::PegarComponenteComoNuevo).c_str(),
-                                    nullptr, false, puedePegarNuevo)) {
+                if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::PegarComponenteComoNuevo).c_str(),
+                                        ImTextureID_Invalid, nullptr, false, puedePegarNuevo)) {
                     pegarComoNuevo = true;
                 }
                 ImGui::Separator();
                 const bool esPrimero = position == listaDESettingsComponent->first();
                 const bool esUltimo = position == listaDESettingsComponent->last();
-                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::SubirComponente).c_str(),
-                                    nullptr, false, !esPrimero)) {
+                if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::SubirComponente).c_str(),
+                                        ImTextureID_Invalid, nullptr, false, !esPrimero)) {
                     componenteAMover = comp;
                     direccionMovimiento = -1;
                 }
-                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::BajarComponente).c_str(),
-                                    nullptr, false, !esUltimo)) {
+                if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::BajarComponente).c_str(),
+                                        ImTextureID_Invalid, nullptr, false, !esUltimo)) {
                     componenteAMover = comp;
                     direccionMovimiento = 1;
                 }
                 ImGui::Separator();
                 }
-                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::EliminarComponente).c_str())) {
+                if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::EliminarComponente).c_str())) {
                     Component* target = comp->getComponent();
                     // Por el gestor: Ctrl+Z restaura el componente quitado.
                     if (multiple && editor)
@@ -332,12 +333,14 @@ void SettingsObjectInterface::contentGUI() {
                         object->deleteComponent(target);
                     componenteABorrar = comp;
                     ImGui::EndPopup();
+                    Widgets::terminarEstiloMenus();
                     Widgets::terminarCaja();
                     ImGui::PopID();
                     break;
                 }
                 ImGui::EndPopup();
             }
+            Widgets::terminarEstiloMenus();
 
             if (!multiple && ImGui::BeginDragDropSource(
                     ImGuiDragDropFlags_SourceNoHoldToOpenOthers)) {
@@ -576,6 +579,7 @@ void SettingsObjectInterface::contentGUI() {
         ImGui::SetNextWindowPos(posMenuAgregar);
         ImGui::SetNextWindowSizeConstraints(ImVec2(anchoMenuAgregar, 0.0f), ImVec2(FLT_MAX, FLT_MAX));
     }
+    Widgets::comenzarEstiloMenus();
     if (!esRaiz && ImGui::BeginPopupContextWindow(
             "InspectorAddComponentPopup",
             ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
@@ -588,13 +592,16 @@ void SettingsObjectInterface::contentGUI() {
                     CatalogoComponentes::instancia().buscar(portapapeles.tipo());
                 const std::string nombreClip =
                     descClip ? Localizacion::tr(descClip->texto) : portapapeles.tipo();
+                const ImTextureID iconoClip =
+                    resolutorIconos_ ? resolutorIconos_->iconoPara(portapapeles.tipo())
+                                     : ImTextureID_Invalid;
                 const bool puedeNuevo = portapapeles.puedePegarComoNuevo(*object);
                 Component* existente = object->getComponentByName(portapapeles.tipo());
                 if (puedeNuevo) {
                     const std::string label =
                         std::string(Localizacion::tr(Texto::PegarComponente)) +
                         " (" + nombreClip + ")###PegarCompNuevo";
-                    if (ImGui::MenuItem(label.c_str())) {
+                    if (Widgets::opcionMenu(label.c_str(), iconoClip)) {
                         if (std::unique_ptr<Component> copia =
                                 portapapeles.crearCopiaPara(*object)) {
                             ejecutarAgregarComponente(std::move(copia));
@@ -604,14 +611,14 @@ void SettingsObjectInterface::contentGUI() {
                     const std::string label =
                         std::string(Localizacion::tr(Texto::PegarValoresComponente)) +
                         " (" + nombreClip + ")###PegarCompValores";
-                    if (ImGui::MenuItem(label.c_str())) {
+                    if (Widgets::opcionMenu(label.c_str(), iconoClip)) {
                         ejecutarPegarValores(existente);
                     }
                 } else {
                     const std::string label =
                         std::string(Localizacion::tr(Texto::PegarComponente)) +
                         " (" + nombreClip + ")###PegarCompBloqueado";
-                    ImGui::MenuItem(label.c_str(), nullptr, false, false);
+                    Widgets::opcionMenu(label.c_str(), iconoClip, nullptr, false, false);
                     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
                         if (descClip && descClip->esCollider &&
                             object->getComponent<Collider>() != nullptr) {
@@ -647,8 +654,11 @@ void SettingsObjectInterface::contentGUI() {
                     for (GameObject* o : multiple ? todos : std::vector<GameObject*>{object})
                         permitido = permitido ||
                                     (o && CatalogoComponentes::instancia().puedeAgregar(*o, d.nombre));
-                    if (ImGui::MenuItem(Localizacion::etiqueta(d.texto).c_str(),
-                                        nullptr, false, permitido)) {
+                    const ImTextureID iconoComp =
+                        resolutorIconos_ ? resolutorIconos_->iconoPara(d.nombre)
+                                         : ImTextureID_Invalid;
+                    if (Widgets::opcionMenu(Localizacion::etiqueta(d.texto).c_str(),
+                                            iconoComp, nullptr, false, permitido)) {
                         if (multiple)
                             agregarEnSeleccion(d, todos);
                         else if (d.crear)
@@ -697,6 +707,7 @@ void SettingsObjectInterface::contentGUI() {
         }
         ImGui::EndPopup();
     }
+    Widgets::terminarEstiloMenus();
 }
 
 void SettingsObjectInterface::endGUI() {

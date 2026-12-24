@@ -59,6 +59,7 @@ protected:
 
     PerfilParticula perfil_;
     ClipAnimacion clip_;
+    int vistaActiva_ = 0;
     // Nombre con el que se genera el archivo (independiente del nombre del
     // perfil, que es solo la etiqueta que muestra el inspector).
     char nombreArchivo_[128] = "";

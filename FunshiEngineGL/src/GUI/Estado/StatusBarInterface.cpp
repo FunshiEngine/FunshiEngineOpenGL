@@ -413,20 +413,22 @@ void StatusBarInterface::contentGUI() {
         if (ImGui::InvisibleButton("##linea", ImVec2(ancho, alto)))
             elegida_ = elegida ? std::string() : clave;
         const bool encima = ImGui::IsItemHovered();
+        Widgets::comenzarEstiloMenus();
         if (ImGui::BeginPopupContextItem("##ctxLinea")) {
-            if (ImGui::MenuItem("Copiar", "Ctrl+C")) {
+            if (Widgets::opcionMenu("Copiar", ImTextureID_Invalid, "Ctrl+C")) {
                 std::string bloque;
                 if (!l.hora.empty()) bloque += "[" + l.hora + "] ";
                 bloque += l.texto;
                 if (!l.detalle.empty()) bloque += "\n" + l.detalle;
                 ImGui::SetClipboardText(bloque.c_str());
             }
-            if (ImGui::MenuItem("Copiar todo el registro")) {
+            if (Widgets::opcionMenu("Copiar todo el registro")) {
                 const std::string todo = textoRegistroVisible(false);
                 if (!todo.empty()) ImGui::SetClipboardText(todo.c_str());
             }
             ImGui::EndPopup();
         }
+        Widgets::terminarEstiloMenus();
         ImGui::PopID();
 
         float abajo = p.y + alto;

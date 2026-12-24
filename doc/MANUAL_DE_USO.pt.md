@@ -84,7 +84,9 @@ cmake --build FunshiEngineGL/build -j$(nproc)
    `E` oculta os painéis; `Escape` volta ao menu durante a edição. Em Depuração ou
    Jogo, o `Escape` é do jogo (por exemplo, para abrir a pausa dele) e não
    encerra a simulação: encerre-a com o botão do painel de simulação, no topo,
-   ou com `F7`.
+   ou com `F7`. O `E` não oculta esse painel. Se o jogo capturou o cursor,
+   `Ctrl` + clique direito o libera para alcançar os botões; um clique sobre o
+   jogo o devolve.
 
 ---
 

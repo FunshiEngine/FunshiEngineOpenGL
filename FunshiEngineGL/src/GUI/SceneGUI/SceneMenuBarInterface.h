@@ -155,7 +155,6 @@ public:
     void setOnCambiarEspacio(std::function<void(EspacioTrabajoEditor)> cb) {
         onCambiarEspacio_ = std::move(cb);
     }
-    void printGUIFijaArriba(float x, float y, float ancho, float alto);
 
     // Panel de simulacion: una franja angosta arriba del todo, solo con los
     // botones de simulacion (pausa, reset, terminar) y el estado. La dibuja

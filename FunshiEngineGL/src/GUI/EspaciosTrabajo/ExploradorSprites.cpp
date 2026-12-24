@@ -226,14 +226,9 @@ bool ExploradorSprites::dibujar(ExploradorSpritesDatos::Resultado& out) {
         abrirPendiente_ = false;
     }
 
-    const ImVec2 centro = ImGui::GetMainViewport()->GetCenter();
-    ImGui::SetNextWindowPos(centro, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(Ui::px(820.0f), Ui::px(560.0f)), ImGuiCond_Appearing);
-
     bool confirmado = false;
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, Widgets::paleta().ventana);
-    if (!ImGui::BeginPopupModal(titulo.c_str(), &abierto_, ImGuiWindowFlags_NoSavedSettings)) {
-        ImGui::PopStyleColor();
+    if (!Widgets::comenzarModal(titulo.c_str(), &abierto_, ImGuiWindowFlags_NoSavedSettings,
+                                ImVec2(Ui::px(820.0f), Ui::px(560.0f)))) {
         if (!abierto_) liberarMiniaturas();
         return false;
     }
@@ -421,8 +416,7 @@ bool ExploradorSprites::dibujar(ExploradorSpritesDatos::Resultado& out) {
         ImGui::CloseCurrentPopup();
     }
 
-    ImGui::EndPopup();
-    ImGui::PopStyleColor();
+    Widgets::terminarModal();
     if (!abierto_) liberarMiniaturas();
     return confirmado;
 }
