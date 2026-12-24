@@ -1024,6 +1024,15 @@ Gut zu wissen:
 - Ein RigidBody mit Ebene, CCD oder ohne Schlafen wird in einem neuen Format
   gespeichert, das frühere Engine-Versionen nicht lesen; einer, der nichts
   davon nutzt, wird wie bisher gespeichert.
+- **Aus Skripten** (Dienste v29): `raycastCapas(...)` funktioniert wie
+  `raycast`, trifft aber nur die Ebenen einer Maske (`mascaraDeCapa("Enemigos") |
+  mascaraDeCapa("Paredes")`); `cuerpoDormido(objeto)` und
+  `despertarCuerpo(objeto)` lesen und beenden den Ruhezustand; das Ereignis
+  **PasoFijo** (`alPasoFijo` in C++, `Eventos.alPasoFijo` in Java/Kotlin) läuft
+  bei jedem Physik-Teilschritt, für Kräfte, die nicht von den Bildern pro
+  Sekunde abhängen sollen; `calidadPerfil()` und `calidadFijarPerfil("bajo")`
+  ändern das Qualitätsprofil für die laufende Partie (nicht im Projekt
+  gespeichert).
 - Während das Gizmo bedient wird, ist `stepSimulation` pausiert (die
   Schwerkraft könnte das Objekt „wegschleudern“); nach dem Loslassen geht die
   Simulation weiter.
@@ -1802,6 +1811,10 @@ Dieselbe APPEND-ONLY-Konvention mit `servicios->version` am Ende.
 | `servicios->efectoPantalla(ruta)` (v28) | `float (const char*)` | aktuelle Intensität des Effekts (0, wenn er aus ist) |
 | `servicios->fijarParametroEfectoPantalla(ruta,indice,valor)` (v28) | `bool (const char*, int, float)` | setzt `uParametros[indice]` (0 bis 3) des Effekts; der Wert bleibt erhalten, auch wenn der Effekt noch nicht an ist |
 | `servicios->quitarEfectosPantalla()` (v28) | `void ()` | schaltet alle Skript-Effekte aus |
+| `servicios->raycastCapas(ox,oy,oz,dx,dy,dz,alcance,mascara,...)` (v29) | `bool (float×7, unsigned, float*×7, void**)` | wie `raycast`, aber nur gegen die Ebenen der Maske (Bit 0 = Ebene 0) |
+| `servicios->mascaraDeCapa(nombre)` (v29) | `unsigned (const char*)` | Bit der Ebene mit diesem Namen (0, wenn es sie nicht gibt) |
+| `servicios->cuerpoDormido(objeto)` / `despertarCuerpo(objeto)` (v29) | `bool (const void*)` / `bool (void*)` | ob der RigidBody ruht / weckt ihn (`false` ohne RigidBody) |
+| `servicios->calidadPerfil()` / `calidadFijarPerfil(perfil)` (v29) | `const char* ()` / `bool (const char*)` | aktuelles Qualitätsprofil (`"bajo"`, `"medio"`, `"alto"`, `"personalizado"`) / wendet eines nur im Speicher an |
 
 Die Mausbewegungen werden während des Frames aufsummiert und beim Übergang zum
 nächsten zurückgesetzt. Sie werden im Spielmodus erfasst und wenn der Cursor im
@@ -2006,6 +2019,7 @@ Objekts.
 | Weboberflächen (HUD) | `Nativo.interfazDeObjeto(nombre)` (opakes Handle, `0`, wenn es nicht existiert), `Nativo.interfazActiva(iface)`, `Nativo.interfazEstablecerActiva(iface, activa)`, `Nativo.interfazEstablecerEstado(iface, json)`, `Nativo.interfazEstablecerValor(iface, ruta, valorJson)`, `Nativo.interfazValor(iface, ruta)` (JSON-Text oder `null`) |
 | Native Oberfläche (HUD der Engine) | `Nativo.interfazNativaDeObjeto(nombre)` (opakes Handle, `0`, wenn es nicht existiert), `Nativo.interfazNativaVisible(iface)`, `Nativo.interfazNativaEstablecerVisible(iface, visible)`, `Nativo.interfazNativaEstablecerTexto(iface, id, texto)`, `Nativo.interfazNativaEstablecerVisibleWidget(iface, id, visible)`, `Nativo.interfazNativaBotonPulsado(iface, id)` (`true`, wenn dieser Button in diesem Frame angeklickt wurde) |
 | Bildschirmeffekte (v28) | `Nativo.fijarEfectoPantalla(ruta, intensidad, segundos)` (Shader-Pfad, Intensität und Sekunden; siehe Abschnitt 22), `Nativo.efectoPantalla(ruta)`, `Nativo.fijarParametroEfectoPantalla(ruta, indice, valor)`, `Nativo.quitarEfectosPantalla()` |
+| Ebenen, Ruhe und Qualität (v29) | `Nativo.raycastCapas(ox, oy, oz, dx, dy, dz, alcance, mascara)` (Distanz oder `-1`), `Nativo.mascaraDeCapa(nombre)`, `Nativo.cuerpoDormido(objeto)`, `Nativo.despertarCuerpo(objeto)`, `Nativo.calidadPerfil()`, `Nativo.calidadFijarPerfil(perfil)`; fester Schritt mit `Eventos.alPasoFijo(s -> ...)` |
 | Tastatur | `Nativo.teclaSostiene`, `teclaPresionada`, `teclaSoltada` |
 | Maus | `Nativo.deltaMouseX`, `Nativo.deltaMouseY` (Pixel pro Frame) |
 

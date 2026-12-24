@@ -19,6 +19,8 @@
 #ifndef IPHYSICS_BACKEND_H
 #define IPHYSICS_BACKEND_H
 
+#include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "ContactoFisico.h"
@@ -65,11 +67,18 @@ public:
     // Raycast / hitscan: dispara un rayo desde origen hacia direccion con
     // un alcance dado. Devuelve si hubo impacto, su distancia, punto y
     // normal, y el collider golpeado. Default: sin impacto.
+    // mascaraCapas: bits de las capas de colision que puede tocar (bit 0 =
+    // capa 0); todas por defecto.
     virtual ResultadoRaycast raycast(float ox, float oy, float oz,
                                      float dx, float dy, float dz,
-                                     float alcance) = 0;
+                                     float alcance,
+                                     std::uint32_t mascaraCapas) = 0;
     // Solo diagnostico: un backend sin contadores devuelve ceros.
     virtual EstadisticasMundoFisico estadisticas() const { return {}; }
+    // Funcion que el backend llama al empezar cada subpaso fijo (1/hz), con
+    // la duracion del subpaso: para la logica de fisica de los scripts.
+    // Vacia: no avisa.
+    virtual void fijarAvisoPasoFijo(std::function<void(float)> aviso) = 0;
 };
 
 #endif

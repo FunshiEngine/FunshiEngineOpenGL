@@ -17,6 +17,7 @@ FunshiEngine предоставляет нативную глобальную с
 | `Eventos.COLISION_FIN` (`"ColisionFin"`) | Завершение контакта между двумя коллайдерами. |
 | `Eventos.ESCENA_CARGADA` (`"EscenaCargada"`) | Движок завершил загрузку и запуск сцены. |
 | `Eventos.ESCENA_DESCARGADA` (`"EscenaDescargada"`) | Движок выгружает текущую сцену. |
+| `Eventos.PASO_FIJO` (`"PasoFijo"`) | Начинается фиксированный подшаг физики (1/hz проекта); `datos` содержит длительность подшага в секундах. Для сил и логики в такт симуляции. |
 | `Eventos.ORIGEN_MOTOR` (`1`) / `Eventos.ORIGEN_PERSONALIZADO` (`2`) | Различает внутренние события движка и пользовательские события скриптов. |
 | `Eventos.suscribir(String nombre, AlEvento oyente)` | Подписка на общее или пользовательское событие, возвращает идентификатор (`long`). |
 | `Eventos.suscribir(String nombre, long filtroObjeto, AlEvento oyente)` | Подписка с фильтрацией по дескриптору объекта-отправителя или участника. |
@@ -25,6 +26,7 @@ FunshiEngine предоставляет нативную глобальную с
 | `Eventos.suscribirColision(String tipo, FiltroColision filtro, AlColisionar oyente)` | Подписка на столкновения с нативной фильтрацией в C++ до вызова JNI. |
 | `Eventos.suscribirColisionUnico(String tipo, String clave, FiltroColision filtro, AlColisionar oyente)` | Подписка на столкновения с фильтром и дедупликацией по ключу. |
 | `Eventos.alColisionInicio(...)` / `alColisionPersistencia(...)` / `alColisionFin(...)` | Прямые методы с `FiltroColision` и без него. |
+| `Eventos.alPasoFijo(AlPasoFijo oyente)` | Сокращение: вызывает `oyente.paso(секунды)` на каждом фиксированном подшаге. В C++ — `alPasoFijo<MyScript, &MyScript::method>(this)`. |
 | `Eventos.desuscribir(long idSuscripcion)` | Ручная отмена подписки. |
 | `Eventos.publicar(String nombre [, String datos [, long emisor]])` | Публикация пользовательского события (`false`, если имя зарезервировано движком). |
 | `Eventos.esEventoDelMotor(String nombre)` | Проверяет, принадлежит ли имя зарезервированным событиям движка. |
@@ -111,4 +113,4 @@ public class ReceptorEvento implements Comportamiento {
 - **Автоматическая очистка:** все подписки привязаны к зарегистрировавшему их экземпляру скрипта. При остановке, перезагрузке или выгрузке скрипта движок автоматически удаляет слушатели и освобождает ссылки JNI.
 - **Постоянные объекты между сценами:** скрипты на объектах с `Escena.mantenerEntreEscenas(obj, true)` сохраняют подписки при смене сцен; при завершении симуляции очищаются все глобальные подписки.
 - **Порядок и реентерабельность:** коллбэки выполняются в главном потоке в детерминированном порядке FIFO. Изменение подписок во время рассылки безопасно, а глубина рекурсии ограничена.
-- **Разделение источника:** `Eventos.publicar(...)` отклоняет зарезервированные имена движка (`ColisionInicio`, `ColisionPersistencia`, `ColisionFin`, `EscenaCargada`, `EscenaDescargada`).
+- **Разделение источника:** `Eventos.publicar(...)` отклоняет зарезервированные имена движка (`ColisionInicio`, `ColisionPersistencia`, `ColisionFin`, `EscenaCargada`, `EscenaDescargada`, `PasoFijo`).

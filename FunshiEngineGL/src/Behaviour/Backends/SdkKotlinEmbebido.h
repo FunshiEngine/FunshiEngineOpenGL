@@ -258,6 +258,15 @@ abstract class ScriptFunshi : Comportamiento {
     protected fun fijarParametroEfectoPantalla(nombre: String, indice: Int, valor: Float): Boolean =
         Nativo.fijarParametroEfectoPantalla(nombre, indice, valor)
     protected fun quitarEfectosPantalla() = Nativo.quitarEfectosPantalla()
+    // Capas, cuerpos dormidos y calidad (v29). raycastCapas da la distancia o -1.
+    protected fun raycastCapas(ox: Float, oy: Float, oz: Float, dx: Float, dy: Float, dz: Float,
+                               alcance: Float, mascara: Int): Float =
+        Nativo.raycastCapas(ox, oy, oz, dx, dy, dz, alcance, mascara)
+    protected fun mascaraDeCapa(nombre: String): Int = Nativo.mascaraDeCapa(nombre)
+    protected fun cuerpoDormido(objeto: Entidad): Boolean = Nativo.cuerpoDormido(objeto.handle)
+    protected fun despertarCuerpo(objeto: Entidad): Boolean = Nativo.despertarCuerpo(objeto.handle)
+    protected fun calidadPerfil(): String = Nativo.calidadPerfil() ?: "personalizado"
+    protected fun calidadFijarPerfil(perfil: String): Boolean = Nativo.calidadFijarPerfil(perfil)
     protected fun objetoPorNombre(nombre: String): Entidad = Entidad(Nativo.objetoPorNombre(nombre))
     protected fun objetoActivoPorNombre(nombre: String): Entidad = Entidad(Nativo.objetoActivoPorNombre(nombre))
     protected fun objetosPorNombre(nombre: String): List<Entidad> =

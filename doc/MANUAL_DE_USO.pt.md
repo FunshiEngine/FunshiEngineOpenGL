@@ -965,6 +965,14 @@ Detalhes que convém saber:
 - Um RigidBody que usa camada, CCD ou não pode dormir é salvo em um formato novo
   que as versões anteriores do motor não leem; um que não usa nada disso é
   salvo como antes.
+- **A partir dos scripts** (serviços v29): `raycastCapas(...)` funciona como
+  `raycast`, mas só toca as camadas de uma máscara (`mascaraDeCapa("Enemigos") |
+  mascaraDeCapa("Paredes")`); `cuerpoDormido(objeto)` e
+  `despertarCuerpo(objeto)` leem e interrompem o repouso; o evento **PasoFijo**
+  (`alPasoFijo` em C++, `Eventos.alPasoFijo` em Java/Kotlin) roda em cada
+  subpasso da física, para forças que não dependam dos quadros por segundo;
+  `calidadPerfil()` e `calidadFijarPerfil("bajo")` mudam o perfil de
+  qualidade enquanto dura a partida (não é salvo no projeto).
 - Enquanto o gizmo é manipulado, `stepSimulation` é pausado (a gravidade poderia
   "ejetar" o objeto); ao soltar, a simulação continua.
 - Gizmo de física dedicado para o colisor ativo.
@@ -1706,6 +1714,10 @@ Mesma convenção APPEND-ONLY com `servicios->version` no final.
 | `servicios->efectoPantalla(ruta)` (v28) | `float (const char*)` | intensidade atual do efeito (0 se estiver desligado) |
 | `servicios->fijarParametroEfectoPantalla(ruta,indice,valor)` (v28) | `bool (const char*, int, float)` | define `uParametros[indice]` (0 a 3) do efeito; é guardado mesmo que o efeito ainda não esteja ligado |
 | `servicios->quitarEfectosPantalla()` (v28) | `void ()` | desliga todos os efeitos dos scripts |
+| `servicios->raycastCapas(ox,oy,oz,dx,dy,dz,alcance,mascara,...)` (v29) | `bool (float×7, unsigned, float*×7, void**)` | como `raycast`, mas só contra as camadas da máscara (bit 0 = camada 0) |
+| `servicios->mascaraDeCapa(nombre)` (v29) | `unsigned (const char*)` | bit da camada com esse nome (0 se não existir) |
+| `servicios->cuerpoDormido(objeto)` / `despertarCuerpo(objeto)` (v29) | `bool (const void*)` / `bool (void*)` | se o RigidBody está em repouso / acorda-o (`false` sem RigidBody) |
+| `servicios->calidadPerfil()` / `calidadFijarPerfil(perfil)` (v29) | `const char* ()` / `bool (const char*)` | perfil de qualidade atual (`"bajo"`, `"medio"`, `"alto"`, `"personalizado"`) / aplica um só em memória |
 
 Os deltas do mouse se acumulam durante o frame e são zerados ao avançar para o
 seguinte. São capturados no Jogo e quando o cursor está travado durante a
@@ -1897,6 +1909,7 @@ são **locais** ao transform do objeto.
 | Interfaces web (HUD) | `Nativo.interfazDeObjeto(nombre)` (handle opaco, `0` se não existir), `Nativo.interfazActiva(iface)`, `Nativo.interfazEstablecerActiva(iface, activa)`, `Nativo.interfazEstablecerEstado(iface, json)`, `Nativo.interfazEstablecerValor(iface, ruta, valorJson)`, `Nativo.interfazValor(iface, ruta)` (texto JSON ou `null`) |
 | Interface nativa (HUD do motor) | `Nativo.interfazNativaDeObjeto(nombre)` (handle opaco, `0` se não existir), `Nativo.interfazNativaVisible(iface)`, `Nativo.interfazNativaEstablecerVisible(iface, visible)`, `Nativo.interfazNativaEstablecerTexto(iface, id, texto)`, `Nativo.interfazNativaEstablecerVisibleWidget(iface, id, visible)`, `Nativo.interfazNativaBotonPulsado(iface, id)` (`true` se esse botão foi clicado neste frame) |
 | Efeitos de tela (v28) | `Nativo.fijarEfectoPantalla(ruta, intensidad, segundos)` (caminho do shader, intensidade e segundos; ver seção 22), `Nativo.efectoPantalla(ruta)`, `Nativo.fijarParametroEfectoPantalla(ruta, indice, valor)`, `Nativo.quitarEfectosPantalla()` |
+| Camadas, repouso e qualidade (v29) | `Nativo.raycastCapas(ox, oy, oz, dx, dy, dz, alcance, mascara)` (distância ou `-1`), `Nativo.mascaraDeCapa(nombre)`, `Nativo.cuerpoDormido(objeto)`, `Nativo.despertarCuerpo(objeto)`, `Nativo.calidadPerfil()`, `Nativo.calidadFijarPerfil(perfil)`; passo fixo com `Eventos.alPasoFijo(s -> ...)` |
 | Teclado | `Nativo.teclaSostiene`, `teclaPresionada`, `teclaSoltada` |
 | Mouse | `Nativo.deltaMouseX`, `Nativo.deltaMouseY` (pixels por frame) |
 

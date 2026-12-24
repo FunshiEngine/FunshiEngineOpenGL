@@ -23,6 +23,8 @@
 #include "EscenaScript.h"
 #include "RedScript.h"
 
+#include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <utility>
 
@@ -160,6 +162,55 @@ public:
     }
     void quitarEfectosPantalla() {
         if (servicios && servicios->version >= 28) servicios->quitarEfectosPantalla();
+    }
+
+    // --- Capas, cuerpos dormidos y calidad (servicios v29) ---
+    // Rayo que solo toca las capas de la mascara. La mascara se arma con
+    // mascaraDeCapa("Enemigos") | mascaraDeCapa("Paredes").
+    bool raycastCapas(float ox, float oy, float oz, float dx, float dy, float dz,
+                      float alcance, unsigned int mascaraCapas, float* distancia = nullptr,
+                      void** collider = nullptr) {
+        return servicios && servicios->version >= 29 &&
+               servicios->raycastCapas(ox, oy, oz, dx, dy, dz, alcance, mascaraCapas, distancia,
+                                       nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                       collider);
+    }
+    unsigned int mascaraDeCapa(const char* nombre) const {
+        return (servicios && servicios->version >= 29) ? servicios->mascaraDeCapa(nombre) : 0u;
+    }
+    bool cuerpoDormido(const GameObject* objeto) const {
+        return servicios && servicios->version >= 29 && servicios->cuerpoDormido(objeto);
+    }
+    bool despertarCuerpo(GameObject* objeto) {
+        return servicios && servicios->version >= 29 && servicios->despertarCuerpo(objeto);
+    }
+    // "bajo", "medio", "alto" o "personalizado"; para un menu de opciones.
+    const char* calidadPerfil() const {
+        return (servicios && servicios->version >= 29) ? servicios->calidadPerfil() : "personalizado";
+    }
+    bool calidadFijarPerfil(const char* perfil) {
+        return servicios && servicios->version >= 29 && servicios->calidadFijarPerfil(perfil);
+    }
+    // Llama a Metodo(segundos) al empezar cada subpaso fijo de la fisica
+    // (evento PasoFijo, 1/hz del proyecto): fuerzas y logica al ritmo de la
+    // simulacion. Se libera sola al detener o descargar el script.
+    //
+    //   void onStart(GameObject*) override { alPasoFijo<MiScript, &MiScript::fisica>(this); }
+    //   void fisica(float dt) { ... }
+    template <class T, void (T::*Metodo)(float)>
+    std::int64_t alPasoFijo(T* propio) {
+        if (!servicios || servicios->version < 29 || !propio) return 0;
+        MotorScript::FiltroEventoScriptC filtro{};
+        filtro.nombreEvento = "PasoFijo";
+        return servicios->eventoSuscribir(
+            &filtro,
+            [](void* datos, const MotorScript::EventoScriptC* evento) {
+                const float segundos = (evento && evento->datos)
+                                           ? std::strtof(evento->datos, nullptr)
+                                           : 0.0f;
+                (static_cast<T*>(datos)->*Metodo)(segundos);
+            },
+            nullptr, propio);
     }
 
     // --- Red (servicios v21): ver RedScript.h ---
