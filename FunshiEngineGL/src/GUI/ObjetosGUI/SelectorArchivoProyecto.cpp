@@ -84,7 +84,11 @@ bool SelectorArchivoProyecto::dibujar(const EntornoPanel& entorno, const std::st
                                       const Textos& textos, std::string& elegida) {
     ImGui::SetNextWindowPos(ImVec2(x_, y_), ImGuiCond_Appearing);
     const float altoMaximo = ImGui::GetFontSize() * 24.0f;
-    ImGui::SetNextWindowSizeConstraints(ImVec2(ancho_, 0.0f), ImVec2(FLT_MAX, altoMaximo));
+    // Ancho con tope: el filtro va a todo el ancho y la ventana se ajusta al
+    // contenido; sin tope podria crecer hacia la derecha sin fin.
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const float anchoMaximo = std::max(ancho_, vp ? vp->WorkSize.x * 0.5f : ancho_ * 2.0f);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(ancho_, 0.0f), ImVec2(anchoMaximo, altoMaximo));
     // Con pocas filas la lista entra entera: sin barra de desplazamiento, que
     // si no aparece por un pixel de redondeo del autoajuste.
     const float filas = static_cast<float>(archivos_.size() + 2);

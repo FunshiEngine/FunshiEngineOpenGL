@@ -480,6 +480,80 @@ void textoSeleccionableYMultilineaMantienenContenidoYAltoAcotado() {
     ImGui::DestroyContext();
 }
 
+void comenzarEstiloAnidadoNoPierdeEstilos() {
+    crearContexto();
+    ImGui::StyleColorsDark();
+    int coloresAntes = 0, coloresDespues = 0;
+    int varsAntes = 0, varsDespues = 0;
+    cuadro([&] {
+        ImGuiContext& g = *GImGui;
+        coloresAntes = g.ColorStack.Size;
+        varsAntes = g.StyleVarStack.Size;
+        Widgets::comenzarEstilo();
+        Widgets::comenzarEstilo();
+        Widgets::terminarEstilo();
+        Widgets::terminarEstilo();
+        coloresDespues = g.ColorStack.Size;
+        varsDespues = g.StyleVarStack.Size;
+    });
+    CHECK(coloresAntes == coloresDespues, "anidar comenzarEstilo restaura toda la pila de colores");
+    CHECK(varsAntes == varsDespues, "anidar comenzarEstilo restaura toda la pila de medidas");
+    ImGui::DestroyContext();
+}
+
+void comenzarModalAbreYCierraSinFugas() {
+    crearContexto();
+    ImGui::StyleColorsDark();
+    bool seAbrio = false;
+    int coloresFinal = -1, varsFinal = -1;
+    for (int f = 0; f < 3; ++f) {
+        cuadro([&] {
+            Widgets::comenzarEstilo();
+            if (f == 0) ImGui::OpenPopup("###ModalPrueba");
+            if (Widgets::comenzarModal("Prueba###ModalPrueba")) {
+                seAbrio = true;
+                ImGui::TextUnformatted("contenido");
+                Widgets::terminarModal();
+            }
+            Widgets::terminarEstilo();
+            if (f == 2) {
+                coloresFinal = GImGui->ColorStack.Size;
+                varsFinal = GImGui->StyleVarStack.Size;
+            }
+        });
+    }
+    CHECK(seAbrio, "comenzarModal abre el popup modal correctamente");
+    CHECK(coloresFinal == 0 && varsFinal == 0,
+          "comenzarModal dentro de comenzarEstilo no filtra colores ni medidas");
+    ImGui::DestroyContext();
+}
+
+void deslizadorEnteroMultilineaYBarraProgresoAlinean() {
+    crearContexto();
+    ImGui::StyleColorsDark();
+    int entero = 60;
+    std::string texto = "Hola";
+    float borde = 0.0f, finEntero = 0.0f, finMulti = 0.0f, anchoBarra = 0.0f;
+    cuadro([&] {
+        borde = Widgets::bordeDerecho();
+        Widgets::campoDeslizadorEntero("Hz", &entero, 15, 240);
+        finEntero = ImGui::GetItemRectMax().x;
+        Widgets::campoTextoMultilinea("Texto", texto);
+        finMulti = ImGui::GetItemRectMax().x;
+        Widgets::barraProgreso(0.5f, "50%", 200.0f);
+        anchoBarra = ImGui::GetItemRectSize().x;
+    });
+    CHECK(cerca(finEntero, borde), "campoDeslizadorEntero termina en el borde derecho");
+    CHECK(cerca(finMulti, borde), "campoTextoMultilinea termina en el borde derecho");
+    CHECK(cerca(anchoBarra, 200.0f), "barraProgreso respeta el ancho pedido");
+    const ImVec4 barraOscura = Widgets::colorBarraFija();
+    ImGui::StyleColorsLight();
+    const ImVec4 barraClara = Widgets::colorBarraFija();
+    CHECK(barraOscura.x < 0.3f && barraClara.x > 0.7f,
+          "colorBarraFija se adapta a tema oscuro y claro");
+    ImGui::DestroyContext();
+}
+
 }  // namespace
 
 int main() {
@@ -504,6 +578,9 @@ int main() {
     laConsolaAgrupaLosMensajesRepetidos();
     elPopupDeOpcionMenuNoCreceInfinitamente();
     textoSeleccionableYMultilineaMantienenContenidoYAltoAcotado();
+    comenzarEstiloAnidadoNoPierdeEstilos();
+    comenzarModalAbreYCierraSinFugas();
+    deslizadorEnteroMultilineaYBarraProgresoAlinean();
     std::cout << (total - fallos) << "/" << total << " pruebas de widgets OK" << std::endl;
     return fallos == 0 ? 0 : 1;
 }

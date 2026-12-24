@@ -39,6 +39,7 @@
 #include "../../Scenes/Editor/EditorController.h"
 #include "../Tema/Escala.h"
 #include "../Tema/TemaEditor.h"
+#include "../Widgets/Busqueda.h"
 #include "../Widgets/Widgets.h"
 
 namespace fs = std::filesystem;
@@ -78,7 +79,6 @@ void EditorEfectos::refrescarLista(bool forzar) {
     for (const fs::recursive_directory_iterator fin; !ec && it != fin; it.increment(ec)) {
         const std::string nombre = it->path().filename().string();
         if (it->is_directory(ec)) {
-            // Carpetas de compilacion y ocultas: no tienen efectos del juego.
             if (!nombre.empty() && (nombre[0] == '.' || nombre == "build" || nombre == "Build"))
                 it.disable_recursion_pending();
             ec.clear();
@@ -126,7 +126,6 @@ void EditorEfectos::abrirAhora(const std::string& ruta) {
 bool EditorEfectos::guardar() {
     if (!texto_ || documento_.ruta().empty()) return false;
     std::string texto = texto_->GetText();
-    // TextEditor agrega un salto de linea al final: se respeta el original.
     if (!documento_.textoGuardado().empty() && documento_.textoGuardado().back() != '\n' &&
         !texto.empty() && texto.back() == '\n')
         texto.pop_back();
@@ -175,7 +174,6 @@ void EditorEfectos::agregarAlSeleccionado() {
     if (!objeto || !escena_ || documento_.ruta().empty()) return;
     auto efecto = std::make_unique<EfectoPantalla>();
     efecto->datos().shader = documento_.ruta();
-    // Los valores probados en la vista previa pasan al componente.
     Rendering::sincronizarParametros(uniforms_, efecto->datos().parametros);
     for (auto& p : efecto->datos().parametros)
         for (const auto& v : valoresPrueba_)
@@ -191,70 +189,161 @@ void EditorEfectos::destruir() {
     recompilar_ = true;
 }
 
-void EditorEfectos::dibujarLista(float alto) {
-    ImGui::BeginChild("##listaEfectos", ImVec2(Ui::px(240.0f), alto), ImGuiChildFlags_Borders);
-    refrescarLista(false);
-    if (Widgets::botonAncho(tr(Texto::EfectosNuevo))) {
+void EditorEfectos::dibujarBarraSuperior() {
+    Widgets::comenzarBarraPanel();
+
+    const bool hayArchivo = texto_ && !documento_.ruta().empty();
+    const bool sucio = tieneCambiosSinGuardar();
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("%s", tr(Texto::EfectoShader));
+    ImGui::SameLine(0.0f, Ui::px(6.0f));
+    if (hayArchivo) {
+        ImGui::TextUnformatted(documento_.nombre().c_str());
+        if (sucio) {
+            ImGui::SameLine(0.0f, Ui::px(4.0f));
+            TemaEditor::texto(TemaEditor::RolColor::Aviso, "*");
+        }
+    } else {
+        ImGui::TextDisabled("(%s)", tr(Texto::EfectoNingunShader));
+    }
+
+    ImGui::SameLine(0.0f, Ui::px(12.0f));
+    if (ImGui::Button(Localizacion::etiqueta(Texto::EfectosNuevo).c_str())) {
         abrirNuevo_ = true;
         errorNuevo_.clear();
     }
-    Widgets::campoBuscar("##filtroEfectos", filtro_.data(), filtro_.size());
-    ImGui::Separator();
-    if (archivos_.empty()) ImGui::TextWrapped("%s", tr(Texto::EfectosSinShaders));
-    std::string filtro(filtro_.data());
-    std::transform(filtro.begin(), filtro.end(), filtro.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    for (const std::string& ruta : archivos_) {
-        std::error_code ec;
-        std::string relativa = fs::path(ruta).lexically_relative(raiz_).generic_string();
-        if (relativa.empty()) relativa = ruta;
-        std::string comparar = relativa;
-        std::transform(comparar.begin(), comparar.end(), comparar.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (!filtro.empty() && comparar.find(filtro) == std::string::npos) continue;
-        if (ImGui::Selectable(relativa.c_str(), ruta == documento_.ruta())) abrirArchivo(ruta);
+
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!sucio);
+    const std::string lblGuardar = Localizacion::etiqueta(Texto::Guardar);
+    const float anchoGuardar =
+        ImGui::CalcTextSize(lblGuardar.c_str(), nullptr, true).x +
+        ImGui::GetStyle().FramePadding.x * 2.0f + Ui::px(8.0f);
+    if (sucio) {
+        if (Widgets::botonPrincipal(lblGuardar.c_str(), ImVec2(anchoGuardar, 0.0f))) guardar();
+    } else {
+        if (ImGui::Button(lblGuardar.c_str(), ImVec2(anchoGuardar, 0.0f))) guardar();
     }
+    ImGui::EndDisabled();
+
+    ImGui::SameLine();
+    if (ImGui::Button(Localizacion::etiqueta(Texto::Recargar).c_str())) refrescarLista(true);
+
+    if (!mensaje_.empty()) {
+        ImGui::SameLine(0.0f, Ui::px(12.0f));
+        ImGui::AlignTextToFramePadding();
+        TemaEditor::texto(mensajeEsError_ ? TemaEditor::RolColor::Error
+                                          : TemaEditor::RolColor::Exito,
+                          "%s", mensaje_.c_str());
+    } else if (hayArchivo && sucio) {
+        ImGui::SameLine(0.0f, Ui::px(12.0f));
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("(%s)", tr(Texto::EfectosSinGuardar));
+    }
+
+    Widgets::terminarBarraPanel();
+}
+
+void EditorEfectos::dibujarLista(float alto) {
+    ImGui::BeginChild("##EfectosPanelIzq", ImVec2(Ui::px(250.0f), alto), ImGuiChildFlags_None);
+    refrescarLista(false);
+    Widgets::OpcionesCaja op;
+    op.sinMenu = true;
+    op.hastaAbajo = true;
+    if (Widgets::comenzarCaja(tr(Texto::EfectosLista), "##CajaListaEfectos", op).abierta) {
+        Widgets::campoBuscar("##filtroEfectos", filtro_.data(), filtro_.size(), 0.0f,
+                             tr(Texto::Buscar));
+        ImGui::Spacing();
+        const float altoLista = std::max(Ui::px(60.0f), ImGui::GetContentRegionAvail().y);
+        ImGui::BeginChild("##listaEfectos", ImVec2(0.0f, altoLista), ImGuiChildFlags_None);
+        if (archivos_.empty()) {
+            Widgets::nota("%s", tr(Texto::EfectosSinShaders));
+        } else {
+            const float altoFila = Widgets::altoFila();
+            int visibles = 0;
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
+                                ImVec2(ImGui::GetStyle().ItemSpacing.x, Ui::px(1.0f)));
+            for (int i = 0; i < static_cast<int>(archivos_.size()); ++i) {
+                const std::string& ruta = archivos_[static_cast<std::size_t>(i)];
+                std::string relativa = fs::path(ruta).lexically_relative(raiz_).generic_string();
+                if (relativa.empty()) relativa = ruta;
+                if (!Busqueda::coincide(relativa, filtro_.data())) continue;
+                ++visibles;
+                ImGui::PushID(i);
+                const ImVec2 ini = ImGui::GetCursorScreenPos();
+                const float anchoFila = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+                const ImVec2 fin(ini.x + anchoFila, ini.y + altoFila);
+                if (ImGui::InvisibleButton("##itemEfecto", ImVec2(anchoFila, altoFila)))
+                    abrirArchivo(ruta);
+                const bool encima = ImGui::IsItemHovered();
+                Widgets::fondoFila(ini, fin, ruta == documento_.ruta(), encima);
+                Widgets::contenidoFila(ImVec2(ini.x + Ui::px(6.0f), ini.y), altoFila,
+                                       ImTextureID_Invalid, relativa.c_str(), nullptr, fin.x);
+                if (encima) ImGui::SetTooltip("%s", relativa.c_str());
+                ImGui::PopID();
+            }
+            ImGui::PopStyleVar();
+            if (visibles == 0) Widgets::nota("%s", tr(Texto::SinResultados));
+        }
+        ImGui::EndChild();
+    }
+    Widgets::terminarCaja();
     ImGui::EndChild();
 }
 
 void EditorEfectos::dibujarModales() {
-    if (abrirNuevo_) ImGui::OpenPopup("##nuevoEfecto");
-    if (ImGui::BeginPopupModal("##nuevoEfecto", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted(tr(Texto::EfectosNuevo));
-        ImGui::SetNextItemWidth(Ui::px(260.0f));
+    const std::string tituloNuevo = Localizacion::etiqueta(Texto::EfectosNuevo, "###nuevoEfecto");
+    if (abrirNuevo_) ImGui::OpenPopup(tituloNuevo.c_str());
+    if (Widgets::comenzarModal(tituloNuevo.c_str())) {
+        ImGui::TextUnformatted(tr(Texto::EfectosNombreNuevo));
+        ImGui::SetNextItemWidth(Ui::px(280.0f));
         if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-        const bool enter = ImGui::InputText(tr(Texto::EfectosNombreNuevo), nombreNuevo_.data(),
+        const bool enter = ImGui::InputText("##nombreEfectoNuevo", nombreNuevo_.data(),
                                             nombreNuevo_.size(),
                                             ImGuiInputTextFlags_EnterReturnsTrue);
         ImGui::TextDisabled("Efectos/%s", Rendering::nombreArchivoEfecto(nombreNuevo_.data()).c_str());
         if (!errorNuevo_.empty())
             TemaEditor::texto(TemaEditor::RolColor::Error, "%s", errorNuevo_.c_str());
-        if (ImGui::Button(tr(Texto::Crear)) || enter) crearNuevo();
+        ImGui::Spacing();
+        const float anchoBtn = Ui::px(110.0f);
+        if (Widgets::botonPrincipal(tr(Texto::Crear), ImVec2(anchoBtn, 0.0f)) || enter)
+            crearNuevo();
         ImGui::SameLine();
-        if (ImGui::Button(tr(Texto::Cancelar))) abrirNuevo_ = false;
+        if (ImGui::Button(tr(Texto::Cancelar), ImVec2(anchoBtn, 0.0f)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+            abrirNuevo_ = false;
         if (!abrirNuevo_) ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
 
-    if (confirmarDescartar_) ImGui::OpenPopup("##descartarEfecto");
-    if (ImGui::BeginPopupModal("##descartarEfecto", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    const std::string tituloDescartar =
+        Localizacion::etiqueta(Texto::EfectosDescartarTitulo, "###descartarEfecto");
+    if (confirmarDescartar_) ImGui::OpenPopup(tituloDescartar.c_str());
+    if (Widgets::comenzarModal(tituloDescartar.c_str())) {
+        ImGui::PushTextWrapPos(Ui::px(380.0f));
         ImGui::TextUnformatted(tr(Texto::EfectosDescartarPregunta));
-        if (ImGui::Button(tr(Texto::Guardar))) {
+        ImGui::PopTextWrapPos();
+        ImGui::Spacing();
+        const float anchoBtn = Ui::px(110.0f);
+        if (Widgets::botonPrincipal(tr(Texto::Guardar), ImVec2(anchoBtn, 0.0f))) {
             if (guardar()) abrirAhora(pendienteAbrir_);
             confirmarDescartar_ = false;
         }
         ImGui::SameLine();
-        if (ImGui::Button(tr(Texto::Descartar))) {
+        if (ImGui::Button(tr(Texto::Descartar), ImVec2(anchoBtn, 0.0f))) {
             abrirAhora(pendienteAbrir_);
             confirmarDescartar_ = false;
         }
         ImGui::SameLine();
-        if (ImGui::Button(tr(Texto::Cancelar))) confirmarDescartar_ = false;
+        if (ImGui::Button(tr(Texto::Cancelar), ImVec2(anchoBtn, 0.0f)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+            confirmarDescartar_ = false;
         if (!confirmarDescartar_) {
             pendienteAbrir_.clear();
             ImGui::CloseCurrentPopup();
         }
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
 }
 
@@ -264,22 +353,31 @@ void EditorEfectos::renderizarPantallaCompleta(float x, float y, float ancho, fl
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
                                    ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
                                    ImGuiWindowFlags_NoBringToFrontOnFocus |
-                                   ImGuiWindowFlags_NoDocking;
+                                   ImGuiWindowFlags_NoDocking |
+                                   ImGuiWindowFlags_NoScrollbar |
+                                   ImGuiWindowFlags_NoScrollWithMouse;
+    Widgets::comenzarEstilo();
     if (ImGui::Begin("##EspacioEfectos", nullptr, flags)) {
-        const float altoContenido = ImGui::GetContentRegionAvail().y;
+        dibujarBarraSuperior();
+
+        const float altoContenido = std::max(Ui::px(80.0f), ImGui::GetContentRegionAvail().y);
         dibujarLista(altoContenido);
         ImGui::SameLine();
-        const float anchoVista = std::max(Ui::px(280.0f), ImGui::GetContentRegionAvail().x * 0.38f);
-        const float anchoEditor = ImGui::GetContentRegionAvail().x - anchoVista -
-                                  ImGui::GetStyle().ItemSpacing.x;
-        ImGui::BeginChild("##centroEfectos", ImVec2(anchoEditor, altoContenido));
+        const float anchoVista =
+            std::max(Ui::px(300.0f), ImGui::GetContentRegionAvail().x * 0.36f);
+        const float anchoEditor = std::max(
+            Ui::px(220.0f),
+            ImGui::GetContentRegionAvail().x - anchoVista - ImGui::GetStyle().ItemSpacing.x);
+        ImGui::BeginChild("##centroEfectos", ImVec2(anchoEditor, altoContenido),
+                          ImGuiChildFlags_None);
         dibujarEditor(altoContenido);
         ImGui::EndChild();
         ImGui::SameLine();
-        ImGui::BeginChild("##vistaEfectos", ImVec2(0.0f, altoContenido), ImGuiChildFlags_Borders);
+        ImGui::BeginChild("##vistaEfectos", ImVec2(0.0f, altoContenido), ImGuiChildFlags_None);
         dibujarVista(altoContenido);
         ImGui::EndChild();
         dibujarModales();
     }
     ImGui::End();
+    Widgets::terminarEstilo();
 }

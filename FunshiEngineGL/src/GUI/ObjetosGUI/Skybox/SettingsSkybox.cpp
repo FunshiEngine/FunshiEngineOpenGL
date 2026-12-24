@@ -18,21 +18,21 @@
 */
 #include "SettingsSkybox.h"
 
-#include "../../../Assets/Imagenes/StbImageLoader.h"
-#include "../../../Objetos/Componentes/Render/Skybox.h"
-#include "../../../Objetos/GameObject.h"
-#include "../../../Herramientas/IconosGUI/IconosGUI.h"
-
-#include <cstring>
-#include <filesystem>
+#include <string>
 
 #include <imgui.h>
+
+#include "../../../Assets/Imagenes/StbImageLoader.h"
 #include "../../../Localizacion/Localizacion.h"
+#include "../../../Objetos/Componentes/Render/Skybox.h"
+#include "../../../Objetos/GameObject.h"
 #include "../../../Scenes/Editor/EditorController.h"
 #include "../../../Scenes/Registro/SceneRegistry.h"
 #include "../../Widgets/Widgets.h"
+#include "../SelectorArchivoProyecto.h"
 
 using Localizacion::Texto;
+using Localizacion::tr;
 
 SettingsSkybox::SettingsSkybox(GameObject* gameObject, EditorController* editor)
     : SettingsComponent(demangle(typeid(Skybox).name())), gameObject(gameObject),
@@ -63,15 +63,14 @@ void SettingsSkybox::showDataComponent() {
     if (!skybox) return;
 
     bool visible = skybox->getVisible();
-    if (Widgets::casilla(Localizacion::tr(Texto::Visible), &visible)) skybox->setVisible(visible);
+    if (Widgets::casilla(tr(Texto::Visible), &visible)) skybox->setVisible(visible);
 
     // Seis caras en el orden que espera la pasada del cubemap (+X, -X, +Y,
-    // -Y, +Z, -Z). El par getter/setter se pasa por puntero a miembro para no
-    // repetir el switch seis veces por lectura y otras seis por escritura.
+    // -Y, +Z, -Z).
     using Getter = const std::string& (Skybox::*)() const;
     using Setter = void (Skybox::*)(const std::string&);
     struct Cara {
-        Texto texto; // nombre visible de la cara (traducible)
+        Texto texto;
         Getter getter;
         Setter setter;
     };
@@ -84,80 +83,52 @@ void SettingsSkybox::showDataComponent() {
         {Texto::CaraMenosZ, &Skybox::getCaraMenosZ, &Skybox::setCaraMenosZ},
     };
 
-    // Ruta actual de cada cara, releida antes de los campos para tener a mano el
-    // valor de partida del InputText y el destino de cada boton.
     std::string rutas[SelectorArchivoCubemap::kCaras];
     for (int i = 0; i < SelectorArchivoCubemap::kCaras; ++i) {
         rutas[i] = (skybox->*caras[i].getter)();
     }
 
-    // Cada cara es un campo de imagen: nombre del archivo con su icono, se le
-    // suelta una imagen del explorador y el boton redondo abre el selector.
+    // Cada cara usa el selector estandar del Inspector (campoArchivo): arrastre
+    // desde Contenido o desplegable con buscador del proyecto.
     for (int i = 0; i < SelectorArchivoCubemap::kCaras; ++i) {
         ImGui::PushID(i);
-        const std::filesystem::path ruta(rutas[i]);
-        const std::string nombre = ruta.filename().string();
-        Widgets::CampoObjeto campo;
-        campo.nombre = nombre.c_str();
-        campo.nombreVacio = Localizacion::tr(Texto::NingunaImagen);
-        campo.detalle = rutas[i].c_str();
-        if (contexto_.iconos && !rutas[i].empty())
-            campo.icono = contexto_.iconos->getIconoPorExtension(ruta.extension().string());
-        const Widgets::AccionCampoObjeto accion =
-            Widgets::campoObjeto(Localizacion::tr(caras[i].texto), campo);
-        // Arrastrar y soltar desde el explorador, igual que la malla y el
-        // script: el payload lleva la ruta ya absoluta. Esta version de ImGui
-        // no admite predicado en AcceptDragDropPayload (devuelve el payload
-        // directo), asi que el formato se filtra despues: lo que no sea una
-        // imagen decodificable se ignora en vez de dejar una cara rota.
-        if (ImGui::BeginDragDropTarget()) {
-            if (const ImGuiPayload* payload =
-                    ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
-                const std::string soltada =
-                    static_cast<const char*>(payload->Data);
-                if (SelectorArchivoCubemap::esImagenCubemap(soltada)) {
-                    (skybox->*caras[i].setter)(soltada);
-                }
-            }
-            ImGui::EndDragDropTarget();
+        CampoArchivo campo;
+        campo.etiqueta = tr(caras[i].texto);
+        campo.vacio = tr(Texto::NingunaImagen);
+        std::string nueva;
+        if (campoArchivo(&contexto_, campo, rutas[i],
+                         [](const std::string& r) {
+                             return SelectorArchivoCubemap::esImagenCubemap(r);
+                         },
+                         nueva)) {
+            (skybox->*caras[i].setter)(nueva);
+            rutas[i] = nueva;
+            Widgets::notificarEdicion();
         }
-        if (accion.elegir) selector_.solicitar(rutas[i], i);
         ImGui::PopID();
     }
 
-    Widgets::nota("%s", Localizacion::tr(Texto::FormatosPNGJPGTGABMP));
+    Widgets::nota("%s", tr(Texto::FormatosPNGJPGTGABMP));
 
     // Avisos de las dos condiciones que hacen que el motor caiga al degradado:
     // una cara sin asignar, o una cara que no mide lo mismo que la +X.
     const int sinAsignar = SelectorArchivoCubemap::carasSinAsignar(rutas);
     if (sinAsignar > 0) {
-        Widgets::nota(Localizacion::tr(Texto::FaltanDe6CarasHasta), sinAsignar);
+        Widgets::nota(tr(Texto::FaltanDe6CarasHasta), sinAsignar);
     } else {
         sondearDimensiones(rutas);
-        const int distinta = SelectorArchivoCubemap::caraConDimensionDistinta(
-            dims_);
+        const int distinta = SelectorArchivoCubemap::caraConDimensionDistinta(dims_);
         if (distinta >= 0) {
-            Widgets::nota(
-                Localizacion::tr(Texto::MideXYLaX),
-                Localizacion::tr(caras[distinta].texto), dims_[distinta].ancho,
-                dims_[distinta].alto, dims_[0].ancho, dims_[0].alto);
+            Widgets::nota(tr(Texto::MideXYLaX), tr(caras[distinta].texto),
+                          dims_[distinta].ancho, dims_[distinta].alto,
+                          dims_[0].ancho, dims_[0].alto);
         }
     }
 
-    // El modal se dibuja una vez, despues de los campos (los popups se anidan
-    // al ultimo widget activo) y su resultado se aplica en el frame de
-    // confirmacion.
-    const SelectorArchivoCubemap::Resultado resultado = selector_.dibujar();
-    if (resultado.confirmado) {
-        // La cara destino la fijo el boton ... que abrio el modal.
-        (skybox->*caras[selector_.caraDestino()].setter)(resultado.ruta);
-    }
-
     // La niebla es de la escena, no del cielo.
-    ImGui::Separator();
-    ImGui::TextDisabled("%s", Localizacion::tr(Texto::NieblaEnLaEscena));
+    Widgets::nota("%s", tr(Texto::NieblaEnLaEscena));
     if (editor_ && editor_->getScene()) {
-        if (ImGui::Button(Localizacion::etiqueta(Texto::VerPropiedadesEscena).c_str())) {
+        if (Widgets::botonAncho(tr(Texto::VerPropiedadesEscena))) {
             if (GameObject* raiz = editor_->getScene()->getRoot())
                 editor_->selectObject(raiz);
         }

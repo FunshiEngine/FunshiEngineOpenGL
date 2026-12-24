@@ -148,13 +148,7 @@ void EditorAnimaciones::dibujarModales() {
         abrirModalConfirmar_ = false;
     }
 
-    const Widgets::Paleta pal = Widgets::paleta();
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(),
-                            ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, pal.ventana);
-    const ImGuiWindowFlags flags =
-        ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings;
-    if (ImGui::BeginPopupModal(popupId, nullptr, flags)) {
+    if (Widgets::comenzarModal(popupId)) {
         using Localizacion::Texto;
         ImGui::PushTextWrapPos(Ui::px(380.0f));
         if (modalSoloConfirmarNuevo_) {
@@ -216,7 +210,6 @@ void EditorAnimaciones::dibujarModales() {
                 ImGui::CloseCurrentPopup();
             }
         }
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
-    ImGui::PopStyleColor();
 }

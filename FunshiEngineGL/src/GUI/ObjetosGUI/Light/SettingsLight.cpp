@@ -36,9 +36,7 @@ void SettingsLight::showDataComponent() {
 
     const char* tipos[] = {tr(Texto::Direccional), tr(Texto::Puntual), tr(Texto::Spot)};
     int tipoActual = static_cast<int>(light->getType());
-    Widgets::etiqueta(tr(Texto::Tipo));
-    ImGui::SetNextItemWidth(Widgets::anchoValor());
-    if (ImGui::Combo("##tipo", &tipoActual, tipos, IM_ARRAYSIZE(tipos)))
+    if (Widgets::campoCombo(tr(Texto::Tipo), &tipoActual, tipos, IM_ARRAYSIZE(tipos)))
         light->setType(static_cast<LightType>(tipoActual));
 
     // El difuso es el color de la luz: muestra y valor hexadecimal. Ambiente y
