@@ -425,6 +425,7 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   └── MenuGUI.h/.cpp          ← fachada pública del paquete
         │   ├── ObjetosGUI/
         │   │   ├── SettingsObjectInterface.h/.cpp ← inspector: crea Settings* por componente
+        │   │   ├── SettingsObjectInterfaceMultiple.cpp ← inspector con varios objetos seleccionados
         │   │   │                                 y dibuja cada componente en una caja
         │   │   │                                 (Widgets) con su icono (IResolutorIconos)
         │   │   ├── SettingsComponent.h
@@ -698,6 +699,7 @@ FunshiEngineGL/                          ← raíz del repo
         ├── Comandos/
         │   ├── IComando.h              ← interfaz Command: ejecutar(), deshacer(), descripcion()
         │   ├── GestorComandos.h/.cpp   ← pilas undo/redo (máx 50), ejecuta/deshace/rehace
+        │   ├── ComandoAgrupado.h       ← varios comandos como un solo paso de deshacer
         │   ├── CrearObjetoComando.h/.cpp ← crea cualquier GameObject (modelo o simple)
         │   ├── BorrarObjetoComando.h/.cpp
         │   ├── DuplicarObjetoComando.h/.cpp ← Ctrl+C/V por la puerta del editor
@@ -794,6 +796,7 @@ FunshiEngineGL/                          ← raíz del repo
             │                                hijos; interacción vía ImGuizmo + raycast AABB
             ├── SceneRegistry.h/.cpp      ← ownership único (unique_ptr) + árbol + vista lineal
             ├── EditorController.h/.cpp   ← mutaciones + GizmoTarget + registro de física
+            ├── EdicionMultiple.h/.cpp    ← componentes comunes y réplica de lo editado en varios objetos
             ├── SceneSerializer.h/.cpp    ← save/load binario preorden con marcadores =>/<=
             ├── RutasReescritura.h/.cpp   ← reescribe referencias (model/textura/script) al
             │                                mover/renombrar assets en el explorador y sanea

@@ -23,9 +23,11 @@
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../../Configuracion/DimensionProyecto.h"
 #include "../../Herramientas/IconosGUI/IResolutorIconos.h"
+#include "../../Scenes/Editor/EdicionMultiple.h"
 #include <array>
 #include <functional>
 #include <string>
+#include <vector>
 
 class GameObject;
 class SettingsComponent;
@@ -37,6 +39,7 @@ class EditorEventBus;
 class IPreviewMaterial;
 class IconosGUI;
 class FileManager;
+struct DescriptorComponente;
 
 class SettingsObjectInterface : public GeneralUserInterface {
 private:
@@ -81,6 +84,20 @@ private:
     // Borrado diferido: el componente a eliminar se encola y se borra
     // al final de contentGUI, fuera de la iteracion.
     SettingsComponent* componenteABorrar = nullptr;
+
+    // Varios objetos seleccionados: lo que se edita en el panel del principal
+    // se copia a los demas (ver EdicionMultiple) y al soltar el control queda
+    // un solo paso de deshacer con el comando del panel.
+    EdicionMultiple::Replicador replicador_;
+    bool edicionMultipleAbierta_ = false;
+    std::size_t comandosAlEmpezar_ = 0;
+    // Los demas objetos seleccionados (sin el principal ni la raiz).
+    std::vector<GameObject*> otrosSeleccionados() const;
+    void dibujarCabeceraMultiple(std::size_t cantidad);
+    void cerrarEdicionMultiple();
+    void agregarEnSeleccion(const DescriptorComponente& descriptor,
+                            const std::vector<GameObject*>& objetos);
+    void quitarEnSeleccion(const std::string& clave, const std::vector<GameObject*>& objetos);
 
     void desvincular();
     // Reconciliacion ante un cambio estructural: reutiliza los Settings cuyo

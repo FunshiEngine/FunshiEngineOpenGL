@@ -328,6 +328,16 @@ se interpreta como arrastre y se conserva el objeto que ya muestra el Inspector.
 Clic en el vacio de la ventana deselecciona (para pegar a la raiz o soltar la
 seleccion).
 
+**Varios objetos:** `Shift` + clic (en el árbol o en la vista) suma objetos a la
+selección y `Ctrl` + clic en el árbol alterna uno. Con más de uno, el Inspector
+muestra cuántos hay y solo los componentes que tienen todos (sin nombre, ID ni
+etiqueta, que son de cada objeto). Lo que cambies en un componente se aplica a
+todos, solo en la variable que tocaste (por ejemplo, la escala no mueve la
+posición de cada uno), y un `Ctrl+Z` lo deshace en todos. **Agregar
+componente** lo agrega a todos los que lo admiten y **Eliminar componente** lo
+quita de todos. Lo que no tiene variable propia (pintar un terreno o un
+tilemap) cambia solo en el objeto principal, y el panel lo avisa.
+
 ---
 
 ## 4. Objetos y componentes

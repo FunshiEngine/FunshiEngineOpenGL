@@ -203,6 +203,94 @@ void probarEstablecerTag() {
           "EstablecerTag: el deshacer restituye la etiqueta anterior");
 }
 
+// Edicion de varios objetos desde el Inspector (EdicionMultiple): claves
+// comunes, replica solo de la variable cambiada y un solo deshacer.
+void probarEdicionMultiple() {
+    SceneRegistry scene;
+    EditorController editor(&scene);
+    GestorComandos* cmds = editor.getGestorComandos();
+    GameObject* a = crearSimpleObject(&scene, "A");
+    GameObject* b = crearSimpleObject(&scene, "B");
+    GameObject* c = crearSimpleObject(&scene, "C");
+    CHECK(a && b && c, "EdicionMultiple: tres objetos");
+    if (!a || !b || !c) return;
+    a->addComponent(std::make_unique<Color>());
+    b->addComponent(std::make_unique<Color>());
+    b->getComponent<Transform>()->setTranslatef(0.0f, 7.0f, 0.0f);
+    c->getComponent<Transform>()->setTranslatef(0.0f, 9.0f, 0.0f);
+
+    const auto comunesAB = EdicionMultiple::clavesComunes({a, b});
+    const auto comunesABC = EdicionMultiple::clavesComunes({a, b, c});
+    auto tiene = [](const std::vector<std::string>& v, const char* k) {
+        return std::find(v.begin(), v.end(), k) != v.end();
+    };
+    CHECK(tiene(comunesAB, "Transform") && tiene(comunesAB, "Color"),
+          "EdicionMultiple: A y B comparten Transform y Color");
+    CHECK(tiene(comunesABC, "Transform") && !tiene(comunesABC, "Color"),
+          "EdicionMultiple: con C (sin Color) solo queda Transform");
+
+    // Un arrastre de tres cuadros sobre la escala de A: se replica en vivo
+    // en B y C, sin tocar su posicion, y se deshace de una vez.
+    Transform* ta = a->getComponent<Transform>();
+    EdicionMultiple::Replicador replicador;
+    int escrituras = 0;
+    auto alEscribir = [&](GameObject&) { ++escrituras; };
+    for (int cuadro = 1; cuadro <= 3; ++cuadro) {
+        replicador.antes(*ta, "Transform");
+        ta->setScalef(static_cast<float>(cuadro + 1), 1.0f, 1.0f);
+        replicador.despues(*ta, {b, c}, alEscribir);
+    }
+    Transform* tb = b->getComponent<Transform>();
+    Transform* tc = c->getComponent<Transform>();
+    CHECK(tb->getScalef()[0] == 4.0f && tc->getScalef()[0] == 4.0f,
+          "EdicionMultiple: la escala se copia en B y C");
+    CHECK(tb->getTranslatef()[1] == 7.0f && tc->getTranslatef()[1] == 9.0f,
+          "EdicionMultiple: la posicion de cada uno no cambia");
+    CHECK(escrituras == 6, "EdicionMultiple: avisa cada escritura (3 cuadros x 2 objetos)");
+    CHECK(replicador.escrituras().size() == 2, "EdicionMultiple: una escritura pendiente por objeto");
+
+    // Sin cambios, no hay nada que replicar.
+    replicador.antes(*ta, "Transform");
+    CHECK(replicador.despues(*ta, {b, c}, alEscribir) == 0, "EdicionMultiple: sin cambios no replica");
+
+    auto localizar = [&](int id) { return scene.getObjectByID(id); };
+    const std::size_t antes = cmds->cantidadDeshacer();
+    cmds->registrar(replicador.cerrar(localizar, alEscribir));
+    CHECK(cmds->cantidadDeshacer() == antes + 1 && !replicador.hayPendiente(),
+          "EdicionMultiple: al soltar queda un solo comando");
+    cmds->deshacer();
+    CHECK(tb->getScalef()[0] == 1.0f && tc->getScalef()[0] == 1.0f,
+          "EdicionMultiple: deshacer devuelve la escala original");
+    cmds->rehacer();
+    CHECK(tb->getScalef()[0] == 4.0f && tc->getScalef()[0] == 4.0f,
+          "EdicionMultiple: rehacer la vuelve a copiar");
+
+    // Agrupado con el comando del panel del principal: un solo Ctrl+Z.
+    replicador.antes(*ta, "Transform");
+    // El panel del principal apila su propio comando al soltar.
+    struct ComandoPanel : IComando {
+        int* marca;
+        explicit ComandoPanel(int* m) : marca(m) {}
+        void ejecutar() override { ++*marca; }
+        void deshacer() override { --*marca; }
+        std::string descripcion() const override { return "panel"; }
+    };
+    int marcaPanel = 0;
+    cmds->ejecutar(std::make_unique<ComandoPanel>(&marcaPanel));
+    ta->setScalef(2.0f, 1.0f, 1.0f);
+    replicador.despues(*ta, {b}, alEscribir);
+    auto grupo = std::make_unique<ComandoAgrupado>("Editar varios objetos");
+    grupo->agregar(cmds->extraerUltimo());
+    grupo->agregar(replicador.cerrar(localizar, alEscribir));
+    CHECK(grupo->cantidad() == 2, "EdicionMultiple: el grupo junta panel y replica");
+    const std::size_t conGrupo = cmds->cantidadDeshacer();
+    cmds->registrar(std::move(grupo));
+    CHECK(cmds->cantidadDeshacer() == conGrupo + 1, "EdicionMultiple: el grupo es un paso");
+    cmds->deshacer();
+    CHECK(tb->getScalef()[0] == 4.0f && marcaPanel == 0,
+          "EdicionMultiple: deshacer el grupo revierte la replica y el panel");
+}
+
 int main() {
     std::cout << "== COMANDOS TESTS ==" << std::endl;
     probarCrearObjeto();
@@ -220,6 +308,7 @@ int main() {
     probarComponentesConFisica();
     probarAjustarVariable();
     probarEstablecerTag();
+    probarEdicionMultiple();
     std::cout << "Pruebas: " << total << ", fallos: " << fallos << std::endl;
     if (fallos == 0) std::cout << "COMANDOS TESTS OK" << std::endl;
     return fallos == 0 ? 0 : 1;

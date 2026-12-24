@@ -323,6 +323,16 @@ botão: se o ponteiro se desloca pelo menos 6 px enquanto está pressionado, iss
 Clicar em uma área vazia da janela desfaz a seleção (para colar na raiz ou
 soltar a seleção).
 
+**Vários objetos:** `Shift` + clique (na árvore ou na vista) soma objetos à
+seleção e `Ctrl` + clique na árvore alterna um. Com mais de um, o Inspetor
+mostra quantos são e só os componentes que todos têm (sem nome, ID nem
+etiqueta, que são de cada objeto). O que você muda em um componente vale para
+todos, só na variável que você mexeu (por exemplo, a escala não move a posição
+de cada um), e um `Ctrl+Z` desfaz em todos. **Adicionar componente** adiciona a
+todos que o aceitam e **Remover componente** tira de todos. O que não tem
+variável própria (pintar um terreno ou um tilemap) muda só no objeto
+principal, e o painel avisa.
+
 ---
 
 ## 4. Objetos e componentes
