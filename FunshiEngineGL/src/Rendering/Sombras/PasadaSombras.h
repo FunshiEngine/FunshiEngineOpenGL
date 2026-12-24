@@ -36,6 +36,8 @@ struct LightData;
 template <typename T>
 class ListaDE;
 
+class AnimadorEsqueletico;
+
 namespace Rendering {
 
 class TerrenoRenderer;
@@ -90,6 +92,9 @@ private:
         // Con huesos la caja de la malla en reposo no vale: no se descarta.
         const glm::mat4* huesos = nullptr;
         int cantidadHuesos = 0;
+        // Su animador: se marca dibujado si la caja toca el volumen de la luz
+        // (animacionFueraDeCamara: una sombra visible lo mantiene animado).
+        const AnimadorEsqueletico* animador = nullptr;
     };
 
     void recogerCandidatos(const Entrada& entrada);

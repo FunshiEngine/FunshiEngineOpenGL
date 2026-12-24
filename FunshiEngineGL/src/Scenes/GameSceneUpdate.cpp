@@ -18,12 +18,16 @@
 */
 #include "GameSceneDetalle.h"
 #include "Editor/ReglasSimulacion.h"
+#include "../Configuracion/ConfigRendimiento.h"
+#include <cmath>
 #include "../Behaviour/EventosScript.h"
 #include "../Red/RedScripts.h"
 #include "../Rendering/Estadisticas/EstadisticasCuadro.h"
 
 void GameScene::emitirParticulas(float deltaTime) {
     if (deltaTime <= 0.0f) return;
+    const auto& calidad = ConfigRendimiento::actual().calidad;
+    const bool porDistancia = calidad.particulasPorDistancia && hayOjoUltimoCuadro_;
     auto* objetos = getGameObjectsScene();
     if (!objetos || objetos->isEmpty()) return;
     Position<GameObject*>* posicion = objetos->first();
@@ -38,7 +42,16 @@ void GameScene::emitirParticulas(float deltaTime) {
         // posicion se copia de inmediato (el emisor la usa ya).
         Transform* global = objeto->getGlobalTransform();
         if (!global) continue;
-        emisor->emitir(sistemaParticulas, global->getTranslatef(), deltaTime);
+        const float* origen = global->getTranslatef();
+        float fraccion = 1.0f;
+        if (porDistancia) {
+            const float dx = origen[0] - ojoUltimoCuadro_[0];
+            const float dy = origen[1] - ojoUltimoCuadro_[1];
+            const float dz = origen[2] - ojoUltimoCuadro_[2];
+            fraccion = fraccionEmisionPorDistancia(std::sqrt(dx * dx + dy * dy + dz * dz),
+                                                   calidad.sesgoLod);
+        }
+        emisor->emitir(sistemaParticulas, origen, deltaTime, fraccion);
     }
 }
 

@@ -52,7 +52,8 @@ bool MeshRenderer::intentarRenderMesh(GameObject* contexto, const Mesh* mesh,
                                       const float modelo[16],
                                       const float view[16],
                                       const float projection[16],
-                                      float deltaTime, float distanciaLejana) {
+                                      float deltaTime, float distanciaLejana,
+                                      int nivelDetalle) {
     // El render NO simula: los scripts y la fisica se actualizan una sola vez
     // por frame en GameScene::update (y solo en play). Antes se llamaba aca a
     // objeto->update(), lo que corria los scripts tambien en el editor, los
@@ -67,7 +68,7 @@ bool MeshRenderer::intentarRenderMesh(GameObject* contexto, const Mesh* mesh,
                       [this, contexto](const std::string& nombreRegion) {
                           return materialDeRegion(contexto, nombreRegion);
                       },
-                      distanciaLejana);
+                      distanciaLejana, nullptr, 0, nivelDetalle);
 }
 
 const IMaterial* MeshRenderer::materialDeRegion(GameObject* contexto,
@@ -90,7 +91,7 @@ bool MeshRenderer::puedeInstanciar(const Mesh* mesh) const {
 bool MeshRenderer::renderMeshInstanciada(GameObject* contexto, const Mesh* mesh,
                                          const float* modelos, unsigned int cantidad,
                                          const float view[16], const float projection[16],
-                                         float distanciaLejana) {
+                                         float distanciaLejana, int nivelDetalle) {
     if (!puedeInstanciar(mesh) || !modelos || cantidad == 0) return false;
     // La primera matriz decide el frente (todas las copias tienen el mismo
     // signo de determinante: el agrupado las separa).
@@ -98,7 +99,7 @@ bool MeshRenderer::renderMeshInstanciada(GameObject* contexto, const Mesh* mesh,
                       [this, contexto](const std::string& nombreRegion) {
                           return materialDeRegion(contexto, nombreRegion);
                       },
-                      distanciaLejana, modelos, cantidad);
+                      distanciaLejana, modelos, cantidad, nivelDetalle);
 }
 
 std::size_t MeshRenderer::firmaMateriales(GameObject* contexto, const Mesh* mesh) const {
@@ -152,7 +153,7 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
                               const float projection[16],
                               const ProveedorMaterial& proveedor,
                               float distanciaLejana, const float* modelosInstancias,
-                              unsigned int cantidadInstancias) {
+                              unsigned int cantidadInstancias, int nivelDetalle) {
     const bool instanciado = modelosInstancias && cantidadInstancias > 0;
     if (!inicializar()) return false;
 
@@ -208,6 +209,7 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
 
     const AnimadorEsqueletico* animEsqueletico =
         contexto ? contexto->getComponent<AnimadorEsqueletico>() : nullptr;
+    if (animEsqueletico) animEsqueletico->marcarDibujado();
     if (mesh->hasSkinning() && animEsqueletico &&
         animEsqueletico->tienePoseValida()) {
         const auto& huesos = animEsqueletico->matricesHuesos();
@@ -227,6 +229,19 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
 
     const MeshGPU* gpu = obtenerGpu(mesh);
     if (!gpu) return false;
+
+    // Nivel de detalle: los rangos de indices de cada region en ese nivel (sin
+    // niveles, o en el 0, los de la malla).
+    const std::vector<Rendering::RangoIndices>* rangos = nullptr;
+    if (nivelDetalle > 0) {
+        const auto itNiveles = nivelesGpu_.find(mesh->idInstancia);
+        if (itNiveles != nivelesGpu_.end() && itNiveles->second.size() > 1) {
+            const std::size_t n =
+                std::min<std::size_t>(static_cast<std::size_t>(nivelDetalle),
+                                      itNiveles->second.size() - 1);
+            rangos = &itNiveles->second[n].regiones;
+        }
+    }
 
     // Mezcla: el shader escribe alfa = alfa difuso * fundido del horizonte.
     // Con alfa 1 mezclar o no da el mismo color, asi que una region opaca de
@@ -258,24 +273,37 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
         enlazarTexturasSombra();
         carasDe(material);
         mezclaDe(material);
-        if (instanciado)
+        if (rangos && !rangos->empty()) {
+            const Rendering::RangoIndices& r = rangos->front();
+            if (instanciado)
+                gpu->drawInstanciado(modelosInstancias, cantidadInstancias, r.inicio, r.cantidad);
+            else
+                gpu->draw(r.inicio, r.cantidad);
+        } else if (instanciado) {
             gpu->drawInstanciado(modelosInstancias, cantidadInstancias);
-        else
+        } else {
             gpu->draw();
+        }
     } else {
-        for (const SubMalla& region : mesh->subMallas) {
-            if (region.indiceCantidad == 0) continue;
-            const IMaterial* material = proveedor(region.nombreMaterial);
+        for (std::size_t i = 0; i < mesh->subMallas.size(); ++i) {
+            const SubMalla& subMalla = mesh->subMallas[i];
+            if (subMalla.indiceCantidad == 0) continue;
+            const Rendering::RangoIndices region =
+                (rangos && i < rangos->size())
+                    ? (*rangos)[i]
+                    : Rendering::RangoIndices{subMalla.indiceInicio, subMalla.indiceCantidad};
+            if (region.cantidad == 0) continue;
+            const IMaterial* material = proveedor(subMalla.nombreMaterial);
             aplicarMaterial(contexto, material);
             aplicarTexturas(material, mesh);
             enlazarTexturasSombra();
             carasDe(material);
             mezclaDe(material);
             if (instanciado)
-                gpu->drawInstanciado(modelosInstancias, cantidadInstancias, region.indiceInicio,
-                                     region.indiceCantidad);
+                gpu->drawInstanciado(modelosInstancias, cantidadInstancias, region.inicio,
+                                     region.cantidad);
             else
-                gpu->draw(region.indiceInicio, region.indiceCantidad);
+                gpu->draw(region.inicio, region.cantidad);
         }
     }
 
@@ -292,8 +320,15 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
 const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
     if (!mesh) return nullptr;
     const std::uint64_t idMesh = mesh->idInstancia;
+    const auto& calidad = ConfigRendimiento::actual().calidad;
+    const bool conNiveles = calidad.lod && calidad.lodAutomatico;
     auto it = gpu_.find(idMesh);
-    if (it != gpu_.end()) return it->second.get();
+    if (it != gpu_.end()) {
+        // Se prendieron los niveles automaticos despues de subirla: se vuelve
+        // a subir con ellos.
+        if (!conNiveles || nivelesGpu_.count(idMesh)) return it->second.get();
+        gpu_.erase(it);
+    }
 
     if (!backend_) return nullptr;
     auto gpu = std::make_unique<MeshGPU>(*backend_);
@@ -316,6 +351,21 @@ const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
         boneWeightsPtr = &mesh->boneWeights[0][0];
         boneWeightCount = mesh->boneWeights.size();
     }
+    // Con niveles de detalle, sus indices van despues de los de la malla en el
+    // mismo EBO (mismos vertices).
+    Rendering::NivelesDetalle niveles;
+    std::vector<unsigned int> indicesConNiveles;
+    const std::vector<unsigned int>* indices = &mesh->indices;
+    if (conNiveles) {
+        niveles = Rendering::generarNivelesDetalle(*mesh);
+        if (!niveles.indicesExtra.empty()) {
+            indicesConNiveles.reserve(mesh->indices.size() + niveles.indicesExtra.size());
+            indicesConNiveles = mesh->indices;
+            indicesConNiveles.insert(indicesConNiveles.end(), niveles.indicesExtra.begin(),
+                                     niveles.indicesExtra.end());
+            indices = &indicesConNiveles;
+        }
+    }
     gpu->upload(&mesh->vertices[0].x, mesh->vertices.size(),
                 mesh->hasNormals() ? &mesh->normals[0].x : nullptr,
                 mesh->normals.size(),
@@ -325,9 +375,11 @@ const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
                 mesh->tangents.size(),
                 mesh->hasTangents() ? &mesh->bitangents[0].x : nullptr,
                 mesh->bitangents.size(),
-                mesh->indices.empty() ? nullptr : &mesh->indices[0],
-                mesh->indices.size(),
+                indices->empty() ? nullptr : indices->data(),
+                indices->size(),
                 boneIdsPtr, boneIdCount, boneWeightsPtr, boneWeightCount);
+    gpu->fijarIndicesBase(mesh->indices.size());
+    if (conNiveles) nivelesGpu_[idMesh] = std::move(niveles.niveles);
     it = gpu_.emplace(idMesh, std::move(gpu)).first;
     return it->second.get();
 }

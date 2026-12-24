@@ -19,6 +19,7 @@
 #ifndef MAPASOMBRAS_H
 #define MAPASOMBRAS_H
 
+#include "../../Configuracion/ConfigRendimiento.h"
 #include <glm/glm.hpp>
 #include <array>
 #include <vector>
@@ -149,6 +150,10 @@ private:
     Backend::IRenderBackend& backend_;
     std::vector<Mapa> entradas_;
 };
+
+// Aplica los topes de Rendimiento.json (resolucion maxima y distancia de
+// sombras) a un candidato antes de elegir los proyectores.
+void aplicarTopesProyecto(CandidatoProyector& candidato, const ConfigRendimiento::Sombras& tope);
 
 }  // namespace Rendering
 

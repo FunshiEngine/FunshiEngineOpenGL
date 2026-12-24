@@ -62,10 +62,12 @@ struct ClaveInstancia {
     std::size_t firmaMaterial = 0;
     // Matriz con determinante negativo: el frente de las caras cambia.
     bool espejada = false;
+    // Nivel de detalle: cada nivel dibuja otros indices.
+    int nivelDetalle = 0;
 };
 
 // Junta las mallas que se pueden dibujar en una sola llamada: candidatas con
-// la misma malla, firma y espejado. Devuelve los grupos (posiciones en
+// la misma malla, firma, espejado y nivel de detalle. Devuelve los grupos (posiciones en
 // `claves`) en el orden de su primer miembro; cada grupo conserva el orden de
 // sus miembros. Las que no se juntan con ninguna quedan en un grupo propio.
 std::vector<std::vector<std::size_t>> agruparInstancias(

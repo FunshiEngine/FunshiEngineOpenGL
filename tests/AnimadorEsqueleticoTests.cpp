@@ -261,7 +261,35 @@ void probarCatalogoInspeccionScriptsYShaders() {
 
 }  // namespace
 
+// Animacion fuera de camara: cuanto tiempo evalua el animador segun el modo.
+void probarRitmoFueraDeCamara() {
+    using Modo = ConfigRendimiento::AnimacionFueraDeCamara;
+    {
+        RitmoFueraDeCamara r;
+        CHECK(r.paso(false, 0.25f, Modo::Normal) == 0.25f, "Ritmo: en modo normal siempre evalua");
+        CHECK(r.paso(true, 0.25f, Modo::Pausar) == 0.25f, "Ritmo: visible siempre evalua");
+    }
+    {
+        RitmoFueraDeCamara r;
+        bool evaluo = false;
+        for (int i = 0; i < 3; ++i) evaluo |= r.paso(false, 0.25f, Modo::Reducir) >= 0.0f;
+        CHECK(!evaluo, "Ritmo: reducido fuera de camara no evalua en los primeros 3 cuadros");
+        CHECK(r.paso(false, 0.25f, Modo::Reducir) == 1.0f,
+              "Ritmo: al cuarto cuadro evalua con el tiempo acumulado");
+    }
+    {
+        RitmoFueraDeCamara r;
+        bool evaluo = false;
+        for (int i = 0; i < 10; ++i) evaluo |= r.paso(false, 0.25f, Modo::Pausar) >= 0.0f;
+        CHECK(!evaluo, "Ritmo: en pausa fuera de camara no evalua");
+        CHECK(r.paso(true, 0.25f, Modo::Pausar) == 2.75f,
+              "Ritmo: al volver a verse se pone al dia con todo lo pendiente");
+        CHECK(r.paso(true, 0.25f, Modo::Pausar) == 0.25f, "Ritmo: despues sigue normal");
+    }
+}
+
 int main() {
+    probarRitmoFueraDeCamara();
     probarEvaluadorYBlend();
     probarComponenteCrossfadeYSerializacion();
     probarCatalogoInspeccionScriptsYShaders();

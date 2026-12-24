@@ -79,6 +79,7 @@
 #include "../FunshiEngineGL/src/GUI/SceneGUI/JerarquiaArbol.h"
 #include "../FunshiEngineGL/src/Herramientas/PathUtils.h"
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
+#include "../FunshiEngineGL/src/Rendering/Mallas/NivelesDetalle.h"
 #include "../FunshiEngineGL/src/Objetos/GameObjectFactory.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/Model.h"
 #include "../FunshiEngineGL/src/Objetos/TagRegistry.h"
@@ -263,5 +264,6 @@ void transferenciaObjetosEntreEscenasApi();
 void formatoEscenaV2FramingYCompatibilidadV1();
 void eventBusHandlesSegurosYReentrancia();
 void colaboradoresGameSceneHeadless();
+void nivelesDetalleAutomaticos();
 
 #endif

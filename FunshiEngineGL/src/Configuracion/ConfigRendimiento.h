@@ -57,6 +57,7 @@ struct ConfigRendimiento {
     struct Calidad {
         bool lod = true;                  // solo objetos con niveles de detalle
         float sesgoLod = 1.0f;            // >1 baja antes el detalle
+        bool lodAutomatico = false;       // niveles generados para mallas grandes
         bool particulasPorDistancia = false;
         AnimacionFueraDeCamara animacionFueraDeCamara = AnimacionFueraDeCamara::Normal;
     };
@@ -256,6 +257,7 @@ struct ConfigRendimiento {
         if (!c.is_object()) c = nlohmann::json::object();
         c["lod"] = calidad.lod;
         c["sesgoLod"] = calidad.sesgoLod;
+        c["lodAutomatico"] = calidad.lodAutomatico;
         c["particulasPorDistancia"] = calidad.particulasPorDistancia;
         c["animacionFueraDeCamara"] = nombre(calidad.animacionFueraDeCamara);
         auto& s = j["sombras"];
@@ -330,6 +332,7 @@ struct ConfigRendimiento {
         const auto& c = grupo("calidad");
         leerB(c, "lod", r.calidad.lod);
         leerF(c, "sesgoLod", r.calidad.sesgoLod);
+        leerB(c, "lodAutomatico", r.calidad.lodAutomatico);
         leerB(c, "particulasPorDistancia", r.calidad.particulasPorDistancia);
         if (c.contains("animacionFueraDeCamara")) {
             if (!c["animacionFueraDeCamara"].is_string() ||

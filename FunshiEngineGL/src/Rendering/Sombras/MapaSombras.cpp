@@ -186,4 +186,17 @@ void MapaSombras::liberarDesde(int indice) {
     if (desde < entradas_.size()) entradas_.resize(desde);
 }
 
+void aplicarTopesProyecto(CandidatoProyector& candidato, const ConfigRendimiento::Sombras& tope) {
+    // Resolucion maxima del proyecto (por defecto 4096, el mismo tope que el
+    // componente: sin cambio).
+    if (tope.resolucionMaxima > 0)
+        candidato.resolucion = std::min(candidato.resolucion, tope.resolucionMaxima);
+    // Distancia de sombras del proyecto (0 = la de cada luz): acota el alcance
+    // de puntuales y focos y el radio del frustum de las direccionales.
+    if (tope.distancia > 0.0f) {
+        candidato.distancia = std::min(candidato.distancia, tope.distancia);
+        candidato.radio = std::min(candidato.radio, tope.distancia);
+    }
+}
+
 }  // namespace Rendering

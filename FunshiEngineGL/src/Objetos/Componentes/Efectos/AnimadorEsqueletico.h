@@ -19,6 +19,7 @@
 #ifndef OBJETOS_ANIMADORESQUELETICO_H
 #define OBJETOS_ANIMADORESQUELETICO_H
 
+#include "../../../Configuracion/ConfigRendimiento.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -33,6 +34,35 @@
 // importados por Assimp en la Mesh del componente Model hermano y mantiene las
 // matrices de huesos (`uBones[MAX_BONES]`) listas para MeshRenderer y sombras.
 // Soporta velocidad, bucle y crossfade (blending) al cambiar de clip.
+// Cuanto tiempo evalua un animador segun si se vio y el modo del proyecto
+// (calidad.animacionFueraDeCamara). Visible (o modo normal): todo lo pendiente.
+// Reducir: fuera de camara, una vez cada kCuadrosReducir con el tiempo
+// acumulado. Pausar: fuera de camara no evalua; al volver a verse se pone al
+// dia. Devuelve el tiempo a evaluar o un valor negativo si no toca.
+class RitmoFueraDeCamara {
+public:
+    static constexpr int kCuadrosReducir = 4;
+    float paso(bool visto, float deltaTime, ConfigRendimiento::AnimacionFueraDeCamara modo) noexcept {
+        pendiente_ += deltaTime;
+        if (visto || modo == ConfigRendimiento::AnimacionFueraDeCamara::Normal) return tomar();
+        ++cuadrosSinVer_;
+        if (modo == ConfigRendimiento::AnimacionFueraDeCamara::Reducir &&
+            cuadrosSinVer_ % kCuadrosReducir == 0)
+            return tomar();
+        return -1.0f;
+    }
+
+private:
+    float tomar() noexcept {
+        const float t = pendiente_;
+        pendiente_ = 0.0f;
+        cuadrosSinVer_ = 0;
+        return t;
+    }
+    float pendiente_ = 0.0f;
+    int cuadrosSinVer_ = 0;
+};
+
 class AnimadorEsqueletico : public Component {
 public:
     AnimadorEsqueletico();
@@ -100,6 +130,11 @@ public:
     }
     bool tienePoseValida() const noexcept { return !matricesHuesos_.empty(); }
 
+    // La llaman la pasada principal y la de sombras cuando dibujan la malla:
+    // con calidad.animacionFueraDeCamara, un animador que no se dibujo en el
+    // ultimo cuadro se actualiza menos o se pausa.
+    void marcarDibujado() const noexcept { dibujado_ = true; }
+
     // Evalua las matrices sobre un esqueleto dado sin depender del componente
     // Model (util para pruebas headless o inicializacion explicita).
     void evaluar(const DatosEsqueleto& esqueleto, float deltaTime);
@@ -133,6 +168,10 @@ private:
     float tiempoBlend_ = 0.0f;
     float duracionBlendActiva_ = 0.0f;
     std::vector<glm::mat4> matricesHuesos_;
+    // Dibujado desde la ultima actualizacion (arranca en true: el primer
+    // cuadro siempre evalua la pose).
+    mutable bool dibujado_ = true;
+    RitmoFueraDeCamara ritmo_;
     std::shared_ptr<const GrafoAnimacion> grafo_;
     std::string errorGrafo_;
     MaquinaEstadosAnimacion maquina_;

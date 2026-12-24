@@ -183,6 +183,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                 c.malla = p.malla;
                 c.firmaMaterial = meshRenderer_->firmaMateriales(p.objeto, p.malla);
                 c.espejada = glm::determinant(glm::mat3(glm::make_mat4(p.modelo))) < 0.0f;
+                c.nivelDetalle = p.nivelDetalle;
             }
             grupos = Rendering::agruparInstancias(claves);
         } else {
@@ -196,7 +197,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
             if (grupo.size() == 1) {
                 meshRenderer_->intentarRenderMesh(primero.objeto, primero.malla, primero.modelo,
                                                   view, projection, ctx.deltaTime,
-                                                  primero.distanciaLejana);
+                                                  primero.distanciaLejana, primero.nivelDetalle);
                 Rendering::Estadisticas::global().registrarObjetoDibujado();
                 continue;
             }
@@ -211,7 +212,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
             }
             meshRenderer_->renderMeshInstanciada(primero.objeto, primero.malla, modelos.data(),
                                                  static_cast<unsigned int>(grupo.size()), view,
-                                                 projection, lejana);
+                                                 projection, lejana, primero.nivelDetalle);
             for (std::size_t n = 0; n < grupo.size(); ++n)
                 Rendering::Estadisticas::global().registrarObjetoDibujado();
         }
@@ -278,6 +279,16 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
                 const float lejana =
                     conCaja && descarte_ ? Rendering::distanciaMasLejana(camara, minimo, maximo)
                                          : -1.0f;
+                // Nivel de detalle por tamano en pantalla (el seleccionado,
+                // siempre completo).
+                int nivel = 0;
+                const auto& calidad = ConfigRendimiento::actual().calidad;
+                if (calidad.lod && calidad.lodAutomatico && conCaja && descarte_ &&
+                    object != ctx.selectedObject) {
+                    nivel = Rendering::elegirNivelDetalle(
+                        descarte_->fraccionPantalla(minimo, maximo), calidad.sesgoLod,
+                        Rendering::kMaxNivelesDetalle);
+                }
                 if (pendientes_) {
                     MallaPendiente p;
                     p.objeto = object;
@@ -288,10 +299,11 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
                         conCaja ? (minimo + maximo) * 0.5f
                                 : glm::vec3(dibujo.modelo[12], dibujo.modelo[13], dibujo.modelo[14]);
                     p.distanciaCentro = glm::length(centro - camara);
+                    p.nivelDetalle = nivel;
                     pendientes_->push_back(p);
                 } else {
                     meshRenderer_->intentarRenderMesh(object, dibujo.malla, dibujo.modelo, view,
-                                                      projection, ctx.deltaTime, lejana);
+                                                      projection, ctx.deltaTime, lejana, nivel);
                     Rendering::Estadisticas::global().registrarObjetoDibujado();
                 }
             }

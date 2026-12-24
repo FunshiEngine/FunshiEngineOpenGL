@@ -171,13 +171,14 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
                                 ImGuiTreeNodeFlags_DefaultOpen)) {
         auto& q = c.calidad;
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendLod).c_str(), &q.lod);
-        sinEfecto();
         ImGui::BeginDisabled(!q.lod);
+        cambio |= ImGui::Checkbox(etiqueta(Texto::RendLodAutomatico).c_str(), &q.lodAutomatico);
+        ayuda(Texto::RendAyudaLodAutomatico);
         cambio |= ImGui::SliderFloat(etiqueta(Texto::RendSesgoLod).c_str(), &q.sesgoLod, 0.25f, 4.0f, "%.2f");
         ImGui::EndDisabled();
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendParticulasDistancia).c_str(),
                                   &q.particulasPorDistancia);
-        sinEfecto();
+        ayuda(Texto::RendAyudaParticulasDistancia);
         const char* modos[] = {tr(Texto::RendAnimNormal), tr(Texto::RendAnimReducir),
                                tr(Texto::RendAnimPausar)};
         int modo = static_cast<int>(q.animacionFueraDeCamara);
@@ -185,7 +186,7 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
             q.animacionFueraDeCamara = static_cast<CR::AnimacionFueraDeCamara>(modo);
             cambio = true;
         }
-        sinEfecto();
+        ayuda(Texto::RendAyudaAnimacionFuera);
     }
 
     if (ImGui::CollapsingHeader(etiqueta(Texto::RendSombras).c_str(),
@@ -193,7 +194,7 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         auto& s = c.sombras;
         cambio |= ImGui::DragFloat(etiqueta(Texto::RendDistanciaSombras).c_str(), &s.distancia,
                                    1.0f, 0.0f, 5000.0f, "%.0f");
-        sinEfecto();
+        ayuda(Texto::RendAyudaDistanciaSombras);
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendSombrasCacheadas).c_str(),
                                   &s.estaticasCacheadas);
         ayuda(Texto::RendAyudaSombrasCacheadas);
@@ -206,7 +207,7 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
             s.resolucionMaxima = resoluciones[indice];
             cambio = true;
         }
-        sinEfecto();
+        ayuda(Texto::RendAyudaResolucionMaxima);
     }
 
     if (ImGui::CollapsingHeader(etiqueta(Texto::RendFisica).c_str())) {
