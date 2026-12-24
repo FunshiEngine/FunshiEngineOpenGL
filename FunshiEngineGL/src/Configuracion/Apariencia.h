@@ -74,6 +74,17 @@ inline constexpr int kRolesTema = static_cast<int>(RolTema::Count);
 enum class RolEstado : int { Error, Aviso, Exito, Atenuado, Count };
 inline constexpr int kRolesEstado = static_cast<int>(RolEstado::Count);
 
+// Set basico de skybox procedurales del viewport (0 = degradado personalizado).
+enum class SkyboxPreset : int {
+    Personalizado = 0,
+    DiaDespejado = 1,
+    Atardecer = 2,
+    NocheEstrellada = 3,
+    Nublado = 4,
+    Estudio = 5
+};
+inline constexpr int kCantidadSkyboxPresets = 6;
+
 // Color que el usuario puede dejar "del tema" (personalizado = false) o fijar
 // a mano. Mientras no este personalizado, rgba no se usa ni se guarda.
 struct ColorOpcional {
@@ -115,6 +126,8 @@ struct Apariencia {
     float fondoSuperior[3] = {0.10f, 0.10f, 0.10f};
     // Color de la parte INFERIOR del cielo (RGB). Default = gris oscuro historico.
     float fondoInferior[3] = {0.10f, 0.10f, 0.10f};
+    // Preset procedural del skybox del viewport. Personalizado usa fondoSuperior/fondoInferior.
+    SkyboxPreset skyboxPreset = SkyboxPreset::Personalizado;
     // Radio del difuminado del piso: el circulo-horizonte de la grilla y de la
     // guia de eje, en unidades de mundo. Acotado a
     // [kRadioDifuminadoMinimo, kRadioDifuminadoMaximo].
@@ -160,6 +173,7 @@ inline bool operator==(const Apariencia& a, const Apariencia& b) {
     for (int i = 0; i < kRolesEstado; ++i)
         if (a.estados[i] != b.estados[i]) return false;
     return a.temaClaro == b.temaClaro && a.blancoYNegro == b.blancoYNegro &&
+           a.skyboxPreset == b.skyboxPreset &&
            a.radioDifuminado == b.radioDifuminado &&
            a.resaltado == b.resaltado && a.marcadorLuz == b.marcadorLuz &&
            a.marcadorCamara == b.marcadorCamara;
@@ -180,18 +194,46 @@ inline void aGris(const float in[3], float out[3]) {
     out[0] = out[1] = out[2] = v;
 }
 
-// Color de fondo efectivo del viewport 3D (compatibilidad: usado por
-// glClearColor en codigo legacy). En modo B/N se fuerza a blanco/negro;
-// en modo normal devuelve el promedio de superior/inferior.
-inline void fondoEfectivo(const Apariencia& ap, float out[3]) {
-    if (ap.blancoYNegro) {
-        const float v = ap.temaClaro ? 1.0f : 0.0f;
-        out[0] = out[1] = out[2] = v;
-        return;
+inline bool esSkyboxPresetValido(int valor) {
+    return valor >= 0 && valor < kCantidadSkyboxPresets;
+}
+
+inline SkyboxPreset skyboxPresetDesdeEntero(int valor) {
+    return esSkyboxPresetValido(valor) ? static_cast<SkyboxPreset>(valor)
+                                       : SkyboxPreset::Personalizado;
+}
+
+inline const char* claveSkyboxPreset(SkyboxPreset p) {
+    switch (p) {
+    case SkyboxPreset::Personalizado: return "personalizado";
+    case SkyboxPreset::DiaDespejado: return "dia_despejado";
+    case SkyboxPreset::Atardecer: return "atardecer";
+    case SkyboxPreset::NocheEstrellada: return "noche_estrellada";
+    case SkyboxPreset::Nublado: return "nublado";
+    case SkyboxPreset::Estudio: return "estudio";
     }
-    out[0] = (ap.fondoSuperior[0] + ap.fondoInferior[0]) * 0.5f;
-    out[1] = (ap.fondoSuperior[1] + ap.fondoInferior[1]) * 0.5f;
-    out[2] = (ap.fondoSuperior[2] + ap.fondoInferior[2]) * 0.5f;
+    return "personalizado";
+}
+
+inline SkyboxPreset skyboxPresetDesdeClave(const char* clave) {
+    if (!clave) return SkyboxPreset::Personalizado;
+    auto igual = [](const char* a, const char* b) {
+        while (*a && *b && *a == *b) { ++a; ++b; }
+        return *a == '\0' && *b == '\0';
+    };
+    if (igual(clave, "dia_despejado")) return SkyboxPreset::DiaDespejado;
+    if (igual(clave, "atardecer")) return SkyboxPreset::Atardecer;
+    if (igual(clave, "noche_estrellada")) return SkyboxPreset::NocheEstrellada;
+    if (igual(clave, "nublado")) return SkyboxPreset::Nublado;
+    if (igual(clave, "estudio")) return SkyboxPreset::Estudio;
+    return SkyboxPreset::Personalizado;
+}
+
+// Preset efectivo del cielo: en modo B/N se fuerza a Personalizado para mantener
+// el fondo monocromatico coherente con el tema claro/oscuro.
+inline SkyboxPreset skyboxPresetEfectivo(const Apariencia& ap) {
+    if (ap.blancoYNegro) return SkyboxPreset::Personalizado;
+    return skyboxPresetDesdeEntero(static_cast<int>(ap.skyboxPreset));
 }
 
 // Color SUPERIOR efectivo para el degradado del cielo. En modo B/N ambas
@@ -201,6 +243,20 @@ inline void fondoEfectivoSuperior(const Apariencia& ap, float out[3]) {
         const float v = ap.temaClaro ? 1.0f : 0.0f;
         out[0] = out[1] = out[2] = v;
         return;
+    }
+    switch (skyboxPresetEfectivo(ap)) {
+    case SkyboxPreset::DiaDespejado:
+        out[0] = 0.13f; out[1] = 0.38f; out[2] = 0.78f; return;
+    case SkyboxPreset::Atardecer:
+        out[0] = 0.12f; out[1] = 0.15f; out[2] = 0.34f; return;
+    case SkyboxPreset::NocheEstrellada:
+        out[0] = 0.015f; out[1] = 0.025f; out[2] = 0.065f; return;
+    case SkyboxPreset::Nublado:
+        out[0] = 0.42f; out[1] = 0.48f; out[2] = 0.56f; return;
+    case SkyboxPreset::Estudio:
+        out[0] = 0.26f; out[1] = 0.28f; out[2] = 0.32f; return;
+    case SkyboxPreset::Personalizado:
+        break;
     }
     out[0] = ap.fondoSuperior[0];
     out[1] = ap.fondoSuperior[1];
@@ -215,9 +271,35 @@ inline void fondoEfectivoInferior(const Apariencia& ap, float out[3]) {
         out[0] = out[1] = out[2] = v;
         return;
     }
+    switch (skyboxPresetEfectivo(ap)) {
+    case SkyboxPreset::DiaDespejado:
+        out[0] = 0.30f; out[1] = 0.33f; out[2] = 0.35f; return;
+    case SkyboxPreset::Atardecer:
+        out[0] = 0.18f; out[1] = 0.12f; out[2] = 0.14f; return;
+    case SkyboxPreset::NocheEstrellada:
+        out[0] = 0.02f; out[1] = 0.025f; out[2] = 0.035f; return;
+    case SkyboxPreset::Nublado:
+        out[0] = 0.28f; out[1] = 0.30f; out[2] = 0.32f; return;
+    case SkyboxPreset::Estudio:
+        out[0] = 0.11f; out[1] = 0.12f; out[2] = 0.14f; return;
+    case SkyboxPreset::Personalizado:
+        break;
+    }
     out[0] = ap.fondoInferior[0];
     out[1] = ap.fondoInferior[1];
     out[2] = ap.fondoInferior[2];
+}
+
+// Color de fondo efectivo del viewport 3D (compatibilidad: usado por
+// glClearColor en codigo legacy). En modo B/N se fuerza a blanco/negro;
+// en modo normal devuelve el promedio de superior/inferior efectivos.
+inline void fondoEfectivo(const Apariencia& ap, float out[3]) {
+    float sup[3], inf[3];
+    fondoEfectivoSuperior(ap, sup);
+    fondoEfectivoInferior(ap, inf);
+    out[0] = (sup[0] + inf[0]) * 0.5f;
+    out[1] = (sup[1] + inf[1]) * 0.5f;
+    out[2] = (sup[2] + inf[2]) * 0.5f;
 }
 
 // Color efectivo del wireframe de los colliders. En modo B/N se fuerza al
