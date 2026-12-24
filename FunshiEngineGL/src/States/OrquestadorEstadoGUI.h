@@ -53,9 +53,9 @@ public:
 public:
     explicit OrquestadorEstadoGUI(ApplicationStateMachine* maquina) noexcept;
 
-    // Centraliza "Escape en editor vuelve al menu principal" y "Escape durante
-    // el play detiene la simulacion y vuelve al editor" (antes colgaba en el
-    // callback de teclado de main). Inofensivo si ya estamos en el menu.
+    // Centraliza "Escape en editor vuelve al menu principal" (antes colgaba en
+    // el callback de teclado de main). Durante la simulacion Escape es del
+    // juego y no hace nada aca; en el menu es inofensivo.
     void manejarTeclaEscape() noexcept;
 
     // Centraliza "Iniciar Estudio" -> el menu pide cierre y se entra al

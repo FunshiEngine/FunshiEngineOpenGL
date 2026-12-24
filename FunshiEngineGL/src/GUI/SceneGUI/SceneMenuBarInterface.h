@@ -157,6 +157,12 @@ public:
     }
     void printGUIFijaArriba(float x, float y, float ancho, float alto);
 
+    // Panel de simulacion: una franja angosta arriba del todo, solo con los
+    // botones de simulacion (pausa, reset, terminar) y el estado. La dibuja
+    // la escena mientras se simula con los paneles del editor ocultos, que es
+    // cuando la barra de herramientas no se ve.
+    void dibujarPanelSimulacion();
+
     // Proyecto activo que la barra refleja (lo usa el dialogo de exportacion
     // para saber que proyecto exportar).
     const std::string& proyectoActual() const noexcept {
