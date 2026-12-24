@@ -108,14 +108,6 @@ bool escribirSiFalta(const fs::path& ruta, const char* contenido) {
     return static_cast<bool>(out);
 }
 
-std::string canonica(const std::string& ruta) {
-    std::error_code ec;
-    const fs::path p = fs::weakly_canonical(fs::path(ruta), ec);
-    std::string s = (ec ? fs::path(ruta) : p).lexically_normal().generic_string();
-    while (s.size() > 1 && s.back() == '/') s.pop_back();
-    return s;
-}
-
 }  // namespace
 
 EstadoGit parsearEstado(const std::string& salida) {
@@ -271,7 +263,10 @@ ResultadoGit GitProyecto::fijarAutor(const std::string& nombre, const std::strin
 
 ResultadoGit GitProyecto::iniciar(const std::string& mensaje) const {
     const std::string raiz = raizRepositorio();
-    if (!raiz.empty() && canonica(raiz) != canonica(carpeta_)) {
+    // La carpeta es la raiz del repo si git no le ve prefijo (comparar rutas
+    // falla en Windows con nombres cortos o mayusculas distintas).
+    const ResultadoGit prefijo = git({"rev-parse", "--show-prefix"});
+    if (!raiz.empty() && (!prefijo.ok() || !sinFinDeLinea(prefijo.salida).empty())) {
         ResultadoGit r;
         r.codigo = 2;
         r.salida = "La carpeta ya esta dentro del repositorio " + raiz;
