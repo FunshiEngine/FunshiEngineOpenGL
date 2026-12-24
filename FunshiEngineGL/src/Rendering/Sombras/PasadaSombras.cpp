@@ -151,6 +151,7 @@ bool PasadaSombras::recogerGeometria(const Entrada& entrada) {
         g.modelo = glm::make_mat4(matriz);
         if (const auto* anim = objeto->getComponent<AnimadorEsqueletico>();
             anim && anim->tienePoseValida()) {
+            g.animador = anim;
             g.huesos = anim->matricesHuesos().data();
             g.cantidadHuesos = static_cast<int>(anim->matricesHuesos().size());
         }
@@ -332,7 +333,10 @@ void PasadaSombras::dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4
     pase.alcance = proyector.distancia;
     for (const Geometria& g : geometria_) {
         // Lo que queda fuera del volumen de la luz no puede tapar nada.
-        if (!g.huesos && cajaFueraDelVolumen(matriz, g.minimo, g.maximo)) continue;
+        const bool fuera = cajaFueraDelVolumen(matriz, g.minimo, g.maximo);
+        if (!g.huesos && fuera) continue;
+        // Su sombra se ve aunque el objeto este fuera de camara: sigue animado.
+        if (g.animador && !fuera) g.animador->marcarDibujado();
         MeshRenderer::ParametrosProfundidad paseObjeto = pase;
         paseObjeto.huesos = g.huesos;
         paseObjeto.cantidadHuesos = g.cantidadHuesos;

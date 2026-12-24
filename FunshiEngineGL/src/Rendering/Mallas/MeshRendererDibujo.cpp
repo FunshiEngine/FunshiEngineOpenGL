@@ -209,6 +209,7 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
 
     const AnimadorEsqueletico* animEsqueletico =
         contexto ? contexto->getComponent<AnimadorEsqueletico>() : nullptr;
+    if (animEsqueletico) animEsqueletico->marcarDibujado();
     if (mesh->hasSkinning() && animEsqueletico &&
         animEsqueletico->tienePoseValida()) {
         const auto& huesos = animEsqueletico->matricesHuesos();

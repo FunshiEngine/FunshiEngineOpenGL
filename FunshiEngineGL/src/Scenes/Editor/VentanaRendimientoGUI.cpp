@@ -186,7 +186,7 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
             q.animacionFueraDeCamara = static_cast<CR::AnimacionFueraDeCamara>(modo);
             cambio = true;
         }
-        sinEfecto();
+        ayuda(Texto::RendAyudaAnimacionFuera);
     }
 
     if (ImGui::CollapsingHeader(etiqueta(Texto::RendSombras).c_str(),
