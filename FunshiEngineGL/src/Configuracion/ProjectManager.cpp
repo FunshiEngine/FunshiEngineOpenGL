@@ -17,9 +17,9 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ProjectManager.h"
+#include "ConfigRendimiento.h"
 #include "Proyecto/ArchivoProyecto.h"
 #include "Proyecto/RegistroProyectos.h"
-#include "ConfigRendimiento.h"
 
 #include <filesystem>
 #include <iostream>
@@ -291,21 +291,12 @@ bool ProjectManager::crearProyectoNuevo(const std::string& nombre,
         return false;
     }
 
-    // Un proyecto nuevo arranca con el descarte de caras traseras (ahorra casi
-    // la mitad de los triangulos), el orden de dibujo, los niveles de detalle
-    // automaticos, el recorte por pedazos de las mallas grandes y los cascos
-    // de MallaCollider simplificados. Los proyectos
-    // existentes no tienen este archivo y quedan con los valores por defecto
-    // (apagados): se ven y se mueven igual que antes. Si no se puede escribir,
-    // el proyecto sirve igual.
-    ConfigRendimiento rendimiento;
-    rendimiento.dibujado.descarteCarasTraseras = true;
-    rendimiento.calidad.lodAutomatico = true;
-    rendimiento.dibujado.ordenarObjetos = true;
-    rendimiento.dibujado.clusteres = true;
-    rendimiento.fisica.cascoSimplificado = true;
+    // Rendimiento.json con los valores por defecto, para que el proyecto los
+    // muestre desde el principio (la CLI y la ventana Rendimiento los leen de
+    // ahi). Si no se puede escribir, el proyecto sirve igual: sin archivo
+    // valen los mismos valores.
     std::string errorRendimiento;
-    if (!rendimiento.guardar(
+    if (!ConfigRendimiento().guardar(
             (proyecto / "Memory" / ConfigRendimiento::kNombreArchivo).string(),
             &errorRendimiento)) {
         std::cerr << "[Proyecto] " << errorRendimiento << '\n';
