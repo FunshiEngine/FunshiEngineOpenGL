@@ -2193,9 +2193,9 @@ GameScene → coordina todos los subsistemas del frame
   Studio (for example, a symbol whose name depends on the type's *class-key*)
   is discovered when publishing, when fixing it forces redoing the tag.
 - CI build caches: Ubuntu uses sccache and Windows (MSVC) uses ccache: `ci.yml`
-  builds with Ninja (environment from `vcvars64.bat`) and ccache as
-  `CMAKE_<LANG>_COMPILER_LAUNCHER`, and `release.yml` with MSBuild and ccache
-  posing as `cl.exe` (`CMAKE_VS_GLOBALS`). Both get it with the action
+  and `release.yml` build with Ninja (environment from `vcvars64.bat`) and
+  ccache as `CMAKE_<LANG>_COMPILER_LAUNCHER`, with the same cache key
+  (`ccache-msvc-ninja-`). Both get it with the action
   `.github/actions/ccache-msvc` and use `-DFUNSHI_MSVC_MP=OFF`. The engine version lives in the generated header
   `VersionMotor.h` (from `src/VersionMotor.h.in`) instead of a global
   definition: a version change recompiles only the files that include it. CMake

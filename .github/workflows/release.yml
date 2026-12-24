@@ -144,10 +144,10 @@ jobs:
           VCPKG_BINARY_SOURCES: clear;files,${{ steps.vcpkg.outputs.dir }},readwrite
         run: vcpkg install glfw3 assimp bullet3 glm --triplet x64-windows
 
-      # Cache de compilacion de Windows (ccache disfrazado de cl.exe: ver
-      # .github/actions/ccache-msvc). La clave es unica por corrida porque una
-      # cache no se puede sobrescribir; se restaura por prefijo, asi que lee la
-      # mas nueva de la rama, de la base del PR o de master.
+      # Cache de compilacion de Windows: ccache como lanzador del compilador
+      # con Ninja, igual que ci.yml (comparten la cache: misma clave). La clave
+      # es unica por corrida porque una cache no se puede sobrescribir; se
+      # restaura por prefijo, asi que lee la mas nueva de la rama o de master.
       # limpiar-caches.yml deja una sola por rama.
       - name: Preparar ccache (MSVC)
         id: ccache
@@ -157,19 +157,35 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/ccache
-          key: ccache-msvc-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ccache-msvc-
+          key: ccache-msvc-ninja-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-msvc-ninja-
+
+      # Ninja necesita el entorno de vcvars64 (cl, link y los includes de MSVC).
+      - name: Entorno de MSVC
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { Write-Error 'No se encontro Visual Studio con las herramientas de C++'; exit 1 }
+          $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+          cmd /c "`"$vcvars`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append }
+          }
+          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) { choco install ninja -y --no-progress }
 
       - name: Configurar CMake
         run: >
-          cmake -B build -S FunshiEngineGL
+          cmake -B build -S FunshiEngineGL -G Ninja
           -DCMAKE_TOOLCHAIN_FILE=C:\vcpkg\scripts\buildsystems\vcpkg.cmake
           -DVCPKG_TARGET_TRIPLET=x64-windows
           -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER=cl
+          -DCMAKE_CXX_COMPILER=cl
+          "-DCMAKE_C_COMPILER_LAUNCHER=${{ steps.ccache.outputs.dir }}\ccache.exe"
+          "-DCMAKE_CXX_COMPILER_LAUNCHER=${{ steps.ccache.outputs.dir }}\ccache.exe"
           -DENABLE_ASAN=OFF
           -DFUNSHI_JAVA=ON
           -DFUNSHI_MSVC_MP=OFF
-          "-DCMAKE_VS_GLOBALS=${{ steps.ccache.outputs.vs-globals }}"
           -DFUNSHI_VERSION=${{ steps.ver.outputs.numerica }}
 
       - name: Compilar engine
@@ -204,7 +220,7 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE\FunshiEngineGL\packaging\stage_dist_win.ps1" `
             -ProjectDir "$env:GITHUB_WORKSPACE\FunshiEngineGL" `
-            -BuildDir "$env:GITHUB_WORKSPACE\build\Release" `
+            -BuildDir "$env:GITHUB_WORKSPACE\build" `
             -VcpkgInstalled "C:\vcpkg\installed\x64-windows"
 
       # Paquete portable que instala Funshi Hub: la misma carpeta que copia el

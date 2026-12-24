@@ -2312,9 +2312,9 @@ GameScene → coordina todos los subsistemas del frame
   des Typs abhängt), erst beim Veröffentlichen entdeckt, wenn seine Behebung
   erzwingt, den Tag neu zu erstellen.
 - Build-Caches der CI: Ubuntu nutzt sccache und Windows (MSVC) nutzt ccache:
-  `ci.yml` baut mit Ninja (Umgebung aus `vcvars64.bat`) und ccache als
-  `CMAKE_<LANG>_COMPILER_LAUNCHER`, `release.yml` mit MSBuild und ccache, das
-  sich als `cl.exe` ausgibt (`CMAKE_VS_GLOBALS`). Beide holen es mit der Action
+  `ci.yml` und `release.yml` bauen mit Ninja (Umgebung aus `vcvars64.bat`) und
+  ccache als `CMAKE_<LANG>_COMPILER_LAUNCHER`, mit demselben Cache-Schlüssel
+  (`ccache-msvc-ninja-`). Beide holen es mit der Action
   `.github/actions/ccache-msvc` und nutzen `-DFUNSHI_MSVC_MP=OFF`. Die Engine-Version steht im
   generierten Header `VersionMotor.h` (aus `src/VersionMotor.h.in`) statt in
   einer globalen Definition: Ein Versionswechsel kompiliert nur die Dateien neu,
