@@ -89,9 +89,9 @@ void SceneRenderer::dibujarCielo(const FrameContext& ctx, const float view[16],
 
     if (!cieloProgram_) return;
 
-    // Colores efectivos del degradado (resuelven B/N y tema).
-    float colorSup[3], colorInf[3];
-    Cielo::coloresEfectivos(*ctx.apariencia, colorSup, colorInf);
+    // Parametros efectivos del cielo (resuelven preset, B/N y tema).
+    const Cielo::ParametrosCielo params =
+        Cielo::parametrosEfectivos(*ctx.apariencia, kCieloTransicion);
 
     // Configurar estado: depth test habilitado, depth mask deshabilitado.
     backend.setDepthTestEnabled(true);
@@ -100,10 +100,18 @@ void SceneRenderer::dibujarCielo(const FrameContext& ctx, const float view[16],
     // Los set por nombre no buscan en GL mas alla del primer frame:
     // ShaderProgram cachea la location de cada uniform contra el backend.
     cieloProgram_->use();
+    cieloProgram_->setInt("uModoCielo", params.modo);
     cieloProgram_->setVec3("uColorTop",
-                           glm::vec3(colorSup[0], colorSup[1], colorSup[2]));
+                           glm::vec3(params.colorTop[0], params.colorTop[1], params.colorTop[2]));
     cieloProgram_->setVec3("uColorBottom",
-                           glm::vec3(colorInf[0], colorInf[1], colorInf[2]));
+                           glm::vec3(params.colorBottom[0], params.colorBottom[1], params.colorBottom[2]));
+    cieloProgram_->setVec3("uColorHorizonte",
+                           glm::vec3(params.colorHorizonte[0], params.colorHorizonte[1],
+                                     params.colorHorizonte[2]));
+    cieloProgram_->setVec3("uDirSol",
+                           glm::vec3(params.dirSol[0], params.dirSol[1], params.dirSol[2]));
+    cieloProgram_->setVec3("uColorSol",
+                           glm::vec3(params.colorSol[0], params.colorSol[1], params.colorSol[2]));
 
     // El shader necesita deshacer projection*view para recuperar el rayo de
     // vista de cada pixel, y la posicion de camara para orientar ese rayo.
@@ -116,7 +124,7 @@ void SceneRenderer::dibujarCielo(const FrameContext& ctx, const float view[16],
     // Media anchura de la transicion en unidades de dir.y: 0.35 satura el
     // color a unos 20 grados por encima y por debajo del horizonte, que es lo
     // que hace legible la banda de degradado en el horizonte.
-    cieloProgram_->setFloat("uTransicion", kCieloTransicion);
+    cieloProgram_->setFloat("uTransicion", params.transicion);
 
     // Fullscreen triangle: 3 vertices, sin VBO (gl_VertexID en el vertex shader).
     backend.drawFullscreenTriangle();
