@@ -26,6 +26,7 @@
 
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../Estadisticas/EstadisticasCuadro.h"
+#include "../../Configuracion/ConfigRendimiento.h"
 #include "../../Iluminacion/LightSystem.h"
 #include "../../Objetos/Componentes/Escena/Transform.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
@@ -80,6 +81,7 @@ void PasadaSombras::recogerCandidatos(const Entrada& entrada) {
         candidato.fuerza = ajustes->getFuerza();
         candidato.radio = ajustes->getRadio();
         candidato.distancia = ajustes->getDistancia();
+        aplicarTopesProyecto(candidato, ConfigRendimiento::actual().sombras);
         candidatos_.push_back(candidato);
     }
 }
@@ -149,6 +151,7 @@ bool PasadaSombras::recogerGeometria(const Entrada& entrada) {
         g.modelo = glm::make_mat4(matriz);
         if (const auto* anim = objeto->getComponent<AnimadorEsqueletico>();
             anim && anim->tienePoseValida()) {
+            g.animador = anim;
             g.huesos = anim->matricesHuesos().data();
             g.cantidadHuesos = static_cast<int>(anim->matricesHuesos().size());
         }
@@ -208,6 +211,10 @@ void PasadaSombras::ejecutar(const Entrada& entrada, MeshRenderer& meshRenderer)
     // Un proyector cuyo mapa no se pudo crear no ocupa slot: si lo ocupara, el
     // shader leeria en ese slot el mapa de otra luz.
     conMapa_.clear();
+    // Reutilizar un mapa cuya firma no cambio: el contenido seria identico.
+    const auto& cfgRend = ConfigRendimiento::actual();
+    const bool reutilizar = cfgRend.sombras.estaticasCacheadas;
+    if (!reutilizar) cache_.olvidarTodo();
     for (int i = 0; i < seleccion.elegidos; ++i) {
         ProyectorSombra& proyector = elegidos_[static_cast<std::size_t>(i)];
         const int slot = static_cast<int>(conMapa_.size());
@@ -218,6 +225,19 @@ void PasadaSombras::ejecutar(const Entrada& entrada, MeshRenderer& meshRenderer)
         }
         const MapaSombras::Mapa& mapa = mapas_.mapa(slot);
         proyector.textura = mapa.textura;
+
+        FirmaSombra firma;
+        if (reutilizar) {
+            firma = firmaDe(proyector, mapa);
+            firma.agregar(cfgRend.dibujado.descarteCarasTraseras ? 1u : 0u);
+            if (cache_.vigente(slot, firma)) {
+                Estadisticas::global().registrarMapaSombraReutilizado(
+                    proyector.esCubemap ? kCarasCubemap : 1);
+                conMapa_.push_back(proyector);
+                continue;
+            }
+        }
+        dibujoCompleto_ = true;
 
         const int caras = proyector.esCubemap ? kCarasCubemap : 1;
         for (int cara = 0; cara < caras; ++cara) {
@@ -236,9 +256,14 @@ void PasadaSombras::ejecutar(const Entrada& entrada, MeshRenderer& meshRenderer)
                                                  : proyector.matrizLuz,
                              proyector);
         }
+        if (reutilizar && dibujoCompleto_)
+            cache_.recordar(slot, firma);
+        else
+            cache_.olvidar(slot);
         conMapa_.push_back(proyector);
     }
     mapas_.liberarDesde(static_cast<int>(conMapa_.size()));
+    cache_.olvidarDesde(static_cast<int>(conMapa_.size()));
     Estadisticas::global().sumarMallasEnSombra(static_cast<std::uint32_t>(mallasDibujadas_));
 
     // Vuelta al framebuffer de la ventana: el mapa es cuadrado y dejo el
@@ -250,6 +275,55 @@ void PasadaSombras::ejecutar(const Entrada& entrada, MeshRenderer& meshRenderer)
     meshRenderer.setSombras(conMapa_.data(), static_cast<int>(conMapa_.size()));
 }
 
+FirmaSombra PasadaSombras::firmaDe(const ProyectorSombra& proyector,
+                                   const MapaSombras::Mapa& mapa) const {
+    FirmaSombra firma;
+    firma.agregar(static_cast<std::uint64_t>(mapa.textura));
+    firma.agregar(static_cast<std::uint64_t>(proyector.resolucion));
+    firma.agregar(proyector.esCubemap ? 1u : 0u);
+    firma.agregar(glm::value_ptr(proyector.posicionLuz), 3);
+    firma.agregar(&proyector.distancia, 1);
+    const int caras = proyector.esCubemap ? kCarasCubemap : 1;
+    for (int cara = 0; cara < caras; ++cara) {
+        const glm::mat4& m = proyector.esCubemap ? proyector.matricesCara[cara]
+                                                 : proyector.matrizLuz;
+        firma.agregar(glm::value_ptr(m), 16);
+    }
+    // Lo mismo que dibuja dibujarGeometria: lo que toca alguna cara.
+    auto tocaAlguna = [&](const glm::vec3& mn, const glm::vec3& mx) {
+        for (int cara = 0; cara < caras; ++cara) {
+            const glm::mat4& m = proyector.esCubemap ? proyector.matricesCara[cara]
+                                                     : proyector.matrizLuz;
+            if (!cajaFueraDelVolumen(m, mn, mx)) return true;
+        }
+        return false;
+    };
+    for (const Geometria& g : geometria_) {
+        if (g.huesos) {
+            // La pose cambia sola: el mapa no se puede guardar.
+            firma.invalidar();
+            return firma;
+        }
+        if (!tocaAlguna(g.minimo, g.maximo)) continue;
+        firma.agregar(g.malla);
+        firma.agregar(static_cast<std::uint64_t>(g.malla->vertices.size()));
+        firma.agregar(static_cast<std::uint64_t>(g.malla->indices.size()));
+        firma.agregar(glm::value_ptr(g.modelo), 16);
+    }
+    if (rendererTerrenos_) {
+        for (const GeometriaTerreno& t : terrenos_) {
+            if (!tocaAlguna(t.minimo, t.maximo)) continue;
+            firma.agregar(t.terreno);
+            firma.agregar(glm::value_ptr(t.modelo), 16);
+            firma.agregar(t.terreno->revisionAlturas());
+            firma.agregar(t.terreno->revisionHuecos());
+            // El detalle del terreno depende de donde esta la camara.
+            firma.agregar(glm::value_ptr(camara_), 3);
+        }
+    }
+    return firma;
+}
+
 void PasadaSombras::dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4& matriz,
                                      const ProyectorSombra& proyector) {
     MeshRenderer::ParametrosProfundidad pase;
@@ -259,12 +333,17 @@ void PasadaSombras::dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4
     pase.alcance = proyector.distancia;
     for (const Geometria& g : geometria_) {
         // Lo que queda fuera del volumen de la luz no puede tapar nada.
-        if (!g.huesos && cajaFueraDelVolumen(matriz, g.minimo, g.maximo)) continue;
+        const bool fuera = cajaFueraDelVolumen(matriz, g.minimo, g.maximo);
+        if (!g.huesos && fuera) continue;
+        // Su sombra se ve aunque el objeto este fuera de camara: sigue animado.
+        if (g.animador && !fuera) g.animador->marcarDibujado();
         MeshRenderer::ParametrosProfundidad paseObjeto = pase;
         paseObjeto.huesos = g.huesos;
         paseObjeto.cantidadHuesos = g.cantidadHuesos;
         if (meshRenderer.intentarRenderSombra(g.malla, glm::value_ptr(g.modelo), paseObjeto))
             ++mallasDibujadas_;
+        else
+            dibujoCompleto_ = false;
     }
     if (!rendererTerrenos_) return;
     for (const GeometriaTerreno& t : terrenos_) {
@@ -273,6 +352,8 @@ void PasadaSombras::dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4
                                                   camara_, proyector.esCubemap,
                                                   proyector.posicionLuz, proyector.distancia))
             ++mallasDibujadas_;
+        else
+            dibujoCompleto_ = false;
     }
 }
 

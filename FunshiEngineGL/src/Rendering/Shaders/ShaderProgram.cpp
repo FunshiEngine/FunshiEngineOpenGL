@@ -18,26 +18,38 @@
 */
 #include "ShaderProgram.h"
 
+#include <cstring>
+
 #include <glm/gtc/type_ptr.hpp>
 
 using Rendering::Backend::IRenderBackend;
 using Rendering::Backend::kInvalidHandle;
 
+Rendering::Backend::Handle ShaderProgram::activo_ = kInvalidHandle;
+
 ShaderProgram ShaderProgram::fromSource(Rendering::Backend::IRenderBackend& backend,
                                         const char* vertexSource,
                                         const char* fragmentSource) {
     ShaderProgram program;
+    // Un programa nuevo puede venir de un contexto nuevo (Android lo recrea):
+    // hasta el proximo use() no se da por conocido el programa activo.
+    activo_ = kInvalidHandle;
     program.backend_ = &backend;
     program.program_ = backend.createProgram(vertexSource, fragmentSource);
     return program;
 }
 
 ShaderProgram::~ShaderProgram() {
-    if (program_ != kInvalidHandle) backend().destroyProgram(program_);
+    if (program_ != kInvalidHandle) {
+        if (activo_ == program_) activo_ = kInvalidHandle;
+        backend().destroyProgram(program_);
+    }
 }
 
 ShaderProgram::ShaderProgram(ShaderProgram&& other) noexcept
-    : program_(other.program_), backend_(other.backend_) {
+    : program_(other.program_), backend_(other.backend_),
+      uniformLocations_(std::move(other.uniformLocations_)),
+      valores_(std::move(other.valores_)) {
     other.program_ = kInvalidHandle;
     other.backend_ = nullptr;
 }
@@ -50,6 +62,7 @@ ShaderProgram& ShaderProgram::operator=(ShaderProgram&& other) noexcept {
         other.program_ = kInvalidHandle;
         other.backend_ = nullptr;
         uniformLocations_.clear();
+        valores_.clear();
     }
     return *this;
 }
@@ -59,11 +72,26 @@ Rendering::Backend::IRenderBackend& ShaderProgram::backend() const {
 }
 
 void ShaderProgram::use() const {
-    if (program_ != kInvalidHandle) backend().useProgram(program_);
+    if (program_ == kInvalidHandle) return;
+    backend().useProgram(program_);
+    activo_ = program_;
 }
 
 void ShaderProgram::unbind(Rendering::Backend::IRenderBackend& backend) {
     backend.useProgram(kInvalidHandle);
+    activo_ = kInvalidHandle;
+}
+
+bool ShaderProgram::yaSubido(int loc, std::uint8_t tipo, const void* datos,
+                             std::size_t bytes) {
+    if (activo_ != program_ || loc >= kMaxLocationCacheada) return false;
+    const auto indice = static_cast<std::size_t>(loc);
+    if (valores_.size() <= indice) valores_.resize(indice + 1);
+    ValorUniform& valor = valores_[indice];
+    if (valor.tipo == tipo && std::memcmp(valor.datos, datos, bytes) == 0) return true;
+    valor.tipo = tipo;
+    std::memcpy(valor.datos, datos, bytes);
+    return false;
 }
 
 int ShaderProgram::findUniform(const char* name) const {
@@ -79,7 +107,7 @@ int ShaderProgram::findUniform(const char* name) const {
 
 void ShaderProgram::setMat4(const char* name, const glm::mat4& value) {
     const int loc = findUniform(name);
-    if (loc < 0) return;
+    if (loc < 0 || yaSubido(loc, 1, glm::value_ptr(value), sizeof(float) * 16)) return;
     backend().setUniformMat4(loc, value);
 }
 
@@ -93,36 +121,37 @@ void ShaderProgram::setMat4Array(const char* name, const glm::mat4* values,
 
 void ShaderProgram::setMat3(const char* name, const glm::mat3& value) {
     const int loc = findUniform(name);
-    if (loc < 0) return;
+    if (loc < 0 || yaSubido(loc, 2, glm::value_ptr(value), sizeof(float) * 9)) return;
     backend().setUniformMat3(loc, value);
 }
 
 void ShaderProgram::setVec2(const char* name, float x, float y) {
     const int loc = findUniform(name);
-    if (loc < 0) return;
+    const float v[2] = {x, y};
+    if (loc < 0 || yaSubido(loc, 3, v, sizeof(v))) return;
     backend().setUniformVec2(loc, x, y);
 }
 
 void ShaderProgram::setVec3(const char* name, const glm::vec3& value) {
     const int loc = findUniform(name);
-    if (loc < 0) return;
+    if (loc < 0 || yaSubido(loc, 4, glm::value_ptr(value), sizeof(float) * 3)) return;
     backend().setUniformVec3(loc, value);
 }
 
 void ShaderProgram::setVec4(const char* name, const float* value) {
     const int loc = findUniform(name);
-    if (loc < 0) return;
+    if (loc < 0 || !value || yaSubido(loc, 5, value, sizeof(float) * 4)) return;
     backend().setUniformVec4(loc, value);
 }
 
 void ShaderProgram::setFloat(const char* name, float value) {
     const int loc = findUniform(name);
-    if (loc < 0) return;
+    if (loc < 0 || yaSubido(loc, 6, &value, sizeof(value))) return;
     backend().setUniformFloat(loc, value);
 }
 
 void ShaderProgram::setInt(const char* name, int value) {
     const int loc = findUniform(name);
-    if (loc < 0) return;
+    if (loc < 0 || yaSubido(loc, 7, &value, sizeof(value))) return;
     backend().setUniformInt(loc, value);
 }

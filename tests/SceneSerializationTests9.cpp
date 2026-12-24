@@ -683,6 +683,13 @@ int main() {
     undoSobreviveGuardarYRestaurarSnapshot();
     creacionContextualEnJerarquia();
     consolaScriptsPersisteEnRegistro();
+    sensoresPorBarridoComoTodosContraTodos();
+    syncFisicaSalteaSoloSiNadaCambio();
+    fisicaUsaLaConfiguracionDelProyecto();
+    cascoConvexoSoloConVerticesUtiles();
+    capasDeColisionCcdYDormir();
+    capsulaColliderFormaYGuardado();
+    materialDobleCaraIdaYVuelta();
     scriptConservaReferenciasObjetoAlGuardar();
     autoIndentacionEditorTexto();
     colliderSoloConRigidBodyYCheckboxes();
@@ -690,6 +697,7 @@ int main() {
     formatoEscenaV2FramingYCompatibilidadV1();
     eventBusHandlesSegurosYReentrancia();
     colaboradoresGameSceneHeadless();
+    nivelesDetalleAutomaticos();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

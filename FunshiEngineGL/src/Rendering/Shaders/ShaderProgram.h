@@ -21,8 +21,11 @@
 
 #include <glm/glm.hpp>
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "../Backend/IRenderBackend.h"
 
@@ -40,6 +43,23 @@ private:
     // backend global: lo tiene inyectado (el gestor de shaders lo reparte).
     Rendering::Backend::IRenderBackend* backend_ = nullptr;
     mutable std::unordered_map<std::string, int> uniformLocations_;
+
+    // Ultimo valor subido por location. GL conserva los uniforms dentro de
+    // cada programa, asi que subir otra vez el mismo valor no cambia nada: se
+    // evita la llamada. Solo se anota mientras este programa es el activo (un
+    // set con otro programa activo va a GL como siempre y no se recuerda).
+    struct ValorUniform {
+        std::uint8_t tipo = 0;  // 0 = sin valor conocido
+        float datos[16] = {};
+    };
+    std::vector<ValorUniform> valores_;
+    // Programa activo segun use()/unbind(): todos los cambios de programa del
+    // motor pasan por ahi (ImGui usa el suyo y restaura el anterior).
+    static Rendering::Backend::Handle activo_;
+    static constexpr int kMaxLocationCacheada = 1024;
+
+    // true si `loc` ya tiene ese valor en el programa (no hace falta subirlo).
+    bool yaSubido(int loc, std::uint8_t tipo, const void* datos, std::size_t bytes);
 
     int findUniform(const char* name) const;
     Rendering::Backend::IRenderBackend& backend() const;

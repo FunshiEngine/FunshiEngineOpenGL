@@ -153,10 +153,13 @@ void GameScene::gameScene() {
     ctx.escalaInterfaz = EscalaInterfaz::vigente();
 
     // Audio 3D: el listener vive en la camara del viewport actual.
-    if (audioEngine && camaraOjo) {
+    hayOjoUltimoCuadro_ = false;
+    if (camaraOjo) {
         if (Transform* t = camaraOjo->getGlobalTransform()) {
             const float* p = t->getTranslatef();
-            audioEngine->setListenerPosition(p[0], p[1], p[2]);
+            if (audioEngine) audioEngine->setListenerPosition(p[0], p[1], p[2]);
+            for (int i = 0; i < 3; ++i) ojoUltimoCuadro_[i] = p[i];
+            hayOjoUltimoCuadro_ = true;
         }
     }
 

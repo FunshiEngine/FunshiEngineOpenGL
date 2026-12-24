@@ -29,12 +29,14 @@ void MeshGPU::destroy() {
         buffer_ = kInvalidHandle;
     }
     indexCount_ = 0;
+    indicesBase_ = 0;
 }
 
 MeshGPU::MeshGPU(MeshGPU&& other) noexcept {
     backend_ = other.backend_;
     buffer_ = other.buffer_;
     indexCount_ = other.indexCount_;
+    indicesBase_ = other.indicesBase_;
     other.buffer_ = kInvalidHandle;
     other.indexCount_ = 0;
 }
@@ -45,6 +47,7 @@ MeshGPU& MeshGPU::operator=(MeshGPU&& other) noexcept {
         backend_ = other.backend_;
         buffer_ = other.buffer_;
         indexCount_ = other.indexCount_;
+        indicesBase_ = other.indicesBase_;
         other.buffer_ = kInvalidHandle;
         other.indexCount_ = 0;
     }
@@ -83,11 +86,25 @@ void MeshGPU::upload(const float* vertices, std::size_t vertexCount,
 
     buffer_ = backend_->createMesh(data);
     indexCount_ = indexCount;
+    indicesBase_ = indexCount;
 }
 
 void MeshGPU::draw() const {
     if (buffer_ == kInvalidHandle || indexCount_ == 0) return;
-    backend_->drawMesh(buffer_, 0, getIndexCount());
+    backend_->drawMesh(buffer_, 0, static_cast<unsigned int>(indicesBase_));
+}
+
+void MeshGPU::drawInstanciado(const float* modelos, unsigned int cantidad) const {
+    if (buffer_ == kInvalidHandle || indexCount_ == 0) return;
+    backend_->drawMeshInstanced(buffer_, modelos, cantidad, 0,
+                                static_cast<unsigned int>(indicesBase_));
+}
+
+void MeshGPU::drawInstanciado(const float* modelos, unsigned int cantidad,
+                              unsigned int firstIndex, unsigned int indexCount) const {
+    if (buffer_ == kInvalidHandle || indexCount == 0) return;
+    if (static_cast<std::size_t>(firstIndex) + indexCount > indexCount_) return;
+    backend_->drawMeshInstanced(buffer_, modelos, cantidad, firstIndex, indexCount);
 }
 
 void MeshGPU::draw(unsigned int firstIndex, unsigned int indexCount) const {

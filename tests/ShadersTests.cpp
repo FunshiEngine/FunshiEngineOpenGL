@@ -296,7 +296,45 @@ void testShadersDeResaltado() {
           "la silueta de un sprite recorta su region y clasifica igual");
 }
 
+// Un uniform que ya tiene ese valor en el programa no se vuelve a subir. Solo
+// se recuerda mientras el programa es el activo.
+void testCacheValoresUniform() {
+    BackendFalso backend;
+    backend.locationFalsa = 3;
+    ShaderProgram a = ShaderProgram::fromSource(backend, "v", "f");
+    ShaderProgram b = ShaderProgram::fromSource(backend, "v", "f");
+
+    a.use();
+    a.setFloat("uX", 1.0f);
+    a.setFloat("uX", 1.0f);
+    CHECK(backend.uniformsSubidos == 1, "el mismo valor dos veces se sube una vez");
+    a.setFloat("uX", 2.0f);
+    CHECK(backend.uniformsSubidos == 2, "un valor distinto se sube");
+    a.setMat4("uM", glm::mat4(1.0f));
+    a.setMat4("uM", glm::mat4(1.0f));
+    CHECK(backend.uniformsSubidos == 3, "una matriz igual no se vuelve a subir");
+
+    ShaderProgram::unbind(backend);
+    a.setFloat("uX", 5.0f);
+    a.setFloat("uX", 5.0f);
+    CHECK(backend.uniformsSubidos == 5, "sin el programa activo se sube siempre");
+    a.use();
+    a.setFloat("uX", 2.0f);
+    CHECK(backend.uniformsSubidos == 5,
+          "lo subido con el programa activo se conserva tras soltarlo y volver a usarlo");
+
+    b.use();
+    b.setFloat("uX", 2.0f);
+    CHECK(backend.uniformsSubidos == 6, "cada programa tiene su propia cache");
+    a.setFloat("uX", 7.0f);
+    a.use();
+    a.setFloat("uX", 7.0f);
+    CHECK(backend.uniformsSubidos == 8,
+          "un set con otro programa activo no queda anotado en la cache");
+}
+
 int main() {
+    testCacheValoresUniform();
     testPreprocesadorIncluye();
     testPreprocesadorAnidados();
     testPreprocesadorErrores();

@@ -211,7 +211,11 @@ void AnimadorEsqueletico::onUpdate(GameObject& owner, float deltaTime) {
     Model* modelo = owner.getComponent<Model>();
     const Mesh* malla = modelo ? modelo->getMesh() : nullptr;
     if (!malla || !malla->hasSkinning() || !malla->esqueleto) return;
-    evaluar(*malla->esqueleto, deltaTime);
+    const bool visto = dibujado_;
+    dibujado_ = false;
+    const float paso =
+        ritmo_.paso(visto, deltaTime, ConfigRendimiento::actual().calidad.animacionFueraDeCamara);
+    if (paso >= 0.0f) evaluar(*malla->esqueleto, paso);
 }
 
 void AnimadorEsqueletico::serializeComponent(std::ofstream* file) {

@@ -283,7 +283,9 @@ puede dibujar aristas.
 
 **Estadísticas**, en el mismo grupo, muestra arriba a la izquierda de la vista cuánto tarda cada cuadro, cuánto se dibuja (llamadas de dibujo, triángulos, objetos, pasadas de sombra) y cuánto tarda la física, en promedio de los últimos 60 cuadros. Lo que dibujan las vistas previas del editor se cuenta aparte. Los mismos números se piden con el comando `stats` del canal de control.
 
-**Rendimiento del proyecto** (menú Proyecto) junta los interruptores de rendimiento del juego: un perfil (bajo, medio, alto o personalizado) y casillas de dibujado (descartar lo que queda fuera de la cámara o lejos, tamaño mínimo en pantalla, caras traseras, instanciado, lote estático, oclusión), calidad (niveles de detalle, partículas a lo lejos, animaciones fuera de cámara), sombras (distancia, sombras guardadas de luces estáticas, resolución máxima) y física (pasos por segundo, subpasos, suavizado, dormir cuerpos quietos). **Guardar** escribe `Memory/Rendimiento.json`, que la exportación copia junto al juego. Sin ese archivo el juego se comporta como siempre. Las opciones que el motor todavía no aplica dicen «todavía sin efecto».
+**Rendimiento del proyecto** (menú Proyecto) junta los interruptores de rendimiento del juego: un perfil (bajo, medio, alto o personalizado) y casillas de dibujado (descartar lo que queda fuera de la cámara o lejos, tamaño mínimo en pantalla, caras traseras, instanciado, lote estático, oclusión), calidad (niveles de detalle, partículas a lo lejos, animaciones fuera de cámara), sombras (distancia, reutilizar las sombras que no cambiaron, resolución máxima) y física (pasos por segundo, subpasos, suavizado, dormir cuerpos quietos). **Guardar** escribe `Memory/Rendimiento.json`, que la exportación copia junto al juego. Sin ese archivo el juego se comporta como siempre. Las opciones que el motor todavía no aplica dicen «todavía sin efecto».
+
+**Caras traseras**: con la casilla prendida no se dibujan las caras de atrás de los modelos (casi la mitad de los triángulos). Los proyectos nuevos la traen prendida y los existentes apagada, así se siguen viendo igual. Un material con **Doble cara** (casilla del Material) dibuja sus dos caras igual: sirve para hojas, telas o planos que se ven de los dos lados. Si un modelo tiene las caras invertidas (se vería por dentro), la consola lo avisa al cargarlo. **Ordenar los objetos al dibujar** dibuja primero lo cercano, agrupado por material, y deja los objetos transparentes para el final, de atrás hacia adelante: los transparentes se ven bien a través de otros y cada píxel se pinta menos veces. También viene prendida en los proyectos nuevos. **Instanciado** (prendido por defecto) dibuja en una sola llamada todas las copias visibles de un mismo modelo con materiales de iguales valores: mil cajas iguales cuestan casi lo que una. No se usa con modelos animados por huesos, objetos transparentes ni con el objeto seleccionado. **Reutilizar las sombras que no cambiaron** (prendido por defecto) no vuelve a dibujar el mapa de sombra de una luz si ni la luz ni nada de lo que proyecta sombra dentro de su alcance cambió desde el cuadro anterior: se ve igual y la escena quieta casi no gasta en sombras. Un modelo animado por huesos dentro del alcance hace que esa luz se dibuje siempre. **Generar niveles de detalle automáticos** (prendido en los proyectos nuevos, dentro de Niveles de detalle) simplifica al cargarlas las mallas de más de 512 triángulos: un objeto que se ve chico en pantalla dibuja la mitad, un cuarto o un octavo de los triángulos. El **sesgo** más alto baja el detalle antes. El objeto seleccionado siempre se dibuja completo.
 
 | Tecla / accion | Funcion |
 |---|---|
@@ -325,6 +327,16 @@ el boton: si el puntero se desplaza al menos 6 px mientras esta presionado,
 se interpreta como arrastre y se conserva el objeto que ya muestra el Inspector.
 Clic en el vacio de la ventana deselecciona (para pegar a la raiz o soltar la
 seleccion).
+
+**Varios objetos:** `Shift` + clic (en el árbol o en la vista) suma objetos a la
+selección y `Ctrl` + clic en el árbol alterna uno. Con más de uno, el Inspector
+muestra cuántos hay y solo los componentes que tienen todos (sin nombre, ID ni
+etiqueta, que son de cada objeto). Lo que cambies en un componente se aplica a
+todos, solo en la variable que tocaste (por ejemplo, la escala no mueve la
+posición de cada uno), y un `Ctrl+Z` lo deshace en todos. **Agregar
+componente** lo agrega a todos los que lo admiten y **Eliminar componente** lo
+quita de todos. Lo que no tiene variable propia (pintar un terreno o un
+tilemap) cambia solo en el objeto principal, y el panel lo avisa.
 
 ---
 
@@ -943,9 +955,32 @@ Detalles que conviene saber:
   segun su escala al cambiar. Hasta la version anterior arrancaba en
   `(0, -1, 0)`: un juego que dependa de esa caida lenta puede fijarla con
   `fijarGravedadGlobal(0, -1, 0)` al empezar.
-- La simulacion avanza con un **paso fijo de 1/60 s**: si un frame tarda mas,
-  se hacen varios pasos (hasta 8) para que el tiempo simulado siga al real
-  (antes un frame lento hacia que todo fuera en camara lenta).
+- La simulacion avanza con un **paso fijo** (60 por segundo por defecto): si un
+  frame tarda mas, se hacen varios pasos (hasta 8 por defecto) para que el
+  tiempo simulado siga al real. Los dos valores se cambian en **Rendimiento del
+  proyecto** (Física). Si un frame necesita mas pasos que el tope, las
+  estadisticas de la vista lo avisan: la simulacion va mas lenta que el reloj.
+  Ahi tambien se apaga el reposo de los cuerpos quietos y el **piso invisible**
+  (un plano en y = -1 debajo de todo, prendido por defecto).
+- El casco de un **MallaCollider** guarda solo los vértices de afuera del
+  modelo (la forma es la misma y cada contacto cuesta menos). Con
+  **Simplificar los cascos de MallaCollider** (prendido en los proyectos
+  nuevos), un casco de más de 64 vértices se cambia por uno aproximado de pocas
+  caras: unas 15 veces más barato, con una forma apenas distinta.
+- **Capas de colisión**: cada RigidBody elige su **Capa de colisión** (0 a 31) y
+  en **Rendimiento del proyecto** (Física > Capas de colisión) se nombran las
+  capas y se marca cuáles chocan entre sí. Dos capas sin marcar se atraviesan y
+  ni siquiera se comparan, así que también ahorra tiempo. Los colliders sin
+  RigidBody y el piso invisible son de la capa 0.
+- **Colisión continua (CCD)** en el RigidBody: un cuerpo muy rápido (una bala)
+  puede saltar de un lado al otro de una pared fina entre dos pasos. Con
+  **Siempre** se revisa el recorrido en cada paso; con **Automático**, solo
+  cuando en un paso avanza más de medio radio. Apagado por defecto.
+- **Puede dormir** (prendido por defecto): apagado, ese cuerpo nunca entra en
+  reposo aunque esté quieto (útil si un script lo mueve sin tocarlo).
+- Un RigidBody que usa capa, CCD o no puede dormir se guarda en un formato
+  nuevo que las versiones anteriores del motor no leen; uno que no usa nada de
+  esto se guarda igual que antes.
 - Mientras se manipula el gizmo, `stepSimulation` se pausa (la gravedad podria
   "eyectar" el objeto); al soltar, la simulacion sigue.
 - Gizmo dedicado de fisica para el collider activo.
@@ -2317,7 +2352,7 @@ Las variables disponibles por tipo de componente (entre paréntesis, los valores
 | Componente | Variables |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
-| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
+| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `layer`, `ccd`, `canSleep`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
 | `CameraComponent` | `fov` (1 a 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (vista previa en vivo) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |
@@ -2330,6 +2365,7 @@ Las variables disponibles por tipo de componente (entre paréntesis, los valores
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
 | `Canvas` | `orden`, `renderMode` (`Pantalla`, `Camara`, `Mundo`), `camera` (nombre del objeto con la cámara; vacío: la activa del juego), `planeDistance` (> 0), `pixelsPerUnit` (> 0) |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
+| `CapsuleCollider` | `radius`, `height`, `axis` (`X`/`Y`/`Z`), `visibleInScene` |
 | `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
 | `Animador2D` | `columns`, `rows`, `firstFrame`, `lastFrame`, `fps`, `loop`, `playing` |

@@ -277,7 +277,9 @@ and does not appear on OpenGL ES (Android), which cannot draw edges.
 
 **Statistics**, in the same group, shows at the top left of the view how long each frame takes, how much is drawn (draw calls, triangles, objects, shadow passes) and how long physics takes, averaged over the last 60 frames. What the editor previews draw is counted separately. The same numbers are available through the `stats` command of the control channel.
 
-**Project performance** (Project menu) gathers the game's performance switches: a profile (low, medium, high or custom) and checkboxes for drawing (skip what is outside the camera or far away, minimum on-screen size, back faces, instancing, static batching, occlusion), quality (levels of detail, particles far away, animations outside the camera), shadows (distance, kept shadows of static lights, maximum resolution) and physics (steps per second, substeps, smoothing, letting still bodies sleep). **Save** writes `Memory/Rendimiento.json`, which the export copies next to the game. Without that file the game behaves as always. Options the engine does not apply yet say "no effect yet".
+**Project performance** (Project menu) gathers the game's performance switches: a profile (low, medium, high or custom) and checkboxes for drawing (skip what is outside the camera or far away, minimum on-screen size, back faces, instancing, static batching, occlusion), quality (levels of detail, particles far away, animations outside the camera), shadows (distance, reusing shadows that did not change, maximum resolution) and physics (steps per second, substeps, smoothing, letting still bodies sleep). **Save** writes `Memory/Rendimiento.json`, which the export copies next to the game. Without that file the game behaves as always. Options the engine does not apply yet say "no effect yet".
+
+**Back faces**: with the checkbox on, the back faces of models are not drawn (almost half of the triangles). New projects have it on and existing ones off, so they still look the same. A material with **Double-sided** (Material checkbox) draws both faces anyway: use it for leaves, cloth or planes seen from both sides. If a model has flipped faces (it would look inside out), the console warns when it is loaded. **Sort objects when drawing** draws near objects first, grouped by material, and leaves transparent objects for last, back to front: transparent objects look right through others and each pixel is painted fewer times. It is also on in new projects. **Instancing** (on by default) draws in a single call all visible copies of the same model whose materials have equal values: a thousand identical boxes cost almost as much as one. It is not used for bone-animated models, transparent objects or the selected object. **Reuse shadows that did not change** (on by default) does not redraw a light's shadow map if neither the light nor anything casting shadows within its reach changed since the previous frame: it looks the same and a still scene spends almost nothing on shadows. A bone-animated model within reach makes that light redraw every frame. **Generate automatic levels of detail** (on in new projects, under Levels of detail) simplifies meshes with more than 512 triangles when they load: an object that looks small on screen draws half, a quarter or an eighth of the triangles. A higher **bias** lowers detail sooner. The selected object is always drawn in full.
 
 | Key / action | Function |
 |---|---|
@@ -318,6 +320,16 @@ the button is released: if the pointer moves at least 6 px while pressed, it
 is treated as a drag and the object already shown in the Inspector is kept.
 Clicking an empty area of the window deselects (to paste at the root or to
 drop the selection).
+
+**Several objects:** `Shift` + click (in the tree or in the view) adds objects
+to the selection and `Ctrl` + click in the tree toggles one. With more than
+one, the Inspector shows how many there are and only the components they all
+have (no name, ID or tag, which belong to each object). What you change in a
+component applies to all of them, only in the variable you touched (for
+example, the scale does not move each one's position), and one `Ctrl+Z` undoes
+it on all of them. **Add component** adds it to all that accept it and **Remove
+component** removes it from all. What has no variable of its own (painting a
+terrain or a tilemap) only changes on the main object, and the panel says so.
 
 ---
 
@@ -926,9 +938,32 @@ Details worth knowing:
   according to its scale when it changes. Up to the previous version it started
   at `(0, -1, 0)`: a game that depends on that slow fall can set it with
   `fijarGravedadGlobal(0, -1, 0)` at the start.
-- The simulation advances with a **fixed step of 1/60 s**: if a frame takes
-  longer, several steps are run (up to 8) so simulated time keeps up with real
-  time (before, a slow frame made everything go in slow motion).
+- The simulation advances with a **fixed step** (60 per second by default): if
+  a frame takes longer, several steps are taken (up to 8 by default) so that
+  simulated time follows real time. Both values are changed in **Project
+  performance** (Physics). If a frame needs more steps than the cap, the view
+  statistics warn about it: the simulation runs slower than the clock. There
+  you can also turn off sleeping for still bodies and the **invisible floor**
+  (a plane at y = -1 under everything, on by default).
+- A **MallaCollider** hull keeps only the outer vertices of the model (the
+  shape is the same and each contact costs less). With **Simplify
+  MallaCollider hulls** (on in new projects), a hull with more than 64 vertices
+  is replaced by an approximate one with few faces: about 15 times cheaper, with
+  a barely different shape.
+- **Collision layers**: each RigidBody picks its **Collision layer** (0 to 31)
+  and **Project performance** (Physics > Collision layers) names the layers and
+  sets which ones collide with each other. Two unchecked layers pass through
+  each other and are never even compared, so it also saves time. Colliders
+  without a RigidBody and the invisible floor are layer 0.
+- **Continuous collision (CCD)** on the RigidBody: a very fast body (a bullet)
+  can jump from one side of a thin wall to the other between two steps. With
+  **Always** its path is checked every step; with **Automatic**, only when it
+  moves more than half its radius in one step. Off by default.
+- **Can sleep** (on by default): when off, that body never goes to rest even if
+  it is still (useful when a script moves it without touching it).
+- A RigidBody that uses a layer, CCD or cannot sleep is saved in a new format
+  that earlier engine versions do not read; one that uses none of this is saved
+  as before.
 - While the gizmo is being dragged, `stepSimulation` is paused (gravity could
   "eject" the object); when it is released, the simulation continues.
 - Dedicated physics gizmo for the active collider.
@@ -2286,7 +2321,7 @@ The variables available per component type (in parentheses, the allowed values o
 | Component | Variables |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
-| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
+| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `layer`, `ccd`, `canSleep`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
 | `CameraComponent` | `fov` (1 to 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (live preview) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |
@@ -2299,6 +2334,7 @@ The variables available per component type (in parentheses, the allowed values o
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
 | `Canvas` | `orden`, `renderMode` (`Pantalla`, `Camara`, `Mundo`), `camera` (name of the object with the camera; empty: the game's active camera), `planeDistance` (> 0), `pixelsPerUnit` (> 0) |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
+| `CapsuleCollider` | `radius`, `height`, `axis` (`X`/`Y`/`Z`), `visibleInScene` |
 | `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
 | `Animador2D` | `columns`, `rows`, `firstFrame`, `lastFrame`, `fps`, `loop`, `playing` |

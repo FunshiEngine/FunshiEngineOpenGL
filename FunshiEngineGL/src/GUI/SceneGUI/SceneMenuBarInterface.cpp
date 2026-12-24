@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SceneMenuBarInterface.h"
+#include "VersionMotor.h"
 #include "../Escenas/PanelEscenas.h"
 #include "../WindowNames.h"
 #include "../../Herramientas/IconosGUI/IconosGUI.h"

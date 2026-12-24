@@ -1,0 +1,44 @@
+name: ccache para MSVC (generador de Visual Studio)
+description: >
+  Descarga ccache (version fija, SHA256 verificado) y lo deja disfrazado de
+  cl.exe en una carpeta propia. CMake no aplica CMAKE_<LANG>_COMPILER_LAUNCHER
+  con el generador de Visual Studio: en su lugar MSBuild llama a ese cl.exe
+  (CLToolExe/CLToolPath en CMAKE_VS_GLOBALS) y ccache busca el cl.exe real en
+  el PATH que arma MSBuild. Con ccache no se usa /MP (ccache cachea un archivo
+  por llamada): MSBuild reparte los archivos entre los nucleos con
+  UseMultiToolTask. Release no genera informacion de depuracion (/Zi), que
+  ccache no podria cachear.
+  La carpeta de la cache (CCACHE_DIR) la guarda y restaura actions/cache en el
+  workflow.
+outputs:
+  vs-globals:
+    description: Valor para -DCMAKE_VS_GLOBALS
+    value: ${{ steps.preparar.outputs.globals }}
+  dir:
+    description: Carpeta con cl.exe (ccache disfrazado) y ccache.exe
+    value: ${{ steps.preparar.outputs.dir }}
+runs:
+  using: composite
+  steps:
+    - name: Descargar ccache y disfrazarlo de cl.exe
+      id: preparar
+      shell: pwsh
+      run: |
+        $version = '4.14.4'
+        $sha256 = 'E3084BD3660319DD27D561EDB95E33A926B11CA1617985EA50ED8A2EC24FE80E'
+        $zip = Join-Path $env:RUNNER_TEMP 'ccache.zip'
+        Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$version/ccache-$version-windows-x86_64.zip" -OutFile $zip
+        $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+        if ($hash -ne $sha256) { Write-Error "ccache: SHA256 inesperado ($hash)"; exit 1 }
+        Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP -Force
+        $dir = Join-Path $env:RUNNER_TEMP 'ccache-cl'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $exe = Join-Path $env:RUNNER_TEMP "ccache-$version-windows-x86_64\ccache.exe"
+        Copy-Item $exe (Join-Path $dir 'cl.exe')
+        Copy-Item $exe (Join-Path $dir 'ccache.exe')
+        $dirCMake = $dir -replace '\\', '/'
+        "dir=$dir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+        "globals=CLToolExe=cl.exe;CLToolPath=$dirCMake;TrackFileAccess=false;UseMultiToolTask=true;EnforceProcessCountAcrossBuilds=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+        "CCACHE_DIR=$(Join-Path $env:RUNNER_TEMP 'ccache')" | Out-File -FilePath $env:GITHUB_ENV -Append
+        "CCACHE_MAXSIZE=1500M" | Out-File -FilePath $env:GITHUB_ENV -Append
+        & $exe --version | Select-Object -First 1

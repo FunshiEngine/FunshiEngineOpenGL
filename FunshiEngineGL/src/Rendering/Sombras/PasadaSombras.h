@@ -24,6 +24,7 @@
 #include <utility>
 #include <vector>
 
+#include "CacheSombras.h"
 #include "MapaSombras.h"
 
 class AssetManager;
@@ -34,6 +35,8 @@ class Terreno;
 struct LightData;
 template <typename T>
 class ListaDE;
+
+class AnimadorEsqueletico;
 
 namespace Rendering {
 
@@ -89,6 +92,9 @@ private:
         // Con huesos la caja de la malla en reposo no vale: no se descarta.
         const glm::mat4* huesos = nullptr;
         int cantidadHuesos = 0;
+        // Su animador: se marca dibujado si la caja toca el volumen de la luz
+        // (animacionFueraDeCamara: una sombra visible lo mantiene animado).
+        const AnimadorEsqueletico* animador = nullptr;
     };
 
     void recogerCandidatos(const Entrada& entrada);
@@ -97,8 +103,14 @@ private:
     void dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4& matriz,
                           const ProyectorSombra& proyector);
 
+    // Firma de lo que va en el mapa del proyector; dibujoCompleto_ dice si
+    // el ultimo dibujo salio entero (si no, no se guarda).
+    FirmaSombra firmaDe(const ProyectorSombra& proyector, const MapaSombras::Mapa& mapa) const;
+
     Backend::IRenderBackend& backend_;
     MapaSombras mapas_;
+    CacheSombras cache_;
+    bool dibujoCompleto_ = true;
     std::vector<CandidatoProyector> candidatos_;
     std::vector<ProyectorSombra> elegidos_;
     std::vector<ProyectorSombra> conMapa_;

@@ -127,6 +127,15 @@ public:
     virtual void drawMesh(Handle mesh, unsigned int firstIndex,
                            unsigned int indexCount) = 0;
 
+    // --- Instanciado: muchas copias de una malla en una sola llamada ---------
+    // `modelos`: `cantidad` matrices mundo de 4x4 (column-major, 16 floats
+    // cada una), que el shader de mallas lee como atributos 7-10. Un backend
+    // sin soporte devuelve false en soportaInstanciado() y no se usa.
+    virtual bool soportaInstanciado() const { return false; }
+    virtual void drawMeshInstanced(Handle /*mesh*/, const float* /*modelos*/,
+                                   unsigned int /*cantidad*/, unsigned int /*firstIndex*/,
+                                   unsigned int /*indexCount*/) {}
+
     // --- Batch de lineas (VAO/VBO de la geometria expandida por LineBuilder) --
     // Los vertices vienen en el layout de LineBuilder (12 floats: inicio, fin,
     // lado, avance, rgba) y se dibujan como triangulos con glDrawArrays (la
@@ -325,6 +334,16 @@ public:
     // lo implemente).
     virtual bool supportsWireframe() const { return false; }
     virtual void setWireframeEnabled(bool /*enabled*/) {}
+
+    // --- Caras traseras ----------------------------------------------------
+    // Descarte de las caras traseras (GL_CULL_FACE con GL_BACK) y sentido del
+    // frente: antihorario por defecto, horario para un objeto con escala
+    // negativa (invierte el orden de sus vertices en pantalla). El dibujo de
+    // mallas los prende por llamada y los apaga al terminar; el resto (sprites,
+    // tilemaps, particulas, interfaz, cielo) dibuja con el estado apagado.
+    // No hacen nada en un backend que no los implemente.
+    virtual void setDescarteCarasTraseras(bool /*activo*/) {}
+    virtual void setFrenteHorario(bool /*horario*/) {}
 
     // --- Lectura de la ventana (capturas) -------------------------------------
     // Lee el framebuffer por defecto (lo que se va a mostrar en la ventana) en

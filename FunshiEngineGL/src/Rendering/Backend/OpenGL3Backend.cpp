@@ -243,6 +243,57 @@ void OpenGL3Backend::drawMesh(Handle mesh, unsigned int firstIndex,
     GLFuncs::pfnBindVertexArray(0);
 }
 
+bool OpenGL3Backend::soportaInstanciado() const {
+    return GLFuncs::instanciadoDisponible();
+}
+
+void OpenGL3Backend::drawMeshInstanced(Handle mesh, const float* modelos,
+                                       unsigned int cantidad, unsigned int firstIndex,
+                                       unsigned int indexCount) {
+    if (mesh == kInvalidHandle || indexCount == 0 || cantidad == 0 || !modelos) return;
+    if (!GLFuncs::instanciadoDisponible()) return;
+    const auto it = meshes_.find(mesh);
+    if (it == meshes_.end()) return;
+    const GpuMesh& g = it->second;
+    if (vboInstancias_ == 0) GLFuncs::pfnGenBuffers(1, &vboInstancias_);
+    if (vboInstancias_ == 0) return;
+
+    GLFuncs::pfnBindVertexArray(g.vao);
+    if (g.buffers[5] != 0) GLFuncs::pfnBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g.buffers[5]);
+
+    // Matrices de las instancias: atributos 7-10 (una columna cada uno), con
+    // divisor 1 (avanzan una vez por instancia).
+    GLFuncs::pfnBindBuffer(GL_ARRAY_BUFFER, vboInstancias_);
+    GLFuncs::pfnBufferData(GL_ARRAY_BUFFER,
+                           static_cast<GLsizeiptr>(cantidad) * 16 * sizeof(float), modelos,
+                           GL_STREAM_DRAW);
+    constexpr GLuint kPrimerAtributo = 7;
+    for (GLuint columna = 0; columna < 4; ++columna) {
+        const GLuint atributo = kPrimerAtributo + columna;
+        GLFuncs::pfnEnableVertexAttribArray(atributo);
+        GLFuncs::pfnVertexAttribPointer(
+            atributo, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+            reinterpret_cast<const void*>(static_cast<std::size_t>(columna) * 4 * sizeof(float)));
+        GLFuncs::pfnVertexAttribDivisor(atributo, 1);
+    }
+
+    const std::size_t offset = static_cast<std::size_t>(firstIndex) * sizeof(unsigned int);
+    GLFuncs::pfnDrawElementsInstanced(GL_TRIANGLES, static_cast<GLsizei>(indexCount),
+                                      GL_UNSIGNED_INT, reinterpret_cast<const void*>(offset),
+                                      static_cast<GLsizei>(cantidad));
+    Rendering::Estadisticas::global().registrarDibujo(indexCount / 3u * cantidad);
+    Rendering::Estadisticas::global().registrarInstancias(cantidad);
+
+    // El VAO queda como estaba: un dibujo normal de esta malla no lee los
+    // atributos de instancia.
+    for (GLuint columna = 0; columna < 4; ++columna) {
+        GLFuncs::pfnVertexAttribDivisor(kPrimerAtributo + columna, 0);
+        GLFuncs::pfnDisableVertexAttribArray(kPrimerAtributo + columna);
+    }
+    GLFuncs::pfnBindBuffer(GL_ARRAY_BUFFER, 0);
+    GLFuncs::pfnBindVertexArray(0);
+}
+
 // ---------------------------------------------------------------------------
 // Batch de lineas
 // ---------------------------------------------------------------------------

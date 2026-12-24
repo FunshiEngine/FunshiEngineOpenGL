@@ -424,10 +424,36 @@ void testAssetManager() {
 
 } // namespace
 
+// Caras invertidas: el orden de los vertices contra las normales del modelo.
+void testCarasInvertidas() {
+    Mesh quad;
+    const float pos[][3] = {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}};
+    for (const auto& v : pos) quad.vertices.emplace_back(v[0], v[1], v[2]);
+    for (int v = 0; v < 4; ++v) quad.normals.emplace_back(0.f, 0.f, 1.f);
+    quad.indices = {0, 1, 2, 0, 2, 3};
+    CHECK(quad.proporcionCarasInvertidas() == 0.f,
+          "orden antihorario con normales +Z: ninguna cara invertida");
+
+    quad.indices = {0, 2, 1, 0, 3, 2};
+    CHECK(quad.proporcionCarasInvertidas() == 1.f,
+          "orden horario con normales +Z: todas invertidas");
+
+    quad.indices = {0, 1, 2, 0, 3, 2};
+    CHECK(std::fabs(quad.proporcionCarasInvertidas() - 0.5f) < 1e-6f,
+          "una de dos caras invertida");
+
+    Mesh sinNormales;
+    sinNormales.vertices = quad.vertices;
+    sinNormales.indices = quad.indices;
+    CHECK(sinNormales.proporcionCarasInvertidas() == 0.f,
+          "sin normales no se mide nada");
+}
+
 int main() {
     testAssetPath();
     testMesh();
     testMeshNormals();
+    testCarasInvertidas();
     testMeshTangents();
     testAssetManager();
 

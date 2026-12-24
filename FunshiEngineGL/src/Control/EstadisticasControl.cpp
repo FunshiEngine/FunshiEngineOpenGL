@@ -38,6 +38,7 @@ nlohmann::json cuadroJson(const Rendering::EstadisticasCuadro& c) {
               {"total", c.totalDescartados()}}},
             {"instances", c.instancias},
             {"shadowPasses", c.mapasSombra},
+            {"shadowPassesReused", c.mapasSombraReutilizados},
             {"shadowMeshes", c.mallasEnSombra},
             {"otherDrawCalls", c.llamadasDibujoOtros},
             {"otherTriangles", c.triangulosOtros},
@@ -47,7 +48,8 @@ nlohmann::json cuadroJson(const Rendering::EstadisticasCuadro& c) {
             {"physics",
              {{"activeBodies", c.fisica.cuerposActivos},
               {"sleepingBodies", c.fisica.cuerposDormidos},
-              {"broadphasePairs", c.fisica.paresFaseAncha}}}};
+              {"broadphasePairs", c.fisica.paresFaseAncha},
+              {"substepCapReached", c.fisica.alTopeSubpasos}}}};
 }
 
 nlohmann::json estadisticasJson(const Rendering::Estadisticas& e) {

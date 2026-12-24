@@ -15,10 +15,11 @@ Apache License 2.0 の対象ではありません**（`LICENSE` と `NOTICE` を
 | OpenGL Mathematics (GLM) | システムの依存ライブラリー。システムで見つかった場合の予備コピーあり | MIT / The Happy Bunny License | OpenGL Mathematics |
 | miniaudio | `FunshiEngineGL/src/Audio/miniaudio.h` | パブリックドメイン（MIT-0 / MIT / CC0 から選択） | David Reid |
 | Chromium Embedded Framework (CEF) 154 | configure 時にビルドディレクトリー（`cef/`）へダウンロード、バージョン管理外。ランタイムはバイナリーの隣にコピー（`libcef.so`/`.dll`、`resources.pak`、`icudtl.dat`、`locales/`） | BSD-3-Clause | The Chromium Embedded Framework Authors |
+| meshoptimizer v0.22 | configure 時に FetchContent でビルドディレクトリへダウンロード（バージョン管理外） | MIT | Copyright (c) 2016-2024 Arseny Kapoulkine |
 
 ## ライセンス本文
 
-### MIT (Dear ImGui, ImGuizmo, nlohmann/json, GLM)
+### MIT (Dear ImGui, ImGuizmo, nlohmann/json, GLM, meshoptimizer)
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal
