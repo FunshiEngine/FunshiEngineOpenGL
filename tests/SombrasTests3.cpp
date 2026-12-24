@@ -20,6 +20,12 @@
 // el mundo, distancia y tamano minimo en pantalla.
 #include "SombrasTestsDetalle.h"
 #include "../FunshiEngineGL/src/Rendering/Escena/DescarteObjetos.h"
+#include "../FunshiEngineGL/src/Rendering/Escena/OrdenDibujo.h"
+#include "../FunshiEngineGL/src/Rendering/Sombras/CacheSombras.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Render/IMaterial.h"
+
+#include <algorithm>
+#include <string>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -120,3 +126,172 @@ void testDistanciaYTamano() {
     CHECK(!descarta(d4, glm::vec3(-0.01f, -0.01f, -0.01f), glm::vec3(0.01f, 0.01f, 0.01f)),
           "en ortografica no se descarta por tamano");
 }
+
+// Orden del cuadro: opacos por tramo de distancia, material y de adelante
+// hacia atras; transparentes al final, de atras hacia adelante.
+void testOrdenDeDibujo() {
+    using Rendering::ClaveDibujo;
+    int matA = 0, matB = 0;
+    std::vector<ClaveDibujo> claves = {
+        {true, 5.0f, &matA, 0},   // transparente cerca
+        {false, 9.0f, &matA, 1},  // opaco lejos (tramo 8-16)
+        {false, 3.0f, &matB, 2},  // opaco cerca (tramo 2-4)
+        {true, 20.0f, &matA, 3},  // transparente lejos
+        {false, 2.5f, &matA, 4},  // mismo tramo que el 2, otro material
+        {false, 3.5f, &matA, 5},  // mismo tramo y material que el 4
+    };
+    Rendering::ordenarDibujos(claves);
+    std::vector<std::size_t> orden;
+    for (const ClaveDibujo& c : claves) orden.push_back(c.indice);
+
+    CHECK(!claves[0].transparente && !claves[3].transparente && claves[4].transparente &&
+              claves[5].transparente,
+          "los opacos van antes que todos los transparentes");
+    CHECK(orden[4] == 3 && orden[5] == 0,
+          "los transparentes van de atras hacia adelante");
+    CHECK(orden[3] == 1, "un opaco de un tramo mas lejano va despues");
+    const bool aJuntos = (orden[0] == 4 && orden[1] == 5) || (orden[1] == 4 && orden[2] == 5);
+    CHECK(aJuntos, "dentro del tramo, los del mismo material van juntos y de adelante hacia atras");
+
+    std::vector<ClaveDibujo> iguales = {{false, 1.0f, &matA, 2}, {false, 1.0f, &matA, 0},
+                                        {false, 1.0f, &matA, 1}};
+    Rendering::ordenarDibujos(iguales);
+    CHECK(iguales[0].indice == 0 && iguales[1].indice == 1 && iguales[2].indice == 2,
+          "con todo igual se respeta el orden de la jerarquia");
+
+    CHECK(std::fabs(Rendering::distanciaMasLejana(glm::vec3(0.f), glm::vec3(-1.f, 0.f, 0.f),
+                                                  glm::vec3(3.f, 4.f, 0.f)) -
+                    5.0f) < 1e-5f,
+          "la esquina mas lejana de la caja");
+}
+
+// Instanciado: se juntan las candidatas con la misma malla, firma y espejado;
+// los grupos salen en el orden de su primer miembro.
+void testAgruparInstancias() {
+    using Rendering::ClaveInstancia;
+    int mallaA = 0, mallaB = 0;
+    const std::vector<ClaveInstancia> claves = {
+        {true, &mallaA, 7, false},   // 0: grupo A
+        {true, &mallaB, 7, false},   // 1: sola (B no se repite)
+        {true, &mallaA, 7, false},   // 2: grupo A
+        {false, &mallaA, 7, false},  // 3: no candidata (p. ej. transparente)
+        {true, &mallaA, 9, false},   // 4: otra firma de material
+        {true, &mallaA, 7, true},    // 5: espejada
+        {true, &mallaA, 7, false},   // 6: grupo A
+    };
+    const auto grupos = Rendering::agruparInstancias(claves);
+    CHECK(grupos.size() == 5, "cinco grupos: A, B, la no candidata, otra firma y la espejada");
+    CHECK(grupos[0] == std::vector<std::size_t>({0, 2, 6}),
+          "las iguales se juntan en el lugar de la primera y en su orden");
+    CHECK(grupos[1] == std::vector<std::size_t>({1}), "una malla sin repetir queda sola");
+    CHECK(grupos[2] == std::vector<std::size_t>({3}), "una no candidata queda sola");
+    CHECK(grupos[3] == std::vector<std::size_t>({4}), "otra firma de material no se junta");
+    CHECK(grupos[4] == std::vector<std::size_t>({5}), "una copia espejada no se junta");
+}
+
+namespace {
+// Material de prueba: solo valores, sin texturas cargadas.
+class MaterialPrueba : public IMaterial {
+public:
+    float ambiente[4] = {0.2f, 0.2f, 0.2f, 1.0f};
+    float difuso[4] = {0.8f, 0.8f, 0.8f, 1.0f};
+    float especular[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    float emision[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    float brillo = 32.0f;
+    std::string mapaDifuso;
+    bool dobleCara = false;
+    const float* getAmbient() const override { return ambiente; }
+    const float* getDiffuse() const override { return difuso; }
+    const float* getSpecular() const override { return especular; }
+    const float* getEmission() const override { return emision; }
+    float getShininess() const override { return brillo; }
+    const std::string& getDiffuseMapPath() const override { return mapaDifuso; }
+    const std::string& getSpecularMapPath() const override { return vacio_; }
+    const std::string& getNormalMapPath() const override { return vacio_; }
+    const std::string& getEmissionMapPath() const override { return vacio_; }
+    bool hasDiffuseMap() const override { return !mapaDifuso.empty(); }
+    bool hasSpecularMap() const override { return false; }
+    bool hasNormalMap() const override { return false; }
+    bool hasEmissionMap() const override { return false; }
+    bool esDobleCara() const override { return dobleCara; }
+
+private:
+    std::string vacio_;
+};
+
+std::size_t firmaDe(const IMaterial& m) {
+    std::size_t firma = 0;
+    Rendering::mezclarFirmaMaterial(firma, m);
+    return firma;
+}
+}  // namespace
+
+// Dos materiales con los mismos valores se dibujan juntos; cualquier valor
+// distinto (color, textura, doble cara) los separa.
+void testFirmaMaterial() {
+    MaterialPrueba a, b;
+    CHECK(firmaDe(a) == firmaDe(b), "mismos valores, misma firma aunque sean dos materiales");
+    b.difuso[0] = 0.5f;
+    CHECK(firmaDe(a) != firmaDe(b), "otro color difuso cambia la firma");
+    b = a;
+    b.mapaDifuso = "Assets/ladrillo.png";
+    CHECK(firmaDe(a) != firmaDe(b), "otra textura cambia la firma");
+    b = a;
+    b.dobleCara = true;
+    CHECK(firmaDe(a) != firmaDe(b), "doble cara cambia la firma");
+    b = a;
+    b.brillo = 8.0f;
+    CHECK(firmaDe(a) != firmaDe(b), "otro brillo cambia la firma");
+}
+
+// Un mapa de sombra se reutiliza solo si su firma es la misma que la del
+// dibujo guardado en ese slot.
+void testCacheSombras() {
+    using Rendering::CacheSombras;
+    using Rendering::FirmaSombra;
+    const float matriz[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 3, 1};
+    int malla = 0;
+    auto firmaCon = [&](const float* m) {
+        FirmaSombra f;
+        f.agregar(1024u);
+        f.agregar(&malla);
+        f.agregar(m, 16);
+        return f;
+    };
+
+    CacheSombras cache;
+    const FirmaSombra a = firmaCon(matriz);
+    CHECK(!cache.vigente(0, a), "un slot sin dibujo guardado no esta vigente");
+    cache.recordar(0, a);
+    CHECK(cache.vigente(0, firmaCon(matriz)), "la misma firma reutiliza el mapa");
+    CHECK(!cache.vigente(1, a), "otro slot no comparte el dibujo");
+
+    float movida[16];
+    std::copy(matriz, matriz + 16, movida);
+    movida[12] += 0.001f;
+    CHECK(!cache.vigente(0, firmaCon(movida)), "mover un objeto apenas invalida el mapa");
+
+    FirmaSombra orden1, orden2;
+    orden1.agregar(1u);
+    orden1.agregar(2u);
+    orden2.agregar(2u);
+    orden2.agregar(1u);
+    CHECK(orden1.valor() != orden2.valor(), "el orden de los valores cuenta");
+
+    FirmaSombra animada = firmaCon(matriz);
+    animada.invalidar();
+    CHECK(!cache.vigente(0, animada), "una firma invalida nunca reutiliza");
+    cache.recordar(0, animada);
+    CHECK(!cache.vigente(0, a), "guardar una firma invalida olvida el slot");
+
+    cache.recordar(0, a);
+    cache.recordar(1, a);
+    cache.olvidarDesde(1);
+    CHECK(cache.vigente(0, a) && !cache.vigente(1, a), "olvidarDesde suelta los slots siguientes");
+    cache.olvidar(0);
+    CHECK(!cache.vigente(0, a), "olvidar suelta el slot");
+    cache.recordar(0, a);
+    cache.olvidarTodo();
+    CHECK(!cache.vigente(0, a), "olvidarTodo suelta todo");
+}
+

@@ -43,6 +43,10 @@ struct Frustum {
 void cajaEnMundo(const glm::mat4& modelo, const glm::vec3& minimoLocal,
                  const glm::vec3& maximoLocal, glm::vec3& minimo, glm::vec3& maximo);
 
+// Distancia de `punto` a la esquina mas lejana de la caja.
+float distanciaMasLejana(const glm::vec3& punto, const glm::vec3& minimo,
+                         const glm::vec3& maximo);
+
 struct ReglasDescarte {
     bool frustum = true;
     bool distancia = true;

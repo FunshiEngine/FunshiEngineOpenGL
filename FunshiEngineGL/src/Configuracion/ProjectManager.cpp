@@ -291,13 +291,14 @@ bool ProjectManager::crearProyectoNuevo(const std::string& nombre,
         return false;
     }
 
-    // Un proyecto nuevo arranca con el descarte de caras traseras prendido
-    // (ahorra casi la mitad de los triangulos) y con los cascos de
+    // Un proyecto nuevo arranca con el descarte de caras traseras (ahorra casi
+    // la mitad de los triangulos), el orden de dibujo y los cascos de
     // MallaCollider simplificados. Los proyectos existentes no tienen este
     // archivo y quedan con los valores por defecto (apagados): se ven y se
     // mueven igual que antes. Si no se puede escribir, el proyecto sirve igual.
     ConfigRendimiento rendimiento;
     rendimiento.dibujado.descarteCarasTraseras = true;
+    rendimiento.dibujado.ordenarObjetos = true;
     rendimiento.fisica.cascoSimplificado = true;
     std::string errorRendimiento;
     if (!rendimiento.guardar(

@@ -115,9 +115,32 @@ public:
     // aporta Material/Color para la iluminacion, y la transformacion viene
     // del Transform global del objeto, de modo que la jerarquia padre/hijo se
     // respeta sin fabricar un objeto temporal.
+    // `distanciaLejana`: de la camara a la esquina mas lejana del objeto. Si
+    // no llega al fundido del horizonte, las regiones opacas se dibujan sin
+    // mezcla (el resultado es el mismo y la GPU trabaja menos). < 0 = no se
+    // sabe: se mezcla siempre.
     bool intentarRenderMesh(GameObject* contexto, const Mesh* mesh,
                             const float modelo[16], const float view[16],
-                            const float projection[16], float deltaTime);
+                            const float projection[16], float deltaTime,
+                            float distanciaLejana = -1.0f);
+
+    // Para ordenar el cuadro: material de la primera region del objeto y si
+    // alguna region se dibuja con transparencia (alfa difuso < 1).
+    const IMaterial* materialPrincipal(GameObject* contexto, const Mesh* mesh) const;
+    bool esTransparente(GameObject* contexto, const Mesh* mesh) const;
+
+    // Instanciado: dibuja la malla una vez por cada matriz de `modelos` (16
+    // floats por copia) en una sola llamada por region, con el material que
+    // resuelve `contexto` (todas las copias comparten la firma de material).
+    // false si el backend no lo soporta o la malla tiene huesos.
+    bool puedeInstanciar(const Mesh* mesh) const;
+    bool renderMeshInstanciada(GameObject* contexto, const Mesh* mesh, const float* modelos,
+                               unsigned int cantidad, const float view[16],
+                               const float projection[16], float distanciaLejana);
+    // Firma de los valores con que se dibuja una region (colores, brillo, UV,
+    // texturas, doble cara): dos objetos con la misma firma por region se
+    // pueden dibujar juntos.
+    std::size_t firmaMateriales(GameObject* contexto, const Mesh* mesh) const;
 
     // Dibuja una malla con un material concreto (no resuelto por region) en las
     // matrices dadas. Es el camino de la vista previa de un material: la esfera
@@ -222,6 +245,11 @@ private:
     float nieblaColor_[3] = {0.78f, 0.72f, 0.60f};
     float nieblaInicio_ = 22.0f;
     float nieblaFin_ = 95.0f;
+    // Ultima vista recibida y la posicion de camara que sale de ella: la
+    // inversa se calcula solo cuando cambia la vista, no por objeto.
+    float vistaCamara_[16] = {};
+    float posicionCamara_[3] = {};
+    bool camaraValida_ = false;
 
     // Compila el shader por defecto la primera vez. No lanza: si el pipeline
     // moderno no esta disponible, deja available() == false.
@@ -233,7 +261,13 @@ private:
     bool renderMesh(GameObject* contexto, const Mesh* mesh,
                     const float modelo[16], const float view[16],
                     const float projection[16],
-                    const ProveedorMaterial& proveedor);
+                    const ProveedorMaterial& proveedor,
+                    float distanciaLejana = -1.0f,
+                    const float* modelosInstancias = nullptr,
+                    unsigned int cantidadInstancias = 0);
+    // Material de una region resuelto con el objeto como contexto.
+    const IMaterial* materialDeRegion(GameObject* contexto,
+                                      const std::string& nombreRegion) const;
     void configurarSamplers();
     void aplicarLuces();
     void subirLuces(ShaderProgram& programa) const;

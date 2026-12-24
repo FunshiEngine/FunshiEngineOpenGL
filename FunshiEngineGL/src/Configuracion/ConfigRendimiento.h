@@ -46,6 +46,7 @@ struct ConfigRendimiento {
         float distanciaDescarte = 0.0f;   // 0 = el plano lejano de la camara
         int tamanoMinimoPx = 0;           // 0 = sin minimo en pantalla
         bool descarteCarasTraseras = false;
+        bool ordenarObjetos = false;      // opacos adelante->atras, transparentes al final
         bool instanciado = true;          // una llamada para muchas copias iguales
         bool loteEstatico = true;         // solo objetos marcados Estatico
         bool oclusion = false;            // no dibujar lo tapado
@@ -58,7 +59,7 @@ struct ConfigRendimiento {
     };
     struct Sombras {
         float distancia = 0.0f;           // 0 = la de cada luz
-        bool estaticasCacheadas = true;   // solo luces marcadas estaticas
+        bool estaticasCacheadas = true;   // reutilizar los mapas que no cambiaron
         int resolucionMaxima = 4096;
     };
     struct Fisica {
@@ -196,6 +197,7 @@ struct ConfigRendimiento {
         d["distanciaDescarte"] = dibujado.distanciaDescarte;
         d["tamanoMinimoPx"] = dibujado.tamanoMinimoPx;
         d["descarteCarasTraseras"] = dibujado.descarteCarasTraseras;
+        d["ordenarObjetos"] = dibujado.ordenarObjetos;
         d["instanciado"] = dibujado.instanciado;
         d["loteEstatico"] = dibujado.loteEstatico;
         d["oclusion"] = dibujado.oclusion;
@@ -264,6 +266,7 @@ struct ConfigRendimiento {
         leerF(d, "distanciaDescarte", r.dibujado.distanciaDescarte);
         leerI(d, "tamanoMinimoPx", r.dibujado.tamanoMinimoPx);
         leerB(d, "descarteCarasTraseras", r.dibujado.descarteCarasTraseras);
+        leerB(d, "ordenarObjetos", r.dibujado.ordenarObjetos);
         leerB(d, "instanciado", r.dibujado.instanciado);
         leerB(d, "loteEstatico", r.dibujado.loteEstatico);
         leerB(d, "oclusion", r.dibujado.oclusion);

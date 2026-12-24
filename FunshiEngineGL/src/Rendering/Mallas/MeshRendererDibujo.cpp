@@ -17,12 +17,27 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MeshRendererDetalle.h"
+#include "../Escena/OrdenDibujo.h"
+
+#include <cstring>
 
 #include <glm/matrix.hpp>
 
 #include "../../Configuracion/ConfigRendimiento.h"
 
 namespace {
+
+// Alfa difuso con el que se dibuja una region: el del material o, sin
+// material, el del Color del objeto o el del Material por defecto (los mismos
+// valores que sube aplicarMaterial).
+float alfaDifuso(GameObject* objeto, const IMaterial* material) {
+    if (material) return material->getDiffuse()[3];
+    if (objeto) {
+        if (Color* color = objeto->getComponent<Color>()) return color->getColor()[3];
+    }
+    static const float kAlfaPorDefecto = Material().getDiffuse()[3];
+    return kAlfaPorDefecto;
+}
 
 bool matrizFinita(const glm::mat3& m) {
     const float* p = glm::value_ptr(m);
@@ -37,7 +52,7 @@ bool MeshRenderer::intentarRenderMesh(GameObject* contexto, const Mesh* mesh,
                                       const float modelo[16],
                                       const float view[16],
                                       const float projection[16],
-                                      float deltaTime) {
+                                      float deltaTime, float distanciaLejana) {
     // El render NO simula: los scripts y la fisica se actualizan una sola vez
     // por frame en GameScene::update (y solo en play). Antes se llamaba aca a
     // objeto->update(), lo que corria los scripts tambien en el editor, los
@@ -50,11 +65,75 @@ bool MeshRenderer::intentarRenderMesh(GameObject* contexto, const Mesh* mesh,
     // decide el resolvedor con el objeto como contexto.
     return renderMesh(contexto, mesh, modelo, view, projection,
                       [this, contexto](const std::string& nombreRegion) {
-                          return resolvedorMateriales_
-                                     ? resolvedorMateriales_->materialDeRegion(
-                                           contexto, nombreRegion)
-                                     : nullptr;
-                      });
+                          return materialDeRegion(contexto, nombreRegion);
+                      },
+                      distanciaLejana);
+}
+
+const IMaterial* MeshRenderer::materialDeRegion(GameObject* contexto,
+                                                const std::string& nombreRegion) const {
+    return resolvedorMateriales_
+               ? resolvedorMateriales_->materialDeRegion(contexto, nombreRegion)
+               : nullptr;
+}
+
+const IMaterial* MeshRenderer::materialPrincipal(GameObject* contexto,
+                                                 const Mesh* mesh) const {
+    if (!mesh || mesh->subMallas.empty()) return materialDeRegion(contexto, "");
+    return materialDeRegion(contexto, mesh->subMallas.front().nombreMaterial);
+}
+
+bool MeshRenderer::puedeInstanciar(const Mesh* mesh) const {
+    return backend_ && backend_->soportaInstanciado() && mesh && !mesh->hasSkinning();
+}
+
+bool MeshRenderer::renderMeshInstanciada(GameObject* contexto, const Mesh* mesh,
+                                         const float* modelos, unsigned int cantidad,
+                                         const float view[16], const float projection[16],
+                                         float distanciaLejana) {
+    if (!puedeInstanciar(mesh) || !modelos || cantidad == 0) return false;
+    // La primera matriz decide el frente (todas las copias tienen el mismo
+    // signo de determinante: el agrupado las separa).
+    return renderMesh(contexto, mesh, modelos, view, projection,
+                      [this, contexto](const std::string& nombreRegion) {
+                          return materialDeRegion(contexto, nombreRegion);
+                      },
+                      distanciaLejana, modelos, cantidad);
+}
+
+std::size_t MeshRenderer::firmaMateriales(GameObject* contexto, const Mesh* mesh) const {
+    std::size_t firma = static_cast<std::size_t>(1469598103934665603ull);
+    auto region = [&](const std::string& nombre) {
+        if (const IMaterial* m = materialDeRegion(contexto, nombre)) {
+            Rendering::mezclarFirma(firma, 1u);
+            Rendering::mezclarFirmaMaterial(firma, *m);
+        } else if (Color* color = contexto ? contexto->getComponent<Color>() : nullptr) {
+            Rendering::mezclarFirma(firma, 2u);
+            Rendering::mezclarFirma(firma, color->getColor(), 4);
+        } else {
+            Rendering::mezclarFirma(firma, 3u);
+        }
+    };
+    if (!mesh || mesh->subMallas.empty()) {
+        region("");
+    } else {
+        for (const SubMalla& r : mesh->subMallas) {
+            if (r.indiceCantidad == 0) continue;
+            region(r.nombreMaterial);
+        }
+    }
+    return firma;
+}
+
+bool MeshRenderer::esTransparente(GameObject* contexto, const Mesh* mesh) const {
+    if (!mesh || mesh->subMallas.empty())
+        return alfaDifuso(contexto, materialDeRegion(contexto, "")) < 1.0f;
+    for (const SubMalla& region : mesh->subMallas) {
+        if (region.indiceCantidad == 0) continue;
+        if (alfaDifuso(contexto, materialDeRegion(contexto, region.nombreMaterial)) < 1.0f)
+            return true;
+    }
+    return false;
 }
 
 bool MeshRenderer::renderMeshConMaterial(const Mesh* mesh,
@@ -71,7 +150,10 @@ bool MeshRenderer::renderMeshConMaterial(const Mesh* mesh,
 bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
                               const float modelo[16], const float view[16],
                               const float projection[16],
-                              const ProveedorMaterial& proveedor) {
+                              const ProveedorMaterial& proveedor,
+                              float distanciaLejana, const float* modelosInstancias,
+                              unsigned int cantidadInstancias) {
+    const bool instanciado = modelosInstancias && cantidadInstancias > 0;
     if (!inicializar()) return false;
 
     // Sin malla, vacia o sin normales no hay nada que pintar. Ya no existe el
@@ -106,9 +188,16 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
     shader_->setMat4("uModelView", modelView);
     shader_->setMat3("uNormalMatrix", normalMatrix);
 
-    const glm::mat4 invView = glm::inverse(viewMat);
+    if (!camaraValida_ || std::memcmp(vistaCamara_, view, sizeof(vistaCamara_)) != 0) {
+        const glm::mat4 invView = glm::inverse(viewMat);
+        std::memcpy(vistaCamara_, view, sizeof(vistaCamara_));
+        posicionCamara_[0] = invView[3][0];
+        posicionCamara_[1] = invView[3][1];
+        posicionCamara_[2] = invView[3][2];
+        camaraValida_ = true;
+    }
     shader_->setVec3("uCameraPosition",
-                     glm::vec3(invView[3][0], invView[3][1], invView[3][2]));
+                     glm::vec3(posicionCamara_[0], posicionCamara_[1], posicionCamara_[2]));
     shader_->setFloat("uDistanceFadeStart", horizonteInicio_);
     shader_->setFloat("uDistanceFadeEnd", horizonteFin_);
     shader_->setInt("uFogEnabled", nieblaActiva_ ? 1 : 0);
@@ -129,18 +218,23 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
     } else {
         shader_->setInt("uUseSkinning", 0);
     }
+    shader_->setInt("uInstanciado", instanciado ? 1 : 0);
 
     // El relleno de poligonos es el unico estado valido en un contexto core
     // (no hay glPolygonMode) y el depth test ya lo activa applyBaseState().
     if (!backend_) return false;
     auto& backend = *backend_;
-    backend.setBlendEnabled(true);
 
     const MeshGPU* gpu = obtenerGpu(mesh);
-    if (!gpu) {
-        backend.setBlendEnabled(false);
-        return false;
-    }
+    if (!gpu) return false;
+
+    // Mezcla: el shader escribe alfa = alfa difuso * fundido del horizonte.
+    // Con alfa 1 mezclar o no da el mismo color, asi que una region opaca de
+    // un objeto que no llega al fundido se dibuja sin mezcla.
+    const bool llegaAlFundido = distanciaLejana < 0.0f || distanciaLejana > horizonteInicio_;
+    auto mezclaDe = [&backend, llegaAlFundido, contexto](const IMaterial* material) {
+        backend.setBlendEnabled(llegaAlFundido || alfaDifuso(contexto, material) < 1.0f);
+    };
 
     // Caras traseras (Rendimiento.json: dibujado.descarteCarasTraseras): se
     // descartan salvo en un material doble cara. Con escala negativa el orden
@@ -163,7 +257,11 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
         aplicarTexturas(material, mesh);
         enlazarTexturasSombra();
         carasDe(material);
-        gpu->draw();
+        mezclaDe(material);
+        if (instanciado)
+            gpu->drawInstanciado(modelosInstancias, cantidadInstancias);
+        else
+            gpu->draw();
     } else {
         for (const SubMalla& region : mesh->subMallas) {
             if (region.indiceCantidad == 0) continue;
@@ -172,7 +270,12 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
             aplicarTexturas(material, mesh);
             enlazarTexturasSombra();
             carasDe(material);
-            gpu->draw(region.indiceInicio, region.indiceCantidad);
+            mezclaDe(material);
+            if (instanciado)
+                gpu->drawInstanciado(modelosInstancias, cantidadInstancias, region.indiceInicio,
+                                     region.indiceCantidad);
+            else
+                gpu->draw(region.indiceInicio, region.indiceCantidad);
         }
     }
 

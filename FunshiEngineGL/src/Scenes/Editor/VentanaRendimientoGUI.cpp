@@ -85,8 +85,9 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         cambio |= ImGui::SliderInt(etiqueta(Texto::RendTamanoMinimo).c_str(), &d.tamanoMinimoPx, 0, 64);
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendCarasTraseras).c_str(), &d.descarteCarasTraseras);
         ayuda(Texto::RendAyudaCarasTraseras);
+        cambio |= ImGui::Checkbox(etiqueta(Texto::RendOrdenarObjetos).c_str(), &d.ordenarObjetos);
+        ayuda(Texto::RendAyudaOrdenarObjetos);
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendInstanciado).c_str(), &d.instanciado);
-        sinEfecto();
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendLoteEstatico).c_str(), &d.loteEstatico);
         sinEfecto();
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendOclusion).c_str(), &d.oclusion);
@@ -122,7 +123,7 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         sinEfecto();
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendSombrasCacheadas).c_str(),
                                   &s.estaticasCacheadas);
-        sinEfecto();
+        ayuda(Texto::RendAyudaSombrasCacheadas);
         const int resoluciones[] = {512, 1024, 2048, 4096, 8192};
         const char* nombres[] = {"512", "1024", "2048", "4096", "8192"};
         int indice = 3;

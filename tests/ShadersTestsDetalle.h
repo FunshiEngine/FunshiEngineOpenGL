@@ -23,6 +23,7 @@
 
 #include <cstddef>
 #include <iostream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -58,6 +59,11 @@ class BackendFalso : public IRenderBackend {
 public:
     int programasCreados = 0;
     int programasDestruidos = 0;
+    // Location que devuelve para cualquier uniform (-1: ninguno existe) y
+    // cuantas veces se subio un uniform de verdad.
+    int locationFalsa = -1;
+    int uniformsSubidos = 0;
+    std::map<std::string, int> locations;
     std::string ultimoVertex;
     std::string ultimoFragment;
 
@@ -99,13 +105,21 @@ public:
     }
     void destroyProgram(Handle) override { ++programasDestruidos; }
     void useProgram(Handle) override {}
-    int uniformLocation(Handle, const char*) override { return -1; }
-    void setUniformMat4(int, const glm::mat4&) override {}
-    void setUniformMat3(int, const glm::mat3&) override {}
-    void setUniformVec3(int, const glm::vec3&) override {}
-    void setUniformVec4(int, const float*) override {}
-    void setUniformFloat(int, float) override {}
-    void setUniformInt(int, int) override {}
+    // Con locationFalsa >= 0, cada nombre recibe su propia location a partir
+    // de ese numero (como en GL, donde cada uniform tiene la suya).
+    int uniformLocation(Handle, const char* nombre) override {
+        if (locationFalsa < 0 || !nombre) return -1;
+        auto it = locations.find(nombre);
+        if (it == locations.end())
+            it = locations.emplace(nombre, locationFalsa + static_cast<int>(locations.size())).first;
+        return it->second;
+    }
+    void setUniformMat4(int, const glm::mat4&) override { ++uniformsSubidos; }
+    void setUniformMat3(int, const glm::mat3&) override { ++uniformsSubidos; }
+    void setUniformVec3(int, const glm::vec3&) override { ++uniformsSubidos; }
+    void setUniformVec4(int, const float*) override { ++uniformsSubidos; }
+    void setUniformFloat(int, float) override { ++uniformsSubidos; }
+    void setUniformInt(int, int) override { ++uniformsSubidos; }
 
     Handle createRenderTarget(int, int) override { return 5; }
     void destroyRenderTarget(Handle) override {}

@@ -19,6 +19,7 @@
 #include "SceneRendererDetalle.h"
 #include "../Estadisticas/EstadisticasCuadro.h"
 #include "DescarteObjetos.h"
+#include "OrdenDibujo.h"
 #include "../../Configuracion/ConfigRendimiento.h"
 
 // Recta guia del objeto seleccionado (teclas X/Y/Z): la recta sobre la que
@@ -124,20 +125,106 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                                               altoPx, reglas);
     descarte_ = &descarte;
 
-    Position<GameObject*>* pos = gameObjects->first();
-    while (pos && pos->getElement()) {
-        dibujarObjectConOjo(ctx, pos->getElement(), camaraOjo, view, projection);
-        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
+    auto recorrer = [&](bool mallas, bool marcadores) {
+        Position<GameObject*>* pos = gameObjects->first();
+        while (pos && pos->getElement()) {
+            dibujarObjectConOjo(ctx, pos->getElement(), camaraOjo, view, projection, mallas,
+                                marcadores);
+            pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
+        }
+    };
+
+    const bool instanciar = cfg.instanciado && meshRenderer_ && backend_.soportaInstanciado();
+    if ((!cfg.ordenarObjetos && !instanciar) || !meshRenderer_) {
+        recorrer(true, true);
+    } else {
+        // Se juntan las mallas visibles del cuadro. Con el orden prendido se
+        // ordenan (opacos cerca primero y por material, transparentes al
+        // final de atras hacia adelante); con el instanciado, las copias
+        // iguales se dibujan en una sola llamada en el lugar de la primera.
+        // Los marcadores de depuracion van despues de todas las mallas.
+        std::vector<MallaPendiente> pendientes;
+        pendientes_ = &pendientes;
+        recorrer(true, false);
+        pendientes_ = nullptr;
+
+        std::vector<std::uint8_t> transparente(pendientes.size(), 0);
+        std::vector<std::size_t> orden(pendientes.size());
+        for (std::size_t i = 0; i < pendientes.size(); ++i) {
+            orden[i] = i;
+            transparente[i] =
+                meshRenderer_->esTransparente(pendientes[i].objeto, pendientes[i].malla) ? 1 : 0;
+        }
+        if (cfg.ordenarObjetos) {
+            std::vector<Rendering::ClaveDibujo> claves;
+            claves.reserve(pendientes.size());
+            for (std::size_t i = 0; i < pendientes.size(); ++i) {
+                const MallaPendiente& p = pendientes[i];
+                Rendering::ClaveDibujo clave;
+                clave.transparente = transparente[i] != 0;
+                clave.distancia = p.distanciaCentro;
+                clave.material = meshRenderer_->materialPrincipal(p.objeto, p.malla);
+                clave.indice = i;
+                claves.push_back(clave);
+            }
+            Rendering::ordenarDibujos(claves);
+            for (std::size_t k = 0; k < claves.size(); ++k) orden[k] = claves[k].indice;
+        }
+
+        std::vector<std::vector<std::size_t>> grupos;
+        if (instanciar) {
+            std::vector<Rendering::ClaveInstancia> claves(orden.size());
+            for (std::size_t k = 0; k < orden.size(); ++k) {
+                const MallaPendiente& p = pendientes[orden[k]];
+                Rendering::ClaveInstancia& c = claves[k];
+                c.candidata = !transparente[orden[k]] && p.objeto != ctx.selectedObject &&
+                              meshRenderer_->puedeInstanciar(p.malla);
+                if (!c.candidata) continue;
+                c.malla = p.malla;
+                c.firmaMaterial = meshRenderer_->firmaMateriales(p.objeto, p.malla);
+                c.espejada = glm::determinant(glm::mat3(glm::make_mat4(p.modelo))) < 0.0f;
+            }
+            grupos = Rendering::agruparInstancias(claves);
+        } else {
+            grupos.reserve(orden.size());
+            for (std::size_t k = 0; k < orden.size(); ++k) grupos.push_back({k});
+        }
+
+        std::vector<float> modelos;
+        for (const std::vector<std::size_t>& grupo : grupos) {
+            const MallaPendiente& primero = pendientes[orden[grupo.front()]];
+            if (grupo.size() == 1) {
+                meshRenderer_->intentarRenderMesh(primero.objeto, primero.malla, primero.modelo,
+                                                  view, projection, ctx.deltaTime,
+                                                  primero.distanciaLejana);
+                Rendering::Estadisticas::global().registrarObjetoDibujado();
+                continue;
+            }
+            modelos.clear();
+            float lejana = 0.0f;
+            for (std::size_t k : grupo) {
+                const MallaPendiente& p = pendientes[orden[k]];
+                modelos.insert(modelos.end(), p.modelo, p.modelo + 16);
+                lejana = (lejana < 0.0f || p.distanciaLejana < 0.0f)
+                             ? -1.0f
+                             : std::max(lejana, p.distanciaLejana);
+            }
+            meshRenderer_->renderMeshInstanciada(primero.objeto, primero.malla, modelos.data(),
+                                                 static_cast<unsigned int>(grupo.size()), view,
+                                                 projection, lejana);
+            for (std::size_t n = 0; n < grupo.size(); ++n)
+                Rendering::Estadisticas::global().registrarObjetoDibujado();
+        }
+        recorrer(false, true);
     }
     descarte_ = nullptr;
     if (limitesMalla_.size() > 4096) limitesMalla_.clear();
 }
 
-bool SceneRenderer::descartarMalla(const FrameContext& ctx, GameObject* object,
-                                   const Mesh* malla, const float modelo[16]) {
-    if (!descarte_ || !malla || object == ctx.selectedObject) return false;
-    // Con huesos la caja de la malla en reposo no vale: no se descarta.
-    if (malla->hasSkinning()) return false;
+bool SceneRenderer::cajaMalla(const Mesh* malla, const float modelo[16], glm::vec3& minimo,
+                              glm::vec3& maximo) {
+    // Con huesos la caja de la malla en reposo no vale.
+    if (!malla || malla->hasSkinning()) return false;
     const auto clave = std::make_pair(malla, malla->vertices.size());
     auto it = limitesMalla_.find(clave);
     if (it == limitesMalla_.end()) {
@@ -148,9 +235,14 @@ bool SceneRenderer::descartarMalla(const FrameContext& ctx, GameObject* object,
                                                 glm::vec3(mx.x, mx.y, mx.z)))
                  .first;
     }
-    glm::vec3 minimo, maximo;
     Rendering::cajaEnMundo(glm::make_mat4(modelo), it->second.first, it->second.second,
                            minimo, maximo);
+    return true;
+}
+
+bool SceneRenderer::descartarMalla(const FrameContext& ctx, GameObject* object,
+                                   const glm::vec3& minimo, const glm::vec3& maximo) {
+    if (!descarte_ || object == ctx.selectedObject) return false;
     Rendering::MotivoDescarte motivo;
     if (!descarte_->descartar(minimo, maximo, motivo)) return false;
     Rendering::Estadisticas::global().registrarDescarte(motivo);
@@ -161,13 +253,14 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
                                         GameObject* object,
                                         GameObject* camaraOjo,
                                         const float view[16],
-                                        const float projection[16]) {
+                                        const float projection[16], bool mallas,
+                                        bool marcadores) {
     if (!object || !object->estaActivoEnJerarquia()) return;
 
     object->setTam(10);
     object->setColor(object->auxColor);
 
-    if (static_cast<Transform*>(object->getComponentByName("Transform"))) {
+    if (mallas && static_cast<Transform*>(object->getComponentByName("Transform"))) {
         // El dibujado va siempre por el pipeline moderno (MeshRenderer: VBO/VAO
         // + shader). Si el objeto no tiene malla con normales, simplemente no
         // se dibuja (MeshRenderer lo avisa una vez por malla).
@@ -177,15 +270,35 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
         if (object->getComponent<Model>() && meshRenderer_ && ctx.assetManager) {
             const DibujoModelo dibujo =
                 resolverDibujoModelo(object, *ctx.assetManager);
-            if (dibujo.valido &&
-                !descartarMalla(ctx, object, dibujo.malla, dibujo.modelo)) {
-                meshRenderer_->intentarRenderMesh(
-                    object, dibujo.malla, dibujo.modelo, view, projection,
-                    ctx.deltaTime);
-                Rendering::Estadisticas::global().registrarObjetoDibujado();
+            glm::vec3 minimo(0.f), maximo(0.f);
+            const bool conCaja =
+                dibujo.valido && cajaMalla(dibujo.malla, dibujo.modelo, minimo, maximo);
+            if (dibujo.valido && !(conCaja && descartarMalla(ctx, object, minimo, maximo))) {
+                const glm::vec3 camara = descarte_ ? descarte_->camara() : glm::vec3(0.f);
+                const float lejana =
+                    conCaja && descarte_ ? Rendering::distanciaMasLejana(camara, minimo, maximo)
+                                         : -1.0f;
+                if (pendientes_) {
+                    MallaPendiente p;
+                    p.objeto = object;
+                    p.malla = dibujo.malla;
+                    std::copy(dibujo.modelo, dibujo.modelo + 16, p.modelo);
+                    p.distanciaLejana = lejana;
+                    const glm::vec3 centro =
+                        conCaja ? (minimo + maximo) * 0.5f
+                                : glm::vec3(dibujo.modelo[12], dibujo.modelo[13], dibujo.modelo[14]);
+                    p.distanciaCentro = glm::length(centro - camara);
+                    pendientes_->push_back(p);
+                } else {
+                    meshRenderer_->intentarRenderMesh(object, dibujo.malla, dibujo.modelo, view,
+                                                      projection, ctx.deltaTime, lejana);
+                    Rendering::Estadisticas::global().registrarObjetoDibujado();
+                }
             }
         }
     }
+
+    if (!marcadores) return;
 
     if (ctx.mostrarVisualesDepuracion && object->getComponent<Light>())
         dibujarMarcadorLuz(object, ctx.apariencia);

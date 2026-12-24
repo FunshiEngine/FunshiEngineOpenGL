@@ -35,8 +35,9 @@ void seccion31(const fs::path& base) {
         std::string error;
         CHECK(CR::cargar(ruta, c, &error) && error.empty(), "sin archivo carga sin error");
         CHECK(c.dibujado.instanciado && c.dibujado.descarteFrustum, "sin archivo: descarte e instanciado prendidos");
-        CHECK(!c.dibujado.descarteCarasTraseras && !c.dibujado.oclusion,
-              "sin archivo: caras traseras y oclusion apagadas");
+        CHECK(!c.dibujado.descarteCarasTraseras && !c.dibujado.oclusion &&
+                  !c.dibujado.ordenarObjetos,
+              "sin archivo: caras traseras, orden y oclusion apagados");
         CHECK(c.fisica.hz == 60 && c.fisica.subpasosMaximos == 8 && c.fisica.dormir &&
                   c.fisica.pisoInvisible && !c.fisica.cascoSimplificado,
               "sin archivo: fisica como hoy (60 Hz, 8 subpasos, dormir, piso invisible, casco exacto)");
@@ -48,6 +49,7 @@ void seccion31(const fs::path& base) {
         CR c;
         c.aplicarPerfil(CR::Perfil::Bajo);
         c.dibujado.descarteCarasTraseras = true;
+        c.dibujado.ordenarObjetos = true;
         c.fisica.hz = 50;
         c.calidad.animacionFueraDeCamara = CR::AnimacionFueraDeCamara::Reducir;
         std::string error;
@@ -56,7 +58,8 @@ void seccion31(const fs::path& base) {
         CR l;
         CHECK(CR::cargar(ruta, l, &error) && error.empty(), "cargar lo guardado");
         CHECK(l.perfil == CR::Perfil::Bajo, "ida y vuelta: perfil");
-        CHECK(l.dibujado.descarteCarasTraseras && l.fisica.hz == 50, "ida y vuelta: valores");
+        CHECK(l.dibujado.descarteCarasTraseras && l.dibujado.ordenarObjetos && l.fisica.hz == 50,
+              "ida y vuelta: valores");
         CHECK(l.calidad.animacionFueraDeCamara == CR::AnimacionFueraDeCamara::Reducir,
               "ida y vuelta: animacion fuera de camara");
         CHECK(l.sombras.resolucionMaxima == 1024 && l.dibujado.tamanoMinimoPx == 4,
