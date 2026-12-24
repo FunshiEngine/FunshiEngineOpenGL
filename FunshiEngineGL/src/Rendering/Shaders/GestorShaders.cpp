@@ -20,6 +20,7 @@
 
 #include "ShaderException.h"
 #include "ShaderSources.h"
+#include "ShaderOclusion.h"
 
 #include "../Backend/IRenderBackend.h"
 
@@ -67,6 +68,9 @@ void GestorShaders::registrarIncorporados() {
                     kResaltadoBordeFragmentShader);
     registrarShader("copia_pantalla", kPantallaCompletaVertexShader,
                     kCopiaPantallaFragmentShader);
+    // Oclusion Hi-Z: reduce la profundidad de la escena a una imagen chica.
+    registrarShader("hiz_reducir", kPantallaCompletaVertexShader,
+                    kHiZReducirFragmentShader);
     // Efectos de pantalla (postproceso del juego): los fragments son del
     // proyecto y comparten el vertice de pantalla completa con UV y el
     // fragmento "efecto_comun". "efecto_paso" copia la imagen sin cambios.

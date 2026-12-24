@@ -53,6 +53,7 @@ struct ConfigRendimiento {
         bool instanciado = true;          // una llamada para muchas copias iguales
         bool loteEstatico = true;         // solo objetos marcados Estatico
         bool oclusion = false;            // no dibujar lo tapado
+        bool clusteres = false;           // recortar por pedazos las mallas grandes
     };
     struct Calidad {
         bool lod = true;                  // solo objetos con niveles de detalle
@@ -253,6 +254,7 @@ struct ConfigRendimiento {
         d["instanciado"] = dibujado.instanciado;
         d["loteEstatico"] = dibujado.loteEstatico;
         d["oclusion"] = dibujado.oclusion;
+        d["clusteres"] = dibujado.clusteres;
         auto& c = j["calidad"];
         if (!c.is_object()) c = nlohmann::json::object();
         c["lod"] = calidad.lod;
@@ -329,6 +331,7 @@ struct ConfigRendimiento {
         leerB(d, "instanciado", r.dibujado.instanciado);
         leerB(d, "loteEstatico", r.dibujado.loteEstatico);
         leerB(d, "oclusion", r.dibujado.oclusion);
+        leerB(d, "clusteres", r.dibujado.clusteres);
         const auto& c = grupo("calidad");
         leerB(c, "lod", r.calidad.lod);
         leerF(c, "sesgoLod", r.calidad.sesgoLod);

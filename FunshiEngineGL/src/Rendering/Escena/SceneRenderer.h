@@ -35,6 +35,7 @@
 #include "../Render2D/TilemapRenderer.h"
 #include "../Terreno/TerrenoRenderer.h"
 #include "../UI/CanvasRenderer3D.h"
+#include "OclusionHiZ.h"
 
 // Clases de otras capas que la pasada de render necesita (solo data CPU).
 class GameObject;
@@ -405,6 +406,16 @@ private:
     std::unique_ptr<RenderTarget> resaltadoMascara_;
     std::unique_ptr<RenderTarget> resaltadoDistancias_;
     std::unique_ptr<RenderTarget> destinoVentana_;
+    // Oclusion Hi-Z (dibujado.oclusion) de la pasada principal, y el destino
+    // donde se esta dibujando esa pasada (nullptr: la ventana, sin
+    // profundidad legible, o una vista previa).
+    std::unique_ptr<Rendering::OclusionHiZ> oclusion_;
+    RenderTarget* destinoPasada_ = nullptr;
+    int anchoPasada_ = 0;
+    int altoPasada_ = 0;
+    // La pasada principal tiene que ir a un target propio para leer su
+    // profundidad (oclusion prendida y el backend puede leer sin esperar).
+    bool oclusionPedida() const;
     // Efectos de pantalla del juego (postproceso): la escena se dibuja en
     // una imagen aparte y pasa por los efectos que prendieron los scripts.
     // Solo en el juego (no en la vista del editor).
