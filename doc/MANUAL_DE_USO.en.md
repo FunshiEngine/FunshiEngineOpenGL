@@ -928,9 +928,32 @@ Details worth knowing:
   according to its scale when it changes. Up to the previous version it started
   at `(0, -1, 0)`: a game that depends on that slow fall can set it with
   `fijarGravedadGlobal(0, -1, 0)` at the start.
-- The simulation advances with a **fixed step of 1/60 s**: if a frame takes
-  longer, several steps are run (up to 8) so simulated time keeps up with real
-  time (before, a slow frame made everything go in slow motion).
+- The simulation advances with a **fixed step** (60 per second by default): if
+  a frame takes longer, several steps are taken (up to 8 by default) so that
+  simulated time follows real time. Both values are changed in **Project
+  performance** (Physics). If a frame needs more steps than the cap, the view
+  statistics warn about it: the simulation runs slower than the clock. There
+  you can also turn off sleeping for still bodies and the **invisible floor**
+  (a plane at y = -1 under everything, on by default).
+- A **MallaCollider** hull keeps only the outer vertices of the model (the
+  shape is the same and each contact costs less). With **Simplify
+  MallaCollider hulls** (on in new projects), a hull with more than 64 vertices
+  is replaced by an approximate one with few faces: about 15 times cheaper, with
+  a barely different shape.
+- **Collision layers**: each RigidBody picks its **Collision layer** (0 to 31)
+  and **Project performance** (Physics > Collision layers) names the layers and
+  sets which ones collide with each other. Two unchecked layers pass through
+  each other and are never even compared, so it also saves time. Colliders
+  without a RigidBody and the invisible floor are layer 0.
+- **Continuous collision (CCD)** on the RigidBody: a very fast body (a bullet)
+  can jump from one side of a thin wall to the other between two steps. With
+  **Always** its path is checked every step; with **Automatic**, only when it
+  moves more than half its radius in one step. Off by default.
+- **Can sleep** (on by default): when off, that body never goes to rest even if
+  it is still (useful when a script moves it without touching it).
+- A RigidBody that uses a layer, CCD or cannot sleep is saved in a new format
+  that earlier engine versions do not read; one that uses none of this is saved
+  as before.
 - While the gizmo is being dragged, `stepSimulation` is paused (gravity could
   "eject" the object); when it is released, the simulation continues.
 - Dedicated physics gizmo for the active collider.
@@ -2288,7 +2311,7 @@ The variables available per component type (in parentheses, the allowed values o
 | Component | Variables |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
-| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
+| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `layer`, `ccd`, `canSleep`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
 | `CameraComponent` | `fov` (1 to 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (live preview) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |

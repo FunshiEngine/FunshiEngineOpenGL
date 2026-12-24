@@ -945,9 +945,32 @@ Detalles que conviene saber:
   segun su escala al cambiar. Hasta la version anterior arrancaba en
   `(0, -1, 0)`: un juego que dependa de esa caida lenta puede fijarla con
   `fijarGravedadGlobal(0, -1, 0)` al empezar.
-- La simulacion avanza con un **paso fijo de 1/60 s**: si un frame tarda mas,
-  se hacen varios pasos (hasta 8) para que el tiempo simulado siga al real
-  (antes un frame lento hacia que todo fuera en camara lenta).
+- La simulacion avanza con un **paso fijo** (60 por segundo por defecto): si un
+  frame tarda mas, se hacen varios pasos (hasta 8 por defecto) para que el
+  tiempo simulado siga al real. Los dos valores se cambian en **Rendimiento del
+  proyecto** (Física). Si un frame necesita mas pasos que el tope, las
+  estadisticas de la vista lo avisan: la simulacion va mas lenta que el reloj.
+  Ahi tambien se apaga el reposo de los cuerpos quietos y el **piso invisible**
+  (un plano en y = -1 debajo de todo, prendido por defecto).
+- El casco de un **MallaCollider** guarda solo los vértices de afuera del
+  modelo (la forma es la misma y cada contacto cuesta menos). Con
+  **Simplificar los cascos de MallaCollider** (prendido en los proyectos
+  nuevos), un casco de más de 64 vértices se cambia por uno aproximado de pocas
+  caras: unas 15 veces más barato, con una forma apenas distinta.
+- **Capas de colisión**: cada RigidBody elige su **Capa de colisión** (0 a 31) y
+  en **Rendimiento del proyecto** (Física > Capas de colisión) se nombran las
+  capas y se marca cuáles chocan entre sí. Dos capas sin marcar se atraviesan y
+  ni siquiera se comparan, así que también ahorra tiempo. Los colliders sin
+  RigidBody y el piso invisible son de la capa 0.
+- **Colisión continua (CCD)** en el RigidBody: un cuerpo muy rápido (una bala)
+  puede saltar de un lado al otro de una pared fina entre dos pasos. Con
+  **Siempre** se revisa el recorrido en cada paso; con **Automático**, solo
+  cuando en un paso avanza más de medio radio. Apagado por defecto.
+- **Puede dormir** (prendido por defecto): apagado, ese cuerpo nunca entra en
+  reposo aunque esté quieto (útil si un script lo mueve sin tocarlo).
+- Un RigidBody que usa capa, CCD o no puede dormir se guarda en un formato
+  nuevo que las versiones anteriores del motor no leen; uno que no usa nada de
+  esto se guarda igual que antes.
 - Mientras se manipula el gizmo, `stepSimulation` se pausa (la gravedad podria
   "eyectar" el objeto); al soltar, la simulacion sigue.
 - Gizmo dedicado de fisica para el collider activo.
@@ -2319,7 +2342,7 @@ Las variables disponibles por tipo de componente (entre paréntesis, los valores
 | Componente | Variables |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
-| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
+| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `layer`, `ccd`, `canSleep`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
 | `CameraComponent` | `fov` (1 a 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (vista previa en vivo) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |

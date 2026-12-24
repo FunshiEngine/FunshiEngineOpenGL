@@ -2160,6 +2160,23 @@ GameScene → coordina todos los subsistemas del frame
 - As suítes de teste são executadas com `ctest`: o build com motor registra
   **49** testes (47 habilitados e 2 desabilitados) e o build headless
   (`BUILD_ENGINE=OFF`) registra **24** (23 habilitados e 1 desabilitado).
+- `tests/BancoFisica.cpp` (target `banco-fisica`, fora de `all` e de `ctest`)
+  mede o custo por frame da física em Release: caixas caindo, pilhas, muitos
+  estáticos e muitos sensores. Roda-se à mão (`banco-fisica [escala]`) antes e
+  depois de mexer na física. `DetectorColisionesSinCuerpo` busca os pares por
+  varredura em X (não todos contra todos) e processa os candidatos na ordem da
+  cena; `BulletPhysicsAdapter` monta os eventos com vetores reutilizados e
+  toma o passo, o limite de subpassos, o repouso e o chão invisível de
+  `ConfigRendimiento::actual().fisica`; `RigidBody::syncPhysicsToGameObject`
+  pula o cálculo se nada mudou desde a última escrita.
+  `Fisicas/CascoConvexo` monta o casco do `MallaCollider`: sempre
+  `optimizeConvexHull()` (só os vértices do casco) e, com
+  `fisica.cascoSimplificado`, `btShapeHull` acima de `kMaxPuntosCasco` (64).
+  Camadas: `fisica.capas`/`fisica.noChocan` (matriz `mascaraCapa`); o adapter
+  insere cada corpo com grupo e máscara da sua camada (`FiltroCapasFisica` na
+  fase ampla) e o reinsere se a matriz ou `RigidBody::revisionCapas()` mudar;
+  `DetectorColisionesSinCuerpo` aplica a mesma matriz. `RigidBody` v4 (camada,
+  CCD, puedeDormir) só é escrito se algum não for o padrão.
 - `.github/workflows/ci.yml` roda nos PRs e nos pushes para `master`, `test` e
   `develop`. Primeiro valida a documentação e calcula a impressão digital do
   código (a árvore sem os `.md` nem `doc/`): se esse código já passou pela CI
@@ -2174,6 +2191,19 @@ GameScene → coordina todos los subsistemas del frame
   essa linkagem, uma falha que só aparece com o Visual Studio (por exemplo, um
   símbolo cujo nome depende do *class-key* do tipo) é descoberta ao publicar,
   quando corrigi-la obriga a refazer a tag.
+- Caches de compilação da CI: o Ubuntu usa sccache e o Windows (MSVC) usa
+  ccache: em `ci.yml` compila com Ninja (ambiente de `vcvars64.bat`) e ccache
+  como `CMAKE_<LANG>_COMPILER_LAUNCHER`, e em `release.yml` com MSBuild e ccache
+  se passando por `cl.exe` (`CMAKE_VS_GLOBALS`). Os dois o baixam com a ação
+  `.github/actions/ccache-msvc` e usam `-DFUNSHI_MSVC_MP=OFF`. A versão do motor fica no
+  cabeçalho gerado `VersionMotor.h` (a partir de `src/VersionMotor.h.in`) e não
+  em uma definição global: mudar de versão recompila só os arquivos que o
+  incluem. O CMake interrompe a configuração se um arquivo usa
+  `FUNSHI_VERSION_STR` sem incluí-lo. `release.yml` não remonta uma árvore que
+  já montou (`release-ok-<huella>`) nem repete os testes no push de um código
+  que já passou na CI (`ci-ok-<huella>`). `limpiar-caches.yml` apaga os caches
+  que nenhuma execução consegue ler: os de PRs fechados, ramos apagados, tags
+  publicadas e as cópias antigas de uma mesma família.
 - O *class-key* (`class` ou `struct`) com que um tipo é declarado faz parte do
   nome do símbolo no MSVC: uma declaração antecipada com um key e a definição
   com o outro geram dois símbolos distintos e a linkagem falha com `LNK2019`

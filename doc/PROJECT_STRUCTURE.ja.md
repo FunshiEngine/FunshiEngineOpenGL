@@ -1876,6 +1876,23 @@ GameScene → coordina todos los subsistemas del frame
 - テストスイートは `ctest` で実行します。エンジンありのビルドは **49** 個のテスト（47 個が有効、
   2 個が無効）を、ヘッドレスのビルド（`BUILD_ENGINE=OFF`）は **24** 個（23 個が有効、1 個が無効）
   を登録します。
+- `tests/BancoFisica.cpp`（ターゲット `banco-fisica`。`all` と `ctest` の対象外）は、
+  Release での物理の 1 フレームあたりのコストを測ります。落下する箱、積み上げ、
+  多数の静的物体、多数のセンサーです。物理を変更する前後に手動で実行します
+  （`banco-fisica [escala]`）。`DetectorColisionesSinCuerpo` は総当たりではなく X 方向の
+  スイープでペアを探し、候補をシーンの順で処理します。`BulletPhysicsAdapter` は
+  再利用するベクターでイベントを組み立て、ステップ、サブステップの上限、スリープ、
+  見えない床を `ConfigRendimiento::actual().fisica` から取得します。
+  `RigidBody::syncPhysicsToGameObject` は前回の書き込みから何も変わっていなければ
+  計算を省きます。
+  `Fisicas/CascoConvexo` は `MallaCollider` の凸包を作ります。常に
+  `optimizeConvexHull()`（凸包の頂点だけ）を使い、`fisica.cascoSimplificado` では
+  `kMaxPuntosCasco`（64）を超えると `btShapeHull` を使います。
+  レイヤー: `fisica.capas`/`fisica.noChocan`（`mascaraCapa` の行列）。アダプターは
+  各ボディをそのレイヤーのグループとマスクで追加し（ブロードフェーズの
+  `FiltroCapasFisica`）、行列か `RigidBody::revisionCapas()` が変わると追加し直します。
+  `DetectorColisionesSinCuerpo` も同じ行列を使います。`RigidBody` v4（レイヤー、
+  CCD、puedeDormir）はどれかが既定値でないときだけ書き出します。
 - `.github/workflows/ci.yml` は PR と、`master`・`test`・`develop` への push で実行されます。
   まずドキュメントを検証し、コードの指紋（`.md` と `doc/` を除いたツリー）を計算します。
   そのコードがすでに CI 全体に合格していれば、ビルドを省略します。そうでなければ Ubuntu で
@@ -1888,6 +1905,14 @@ GameScene → coordina todos los subsistemas del frame
   ビルドし、**リンク** します。インストーラーを公開するジョブがしていることと同じです。この
   リンクがないと、Visual Studio でだけ起きる失敗（例：型の *class-key* によって名前が変わる
   シンボル）が公開時に見つかり、修正のためにタグを作り直す羽目になります。
+- CI のビルドキャッシュ: Ubuntu は sccache、Windows（MSVC）は ccache を使います。`ci.yml` は Ninja（`vcvars64.bat` の環境）でビルドし、ccache を `CMAKE_<LANG>_COMPILER_LAUNCHER` にします。`release.yml` は MSBuild で、`cl.exe` になりすました ccache を使います（`CMAKE_VS_GLOBALS`）。どちらもアクション `.github/actions/ccache-msvc` で取得し、`-DFUNSHI_MSVC_MP=OFF` を使います。エンジンのバージョンはグローバル定義ではなく、
+  生成ヘッダー `VersionMotor.h`（`src/VersionMotor.h.in` から）にあります。バージョンを
+  変えても再コンパイルされるのはそれをインクルードするファイルだけです。
+  `FUNSHI_VERSION_STR` をインクルードなしで使うファイルがあると CMake は構成を止めます。
+  `release.yml` はすでにビルドしたツリーを再ビルドせず（`release-ok-<huella>`）、CI を
+  通過済みのコードの push ではテストを繰り返しません（`ci-ok-<huella>`）。
+  `limpiar-caches.yml` はどの実行からも読めないキャッシュを削除します。閉じた PR、
+  削除したブランチ、公開済みのタグのもの、同じ系統の古いコピーです。
 - 型を宣言するときの *class-key*（`class` または `struct`）は MSVC ではシンボル名の一部です。
   一方のキーによる前方宣言と他方のキーによる定義は別々の 2 つのシンボルになり、コードが同じでも
   リンクが `LNK2019` で失敗します（GCC と Clang は無視します）。そのためビルドは警告を出し、その

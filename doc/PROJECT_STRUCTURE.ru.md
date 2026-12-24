@@ -2179,6 +2179,25 @@ GameScene → coordina todos los subsistemas del frame
 - Наборы тестов запускаются через `ctest`: сборка с движком регистрирует **49**
   тестов (47 включены, 2 отключены), а сборка без окна (`BUILD_ENGINE=OFF`) —
   **24** (23 включены, 1 отключён).
+- `tests/BancoFisica.cpp` (цель `banco-fisica`, вне `all` и `ctest`)
+  измеряет стоимость физики за кадр в Release: падающие ящики, стопки, много
+  статических тел и много сенсоров. Запускается вручную
+  (`banco-fisica [escala]`) до и после изменений физики.
+  `DetectorColisionesSinCuerpo` ищет пары проходом по X (а не всех со всеми) и
+  обрабатывает кандидатов в порядке сцены; `BulletPhysicsAdapter` собирает
+  события в переиспользуемые векторы и берёт шаг, предел подшагов, усыпление
+  и невидимый пол из `ConfigRendimiento::actual().fisica`;
+  `RigidBody::syncPhysicsToGameObject` пропускает расчёт, если с последней
+  записи ничего не изменилось.
+  `Fisicas/CascoConvexo` строит оболочку `MallaCollider`: всегда
+  `optimizeConvexHull()` (только вершины оболочки), а при
+  `fisica.cascoSimplificado` — `btShapeHull` сверх `kMaxPuntosCasco` (64).
+  Слои: `fisica.capas`/`fisica.noChocan` (матрица `mascaraCapa`); адаптер
+  добавляет каждое тело с группой и маской его слоя (`FiltroCapasFisica` в
+  широкой фазе) и добавляет заново при изменении матрицы или
+  `RigidBody::revisionCapas()`; `DetectorColisionesSinCuerpo` применяет ту же
+  матрицу. `RigidBody` v4 (слой, CCD, puedeDormir) пишется, только если одно из
+  значений не по умолчанию.
 - `.github/workflows/ci.yml` запускается в PR и при push в `master`, `test` и
   `develop`. Сначала он проверяет документацию и вычисляет отпечаток кода (дерево
   без файлов `.md` и `doc/`): если этот код уже прошёл полный CI, сборки
@@ -2193,6 +2212,19 @@ GameScene → coordina todos los subsistemas del frame
   установщик: без этой компоновки сбой, проявляющийся только с Visual Studio
   (например, символ, имя которого зависит от *class-key* типа), обнаружился бы
   при публикации, когда исправление требует переделывать тег.
+- Кэши сборки в CI: Ubuntu использует sccache, а Windows (MSVC) — ccache:
+  `ci.yml` собирает через Ninja (окружение из `vcvars64.bat`) с ccache в
+  `CMAKE_<LANG>_COMPILER_LAUNCHER`, а `release.yml` — через MSBuild с ccache под
+  видом `cl.exe` (`CMAKE_VS_GLOBALS`). Оба получают его действием
+  `.github/actions/ccache-msvc` и используют `-DFUNSHI_MSVC_MP=OFF`. Версия движка находится в генерируемом заголовке
+  `VersionMotor.h` (из `src/VersionMotor.h.in`), а не в глобальном определении:
+  смена версии перекомпилирует только файлы, которые его включают. CMake
+  прерывает конфигурацию, если файл использует `FUNSHI_VERSION_STR` без этого
+  заголовка. `release.yml` не пересобирает уже собранное дерево
+  (`release-ok-<huella>`) и не повторяет тесты при push кода, который уже
+  прошёл CI (`ci-ok-<huella>`). `limpiar-caches.yml` удаляет кэши, которые не
+  может прочитать ни один запуск: от закрытых PR, удалённых веток,
+  опубликованных тегов и старые копии одного семейства.
 - *class-key* (`class` или `struct`), с которым объявлен тип, входит в имя
   символа в MSVC: предварительное объявление с одним ключом и определение с
   другим дают два разных символа, и компоновка падает с `LNK2019`, хотя код

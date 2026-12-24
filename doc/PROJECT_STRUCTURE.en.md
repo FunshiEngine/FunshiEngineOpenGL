@@ -2165,6 +2165,24 @@ GameScene → coordina todos los subsistemas del frame
 - The test suites run with `ctest`: the build with the engine registers **49**
   tests (47 enabled and 2 disabled) and the headless build (`BUILD_ENGINE=OFF`)
   registers **24** (23 enabled and 1 disabled).
+- `tests/BancoFisica.cpp` (target `banco-fisica`, outside `all` and `ctest`)
+  measures the per-frame cost of physics in Release: falling boxes, stacks,
+  many static bodies and many sensors. It is run by hand
+  (`banco-fisica [escala]`) before and after touching physics.
+  `DetectorColisionesSinCuerpo` finds pairs with a sweep along X (not all
+  against all) and processes the candidates in scene order;
+  `BulletPhysicsAdapter` builds the events with reused vectors and takes the
+  step, the substep cap, sleeping and the invisible floor from
+  `ConfigRendimiento::actual().fisica`; `RigidBody::syncPhysicsToGameObject`
+  skips the computation if nothing changed since the last write.
+  `Fisicas/CascoConvexo` builds the `MallaCollider` hull: always
+  `optimizeConvexHull()` (only the hull vertices) and, with
+  `fisica.cascoSimplificado`, `btShapeHull` above `kMaxPuntosCasco` (64).
+  Layers: `fisica.capas`/`fisica.noChocan` (`mascaraCapa` matrix); the adapter
+  inserts each body with its layer's group and mask (`FiltroCapasFisica` in the
+  broadphase) and re-inserts it when the matrix or `RigidBody::revisionCapas()`
+  changes; `DetectorColisionesSinCuerpo` applies the same matrix. `RigidBody` v4
+  (layer, CCD, canSleep) is written only when one of them is not the default.
 - `.github/workflows/ci.yml` runs on PRs and on pushes to `master`, `test` and
   `develop`. It first validates the documentation and computes the code
   fingerprint (the tree without the `.md` files or `doc/`): if that code already
@@ -2179,6 +2197,19 @@ GameScene → coordina todos los subsistemas del frame
   installer does: without that link, a failure that only shows up with Visual
   Studio (for example, a symbol whose name depends on the type's *class-key*)
   is discovered when publishing, when fixing it forces redoing the tag.
+- CI build caches: Ubuntu uses sccache and Windows (MSVC) uses ccache: `ci.yml`
+  builds with Ninja (environment from `vcvars64.bat`) and ccache as
+  `CMAKE_<LANG>_COMPILER_LAUNCHER`, and `release.yml` with MSBuild and ccache
+  posing as `cl.exe` (`CMAKE_VS_GLOBALS`). Both get it with the action
+  `.github/actions/ccache-msvc` and use `-DFUNSHI_MSVC_MP=OFF`. The engine version lives in the generated header
+  `VersionMotor.h` (from `src/VersionMotor.h.in`) instead of a global
+  definition: a version change recompiles only the files that include it. CMake
+  stops the configuration if a file uses `FUNSHI_VERSION_STR` without including
+  it. `release.yml` does not rebuild a tree it already built
+  (`release-ok-<huella>`) nor repeat the tests on a push of code that already
+  passed CI (`ci-ok-<huella>`). `limpiar-caches.yml` deletes the caches no run
+  can read: those of closed PRs, deleted branches, published tags and old
+  copies within the same family.
 - The *class-key* (`class` or `struct`) a type is declared with is part of the
   symbol name in MSVC: a forward declaration with one key and the definition
   with the other generate two different symbols, and linking fails with

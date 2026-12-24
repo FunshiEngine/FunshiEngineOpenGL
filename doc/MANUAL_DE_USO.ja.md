@@ -833,9 +833,31 @@ Ctrl の有無にかかわらずありません。グリッド内 —フォル�
   （スクリプトからも可能）、変更すると各ボディにそのスケールに応じて再適用されます。
   以前のバージョンまでは `(0, -1, 0)` から始まっていました。そのゆっくりした落下に
   依存するゲームは、開始時に `fijarGravedadGlobal(0, -1, 0)` で設定できます。
-- シミュレーションは **1/60 秒の固定ステップ** で進みます。フレームが長くかかった場合は、
-  シミュレーション時間が実時間に追いつくよう複数ステップ（最大 8）を実行します（以前は
-  遅いフレームがあるとすべてがスローモーションになりました）。
+- シミュレーションは **固定ステップ**（既定は毎秒 60）で進みます。フレームが
+  長くかかったときは、シミュレーション時間が実時間に追いつくよう複数のステップ
+  （既定で最大 8）を実行します。どちらの値も **プロジェクトのパフォーマンス**
+  （物理）で変更できます。フレームが上限より多くのステップを必要とすると、ビューの
+  統計が警告します（シミュレーションが時計より遅れています）。ここでは静止した物体の
+  スリープと **見えない床**（すべての下にある y = -1 の平面、既定でオン）もオフに
+  できます。
+- **MallaCollider** の凸包は、モデルの外側の頂点だけを残します（形は同じで、
+  接触ごとのコストが下がります）。**MallaCollider の凸包を簡略化**（新しい
+  プロジェクトではオン）にすると、頂点が 64 を超える凸包は面の少ない近似の凸包に
+  置き換わります。約 15 倍安く、形はほとんど変わりません。
+- **衝突レイヤー**: 各 RigidBody は **衝突レイヤー**（0〜31）を選び、
+  **プロジェクトのパフォーマンス**（物理 > 衝突レイヤー）でレイヤーに名前を付け、
+  どのレイヤー同士が衝突するかを決めます。チェックを外した 2 つのレイヤーは
+  互いにすり抜け、比較すら行われないので時間の節約にもなります。RigidBody の
+  ないコライダーと見えない床はレイヤー 0 です。
+- RigidBody の **連続衝突判定（CCD）**: とても速いボディ（弾丸など）は、2 つの
+  ステップの間に薄い壁の反対側へ飛び越えることがあります。**常に** では毎ステップ
+  経路を確認し、**自動** では 1 ステップで半径の半分以上動いたときだけ確認します。
+  既定はオフです。
+- **スリープ可能**（既定はオン）: オフにすると、そのボディは止まっていても休止
+  しません（スクリプトが触れずに動かす場合に便利です）。
+- レイヤー・CCD・スリープ不可のいずれかを使う RigidBody は、以前のバージョンの
+  エンジンでは読めない新しい形式で保存されます。どれも使わないものは従来どおり
+  保存されます。
 - ギズモを操作している間は `stepSimulation` を一時停止します（重力がオブジェクトを
   「はじき出す」おそれがあるため）。離すとシミュレーションは続行します。
 - アクティブなコライダー専用の物理ギズモ。
@@ -2100,7 +2122,7 @@ Mod は **完全に信頼された** 状態で読み込まれます。他の Mod
 | コンポーネント | 変数 |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
-| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
+| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `layer`, `ccd`, `canSleep`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
 | `CameraComponent` | `fov`（1〜179）、`projection`（`Perspectiva`、`Ortografica`）、`orthoSize`（> 0）、`nearPlane`（> 0）、`farPlane`（> 0）、`speed`（>= 0）、`pintar`（ライブプレビュー） |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |

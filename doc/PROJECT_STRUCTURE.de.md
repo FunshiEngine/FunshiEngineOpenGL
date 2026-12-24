@@ -2281,6 +2281,26 @@ GameScene → coordina todos los subsistemas del frame
 - Die Test-Suiten laufen mit `ctest`: Der Build mit Engine registriert **49**
   Tests (47 aktiviert und 2 deaktiviert), der Headless-Build
   (`BUILD_ENGINE=OFF`) registriert **24** (23 aktiviert und 1 deaktiviert).
+- `tests/BancoFisica.cpp` (Target `banco-fisica`, außerhalb von `all` und
+  `ctest`) misst die Physikkosten pro Frame in Release: fallende Kisten,
+  Stapel, viele statische Körper und viele Sensoren. Es wird von Hand
+  gestartet (`banco-fisica [escala]`), vor und nach Änderungen an der Physik.
+  `DetectorColisionesSinCuerpo` findet Paare per Sweep entlang X (nicht alle
+  gegen alle) und verarbeitet die Kandidaten in Szenenreihenfolge;
+  `BulletPhysicsAdapter` baut die Ereignisse mit wiederverwendeten Vektoren und
+  nimmt Schritt, Teilschritt-Limit, Schlafen und unsichtbaren Boden aus
+  `ConfigRendimiento::actual().fisica`; `RigidBody::syncPhysicsToGameObject`
+  überspringt die Berechnung, wenn sich seit dem letzten Schreiben nichts
+  geändert hat.
+  `Fisicas/CascoConvexo` baut die Hülle von `MallaCollider`: immer
+  `optimizeConvexHull()` (nur die Hüllenpunkte) und mit
+  `fisica.cascoSimplificado` `btShapeHull` oberhalb von `kMaxPuntosCasco` (64).
+  Ebenen: `fisica.capas`/`fisica.noChocan` (Matrix `mascaraCapa`); der Adapter
+  fügt jeden Körper mit Gruppe und Maske seiner Ebene ein (`FiltroCapasFisica`
+  in der Broadphase) und fügt ihn neu ein, wenn sich die Matrix oder
+  `RigidBody::revisionCapas()` ändert; `DetectorColisionesSinCuerpo` wendet
+  dieselbe Matrix an. `RigidBody` v4 (Ebene, CCD, puedeDormir) wird nur
+  geschrieben, wenn einer der Werte nicht dem Standard entspricht.
 - `.github/workflows/ci.yml` läuft in PRs und bei Pushes auf `master`, `test` und
   `develop`. Zuerst prüft sie die Dokumentation und berechnet den Fingerabdruck
   des Codes (den Baum ohne die `.md`-Dateien und `doc/`): Hat dieser Code die
@@ -2297,6 +2317,20 @@ GameScene → coordina todos los subsistemas del frame
   Visual Studio auftritt (zum Beispiel ein Symbol, dessen Name vom *Class-Key*
   des Typs abhängt), erst beim Veröffentlichen entdeckt, wenn seine Behebung
   erzwingt, den Tag neu zu erstellen.
+- Build-Caches der CI: Ubuntu nutzt sccache und Windows (MSVC) nutzt ccache:
+  `ci.yml` baut mit Ninja (Umgebung aus `vcvars64.bat`) und ccache als
+  `CMAKE_<LANG>_COMPILER_LAUNCHER`, `release.yml` mit MSBuild und ccache, das
+  sich als `cl.exe` ausgibt (`CMAKE_VS_GLOBALS`). Beide holen es mit der Action
+  `.github/actions/ccache-msvc` und nutzen `-DFUNSHI_MSVC_MP=OFF`. Die Engine-Version steht im
+  generierten Header `VersionMotor.h` (aus `src/VersionMotor.h.in`) statt in
+  einer globalen Definition: Ein Versionswechsel kompiliert nur die Dateien neu,
+  die ihn einbinden. CMake bricht die Konfiguration ab, wenn eine Datei
+  `FUNSHI_VERSION_STR` ohne den Header verwendet. `release.yml` baut einen
+  bereits gebauten Baum nicht erneut (`release-ok-<huella>`) und wiederholt die
+  Tests beim Push von Code, der die CI schon bestanden hat, nicht
+  (`ci-ok-<huella>`). `limpiar-caches.yml` löscht die Caches, die kein Lauf
+  lesen kann: die geschlossener PRs, gelöschter Branches, veröffentlichter Tags
+  und alte Kopien derselben Familie.
 - Der *Class-Key* (`class` oder `struct`), mit dem ein Typ deklariert wird, ist
   in MSVC Teil des Symbolnamens: Eine Vorwärtsdeklaration mit dem einen Key und
   die Definition mit dem anderen erzeugen zwei verschiedene Symbole, und das

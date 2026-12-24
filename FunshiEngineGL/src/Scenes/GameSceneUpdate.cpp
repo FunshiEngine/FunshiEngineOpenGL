@@ -215,7 +215,8 @@ void GameScene::update(float value) {
         }
         const EstadisticasMundoFisico mundo = phisics->estadisticas();
         Rendering::Estadisticas::global().fijarFisica(
-            {mundo.cuerposActivos, mundo.cuerposDormidos, mundo.paresFaseAncha});
+            {mundo.cuerposActivos, mundo.cuerposDormidos, mundo.paresFaseAncha,
+             mundo.alTopeSubpasos});
         const auto notificar = [](Collider* propio, Collider* otro,
                                   TipoContacto tipo) {
             if (!propio || !otro) return;
