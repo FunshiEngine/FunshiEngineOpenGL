@@ -19,7 +19,9 @@
 #ifndef OPENGL3BACKEND_H
 #define OPENGL3BACKEND_H
 
+#include <cstdint>
 #include <unordered_map>
+#include <vector>
 #include <utility>
 
 #include "GLFuncs.h"
@@ -47,6 +49,12 @@ public:
     void drawMesh(Handle mesh, unsigned int firstIndex,
                   unsigned int indexCount) override;
     bool soportaInstanciado() const override;
+    CapacidadesGrafico capacidades() const override;
+    std::uint64_t iniciarLecturaColor(Handle target, int ancho, int alto) override;
+    bool tomarLecturaColor(std::vector<std::uint8_t>& rgba, int& ancho, int& alto,
+                           std::uint64_t& copia) override;
+    void drawMeshRangos(Handle mesh, const unsigned int* inicios, const unsigned int* cantidades,
+                        unsigned int rangos) override;
     void drawMeshInstanced(Handle mesh, const float* modelos, unsigned int cantidad,
                            unsigned int firstIndex, unsigned int indexCount) override;
 
@@ -215,6 +223,21 @@ private:
     // igual que el resto de los recursos GPU del backend (no hay apagado de GL
     // con contexto vivo despues del bucle principal).
     unsigned int vaoPantallaCompleta_ = 0;
+    // Copias en curso de iniciarLecturaColor (PBO + fence). Tres alcanzan:
+    // la GPU va a lo sumo dos cuadros atras.
+    struct LecturaColor {
+        unsigned int pbo = 0;
+        void* fence = nullptr;
+        int ancho = 0;
+        int alto = 0;
+        std::size_t capacidad = 0;
+        std::uint64_t orden = 0;
+    };
+    LecturaColor lecturas_[3];
+    std::uint64_t ordenLecturas_ = 0;
+    // Arreglos de drawMeshRangos, reutilizados entre llamadas.
+    std::vector<GLsizei> rangosCantidades_;
+    std::vector<const void*> rangosDesplazamientos_;
 };
 
 } // namespace Backend

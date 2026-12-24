@@ -21,6 +21,7 @@
 #include "../Efectos/EfectosPantalla.h"
 #include "../Efectos/PasadaEfectos.h"
 #include "../Estadisticas/EstadisticasCuadro.h"
+#include "../../Configuracion/ConfigRendimiento.h"
 #include "../Efectos/ResolucionEfectos.h"
 
 SceneRenderer::SceneRenderer(Rendering::Backend::IRenderBackend& backend)
@@ -127,6 +128,11 @@ void SceneRenderer::destruir() {
 // Pasada principal
 // ---------------------------------------------------------------------------
 
+bool SceneRenderer::oclusionPedida() const {
+    const auto& d = ConfigRendimiento::actual().dibujado;
+    return d.oclusion && backend_.capacidades().lecturaAsincrona;
+}
+
 void SceneRenderer::colorFondo(const FrameContext& ctx, float out[3]) {
     if (ctx.fondo) {
         out[0] = ctx.fondo[0];
@@ -208,10 +214,14 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
                     static_cast<float>(ctx.destinoAlto),
                 radioDifuminado(ctx));
 
-            dibujarEscena(ctx, view, projection, activeCameraObject,
-                          ctx.destinoAncho, ctx.destinoAlto, true);
             RenderTarget& imagen =
                 efectosPanel ? *pasadaEfectos_->imagenEscena() : *ctx.destinoPrincipal;
+            destinoPasada_ = &imagen;
+            anchoPasada_ = ctx.destinoAncho;
+            altoPasada_ = ctx.destinoAlto;
+            dibujarEscena(ctx, view, projection, activeCameraObject,
+                          ctx.destinoAncho, ctx.destinoAlto, true);
+            destinoPasada_ = nullptr;
             if (hayResaltado)
                 dibujarResaltado(ctx, view, projection, imagen, ctx.destinoAncho,
                                  ctx.destinoAlto);
@@ -251,7 +261,9 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
         backend.clearScreen(fondoVentana);
     }
 
-    if (!efectosVentana && hayResaltado && backend.available() &&
+    // Con oclusion la escena tambien pasa por un target propio: hace falta
+    // leer su profundidad.
+    if (!efectosVentana && (hayResaltado || oclusionPedida()) && backend.available() &&
         dibujarVentanaConResaltado(ctx, activeCameraObject, camara))
         return;
 
@@ -263,8 +275,14 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
             static_cast<float>(ctx.framebufferHeight),
         radioDifuminado(ctx));
 
+    if (efectosVentana) {
+        destinoPasada_ = pasadaEfectos_->imagenEscena();
+        anchoPasada_ = ctx.framebufferWidth;
+        altoPasada_ = ctx.framebufferHeight;
+    }
     dibujarEscena(ctx, view, projection, activeCameraObject, ctx.framebufferWidth,
                   ctx.framebufferHeight, true);
+    destinoPasada_ = nullptr;
     if (efectosVentana) {
         if (hayResaltado)
             dibujarResaltado(ctx, view, projection, *pasadaEfectos_->imagenEscena(),

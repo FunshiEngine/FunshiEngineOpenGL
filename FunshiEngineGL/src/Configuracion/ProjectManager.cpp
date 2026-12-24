@@ -293,7 +293,8 @@ bool ProjectManager::crearProyectoNuevo(const std::string& nombre,
 
     // Un proyecto nuevo arranca con el descarte de caras traseras (ahorra casi
     // la mitad de los triangulos), el orden de dibujo, los niveles de detalle
-    // automaticos y los cascos de MallaCollider simplificados. Los proyectos
+    // automaticos, el recorte por pedazos de las mallas grandes y los cascos
+    // de MallaCollider simplificados. Los proyectos
     // existentes no tienen este archivo y quedan con los valores por defecto
     // (apagados): se ven y se mueven igual que antes. Si no se puede escribir,
     // el proyecto sirve igual.
@@ -301,6 +302,7 @@ bool ProjectManager::crearProyectoNuevo(const std::string& nombre,
     rendimiento.dibujado.descarteCarasTraseras = true;
     rendimiento.calidad.lodAutomatico = true;
     rendimiento.dibujado.ordenarObjetos = true;
+    rendimiento.dibujado.clusteres = true;
     rendimiento.fisica.cascoSimplificado = true;
     std::string errorRendimiento;
     if (!rendimiento.guardar(

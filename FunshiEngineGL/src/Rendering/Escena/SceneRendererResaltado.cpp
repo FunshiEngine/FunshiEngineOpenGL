@@ -266,7 +266,7 @@ bool SceneRenderer::dibujarVentanaConResaltado(const FrameContext& ctx,
     destinoVentana_->bind();
     backend.setViewport(0, 0, ancho, alto);
     float fondo[3] = {0.f, 0.f, 0.f};
-    if (ctx.apariencia) AparienciaUtil::fondoEfectivo(*ctx.apariencia, fondo);
+    colorFondo(ctx, fondo);
     backend.clearScreen(fondo);
 
     float view[16], projection[16];
@@ -274,7 +274,11 @@ bool SceneRenderer::dibujarVentanaConResaltado(const FrameContext& ctx,
     camara->getProjectionMatrix(
         projection, static_cast<float>(ancho) / static_cast<float>(alto),
         radioDifuminado(ctx));
+    destinoPasada_ = destinoVentana_.get();
+    anchoPasada_ = ancho;
+    altoPasada_ = alto;
     dibujarEscena(ctx, view, projection, activeCameraObject, ancho, alto, true);
+    destinoPasada_ = nullptr;
     dibujarResaltado(ctx, view, projection, *destinoVentana_, ancho, alto);
 
     // Copia a la ventana: un triangulo a pantalla completa, sin mezcla ni

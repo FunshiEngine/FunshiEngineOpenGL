@@ -534,6 +534,21 @@ void estadisticas() {
               j["frame"]["physics"]["broadphasePairs"] == 9 && j["averageFrames"] == 2 &&
               j["totalFrames"] == 2,
           "stats en JSON");
+    CHECK(j["graphics"]["version"] == "0.0" && j["graphics"]["compute"] == false,
+          "sin contexto las capacidades graficas van apagadas");
+    {
+        Rendering::CapacidadesGrafico c;
+        c.versionMayor = 4;
+        c.versionMenor = 6;
+        c.compute = c.drawIndirect = c.multiDraw = c.lecturaAsincrona = true;
+        e.fijarCapacidades(c);
+        const json g = ControlEditor::estadisticasJson(e)["graphics"];
+        CHECK(g["version"] == "4.6" && g["compute"] == true && g["gles"] == false &&
+                  g["asyncReadback"] == true,
+              "las capacidades del contexto salen en stats");
+        e.reiniciar();
+        CHECK(e.capacidades().versionMayor == 4, "reiniciar las estadisticas no borra las capacidades");
+    }
 
     for (int i = 0; i < Estadisticas::kVentana + 5; ++i) e.cerrarCuadro(10.0f);
     CHECK(e.cuadrosEnPromedio() == Estadisticas::kVentana && e.promedio().msCuadro == 10.0f,
