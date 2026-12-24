@@ -47,6 +47,7 @@ enum class AccionEditor : std::uint8_t {
     EliminarSeleccion,
     SeleccionarAnterior,
     SeleccionarTodo,
+    SeleccionMultipleAlternar,
     AlternarInterfazEditor,
     VolverMenuODetener,
     SimulacionIniciar,
@@ -79,7 +80,8 @@ struct CombinacionTecla {
     bool shift = false;
     bool alt = false;
 
-    bool vacia() const noexcept { return tecla.empty(); }
+    bool tieneModificadores() const noexcept { return ctrl || shift || alt; }
+    bool vacia() const noexcept { return tecla.empty() && !ctrl && !shift && !alt; }
 
     bool operator==(const CombinacionTecla& o) const noexcept {
         return tecla == o.tecla && ctrl == o.ctrl && shift == o.shift && alt == o.alt;
@@ -87,11 +89,15 @@ struct CombinacionTecla {
     bool operator!=(const CombinacionTecla& o) const noexcept { return !(*this == o); }
 
     std::string formatear() const {
-        if (tecla.empty()) return "Sin asignar";
+        if (vacia()) return "Sin asignar";
         std::string out;
         if (ctrl) out += "Ctrl+";
         if (shift) out += "Shift+";
         if (alt) out += "Alt+";
+        if (tecla.empty()) {
+            if (!out.empty() && out.back() == '+') out.pop_back();
+            return out;
+        }
         if (tecla.size() == 2 && tecla[0] == 'D' && std::isdigit(static_cast<unsigned char>(tecla[1]))) {
             out.push_back(tecla[1]);
         } else {
@@ -111,6 +117,7 @@ struct MetadatoAccionEditor {
     bool shiftDefecto;
     bool altDefecto;
     bool movimientoContinuo;
+    bool soloModificadores = false;
 };
 
 class MapaAtajosEditor {
@@ -210,9 +217,10 @@ public:
             {AccionEditor::GuardarProyecto, "guardarProyecto", "Guardar proyecto", CategoriaAtajoEditor::Edicion, "S", true, false, false, false},
             {AccionEditor::Deshacer, "deshacer", "Deshacer", CategoriaAtajoEditor::Edicion, "Z", true, false, false, false},
             {AccionEditor::Rehacer, "rehacer", "Rehacer", CategoriaAtajoEditor::Edicion, "Y", true, false, false, false},
-            {AccionEditor::EliminarSeleccion, "eliminarSeleccion", "Eliminar objeto/tiles", CategoriaAtajoEditor::Edicion, "DELETE", false, false, false, false},
-            {AccionEditor::SeleccionarAnterior, "seleccionarAnterior", "Seleccionar objeto anterior", CategoriaAtajoEditor::Edicion, "D", true, false, false, false},
-            {AccionEditor::SeleccionarTodo, "seleccionarTodo", "Seleccionar todos los objetos", CategoriaAtajoEditor::Edicion, "A", true, false, false, false},
+            {AccionEditor::EliminarSeleccion, "eliminarSeleccion", "Eliminar objeto/tiles", CategoriaAtajoEditor::Edicion, "D", true, false, false, false, false},
+            {AccionEditor::SeleccionarAnterior, "seleccionarAnterior", "Seleccionar objeto anterior", CategoriaAtajoEditor::Edicion, "UP", false, false, true, false, false},
+            {AccionEditor::SeleccionarTodo, "seleccionarTodo", "Seleccionar todos los objetos", CategoriaAtajoEditor::Edicion, "A", true, false, false, false, false},
+            {AccionEditor::SeleccionMultipleAlternar, "seleccionMultipleAlternar", "Seleccion multiple: agregar/quitar (clic)", CategoriaAtajoEditor::Edicion, "", true, true, false, false, true},
 
             {AccionEditor::AlternarInterfazEditor, "alternarInterfazEditor", "Mostrar/ocultar paneles del editor", CategoriaAtajoEditor::Interfaz, "E", false, false, false, false},
             {AccionEditor::VolverMenuODetener, "volverMenuODetener", "Menu principal / detener play", CategoriaAtajoEditor::Interfaz, "ESCAPE", false, false, false, false},
@@ -287,9 +295,21 @@ public:
     }
 
     void establecer(AccionEditor accion, CombinacionTecla combinacion) {
+        const auto& meta = metadato(accion);
+        if (meta.soloModificadores) {
+            combinacion.tecla.clear();
+            combinaciones_[static_cast<std::size_t>(accion)] = std::move(combinacion);
+            return;
+        }
         combinacion.tecla = normalizarNombre(combinacion.tecla);
-        if (!combinacion.tecla.empty() && codigoDeNombre(combinacion.tecla) < 0) return;
-        if (metadato(accion).movimientoContinuo) {
+        if (combinacion.tecla.empty()) {
+            combinacion.ctrl = false;
+            combinacion.shift = false;
+            combinacion.alt = false;
+        } else if (codigoDeNombre(combinacion.tecla) < 0) {
+            return;
+        }
+        if (meta.movimientoContinuo) {
             combinacion.ctrl = false;
             combinacion.shift = false;
             combinacion.alt = false;
@@ -306,6 +326,20 @@ public:
         const bool ctrl = (modsGlfw & 0x0002) != 0;
         const bool alt = (modsGlfw & 0x0004) != 0;
         return ctrl == c.ctrl && shift == c.shift && alt == c.alt;
+    }
+
+    // Coincidencia exacta para acciones de solo modificadores (ej. Ctrl+Shift + clic).
+    bool coincideModificadores(AccionEditor accion, bool ctrl, bool shift,
+                               bool alt) const noexcept {
+        const CombinacionTecla& c = obtener(accion);
+        if (c.vacia() || !c.tecla.empty()) return false;
+        return ctrl == c.ctrl && shift == c.shift && alt == c.alt;
+    }
+
+    bool coincideModificadoresGlfw(AccionEditor accion, int modsGlfw) const noexcept {
+        return coincideModificadores(accion, (modsGlfw & 0x0002) != 0,
+                                     (modsGlfw & 0x0001) != 0,
+                                     (modsGlfw & 0x0004) != 0);
     }
 
     // Coincidencia solo de tecla fisica (para movimiento continuo y soltar teclas).

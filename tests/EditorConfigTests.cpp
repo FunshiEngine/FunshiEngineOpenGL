@@ -502,6 +502,22 @@ void seccion09(const std::string& rutaGeneral) {
         CHECK(cfgPerfilesLeido.resolverAtajosActivos().obtener(AccionEditor::CamaraSubir).tecla == "W",
               "tras eliminar perfil personalizado, el proyecto vuelve a heredar global2D");
 
+        // Persistencia JSON de SeleccionMultipleAlternar (solo modificadores).
+        {
+            EditorConfig cfgSel;
+            cfgSel.datos().perfilesAtajos.global3D.establecer(
+                AccionEditor::SeleccionMultipleAlternar,
+                CombinacionTecla{"", true, false, true});
+            cfgSel.guardarGeneral(rutaGeneral);
+            EditorConfig leidoSel;
+            leidoSel.cargarGeneral(rutaGeneral);
+            const auto& c = leidoSel.datos().perfilesAtajos.global3D.obtener(
+                AccionEditor::SeleccionMultipleAlternar);
+            CHECK(c.tecla.empty() && c.ctrl && !c.shift && c.alt &&
+                      c.formatear() == "Ctrl+Alt",
+                  "roundtrip JSON conserva SeleccionMultipleAlternar solo modificadores");
+        }
+
         // Persistencia de SkyboxPreset en Apariencia: roundtrip de los 6 valores,
         // igualdad por campos y tolerancia a valores desconocidos/enteros.
         {

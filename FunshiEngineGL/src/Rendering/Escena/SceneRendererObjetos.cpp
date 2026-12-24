@@ -380,7 +380,12 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
             (collider->estaVisibleEnEscena() || gizmoSeleccionado)) {
             float colorCollider[4] = {0.0f, 1.0f, 0.0f, 1.0f};
             if (ctx.apariencia) {
-                AparienciaUtil::colorColliderEfectivo(*ctx.apariencia, colorCollider);
+                AparienciaUtil::colorColliderEfectivo(
+                    *ctx.apariencia, collider->tieneColorPersonalizado(),
+                    collider->getColor(), colorCollider);
+            } else if (collider->tieneColorPersonalizado()) {
+                const float* propio = collider->getColor();
+                for (int i = 0; i < 4; ++i) colorCollider[i] = propio[i];
             }
             collider->dibujarCollider(colorCollider);
         }

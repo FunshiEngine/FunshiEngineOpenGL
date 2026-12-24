@@ -164,6 +164,7 @@ void TreeFilesInterface::prepararFiltro() {
         });
         cantidades_[elemento] = cantidad;
         if (!filtrando) return false;
+        if (pos == arbolDeArchivos->rootOfTree()) return hijoVisible;
         const bool coincide = Busqueda::coincide(elemento->getPathName(), filtro_);
         if (coincide) algunaCoincidencia = true;
         if (coincide || hijoVisible) visibles_.insert(elemento);
@@ -171,6 +172,17 @@ void TreeFilesInterface::prepararFiltro() {
     };
     visitar(arbolDeArchivos->rootOfTree());
     sinResultados_ = filtrando && !algunaCoincidencia;
+}
+
+std::string TreeFilesInterface::etiquetaCarpeta(Carpeta* carpeta) const {
+    if (!carpeta) return {};
+    if (arbolDeArchivos && !arbolDeArchivos->isEmpty()) {
+        if (Position<File*>* raizPos = arbolDeArchivos->rootOfTree();
+            raizPos && raizPos->getElement() == carpeta && fileManager) {
+            return fileManager->getDisplayRootName();
+        }
+    }
+    return carpeta->getPathName();
 }
 
 // Soltar un "ARCHIVO_PATH" (grid u otro origen) sobre la carpeta lo MUEVE a
@@ -184,7 +196,8 @@ void TreeFilesInterface::prepararFiltro() {
 void TreeFilesInterface::destinoSoltar(Carpeta* carpeta) {
     if (const ImGuiPayload* arrastre = ImGui::GetDragDropPayload()) {
         if (strcmp(arrastre->DataType, "ARCHIVO_PATH") == 0 && ImGui::IsItemHovered()) {
-            ImGui::SetTooltip(Localizacion::tr(Texto::MoverA), carpeta->getPathName().c_str());
+            const std::string etiqueta = etiquetaCarpeta(carpeta);
+            ImGui::SetTooltip(Localizacion::tr(Texto::MoverA), etiqueta.c_str());
         }
     }
     if (ImGui::BeginDragDropTarget()) {
@@ -200,7 +213,8 @@ void TreeFilesInterface::destinoSoltar(Carpeta* carpeta) {
 
 void TreeFilesInterface::menuCarpeta(Carpeta* folderRoot) {
     if (!ImGui::BeginPopupContextItem("MenuContextualCarpeta")) return;
-    ImGui::Text(Localizacion::tr(Texto::Carpeta), folderRoot->getPathName().c_str());
+    const std::string etiqueta = etiquetaCarpeta(folderRoot);
+    ImGui::Text(Localizacion::tr(Texto::Carpeta), etiqueta.c_str());
     ImGui::Separator();
     const bool esRaiz = (arbolDeArchivos && !arbolDeArchivos->isEmpty() &&
                          folderRoot == arbolDeArchivos->rootOfTree()->getElement());
@@ -298,7 +312,8 @@ void TreeFilesInterface::dibujarMenuCrear() {
     if (!destino && arbolDeArchivos && !arbolDeArchivos->isEmpty())
         destino = dynamic_cast<Carpeta*>(arbolDeArchivos->rootOfTree()->getElement());
     if (destino) {
-        ImGui::TextDisabled(Localizacion::tr(Texto::Carpeta), destino->getPathName().c_str());
+        const std::string etiqueta = etiquetaCarpeta(destino);
+        ImGui::TextDisabled(Localizacion::tr(Texto::Carpeta), etiqueta.c_str());
         ImGui::Separator();
     }
     if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevaCarpeta).c_str(), nullptr, false,
@@ -502,8 +517,9 @@ void TreeFilesInterface::contentGUI() {
         if (iconosGUI) opciones.icono = iconosGUI->getIconoCarpeta();
         opciones.hastaAbajo = true;
         ImGui::PushID("raiz");
+        const std::string etiquetaRaiz = etiquetaCarpeta(raiz);
         const Widgets::ResultadoCaja caja =
-            Widgets::comenzarCaja(raiz->getPathName().c_str(), "caja", opciones);
+            Widgets::comenzarCaja(etiquetaRaiz.c_str(), "caja", opciones);
         // La cabecera recibe lo que se suelta (se mueve a la raiz) y tiene el
         // menu de la carpeta, tambien desde los tres puntos.
         destinoSoltar(raiz);

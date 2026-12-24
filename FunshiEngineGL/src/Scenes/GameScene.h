@@ -58,6 +58,7 @@ class GameObject;
 class GestorCamarasEscena;
 class GizmoController;
 class GUIManager;
+class MapaAtajosEditor;
 class PhysicsEngine;
 class PreviewMaterial;
 class PropiedadesEscena;
@@ -135,6 +136,9 @@ private:
     bool modoJuego = false;
     bool simulacionEraModoJuego_ = false;
     bool resetSimulacionPendiente = false;
+    size_t tamUndoAntesDeSimulacion_ = 0;
+    const void* ultimoUndoAntesDeSimulacion_ = nullptr;
+    bool marcaUndoSimulacionValida_ = false;
     int camaraActivaAlIniciar = -1;
     std::string directorioEscena_;
     std::string rutaEscenaTxt_;
@@ -282,6 +286,7 @@ public:
     void gameScene();
 
     void setGizmoOperation(OperacionGizmo operation);
+    void setProveedorAtajos(std::function<const MapaAtajosEditor*()> proveedor);
     OperacionGizmo getGizmoOperation() const;
     bool isGizmoGlobal() const noexcept;
     void setGizmoGlobal(bool global) noexcept;
@@ -312,6 +317,7 @@ public:
 
     void toggleEditorInterfaces();
     void setMenuActivo(bool activo) noexcept;
+    void habilitarEditorInmediato() noexcept;
     bool isEditorActivo() const;
     bool isEditorGUIVisible() const noexcept;
     float alphaEditorGUI() const noexcept;

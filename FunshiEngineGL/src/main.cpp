@@ -161,10 +161,16 @@ static int EjecutarMotor(int argc, char* argv[])
         };
         menuBarEscena->setAccionesEditor(std::move(acciones));
     }
-    // Boton "+" de la Jerarquia: las mismas acciones que el menu Objeto.
-    if (SceneSelectedInterface* jerarquia = managerOfGUI->getSelecteableGUI())
+    // Boton "+" de la Jerarquia y atajos configurables compartidos.
+    auto proveedorAtajos = [input]() -> const MapaAtajosEditor* {
+        return &input->getMapaAtajos();
+    };
+    if (SceneSelectedInterface* jerarquia = managerOfGUI->getSelecteableGUI()) {
         jerarquia->setAccionesCrear([scene] { scene->crearObjetoSimple(); },
                                     [scene] { scene->agregarCamaraEnVistaActiva(); });
+        jerarquia->setProveedorAtajos(proveedorAtajos);
+    }
+    scene->setProveedorAtajos(proveedorAtajos);
     Time::start();
 
     // Resolucion de la raiz de datos y recuperacion de datos previos. Va antes
@@ -323,6 +329,7 @@ static int EjecutarMotor(int argc, char* argv[])
         // al entrar en el bucle principal. Forzamos modo Playing.
         appStateMachine.transitionTo(ApplicationState::Playing);
         scene->setModoJuego(true);
+        input->setModoSoloJuego(true);
     }
 
     

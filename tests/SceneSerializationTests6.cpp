@@ -105,6 +105,39 @@ void opcionesDeRenderYFisicaSePersisten() {
           "la visibilidad del collider se conserva al serializar");
     CHECK(std::abs(colliderRecuperado.getRadio() - 2.0f) < 0.001f,
           "el formato nuevo conserva tambien el radio del collider");
+    CHECK(!colliderRecuperado.tieneColorPersonalizado(),
+          "un collider sin color personalizado deserializa con color global");
+
+    // Color personalizado (COL2 v2) en EsfereCollider y CubeCollider (preservando halfExtents).
+    {
+        const fs::path archivoCuboColor = carpetaDir.ruta() / "cube-color.bin";
+        Transform tCubo;
+        CubeCollider cubo(1.5f, &tCubo);
+        cubo.setHalfExtents(1.2f, 2.4f, 3.6f);
+        cubo.setVisibleEnEscena(true);
+        cubo.setColorPersonalizado(true);
+        cubo.setColor(0.9f, 0.2f, 0.4f, 0.75f);
+        {
+            std::ofstream salida(archivoCuboColor, std::ios::binary);
+            cubo.saveComponent(&salida);
+        }
+        Transform tCuboRec;
+        CubeCollider cuboRec(1.0f, &tCuboRec);
+        {
+            std::ifstream entrada(archivoCuboColor, std::ios::binary);
+            cuboRec.loadComponent(&entrada);
+        }
+        CHECK(cuboRec.tieneColorPersonalizado() &&
+                  std::abs(cuboRec.getColor()[0] - 0.9f) < 1e-3f &&
+                  std::abs(cuboRec.getColor()[1] - 0.2f) < 1e-3f &&
+                  std::abs(cuboRec.getColor()[2] - 0.4f) < 1e-3f &&
+                  std::abs(cuboRec.getColor()[3] - 0.75f) < 1e-3f,
+              "CubeCollider conserva color personalizado RGBA en COL2 v2");
+        CHECK(std::abs(cuboRec.getHalfExtents()[0] - 1.2f) < 1e-3f &&
+                  std::abs(cuboRec.getHalfExtents()[1] - 2.4f) < 1e-3f &&
+                  std::abs(cuboRec.getHalfExtents()[2] - 3.6f) < 1e-3f,
+              "CubeCollider conserva halfExtents tras bloque COL2 v2");
+    }
 
     const fs::path archivoColliderLegacy =
         carpetaDir.ruta() / "collider-legacy.bin";

@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SettingsColliderTerreno.h"
+#include "SettingsColliderVisual.h"
 
 #include <typeinfo>
 
@@ -50,9 +51,7 @@ Component* SettingsColliderTerreno::getComponent() { return collider_; }
 
 void SettingsColliderTerreno::showDataComponent() {
     if (!collider_) return;
-    bool visible = collider_->estaVisibleEnEscena();
-    if (Widgets::casilla(Localizacion::tr(Texto::VisibleEnEscena), &visible))
-        collider_->setVisibleEnEscena(visible);
+    SettingsColliderVisual::dibujar(collider_);
     // Texto de ayuda en gris, a todo el ancho de la caja.
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     ImGui::TextWrapped("%s", Localizacion::tr(Texto::TerrenoColliderInfo));

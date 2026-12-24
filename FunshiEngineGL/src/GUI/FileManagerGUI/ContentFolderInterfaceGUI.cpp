@@ -485,7 +485,7 @@ void ContentFolderInterface::dibujarBarra(FileSelection* sel) {
         std::max(Ui::px(80.0f), disponible - anchoBuscar - anchoTamano - separacion * 2.0f);
 
     const std::vector<MigasRuta::Parte> partes =
-        MigasRuta::partes(fileManager->getPathProyect(), nombreRaiz, actual);
+        MigasRuta::partes(fileManager->getPathProyect(), fileManager->getDisplayRootName(), actual);
     std::vector<const char*> nombres;
     nombres.reserve(partes.size());
     for (const MigasRuta::Parte& parte : partes) nombres.push_back(parte.nombre.c_str());

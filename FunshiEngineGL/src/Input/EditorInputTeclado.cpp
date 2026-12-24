@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "EditorInputDetalle.h"
+#include "../Comandos/ComandoAgrupado.h"
 #include "../GUI/SceneGUI/SeleccionArbol.h"
 #include "../Localizacion/Localizacion.h"
 #include "../Scenes/Editor/HerramientaTilemap.h"
@@ -28,6 +29,7 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
     (void)scancode;
     (void)mods;
     if (scene) scene->registrarTeclaScript(key, action);
+    if (modoSoloJuego_) return;
 
     if (mapaAtajos_.coincide(AccionEditor::VolverMenuODetener, key, mods) &&
         action == GLFW_PRESS) {
@@ -40,12 +42,11 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
                                   std::string("la interfaz tiene el teclado (") +
                                       motivoCaptura() + ")");
         } else if (dentroDelEditor()) {
-            // La regla vive en el orquestador de estados de GUI: en el editor
-            // vuelve al menu y durante el play detiene la simulacion y deja el
-            // editor (el menu queda para el Escape siguiente). El reflejo sobre
-            // la escena (start y pausa) lo hace main en el bucle, igual que con
-            // F5/F6/F7 y con los controles del menu.
+            const bool estabaSimulando = orquestador && orquestador->enSimulacion();
             if (orquestador) orquestador->manejarTeclaEscape();
+            if (estabaSimulando && (!orquestador || !orquestador->enSimulacion())) {
+                limpiarNavegacionTransitoria();
+            }
         } else {
             trazarTeclaDescartada("Escape",
                                   "la aplicacion no esta en edicion");
@@ -103,16 +104,18 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
         return;
     }
 
-    // Supr (configurable): borrado rapido del seleccionado (o seleccion
-    // multiple), sin dialogo de confirmacion. Va por BorrarObjetoComando.
-    if (mapaAtajos_.coincide(AccionEditor::EliminarSeleccion, key, mods) &&
+    // Ctrl+D (configurable) o Supr sin modificadores: borrado rapido del
+    // seleccionado (o grupo seleccionado en un solo ComandoAgrupado).
+    const bool esSuprSecundario = (key == GLFW_KEY_DELETE && mods == 0);
+    if ((mapaAtajos_.coincide(AccionEditor::EliminarSeleccion, key, mods) ||
+         esSuprSecundario) &&
         action == GLFW_PRESS) {
         if (enEspacioEscena() && !AtajosEditor::cedeAlCampoDeTexto(capturaTeclado()))
             eliminarSeleccion();
         return;
     }
 
-    // Ctrl+D (configurable): sube la seleccion al objeto visible anterior en
+    // Alt+Up (configurable): sube la seleccion al objeto visible anterior en
     // la jerarquia (admite repeticion al mantener pulsado).
     if (mapaAtajos_.coincide(AccionEditor::SeleccionarAnterior, key, mods) &&
         (action == GLFW_PRESS || action == GLFW_REPEAT)) {
@@ -147,7 +150,11 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
                                    : mapaAtajos_.coincide(AccionEditor::SimulacionPausar, key, mods)
                                          ? OrquestadorEstadoGUI::TeclaSimulacion::Pausa
                                          : OrquestadorEstadoGUI::TeclaSimulacion::Stop;
+            const bool estabaSimulando = orquestador->enSimulacion();
             orquestador->manejarTeclaSimulacion(tecla);
+            if (estabaSimulando && !orquestador->enSimulacion()) {
+                limpiarNavegacionTransitoria();
+            }
             aplicarModoCursor(window);
         }
         return;
@@ -371,10 +378,12 @@ void EditorInput::eliminarSeleccion() {
                 Localizacion::formato(Texto::EliminadoConDeshacer, nombre.c_str()));
         } else {
             const std::size_t cantidad = objetivos.size();
+            auto grupo = std::make_unique<ComandoAgrupado>("Eliminar objetos");
             for (GameObject* obj : objetivos) {
-                ec->getGestorComandos()->ejecutar(
+                grupo->agregar(
                     std::make_unique<BorrarObjetoComando>(ec, obj, registro));
             }
+            ec->getGestorComandos()->ejecutar(std::move(grupo));
             const std::string resumen = std::to_string(cantidad);
             scene->mostrarMensaje(
                 Localizacion::formato(Texto::EliminadoConDeshacer, resumen.c_str()));
