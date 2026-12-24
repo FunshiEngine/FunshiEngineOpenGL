@@ -247,6 +247,32 @@ bool OpenGL3Backend::soportaInstanciado() const {
     return GLFuncs::instanciadoDisponible();
 }
 
+void OpenGL3Backend::drawMeshRangos(Handle mesh, const unsigned int* inicios,
+                                    const unsigned int* cantidades, unsigned int rangos) {
+    if (rangos == 0) return;
+    const auto it = meshes_.find(mesh);
+    if (rangos == 1 || !GLFuncs::pfnMultiDrawElements || it == meshes_.end()) {
+        IRenderBackend::drawMeshRangos(mesh, inicios, cantidades, rangos);
+        return;
+    }
+    const GpuMesh& g = it->second;
+    GLFuncs::pfnBindVertexArray(g.vao);
+    if (g.buffers[5] != 0) GLFuncs::pfnBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g.buffers[5]);
+    rangosCantidades_.resize(rangos);
+    rangosDesplazamientos_.resize(rangos);
+    unsigned int triangulos = 0;
+    for (unsigned int i = 0; i < rangos; ++i) {
+        rangosCantidades_[i] = static_cast<GLsizei>(cantidades[i]);
+        rangosDesplazamientos_[i] = reinterpret_cast<const void*>(
+            static_cast<std::uintptr_t>(inicios[i]) * sizeof(unsigned int));
+        triangulos += cantidades[i] / 3u;
+    }
+    GLFuncs::pfnMultiDrawElements(GL_TRIANGLES, rangosCantidades_.data(), GL_UNSIGNED_INT,
+                                  rangosDesplazamientos_.data(), static_cast<GLsizei>(rangos));
+    Rendering::Estadisticas::global().registrarDibujo(triangulos);
+    GLFuncs::pfnBindVertexArray(0);
+}
+
 void OpenGL3Backend::drawMeshInstanced(Handle mesh, const float* modelos,
                                        unsigned int cantidad, unsigned int firstIndex,
                                        unsigned int indexCount) {

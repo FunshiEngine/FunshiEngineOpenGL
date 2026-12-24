@@ -225,6 +225,7 @@ void testCajaEnElMundo();
 void testDistanciaYTamano();
 void testOrdenDeDibujo();
 void testAgruparInstancias();
+void testOclusionHiZ();
 void testFirmaMaterial();
 void testCacheSombras();
 void testTopesSombrasProyecto();
@@ -260,6 +261,7 @@ int main() {
     testDistanciaYTamano();
     testOrdenDeDibujo();
     testAgruparInstancias();
+    testOclusionHiZ();
     testFirmaMaterial();
     testCacheSombras();
     testTopesSombrasProyecto();

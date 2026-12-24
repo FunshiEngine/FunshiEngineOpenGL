@@ -19,6 +19,7 @@
 #ifndef ESTADISTICASCUADRO_H
 #define ESTADISTICASCUADRO_H
 
+#include "../Backend/CapacidadesGrafico.h"
 #include <array>
 #include <cstdint>
 
@@ -28,7 +29,7 @@
 // el comando `stats` del canal de control.
 namespace Rendering {
 
-enum class MotivoDescarte : int { Frustum = 0, Distancia, Tamano, Cantidad };
+enum class MotivoDescarte : int { Frustum = 0, Distancia, Tamano, Oclusion, Cantidad };
 
 struct EstadisticasFisica {
     int cuerposActivos = 0;
@@ -44,6 +45,9 @@ struct EstadisticasCuadro {
     std::uint32_t objetosDibujados = 0;
     std::array<std::uint32_t, static_cast<int>(MotivoDescarte::Cantidad)> descartados{};
     std::uint32_t instancias = 0;
+    // Pedazos de mallas grandes (dibujado.clusteres) dibujados y descartados.
+    std::uint32_t clusteresDibujados = 0;
+    std::uint32_t clusteresDescartados = 0;
     std::uint32_t mapasSombra = 0;
     // Pasadas que no hizo falta dibujar: el mapa del cuadro anterior servia.
     std::uint32_t mapasSombraReutilizados = 0;
@@ -80,6 +84,10 @@ public:
     void registrarObjetoDibujado(std::uint32_t n = 1) noexcept { actual_.objetosDibujados += n; }
     void registrarDescarte(MotivoDescarte motivo) noexcept;
     void registrarInstancias(std::uint32_t n) noexcept { actual_.instancias += n; }
+    void registrarClusteres(std::uint32_t dibujados, std::uint32_t descartados) noexcept {
+        actual_.clusteresDibujados += dibujados;
+        actual_.clusteresDescartados += descartados;
+    }
     // Una pasada de profundidad (un mapa, o una cara de un cubemap).
     void registrarMapaSombra() noexcept { ++actual_.mapasSombra; }
     void registrarMapaSombraReutilizado(std::uint32_t pasadas = 1) noexcept {
@@ -89,6 +97,9 @@ public:
     void sumarMsDibujo(float ms) noexcept { actual_.msDibujo += ms; }
     void sumarMsFisica(float ms) noexcept { actual_.msFisica += ms; }
     void fijarFisica(const EstadisticasFisica& f) noexcept { actual_.fisica = f; }
+    // Lo que ofrece el contexto grafico (se fija al crearlo; reiniciar no lo borra).
+    void fijarCapacidades(const CapacidadesGrafico& c) noexcept { capacidades_ = c; }
+    const CapacidadesGrafico& capacidades() const noexcept { return capacidades_; }
 
     const EstadisticasCuadro& ultimo() const noexcept { return ultimo_; }
     // Promedio de los ultimos kVentana cuadros (o de los que haya).
@@ -108,6 +119,7 @@ private:
     int cantidad_ = 0;
     int pasadaEscena_ = 0;
     std::uint64_t totales_ = 0;
+    CapacidadesGrafico capacidades_;
 };
 
 // Mide el tiempo de un bloque y lo suma al dibujo o a la fisica.

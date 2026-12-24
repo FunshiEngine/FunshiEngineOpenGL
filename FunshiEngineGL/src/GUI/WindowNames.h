@@ -39,6 +39,7 @@ inline constexpr const char* EditorTexto    = "EditorTexto";
 inline constexpr const char* CameraList     = "Camaras";
 inline constexpr const char* InputActions   = "ControlesJuego";
 inline constexpr const char* Rendimiento    = "Rendimiento";
+inline constexpr const char* Git            = "Git";
 inline constexpr const char* VistaInterfaz  = "Vista de interfaz";
 inline constexpr const char* AnimacionesParticulas = "Animaciones y Particulas";
 inline constexpr const char* Escenas        = "Escenas";

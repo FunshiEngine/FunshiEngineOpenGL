@@ -285,6 +285,10 @@ puede dibujar aristas.
 
 **Rendimiento del proyecto** (menú Proyecto) junta los interruptores de rendimiento del juego: un perfil (bajo, medio, alto o personalizado) y casillas de dibujado (descartar lo que queda fuera de la cámara o lejos, tamaño mínimo en pantalla, caras traseras, instanciado, lote estático, oclusión), calidad (niveles de detalle, partículas a lo lejos, animaciones fuera de cámara), sombras (distancia, reutilizar las sombras que no cambiaron, resolución máxima) y física (pasos por segundo, subpasos, suavizado, dormir cuerpos quietos). **Guardar** escribe `Memory/Rendimiento.json`, que la exportación copia junto al juego. Sin ese archivo el juego se comporta como siempre. Las opciones que el motor todavía no aplica dicen «todavía sin efecto».
 
+**Recortar mallas grandes por pedazos** viene prendida en los proyectos nuevos. La **oclusión** (apagada por defecto) no dibuja los objetos que quedan detrás de otros: usa la profundidad de un cuadro anterior, reducida a una imagen chica, y necesita **Ordenar objetos** o el instanciado. Si la cámara gira o se mueve rápido no descarta nada hasta el cuadro siguiente; un objeto que aparece de golpe puede tardar un cuadro. Lo descartado se cuenta en las estadísticas como `occlusion`.
+
+**Recortar mallas grandes por pedazos** parte cada malla de más de 8192 triángulos (sin huesos) en pedazos de hasta 124 triángulos y dibuja solo los que se ven: los que quedan fuera de la cámara, de espaldas (con las caras traseras descartadas) o tapados (con la oclusión) no se mandan. No se aplica a las copias dibujadas con instanciado ni a los niveles de detalle simplificados. Las estadísticas lo cuentan en `clusters`.
+
 **Caras traseras**: con la casilla prendida no se dibujan las caras de atrás de los modelos (casi la mitad de los triángulos). Los proyectos nuevos la traen prendida y los existentes apagada, así se siguen viendo igual. Un material con **Doble cara** (casilla del Material) dibuja sus dos caras igual: sirve para hojas, telas o planos que se ven de los dos lados. Si un modelo tiene las caras invertidas (se vería por dentro), la consola lo avisa al cargarlo. **Ordenar los objetos al dibujar** dibuja primero lo cercano, agrupado por material, y deja los objetos transparentes para el final, de atrás hacia adelante: los transparentes se ven bien a través de otros y cada píxel se pinta menos veces. También viene prendida en los proyectos nuevos. **Instanciado** (prendido por defecto) dibuja en una sola llamada todas las copias visibles de un mismo modelo con materiales de iguales valores: mil cajas iguales cuestan casi lo que una. No se usa con modelos animados por huesos, objetos transparentes ni con el objeto seleccionado. **Reutilizar las sombras que no cambiaron** (prendido por defecto) no vuelve a dibujar el mapa de sombra de una luz si ni la luz ni nada de lo que proyecta sombra dentro de su alcance cambió desde el cuadro anterior: se ve igual y la escena quieta casi no gasta en sombras. Un modelo animado por huesos dentro del alcance hace que esa luz se dibuje siempre. **Generar niveles de detalle automáticos** (prendido en los proyectos nuevos, dentro de Niveles de detalle) simplifica al cargarlas las mallas de más de 512 triángulos: un objeto que se ve chico en pantalla dibuja la mitad, un cuarto o un octavo de los triángulos. El **sesgo** más alto baja el detalle antes. El objeto seleccionado siempre se dibuja completo.
 
 | Tecla / accion | Funcion |
@@ -981,6 +985,14 @@ Detalles que conviene saber:
 - Un RigidBody que usa capa, CCD o no puede dormir se guarda en un formato
   nuevo que las versiones anteriores del motor no leen; uno que no usa nada de
   esto se guarda igual que antes.
+- **Desde los scripts** (servicios v29): `raycastCapas(...)` es como `raycast`
+  pero solo toca las capas de una máscara (`mascaraDeCapa("Enemigos") |
+  mascaraDeCapa("Paredes")`); `cuerpoDormido(objeto)` y
+  `despertarCuerpo(objeto)` leen y cortan el reposo; el evento **PasoFijo**
+  (`alPasoFijo` en C++, `Eventos.alPasoFijo` en Java/Kotlin) corre en cada
+  subpaso de la física, para fuerzas que no dependan de los cuadros por segundo;
+  `calidadPerfil()` y `calidadFijarPerfil("bajo")` cambian el perfil de
+  calidad mientras dura la partida (no se guarda en el proyecto).
 - Mientras se manipula el gizmo, `stepSimulation` se pausa (la gravedad podria
   "eyectar" el objeto); al soltar, la simulacion sigue.
 - Gizmo dedicado de fisica para el collider activo.
@@ -1102,6 +1114,19 @@ estructura la jerarquia y se serializa (id 0).
 > el formato binario de un componente, las escenas viejas pueden leer campos
 > truncados con seguridad (los lectores acotan con `std::min`), pero el valor
 > largo se pierde.
+
+### Guardar el proyecto en git
+
+**Archivo > Git del proyecto** guarda versiones del proyecto con el git del sistema y lo sube a GitHub. Si git no está instalado, la ventana lo dice (se instala desde git-scm.com).
+
+- **Activar git en el proyecto** crea el repositorio en la carpeta del proyecto (rama `main`) con un `.gitignore` que deja afuera lo de la sesión del editor (`Memory/Diagnosticos`, `Memory/papelera`, `imgui.ini`, el historial de deshacer y las capturas) y un `.gitattributes` que marca escenas e imágenes como binarias. Las escenas (`Memory/Binarios`), los scripts y los assets entran al repositorio.
+- La primera vez pide un **nombre y un correo** para firmar los guardados; se guardan solo en ese proyecto.
+- **Guardar versión** guarda la escena y el proyecto (como Ctrl+S) y después todos los cambios en git con el mensaje escrito.
+- **Conectar con GitHub**: con [GitHub CLI](https://cli.github.com) (`gh`) y la sesión iniciada, **Crear repositorio en GitHub** lo crea con el nombre del proyecto (privado por defecto), lo conecta y sube todo. Sin `gh`, se crea un repositorio vacío en la web y se pega su dirección (`https://github.com/usuario/juego.git` o `git@github.com:usuario/juego.git`).
+- **Subir** y **Traer cambios** usan las credenciales de git de siempre (el ayudante de credenciales del sistema o las llaves SSH): el motor no guarda claves y rechaza una dirección con usuario y clave adentro. Traer solo acepta cambios que no se mezclan con los propios; después hay que volver a abrir el proyecto.
+- Con el juego corriendo en el editor no se guarda ni se trae nada.
+
+Los proyectos con muchos assets grandes crecen rápido en git; para esos conviene [Git LFS](https://git-lfs.com).
 
 ### 10.1 Exportar juego (distribucion standalone)
 
@@ -1732,6 +1757,10 @@ Misma convencion APPEND-ONLY con `servicios->version` al final.
 | `servicios->efectoPantalla(ruta)` (v28) | `float (const char*)` | intensidad actual del efecto (0 si no esta prendido) |
 | `servicios->fijarParametroEfectoPantalla(ruta,indice,valor)` (v28) | `bool (const char*, int, float)` | fija `uParametros[indice]` (0 a 3) del efecto; se guarda aunque el efecto todavia no este prendido |
 | `servicios->quitarEfectosPantalla()` (v28) | `void ()` | apaga todos los efectos de los scripts |
+| `servicios->raycastCapas(ox,oy,oz,dx,dy,dz,alcance,mascara,...)` (v29) | `bool (float×7, unsigned, float*×7, void**)` | como `raycast`, pero solo contra las capas de la máscara (bit 0 = capa 0) |
+| `servicios->mascaraDeCapa(nombre)` (v29) | `unsigned (const char*)` | bit de la capa con ese nombre (0 si no existe) |
+| `servicios->cuerpoDormido(objeto)` / `despertarCuerpo(objeto)` (v29) | `bool (const void*)` / `bool (void*)` | si el RigidBody está en reposo / lo despierta (`false` sin RigidBody) |
+| `servicios->calidadPerfil()` / `calidadFijarPerfil(perfil)` (v29) | `const char* ()` / `bool (const char*)` | perfil de calidad vigente (`"bajo"`, `"medio"`, `"alto"`, `"personalizado"`) / aplica uno solo en memoria |
 
 Los deltas del mouse se acumulan durante el frame y se reinician al avanzar al
 siguiente. Se capturan en Juego y cuando el cursor esta bloqueado durante
@@ -1925,6 +1954,7 @@ Las posiciones consultadas o fijadas por `Nativo.posicionX/Y/Z` y
 | Interfaces web (HUD) | `Nativo.interfazDeObjeto(nombre)` (handle opaco, `0` si no existe), `Nativo.interfazActiva(iface)`, `Nativo.interfazEstablecerActiva(iface, activa)`, `Nativo.interfazEstablecerEstado(iface, json)`, `Nativo.interfazEstablecerValor(iface, ruta, valorJson)`, `Nativo.interfazValor(iface, ruta)` (texto JSON o `null`) |
 | Interfaz nativa (HUD del motor) | `Nativo.interfazNativaDeObjeto(nombre)` (handle opaco, `0` si no existe), `Nativo.interfazNativaVisible(iface)`, `Nativo.interfazNativaEstablecerVisible(iface, visible)`, `Nativo.interfazNativaEstablecerTexto(iface, id, texto)`, `Nativo.interfazNativaEstablecerVisibleWidget(iface, id, visible)`, `Nativo.interfazNativaBotonPulsado(iface, id)` (`true` si ese boton se pulso en este frame) |
 | Efectos de pantalla (v28) | `Nativo.fijarEfectoPantalla(ruta, intensidad, segundos)` (ruta del shader, intensidad y segundos; ver seccion 22), `Nativo.efectoPantalla(ruta)`, `Nativo.fijarParametroEfectoPantalla(ruta, indice, valor)`, `Nativo.quitarEfectosPantalla()` |
+| Capas, reposo y calidad (v29) | `Nativo.raycastCapas(ox, oy, oz, dx, dy, dz, alcance, mascara)` (distancia o `-1`), `Nativo.mascaraDeCapa(nombre)`, `Nativo.cuerpoDormido(objeto)`, `Nativo.despertarCuerpo(objeto)`, `Nativo.calidadPerfil()`, `Nativo.calidadFijarPerfil(perfil)`; paso fijo con `Eventos.alPasoFijo(s -> ...)` |
 | Teclado | `Nativo.teclaSostiene`, `teclaPresionada`, `teclaSoltada` |
 | Mouse | `Nativo.deltaMouseX`, `Nativo.deltaMouseY` (pixeles por frame) |
 

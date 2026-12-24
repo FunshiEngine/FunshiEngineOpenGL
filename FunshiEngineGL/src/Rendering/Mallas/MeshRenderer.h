@@ -30,12 +30,14 @@
 
 #include "../../Iluminacion/LightSystem.h"
 #include "../Sombras/MapaSombras.h"
+#include "Clusteres.h"
 #include "NivelesDetalle.h"
 
 class ShaderProgram;
 
 namespace Rendering {
 class GestorShaders;
+struct VistaClusteres;
 }  // namespace Rendering
 class MeshGPU;
 class TextureGL;
@@ -120,6 +122,13 @@ public:
     // no llega al fundido del horizonte, las regiones opacas se dibujan sin
     // mezcla (el resultado es el mismo y la GPU trabaja menos). < 0 = no se
     // sabe: se mezcla siempre.
+    // Camara de la pasada principal para recortar por pedazos las mallas
+    // grandes (dibujado.clusteres); nulo fuera de esa pasada. La vista tiene
+    // que vivir mientras este fijada.
+    void fijarVistaClusteres(const Rendering::VistaClusteres* vista) noexcept {
+        vistaClusteres_ = vista;
+    }
+
     bool intentarRenderMesh(GameObject* contexto, const Mesh* mesh,
                             const float modelo[16], const float view[16],
                             const float projection[16], float deltaTime,
@@ -233,6 +242,11 @@ private:
     // Niveles de detalle de cada malla subida con ellos (calidad.lodAutomatico).
     // Sin entrada: la malla se subio sin niveles.
     std::unordered_map<std::uint64_t, std::vector<Rendering::NivelDetalle>> nivelesGpu_;
+    // Clusteres por region de cada malla subida con dibujado.clusteres (vacio
+    // si la malla es chica o tiene huesos). Sin entrada: se subio sin armarlos.
+    std::unordered_map<std::uint64_t, std::vector<std::vector<Rendering::Cluster>>> clusteresGpu_;
+    const Rendering::VistaClusteres* vistaClusteres_ = nullptr;
+    std::vector<bool> visiblesClusteres_;
     std::unordered_map<std::uint64_t, TexturaCache> gpuTexturas_;
     // Paths de textura que ya fallaron al cargar: no se reintentan por frame.
     std::unordered_set<std::string> texturasFallidas_;
@@ -289,6 +303,15 @@ private:
     // Sube la malla a GPU (cache por identidad de la malla) y la devuelve.
     // nullptr si la malla no se puede dibujar.
     const MeshGPU* obtenerGpu(const Mesh* mesh);
+    // Clusteres de la region `region` si esta malla se recorta en esta
+    // pasada (vista fijada, interruptor prendido, sin instanciado ni nivel de
+    // detalle); nulo si se dibuja entera.
+    const std::vector<Rendering::Cluster>* clusteresDeRegion(const Mesh* mesh,
+                                                             std::size_t region) const;
+    // Dibuja solo los clusteres visibles de un rango (los de una region).
+    void dibujarRecortado(const MeshGPU& gpu, const std::vector<Rendering::Cluster>& clusteres,
+                          const GameObject* contexto, const float modelo[16],
+                          const IMaterial* material, unsigned int inicio, unsigned int cantidad);
     // Resuelve los 4 slots de textura del material (difusa/especular/emision/
     // normal) contra el TextureManager inyectado y enlaza las unidades de
     // sampleo correspondientes. La normal exige que la malla tenga tangentes.

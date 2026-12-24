@@ -281,6 +281,9 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
                 gpu->draw(r.inicio, r.cantidad);
         } else if (instanciado) {
             gpu->drawInstanciado(modelosInstancias, cantidadInstancias);
+        } else if (const auto* clusteres = clusteresDeRegion(mesh, 0)) {
+            dibujarRecortado(*gpu, *clusteres, contexto, modelo, material, 0u,
+                             static_cast<unsigned int>(mesh->indices.size()));
         } else {
             gpu->draw();
         }
@@ -299,9 +302,14 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
             enlazarTexturasSombra();
             carasDe(material);
             mezclaDe(material);
+            const std::vector<Rendering::Cluster>* clusteres =
+                (instanciado || rangos) ? nullptr : clusteresDeRegion(mesh, i);
             if (instanciado)
                 gpu->drawInstanciado(modelosInstancias, cantidadInstancias, region.inicio,
                                      region.cantidad);
+            else if (clusteres)
+                dibujarRecortado(*gpu, *clusteres, contexto, modelo, material, region.inicio,
+                                 region.cantidad);
             else
                 gpu->draw(region.inicio, region.cantidad);
         }
@@ -322,11 +330,14 @@ const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
     const std::uint64_t idMesh = mesh->idInstancia;
     const auto& calidad = ConfigRendimiento::actual().calidad;
     const bool conNiveles = calidad.lod && calidad.lodAutomatico;
+    const bool conClusteres = ConfigRendimiento::actual().dibujado.clusteres;
     auto it = gpu_.find(idMesh);
     if (it != gpu_.end()) {
-        // Se prendieron los niveles automaticos despues de subirla: se vuelve
-        // a subir con ellos.
-        if (!conNiveles || nivelesGpu_.count(idMesh)) return it->second.get();
+        // Se prendieron los niveles automaticos o los clusteres despues de
+        // subirla: se vuelve a subir con ellos.
+        if ((!conNiveles || nivelesGpu_.count(idMesh)) &&
+            (!conClusteres || clusteresGpu_.count(idMesh)))
+            return it->second.get();
         gpu_.erase(it);
     }
 
@@ -353,14 +364,20 @@ const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
     }
     // Con niveles de detalle, sus indices van despues de los de la malla en el
     // mismo EBO (mismos vertices).
+    // Con clusteres, los indices de la malla van en el orden de los
+    // clusteres (los mismos triangulos de cada region, contiguos por pedazo).
+    Rendering::ClusteresMalla clusteres;
+    if (conClusteres) clusteres = Rendering::armarClusteres(*mesh);
+    const std::vector<unsigned int>& indicesMalla =
+        clusteres.vacio() ? mesh->indices : clusteres.indices;
     Rendering::NivelesDetalle niveles;
     std::vector<unsigned int> indicesConNiveles;
-    const std::vector<unsigned int>* indices = &mesh->indices;
+    const std::vector<unsigned int>* indices = &indicesMalla;
     if (conNiveles) {
         niveles = Rendering::generarNivelesDetalle(*mesh);
         if (!niveles.indicesExtra.empty()) {
             indicesConNiveles.reserve(mesh->indices.size() + niveles.indicesExtra.size());
-            indicesConNiveles = mesh->indices;
+            indicesConNiveles = indicesMalla;
             indicesConNiveles.insert(indicesConNiveles.end(), niveles.indicesExtra.begin(),
                                      niveles.indicesExtra.end());
             indices = &indicesConNiveles;
@@ -380,6 +397,7 @@ const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
                 boneIdsPtr, boneIdCount, boneWeightsPtr, boneWeightCount);
     gpu->fijarIndicesBase(mesh->indices.size());
     if (conNiveles) nivelesGpu_[idMesh] = std::move(niveles.niveles);
+    if (conClusteres) clusteresGpu_[idMesh] = std::move(clusteres.regiones);
     it = gpu_.emplace(idMesh, std::move(gpu)).first;
     return it->second.get();
 }

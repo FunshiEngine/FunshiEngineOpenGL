@@ -50,6 +50,8 @@ public:
     void bind();
     void unbind();
 
+    // Handle del target en el backend (para leerlo con iniciarLecturaColor).
+    Rendering::Backend::Handle getTargetHandle() const { return target_; }
     Rendering::Backend::Handle getColorTexture() const { return colorTex_; }
     // Profundidad legible (kInvalidHandle si el backend no la expone).
     Rendering::Backend::Handle getDepthTexture() const { return depthTex_; }

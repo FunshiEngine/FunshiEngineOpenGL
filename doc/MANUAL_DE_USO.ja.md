@@ -262,6 +262,10 @@ OpenGL ES（Android）では表示されません。
 
 **プロジェクトのパフォーマンス**（プロジェクトメニュー）は、ゲームのパフォーマンス設定をまとめます。プロファイル（低・中・高・カスタム）と、描画（カメラの外や遠くのものを描かない、画面上の最小サイズ、裏面、インスタンシング、静的バッチ、オクルージョン）、品質（詳細度、遠くのパーティクル、カメラ外のアニメーション）、影（距離、変化のない影の再利用、最大解像度）、物理（1 秒あたりのステップ、サブステップ、補間、静止した物体のスリープ）のチェックボックスです。**保存** で `Memory/Rendimiento.json` に書き込み、エクスポート時にゲームの横へコピーされます。このファイルがなければゲームはいつもどおり動きます。エンジンがまだ適用していない項目には「まだ効果なし」と表示されます。
 
+**大きなメッシュを部分ごとに切り詰める** は新しいプロジェクトでオンになっています。**オクルージョン**（既定ではオフ）は、ほかのオブジェクトの後ろにあるものを描画しません。前のフレームの深度を小さな画像に縮小して使い、「**オブジェクトを並べ替える**」かインスタンス化が必要です。カメラを速く回したり動かしたりした場合は次のフレームまで何も除外せず、急に現れたオブジェクトの表示が 1 フレーム遅れることがあります。除外したものは統計に `occlusion` として数えられます。
+
+**大きなメッシュを部分ごとに切り詰める** は、8192 個を超える三角形を持つメッシュ（ボーンなし）を最大 124 個の三角形の部分に分け、見えている部分だけを描画します。カメラの外にある部分、（裏面除外が有効なときに）裏を向いている部分、（オクルージョン有効時に）隠れている部分は送りません。インスタンス化で描くコピーや、簡略化した詳細度には適用されません。統計では `clusters` に数えられます。
+
 **裏面**: チェックを入れると、モデルの裏面を描画しません（三角形のほぼ半分）。新しいプロジェクトではオン、既存のプロジェクトではオフなので、見た目は変わりません。マテリアルの **両面** にチェックを入れると両面とも描画します。葉や布、両側から見える板に使います。面が裏返っているモデル（内側から見えてしまう）は、読み込み時にコンソールが警告します。 **描画時にオブジェクトを並べ替える** は、近いものからマテリアルごとにまとめて描画し、透明なものは最後に奥から手前へ描画します。透明なものが他の物越しに正しく見え、各ピクセルを塗る回数が減ります。これも新しいプロジェクトではオンです。 **インスタンシング**（既定でオン）は、同じモデルの見えているコピーのうちマテリアルの値が同じものを 1 回の呼び出しで描画します。同じ箱が千個あっても、ほぼ 1 個分のコストで済みます。ボーンでアニメーションするモデル、透明なオブジェクト、選択中のオブジェクトには使いません。 **変化のない影を再利用する**（既定でオン）は、ライトも、その届く範囲で影を落とす物も前のフレームから変わっていなければ、そのライトのシャドウマップを描き直しません。見た目は同じで、静止したシーンでは影のコストがほぼなくなります。範囲内にボーンでアニメーションするモデルがあると、そのライトは毎フレーム描き直されます。 **詳細レベルを自動生成する**（新しいプロジェクトではオン、詳細レベルの中）は、三角形が 512 を超えるメッシュを読み込み時に簡略化します。画面上で小さく見えるオブジェクトは、三角形の半分、4 分の 1、8 分の 1 だけを描画します。**バイアス** を高くすると早めに詳細が下がります。選択中のオブジェクトは常にすべて描画します。
 
 | キー / 操作 | 機能 |
@@ -867,6 +871,14 @@ Ctrl の有無にかかわらずありません。グリッド内 —フォル�
 - レイヤー・CCD・スリープ不可のいずれかを使う RigidBody は、以前のバージョンの
   エンジンでは読めない新しい形式で保存されます。どれも使わないものは従来どおり
   保存されます。
+- **スクリプトから**（サービス v29）: `raycastCapas(...)` は `raycast` と同じですが、
+  マスク内のレイヤーにだけ当たります（`mascaraDeCapa("Enemigos") |
+  mascaraDeCapa("Paredes")`）。`cuerpoDormido(objeto)` と
+  `despertarCuerpo(objeto)` は休止状態の確認と解除を行います。**PasoFijo** イベント
+  （C++ では `alPasoFijo`、Java/Kotlin では `Eventos.alPasoFijo`）は物理の
+  サブステップごとに実行され、フレームレートに左右されない力に使えます。
+  `calidadPerfil()` と `calidadFijarPerfil("bajo")` はプレイ中だけ品質プロファイルを
+  変更します（プロジェクトには保存されません）。
 - ギズモを操作している間は `stepSimulation` を一時停止します（重力がオブジェクトを
   「はじき出す」おそれがあるため）。離すとシミュレーションは続行します。
 - アクティブなコライダー専用の物理ギズモ。
@@ -974,6 +986,19 @@ Ctrl の有無にかかわらずありません。グリッド内 —フォル�
 > シーンにはまだバージョン管理がありません（ロードマップで予定）。コンポーネントの
 > バイナリ形式が変わった場合、古いシーンは切り詰められたフィールドを安全に読めます
 > （読み取り側が `std::min` で制限します）が、長い値は失われます。
+
+### プロジェクトを git に保存する
+
+**ファイル > プロジェクトの Git** は、システムの git でプロジェクトのバージョンを保存し、GitHub にアップロードします。git がインストールされていない場合はウィンドウに表示されます（git-scm.com からインストールしてください）。
+
+- **プロジェクトで git を有効にする** は、プロジェクトフォルダーにリポジトリ（ブランチ `main`）を作り、エディターのセッションファイル（`Memory/Diagnosticos`、`Memory/papelera`、`imgui.ini`、元に戻す履歴、スクリーンショット）を除外する `.gitignore` と、シーンや画像をバイナリとして扱う `.gitattributes` を置きます。シーン（`Memory/Binarios`）、スクリプト、アセットはリポジトリに入ります。
+- 最初に保存の署名に使う **名前とメール** を尋ねます。これらはそのプロジェクトにだけ保存されます。
+- **バージョンを保存** はシーンとプロジェクトを保存し（Ctrl+S と同じ）、入力したメッセージですべての変更を git に保存します。
+- **GitHub に接続**：[GitHub CLI](https://cli.github.com)（`gh`）にサインインしていれば、**GitHub にリポジトリを作成** がプロジェクト名でリポジトリを作り（既定は非公開）、接続してすべてアップロードします。`gh` がない場合は、Web で空のリポジトリを作り、そのアドレス（`https://github.com/user/game.git` または `git@github.com:user/game.git`）を貼り付けます。
+- **アップロード** と **変更を取得** はいつもの git の認証情報（システムの資格情報ヘルパーや SSH キー）を使います。エンジンはパスワードを保存せず、ユーザー名とパスワードを含むアドレスは拒否します。取得は自分の変更と混ざらない変更だけを受け入れます。その後プロジェクトを開き直してください。
+- エディターでゲームを実行している間は、保存も取得もできません。
+
+大きなアセットが多いプロジェクトは git ですぐ大きくなります。その場合は [Git LFS](https://git-lfs.com) をおすすめします。
 
 ### 10.1 ゲームのエクスポート（スタンドアロン配布）
 
@@ -1561,6 +1586,10 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 | `servicios->efectoPantalla(ruta)` (v28) | `float (const char*)` | エフェクトの現在の強度（オフなら 0） |
 | `servicios->fijarParametroEfectoPantalla(ruta,indice,valor)` (v28) | `bool (const char*, int, float)` | エフェクトの `uParametros[indice]`（0〜3）を設定。エフェクトがまだオンでなくても値は保持されます |
 | `servicios->quitarEfectosPantalla()` (v28) | `void ()` | スクリプトのエフェクトをすべてオフにします |
+| `servicios->raycastCapas(ox,oy,oz,dx,dy,dz,alcance,mascara,...)` (v29) | `bool (float×7, unsigned, float*×7, void**)` | `raycast` と同じですが、マスク内のレイヤーだけが対象です（ビット 0 = レイヤー 0） |
+| `servicios->mascaraDeCapa(nombre)` (v29) | `unsigned (const char*)` | その名前のレイヤーのビット（存在しなければ 0） |
+| `servicios->cuerpoDormido(objeto)` / `despertarCuerpo(objeto)` (v29) | `bool (const void*)` / `bool (void*)` | RigidBody が休止中か / 起こします（RigidBody がなければ `false`） |
+| `servicios->calidadPerfil()` / `calidadFijarPerfil(perfil)` (v29) | `const char* ()` / `bool (const char*)` | 現在の品質プロファイル（`"bajo"`、`"medio"`、`"alto"`、`"personalizado"`）/ メモリ上だけで適用します |
 
 マウスの移動量はフレームの間に累積され、次のフレームに移るときにリセットされます。
 ゲーム中と、デバッグ中にカーソルがロックされているときに取得されます。シミュレーション
@@ -1737,6 +1766,7 @@ Java からも C++ と同じオブジェクト操作とシーンのサービス�
 | Web インターフェース（HUD） | `Nativo.interfazDeObjeto(nombre)`（不透明なハンドル、存在しなければ `0`）、`Nativo.interfazActiva(iface)`、`Nativo.interfazEstablecerActiva(iface, activa)`、`Nativo.interfazEstablecerEstado(iface, json)`、`Nativo.interfazEstablecerValor(iface, ruta, valorJson)`、`Nativo.interfazValor(iface, ruta)`（JSON テキストまたは `null`） |
 | ネイティブインターフェース（エンジンの HUD） | `Nativo.interfazNativaDeObjeto(nombre)`（不透明なハンドル、存在しなければ `0`）、`Nativo.interfazNativaVisible(iface)`、`Nativo.interfazNativaEstablecerVisible(iface, visible)`、`Nativo.interfazNativaEstablecerTexto(iface, id, texto)`、`Nativo.interfazNativaEstablecerVisibleWidget(iface, id, visible)`、`Nativo.interfazNativaBotonPulsado(iface, id)`（このフレームでそのボタンが押されたら `true`） |
 | 画面エフェクト (v28) | `Nativo.fijarEfectoPantalla(ruta, intensidad, segundos)` (シェーダーのパス、強度、秒数。22 節を参照), `Nativo.efectoPantalla(ruta)`, `Nativo.fijarParametroEfectoPantalla(ruta, indice, valor)`, `Nativo.quitarEfectosPantalla()` |
+| レイヤー・休止・品質 (v29) | `Nativo.raycastCapas(ox, oy, oz, dx, dy, dz, alcance, mascara)`（距離、または `-1`）, `Nativo.mascaraDeCapa(nombre)`, `Nativo.cuerpoDormido(objeto)`, `Nativo.despertarCuerpo(objeto)`, `Nativo.calidadPerfil()`, `Nativo.calidadFijarPerfil(perfil)`。固定ステップは `Eventos.alPasoFijo(s -> ...)` |
 | キーボード | `Nativo.teclaSostiene`、`teclaPresionada`、`teclaSoltada` |
 | マウス | `Nativo.deltaMouseX`、`Nativo.deltaMouseY`（フレームあたりのピクセル） |
 

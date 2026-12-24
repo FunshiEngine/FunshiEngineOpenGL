@@ -62,7 +62,12 @@ void PhysicsEngine::gravedad(float& x, float& y, float& z) const {
 
 ResultadoRaycast PhysicsEngine::raycast(float ox, float oy, float oz,
                                          float dx, float dy, float dz,
-                                         float alcance) {
-    if (backend_) return backend_->raycast(ox, oy, oz, dx, dy, dz, alcance);
+                                         float alcance,
+                                         std::uint32_t mascaraCapas) {
+    if (backend_) return backend_->raycast(ox, oy, oz, dx, dy, dz, alcance, mascaraCapas);
     return ResultadoRaycast{};
+}
+
+void PhysicsEngine::fijarAvisoPasoFijo(std::function<void(float)> aviso) {
+    if (backend_) backend_->fijarAvisoPasoFijo(std::move(aviso));
 }

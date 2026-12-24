@@ -292,6 +292,10 @@ Kanten zeichnen kann.
 
 **Projektleistung** (Menü Projekt) bündelt die Leistungsschalter des Spiels: ein Profil (niedrig, mittel, hoch oder benutzerdefiniert) und Kontrollkästchen für Zeichnen (nichts außerhalb der Kamera oder weit Entferntes zeichnen, minimale Bildschirmgröße, Rückseiten, Instancing, statisches Bündeln, Okklusion), Qualität (Detailstufen, Partikel in der Ferne, Animationen außerhalb der Kamera), Schatten (Entfernung, unveränderte Schatten wiederverwenden, maximale Auflösung) und Physik (Schritte pro Sekunde, Teilschritte, Glättung, ruhende Körper schlafen lassen). **Speichern** schreibt `Memory/Rendimiento.json`, das der Export neben das Spiel kopiert. Ohne diese Datei verhält sich das Spiel wie immer. Optionen, die die Engine noch nicht anwendet, tragen den Hinweis „noch ohne Wirkung“.
 
+**Große Meshes stückweise zuschneiden** ist in neuen Projekten eingeschaltet. **Okklusion** (standardmäßig aus) zeichnet keine Objekte, die hinter anderen liegen: Sie nutzt die Tiefe eines früheren Bildes, verkleinert auf ein kleines Bild, und braucht **Objekte sortieren** oder Instancing. Dreht oder bewegt sich die Kamera schnell, wird bis zum nächsten Bild nichts verworfen; ein plötzlich auftauchendes Objekt kann ein Bild später erscheinen. Verworfene Objekte zählen in der Statistik als `occlusion`.
+
+**Große Meshes stückweise zuschneiden** teilt jedes Mesh mit mehr als 8192 Dreiecken (ohne Knochen) in Stücke von bis zu 124 Dreiecken und zeichnet nur die sichtbaren: Stücke außerhalb der Kamera, abgewandte (mit verworfenen Rückseiten) oder (mit Okklusion) verdeckte werden übersprungen. Gilt nicht für Kopien, die per Instancing gezeichnet werden, und nicht für vereinfachte Detailstufen. Die Statistik zählt das unter `clusters`.
+
 **Rückseiten**: Mit aktiviertem Kontrollkästchen werden die Rückseiten der Modelle nicht gezeichnet (fast die Hälfte der Dreiecke). Neue Projekte haben es aktiviert, bestehende deaktiviert, damit sie gleich aussehen. Ein Material mit **Doppelseitig** (Kontrollkästchen des Materials) zeichnet trotzdem beide Seiten: für Blätter, Stoff oder Flächen, die von beiden Seiten zu sehen sind. Hat ein Modell umgedrehte Flächen (es wäre von innen zu sehen), warnt die Konsole beim Laden. **Objekte beim Zeichnen sortieren** zeichnet zuerst nahe Objekte, nach Material gruppiert, und transparente zuletzt, von hinten nach vorne: Transparente wirken durch andere hindurch richtig und jedes Pixel wird seltener gemalt. Auch diese Option ist in neuen Projekten aktiviert. **Instanziierung** (standardmäßig aktiviert) zeichnet alle sichtbaren Kopien desselben Modells mit Materialien gleicher Werte in einem einzigen Aufruf: tausend gleiche Kisten kosten fast so viel wie eine. Sie gilt nicht für knochenanimierte Modelle, transparente Objekte und das ausgewählte Objekt. **Unveränderte Schatten wiederverwenden** (standardmäßig aktiviert) zeichnet die Schattenkarte eines Lichts nicht neu, wenn sich weder das Licht noch etwas Schattenwerfendes in seiner Reichweite seit dem vorigen Frame geändert hat: Es sieht gleich aus und eine ruhende Szene kostet bei Schatten fast nichts. Ein knochenanimiertes Modell in Reichweite lässt dieses Licht jedes Mal neu zeichnen. **Detailstufen automatisch erzeugen** (in neuen Projekten aktiv, unter Detailstufen) vereinfacht Meshes mit mehr als 512 Dreiecken beim Laden: Ein Objekt, das auf dem Bildschirm klein wirkt, zeichnet die Hälfte, ein Viertel oder ein Achtel der Dreiecke. Ein höherer **Bias** senkt das Detail früher. Das ausgewählte Objekt wird immer vollständig gezeichnet.
 
 | Taste / Aktion | Funktion |
@@ -1024,6 +1028,15 @@ Gut zu wissen:
 - Ein RigidBody mit Ebene, CCD oder ohne Schlafen wird in einem neuen Format
   gespeichert, das frühere Engine-Versionen nicht lesen; einer, der nichts
   davon nutzt, wird wie bisher gespeichert.
+- **Aus Skripten** (Dienste v29): `raycastCapas(...)` funktioniert wie
+  `raycast`, trifft aber nur die Ebenen einer Maske (`mascaraDeCapa("Enemigos") |
+  mascaraDeCapa("Paredes")`); `cuerpoDormido(objeto)` und
+  `despertarCuerpo(objeto)` lesen und beenden den Ruhezustand; das Ereignis
+  **PasoFijo** (`alPasoFijo` in C++, `Eventos.alPasoFijo` in Java/Kotlin) läuft
+  bei jedem Physik-Teilschritt, für Kräfte, die nicht von den Bildern pro
+  Sekunde abhängen sollen; `calidadPerfil()` und `calidadFijarPerfil("bajo")`
+  ändern das Qualitätsprofil für die laufende Partie (nicht im Projekt
+  gespeichert).
 - Während das Gizmo bedient wird, ist `stepSimulation` pausiert (die
   Schwerkraft könnte das Objekt „wegschleudern“); nach dem Loslassen geht die
   Simulation weiter.
@@ -1149,6 +1162,19 @@ Liste des Inspektors, strukturiert aber die Hierarchie und wird serialisiert (id
 > das Binärformat einer Komponente, können alte Szenen abgeschnittene Felder
 > sicher lesen (die Leser begrenzen mit `std::min`), der lange Wert geht aber
 > verloren.
+
+### Das Projekt in git speichern
+
+**Datei > Projekt-Git** speichert Versionen des Projekts mit dem git des Systems und lädt es auf GitHub hoch. Ist git nicht installiert, sagt das Fenster das (Installation über git-scm.com).
+
+- **Git für das Projekt einschalten** legt das Repository im Projektordner an (Branch `main`), mit einer `.gitignore`, die die Sitzungsdateien des Editors auslässt (`Memory/Diagnosticos`, `Memory/papelera`, `imgui.ini`, den Rückgängig-Verlauf und Screenshots), und einer `.gitattributes`, die Szenen und Bilder als binär markiert. Szenen (`Memory/Binarios`), Skripte und Assets kommen ins Repository.
+- Beim ersten Mal werden **Name und E-Mail** zum Signieren der Speicherstände abgefragt; sie werden nur in diesem Projekt gespeichert.
+- **Version speichern** speichert Szene und Projekt (wie Strg+S) und danach alle Änderungen mit der eingegebenen Nachricht in git.
+- **Mit GitHub verbinden**: Mit angemeldeter [GitHub CLI](https://cli.github.com) (`gh`) legt **Repository auf GitHub anlegen** es mit dem Projektnamen an (standardmäßig privat), verbindet es und lädt alles hoch. Ohne `gh` legst du im Web ein leeres Repository an und fügst seine Adresse ein (`https://github.com/user/spiel.git` oder `git@github.com:user/spiel.git`).
+- **Hochladen** und **Änderungen holen** verwenden deine üblichen git-Zugangsdaten (den Credential-Helper des Systems oder SSH-Schlüssel): Die Engine speichert keine Passwörter und lehnt eine Adresse mit Benutzer und Passwort ab. Holen nimmt nur Änderungen an, die sich nicht mit deinen vermischen; danach das Projekt erneut öffnen.
+- Während das Spiel im Editor läuft, wird nichts gespeichert oder geholt.
+
+Projekte mit vielen großen Assets wachsen in git schnell; dafür empfiehlt sich [Git LFS](https://git-lfs.com).
 
 ### 10.1 Spiel exportieren (eigenständige Distribution)
 
@@ -1802,6 +1828,10 @@ Dieselbe APPEND-ONLY-Konvention mit `servicios->version` am Ende.
 | `servicios->efectoPantalla(ruta)` (v28) | `float (const char*)` | aktuelle Intensität des Effekts (0, wenn er aus ist) |
 | `servicios->fijarParametroEfectoPantalla(ruta,indice,valor)` (v28) | `bool (const char*, int, float)` | setzt `uParametros[indice]` (0 bis 3) des Effekts; der Wert bleibt erhalten, auch wenn der Effekt noch nicht an ist |
 | `servicios->quitarEfectosPantalla()` (v28) | `void ()` | schaltet alle Skript-Effekte aus |
+| `servicios->raycastCapas(ox,oy,oz,dx,dy,dz,alcance,mascara,...)` (v29) | `bool (float×7, unsigned, float*×7, void**)` | wie `raycast`, aber nur gegen die Ebenen der Maske (Bit 0 = Ebene 0) |
+| `servicios->mascaraDeCapa(nombre)` (v29) | `unsigned (const char*)` | Bit der Ebene mit diesem Namen (0, wenn es sie nicht gibt) |
+| `servicios->cuerpoDormido(objeto)` / `despertarCuerpo(objeto)` (v29) | `bool (const void*)` / `bool (void*)` | ob der RigidBody ruht / weckt ihn (`false` ohne RigidBody) |
+| `servicios->calidadPerfil()` / `calidadFijarPerfil(perfil)` (v29) | `const char* ()` / `bool (const char*)` | aktuelles Qualitätsprofil (`"bajo"`, `"medio"`, `"alto"`, `"personalizado"`) / wendet eines nur im Speicher an |
 
 Die Mausbewegungen werden während des Frames aufsummiert und beim Übergang zum
 nächsten zurückgesetzt. Sie werden im Spielmodus erfasst und wenn der Cursor im
@@ -2006,6 +2036,7 @@ Objekts.
 | Weboberflächen (HUD) | `Nativo.interfazDeObjeto(nombre)` (opakes Handle, `0`, wenn es nicht existiert), `Nativo.interfazActiva(iface)`, `Nativo.interfazEstablecerActiva(iface, activa)`, `Nativo.interfazEstablecerEstado(iface, json)`, `Nativo.interfazEstablecerValor(iface, ruta, valorJson)`, `Nativo.interfazValor(iface, ruta)` (JSON-Text oder `null`) |
 | Native Oberfläche (HUD der Engine) | `Nativo.interfazNativaDeObjeto(nombre)` (opakes Handle, `0`, wenn es nicht existiert), `Nativo.interfazNativaVisible(iface)`, `Nativo.interfazNativaEstablecerVisible(iface, visible)`, `Nativo.interfazNativaEstablecerTexto(iface, id, texto)`, `Nativo.interfazNativaEstablecerVisibleWidget(iface, id, visible)`, `Nativo.interfazNativaBotonPulsado(iface, id)` (`true`, wenn dieser Button in diesem Frame angeklickt wurde) |
 | Bildschirmeffekte (v28) | `Nativo.fijarEfectoPantalla(ruta, intensidad, segundos)` (Shader-Pfad, Intensität und Sekunden; siehe Abschnitt 22), `Nativo.efectoPantalla(ruta)`, `Nativo.fijarParametroEfectoPantalla(ruta, indice, valor)`, `Nativo.quitarEfectosPantalla()` |
+| Ebenen, Ruhe und Qualität (v29) | `Nativo.raycastCapas(ox, oy, oz, dx, dy, dz, alcance, mascara)` (Distanz oder `-1`), `Nativo.mascaraDeCapa(nombre)`, `Nativo.cuerpoDormido(objeto)`, `Nativo.despertarCuerpo(objeto)`, `Nativo.calidadPerfil()`, `Nativo.calidadFijarPerfil(perfil)`; fester Schritt mit `Eventos.alPasoFijo(s -> ...)` |
 | Tastatur | `Nativo.teclaSostiene`, `teclaPresionada`, `teclaSoltada` |
 | Maus | `Nativo.deltaMouseX`, `Nativo.deltaMouseY` (Pixel pro Frame) |
 

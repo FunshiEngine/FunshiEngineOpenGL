@@ -77,6 +77,10 @@ public:
     // Dibuja solo un rango de indices (una region de la malla, con su
     // material propio). No-op si el rango no cabe en la malla.
     void draw(unsigned int firstIndex, unsigned int indexCount) const;
+    // Varios rangos en una llamada (los pedazos visibles de una malla grande).
+    // Un rango que no cabe en la malla cancela el dibujo entero.
+    void drawRangos(const unsigned int* inicios, const unsigned int* cantidades,
+                    unsigned int rangos) const;
     // Lo mismo, una vez por cada matriz mundo de `modelos` (16 floats cada
     // una), en una sola llamada. Requiere soportaInstanciado() del backend.
     void drawInstanciado(const float* modelos, unsigned int cantidad) const;

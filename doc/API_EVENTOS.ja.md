@@ -17,6 +17,7 @@ FunshiEngine は、Java および Kotlin スクリプト向けに公開クラス
 | `Eventos.COLISION_FIN` (`"ColisionFin"`) | 2 つのコライダー間の接触終了。 |
 | `Eventos.ESCENA_CARGADA` (`"EscenaCargada"`) | エンジンがシーンの読み込みと初期化を完了した通知。 |
 | `Eventos.ESCENA_DESCARGADA` (`"EscenaDescargada"`) | エンジンが現在のシーンをアンロードする直前の通知。 |
+| `Eventos.PASO_FIJO` (`"PasoFijo"`) | 物理の固定サブステップ（プロジェクトの 1/hz）の開始。`datos` にはサブステップの秒数が入ります。シミュレーションと同じ間隔で動かす力やロジック向けです。 |
 | `Eventos.ORIGEN_MOTOR` (`1`) / `Eventos.ORIGEN_PERSONALIZADO` (`2`) | エンジン内部イベントとスクリプト発行イベントを区別します。 |
 | `Eventos.suscribir(String nombre, AlEvento oyente)` | 一般またはカスタムイベントを購読し、識別子（`long`）を返します。 |
 | `Eventos.suscribir(String nombre, long filtroObjeto, AlEvento oyente)` | 送信元または関連オブジェクトのハンドルで絞り込んで購読します。 |
@@ -25,6 +26,7 @@ FunshiEngine は、Java および Kotlin スクリプト向けに公開クラス
 | `Eventos.suscribirColision(String tipo, FiltroColision filtro, AlColisionar oyente)` | JNI 呼び出し前に C++ 側でフィルタリングして衝突イベントを購読します。 |
 | `Eventos.suscribirColisionUnico(String tipo, String clave, FiltroColision filtro, AlColisionar oyente)` | フィルタとキー重複排除付きの衝突購読。 |
 | `Eventos.alColisionInicio(...)` / `alColisionPersistencia(...)` / `alColisionFin(...)` | `FiltroColision` の有無に対応するショートカットメソッド。 |
+| `Eventos.alPasoFijo(AlPasoFijo oyente)` | ショートカット: 固定サブステップごとに `oyente.paso(秒)` を呼びます。C++ では `alPasoFijo<MyScript, &MyScript::method>(this)`。 |
 | `Eventos.desuscribir(long idSuscripcion)` | 購読を手動で解除します。 |
 | `Eventos.publicar(String nombre [, String datos [, long emisor]])` | カスタムイベントを発行します（エンジン予約名の場合は `false`）。 |
 | `Eventos.esEventoDelMotor(String nombre)` | 指定名がエンジン予約イベントかどうかを返します。 |
@@ -111,4 +113,4 @@ public class ReceptorEvento implements Comportamiento {
 - **自動クリーンアップ:** すべての購読は登録したスクリプトインスタンスに紐づきます。スクリプトの停止・再読み込み・アンロード時にリスナーと JNI 参照は自動的に解放されます。
 - **シーンを跨ぐ永続オブジェクト:** `Escena.mantenerEntreEscenas(obj, true)` を設定したオブジェクト上のスクリプトはシーン遷移後も購読を保持し、シミュレーション終了時にすべてのグローバル購読が解放されます。
 - **順序と再入性:** コールバックはメインスレッド上で決定的な FIFO 順に実行されます。配信中の購読・解除は安全であり、再帰深度には上限があります。
-- **発生元の分離:** `Eventos.publicar(...)` はエンジン予約イベント名（`ColisionInicio`、`ColisionPersistencia`、`ColisionFin`、`EscenaCargada`、`EscenaDescargada`）を拒否します。
+- **発生元の分離:** `Eventos.publicar(...)` はエンジン予約イベント名（`ColisionInicio`、`ColisionPersistencia`、`ColisionFin`、`EscenaCargada`、`EscenaDescargada`、`PasoFijo`）を拒否します。

@@ -319,6 +319,13 @@ pub struct ScriptServices {
     pub efecto_pantalla: extern "C" fn(*const c_char) -> f32,
     pub fijar_parametro_efecto_pantalla: extern "C" fn(*const c_char, c_int, f32) -> bool,
     pub quitar_efectos_pantalla: extern "C" fn(),
+    // v29: capas de colision, cuerpos dormidos y calidad.
+    pub raycast_capas: extern "C" fn(f32, f32, f32, f32, f32, f32, f32, u32, *mut f32, *mut f32, *mut f32, *mut f32, *mut f32, *mut f32, *mut f32, *mut *mut c_void) -> bool,
+    pub mascara_de_capa: extern "C" fn(*const c_char) -> u32,
+    pub cuerpo_dormido: extern "C" fn(*const c_void) -> bool,
+    pub despertar_cuerpo: extern "C" fn(*mut c_void) -> bool,
+    pub calidad_perfil: extern "C" fn() -> *const c_char,
+    pub calidad_fijar_perfil: extern "C" fn(*const c_char) -> bool,
     pub version: c_int,
 }
 
@@ -1327,6 +1334,42 @@ impl Contexto {
     pub fn quitar_efectos_pantalla(&self) {
         if self.srv.is_null() || unsafe { (*self.srv).version } < 28 { return; }
         unsafe { ((*self.srv).quitar_efectos_pantalla)() }
+    }
+    /// Rayo que solo toca las capas de la mascara (bit 0 = capa 0). Devuelve
+    /// la distancia al impacto, o None. La mascara se arma con mascara_de_capa.
+    pub fn raycast_capas(&self, origen: (f32, f32, f32), direccion: (f32, f32, f32), alcance: f32, mascara: u32) -> Option<f32> {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 29 { return None; }
+        let mut d: f32 = 0.0;
+        let nulo = std::ptr::null_mut();
+        let toca = unsafe {
+            ((*self.srv).raycast_capas)(origen.0, origen.1, origen.2, direccion.0, direccion.1, direccion.2,
+                alcance, mascara, &mut d, nulo, nulo, nulo, nulo, nulo, nulo, std::ptr::null_mut())
+        };
+        if toca { Some(d) } else { None }
+    }
+    pub fn mascara_de_capa(&self, nombre: &str) -> u32 {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 29 { return 0; }
+        let c = cadena(nombre);
+        unsafe { ((*self.srv).mascara_de_capa)(c.as_ptr()) }
+    }
+    pub fn cuerpo_dormido(&self, objeto: &Entidad) -> bool {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 29 { return false; }
+        unsafe { ((*self.srv).cuerpo_dormido)(objeto.ptr) }
+    }
+    pub fn despertar_cuerpo(&self, objeto: &Entidad) -> bool {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 29 { return false; }
+        unsafe { ((*self.srv).despertar_cuerpo)(objeto.ptr) }
+    }
+    /// "bajo", "medio", "alto" o "personalizado".
+    pub fn calidad_perfil(&self) -> String {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 29 { return "personalizado".to_string(); }
+        texto_c(unsafe { ((*self.srv).calidad_perfil)() })
+    }
+    /// Aplica un perfil de calidad mientras dura la partida (no se guarda).
+    pub fn calidad_fijar_perfil(&self, perfil: &str) -> bool {
+        if self.srv.is_null() || unsafe { (*self.srv).version } < 29 { return false; }
+        let c = cadena(perfil);
+        unsafe { ((*self.srv).calidad_fijar_perfil)(c.as_ptr()) }
     }
 }
 

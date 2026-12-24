@@ -118,6 +118,52 @@ void nativoQuitarEfectosPantalla(JNIEnv*, jclass) {
         srv->quitarEfectosPantalla();
 }
 
+// Capas, cuerpos dormidos y calidad (v29).
+jfloat nativoRaycastCapas(JNIEnv*, jclass, jfloat ox, jfloat oy, jfloat oz, jfloat dx,
+                          jfloat dy, jfloat dz, jfloat alcance, jint mascara) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (!srv || srv->version < 29 || !srv->raycastCapas) return -1.0f;
+    float distancia = -1.0f;
+    const bool toca = srv->raycastCapas(ox, oy, oz, dx, dy, dz, alcance,
+                                        static_cast<unsigned int>(mascara), &distancia,
+                                        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                        nullptr);
+    return toca ? distancia : -1.0f;
+}
+
+jint nativoMascaraDeCapa(JNIEnv* env, jclass, jstring nombre) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (!srv || srv->version < 29 || !srv->mascaraDeCapa || !nombre) return 0;
+    const std::string n = leerCadena(env, nombre);
+    return static_cast<jint>(srv->mascaraDeCapa(n.c_str()));
+}
+
+jboolean nativoCuerpoDormido(JNIEnv*, jclass, jlong objeto) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (!srv || srv->version < 29 || !srv->cuerpoDormido || objeto == 0) return JNI_FALSE;
+    return srv->cuerpoDormido(reinterpret_cast<const void*>(objeto)) ? JNI_TRUE : JNI_FALSE;
+}
+
+jboolean nativoDespertarCuerpo(JNIEnv*, jclass, jlong objeto) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (!srv || srv->version < 29 || !srv->despertarCuerpo || objeto == 0) return JNI_FALSE;
+    return srv->despertarCuerpo(reinterpret_cast<void*>(objeto)) ? JNI_TRUE : JNI_FALSE;
+}
+
+jstring nativoCalidadPerfil(JNIEnv* env, jclass) {
+    const auto* srv = MotorScript::tablaServicios();
+    const char* p = (srv && srv->version >= 29 && srv->calidadPerfil) ? srv->calidadPerfil()
+                                                                       : "personalizado";
+    return env->NewStringUTF(p ? p : "personalizado");
+}
+
+jboolean nativoCalidadFijarPerfil(JNIEnv* env, jclass, jstring perfil) {
+    const auto* srv = MotorScript::tablaServicios();
+    if (!srv || srv->version < 29 || !srv->calidadFijarPerfil || !perfil) return JNI_FALSE;
+    const std::string p = leerCadena(env, perfil);
+    return srv->calidadFijarPerfil(p.c_str()) ? JNI_TRUE : JNI_FALSE;
+}
+
 void nativoDetenerMusica(JNIEnv*, jclass, jfloat fundido) {
     MotorScript::tablaServicios()->detenerMusica(fundido);
 }

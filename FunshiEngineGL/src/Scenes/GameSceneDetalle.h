@@ -24,6 +24,7 @@
 #include "Editor/RastreadorCambiosEscena.h"
 #include "Editor/VentanaAccionesJuegoGUI.h"
 #include "Editor/VentanaRendimientoGUI.h"
+#include "Editor/VentanaGitGUI.h"
 #include "../Configuracion/ConfigRendimiento.h"
 #include "Juego/CameraFrameSafety.h"
 #include "Juego/CapaInterfazJuego.h"

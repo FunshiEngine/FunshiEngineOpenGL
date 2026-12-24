@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.15)
 # que es lo que hace el workflow al publicar: así el número del .exe y el del
 # instalador salen del mismo tag, en vez de dos números escritos a mano que
 # nadie sincroniza.
-set(FUNSHI_VERSION "0.6.39" CACHE STRING "Versión del producto (X.Y.Z)")
+set(FUNSHI_VERSION "0.6.40" CACHE STRING "Versión del producto (X.Y.Z)")
 # C y CXX: el proyecto es C++, pero las distribuciones de CEF (cef_variables.cmake)
 # corren CHECK_C_COMPILER_FLAG en configure y CMake exige el lenguaje habilitado.
 project(FunshiEngineGL VERSION ${FUNSHI_VERSION} LANGUAGES C CXX)
@@ -811,7 +811,7 @@ target_link_libraries(banco-fisica PRIVATE funshi_engine)
 set_target_properties(banco-fisica PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 
 add_executable(escena-serializacion-tests
-    ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests10.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests11.cpp
+    ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests10.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests11.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests12.cpp
 )
 target_include_directories(escena-serializacion-tests PRIVATE
     ${SRC_DIR}
@@ -1747,8 +1747,9 @@ add_executable(sombras-tests
     ${SRC_DIR}/Rendering/Sombras/CacheSombras.cpp
     ${SRC_DIR}/Rendering/Escena/DescarteObjetos.cpp
     ${SRC_DIR}/Rendering/Escena/OrdenDibujo.cpp
+    ${SRC_DIR}/Rendering/Escena/PiramideProfundidad.cpp
     ${FUNSHI_TESTS_CI_DIR}/SombrasTests.cpp ${FUNSHI_TESTS_CI_DIR}/SombrasTests2.cpp
-    ${FUNSHI_TESTS_CI_DIR}/SombrasTests3.cpp
+    ${FUNSHI_TESTS_CI_DIR}/SombrasTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SombrasTests4.cpp
 )
 target_link_libraries(sombras-tests PRIVATE
     funshi_diagnostics_core funshi_glm)
@@ -2158,6 +2159,21 @@ set_target_properties(proceso-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME proceso-tests COMMAND proceso-tests)
+
+# Proyectos en git (ControlVersiones/GitProyecto): parseo de la salida de git,
+# URLs y un recorrido real contra un remoto local si hay git instalado.
+add_executable(git-proyecto-tests
+    ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
+    ${SRC_DIR}/ControlVersiones/GitProyecto.cpp
+    ${FUNSHI_TESTS_CI_DIR}/GitProyectoTests.cpp
+)
+target_include_directories(git-proyecto-tests PRIVATE ${SRC_DIR})
+set_target_properties(git-proyecto-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME git-proyecto-tests COMMAND git-proyecto-tests)
 
 # EditorConfig (JSON tolerante) tambien se prueba headless y en las tres
 # plataformas: verifica round-trip y la carga ante ausencia/corrupcion.

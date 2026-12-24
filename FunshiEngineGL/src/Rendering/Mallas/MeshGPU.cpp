@@ -114,3 +114,11 @@ void MeshGPU::draw(unsigned int firstIndex, unsigned int indexCount) const {
     if (static_cast<std::size_t>(firstIndex) + indexCount > indexCount_) return;
     backend_->drawMesh(buffer_, firstIndex, indexCount);
 }
+
+void MeshGPU::drawRangos(const unsigned int* inicios, const unsigned int* cantidades,
+                         unsigned int rangos) const {
+    if (buffer_ == kInvalidHandle || rangos == 0) return;
+    for (unsigned int i = 0; i < rangos; ++i)
+        if (static_cast<std::size_t>(inicios[i]) + cantidades[i] > indexCount_) return;
+    backend_->drawMeshRangos(buffer_, inicios, cantidades, rangos);
+}

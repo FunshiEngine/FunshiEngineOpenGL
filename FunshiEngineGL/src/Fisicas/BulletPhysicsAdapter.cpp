@@ -38,10 +38,21 @@ BulletPhysicsAdapter::BulletPhysicsAdapter()
       groundRigidBody(nullptr) {
     dynamicsWorld->setGravity(btVector3(0, kGravedadPorDefectoY, 0));
     dynamicsWorld->getPairCache()->setOverlapFilterCallback(&filtroCapas_);
+    dynamicsWorld->setInternalTickCallback(&BulletPhysicsAdapter::alEmpezarSubpaso, this,
+                                           /*isPreTick=*/true);
     btRigidBody::btRigidBodyConstructionInfo info(
         0, groundMotionState, groundShape, btVector3(0, 0, 0));
     groundRigidBody = new btRigidBody(info);
     aplicarConfiguracion();
+}
+
+void BulletPhysicsAdapter::alEmpezarSubpaso(btDynamicsWorld* mundo, btScalar paso) {
+    auto* self = static_cast<BulletPhysicsAdapter*>(mundo ? mundo->getWorldUserInfo() : nullptr);
+    if (self && self->avisoPasoFijo_) self->avisoPasoFijo_(static_cast<float>(paso));
+}
+
+void BulletPhysicsAdapter::fijarAvisoPasoFijo(std::function<void(float)> aviso) {
+    avisoPasoFijo_ = std::move(aviso);
 }
 
 void BulletPhysicsAdapter::aplicarConfiguracion() {
@@ -359,7 +370,8 @@ std::vector<EventoContacto> BulletPhysicsAdapter::tomarEventosContacto() {
 
 ResultadoRaycast BulletPhysicsAdapter::raycast(float ox, float oy, float oz,
                                                 float dx, float dy, float dz,
-                                                float alcance) {
+                                                float alcance,
+                                                std::uint32_t mascaraCapas) {
     ResultadoRaycast resultado;
     if (!dynamicsWorld) return resultado;
     aplicarConfiguracion();
@@ -369,6 +381,10 @@ ResultadoRaycast BulletPhysicsAdapter::raycast(float ox, float oy, float oz,
     btVector3 fin(ox + dx * alcance, oy + dy * alcance, oz + dz * alcance);
 
     btCollisionWorld::ClosestRayResultCallback callback(origen, fin);
+    // El rayo pertenece a todas las capas (cualquier cuerpo lo acepta) y
+    // solo toca las de la mascara.
+    callback.m_collisionFilterGroup = static_cast<int>(0xFFFFFFFFu);
+    callback.m_collisionFilterMask = static_cast<int>(mascaraCapas);
     dynamicsWorld->rayTest(origen, fin, callback);
 
     if (callback.hasHit()) {

@@ -498,7 +498,15 @@ const ScriptServices* tablaServicios() {
         [](const char*) { return 0.0f; },
         [](const char*, int, float) { return false; },
         []() {},
-        28,  // version
+        // v29: capas, cuerpos dormidos y calidad (sin mundo fisico aca).
+        [](float, float, float, float, float, float, float, unsigned int, float*, float*,
+           float*, float*, float*, float*, float*, void**) { return false; },
+        [](const char*) { return 0u; },
+        [](const void*) { return false; },
+        [](void*) { return false; },
+        []() { return "personalizado"; },
+        [](const char*) { return false; },
+        29,  // version
     };
     return &servicios;
 }

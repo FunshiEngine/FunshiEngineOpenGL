@@ -279,6 +279,10 @@ and does not appear on OpenGL ES (Android), which cannot draw edges.
 
 **Project performance** (Project menu) gathers the game's performance switches: a profile (low, medium, high or custom) and checkboxes for drawing (skip what is outside the camera or far away, minimum on-screen size, back faces, instancing, static batching, occlusion), quality (levels of detail, particles far away, animations outside the camera), shadows (distance, reusing shadows that did not change, maximum resolution) and physics (steps per second, substeps, smoothing, letting still bodies sleep). **Save** writes `Memory/Rendimiento.json`, which the export copies next to the game. Without that file the game behaves as always. Options the engine does not apply yet say "no effect yet".
 
+**Clip large meshes by pieces** is on in new projects. **Occlusion** (off by default) skips objects that are behind others: it uses the depth of a previous frame, reduced to a small image, and needs **Sort objects** or instancing. If the camera turns or moves fast it skips nothing until the next frame; an object that suddenly appears may take one frame to show. Skipped objects are counted in the statistics as `occlusion`.
+
+**Clip large meshes by pieces** splits every mesh with more than 8192 triangles (without bones) into pieces of up to 124 triangles and draws only the visible ones: pieces outside the camera, facing away (with back faces culled) or hidden (with occlusion) are skipped. It does not apply to copies drawn with instancing or to simplified levels of detail. The statistics count it in `clusters`.
+
 **Back faces**: with the checkbox on, the back faces of models are not drawn (almost half of the triangles). New projects have it on and existing ones off, so they still look the same. A material with **Double-sided** (Material checkbox) draws both faces anyway: use it for leaves, cloth or planes seen from both sides. If a model has flipped faces (it would look inside out), the console warns when it is loaded. **Sort objects when drawing** draws near objects first, grouped by material, and leaves transparent objects for last, back to front: transparent objects look right through others and each pixel is painted fewer times. It is also on in new projects. **Instancing** (on by default) draws in a single call all visible copies of the same model whose materials have equal values: a thousand identical boxes cost almost as much as one. It is not used for bone-animated models, transparent objects or the selected object. **Reuse shadows that did not change** (on by default) does not redraw a light's shadow map if neither the light nor anything casting shadows within its reach changed since the previous frame: it looks the same and a still scene spends almost nothing on shadows. A bone-animated model within reach makes that light redraw every frame. **Generate automatic levels of detail** (on in new projects, under Levels of detail) simplifies meshes with more than 512 triangles when they load: an object that looks small on screen draws half, a quarter or an eighth of the triangles. A higher **bias** lowers detail sooner. The selected object is always drawn in full.
 
 | Key / action | Function |
@@ -964,6 +968,14 @@ Details worth knowing:
 - A RigidBody that uses a layer, CCD or cannot sleep is saved in a new format
   that earlier engine versions do not read; one that uses none of this is saved
   as before.
+- **From scripts** (services v29): `raycastCapas(...)` works like `raycast`
+  but only hits the layers in a mask (`mascaraDeCapa("Enemigos") |
+  mascaraDeCapa("Paredes")`); `cuerpoDormido(objeto)` and
+  `despertarCuerpo(objeto)` read and end the rest state; the **PasoFijo** event
+  (`alPasoFijo` in C++, `Eventos.alPasoFijo` in Java/Kotlin) runs on every
+  physics substep, for forces that must not depend on frames per second;
+  `calidadPerfil()` and `calidadFijarPerfil("bajo")` change the quality
+  profile for the current game session (not saved in the project).
 - While the gizmo is being dragged, `stepSimulation` is paused (gravity could
   "eject" the object); when it is released, the simulation continues.
 - Dedicated physics gizmo for the active collider.
@@ -1082,6 +1094,19 @@ structures the hierarchy and is serialized (id 0).
 > Scenes are not versioned yet (pending in the roadmap); when a component's
 > binary format changes, old scenes can safely read truncated fields (the
 > readers clamp with `std::min`), but the long value is lost.
+
+### Saving the project in git
+
+**File > Project Git** saves versions of the project with the system git and uploads it to GitHub. If git is not installed, the window says so (install it from git-scm.com).
+
+- **Turn on git for the project** creates the repository in the project folder (branch `main`) with a `.gitignore` that leaves out the editor session files (`Memory/Diagnosticos`, `Memory/papelera`, `imgui.ini`, the undo history and screenshots) and a `.gitattributes` that marks scenes and images as binary. Scenes (`Memory/Binarios`), scripts and assets go into the repository.
+- The first time it asks for a **name and an email** to sign the saves; they are stored only in that project.
+- **Save version** saves the scene and the project (like Ctrl+S) and then every change in git with the written message.
+- **Connect to GitHub**: with [GitHub CLI](https://cli.github.com) (`gh`) signed in, **Create repository on GitHub** creates it with the project name (private by default), connects it and uploads everything. Without `gh`, create an empty repository on the web and paste its address (`https://github.com/user/game.git` or `git@github.com:user/game.git`).
+- **Upload** and **Bring changes** use your usual git credentials (the system credential helper or SSH keys): the engine stores no passwords and rejects an address with a user and password inside. Bringing only accepts changes that do not mix with yours; then reopen the project.
+- Nothing is saved or brought while the game runs in the editor.
+
+Projects with many large assets grow fast in git; for those, [Git LFS](https://git-lfs.com) is a good idea.
 
 ### 10.1 Export game (standalone distribution)
 
@@ -1704,6 +1729,10 @@ Same APPEND-ONLY convention with `servicios->version` at the end.
 | `servicios->efectoPantalla(ruta)` (v28) | `float (const char*)` | current intensity of the effect (0 if it is off) |
 | `servicios->fijarParametroEfectoPantalla(ruta,indice,valor)` (v28) | `bool (const char*, int, float)` | sets `uParametros[indice]` (0 to 3) of the effect; it is kept even if the effect is not on yet |
 | `servicios->quitarEfectosPantalla()` (v28) | `void ()` | turns off all script effects |
+| `servicios->raycastCapas(ox,oy,oz,dx,dy,dz,alcance,mascara,...)` (v29) | `bool (float×7, unsigned, float*×7, void**)` | like `raycast`, but only against the layers in the mask (bit 0 = layer 0) |
+| `servicios->mascaraDeCapa(nombre)` (v29) | `unsigned (const char*)` | bit of the layer with that name (0 if it does not exist) |
+| `servicios->cuerpoDormido(objeto)` / `despertarCuerpo(objeto)` (v29) | `bool (const void*)` / `bool (void*)` | whether the RigidBody is at rest / wakes it up (`false` without a RigidBody) |
+| `servicios->calidadPerfil()` / `calidadFijarPerfil(perfil)` (v29) | `const char* ()` / `bool (const char*)` | current quality profile (`"bajo"`, `"medio"`, `"alto"`, `"personalizado"`) / applies one in memory only |
 
 Mouse deltas accumulate during the frame and are reset when moving on to the
 next one. They are captured in Game and when the cursor is locked during Debug;
@@ -1898,6 +1927,7 @@ are **local** to the object's transform.
 | Web interfaces (HUD) | `Nativo.interfazDeObjeto(nombre)` (opaque handle, `0` if it does not exist), `Nativo.interfazActiva(iface)`, `Nativo.interfazEstablecerActiva(iface, activa)`, `Nativo.interfazEstablecerEstado(iface, json)`, `Nativo.interfazEstablecerValor(iface, ruta, valorJson)`, `Nativo.interfazValor(iface, ruta)` (JSON text or `null`) |
 | Native interface (engine HUD) | `Nativo.interfazNativaDeObjeto(nombre)` (opaque handle, `0` if it does not exist), `Nativo.interfazNativaVisible(iface)`, `Nativo.interfazNativaEstablecerVisible(iface, visible)`, `Nativo.interfazNativaEstablecerTexto(iface, id, texto)`, `Nativo.interfazNativaEstablecerVisibleWidget(iface, id, visible)`, `Nativo.interfazNativaBotonPulsado(iface, id)` (`true` if that button was clicked in this frame) |
 | Screen effects (v28) | `Nativo.fijarEfectoPantalla(ruta, intensidad, segundos)` (shader path, intensity and seconds; see section 22), `Nativo.efectoPantalla(ruta)`, `Nativo.fijarParametroEfectoPantalla(ruta, indice, valor)`, `Nativo.quitarEfectosPantalla()` |
+| Layers, rest and quality (v29) | `Nativo.raycastCapas(ox, oy, oz, dx, dy, dz, alcance, mascara)` (distance or `-1`), `Nativo.mascaraDeCapa(nombre)`, `Nativo.cuerpoDormido(objeto)`, `Nativo.despertarCuerpo(objeto)`, `Nativo.calidadPerfil()`, `Nativo.calidadFijarPerfil(perfil)`; fixed step with `Eventos.alPasoFijo(s -> ...)` |
 | Keyboard | `Nativo.teclaSostiene`, `teclaPresionada`, `teclaSoltada` |
 | Mouse | `Nativo.deltaMouseX`, `Nativo.deltaMouseY` (pixels per frame) |
 

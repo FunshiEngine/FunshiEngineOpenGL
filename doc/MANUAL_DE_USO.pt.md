@@ -280,6 +280,10 @@ OpenGL ES (Android), que não consegue desenhar arestas.
 
 **Desempenho do projeto** (menu Projeto) reúne os interruptores de desempenho do jogo: um perfil (baixo, médio, alto ou personalizado) e caixas de desenho (descartar o que fica fora da câmera ou longe, tamanho mínimo na tela, faces de trás, instanciamento, lote estático, oclusão), qualidade (níveis de detalhe, partículas ao longe, animações fora da câmera), sombras (distância, reutilizar as sombras que não mudaram, resolução máxima) e física (passos por segundo, subpassos, suavização, pôr para dormir corpos parados). **Salvar** escreve `Memory/Rendimiento.json`, que a exportação copia junto ao jogo. Sem esse arquivo o jogo se comporta como sempre. As opções que o motor ainda não aplica dizem «ainda sem efeito».
 
+**Recortar malhas grandes em pedaços** vem ligada nos projetos novos. A **oclusão** (desligada por padrão) não desenha os objetos que ficam atrás de outros: usa a profundidade de um quadro anterior, reduzida a uma imagem pequena, e precisa de **Ordenar objetos** ou da instanciação. Se a câmera girar ou se mover rápido, não descarta nada até o quadro seguinte; um objeto que aparece de repente pode demorar um quadro. O que é descartado aparece nas estatísticas como `occlusion`.
+
+**Recortar malhas grandes em pedaços** divide cada malha com mais de 8192 triângulos (sem ossos) em pedaços de até 124 triângulos e desenha só os visíveis: os que ficam fora da câmera, de costas (com as faces traseiras descartadas) ou ocultos (com a oclusão) não são enviados. Não vale para cópias desenhadas com instanciação nem para os níveis de detalhe simplificados. As estatísticas contam isso em `clusters`.
+
 **Faces de trás**: com a caixa marcada, as faces de trás dos modelos não são desenhadas (quase metade dos triângulos). Os projetos novos vêm com ela marcada e os existentes desmarcada, assim continuam iguais. Um material com **Dupla face** (caixa do Material) desenha as duas faces mesmo assim: serve para folhas, tecidos ou planos vistos dos dois lados. Se um modelo tiver as faces invertidas (seria visto por dentro), o console avisa ao carregá-lo. **Ordenar os objetos ao desenhar** desenha primeiro o que está perto, agrupado por material, e deixa os objetos transparentes para o fim, de trás para a frente: os transparentes ficam corretos através de outros e cada pixel é pintado menos vezes. Também vem marcada nos projetos novos. **Instanciamento** (marcado por padrão) desenha numa só chamada todas as cópias visíveis do mesmo modelo com materiais de valores iguais: mil caixas iguais custam quase o mesmo que uma. Não se usa com modelos animados por ossos, objetos transparentes nem com o objeto selecionado. **Reutilizar as sombras que não mudaram** (marcado por padrão) não redesenha o mapa de sombra de uma luz se nem a luz nem nada que projete sombra dentro do seu alcance mudou desde o quadro anterior: fica igual e a cena parada quase não gasta com sombras. Um modelo animado por ossos dentro do alcance faz essa luz ser desenhada sempre. **Gerar níveis de detalhe automáticos** (ligado nos projetos novos, dentro de Níveis de detalhe) simplifica ao carregar as malhas com mais de 512 triângulos: um objeto que aparece pequeno na tela desenha a metade, um quarto ou um oitavo dos triângulos. Um **viés** mais alto baixa o detalhe antes. O objeto selecionado é sempre desenhado completo.
 
 | Tecla / ação | Função |
@@ -965,6 +969,14 @@ Detalhes que convém saber:
 - Um RigidBody que usa camada, CCD ou não pode dormir é salvo em um formato novo
   que as versões anteriores do motor não leem; um que não usa nada disso é
   salvo como antes.
+- **A partir dos scripts** (serviços v29): `raycastCapas(...)` funciona como
+  `raycast`, mas só toca as camadas de uma máscara (`mascaraDeCapa("Enemigos") |
+  mascaraDeCapa("Paredes")`); `cuerpoDormido(objeto)` e
+  `despertarCuerpo(objeto)` leem e interrompem o repouso; o evento **PasoFijo**
+  (`alPasoFijo` em C++, `Eventos.alPasoFijo` em Java/Kotlin) roda em cada
+  subpasso da física, para forças que não dependam dos quadros por segundo;
+  `calidadPerfil()` e `calidadFijarPerfil("bajo")` mudam o perfil de
+  qualidade enquanto dura a partida (não é salvo no projeto).
 - Enquanto o gizmo é manipulado, `stepSimulation` é pausado (a gravidade poderia
   "ejetar" o objeto); ao soltar, a simulação continua.
 - Gizmo de física dedicado para o colisor ativo.
@@ -1084,6 +1096,19 @@ hierarquia e é serializada (id 0).
 > formato binário de um componente, as cenas antigas podem ler campos
 > truncados com segurança (os leitores limitam com `std::min`), mas o valor
 > longo se perde.
+
+### Salvar o projeto no git
+
+**Arquivo > Git do projeto** salva versões do projeto com o git do sistema e o envia ao GitHub. Se o git não estiver instalado, a janela avisa (instale-o em git-scm.com).
+
+- **Ativar o git no projeto** cria o repositório na pasta do projeto (ramo `main`) com um `.gitignore` que deixa de fora os arquivos da sessão do editor (`Memory/Diagnosticos`, `Memory/papelera`, `imgui.ini`, o histórico de desfazer e as capturas) e um `.gitattributes` que marca cenas e imagens como binárias. As cenas (`Memory/Binarios`), os scripts e os assets entram no repositório.
+- Na primeira vez pede um **nome e um e-mail** para assinar os salvamentos; eles ficam guardados só nesse projeto.
+- **Salvar versão** salva a cena e o projeto (como Ctrl+S) e depois todas as alterações no git com a mensagem escrita.
+- **Conectar ao GitHub**: com o [GitHub CLI](https://cli.github.com) (`gh`) e a sessão iniciada, **Criar repositório no GitHub** cria-o com o nome do projeto (privado por padrão), conecta e envia tudo. Sem `gh`, crie um repositório vazio na web e cole o endereço (`https://github.com/usuario/jogo.git` ou `git@github.com:usuario/jogo.git`).
+- **Enviar** e **Trazer alterações** usam as suas credenciais do git de sempre (o assistente de credenciais do sistema ou as chaves SSH): o motor não guarda senhas e rejeita um endereço com usuário e senha dentro. Trazer só aceita alterações que não se misturam com as suas; depois é preciso abrir o projeto de novo.
+- Com o jogo rodando no editor nada é salvo nem trazido.
+
+Projetos com muitos assets grandes crescem rápido no git; para esses convém o [Git LFS](https://git-lfs.com).
 
 ### 10.1 Exportar jogo (distribuição standalone)
 
@@ -1706,6 +1731,10 @@ Mesma convenção APPEND-ONLY com `servicios->version` no final.
 | `servicios->efectoPantalla(ruta)` (v28) | `float (const char*)` | intensidade atual do efeito (0 se estiver desligado) |
 | `servicios->fijarParametroEfectoPantalla(ruta,indice,valor)` (v28) | `bool (const char*, int, float)` | define `uParametros[indice]` (0 a 3) do efeito; é guardado mesmo que o efeito ainda não esteja ligado |
 | `servicios->quitarEfectosPantalla()` (v28) | `void ()` | desliga todos os efeitos dos scripts |
+| `servicios->raycastCapas(ox,oy,oz,dx,dy,dz,alcance,mascara,...)` (v29) | `bool (float×7, unsigned, float*×7, void**)` | como `raycast`, mas só contra as camadas da máscara (bit 0 = camada 0) |
+| `servicios->mascaraDeCapa(nombre)` (v29) | `unsigned (const char*)` | bit da camada com esse nome (0 se não existir) |
+| `servicios->cuerpoDormido(objeto)` / `despertarCuerpo(objeto)` (v29) | `bool (const void*)` / `bool (void*)` | se o RigidBody está em repouso / acorda-o (`false` sem RigidBody) |
+| `servicios->calidadPerfil()` / `calidadFijarPerfil(perfil)` (v29) | `const char* ()` / `bool (const char*)` | perfil de qualidade atual (`"bajo"`, `"medio"`, `"alto"`, `"personalizado"`) / aplica um só em memória |
 
 Os deltas do mouse se acumulam durante o frame e são zerados ao avançar para o
 seguinte. São capturados no Jogo e quando o cursor está travado durante a
@@ -1897,6 +1926,7 @@ são **locais** ao transform do objeto.
 | Interfaces web (HUD) | `Nativo.interfazDeObjeto(nombre)` (handle opaco, `0` se não existir), `Nativo.interfazActiva(iface)`, `Nativo.interfazEstablecerActiva(iface, activa)`, `Nativo.interfazEstablecerEstado(iface, json)`, `Nativo.interfazEstablecerValor(iface, ruta, valorJson)`, `Nativo.interfazValor(iface, ruta)` (texto JSON ou `null`) |
 | Interface nativa (HUD do motor) | `Nativo.interfazNativaDeObjeto(nombre)` (handle opaco, `0` se não existir), `Nativo.interfazNativaVisible(iface)`, `Nativo.interfazNativaEstablecerVisible(iface, visible)`, `Nativo.interfazNativaEstablecerTexto(iface, id, texto)`, `Nativo.interfazNativaEstablecerVisibleWidget(iface, id, visible)`, `Nativo.interfazNativaBotonPulsado(iface, id)` (`true` se esse botão foi clicado neste frame) |
 | Efeitos de tela (v28) | `Nativo.fijarEfectoPantalla(ruta, intensidad, segundos)` (caminho do shader, intensidade e segundos; ver seção 22), `Nativo.efectoPantalla(ruta)`, `Nativo.fijarParametroEfectoPantalla(ruta, indice, valor)`, `Nativo.quitarEfectosPantalla()` |
+| Camadas, repouso e qualidade (v29) | `Nativo.raycastCapas(ox, oy, oz, dx, dy, dz, alcance, mascara)` (distância ou `-1`), `Nativo.mascaraDeCapa(nombre)`, `Nativo.cuerpoDormido(objeto)`, `Nativo.despertarCuerpo(objeto)`, `Nativo.calidadPerfil()`, `Nativo.calidadFijarPerfil(perfil)`; passo fixo com `Eventos.alPasoFijo(s -> ...)` |
 | Teclado | `Nativo.teclaSostiene`, `teclaPresionada`, `teclaSoltada` |
 | Mouse | `Nativo.deltaMouseX`, `Nativo.deltaMouseY` (pixels por frame) |
 

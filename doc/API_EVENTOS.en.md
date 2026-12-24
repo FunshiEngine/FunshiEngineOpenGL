@@ -17,6 +17,7 @@ Any script can listen to engine events (collisions between GameObjects or scene 
 | `Eventos.COLISION_FIN` (`"ColisionFin"`) | Contact ends between two colliders. |
 | `Eventos.ESCENA_CARGADA` (`"EscenaCargada"`) | The engine finished loading and starting a scene. |
 | `Eventos.ESCENA_DESCARGADA` (`"EscenaDescargada"`) | The engine is about to unload the current scene. |
+| `Eventos.PASO_FIJO` (`"PasoFijo"`) | A fixed physics substep starts (1/hz of the project); `datos` holds the substep seconds. For forces and logic in step with the simulation. |
 | `Eventos.ORIGEN_MOTOR` (`1`) / `Eventos.ORIGEN_PERSONALIZADO` (`2`) | Distinguishes internal engine events from script-published events. |
 | `Eventos.suscribir(String nombre, AlEvento oyente)` | Subscribes to a general or custom event and returns a subscription ID (`long`). |
 | `Eventos.suscribir(String nombre, long filtroObjeto, AlEvento oyente)` | Subscribes while filtering by emitter or participating object handle. |
@@ -25,6 +26,7 @@ Any script can listen to engine events (collisions between GameObjects or scene 
 | `Eventos.suscribirColision(String tipo, FiltroColision filtro, AlColisionar oyente)` | Subscribes to collisions using native C++ filtering before crossing JNI. |
 | `Eventos.suscribirColisionUnico(String tipo, String clave, FiltroColision filtro, AlColisionar oyente)` | Collision subscription with filter and key deduplication. |
 | `Eventos.alColisionInicio(...)` / `alColisionPersistencia(...)` / `alColisionFin(...)` | Direct helpers with and without `FiltroColision`. |
+| `Eventos.alPasoFijo(AlPasoFijo oyente)` | Shortcut: calls `oyente.paso(seconds)` on every fixed substep. In C++, `alPasoFijo<MyScript, &MyScript::method>(this)`. |
 | `Eventos.desuscribir(long idSuscripcion)` | Manually cancels a subscription. |
 | `Eventos.publicar(String nombre [, String datos [, long emisor]])` | Publishes a custom event (`false` if the name is reserved by the engine). |
 | `Eventos.esEventoDelMotor(String nombre)` | Returns whether the name belongs to a reserved engine event. |
@@ -111,4 +113,4 @@ public class ReceptorEvento implements Comportamiento {
 - **Automatic cleanup:** all subscriptions are owned by the script instance that registered them. When the script is stopped, reloaded, or unloaded, the engine automatically removes its listeners and releases JNI references.
 - **Persistent objects across scenes:** scripts on objects marked with `Escena.mantenerEntreEscenas(obj, true)` keep their subscriptions across scene changes; all global subscriptions are cleared when simulation ends.
 - **Order and reentrancy:** callbacks execute on the main thread in deterministic FIFO order. Subscribing or unsubscribing during dispatch is safe and recursion depth is bounded.
-- **Origin separation:** `Eventos.publicar(...)` rejects reserved engine event names (`ColisionInicio`, `ColisionPersistencia`, `ColisionFin`, `EscenaCargada`, `EscenaDescargada`).
+- **Origin separation:** `Eventos.publicar(...)` rejects reserved engine event names (`ColisionInicio`, `ColisionPersistencia`, `ColisionFin`, `EscenaCargada`, `EscenaDescargada`, `PasoFijo`).
