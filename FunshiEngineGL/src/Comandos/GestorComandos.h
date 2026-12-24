@@ -102,6 +102,27 @@ public:
         historialRehacer.clear();
     }
 
+    // Descarta los comandos apilados durante una simulacion descartada al
+    // restaurar el snapshot inicial. Si el usuario deshizo por debajo de la
+    // marca previa o desplazo el tope de historial, limpia ambas pilas para
+    // evitar comandos desfasados respecto al estado restaurado.
+    void descartarHastaMarca(size_t cantidadPrevia,
+                             const IComando* ultimoPrevio) {
+        if (cantidadPrevia == 0) {
+            limpiar();
+            return;
+        }
+        if (historialDeshacer.size() >= cantidadPrevia &&
+            historialDeshacer[cantidadPrevia - 1].get() == ultimoPrevio) {
+            if (historialDeshacer.size() > cantidadPrevia) {
+                historialDeshacer.resize(cantidadPrevia);
+                historialRehacer.clear();
+            }
+            return;
+        }
+        limpiar();
+    }
+
     size_t getMaxHistorial() const noexcept { return maxHistorial; }
     void setMaxHistorial(size_t max) noexcept { maxHistorial = max; }
 };

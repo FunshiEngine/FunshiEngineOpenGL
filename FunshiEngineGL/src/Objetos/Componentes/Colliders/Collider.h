@@ -45,6 +45,8 @@ protected:
     std::unique_ptr<btCollisionShape> collisionShape;
     GameObject* owner = nullptr;
     bool visibleInScene = false;
+    bool colorPersonalizado_ = false;
+    float color_[4] = {0.0f, 1.0f, 0.0f, 1.0f};
 
     // Batch de GPU con el wireframe del collider. Vive en la base para que los
     // tres tipos reutilicen el mismo recurso: la geometria casi no cambia (solo
@@ -83,6 +85,12 @@ public:
     GameObject* getOwner() const { return owner; }
     bool estaVisibleEnEscena() const { return visibleInScene; }
     void setVisibleEnEscena(bool visible) { visibleInScene = visible; }
+    bool tieneColorPersonalizado() const noexcept { return colorPersonalizado_; }
+    void setColorPersonalizado(bool activo) noexcept { colorPersonalizado_ = activo; }
+    const float* getColor() const noexcept { return color_; }
+    float* getColor() noexcept { return color_; }
+    void setColor(float r, float g, float b, float a = 1.0f) noexcept;
+    void restablecerColor() noexcept;
     void registrarContacto(Collider* otro);
     void limpiarContactos() { contactos_.clear(); }
     // Quita un collider de los contactos (el que sale del mundo de fisica).

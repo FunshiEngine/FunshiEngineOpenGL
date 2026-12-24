@@ -66,9 +66,13 @@ public:
     ArbolEnlazado<File*>* getArbol() { return gestor->getTreeFilePath(); }
     const std::string& getPathProyect() const noexcept { return pathProyect; }
     const std::string& getRootName() const noexcept { return rootName; }
+    const std::string& getDisplayRootName() const noexcept {
+        return displayRootName.empty() ? rootName : displayRootName;
+    }
 
     // Cambia la raiz del proyecto que vigila y explora el FileManager
-    void setProyecto(const std::string& nuevoPath, const std::string& nuevoRootName);
+    void setProyecto(const std::string& nuevoPath, const std::string& nuevoRootName,
+                     const std::string& nuevoNombreVisible = "");
 
     // Rescanea el Filesystem y reconstruye el arbol si cambio. Re-resuelve
     // rutaVisible en el nuevo arbol (los punteros al arbol viejo quedarian
@@ -164,6 +168,7 @@ public:
 private:
     std::string pathProyect;
     std::string rootName;
+    std::string displayRootName;
     std::unique_ptr<GestorDeArchivos> gestor;
     std::unique_ptr<FileSystemWatcher> vigilante;
     FileSelection selection;

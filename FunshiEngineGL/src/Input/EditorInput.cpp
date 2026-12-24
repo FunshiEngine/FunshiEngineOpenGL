@@ -197,6 +197,18 @@ void EditorInput::descartarDeltaLook() {
     firstTimeMouseY = true;
 }
 
+void EditorInput::limpiarNavegacionTransitoria() noexcept {
+    cursorOcultoPorC = false;
+    mouseDerechoParaNavegar = false;
+    clicDerechoEnViewport_ = false;
+    arrastreDerechoAcumulado_ = 0.0f;
+    orbitando = false;
+    panIzquierdoActivo_ = false;
+    arrastreIzquierdoAcumulado_ = 0.0f;
+    limpiarMovimientoCamara();
+    descartarDeltaLook();
+}
+
 void EditorInput::setAccionGuardar(std::function<void()> accion) {
     accionGuardar = std::move(accion);
 }

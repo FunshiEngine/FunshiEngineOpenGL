@@ -435,12 +435,24 @@ void MenuView::renderizarOpciones() {
                  perfilEditando == ("Proyecto: " + proyectoAsociar) &&
                  model->getDimensionDeProyecto(proyectoAsociar) == DimensionProyecto::DosD);
 
-            // Captura en vivo de la siguiente tecla pulsada.
+            // Captura en vivo de la siguiente tecla o acorde de modificadores.
+            static bool capPicoCtrl = false;
+            static bool capPicoShift = false;
+            static bool capPicoAlt = false;
+            static bool capModVisto = false;
+            auto limpiarCapturaMods = [&]() {
+                capPicoCtrl = false;
+                capPicoShift = false;
+                capPicoAlt = false;
+                capModVisto = false;
+            };
             if (accionCapturando >= 0 &&
                 accionCapturando < static_cast<int>(kTotalAccionesEditor)) {
                 const auto accionObj = static_cast<AccionEditor>(accionCapturando);
+                const auto& metaCap = MapaAtajosEditor::metadato(accionObj);
                 if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
                     accionCapturando = -1;
+                    limpiarCapturaMods();
                 } else if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) ||
                            ImGui::IsKeyPressed(ImGuiKey_Backspace, false)) {
                     GestorPerfilesAtajosEditor copia = model->getPerfilesAtajos();
@@ -449,6 +461,28 @@ void MenuView::renderizarOpciones() {
                         model->setPerfilesAtajos(copia);
                     }
                     accionCapturando = -1;
+                    limpiarCapturaMods();
+                } else if (metaCap.soloModificadores) {
+                    const ImGuiIO& io = ImGui::GetIO();
+                    const bool algunoActivo = io.KeyCtrl || io.KeyShift || io.KeyAlt;
+                    if (algunoActivo) {
+                        capPicoCtrl |= io.KeyCtrl;
+                        capPicoShift |= io.KeyShift;
+                        capPicoAlt |= io.KeyAlt;
+                        capModVisto = true;
+                    } else if (capModVisto) {
+                        CombinacionTecla nueva;
+                        nueva.ctrl = capPicoCtrl;
+                        nueva.shift = capPicoShift;
+                        nueva.alt = capPicoAlt;
+                        GestorPerfilesAtajosEditor copia = model->getPerfilesAtajos();
+                        if (MapaAtajosEditor* mapa = copia.obtenerMutable(perfilEditando)) {
+                            mapa->establecer(accionObj, nueva);
+                            model->setPerfilesAtajos(copia);
+                        }
+                        accionCapturando = -1;
+                        limpiarCapturaMods();
+                    }
                 } else {
                     struct MapaImGuiTecla {
                         ImGuiKey clave;
@@ -476,7 +510,7 @@ void MenuView::renderizarOpciones() {
                         {ImGuiKey_LeftShift, "LEFT_SHIFT"},
                     };
                     const ImGuiIO& io = ImGui::GetIO();
-                    const bool esMov = MapaAtajosEditor::metadato(accionObj).movimientoContinuo;
+                    const bool esMov = metaCap.movimientoContinuo;
                     for (const auto& t : kTeclasCapturables) {
                         if (!esMov && t.clave == ImGuiKey_LeftShift) continue;
                         if (ImGui::IsKeyPressed(t.clave, false)) {
@@ -493,6 +527,7 @@ void MenuView::renderizarOpciones() {
                                 model->setPerfilesAtajos(copia);
                             }
                             accionCapturando = -1;
+                            limpiarCapturaMods();
                             break;
                         }
                     }
@@ -529,13 +564,28 @@ void MenuView::renderizarOpciones() {
                 } else {
                     ImGui::TextUnformatted(m.etiqueta);
                 }
-                ImGui::SameLine(bordeAtajos - Ui::px(110.0f) - ImGui::GetStyle().ItemSpacing.x -
+                const float anchoBtnAtajo = Ui::px(130.0f);
+                ImGui::SameLine(bordeAtajos - anchoBtnAtajo - ImGui::GetStyle().ItemSpacing.x -
                                 ImGui::GetFrameHeight());
                 const bool capturando = (accionCapturando == idx);
-                const std::string textoBtn =
-                    capturando ? "Pulsa tecla..." : mapaActual.obtener(m.accion).formatear();
-                if (ImGui::Button(textoBtn.c_str(), ImVec2(Ui::px(110.0f), 0.0f))) {
+                std::string textoBtn;
+                if (capturando) {
+                    if (m.soloModificadores) {
+                        if (capModVisto) {
+                            CombinacionTecla vista{"", capPicoCtrl, capPicoShift, capPicoAlt};
+                            textoBtn = vista.formatear() + "...";
+                        } else {
+                            textoBtn = "Modificadores...";
+                        }
+                    } else {
+                        textoBtn = "Pulsa tecla...";
+                    }
+                } else {
+                    textoBtn = mapaActual.obtener(m.accion).formatear();
+                }
+                if (ImGui::Button(textoBtn.c_str(), ImVec2(anchoBtnAtajo, 0.0f))) {
                     accionCapturando = capturando ? -1 : idx;
+                    limpiarCapturaMods();
                 }
                 ImGui::SameLine();
                 if (ImGui::Button("R", ImVec2(ImGui::GetFrameHeight(), 0.0f))) {
@@ -544,7 +594,10 @@ void MenuView::renderizarOpciones() {
                         mapa->restablecerAccion(m.accion, modoDefecto2D);
                         model->setPerfilesAtajos(copia);
                     }
-                    if (accionCapturando == idx) accionCapturando = -1;
+                    if (accionCapturando == idx) {
+                        accionCapturando = -1;
+                        limpiarCapturaMods();
+                    }
                 }
                 ImGui::PopID();
             }

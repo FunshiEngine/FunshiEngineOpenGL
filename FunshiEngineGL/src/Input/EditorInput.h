@@ -83,6 +83,10 @@ public:
     void setEnEspacioEscena(std::function<bool()> consulta) {
         enEspacioEscena_ = std::move(consulta);
     }
+    // En runtime exportado (main_juego / --juego), bloquea todos los atajos del
+    // editor (incluido Escape -> Editing) y solo reenvia las teclas a scripts.
+    void setModoSoloJuego(bool activo) noexcept { modoSoloJuego_ = activo; }
+    bool esModoSoloJuego() const noexcept { return modoSoloJuego_; }
 
     // Mapa configurable de teclas y atajos del editor (en vivo desde Opciones).
     void setMapaAtajos(const MapaAtajosEditor& mapa) noexcept {
@@ -126,6 +130,7 @@ private:
         return !enEspacioEscena_ || enEspacioEscena_();
     }
     void limpiarMovimientoCamara() noexcept;
+    void limpiarNavegacionTransitoria() noexcept;
 
     // Estado de la interfaz: si el teclado o el mouse pertenecen a un widget.
     // Sin interfaz inyectada no hay captura (el juego exportado puede no
@@ -147,6 +152,7 @@ private:
     std::function<void()> accionGuardar;
     std::function<bool()> enEspacioEscena_;
     MapaAtajosEditor mapaAtajos_;
+    bool modoSoloJuego_ = false;
 
     // Maquina de estado del movimiento: que teclas estan APRETADAS ahora
     // (onKey solo las setea con PRESS/RELEASE; aplicarMovimiento las combina).

@@ -76,6 +76,9 @@ public:
     // Play o Depuracion (equivalente a pulsar la tecla de ocultar). El usuario
     // puede volver a mostrar el editor en cualquier momento.
     bool consumirSolicitudOcultarEditor() noexcept;
+    // Solicitud de consumo unico para habilitar inmediatamente la interfaz del
+    // editor al salir de Play o Depuracion (Escape o Stop).
+    bool consumirSolicitudMostrarEditor() noexcept;
 
     // Reflejos por frame (lo que main pregunta en el bucle):
     bool menuDebeEstarVisible() const noexcept;   // MainMenu activo
@@ -103,6 +106,7 @@ private:
     bool simulacionPausada_ = false;
     bool solicitudReset_ = false;
     bool solicitudOcultarEditor_ = false;
+    bool solicitudMostrarEditor_ = false;
 };
 
 #endif // ORQUESTADOR_ESTADO_GUI_H

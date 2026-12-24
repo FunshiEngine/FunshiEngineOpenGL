@@ -308,6 +308,7 @@ int EjecutarJuego(int argc, char* argv[]) {
     EstadoInterfazImGui estadoInterfaz;
     EditorInput* input = new EditorInput(scene, &appStateMachine,
                                           &orquestadorDeGUI, &estadoInterfaz);
+    input->setModoSoloJuego(true);
 
     // 12. Registrar callbacks de input (antes del loop)
     input->registrarCallbacks(window);
