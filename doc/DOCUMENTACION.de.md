@@ -116,7 +116,7 @@ Log.
 | `F5` / `F6` / `F7` | Simulation starten / pausieren-fortsetzen / stoppen |
 | `Strg+S` | Projekt im laufenden Betrieb speichern |
 | `Strg+Z` / `Strg+Y` | Rückgängig / Wiederherstellen |
-| `Escape` | Im Spielmodus: Simulation stoppen. Beim Bearbeiten: zurück zum Hauptmenü |
+| `Escape` | Im Spielmodus: geht an das Spiel und stoppt die Simulation nicht (stoppen mit `F7` oder über das Simulationspanel). Beim Bearbeiten: zurück zum Hauptmenü |
 
 Der Gizmo-Modus (Lokal/Global) lässt sich auch im Menü **„Gizmo“** der oberen
 Leiste des Editors wählen und wird pro Projekt gespeichert.

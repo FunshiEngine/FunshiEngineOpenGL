@@ -114,7 +114,7 @@ open a console; the output also goes to the log.
 | `F5` / `F6` / `F7` | Simulate / pause-resume / stop the simulation |
 | `Ctrl+S` | Save the project on the fly |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
-| `Escape` | In play: stop the simulation. While editing: return to the main menu |
+| `Escape` | In play: it goes to the game and does not stop the simulation (stop it with `F7` or the simulation panel). While editing: return to the main menu |
 
 The gizmo mode (Local/Global) can also be chosen in the **"Gizmo"** menu of the
 editor's top bar, and it is persisted per project.
