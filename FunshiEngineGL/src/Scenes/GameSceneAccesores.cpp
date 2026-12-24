@@ -107,6 +107,17 @@ void GameScene::setVentanaCamarasAbierta(bool abierta) noexcept {
 
 void GameScene::setMenuActivo(bool activo) noexcept { menuActivo = activo; }
 
+void GameScene::setProveedorAtajos(
+    std::function<const MapaAtajosEditor*()> proveedor) {
+    if (gizmoController_) gizmoController_->setProveedorAtajos(std::move(proveedor));
+}
+
+void GameScene::habilitarEditorInmediato() noexcept {
+    menuActivo = true;
+    transicionViewport_ = 0.0f;
+    transicionViewportInicializada_ = true;
+}
+
 bool GameScene::isEditorActivo() const { return menuActivo; }
 
 ModoViewport GameScene::getModoViewport() const noexcept {

@@ -52,7 +52,8 @@ void EditorInput::onMouseButton(GLFWwindow* window, int button, int action,
             if (puedePan) {
                 panIzquierdoActivo_ = true;
                 arrastreIzquierdoAcumulado_ = 0.0f;
-                panIzquierdoConShift_ = (mods & GLFW_MOD_SHIFT) != 0;
+                panIzquierdoConShift_ = mapaAtajos_.coincideModificadoresGlfw(
+                    AccionEditor::SeleccionMultipleAlternar, mods);
                 if (window) glfwGetCursorPos(window, &lastMousePosX, &lastMousePosY);
                 firstTimeMouseX = false;
                 firstTimeMouseY = false;

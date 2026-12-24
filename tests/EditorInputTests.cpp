@@ -292,22 +292,48 @@ int main() {
               "volver hacia el panel retrocede suavemente");
     }
 
-    // --- 8. Navegacion Ctrl+D y Ctrl+A sobre orden visible (#4) --------------
+    // --- 8. Atajos de seleccion y borrado (Ctrl+D, Alt+UP, Ctrl+A, Ctrl+Shift) ---
     {
         const MapaAtajosEditor def = MapaAtajosEditor::porDefecto3D();
-        CHECK(def.obtener(AccionEditor::EliminarSeleccion).tecla == "DELETE" &&
-                  !def.obtener(AccionEditor::EliminarSeleccion).ctrl,
-              "EliminarSeleccion usa DELETE por defecto");
-        CHECK(def.obtener(AccionEditor::SeleccionarAnterior).tecla == "D" &&
-                  def.obtener(AccionEditor::SeleccionarAnterior).ctrl,
-              "SeleccionarAnterior usa Ctrl+D por defecto");
+        CHECK(def.obtener(AccionEditor::EliminarSeleccion).tecla == "D" &&
+                  def.obtener(AccionEditor::EliminarSeleccion).ctrl,
+              "EliminarSeleccion usa Ctrl+D por defecto");
+        CHECK(def.obtener(AccionEditor::SeleccionarAnterior).tecla == "UP" &&
+                  def.obtener(AccionEditor::SeleccionarAnterior).alt &&
+                  !def.obtener(AccionEditor::SeleccionarAnterior).ctrl,
+              "SeleccionarAnterior usa Alt+UP por defecto");
         CHECK(def.obtener(AccionEditor::SeleccionarTodo).tecla == "A" &&
                   def.obtener(AccionEditor::SeleccionarTodo).ctrl,
               "SeleccionarTodo usa Ctrl+A por defecto");
+        CHECK(def.obtener(AccionEditor::SeleccionMultipleAlternar).tecla.empty() &&
+                  def.obtener(AccionEditor::SeleccionMultipleAlternar).ctrl &&
+                  def.obtener(AccionEditor::SeleccionMultipleAlternar).shift &&
+                  !def.obtener(AccionEditor::SeleccionMultipleAlternar).alt &&
+                  def.obtener(AccionEditor::SeleccionMultipleAlternar).formatear() == "Ctrl+Shift",
+              "SeleccionMultipleAlternar usa Ctrl+Shift por defecto");
+        CHECK(def.coincideModificadores(AccionEditor::SeleccionMultipleAlternar, true, true, false) &&
+                  !def.coincideModificadores(AccionEditor::SeleccionMultipleAlternar, false, true, false) &&
+                  !def.coincideModificadores(AccionEditor::SeleccionMultipleAlternar, true, false, false),
+              "coincideModificadores exige coincidencia exacta con Ctrl+Shift");
+        CHECK(def.conflictosPara(AccionEditor::SeleccionMultipleAlternar).empty(),
+              "SeleccionMultipleAlternar no genera falsos conflictos con atajos de tecla");
+
+        MapaAtajosEditor custom = def;
+        custom.establecer(AccionEditor::SeleccionMultipleAlternar,
+                          CombinacionTecla{"K", true, false, true});
+        CHECK(custom.obtener(AccionEditor::SeleccionMultipleAlternar).tecla.empty() &&
+                  custom.obtener(AccionEditor::SeleccionMultipleAlternar).formatear() == "Ctrl+Alt" &&
+                  custom.coincideModificadores(AccionEditor::SeleccionMultipleAlternar, true, false, true),
+              "soloModificadores descarta tecla y admite remapeo a Ctrl+Alt");
+        custom.establecer(AccionEditor::SeleccionMultipleAlternar, CombinacionTecla{});
+        CHECK(custom.obtener(AccionEditor::SeleccionMultipleAlternar).vacia() &&
+                  custom.obtener(AccionEditor::SeleccionMultipleAlternar).formatear() == "Sin asignar" &&
+                  !custom.coincideModificadores(AccionEditor::SeleccionMultipleAlternar, false, false, false),
+              "SeleccionMultipleAlternar vacio se formatea como Sin asignar y no coincide");
 
         const std::vector<int> visibles = {10, 20, 30, 40};
         CHECK(SeleccionArbol::anteriorVisible(visibles, 30, 0) == 20,
-              "Ctrl+D sube al elemento visible inmediatamente anterior");
+              "SeleccionarAnterior sube al elemento visible inmediatamente anterior");
         CHECK(SeleccionArbol::anteriorVisible(visibles, 10, 0) == 10,
               "en el primero de la jerarquia se mantiene en el primero");
         CHECK(SeleccionArbol::anteriorVisible(visibles, 999, 0) == 40,

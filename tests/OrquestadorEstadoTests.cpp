@@ -324,34 +324,52 @@ void autoOcultarEditorAlSimular() {
     CHECK(!orquestador.consumirSolicitudOcultarEditor(),
           "la solicitud de ocultar se consume una sola vez");
 
-    // Pausa, reanudar, reset y stop NO vuelven a ocultar.
+    // Pausa, reanudar, reset NO vuelven a ocultar ni piden mostrar; Stop si pide mostrar el editor.
     orquestador.manejarTeclaSimulacion(Tecla::Pausa);
     CHECK(!orquestador.consumirSolicitudOcultarEditor(),
           "pausar no vuelve a ocultar el editor");
+    CHECK(!orquestador.consumirSolicitudMostrarEditor(),
+          "pausar no solicita mostrar el editor");
     orquestador.manejarTeclaSimulacion(Tecla::Pausa);
     CHECK(!orquestador.consumirSolicitudOcultarEditor(),
           "reanudar no vuelve a ocultar el editor");
     orquestador.manejarTeclaSimulacion(Tecla::Reset);
     CHECK(!orquestador.consumirSolicitudOcultarEditor(),
           "reset no oculta el editor");
+    CHECK(!orquestador.consumirSolicitudMostrarEditor(),
+          "reset no solicita mostrar el editor");
     orquestador.manejarTeclaSimulacion(Tecla::Stop);
     CHECK(!orquestador.consumirSolicitudOcultarEditor(),
           "detener no oculta el editor");
+    CHECK(orquestador.consumirSolicitudMostrarEditor(),
+          "detener Depuracion solicita mostrar el editor inmediatamente");
+    CHECK(!orquestador.consumirSolicitudMostrarEditor(),
+          "la solicitud de mostrar se consume una sola vez");
 
-    // Juego: tambien marca una sola vez.
+    // Juego: ocultar al iniciar y mostrar inmediatamente al salir con Escape.
     orquestador.manejarTeclaSimulacion(Tecla::Juego);
     CHECK(orquestador.consumirSolicitudOcultarEditor(),
           "iniciar Juego solicita ocultar el editor");
     CHECK(!orquestador.consumirSolicitudOcultarEditor(),
           "en Juego tambien se consume una sola vez");
+    orquestador.manejarTeclaEscape();
+    CHECK(orquestador.consumirSolicitudMostrarEditor(),
+          "salir de Juego con Escape solicita mostrar el editor inmediatamente");
+    CHECK(!orquestador.consumirSolicitudMostrarEditor(),
+          "la solicitud de mostrar tras Escape se consume una sola vez");
+
+    // Escape desde Editing hacia MainMenu no pide mostrar el editor.
+    orquestador.manejarTeclaEscape();
+    CHECK(!orquestador.consumirSolicitudMostrarEditor(),
+          "Escape hacia MainMenu no solicita mostrar el editor");
 }
 
-// --- #8: Regla pura de conservacion de cambios en Depuracion -----------------
+// --- Regla de restauracion del snapshot al detener simulacion ----------------
 void reglasDeSimulacionAlDetener() {
-    CHECK(!ReglasSimulacion::debeRestaurarSnapshotAlDetener(false, false),
-          "en Depuracion sobre la misma escena se conservan los cambios");
+    CHECK(ReglasSimulacion::debeRestaurarSnapshotAlDetener(false, false),
+          "en Depuracion sobre la misma escena se restaura el snapshot inicial");
     CHECK(ReglasSimulacion::debeRestaurarSnapshotAlDetener(false, true),
-          "en Depuracion con cambio de escena se restaura para no pisar otra escena");
+          "en Depuracion con cambio de escena se restaura el snapshot inicial");
     CHECK(ReglasSimulacion::debeRestaurarSnapshotAlDetener(true, false),
           "en Juego sobre la misma escena siempre se restaura el snapshot");
     CHECK(ReglasSimulacion::debeRestaurarSnapshotAlDetener(true, true),

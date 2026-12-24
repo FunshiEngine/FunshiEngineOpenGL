@@ -36,6 +36,7 @@ class EditorController;
 class EventBus;
 class IconosGUI;
 class CatalogoIconos;
+class MapaAtajosEditor;
 
 // Ventana "SelectedObjects": jerarquia de la escena.
 //
@@ -79,6 +80,9 @@ public:
     void setAccionesCrear(std::function<void()> objeto, std::function<void()> camara) {
         crearObjeto_ = std::move(objeto);
         crearCamara_ = std::move(camara);
+    }
+    void setProveedorAtajos(std::function<const MapaAtajosEditor*()> proveedor) {
+        sceneTree.setProveedorAtajos(std::move(proveedor));
     }
 
     virtual ArbolEnlazado<GameObject*>* getEntitysTree();

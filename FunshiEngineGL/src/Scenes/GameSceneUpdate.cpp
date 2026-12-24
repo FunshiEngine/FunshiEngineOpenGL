@@ -93,6 +93,12 @@ void GameScene::update(float value) {
         }
         limpiarRuntimeSimulacion();
         if (restaurarSnapshotSimulacion()) {
+            if (marcaUndoSimulacionValida_ && editorController &&
+                editorController->getGestorComandos()) {
+                editorController->getGestorComandos()->descartarHastaMarca(
+                    tamUndoAntesDeSimulacion_,
+                    static_cast<const IComando*>(ultimoUndoAntesDeSimulacion_));
+            }
             previousStart = false;
             std::cout << "[escena] simulacion restaurada al estado inicial\n";
         } else {
@@ -119,9 +125,8 @@ void GameScene::update(float value) {
         inicializarSimulacionEscena(cambiandoEscena_);
     }
 
-    // Al terminar: avisar a los scripts para que hagan limpieza (onStop).
-    // En Juego (o si se cambio de escena) se restaura el snapshot inicial; en
-    // Depuracion sobre la misma escena se conservan las ediciones del usuario.
+    // Al terminar: avisar a los scripts para que hagan limpieza (onStop) y
+    // restaurar el snapshot inicial tanto en Juego como en Depuracion.
     if (previousStart && !start) {
         limpiarRuntimeSimulacion();
         const bool cambioDeEscena =
@@ -141,7 +146,13 @@ void GameScene::update(float value) {
                 if (editorController && editorController->getGestorComandos())
                     editorController->getGestorComandos()->limpiar();
             } else {
-                // La escena volvio exactamente al estado previo a Play: conservar
+                if (marcaUndoSimulacionValida_ && editorController &&
+                    editorController->getGestorComandos()) {
+                    editorController->getGestorComandos()->descartarHastaMarca(
+                        tamUndoAntesDeSimulacion_,
+                        static_cast<const IComando*>(ultimoUndoAntesDeSimulacion_));
+                }
+                // La escena volvio exactamente al estado previo a simular: conservar
                 // el estado de guardado que tenia antes de simular.
                 const bool cambiosPrevios =
                     rastreadorCambios_ &&
@@ -158,9 +169,6 @@ void GameScene::update(float value) {
                 }
             }
         } else {
-            // Depuracion en la misma escena: conservar arbol y ediciones del
-            // usuario, resincronizar cuerpos y solo marcar sin guardar si hubo
-            // cambios previos o ediciones durante la depuracion.
             if (editorController) editorController->registerSceneRigidBodies();
             if (rastreadorCambios_) {
                 rastreadorCambios_->fijarCambiosSinGuardar(
@@ -168,6 +176,9 @@ void GameScene::update(float value) {
                     rastreadorCambios_->edicionEnDepuracion());
             }
         }
+        marcaUndoSimulacionValida_ = false;
+        tamUndoAntesDeSimulacion_ = 0;
+        ultimoUndoAntesDeSimulacion_ = nullptr;
         if (rastreadorCambios_) {
             rastreadorCambios_->setCambiosAntesDeSimulacion(false);
             rastreadorCambios_->setEdicionEnDepuracion(false);
@@ -349,6 +360,16 @@ void GameScene::inicializarSimulacionEscena(bool porCambioEscena) {
     // escena pedido por un script se conserva lo que ya se sabia.
     if (!porCambioEscena) {
         simulacionEraModoJuego_ = modoJuego;
+        if (editorController && editorController->getGestorComandos()) {
+            const auto* gestorCmd = editorController->getGestorComandos();
+            tamUndoAntesDeSimulacion_ = gestorCmd->cantidadDeshacer();
+            ultimoUndoAntesDeSimulacion_ = gestorCmd->ultimo();
+            marcaUndoSimulacionValida_ = true;
+        } else {
+            tamUndoAntesDeSimulacion_ = 0;
+            ultimoUndoAntesDeSimulacion_ = nullptr;
+            marcaUndoSimulacionValida_ = false;
+        }
         if (rastreadorCambios_) {
             if (rastreadorCambios_->recargaExternaPendiente() &&
                 !rastreadorCambios_->tieneCambiosSinGuardar()) {

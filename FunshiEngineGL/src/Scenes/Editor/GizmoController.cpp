@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GizmoControllerDetalle.h"
+#include "../../Configuracion/AtajosTecladoEditor.h"
 
 GizmoController::GizmoController(EditorController* controlador,
                                  SceneRegistry* registro,
@@ -110,15 +111,20 @@ void GizmoController::procesarSeleccion(ImGuiIO& io, CameraComponent* camara,
         if (puedeSeleccionar && !isCapturingInput()) {
             GameObject* clicked =
                 pickObject(io.MousePos.x, io.MousePos.y, camara, objetos);
+            const MapaAtajosEditor* mapa = proveedorAtajos_ ? proveedorAtajos_() : nullptr;
+            const bool alternarSeleccion =
+                mapa ? mapa->coincideModificadores(AccionEditor::SeleccionMultipleAlternar,
+                                                   io.KeyCtrl, io.KeyShift, io.KeyAlt)
+                     : (io.KeyCtrl && io.KeyShift && !io.KeyAlt);
             if (clicked) {
-                if (io.KeyShift && controlador_) {
+                if (alternarSeleccion && controlador_) {
                     controlador_->alternarSeleccion(clicked);
                 } else if (seleccion_) {
                     seleccion_->setReturnableEntity(clicked);
                 }
                 if (operation_ == OperacionGizmo::Ninguna)
                     operation_ = OperacionGizmo::Trasladar;
-            } else if (!io.KeyShift) {
+            } else if (!alternarSeleccion) {
                 if (seleccion_) seleccion_->setReturnableEntity(nullptr);
             }
         }

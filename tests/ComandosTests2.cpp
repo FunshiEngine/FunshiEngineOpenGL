@@ -289,6 +289,19 @@ void probarEdicionMultiple() {
     cmds->deshacer();
     CHECK(tb->getScalef()[0] == 4.0f && marcaPanel == 0,
           "EdicionMultiple: deshacer el grupo revierte la replica y el panel");
+
+    // descartarHastaMarca: recorta comandos apilados durante Depuracion sin
+    // perder el historial previo a la simulacion.
+    const std::size_t marcaCant = cmds->cantidadDeshacer();
+    const IComando* marcaUltimo = cmds->ultimo();
+    cmds->ejecutar(std::make_unique<ComandoPanel>(&marcaPanel));
+    cmds->ejecutar(std::make_unique<ComandoPanel>(&marcaPanel));
+    CHECK(cmds->cantidadDeshacer() == marcaCant + 2,
+          "descartarHastaMarca: se apilaron comandos durante simulacion");
+    cmds->descartarHastaMarca(marcaCant, marcaUltimo);
+    CHECK(cmds->cantidadDeshacer() == marcaCant && cmds->ultimo() == marcaUltimo &&
+              !cmds->puedeRehacer(),
+          "descartarHastaMarca: descarta solo los comandos posteriores a la marca");
 }
 
 int main() {
