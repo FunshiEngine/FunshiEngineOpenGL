@@ -183,9 +183,10 @@ public:
     }
     // Sin impacto por defecto: el test no ejerce raycast.
     ResultadoRaycast raycast(float, float, float, float, float, float,
-                             float) override {
+                             float, std::uint32_t) override {
         return {};
     }
+    void fijarAvisoPasoFijo(std::function<void(float)>) override {}
 };
 
 // Estado de la unidad original: una sola instancia (se define en SceneSerializationTests.cpp).
@@ -267,5 +268,6 @@ void formatoEscenaV2FramingYCompatibilidadV1();
 void eventBusHandlesSegurosYReentrancia();
 void colaboradoresGameSceneHeadless();
 void nivelesDetalleAutomaticos();
+void clusteresDeMallasGrandes();
 
 #endif

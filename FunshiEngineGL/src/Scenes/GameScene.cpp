@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "../Behaviour/EventosScript.h"
 #include "../Configuracion/ConfigRendimiento.h"
 #include "../Configuracion/ProjectPaths.h"
 
@@ -63,6 +64,9 @@ GameScene::GameScene(GUIManager* manager, Rendering::Backend::IRenderBackend& ba
     editorController->setDimensionProvider(
         [this]() { return getDimensionProyecto(); });
     asegurarGrilla();
+    // Cada subpaso fijo de la fisica avisa a los scripts (evento PasoFijo).
+    phisics->fijarAvisoPasoFijo(
+        [](float segundos) { EventosScript::global().emitirPasoFijo(segundos); });
     compiladorScripts_.vincularEscena(sceneRegistry.get(), &events);
     configurarResolverObjetosScripts();
     if (managerGUI) {
@@ -140,6 +144,8 @@ void GameScene::configurarProyecto(const std::string& nombreProyecto) {
     rutaRendimiento_ = EditorConfig::directorioMemory(nombreProyecto) + "/" +
                        ConfigRendimiento::kNombreArchivo;
     cargarRendimiento(rutaRendimiento_);
+    if (!ventanaGit_) ventanaGit_ = std::make_unique<VentanaGit>();
+    ventanaGit_->fijarProyecto(EditorConfig::directorioProyecto(nombreProyecto), nombreProyecto);
 }
 
 bool GameScene::cargarRendimiento(const std::string& rutaArchivo) {

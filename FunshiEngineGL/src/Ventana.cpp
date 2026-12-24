@@ -169,7 +169,12 @@ int Ventana::initVentana(const std::string& titulo, bool cargarIconoEditor) {
     // GLSL 330 (layout in/out). Si el driver no puede darlo, glfwCreateWindow
     // devuelve null y se aborta con un mensaje claro en vez de seguir hasta que
     // falle el primer dibujo.
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    //
+    // Primero se intenta 4.3 core (shaders de computo, dibujo indirecto) para
+    // saber con certeza que caminos opcionales hay; si el driver no llega
+    // (macOS se queda en 4.1, GPUs viejas en 3.3), se vuelve a 3.3 core. El
+    // render es el mismo en los dos: lo extra solo se usa si esta.
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     // Forward compatible: descarta el codigo deprecated que un driver podria
@@ -192,7 +197,19 @@ int Ventana::initVentana(const std::string& titulo, bool cargarIconoEditor) {
     const char* tituloEfectivo =
         titulo.empty() ? "FunshiEngineGL" : titulo.c_str();
     glfwWindowHint(GLFW_SAMPLES, 4);
-    window = glfwCreateWindow(width, height, tituloEfectivo, nullptr, nullptr);
+    {
+        // Que no haya 4.3 no es un error: se calla el aviso de GLFW de este
+        // intento y se sigue con 3.3.
+        GLFWerrorfun avisoPrevio = glfwSetErrorCallback(nullptr);
+        window = glfwCreateWindow(width, height, tituloEfectivo, nullptr, nullptr);
+        glfwSetErrorCallback(avisoPrevio);
+    }
+    if (!window) {
+        // Sin 4.3: el piso de siempre, 3.3 core.
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+        window = glfwCreateWindow(width, height, tituloEfectivo, nullptr, nullptr);
+    }
     if (!window) {
         // Driver sin framebuffer multisampleado: se reintenta sin MSAA antes
         // de abortar (la escena se dibuja igual, solo sin suavizado de lineas).
@@ -228,6 +245,7 @@ int Ventana::initVentana(const std::string& titulo, bool cargarIconoEditor) {
     // solo se imprime para los logs de arranque.
     std::cout << Rendering::Backend::activeBackend().diagnosticoGPU()
               << std::endl;
+    Rendering::Backend::registrarCapacidadesGrafico();
     return 0;
 #endif
 }

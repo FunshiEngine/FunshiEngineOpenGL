@@ -18,6 +18,8 @@
 */
 #include "EventosScript.h"
 
+#include <cstdio>
+
 #include "../Hilos/TareasScript.h"
 
 #include <exception>
@@ -33,7 +35,7 @@ constexpr int kMaxProfundidadEmision = 16;
 bool EventosScript::esEventoDelMotor(const std::string& nombre) {
     return nombre == kColisionInicio || nombre == kColisionPersistencia ||
            nombre == kColisionFin || nombre == kEscenaCargada ||
-           nombre == kEscenaDescargada;
+           nombre == kEscenaDescargada || nombre == kPasoFijo;
 }
 
 const char* EventosScript::nombreColision(int tipoContacto) {
@@ -242,4 +244,15 @@ void EventosScript::emitirInterno(const Datos& datos) {
 EventosScript& EventosScript::global() {
     static EventosScript bus;
     return bus;
+}
+
+void EventosScript::emitirPasoFijo(float segundos) {
+    if (oyentesDeEvento(kPasoFijo) == 0) return;
+    char texto[32];
+    std::snprintf(texto, sizeof(texto), "%.7g", static_cast<double>(segundos));
+    Datos datos;
+    datos.nombre = kPasoFijo;
+    datos.origen = Origen::Motor;
+    datos.datos = texto;
+    emitirMotor(datos);
 }

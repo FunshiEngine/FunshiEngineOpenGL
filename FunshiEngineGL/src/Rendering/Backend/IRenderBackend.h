@@ -25,6 +25,8 @@
 
 #include <glm/glm.hpp>
 
+#include "CapacidadesGrafico.h"
+
 namespace Rendering {
 namespace Backend {
 
@@ -126,12 +128,22 @@ public:
     // con material propio).
     virtual void drawMesh(Handle mesh, unsigned int firstIndex,
                            unsigned int indexCount) = 0;
+    // Varios rangos de la misma malla (los pedazos visibles de una malla
+    // grande): `inicios[i]` y `cantidades[i]` como en drawMesh. Un backend
+    // sin dibujo multiple los dibuja de a uno.
+    virtual void drawMeshRangos(Handle mesh, const unsigned int* inicios,
+                                const unsigned int* cantidades, unsigned int rangos) {
+        for (unsigned int i = 0; i < rangos; ++i) drawMesh(mesh, inicios[i], cantidades[i]);
+    }
 
     // --- Instanciado: muchas copias de una malla en una sola llamada ---------
     // `modelos`: `cantidad` matrices mundo de 4x4 (column-major, 16 floats
     // cada una), que el shader de mallas lee como atributos 7-10. Un backend
     // sin soporte devuelve false en soportaInstanciado() y no se usa.
     virtual bool soportaInstanciado() const { return false; }
+    // Version real del contexto y caminos opcionales que ofrece. Un backend
+    // sin contexto devuelve todo apagado.
+    virtual CapacidadesGrafico capacidades() const { return {}; }
     virtual void drawMeshInstanced(Handle /*mesh*/, const float* /*modelos*/,
                                    unsigned int /*cantidad*/, unsigned int /*firstIndex*/,
                                    unsigned int /*indexCount*/) {}
@@ -263,6 +275,22 @@ public:
         return kInvalidHandle;
     }
 
+    // --- Lectura asincrona del color de un render target ---------------------
+    // Empieza a copiar el color (RGBA8, `ancho` x `alto` desde la esquina de
+    // abajo a la izquierda, filas de abajo hacia arriba) a memoria sin esperar
+    // a la GPU. false si el backend no puede o todas las copias en curso
+    // siguen ocupadas (devuelve 0); si no, un numero de copia creciente. Lo
+    // usa la oclusion Hi-Z.
+    virtual std::uint64_t iniciarLecturaColor(Handle /*target*/, int /*ancho*/, int /*alto*/) {
+        return 0;
+    }
+    // Si alguna copia ya termino, deja la mas nueva en `rgba` (ancho*alto*4)
+    // con su numero en `copia` y devuelve true; nunca espera.
+    virtual bool tomarLecturaColor(std::vector<std::uint8_t>& /*rgba*/, int& /*ancho*/,
+                                   int& /*alto*/, std::uint64_t& /*copia*/) {
+        return false;
+    }
+
     // --- Objetivo de profundidad (mapa de sombras) ---------------------------
     // FBO con una textura de profundidad y sin color: el pase de sombras
     // dibuja en el la profundidad de la escena y el shader de mallas la
@@ -366,6 +394,9 @@ public:
 // Backend activo del engine (un solo contexto GL; el singleton se cambia en la
 // migracion a Vulkan). El concreto vive en OpenGL3Backend.cpp.
 IRenderBackend& activeBackend();
+// Con el contexto ya creado: guarda las capacidades del backend activo en las
+// estadisticas y las anota en el log de arranque.
+void registrarCapacidadesGrafico();
 
 } // namespace Backend
 } // namespace Rendering

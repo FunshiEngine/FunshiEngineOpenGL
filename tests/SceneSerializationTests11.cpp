@@ -702,7 +702,7 @@ void colliderSoloConRigidBodyYCheckboxes() {
 
         // Raycast hacia el obstaculo inactivo no debe impactar con el.
         const ResultadoRaycast rayoInactivo =
-            fisica.raycast(0.0f, 10.0f, 0.0f, 0.0f, -1.0f, 0.0f, 8.0f);
+            fisica.raycast(0.0f, 10.0f, 0.0f, 0.0f, -1.0f, 0.0f, 8.0f, 0xFFFFFFFFu);
         CHECK(rayoInactivo.collider != pObs,
               "un RigidBody desactivado no recibe impactos de raycast");
 
@@ -718,7 +718,7 @@ void colliderSoloConRigidBodyYCheckboxes() {
         // Al reactivar el RigidBody, el obstaculo vuelve al mundo y responde al raycast.
         rObs->setActivo(true);
         const ResultadoRaycast rayoActivo =
-            fisica.raycast(0.0f, 10.0f, 0.0f, 0.0f, -1.0f, 0.0f, 8.0f);
+            fisica.raycast(0.0f, 10.0f, 0.0f, 0.0f, -1.0f, 0.0f, 8.0f, 0xFFFFFFFFu);
         CHECK(rayoActivo.impacto && rayoActivo.collider == pObs,
               "al reactivar el RigidBody vuelve a participar en la fisica");
 
@@ -2072,6 +2072,63 @@ void capasDeColisionCcdYDormir() {
         fisica.removeRigidBody(quieto.rb);
     }
     config.fisica = original;
+
+    // 7b. Raycast por capas (servicios v29): con la mascara de la capa 2 el
+    //     rayo atraviesa la caja de la capa 1 y da en la de la capa 2.
+    {
+        config.fisica = original;
+        config.fisica.pisoInvisible = false;
+        Cuerpo cerca(0.0f, 0.0f, 0.0f, 0.5f, true), lejos(5.0f, 0.0f, 0.0f, 0.5f, true);
+        cerca.rb->fijarCapaColision(1);
+        lejos.rb->fijarCapaColision(2);
+        BulletPhysicsAdapter fisica;
+        fisica.addRigidBody(cerca.rb);
+        fisica.addRigidBody(lejos.rb);
+        const ResultadoRaycast todo = fisica.raycast(-5.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 20.0f, 0xFFFFFFFFu);
+        const ResultadoRaycast capa2 = fisica.raycast(-5.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 20.0f, 1u << 2);
+        const ResultadoRaycast nada = fisica.raycast(-5.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 20.0f, 1u << 5);
+        CHECK(todo.impacto && todo.collider == cerca.col, "raycast sin mascara da en la primera caja");
+        CHECK(capa2.impacto && capa2.collider == lejos.col, "raycast con la capa 2 atraviesa la capa 1");
+        CHECK(!nada.impacto, "raycast con una capa vacia no da en nada");
+        fisica.removeRigidBody(cerca.rb);
+        fisica.removeRigidBody(lejos.rb);
+    }
+    config.fisica = original;
+
+    // 7b2. Paso fijo: con hz=60 un cuadro de 1/30 s da dos subpasos y cada
+    //      uno avisa con su duracion.
+    {
+        config.fisica = original;
+        config.fisica.hz = 60;
+        BulletPhysicsAdapter fisica;
+        int avisos = 0;
+        float ultimo = 0.0f;
+        fisica.fijarAvisoPasoFijo([&](float s) { ++avisos; ultimo = s; });
+        fisica.stepSimulation(1.0f / 30.0f);
+        CHECK(avisos == 2, "un cuadro de 1/30 s con hz=60 avisa dos subpasos");
+        CHECK(std::fabs(ultimo - 1.0f / 60.0f) < 1e-6f, "cada subpaso avisa 1/hz");
+        fisica.fijarAvisoPasoFijo({});
+        fisica.stepSimulation(1.0f / 30.0f);
+        CHECK(avisos == 2, "sin aviso no se llama nada");
+    }
+    config.fisica = original;
+
+    // 7c. Servicios v29 con la tabla real: mascara por nombre y perfil.
+    {
+        const MotorScript::ScriptServices* srv = MotorScript::tablaServicios();
+        CHECK(srv && srv->version >= 29, "la tabla de servicios es v29");
+        if (srv && srv->version >= 29) {
+            config.fisica.capas = {"Defecto", "Jugador", "Enemigos"};
+            CHECK(srv->mascaraDeCapa("Enemigos") == (1u << 2) && srv->mascaraDeCapa("Nada") == 0u,
+                  "mascaraDeCapa da el bit de la capa por nombre");
+            const ConfigRendimiento copia = config;
+            CHECK(srv->calidadFijarPerfil("bajo") && std::string(srv->calidadPerfil()) == "bajo",
+                  "calidadFijarPerfil aplica el perfil en memoria");
+            CHECK(!srv->calidadFijarPerfil("ultra"), "un perfil desconocido se rechaza");
+            config = copia;
+            config.fisica = original;
+        }
+    }
 
     // 8. Guardado: v3 si no usa nada nuevo; v4 si usa capa, CCD o dormir.
     {

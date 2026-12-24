@@ -41,7 +41,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 34;
+constexpr int versionRuntimeScript = 35;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -748,6 +748,28 @@ struct ScriptServices {
                                          float valor);
     // Apaga todos los efectos de una vez.
     void (*quitarEfectosPantalla)();
+
+    // --- v29 (runtime v35): capas de colision, cuerpos dormidos y calidad ---
+    // Como raycast, pero solo toca los cuerpos de las capas de la mascara
+    // (bit 0 = capa 0; las capas se nombran en el proyecto).
+    bool (*raycastCapas)(float ox, float oy, float oz,
+                         float dx, float dy, float dz,
+                         float alcance, unsigned int mascaraCapas,
+                         float* distancia, float* px, float* py, float* pz,
+                         float* nx, float* ny, float* nz,
+                         void** collider);
+    // Bit de una capa por su nombre (0 si no existe): para armar mascaras.
+    unsigned int (*mascaraDeCapa)(const char* nombre);
+    // true si el RigidBody del objeto esta dormido (quieto y fuera de la
+    // simulacion hasta que algo lo toque).
+    bool (*cuerpoDormido)(const void* objeto);
+    // Despierta el RigidBody del objeto. false si no tiene.
+    bool (*despertarCuerpo)(void* objeto);
+    // Perfil de calidad vigente: "bajo", "medio", "alto" o "personalizado".
+    const char* (*calidadPerfil)();
+    // Aplica un perfil de calidad mientras dura la partida (no se guarda en
+    // el proyecto; para recordarlo, usar los datos de la partida).
+    bool (*calidadFijarPerfil)(const char* perfil);
 
     // Version de la tabla (siempre al final).
     int version;

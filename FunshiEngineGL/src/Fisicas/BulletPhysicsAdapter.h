@@ -98,11 +98,16 @@ public:
     void gravedad(float& x, float& y, float& z) const override;
     ResultadoRaycast raycast(float ox, float oy, float oz,
                              float dx, float dy, float dz,
-                             float alcance) override;
+                             float alcance,
+                             std::uint32_t mascaraCapas) override;
     EstadisticasMundoFisico estadisticas() const override;
+    void fijarAvisoPasoFijo(std::function<void(float)> aviso) override;
 
 private:
     static ParColliders ordenarPar(Collider* a, Collider* b);
+    // Bullet llama esto antes de cada subpaso interno.
+    static void alEmpezarSubpaso(btDynamicsWorld* mundo, btScalar paso);
+    std::function<void(float)> avisoPasoFijo_;
 };
 
 #endif
