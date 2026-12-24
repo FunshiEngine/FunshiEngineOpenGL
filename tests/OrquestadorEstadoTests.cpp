@@ -83,30 +83,27 @@ void escapePorEstado() {
     orquestador.manejarTeclaEscape();
     CHECK(orquestador.getEstado() == ApplicationState::MainMenu,
           "Escape en el editor vuelve al menu");
-    // Durante Depuracion, Escape detiene y vuelve al editor. La restauracion
-    // de la escena pertenece al ciclo de vida de GameScene.
+    // Durante Depuracion, Escape es del juego: no corta la simulacion.
     orquestador.iniciarEstudio();
     orquestador.manejarTeclaSimulacion(Tecla::Depuracion);
     orquestador.manejarTeclaEscape();
-    CHECK(orquestador.getEstado() == ApplicationState::Editing,
-          "Escape en Depuracion detiene y vuelve al editor");
-    CHECK(!orquestador.enSimulacion(),
-          "Escape en Depuracion corta la simulacion");
-    CHECK(!orquestador.simulacionPausada(),
-          "Escape en Depuracion deja la pausa limpia");
-    // Segundo Escape, ya en el editor: al menu.
-    orquestador.manejarTeclaEscape();
-    CHECK(orquestador.getEstado() == ApplicationState::MainMenu,
-          "el segundo Escape, en el editor, vuelve al menu");
-    // Con la simulacion pausada pasa lo mismo, y la pausa no queda pegada.
-    orquestador.iniciarEstudio();
-    orquestador.manejarTeclaSimulacion(Tecla::Depuracion);
+    CHECK(orquestador.getEstado() == ApplicationState::Debugging,
+          "Escape en Depuracion no corta la simulacion");
+    CHECK(!orquestador.consumirSolicitudMostrarEditor(),
+          "Escape en Depuracion no pide mostrar el editor");
+    // Con la simulacion pausada tampoco, y la pausa sigue como estaba.
     orquestador.manejarTeclaSimulacion(Tecla::Pausa);
     orquestador.manejarTeclaEscape();
+    CHECK(orquestador.getEstado() == ApplicationState::Debugging &&
+              orquestador.simulacionPausada(),
+          "Escape con la simulacion pausada no la toca");
+    // Se termina con Stop; despues, ya en el editor, Escape va al menu.
+    orquestador.manejarTeclaSimulacion(Tecla::Stop);
     CHECK(orquestador.getEstado() == ApplicationState::Editing,
-          "Escape con la simulacion pausada vuelve al editor");
-    CHECK(!orquestador.simulacionPausada(),
-          "Escape con la simulacion pausada limpia la pausa");
+          "Stop termina la simulacion");
+    orquestador.manejarTeclaEscape();
+    CHECK(orquestador.getEstado() == ApplicationState::MainMenu,
+          "Escape, en el editor, vuelve al menu");
 }
 
 // Depuracion y Juego conservan la escena del editor; solo Juego bloquea
@@ -262,8 +259,11 @@ void juegoBloqueadoYReset() {
               orquestador.simulacionPausada(),
           "Reset no detiene ni reanuda la simulacion");
     orquestador.manejarTeclaEscape();
+    CHECK(orquestador.getEstado() == ApplicationState::Playing,
+          "Escape no termina Juego: la tecla es del juego");
+    orquestador.manejarTeclaSimulacion(Tecla::Stop);
     CHECK(orquestador.getEstado() == ApplicationState::Editing,
-          "Escape termina Juego y vuelve al editor");
+          "Stop termina Juego y vuelve al editor");
     CHECK(!orquestador.simulacionPausada(),
           "Terminar limpia el estado de pausa");
 
@@ -346,17 +346,21 @@ void autoOcultarEditorAlSimular() {
     CHECK(!orquestador.consumirSolicitudMostrarEditor(),
           "la solicitud de mostrar se consume una sola vez");
 
-    // Juego: ocultar al iniciar y mostrar inmediatamente al salir con Escape.
+    // Juego: ocultar al iniciar y mostrar inmediatamente al terminar. Escape
+    // no termina (es del juego).
     orquestador.manejarTeclaSimulacion(Tecla::Juego);
     CHECK(orquestador.consumirSolicitudOcultarEditor(),
           "iniciar Juego solicita ocultar el editor");
     CHECK(!orquestador.consumirSolicitudOcultarEditor(),
           "en Juego tambien se consume una sola vez");
     orquestador.manejarTeclaEscape();
-    CHECK(orquestador.consumirSolicitudMostrarEditor(),
-          "salir de Juego con Escape solicita mostrar el editor inmediatamente");
     CHECK(!orquestador.consumirSolicitudMostrarEditor(),
-          "la solicitud de mostrar tras Escape se consume una sola vez");
+          "Escape en Juego no pide mostrar el editor");
+    orquestador.manejarTeclaSimulacion(Tecla::Stop);
+    CHECK(orquestador.consumirSolicitudMostrarEditor(),
+          "terminar Juego solicita mostrar el editor inmediatamente");
+    CHECK(!orquestador.consumirSolicitudMostrarEditor(),
+          "la solicitud de mostrar al terminar se consume una sola vez");
 
     // Escape desde Editing hacia MainMenu no pide mostrar el editor.
     orquestador.manejarTeclaEscape();
