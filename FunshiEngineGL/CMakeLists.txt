@@ -661,6 +661,29 @@ FetchContent_Declare(funshi_meshoptimizer
 FetchContent_MakeAvailable(funshi_meshoptimizer)
 target_link_libraries(funshi_engine PRIVATE meshoptimizer)
 
+# xatlas: segundo juego de UV sin solapes para la luz horneada
+# (Rendering/LuzHorneada/UvLightmap). No trae CMake: se baja el codigo (commit
+# fijo, MIT) y se compila su unico .cpp como biblioteca propia.
+FetchContent_Declare(funshi_xatlas
+    URL https://github.com/jpcy/xatlas/archive/f700c7790aaa030e794b52ba7791a05c085faf0c.tar.gz
+    URL_HASH SHA256=57b56dbedab3bf0a487e4c0ed3cc3fe79210d4a008d59a8326af59196a3487eb
+    SOURCE_SUBDIR sin-cmake)
+FetchContent_MakeAvailable(funshi_xatlas)
+add_library(funshi_xatlas STATIC ${funshi_xatlas_SOURCE_DIR}/source/xatlas/xatlas.cpp)
+target_include_directories(funshi_xatlas PUBLIC ${funshi_xatlas_SOURCE_DIR}/source/xatlas)
+set_target_properties(funshi_xatlas PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(funshi_xatlas PRIVATE /w)
+else()
+    target_compile_options(funshi_xatlas PRIVATE -w)
+endif()
+find_package(Threads REQUIRED)
+target_link_libraries(funshi_xatlas PRIVATE Threads::Threads)
+target_link_libraries(funshi_engine PRIVATE funshi_xatlas)
+
 # --- Sanitizers --------------------------------------------------------------
 option(ENABLE_ASAN "Enable AddressSanitizer for Debug builds" ON)
 

@@ -24,6 +24,10 @@
 #include <array>
 
 #include "../FunshiEngineGL/src/Rendering/Mallas/Clusteres.h"
+#include "../FunshiEngineGL/src/Rendering/LuzHorneada/UvLightmap.h"
+
+#include <cmath>
+#include <filesystem>
 
 namespace {
 
@@ -135,4 +139,120 @@ void clusteresDeMallasGrandes() {
     Mesh rota = grilla;
     rota.indices[5] = static_cast<unsigned int>(rota.vertices.size() + 3);
     CHECK(Rendering::armarClusteres(rota).vacio(), "una malla con indices fuera de rango no se parte");
+}
+
+namespace {
+
+// Caja de lado 2 con 8 vertices compartidos y dos regiones (arriba/abajo y
+// los costados).
+Mesh cajaCompartida() {
+    Mesh m;
+    for (int i = 0; i < 8; ++i)
+        m.vertices.push_back(vec3((i & 1) ? 1.f : -1.f, (i & 2) ? 1.f : -1.f, (i & 4) ? 1.f : -1.f));
+    m.indices = {2, 6, 7, 2, 7, 3, 0, 1, 5, 0, 5, 4,   // arriba, abajo
+                 4, 5, 7, 4, 7, 6, 0, 2, 3, 0, 3, 1,   // +z, -z
+                 1, 3, 7, 1, 7, 5, 0, 4, 6, 0, 6, 2};  // +x, -x
+    SubMalla a;
+    a.nombreMaterial = "tapas";
+    a.indiceCantidad = 12;
+    SubMalla b;
+    b.nombreMaterial = "costados";
+    b.indiceInicio = 12;
+    b.indiceCantidad = 24;
+    m.subMallas = {a, b};
+    m.computeNormals();
+    return m;
+}
+
+// Marca en una grilla los centros de texel dentro de cada triangulo UV2: si
+// un texel cae en dos triangulos, hay solape.
+bool sinSolapes(const Mesh& m, int lado) {
+    std::vector<int> dueno(static_cast<std::size_t>(lado * lado), -1);
+    for (std::size_t t = 0; t + 2 < m.indices.size(); t += 3) {
+        const vec2 a = m.uvs2[m.indices[t]], b = m.uvs2[m.indices[t + 1]], c = m.uvs2[m.indices[t + 2]];
+        const float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+        if (std::fabs(area) < 1e-12f) continue;
+        for (int y = 0; y < lado; ++y)
+            for (int x = 0; x < lado; ++x) {
+                const float px = (x + 0.5f) / lado, py = (y + 0.5f) / lado;
+                const float w0 = ((b.x - px) * (c.y - py) - (c.x - px) * (b.y - py)) / area;
+                const float w1 = ((c.x - px) * (a.y - py) - (a.x - px) * (c.y - py)) / area;
+                const float w2 = 1.0f - w0 - w1;
+                const float e = 1e-4f;
+                if (w0 <= e || w1 <= e || w2 <= e) continue;
+                int& d = dueno[static_cast<std::size_t>(y * lado + x)];
+                if (d != -1 && d != static_cast<int>(t)) return false;
+                d = static_cast<int>(t);
+            }
+    }
+    return true;
+}
+
+// Los triangulos de la derivada, llevados a los vertices de origen por
+// posicion, son los mismos y en el mismo orden.
+bool mismosTriangulos(const Mesh& origen, const Mesh& derivada) {
+    if (origen.indices.size() != derivada.indices.size()) return false;
+    for (std::size_t i = 0; i < origen.indices.size(); ++i) {
+        const vec3& p = origen.vertices[origen.indices[i]];
+        const vec3& q = derivada.vertices[derivada.indices[i]];
+        if (p.x != q.x || p.y != q.y || p.z != q.z) return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+void uvLightmapConXatlas() {
+    const Mesh caja = cajaCompartida();
+    const Rendering::ResultadoUv2 r = Rendering::generarUv2(caja);
+    CHECK(r.ok && r.ancho > 0 && r.alto > 0, "la caja tiene UV del lightmap");
+    CHECK(r.malla.vertices.size() > caja.vertices.size() &&
+              r.malla.uvs2.size() == r.malla.vertices.size() &&
+              r.malla.normals.size() == r.malla.vertices.size(),
+          "las costuras duplican vertices y cada uno tiene su UV2 y su normal");
+    CHECK(mismosTriangulos(caja, r.malla), "los mismos triangulos en el mismo orden");
+    bool dentro = true;
+    for (const vec2& uv : r.malla.uvs2) dentro = dentro && uv.x >= 0.f && uv.x <= 1.f && uv.y >= 0.f && uv.y <= 1.f;
+    CHECK(dentro, "las UV2 quedan en [0, 1]");
+    CHECK(sinSolapes(r.malla, 256), "las islas de la caja no se pisan");
+    CHECK(r.malla.subMallas.size() == 2 && r.malla.subMallas[1].indiceInicio == 12 &&
+              r.malla.subMallas[1].indiceCantidad == 24 && r.malla.subMallas[1].nombreMaterial == "costados",
+          "las regiones conservan sus rangos y materiales");
+
+    // Esfera grande: mas islas, tambien sin solapes.
+    Mesh esfera;
+    const int anillos = 24, segmentos = 48;
+    for (int a = 0; a <= anillos; ++a)
+        for (int s = 0; s <= segmentos; ++s) {
+            const float fi = 3.14159265f * a / anillos, te = 6.28318531f * s / segmentos;
+            esfera.vertices.push_back(vec3(std::sin(fi) * std::cos(te), std::cos(fi), std::sin(fi) * std::sin(te)));
+        }
+    for (int a = 0; a < anillos; ++a)
+        for (int s = 0; s < segmentos; ++s) {
+            const auto v = [segmentos](int i, int j) { return static_cast<unsigned int>(i * (segmentos + 1) + j); };
+            esfera.indices.insert(esfera.indices.end(), {v(a, s), v(a, s + 1), v(a + 1, s), v(a, s + 1),
+                                                         v(a + 1, s + 1), v(a + 1, s)});
+        }
+    esfera.computeNormals();
+    const Rendering::ResultadoUv2 re = Rendering::generarUv2(esfera);
+    CHECK(re.ok && mismosTriangulos(esfera, re.malla) && sinSolapes(re.malla, 512),
+          "la esfera tambien tiene UV2 sin solapes");
+
+    // Firma y cache.
+    Mesh movida = caja;
+    movida.vertices[0].x += 0.5f;
+    CHECK(Rendering::firmaMalla(caja) == r.firma && Rendering::firmaMalla(movida) != r.firma,
+          "la firma cambia si cambia la geometria");
+    TempPruebas::CarpetaPrueba carpeta("uv2-cache");
+    const std::string ruta = (std::filesystem::path(carpeta.ruta()) / "caja.bin").string();
+    Rendering::ResultadoUv2 leido;
+    CHECK(Rendering::guardarUv2(ruta, r) && Rendering::cargarUv2(ruta, r.firma, leido) &&
+              leido.malla.indices == r.malla.indices && leido.malla.uvs2.size() == r.malla.uvs2.size() &&
+              leido.malla.subMallas.size() == 2 && leido.ancho == r.ancho,
+          "la UV2 se guarda y se vuelve a leer igual");
+    Rendering::ResultadoUv2 otra;
+    CHECK(!Rendering::cargarUv2(ruta, r.firma + 1, otra), "con otra firma no se usa la cache");
+
+    Mesh vacia;
+    CHECK(!Rendering::generarUv2(vacia).ok, "una malla vacia no tiene UV2");
 }
