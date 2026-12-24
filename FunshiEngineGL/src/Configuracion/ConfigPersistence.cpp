@@ -170,6 +170,7 @@ nlohmann::json ConfigPersistence::aparienciaToJson(const Apariencia& a) {
     // cualquier lector que todavia la esperara.
     j["fondoSuperior"] = {a.fondoSuperior[0], a.fondoSuperior[1], a.fondoSuperior[2]};
     j["fondoInferior"] = {a.fondoInferior[0], a.fondoInferior[1], a.fondoInferior[2]};
+    j["skyboxPreset"] = AparienciaUtil::claveSkyboxPreset(a.skyboxPreset);
     j["radioDifuminado"] = a.radioDifuminado;
     j["colorCollider"] = {a.colorCollider[0], a.colorCollider[1],
                           a.colorCollider[2], a.colorCollider[3]};
@@ -291,6 +292,16 @@ Apariencia ConfigPersistence::jsonToApariencia(const nlohmann::json& j) {
     };
     acotarCielo(a.fondoSuperior);
     acotarCielo(a.fondoInferior);
+
+    if (j.contains("skyboxPreset")) {
+        if (j["skyboxPreset"].is_string()) {
+            a.skyboxPreset = AparienciaUtil::skyboxPresetDesdeClave(
+                j["skyboxPreset"].get<std::string>().c_str());
+        } else if (j["skyboxPreset"].is_number_integer()) {
+            a.skyboxPreset = AparienciaUtil::skyboxPresetDesdeEntero(
+                j["skyboxPreset"].get<int>());
+        }
+    }
 
     // Radio del difuminado...
     // por defecto, que es el que venia implicito en las constantes de la grilla.
