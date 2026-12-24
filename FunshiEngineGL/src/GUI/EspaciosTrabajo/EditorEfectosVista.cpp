@@ -20,6 +20,7 @@
 #include "EditorEfectos.h"
 
 #include <algorithm>
+#include <string>
 
 #include <imgui.h>
 #include <ImGuiColorTextEdit/TextEditor.h>
@@ -30,6 +31,7 @@
 #include "../ObjetosGUI/SelectorArchivoProyecto.h"
 #include "../ObjetosGUI/SettingsComponent.h"
 #include "../Tema/Escala.h"
+#include "../Tema/FuentesEditor.h"
 #include "../Tema/TemaEditor.h"
 #include "../Widgets/Widgets.h"
 
@@ -44,29 +46,76 @@ bool esImagen(const std::string& ruta) {
     return ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".tga";
 }
 
+void sincronizarPaletaEditor(TextEditor& editor) {
+    const ImVec4 col = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+    const bool oscuro = (col.x * 0.299f + col.y * 0.587f + col.z * 0.114f) > 0.5f;
+    TextEditor::Palette pal =
+        oscuro ? TextEditor::GetDarkPalette() : TextEditor::GetLightPalette();
+    const Widgets::Paleta wp = Widgets::paleta();
+    pal[static_cast<int>(TextEditor::PaletteIndex::Background)] = ImGui::GetColorU32(wp.campo);
+    editor.SetPalette(pal);
+}
+
 }  // namespace
+
+void EditorEfectos::dibujarEstadoVacio() {
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    const float anchoTarjeta = std::min(Ui::px(380.0f), avail.x - Ui::px(24.0f));
+    const float altoTarjeta = Ui::px(96.0f);
+    const ImVec2 pos = ImGui::GetCursorPos();
+    ImGui::SetCursorPos(ImVec2(pos.x + std::max(0.0f, (avail.x - anchoTarjeta) * 0.5f),
+                               pos.y + std::max(0.0f, (avail.y - altoTarjeta) * 0.42f)));
+    const Widgets::Paleta pal = Widgets::paleta();
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, pal.caja);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, Ui::px(6.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, Ui::px(16.0f, 14.0f));
+    ImGui::BeginChild("##EfectosVacio", ImVec2(anchoTarjeta, altoTarjeta),
+                      ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
+                      ImGuiWindowFlags_NoScrollbar);
+    ImGui::PushFont(FuentesEditor::negrita());
+    ImGui::TextUnformatted(tr(Texto::EfectoShader));
+    ImGui::PopFont();
+    ImGui::Spacing();
+    Widgets::nota("%s", tr(Texto::EfectosElegiUno));
+    ImGui::EndChild();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor();
+}
+
+void EditorEfectos::dibujarBarraEstado() {
+    const Widgets::Paleta pal = Widgets::paleta();
+    const float altoPie = ImGui::GetTextLineHeight() + Ui::px(10.0f);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, pal.cabecera);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, Ui::px(10.0f, 4.0f));
+    ImGui::BeginChild("##PieEditorEfectos", ImVec2(0.0f, altoPie),
+                      ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_Borders,
+                      ImGuiWindowFlags_NoScrollbar);
+    ImGui::TextDisabled("%s", documento_.nombre().c_str());
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", documento_.ruta().c_str());
+
+    const auto cur = texto_ ? texto_->GetCursorPosition() : TextEditor::Coordinates(0, 0);
+    const int lineas = texto_ ? texto_->GetTotalLines() : 0;
+    const std::string info = "Ln " + std::to_string(cur.mLine + 1) + ", Col " +
+                             std::to_string(cur.mColumn + 1) + "  -  " +
+                             std::to_string(lineas) + "  -  GLSL";
+    const float anchoInfo = ImGui::CalcTextSize(info.c_str()).x;
+    const float x = ImGui::GetWindowWidth() - anchoInfo - Ui::px(12.0f);
+    if (x > ImGui::GetCursorPosX() + Ui::px(10.0f)) {
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(x);
+        ImGui::TextDisabled("%s", info.c_str());
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+}
 
 void EditorEfectos::dibujarEditor(float alto) {
     if (!texto_) {
-        ImGui::Dummy(ImVec2(0.0f, alto * 0.4f));
-        ImGui::TextWrapped("%s", tr(Texto::EfectosElegiUno));
+        dibujarEstadoVacio();
         return;
     }
     const bool sucio = tieneCambiosSinGuardar();
-    ImGui::BeginDisabled(!sucio);
-    if (ImGui::Button(tr(Texto::Guardar))) guardar();
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::TextUnformatted(documento_.nombre().c_str());
-    if (sucio) {
-        ImGui::SameLine();
-        ImGui::TextDisabled("(%s)", tr(Texto::EfectosSinGuardar));
-    }
-    if (!mensaje_.empty()) {
-        ImGui::SameLine();
-        TemaEditor::texto(mensajeEsError_ ? TemaEditor::RolColor::Error : TemaEditor::RolColor::Exito,
-                          "%s", mensaje_.c_str());
-    }
     // El archivo cambio afuera (otro editor): se recarga si no hay cambios.
     if (!sucio && documento_.cambioEnDisco()) abrirAhora(documento_.ruta());
 
@@ -75,28 +124,35 @@ void EditorEfectos::dibujarEditor(float alto) {
         ImGui::IsKeyPressed(ImGuiKey_S, false))
         guardar();
 
-    const float altoErrores = errorCompilacion_.empty()
-                                  ? 0.0f
-                                  : std::min(alto * 0.3f, ImGui::GetTextLineHeightWithSpacing() * 6.0f);
-    const float altoTexto = ImGui::GetContentRegionAvail().y - altoErrores;
+    sincronizarPaletaEditor(*texto_);
+    const float altoPie = ImGui::GetTextLineHeight() + Ui::px(14.0f);
+    const float altoErrores =
+        errorCompilacion_.empty()
+            ? 0.0f
+            : std::min(alto * 0.28f, ImGui::GetTextLineHeightWithSpacing() * 6.0f + Ui::px(8.0f));
+    const float altoTexto = std::max(
+        Ui::px(80.0f), ImGui::GetContentRegionAvail().y - altoErrores - altoPie);
+
+    ImGui::PushFont(FuentesEditor::monoespaciada());
     texto_->Render("##fragmentEfecto", ImVec2(0.0f, altoTexto), true);
+    ImGui::PopFont();
     if (texto_->IsTextChanged()) {
         ultimoCambio_ = std::chrono::steady_clock::now();
         recompilar_ = true;
         mensaje_.clear();
     }
     if (!errorCompilacion_.empty()) {
-        ImGui::BeginChild("##erroresEfecto", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders);
-        ImGui::PushStyleColor(ImGuiCol_Text, TemaEditor::color(TemaEditor::RolColor::Error));
-        ImGui::TextWrapped("%s", errorCompilacion_.c_str());
-        ImGui::PopStyleColor();
-        ImGui::EndChild();
+        const ImVec4 colErr = TemaEditor::color(TemaEditor::RolColor::Error);
+        Widgets::textoMultilineaSeleccionable("##erroresEfecto", errorCompilacion_,
+                                              ImVec2(-1.0f, altoErrores - Ui::px(4.0f)),
+                                              false, &colErr, altoErrores);
     }
+    dibujarBarraEstado();
 }
 
 void EditorEfectos::dibujarValoresPrueba() {
     if (!Widgets::seccion(tr(Texto::EfectoParametros), true)) return;
-    if (valoresPrueba_.empty()) ImGui::TextDisabled("%s", tr(Texto::EfectoSinParametros));
+    if (valoresPrueba_.empty()) Widgets::nota("%s", tr(Texto::EfectoSinParametros));
     for (std::size_t i = 0; i < valoresPrueba_.size(); ++i) {
         ParametroEfecto& p = valoresPrueba_[i];
         ImGui::PushID(static_cast<int>(i));
@@ -124,9 +180,17 @@ void EditorEfectos::dibujarValoresPrueba() {
 
 void EditorEfectos::dibujarVista(float alto) {
     (void)alto;
-    ImGui::TextUnformatted(tr(Texto::VistaPrevia));
+    Widgets::OpcionesCaja op;
+    op.sinMenu = true;
+    op.hastaAbajo = true;
+    if (!Widgets::comenzarCaja(tr(Texto::VistaPrevia), "##CajaVistaEfectos", op).abierta) {
+        Widgets::terminarCaja();
+        return;
+    }
+
     if (!texto_) {
-        ImGui::TextDisabled("%s", tr(Texto::EfectosElegiUno));
+        Widgets::nota("%s", tr(Texto::EfectosElegiUno));
+        Widgets::terminarCaja();
         return;
     }
 
@@ -144,7 +208,7 @@ void EditorEfectos::dibujarVista(float alto) {
     }
     if (!tiempoPausado_) tiempo_ += ImGui::GetIO().DeltaTime;
 
-    const float lado = ImGui::GetContentRegionAvail().x;
+    const float lado = std::max(16.0f, ImGui::GetContentRegionAvail().x);
     const int anchoPx = std::max(16, static_cast<int>(lado));
     const int altoPx = std::max(16, static_cast<int>(lado * 9.0f / 16.0f));
     Rendering::VistaPreviaEfecto::Valores valores;
@@ -153,19 +217,24 @@ void EditorEfectos::dibujarVista(float alto) {
     std::copy(parametros_, parametros_ + 4, valores.parametros);
     valores.uniformes = &valoresPrueba_;
     void* imagen = vista_->dibujar(anchoPx, altoPx, valores, texturas_);
+    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+    const ImVec2 p1(p0.x + static_cast<float>(anchoPx), p0.y + static_cast<float>(altoPx));
     if (imagen) {
-        // El target tiene el origen abajo: se da vuelta en V.
         ImGui::Image(reinterpret_cast<ImTextureID>(imagen),
                      ImVec2(static_cast<float>(anchoPx), static_cast<float>(altoPx)),
                      ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
     } else {
         ImGui::Dummy(ImVec2(static_cast<float>(anchoPx), static_cast<float>(altoPx)));
     }
+    ImGui::GetWindowDrawList()->AddRect(p0, p1, ImGui::GetColorU32(Widgets::paleta().borde),
+                                        Ui::px(3.0f));
+
     if (errorCompilacion_.empty() && vista_->compilado())
         TemaEditor::texto(TemaEditor::RolColor::Exito, "%s", tr(Texto::EfectosCompila));
     else
         TemaEditor::texto(TemaEditor::RolColor::Error, "%s", tr(Texto::EfectosNoCompila));
 
+    ImGui::Spacing();
     CampoArchivo campo;
     campo.etiqueta = tr(Texto::EfectosImagenPrueba);
     campo.vacio = tr(Texto::EfectosPatronPrueba);
@@ -179,10 +248,13 @@ void EditorEfectos::dibujarVista(float alto) {
     Widgets::campoVector(tr(Texto::EfectosParametrosScript), parametros_, 4, 0.01f);
     dibujarValoresPrueba();
 
-    ImGui::Separator();
+    ImGui::Spacing();
     GameObject* seleccionado = editor_ ? editor_->getSelectedObject() : nullptr;
     ImGui::BeginDisabled(!seleccionado || !errorCompilacion_.empty());
-    if (Widgets::botonAncho(tr(Texto::EfectosAgregarSeleccionado))) agregarAlSeleccionado();
+    if (Widgets::botonPrincipal(tr(Texto::EfectosAgregarSeleccionado), ImVec2(0.0f, 0.0f)))
+        agregarAlSeleccionado();
     ImGui::EndDisabled();
-    if (!seleccionado) ImGui::TextDisabled("%s", tr(Texto::EfectosSinSeleccion));
+    if (!seleccionado) Widgets::nota("%s", tr(Texto::EfectosSinSeleccion));
+
+    Widgets::terminarCaja();
 }

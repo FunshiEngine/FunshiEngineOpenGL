@@ -27,6 +27,8 @@
 #include "../../Objetos/Componentes/Interfaz/InterfaceComponent.h"
 #include "../../WebUI/WebUIRuntime.h"
 #include "../../Localizacion/Localizacion.h"
+#include "../../GUI/Tema/TemaEditor.h"
+#include "../../GUI/Widgets/Widgets.h"
 #include "../../GUI/WindowNames.h"
 
 using Localizacion::Texto;
@@ -131,18 +133,22 @@ void OverlayInterfaces::pintarVistaPrevia(GameObject* seleccionado, EstadoInterf
     vistaPrevia_.sincronizar(una, static_cast<int>(io.DisplaySize.x),
                              static_cast<int>(io.DisplaySize.y), deltaTime, estado);
 
+    Widgets::comenzarEstilo();
     if (!ImGui::Begin(WindowNames::titulo(nombreVentana).c_str())) {
         ImGui::End();
+        Widgets::terminarEstilo();
         return;
     }
     VistaWebUI* vista = vistaPrevia_.buscar(interfaz);
     if (!vista || !vista->cargada) {
-        ImGui::Text(Localizacion::tr(Texto::Cargando), interfaz->getRutaHtml().c_str());
+        Widgets::nota(Localizacion::tr(Texto::Cargando), interfaz->getRutaHtml().c_str());
     } else if (!vista->error.empty()) {
-        ImGui::Text(Localizacion::tr(Texto::Error), vista->error.c_str());
+        TemaEditor::texto(TemaEditor::RolColor::Error, Localizacion::tr(Texto::Error),
+                          vista->error.c_str());
     } else if (!vista->handleImGui || vista->ancho <= 0 || vista->alto <= 0) {
-        ImGui::Text(Localizacion::tr(Texto::EsperandoTexturaDelMotorWeb), interfaz->getRutaHtml().c_str());
-        ImGui::TextDisabled("%s", Localizacion::tr(Texto::SinBackendWebRealCEF));
+        Widgets::nota(Localizacion::tr(Texto::EsperandoTexturaDelMotorWeb),
+                      interfaz->getRutaHtml().c_str());
+        Widgets::nota("%s", Localizacion::tr(Texto::SinBackendWebRealCEF));
     } else {
         const float disponible = ImGui::GetContentRegionAvail().x;
         const float escala =
@@ -151,8 +157,6 @@ void OverlayInterfaces::pintarVistaPrevia(GameObject* seleccionado, EstadoInterf
                             static_cast<float>(vista->alto) * escala);
         const ImVec2 origen = ImGui::GetCursorScreenPos();
         ImGui::Image(aTextura(vista->handleImGui), tamano);
-        // El foco sigue al mouse: sobre la imagen la vista recibe el input y lo
-        // pierde al salir (antes nunca se soltaba).
         const bool encima = ImGui::IsItemHovered();
         if (encima != previaConFoco_) {
             WebUIRuntime::foco(*vista, encima);
@@ -165,6 +169,7 @@ void OverlayInterfaces::pintarVistaPrevia(GameObject* seleccionado, EstadoInterf
         }
     }
     ImGui::End();
+    Widgets::terminarEstilo();
 }
 
 void OverlayInterfaces::descargarHud() {

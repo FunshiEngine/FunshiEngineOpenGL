@@ -51,14 +51,17 @@ void ContentFolderInterface::initGUI() {
         ImGui::OpenPopup("AddFilesPopup");
         abrirMenuAgregar_ = false;
     }
+    Widgets::comenzarEstiloMenus();
     if (ImGui::BeginPopupContextWindow("AddFilesPopup", ImGuiPopupFlags_MouseButtonRight)) {
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoScript).c_str())) {
-            // Abre dialogo para elegir tipo de script (C++ o Java)
+        const ImTextureID icCarpeta =
+            iconosGUI ? iconosGUI->getIconoCarpeta() : ImTextureID_Invalid;
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::NuevoScript).c_str())) {
+            // Abre dialogo para elegir tipo de script (C++, Java, Rust o Kotlin)
             tipoScriptSeleccionado = 0; // default C++
             abrirPopupTipoScript = true;
             ImGui::CloseCurrentPopup();
         }
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevaCarpeta).c_str())) {
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::NuevaCarpeta).c_str(), icCarpeta)) {
             creandoCarpeta = true; creandoScript = false;
             creandoScriptJava = false;
             creandoScriptRust = false;
@@ -67,7 +70,7 @@ void ContentFolderInterface::initGUI() {
             abrirPopupNombre = true;
             ImGui::CloseCurrentPopup();
         }
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoArchivo).c_str())) {
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::NuevoArchivo).c_str())) {
             creandoCarpeta = false; creandoScript = false;
             creandoScriptJava = false;
             creandoScriptRust = false;
@@ -76,7 +79,10 @@ void ContentFolderInterface::initGUI() {
             abrirPopupNombre = true;
             ImGui::CloseCurrentPopup();
         }
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::CopiarCarpetaExistente).c_str()) && sel->carpetaActual) {
+        ImGui::Separator();
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::CopiarCarpetaExistente).c_str(),
+                                icCarpeta, nullptr, false, sel->carpetaActual != nullptr) &&
+            sel->carpetaActual) {
             std::string sourceFolder = FileManager::seleccionarCarpetaSistema();
             if (!sourceFolder.empty()) {
                 const std::string destFolder =
@@ -93,7 +99,10 @@ void ContentFolderInterface::initGUI() {
                 }
             }
         }
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::CopiarArchivoExistente).c_str()) && sel->carpetaActual) {
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::CopiarArchivoExistente).c_str(),
+                                ImTextureID_Invalid, nullptr, false,
+                                sel->carpetaActual != nullptr) &&
+            sel->carpetaActual) {
             std::string sourceFile = FileManager::seleccionarArchivoSistema();
             if (!sourceFile.empty()) {
                 const std::string destFolder =
@@ -113,6 +122,7 @@ void ContentFolderInterface::initGUI() {
         }
         ImGui::EndPopup();
     }
+    Widgets::terminarEstiloMenus();
 
     if (abrirPopupNombre) {
         ImGui::OpenPopup("###Ingresar nombre");
@@ -120,9 +130,8 @@ void ContentFolderInterface::initGUI() {
         errorNuevoElemento.clear();
     }
 
-    if (ImGui::BeginPopupModal(
-            Localizacion::etiqueta(Texto::IngresarNombre, "###Ingresar nombre").c_str(),
-            NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (Widgets::comenzarModal(
+            Localizacion::etiqueta(Texto::IngresarNombre, "###Ingresar nombre").c_str())) {
         if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
         // Frase entera por caso: "del %s" no se traduce bien a otros idiomas.
         ImGui::TextUnformatted(Localizacion::tr(
@@ -130,10 +139,21 @@ void ContentFolderInterface::initGUI() {
                            : (creandoScriptJava ? Texto::EscribeNombreScriptJava
                                                 : (creandoScript ? Texto::EscribeNombreScriptCpp
                                                                  : Texto::EscribeNombreArchivo))));
+        ImGui::SetNextItemWidth(Ui::px(280.0f));
         const bool enter = ImGui::InputText(
             "##nombreNuevo", nombreNuevo, IM_ARRAYSIZE(nombreNuevo),
             ImGuiInputTextFlags_EnterReturnsTrue);
-        const bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Crear).c_str(), Ui::px(120, 0)) || enter;
+        if (!errorNuevoElemento.empty()) {
+            ImGui::Spacing();
+            ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error), "%s",
+                               errorNuevoElemento.c_str());
+        }
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        const bool confirmado =
+            Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Crear).c_str(), Ui::px(120, 0)) ||
+            enter;
         if (confirmado) {
             // Cierra solo si el elemento quedo creado; si no, el popup sigue
             // abierto con el motivo y el texto para corregirlo.
@@ -142,16 +162,14 @@ void ContentFolderInterface::initGUI() {
                 ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        const bool cancelar = ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
-                              ImGui::IsKeyPressed(ImGuiKey_Escape);
+        const bool cancelar =
+            ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false);
         if (cancelar) {
             memset(nombreNuevo, 0, sizeof(nombreNuevo));
             ImGui::CloseCurrentPopup();
         }
-        if (!errorNuevoElemento.empty())
-            ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error), "%s",
-                               errorNuevoElemento.c_str());
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
 
     // Renombre del elemento del grid. El modal (campo enfocado al abrir,
@@ -177,12 +195,13 @@ void ContentFolderInterface::initGUI() {
         ImGui::OpenPopup("###AppPorExtension");
         abrirPopupAppExtension_ = false;
     }
-    if (ImGui::BeginPopupModal("App por defecto para scripts###AppPorExtension", nullptr,
-                               ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (Widgets::comenzarModal("App por defecto para scripts###AppPorExtension")) {
         if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
         ImGui::Text("Extensión: %s", extensionConfigApp_.c_str());
+        ImGui::PushTextWrapPos(Ui::px(380.0f));
         ImGui::TextDisabled(
             "Elegí un ejecutable o comando (ej. code, kate, nvim-qt). Dejalo vacío para usar el Editor de texto nativo.");
+        ImGui::PopTextWrapPos();
         ImGui::Spacing();
         const float sep = Ui::px(6.0f);
         const float anchoExplorar = Ui::px(36.0f);
@@ -201,6 +220,8 @@ void ContentFolderInterface::initGUI() {
         if (ImGui::IsItemHovered()) {
             ImGui::SetTooltip("Buscar ejecutable en el sistema");
         }
+        ImGui::Spacing();
+        ImGui::Separator();
         ImGui::Spacing();
         if (Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Guardar).c_str(),
                                     ImVec2(Ui::px(110.0f), 0.0f)) ||
@@ -227,29 +248,31 @@ void ContentFolderInterface::initGUI() {
         }
         ImGui::SameLine();
         if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str()) ||
-            ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             ImGui::CloseCurrentPopup();
         }
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
 
-    // Modal para seleccionar tipo de script (C++ o Java)
+    // Modal para seleccionar tipo de script (C++, Java, Rust o Kotlin)
     if (abrirPopupTipoScript) {
         ImGui::OpenPopup("###Seleccionar Tipo de Script");
         abrirPopupTipoScript = false;
     }
-    if (ImGui::BeginPopupModal(
-            Localizacion::etiqueta(Texto::SeleccionarTipoDeScript, "###Seleccionar Tipo de Script").c_str(),
-            NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (Widgets::comenzarModal(
+            Localizacion::etiqueta(Texto::SeleccionarTipoDeScript, "###Seleccionar Tipo de Script").c_str())) {
         ImGui::Text("%s", Localizacion::tr(Texto::SeleccionaElTipoDeScript));
+        ImGui::Spacing();
+        static const char* const kTiposScript[] = {
+            "C++ (.cpp)", "Java (.java)", "Rust (.rs)", "Kotlin (.kt)"};
+        Widgets::segmentado(kTiposScript, 4, &tipoScriptSeleccionado, 2, Ui::px(280.0f));
+        ImGui::Spacing();
         ImGui::Separator();
-        if (ImGui::RadioButton("C++ (.cpp)", &tipoScriptSeleccionado, 0)) {}
-        if (ImGui::RadioButton("Java (.java)", &tipoScriptSeleccionado, 1)) {}
-        if (ImGui::RadioButton("Rust (.rs)", &tipoScriptSeleccionado, 2)) {}
-        if (ImGui::RadioButton("Kotlin (.kt)", &tipoScriptSeleccionado, 3)) {}
-        ImGui::Separator();
-        const bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Continuar).c_str(), Ui::px(120, 0)) ||
-                                (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Enter));
+        ImGui::Spacing();
+        const bool confirmado =
+            Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Continuar).c_str(),
+                                    Ui::px(120, 0)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Enter, false);
         if (confirmado) {
             creandoCarpeta = false;
             creandoScript = (tipoScriptSeleccionado == 0);
@@ -261,10 +284,11 @@ void ContentFolderInterface::initGUI() {
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             ImGui::CloseCurrentPopup();
         }
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
 
     // Modal de confirmacion para eliminar archivo
@@ -272,22 +296,26 @@ void ContentFolderInterface::initGUI() {
         ImGui::OpenPopup("###ConfirmarEliminarArchivo");
         confirmarEliminarArchivo = false;
     }
-    if (ImGui::BeginPopupModal(
-            Localizacion::etiqueta(Texto::ConfirmarEliminarArchivo, "###ConfirmarEliminarArchivo").c_str(),
-            nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (Widgets::comenzarModal(
+            Localizacion::etiqueta(Texto::ConfirmarEliminarArchivo, "###ConfirmarEliminarArchivo").c_str())) {
         ImGui::Text(Localizacion::tr(Texto::PreguntaEliminarArchivo), archivoAEliminar.c_str());
-        ImGui::Text("%s", Localizacion::tr(Texto::EstaAccionNoSePuede));
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), Ui::px(120, 0))) {
+        ImGui::TextDisabled("%s", Localizacion::tr(Texto::EstaAccionNoSePuede));
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        if (Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Eliminar).c_str(),
+                                    Ui::px(120, 0))) {
             archivoAEliminarConfirmado = archivoAEliminar;
             archivoAEliminar.clear();
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             archivoAEliminar.clear();
             ImGui::CloseCurrentPopup();
         }
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
 
     // Modal de confirmacion para eliminar carpeta desde el grid
@@ -295,22 +323,26 @@ void ContentFolderInterface::initGUI() {
         ImGui::OpenPopup("###ConfirmarEliminarCarpetaGrid");
         confirmarEliminarCarpetaGrid = false;
     }
-    if (ImGui::BeginPopupModal(
-            Localizacion::etiqueta(Texto::ConfirmarEliminarCarpetaGrid, "###ConfirmarEliminarCarpetaGrid").c_str(),
-            nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (Widgets::comenzarModal(
+            Localizacion::etiqueta(Texto::ConfirmarEliminarCarpetaGrid, "###ConfirmarEliminarCarpetaGrid").c_str())) {
         ImGui::Text(Localizacion::tr(Texto::EliminarCarpetaYTodoSu), carpetaAEliminarGrid.c_str());
-        ImGui::Text("%s", Localizacion::tr(Texto::EstaAccionNoSePuede));
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), Ui::px(120, 0))) {
+        ImGui::TextDisabled("%s", Localizacion::tr(Texto::EstaAccionNoSePuede));
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        if (Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Eliminar).c_str(),
+                                    Ui::px(120, 0))) {
             carpetaAEliminarGridConfirmada = carpetaAEliminarGrid;
             carpetaAEliminarGrid.clear();
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
+        if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             carpetaAEliminarGrid.clear();
             ImGui::CloseCurrentPopup();
         }
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
 }
 

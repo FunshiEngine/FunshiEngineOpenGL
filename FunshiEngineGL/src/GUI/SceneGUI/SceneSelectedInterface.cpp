@@ -53,11 +53,6 @@ void SceneSelectedInterface::bindScene(SceneRegistry* value,
 ArbolEnlazado<GameObject*>* SceneSelectedInterface::getEntitysTree() {
     return scene ? scene->getEntitysTree() : nullptr;
 }
-void SceneSelectedInterface::setEntitys(ListaDE<GameObject*>* value) {
-    // Kept for source compatibility. The GUI no longer imports or copies
-    // scene state from an external list.
-    (void)value;
-}
 GameObject* SceneSelectedInterface::getReturnableEntity() {
     // La seleccion vive en el EditorController: unica fuente de verdad.
     return editor ? editor->getSelectedObject() : nullptr;
@@ -74,16 +69,27 @@ void SceneSelectedInterface::initGUI() {
 }
 
 void SceneSelectedInterface::dibujarMenuCrear() {
-    if (!ImGui::BeginPopup("##crearEnEscena")) return;
+    Widgets::comenzarEstiloMenus();
+    if (!ImGui::BeginPopup("##crearEnEscena")) {
+        Widgets::terminarEstiloMenus();
+        return;
+    }
+    const ImTextureID icObj =
+        iconosGUI ? iconosGUI->getIconoComponente("GUI-Image/Inspector/cubo.png")
+                  : ImTextureID_Invalid;
+    const ImTextureID icCam =
+        iconosGUI ? iconosGUI->getIconoComponente("GUI-Image/Component-Image/Camara/camera-white.png")
+                  : ImTextureID_Invalid;
     ImGui::TextDisabled("%s", Localizacion::tr(Texto::CrearEnEscena));
     ImGui::Separator();
-    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str(), nullptr, false,
-                        static_cast<bool>(crearObjeto_)))
+    if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str(), icObj,
+                            nullptr, false, static_cast<bool>(crearObjeto_)))
         crearObjeto_();
-    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::AgregarCamara).c_str(), nullptr, false,
-                        static_cast<bool>(crearCamara_)))
+    if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::AgregarCamara).c_str(), icCam,
+                            nullptr, false, static_cast<bool>(crearCamara_)))
         crearCamara_();
     ImGui::EndPopup();
+    Widgets::terminarEstiloMenus();
 }
 
 void SceneSelectedInterface::contentGUI() {
@@ -119,10 +125,14 @@ void SceneSelectedInterface::contentGUI() {
         dibujarMenuCrear();
     }
 
+    Widgets::comenzarEstiloMenus();
     if (ImGui::BeginPopupContextWindow(
             "SelectedEntitysPopup",
             ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str())) {
+        const ImTextureID icObj =
+            iconosGUI ? iconosGUI->getIconoComponente("GUI-Image/Inspector/cubo.png")
+                      : ImTextureID_Invalid;
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str(), icObj)) {
             if (editor) {
                 // El raiz se pasa a la factoria para que el nombre por defecto
                 // no repita el de ningun objeto del arbol (H-6).
@@ -150,6 +160,7 @@ void SceneSelectedInterface::contentGUI() {
                                    scene ? scene->getRoot() : nullptr, true);
         ImGui::EndPopup();
     }
+    Widgets::terminarEstiloMenus();
     ImGui::EndChild();
 }
 

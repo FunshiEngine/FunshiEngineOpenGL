@@ -25,6 +25,8 @@
 #include "../GeneralUserInterface.h"
 #include "../../Scenes/Indice/IndiceEscenas.h"
 
+class IconosGUI;
+
 // Lo que el panel necesita del proyecto. Lo conecta main con el gestor de
 // proyectos, asi el panel no conoce ni la escena ni el disco.
 struct AccionesEscenas {
@@ -49,6 +51,7 @@ public:
     explicit PanelEscenas(bool visible);
 
     void setAcciones(AccionesEscenas acciones) { acciones_ = std::move(acciones); }
+    void setIconosGUI(IconosGUI* iconos) noexcept { iconosGUI_ = iconos; }
     bool conectado() const noexcept { return static_cast<bool>(acciones_.indice); }
 
     // Lectura para el menu Archivo (nullptr / vacio sin proyecto conectado).
@@ -85,6 +88,8 @@ private:
     enum class Pendiente { Ninguno, Abrir, Crear };
 
     AccionesEscenas acciones_;
+    IconosGUI* iconosGUI_ = nullptr;
+    char filtro_[128] = {};
     Dialogo dialogo_ = Dialogo::Ninguno;
     bool abrirDialogo_ = false;
     Pendiente pendiente_ = Pendiente::Ninguno;

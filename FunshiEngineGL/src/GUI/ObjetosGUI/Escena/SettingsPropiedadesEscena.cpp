@@ -30,8 +30,10 @@
 #include "../../../Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../../../Objetos/GameObject.h"
 #include "../../../Scenes/Editor/EditorController.h"
+#include "../../Widgets/Widgets.h"
 
 using Localizacion::Texto;
+using Localizacion::tr;
 
 SettingsPropiedadesEscena::SettingsPropiedadesEscena(GameObject* raiz,
                                                      EditorController* editor,
@@ -65,72 +67,69 @@ void SettingsPropiedadesEscena::showDataComponent() {
     if (dimension_ == DimensionProyecto::TresD) {
         float ambiente[3] = {props->luzAmbiente()[0], props->luzAmbiente()[1],
                              props->luzAmbiente()[2]};
-        if (ImGui::ColorEdit3(Localizacion::etiqueta(Texto::LuzAmbienteEscena).c_str(),
-                              ambiente)) {
+        if (Widgets::campoColor(tr(Texto::LuzAmbienteEscena), ambiente)) {
             props->fijarLuzAmbiente(ambiente[0], ambiente[1], ambiente[2]);
             cambio = true;
         }
 
-        ImGui::Separator();
-        ImGui::TextUnformatted(Localizacion::tr(Texto::NieblaEscena));
-        bool niebla = props->nieblaActiva();
-        if (ImGui::Checkbox(Localizacion::etiqueta(Texto::NieblaActivaEscena).c_str(),
-                            &niebla)) {
-            props->fijarNieblaActiva(niebla);
-            cambio = true;
-        }
-        ImGui::BeginDisabled(!props->nieblaActiva());
-        float colorNiebla[3] = {props->nieblaColor()[0], props->nieblaColor()[1],
-                                props->nieblaColor()[2]};
-        if (ImGui::ColorEdit3(Localizacion::etiqueta(Texto::ColorNieblaEscena).c_str(),
-                              colorNiebla)) {
-            props->fijarNieblaColor(colorNiebla[0], colorNiebla[1], colorNiebla[2]);
-            cambio = true;
-        }
-        float inicio = props->nieblaInicio();
-        float fin = props->nieblaFin();
-        if (ImGui::DragFloat(Localizacion::etiqueta(Texto::InicioNieblaEscena).c_str(),
-                             &inicio, 0.5f, 0.f, 100000.f, "%.1f")) {
-            props->fijarNieblaDistancias(inicio, fin);
-            cambio = true;
-        }
-        if (ImGui::DragFloat(Localizacion::etiqueta(Texto::FinNieblaEscena).c_str(),
-                             &fin, 0.5f, 0.f, 100000.f, "%.1f")) {
-            props->fijarNieblaDistancias(props->nieblaInicio(), fin);
-            cambio = true;
-        }
-        ImGui::EndDisabled();
-    } else {
-        ImGui::TextUnformatted(Localizacion::tr(Texto::Fondo2DEscena));
-        bool propio = props->fondo2DPropio();
-        if (ImGui::Checkbox(Localizacion::etiqueta(Texto::Fondo2DPropioEscena).c_str(),
-                            &propio)) {
-            props->fijarFondo2DPropio(propio);
-            cambio = true;
-        }
-        if (props->fondo2DPropio()) {
-            float fondo[3] = {props->fondo2D()[0], props->fondo2D()[1],
-                              props->fondo2D()[2]};
-            if (ImGui::ColorEdit3(Localizacion::etiqueta(Texto::Color).c_str(), fondo)) {
-                props->fijarFondo2D(fondo[0], fondo[1], fondo[2]);
+        if (Widgets::seccion(tr(Texto::NieblaEscena), true)) {
+            bool niebla = props->nieblaActiva();
+            if (Widgets::casilla(tr(Texto::NieblaActivaEscena), &niebla)) {
+                props->fijarNieblaActiva(niebla);
                 cambio = true;
             }
-        } else {
-            ImGui::TextDisabled("%s", Localizacion::tr(Texto::Fondo2DAyudaEscena));
+            ImGui::BeginDisabled(!props->nieblaActiva());
+            float colorNiebla[3] = {props->nieblaColor()[0], props->nieblaColor()[1],
+                                    props->nieblaColor()[2]};
+            if (Widgets::campoColor(tr(Texto::ColorNieblaEscena), colorNiebla)) {
+                props->fijarNieblaColor(colorNiebla[0], colorNiebla[1], colorNiebla[2]);
+                cambio = true;
+            }
+            float inicio = props->nieblaInicio();
+            float fin = props->nieblaFin();
+            if (Widgets::campoFloat(tr(Texto::InicioNieblaEscena), &inicio, 0.5f, 0.0f,
+                                    100000.0f, "%.1f")) {
+                props->fijarNieblaDistancias(inicio, fin);
+                cambio = true;
+            }
+            if (Widgets::campoFloat(tr(Texto::FinNieblaEscena), &fin, 0.5f, 0.0f,
+                                    100000.0f, "%.1f")) {
+                props->fijarNieblaDistancias(props->nieblaInicio(), fin);
+                cambio = true;
+            }
+            ImGui::EndDisabled();
+            Widgets::terminarSeccion();
+        }
+    } else {
+        if (Widgets::seccion(tr(Texto::Fondo2DEscena), true)) {
+            bool propio = props->fondo2DPropio();
+            if (Widgets::casilla(tr(Texto::Fondo2DPropioEscena), &propio)) {
+                props->fijarFondo2DPropio(propio);
+                cambio = true;
+            }
+            if (props->fondo2DPropio()) {
+                float fondo[3] = {props->fondo2D()[0], props->fondo2D()[1],
+                                  props->fondo2D()[2]};
+                if (Widgets::campoColor(tr(Texto::Color), fondo)) {
+                    props->fijarFondo2D(fondo[0], fondo[1], fondo[2]);
+                    cambio = true;
+                }
+            } else {
+                Widgets::nota("%s", tr(Texto::Fondo2DAyudaEscena));
+            }
+            Widgets::terminarSeccion();
         }
     }
 
-    ImGui::Separator();
     float gravedad[3] = {props->gravedad()[0], props->gravedad()[1],
                          props->gravedad()[2]};
-    if (ImGui::DragFloat3(Localizacion::etiqueta(Texto::Gravedad).c_str(), gravedad,
-                          0.05f, -1000.f, 1000.f, "%.2f")) {
+    if (Widgets::campoVector3(tr(Texto::Gravedad), gravedad, 0.05f, -1000.0f,
+                              1000.0f, "%.2f")) {
         props->fijarGravedad(gravedad[0], gravedad[1], gravedad[2]);
         cambio = true;
     }
 
-    ImGui::Spacing();
-    ImGui::TextDisabled("%s", Localizacion::tr(Texto::PropiedadesSoloEnRaiz));
+    Widgets::nota("%s", tr(Texto::PropiedadesSoloEnRaiz));
 
     if (cambio && !pendiente_) {
         antes_ = previo;

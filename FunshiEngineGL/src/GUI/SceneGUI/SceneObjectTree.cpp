@@ -290,22 +290,34 @@ void SceneObjectTree::dibujarFilaEscena() {
     const std::string nombre = nombreEscenaVisible();
     const bool seleccionada = editor && editor->getSelectedObject() == raiz;
     ImGui::PushID("##FilaEscena");
-    if (iconosGUI && iconosGUI->getIconoEscena() != ImTextureID_Invalid) {
-        ImGui::Image(iconosGUI->getIconoEscena(), Ui::px(22, 22));
-        ImGui::SameLine();
-    }
-    const std::string etiqueta = nombre + "###FilaEscena";
-    if (ImGui::Selectable(etiqueta.c_str(), seleccionada) && editor)
+
+    const float alto = Widgets::altoFila();
+    const ImVec2 inicio = ImGui::GetCursorScreenPos();
+    const float ancho = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+    const float derecha = inicio.x + ancho;
+    const ImVec2 minimo(std::min(izquierdaFilas_, inicio.x), inicio.y);
+    const ImVec2 maximo(derecha, inicio.y + alto);
+    const bool encima = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
+                        ImGui::IsMouseHoveringRect(minimo, maximo);
+    Widgets::fondoFila(minimo, maximo, seleccionada, encima);
+
+    if (ImGui::InvisibleButton("##FilaEscenaBtn", ImVec2(ancho, alto)) && editor)
         editor->selectObject(raiz);
     if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && editor)
         editor->selectObject(raiz);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", Localizacion::tr(Texto::RaizEscenaAyuda));
 
+    const ImTextureID iconoEscena =
+        iconosGUI ? iconosGUI->getIconoEscena() : ImTextureID_Invalid;
+    Widgets::contenidoFila(ImVec2(inicio.x + Ui::px(6.0f), inicio.y), alto,
+                           iconoEscena, nombre.c_str(), nullptr, derecha);
+
+    Widgets::comenzarEstiloMenus();
     if (ImGui::BeginPopupContextItem("MenuEscena")) {
-        ImGui::Text("%s", nombre.c_str());
+        ImGui::TextDisabled("%s", nombre.c_str());
         ImGui::Separator();
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str())) {
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str())) {
             padreCreacionPendiente_ = raiz;
             crearSimplePendiente_ = true;
             crearUiPendiente_ = false;
@@ -318,16 +330,17 @@ void SceneObjectTree::dibujarFilaEscena() {
             elementoUiPendiente_ = elementoUi;
         }
         ImGui::Separator();
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::VerPropiedadesEscena).c_str()) &&
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::VerPropiedadesEscena).c_str()) &&
             editor)
             editor->selectObject(raiz);
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::VaciarEscena).c_str())) {
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::VaciarEscena).c_str())) {
             dialogoActivo = DialogoTipo::VaciarEscena;
             objetoEnDialogo = raiz;
             dialogoRecienAbierto = true;
         }
         ImGui::EndPopup();
     }
+    Widgets::terminarEstiloMenus();
 
     // Soltar un objeto sobre la escena lo lleva al nivel superior.
     if (ImGui::BeginDragDropTarget()) {
@@ -443,73 +456,76 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
         }
     }
 
-// Menu contextual del objeto: crear hijos anidados + Cambiar ID, Renombrar, Desanidar a raiz, Crear Prefab, Eliminar
-        if (ImGui::BeginPopupContextItem("MenuObjeto")) {
-            ImGui::Text("%s", etiqueta.c_str());
-            ImGui::Separator();
-            if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str())) {
-                padreCreacionPendiente_ = object;
-                crearSimplePendiente_ = true;
-                crearUiPendiente_ = false;
+    // Menu contextual del objeto: crear hijos anidados + Cambiar ID, Renombrar,
+    // Desanidar a raiz, Crear Prefab, Eliminar.
+    Widgets::comenzarEstiloMenus();
+    if (ImGui::BeginPopupContextItem("MenuObjeto")) {
+        ImGui::TextDisabled("%s", etiqueta.c_str());
+        ImGui::Separator();
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str())) {
+            padreCreacionPendiente_ = object;
+            crearSimplePendiente_ = true;
+            crearUiPendiente_ = false;
+        }
+        MenuCrearInterfaz::ElementoUI elementoUi = MenuCrearInterfaz::ElementoUI::Canvas;
+        if (MenuCrearInterfaz::dibujarDiferido(elementoUi)) {
+            padreCreacionPendiente_ = object;
+            crearSimplePendiente_ = false;
+            crearUiPendiente_ = true;
+            elementoUiPendiente_ = elementoUi;
+        }
+        ImGui::Separator();
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::CambiarID).c_str())) {
+            dialogoActivo = DialogoTipo::CambiarID;
+            objetoEnDialogo = object;
+            std::snprintf(bufferDialogo, sizeof(bufferDialogo), "%d", object->getId());
+            dialogoRecienAbierto = true;
+        }
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::Renombrar).c_str())) {
+            dialogoActivo = DialogoTipo::Renombrar;
+            objetoEnDialogo = object;
+            std::snprintf(bufferDialogo, sizeof(bufferDialogo), "%s", object->inputName);
+            dialogoRecienAbierto = true;
+        }
+        // Desanidar a raiz: si pertenece a una seleccion multiple, ofrece
+        // desanidar todos los candidatos del grupo; si no, solo este objeto.
+        GameObject* raizEscena = scene ? scene->getRoot() : nullptr;
+        std::vector<GameObject*> candidatosDesanidar;
+        if (editor && editor->cantidadSeleccion() > 1 &&
+            editor->estaSeleccionado(object)) {
+            for (GameObject* sel : editor->seleccionSinDescendientes()) {
+                if (esCandidatoADesanidar(sel, raizEscena)) {
+                    candidatosDesanidar.push_back(sel);
+                }
             }
-            MenuCrearInterfaz::ElementoUI elementoUi = MenuCrearInterfaz::ElementoUI::Canvas;
-            if (MenuCrearInterfaz::dibujarDiferido(elementoUi)) {
-                padreCreacionPendiente_ = object;
-                crearSimplePendiente_ = false;
-                crearUiPendiente_ = true;
-                elementoUiPendiente_ = elementoUi;
+        } else if (esCandidatoADesanidar(object, raizEscena)) {
+            candidatosDesanidar.push_back(object);
+        }
+        if (!candidatosDesanidar.empty()) {
+            if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::DesanidarARaiz).c_str())) {
+                objetosADesanidar_ = std::move(candidatosDesanidar);
             }
-            ImGui::Separator();
-            if (ImGui::MenuItem(Localizacion::etiqueta(Texto::CambiarID).c_str())) {
-                dialogoActivo = DialogoTipo::CambiarID;
-                objetoEnDialogo = object;
-                std::snprintf(bufferDialogo, sizeof(bufferDialogo), "%d", object->getId());
-                dialogoRecienAbierto = true;
-            }
-            if (ImGui::MenuItem(Localizacion::etiqueta(Texto::Renombrar).c_str())) {
-                dialogoActivo = DialogoTipo::Renombrar;
-                objetoEnDialogo = object;
-                std::snprintf(bufferDialogo, sizeof(bufferDialogo), "%s", object->inputName);
-                dialogoRecienAbierto = true;
-            }
-            // Desanidar a raiz: si pertenece a una seleccion multiple, ofrece
-            // desanidar todos los candidatos del grupo; si no, solo este objeto.
-            GameObject* raizEscena = scene ? scene->getRoot() : nullptr;
-            std::vector<GameObject*> candidatosDesanidar;
+        }
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::CrearPrefab).c_str())) {
+            dialogoActivo = DialogoTipo::CrearPrefab;
+            objetoEnDialogo = object;
+            std::snprintf(bufferDialogo, sizeof(bufferDialogo), "%s", object->inputName);
+            dialogoRecienAbierto = true;
+        }
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::Eliminar).c_str())) {
+            dialogoActivo = DialogoTipo::Eliminar;
+            objetoEnDialogo = object;
             if (editor && editor->cantidadSeleccion() > 1 &&
                 editor->estaSeleccionado(object)) {
-                for (GameObject* sel : editor->seleccionSinDescendientes()) {
-                    if (esCandidatoADesanidar(sel, raizEscena)) {
-                        candidatosDesanidar.push_back(sel);
-                    }
-                }
-            } else if (esCandidatoADesanidar(object, raizEscena)) {
-                candidatosDesanidar.push_back(object);
+                objetosEnDialogoEliminar_ = editor->seleccionSinDescendientes();
+            } else {
+                objetosEnDialogoEliminar_ = {object};
             }
-            if (!candidatosDesanidar.empty()) {
-                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::DesanidarARaiz).c_str())) {
-                    objetosADesanidar_ = std::move(candidatosDesanidar);
-                }
-            }
-            if (ImGui::MenuItem(Localizacion::etiqueta(Texto::CrearPrefab).c_str())) {
-                dialogoActivo = DialogoTipo::CrearPrefab;
-                objetoEnDialogo = object;
-                std::snprintf(bufferDialogo, sizeof(bufferDialogo), "%s", object->inputName);
-                dialogoRecienAbierto = true;
-            }
-            if (ImGui::MenuItem(Localizacion::etiqueta(Texto::Eliminar).c_str())) {
-                dialogoActivo = DialogoTipo::Eliminar;
-                objetoEnDialogo = object;
-                if (editor && editor->cantidadSeleccion() > 1 &&
-                    editor->estaSeleccionado(object)) {
-                    objetosEnDialogoEliminar_ = editor->seleccionSinDescendientes();
-                } else {
-                    objetosEnDialogoEliminar_ = {object};
-                }
-                dialogoRecienAbierto = true;
-            }
-            ImGui::EndPopup();
+            dialogoRecienAbierto = true;
         }
+        ImGui::EndPopup();
+    }
+    Widgets::terminarEstiloMenus();
 
     // Drag & drop...
     if (ImGui::BeginDragDropSource()) {

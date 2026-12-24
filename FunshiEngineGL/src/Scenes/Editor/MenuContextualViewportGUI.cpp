@@ -24,8 +24,10 @@
 
 #include "../../Events/EditorEventBus.h"
 #include "../../GUI/SceneGUI/MenuCrearInterfaz.h"
+#include "../../GUI/Widgets/Widgets.h"
 #include "../../GUI/WindowNames.h"
 #include "../../GUIManager/GUIManager.h"
+#include "../../Herramientas/IconosGUI/IconosGUI.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../../Mods/Api/RegistroPanelesMods.h"
 
@@ -48,12 +50,24 @@ void dibujar(const Contexto& ctx) {
         *ctx.menuPendiente = false;
     }
 
-    if (!ImGui::BeginPopup("###MenuContextualViewport")) return;
+    IconosGUI* iconos = ctx.managerGUI->getIconosGUI();
+    auto icono = [iconos](const char* ruta) -> ImTextureID {
+        if (!iconos) return ImTextureID_Invalid;
+        return iconos->getIconoComponente(std::string("GUI-Image/") + ruta);
+    };
 
-    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str())) {
+    Widgets::comenzarEstiloMenus();
+    if (!ImGui::BeginPopup("###MenuContextualViewport")) {
+        Widgets::terminarEstiloMenus();
+        return;
+    }
+
+    if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str(),
+                            icono("Inspector/cubo.png"))) {
         if (ctx.crearObjetoSimple) ctx.crearObjetoSimple();
     }
-    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::AgregarCamara).c_str())) {
+    if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::AgregarCamara).c_str(),
+                            icono("Component-Image/Camara/camera-white.png"))) {
         if (ctx.agregarCamara) ctx.agregarCamara();
     }
     MenuCrearInterfaz::dibujar(ctx.editorController, ctx.sceneRegistry);
@@ -86,7 +100,8 @@ void dibujar(const Contexto& ctx) {
             WindowNames::Terminal,
             WindowNames::EditorTexto,
             WindowNames::AnimacionesParticulas,
-            WindowNames::CameraList};
+            WindowNames::CameraList,
+            WindowNames::Escenas};
         for (const char* nombre : kPanelesViewport) {
             const char* etiqueta = WindowNames::nombreVisible(nombre);
             if (!etiqueta) continue;
@@ -97,7 +112,7 @@ void dibujar(const Contexto& ctx) {
                 const auto it = estados.find(nombre);
                 abierta = it != estados.end() ? it->second : true;
             }
-            if (ImGui::MenuItem(etiqueta, nullptr, abierta)) {
+            if (Widgets::opcionMenu(etiqueta, ImTextureID_Invalid, nullptr, abierta)) {
                 publicarPanel(nombre, !abierta);
             }
         }
@@ -111,14 +126,16 @@ void dibujar(const Contexto& ctx) {
                 const auto it = estados.find(panel.nombreVentana);
                 const bool abierta =
                     it != estados.end() ? it->second : panel.abierta;
-                if (ImGui::MenuItem(panel.titulo.c_str(), nullptr, abierta)) {
+                if (Widgets::opcionMenu(panel.titulo.c_str(),
+                                        icono("Component-Image/plugin-white.png"),
+                                        nullptr, abierta)) {
                     publicarPanel(panel.nombreVentana.c_str(), !abierta);
                 }
             }
         }
 
         ImGui::Separator();
-        if (ImGui::MenuItem(Localizacion::etiqueta(Texto::RestaurarPaneles).c_str())) {
+        if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::RestaurarPaneles).c_str())) {
             static const char* kPanelesPorDefecto[] = {
                 WindowNames::MenuBar,
                 WindowNames::SelectedObjects,
@@ -134,14 +151,15 @@ void dibujar(const Contexto& ctx) {
     }
 
     ImGui::Separator();
-    if (ImGui::MenuItem(
+    if (Widgets::opcionMenu(
             Localizacion::etiqueta(*ctx.menuActivo ? Texto::OcultarInterfaz
                                                    : Texto::MostrarInterfaz).c_str(),
-            "E")) {
+            ImTextureID_Invalid, "E")) {
         *ctx.menuActivo = !(*ctx.menuActivo);
     }
 
     ImGui::EndPopup();
+    Widgets::terminarEstiloMenus();
 }
 
 } // namespace MenuContextualViewportGUI

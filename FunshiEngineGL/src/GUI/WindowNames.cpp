@@ -46,6 +46,7 @@ constexpr TituloVentana kTitulos[] = {
     {SceneView, Texto::VentanaVistaEscena},
     {AnimacionesParticulas, Texto::VentanaAnimacionesParticulas},
     {Escenas, Texto::VentanaEscenas},
+    {InputActions, Texto::VentanaControlesJuego},
     {Rendimiento, Texto::RendVentana},
     {Git, Texto::GitVentana},
 };

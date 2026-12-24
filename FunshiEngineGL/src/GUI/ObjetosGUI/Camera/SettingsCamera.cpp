@@ -41,9 +41,7 @@ void SettingsCamera::showDataComponent() {
     if (!es2D) {
         int proyeccion = static_cast<int>(camera->getProjection());
         const char* tipos[] = {tr(Texto::Perspectiva), tr(Texto::Ortografica)};
-        Widgets::etiqueta(tr(Texto::Proyeccion));
-        ImGui::SetNextItemWidth(Widgets::anchoValor());
-        if (ImGui::Combo("##proyeccion", &proyeccion, tipos, 2))
+        if (Widgets::campoCombo(tr(Texto::Proyeccion), &proyeccion, tipos, 2))
             camera->setProjection(
                 proyeccion == static_cast<int>(
                                   CameraComponent::Projection::Orthographic)
