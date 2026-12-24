@@ -391,6 +391,8 @@ void GUIManager::sincronizarVentanasMenu(bool ventanaCamarasAbierta) {
 void GUIManager::configurarProyecto(const std::string& nombreProyecto) {
     const std::string path = EditorConfig::directorioSrc(nombreProyecto);
     const std::string rootName = EditorConfig::nombreRaizSrc(nombreProyecto);
+    const std::string displayRootName =
+        "src:" + (nombreProyecto.empty() ? std::string("Nuevo Proyecto") : nombreProyecto);
     espacioActivo_ = EspacioTrabajoEditor::Escena;
     if (menuBarGUI) menuBarGUI->setEspacioActivo(espacioActivo_);
     if (dockSpaceGUI) dockSpaceGUI->cancelarRestauracionTabs();
@@ -399,7 +401,7 @@ void GUIManager::configurarProyecto(const std::string& nombreProyecto) {
         terminalGUI->setDirectorioProyecto(
             ProjectPaths::directorioProyecto(nombreProyecto));
     if (fileManager) {
-        fileManager->setProyecto(path, rootName);
+        fileManager->setProyecto(path, rootName, displayRootName);
     }
     if (editorAnimacionesGUI) {
         editorAnimacionesGUI->configurarProyecto(path, dimensionProyecto_);

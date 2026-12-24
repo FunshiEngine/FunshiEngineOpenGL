@@ -384,6 +384,14 @@ void seccionCarpetaPadre() {
           "subir desde una carpeta de primer nivel lleva a la raiz");
     CHECK(rutaCarpetaPadre("/p", "srcJuego", "srcJuego").empty(),
           "en la raiz del proyecto no se sube mas");
+
+    // Etiqueta visual separada del nombre fisico en disco ("src:Juego" vs "srcJuego").
+    FileManager fm("", "srcJuego");
+    CHECK(fm.getRootName() == "srcJuego" && fm.getDisplayRootName() == "srcJuego",
+          "sin nombre visual explicito, getDisplayRootName cae a getRootName");
+    fm.setProyecto("", "srcJuego", "src:Juego");
+    CHECK(fm.getRootName() == "srcJuego" && fm.getDisplayRootName() == "src:Juego",
+          "setProyecto separa nombre fisico en disco y etiqueta visual src:<Proyecto>");
 }
 
 // Documento del editor de texto: abrir, marca de cambios, guardado atomico y
