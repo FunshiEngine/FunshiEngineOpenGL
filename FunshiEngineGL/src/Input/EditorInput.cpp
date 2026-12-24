@@ -149,6 +149,7 @@ void EditorInput::aplicarModoCursor(GLFWwindow* window) {
     if (!window || !scene || !appState) return;
     const bool juego = modoJuegoActivo();
     const bool enEditor = dentroDelEditor();
+    if (!juego) cursorLiberadoDelJuego_ = false;
     if (juego || !enEditor) {
         mouseDerechoParaNavegar = false;
         clicDerechoEnViewport_ = false;
@@ -165,7 +166,7 @@ void EditorInput::aplicarModoCursor(GLFWwindow* window) {
     }
     const bool interfazVisible = scene->isEditorActivo();
     const bool bloquearEnJuego =
-        juego && !scene->isSimulacionPausada() &&
+        juego && !scene->isSimulacionPausada() && !cursorLiberadoDelJuego_ &&
         scene->cursorBloqueadoPorScripts();
     const bool ocultar = bloquearEnJuego ||
                          (!juego && enEditor &&

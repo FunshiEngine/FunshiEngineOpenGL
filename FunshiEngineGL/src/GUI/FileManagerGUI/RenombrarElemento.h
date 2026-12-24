@@ -28,6 +28,7 @@
 #include <imgui.h>
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
+#include "../Widgets/Widgets.h"
 
 // Renombre por click derecho, COMPARTIDO por el grid (ShowFolder) y el arbol
 // (BrowseFile): un solo modal y un solo camino de disco, para que renombrar un
@@ -123,9 +124,8 @@ public:
             ImGui::OpenPopup("###Renombrar");
             abrir_ = false;
         }
-        if (!ImGui::BeginPopupModal(
-                Localizacion::etiqueta(Localizacion::Texto::Renombrar, "###Renombrar").c_str(), nullptr,
-                                    ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (!Widgets::comenzarModal(
+                Localizacion::etiqueta(Localizacion::Texto::Renombrar, "###Renombrar").c_str())) {
             // No hay popup que editar (lo cerro el usuario): se descarta el
             // pedido en vez de dejarlo colgado esperando un dibujar() que ya no
             // puede volver a abrirlo.
@@ -137,16 +137,23 @@ public:
         ImGui::TextUnformatted(Localizacion::tr(esCarpeta_ ? Localizacion::Texto::NuevoNombreCarpeta
                                                            : Localizacion::Texto::NuevoNombreArchivo));
         if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+        ImGui::SetNextItemWidth(Ui::px(280.0f));
         const bool enter = ImGui::InputText(
             "##renombrarElemento", buffer_, IM_ARRAYSIZE(buffer_),
             ImGuiInputTextFlags_AutoSelectAll |
                 ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
         const bool confirmar =
-            ImGui::Button(Localizacion::etiqueta(Localizacion::Texto::Renombrar).c_str(), Ui::px(120, 0)) || enter;
+            Widgets::botonPrincipal(Localizacion::etiqueta(Localizacion::Texto::Renombrar).c_str(),
+                                    Ui::px(120, 0)) ||
+            enter;
         ImGui::SameLine();
-        const bool cancelar = ImGui::Button(
-                Localizacion::etiqueta(Localizacion::Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
-                              ImGui::IsKeyPressed(ImGuiKey_Escape);
+        const bool cancelar =
+            ImGui::Button(Localizacion::etiqueta(Localizacion::Texto::Cancelar).c_str(),
+                          Ui::px(120, 0)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 
         if (confirmar) {
             resultado.confirmado = true;
@@ -158,7 +165,7 @@ public:
             ruta_.clear();
             ImGui::CloseCurrentPopup();
         }
-        ImGui::EndPopup();
+        Widgets::terminarModal();
         return resultado;
     }
 

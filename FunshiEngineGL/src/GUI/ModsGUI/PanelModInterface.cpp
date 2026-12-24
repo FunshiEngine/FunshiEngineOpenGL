@@ -22,6 +22,7 @@
 
 #include "../../EngineTime.h"
 #include "../../Mods/Api/RegistroPanelesMods.h"
+#include "../Widgets/Widgets.h"
 
 PanelModInterface::PanelModInterface(const std::string& nombreVentana,
                                      const std::string& titulo)
@@ -40,9 +41,11 @@ void PanelModInterface::printGUI() {
     stateGUI = panel->abierta;
 
     const std::string tituloConId = titulo_ + "##" + nombreVentana_;
+    Widgets::comenzarEstilo();
     const bool mostrar = ImGui::Begin(tituloConId.c_str(), &stateGUI, flagGUI);
     if (mostrar) contentGUI();
     ImGui::End();
+    Widgets::terminarEstilo();
 
     // El usuario pudo cerrar la ventana con la 'X': se devuelve al registro.
     registro.establecerEstado(nombreVentana_, stateGUI);

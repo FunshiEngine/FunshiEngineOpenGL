@@ -432,11 +432,11 @@ void SettingsTilemap::dibujarPaleta(Tilemap* tilemap, HerramientaTilemap* herram
     const void* textura = atlas_ != Rendering::Backend::kInvalidHandle
                               ? Rendering::Backend::activeBackend().imguiTextureId(atlas_)
                               : nullptr;
-    const float lado = 32.0f;
+    const float lado = Ui::px(32.0f);
     const float disponible = ImGui::GetContentRegionAvail().x;
     const int porFila =
-        std::max(1, static_cast<int>(disponible / (lado + ImGui::GetStyle().ItemSpacing.x + 8.0f)));
-    ImGui::BeginChild("paleta", Ui::px(0, 180), true);
+        std::max(1, static_cast<int>(disponible / (lado + ImGui::GetStyle().ItemSpacing.x + Ui::px(8.0f))));
+    ImGui::BeginChild("paleta", Ui::px(0, 180), ImGuiChildFlags_Borders);
     // El id 0 es la celda vacia: los tiles validos van de 1 a tileCount (inclusive).
     for (int id = 1; id <= ts.tileCount; ++id) {
         ImGui::PushID(id);

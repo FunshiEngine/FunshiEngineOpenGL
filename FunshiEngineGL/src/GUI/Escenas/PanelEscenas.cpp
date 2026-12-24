@@ -18,14 +18,19 @@
 */
 #include "PanelEscenas.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
 #include <imgui.h>
 
-#include "../WindowNames.h"
-#include "../Tema/TemaEditor.h"
+#include "../../Herramientas/IconosGUI/IconosGUI.h"
 #include "../../Localizacion/Localizacion.h"
+#include "../Tema/Escala.h"
+#include "../Tema/TemaEditor.h"
+#include "../Widgets/Busqueda.h"
+#include "../Widgets/Widgets.h"
+#include "../WindowNames.h"
 
 using Localizacion::Texto;
 
@@ -49,14 +54,7 @@ std::string tituloPopup(Texto texto, int dialogo) {
     return std::string(Localizacion::tr(texto)) + idPopup(dialogo);
 }
 
-void textoError(const std::string& texto) {
-    if (texto.empty()) return;
-    ImGui::PushStyleColor(ImGuiCol_Text, TemaEditor::color(TemaEditor::RolColor::Error));
-    ImGui::TextWrapped("%s", texto.c_str());
-    ImGui::PopStyleColor();
-}
-
-} // namespace
+}  // namespace
 
 PanelEscenas::PanelEscenas(bool visible)
     : GeneralUserInterface(WindowNames::Escenas, visible, ImGuiWindowFlags_None) {}
@@ -64,6 +62,7 @@ PanelEscenas::PanelEscenas(bool visible)
 void PanelEscenas::printGUI() {
     if (!conectado()) return;
     if (stateGUI) {
+        Widgets::comenzarEstilo();
         const bool mostrar =
             ImGui::Begin(WindowNames::titulo(nameGUI).c_str(), &stateGUI, flagGUI);
         if (mostrar) {
@@ -72,68 +71,93 @@ void PanelEscenas::printGUI() {
             ImGui::EndDisabled();
         }
         ImGui::End();
+        Widgets::terminarEstilo();
     }
     dibujarDialogos();
 }
 
 void PanelEscenas::contentGUI() {
-    if (ImGui::Button(Localizacion::etiqueta(Texto::NuevaEscena).c_str()))
+    Widgets::comenzarBarraPanel();
+    if (Widgets::botonMas("##nuevaEscena", Localizacion::tr(Texto::NuevaEscena)))
         solicitarNueva();
-    ImGui::Separator();
-    dibujarLista();
+    ImGui::SameLine(0.0f, Ui::px(6.0f));
+    Widgets::campoBuscar("##buscarEscenas", filtro_, sizeof(filtro_), 0.0f,
+                         Localizacion::tr(Texto::Buscar));
+    Widgets::terminarBarraPanel();
+
     if (!aviso_.empty()) {
-        ImGui::Separator();
-        textoError(aviso_);
+        const ImVec4 colErr = TemaEditor::color(TemaEditor::RolColor::Error);
+        Widgets::textoMultilineaSeleccionable("##avisoEscenas", aviso_, ImVec2(-1.0f, 0.0f),
+                                              true, &colErr, 80.0f);
     }
+
+    ImGui::BeginChild("##listaEscenas", ImVec2(0.0f, 0.0f));
+    Widgets::OpcionesCaja opciones;
+    opciones.hastaAbajo = true;
+    opciones.sinMenu = true;
+    const Widgets::ResultadoCaja caja = Widgets::comenzarCaja(
+        Localizacion::tr(Texto::VentanaEscenas), "cajaEscenas", opciones);
+    if (caja.abierta) dibujarLista();
+    Widgets::terminarCaja();
+    ImGui::EndChild();
 }
 
 void PanelEscenas::dibujarLista() {
     const IndiceEscenas::Indice& indice = acciones_.indice();
     const std::string actual = acciones_.actual();
     const bool unica = indice.escenas.size() <= 1;
+    const bool filtrando = !Busqueda::filtroVacio(filtro_);
+    const float alto = Widgets::altoFila();
+    const ImTextureID iconoEscena =
+        iconosGUI_ ? iconosGUI_->getIconoEscena() : ImTextureID_Invalid;
 
-    // Copia del id: las acciones cambian el indice y la referencia vencería.
+    // Copia del id: las acciones cambian el indice y la referencia venceria.
     std::string abrirId;
+    int visibles = 0;
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
+                        ImVec2(ImGui::GetStyle().ItemSpacing.x, Ui::px(1.0f)));
     for (const IndiceEscenas::Entrada& e : indice.escenas) {
+        if (filtrando && !Busqueda::coincide(e.nombre, filtro_)) continue;
+        ++visibles;
         const std::string id = e.id;
         const bool abierta = id == actual;
         const bool esInicial = id == indice.inicial;
         ImGui::PushID(id.c_str());
-        // La fila es un Selectable sin texto y el nombre se dibuja encima: asi
-        // la marca de inicial queda pegada al nombre y no al borde del panel.
-        const ImVec2 inicioFila = ImGui::GetCursorPos();
-        if (ImGui::Selectable("##fila", abierta, ImGuiSelectableFlags_AllowDoubleClick) &&
-            ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-            abrirId = id;
+
+        const ImVec2 inicio = ImGui::GetCursorScreenPos();
+        const float ancho = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+        const ImVec2 fin(inicio.x + ancho, inicio.y + alto);
+        ImGui::InvisibleButton("##fila", ImVec2(ancho, alto));
+        const bool encima = ImGui::IsItemHovered();
+        if (encima && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) abrirId = id;
         if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) ImGui::OpenPopup("##menuEscena");
-        const ImVec2 finFila = ImGui::GetCursorPos();
-        ImGui::SetCursorPos(inicioFila);
-        ImGui::TextUnformatted(e.nombre.c_str());
-        if (esInicial) {
-            ImGui::SameLine();
-            ImGui::TextDisabled("%s", Localizacion::tr(Texto::EscenaInicialMarca));
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("%s", Localizacion::tr(Texto::EscenaInicialAyuda));
-        }
-        ImGui::SetCursorPos(finFila);
+
+        Widgets::fondoFila(inicio, fin, abierta, encima);
+        const char* extra = esInicial ? Localizacion::tr(Texto::EscenaInicialMarca) : nullptr;
+        Widgets::contenidoFila(ImVec2(inicio.x + Ui::px(6.0f), inicio.y), alto, iconoEscena,
+                               e.nombre.c_str(), extra, fin.x);
+        if (encima && esInicial)
+            ImGui::SetTooltip("%s", Localizacion::tr(Texto::EscenaInicialAyuda));
+
+        Widgets::comenzarEstiloMenus();
         if (ImGui::BeginPopup("##menuEscena")) {
-            if (ImGui::MenuItem(Localizacion::tr(Texto::AbrirEscenaItem), nullptr,
-                                false, !abierta))
+            if (Widgets::opcionMenu(Localizacion::tr(Texto::AbrirEscenaItem), iconoEscena,
+                                    nullptr, abierta, !abierta))
                 abrirId = id;
-            if (ImGui::MenuItem(Localizacion::tr(Texto::Renombrar))) {
+            if (Widgets::opcionMenu(Localizacion::tr(Texto::Renombrar))) {
                 idObjetivo_ = id;
                 std::snprintf(nombre_, sizeof(nombre_), "%s", e.nombre.c_str());
                 pedirDialogo(Dialogo::Renombrar);
             }
-            if (ImGui::MenuItem(Localizacion::tr(Texto::DuplicarEscena))) {
+            if (Widgets::opcionMenu(Localizacion::tr(Texto::DuplicarEscena))) {
                 idObjetivo_ = id;
                 const std::string copia =
                     Localizacion::formato(Texto::EscenaCopiaSufijo, e.nombre.c_str());
                 std::snprintf(nombre_, sizeof(nombre_), "%s", copia.c_str());
                 pedirDialogo(Dialogo::Duplicar);
             }
-            if (ImGui::MenuItem(Localizacion::tr(Texto::MarcarEscenaInicial), nullptr,
-                                false, !esInicial)) {
+            if (Widgets::opcionMenu(Localizacion::tr(Texto::MarcarEscenaInicial),
+                                    ImTextureID_Invalid, nullptr, esInicial, !esInicial)) {
                 std::string error;
                 if (!acciones_.marcarInicial(id, error))
                     aviso_ = Localizacion::formato(Texto::ErrorOperacionEscena, error.c_str());
@@ -142,20 +166,23 @@ void PanelEscenas::dibujarLista() {
             }
             ImGui::Separator();
             const bool sePuedeBorrar = !abierta && !unica;
-            if (ImGui::MenuItem(Localizacion::tr(Texto::Eliminar), nullptr, false,
-                                sePuedeBorrar)) {
+            if (Widgets::opcionMenu(Localizacion::tr(Texto::Eliminar), ImTextureID_Invalid,
+                                    nullptr, false, sePuedeBorrar)) {
                 idObjetivo_ = id;
                 pedirDialogo(Dialogo::Borrar);
             }
             if (!sePuedeBorrar &&
                 ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
                 ImGui::SetTooltip("%s", Localizacion::tr(unica ? Texto::ErrorUltimaEscena
-                                                              : Texto::ErrorBorrarEscenaAbierta));
+                                                               : Texto::ErrorBorrarEscenaAbierta));
             ImGui::EndPopup();
         }
+        Widgets::terminarEstiloMenus();
         ImGui::PopID();
     }
-    ImGui::Dummy(ImVec2(0.0f, 0.0f));
+    ImGui::PopStyleVar();
+    if (filtrando && visibles == 0)
+        Widgets::nota("%s", Localizacion::tr(Texto::SinResultados));
     if (!abrirId.empty()) solicitarAbrir(abrirId);
 }
 
@@ -233,8 +260,7 @@ void PanelEscenas::procesarOperacionDiferida() {
         ok = acciones_.crear(nombre, guardar, error);
     }
     aviso_ = ok ? std::string()
-                : Localizacion::formato(Texto::ErrorOperacionEscena,
-                                        error.c_str());
+                : Localizacion::formato(Texto::ErrorOperacionEscena, error.c_str());
 }
 
 void PanelEscenas::dibujarDialogos() {
@@ -267,22 +293,27 @@ void PanelEscenas::dibujarDialogos() {
 }
 
 void PanelEscenas::dialogoNombre(const char* titulo, Dialogo tipo) {
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing,
-                            ImVec2(0.5f, 0.5f));
-    if (!ImGui::BeginPopupModal(titulo, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-        return;
+    if (!Widgets::comenzarModal(titulo)) return;
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-    ImGui::SetNextItemWidth(320.0f);
-    const bool enter = ImGui::InputText(Localizacion::etiqueta(Texto::Nombre).c_str(),
-                                        nombre_, sizeof(nombre_),
+    ImGui::TextUnformatted(Localizacion::tr(Texto::Nombre));
+    ImGui::SetNextItemWidth(Ui::px(320.0f));
+    const bool enter = ImGui::InputText("##nombreEscena", nombre_, sizeof(nombre_),
                                         ImGuiInputTextFlags_EnterReturnsTrue);
-    textoError(error_);
+    if (!error_.empty())
+        TemaEditor::texto(TemaEditor::RolColor::Error, "%s", error_.c_str());
+    ImGui::Spacing();
     const Texto textoAceptar = tipo == Dialogo::Renombrar ? Texto::Renombrar
                                : tipo == Dialogo::Duplicar ? Texto::DuplicarEscena
                                                            : Texto::Crear;
-    const bool aceptar = ImGui::Button(Localizacion::etiqueta(textoAceptar).c_str()) || enter;
+    const float anchoBtn = Ui::px(110.0f);
+    const bool aceptar =
+        Widgets::botonPrincipal(Localizacion::etiqueta(textoAceptar).c_str(),
+                                ImVec2(anchoBtn, 0.0f)) || enter;
     ImGui::SameLine();
-    const bool cancelar = ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str());
+    const bool cancelar =
+        ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(),
+                      ImVec2(anchoBtn, 0.0f)) ||
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false);
     if (cancelar) {
         cerrarDialogo();
     } else if (aceptar) {
@@ -312,22 +343,23 @@ void PanelEscenas::dialogoNombre(const char* titulo, Dialogo tipo) {
             }
         }
     }
-    ImGui::EndPopup();
+    Widgets::terminarModal();
 }
 
 void PanelEscenas::dialogoBorrar() {
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing,
-                            ImVec2(0.5f, 0.5f));
     const std::string titulo = tituloPopup(Texto::TituloBorrarEscena, static_cast<int>(dialogo_));
-    if (!ImGui::BeginPopupModal(titulo.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-        return;
+    if (!Widgets::comenzarModal(titulo.c_str())) return;
     const std::string pregunta = Localizacion::formato(
         Texto::ConfirmarBorrarEscena, nombreDe(idObjetivo_).c_str());
-    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
+    ImGui::PushTextWrapPos(Ui::px(380.0f));
     ImGui::TextUnformatted(pregunta.c_str());
     ImGui::PopTextWrapPos();
-    textoError(error_);
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str())) {
+    if (!error_.empty())
+        TemaEditor::texto(TemaEditor::RolColor::Error, "%s", error_.c_str());
+    ImGui::Spacing();
+    const float anchoBtn = Ui::px(110.0f);
+    if (Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Eliminar).c_str(),
+                                ImVec2(anchoBtn, 0.0f))) {
         std::string error;
         if (acciones_.borrar(idObjetivo_, error)) {
             aviso_.clear();
@@ -337,28 +369,37 @@ void PanelEscenas::dialogoBorrar() {
         }
     }
     ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str())) cerrarDialogo();
-    ImGui::EndPopup();
+    if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(),
+                      ImVec2(anchoBtn, 0.0f)) ||
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+        cerrarDialogo();
+    Widgets::terminarModal();
 }
 
 void PanelEscenas::dialogoCambiosSinGuardar() {
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing,
-                            ImVec2(0.5f, 0.5f));
     const std::string titulo =
         tituloPopup(Texto::TituloCambiosSinGuardar, static_cast<int>(dialogo_));
-    if (!ImGui::BeginPopupModal(titulo.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-        return;
+    if (!Widgets::comenzarModal(titulo.c_str())) return;
     const std::string pregunta = Localizacion::formato(
         Texto::CambiosSinGuardarEscena, nombreDe(acciones_.actual()).c_str());
-    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
+    ImGui::PushTextWrapPos(Ui::px(380.0f));
     ImGui::TextUnformatted(pregunta.c_str());
     ImGui::PopTextWrapPos();
+    ImGui::Spacing();
+    const float anchoBtn = Ui::px(110.0f);
     int respuesta = 0;  // 1 guardar, 2 descartar, 3 cancelar
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Guardar).c_str())) respuesta = 1;
+    if (Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Guardar).c_str(),
+                                ImVec2(anchoBtn, 0.0f)))
+        respuesta = 1;
     ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Descartar).c_str())) respuesta = 2;
+    if (ImGui::Button(Localizacion::etiqueta(Texto::Descartar).c_str(),
+                      ImVec2(anchoBtn, 0.0f)))
+        respuesta = 2;
     ImGui::SameLine();
-    if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str())) respuesta = 3;
+    if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(),
+                      ImVec2(anchoBtn, 0.0f)) ||
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+        respuesta = 3;
     if (respuesta != 0) {
         cerrarDialogo();
         if (respuesta == 3)
@@ -366,5 +407,5 @@ void PanelEscenas::dialogoCambiosSinGuardar() {
         else
             ejecutarPendiente(respuesta == 1);
     }
-    ImGui::EndPopup();
+    Widgets::terminarModal();
 }

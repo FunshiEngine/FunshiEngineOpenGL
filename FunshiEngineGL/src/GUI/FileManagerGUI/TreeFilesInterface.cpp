@@ -212,31 +212,36 @@ void TreeFilesInterface::destinoSoltar(Carpeta* carpeta) {
 }
 
 void TreeFilesInterface::menuCarpeta(Carpeta* folderRoot) {
-    if (!ImGui::BeginPopupContextItem("MenuContextualCarpeta")) return;
+    Widgets::comenzarEstiloMenus();
+    if (!ImGui::BeginPopupContextItem("MenuContextualCarpeta")) {
+        Widgets::terminarEstiloMenus();
+        return;
+    }
     const std::string etiqueta = etiquetaCarpeta(folderRoot);
-    ImGui::Text(Localizacion::tr(Texto::Carpeta), etiqueta.c_str());
+    ImGui::TextDisabled(Localizacion::tr(Texto::Carpeta), etiqueta.c_str());
     ImGui::Separator();
     const bool esRaiz = (arbolDeArchivos && !arbolDeArchivos->isEmpty() &&
                          folderRoot == arbolDeArchivos->rootOfTree()->getElement());
-    if (!esRaiz && ImGui::MenuItem(Localizacion::etiqueta(Texto::RenombrarCarpeta).c_str())) {
+    if (!esRaiz && Widgets::opcionMenu(Localizacion::etiqueta(Texto::RenombrarCarpeta).c_str())) {
         // El modal compartido con el grid se encarga del disco y del
         // aviso a la escena; aca se registra la RUTA (no el puntero: un
         // rescaneo reconstruye el arbol y deja punteros colgando) y el
         // rescaneo se pide al confirmar.
         modalRenombrar.solicitar(rutaDe(folderRoot), true, folderRoot->getPathName());
     }
-    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevaCarpeta).c_str())) {
+    if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::NuevaCarpeta).c_str())) {
         errorNuevaCarpeta.clear();
         abrirPopupNombre = true;
         memset(nombreNuevo, 0, sizeof(nombreNuevo));
         rutaPadreNuevaCarpeta = rutaDe(folderRoot);
         ImGui::CloseCurrentPopup();
     }
-    if (!esRaiz && ImGui::MenuItem(Localizacion::etiqueta(Texto::EliminarCarpeta).c_str())) {
+    if (!esRaiz && Widgets::opcionMenu(Localizacion::etiqueta(Texto::EliminarCarpeta).c_str())) {
         carpetaAConfirmar = rutaDe(folderRoot);
         confirmarEliminar = true;
     }
     ImGui::EndPopup();
+    Widgets::terminarEstiloMenus();
 }
 
 TreeIG::RowResult TreeFilesInterface::drawFolderRow(File* element, bool wasOpen) {
@@ -306,7 +311,11 @@ TreeIG::RowResult TreeFilesInterface::drawFolderRow(File* element, bool wasOpen)
 }
 
 void TreeFilesInterface::dibujarMenuCrear() {
-    if (!ImGui::BeginPopup("##crearEnProyecto")) return;
+    Widgets::comenzarEstiloMenus();
+    if (!ImGui::BeginPopup("##crearEnProyecto")) {
+        Widgets::terminarEstiloMenus();
+        return;
+    }
     FileSelection* sel = fileManager->getSelection();
     Carpeta* destino = sel->carpetaActual;
     if (!destino && arbolDeArchivos && !arbolDeArchivos->isEmpty())
@@ -316,15 +325,16 @@ void TreeFilesInterface::dibujarMenuCrear() {
         ImGui::TextDisabled(Localizacion::tr(Texto::Carpeta), etiqueta.c_str());
         ImGui::Separator();
     }
-    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevaCarpeta).c_str(), nullptr, false,
-                        destino != nullptr)) {
+    if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::NuevaCarpeta).c_str(),
+                            iconosGUI ? iconosGUI->getIconoCarpeta() : ImTextureID_Invalid,
+                            nullptr, false, destino != nullptr)) {
         errorNuevaCarpeta.clear();
         abrirPopupNombre = true;
         memset(nombreNuevo, 0, sizeof(nombreNuevo));
         rutaPadreNuevaCarpeta = rutaDe(destino);
     }
-    if (ImGui::MenuItem(Localizacion::etiqueta(Texto::NuevoScript).c_str(), nullptr, false,
-                        destino != nullptr)) {
+    if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::NuevoScript).c_str(),
+                            ImTextureID_Invalid, nullptr, false, destino != nullptr)) {
         // El dialogo del tipo de script vive en el panel Contenido: se le pide
         // ahi, en la carpeta elegida, y se lo trae al frente.
         if (sel->carpetaActual != destino) {
@@ -335,6 +345,7 @@ void TreeFilesInterface::dibujarMenuCrear() {
         ImGui::SetWindowFocus(WindowNames::idImGui(WindowNames::ShowFolder).c_str());
     }
     ImGui::EndPopup();
+    Widgets::terminarEstiloMenus();
 }
 
 void TreeFilesInterface::initGUI() {
@@ -349,9 +360,8 @@ void TreeFilesInterface::initGUI() {
         ImGui::OpenPopup("###ConfirmarEliminar");
         confirmarEliminar = false;
     }
-    if (ImGui::BeginPopupModal(
-            Localizacion::etiqueta(Texto::ConfirmarEliminar, "###ConfirmarEliminar").c_str(), nullptr,
-                               ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (Widgets::comenzarModal(
+            Localizacion::etiqueta(Texto::ConfirmarEliminar, "###ConfirmarEliminar").c_str())) {
         // Ruta -> puntero SOLO contra el arbol del frame. Si la carpeta ya no
         // existe (rescaneo con el modal abierto), el modal se cierra en vez de
         // leer memoria liberada o eliminar una carpeta distinta por reuso del
@@ -364,18 +374,23 @@ void TreeFilesInterface::initGUI() {
         } else {
             ImGui::Text(Localizacion::tr(Texto::EliminarYTodoSuContenido),
                         carpetaAConfirmarResuelta->getPathName().c_str());
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), Ui::px(120, 0))) {
+            ImGui::Spacing();
+            ImGui::Separator();
+            ImGui::Spacing();
+            if (Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Eliminar).c_str(),
+                                        Ui::px(120, 0))) {
                 carpetaAEliminar = carpetaAConfirmar;
                 carpetaAConfirmar.clear();
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
+                ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
                 carpetaAConfirmar.clear();
                 ImGui::CloseCurrentPopup();
             }
         }
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
 
     // Crear nueva carpeta: modal para ingresar nombre (patron del grid)
@@ -384,14 +399,25 @@ void TreeFilesInterface::initGUI() {
         abrirPopupNombre = false;
         errorNuevaCarpeta.clear();
     }
-    if (ImGui::BeginPopupModal(Localizacion::etiqueta(Texto::IngresarNombre, "###Ingresar nombre").c_str(), nullptr,
-                               ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (Widgets::comenzarModal(
+            Localizacion::etiqueta(Texto::IngresarNombre, "###Ingresar nombre").c_str())) {
         if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
         ImGui::Text("%s", Localizacion::tr(Texto::EscribeElNombreDeLa));
+        ImGui::SetNextItemWidth(Ui::px(280.0f));
         const bool enter = ImGui::InputText(
             "##nombreNuevo", nombreNuevo, IM_ARRAYSIZE(nombreNuevo),
             ImGuiInputTextFlags_EnterReturnsTrue);
-        const bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Crear).c_str(), Ui::px(120, 0)) || enter;
+        if (!errorNuevaCarpeta.empty()) {
+            ImGui::Spacing();
+            ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error), "%s",
+                               errorNuevaCarpeta.c_str());
+        }
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        const bool confirmado =
+            Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Crear).c_str(), Ui::px(120, 0)) ||
+            enter;
         if (confirmado) {
             // El modal se cierra SOLO si la carpeta quedo creada: con un nombre
             // repetido o invalido sigue abierto, con el motivo a la vista y el
@@ -407,16 +433,14 @@ void TreeFilesInterface::initGUI() {
             }
         }
         ImGui::SameLine();
-        const bool cancelar = ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
-                              ImGui::IsKeyPressed(ImGuiKey_Escape);
+        const bool cancelar =
+            ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false);
         if (cancelar) {
             memset(nombreNuevo, 0, sizeof(nombreNuevo));
             ImGui::CloseCurrentPopup();
         }
-        if (!errorNuevaCarpeta.empty())
-            ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error), "%s",
-                               errorNuevaCarpeta.c_str());
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
 
     // Renombre de una carpeta del arbol. Modal compartido con el grid
