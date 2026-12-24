@@ -19,7 +19,9 @@
 #ifndef OPENGL3BACKEND_H
 #define OPENGL3BACKEND_H
 
+#include <cstdint>
 #include <unordered_map>
+#include <vector>
 #include <utility>
 
 #include "GLFuncs.h"
@@ -51,6 +53,8 @@ public:
     std::uint64_t iniciarLecturaColor(Handle target, int ancho, int alto) override;
     bool tomarLecturaColor(std::vector<std::uint8_t>& rgba, int& ancho, int& alto,
                            std::uint64_t& copia) override;
+    void drawMeshRangos(Handle mesh, const unsigned int* inicios, const unsigned int* cantidades,
+                        unsigned int rangos) override;
     void drawMeshInstanced(Handle mesh, const float* modelos, unsigned int cantidad,
                            unsigned int firstIndex, unsigned int indexCount) override;
 
@@ -231,6 +235,9 @@ private:
     };
     LecturaColor lecturas_[3];
     std::uint64_t ordenLecturas_ = 0;
+    // Arreglos de drawMeshRangos, reutilizados entre llamadas.
+    std::vector<GLsizei> rangosCantidades_;
+    std::vector<const void*> rangosDesplazamientos_;
 };
 
 } // namespace Backend

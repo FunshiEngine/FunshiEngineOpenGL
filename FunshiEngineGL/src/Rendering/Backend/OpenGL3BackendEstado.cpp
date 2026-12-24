@@ -114,7 +114,7 @@ CapacidadesGrafico OpenGL3Backend::capacidades() const {
 #else
     c.compute = v >= 43;
     c.drawIndirect = v >= 40;
-    c.multiDraw = true;  // GL 1.4
+    c.multiDraw = GLFuncs::pfnMultiDrawElements != nullptr;  // GL 1.4
     c.lecturaAsincrona = v >= 32 && GLFuncs::lecturaAsincronaDisponible();
 #endif
     return c;

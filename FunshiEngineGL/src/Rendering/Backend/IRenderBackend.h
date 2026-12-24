@@ -128,6 +128,13 @@ public:
     // con material propio).
     virtual void drawMesh(Handle mesh, unsigned int firstIndex,
                            unsigned int indexCount) = 0;
+    // Varios rangos de la misma malla (los pedazos visibles de una malla
+    // grande): `inicios[i]` y `cantidades[i]` como en drawMesh. Un backend
+    // sin dibujo multiple los dibuja de a uno.
+    virtual void drawMeshRangos(Handle mesh, const unsigned int* inicios,
+                                const unsigned int* cantidades, unsigned int rangos) {
+        for (unsigned int i = 0; i < rangos; ++i) drawMesh(mesh, inicios[i], cantidades[i]);
+    }
 
     // --- Instanciado: muchas copias de una malla en una sola llamada ---------
     // `modelos`: `cantidad` matrices mundo de 4x4 (column-major, 16 floats

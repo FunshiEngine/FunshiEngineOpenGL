@@ -72,7 +72,7 @@ Each request and each response is a single JSON datagram (at most 60 KiB):
 | `mouse` | `dx`, `dy`, `button` (`left`, `right`, `middle` or 0 to 7), `action` (`press`, `release`, `click`) | Mouse movement and buttons for scripts |
 | `screenshot` | `path` (absolute path) | Saves a PNG of the window as it looks |
 | `console` | `limit` (1 to 500), `module` (default `Script`; empty = all), `contains`, `since` (`play`, `session`, `all`) | Latest console lines |
-| `stats` | — | Performance counters: `frame` (last frame) and `average` (average of up to 60) with draw calls, triangles, drawn and culled objects, shadow passes and meshes, frame, draw and physics ms, and active bodies, sleeping bodies and broadphase pairs; `otherDrawCalls` counts the editor previews; `graphics`, the actual OpenGL version and whether compute, indirect draw, multi-draw and async readback are available |
+| `stats` | — | Performance counters: `frame` (last frame) and `average` (average of up to 60) with draw calls, triangles, drawn and culled objects, shadow passes and meshes, frame, draw and physics ms, and active bodies, sleeping bodies and broadphase pairs; `otherDrawCalls` counts the editor previews; `clusters`, the pieces of large meshes drawn and culled (`dibujado.clusteres`); `graphics`, the actual OpenGL version and whether compute, indirect draw, multi-draw and async readback are available |
 
 `play`, `debug`, `pause`, `resume` and `stop` also return `changed`.
 

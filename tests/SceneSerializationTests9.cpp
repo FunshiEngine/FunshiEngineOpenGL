@@ -698,6 +698,7 @@ int main() {
     eventBusHandlesSegurosYReentrancia();
     colaboradoresGameSceneHeadless();
     nivelesDetalleAutomaticos();
+    clusteresDeMallasGrandes();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

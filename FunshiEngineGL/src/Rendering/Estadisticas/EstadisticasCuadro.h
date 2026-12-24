@@ -45,6 +45,9 @@ struct EstadisticasCuadro {
     std::uint32_t objetosDibujados = 0;
     std::array<std::uint32_t, static_cast<int>(MotivoDescarte::Cantidad)> descartados{};
     std::uint32_t instancias = 0;
+    // Pedazos de mallas grandes (dibujado.clusteres) dibujados y descartados.
+    std::uint32_t clusteresDibujados = 0;
+    std::uint32_t clusteresDescartados = 0;
     std::uint32_t mapasSombra = 0;
     // Pasadas que no hizo falta dibujar: el mapa del cuadro anterior servia.
     std::uint32_t mapasSombraReutilizados = 0;
@@ -81,6 +84,10 @@ public:
     void registrarObjetoDibujado(std::uint32_t n = 1) noexcept { actual_.objetosDibujados += n; }
     void registrarDescarte(MotivoDescarte motivo) noexcept;
     void registrarInstancias(std::uint32_t n) noexcept { actual_.instancias += n; }
+    void registrarClusteres(std::uint32_t dibujados, std::uint32_t descartados) noexcept {
+        actual_.clusteresDibujados += dibujados;
+        actual_.clusteresDescartados += descartados;
+    }
     // Una pasada de profundidad (un mapa, o una cara de un cubemap).
     void registrarMapaSombra() noexcept { ++actual_.mapasSombra; }
     void registrarMapaSombraReutilizado(std::uint32_t pasadas = 1) noexcept {

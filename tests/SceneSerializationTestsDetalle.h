@@ -268,5 +268,6 @@ void formatoEscenaV2FramingYCompatibilidadV1();
 void eventBusHandlesSegurosYReentrancia();
 void colaboradoresGameSceneHeadless();
 void nivelesDetalleAutomaticos();
+void clusteresDeMallasGrandes();
 
 #endif

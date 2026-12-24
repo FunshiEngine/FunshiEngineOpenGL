@@ -20,6 +20,9 @@
 #include "../Estadisticas/EstadisticasCuadro.h"
 #include "DescarteObjetos.h"
 #include "OrdenDibujo.h"
+#include "../Mallas/VistaClusteres.h"
+
+#include <cmath>
 #include "../../Configuracion/ConfigRendimiento.h"
 
 // Recta guia del objeto seleccionado (teclas X/Y/Z): la recta sobre la que
@@ -125,6 +128,21 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                                               altoPx, reglas);
     descarte_ = &descarte;
 
+    // Recorte por pedazos de las mallas grandes (dibujado.clusteres): la
+    // camara de esta pasada, con la oclusion si esta activa.
+    Rendering::VistaClusteres vistaClusteres;
+    if (cfg.clusteres && meshRenderer_) {
+        const glm::mat4 v = glm::make_mat4(view), p = glm::make_mat4(projection);
+        vistaClusteres.frustum = Rendering::Frustum::desdeMatriz(p * v);
+        vistaClusteres.camara = descarte.camara();
+        vistaClusteres.perspectiva = std::fabs(p[3][3]) < 1e-6f;
+        const glm::vec3 frente(-v[0][2], -v[1][2], -v[2][2]);
+        if (glm::length(frente) > 1e-6f) vistaClusteres.direccionVista = glm::normalize(frente);
+        vistaClusteres.carasTraseras = cfg.descarteCarasTraseras;
+        vistaClusteres.seleccionado = ctx.selectedObject;
+        meshRenderer_->fijarVistaClusteres(&vistaClusteres);
+    }
+
     auto recorrer = [&](bool mallas, bool marcadores) {
         Position<GameObject*>* pos = gameObjects->first();
         while (pos && pos->getElement()) {
@@ -150,12 +168,12 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
         if (conOclusion) {
             if (!oclusion_) oclusion_ = std::make_unique<Rendering::OclusionHiZ>(backend_);
             oclusion_->empezarPasada(glm::make_mat4(view), glm::make_mat4(projection));
+            vistaClusteres.oclusion = oclusion_.get();
         }
         std::vector<MallaPendiente> pendientes;
         pendientes_ = &pendientes;
         recorrer(true, false);
         pendientes_ = nullptr;
-        if (oclusion_) oclusion_->terminarPasada();
 
         std::vector<std::uint8_t> transparente(pendientes.size(), 0);
         std::vector<std::size_t> orden(pendientes.size());
@@ -234,9 +252,13 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                 Rendering::Estadisticas::global().registrarObjetoDibujado();
         }
         capturar();
+        // La piramide sigue valida mientras se dibuja (los clusteres la
+        // usan); se cierra al terminar las mallas.
+        if (oclusion_) oclusion_->terminarPasada();
         recorrer(false, true);
     }
     descarte_ = nullptr;
+    if (meshRenderer_) meshRenderer_->fijarVistaClusteres(nullptr);
     if (limitesMalla_.size() > 4096) limitesMalla_.clear();
 }
 

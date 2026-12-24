@@ -242,6 +242,10 @@ typedef GLenum (GLAPIENTRY* FN_ClientWaitSync)(void*, GLbitfield, unsigned long 
 typedef void (GLAPIENTRY* FN_DeleteSync)(void*);
 typedef void* (GLAPIENTRY* FN_MapBufferRange)(GLenum, GLintptr, GLsizeiptr, GLbitfield);
 typedef GLboolean (GLAPIENTRY* FN_UnmapBuffer)(GLenum);
+// Varios rangos de indices en una llamada (GL 1.4; GLES 3.0 no la tiene).
+// Opcional: sin ella los rangos se dibujan de a uno.
+typedef void (GLAPIENTRY* FN_MultiDrawElements)(GLenum, const GLsizei*, GLenum,
+                                                const void* const*, GLsizei);
 
 inline FN_CreateShader pfnCreateShader = nullptr;
 inline FN_ShaderSource pfnShaderSource = nullptr;
@@ -283,6 +287,7 @@ inline FN_ClientWaitSync pfnClientWaitSync = nullptr;
 inline FN_DeleteSync pfnDeleteSync = nullptr;
 inline FN_MapBufferRange pfnMapBufferRange = nullptr;
 inline FN_UnmapBuffer pfnUnmapBuffer = nullptr;
+inline FN_MultiDrawElements pfnMultiDrawElements = nullptr;
 
 // true solo si `init()` pudo resolver todas las funciones de OpenGL que el
 // backend usa. Lo consultan los renderers antes de dibujar.
@@ -381,6 +386,7 @@ inline bool init() {
     cargarFuncion("glDeleteSync", pfnDeleteSync);
     cargarFuncion("glMapBufferRange", pfnMapBufferRange);
     cargarFuncion("glUnmapBuffer", pfnUnmapBuffer);
+    cargarFuncion("glMultiDrawElements", pfnMultiDrawElements);
 #endif
 
     // Resultado de la carga: el backend esta disponible solo si se pudieron
