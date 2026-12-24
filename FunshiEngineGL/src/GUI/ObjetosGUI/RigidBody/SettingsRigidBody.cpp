@@ -68,6 +68,17 @@ void SettingsRigidBody::showDataComponent() {
         myCollider->fijarFriccion(friccion);
     bool sensor = myCollider->esSensor();
     if (Widgets::casilla(tr(Texto::SensorTrigger), &sensor)) myCollider->fijarSensor(sensor);
+    int capa = myCollider->capaColision();
+    if (Widgets::campoEntero(tr(Texto::CapaColision), &capa, 0.1f, 0, 31))
+        myCollider->fijarCapaColision(capa);
+    Widgets::notaValor(tr(Texto::AyudaCapaColision));
+    const char* modosCcd[] = {tr(Texto::CcdApagado), tr(Texto::CcdSiempre),
+                              tr(Texto::CcdAutomatico)};
+    int ccd = myCollider->modoCcd();
+    if (Widgets::campoCombo(tr(Texto::ModoCcd), &ccd, modosCcd, 3)) myCollider->fijarModoCcd(ccd);
+    bool puedeDormir = myCollider->puedeDormirCuerpo();
+    if (Widgets::casilla(tr(Texto::PuedeDormir), &puedeDormir))
+        myCollider->fijarPuedeDormir(puedeDormir);
 
     bool px = myCollider->posicionCongelada(0);
     bool py = myCollider->posicionCongelada(1);

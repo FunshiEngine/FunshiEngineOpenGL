@@ -415,6 +415,7 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   └── MenuGUI.h/.cpp          ← fachada pública del paquete
         │   ├── ObjetosGUI/
         │   │   ├── SettingsObjectInterface.h/.cpp ← inspector: crea Settings* por componente
+        │   │   ├── SettingsObjectInterfaceMultiple.cpp ← inspector con varios objetos seleccionados
         │   │   │                                 y dibuja cada componente en una caja
         │   │   │                                 (Widgets) con su icono (IResolutorIconos)
         │   │   ├── SettingsComponent.h
@@ -688,6 +689,7 @@ FunshiEngineGL/                          ← raíz del repo
         ├── Comandos/
         │   ├── IComando.h              ← interfaz Command: ejecutar(), deshacer(), descripcion()
         │   ├── GestorComandos.h/.cpp   ← pilas undo/redo (máx 50), ejecuta/deshace/rehace
+        │   ├── ComandoAgrupado.h       ← varios comandos como un solo paso de deshacer
         │   ├── CrearObjetoComando.h/.cpp ← crea cualquier GameObject (modelo o simple)
         │   ├── BorrarObjetoComando.h/.cpp
         │   ├── DuplicarObjetoComando.h/.cpp ← Ctrl+C/V por la puerta del editor
@@ -784,6 +786,7 @@ FunshiEngineGL/                          ← raíz del repo
             │                                hijos; interacción vía ImGuizmo + raycast AABB
             ├── SceneRegistry.h/.cpp      ← ownership único (unique_ptr) + árbol + vista lineal
             ├── EditorController.h/.cpp   ← mutaciones + GizmoTarget + registro de física
+            ├── EdicionMultiple.h/.cpp    ← componentes comunes y réplica de lo editado en varios objetos
             ├── SceneSerializer.h/.cpp    ← save/load binario preorden con marcadores =>/<=
             ├── RutasReescritura.h/.cpp   ← reescribe referencias (model/textura/script) al
             │                                mover/renombrar assets en el explorador y sanea
@@ -1287,7 +1290,7 @@ Tolerante a arquivos ausentes ou corrompidos: os padrões ficam em
     `kIntervaloEscritura` (250 ms); `guardarGeneral()` (Ctrl+S, saída, reset)
     grava o pendente sem esperar.
   - O layout `imgui.ini` também é salvo junto ao projeto (não no CWD).
-- `Proyects/<projeto>/Memory/Rendimiento.json`: interruptores de desempenho do jogo (perfil, desenho, qualidade, sombras e física), editados na janela **Desempenho do projeto**. `Configuracion/ConfigRendimiento.h` (sem GL, header-only) o lê e escreve de forma atômica, limita cada valor à sua faixa e conserva as chaves que não conhece. O editor o carrega ao abrir o projeto e o jogo exportado a partir de `Data/Rendimiento.json` (os exportadores de desktop e Android o copiam). Sem o arquivo, os valores reproduzem o comportamento de sempre. O resto do motor o lê com `ConfigRendimiento::actual()`.
+- `Proyects/<projeto>/Memory/Rendimiento.json`: interruptores de desempenho do jogo (perfil, desenho, qualidade, sombras e física), editados na janela **Desempenho do projeto**. `Configuracion/ConfigRendimiento.h` (sem GL, header-only) o lê e escreve de forma atômica, limita cada valor à sua faixa e conserva as chaves que não conhece. O editor o carrega ao abrir o projeto e o jogo exportado a partir de `Data/Rendimiento.json` (os exportadores de desktop e Android o copiam). Sem o arquivo, os valores reproduzem o comportamento de sempre. O resto do motor o lê com `ConfigRendimiento::actual()`. Descarte de faces de trás (`dibujado.descarteCarasTraseras`): `MeshRendererDibujo` liga `GL_CULL_FACE` por desenho, exceto em materiais de dupla face (`IMaterial::esDobleCara()`, salvo como Material v4 `FMtD`; sem dupla face continua sendo escrito v3 `FMtC`), e inverte a frente com escala negativa. `ProjectManager` cria os projetos novos com o descarte ligado, e `AssimpMeshLoader` avisa se a maioria das faces de um modelo está invertida (`Mesh::proporcionCarasInvertidas()`). Com `dibujado.ordenarObjetos` a passada de cena junta as malhas visíveis e as ordena com `Rendering::ordenarDibujos` (`Rendering/Escena/OrdenDibujo`): opacas por faixa de distância, material e da frente para trás; transparentes no fim, de trás para a frente; os marcadores de depuração vêm depois. Sempre, sem interruptor: `ShaderProgram` não reenvia um uniform que já tem esse valor (só enquanto é o programa ativo), e uma região opaca que não chega ao esmaecimento do horizonte é desenhada sem mistura. Com `dibujado.instanciado` e se o backend tiver `glDrawElementsInstanced` (`IRenderBackend::soportaInstanciado()`), `Rendering::agruparInstancias` junta as cópias opacas sem ossos com a mesma malha, a mesma assinatura de material (`mezclarFirmaMaterial`: valores, não ponteiros) e o mesmo sinal de determinante; cada grupo é desenhado com `drawMeshInstanced` (matrizes nos atributos 7-10, `uInstanciado` no shader de malhas). `PasadaSombras` monta uma assinatura por mapa (`Rendering/Sombras/CacheSombras`: matrizes da luz, textura e resolução do mapa, cada malha e terreno que toca seu volume; com terreno também a câmera) e, com `sombras.estaticasCacheadas`, não redesenha o slot se a assinatura for a do último desenho completo; um projetor com ossos invalida a assinatura. Com `calidad.lod` e `calidad.lodAutomatico`, `Rendering/Mallas/NivelesDetalle` (meshoptimizer, bordas fixas) monta níveis de índices sobre os mesmos vértices; `MeshRenderer::obtenerGpu` os envia no mesmo EBO depois dos da malha (`MeshGPU::fijarIndicesBase`), e a passada de cena escolhe o nível com `DescarteObjetos::fraccionPantalla` e `elegirNivelDetalle` (também na chave do instanciamento).
 - Pasta de um projeto: `Proyects/<projeto>/` com `Memory/` (cena, configuração
   do projeto e `imgui.ini`) e a raiz de assets `src<projeto>/` (meshes,
   texturas, materiais e as pastas de assets que o usuário criar: os perfis de
@@ -2160,6 +2163,23 @@ GameScene → coordina todos los subsistemas del frame
 - As suítes de teste são executadas com `ctest`: o build com motor registra
   **49** testes (47 habilitados e 2 desabilitados) e o build headless
   (`BUILD_ENGINE=OFF`) registra **24** (23 habilitados e 1 desabilitado).
+- `tests/BancoFisica.cpp` (target `banco-fisica`, fora de `all` e de `ctest`)
+  mede o custo por frame da física em Release: caixas caindo, pilhas, muitos
+  estáticos e muitos sensores. Roda-se à mão (`banco-fisica [escala]`) antes e
+  depois de mexer na física. `DetectorColisionesSinCuerpo` busca os pares por
+  varredura em X (não todos contra todos) e processa os candidatos na ordem da
+  cena; `BulletPhysicsAdapter` monta os eventos com vetores reutilizados e
+  toma o passo, o limite de subpassos, o repouso e o chão invisível de
+  `ConfigRendimiento::actual().fisica`; `RigidBody::syncPhysicsToGameObject`
+  pula o cálculo se nada mudou desde a última escrita.
+  `Fisicas/CascoConvexo` monta o casco do `MallaCollider`: sempre
+  `optimizeConvexHull()` (só os vértices do casco) e, com
+  `fisica.cascoSimplificado`, `btShapeHull` acima de `kMaxPuntosCasco` (64).
+  Camadas: `fisica.capas`/`fisica.noChocan` (matriz `mascaraCapa`); o adapter
+  insere cada corpo com grupo e máscara da sua camada (`FiltroCapasFisica` na
+  fase ampla) e o reinsere se a matriz ou `RigidBody::revisionCapas()` mudar;
+  `DetectorColisionesSinCuerpo` aplica a mesma matriz. `RigidBody` v4 (camada,
+  CCD, puedeDormir) só é escrito se algum não for o padrão.
 - `.github/workflows/ci.yml` roda nos PRs e nos pushes para `master`, `test` e
   `develop`. Primeiro valida a documentação e calcula a impressão digital do
   código (a árvore sem os `.md` nem `doc/`): se esse código já passou pela CI
@@ -2174,6 +2194,19 @@ GameScene → coordina todos los subsistemas del frame
   essa linkagem, uma falha que só aparece com o Visual Studio (por exemplo, um
   símbolo cujo nome depende do *class-key* do tipo) é descoberta ao publicar,
   quando corrigi-la obriga a refazer a tag.
+- Caches de compilação da CI: o Ubuntu usa sccache e o Windows (MSVC) usa
+  ccache: `ci.yml` e `release.yml` compilam com Ninja (ambiente de
+  `vcvars64.bat`) e ccache como `CMAKE_<LANG>_COMPILER_LAUNCHER`, com a mesma
+  chave de cache (`ccache-msvc-ninja-`). Os dois o baixam com a ação
+  `.github/actions/ccache-msvc` e usam `-DFUNSHI_MSVC_MP=OFF`. A versão do motor fica no
+  cabeçalho gerado `VersionMotor.h` (a partir de `src/VersionMotor.h.in`) e não
+  em uma definição global: mudar de versão recompila só os arquivos que o
+  incluem. O CMake interrompe a configuração se um arquivo usa
+  `FUNSHI_VERSION_STR` sem incluí-lo. `release.yml` não remonta uma árvore que
+  já montou (`release-ok-<huella>`) nem repete os testes no push de um código
+  que já passou na CI (`ci-ok-<huella>`). `limpiar-caches.yml` apaga os caches
+  que nenhuma execução consegue ler: os de PRs fechados, ramos apagados, tags
+  publicadas e as cópias antigas de uma mesma família.
 - O *class-key* (`class` ou `struct`) com que um tipo é declarado faz parte do
   nome do símbolo no MSVC: uma declaração antecipada com um key e a definição
   com o outro geram dois símbolos distintos e a linkagem falha com `LNK2019`

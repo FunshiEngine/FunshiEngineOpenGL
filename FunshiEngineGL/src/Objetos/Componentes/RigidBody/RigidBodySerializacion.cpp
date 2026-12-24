@@ -22,9 +22,11 @@ void RigidBody::serializeComponent(std::ofstream* fileNamePathContentObject) {
     fileNamePathContentObject->write(
         reinterpret_cast<const char*>(&kRigidBodyMagic),
         sizeof(kRigidBodyMagic));
-    fileNamePathContentObject->write(
-        reinterpret_cast<const char*>(&kRigidBodyVersion),
-        sizeof(kRigidBodyVersion));
+    // v4 solo si hay capa, CCD o no puede dormir: un motor anterior rechaza
+    // una version que no conoce, y un cuerpo comun sigue en v3.
+    const bool v4 = capa != 0 || ccd != 0 || !puedeDormir;
+    const std::uint32_t version = v4 ? kRigidBodyVersion : kRigidBodyVersionSinCapas;
+    fileNamePathContentObject->write(reinterpret_cast<const char*>(&version), sizeof(version));
     fileNamePathContentObject->write(reinterpret_cast<const char*>(&activo),
                                      sizeof(activo));
     // Guarda masa
@@ -49,6 +51,12 @@ void RigidBody::serializeComponent(std::ofstream* fileNamePathContentObject) {
     // v3: sensor/trigger (detecta sin respuesta fisica).
     fileNamePathContentObject->write(reinterpret_cast<const char*>(&sensor),
                                      sizeof(sensor));
+    if (v4) {
+        fileNamePathContentObject->write(reinterpret_cast<const char*>(&capa), sizeof(capa));
+        fileNamePathContentObject->write(reinterpret_cast<const char*>(&ccd), sizeof(ccd));
+        fileNamePathContentObject->write(reinterpret_cast<const char*>(&puedeDormir),
+                                         sizeof(puedeDormir));
+    }
     // Tambien deberia guardar el tipo de collider para reconstruirlo al cargar
 }
 
@@ -84,6 +92,9 @@ void RigidBody::leerEstado(std::ifstream* fileNamePathContentObject) {
             freezePos[0] = freezePos[1] = freezePos[2] = false;
             freezeRot[0] = freezeRot[1] = freezeRot[2] = false;
             sensor = false;
+            capa = 0;
+            ccd = 0;
+            puedeDormir = true;
             return;
         }
         fileNamePathContentObject->read(reinterpret_cast<char*>(&usarGravedad),
@@ -101,6 +112,17 @@ void RigidBody::leerEstado(std::ifstream* fileNamePathContentObject) {
         if (version >= 3)
             fileNamePathContentObject->read(reinterpret_cast<char*>(&sensor),
                                             sizeof(sensor));
+        capa = 0;
+        ccd = 0;
+        puedeDormir = true;
+        if (version >= 4) {
+            fileNamePathContentObject->read(reinterpret_cast<char*>(&capa), sizeof(capa));
+            fileNamePathContentObject->read(reinterpret_cast<char*>(&ccd), sizeof(ccd));
+            fileNamePathContentObject->read(reinterpret_cast<char*>(&puedeDormir),
+                                            sizeof(puedeDormir));
+            if (capa > 31) capa = 0;
+            if (ccd > 2) ccd = 0;
+        }
         return;
     }
     fileNamePathContentObject->clear();
@@ -120,6 +142,9 @@ void RigidBody::leerEstado(std::ifstream* fileNamePathContentObject) {
     freezePos[0] = freezePos[1] = freezePos[2] = false;
     freezeRot[0] = freezeRot[1] = freezeRot[2] = false;
     sensor = false;
+    capa = 0;
+    ccd = 0;
+    puedeDormir = true;
 }
 
 void RigidBody::deserializeComponent(std::ifstream* fileNamePathContentObject) {

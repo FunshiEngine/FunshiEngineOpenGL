@@ -223,6 +223,11 @@ void testDescartePorVolumen() {
 void testFrustumDeLaCamara();
 void testCajaEnElMundo();
 void testDistanciaYTamano();
+void testOrdenDeDibujo();
+void testAgruparInstancias();
+void testFirmaMaterial();
+void testCacheSombras();
+void testTopesSombrasProyecto();
 
 int main() {
     testVistaMiraEnLaDireccion();
@@ -253,6 +258,11 @@ int main() {
     testFrustumDeLaCamara();
     testCajaEnElMundo();
     testDistanciaYTamano();
+    testOrdenDeDibujo();
+    testAgruparInstancias();
+    testFirmaMaterial();
+    testCacheSombras();
+    testTopesSombrasProyecto();
 
     std::cout << "SombrasTests: " << total << " verificaciones, " << fallos
               << " fallos" << std::endl;

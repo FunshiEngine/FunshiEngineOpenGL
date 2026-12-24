@@ -65,7 +65,7 @@ void Estadisticas::registrarDescarte(MotivoDescarte motivo) noexcept {
 EstadisticasCuadro Estadisticas::promedio() const noexcept {
     EstadisticasCuadro p;
     if (cantidad_ == 0) return p;
-    double llamadas = 0, tris = 0, objetos = 0, inst = 0, mapas = 0, enSombra = 0, otros = 0,
+    double llamadas = 0, tris = 0, objetos = 0, inst = 0, mapas = 0, reutilizados = 0, enSombra = 0, otros = 0,
            trisOtros = 0, msD = 0, msF = 0, msC = 0;
     std::array<double, static_cast<int>(MotivoDescarte::Cantidad)> desc{};
     for (int i = 0; i < cantidad_; ++i) {
@@ -75,6 +75,7 @@ EstadisticasCuadro Estadisticas::promedio() const noexcept {
         objetos += c.objetosDibujados;
         inst += c.instancias;
         mapas += c.mapasSombra;
+        reutilizados += c.mapasSombraReutilizados;
         enSombra += c.mallasEnSombra;
         otros += c.llamadasDibujoOtros;
         trisOtros += static_cast<double>(c.triangulosOtros);
@@ -90,6 +91,7 @@ EstadisticasCuadro Estadisticas::promedio() const noexcept {
     p.objetosDibujados = entero(objetos);
     p.instancias = entero(inst);
     p.mapasSombra = entero(mapas);
+    p.mapasSombraReutilizados = entero(reutilizados);
     p.mallasEnSombra = entero(enSombra);
     p.llamadasDibujoOtros = entero(otros);
     p.triangulosOtros = static_cast<std::uint64_t>(trisOtros / n + 0.5);

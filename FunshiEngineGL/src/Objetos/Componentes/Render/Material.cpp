@@ -37,9 +37,13 @@ const std::size_t kMaxTexturePathLength = 4096;
 // ausencia de magic o un v1 mas antiguo se rebobina y se lee el formato
 // respectivo; los slots sin datos quedan vacios para no romper escenas
 // guardadas con versiones anteriores.
+// v4 (FMtD) = v3 + un byte de banderas (bit 0: doble cara). Solo se escribe
+// si hay alguna bandera: un material sin doble cara sigue saliendo en v3,
+// identico byte a byte, y lo leen tambien los motores anteriores.
 const char kMaterialMagicV1[4] = {'F', 'M', 't', 'A'};
 const char kMaterialMagicV2[4] = {'F', 'M', 't', 'B'};
 const char kMaterialMagicV3[4] = {'F', 'M', 't', 'C'};
+const char kMaterialMagicV4[4] = {'F', 'M', 't', 'D'};
 
 void escribirPath(std::ofstream* file, const std::string& path) {
     const std::uint32_t len = static_cast<std::uint32_t>(path.size());
@@ -81,7 +85,8 @@ void Material::leerPathTextura(std::ifstream* file, std::string& out) {
 void Material::serializeComponent(std::ofstream* file) {
     if (!file || !file->is_open()) return;
     // Magic v3: incluye los 4 slots de textura mas uvScale/uvOffset (tiling).
-    file->write(kMaterialMagicV3, sizeof(kMaterialMagicV3));
+    // v4 si es doble cara: v3 + un byte de banderas al final.
+    file->write(dobleCara_ ? kMaterialMagicV4 : kMaterialMagicV3, sizeof(kMaterialMagicV3));
     file->write(reinterpret_cast<const char*>(ambient), sizeof(ambient));
     file->write(reinterpret_cast<const char*>(diffuse), sizeof(diffuse));
     file->write(reinterpret_cast<const char*>(specular), sizeof(specular));
@@ -93,6 +98,10 @@ void Material::serializeComponent(std::ofstream* file) {
     escribirPath(file, EditorConfig::relativizarRuta(emissionMapPath_));
     file->write(reinterpret_cast<const char*>(uvScale), sizeof(uvScale));
     file->write(reinterpret_cast<const char*>(uvOffset), sizeof(uvOffset));
+    if (dobleCara_) {
+        const std::uint8_t banderas = 1u;
+        file->write(reinterpret_cast<const char*>(&banderas), sizeof(banderas));
+    }
 }
 
 void Material::deserializeComponent(std::ifstream* file) {
@@ -102,9 +111,12 @@ void Material::deserializeComponent(std::ifstream* file) {
     }
     char magic[4];
     file->read(magic, sizeof(magic));
-    const bool esV3 =
+    const bool esV4 =
         file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
-        std::memcmp(magic, kMaterialMagicV3, sizeof(kMaterialMagicV3)) == 0;
+        std::memcmp(magic, kMaterialMagicV4, sizeof(kMaterialMagicV4)) == 0;
+    const bool esV3 =
+        esV4 || (file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
+                 std::memcmp(magic, kMaterialMagicV3, sizeof(kMaterialMagicV3)) == 0);
     const bool esV2 =
         !esV3 && file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
         std::memcmp(magic, kMaterialMagicV2, sizeof(kMaterialMagicV2)) == 0;
@@ -130,6 +142,7 @@ void Material::deserializeComponent(std::ifstream* file) {
     emissionMapPath_.clear();
     uvScale[0] = 1.f; uvScale[1] = 1.f;
     uvOffset[0] = 0.f; uvOffset[1] = 0.f;
+    dobleCara_ = false;
 
     if (esV3 || esV2) {
         leerPathTextura(file, diffuseMapPath_);
@@ -141,6 +154,11 @@ void Material::deserializeComponent(std::ifstream* file) {
             file->read(reinterpret_cast<char*>(uvOffset), sizeof(uvOffset));
             if (uvScale[0] == 0.f) uvScale[0] = 1.f;
             if (uvScale[1] == 0.f) uvScale[1] = 1.f;
+        }
+        if (esV4) {
+            std::uint8_t banderas = 0;
+            file->read(reinterpret_cast<char*>(&banderas), sizeof(banderas));
+            dobleCara_ = (banderas & 1u) != 0;
         }
     } else if (esV1) {
         // v1: solo difusa al final del payload; el resto de slots vacio.

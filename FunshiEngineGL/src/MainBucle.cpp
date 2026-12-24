@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "MainDetalle.h"
+#include "VersionMotor.h"
 #include "GUI/Escenas/PanelEscenas.h"
 #include "GUI/Tema/Escala.h"
 #include "Hilos/MotorHilos.h"

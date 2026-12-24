@@ -42,7 +42,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <array>
+#include <cmath>
 #include <filesystem>
+#include <set>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -66,13 +69,17 @@
 #include "../FunshiEngineGL/src/Configuracion/EditorConfig.h"
 #include "../FunshiEngineGL/src/Diagnosticos/RegistroDiagnosticos.h"
 #include "../FunshiEngineGL/src/Events/EventBus.h"
+#include "../FunshiEngineGL/src/Configuracion/ConfigRendimiento.h"
 #include "../FunshiEngineGL/src/Fisicas/BulletPhysicsAdapter.h"
+#include "../FunshiEngineGL/src/Fisicas/CascoConvexo.h"
+#include "../FunshiEngineGL/src/Fisicas/DetectorColisionesSinCuerpo.h"
 #include "../FunshiEngineGL/src/Fisicas/IPhysicsBackend.h"
 #include "../FunshiEngineGL/src/Fisicas/PhysicsEngine.h"
 #include "../FunshiEngineGL/src/GUI/ObjetosGUI/SettingsObjectInterface.h"
 #include "../FunshiEngineGL/src/GUI/SceneGUI/JerarquiaArbol.h"
 #include "../FunshiEngineGL/src/Herramientas/PathUtils.h"
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
+#include "../FunshiEngineGL/src/Rendering/Mallas/NivelesDetalle.h"
 #include "../FunshiEngineGL/src/Objetos/GameObjectFactory.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/Model.h"
 #include "../FunshiEngineGL/src/Objetos/TagRegistry.h"
@@ -83,6 +90,7 @@
 #include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/CanvasUI.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/Material.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/Model.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Colliders/CapsuleCollider.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Colliders/EsfereCollider.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/CameraComponent.h"
@@ -244,6 +252,13 @@ void mostrarTodoEnRaizDeEscena();
 void undoSobreviveGuardarYRestaurarSnapshot();
 void creacionContextualEnJerarquia();
 void consolaScriptsPersisteEnRegistro();
+void sensoresPorBarridoComoTodosContraTodos();
+void syncFisicaSalteaSoloSiNadaCambio();
+void fisicaUsaLaConfiguracionDelProyecto();
+void cascoConvexoSoloConVerticesUtiles();
+void capasDeColisionCcdYDormir();
+void capsulaColliderFormaYGuardado();
+void materialDobleCaraIdaYVuelta();
 void scriptConservaReferenciasObjetoAlGuardar();
 void autoIndentacionEditorTexto();
 void colliderSoloConRigidBodyYCheckboxes();
@@ -251,5 +266,6 @@ void transferenciaObjetosEntreEscenasApi();
 void formatoEscenaV2FramingYCompatibilidadV1();
 void eventBusHandlesSegurosYReentrancia();
 void colaboradoresGameSceneHeadless();
+void nivelesDetalleAutomaticos();
 
 #endif

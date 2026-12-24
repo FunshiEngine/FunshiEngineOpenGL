@@ -43,6 +43,10 @@ struct Frustum {
 void cajaEnMundo(const glm::mat4& modelo, const glm::vec3& minimoLocal,
                  const glm::vec3& maximoLocal, glm::vec3& minimo, glm::vec3& maximo);
 
+// Distancia de `punto` a la esquina mas lejana de la caja.
+float distanciaMasLejana(const glm::vec3& punto, const glm::vec3& minimo,
+                         const glm::vec3& maximo);
+
 struct ReglasDescarte {
     bool frustum = true;
     bool distancia = true;
@@ -67,6 +71,10 @@ public:
 
     const glm::vec3& camara() const noexcept { return camara_; }
 
+    // Fraccion del alto de la pantalla que ocupa el diametro de la esfera que
+    // envuelve la caja (para elegir el nivel de detalle).
+    float fraccionPantalla(const glm::vec3& minimo, const glm::vec3& maximo) const;
+
 private:
     Frustum frustum_;
     ReglasDescarte reglas_;
@@ -74,6 +82,8 @@ private:
     bool perspectiva_ = true;
     // proyeccion[1][1] * alto / 2: pasa de (radio / distancia) a pixeles.
     float escalaPx_ = 0.f;
+    // proyeccion[1][1]: pasa de (radio / distancia) a fraccion de medio alto.
+    float escalaFraccion_ = 0.f;
 };
 
 }  // namespace Rendering

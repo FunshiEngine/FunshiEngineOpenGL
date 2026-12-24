@@ -26,6 +26,9 @@
 #include <nlohmann/json.hpp>
 #include <string>
 #include <system_error>
+#include <utility>
+#include <vector>
+#include <cstdint>
 
 // Interruptores de rendimiento del juego (<Proyecto>/Memory/Rendimiento.json).
 // Cada optimizacion del motor se puede apagar por proyecto. Sin archivo, los
@@ -46,6 +49,7 @@ struct ConfigRendimiento {
         float distanciaDescarte = 0.0f;   // 0 = el plano lejano de la camara
         int tamanoMinimoPx = 0;           // 0 = sin minimo en pantalla
         bool descarteCarasTraseras = false;
+        bool ordenarObjetos = false;      // opacos adelante->atras, transparentes al final
         bool instanciado = true;          // una llamada para muchas copias iguales
         bool loteEstatico = true;         // solo objetos marcados Estatico
         bool oclusion = false;            // no dibujar lo tapado
@@ -53,12 +57,13 @@ struct ConfigRendimiento {
     struct Calidad {
         bool lod = true;                  // solo objetos con niveles de detalle
         float sesgoLod = 1.0f;            // >1 baja antes el detalle
+        bool lodAutomatico = false;       // niveles generados para mallas grandes
         bool particulasPorDistancia = false;
         AnimacionFueraDeCamara animacionFueraDeCamara = AnimacionFueraDeCamara::Normal;
     };
     struct Sombras {
         float distancia = 0.0f;           // 0 = la de cada luz
-        bool estaticasCacheadas = true;   // solo luces marcadas estaticas
+        bool estaticasCacheadas = true;   // reutilizar los mapas que no cambiaron
         int resolucionMaxima = 4096;
     };
     struct Fisica {
@@ -66,6 +71,34 @@ struct ConfigRendimiento {
         int subpasosMaximos = 8;
         bool interpolar = false;
         bool dormir = true;
+        bool pisoInvisible = true;        // plano en y = -1 debajo de todo
+        bool cascoSimplificado = false;   // MallaCollider de muchos vertices: casco aproximado
+        // Capas de colision: nombres (la 0 es la de todos por defecto; sin
+        // nombres hay solo esa) y pares de capas que no chocan entre si.
+        std::vector<std::string> capas;
+        std::vector<std::pair<int, int>> noChocan;
+
+        static constexpr int kMaxCapas = 32;
+        // Capas con las que choca `capa` (bit i = capa i).
+        std::uint32_t mascaraCapa(int capa) const {
+            std::uint32_t mascara = 0xFFFFFFFFu;
+            for (const auto& par : noChocan) {
+                if (par.first == capa) mascara &= ~(1u << par.second);
+                if (par.second == capa) mascara &= ~(1u << par.first);
+            }
+            return mascara;
+        }
+        bool chocan(int a, int b) const { return (mascaraCapa(a) >> b) & 1u; }
+        void fijarChocan(int a, int b, bool si) {
+            if (a > b) std::swap(a, b);
+            noChocan.erase(std::remove_if(noChocan.begin(), noChocan.end(),
+                                          [a, b](const std::pair<int, int>& par) {
+                                              return (par.first == a && par.second == b) ||
+                                                     (par.first == b && par.second == a);
+                                          }),
+                           noChocan.end());
+            if (!si) noChocan.emplace_back(a, b);
+        }
     };
 
     static constexpr int kVersion = 1;
@@ -179,6 +212,28 @@ struct ConfigRendimiento {
         }
         acotarI(fisica.hz, 15, 240);
         acotarI(fisica.subpasosMaximos, 1, 16);
+        if (fisica.capas.size() > static_cast<std::size_t>(Fisica::kMaxCapas)) {
+            fisica.capas.resize(Fisica::kMaxCapas);
+            ++corregidos;
+        }
+        {
+            // Pares ordenados (a <= b), dentro de rango y sin repetir.
+            std::vector<std::pair<int, int>> pares;
+            for (auto par : fisica.noChocan) {
+                if (par.first < 0 || par.second < 0 || par.first >= Fisica::kMaxCapas ||
+                    par.second >= Fisica::kMaxCapas) {
+                    ++corregidos;
+                    continue;
+                }
+                if (par.first > par.second) std::swap(par.first, par.second);
+                if (std::find(pares.begin(), pares.end(), par) != pares.end()) {
+                    ++corregidos;
+                    continue;
+                }
+                pares.push_back(par);
+            }
+            fisica.noChocan = std::move(pares);
+        }
         return corregidos;
     }
 
@@ -194,6 +249,7 @@ struct ConfigRendimiento {
         d["distanciaDescarte"] = dibujado.distanciaDescarte;
         d["tamanoMinimoPx"] = dibujado.tamanoMinimoPx;
         d["descarteCarasTraseras"] = dibujado.descarteCarasTraseras;
+        d["ordenarObjetos"] = dibujado.ordenarObjetos;
         d["instanciado"] = dibujado.instanciado;
         d["loteEstatico"] = dibujado.loteEstatico;
         d["oclusion"] = dibujado.oclusion;
@@ -201,6 +257,7 @@ struct ConfigRendimiento {
         if (!c.is_object()) c = nlohmann::json::object();
         c["lod"] = calidad.lod;
         c["sesgoLod"] = calidad.sesgoLod;
+        c["lodAutomatico"] = calidad.lodAutomatico;
         c["particulasPorDistancia"] = calidad.particulasPorDistancia;
         c["animacionFueraDeCamara"] = nombre(calidad.animacionFueraDeCamara);
         auto& s = j["sombras"];
@@ -214,6 +271,14 @@ struct ConfigRendimiento {
         f["subpasosMaximos"] = fisica.subpasosMaximos;
         f["interpolar"] = fisica.interpolar;
         f["dormir"] = fisica.dormir;
+        f["pisoInvisible"] = fisica.pisoInvisible;
+        f["cascoSimplificado"] = fisica.cascoSimplificado;
+        f["capas"] = fisica.capas;
+        {
+            nlohmann::json pares = nlohmann::json::array();
+            for (const auto& par : fisica.noChocan) pares.push_back({par.first, par.second});
+            f["noChocan"] = pares;
+        }
         return j;
     }
 
@@ -260,12 +325,14 @@ struct ConfigRendimiento {
         leerF(d, "distanciaDescarte", r.dibujado.distanciaDescarte);
         leerI(d, "tamanoMinimoPx", r.dibujado.tamanoMinimoPx);
         leerB(d, "descarteCarasTraseras", r.dibujado.descarteCarasTraseras);
+        leerB(d, "ordenarObjetos", r.dibujado.ordenarObjetos);
         leerB(d, "instanciado", r.dibujado.instanciado);
         leerB(d, "loteEstatico", r.dibujado.loteEstatico);
         leerB(d, "oclusion", r.dibujado.oclusion);
         const auto& c = grupo("calidad");
         leerB(c, "lod", r.calidad.lod);
         leerF(c, "sesgoLod", r.calidad.sesgoLod);
+        leerB(c, "lodAutomatico", r.calidad.lodAutomatico);
         leerB(c, "particulasPorDistancia", r.calidad.particulasPorDistancia);
         if (c.contains("animacionFueraDeCamara")) {
             if (!c["animacionFueraDeCamara"].is_string() ||
@@ -282,6 +349,33 @@ struct ConfigRendimiento {
         leerI(f, "subpasosMaximos", r.fisica.subpasosMaximos);
         leerB(f, "interpolar", r.fisica.interpolar);
         leerB(f, "dormir", r.fisica.dormir);
+        leerB(f, "pisoInvisible", r.fisica.pisoInvisible);
+        leerB(f, "cascoSimplificado", r.fisica.cascoSimplificado);
+        if (f.contains("capas")) {
+            if (!f["capas"].is_array()) {
+                avisar("capas debe ser una lista de nombres");
+            } else {
+                for (const auto& nombre : f["capas"]) {
+                    if (nombre.is_string())
+                        r.fisica.capas.push_back(nombre.get<std::string>());
+                    else
+                        avisar("capas: cada nombre debe ser texto");
+                }
+            }
+        }
+        if (f.contains("noChocan")) {
+            if (!f["noChocan"].is_array()) {
+                avisar("noChocan debe ser una lista de pares [a, b]");
+            } else {
+                for (const auto& par : f["noChocan"]) {
+                    if (par.is_array() && par.size() == 2 && par[0].is_number_integer() &&
+                        par[1].is_number_integer())
+                        r.fisica.noChocan.emplace_back(par[0].get<int>(), par[1].get<int>());
+                    else
+                        avisar("noChocan: cada par debe ser [a, b] con enteros");
+                }
+            }
+        }
         r.validar();
         return r;
     }

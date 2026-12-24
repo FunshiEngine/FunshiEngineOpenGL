@@ -46,6 +46,18 @@ void SettingsObjectInterface::initGUI() {
 void SettingsObjectInterface::contentGUI() {
     if (!object) return;
 
+    // Con varios objetos seleccionados se muestran solo los componentes que
+    // tienen todos, y lo que se edita, agrega o quita vale para todos.
+    const std::vector<GameObject*> otros = otrosSeleccionados();
+    const bool multiple = !otros.empty();
+    std::vector<GameObject*> todos;
+    std::vector<std::string> comunes;
+    if (multiple) {
+        todos.push_back(object);
+        todos.insert(todos.end(), otros.begin(), otros.end());
+        comunes = EdicionMultiple::clavesComunes(todos);
+    }
+
     // La raiz de la escena no tiene nombre ni tag propios: el nombre es el de
     // la escena (se cambia en el panel Escenas) y solo lleva sus propiedades.
     const bool esRaiz = dynamic_cast<ObjetoEscena*>(object) != nullptr;
@@ -63,7 +75,9 @@ void SettingsObjectInterface::contentGUI() {
         cargarBufferTag(tagActual);
     }
 
-    if (!esRaiz) {
+    if (!esRaiz && multiple) {
+        dibujarCabeceraMultiple(todos.size());
+    } else if (!esRaiz) {
     // Cabecera del objeto: el icono del objeto en un bloque a la izquierda y,
     // a su lado, el nombre con el ID en gris y debajo la etiqueta (tag). El
     // nombre identifica al objeto en la jerarquia; el tag lo agrupa para los
@@ -194,6 +208,14 @@ void SettingsObjectInterface::contentGUI() {
             if (componenteValido && ocultarTransform &&
                 dynamic_cast<Transform*>(componenteReal))
                 componenteValido = false;
+            // Con varios objetos, solo lo que comparten todos (y una vez).
+            std::string claveComp;
+            if (componenteValido && multiple) {
+                claveComp = EdicionMultiple::clave(*componenteReal);
+                componenteValido =
+                    std::find(comunes.begin(), comunes.end(), claveComp) != comunes.end() &&
+                    EdicionMultiple::buscar(*object, claveComp) == componenteReal;
+            }
             if (!componenteValido) {
                 ImGui::PopID();
                 position = (position != listaDESettingsComponent->last())
@@ -236,6 +258,10 @@ void SettingsObjectInterface::contentGUI() {
                 opciones.activo = &activo;
             }
             opciones.forzarAbierta = scriptSettings && scriptSettings->estaEditandoNombre();
+            // Foto antes de la cabecera: la casilla de activo tambien se copia.
+            GestorComandos* gestorComandos = editor ? editor->getGestorComandos() : nullptr;
+            const std::size_t comandosAntes = gestorComandos ? gestorComandos->cantidadDeshacer() : 0;
+            if (multiple) replicador_.antes(*componenteReal, claveComp);
             // ID fijo: plegar un componente no se pierde al cambiar de idioma.
             const Widgets::ResultadoCaja caja =
                 Widgets::comenzarCaja(compName.c_str(), "##caja", opciones);
@@ -254,6 +280,7 @@ void SettingsObjectInterface::contentGUI() {
             if (!soloRaiz && ImGui::BeginPopupContextItem(
                     "ComponentContext",
                     ImGuiPopupFlags_MouseButtonRight)) {
+                if (!multiple) {
                 if (scriptSettings &&
                     ImGui::MenuItem(Localizacion::etiqueta(Texto::RenombrarComponente).c_str()))
                     scriptSettings->iniciarEdicionNombre();
@@ -287,10 +314,13 @@ void SettingsObjectInterface::contentGUI() {
                     direccionMovimiento = 1;
                 }
                 ImGui::Separator();
+                }
                 if (ImGui::MenuItem(Localizacion::etiqueta(Texto::EliminarComponente).c_str())) {
                     Component* target = comp->getComponent();
                     // Por el gestor: Ctrl+Z restaura el componente quitado.
-                    if (target && editor && editor->getGestorComandos())
+                    if (multiple && editor)
+                        quitarEnSeleccion(claveComp, todos);
+                    else if (target && editor && editor->getGestorComandos())
                         editor->getGestorComandos()->ejecutar(
                             std::make_unique<QuitarComponenteComando>(
                                 editor, object,
@@ -309,7 +339,7 @@ void SettingsObjectInterface::contentGUI() {
                 ImGui::EndPopup();
             }
 
-            if (ImGui::BeginDragDropSource(
+            if (!multiple && ImGui::BeginDragDropSource(
                     ImGuiDragDropFlags_SourceNoHoldToOpenOthers)) {
                 ArrastreComponente::Payload datosArrastre;
                 datosArrastre.settings = comp;
@@ -326,7 +356,7 @@ void SettingsObjectInterface::contentGUI() {
                 ImGui::EndDragDropSource();
             }
 
-            if (ImGui::BeginDragDropTarget()) {
+            if (!multiple && ImGui::BeginDragDropTarget()) {
                 if (const ImGuiPayload* payload =
                         ImGui::AcceptDragDropPayload(ArrastreComponente::kPayload)) {
                     if (payload->Data &&
@@ -373,8 +403,22 @@ void SettingsObjectInterface::contentGUI() {
                 if (Widgets::contadorEdiciones() != edicionesAntes) {
                     object->setDirty(true);
                 }
+                if (multiple && !EdicionMultiple::tieneVariables(claveComp))
+                    ImGui::TextDisabled("%s", Localizacion::tr(Texto::SoloEnPrincipal));
             }
             Widgets::terminarCaja();
+            if (multiple) {
+                EditorController* ed = editor;
+                const std::size_t cambios = replicador_.despues(
+                    *componenteReal, otros, [ed](GameObject& o) {
+                        o.setDirty(true);
+                        if (ed && o.getComponent<RigidBody>()) ed->refreshRigidBody(&o);
+                    });
+                if (cambios > 0 && !edicionMultipleAbierta_) {
+                    edicionMultipleAbierta_ = true;
+                    comandosAlEmpezar_ = comandosAntes;
+                }
+            }
 
             ImGui::PopID();
             position = (position != listaDESettingsComponent->last())
@@ -384,6 +428,10 @@ void SettingsObjectInterface::contentGUI() {
     }
 
     iterandoComponentes = false;
+    // Se cierra al soltar el control (un arrastre se replica en vivo y se
+    // deshace de una vez) o si la seleccion cambio a mitad de la edicion.
+    if (replicador_.hayPendiente() && (!multiple || !ImGui::IsAnyItemActive()))
+        cerrarEdicionMultiple();
 
     auto ejecutarAgregarComponente =
         [&](std::unique_ptr<Component> componente) {
@@ -535,7 +583,7 @@ void SettingsObjectInterface::contentGUI() {
             // Pegar componente copiado directamente desde clic derecho en el
             // area vacia del inspector (como nuevo o sobrescribiendo valores).
             PortapapelesComponente& portapapeles = PortapapelesComponente::instancia();
-            if (portapapeles.tieneDatos()) {
+            if (!multiple && portapapeles.tieneDatos()) {
                 const DescriptorComponente* descClip =
                     CatalogoComponentes::instancia().buscar(portapapeles.tipo());
                 const std::string nombreClip =
@@ -594,11 +642,17 @@ void SettingsObjectInterface::contentGUI() {
                 for (const DescriptorComponente& d : descriptores) {
                     if (d.submenu != submenu) continue;
                     if (!visible(d)) continue;
-                    const bool permitido =
-                        CatalogoComponentes::instancia().puedeAgregar(*object, d.nombre);
+                    // Con varios objetos se agrega a los que lo admiten.
+                    bool permitido = false;
+                    for (GameObject* o : multiple ? todos : std::vector<GameObject*>{object})
+                        permitido = permitido ||
+                                    (o && CatalogoComponentes::instancia().puedeAgregar(*o, d.nombre));
                     if (ImGui::MenuItem(Localizacion::etiqueta(d.texto).c_str(),
                                         nullptr, false, permitido)) {
-                        if (d.crear) ejecutarAgregarComponente(d.crear(*object));
+                        if (multiple)
+                            agregarEnSeleccion(d, todos);
+                        else if (d.crear)
+                            ejecutarAgregarComponente(d.crear(*object));
                     }
                     if (!permitido &&
                         ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {

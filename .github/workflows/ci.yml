@@ -220,14 +220,52 @@ jobs:
           VCPKG_BINARY_SOURCES: clear;files,${{ steps.vcpkg.outputs.dir }},readwrite
         run: vcpkg install glfw3 assimp bullet3 glm --triplet x64-windows
 
+      # Cache de compilacion de Windows (ccache, que baja
+      # .github/actions/ccache-msvc). La clave es unica por corrida porque una
+      # cache no se puede sobrescribir; se restaura por prefijo, asi que lee la
+      # mas nueva de la rama, de la base del PR o de master.
+      # limpiar-caches.yml deja una sola por rama.
+      - name: Preparar ccache (MSVC)
+        id: ccache
+        uses: ./.github/actions/ccache-msvc
+
+      # Ninja en lugar de MSBuild: un solo grafo para todos los targets reparte
+      # compilaciones y enlaces en todos los nucleos (MSBuild pagaba un costo
+      # fijo por cada uno de los ~75 proyectos de pruebas). ccache va como
+      # launcher normal; las lineas de comando son otras que con MSBuild, por
+      # eso la cache tiene su propio prefijo.
+      - name: Cache de ccache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-msvc-ninja-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-msvc-ninja-
+
+      - name: Entorno de MSVC
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { Write-Error 'No se encontro Visual Studio con las herramientas de C++'; exit 1 }
+          $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+          cmd /c "`"$vcvars`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append }
+          }
+          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) { choco install ninja -y --no-progress }
+
       - name: Configurar
         run: >
-          cmake -B build -S FunshiEngineGL
+          cmake -B build -S FunshiEngineGL -G Ninja
           -DCMAKE_TOOLCHAIN_FILE=C:\vcpkg\scripts\buildsystems\vcpkg.cmake
           -DVCPKG_TARGET_TRIPLET=x64-windows
           -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER=cl
+          -DCMAKE_CXX_COMPILER=cl
+          "-DCMAKE_C_COMPILER_LAUNCHER=${{ steps.ccache.outputs.dir }}\ccache.exe"
+          "-DCMAKE_CXX_COMPILER_LAUNCHER=${{ steps.ccache.outputs.dir }}\ccache.exe"
           -DENABLE_ASAN=OFF
           -DFUNSHI_JAVA=ON
+          -DFUNSHI_MSVC_MP=OFF
 
       - name: Compilar engine
         run: cmake --build build --config Release --parallel --target FunshiEngineGL runtime-compile-check
@@ -242,6 +280,15 @@ jobs:
           max_attempts: 3
           retry_on: any
           command: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Estadisticas de ccache
+        if: always() && steps.ccache.outputs.dir != ''
+        shell: pwsh
+        run: |
+          "### ccache (MSVC)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          & (Join-Path '${{ steps.ccache.outputs.dir }}' 'ccache.exe') -sv | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
   # Backend de scripts Java (JNI). Requiere JDK en el runner; solo Linux.
   tests-java:

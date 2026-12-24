@@ -27,6 +27,7 @@
 #include "RecolectorCanvas.h"
 #include "../../Objetos/Componentes/Escena/CameraComponent.h"
 #include "../../Objetos/Componentes/Colliders/CubeCollider.h"
+#include "../../Objetos/Componentes/Colliders/CapsuleCollider.h"
 #include "../../Objetos/Componentes/Colliders/EsfereCollider.h"
 #include "../../Objetos/Componentes/Escena/Transform.h"
 #include "../../Objetos/Componentes/Interfaz/CanvasUI.h"
@@ -163,6 +164,10 @@ float distanciaColisionador(ListaDE<GameObject*>* objetos, const glm::vec3& orig
         glm::vec3 medio(0.0f);
         if (auto* esfera = o->getComponent<EsfereCollider>()) {
             medio = glm::vec3(esfera->getRadio());
+        } else if (auto* capsula = o->getComponent<CapsuleCollider>()) {
+            float media[3];
+            capsula->mediaCaja(media);
+            medio = glm::vec3(media[0], media[1], media[2]);
         } else if (auto* cubo = o->getComponent<CubeCollider>()) {
             const float* h = cubo->getHalfExtents();
             medio = glm::vec3(h[0], h[1], h[2]);

@@ -70,6 +70,7 @@ bool MeshRenderer::inicializar() {
 
 void MeshRenderer::clearCache() {
     gpu_.clear();
+    nivelesGpu_.clear();
     gpuTexturas_.clear();
     texturasFallidas_.clear();
     mallasSinNormales_.clear();
@@ -77,6 +78,7 @@ void MeshRenderer::clearCache() {
 
 void MeshRenderer::limpiarMallas() {
     gpu_.clear();
+    nivelesGpu_.clear();
     mallasSinNormales_.clear();
 }
 

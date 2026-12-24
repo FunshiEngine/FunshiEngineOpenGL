@@ -401,6 +401,7 @@ FunshiEngineGL/                          ← raíz del repo
         │   │   └── MenuGUI.h/.cpp          ← fachada pública del paquete
         │   ├── ObjetosGUI/
         │   │   ├── SettingsObjectInterface.h/.cpp ← inspector: crea Settings* por componente
+        │   │   ├── SettingsObjectInterfaceMultiple.cpp ← inspector con varios objetos seleccionados
         │   │   │                                 y dibuja cada componente en una caja
         │   │   │                                 (Widgets) con su icono (IResolutorIconos)
         │   │   ├── SettingsComponent.h
@@ -674,6 +675,7 @@ FunshiEngineGL/                          ← raíz del repo
         ├── Comandos/
         │   ├── IComando.h              ← interfaz Command: ejecutar(), deshacer(), descripcion()
         │   ├── GestorComandos.h/.cpp   ← pilas undo/redo (máx 50), ejecuta/deshace/rehace
+        │   ├── ComandoAgrupado.h       ← varios comandos como un solo paso de deshacer
         │   ├── CrearObjetoComando.h/.cpp ← crea cualquier GameObject (modelo o simple)
         │   ├── BorrarObjetoComando.h/.cpp
         │   ├── DuplicarObjetoComando.h/.cpp ← Ctrl+C/V por la puerta del editor
@@ -770,6 +772,7 @@ FunshiEngineGL/                          ← raíz del repo
             │                                hijos; interacción vía ImGuizmo + raycast AABB
             ├── SceneRegistry.h/.cpp      ← ownership único (unique_ptr) + árbol + vista lineal
             ├── EditorController.h/.cpp   ← mutaciones + GizmoTarget + registro de física
+            ├── EdicionMultiple.h/.cpp    ← componentes comunes y réplica de lo editado en varios objetos
             ├── SceneSerializer.h/.cpp    ← save/load binario preorden con marcadores =>/<=
             ├── RutasReescritura.h/.cpp   ← reescribe referencias (model/textura/script) al
             │                                mover/renombrar assets en el explorador y sanea
@@ -1188,7 +1191,7 @@ Mod のキーになります。`ImGui::Begin` は `WindowNames::titulo(nombre)` 
     `kIntervaloEscritura`（250 ms）ごとに最大 1 回だけ書き込みます。`guardarGeneral()`
     （Ctrl+S、終了、リセット）は待たずに保留分を書き出します。
   - レイアウトの `imgui.ini` もプロジェクトの隣に保存します（CWD ではありません）。
-- `Proyects/<プロジェクト>/Memory/Rendimiento.json`：ゲームのパフォーマンス設定（プロファイル、描画、品質、影、物理）。**プロジェクトのパフォーマンス** ウィンドウで編集します。`Configuracion/ConfigRendimiento.h`（GL なし、ヘッダーのみ）が読み込みとアトミックな書き込みを行い、各値を範囲内に収め、知らないキーは保持します。エディターはプロジェクトを開くときに、エクスポートされたゲームは `Data/Rendimiento.json` から読み込みます（デスクトップと Android のエクスポーターがコピーします）。ファイルがなければ従来どおりの動作になります。エンジンの他の部分は `ConfigRendimiento::actual()` で参照します。
+- `Proyects/<プロジェクト>/Memory/Rendimiento.json`：ゲームのパフォーマンス設定（プロファイル、描画、品質、影、物理）。**プロジェクトのパフォーマンス** ウィンドウで編集します。`Configuracion/ConfigRendimiento.h`（GL なし、ヘッダーのみ）が読み込みとアトミックな書き込みを行い、各値を範囲内に収め、知らないキーは保持します。エディターはプロジェクトを開くときに、エクスポートされたゲームは `Data/Rendimiento.json` から読み込みます（デスクトップと Android のエクスポーターがコピーします）。ファイルがなければ従来どおりの動作になります。エンジンの他の部分は `ConfigRendimiento::actual()` で参照します。 裏面カリング（`dibujado.descarteCarasTraseras`）: `MeshRendererDibujo` は描画ごとに `GL_CULL_FACE` を有効にします。ただし両面マテリアル（`IMaterial::esDobleCara()`。Material v4 `FMtD` として保存され、両面でなければ従来どおり v3 `FMtC` で書き込まれます）は除き、負のスケールでは表面の向きを反転します。`ProjectManager` は新しいプロジェクトをカリング有効で作成し、`AssimpMeshLoader` はモデルの面の大半が裏返っていると警告します（`Mesh::proporcionCarasInvertidas()`）。 `dibujado.ordenarObjetos` が有効なとき、シーンのパスは見えるメッシュを集めて `Rendering::ordenarDibujos`（`Rendering/Escena/OrdenDibujo`）で並べ替えます。不透明なものは距離の段階、マテリアル、手前から奥の順、透明なものは最後に奥から手前へ、デバッグ用マーカーはその後です。常に（スイッチなしで）、`ShaderProgram` はすでに同じ値を持つ uniform を再送しません（そのプログラムがアクティブな間のみ）。また、地平線のフェードに届かない不透明な領域はブレンドなしで描画します。 `dibujado.instanciado` がオンで、バックエンドに `glDrawElementsInstanced` がある場合（`IRenderBackend::soportaInstanciado()`）、`Rendering::agruparInstancias` は骨のない不透明なコピーのうち、メッシュ、マテリアルのシグネチャ（`mezclarFirmaMaterial`: ポインタではなく値）、行列式の符号が同じものをまとめます。各グループは `drawMeshInstanced` で描画します（行列は属性 7-10、メッシュシェーダーの `uInstanciado`）。 `PasadaSombras` はマップごとにシグネチャを作ります（`Rendering/Sombras/CacheSombras`: ライトの行列、マップのテクスチャと解像度、その範囲に触れる各メッシュと地形。地形があるときはカメラも）。`sombras.estaticasCacheadas` がオンなら、シグネチャが最後の完全な描画と同じスロットは描き直しません。ボーンを持つキャスターはシグネチャを無効にします。 `calidad.lod` と `calidad.lodAutomatico` がオンなら、`Rendering/Mallas/NivelesDetalle`（meshoptimizer、境界固定）が同じ頂点の上にインデックスのレベルを作ります。`MeshRenderer::obtenerGpu` はそれをメッシュのインデックスの後ろに同じ EBO で送り（`MeshGPU::fijarIndicesBase`）、シーンのパスは `DescarteObjetos::fraccionPantalla` と `elegirNivelDetalle` でレベルを選びます（インスタンシングのキーにも含めます）。
 - プロジェクトのフォルダー：`Proyects/<プロジェクト>/` に `Memory/`（シーン、プロジェクトの設定、
   `imgui.ini`）と、アセットのルート `src<プロジェクト>/`（メッシュ、テクスチャ、マテリアル、
   ユーザーが作るアセットのフォルダー。エフェクトのウィンドウで生成したエフェクトプロファイルは
@@ -1876,6 +1879,23 @@ GameScene → coordina todos los subsistemas del frame
 - テストスイートは `ctest` で実行します。エンジンありのビルドは **49** 個のテスト（47 個が有効、
   2 個が無効）を、ヘッドレスのビルド（`BUILD_ENGINE=OFF`）は **24** 個（23 個が有効、1 個が無効）
   を登録します。
+- `tests/BancoFisica.cpp`（ターゲット `banco-fisica`。`all` と `ctest` の対象外）は、
+  Release での物理の 1 フレームあたりのコストを測ります。落下する箱、積み上げ、
+  多数の静的物体、多数のセンサーです。物理を変更する前後に手動で実行します
+  （`banco-fisica [escala]`）。`DetectorColisionesSinCuerpo` は総当たりではなく X 方向の
+  スイープでペアを探し、候補をシーンの順で処理します。`BulletPhysicsAdapter` は
+  再利用するベクターでイベントを組み立て、ステップ、サブステップの上限、スリープ、
+  見えない床を `ConfigRendimiento::actual().fisica` から取得します。
+  `RigidBody::syncPhysicsToGameObject` は前回の書き込みから何も変わっていなければ
+  計算を省きます。
+  `Fisicas/CascoConvexo` は `MallaCollider` の凸包を作ります。常に
+  `optimizeConvexHull()`（凸包の頂点だけ）を使い、`fisica.cascoSimplificado` では
+  `kMaxPuntosCasco`（64）を超えると `btShapeHull` を使います。
+  レイヤー: `fisica.capas`/`fisica.noChocan`（`mascaraCapa` の行列）。アダプターは
+  各ボディをそのレイヤーのグループとマスクで追加し（ブロードフェーズの
+  `FiltroCapasFisica`）、行列か `RigidBody::revisionCapas()` が変わると追加し直します。
+  `DetectorColisionesSinCuerpo` も同じ行列を使います。`RigidBody` v4（レイヤー、
+  CCD、puedeDormir）はどれかが既定値でないときだけ書き出します。
 - `.github/workflows/ci.yml` は PR と、`master`・`test`・`develop` への push で実行されます。
   まずドキュメントを検証し、コードの指紋（`.md` と `doc/` を除いたツリー）を計算します。
   そのコードがすでに CI 全体に合格していれば、ビルドを省略します。そうでなければ Ubuntu で
@@ -1888,6 +1908,14 @@ GameScene → coordina todos los subsistemas del frame
   ビルドし、**リンク** します。インストーラーを公開するジョブがしていることと同じです。この
   リンクがないと、Visual Studio でだけ起きる失敗（例：型の *class-key* によって名前が変わる
   シンボル）が公開時に見つかり、修正のためにタグを作り直す羽目になります。
+- CI のビルドキャッシュ: Ubuntu は sccache、Windows（MSVC）は ccache を使います。`ci.yml` と `release.yml` は Ninja（`vcvars64.bat` の環境）でビルドし、ccache を `CMAKE_<LANG>_COMPILER_LAUNCHER` にして、同じキャッシュキー（`ccache-msvc-ninja-`）を共有します。どちらもアクション `.github/actions/ccache-msvc` で取得し、`-DFUNSHI_MSVC_MP=OFF` を使います。エンジンのバージョンはグローバル定義ではなく、
+  生成ヘッダー `VersionMotor.h`（`src/VersionMotor.h.in` から）にあります。バージョンを
+  変えても再コンパイルされるのはそれをインクルードするファイルだけです。
+  `FUNSHI_VERSION_STR` をインクルードなしで使うファイルがあると CMake は構成を止めます。
+  `release.yml` はすでにビルドしたツリーを再ビルドせず（`release-ok-<huella>`）、CI を
+  通過済みのコードの push ではテストを繰り返しません（`ci-ok-<huella>`）。
+  `limpiar-caches.yml` はどの実行からも読めないキャッシュを削除します。閉じた PR、
+  削除したブランチ、公開済みのタグのもの、同じ系統の古いコピーです。
 - 型を宣言するときの *class-key*（`class` または `struct`）は MSVC ではシンボル名の一部です。
   一方のキーによる前方宣言と他方のキーによる定義は別々の 2 つのシンボルになり、コードが同じでも
   リンクが `LNK2019` で失敗します（GCC と Clang は無視します）。そのためビルドは警告を出し、その

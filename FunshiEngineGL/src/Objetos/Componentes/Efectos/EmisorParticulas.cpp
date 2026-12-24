@@ -77,13 +77,22 @@ void EmisorParticulas::recargarPerfil() {
     perfil_ = perfil;
 }
 
+float fraccionEmisionPorDistancia(float distancia, float sesgo) {
+    if (!(sesgo > 0.0f)) sesgo = 1.0f;
+    const float plena = kDistanciaParticulasPlena / sesgo;
+    if (!(distancia > plena)) return 1.0f;
+    return std::max(kFraccionParticulasMinima, plena / distancia);
+}
+
 std::size_t EmisorParticulas::emitir(SistemaParticulas& sistema,
-                                      const float origen[3], float deltaTime) {
+                                      const float origen[3], float deltaTime,
+                                      float fraccionTasa) {
     if (!activa_ || deltaTime <= 0.0f) return 0;
     const int tasa = std::max(0, parametros_.cantidadPorSegundo);
     if (tasa <= 0) return 0;
+    fraccionTasa = std::min(1.0f, std::max(0.0f, fraccionTasa));
 
-    acumulador_ += deltaTime * static_cast<float>(tasa);
+    acumulador_ += deltaTime * static_cast<float>(tasa) * fraccionTasa;
     // Un frame largo (o una pausa) no puede soltar una avalancha de
     // particulas: lo pendiente se acota a diez emitters.
     constexpr float kMaximoPendiente = 10.0f;

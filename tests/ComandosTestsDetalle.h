@@ -57,6 +57,10 @@
 #include "Comandos/Componentes/AjustarVariableComando.h"
 #include "Comandos/Objetos/EstablecerTagComando.h"
 #include "Comandos/GestorComandos.h"
+#include "Comandos/ComandoAgrupado.h"
+#include "Scenes/Editor/EdicionMultiple.h"
+#include <algorithm>
+#include <vector>
 #include "Fisicas/PhysicsEngine.h"
 #include "Objetos/Componentes/Render/Model.h"
 #include "Objetos/SimpleObject.h"

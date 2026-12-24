@@ -27,6 +27,7 @@
 // perfil, asi que la suite necesita el motor (a diferencia de la simulacion,
 // que es CPU pura).
 
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -220,9 +221,34 @@ void probarSerializacion() {
           "Serializacion: un componente viejo no tiene perfil");
 }
 
+// Particulas por distancia: la fraccion de la tasa y su efecto en la emision.
+void probarFraccionPorDistancia() {
+    CHECK(fraccionEmisionPorDistancia(0.0f, 1.0f) == 1.0f, "Distancia: cerca emite todo");
+    CHECK(fraccionEmisionPorDistancia(kDistanciaParticulasPlena, 1.0f) == 1.0f,
+          "Distancia: hasta la distancia plena emite todo");
+    CHECK(std::fabs(fraccionEmisionPorDistancia(30.0f, 1.0f) - 0.5f) < 1e-6f,
+          "Distancia: al doble de la distancia plena emite la mitad");
+    CHECK(fraccionEmisionPorDistancia(10000.0f, 1.0f) == kFraccionParticulasMinima,
+          "Distancia: muy lejos no baja del minimo");
+    CHECK(std::fabs(fraccionEmisionPorDistancia(15.0f, 2.0f) - 0.5f) < 1e-6f,
+          "Distancia: un sesgo de 2 baja el detalle a la mitad de distancia");
+    CHECK(fraccionEmisionPorDistancia(30.0f, 0.0f) == 0.5f,
+          "Distancia: un sesgo invalido se toma como 1");
+
+    EmisorParticulas emisor;
+    emisor.parametros().cantidadPorSegundo = 8;
+    SistemaParticulas sistema(1000);
+    const float origen[3] = {0.0f, 0.0f, 0.0f};
+    std::size_t emitidas = 0;
+    // Pasos de 1/8 s: valores exactos en binario, sin redondeos.
+    for (int i = 0; i < 8; ++i) emitidas += emisor.emitir(sistema, origen, 0.125f, 0.5f);
+    CHECK(emitidas == 4, "Distancia: con fraccion 0,5 un emisor de 8/s suelta 4 en un segundo");
+}
+
 }  // namespace
 
 int main() {
+    probarFraccionPorDistancia();
     probarTasa();
     probarPerfil();
     probarSerializacion();

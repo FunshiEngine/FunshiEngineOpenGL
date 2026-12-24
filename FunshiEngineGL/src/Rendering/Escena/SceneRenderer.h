@@ -210,13 +210,21 @@ private:
     void dibujarGameObjectsConOjo(const FrameContext& ctx, GameObject* camaraOjo,
                                   const float view[16],
                                   const float projection[16], int altoPx);
+    // `mallas`/`marcadores`: que parte del objeto se dibuja. Con el orden de
+    // dibujo prendido, primero se juntan las mallas de todos los objetos y
+    // los marcadores de depuracion se dibujan despues.
     void dibujarObjectConOjo(const FrameContext& ctx, GameObject* object,
                              GameObject* camaraOjo, const float view[16],
-                             const float projection[16]);
-    // true si la malla del objeto queda fuera de la camara, lejos o chica
+                             const float projection[16], bool mallas = true,
+                             bool marcadores = true);
+    // Caja en el mundo de la malla con la matriz dada. false si no se puede
+    // saber (malla con huesos o sin vertices).
+    bool cajaMalla(const Mesh* malla, const float modelo[16], glm::vec3& minimo,
+                   glm::vec3& maximo);
+    // true si la caja del objeto queda fuera de la camara, lejos o chica
     // (segun Rendimiento.json) y no hay que dibujarla.
-    bool descartarMalla(const FrameContext& ctx, GameObject* object, const Mesh* malla,
-                        const float modelo[16]);
+    bool descartarMalla(const FrameContext& ctx, GameObject* object, const glm::vec3& minimo,
+                        const glm::vec3& maximo);
     // Pasada de sprites 2D: recoge los objetos con componente SpriteRenderer,
     // los ordena por la Z de su Transform (atras->adelante) y los dibuja con
     // blend activo y sin escritura de profundidad. Va despues de las mallas 3D
@@ -314,6 +322,17 @@ private:
     std::unique_ptr<class MeshRenderer> meshRenderer_;
     // Descarte de la pasada de objetos en curso (nullptr fuera de ella).
     const Rendering::DescarteObjetos* descarte_ = nullptr;
+    // Mallas visibles del cuadro, para dibujarlas ordenadas (solo con
+    // dibujado.ordenarObjetos; nullptr = se dibujan al recorrer la escena).
+    struct MallaPendiente {
+        GameObject* objeto = nullptr;
+        const Mesh* malla = nullptr;
+        float modelo[16] = {};
+        float distanciaLejana = -1.0f;
+        float distanciaCentro = 0.0f;
+        int nivelDetalle = 0;
+    };
+    std::vector<MallaPendiente>* pendientes_ = nullptr;
     // Caja local de cada malla: recorrer los vertices en cada frame cuesta.
     // La clave lleva la cantidad de vertices por si la direccion se reusa.
     std::map<std::pair<const Mesh*, std::size_t>, std::pair<glm::vec3, glm::vec3>>

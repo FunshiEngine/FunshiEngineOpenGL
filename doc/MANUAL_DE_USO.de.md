@@ -290,7 +290,9 @@ Kanten zeichnen kann.
 
 **Statistik** in derselben Gruppe zeigt oben links in der Ansicht, wie lange jedes Bild dauert, wie viel gezeichnet wird (Draw-Calls, Dreiecke, Objekte, Schattendurchgänge) und wie lange die Physik braucht, gemittelt über die letzten 60 Bilder. Was die Vorschauen des Editors zeichnen, wird getrennt gezählt. Dieselben Zahlen liefert der Befehl `stats` des Steuerkanals.
 
-**Projektleistung** (Menü Projekt) bündelt die Leistungsschalter des Spiels: ein Profil (niedrig, mittel, hoch oder benutzerdefiniert) und Kontrollkästchen für Zeichnen (nichts außerhalb der Kamera oder weit Entferntes zeichnen, minimale Bildschirmgröße, Rückseiten, Instancing, statisches Bündeln, Okklusion), Qualität (Detailstufen, Partikel in der Ferne, Animationen außerhalb der Kamera), Schatten (Entfernung, gespeicherte Schatten statischer Lichter, maximale Auflösung) und Physik (Schritte pro Sekunde, Teilschritte, Glättung, ruhende Körper schlafen lassen). **Speichern** schreibt `Memory/Rendimiento.json`, das der Export neben das Spiel kopiert. Ohne diese Datei verhält sich das Spiel wie immer. Optionen, die die Engine noch nicht anwendet, tragen den Hinweis „noch ohne Wirkung“.
+**Projektleistung** (Menü Projekt) bündelt die Leistungsschalter des Spiels: ein Profil (niedrig, mittel, hoch oder benutzerdefiniert) und Kontrollkästchen für Zeichnen (nichts außerhalb der Kamera oder weit Entferntes zeichnen, minimale Bildschirmgröße, Rückseiten, Instancing, statisches Bündeln, Okklusion), Qualität (Detailstufen, Partikel in der Ferne, Animationen außerhalb der Kamera), Schatten (Entfernung, unveränderte Schatten wiederverwenden, maximale Auflösung) und Physik (Schritte pro Sekunde, Teilschritte, Glättung, ruhende Körper schlafen lassen). **Speichern** schreibt `Memory/Rendimiento.json`, das der Export neben das Spiel kopiert. Ohne diese Datei verhält sich das Spiel wie immer. Optionen, die die Engine noch nicht anwendet, tragen den Hinweis „noch ohne Wirkung“.
+
+**Rückseiten**: Mit aktiviertem Kontrollkästchen werden die Rückseiten der Modelle nicht gezeichnet (fast die Hälfte der Dreiecke). Neue Projekte haben es aktiviert, bestehende deaktiviert, damit sie gleich aussehen. Ein Material mit **Doppelseitig** (Kontrollkästchen des Materials) zeichnet trotzdem beide Seiten: für Blätter, Stoff oder Flächen, die von beiden Seiten zu sehen sind. Hat ein Modell umgedrehte Flächen (es wäre von innen zu sehen), warnt die Konsole beim Laden. **Objekte beim Zeichnen sortieren** zeichnet zuerst nahe Objekte, nach Material gruppiert, und transparente zuletzt, von hinten nach vorne: Transparente wirken durch andere hindurch richtig und jedes Pixel wird seltener gemalt. Auch diese Option ist in neuen Projekten aktiviert. **Instanziierung** (standardmäßig aktiviert) zeichnet alle sichtbaren Kopien desselben Modells mit Materialien gleicher Werte in einem einzigen Aufruf: tausend gleiche Kisten kosten fast so viel wie eine. Sie gilt nicht für knochenanimierte Modelle, transparente Objekte und das ausgewählte Objekt. **Unveränderte Schatten wiederverwenden** (standardmäßig aktiviert) zeichnet die Schattenkarte eines Lichts nicht neu, wenn sich weder das Licht noch etwas Schattenwerfendes in seiner Reichweite seit dem vorigen Frame geändert hat: Es sieht gleich aus und eine ruhende Szene kostet bei Schatten fast nichts. Ein knochenanimiertes Modell in Reichweite lässt dieses Licht jedes Mal neu zeichnen. **Detailstufen automatisch erzeugen** (in neuen Projekten aktiv, unter Detailstufen) vereinfacht Meshes mit mehr als 512 Dreiecken beim Laden: Ein Objekt, das auf dem Bildschirm klein wirkt, zeichnet die Hälfte, ein Viertel oder ein Achtel der Dreiecke. Ein höherer **Bias** senkt das Detail früher. Das ausgewählte Objekt wird immer vollständig gezeichnet.
 
 | Taste / Aktion | Funktion |
 |---|---|
@@ -334,6 +336,17 @@ Taste bestätigt: Bewegt sich der Zeiger bei gedrückter Taste um mindestens
 6 px, gilt das als Ziehen, und das bereits im Inspektor angezeigte Objekt
 bleibt erhalten. Ein Klick in einen leeren Bereich des Fensters hebt die
 Auswahl auf (um in die Wurzel einzufügen oder die Auswahl zu lösen).
+
+**Mehrere Objekte:** `Umschalt` + Klick (im Baum oder in der Ansicht) fügt
+Objekte zur Auswahl hinzu, `Strg` + Klick im Baum schaltet eines um. Bei mehr
+als einem zeigt der Inspektor ihre Anzahl und nur die Komponenten, die alle
+haben (ohne Name, ID und Tag, die zu jedem Objekt gehören). Was du in einer
+Komponente änderst, gilt für alle, aber nur für die Variable, die du berührt
+hast (die Skalierung verschiebt zum Beispiel nicht die Position der einzelnen),
+und ein `Strg+Z` macht es bei allen rückgängig. **Komponente hinzufügen** fügt
+sie allen hinzu, die sie zulassen, und **Komponente entfernen** entfernt sie
+bei allen. Was keine eigene Variable hat (ein Terrain oder eine Tilemap
+bemalen), ändert sich nur am Hauptobjekt, und das Panel weist darauf hin.
 
 ---
 
@@ -981,10 +994,36 @@ Gut zu wissen:
   je nach Skalierung erneut auf jeden Körper angewendet. Bis zur vorherigen
   Version begann sie bei `(0, -1, 0)`: Ein Spiel, das von diesem langsamen Fall
   abhängt, kann sie zu Beginn mit `fijarGravedadGlobal(0, -1, 0)` setzen.
-- Die Simulation läuft mit einem **festen Schritt von 1/60 s**: Dauert ein
-  Frame länger, werden mehrere Schritte (bis zu 8) ausgeführt, damit die
-  simulierte Zeit der realen folgt (früher ließ ein langsamer Frame alles in
-  Zeitlupe laufen).
+- Die Simulation läuft mit einem **festen Schritt** (standardmäßig 60 pro
+  Sekunde): Dauert ein Frame länger, werden mehrere Schritte gemacht
+  (standardmäßig bis zu 8), damit die simulierte Zeit der realen folgt. Beide
+  Werte werden unter **Projektleistung** (Physik) geändert. Braucht ein Frame
+  mehr Schritte als das Limit, warnt die Statistik der Ansicht: Die Simulation
+  läuft langsamer als die Uhr. Dort lassen sich auch das Schlafen ruhender
+  Körper und der **unsichtbare Boden** (eine Ebene bei y = -1 unter allem,
+  standardmäßig aktiv) ausschalten.
+- Die Hülle eines **MallaCollider** behält nur die äußeren Punkte des Modells
+  (gleiche Form, jeder Kontakt kostet weniger). Mit **MallaCollider-Hüllen
+  vereinfachen** (in neuen Projekten aktiv) wird eine Hülle mit mehr als 64
+  Punkten durch eine angenäherte mit wenigen Flächen ersetzt: etwa 15-mal
+  günstiger, bei kaum anderer Form.
+- **Kollisionsebenen**: Jeder RigidBody wählt seine **Kollisionsebene** (0 bis
+  31), und unter **Projektleistung** (Physik > Kollisionsebenen) bekommen die
+  Ebenen Namen und man legt fest, welche miteinander kollidieren. Zwei nicht
+  angehakte Ebenen durchdringen einander und werden gar nicht erst verglichen,
+  das spart also auch Zeit. Collider ohne RigidBody und der unsichtbare Boden
+  gehören zur Ebene 0.
+- **Kontinuierliche Kollision (CCD)** im RigidBody: Ein sehr schneller Körper
+  (ein Geschoss) kann zwischen zwei Schritten von einer Seite einer dünnen Wand
+  auf die andere springen. Mit **Immer** wird sein Weg in jedem Schritt geprüft,
+  mit **Automatisch** nur, wenn er sich in einem Schritt mehr als einen halben
+  Radius bewegt. Standardmäßig aus.
+- **Darf schlafen** (standardmäßig an): Ausgeschaltet geht dieser Körper nie in
+  Ruhe, auch wenn er stillsteht (nützlich, wenn ein Skript ihn bewegt, ohne ihn
+  anzustoßen).
+- Ein RigidBody mit Ebene, CCD oder ohne Schlafen wird in einem neuen Format
+  gespeichert, das frühere Engine-Versionen nicht lesen; einer, der nichts
+  davon nutzt, wird wie bisher gespeichert.
 - Während das Gizmo bedient wird, ist `stepSimulation` pausiert (die
   Schwerkraft könnte das Objekt „wegschleudern“); nach dem Loslassen geht die
   Simulation weiter.
@@ -2418,7 +2457,7 @@ Die je Komponententyp verfügbaren Variablen (in Klammern die zulässigen Werte 
 | Komponente | Variablen |
 |---|---|
 | `Transform` | `position`, `scale`, `rotationAngle`, `rotationAxis` |
-| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
+| `RigidBody` | `mass`, `active`, `useGravity`, `gravityScale`, `friction`, `sensor`, `layer`, `ccd`, `canSleep`, `freezePositionX/Y/Z`, `freezeRotationX/Y/Z` |
 | `Light` | `type` (`Direccional`, `Puntual`, `Spot`), `ambient`, `diffuse`, `specular`, `attenuationConstant`, `attenuationLinear`, `attenuationQuadratic`, `spotCutOff` |
 | `CameraComponent` | `fov` (1 bis 179), `projection` (`Perspectiva`, `Ortografica`), `orthoSize` (> 0), `nearPlane` (> 0), `farPlane` (> 0), `speed` (>= 0), `pintar` (Live-Vorschau) |
 | `Material` | `ambient`, `diffuse`, `specular`, `emission`, `shininess`, `diffuseMap`, `specularMap`, `normalMap`, `emissionMap` |
@@ -2431,6 +2470,7 @@ Die je Komponententyp verfügbaren Variablen (in Klammern die zulässigen Werte 
 | `InterfaceComponent` | `htmlPath`, `active`, `anchor`, `offset`, `autoSize`, `size`, `z` |
 | `Canvas` | `orden`, `renderMode` (`Pantalla`, `Camara`, `Mundo`), `camera` (Name des Objekts mit der Kamera; leer: die aktive Kamera des Spiels), `planeDistance` (> 0), `pixelsPerUnit` (> 0) |
 | `EsfereCollider`, `CubeCollider` | `radius`, `visibleInScene` |
+| `CapsuleCollider` | `radius`, `height`, `axis` (`X`/`Y`/`Z`), `visibleInScene` |
 | `MallaCollider`, `TilemapCollider`, `TerrenoCollider` | `visibleInScene` |
 | `Skybox` | `visible`, `facePositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ` |
 | `Animador2D` | `columns`, `rows`, `firstFrame`, `lastFrame`, `fps`, `loop`, `playing` |
