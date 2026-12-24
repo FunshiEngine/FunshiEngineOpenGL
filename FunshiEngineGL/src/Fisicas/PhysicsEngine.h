@@ -19,6 +19,8 @@
 #ifndef PHYSICSENGINE_H
 #define PHYSICSENGINE_H
 
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -51,7 +53,9 @@ public:
     void gravedad(float& x, float& y, float& z) const;
     ResultadoRaycast raycast(float ox, float oy, float oz,
                              float dx, float dy, float dz,
-                             float alcance);
+                             float alcance,
+                             std::uint32_t mascaraCapas = 0xFFFFFFFFu);
+    void fijarAvisoPasoFijo(std::function<void(float)> aviso);
 
 private:
     std::unique_ptr<IPhysicsBackend> backend_;

@@ -17,6 +17,7 @@ Jedes Skript kann Engine-Ereignisse (Kollisionen zwischen GameObjects oder Szene
 | `Eventos.COLISION_FIN` (`"ColisionFin"`) | Ende des Kontakts zwischen zwei Collidern. |
 | `Eventos.ESCENA_CARGADA` (`"EscenaCargada"`) | Die Engine hat eine Szene vollständig geladen und gestartet. |
 | `Eventos.ESCENA_DESCARGADA` (`"EscenaDescargada"`) | Die Engine entlädt die aktuelle Szene. |
+| `Eventos.PASO_FIJO` (`"PasoFijo"`) | Ein fester Physik-Teilschritt beginnt (1/hz des Projekts); `datos` enthält die Sekunden des Teilschritts. Für Kräfte und Logik im Takt der Simulation. |
 | `Eventos.ORIGEN_MOTOR` (`1`) / `Eventos.ORIGEN_PERSONALIZADO` (`2`) | Unterscheidet interne Engine-Ereignisse von Skript-Ereignissen. |
 | `Eventos.suscribir(String nombre, AlEvento oyente)` | Abonniert ein allgemeines oder benutzerdefiniertes Ereignis und liefert eine ID (`long`). |
 | `Eventos.suscribir(String nombre, long filtroObjeto, AlEvento oyente)` | Abonniert mit Filter auf das Handle des Senders oder beteiligten Objekts. |
@@ -25,6 +26,7 @@ Jedes Skript kann Engine-Ereignisse (Kollisionen zwischen GameObjects oder Szene
 | `Eventos.suscribirColision(String tipo, FiltroColision filtro, AlColisionar oyente)` | Abonniert Kollisionen mit nativer C++-Filterung vor dem JNI-Aufruf. |
 | `Eventos.suscribirColisionUnico(String tipo, String clave, FiltroColision filtro, AlColisionar oyente)` | Kollisionsabonnement mit Filter und Schlüssel-Deduplizierung. |
 | `Eventos.alColisionInicio(...)` / `alColisionPersistencia(...)` / `alColisionFin(...)` | Direkte Hilfsmethoden mit und ohne `FiltroColision`. |
+| `Eventos.alPasoFijo(AlPasoFijo oyente)` | Abkürzung: ruft `oyente.paso(sekunden)` bei jedem festen Teilschritt auf. In C++ `alPasoFijo<MeinSkript, &MeinSkript::methode>(this)`. |
 | `Eventos.desuscribir(long idSuscripcion)` | Beendet ein Abonnement manuell. |
 | `Eventos.publicar(String nombre [, String datos [, long emisor]])` | Veröffentlicht ein benutzerdefiniertes Ereignis (`false` bei reservierten Engine-Namen). |
 | `Eventos.esEventoDelMotor(String nombre)` | Prüft, ob der Name einem reservierten Engine-Ereignis entspricht. |
@@ -111,4 +113,4 @@ public class ReceptorEvento implements Comportamiento {
 - **Automatische Bereinigung:** Alle Abonnements gehören zur registrierenden Skriptinstanz. Beim Stoppen, Neuladen oder Entladen entfernt die Engine Listener und JNI-Referenzen automatisch.
 - **Persistente Objekte über Szenen hinweg:** Skripte auf Objekten mit `Escena.mantenerEntreEscenas(obj, true)` behalten ihre Abonnements bei Szenenwechseln; am Ende der Simulation werden alle globalen Abonnements geleert.
 - **Reihenfolge und Reentranz:** Callbacks laufen im Hauptthread in deterministischer FIFO-Reihenfolge. Änderungen während der Verteilung sind sicher und die Rekursionstiefe ist begrenzt.
-- **Herkunftstrennung:** `Eventos.publicar(...)` lehnt reservierte Engine-Ereignisnamen (`ColisionInicio`, `ColisionPersistencia`, `ColisionFin`, `EscenaCargada`, `EscenaDescargada`) ab.
+- **Herkunftstrennung:** `Eventos.publicar(...)` lehnt reservierte Engine-Ereignisnamen (`ColisionInicio`, `ColisionPersistencia`, `ColisionFin`, `EscenaCargada`, `EscenaDescargada`, `PasoFijo`) ab.

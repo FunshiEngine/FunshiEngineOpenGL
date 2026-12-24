@@ -28,6 +28,7 @@
 //      independientes (HudManager y AudioManager) reciben el evento.
 //      Tambien valida limpieza automatica al descargar scripts y objetoValido().
 
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -317,8 +318,11 @@ void probarIntegracionFisicaYJava() {
         std::ofstream f(rutaAudio);
         f << "public class AudioManager implements Comportamiento {\n"
              "    public int sonidos = 0;\n"
+             "    public int pasos = 0;\n"
+             "    public float ultimoPaso = 0f;\n"
              "    @Override public void iniciar(long objeto) {\n"
              "        Eventos.suscribir(\"ItemRecogido\", ev -> sonidos++);\n"
+             "        Eventos.alPasoFijo(s -> { pasos++; ultimoPaso = s; });\n"
              "    }\n"
              "    @Override public void actualizar(long o, double dt) {}\n"
              "}\n";
@@ -344,6 +348,10 @@ void probarIntegracionFisicaYJava() {
 
         CHECK(EventosScript::global().oyentesDeEvento("ItemRecogido") == 2,
               "HudManager (deduplicado) + AudioManager dejan exactamente 2 oyentes de ItemRecogido");
+
+        // Cada subpaso fijo avisa a los scripts (evento PasoFijo).
+        fisica.fijarAvisoPasoFijo(
+            [](float s) { EventosScript::global().emitirPasoFijo(s); });
 
         // Paso 1 de fisica: Jugador e Item se solapan -> ColisionInicio.
         fisica.stepSimulation(1.0f / 60.0f);
@@ -401,6 +409,14 @@ void probarIntegracionFisicaYJava() {
         CHECK(buscarCampo(valsAud, "sonidos") &&
                   buscarCampo(valsAud, "sonidos")->como<int>() == 1,
               "AudioManager tambien recibe ItemRecogido en paralelo");
+        CHECK(buscarCampo(valsAud, "pasos") &&
+                  buscarCampo(valsAud, "pasos")->como<int>() >= 2,
+              "Eventos.alPasoFijo corre en los subpasos de la fisica");
+        CHECK(buscarCampo(valsAud, "ultimoPaso") &&
+                  std::fabs(buscarCampo(valsAud, "ultimoPaso")->como<float>() - 1.0f / 60.0f) < 1e-4f,
+              "alPasoFijo recibe la duracion del subpaso (1/hz)");
+        CHECK(!EventosScript::global().publicarPersonalizado("PasoFijo", "1"),
+              "PasoFijo es un evento reservado del motor");
 
         // Al descargar los scripts se liberan automaticamente sus suscripciones.
         ScriptRuntime::descargar(inv, gestor);
