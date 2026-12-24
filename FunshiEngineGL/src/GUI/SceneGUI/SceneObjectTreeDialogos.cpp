@@ -19,6 +19,7 @@
 #include "SceneObjectTreeDetalle.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
+#include "../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 
@@ -31,14 +32,26 @@ void SceneObjectTree::dibujarDialogosModales() {
             ImGui::OpenPopup("###DialogoCambiarID");
             dialogoRecienAbierto = false;
         }
-        if (ImGui::BeginPopupModal(
-                Localizacion::etiqueta(Texto::DialogoCambiarID, "###DialogoCambiarID").c_str(), nullptr,
-                                   ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (Widgets::comenzarModal(
+                Localizacion::etiqueta(Texto::DialogoCambiarID, "###DialogoCambiarID").c_str())) {
+            if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
             ImGui::Text(Localizacion::tr(Texto::NuevoIDPara), objetoEnDialogo->inputName);
-            ImGui::InputText("##id", bufferDialogo, sizeof(bufferDialogo),
-                             ImGuiInputTextFlags_CharsDecimal);
+            ImGui::SetNextItemWidth(Ui::px(260.0f));
+            const bool enter = ImGui::InputText(
+                "##id", bufferDialogo, sizeof(bufferDialogo),
+                ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_EnterReturnsTrue);
+            ImGui::Spacing();
             ImGui::Separator();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Aceptar).c_str(), Ui::px(120, 0))) {
+            ImGui::Spacing();
+            const bool confirmado =
+                Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Aceptar).c_str(),
+                                        Ui::px(120, 0)) ||
+                enter;
+            ImGui::SameLine();
+            const bool cancelado =
+                ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
+                ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+            if (confirmado) {
                 int nuevoId = std::atoi(bufferDialogo);
                 const bool esRaiz = objetoEnDialogo->getParentEntity() == nullptr;
                 if (nuevoId > 0 || (esRaiz && nuevoId >= 0)) {
@@ -49,17 +62,13 @@ void SceneObjectTree::dibujarDialogosModales() {
                                          ObjetoHandle{},
                                          objetoEnDialogo->getId()});
                 }
+            }
+            if (confirmado || cancelado) {
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
                 ImGui::CloseCurrentPopup();
             }
-            ImGui::SameLine();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
-                dialogoActivo = DialogoTipo::Ninguno;
-                objetoEnDialogo = nullptr;
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::EndPopup();
+            Widgets::terminarModal();
         }
     }
 
@@ -68,20 +77,27 @@ void SceneObjectTree::dibujarDialogosModales() {
         if (dialogoRecienAbierto) {
             ImGui::OpenPopup("###DialogoRenombrar");
         }
-        if (ImGui::BeginPopupModal(
-                Localizacion::etiqueta(Texto::DialogoRenombrar, "###DialogoRenombrar").c_str(), nullptr,
-                                   ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (Widgets::comenzarModal(
+                Localizacion::etiqueta(Texto::DialogoRenombrar, "###DialogoRenombrar").c_str())) {
             if (dialogoRecienAbierto) {
                 ImGui::SetKeyboardFocusHere();
                 dialogoRecienAbierto = false;
             }
             ImGui::Text("%s", Localizacion::tr(Texto::NuevoNombre));
-            bool enterPresionado = ImGui::InputText("##nombre", bufferDialogo, sizeof(bufferDialogo),
-                                                     ImGuiInputTextFlags_EnterReturnsTrue);
+            ImGui::SetNextItemWidth(Ui::px(260.0f));
+            bool enterPresionado = ImGui::InputText(
+                "##nombre", bufferDialogo, sizeof(bufferDialogo),
+                ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+            ImGui::Spacing();
             ImGui::Separator();
-            bool confirmado = ImGui::Button(Localizacion::etiqueta(Texto::Aceptar).c_str(), Ui::px(120, 0));
+            ImGui::Spacing();
+            bool confirmado =
+                Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Aceptar).c_str(),
+                                        Ui::px(120, 0));
             ImGui::SameLine();
-            bool cancelado = ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0));
+            bool cancelado =
+                ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
+                ImGui::IsKeyPressed(ImGuiKey_Escape, false);
             if (confirmado || cancelado || enterPresionado) {
                 if ((confirmado || enterPresionado) && bufferDialogo[0] != '\0') {
                     std::snprintf(objetoEnDialogo->inputName,
@@ -97,7 +113,7 @@ void SceneObjectTree::dibujarDialogosModales() {
                 objetoEnDialogo = nullptr;
                 ImGui::CloseCurrentPopup();
             }
-            ImGui::EndPopup();
+            Widgets::terminarModal();
         }
     }
 
@@ -107,9 +123,8 @@ void SceneObjectTree::dibujarDialogosModales() {
             ImGui::OpenPopup("###DialogoEliminar");
             dialogoRecienAbierto = false;
         }
-        if (ImGui::BeginPopupModal(
-                Localizacion::etiqueta(Texto::DialogoEliminar, "###DialogoEliminar").c_str(), nullptr,
-                                   ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (Widgets::comenzarModal(
+                Localizacion::etiqueta(Texto::DialogoEliminar, "###DialogoEliminar").c_str())) {
             if (objetosEnDialogoEliminar_.size() > 1) {
                 ImGui::Text("Eliminar %zu objetos seleccionados?",
                             objetosEnDialogoEliminar_.size());
@@ -118,10 +133,12 @@ void SceneObjectTree::dibujarDialogosModales() {
                             objetoEnDialogo->inputName, objetoEnDialogo->getId());
             }
             // El borrado va por BorrarObjetoComando / ComandoAgrupado: se deshace con Ctrl+Z.
-            ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Atenuado),
-                               "%s", Localizacion::tr(Texto::PuedeDeshacerseConCtrlZ));
+            ImGui::TextDisabled("%s", Localizacion::tr(Texto::PuedeDeshacerseConCtrlZ));
+            ImGui::Spacing();
             ImGui::Separator();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), Ui::px(120, 0))) {
+            ImGui::Spacing();
+            if (Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Eliminar).c_str(),
+                                        Ui::px(120, 0))) {
                 renombrando = nullptr;
                 if (!objetosEnDialogoEliminar_.empty()) {
                     objetosAEliminar_ = std::move(objetosEnDialogoEliminar_);
@@ -134,13 +151,14 @@ void SceneObjectTree::dibujarDialogosModales() {
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
+                ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
                 objetosEnDialogoEliminar_.clear();
                 ImGui::CloseCurrentPopup();
             }
-            ImGui::EndPopup();
+            Widgets::terminarModal();
         }
     }
 
@@ -151,25 +169,28 @@ void SceneObjectTree::dibujarDialogosModales() {
             ImGui::OpenPopup("###DialogoVaciarEscena");
             dialogoRecienAbierto = false;
         }
-        if (ImGui::BeginPopupModal(
-                Localizacion::etiqueta(Texto::VaciarEscena, "###DialogoVaciarEscena").c_str(),
-                nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (Widgets::comenzarModal(
+                Localizacion::etiqueta(Texto::VaciarEscena, "###DialogoVaciarEscena").c_str())) {
             ImGui::Text(Localizacion::tr(Texto::ConfirmarVaciarEscena),
                         nombreEscenaVisible().c_str());
+            ImGui::Spacing();
             ImGui::Separator();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::VaciarEscena).c_str(), Ui::px(140, 0))) {
+            ImGui::Spacing();
+            if (Widgets::botonPrincipal(Localizacion::etiqueta(Texto::VaciarEscena).c_str(),
+                                        Ui::px(140, 0))) {
                 vaciarEscenaPendiente_ = true;
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
+            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
+                ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
                 ImGui::CloseCurrentPopup();
             }
-            ImGui::EndPopup();
+            Widgets::terminarModal();
         }
     }
 
@@ -179,28 +200,36 @@ void SceneObjectTree::dibujarDialogosModales() {
             ImGui::OpenPopup("###DialogoCrearPrefab");
             dialogoRecienAbierto = false;
         }
-        if (ImGui::BeginPopupModal(
-                Localizacion::etiqueta(Texto::DialogoCrearPrefab, "###DialogoCrearPrefab").c_str(), nullptr,
-                                   ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (Widgets::comenzarModal(
+                Localizacion::etiqueta(Texto::DialogoCrearPrefab, "###DialogoCrearPrefab").c_str())) {
+            if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
             ImGui::Text("%s", Localizacion::tr(Texto::NombreDelPrefab));
-            ImGui::InputText("##NombrePrefab", bufferDialogo, sizeof(bufferDialogo),
-                             ImGuiInputTextFlags_EnterReturnsTrue);
+            ImGui::SetNextItemWidth(Ui::px(260.0f));
+            const bool enter = ImGui::InputText(
+                "##NombrePrefab", bufferDialogo, sizeof(bufferDialogo),
+                ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+            ImGui::Spacing();
             ImGui::Separator();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Crear).c_str(), Ui::px(120, 0))) {
+            ImGui::Spacing();
+            const bool confirmado =
+                Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Crear).c_str(),
+                                        Ui::px(120, 0)) ||
+                enter;
+            ImGui::SameLine();
+            const bool cancelado =
+                ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
+                ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+            if (confirmado) {
                 if (bufferDialogo[0] != '\0' && editor && editor->getPrefabLibrary()) {
                     editor->getPrefabLibrary()->crearPrefab(bufferDialogo, objetoEnDialogo, editor);
                 }
+            }
+            if (confirmado || cancelado) {
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
                 ImGui::CloseCurrentPopup();
             }
-            ImGui::SameLine();
-            if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
-                dialogoActivo = DialogoTipo::Ninguno;
-                objetoEnDialogo = nullptr;
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::EndPopup();
+            Widgets::terminarModal();
         }
     }
 }

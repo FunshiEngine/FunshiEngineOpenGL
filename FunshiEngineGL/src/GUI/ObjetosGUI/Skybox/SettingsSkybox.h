@@ -31,10 +31,6 @@ class SettingsSkybox : public SettingsComponent {
     // Para el boton que lleva a las propiedades de la escena (la niebla vive
     // ahi). Puede ser nullptr: entonces solo se muestra el aviso.
     EditorController* editor_;
-    // Estado del modal de eleccion de cara. Vive en el panel (no global) para
-    // que cada inspector tenga el suyo: se dibuja una vez por frame desde aca,
-    // despues de los campos, y su resultado se aplica al frame de confirmacion.
-    SelectorArchivoCubemap::Modal selector_;
     // Ultimas dimensiones medidas y las rutas a las que corresponden. El panel
     // se redibuja cada frame, asi que sin esto se abririan los seis archivos en
     // cada uno solo para volver a leer la misma cabecera.

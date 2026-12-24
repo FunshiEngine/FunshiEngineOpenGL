@@ -24,6 +24,8 @@
 #include "../Localizacion/Localizacion.h"
 #include "../Objetos/GameObjectFactory.h"
 #include <algorithm>
+#include "../GUI/Tema/Escala.h"
+#include "../GUI/Widgets/Widgets.h"
 #include "../GUI/WindowNames.h"
 
 using Localizacion::Texto;
@@ -86,9 +88,10 @@ void GameScene::GUI() {
     // donde no existe la GUI del editor.
     ImGui::EndDisabled();
     ImGui::PopStyleVar();
-    // Simulando con los paneles ocultos la barra de herramientas no se ve:
-    // los botones de simulacion quedan en su propio panel arriba del todo.
-    if (start && !menuActivo && menuBarGUI) menuBarGUI->dibujarPanelSimulacion();
+    // Simulando, los botones de simulacion se ven siempre: si la barra de
+    // herramientas no se ve (paneles ocultos con E, o Juego, donde la GUI del
+    // editor queda transparente) van en su propio panel arriba del todo.
+    if (start && menuBarGUI && alphaEditorGUI() < 0.99f) menuBarGUI->dibujarPanelSimulacion();
     pintarMenuContextualViewport();
 }
 
@@ -284,119 +287,170 @@ void GameScene::pintarViewportsGUI() {
         const std::string title =
             visible + "###vistaPrevia" + std::to_string(static_cast<int>(objeto->getId()));
 
+        Widgets::comenzarEstilo();
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
         ImGui::SetNextWindowSize(
-            ImVec2(static_cast<float>(target->getWidth()) + 16.f,
-                   static_cast<float>(target->getHeight()) + 38.f),
+            ImVec2(static_cast<float>(target->getWidth()) + Ui::px(4.0f),
+                   static_cast<float>(target->getHeight()) + Ui::px(28.0f)),
             ImGuiCond_Once);
-        ImGui::Begin(title.c_str());
-        // La textura del FBO tiene origen abajo-izquierda; se voltea el UV
-        // vertical ("v" invertida) para que la vista previa no quede dada
-        // vuelta. La GUI no ve handles concretos: pide al backend el descriptor
-        // opaco (en GL el GLuint viaja como puntero = ImTextureID).
-        const void* imguiTex =
-            backend_.imguiTextureId(target->getColorTexture());
-        ImGui::Image(
-            static_cast<ImTextureID>(reinterpret_cast<std::intptr_t>(imguiTex)),
-            ImVec2(static_cast<float>(target->getWidth()),
-                   static_cast<float>(target->getHeight())),
-            ImVec2(0.f, 1.f), ImVec2(1.f, 0.f));
+        if (ImGui::Begin(title.c_str())) {
+            // La textura del FBO tiene origen abajo-izquierda; se voltea el UV
+            // vertical ("v" invertida) para que la vista previa no quede dada
+            // vuelta. La GUI no ve handles concretos: pide al backend el descriptor
+            // opaco (en GL el GLuint viaja como puntero = ImTextureID).
+            const void* imguiTex =
+                backend_.imguiTextureId(target->getColorTexture());
+            ImGui::Image(
+                static_cast<ImTextureID>(reinterpret_cast<std::intptr_t>(imguiTex)),
+                ImVec2(static_cast<float>(target->getWidth()),
+                       static_cast<float>(target->getHeight())),
+                ImVec2(0.f, 1.f), ImVec2(1.f, 0.f));
 
-        // Soltar un archivo sobre la vista previa crea su objeto (sin
-        // posicion: la vista previa no es la camara con la que se edita).
-        ImGui::InvisibleButton(("##ViewportDropTarget" + std::to_string(index)).c_str(),
-                               ImVec2(static_cast<float>(target->getWidth()),
-                                      static_cast<float>(target->getHeight())));
-        if (ImGui::BeginDragDropTarget()) {
-            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
-                const char* ruta = static_cast<const char*>(payload->Data);
-                if (ruta && editorController) {
-                    const ArrastreArchivos::Resultado r = ArrastreArchivos::crearDesdeArchivo(
-                        *editorController, ruta, ArrastreArchivos::Destino());
-                    if (r.ok && r.objeto) editorController->selectObject(r.objeto);
-                    else std::cerr << "[Escena] " << ruta << ": " << r.mensaje << '\n';
+            // Soltar un archivo sobre la vista previa crea su objeto (sin
+            // posicion: la vista previa no es la camara con la que se edita).
+            ImGui::InvisibleButton(("##ViewportDropTarget" + std::to_string(index)).c_str(),
+                                   ImVec2(static_cast<float>(target->getWidth()),
+                                          static_cast<float>(target->getHeight())));
+            if (ImGui::BeginDragDropTarget()) {
+                if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ARCHIVO_PATH")) {
+                    const char* ruta = static_cast<const char*>(payload->Data);
+                    if (ruta && editorController) {
+                        const ArrastreArchivos::Resultado r = ArrastreArchivos::crearDesdeArchivo(
+                            *editorController, ruta, ArrastreArchivos::Destino());
+                        if (r.ok && r.objeto) editorController->selectObject(r.objeto);
+                        else std::cerr << "[Escena] " << ruta << ": " << r.mensaje << '\n';
+                    }
                 }
+                ImGui::EndDragDropTarget();
             }
-            ImGui::EndDragDropTarget();
         }
         ImGui::End();
+        ImGui::PopStyleVar();
+        Widgets::terminarEstilo();
     }
 }
 
 // Ventana unica para colocar camaras: crear una nueva (en la vista activa),
 // elegir cual se usa para navegar/ver, prender o apagar su vista previa y
-// eliminar. Ventana de inicio de la Fase 2: con "Agregar camara" aparece
-// automaticamente la vista previa de cada camara.
+// eliminar.
 void GameScene::pintarVentanaCamaras() {
     if (!ventanaCamarasAbierta) return;
-    if (!ImGui::Begin(WindowNames::titulo(WindowNames::CameraList).c_str(), &ventanaCamarasAbierta)) {
+    Widgets::comenzarEstilo();
+    if (!ImGui::Begin(WindowNames::titulo(WindowNames::CameraList).c_str(),
+                      &ventanaCamarasAbierta)) {
         ImGui::End();
+        Widgets::terminarEstilo();
         return;
     }
 
-    if (ImGui::Button(Localizacion::etiqueta(Texto::AgregarCamara).c_str())) {
+    Widgets::comenzarBarraPanel();
+    if (Widgets::botonMas("##agregarCamara", Localizacion::tr(Texto::CreaUnaCamaraEnLa))) {
         agregarCamaraEnVistaActiva();
     }
-    ImGui::SameLine();
-    ImGui::TextUnformatted(
-        Localizacion::tr(Texto::CreaUnaCamaraEnLa));
+    ImGui::SameLine(0.0f, Ui::px(8.0f));
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("%s", Localizacion::tr(Texto::AgregarCamara));
+    Widgets::terminarBarraPanel();
 
-    ImGui::Separator();
+    ImGui::BeginChild("##listaCamaras", ImVec2(0.0f, 0.0f));
+    Widgets::OpcionesCaja opCaja;
+    opCaja.sinMenu = true;
+    opCaja.hastaAbajo = true;
+    const ImTextureID iconoCamara =
+        (managerGUI && managerGUI->getIconosGUI())
+            ? managerGUI->getIconosGUI()->getIconoComponente(
+                  "GUI-Image/Component-Image/Camara/camera-white.png")
+            : ImTextureID_Invalid;
+    if (Widgets::comenzarCaja(Localizacion::tr(Texto::VentanaCamaras), "cajaCamaras", opCaja)
+            .abierta) {
+        auto* gameObjects = getGameObjectsScene();
+        int cantidadCamaras = 0;
+        const float altoFila = Widgets::altoFila();
+        const float altoCtrl = ImGui::GetFrameHeight();
+        const float anchoDel = altoCtrl;
+        const float anchoPrev = altoCtrl;
+        const float anchoControles = anchoPrev + anchoDel + Ui::px(8.0f);
 
-    auto* gameObjects = getGameObjectsScene();
-    if (gameObjects && !gameObjects->isEmpty()) {
-        Position<GameObject*>* pos = gameObjects->first();
-        while (pos && pos->getElement()) {
-            GameObject* objeto = pos->getElement();
-            if (CameraComponent* camara =
-                    objeto->getComponent<CameraComponent>()) {
-                const std::string nombre =
-                    objeto->inputName[0] ? objeto->inputName : "Camara";
-                GameObject* solicitada =
-                    camaras_ ? camaras_->getRequestedActiveCamera() : nullptr;
-                GameObject* activaObj =
-                    camaras_ ? camaras_->getActiveCameraObject() : nullptr;
-                const bool esActiva =
-                    objeto == solicitada ||
-                    (solicitada == nullptr && objeto == activaObj);
+        if (gameObjects && !gameObjects->isEmpty()) {
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
+                                ImVec2(ImGui::GetStyle().ItemSpacing.x, Ui::px(2.0f)));
+            Position<GameObject*>* pos = gameObjects->first();
+            while (pos && pos->getElement()) {
+                GameObject* objeto = pos->getElement();
+                if (CameraComponent* camara = objeto->getComponent<CameraComponent>()) {
+                    ++cantidadCamaras;
+                    const std::string nombre =
+                        objeto->inputName[0] ? objeto->inputName : "Camara";
+                    GameObject* solicitada =
+                        camaras_ ? camaras_->getRequestedActiveCamera() : nullptr;
+                    GameObject* activaObj =
+                        camaras_ ? camaras_->getActiveCameraObject() : nullptr;
+                    const bool esActiva =
+                        objeto == solicitada ||
+                        (solicitada == nullptr && objeto == activaObj);
 
-                ImGui::PushID(static_cast<int>(objeto->getId()));
-                if (ImGui::Selectable(nombre.c_str(), esActiva)) {
-                    setActiveCamera(objeto);
-                    // "Usar" una camara publica el cambio en el bus de GUI: la
-                    // fachada (GUIManager) selecciona el objeto para el
-                    // inspector y los demas suscriptores reaccionan sin que la
-                    // escena conozca a las ventanas.
-                    if (managerGUI) {
-                        EditorEvent ev;
-                        ev.type = EditorEventType::CamaraActivaCambio;
-                        ev.camara = objeto ? objeto->getHandle() : ObjetoHandle{};
-                        managerGUI->getEditorEventBus()->publish(ev);
+                    ImGui::PushID(static_cast<int>(objeto->getId()));
+                    const ImVec2 inicio = ImGui::GetCursorScreenPos();
+                    const float anchoFila = std::max(1.0f, Widgets::anchoValor());
+                    const float anchoSel = std::max(1.0f, anchoFila - anchoControles - Ui::px(4.0f));
+                    const ImVec2 fin(inicio.x + anchoFila, inicio.y + altoFila);
+
+                    if (ImGui::InvisibleButton("##selCam", ImVec2(anchoSel, altoFila))) {
+                        setActiveCamera(objeto);
+                        if (managerGUI) {
+                            EditorEvent ev;
+                            ev.type = EditorEventType::CamaraActivaCambio;
+                            ev.camara = objeto ? objeto->getHandle() : ObjetoHandle{};
+                            managerGUI->getEditorEventBus()->publish(ev);
+                        }
+                    }
+                    const bool encima = ImGui::IsItemHovered();
+                    if (encima) {
+                        ImGui::SetTooltip("%s",
+                                          Localizacion::tr(Texto::UsarEstaCamaraNavegacionVista));
+                    }
+
+                    Widgets::fondoFila(inicio, fin, esActiva, encima);
+                    Widgets::contenidoFila(ImVec2(inicio.x + Ui::px(6.0f), inicio.y), altoFila,
+                                           iconoCamara, nombre.c_str(), nullptr,
+                                           inicio.x + anchoSel);
+
+                    const float yCtrl = inicio.y + std::max(0.0f, (altoFila - altoCtrl) * 0.5f);
+                    ImGui::SetCursorScreenPos(ImVec2(fin.x - anchoControles, yCtrl));
+                    bool pintar = camara->getPintar();
+                    if (ImGui::Checkbox("##prevCam", &pintar)) camara->setPintar(pintar);
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("%s", Localizacion::tr(Texto::VistaPrevia));
+
+                    ImGui::SameLine(0.0f, Ui::px(4.0f));
+                    const bool eliminar = ImGui::Button("x##delCam", ImVec2(anchoDel, altoCtrl));
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("%s", Localizacion::tr(Texto::Eliminar));
+
+                    ImGui::SetCursorScreenPos(ImVec2(inicio.x, fin.y + Ui::px(2.0f)));
+                    ImGui::Dummy(ImVec2(0.0f, 0.0f));
+                    ImGui::PopID();
+
+                    if (eliminar) {
+                        GameObject* objetivo = objeto;
+                        if (camaras_) camaras_->limpiarSiEsSolicitada(objetivo);
+                        if (editorController) editorController->deleteGameObject(objetivo);
+                        break;
                     }
                 }
-                if (ImGui::IsItemHovered()) {
-                    ImGui::SetTooltip("%s", Localizacion::tr(Texto::UsarEstaCamaraNavegacionVista));
-                }
-
-                bool pintar = camara->getPintar();
-                if (ImGui::Checkbox(Localizacion::etiqueta(Texto::VistaPrevia).c_str(), &pintar)) {
-                    camara->setPintar(pintar);
-                }
-                ImGui::SameLine();
-                if (ImGui::SmallButton(Localizacion::etiqueta(Texto::Eliminar).c_str())) {
-                    GameObject* objetivo = objeto;
-                    if (camaras_) camaras_->limpiarSiEsSolicitada(objetivo);
-                    if (editorController) editorController->deleteGameObject(objetivo);
-                    ImGui::PopID();
-                    break; // la lista se muto; se cierra el paso por el frame
-                }
-                ImGui::PopID();
+                pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
             }
-            pos = (pos != gameObjects->last()) ? gameObjects->next(pos)
-                                               : nullptr;
+            ImGui::PopStyleVar();
+        }
+        if (cantidadCamaras == 0) {
+            Widgets::nota("%s", Localizacion::tr(Texto::CamarasSinCamaras));
         }
     }
+    Widgets::terminarCaja();
+    ImGui::EndChild();
 
     ImGui::End();
+    Widgets::terminarEstilo();
 }
 
 void GameScene::pintarVentanaAccionesJuego() {

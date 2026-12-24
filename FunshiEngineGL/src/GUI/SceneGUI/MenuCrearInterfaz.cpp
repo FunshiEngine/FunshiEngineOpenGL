@@ -25,6 +25,7 @@
 #include <imgui.h>
 
 #include "../../Comandos/Objetos/CrearObjetoComando.h"
+#include "../Widgets/Widgets.h"
 #include "../../Localizacion/Localizacion.h"
 #include "../../Objetos/Componentes/Interfaz/CanvasUI.h"
 #include "../../Objetos/GameObject.h"
@@ -183,7 +184,7 @@ bool dibujarDiferido(ElementoUI& outElemento) {
     };
     bool elegido = false;
     for (const Opcion& opcion : kOpciones) {
-        if (ImGui::MenuItem(Localizacion::etiqueta(opcion.texto).c_str())) {
+        if (Widgets::opcionMenu(Localizacion::etiqueta(opcion.texto).c_str())) {
             outElemento = opcion.elemento;
             elegido = true;
         }

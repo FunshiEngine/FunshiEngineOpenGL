@@ -19,62 +19,71 @@
 #include "SidebarOrbitaGUI.h"
 
 #include <imgui.h>
+
 #include "../../Localizacion/Localizacion.h"
 #include "../Tema/Escala.h"
+#include "../Widgets/Widgets.h"
 
 using Localizacion::Texto;
 
 float SidebarOrbitaGUI::progreso(float radio, float radioMinimo,
-                                float radioMaximo) {
-    // Sin rango no hay progreso que dibujar: la barra queda vacia.
+                                 float radioMaximo) {
     if (radioMaximo <= radioMinimo) return 0.0f;
-    float progreso = (radio - radioMinimo) / (radioMaximo - radioMinimo);
-    if (progreso < 0.0f) progreso = 0.0f;
-    if (progreso > 1.0f) progreso = 1.0f;
-    return progreso;
+    float avance = (radio - radioMinimo) / (radioMaximo - radioMinimo);
+    if (avance < 0.0f) avance = 0.0f;
+    if (avance > 1.0f) avance = 1.0f;
+    return avance;
 }
 
 void SidebarOrbitaGUI::dibujar(const EstadoOrbita& estado) {
     if (!estado.activa) return;
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                             ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
-                             ImGuiWindowFlags_AlwaysAutoResize;
-    ImGui::SetNextWindowPos(Ui::px(10, 10), ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.7f);
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                   ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
+                                   ImGuiWindowFlags_AlwaysAutoResize;
+    Widgets::comenzarEstilo();
+    const Widgets::Paleta pal = Widgets::paleta();
+    ImGui::SetNextWindowPos(Ui::px(12.0f, 12.0f), ImGuiCond_Always);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg,
+                          ImVec4(pal.caja.x, pal.caja.y, pal.caja.z, 0.90f));
+    ImGui::PushStyleColor(ImGuiCol_Border, pal.borde);
     if (ImGui::Begin("Orbita", nullptr, flags)) {
-        ImGui::Text("%s", Localizacion::tr(Texto::RadioOrbita));
-        ImGui::Separator();
-        // Barra vertical: altura fija, progreso = (radio - min) / (max - min).
-        float avance = SidebarOrbitaGUI::progreso(estado.radio,
-                                                  estado.radioMinimo,
-                                                  estado.radioMaximo);
-        ImVec2 pos = ImGui::GetCursorScreenPos();
-        ImVec2 size(30, 200);
+        ImGui::PushFont(Widgets::fuenteNegrita());
+        ImGui::TextUnformatted(Localizacion::tr(Texto::RadioOrbita));
+        ImGui::PopFont();
+        ImGui::Spacing();
+
+        const float avance = SidebarOrbitaGUI::progreso(estado.radio, estado.radioMinimo,
+                                                        estado.radioMaximo);
+        const ImVec2 pos = ImGui::GetCursorScreenPos();
+        const ImVec2 size = Ui::px(24.0f, 180.0f);
+        const float redondeo = Ui::px(3.0f);
         ImDrawList* draw = ImGui::GetWindowDrawList();
-        ImU32 bgCol = ImGui::GetColorU32(ImGuiCol_FrameBg);
-        // Relleno con el acento del tema (mismo criterio que la barra de
-        // StatusBarInterface): el amarillo de fabrica de ImGuiCol_PlotHistogram
-        // quedaba fuera del color elegido en Opciones.
-        ImU32 fgCol = ImGui::GetColorU32(ImGuiCol_SliderGrabActive);
-        // Fondo
-        draw->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), bgCol);
-        // Relleno (de abajo hacia arriba)
-        float fillH = size.y * avance;
-        draw->AddRectFilled(
-            ImVec2(pos.x, pos.y + size.y - fillH),
-            ImVec2(pos.x + size.x, pos.y + size.y),
-            fgCol);
-        // Borde
+        const ImVec4 acento = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
+
+        draw->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y),
+                            ImGui::GetColorU32(pal.campo), redondeo);
+        const float fillH = size.y * avance;
+        if (fillH > 1.0f) {
+            draw->AddRectFilled(
+                ImVec2(pos.x, pos.y + size.y - fillH),
+                ImVec2(pos.x + size.x, pos.y + size.y),
+                ImGui::GetColorU32(ImVec4(acento.x, acento.y, acento.z, 0.85f)), redondeo);
+        }
         draw->AddRect(pos, ImVec2(pos.x + size.x, pos.y + size.y),
-                      ImGui::GetColorU32(ImGuiCol_Border));
-        // Avanzar cursor por el tamano de la barra
+                      ImGui::GetColorU32(pal.bordeCampo), redondeo);
+
         ImGui::Dummy(size);
-        ImGui::SameLine();
+        ImGui::SameLine(0.0f, Ui::px(8.0f));
         ImGui::BeginGroup();
+        ImGui::PushFont(Widgets::fuenteNegrita());
         ImGui::Text("%.1f", estado.radio);
-        ImGui::Text(Localizacion::tr(Texto::Min), estado.radioMinimo);
-        ImGui::Text(Localizacion::tr(Texto::Max), estado.radioMaximo);
+        ImGui::PopFont();
+        ImGui::Spacing();
+        ImGui::TextDisabled(Localizacion::tr(Texto::Min), estado.radioMinimo);
+        ImGui::TextDisabled(Localizacion::tr(Texto::Max), estado.radioMaximo);
         ImGui::EndGroup();
-        ImGui::End();
     }
+    ImGui::End();
+    ImGui::PopStyleColor(2);
+    Widgets::terminarEstilo();
 }

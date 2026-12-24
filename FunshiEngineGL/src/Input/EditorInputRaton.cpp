@@ -22,7 +22,23 @@
 
 void EditorInput::onMouseButton(GLFWwindow* window, int button, int action,
                                 int mods) {
-    (void)mods;
+    if (modoJuegoActivo() && scene) {
+        if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS && (mods & GLFW_MOD_CONTROL) &&
+            !cursorLiberadoDelJuego_) {
+            cursorLiberadoDelJuego_ = true;
+            aplicarModoCursor(window);
+            return;
+        }
+        if (cursorLiberadoDelJuego_) {
+            // El mouse es del editor: los clics no llegan al juego. Uno fuera
+            // de los botones del editor le devuelve el cursor al juego.
+            if (action == GLFW_PRESS && !capturaMouse()) {
+                cursorLiberadoDelJuego_ = false;
+                aplicarModoCursor(window);
+            }
+            return;
+        }
+    }
     if (scene) {
         // Si el cursor visible esta sobre un boton del HUD nativo al pulsar,
         // el clic pertenece a la interfaz; un release siempre se reenvia para
@@ -166,7 +182,7 @@ void EditorInput::onMouse(GLFWwindow* window, double xpos, double ypos) {
                           GLFW_CURSOR_DISABLED;
         const bool sobreInterfaz =
             cursorVisible && scene && scene->ratonSobreInterfazNativa();
-        if (!sobreInterfaz && scene) scene->registrarMouseScript(xpos, ypos);
+        if (!sobreInterfaz && scene && !cursorLiberadoDelJuego_) scene->registrarMouseScript(xpos, ypos);
     }
     if (modoJuegoActivo()) {
         firstTimeMouseX = true;

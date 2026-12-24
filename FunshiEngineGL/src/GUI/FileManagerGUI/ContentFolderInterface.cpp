@@ -302,11 +302,12 @@ void ContentFolderInterface::recorrer(const std::string& path) {
                          estadoAbierto >= 1, estadoAbierto >= 2);
 
         // Menu contextual de la celda -> Abrir / Configurar app / Renombrar / Eliminar.
+        Widgets::comenzarEstiloMenus();
         if (ImGui::BeginPopupContextItem("PopRenombrar")) {
             if (!esCarpeta && DocumentoTexto::esEditable(fullPath)) {
                 const std::string extNorm = AppsPorExtension::normalizarExtension(extension);
                 const std::string appExt = AppsPorExtension::obtener(extNorm);
-                if (eventoArchivos_ && ImGui::MenuItem("Abrir en Editor de texto")) {
+                if (eventoArchivos_ && Widgets::opcionMenu("Abrir en Editor de texto")) {
                     EditorEvent ev;
                     ev.type = EditorEventType::AbrirEnEditorTexto;
                     ev.ruta = fullPath;
@@ -316,7 +317,7 @@ void ContentFolderInterface::recorrer(const std::string& path) {
                 if (!appExt.empty()) {
                     const std::string lblApp =
                         "Abrir con " + AppsPorExtension::nombreLegible(appExt);
-                    if (ImGui::MenuItem(lblApp.c_str())) {
+                    if (Widgets::opcionMenu(lblApp.c_str())) {
                         if (!FileManager::abrirConAppExterna(appExt, fullPath) && eventoArchivos_) {
                             EditorEvent ev;
                             ev.type = EditorEventType::AbrirEnEditorTexto;
@@ -329,7 +330,7 @@ void ContentFolderInterface::recorrer(const std::string& path) {
                 if (!extNorm.empty()) {
                     const std::string lblConfig =
                         "Establecer app por defecto (" + extNorm + ")...";
-                    if (ImGui::MenuItem(lblConfig.c_str())) {
+                    if (Widgets::opcionMenu(lblConfig.c_str())) {
                         extensionConfigApp_ = extNorm;
                         std::snprintf(comandoAppExtension_, sizeof(comandoAppExtension_), "%s",
                                       appExt.c_str());
@@ -339,7 +340,7 @@ void ContentFolderInterface::recorrer(const std::string& path) {
                 }
                 ImGui::Separator();
             }
-            if (ImGui::MenuItem(Localizacion::etiqueta(Texto::Renombrar).c_str())) {
+            if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::Renombrar).c_str())) {
                 // El modal compartido se encarga del disco y del aviso a la
                 // escena; aca solo se le pasa el elemento y su nombre actual.
                 modalRenombrar.solicitar(fullPath, esCarpeta, nombre);
@@ -347,7 +348,7 @@ void ContentFolderInterface::recorrer(const std::string& path) {
             }
             ImGui::Separator();
             if (esCarpeta) {
-                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::EliminarCarpeta).c_str())) {
+                if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::EliminarCarpeta).c_str())) {
                     carpetaAEliminarGrid = fullPath;
                     confirmarEliminarCarpetaGrid = true;
                     ImGui::CloseCurrentPopup();
@@ -356,7 +357,7 @@ void ContentFolderInterface::recorrer(const std::string& path) {
                 if (eventoArchivos_ && (extension == ".png" || extension == ".jpg" ||
                                         extension == ".jpeg" || extension == ".bmp" ||
                                         extension == ".tga")) {
-                    if (ImGui::MenuItem("Editar en pestana Sprites")) {
+                    if (Widgets::opcionMenu("Editar en pestana Sprites")) {
                         EditorEvent ev;
                         ev.type = EditorEventType::AbrirEnEditorSprites;
                         ev.ruta = fullPath;
@@ -367,7 +368,7 @@ void ContentFolderInterface::recorrer(const std::string& path) {
                 } else if (eventoArchivos_ &&
                            nombre.size() > 15 &&
                            nombre.compare(nombre.size() - 15, 15, ".animgraph.json") == 0) {
-                    if (ImGui::MenuItem("Abrir en pestana Animaciones")) {
+                    if (Widgets::opcionMenu("Abrir en pestana Animaciones")) {
                         EditorEvent ev;
                         ev.type = EditorEventType::AbrirEnAnimaciones;
                         ev.ruta = fullPath;
@@ -376,7 +377,7 @@ void ContentFolderInterface::recorrer(const std::string& path) {
                     }
                     ImGui::Separator();
                 }
-                if (ImGui::MenuItem(Localizacion::etiqueta(Texto::EliminarArchivo).c_str())) {
+                if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::EliminarArchivo).c_str())) {
                     archivoAEliminar = fullPath;
                     confirmarEliminarArchivo = true;
                     ImGui::CloseCurrentPopup();
@@ -384,6 +385,7 @@ void ContentFolderInterface::recorrer(const std::string& path) {
             }
             ImGui::EndPopup();
         }
+        Widgets::terminarEstiloMenus();
 
         // --- DETECCION DE DOBLE CLIC (solo sobre el item bajo el cursor) ---
         // IsMouseDoubleClicked es un estado global por-frame: sin el check de

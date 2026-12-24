@@ -79,9 +79,27 @@ Paleta paleta();
 // Aplica la paleta y las medidas compactas del Inspector (filas mas bajas,
 // campos con borde). Se llama ANTES de ImGui::Begin de la ventana, porque el
 // fondo y el margen de la ventana se toman al abrirla, y se cierra con
-// terminarEstilo() despues de ImGui::End.
+// terminarEstilo() despues de ImGui::End. Admite anidamiento (p. ej. un modal
+// abierto dentro de un panel ya estilizado).
 void comenzarEstilo();
 void terminarEstilo();
+
+// Color de fondo de las franjas fijas (barra de menu y barra de estado),
+// adaptado automaticamente a tema oscuro y claro.
+ImVec4 colorBarraFija();
+
+// Ventana modal estandar: centrada en el viewport, con la paleta neutra del
+// editor y PopupBg igual al fondo de ventana. Si devuelve true, cerrar con
+// terminarModal(); si devuelve false, el estilo ya queda restaurado.
+// Con AlwaysAutoResize el ancho queda fijo (tamanoInicial.x, o el estandar)
+// y solo el alto se ajusta: los campos llegan al borde derecho y, ajustando
+// tambien el ancho, la ventana creceria sin fin hacia la derecha.
+float anchoModalEstandar();
+bool comenzarModal(const char* titulo, bool* abierto = nullptr,
+                   ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize |
+                                            ImGuiWindowFlags_NoSavedSettings,
+                   const ImVec2& tamanoInicial = ImVec2(0.0f, 0.0f));
+void terminarModal();
 
 // Lado de los iconos de las cabeceras de las cajas.
 float ladoIconoCabecera();
@@ -133,6 +151,9 @@ Edicion campoEntero(const char* texto, int* valor, float paso = 0.1f, int minimo
 // propio campo a la derecha, asi la manija nunca tapa la cifra.
 Edicion campoDeslizador(const char* texto, float* valor, float minimo, float maximo,
                         const char* formato = "%.2f", int banderas = 0);
+// Igual que campoDeslizador, para enteros.
+Edicion campoDeslizadorEntero(const char* texto, int* valor, int minimo, int maximo,
+                              const char* formato = "%d");
 // Fila con un minimo y un maximo lado a lado (por ejemplo, vida minima y
 // maxima). El maximo no baja del minimo.
 Edicion campoRango(const char* texto, float* minimo, float* maximo, float paso = 0.05f,
@@ -142,6 +163,11 @@ bool campoCombo(const char* texto, int* actual, const char* const* opciones, int
 // Fila con un campo de texto a todo el ancho del valor. Devuelve el resultado
 // de InputText (true en cada tecla, o con Enter si se pasa esa bandera).
 bool campoTexto(const char* texto, char* buffer, size_t tamano, int banderas = 0);
+// Fila con un campo de texto multilinea editable sobre un std::string.
+bool campoTextoMultilinea(const char* texto, std::string& valor, float alto = 0.0f);
+// Barra de progreso redondeada con fondo de campo y relleno del acento.
+// ancho <= 0 ocupa el ancho disponible.
+void barraProgreso(float fraccion, const char* texto = nullptr, float ancho = -1.0f);
 // Texto de ayuda en gris, a todo el ancho de la caja y con salto de linea.
 void nota(const char* formato, ...) IM_FMTARGS(1);
 // Texto gris que empieza en la columna del valor y se ajusta al borde derecho

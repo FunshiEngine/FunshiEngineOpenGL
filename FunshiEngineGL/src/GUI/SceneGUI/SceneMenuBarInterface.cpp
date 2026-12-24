@@ -151,7 +151,7 @@ void SceneMenuBarInterface::dibujarMenus() {
     // cajas grises redondeadas con icono, texto y el atajo en una pastilla.
     Widgets::comenzarEstiloMenus();
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(Ui::px(8.0f), Ui::px(6.0f)));
-    ImGui::PushStyleColor(ImGuiCol_MenuBarBg, ImVec4(0.115f, 0.115f, 0.115f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_MenuBarBg, Widgets::colorBarraFija());
     if (ImGui::BeginMainMenuBar()) {
         ImGui::PopStyleVar();
         if (ImGui::BeginMenu(Localizacion::etiqueta(Texto::Archivo).c_str())) {
@@ -180,7 +180,7 @@ void SceneMenuBarInterface::dibujarMenus() {
             if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::ExportarJuego).c_str(),
                                     icono("package-white.png")))
                 abrirDialogoExportacion();
-            if (Widgets::opcionMenu("Controles del juego (Input Actions)",
+            if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::VentanaControlesJuego).c_str(),
                                     icono("gamepad-white.png")))
                 publicarVentana(WindowNames::InputActions, true);
             if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::RendVentana).c_str(),
@@ -263,7 +263,7 @@ void SceneMenuBarInterface::dibujarMenus() {
                                     false, emuOk))
                 tc.lanzarEmulador(GestorToolchains::kNombreAvdPorDefecto, nullptr);
             ImGui::Separator();
-            if (Widgets::opcionMenu("Controles del juego (Input Actions)",
+            if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::VentanaControlesJuego).c_str(),
                                     icono("gamepad-white.png")))
                 publicarVentana(WindowNames::InputActions, true);
             if (!scrcpyOk || !emuOk) {
@@ -353,12 +353,8 @@ void SceneMenuBarInterface::dibujarVentanasAyuda() {
         ImGui::OpenPopup(tituloAcercaDe.c_str());
         abrirAcercaDe_ = false;
     }
-    const ImVec2 centro = ImGui::GetMainViewport()->GetCenter();
-
-    ImGui::SetNextWindowPos(centro, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(Ui::px(420.0f), Ui::px(460.0f)), ImGuiCond_Appearing);
-    if (ImGui::BeginPopupModal(tituloAtajos.c_str(), nullptr, ImGuiWindowFlags_NoSavedSettings)) {
-        Widgets::comenzarEstilo();
+    if (Widgets::comenzarModal(tituloAtajos.c_str(), nullptr, ImGuiWindowFlags_NoSavedSettings,
+                               ImVec2(Ui::px(420.0f), Ui::px(460.0f)))) {
         const MapaAtajosEditor* mapa = acciones_.atajos ? acciones_.atajos() : nullptr;
         const float altoPie = ImGui::GetFrameHeightWithSpacing() * 2.0f +
                               ImGui::GetTextLineHeightWithSpacing();
@@ -386,18 +382,17 @@ void SceneMenuBarInterface::dibujarVentanasAyuda() {
         }
         ImGui::EndChild();
         ImGui::TextDisabled("%s", Localizacion::tr(Texto::AtajosSeCambianEnOpciones));
-        if (Widgets::botonAncho(Localizacion::etiqueta(Texto::Cerrar).c_str()) ||
+        if (Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Cerrar).c_str(),
+                                    ImVec2(0.0f, 0.0f)) ||
             ImGui::IsKeyPressed(ImGuiKey_Escape, false))
             ImGui::CloseCurrentPopup();
-        Widgets::terminarEstilo();
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
 
-    ImGui::SetNextWindowPos(centro, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    if (ImGui::BeginPopupModal(tituloAcercaDe.c_str(), nullptr,
-                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
-        Widgets::comenzarEstilo();
+    if (Widgets::comenzarModal(tituloAcercaDe.c_str())) {
+        ImGui::PushFont(Widgets::fuenteNegrita());
         ImGui::TextUnformatted("FunshiEngine");
+        ImGui::PopFont();
 #ifdef FUNSHI_VERSION_STR
         ImGui::TextDisabled(Localizacion::tr(Texto::AcercaDeVersion), FUNSHI_VERSION_STR);
 #endif
@@ -405,12 +400,11 @@ void SceneMenuBarInterface::dibujarVentanasAyuda() {
         ImGui::TextUnformatted("Copyright 2026 Gianfranco Ivan Enrique");
         ImGui::TextDisabled("%s", Localizacion::tr(Texto::AcercaDeLicencia));
         ImGui::Spacing();
-        if (ImGui::Button(Localizacion::etiqueta(Texto::Cerrar).c_str(),
-                          ImVec2(Ui::px(240.0f), 0.0f)) ||
+        if (Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Cerrar).c_str(),
+                                    ImVec2(Ui::px(240.0f), 0.0f)) ||
             ImGui::IsKeyPressed(ImGuiKey_Escape, false))
             ImGui::CloseCurrentPopup();
-        Widgets::terminarEstilo();
-        ImGui::EndPopup();
+        Widgets::terminarModal();
     }
 }
 
@@ -594,7 +588,7 @@ void SceneMenuBarInterface::dibujarBarraEstado() {
     Widgets::comenzarEstilo();
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Ui::px(8.0f), 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.115f, 0.115f, 0.115f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, Widgets::colorBarraFija());
     const bool abierta = ImGui::BeginViewportSideBar("##BarraEstado", viewport, ImGuiDir_Down,
                                                      alto, kFlagsFranja);
     ImGui::PopStyleColor();
@@ -612,7 +606,7 @@ void SceneMenuBarInterface::dibujarBarraEstado() {
         const bool encima = ImGui::IsItemHovered();
         if (encima) {
             dibujo->AddRectFilled(min, ImVec2(min.x + ancho, min.y + alto),
-                                  IM_COL32(255, 255, 255, 10));
+                                  ImGui::GetColorU32(Widgets::paleta().cabeceraEncima));
             ImGui::SetTooltip("%s", Localizacion::tr(Texto::BarraEstadoAbrirRegistro));
         }
 
@@ -709,15 +703,4 @@ void SceneMenuBarInterface::abrirRegistro() {
 void SceneMenuBarInterface::endGUI() { ImGui::PopID(); }
 void SceneMenuBarInterface::printGUI() {
     if (stateGUI) { initGUI(); contentGUI(); endGUI(); }
-}
-
-void SceneMenuBarInterface::printGUIFijaArriba(float x, float y, float ancho,
-                                               float alto) {
-    (void)x;
-    (void)y;
-    (void)ancho;
-    (void)alto;
-    // Las franjas de menu, herramientas y estado ya se fijan al viewport
-    // principal via BeginMainMenuBar/BeginViewportSideBar.
-    printGUI();
 }

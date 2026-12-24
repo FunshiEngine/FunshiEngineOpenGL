@@ -531,11 +531,12 @@ void EditorTextoInterface::dibujarBarraBusqueda(Pestana& pestana) {
         ImGui::SetKeyboardFocusHere();
         enfocarBusqueda_ = false;
     }
-    ImGui::SetNextItemWidth(Ui::px(220.0f));
-    const bool enter = ImGui::InputTextWithHint(
-        "##filtroBusqueda", "Buscar texto...", filtroBusqueda_, sizeof(filtroBusqueda_),
-        ImGuiInputTextFlags_EnterReturnsTrue);
-    if (enter) buscarEnPestana(pestana, ImGui::GetIO().KeyShift);
+    Widgets::campoBuscar("##filtroBusqueda", filtroBusqueda_, sizeof(filtroBusqueda_),
+                         Ui::px(220.0f), "Buscar texto...");
+    if ((ImGui::IsItemFocused() || ImGui::IsItemDeactivated()) &&
+        (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter))) {
+        buscarEnPestana(pestana, ImGui::GetIO().KeyShift);
+    }
     ImGui::SameLine();
     if (ImGui::Button("Anterior")) buscarEnPestana(pestana, true);
     ImGui::SameLine();
@@ -567,12 +568,14 @@ void EditorTextoInterface::dibujarBarraEstado(const Pestana& pestana) {
     const std::string corta = rutaCorta(pestana.documento.ruta());
     ImGui::TextDisabled("%s", corta.c_str());
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", pestana.documento.ruta().c_str());
+    Widgets::comenzarEstiloMenus();
     if (ImGui::BeginPopupContextItem("##ctxRutaEditor")) {
-        if (ImGui::MenuItem("Copiar ruta")) {
+        if (Widgets::opcionMenu("Copiar ruta")) {
             ImGui::SetClipboardText(pestana.documento.ruta().c_str());
         }
         ImGui::EndPopup();
     }
+    Widgets::terminarEstiloMenus();
 
     const auto cur = pestana.editor ? pestana.editor->GetCursorPosition()
                                     : TextEditor::Coordinates(0, 0);
@@ -623,14 +626,15 @@ void EditorTextoInterface::dibujarModalCerrar() {
         return;
     }
     ImGui::OpenPopup("###GuardarCambiosTexto");
-    if (!ImGui::BeginPopupModal(
-            Localizacion::etiqueta(Texto::GuardarCambios, "###GuardarCambiosTexto").c_str(),
-            nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (!Widgets::comenzarModal(
+            Localizacion::etiqueta(Texto::GuardarCambios, "###GuardarCambiosTexto").c_str()))
         return;
     Pestana& pestana = *pestanas_[static_cast<std::size_t>(pidiendoCerrar_)];
     ImGui::TextUnformatted(
         Localizacion::formato(Texto::GuardarCambiosDe, pestana.documento.nombre().c_str())
             .c_str());
+    ImGui::Spacing();
+    ImGui::Separator();
     ImGui::Spacing();
     const std::size_t indice = static_cast<std::size_t>(pidiendoCerrar_);
     if (Widgets::botonPrincipal(Localizacion::etiqueta(Texto::Guardar).c_str(),
@@ -648,11 +652,11 @@ void EditorTextoInterface::dibujarModalCerrar() {
     }
     ImGui::SameLine();
     if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str()) ||
-        ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
         pidiendoCerrar_ = -1;
         ImGui::CloseCurrentPopup();
     }
-    ImGui::EndPopup();
+    Widgets::terminarModal();
 }
 
 void EditorTextoInterface::contentGUI() {
@@ -752,24 +756,29 @@ void EditorTextoInterface::contentGUI() {
                 ImGui::PushFont(FuentesEditor::monoespaciada());
                 pestana.editor->Render("##texto", ImVec2(0.0f, altoEditor), true);
                 ImGui::PopFont();
+                Widgets::comenzarEstiloMenus();
                 if (ImGui::BeginPopupContextItem("##ctxEditorCodigo")) {
                     const bool haySel = pestana.editor->HasSelection();
                     const bool editable = !pestana.editor->IsReadOnly();
-                    if (ImGui::MenuItem("Copiar", "Ctrl+C", false, haySel)) {
+                    if (Widgets::opcionMenu("Copiar", ImTextureID_Invalid, "Ctrl+C", false,
+                                            haySel)) {
                         pestana.editor->Copy();
                     }
-                    if (ImGui::MenuItem("Cortar", "Ctrl+X", false, haySel && editable)) {
+                    if (Widgets::opcionMenu("Cortar", ImTextureID_Invalid, "Ctrl+X", false,
+                                            haySel && editable)) {
                         pestana.editor->Cut();
                     }
-                    if (ImGui::MenuItem("Pegar", "Ctrl+V", false, editable)) {
+                    if (Widgets::opcionMenu("Pegar", ImTextureID_Invalid, "Ctrl+V", false,
+                                            editable)) {
                         pestana.editor->Paste();
                     }
                     ImGui::Separator();
-                    if (ImGui::MenuItem("Seleccionar todo", "Ctrl+A")) {
+                    if (Widgets::opcionMenu("Seleccionar todo", ImTextureID_Invalid, "Ctrl+A")) {
                         pestana.editor->SelectAll();
                     }
                     ImGui::EndPopup();
                 }
+                Widgets::terminarEstiloMenus();
                 if (pestana.editor->IsTextChanged()) {
                     pestana.sucio = pestana.documento.estaSucio(
                         textoNormalizado(*pestana.editor, pestana.documento.textoGuardado()));

@@ -62,8 +62,9 @@ Colores colores() {
     return c;
 }
 
-int coloresApilados = 0;
-int medidasApiladas = 0;
+constexpr int kColoresEstilo = 13;
+constexpr int kMedidasEstilo = 7;
+int profundidadEstilo = 0;
 
 bool temaEnGrises() {
     const ImVec4 marca = ImGui::GetStyle().Colors[ImGuiCol_CheckMark];
@@ -181,8 +182,9 @@ void comenzarEstilo() {
         {ImGuiCol_SliderGrab, temaOscuro() ? gris(0.50f) : gris(0.60f)},
         {ImGuiCol_ScrollbarBg, ImVec4(0, 0, 0, 0)},
     };
+    static_assert(sizeof(pares) / sizeof(pares[0]) == kColoresEstilo,
+                  "kColoresEstilo debe coincidir con pares");
     for (const Par& par : pares) ImGui::PushStyleColor(par.rol, par.color);
-    coloresApilados = static_cast<int>(sizeof(pares) / sizeof(pares[0]));
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, Ui::px(8.0f, 8.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, Ui::px(6.0f, 3.0f));
@@ -191,14 +193,15 @@ void comenzarEstilo() {
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, Ui::px(3.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_IndentSpacing, Ui::px(16.0f));
-    medidasApiladas = 7;
+    ++profundidadEstilo;
 }
 
 void terminarEstilo() {
-    ImGui::PopStyleVar(medidasApiladas);
-    ImGui::PopStyleColor(coloresApilados);
-    medidasApiladas = 0;
-    coloresApilados = 0;
+    IM_ASSERT(profundidadEstilo > 0 && "terminarEstilo() sin comenzarEstilo()");
+    if (profundidadEstilo <= 0) return;
+    ImGui::PopStyleVar(kMedidasEstilo);
+    ImGui::PopStyleColor(kColoresEstilo);
+    --profundidadEstilo;
 }
 
 float ladoIconoCabecera() { return std::round(ImGui::GetFontSize() * 1.4f); }

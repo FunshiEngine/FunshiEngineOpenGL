@@ -176,6 +176,9 @@ private:
     float arrastreIzquierdoAcumulado_ = 0.0f;
     bool panIzquierdoConShift_ = false;
     bool cursorOcultoPorC = false;
+    // En Juego, Ctrl + clic derecho suelta el cursor que el juego atrapo, para
+    // llegar a los botones de simulacion. Un clic sobre el juego lo devuelve.
+    bool cursorLiberadoDelJuego_ = false;
 
     // Orbita con clic derecho y cursor capturado por C, solo con GUI oculta.
     // La rueda del mouse ajusta el radio durante la orbita.
