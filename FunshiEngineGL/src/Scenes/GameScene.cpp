@@ -144,6 +144,8 @@ void GameScene::configurarProyecto(const std::string& nombreProyecto) {
     rutaRendimiento_ = EditorConfig::directorioMemory(nombreProyecto) + "/" +
                        ConfigRendimiento::kNombreArchivo;
     cargarRendimiento(rutaRendimiento_);
+    if (!ventanaGit_) ventanaGit_ = std::make_unique<VentanaGit>();
+    ventanaGit_->fijarProyecto(EditorConfig::directorioProyecto(nombreProyecto), nombreProyecto);
 }
 
 bool GameScene::cargarRendimiento(const std::string& rutaArchivo) {
