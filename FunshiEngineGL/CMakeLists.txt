@@ -1747,8 +1747,9 @@ add_executable(sombras-tests
     ${SRC_DIR}/Rendering/Sombras/CacheSombras.cpp
     ${SRC_DIR}/Rendering/Escena/DescarteObjetos.cpp
     ${SRC_DIR}/Rendering/Escena/OrdenDibujo.cpp
+    ${SRC_DIR}/Rendering/Escena/PiramideProfundidad.cpp
     ${FUNSHI_TESTS_CI_DIR}/SombrasTests.cpp ${FUNSHI_TESTS_CI_DIR}/SombrasTests2.cpp
-    ${FUNSHI_TESTS_CI_DIR}/SombrasTests3.cpp
+    ${FUNSHI_TESTS_CI_DIR}/SombrasTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SombrasTests4.cpp
 )
 target_link_libraries(sombras-tests PRIVATE
     funshi_diagnostics_core funshi_glm)

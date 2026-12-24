@@ -143,10 +143,19 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
         // final de atras hacia adelante); con el instanciado, las copias
         // iguales se dibujan en una sola llamada en el lugar de la primera.
         // Los marcadores de depuracion van despues de todas las mallas.
+        // Oclusion: con la profundidad de un cuadro anterior se descartan, al
+        // juntar, las mallas tapadas; despues de los opacos de este cuadro se
+        // captura la profundidad nueva.
+        const bool conOclusion = cfg.oclusion && destinoPasada_ && gestorShaders_;
+        if (conOclusion) {
+            if (!oclusion_) oclusion_ = std::make_unique<Rendering::OclusionHiZ>(backend_);
+            oclusion_->empezarPasada(glm::make_mat4(view), glm::make_mat4(projection));
+        }
         std::vector<MallaPendiente> pendientes;
         pendientes_ = &pendientes;
         recorrer(true, false);
         pendientes_ = nullptr;
+        if (oclusion_) oclusion_->terminarPasada();
 
         std::vector<std::uint8_t> transparente(pendientes.size(), 0);
         std::vector<std::size_t> orden(pendientes.size());
@@ -191,8 +200,16 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
             for (std::size_t k = 0; k < orden.size(); ++k) grupos.push_back({k});
         }
 
+        bool capturada = !conOclusion;
+        auto capturar = [&]() {
+            if (capturada) return;
+            capturada = true;
+            oclusion_->capturar(*gestorShaders_, *destinoPasada_, anchoPasada_, altoPasada_);
+        };
         std::vector<float> modelos;
         for (const std::vector<std::size_t>& grupo : grupos) {
+            // Los transparentes no tapan: la profundidad se captura antes.
+            if (transparente[orden[grupo.front()]]) capturar();
             const MallaPendiente& primero = pendientes[orden[grupo.front()]];
             if (grupo.size() == 1) {
                 meshRenderer_->intentarRenderMesh(primero.objeto, primero.malla, primero.modelo,
@@ -216,6 +233,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
             for (std::size_t n = 0; n < grupo.size(); ++n)
                 Rendering::Estadisticas::global().registrarObjetoDibujado();
         }
+        capturar();
         recorrer(false, true);
     }
     descarte_ = nullptr;
@@ -245,9 +263,15 @@ bool SceneRenderer::descartarMalla(const FrameContext& ctx, GameObject* object,
                                    const glm::vec3& minimo, const glm::vec3& maximo) {
     if (!descarte_ || object == ctx.selectedObject) return false;
     Rendering::MotivoDescarte motivo;
-    if (!descarte_->descartar(minimo, maximo, motivo)) return false;
-    Rendering::Estadisticas::global().registrarDescarte(motivo);
-    return true;
+    if (descarte_->descartar(minimo, maximo, motivo)) {
+        Rendering::Estadisticas::global().registrarDescarte(motivo);
+        return true;
+    }
+    if (oclusion_ && oclusion_->activa() && oclusion_->tapada(minimo, maximo)) {
+        Rendering::Estadisticas::global().registrarDescarte(Rendering::MotivoDescarte::Oclusion);
+        return true;
+    }
+    return false;
 }
 
 void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,

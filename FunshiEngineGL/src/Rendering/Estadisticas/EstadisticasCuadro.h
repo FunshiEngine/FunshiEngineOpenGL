@@ -29,7 +29,7 @@
 // el comando `stats` del canal de control.
 namespace Rendering {
 
-enum class MotivoDescarte : int { Frustum = 0, Distancia, Tamano, Cantidad };
+enum class MotivoDescarte : int { Frustum = 0, Distancia, Tamano, Oclusion, Cantidad };
 
 struct EstadisticasFisica {
     int cuerposActivos = 0;

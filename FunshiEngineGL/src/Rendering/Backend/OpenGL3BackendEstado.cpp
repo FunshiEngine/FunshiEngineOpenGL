@@ -110,12 +110,12 @@ CapacidadesGrafico OpenGL3Backend::capacidades() const {
     c.compute = v >= 31;
     c.drawIndirect = v >= 31;
     c.multiDraw = false;  // solo con extension; se dibuja rango por rango
-    c.lecturaAsincrona = v >= 30;
+    c.lecturaAsincrona = v >= 30 && GLFuncs::lecturaAsincronaDisponible();
 #else
     c.compute = v >= 43;
     c.drawIndirect = v >= 40;
     c.multiDraw = true;  // GL 1.4
-    c.lecturaAsincrona = v >= 32;
+    c.lecturaAsincrona = v >= 32 && GLFuncs::lecturaAsincronaDisponible();
 #endif
     return c;
 }

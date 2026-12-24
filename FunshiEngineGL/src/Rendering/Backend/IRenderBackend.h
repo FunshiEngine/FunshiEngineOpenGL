@@ -268,6 +268,22 @@ public:
         return kInvalidHandle;
     }
 
+    // --- Lectura asincrona del color de un render target ---------------------
+    // Empieza a copiar el color (RGBA8, `ancho` x `alto` desde la esquina de
+    // abajo a la izquierda, filas de abajo hacia arriba) a memoria sin esperar
+    // a la GPU. false si el backend no puede o todas las copias en curso
+    // siguen ocupadas (devuelve 0); si no, un numero de copia creciente. Lo
+    // usa la oclusion Hi-Z.
+    virtual std::uint64_t iniciarLecturaColor(Handle /*target*/, int /*ancho*/, int /*alto*/) {
+        return 0;
+    }
+    // Si alguna copia ya termino, deja la mas nueva en `rgba` (ancho*alto*4)
+    // con su numero en `copia` y devuelve true; nunca espera.
+    virtual bool tomarLecturaColor(std::vector<std::uint8_t>& /*rgba*/, int& /*ancho*/,
+                                   int& /*alto*/, std::uint64_t& /*copia*/) {
+        return false;
+    }
+
     // --- Objetivo de profundidad (mapa de sombras) ---------------------------
     // FBO con una textura de profundidad y sin color: el pase de sombras
     // dibuja en el la profundidad de la escena y el shader de mallas la

@@ -35,6 +35,7 @@ nlohmann::json cuadroJson(const Rendering::EstadisticasCuadro& c) {
              {{"frustum", descarte(MotivoDescarte::Frustum)},
               {"distance", descarte(MotivoDescarte::Distancia)},
               {"size", descarte(MotivoDescarte::Tamano)},
+              {"occlusion", descarte(MotivoDescarte::Oclusion)},
               {"total", c.totalDescartados()}}},
             {"instances", c.instancias},
             {"shadowPasses", c.mapasSombra},

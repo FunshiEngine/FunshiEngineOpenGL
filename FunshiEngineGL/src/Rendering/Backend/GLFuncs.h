@@ -234,6 +234,14 @@ typedef void (GLAPIENTRY* FN_VertexAttribDivisor)(GLuint, GLuint);
 typedef void (GLAPIENTRY* FN_DrawElementsInstanced)(GLenum, GLsizei, GLenum,
                                                     const void*, GLsizei);
 typedef void (GLAPIENTRY* FN_DisableVertexAttribArray)(GLuint);
+// Lectura asincrona (GL 3.2 / GLES 3.0): fences y buffers de lectura (PBO).
+// Opcionales: sin ellas no hay oclusion Hi-Z. El fence se maneja como void*
+// (GLsync es un puntero opaco) para no depender de que gl.h lo declare.
+typedef void* (GLAPIENTRY* FN_FenceSync)(GLenum, GLbitfield);
+typedef GLenum (GLAPIENTRY* FN_ClientWaitSync)(void*, GLbitfield, unsigned long long);
+typedef void (GLAPIENTRY* FN_DeleteSync)(void*);
+typedef void* (GLAPIENTRY* FN_MapBufferRange)(GLenum, GLintptr, GLsizeiptr, GLbitfield);
+typedef GLboolean (GLAPIENTRY* FN_UnmapBuffer)(GLenum);
 
 inline FN_CreateShader pfnCreateShader = nullptr;
 inline FN_ShaderSource pfnShaderSource = nullptr;
@@ -270,6 +278,11 @@ inline FN_BufferData pfnBufferData = nullptr;
 inline FN_VertexAttribDivisor pfnVertexAttribDivisor = nullptr;
 inline FN_DrawElementsInstanced pfnDrawElementsInstanced = nullptr;
 inline FN_DisableVertexAttribArray pfnDisableVertexAttribArray = nullptr;
+inline FN_FenceSync pfnFenceSync = nullptr;
+inline FN_ClientWaitSync pfnClientWaitSync = nullptr;
+inline FN_DeleteSync pfnDeleteSync = nullptr;
+inline FN_MapBufferRange pfnMapBufferRange = nullptr;
+inline FN_UnmapBuffer pfnUnmapBuffer = nullptr;
 
 // true solo si `init()` pudo resolver todas las funciones de OpenGL que el
 // backend usa. Lo consultan los renderers antes de dibujar.
@@ -322,6 +335,11 @@ inline bool init() {
     pfnVertexAttribDivisor = &glVertexAttribDivisor;
     pfnDrawElementsInstanced = &glDrawElementsInstanced;
     pfnDisableVertexAttribArray = &glDisableVertexAttribArray;
+    pfnFenceSync = reinterpret_cast<FN_FenceSync>(&glFenceSync);
+    pfnClientWaitSync = reinterpret_cast<FN_ClientWaitSync>(&glClientWaitSync);
+    pfnDeleteSync = reinterpret_cast<FN_DeleteSync>(&glDeleteSync);
+    pfnMapBufferRange = &glMapBufferRange;
+    pfnUnmapBuffer = &glUnmapBuffer;
 #else
     cargarFuncion("glCreateShader", pfnCreateShader);
     cargarFuncion("glShaderSource", pfnShaderSource);
@@ -358,6 +376,11 @@ inline bool init() {
     cargarFuncion("glVertexAttribDivisor", pfnVertexAttribDivisor);
     cargarFuncion("glDrawElementsInstanced", pfnDrawElementsInstanced);
     cargarFuncion("glDisableVertexAttribArray", pfnDisableVertexAttribArray);
+    cargarFuncion("glFenceSync", pfnFenceSync);
+    cargarFuncion("glClientWaitSync", pfnClientWaitSync);
+    cargarFuncion("glDeleteSync", pfnDeleteSync);
+    cargarFuncion("glMapBufferRange", pfnMapBufferRange);
+    cargarFuncion("glUnmapBuffer", pfnUnmapBuffer);
 #endif
 
     // Resultado de la carga: el backend esta disponible solo si se pudieron
@@ -387,6 +410,12 @@ inline bool available() { return inicializado; }
 inline bool instanciadoDisponible() {
     return inicializado && pfnVertexAttribDivisor && pfnDrawElementsInstanced &&
            pfnDisableVertexAttribArray;
+}
+
+// Lectura asincrona disponible: fences y mapeo de buffers resueltos.
+inline bool lecturaAsincronaDisponible() {
+    return inicializado && pfnFenceSync && pfnClientWaitSync && pfnDeleteSync &&
+           pfnMapBufferRange && pfnUnmapBuffer;
 }
 
 } // namespace GLFuncs

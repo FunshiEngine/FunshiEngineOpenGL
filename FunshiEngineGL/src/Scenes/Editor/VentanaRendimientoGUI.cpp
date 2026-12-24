@@ -164,7 +164,7 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendLoteEstatico).c_str(), &d.loteEstatico);
         sinEfecto();
         cambio |= ImGui::Checkbox(etiqueta(Texto::RendOclusion).c_str(), &d.oclusion);
-        sinEfecto();
+        ayuda(Texto::RendAyudaOclusion);
     }
 
     if (ImGui::CollapsingHeader(etiqueta(Texto::RendCalidad).c_str(),
