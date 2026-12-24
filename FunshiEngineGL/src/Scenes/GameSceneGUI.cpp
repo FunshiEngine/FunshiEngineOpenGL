@@ -88,9 +88,10 @@ void GameScene::GUI() {
     // donde no existe la GUI del editor.
     ImGui::EndDisabled();
     ImGui::PopStyleVar();
-    // Simulando con los paneles ocultos la barra de herramientas no se ve:
-    // los botones de simulacion quedan en su propio panel arriba del todo.
-    if (start && !menuActivo && menuBarGUI) menuBarGUI->dibujarPanelSimulacion();
+    // Simulando, los botones de simulacion se ven siempre: si la barra de
+    // herramientas no se ve (paneles ocultos con E, o Juego, donde la GUI del
+    // editor queda transparente) van en su propio panel arriba del todo.
+    if (start && menuBarGUI && alphaEditorGUI() < 0.99f) menuBarGUI->dibujarPanelSimulacion();
     pintarMenuContextualViewport();
 }
 
