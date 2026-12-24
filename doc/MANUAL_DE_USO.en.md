@@ -321,6 +321,16 @@ is treated as a drag and the object already shown in the Inspector is kept.
 Clicking an empty area of the window deselects (to paste at the root or to
 drop the selection).
 
+**Several objects:** `Shift` + click (in the tree or in the view) adds objects
+to the selection and `Ctrl` + click in the tree toggles one. With more than
+one, the Inspector shows how many there are and only the components they all
+have (no name, ID or tag, which belong to each object). What you change in a
+component applies to all of them, only in the variable you touched (for
+example, the scale does not move each one's position), and one `Ctrl+Z` undoes
+it on all of them. **Add component** adds it to all that accept it and **Remove
+component** removes it from all. What has no variable of its own (painting a
+terrain or a tilemap) only changes on the main object, and the panel says so.
+
 ---
 
 ## 4. Objects and components

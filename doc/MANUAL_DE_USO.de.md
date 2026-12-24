@@ -337,6 +337,17 @@ Taste bestätigt: Bewegt sich der Zeiger bei gedrückter Taste um mindestens
 bleibt erhalten. Ein Klick in einen leeren Bereich des Fensters hebt die
 Auswahl auf (um in die Wurzel einzufügen oder die Auswahl zu lösen).
 
+**Mehrere Objekte:** `Umschalt` + Klick (im Baum oder in der Ansicht) fügt
+Objekte zur Auswahl hinzu, `Strg` + Klick im Baum schaltet eines um. Bei mehr
+als einem zeigt der Inspektor ihre Anzahl und nur die Komponenten, die alle
+haben (ohne Name, ID und Tag, die zu jedem Objekt gehören). Was du in einer
+Komponente änderst, gilt für alle, aber nur für die Variable, die du berührt
+hast (die Skalierung verschiebt zum Beispiel nicht die Position der einzelnen),
+und ein `Strg+Z` macht es bei allen rückgängig. **Komponente hinzufügen** fügt
+sie allen hinzu, die sie zulassen, und **Komponente entfernen** entfernt sie
+bei allen. Was keine eigene Variable hat (ein Terrain oder eine Tilemap
+bemalen), ändert sich nur am Hauptobjekt, und das Panel weist darauf hin.
+
 ---
 
 ## 4. Objekte und Komponenten
