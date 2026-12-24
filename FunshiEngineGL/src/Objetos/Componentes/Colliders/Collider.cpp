@@ -31,38 +31,70 @@
 
 namespace {
 constexpr std::uint32_t kColliderMagic = 0x324C4F43;
-constexpr std::uint32_t kColliderVersion = 1;
+constexpr std::uint32_t kColliderVersion = 2;
+
+float acotarCanalColor(float v, float defecto) noexcept {
+    if (!std::isfinite(v)) return defecto;
+    if (v < 0.0f) return 0.0f;
+    if (v > 1.0f) return 1.0f;
+    return v;
+}
+}
+
+void Collider::setColor(float r, float g, float b, float a) noexcept {
+    color_[0] = acotarCanalColor(r, color_[0]);
+    color_[1] = acotarCanalColor(g, color_[1]);
+    color_[2] = acotarCanalColor(b, color_[2]);
+    color_[3] = acotarCanalColor(a, color_[3]);
+}
+
+void Collider::restablecerColor() noexcept {
+    colorPersonalizado_ = false;
+    color_[0] = 0.0f;
+    color_[1] = 1.0f;
+    color_[2] = 0.0f;
+    color_[3] = 1.0f;
 }
 
 void Collider::serializeComponent(std::ofstream* fileNamePathContentObject) {
+    // Se conserva version 1 byte-a-byte cuando no hay color personalizado
+    // para mantener retrocompatibilidad total con escenas y lectores previos.
+    const std::uint32_t version = colorPersonalizado_ ? 2u : 1u;
     fileNamePathContentObject->write(
         reinterpret_cast<const char*>(&kColliderMagic), sizeof(kColliderMagic));
     fileNamePathContentObject->write(
-        reinterpret_cast<const char*>(&kColliderVersion),
-        sizeof(kColliderVersion));
+        reinterpret_cast<const char*>(&version), sizeof(version));
     fileNamePathContentObject->write(
         reinterpret_cast<const char*>(&visibleInScene), sizeof(visibleInScene));
     fileNamePathContentObject->write(reinterpret_cast<const char*>(&radio),
                                      sizeof(float));
     transformOfDadObject->saveComponent(fileNamePathContentObject);
     myTransform->saveComponent(fileNamePathContentObject);
+    if (version >= 2u) {
+        fileNamePathContentObject->write(
+            reinterpret_cast<const char*>(&colorPersonalizado_),
+            sizeof(colorPersonalizado_));
+        fileNamePathContentObject->write(
+            reinterpret_cast<const char*>(color_), sizeof(color_));
+    }
 }
 
 void Collider::deserializeComponent(std::ifstream* fileNamePathContentObject) {
+    restablecerColor();
     const std::streampos inicio = fileNamePathContentObject->tellg();
     std::uint32_t magic = 0;
+    std::uint32_t versionLeida = 0;
     fileNamePathContentObject->read(reinterpret_cast<char*>(&magic),
                                     sizeof(magic));
     if (magic == kColliderMagic) {
-        std::uint32_t version = 0;
-        fileNamePathContentObject->read(reinterpret_cast<char*>(&version),
-                                        sizeof(version));
-        fileNamePathContentObject->read(
-            reinterpret_cast<char*>(&visibleInScene), sizeof(visibleInScene));
-        if (version != kColliderVersion) {
+        fileNamePathContentObject->read(reinterpret_cast<char*>(&versionLeida),
+                                        sizeof(versionLeida));
+        if (versionLeida < 1u || versionLeida > kColliderVersion) {
             fileNamePathContentObject->setstate(std::ios::failbit);
             return;
         }
+        fileNamePathContentObject->read(
+            reinterpret_cast<char*>(&visibleInScene), sizeof(visibleInScene));
     } else {
         fileNamePathContentObject->clear();
         fileNamePathContentObject->seekg(inicio);
@@ -72,6 +104,18 @@ void Collider::deserializeComponent(std::ifstream* fileNamePathContentObject) {
                                     sizeof(float));
     transformOfDadObject->loadComponent(fileNamePathContentObject);
     myTransform->loadComponent(fileNamePathContentObject);
+    if (versionLeida >= 2u) {
+        bool personalizado = false;
+        float rgba[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+        fileNamePathContentObject->read(
+            reinterpret_cast<char*>(&personalizado), sizeof(personalizado));
+        fileNamePathContentObject->read(
+            reinterpret_cast<char*>(rgba), sizeof(rgba));
+        if (*fileNamePathContentObject) {
+            colorPersonalizado_ = personalizado;
+            setColor(rgba[0], rgba[1], rgba[2], rgba[3]);
+        }
+    }
     // el flag de gizmo no se serializa: al cargar una escena el offset queda
     // dormido de nuevo (mismo estado por defecto que al crearlo).
     myTransform->gizmoHabilitado = false;

@@ -19,7 +19,10 @@
 #ifndef GIZMO_CONTROLLER_H
 #define GIZMO_CONTROLLER_H
 
+#include <functional>
 #include <memory>
+
+class MapaAtajosEditor;
 
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "OperacionGizmo.h"
@@ -81,6 +84,7 @@ private:
     EditorController* controlador_ = nullptr;
     SceneRegistry* registro_ = nullptr;
     SceneSelectedInterface* seleccion_ = nullptr;
+    std::function<const MapaAtajosEditor*()> proveedorAtajos_;
 
     // El puntero no es const porque los getters del Transform (getTranslatef,
     // getRotatef, getScalef) no son const en el componente.
@@ -100,6 +104,9 @@ public:
 
     // Estado del gizmo (lo persisten los proyectos / lo alternan G y el menu).
     void setGizmoOperation(OperacionGizmo operation);
+    void setProveedorAtajos(std::function<const MapaAtajosEditor*()> proveedor) {
+        proveedorAtajos_ = std::move(proveedor);
+    }
     OperacionGizmo getGizmoOperation() const noexcept { return operation_; }
     void setGizmoGlobal(bool global) noexcept { global_ = global; }
     void setViewportRect(float x, float y, float w, float h, bool enPanel,

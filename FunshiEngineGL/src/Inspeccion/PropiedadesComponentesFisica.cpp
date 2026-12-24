@@ -20,6 +20,31 @@
 
 namespace MotorInspeccion {
 
+namespace {
+
+template <typename T>
+void agregarVisualesCollider(std::vector<DefPropiedad>& props) {
+    props.push_back(propiedadBooleana<T>(
+        "visibleInScene", "Visible en la escena",
+        [](T* c) { return c->estaVisibleEnEscena(); },
+        [](T* c, bool v) { c->setVisibleEnEscena(v); }));
+    props.push_back(propiedadBooleana<T>(
+        "customColor", "Color personalizado",
+        [](T* c) { return c->tieneColorPersonalizado(); },
+        [](T* c, bool v) { c->setColorPersonalizado(v); }));
+    props.push_back(propiedadVec4<T>(
+        "color", "Color del colisionador",
+        [](T* c) -> std::array<float, 4> {
+            const float* col = c->getColor();
+            return {col[0], col[1], col[2], col[3]};
+        },
+        [](T* c, float r, float g, float b, float a) {
+            c->setColor(r, g, b, a);
+        }));
+}
+
+}  // namespace
+
 // Propiedades de cuerpo rigido y colliders.
 void CatalogoPropiedades::registrarFisica() {
     // --- RigidBody -------------------------------------------------------
@@ -111,80 +136,75 @@ void CatalogoPropiedades::registrarFisica() {
     // --- Colliders -------------------------------------------------------
     // El radio solo existe en la esfera y en el cubo: en la malla y en el
     // tilemap la forma la define la malla o el mapa, no un radio.
-    registrar("EsfereCollider", {
-        propiedadFlotanteValidado<EsfereCollider>(
-            "radius", "Radio",
-            [](EsfereCollider* c) { return c->getRadio(); },
-            [](EsfereCollider* c, float v) {
-                // Collider::setRadio ignora en silencio los radios que no son
-                // positivos: se rechaza aqui para que el error sea visible.
-                if (v <= 0.0f) return false;
-                c->setRadio(v);
-                return true;
-            }),
-        propiedadBooleana<EsfereCollider>(
-            "visibleInScene", "Visible en la escena",
-            [](EsfereCollider* c) { return c->estaVisibleEnEscena(); },
-            [](EsfereCollider* c, bool v) { c->setVisibleEnEscena(v); }),
-    });
-    registrar("CubeCollider", {
-        propiedadFlotanteValidado<CubeCollider>(
-            "radius", "Semilado del cubo",
-            [](CubeCollider* c) { return c->getRadio(); },
-            [](CubeCollider* c, float v) {
-                if (v <= 0.0f) return false;
-                c->setRadio(v);
-                return true;
-            }),
-        propiedadBooleana<CubeCollider>(
-            "visibleInScene", "Visible en la escena",
-            [](CubeCollider* c) { return c->estaVisibleEnEscena(); },
-            [](CubeCollider* c, bool v) { c->setVisibleEnEscena(v); }),
-    });
-    registrar("CapsuleCollider", {
-        propiedadFlotanteValidado<CapsuleCollider>(
-            "radius", "Radio de la capsula",
-            [](CapsuleCollider* c) { return c->getRadio(); },
-            [](CapsuleCollider* c, float v) {
-                if (v <= 0.0f) return false;
-                c->setRadio(v);
-                return true;
-            }),
-        propiedadFlotanteValidado<CapsuleCollider>(
-            "height", "Altura del cilindro",
-            [](CapsuleCollider* c) { return c->getAltura(); },
-            [](CapsuleCollider* c, float v) {
-                if (v < 0.0f) return false;
-                c->setAltura(v);
-                return true;
-            }),
-        propiedadEnumeracion<CapsuleCollider>(
-            "axis", "Eje", {"X", "Y", "Z"},
-            [](CapsuleCollider* c) { return c->getEje(); },
-            [](CapsuleCollider* c, int v) { c->setEje(v); }),
-        propiedadBooleana<CapsuleCollider>(
-            "visibleInScene", "Visible en la escena",
-            [](CapsuleCollider* c) { return c->estaVisibleEnEscena(); },
-            [](CapsuleCollider* c, bool v) { c->setVisibleEnEscena(v); }),
-    });
-    registrar("MallaCollider", {
-        propiedadBooleana<MallaCollider>(
-            "visibleInScene", "Visible en la escena",
-            [](MallaCollider* c) { return c->estaVisibleEnEscena(); },
-            [](MallaCollider* c, bool v) { c->setVisibleEnEscena(v); }),
-    });
-    registrar("TilemapCollider", {
-        propiedadBooleana<TilemapCollider>(
-            "visibleInScene", "Visible en la escena",
-            [](TilemapCollider* c) { return c->estaVisibleEnEscena(); },
-            [](TilemapCollider* c, bool v) { c->setVisibleEnEscena(v); }),
-    });
-    registrar("TerrenoCollider", {
-        propiedadBooleana<TerrenoCollider>(
-            "visibleInScene", "Visible en la escena",
-            [](TerrenoCollider* c) { return c->estaVisibleEnEscena(); },
-            [](TerrenoCollider* c, bool v) { c->setVisibleEnEscena(v); }),
-    });
+    {
+        std::vector<DefPropiedad> props = {
+            propiedadFlotanteValidado<EsfereCollider>(
+                "radius", "Radio",
+                [](EsfereCollider* c) { return c->getRadio(); },
+                [](EsfereCollider* c, float v) {
+                    if (v <= 0.0f) return false;
+                    c->setRadio(v);
+                    return true;
+                }),
+        };
+        agregarVisualesCollider<EsfereCollider>(props);
+        registrar("EsfereCollider", std::move(props));
+    }
+    {
+        std::vector<DefPropiedad> props = {
+            propiedadFlotanteValidado<CubeCollider>(
+                "radius", "Semilado del cubo",
+                [](CubeCollider* c) { return c->getRadio(); },
+                [](CubeCollider* c, float v) {
+                    if (v <= 0.0f) return false;
+                    c->setRadio(v);
+                    return true;
+                }),
+        };
+        agregarVisualesCollider<CubeCollider>(props);
+        registrar("CubeCollider", std::move(props));
+    }
+    {
+        std::vector<DefPropiedad> props = {
+            propiedadFlotanteValidado<CapsuleCollider>(
+                "radius", "Radio de la capsula",
+                [](CapsuleCollider* c) { return c->getRadio(); },
+                [](CapsuleCollider* c, float v) {
+                    if (v <= 0.0f) return false;
+                    c->setRadio(v);
+                    return true;
+                }),
+            propiedadFlotanteValidado<CapsuleCollider>(
+                "height", "Altura del cilindro",
+                [](CapsuleCollider* c) { return c->getAltura(); },
+                [](CapsuleCollider* c, float v) {
+                    if (v < 0.0f) return false;
+                    c->setAltura(v);
+                    return true;
+                }),
+            propiedadEnumeracion<CapsuleCollider>(
+                "axis", "Eje", {"X", "Y", "Z"},
+                [](CapsuleCollider* c) { return c->getEje(); },
+                [](CapsuleCollider* c, int v) { c->setEje(v); }),
+        };
+        agregarVisualesCollider<CapsuleCollider>(props);
+        registrar("CapsuleCollider", std::move(props));
+    }
+    {
+        std::vector<DefPropiedad> props;
+        agregarVisualesCollider<MallaCollider>(props);
+        registrar("MallaCollider", std::move(props));
+    }
+    {
+        std::vector<DefPropiedad> props;
+        agregarVisualesCollider<TilemapCollider>(props);
+        registrar("TilemapCollider", std::move(props));
+    }
+    {
+        std::vector<DefPropiedad> props;
+        agregarVisualesCollider<TerrenoCollider>(props);
+        registrar("TerrenoCollider", std::move(props));
+    }
 }
 
 }  // namespace MotorInspeccion

@@ -58,25 +58,32 @@ void SceneObjectTree::bindScene(SceneRegistry* value, EditorController* controll
                     objetoSeleccionPendiente = nullptr;
                 if (coincide(objetoBajoMouseAlSoltar_))
                     objetoBajoMouseAlSoltar_ = nullptr;
+                auto purgarVector = [&](std::vector<GameObject*>& vec) {
+                    vec.erase(std::remove_if(vec.begin(), vec.end(),
+                                             [&](const GameObject* p) { return coincide(p); }),
+                              vec.end());
+                };
                 if (coincide(anclaSeleccion_)) anclaSeleccion_ = nullptr;
-                if (coincide(objetoAEliminar)) objetoAEliminar = nullptr;
+                purgarVector(objetosAEliminar_);
                 if (coincide(objetoAReParentar)) objetoAReParentar = nullptr;
                 if (coincide(objetoPadreNuevo)) objetoPadreNuevo = nullptr;
                 if (coincide(objetoDestinoArchivo_))
                     objetoDestinoArchivo_ = nullptr;
                 if (coincide(padreCreacionPendiente_))
                     padreCreacionPendiente_ = nullptr;
-                if (coincide(objetoADesanidar)) objetoADesanidar = nullptr;
+                purgarVector(objetosADesanidar_);
+                purgarVector(objetosEnDialogoEliminar_);
                 if (coincide(objetoEnDialogo)) {
                     objetoEnDialogo = nullptr;
-                    dialogoActivo = DialogoTipo::Ninguno;
+                    if (dialogoActivo != DialogoTipo::Eliminar ||
+                        objetosEnDialogoEliminar_.empty()) {
+                        dialogoActivo = DialogoTipo::Ninguno;
+                    }
                 }
-                if (coincide(objetoCopiado)) {
-                    objetoCopiado = nullptr;
-                    cortePendiente = false;
-                }
-                if (coincide(objetoAPegar) || coincide(padreDePegado)) {
-                    objetoAPegar = nullptr;
+                purgarVector(objetosCopiados_);
+                if (objetosCopiados_.empty()) cortePendiente = false;
+                purgarVector(objetosAPegar_);
+                if (coincide(padreDePegado)) {
                     padreDePegado = nullptr;
                 }
                 if (coincide(objetoDestinoComponente_) ||
@@ -157,15 +164,17 @@ void SceneObjectTree::resetState(bool limpiarNodosAbiertos) {
     anclaSeleccion_ = nullptr;
     seleccionConShiftPendiente_ = false;
     seleccionConCtrlPendiente_ = false;
+    seleccionConAltPendiente_ = false;
     ordenVisible_.clear();
-    objetoAEliminar = nullptr;
+    objetosAEliminar_.clear();
     objetoAReParentar = nullptr;
     objetoPadreNuevo = nullptr;
-    objetoADesanidar = nullptr;
-    objetoCopiado = nullptr;
+    objetosADesanidar_.clear();
+    objetosCopiados_.clear();
     cortePendiente = false;
-    objetoAPegar = nullptr;
+    objetosAPegar_.clear();
     padreDePegado = nullptr;
+    objetosEnDialogoEliminar_.clear();
     origenObjetoComponente_ = -1;
     componenteSoltado_ = nullptr;
     objetoDestinoComponente_ = nullptr;
@@ -212,7 +221,23 @@ void SceneObjectTree::draw() {
             objetoSeleccionPendiente = nullptr;
         } else if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
             if (objetoBajoMouseAlSoltar_ == objetoSeleccionPendiente && editor) {
-                if (seleccionConShiftPendiente_) {
+                const MapaAtajosEditor* mapa =
+                    proveedorAtajos_ ? proveedorAtajos_() : nullptr;
+                const bool alternarNoContinuo =
+                    mapa ? mapa->coincideModificadores(
+                               AccionEditor::SeleccionMultipleAlternar,
+                               seleccionConCtrlPendiente_,
+                               seleccionConShiftPendiente_,
+                               seleccionConAltPendiente_)
+                         : (seleccionConCtrlPendiente_ &&
+                            seleccionConShiftPendiente_ &&
+                            !seleccionConAltPendiente_);
+                if (alternarNoContinuo) {
+                    editor->alternarSeleccion(objetoSeleccionPendiente);
+                    anclaSeleccion_ = objetoSeleccionPendiente;
+                } else if (seleccionConShiftPendiente_ &&
+                           !seleccionConCtrlPendiente_ &&
+                           !seleccionConAltPendiente_) {
                     GameObject* ancla =
                         (anclaSeleccion_ && scene && scene->contains(anclaSeleccion_))
                             ? anclaSeleccion_
@@ -225,9 +250,6 @@ void SceneObjectTree::draw() {
                         editor->agregarASeleccion(objetoSeleccionPendiente);
                     }
                     if (!anclaSeleccion_) anclaSeleccion_ = objetoSeleccionPendiente;
-                } else if (seleccionConCtrlPendiente_) {
-                    editor->alternarSeleccion(objetoSeleccionPendiente);
-                    anclaSeleccion_ = objetoSeleccionPendiente;
                 } else {
                     editor->selectObject(objetoSeleccionPendiente);
                     anclaSeleccion_ = objetoSeleccionPendiente;
@@ -236,6 +258,7 @@ void SceneObjectTree::draw() {
             objetoSeleccionPendiente = nullptr;
             seleccionConShiftPendiente_ = false;
             seleccionConCtrlPendiente_ = false;
+            seleccionConAltPendiente_ = false;
         }
     }
     applyDeferredOperations();
@@ -311,10 +334,14 @@ void SceneObjectTree::dibujarFilaEscena() {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_NODE")) {
             GameObject* arrastrado = nullptr;
             std::memcpy(&arrastrado, payload->Data, sizeof(arrastrado));
-            if (arrastrado && arrastrado != raiz &&
-                arrastrado->getParentEntity() != raiz) {
-                objetoAReParentar = arrastrado;
-                objetoPadreNuevo = raiz;
+            if (arrastrado && arrastrado != raiz) {
+                const bool esGrupoSeleccionado =
+                    editor && editor->cantidadSeleccion() > 1 &&
+                    editor->estaSeleccionado(arrastrado);
+                if (esGrupoSeleccionado || arrastrado->getParentEntity() != raiz) {
+                    objetoAReParentar = arrastrado;
+                    objetoPadreNuevo = raiz;
+                }
             }
         }
         ImGui::EndDragDropTarget();
@@ -405,6 +432,7 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
         posicionInicioSeleccion = ImGui::GetIO().MousePos;
         seleccionConShiftPendiente_ = ImGui::GetIO().KeyShift;
         seleccionConCtrlPendiente_ = ImGui::GetIO().KeyCtrl;
+        seleccionConAltPendiente_ = ImGui::GetIO().KeyAlt;
     }
     if (hovered && ImGui::IsMouseReleased(ImGuiMouseButton_Left))
         objetoBajoMouseAlSoltar_ = object;
@@ -444,13 +472,23 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
                 std::snprintf(bufferDialogo, sizeof(bufferDialogo), "%s", object->inputName);
                 dialogoRecienAbierto = true;
             }
-            // Desanidar a raiz: solo si cuelga de un padre intermedio (un hijo
-            // directo de la raiz ya esta al nivel superior).
-            if (esCandidatoADesanidar(object, scene ? scene->getRoot() : nullptr)) {
+            // Desanidar a raiz: si pertenece a una seleccion multiple, ofrece
+            // desanidar todos los candidatos del grupo; si no, solo este objeto.
+            GameObject* raizEscena = scene ? scene->getRoot() : nullptr;
+            std::vector<GameObject*> candidatosDesanidar;
+            if (editor && editor->cantidadSeleccion() > 1 &&
+                editor->estaSeleccionado(object)) {
+                for (GameObject* sel : editor->seleccionSinDescendientes()) {
+                    if (esCandidatoADesanidar(sel, raizEscena)) {
+                        candidatosDesanidar.push_back(sel);
+                    }
+                }
+            } else if (esCandidatoADesanidar(object, raizEscena)) {
+                candidatosDesanidar.push_back(object);
+            }
+            if (!candidatosDesanidar.empty()) {
                 if (ImGui::MenuItem(Localizacion::etiqueta(Texto::DesanidarARaiz).c_str())) {
-                    // Diferido: mutar el arbol tras el recorrido para no invalidar
-                    // iteradores (patron igual que objetoAReParentar).
-                    objetoADesanidar = object;
+                    objetosADesanidar_ = std::move(candidatosDesanidar);
                 }
             }
             if (ImGui::MenuItem(Localizacion::etiqueta(Texto::CrearPrefab).c_str())) {
@@ -462,6 +500,12 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
             if (ImGui::MenuItem(Localizacion::etiqueta(Texto::Eliminar).c_str())) {
                 dialogoActivo = DialogoTipo::Eliminar;
                 objetoEnDialogo = object;
+                if (editor && editor->cantidadSeleccion() > 1 &&
+                    editor->estaSeleccionado(object)) {
+                    objetosEnDialogoEliminar_ = editor->seleccionSinDescendientes();
+                } else {
+                    objetosEnDialogoEliminar_ = {object};
+                }
                 dialogoRecienAbierto = true;
             }
             ImGui::EndPopup();
@@ -472,7 +516,14 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
         GameObject* draggable = object;
         ImGui::SetDragDropPayload("ENTITY_NODE", &draggable,
                                   sizeof(draggable));
-        ImGui::Text(Localizacion::tr(Texto::Moviendo), etiqueta.c_str());
+        if (editor && editor->cantidadSeleccion() > 1 &&
+            editor->estaSeleccionado(object)) {
+            const std::size_t nGrupo = editor->seleccionSinDescendientes().size();
+            const std::string resumen = std::to_string(nGrupo) + " objetos";
+            ImGui::Text(Localizacion::tr(Texto::Moviendo), resumen.c_str());
+        } else {
+            ImGui::Text(Localizacion::tr(Texto::Moviendo), etiqueta.c_str());
+        }
         ImGui::EndDragDropSource();
     }
     if (ImGui::BeginDragDropTarget()) {

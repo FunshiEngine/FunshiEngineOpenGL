@@ -33,6 +33,7 @@ class EditorController;
 class EventBus;
 class IconosGUI;
 class CatalogoIconos;
+class MapaAtajosEditor;
 
 /**
  * Widget reutilizable que dibuja la jerarquia de la escena: una fila por
@@ -65,6 +66,9 @@ public:
     }
     // Icono de cada fila segun el componente principal del objeto.
     void setResolutorIconos(const CatalogoIconos* resolutor);
+    void setProveedorAtajos(std::function<const MapaAtajosEditor*()> proveedor) {
+        proveedorAtajos_ = std::move(proveedor);
+    }
     // Texto del buscador: muestra los objetos cuyo nombre lo contiene y sus
     // padres (abiertos), y oculta el resto. nullptr o "" muestra todo.
     void setFiltro(const char* filtro);
@@ -125,10 +129,12 @@ private:
     GameObject* anclaSeleccion_ = nullptr;
     bool seleccionConShiftPendiente_ = false;
     bool seleccionConCtrlPendiente_ = false;
+    bool seleccionConAltPendiente_ = false;
+    std::function<const MapaAtajosEditor*()> proveedorAtajos_;
     std::vector<GameObject*> ordenVisible_;
     // Operaciones diferidas: esperan al final del recorrido para mutar el
     // arbol con seguridad.
-    GameObject* objetoAEliminar = nullptr;
+    std::vector<GameObject*> objetosAEliminar_;
     GameObject* objetoAReParentar = nullptr;
     GameObject* objetoPadreNuevo = nullptr;
     // Archivo del explorador soltado sobre una fila (diferido como el resto).
@@ -138,12 +144,12 @@ private:
     int origenObjetoComponente_ = -1;
     Component* componenteSoltado_ = nullptr;
     GameObject* objetoDestinoComponente_ = nullptr;
-    // Portapapeles de copiar/pegar (Ctrl+C/X/V): no es dueño, solo observa.
-    // Pegar varias veces el mismo objeto conserva el portapapeles; cortar lo
-    // vacia al pegar (es mover). El pegado tambien es diferido.
-    GameObject* objetoCopiado = nullptr;
+    // Portapapeles de copiar/pegar (Ctrl+C/X/V): soporta uno o varios objetos
+    // raiz (sin descendientes duplicados). Pegar conserva el portapapeles;
+    // cortar lo vacia al pegar y agrupa la operacion en un solo ComandoAgrupado.
+    std::vector<GameObject*> objetosCopiados_;
     bool cortePendiente = false;
-    GameObject* objetoAPegar = nullptr;
+    std::vector<GameObject*> objetosAPegar_;
     GameObject* padreDePegado = nullptr;
     // Creacion diferida desde el menu contextual de la escena o de un objeto:
     // se ejecuta al terminar el recorrido del arbol para no invalidar iteradores.
@@ -152,8 +158,8 @@ private:
     bool crearUiPendiente_ = false;
     MenuCrearInterfaz::ElementoUI elementoUiPendiente_ =
         MenuCrearInterfaz::ElementoUI::Canvas;
-    // Desanidar a raiz diferido: el objeto a mover a la raiz.
-    GameObject* objetoADesanidar = nullptr;
+    // Desanidar a raiz diferido: uno o varios objetos a mover a la raiz.
+    std::vector<GameObject*> objetosADesanidar_;
 
     // Estado de dialogos modales (click derecho -> Cambiar ID / Renombrar / Eliminar).
     std::function<std::string()> nombreEscena_;
@@ -162,6 +168,7 @@ private:
     enum class DialogoTipo { Ninguno, CambiarID, Renombrar, Eliminar, CrearPrefab, VaciarEscena };
     DialogoTipo dialogoActivo = DialogoTipo::Ninguno;
     GameObject* objetoEnDialogo = nullptr;
+    std::vector<GameObject*> objetosEnDialogoEliminar_;
     char bufferDialogo[256] = "";
     bool dialogoRecienAbierto = false; // para abrir el popup solo la primera vez
 };

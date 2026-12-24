@@ -102,6 +102,7 @@ TEXTO(SkyboxPresetEstudio, "Estudio 3D")
 TEXTO(ColorCieloSuperior, "Color de la parte superior del cielo")
 TEXTO(ColorCieloInferior, "Color de la parte inferior del cielo")
 TEXTO(ColorCollider, "Color del colisionador")
+TEXTO(ColorPersonalizadoCollider, "Color personalizado")
 TEXTO(AyudaBN,
       "El modo blanco y negro desatura toda la interfaz (incluido el\nacento) y usa blanco/negro "
       "en el fondo y la grilla del viewport\nsegún el tema claro u oscuro.")
@@ -1074,6 +1075,7 @@ TEXTO(SkyboxPresetEstudio, "3D Studio")
 TEXTO(ColorCieloSuperior, "Sky top color")
 TEXTO(ColorCieloInferior, "Sky bottom color")
 TEXTO(ColorCollider, "Collider color")
+TEXTO(ColorPersonalizadoCollider, "Custom color")
 TEXTO(AyudaBN,
       "Black & white mode desaturates the whole UI (accent included) and\n"
       "uses black/white for the background and viewport grid according\n"
@@ -2046,6 +2048,7 @@ TEXTO(SkyboxPresetEstudio, "Estúdio 3D")
 TEXTO(ColorCieloSuperior, "Cor da parte superior do céu")
 TEXTO(ColorCieloInferior, "Cor da parte inferior do céu")
 TEXTO(ColorCollider, "Cor do colisor")
+TEXTO(ColorPersonalizadoCollider, "Cor personalizada")
 TEXTO(AyudaBN,
       "O modo preto e branco dessatura toda a interface (incluindo o\ndestaque) e usa "
       "branco/preto no fundo e na grade do viewport\nde acordo com o tema claro ou escuro.")
@@ -3018,6 +3021,7 @@ TEXTO(SkyboxPresetEstudio, "Студия 3D")
 TEXTO(ColorCieloSuperior, "Цвет верхней части неба")
 TEXTO(ColorCieloInferior, "Цвет нижней части неба")
 TEXTO(ColorCollider, "Цвет коллайдера")
+TEXTO(ColorPersonalizadoCollider, "Свой цвет")
 TEXTO(AyudaBN,
       "Чёрно-белый режим обесцвечивает весь интерфейс (включая\nакцент) и делает фон и сетку "
       "вьюпорта белыми или чёрными\nв зависимости от светлой или тёмной темы.")
@@ -3990,6 +3994,7 @@ TEXTO(SkyboxPresetEstudio, "3D-Studio")
 TEXTO(ColorCieloSuperior, "Farbe des oberen Himmels")
 TEXTO(ColorCieloInferior, "Farbe des unteren Himmels")
 TEXTO(ColorCollider, "Collider-Farbe")
+TEXTO(ColorPersonalizadoCollider, "Eigene Farbe")
 TEXTO(AyudaBN,
       "Der Schwarzweißmodus entsättigt die gesamte Oberfläche (auch\nden Akzent) und nutzt "
       "Weiß/Schwarz für Hintergrund und Raster\ndes Viewports, je nach hellem oder dunklem Design.")
@@ -4965,6 +4970,7 @@ TEXTO(SkyboxPresetEstudio, "3D スタジオ")
 TEXTO(ColorCieloSuperior, "空の上部の色")
 TEXTO(ColorCieloInferior, "空の下部の色")
 TEXTO(ColorCollider, "コライダーの色")
+TEXTO(ColorPersonalizadoCollider, "カスタム色")
 TEXTO(AyudaBN, "白黒モードは UI 全体（アクセントを含む）の彩度を落とし、\nライトテーマかダークテーマかに応じて、ビューポートの背景と\nグリッドを白または黒にします。")
 TEXTO(SeccionColoresInterfaz, "インターフェースの色")
 TEXTO(SeccionColoresEstado, "状態の色")

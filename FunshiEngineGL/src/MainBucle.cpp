@@ -138,6 +138,13 @@ void ejecutarBucle(ContextoEditor& c) {
             }
             scene->setMenuActivo(false);
         }
+        if (orquestadorDeGUI.consumirSolicitudMostrarEditor() && !modoJuegoExportado) {
+            if (managerOfGUI->espacioActivo() != EspacioTrabajoEditor::Escena) {
+                managerOfGUI->setEspacioActivo(EspacioTrabajoEditor::Escena);
+            }
+            scene->habilitarEditorInmediato();
+            input->descartarDeltaLook();
+        }
         input->aplicarModoCursor(window);
         if (orquestadorDeGUI.consumirSolicitudReset())
             scene->solicitarResetSimulacion();
