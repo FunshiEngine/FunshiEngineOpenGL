@@ -114,7 +114,7 @@ consola; la salida tambien va al log.
 | `F5` / `F6` / `F7` | Simular / pausar-reanudar / detener la simulacion |
 | `Ctrl+S` | Guardar el proyecto en caliente |
 | `Ctrl+Z` / `Ctrl+Y` | Deshacer / rehacer |
-| `Escape` | En play: detener la simulacion. En edicion: volver al menu principal |
+| `Escape` | En play: llega al juego, no detiene la simulacion (se detiene con `F7` o con el panel de simulacion). En edicion: volver al menu principal |
 
 El modo del gizmo (Local/Global) tambien se elige en el menu **"Gizmo"** de la
 barra superior del editor, y se persiste por proyecto.

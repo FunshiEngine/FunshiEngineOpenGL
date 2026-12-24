@@ -81,8 +81,10 @@ cmake --build FunshiEngineGL/build -j$(nproc)
    assets e as configurações desse projeto (irreversível). Se você excluir o
    projeto aberto, o motor volta ao estado "sem projeto".
 2. Navegue pela cena com `W`/`A`/`S`/`D`, `Espaço`/`Shift` e o mouse (navegação FPS).
-   `E` oculta os painéis; `Escape` volta ao menu durante a edição e encerra a
-   simulação em Depuração ou Jogo.
+   `E` oculta os painéis; `Escape` volta ao menu durante a edição. Em Depuração ou
+   Jogo, o `Escape` é do jogo (por exemplo, para abrir a pausa dele) e não
+   encerra a simulação: encerre-a com o botão do painel de simulação, no topo,
+   ou com `F7`.
 
 ---
 
@@ -301,7 +303,7 @@ OpenGL ES (Android), que não consegue desenhar arestas.
 | `Ctrl+Y` | Refazer a ação desfeita |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar / recortar / colar o objeto selecionado da hierarquia (veja a seção 4) |
 | `Ctrl+D` | Excluir o objeto selecionado sem diálogo de confirmação (recupera-se com `Ctrl+Z`) |
-| `Escape` | Durante Depuração ou Jogo: encerrar e restaurar a cena ao estado anterior ao início. Na edição: voltar ao menu; no menu: não faz nada. Com um menu ou uma janela pop-up aberta, só a fecha |
+| `Escape` | Durante Depuração ou Jogo: vai para o jogo e não encerra a simulação (encerre com `F7` ou com o painel de simulação). Na edição: voltar ao menu; no menu: não faz nada. Com um menu ou uma janela pop-up aberta, só a fecha |
 | `1` / `T` | Gizmo: translação (desliga a guia de eixo) |
 | `2` / `R` | Gizmo: rotação (desliga a guia de eixo) |
 | `3` / `U` | Gizmo: escala (o `Y` sozinho é usado pela guia de eixo; desliga a guia) |

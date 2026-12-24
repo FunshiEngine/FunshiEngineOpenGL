@@ -82,8 +82,10 @@ cmake --build FunshiEngineGL/build -j$(nproc)
    escena, los assets y la configuracion de ese proyecto (irreversible). Si
    eliminabas el proyecto abierto, el motor vuelve al estado "sin proyecto".
 2. Navega la escena con `W`/`A`/`S`/`D`, `Espacio`/`Shift` y el mouse (nav FPS).
-   `E` oculta los paneles; `Escape` vuelve al menu desde edicion y termina la
-   simulacion desde Depuración o Juego.
+   `E` oculta los paneles; `Escape` vuelve al menu desde edicion. Durante
+   Depuración o Juego, `Escape` es del juego (por ejemplo, para abrir su pausa)
+   y no corta la simulacion: se termina con el boton del panel de simulacion,
+   arriba de todo, o con `F7`.
 
 ---
 
@@ -306,7 +308,7 @@ puede dibujar aristas.
 | `Ctrl+Y` | Rehacer accion deshecha (redo) |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar / cortar / pegar el objeto seleccionado de la jerarquia (ver seccion 4) |
 | `Ctrl+D` | Borrar el objeto seleccionado sin dialogo de confirmacion (se recupera con `Ctrl+Z`) |
-| `Escape` | Durante Depuracion o Juego: terminar y restaurar la escena al estado previo al inicio. En edicion: volver al menu; en el menu: no hace nada. Con un menu o una ventana emergente abierta, solo la cierra |
+| `Escape` | Durante Depuracion o Juego: llega al juego y no corta la simulacion (se termina con `F7` o con el panel de simulacion). En edicion: volver al menu; en el menu: no hace nada. Con un menu o una ventana emergente abierta, solo la cierra |
 | `1` / `T` | Gizmo: traslacion (apaga la guia de eje) |
 | `2` / `R` | Gizmo: rotacion (apaga la guia de eje) |
 | `3` / `U` | Gizmo: escala (la `Y` suelta la tomo la guia de eje; apaga la guia) |

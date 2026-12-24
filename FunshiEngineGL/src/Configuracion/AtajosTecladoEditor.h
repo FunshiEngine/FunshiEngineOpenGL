@@ -223,7 +223,7 @@ public:
             {AccionEditor::SeleccionMultipleAlternar, "seleccionMultipleAlternar", "Seleccion multiple: agregar/quitar (clic)", CategoriaAtajoEditor::Edicion, "", true, true, false, false, true},
 
             {AccionEditor::AlternarInterfazEditor, "alternarInterfazEditor", "Mostrar/ocultar paneles del editor", CategoriaAtajoEditor::Interfaz, "E", false, false, false, false},
-            {AccionEditor::VolverMenuODetener, "volverMenuODetener", "Menu principal / detener play", CategoriaAtajoEditor::Interfaz, "ESCAPE", false, false, false, false},
+            {AccionEditor::VolverMenuODetener, "volverMenuODetener", "Menu principal (desde edicion)", CategoriaAtajoEditor::Interfaz, "ESCAPE", false, false, false, false},
 
             {AccionEditor::SimulacionIniciar, "simulacionIniciar", "Iniciar depuracion (Play)", CategoriaAtajoEditor::Simulacion, "F5", false, false, false, false},
             {AccionEditor::SimulacionPausar, "simulacionPausar", "Pausar simulacion", CategoriaAtajoEditor::Simulacion, "F6", false, false, false, false},
