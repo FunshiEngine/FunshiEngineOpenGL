@@ -77,15 +77,29 @@ Carpeta* buscarPreOrden(ArbolEnlazado<File*>* arbol,
 FileManager::FileManager(const std::string& pathProyect, const std::string& rootName)
     : pathProyect(pathProyect),
       rootName(rootName.empty() ? "FunshiEngine-DATA" : rootName),
+      displayRootName(this->rootName),
       gestor(new GestorDeArchivos(pathProyect, this->rootName)),
       vigilante(pathProyect.empty() ? nullptr : new FileSystemWatcher(pathProyect)) {}
 
 FileManager::~FileManager() = default;
 
-void FileManager::setProyecto(const std::string& nuevoPath, const std::string& nuevoRootName) {
-    if (pathProyect == nuevoPath && rootName == nuevoRootName) return;
+void FileManager::setProyecto(const std::string& nuevoPath, const std::string& nuevoRootName,
+                              const std::string& nuevoNombreVisible) {
+    const std::string raizNormalizada =
+        nuevoRootName.empty() ? std::string("FunshiEngine-DATA") : nuevoRootName;
+    const std::string visibleNormalizado =
+        nuevoNombreVisible.empty() ? raizNormalizada : nuevoNombreVisible;
+    if (pathProyect == nuevoPath && rootName == raizNormalizada &&
+        displayRootName == visibleNormalizado) {
+        return;
+    }
+    if (pathProyect == nuevoPath && rootName == raizNormalizada) {
+        displayRootName = visibleNormalizado;
+        return;
+    }
     pathProyect = nuevoPath;
-    rootName = nuevoRootName.empty() ? "FunshiEngine-DATA" : nuevoRootName;
+    rootName = raizNormalizada;
+    displayRootName = visibleNormalizado;
     if (pathProyect.empty()) {
         vigilante.reset();
     } else {

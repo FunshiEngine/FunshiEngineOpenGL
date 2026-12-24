@@ -131,6 +131,18 @@ void seccion29(const fs::path& base) {
     CHECK(ef[0] == 0.0f && ef[1] == 0.0f && ef[2] == 0.0f && ef[3] == 0.8f,
           "en B/N claro colorColliderEfectivo es negro conservando alpha");
 
+    // Color personalizado por componente: prevalece en modo normal y respeta B/N.
+    const float propio[4] = {0.9f, 0.3f, 0.1f, 0.6f};
+    ap.blancoYNegro = false;
+    AparienciaUtil::colorColliderEfectivo(ap, true, propio, ef);
+    CHECK(ef[0] == 0.9f && ef[1] == 0.3f && ef[2] == 0.1f && ef[3] == 0.6f,
+          "en modo normal el color personalizado del collider reemplaza al global");
+    ap.blancoYNegro = true;
+    ap.temaClaro = false;
+    AparienciaUtil::colorColliderEfectivo(ap, true, propio, ef);
+    CHECK(ef[0] == 1.0f && ef[1] == 1.0f && ef[2] == 1.0f && ef[3] == 0.6f,
+          "en B/N oscuro el color propio se fuerza a blanco conservando su alpha");
+
     ap.blancoYNegro = false;
     const std::string ruta = (base / "color_collider.json").string();
     ConfigPersistence::General g;

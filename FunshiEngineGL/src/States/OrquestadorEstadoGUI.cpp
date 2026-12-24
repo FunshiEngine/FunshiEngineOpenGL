@@ -36,19 +36,21 @@ OrquestadorEstadoGUI::OrquestadorEstadoGUI(ApplicationStateMachine* maquina) noe
 // Reglas por estado:
 //  - MainMenu: no hay nada que abandonar.
 //  - Editing: vuelve al menu principal.
-//  - Debugging y Playing: termina la simulacion y vuelve al editor. El cierre
-//    conserva la escena en Depuracion y restaura el baseline en Juego.
+//  - Debugging y Playing: termina la simulacion, restaura la escena previa y
+//    vuelve al editor habilitando inmediatamente su interfaz.
 void OrquestadorEstadoGUI::manejarTeclaEscape() noexcept
 {
     if (enSimulacion()) {
-        // Misma regla que F7: cortar la simulacion y dejar la pausa limpia
-        // para el proximo play.
+        // Misma regla que F7: cortar la simulacion, limpiar pausa y mostrar
+        // nuevamente el editor para evitar percepcion de bloqueo.
         simulacionPausada_ = false;
         solicitudOcultarEditor_ = false;
+        solicitudMostrarEditor_ = true;
         maquina->transitionTo(ApplicationState::Editing);
         return;
     }
     if (maquina->is(ApplicationState::Editing)) {
+        solicitudMostrarEditor_ = false;
         maquina->transitionTo(ApplicationState::MainMenu);
     }
 }
@@ -89,6 +91,7 @@ void OrquestadorEstadoGUI::manejarTeclaSimulacion(TeclaSimulacion tecla) noexcep
             if (maquina->is(ApplicationState::Editing)) {
                 simulacionPausada_ = false;
                 solicitudOcultarEditor_ = true;
+                solicitudMostrarEditor_ = false;
                 maquina->transitionTo(ApplicationState::Debugging);
             }
             break;
@@ -96,6 +99,7 @@ void OrquestadorEstadoGUI::manejarTeclaSimulacion(TeclaSimulacion tecla) noexcep
             if (maquina->is(ApplicationState::Editing)) {
                 simulacionPausada_ = false;
                 solicitudOcultarEditor_ = true;
+                solicitudMostrarEditor_ = false;
                 maquina->transitionTo(ApplicationState::Playing);
             }
             break;
@@ -108,6 +112,7 @@ void OrquestadorEstadoGUI::manejarTeclaSimulacion(TeclaSimulacion tecla) noexcep
             if (enSimulacion()) {
                 simulacionPausada_ = false;
                 solicitudOcultarEditor_ = false;
+                solicitudMostrarEditor_ = true;
                 maquina->transitionTo(ApplicationState::Editing);
             }
             break;
@@ -148,6 +153,13 @@ bool OrquestadorEstadoGUI::consumirSolicitudOcultarEditor() noexcept
 {
     const bool solicitada = solicitudOcultarEditor_;
     solicitudOcultarEditor_ = false;
+    return solicitada;
+}
+
+bool OrquestadorEstadoGUI::consumirSolicitudMostrarEditor() noexcept
+{
+    const bool solicitada = solicitudMostrarEditor_;
+    solicitudMostrarEditor_ = false;
     return solicitada;
 }
 

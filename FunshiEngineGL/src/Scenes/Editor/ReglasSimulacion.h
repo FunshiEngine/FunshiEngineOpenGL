@@ -22,14 +22,14 @@
 // Reglas puras del ciclo de vida de la simulacion (Juego vs Depuracion).
 namespace ReglasSimulacion {
 
-// Decide si al detener la simulacion corresponde restaurar el snapshot previo:
-// - Modo Juego: siempre se descartan los cambios y se restaura el baseline.
-// - Modo Depuracion: se conservan las ediciones del usuario, salvo que durante
-//   la simulacion un script haya cambiado a otra escena (para no sobrescribir
-//   la escena equivocada al guardar).
+// Decide si al detener la simulacion corresponde restaurar el snapshot previo.
+// Tanto en Modo Juego como en Modo Depuracion se restaura el estado previo al
+// inicio de la simulacion para devolver todos los objetos a su lugar original.
 inline bool debeRestaurarSnapshotAlDetener(bool eraModoJuego,
                                            bool cambioDeEscena) noexcept {
-    return eraModoJuego || cambioDeEscena;
+    (void)eraModoJuego;
+    (void)cambioDeEscena;
+    return true;
 }
 
 }  // namespace ReglasSimulacion

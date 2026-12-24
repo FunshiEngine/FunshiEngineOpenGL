@@ -120,6 +120,7 @@ private:
     void menuCarpeta(Carpeta* carpeta);
     void destinoSoltar(Carpeta* carpeta);
     void dibujarMenuCrear();
+    std::string etiquetaCarpeta(Carpeta* carpeta) const;
 };
 
 #endif

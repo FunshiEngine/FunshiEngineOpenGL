@@ -101,7 +101,7 @@ void SceneObjectTree::dibujarDialogosModales() {
         }
     }
 
-    // Dialogo Eliminar
+    // Dialogo Eliminar (soporta 1 objeto o seleccion multiple en grupo)
     if (dialogoActivo == DialogoTipo::Eliminar) {
         if (dialogoRecienAbierto) {
             ImGui::OpenPopup("###DialogoEliminar");
@@ -110,24 +110,34 @@ void SceneObjectTree::dibujarDialogosModales() {
         if (ImGui::BeginPopupModal(
                 Localizacion::etiqueta(Texto::DialogoEliminar, "###DialogoEliminar").c_str(), nullptr,
                                    ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::Text(Localizacion::tr(Texto::EliminarID),
-                        objetoEnDialogo->inputName, objetoEnDialogo->getId());
-            // El borrado va por BorrarObjetoComando: se deshace con Ctrl+Z.
+            if (objetosEnDialogoEliminar_.size() > 1) {
+                ImGui::Text("Eliminar %zu objetos seleccionados?",
+                            objetosEnDialogoEliminar_.size());
+            } else if (objetoEnDialogo) {
+                ImGui::Text(Localizacion::tr(Texto::EliminarID),
+                            objetoEnDialogo->inputName, objetoEnDialogo->getId());
+            }
+            // El borrado va por BorrarObjetoComando / ComandoAgrupado: se deshace con Ctrl+Z.
             ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Atenuado),
                                "%s", Localizacion::tr(Texto::PuedeDeshacerseConCtrlZ));
             ImGui::Separator();
             if (ImGui::Button(Localizacion::etiqueta(Texto::Eliminar).c_str(), Ui::px(120, 0))) {
-                if (editor) editor->clearSelection();
                 renombrando = nullptr;
-                objetoAEliminar = objetoEnDialogo;
+                if (!objetosEnDialogoEliminar_.empty()) {
+                    objetosAEliminar_ = std::move(objetosEnDialogoEliminar_);
+                } else if (objetoEnDialogo) {
+                    objetosAEliminar_ = {objetoEnDialogo};
+                }
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
+                objetosEnDialogoEliminar_.clear();
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
             if (ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0))) {
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
+                objetosEnDialogoEliminar_.clear();
                 ImGui::CloseCurrentPopup();
             }
             ImGui::EndPopup();
@@ -199,20 +209,33 @@ void SceneObjectTree::applyDeferredOperations() {
     GestorComandos* comandos =
         editor ? editor->getGestorComandos() : nullptr;
     if (objetoAReParentar && objetoPadreNuevo && editor && comandos) {
+        std::vector<GameObject*> candidatos;
         if (editor->cantidadSeleccion() > 1 &&
             editor->estaSeleccionado(objetoAReParentar)) {
-            const auto objetivos = editor->seleccionSinDescendientes();
-            for (GameObject* obj : objetivos) {
-                if (!obj || obj == objetoPadreNuevo ||
-                    esDescendiente(objetoPadreNuevo, obj)) {
-                    continue;
-                }
-                comandos->ejecutar(std::make_unique<ReparentarComando>(
+            candidatos = editor->seleccionSinDescendientes();
+        } else {
+            candidatos.push_back(objetoAReParentar);
+        }
+        std::vector<GameObject*> validos;
+        for (GameObject* obj : candidatos) {
+            if (!obj || !scene || !scene->contains(obj) ||
+                obj == objetoPadreNuevo ||
+                obj->getParentEntity() == objetoPadreNuevo ||
+                esDescendiente(objetoPadreNuevo, obj)) {
+                continue;
+            }
+            validos.push_back(obj);
+        }
+        if (validos.size() == 1) {
+            comandos->ejecutar(std::make_unique<ReparentarComando>(
+                editor, validos[0], objetoPadreNuevo, scene));
+        } else if (validos.size() > 1) {
+            auto grupo = std::make_unique<ComandoAgrupado>("Reparentar objetos");
+            for (GameObject* obj : validos) {
+                grupo->agregar(std::make_unique<ReparentarComando>(
                     editor, obj, objetoPadreNuevo, scene));
             }
-        } else {
-            comandos->ejecutar(std::make_unique<ReparentarComando>(
-                editor, objetoAReParentar, objetoPadreNuevo, scene));
+            comandos->ejecutar(std::move(grupo));
         }
     }
     objetoAReParentar = nullptr;
@@ -353,12 +376,29 @@ void SceneObjectTree::applyDeferredOperations() {
         }
     }
 
-    if (objetoADesanidar) {
+    if (!objetosADesanidar_.empty()) {
+        std::vector<GameObject*> pendientes = std::move(objetosADesanidar_);
+        objetosADesanidar_.clear();
         GameObject* raiz = scene ? scene->getRoot() : nullptr;
-        if (editor && comandos && raiz)
-            comandos->ejecutar(std::make_unique<ReparentarComando>(
-                editor, objetoADesanidar, raiz, scene));
-        objetoADesanidar = nullptr;
+        if (editor && comandos && raiz) {
+            std::vector<GameObject*> validos;
+            for (GameObject* obj : pendientes) {
+                if (obj && scene->contains(obj) && esCandidatoADesanidar(obj, raiz)) {
+                    validos.push_back(obj);
+                }
+            }
+            if (validos.size() == 1) {
+                comandos->ejecutar(std::make_unique<ReparentarComando>(
+                    editor, validos[0], raiz, scene));
+            } else if (validos.size() > 1) {
+                auto grupo = std::make_unique<ComandoAgrupado>("Desanidar objetos");
+                for (GameObject* obj : validos) {
+                    grupo->agregar(std::make_unique<ReparentarComando>(
+                        editor, obj, raiz, scene));
+                }
+                comandos->ejecutar(std::move(grupo));
+            }
+        }
     }
 
     if (vaciarEscenaPendiente_) {
@@ -366,63 +406,77 @@ void SceneObjectTree::applyDeferredOperations() {
         if (editor && comandos && scene) {
             renombrando = nullptr;
             objetoSeleccionPendiente = nullptr;
-            objetoCopiado = nullptr;
+            objetosCopiados_.clear();
             cortePendiente = false;
+            objetosAPegar_.clear();
             openNodeIds_.clear();
             comandos->ejecutar(std::make_unique<LimpiarEscenaComando>(editor, scene));
         }
     }
 
-    if (objetoAEliminar) {
-        GameObject* doomed = objetoAEliminar;
-        objetoAEliminar = nullptr;
-        if (editor && comandos && editor->cantidadSeleccion() > 1 &&
-            editor->estaSeleccionado(doomed)) {
-            const auto objetivos = editor->seleccionSinDescendientes();
-            for (GameObject* obj : objetivos) {
-                if (!obj) continue;
+    if (!objetosAEliminar_.empty()) {
+        std::vector<GameObject*> pendientes = std::move(objetosAEliminar_);
+        objetosAEliminar_.clear();
+        if (editor && comandos && scene) {
+            std::vector<GameObject*> validos;
+            for (GameObject* obj : pendientes) {
+                if (!obj || obj == scene->getRoot() || !scene->contains(obj)) continue;
                 openNodeIds_.erase(obj->getId());
                 if (renombrando == obj) renombrando = nullptr;
-                comandos->ejecutar(
-                    std::make_unique<BorrarObjetoComando>(editor, obj, scene));
+                validos.push_back(obj);
             }
-        } else {
-            openNodeIds_.erase(doomed->getId());
-            if (renombrando == doomed) renombrando = nullptr;
-            if (editor && comandos)
+            if (validos.size() == 1) {
                 comandos->ejecutar(
-                    std::make_unique<BorrarObjetoComando>(editor, doomed, scene));
+                    std::make_unique<BorrarObjetoComando>(editor, validos[0], scene));
+            } else if (validos.size() > 1) {
+                auto grupo = std::make_unique<ComandoAgrupado>("Eliminar objetos");
+                for (GameObject* obj : validos) {
+                    grupo->agregar(
+                        std::make_unique<BorrarObjetoComando>(editor, obj, scene));
+                }
+                comandos->ejecutar(std::move(grupo));
+            }
         }
     }
 
-    if (objetoAPegar) {
-        GameObject* fuente = objetoAPegar;
-        objetoAPegar = nullptr;
-        GameObject* destino = padreDePegado;
+    if (!objetosAPegar_.empty()) {
+        std::vector<GameObject*> fuentes = std::move(objetosAPegar_);
+        objetosAPegar_.clear();
+        GameObject* destinoBase = padreDePegado;
         padreDePegado = nullptr;
-        if (editor && scene && scene->contains(fuente)) {
-            if (!destino || !scene->contains(destino)) destino = nullptr;
-            // Pegar sobre si mismo o sobre un descendiente colgaria el
-            // duplicado de su propio subarbol: en ese caso va a la raiz.
-            if (destino && (destino == fuente || esDescendiente(destino, fuente)))
-                destino = nullptr;
-            // Sin tocar la seleccion: el clon no se selecciona para que el
-            // proximo Ctrl+V caiga en el mismo destino y nunca se anide.
-            // Por el gestor: Ctrl+Z deshace el pegado.
-            if (GestorComandos* comandos = editor->getGestorComandos())
-                comandos->ejecutar(std::make_unique<DuplicarObjetoComando>(
-                    editor, fuente, destino, scene));
-            // Cortar es mover: tras pegar se borra el original y se vacia.
-            // Tambien por el gestor: el corte completo se deshace en dos
-            // Ctrl+Z (borrado y duplicado).
-            if (cortePendiente) {
-                openNodeIds_.erase(fuente->getId());
-                if (renombrando == fuente) renombrando = nullptr;
-                if (GestorComandos* comandos = editor->getGestorComandos())
-                    comandos->ejecutar(std::make_unique<BorrarObjetoComando>(
-                        editor, fuente, scene));
-                objetoCopiado = nullptr;
-                cortePendiente = false;
+        if (editor && scene && comandos) {
+            if (!destinoBase || !scene->contains(destinoBase)) destinoBase = nullptr;
+            std::vector<GameObject*> validas;
+            for (GameObject* f : fuentes) {
+                if (f && f != scene->getRoot() && scene->contains(f)) {
+                    validas.push_back(f);
+                }
+            }
+            if (!validas.empty()) {
+                // Orden en ComandoAgrupado: primero todos los DuplicarObjetoComando
+                // y, si es corte, luego todos los BorrarObjetoComando. Asi deshacer()
+                // (en orden inverso) restaura los originales antes de borrar clones.
+                auto grupo = std::make_unique<ComandoAgrupado>(
+                    cortePendiente ? "Mover objetos" : "Pegar objetos");
+                for (GameObject* fuente : validas) {
+                    GameObject* destino = destinoBase;
+                    if (destino && (destino == fuente || esDescendiente(destino, fuente))) {
+                        destino = nullptr;
+                    }
+                    grupo->agregar(std::make_unique<DuplicarObjetoComando>(
+                        editor, fuente, destino, scene));
+                }
+                if (cortePendiente) {
+                    for (GameObject* fuente : validas) {
+                        openNodeIds_.erase(fuente->getId());
+                        if (renombrando == fuente) renombrando = nullptr;
+                        grupo->agregar(std::make_unique<BorrarObjetoComando>(
+                            editor, fuente, scene));
+                    }
+                    objetosCopiados_.clear();
+                    cortePendiente = false;
+                }
+                comandos->ejecutar(std::move(grupo));
             }
         }
     }
@@ -443,22 +497,28 @@ void SceneObjectTree::manejarAtajos() {
     if (ImGui::IsAnyItemActive()) return;
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_C) ||
         ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_X)) {
-        GameObject* seleccionado = editor->getSelectedObject();
-        if (!seleccionado || seleccionado == scene->getRoot()) return;
-        objetoCopiado = seleccionado;
+        auto objetivos = editor->seleccionSinDescendientes();
+        if (objetivos.empty()) return;
+        objetosCopiados_ = std::move(objetivos);
         cortePendiente =
             ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_X);
     }
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_V)) {
-        if (!objetoCopiado || !scene->contains(objetoCopiado)) {
-            objetoCopiado = nullptr;
+        objetosCopiados_.erase(
+            std::remove_if(objetosCopiados_.begin(), objetosCopiados_.end(),
+                           [&](GameObject* obj) {
+                               return !obj || obj == scene->getRoot() ||
+                                      !scene->contains(obj);
+                           }),
+            objetosCopiados_.end());
+        if (objetosCopiados_.empty()) {
             cortePendiente = false;
             return;
         }
         // Pegar con un objeto seleccionado entra como su hijo; sin seleccion
         // (clic en el vacio deselecciona) entra a la raiz. Diferido como el
         // resto: mutar el arbol aca invalidaria el recorrido.
-        objetoAPegar = objetoCopiado;
+        objetosAPegar_ = objetosCopiados_;
         padreDePegado = editor->getSelectedObject();
     }
 }
