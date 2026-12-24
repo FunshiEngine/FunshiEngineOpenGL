@@ -1095,6 +1095,19 @@ structures the hierarchy and is serialized (id 0).
 > binary format changes, old scenes can safely read truncated fields (the
 > readers clamp with `std::min`), but the long value is lost.
 
+### Saving the project in git
+
+**File > Project Git** saves versions of the project with the system git and uploads it to GitHub. If git is not installed, the window says so (install it from git-scm.com).
+
+- **Turn on git for the project** creates the repository in the project folder (branch `main`) with a `.gitignore` that leaves out the editor session files (`Memory/Diagnosticos`, `Memory/papelera`, `imgui.ini`, the undo history and screenshots) and a `.gitattributes` that marks scenes and images as binary. Scenes (`Memory/Binarios`), scripts and assets go into the repository.
+- The first time it asks for a **name and an email** to sign the saves; they are stored only in that project.
+- **Save version** saves the scene and the project (like Ctrl+S) and then every change in git with the written message.
+- **Connect to GitHub**: with [GitHub CLI](https://cli.github.com) (`gh`) signed in, **Create repository on GitHub** creates it with the project name (private by default), connects it and uploads everything. Without `gh`, create an empty repository on the web and paste its address (`https://github.com/user/game.git` or `git@github.com:user/game.git`).
+- **Upload** and **Bring changes** use your usual git credentials (the system credential helper or SSH keys): the engine stores no passwords and rejects an address with a user and password inside. Bringing only accepts changes that do not mix with yours; then reopen the project.
+- Nothing is saved or brought while the game runs in the editor.
+
+Projects with many large assets grow fast in git; for those, [Git LFS](https://git-lfs.com) is a good idea.
+
 ### 10.1 Export game (standalone distribution)
 
 Menu **File > Export game** (the editor's top bar). It opens a modal dialog to

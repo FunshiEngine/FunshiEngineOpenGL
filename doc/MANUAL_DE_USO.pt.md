@@ -1097,6 +1097,19 @@ hierarquia e é serializada (id 0).
 > truncados com segurança (os leitores limitam com `std::min`), mas o valor
 > longo se perde.
 
+### Salvar o projeto no git
+
+**Arquivo > Git do projeto** salva versões do projeto com o git do sistema e o envia ao GitHub. Se o git não estiver instalado, a janela avisa (instale-o em git-scm.com).
+
+- **Ativar o git no projeto** cria o repositório na pasta do projeto (ramo `main`) com um `.gitignore` que deixa de fora os arquivos da sessão do editor (`Memory/Diagnosticos`, `Memory/papelera`, `imgui.ini`, o histórico de desfazer e as capturas) e um `.gitattributes` que marca cenas e imagens como binárias. As cenas (`Memory/Binarios`), os scripts e os assets entram no repositório.
+- Na primeira vez pede um **nome e um e-mail** para assinar os salvamentos; eles ficam guardados só nesse projeto.
+- **Salvar versão** salva a cena e o projeto (como Ctrl+S) e depois todas as alterações no git com a mensagem escrita.
+- **Conectar ao GitHub**: com o [GitHub CLI](https://cli.github.com) (`gh`) e a sessão iniciada, **Criar repositório no GitHub** cria-o com o nome do projeto (privado por padrão), conecta e envia tudo. Sem `gh`, crie um repositório vazio na web e cole o endereço (`https://github.com/usuario/jogo.git` ou `git@github.com:usuario/jogo.git`).
+- **Enviar** e **Trazer alterações** usam as suas credenciais do git de sempre (o assistente de credenciais do sistema ou as chaves SSH): o motor não guarda senhas e rejeita um endereço com usuário e senha dentro. Trazer só aceita alterações que não se misturam com as suas; depois é preciso abrir o projeto de novo.
+- Com o jogo rodando no editor nada é salvo nem trazido.
+
+Projetos com muitos assets grandes crescem rápido no git; para esses convém o [Git LFS](https://git-lfs.com).
+
 ### 10.1 Exportar jogo (distribuição standalone)
 
 Menu **Arquivo > Exportar jogo** (barra superior do editor). Abre um diálogo

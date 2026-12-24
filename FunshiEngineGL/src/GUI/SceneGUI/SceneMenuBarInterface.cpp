@@ -186,6 +186,9 @@ void SceneMenuBarInterface::dibujarMenus() {
             if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::RendVentana).c_str(),
                                     icono("Component-Image/comp-settings-white.png")))
                 publicarVentana(WindowNames::Rendimiento, true);
+            if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::GitMenu).c_str(),
+                                    icono("Component-Image/comp-settings-white.png")))
+                publicarVentana(WindowNames::Git, true);
             ImGui::EndMenu();
         }
         dibujarMenuEditar();

@@ -62,6 +62,7 @@ void GameScene::GUI() {
     pintarVentanaCamaras();
     pintarVentanaAccionesJuego();
     pintarVentanaRendimiento();
+    pintarVentanaGit();
     pintarVistaInterfaz();
     if (managerGUI) managerGUI->getStatusBarGUI()->printGUI();
     // Escenas: no se cambia de escena con el juego corriendo.
@@ -400,6 +401,17 @@ void GameScene::pintarVentanaAccionesJuego() {
         ventanaAccionesAbierta_, inputScripts.mapaAcciones(),
         [this]() { return guardarAccionesJuego(); },
         [this](const std::string& mensaje) { mostrarMensaje(mensaje); });
+}
+
+void GameScene::pintarVentanaGit() {
+    if (!ventanaGit_) return;
+    ventanaGit_->dibujar(ventanaGitAbierta_, start || previousStart,
+                         [this](const std::string& mensaje) { mostrarMensaje(mensaje); });
+}
+
+void GameScene::fijarGuardarProyecto(std::function<void()> guardar) {
+    if (!ventanaGit_) ventanaGit_ = std::make_unique<VentanaGit>();
+    ventanaGit_->fijarGuardarProyecto(std::move(guardar));
 }
 
 void GameScene::pintarVentanaRendimiento() {
