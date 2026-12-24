@@ -17,8 +17,9 @@
     SPDX-License-Identifier: Apache-2.0
 */
 // Pruebas headless del sistema de luces: la recogida de las luces de la
-// escena (LightSystem::collectLights) y el paralelismo entre la lista de luces
-// y la lista de duenos.
+// escena (LightSystem::collectLights), el paralelismo entre la lista de luces
+// y la lista de duenos, y la seleccion de las luces de cada dibujo
+// (SeleccionLuces).
 //
 // Ese paralelismo no es cosmetico: el pase de sombras usa el indice de la luz
 // para saber a que contribucion de iluminacion pertenece cada mapa de sombra
@@ -35,6 +36,7 @@
 
 #include "../FunshiEngineGL/src/Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../FunshiEngineGL/src/Iluminacion/LightSystem.h"
+#include "../FunshiEngineGL/src/Iluminacion/SeleccionLuces.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Light.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.h"
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
@@ -85,22 +87,21 @@ bool vectorCasiIgual(const float a[3], float x, float y, float z) {
 void escenaSinLuces() {
     LightSystem sistema;
 
-    LightData luces[LightSystem::kMaxLights];
-    int cantidad = -1;
-    sistema.collectLights(nullptr, luces, cantidad);
-    CHECK(cantidad == 0, "una lista nula no recoge luces");
+    std::vector<LightData> luces(3);
+    sistema.collectLights(nullptr, luces);
+    CHECK(luces.empty(), "una lista nula no recoge luces");
 
     ListaDE<GameObject*> vacia;
-    cantidad = -1;
-    sistema.collectLights(&vacia, luces, cantidad);
-    CHECK(cantidad == 0, "una escena vacia no recoge luces");
+    luces.resize(3);
+    sistema.collectLights(&vacia, luces);
+    CHECK(luces.empty(), "una escena vacia no recoge luces");
 
     auto objeto = sinLuz();
     ListaDE<GameObject*> escena;
     escena.addLast(objeto.get());
-    cantidad = -1;
-    sistema.collectLights(&escena, luces, cantidad);
-    CHECK(cantidad == 0, "un objeto sin luz no aporta luces");
+    luces.resize(3);
+    sistema.collectLights(&escena, luces);
+    CHECK(luces.empty(), "un objeto sin luz no aporta luces");
 }
 
 // Las luces se recogen en el orden de la escena y cada una viene con el
@@ -120,10 +121,10 @@ void ordenYDuenos() {
     escena.addLast(otroSin.get());
     escena.addLast(segunda.get());
 
-    LightData luces[LightSystem::kMaxLights];
-    GameObject* duenos[LightSystem::kMaxLights] = {};
-    int cantidad = 0;
-    sistema.collectLights(&escena, luces, cantidad, duenos);
+    std::vector<LightData> luces;
+    std::vector<GameObject*> duenos;
+    sistema.collectLights(&escena, luces, &duenos);
+    const int cantidad = static_cast<int>(luces.size());
 
     CHECK(cantidad == 2, "se recogen las dos luces de la escena");
     if (cantidad != 2) return;
@@ -154,10 +155,10 @@ void datosDesdeElTransform() {
     escena.addLast(puntual.get());
     escena.addLast(direccional.get());
 
-    LightData luces[LightSystem::kMaxLights];
-    GameObject* duenos[LightSystem::kMaxLights] = {};
-    int cantidad = 0;
-    sistema.collectLights(&escena, luces, cantidad, duenos);
+    std::vector<LightData> luces;
+    std::vector<GameObject*> duenos;
+    sistema.collectLights(&escena, luces, &duenos);
+    const int cantidad = static_cast<int>(luces.size());
     CHECK(cantidad == 2, "se recogen las dos luces");
     if (cantidad != 2) return;
 
@@ -172,29 +173,33 @@ void datosDesdeElTransform() {
           "la direccion de la luz direccional es la de su objeto");
 }
 
-// El limite de luces (los slots GL_LIGHT0..7) se respeta, y los duenos que
-// quedan son los de las primeras luces, en el mismo orden.
-void limiteDeLuces() {
+// La escena no tiene tope de luces: se recogen todas (el limite de
+// kMaxLights es por dibujo), con sus duenos en el mismo orden.
+void sinTopeDeLuces() {
     LightSystem sistema;
 
     std::vector<std::unique_ptr<GameObject>> objetos;
     ListaDE<GameObject*> escena;
-    for (int i = 0; i < LightSystem::kMaxLights + 4; ++i) {
+    const int cuantas = LightSystem::kMaxLights + 7;
+    for (int i = 0; i < cuantas; ++i) {
         auto obj = conLuz(LightType::POINT, static_cast<float>(i), 0.f, 0.f);
         escena.addLast(obj.get());
         objetos.push_back(std::move(obj));
     }
 
-    LightData luces[LightSystem::kMaxLights];
-    GameObject* duenos[LightSystem::kMaxLights] = {};
-    int cantidad = 0;
-    sistema.collectLights(&escena, luces, cantidad, duenos);
+    std::vector<LightData> luces;
+    std::vector<GameObject*> duenos;
+    sistema.collectLights(&escena, luces, &duenos);
 
-    CHECK(cantidad == LightSystem::kMaxLights,
-          "no se recogen mas luces que el limite de slots");
+    CHECK(static_cast<int>(luces.size()) == cuantas, "se recogen todas las luces de la escena");
+    CHECK(duenos.size() == luces.size(), "hay un dueno por luz");
+    if (static_cast<int>(duenos.size()) != cuantas) return;
     CHECK(duenos[0] == objetos[0].get(), "el primer dueno es la primera luz");
-    CHECK(duenos[cantidad - 1] == objetos[cantidad - 1].get(),
-          "el ultimo dueno corresponde a la ultima luz recogida");
+    CHECK(duenos[cuantas - 1] == objetos[static_cast<std::size_t>(cuantas - 1)].get(),
+          "el ultimo dueno es la ultima luz de la escena");
+    CHECK(vectorCasiIgual(luces[static_cast<std::size_t>(cuantas - 1)].worldPos,
+                          static_cast<float>(cuantas - 1), 0.f, 0.f),
+          "la ultima luz conserva su posicion");
 }
 
 // La lista de duenos es opcional: quien solo quiere los datos de las luces
@@ -206,10 +211,9 @@ void duenosOpcionales() {
     ListaDE<GameObject*> escena;
     escena.addLast(luz.get());
 
-    LightData luces[LightSystem::kMaxLights];
-    int cantidad = 0;
-    sistema.collectLights(&escena, luces, cantidad);
-    CHECK(cantidad == 1, "se recoge la luz sin pedir los duenos");
+    std::vector<LightData> luces;
+    sistema.collectLights(&escena, luces);
+    CHECK(luces.size() == 1, "se recoge la luz sin pedir los duenos");
 }
 
 // Las luces de objetos inactivos o descendientes de un padre inactivo no
@@ -232,28 +236,144 @@ void lucesInactivasSeOmiten() {
     escena.addLast(padreInactivo.get());
     escena.addLast(hijaDeInactivo.get());
 
-    LightData luces[LightSystem::kMaxLights];
-    GameObject* duenos[LightSystem::kMaxLights] = {};
-    int cantidad = 0;
-    sistema.collectLights(&escena, luces, cantidad, duenos);
+    std::vector<LightData> luces;
+    std::vector<GameObject*> duenos;
+    sistema.collectLights(&escena, luces, &duenos);
 
-    CHECK(cantidad == 1, "solo se recoge la luz activa en la jerarquia");
-    CHECK(duenos[0] == activa.get(),
+    CHECK(luces.size() == 1, "solo se recoge la luz activa en la jerarquia");
+    CHECK(!duenos.empty() && duenos[0] == activa.get(),
           "la unica luz recogida pertenece al objeto activo");
 
     padreInactivo->setState(true);
-    sistema.collectLights(&escena, luces, cantidad, duenos);
-    CHECK(cantidad == 2,
+    sistema.collectLights(&escena, luces, &duenos);
+    CHECK(luces.size() == 2,
           "al reactivar el padre, la luz hija vuelve a recolectarse");
+}
+
+// ---------------------------------------------------------------------------
+// Seleccion de las luces de cada dibujo.
+
+namespace {
+
+LightData puntual(float x, float y, float z, float intensidad = 1.f, float lineal = 0.09f,
+                  float cuadratica = 0.032f) {
+    LightData l;
+    l.type = 1;
+    l.worldPos[0] = x;
+    l.worldPos[1] = y;
+    l.worldPos[2] = z;
+    for (int k = 0; k < 3; ++k) l.diffuse[k] = l.specular[k] = intensidad;
+    l.constant = 1.f;
+    l.linear = lineal;
+    l.quadratic = cuadratica;
+    return l;
+}
+
+LightData direccional() {
+    LightData l;
+    l.type = 0;
+    l.worldPos[0] = 0.f;
+    l.worldPos[1] = -1.f;
+    l.worldPos[2] = 0.f;
+    return l;
+}
+
+bool contiene(const int* indices, int cantidad, int buscado) {
+    for (int i = 0; i < cantidad; ++i)
+        if (indices[i] == buscado) return true;
+    return false;
+}
+
+}  // namespace
+
+// Las direccionales entran siempre, esten donde esten los objetos.
+void seleccionDireccionales() {
+    std::vector<LightData> luces = {puntual(500.f, 0.f, 0.f), direccional()};
+    const float centro[3] = {0.f, 0.f, 0.f};
+    int salida[LightSystem::kMaxLights];
+    const int n = SeleccionLuces::seleccionar(luces.data(), 2, centro, 1.f, salida);
+    CHECK(n == 1 && salida[0] == 1, "la direccional entra y la puntual lejana no");
+}
+
+// Una puntual que no llega a la esfera (aporta menos que el umbral) no entra;
+// si la esfera crece hasta tocarla, entra.
+void seleccionPorAlcance() {
+    std::vector<LightData> luces = {puntual(100.f, 0.f, 0.f)};
+    const float centro[3] = {0.f, 0.f, 0.f};
+    int salida[LightSystem::kMaxLights];
+    CHECK(SeleccionLuces::intensidadA(luces[0], 100.f) < SeleccionLuces::kUmbralLuz,
+          "a 100 m la puntual de prueba ya no aporta");
+    CHECK(SeleccionLuces::seleccionar(luces.data(), 1, centro, 1.f, salida) == 0,
+          "una puntual que no llega a la esfera no entra");
+    CHECK(SeleccionLuces::seleccionar(luces.data(), 1, centro, 99.f, salida) == 1,
+          "la misma puntual entra si la esfera la toca");
+
+    // Sin atenuacion la luz llega a cualquier distancia.
+    std::vector<LightData> sinAtenuacion = {puntual(5000.f, 0.f, 0.f, 1.f, 0.f, 0.f)};
+    CHECK(SeleccionLuces::seleccionar(sinAtenuacion.data(), 1, centro, 1.f, salida) == 1,
+          "una puntual sin atenuacion llega a cualquier distancia");
+
+    // Una luz apagada (difuso y especular en cero) no aporta nada.
+    LightData apagada = puntual(0.f, 0.f, 0.f, 0.f);
+    CHECK(SeleccionLuces::seleccionar(&apagada, 1, centro, 1.f, salida) == 0,
+          "una luz apagada no entra");
+}
+
+// Con mas luces cerca de las que entran, quedan las mas fuertes en la esfera
+// (las mas cercanas, con la misma atenuacion), ordenadas por indice.
+void seleccionLasMasFuertes() {
+    std::vector<LightData> luces;
+    // Indices 0..11 a distancias 12, 11, ..., 1: las mas cercanas son las
+    // ultimas.
+    for (int i = 0; i < 12; ++i) luces.push_back(puntual(static_cast<float>(12 - i), 0.f, 0.f));
+    const float centro[3] = {0.f, 0.f, 0.f};
+    int salida[LightSystem::kMaxLights];
+    const int n = SeleccionLuces::seleccionar(luces.data(), 12, centro, 0.f, salida);
+    CHECK(n == LightSystem::kMaxLights, "se llenan los slots del dibujo");
+    bool bien = n == LightSystem::kMaxLights;
+    for (int k = 0; k < n && bien; ++k) bien = salida[k] == 4 + k;
+    CHECK(bien, "quedan las 8 mas cercanas (indices 4..11), en orden");
+
+    // Una luz mas fuerte gana aunque este mas lejos.
+    luces[0] = puntual(12.f, 0.f, 0.f, 50.f);
+    const int m = SeleccionLuces::seleccionar(luces.data(), 12, centro, 0.f, salida);
+    CHECK(contiene(salida, m, 0), "una luz mucho mas intensa entra aunque este lejos");
+    CHECK(!contiene(salida, m, 4), "y deja afuera a la mas debil de las cercanas");
+}
+
+// Una spot que apunta para otro lado no ilumina la esfera; apuntandola, entra.
+void seleccionSpot() {
+    LightData spot = puntual(0.f, 5.f, 0.f);
+    spot.type = 2;
+    spot.spotCutoffDegrees = 20.f;
+    spot.direction[0] = 0.f;
+    spot.direction[1] = 1.f;
+    spot.direction[2] = 0.f;  // hacia arriba
+    const float centro[3] = {0.f, 0.f, 0.f};
+    int salida[LightSystem::kMaxLights];
+    CHECK(SeleccionLuces::seleccionar(&spot, 1, centro, 1.f, salida) == 0,
+          "una spot de espaldas al objeto no entra");
+    spot.direction[1] = -1.f;  // hacia abajo, al objeto
+    CHECK(SeleccionLuces::seleccionar(&spot, 1, centro, 1.f, salida) == 1,
+          "la spot que apunta al objeto entra");
+    // Fuera del cono pero con la esfera grande tocandolo: entra.
+    spot.direction[0] = 1.f;
+    spot.direction[1] = -1.f;
+    CHECK(SeleccionLuces::seleccionar(&spot, 1, centro, 4.f, salida) == 1,
+          "una spot cuyo cono toca la esfera entra");
 }
 
 int main() {
     escenaSinLuces();
     ordenYDuenos();
     datosDesdeElTransform();
-    limiteDeLuces();
+    sinTopeDeLuces();
     duenosOpcionales();
     lucesInactivasSeOmiten();
+    seleccionDireccionales();
+    seleccionPorAlcance();
+    seleccionLasMasFuertes();
+    seleccionSpot();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

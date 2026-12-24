@@ -59,9 +59,7 @@ PasadaSombras::PasadaSombras(Backend::IRenderBackend& backend)
 
 void PasadaSombras::recogerCandidatos(const Entrada& entrada) {
     candidatos_.clear();
-    const int cantidad = (entrada.luces && entrada.duenos)
-                             ? std::min(entrada.cantidadLuces, LightSystem::kMaxLights)
-                             : 0;
+    const int cantidad = (entrada.luces && entrada.duenos) ? entrada.cantidadLuces : 0;
     for (int i = 0; i < cantidad; ++i) {
         GameObject* dueno = entrada.duenos[i];
         if (!dueno) continue;

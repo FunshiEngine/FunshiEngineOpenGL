@@ -81,8 +81,10 @@ cmake --build FunshiEngineGL/build -j$(nproc)
    and settings of that project from disk (irreversible). If you delete the
    open project, the engine goes back to the "no project" state.
 2. Move around the scene with `W`/`A`/`S`/`D`, `Space`/`Shift` and the mouse (FPS navigation).
-   `E` hides the panels; `Escape` returns to the menu while editing and ends the
-   simulation in Debug or Game.
+   `E` hides the panels; `Escape` returns to the menu while editing. In Debug or
+   Game, `Escape` belongs to the game (for example, to open its pause menu) and
+   does not end the simulation: end it with the button on the simulation panel,
+   at the very top, or with `F7`.
 
 ---
 
@@ -300,7 +302,7 @@ and does not appear on OpenGL ES (Android), which cannot draw edges.
 | `Ctrl+Y` | Redo the undone action |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste the selected object of the hierarchy (see section 4) |
 | `Ctrl+D` | Delete the selected object without a confirmation dialog (recover it with `Ctrl+Z`) |
-| `Escape` | During Debug or Game: end and restore the scene to its state before it started. While editing: go back to the menu; in the menu: does nothing. With a menu or a popup open, it only closes it |
+| `Escape` | During Debug or Game: it goes to the game and does not end the simulation (end it with `F7` or the simulation panel). While editing: go back to the menu; in the menu: does nothing. With a menu or a popup open, it only closes it |
 | `1` / `T` | Gizmo: translate (turns off the axis guide) |
 | `2` / `R` | Gizmo: rotate (turns off the axis guide) |
 | `3` / `U` | Gizmo: scale (the plain `Y` is used by the axis guide; turns off the guide) |

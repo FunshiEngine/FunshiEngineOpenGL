@@ -40,15 +40,9 @@ OrquestadorEstadoGUI::OrquestadorEstadoGUI(ApplicationStateMachine* maquina) noe
 //    vuelve al editor habilitando inmediatamente su interfaz.
 void OrquestadorEstadoGUI::manejarTeclaEscape() noexcept
 {
-    if (enSimulacion()) {
-        // Misma regla que F7: cortar la simulacion, limpiar pausa y mostrar
-        // nuevamente el editor para evitar percepcion de bloqueo.
-        simulacionPausada_ = false;
-        solicitudOcultarEditor_ = false;
-        solicitudMostrarEditor_ = true;
-        maquina->transitionTo(ApplicationState::Editing);
-        return;
-    }
+    // Durante la simulacion Escape es del juego (p. ej. para abrir su pausa):
+    // no corta el Play. Se termina con el boton del panel de simulacion o F7.
+    if (enSimulacion()) return;
     if (maquina->is(ApplicationState::Editing)) {
         solicitudMostrarEditor_ = false;
         maquina->transitionTo(ApplicationState::MainMenu);

@@ -123,20 +123,20 @@ void LightSystem::setGlobalAmbient(float r, float g, float b) {
 }
 
 void LightSystem::collectLights(ListaDE<GameObject*>* objects,
-                                LightData luces[], int& outCount,
-                                GameObject** duenos) const {
-    outCount = 0;
+                                std::vector<LightData>& luces,
+                                std::vector<GameObject*>* duenos) const {
+    luces.clear();
+    if (duenos) duenos->clear();
     if (!objects || objects->isEmpty()) return;
 
     Position<GameObject*>* pos = objects->first();
-    while (pos && pos->getElement() && outCount < kMaxLights) {
+    while (pos && pos->getElement()) {
         GameObject* object = pos->getElement();
         if (object->estaActivoEnJerarquia()) {
             if (Light* light = object->getComponent<Light>()) {
-                extraerDatosLuz(light, object->getGlobalTransform(),
-                                luces[outCount]);
-                if (duenos) duenos[outCount] = object;
-                ++outCount;
+                luces.emplace_back();
+                extraerDatosLuz(light, object->getGlobalTransform(), luces.back());
+                if (duenos) duenos->push_back(object);
             }
         }
         pos = (pos != objects->last()) ? objects->next(pos) : nullptr;

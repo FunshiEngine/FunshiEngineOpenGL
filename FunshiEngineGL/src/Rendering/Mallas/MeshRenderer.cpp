@@ -75,6 +75,7 @@ void MeshRenderer::clearCache() {
     gpuTexturas_.clear();
     texturasFallidas_.clear();
     mallasSinNormales_.clear();
+    cajasLocales_.clear();
 }
 
 void MeshRenderer::limpiarMallas() {
@@ -82,6 +83,7 @@ void MeshRenderer::limpiarMallas() {
     nivelesGpu_.clear();
     clusteresGpu_.clear();
     mallasSinNormales_.clear();
+    cajasLocales_.clear();
 }
 
 void MeshRenderer::purgarTexturasExpiradas() {
@@ -111,6 +113,13 @@ void MeshRenderer::setLuces(const LightData* luces, int lucesCount,
     luces_.clear();
     if (luces && lucesCount > 0)
         luces_.assign(luces, luces + lucesCount);
+    // El ambiente de cada luz no se atenua (el shader lo suma sin factor de
+    // distancia): se pliega al global, asi ninguna luz lo pierde aunque no
+    // entre en la seleccion de un dibujo.
+    for (int k = 0; k < 3; ++k) {
+        ambienteTotal_[k] = globalAmbient_[k];
+        for (const LightData& l : luces_) ambienteTotal_[k] += l.ambient[k];
+    }
 
     if (shader_) aplicarLuces();
 }
@@ -122,6 +131,7 @@ void MeshRenderer::aplicarLuces() {
     if (!shader_) return;
     shader_->use();
     subirLuces(*shader_);
+    lucesMalla_.cantidad = -1;
 }
 
 void MeshRenderer::aplicarEntorno(ShaderProgram& programa) {
@@ -138,45 +148,18 @@ void MeshRenderer::aplicarEntorno(ShaderProgram& programa) {
 }
 
 void MeshRenderer::subirLuces(ShaderProgram& programa) const {
-    const int count =
-        std::min(LightSystem::kMaxLights, static_cast<int>(luces_.size()));
-
-    programa.setInt("uLightCount", count);
     programa.setVec3("uGlobalAmbient",
-                     glm::vec3(globalAmbient_[0], globalAmbient_[1],
-                               globalAmbient_[2]));
-
-    for (int i = 0; i < count; ++i) {
-        const LightData& l = luces_[static_cast<std::size_t>(i)];
-        char name[32];
-
-        std::snprintf(name, sizeof(name), "uLightTypes[%d]", i);
-        programa.setInt(name, l.type);
-        std::snprintf(name, sizeof(name), "uLightWorldPos[%d]", i);
-        programa.setVec3(name, glm::vec3(l.worldPos[0], l.worldPos[1],
-                                         l.worldPos[2]));
-        std::snprintf(name, sizeof(name), "uLightDir[%d]", i);
-        programa.setVec3(name, glm::vec3(l.direction[0], l.direction[1],
-                                         l.direction[2]));
-        std::snprintf(name, sizeof(name), "uLightAmbient[%d]", i);
-        programa.setVec3(name, glm::vec3(l.ambient[0], l.ambient[1],
-                                         l.ambient[2]));
-        std::snprintf(name, sizeof(name), "uLightDiffuse[%d]", i);
-        programa.setVec3(name, glm::vec3(l.diffuse[0], l.diffuse[1],
-                                         l.diffuse[2]));
-        std::snprintf(name, sizeof(name), "uLightSpecular[%d]", i);
-        programa.setVec3(name, glm::vec3(l.specular[0], l.specular[1],
-                                         l.specular[2]));
-        std::snprintf(name, sizeof(name), "uLightConstant[%d]", i);
-        programa.setFloat(name, l.constant);
-        std::snprintf(name, sizeof(name), "uLightLinear[%d]", i);
-        programa.setFloat(name, l.linear);
-        std::snprintf(name, sizeof(name), "uLightQuadratic[%d]", i);
-        programa.setFloat(name, l.quadratic);
-        std::snprintf(name, sizeof(name), "uSpotCutoffCos[%d]", i);
-        programa.setFloat(
-            name, std::cos(l.spotCutoffDegrees * 3.14159265358979f / 180.f));
+                     glm::vec3(ambienteTotal_[0], ambienteTotal_[1], ambienteTotal_[2]));
+    // Con mas luces de las que entran, cada dibujo sube las suyas
+    // (aplicarLucesPara); hasta entonces el programa no ilumina con ninguna.
+    if (lucesPorDibujo()) {
+        programa.setInt("uLightCount", 0);
+        return;
     }
+    int indices[LightSystem::kMaxLights];
+    const int count = static_cast<int>(luces_.size());
+    for (int i = 0; i < count; ++i) indices[i] = i;
+    subirSlotsLuces(programa, indices, count);
 }
 
 void MeshRenderer::setSombras(const Rendering::ProyectorSombra* proyectores,
@@ -213,6 +196,9 @@ void MeshRenderer::configurarSamplers() {
 void MeshRenderer::aplicarSombras() {
     if (!shader_) return;
     Rendering::UniformsSombras::subir(*shader_, sombras_);
+    // subir apunta cada sombra al indice global de su luz: el proximo dibujo
+    // vuelve a subir su seleccion para apuntarlas a sus slots.
+    lucesMalla_.cantidad = -1;
 }
 
 void MeshRenderer::aplicarMaterial(GameObject* objeto, const IMaterial* material) {

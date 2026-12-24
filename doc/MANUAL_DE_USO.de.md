@@ -84,8 +84,10 @@ cmake --build FunshiEngineGL/build -j$(nproc)
    der Festplatte (unwiderruflich). Löschen Sie das geöffnete Projekt, kehrt
    die Engine in den Zustand „kein Projekt“ zurück.
 2. Bewegen Sie sich mit `W`/`A`/`S`/`D`, `Leertaste`/`Umschalt` und der Maus durch die Szene (FPS-Navigation).
-   `E` blendet die Panels aus; `Escape` kehrt beim Bearbeiten zum Menü zurück und
-   beendet im Debug- oder Spielmodus die Simulation.
+   `E` blendet die Panels aus; `Escape` kehrt beim Bearbeiten zum Menü zurück. Im
+   Debug- oder Spielmodus gehört `Escape` dem Spiel (zum Beispiel für sein
+   Pausenmenü) und beendet die Simulation nicht: Sie beenden sie mit der
+   Schaltfläche im Simulationspanel ganz oben oder mit `F7`.
 
 ---
 
@@ -313,7 +315,7 @@ Kanten zeichnen kann.
 | `Strg+Y` | Rückgängig gemachte Aktion wiederherstellen |
 | `Strg+C` / `Strg+X` / `Strg+V` | Ausgewähltes Objekt der Hierarchie kopieren / ausschneiden / einfügen (siehe Abschnitt 4) |
 | `Strg+D` | Ausgewähltes Objekt ohne Bestätigungsdialog löschen (mit `Strg+Z` wiederherstellbar) |
-| `Escape` | Im Debug- oder Spielmodus: beenden und die Szene auf den Zustand vor dem Start zurücksetzen. Beim Bearbeiten: zurück zum Menü; im Menü: keine Wirkung. Bei geöffnetem Menü oder Popup schließt sie nur dieses |
+| `Escape` | Im Debug- oder Spielmodus: geht an das Spiel und beendet die Simulation nicht (beenden mit `F7` oder über das Simulationspanel). Beim Bearbeiten: zurück zum Menü; im Menü: keine Wirkung. Bei geöffnetem Menü oder Popup schließt sie nur dieses |
 | `1` / `T` | Gizmo: Verschieben (schaltet die Achsenführung aus) |
 | `2` / `R` | Gizmo: Drehen (schaltet die Achsenführung aus) |
 | `3` / `U` | Gizmo: Skalieren (das einzelne `Y` belegt die Achsenführung; schaltet die Führung aus) |

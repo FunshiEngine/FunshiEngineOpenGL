@@ -230,6 +230,16 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
     const MeshGPU* gpu = obtenerGpu(mesh);
     if (!gpu) return false;
 
+    // Con mas luces en la escena de las que ilumina un dibujo, este usa las
+    // que mas lo alcanzan.
+    if (lucesPorDibujo()) {
+        float centro[3] = {0.0f, 0.0f, 0.0f};
+        float radio = 0.0f;
+        if (esferaDibujo(mesh, instanciado ? modelosInstancias : modelo,
+                         instanciado ? cantidadInstancias : 1u, centro, radio))
+            aplicarLucesPara(*shader_, centro, radio, lucesMalla_);
+    }
+
     // Nivel de detalle: los rangos de indices de cada region en ese nivel (sin
     // niveles, o en el 0, los de la malla).
     const std::vector<Rendering::RangoIndices>* rangos = nullptr;
