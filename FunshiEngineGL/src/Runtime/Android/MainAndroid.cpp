@@ -154,6 +154,7 @@ void manejarComando(android_app* app, int32_t cmd) {
             if (app->window) {
                 if (iniciarEgl(*st, app->window)) {
                     Rendering::Backend::activeBackend().init();
+                    Rendering::Backend::registrarCapacidadesGrafico();
                     iniciarImGuiAndroid(*st);
                     st->nucleo.iniciar(st->directorioDatos);
                     st->activo = true;

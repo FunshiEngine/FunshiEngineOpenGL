@@ -25,6 +25,8 @@
 
 #include <glm/glm.hpp>
 
+#include "CapacidadesGrafico.h"
+
 namespace Rendering {
 namespace Backend {
 
@@ -132,6 +134,9 @@ public:
     // cada una), que el shader de mallas lee como atributos 7-10. Un backend
     // sin soporte devuelve false en soportaInstanciado() y no se usa.
     virtual bool soportaInstanciado() const { return false; }
+    // Version real del contexto y caminos opcionales que ofrece. Un backend
+    // sin contexto devuelve todo apagado.
+    virtual CapacidadesGrafico capacidades() const { return {}; }
     virtual void drawMeshInstanced(Handle /*mesh*/, const float* /*modelos*/,
                                    unsigned int /*cantidad*/, unsigned int /*firstIndex*/,
                                    unsigned int /*indexCount*/) {}
@@ -366,6 +371,9 @@ public:
 // Backend activo del engine (un solo contexto GL; el singleton se cambia en la
 // migracion a Vulkan). El concreto vive en OpenGL3Backend.cpp.
 IRenderBackend& activeBackend();
+// Con el contexto ya creado: guarda las capacidades del backend activo en las
+// estadisticas y las anota en el log de arranque.
+void registrarCapacidadesGrafico();
 
 } // namespace Backend
 } // namespace Rendering

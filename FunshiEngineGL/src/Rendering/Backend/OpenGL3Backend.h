@@ -47,6 +47,7 @@ public:
     void drawMesh(Handle mesh, unsigned int firstIndex,
                   unsigned int indexCount) override;
     bool soportaInstanciado() const override;
+    CapacidadesGrafico capacidades() const override;
     void drawMeshInstanced(Handle mesh, const float* modelos, unsigned int cantidad,
                            unsigned int firstIndex, unsigned int indexCount) override;
 

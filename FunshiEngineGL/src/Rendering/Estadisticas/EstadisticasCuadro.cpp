@@ -104,7 +104,9 @@ EstadisticasCuadro Estadisticas::promedio() const noexcept {
 }
 
 void Estadisticas::reiniciar() noexcept {
+    const CapacidadesGrafico capacidades = capacidades_;
     *this = Estadisticas();
+    capacidades_ = capacidades;
 }
 
 namespace {

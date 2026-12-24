@@ -53,7 +53,15 @@ nlohmann::json cuadroJson(const Rendering::EstadisticasCuadro& c) {
 }
 
 nlohmann::json estadisticasJson(const Rendering::Estadisticas& e) {
-    return {{"frame", cuadroJson(e.ultimo())},
+    const Rendering::CapacidadesGrafico& g = e.capacidades();
+    return {{"graphics",
+             {{"version", std::to_string(g.versionMayor) + "." + std::to_string(g.versionMenor)},
+              {"gles", g.esGLES},
+              {"compute", g.compute},
+              {"drawIndirect", g.drawIndirect},
+              {"multiDraw", g.multiDraw},
+              {"asyncReadback", g.lecturaAsincrona}}},
+            {"frame", cuadroJson(e.ultimo())},
             {"average", cuadroJson(e.promedio())},
             {"averageFrames", e.cuadrosEnPromedio()},
             {"totalFrames", e.cuadrosTotales()}};

@@ -92,6 +92,34 @@ const char* OpenGL3Backend::diagnosticoGPU() const {
     return buffer;
 }
 
+CapacidadesGrafico OpenGL3Backend::capacidades() const {
+#ifndef GL_MAJOR_VERSION
+#define GL_MAJOR_VERSION 0x821B
+#define GL_MINOR_VERSION 0x821C
+#endif
+    CapacidadesGrafico c;
+    GLint mayor = 0, menor = 0;
+    glGetIntegerv(GL_MAJOR_VERSION, &mayor);
+    glGetIntegerv(GL_MINOR_VERSION, &menor);
+    if (mayor <= 0) return c;  // sin contexto
+    c.versionMayor = mayor;
+    c.versionMenor = menor;
+    const int v = mayor * 10 + menor;
+#if defined(FUNSHI_GLES3) || defined(__ANDROID__)
+    c.esGLES = true;
+    c.compute = v >= 31;
+    c.drawIndirect = v >= 31;
+    c.multiDraw = false;  // solo con extension; se dibuja rango por rango
+    c.lecturaAsincrona = v >= 30;
+#else
+    c.compute = v >= 43;
+    c.drawIndirect = v >= 40;
+    c.multiDraw = true;  // GL 1.4
+    c.lecturaAsincrona = v >= 32;
+#endif
+    return c;
+}
+
 void OpenGL3Backend::setBlendEnabled(bool enabled) {
     if (enabled) {
         glEnable(GL_BLEND);
@@ -238,6 +266,16 @@ void OpenGL3Backend::drawFullscreenTriangle() {
 IRenderBackend& activeBackend() {
     static OpenGL3Backend backend;
     return backend;
+}
+
+void registrarCapacidadesGrafico() {
+    const CapacidadesGrafico c = activeBackend().capacidades();
+    Rendering::Estadisticas::global().fijarCapacidades(c);
+    std::printf("[Capacidades] %s %d.%d: computo %s, dibujo indirecto %s, "
+                "multidibujo %s, lectura asincrona %s\n",
+                c.esGLES ? "GLES" : "GL", c.versionMayor, c.versionMenor,
+                c.compute ? "si" : "no", c.drawIndirect ? "si" : "no",
+                c.multiDraw ? "si" : "no", c.lecturaAsincrona ? "si" : "no");
 }
 
 }  // namespace Rendering::Backend
