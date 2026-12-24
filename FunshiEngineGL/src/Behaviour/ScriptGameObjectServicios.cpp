@@ -419,7 +419,14 @@ const ScriptServices* tablaServicios() {
         SOLO_HILO_PRINCIPAL(serviciosFijarParametroEfectoPantalla),
         /* .quitarEfectosPantalla = */
         SOLO_HILO_PRINCIPAL(serviciosQuitarEfectosPantalla),
-        /* .version           = */ 28,
+        /* --- v29 (runtime v35): capas, dormir y calidad --- */
+        /* .raycastCapas = */ SOLO_HILO_PRINCIPAL(serviciosRaycastCapas),
+        /* .mascaraDeCapa = */ SOLO_HILO_PRINCIPAL(serviciosMascaraDeCapa),
+        /* .cuerpoDormido = */ SOLO_HILO_PRINCIPAL(serviciosCuerpoDormido),
+        /* .despertarCuerpo = */ SOLO_HILO_PRINCIPAL(serviciosDespertarCuerpo),
+        /* .calidadPerfil = */ SOLO_HILO_PRINCIPAL(serviciosCalidadPerfil),
+        /* .calidadFijarPerfil = */ SOLO_HILO_PRINCIPAL(serviciosCalidadFijarPerfil),
+        /* .version           = */ 29,
     };
     return &tabla;
 }

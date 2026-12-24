@@ -17,6 +17,7 @@ Cualquier script puede escuchar eventos del motor (colisiones entre GameObjects 
 | `Eventos.COLISION_FIN` (`"ColisionFin"`) | Termina el contacto entre dos colliders. |
 | `Eventos.ESCENA_CARGADA` (`"EscenaCargada"`) | El motor terminó de cargar e inicializar una escena. |
 | `Eventos.ESCENA_DESCARGADA` (`"EscenaDescargada"`) | El motor va a descargar la escena actual. |
+| `Eventos.PASO_FIJO` (`"PasoFijo"`) | Empieza un subpaso fijo de la física (1/hz del proyecto); `datos` trae los segundos del subpaso. Para fuerzas y lógica al ritmo de la simulación. |
 | `Eventos.ORIGEN_MOTOR` (`1`) / `Eventos.ORIGEN_PERSONALIZADO` (`2`) | Distingue eventos internos del motor de eventos publicados por scripts. |
 | `Eventos.suscribir(String nombre, AlEvento oyente)` | Suscribe a un evento general o personalizado y devuelve un identificador (`long`). |
 | `Eventos.suscribir(String nombre, long filtroObjeto, AlEvento oyente)` | Suscribe filtrando por handle de objeto emisor o participante. |
@@ -25,6 +26,7 @@ Cualquier script puede escuchar eventos del motor (colisiones entre GameObjects 
 | `Eventos.suscribirColision(String tipo, FiltroColision filtro, AlColisionar oyente)` | Suscribe a colisiones aplicando filtrado nativo en C++ antes de cruzar JNI. |
 | `Eventos.suscribirColisionUnico(String tipo, String clave, FiltroColision filtro, AlColisionar oyente)` | Suscripción de colisión con filtro y deduplicación por clave. |
 | `Eventos.alColisionInicio(...)` / `alColisionPersistencia(...)` / `alColisionFin(...)` | Métodos directos con y sin `FiltroColision`. |
+| `Eventos.alPasoFijo(AlPasoFijo oyente)` | Atajo: llama a `oyente.paso(segundos)` en cada subpaso fijo. En C++, `alPasoFijo<MiScript, &MiScript::metodo>(this)`. |
 | `Eventos.desuscribir(long idSuscripcion)` | Cancela una suscripción manualmente. |
 | `Eventos.publicar(String nombre [, String datos [, long emisor]])` | Publica un evento personalizado (`false` si el nombre está reservado al motor). |
 | `Eventos.esEventoDelMotor(String nombre)` | Indica si el nombre corresponde a un evento reservado del motor. |
@@ -111,4 +113,4 @@ public class ReceptorEvento implements Comportamiento {
 - **Limpieza automática:** todas las suscripciones quedan asociadas a la instancia de script que las registró. Al detener, recargar o descargar el script, el motor cancela y libera sus oyentes y referencias JNI automáticamente.
 - **Objetos persistentes entre escenas:** los scripts pertenecientes a objetos marcados con `Escena.mantenerEntreEscenas(obj, true)` conservan sus suscripciones al cambiar de escena; al finalizar la simulación se liberan todas las suscripciones globales.
 - **Orden y reentrancia:** los callbacks se ejecutan en el hilo principal en orden FIFO determinista. Suscribir o desuscribir durante una emisión es seguro y la profundidad recursiva está acotada.
-- **Separación de origen:** `Eventos.publicar(...)` rechaza nombres reservados del motor (`ColisionInicio`, `ColisionPersistencia`, `ColisionFin`, `EscenaCargada`, `EscenaDescargada`).
+- **Separación de origen:** `Eventos.publicar(...)` rechaza nombres reservados del motor (`ColisionInicio`, `ColisionPersistencia`, `ColisionFin`, `EscenaCargada`, `EscenaDescargada`, `PasoFijo`).

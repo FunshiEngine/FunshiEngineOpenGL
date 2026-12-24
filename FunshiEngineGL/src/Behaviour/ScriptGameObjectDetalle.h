@@ -144,6 +144,13 @@ bool serviciosAgregarColliderCaja(void* objeto, float hx, float hy, float hz);
 bool serviciosAgregarRigidBody(void* objeto, float masa);
 void* serviciosObjetoDeCollider(const void* collider);
 bool serviciosRaycast(float ox, float oy, float oz, float dx, float dy, float dz, float alcance, float* distancia, float* px, float* py, float* pz, float* nx, float* ny, float* nz, void** collider);
+// v29 (runtime v35).
+bool serviciosRaycastCapas(float ox, float oy, float oz, float dx, float dy, float dz, float alcance, unsigned int mascaraCapas, float* distancia, float* px, float* py, float* pz, float* nx, float* ny, float* nz, void** collider);
+unsigned int serviciosMascaraDeCapa(const char* nombre);
+bool serviciosCuerpoDormido(const void* objeto);
+bool serviciosDespertarCuerpo(void* objeto);
+const char* serviciosCalidadPerfil();
+bool serviciosCalidadFijarPerfil(const char* perfil);
 float serviciosPuntoImpactoX();
 float serviciosPuntoImpactoY();
 float serviciosPuntoImpactoZ();

@@ -867,6 +867,14 @@ Ctrl の有無にかかわらずありません。グリッド内 —フォル�
 - レイヤー・CCD・スリープ不可のいずれかを使う RigidBody は、以前のバージョンの
   エンジンでは読めない新しい形式で保存されます。どれも使わないものは従来どおり
   保存されます。
+- **スクリプトから**（サービス v29）: `raycastCapas(...)` は `raycast` と同じですが、
+  マスク内のレイヤーにだけ当たります（`mascaraDeCapa("Enemigos") |
+  mascaraDeCapa("Paredes")`）。`cuerpoDormido(objeto)` と
+  `despertarCuerpo(objeto)` は休止状態の確認と解除を行います。**PasoFijo** イベント
+  （C++ では `alPasoFijo`、Java/Kotlin では `Eventos.alPasoFijo`）は物理の
+  サブステップごとに実行され、フレームレートに左右されない力に使えます。
+  `calidadPerfil()` と `calidadFijarPerfil("bajo")` はプレイ中だけ品質プロファイルを
+  変更します（プロジェクトには保存されません）。
 - ギズモを操作している間は `stepSimulation` を一時停止します（重力がオブジェクトを
   「はじき出す」おそれがあるため）。離すとシミュレーションは続行します。
 - アクティブなコライダー専用の物理ギズモ。
@@ -1561,6 +1569,10 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 | `servicios->efectoPantalla(ruta)` (v28) | `float (const char*)` | エフェクトの現在の強度（オフなら 0） |
 | `servicios->fijarParametroEfectoPantalla(ruta,indice,valor)` (v28) | `bool (const char*, int, float)` | エフェクトの `uParametros[indice]`（0〜3）を設定。エフェクトがまだオンでなくても値は保持されます |
 | `servicios->quitarEfectosPantalla()` (v28) | `void ()` | スクリプトのエフェクトをすべてオフにします |
+| `servicios->raycastCapas(ox,oy,oz,dx,dy,dz,alcance,mascara,...)` (v29) | `bool (float×7, unsigned, float*×7, void**)` | `raycast` と同じですが、マスク内のレイヤーだけが対象です（ビット 0 = レイヤー 0） |
+| `servicios->mascaraDeCapa(nombre)` (v29) | `unsigned (const char*)` | その名前のレイヤーのビット（存在しなければ 0） |
+| `servicios->cuerpoDormido(objeto)` / `despertarCuerpo(objeto)` (v29) | `bool (const void*)` / `bool (void*)` | RigidBody が休止中か / 起こします（RigidBody がなければ `false`） |
+| `servicios->calidadPerfil()` / `calidadFijarPerfil(perfil)` (v29) | `const char* ()` / `bool (const char*)` | 現在の品質プロファイル（`"bajo"`、`"medio"`、`"alto"`、`"personalizado"`）/ メモリ上だけで適用します |
 
 マウスの移動量はフレームの間に累積され、次のフレームに移るときにリセットされます。
 ゲーム中と、デバッグ中にカーソルがロックされているときに取得されます。シミュレーション
@@ -1737,6 +1749,7 @@ Java からも C++ と同じオブジェクト操作とシーンのサービス�
 | Web インターフェース（HUD） | `Nativo.interfazDeObjeto(nombre)`（不透明なハンドル、存在しなければ `0`）、`Nativo.interfazActiva(iface)`、`Nativo.interfazEstablecerActiva(iface, activa)`、`Nativo.interfazEstablecerEstado(iface, json)`、`Nativo.interfazEstablecerValor(iface, ruta, valorJson)`、`Nativo.interfazValor(iface, ruta)`（JSON テキストまたは `null`） |
 | ネイティブインターフェース（エンジンの HUD） | `Nativo.interfazNativaDeObjeto(nombre)`（不透明なハンドル、存在しなければ `0`）、`Nativo.interfazNativaVisible(iface)`、`Nativo.interfazNativaEstablecerVisible(iface, visible)`、`Nativo.interfazNativaEstablecerTexto(iface, id, texto)`、`Nativo.interfazNativaEstablecerVisibleWidget(iface, id, visible)`、`Nativo.interfazNativaBotonPulsado(iface, id)`（このフレームでそのボタンが押されたら `true`） |
 | 画面エフェクト (v28) | `Nativo.fijarEfectoPantalla(ruta, intensidad, segundos)` (シェーダーのパス、強度、秒数。22 節を参照), `Nativo.efectoPantalla(ruta)`, `Nativo.fijarParametroEfectoPantalla(ruta, indice, valor)`, `Nativo.quitarEfectosPantalla()` |
+| レイヤー・休止・品質 (v29) | `Nativo.raycastCapas(ox, oy, oz, dx, dy, dz, alcance, mascara)`（距離、または `-1`）, `Nativo.mascaraDeCapa(nombre)`, `Nativo.cuerpoDormido(objeto)`, `Nativo.despertarCuerpo(objeto)`, `Nativo.calidadPerfil()`, `Nativo.calidadFijarPerfil(perfil)`。固定ステップは `Eventos.alPasoFijo(s -> ...)` |
 | キーボード | `Nativo.teclaSostiene`、`teclaPresionada`、`teclaSoltada` |
 | マウス | `Nativo.deltaMouseX`、`Nativo.deltaMouseY`（フレームあたりのピクセル） |
 

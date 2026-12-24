@@ -961,6 +961,14 @@ Telefono** выбирает, показывать сцену как на ком�
 - RigidBody, который использует слой, CCD или не может засыпать, сохраняется в
   новом формате, который прежние версии движка не читают; если ничего из этого
   не используется, он сохраняется как раньше.
+- **Из скриптов** (сервисы v29): `raycastCapas(...)` работает как `raycast`,
+  но попадает только в слои из маски (`mascaraDeCapa("Enemigos") |
+  mascaraDeCapa("Paredes")`); `cuerpoDormido(objeto)` и
+  `despertarCuerpo(objeto)` проверяют и прерывают покой; событие **PasoFijo**
+  (`alPasoFijo` в C++, `Eventos.alPasoFijo` в Java/Kotlin) вызывается на каждом
+  подшаге физики — для сил, которые не должны зависеть от FPS;
+  `calidadPerfil()` и `calidadFijarPerfil("bajo")` меняют профиль качества
+  на время игры (в проект не сохраняется).
 - Пока гизмо перемещается, `stepSimulation` приостанавливается (гравитация
   могла бы «выбросить» объект); после отпускания симуляция продолжается.
 - Отдельное физическое гизмо для активного коллайдера.
@@ -1706,6 +1714,10 @@ void onUpdate(GameObject* owner, float deltaTime) override {
 | `servicios->efectoPantalla(ruta)` (v28) | `float (const char*)` | текущая интенсивность эффекта (0, если он выключен) |
 | `servicios->fijarParametroEfectoPantalla(ruta,indice,valor)` (v28) | `bool (const char*, int, float)` | задаёт `uParametros[indice]` (от 0 до 3) эффекта; значение сохраняется, даже если эффект ещё не включён |
 | `servicios->quitarEfectosPantalla()` (v28) | `void ()` | выключает все эффекты скриптов |
+| `servicios->raycastCapas(ox,oy,oz,dx,dy,dz,alcance,mascara,...)` (v29) | `bool (float×7, unsigned, float*×7, void**)` | как `raycast`, но только по слоям из маски (бит 0 = слой 0) |
+| `servicios->mascaraDeCapa(nombre)` (v29) | `unsigned (const char*)` | бит слоя с этим именем (0, если такого нет) |
+| `servicios->cuerpoDormido(objeto)` / `despertarCuerpo(objeto)` (v29) | `bool (const void*)` / `bool (void*)` | находится ли RigidBody в покое / будит его (`false` без RigidBody) |
+| `servicios->calidadPerfil()` / `calidadFijarPerfil(perfil)` (v29) | `const char* ()` / `bool (const char*)` | текущий профиль качества (`"bajo"`, `"medio"`, `"alto"`, `"personalizado"`) / применяет профиль только в памяти |
 
 Перемещения мыши накапливаются в течение кадра и сбрасываются при переходе к
 следующему. Они захватываются в «Игре» и когда курсор заблокирован во время
@@ -1899,6 +1911,7 @@ Java имеет доступ к тем же операциям над объек
 | Веб-интерфейсы (HUD) | `Nativo.interfazDeObjeto(nombre)` (непрозрачный дескриптор, `0`, если его нет), `Nativo.interfazActiva(iface)`, `Nativo.interfazEstablecerActiva(iface, activa)`, `Nativo.interfazEstablecerEstado(iface, json)`, `Nativo.interfazEstablecerValor(iface, ruta, valorJson)`, `Nativo.interfazValor(iface, ruta)` (текст JSON или `null`) |
 | Нативный интерфейс (HUD движка) | `Nativo.interfazNativaDeObjeto(nombre)` (непрозрачный дескриптор, `0`, если его нет), `Nativo.interfazNativaVisible(iface)`, `Nativo.interfazNativaEstablecerVisible(iface, visible)`, `Nativo.interfazNativaEstablecerTexto(iface, id, texto)`, `Nativo.interfazNativaEstablecerVisibleWidget(iface, id, visible)`, `Nativo.interfazNativaBotonPulsado(iface, id)` (`true`, если эту кнопку нажали в этом кадре) |
 | Экранные эффекты (v28) | `Nativo.fijarEfectoPantalla(ruta, intensidad, segundos)` (путь к шейдеру, интенсивность и секунды; см. раздел 22), `Nativo.efectoPantalla(ruta)`, `Nativo.fijarParametroEfectoPantalla(ruta, indice, valor)`, `Nativo.quitarEfectosPantalla()` |
+| Слои, покой и качество (v29) | `Nativo.raycastCapas(ox, oy, oz, dx, dy, dz, alcance, mascara)` (расстояние или `-1`), `Nativo.mascaraDeCapa(nombre)`, `Nativo.cuerpoDormido(objeto)`, `Nativo.despertarCuerpo(objeto)`, `Nativo.calidadPerfil()`, `Nativo.calidadFijarPerfil(perfil)`; фиксированный шаг — `Eventos.alPasoFijo(s -> ...)` |
 | Клавиатура | `Nativo.teclaSostiene`, `teclaPresionada`, `teclaSoltada` |
 | Мышь | `Nativo.deltaMouseX`, `Nativo.deltaMouseY` (пиксели за кадр) |
 

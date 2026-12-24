@@ -201,6 +201,28 @@ bool serviciosRaycast(float ox, float oy, float oz,
     return true;
 }
 
+// v29: el mismo rayo, solo contra las capas de la mascara.
+bool serviciosRaycastCapas(float ox, float oy, float oz, float dx, float dy, float dz,
+                           float alcance, unsigned int mascaraCapas, float* distancia,
+                           float* px, float* py, float* pz, float* nx, float* ny, float* nz,
+                           void** collider) {
+    g_ultimoRaycast = ResultadoRaycast{};
+    if (!g_fisica) return false;
+    const ResultadoRaycast r =
+        g_fisica->raycast(ox, oy, oz, dx, dy, dz, alcance, static_cast<std::uint32_t>(mascaraCapas));
+    g_ultimoRaycast = r;
+    if (!r.impacto) return false;
+    if (distancia) *distancia = r.distancia;
+    if (px) *px = r.puntoX;
+    if (py) *py = r.puntoY;
+    if (pz) *pz = r.puntoZ;
+    if (nx) *nx = r.normalX;
+    if (ny) *ny = r.normalY;
+    if (nz) *nz = r.normalZ;
+    if (collider) *collider = r.collider;
+    return true;
+}
+
 float serviciosPuntoImpactoX() { return g_ultimoRaycast.puntoX; }
 
 float serviciosPuntoImpactoY() { return g_ultimoRaycast.puntoY; }

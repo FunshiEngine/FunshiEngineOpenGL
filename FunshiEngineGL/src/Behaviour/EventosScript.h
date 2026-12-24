@@ -94,6 +94,10 @@ public:
     static constexpr const char* kColisionFin = "ColisionFin";
     static constexpr const char* kEscenaCargada = "EscenaCargada";
     static constexpr const char* kEscenaDescargada = "EscenaDescargada";
+    // Al empezar cada subpaso fijo de la fisica (1/hz del proyecto); datos =
+    // duracion del subpaso en segundos ("0.0166667"). Para fuerzas y logica
+    // que tiene que ir al ritmo de la simulacion y no al de los cuadros.
+    static constexpr const char* kPasoFijo = "PasoFijo";
 
     static bool esEventoDelMotor(const std::string& nombre);
     static const char* nombreColision(int tipoContacto);
@@ -119,6 +123,8 @@ public:
     // Emision reservada a subsistemas internos del motor.
     void emitirMotor(const Datos& datos);
     void emitirColision(int tipoContacto, const DatosColision& colision);
+    // Emite PasoFijo solo si alguien lo escucha (se llama a 60+ Hz).
+    void emitirPasoFijo(float segundos);
 
     static EventosScript& global();
 
