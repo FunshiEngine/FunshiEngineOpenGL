@@ -67,6 +67,32 @@ public:
         return descripcion;
     }
 
+    // Apila un comando cuyo efecto ya esta aplicado (no lo ejecuta). Lo usa
+    // la edicion de varios objetos: la replica se hizo en vivo mientras se
+    // arrastraba y al soltar solo falta poder deshacerla.
+    void registrar(std::unique_ptr<IComando> comando) {
+        if (!comando) return;
+        historialDeshacer.push_back(std::move(comando));
+        if (historialDeshacer.size() > maxHistorial) {
+            historialDeshacer.erase(historialDeshacer.begin());
+        }
+        historialRehacer.clear();
+    }
+
+    // El ultimo comando de la pila de deshacer (nullptr si no hay).
+    const IComando* ultimo() const noexcept {
+        return historialDeshacer.empty() ? nullptr : historialDeshacer.back().get();
+    }
+
+    // Saca el ultimo comando de la pila sin deshacerlo, para agruparlo con
+    // otro (ver ComandoAgrupado).
+    std::unique_ptr<IComando> extraerUltimo() {
+        if (historialDeshacer.empty()) return nullptr;
+        auto cmd = std::move(historialDeshacer.back());
+        historialDeshacer.pop_back();
+        return cmd;
+    }
+
     bool puedeDeshacer() const noexcept { return !historialDeshacer.empty(); }
     bool puedeRehacer() const noexcept { return !historialRehacer.empty(); }
     size_t cantidadDeshacer() const noexcept { return historialDeshacer.size(); }
