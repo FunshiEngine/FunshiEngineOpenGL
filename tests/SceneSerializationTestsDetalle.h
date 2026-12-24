@@ -269,5 +269,6 @@ void eventBusHandlesSegurosYReentrancia();
 void colaboradoresGameSceneHeadless();
 void nivelesDetalleAutomaticos();
 void clusteresDeMallasGrandes();
+void uvLightmapConXatlas();
 
 #endif

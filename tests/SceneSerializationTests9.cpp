@@ -699,6 +699,7 @@ int main() {
     colaboradoresGameSceneHeadless();
     nivelesDetalleAutomaticos();
     clusteresDeMallasGrandes();
+    uvLightmapConXatlas();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
