@@ -141,6 +141,32 @@ void CatalogoPropiedades::registrarFisica() {
             [](CubeCollider* c) { return c->estaVisibleEnEscena(); },
             [](CubeCollider* c, bool v) { c->setVisibleEnEscena(v); }),
     });
+    registrar("CapsuleCollider", {
+        propiedadFlotanteValidado<CapsuleCollider>(
+            "radius", "Radio de la capsula",
+            [](CapsuleCollider* c) { return c->getRadio(); },
+            [](CapsuleCollider* c, float v) {
+                if (v <= 0.0f) return false;
+                c->setRadio(v);
+                return true;
+            }),
+        propiedadFlotanteValidado<CapsuleCollider>(
+            "height", "Altura del cilindro",
+            [](CapsuleCollider* c) { return c->getAltura(); },
+            [](CapsuleCollider* c, float v) {
+                if (v < 0.0f) return false;
+                c->setAltura(v);
+                return true;
+            }),
+        propiedadEnumeracion<CapsuleCollider>(
+            "axis", "Eje", {"X", "Y", "Z"},
+            [](CapsuleCollider* c) { return c->getEje(); },
+            [](CapsuleCollider* c, int v) { c->setEje(v); }),
+        propiedadBooleana<CapsuleCollider>(
+            "visibleInScene", "Visible en la escena",
+            [](CapsuleCollider* c) { return c->estaVisibleEnEscena(); },
+            [](CapsuleCollider* c, bool v) { c->setVisibleEnEscena(v); }),
+    });
     registrar("MallaCollider", {
         propiedadBooleana<MallaCollider>(
             "visibleInScene", "Visible en la escena",

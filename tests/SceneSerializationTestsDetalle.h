@@ -89,6 +89,7 @@
 #include "../FunshiEngineGL/src/Objetos/Componentes/Interfaz/CanvasUI.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/Material.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/Model.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Colliders/CapsuleCollider.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Colliders/EsfereCollider.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/CameraComponent.h"
@@ -255,6 +256,7 @@ void syncFisicaSalteaSoloSiNadaCambio();
 void fisicaUsaLaConfiguracionDelProyecto();
 void cascoConvexoSoloConVerticesUtiles();
 void capasDeColisionCcdYDormir();
+void capsulaColliderFormaYGuardado();
 void materialDobleCaraIdaYVuelta();
 void scriptConservaReferenciasObjetoAlGuardar();
 void autoIndentacionEditorTexto();

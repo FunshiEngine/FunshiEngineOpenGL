@@ -26,6 +26,7 @@
 #include "../Efectos/AnimadorTransform.h"
 #include "../Efectos/EfectoPantalla.h"
 #include "../Efectos/EmisorParticulas.h"
+#include "../Colliders/CapsuleCollider.h"
 #include "../Colliders/CubeCollider.h"
 #include "../Colliders/EsfereCollider.h"
 #include "../Colliders/MallaCollider.h"
@@ -59,6 +60,7 @@
 #include "../../../GUI/ObjetosGUI/Audio/SettingsMusica.h"
 #include "../../../GUI/ObjetosGUI/Camera/SettingsCamera.h"
 #include "../../../GUI/ObjetosGUI/Color/SettingsColor.h"
+#include "../../../GUI/ObjetosGUI/Colliders/SettingsColliderCapsula.h"
 #include "../../../GUI/ObjetosGUI/Colliders/SettingsColliderCubo.h"
 #include "../../../GUI/ObjetosGUI/Colliders/SettingsColliderEsfera.h"
 #include "../../../GUI/ObjetosGUI/Colliders/SettingsColliderMalla.h"
@@ -345,6 +347,22 @@ CatalogoComponentes::CatalogoComponentes() {
         },
         [](Component*, GameObject* o, const ContextoPanel& ctx) {
             auto* s = new SettingsColliderCubo(o);
+            s->setEditor(ctx.editor);
+            return std::unique_ptr<SettingsComponent>(s);
+        },
+        exigeTransform, "", "necesita un Transform");
+    items_.back().esCollider = true;
+    add("CapsuleCollider", Texto::CompColisionadorCapsula, DimensionesComponente::TresD,
+        kSubmenuColliders,
+        kIconoColliderEsfera,
+        [](GameObject& o) -> std::unique_ptr<Component> {
+            Transform* t = o.getComponent<Transform>();
+            if (!t) return nullptr;
+            // Medidas de un personaje: 2 m de alto en total.
+            return std::unique_ptr<Component>(new CapsuleCollider(0.5f, 1.0f, t, &o));
+        },
+        [](Component*, GameObject* o, const ContextoPanel& ctx) {
+            auto* s = new SettingsColliderCapsula(o);
             s->setEditor(ctx.editor);
             return std::unique_ptr<SettingsComponent>(s);
         },
