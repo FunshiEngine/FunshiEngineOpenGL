@@ -1163,6 +1163,19 @@ Liste des Inspektors, strukturiert aber die Hierarchie und wird serialisiert (id
 > sicher lesen (die Leser begrenzen mit `std::min`), der lange Wert geht aber
 > verloren.
 
+### Das Projekt in git speichern
+
+**Datei > Projekt-Git** speichert Versionen des Projekts mit dem git des Systems und lädt es auf GitHub hoch. Ist git nicht installiert, sagt das Fenster das (Installation über git-scm.com).
+
+- **Git für das Projekt einschalten** legt das Repository im Projektordner an (Branch `main`), mit einer `.gitignore`, die die Sitzungsdateien des Editors auslässt (`Memory/Diagnosticos`, `Memory/papelera`, `imgui.ini`, den Rückgängig-Verlauf und Screenshots), und einer `.gitattributes`, die Szenen und Bilder als binär markiert. Szenen (`Memory/Binarios`), Skripte und Assets kommen ins Repository.
+- Beim ersten Mal werden **Name und E-Mail** zum Signieren der Speicherstände abgefragt; sie werden nur in diesem Projekt gespeichert.
+- **Version speichern** speichert Szene und Projekt (wie Strg+S) und danach alle Änderungen mit der eingegebenen Nachricht in git.
+- **Mit GitHub verbinden**: Mit angemeldeter [GitHub CLI](https://cli.github.com) (`gh`) legt **Repository auf GitHub anlegen** es mit dem Projektnamen an (standardmäßig privat), verbindet es und lädt alles hoch. Ohne `gh` legst du im Web ein leeres Repository an und fügst seine Adresse ein (`https://github.com/user/spiel.git` oder `git@github.com:user/spiel.git`).
+- **Hochladen** und **Änderungen holen** verwenden deine üblichen git-Zugangsdaten (den Credential-Helper des Systems oder SSH-Schlüssel): Die Engine speichert keine Passwörter und lehnt eine Adresse mit Benutzer und Passwort ab. Holen nimmt nur Änderungen an, die sich nicht mit deinen vermischen; danach das Projekt erneut öffnen.
+- Während das Spiel im Editor läuft, wird nichts gespeichert oder geholt.
+
+Projekte mit vielen großen Assets wachsen in git schnell; dafür empfiehlt sich [Git LFS](https://git-lfs.com).
+
 ### 10.1 Spiel exportieren (eigenständige Distribution)
 
 Menü **Datei > Spiel exportieren** (obere Leiste des Editors). Es öffnet einen

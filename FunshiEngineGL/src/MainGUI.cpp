@@ -130,6 +130,14 @@ void configurarGUI(ContextoEditor& c) {
         std::cerr << "[main] ImGui_ImplOpenGL3_Init fallo: no se dibujara la "
                      "interfaz ImGui (renderer OpenGL3 no disponible)\n";
 
+    // La ventana de git guarda la escena y el proyecto (lo mismo que Ctrl+S)
+    // antes de cada version.
+    if (scene) {
+        GestorDeProyectos* gestorProyectos = &gestor;
+        scene->fijarGuardarProyecto(
+            [gestorProyectos]() { gestorProyectos->guardarProyectoCompleto(true); });
+    }
+
     // Ventana Estado: al cerrarla con la 'X' se persiste en la config
     // del proyecto activo, no en la general. El mismo canal sirve para el
     // menu "Ventanas" de la barra: al tildar/destildar un panel se aplica
@@ -154,6 +162,10 @@ void configurarGUI(ContextoEditor& c) {
             }
             if (ev.nombreVentana == WindowNames::Rendimiento) {
                 scene->setVentanaRendimientoAbierta(ev.abierta);
+                return;
+            }
+            if (ev.nombreVentana == WindowNames::Git) {
+                scene->setVentanaGitAbierta(ev.abierta);
                 return;
             }
             editorConfig.datos().estadoVentanas[ev.nombreVentana] = ev.abierta;

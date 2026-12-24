@@ -2160,6 +2160,21 @@ set_target_properties(proceso-tests PROPERTIES
 )
 add_test(NAME proceso-tests COMMAND proceso-tests)
 
+# Proyectos en git (ControlVersiones/GitProyecto): parseo de la salida de git,
+# URLs y un recorrido real contra un remoto local si hay git instalado.
+add_executable(git-proyecto-tests
+    ${SRC_DIR}/FileManager/Procesos/Proceso.cpp
+    ${SRC_DIR}/ControlVersiones/GitProyecto.cpp
+    ${FUNSHI_TESTS_CI_DIR}/GitProyectoTests.cpp
+)
+target_include_directories(git-proyecto-tests PRIVATE ${SRC_DIR})
+set_target_properties(git-proyecto-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME git-proyecto-tests COMMAND git-proyecto-tests)
+
 # EditorConfig (JSON tolerante) tambien se prueba headless y en las tres
 # plataformas: verifica round-trip y la carga ante ausencia/corrupcion.
 add_executable(configuracion-tests

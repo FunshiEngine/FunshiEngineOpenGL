@@ -89,6 +89,8 @@ private:
     bool ventanaCamarasAbierta = false;
     bool ventanaAccionesAbierta_ = false;
     bool ventanaRendimientoAbierta_ = false;
+    bool ventanaGitAbierta_ = false;
+    std::unique_ptr<class VentanaGit> ventanaGit_;
     // Memory/Rendimiento.json del proyecto abierto (vacia en el juego exportado).
     std::string rutaRendimiento_;
     bool menuViewportPendiente_ = false;
@@ -255,6 +257,7 @@ public:
     void pintarVentanaCamaras();
     void pintarVentanaAccionesJuego();
     void pintarVentanaRendimiento();
+    void pintarVentanaGit();
     void solicitarMenuContextualViewport(float x, float y) noexcept;
     void update(float deltaTime);
     void emitirParticulas(float deltaTime);
@@ -368,6 +371,10 @@ public:
     void setVentanaRendimientoAbierta(bool abierta) noexcept {
         ventanaRendimientoAbierta_ = abierta;
     }
+    void setVentanaGitAbierta(bool abierta) noexcept { ventanaGitAbierta_ = abierta; }
+    // Lo que hace Ctrl+S (escena y proyecto): la ventana de git lo llama antes
+    // de guardar una version.
+    void fijarGuardarProyecto(std::function<void()> guardar);
     // Interruptores de rendimiento: carga el archivo en ConfigRendimiento::actual()
     // (sin archivo, los valores por defecto) y guarda en el del proyecto.
     bool cargarRendimiento(const std::string& rutaArchivo);
