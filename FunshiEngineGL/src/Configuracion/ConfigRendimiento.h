@@ -31,9 +31,9 @@
 #include <cstdint>
 
 // Interruptores de rendimiento del juego (<Proyecto>/Memory/Rendimiento.json).
-// Cada optimizacion del motor se puede apagar por proyecto. Sin archivo, los
-// valores reproducen el comportamiento de siempre: solo vienen prendidas las
-// optimizaciones que no cambian lo que se ve (descarte fuera de camara).
+// Cada optimizacion del motor se puede apagar por proyecto. Sin archivo (o sin
+// una clave) vale lo de abajo: todo prendido salvo la oclusion, que puede
+// mostrar un cuadro tarde un objeto que deja de estar tapado.
 //
 // Modulo sin GL ni GLFW: lo usan el editor, el juego exportado y la CLI.
 // Las claves que este motor no conoce se conservan al guardar, para que un
@@ -48,17 +48,17 @@ struct ConfigRendimiento {
         bool descarteDistancia = true;    // no dibujar mas alla de la distancia
         float distanciaDescarte = 0.0f;   // 0 = el plano lejano de la camara
         int tamanoMinimoPx = 0;           // 0 = sin minimo en pantalla
-        bool descarteCarasTraseras = false;
-        bool ordenarObjetos = false;      // opacos adelante->atras, transparentes al final
+        bool descarteCarasTraseras = true;
+        bool ordenarObjetos = true;       // opacos adelante->atras, transparentes al final
         bool instanciado = true;          // una llamada para muchas copias iguales
         bool loteEstatico = true;         // solo objetos marcados Estatico
         bool oclusion = false;            // no dibujar lo tapado
-        bool clusteres = false;           // recortar por pedazos las mallas grandes
+        bool clusteres = true;            // recortar por pedazos las mallas grandes
     };
     struct Calidad {
         bool lod = true;                  // solo objetos con niveles de detalle
         float sesgoLod = 1.0f;            // >1 baja antes el detalle
-        bool lodAutomatico = false;       // niveles generados para mallas grandes
+        bool lodAutomatico = true;        // niveles generados para mallas grandes
         bool particulasPorDistancia = false;
         AnimacionFueraDeCamara animacionFueraDeCamara = AnimacionFueraDeCamara::Normal;
     };
@@ -73,7 +73,7 @@ struct ConfigRendimiento {
         bool interpolar = false;
         bool dormir = true;
         bool pisoInvisible = true;        // plano en y = -1 debajo de todo
-        bool cascoSimplificado = false;   // MallaCollider de muchos vertices: casco aproximado
+        bool cascoSimplificado = true;    // MallaCollider de muchos vertices: casco aproximado
         // Capas de colision: nombres (la 0 es la de todos por defecto; sin
         // nombres hay solo esa) y pares de capas que no chocan entre si.
         std::vector<std::string> capas;
