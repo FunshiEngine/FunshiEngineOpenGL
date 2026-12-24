@@ -355,7 +355,7 @@ std::shared_ptr<Mesh> AssimpMeshLoader::load(const std::string& path) {
     }
 
     // Caras invertidas (orden de vertices contra las normales del archivo):
-    // con el descarte de caras traseras, prendido en los proyectos nuevos, el
+    // con el descarte de caras traseras (prendido por defecto), el
     // modelo se veria por dentro. Se avisa una vez por carga.
     if (mesh->proporcionCarasInvertidas() > 0.5f) {
         registrarFalloDiagnostico(

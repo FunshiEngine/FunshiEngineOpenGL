@@ -47,6 +47,10 @@ struct DatosTerrenoAsset;
 //
 // La triangulacion de las dos formas es la misma: la diagonal de cada celda
 // va de (x, z) a (x + 1, z + 1), igual que la grilla que dibuja el terreno.
+//
+// Con paso > 1 la forma toma una altura cada `paso` vertices (celdas mas
+// grandes, muchos menos triangulos debajo de cada cuerpo): el detalle de la
+// colision no tiene por que ser el del dibujo.
 class FormaFisicaTerreno {
 public:
     FormaFisicaTerreno();
@@ -58,8 +62,15 @@ public:
     // lado de cada bloque (si es 0 se usa el del .ftern). Devuelve la forma
     // compuesta, que es de quien llama; esta clase conserva las formas hijas y
     // sus buffers, asi que tiene que vivir mientras viva la compuesta.
+    // paso: una altura cada `paso` vertices (1 = todas). Si no divide a las
+    // celdas del terreno se usa la mayor potencia de 2 menor que si lo hace.
     std::unique_ptr<btCompoundShape> construir(const funshi::assets::DatosTerrenoAsset& datos,
-                                               int tamanoChunk = 0);
+                                               int tamanoChunk = 0, int paso = 1);
+
+    // Mayor potencia de 2 (hasta 16) que deja las celdas de la colision en
+    // celdaMaxima o menos (1 si las del terreno ya miden eso o mas).
+    static int pasoSimplificado(const funshi::assets::DatosTerrenoAsset& datos,
+                                float celdaMaxima = 0.5f);
 
     // Rehace los bloques que tocan el rectangulo de celdas [x0, x1] x [z0, z1]
     // dentro de la compuesta que devolvio construir.
@@ -68,6 +79,8 @@ public:
                            int x1, int z1);
 
     int bloquesPorLado() const { return bloquesPorLado_; }
+    int paso() const { return paso_; }
+    int tamanoChunk() const { return tamanoChunk_; }
     int bloquesHeightfield() const;
     int bloquesMalla() const;
     int bloquesVacios() const;
@@ -79,7 +92,8 @@ private:
         std::unique_ptr<btCollisionShape> forma;     // null = todo hueco
     };
 
-    int tamanoChunk_ = 64;
+    int tamanoChunk_ = 64;  // en celdas de la colision (las del terreno / paso_)
+    int paso_ = 1;
     int bloquesPorLado_ = 0;
     std::vector<Bloque> bloques_;
 

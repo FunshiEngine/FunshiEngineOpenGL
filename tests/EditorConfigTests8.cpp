@@ -35,14 +35,14 @@ void seccion31(const fs::path& base) {
         std::string error;
         CHECK(CR::cargar(ruta, c, &error) && error.empty(), "sin archivo carga sin error");
         CHECK(c.dibujado.instanciado && c.dibujado.descarteFrustum, "sin archivo: descarte e instanciado prendidos");
-        CHECK(!c.dibujado.descarteCarasTraseras && !c.dibujado.oclusion &&
-                  !c.dibujado.ordenarObjetos && !c.dibujado.clusteres,
-              "sin archivo: caras traseras, orden, oclusion y clusteres apagados");
+        CHECK(c.dibujado.descarteCarasTraseras && c.dibujado.ordenarObjetos &&
+                  c.dibujado.clusteres && !c.dibujado.oclusion,
+              "sin archivo: caras traseras, orden y clusteres prendidos; oclusion apagada");
         CHECK(c.fisica.hz == 60 && c.fisica.subpasosMaximos == 8 && c.fisica.dormir &&
-                  c.fisica.pisoInvisible && !c.fisica.cascoSimplificado,
-              "sin archivo: fisica como hoy (60 Hz, 8 subpasos, dormir, piso invisible, casco exacto)");
-        CHECK(c.calidad.lod && !c.calidad.lodAutomatico,
-              "sin archivo: LOD general prendido y automatico apagado");
+                  c.fisica.pisoInvisible && c.fisica.cascoSimplificado,
+              "sin archivo: 60 Hz, 8 subpasos, dormir, piso invisible y casco simplificado");
+        CHECK(c.calidad.lod && c.calidad.lodAutomatico,
+              "sin archivo: LOD general y automatico prendidos");
         CHECK(c.perfil == CR::Perfil::Personalizado, "sin archivo: perfil personalizado");
     }
 
@@ -50,8 +50,8 @@ void seccion31(const fs::path& base) {
     {
         CR c;
         c.aplicarPerfil(CR::Perfil::Bajo);
-        c.dibujado.descarteCarasTraseras = true;
-        c.dibujado.ordenarObjetos = true;
+        c.dibujado.descarteCarasTraseras = false;
+        c.dibujado.ordenarObjetos = false;
         c.fisica.hz = 50;
         c.calidad.animacionFueraDeCamara = CR::AnimacionFueraDeCamara::Reducir;
         std::string error;
@@ -60,7 +60,7 @@ void seccion31(const fs::path& base) {
         CR l;
         CHECK(CR::cargar(ruta, l, &error) && error.empty(), "cargar lo guardado");
         CHECK(l.perfil == CR::Perfil::Bajo, "ida y vuelta: perfil");
-        CHECK(l.dibujado.descarteCarasTraseras && l.dibujado.ordenarObjetos && l.fisica.hz == 50,
+        CHECK(!l.dibujado.descarteCarasTraseras && !l.dibujado.ordenarObjetos && l.fisica.hz == 50,
               "ida y vuelta: valores");
         CHECK(l.calidad.animacionFueraDeCamara == CR::AnimacionFueraDeCamara::Reducir,
               "ida y vuelta: animacion fuera de camara");
