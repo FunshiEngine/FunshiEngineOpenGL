@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ScriptsJavaTestsDetalle.h"
+#include "DormirPruebas.h"
 
 static const ValorCampo* buscar(const std::vector<ValorCampo>& v,
                                 const std::string& n) {
@@ -494,7 +495,7 @@ int main() {
                 for (int i = 0; i < 600 && !listo(); ++i) {
                     global.actualizar(0.016f);
                     cliente.actualizar(0.016f);
-                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                    DormirPruebas::ms(2);
                 }
                 return listo();
             };
