@@ -8,6 +8,8 @@ description: >
   por llamada): MSBuild reparte los archivos entre los nucleos con
   UseMultiToolTask. Release no genera informacion de depuracion (/Zi), que
   ccache no podria cachear.
+  Con Ninja, ccache.exe (salida dir) va como CMAKE_<LANG>_COMPILER_LAUNCHER,
+  tanto con MSVC como con MinGW gcc (pruebas headless de Windows).
   La carpeta de la cache (CCACHE_DIR) la guarda y restaura actions/cache en el
   workflow.
 outputs:

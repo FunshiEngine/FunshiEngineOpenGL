@@ -262,6 +262,18 @@ option(FUNSHI_CEF "Compilar backend CEF real" OFF)
 # standalone (add_subdirectory de la raiz del engine con esta opcion FORZADA).
 option(BUILD_RUNTIME "Construir solo la libreria del motor (sin editor ni pruebas)" OFF)
 
+# Carpeta temporal propia para una suite. Las que compilan scripts JVM guardan
+# la cache en $TEMP/funshi_scripts: con la misma carpeta se pisaban y ctest
+# tenia que correrlas de a una (en Windows, una cadena de ~60 s). Cada una
+# recibe la suya y corren en paralelo.
+function(funshi_temp_propio prueba)
+    set(dir "${CMAKE_BINARY_DIR}/temp-pruebas/${prueba}")
+    file(MAKE_DIRECTORY "${dir}")
+    file(TO_NATIVE_PATH "${dir}" dir_nativo)
+    set_property(TEST ${prueba} APPEND PROPERTY ENVIRONMENT
+        "TMPDIR=${dir_nativo}" "TEMP=${dir_nativo}" "TMP=${dir_nativo}")
+endfunction()
+
 if(BUILD_ENGINE)
     # main.cpp, main_juego.cpp y los entry points Android son puntos de entrada,
     # no parte de la libreria estatica funshi_engine.
@@ -1425,7 +1437,8 @@ if(WIN32)
     target_compile_definitions(interfaz-grafica-tests PRIVATE _HAS_STD_BYTE=0)
 endif()
 add_test(NAME interfaz-grafica-tests COMMAND interfaz-grafica-tests)
-set_tests_properties(interfaz-grafica-tests PROPERTIES RESOURCE_LOCK jvm_scripts_cache)
+set_tests_properties(interfaz-grafica-tests PROPERTIES COST 30)
+funshi_temp_propio(interfaz-grafica-tests)
 
 # --- Pruebas headless de soporte Android (GLES 3.0, WebView y Gradle/NDK) ---
 add_executable(android-support-tests
@@ -2015,7 +2028,7 @@ set_target_properties(red-scripts-tests PROPERTIES
     CXX_EXTENSIONS OFF
 )
 add_test(NAME red-scripts-tests COMMAND red-scripts-tests)
-set_tests_properties(red-scripts-tests PROPERTIES TIMEOUT 180)
+set_tests_properties(red-scripts-tests PROPERTIES TIMEOUT 180 COST 5)
 
 # Escenas para scripts: el pedido de cambio (primero gana, por posicion,
 # recargar), los avisos de carga y descarga y los datos de la partida.
@@ -2527,7 +2540,7 @@ endif()
 add_test(NAME scripts-runtime-tests COMMAND scripts-runtime-tests)
 # El test devuelve 77 cuando no hay compilador C++ (p. ej. Windows sin cl.exe
 # en PATH): ctest lo reporta como SKIP en lugar de fallo.
-set_tests_properties(scripts-runtime-tests PROPERTIES SKIP_RETURN_CODE 77)
+set_tests_properties(scripts-runtime-tests PROPERTIES SKIP_RETURN_CODE 77 COST 15)
 
 # AudioEngine (facade de audio, hilo de trabajo) headless y portatil: se monta
 # con NullAudioBackend (sin dispositivo) y se prueba el contrato de la cola de
@@ -2665,7 +2678,8 @@ if(FUNSHI_JAVA)
         target_link_libraries(scripts-java-tests PRIVATE ws2_32)
     endif()
     add_test(NAME scripts-java-tests COMMAND scripts-java-tests)
-    set_tests_properties(scripts-java-tests PROPERTIES SKIP_RETURN_CODE 77 RESOURCE_LOCK jvm_scripts_cache)
+    set_tests_properties(scripts-java-tests PROPERTIES SKIP_RETURN_CODE 77 COST 10)
+    funshi_temp_propio(scripts-java-tests)
 
     # Pruebas end-to-end del sistema global de eventos y notificaciones de
     # colision (Bullet + EventosScript + scripts Java independientes).
@@ -2685,7 +2699,8 @@ if(FUNSHI_JAVA)
             target_link_libraries(eventos-colision-java-tests PRIVATE ws2_32)
         endif()
         add_test(NAME eventos-colision-java-tests COMMAND eventos-colision-java-tests)
-        set_tests_properties(eventos-colision-java-tests PROPERTIES SKIP_RETURN_CODE 77 RESOURCE_LOCK jvm_scripts_cache)
+        set_tests_properties(eventos-colision-java-tests PROPERTIES SKIP_RETURN_CODE 77)
+        funshi_temp_propio(eventos-colision-java-tests)
     endif()
 
     # Pruebas end-to-end del backend Kotlin (.kt sobre JVM compartida).
@@ -2706,7 +2721,8 @@ if(FUNSHI_JAVA)
             target_compile_definitions(scripts-kotlin-tests PRIVATE _HAS_STD_BYTE=0)
         endif()
         add_test(NAME scripts-kotlin-tests COMMAND scripts-kotlin-tests)
-        set_tests_properties(scripts-kotlin-tests PROPERTIES RESOURCE_LOCK jvm_scripts_cache)
+        set_tests_properties(scripts-kotlin-tests PROPERTIES COST 25)
+        funshi_temp_propio(scripts-kotlin-tests)
     endif()
 endif()
 
@@ -2728,6 +2744,7 @@ if(BUILD_ENGINE)
         target_compile_definitions(scripts-rust-tests PRIVATE _HAS_STD_BYTE=0)
     endif()
     add_test(NAME scripts-rust-tests COMMAND scripts-rust-tests)
+    set_tests_properties(scripts-rust-tests PROPERTIES COST 25)
 endif()
 
 if(WIN32)
