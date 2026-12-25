@@ -2193,7 +2193,7 @@ GameScene → coordina todos los subsistemas del frame
   ccache: `ci.yml` y `release.yml` compilan con Ninja (entorno de
   `vcvars64.bat`) y ccache como `CMAKE_<LANG>_COMPILER_LAUNCHER`, con la misma
   clave de caché (`ccache-msvc-ninja-`). Los dos lo bajan con la
-  acción `.github/actions/ccache-msvc` y usan `-DFUNSHI_MSVC_MP=OFF`. Las pruebas headless de Windows (MinGW gcc) usan el mismo `ccache.exe` con su propia clave (`ccache-mingw-`), y las de Linux y Java usan sccache. `ctest` corre las suites en paralelo (`--parallel 4`, los núcleos del runner): cada suite usa carpetas temporales propias (`tests/TempPruebas.h`) y puertos efímeros, y una suite nueva tiene que hacer lo mismo. La versión del motor vive en
+  acción `.github/actions/ccache-msvc` y usan `-DFUNSHI_MSVC_MP=OFF`. Las pruebas headless de Windows (MinGW gcc) usan el mismo `ccache.exe` con su propia clave (`ccache-mingw-`), y las de Linux y Java usan sccache. `ctest` corre las suites en paralelo (`--parallel 4`, los núcleos del runner): cada suite usa carpetas temporales propias (`tests/TempPruebas.h`) y puertos efímeros, y una suite nueva tiene que hacer lo mismo. Las suites que compilan scripts JVM (que guardan la caché en `$TEMP/funshi_scripts`) reciben su propia carpeta temporal con `funshi_temp_propio()` de CMake, y las más largas llevan `COST` para que ctest las arranque primero. La versión del motor vive en
   la cabecera generada `VersionMotor.h` (desde `src/VersionMotor.h.in`) y no en
   una definición global: cambiar de versión recompila solo los archivos que la
   incluyen. CMake corta la configuración si un archivo usa `FUNSHI_VERSION_STR`
