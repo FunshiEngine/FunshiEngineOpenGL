@@ -21,6 +21,7 @@
 // envio reliable con ACK, broadcast y desconexion limpia.
 #include "Red/SesionRed.h"
 #include "Behaviour/ScriptGameObject.h"
+#include "../../tests/DormirPruebas.h"
 
 #include <chrono>
 #include <cstring>
@@ -49,7 +50,7 @@ void bombear(FunshiRed::SesionRed& a, FunshiRed::SesionRed& b,
         a.actualizar(0.016f);
         b.actualizar(0.016f);
         c.actualizar(0.016f);
-        std::this_thread::sleep_for(std::chrono::milliseconds(4));
+        DormirPruebas::ms(4);
     }
 }
 

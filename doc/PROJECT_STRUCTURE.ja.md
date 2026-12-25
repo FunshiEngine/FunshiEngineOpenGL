@@ -1908,7 +1908,7 @@ GameScene → coordina todos los subsistemas del frame
   ビルドし、**リンク** します。インストーラーを公開するジョブがしていることと同じです。この
   リンクがないと、Visual Studio でだけ起きる失敗（例：型の *class-key* によって名前が変わる
   シンボル）が公開時に見つかり、修正のためにタグを作り直す羽目になります。
-- CI のビルドキャッシュ: Ubuntu は sccache、Windows（MSVC）は ccache を使います。`ci.yml` と `release.yml` は Ninja（`vcvars64.bat` の環境）でビルドし、ccache を `CMAKE_<LANG>_COMPILER_LAUNCHER` にして、同じキャッシュキー（`ccache-msvc-ninja-`）を共有します。どちらもアクション `.github/actions/ccache-msvc` で取得し、`-DFUNSHI_MSVC_MP=OFF` を使います。エンジンのバージョンはグローバル定義ではなく、
+- CI のビルドキャッシュ: Ubuntu は sccache、Windows（MSVC）は ccache を使います。`ci.yml` と `release.yml` は Ninja（`vcvars64.bat` の環境）でビルドし、ccache を `CMAKE_<LANG>_COMPILER_LAUNCHER` にして、同じキャッシュキー（`ccache-msvc-ninja-`）を共有します。どちらもアクション `.github/actions/ccache-msvc` で取得し、`-DFUNSHI_MSVC_MP=OFF` を使います。Windows のヘッドレステスト（MinGW gcc）は同じ `ccache.exe` を専用キー（`ccache-mingw-`）で使い、Linux と Java のテストは sccache を使います。`ctest` はスイートを並列に実行します（`--parallel 4`、ランナーのコア数）。各スイートは専用の一時フォルダー（`tests/TempPruebas.h`）とエフェメラルポートを使うので、新しいスイートも同じようにする必要があります。JVM スクリプトをコンパイルするスイート（キャッシュは `$TEMP/funshi_scripts`）は CMake の `funshi_temp_propio()` で専用の一時フォルダーを受け取り、時間のかかるスイートには `COST` を付けて ctest が先に開始するようにしています。エンジンのバージョンはグローバル定義ではなく、
   生成ヘッダー `VersionMotor.h`（`src/VersionMotor.h.in` から）にあります。バージョンを
   変えても再コンパイルされるのはそれをインクルードするファイルだけです。
   `FUNSHI_VERSION_STR` をインクルードなしで使うファイルがあると CMake は構成を止めます。

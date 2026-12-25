@@ -20,6 +20,7 @@
 // clave y aprobacion, mensajes con tipo, canales, mensajes grandes,
 // expulsion, ping, nombres y oyentes. Todo en 127.0.0.1.
 #include "Red/RedScripts.h"
+#include "../../tests/DormirPruebas.h"
 
 #include <chrono>
 #include <cstring>
@@ -48,7 +49,7 @@ using namespace FunshiRed;
 void bombear(std::vector<RedScripts*> redes, int pasos, float dt = 0.016f) {
     for (int i = 0; i < pasos; ++i) {
         for (RedScripts* r : redes) r->actualizar(dt);
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        DormirPruebas::ms(2);
     }
 }
 
@@ -430,7 +431,7 @@ void pruebaSinEntradaYDedicado() {
     for (int i = 0; i < 40; ++i) {
         servidor.actualizar(0.25f);
         mudo.actualizar(0.016f);
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        DormirPruebas::ms(2);
     }
     CHECK(mudo.estado() == EstadoSesion::Desconectado, "el mudo queda afuera");
     CHECK(mudo.ultimoMotivo() == MotivoRed::SinEntrada, "por no pedir entrada");

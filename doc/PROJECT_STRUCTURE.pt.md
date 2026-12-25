@@ -2198,7 +2198,7 @@ GameScene → coordina todos los subsistemas del frame
   ccache: `ci.yml` e `release.yml` compilam com Ninja (ambiente de
   `vcvars64.bat`) e ccache como `CMAKE_<LANG>_COMPILER_LAUNCHER`, com a mesma
   chave de cache (`ccache-msvc-ninja-`). Os dois o baixam com a ação
-  `.github/actions/ccache-msvc` e usam `-DFUNSHI_MSVC_MP=OFF`. A versão do motor fica no
+  `.github/actions/ccache-msvc` e usam `-DFUNSHI_MSVC_MP=OFF`. Os testes headless do Windows (MinGW gcc) usam o mesmo `ccache.exe` com sua própria chave (`ccache-mingw-`), e os de Linux e Java usam sccache. O `ctest` roda as suítes em paralelo (`--parallel 4`, os núcleos do runner): cada suíte usa pastas temporárias próprias (`tests/TempPruebas.h`) e portas efêmeras, e uma suíte nova tem que fazer o mesmo. As suítes que compilam scripts JVM (que guardam o cache em `$TEMP/funshi_scripts`) recebem sua própria pasta temporária com `funshi_temp_propio()` do CMake, e as mais longas têm `COST` para que o ctest as inicie primeiro. A versão do motor fica no
   cabeçalho gerado `VersionMotor.h` (a partir de `src/VersionMotor.h.in`) e não
   em uma definição global: mudar de versão recompila só os arquivos que o
   incluem. O CMake interrompe a configuração se um arquivo usa
