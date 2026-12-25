@@ -36,6 +36,7 @@
 #include "../FunshiEngineGL/src/Hilos/TareasScript.h"
 #include "../FunshiEngineGL/src/Input/InputScripts.h"
 #include "../FunshiEngineGL/src/Red/RedScripts.h"
+#include "DormirPruebas.h"
 #include "../FunshiEngineGL/src/Behaviour/AvisosEscenaScript.h"
 #include "../FunshiEngineGL/src/Behaviour/DatosPartida.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.h"
@@ -354,7 +355,7 @@ funshi_script!(RedRust {
             for (int i = 0; i < 600 && !listo(); ++i) {
                 global.actualizar(0.016f);
                 cliente.actualizar(0.016f);
-                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                DormirPruebas::ms(2);
             }
             return listo();
         };

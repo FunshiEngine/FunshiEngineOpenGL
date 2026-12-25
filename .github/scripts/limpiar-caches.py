@@ -42,6 +42,7 @@ RAMAS_LARGAS = {'master', 'main', 'develop', 'test'}
 FAMILIAS = [
     ('vcpkg', re.compile(r'^vcpkg-')),
     ('ccache-msvc', re.compile(r'^ccache-msvc-')),
+    ('ccache-mingw', re.compile(r'^ccache-mingw-')),
     ('ccache', re.compile(r'^ccache-')),
 ]
 

@@ -22,6 +22,7 @@
 #include "Red/ProtocoloRed.h"
 #include "Red/SesionRed.h"
 #include "Red/SocketUdp.h"
+#include "../../tests/DormirPruebas.h"
 
 #include <chrono>
 #include <cstring>
@@ -50,7 +51,7 @@ using namespace FunshiRed;
 void bombear(std::vector<SesionRed*> sesiones, int pasos, float dt = 0.016f) {
     for (int i = 0; i < pasos; ++i) {
         for (SesionRed* s : sesiones) s->actualizar(dt);
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        DormirPruebas::ms(2);
     }
 }
 
@@ -275,7 +276,7 @@ void pruebaEnvioPerdido() {
     for (int i = 0; i < 100; ++i) {
         host.actualizar(0.1f);
         cli.actualizar(0.05f);
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        DormirPruebas::ms(2);
     }
     MotivoRed motivo = MotivoRed::Ninguno;
     CHECK(hayEvento(host, TipoEventoRed::JugadorDesconectado, &motivo) &&
