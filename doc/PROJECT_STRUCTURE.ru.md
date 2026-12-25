@@ -2219,7 +2219,7 @@ GameScene → coordina todos los subsistemas del frame
   `ci.yml` и `release.yml` собирают через Ninja (окружение из `vcvars64.bat`) с
   ccache в `CMAKE_<LANG>_COMPILER_LAUNCHER` и общим ключом кэша
   (`ccache-msvc-ninja-`). Оба получают его действием
-  `.github/actions/ccache-msvc` и используют `-DFUNSHI_MSVC_MP=OFF`. Версия движка находится в генерируемом заголовке
+  `.github/actions/ccache-msvc` и используют `-DFUNSHI_MSVC_MP=OFF`. Тесты без окна в Windows (MinGW gcc) используют тот же `ccache.exe` со своим ключом (`ccache-mingw-`), а тесты Linux и Java — sccache. `ctest` запускает наборы параллельно (`--parallel 4`, по числу ядер раннера): каждый набор использует свои временные папки (`tests/TempPruebas.h`) и эфемерные порты, и новый набор должен делать так же. Наборы, которые компилируют JVM-скрипты (их кэш лежит в `$TEMP/funshi_scripts`), получают свою временную папку через `funshi_temp_propio()` в CMake, а самые долгие имеют `COST`, чтобы ctest запускал их первыми. Версия движка находится в генерируемом заголовке
   `VersionMotor.h` (из `src/VersionMotor.h.in`), а не в глобальном определении:
   смена версии перекомпилирует только файлы, которые его включают. CMake
   прерывает конфигурацию, если файл использует `FUNSHI_VERSION_STR` без этого

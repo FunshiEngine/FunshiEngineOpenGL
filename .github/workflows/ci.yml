@@ -123,7 +123,7 @@ jobs:
         run: cmake --build build --config Release --parallel --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests registro-proyectos-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests particulas-textura-tests particulas-perfil-tests interfaz-ui-tests shaders-tests sombras-tests iluminacion-tests scripts-tests scripts-runtime-tests audio-tests musica-tests scripts-java-tests eventos-colision-java-tests scripts-kotlin-tests scripts-rust-tests model-serialization-tests manifiesto-assets-tests orquestador-estado-tests control-editor-tests tema-tests comandos-tests escena-serializacion-tests inspeccion-escena-tests emisor-particulas-tests canvas-tests atlas-tests serializacion-tests proceso-tests git-proyecto-tests prefab-tests catalogo-componentes-tests iconos-componentes-tests malla-regiones-tests materiales-regiones-tests primitivas3d-tests preview-material-tests tilemap-tests terreno-tests input-actions-tests interfaz-grafica-tests android-support-tests toolchains-tests simulador-telefono-tests interfaces-juego-tests barra-progreso-tests interface-component-tests webui-runtime-tests mods-tests exportacion-tests escena-recarga-externa-tests red-tests animador-transform-tests animador-esqueletico-tests animacion-estados-y-sprites-tests idiomas-tests widgets-tests rotacion-euler-tests
 
       - name: Ejecutar pruebas
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --test-dir build -C Release --output-on-failure --parallel 4
 
       - name: Estadisticas de sccache
         if: always()
@@ -157,19 +157,63 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      SCCACHE_GHA_ENABLED: "true"
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true
 
+      # Cache de compilacion: sccache en Linux (como engine-ubuntu) y ccache en
+      # Windows, donde el compilador es MinGW gcc. ccache sale de la misma
+      # accion que usa MSVC (su ccache.exe va como launcher normal de Ninja).
+      - name: Preparar sccache
+        if: runner.os == 'Linux'
+        uses: mozilla-actions/sccache-action@v0.0.11
+
+      - name: Preparar ccache (MinGW)
+        if: runner.os == 'Windows'
+        id: ccache
+        uses: ./.github/actions/ccache-msvc
+
+      - name: Cache de ccache
+        if: runner.os == 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-mingw-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-mingw-
+
+      # Las estadisticas de ccache viajan con la cache: se ponen en cero para
+      # que el resumen muestre solo los aciertos de esta corrida.
+      - name: Estadisticas de ccache en cero
+        if: runner.os == 'Windows'
+        run: '& "${{ steps.ccache.outputs.dir }}\ccache.exe" -z'
+
       - name: Configurar (solo pruebas, sin engine)
-        run: cmake -B build -S FunshiEngineGL -G Ninja -DBUILD_ENGINE=OFF -DENABLE_ASAN=OFF -DFUNSHI_JAVA=OFF
+        run: >
+          cmake -B build -S FunshiEngineGL -G Ninja -DBUILD_ENGINE=OFF -DENABLE_ASAN=OFF -DFUNSHI_JAVA=OFF
+          "-DCMAKE_C_COMPILER_LAUNCHER=${{ runner.os == 'Windows' && format('{0}\ccache.exe', steps.ccache.outputs.dir) || 'sccache' }}"
+          "-DCMAKE_CXX_COMPILER_LAUNCHER=${{ runner.os == 'Windows' && format('{0}\ccache.exe', steps.ccache.outputs.dir) || 'sccache' }}"
 
       - name: Compilar pruebas headless
         run: cmake --build build --target terminal-emulator-tests terminal-session-tests diagnostic-registry-tests hilos-tests tareas-script-tests red-sesion-tests red-scripts-tests escenas-scripts-tests filemanager-tests importar-archivos-tests importar-proyecto-tests registro-proyectos-tests configuracion-tests escenas-tests eventbus-tests menu-tests assetmanager-tests texturemanager-tests estructuras-tests editor-input-tests rendering-tests particulas-tests interfaz-ui-tests scripts-tests scripts-runtime-tests audio-tests musica-tests proceso-tests git-proyecto-tests barra-progreso-tests mods-tests
 
       - name: Ejecutar pruebas
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --parallel 4
+
+      - name: Estadisticas de la cache de compilacion
+        if: always()
+        shell: bash
+        run: |
+          echo '### Cache de compilacion' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RUNNER_OS" = Windows ]; then
+            "$(cygpath -u '${{ steps.ccache.outputs.dir }}')/ccache.exe" -s >> "$GITHUB_STEP_SUMMARY" || true
+          else
+            sccache --show-stats >> "$GITHUB_STEP_SUMMARY" || true
+          fi
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
   # Motor completo con MSVC. El job de Windows de release.yml (el que publica
   # el instalador) es el unico que compila y ENLAZA el motor con Visual
@@ -241,6 +285,12 @@ jobs:
           key: ccache-msvc-ninja-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ccache-msvc-ninja-
 
+      # Las estadisticas de ccache viajan con la cache: se ponen en cero para
+      # que el resumen muestre solo los aciertos de esta corrida.
+      - name: Estadisticas de ccache en cero
+        shell: pwsh
+        run: '& "${{ steps.ccache.outputs.dir }}\ccache.exe" -z'
+
       - name: Entorno de MSVC
         shell: pwsh
         run: |
@@ -279,7 +329,7 @@ jobs:
           timeout_minutes: 5
           max_attempts: 3
           retry_on: any
-          command: ctest --test-dir build -C Release --output-on-failure
+          command: ctest --test-dir build -C Release --output-on-failure --parallel 4
 
       - name: Estadisticas de ccache
         if: always() && steps.ccache.outputs.dir != ''
@@ -296,10 +346,15 @@ jobs:
     needs: preparar
     if: needs.preparar.outputs.saltar != 'true'
     runs-on: ubuntu-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true
+
+      - name: Preparar sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
 
       - uses: actions/setup-java@v6
         with:
@@ -307,7 +362,7 @@ jobs:
           java-version: '21'
 
       - name: Configurar (solo pruebas, con Java)
-        run: cmake -B build -S FunshiEngineGL -G Ninja -DBUILD_ENGINE=OFF -DENABLE_ASAN=OFF -DFUNSHI_JAVA=ON
+        run: cmake -B build -S FunshiEngineGL -G Ninja -DBUILD_ENGINE=OFF -DENABLE_ASAN=OFF -DFUNSHI_JAVA=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: Compilar prueba Java
         run: cmake --build build --target scripts-java-tests

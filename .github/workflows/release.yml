@@ -160,6 +160,12 @@ jobs:
           key: ccache-msvc-ninja-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ccache-msvc-ninja-
 
+      # Las estadisticas de ccache viajan con la cache: se ponen en cero para
+      # que el resumen muestre solo los aciertos de esta corrida.
+      - name: Estadisticas de ccache en cero
+        shell: pwsh
+        run: '& "${{ steps.ccache.outputs.dir }}\ccache.exe" -z'
+
       # Ninja necesita el entorno de vcvars64 (cl, link y los includes de MSVC).
       - name: Entorno de MSVC
         shell: pwsh
@@ -204,7 +210,7 @@ jobs:
           timeout_minutes: 5
           max_attempts: 3
           retry_on: any
-          command: ctest --test-dir build -C Release --output-on-failure --verbose
+          command: ctest --test-dir build -C Release --output-on-failure --verbose --parallel 4
 
       - name: Estadisticas de ccache
         if: always() && steps.ccache.outputs.dir != ''
@@ -347,7 +353,7 @@ jobs:
           timeout_minutes: 5
           max_attempts: 3
           retry_on: any
-          command: ctest --test-dir build --output-on-failure --verbose
+          command: ctest --test-dir build --output-on-failure --verbose --parallel 4
 
       - name: Montar datos del paquete IFW (binario + libs locales)
         run: chmod +x FunshiEngineGL/packaging/stage_dist_linux.sh && FunshiEngineGL/packaging/stage_dist_linux.sh build/FunshiEngineGL

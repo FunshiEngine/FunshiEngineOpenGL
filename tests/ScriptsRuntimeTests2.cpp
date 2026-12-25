@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ScriptsRuntimeTestsDetalle.h"
+#include "DormirPruebas.h"
 
 int main() {
     // El skip es por FAMILIA de toolchain, no por SO (H-14): con MSVC el
@@ -391,7 +392,7 @@ int main() {
                 for (int i = 0; i < 600 && !listo(); ++i) {
                     global.actualizar(0.016f);
                     cliente.actualizar(0.016f);
-                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                    DormirPruebas::ms(2);
                 }
                 return listo();
             };
