@@ -2204,7 +2204,7 @@ GameScene → coordina todos los subsistemas del frame
   and `release.yml` build with Ninja (environment from `vcvars64.bat`) and
   ccache as `CMAKE_<LANG>_COMPILER_LAUNCHER`, with the same cache key
   (`ccache-msvc-ninja-`). Both get it with the action
-  `.github/actions/ccache-msvc` and use `-DFUNSHI_MSVC_MP=OFF`. The engine version lives in the generated header
+  `.github/actions/ccache-msvc` and use `-DFUNSHI_MSVC_MP=OFF`. The Windows headless tests (MinGW gcc) use the same `ccache.exe` with their own key (`ccache-mingw-`), and the Linux and Java ones use sccache. `ctest` runs the suites in parallel (`--parallel 4`, the runner's cores): each suite uses its own temporary folders (`tests/TempPruebas.h`) and ephemeral ports, and a new suite must do the same. The engine version lives in the generated header
   `VersionMotor.h` (from `src/VersionMotor.h.in`) instead of a global
   definition: a version change recompiles only the files that include it. CMake
   stops the configuration if a file uses `FUNSHI_VERSION_STR` without including

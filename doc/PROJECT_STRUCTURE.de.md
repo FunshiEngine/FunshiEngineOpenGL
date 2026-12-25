@@ -2324,7 +2324,7 @@ GameScene → coordina todos los subsistemas del frame
   `ci.yml` und `release.yml` bauen mit Ninja (Umgebung aus `vcvars64.bat`) und
   ccache als `CMAKE_<LANG>_COMPILER_LAUNCHER`, mit demselben Cache-Schlüssel
   (`ccache-msvc-ninja-`). Beide holen es mit der Action
-  `.github/actions/ccache-msvc` und nutzen `-DFUNSHI_MSVC_MP=OFF`. Die Engine-Version steht im
+  `.github/actions/ccache-msvc` und nutzen `-DFUNSHI_MSVC_MP=OFF`. Die headless Tests unter Windows (MinGW gcc) nutzen dasselbe `ccache.exe` mit eigenem Schlüssel (`ccache-mingw-`), die unter Linux und Java nutzen sccache. `ctest` führt die Suiten parallel aus (`--parallel 4`, die Kerne des Runners): Jede Suite nutzt eigene temporäre Ordner (`tests/TempPruebas.h`) und ephemere Ports, und eine neue Suite muss das ebenso tun. Die Engine-Version steht im
   generierten Header `VersionMotor.h` (aus `src/VersionMotor.h.in`) statt in
   einer globalen Definition: Ein Versionswechsel kompiliert nur die Dateien neu,
   die ihn einbinden. CMake bricht die Konfiguration ab, wenn eine Datei
