@@ -261,7 +261,13 @@ const ApiScriptGameObject* tablaApi() {
             if (x) *x = 0.0f; if (y) *y = 0.0f; if (z) *z = 0.0f;
             return true;
         },
-        17,
+        // v18: transform de hueso, root motion y huesos ocultos.
+        [](const void*, const char*, float*, float*) { return false; },
+        [](void*, bool) { return false; },
+        [](const void*) { return false; },
+        [](void*, const char*) { return false; },
+        [](void*, bool) { return false; },
+        18,
     };
     return &tabla;
 }
