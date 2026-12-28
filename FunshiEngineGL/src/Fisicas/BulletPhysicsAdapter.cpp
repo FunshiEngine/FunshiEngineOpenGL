@@ -149,10 +149,18 @@ void BulletPhysicsAdapter::sincronizarCuerpoEnMundo(RigidBody* body) {
         dynamicsWorld->addRigidBody(btBody, grupoCapa(body->capaColision()),
                                     mascaraCapa(body->capaColision()));
         enMundo_.insert(body);
+        (void)body->consumirAabbSucia();
         if (!reposoPermitido_ || !body->puedeDormirCuerpo()) aplicarReposo(body);
         const btVector3 actual = dynamicsWorld->getGravity();
         body->aplicarGravedadMundo(actual.x(), actual.y(), actual.z());
         btBody->activate();
+    } else if (debeEstar && estaba) {
+        if (body->esCompuesto()) {
+            body->actualizarSubShapesCompuestas();
+        }
+        if (body->consumirAabbSucia()) {
+            dynamicsWorld->updateSingleAabb(btBody);
+        }
     } else if (!debeEstar && estaba) {
         if (btBody) dynamicsWorld->removeRigidBody(btBody);
         enMundo_.erase(body);
@@ -380,7 +388,25 @@ ResultadoRaycast BulletPhysicsAdapter::raycast(float ox, float oy, float oz,
     btVector3 origen(ox, oy, oz);
     btVector3 fin(ox + dx * alcance, oy + dy * alcance, oz + dz * alcance);
 
-    btCollisionWorld::ClosestRayResultCallback callback(origen, fin);
+    struct ClosestSubShapeCallback : btCollisionWorld::ClosestRayResultCallback {
+        int subShapeIdx = -1;
+        ClosestSubShapeCallback(const btVector3& from, const btVector3& to)
+            : ClosestRayResultCallback(from, to) {}
+        btScalar addSingleResult(btCollisionWorld::LocalRayResult& rayResult,
+                                 bool normalInWorldSpace) override {
+            if (rayResult.m_localShapeInfo) {
+                subShapeIdx = (rayResult.m_localShapeInfo->m_shapePart >= 0)
+                                  ? rayResult.m_localShapeInfo->m_shapePart
+                                  : rayResult.m_localShapeInfo->m_triangleIndex;
+            } else {
+                subShapeIdx = -1;
+            }
+            return ClosestRayResultCallback::addSingleResult(rayResult,
+                                                             normalInWorldSpace);
+        }
+    };
+
+    ClosestSubShapeCallback callback(origen, fin);
     // El rayo pertenece a todas las capas (cualquier cuerpo lo acepta) y
     // solo toca las de la mascara.
     callback.m_collisionFilterGroup = static_cast<int>(0xFFFFFFFFu);
@@ -397,11 +423,87 @@ ResultadoRaycast BulletPhysicsAdapter::raycast(float ox, float oy, float oz,
         resultado.normalY = callback.m_hitNormalWorld.getY();
         resultado.normalZ = callback.m_hitNormalWorld.getZ();
 
-        // El collider golpeado se recupera del objeto de colision de Bullet.
-        // Cada Collider del motor envuelve un btCollisionObject; lo buscamos
-        // comparando punteros de cuerpo rigid.
+        // El collider golpeado se recupera del objeto de colision de Bullet;
+        // si el cuerpo es compuesto (hitboxes hijas), devuelve el sub-collider exacto.
         if (RigidBody* body = cuerpoRegistrado(callback.m_collisionObject))
-            resultado.collider = body->getCollider();
+            resultado.collider = body->colliderDeSubShape(callback.subShapeIdx);
+    }
+    return resultado;
+}
+
+ResultadoRaycast BulletPhysicsAdapter::raycastIgnorando(
+    float ox, float oy, float oz, float dx, float dy, float dz, float alcance,
+    std::uint32_t mascaraCapas, const void* ignorarObjeto) {
+    if (!ignorarObjeto) {
+        return raycast(ox, oy, oz, dx, dy, dz, alcance, mascaraCapas);
+    }
+    ResultadoRaycast resultado;
+    if (!dynamicsWorld) return resultado;
+    aplicarConfiguracion();
+    sincronizarTodosEnMundo();
+
+    btVector3 origen(ox, oy, oz);
+    btVector3 fin(ox + dx * alcance, oy + dy * alcance, oz + dz * alcance);
+
+    struct AllHitsSubShapeCallback : btCollisionWorld::AllHitsRayResultCallback {
+        std::vector<int> subShapeIndices;
+        AllHitsSubShapeCallback(const btVector3& from, const btVector3& to)
+            : AllHitsRayResultCallback(from, to) {}
+        btScalar addSingleResult(btCollisionWorld::LocalRayResult& rayResult,
+                                 bool normalInWorldSpace) override {
+            int idx = -1;
+            if (rayResult.m_localShapeInfo) {
+                idx = (rayResult.m_localShapeInfo->m_shapePart >= 0)
+                          ? rayResult.m_localShapeInfo->m_shapePart
+                          : rayResult.m_localShapeInfo->m_triangleIndex;
+            }
+            subShapeIndices.push_back(idx);
+            return AllHitsRayResultCallback::addSingleResult(rayResult,
+                                                             normalInWorldSpace);
+        }
+    };
+
+    AllHitsSubShapeCallback callback(origen, fin);
+    callback.m_collisionFilterGroup = static_cast<int>(0xFFFFFFFFu);
+    callback.m_collisionFilterMask = static_cast<int>(mascaraCapas);
+    dynamicsWorld->rayTest(origen, fin, callback);
+
+    if (!callback.hasHit()) return resultado;
+
+    btScalar mejorFraccion = btScalar(2.0);
+    int mejorIndice = -1;
+    Collider* mejorCollider = nullptr;
+    for (int i = 0; i < callback.m_collisionObjects.size(); ++i) {
+        const btCollisionObject* obj = callback.m_collisionObjects[i];
+        RigidBody* body = cuerpoRegistrado(obj);
+        const int subIdx =
+            (static_cast<std::size_t>(i) < callback.subShapeIndices.size())
+                ? callback.subShapeIndices[static_cast<std::size_t>(i)]
+                : -1;
+        Collider* col = body ? body->colliderDeSubShape(subIdx) : nullptr;
+        Collider* colRaiz = body ? body->getCollider() : nullptr;
+        if ((col && static_cast<const void*>(col->getOwner()) == ignorarObjeto) ||
+            (colRaiz && static_cast<const void*>(colRaiz->getOwner()) == ignorarObjeto)) {
+            continue;
+        }
+        const btScalar f = callback.m_hitFractions[i];
+        if (f < mejorFraccion) {
+            mejorFraccion = f;
+            mejorIndice = i;
+            mejorCollider = col;
+        }
+    }
+
+    if (mejorIndice >= 0) {
+        resultado.impacto = true;
+        resultado.distancia = static_cast<float>(mejorFraccion) * alcance;
+        resultado.puntoX = callback.m_hitPointWorld[mejorIndice].getX();
+        resultado.puntoY = callback.m_hitPointWorld[mejorIndice].getY();
+        resultado.puntoZ = callback.m_hitPointWorld[mejorIndice].getZ();
+        resultado.normalX = callback.m_hitNormalWorld[mejorIndice].getX();
+        resultado.normalY = callback.m_hitNormalWorld[mejorIndice].getY();
+        resultado.normalZ = callback.m_hitNormalWorld[mejorIndice].getZ();
+        resultado.collider = mejorCollider;
     }
     return resultado;
 }

@@ -106,7 +106,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                                              GameObject* camaraOjo,
                                              const float view[16],
                                              const float projection[16],
-                                             int altoPx) {
+                                             int anchoPx, int altoPx) {
     auto* gameObjects = ctx.gameObjects;
     if (!gameObjects || gameObjects->isEmpty()) return;
 
@@ -151,6 +151,11 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
             pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
         }
     };
+
+    std::vector<MallaPendiente> primerPlano;
+    std::vector<MallaPendiente> overlay3D;
+    pendientesPrimerPlano_ = meshRenderer_ ? &primerPlano : nullptr;
+    pendientesOverlay3D_ = meshRenderer_ ? &overlay3D : nullptr;
 
     const bool instanciar = cfg.instanciado && meshRenderer_ && backend_.soportaInstanciado();
     if ((!cfg.ordenarObjetos && !instanciar) || !meshRenderer_) {
@@ -257,6 +262,41 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
         if (oclusion_) oclusion_->terminarPasada();
         recorrer(false, true);
     }
+    pendientesPrimerPlano_ = nullptr;
+    pendientesOverlay3D_ = nullptr;
+    if ((!primerPlano.empty() || !overlay3D.empty()) && meshRenderer_) {
+        // Proyeccion dedicada de primer plano (nearPrimerPlano corto + fovPrimerPlano)
+        // para que armas/brazos nunca se corten contra la camara ni se deformen con
+        // el FOV dinamico del mundo.
+        float projVm[16];
+        std::copy(projection, projection + 16, projVm);
+        if (camaraOjo) {
+            if (CameraComponent* cam = camaraOjo->getComponent<CameraComponent>()) {
+                const float aspect =
+                    static_cast<float>(std::max(1, anchoPx)) /
+                    static_cast<float>(std::max(1, altoPx));
+                cam->getViewmodelProjectionMatrix(projVm, aspect);
+            }
+        }
+        if (!primerPlano.empty()) {
+            backend_.clearDepth();
+            for (const MallaPendiente& p : primerPlano) {
+                meshRenderer_->intentarRenderMesh(p.objeto, p.malla, p.modelo,
+                                                  view, projVm, ctx.deltaTime,
+                                                  -1.0f, 0);
+                Rendering::Estadisticas::global().registrarObjetoDibujado();
+            }
+        }
+        if (!overlay3D.empty()) {
+            backend_.clearDepth();
+            for (const MallaPendiente& p : overlay3D) {
+                meshRenderer_->intentarRenderMesh(p.objeto, p.malla, p.modelo,
+                                                  view, projVm, ctx.deltaTime,
+                                                  -1.0f, 0);
+                Rendering::Estadisticas::global().registrarObjetoDibujado();
+            }
+        }
+    }
     descarte_ = nullptr;
     if (meshRenderer_) meshRenderer_->fijarVistaClusteres(nullptr);
     if (limitesMalla_.size() > 4096) limitesMalla_.clear();
@@ -314,28 +354,51 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
         // Todos los objetos con malla usan el componente Model; la malla se
         // resuelve via resolverDibujoModelo (que usa getGlobalTransform para
         // respetar la jerarquia padre/hijo).
-        if (object->getComponent<Model>() && meshRenderer_ && ctx.assetManager) {
+        if (Model* modeloComp = object->getComponent<Model>();
+            modeloComp && meshRenderer_ && ctx.assetManager) {
+            const std::uint8_t capa = modeloComp->capaDibujo();
+            const bool fueraDeMundo = (capa != 0u);
             const DibujoModelo dibujo =
                 resolverDibujoModelo(object, *ctx.assetManager);
             glm::vec3 minimo(0.f), maximo(0.f);
             const bool conCaja =
                 dibujo.valido && cajaMalla(dibujo.malla, dibujo.modelo, minimo, maximo);
-            if (dibujo.valido && !(conCaja && descartarMalla(ctx, object, minimo, maximo))) {
+            const bool descartado =
+                !fueraDeMundo && conCaja && descartarMalla(ctx, object, minimo, maximo);
+            if (dibujo.valido && !descartado) {
                 const glm::vec3 camara = descarte_ ? descarte_->camara() : glm::vec3(0.f);
                 const float lejana =
                     conCaja && descarte_ ? Rendering::distanciaMasLejana(camara, minimo, maximo)
                                          : -1.0f;
-                // Nivel de detalle por tamano en pantalla (el seleccionado,
-                // siempre completo).
+                // Nivel de detalle por tamano en pantalla (el seleccionado y las
+                // capas de primer plano/overlay, siempre completos).
                 int nivel = 0;
                 const auto& calidad = ConfigRendimiento::actual().calidad;
-                if (calidad.lod && calidad.lodAutomatico && conCaja && descarte_ &&
-                    object != ctx.selectedObject) {
+                if (!fueraDeMundo && calidad.lod && calidad.lodAutomatico && conCaja &&
+                    descarte_ && object != ctx.selectedObject) {
                     nivel = Rendering::elegirNivelDetalle(
                         descarte_->fraccionPantalla(minimo, maximo), calidad.sesgoLod,
                         Rendering::kMaxNivelesDetalle);
                 }
-                if (pendientes_) {
+                if (capa == 1u && pendientesPrimerPlano_) {
+                    MallaPendiente p;
+                    p.objeto = object;
+                    p.malla = dibujo.malla;
+                    std::copy(dibujo.modelo, dibujo.modelo + 16, p.modelo);
+                    p.distanciaLejana = -1.0f;
+                    p.distanciaCentro = 0.0f;
+                    p.nivelDetalle = 0;
+                    pendientesPrimerPlano_->push_back(p);
+                } else if (capa >= 2u && pendientesOverlay3D_) {
+                    MallaPendiente p;
+                    p.objeto = object;
+                    p.malla = dibujo.malla;
+                    std::copy(dibujo.modelo, dibujo.modelo + 16, p.modelo);
+                    p.distanciaLejana = -1.0f;
+                    p.distanciaCentro = 0.0f;
+                    p.nivelDetalle = 0;
+                    pendientesOverlay3D_->push_back(p);
+                } else if (pendientes_) {
                     MallaPendiente p;
                     p.objeto = object;
                     p.malla = dibujo.malla;

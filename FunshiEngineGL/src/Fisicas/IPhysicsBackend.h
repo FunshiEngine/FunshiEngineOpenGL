@@ -73,6 +73,16 @@ public:
                                      float dx, float dy, float dz,
                                      float alcance,
                                      std::uint32_t mascaraCapas) = 0;
+    // Raycast excluyendo un GameObject concreto (por ejemplo, el propio
+    // tirador o agente cuyo collider envuelve el punto de origen).
+    virtual ResultadoRaycast raycastIgnorando(float ox, float oy, float oz,
+                                              float dx, float dy, float dz,
+                                              float alcance,
+                                              std::uint32_t mascaraCapas,
+                                              const void* ignorarObjeto) {
+        (void)ignorarObjeto;
+        return raycast(ox, oy, oz, dx, dy, dz, alcance, mascaraCapas);
+    }
     // Solo diagnostico: un backend sin contadores devuelve ceros.
     virtual EstadisticasMundoFisico estadisticas() const { return {}; }
     // Funcion que el backend llama al empezar cada subpaso fijo (1/hz), con

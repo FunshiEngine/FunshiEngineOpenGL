@@ -123,6 +123,12 @@ std::size_t MeshRenderer::firmaMateriales(GameObject* contexto, const Mesh* mesh
             region(r.nombreMaterial);
         }
     }
+    if (contexto) {
+        if (const Model* modelo = contexto->getComponent<Model>()) {
+            Rendering::mezclarFirma(
+                firma, static_cast<std::size_t>(static_cast<int>(modelo->prioridadRender()) + 16));
+        }
+    }
     return firma;
 }
 
@@ -273,6 +279,19 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
                                          !(material && material->esDobleCara()));
     };
 
+    // Prioridad de render (sesgo de profundidad para desempatar mallas solapadas
+    // o coplanares): valores positivos acercan la superficie a la camara.
+    int prioRender = 0;
+    if (contexto) {
+        if (const Model* modeloComp = contexto->getComponent<Model>()) {
+            prioRender = static_cast<int>(modeloComp->prioridadRender());
+        }
+    }
+    if (prioRender != 0) {
+        const float p = static_cast<float>(prioRender);
+        backend.setPolygonOffset(true, -p * 1.25f, -p * 2.5f);
+    }
+
     // Malla con regiones (materiales por parte): cada region se dibuja con su
     // material, en el rango de indices que le corresponde. Sin regiones, la
     // malla entera se dibuja de una vez con el material del objeto.
@@ -325,6 +344,7 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
         }
     }
 
+    if (prioRender != 0) backend.setPolygonOffset(false);
     backend.setDescarteCarasTraseras(false);
     backend.setFrenteHorario(false);
     backend.setBlendEnabled(false);
@@ -418,7 +438,8 @@ void MeshRenderer::enlazarTexturasSombra() {
 }
 
 bool MeshRenderer::intentarRenderSombra(const Mesh* mesh, const float modelo[16],
-                                        const ParametrosProfundidad& pase) {
+                                        const ParametrosProfundidad& pase,
+                                        int nivelDetalle) {
     if (!mesh || mesh->isEmpty()) return false;
     if (!inicializar()) return false;
     // Sin programa de profundidad no hay pase de sombras, pero el resto de la
@@ -434,6 +455,7 @@ bool MeshRenderer::intentarRenderSombra(const Mesh* mesh, const float modelo[16]
     if (!gpu) return false;
 
     programa->use();
+    programa->setInt("uInstanciado", 0);
     programa->setMat4("uModelLight", pase.matrizLuz * model);
     if (mesh->hasSkinning() && pase.huesos && pase.cantidadHuesos > 0) {
         programa->setInt("uUseSkinning", 1);
@@ -451,7 +473,126 @@ bool MeshRenderer::intentarRenderSombra(const Mesh* mesh, const float modelo[16]
 
     // El pase de profundidad no escribe color: el blend se apaga.
     backend_->setBlendEnabled(false);
-    gpu->draw();
+
+    const std::vector<Rendering::RangoIndices>* rangos = nullptr;
+    if (nivelDetalle > 0 && !mesh->hasSkinning()) {
+        const auto itNiveles = nivelesGpu_.find(mesh->idInstancia);
+        if (itNiveles != nivelesGpu_.end() && itNiveles->second.size() > 1) {
+            const std::size_t n = std::min<std::size_t>(
+                static_cast<std::size_t>(nivelDetalle),
+                itNiveles->second.size() - 1);
+            if (!itNiveles->second[n].regiones.empty()) {
+                rangos = &itNiveles->second[n].regiones;
+            }
+        }
+    }
+
+    if (rangos) {
+        bool contiguo = true;
+        unsigned int inicioTotal = 0;
+        unsigned int cantidadTotal = 0;
+        bool hay = false;
+        for (const Rendering::RangoIndices& r : *rangos) {
+            if (r.cantidad == 0) continue;
+            if (!hay) {
+                inicioTotal = r.inicio;
+                cantidadTotal = r.cantidad;
+                hay = true;
+            } else if (r.inicio == inicioTotal + cantidadTotal) {
+                cantidadTotal += r.cantidad;
+            } else {
+                contiguo = false;
+                break;
+            }
+        }
+        if (hay && contiguo) {
+            gpu->draw(inicioTotal, cantidadTotal);
+        } else if (hay) {
+            for (const Rendering::RangoIndices& r : *rangos) {
+                if (r.cantidad > 0) gpu->draw(r.inicio, r.cantidad);
+            }
+        } else {
+            gpu->draw();
+        }
+    } else {
+        gpu->draw();
+    }
+
+    ShaderProgram::unbind(*backend_);
+    return true;
+}
+
+bool MeshRenderer::intentarRenderSombraInstanciada(const Mesh* mesh,
+                                                   const float* modelos,
+                                                   unsigned int cantidad,
+                                                   const ParametrosProfundidad& pase,
+                                                   int nivelDetalle) {
+    if (!puedeInstanciar(mesh) || !modelos || cantidad == 0) return false;
+    if (!mesh || mesh->isEmpty()) return false;
+    if (!inicializar()) return false;
+    ShaderProgram* programa =
+        pase.esCubo ? shaderSombraCubo_.get() : shaderSombra_.get();
+    if (!programa || !backend_) return false;
+
+    const MeshGPU* gpu = obtenerGpu(mesh);
+    if (!gpu) return false;
+
+    programa->use();
+    programa->setInt("uInstanciado", 1);
+    programa->setInt("uUseSkinning", 0);
+    programa->setMat4("uLightMatrix", pase.matrizLuz);
+    if (pase.esCubo) {
+        programa->setVec3("uPosLuz", pase.posicionLuz);
+        programa->setFloat("uAlcance", pase.alcance > 0.f ? pase.alcance : 1.f);
+    }
+
+    backend_->setBlendEnabled(false);
+
+    const std::vector<Rendering::RangoIndices>* rangos = nullptr;
+    if (nivelDetalle > 0) {
+        const auto itNiveles = nivelesGpu_.find(mesh->idInstancia);
+        if (itNiveles != nivelesGpu_.end() && itNiveles->second.size() > 1) {
+            const std::size_t n = std::min<std::size_t>(
+                static_cast<std::size_t>(nivelDetalle),
+                itNiveles->second.size() - 1);
+            if (!itNiveles->second[n].regiones.empty()) {
+                rangos = &itNiveles->second[n].regiones;
+            }
+        }
+    }
+
+    if (rangos) {
+        bool contiguo = true;
+        unsigned int inicioTotal = 0;
+        unsigned int cantidadTotal = 0;
+        bool hay = false;
+        for (const Rendering::RangoIndices& r : *rangos) {
+            if (r.cantidad == 0) continue;
+            if (!hay) {
+                inicioTotal = r.inicio;
+                cantidadTotal = r.cantidad;
+                hay = true;
+            } else if (r.inicio == inicioTotal + cantidadTotal) {
+                cantidadTotal += r.cantidad;
+            } else {
+                contiguo = false;
+                break;
+            }
+        }
+        if (hay && contiguo) {
+            gpu->drawInstanciado(modelos, cantidad, inicioTotal, cantidadTotal);
+        } else if (hay) {
+            for (const Rendering::RangoIndices& r : *rangos) {
+                if (r.cantidad > 0)
+                    gpu->drawInstanciado(modelos, cantidad, r.inicio, r.cantidad);
+            }
+        } else {
+            gpu->drawInstanciado(modelos, cantidad);
+        }
+    } else {
+        gpu->drawInstanciado(modelos, cantidad);
+    }
+
     ShaderProgram::unbind(*backend_);
     return true;
 }
@@ -468,6 +609,7 @@ bool MeshRenderer::intentarRenderSilueta(const Mesh* mesh, const float modelo[16
     if (!gpu) return false;
 
     programa.use();
+    programa.setInt("uInstanciado", 0);
     programa.setMat4("uModelLight", vistaProyeccion * model);
     if (mesh->hasSkinning() && huesos && cantidadHuesos > 0) {
         programa.setInt("uUseSkinning", 1);

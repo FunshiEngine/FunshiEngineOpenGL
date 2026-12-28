@@ -124,7 +124,48 @@ const ApiScriptGameObject* tablaApi() {
         /* .animSetFloat = */ [](void*, const char*, float) { return false; },
         /* .animTrigger = */ [](void*, const char*) { return false; },
         /* .animEstadoActual = */ [](const void*) { return ""; },
-        /* .version = */ 12,
+        /* --- v13 (runtime v36) --- */
+        /* .fijarRotacionEuler = */ [](void*, float, float, float) {},
+        /* .fijarRotacionCuaternion = */ [](void*, float, float, float, float) {},
+        /* .camaraFijarNearPlane = */ [](void*, float) { return false; },
+        /* .camaraObtenerNearPlane = */ [](const void*) { return 0.1f; },
+        /* --- v14 (runtime v37) --- */
+        /* .modeloFijarCapaDibujo = */ [](void*, int) { return false; },
+        /* .modeloObtenerCapaDibujo = */ [](const void*) { return 0; },
+        /* .camaraFijarNearPrimerPlano = */ [](void*, float) { return false; },
+        /* .camaraObtenerNearPrimerPlano = */ [](const void*) { return 0.005f; },
+        /* .camaraFijarFovPrimerPlano = */ [](void*, float) { return false; },
+        /* .camaraObtenerFovPrimerPlano = */ [](const void*) { return 60.0f; },
+        /* --- v15 (runtime v38) --- */
+        /* .fijarEtiqueta = */ [](void*, const char*) {},
+        /* .rigidBodyFijarActivo = */ [](void*, bool) { return false; },
+        /* .rigidBodyEstaActivo = */ [](const void*) { return false; },
+        /* --- v16 (runtime v39) --- */
+        /* .posicionGlobalX = */ [](const void*) { return 0.0f; },
+        /* .posicionGlobalY = */ [](const void*) { return 0.0f; },
+        /* .posicionGlobalZ = */ [](const void*) { return 0.0f; },
+        /* .adelanteGlobal = */ [](const void*, float* x, float* y, float* z) {
+            if (x) *x = 0.0f; if (y) *y = 0.0f; if (z) *z = -1.0f;
+        },
+        /* .emisorFijarDireccion = */ [](void*, float, float, float) { return false; },
+        /* .socketFijarHueso = */ [](void*, const char*) { return false; },
+        /* .esqueletoPosicionHueso = */ [](const void*, const char*, float*, float*, float*) { return false; },
+        /* --- v17 (runtime v40) --- */
+        /* .modeloBoundsLocal = */ [](const void*, float*, float*, float*, float*, float*, float*) { return false; },
+        /* .rigidBodyAplicarImpulso = */ [](void*, float, float, float) { return false; },
+        /* .rigidBodyAplicarImpulsoEnPunto = */ [](void*, float, float, float, float, float, float) { return false; },
+        /* .rigidBodyAplicarTorque = */ [](void*, float, float, float) { return false; },
+        /* .rigidBodyFijarVelocidadLineal = */ [](void*, float, float, float) { return false; },
+        /* .rigidBodyObtenerVelocidadLineal = */ [](const void*, float*, float*, float*) { return false; },
+        /* .rigidBodyFijarVelocidadAngular = */ [](void*, float, float, float) { return false; },
+        /* .rigidBodyObtenerVelocidadAngular = */ [](const void*, float*, float*, float*) { return false; },
+        /* --- v18 (runtime v41) --- */
+        /* .esqueletoTransformHueso = */ [](const void*, const char*, float*, float*) { return false; },
+        /* .animadorFijarIgnorarRootMotion = */ [](void*, bool) { return false; },
+        /* .animadorIgnoraRootMotion = */ [](const void*) { return false; },
+        /* .animadorFijarHuesosOcultos = */ [](void*, const char*) { return false; },
+        /* .animadorFijarOcultarHuesosEnSombras = */ [](void*, bool) { return false; },
+        /* .version = */ 18,
     };
     return &tabla;
 }

@@ -73,7 +73,8 @@ bool editarGrupo(const std::vector<ReflejoScripts::DefCampo>& subcampos,
     for (int j = 0; j < static_cast<int>(valores.size()) && j < static_cast<int>(subcampos.size()); ++j) {
         ImGui::PushID(j);
         Widgets::etiqueta(subcampos[static_cast<std::size_t>(j)].nombre.c_str());
-        camb = editarScalar(valores[static_cast<std::size_t>(j)]) || camb;
+        camb = editarScalar(valores[static_cast<std::size_t>(j)],
+                            &subcampos[static_cast<std::size_t>(j)]) || camb;
         ImGui::PopID();
     }
     return camb;
@@ -270,7 +271,7 @@ void SettingsScript::showDataComponent() {
         }
         default: {
             Widgets::etiqueta(def.nombre.c_str());
-            camb = editarScalar(valor);
+            camb = editarScalar(valor, &def);
             break;
         }
         }

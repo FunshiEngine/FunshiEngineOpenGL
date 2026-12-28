@@ -100,6 +100,11 @@ public:
                              float dx, float dy, float dz,
                              float alcance,
                              std::uint32_t mascaraCapas) override;
+    ResultadoRaycast raycastIgnorando(float ox, float oy, float oz,
+                                      float dx, float dy, float dz,
+                                      float alcance,
+                                      std::uint32_t mascaraCapas,
+                                      const void* ignorarObjeto) override;
     EstadisticasMundoFisico estadisticas() const override;
     void fijarAvisoPasoFijo(std::function<void(float)> aviso) override;
 

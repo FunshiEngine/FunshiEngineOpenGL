@@ -69,6 +69,16 @@ void SettingsCamera::showDataComponent() {
     if (Widgets::campoFloat(tr(Texto::PlanoLejano), &farPlane, 2.0f, 10.f, 5000.f, "%.0f"))
         camera->setFarPlane(farPlane);
 
+    if (!es2D) {
+        float nearVm = camera->getNearPrimerPlano();
+        if (Widgets::campoFloat("Plano cercano Viewmodel", &nearVm, 0.001f, 0.001f, 0.5f, "%.3f"))
+            camera->setNearPrimerPlano(nearVm);
+
+        float fovVm = camera->getFovPrimerPlano();
+        if (Widgets::campoFloat("FOV Viewmodel (0=cam)", &fovVm, 0.5f, 0.0f, 120.f, "%.0f\xc2\xb0"))
+            camera->setFovPrimerPlano(fovVm);
+    }
+
     float speed = camera->getSpeed();
     if (Widgets::campoFloat(tr(Texto::Velocidad), &speed, 0.05f, 0.5f, 30.f, "%.1f"))
         camera->setSpeed(speed);
