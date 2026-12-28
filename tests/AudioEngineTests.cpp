@@ -99,6 +99,14 @@ public:
     void despachar(float) override {}
     void setPosicionSonido(int, float, float, float) override {}
     void setListenerPosition(float, float, float) override {}
+    int orientaciones = 0;
+    float orientacion[6] = {0, 0, 0, 0, 0, 0};
+    void setListenerOrientacion(float fx, float fy, float fz, float ux, float uy,
+                                float uz) override {
+        ++orientaciones;
+        const float v[6] = {fx, fy, fz, ux, uy, uz};
+        for (int i = 0; i < 6; ++i) orientacion[i] = v[i];
+    }
 
     IMusicaBackend* backendMusica() override { return this; }
 
@@ -397,6 +405,39 @@ void probarEstadoMusicaInmediatoSinEsperarPila() {
     std::filesystem::remove_all(tempDir, ec);
 }
 
+// La camara gira: el oido tiene que girar con ella. El motor normaliza los
+// vectores, no encola nada si no cambiaron y descarta vectores nulos.
+void probarOrientacionListener() {
+    std::cout << "[AudioEngine] Orientacion del listener\n";
+    auto backend = std::make_unique<BackendFalso>();
+    BackendFalso* obs = backend.get();
+    AudioEngine motor(std::move(backend));
+    motor.esperarPilaVacia();
+
+    const float frente[3] = {0.0f, 0.0f, 2.0f};
+    const float arriba[3] = {0.0f, 3.0f, 0.0f};
+    motor.setListenerOrientacion(frente, arriba);
+    motor.esperarPilaVacia();
+    CHECK(obs->orientaciones == 1, "la orientacion llega al backend");
+    CHECK(casiIgual(obs->orientacion[2], 1.0f) && casiIgual(obs->orientacion[4], 1.0f),
+          "frente y arriba llegan normalizados");
+
+    motor.setListenerOrientacion(frente, arriba);
+    motor.esperarPilaVacia();
+    CHECK(obs->orientaciones == 1, "la misma orientacion no se vuelve a encolar");
+
+    const float derecha[3] = {1.0f, 0.0f, 0.0f};
+    motor.setListenerOrientacion(derecha, arriba);
+    motor.esperarPilaVacia();
+    CHECK(obs->orientaciones == 2 && casiIgual(obs->orientacion[0], 1.0f),
+          "al girar la camara cambia el frente del listener");
+
+    const float nulo[3] = {0.0f, 0.0f, 0.0f};
+    motor.setListenerOrientacion(nulo, arriba);
+    motor.esperarPilaVacia();
+    CHECK(obs->orientaciones == 2, "un frente nulo se descarta");
+}
+
 }  // namespace
 
 int main() {
@@ -408,6 +449,7 @@ int main() {
     probarFundidoBucleYEstadoMusica();
     probarCierreConMusicaActiva();
     probarEstadoMusicaInmediatoSinEsperarPila();
+    probarOrientacionListener();
     std::cout << "Pruebas: " << total << ", fallos: " << fallos << std::endl;
     if (fallos == 0) std::cout << "AUDIO ENGINE TESTS OK" << std::endl;
     return fallos == 0 ? 0 : 1;

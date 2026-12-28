@@ -71,6 +71,9 @@ public:
     void setPosicionSonido(int handle, float x, float y, float z);
     // Posiciona el listener (camara activa) para la spatializacion 3D.
     void setListenerPosition(float x, float y, float z);
+    // Orienta el listener: frente y arriba de la camara (no hace falta que
+    // vengan normalizados). Sin cambios no encola nada.
+    void setListenerOrientacion(const float frente[3], const float arriba[3]);
 
     // --- Musica -------------------------------------------------------
     // La musica es un contrato aparte del de los efectos (IMusicaBackend):
