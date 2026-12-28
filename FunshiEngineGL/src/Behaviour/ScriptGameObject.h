@@ -41,7 +41,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 41;
+constexpr int versionRuntimeScript = 42;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -851,6 +851,56 @@ struct ScriptServices {
                            float bx, float by, float bz,
                            float* outPuntosXYZ, int maxPuntos);
 
+    // --- v32 (runtime v42): bus de efectos, volumen/atenuacion por handle,
+    // cierre de juego, servicios de ventana, escala de tiempo, conteo sin tope,
+    // Canvas alfa de grupo + deslizador/casilla/desplegable y pantalla de carga ---
+    void (*volumenEfectos)(float volumen);
+    void (*fijarVolumenSonido)(int handle, float volumen);
+    void (*fijarPosicionSonido)(int handle, float x, float y, float z);
+    void (*fijarAtenuacionSonido)(int handle, float distMin, float rolloff,
+                                  float distMax);
+    int (*reproducirSonidoEnConAtenuacion)(const char* ruta,
+                                           float x, float y, float z,
+                                           float volumen, bool bucle,
+                                           float distMin, float rolloff,
+                                           float distMax);
+    void (*cerrarJuego)();
+    int (*ventanaAncho)();
+    int (*ventanaAlto)();
+    bool (*ventanaFijarResolucion)(int ancho, int alto);
+    bool (*ventanaPantallaCompleta)();
+    bool (*ventanaFijarPantallaCompleta)(bool activo);
+    bool (*ventanaVsync)();
+    bool (*ventanaFijarVsync)(bool activo);
+    void (*fijarEscalaTiempo)(float escala);
+    float (*escalaTiempo)();
+    float (*deltaTimeSinEscala)();
+    int (*cantidadObjetosPorEtiqueta)(const char* etiqueta);
+    int (*cantidadObjetosPorNombre)(const char* nombre);
+    bool (*interfazNativaEstablecerAlfaGrupo)(void* interfaz, const char* idWidget,
+                                              float alfa);
+    float (*interfazNativaAlfaGrupo)(const void* interfaz, const char* idWidget);
+    float (*interfazNativaValor)(const void* interfaz, const char* idWidget);
+    bool (*interfazNativaFijarValor)(void* interfaz, const char* idWidget,
+                                     float valor);
+    bool (*interfazNativaMarcado)(const void* interfaz, const char* idWidget);
+    bool (*interfazNativaFijarMarcado)(void* interfaz, const char* idWidget,
+                                       bool marcado);
+    int (*interfazNativaIndiceSeleccionado)(const void* interfaz,
+                                            const char* idWidget);
+    bool (*interfazNativaFijarIndiceSeleccionado)(void* interfaz,
+                                                  const char* idWidget,
+                                                  int indice);
+    bool (*interfazNativaFijarOpciones)(void* interfaz, const char* idWidget,
+                                        const char* opcionesSaltoLinea);
+    bool (*interfazNativaValorCambio)(const void* interfaz,
+                                      const char* idWidget);
+    void (*pantallaCargaFijarActiva)(bool activa);
+    void (*pantallaCargaFijarImagen)(const char* rutaImagen);
+    void (*pantallaCargaFijarTexto)(const char* texto);
+    void (*pantallaCargaFijarColorFondo)(float r, float g, float b, float a);
+    bool (*pantallaCargaVisible)();
+
     // Version de la tabla (siempre al final).
     int version;
 };
@@ -903,6 +953,23 @@ void procesarPeticionesObjetos();
 // Espera a que terminen las escrituras asincronas de guardado de usuario en
 // vuelo (usado al detener Play y antes de apagar el pool compartido).
 void esperarGuardadosUsuarioPendientes();
+
+// Estado compartido v32 entre scripts, GameScene y el bucle principal.
+struct EstadoPantallaCarga {
+    bool habilitada = true;
+    bool visible = false;
+    char rutaImagen[512] = "";
+    char texto[256] = "Cargando...";
+    float colorFondo[4] = {0.05f, 0.06f, 0.08f, 1.0f};
+};
+bool cierreJuegoSolicitado() noexcept;
+bool consumirSolicitudCierreJuego() noexcept;
+void fijarDeltaTimeSinEscala(float dt) noexcept;
+float obtenerEscalaTiempo() noexcept;
+void fijarEscalaTiempoMotor(float escala) noexcept;
+const EstadoPantallaCarga& estadoPantallaCarga() noexcept;
+void fijarPantallaCargaVisibleMotor(bool visible) noexcept;
+void reiniciarEstadoRuntimeV32() noexcept;
 
 } // namespace MotorScript
 

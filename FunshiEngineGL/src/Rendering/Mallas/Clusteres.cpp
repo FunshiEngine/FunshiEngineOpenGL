@@ -20,6 +20,7 @@
 
 #include <meshoptimizer.h>
 
+#include <algorithm>
 #include <cmath>
 
 #include "../../Assets/Mallas/Mesh.h"
@@ -61,18 +62,25 @@ ClusteresMalla armarClusteres(const Mesh& malla, std::size_t minimoTriangulos) {
     std::vector<unsigned char> triangulosMeshlet;
     for (std::size_t ri = 0; ri < regiones.size(); ++ri) {
         const RangoIndices& r = regiones[ri];
+        const std::size_t trisRegion = r.cantidad / 3;
+        // Para mallas medianas (umbral bajo), usar meshlets mas compactos (32
+        // triangulos) para recortar caras no visibles incluso en muros o props.
+        const bool modoFino = (trisRegion < 4 * kTriangulosPorCluster) &&
+                              (minimoTriangulos < kTriangulosMinimosClusteres);
+        const std::size_t maxVerts = modoFino ? 32u : kVerticesPorCluster;
+        const std::size_t maxTris = modoFino ? 32u : kTriangulosPorCluster;
+        const std::size_t minTrisRegion =
+            modoFino ? std::max<std::size_t>(2 * maxTris, 64u) : (2 * kTriangulosPorCluster);
         // Una region de menos de dos clusteres no gana nada recortandola.
-        if (r.cantidad / 3 < 2 * kTriangulosPorCluster) continue;
+        if (trisRegion < minTrisRegion) continue;
         const unsigned int* fuente = malla.indices.data() + r.inicio;
-        const std::size_t maximo =
-            meshopt_buildMeshletsBound(r.cantidad, kVerticesPorCluster, kTriangulosPorCluster);
+        const std::size_t maximo = meshopt_buildMeshletsBound(r.cantidad, maxVerts, maxTris);
         meshlets.resize(maximo);
-        verticesMeshlet.resize(maximo * kVerticesPorCluster);
-        triangulosMeshlet.resize(maximo * kTriangulosPorCluster * 3);
+        verticesMeshlet.resize(maximo * maxVerts);
+        triangulosMeshlet.resize(maximo * maxTris * 3);
         const std::size_t cantidad = meshopt_buildMeshlets(
             meshlets.data(), verticesMeshlet.data(), triangulosMeshlet.data(), fuente, r.cantidad,
-            posiciones, malla.vertices.size(), paso, kVerticesPorCluster, kTriangulosPorCluster,
-            kPesoCono);
+            posiciones, malla.vertices.size(), paso, maxVerts, maxTris, kPesoCono);
 
         std::vector<Cluster>& destino = resultado.regiones[ri];
         destino.reserve(cantidad);
@@ -120,6 +128,60 @@ std::vector<RangoIndices> juntarRangos(const std::vector<Cluster>& clusteres,
             rangos.push_back({c.inicio, c.cantidad});
     }
     return rangos;
+}
+
+std::vector<RangoIndices> juntarRangosAcotados(
+    const std::vector<Cluster>& clusteres,
+    const std::vector<bool>& visibles,
+    std::size_t maxRangos) {
+    std::vector<RangoIndices> rangos = juntarRangos(clusteres, visibles);
+    if (maxRangos == 0 || rangos.size() <= maxRangos) return rangos;
+    while (rangos.size() > maxRangos && rangos.size() >= 2) {
+        std::size_t mejorIdx = 0;
+        unsigned int menorBrecha = ~0u;
+        for (std::size_t i = 0; i + 1 < rangos.size(); ++i) {
+            const unsigned int finA = rangos[i].inicio + rangos[i].cantidad;
+            const unsigned int brecha =
+                (rangos[i + 1].inicio > finA) ? (rangos[i + 1].inicio - finA) : 0u;
+            if (brecha < menorBrecha) {
+                menorBrecha = brecha;
+                mejorIdx = i;
+            }
+        }
+        const unsigned int nuevoFin =
+            rangos[mejorIdx + 1].inicio + rangos[mejorIdx + 1].cantidad;
+        rangos[mejorIdx].cantidad = nuevoFin - rangos[mejorIdx].inicio;
+        rangos.erase(rangos.begin() + static_cast<std::ptrdiff_t>(mejorIdx + 1));
+    }
+    return rangos;
+}
+
+bool clusterVisibleEnFrustumConMargen(const float planos[6][4],
+                                      const float centro[3], float radio,
+                                      const float camara[3],
+                                      float margenFrustum,
+                                      float radioCercano,
+                                      bool* enZonaCercanaOut) {
+    const float dx = centro[0] - camara[0];
+    const float dy = centro[1] - camara[1];
+    const float dz = centro[2] - camara[2];
+    const float distCam = std::sqrt(dx * dx + dy * dy + dz * dz);
+    const float rCercano = std::max(0.0f, radioCercano);
+    const bool cerca = (rCercano > 0.0f) && (distCam <= radio + rCercano);
+    if (enZonaCercanaOut) *enZonaCercanaOut = cerca;
+    if (cerca) return true;
+
+    const float margen = std::clamp(margenFrustum, 0.0f, 1.0f);
+    // Guard band proporcional al radio del cluster y a la distancia lateral:
+    // precarga las caras inmediatamente adyacentes al borde de pantalla.
+    const float radioConMargen =
+        radio * (1.0f + margen) + margen * distCam * 0.15f;
+    for (int i = 0; i < 6; ++i) {
+        const float d = planos[i][0] * centro[0] + planos[i][1] * centro[1] +
+                        planos[i][2] * centro[2] + planos[i][3];
+        if (d < -radioConMargen) return false;
+    }
+    return true;
 }
 
 bool clusterDeEspaldas(const float centro[3], float radio, const float eje[3], float corte,

@@ -39,6 +39,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <set>
 #include <string>
@@ -62,6 +63,13 @@ public:
         // Hora UTC con el formato del registro de diagnosticos. Opcional: sin
         // ella se usa el reloj del sistema (las pruebas la fijan).
         std::function<std::string()> ahoraUtc;
+        // Posicion absoluta del cursor en coordenadas de ventana (pixeles) y
+        // boton sintetico para que el HUD nativo (Canvas/ImGui) reciba el clic.
+        std::function<void(float, float)> moverMouseAbsoluto;
+        std::function<void(int, bool)> botonMouseVentana;
+        // Busca un widget por nombre en los Canvas activos y devuelve su centro
+        // en coordenadas de ventana.
+        std::function<bool(const std::string&, float&, float&)> resolverCentroWidget;
     };
 
     enum class Resultado { Listo, Error, Diferido };
@@ -104,6 +112,8 @@ private:
     bool simulabaAntes_ = false;
     std::set<int> teclasMantenidas_;
     std::vector<int> teclasPorSoltar_;
+    std::deque<int> teclasTapCola_;
+    int teclaTapActiva_ = -1;
     std::vector<int> botonesPorSoltar_;
 
     bool enSimulacion() const;

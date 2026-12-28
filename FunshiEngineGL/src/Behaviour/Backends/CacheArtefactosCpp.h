@@ -56,22 +56,18 @@ inline std::string hex64(std::uint64_t valor) {
     return oss.str();
 }
 
-// Calcula una huella determinista de version del fuente combinando mtime,
-// tamano y contenido del archivo .cpp para versionar el nombre del .so/.dll.
+// Calcula una huella determinista de version del fuente combinando tamano
+// y contenido del archivo .cpp (sin depender del mtime: reescribir o copiar
+// un archivo identico en distintas escenas o builds reutiliza el .so cacheado).
 inline std::string huellaVersionFuente(const std::string& fuente) {
     namespace fs = std::filesystem;
     std::error_code ec;
-    const auto t = fs::last_write_time(fuente, ec);
-    const std::int64_t mtime =
-        ec ? 0 : static_cast<std::int64_t>(t.time_since_epoch().count());
-    ec.clear();
     const std::uint64_t tam =
         fs::is_regular_file(fuente, ec) && !ec
             ? static_cast<std::uint64_t>(fs::file_size(fuente, ec))
             : 0u;
 
-    std::uint64_t h = fnv1a64(&mtime, sizeof(mtime));
-    h = fnv1a64(&tam, sizeof(tam), h);
+    std::uint64_t h = fnv1a64(&tam, sizeof(tam));
 
     std::ifstream in(fuente, std::ios::binary);
     if (in.is_open()) {
@@ -127,7 +123,10 @@ inline void registrarCarga(const std::string& hashBase,
                 const std::string nombre = entry.path().filename().string();
                 if (nombre.rfind(prefijo, 0) != 0) continue;
                 const std::string ruta = entry.path().string();
-                if (ruta == artefactoPath) continue;
+                if (ruta == artefactoPath ||
+                    ruta == artefactoPath + ".strict_ok" ||
+                    ruta == artefactoPath + ".warnings")
+                    continue;
                 const auto itAct = reg.activosPorArtefacto.find(ruta);
                 if (itAct != reg.activosPorArtefacto.end() && itAct->second > 0)
                     continue;
@@ -168,6 +167,8 @@ inline void registrarDescarga(const std::string& artefactoPath) {
     if (borrarObsoleto) {
         std::error_code ec;
         fs::remove(artefactoPath, ec);
+        fs::remove(artefactoPath + ".strict_ok", ec);
+        fs::remove(artefactoPath + ".warnings", ec);
     }
 }
 

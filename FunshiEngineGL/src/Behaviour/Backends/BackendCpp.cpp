@@ -270,6 +270,7 @@ bool BackendCpp::compilarYCargarConOpciones(
             artefactoPath = std::move(rutaPrecomp);
             mtime = "precompilado";
             esPrecompilado = true;
+            if (opciones.reusadoCacheOut) *opciones.reusadoCacheOut = true;
         } else if (!errManifiesto.empty()) {
             error = errManifiesto;
             return false;
@@ -298,9 +299,28 @@ bool BackendCpp::compilarYCargarConOpciones(
         auto mtxArtefacto = CacheArtefactosCpp::lockCompilacion(artefactoPath);
         std::lock_guard<std::mutex> lockComp(*mtxArtefacto);
 
-        const bool forzarCompilacion =
-            opciones.estricto || opciones.capturarWarnings;
-        if (forzarCompilacion || !artefactoDisponible(artefactoPath)) {
+        const std::string strictOkPath = artefactoPath + ".strict_ok";
+        const std::string warnCachePath = artefactoPath + ".warnings";
+        const bool tieneArtefacto = artefactoDisponible(artefactoPath);
+        const bool strictCacheado =
+            tieneArtefacto && std::filesystem::is_regular_file(strictOkPath, ec);
+        const bool warnCacheado =
+            tieneArtefacto && std::filesystem::is_regular_file(warnCachePath, ec);
+        const bool cacheSatisfactorio =
+            !opciones.forzar && tieneArtefacto &&
+            (!opciones.estricto || strictCacheado) &&
+            (!opciones.capturarWarnings || warnCacheado || strictCacheado);
+        if (opciones.reusadoCacheOut) *opciones.reusadoCacheOut = cacheSatisfactorio;
+
+        if (cacheSatisfactorio && warningsOut && warnCacheado) {
+            std::ifstream wIn(warnCachePath);
+            if (wIn.is_open()) {
+                warningsOut->assign((std::istreambuf_iterator<char>(wIn)),
+                                    std::istreambuf_iterator<char>());
+            }
+        }
+
+        if (!cacheSatisfactorio) {
             const std::uint64_t idTmp = CacheArtefactosCpp::siguienteIdTemporal();
             const std::filesystem::path dirTmp =
                 std::filesystem::path(dirCache) /
@@ -361,11 +381,14 @@ bool BackendCpp::compilarYCargarConOpciones(
                 error = "Error al compilar el script C++:\n" + contenido;
                 return false;
             }
-            if (warningsOut) {
+            std::string contenidoWarnings;
+            if (opciones.capturarWarnings || opciones.estricto || warningsOut) {
                 std::ifstream log(logPath);
-                std::string contenido((std::istreambuf_iterator<char>(log)),
-                                      std::istreambuf_iterator<char>());
-                if (!contenido.empty()) *warningsOut = std::move(contenido);
+                contenidoWarnings.assign((std::istreambuf_iterator<char>(log)),
+                                         std::istreambuf_iterator<char>());
+                if (warningsOut && !contenidoWarnings.empty()) {
+                    *warningsOut = contenidoWarnings;
+                }
             }
             ec.clear();
             std::filesystem::rename(artefactoTmp, artefactoPath, ec);
@@ -381,6 +404,14 @@ bool BackendCpp::compilarYCargarConOpciones(
                 error = "No se pudo publicar el artefacto compilado:\n" + artefactoPath;
                 return false;
             }
+            if (opciones.capturarWarnings || opciones.estricto) {
+                std::ofstream wOut(warnCachePath, std::ios::binary | std::ios::trunc);
+                if (wOut.is_open()) wOut << contenidoWarnings;
+            }
+            if (opciones.estricto) {
+                std::ofstream sOut(strictOkPath, std::ios::binary | std::ios::trunc);
+                if (sOut.is_open()) sOut << "ok\n";
+            }
         }
     }
 #endif  // __ANDROID__
@@ -392,6 +423,7 @@ bool BackendCpp::compilarYCargarConOpciones(
         Fabrica fabrica = nullptr;
     };
     static std::mutex mtxModulosPrecompilados;
+    static std::mutex mtxCargaDinamica;
     static std::unordered_map<std::string, ModuloPrecompilado> modulosPrecompilados;
 
     void* manejador = nullptr;
@@ -406,6 +438,7 @@ bool BackendCpp::compilarYCargarConOpciones(
     }
 
     if (!manejador) {
+        std::lock_guard<std::mutex> lockDl(mtxCargaDinamica);
         manejador = FUNSHI_DLOPEN(artefactoPath);
         if (!manejador) {
             std::string detalle;

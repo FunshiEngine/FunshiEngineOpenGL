@@ -58,6 +58,12 @@ struct MiniAudioBackend::Impl {
     };
     std::unordered_map<int, SonidoActivo> activas;
 
+    // Bus de efectos: todos los efectos se cuelgan de este grupo para poder
+    // variar su volumen en vivo (ambiente, alarmas, etc.) sin afectar musica.
+    ma_sound_group busEfectos;
+    bool busEfectosInicializado = false;
+    float volumenEfectos = 1.0f;
+
     // Musica: el bus es un grupo de miniaudio (un "sonido" sin fuente de
     // datos) con volumen propio. Las pistas se cuelgan de el, asi que el bus
     // solo afecta a la musica y los efectos de sonido quedan fuera.
@@ -170,6 +176,13 @@ bool MiniAudioBackend::iniciar() {
     }
     impl_->busInicializado = true;
     aplicarVolumenBus();
+
+    // Bus independiente de efectos de sonido.
+    ma_sound_group_config cfgEfectos = ma_sound_group_config_init_2(&impl_->motor);
+    if (ma_sound_group_init_ex(&impl_->motor, &cfgEfectos, &impl_->busEfectos) == MA_SUCCESS) {
+        impl_->busEfectosInicializado = true;
+        ma_sound_group_set_volume(&impl_->busEfectos, impl_->volumenEfectos);
+    }
     return true;
 }
 
@@ -182,6 +195,10 @@ void MiniAudioBackend::cerrar() {
         ma_sound_uninit(&pista);
     }
     impl_->pistas.clear();
+    if (impl_->busEfectosInicializado) {
+        ma_sound_group_uninit(&impl_->busEfectos);
+        impl_->busEfectosInicializado = false;
+    }
     if (impl_->busInicializado) {
         ma_sound_group_uninit(&impl_->bus);
         impl_->busInicializado = false;
@@ -248,8 +265,10 @@ int MiniAudioBackend::reproducirArchivo(const std::string& ruta, float volumen,
     ma_sound& sonido = activo.sonido;
     const ma_uint32 flagsCopia =
         posicion ? 0u : static_cast<ma_uint32>(MA_SOUND_FLAG_NO_SPATIALIZATION);
+    ma_sound_group* grupoEfectos =
+        impl_->busEfectosInicializado ? &impl_->busEfectos : nullptr;
     const ma_result rLoad = ma_sound_init_copy(
-        &impl_->motor, prototipo, flagsCopia, nullptr, &sonido);
+        &impl_->motor, prototipo, flagsCopia, grupoEfectos, &sonido);
     if (rLoad != MA_SUCCESS) {
         impl_->activas.erase(id);
         FUNSHI_AUDIO_LOGE("ma_sound_init_copy fallo (%d) para '%s'",
@@ -306,6 +325,34 @@ void MiniAudioBackend::detenerTodo() {
 
 void MiniAudioBackend::setVolumenMaestro(float volumen) {
     if (impl_->inicializado) ma_engine_set_volume(&impl_->motor, volumen);
+}
+
+void MiniAudioBackend::setVolumenEfectos(float volumen) {
+    const float acotado = (volumen < 0.0f) ? 0.0f : volumen;
+    impl_->volumenEfectos = acotado;
+    if (impl_->busEfectosInicializado) {
+        ma_sound_group_set_volume(&impl_->busEfectos, acotado);
+    }
+}
+
+void MiniAudioBackend::setVolumenSonido(int id, float volumen) {
+    const auto it = impl_->activas.find(id);
+    if (it == impl_->activas.end()) return;
+    const float acotado = (volumen < 0.0f) ? 0.0f : volumen;
+    ma_sound_set_volume(&it->second.sonido, acotado);
+}
+
+void MiniAudioBackend::setAtenuacionSonido(int id, float distMin, float rolloff,
+                                           float distMax) {
+    const auto it = impl_->activas.find(id);
+    if (it == impl_->activas.end()) return;
+    const float dMin = (distMin > 0.01f) ? distMin : 0.01f;
+    const float r = (rolloff >= 0.0f) ? rolloff : 0.0f;
+    const float dMax = (distMax > dMin) ? distMax : (dMin + 1.0f);
+    ma_sound_set_attenuation_model(&it->second.sonido, ma_attenuation_model_inverse);
+    ma_sound_set_min_distance(&it->second.sonido, dMin);
+    ma_sound_set_rolloff(&it->second.sonido, r);
+    ma_sound_set_max_distance(&it->second.sonido, dMax);
 }
 
 void MiniAudioBackend::despachar(float) {

@@ -224,6 +224,9 @@ int Ventana::initVentana(const std::string& titulo, bool cargarIconoEditor) {
         }
     }
     glfwMakeContextCurrent(window);
+    glfwSwapInterval(vsync_ ? 1 : 0);
+    anchoVentana_ = width;
+    altoVentana_ = height;
     // El icono de la barra de titulo del editor solo se busca cuando corre el
     // editor; el juego exportado aplica su propio icono desde JuegoExportado.json.
     if (cargarIconoEditor) aplicarIconoVentana(window);
@@ -253,7 +256,74 @@ int Ventana::initVentana(const std::string& titulo, bool cargarIconoEditor) {
 void Ventana::redimension(int ventanaWidthEjeX, int ventanaHeightEjeY) {
     width = ventanaWidthEjeX;
     height = ventanaHeightEjeY;
+    if (!pantallaCompleta_ && width > 0 && height > 0) {
+        anchoVentana_ = width;
+        altoVentana_ = height;
+    }
     // El viewport del framebuffer lo fija el backend; las matrices de proyec-
     // cion se establecen cada frame en la pasada de la escena (no viven aca).
     Rendering::Backend::activeBackend().setViewport(0, 0, width, height);
+}
+
+bool Ventana::setResolucion(int ancho, int alto) {
+    if (ancho < 320 || alto < 240) return false;
+    width = ancho;
+    height = alto;
+    if (!pantallaCompleta_) {
+        anchoVentana_ = ancho;
+        altoVentana_ = alto;
+    }
+#if !defined(__ANDROID__)
+    if (!window) return true;
+    if (pantallaCompleta_) {
+        if (GLFWmonitor* mon = glfwGetPrimaryMonitor()) {
+            const GLFWvidmode* mode = glfwGetVideoMode(mon);
+            const int hz = mode ? mode->refreshRate : GLFW_DONT_CARE;
+            glfwSetWindowMonitor(window, mon, 0, 0, ancho, alto, hz);
+        }
+    } else {
+        glfwSetWindowSize(window, ancho, alto);
+    }
+#endif
+    return true;
+}
+
+bool Ventana::setPantallaCompleta(bool activo) {
+    if (pantallaCompleta_ == activo) return true;
+#if !defined(__ANDROID__)
+    if (window) {
+        if (activo) {
+            glfwGetWindowPos(window, &posXVentana_, &posYVentana_);
+            glfwGetWindowSize(window, &anchoVentana_, &altoVentana_);
+            if (anchoVentana_ < 320) anchoVentana_ = 800;
+            if (altoVentana_ < 240) altoVentana_ = 600;
+            if (GLFWmonitor* mon = glfwGetPrimaryMonitor()) {
+                const GLFWvidmode* mode = glfwGetVideoMode(mon);
+                if (mode) {
+                    glfwSetWindowMonitor(window, mon, 0, 0, mode->width,
+                                         mode->height, mode->refreshRate);
+                    width = mode->width;
+                    height = mode->height;
+                }
+            }
+        } else {
+            glfwSetWindowMonitor(window, nullptr, posXVentana_, posYVentana_,
+                                 anchoVentana_, altoVentana_, 0);
+            width = anchoVentana_;
+            height = altoVentana_;
+        }
+    }
+#endif
+    pantallaCompleta_ = activo;
+    return true;
+}
+
+bool Ventana::setVsync(bool activo) {
+    vsync_ = activo;
+#if !defined(__ANDROID__)
+    if (window) {
+        glfwSwapInterval(activo ? 1 : 0);
+    }
+#endif
+    return true;
 }

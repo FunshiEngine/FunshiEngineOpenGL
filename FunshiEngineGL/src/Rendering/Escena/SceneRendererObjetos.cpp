@@ -139,6 +139,8 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
         const glm::vec3 frente(-v[0][2], -v[1][2], -v[2][2]);
         if (glm::length(frente) > 1e-6f) vistaClusteres.direccionVista = glm::normalize(frente);
         vistaClusteres.carasTraseras = cfg.descarteCarasTraseras;
+        vistaClusteres.margenFrustum = cfg.clusteresMargenFrustum;
+        vistaClusteres.radioCercano = cfg.clusteresRadioCercano;
         vistaClusteres.seleccionado = ctx.selectedObject;
         meshRenderer_->fijarVistaClusteres(&vistaClusteres);
     }

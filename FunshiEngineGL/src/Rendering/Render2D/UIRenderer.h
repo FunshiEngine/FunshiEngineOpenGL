@@ -62,11 +62,11 @@ public:
                  ImDrawList* dibujo, float origenX = 0.0f,
                  float origenY = 0.0f, float escala = 1.0f);
 
-private:
     // Sube la imagen del proyecto a GPU (una vez por ruta) y devuelve su
     // descriptor para ImGui. Devuelve ImTextureID_Invalid si no se pudo.
     ImTextureID texturaDe(const std::string& ruta);
 
+private:
     Rendering::Backend::IRenderBackend& backend_;
     TextureManager* textureManager_ = nullptr;
     // Texturas ya subidas, por ruta del proyecto.

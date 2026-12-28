@@ -360,13 +360,19 @@ const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
     const std::uint64_t idMesh = mesh->idInstancia;
     const auto& calidad = ConfigRendimiento::actual().calidad;
     const bool conNiveles = calidad.lod && calidad.lodAutomatico;
-    const bool conClusteres = ConfigRendimiento::actual().dibujado.clusteres;
+    const auto& dibujadoCfg = ConfigRendimiento::actual().dibujado;
+    const bool conClusteres = dibujadoCfg.clusteres;
+    const int minTrisClusteres = dibujadoCfg.clusteresMinTriangulos;
     auto it = gpu_.find(idMesh);
     if (it != gpu_.end()) {
-        // Se prendieron los niveles automaticos o los clusteres despues de
-        // subirla: se vuelve a subir con ellos.
-        if ((!conNiveles || nivelesGpu_.count(idMesh)) &&
-            (!conClusteres || clusteresGpu_.count(idMesh)))
+        // Se prendieron los niveles automaticos o cambiaron los clusteres
+        // despues de subirla: se vuelve a subir con ellos.
+        const auto itUmbral = clusteresUmbralGpu_.find(idMesh);
+        const bool clusteresAlDia =
+            !conClusteres ||
+            (clusteresGpu_.count(idMesh) && itUmbral != clusteresUmbralGpu_.end() &&
+             itUmbral->second == minTrisClusteres);
+        if ((!conNiveles || nivelesGpu_.count(idMesh)) && clusteresAlDia)
             return it->second.get();
         gpu_.erase(it);
     }
@@ -397,7 +403,10 @@ const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
     // Con clusteres, los indices de la malla van en el orden de los
     // clusteres (los mismos triangulos de cada region, contiguos por pedazo).
     Rendering::ClusteresMalla clusteres;
-    if (conClusteres) clusteres = Rendering::armarClusteres(*mesh);
+    if (conClusteres) {
+        clusteres = Rendering::armarClusteres(
+            *mesh, static_cast<std::size_t>(std::max(64, minTrisClusteres)));
+    }
     const std::vector<unsigned int>& indicesMalla =
         clusteres.vacio() ? mesh->indices : clusteres.indices;
     Rendering::NivelesDetalle niveles;
@@ -427,7 +436,10 @@ const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
                 boneIdsPtr, boneIdCount, boneWeightsPtr, boneWeightCount);
     gpu->fijarIndicesBase(mesh->indices.size());
     if (conNiveles) nivelesGpu_[idMesh] = std::move(niveles.niveles);
-    if (conClusteres) clusteresGpu_[idMesh] = std::move(clusteres.regiones);
+    if (conClusteres) {
+        clusteresGpu_[idMesh] = std::move(clusteres.regiones);
+        clusteresUmbralGpu_[idMesh] = minTrisClusteres;
+    }
     it = gpu_.emplace(idMesh, std::move(gpu)).first;
     return it->second.get();
 }

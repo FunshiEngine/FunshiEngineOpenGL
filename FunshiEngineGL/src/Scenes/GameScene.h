@@ -281,6 +281,10 @@ public:
     }
 
     bool ratonSobreInterfazNativa() const noexcept;
+    // Busca un widget visible por nombre en los Canvas activos de pantalla y
+    // devuelve su centro en coordenadas de ventana (usado por editor.mouse).
+    bool resolverCentroWidgetCanvas(const std::string& nombreWidget,
+                                    float& outX, float& outY);
     void actualizarCanvas3D(const EntradaUI& entrada, Vec2UI raton,
                             float anchoVista, float altoVista, bool capturado);
     void gameScene();

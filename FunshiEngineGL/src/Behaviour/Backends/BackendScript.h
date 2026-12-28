@@ -33,6 +33,8 @@
 struct OpcionesCompilacionScript {
     bool estricto = false;
     bool capturarWarnings = false;
+    bool forzar = false;
+    bool* reusadoCacheOut = nullptr;
 };
 
 // Backend de un lenguaje de script: compila el fuente a un artefacto, lo

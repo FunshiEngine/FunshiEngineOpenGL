@@ -371,4 +371,144 @@ bool serviciosInterfazCapaAlgunBotonSostenido(const void* interfazGrafica,
     return c ? c->sistemaNativo.hayAlgunPulsado() : false;
 }
 
+bool serviciosInterfazNativaEstablecerAlfaGrupo(void* interfaz,
+                                                const char* idWidget,
+                                                float alfa) {
+    if (!std::isfinite(alfa)) return false;
+    GameObject* objetivo = nullptr;
+    if (idWidget && idWidget[0]) {
+        objetivo = elementoDe(interfaz, idWidget);
+    }
+    if (!objetivo) {
+        GameObject* raiz = objetoCanvas(interfaz);
+        if (raiz && (!idWidget || !idWidget[0] ||
+                     std::strcmp(nombreDelObjeto(raiz), idWidget) == 0)) {
+            objetivo = raiz;
+        }
+    }
+    if (!objetivo) return false;
+    GrupoUI* grupo = objetivo->getComponent<GrupoUI>();
+    if (!grupo) {
+        auto nuevo = std::make_unique<GrupoUI>();
+        grupo = nuevo.get();
+        objetivo->addComponent(std::move(nuevo));
+    }
+    grupo->datos().alfa = std::clamp(alfa, 0.0f, 1.0f);
+    return true;
+}
+
+float serviciosInterfazNativaAlfaGrupo(const void* interfaz,
+                                       const char* idWidget) {
+    GameObject* objetivo = (idWidget && idWidget[0])
+                               ? elementoDe(interfaz, idWidget)
+                               : objetoCanvas(interfaz);
+    if (!objetivo) return 1.0f;
+    if (const auto* g = objetivo->getComponent<GrupoUI>()) {
+        return std::clamp(g->datos().alfa, 0.0f, 1.0f);
+    }
+    return 1.0f;
+}
+
+float serviciosInterfazNativaValor(const void* interfaz, const char* idWidget) {
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    if (!elemento) return 0.0f;
+    if (const auto* d = elemento->getComponent<DeslizadorUI>()) return d->datos().valor;
+    if (const auto* c = elemento->getComponent<CasillaUI>()) return c->datos().marcada ? 1.0f : 0.0f;
+    if (const auto* dp = elemento->getComponent<DesplegableUI>()) {
+        return static_cast<float>(dp->datos().indiceSeleccionado);
+    }
+    return 0.0f;
+}
+
+bool serviciosInterfazNativaFijarValor(void* interfaz, const char* idWidget,
+                                       float valor) {
+    if (!std::isfinite(valor)) return false;
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    if (!elemento) return false;
+    if (auto* d = elemento->getComponent<DeslizadorUI>()) {
+        const float vmin = std::min(d->datos().valorMin, d->datos().valorMax);
+        const float vmax = std::max(d->datos().valorMin, d->datos().valorMax);
+        d->datos().valor = std::clamp(valor, vmin, vmax);
+        return true;
+    }
+    if (auto* c = elemento->getComponent<CasillaUI>()) {
+        c->datos().marcada = (valor >= 0.5f);
+        return true;
+    }
+    if (auto* dp = elemento->getComponent<DesplegableUI>()) {
+        const int maxIdx = dp->datos().opciones.empty()
+                               ? 0
+                               : static_cast<int>(dp->datos().opciones.size()) - 1;
+        dp->datos().indiceSeleccionado = std::clamp(static_cast<int>(std::lround(valor)), 0, maxIdx);
+        return true;
+    }
+    return false;
+}
+
+bool serviciosInterfazNativaMarcado(const void* interfaz, const char* idWidget) {
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    const auto* c = elemento ? elemento->getComponent<CasillaUI>() : nullptr;
+    return c ? c->datos().marcada : false;
+}
+
+bool serviciosInterfazNativaFijarMarcado(void* interfaz, const char* idWidget,
+                                         bool marcado) {
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    auto* c = elemento ? elemento->getComponent<CasillaUI>() : nullptr;
+    if (!c) return false;
+    c->datos().marcada = marcado;
+    return true;
+}
+
+int serviciosInterfazNativaIndiceSeleccionado(const void* interfaz,
+                                              const char* idWidget) {
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    const auto* dp = elemento ? elemento->getComponent<DesplegableUI>() : nullptr;
+    return dp ? dp->datos().indiceSeleccionado : -1;
+}
+
+bool serviciosInterfazNativaFijarIndiceSeleccionado(void* interfaz,
+                                                    const char* idWidget,
+                                                    int indice) {
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    auto* dp = elemento ? elemento->getComponent<DesplegableUI>() : nullptr;
+    if (!dp) return false;
+    const int maxIdx = dp->datos().opciones.empty()
+                           ? 0
+                           : static_cast<int>(dp->datos().opciones.size()) - 1;
+    dp->datos().indiceSeleccionado = std::clamp(indice, 0, maxIdx);
+    return true;
+}
+
+bool serviciosInterfazNativaFijarOpciones(void* interfaz, const char* idWidget,
+                                          const char* opcionesSaltoLinea) {
+    GameObject* elemento = elementoDe(interfaz, idWidget);
+    auto* dp = elemento ? elemento->getComponent<DesplegableUI>() : nullptr;
+    if (!dp || !opcionesSaltoLinea) return false;
+    dp->datos().opciones.clear();
+    const std::string texto(opcionesSaltoLinea);
+    std::size_t ini = 0;
+    while (ini <= texto.size()) {
+        const std::size_t fin = texto.find('\n', ini);
+        std::string item = (fin == std::string::npos) ? texto.substr(ini)
+                                                      : texto.substr(ini, fin - ini);
+        if (!item.empty() && item.back() == '\r') item.pop_back();
+        if (!item.empty()) dp->datos().opciones.push_back(std::move(item));
+        if (fin == std::string::npos) break;
+        ini = fin + 1;
+    }
+    const int maxIdx = dp->datos().opciones.empty()
+                           ? 0
+                           : static_cast<int>(dp->datos().opciones.size()) - 1;
+    dp->datos().indiceSeleccionado = std::clamp(dp->datos().indiceSeleccionado, 0, maxIdx);
+    return true;
+}
+
+bool serviciosInterfazNativaValorCambio(const void* interfaz,
+                                        const char* idWidget) {
+    const Canvas* c = canvasDe(interfaz);
+    if (!c || !idWidget) return false;
+    return c->sistema().valorCambio(idWidget);
+}
+
 }  // namespace MotorScript

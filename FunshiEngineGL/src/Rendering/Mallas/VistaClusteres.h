@@ -41,6 +41,10 @@ struct VistaClusteres {
     // Caras de atras descartadas en la pasada (dibujado.descarteCarasTraseras):
     // sin eso el cono de normales no sirve.
     bool carasTraseras = false;
+    // Margen de precarga en el borde del frustum (0..1) y radio cercano (m)
+    // alrededor de la camara cuyos clusteres se precargan para evitar clipping.
+    float margenFrustum = 0.15f;
+    float radioCercano = 2.5f;
     // Oclusion activa en este cuadro, o nulo. No se aplica al seleccionado.
     const OclusionHiZ* oclusion = nullptr;
     const GameObject* seleccionado = nullptr;

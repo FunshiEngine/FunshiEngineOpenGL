@@ -36,8 +36,11 @@ void seccion31(const fs::path& base) {
         CHECK(CR::cargar(ruta, c, &error) && error.empty(), "sin archivo carga sin error");
         CHECK(c.dibujado.instanciado && c.dibujado.descarteFrustum, "sin archivo: descarte e instanciado prendidos");
         CHECK(c.dibujado.descarteCarasTraseras && c.dibujado.ordenarObjetos &&
-                  c.dibujado.clusteres && !c.dibujado.oclusion,
-              "sin archivo: caras traseras, orden y clusteres prendidos; oclusion apagada");
+                  c.dibujado.clusteres && !c.dibujado.oclusion &&
+                  c.dibujado.clusteresMinTriangulos == 512 &&
+                  std::fabs(c.dibujado.clusteresMargenFrustum - 0.15f) < 1e-4f &&
+                  std::fabs(c.dibujado.clusteresRadioCercano - 2.5f) < 1e-4f,
+              "sin archivo: caras traseras, orden, clusteres y precarga cercanos por defecto; oclusion apagada");
         CHECK(c.fisica.hz == 60 && c.fisica.subpasosMaximos == 8 && c.fisica.dormir &&
                   c.fisica.pisoInvisible && c.fisica.cascoSimplificado,
               "sin archivo: 60 Hz, 8 subpasos, dormir, piso invisible y casco simplificado");

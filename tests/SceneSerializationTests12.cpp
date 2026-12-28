@@ -139,6 +139,59 @@ void clusteresDeMallasGrandes() {
     Mesh rota = grilla;
     rota.indices[5] = static_cast<unsigned int>(rota.vertices.size() + 3);
     CHECK(Rendering::armarClusteres(rota).vacio(), "una malla con indices fuera de rango no se parte");
+
+    // v43: precarga cercana (radio cercano + guard band de frustum) y fusion acotada de rangos.
+    {
+        // Frustum simple: cubo [-5,5] en X/Y y [-20,-0.1] en Z (camara en origen mirando -Z).
+        const float planos[6][4] = {
+            { 1.0f,  0.0f,  0.0f,  5.0f},  // x >= -5
+            {-1.0f,  0.0f,  0.0f,  5.0f},  // x <=  5
+            { 0.0f,  1.0f,  0.0f,  5.0f},  // y >= -5
+            { 0.0f, -1.0f,  0.0f,  5.0f},  // y <=  5
+            { 0.0f,  0.0f, -1.0f, -0.1f},  // z <= -0.1 (near)
+            { 0.0f,  0.0f,  1.0f, 20.0f},  // z >= -20  (far)
+        };
+        const float cam[3] = {0.0f, 0.0f, 0.0f};
+        bool cerca = false;
+
+        // 1) Cluster detras de la camara pero dentro de radioCercano (2.5m): precargado!
+        const float detrasCerca[3] = {0.0f, 0.0f, 1.5f};
+        CHECK(Rendering::clusterVisibleEnFrustumConMargen(
+                  planos, detrasCerca, 0.5f, cam, 0.15f, 2.5f, &cerca) &&
+                  cerca,
+              "cluster dentro del radio cercano al jugador se precarga para evitar clipping");
+
+        // 2) Cluster justo fuera del borde izquierdo (x = -6.0, radio = 0.5, z = -10):
+        //    sin margen se descarta; con margenFrustum = 0.25 se precarga!
+        const float bordeIzq[3] = {-6.0f, 0.0f, -10.0f};
+        CHECK(!Rendering::clusterVisibleEnFrustumConMargen(
+                  planos, bordeIzq, 0.5f, cam, 0.0f, 0.0f, &cerca),
+              "cluster fuera del frustum sin margen queda descartado");
+        CHECK(Rendering::clusterVisibleEnFrustumConMargen(
+                  planos, bordeIzq, 0.5f, cam, 0.25f, 2.5f, &cerca) &&
+                  !cerca,
+              "cluster adyacente al borde entra por guard band de precarga");
+
+        // 3) Cluster lejano fuera de camara: descartado incluso con margen y radio cercano.
+        const float lejanoFuera[3] = {25.0f, 0.0f, -10.0f};
+        CHECK(!Rendering::clusterVisibleEnFrustumConMargen(
+                  planos, lejanoFuera, 1.0f, cam, 0.15f, 2.5f, &cerca),
+              "cluster lejano fuera de camara se descarta");
+
+        // 4) Fusion acotada de rangos: 5 rangos alternados reducidos a maxRangos=2
+        //    fusionando primero las brechas mas chicas.
+        std::vector<Rendering::Cluster> nueve(9);
+        for (unsigned int i = 0; i < 9; ++i) {
+            nueve[i].inicio = i * 30u;
+            nueve[i].cantidad = 30u;
+        }
+        const std::vector<bool> vis = {true, false, true, false, true, false, false, false, true};
+        const auto acotados = Rendering::juntarRangosAcotados(nueve, vis, 2);
+        CHECK(acotados.size() == 2 &&
+                  acotados[0].inicio == 0u && acotados[0].cantidad == 150u &&
+                  acotados[1].inicio == 240u && acotados[1].cantidad == 30u,
+              "juntarRangosAcotados fusiona las brechas pequenas y respeta maxRangos");
+    }
 }
 
 namespace {

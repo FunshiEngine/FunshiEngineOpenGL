@@ -19,6 +19,56 @@
 #include "GameSceneDetalle.h"
 #include "Editor/TransicionViewport.h"
 #include "../GUI/Tema/EscalaInterfaz.h"
+#include "Juego/Canvas3D.h"
+#include "Juego/RecolectorCanvas.h"
+#include "../Rendering/Render2D/UIRenderer.h"
+
+bool GameScene::resolverCentroWidgetCanvas(const std::string& nombreWidget,
+                                           float& outX, float& outY) {
+    if (nombreWidget.empty()) return false;
+    auto* objetos = getGameObjectsScene();
+    if (!objetos || objetos->isEmpty()) return false;
+    const std::vector<GameObject*> canvases = Canvas3D::recolectarPantalla(objetos);
+    if (canvases.empty()) return false;
+
+    float ancho = 1280.0f;
+    float alto = 720.0f;
+    float origenX = 0.0f;
+    float origenY = 0.0f;
+    float escalaUi = 1.0f;
+    if (ImGui::GetCurrentContext()) {
+        const ImGuiIO& io = ImGui::GetIO();
+        if (io.DisplaySize.x > 1.0f && io.DisplaySize.y > 1.0f) {
+            ancho = io.DisplaySize.x;
+            alto = io.DisplaySize.y;
+        }
+    }
+    if (managerGUI != nullptr && simuladorTelefono_.activo() &&
+        simuladorTelefono_.rectPantalla().valida()) {
+        const ResolucionMovil res = simuladorTelefono_.resolucionActual();
+        const RectPantallaSimulada& rp = simuladorTelefono_.rectPantalla();
+        ancho = static_cast<float>(res.ancho);
+        alto = static_cast<float>(res.alto);
+        origenX = rp.x;
+        origenY = rp.y;
+        escalaUi = rp.escala;
+    }
+
+    for (auto it = canvases.rbegin(); it != canvases.rend(); ++it) {
+        GameObject* cObj = *it;
+        if (!cObj) continue;
+        const std::vector<RecolectorCanvas::ElementoCanvas> elems =
+            RecolectorCanvas::resolver(*cObj, ancho, alto);
+        for (const auto& el : elems) {
+            if (el.objeto && nombreWidget == el.objeto->inputName) {
+                outX = origenX + (el.rect.x + el.rect.ancho * 0.5f) * escalaUi;
+                outY = origenY + (el.rect.y + el.rect.alto * 0.5f) * escalaUi;
+                return true;
+            }
+        }
+    }
+    return false;
+}
 
 GameObject* GameScene::pickObject(float mouseX, float mouseY) {
     if (!gizmoController_) return nullptr;
@@ -64,7 +114,9 @@ void GameScene::gameScene() {
     SceneRenderer::FrameContext ctx;
     ctx.gameObjects = getGameObjectsScene();
     ctx.apariencia = &apariencia;
-    ctx.deltaTime = deltaTime;
+    ctx.deltaTime = (start && !simulacionPausada)
+                        ? (deltaTime * MotorScript::obtenerEscalaTiempo())
+                        : deltaTime;
     // Ayudas del editor segun la barra de la vista de escena (en Juego no hay
     // ninguna): Gizmos apaga los marcadores, la guia de eje y las flechas.
     const AyudasVistaEscena ayudas = resolverAyudasVistaEscena(
@@ -301,6 +353,51 @@ void GameScene::gameScene() {
     // El HUD nativo (widgets del motor) se dibuja encima de todo: es la
     // interfaz del juego y no depende de la GUI del editor.
     pintarInterfazNativa();
+    // Pantalla de carga nativa mientras compilan los scripts de la escena nueva
+    // (hasta dispararse alCargarEscena), tapando cuadros crudos sin preparar.
+    if (start && modoJuego && MotorScript::estadoPantallaCarga().habilitada &&
+        (compiladorScripts_.enCurso() || avisoCargaPendiente_)) {
+        const auto& pc = MotorScript::estadoPantallaCarga();
+        ImDrawList* dl = ImGui::GetForegroundDrawList();
+        const ImVec2 pMin(0.0f, 0.0f);
+        const ImVec2 pMax(static_cast<float>(fbW), static_cast<float>(fbH));
+        const auto ch = [](float v) -> int {
+            return static_cast<int>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f);
+        };
+        dl->AddRectFilled(pMin, pMax,
+                          IM_COL32(ch(pc.colorFondo[0]), ch(pc.colorFondo[1]),
+                                   ch(pc.colorFondo[2]), ch(pc.colorFondo[3])));
+        if (pc.rutaImagen[0] != '\0' && interfazJuego_ && interfazJuego_->uiRenderer()) {
+            const ImTextureID tex = interfazJuego_->uiRenderer()->texturaDe(pc.rutaImagen);
+            if (tex != ImTextureID_Invalid) {
+                dl->AddImage(ImTextureRef(tex), pMin, pMax,
+                             ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+            }
+        }
+        const char* txt = pc.texto[0] != '\0' ? pc.texto : "Cargando...";
+        ImFont* font = ImGui::GetFont();
+        const float fontSize = 24.0f;
+        const ImVec2 sz = font ? font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, txt)
+                               : ImVec2(120.0f, 24.0f);
+        const float cx = pMax.x * 0.5f;
+        const float cy = pMax.y * 0.5f;
+        dl->AddText(font, fontSize, ImVec2(cx - sz.x * 0.5f, cy - sz.y * 0.5f - 18.0f),
+                    IM_COL32(238, 242, 248, 255), txt);
+        const float barW = std::min(360.0f, pMax.x * 0.45f);
+        const float barH = 8.0f;
+        const float frac = (compiladorScripts_.cargaTotal() > 0)
+                               ? std::clamp(
+                                     static_cast<float>(compiladorScripts_.cargaHecha()) /
+                                         static_cast<float>(compiladorScripts_.cargaTotal()),
+                                     0.0f, 1.0f)
+                               : 0.25f;
+        dl->AddRectFilled(ImVec2(cx - barW * 0.5f, cy + 12.0f),
+                          ImVec2(cx + barW * 0.5f, cy + 12.0f + barH),
+                          IM_COL32(45, 52, 64, 230), 4.0f);
+        dl->AddRectFilled(ImVec2(cx - barW * 0.5f, cy + 12.0f),
+                          ImVec2(cx - barW * 0.5f + barW * frac, cy + 12.0f + barH),
+                          IM_COL32(72, 148, 235, 255), 4.0f);
+    }
     if (!modoJuego && editorController && !pintandoTiles) {
         ImDrawList* dibujo = usarPanelSceneView ? sceneViewDrawList_
                                                 : ImGui::GetBackgroundDrawList();

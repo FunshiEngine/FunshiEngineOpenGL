@@ -261,7 +261,7 @@ const ApiScriptGameObject* tablaApi() {
             if (x) *x = 0.0f; if (y) *y = 0.0f; if (z) *z = 0.0f;
             return true;
         },
-        // v18: transform de hueso, root motion y huesos ocultos.
+        // --- v18 (runtime v41) ---
         [](const void*, const char*, float*, float*) { return false; },
         [](void*, bool) { return false; },
         [](const void*) { return false; },
@@ -566,7 +566,41 @@ const ScriptServices* tablaServicios() {
         // v31: navegacion 2.5D.
         [](float, float, float, float, float) { return false; },
         [](float, float, float, float, float, float, float*, int) { return 0; },
-        31,  // version
+        // v32: audio bus/atenuacion/volumen, ventana, cierre, tiempo, conteos, Canvas v32, pantalla carga.
+        [](float) {},
+        [](int, float) {},
+        [](int, float, float, float) {},
+        [](int, float, float, float) {},
+        [](const char*, float, float, float, float, bool, float, float, float) { return -1; },
+        []() {},
+        []() { return 1280; },
+        []() { return 720; },
+        [](int, int) { return false; },
+        []() { return false; },
+        [](bool) { return false; },
+        []() { return true; },
+        [](bool) { return false; },
+        [](float) {},
+        []() { return 1.0f; },
+        []() { return 0.016f; },
+        [](const char*) { return 0; },
+        [](const char*) { return 0; },
+        [](void*, const char*, float) { return false; },
+        [](const void*, const char*) { return 1.0f; },
+        [](const void*, const char*) { return 0.0f; },
+        [](void*, const char*, float) { return false; },
+        [](const void*, const char*) { return false; },
+        [](void*, const char*, bool) { return false; },
+        [](const void*, const char*) { return -1; },
+        [](void*, const char*, int) { return false; },
+        [](void*, const char*, const char*) { return false; },
+        [](const void*, const char*) { return false; },
+        [](bool) {},
+        [](const char*) {},
+        [](const char*) {},
+        [](float, float, float, float) {},
+        []() { return false; },
+        32,  // version
     };
     return &servicios;
 }
