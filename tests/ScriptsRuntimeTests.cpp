@@ -159,7 +159,13 @@ const ApiScriptGameObject* tablaApi() {
         /* .rigidBodyObtenerVelocidadLineal = */ [](const void*, float*, float*, float*) { return false; },
         /* .rigidBodyFijarVelocidadAngular = */ [](void*, float, float, float) { return false; },
         /* .rigidBodyObtenerVelocidadAngular = */ [](const void*, float*, float*, float*) { return false; },
-        /* .version = */ 17,
+        /* --- v18 (runtime v41) --- */
+        /* .esqueletoTransformHueso = */ [](const void*, const char*, float*, float*) { return false; },
+        /* .animadorFijarIgnorarRootMotion = */ [](void*, bool) { return false; },
+        /* .animadorIgnoraRootMotion = */ [](const void*) { return false; },
+        /* .animadorFijarHuesosOcultos = */ [](void*, const char*) { return false; },
+        /* .animadorFijarOcultarHuesosEnSombras = */ [](void*, bool) { return false; },
+        /* .version = */ 18,
     };
     return &tabla;
 }
