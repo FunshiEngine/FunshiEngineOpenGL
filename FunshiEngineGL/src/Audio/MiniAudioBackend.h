@@ -50,6 +50,10 @@ public:
     void detenerTodo() override;
     void limpiarCacheEfectos() override;
     void setVolumenMaestro(float volumen) override;
+    void setVolumenEfectos(float volumen) override;
+    void setVolumenSonido(int id, float volumen) override;
+    void setAtenuacionSonido(int id, float distMin, float rolloff,
+                             float distMax) override;
     void despachar(float deltaTime) override;
 
     void setPosicionSonido(int id, float x, float y, float z) override;

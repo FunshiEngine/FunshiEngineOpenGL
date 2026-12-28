@@ -229,6 +229,64 @@ public:
     MotorScript::Escenas escenas() const { return MotorScript::Escenas(servicios); }
     MotorScript::Partida partida() const { return MotorScript::Partida(servicios); }
 
+    // --- Helpers v32 (sin limites de arreglo fijo, audio, tiempo y cierre) ---
+    void cerrarJuego() const {
+        if (servicios && servicios->version >= 32 && servicios->cerrarJuego) {
+            servicios->cerrarJuego();
+        }
+    }
+    void fijarEscalaTiempo(float escala) const {
+        if (servicios && servicios->version >= 32 && servicios->fijarEscalaTiempo) {
+            servicios->fijarEscalaTiempo(escala);
+        }
+    }
+    float escalaTiempo() const {
+        return (servicios && servicios->version >= 32 && servicios->escalaTiempo)
+                   ? servicios->escalaTiempo()
+                   : 1.0f;
+    }
+    float deltaTimeSinEscala() const {
+        return (servicios && servicios->version >= 32 && servicios->deltaTimeSinEscala)
+                   ? servicios->deltaTimeSinEscala()
+                   : 0.0f;
+    }
+    std::vector<GameObject*> objetosConEtiqueta(const char* etiqueta) const {
+        std::vector<GameObject*> res;
+        if (!servicios || servicios->version < 15 || !servicios->objetosPorEtiqueta || !etiqueta) {
+            return res;
+        }
+        const int total = servicios->objetosPorEtiqueta(etiqueta, nullptr, 0);
+        if (total <= 0) return res;
+        std::vector<void*> crudos(static_cast<std::size_t>(total), nullptr);
+        const int escritos = servicios->objetosPorEtiqueta(etiqueta, crudos.data(), total);
+        const int n = (escritos < total) ? escritos : total;
+        res.reserve(static_cast<std::size_t>(n));
+        for (int i = 0; i < n; ++i) {
+            if (crudos[static_cast<std::size_t>(i)]) {
+                res.push_back(static_cast<GameObject*>(crudos[static_cast<std::size_t>(i)]));
+            }
+        }
+        return res;
+    }
+    std::vector<GameObject*> objetosConNombre(const char* nombre) const {
+        std::vector<GameObject*> res;
+        if (!servicios || servicios->version < 15 || !servicios->objetosPorNombre || !nombre) {
+            return res;
+        }
+        const int total = servicios->objetosPorNombre(nombre, nullptr, 0);
+        if (total <= 0) return res;
+        std::vector<void*> crudos(static_cast<std::size_t>(total), nullptr);
+        const int escritos = servicios->objetosPorNombre(nombre, crudos.data(), total);
+        const int n = (escritos < total) ? escritos : total;
+        res.reserve(static_cast<std::size_t>(n));
+        for (int i = 0; i < n; ++i) {
+            if (crudos[static_cast<std::size_t>(i)]) {
+                res.push_back(static_cast<GameObject*>(crudos[static_cast<std::size_t>(i)]));
+            }
+        }
+        return res;
+    }
+
     // Campos editables (SerializeField). Los scripts que usan las macros
     // REFLECT_* la implementan automaticamente; sin reflexion devuelve vacio.
     virtual std::vector<ReflejoScripts::DefCampo> camposReflejados() const {

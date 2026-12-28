@@ -19,8 +19,11 @@
 #ifndef CANVAS_UI_H
 #define CANVAS_UI_H
 
+#include <cstdint>
 #include <iostream>
+#include <string>
 #include <variant>
+#include <vector>
 
 #include "../Nucleo/Component.h"
 #include "../../../UI/LienzoUI.h"
@@ -101,6 +104,105 @@ class ImagenUI : public ComponenteUI<funshi::escena::ImagenUI> {};
 class PanelUI : public ComponenteUI<funshi::escena::PanelUI> {};
 class TextoUI : public ComponenteUI<funshi::escena::TextoUI> {};
 class BotonUI : public ComponenteUI<funshi::escena::BotonUI> {};
+
+// Control de opacidad e interactividad heredada por todos los descendientes
+// del elemento en un Canvas (no pisa los colores de diseno de los hijos).
+struct DatosGrupoUI {
+    float alfa = 1.0f;
+    bool interactivo = true;
+    bool bloqueaRaton = false;
+};
+
+class GrupoUI : public Component {
+public:
+    const DatosGrupoUI& datos() const noexcept { return datos_; }
+    DatosGrupoUI& datos() noexcept { return datos_; }
+    void fijarDatos(const DatosGrupoUI& d) { datos_ = d; }
+
+protected:
+    void serializeComponent(std::ofstream* file) override;
+    void deserializeComponent(std::ifstream* file) override;
+
+private:
+    DatosGrupoUI datos_;
+};
+
+// Control nativo de deslizador horizontal (slider) para Canvas.
+struct DatosDeslizadorUI {
+    float valorMin = 0.0f;
+    float valorMax = 1.0f;
+    float valor = 0.5f;
+    float paso = 0.0f;
+    bool interactivo = true;
+    float colorFondo[4] = {0.18f, 0.20f, 0.24f, 0.92f};
+    float colorRelleno[4] = {0.28f, 0.56f, 0.90f, 1.0f};
+    float colorPerilla[4] = {0.92f, 0.94f, 0.97f, 1.0f};
+};
+
+class DeslizadorUI : public Component {
+public:
+    const DatosDeslizadorUI& datos() const noexcept { return datos_; }
+    DatosDeslizadorUI& datos() noexcept { return datos_; }
+    void fijarDatos(const DatosDeslizadorUI& d) { datos_ = d; }
+
+protected:
+    void serializeComponent(std::ofstream* file) override;
+    void deserializeComponent(std::ifstream* file) override;
+
+private:
+    DatosDeslizadorUI datos_;
+};
+
+// Control nativo de casilla de verificacion (checkbox) para Canvas.
+struct DatosCasillaUI {
+    bool marcada = false;
+    bool interactivo = true;
+    std::string texto = "Opcion";
+    float tamanoFuente = 18.0f;
+    float colorFondo[4] = {0.18f, 0.20f, 0.24f, 0.95f};
+    float colorMarca[4] = {0.28f, 0.72f, 0.44f, 1.0f};
+    float colorTexto[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+};
+
+class CasillaUI : public Component {
+public:
+    const DatosCasillaUI& datos() const noexcept { return datos_; }
+    DatosCasillaUI& datos() noexcept { return datos_; }
+    void fijarDatos(const DatosCasillaUI& d) { datos_ = d; }
+
+protected:
+    void serializeComponent(std::ofstream* file) override;
+    void deserializeComponent(std::ifstream* file) override;
+
+private:
+    DatosCasillaUI datos_;
+};
+
+// Control nativo de lista desplegable (dropdown) para Canvas.
+struct DatosDesplegableUI {
+    std::vector<std::string> opciones = {"Opcion 1", "Opcion 2"};
+    int indiceSeleccionado = 0;
+    bool interactivo = true;
+    float tamanoFuente = 18.0f;
+    float colorFondo[4] = {0.18f, 0.20f, 0.24f, 0.96f};
+    float colorLista[4] = {0.12f, 0.14f, 0.18f, 0.98f};
+    float colorResalte[4] = {0.26f, 0.48f, 0.80f, 0.95f};
+    float colorTexto[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+};
+
+class DesplegableUI : public Component {
+public:
+    const DatosDesplegableUI& datos() const noexcept { return datos_; }
+    DatosDesplegableUI& datos() noexcept { return datos_; }
+    void fijarDatos(const DatosDesplegableUI& d) { datos_ = d; }
+
+protected:
+    void serializeComponent(std::ofstream* file) override;
+    void deserializeComponent(std::ifstream* file) override;
+
+private:
+    DatosDesplegableUI datos_;
+};
 
 // Objeto con Canvas que contiene a `objeto` (el mismo o un ancestro), o nulo.
 GameObject* canvasQueContiene(GameObject& objeto);

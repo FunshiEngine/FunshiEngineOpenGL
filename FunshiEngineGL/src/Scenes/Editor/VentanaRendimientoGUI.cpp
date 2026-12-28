@@ -222,6 +222,17 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
         Widgets::notaValor(tr(Texto::RendAyudaOclusion));
         cambio |= Widgets::casilla(tr(Texto::RendClusteres), &d.clusteres);
         Widgets::notaValor(tr(Texto::RendAyudaClusteres));
+        ImGui::BeginDisabled(!d.clusteres);
+        cambio |= Widgets::campoDeslizadorEntero("Min. triangulos (clusteres)",
+                                                 &d.clusteresMinTriangulos, 64, 16384)
+                      .cambio;
+        cambio |= Widgets::campoDeslizador("Margen frustum (precarga)",
+                                           &d.clusteresMargenFrustum, 0.0f, 0.5f, "%.2f")
+                      .cambio;
+        cambio |= Widgets::campoDeslizador("Radio cercano (m)",
+                                           &d.clusteresRadioCercano, 0.0f, 15.0f, "%.1f")
+                      .cambio;
+        ImGui::EndDisabled();
     }
     Widgets::terminarCaja();
 

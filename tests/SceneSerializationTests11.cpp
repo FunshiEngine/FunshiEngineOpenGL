@@ -17,6 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "SceneSerializationTestsDetalle.h"
+#include "../FunshiEngineGL/src/Configuracion/ProjectPaths.h"
+#include <cstdlib>
 #include "../FunshiEngineGL/src/Comandos/Componentes/AgregarComponenteComando.h"
 #include "../FunshiEngineGL/src/Comandos/Objetos/BorrarObjetoComando.h"
 #include "../FunshiEngineGL/src/Comandos/Objetos/CrearObjetoComando.h"
@@ -2726,5 +2728,156 @@ void capsulaColliderFormaYGuardado() {
             CHECK(obj && col != nullptr && rb != nullptr && rb->getCollider() == col,
                   "RigidBody sobrevive al guardado/recarga tras reemplazar su Collider previo");
         }
+    }
+
+    // v43 (M-4, M-5, M-7, M-8, M-9, M-10, M-11): serializacion CanvasUI nuevos +
+    // ScriptServices v32 + FUNSHI_HOME en directorioGuardadoJuego.
+    {
+        CarpetaCanvas dir("canvas_controles_v43");
+        {
+            SceneRegistry reg;
+            EventBus ev;
+            AssetManager assets;
+            EditorController editor(&reg, nullptr, &ev, &assets);
+            SceneSerializer ser(&reg, &editor, &assets);
+            GameObject* canvas = crearHijo(editor, reg.getRoot(), "CanvasV43");
+            canvas->addComponent(std::make_unique<Canvas>());
+            GameObject* grp = crearHijo(editor, canvas, "FilaOpciones");
+            grp->addComponent(std::make_unique<RectTransformUI>());
+            auto g = std::make_unique<GrupoUI>();
+            g->datos().alfa = 0.45f;
+            g->datos().interactivo = false;
+            grp->addComponent(std::move(g));
+
+            GameObject* sld = crearHijo(editor, grp, "SliderVol");
+            sld->addComponent(std::make_unique<RectTransformUI>());
+            auto sl = std::make_unique<DeslizadorUI>();
+            sl->datos().valorMin = 0.0f;
+            sl->datos().valorMax = 10.0f;
+            sl->datos().paso = 0.5f;
+            sl->datos().valor = 7.5f;
+            sld->addComponent(std::move(sl));
+
+            GameObject* chk = crearHijo(editor, grp, "CheckVsync");
+            chk->addComponent(std::make_unique<RectTransformUI>());
+            auto cb = std::make_unique<CasillaUI>();
+            cb->datos().marcada = true;
+            chk->addComponent(std::move(cb));
+
+            GameObject* dd = crearHijo(editor, grp, "DropRes");
+            dd->addComponent(std::make_unique<RectTransformUI>());
+            auto dl = std::make_unique<DesplegableUI>();
+            dl->datos().opciones = {"720p", "1080p", "1440p"};
+            dl->datos().indiceSeleccionado = 2;
+            dd->addComponent(std::move(dl));
+
+            ser.save(dir.prefijo);
+        }
+        {
+            SceneRegistry reg;
+            EventBus ev;
+            AssetManager assets;
+            EditorController editor(&reg, nullptr, &ev, &assets);
+            SceneSerializer ser(&reg, &editor, &assets);
+            ser.load(dir.pathTxt, dir.semiPath);
+            GameObject* grp = buscarPorNombre(reg.getRoot(), "FilaOpciones");
+            GameObject* sld = buscarPorNombre(reg.getRoot(), "SliderVol");
+            GameObject* chk = buscarPorNombre(reg.getRoot(), "CheckVsync");
+            GameObject* dd = buscarPorNombre(reg.getRoot(), "DropRes");
+            CHECK(grp && grp->getComponent<GrupoUI>() &&
+                      std::fabs(grp->getComponent<GrupoUI>()->datos().alfa - 0.45f) < 1e-4f &&
+                      !grp->getComponent<GrupoUI>()->datos().interactivo,
+                  "GrupoUI sobrevive a serializacion/deserializacion");
+            CHECK(sld && sld->getComponent<DeslizadorUI>() &&
+                      std::fabs(sld->getComponent<DeslizadorUI>()->datos().valor - 7.5f) < 1e-4f &&
+                      std::fabs(sld->getComponent<DeslizadorUI>()->datos().paso - 0.5f) < 1e-4f,
+                  "DeslizadorUI sobrevive a serializacion/deserializacion");
+            CHECK(chk && chk->getComponent<CasillaUI>() &&
+                      chk->getComponent<CasillaUI>()->datos().marcada,
+                  "CasillaUI sobrevive a serializacion/deserializacion");
+            CHECK(dd && dd->getComponent<DesplegableUI>() &&
+                      dd->getComponent<DesplegableUI>()->datos().opciones.size() == 3 &&
+                      dd->getComponent<DesplegableUI>()->datos().opciones[2] == "1440p" &&
+                      dd->getComponent<DesplegableUI>()->datos().indiceSeleccionado == 2,
+                  "DesplegableUI sobrevive a serializacion/deserializacion");
+        }
+
+        // ScriptServices v32: escalaTiempo, cerrarJuego, pantallaCarga, cantidadObjetosPorEtiqueta.
+        const auto* srv = MotorScript::tablaServicios();
+        CHECK(srv && srv->version >= 32 && srv->cerrarJuego && srv->fijarEscalaTiempo &&
+                  srv->escalaTiempo && srv->deltaTimeSinEscala &&
+                  srv->cantidadObjetosPorEtiqueta && srv->cantidadObjetosPorNombre &&
+                  srv->volumenEfectos && srv->fijarVolumenSonido &&
+                  srv->reproducirSonidoEnConAtenuacion && srv->fijarAtenuacionSonido &&
+                  srv->ventanaAncho && srv->ventanaFijarResolucion &&
+                  srv->pantallaCargaFijarActiva && srv->pantallaCargaVisible &&
+                  srv->interfazNativaEstablecerAlfaGrupo && srv->interfazNativaValor &&
+                  srv->interfazNativaMarcado && srv->interfazNativaIndiceSeleccionado,
+              "ScriptServices v32 expone toda la nueva API");
+
+        MotorScript::reiniciarEstadoRuntimeV32();
+        srv->fijarEscalaTiempo(0.25f);
+        MotorScript::fijarDeltaTimeSinEscala(0.016f);
+        CHECK(std::fabs(srv->escalaTiempo() - 0.25f) < 1e-5f &&
+                  std::fabs(srv->deltaTimeSinEscala() - 0.016f) < 1e-5f,
+              "escalaTiempo y deltaTimeSinEscala funcionan");
+        CHECK(!MotorScript::cierreJuegoSolicitado(), "sin pedir cierreJuego la bandera es false");
+        srv->cerrarJuego();
+        CHECK(MotorScript::consumirSolicitudCierreJuego() &&
+                  !MotorScript::cierreJuegoSolicitado(),
+              "cerrarJuego activa la solicitud y consumirSolicitudCierreJuego la resetea");
+        srv->pantallaCargaFijarTexto("Cargando nivel...");
+        srv->pantallaCargaFijarActiva(true);
+        MotorScript::fijarPantallaCargaVisibleMotor(true);
+        CHECK(srv->pantallaCargaVisible() &&
+                  std::string(MotorScript::estadoPantallaCarga().texto) == "Cargando nivel...",
+              "pantallaCarga guarda configuracion y reporta visibilidad");
+        MotorScript::reiniciarEstadoRuntimeV32();
+
+        SceneRegistry regCnt;
+        GameObject* a1 = regCnt.createObject(GameObjectFactory::createSimpleObject(regCnt.getRoot(), "Puerta"), regCnt.getRoot());
+        GameObject* cont = regCnt.createObject(GameObjectFactory::createSimpleObject(regCnt.getRoot(), "Sala"), regCnt.getRoot());
+        GameObject* a2 = regCnt.createObject(GameObjectFactory::createSimpleObject(cont, "Puerta"), cont);
+        a1->setTag("Puerta");
+        a2->setTag("Puerta");
+        MotorScript::inyectarServiciosScript(nullptr, &regCnt, nullptr);
+        void* buf1[1] = {nullptr};
+        CHECK(srv->cantidadObjetosPorEtiqueta("Puerta") == 2 &&
+                  srv->objetosPorEtiqueta("Puerta", buf1, 1) == 1 &&
+                  srv->cantidadObjetosPorNombre("Puerta") == 2 &&
+                  srv->cantidadObjetosPorEtiqueta("Inexistente") == 0,
+              "cantidadObjetosPorEtiqueta y cantidadObjetosPorNombre devuelven conteo exacto");
+        MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+
+        // M-11: directorioGuardadoJuego respeta FUNSHI_HOME (cuando FUNSHI_SAVE_DIR esta vacio).
+        const auto leerEnv = [](const char* k) -> std::string {
+            const char* v = std::getenv(k);
+            return v ? std::string(v) : std::string();
+        };
+        const std::string prevSave = leerEnv("FUNSHI_SAVE_DIR");
+        const std::string prevHome = leerEnv("FUNSHI_HOME");
+        const std::string prevData = leerEnv("FUNSHI_DATA_DIR");
+#ifdef _WIN32
+        _putenv_s("FUNSHI_SAVE_DIR", "");
+        _putenv_s("FUNSHI_DATA_DIR", "");
+        _putenv_s("FUNSHI_HOME", "/tmp/funshi_home_test_m11");
+#else
+        unsetenv("FUNSHI_SAVE_DIR");
+        unsetenv("FUNSHI_DATA_DIR");
+        setenv("FUNSHI_HOME", "/tmp/funshi_home_test_m11", 1);
+#endif
+        const std::string rutaSave = ProjectPaths::directorioGuardadoJuego("RecuerdosTest");
+        CHECK(rutaSave.find("funshi_home_test_m11") != std::string::npos &&
+                  rutaSave.find("RecuerdosTest") != std::string::npos,
+              "directorioGuardadoJuego respeta FUNSHI_HOME: " + rutaSave);
+#ifdef _WIN32
+        _putenv_s("FUNSHI_SAVE_DIR", prevSave.c_str());
+        _putenv_s("FUNSHI_DATA_DIR", prevData.c_str());
+        _putenv_s("FUNSHI_HOME", prevHome.c_str());
+#else
+        if (prevSave.empty()) unsetenv("FUNSHI_SAVE_DIR"); else setenv("FUNSHI_SAVE_DIR", prevSave.c_str(), 1);
+        if (prevData.empty()) unsetenv("FUNSHI_DATA_DIR"); else setenv("FUNSHI_DATA_DIR", prevData.c_str(), 1);
+        if (prevHome.empty()) unsetenv("FUNSHI_HOME"); else setenv("FUNSHI_HOME", prevHome.c_str(), 1);
+#endif
     }
 }

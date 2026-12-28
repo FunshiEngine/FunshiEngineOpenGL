@@ -24,6 +24,7 @@
 
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../../UI/LienzoUI.h"
+#include "../../UI/SistemaUI.h"
 
 class GameObject;
 
@@ -56,7 +57,14 @@ struct ElementoCanvas {
     GameObject* objeto = nullptr;
     RectUI rect;
     RectUI padre;
+    float alfa = 1.0f;
+    bool interactivo = true;
 };
+
+// Sincroniza de vuelta los cambios interactivos de controles nativos
+// (DeslizadorUI, CasillaUI, DesplegableUI) desde SistemaUI hacia los
+// componentes del Canvas para que persistan entre frames.
+void sincronizarDesdeSistema(GameObject& canvas, const SistemaUI& sistema);
 
 // Factor de escala del Canvas de `canvas` para una pantalla de `ancho` x
 // `alto` pixeles (1 si el objeto no tiene Canvas).

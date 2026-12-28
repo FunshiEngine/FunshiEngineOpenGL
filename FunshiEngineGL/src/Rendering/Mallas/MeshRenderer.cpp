@@ -72,6 +72,7 @@ void MeshRenderer::clearCache() {
     gpu_.clear();
     nivelesGpu_.clear();
     clusteresGpu_.clear();
+    clusteresUmbralGpu_.clear();
     gpuTexturas_.clear();
     texturasFallidas_.clear();
     mallasSinNormales_.clear();
@@ -82,6 +83,7 @@ void MeshRenderer::limpiarMallas() {
     gpu_.clear();
     nivelesGpu_.clear();
     clusteresGpu_.clear();
+    clusteresUmbralGpu_.clear();
     mallasSinNormales_.clear();
     cajasLocales_.clear();
 }

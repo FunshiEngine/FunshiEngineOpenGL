@@ -39,6 +39,11 @@ ColorUI multiplicar(const ColorUI& a, const ColorUI& b) {
     return ColorUI{a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a};
 }
 
+ColorUI aplicarAlfa(ColorUI c, float alfa) {
+    c.a *= std::clamp(alfa, 0.0f, 1.0f);
+    return c;
+}
+
 GeometriaUI geometriaDe(const funshi::escena::RectTransformUI& rt) {
     GeometriaUI g;
     g.anclaMin = vec2(rt.anclaMin);
@@ -72,17 +77,23 @@ WidgetUI widgetBase(const std::string& id, TipoWidgetUI tipo, const RectUI& r) {
 }
 
 void agregarWidgets(GameObject& objeto, const RectUI& r, float escala,
+                    float alfaGrupo, bool interactivoGrupo,
                     LienzoUI& salida) {
     const std::string id = objeto.inputName;
     const auto* boton = objeto.getComponent<BotonUI>();
     const auto* panel = objeto.getComponent<PanelUI>();
     const auto* imagen = objeto.getComponent<ImagenUI>();
     const auto* texto = objeto.getComponent<TextoUI>();
+    const auto* deslizador = objeto.getComponent<DeslizadorUI>();
+    const auto* casilla = objeto.getComponent<CasillaUI>();
+    const auto* desplegable = objeto.getComponent<DesplegableUI>();
+    const auto* grupo = objeto.getComponent<GrupoUI>();
+    const bool bloqueaGrupo = grupo && grupo->datos().bloqueaRaton;
 
     if (panel) {
         WidgetUI w = widgetBase(id, TipoWidgetUI::Panel, r);
-        w.color = color(panel->datos().color);
-        w.bloqueaRaton = panel->datos().bloqueaRaton;
+        w.color = aplicarAlfa(color(panel->datos().color), alfaGrupo);
+        w.bloqueaRaton = panel->datos().bloqueaRaton || bloqueaGrupo;
         salida.agregar(std::move(w));
     }
     if (boton) {
@@ -95,11 +106,11 @@ void agregarWidgets(GameObject& objeto, const RectUI& r, float escala,
             tinte = color(imagen->datos().color);
             w.rutaTextura = imagen->datos().rutaTextura;
         }
-        w.color = multiplicar(color(b.colorNormal), tinte);
-        w.colorSobre = multiplicar(color(b.colorSobre), tinte);
-        w.colorPulsado = multiplicar(color(b.colorPulsado), tinte);
+        w.color = aplicarAlfa(multiplicar(color(b.colorNormal), tinte), alfaGrupo);
+        w.colorSobre = aplicarAlfa(multiplicar(color(b.colorSobre), tinte), alfaGrupo);
+        w.colorPulsado = aplicarAlfa(multiplicar(color(b.colorPulsado), tinte), alfaGrupo);
         w.coloresDeEstado = true;
-        w.interactivo = b.interactivo;
+        w.interactivo = b.interactivo && interactivoGrupo;
         salida.agregar(std::move(w));
     } else if (imagen) {
         // Sin textura la imagen es un rectangulo de su color.
@@ -107,9 +118,50 @@ void agregarWidgets(GameObject& objeto, const RectUI& r, float escala,
         WidgetUI w = widgetBase(
             id,
             d.rutaTextura.empty() ? TipoWidgetUI::Panel : TipoWidgetUI::Imagen, r);
-        w.color = color(d.color);
+        w.color = aplicarAlfa(color(d.color), alfaGrupo);
         w.rutaTextura = d.rutaTextura;
-        w.bloqueaRaton = d.bloqueaRaton;
+        w.bloqueaRaton = d.bloqueaRaton || bloqueaGrupo;
+        salida.agregar(std::move(w));
+    }
+
+    if (deslizador) {
+        const auto& d = deslizador->datos();
+        WidgetUI w = widgetBase(id, TipoWidgetUI::Deslizador, r);
+        w.valorMin = d.valorMin;
+        w.valorMax = d.valorMax;
+        w.valor = d.valor;
+        w.paso = d.paso;
+        w.interactivo = d.interactivo && interactivoGrupo;
+        w.color = aplicarAlfa(color(d.colorFondo), alfaGrupo);
+        w.colorRelleno = aplicarAlfa(color(d.colorRelleno), alfaGrupo);
+        w.colorPerilla = aplicarAlfa(color(d.colorPerilla), alfaGrupo);
+        salida.agregar(std::move(w));
+    }
+    if (casilla) {
+        const auto& d = casilla->datos();
+        WidgetUI w = widgetBase(id, TipoWidgetUI::Casilla, r);
+        w.marcada = d.marcada;
+        w.valor = d.marcada ? 1.0f : 0.0f;
+        w.interactivo = d.interactivo && interactivoGrupo;
+        w.texto = d.texto;
+        w.tamanoTexto = std::max(1.0f, d.tamanoFuente * escala);
+        w.color = aplicarAlfa(color(d.colorFondo), alfaGrupo);
+        w.colorMarca = aplicarAlfa(color(d.colorMarca), alfaGrupo);
+        w.colorTexto = aplicarAlfa(color(d.colorTexto), alfaGrupo);
+        salida.agregar(std::move(w));
+    }
+    if (desplegable) {
+        const auto& d = desplegable->datos();
+        WidgetUI w = widgetBase(id, TipoWidgetUI::Desplegable, r);
+        w.opciones = d.opciones;
+        w.indiceSeleccionado = d.indiceSeleccionado;
+        w.valor = static_cast<float>(d.indiceSeleccionado);
+        w.interactivo = d.interactivo && interactivoGrupo;
+        w.tamanoTexto = std::max(1.0f, d.tamanoFuente * escala);
+        w.color = aplicarAlfa(color(d.colorFondo), alfaGrupo);
+        w.colorLista = aplicarAlfa(color(d.colorLista), alfaGrupo);
+        w.colorResalte = aplicarAlfa(color(d.colorResalte), alfaGrupo);
+        w.colorTexto = aplicarAlfa(color(d.colorTexto), alfaGrupo);
         salida.agregar(std::move(w));
     }
 
@@ -117,7 +169,7 @@ void agregarWidgets(GameObject& objeto, const RectUI& r, float escala,
         const auto& d = texto->datos();
         WidgetUI w = widgetBase(id, TipoWidgetUI::Etiqueta, r);
         w.texto = d.texto;
-        w.colorTexto = color(d.color);
+        w.colorTexto = aplicarAlfa(color(d.color), alfaGrupo);
         w.tamanoTexto = std::max(1.0f, d.tamanoFuente * escala);
         w.alineacionTexto = static_cast<AlineacionTextoUI>(
             std::min<int>(d.alineacion, kTotalAlineacionesTextoUI - 1));
@@ -128,17 +180,26 @@ void agregarWidgets(GameObject& objeto, const RectUI& r, float escala,
 }
 
 void recorrer(GameObject& padre, const RectUI& rectPadre, float escala,
+              float alfaPadre, bool interactivoPadre,
               std::vector<ElementoCanvas>& salida, int profundidad) {
     if (profundidad > kProfundidadMaxima) return;
     for (Entity* e : padre.getChildEntities()) {
         auto* hijo = dynamic_cast<GameObject*>(e);
         if (!hijo || !hijo->getState()) continue;
+        float alfaHijo = alfaPadre;
+        bool interactivoHijo = interactivoPadre;
+        if (const auto* grupo = hijo->getComponent<GrupoUI>()) {
+            alfaHijo *= std::clamp(grupo->datos().alfa, 0.0f, 1.0f);
+            interactivoHijo = interactivoHijo && grupo->datos().interactivo;
+        }
         RectUI rect = rectPadre;
         if (const auto* rt = hijo->getComponent<RectTransformUI>()) {
             rect = resolverRectUI(geometriaDe(rt->datos()), rectPadre, escala);
-            salida.push_back(ElementoCanvas{hijo, rect, rectPadre});
+            salida.push_back(
+                ElementoCanvas{hijo, rect, rectPadre, alfaHijo, interactivoHijo});
         }
-        recorrer(*hijo, rect, escala, salida, profundidad + 1);
+        recorrer(*hijo, rect, escala, alfaHijo, interactivoHijo, salida,
+                 profundidad + 1);
     }
 }
 
@@ -191,8 +252,14 @@ std::vector<ElementoCanvas> resolver(GameObject& canvas, float ancho, float alto
     if (!canvas.getComponent<Canvas>()) return elementos;
     // Por ahora todos los modos se colocan sobre la pantalla.
     const float escala = escalaDe(canvas, ancho, alto);
+    float alfaRaiz = 1.0f;
+    bool interactivoRaiz = true;
+    if (const auto* grupo = canvas.getComponent<GrupoUI>()) {
+        alfaRaiz = std::clamp(grupo->datos().alfa, 0.0f, 1.0f);
+        interactivoRaiz = grupo->datos().interactivo;
+    }
     const RectUI pantalla{0.0f, 0.0f, std::max(0.0f, ancho), std::max(0.0f, alto)};
-    recorrer(canvas, pantalla, escala, elementos, 0);
+    recorrer(canvas, pantalla, escala, alfaRaiz, interactivoRaiz, elementos, 0);
     return elementos;
 }
 
@@ -226,7 +293,28 @@ void construir(GameObject& canvas, float ancho, float alto, LienzoUI& salida) {
     if (!canvas.getComponent<Canvas>()) return;
     const float escala = escalaDe(canvas, ancho, alto);
     for (const ElementoCanvas& e : resolver(canvas, ancho, alto))
-        agregarWidgets(*e.objeto, e.rect, escala, salida);
+        agregarWidgets(*e.objeto, e.rect, escala, e.alfa, e.interactivo, salida);
+}
+
+void sincronizarDesdeSistema(GameObject& canvas, const SistemaUI& sistema) {
+    visitarElementos(
+        canvas,
+        [&](GameObject& elemento) {
+            const std::string id(elemento.inputName);
+            if (id.empty() || !sistema.valorCambio(id)) return false;
+            if (auto* d = elemento.getComponent<DeslizadorUI>()) {
+                d->datos().valor = sistema.valorActual(id, d->datos().valor);
+            }
+            if (auto* c = elemento.getComponent<CasillaUI>()) {
+                c->datos().marcada = sistema.marcadoActual(id, c->datos().marcada);
+            }
+            if (auto* dp = elemento.getComponent<DesplegableUI>()) {
+                dp->datos().indiceSeleccionado =
+                    sistema.indiceSeleccionadoActual(id, dp->datos().indiceSeleccionado);
+            }
+            return false;
+        },
+        0);
 }
 
 GameObject* elementoPorNombre(GameObject& canvas, const std::string& nombre) {

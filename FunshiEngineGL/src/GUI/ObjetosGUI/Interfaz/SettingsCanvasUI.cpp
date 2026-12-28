@@ -265,3 +265,83 @@ void SettingsBotonUI::dibujar(BotonUI& boton) {
     Widgets::campoColor4(tr(Texto::UIColorPulsado), d.colorPulsado);
     Widgets::nota("%s", tr(Texto::UIBotonAyuda));
 }
+
+void SettingsGrupoUI::dibujar(GrupoUI& grupo) {
+    auto& d = grupo.datos();
+    if (Widgets::campoDeslizador("Alfa grupo", &d.alfa, 0.0f, 1.0f, "%.2f")) {
+        d.alfa = std::clamp(d.alfa, 0.0f, 1.0f);
+    }
+    Widgets::casilla(tr(Texto::UIInteractivo), &d.interactivo);
+    Widgets::casilla(tr(Texto::UIBloqueaRaton), &d.bloqueaRaton);
+}
+
+void SettingsDeslizadorUI::dibujar(DeslizadorUI& deslizador) {
+    auto& d = deslizador.datos();
+    avisosElemento(gameObject_);
+    Widgets::casilla(tr(Texto::UIInteractivo), &d.interactivo);
+    Widgets::campoFloat("Minimo", &d.valorMin, 0.05f, -10000.0f, 10000.0f, "%.2f");
+    Widgets::campoFloat("Maximo", &d.valorMax, 0.05f, -10000.0f, 10000.0f, "%.2f");
+    if (d.valorMax < d.valorMin) d.valorMax = d.valorMin;
+    if (Widgets::campoDeslizador("Valor", &d.valor, d.valorMin, d.valorMax, "%.2f")) {
+        d.valor = std::clamp(d.valor, d.valorMin, d.valorMax);
+    }
+    if (Widgets::campoFloat("Paso", &d.paso, 0.01f, 0.0f, 1000.0f, "%.2f")) {
+        d.paso = std::max(0.0f, d.paso);
+    }
+    Widgets::campoColor4("Fondo", d.colorFondo);
+    Widgets::campoColor4("Relleno", d.colorRelleno);
+    Widgets::campoColor4("Perilla", d.colorPerilla);
+}
+
+void SettingsCasillaUI::dibujar(CasillaUI& casilla) {
+    auto& d = casilla.datos();
+    avisosElemento(gameObject_);
+    Widgets::casilla("Marcada", &d.marcada);
+    Widgets::casilla(tr(Texto::UIInteractivo), &d.interactivo);
+    Widgets::campoTextoMultilinea(tr(Texto::TextoDelWidget), d.texto);
+    if (Widgets::campoFloat(tr(Texto::TamanoDelTexto), &d.tamanoFuente, 0.25f, 4.0f, 512.0f, "%.1f")) {
+        d.tamanoFuente = std::clamp(d.tamanoFuente, 4.0f, 512.0f);
+    }
+    Widgets::campoColor4("Fondo", d.colorFondo);
+    Widgets::campoColor4("Marca", d.colorMarca);
+    Widgets::campoColor4(tr(Texto::ColorDelTexto), d.colorTexto);
+}
+
+void SettingsDesplegableUI::dibujar(DesplegableUI& desplegable) {
+    auto& d = desplegable.datos();
+    avisosElemento(gameObject_);
+    Widgets::casilla(tr(Texto::UIInteractivo), &d.interactivo);
+    std::string unido;
+    for (std::size_t i = 0; i < d.opciones.size(); ++i) {
+        if (i > 0) unido.push_back('\n');
+        unido += d.opciones[i];
+    }
+    if (Widgets::campoTextoMultilinea("Opciones (1 por linea)", unido)) {
+        d.opciones.clear();
+        std::size_t ini = 0;
+        while (ini <= unido.size()) {
+            const std::size_t fin = unido.find('\n', ini);
+            std::string linea = (fin == std::string::npos) ? unido.substr(ini)
+                                                           : unido.substr(ini, fin - ini);
+            if (!linea.empty() && linea.back() == '\r') linea.pop_back();
+            if (!linea.empty()) d.opciones.push_back(std::move(linea));
+            if (fin == std::string::npos) break;
+            ini = fin + 1;
+        }
+        if (d.indiceSeleccionado >= static_cast<int>(d.opciones.size())) {
+            d.indiceSeleccionado = d.opciones.empty() ? 0 : static_cast<int>(d.opciones.size()) - 1;
+        }
+    }
+    int idx = d.indiceSeleccionado;
+    if (Widgets::campoEntero("Indice seleccionado", &idx, 0.1f)) {
+        const int maxIdx = d.opciones.empty() ? 0 : static_cast<int>(d.opciones.size()) - 1;
+        d.indiceSeleccionado = std::clamp(idx, 0, maxIdx);
+    }
+    if (Widgets::campoFloat(tr(Texto::TamanoDelTexto), &d.tamanoFuente, 0.25f, 4.0f, 512.0f, "%.1f")) {
+        d.tamanoFuente = std::clamp(d.tamanoFuente, 4.0f, 512.0f);
+    }
+    Widgets::campoColor4("Fondo", d.colorFondo);
+    Widgets::campoColor4("Lista", d.colorLista);
+    Widgets::campoColor4("Resalte", d.colorResalte);
+    Widgets::campoColor4(tr(Texto::ColorDelTexto), d.colorTexto);
+}

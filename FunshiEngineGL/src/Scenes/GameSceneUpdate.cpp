@@ -58,6 +58,10 @@ void GameScene::emitirParticulas(float deltaTime) {
 
 void GameScene::update(float value) {
     deltaTime = value;
+    MotorScript::fijarDeltaTimeSinEscala(value);
+    const float escalaTiempoJuego =
+        (start && !simulacionPausada) ? MotorScript::obtenerEscalaTiempo() : 1.0f;
+    const float dtJuego = value * escalaTiempoJuego;
     if (audioEngine) audioEngine->actualizarMusica(value);
 
     if (managerGUI && !modoJuego && rastreadorCambios_) {
@@ -82,8 +86,9 @@ void GameScene::update(float value) {
     // sueltan las nuevas. Corre en el editor y en juego (a diferencia de los
     // componentes, que solo avanzan en play), asi que un efecto se ve mientras
     // se edita.
-    sistemaParticulas.actualizar(value);
-    emitirParticulas(value);
+    const float dtParticulas = start ? dtJuego : value;
+    sistemaParticulas.actualizar(dtParticulas);
+    emitirParticulas(dtParticulas);
     if (resetSimulacionPendiente && start) {
         resetSimulacionPendiente = false;
         if (!snapshotSimulacionDisponible()) {
@@ -129,6 +134,7 @@ void GameScene::update(float value) {
     // Al terminar: avisar a los scripts para que hagan limpieza (onStop) y
     // restaurar el snapshot inicial tanto en Juego como en Depuracion.
     if (previousStart && !start) {
+        MotorScript::reiniciarEstadoRuntimeV32();
         limpiarRuntimeSimulacion();
         const bool cambioDeEscena =
             escenasJuego_.actualId() != escenasJuego_.inicioId();
@@ -220,10 +226,10 @@ void GameScene::update(float value) {
             }
         }
         if (editorController) editorController->sincronizarTilemaps(objetosFisica);
-        {
+        if (dtJuego > 0.0f) {
             Rendering::CronometroEstadisticas tiempo(
                 Rendering::CronometroEstadisticas::Destino::Fisica);
-            phisics->stepSimulation(value);
+            phisics->stepSimulation(dtJuego);
         }
         const EstadisticasMundoFisico mundo = phisics->estadisticas();
         Rendering::Estadisticas::global().fijarFisica(
@@ -317,8 +323,8 @@ void GameScene::update(float value) {
     if (start && !gizmoInUse() && !simulacionPausada) {
         // Tareas de scripts: resultados de trabajos en segundo plano, lo
         // pedido para el hilo principal y esperas cumplidas, antes de los
-        // onUpdate. En pausa no avanzan.
-        ScriptRuntime::tareas().procesar(value);
+        // onUpdate. En pausa no avanzan; respetan escalaTiempo.
+        ScriptRuntime::tareas().procesar(dtJuego);
         // Sincronizar onEnable/onDisable incluso sobre objetos inactivos
         // (GameObject::update salta los desactivados).
         sincronizarScriptsActivosEscena();
@@ -326,7 +332,7 @@ void GameScene::update(float value) {
         if (!gameObjects->isEmpty()) {
             Position<GameObject*>* pos = gameObjects->first();
             while (pos && pos->getElement()) {
-                pos->getElement()->update(value);
+                pos->getElement()->update(dtJuego);
                 pos = (pos != gameObjects->last()) ? gameObjects->next(pos)
                                                    : nullptr;
             }
@@ -341,6 +347,11 @@ void GameScene::update(float value) {
         // modificar los objetos de la escena que se deja.
         aplicarCambioEscenaPendiente();
     }
+
+    const bool cargandoScripts =
+        start && modoJuego && MotorScript::estadoPantallaCarga().habilitada &&
+        (compiladorScripts_.enCurso() || avisoCargaPendiente_);
+    MotorScript::fijarPantallaCargaVisibleMotor(cargandoScripts);
 
     compiladorScripts_.actualizarOverlay(value);
 

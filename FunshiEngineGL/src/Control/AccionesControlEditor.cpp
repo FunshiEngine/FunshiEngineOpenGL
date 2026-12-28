@@ -132,6 +132,8 @@ InputScripts* AccionesControlEditor::input() const {
 void AccionesControlEditor::olvidarInput() {
     teclasMantenidas_.clear();
     teclasPorSoltar_.clear();
+    teclasTapCola_.clear();
+    teclaTapActiva_ = -1;
     botonesPorSoltar_.clear();
 }
 
@@ -350,11 +352,20 @@ AccionesControlEditor::Resultado AccionesControlEditor::teclas(const nlohmann::j
         in->onKey(c, kAccionPulsar);
         teclasMantenidas_.insert(c);
     }
+    // Los taps se encolan de a uno por ciclo (pulsar en un cuadro, soltar en el
+    // siguiente) para que dos toques seguidos (ej. tap=["E","E"]) generen dos
+    // flancos distintos y nunca se pierda el segundo.
     for (int c : cPulsar) {
-        in->onKey(c, kAccionPulsar);
-        teclasPorSoltar_.push_back(c);
+        teclasTapCola_.push_back(c);
+    }
+    if (teclaTapActiva_ < 0 && !teclasTapCola_.empty()) {
+        const int primero = teclasTapCola_.front();
+        teclasTapCola_.pop_front();
+        in->onKey(primero, kAccionPulsar);
+        teclaTapActiva_ = primero;
     }
     resultado = resumenEstado();
+    resultado["queuedTaps"] = teclasTapCola_.size();
     return Resultado::Listo;
 }
 
@@ -375,11 +386,49 @@ AccionesControlEditor::Resultado AccionesControlEditor::mouse(const nlohmann::js
     }
     const auto dx = args.find("dx");
     const auto dy = args.find("dy");
+    const auto ax = args.find("x");
+    const auto ay = args.find("y");
+    const auto widgetIt = args.find("widget");
     if ((dx != args.end() && !dx->is_number()) || (dy != args.end() && !dy->is_number())) {
         codigo = "invalid_args";
         mensaje = "dx y dy tienen que ser numeros";
         return Resultado::Error;
     }
+    if ((ax != args.end() && !ax->is_number()) || (ay != args.end() && !ay->is_number())) {
+        codigo = "invalid_args";
+        mensaje = "x e y tienen que ser numeros";
+        return Resultado::Error;
+    }
+    if ((ax != args.end()) != (ay != args.end())) {
+        codigo = "invalid_args";
+        mensaje = "para posicion absoluta hay que pasar x e y juntos";
+        return Resultado::Error;
+    }
+    if (widgetIt != args.end() && (!widgetIt->is_string() || widgetIt->get<std::string>().empty())) {
+        codigo = "invalid_args";
+        mensaje = "widget tiene que ser el nombre no vacio de un elemento del Canvas";
+        return Resultado::Error;
+    }
+
+    bool moverAbsoluto = false;
+    float absX = 0.0f;
+    float absY = 0.0f;
+    std::string widgetNombre;
+    if (widgetIt != args.end()) {
+        widgetNombre = widgetIt->get<std::string>();
+        if (!destinos_.resolverCentroWidget ||
+            !destinos_.resolverCentroWidget(widgetNombre, absX, absY)) {
+            codigo = "widget_not_found";
+            mensaje = "no se encontro el widget visible '" + widgetNombre + "' en los Canvas activos";
+            return Resultado::Error;
+        }
+        moverAbsoluto = true;
+    } else if (ax != args.end() && ay != args.end()) {
+        absX = ax->get<float>();
+        absY = ay->get<float>();
+        moverAbsoluto = true;
+    }
+
     int boton = -1;
     std::string accion;
     if (args.contains("button")) {
@@ -390,11 +439,29 @@ AccionesControlEditor::Resultado AccionesControlEditor::mouse(const nlohmann::js
             mensaje = "button es left|right|middle (o 0..7) y action press|release|click";
             return Resultado::Error;
         }
+    } else if (!widgetNombre.empty()) {
+        // Al pedir widget sin button explicito, se hace clic izquierdo por defecto.
+        boton = 0;
+        accion = args.value("action", std::string("click"));
+        if (accion != "press" && accion != "release" && accion != "click" && accion != "hover") {
+            codigo = "invalid_args";
+            mensaje = "action tiene que ser press|release|click|hover";
+            return Resultado::Error;
+        }
+        if (accion == "hover") boton = -1;
     }
-    if (dx == args.end() && dy == args.end() && boton < 0) {
+
+    if (dx == args.end() && dy == args.end() && !moverAbsoluto && boton < 0) {
         codigo = "invalid_args";
-        mensaje = "falta dx/dy o button";
+        mensaje = "falta dx/dy, x/y, widget o button";
         return Resultado::Error;
+    }
+
+    if (moverAbsoluto) {
+        if (destinos_.moverMouseAbsoluto) {
+            destinos_.moverMouseAbsoluto(absX, absY);
+        }
+        in->onMouseMove(static_cast<double>(absX), static_cast<double>(absY));
     }
     const float mx = dx != args.end() ? dx->get<float>() : 0.0f;
     const float my = dy != args.end() ? dy->get<float>() : 0.0f;
@@ -402,12 +469,19 @@ AccionesControlEditor::Resultado AccionesControlEditor::mouse(const nlohmann::js
     if (boton >= 0) {
         if (accion == "release") {
             in->onMouseButton(boton, kAccionSoltar);
+            if (destinos_.botonMouseVentana) destinos_.botonMouseVentana(boton, false);
         } else {
             in->onMouseButton(boton, kAccionPulsar);
+            if (destinos_.botonMouseVentana) destinos_.botonMouseVentana(boton, true);
             if (accion == "click") botonesPorSoltar_.push_back(boton);
         }
     }
     resultado = resumenEstado();
+    if (moverAbsoluto) {
+        resultado["x"] = absX;
+        resultado["y"] = absY;
+    }
+    if (!widgetNombre.empty()) resultado["widget"] = widgetNombre;
     return Resultado::Listo;
 }
 
@@ -468,12 +542,27 @@ AccionesControlEditor::Resultado AccionesControlEditor::consola(const nlohmann::
 
 void AccionesControlEditor::alComenzarCuadro() {
     if (!cuadroAnteriorCorrio_) return;
+    InputScripts* in = input();
+    if (teclaTapActiva_ >= 0) {
+        if (in && teclasMantenidas_.count(teclaTapActiva_) == 0) {
+            in->onKey(teclaTapActiva_, kAccionSoltar);
+        }
+        teclaTapActiva_ = -1;
+    } else if (!teclasTapCola_.empty()) {
+        const int siguiente = teclasTapCola_.front();
+        teclasTapCola_.pop_front();
+        if (in) in->onKey(siguiente, kAccionPulsar);
+        teclaTapActiva_ = siguiente;
+    }
     if (teclasPorSoltar_.empty() && botonesPorSoltar_.empty()) return;
-    if (InputScripts* in = input()) {
+    if (in) {
         for (int c : teclasPorSoltar_) {
             if (teclasMantenidas_.count(c) == 0) in->onKey(c, kAccionSoltar);
         }
-        for (int b : botonesPorSoltar_) in->onMouseButton(b, kAccionSoltar);
+        for (int b : botonesPorSoltar_) {
+            in->onMouseButton(b, kAccionSoltar);
+            if (destinos_.botonMouseVentana) destinos_.botonMouseVentana(b, false);
+        }
     }
     teclasPorSoltar_.clear();
     botonesPorSoltar_.clear();
