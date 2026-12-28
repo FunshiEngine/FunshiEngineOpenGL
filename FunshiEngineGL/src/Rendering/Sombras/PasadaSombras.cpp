@@ -129,6 +129,9 @@ bool PasadaSombras::recogerGeometria(const Entrada& entrada) {
         }
         Model* modelo = objeto->getComponent<Model>();
         if (!modelo) continue;
+        // Las capas de primer plano (viewmodel/manos) u overlay 3D no proyectan
+        // sombra en el mundo ni deben expandir los limites de la escena.
+        if (modelo->capaDibujo() != 0u) continue;
 
         // La misma malla y la misma matriz que el dibujo normal: un objeto
         // que se ve tambien proyecta.
@@ -150,8 +153,9 @@ bool PasadaSombras::recogerGeometria(const Entrada& entrada) {
         if (const auto* anim = objeto->getComponent<AnimadorEsqueletico>();
             anim && anim->tienePoseValida()) {
             g.animador = anim;
-            g.huesos = anim->matricesHuesos().data();
-            g.cantidadHuesos = static_cast<int>(anim->matricesHuesos().size());
+            const auto& huesosSombras = anim->matricesHuesosSombras();
+            g.huesos = huesosSombras.data();
+            g.cantidadHuesos = static_cast<int>(huesosSombras.size());
         }
 
         const auto clave = std::make_pair(g.malla, g.malla->vertices.size());
@@ -324,25 +328,90 @@ FirmaSombra PasadaSombras::firmaDe(const ProyectorSombra& proyector,
 
 void PasadaSombras::dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4& matriz,
                                      const ProyectorSombra& proyector) {
+    const auto& cfgRend = ConfigRendimiento::actual();
+    const bool usarLodSombra = cfgRend.calidad.lod && cfgRend.calidad.lodAutomatico;
+    const bool usarInstanciado = cfgRend.dibujado.instanciado;
+    const bool restringirAnim =
+        cfgRend.calidad.animacionFueraDeCamara !=
+        ConfigRendimiento::AnimacionFueraDeCamara::Normal;
+    const float sesgo = std::max(0.5f, cfgRend.calidad.sesgoLod);
+    const float d1 = 26.0f / sesgo;
+    const float d2 = 55.0f / sesgo;
+    const float d1Sq = d1 * d1;
+    const float d2Sq = d2 * d2;
+    const glm::vec3 refLod = proyector.esCubemap ? proyector.posicionLuz : camara_;
+
+    auto elegirLod = [&](const Geometria& g) -> int {
+        if (!usarLodSombra || g.huesos != nullptr) return 0;
+        const glm::vec3 c = 0.5f * (g.minimo + g.maximo);
+        const glm::vec3 d = c - refLod;
+        const float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
+        if (distSq > d2Sq) return 2;
+        if (distSq > d1Sq) return 1;
+        return 0;
+    };
+
     MeshRenderer::ParametrosProfundidad pase;
     pase.matrizLuz = matriz;
     pase.esCubo = proyector.esCubemap;
     pase.posicionLuz = proyector.posicionLuz;
     pase.alcance = proyector.distancia;
+
+    std::map<std::pair<const Mesh*, int>, std::vector<float>> gruposInstanciados;
+
     for (const Geometria& g : geometria_) {
         // Lo que queda fuera del volumen de la luz no puede tapar nada.
         const bool fuera = cajaFueraDelVolumen(matriz, g.minimo, g.maximo);
         if (!g.huesos && fuera) continue;
-        // Su sombra se ve aunque el objeto este fuera de camara: sigue animado.
-        if (g.animador && !fuera) g.animador->marcarDibujado();
+        // Con animacionFueraDeCamara reducida/pausada, solo los esqueletos
+        // cercanos a la camara mantienen su animacion activa por sombra.
+        if (g.animador && !fuera) {
+            if (!restringirAnim) {
+                g.animador->marcarDibujado();
+            } else {
+                const glm::vec3 c = 0.5f * (g.minimo + g.maximo);
+                const glm::vec3 d = c - camara_;
+                if (d.x * d.x + d.y * d.y + d.z * d.z <= 45.0f * 45.0f) {
+                    g.animador->marcarDibujado();
+                }
+            }
+        }
+        const int lod = elegirLod(g);
+        if (!g.huesos && usarInstanciado && meshRenderer.puedeInstanciar(g.malla)) {
+            auto& buf = gruposInstanciados[{g.malla, lod}];
+            const float* ptr = glm::value_ptr(g.modelo);
+            buf.insert(buf.end(), ptr, ptr + 16);
+            continue;
+        }
         MeshRenderer::ParametrosProfundidad paseObjeto = pase;
         paseObjeto.huesos = g.huesos;
         paseObjeto.cantidadHuesos = g.cantidadHuesos;
-        if (meshRenderer.intentarRenderSombra(g.malla, glm::value_ptr(g.modelo), paseObjeto))
+        if (meshRenderer.intentarRenderSombra(g.malla, glm::value_ptr(g.modelo),
+                                              paseObjeto, lod))
             ++mallasDibujadas_;
         else
             dibujoCompleto_ = false;
     }
+
+    for (const auto& par : gruposInstanciados) {
+        const Mesh* malla = par.first.first;
+        const int lod = par.first.second;
+        const std::vector<float>& matrices = par.second;
+        const unsigned int cantidad = static_cast<unsigned int>(matrices.size() / 16);
+        if (cantidad == 0) continue;
+        bool ok = false;
+        if (cantidad >= 2) {
+            ok = meshRenderer.intentarRenderSombraInstanciada(
+                malla, matrices.data(), cantidad, pase, lod);
+        } else {
+            ok = meshRenderer.intentarRenderSombra(malla, matrices.data(), pase, lod);
+        }
+        if (ok)
+            mallasDibujadas_ += static_cast<int>(cantidad);
+        else
+            dibujoCompleto_ = false;
+    }
+
     if (!rendererTerrenos_) return;
     for (const GeometriaTerreno& t : terrenos_) {
         if (cajaFueraDelVolumen(matriz, t.minimo, t.maximo)) continue;

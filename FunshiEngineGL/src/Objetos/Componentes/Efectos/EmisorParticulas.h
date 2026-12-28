@@ -45,6 +45,10 @@ public:
     bool activa() const noexcept { return activa_; }
     void setActiva(bool activa) noexcept { activa_ = activa; }
 
+    bool seguirRotacion() const noexcept { return seguirRotacion_; }
+    void setSeguirRotacion(bool seguir) noexcept { seguirRotacion_ = seguir; }
+    void setDireccion(float x, float y, float z) noexcept;
+
     // Ruta del perfil de efecto, relativa al proyecto. Vacio = sin perfil.
     const std::string& rutaPerfil() const noexcept { return rutaPerfil_; }
     // Fija la ruta y vuelve a leer el perfil. Si el archivo no se puede leer,
@@ -69,11 +73,13 @@ public:
     // `fraccionTasa` (0..1) escala la tasa: la usa la escena para que un
     // emisor lejano suelte menos (calidad.particulasPorDistancia).
     std::size_t emitir(SistemaParticulas& sistema, const float origen[3],
-                       float deltaTime, float fraccionTasa = 1.0f);
+                       float deltaTime, float fraccionTasa = 1.0f,
+                       const float* rotacionGlobalAxisAngle = nullptr);
     // Suelta de inmediato `cantidad` particulas en `origen`, incluso si la
     // emision continua (`activa_`) esta apagada (explosiones, chispas).
     std::size_t emitirRafaga(SistemaParticulas& sistema, const float origen[3],
-                             int cantidad);
+                             int cantidad,
+                             const float* rotacionGlobalAxisAngle = nullptr);
 
 protected:
     void serializeComponent(std::ofstream* file) override;
@@ -89,6 +95,7 @@ private:
     std::string rutaPerfil_;
     std::string texturaParticula_;
     bool activa_ = true;
+    bool seguirRotacion_ = false;
     // Estado de ejecucion: no se serializa.
     float acumulador_ = 0.0f;
     std::shared_ptr<const PerfilParticula> perfil_;

@@ -322,11 +322,12 @@ void testEntradaDeScripts() {
           "reset elimina teclas, flancos y delta del mouse");
     for (int digito = 0; digito <= 9; ++digito) {
         const std::string nombre = "D" + std::to_string(digito);
+        const std::string alias = std::to_string(digito);
         CHECK(InputScripts::codigoDe(nombre) == 48 + digito,
               "los digitos usan los identificadores D0-D9");
+        CHECK(InputScripts::codigoDe(alias) == 48 + digito,
+              "los digitos aceptan tambien los aliases simples 0-9");
     }
-    CHECK(InputScripts::codigoDe("0") == -1,
-          "los identificadores simples 0-9 no son aliases");
 }
 
 void testAudioIniciadoPorScripts() {

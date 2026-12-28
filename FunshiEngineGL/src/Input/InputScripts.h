@@ -163,6 +163,7 @@ private:
     MapaAccionesJuego mapaAcciones_;
 
     bool cursorBloqueado_ = false;
+    int framesIgnorarDelta_ = 0;
     double ultimaPosicionMouseX_ = 0.0;
     double ultimaPosicionMouseY_ = 0.0;
     bool posicionMouseInicializada_ = false;

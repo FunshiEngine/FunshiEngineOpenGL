@@ -61,6 +61,7 @@
 #include "../Objetos/Componentes/Efectos/EmisorParticulas.h"
 #include "../Objetos/Componentes/Juego2D/Animador2D.h"
 #include "../Objetos/Componentes/Render/SpriteRenderer.h"
+#include "../Objetos/Componentes/Render/Model.h"
 #include "../Objetos/Componentes/Render/Material.h"
 #include "../Objetos/Componentes/Render/Materiales.h"
 #include "../Objetos/Componentes/Terreno/Terreno.h"
@@ -146,6 +147,12 @@ void* serviciosObjetoDeCollider(const void* collider);
 bool serviciosRaycast(float ox, float oy, float oz, float dx, float dy, float dz, float alcance, float* distancia, float* px, float* py, float* pz, float* nx, float* ny, float* nz, void** collider);
 // v29 (runtime v35).
 bool serviciosRaycastCapas(float ox, float oy, float oz, float dx, float dy, float dz, float alcance, unsigned int mascaraCapas, float* distancia, float* px, float* py, float* pz, float* nx, float* ny, float* nz, void** collider);
+// v30 (runtime v38).
+bool serviciosRaycastIgnorando(float ox, float oy, float oz, float dx, float dy, float dz, float alcance, unsigned int mascaraCapas, const void* ignorarObjeto, float* distancia, float* px, float* py, float* pz, float* nx, float* ny, float* nz, void** collider);
+// v31 (runtime v39).
+bool serviciosNavHornear(float minX, float minZ, float maxX, float maxZ, float tamCelda);
+int serviciosNavBuscarCamino(float ax, float ay, float az, float bx, float by, float bz, float* outPuntosXYZ, int maxPuntos);
+void limpiarNavGridServicios();
 unsigned int serviciosMascaraDeCapa(const char* nombre);
 bool serviciosCuerpoDormido(const void* objeto);
 bool serviciosDespertarCuerpo(void* objeto);

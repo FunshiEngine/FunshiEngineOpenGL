@@ -41,7 +41,7 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 35;
+constexpr int versionRuntimeScript = 41;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -162,6 +162,68 @@ struct ApiScriptGameObject {
     bool (*animSetFloat)(void* objeto, const char* parametro, float valor);
     bool (*animTrigger)(void* objeto, const char* parametro);
     const char* (*animEstadoActual)(const void* objeto);
+
+    // --- v13 (runtime v36): rotacion Euler/cuaternion y plano cercano de camara ---
+    // Angulos en radianes (orden intrinseco Y-X-Z: yaw, pitch, roll).
+    void (*fijarRotacionEuler)(void* objeto, float pitchRad, float yawRad,
+                               float rollRad);
+    void (*fijarRotacionCuaternion)(void* objeto, float x, float y, float z,
+                                    float w);
+    bool (*camaraFijarNearPlane)(void* objeto, float nearPlane);
+    float (*camaraObtenerNearPlane)(const void* objeto);
+
+    // --- v14 (runtime v37): capas de dibujado 3D (Render Layers / Viewmodel) ---
+    // capa: 0 = Mundo, 1 = PrimerPlano (Viewmodel), 2 = Overlay3D.
+    bool (*modeloFijarCapaDibujo)(void* objeto, int capa);
+    int (*modeloObtenerCapaDibujo)(const void* objeto);
+    bool (*camaraFijarNearPrimerPlano)(void* objeto, float nearPlane);
+    float (*camaraObtenerNearPrimerPlano)(const void* objeto);
+    bool (*camaraFijarFovPrimerPlano)(void* objeto, float fovGrados);
+    float (*camaraObtenerFovPrimerPlano)(const void* objeto);
+
+    // --- v15 (runtime v38): etiqueta dinamica y activacion de RigidBody ---
+    void (*fijarEtiqueta)(void* objeto, const char* etiqueta);
+    bool (*rigidBodyFijarActivo)(void* objeto, bool activo);
+    bool (*rigidBodyEstaActivo)(const void* objeto);
+
+    // --- v16 (runtime v39): transform global, direccion de emisor y sockets ---
+    float (*posicionGlobalX)(const void* objeto);
+    float (*posicionGlobalY)(const void* objeto);
+    float (*posicionGlobalZ)(const void* objeto);
+    void (*adelanteGlobal)(const void* objeto, float* outX, float* outY, float* outZ);
+    bool (*emisorFijarDireccion)(void* objeto, float x, float y, float z);
+    bool (*socketFijarHueso)(void* objeto, const char* nombreHueso);
+    bool (*esqueletoPosicionHueso)(const void* objeto, const char* nombreHueso,
+                                   float* outX, float* outY, float* outZ);
+
+    // --- v17 (runtime v40): bounds locales de malla y dinamica 3D nativa ---
+    // Devuelve el AABB local (sin escala del Transform) del Model del objeto.
+    bool (*modeloBoundsLocal)(const void* objeto,
+                              float* minX, float* minY, float* minZ,
+                              float* maxX, float* maxY, float* maxZ);
+    // Impulsos y velocidades 3D sobre RigidBody dinamico (masa > 0).
+    // rigidBodyAplicarImpulsoEnPunto recibe (px, py, pz) en coordenadas de mundo.
+    bool (*rigidBodyAplicarImpulso)(void* objeto, float x, float y, float z);
+    bool (*rigidBodyAplicarImpulsoEnPunto)(void* objeto,
+                                           float ix, float iy, float iz,
+                                           float px, float py, float pz);
+    bool (*rigidBodyAplicarTorque)(void* objeto, float x, float y, float z);
+    bool (*rigidBodyFijarVelocidadLineal)(void* objeto, float x, float y, float z);
+    bool (*rigidBodyObtenerVelocidadLineal)(const void* objeto,
+                                            float* outX, float* outY, float* outZ);
+    bool (*rigidBodyFijarVelocidadAngular)(void* objeto, float x, float y, float z);
+    bool (*rigidBodyObtenerVelocidadAngular)(const void* objeto,
+                                             float* outX, float* outY, float* outZ);
+
+    // --- v18 (runtime v41): transform completo de hueso, root motion y mascara de huesos ---
+    // Devuelve posicion mundial (outPos3: x,y,z) y rotacion mundial normalizada
+    // (outQuat4: qx,qy,qz,qw) del hueso animado en el AnimadorEsqueletico del objeto.
+    bool (*esqueletoTransformHueso)(const void* objeto, const char* nombreHueso,
+                                    float* outPos3, float* outQuat4);
+    bool (*animadorFijarIgnorarRootMotion)(void* objeto, bool ignorar);
+    bool (*animadorIgnoraRootMotion)(const void* objeto);
+    bool (*animadorFijarHuesosOcultos)(void* objeto, const char* listaComas);
+    bool (*animadorFijarOcultarHuesosEnSombras)(void* objeto, bool ocultar);
 
     // Version de la tabla (siempre al final).
     int version;
@@ -770,6 +832,24 @@ struct ScriptServices {
     // Aplica un perfil de calidad mientras dura la partida (no se guarda en
     // el proyecto; para recordarlo, usar los datos de la partida).
     bool (*calidadFijarPerfil)(const char* perfil);
+
+    // --- v30 (runtime v38): raycast excluyendo un GameObject concreto ---
+    // Como raycastCapas, pero ignora impactos sobre `ignorarObjeto` (ej. el
+    // propio tirador o agente cuyo collider rodea el origen del rayo).
+    bool (*raycastIgnorando)(float ox, float oy, float oz,
+                             float dx, float dy, float dz,
+                             float alcance, unsigned int mascaraCapas,
+                             const void* ignorarObjeto,
+                             float* distancia, float* px, float* py, float* pz,
+                             float* nx, float* ny, float* nz,
+                             void** collider);
+
+    // --- v31 (runtime v39): navegacion 2.5D nativa (NavGrid2D + A*) ---
+    bool (*navHornear)(float minX, float minZ, float maxX, float maxZ,
+                       float tamCelda);
+    int (*navBuscarCamino)(float ax, float ay, float az,
+                           float bx, float by, float bz,
+                           float* outPuntosXYZ, int maxPuntos);
 
     // Version de la tabla (siempre al final).
     int version;

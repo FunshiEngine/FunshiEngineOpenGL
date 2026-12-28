@@ -31,7 +31,10 @@ inline const char* const kDepthVertexShader = R"(#version 330 core
 layout(location = 0) in vec3 aPosition;
 layout(location = 5) in vec4 aBoneIds;
 layout(location = 6) in vec4 aBoneWeights;
+layout(location = 7) in mat4 aModeloInstancia;
 uniform mat4 uModelLight;
+uniform mat4 uLightMatrix;
+uniform int uInstanciado;
 const int MAX_BONES = 100;
 uniform int uUseSkinning;
 uniform mat4 uBones[MAX_BONES];
@@ -50,7 +53,11 @@ void main() {
         }
         if (suma > 0.0001) posLocal = skin * posLocal;
     }
-    gl_Position = uModelLight * posLocal;
+    if (uInstanciado == 1) {
+        gl_Position = uLightMatrix * (aModeloInstancia * posLocal);
+    } else {
+        gl_Position = uModelLight * posLocal;
+    }
 }
 )";
 
@@ -71,8 +78,11 @@ inline const char* const kDepthCuboVertexShader = R"(#version 330 core
 layout(location = 0) in vec3 aPosition;
 layout(location = 5) in vec4 aBoneIds;
 layout(location = 6) in vec4 aBoneWeights;
+layout(location = 7) in mat4 aModeloInstancia;
 uniform mat4 uModel;
 uniform mat4 uModelLight;
+uniform mat4 uLightMatrix;
+uniform int uInstanciado;
 const int MAX_BONES = 100;
 uniform int uUseSkinning;
 uniform mat4 uBones[MAX_BONES];
@@ -92,8 +102,14 @@ void main() {
         }
         if (suma > 0.0001) posLocal = skin * posLocal;
     }
-    vWorldPos = vec3(uModel * posLocal);
-    gl_Position = uModelLight * posLocal;
+    if (uInstanciado == 1) {
+        vec4 posMundo = aModeloInstancia * posLocal;
+        vWorldPos = vec3(posMundo);
+        gl_Position = uLightMatrix * posMundo;
+    } else {
+        vWorldPos = vec3(uModel * posLocal);
+        gl_Position = uModelLight * posLocal;
+    }
 }
 )";
 

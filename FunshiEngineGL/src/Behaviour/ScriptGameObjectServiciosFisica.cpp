@@ -23,6 +23,7 @@
 #include <cstring>
 
 #include "../Configuracion/ConfigRendimiento.h"
+#include "../Navegacion/NavGrid2D.h"
 #include "../Objetos/Componentes/RigidBody/RigidBody.h"
 
 #include <btBulletDynamicsCommon.h>
@@ -68,6 +69,36 @@ bool serviciosCalidadFijarPerfil(const char* perfil) {
     if (!perfil || !ConfigRendimiento::perfilDesdeNombre(perfil, p)) return false;
     ConfigRendimiento::actual().aplicarPerfil(p);
     return true;
+}
+
+namespace {
+NavGrid2D g_navGridServicios;
+}  // namespace
+
+void limpiarNavGridServicios() {
+    g_navGridServicios.limpiar();
+}
+
+bool serviciosNavHornear(float minX, float minZ, float maxX, float maxZ,
+                         float tamCelda) {
+    if (!g_fisica) return false;
+    return g_navGridServicios.hornear(*g_fisica, minX, minZ, maxX, maxZ,
+                                      tamCelda);
+}
+
+int serviciosNavBuscarCamino(float ax, float ay, float az,
+                             float bx, float by, float bz,
+                             float* outPuntosXYZ, int maxPuntos) {
+    if (!outPuntosXYZ || maxPuntos <= 0 || !g_navGridServicios.valida()) return 0;
+    std::vector<std::array<float, 3>> puntos;
+    const int n = g_navGridServicios.buscarCamino(ax, ay, az, bx, by, bz,
+                                                  puntos, maxPuntos);
+    for (int i = 0; i < n; ++i) {
+        outPuntosXYZ[i * 3 + 0] = puntos[static_cast<std::size_t>(i)][0];
+        outPuntosXYZ[i * 3 + 1] = puntos[static_cast<std::size_t>(i)][1];
+        outPuntosXYZ[i * 3 + 2] = puntos[static_cast<std::size_t>(i)][2];
+    }
+    return n;
 }
 
 }  // namespace MotorScript

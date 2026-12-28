@@ -51,7 +51,8 @@ void GameScene::emitirParticulas(float deltaTime) {
             fraccion = fraccionEmisionPorDistancia(std::sqrt(dx * dx + dy * dy + dz * dz),
                                                    calidad.sesgoLod);
         }
-        emisor->emitir(sistemaParticulas, origen, deltaTime, fraccion);
+        emisor->emitir(sistemaParticulas, origen, deltaTime, fraccion,
+                       global->getRotatef());
     }
 }
 

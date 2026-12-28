@@ -40,6 +40,12 @@ protected:
     // (heap-use-after-free). El valor se sobrescribe en cada llamada, pero la
     // direccion es estable mientras la entidad viva.
     Transform globalTransformCache;
+    struct CacheTransformGlobal {
+        bool valida = false;
+        const Transform* ultimoPadre = nullptr;
+        float local[10] = {};
+        float padre[10] = {};
+    } cacheGlobal_;
     std::uint32_t versionSerializacionLectura_ = 1;
     std::uint32_t flagsSerializacionLectura_ = 0;
 

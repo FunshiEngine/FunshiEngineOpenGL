@@ -66,10 +66,34 @@ void SettingsColliderMalla::aplicarRadio(float nuevo, float anterior) {
                           [fijar, anterior]() { fijar(anterior); });
 }
 
+void SettingsColliderMalla::aplicarConcava(bool nuevo, bool anterior) {
+    EditorController* ed = contexto_.editor ? contexto_.editor : editor;
+    auto buscar = CambioPanel::localizador(
+        ed, contexto_.objeto, myCollider,
+        [](GameObject* o) -> Component* { return o->getComponent<MallaCollider>(); });
+    auto fijar = [buscar, ed](bool concava) {
+        auto* collider = dynamic_cast<MallaCollider*>(buscar());
+        if (!collider) return;
+        collider->setConcava(concava);
+        if (ed && collider->getOwner() && collider->getOwner()->getComponent<RigidBody>())
+            ed->refreshRigidBody(collider->getOwner());
+        else
+            collider->invalidateCollisionShape();
+    };
+    CambioPanel::ejecutar(ed, "Cambiar modo concavo del colisionador de malla",
+                          [fijar, nuevo]() { fijar(nuevo); },
+                          [fijar, anterior]() { fijar(anterior); });
+}
+
 void SettingsColliderMalla::showDataComponent() {
     if (!myCollider) return;
     using Localizacion::tr;
     SettingsColliderVisual::dibujar(myCollider);
+
+    bool concava = myCollider->esConcava();
+    if (Widgets::casilla("Malla concava (solo estatica)", &concava)) {
+        aplicarConcava(concava, myCollider->esConcava());
+    }
 
     // Actualizacion continua del radio durante el arrastre y registro de un
     // unico comando de historial al confirmar la edicion.

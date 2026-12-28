@@ -213,7 +213,61 @@ const ApiScriptGameObject* tablaApi() {
         [](void*, const char*, float) { return true; },
         [](void*, const char*) { return true; },
         [](const void*) { return "Idle"; },
-        12,
+        // --- v13 (runtime v36) ---
+        [](void*, float, float, float) {},
+        [](void*, float, float, float, float) {},
+        [](void*, float) { return true; },
+        [](const void*) { return 0.1f; },
+        // --- v14 (runtime v37) ---
+        [](void*, int) { return true; },
+        [](const void*) { return 0; },
+        [](void*, float) { return true; },
+        [](const void*) { return 0.005f; },
+        [](void*, float) { return true; },
+        [](const void*) { return 60.0f; },
+        // --- v15 (runtime v38) ---
+        [](void*, const char*) {},
+        [](void*, bool) { return true; },
+        [](const void*) { return true; },
+        // --- v16 (runtime v39) ---
+        [](const void*) { return posicion[0]; },
+        [](const void*) { return posicion[1]; },
+        [](const void*) { return posicion[2]; },
+        [](const void*, float* x, float* y, float* z) {
+            if (x) *x = 0.0f; if (y) *y = 0.0f; if (z) *z = -1.0f;
+        },
+        [](void*, float, float, float) { return true; },
+        [](void*, const char*) { return true; },
+        [](const void*, const char*, float* x, float* y, float* z) {
+            if (x) *x = 0.0f; if (y) *y = 0.0f; if (z) *z = 0.0f;
+            return true;
+        },
+        // --- v17 (runtime v40) ---
+        [](const void*, float* mnx, float* mny, float* mnz, float* mxx, float* mxy, float* mxz) {
+            if (mnx) *mnx = -0.5f; if (mny) *mny = 0.0f; if (mnz) *mnz = -0.5f;
+            if (mxx) *mxx =  0.5f; if (mxy) *mxy = 1.0f; if (mxz) *mxz =  0.5f;
+            return true;
+        },
+        [](void*, float, float, float) { return true; },
+        [](void*, float, float, float, float, float, float) { return true; },
+        [](void*, float, float, float) { return true; },
+        [](void*, float, float, float) { return true; },
+        [](const void*, float* x, float* y, float* z) {
+            if (x) *x = 0.0f; if (y) *y = 0.0f; if (z) *z = 0.0f;
+            return true;
+        },
+        [](void*, float, float, float) { return true; },
+        [](const void*, float* x, float* y, float* z) {
+            if (x) *x = 0.0f; if (y) *y = 0.0f; if (z) *z = 0.0f;
+            return true;
+        },
+        // v18: transform de hueso, root motion y huesos ocultos.
+        [](const void*, const char*, float*, float*) { return false; },
+        [](void*, bool) { return false; },
+        [](const void*) { return false; },
+        [](void*, const char*) { return false; },
+        [](void*, bool) { return false; },
+        18,
     };
     return &tabla;
 }
@@ -506,7 +560,13 @@ const ScriptServices* tablaServicios() {
         [](void*) { return false; },
         []() { return "personalizado"; },
         [](const char*) { return false; },
-        29,  // version
+        // v30: raycastIgnorando.
+        [](float, float, float, float, float, float, float, unsigned int, const void*,
+           float*, float*, float*, float*, float*, float*, float*, void**) { return false; },
+        // v31: navegacion 2.5D.
+        [](float, float, float, float, float) { return false; },
+        [](float, float, float, float, float, float, float*, int) { return 0; },
+        31,  // version
     };
     return &servicios;
 }

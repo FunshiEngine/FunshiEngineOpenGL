@@ -26,6 +26,7 @@
 #include "../Efectos/AnimadorTransform.h"
 #include "../Efectos/EfectoPantalla.h"
 #include "../Efectos/EmisorParticulas.h"
+#include "../Efectos/SocketHueso.h"
 #include "../Colliders/CapsuleCollider.h"
 #include "../Colliders/CubeCollider.h"
 #include "../Colliders/EsfereCollider.h"
@@ -70,6 +71,7 @@
 #include "../../../GUI/ObjetosGUI/Interface/SettingsInterface.h"
 #include "../../../GUI/ObjetosGUI/Particulas/SettingsAnimadorEsqueletico.h"
 #include "../../../GUI/ObjetosGUI/Particulas/SettingsAnimadorTransform.h"
+#include "../../../GUI/ObjetosGUI/Particulas/SettingsSocketHueso.h"
 #include "../../../GUI/ObjetosGUI/Efectos/SettingsEfectoPantalla.h"
 #include "../../../GUI/ObjetosGUI/Particulas/SettingsEmisorParticulas.h"
 #include "../../../GUI/ObjetosGUI/Light/SettingsLight.h"
@@ -506,6 +508,17 @@ CatalogoComponentes::CatalogoComponentes() {
         [](Component*, GameObject* o, const ContextoPanel&) {
             return std::unique_ptr<SettingsComponent>(
                 new SettingsAnimadorEsqueletico(o));
+        });
+    // Socket de hueso (adjunta el Transform local a un hueso del padre).
+    add("SocketHueso", Texto::CompSocketHueso,
+        DimensionesComponente::TresD, "",
+        kIconoAnimacion,
+        [](GameObject&) {
+            return std::unique_ptr<Component>(new SocketHueso());
+        },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(
+                new SettingsSocketHueso(o));
         });
     add("InterfaceComponent", Texto::CompInterfazHtml,
         DimensionesComponente::Ambas, "",

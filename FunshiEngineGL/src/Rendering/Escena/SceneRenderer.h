@@ -210,7 +210,8 @@ private:
     // `altoPx`: alto del destino, para el tamano minimo en pantalla.
     void dibujarGameObjectsConOjo(const FrameContext& ctx, GameObject* camaraOjo,
                                   const float view[16],
-                                  const float projection[16], int altoPx);
+                                  const float projection[16], int anchoPx,
+                                  int altoPx);
     // `mallas`/`marcadores`: que parte del objeto se dibuja. Con el orden de
     // dibujo prendido, primero se juntan las mallas de todos los objetos y
     // los marcadores de depuracion se dibujan despues.
@@ -334,6 +335,8 @@ private:
         int nivelDetalle = 0;
     };
     std::vector<MallaPendiente>* pendientes_ = nullptr;
+    std::vector<MallaPendiente>* pendientesPrimerPlano_ = nullptr;
+    std::vector<MallaPendiente>* pendientesOverlay3D_ = nullptr;
     // Caja local de cada malla: recorrer los vertices en cada frame cuesta.
     // La clave lleva la cantidad de vertices por si la direccion se reusa.
     std::map<std::pair<const Mesh*, std::size_t>, std::pair<glm::vec3, glm::vec3>>

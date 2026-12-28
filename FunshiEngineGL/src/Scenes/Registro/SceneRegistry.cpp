@@ -26,6 +26,7 @@ SceneRegistry::~SceneRegistry() {
     indicePorHandle_.clear();
     posicionPorObjeto_.clear();
     indicePorId_.clear();
+    indicePorEtiqueta_.clear();
     ownedGameObjects.clear();
 }
 
@@ -36,6 +37,7 @@ void SceneRegistry::registrarIndicesObjeto(GameObject* obj,
     posicionPorObjeto_[obj] = pos;
     indicePorId_[obj->getId()] = obj;
     if (obj->getId() > maxIdVisto_) maxIdVisto_ = obj->getId();
+    ++revisionEstructura_;
 }
 
 void SceneRegistry::desregistrarIndicesObjeto(GameObject* obj) {
@@ -46,6 +48,38 @@ void SceneRegistry::desregistrarIndicesObjeto(GameObject* obj) {
     if (itId != indicePorId_.end() && itId->second == obj) {
         indicePorId_.erase(itId);
     }
+    ++revisionEstructura_;
+}
+
+void SceneRegistry::asegurarIndiceEtiquetas() const {
+    const std::uint64_t revTags = GameObject::revisionEtiquetas();
+    if (revisionEstructuraCache_ == revisionEstructura_ &&
+        revisionEtiquetasCache_ == revTags) {
+        return;
+    }
+    indicePorEtiqueta_.clear();
+    auto* lista = const_cast<ListaDE<GameObject*>*>(&gameObjects);
+    if (!viewDirty && !lista->isEmpty()) {
+        for (auto* nodo = lista->first(); nodo;
+             nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
+            GameObject* o = nodo->getElement();
+            if (o) indicePorEtiqueta_[o->getTag()].push_back(o);
+        }
+    } else {
+        for (const auto& up : ownedGameObjects) {
+            if (up) indicePorEtiqueta_[up->getTag()].push_back(up.get());
+        }
+    }
+    revisionEstructuraCache_ = revisionEstructura_;
+    revisionEtiquetasCache_ = revTags;
+}
+
+const std::vector<GameObject*>& SceneRegistry::obtenerObjetosPorEtiqueta(
+    const std::string& etiqueta) const {
+    static const std::vector<GameObject*> kVacio;
+    asegurarIndiceEtiquetas();
+    auto it = indicePorEtiqueta_.find(etiqueta);
+    return it != indicePorEtiqueta_.end() ? it->second : kVacio;
 }
 
 void SceneRegistry::finalizarCargaLote() {
@@ -212,6 +246,8 @@ bool SceneRegistry::replaceRoot(std::unique_ptr<GameObject> root) {
     indicePorHandle_.clear();
     posicionPorObjeto_.clear();
     indicePorId_.clear();
+    indicePorEtiqueta_.clear();
+    ++revisionEstructura_;
     maxIdVisto_ = 0;
     ownedGameObjects.clear();
     root->setParentEntity(nullptr);
@@ -250,7 +286,8 @@ bool SceneRegistry::deleteObjectByID(int id) {
     return obj ? deleteObject(obj) : false;
 }
 
-bool SceneRegistry::reparent(GameObject* object, GameObject* parent) {
+bool SceneRegistry::reparent(GameObject* object, GameObject* parent,
+                             bool preservarPoseMundial) {
     auto itObj = object ? posicionPorObjeto_.find(object) : posicionPorObjeto_.end();
     auto itPar = parent ? posicionPorObjeto_.find(parent) : posicionPorObjeto_.end();
     if (itObj == posicionPorObjeto_.end() || itPar == posicionPorObjeto_.end() ||
@@ -272,15 +309,16 @@ bool SceneRegistry::reparent(GameObject* object, GameObject* parent) {
     } catch (...) {
         return false;
     }
-    // Preservar la pose mundial: el local se interpreta contra el padre nuevo,
-    // asi que hay que reescribirlo con inverse(mundoPadre) * mundoHijo. Los
-    // descendientes no se tocan: sus locales no cambian y el mundo del padre
-    // tampoco, de modo que sus mundos se conservan solos.
+    // Preservar la pose mundial cuando se solicita (default true): el local se
+    // interpreta contra el padre nuevo, asi que hay que reescribirlo con
+    // inverse(mundoPadre) * mundoHijo. Con preservarPoseMundial=false se conserva
+    // intacto el Transform local (util para acoplar armas/accesorios en [0,0,0]).
     Transform* transformHijo = object->getComponent<Transform>();
     Transform* transformPadre = parent->getComponent<Transform>();
     float mundoHijo[16];
-    const bool preservarPose =
-        transformHijo != nullptr && transformPadre != nullptr;
+    const bool preservarPose = preservarPoseMundial &&
+                               transformHijo != nullptr &&
+                               transformPadre != nullptr;
     if (preservarPose)
         buildMatrixFromTransform(object->getGlobalTransform(), mundoHijo);
 
@@ -307,6 +345,8 @@ void SceneRegistry::clear() {
     indicePorHandle_.clear();
     posicionPorObjeto_.clear();
     indicePorId_.clear();
+    indicePorEtiqueta_.clear();
+    ++revisionEstructura_;
     maxIdVisto_ = 0;
     ownedGameObjects.clear();
     // Escena nueva: los ids liberados de la anterior no aplican.

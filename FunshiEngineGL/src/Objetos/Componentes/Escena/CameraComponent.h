@@ -52,6 +52,8 @@ private:
     float fov = 45.0f;
     float nearPlane = 0.1f;
     float farPlane = 1000.0f;
+    float nearPrimerPlano = 0.005f;
+    float fovPrimerPlano = 60.0f;
     bool pintar = false;
     Projection projection = Projection::Perspective;
     // Media altura del volumen visible en ortografica, en unidades de mundo.
@@ -90,6 +92,11 @@ public:
     void getProjectionMatrix(float* outMatrix, float aspect) const;
     void getProjectionMatrix(float* outMatrix, float aspect,
                              float limiteFarPlane) const;
+    // Matriz de proyeccion dedicada para la capa PrimerPlano / Viewmodel:
+    // usa nearPrimerPlano (ej. 0.005) y fovPrimerPlano (si > 0) para que armas
+    // y brazos nunca se corten contra el plano cercano ni se deformen con el
+    // zoom/FOV del mundo.
+    void getViewmodelProjectionMatrix(float* outMatrix, float aspect) const;
 
     // Navegacion FPS por vector unitario combinado (WASD en diagonal): el
     // caller pasa el vector [derecha, arriba, adelante] ya normalizado y esto
@@ -129,6 +136,14 @@ public:
     void setNearPlane(float v) { nearPlane = v; }
     float getFarPlane() const { return farPlane; }
     void setFarPlane(float v) { farPlane = v; }
+    float getNearPrimerPlano() const { return nearPrimerPlano; }
+    void setNearPrimerPlano(float v) {
+        nearPrimerPlano = (v > 0.0005f) ? v : 0.0005f;
+    }
+    float getFovPrimerPlano() const { return fovPrimerPlano; }
+    void setFovPrimerPlano(float v) {
+        fovPrimerPlano = (v <= 0.0f) ? 0.0f : (v < 15.0f ? 15.0f : (v > 120.0f ? 120.0f : v));
+    }
     float getSpeed() const { return speed; }
     void setSpeed(float v) { speed = v; }
 

@@ -24,6 +24,18 @@ namespace {
 
 template <typename T>
 void agregarVisualesCollider(std::vector<DefPropiedad>& props) {
+    props.push_back(propiedadVec3<T>(
+        "offset", "Desplazamiento local",
+        [](T* c) -> std::array<float, 3> {
+            const float* p = c->getTransform() ? c->getTransform()->getTranslatef() : nullptr;
+            if (!p) return {0.0f, 0.0f, 0.0f};
+            return {p[0], p[1], p[2]};
+        },
+        [](T* c, float x, float y, float z) {
+            if (Transform* t = c->getTransform()) {
+                t->setTranslatef(x, y, z);
+            }
+        }));
     props.push_back(propiedadBooleana<T>(
         "visibleInScene", "Visible en la escena",
         [](T* c) { return c->estaVisibleEnEscena(); },
@@ -160,6 +172,17 @@ void CatalogoPropiedades::registrarFisica() {
                     c->setRadio(v);
                     return true;
                 }),
+            propiedadVec3<CubeCollider>(
+                "halfExtents", "Semiejes (X, Y, Z)",
+                [](CubeCollider* c) -> std::array<float, 3> {
+                    const float* h = c->getHalfExtents();
+                    return {h[0], h[1], h[2]};
+                },
+                [](CubeCollider* c, float x, float y, float z) {
+                    if (x > 0.0f && y > 0.0f && z > 0.0f) {
+                        c->setHalfExtents(x, y, z);
+                    }
+                }),
         };
         agregarVisualesCollider<CubeCollider>(props);
         registrar("CubeCollider", std::move(props));
@@ -191,7 +214,12 @@ void CatalogoPropiedades::registrarFisica() {
         registrar("CapsuleCollider", std::move(props));
     }
     {
-        std::vector<DefPropiedad> props;
+        std::vector<DefPropiedad> props = {
+            propiedadBooleana<MallaCollider>(
+                "concave", "Malla concava (solo estatica)",
+                [](MallaCollider* c) { return c->esConcava(); },
+                [](MallaCollider* c, bool v) { c->setConcava(v); }),
+        };
         agregarVisualesCollider<MallaCollider>(props);
         registrar("MallaCollider", std::move(props));
     }
