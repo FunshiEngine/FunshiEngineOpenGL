@@ -18,14 +18,29 @@
 */
 #ifndef MALLACOLLIDER_H
 #define MALLACOLLIDER_H
+#include <memory>
 #include "Collider.h"
 
 class GameObject;
+class btTriangleMesh;
 
 class MallaCollider : public Collider {
+private:
+    bool concava_ = false;
+    std::unique_ptr<btTriangleMesh> mallaTriangulos_;
+
+protected:
+    void serializeComponent(std::ofstream* file) override;
+    void deserializeComponent(std::ifstream* file) override;
+
 public:
     MallaCollider(float radio, Transform* transformOfDadObject,
                   GameObject* owner = nullptr);
+    ~MallaCollider() override;
+
+    bool esConcava() const noexcept { return concava_; }
+    void setConcava(bool concava);
+    bool soloEstatico() const override { return concava_; }
 
     std::unique_ptr<btCollisionShape> createCollisionShape() override;
     void dibujarCollider(const float color[4]) override;

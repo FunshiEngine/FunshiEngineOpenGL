@@ -35,7 +35,9 @@ public:
     // la jerarquia en pose de reposo.
     static void evaluarPose(const DatosEsqueleto& esqueleto, int indiceClip,
                             float tiempoSegundos, bool bucle,
-                            std::vector<glm::mat4>& outMatrices);
+                            std::vector<glm::mat4>& outMatrices,
+                            std::vector<glm::mat4>* outGlobalesHuesos = nullptr,
+                            bool ignorarRootMotion = false);
 
     // Evalua dos clips mezclando sus canales locales por TRS (mix en posicion y
     // escala, slerp en rotacion) segun `factorBlend` en [0, 1] (0 = solo A,
@@ -44,7 +46,9 @@ public:
                                     int indiceClipA, float tiempoA, bool bucleA,
                                     int indiceClipB, float tiempoB, bool bucleB,
                                     float factorBlend,
-                                    std::vector<glm::mat4>& outMatrices);
+                                    std::vector<glm::mat4>& outMatrices,
+                                    std::vector<glm::mat4>* outGlobalesHuesos = nullptr,
+                                    bool ignorarRootMotion = false);
 };
 
 #endif // ANIMACION_EVALUADORESQUELETO_H

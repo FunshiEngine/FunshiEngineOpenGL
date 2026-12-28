@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "PropiedadesComponentesDetalle.h"
+#include "../Objetos/Componentes/Efectos/SocketHueso.h"
 
 namespace MotorInspeccion {
 
@@ -104,12 +105,28 @@ void CatalogoPropiedades::registrarRender() {
             [](Material* m, bool v) { m->setDobleCara(v); }),
     });
 
+    // --- SocketHueso -----------------------------------------------------
+    registrar("SocketHueso", {
+        propiedadBooleana<SocketHueso>(
+            "active", "Activo",
+            [](SocketHueso* s) { return s->activo(); },
+            [](SocketHueso* s, bool v) { s->setActivo(v); }),
+        propiedadTexto<SocketHueso>(
+            "boneName", "Nombre del hueso en el padre",
+            [](SocketHueso* s) { return s->nombreHueso(); },
+            [](SocketHueso* s, const std::string& v) { s->setNombreHueso(v); }),
+    });
+
     // --- EmisorParticulas ------------------------------------------------
     registrar("EmisorParticulas", {
         propiedadBooleana<EmisorParticulas>(
             "active", "Activo",
             [](EmisorParticulas* e) { return e->activa(); },
             [](EmisorParticulas* e, bool v) { e->setActiva(v); }),
+        propiedadBooleana<EmisorParticulas>(
+            "followRotation", "Seguir rotacion del objeto",
+            [](EmisorParticulas* e) { return e->seguirRotacion(); },
+            [](EmisorParticulas* e, bool v) { e->setSeguirRotacion(v); }),
         propiedadEntera<EmisorParticulas>(
             "rate", "Particulas por segundo",
             [](EmisorParticulas* e) { return e->parametros().cantidadPorSegundo; },
@@ -317,6 +334,21 @@ void CatalogoPropiedades::registrarRender() {
             "path", "Ruta del modelo",
             [](Model* m) { return m->getPath(); },
             [](Model* m, const std::string& v) { m->setPath(v); }),
+        conDefecto(propiedadEnumeracion<Model>(
+            "capaDibujo", "Capa de dibujado",
+            {"Mundo", "PrimerPlano", "Overlay3D"},
+            [](Model* m) { return static_cast<int>(m->capaDibujo()); },
+            [](Model* m, int v) {
+                m->setCapaDibujo(static_cast<std::uint8_t>(v < 0 ? 0 : (v > 2 ? 2 : v)));
+            }), "Mundo"),
+        propiedadBooleana<Model>(
+            "primerPlano", "Primer plano (Viewmodel FPS)",
+            [](Model* m) { return m->esPrimerPlano(); },
+            [](Model* m, bool v) { m->setPrimerPlano(v); }),
+        conDefecto(propiedadEntera<Model>(
+            "renderPriority", "Prioridad de render (-8..+8, mayor = delante)",
+            [](Model* m) { return static_cast<int>(m->prioridadRender()); },
+            [](Model* m, int v) { m->setPrioridadRender(v); }), "0"),
     });
 
     // --- Tilemap ---------------------------------------------------------
@@ -417,6 +449,22 @@ void CatalogoPropiedades::registrarRender() {
             "playing", "Reproduciendo",
             [](AnimadorEsqueletico* a) { return a->reproduciendo(); },
             [](AnimadorEsqueletico* a, bool v) { a->setReproduciendo(v); }),
+        propiedadBooleana<AnimadorEsqueletico>(
+            "ignoreRootMotion", "Ignorar traslacion del hueso raiz (root motion)",
+            [](AnimadorEsqueletico* a) { return a->ignorarRootMotion(); },
+            [](AnimadorEsqueletico* a, bool v) { a->setIgnorarRootMotion(v); }),
+        propiedadTexto<AnimadorEsqueletico>(
+            "hiddenBones", "Huesos ocultos en camara (separados por coma, ej. cabeza,cuello)",
+            [](AnimadorEsqueletico* a) { return a->huesosOcultosTexto(); },
+            [](AnimadorEsqueletico* a, const std::string& v) {
+                a->setHuesosOcultos(v);
+            }),
+        propiedadBooleana<AnimadorEsqueletico>(
+            "hideBonesInShadows", "Ocultar tambien los huesos en la pasada de sombras",
+            [](AnimadorEsqueletico* a) { return a->ocultarHuesosEnSombras(); },
+            [](AnimadorEsqueletico* a, bool v) {
+                a->setOcultarHuesosEnSombras(v);
+            }),
     });
 }
 

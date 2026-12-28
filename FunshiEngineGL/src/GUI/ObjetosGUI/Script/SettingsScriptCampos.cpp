@@ -120,13 +120,18 @@ bool etiquetaElemento(int indice) {
 // Widget para un valor escalar/objeto segun su tag, SIN etiqueta: ocupa la
 // columna del valor desde el cursor. Devuelve true si el widget modifico
 // `valor` (el arbol se reescribe solo aca).
-bool editarScalar(ReflejoScripts::ValorCampo& valor) {
+bool editarScalar(ReflejoScripts::ValorCampo& valor,
+                  const ReflejoScripts::DefCampo* def) {
     using namespace ReflejoScripts;
     switch (valor.tag) {
     case TagTipo::Entero: {
         int dato = valor.como<int>();
         ImGui::SetNextItemWidth(Widgets::anchoValor());
-        if (ImGui::DragInt("##v", &dato, 0.5f)) {
+        const bool cambio = (def && def->tieneRango)
+            ? ImGui::SliderInt("##v", &dato, static_cast<int>(def->rangoMin),
+                               static_cast<int>(def->rangoMax))
+            : ImGui::DragInt("##v", &dato, 0.5f);
+        if (cambio) {
             valor.contenido = dato;
             return true;
         }
@@ -135,7 +140,11 @@ bool editarScalar(ReflejoScripts::ValorCampo& valor) {
     case TagTipo::Flotante: {
         float dato = valor.como<float>();
         ImGui::SetNextItemWidth(Widgets::anchoValor());
-        if (ImGui::DragFloat("##v", &dato, 0.05f)) {
+        const bool cambio = (def && def->tieneRango)
+            ? ImGui::SliderFloat("##v", &dato, static_cast<float>(def->rangoMin),
+                                 static_cast<float>(def->rangoMax))
+            : ImGui::DragFloat("##v", &dato, 0.05f);
+        if (cambio) {
             valor.contenido = dato;
             return true;
         }
@@ -144,7 +153,15 @@ bool editarScalar(ReflejoScripts::ValorCampo& valor) {
     case TagTipo::Doble: {
         double dato = valor.como<double>();
         ImGui::SetNextItemWidth(Widgets::anchoValor());
-        if (ImGui::DragScalar("##v", ImGuiDataType_Double, &dato, 0.01)) {
+        bool cambio = false;
+        if (def && def->tieneRango) {
+            const double mn = def->rangoMin;
+            const double mx = def->rangoMax;
+            cambio = ImGui::SliderScalar("##v", ImGuiDataType_Double, &dato, &mn, &mx);
+        } else {
+            cambio = ImGui::DragScalar("##v", ImGuiDataType_Double, &dato, 0.01);
+        }
+        if (cambio) {
             valor.contenido = dato;
             return true;
         }

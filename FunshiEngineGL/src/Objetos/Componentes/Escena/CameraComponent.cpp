@@ -40,6 +40,9 @@ constexpr float kGradosARadianes = kPi / 180.f;
 // retrocede el cursor y se interpreta el layout historico (perspectiva).
 constexpr std::uint32_t kCameraMagic = 0x43414D32; // "CAM2"
 constexpr std::uint32_t kCameraVersion = 2;
+constexpr std::uint32_t kCameraVersionViewmodel = 3;
+constexpr float kDefaultNearPrimerPlano = 0.005f;
+constexpr float kDefaultFovPrimerPlano = 60.0f;
 
 // Tope del pitch de la camara (mouse look): sin esto la camara se "da vuelta"
 // al mirar hacia arriba/abajo y el vector "left" degenere (m_up fijo y
@@ -85,7 +88,11 @@ CameraComponent::CameraComponent() {
 void CameraComponent::serializeComponent(std::ofstream* file) {
     if (!file || !file->is_open()) return;
     const std::uint32_t magic = kCameraMagic;
-    const std::uint32_t version = kCameraVersion;
+    const bool conViewmodel =
+        (std::fabs(nearPrimerPlano - kDefaultNearPrimerPlano) > 1e-5f) ||
+        (std::fabs(fovPrimerPlano - kDefaultFovPrimerPlano) > 1e-3f);
+    const std::uint32_t version =
+        conViewmodel ? kCameraVersionViewmodel : kCameraVersion;
     file->write(reinterpret_cast<const char*>(&magic), sizeof(magic));
     file->write(reinterpret_cast<const char*>(&version), sizeof(version));
     file->write(reinterpret_cast<const char*>(&fov), sizeof(float));
@@ -96,10 +103,17 @@ void CameraComponent::serializeComponent(std::ofstream* file) {
     const std::int32_t proyeccion = static_cast<std::int32_t>(projection);
     file->write(reinterpret_cast<const char*>(&proyeccion), sizeof(proyeccion));
     file->write(reinterpret_cast<const char*>(&orthoSize), sizeof(float));
+    if (conViewmodel) {
+        file->write(reinterpret_cast<const char*>(&nearPrimerPlano), sizeof(float));
+        file->write(reinterpret_cast<const char*>(&fovPrimerPlano), sizeof(float));
+    }
 }
 
 void CameraComponent::deserializeComponent(std::ifstream* file) {
     if (!file || !file->is_open()) return;
+
+    nearPrimerPlano = kDefaultNearPrimerPlano;
+    fovPrimerPlano = kDefaultFovPrimerPlano;
 
     std::uint32_t magic = 0;
     file->read(reinterpret_cast<char*>(&magic), sizeof(magic));
@@ -119,6 +133,16 @@ void CameraComponent::deserializeComponent(std::ifstream* file) {
                                       Projection::Orthographic)
                          ? Projection::Orthographic
                          : Projection::Perspective;
+        if (version >= kCameraVersionViewmodel) {
+            float np = kDefaultNearPrimerPlano;
+            float fp = kDefaultFovPrimerPlano;
+            file->read(reinterpret_cast<char*>(&np), sizeof(float));
+            file->read(reinterpret_cast<char*>(&fp), sizeof(float));
+            if (*file) {
+                setNearPrimerPlano(np);
+                setFovPrimerPlano(fp);
+            }
+        }
         return;
     }
 
@@ -374,6 +398,20 @@ void CameraComponent::getProjectionMatrix(float* outMatrix, float aspect,
         const float farEfectivo = std::min(farPlane, maxFar);
         p = glm::perspective(glm::radians(fov), aspect, nearPlane, farEfectivo);
     }
+    const float* ptr = glm::value_ptr(p);
+    std::memcpy(outMatrix, ptr, sizeof(float) * 16);
+}
+
+void CameraComponent::getViewmodelProjectionMatrix(float* outMatrix,
+                                                   float aspect) const {
+    if (projection == Projection::Orthographic) {
+        getProjectionMatrix(outMatrix, aspect);
+        return;
+    }
+    const float fovUso = (fovPrimerPlano > 1.0f) ? fovPrimerPlano : fov;
+    const float nearUso = std::clamp(nearPrimerPlano, 0.0005f, 0.5f);
+    const float farUso = std::max(nearUso + 10.0f, 30.0f);
+    glm::mat4 p = glm::perspective(glm::radians(fovUso), aspect, nearUso, farUso);
     const float* ptr = glm::value_ptr(p);
     std::memcpy(outMatrix, ptr, sizeof(float) * 16);
 }

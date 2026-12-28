@@ -87,7 +87,7 @@ void Model::onLoaded(GameObject& /*owner*/) {
 
 namespace {
 constexpr std::uint32_t kModelMagic = 0x314C444Du; // "MDL1"
-constexpr std::uint32_t kModelVersion = 1u;
+constexpr std::uint32_t kModelVersion = 3u;
 constexpr std::uint32_t kModelMaxRuta = 4096u;
 } // namespace
 
@@ -96,12 +96,19 @@ void Model::serializeComponent(std::ofstream* fileNamePathContentObject) {
         return;
     const std::string almacenar = EditorConfig::relativizarRuta(filePath);
     const std::uint32_t len = static_cast<std::uint32_t>(almacenar.size());
+    const bool conPrioridad = (prioridadRender_ != 0);
+    const bool conCapa = (capaDibujo_ != 0u) || conPrioridad;
+    const std::uint32_t version = conPrioridad ? kModelVersion : (conCapa ? 2u : 1u);
+    const std::uint8_t capaByte = capaDibujo_;
+    const std::int8_t prioByte = prioridadRender_;
     const std::uint32_t payloadLen =
-        static_cast<std::uint32_t>(sizeof(len)) + len;
+        static_cast<std::uint32_t>(sizeof(len)) + len +
+        (conCapa ? static_cast<std::uint32_t>(sizeof(capaByte)) : 0u) +
+        (conPrioridad ? static_cast<std::uint32_t>(sizeof(prioByte)) : 0u);
     fileNamePathContentObject->write(
         reinterpret_cast<const char*>(&kModelMagic), sizeof(kModelMagic));
     fileNamePathContentObject->write(
-        reinterpret_cast<const char*>(&kModelVersion), sizeof(kModelVersion));
+        reinterpret_cast<const char*>(&version), sizeof(version));
     fileNamePathContentObject->write(
         reinterpret_cast<const char*>(&payloadLen), sizeof(payloadLen));
     fileNamePathContentObject->write(reinterpret_cast<const char*>(&len),
@@ -109,6 +116,14 @@ void Model::serializeComponent(std::ofstream* fileNamePathContentObject) {
     if (len > 0u) {
         fileNamePathContentObject->write(almacenar.c_str(),
                                          static_cast<std::streamsize>(len));
+    }
+    if (conCapa) {
+        fileNamePathContentObject->write(reinterpret_cast<const char*>(&capaByte),
+                                         sizeof(capaByte));
+    }
+    if (conPrioridad) {
+        fileNamePathContentObject->write(reinterpret_cast<const char*>(&prioByte),
+                                         sizeof(prioByte));
     }
 }
 
@@ -151,12 +166,30 @@ void Model::deserializeComponent(std::ifstream* fileNamePathContentObject) {
         } else {
             filePath[0] = '\0';
         }
+        capaDibujo_ = 0u;
+        prioridadRender_ = 0;
+        if (version >= 2u && sizeof(len) + len + sizeof(std::uint8_t) <= payloadLen) {
+            std::uint8_t capaByte = 0u;
+            fileNamePathContentObject->read(reinterpret_cast<char*>(&capaByte),
+                                            sizeof(capaByte));
+            if (*fileNamePathContentObject) setCapaDibujo(capaByte);
+        }
+        if (version >= 3u &&
+            sizeof(len) + len + sizeof(std::uint8_t) + sizeof(std::int8_t) <= payloadLen) {
+            std::int8_t prioByte = 0;
+            fileNamePathContentObject->read(reinterpret_cast<char*>(&prioByte),
+                                            sizeof(prioByte));
+            if (*fileNamePathContentObject) setPrioridadRender(static_cast<int>(prioByte));
+        }
         if (posDatos != std::streampos(-1)) {
             fileNamePathContentObject->seekg(
                 posDatos + static_cast<std::streamoff>(payloadLen));
         }
         return;
     }
+
+    capaDibujo_ = 0u;
+    prioridadRender_ = 0;
 
     fileNamePathContentObject->clear();
     fileNamePathContentObject->seekg(inicio);

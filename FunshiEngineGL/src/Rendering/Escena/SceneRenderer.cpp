@@ -393,7 +393,7 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     const bool enMalla = esPasadaPrincipal && ctx.modoMalla;
     if (enMalla) backend.setWireframeEnabled(true);
 
-    dibujarGameObjectsConOjo(ctx, camaraOjo, view, projection, viewportAlto);
+    dibujarGameObjectsConOjo(ctx, camaraOjo, view, projection, viewportAncho, viewportAlto);
 
     // Terrenos: opacos, con el entorno de luces que acaba de usar la pasada
     // de objetos.

@@ -56,11 +56,16 @@ private:
     std::unordered_map<int, GameObject*> indicePorId_;
     int maxIdVisto_ = 0;
     int enCargaLote_ = 0;
+    std::uint64_t revisionEstructura_ = 1u;
+    mutable std::uint64_t revisionEtiquetasCache_ = 0u;
+    mutable std::uint64_t revisionEstructuraCache_ = 0u;
+    mutable std::unordered_map<std::string, std::vector<GameObject*>> indicePorEtiqueta_;
 
     void createDefaultRoot();
     void refreshTransformOrigins(Position<GameObject*>* parent);
     void registrarIndicesObjeto(GameObject* obj, Position<GameObject*>* pos);
     void desregistrarIndicesObjeto(GameObject* obj);
+    void asegurarIndiceEtiquetas() const;
 
 public:
     SceneRegistry();
@@ -93,7 +98,8 @@ public:
     bool replaceRoot(std::unique_ptr<GameObject> root);
     bool deleteObject(GameObject* object);
     bool deleteObjectByID(int id);
-    bool reparent(GameObject* object, GameObject* parent);
+    bool reparent(GameObject* object, GameObject* parent,
+                  bool preservarPoseMundial = true);
     void clear();
 
     // Operaciones de undo/redo: desacoplan ownership del GameObject de la
@@ -102,6 +108,9 @@ public:
     // conserve y los restaure con restoreSubtree. No se permite desacoplar la
     // raiz (id 0).
     GameObject* getObjectByID(int id) const;
+    // Consulta O(1) amortizada de objetos por etiqueta (reconstruye el mapa
+    // solo si cambio la estructura de escena o el tag de algun GameObject).
+    const std::vector<GameObject*>& obtenerObjetosPorEtiqueta(const std::string& etiqueta) const;
     std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject* object);
     GameObject* restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,
                                GameObject* parent);

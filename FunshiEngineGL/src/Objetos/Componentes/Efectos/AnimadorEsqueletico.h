@@ -22,6 +22,7 @@
 #include "../../../Configuracion/ConfigRendimiento.h"
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -90,6 +91,33 @@ public:
     float duracionBlend() const noexcept { return duracionBlend_; }
     void setDuracionBlend(float segundos) noexcept;
 
+    // Ignorar traslacion del hueso raiz (root motion): util cuando el movimiento
+    // del personaje/viewmodel lo controla un script (FPS, trepar, saltar valla).
+    bool ignorarRootMotion() const noexcept { return ignorarRootMotion_; }
+    void setIgnorarRootMotion(bool ignorar) noexcept {
+        ignorarRootMotion_ = ignorar;
+        dibujado_ = true;
+    }
+
+    // Huesos (y su subarbol) ocultos en la pasada principal de camara
+    // (ej. "cabeza,cuello" para primera persona sin duplicar el .glb).
+    const std::vector<std::string>& huesosOcultos() const noexcept {
+        return huesosOcultos_;
+    }
+    std::string huesosOcultosTexto() const;
+    void setHuesosOcultos(const std::string& listaComas);
+    void setHuesosOcultos(std::vector<std::string> lista);
+
+    // Si es false (por defecto), la pasada de sombras sigue usando el cuerpo
+    // completo aunque haya huesos ocultos en camara.
+    bool ocultarHuesosEnSombras() const noexcept {
+        return ocultarHuesosEnSombras_;
+    }
+    void setOcultarHuesosEnSombras(bool ocultar) noexcept {
+        ocultarHuesosEnSombras_ = ocultar;
+        dibujado_ = true;
+    }
+
     float tiempoActual() const noexcept { return tiempoActual_; }
     void reiniciar() noexcept;
 
@@ -128,7 +156,20 @@ public:
     const std::vector<glm::mat4>& matricesHuesos() const noexcept {
         return matricesHuesos_;
     }
+    // Matrices para la pasada de sombras: conserva los huesos ocultos si
+    // `ocultarHuesosEnSombras_` es false (sombras de cuerpo completo en FPS).
+    const std::vector<glm::mat4>& matricesHuesosSombras() const noexcept {
+        if (!ocultarHuesosEnSombras_ && !matricesHuesosCompletas_.empty()) {
+            return matricesHuesosCompletas_;
+        }
+        return matricesHuesos_;
+    }
     bool tienePoseValida() const noexcept { return !matricesHuesos_.empty(); }
+
+    // Matriz en espacio local del modelo de un hueso evaluado (sin offsetMatrix),
+    // util para sockets de armas/accesorios y hitboxes ligadas a huesos.
+    bool obtenerMatrizHueso(const std::string& nombreHueso,
+                            glm::mat4& outMatrizModelo) const noexcept;
 
     // La llaman la pasada principal y la de sombras cuando dibujan la malla:
     // con calidad.animacionFueraDeCamara, un animador que no se dibujo en el
@@ -157,6 +198,9 @@ private:
     bool bucle_ = true;
     bool reproduciendo_ = true;
     float duracionBlend_ = 0.2f;
+    bool ignorarRootMotion_ = false;
+    bool ocultarHuesosEnSombras_ = false;
+    std::vector<std::string> huesosOcultos_;
 
     // Estado de ejecucion (no se serializa).
     float tiempoActual_ = 0.0f;
@@ -168,6 +212,9 @@ private:
     float tiempoBlend_ = 0.0f;
     float duracionBlendActiva_ = 0.0f;
     std::vector<glm::mat4> matricesHuesos_;
+    std::vector<glm::mat4> matricesHuesosCompletas_;
+    std::vector<glm::mat4> transformsGlobalesHuesos_;
+    std::unordered_map<std::string, int> mapaHuesosCache_;
     // Dibujado desde la ultima actualizacion (arranca en true: el primer
     // cuadro siempre evalua la pose).
     mutable bool dibujado_ = true;

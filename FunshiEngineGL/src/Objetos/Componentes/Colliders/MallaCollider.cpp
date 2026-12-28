@@ -18,10 +18,12 @@
 */
 #include "MallaCollider.h"
 
+#include <cstring>
 #include <vector>
 #include <btBulletDynamicsCommon.h>
 
 #include "TiposShapeBullet.h"
+#include "../../../Assets/Mallas/Mesh.h"
 #include "../../../Configuracion/ConfigRendimiento.h"
 #include "../../../Fisicas/CascoConvexo.h"
 #include "../../../Objetos/GameObject.h"
@@ -33,18 +35,108 @@ namespace {
 // Ancho del wireframe del collider en pixeles (2 px: se ve al-redondeado sin
 // tapar la geometria).
 constexpr float kAnchoWire = 2.0f;
+const char kMallaColliderMagicV2[4] = {'F', 'M', 'C', '2'};
 } // namespace
 
 MallaCollider::MallaCollider(float radio, Transform* transformOfDadObject,
                              GameObject* owner)
     : Collider(radio, transformOfDadObject, owner) {}
 
+MallaCollider::~MallaCollider() {
+    // btBvhTriangleMeshShape referencia a mallaTriangulos_: soltar la shape
+    // ANTES de destruir la malla de triangulos.
+    collisionShape.reset();
+    mallaTriangulos_.reset();
+}
+
+void MallaCollider::setConcava(bool concava) {
+    if (concava_ == concava) return;
+    concava_ = concava;
+    collisionShape.reset();
+    mallaTriangulos_.reset();
+}
+
+void MallaCollider::serializeComponent(std::ofstream* file) {
+    if (!file || !file->is_open()) return;
+    // Retrocompatible byte a byte: solo se escribe cabecera FMC2 cuando la
+    // malla es concava; las escenas existentes (convexas) conservan el formato
+    // historico de Collider::serializeComponent.
+    if (concava_) {
+        file->write(kMallaColliderMagicV2, sizeof(kMallaColliderMagicV2));
+        file->write(reinterpret_cast<const char*>(&concava_), sizeof(concava_));
+    }
+    Collider::serializeComponent(file);
+}
+
+void MallaCollider::deserializeComponent(std::ifstream* file) {
+    if (!file || !file->is_open()) return;
+    concava_ = false;
+    const std::streampos inicio = file->tellg();
+    char magic[4] = {};
+    file->read(magic, sizeof(magic));
+    const bool esV2 =
+        file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
+        std::memcmp(magic, kMallaColliderMagicV2, sizeof(kMallaColliderMagicV2)) == 0;
+    if (esV2) {
+        bool concavaLeida = false;
+        file->read(reinterpret_cast<char*>(&concavaLeida), sizeof(concavaLeida));
+        if (*file) concava_ = concavaLeida;
+    } else {
+        file->clear();
+        file->seekg(inicio);
+    }
+    Collider::deserializeComponent(file);
+    collisionShape.reset();
+    mallaTriangulos_.reset();
+}
+
 std::unique_ptr<btCollisionShape> MallaCollider::createCollisionShape() {
+    collisionShape.reset();
+    mallaTriangulos_.reset();
+
+    if (!owner) return nullptr;
+    auto* modelo = owner->getComponent<Model>();
+    if (!modelo) return nullptr;
+
+    if (concava_) {
+        const Mesh* mesh = modelo->getMesh();
+        if (!mesh || mesh->vertices.empty()) return nullptr;
+
+        auto triMesh = std::make_unique<btTriangleMesh>();
+        const auto& verts = mesh->vertices;
+        auto agregarTriangulo = [&](const vec3& a, const vec3& b, const vec3& c) {
+            const btVector3 v0(a.x, a.y, a.z);
+            const btVector3 v1(b.x, b.y, b.z);
+            const btVector3 v2(c.x, c.y, c.z);
+            if ((v1 - v0).cross(v2 - v0).length2() <= btScalar(1e-10)) return;
+            triMesh->addTriangle(v0, v1, v2, false);
+        };
+
+        if (mesh->indices.size() >= 3) {
+            for (std::size_t i = 0; i + 2 < mesh->indices.size(); i += 3) {
+                const unsigned int i0 = mesh->indices[i];
+                const unsigned int i1 = mesh->indices[i + 1];
+                const unsigned int i2 = mesh->indices[i + 2];
+                if (i0 < verts.size() && i1 < verts.size() && i2 < verts.size()) {
+                    agregarTriangulo(verts[i0], verts[i1], verts[i2]);
+                }
+            }
+        } else if (verts.size() >= 3) {
+            for (std::size_t i = 0; i + 2 < verts.size(); i += 3) {
+                agregarTriangulo(verts[i], verts[i + 1], verts[i + 2]);
+            }
+        }
+
+        if (triMesh->getNumTriangles() == 0) return nullptr;
+        mallaTriangulos_ = std::move(triMesh);
+        return std::make_unique<btBvhTriangleMeshShape>(
+            mallaTriangulos_.get(), /*useQuantizedAabbCompression=*/true,
+            /*buildBvh=*/true);
+    }
+
     // Casco convexo de los vertices del modelo. Sin malla cargada se cae a la
     // shape de respaldo. Con fisica.cascoSimplificado, un casco de muchos
     // vertices se aproxima con pocas caras.
-    auto* modelo = owner->getComponent<Model>();
-    if (!modelo) return nullptr;
     return Fisicas::crearCascoConvexo(modelo->getVertices(),
                                       ConfigRendimiento::actual().fisica.cascoSimplificado);
 }
@@ -79,10 +171,22 @@ void MallaCollider::dibujarCollider(const float color[4]) {
                                  static_cast<std::size_t>(numPoints), true,
                                  trazo);
     } else {
-        // Respaldo grafico: caja envolvente rapida al radio.
-        const float origen[3] = {0.0f, 0.0f, 0.0f};
-        const float semilado[3] = {getRadio(), getRadio(), getRadio()};
-        builder.agregarCaja(origen, semilado, trazo);
+        vec3 bmin{0.0f, 0.0f, 0.0f}, bmax{0.0f, 0.0f, 0.0f};
+        auto* modelo = owner ? owner->getComponent<Model>() : nullptr;
+        if (modelo && modelo->getBoundingBox(bmin, bmax)) {
+            const float centro[3] = {(bmin.x + bmax.x) * 0.5f,
+                                     (bmin.y + bmax.y) * 0.5f,
+                                     (bmin.z + bmax.z) * 0.5f};
+            const float semilado[3] = {(bmax.x - bmin.x) * 0.5f,
+                                       (bmax.y - bmin.y) * 0.5f,
+                                       (bmax.z - bmin.z) * 0.5f};
+            builder.agregarCaja(centro, semilado, trazo);
+        } else {
+            // Respaldo grafico: caja envolvente rapida al radio.
+            const float origen[3] = {0.0f, 0.0f, 0.0f};
+            const float semilado[3] = {getRadio(), getRadio(), getRadio()};
+            builder.agregarCaja(origen, semilado, trazo);
+        }
     }
 
     lineRenderer().dibujar(builder, obtenerWireBatch(), modelArr, kAnchoWire);

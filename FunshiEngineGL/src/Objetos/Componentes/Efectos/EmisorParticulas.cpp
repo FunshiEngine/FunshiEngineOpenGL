@@ -22,6 +22,7 @@
 #include "../../../Particulas/Perfil/LectorPerfil.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 
@@ -31,6 +32,28 @@ namespace {
 // guardo antes de que existiera: se rebobina y no se lee nada, asi que el
 // emisor nace con los valores por defecto.
 const char kEmisorMagicV1[4] = {'F', 'P', 't', '1'};
+const char kEmisorMagicV2[4] = {'F', 'P', 't', '2'};
+
+void rotarVectorPorAxisAngle(float v[3], const float rot[4]) {
+    if (!rot) return;
+    const float anguloGrados = rot[0];
+    if (!std::isfinite(anguloGrados) || std::fabs(anguloGrados) < 1e-5f) return;
+    float ax = rot[1], ay = rot[2], az = rot[3];
+    const float len = std::sqrt(ax * ax + ay * ay + az * az);
+    if (len < 1e-6f) return;
+    ax /= len; ay /= len; az /= len;
+    const float rad = anguloGrados * 0.017453292519943295f;
+    const float c = std::cos(rad);
+    const float s = std::sin(rad);
+    const float vx = v[0], vy = v[1], vz = v[2];
+    const float dot = ax * vx + ay * vy + az * vz;
+    const float cx = ay * vz - az * vy;
+    const float cy = az * vx - ax * vz;
+    const float cz = ax * vy - ay * vx;
+    v[0] = vx * c + cx * s + ax * dot * (1.0f - c);
+    v[1] = vy * c + cy * s + ay * dot * (1.0f - c);
+    v[2] = vz * c + cz * s + az * dot * (1.0f - c);
+}
 
 // Cota de la ruta del perfil, como los demas paths del motor.
 constexpr std::size_t kMaxRutaPerfil = 4096;
@@ -57,6 +80,20 @@ void leerPath(std::ifstream* file, std::string& path) {
 }  // namespace
 
 EmisorParticulas::EmisorParticulas() = default;
+
+void EmisorParticulas::setDireccion(float x, float y, float z) noexcept {
+    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) return;
+    const float len = std::sqrt(x * x + y * y + z * z);
+    if (len > 1e-6f) {
+        parametros_.direccion[0] = x / len;
+        parametros_.direccion[1] = y / len;
+        parametros_.direccion[2] = z / len;
+    } else {
+        parametros_.direccion[0] = 0.0f;
+        parametros_.direccion[1] = 1.0f;
+        parametros_.direccion[2] = 0.0f;
+    }
+}
 
 void EmisorParticulas::setRutaPerfil(const std::string& ruta) {
     rutaPerfil_ = ruta;
@@ -86,7 +123,8 @@ float fraccionEmisionPorDistancia(float distancia, float sesgo) {
 
 std::size_t EmisorParticulas::emitir(SistemaParticulas& sistema,
                                       const float origen[3], float deltaTime,
-                                      float fraccionTasa) {
+                                      float fraccionTasa,
+                                      const float* rotacionGlobalAxisAngle) {
     if (!activa_ || deltaTime <= 0.0f) return 0;
     const int tasa = std::max(0, parametros_.cantidadPorSegundo);
     if (tasa <= 0) return 0;
@@ -109,6 +147,9 @@ std::size_t EmisorParticulas::emitir(SistemaParticulas& sistema,
         for (int i = 0; i < 3; ++i) efectivos.gravedad[i] = perfil_->aceleracion[i];
         efectivos.rozamiento = perfil_->rozamiento;
     }
+    if (seguirRotacion_ && rotacionGlobalAxisAngle) {
+        rotarVectorPorAxisAngle(efectivos.direccion, rotacionGlobalAxisAngle);
+    }
 
     std::size_t emitidas = 0;
     while (acumulador_ >= 1.0f) {
@@ -121,7 +162,8 @@ std::size_t EmisorParticulas::emitir(SistemaParticulas& sistema,
 
 std::size_t EmisorParticulas::emitirRafaga(SistemaParticulas& sistema,
                                            const float origen[3],
-                                           int cantidad) {
+                                           int cantidad,
+                                           const float* rotacionGlobalAxisAngle) {
     if (!origen || cantidad <= 0) return 0;
     constexpr int kMaxRafaga = 1000;
     const int n = std::min(cantidad, kMaxRafaga);
@@ -135,6 +177,9 @@ std::size_t EmisorParticulas::emitirRafaga(SistemaParticulas& sistema,
         for (int i = 0; i < 3; ++i) efectivos.gravedad[i] = perfil_->aceleracion[i];
         efectivos.rozamiento = perfil_->rozamiento;
     }
+    if (seguirRotacion_ && rotacionGlobalAxisAngle) {
+        rotarVectorPorAxisAngle(efectivos.direccion, rotacionGlobalAxisAngle);
+    }
 
     for (int i = 0; i < n; ++i) {
         sistema.emitir(efectivos, origen, perfil_, texturaParticula_);
@@ -143,7 +188,8 @@ std::size_t EmisorParticulas::emitirRafaga(SistemaParticulas& sistema,
 }
 
 void EmisorParticulas::serializeComponent(std::ofstream* file) {
-    file->write(kEmisorMagicV1, sizeof(kEmisorMagicV1));
+    file->write(seguirRotacion_ ? kEmisorMagicV2 : kEmisorMagicV1,
+                sizeof(kEmisorMagicV1));
     const std::int32_t cantidad = parametros_.cantidadPorSegundo;
     file->write(reinterpret_cast<const char*>(&cantidad), sizeof(cantidad));
     file->write(reinterpret_cast<const char*>(&parametros_.vidaMinima),
@@ -178,15 +224,22 @@ void EmisorParticulas::serializeComponent(std::ofstream* file) {
     escribirPath(file, EditorConfig::relativizarRuta(rutaPerfil_));
     // La textura de particula tambien se guarda relativa a la raiz de assets.
     escribirPath(file, EditorConfig::relativizarRuta(texturaParticula_));
+    if (seguirRotacion_) {
+        const std::uint8_t seguir = 1;
+        file->write(reinterpret_cast<const char*>(&seguir), sizeof(seguir));
+    }
 }
 
 void EmisorParticulas::deserializeComponent(std::ifstream* file) {
     char magic[4] = {};
     file->read(magic, sizeof(magic));
-    const bool conDatos =
+    const bool esV1 =
         file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
         std::memcmp(magic, kEmisorMagicV1, sizeof(magic)) == 0;
-    if (!conDatos) {
+    const bool esV2 =
+        file->gcount() == static_cast<std::streamsize>(sizeof(magic)) &&
+        std::memcmp(magic, kEmisorMagicV2, sizeof(magic)) == 0;
+    if (!esV1 && !esV2) {
         // Se guardo antes de que existiera el componente: se rebobina y el
         // emisor se queda con los valores por defecto.
         file->seekg(-static_cast<std::streamoff>(sizeof(magic)), std::ios::cur);
@@ -217,6 +270,12 @@ void EmisorParticulas::deserializeComponent(std::ifstream* file) {
     // La textura de particula tambien se guarda relativa.
     leerPath(file, ruta);
     texturaParticula_ = ruta;
+    seguirRotacion_ = false;
+    if (esV2) {
+        std::uint8_t seguir = 0;
+        file->read(reinterpret_cast<char*>(&seguir), sizeof(seguir));
+        seguirRotacion_ = seguir != 0;
+    }
     // El perfil se lee cuando la escena ya tiene la raiz de assets resuelta.
 }
 

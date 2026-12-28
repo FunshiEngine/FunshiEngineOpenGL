@@ -72,6 +72,9 @@ public:
     int getTam();
     const std::string& getTag() const noexcept { return tag_; }
     void setTag(std::string tag);
+    // Contador global que sube cada vez que cambia el tag de algun GameObject,
+    // permitiendo indices O(1) por etiqueta en SceneRegistry sin costo extra.
+    static std::uint64_t revisionEtiquetas() noexcept;
     ObjetoHandle getHandle() const noexcept { return handleRuntime_; }
 
     // Dirty tracking: indica si el objeto ha cambiado desde el último

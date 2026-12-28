@@ -121,15 +121,36 @@ std::unordered_map<std::string, const CanalHueso*> indexarCanales(
     return mapa;
 }
 
+int encontrarIndiceNodoRaizHueso(const DatosEsqueleto& esqueleto) {
+    for (std::size_t i = 0; i < esqueleto.nodos.size(); ++i) {
+        const NodoEsqueleto& nodo = esqueleto.nodos[i];
+        if (nodo.indiceHueso < 0) continue;
+        bool padreEsHueso = false;
+        int p = nodo.indicePadre;
+        while (p >= 0 && static_cast<std::size_t>(p) < esqueleto.nodos.size()) {
+            if (esqueleto.nodos[static_cast<std::size_t>(p)].indiceHueso >= 0) {
+                padreEsHueso = true;
+                break;
+            }
+            p = esqueleto.nodos[static_cast<std::size_t>(p)].indicePadre;
+        }
+        if (!padreEsHueso) return static_cast<int>(i);
+    }
+    return -1;
+}
+
 }  // namespace
 
 void EvaluadorEsqueleto::evaluarPose(const DatosEsqueleto& esqueleto,
                                      int indiceClip, float tiempoSegundos,
                                      bool bucle,
-                                     std::vector<glm::mat4>& outMatrices) {
+                                     std::vector<glm::mat4>& outMatrices,
+                                     std::vector<glm::mat4>* outGlobalesHuesos,
+                                     bool ignorarRootMotion) {
     const std::size_t numHuesos =
         std::min<std::size_t>(esqueleto.huesos.size(), kMaxHuesos);
     outMatrices.assign(numHuesos, glm::mat4(1.0f));
+    if (outGlobalesHuesos) outGlobalesHuesos->assign(numHuesos, glm::mat4(1.0f));
     if (numHuesos == 0 || esqueleto.nodos.empty()) return;
 
     const ClipEsqueletico* clip =
@@ -139,13 +160,20 @@ void EvaluadorEsqueleto::evaluarPose(const DatosEsqueleto& esqueleto,
             : nullptr;
     const float ticks = clip ? tiempoEnTicks(*clip, tiempoSegundos, bucle) : 0.0f;
     const auto canales = indexarCanales(clip);
+    const int idxRaiz = ignorarRootMotion ? encontrarIndiceNodoRaizHueso(esqueleto) : -1;
 
     std::vector<glm::mat4> globales(esqueleto.nodos.size(), glm::mat4(1.0f));
     for (std::size_t i = 0; i < esqueleto.nodos.size(); ++i) {
         const NodoEsqueleto& nodo = esqueleto.nodos[i];
         glm::mat4 local = nodo.transformLocal;
         const auto it = canales.find(nodo.nombre);
-        if (it != canales.end()) local = componerMat4(muestrearCanal(*it->second, ticks));
+        if (it != canales.end()) {
+            TrsLocal trs = muestrearCanal(*it->second, ticks);
+            if (ignorarRootMotion && static_cast<int>(i) == idxRaiz) {
+                trs.pos = glm::vec3(nodo.transformLocal[3]);
+            }
+            local = componerMat4(trs);
+        }
 
         const glm::mat4 padre =
             (nodo.indicePadre >= 0 &&
@@ -156,8 +184,12 @@ void EvaluadorEsqueleto::evaluarPose(const DatosEsqueleto& esqueleto,
 
         if (nodo.indiceHueso >= 0 &&
             static_cast<std::size_t>(nodo.indiceHueso) < numHuesos) {
+            const glm::mat4 poseHueso = esqueleto.inversaRaizGlobal * globales[i];
+            if (outGlobalesHuesos) {
+                (*outGlobalesHuesos)[static_cast<std::size_t>(nodo.indiceHueso)] = poseHueso;
+            }
             outMatrices[static_cast<std::size_t>(nodo.indiceHueso)] =
-                esqueleto.inversaRaizGlobal * globales[i] *
+                poseHueso *
                 esqueleto.huesos[static_cast<std::size_t>(nodo.indiceHueso)]
                     .offsetMatrix;
         }
@@ -167,20 +199,25 @@ void EvaluadorEsqueleto::evaluarPose(const DatosEsqueleto& esqueleto,
 void EvaluadorEsqueleto::evaluarPoseConBlend(
     const DatosEsqueleto& esqueleto, int indiceClipA, float tiempoA,
     bool bucleA, int indiceClipB, float tiempoB, bool bucleB, float factorBlend,
-    std::vector<glm::mat4>& outMatrices) {
+    std::vector<glm::mat4>& outMatrices,
+    std::vector<glm::mat4>* outGlobalesHuesos,
+    bool ignorarRootMotion) {
     const float f = std::min(std::max(factorBlend, 0.0f), 1.0f);
     if (f <= 1e-5f || indiceClipB < 0) {
-        evaluarPose(esqueleto, indiceClipA, tiempoA, bucleA, outMatrices);
+        evaluarPose(esqueleto, indiceClipA, tiempoA, bucleA, outMatrices,
+                    outGlobalesHuesos, ignorarRootMotion);
         return;
     }
     if (f >= 1.0f - 1e-5f || indiceClipA < 0) {
-        evaluarPose(esqueleto, indiceClipB, tiempoB, bucleB, outMatrices);
+        evaluarPose(esqueleto, indiceClipB, tiempoB, bucleB, outMatrices,
+                    outGlobalesHuesos, ignorarRootMotion);
         return;
     }
 
     const std::size_t numHuesos =
         std::min<std::size_t>(esqueleto.huesos.size(), kMaxHuesos);
     outMatrices.assign(numHuesos, glm::mat4(1.0f));
+    if (outGlobalesHuesos) outGlobalesHuesos->assign(numHuesos, glm::mat4(1.0f));
     if (numHuesos == 0 || esqueleto.nodos.empty()) return;
 
     const ClipEsqueletico* clipA =
@@ -195,6 +232,7 @@ void EvaluadorEsqueleto::evaluarPoseConBlend(
     const float ticksB = clipB ? tiempoEnTicks(*clipB, tiempoB, bucleB) : 0.0f;
     const auto canalesA = indexarCanales(clipA);
     const auto canalesB = indexarCanales(clipB);
+    const int idxRaiz = ignorarRootMotion ? encontrarIndiceNodoRaizHueso(esqueleto) : -1;
 
     std::vector<glm::mat4> globales(esqueleto.nodos.size(), glm::mat4(1.0f));
     for (std::size_t i = 0; i < esqueleto.nodos.size(); ++i) {
@@ -211,7 +249,9 @@ void EvaluadorEsqueleto::evaluarPoseConBlend(
                                       ? muestrearCanal(*itB->second, ticksB)
                                       : descomponerMat4(nodo.transformLocal);
             TrsLocal mezclado;
-            mezclado.pos = glm::mix(trsA.pos, trsB.pos, f);
+            mezclado.pos = (ignorarRootMotion && static_cast<int>(i) == idxRaiz)
+                               ? glm::vec3(nodo.transformLocal[3])
+                               : glm::mix(trsA.pos, trsB.pos, f);
             mezclado.rot = glm::normalize(glm::slerp(trsA.rot, trsB.rot, f));
             mezclado.esc = glm::mix(trsA.esc, trsB.esc, f);
             local = componerMat4(mezclado);
@@ -226,8 +266,12 @@ void EvaluadorEsqueleto::evaluarPoseConBlend(
 
         if (nodo.indiceHueso >= 0 &&
             static_cast<std::size_t>(nodo.indiceHueso) < numHuesos) {
+            const glm::mat4 poseHueso = esqueleto.inversaRaizGlobal * globales[i];
+            if (outGlobalesHuesos) {
+                (*outGlobalesHuesos)[static_cast<std::size_t>(nodo.indiceHueso)] = poseHueso;
+            }
             outMatrices[static_cast<std::size_t>(nodo.indiceHueso)] =
-                esqueleto.inversaRaizGlobal * globales[i] *
+                poseHueso *
                 esqueleto.huesos[static_cast<std::size_t>(nodo.indiceHueso)]
                     .offsetMatrix;
         }

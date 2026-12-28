@@ -221,9 +221,23 @@ int GameObject::getTam() {
     return tam;
 }
 
+namespace {
+std::uint64_t& contadorRevisionEtiquetas() noexcept {
+    static std::uint64_t rev = 1u;
+    return rev;
+}
+}  // namespace
+
+std::uint64_t GameObject::revisionEtiquetas() noexcept {
+    return contadorRevisionEtiquetas();
+}
+
 void GameObject::setTag(std::string tag) {
     if (tag.empty()) tag = "Untagged";
-    tag_ = std::move(tag);
+    if (tag_ != tag) {
+        tag_ = std::move(tag);
+        ++contadorRevisionEtiquetas();
+    }
     TagRegistry::registrar(tag_);
 }
 
