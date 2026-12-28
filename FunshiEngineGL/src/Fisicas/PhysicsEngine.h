@@ -55,6 +55,11 @@ public:
                              float dx, float dy, float dz,
                              float alcance,
                              std::uint32_t mascaraCapas = 0xFFFFFFFFu);
+    ResultadoRaycast raycastIgnorando(float ox, float oy, float oz,
+                                      float dx, float dy, float dz,
+                                      float alcance,
+                                      std::uint32_t mascaraCapas,
+                                      const void* ignorarObjeto);
     void fijarAvisoPasoFijo(std::function<void(float)> aviso);
 
 private:

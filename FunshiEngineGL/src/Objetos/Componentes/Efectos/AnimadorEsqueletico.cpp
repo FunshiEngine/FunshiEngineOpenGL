@@ -18,10 +18,13 @@
 */
 #include "AnimadorEsqueletico.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <unordered_set>
 
 #include "../../../Animacion/EvaluadorEsqueleto.h"
 #include "../../../Assets/Mallas/Mesh.h"
@@ -33,10 +36,20 @@ namespace {
 
 const char kAnimadorEsqueleticoMagicV1[4] = {'F', 'A', 'S', '1'};
 const char kAnimadorEsqueleticoMagicV2[4] = {'F', 'A', 'S', '2'};
+const char kAnimadorEsqueleticoMagicV3[4] = {'F', 'A', 'S', '3'};
 constexpr std::size_t kMaxNombreClip = 1024;
 constexpr std::size_t kMaxRutaGrafo = 4096;
+constexpr std::size_t kMaxListaHuesosOcultos = 4096;
 constexpr float kMaxVelocidad = 100.0f;
 constexpr float kMaxBlend = 10.0f;
+
+std::string recortarEspacios(const std::string& s) {
+    std::size_t ini = 0;
+    while (ini < s.size() && std::isspace(static_cast<unsigned char>(s[ini]))) ++ini;
+    std::size_t fin = s.size();
+    while (fin > ini && std::isspace(static_cast<unsigned char>(s[fin - 1]))) --fin;
+    return s.substr(ini, fin - ini);
+}
 
 }  // namespace
 
@@ -82,6 +95,47 @@ void AnimadorEsqueletico::setDuracionBlend(float segundos) noexcept {
     if (segundos < 0.0f) segundos = 0.0f;
     if (segundos > kMaxBlend) segundos = kMaxBlend;
     duracionBlend_ = segundos;
+}
+
+std::string AnimadorEsqueletico::huesosOcultosTexto() const {
+    std::string out;
+    for (std::size_t i = 0; i < huesosOcultos_.size(); ++i) {
+        if (i > 0) out.push_back(',');
+        out += huesosOcultos_[i];
+    }
+    return out;
+}
+
+void AnimadorEsqueletico::setHuesosOcultos(const std::string& listaComas) {
+    std::vector<std::string> res;
+    std::size_t pos = 0;
+    while (pos <= listaComas.size()) {
+        const std::size_t sep = listaComas.find_first_of(",;", pos);
+        const std::string tok = recortarEspacios(
+            sep == std::string::npos ? listaComas.substr(pos)
+                                     : listaComas.substr(pos, sep - pos));
+        if (!tok.empty() &&
+            std::find(res.begin(), res.end(), tok) == res.end()) {
+            res.push_back(tok);
+        }
+        if (sep == std::string::npos) break;
+        pos = sep + 1;
+    }
+    huesosOcultos_ = std::move(res);
+    dibujado_ = true;
+}
+
+void AnimadorEsqueletico::setHuesosOcultos(std::vector<std::string> lista) {
+    huesosOcultos_.clear();
+    for (std::string& s : lista) {
+        std::string limpio = recortarEspacios(s);
+        if (!limpio.empty() &&
+            std::find(huesosOcultos_.begin(), huesosOcultos_.end(), limpio) ==
+                huesosOcultos_.end()) {
+            huesosOcultos_.push_back(std::move(limpio));
+        }
+    }
+    dibujado_ = true;
 }
 
 void AnimadorEsqueletico::reiniciar() noexcept {
@@ -191,16 +245,67 @@ void AnimadorEsqueletico::evaluar(const DatosEsqueleto& esqueleto,
         }
     }
 
+    mapaHuesosCache_ = esqueleto.mapaHuesos;
     if (duracionBlendActiva_ > 0.0f) {
         const int idxAnterior = resolverIndiceClip(esqueleto, clipAnterior_);
         const float factor = tiempoBlend_ / duracionBlendActiva_;
         EvaluadorEsqueleto::evaluarPoseConBlend(
             esqueleto, idxAnterior, tiempoAnterior_, bucleAnterior_, idxActual,
-            tiempoActual_, bucle_, factor, matricesHuesos_);
+            tiempoActual_, bucle_, factor, matricesHuesosCompletas_,
+            &transformsGlobalesHuesos_, ignorarRootMotion_);
     } else {
-        EvaluadorEsqueleto::evaluarPose(esqueleto, idxActual, tiempoActual_,
-                                        bucle_, matricesHuesos_);
+        EvaluadorEsqueleto::evaluarPose(
+            esqueleto, idxActual, tiempoActual_, bucle_,
+            matricesHuesosCompletas_, &transformsGlobalesHuesos_,
+            ignorarRootMotion_);
     }
+
+    matricesHuesos_ = matricesHuesosCompletas_;
+    if (!huesosOcultos_.empty() && !esqueleto.nodos.empty()) {
+        std::unordered_set<std::string> ocultosSet(huesosOcultos_.begin(),
+                                                   huesosOcultos_.end());
+        std::vector<bool> nodoOculto(esqueleto.nodos.size(), false);
+        for (std::size_t i = 0; i < esqueleto.nodos.size(); ++i) {
+            const NodoEsqueleto& nodo = esqueleto.nodos[i];
+            const bool padreOculto =
+                (nodo.indicePadre >= 0 &&
+                 static_cast<std::size_t>(nodo.indicePadre) < i &&
+                 nodoOculto[static_cast<std::size_t>(nodo.indicePadre)]);
+            const bool oculto =
+                padreOculto || (ocultosSet.count(nodo.nombre) > 0);
+            nodoOculto[i] = oculto;
+            if (oculto && nodo.indiceHueso >= 0 &&
+                static_cast<std::size_t>(nodo.indiceHueso) <
+                    matricesHuesos_.size()) {
+                const std::size_t hIdx =
+                    static_cast<std::size_t>(nodo.indiceHueso);
+                // Colapsar a escala cero anclada en el pivote del hueso (evita
+                // picos hacia el origen en vertices de costura compartidos).
+                glm::mat4 colapsada(0.0f);
+                if (hIdx < transformsGlobalesHuesos_.size()) {
+                    colapsada[3] = glm::vec4(
+                        glm::vec3(transformsGlobalesHuesos_[hIdx][3]), 1.0f);
+                } else {
+                    colapsada[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+                }
+                matricesHuesos_[hIdx] = colapsada;
+            }
+        }
+    }
+}
+
+bool AnimadorEsqueletico::obtenerMatrizHueso(
+    const std::string& nombreHueso, glm::mat4& outMatrizModelo) const noexcept {
+    if (nombreHueso.empty() || transformsGlobalesHuesos_.empty()) return false;
+    const auto it = mapaHuesosCache_.find(nombreHueso);
+    if (it == mapaHuesosCache_.end()) return false;
+    const int idx = it->second;
+    if (idx < 0 ||
+        static_cast<std::size_t>(idx) >= transformsGlobalesHuesos_.size()) {
+        return false;
+    }
+    outMatrizModelo = transformsGlobalesHuesos_[static_cast<std::size_t>(idx)];
+    return true;
 }
 
 void AnimadorEsqueletico::onLoaded(GameObject& /*owner*/) {
@@ -220,8 +325,8 @@ void AnimadorEsqueletico::onUpdate(GameObject& owner, float deltaTime) {
 
 void AnimadorEsqueletico::serializeComponent(std::ofstream* file) {
     if (!file || !file->is_open()) return;
-    file->write(kAnimadorEsqueleticoMagicV2,
-                sizeof(kAnimadorEsqueleticoMagicV2));
+    file->write(kAnimadorEsqueleticoMagicV3,
+                sizeof(kAnimadorEsqueleticoMagicV3));
     file->write(reinterpret_cast<const char*>(&velocidad_), sizeof(float));
     file->write(reinterpret_cast<const char*>(&duracionBlend_), sizeof(float));
     const std::uint8_t flags[2] = {
@@ -238,6 +343,18 @@ void AnimadorEsqueletico::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&lenGrafo), sizeof(lenGrafo));
     if (lenGrafo > 0)
         file->write(grafoRel.data(), static_cast<std::streamsize>(lenGrafo));
+    // Campos v3: ignorarRootMotion, ocultarHuesosEnSombras y lista de huesos ocultos
+    const std::uint8_t flagsV3[2] = {
+        static_cast<std::uint8_t>(ignorarRootMotion_ ? 1 : 0),
+        static_cast<std::uint8_t>(ocultarHuesosEnSombras_ ? 1 : 0),
+    };
+    file->write(reinterpret_cast<const char*>(flagsV3), sizeof(flagsV3));
+    const std::string ocultosStr = huesosOcultosTexto();
+    const std::uint32_t lenOcultos =
+        static_cast<std::uint32_t>(ocultosStr.size());
+    file->write(reinterpret_cast<const char*>(&lenOcultos), sizeof(lenOcultos));
+    if (lenOcultos > 0)
+        file->write(ocultosStr.data(), static_cast<std::streamsize>(lenOcultos));
 }
 
 void AnimadorEsqueletico::deserializeComponent(std::ifstream* file) {
@@ -251,7 +368,9 @@ void AnimadorEsqueletico::deserializeComponent(std::ifstream* file) {
         leido && std::memcmp(magic, kAnimadorEsqueleticoMagicV1, sizeof(magic)) == 0;
     const bool esV2 =
         leido && std::memcmp(magic, kAnimadorEsqueleticoMagicV2, sizeof(magic)) == 0;
-    if (!esV1 && !esV2) {
+    const bool esV3 =
+        leido && std::memcmp(magic, kAnimadorEsqueleticoMagicV3, sizeof(magic)) == 0;
+    if (!esV1 && !esV2 && !esV3) {
         file->seekg(-static_cast<std::streamoff>(sizeof(magic)), std::ios::cur);
         return;
     }
@@ -280,7 +399,7 @@ void AnimadorEsqueletico::deserializeComponent(std::ifstream* file) {
     }
 
     rutaGrafoEstado_.clear();
-    if (esV2) {
+    if (esV2 || esV3) {
         std::uint32_t lenGrafo = 0;
         file->read(reinterpret_cast<char*>(&lenGrafo), sizeof(lenGrafo));
         if (lenGrafo > kMaxRutaGrafo) {
@@ -290,6 +409,25 @@ void AnimadorEsqueletico::deserializeComponent(std::ifstream* file) {
             if (lenGrafo > 0)
                 file->read(rutaGrafoEstado_.data(),
                            static_cast<std::streamsize>(lenGrafo));
+        }
+    }
+    ignorarRootMotion_ = false;
+    ocultarHuesosEnSombras_ = false;
+    huesosOcultos_.clear();
+    if (esV3) {
+        std::uint8_t flagsV3[2] = {0, 0};
+        file->read(reinterpret_cast<char*>(flagsV3), sizeof(flagsV3));
+        ignorarRootMotion_ = flagsV3[0] != 0;
+        ocultarHuesosEnSombras_ = flagsV3[1] != 0;
+        std::uint32_t lenOcultos = 0;
+        file->read(reinterpret_cast<char*>(&lenOcultos), sizeof(lenOcultos));
+        if (lenOcultos > kMaxListaHuesosOcultos) {
+            file->seekg(static_cast<std::streamoff>(lenOcultos), std::ios::cur);
+        } else if (lenOcultos > 0) {
+            std::string ocultosStr(lenOcultos, '\0');
+            file->read(ocultosStr.data(),
+                       static_cast<std::streamsize>(lenOcultos));
+            setHuesosOcultos(ocultosStr);
         }
     }
     ultimoEstadoAplicadoId_ = 0;

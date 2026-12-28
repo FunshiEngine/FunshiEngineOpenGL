@@ -179,9 +179,17 @@ public:
 
     // Dibuja la malla en el pase de profundidad: solo escribe la profundidad
     // vista desde la luz. Devuelve false si no hay programa o si la malla no
-    // es dibujable.
+    // es dibujable. `nivelDetalle > 0` usa el LOD simplificado si existe.
     bool intentarRenderSombra(const Mesh* mesh, const float modelo[16],
-                              const ParametrosProfundidad& pase);
+                              const ParametrosProfundidad& pase,
+                              int nivelDetalle = 0);
+
+    // Pase de profundidad instanciado para multiples copias sin skinning de la
+    // misma malla. Reduce drásticamente los draw calls de sombras.
+    bool intentarRenderSombraInstanciada(const Mesh* mesh, const float* modelos,
+                                         unsigned int cantidad,
+                                         const ParametrosProfundidad& pase,
+                                         int nivelDetalle = 0);
 
     // Silueta del objeto seleccionado (resaltado del editor): dibuja la malla
     // entera con el programa dado, que ya tiene en uso sus uniforms de la

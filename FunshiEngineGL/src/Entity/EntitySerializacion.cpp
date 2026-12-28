@@ -17,10 +17,14 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "EntityDetalle.h"
+#include "../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
+#include "../Objetos/Componentes/Efectos/SocketHueso.h"
 #include "../Objetos/Componentes/Juego2D/Animador2D.h"
 #include "../Objetos/Componentes/Sombras/Sombras.h"
 
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <fstream>
 
 namespace {
@@ -272,8 +276,12 @@ void Entity::serializeEntityComponents() {
             Component* component =
                 position->getElement();
 
+            const std::string tipoSimple = nombreSimpleTipo(typeid(*component));
+            // RigidBody depende de que el Collider hermano ya exista en
+            // ComponentFactory::create() al deserializar: siempre va en la
+            // segunda pasada aunque el Collider haya sido reemplazado despues.
             const bool alFinal =
-                nombreSimpleTipo(typeid(*component)) == "PropiedadesEscena";
+                (tipoSimple == "PropiedadesEscena" || tipoSimple == "RigidBody");
 
             if (alFinal == (pasada == 1))
                 escribirComponente(component);
@@ -429,6 +437,31 @@ void Entity::deserializeEntity() {
     deserializeGlobalAtributes();
 }
 
+namespace {
+
+void capturarTransform10(const Transform* t, float out[10]) {
+    Transform* tm = const_cast<Transform*>(t);
+    const float* p = tm->getTranslatef();
+    const float* r = tm->getRotatef();
+    const float* s = tm->getScalef();
+    out[0] = p[0]; out[1] = p[1]; out[2] = p[2];
+    out[3] = r[0]; out[4] = r[1]; out[5] = r[2]; out[6] = r[3];
+    out[7] = s[0]; out[8] = s[1]; out[9] = s[2];
+}
+
+bool esTransformIdentidad(const Transform* t) {
+    Transform* tm = const_cast<Transform*>(t);
+    const float* p = tm->getTranslatef();
+    const float* r = tm->getRotatef();
+    const float* s = tm->getScalef();
+    return std::fabs(p[0]) < 1e-6f && std::fabs(p[1]) < 1e-6f && std::fabs(p[2]) < 1e-6f &&
+           std::fabs(r[0]) < 1e-6f &&
+           std::fabs(s[0] - 1.0f) < 1e-6f && std::fabs(s[1] - 1.0f) < 1e-6f &&
+           std::fabs(s[2] - 1.0f) < 1e-6f;
+}
+
+}  // namespace
+
 Transform* Entity::getGlobalTransform() {
     Transform* result = getComponent<Transform>();
     if (result == nullptr) {
@@ -446,13 +479,51 @@ Transform* Entity::getGlobalTransform() {
         return result;
     }
 
+    SocketHueso* socketActivo = nullptr;
+    AnimadorEsqueletico* animPadre = nullptr;
+    if (parentEntity) {
+        if (SocketHueso* socket = getComponent<SocketHueso>()) {
+            if (socket->activo() && !socket->nombreHueso().empty()) {
+                animPadre = parentEntity->getComponent<AnimadorEsqueletico>();
+                if (animPadre) socketActivo = socket;
+            }
+        }
+    }
+
+    if (!socketActivo) {
+        // Atajo O(1) para carpetas/padres con Transform identidad (evita mat4 + glm::decompose).
+        if (esTransformIdentidad(parentGlobal)) {
+            cacheGlobal_.valida = false;
+            return result;
+        }
+        float localAhora[10];
+        float padreAhora[10];
+        capturarTransform10(result, localAhora);
+        capturarTransform10(parentGlobal, padreAhora);
+        if (cacheGlobal_.valida && cacheGlobal_.ultimoPadre == parentGlobal &&
+            std::memcmp(localAhora, cacheGlobal_.local, sizeof(localAhora)) == 0 &&
+            std::memcmp(padreAhora, cacheGlobal_.padre, sizeof(padreAhora)) == 0) {
+            return &globalTransformCache;
+        }
+        std::memcpy(cacheGlobal_.local, localAhora, sizeof(localAhora));
+        std::memcpy(cacheGlobal_.padre, padreAhora, sizeof(padreAhora));
+        cacheGlobal_.ultimoPadre = parentGlobal;
+        cacheGlobal_.valida = true;
+    } else {
+        cacheGlobal_.valida = false;
+    }
+
     float parentMat[16], localMat[16];
     buildMatrixFromTransform(parentGlobal, parentMat);
     buildMatrixFromTransform(result, localMat);
 
     glm::mat4 mParent = glm::make_mat4(parentMat);
     glm::mat4 mLocal = glm::make_mat4(localMat);
-    glm::mat4 mGlobal = mParent * mLocal;
+    glm::mat4 mHueso(1.0f);
+    if (socketActivo && animPadre) {
+        animPadre->obtenerMatrizHueso(socketActivo->nombreHueso(), mHueso);
+    }
+    glm::mat4 mGlobal = mParent * mHueso * mLocal;
 
     float globalMat[16];
     const float* ptr = glm::value_ptr(mGlobal);

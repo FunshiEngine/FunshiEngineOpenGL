@@ -26,6 +26,12 @@
 #include <ImGuiColorTextEdit/TextEditor.h>
 #include "../FunshiEngineGL/src/Objetos/Componentes/Audio/AudioSource.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Audio/Musica.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Colliders/MallaCollider.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/EmisorParticulas.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/SocketHueso.h"
+#include "../FunshiEngineGL/src/Navegacion/NavGrid2D.h"
+#include "../FunshiEngineGL/src/Input/InputScripts.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Grid.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Light.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/SpriteRenderer.h"
@@ -2244,5 +2250,481 @@ void capsulaColliderFormaYGuardado() {
               "radio, altura y eje se releen");
         std::error_code ec;
         std::filesystem::remove(ruta, ec);
+    }
+
+    // MallaCollider concavo (soloEstatico + serializacion FMC2 retrocompatible).
+    {
+        const std::filesystem::path ruta =
+            std::filesystem::temp_directory_path() / "funshi_malla_concava.db";
+        GameObject a, b;
+        MallaCollider origen(1.0f, a.getComponent<Transform>(), &a);
+        CHECK(!origen.esConcava() && !origen.soloEstatico(),
+              "MallaCollider arranca convexo y no soloEstatico");
+        origen.setConcava(true);
+        CHECK(origen.esConcava() && origen.soloEstatico(),
+              "MallaCollider concavo se marca como soloEstatico");
+        {
+            std::ofstream out(ruta, std::ios::binary | std::ios::trunc);
+            origen.saveComponent(&out);
+            out << "FIN";
+        }
+        MallaCollider leida(1.0f, b.getComponent<Transform>(), &b);
+        std::ifstream in(ruta, std::ios::binary);
+        leida.loadComponent(&in);
+        char resto[3] = {};
+        in.read(resto, 3);
+        CHECK(std::string(resto, 3) == "FIN" && leida.esConcava() && leida.soloEstatico(),
+              "MallaCollider concavo conserva bandera FMC2 y alineacion de stream");
+        std::error_code ec;
+        std::filesystem::remove(ruta, ec);
+    }
+
+    // InputScripts: anti-pico al bloquear cursor (descarta warps de X11/GLFW).
+    {
+        InputScripts inp;
+        inp.onMouseMove(100.0, 100.0);
+        inp.avanzarFrame();
+        inp.fijarCursorBloqueado(true);
+        inp.onMouseMove(640.0, 360.0);
+        CHECK(std::fabs(inp.deltaMouseX()) < 1e-5f && std::fabs(inp.deltaMouseY()) < 1e-5f,
+              "fijarCursorBloqueado(true) descarta pico inicial de mouse");
+        inp.avanzarFrame();
+        inp.avanzarFrame();
+        inp.avanzarFrame();
+        inp.onMouseMove(650.0, 370.0);
+        CHECK(std::fabs(inp.deltaMouseX() - 10.0f) < 1e-4f &&
+                  std::fabs(inp.deltaMouseY() - 10.0f) < 1e-4f,
+              "tras los frames de gracia InputScripts acumula delta normal");
+    }
+
+    // API v15 (fijarEtiqueta, rigidBodyFijarActivo/EstaActivo) + Servicios v30 (raycastIgnorando).
+    {
+        const auto* api = MotorScript::tablaApi();
+        const auto* srv = MotorScript::tablaServicios();
+        CHECK(api && api->version >= 15 && srv && srv->version >= 30,
+              "tablaApi v15 y tablaServicios v30 presentes");
+        GameObject origenObj, blancoObj;
+        origenObj.getComponent<Transform>()->setTranslatef(0.0f, 1.0f, 0.0f);
+        blancoObj.getComponent<Transform>()->setTranslatef(0.0f, 1.0f, -5.0f);
+        auto col1 = std::make_unique<CubeCollider>(0.5f, origenObj.getComponent<Transform>(), &origenObj);
+        Collider* pCol1 = col1.get();
+        origenObj.addComponent(std::move(col1));
+        auto rb1 = std::make_unique<RigidBody>(pCol1, 0.0f);
+        RigidBody* pRb1 = rb1.get();
+        origenObj.addComponent(std::move(rb1));
+
+        auto col2 = std::make_unique<CubeCollider>(0.5f, blancoObj.getComponent<Transform>(), &blancoObj);
+        Collider* pCol2 = col2.get();
+        blancoObj.addComponent(std::move(col2));
+        auto rb2 = std::make_unique<RigidBody>(pCol2, 0.0f);
+        RigidBody* pRb2 = rb2.get();
+        blancoObj.addComponent(std::move(rb2));
+
+        api->fijarEtiqueta(&blancoObj, "EnemigoMuerto");
+        CHECK(std::string(api->etiqueta(&blancoObj)) == "EnemigoMuerto",
+              "api->fijarEtiqueta actualiza la etiqueta del objeto");
+        CHECK(api->rigidBodyEstaActivo(&blancoObj), "rigidBodyEstaActivo inicia en true");
+        CHECK(api->rigidBodyFijarActivo(&blancoObj, false) && !api->rigidBodyEstaActivo(&blancoObj),
+              "rigidBodyFijarActivo desactiva el cuerpo");
+        CHECK(api->rigidBodyFijarActivo(&blancoObj, true) && api->rigidBodyEstaActivo(&blancoObj),
+              "rigidBodyFijarActivo reactiva el cuerpo");
+
+        BulletPhysicsAdapter fisica;
+        fisica.addRigidBody(pRb1);
+        fisica.addRigidBody(pRb2);
+        const ResultadoRaycast r = fisica.raycastIgnorando(
+            0.0f, 1.0f, 0.0f, 0.0f, 0.0f, -1.0f, 20.0f, 0xFFFFFFFFu, &origenObj);
+        CHECK(r.impacto && r.collider == pCol2 && r.distancia > 4.0f && r.distancia < 5.0f,
+              "raycastIgnorando ignora el collider propio y golpea el objetivo detras");
+        fisica.removeRigidBody(pRb2);
+        fisica.removeRigidBody(pRb1);
+    }
+
+    // Bug 1: SceneRegistry::reparent(..., preservarPoseMundial = false) conserva local.
+    {
+        SceneRegistry reg;
+        GameObject* root = reg.getRoot();
+        GameObject* padre = reg.createObject(GameObjectFactory::createSimpleObject(root, "Padre"), root);
+        GameObject* hijo = reg.createObject(GameObjectFactory::createSimpleObject(root, "Hijo"), root);
+        padre->getComponent<Transform>()->setTranslatef(10.0f, 0.0f, -5.0f);
+        hijo->getComponent<Transform>()->setTranslatef(0.0f, 1.0f, 0.0f);
+        CHECK(reg.reparent(hijo, padre, false), "reparent con preservarPoseMundial=false retorna true");
+        const float* loc = hijo->getComponent<Transform>()->getTranslatef();
+        const float* glo = hijo->getGlobalTransform()->getTranslatef();
+        CHECK(std::fabs(loc[0]) < 1e-4f && std::fabs(loc[1] - 1.0f) < 1e-4f && std::fabs(loc[2]) < 1e-4f &&
+                  std::fabs(glo[0] - 10.0f) < 1e-4f && std::fabs(glo[2] + 5.0f) < 1e-4f,
+              "reparent(false) mantiene local [0,1,0] y global [10,1,-5]");
+    }
+
+    // Bug 3: RigidBody estatico rotado por script actualiza broadphase AABB al instante.
+    {
+        const auto* api = MotorScript::tablaApi();
+        GameObject puerta;
+        puerta.getComponent<Transform>()->setTranslatef(0.0f, 1.0f, -3.0f);
+        auto col = std::make_unique<CubeCollider>(0.5f, puerta.getComponent<Transform>(), &puerta);
+        col->setHalfExtents(1.5f, 1.0f, 0.1f);
+        col->getTransform()->setTranslatef(1.5f, 0.0f, 0.0f);  // Hoja desde X=0..3 sobre bisagra en X=0
+        Collider* pCol = col.get();
+        puerta.addComponent(std::move(col));
+        auto rb = std::make_unique<RigidBody>(pCol, 0.0f);
+        RigidBody* pRb = rb.get();
+        puerta.addComponent(std::move(rb));
+
+        BulletPhysicsAdapter fisica;
+        fisica.addRigidBody(pRb);
+        const ResultadoRaycast rCerrada = fisica.raycast(2.0f, 1.0f, 0.0f, 0.0f, 0.0f, -1.0f, 10.0f, 0xFFFFFFFFu);
+        CHECK(rCerrada.impacto && rCerrada.collider == pCol,
+              "puerta cerrada bloquea raycast en X=2");
+        // Abrir 90 grados sobre bisagra Y: la hoja pasa a Z=-3..-6 en X=0
+        api->fijarRotacionEjes(&puerta, 1.5707963f, 0.0f, 1.0f, 0.0f);
+        const ResultadoRaycast rAbierta = fisica.raycast(2.0f, 1.0f, 0.0f, 0.0f, 0.0f, -1.0f, 10.0f, 0xFFFFFFFFu);
+        const ResultadoRaycast rNuevaPos = fisica.raycast(-2.0f, 1.0f, -5.0f, 1.0f, 0.0f, 0.0f, 10.0f, 0xFFFFFFFFu);
+        CHECK(!rAbierta.impacto && rNuevaPos.impacto && rNuevaPos.collider == pCol,
+              "tras rotar puerta estatica 90° updateSingleAabb libera paso viejo y bloquea nueva pose");
+        fisica.removeRigidBody(pRb);
+    }
+
+    // Mejora 7 + 9: SocketHueso + API v16 (posicionGlobal, adelanteGlobal, emisorFijarDireccion).
+    {
+        const auto* api = MotorScript::tablaApi();
+        CHECK(api && api->version >= 16 && MotorScript::versionRuntimeScript >= 39,
+              "API v16 y versionRuntimeScript >= 39");
+        GameObject personaje, arma;
+        personaje.getComponent<Transform>()->setTranslatef(4.0f, 0.0f, 2.0f);
+        auto anim = std::make_unique<AnimadorEsqueletico>();
+        AnimadorEsqueletico* pAnim = anim.get();
+        personaje.addComponent(std::move(anim));
+
+        DatosEsqueleto esq;
+        Hueso h;
+        h.nombre = "mano_der";
+        h.offsetMatrix = glm::mat4(1.0f);
+        esq.huesos.push_back(h);
+        esq.mapaHuesos["mano_der"] = 0;
+        NodoEsqueleto nodo;
+        nodo.nombre = "mano_der";
+        nodo.indicePadre = -1;
+        nodo.indiceHueso = 0;
+        nodo.transformLocal = glm::translate(glm::mat4(1.0f), glm::vec3(0.5f, 1.4f, -0.3f));
+        esq.nodos.push_back(nodo);
+        pAnim->evaluar(esq, 0.0f);
+
+        arma.setParentEntity(&personaje);
+        auto sock = std::make_unique<SocketHueso>();
+        sock->setNombreHueso("mano_der");
+        arma.addComponent(std::move(sock));
+        arma.getComponent<Transform>()->setTranslatef(0.0f, 0.1f, 0.0f);
+
+        CHECK(std::fabs(api->posicionGlobalX(&arma) - 4.5f) < 1e-3f &&
+                  std::fabs(api->posicionGlobalY(&arma) - 1.5f) < 1e-3f &&
+                  std::fabs(api->posicionGlobalZ(&arma) - 1.7f) < 1e-3f,
+              "SocketHueso + posicionGlobalX/Y/Z siguen la pose exacta del hueso padre");
+
+        float bx = 0, by = 0, bz = 0;
+        CHECK(api->esqueletoPosicionHueso(&personaje, "mano_der", &bx, &by, &bz) &&
+                  std::fabs(bx - 4.5f) < 1e-3f && std::fabs(by - 1.4f) < 1e-3f,
+              "esqueletoPosicionHueso devuelve posicion mundial del hueso");
+
+        auto em = std::make_unique<EmisorParticulas>();
+        EmisorParticulas* pEm = em.get();
+        arma.addComponent(std::move(em));
+        CHECK(api->emisorFijarDireccion(&arma, 3.0f, 0.0f, 4.0f) &&
+                  std::fabs(pEm->parametros().direccion[0] - 0.6f) < 1e-4f &&
+                  std::fabs(pEm->parametros().direccion[2] - 0.8f) < 1e-4f,
+              "emisorFijarDireccion normaliza y actualiza direccion del emisor");
+    }
+
+    // Mejora 8: Hitboxes compuestas por hijos (btCompoundShape reporta sub-collider exacto).
+    {
+        GameObject enemigo, hitboxCabeza;
+        enemigo.getComponent<Transform>()->setTranslatef(0.0f, 0.0f, -6.0f);
+        auto colTorso = std::make_unique<CubeCollider>(0.5f, enemigo.getComponent<Transform>(), &enemigo);
+        colTorso->setHalfExtents(0.4f, 0.5f, 0.3f);
+        colTorso->getTransform()->setTranslatef(0.0f, 0.9f, 0.0f);
+        Collider* pTorso = colTorso.get();
+        enemigo.addComponent(std::move(colTorso));
+
+        hitboxCabeza.setParentEntity(&enemigo);
+        hitboxCabeza.getComponent<Transform>()->setTranslatef(0.0f, 1.75f, 0.0f);
+        auto colCab = std::make_unique<CubeCollider>(0.25f, hitboxCabeza.getComponent<Transform>(), &hitboxCabeza);
+        colCab->setHalfExtents(0.22f, 0.22f, 0.22f);
+        Collider* pCabeza = colCab.get();
+        hitboxCabeza.addComponent(std::move(colCab));
+
+        auto rb = std::make_unique<RigidBody>(pTorso, 0.0f);
+        RigidBody* pRb = rb.get();
+        enemigo.addComponent(std::move(rb));
+        CHECK(pRb->esCompuesto(), "RigidBody detecta hitboxes hijas y crea btCompoundShape");
+
+        BulletPhysicsAdapter fisica;
+        fisica.addRigidBody(pRb);
+        const ResultadoRaycast rCab = fisica.raycast(0.0f, 1.75f, 0.0f, 0.0f, 0.0f, -1.0f, 15.0f, 0xFFFFFFFFu);
+        const ResultadoRaycast rTor = fisica.raycast(0.0f, 0.90f, 0.0f, 0.0f, 0.0f, -1.0f, 15.0f, 0xFFFFFFFFu);
+        CHECK(rCab.impacto && rCab.collider == pCabeza &&
+                  rTor.impacto && rTor.collider == pTorso,
+              "raycast sobre btCompoundShape distingue Hitbox_Cabeza y Torso exactos");
+        fisica.removeRigidBody(pRb);
+    }
+
+    // Mejora 6: NavGrid2D rodea un muro en U con A* + string-pulling.
+    {
+        NavGrid2D nav;
+        const int W = 9, H = 9;
+        std::vector<std::uint8_t> grid(static_cast<std::size_t>(W * H), NavGrid2D::Libre);
+        // Muro vertical en x=4, z=1..7 bloqueando linea directa de (1,4) a (7,4)
+        for (int z = 1; z <= 7; ++z) grid[static_cast<std::size_t>(z * W + 4)] = NavGrid2D::Bloqueada;
+        nav.configurarManual(0.0f, 0.0f, 1.0f, W, H, grid, 0.0f);
+        std::vector<std::array<float, 3>> ruta;
+        const int n = nav.buscarCamino(1.5f, 0.0f, 4.5f, 7.5f, 0.0f, 4.5f, ruta, 32);
+        CHECK(n >= 2 && std::fabs(ruta.back()[0] - 7.5f) < 0.6f && std::fabs(ruta.back()[2] - 4.5f) < 0.6f,
+              "NavGrid2D encuentra ruta valida rodeando muro vertical");
+    }
+
+    // Prioridad de render en Model (v3 retrocompatible para desempatar solapamientos).
+    {
+        CarpetaCanvas dir("model_render_priority_v3");
+        {
+            SceneRegistry reg;
+            EventBus ev;
+            AssetManager assets;
+            EditorController editor(&reg, nullptr, &ev, &assets);
+            SceneSerializer ser(&reg, &editor, &assets);
+            GameObject* a = crearHijo(editor, reg.getRoot(), "MallaPrioritaria");
+            auto ma = std::make_unique<Model>();
+            ma->setPrioridadRender(5);
+            a->addComponent(std::move(ma));
+            GameObject* b = crearHijo(editor, reg.getRoot(), "MallaFondo");
+            auto mb = std::make_unique<Model>();
+            mb->setPrioridadRender(-20); // clamp a -8
+            b->addComponent(std::move(mb));
+            ser.save(dir.prefijo);
+        }
+        {
+            SceneRegistry reg;
+            EventBus ev;
+            AssetManager assets;
+            EditorController editor(&reg, nullptr, &ev, &assets);
+            SceneSerializer ser(&reg, &editor, &assets);
+            ser.load(dir.pathTxt, dir.semiPath);
+            GameObject* a = buscarPorNombre(reg.getRoot(), "MallaPrioritaria");
+            GameObject* b = buscarPorNombre(reg.getRoot(), "MallaFondo");
+            Model* ma = a ? a->getComponent<Model>() : nullptr;
+            Model* mb = b ? b->getComponent<Model>() : nullptr;
+            CHECK(ma && ma->prioridadRender() == 5 && mb && mb->prioridadRender() == -8,
+                  "Model serializa/deserializa prioridadRender (-8..+8) en v3 con clamp");
+        }
+    }
+
+    // Regresion: RigidBody escalado con offset de CubeCollider no debe derivar
+    // ni elevarse al sincronizar ida y vuelta (estatico y dinamico).
+    {
+        GameObject plato;
+        plato.getComponent<Transform>()->setTranslatef(5.0f, 0.0f, -2.0f);
+        plato.getComponent<Transform>()->setScalef(1.5f, 1.5f, 1.5f);
+        auto col = std::make_unique<CubeCollider>(0.3f, plato.getComponent<Transform>(), &plato);
+        col->setHalfExtents(0.24f, 0.26f, 0.03f);
+        col->getTransform()->setTranslatef(0.0f, 0.30f, 0.0f);
+        Collider* pCol = col.get();
+        plato.addComponent(std::move(col));
+        auto rb = std::make_unique<RigidBody>(pCol, 0.0f);
+        RigidBody* pRb = rb.get();
+        plato.addComponent(std::move(rb));
+        pRb->setActivo(true);
+        pRb->setDuenoActivo(true);
+        for (int i = 0; i < 10; ++i) {
+            plato.getComponent<Transform>()->setRotatef(-8.0f * static_cast<float>(i), 1.0f, 0.0f, 0.0f);
+            pRb->syncGameObjectToPhysics(false);
+            pRb->syncPhysicsToGameObject();
+        }
+        CHECK(std::fabs(plato.getComponent<Transform>()->getTranslatef()[1]) < 1e-4f,
+              "RigidBody estatico escalado con offset mantiene Y=0 al rotar repetidamente");
+
+        // Dinamico escalado con offset: ida y vuelta exacta sin deriva
+        pRb->fijarMasa(1.0f);
+        plato.getComponent<Transform>()->setTranslatef(5.0f, 2.0f, -2.0f);
+        plato.getComponent<Transform>()->setRotatef(35.0f, 1.0f, 0.0f, 0.0f);
+        pRb->syncGameObjectToPhysics(true);
+        pRb->syncPhysicsToGameObject();
+        const float* posFin = plato.getComponent<Transform>()->getTranslatef();
+        CHECK(std::fabs(posFin[0] - 5.0f) < 1e-3f &&
+                  std::fabs(posFin[1] - 2.0f) < 1e-3f &&
+                  std::fabs(posFin[2] + 2.0f) < 1e-3f,
+              "RigidBody dinamico escalado con offset conserva posicion exacta en syncPhysicsToGameObject");
+    }
+
+    // ApiScriptGameObject v17: modeloBoundsLocal + dinamica 3D nativa de RigidBody + setCollider
+    {
+        const auto* api = MotorScript::tablaApi();
+        CHECK(api && api->version >= 17 && api->modeloBoundsLocal &&
+                  api->rigidBodyAplicarImpulso && api->rigidBodyAplicarImpulsoEnPunto &&
+                  api->rigidBodyAplicarTorque && api->rigidBodyFijarVelocidadLineal &&
+                  api->rigidBodyObtenerVelocidadLineal && api->rigidBodyFijarVelocidadAngular &&
+                  api->rigidBodyObtenerVelocidadAngular,
+              "tablaApi v17 expone modeloBoundsLocal y dinamica 3D de RigidBody");
+
+        GameObject prop;
+        prop.getComponent<Transform>()->setTranslatef(1.0f, 2.0f, 3.0f);
+        float mnx = 0, mny = 0, mnz = 0, mxx = 0, mxy = 0, mxz = 0;
+        CHECK(!api->modeloBoundsLocal(&prop, &mnx, &mny, &mnz, &mxx, &mxy, &mxz),
+              "modeloBoundsLocal devuelve false si el objeto no tiene Model");
+
+        auto col1 = std::make_unique<CubeCollider>(0.5f, prop.getComponent<Transform>(), &prop);
+        Collider* pCol1 = col1.get();
+        prop.addComponent(std::move(col1));
+        auto rb = std::make_unique<RigidBody>(pCol1, 0.0f);
+        RigidBody* pRb = rb.get();
+        prop.addComponent(std::move(rb));
+        pRb->setActivo(true);
+        pRb->setDuenoActivo(true);
+
+        // Estatico (masa == 0) rechaza impulsos y velocidades
+        CHECK(!api->rigidBodyAplicarImpulso(&prop, 0.0f, 5.0f, 0.0f) &&
+                  !api->rigidBodyFijarVelocidadLineal(&prop, 1.0f, 0.0f, 0.0f),
+              "RigidBody estatico (masa=0) rechaza impulsos y velocidades");
+
+        // Dinamico: impulso central, impulso descentrado en punto mundial, torque y velocidades
+        pRb->fijarMasa(2.0f);
+        CHECK(!api->rigidBodyAplicarImpulso(&prop, std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f),
+              "rigidBodyAplicarImpulso rechaza NaN");
+        CHECK(api->rigidBodyAplicarImpulso(&prop, 4.0f, 0.0f, -2.0f),
+              "rigidBodyAplicarImpulso aplica impulso central en cuerpo dinamico");
+        float vx = 0, vy = 0, vz = 0;
+        CHECK(api->rigidBodyObtenerVelocidadLineal(&prop, &vx, &vy, &vz) &&
+                  std::fabs(vx - 2.0f) < 1e-3f && std::fabs(vz + 1.0f) < 1e-3f,
+              "impulso central (4,0,-2) sobre masa=2 produce v=(2,0,-1)");
+
+        // Impulso en punto descentrado (+0.4 en Y sobre centro de masa) genera giro angular en X
+        CHECK(api->rigidBodyFijarVelocidadLineal(&prop, 0.0f, 0.0f, 0.0f) &&
+                  api->rigidBodyFijarVelocidadAngular(&prop, 0.0f, 0.0f, 0.0f),
+              "fijarVelocidadLineal/Angular resetea el cuerpo");
+        CHECK(api->rigidBodyAplicarImpulsoEnPunto(&prop, 0.0f, 0.0f, -3.0f, 1.0f, 2.4f, 3.0f),
+              "rigidBodyAplicarImpulsoEnPunto acepta punto mundial");
+        float wx = 0, wy = 0, wz = 0;
+        CHECK(api->rigidBodyObtenerVelocidadAngular(&prop, &wx, &wy, &wz) && wx < -0.1f,
+              "impulso -Z arriba del centro de masa induce rotacion angular negativa en X");
+
+        CHECK(api->rigidBodyAplicarTorque(&prop, 0.0f, 2.0f, 0.0f) &&
+                  api->rigidBodyObtenerVelocidadAngular(&prop, &wx, &wy, &wz) && wy > 0.1f,
+              "rigidBodyAplicarTorque induce velocidad angular en Y");
+
+        // setCollider seguro
+        auto col2 = std::make_unique<EsfereCollider>(0.4f, prop.getComponent<Transform>(), &prop);
+        Collider* pCol2 = col2.get();
+        pRb->detachCollider();
+        prop.deleteComponent(pCol1);
+        prop.addComponent(std::move(col2));
+        pRb->setCollider(pCol2);
+        CHECK(pRb->getCollider() == pCol2 && pRb->getRigidBody() != nullptr,
+              "RigidBody::setCollider reconecta el cuerpo fisico tras reemplazar collider");
+    }
+
+    // A1: Cache de Entity::getGlobalTransform() + atajo padre identidad + invalidacion por mutacion directa
+    {
+        auto padre = GameObjectFactory::createSimpleObject(nullptr, "PadreCache");
+        auto hijo = GameObjectFactory::createSimpleObject(nullptr, "HijoCache");
+        hijo->setParentEntity(padre.get());
+        Transform* tPadre = padre->getComponent<Transform>();
+        Transform* tHijo = hijo->getComponent<Transform>();
+        tHijo->setTranslatef(2.0f, 3.0f, -1.0f);
+
+        // Con padre en identidad, el atajo O(1) devuelve directamente el Transform local.
+        Transform* g0 = hijo->getGlobalTransform();
+        CHECK(g0 == tHijo && std::fabs(g0->getTranslatef()[0] - 2.0f) < 1e-5f,
+              "getGlobalTransform aplica atajo O(1) cuando el padre esta en identidad");
+
+        // Mover padre: calcula global y cachea.
+        tPadre->setTranslatef(10.0f, 0.0f, 5.0f);
+        Transform* g1 = hijo->getGlobalTransform();
+        Transform* g2 = hijo->getGlobalTransform();
+        CHECK(g1 != tHijo && g1 == g2 &&
+                  std::fabs(g1->getTranslatef()[0] - 12.0f) < 1e-4f &&
+                  std::fabs(g1->getTranslatef()[2] - 4.0f) < 1e-4f,
+              "getGlobalTransform calcula y reutiliza cache cuando padre y local no cambiaron");
+
+        // Mutacion directa sobre el array crudo (getTranslatef()[0] = ...): debe invalidar!
+        tHijo->getTranslatef()[0] = 6.0f;
+        Transform* g3 = hijo->getGlobalTransform();
+        CHECK(std::fabs(g3->getTranslatef()[0] - 16.0f) < 1e-4f,
+              "getGlobalTransform detecta mutacion directa en getTranslatef() del hijo");
+
+        // Mutacion directa del padre: tambien debe invalidar!
+        tPadre->getTranslatef()[2] = -2.0f;
+        Transform* g4 = hijo->getGlobalTransform();
+        CHECK(std::fabs(g4->getTranslatef()[2] + 3.0f) < 1e-4f,
+              "getGlobalTransform detecta mutacion directa en getTranslatef() del padre");
+    }
+
+    // A3: Indice O(1) por etiqueta en SceneRegistry (alta, cambio dinamico de tag, borrado y clear)
+    {
+        SceneRegistry reg;
+        GameObject* raiz = reg.getRoot();
+        GameObject* e1 = reg.createObject(GameObjectFactory::createSimpleObject(raiz, "E1"), raiz);
+        GameObject* e2 = reg.createObject(GameObjectFactory::createSimpleObject(raiz, "E2"), raiz);
+        GameObject* p1 = reg.createObject(GameObjectFactory::createSimpleObject(raiz, "P1"), raiz);
+        e1->setTag("Enemigo");
+        e2->setTag("Enemigo");
+        p1->setTag("Puerta");
+
+        CHECK(reg.obtenerObjetosPorEtiqueta("Enemigo").size() == 2 &&
+                  reg.obtenerObjetosPorEtiqueta("Puerta").size() == 1 &&
+                  reg.obtenerObjetosPorEtiqueta("Inexistente").empty(),
+              "SceneRegistry::obtenerObjetosPorEtiqueta devuelve conjuntos exactos tras setTag");
+
+        // Cambio dinamico de etiqueta invalida el indice automaticamente.
+        e2->setTag("Aliado");
+        CHECK(reg.obtenerObjetosPorEtiqueta("Enemigo").size() == 1 &&
+                  reg.obtenerObjetosPorEtiqueta("Aliado").size() == 1,
+              "SceneRegistry invalida el indice por etiqueta tras setTag dinamico");
+
+        // Borrado actualiza el indice sin punteros colgantes.
+        reg.deleteObject(e1);
+        CHECK(reg.obtenerObjetosPorEtiqueta("Enemigo").empty(),
+              "SceneRegistry actualiza el indice por etiqueta tras deleteObject");
+
+        reg.clear();
+        CHECK(reg.obtenerObjetosPorEtiqueta("Puerta").empty() &&
+                  reg.obtenerObjetosPorEtiqueta("Aliado").empty(),
+              "SceneRegistry::clear vacia el indice por etiqueta");
+    }
+
+    // Regresion: reemplazar un Collider en un objeto con RigidBody y guardar/recargar
+    // debe serializar RigidBody despues del nuevo Collider para que no se pierda al cargar.
+    {
+        CarpetaCanvas dir("rigidbody_despues_de_collider");
+        {
+            SceneRegistry reg;
+            EventBus ev;
+            AssetManager assets;
+            EditorController editor(&reg, nullptr, &ev, &assets);
+            SceneSerializer ser(&reg, &editor, &assets);
+            GameObject* obj = crearHijo(editor, reg.getRoot(), "CajaConRb");
+            auto col1 = std::make_unique<CubeCollider>(0.5f, obj->getComponent<Transform>(), obj);
+            Collider* pCol1 = col1.get();
+            obj->addComponent(std::move(col1));
+            auto rb = std::make_unique<RigidBody>(pCol1, 0.0f);
+            RigidBody* pRb = rb.get();
+            obj->addComponent(std::move(rb));
+            // Reemplazar collider: ahora RigidBody queda ANTES que col2 en la lista!
+            pRb->detachCollider();
+            obj->deleteComponent(pCol1);
+            auto col2 = std::make_unique<EsfereCollider>(0.75f, obj->getComponent<Transform>(), obj);
+            Collider* pCol2 = col2.get();
+            obj->addComponent(std::move(col2));
+            pRb->setCollider(pCol2);
+            ser.save(dir.prefijo);
+        }
+        {
+            SceneRegistry reg;
+            EventBus ev;
+            AssetManager assets;
+            EditorController editor(&reg, nullptr, &ev, &assets);
+            SceneSerializer ser(&reg, &editor, &assets);
+            ser.load(dir.pathTxt, dir.semiPath);
+            GameObject* obj = buscarPorNombre(reg.getRoot(), "CajaConRb");
+            auto* col = obj ? obj->getComponent<EsfereCollider>() : nullptr;
+            auto* rb = obj ? obj->getComponent<RigidBody>() : nullptr;
+            CHECK(obj && col != nullptr && rb != nullptr && rb->getCollider() == col,
+                  "RigidBody sobrevive al guardado/recarga tras reemplazar su Collider previo");
+        }
     }
 }

@@ -35,6 +35,10 @@ void OpenGL3Backend::clearScreen(const float color[3]) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
+void OpenGL3Backend::clearDepth() {
+    glClear(GL_DEPTH_BUFFER_BIT);
+}
+
 void OpenGL3Backend::applyBaseState() {
     // Estado del contexto recien creado: solo lo que el pipeline moderno
     // necesita (profundidad y multisample del framebuffer de la ventana).
@@ -186,6 +190,15 @@ void OpenGL3Backend::setDepthTestEnabled(bool enabled) {
 
 void OpenGL3Backend::setDepthMask(bool enabled) {
     glDepthMask(enabled ? GL_TRUE : GL_FALSE);
+}
+
+void OpenGL3Backend::setPolygonOffset(bool enabled, float factor, float units) {
+    if (enabled) {
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(factor, units);
+    } else {
+        glDisable(GL_POLYGON_OFFSET_FILL);
+    }
 }
 
 void OpenGL3Backend::setDepthFunc(DepthFunc func) {

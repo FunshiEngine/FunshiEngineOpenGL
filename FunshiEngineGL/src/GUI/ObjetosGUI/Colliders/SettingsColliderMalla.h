@@ -32,6 +32,7 @@ protected:
     bool editandoRadio_ = false;
     EditorController* editor = nullptr;
     void aplicarRadio(float nuevo, float anterior);
+    void aplicarConcava(bool nuevo, bool anterior);
 public:
     explicit SettingsColliderMalla(GameObject* objeto);
     ~SettingsColliderMalla();

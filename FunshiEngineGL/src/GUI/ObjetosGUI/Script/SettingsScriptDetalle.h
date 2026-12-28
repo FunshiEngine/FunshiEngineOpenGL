@@ -43,7 +43,8 @@ namespace {
 
 bool editarReferenciaObjeto(std::string& nombre);
 bool editarReferenciaComponente(std::string& nombre, const std::string& tipo);
-bool editarScalar(ReflejoScripts::ValorCampo& valor);
+bool editarScalar(ReflejoScripts::ValorCampo& valor,
+                  const ReflejoScripts::DefCampo* def = nullptr);
 // Etiqueta de un elemento de lista: indice y boton para quitarlo. Devuelve
 // true si se apreto el boton; deja el cursor en la columna del valor.
 bool etiquetaElemento(int indice);

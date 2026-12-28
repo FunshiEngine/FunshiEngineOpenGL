@@ -18,6 +18,10 @@
 */
 #include "ScriptGameObjectDetalle.h"
 #include "../Diagnosticos/RegistroDiagnosticos.h"
+#include "../Objetos/Componentes/Efectos/SocketHueso.h"
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <glm/gtc/type_ptr.hpp>
 
 namespace MotorScript {
 
@@ -67,27 +71,76 @@ Transform* transformDe(void* objeto) {
     return o ? o->getComponent<Transform>() : nullptr;
 }
 
+void sincronizarFisicaSubarbol(Entity* raiz) {
+    if (!raiz) return;
+    if (RigidBody* body = raiz->getComponent<RigidBody>()) {
+        body->syncGameObjectToPhysics(false);
+    }
+    for (Entity* hijo : raiz->getChildEntities()) {
+        sincronizarFisicaSubarbol(hijo);
+    }
+}
+
 void fijarPosicion(void* objeto, float x, float y, float z) {
     if (Transform* t = transformDe(objeto)) t->setTranslatef(x, y, z);
-    GameObject* owner = static_cast<GameObject*>(objeto);
-    if (owner) {
-        if (RigidBody* body = owner->getComponent<RigidBody>())
-            body->syncGameObjectToPhysics(false);
-    }
+    if (GameObject* owner = static_cast<GameObject*>(objeto))
+        sincronizarFisicaSubarbol(owner);
 }
 
 void fijarEscala(void* objeto, float x, float y, float z) {
     if (Transform* t = transformDe(objeto)) t->setScalef(x, y, z);
+    if (GameObject* owner = static_cast<GameObject*>(objeto))
+        sincronizarFisicaSubarbol(owner);
 }
 
 void fijarRotacionEjes(void* objeto, float angulo, float x, float y, float z) {
     if (Transform* t = transformDe(objeto))
         t->setRotatef(angulo * 57.29577951308232f, x, y, z);
-    GameObject* owner = static_cast<GameObject*>(objeto);
-    if (owner) {
-        if (RigidBody* body = owner->getComponent<RigidBody>())
-            body->syncGameObjectToPhysics(false);
+    if (GameObject* owner = static_cast<GameObject*>(objeto))
+        sincronizarFisicaSubarbol(owner);
+}
+
+void fijarRotacionCuaternionObjeto(void* objeto, float x, float y, float z,
+                                   float w) {
+    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) ||
+        !std::isfinite(w)) {
+        return;
     }
+    const float norma = std::sqrt(x * x + y * y + z * z + w * w);
+    if (norma < 1e-6f) {
+        fijarRotacionEjes(objeto, 0.0f, 0.0f, 1.0f, 0.0f);
+        return;
+    }
+    x /= norma;
+    y /= norma;
+    z /= norma;
+    w /= norma;
+    if (w < -1.0f) w = -1.0f;
+    if (w > 1.0f) w = 1.0f;
+    const float angulo = 2.0f * std::acos(w);
+    const float s = std::sqrt(std::max(0.0f, 1.0f - w * w));
+    if (s < 1e-5f || angulo < 1e-5f) {
+        fijarRotacionEjes(objeto, 0.0f, 0.0f, 1.0f, 0.0f);
+    } else {
+        fijarRotacionEjes(objeto, angulo, x / s, y / s, z / s);
+    }
+}
+
+void fijarRotacionEulerObjeto(void* objeto, float pitchRad, float yawRad,
+                              float rollRad) {
+    if (!std::isfinite(pitchRad) || !std::isfinite(yawRad) ||
+        !std::isfinite(rollRad)) {
+        return;
+    }
+    const float cp = std::cos(pitchRad * 0.5f), sp = std::sin(pitchRad * 0.5f);
+    const float cy = std::cos(yawRad * 0.5f), sy = std::sin(yawRad * 0.5f);
+    const float cr = std::cos(rollRad * 0.5f), sr = std::sin(rollRad * 0.5f);
+    // Orden intrinseco Y-X-Z: q = qYaw * qPitch * qRoll
+    const float w = cy * cp * cr + sy * sp * sr;
+    const float x = cy * sp * cr + sy * cp * sr;
+    const float y = sy * cp * cr - cy * sp * sr;
+    const float z = cy * cp * sr - sy * sp * cr;
+    fijarRotacionCuaternionObjeto(objeto, x, y, z, w);
 }
 
 bool fijarVelocidadHorizontal(void* objeto, float x, float z) {
@@ -244,7 +297,7 @@ bool emisorEmitirRafagaObjeto(void* objeto, int cantidad) {
     Transform* global = owner->getGlobalTransform();
     if (!global) return false;
     return emisor->emitirRafaga(*g_particulas, global->getTranslatef(),
-                                cantidad) > 0;
+                                cantidad, global->getRotatef()) > 0;
 }
 
 Animador2D* animador2DDe(void* objeto) {
@@ -436,6 +489,95 @@ float camaraObtenerFovObjeto(const void* objeto) {
     if (!o) return 45.0f;
     CameraComponent* cam = const_cast<GameObject*>(o)->getComponent<CameraComponent>();
     return cam ? cam->getFov() : 45.0f;
+}
+
+bool camaraFijarNearPlaneObjeto(void* objeto, float nearPlane) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !std::isfinite(nearPlane)) return false;
+    CameraComponent* cam = o->getComponent<CameraComponent>();
+    if (!cam) return false;
+    if (nearPlane < 0.001f) nearPlane = 0.001f;
+    if (nearPlane > 50.0f) nearPlane = 50.0f;
+    cam->setNearPlane(nearPlane);
+    return true;
+}
+
+float camaraObtenerNearPlaneObjeto(const void* objeto) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o) return 0.1f;
+    CameraComponent* cam = const_cast<GameObject*>(o)->getComponent<CameraComponent>();
+    return cam ? cam->getNearPlane() : 0.1f;
+}
+
+bool modeloFijarCapaDibujoObjeto(void* objeto, int capa) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o) return false;
+    Model* modelo = o->getComponent<Model>();
+    if (!modelo) return false;
+    const int c = capa < 0 ? 0 : (capa > 2 ? 2 : capa);
+    modelo->setCapaDibujo(static_cast<std::uint8_t>(c));
+    return true;
+}
+
+int modeloObtenerCapaDibujoObjeto(const void* objeto) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o) return 0;
+    Model* modelo = const_cast<GameObject*>(o)->getComponent<Model>();
+    return modelo ? static_cast<int>(modelo->capaDibujo()) : 0;
+}
+
+bool camaraFijarNearPrimerPlanoObjeto(void* objeto, float nearPlane) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !std::isfinite(nearPlane)) return false;
+    CameraComponent* cam = o->getComponent<CameraComponent>();
+    if (!cam) return false;
+    cam->setNearPrimerPlano(nearPlane);
+    return true;
+}
+
+float camaraObtenerNearPrimerPlanoObjeto(const void* objeto) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o) return 0.005f;
+    CameraComponent* cam = const_cast<GameObject*>(o)->getComponent<CameraComponent>();
+    return cam ? cam->getNearPrimerPlano() : 0.005f;
+}
+
+bool camaraFijarFovPrimerPlanoObjeto(void* objeto, float fovGrados) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !std::isfinite(fovGrados)) return false;
+    CameraComponent* cam = o->getComponent<CameraComponent>();
+    if (!cam) return false;
+    cam->setFovPrimerPlano(fovGrados);
+    return true;
+}
+
+float camaraObtenerFovPrimerPlanoObjeto(const void* objeto) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o) return 60.0f;
+    CameraComponent* cam = const_cast<GameObject*>(o)->getComponent<CameraComponent>();
+    return cam ? cam->getFovPrimerPlano() : 60.0f;
+}
+
+void fijarEtiquetaObjeto(void* objeto, const char* etiqueta) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o) return;
+    o->setTag(etiqueta ? std::string(etiqueta) : std::string());
+}
+
+bool rigidBodyFijarActivoObjeto(void* objeto, bool activo) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o) return false;
+    RigidBody* rb = o->getComponent<RigidBody>();
+    if (!rb) return false;
+    rb->setActivo(activo);
+    return true;
+}
+
+bool rigidBodyEstaActivoObjeto(const void* objeto) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o) return false;
+    RigidBody* rb = const_cast<GameObject*>(o)->getComponent<RigidBody>();
+    return rb ? rb->estaActivo() : false;
 }
 
 bool materialRegionFijarDifusoObjeto(void* objeto, const char* region,
@@ -639,6 +781,150 @@ auto tablaApi_RotacionAngulo(const void* o) { return rotacionEje(const_cast<void
 auto tablaApi_RotacionEjeX(const void* o) { return rotacionEje(const_cast<void*>(o), 1); }
 auto tablaApi_RotacionEjeY(const void* o) { return rotacionEje(const_cast<void*>(o), 2); }
 auto tablaApi_RotacionEjeZ(const void* o) { return rotacionEje(const_cast<void*>(o), 3); }
+float posicionGlobalEje(const void* objeto, int eje) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o) return 0.0f;
+    Transform* global = const_cast<GameObject*>(o)->getGlobalTransform();
+    return global ? global->getTranslatef()[eje] : 0.0f;
+}
+
+float tablaApi_PosicionGlobalX(const void* o) { return posicionGlobalEje(o, 0); }
+float tablaApi_PosicionGlobalY(const void* o) { return posicionGlobalEje(o, 1); }
+float tablaApi_PosicionGlobalZ(const void* o) { return posicionGlobalEje(o, 2); }
+
+void adelanteGlobalObjeto(const void* objeto, float* outX, float* outY, float* outZ) {
+    float fx = 0.0f, fy = 0.0f, fz = -1.0f;
+    if (const GameObject* o = static_cast<const GameObject*>(objeto)) {
+        if (Transform* global = const_cast<GameObject*>(o)->getGlobalTransform()) {
+            float mArr[16];
+            buildMatrixFromTransform(global, mArr);
+            const glm::mat4 m = glm::make_mat4(mArr);
+            glm::vec3 fwd = glm::mat3(m) * glm::vec3(0.0f, 0.0f, -1.0f);
+            const float len = glm::length(fwd);
+            if (len > 1e-6f) {
+                fwd /= len;
+                fx = fwd.x; fy = fwd.y; fz = fwd.z;
+            }
+        }
+    }
+    if (outX) *outX = fx;
+    if (outY) *outY = fy;
+    if (outZ) *outZ = fz;
+}
+
+bool emisorFijarDireccionObjeto(void* objeto, float x, float y, float z) {
+    EmisorParticulas* emisor = emisorDe(objeto);
+    if (!emisor) return false;
+    emisor->setDireccion(x, y, z);
+    return true;
+}
+
+bool socketFijarHuesoObjeto(void* objeto, const char* nombreHueso) {
+    GameObject* owner = static_cast<GameObject*>(objeto);
+    if (!owner) return false;
+    SocketHueso* socket = owner->getComponent<SocketHueso>();
+    if (!socket) return false;
+    socket->setNombreHueso(nombreHueso ? nombreHueso : "");
+    return true;
+}
+
+bool esqueletoPosicionHuesoObjeto(const void* objeto, const char* nombreHueso,
+                                  float* outX, float* outY, float* outZ) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o || !nombreHueso || !nombreHueso[0]) return false;
+    GameObject* mut = const_cast<GameObject*>(o);
+    AnimadorEsqueletico* anim = mut->getComponent<AnimadorEsqueletico>();
+    if (!anim) return false;
+    glm::mat4 mHueso(1.0f);
+    if (!anim->obtenerMatrizHueso(nombreHueso, mHueso)) return false;
+    glm::mat4 mMundo(1.0f);
+    if (Transform* global = mut->getGlobalTransform()) {
+        float mArr[16];
+        buildMatrixFromTransform(global, mArr);
+        mMundo = glm::make_mat4(mArr);
+    }
+    const glm::vec4 pos = mMundo * (mHueso * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
+    if (outX) *outX = pos.x;
+    if (outY) *outY = pos.y;
+    if (outZ) *outZ = pos.z;
+    return true;
+}
+
+bool esqueletoTransformHuesoObjeto(const void* objeto, const char* nombreHueso,
+                                   float* outPos3, float* outQuat4) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o || !nombreHueso || !nombreHueso[0]) return false;
+    GameObject* mut = const_cast<GameObject*>(o);
+    AnimadorEsqueletico* anim = mut->getComponent<AnimadorEsqueletico>();
+    if (!anim) return false;
+    glm::mat4 mHueso(1.0f);
+    if (!anim->obtenerMatrizHueso(nombreHueso, mHueso)) return false;
+    glm::mat4 mMundo(1.0f);
+    if (Transform* global = mut->getGlobalTransform()) {
+        float mArr[16];
+        buildMatrixFromTransform(global, mArr);
+        mMundo = glm::make_mat4(mArr);
+    }
+    const glm::mat4 mTotal = mMundo * mHueso;
+    if (outPos3) {
+        outPos3[0] = mTotal[3].x;
+        outPos3[1] = mTotal[3].y;
+        outPos3[2] = mTotal[3].z;
+    }
+    if (outQuat4) {
+        glm::vec3 c0(mTotal[0]);
+        glm::vec3 c1(mTotal[1]);
+        glm::vec3 c2(mTotal[2]);
+        const float l0 = glm::length(c0);
+        const float l1 = glm::length(c1);
+        const float l2 = glm::length(c2);
+        if (l0 > 1e-6f) c0 /= l0;
+        if (l1 > 1e-6f) c1 /= l1;
+        if (l2 > 1e-6f) c2 /= l2;
+        const glm::quat q = glm::normalize(glm::quat_cast(glm::mat3(c0, c1, c2)));
+        outQuat4[0] = q.x;
+        outQuat4[1] = q.y;
+        outQuat4[2] = q.z;
+        outQuat4[3] = q.w;
+    }
+    return true;
+}
+
+bool animadorFijarIgnorarRootMotionObjeto(void* objeto, bool ignorar) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o) return false;
+    AnimadorEsqueletico* anim = o->getComponent<AnimadorEsqueletico>();
+    if (!anim) return false;
+    anim->setIgnorarRootMotion(ignorar);
+    return true;
+}
+
+bool animadorIgnoraRootMotionObjeto(const void* objeto) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o) return false;
+    const AnimadorEsqueletico* anim =
+        const_cast<GameObject*>(o)->getComponent<AnimadorEsqueletico>();
+    return anim && anim->ignorarRootMotion();
+}
+
+bool animadorFijarHuesosOcultosObjeto(void* objeto, const char* listaComas) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o) return false;
+    AnimadorEsqueletico* anim = o->getComponent<AnimadorEsqueletico>();
+    if (!anim) return false;
+    anim->setHuesosOcultos(listaComas ? std::string(listaComas) : std::string());
+    return true;
+}
+
+bool animadorFijarOcultarHuesosEnSombrasObjeto(void* objeto, bool ocultar) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o) return false;
+    AnimadorEsqueletico* anim = o->getComponent<AnimadorEsqueletico>();
+    if (!anim) return false;
+    anim->setOcultarHuesosEnSombras(ocultar);
+    return true;
+}
+
 auto tablaApi_EscalaX(const void* o) { return escalaEje(const_cast<void*>(o), 0); }
 auto tablaApi_EscalaY(const void* o) { return escalaEje(const_cast<void*>(o), 1); }
 auto tablaApi_EscalaZ(const void* o) { return escalaEje(const_cast<void*>(o), 2); }
@@ -650,6 +936,63 @@ auto tablaApi_RotacionCongelada(const void* o, int eje) { return freezeEje(o, ej
 auto tablaApi_FijarFreezeRotacion(void* o, bool x, bool y, bool z) {
             return fijarFreeze(o, x, y, z, true);
         }
+
+bool modeloBoundsLocalObjeto(const void* objeto,
+                             float* minX, float* minY, float* minZ,
+                             float* maxX, float* maxY, float* maxZ) {
+    const GameObject* owner = static_cast<const GameObject*>(objeto);
+    if (!owner) return false;
+    Model* model = const_cast<GameObject*>(owner)->getComponent<Model>();
+    if (!model) return false;
+    vec3 mn, mx;
+    if (!model->getBoundingBox(mn, mx)) return false;
+    if (minX) *minX = mn.x;
+    if (minY) *minY = mn.y;
+    if (minZ) *minZ = mn.z;
+    if (maxX) *maxX = mx.x;
+    if (maxY) *maxY = mx.y;
+    if (maxZ) *maxZ = mx.z;
+    return true;
+}
+
+bool rigidBodyAplicarImpulsoObjeto(void* objeto, float x, float y, float z) {
+    RigidBody* body = cuerpoDe(objeto);
+    return body ? body->aplicarImpulso(x, y, z) : false;
+}
+
+bool rigidBodyAplicarImpulsoEnPuntoObjeto(void* objeto,
+                                          float ix, float iy, float iz,
+                                          float px, float py, float pz) {
+    RigidBody* body = cuerpoDe(objeto);
+    return body ? body->aplicarImpulsoEnPunto(ix, iy, iz, px, py, pz) : false;
+}
+
+bool rigidBodyAplicarTorqueObjeto(void* objeto, float x, float y, float z) {
+    RigidBody* body = cuerpoDe(objeto);
+    return body ? body->aplicarTorque(x, y, z) : false;
+}
+
+bool rigidBodyFijarVelocidadLinealObjeto(void* objeto, float x, float y, float z) {
+    RigidBody* body = cuerpoDe(objeto);
+    return body ? body->fijarVelocidadLineal(x, y, z) : false;
+}
+
+bool rigidBodyObtenerVelocidadLinealObjeto(const void* objeto,
+                                           float* outX, float* outY, float* outZ) {
+    RigidBody* body = cuerpoDe(objeto);
+    return body ? body->obtenerVelocidadLineal(outX, outY, outZ) : false;
+}
+
+bool rigidBodyFijarVelocidadAngularObjeto(void* objeto, float x, float y, float z) {
+    RigidBody* body = cuerpoDe(objeto);
+    return body ? body->fijarVelocidadAngular(x, y, z) : false;
+}
+
+bool rigidBodyObtenerVelocidadAngularObjeto(const void* objeto,
+                                            float* outX, float* outY, float* outZ) {
+    RigidBody* body = cuerpoDe(objeto);
+    return body ? body->obtenerVelocidadAngular(outX, outY, outZ) : false;
+}
 }  // namespace
 
 const ApiScriptGameObject* tablaApi() {
@@ -734,7 +1077,46 @@ const ApiScriptGameObject* tablaApi() {
         /* .animSetFloat = */ SOLO_HILO_PRINCIPAL(animSetFloatObjeto),
         /* .animTrigger = */ SOLO_HILO_PRINCIPAL(animTriggerObjeto),
         /* .animEstadoActual = */ SOLO_HILO_PRINCIPAL(animEstadoActualObjeto),
-        /* .version        = */ 12,
+        /* --- v13 (runtime v36) --- */
+        /* .fijarRotacionEuler = */ SOLO_HILO_PRINCIPAL(fijarRotacionEulerObjeto),
+        /* .fijarRotacionCuaternion = */ SOLO_HILO_PRINCIPAL(fijarRotacionCuaternionObjeto),
+        /* .camaraFijarNearPlane = */ SOLO_HILO_PRINCIPAL(camaraFijarNearPlaneObjeto),
+        /* .camaraObtenerNearPlane = */ SOLO_HILO_PRINCIPAL(camaraObtenerNearPlaneObjeto),
+        /* --- v14 (runtime v37) --- */
+        /* .modeloFijarCapaDibujo = */ SOLO_HILO_PRINCIPAL(modeloFijarCapaDibujoObjeto),
+        /* .modeloObtenerCapaDibujo = */ SOLO_HILO_PRINCIPAL(modeloObtenerCapaDibujoObjeto),
+        /* .camaraFijarNearPrimerPlano = */ SOLO_HILO_PRINCIPAL(camaraFijarNearPrimerPlanoObjeto),
+        /* .camaraObtenerNearPrimerPlano = */ SOLO_HILO_PRINCIPAL(camaraObtenerNearPrimerPlanoObjeto),
+        /* .camaraFijarFovPrimerPlano = */ SOLO_HILO_PRINCIPAL(camaraFijarFovPrimerPlanoObjeto),
+        /* .camaraObtenerFovPrimerPlano = */ SOLO_HILO_PRINCIPAL(camaraObtenerFovPrimerPlanoObjeto),
+        /* --- v15 (runtime v38) --- */
+        /* .fijarEtiqueta = */ SOLO_HILO_PRINCIPAL(fijarEtiquetaObjeto),
+        /* .rigidBodyFijarActivo = */ SOLO_HILO_PRINCIPAL(rigidBodyFijarActivoObjeto),
+        /* .rigidBodyEstaActivo = */ SOLO_HILO_PRINCIPAL(rigidBodyEstaActivoObjeto),
+        /* --- v16 (runtime v39) --- */
+        /* .posicionGlobalX = */ SOLO_HILO_PRINCIPAL(tablaApi_PosicionGlobalX),
+        /* .posicionGlobalY = */ SOLO_HILO_PRINCIPAL(tablaApi_PosicionGlobalY),
+        /* .posicionGlobalZ = */ SOLO_HILO_PRINCIPAL(tablaApi_PosicionGlobalZ),
+        /* .adelanteGlobal = */ SOLO_HILO_PRINCIPAL(adelanteGlobalObjeto),
+        /* .emisorFijarDireccion = */ SOLO_HILO_PRINCIPAL(emisorFijarDireccionObjeto),
+        /* .socketFijarHueso = */ SOLO_HILO_PRINCIPAL(socketFijarHuesoObjeto),
+        /* .esqueletoPosicionHueso = */ SOLO_HILO_PRINCIPAL(esqueletoPosicionHuesoObjeto),
+        /* --- v17 (runtime v40) --- */
+        /* .modeloBoundsLocal = */ SOLO_HILO_PRINCIPAL(modeloBoundsLocalObjeto),
+        /* .rigidBodyAplicarImpulso = */ SOLO_HILO_PRINCIPAL(rigidBodyAplicarImpulsoObjeto),
+        /* .rigidBodyAplicarImpulsoEnPunto = */ SOLO_HILO_PRINCIPAL(rigidBodyAplicarImpulsoEnPuntoObjeto),
+        /* .rigidBodyAplicarTorque = */ SOLO_HILO_PRINCIPAL(rigidBodyAplicarTorqueObjeto),
+        /* .rigidBodyFijarVelocidadLineal = */ SOLO_HILO_PRINCIPAL(rigidBodyFijarVelocidadLinealObjeto),
+        /* .rigidBodyObtenerVelocidadLineal = */ SOLO_HILO_PRINCIPAL(rigidBodyObtenerVelocidadLinealObjeto),
+        /* .rigidBodyFijarVelocidadAngular = */ SOLO_HILO_PRINCIPAL(rigidBodyFijarVelocidadAngularObjeto),
+        /* .rigidBodyObtenerVelocidadAngular = */ SOLO_HILO_PRINCIPAL(rigidBodyObtenerVelocidadAngularObjeto),
+        /* --- v18 (runtime v41) --- */
+        /* .esqueletoTransformHueso = */ SOLO_HILO_PRINCIPAL(esqueletoTransformHuesoObjeto),
+        /* .animadorFijarIgnorarRootMotion = */ SOLO_HILO_PRINCIPAL(animadorFijarIgnorarRootMotionObjeto),
+        /* .animadorIgnoraRootMotion = */ SOLO_HILO_PRINCIPAL(animadorIgnoraRootMotionObjeto),
+        /* .animadorFijarHuesosOcultos = */ SOLO_HILO_PRINCIPAL(animadorFijarHuesosOcultosObjeto),
+        /* .animadorFijarOcultarHuesosEnSombras = */ SOLO_HILO_PRINCIPAL(animadorFijarOcultarHuesosEnSombrasObjeto),
+        /* .version        = */ 18,
     };
     return &tabla;
 }

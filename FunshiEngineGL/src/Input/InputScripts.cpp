@@ -119,6 +119,12 @@ void InputScripts::onKey(int key, int action) {
 }
 
 void InputScripts::onMouseMove(double x, double y) {
+    if (framesIgnorarDelta_ > 0) {
+        ultimaPosicionMouseX_ = x;
+        ultimaPosicionMouseY_ = y;
+        posicionMouseInicializada_ = true;
+        return;
+    }
     if (!posicionMouseInicializada_) {
         ultimaPosicionMouseX_ = x;
         ultimaPosicionMouseY_ = y;
@@ -297,6 +303,7 @@ void InputScripts::avanzarFrame() {
     }
     deltaMouseX_ = 0.0f;
     deltaMouseY_ = 0.0f;
+    if (framesIgnorarDelta_ > 0) --framesIgnorarDelta_;
     ultimaTeclaPresionada_.clear();
 }
 
@@ -479,6 +486,14 @@ void InputScripts::accionEje2D(const std::string& nombre, float& outX,
 }
 
 void InputScripts::fijarCursorBloqueado(bool bloqueado) noexcept {
+    if (bloqueado && !cursorBloqueado_) {
+        // Descarta los primeros frames tras capturar el cursor (en X11/GLFW
+        // el cambio a GLFW_CURSOR_DISABLED puede disparar warps sinteticos).
+        framesIgnorarDelta_ = 3;
+        posicionMouseInicializada_ = false;
+        deltaMouseX_ = 0.0f;
+        deltaMouseY_ = 0.0f;
+    }
     cursorBloqueado_ = bloqueado;
 }
 
@@ -487,6 +502,9 @@ bool InputScripts::cursorBloqueado() const noexcept {
 }
 
 int InputScripts::codigoDe(const std::string& tecla) {
+    if (tecla.size() == 1 && tecla[0] >= '0' && tecla[0] <= '9') {
+        return 48 + (tecla[0] - '0');
+    }
     const auto& nombres = tablaTeclas();
     const auto it = nombres.find(tecla);
     return it != nombres.end() ? it->second : -1;
@@ -509,6 +527,7 @@ void InputScripts::reset() {
     accionPrevActiva_.clear();
     ultimaTeclaPresionada_.clear();
     cursorBloqueado_ = false;
+    framesIgnorarDelta_ = 0;
     ultimaPosicionMouseX_ = 0.0;
     ultimaPosicionMouseY_ = 0.0;
     posicionMouseInicializada_ = false;

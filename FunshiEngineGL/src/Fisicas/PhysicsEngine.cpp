@@ -68,6 +68,18 @@ ResultadoRaycast PhysicsEngine::raycast(float ox, float oy, float oz,
     return ResultadoRaycast{};
 }
 
+ResultadoRaycast PhysicsEngine::raycastIgnorando(float ox, float oy, float oz,
+                                                 float dx, float dy, float dz,
+                                                 float alcance,
+                                                 std::uint32_t mascaraCapas,
+                                                 const void* ignorarObjeto) {
+    if (backend_) {
+        return backend_->raycastIgnorando(ox, oy, oz, dx, dy, dz, alcance,
+                                          mascaraCapas, ignorarObjeto);
+    }
+    return ResultadoRaycast{};
+}
+
 void PhysicsEngine::fijarAvisoPasoFijo(std::function<void(float)> aviso) {
     if (backend_) backend_->fijarAvisoPasoFijo(std::move(aviso));
 }

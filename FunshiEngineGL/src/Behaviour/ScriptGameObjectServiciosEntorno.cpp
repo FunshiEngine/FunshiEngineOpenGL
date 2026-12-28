@@ -165,25 +165,19 @@ void* serviciosObjetoPorId(int id) {
 
 void* serviciosObjetoPorEtiqueta(const char* etiqueta) {
     if (!g_escena || !etiqueta) return nullptr;
-    auto* lista = g_escena->getGameObjects();
-    if (!lista || lista->isEmpty()) return nullptr;
-    for (auto* nodo = lista->first(); nodo;
-         nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
-        GameObject* o = nodo->getElement();
-        if (o && !estaEnBajasPendientes(o) && o->getTag() == etiqueta) return o;
+    const auto& lista = g_escena->obtenerObjetosPorEtiqueta(etiqueta);
+    for (GameObject* o : lista) {
+        if (o && !estaEnBajasPendientes(o)) return o;
     }
     return nullptr;
 }
 
 int serviciosObjetosPorEtiqueta(const char* etiqueta, void** salida, int maxCantidad) {
     if (!g_escena || !etiqueta) return 0;
-    auto* lista = g_escena->getGameObjects();
-    if (!lista || lista->isEmpty()) return 0;
+    const auto& lista = g_escena->obtenerObjetosPorEtiqueta(etiqueta);
     int total = 0;
-    for (auto* nodo = lista->first(); nodo;
-         nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
-        GameObject* o = nodo->getElement();
-        if (o && !estaEnBajasPendientes(o) && o->getTag() == etiqueta) {
+    for (GameObject* o : lista) {
+        if (o && !estaEnBajasPendientes(o)) {
             if (salida && total < maxCantidad) salida[total] = o;
             ++total;
         }

@@ -20,6 +20,7 @@
 #define MODEL_H
 
 #include "../Nucleo/Component.h"
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -31,6 +32,17 @@ class RegistroDiagnosticos;
 struct Mesh;
 
 class Model : public Component {
+ public:
+  // Capa de dibujado 3D:
+  //   0 = Mundo (profundidad y proyeccion principales de la camara)
+  //   1 = PrimerPlano / Viewmodel (limpia profundidad + proyeccion viewmodel)
+  //   2 = Overlay3D (limpia profundidad despues de PrimerPlano)
+  enum class CapaDibujo : std::uint8_t {
+    Mundo = 0,
+    PrimerPlano = 1,
+    Overlay3D = 2,
+  };
+
  private:
   char filePath[4096] = ""; // path completo del asset; los demas buffers de
                             // path del editor usan 4096 (ver commit "buffers de
@@ -42,6 +54,8 @@ class Model : public Component {
                                                // inyectada)
   AssetManager* assets_ = nullptr;             // proveedor de mallas (inyectado)
   RegistroDiagnosticos* diagnosticos_ = nullptr;
+  std::uint8_t capaDibujo_ = 0;                // 0 = Mundo, 1 = PrimerPlano, 2 = Overlay3D
+  std::int8_t prioridadRender_ = 0;            // -8..+8: sesgo de profundidad para resolver solapamiento (mayor = delante)
 
   // Carga la malla del path actual (llamado por setPath y por onLoaded).
   void cargarMalla();
@@ -50,6 +64,21 @@ class Model : public Component {
   void setPath(std::string path);
 
   std::string getPath() { return std::string(filePath); }
+
+  std::uint8_t capaDibujo() const noexcept { return capaDibujo_; }
+  void setCapaDibujo(std::uint8_t capa) noexcept {
+    capaDibujo_ = (capa <= 2u) ? capa : 2u;
+  }
+  std::int8_t prioridadRender() const noexcept { return prioridadRender_; }
+  void setPrioridadRender(int prioridad) noexcept {
+    if (prioridad < -8) prioridad = -8;
+    if (prioridad > 8) prioridad = 8;
+    prioridadRender_ = static_cast<std::int8_t>(prioridad);
+  }
+  bool esPrimerPlano() const noexcept { return capaDibujo_ == 1u; }
+  void setPrimerPlano(bool primerPlano) noexcept {
+    capaDibujo_ = primerPlano ? 1u : 0u;
+  }
 
   // Conecta el asset manager inyectado: los proximos setPath()/carga de
   // escena comparten mallas via el cache en lugar de parsear Assimp por
