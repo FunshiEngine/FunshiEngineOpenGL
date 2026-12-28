@@ -54,6 +54,15 @@ public:
 
     void setPosicionSonido(int id, float x, float y, float z) override;
     void setListenerPosition(float x, float y, float z) override;
+    void setListenerOrientacion(float fx, float fy, float fz,
+                                float ux, float uy, float uz) override;
+
+    // Atenuacion de los sonidos 3D (modelo inverso de miniaudio): volumen
+    // entero hasta kDistanciaMinima y despues cae como
+    // min / (min + rolloff * (d - min)); mas alla de kDistanciaMaxima no baja mas.
+    static constexpr float kDistanciaMinima = 4.0f;
+    static constexpr float kRolloff = 0.5f;
+    static constexpr float kDistanciaMaxima = 150.0f;
 
     IMusicaBackend* backendMusica() override { return this; }
 

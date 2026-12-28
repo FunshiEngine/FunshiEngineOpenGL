@@ -54,6 +54,7 @@ enum class TipoComando {
     Volumen,      // volumen maestro
     PosicionSonido, // reposiciona un sonido activo (handle, x, y, z)
     PosicionListener, // reposiciona el listener (camara) para el audio 3D
+    OrientacionListener, // frente (posicion) y arriba (arriba) del listener
     Cierre,       // apaga el hilo
     // --- musica (se ejecutan en el hilo de audio, sobre el reproductor) ---
     EstablecerMusicas, // lista de rutas (en orden) y si se repite
@@ -75,6 +76,7 @@ struct Comando {
     bool bucle = false;
     bool tienePosicion = false;
     float posicion[3] = {0.f, 0.f, 0.f};
+    float arriba[3] = {0.f, 1.f, 0.f};
     bool silenciado = false;
     bool repetirLista = true;
     std::uint64_t secuenciaMusica = 0;
@@ -113,6 +115,8 @@ struct AudioEngine::Impl {
     bool enEjecucion = false;
     bool tieneListener = false;
     float ultimoListener[3] = {0.f, 0.f, 0.f};
+    bool tieneOrientacion = false;
+    float ultimaOrientacion[6] = {0.f, 0.f, 0.f, 0.f, 0.f, 0.f};
     std::unordered_set<std::string> archivosValidados;
 
     explicit Impl(std::unique_ptr<IAudioBackend> b) : backend(std::move(b)) {}
@@ -151,6 +155,11 @@ void ejecutarComando(AudioEngine::Impl* imp, const Comando& c) {
         case TipoComando::PosicionListener:
             imp->backend->setListenerPosition(c.posicion[0], c.posicion[1],
                                               c.posicion[2]);
+            break;
+        case TipoComando::OrientacionListener:
+            imp->backend->setListenerOrientacion(c.posicion[0], c.posicion[1],
+                                                 c.posicion[2], c.arriba[0],
+                                                 c.arriba[1], c.arriba[2]);
             break;
         case TipoComando::Detener:
             if (c.handle >= 0) {
@@ -428,6 +437,38 @@ void AudioEngine::setListenerPosition(float x, float y, float z) {
         impl_->ultimoListener[0] = x;
         impl_->ultimoListener[1] = y;
         impl_->ultimoListener[2] = z;
+        impl_->pila.push(std::move(c));
+    }
+    impl_->cv.notify_one();
+}
+
+void AudioEngine::setListenerOrientacion(const float frente[3],
+                                         const float arriba[3]) {
+    if (!frente || !arriba) return;
+    const float largoF = std::sqrt(frente[0] * frente[0] + frente[1] * frente[1] +
+                                   frente[2] * frente[2]);
+    const float largoA = std::sqrt(arriba[0] * arriba[0] + arriba[1] * arriba[1] +
+                                   arriba[2] * arriba[2]);
+    if (largoF < 1e-6f || largoA < 1e-6f) return;
+    Comando c;
+    c.tipo = TipoComando::OrientacionListener;
+    for (int i = 0; i < 3; ++i) {
+        c.posicion[i] = frente[i] / largoF;
+        c.arriba[i] = arriba[i] / largoA;
+    }
+    {
+        std::lock_guard<std::mutex> lock(impl_->mtx);
+        bool igual = impl_->tieneOrientacion;
+        for (int i = 0; i < 3 && igual; ++i) {
+            igual = std::fabs(impl_->ultimaOrientacion[i] - c.posicion[i]) < 1e-4f &&
+                    std::fabs(impl_->ultimaOrientacion[3 + i] - c.arriba[i]) < 1e-4f;
+        }
+        if (igual) return;
+        impl_->tieneOrientacion = true;
+        for (int i = 0; i < 3; ++i) {
+            impl_->ultimaOrientacion[i] = c.posicion[i];
+            impl_->ultimaOrientacion[3 + i] = c.arriba[i];
+        }
         impl_->pila.push(std::move(c));
     }
     impl_->cv.notify_one();

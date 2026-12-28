@@ -156,7 +156,18 @@ void GameScene::gameScene() {
     if (camaraOjo) {
         if (Transform* t = camaraOjo->getGlobalTransform()) {
             const float* p = t->getTranslatef();
-            if (audioEngine) audioEngine->setListenerPosition(p[0], p[1], p[2]);
+            if (audioEngine) {
+                audioEngine->setListenerPosition(p[0], p[1], p[2]);
+                // Frente y arriba salen de la vista de la camara (filas 3 y 2
+                // de la parte de rotacion de la matriz, columna mayor).
+                if (auto* cam = camaraOjo->getComponent<CameraComponent>()) {
+                    float vista[16];
+                    cam->getViewMatrix(vista);
+                    const float frente[3] = {-vista[2], -vista[6], -vista[10]};
+                    const float arriba[3] = {vista[1], vista[5], vista[9]};
+                    audioEngine->setListenerOrientacion(frente, arriba);
+                }
+            }
             for (int i = 0; i < 3; ++i) ojoUltimoCuadro_[i] = p[i];
             hayOjoUltimoCuadro_ = true;
         }
