@@ -60,12 +60,25 @@ public:
     // (2D).
     int reproducir(const std::string& ruta, float volumen = 1.0f,
                    bool bucle = false, const float* posicion = nullptr);
+    int reproducirConAtenuacion(const std::string& ruta, float volumen,
+                                bool bucle, const float* posicion,
+                                float distMin, float rolloff,
+                                float distMax = 150.0f);
     void detener(int handle);
     void detenerTodo();
     // Detiene efectos activos y libera la cache de buffers decodificados y
     // rutas validadas (usado al cambiar de proyecto).
     void limpiarCacheEfectos();
     void setVolumenMaestro(float volumen);
+    // Volumen del bus de efectos (afecta a todos los efectos en vivo sin
+    // tocar la musica).
+    void setVolumenEfectos(float volumen);
+    float volumenEfectos() const;
+    // Cambia el volumen en vivo de un sonido concreto ya en curso.
+    void setVolumenSonido(int handle, float volumen);
+    // Configura la atenuacion 3D de un sonido concreto ya en curso.
+    void setAtenuacionSonido(int handle, float distMin, float rolloff,
+                             float distMax = 150.0f);
 
     // Reposiciona un sonido activo (para que siga a su objeto cada frame).
     void setPosicionSonido(int handle, float x, float y, float z);

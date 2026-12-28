@@ -20,6 +20,9 @@
 #include "../Objetos/Componentes/Escena/PropiedadesEscena.h"
 #include "../Scenes/Registro/PropiedadesEscenaRaiz.h"
 #include "../Rendering/Efectos/EfectosPantalla.h"
+#include "../Ventana.h"
+#include <algorithm>
+#include <atomic>
 
 namespace MotorScript {
 
@@ -44,9 +47,182 @@ int serviciosReproducirSonidoEn(const char* ruta, float x, float y, float z,
     return handle;
 }
 
+int serviciosReproducirSonidoEnConAtenuacion(const char* ruta,
+                                             float x, float y, float z,
+                                             float volumen, bool bucle,
+                                             float distMin, float rolloff,
+                                             float distMax) {
+    if (!g_audio || !ruta) return -1;
+    const std::string archivo = EditorConfig::absolutizarRuta(ruta);
+    const float pos[3] = {x, y, z};
+    const int handle = g_audio->reproducirConAtenuacion(
+        archivo, volumen, bucle, pos, distMin, rolloff, distMax);
+    g_sonidosScript.registrar(handle);
+    return handle;
+}
+
 void serviciosDetenerSonido(int handle) {
     if (g_audio) g_audio->detener(handle);
     g_sonidosScript.retirar(handle);
+}
+
+void serviciosVolumenEfectos(float volumen) {
+    if (g_audio) g_audio->setVolumenEfectos(volumen);
+}
+
+void serviciosFijarVolumenSonido(int handle, float volumen) {
+    if (g_audio && handle >= 0) g_audio->setVolumenSonido(handle, volumen);
+}
+
+void serviciosFijarPosicionSonido(int handle, float x, float y, float z) {
+    if (g_audio && handle >= 0) g_audio->setPosicionSonido(handle, x, y, z);
+}
+
+void serviciosFijarAtenuacionSonido(int handle, float distMin, float rolloff,
+                                    float distMax) {
+    if (g_audio && handle >= 0) {
+        g_audio->setAtenuacionSonido(handle, distMin, rolloff, distMax);
+    }
+}
+
+namespace {
+std::atomic<bool> g_cierreJuegoSolicitado{false};
+std::atomic<float> g_escalaTiempo{1.0f};
+std::atomic<float> g_deltaTimeSinEscala{0.0f};
+int g_ventanaAnchoHeadless = 1280;
+int g_ventanaAltoHeadless = 720;
+bool g_ventanaFullscreenHeadless = false;
+bool g_ventanaVsyncHeadless = true;
+EstadoPantallaCarga g_pantallaCarga{};
+}  // namespace
+
+bool cierreJuegoSolicitado() noexcept {
+    return g_cierreJuegoSolicitado.load(std::memory_order_acquire);
+}
+
+bool consumirSolicitudCierreJuego() noexcept {
+    return g_cierreJuegoSolicitado.exchange(false, std::memory_order_acq_rel);
+}
+
+void fijarDeltaTimeSinEscala(float dt) noexcept {
+    g_deltaTimeSinEscala.store(dt, std::memory_order_release);
+}
+
+float obtenerEscalaTiempo() noexcept {
+    return g_escalaTiempo.load(std::memory_order_acquire);
+}
+
+void fijarEscalaTiempoMotor(float escala) noexcept {
+    const float acotado = std::isfinite(escala) ? std::clamp(escala, 0.0f, 10.0f) : 1.0f;
+    g_escalaTiempo.store(acotado, std::memory_order_release);
+}
+
+const EstadoPantallaCarga& estadoPantallaCarga() noexcept {
+    return g_pantallaCarga;
+}
+
+void fijarPantallaCargaVisibleMotor(bool visible) noexcept {
+    g_pantallaCarga.visible = visible;
+}
+
+void reiniciarEstadoRuntimeV32() noexcept {
+    g_cierreJuegoSolicitado.store(false, std::memory_order_release);
+    g_escalaTiempo.store(1.0f, std::memory_order_release);
+    g_deltaTimeSinEscala.store(0.0f, std::memory_order_release);
+    g_pantallaCarga.visible = false;
+}
+
+void serviciosCerrarJuego() {
+    g_cierreJuegoSolicitado.store(true, std::memory_order_release);
+}
+
+int serviciosVentanaAncho() {
+    if (Ventana* v = Ventana::getInstanceOrNull()) return v->getWidth();
+    return g_ventanaAnchoHeadless;
+}
+
+int serviciosVentanaAlto() {
+    if (Ventana* v = Ventana::getInstanceOrNull()) return v->getHeight();
+    return g_ventanaAltoHeadless;
+}
+
+bool serviciosVentanaFijarResolucion(int ancho, int alto) {
+    if (ancho < 320 || alto < 240) return false;
+    g_ventanaAnchoHeadless = ancho;
+    g_ventanaAltoHeadless = alto;
+    if (Ventana* v = Ventana::getInstanceOrNull()) {
+        return v->setResolucion(ancho, alto);
+    }
+    return true;
+}
+
+bool serviciosVentanaPantallaCompleta() {
+    if (Ventana* v = Ventana::getInstanceOrNull()) return v->esPantallaCompleta();
+    return g_ventanaFullscreenHeadless;
+}
+
+bool serviciosVentanaFijarPantallaCompleta(bool activo) {
+    g_ventanaFullscreenHeadless = activo;
+    if (Ventana* v = Ventana::getInstanceOrNull()) {
+        return v->setPantallaCompleta(activo);
+    }
+    return true;
+}
+
+bool serviciosVentanaVsync() {
+    if (Ventana* v = Ventana::getInstanceOrNull()) return v->esVsync();
+    return g_ventanaVsyncHeadless;
+}
+
+bool serviciosVentanaFijarVsync(bool activo) {
+    g_ventanaVsyncHeadless = activo;
+    if (Ventana* v = Ventana::getInstanceOrNull()) {
+        return v->setVsync(activo);
+    }
+    return true;
+}
+
+void serviciosFijarEscalaTiempo(float escala) {
+    fijarEscalaTiempoMotor(escala);
+}
+
+float serviciosEscalaTiempo() {
+    return obtenerEscalaTiempo();
+}
+
+float serviciosDeltaTimeSinEscala() {
+    return g_deltaTimeSinEscala.load(std::memory_order_acquire);
+}
+
+void serviciosPantallaCargaFijarActiva(bool activa) {
+    g_pantallaCarga.habilitada = activa;
+}
+
+void serviciosPantallaCargaFijarImagen(const char* rutaImagen) {
+    if (!rutaImagen || !rutaImagen[0]) {
+        g_pantallaCarga.rutaImagen[0] = '\0';
+        return;
+    }
+    const std::string res = EditorConfig::absolutizarRuta(rutaImagen);
+    std::snprintf(g_pantallaCarga.rutaImagen, sizeof(g_pantallaCarga.rutaImagen),
+                  "%s", res.c_str());
+}
+
+void serviciosPantallaCargaFijarTexto(const char* texto) {
+    std::snprintf(g_pantallaCarga.texto, sizeof(g_pantallaCarga.texto),
+                  "%s", texto ? texto : "");
+}
+
+void serviciosPantallaCargaFijarColorFondo(float r, float g, float b, float a) {
+    if (!std::isfinite(r) || !std::isfinite(g) || !std::isfinite(b) || !std::isfinite(a)) return;
+    g_pantallaCarga.colorFondo[0] = std::clamp(r, 0.0f, 1.0f);
+    g_pantallaCarga.colorFondo[1] = std::clamp(g, 0.0f, 1.0f);
+    g_pantallaCarga.colorFondo[2] = std::clamp(b, 0.0f, 1.0f);
+    g_pantallaCarga.colorFondo[3] = std::clamp(a, 0.0f, 1.0f);
+}
+
+bool serviciosPantallaCargaVisible() {
+    return g_pantallaCarga.visible;
 }
 
 bool serviciosReproducirMusica(const char* ruta, float volumen, float fundido) {
@@ -175,31 +351,60 @@ void* serviciosObjetoPorEtiqueta(const char* etiqueta) {
 int serviciosObjetosPorEtiqueta(const char* etiqueta, void** salida, int maxCantidad) {
     if (!g_escena || !etiqueta) return 0;
     const auto& lista = g_escena->obtenerObjetosPorEtiqueta(etiqueta);
-    int total = 0;
+    if (!salida) {
+        int total = 0;
+        for (GameObject* o : lista) {
+            if (o && !estaEnBajasPendientes(o)) ++total;
+        }
+        return total;
+    }
+    if (maxCantidad <= 0) return 0;
+    int escritos = 0;
     for (GameObject* o : lista) {
         if (o && !estaEnBajasPendientes(o)) {
-            if (salida && total < maxCantidad) salida[total] = o;
-            ++total;
+            salida[escritos++] = o;
+            if (escritos >= maxCantidad) break;
         }
     }
-    return total;
+    return escritos;
+}
+
+int serviciosCantidadObjetosPorEtiqueta(const char* etiqueta) {
+    return serviciosObjetosPorEtiqueta(etiqueta, nullptr, 0);
 }
 
 int serviciosObjetosPorNombre(const char* nombre, void** salida, int maxCantidad) {
     if (!g_escena || !nombre) return 0;
     auto* lista = g_escena->getGameObjects();
     if (!lista || lista->isEmpty()) return 0;
-    int total = 0;
+    if (!salida) {
+        int total = 0;
+        for (auto* nodo = lista->first(); nodo;
+             nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
+            GameObject* o = nodo->getElement();
+            if (o && !estaEnBajasPendientes(o) &&
+                std::strcmp(nombreDelObjeto(o), nombre) == 0) {
+                ++total;
+            }
+        }
+        return total;
+    }
+    if (maxCantidad <= 0) return 0;
+    int escritos = 0;
     for (auto* nodo = lista->first(); nodo;
          nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
         GameObject* o = nodo->getElement();
         if (o && !estaEnBajasPendientes(o) &&
             std::strcmp(nombreDelObjeto(o), nombre) == 0) {
-            if (salida && total < maxCantidad) salida[total] = o;
-            ++total;
+            salida[escritos++] = o;
+            if (escritos >= maxCantidad) break;
         }
     }
-    return total;
+    return escritos;
+}
+
+int serviciosCantidadObjetosPorNombre(const char* nombre) {
+    return serviciosObjetosPorNombre(nombre, nullptr, 0);
 }
 
 float serviciosDistanciaEntreObjetos(const void* a, const void* b) {

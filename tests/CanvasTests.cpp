@@ -276,7 +276,8 @@ void requisitoCanvas() {
     lienzo->addComponent(std::make_unique<Canvas>());
     auto hijo = GameObjectFactory::createSimpleObject(nullptr, "Hijo");
     hijo->setParentEntity(lienzo.get());
-    for (const char* tipo : {"RectTransformUI", "ImagenUI", "PanelUI", "TextoUI", "BotonUI"}) {
+    for (const char* tipo : {"RectTransformUI", "ImagenUI", "PanelUI", "TextoUI", "BotonUI",
+                             "GrupoUI", "DeslizadorUI", "CasillaUI", "DesplegableUI"}) {
         const DescriptorComponente* d = catalogo.buscar(tipo);
         CHECK(d && d->prerequisito, std::string(tipo) + " declara que necesita un Canvas");
         if (!d || !d->prerequisito) continue;
@@ -344,6 +345,129 @@ void elementosResueltos() {
 
 void pruebasCanvas3D();
 
+void alfaDeGrupoYControlesNativosV32() {
+    Escena e;
+    GameObject& raiz = e.crear("Canvas");
+    conCanvas(raiz);
+
+    // M-4: GrupoUI hereda alfa e interactividad multiplicativamente a hijos y nietos.
+    GameObject& fila = e.crear("FilaOpciones", &raiz);
+    conRect(fila, 100, 100, 500, 300);
+    auto& grp1 = con<GrupoUI>(fila).datos();
+    grp1.alfa = 0.5f;
+    grp1.interactivo = true;
+
+    GameObject& sub = e.crear("SubGrupo", &fila);
+    conRect(sub, 0, 0, 400, 200);
+    auto& grp2 = con<GrupoUI>(sub).datos();
+    grp2.alfa = 0.5f;
+
+    GameObject& panelHijo = e.crear("PanelHijo", &sub);
+    conRect(panelHijo, 10, 10, 100, 40);
+    con<PanelUI>(panelHijo).datos().color[3] = 0.8f;
+
+    // M-7: DeslizadorUI, CasillaUI, DesplegableUI.
+    GameObject& sld = e.crear("VolumenSfx", &raiz);
+    conRect(sld, 100, 450, 200, 30);
+    auto& dSld = con<DeslizadorUI>(sld).datos();
+    dSld.valorMin = 0.0f;
+    dSld.valorMax = 100.0f;
+    dSld.paso = 10.0f;
+    dSld.valor = 20.0f;
+
+    GameObject& chk = e.crear("VsyncCheck", &raiz);
+    conRect(chk, 100, 500, 30, 30);
+    con<CasillaUI>(chk).datos().marcada = false;
+
+    GameObject& dd = e.crear("ResolucionDrop", &raiz);
+    conRect(dd, 100, 560, 200, 36);
+    auto& dDd = con<DesplegableUI>(dd).datos();
+    dDd.opciones = {"1280x720", "1920x1080", "2560x1440"};
+    dDd.indiceSeleccionado = 0;
+
+    LienzoUI lienzo;
+    SistemaUI sistema;
+    RecolectorCanvas::construir(raiz, 1920, 1080, lienzo);
+    lienzo.layout(1920, 1080);
+
+    // Verificar alfa heredada: 0.5 * 0.5 * 0.8 = 0.2.
+    const WidgetUI* wPanel = nullptr;
+    for (const auto& wi : lienzo.widgets()) {
+        if (wi.id == "PanelHijo") {
+            wPanel = &wi;
+            break;
+        }
+    }
+    CHECK(wPanel && cerca(wPanel->color.a, 0.2f),
+          "GrupoUI hereda alfa multiplicativamente (0.5 * 0.5 * 0.8 = 0.2)");
+
+    // Interaccion Deslizador: clic al 75% del ancho (x = 100 + 150 = 250) -> 75 redondeado a paso 10 = 80.
+    EntradaUI in;
+    in.posicion = Vec2UI{250.0f, 465.0f};
+    in.botonIzquierdo = true;
+    in.clicIzquierdo = true;
+    sistema.actualizar(lienzo, in);
+    RecolectorCanvas::sincronizarDesdeSistema(raiz, sistema);
+    CHECK(sistema.valorCambio("VolumenSfx") && cerca(sistema.valorActual("VolumenSfx"), 80.0f) &&
+              cerca(sld.getComponent<DeslizadorUI>()->datos().valor, 80.0f),
+          "DeslizadorUI responde a clic, aplica paso=10 y sincroniza el componente");
+
+    // Soltar boton del raton para liberar el arrastre del deslizador.
+    in.botonIzquierdo = false;
+    in.clicIzquierdo = false;
+    sistema.actualizar(lienzo, in);
+
+    // Hacer clic en CasillaUI -> toggle true.
+    in.posicion = Vec2UI{115.0f, 515.0f};
+    in.botonIzquierdo = true;
+    in.clicIzquierdo = true;
+    sistema.actualizar(lienzo, in);
+    RecolectorCanvas::sincronizarDesdeSistema(raiz, sistema);
+    CHECK(sistema.valorCambio("VsyncCheck") && sistema.marcadoActual("VsyncCheck") &&
+              chk.getComponent<CasillaUI>()->datos().marcada,
+          "CasillaUI alterna estado marcado y sincroniza el componente");
+
+    in.botonIzquierdo = false;
+    in.clicIzquierdo = false;
+    sistema.actualizar(lienzo, in);
+
+    // DesplegableUI: primer clic abre lista; segundo clic en opcion 1 (1920x1080) selecciona indice 1.
+    RecolectorCanvas::construir(raiz, 1920, 1080, lienzo);
+    lienzo.layout(1920, 1080);
+    in.posicion = Vec2UI{150.0f, 578.0f};
+    in.botonIzquierdo = true;
+    in.clicIzquierdo = true;
+    sistema.actualizar(lienzo, in);
+    CHECK(sistema.desplegableAbierto("ResolucionDrop"),
+          "primer clic en DesplegableUI abre su lista");
+
+    // Opcion 0 esta en y=[596, 632], opcion 1 en y=[632, 668] -> y=650.
+    in.posicion = Vec2UI{150.0f, 650.0f};
+    in.botonIzquierdo = true;
+    in.clicIzquierdo = true;
+    sistema.actualizar(lienzo, in);
+    RecolectorCanvas::sincronizarDesdeSistema(raiz, sistema);
+    CHECK(!sistema.desplegableAbierto("ResolucionDrop") &&
+              sistema.valorCambio("ResolucionDrop") &&
+              sistema.indiceSeleccionadoActual("ResolucionDrop") == 1 &&
+              dd.getComponent<DesplegableUI>()->datos().indiceSeleccionado == 1,
+          "segundo clic en DesplegableUI elige opcion 1, cierra lista y sincroniza componente");
+
+    // GrupoUI interactivo=false deshabilita controles hijos.
+    grp1.interactivo = false;
+    GameObject& btnBloq = e.crear("BtnBloq", &fila);
+    conRect(btnBloq, 0, 0, 80, 30);
+    con<BotonUI>(btnBloq);
+    RecolectorCanvas::construir(raiz, 1920, 1080, lienzo);
+    lienzo.layout(1920, 1080);
+    in.posicion = Vec2UI{140.0f, 115.0f};
+    in.botonIzquierdo = true;
+    in.clicIzquierdo = true;
+    sistema.actualizar(lienzo, in);
+    CHECK(!sistema.fuePulsado("BtnBloq"),
+          "GrupoUI interactivo=false bloquea interaccion de botones descendientes");
+}
+
 int main() {
     recoleccion();
     ordenYRectangulos();
@@ -351,6 +475,7 @@ int main() {
     raton();
     requisitoCanvas();
     elementosResueltos();
+    alfaDeGrupoYControlesNativosV32();
     pruebasCanvas3D();
     if (fallos == 0) {
         std::cout << "OK: " << total << " comprobaciones" << std::endl;

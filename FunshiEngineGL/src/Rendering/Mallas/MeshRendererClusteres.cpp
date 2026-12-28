@@ -64,30 +64,43 @@ void MeshRenderer::dibujarRecortado(const MeshGPU& gpu,
             ? vista.oclusion
             : nullptr;
 
+    float planos[6][4];
+    for (int k = 0; k < 6; ++k) {
+        planos[k][0] = vista.frustum.planos[k].x;
+        planos[k][1] = vista.frustum.planos[k].y;
+        planos[k][2] = vista.frustum.planos[k].z;
+        planos[k][3] = vista.frustum.planos[k].w;
+    }
+
     visiblesClusteres_.assign(clusteres.size(), false);
     std::uint32_t visibles = 0;
     for (std::size_t i = 0; i < clusteres.size(); ++i) {
         const Rendering::Cluster& c = clusteres[i];
         const glm::vec3 centro(m * glm::vec4(c.centro[0], c.centro[1], c.centro[2], 1.0f));
         const float radio = c.radio * escala;
-        bool fuera = false;
-        for (const glm::vec4& p : vista.frustum.planos) {
-            if (p.x * centro.x + p.y * centro.y + p.z * centro.z + p.w < -radio) {
-                fuera = true;
-                break;
-            }
+        bool enZonaCercana = false;
+        if (!Rendering::clusterVisibleEnFrustumConMargen(
+                planos, &centro.x, radio, &vista.camara.x,
+                vista.margenFrustum, vista.radioCercano, &enZonaCercana)) {
+            continue;
         }
-        if (fuera) continue;
         if (conCono && c.corte < 1.0f) {
             const glm::vec3 eje = rotacion * glm::vec3(c.eje[0], c.eje[1], c.eje[2]);
             const float e[3] = {eje.x, eje.y, eje.z};
+            // En zona cercana abrir ligeramente el cono para que superficies a
+            // ras del jugador nunca clipen por imprecision angular.
+            const float corteEfectivo =
+                enZonaCercana ? std::min(1.0f, c.corte + 0.05f) : c.corte;
             const bool espaldas =
                 vista.perspectiva
-                    ? Rendering::clusterDeEspaldas(&centro.x, radio, e, c.corte, &vista.camara.x)
-                    : Rendering::clusterDeEspaldasOrto(e, c.corte, &vista.direccionVista.x);
+                    ? Rendering::clusterDeEspaldas(&centro.x, radio, e, corteEfectivo, &vista.camara.x)
+                    : Rendering::clusterDeEspaldasOrto(e, corteEfectivo, &vista.direccionVista.x);
             if (espaldas) continue;
         }
-        if (oclusion && oclusion->tapada(centro - glm::vec3(radio), centro + glm::vec3(radio)))
+        // No aplicar oclusion Hi-Z (que usa el cuadro anterior) a clusteres en
+        // la zona cercana de precarga: evita popping al girar rapido cerca de muros.
+        if (oclusion && !enZonaCercana &&
+            oclusion->tapada(centro - glm::vec3(radio), centro + glm::vec3(radio)))
             continue;
         visiblesClusteres_[i] = true;
         ++visibles;
@@ -100,8 +113,11 @@ void MeshRenderer::dibujarRecortado(const MeshGPU& gpu,
         return;
     }
     const std::vector<Rendering::RangoIndices> rangos =
-        Rendering::juntarRangos(clusteres, visiblesClusteres_);
-    if (rangos.size() > Rendering::kMaxRangosClusteres) {
+        Rendering::juntarRangosAcotados(clusteres, visiblesClusteres_,
+                                       Rendering::kMaxRangosClusteres);
+    unsigned int totalIndices = 0;
+    for (const auto& r : rangos) totalIndices += r.cantidad;
+    if (totalIndices >= (cantidad * 95u) / 100u) {
         gpu.draw(inicio, cantidad);
         return;
     }

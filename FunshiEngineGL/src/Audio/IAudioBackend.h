@@ -50,6 +50,15 @@ public:
     virtual void detenerTodo() = 0;
     virtual void limpiarCacheEfectos() {}
     virtual void setVolumenMaestro(float volumen) = 0;
+    // Volumen del bus de efectos (afecta en vivo a todos los efectos activos,
+    // incluyendo bucles de ambiente y alarmas, sin tocar la musica).
+    virtual void setVolumenEfectos(float /*volumen*/) {}
+    // Cambia el volumen en vivo de un sonido concreto ya en curso.
+    virtual void setVolumenSonido(int /*id*/, float /*volumen*/) {}
+    // Configura la atenuacion 3D de un sonido concreto (distancia minima,
+    // factor de rolloff y distancia maxima).
+    virtual void setAtenuacionSonido(int /*id*/, float /*distMin*/,
+                                     float /*rolloff*/, float /*distMax*/) {}
 
     // Reposiciona un sonido activo (para que siga a su objeto cada frame).
     virtual void setPosicionSonido(int id, float x, float y, float z) = 0;

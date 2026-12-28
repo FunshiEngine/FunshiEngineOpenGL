@@ -52,6 +52,9 @@ enum class TipoComando {
     DetenerTodo,
     LimpiarCacheEfectos,
     Volumen,      // volumen maestro
+    VolumenEfectos, // volumen del bus de efectos
+    VolumenSonido,  // volumen en vivo de un sonido concreto (handle, volumen)
+    AtenuacionSonido, // atenuacion 3D de un sonido concreto (handle, min, rolloff, max)
     PosicionSonido, // reposiciona un sonido activo (handle, x, y, z)
     PosicionListener, // reposiciona el listener (camara) para el audio 3D
     OrientacionListener, // frente (posicion) y arriba (arriba) del listener
@@ -77,6 +80,8 @@ struct Comando {
     bool tienePosicion = false;
     float posicion[3] = {0.f, 0.f, 0.f};
     float arriba[3] = {0.f, 1.f, 0.f};
+    bool tieneAtenuacion = false;
+    float atenuacion[3] = {4.0f, 0.5f, 150.0f};
     bool silenciado = false;
     bool repetirLista = true;
     std::uint64_t secuenciaMusica = 0;
@@ -117,6 +122,7 @@ struct AudioEngine::Impl {
     float ultimoListener[3] = {0.f, 0.f, 0.f};
     bool tieneOrientacion = false;
     float ultimaOrientacion[6] = {0.f, 0.f, 0.f, 0.f, 0.f, 0.f};
+    float volumenEfectosActual = 1.0f;
     std::unordered_set<std::string> archivosValidados;
 
     explicit Impl(std::unique_ptr<IAudioBackend> b) : backend(std::move(b)) {}
@@ -144,13 +150,40 @@ void ejecutarComando(AudioEngine::Impl* imp, const Comando& c) {
                     c.ruta, c.volumen, c.bucle,
                     c.tienePosicion ? c.posicion : nullptr);
                 imp->handleAId[c.handle] = id;
+                if (id > 0 && c.tieneAtenuacion) {
+                    imp->backend->setAtenuacionSonido(
+                        id, c.atenuacion[0], c.atenuacion[1], c.atenuacion[2]);
+                }
             }
             break;
         case TipoComando::PosicionSonido:
-            if (c.handle >= 0)
-                imp->backend->setPosicionSonido(c.handle,
-                                                c.posicion[0], c.posicion[1],
-                                                c.posicion[2]);
+            if (c.handle >= 0) {
+                const auto it = imp->handleAId.find(c.handle);
+                if (it != imp->handleAId.end() && it->second > 0) {
+                    imp->backend->setPosicionSonido(
+                        it->second, c.posicion[0], c.posicion[1], c.posicion[2]);
+                }
+            }
+            break;
+        case TipoComando::VolumenEfectos:
+            imp->backend->setVolumenEfectos(c.volumen);
+            break;
+        case TipoComando::VolumenSonido:
+            if (c.handle >= 0) {
+                const auto it = imp->handleAId.find(c.handle);
+                if (it != imp->handleAId.end() && it->second > 0) {
+                    imp->backend->setVolumenSonido(it->second, c.volumen);
+                }
+            }
+            break;
+        case TipoComando::AtenuacionSonido:
+            if (c.handle >= 0) {
+                const auto it = imp->handleAId.find(c.handle);
+                if (it != imp->handleAId.end() && it->second > 0) {
+                    imp->backend->setAtenuacionSonido(
+                        it->second, c.atenuacion[0], c.atenuacion[1], c.atenuacion[2]);
+                }
+            }
             break;
         case TipoComando::PosicionListener:
             imp->backend->setListenerPosition(c.posicion[0], c.posicion[1],
@@ -311,6 +344,13 @@ AudioEngine::~AudioEngine() {
 
 int AudioEngine::reproducir(const std::string& ruta, float volumen, bool bucle,
                             const float* posicion) {
+    return reproducirConAtenuacion(ruta, volumen, bucle, posicion, -1.0f, -1.0f, -1.0f);
+}
+
+int AudioEngine::reproducirConAtenuacion(const std::string& ruta, float volumen,
+                                         bool bucle, const float* posicion,
+                                         float distMin, float rolloff,
+                                         float distMax) {
     if (ruta.empty()) return -1; // sin archivo asignado
     // Ruta relativa: resolver contra la raiz de assets del proyecto (si hay)
     // para que el check de existencia funcione desde cualquier cwd.
@@ -350,6 +390,12 @@ int AudioEngine::reproducir(const std::string& ruta, float volumen, bool bucle,
         c.posicion[0] = posicion[0];
         c.posicion[1] = posicion[1];
         c.posicion[2] = posicion[2];
+    }
+    if (distMin > 0.0f && rolloff >= 0.0f) {
+        c.tieneAtenuacion = true;
+        c.atenuacion[0] = distMin;
+        c.atenuacion[1] = rolloff;
+        c.atenuacion[2] = (distMax > distMin) ? distMax : (distMin + 1.0f);
     }
     int handle = -1;
     {
@@ -398,6 +444,54 @@ void AudioEngine::setVolumenMaestro(float volumen) {
     Comando c;
     c.tipo = TipoComando::Volumen;
     c.volumen = volumen;
+    {
+        std::lock_guard<std::mutex> lock(impl_->mtx);
+        impl_->pila.push(std::move(c));
+    }
+    impl_->cv.notify_one();
+}
+
+void AudioEngine::setVolumenEfectos(float volumen) {
+    const float acotado = (volumen < 0.0f) ? 0.0f : volumen;
+    Comando c;
+    c.tipo = TipoComando::VolumenEfectos;
+    c.volumen = acotado;
+    {
+        std::lock_guard<std::mutex> lock(impl_->mtx);
+        impl_->volumenEfectosActual = acotado;
+        impl_->pila.push(std::move(c));
+    }
+    impl_->cv.notify_one();
+}
+
+float AudioEngine::volumenEfectos() const {
+    std::lock_guard<std::mutex> lock(impl_->mtx);
+    return impl_->volumenEfectosActual;
+}
+
+void AudioEngine::setVolumenSonido(int handle, float volumen) {
+    if (handle < 0) return;
+    Comando c;
+    c.tipo = TipoComando::VolumenSonido;
+    c.handle = handle;
+    c.volumen = (volumen < 0.0f) ? 0.0f : volumen;
+    {
+        std::lock_guard<std::mutex> lock(impl_->mtx);
+        impl_->pila.push(std::move(c));
+    }
+    impl_->cv.notify_one();
+}
+
+void AudioEngine::setAtenuacionSonido(int handle, float distMin, float rolloff,
+                                      float distMax) {
+    if (handle < 0) return;
+    Comando c;
+    c.tipo = TipoComando::AtenuacionSonido;
+    c.handle = handle;
+    c.atenuacion[0] = (distMin > 0.01f) ? distMin : 0.01f;
+    c.atenuacion[1] = (rolloff >= 0.0f) ? rolloff : 0.0f;
+    c.atenuacion[2] =
+        (distMax > c.atenuacion[0]) ? distMax : (c.atenuacion[0] + 1.0f);
     {
         std::lock_guard<std::mutex> lock(impl_->mtx);
         impl_->pila.push(std::move(c));

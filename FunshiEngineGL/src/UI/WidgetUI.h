@@ -20,6 +20,7 @@
 #define WIDGETUI_H
 
 #include <string>
+#include <vector>
 
 #include "TiposUI.h"
 
@@ -70,6 +71,25 @@ struct WidgetUI {
     bool coloresDeEstado = false;
     ColorUI colorSobre;
     ColorUI colorPulsado;
+
+    // --- Deslizador (TipoWidgetUI::Deslizador) ---
+    float valorMin = 0.0f;
+    float valorMax = 1.0f;
+    float valor = 0.0f;
+    float paso = 0.0f;  // 0 = continuo
+    ColorUI colorRelleno{0.28f, 0.56f, 0.90f, 1.0f};
+    ColorUI colorPerilla{0.92f, 0.94f, 0.97f, 1.0f};
+
+    // --- Casilla (TipoWidgetUI::Casilla) ---
+    bool marcada = false;
+    ColorUI colorMarca{0.28f, 0.72f, 0.44f, 1.0f};
+
+    // --- Desplegable (TipoWidgetUI::Desplegable) ---
+    std::vector<std::string> opciones;
+    int indiceSeleccionado = 0;
+    bool abierto = false;
+    ColorUI colorLista{0.14f, 0.16f, 0.20f, 0.96f};
+    ColorUI colorResalte{0.26f, 0.48f, 0.80f, 0.95f};
 };
 
 #endif // WIDGETUI_H

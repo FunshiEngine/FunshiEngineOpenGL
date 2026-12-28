@@ -588,6 +588,34 @@ CatalogoComponentes::CatalogoComponentes() {
             return std::unique_ptr<SettingsComponent>(new SettingsBotonUI(o));
         },
         exigeCanvas, "", kRequisitoCanvas);
+    add("GrupoUI", Texto::CompGrupoUI, DimensionesComponente::Ambas, kSubmenuInterfaz,
+        kIconoPanelUI,
+        [](GameObject&) { return std::unique_ptr<Component>(new GrupoUI()); },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(new SettingsGrupoUI(o));
+        },
+        exigeCanvas, "", kRequisitoCanvas);
+    add("DeslizadorUI", Texto::CompDeslizadorUI, DimensionesComponente::Ambas, kSubmenuInterfaz,
+        kIconoBotonUI,
+        [](GameObject&) { return std::unique_ptr<Component>(new DeslizadorUI()); },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(new SettingsDeslizadorUI(o));
+        },
+        exigeCanvas, "", kRequisitoCanvas);
+    add("CasillaUI", Texto::CompCasillaUI, DimensionesComponente::Ambas, kSubmenuInterfaz,
+        kIconoBotonUI,
+        [](GameObject&) { return std::unique_ptr<Component>(new CasillaUI()); },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(new SettingsCasillaUI(o));
+        },
+        exigeCanvas, "", kRequisitoCanvas);
+    add("DesplegableUI", Texto::CompDesplegableUI, DimensionesComponente::Ambas, kSubmenuInterfaz,
+        kIconoBotonUI,
+        [](GameObject&) { return std::unique_ptr<Component>(new DesplegableUI()); },
+        [](Component*, GameObject* o, const ContextoPanel&) {
+            return std::unique_ptr<SettingsComponent>(new SettingsDesplegableUI(o));
+        },
+        exigeCanvas, "", kRequisitoCanvas);
 }
 
 const CatalogoComponentes& CatalogoComponentes::instancia() {

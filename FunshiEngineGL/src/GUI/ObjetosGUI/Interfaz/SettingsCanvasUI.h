@@ -104,4 +104,36 @@ protected:
     void dibujar(BotonUI& boton) override;
 };
 
+class SettingsGrupoUI : public SettingsComponenteUI<GrupoUI> {
+public:
+    using SettingsComponenteUI::SettingsComponenteUI;
+
+protected:
+    void dibujar(GrupoUI& grupo) override;
+};
+
+class SettingsDeslizadorUI : public SettingsComponenteUI<DeslizadorUI> {
+public:
+    using SettingsComponenteUI::SettingsComponenteUI;
+
+protected:
+    void dibujar(DeslizadorUI& deslizador) override;
+};
+
+class SettingsCasillaUI : public SettingsComponenteUI<CasillaUI> {
+public:
+    using SettingsComponenteUI::SettingsComponenteUI;
+
+protected:
+    void dibujar(CasillaUI& casilla) override;
+};
+
+class SettingsDesplegableUI : public SettingsComponenteUI<DesplegableUI> {
+public:
+    using SettingsComponenteUI::SettingsComponenteUI;
+
+protected:
+    void dibujar(DesplegableUI& desplegable) override;
+};
+
 #endif // SETTINGS_CANVAS_UI_H

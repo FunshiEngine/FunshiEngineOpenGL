@@ -227,6 +227,7 @@ void CapaInterfazJuego::actualizarNativa(
         Canvas* canvas = *it ? (*it)->getComponent<Canvas>() : nullptr;
         if (!canvas) continue;
         canvas->sistema().actualizar(canvas->lienzo(), entradaRestante);
+        RecolectorCanvas::sincronizarDesdeSistema(**it, canvas->sistema());
         if (canvas->sistema().ratonTapado()) capturado = true;
         entradaRestante = canvas->sistema().filtrarNoTapados(entradaRestante);
     }
