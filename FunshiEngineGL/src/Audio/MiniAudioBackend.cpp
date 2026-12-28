@@ -262,6 +262,10 @@ int MiniAudioBackend::reproducirArchivo(const std::string& ruta, float volumen,
         // Sonido espacial (3D): se ubica en el mundo y se atenuara segun la
         // distancia al listener (la camara activa).
         ma_sound_set_position(&sonido, posicion[0], posicion[1], posicion[2]);
+        ma_sound_set_attenuation_model(&sonido, ma_attenuation_model_inverse);
+        ma_sound_set_min_distance(&sonido, kDistanciaMinima);
+        ma_sound_set_max_distance(&sonido, kDistanciaMaxima);
+        ma_sound_set_rolloff(&sonido, kRolloff);
         activo.tienePosicion = true;
         activo.px = posicion[0];
         activo.py = posicion[1];
@@ -438,4 +442,11 @@ void MiniAudioBackend::setPosicionSonido(int id, float x, float y, float z) {
 void MiniAudioBackend::setListenerPosition(float x, float y, float z) {
     if (impl_->inicializado)
         ma_engine_listener_set_position(&impl_->motor, 0, x, y, z);
+}
+
+void MiniAudioBackend::setListenerOrientacion(float fx, float fy, float fz,
+                                              float ux, float uy, float uz) {
+    if (!impl_->inicializado) return;
+    ma_engine_listener_set_direction(&impl_->motor, 0, fx, fy, fz);
+    ma_engine_listener_set_world_up(&impl_->motor, 0, ux, uy, uz);
 }

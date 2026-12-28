@@ -20,6 +20,7 @@
 #define RIGIDBODY_H
 #include <cstdint>
 #include <memory>
+#include <vector>
 #include "../Colliders/Collider.h"
 #include "../../../Fisicas/IPhysicsBackend.h"
 
@@ -28,6 +29,7 @@
 // definicion en bullet: MSVC lo incluye en el nombre del simbolo, asi que un
 // "class" aqui y un "struct" alla rompen el enlazado.
 class btRigidBody;
+class btCompoundShape;
 struct btDefaultMotionState;
 
 // RAII: es duenio de su btRigidBody y su btDefaultMotionState. createRigidBody
@@ -36,6 +38,8 @@ class RigidBody : public Component {
 private:
     std::unique_ptr<btRigidBody> rigidBody;
     std::unique_ptr<btDefaultMotionState> motionState;
+    std::unique_ptr<btCompoundShape> compoundShape_;
+    std::vector<Collider*> subColliders_;
     Collider* collider = nullptr;
     float mass = 1.0f;
     // Guarda la posicion y rotacion para serializar
@@ -81,6 +85,9 @@ private:
     // el cuerpo y al cambiar la gravedad global). No se serializa: el mundo
     // la repone al cargar la escena.
     float gravedadMundo[3] = {0.0f, kGravedadPorDefectoY, 0.0f};
+    // Marcador de AABB desactualizada en el broadphase de Bullet (p. ej. tras
+    // mover o rotar un cuerpo estatico desde script).
+    bool aabbSucia_ = false;
 
     void serializeComponent(std::ofstream* fileNamePathContentObject) override;
     void deserializeComponent(std::ifstream* fileNamePathContentObject) override;
@@ -102,6 +109,9 @@ public:
     // mundo de fisica (removeRigidBody): resetear un btRigidBody registrado
     // dejaria un puntero colgante en la broadphase.
     void detachCollider();
+    // Reemplaza el collider asociado de forma segura (descarta y recrea el btRigidBody).
+    // Llamar con el cuerpo fuera del mundo de fisica si ya estaba registrado.
+    void setCollider(Collider* nuevoCollider);
 
     // ALTERAR EL DAD TRANSFORM
     void syncPhysicsToGameObject();
@@ -116,6 +126,15 @@ public:
     bool estaSimulacionActiva() const { return activo && duenoActivo; }
     bool fijarVelocidadHorizontal(float x, float z);
     bool saltar(float velocidad);
+    // Dinamica 3D nativa (solo cuerpos dinamicos con masaEfectiva() > 0 y activos).
+    bool aplicarImpulso(float x, float y, float z);
+    bool aplicarImpulsoEnPunto(float ix, float iy, float iz,
+                               float px, float py, float pz);
+    bool aplicarTorque(float x, float y, float z);
+    bool fijarVelocidadLineal(float x, float y, float z);
+    bool obtenerVelocidadLineal(float* outX, float* outY, float* outZ) const;
+    bool fijarVelocidadAngular(float x, float y, float z);
+    bool obtenerVelocidadAngular(float* outX, float* outY, float* outZ) const;
     void actualizarEstadoSuelo(bool apoyado) { enSuelo = apoyado; }
     // Masa (0 = estatico). Recalcula inercia sobre la shape actual.
     float masa() const { return mass; }
@@ -161,5 +180,19 @@ public:
 
     btRigidBody* getRigidBody() { return rigidBody.get(); }
     Collider* getCollider() const { return collider; }
+    bool esCompuesto() const noexcept { return compoundShape_ != nullptr && subColliders_.size() > 1; }
+    Collider* colliderDeSubShape(int indice) const noexcept {
+        if (indice >= 0 && static_cast<std::size_t>(indice) < subColliders_.size() &&
+            subColliders_[static_cast<std::size_t>(indice)]) {
+            return subColliders_[static_cast<std::size_t>(indice)];
+        }
+        return collider;
+    }
+    void actualizarSubShapesCompuestas();
+    bool consumirAabbSucia() noexcept {
+        const bool sucia = aabbSucia_;
+        aabbSucia_ = false;
+        return sucia;
+    }
 };
 #endif

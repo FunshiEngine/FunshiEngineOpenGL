@@ -118,6 +118,11 @@ struct DefCampo {
     std::function<size_t(void* instancia)> contar;
     std::function<void*(void* instancia, size_t i)> elemento;
     std::function<void(void* instancia, size_t n)> redimensionar;
+
+    // Rango opcional para mostrar slider en el inspector (REFLECT_RANGO).
+    bool tieneRango = false;
+    double rangoMin = 0.0;
+    double rangoMax = 1.0;
 };
 
 // Lee el valor ACTUAL de un campo del objeto y lo replica en el arbol ValorCampo.
@@ -255,6 +260,17 @@ DefCampo crearCampo(const char* nombre, std::vector<T> C::* miembro) {
     return d;
 }
 
+// Campo escalar con rango (slider en el inspector).
+template <class C, class T>
+DefCampo crearCampoRango(const char* nombre, T C::* miembro, double minV,
+                         double maxV) {
+    DefCampo d = crearCampo(nombre, miembro);
+    d.tieneRango = true;
+    d.rangoMin = minV;
+    d.rangoMax = maxV > minV ? maxV : (minV + 1.0);
+    return d;
+}
+
 // Campo de referencia a un componente de otro objeto (miembro `T*`). El tipo se
 // declara por nombre (p. ej. "InterfaceComponent") para que la reflexion siga
 // siendo agnostica del tipo concreto; el motor resuelve el puntero por ese
@@ -336,6 +352,11 @@ DefCampo crearGrupos(const char* nombre, V C::* miembro,
 
 #define REFLECT_CAMPO(M) \
         r.push_back(::ReflejoScripts::crearCampo(#M, &ClaseReflejada::M));
+
+#define REFLECT_RANGO(M, MIN, MAX) \
+        r.push_back(::ReflejoScripts::crearCampoRango( \
+            #M, &ClaseReflejada::M, static_cast<double>(MIN), \
+            static_cast<double>(MAX)));
 
 #define REFLECT_ARRAY(M) REFLECT_CAMPO(M)
 

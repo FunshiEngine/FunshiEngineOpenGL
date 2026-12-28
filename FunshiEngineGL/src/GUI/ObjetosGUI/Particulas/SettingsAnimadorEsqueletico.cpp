@@ -82,6 +82,25 @@ void SettingsAnimadorEsqueletico::showDataComponent() {
         modificado = true;
     }
 
+    bool ignorarRoot = anim->ignorarRootMotion();
+    if (Widgets::casilla("Ignorar Root Motion", &ignorarRoot)) {
+        anim->setIgnorarRootMotion(ignorarRoot);
+        modificado = true;
+    }
+
+    char bufOcultos[512];
+    std::snprintf(bufOcultos, sizeof(bufOcultos), "%s", anim->huesosOcultosTexto().c_str());
+    if (Widgets::campoTexto("Huesos ocultos", bufOcultos, sizeof(bufOcultos))) {
+        anim->setHuesosOcultos(std::string(bufOcultos));
+        modificado = true;
+    }
+
+    bool ocultarEnSombras = anim->ocultarHuesosEnSombras();
+    if (Widgets::casilla("Ocultar huesos en sombras", &ocultarEnSombras)) {
+        anim->setOcultarHuesosEnSombras(ocultarEnSombras);
+        modificado = true;
+    }
+
     // Selector de clip: si el Model hermano ya tiene esqueleto con clips, se
     // ofrece un combo; si no, un campo de texto libre.
     Model* modelo = gameObject ? gameObject->getComponent<Model>() : nullptr;

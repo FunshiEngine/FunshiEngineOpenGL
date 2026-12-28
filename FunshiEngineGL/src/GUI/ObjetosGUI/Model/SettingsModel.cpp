@@ -92,4 +92,47 @@ void SettingsModel::showDataComponent() {
     textos.vacia = tr(Texto::SinModelosEnProyecto);
     std::string elegida;
     if (selector_.dibujar(contexto_, ruta, textos, elegida)) asignarRuta(elegida);
+
+    int capa = static_cast<int>(myModel->capaDibujo());
+    static const char* const kCapas[] = {
+        "Mundo (0)", "Primer plano / Viewmodel (1)", "Overlay 3D (2)"};
+    if (Widgets::campoCombo("Capa de dibujado", &capa, kCapas, 3)) {
+        auto buscar = CambioPanel::localizador(
+            contexto_.editor, contexto_.objeto, myModel,
+            [](GameObject* o) -> Component* { return o->getComponent<Model>(); });
+        const std::uint8_t anterior = myModel->capaDibujo();
+        const std::uint8_t nueva = static_cast<std::uint8_t>(capa);
+        auto fijar = [buscar](std::uint8_t v) {
+            if (Model* m = dynamic_cast<Model*>(buscar())) m->setCapaDibujo(v);
+        };
+        CambioPanel::ejecutar(contexto_.editor, "Cambiar capa de dibujado del modelo",
+                              [fijar, nueva]() { fijar(nueva); },
+                              [fijar, anterior]() { fijar(anterior); });
+    }
+
+    int prio = static_cast<int>(myModel->prioridadRender());
+    const int prioAnterior = prio;
+    if (Widgets::campoDeslizadorEntero("Prioridad de render", &prio, -8, 8)) {
+        auto buscar = CambioPanel::localizador(
+            contexto_.editor, contexto_.objeto, myModel,
+            [](GameObject* o) -> Component* { return o->getComponent<Model>(); });
+        const int nueva = prio;
+        auto fijar = [buscar](int v) {
+            if (Model* m = dynamic_cast<Model*>(buscar())) m->setPrioridadRender(v);
+        };
+        CambioPanel::ejecutar(contexto_.editor, "Cambiar prioridad de render del modelo",
+                              [fijar, nueva]() { fijar(nueva); },
+                              [fijar, prioAnterior]() { fijar(prioAnterior); });
+    }
+    Widgets::notaValor("Mayor prioridad gana en superficies solapadas (Z-bias).");
+
+    vec3 mn{}, mx{};
+    if (myModel->getBoundingBox(mn, mx)) {
+        const float sx = mx.x - mn.x, sy = mx.y - mn.y, sz = mx.z - mn.z;
+        const float cx = (mn.x + mx.x) * 0.5f;
+        const float cy = (mn.y + mx.y) * 0.5f;
+        const float cz = (mn.z + mx.z) * 0.5f;
+        Widgets::nota("Cotas: %.2f x %.2f x %.2f | Centro: (%.2f, %.2f, %.2f)",
+                      sx, sy, sz, cx, cy, cz);
+    }
 }

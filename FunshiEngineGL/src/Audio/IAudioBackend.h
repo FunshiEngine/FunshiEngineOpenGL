@@ -55,6 +55,11 @@ public:
     virtual void setPosicionSonido(int id, float x, float y, float z) = 0;
     // Posiciona el listener (camara) para la spatializacion 3D.
     virtual void setListenerPosition(float x, float y, float z) = 0;
+    // Hacia donde mira el listener y cual es su arriba (vectores de mundo):
+    // sin esto el paneo queda fijo y un sonido a la derecha se oye a la
+    // izquierda cuando la camara se da vuelta.
+    virtual void setListenerOrientacion(float /*fx*/, float /*fy*/, float /*fz*/,
+                                        float /*ux*/, float /*uy*/, float /*uz*/) {}
 
     // Recolecta las reproducciones que terminaron solas (free resources).
     // deltaTime: segundos desde la ultima llamada.

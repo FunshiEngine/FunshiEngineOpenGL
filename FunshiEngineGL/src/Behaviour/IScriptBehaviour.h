@@ -175,6 +175,16 @@ public:
                                        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                        collider);
     }
+    bool raycastIgnorando(float ox, float oy, float oz, float dx, float dy, float dz,
+                          float alcance, const GameObject* ignorarObjeto,
+                          unsigned int mascaraCapas = 0xFFFFFFFFu,
+                          float* distancia = nullptr, void** collider = nullptr) {
+        return servicios && servicios->version >= 30 &&
+               servicios->raycastIgnorando(ox, oy, oz, dx, dy, dz, alcance, mascaraCapas,
+                                           ignorarObjeto, distancia,
+                                           nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                           collider);
+    }
     unsigned int mascaraDeCapa(const char* nombre) const {
         return (servicios && servicios->version >= 29) ? servicios->mascaraDeCapa(nombre) : 0u;
     }

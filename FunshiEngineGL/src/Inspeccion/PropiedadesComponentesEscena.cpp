@@ -147,6 +147,14 @@ void CatalogoPropiedades::registrarEscena() {
             "farPlane", "Plano lejano",
             [](CameraComponent* c) { return c->getFarPlane(); },
             [](CameraComponent* c, float v) { c->setFarPlane(v); }), 0.001f), "1000"),
+        conDefecto(conRango(propiedadFlotante<CameraComponent>(
+            "nearPrimerPlano", "Plano cercano Viewmodel",
+            [](CameraComponent* c) { return c->getNearPrimerPlano(); },
+            [](CameraComponent* c, float v) { c->setNearPrimerPlano(v); }), 0.0005f, 0.5f), "0.005"),
+        conDefecto(conRango(propiedadFlotante<CameraComponent>(
+            "fovPrimerPlano", "FOV Viewmodel (0 = FOV principal)",
+            [](CameraComponent* c) { return c->getFovPrimerPlano(); },
+            [](CameraComponent* c, float v) { c->setFovPrimerPlano(v); }), 0.0f, 120.0f), "60"),
         conDefecto(conMinimo(propiedadFlotante<CameraComponent>(
             "speed", "Velocidad de la camara",
             [](CameraComponent* c) { return c->getSpeed(); },

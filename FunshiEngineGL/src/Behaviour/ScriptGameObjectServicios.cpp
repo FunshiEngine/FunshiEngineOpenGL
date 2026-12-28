@@ -426,7 +426,12 @@ const ScriptServices* tablaServicios() {
         /* .despertarCuerpo = */ SOLO_HILO_PRINCIPAL(serviciosDespertarCuerpo),
         /* .calidadPerfil = */ SOLO_HILO_PRINCIPAL(serviciosCalidadPerfil),
         /* .calidadFijarPerfil = */ SOLO_HILO_PRINCIPAL(serviciosCalidadFijarPerfil),
-        /* .version           = */ 29,
+        /* --- v30 (runtime v38): raycast ignorando objeto --- */
+        /* .raycastIgnorando = */ SOLO_HILO_PRINCIPAL(serviciosRaycastIgnorando),
+        /* --- v31 (runtime v39): navegacion 2.5D nativa --- */
+        /* .navHornear = */ SOLO_HILO_PRINCIPAL(serviciosNavHornear),
+        /* .navBuscarCamino = */ SOLO_HILO_PRINCIPAL(serviciosNavBuscarCamino),
+        /* .version           = */ 31,
     };
     return &tabla;
 }
@@ -446,7 +451,10 @@ void inyectarServiciosScript(
         // Los efectos de pantalla no sobreviven a la partida ni a la escena.
         Rendering::EfectosPantalla::global().quitarTodos();
     }
-    if (!escena) descartarPeticionesObjetos();
+    if (!escena) {
+        descartarPeticionesObjetos();
+        limpiarNavGridServicios();
+    }
     g_audio = audio;
     g_escena = escena;
     g_input = input;

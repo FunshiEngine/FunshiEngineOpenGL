@@ -98,6 +98,36 @@ pub struct ApiScriptGameObject {
     pub terreno_es_hueco: extern "C" fn(*const c_void, f32, f32) -> bool,
     pub terreno_obtener_capa_dominante: extern "C" fn(*const c_void, f32, f32) -> c_int,
     pub sprite_fijar_textura: extern "C" fn(*mut c_void, *const c_char) -> bool,
+    // v12 (runtime v28)
+    pub anim_set_bool: extern "C" fn(*mut c_void, *const c_char, bool) -> bool,
+    pub anim_set_int: extern "C" fn(*mut c_void, *const c_char, c_int) -> bool,
+    pub anim_set_float: extern "C" fn(*mut c_void, *const c_char, f32) -> bool,
+    pub anim_trigger: extern "C" fn(*mut c_void, *const c_char) -> bool,
+    pub anim_estado_actual: extern "C" fn(*const c_void) -> *const c_char,
+    // v13 (runtime v36)
+    pub fijar_rotacion_euler: extern "C" fn(*mut c_void, f32, f32, f32),
+    pub fijar_rotacion_cuaternion: extern "C" fn(*mut c_void, f32, f32, f32, f32),
+    pub camara_fijar_near_plane: extern "C" fn(*mut c_void, f32) -> bool,
+    pub camara_obtener_near_plane: extern "C" fn(*const c_void) -> f32,
+    // v14 (runtime v37)
+    pub modelo_fijar_capa_dibujo: extern "C" fn(*mut c_void, c_int) -> bool,
+    pub modelo_obtener_capa_dibujo: extern "C" fn(*const c_void) -> c_int,
+    pub camara_fijar_near_primer_plano: extern "C" fn(*mut c_void, f32) -> bool,
+    pub camara_obtener_near_primer_plano: extern "C" fn(*const c_void) -> f32,
+    pub camara_fijar_fov_primer_plano: extern "C" fn(*mut c_void, f32) -> bool,
+    pub camara_obtener_fov_primer_plano: extern "C" fn(*const c_void) -> f32,
+    // v15 (runtime v38)
+    pub fijar_etiqueta: extern "C" fn(*mut c_void, *const c_char),
+    pub rigid_body_fijar_activo: extern "C" fn(*mut c_void, bool) -> bool,
+    pub rigid_body_esta_activo: extern "C" fn(*const c_void) -> bool,
+    // v16 (runtime v39)
+    pub posicion_global_x: extern "C" fn(*const c_void) -> f32,
+    pub posicion_global_y: extern "C" fn(*const c_void) -> f32,
+    pub posicion_global_z: extern "C" fn(*const c_void) -> f32,
+    pub adelante_global: extern "C" fn(*const c_void, *mut f32, *mut f32, *mut f32),
+    pub emisor_fijar_direccion: extern "C" fn(*mut c_void, f32, f32, f32) -> bool,
+    pub socket_fijar_hueso: extern "C" fn(*mut c_void, *const c_char) -> bool,
+    pub esqueleto_posicion_hueso: extern "C" fn(*const c_void, *const c_char, *mut f32, *mut f32, *mut f32) -> bool,
     pub version: c_int,
 }
 
@@ -326,6 +356,11 @@ pub struct ScriptServices {
     pub despertar_cuerpo: extern "C" fn(*mut c_void) -> bool,
     pub calidad_perfil: extern "C" fn() -> *const c_char,
     pub calidad_fijar_perfil: extern "C" fn(*const c_char) -> bool,
+    // v30 (runtime v38)
+    pub raycast_ignorando: extern "C" fn(f32, f32, f32, f32, f32, f32, f32, u32, *const c_void, *mut f32, *mut f32, *mut f32, *mut f32, *mut f32, *mut f32, *mut f32, *mut *mut c_void) -> bool,
+    // v31 (runtime v39)
+    pub nav_hornear: extern "C" fn(f32, f32, f32, f32, f32) -> bool,
+    pub nav_buscar_camino: extern "C" fn(f32, f32, f32, f32, f32, f32, *mut f32, c_int) -> c_int,
     pub version: c_int,
 }
 

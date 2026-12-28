@@ -127,6 +127,7 @@ public:
     // --- Estado de la pasada y del framebuffer ---
     void setViewport(int x, int y, int width, int height) override;
     void clearScreen(const float color[3]) override;
+    void clearDepth() override;
     void applyBaseState() override;
     void setClearColor(const float color[3]) override;
     const char* diagnosticoGPU() const override;
@@ -138,6 +139,7 @@ public:
     // --- Estado de profundidad (para el cielo: depth test on + depth mask off)
     void setDepthTestEnabled(bool enabled) override;
     void setDepthMask(bool enabled) override;
+    void setPolygonOffset(bool enabled, float factor = 0.0f, float units = 0.0f) override;
     bool supportsWireframe() const override;
     void setWireframeEnabled(bool enabled) override;
     bool readWindowPixels(int width, int height, std::vector<unsigned char>& rgba) override;

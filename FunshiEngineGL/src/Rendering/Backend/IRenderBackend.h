@@ -325,6 +325,8 @@ public:
     virtual void setViewport(int x, int y, int width, int height) = 0;
     // Limpia el framebuffer actual con el fondo dado (color + profundidad).
     virtual void clearScreen(const float color[3]) = 0;
+    // Limpia unicamente el buffer de profundidad (pase de primer plano / viewmodel FPS).
+    virtual void clearDepth() {}
     // Estado base de un contexto recien creado: depth test y multisample. Se
     // llama una vez al arrancar, despues de crear el contexto y antes del bucle.
     virtual void applyBaseState() = 0;
@@ -346,6 +348,10 @@ public:
     // --- Estado de profundidad (para el cielo: depth test on + depth mask off)
     virtual void setDepthTestEnabled(bool enabled) = 0;
     virtual void setDepthMask(bool enabled) = 0;
+    // Sesgo de profundidad por poligono (glPolygonOffset) para desempatar mallas
+    // coplanares o solapadas segun Model::prioridadRender().
+    virtual void setPolygonOffset(bool /*enabled*/, float /*factor*/ = 0.0f,
+                                  float /*units*/ = 0.0f) {}
     // Funcion de comparacion de profundidad (glDepthFunc). Vive en el backend
     // porque es estado GL puro, igual que el test y la mascara. La necesita la
     // pasada del cubemap del Skybox, que dibuja en el plano lejano (NDC z = 1.0,

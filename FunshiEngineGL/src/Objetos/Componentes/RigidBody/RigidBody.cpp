@@ -18,8 +18,42 @@
 */
 #include "RigidBodyDetalle.h"
 #include "../../../Configuracion/ConfigRendimiento.h"
+#include "../../GameObject.h"
 #include <algorithm>
 #include <cstring>
+
+namespace {
+
+btTransform transformGlobalABullet(Transform& gt) {
+    const float* tr = gt.getTranslatef();
+    const float* rotAA = gt.getRotatef();
+    btVector3 axis(rotAA[1], rotAA[2], rotAA[3]);
+    if (axis.length2() < btScalar(1e-8)) axis = btVector3(0, 1, 0);
+    btQuaternion q;
+    q.setRotation(axis.normalized(), rotAA[0] * SIMD_RADS_PER_DEG);
+    btTransform t;
+    t.setIdentity();
+    t.setOrigin(btVector3(tr[0], tr[1], tr[2]));
+    t.setRotation(q);
+    return t;
+}
+
+void recolectarCollidersHijosSinCuerpo(Entity* nodo, Collider* excluir,
+                                       std::vector<Collider*>& salida) {
+    if (!nodo) return;
+    for (Entity* hijo : nodo->getChildEntities()) {
+        if (!hijo) continue;
+        if (hijo->getComponent<RigidBody>()) continue;
+        if (Collider* col = hijo->getComponent<Collider>()) {
+            if (col != excluir && col->getCollisionShape()) {
+                salida.push_back(col);
+            }
+        }
+        recolectarCollidersHijosSinCuerpo(hijo, excluir, salida);
+    }
+}
+
+}  // namespace
 
 RigidBody::RigidBody(Collider* collider, float mass)
     : collider(collider), mass(mass) {
@@ -39,6 +73,8 @@ void RigidBody::createRigidBody() {
     // Reentrante: descarta el cuerpo/anterior antes de recrear
     rigidBody.reset();
     motionState.reset();
+    compoundShape_.reset();
+    subColliders_.clear();
 
     if (!collider) return;
 
@@ -69,12 +105,12 @@ void RigidBody::createRigidBody() {
     rot[3] = q.w();
 
     // Shape prestada del collider (el collider es duenio y la mantiene viva)
-    btCollisionShape* shape = collider->getCollisionShape();
-    if (!shape) return;
+    btCollisionShape* shapeBase = collider->getCollisionShape();
+    if (!shapeBase) return;
 
     // Escalar la shape segun la escala global del collider (heredada del padre)
     float* scales = globalTransform.getScalef();
-    shape->setLocalScaling(btVector3(scales[0], scales[1], scales[2]));
+    shapeBase->setLocalScaling(btVector3(scales[0], scales[1], scales[2]));
 
     // Configurar transform inicial del rigid body
     btTransform startTransform;
@@ -82,23 +118,78 @@ void RigidBody::createRigidBody() {
     startTransform.setOrigin(btVector3(pos[0], pos[1], pos[2]));
     startTransform.setRotation(q);
 
+    // Detectar hitboxes/colliders hijos sin RigidBody propio para agruparlos
+    // en un btCompoundShape conservando el indice -> Collider*.
+    btCollisionShape* shapeFinal = shapeBase;
+    std::vector<Collider*> hijosCol;
+    if (GameObject* owner = collider->getOwner()) {
+        recolectarCollidersHijosSinCuerpo(owner, collider, hijosCol);
+    }
+    if (!hijosCol.empty()) {
+        compoundShape_ = std::make_unique<btCompoundShape>(
+            true, static_cast<int>(1 + hijosCol.size()));
+        btTransform identidad;
+        identidad.setIdentity();
+        compoundShape_->addChildShape(identidad, shapeBase);
+        subColliders_.push_back(collider);
+
+        const btTransform invBase = startTransform.inverse();
+        for (Collider* colHijo : hijosCol) {
+            btCollisionShape* shHijo = colHijo->getCollisionShape();
+            if (!shHijo) continue;
+            Transform gtHijo = colHijo->getGlobalTransform();
+            const float* scHijo = gtHijo.getScalef();
+            shHijo->setLocalScaling(btVector3(scHijo[0], scHijo[1], scHijo[2]));
+            const btTransform trHijo = invBase * transformGlobalABullet(gtHijo);
+            compoundShape_->addChildShape(trHijo, shHijo);
+            subColliders_.push_back(colHijo);
+        }
+        shapeFinal = compoundShape_.get();
+    }
+
     // Calcular inercia (si la masa no es 0). Un collider que solo puede ser
     // estatico (el de un terreno) ignora la masa: Bullet no simula un
     // heightfield que se mueve.
     const float masaCuerpo = masaEfectiva();
     btVector3 localInertia(0, 0, 0);
-    if (masaCuerpo != 0.f) shape->calculateLocalInertia(masaCuerpo, localInertia);
+    if (masaCuerpo != 0.f) shapeFinal->calculateLocalInertia(masaCuerpo, localInertia);
 
     // Crear motion state y rigid body
     motionState = std::make_unique<btDefaultMotionState>(startTransform);
     btRigidBody::btRigidBodyConstructionInfo rbInfo(masaCuerpo, motionState.get(),
-                                                    shape, localInertia);
+                                                    shapeFinal, localInertia);
     rigidBody = std::make_unique<btRigidBody>(rbInfo);
     // El backend de fisica resuelve el RigidBody de cada contacto por aca.
     rigidBody->setUserPointer(this);
     if (!estaSimulacionActiva())
         rigidBody->forceActivationState(DISABLE_SIMULATION);
     aplicarPropiedades();
+}
+
+void RigidBody::actualizarSubShapesCompuestas() {
+    if (!compoundShape_ || !rigidBody || !collider || subColliders_.size() <= 1) return;
+    const btTransform invBase = rigidBody->getWorldTransform().inverse();
+    bool cambio = false;
+    for (std::size_t i = 1; i < subColliders_.size(); ++i) {
+        Collider* colHijo = subColliders_[i];
+        if (!colHijo || !colHijo->getCollisionShape()) continue;
+        Transform gtHijo = colHijo->getGlobalTransform();
+        const float* scHijo = gtHijo.getScalef();
+        colHijo->getCollisionShape()->setLocalScaling(
+            btVector3(scHijo[0], scHijo[1], scHijo[2]));
+        const btTransform nuevoRel = invBase * transformGlobalABullet(gtHijo);
+        const btTransform& actualRel =
+            compoundShape_->getChildTransform(static_cast<int>(i));
+        if ((nuevoRel.getOrigin() - actualRel.getOrigin()).length2() > btScalar(1e-7) ||
+            std::fabs(nuevoRel.getRotation().dot(actualRel.getRotation())) < btScalar(0.99999)) {
+            compoundShape_->updateChildTransform(static_cast<int>(i), nuevoRel, false);
+            cambio = true;
+        }
+    }
+    if (cambio) {
+        compoundShape_->recalculateLocalAabb();
+        aabbSucia_ = true;
+    }
 }
 
 void RigidBody::aplicarPropiedades() {
@@ -156,6 +247,12 @@ void RigidBody::detachCollider() {
     createRigidBody();
 }
 
+void RigidBody::setCollider(Collider* nuevoCollider) {
+    collider = nuevoCollider;
+    ultimaSync_.valida = false;
+    createRigidBody();
+}
+
 void RigidBody::syncPhysicsToGameObject() {
     if (!estaSimulacionActiva() || !rigidBody || !collider) return;
 
@@ -197,16 +294,21 @@ void RigidBody::syncPhysicsToGameObject() {
     bulletWorldToMatrices(trans, bodyPos, bodyRot);
 
     // 2. Reconstruir el objeto dueño:
-    //      ownerGlobal = bodyWorld x inv(colliderLocal)
-    //    La version anterior restaba a ciegas origin - offset en espacio
-    //    mundo: solo es valida sin rotacion/escala en la jerarquia. Con un
-    //    offset rotado o un ancestro escalado/rotado, la posicion del padre
-    //    "se escapa" (es lo que deja al cuerpo 'frenando encima del suelo').
+    //      ownerGlobal = (T(bodyPos) * R(bodyRot) * S(ownerScale)) x inv(colliderLocal)
+    //    Incluir la escala del dueño en bodyWorld es esencial porque
+    //    collider->getGlobalTransform() escala el offset local del collider
+    //    por ownerScale (bodyPos = ownerPos + R * (ownerScale * offset)). Sin
+    //    eso, cada sincronizacion sumaba +(ownerScale - 1) * offset a la posicion.
+    const float* scPadre = dadTransform->getScalef();
+    const float* scCol = colliderTransform->getScalef();
+    const float sx = (std::fabs(scPadre[0] * scCol[0]) > 1e-5f) ? (scPadre[0] * scCol[0]) : 1.0f;
+    const float sy = (std::fabs(scPadre[1] * scCol[1]) > 1e-5f) ? (scPadre[1] * scCol[1]) : 1.0f;
+    const float sz = (std::fabs(scPadre[2] * scCol[2]) > 1e-5f) ? (scPadre[2] * scCol[2]) : 1.0f;
     glm::mat4 bodyWorld(1.0f);
     glm::mat3 rotMat = glm::mat3_cast(bodyRot);
-    bodyWorld[0] = glm::vec4(rotMat[0], 0.0f);
-    bodyWorld[1] = glm::vec4(rotMat[1], 0.0f);
-    bodyWorld[2] = glm::vec4(rotMat[2], 0.0f);
+    bodyWorld[0] = glm::vec4(rotMat[0] * sx, 0.0f);
+    bodyWorld[1] = glm::vec4(rotMat[1] * sy, 0.0f);
+    bodyWorld[2] = glm::vec4(rotMat[2] * sz, 0.0f);
     bodyWorld[3] = glm::vec4(bodyPos, 1.0f);
 
     float localArr[16];
@@ -271,10 +373,17 @@ void RigidBody::syncGameObjectToPhysics(bool restablecerVelocidades) {
     rot[2] = q.z();
     rot[3] = q.w();
 
-    // 3. Aplicar escala global a la shape
+    // 3. Aplicar escala global a la shape base (no escalar el btCompoundShape
+    //    entero si hay sub-shapes, cada hijo escala su propia shape).
     float* scales = globalTransform.getScalef();
-    rigidBody->getCollisionShape()->setLocalScaling(
-        btVector3(scales[0], scales[1], scales[2]));
+    if (compoundShape_) {
+        if (btCollisionShape* baseSh = collider->getCollisionShape()) {
+            baseSh->setLocalScaling(btVector3(scales[0], scales[1], scales[2]));
+        }
+    } else {
+        rigidBody->getCollisionShape()->setLocalScaling(
+            btVector3(scales[0], scales[1], scales[2]));
+    }
 
     // 4. Mover el cuerpo y su motion state al transform visual del editor
     btTransform startTransform;
@@ -283,6 +392,9 @@ void RigidBody::syncGameObjectToPhysics(bool restablecerVelocidades) {
     startTransform.setRotation(q);
     rigidBody->setWorldTransform(startTransform);
     rigidBody->getMotionState()->setWorldTransform(startTransform);
+    if (compoundShape_) {
+        actualizarSubShapesCompuestas();
+    }
 
     if (restablecerVelocidades) {
         rigidBody->setLinearVelocity(btVector3(0, 0, 0));
@@ -292,6 +404,7 @@ void RigidBody::syncGameObjectToPhysics(bool restablecerVelocidades) {
         rigidBody->activate();
     else
         rigidBody->forceActivationState(DISABLE_SIMULATION);
+    aabbSucia_ = true;
 }
 
 bool RigidBody::fijarVelocidadHorizontal(float x, float z) {
@@ -313,6 +426,75 @@ bool RigidBody::saltar(float velocidad) {
     rigidBody->setLinearVelocity(actual);
     rigidBody->activate();
     enSuelo = false;
+    return true;
+}
+
+bool RigidBody::aplicarImpulso(float x, float y, float z) {
+    if (!rigidBody || !estaSimulacionActiva() || masaEfectiva() <= 0.0f ||
+        !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+        return false;
+    rigidBody->activate();
+    rigidBody->applyCentralImpulse(btVector3(x, y, z));
+    return true;
+}
+
+bool RigidBody::aplicarImpulsoEnPunto(float ix, float iy, float iz,
+                                      float px, float py, float pz) {
+    if (!rigidBody || !estaSimulacionActiva() || masaEfectiva() <= 0.0f ||
+        !std::isfinite(ix) || !std::isfinite(iy) || !std::isfinite(iz) ||
+        !std::isfinite(px) || !std::isfinite(py) || !std::isfinite(pz))
+        return false;
+    const btVector3 centro = rigidBody->getCenterOfMassPosition();
+    const btVector3 relPos(px - centro.x(), py - centro.y(), pz - centro.z());
+    rigidBody->activate();
+    rigidBody->applyImpulse(btVector3(ix, iy, iz), relPos);
+    return true;
+}
+
+bool RigidBody::aplicarTorque(float x, float y, float z) {
+    if (!rigidBody || !estaSimulacionActiva() || masaEfectiva() <= 0.0f ||
+        !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+        return false;
+    rigidBody->activate();
+    rigidBody->applyTorqueImpulse(btVector3(x, y, z));
+    return true;
+}
+
+bool RigidBody::fijarVelocidadLineal(float x, float y, float z) {
+    if (!rigidBody || !estaSimulacionActiva() || masaEfectiva() <= 0.0f ||
+        !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+        return false;
+    rigidBody->setLinearVelocity(btVector3(x, y, z));
+    rigidBody->activate();
+    return true;
+}
+
+bool RigidBody::obtenerVelocidadLineal(float* outX, float* outY,
+                                       float* outZ) const {
+    if (!rigidBody) return false;
+    const btVector3 v = rigidBody->getLinearVelocity();
+    if (outX) *outX = static_cast<float>(v.x());
+    if (outY) *outY = static_cast<float>(v.y());
+    if (outZ) *outZ = static_cast<float>(v.z());
+    return true;
+}
+
+bool RigidBody::fijarVelocidadAngular(float x, float y, float z) {
+    if (!rigidBody || !estaSimulacionActiva() || masaEfectiva() <= 0.0f ||
+        !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+        return false;
+    rigidBody->setAngularVelocity(btVector3(x, y, z));
+    rigidBody->activate();
+    return true;
+}
+
+bool RigidBody::obtenerVelocidadAngular(float* outX, float* outY,
+                                        float* outZ) const {
+    if (!rigidBody) return false;
+    const btVector3 w = rigidBody->getAngularVelocity();
+    if (outX) *outX = static_cast<float>(w.x());
+    if (outY) *outY = static_cast<float>(w.y());
+    if (outZ) *outZ = static_cast<float>(w.z());
     return true;
 }
 
@@ -358,6 +540,13 @@ bool RigidBody::fijarMasa(float masa) {
             const float masaCuerpo = masaEfectiva();
             if (masaCuerpo != 0.0f) shape->calculateLocalInertia(masaCuerpo, inercia);
             rigidBody->setMassProps(masaCuerpo, inercia);
+            rigidBody->updateInertiaTensor();
+            int flags = rigidBody->getCollisionFlags();
+            if (masaCuerpo > 0.0f)
+                flags &= ~btCollisionObject::CF_STATIC_OBJECT;
+            else
+                flags |= btCollisionObject::CF_STATIC_OBJECT;
+            rigidBody->setCollisionFlags(flags);
             if (estaSimulacionActiva()) rigidBody->activate();
         }
     }

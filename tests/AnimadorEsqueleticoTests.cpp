@@ -259,6 +259,158 @@ void probarCatalogoInspeccionScriptsYShaders() {
           "los vertex shaders de sombras incluyen skinning GPU");
 }
 
+void probarRootMotionMascaraHuesosYApiV18() {
+    // Esqueleto de 3 huesos: cadera (raiz con root-motion) -> pecho -> cabeza
+    DatosEsqueleto esq;
+    esq.huesos.push_back({"cadera", glm::mat4(1.0f)});
+    esq.huesos.push_back({"pecho", glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -1.0f, 0.0f))});
+    esq.huesos.push_back({"cabeza", glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -1.6f, 0.0f))});
+    esq.mapaHuesos = {{"cadera", 0}, {"pecho", 1}, {"cabeza", 2}};
+
+    NodoEsqueleto nRoot;
+    nRoot.nombre = "RootNode";
+    nRoot.indiceHueso = -1;
+    nRoot.indicePadre = -1;
+    esq.nodos.push_back(nRoot);
+
+    NodoEsqueleto nCad;
+    nCad.nombre = "cadera";
+    nCad.transformLocal = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.9f, 0.0f));
+    nCad.indiceHueso = 0;
+    nCad.indicePadre = 0;
+    esq.nodos.push_back(nCad);
+
+    NodoEsqueleto nPecho;
+    nPecho.nombre = "pecho";
+    nPecho.transformLocal = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.4f, 0.0f));
+    nPecho.indiceHueso = 1;
+    nPecho.indicePadre = 1;
+    esq.nodos.push_back(nPecho);
+
+    NodoEsqueleto nCab;
+    nCab.nombre = "cabeza";
+    nCab.transformLocal = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.3f, 0.0f));
+    nCab.indiceHueso = 2;
+    nCab.indicePadre = 2;
+    esq.nodos.push_back(nCab);
+
+    ClipEsqueletico clip;
+    clip.nombre = "saltar_valla";
+    clip.duracionTicks = 10.0f;
+    clip.ticksPorSegundo = 10.0f;
+    CanalHueso chCad;
+    chCad.nombreNodo = "cadera";
+    chCad.posiciones = {{0.0f, {0.0f, 0.9f, 0.0f}}, {10.0f, {0.0f, 1.5f, 2.4f}}};
+    chCad.rotaciones = {{0.0f, glm::quat(1, 0, 0, 0)}, {10.0f, glm::quat(1, 0, 0, 0)}};
+    chCad.escalas = {{0.0f, {1, 1, 1}}, {10.0f, {1, 1, 1}}};
+    clip.canales.push_back(chCad);
+    CanalHueso chPecho;
+    chPecho.nombreNodo = "pecho";
+    chPecho.posiciones = {{0.0f, {0.0f, 0.4f, 0.0f}}, {10.0f, {0.0f, 0.5f, 0.2f}}};
+    chPecho.rotaciones = {{0.0f, glm::quat(1, 0, 0, 0)}, {10.0f, glm::quat(1, 0, 0, 0)}};
+    chPecho.escalas = {{0.0f, {1, 1, 1}}, {10.0f, {1, 1, 1}}};
+    clip.canales.push_back(chPecho);
+    esq.clips.push_back(clip);
+
+    // 1) Sin ignorarRootMotion, cadera se desplaza a Z=2.4
+    std::vector<glm::mat4> matsCon, globCon;
+    EvaluadorEsqueleto::evaluarPose(esq, 0, 1.0f, false, matsCon, &globCon, false);
+    CHECK(casi(globCon[0][3].z, 2.4f) && casi(globCon[0][3].y, 1.5f),
+          "sin ignorarRootMotion cadera se desplaza a (0,1.5,2.4)");
+
+    // 2) Con ignorarRootMotion, cadera se queda en su bind pose (0,0.9,0), pecho sigue animando (+0.2 Z)
+    std::vector<glm::mat4> matsSin, globSin;
+    EvaluadorEsqueleto::evaluarPose(esq, 0, 1.0f, false, matsSin, &globSin, true);
+    CHECK(casi(globSin[0][3].z, 0.0f) && casi(globSin[0][3].y, 0.9f),
+          "con ignorarRootMotion cadera mantiene traslacion base");
+    CHECK(casi(globSin[1][3].z, 0.2f) && casi(globSin[1][3].y, 1.4f),
+          "con ignorarRootMotion los huesos hijos siguen animandose");
+
+    // 3) Mascara de huesos ocultos + sombras completas + FAS3 round-trip
+    AnimadorEsqueletico anim;
+    anim.setClipActivo("saltar_valla");
+    anim.setBucle(false);
+    anim.setIgnorarRootMotion(true);
+    anim.setHuesosOcultos("pecho");  // debe ocultar pecho y su hijo cabeza
+    anim.setOcultarHuesosEnSombras(false);
+    anim.evaluar(esq, 1.0f);
+
+    CHECK(anim.matricesHuesos().size() == 3 && anim.matricesHuesosSombras().size() == 3,
+          "matricesHuesos y matricesHuesosSombras tienen 3 huesos");
+    // Pecho y cabeza colapsados a escala 0 anclados en su pivote (col0..2 = 0, col3 = pivote)
+    const glm::mat4& mCabCam = anim.matricesHuesos()[2];
+    const glm::mat4& mCabSomb = anim.matricesHuesosSombras()[2];
+    CHECK(casi(glm::length(glm::vec3(mCabCam[0])), 0.0f) &&
+              casi(glm::length(glm::vec3(mCabCam[1])), 0.0f) &&
+              casi(mCabCam[3].y, 1.7f),
+          "hueso oculto (y descendiente) colapsa a escala 0 en su pivote");
+    CHECK(casi(glm::length(glm::vec3(mCabSomb[0])), 1.0f),
+          "matricesHuesosSombras preserva el hueso completo si ocultarHuesosEnSombras=false");
+
+    anim.setOcultarHuesosEnSombras(true);
+    CHECK(casi(glm::length(glm::vec3(anim.matricesHuesosSombras()[2][0])), 0.0f),
+          "matricesHuesosSombras oculta el hueso si ocultarHuesosEnSombras=true");
+
+    // Serializacion FAS3 round-trip
+    TempPruebas::CarpetaPrueba dirFas3("funshi_anim_fas3");
+    const fs::path tmpFile = dirFas3.ruta() / "anim_fas3_test.bin";
+    {
+        std::ofstream out(tmpFile, std::ios::binary);
+        anim.saveComponent(&out);
+    }
+    AnimadorEsqueletico leido;
+    {
+        std::ifstream in(tmpFile, std::ios::binary);
+        leido.loadComponent(&in);
+    }
+    CHECK(leido.ignorarRootMotion() && leido.ocultarHuesosEnSombras() &&
+              leido.huesosOcultosTexto() == "pecho",
+          "serializacion FAS3 conserva ignoreRootMotion, hiddenBones y hideBonesInShadows");
+
+    // 4) API de scripts v18 + MotorInspeccion
+    SceneRegistry scene;
+    EventBus bus;
+    EditorController editor(&scene, nullptr, &bus, nullptr);
+    MotorInspeccion::InspeccionEscena insp(&scene, &editor);
+    int id = 0;
+    std::string err;
+    CHECK(insp.crearObjeto("JugadorFPS", 0, id, err) &&
+              insp.crearComponente(id, "AnimadorEsqueletico", err),
+          "crea objeto con AnimadorEsqueletico para prueba v18");
+    CHECK(insp.asignarVariable(id, "AnimadorEsqueletico", "ignoreRootMotion", "true", err) &&
+              insp.asignarVariable(id, "AnimadorEsqueletico", "hiddenBones", "cabeza, cuello", err) &&
+              insp.asignarVariable(id, "AnimadorEsqueletico", "hideBonesInShadows", "true", err),
+          "MotorInspeccion asigna ignoreRootMotion, hiddenBones y hideBonesInShadows");
+
+    GameObject* go = scene.getObjectByID(id);
+    AnimadorEsqueletico* aObj = go ? go->getComponent<AnimadorEsqueletico>() : nullptr;
+    CHECK(aObj && aObj->ignorarRootMotion() && aObj->huesosOcultosTexto() == "cabeza,cuello" &&
+              aObj->ocultarHuesosEnSombras(),
+          "propiedades v3 aplicadas desde MotorInspeccion");
+
+    const auto* api = MotorScript::tablaApi();
+    CHECK(api->version >= 18 && MotorScript::versionRuntimeScript >= 41,
+          "ApiScriptGameObject expone version >= 18 (runtime >= 41)");
+    CHECK(api->animadorIgnoraRootMotion(go) &&
+              api->animadorFijarIgnorarRootMotion(go, false) &&
+              !api->animadorIgnoraRootMotion(go),
+          "API v18 controla ignorarRootMotion");
+    CHECK(api->animadorFijarHuesosOcultos(go, "cabeza") &&
+              aObj->huesosOcultosTexto() == "cabeza" &&
+              api->animadorFijarOcultarHuesosEnSombras(go, false) &&
+              !aObj->ocultarHuesosEnSombras(),
+          "API v18 controla huesosOcultos y ocultarHuesosEnSombras");
+
+    aObj->setClipActivo("saltar_valla");
+    aObj->setBucle(false);
+    aObj->setIgnorarRootMotion(true);
+    aObj->evaluar(esq, 1.0f);
+    float pos[3] = {}, quat[4] = {};
+    CHECK(api->esqueletoTransformHueso(go, "pecho", pos, quat) &&
+              casi(pos[1], 1.4f) && casi(pos[2], 0.2f) && casi(quat[3], 1.0f),
+          "API v18 esqueletoTransformHueso devuelve posicion y cuaternion mundial");
+}
+
 }  // namespace
 
 // Animacion fuera de camara: cuanto tiempo evalua el animador segun el modo.
@@ -293,6 +445,7 @@ int main() {
     probarEvaluadorYBlend();
     probarComponenteCrossfadeYSerializacion();
     probarCatalogoInspeccionScriptsYShaders();
+    probarRootMotionMascaraHuesosYApiV18();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
