@@ -338,7 +338,36 @@ std::string directorioGuardadoJuego(const std::string& nombreJuego) {
     const std::string elegido =
         !nombreJuego.empty() ? nombreJuego : nombreJuegoGuardado();
     const std::string subcarpeta = sanitizarNombreGuardado(elegido);
-    std::string base = directorioDatosUsuario();
+    // Respetar FUNSHI_HOME (o un entorno aislado de Hub / FUNSHI_DATA_DIR):
+    // un editor de prueba con otra carpeta no debe leer/pisar las partidas y
+    // opciones del usuario real.
+    std::string base;
+    if (const char* envHome = std::getenv("FUNSHI_HOME"); envHome && *envHome) {
+        base = funshiHomeResuelto();
+    } else if (const char* envData = std::getenv("FUNSHI_DATA_DIR");
+               envData && *envData) {
+        base = normalizarRutaAbsoluta(envData);
+    } else if (const char* envProj = std::getenv("FUNSHI_PROJECTS_DATA_DIR");
+               envProj && *envProj) {
+        base = normalizarRutaAbsoluta(envProj);
+    } else {
+        // Detectar instalacion aislada por Funshi Hub (<HUB>/v/<id>/home).
+        const std::string dirExe = exeDir();
+        if (!dirExe.empty()) {
+            std::error_code ec;
+            fs::path carpetaMotor = fs::path(dirExe).lexically_normal();
+            if (carpetaMotor.filename().empty()) carpetaMotor = carpetaMotor.parent_path();
+            if (carpetaMotor.filename() == "motor") {
+                const fs::path carpetaVersion = carpetaMotor.parent_path();
+                const fs::path homeVersion = carpetaVersion / "home";
+                if (fs::is_regular_file(carpetaVersion / "version.json", ec) && !ec &&
+                    fs::is_directory(homeVersion, ec) && !ec) {
+                    base = homeVersion.lexically_normal().string();
+                }
+            }
+        }
+    }
+    if (base.empty()) base = directorioDatosUsuario();
     if (base.empty()) base = baseResuelta();
     if (base.empty()) base = ".";
     return (fs::u8path(base) / "Saves" / subcarpeta).lexically_normal().u8string();

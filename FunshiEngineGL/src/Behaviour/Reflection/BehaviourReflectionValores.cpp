@@ -431,12 +431,56 @@ std::vector<ValorCampo> alinearValores(
             if (leidos[i].nombre == def.nombre) {
                 ValorCampo valor = std::move(leidos[i]);
                 if (valor.tag != def.tag) {
-                    // El tipo del campo cambio en el script: el valor guardado
-                    // no se puede reinterpretar (la alternativa activa del
-                    // variant no corresponde a su etiqueta) y el inspector
-                    // lanzaria `std::bad_variant_access` al leerlo. Se usa el
-                    // valor inicial del campo actual.
-                    valor = respaldoPara(def);
+                    // Coercion segura para campos diferidos (p.ej. JSON deferCompile)
+                    // entre tipos numericos escalares o Texto -> Objeto.
+                    auto leerNumerico = [](const ValorCampo& v, double& out) -> bool {
+                        if (v.tag == TagTipo::Entero &&
+                            std::holds_alternative<int>(v.contenido)) {
+                            out = static_cast<double>(std::get<int>(v.contenido));
+                            return true;
+                        }
+                        if (v.tag == TagTipo::Flotante &&
+                            std::holds_alternative<float>(v.contenido)) {
+                            out = static_cast<double>(std::get<float>(v.contenido));
+                            return true;
+                        }
+                        if (v.tag == TagTipo::Doble &&
+                            std::holds_alternative<double>(v.contenido)) {
+                            out = std::get<double>(v.contenido);
+                            return true;
+                        }
+                        return false;
+                    };
+                    double num = 0.0;
+                    bool convertido = false;
+                    if (leerNumerico(valor, num)) {
+                        if (def.tag == TagTipo::Entero) {
+                            valor.tag = TagTipo::Entero;
+                            valor.contenido = static_cast<int>(num);
+                            convertido = true;
+                        } else if (def.tag == TagTipo::Flotante) {
+                            valor.tag = TagTipo::Flotante;
+                            valor.contenido = static_cast<float>(num);
+                            convertido = true;
+                        } else if (def.tag == TagTipo::Doble) {
+                            valor.tag = TagTipo::Doble;
+                            valor.contenido = num;
+                            convertido = true;
+                        }
+                    } else if (valor.tag == TagTipo::Texto &&
+                               def.tag == TagTipo::Objeto &&
+                               std::holds_alternative<std::string>(valor.contenido)) {
+                        valor.tag = TagTipo::Objeto;
+                        convertido = true;
+                    }
+                    if (!convertido) {
+                        // El tipo del campo cambio en el script: el valor guardado
+                        // no se puede reinterpretar (la alternativa activa del
+                        // variant no corresponde a su etiqueta) y el inspector
+                        // lanzaria `std::bad_variant_access` al leerlo. Se usa el
+                        // valor inicial del campo actual.
+                        valor = respaldoPara(def);
+                    }
                 }
                 resultado.push_back(std::move(valor));
                 casado = true;

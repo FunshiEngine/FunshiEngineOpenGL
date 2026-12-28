@@ -86,18 +86,45 @@ public:
     float volumenDelBus = 1.0f;
     bool silenciado = false;
 
+    // Override v32 methods to verify bus, live volume, attenuation and handle translation.
+    int siguienteBackendId = 100;
+    float ultimoVolumenEfectos = -1.0f;
+    int ultimoIdVolumen = -1;
+    float ultimoVolumenSonido = -1.0f;
+    int ultimoIdAtenuacion = -1;
+    float ultimaAtenuacion[3] = {0, 0, 0};
+    int ultimoIdPosicion = -1;
+    float ultimaPosicion[3] = {0, 0, 0};
+
     bool iniciar() override { return true; }
     void cerrar() override {}
     int reproducirArchivo(const std::string&, float, bool,
                           const float* = nullptr) override {
-        return 1;
+        return ++siguienteBackendId;
     }
     void detener(int) override {}
     void detenerTodo() override {}
     void limpiarCacheEfectos() override { llamadas.push_back("limpiarCacheEfectos"); }
     void setVolumenMaestro(float) override {}
+    void setVolumenEfectos(float v) override { ultimoVolumenEfectos = v; }
+    void setVolumenSonido(int id, float v) override {
+        ultimoIdVolumen = id;
+        ultimoVolumenSonido = v;
+    }
+    void setAtenuacionSonido(int id, float distMin, float rolloff,
+                             float distMax) override {
+        ultimoIdAtenuacion = id;
+        ultimaAtenuacion[0] = distMin;
+        ultimaAtenuacion[1] = rolloff;
+        ultimaAtenuacion[2] = distMax;
+    }
     void despachar(float) override {}
-    void setPosicionSonido(int, float, float, float) override {}
+    void setPosicionSonido(int id, float x, float y, float z) override {
+        ultimoIdPosicion = id;
+        ultimaPosicion[0] = x;
+        ultimaPosicion[1] = y;
+        ultimaPosicion[2] = z;
+    }
     void setListenerPosition(float, float, float) override {}
     int orientaciones = 0;
     float orientacion[6] = {0, 0, 0, 0, 0, 0};
@@ -438,6 +465,51 @@ void probarOrientacionListener() {
     CHECK(obs->orientaciones == 2, "un frente nulo se descarta");
 }
 
+void probarBusEfectosVolumenYAtenuacionV32() {
+    std::cout << "[AudioEngine] Bus efectos, volumen/atenuacion por handle y traduccion handle->id\n";
+    TempPruebas::CarpetaPrueba carpeta("funshi_audio_v32_tests");
+    const std::string sfx = (carpeta.ruta() / "disparo.wav").string();
+    std::ofstream(sfx) << "contenido";
+
+    auto backend = std::make_unique<BackendFalso>();
+    BackendFalso* obs = backend.get();
+    AudioEngine motor(std::move(backend));
+    motor.esperarPilaVacia();
+
+    // Bus independiente de efectos (M-3).
+    motor.setVolumenEfectos(0.35f);
+    motor.esperarPilaVacia();
+    CHECK(casiIgual(obs->ultimoVolumenEfectos, 0.35f),
+          "setVolumenEfectos llega al backend");
+    CHECK(casiIgual(motor.volumenEfectos(), 0.35f),
+          "volumenEfectos() devuelve el valor acotado");
+
+    // Reproduccion espacial con atenuacion personalizada (M-2).
+    const float pos[3] = {10.0f, 2.0f, -5.0f};
+    const int handle = motor.reproducirConAtenuacion(sfx, 0.9f, true, pos, 6.0f, 0.4f, 120.0f);
+    CHECK(handle >= 0, "reproducirConAtenuacion devuelve handle valido");
+    motor.esperarPilaVacia();
+    // BackendFalso empieza ids en 101 mientras handle empieza en 1 -> valida traduccion!
+    CHECK(obs->ultimoIdAtenuacion == 101 && casiIgual(obs->ultimaAtenuacion[0], 6.0f) &&
+              casiIgual(obs->ultimaAtenuacion[1], 0.4f) &&
+              casiIgual(obs->ultimaAtenuacion[2], 120.0f),
+          "reproducirConAtenuacion aplica atenuacion sobre el id de backend traducido");
+
+    // Cambio en vivo de volumen, posicion y atenuacion por handle (M-1, M-2, M-3).
+    motor.setVolumenSonido(handle, 0.25f);
+    motor.setPosicionSonido(handle, 3.0f, 4.0f, 5.0f);
+    motor.setAtenuacionSonido(handle, 8.0f, 0.3f, 200.0f);
+    motor.esperarPilaVacia();
+    CHECK(obs->ultimoIdVolumen == 101 && casiIgual(obs->ultimoVolumenSonido, 0.25f),
+          "setVolumenSonido traduce handle -> backendId y actualiza volumen en vivo");
+    CHECK(obs->ultimoIdPosicion == 101 && casiIgual(obs->ultimaPosicion[0], 3.0f) &&
+              casiIgual(obs->ultimaPosicion[2], 5.0f),
+          "setPosicionSonido traduce handle -> backendId (bug M-1 corregido)");
+    CHECK(obs->ultimoIdAtenuacion == 101 && casiIgual(obs->ultimaAtenuacion[0], 8.0f) &&
+              casiIgual(obs->ultimaAtenuacion[1], 0.3f),
+          "setAtenuacionSonido traduce handle -> backendId y actualiza parametros");
+}
+
 }  // namespace
 
 int main() {
@@ -450,6 +522,7 @@ int main() {
     probarCierreConMusicaActiva();
     probarEstadoMusicaInmediatoSinEsperarPila();
     probarOrientacionListener();
+    probarBusEfectosVolumenYAtenuacionV32();
     std::cout << "Pruebas: " << total << ", fallos: " << fallos << std::endl;
     if (fallos == 0) std::cout << "AUDIO ENGINE TESTS OK" << std::endl;
     return fallos == 0 ? 0 : 1;

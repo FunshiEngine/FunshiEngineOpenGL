@@ -111,7 +111,55 @@ namespace MotorScript {
 int serviciosReproducirSonido(const char* ruta, float volumen, bool bucle);
 int serviciosReproducirSonidoEn(const char* ruta, float x, float y, float z,
                                 float volumen, bool bucle);
+int serviciosReproducirSonidoEnConAtenuacion(const char* ruta,
+                                             float x, float y, float z,
+                                             float volumen, bool bucle,
+                                             float distMin, float rolloff,
+                                             float distMax);
 void serviciosDetenerSonido(int handle);
+void serviciosVolumenEfectos(float volumen);
+void serviciosFijarVolumenSonido(int handle, float volumen);
+void serviciosFijarPosicionSonido(int handle, float x, float y, float z);
+void serviciosFijarAtenuacionSonido(int handle, float distMin, float rolloff,
+                                    float distMax);
+void serviciosCerrarJuego();
+int serviciosVentanaAncho();
+int serviciosVentanaAlto();
+bool serviciosVentanaFijarResolucion(int ancho, int alto);
+bool serviciosVentanaPantallaCompleta();
+bool serviciosVentanaFijarPantallaCompleta(bool activo);
+bool serviciosVentanaVsync();
+bool serviciosVentanaFijarVsync(bool activo);
+void serviciosFijarEscalaTiempo(float escala);
+float serviciosEscalaTiempo();
+float serviciosDeltaTimeSinEscala();
+int serviciosCantidadObjetosPorEtiqueta(const char* etiqueta);
+int serviciosCantidadObjetosPorNombre(const char* nombre);
+bool serviciosInterfazNativaEstablecerAlfaGrupo(void* interfaz,
+                                                const char* idWidget,
+                                                float alfa);
+float serviciosInterfazNativaAlfaGrupo(const void* interfaz,
+                                       const char* idWidget);
+float serviciosInterfazNativaValor(const void* interfaz, const char* idWidget);
+bool serviciosInterfazNativaFijarValor(void* interfaz, const char* idWidget,
+                                       float valor);
+bool serviciosInterfazNativaMarcado(const void* interfaz, const char* idWidget);
+bool serviciosInterfazNativaFijarMarcado(void* interfaz, const char* idWidget,
+                                         bool marcado);
+int serviciosInterfazNativaIndiceSeleccionado(const void* interfaz,
+                                              const char* idWidget);
+bool serviciosInterfazNativaFijarIndiceSeleccionado(void* interfaz,
+                                                    const char* idWidget,
+                                                    int indice);
+bool serviciosInterfazNativaFijarOpciones(void* interfaz, const char* idWidget,
+                                          const char* opcionesSaltoLinea);
+bool serviciosInterfazNativaValorCambio(const void* interfaz,
+                                        const char* idWidget);
+void serviciosPantallaCargaFijarActiva(bool activa);
+void serviciosPantallaCargaFijarImagen(const char* rutaImagen);
+void serviciosPantallaCargaFijarTexto(const char* texto);
+void serviciosPantallaCargaFijarColorFondo(float r, float g, float b, float a);
+bool serviciosPantallaCargaVisible();
 bool serviciosReproducirMusica(const char* ruta, float volumen, float fundido);
 bool serviciosReproducirMusicaBucle(const char* ruta, float volumen,
                                     float fundido, bool bucle);

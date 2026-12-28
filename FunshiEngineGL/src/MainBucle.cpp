@@ -69,6 +69,21 @@ void ejecutarBucle(ContextoEditor& c) {
     destinosControl.diagnosticos = [](std::size_t limite) {
         return RegistroDiagnosticos::global().ultimos(limite);
     };
+    destinosControl.moverMouseAbsoluto = [&window](float x, float y) {
+        if (window) glfwSetCursorPos(window, static_cast<double>(x), static_cast<double>(y));
+        if (ImGui::GetCurrentContext()) {
+            ImGui::GetIO().AddMousePosEvent(x, y);
+        }
+    };
+    destinosControl.botonMouseVentana = [](int boton, bool pulsado) {
+        if (ImGui::GetCurrentContext() && boton >= 0 && boton < 5) {
+            ImGui::GetIO().AddMouseButtonEvent(boton, pulsado);
+        }
+    };
+    destinosControl.resolverCentroWidget = [&scene](const std::string& nombre,
+                                                    float& outX, float& outY) {
+        return scene && scene->resolverCentroWidgetCanvas(nombre, outX, outY);
+    };
     ControlEditor::AccionesControlEditor accionesControl(std::move(destinosControl));
     ControlEditor::PuenteControlEditor puenteControl(accionesControl);
     {
@@ -157,6 +172,17 @@ void ejecutarBucle(ContextoEditor& c) {
         // con update() corriendo; ademas previousStart quedaba pegado en true y
         // el segundo arranque no disparaba su flanco de subida.
         scene->update(deltaTime);
+
+        // Cierre del juego pedido desde un script (servicios->cerrarJuego()):
+        // en juego exportado cierra la ventana limpiamente; en editor detiene Play.
+        if (MotorScript::consumirSolicitudCierreJuego()) {
+            if (modoJuegoExportado) {
+                glfwSetWindowShouldClose(window, GLFW_TRUE);
+            } else if (orquestadorDeGUI.enSimulacion()) {
+                orquestadorDeGUI.manejarTeclaSimulacion(
+                    OrquestadorEstadoGUI::TeclaSimulacion::Stop);
+            }
+        }
 
         // Actualizacion de los mods cargados: una vez por frame, cada mod que
         // implemente update() recibe el delta del frame. El nombre del

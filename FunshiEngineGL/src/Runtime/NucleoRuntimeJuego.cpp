@@ -22,6 +22,7 @@
 #include <iostream>
 
 #include "../Audio/AudioEngine.h"
+#include "../Behaviour/ScriptGameObject.h"
 #include "../Behaviour/ScriptRuntime.h"
 #include "../Configuracion/EditorConfig.h"
 #include "../Configuracion/ProjectPaths.h"
@@ -184,4 +185,8 @@ void NucleoRuntimeJuego::apagar() {
     ScriptRuntime::apagarScripts();
     iniciado_ = false;
     pausado_ = false;
+}
+
+bool NucleoRuntimeJuego::cierreSolicitado() const noexcept {
+    return MotorScript::cierreJuegoSolicitado();
 }

@@ -272,6 +272,7 @@ private:
     // Clusteres por region de cada malla subida con dibujado.clusteres (vacio
     // si la malla es chica o tiene huesos). Sin entrada: se subio sin armarlos.
     std::unordered_map<std::uint64_t, std::vector<std::vector<Rendering::Cluster>>> clusteresGpu_;
+    std::unordered_map<std::uint64_t, int> clusteresUmbralGpu_;
     const Rendering::VistaClusteres* vistaClusteres_ = nullptr;
     std::vector<bool> visiblesClusteres_;
     std::unordered_map<std::uint64_t, TexturaCache> gpuTexturas_;

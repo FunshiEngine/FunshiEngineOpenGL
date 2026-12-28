@@ -62,6 +62,7 @@ public:
 
     // Apagado ordenado (onStop, descarga scripts y libera recursos).
     void apagar();
+    bool cierreSolicitado() const noexcept;
 
     GameScene* escena() noexcept { return escena_.get(); }
     const GameScene* escena() const noexcept { return escena_.get(); }

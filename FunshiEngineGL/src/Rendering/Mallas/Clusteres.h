@@ -73,6 +73,24 @@ ClusteresMalla armarClusteres(const Mesh& malla,
 std::vector<RangoIndices> juntarRangos(const std::vector<Cluster>& clusteres,
                                        const std::vector<bool>& visibles);
 
+// Igual que juntarRangos, pero si los rangos visibles superan `maxRangos`
+// fusiona iterativamente las brechas mas pequenas en vez de descartar todo el
+// recorte y dibujar la malla entera.
+std::vector<RangoIndices> juntarRangosAcotados(
+    const std::vector<Cluster>& clusteres,
+    const std::vector<bool>& visibles,
+    std::size_t maxRangos = kMaxRangosClusteres);
+
+// Evalua si un cluster en espacio de mundo entra en el frustum expandido por
+// un margen de precarga (guard band) o cae dentro del radio cercano al jugador
+// (para evitar popping o clipping al girar rapido la camara).
+bool clusterVisibleEnFrustumConMargen(const float planos[6][4],
+                                      const float centro[3], float radio,
+                                      const float camara[3],
+                                      float margenFrustum,
+                                      float radioCercano,
+                                      bool* enZonaCercanaOut = nullptr);
+
 // Un cluster (en espacio de mundo) que mira para el otro lado desde la camara:
 // con perspectiva usa la posicion de la camara; ortografica, la direccion de
 // la vista (de la camara hacia la escena).

@@ -53,7 +53,10 @@ struct ConfigRendimiento {
         bool instanciado = true;          // una llamada para muchas copias iguales
         bool loteEstatico = true;         // solo objetos marcados Estatico
         bool oclusion = false;            // no dibujar lo tapado
-        bool clusteres = true;            // recortar por pedazos las mallas grandes
+        bool clusteres = true;            // recortar por pedazos las mallas
+        int clusteresMinTriangulos = 512; // minimo de triangulos para partir en clusteres
+        float clusteresMargenFrustum = 0.15f; // guard band extra alrededor del frustum (0..1)
+        float clusteresRadioCercano = 2.5f;   // radio en metros alrededor de la camara siempre precargado
     };
     struct Calidad {
         bool lod = true;                  // solo objetos con niveles de detalle
@@ -202,6 +205,9 @@ struct ConfigRendimiento {
         };
         acotarF(dibujado.distanciaDescarte, 0.0f, 100000.0f);
         acotarI(dibujado.tamanoMinimoPx, 0, 64);
+        acotarI(dibujado.clusteresMinTriangulos, 64, 65536);
+        acotarF(dibujado.clusteresMargenFrustum, 0.0f, 1.0f);
+        acotarF(dibujado.clusteresRadioCercano, 0.0f, 50.0f);
         acotarF(calidad.sesgoLod, 0.25f, 4.0f);
         acotarF(sombras.distancia, 0.0f, 5000.0f);
         // Potencia de dos entre 256 y 8192, hacia abajo.
@@ -255,6 +261,9 @@ struct ConfigRendimiento {
         d["loteEstatico"] = dibujado.loteEstatico;
         d["oclusion"] = dibujado.oclusion;
         d["clusteres"] = dibujado.clusteres;
+        d["clusteresMinTriangulos"] = dibujado.clusteresMinTriangulos;
+        d["clusteresMargenFrustum"] = dibujado.clusteresMargenFrustum;
+        d["clusteresRadioCercano"] = dibujado.clusteresRadioCercano;
         auto& c = j["calidad"];
         if (!c.is_object()) c = nlohmann::json::object();
         c["lod"] = calidad.lod;
@@ -332,6 +341,9 @@ struct ConfigRendimiento {
         leerB(d, "loteEstatico", r.dibujado.loteEstatico);
         leerB(d, "oclusion", r.dibujado.oclusion);
         leerB(d, "clusteres", r.dibujado.clusteres);
+        leerI(d, "clusteresMinTriangulos", r.dibujado.clusteresMinTriangulos);
+        leerF(d, "clusteresMargenFrustum", r.dibujado.clusteresMargenFrustum);
+        leerF(d, "clusteresRadioCercano", r.dibujado.clusteresRadioCercano);
         const auto& c = grupo("calidad");
         leerB(c, "lod", r.calidad.lod);
         leerF(c, "sesgoLod", r.calidad.sesgoLod);

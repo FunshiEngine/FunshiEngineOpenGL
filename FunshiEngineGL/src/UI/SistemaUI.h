@@ -38,6 +38,19 @@ public:
     // calculado (llamar a `LienzoUI::layout` antes).
     void actualizar(const LienzoUI& lienzo, const EntradaUI& entrada);
 
+    // Sincronizacion de controles nativos (Deslizador, Casilla, Desplegable):
+    // devuelve true si el valor cambio por interaccion del usuario este frame.
+    bool valorCambio(const std::string& id) const;
+    float valorActual(const std::string& id, float porDefecto = 0.0f) const;
+    bool marcadoActual(const std::string& id, bool porDefecto = false) const;
+    int indiceSeleccionadoActual(const std::string& id, int porDefecto = 0) const;
+    bool desplegableAbierto(const std::string& id) const;
+    bool desplegableAbiertoIndice(std::size_t indice) const;
+    int opcionSobreIndice(std::size_t indice) const;
+    float valorDeslizadorIndice(std::size_t indice, float respaldo) const;
+    bool marcadoCasillaIndice(std::size_t indice, bool respaldo) const;
+    int seleccionDesplegableIndice(std::size_t indice, int respaldo) const;
+
     // Si el raton esta encima del widget con ese identificador.
     bool estaSobre(const std::string& id) const;
     // Si el raton esta encima del widget que ocupa ese indice de la lista.
@@ -102,6 +115,13 @@ private:
         bool sobre = false;
         bool pulsado = false;
         bool pulsaEsteFrame = false;
+        bool valorCambioEsteFrame = false;
+        bool tieneValor = false;
+        float valor = 0.0f;
+        bool marcada = false;
+        int indiceSeleccionado = 0;
+        bool abierto = false;
+        int opcionSobre = -1;
     };
 
     // Indice del widget con ese identificador dentro de la lista, o
@@ -114,6 +134,8 @@ private:
     // que quien consulta conozca la posicion en la lista.
     std::vector<std::string> ids_;
     std::string idInteractivoSobre_;
+    std::string idArrastrando_;
+    std::string idDesplegableAbierto_;
     bool interactivoSobre_ = false;
     bool ratonTapado_ = false;
     std::vector<bool> punterosTapados_;

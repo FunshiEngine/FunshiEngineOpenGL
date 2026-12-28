@@ -66,6 +66,11 @@ struct EditorFalso {
     InputScripts input;
     std::vector<EventoDiagnostico> eventos;
     std::string reloj = "2026-12-22T17:00:00.000Z";
+    double ultimoMouseAbsX = -1.0;
+    double ultimoMouseAbsY = -1.0;
+    int ultimoBotonVentana = -1;
+    bool ultimoBotonPresionado = false;
+    int llamadasBotonVentana = 0;
 
     AccionesControlEditor::Destinos destinos() {
         AccionesControlEditor::Destinos d;
@@ -75,6 +80,23 @@ struct EditorFalso {
         d.escena = []() { return std::string("Principal"); };
         d.diagnosticos = [this](std::size_t) { return eventos; };
         d.ahoraUtc = [this]() { return reloj; };
+        d.moverMouseAbsoluto = [this](float x, float y) {
+            ultimoMouseAbsX = x;
+            ultimoMouseAbsY = y;
+        };
+        d.botonMouseVentana = [this](int boton, bool presionar) {
+            ultimoBotonVentana = boton;
+            ultimoBotonPresionado = presionar;
+            ++llamadasBotonVentana;
+        };
+        d.resolverCentroWidget = [](const std::string& nombre, float& x, float& y) {
+            if (nombre == "BtnOpciones") {
+                x = 640.0f;
+                y = 360.0f;
+                return true;
+            }
+            return false;
+        };
         return d;
     }
 };
@@ -317,6 +339,42 @@ void tecladoYMouse() {
     CHECK(correr(a, "mouse", {{"button", "otro"}}, res, codigo) == R::Error &&
               codigo == "invalid_args",
           "boton desconocido -> invalid_args");
+
+    // C-2: dos taps consecutivos de la misma tecla se encolan 1 por ciclo y
+    // generan dos flancos presionada("E") separados sin perder el segundo toque.
+    CHECK(correr(a, "keys", {{"tap", {"E", "E"}}}, res, codigo) == R::Listo &&
+              ed.input.presionada("E"),
+          "primer tap de E genera flanco inmediato");
+    cuadro(a, ed.input);
+    CHECK(!ed.input.sostiene("E") && ed.input.soltada("E"),
+          "cuadro intermedio suelta el primer tap de E");
+    cuadro(a, ed.input);
+    CHECK(ed.input.presionada("E") && ed.input.sostiene("E"),
+          "el segundo tap encolado de E genera su propio flanco presionada()");
+    cuadro(a, ed.input);
+    CHECK(!ed.input.sostiene("E"), "el segundo tap de E se suelta al cuadro siguiente");
+
+    // C-1: mouse absoluto (x, y) y clic por nombre de widget.
+    CHECK(correr(a, "mouse", {{"x", 320.0}, {"y", 180.0}}, res, codigo) == R::Listo &&
+              ed.ultimoMouseAbsX == 320.0 && ed.ultimoMouseAbsY == 180.0,
+          "mouse con x/y mueve el cursor a posicion absoluta");
+    CHECK(correr(a, "mouse", {{"x", 100.0}}, res, codigo) == R::Error &&
+              codigo == "invalid_args",
+          "mouse con solo x sin y -> invalid_args");
+    const int antesVentana = ed.llamadasBotonVentana;
+    CHECK(correr(a, "mouse", {{"widget", "BtnOpciones"}}, res, codigo) == R::Listo &&
+              ed.ultimoMouseAbsX == 640.0 && ed.ultimoMouseAbsY == 360.0 &&
+              ed.input.botonMouseSostiene(0) &&
+              ed.llamadasBotonVentana == antesVentana + 1 &&
+              ed.ultimoBotonVentana == 0 && ed.ultimoBotonPresionado &&
+              res["x"] == 640.0 && res["y"] == 360.0,
+          "mouse con widget resuelve centro, mueve cursor y hace clic izquierdo");
+    cuadro(a, ed.input);
+    CHECK(!ed.input.botonMouseSostiene(0) && !ed.ultimoBotonPresionado,
+          "clic sobre widget se suelta al cuadro siguiente");
+    CHECK(correr(a, "mouse", {{"widget", "NoExiste"}}, res, codigo) == R::Error &&
+              codigo == "widget_not_found",
+          "mouse con widget inexistente -> widget_not_found");
 
     correr(a, "keys", {{"hold", {"D"}}}, res, codigo);
     correr(a, "stop", {}, res, codigo);

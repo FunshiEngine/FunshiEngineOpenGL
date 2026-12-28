@@ -41,14 +41,26 @@ private:
     GLFWwindow* window = nullptr;
     int width = 800;
     int height = 600;
+    bool pantallaCompleta_ = false;
+    bool vsync_ = true;
+    int posXVentana_ = 100;
+    int posYVentana_ = 100;
+    int anchoVentana_ = 800;
+    int altoVentana_ = 600;
 
 public:
     Ventana();
     ~Ventana();
     static Ventana& getInstance();
+    static Ventana* getInstanceOrNull() noexcept { return instance; }
     GLFWwindow* getWindow();
     int getWidth() const;
     int getHeight() const;
+    bool setResolucion(int ancho, int alto);
+    bool setPantallaCompleta(bool activo);
+    bool esPantallaCompleta() const noexcept { return pantallaCompleta_; }
+    bool setVsync(bool activo);
+    bool esVsync() const noexcept { return vsync_; }
     int initVentana(const std::string& titulo = "FunshiEngineGL",
                     bool cargarIconoEditor = true);
     void redimension(int ventanaWidthEjeX, int ventanaHeightEjeY);

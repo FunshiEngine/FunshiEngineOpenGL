@@ -34,9 +34,14 @@ enum class TipoWidgetUI : std::uint8_t {
     Etiqueta = 1,
     // Textura del proyecto, estirada al tamano del widget.
     Imagen = 2,
-    // Rectangulo con texto y la unica clase interactiva: el motor le entrega
-    // el clic a los scripts.
-    Boton = 3
+    // Rectangulo con texto y clase interactiva: el motor le entrega el clic.
+    Boton = 3,
+    // Barra horizontal arrastrable entre valorMin y valorMax.
+    Deslizador = 4,
+    // Casilla de verificacion (checkbox) marcada/desmarcada.
+    Casilla = 5,
+    // Lista desplegable (dropdown) con opciones seleccionables.
+    Desplegable = 6
 };
 
 // Anclaje del widget respecto a la pantalla: las nueve posiciones (tres
@@ -95,9 +100,12 @@ struct RectUI {
     }
 };
 
-// True si el widget es interactivo (el motor le entrega el clic).
+// True si el widget es interactivo (el motor le entrega el clic/arrastre).
 inline bool widgetEsInteractivo(TipoWidgetUI tipo) noexcept {
-    return tipo == TipoWidgetUI::Boton;
+    return tipo == TipoWidgetUI::Boton ||
+           tipo == TipoWidgetUI::Deslizador ||
+           tipo == TipoWidgetUI::Casilla ||
+           tipo == TipoWidgetUI::Desplegable;
 }
 
 #endif // TIPOSUI_H
