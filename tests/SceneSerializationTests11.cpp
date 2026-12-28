@@ -2843,7 +2843,8 @@ void capsulaColliderFormaYGuardado() {
         MotorScript::inyectarServiciosScript(nullptr, &regCnt, nullptr);
         void* buf1[1] = {nullptr};
         CHECK(srv->cantidadObjetosPorEtiqueta("Puerta") == 2 &&
-                  srv->objetosPorEtiqueta("Puerta", buf1, 1) == 1 &&
+                  srv->objetosPorEtiqueta("Puerta", buf1, 1) == 2 &&
+                  buf1[0] != nullptr &&
                   srv->cantidadObjetosPorNombre("Puerta") == 2 &&
                   srv->cantidadObjetosPorEtiqueta("Inexistente") == 0,
               "cantidadObjetosPorEtiqueta y cantidadObjetosPorNombre devuelven conteo exacto");

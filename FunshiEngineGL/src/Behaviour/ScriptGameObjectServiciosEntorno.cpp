@@ -351,22 +351,13 @@ void* serviciosObjetoPorEtiqueta(const char* etiqueta) {
 int serviciosObjetosPorEtiqueta(const char* etiqueta, void** salida, int maxCantidad) {
     if (!g_escena || !etiqueta) return 0;
     const auto& lista = g_escena->obtenerObjetosPorEtiqueta(etiqueta);
-    if (!salida) {
-        int total = 0;
-        for (GameObject* o : lista) {
-            if (o && !estaEnBajasPendientes(o)) ++total;
-        }
-        return total;
-    }
-    if (maxCantidad <= 0) return 0;
-    int escritos = 0;
+    int total = 0;
     for (GameObject* o : lista) {
-        if (o && !estaEnBajasPendientes(o)) {
-            salida[escritos++] = o;
-            if (escritos >= maxCantidad) break;
-        }
+        if (!o || estaEnBajasPendientes(o)) continue;
+        if (salida && total < maxCantidad) salida[total] = o;
+        ++total;
     }
-    return escritos;
+    return total;
 }
 
 int serviciosCantidadObjetosPorEtiqueta(const char* etiqueta) {
@@ -377,30 +368,18 @@ int serviciosObjetosPorNombre(const char* nombre, void** salida, int maxCantidad
     if (!g_escena || !nombre) return 0;
     auto* lista = g_escena->getGameObjects();
     if (!lista || lista->isEmpty()) return 0;
-    if (!salida) {
-        int total = 0;
-        for (auto* nodo = lista->first(); nodo;
-             nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
-            GameObject* o = nodo->getElement();
-            if (o && !estaEnBajasPendientes(o) &&
-                std::strcmp(nombreDelObjeto(o), nombre) == 0) {
-                ++total;
-            }
-        }
-        return total;
-    }
-    if (maxCantidad <= 0) return 0;
-    int escritos = 0;
+    int total = 0;
     for (auto* nodo = lista->first(); nodo;
          nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
         GameObject* o = nodo->getElement();
-        if (o && !estaEnBajasPendientes(o) &&
-            std::strcmp(nombreDelObjeto(o), nombre) == 0) {
-            salida[escritos++] = o;
-            if (escritos >= maxCantidad) break;
+        if (!o || estaEnBajasPendientes(o) ||
+            std::strcmp(nombreDelObjeto(o), nombre) != 0) {
+            continue;
         }
+        if (salida && total < maxCantidad) salida[total] = o;
+        ++total;
     }
-    return escritos;
+    return total;
 }
 
 int serviciosCantidadObjetosPorNombre(const char* nombre) {
