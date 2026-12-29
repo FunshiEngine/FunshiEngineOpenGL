@@ -115,11 +115,14 @@ In der CI (GitHub Actions) laufen sie unter Ubuntu, Windows (MSVC, Multi-Config-
 
 ## Dokumentation
 
-- [doc/MANUAL_DE_USO.de.md](doc/MANUAL_DE_USO.de.md) – Benutzerhandbuch für Editor und Skripte
-- [doc/PROJECT_STRUCTURE.de.md](doc/PROJECT_STRUCTURE.de.md) – Architektur und Projektstruktur
-- [doc/FLUJO_DE_RAMAS.de.md](doc/FLUJO_DE_RAMAS.de.md) – Branch-Konvention
-- [doc/CANAL_CONTROL_EDITOR.de.md](doc/CANAL_CONTROL_EDITOR.de.md) – Steuerkanal des Editors (Spielmodus und Debugging über die CLI steuern)
-- [doc/DocuTecnicoBugs.de.md](doc/DocuTecnicoBugs.de.md) – Technisches Fehlerprotokoll
+- [doc/uml/ArquitecturaUML.de.md](doc/uml/ArquitecturaUML.de.md) – Schichtenarchitektur, Modulkarte, Abhängigkeiten und Entwurfsmuster
+- [doc/uml/DiagramaClases.de.md](doc/uml/DiagramaClases.de.md) – UML-Klassendiagramme aller Subsysteme
+- [doc/uml/FlujoArranqueYBucle.de.md](doc/uml/FlujoArranqueYBucle.de.md) – Startablauf, Frame-Schleife, Zustandsautomat, Eingabe, GUI/MVP, Lokalisierung und Befehle
+- [doc/uml/PipelineRenderizado.de.md](doc/uml/PipelineRenderizado.de.md) – OpenGL/GLES3-Backend, Shader, Schatten, Sichtbarkeit, `LoteEstatico`, Cluster, Hi-Z, Terrain und Post-Processing
+- [doc/uml/EscenaFisicaAudioAnimacion.de.md](doc/uml/EscenaFisicaAudioAnimacion.de.md) – Entitäten, Komponenten, Serialisierung, Simulation, Bullet-Physik, Animation, Navigation, Partikel, Audio und UI
+- [doc/uml/ScriptingEventosYExtension.de.md](doc/uml/ScriptingEventosYExtension.de.md) – Skript-Laufzeit (C++/Java/Kotlin/Rust), ABI `v0.0.44`, Reflexion, Ereignisse, Threads, `.fmod`-Mods, UDP-Netzwerk und WebUI
+- [doc/uml/PersistenciaHerramientasYExportacion.de.md](doc/uml/PersistenciaHerramientasYExportacion.de.md) – Assets, Dateisystem, Konfiguration, Projekte, Git, UDP-Steuerkanal, Inspektion, Terminal, Export und Diagnose
+- [doc/DocuTecnicoBugs.de.md](doc/DocuTecnicoBugs.de.md) – Technisches Register für Fehler durch Einschränkungen externer Werkzeuge
 
 ---
 

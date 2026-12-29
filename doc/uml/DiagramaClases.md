@@ -1,614 +1,53 @@
-# Diagrama de Clases - FunshiEngineOpenGL
+# Diagrama de Clases — FunshiEngineOpenGL
 
 **Español** · [English](DiagramaClases.en.md) · [Português](DiagramaClases.pt.md) · [Русский](DiagramaClases.ru.md) · [Deutsch](DiagramaClases.de.md) · [日本語](DiagramaClases.ja.md)
 
-Diagrama UML de clases del motor gráfico 3D FunshiEngineGL. Generado a partir del código fuente en `FunshiEngineGL/src/`.
+Diagramas UML de clases generados directamente a partir de las cabeceras e implementaciones reales de `FunshiEngineGL/src/`.
 
-> **Nota importante de sintaxis Mermaid**: Los nombres de clase con caracteres especiales (`::`, `~`, `<`, `>`, `*`) deben simplificarse o usar el alias `as "nombre"` para que GitHub/GitLab los rendered correctamente. He usado nombres simplificados aquí.
+Convenciones de relaciones: `<|--` herencia, `<|..` implementación de interfaz, `*--` composición (propiedad), `o--` agregación, `-->` asociación/uso.
 
-Convenciones:
-- **Tipos**: PascalCase (`GameObject`, `RenderCommand`)
-- **Métodos**: camelCase (`iniciarMotor`, `procesarComandos`)
-- **Idioma**: español (identificadores, comentarios, documentación)
-- **Relaciones**: `..|>` herencia / implementación, `--` asociación, `*` composición, `o--` agregación
+---
 
-## 1. Jerarquía de Excepciones
+## 1. Aplicación, Ventana, Tiempo y Estados
+
+Ubicación: `src/`, `src/States/`, `src/Runtime/`.
 
 ```mermaid
 classDiagram
-    class StdException {
-        <<standard>>
-        +what()
+    class Ventana {
+        -window: GLFWwindow*
+        -width: int
+        -height: int
+        -pantallaCompleta_: bool
+        -vsync_: bool
+        +getInstance() Ventana&
+        +getInstanceOrNull() Ventana*
+        +initVentana(titulo, cargarIconoEditor) int
+        +redimension(w, h)
+        +setResolucion(w, h) bool
+        +setPantallaCompleta(activa) bool
+        +setVsync(activo) bool
+        +capturarEstado() EstadoVentana
+        +restaurarEstado(estado)
     }
-    class StdRuntimeError {
-        <<standard>>
-    }
-    class Throwable {
-        <<abstract>>
-        -message: string
-        -stackTrace: string
-        +what(): const char* override
-        +getStackTrace(): const char*
-        +~Throwable()
-    }
-    class RuntimeException {
-        -stackTrace: vector<string>
-        -tipoExcepcion: string
-        +getStackTrace(): string
-        +getTipoExcepcion(): const string&
-        +~RuntimeException()
-    }
-    class NullPointerException {
-    }
-    class ClassCastException {
-    }
-    class InvalidOperationException {
-    }
-    class BoundaryViolationException {
-    }
-
-    StdException <|-- StdRuntimeError
-    StdRuntimeError <|-- Throwable
-    Throwable <|-- RuntimeException
-    RuntimeException <|-- NullPointerException
-    RuntimeException <|-- ClassCastException
-    RuntimeException <|-- InvalidOperationException
-    RuntimeException <|-- BoundaryViolationException
-```
-
-Ubicación: `src/ExcepcionesCPP/`
-
-## 2. Entidades, Componentes y Objetos de Escena
-
-```mermaid
-classDiagram
-    class Comparable {
-        <<template, abstract>>
-        +compareTo(p1): int
-    }
-    class Entity {
-        <<abstract>>
-        -components: ListaDE<Component*>*
-        -myBinario: Binario
-        -parentEntity: Entity*
-        -childEntities: vector<Entity*>
-        -transformOrigin: Transform
-        +Entity()
-        +~Entity()
-        +getComponents(): ListaDE<Component*>*
-        +addComponent(component: Component*)
-        +deleteComponent(component: Component*)
-        +getComponentByName(typeName: string): Component*
-    }
-    class GameObject {
-        -id: int
-        -tag_: string
-        -dirty_: bool
-        +GameObject()
-        +~GameObject()
-        +setId(id: int)
-        +setTag(tag: string)
-        +getTag(): const string&
-        +isDirty(): bool
-        +setDirty(sucio: bool)
-    }
-    class Component {
-        <<abstract>>
-        -name: string
-        +~Component()
-        +onUpdate(owner: GameObject&, deltaTime: float)
-    }
-    class Transform {
-        -objectTranslatef: float[3]
-        -objectScalef: float[3]
-        -objectRotatef: float[4]
-        +Transform()
-        +setTranslatef(x, y, z)
-        +setRotatef(angle, x, y, z)
-        +setScalef(x, y, z)
-        +getTranslatef(): float*
-        +getScalef(): float*
-    }
-    class CameraComponent {
-        -owner: GameObject*
-        -m_pos: float[3]
-        -m_dir: float[3]
-        -m_fov: float
-        -nearPlane: float
-        -farPlane: float
-        +CameraComponent()
-        +onLoaded(owner: GameObject&) override
-        +sincronizarConTransform()
-    }
-    class MeshRenderer {
-        +MeshRenderer()
-        +~MeshRenderer()
-    }
-    class Light {
-        +Light()
-    }
-    class Skybox {
-        +Skybox()
-    }
-    class RigidBody {
-        +RigidBody()
-    }
-    class Collider {
-        +Collider()
-    }
-
-    Comparable <|-- GameObject
-    Entity <|-- GameObject
-    Component <|-- Transform
-    Component <|-- CameraComponent
-    Component <|-- MeshRenderer
-    Component <|-- Light
-    Component <|-- Skybox
-    Component <|-- RigidBody
-    Component <|-- Collider
-    GameObject o-- Transform : posee transform
-    GameObject "*"-- "*" Component : posee componentes
-```
-
-Ubicación: `src/Objetos/`, `src/Objetos/Componentes/`
-
-## 3. Rendering (Backend y Pipeline)
-
-```mermaid
-classDiagram
-    class IRenderBackend {
-        <<interface>>
-        +init(): bool
-        +available(): bool
-        +createMesh(data: MeshData): Handle
-        +destroyMesh(mesh: Handle)
-        +drawMesh(mesh: Handle, firstIndex: uint, indexCount: uint)
-        +createLineBatch(vertices: float*, count: size_t): Handle
-        +destroyLineBatch(batch: Handle)
-        +updateLineBatch(batch: Handle, vertices: float*, count: size_t)
-        +drawLineBatch(batch: Handle, count: uint)
-        +createTexture2D(image: Image2D): Handle
-        +destroyTexture2D(texture: Handle)
-        +bindTexture2D(texture: Handle, unit: int)
-        +createTextureCube(image: ImageCube): Handle
-        +destroyTextureCube(texture: Handle)
-        +bindTextureCube(texture: Handle, unit: int)
-        +createProgram(vertexSource: const char*, fragmentSource: const char*): Handle
-        +destroyProgram(program: Handle)
-        +useProgram(program: Handle)
-        +uniformLocation(program: Handle, name: const char*): int
-        +setUniformMat4(location: int, value: mat4)
-        +setUniformMat3(location: int, value: mat3)
-        +setUniformVec3(location: int, value: vec3)
-        +setUniformFloat(location: int, value: float)
-        +setUniformInt(location: int, value: int)
-        +setViewport(x, y, width, height)
-        +clearScreen(color: float[3])
-        +applyBaseState()
-        +setClearColor(color: float[3])
-        +diagnosticoGPU(): const char*
-        +setBlendEnabled(enabled: bool)
-        +setBlendMode(mode: BlendMode)
-        +setDepthTestEnabled(enabled: bool)
-        +setDepthMask(enabled: bool)
-        +setDepthFunc(func: DepthFunc)
-        +drawFullscreenTriangle()
-        +bindDepthTarget(target: Handle)
-        +depthTargetTexture(target: Handle): Handle
-    }
-    class OpenGL3Backend {
-        -meshes: unordered_map<Handle, GpuMesh>
-        -lineBatches: unordered_map<Handle, GpuLineBatch>
-        -targets: unordered_map<Handle, GpuTarget>
-        -depthTargets: unordered_map<Handle, GpuDepthTarget>
-        -fboCargadas_: bool
-        -modoBlend_: BlendMode
-        +OpenGL3Backend()
-        +~OpenGL3Backend()
-        +init(): bool override
-        +available(): bool override
-    }
-
-    IRenderBackend <|.. OpenGL3Backend
-```
-
-Ubicación: `src/Rendering/`
-
-## 4. Física y Audio
-
-```mermaid
-classDiagram
-    class IPhysicsBackend {
-        <<interface>>
-        +stepSimulation(deltaTime: float)
-        +addRigidBody(body: RigidBody*)
-        +removeRigidBody(body: RigidBody*)
-        +tomarEventosContacto(): vector<EventoContacto>
-        +fijarGravedad(x: float, y: float, z: float)
-        +gravedad(x: float&, y: float&, z: float)
-        +raycast(ox, oy, oz, dx, dy, dz, alcance: float): ResultadoRaycast
-    }
-    class PhysicsEngine {
-        -backend_: IPhysicsBackend
-        +PhysicsEngine(backend: IPhysicsBackend)
-        +~PhysicsEngine()
-        +stepSimulation(deltaTime: float)
-        +addRigidBody(body: RigidBody*)
-        +removeRigidBody(body: RigidBody*)
-        +tomarEventosContacto(): vector<EventoContacto>
-        +fijarGravedad(x: float, y: float, z: float)
-        +gravedad(x: float&, y: float&, z: float)
-        +raycast(ox, oy, oz, dx, dy, dz, alcance: float): ResultadoRaycast
-    }
-    class RigidBody {
-        +RigidBody()
-    }
-    class Collider {
-        +Collider()
-    }
-    class ContactEvent {
+    class EstadoVentana {
         <<struct>>
-        -impacto: bool
-        -distancia: float
-        -puntoX: float
-        -puntoY: float
-        -puntoZ: float
-        -normalX: float
-        -normalY: float
-        -normalZ: float
-        -collider: Collider*
+        +ancho: int
+        +alto: int
+        +posX: int
+        +posY: int
+        +pantallaCompleta: bool
+        +maximizada: bool
+        +vsync: bool
+        +valido: bool
     }
-    class ResultadoRaycast {
-        <<struct>>
-        -impacto: bool
-        -distancia: float
-        -puntoX: float
-        -puntoY: float
-        -puntoZ: float
-        -normalX: float
-        -normalY: float
-        -normalZ: float
-        -collider: Collider*
-    }
-
-    IPhysicsBackend <|.. PhysicsEngine : uses
-    PhysicsEngine *-- IPhysicsBackend : owns
-
-    class IAudioBackend {
-        <<interface>>
-        +iniciar(): bool
-        +cerrar()
-        +reproducirArchivo(ruta: string, volumen: float, bucle: bool, posicion: float*): int
-        +detener(id: int)
-        +detenerTodo()
-        +setVolumenMaestro(volumen: float)
-        +setPosicionSonido(id: int, x: float, y: float, z: float)
-        +despachar(deltaTime: float)
-    }
-    class MiniAudioBackend {
-        +MiniAudioBackend()
-        +~MiniAudioBackend()
-        +iniciar(): bool override
-        +cerrar() override
-    }
-    class NullAudioBackend {
-        +NullAudioBackend()
-        +~NullAudioBackend()
-        +iniciar(): bool override
-        +cerrar() override
-    }
-    class AudioEngine {
-        -impl_: IAudioBackend
-        +AudioEngine(impl: IAudioBackend)
-        +~AudioEngine()
-        +reproducir(ruta: string, volumen: float, bucle: bool, posicion: float*): int
-        +detener(handle: int)
-        +detenerTodo()
-        +setVolumenMaestro(volumen: float)
-        +setPosicionSonido(handle: int, x: float, y: float, z: float)
-        +despachar(deltaTime: float)
-    }
-
-    IAudioBackend <|.. MiniAudioBackend
-    IAudioBackend <|.. NullAudioBackend
-    AudioEngine *-- IAudioBackend : owns
-```
-
-Ubicación: `src/Fisicas/`, `src/Audio/`
-
-## 5. Patrones de Diseño Identificados
-
-| Patrón | Clases Involucradas | Archivo |
-|--------|---------------------|---------|
-| **Strategy** | `IRenderBackend` → `OpenGL3Backend`, `IAudioBackend` → `MiniAudioBackend`/`NullAudioBackend`, `IPhysicsBackend` → `BulletPhysicsAdapter`, `IMeshLoader` → `AssimpMeshLoader` | `src/Rendering/Backend/`, `src/Audio/`, `src/Fisicas/`, `src/Assets/` |
-| **Facade** | `PhysicsEngine`, `AudioEngine`, `GameScene`, `GUIManager` | `src/Fisicas/`, `src/Audio/`, `src/Scenes/`, `src/GUIManager/` |
-| **Command** | `IComando` → 10 comandos concretos, `GestorComandos` | `src/Comandos/` |
-| **Observer / EventBus** | `EventBus`, `EditorEventBus`, `SceneEvent` | `src/Events/` |
-| **State** | `ApplicationStateMachine`, `OrquestadorEstadoGUI` | `src/States/` |
-| **Flyweight** | `AssetManager` (cache de meshes compartidos) | `src/Assets/` |
-| **Factory** | `GameObjectFactory`, `ComponentFactory`, `CatalogoComponentes` | `src/Objetos/` |
-| **Singleton / Acceso global** | `activeBackend()` (IRenderBackend) | `src/Rendering/Backend/IRenderBackend.h` |
-| **Pimpl** | `AudioEngine::Impl`, `OpenGL3Backend` (estructuras GPU privadas) | `src/Audio/AudioEngine.h`, `src/Rendering/Backend/OpenGL3Backend.h` |
-| **Template Method** | `Component::serializeComponent/deserializeComponent` | `src/Objetos/Componentes/Component.h` |
-| **Iterator** | `ListaDE<T>`, `Position<T>`, `ArbolEnlazado<T>` | `src/Estructuras/` |
-
-## 6. Scripting y Comportamientos
-
-```mermaid
-classDiagram
-    class IScriptBehaviour {
-        <<interface>>
-        -api: const ApiScriptGameObject*
-        -servicios: const ScriptServices*
-        +~IScriptBehaviour()
-        +onStart(owner: GameObject*)
-        +onUpdate(owner: GameObject*, deltaTime: float)
-        +onCollisionEnter(owner: GameObject*, propio: Collider*, otro: Collider*)
-        +onCollisionStay(owner: GameObject*, propio: Collider*, otro: Collider*)
-        +onCollisionExit(owner: GameObject*, propio: Collider*, otro: Collider*)
-        +conectarApi(tabla: const ApiScriptGameObject*)
-        +onStop(owner: GameObject*)
-        +camposReflejados(): vector<DefCampo>
-    }
-    class BackendScript {
-        <<abstract>>
-        +~BackendScript()
-        +lenguaje(): const char*
-        +compilarYCargar(fuente: string, nombreClase: string, salida: ComportamientoCargado&, error: string&): bool
-        +descargar(comportamiento: ComportamientoCargado&)
-        +descargar(comportamiento: ComportamientoCargado&, owner: GameObject*)
-        +llamarInicio(comportamiento: ComportamientoCargado&, owner: GameObject*)
-        +llamarActualizar(comportamiento: ComportamientoCargado&, owner: GameObject*, deltaTime: float)
-        +llamarDetener(comportamiento: ComportamientoCargado&, owner: GameObject*)
-        +llamarContacto(comportamiento: ComportamientoCargado&, owner: GameObject*, propio: Collider*, otro: Collider*, tipo: TipoContacto)
-    }
-    class BackendCpp {
-        +BackendCpp()
-        +~BackendCpp()
-        +lenguaje(): const char* override
-    }
-    class BackendJava {
-        +BackendJava()
-        +~BackendJava()
-        +lenguaje(): const char* override
-        +inyectar(comportamiento: ComportamientoCargado&, valores: vector<ValorCampo>): void override
-        +extraer(comportamiento: ComportamientoCargado&): vector<ValorCampo> override
-        +apagarJvm(): static
-    }
-    class ScriptRuntime {
+    class Time {
         <<static>>
-        +lenguajeDeFuente(fuente: string): static const char*
-        +backendPara(lenguaje: string): static BackendScript*
-        +compilarYCargar(fuente: string, nombreClase: string, salida: ComportamientoCargado&, error: string&): static bool
-        +descargar(c: ComportamientoCargado&): static void
-        +llamarInicio(c: ComportamientoCargado&, owner: GameObject*): static void
-        +llamarActualizar(c: ComportamientoCargado&, owner: GameObject*, deltaTime: float): static void
-        +llamarDetener(c: ComportamientoCargado&, owner: GameObject*): static void
-        +llamarContacto(c: ComportamientoCargado&, owner: GameObject*, propio: Collider*, otro: Collider*, tipo: TipoContacto): static void
-        +inyectar(c: ComportamientoCargado&, valores: vector<ValorCampo>): static void
-        +extraer(c: ComportamientoCargado&): static vector<ValorCampo>
-        +cambioElFuente(c: ComportamientoCargado&): static bool
-        +apagarScripts(): static void
-    }
-    class ComportamientoCargado { }
-    class ScriptGameObject { }
-    class BehaviourReflection { }
-
-    IScriptBehaviour <|.. BackendScript : uses
-    BackendScript <|-- BackendCpp
-    BackendScript <|-- BackendJava
-    ScriptRuntime ..> BackendScript : dispatches
-    ScriptRuntime --> ComportamientoCargado : manages
-```
-
-Ubicación: `src/Behaviour/`
-
-## 7. Commands (Undo/Redo)
-
-```mermaid
-classDiagram
-    class IComando {
-        <<interface>>
-        +~IComando()
-        +ejecutar()
-        +deshacer()
-        +descripcion(): string
-    }
-    class GestorComandos {
-        -comandos: vector<unique_ptr<IComando>>
-        -indiceActual: int
-        +GestorComandos()
-        +~GestorComandos()
-        +ejecutarComando(comando: unique_ptr<IComando>)
-        +deshacer()
-        +rehacer()
-        +puedeDeshacer(): bool
-        +puedeRehacer(): bool
-    }
-    class AgregarComponenteComando {
-        +ejecutar() override
-        +deshacer() override
-        +descripcion(): string override
-    }
-    class QuitarComponenteComando {
-        +ejecutar() override
-        +deshacer() override
-        +descripcion(): string override
-    }
-    class CrearObjetoComando {
-        +ejecutar() override
-        +deshacer() override
-        +descripcion(): string override
-    }
-    class BorrarObjetoComando {
-        +ejecutar() override
-        +deshacer() override
-        +descripcion(): string override
-    }
-    class ReparentarComando {
-        +ejecutar() override
-        +deshacer() override
-        +descripcion(): string override
-    }
-    class TransformComando {
-        +ejecutar() override
-        +deshacer() override
-        +descripcion(): string override
-    }
-    class EstablecerTagComando {
-        +ejecutar() override
-        +deshacer() override
-        +descripcion(): string override
-    }
-    class DuplicarObjetoComando {
-        +ejecutar() override
-        +deshacer() override
-        +descripcion(): string override
-    }
-    class LimpiarEscenaComando {
-        +ejecutar() override
-        +deshacer() override
-        +descripcion(): string override
-    }
-    class AjustarVariableComando {
-        +ejecutar() override
-        +deshacer() override
-        +descripcion(): string override
-    }
-
-    IComando <|.. GestorComandos : uses
-    IComando <|-- AgregarComponenteComando
-    IComando <|-- QuitarComponenteComando
-    IComando <|-- CrearObjetoComando
-    IComando <|-- BorrarObjetoComando
-    IComando <|-- ReparentarComando
-    IComando <|-- TransformComando
-    IComando <|-- EstablecerTagComando
-    IComando <|-- DuplicarObjetoComando
-    IComando <|-- LimpiarEscenaComando
-    IComando <|-- AjustarVariableComando
-```
-
-Ubicación: `src/Comandos/`
-
-## 8. Escena, Serialización y Registro
-
-```mermaid
-classDiagram
-    class SceneRegistry {
-        -ownedGameObjects: vector<unique_ptr<GameObject>>
-        -entitys: ArbolEnlazado<GameObject*>
-        -gameObjects: ListaDE<GameObject*>
-        -viewDirty: bool
-        +SceneRegistry()
-        +~SceneRegistry()
-        +getEntitysTree(): ArbolEnlazado<GameObject*>*
-        +getGameObjects(): ListaDE<GameObject*>*
-        +refreshGameObjectView()
-        +getRoot(): GameObject*
-        +contains(object: GameObject*): bool
-        +createObject(object: unique_ptr<GameObject>, parent: GameObject*): GameObject*
-        +siguienteIdDisponible(): int
-        +replaceRoot(root: unique_ptr<GameObject>): bool
-        +deleteObject(object: GameObject*): bool
-        +deleteObjectByID(id: int): bool
-        +reparent(object: GameObject*, parent: GameObject*): bool
-        +clear()
-        +getObjectByID(id: int): GameObject*
-        +takeSubtree(object: GameObject*): vector<unique_ptr<GameObject>>
-        +restoreSubtree(objects: vector<unique_ptr<GameObject>>, parent: GameObject*): GameObject*
-    }
-    class GameScene {
-        -managerGUI: GUIManager*
-        -backend_: IRenderBackend&
-        -sceneRegistry: unique_ptr<SceneRegistry>
-        -phisics: unique_ptr<PhysicsEngine>
-        -assetManager: unique_ptr<AssetManager>
-        -gestorShaders: unique_ptr<GestorShaders>
-        -sceneRenderer: unique_ptr<SceneRenderer>
-        -sceneSerializer: unique_ptr<SceneSerializer>
-        -audioEngine: unique_ptr<AudioEngine>
-        -sistemaParticulas: SistemaParticulas
-        -editorController: unique_ptr<EditorController>
-        +GameScene(managerGUI: GUIManager*, backend: IRenderBackend&)
-        +~GameScene()
-        +GUI()
-        +update(deltaTime: float)
-        +gameScene()
-        +setActiveCamera(object: GameObject*)
-        +getSistemaParticulas(): SistemaParticulas&
-        +getEditorController(): EditorController*
-        +getApariencia(): const Apariencia&
-    }
-
-    SceneRegistry *-- GameObject : posee
-    GameScene *-- SceneRegistry : posee
-    GameScene *-- PhysicsEngine : posee
-    GameScene *-- AssetManager : posee
-    GameScene *-- SceneRenderer : posee
-    GameScene *-- SceneSerializer : posee
-
-    class SceneSerializer {
-        -scene: SceneRegistry*
-        -editor: EditorController*
-        -assets: AssetManager*
-        -diagnosticos: RegistroDiagnosticos*
-        +SceneSerializer(value, controller, assetsManager, registro)
-        +save(filename: string)
-        +load(pathTxt: string, semiPath: string): bool
-    }
-    class AssetManager {
-        -meshes_: unordered_map<string, shared_ptr<Mesh>>
-        -fallos_: unordered_map<string, string>
-        -loader_: unique_ptr<IMeshLoader>
-        +AssetManager(loader: unique_ptr<IMeshLoader>)
-        +getMesh(path: string): shared_ptr<const Mesh>
-        +putMesh(path: string, mesh: shared_ptr<Mesh>)
-        +containsMesh(path: string): bool
-        +meshCount(): size_t
-        +removeMesh(path: string)
-        +clearUnusedMeshes()
-        +clearFailedMeshes()
-        +hasFailedMesh(path: string): bool
-        +failedMeshCount(): size_t
-        +reloadMesh(path: string)
-        +setLoader(loader: unique_ptr<IMeshLoader>)
-    }
-    class IMeshLoader {
-        <<interface>>
-        +~IMeshLoader()
-        +load(path: string): shared_ptr<Mesh>
-    }
-    class AssimpMeshLoader {
-        +load(path: string): shared_ptr<Mesh> override
-        +puedeLeerFormato(path: string): bool$
-    }
-    class SistemaParticulas {
-        +emitir(parametros: ParametrosEmisor, origen: float[3])
-        +actualizar(deltaTime: float)
-        +limpiar()
-        +fijarPresupuesto(nuevo: size_t)
-    }
-
-    SceneSerializer --> SceneRegistry : usa
-    SceneSerializer --> EditorController : usa
-    SceneSerializer --> AssetManager : usa
-    SceneSerializer --> RegistroDiagnosticos : usa
-    AssetManager --> IMeshLoader : inyecta (Strategy)
-    AssimpMeshLoader ..|> IMeshLoader : implementa
-```
-
-Ubicación: `src/Scenes/`, `src/Assets/Mallas/`, `src/Particulas/`
-
-## 9. GUI y Estados de la Aplicación
-
-```mermaid
-classDiagram
-    class ApplicationStateMachine {
-        -state: ApplicationState
-        +getState(): ApplicationState
-        +is(value: ApplicationState): bool
-        +transitionTo(value: ApplicationState)
+        +start()
+        +update()
+        +getDeltaTime() float
+        +getFPS() float
+        +limitFPS(targetFPS)
     }
     class ApplicationState {
         <<enumeration>>
@@ -618,272 +57,1072 @@ classDiagram
         Playing
         Exiting
     }
+    class ApplicationStateMachine {
+        -state: ApplicationState
+        +getState() ApplicationState
+        +is(value) bool
+        +transitionTo(value)
+    }
     class OrquestadorEstadoGUI {
         -maquina: ApplicationStateMachine*
-        -solicitudCierrePendiente: bool
         -simulacionPausada_: bool
         -solicitudReset_: bool
-        +OrquestadorEstadoGUI(maquina: ApplicationStateMachine*)
+        -solicitudOcultarEditor_: bool
+        -solicitudMostrarEditor_: bool
+        +iniciarEstudio() bool
         +manejarTeclaEscape()
-        +iniciarEstudio(): bool
-        +manejarTeclaSimulacion(tecla: TeclaSimulacion)
-        +alternarSimulacion()
-        +iniciarJuego()
-        +solicitarReset()
-        +consumirSolicitudReset(): bool
-        +menuDebeEstarVisible(): bool
-        +escenaDebeCorrer(): bool
-        +cerrarMenuPendiente(): bool
-        +enSimulacion(): bool
-        +enDepuracion(): bool
-        +enModoJuego(): bool
-        +simulacionPausada(): bool
-        +dentroDelEditor(): bool
-        +getEstado(): ApplicationState
+        +manejarTeclaSimulacion(tecla)
+        +enSimulacion() bool
+        +enModoJuego() bool
+        +menuDebeEstarVisible() bool
+        +escenaDebeCorrer() bool
+    }
+    class NucleoRuntimeJuego {
+        +iniciar(directorioDatos) bool
+        +pasoFrame(dt, ancho, alto)
+        +pausar()
+        +reanudar()
+        +inyectarTecla(key, action)
+        +inyectarToque(id, accion, x, y)
+        +apagar()
+    }
+
+    Ventana --> EstadoVentana
+    ApplicationStateMachine --> ApplicationState
+    OrquestadorEstadoGUI --> ApplicationStateMachine
+    NucleoRuntimeJuego --> GameScene
+```
+
+---
+
+## 2. Entidades, Objetos, Prefabs y Catálogo de Componentes
+
+Ubicación: `src/Entity/`, `src/Objetos/`, `src/Objetos/Componentes/`.
+
+```mermaid
+classDiagram
+    class Comparable~E~ {
+        <<interface>>
+        +compareTo(p1) int
+    }
+    class Entity {
+        <<abstract>>
+        #components: ListaDE~Component~
+        #componentOwners: vector~Component~
+        #myBinario: Binario
+        #parentEntity: Entity*
+        #childEntities: vector~Entity~
+        #globalTransformCache: Transform
+        +addComponent(component)
+        +deleteComponent(component)
+        +extractComponent(component) unique_ptr~Component~
+        +getComponentByName(typeName) Component*
+        +getGlobalTransform() Transform*
+        +serializeEntity()
+        +deserializeEntity()
+    }
+    class ObjetoHandle {
+        <<struct>>
+        +valor: uint64_t
+        +valido() bool
+    }
+    class GameObject {
+        -state: bool
+        -id: int
+        -tag_: string
+        -dirty_: bool
+        -handleRuntime_: ObjetoHandle
+        -inputName: char[256]
+        +update(deltaTime)
+        +estaActivoEnJerarquia() bool
+        +getHandle() ObjetoHandle
+        +saveEntity(filename) bool
+        +loadEntity(filename) bool
+    }
+    class SimpleObject
+    class ObjetoEscena
+    class Component {
+        <<abstract>>
+        +saveComponent(file)
+        +loadComponent(file)
+        +onLoaded(owner)
+        +onUpdate(owner, dt)
+        #serializeComponent(file)*
+        #deserializeComponent(file)*
+    }
+    class CatalogoComponentes {
+        <<singleton>>
+        +instancia() CatalogoComponentes&
+        +descriptores() vector~DescriptorComponente~
+        +buscar(nombre) const DescriptorComponente*
+        +puedeAgregar(obj, desc) bool
+    }
+    class ComponentFactory {
+        <<static>>
+        +create(typeName, owner) unique_ptr~Component~
+    }
+    class Prefab {
+        +guardarDesdeObjeto(raiz, editor) bool
+        +instanciar(editor, padre) GameObject*
+        +validarArchivo(ruta) bool
+    }
+    class PrefabLibrary {
+        -cache_: unordered_map~string, Prefab~
+        -cachePorRuta_: unordered_map~string, Prefab~
+        +crearPrefab(nombre, raiz, editor) bool
+        +obtener(nombre) const Prefab*
+        +obtenerPorRuta(ruta) const Prefab*
+    }
+    class ClonadorObjetos {
+        <<static>>
+        +clonar(original, padre, tomados)
+        +clonarComponente(origen, destino) bool
+    }
+
+    Comparable~E~ <|-- GameObject
+    Entity <|-- GameObject
+    GameObject <|-- SimpleObject
+    SimpleObject <|-- ObjetoEscena
+    GameObject *-- ObjetoHandle
+    Entity *-- Component : posee
+    ComponentFactory ..> CatalogoComponentes : consulta
+    PrefabLibrary *-- Prefab
+```
+
+### Jerarquía de Componentes Concretos (`Objetos/Componentes/`)
+
+```mermaid
+classDiagram
+    class Component {
+        <<abstract>>
+    }
+    class IMaterial {
+        <<interface>>
+        +esDobleCara() bool
+    }
+    class IResolutorMateriales {
+        <<interface>>
+        +resolver(contexto, region) const IMaterial*
+    }
+    class ResolvedorMateriales
+    class Transform
+    class Color
+    class CameraComponent
+    class Light
+    class Grid
+    class PropiedadesEscena
+    class Model
+    class Material
+    class Materiales
+    class Skybox
+    class SpriteRenderer
+    class Animador2D
+    class Tilemap
+    class Terreno
+    class Sombras
+    class EmisorParticulas
+    class EfectoPantalla
+    class AnimadorTransform
+    class AnimadorEsqueletico
+    class SocketHueso
+    class AudioSource
+    class Musica
+    class Script
+    class RigidBody
+    class Collider {
+        <<abstract>>
+        #myTransform: unique_ptr~Transform~
+        #collisionShape: unique_ptr~btCollisionShape~
+        +soloEstatico() bool
+        +getGlobalTransform() Transform
+    }
+    class EsfereCollider
+    class CubeCollider
+    class CapsuleCollider
+    class MallaCollider
+    class TilemapCollider
+    class TerrenoCollider
+    class InterfaceComponent
+    class InterfazGrafica
+    class ComponenteUI~Datos~
+    class Canvas
+    class RectTransformUI
+    class ImagenUI
+    class PanelUI
+    class TextoUI
+    class BotonUI
+    class GrupoUI
+    class DeslizadorUI
+    class CasillaUI
+    class DesplegableUI
+
+    Component <|-- Transform
+    Component <|-- Color
+    Component <|-- CameraComponent
+    Component <|-- Light
+    Component <|-- Grid
+    Component <|-- PropiedadesEscena
+    Component <|-- Model
+    Component <|-- Material
+    IMaterial <|.. Material
+    Component <|-- Materiales
+    IResolutorMateriales <|.. ResolvedorMateriales
+    Component <|-- Skybox
+    Component <|-- SpriteRenderer
+    Component <|-- Animador2D
+    Component <|-- Tilemap
+    Component <|-- Terreno
+    Component <|-- Sombras
+    Component <|-- EmisorParticulas
+    Component <|-- EfectoPantalla
+    Component <|-- AnimadorTransform
+    Component <|-- AnimadorEsqueletico
+    Component <|-- SocketHueso
+    Component <|-- AudioSource
+    Component <|-- Musica
+    Component <|-- Script
+    Component <|-- RigidBody
+    Component <|-- Collider
+    Collider <|-- EsfereCollider
+    Collider <|-- CubeCollider
+    Collider <|-- CapsuleCollider
+    Collider <|-- MallaCollider
+    Collider <|-- TilemapCollider
+    Collider <|-- TerrenoCollider
+    Component <|-- InterfaceComponent
+    Component <|-- InterfazGrafica
+    Component <|-- ComponenteUI~Datos~
+    ComponenteUI~Datos~ <|-- Canvas
+    ComponenteUI~Datos~ <|-- RectTransformUI
+    ComponenteUI~Datos~ <|-- ImagenUI
+    ComponenteUI~Datos~ <|-- PanelUI
+    ComponenteUI~Datos~ <|-- TextoUI
+    ComponenteUI~Datos~ <|-- BotonUI
+    ComponenteUI~Datos~ <|-- GrupoUI
+    ComponenteUI~Datos~ <|-- DeslizadorUI
+    ComponenteUI~Datos~ <|-- CasillaUI
+    ComponenteUI~Datos~ <|-- DesplegableUI
+```
+
+---
+
+## 3. Escena, Registro, Edición y Serialización
+
+Ubicación: `src/Scenes/`, `src/Events/`.
+
+```mermaid
+classDiagram
+    class GameScene {
+        -backend_: IRenderBackend&
+        -managerGUI: GUIManager*
+        -sceneRegistry: unique_ptr~SceneRegistry~
+        -phisics: unique_ptr~PhysicsEngine~
+        -detectorColisionesSinCuerpo_: unique_ptr~DetectorColisionesSinCuerpo~
+        -assetManager: unique_ptr~AssetManager~
+        -textureManager: unique_ptr~TextureManager~
+        -gestorShaders: unique_ptr~GestorShaders~
+        -sceneRenderer: unique_ptr~SceneRenderer~
+        -editorController: unique_ptr~EditorController~
+        -sceneSerializer: unique_ptr~SceneSerializer~
+        -audioEngine: unique_ptr~AudioEngine~
+        -inputScripts: InputScripts
+        -sistemaParticulas: SistemaParticulas
+        +update(dt)
+        +gameScene()
+        +GUI()
+        +saveScene(prefix) bool
+        +loadScene(pathTxt, semiPath) bool
+    }
+    class SceneRegistry {
+        -ownedGameObjects: vector~GameObject~
+        -entitys: ArbolEnlazado~GameObject~
+        -gameObjects: ListaDE~GameObject~
+        -idsLibres_: set~int~
+        +createObject(obj, parent) GameObject*
+        +deleteObject(obj) bool
+        +reparent(obj, parent, preservarPose) bool
+        +takeSubtree(obj) vector~GameObject~
+        +restoreSubtree(objs, parent) GameObject*
+        +resolver(handle) GameObject*
+        +getObjectByID(id) GameObject*
+    }
+    class EditorController {
+        -scene: SceneRegistry*
+        -physics: PhysicsEngine*
+        -eventBus: EventBus*
+        -gestorComandos: GestorComandos
+        -prefabs: PrefabLibrary
+        +createGameObject(obj, parent) GameObject*
+        +deleteGameObject(obj) bool
+        +reparentGameObject(obj, parent) bool
+        +registerSceneRigidBodies()
+        +deshacer() string
+        +rehacer() string
+    }
+    class SceneSerializer {
+        +save(prefix) bool
+        +load(pathTxt, semiPath) bool
+    }
+    class ManifiestoAssets {
+        <<static>>
+        +guardar(ruta, objetos) bool
+        +cargar(ruta, objetos) bool
+    }
+    class EventBus {
+        +subscribe(cb) size_t
+        +unsubscribe(token)
+        +publish(event)
+    }
+    class GizmoController {
+        +procesarSeleccion(...)
+        +dibujarYRastrear(...)
+    }
+    class RastreadorCambiosEscena {
+        -vigilante_: VigilanteEscenaExterna
+        +actualizarFrame(dt) bool
+    }
+
+    GameScene *-- SceneRegistry
+    GameScene *-- EditorController
+    GameScene *-- SceneSerializer
+    GameScene *-- EventBus
+    GameScene *-- GizmoController
+    GameScene *-- RastreadorCambiosEscena
+    SceneRegistry *-- GameObject
+    EditorController *-- GestorComandos
+    EditorController *-- PrefabLibrary
+    EditorController --> SceneRegistry
+    EditorController --> EventBus
+    SceneSerializer --> SceneRegistry
+    SceneSerializer ..> ManifiestoAssets
+```
+
+---
+
+## 4. Renderizado, Shaders, Sombras, Terreno y Estadísticas
+
+Ubicación: `src/Rendering/`, `src/Iluminacion/`.
+
+```mermaid
+classDiagram
+    class IRenderBackend {
+        <<interface>>
+        +init() bool
+        +available() bool
+        +createMesh(data) Handle
+        +drawMesh(mesh, first, count)
+        +drawMeshRangos(mesh, inicios, cantidades, rangos)
+        +drawMeshInstanced(mesh, modelos, cantidad, first, count)
+        +createRenderTarget(w, h) Handle
+        +createDepthTarget(res) Handle
+        +createDepthTargetCubo(res) Handle
+        +iniciarLecturaColor(target, w, h)
+        +tomarLecturaColor(out, w, h) bool
+        +drawFullscreenTriangle()
+    }
+    class OpenGL3Backend {
+        -meshes_: unordered_map
+        -targets_: unordered_map
+        -depthTargets_: unordered_map
+        -lecturasColor_: array~LecturaColor, 3~
+        -vaoPantallaCompleta_: GLuint
+        +capacidades() CapacidadesGrafico
+    }
+    class GestorShaders {
+        +registrarFragmento(nombre, codigo)
+        +registrarShader(nombre, vert, frag)
+        +obtener(nombre) ShaderProgram*
+    }
+    class ShaderProgram {
+        +fromSource(backend, vert, frag) unique_ptr~ShaderProgram~
+        +use()
+        +setMat4(name, value)
+    }
+    class SceneRenderer {
+        -backend_: IRenderBackend&
+        -meshRenderer_: unique_ptr~MeshRenderer~
+        -lotesEstaticos_: CacheLotesEstaticos
+        -grillaRenderer_: GrillaRenderer
+        -pasadaSombras_: unique_ptr~PasadaSombras~
+        -terrenoRenderer_: TerrenoRenderer
+        -spriteRenderer_: SpriteRenderer
+        -tilemapRenderer_: TilemapRenderer
+        -particulasRenderer_: ParticulasRenderer
+        -canvasRenderer3D_: CanvasRenderer3D
+        -oclusion_: unique_ptr~OclusionHiZ~
+        -pasadaEfectos_: unique_ptr~PasadaEfectos~
+        +render(ctx, activeCameraObj, camara)
+        +limpiarCachesEscena()
+    }
+    class MeshRenderer {
+        -gpu_: unordered_map~uint64_t, MeshGPU~
+        -nivelesGpu_: unordered_map
+        -clusteresGpu_: unordered_map
+        +intentarRenderMesh(...) bool
+        +renderMeshInstanciada(...) bool
+        +intentarRenderSombra(...) bool
+        +descartarMallaGpu(idInstancia)
+    }
+    class CacheLotesEstaticos {
+        -entradas_: unordered_map~ClaveLoteEstatico, Entrada~
+        +construir(piezas, alDescartarMalla) Resultado
+        +limpiar(alDescartarMalla)
+    }
+    class OclusionHiZ {
+        -piramide_: PiramideProfundidad
+        +empezarPasada(vista, proyeccion)
+        +capturar(shaders, destino, w, h)
+        +tapada(min, max) bool
+    }
+    class PasadaSombras {
+        -mapas_: MapaSombras
+        -cache_: CacheSombras
+        +ejecutar(...)
+    }
+    class TerrenoRenderer {
+        +dibujar(...)
+        +dibujarProfundidad(...)
+        +subirRegion(...)
+    }
+    class PasadaEfectos {
+        -escena_: RenderTarget
+        -intermedia_: RenderTarget[2]
+        +revisarArchivos()
+        +aplicar(...)
+    }
+    class LightSystem {
+        +collectLights(objects, luces, duenos)
+    }
+    class Estadisticas {
+        <<singleton>>
+        +global() Estadisticas&
+        +registrarDibujo(llamadas, tris)
+        +registrarLoteEstatico(objetos)
+        +registrarClusteres(dib, desc)
+        +cerrarCuadro(ms)
+    }
+
+    IRenderBackend <|.. OpenGL3Backend
+    GestorShaders *-- ShaderProgram
+    SceneRenderer --> IRenderBackend
+    SceneRenderer *-- MeshRenderer
+    SceneRenderer *-- CacheLotesEstaticos
+    SceneRenderer *-- PasadaSombras
+    SceneRenderer *-- OclusionHiZ
+    SceneRenderer *-- TerrenoRenderer
+    SceneRenderer *-- PasadaEfectos
+    MeshRenderer --> GestorShaders
+    SceneRenderer ..> LightSystem
+    SceneRenderer ..> Estadisticas
+```
+
+---
+
+## 5. Assets y Partículas
+
+Ubicación: `src/Assets/`, `src/Particulas/`.
+
+```mermaid
+classDiagram
+    class IMeshLoader {
+        <<interface>>
+        +load(path) shared_ptr~Mesh~
+    }
+    class AssimpMeshLoader {
+        +load(path) shared_ptr~Mesh~
+        +puedeLeerFormato(path) bool
+    }
+    class AssetManager {
+        -meshes_: unordered_map~string, Mesh~
+        -fallos_: unordered_map~string, string~
+        -loader_: unique_ptr~IMeshLoader~
+        +getMesh(path) shared_ptr~const Mesh~
+        +reloadMesh(path)
+        +clearUnusedMeshes()
+    }
+    class Mesh {
+        <<struct>>
+        +idInstancia: uint64_t
+        +vertices: vector~vec3~
+        +normals: vector~vec3~
+        +uvs: vector~vec2~
+        +uvs2: vector~vec2~
+        +indices: vector~unsigned int~
+        +subMallas: vector~SubMalla~
+        +esqueleto: shared_ptr~DatosEsqueleto~
+    }
+    class ITextureLoader {
+        <<interface>>
+        +load(path) shared_ptr~Image~
+    }
+    class StbImageLoader {
+        +load(path) shared_ptr~Image~
+        +dimensiones(path, w, h) bool
+    }
+    class TextureManager {
+        -textures_: unordered_map~string, Image~
+        -version_: uint64_t
+        +getTexture(path) shared_ptr~const Image~
+        +clearUnusedTextures()
+    }
+    class Image {
+        <<struct>>
+        +idInstancia: uint64_t
+        +width: int
+        +height: int
+        +pixels: vector~uint8_t~
+    }
+    class SistemaParticulas {
+        -particulas_: deque~Particula~
+        -generador_: mt19937
+        -presupuesto_: size_t
+        +emitir(params, origen, perfil, tex)
+        +actualizar(dt)
+    }
+    class PerfilParticula {
+        <<struct>>
+        +textura: string
+        +tamanos: vector~float~
+        +colores: vector~ColorRGBA~
+        +aditiva: bool
+        +modoAtlas: ModoAtlas
+        +cuadroEn(fraccion, edad, inicial) int
+    }
+
+    IMeshLoader <|.. AssimpMeshLoader
+    AssetManager *-- IMeshLoader
+    AssetManager o-- Mesh
+    ITextureLoader <|.. StbImageLoader
+    TextureManager *-- ITextureLoader
+    TextureManager o-- Image
+    SistemaParticulas o-- PerfilParticula
+```
+
+---
+
+## 6. Física, Animación, Navegación, Audio y UI
+
+Ubicación: `src/Fisicas/`, `src/Animacion/`, `src/Navegacion/`, `src/Audio/`, `src/UI/`, `src/WebUI/`.
+
+```mermaid
+classDiagram
+    class IPhysicsBackend {
+        <<interface>>
+        +stepSimulation(dt)
+        +addRigidBody(body)
+        +removeRigidBody(body)
+        +tomarEventosContacto() vector~EventoContacto~
+        +raycast(...) ResultadoRaycast
+        +fijarAvisoPasoFijo(cb)
+    }
+    class BulletPhysicsAdapter {
+        -dynamicsWorld: unique_ptr~btDiscreteDynamicsWorld~
+        -filtroCapas_: unique_ptr~FiltroCapasFisica~
+    }
+    class PhysicsEngine {
+        -backend_: unique_ptr~IPhysicsBackend~
+        +stepSimulation(dt)
+        +raycast(...) ResultadoRaycast
+    }
+    class DetectorColisionesSinCuerpo {
+        +detectar(objetos) vector~EventoContacto~
+    }
+    class EvaluadorEsqueleto {
+        <<static>>
+        +evaluarPose(...)
+        +evaluarPoseConBlend(...)
+    }
+    class MaquinaEstadosAnimacion {
+        -estadoActualId_: int
+        +setBool(nombre, val)
+        +setFloat(nombre, val)
+        +dispararTrigger(nombre)
+        +evaluarTransiciones(clipFin, blendOut) bool
+    }
+    class NavGrid2D {
+        +hornear(physics, minX, minZ, maxX, maxZ, ...) bool
+        +buscarCamino(ax, ay, az, bx, by, bz, out, max) bool
+    }
+    class IAudioBackend {
+        <<interface>>
+        +iniciar() bool
+        +reproducirArchivo(ruta, vol, bucle, pos) int
+        +setListenerPosition(x, y, z)
+        +setListenerOrientacion(fx, fy, fz, ux, uy, uz)
+        +backendMusica() IMusicaBackend*
+    }
+    class IMusicaBackend {
+        <<interface>>
+        +abrirPista(ruta) int
+        +reproducirPista(id, vol, bucle)
+        +volumenPista(id, vol)
+        +estadoPista(id) EstadoPista
+    }
+    class MiniAudioBackend
+    class NullAudioBackend
+    class AudioEngine {
+        -impl_: unique_ptr~Impl~
+        +reproducir(ruta, vol, bucle, pos) int
+        +reproducirMusica(ruta, vol, fundido, bucle)
+        +actualizarMusica(dt)
+    }
+    class GestorMusica {
+        +establecerLista(rutas, repetir)
+        +reproducir(ruta, vol, fundido, bucle)
+        +actualizar(dt)
+    }
+    class LienzoUI {
+        +agregar(widget)
+        +layout(w, h)
+    }
+    class SistemaUI {
+        +actualizar(lienzo, entrada)
+        +filtrarNoTapados(entrada) EntradaUI
+    }
+    class IWebUIBackend {
+        <<interface>>
+        +ejecutarSubproceso(argc, argv) int
+        +inicializar(argc, argv) bool
+        +bombear()
+        +cargar(vista, ruta, w, h) bool
+        +render(vista) Handle
+    }
+    class WebUIRuntime {
+        <<singleton>>
+        +ejecutarSubproceso(argc, argv) int
+        +inicializar(argc, argv) bool
+        +bombear()
+        +apagar()
+    }
+    class BackendCefWebUI
+    class BackendAndroidWebView
+    class BackendNullWebUI
+
+    IPhysicsBackend <|.. BulletPhysicsAdapter
+    PhysicsEngine *-- IPhysicsBackend
+    IAudioBackend <|.. MiniAudioBackend
+    IAudioBackend <|.. NullAudioBackend
+    IMusicaBackend <|.. MiniAudioBackend
+    IMusicaBackend <|.. NullAudioBackend
+    AudioEngine *-- IAudioBackend
+    AudioEngine *-- GestorMusica
+    GestorMusica --> IMusicaBackend
+    IWebUIBackend <|.. BackendCefWebUI
+    IWebUIBackend <|.. BackendAndroidWebView
+    IWebUIBackend <|.. BackendNullWebUI
+    WebUIRuntime o-- IWebUIBackend
+```
+
+---
+
+## 7. Scripting, Eventos, Hilos y Mods
+
+Ubicación: `src/Behaviour/`, `src/Hilos/`, `src/Mods/`.
+
+```mermaid
+classDiagram
+    class IScriptBehaviour {
+        <<interface>>
+        +api: const ApiScriptGameObject*
+        +servicios: const ScriptServices*
+        +onStart(owner)*
+        +onUpdate(owner, dt)*
+        +onEnable(owner)
+        +onDisable(owner)
+        +onStop(owner)
+        +onCollisionEnter(owner, propio, otro)
+        +camposReflejados() vector~DefCampo~
+    }
+    class BackendScript {
+        <<abstract>>
+        +lenguaje() const char*
+        +compilarYCargar(fuente, clase, salida, error, opc) bool
+        +descargar(c, owner)
+        +llamarInicio(c, owner)
+        +llamarActualizar(c, owner, dt)
+        +llamarContacto(c, owner, propio, otro, tipo)
+    }
+    class BackendCpp
+    class BackendJava {
+        +apagarJvm()
+        +adoptarJvmExterna(vm)
+    }
+    class BackendKotlin {
+        -java_: BackendJava
+    }
+    class BackendRust
+    class ScriptRuntime {
+        <<static>>
+        +lenguajeDeFuente(fuente) const char*
+        +compilarYCargar(...) bool
+        +tareas() TareasScript&
+        +alSoltarScript(hook)
+        +apagarScripts()
+    }
+    class EventosScript {
+        <<singleton>>
+        +suscribir(filtro, cb) int64_t
+        +emitirColision(...)
+        +emitirPasoFijo(seg)
+        +publicarPersonalizado(nombre, datos, emisor) bool
+    }
+    class DatosPartida {
+        <<singleton>>
+        +guardar(ruta) bool
+        +cargar(ruta, mezclar) bool
+        +suscribirCambio(prefijo, cb) int64_t
+    }
+    class MotorHilos {
+        +compartido() MotorHilos&
+        +encolar(tarea)
+        +esperar()
+        +cerrar()
+    }
+    class TareasScript {
+        -pool_: MotorHilos
+        +enSegundoPlano(dueno, trabajo, alTerminar, liberar) uint64_t
+        +enHiloPrincipal(dueno, fn, liberar) uint64_t
+        +despues(dueno, seg, fn, liberar) uint64_t
+        +procesar(dt)
+        +detenerDe(dueno)
+    }
+    class IMod {
+        <<struct>>
+        +init: fn
+        +update: fn
+        +dibujar: fn
+        +shutdown: fn
+    }
+    class GestorMods {
+        <<static>>
+        +descubrir(carpetas) Resultado
+    }
+    class CargadorMods {
+        <<static>>
+        +cargar(paquetes, base) vector~ModCargado~
+        +actualizar(mods, dt)
+        +descargar(mods)
+    }
+    class RegistroPanelesMods {
+        <<singleton>>
+        +registrar(id, titulo, cb, datos)
+        +quitarDeMod(modId)
+    }
+
+    BackendScript <|-- BackendCpp
+    BackendScript <|-- BackendJava
+    BackendScript <|-- BackendKotlin
+    BackendScript <|-- BackendRust
+    BackendKotlin *-- BackendJava
+    ScriptRuntime ..> BackendScript
+    ScriptRuntime *-- TareasScript
+    TareasScript *-- MotorHilos
+    BackendCpp ..> IScriptBehaviour
+    CargadorMods ..> IMod
+    CargadorMods ..> RegistroPanelesMods
+    CargadorMods ..> GestorMods
+```
+
+---
+
+## 8. GUI, Menú MVP, Entrada y Comandos
+
+Ubicación: `src/GUIManager/`, `src/GUI/`, `src/Input/`, `src/Comandos/`.
+
+```mermaid
+classDiagram
+    class GeneralUserInterface {
+        <<abstract>>
+        #nameGUI: string
+        #stateGUI: bool
+        +initGUI()
+        +contentGUI()*
+        +printGUI()*
+        +endGUI()
     }
     class GUIManager {
-        -fileManager: unique_ptr<FileManager>
-        -menuGUI: unique_ptr<MenuGUI>
-        -settingGUI: unique_ptr<SettingsObjectInterface>
-        -selecteableGUI: unique_ptr<SceneSelectedInterface>
-        -menuBarGUI: unique_ptr<SceneMenuBarInterface>
-        -treeFilesGUI: unique_ptr<TreeFilesInterface>
-        -dockSpaceGUI: unique_ptr<DockSpaceInterface>
-        -statusBarGUI: unique_ptr<StatusBarInterface>
-        -terminalGUI: unique_ptr<TerminalInterface>
-        -editorTextoGUI: unique_ptr<EditorTextoInterface>
-        -panelesModsGUI: unique_ptr<PanelesModsInterface>
-        -animacionesParticulasGUI: unique_ptr<AnimacionesParticulasInterface>
-        -editor: EditorController*
         -eventosEditor: EditorEventBus
-        -ventanas_: vector<GeneralUserInterface*>
-        +GUIManager(window: GLFWwindow*)
-        +~GUIManager()
-        +bindScene(scene, editor, ...)
-        +getEditorEventBus(): EditorEventBus*
-        +getMenuGUI(): MenuGUI*
-        +getSettingGUI(gameObject: GameObject*): SettingsObjectInterface*
-        +getMenuBarGUI(): SceneMenuBarInterface*
-        +getSelecteableGUI(): SceneSelectedInterface*
-        +getDockSpaceGUI(): DockSpaceInterface*
-        +registrarVentana(ventana: GeneralUserInterface*)
-        +restaurarEstadosVentanas(estados: map<string, bool>)
-        +obtenerEstadosVentanas(): map<string, bool>
-        +setEstadoVentana(nombre: string, abierta: bool)
+        -fileManager: unique_ptr~FileManager~
+        -menuGUI: unique_ptr~MenuGUI~
+        -dockSpaceGUI: unique_ptr~DockSpaceInterface~
+        -settingGUI: unique_ptr~SettingsObjectInterface~
+        -selecteableGUI: unique_ptr~SceneSelectedInterface~
+        -menuBarGUI: unique_ptr~SceneMenuBarInterface~
+        -treeFilesGUI: unique_ptr~TreeFilesInterface~
+        -contentOfThisFolder: unique_ptr~ContentFolderInterface~
+        -terminalGUI: unique_ptr~TerminalInterface~
+        -editorTextoGUI: unique_ptr~EditorTextoInterface~
+        -ventanas_: vector~GeneralUserInterface~
+        +bindScene(...)
+        +setEspacioActivo(espacio)
     }
     class MenuGUI {
-        +ConsultarMenu(): bool
-        +SetMenuActivo(abierto: bool)
+        -model: MenuModel
+        -presenter: StartMenuPresenter
+        -view: MenuView
+        +ConsultarMenu() bool
+        +ConsultarCierre() bool
         +Renderizar()
-        +ConsultarCierre(): bool
-        +PedirCierre()
     }
-
-    OrquestadorEstadoGUI --> ApplicationStateMachine : usa
-    GUIManager *-- MenuGUI : posee
-    GUIManager *-- DockSpaceInterface : posee
-    GUIManager *-- SceneSelectedInterface : posee
-    GUIManager *-- SceneMenuBarInterface : posee
-    GUIManager --> GeneralUserInterface : registra ventanas
-
+    class StartMenuPresenter
+    class MenuModel
+    class MenuView
+    class SettingsObjectInterface {
+        -listaDESettingsComponent: ListaDE~SettingsComponent~
+        +setGameObject(obj)
+    }
+    class SettingsComponent {
+        <<abstract>>
+        +showDataComponent()*
+        +getComponent() Component*
+    }
     class EditorEventBus {
-        -listeners: unordered_map<size_t, Callback>
-        -nextToken: size_t
-        +subscribe(callback: Callback): size_t
-        +unsubscribe(token: size_t)
-        +publish(event: EditorEvent)
+        +subscribe(cb) size_t
+        +publish(event)
     }
-    class EditorEventType {
-        <<enumeration>>
-        VentanaEstadoCambio
-        AparienciaCambio
-        CamaraActivaCambio
-        IdiomaCambio
-        SensibilidadCambio
-        SensibilidadMovimientoCambio
-        VolumenCambio
-        ReiniciarConfiguracion
-        VentanaActivaCambio
-        ArchivosReubicados
-        AbrirEnEditorTexto
-        EscalaInterfazCambio
+    class IEstadoInterfaz {
+        <<interface>>
+        +capturaTeclado() bool
+        +capturaMouse() bool
     }
-    class EditorEvent {
-        <<struct>>
-        -type: EditorEventType
-        -nombreVentana: const char*
-        -abierta: bool
-        -idioma: string
-        -escala: float
-        -ruta: string
+    class EstadoInterfazImGui
+    class EditorInput {
+        +registrarCallbacks(window)
+        +aplicarMovimiento(dt)
+        +aplicarModoCursor(window)
     }
+    class InputScripts {
+        -mapaAcciones_: MapaAccionesJuego
+        +onKey(key, action)
+        +avanzarFrame()
+        +accionActiva(nombre) bool
+    }
+    class IComando {
+        <<interface>>
+        +ejecutar()*
+        +deshacer()*
+        +descripcion() string
+    }
+    class GestorComandos {
+        -historialDeshacer: vector~IComando~
+        -historialRehacer: vector~IComando~
+        -maxHistorial: size_t
+        +ejecutar(cmd)
+        +deshacer() string
+        +rehacer() string
+    }
+    class ComandoAgrupado
+
+    GUIManager *-- EditorEventBus
+    GUIManager *-- MenuGUI
+    GUIManager o-- GeneralUserInterface
+    MenuGUI *-- MenuModel
+    MenuGUI *-- StartMenuPresenter
+    MenuGUI *-- MenuView
+    GeneralUserInterface <|-- MenuView
+    GeneralUserInterface <|-- SettingsObjectInterface
+    SettingsObjectInterface *-- SettingsComponent
+    IEstadoInterfaz <|.. EstadoInterfazImGui
+    EditorInput --> IEstadoInterfaz
+    EditorInput --> InputScripts
+    IComando <|.. ComandoAgrupado
+    GestorComandos *-- IComando
+```
+
+---
+
+## 9. Configuración, Proyectos, Archivos, Red, Control, Inspección, Terminal, Exportación y Diagnósticos
+
+Ubicación: `src/Configuracion/`, `src/Proyectos/`, `src/FileManager/`, `src/ControlVersiones/`, `src/Red/`, `src/Control/`, `src/Inspeccion/`, `src/Terminal/`, `src/Exportador/`, `src/Toolchains/`, `src/Diagnosticos/`.
+
+```mermaid
+classDiagram
     class EditorConfig {
         -datos_: Datos
-        +cargar(ruta: string)
-        +guardar(ruta: string)
-        +guardarGeneral(ruta: string)
-        +cargarGeneral(ruta: string)
-        +guardarProyecto(nombreProyecto: string, ruta: string)
-        +cargarProyecto(nombreProyecto: string, ruta: string)
-        +solicitarGuardadoGeneral(ruta: string)
+        +cargarGeneral(ruta) bool
+        +guardarGeneral(ruta) bool
+        +solicitarGuardadoGeneral(ruta)
         +volcarGuardadoGeneral()
-        +restablecer()
-        +datos(): Datos&
-    }
-    class Datos {
-        <<struct>>
-        -version: int
-        -nombreProyecto: string
-        -idioma: string
-        -sensibilidadCamara: float
-        -sensibilidadMovimientoCamara: float
-        -volumenMaestro: float
-        -escalaInterfaz: float
-        -ventanaCamarasAbierta: bool
-        -gizmoOperacion: int
-        -gizmoGlobal: bool
-        -camaraActivaId: int
-        -dimension: DimensionProyecto
-        -estadoVentanas: map<string, bool>
-        -modsMotor: map<string, bool>
-        -modsProyecto: map<string, bool>
-        -apariencia: Apariencia
-    }
-
-    GUIManager *-- EditorEventBus : posee
-    EditorEventBus --> EditorEvent : publica
-    EditorEvent --> EditorEventType
-    EditorConfig *-- Datos
-```
-
-Ubicación: `src/States/`, `src/GUIManager/`, `src/GUI/MenusGUI/`, `src/Events/`, `src/Configuracion/`
-
-## 10. Ventana, Tiempo y Input
-
-```mermaid
-classDiagram
-    class Ventana {
-        +Ventana()
-        +~Ventana()
-        +crear(ancho: int, alto: int, titulo: string)
-        +debeCerrarse(): bool
-        +procesarEventos()
-        +intercambiarBuffers()
-        +obtenerContexto(): GLFWwindow*
-    }
-    class EngineTime {
-        <<static>>
-        +deltaTime(): float
-        +tiempoTotal(): float
-        +actualizar()
-    }
-    class EditorInput {
-        +EditorInput()
-        +~EditorInput()
-        +procesarInput(window: GLFWwindow*)
-        +descartarDeltaLook()
-        +aplicarModoCursor(window: GLFWwindow*)
-    }
-    class TerminalEmulator {
-        +TerminalEmulator()
-        +~TerminalEmulator()
-    }
-    class TerminalSession {
-        +TerminalSession()
-        +~TerminalSession()
-    }
-
-    Ventana --> EngineTime : uses
-    Ventana --> EditorInput : uses
-```
-
-## 11. Exportador y Proyectos
-
-```mermaid
-classDiagram
-    class GameExporter {
-        +GameExporter()
-        +~GameExporter()
-        +exportarJuego(config: ConfigJuegoExportado)
-    }
-    class ConfigJuegoExportado {
-        -nombreEjecutable: string
-        -nombreProyectoExportado: string
-        -plataformaObjetivo: string
+        +cargarProyecto(nombre, ruta) bool
+        +guardarProyecto(nombre, ruta) bool
     }
     class GestorDeProyectos {
-        +GestorDeProyectos()
-        +~GestorDeProyectos()
-        +crearProyecto(nombre: string)
-        +eliminarProyecto(nombre: string)
-        +listarProyectos(): vector<string>
+        -layout_: LayoutInterfazProyecto
+        -vigilanteMemory_: VigilanteArchivosMemory
+        +entrar(nombre)
+        +guardarProyectoCompleto(forzar)
+        +revisarArchivosExternosProyecto(dt)
     }
-    class EstadoExportacion {
-        +EstadoExportacion()
-        +~EstadoExportacion()
+    class FileManager {
+        -gestor: unique_ptr~GestorDeArchivos~
+        -vigilante: unique_ptr~FileSystemWatcher~
+        +refrescar()
+        +mover(origen, destino) bool
+    }
+    class SocketUdp {
+        +abrir(puerto) bool
+        +enviar(dest, data, len) bool
+        +recibir(origen, buf, cap) int
+    }
+    class SesionRed {
+        -socket_: SocketUdp
+        +iniciarHost(puerto, idJuego) bool
+        +conectar(ip, puerto, idJuego) bool
+        +actualizar(dt)
+    }
+    class RedScripts {
+        <<singleton>>
+        +iniciarServidor(puerto, clave) bool
+        +conectarA(host, puerto, clave, datos) bool
+        +cambiarEscenaParaTodos(nombre) bool
+    }
+    class PuenteControlEditor {
+        -socket_: SocketUdp
+        -acciones_: AccionesControlEditor
+        +abrir(version) bool
+        +alComenzarCuadro()
+        +alTerminarCuadro(lector)
+    }
+    class IApiEscena {
+        <<interface>>
+        +listarObjetos(filtro) vector~VistaObjeto~
+        +asignarVariable(id, comp, var, val, err) bool
+    }
+    class InspeccionEscena
+    class TerminalSession {
+        -impl_: unique_ptr~Impl~
+        +iniciar(shell, dir, cols, filas, err) bool
+        +escribir(texto) bool
+        +leerSalida() string
+    }
+    class TerminalEmulator {
+        +procesar(bytes)
+        +redimensionar(cols, filas)
+        +celdasVisibles() vector~Celda~
+    }
+    class GameExporter {
+        +exportar(config) bool
+    }
+    class ExportadorAndroid {
+        <<static>>
+        +detectarEntorno() EntornoAndroid
+        +exportar(config, log, prog) bool
+    }
+    class GestorToolchains {
+        <<singleton>>
+        +escanearTodo()
+        +instalar(id) bool
+        +desplegarApkEnDispositivo(...) bool
+    }
+    class RegistroDiagnosticos {
+        <<singleton>>
+        +registrar(evento)
+        +registrarUnaVez(evento, clave, intervalo)
+        +usarProyecto(nombre)
+        +revision() uint64_t
     }
 
-    GameExporter --> ConfigJuegoExportado : uses
-    GestorDeProyectos --> ConfigJuegoExportado : uses
+    GestorDeProyectos --> EditorConfig
+    SesionRed *-- SocketUdp
+    RedScripts --> SesionRed
+    PuenteControlEditor *-- SocketUdp
+    IApiEscena <|.. InspeccionEscena
+    GameExporter ..> ExportadorAndroid
+    ExportadorAndroid ..> GestorToolchains
 ```
 
-## 12. Estructuras de Datos
+---
+
+## 10. Estructuras de Datos y Excepciones
+
+Ubicación: `src/Estructuras/`, `src/ExcepcionesCPP/`, `src/Assets/`, `src/Rendering/Shaders/`.
 
 ```mermaid
 classDiagram
-    class ListaDE~T~ {
-        <<template>>
-        -cabeza: DNodo*
-        -cola: DNodo*
-        -tamano: int
-        +ListaDE()
-        +~ListaDE()
-        +isEmpty(): bool
-        +first(): Position*
-        +last(): Position*
-        +next(pos: Position*): Position*
-        +getElement(): T
+    class Position~E~ {
+        <<interface>>
+        +getElement() E
     }
-    class ArbolEnlazado~T~ {
-        <<template>>
-        +ArbolEnlazado()
-        +~ArbolEnlazado()
+    class PositionList~E~ {
+        <<interface>>
+        +isEmpty() bool
+        +size() int
+        +first() Position~E~*
+        +last() Position~E~*
     }
-    class DNodo~T~ {
-        <<template>>
-        -elemento: T
-        -anterior: DNodo*
-        -siguiente: DNodo*
+    class Tree~E~ {
+        <<interface>>
+        +root() Position~E~*
+        +isEmpty() bool
     }
-    class PriorityListaDE~T~ {
-        <<template>>
-        +PriorityListaDE()
-        +~PriorityListaDE()
+    class Heap~E~ {
+        <<interface>>
+        +insert(e)
+        +removeTop() E
     }
-    class Heap~T~ {
-        <<template>>
-        +Heap()
-        +~Heap()
-    }
-    class MaxHeap~T~ {
-        <<template>>
-        +MaxHeap()
-        +~MaxHeap()
-    }
-    class MinHeap~T~ {
-        <<template>>
-        +MinHeap()
-        +~MinHeap()
-    }
-    class ArbolBinarioEnlazado~T~ {
-        <<template>>
-        +ArbolBinarioEnlazado()
-        +~ArbolBinarioEnlazado()
-    }
+    class DNodo~E~
+    class TNodo~E~
+    class BNodo~E~
+    class ListaDE~E~
+    class PriorityListaDE~E~
+    class ArbolEnlazado~E~
+    class ArbolBinarioEnlazado~E~
+    class MinHeap~E~
+    class MaxHeap~E~
+    class ListMergeSort~E~
 
-    DNodo <|.. ListaDE : uses
-    MaxHeap ..|> Heap
-    MinHeap ..|> Heap
+    Position~E~ <|.. DNodo~E~
+    Position~E~ <|.. TNodo~E~
+    Position~E~ <|.. BNodo~E~
+    PositionList~E~ <|.. ListaDE~E~
+    ListaDE~E~ <|-- PriorityListaDE~E~
+    Tree~E~ <|.. ArbolEnlazado~E~
+    Tree~E~ <|.. ArbolBinarioEnlazado~E~
+    Heap~E~ <|.. MinHeap~E~
+    Heap~E~ <|.. MaxHeap~E~
+    ListaDE~E~ *-- DNodo~E~
+    ArbolEnlazado~E~ *-- TNodo~E~
+    ArbolBinarioEnlazado~E~ *-- BNodo~E~
+    ListMergeSort~E~ ..> ListaDE~E~
+
+    class StdRuntimeError {
+        <<standard>>
+    }
+    class Throwable {
+        +what() const char*
+        +getStackTrace() const char*
+    }
+    class RuntimeException {
+        -stackTrace: vector~string~
+        -tipoExcepcion: string
+        +getStackTrace() string
+        +getTipoExcepcion() string
+    }
+    class InvalidOperationException
+    class InvalidPositionException
+    class EmptyTreeException
+    class EmptyListException
+    class AssetNotFoundException
+    class AssetLoadException
+    class TextureNotFoundException
+    class TextureLoadException
+    class ShaderUnavailableException
+    class ShaderCompileException
+    class ShaderLinkException
+    class ShaderIncludeException
+
+    StdRuntimeError <|-- Throwable
+    StdRuntimeError <|-- RuntimeException
+    RuntimeException <|-- InvalidOperationException
+    RuntimeException <|-- InvalidPositionException
+    RuntimeException <|-- EmptyTreeException
+    RuntimeException <|-- EmptyListException
+    RuntimeException <|-- AssetNotFoundException
+    RuntimeException <|-- AssetLoadException
+    RuntimeException <|-- TextureNotFoundException
+    RuntimeException <|-- TextureLoadException
+    RuntimeException <|-- ShaderUnavailableException
+    RuntimeException <|-- ShaderCompileException
+    RuntimeException <|-- ShaderLinkException
+    RuntimeException <|-- ShaderIncludeException
 ```
-
-Ubicación: `src/Estructuras/`

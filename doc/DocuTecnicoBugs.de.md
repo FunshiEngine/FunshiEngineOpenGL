@@ -2,7 +2,7 @@
 
 [Español](DocuTecnicoBugs.md) · [English](DocuTecnicoBugs.en.md) · [Português](DocuTecnicoBugs.pt.md) · [Русский](DocuTecnicoBugs.ru.md) · **Deutsch** · [日本語](DocuTecnicoBugs.ja.md)
 
-> **Zweck**: Fehler dokumentieren, deren Ursache kein logischer Fehler im Code ist, sondern eine **Einschränkung, ein nicht offensichtliches Verhalten oder eine Latenz eines externen Werkzeugs** (Dateisystem, Compiler, Grafik-API, Abhängigkeit, Betriebssystem usw.). Es hilft Agenten (und Menschen), das Muster zu erkennen, die bekannte Abhilfe anzuwenden und Gelöstes nicht erneut zu untersuchen.
+> **Zweck**: Technische Fehler dokumentieren, deren Ursache kein logischer Fehler im Code ist, sondern eine **Einschränkung, ein nicht offensichtliches Verhalten oder eine Latenz eines externen Werkzeugs** (Dateisystem, Compiler, Grafik-API, Abhängigkeit, Betriebssystem) samt der im Engine-Code umgesetzten Abhilfe.
 
 ---
 
@@ -72,7 +72,7 @@ recorrer(destFolder); // Ahora SÍ re-lee porque cache inválido
 
 ---
 
-## 3. Leitfaden für Agenten: Wie man einen neuen Fehler dieser Klasse dokumentiert
+## 3. Klassifikations- und Prüfkriterien
 
 ### 3.1 Wann diese Vorlage gilt
 Verwenden Sie sie, wenn der Fehler **ALLE** diese Bedingungen erfüllt:
@@ -308,15 +308,13 @@ Im Textmodus ist dieses `seekg(tellg())` unter MinGW/libstdc++ auf Windows
 
 - Die Zeile des **nächsten Geschwisters** im Kinderblock wird links
   **abgeschnitten** erneut gelesen (`"ObjectN2.db"` → `"ectN2.db"`, `"basura"` →
-  `"sura"`). Mit Sonden gemessen: Die Abweichung liegt zwischen **+2 und +6
-  Bytes** und hängt vom Puffer ab; sie ist weder konstant noch vorhersehbar
+  `"sura"`). Die beobachtete Abweichung liegt zwischen **+2 und +6 Bytes** und hängt vom Puffer ab; sie ist weder konstant noch vorhersehbar
   kumulativ.
 - **Nur bei ≥2 Geschwistern auf derselben Ebene**: Mit einem Kind pro Ebene
   sieht die Vorausschau immer `"=>"` oder `"<="`, und das `seekg` wird nie
   ausgeführt (deshalb reproduzierten Roundtrips mit treppenförmiger Hierarchie
   es nicht).
-- Auswirkung bei H-17 (Fehler der Geisterobjekte „Scene“, siehe
-  `PLAN GENERAL DE FIX.md` §20): Mit dem bisherigen Code enthielt die
+- Beobachtete Auswirkung: Mit dem bisherigen Code enthielt die
   abgeschnittene Zeile kein `"ObjectN"` → die ID blieb auf ihrem Standardwert
   `0` → `loadEntity` las `ObjectN0.db` (die Binärdatei der **Wurzel**) → es
   entstand ein Kind `Modelos3D` namens „Scene“, das sich beim Speichern mit
@@ -416,10 +414,7 @@ System antwortet mit `ERROR_INVALID_PARAMETER` (87).
 
 ### 8.3 Grundursache
 
-Im Aufruf fehlt das Flag. Diagnose durch Eingrenzen (Sonde
-`FunshiEngineGL/sondas/sonda_bloque.cpp`): leerer Block ✓ / `A` mit Block ✓ /
-ohne Block ✓ / `.NET` ✓ / wörtliche Kopie ✗ / userenv ✗ / beliebige Map ✗ → der
-einzige Unterschied war `dwCreationFlags=0`.
+Das Flag `CREATE_UNICODE_ENVIRONMENT` fehlt in `dwCreationFlags`: Ohne dieses Flag interpretiert `CreateProcessW` einen UTF-16-Block als ANSI, bricht am ersten Nullbyte ab und liefert `ERROR_INVALID_PARAMETER` (87).
 
 ### 8.4 Kanonische Lösung (Muster R10 — das Kodierungsflag reist mit den Daten)
 
@@ -632,10 +627,7 @@ Checkliste zur Abhilfe:
       „zeichnet nicht“ von „zeichnet in anderer Farbe“ zu unterscheiden.
 - [ ] Nicht auf „keine Geometrie, kein VAO nötig“ vertrauen: Im Core-Profil ist
       das VAO immer Pflicht.
-- [ ] Test: eine Sonde, die denselben Durchgang mit und ohne gebundenes VAO
-      ausführt und die Pixel vergleicht (die Sonde liegt außerhalb des
-      Repositorys; die Korrektur wird mit der Prüfung in der Anwendung
-      abgeschlossen).
+- [ ] Test: denselben Durchgang mit und ohne gebundenes VAO anhand der Framebuffer-Pixel prüfen.
 
 ### 10.5 Protokoll der Fälle
 
@@ -910,13 +902,6 @@ stehen in `main.cpp` (Editor) und `main_juego.cpp` (exportiertes Spiel), unter
 | # | Ort | Operation | Werkzeug | Angewandte Korrektur | Commit |
 |---|-----------|-----------|-------------|--------------|--------|
 | 1 | `main.cpp::EjecutarMotor`, `main_juego.cpp::EjecutarJuego` | Start des Editors und des exportierten Spiels mit CEF-Backend | Mehrprozess-CEF 154 | Die vier Punkte aus §13.4 unter `FUNSHI_CEF`, mit Rückfall auf das Null-Backend | `feat(webui): backend CEF off-screen, recarga en caliente y preview de interfaz` |
-
-Belege der früheren Sonde (`FunshiEngineGL/sondas/cef_probe/`, lokal): Mit
-`CefExecuteProcess` am Anfang von `main` wurden die Rollen
-`--type=gpu-process`, `--type=renderer`, `--type=utility` und `--type=zygote` auf
-derselben Binärdatei neu gestartet, und die Hauptanwendung lief weiter;
-`OnPaint` zeichnete das DOM mit externem CSS/JS, und die Bitmap wurde Byte für
-Byte in eine Textur hochgeladen.
 
 ---
 
@@ -1462,8 +1447,7 @@ verlassen, hinterlässt den Grafikzustand halb fertig.
       Rumpfs.
 - [ ] Prüfungen, die die Schleife verlassen, werden vor dem Zugriff auf
       Ressourcen ausgewertet.
-- [ ] Hängt der Fehler vom Zustand ab, gibt es einen Headless-Test oder eine
-      Sonde, die ihn deterministisch reproduziert.
+- [ ] Hängt der Fehler vom Zustand ab, gibt es einen Headless-Test, der ihn deterministisch reproduziert.
 
 ### 20.6 Protokoll der Fälle
 
@@ -1730,7 +1714,7 @@ enum class Resultado { Pendiente, Exito, Error };
 
 | # | Ort | Operation | Werkzeug | Angewandte Korrektur | Commit |
 |---|-----------|-----------|-------------|--------------|--------|
-| 1 | `FunshiEngineGL/src/GUI/Export/ExportDialog.cpp` und `FunshiEngineGL/src/Proyectos/GestorDeProyectos.cpp` | Das eigenständige Spiel aus dem Exportdialog exportieren | Sitzungslog des Editors (ohne `[Exporter]`-Spur) + lokale Sonde, die den Ablauf des Dialogs nachbildet | Der Zustand wandert nach `EstadoExportacion` mit Ergebnisphase und stets sichtbarem Grund; die Verwaltung spiegelt das Projekt in der Menüleiste auch beim Start mit `--proyecto` (Muster R28) | `fix(exportacion): el proyecto llega al dialogo y el resultado no se pierde` |
+| 1 | `FunshiEngineGL/src/GUI/Export/ExportDialog.cpp` und `FunshiEngineGL/src/Proyectos/GestorDeProyectos.cpp` | Das eigenständige Spiel aus dem Exportdialog exportieren | Exportdialog / Start mit `--proyecto` | Der Zustand wandert nach `EstadoExportacion` mit Ergebnisphase und stets sichtbarem Grund; die Verwaltung spiegelt das Projekt in der Menüleiste auch beim Start mit `--proyecto` (Muster R28) | `fix(exportacion): el proyecto llega al dialogo y el resultado no se pierde` |
 | 2 | `FunshiEngineGL/src/Exportador/GameExporter.cpp` und `FunshiEngineGL/src/FileManager/Proceso.cpp` | Das eigenständige Spiel exportieren: Die Build-Ausgabe ging verloren (sie erschien nur im Terminal des Editors) | Im Terminal beobachteter Build während des Exports (der Benutzer konnte ihn danach nicht prüfen) | Der Export hinterlässt seine Spur in einer eigenen Datei (`logs/Exportacion_*.log`), und die Abschlussmeldung nennt den Pfad; die Build-Phasen werden an dieselbe Datei angehängt, statt sich zu überschreiben (Muster R28) | `feat(exportacion): la traza de la exportación queda en un archivo` |
 
 ---
@@ -1827,7 +1811,7 @@ directory` bei Dateien, die existieren, und Fehler in Dateien, die die laufende
 
 Das Build-Verzeichnis wurde aus dem Namen der Ausgabe mit einem festen Suffix
 abgeleitet, und der Export leerte es (`remove_all`) beim Start. Bei zwei
-gleichzeitigen Exporten (etwa dem des Editors und einer Sonde) löscht der zweite
+gleichzeitigen Exporten (etwa zwei parallelen Prozessen) löscht der zweite
 das Verzeichnis des ersten, während dieser kompiliert.
 
 ### 26.4 Kanonische Korrektur (Muster R30 — jede kompilierende Operation mit eigenem Verzeichnis)
@@ -1978,69 +1962,18 @@ Zustand aber zum vorherigen Frame (oder zu keinem).
 
 ---
 
-## 29. Änderungsverlauf
-
-| Datum | Autor | Änderung |
-|-------|-------|--------|
-| 2026-09-27 | Gianfranco Ivan Enrique | Dokument erstellt; Protokoll der Fälle #1–3; Vorlage und Checkliste für Agenten festgelegt. |
-| 2026-10-04 | Gianfranco Ivan Enrique | Fall #4: Die beim Build eingebackene JVM-Bibliothek wurde dort übergeben, wo JDK-Wurzeln erwartet wurden, und immer verworfen. Checkliste um den Typ der eingebackenen Daten erweitert. |
-| 2026-09-27 | Gianfranco Ivan Enrique | Zweites Konzept hinzugefügt (Muster R8, abgelehnter Schreibzugriff im Installationsverzeichnis) mit seinem Protokoll der Fälle, nach dem Absturz beim Zuweisen eines Skripts in der installierten Binärdatei. |
-| 2026-09-27 | Gianfranco Ivan Enrique | Drittes Konzept hinzugefügt (Muster R9, irreführende `tellg`/`seekg`-Offsets in Textstreams mit CRLF) mit seinem Fall #1, nach dem Fehler mit den Geisterobjekten „Scene“ (H-17). |
-| 2026-09-27 | Gianfranco Ivan Enrique | Viertes Konzept hinzugefügt (Muster R10, `CREATE_UNICODE_ENVIRONMENT` bei UTF-16-Blöcken in `CreateProcessW` erforderlich) mit seinem Fall #1, nach Fehler 87 beim Übergeben der vcvars-Umgebung/zusätzlichen Variable (H-3 Stufe 2). |
-| 2026-09-28 | Gianfranco Ivan Enrique | Fünftes Konzept hinzugefügt (Muster R11, ein geladenes Bild sperrt seine Datei unter Windows) mit seinem Fall #1, nach dem `Permission denied` von `ld`, als zwei Objekte dasselbe Skript nutzten (H-20). |
-| 2026-09-28 | Gianfranco Ivan Enrique | Fall #4 zum ersten Konzept hinzugefügt: Drop zwischen Panels (ShowFolder → BrowseFile und ShowFolder → ShowFolder, anderer Ordner) mit expliziter Invalidierung des Grid-Caches an Quelle und Ziel. |
-| 2026-09-29 | Gianfranco Ivan Enrique | Sechstes Konzept hinzugefügt (Muster R12, ein Core-Profile-Kontext lehnt jedes Zeichnen ohne gebundenes VAO ab) mit seinem Fall #1, nach dem Verlaufshimmel, der in einem 4.6-Core-Kontext nicht gezeichnet wurde. |
-| 2026-10-04 | Gianfranco Ivan Enrique | Achtes Konzept hinzugefügt (Muster R14, ein beim Build eingebackener Wert gilt auf seinem Rechner und auf keinem anderen) mit seinen Fällen #1–#2, nach den C++-Skripten, die im installierten Paket nicht kompilierten; Fall #5 des zweiten Konzepts erfasst (Installation pro Benutzer, ohne UAC). |
-| 2026-10-03 | Gianfranco Ivan Enrique | Siebtes Konzept hinzugefügt (Muster R13, eine Kompatibilitätsmigration nimmt die Ordner der Engine mit) mit seinem Fall #1, und Fall #4 des zweiten Konzepts erfasst (Muster R8, abgelehnter Schreibzugriff im Installationsverzeichnis), nach dem Startlog, das bei Installation in `Program Files` nicht geschrieben wurde. |
-| 2026-10-11 | Gianfranco Ivan Enrique | Muster R15 (beim Vergleich von Pfaden entscheidet das native Trennzeichen) zur Mustertabelle hinzugefügt: `std::filesystem` baut unter Windows `\logs`, und die Tests verglichen mit Literalen mit `/`, was 6 rote Prüfungen nur auf windows-latest hinterließ. |
-| 2026-10-11 | Gianfranco Ivan Enrique | Muster R16 hinzugefügt (die Auflösung von `mtime` hängt von der Toolchain ab, nicht vom FS): Das Lesen über die MinGW-CRT kommt aus `stat` (1 Sekunde), und ihr Setter greift nicht bei Verzeichnissen, sodass der Polling-Rückfall des `FileSystemWatcher` dort keine Änderungen unter einer Sekunde sieht. Der Konstruktor des Watchers setzt nun die echte mtime der Wurzel statt der Epoche (vermeidet einen nutzlosen Neuscan beim Start), und das Intervall wurde injizierbar, damit sich der Vertrag testen lässt. |
-| 2026-10-16 | Gianfranco Ivan Enrique | Neuntes Konzept hinzugefügt (Muster R17, die Mehrprozess-Web-Engine startet Ihre Binärdatei neu): `CefExecuteProcess` am Anfang von `main` in Editor und exportiertem Spiel, mit Initialisierung nach GL, Pumpen pro Frame und Herunterfahren vor dem Abbau von ImGui/GL. |
-| 2026-10-20 | Gianfranco Ivan Enrique | Zehntes Konzept hinzugefügt (Muster R18, eine zur Konfigurationszeit erzeugte Datei gilt für eine Konfiguration und keine andere) mit seinem Fall #1, nach dem Konfigurationsfehler des Windows-Builds mit Visual Studio: Der Header mit den Pfaden der Test-Plugins wurde in eine gemeinsame Datei erzeugt, und CMake brach ab, als es sie einmal pro Konfiguration schrieb. |
-| 2026-10-20 | Gianfranco Ivan Enrique | Elftes Konzept hinzugefügt (Muster R19, ein Typ, der mit einem anderen Class-Key als in seiner Definition deklariert wird, erzeugt zwei verschiedene Symbole) mit seinen Fällen #1–#2, nach dem LNK2019 beim Linken der Engine mit Visual Studio: `Mesh` und `Image` wurden als `class` vorwärtsdeklariert und sind als `struct` definiert, und MSVC unterscheidet die beiden Symbolnamen. |
-| 2026-10-20 | Gianfranco Ivan Enrique | Zwölftes Konzept hinzugefügt (Muster R20, der Name eines gespeicherten Typs hängt vom Compiler ab) mit seinen Fällen #1–#5, nach dem Scheitern von `prefab-tests` unter Windows: MSVC schreibt `"class Transform"` in `typeid().name()`, und das manuelle Abschneiden des GCC-Manglings kürzte Namen mit `E`. |
-| 2026-10-20 | Gianfranco Ivan Enrique | Dreizehntes Konzept hinzugefügt (Muster R21, eine ohne RTTI gebaute Drittanbieterbibliothek macht `dynamic_cast` unbrauchbar) mit seinen Fällen #1–#2, nach dem Abbruch von `tilemap-tests` unter Windows: Das Bullet-Paket von vcpkg wird mit `USE_MSVC_DISABLE_RTTI=ON` gebaut, und das `dynamic_cast` auf eine Shape las ein null-typeinfo. |
-| 2026-10-20 | Gianfranco Ivan Enrique | Vierzehntes Konzept hinzugefügt (Muster R22, eine aus der Binärdatei gelesene Länge als Reservierungsgröße verwendet) mit seinen Fällen #1–#3: Die Längen von Skriptpfad, Clipname und Wertebaum werden nun begrenzt und mit dem verbleibenden Inhalt abgeglichen; ohne Grenze brach eine beschädigte Datei die Engine mit `std::length_error` ab. |
-| 2026-10-20 | Gianfranco Ivan Enrique | Fünfzehntes Konzept hinzugefügt (Muster R23, das Etikett eines gespeicherten Werts passt nicht mehr zu seinem Feld) mit seinem Fall #1: Ein Skript, das den Typ eines Felds ändert, ließ die `std::variant` des Inspectors mit der alten Alternative zurück, und das ImGui-Rendern brach mit `std::bad_variant_access` ab. |
-| 2026-10-20 | Gianfranco Ivan Enrique | Sechzehntes Konzept hinzugefügt (Muster R24, ein `continue` überspringt das Weiterschalten des Iterators, und die Schleife endet nie) mit seinem Fall #1: Der Vorschau-Durchlauf des Editors drehte sich um dasselbe Element, wenn das Backend nicht verfügbar war. |
-| 2026-10-20 | Gianfranco Ivan Enrique | Siebzehntes Konzept hinzugefügt (Muster R25, eine Verfügbarkeitsprüfung, die schwächer ist als die Initialisierung dahinter) mit seinem Fall #1: `available()` des OpenGL-Backends prüfte nur eine der dreißig Funktionen, die das Laden verlangt. |
-| 2026-10-21 | Gianfranco Ivan Enrique | Achtzehntes Konzept hinzugefügt (Muster R26, der Frame beginnt sauber) mit seinem Fall #1: Das exportierte Spiel leerte den Framebuffer nicht, der Tiefenpuffer begann beim Treiber des Rechners nicht bei 1.0, und das Fenster blieb schwarz. |
-| 2026-10-21 | Gianfranco Ivan Enrique | Neunzehntes Konzept hinzugefügt (Muster R27, was nur ein anderes Werkzeug kompiliert, kompiliert niemand) mit seinen Fällen #1–#2: Der Einstiegspunkt des exportierten Spiels lag außerhalb jedes Builds (nur der Exporter kompilierte ihn), und das erzeugte Projekt übernahm die Sanitizer der Engine, die die Export-Toolchain nicht mitbringt. |
-| 2026-10-21 | Gianfranco Ivan Enrique | Zwanzigstes Konzept hinzugefügt (Muster R28, das Ergebnis einer Operation wird aufbewahrt und angezeigt) mit seinem Fall #1: Der Exportdialog zeichnete den Grund nur, solange der Export lief, und bei mit `--proyecto` gestartetem Editor erhielt der Dialog ein leeres Projekt: Der Export wurde abgelehnt, und der Fehler ging verloren. |
-| 2026-10-21 | Gianfranco Ivan Enrique | Einundzwanzigstes Konzept hinzugefügt (Muster R29, die Abhängigkeiten einer Bibliothek sind Abhängigkeiten dessen, der sie nutzt) mit seinem Fall #1: Das exportierte Spiel brachte nur die DLLs mit, die es selbst importierte, und die von diesen importierten (zlib und minizip aus der Modellbibliothek) blieben draußen: Beim Start verlangte das System sie. |
-| 2026-10-21 | Gianfranco Ivan Enrique | Zweiundzwanzigstes Konzept hinzugefügt (Muster R30, zwei kompilierende Operationen brauchen ihr eigenes Arbeitsverzeichnis) mit seinem Fall #1: Der Export kompilierte in `<salida>_build`, einem festen Namen, der beim Start geleert wurde; zwei gleichzeitige Exporte kamen sich in die Quere, und der erste scheiterte mit „dependency file“-Fehlern ohne Bezug zum Code. |
-| 2026-10-21 | Gianfranco Ivan Enrique | Zweiten Fall von Muster R28 hinzugefügt (das Ergebnis einer Operation wird aufbewahrt und angezeigt): Die Build-Ausgabe des Exports erschien nur im Terminal des Editors und ließ sich daher nicht prüfen; jetzt bleibt sie in einer eigenen Trace-Datei, deren Pfad die Abschlussmeldung nennt. |
-| 2026-10-21 | Gianfranco Ivan Enrique | Dreiundzwanzigstes und vierundzwanzigstes Konzept hinzugefügt (Muster R31, die Datei-Zwischenablage des Systems ist kein Text; Muster R32, der Drop des Systems kommt außerhalb des GUI-Frames an) mit je einem Fall #1: Die Datei-Zwischenablage wird unter Windows als `CF_HDROP`-Block und unter Linux als `text/uri-list` veröffentlicht, und den Drop liefert die Fensterbibliothek in ihrer Ereignisschleife, wenn die Ansicht noch nicht weiß, welchen Ordner sie zeigt. |
-| 2026-10-21 | Gianfranco Ivan Enrique | Fälle #5–#6 von Muster R7 hinzugefügt (explizite Cache-Invalidierung): Das Menü „Copy Exist File“ kopierte die Datei, ohne den Grid-Cache zu invalidieren, und der Import aus dem System tat es ebenfalls nicht. |
-
 ---
 
-*Dieses Dokument lebt: Jeder neue Fehler dieser Klasse muss in der Tabelle seines Konzepts erfasst werden (§2 für das erste, §6.5 für das zweite, §7.5 für das dritte, §8.5 für das vierte, §9.5 für das fünfte, §10.5 für das sechste, §11.5 für das siebte, §12.6 für das achte, §13.6 für das neunte, §14.6 für das zehnte, §15.6 für das elfte, §16.6 für das zwölfte, §17.6 für das dreizehnte, §18.6 für das vierzehnte, §19.6 für das fünfzehnte, §20.6 für das sechzehnte, §21.6 für das siebzehnte, §22.6 für das achtzehnte, §23.6 für das neunzehnte, §24.6 für das zwanzigste, §25.6 für das einundzwanzigste, §26.6 für das zweiundzwanzigste, §27.6 für das dreiundzwanzigste und §28.6 für das vierundzwanzigste); deckt er ein neues Muster auf, ist es in §4 aufzunehmen.*
-
-## CEF: „Invalid file descriptor to ICU data received“ in InitializeICU
+## 29. Fünfundzwanzigstes Konzept: **CEF — `Invalid file descriptor to ICU data received` in `InitializeICU`**
 
 - **Symptom**: Beim Start der Engine mit `FUNSHI_CEF=ON` bricht `CefInitialize` in
-  `base::i18n::InitializeICU()` mit `Invalid file descriptor to ICU data received`
-  ab (SIGTRAP). Build und Tests bestehen; nur der echte Start scheitert.
-- **Belege**: Der `gdb`-Backtrace zeigt den Fehler in `CefInitialize` →
-  `content::ContentMainRunnerImpl::Initialize` → `base::i18n::InitializeICU`.
-  `icudtl.dat` liegt neben der Binärdatei und ist gültig (Magic `90 00 da 27`).
-- **Vermutete Ursache**: ein Unterschied zwischen der funktionierenden Sonde (`sondas/cef_probe/`) und
-  der Engine beim Start von CEF (argv[0]/cwd, Hilfsdateien wie
-  `v8_context_snapshot.bin`, `chrome_*.pak` oder die Konfiguration von `CefSettings`).
-  Die Sonde startet; die Engine nicht, obwohl sie dieselben Ressourcen hat.
-- **Tatsächliche Ursache (gelöst am 2026-10-17)**: CEF sucht `icudtl.dat` (und die übrigen
-  Ressourcen) **im Verzeichnis von `libcef.so`**, nicht neben der ausführbaren Datei. Im
-  Build liegt `libcef.so` in `build-cef/cef/.../Release/`, während die
-  Ressourcen nach `build-cef/` (neben die Binärdatei) kopiert wurden. Deshalb
-  erhielt `InitializeICU` einen ungültigen fd.
-- **Korrektur**: `icudtl.dat` (und `v8_context_snapshot.bin`, `resources.pak`,
-  `chrome_*.pak`, `locales/`) in das Verzeichnis von `libcef.so` kopieren. Danach
-  startete die Engine mit `[webui] Backend activo: cef`.
-- **Stand**: für den Entwicklungs-Build gelöst; das POST_BUILD von CMake muss
-  die Ressourcen neben `libcef.so` kopieren (nicht nur neben die ausführbare Datei), damit
-  Export und CI funktionieren. Die Warnung zu `resources.pak` (im
-  cwd nicht gefunden) ist nebensächlich und wird gelöst, indem auch diese Datei kopiert wird.
-- **Checkliste**: prüfen, dass alle Dateien der Sonde kopiert sind
-  (`v8_context_snapshot.bin`, `chrome_100/200_percent.pak`, `resources.pak`,
-  `icudtl.dat`, `locales/`, `libcef.so`), dass `CefExecuteProcess` als
-  Erstes in `main` aufgerufen wird und dass `argv[0]` auf die echte Binärdatei zeigt.
+  `base::i18n::InitializeICU()` mit `Invalid file descriptor to ICU data received` (`SIGTRAP`) ab.
+- **Ursache**: CEF sucht `icudtl.dat` und die übrigen Ressourcen im **Verzeichnis von
+  `libcef.so`**, nicht neben der ausführbaren Datei. Liegt `libcef.so` in einem anderen
+  Build-Unterverzeichnis und wurden die Ressourcen nur neben der Binärdatei abgelegt, erhält
+  `InitializeICU` einen ungültigen Dateideskriptor.
+- **Kanonische Lösung**: `icudtl.dat`, `v8_context_snapshot.bin`, `resources.pak`,
+  `chrome_100_percent.pak`, `chrome_200_percent.pak` und `locales/` neben `libcef.so` kopieren
+  (zusätzlich zum Binärverzeichnis in paketierten Distributionen).
+- **Prüfung**: Sicherstellen, dass diese Ressourcen neben `libcef.so` vorhanden sind,
+  `CefExecuteProcess` als Erstes in `main` ausgeführt wird und `argv[0]` auf die echte Binärdatei zeigt.

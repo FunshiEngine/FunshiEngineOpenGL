@@ -115,11 +115,14 @@ cd FunshiEngineGL/build && ctest --output-on-failure -j$(nproc)
 
 ## Документация
 
-- [doc/MANUAL_DE_USO.ru.md](doc/MANUAL_DE_USO.ru.md) – Руководство по редактору и скриптам
-- [doc/PROJECT_STRUCTURE.ru.md](doc/PROJECT_STRUCTURE.ru.md) – Архитектура и структура проекта
-- [doc/FLUJO_DE_RAMAS.ru.md](doc/FLUJO_DE_RAMAS.ru.md) – Правила работы с ветками
-- [doc/CANAL_CONTROL_EDITOR.ru.md](doc/CANAL_CONTROL_EDITOR.ru.md) – Канал управления редактором (управление Игрой и Отладкой из CLI)
-- [doc/DocuTecnicoBugs.ru.md](doc/DocuTecnicoBugs.ru.md) – Технический журнал ошибок
+- [doc/uml/ArquitecturaUML.ru.md](doc/uml/ArquitecturaUML.ru.md) – Слоистая архитектура, карта модулей, зависимости и шаблоны проектирования
+- [doc/uml/DiagramaClases.ru.md](doc/uml/DiagramaClases.ru.md) – UML-диаграммы классов всех подсистем
+- [doc/uml/FlujoArranqueYBucle.ru.md](doc/uml/FlujoArranqueYBucle.ru.md) – Запуск, покадровый цикл, конечный автомат, ввод, GUI/MVP, локализация и команды
+- [doc/uml/PipelineRenderizado.ru.md](doc/uml/PipelineRenderizado.ru.md) – Бэкенд OpenGL/GLES3, шейдеры, тени, видимость, `LoteEstatico`, кластеры, Hi-Z, ландшафт и постобработка
+- [doc/uml/EscenaFisicaAudioAnimacion.ru.md](doc/uml/EscenaFisicaAudioAnimacion.ru.md) – Сущности, компоненты, сериализация, симуляция, физика Bullet, анимация, навигация, частицы, аудио и UI
+- [doc/uml/ScriptingEventosYExtension.ru.md](doc/uml/ScriptingEventosYExtension.ru.md) – Среда скриптов (C++/Java/Kotlin/Rust), ABI `v0.0.44`, рефлексия, события, потоки, моды `.fmod`, сеть UDP и WebUI
+- [doc/uml/PersistenciaHerramientasYExportacion.ru.md](doc/uml/PersistenciaHerramientasYExportacion.ru.md) – Ассеты, файлы, конфигурация, проекты, Git, UDP-канал управления, инспекция, терминал, экспорт и диагностика
+- [doc/DocuTecnicoBugs.ru.md](doc/DocuTecnicoBugs.ru.md) – Технический реестр сбоев из-за ограничений внешних инструментов
 
 ---
 
