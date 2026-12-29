@@ -323,8 +323,8 @@ void AnimadorEsqueletico::onUpdate(GameObject& owner, float deltaTime) {
     if (paso >= 0.0f) evaluar(*malla->esqueleto, paso);
 }
 
-void AnimadorEsqueletico::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void AnimadorEsqueletico::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(kAnimadorEsqueleticoMagicV3,
                 sizeof(kAnimadorEsqueleticoMagicV3));
     file->write(reinterpret_cast<const char*>(&velocidad_), sizeof(float));
@@ -357,8 +357,8 @@ void AnimadorEsqueletico::serializeComponent(std::ofstream* file) {
         file->write(ocultosStr.data(), static_cast<std::streamsize>(lenOcultos));
 }
 
-void AnimadorEsqueletico::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void AnimadorEsqueletico::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
 
     char magic[4] = {};
     file->read(magic, sizeof(magic));

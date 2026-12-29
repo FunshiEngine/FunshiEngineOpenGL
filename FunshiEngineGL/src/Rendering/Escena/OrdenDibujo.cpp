@@ -85,6 +85,11 @@ void mezclarFirmaMaterial(std::size_t& firma, const IMaterial& m) {
     mezclarFirma(firma, h(m.getNormalMapPath()));
     mezclarFirma(firma, h(m.getEmissionMapPath()));
     mezclarFirma(firma, m.esDobleCara() ? 1u : 0u);
+    mezclarFirma(firma, static_cast<std::size_t>(m.modoTransparencia()));
+    const float umbral = m.umbralRecorteAlfa();
+    mezclarFirma(firma, &umbral, 1);
+    mezclarFirma(firma, h(m.getShaderFragmentPath()));
+    mezclarFirma(firma, h(m.getShaderVertexPath()));
 }
 
 std::vector<std::vector<std::size_t>> agruparInstancias(

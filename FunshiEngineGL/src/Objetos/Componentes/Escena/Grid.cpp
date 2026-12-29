@@ -28,8 +28,8 @@ constexpr std::uint32_t kGridPayloadV1 =
     1u + 3u * sizeof(float) + 2u * sizeof(float);
 } // namespace
 
-void Grid::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void Grid::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(reinterpret_cast<const char*>(&kGridMagic), sizeof(kGridMagic));
     file->write(reinterpret_cast<const char*>(&kGridVersion),
                 sizeof(kGridVersion));
@@ -42,8 +42,8 @@ void Grid::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&separacion), sizeof(float));
 }
 
-void Grid::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) {
+void Grid::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) {
         std::cerr << "Grid: archivo invalido o no abierto para lectura.\n";
         return;
     }

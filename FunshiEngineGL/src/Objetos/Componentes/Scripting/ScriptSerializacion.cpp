@@ -43,7 +43,7 @@ std::vector<ReflejoScripts::DefCampo> metadatosDesdeValores(
     return campos;
 }
 
-void guardarMetadatos(std::ofstream& archivo,
+void guardarMetadatos(std::ostream& archivo,
                       const std::vector<ReflejoScripts::DefCampo>& campos) {
     const size_t cantidad = campos.size();
     archivo.write(reinterpret_cast<const char*>(&cantidad), sizeof(cantidad));
@@ -58,7 +58,7 @@ void guardarMetadatos(std::ofstream& archivo,
 }
 
 std::vector<ReflejoScripts::DefCampo> cargarMetadatos(
-    std::ifstream& archivo, unsigned profundidad = 0) {
+    std::istream& archivo, unsigned profundidad = 0) {
     std::vector<ReflejoScripts::DefCampo> campos;
     // Los metadatos se anidan recursivamente: sin tope de profundidad, un
     // archivo corrupto con grupos anidados desborda la pila.
@@ -115,7 +115,7 @@ void Script::escribirCampo(int indice,
     if (comportamiento_.valido()) ScriptRuntime::inyectar(comportamiento_, valores_);
 }
 
-void Script::serializeComponent(std::ofstream* f) {
+void Script::serializeComponent(std::ostream* f) {
     // 1. Magic + version para distinguir el formato nuevo (con SerializeField)
     uint32_t magic = MAGIC_SCRIPT;
     uint32_t version = VERSION_SCRIPT;
@@ -155,8 +155,8 @@ void Script::serializeComponent(std::ofstream* f) {
     guardarMetadatos(*f, camposInspector_);
 }
 
-void Script::deserializeComponent(std::ifstream* f) {
-    if (!f || !f->is_open()) return;
+void Script::deserializeComponent(std::istream* f) {
+    if (!flujoEntradaValido(f)) return;
     std::streampos inicio = f->tellg();
 
     uint32_t magic = 0;

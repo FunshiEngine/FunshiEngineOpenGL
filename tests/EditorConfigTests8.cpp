@@ -46,6 +46,10 @@ void seccion31(const fs::path& base) {
               "sin archivo: 60 Hz, 8 subpasos, dormir, piso invisible y casco simplificado");
         CHECK(c.calidad.lod && c.calidad.lodAutomatico,
               "sin archivo: LOD general y automatico prendidos");
+        CHECK(!c.calidad.impostores &&
+                  std::fabs(c.calidad.fraccionImpostor - 0.08f) < 1e-5f &&
+                  c.calidad.resolucionImpostor == 256 && c.calidad.vistasImpostor == 8,
+              "sin archivo: impostores apagados por defecto (opcionales)");
         CHECK(c.perfil == CR::Perfil::Personalizado, "sin archivo: perfil personalizado");
     }
 
@@ -57,6 +61,10 @@ void seccion31(const fs::path& base) {
         c.dibujado.ordenarObjetos = false;
         c.fisica.hz = 50;
         c.calidad.animacionFueraDeCamara = CR::AnimacionFueraDeCamara::Reducir;
+        c.calidad.impostores = true;
+        c.calidad.fraccionImpostor = 0.12f;
+        c.calidad.resolucionImpostor = 512;
+        c.calidad.vistasImpostor = 16;
         std::string error;
         CHECK(c.guardar(ruta, &error), "guardar Rendimiento.json");
         CHECK(!fs::exists(ruta + ".tmp"), "guardar no deja el temporal");
@@ -67,6 +75,10 @@ void seccion31(const fs::path& base) {
               "ida y vuelta: valores");
         CHECK(l.calidad.animacionFueraDeCamara == CR::AnimacionFueraDeCamara::Reducir,
               "ida y vuelta: animacion fuera de camara");
+        CHECK(l.calidad.impostores &&
+                  std::fabs(l.calidad.fraccionImpostor - 0.12f) < 1e-5f &&
+                  l.calidad.resolucionImpostor == 512 && l.calidad.vistasImpostor == 16,
+              "ida y vuelta: configuracion de impostores");
         CHECK(l.sombras.resolucionMaxima == 1024 && l.dibujado.tamanoMinimoPx == 4,
               "ida y vuelta: valores del perfil bajo");
     }
@@ -92,7 +104,9 @@ void seccion31(const fs::path& base) {
         nlohmann::json j = {
             {"perfil", "ultra"},
             {"dibujado", {{"tamanoMinimoPx", 500}, {"instanciado", "si"}}},
-            {"calidad", {{"sesgoLod", 0.0}, {"animacionFueraDeCamara", "congelar"}}},
+            {"calidad", {{"sesgoLod", 0.0}, {"animacionFueraDeCamara", "congelar"},
+                         {"fraccionImpostor", 5.0}, {"resolucionImpostor", 300},
+                         {"vistasImpostor", 6}}},
             {"sombras", {{"resolucionMaxima", 3000}, {"distancia", -5}}},
             {"fisica", {{"hz", 1000}, {"subpasosMaximos", 0}}},
         };
@@ -103,6 +117,9 @@ void seccion31(const fs::path& base) {
         CHECK(c.dibujado.tamanoMinimoPx == 64, "tamano minimo acotado a 64");
         CHECK(c.dibujado.instanciado, "tipo equivocado: valor por defecto");
         CHECK(c.calidad.sesgoLod == 0.25f, "sesgo de LOD acotado");
+        CHECK(std::fabs(c.calidad.fraccionImpostor - 1.0f) < 1e-5f &&
+                  c.calidad.resolucionImpostor == 256 && c.calidad.vistasImpostor == 4,
+              "parametros de impostores acotados y normalizados");
         CHECK(c.calidad.animacionFueraDeCamara == CR::AnimacionFueraDeCamara::Normal,
               "animacion desconocida: normal");
         CHECK(c.sombras.resolucionMaxima == 2048, "resolucion a potencia de dos hacia abajo");

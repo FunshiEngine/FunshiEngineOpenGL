@@ -82,8 +82,8 @@ public:
                              const float* rotacionGlobalAxisAngle = nullptr);
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
     void onLoaded(GameObject& owner) override;
 
 private:

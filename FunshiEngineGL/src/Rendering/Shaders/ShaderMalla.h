@@ -43,6 +43,7 @@ uniform mat4 uView;
 uniform mat4 uProjection;
 uniform mat4 uModelView;
 uniform mat3 uNormalMatrix;
+uniform float uTime;
 
 const int MAX_BONES = 100;
 uniform int uUseSkinning;
@@ -116,7 +117,7 @@ void main() {
 inline const char* const kFragmentoIluminacion = R"(
 uniform vec3 uGlobalAmbient;
 uniform int uLightCount;
-const int MAX_LIGHTS = 8;
+const int MAX_LIGHTS = 16;
 uniform int uLightTypes[MAX_LIGHTS];       // 0 direccional, 1 punto, 2 spot
 uniform vec3 uLightWorldPos[MAX_LIGHTS];   // dir para direccional, pos punto/spot
 uniform vec3 uLightDir[MAX_LIGHTS];        // direccion forward de cara
@@ -343,6 +344,7 @@ in mat3 vTbn;
 out vec4 FragColor;
 
 uniform vec3 uCameraPosition;
+uniform float uTime;
 uniform float uDistanceFadeStart;
 uniform float uDistanceFadeEnd;
 uniform vec4 uMaterialAmbient;
@@ -351,6 +353,8 @@ uniform vec4 uMaterialSpecular;
 uniform vec4 uMaterialEmission;
 uniform float uMaterialShininess;
 uniform vec4 uMaterialUvTransform; // xy = scale, zw = offset
+uniform int uUseTextureAlpha;      // 1 = multiplica alfa de uDiffuseTex
+uniform float uAlphaCutoff;        // >0 = descarta fragmentos bajo este alfa
 
 // Texturas opcionales del Material. Con su flag en 0 el material se colorea
 // solo con los uniforms; cuando la textura esta, su texel multiplica
@@ -389,9 +393,17 @@ void main() {
     vec3 V = normalizarSeguro(uCameraPosition - vWorldPos);
 
     // El diffuse modulado que ven las luces: texel de textura por diffuse del
-    // material (GL_MODULATE). Sin textura (o con la malla sin UVs) queda igual.
+    // material (GL_MODULATE). Cuando uUseTextureAlpha == 1 se multiplica
+    // tambien el canal alfa de la textura difusa; con uAlphaCutoff > 0 se
+    // recorta la silueta (cutout) manteniendo profundidad opaca.
+    float alfa = uMaterialDiffuse.a;
     vec3 baseDiffuse = uMaterialDiffuse.rgb;
-    if (uUseTexture == 1) baseDiffuse *= texture(uDiffuseTex, uv).rgb;
+    if (uUseTexture == 1) {
+        vec4 texDif = texture(uDiffuseTex, uv);
+        baseDiffuse *= texDif.rgb;
+        if (uUseTextureAlpha == 1) alfa *= texDif.a;
+    }
+    if (uAlphaCutoff > 0.0 && alfa < uAlphaCutoff) discard;
     vec3 baseSpecular = uMaterialSpecular.rgb;
     if (uUseSpecularMap == 1) baseSpecular *= texture(uSpecularTex, uv).rgb;
 
@@ -408,7 +420,7 @@ void main() {
 
     color = aplicarNiebla(color, distanciaCamara);
 
-    FragColor = vec4(color, uMaterialDiffuse.a * opacidadDistancia);
+    FragColor = vec4(color, alfa * opacidadDistancia);
 }
 )";
 

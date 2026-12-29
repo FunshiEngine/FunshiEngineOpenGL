@@ -275,10 +275,12 @@ bool SceneRenderer::dibujarVentanaConResaltado(const FrameContext& ctx,
         projection, static_cast<float>(ancho) / static_cast<float>(alto),
         radioDifuminado(ctx));
     destinoPasada_ = destinoVentana_.get();
+    destinoActual_ = destinoVentana_.get();
     anchoPasada_ = ancho;
     altoPasada_ = alto;
     dibujarEscena(ctx, view, projection, activeCameraObject, ancho, alto, true);
     destinoPasada_ = nullptr;
+    destinoActual_ = nullptr;
     dibujarResaltado(ctx, view, projection, *destinoVentana_, ancho, alto);
 
     // Copia a la ventana: un triangulo a pantalla completa, sin mezcla ni

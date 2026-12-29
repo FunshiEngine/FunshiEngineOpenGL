@@ -35,6 +35,11 @@ void OpenGL3Backend::clearScreen(const float color[3]) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
+void OpenGL3Backend::clearScreenRgba(const float color[4]) {
+    if (color) glClearColor(color[0], color[1], color[2], color[3]);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+}
+
 void OpenGL3Backend::clearDepth() {
     glClear(GL_DEPTH_BUFFER_BIT);
 }

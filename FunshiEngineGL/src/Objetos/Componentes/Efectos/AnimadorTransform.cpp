@@ -36,13 +36,13 @@ const char kAnimadorTransformMagicV2[4] = {'F', 'A', '3', '2'};
 constexpr std::size_t kMaxRutaClip = 4096;
 constexpr float kMaxVelocidad = 100.0f;
 
-void escribirPath(std::ofstream* file, const std::string& path) {
+void escribirPath(std::ostream* file, const std::string& path) {
     const std::uint32_t len = static_cast<std::uint32_t>(path.size());
     file->write(reinterpret_cast<const char*>(&len), sizeof(len));
     file->write(path.data(), static_cast<std::streamsize>(len));
 }
 
-void leerPath(std::ifstream* file, std::string& path) {
+void leerPath(std::istream* file, std::string& path) {
     std::uint32_t len = 0;
     file->read(reinterpret_cast<char*>(&len), sizeof(len));
     if (len > kMaxRutaClip) {
@@ -204,8 +204,8 @@ void AnimadorTransform::onUpdate(GameObject& owner, float deltaTime) {
     aplicarPoseActual(owner);
 }
 
-void AnimadorTransform::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void AnimadorTransform::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(kAnimadorTransformMagicV2, sizeof(kAnimadorTransformMagicV2));
     file->write(reinterpret_cast<const char*>(&velocidad_), sizeof(float));
     const std::uint8_t flags[2] = {
@@ -217,8 +217,8 @@ void AnimadorTransform::serializeComponent(std::ofstream* file) {
     escribirPath(file, EditorConfig::relativizarRuta(rutaGrafoEstado_));
 }
 
-void AnimadorTransform::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void AnimadorTransform::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
 
     char magic[4] = {};
     file->read(magic, sizeof(magic));

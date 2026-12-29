@@ -62,6 +62,10 @@ struct ConfigRendimiento {
         bool lod = true;                  // solo objetos con niveles de detalle
         float sesgoLod = 1.0f;            // >1 baja antes el detalle
         bool lodAutomatico = true;        // niveles generados para mallas grandes
+        bool impostores = false;          // reemplazar mallas lejanas por carteles con mapa de normales
+        float fraccionImpostor = 0.08f;   // fraccion del alto de pantalla bajo la cual cambia a impostor
+        int resolucionImpostor = 256;     // pixeles por vista en el atlas del impostor (64..512)
+        int vistasImpostor = 8;           // vistas horizontales horneadas alrededor de Y (1, 4, 8 o 16)
         bool particulasPorDistancia = false;
         AnimacionFueraDeCamara animacionFueraDeCamara = AnimacionFueraDeCamara::Normal;
     };
@@ -209,6 +213,26 @@ struct ConfigRendimiento {
         acotarF(dibujado.clusteresMargenFrustum, 0.0f, 1.0f);
         acotarF(dibujado.clusteresRadioCercano, 0.0f, 50.0f);
         acotarF(calidad.sesgoLod, 0.25f, 4.0f);
+        acotarF(calidad.fraccionImpostor, 0.01f, 1.0f);
+        // Resolucion por vista del impostor: potencia de dos entre 64 y 512, hacia abajo.
+        {
+            int r = std::clamp(calidad.resolucionImpostor, 64, 512);
+            int p = 64;
+            while (p * 2 <= r) p *= 2;
+            if (p != calidad.resolucionImpostor) {
+                calidad.resolucionImpostor = p;
+                ++corregidos;
+            }
+        }
+        // Cantidad de vistas horizontales del impostor: 1, 4, 8 o 16.
+        {
+            const int v = calidad.vistasImpostor;
+            const int valido = (v >= 16) ? 16 : ((v >= 8) ? 8 : ((v >= 4) ? 4 : 1));
+            if (valido != calidad.vistasImpostor) {
+                calidad.vistasImpostor = valido;
+                ++corregidos;
+            }
+        }
         acotarF(sombras.distancia, 0.0f, 5000.0f);
         // Potencia de dos entre 256 y 8192, hacia abajo.
         {
@@ -269,6 +293,10 @@ struct ConfigRendimiento {
         c["lod"] = calidad.lod;
         c["sesgoLod"] = calidad.sesgoLod;
         c["lodAutomatico"] = calidad.lodAutomatico;
+        c["impostores"] = calidad.impostores;
+        c["fraccionImpostor"] = calidad.fraccionImpostor;
+        c["resolucionImpostor"] = calidad.resolucionImpostor;
+        c["vistasImpostor"] = calidad.vistasImpostor;
         c["particulasPorDistancia"] = calidad.particulasPorDistancia;
         c["animacionFueraDeCamara"] = nombre(calidad.animacionFueraDeCamara);
         auto& s = j["sombras"];
@@ -348,6 +376,10 @@ struct ConfigRendimiento {
         leerB(c, "lod", r.calidad.lod);
         leerF(c, "sesgoLod", r.calidad.sesgoLod);
         leerB(c, "lodAutomatico", r.calidad.lodAutomatico);
+        leerB(c, "impostores", r.calidad.impostores);
+        leerF(c, "fraccionImpostor", r.calidad.fraccionImpostor);
+        leerI(c, "resolucionImpostor", r.calidad.resolucionImpostor);
+        leerI(c, "vistasImpostor", r.calidad.vistasImpostor);
         leerB(c, "particulasPorDistancia", r.calidad.particulasPorDistancia);
         if (c.contains("animacionFueraDeCamara")) {
             if (!c["animacionFueraDeCamara"].is_string() ||

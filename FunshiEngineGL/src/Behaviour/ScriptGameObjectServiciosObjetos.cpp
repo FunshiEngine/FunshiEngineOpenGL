@@ -269,8 +269,16 @@ void* serviciosInstanciarPrefab(const char* nombre, void* padre) {
     if (!g_editor->getPrefabLibrary()) return nullptr;
     Prefab* prefab = g_editor->getPrefabLibrary()->obtener(nombre);
     if (!prefab) return nullptr;
-    GameObject* instancia = prefab->instanciar(g_editor, padreObj);
-    return instancia;
+    // Deserializar el subarbol en memoria y encolarlo en altasPendientes_:
+    // insertar directo en SceneRegistry durante onUpdate() invalida la lista
+    // que recorre GameScene::update(). Entra a la escena al terminar el frame.
+    auto nodos = prefab->deserializarNodos(padreObj, g_editor->getAssetManager());
+    if (nodos.empty()) return nullptr;
+    GameObject* raiz = nodos.front().first.get();
+    for (auto& nodo : nodos) {
+        altasPendientes_.push_back({std::move(nodo.first), nodo.second});
+    }
+    return raiz;
 }
 
 const char** serviciosListarPrefabs() {

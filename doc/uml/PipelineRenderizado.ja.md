@@ -43,13 +43,14 @@ graph TD
 - **分離ブレンド（`aplicarBlend`）**: ImGui に表示する FBO のアルファチャネルを `1.0` に保つため、`Alpha` は `glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)`、`Additive` は `(SRC_ALPHA, ONE, ZERO, ONE)` を使用します。
 - **テクスチャ**: `RGBA8`、`R8`、`R16`（GLES3/Android では `R16` を `GL_R32F` へ昇格）、`GL_TEXTURE_2D_ARRAY`、`GL_TEXTURE_CUBE_MAP` に対応します。
 - **非同期リードバック（`OpenGL3BackendLectura.cpp`）**: 3 スロットの `GL_PIXEL_PACK_BUFFER` リング + `glFenceSync` をノンブロッキング問い合わせ（`glClientWaitSync(..., 0, 0)`）し、GPU をストールさせずに `OclusionHiZ` へ供給します。
+- **状態と深度コピー**: `clearScreenRgba(rgba)` は任意のアルファ値で FBO をクリアし（インポスターベイク用）、`copyDepthTarget(origen, destino, cara)` は `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)` により追加テクスチャユニットを使わず静的シャドウマップを再利用します。
 - **テレメトリ**: 各ドローコールは `Rendering::Estadisticas::global().registrarDibujo(1, triangulos)`（インスタンシング時は `registrarInstancias()` も）を更新します。
 
 ---
 
 ## 2. シェーダーシステムおよびテクスチャユニットマップ (`Rendering/Shaders/`)
 
-配置場所: `GestorShaders.{h,cpp}`、`PreprocesadorShaders.{h,cpp}`、`AdaptadorGlslEs3.h`、`ShaderProgram.{h,cpp}`、`Shader{Malla,Terreno,Lineas,2D,UI3D,Cielo,Sombras,Resaltado,Oclusion,Efectos}.h`。
+配置場所: `GestorShaders.{h,cpp}`、`PreprocesadorShaders.{h,cpp}`、`AdaptadorGlslEs3.h`、`ShaderProgram.{h,cpp}`、`Shader{Malla,Terreno,Impostor,Lineas,2D,UI3D,Cielo,Sombras,Resaltado,Oclusion,Efectos}.h`、`Rendering/Mallas/CacheShadersMaterial.{h,cpp}`。
 
 ```mermaid
 flowchart LR
@@ -63,11 +64,12 @@ flowchart LR
 ### 組み込みフラグメントおよびプログラムの全カタログ
 
 - **3 つの再利用可能フラグメント（`#include`）**:
-  1. `"iluminacion"`: Blinn-Phong（`MAX_LIGHTS = 8`）、シャドウ（`MAX_SHADOWS = 4`、2D PCF 3×3 + キューブ PCF 13 サンプル + 法線オフセットバイアス + 境界フェード）および線形フォグ。
+  1. `"iluminacion"`: Blinn-Phong（`MAX_LIGHTS = 16`）、シャドウ（`MAX_SHADOWS = 4`、2D PCF 3×3 + キューブ PCF 13 サンプル + 法線オフセットバイアス + 境界フェード）および線形フォグ。
   2. `"resaltado_mascara"`: ビュー空間の線形距離比較（赤 = 可視、緑 = オクルージョン）。
   3. `"efecto_comun"`: 標準ポストプロセス uniform およびユーティリティ（`luminancia`、`azar`、`ruido`、`ruidoFractal`、`muestra`、`desenfoque`、`distanciaCentro`、`vineta`、`cuadroCine`）。
-- **18 の組み込みプログラム**:
-  `malla`、`terreno`、`terreno_profundidad`、`linea`、`sprite`、`particulas`、`ui3d`、`cielo`、`cubemap`、`profundidad`、`profundidad_cubo`、`resaltado_silueta`、`resaltado_silueta2d`、`resaltado_distancia`、`resaltado_borde`、`copia_pantalla`、`hiz_reducir`、`efecto_paso`。
+- **21 の組み込みプログラム**:
+  `malla`、`terreno`、`terreno_profundidad`、`impostor_hornear_albedo`、`impostor_hornear_normal`、`impostor`、`linea`、`sprite`、`particulas`、`ui3d`、`cielo`、`cubemap`、`profundidad`、`profundidad_cubo`、`resaltado_silueta`、`resaltado_silueta2d`、`resaltado_distancia`、`resaltado_borde`、`copia_pantalla`、`hiz_reducir`、`efecto_paso`。
+- **マテリアルごとの透過とカスタムシェーダー**: `"malla"` は `uTime`、`uUseTextureAlpha`、`uAlphaCutoff` を提供します（`IMaterial::ModoTransparencia`: `Opaco`、`discard` による `RecorteAlfa`、アルファブレンドと `DepthMask = OFF` による `Transparente`）。`CacheShadersMaterial` は `#include "iluminacion"` 対応のカスタム `.frag` および任意 `.vert` をマテリアル単位でコンパイルし、`500 ms` ホットリロード、エラーキャッシュ、`"malla"` への自動フォールバックを行います。
 
 ### シェーダー別テクスチャユニットマップ
 
@@ -94,7 +96,7 @@ flowchart LR
 flowchart TD
     F1["1. GameScene::gameScene()<br/>LightSystem::collectLights() + 3D リスナー同期 + FrameContext"]
     F2["2. SceneRenderer::render() — CronometroEstadisticas と abrirPasadaEscena() を開始"]
-    F3["3. PasadaSombras::ejecutar() (フレームあたり 1 回)<br/>最大 4 プロジェクター · CacheSombras · インスタンシング + シャドウ LOD + テレイン"]
+    F3["3. PasadaSombras::ejecutar() (フレームあたり 1 回)<br/>最大 4 プロジェクター (平行+近傍) · 静的/動的 CacheSombras (copyDepthTarget) · インスタンシング + シャドウ LOD + テレイン"]
     F4["4. dibujarViewportsPrevios()<br/>pintar==true の各 CameraComponent ごとに 400x250 FBO を描画"]
     F5["5. recogerResaltado() + PasadaEfectos (revisarArchivos 500ms + resolverEfectosComponentes)"]
     F6["6. メイン描画先のルーティング<br/>(エフェクト FBO / パネル FBO / 深度用 destinoVentana_ / ウィンドウ FBO)"]
@@ -105,7 +107,7 @@ flowchart TD
         P3["7.3 dibujarGrillaEditor(): 2D 適応グリッドまたは GrillaRenderer (3 バッチ: 1px, 2px, 軸 3px)"]
         P4["7.4 地平線・フォグ設定および MeshRenderer での prepararLucesFrame()"]
         P5["7.5 modoMalla 時はワイヤーフレーム有効化"]
-        P6["7.6 dibujarGameObjectsConOjo():<br/>Hi-Z 開始 -> DescarteObjetos -> ordenarDibujos -> agruparInstancias<br/>-> CacheLotesEstaticos -> 静的バッチ描画 -> 不透明描画<br/>-> Hi-Z キャプチャ (非同期 PBO) -> 半透明描画 -> マーカー<br/>-> clearDepth + PrimerPlano レイヤー -> clearDepth + Overlay3D レイヤー"]
+        P6["7.6 dibujarGameObjectsConOjo():<br/>Hi-Z 開始 -> DescarteObjetos -> ImpostorRenderer (任意) -> ordenarDibujos -> agruparInstancias<br/>-> CacheLotesEstaticos -> 静的バッチ描画 -> 不透明 -> インポスター描画<br/>-> Hi-Z キャプチャ (非同期 PBO) -> 半透明 (DepthMask=OFF) -> マーカー<br/>-> clearDepth + PrimerPlano レイヤー -> clearDepth + Overlay3D レイヤー"]
         P7["7.7 dibujarTerrenos() (3D): QuadtreeTerreno CDLOD + TerrenoRenderer"]
         P8["7.8 dibujarTilemaps() (Z 昇順)"]
         P9["7.9 dibujarSprites() (Z 昇順)"]
@@ -162,7 +164,8 @@ sequenceDiagram
     PS->>MR: setSombras(proyectoresActivos)
 ```
 
-- **オブジェクトごとのライト選択（`SeleccionLuces::seleccionar`）**: シーン内のライト数が `LightSystem::kMaxLights (8)` を超える場合、`MeshRendererLuces.cpp` はグローバル環境光項を `ambienteTotal_` に合算し、各メッシュまたはインスタンシンググループごとに `intensidadA(dist - radio) >= 1/256` の影響度が大きい上位 8 灯（平行光源は常に含め、スポットライトは円錐・球交差判定を実施）を選択して `uShadowLightIndex[0..3]` をローカル部分集合へ再マップします。
+- **オブジェクトごとのライト選択（`SeleccionLuces::seleccionar`）**: シーン内のライト数が `LightSystem::kMaxLights (16)` を超える場合、`MeshRendererLuces.cpp` はグローバル環境光項を `ambienteTotal_` に合算し、候補数上限なしで各メッシュまたはインスタンシンググループごとに `intensidadA(dist - radio) >= 1/256` の影響度が大きい上位 16 灯（平行光源は常に含め、スポットライトは円錐・球交差判定を実施）を選択して `uShadowLightIndex[0..3]` をローカル部分集合へ再マップします。
+- **シャドウ優先順位および静的／動的キャッシュ分割（`PasadaSombras`）**: 影を落とすライトが 4 灯を超える場合、`Direccional` を優先し次にカメラ焦点に近い `Spot`/`Puntual` を選択します。静的ジオメトリとテレインを `mapasEstaticos_`（`cacheEstaticas_`）に分離し、平行光源の深度範囲を `8.0f` m 単位で量子化・動的オブジェクトに回転不変な境界球を用いることで、`copyDepthTarget` で静的深度をコピーし動的メッシュのみを上描きします。
 - **UV2 マップ（`UvLightmap`）**: CPU 上で `xatlas` により重複のないパッキングを生成し、`firmaMalla`（FNV-1a 64 ビット）を算出して `"FUV2"` v1 バイナリキャッシュへ永続化します。
 
 ---
@@ -213,6 +216,11 @@ flowchart TD
   - `meshoptimizer` でメッシュレットを構築（`64` 頂点／`124` 三角形、または細粒度モード `32`/`32`）し、ガードバンド（`margenFrustum = 0.15f`）+ 近距離プリロード（`radioCercano = 2.5f`）、法線コーン、Hi-Z で可視性を評価します。可視インデックスが領域全体の `>= 95%` に達した場合は単一ドローコールで領域全体を描画します。
 - **`OclusionHiZ`（`OclusionHiZ.{h,cpp}` + `PiramideProfundidad.{h,cpp}`）**:
   - `hiz_reducir` で深度テクスチャを幅 `256 px` に縮小し、保守的な切り上げ（`+1`）付き 24 ビット深度へパッキングします。CPU 側で最大値ミップピラミッドを構築し、各 AABB を最大 `4×4` テクセルに収まるミップレベルで判定します。
+- **任意 3D インポスター（`Impostor.{h,cpp}` + `ImpostorRenderer.{h,cpp}` + `ShaderImpostor.h`）**:
+  - `ConfigRendimiento::Calidad`（`impostores`、`fraccionImpostor`、`resolucionImpostor`、`vistasImpostor`）とオブジェクト単位の `Model::ModoImpostor`（`Automatico`、`Siempre`、`Nunca`）で制御します。
+  - GPU 上で透明背景の正射影ビューを 2 枚の `RGBA8` FBO（アルファ付きアルベド＋タンジェント空間法線マップ）へベイクし、`(malla, firmaMaterial, resolucion, vistas)` キーで最大 `64` 件の LRU アトラスをキャッシュして動的ライト・シャドウ対応の 2 三角形円筒ビルボードをインスタンシング描画します。FBO 失敗時や天頂角では自動で元の 3D メッシュへフォールバックします。
+- **動的メッシュ（`Mesh::revisionGeometria > 0`）**:
+  - `Model::habilitarMallaDinamica()` が `AssetManager` を変更せずに新しい `idInstancia` と `revisionGeometria >= 1` を持つ複製を生成します。動的メッシュは `LoteEstatico`・インスタンシング・LOD・クラスター・インポスターから除外され、`revisionGeometria` が増加するたびに `MeshRenderer::obtenerGpu` が `MeshGPU` を再アップロードしローカル境界を更新します。
 
 ---
 
@@ -230,4 +238,4 @@ flowchart TD
   - `.frag`/`.glsl` ファイルの変更を `500 ms` ごとに監視し、カスタム `uniform`（`float`、`vec2`、`vec3`、`vec4`、`ColorRGBA`、`sampler2D`）を自動リフレクションします。
   - `intermedia_[0/1]` のピンポンバッファを介して最終ターゲットへチェーン実行します。
 - **マテリアルプレビュー（`PreviewMaterial`）**: 最大 `16` 個の `128×128` レンダーターゲットに専用 `MeshRenderer` と球体 `Primitivas3D::esferaUV(24, 32, 1.0f)` を用いて描画します。
-- **テレメトリ（`EstadisticasCuadro`）**: `Rendering::Estadisticas::global()` で `60` フレームの移動平均ウィンドウを保持し、シーンパス（`abrirPasadaEscena`）とプレビュー／ワークショップ（`llamadasDibujoOtros`）を分離して `lotesEstaticos`、`objetosEnLoteEstatico`、`instancias`、`clusteres`、`descartados[4]`、`mapasSombra`、`mapasSombraReutilizados`、`msDibujo`、`msFisica`、`msCuadro` を記録します。
+- **テレメトリ（`EstadisticasCuadro`）**: `Rendering::Estadisticas::global()` で `60` フレームの移動平均ウィンドウを保持し、シーンパス（`abrirPasadaEscena`）とプレビュー／ワークショップ（`llamadasDibujoOtros`）を分離して `lotesEstaticos`、`objetosEnLoteEstatico`、`impostoresDibujados`、`impostoresHorneados`、`instancias`、`clusteres`、`descartados[4]`、`mapasSombra`、`mapasSombraReutilizados`、`mapasSombraEstaticosReutilizados`、`msDibujo`、`msFisica`、`msCuadro` を記録します。

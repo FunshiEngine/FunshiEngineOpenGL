@@ -2,7 +2,7 @@
 
 [Español](ScriptingEventosYExtension.md) · [English](ScriptingEventosYExtension.en.md) · [Português](ScriptingEventosYExtension.pt.md) · **Русский** · [Deutsch](ScriptingEventosYExtension.de.md) · [日本語](ScriptingEventosYExtension.ja.md)
 
-Пошаговая техническая документация мультиязычного рантайма скриптов (C++, Java, Kotlin, Rust), ABI-контракта `v0.0.44`, рефлексии, глобальных событий, `DatosPartida`, системы потоков, нативных модов `.fmod`, подсистемы UDP-сети и движка `WebUI`.
+Пошаговая техническая документация мультиязычного рантайма скриптов (C++, Java, Kotlin, Rust), ABI-контракта `v0.0.45`, рефлексии, глобальных событий, `DatosPartida`, системы потоков, нативных модов `.fmod`, подсистемы UDP-сети и движка `WebUI`.
 
 ---
 
@@ -14,7 +14,7 @@
 graph TD
     COMP["Компонент Script<br/>dllPath, nameClass, valores_, comportamiento_"]
     RT["ScriptRuntime (статический диспетчер)<br/>Сопоставление расширений: .cpp/.java/.kt/.rs<br/>Владелец TareasScript и хуков alSoltarScript"]
-    ABI["Таблицы POD C-ABI (append-only)<br/>versionApiTexto = '0.0.44' (versionRuntimeScript = 44)<br/>ApiScriptGameObject (version = 18)<br/>ScriptServices (version = 32)<br/>GuardiaHiloScript (SOLO_HILO_PRINCIPAL)"]
+    ABI["Таблицы POD C-ABI (append-only)<br/>versionApiTexto = '0.0.45' (versionRuntimeScript = 45)<br/>ApiScriptGameObject (version = 19)<br/>ScriptServices (version = 32)<br/>GuardiaHiloScript (SOLO_HILO_PRINCIPAL)"]
     MAN["ManifiestoScriptsPrecompilados<br/>scripts_bin/manifiesto.json (проверяет runtimeVersion)"]
 
     subgraph BACKENDS ["Реализации BackendScript"]
@@ -31,11 +31,11 @@ graph TD
 ```
 
 ### ABI-контракты, привязка к потоку и отложенные изменения
-- **Версионирование**: `versionApiMayor = 0`, `versionApiMenor = 0`, `versionApiParche = 44` (`versionRuntimeScript = mayor*10000 + menor*100 + parche = 44`). Включается во все ключи кэша и в `ManifiestoScriptsPrecompilados`.
-- **`ApiScriptGameObject` (v18)**: имя, локальный/глобальный transform, консоль (потокобезопасная), `RigidBody` (горизонтальная/линейная/угловая скорость, прыжок, импульсы, крутящий момент, масса, гравитация, трение, заморозка, активность), `EmisorParticulas`, `Animador2D`/`SpriteRenderer`, `Material`/`Materiales`, `AnimadorTransform`, `AnimadorEsqueletico` (root motion, скрытые кости, тени, трансформация кости), `SocketHueso`, `CameraComponent` (FOV, near/FOV переднего плана), `Model` (слой отрисовки, локальные границы), `Terreno` (высота, нормаль, отверстие, доминирующий слой), конечный автомат анимации (`animSetBool/Int/Float`, `animTrigger`, `animEstadoActual`).
+- **Версионирование**: `versionApiMayor = 0`, `versionApiMenor = 0`, `versionApiParche = 45` (`versionRuntimeScript = mayor*10000 + menor*100 + parche = 45`). Включается во все ключи кэша и в `ManifiestoScriptsPrecompilados`.
+- **`ApiScriptGameObject` (v19)**: имя, локальный/глобальный transform, консоль (потокобезопасная), `RigidBody` (горизонтальная/линейная/угловая скорость, прыжок, импульсы, крутящий момент, масса, гравитация, трение, заморозка, активность), `EmisorParticulas`, `Animador2D`/`SpriteRenderer`, `Material`/`Materiales` (диффузный цвет, эмиссия, непрозрачность, режим прозрачности + порог альфа-отсечения, `uvOffset`, `uvScale`, пользовательский `.frag`/`.vert`-шейдер), `AnimadorTransform`, `AnimadorEsqueletico` (root motion, скрытые кости, тени, трансформация кости), `SocketHueso`, `CameraComponent` (FOV, near/FOV переднего плана), `Model` (слой отрисовки, локальные границы, чтение и изменение вершин динамического меша в рантайме), `Terreno` (высота, нормаль, отверстие, доминирующий слой), конечный автомат анимации (`animSetBool/Int/Float`, `animTrigger`, `animEstadoActual`).
 - **`ScriptServices` (v32)**: SFX-аудио (с шиной, громкостью и затуханием по handle), музыка, запросы объектов (`objetoPorNombre/Id/Etiqueta`, `objetosPorNombre/Etiqueta` без ограничения), клавиатура/мышь/геймпад/`MapaAccionesJuego`, глобальная гравитация, отложенные изменения (`crearObjeto`, `destruirObjeto`, `clonarObjeto`, `agregarCollider*`, `agregarRigidBody`, `instanciarPrefab`), рейкаст со слоями и исключениями, WebUI, нативный UI (кнопки, слайдеры, флажки, выпадающие списки), `InterfazGrafica`, UDP-сеть и `RedScripts`, смена сцены и `DatosPartida` (включая синхронное и асинхронное сохранение в переносимую пользовательскую папку), `EventosScript`, `TareasScript`, `EfectosPantalla`, профили качества, `NavGrid2D` (`navHornear`, `navBuscarCamino`), `Ventana` (разрешение, полноэкранный режим, VSync), масштаб времени (`fijarEscalaTiempo`, `deltaTimeSinEscala`), `EstadoPantallaCarga` и `cerrarJuego`.
 - **Страж потока (`GuardiaHiloScript`)**: оборачивает почти все точки входа `ApiScriptGameObject` и `ScriptServices`, кроме `imprimirConsola` и функций `tarea*`/`esHiloPrincipal`; вызовы из стороннего потока фиксируются в логе один раз и возвращают нейтральные значения.
-- **Отложенные изменения**: создание, клонирование, добавление компонентов и удаление объектов помещаются в очереди `altasPendientes_`, `componentesPendientes_` и `bajasPendientes_` и применяются по завершении итерации `GameScene::update` (`procesarPeticionesObjetos()`).
+- **Отложенные изменения**: создание, клонирование в памяти (`std::stringstream` в `ClonadorObjetos`), инстанцирование префабов (`Prefab::deserializarNodos`), добавление компонентов и удаление объектов помещаются в очереди `altasPendientes_`, `componentesPendientes_` и `bajasPendientes_` и применяются по завершении итерации `GameScene::update` (`procesarPeticionesObjetos()`).
 
 ---
 

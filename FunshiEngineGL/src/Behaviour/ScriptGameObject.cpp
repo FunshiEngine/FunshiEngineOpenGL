@@ -82,20 +82,41 @@ void sincronizarFisicaSubarbol(Entity* raiz) {
 }
 
 void fijarPosicion(void* objeto, float x, float y, float z) {
-    if (Transform* t = transformDe(objeto)) t->setTranslatef(x, y, z);
+    Transform* t = transformDe(objeto);
+    if (!t) return;
+    const float* actual = t->getTranslatef();
+    if (std::fabs(actual[0] - x) < 1e-6f && std::fabs(actual[1] - y) < 1e-6f &&
+        std::fabs(actual[2] - z) < 1e-6f) {
+        return;
+    }
+    t->setTranslatef(x, y, z);
     if (GameObject* owner = static_cast<GameObject*>(objeto))
         sincronizarFisicaSubarbol(owner);
 }
 
 void fijarEscala(void* objeto, float x, float y, float z) {
-    if (Transform* t = transformDe(objeto)) t->setScalef(x, y, z);
+    Transform* t = transformDe(objeto);
+    if (!t) return;
+    const float* actual = t->getScalef();
+    if (std::fabs(actual[0] - x) < 1e-6f && std::fabs(actual[1] - y) < 1e-6f &&
+        std::fabs(actual[2] - z) < 1e-6f) {
+        return;
+    }
+    t->setScalef(x, y, z);
     if (GameObject* owner = static_cast<GameObject*>(objeto))
         sincronizarFisicaSubarbol(owner);
 }
 
 void fijarRotacionEjes(void* objeto, float angulo, float x, float y, float z) {
-    if (Transform* t = transformDe(objeto))
-        t->setRotatef(angulo * 57.29577951308232f, x, y, z);
+    Transform* t = transformDe(objeto);
+    if (!t) return;
+    const float grados = angulo * 57.29577951308232f;
+    const float* actual = t->getRotatef();
+    if (std::fabs(actual[0] - grados) < 1e-5f && std::fabs(actual[1] - x) < 1e-6f &&
+        std::fabs(actual[2] - y) < 1e-6f && std::fabs(actual[3] - z) < 1e-6f) {
+        return;
+    }
+    t->setRotatef(grados, x, y, z);
     if (GameObject* owner = static_cast<GameObject*>(objeto))
         sincronizarFisicaSubarbol(owner);
 }
@@ -993,6 +1014,109 @@ bool rigidBodyObtenerVelocidadAngularObjeto(const void* objeto,
     RigidBody* body = cuerpoDe(objeto);
     return body ? body->obtenerVelocidadAngular(outX, outY, outZ) : false;
 }
+
+bool materialFijarOpacidadObjeto(void* objeto, float opacidad) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    Material* material = o ? o->getComponent<Material>() : nullptr;
+    if (!material || !std::isfinite(opacidad)) return false;
+    material->setOpacidad(opacidad);
+    return true;
+}
+
+bool materialFijarModoTransparenciaObjeto(void* objeto, int modo, float umbralRecorte) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    Material* material = o ? o->getComponent<Material>() : nullptr;
+    if (!material || modo < 0 || modo > 2 || !std::isfinite(umbralRecorte)) return false;
+    material->setModoTransparencia(static_cast<IMaterial::ModoTransparencia>(modo));
+    material->setUmbralRecorteAlfa(umbralRecorte);
+    return true;
+}
+
+bool materialFijarUvOffsetObjeto(void* objeto, float u, float v) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    Material* material = o ? o->getComponent<Material>() : nullptr;
+    if (!material || !std::isfinite(u) || !std::isfinite(v)) return false;
+    material->setUvOffset(u, v);
+    return true;
+}
+
+bool materialFijarUvScaleObjeto(void* objeto, float u, float v) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    Material* material = o ? o->getComponent<Material>() : nullptr;
+    if (!material || !std::isfinite(u) || !std::isfinite(v)) return false;
+    material->setUvScale(u, v);
+    return true;
+}
+
+bool materialFijarShaderObjeto(void* objeto, const char* rutaFragment, const char* rutaVertex) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    Material* material = o ? o->getComponent<Material>() : nullptr;
+    if (!material) return false;
+    const std::string frag = (rutaFragment && rutaFragment[0])
+                                 ? EditorConfig::absolutizarRuta(rutaFragment)
+                                 : std::string();
+    const std::string vert = (rutaVertex && rutaVertex[0])
+                                 ? EditorConfig::absolutizarRuta(rutaVertex)
+                                 : std::string();
+    material->setShaderFragmentPath(frag);
+    material->setShaderVertexPath(vert);
+    return true;
+}
+
+bool materialRegionFijarOpacidadObjeto(void* objeto, const char* region, float opacidad) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !region || !std::isfinite(opacidad)) return false;
+    Materiales* mats = o->getComponent<Materiales>();
+    Material* m = mats ? mats->materialDe(region) : nullptr;
+    if (!m) return false;
+    m->setOpacidad(opacidad);
+    return true;
+}
+
+bool materialRegionFijarUvOffsetObjeto(void* objeto, const char* region, float u, float v) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !region || !std::isfinite(u) || !std::isfinite(v)) return false;
+    Materiales* mats = o->getComponent<Materiales>();
+    Material* m = mats ? mats->materialDe(region) : nullptr;
+    if (!m) return false;
+    m->setUvOffset(u, v);
+    return true;
+}
+
+bool materialRegionFijarUvScaleObjeto(void* objeto, const char* region, float u, float v) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !region || !std::isfinite(u) || !std::isfinite(v)) return false;
+    Materiales* mats = o->getComponent<Materiales>();
+    Material* m = mats ? mats->materialDe(region) : nullptr;
+    if (!m) return false;
+    m->setUvScale(u, v);
+    return true;
+}
+
+int modeloCantidadVerticesObjeto(const void* objeto) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o) return 0;
+    const Model* model = const_cast<GameObject*>(o)->getComponent<Model>();
+    return model ? static_cast<int>(model->cantidadVertices()) : 0;
+}
+
+int modeloLeerVerticesObjeto(const void* objeto, float* outXyz, int maxVertices) {
+    const GameObject* o = static_cast<const GameObject*>(objeto);
+    if (!o || !outXyz || maxVertices <= 0) return 0;
+    const Model* model = const_cast<GameObject*>(o)->getComponent<Model>();
+    if (!model) return 0;
+    return static_cast<int>(model->leerVertices(outXyz, static_cast<std::size_t>(maxVertices)));
+}
+
+bool modeloActualizarVerticesObjeto(void* objeto, const float* xyz, int cantidadVertices,
+                                    bool recalcularNormales) {
+    GameObject* o = static_cast<GameObject*>(objeto);
+    if (!o || !xyz || cantidadVertices <= 0) return false;
+    Model* model = o->getComponent<Model>();
+    if (!model) return false;
+    return model->actualizarVerticesDinamicos(
+        xyz, static_cast<std::size_t>(cantidadVertices), recalcularNormales);
+}
 }  // namespace
 
 const ApiScriptGameObject* tablaApi() {
@@ -1116,7 +1240,19 @@ const ApiScriptGameObject* tablaApi() {
         /* .animadorIgnoraRootMotion = */ SOLO_HILO_PRINCIPAL(animadorIgnoraRootMotionObjeto),
         /* .animadorFijarHuesosOcultos = */ SOLO_HILO_PRINCIPAL(animadorFijarHuesosOcultosObjeto),
         /* .animadorFijarOcultarHuesosEnSombras = */ SOLO_HILO_PRINCIPAL(animadorFijarOcultarHuesosEnSombrasObjeto),
-        /* .version        = */ 18,
+        /* --- v19 (runtime v45) --- */
+        /* .materialFijarOpacidad = */ SOLO_HILO_PRINCIPAL(materialFijarOpacidadObjeto),
+        /* .materialFijarModoTransparencia = */ SOLO_HILO_PRINCIPAL(materialFijarModoTransparenciaObjeto),
+        /* .materialFijarUvOffset = */ SOLO_HILO_PRINCIPAL(materialFijarUvOffsetObjeto),
+        /* .materialFijarUvScale = */ SOLO_HILO_PRINCIPAL(materialFijarUvScaleObjeto),
+        /* .materialFijarShader = */ SOLO_HILO_PRINCIPAL(materialFijarShaderObjeto),
+        /* .materialRegionFijarOpacidad = */ SOLO_HILO_PRINCIPAL(materialRegionFijarOpacidadObjeto),
+        /* .materialRegionFijarUvOffset = */ SOLO_HILO_PRINCIPAL(materialRegionFijarUvOffsetObjeto),
+        /* .materialRegionFijarUvScale = */ SOLO_HILO_PRINCIPAL(materialRegionFijarUvScaleObjeto),
+        /* .modeloCantidadVertices = */ SOLO_HILO_PRINCIPAL(modeloCantidadVerticesObjeto),
+        /* .modeloLeerVertices = */ SOLO_HILO_PRINCIPAL(modeloLeerVerticesObjeto),
+        /* .modeloActualizarVertices = */ SOLO_HILO_PRINCIPAL(modeloActualizarVerticesObjeto),
+        /* .version        = */ 19,
     };
     return &tabla;
 }

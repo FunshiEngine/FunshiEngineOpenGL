@@ -27,6 +27,7 @@
 SceneRenderer::SceneRenderer(Rendering::Backend::IRenderBackend& backend)
     : backend_(backend),
       meshRenderer_(std::make_unique<MeshRenderer>()),
+      impostorRenderer_(backend),
       grillaRenderer_(backend),
       pasadaSombras_(backend),
       marcadoresBatch_(backend) {
@@ -60,6 +61,7 @@ void SceneRenderer::setGestorShaders(Rendering::GestorShaders* gestorShaders) no
     gestorShaders_ = gestorShaders;
     if (pasadaEfectos_) pasadaEfectos_->setGestorShaders(gestorShaders);
     if (meshRenderer_) meshRenderer_->setGestorShaders(gestorShaders);
+    impostorRenderer_.setGestorShaders(gestorShaders);
     // El renderer de lineas es un unico para el motor (los gizmos de colision
     // lo usan sin recibirlo por parametro).
     lineRenderer().setGestorShaders(gestorShaders);
@@ -72,6 +74,7 @@ void SceneRenderer::setGestorShaders(Rendering::GestorShaders* gestorShaders) no
 
 void SceneRenderer::limpiarCachesEscena() {
     lotesEstaticos_.limpiar();
+    impostorRenderer_.limpiarEscena();
     tilemapRenderer_.limpiarMallas();
     if (meshRenderer_) meshRenderer_->limpiarMallas();
     particulasRenderer_.limpiarEscena();
@@ -85,6 +88,7 @@ void SceneRenderer::purgarTexturasExpiradas() {
 
 void SceneRenderer::destruir() {
     lotesEstaticos_.limpiar();
+    impostorRenderer_.destruir();
     grillaRenderer_.destruir();
     if (pasadaEfectos_) pasadaEfectos_->destruir();
     // Recursos GPU del Skybox cacheados (malla del cubo y textura del cubemap).
@@ -148,6 +152,9 @@ void SceneRenderer::colorFondo(const FrameContext& ctx, float out[3]) {
 
 void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObject,
                            CameraComponent* camara) {
+    if (meshRenderer_ && ctx.deltaTime > 0.0f) {
+        meshRenderer_->avanzarTiempo(ctx.deltaTime);
+    }
     // Estadisticas: lo que se dibuja hasta salir es de la escena.
     struct PasadaEscena {
         Rendering::CronometroEstadisticas tiempo{Rendering::CronometroEstadisticas::Destino::Dibujo};
@@ -219,11 +226,13 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
             RenderTarget& imagen =
                 efectosPanel ? *pasadaEfectos_->imagenEscena() : *ctx.destinoPrincipal;
             destinoPasada_ = &imagen;
+            destinoActual_ = &imagen;
             anchoPasada_ = ctx.destinoAncho;
             altoPasada_ = ctx.destinoAlto;
             dibujarEscena(ctx, view, projection, activeCameraObject,
                           ctx.destinoAncho, ctx.destinoAlto, true);
             destinoPasada_ = nullptr;
+            destinoActual_ = nullptr;
             if (hayResaltado)
                 dibujarResaltado(ctx, view, projection, imagen, ctx.destinoAncho,
                                  ctx.destinoAlto);
@@ -279,12 +288,16 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
 
     if (efectosVentana) {
         destinoPasada_ = pasadaEfectos_->imagenEscena();
+        destinoActual_ = destinoPasada_;
         anchoPasada_ = ctx.framebufferWidth;
         altoPasada_ = ctx.framebufferHeight;
+    } else {
+        destinoActual_ = nullptr;
     }
     dibujarEscena(ctx, view, projection, activeCameraObject, ctx.framebufferWidth,
                   ctx.framebufferHeight, true);
     destinoPasada_ = nullptr;
+    destinoActual_ = nullptr;
     if (efectosVentana) {
         if (hayResaltado)
             dibujarResaltado(ctx, view, projection, *pasadaEfectos_->imagenEscena(),
@@ -393,6 +406,7 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     // aristas. El cielo y la grilla ya se dibujaron y las particulas y la
     // guia de eje quedan como siempre.
     const bool enMalla = esPasadaPrincipal && ctx.modoMalla;
+    wireframePasada_ = enMalla;
     if (enMalla) backend.setWireframeEnabled(true);
 
     dibujarGameObjectsConOjo(ctx, camaraOjo, view, projection, viewportAncho, viewportAlto);
@@ -409,6 +423,7 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     // antes de la guia de eje, para que la recta del editor quede por encima.
     dibujarSprites(ctx, view, projection);
     if (enMalla) backend.setWireframeEnabled(false);
+    wireframePasada_ = false;
 
     // Particululas: despues de los sprites, para que el humo y las chispas
     // queden por encima del plano de juego.

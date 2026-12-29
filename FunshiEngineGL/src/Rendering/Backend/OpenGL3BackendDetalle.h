@@ -48,6 +48,13 @@ typedef void (GLAPIENTRY* FN_RenderbufferStorage)(GLenum, GLenum, GLsizei,
 typedef void (GLAPIENTRY* FN_FramebufferRenderbuffer)(GLenum, GLenum, GLenum,
                                                       GLuint);
 typedef GLenum (GLAPIENTRY* FN_CheckFramebufferStatus)(GLenum);
+typedef void (GLAPIENTRY* FN_BlitFramebuffer)(GLint, GLint, GLint, GLint,
+                                              GLint, GLint, GLint, GLint,
+                                              GLbitfield, GLenum);
+#ifndef GL_READ_FRAMEBUFFER
+#define GL_READ_FRAMEBUFFER 0x8CA8
+#define GL_DRAW_FRAMEBUFFER 0x8CA9
+#endif
 
 // Constantes de cubemap que pueden no estar definidas en headers GL modernos
 // con carga por puntero. Valores de la especificación OpenGL 3.3 core.
@@ -85,6 +92,7 @@ inline FN_BindRenderbuffer pfnBindRenderbuffer = nullptr;
 inline FN_RenderbufferStorage pfnRenderbufferStorage = nullptr;
 inline FN_FramebufferRenderbuffer pfnFramebufferRenderbuffer = nullptr;
 inline FN_CheckFramebufferStatus pfnCheckFramebufferStatus = nullptr;
+inline FN_BlitFramebuffer pfnBlitFramebuffer = nullptr;
 inline FN_GenerateMipmap pfnGenerateMipmap = nullptr;
 inline FN_TexImage3D pfnTexImage3D = nullptr;
 inline FN_TexSubImage3D pfnTexSubImage3D = nullptr;

@@ -41,14 +41,14 @@ const char kTerrenoMagic[4] = {'F', 'T', 'E', '1'};
 const std::uint32_t kTerrenoVersion = 3;
 const std::size_t kMaxCadena = 4096;
 
-void escribirCadena(std::ofstream* file, const std::string& texto) {
+void escribirCadena(std::ostream* file, const std::string& texto) {
     const auto len = static_cast<std::uint32_t>(texto.size());
     file->write(reinterpret_cast<const char*>(&len), sizeof(len));
     if (len > 0) file->write(texto.data(), static_cast<std::streamsize>(len));
 }
 
 // Lee una cadena acotada; si supera la cota la salta entera para no desalinear.
-void leerCadena(std::ifstream* file, std::string& texto) {
+void leerCadena(std::istream* file, std::string& texto) {
     std::uint32_t len = 0;
     file->read(reinterpret_cast<char*>(&len), sizeof(len));
     if (len > kMaxCadena) {
@@ -60,11 +60,11 @@ void leerCadena(std::ifstream* file, std::string& texto) {
     if (len > 0) file->read(texto.data(), static_cast<std::streamsize>(len));
 }
 
-void escribirFloat(std::ofstream* file, float valor) {
+void escribirFloat(std::ostream* file, float valor) {
     file->write(reinterpret_cast<const char*>(&valor), sizeof(valor));
 }
 
-float leerFloat(std::ifstream* file, float porDefecto) {
+float leerFloat(std::istream* file, float porDefecto) {
     float valor = porDefecto;
     file->read(reinterpret_cast<char*>(&valor), sizeof(valor));
     return std::isfinite(valor) ? valor : porDefecto;
@@ -80,8 +80,8 @@ std::string absoluta(const std::string& ruta) {
 
 }  // namespace
 
-void Terreno::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void Terreno::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     // Guardar la escena guarda tambien lo que se esculpio o pinto: si no, al
     // reabrirla el .ftern tendria el terreno de antes.
     if (sinGuardar_ && !guardarDatos())
@@ -107,8 +107,8 @@ void Terreno::serializeComponent(std::ofstream* file) {
     }
 }
 
-void Terreno::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void Terreno::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
     char magic[4] = {};
     file->read(magic, sizeof(magic));
     if (file->gcount() != static_cast<std::streamsize>(sizeof(magic)) ||

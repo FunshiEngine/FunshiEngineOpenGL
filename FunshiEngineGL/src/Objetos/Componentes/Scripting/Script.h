@@ -57,8 +57,8 @@ private:
     bool cambioFuenteConThrottle() const;
 
 protected:
-    void serializeComponent(std::ofstream* fileNamePathContentObject) override;
-    void deserializeComponent(std::ifstream* fileNamePathContentObject) override;
+    void serializeComponent(std::ostream* fileNamePathContentObject) override;
+    void deserializeComponent(std::istream* fileNamePathContentObject) override;
 
 public:
     Script() = default;

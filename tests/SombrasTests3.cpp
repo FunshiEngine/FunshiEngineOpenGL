@@ -208,6 +208,10 @@ public:
     float brillo = 32.0f;
     std::string mapaDifuso;
     bool dobleCara = false;
+    ModoTransparencia modo = ModoTransparencia::Opaco;
+    float umbralRecorte = 0.5f;
+    std::string shaderFrag;
+    std::string shaderVert;
     const float* getAmbient() const override { return ambiente; }
     const float* getDiffuse() const override { return difuso; }
     const float* getSpecular() const override { return especular; }
@@ -222,6 +226,10 @@ public:
     bool hasNormalMap() const override { return false; }
     bool hasEmissionMap() const override { return false; }
     bool esDobleCara() const override { return dobleCara; }
+    ModoTransparencia modoTransparencia() const override { return modo; }
+    float umbralRecorteAlfa() const override { return umbralRecorte; }
+    const std::string& getShaderFragmentPath() const override { return shaderFrag; }
+    const std::string& getShaderVertexPath() const override { return shaderVert; }
 
 private:
     std::string vacio_;
@@ -250,6 +258,18 @@ void testFirmaMaterial() {
     b = a;
     b.brillo = 8.0f;
     CHECK(firmaDe(a) != firmaDe(b), "otro brillo cambia la firma");
+    b = a;
+    b.modo = IMaterial::ModoTransparencia::RecorteAlfa;
+    CHECK(firmaDe(a) != firmaDe(b), "cambiar modoTransparencia cambia la firma");
+    b = a;
+    b.umbralRecorte = 0.25f;
+    CHECK(firmaDe(a) != firmaDe(b), "cambiar umbralRecorteAlfa cambia la firma");
+    b = a;
+    b.shaderFrag = "Shaders/agua.frag";
+    CHECK(firmaDe(a) != firmaDe(b), "asignar shaderFragmentPath cambia la firma");
+    b = a;
+    b.shaderVert = "Shaders/olas.vert";
+    CHECK(firmaDe(a) != firmaDe(b), "asignar shaderVertexPath cambia la firma");
 }
 
 // Un mapa de sombra se reutiliza solo si su firma es la misma que la del

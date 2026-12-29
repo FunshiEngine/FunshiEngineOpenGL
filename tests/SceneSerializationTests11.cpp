@@ -57,7 +57,7 @@
 // tipo para comprobar que la carga lo salta sin desalinear lo que sigue.
 class UIComponent : public Component {
 protected:
-    void serializeComponent(std::ofstream* file) override {
+    void serializeComponent(std::ostream* file) override {
         const std::size_t marca = 0x55494A31u;
         const std::uint8_t version = 3, activo = 1;
         const float z = 2.0f;
@@ -70,7 +70,7 @@ protected:
         file->write(reinterpret_cast<const char*>(&tamano), sizeof(tamano));
         file->write(bloque.data(), static_cast<std::streamsize>(tamano));
     }
-    void deserializeComponent(std::ifstream*) override {}
+    void deserializeComponent(std::istream*) override {}
 };
 
 namespace {
@@ -2828,13 +2828,14 @@ void capsulaColliderFormaYGuardado() {
                   !MotorScript::cierreJuegoSolicitado(),
               "cerrarJuego activa la solicitud y consumirSolicitudCierreJuego la resetea");
 
-        // v0.0.44: version semantica normalizada de API (X.Y.Z) + M-3 limpieza al parar Play.
+        // v0.0.45: version semantica normalizada de API (X.Y.Z) + M-3 limpieza al parar Play.
         CHECK(MotorScript::versionApiMayor == 0 && MotorScript::versionApiMenor == 0 &&
-                  MotorScript::versionApiParche == 44 &&
-                  std::string(MotorScript::versionApiTexto) == "0.0.44" &&
-                  std::string(MotorScript::versionApiEtiqueta) == "v0.0.44" &&
-                  MotorScript::versionRuntimeScript == 44,
-              "API normalizada al formato del motor v0.0.44");
+                  MotorScript::versionApiParche == 45 &&
+                  std::string(MotorScript::versionApiTexto) == "0.0.45" &&
+                  std::string(MotorScript::versionApiEtiqueta) == "v0.0.45" &&
+                  MotorScript::versionRuntimeScript == 45 &&
+                  MotorScript::tablaApi() && MotorScript::tablaApi()->version >= 19,
+              "API normalizada al formato del motor v0.0.45");
 
         // v0.0.44 M-3: reiniciarEstadoRuntimeV32 restaura pantalla de carga completa
         // y capturar/restaurarEstadoVentanaEditor devuelve la ventana del editor.

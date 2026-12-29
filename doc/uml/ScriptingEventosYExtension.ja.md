@@ -2,7 +2,7 @@
 
 [Español](ScriptingEventosYExtension.md) · [English](ScriptingEventosYExtension.en.md) · [Português](ScriptingEventosYExtension.pt.md) · [Русский](ScriptingEventosYExtension.ru.md) · [Deutsch](ScriptingEventosYExtension.de.md) · **日本語**
 
-マルチ言語スクリプトランタイム（C++、Java、Kotlin、Rust）、`v0.0.44` ABI 契約、リフレクション、グローバルイベント、`DatosPartida`、スレッドシステム、ネイティブ `.fmod` Mod、UDP ネットワークサブシステムおよび `WebUI` エンジンのステップバイステップ技術ドキュメントです。
+マルチ言語スクリプトランタイム（C++、Java、Kotlin、Rust）、`v0.0.45` ABI 契約、リフレクション、グローバルイベント、`DatosPartida`、スレッドシステム、ネイティブ `.fmod` Mod、UDP ネットワークサブシステムおよび `WebUI` エンジンのステップバイステップ技術ドキュメントです。
 
 ---
 
@@ -14,7 +14,7 @@
 graph TD
     COMP["Script コンポーネント<br/>dllPath, nameClass, valores_, comportamiento_"]
     RT["ScriptRuntime (静的ディスパッチャー)<br/>拡張子マップ: .cpp/.java/.kt/.rs<br/>TareasScript および alSoltarScript フックを所有"]
-    ABI["POD C-ABI テーブル (append-only)<br/>versionApiTexto = '0.0.44' (versionRuntimeScript = 44)<br/>ApiScriptGameObject (version = 18)<br/>ScriptServices (version = 32)<br/>GuardiaHiloScript (SOLO_HILO_PRINCIPAL)"]
+    ABI["POD C-ABI テーブル (append-only)<br/>versionApiTexto = '0.0.45' (versionRuntimeScript = 45)<br/>ApiScriptGameObject (version = 19)<br/>ScriptServices (version = 32)<br/>GuardiaHiloScript (SOLO_HILO_PRINCIPAL)"]
     MAN["ManifiestoScriptsPrecompilados<br/>scripts_bin/manifiesto.json (runtimeVersion を検証)"]
 
     subgraph BACKENDS ["BackendScript 実装群"]
@@ -31,11 +31,11 @@ graph TD
 ```
 
 ### ABI 契約、スレッドアフィニティおよび遅延ミューテーション
-- **バージョニング**: `versionApiMayor = 0`、`versionApiMenor = 0`、`versionApiParche = 44`（`versionRuntimeScript = mayor*10000 + menor*100 + parche = 44`）。すべてのキャッシュキーおよび `ManifiestoScriptsPrecompilados` に含まれます。
-- **`ApiScriptGameObject`（v18）**: 名前、ローカル／グローバル Transform、コンソール（スレッドセーフ）、`RigidBody`（水平／線形／角速度、ジャンプ、インパルス、トルク、質量、重力、摩擦、フリーズ、アクティブ）、`EmisorParticulas`、`Animador2D`/`SpriteRenderer`、`Material`/`Materiales`、`AnimadorTransform`、`AnimadorEsqueletico`（ルートモーション、非表示ボーン、シャドウ、ボーン Transform）、`SocketHueso`、`CameraComponent`（FOV、手前レイヤーの near/FOV）、`Model`（描画レイヤー、ローカルバウンズ）、`Terreno`（高さ、法線、穴、主要レイヤー）、アニメーションステートマシン（`animSetBool/Int/Float`、`animTrigger`、`animEstadoActual`）。
+- **バージョニング**: `versionApiMayor = 0`、`versionApiMenor = 0`、`versionApiParche = 45`（`versionRuntimeScript = mayor*10000 + menor*100 + parche = 45`）。すべてのキャッシュキーおよび `ManifiestoScriptsPrecompilados` に含まれます。
+- **`ApiScriptGameObject`（v19）**: 名前、ローカル／グローバル Transform、コンソール（スレッドセーフ）、`RigidBody`（水平／線形／角速度、ジャンプ、インパルス、トルク、質量、重力、摩擦、フリーズ、アクティブ）、`EmisorParticulas`、`Animador2D`/`SpriteRenderer`、`Material`/`Materiales`（拡散色、発光、不透明度、透過モード＋アルファカットオフ、`uvOffset`、`uvScale`、マテリアル単位のカスタム `.frag`/`.vert` シェーダー）、`AnimadorTransform`、`AnimadorEsqueletico`（ルートモーション、非表示ボーン、シャドウ、ボーン Transform）、`SocketHueso`、`CameraComponent`（FOV、手前レイヤーの near/FOV）、`Model`（描画レイヤー、ローカルバウンズ、ランタイム動的頂点の読み書き）、`Terreno`（高さ、法線、穴、主要レイヤー）、アニメーションステートマシン（`animSetBool/Int/Float`、`animTrigger`、`animEstadoActual`）。
 - **`ScriptServices`（v32）**: SFX オーディオ（バス、音量、ハンドルごとの減衰対応）、音楽、オブジェクト検索（`objetoPorNombre/Id/Etiqueta`、上限なしの `objetosPorNombre/Etiqueta`）、キーボード／マウス／ゲームパッド／`MapaAccionesJuego`、グローバル重力、遅延ミューテーション（`crearObjeto`、`destruirObjeto`、`clonarObjeto`、`agregarCollider*`、`agregarRigidBody`、`instanciarPrefab`）、レイヤーおよび無視対象付きレイキャスト、WebUI、ネイティブ UI（ボタン、スライダー、チェックボックス、ドロップダウン）、`InterfazGrafica`、UDP ネットワークおよび `RedScripts`、シーン遷移および `DatosPartida`（ポータブルなユーザーフォルダへの同期／非同期保存を含む）、`EventosScript`、`TareasScript`、`EfectosPantalla`、品質プロファイル、`NavGrid2D`（`navHornear`、`navBuscarCamino`）、`Ventana`（解像度、フルスクリーン、VSync）、タイムスケール（`fijarEscalaTiempo`、`deltaTimeSinEscala`）、`EstadoPantallaCarga` および `cerrarJuego`。
 - **スレッドガード（`GuardiaHiloScript`）**: `imprimirConsola` と `tarea*`/`esHiloPrincipal` 関数を除く `ApiScriptGameObject` および `ScriptServices` のほぼすべてのエントリを保護します。メインスレッド外からの呼び出しは 1 回だけ記録され、中立値を返します。
-- **遅延ミューテーション**: オブジェクトの生成、複製、コンポーネント追加および削除は `altasPendientes_`、`componentesPendientes_`、`bajasPendientes_` にキュー投入され、`GameScene::update` のイテレーション完了時に適用されます（`procesarPeticionesObjetos()`）。
+- **遅延ミューテーション**: オブジェクトの生成、メモリ内複製（`ClonadorObjetos` の `std::stringstream`）、プレハブ生成（`Prefab::deserializarNodos`）、コンポーネント追加および削除は `altasPendientes_`、`componentesPendientes_`、`bajasPendientes_` にキュー投入され、`GameScene::update` のイテレーション完了時に適用されます（`procesarPeticionesObjetos()`）。
 
 ---
 

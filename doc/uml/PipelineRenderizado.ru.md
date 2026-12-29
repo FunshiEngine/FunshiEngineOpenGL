@@ -43,13 +43,14 @@ graph TD
 - **Раздельное смешивание (`aplicarBlend`)**: `Alpha` использует `glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)`, а `Additive` — `(SRC_ALPHA, ONE, ZERO, ONE)`, чтобы сохранять альфа-канал `1.0` в FBO, отображаемых в ImGui.
 - **Текстуры**: поддерживаются `RGBA8`, `R8` и `R16` (в GLES3/Android формат `R16` повышается до `GL_R32F`), `GL_TEXTURE_2D_ARRAY` и `GL_TEXTURE_CUBE_MAP`.
 - **Асинхронное чтение (`OpenGL3BackendLectura.cpp`)**: кольцо из 3 слотов `GL_PIXEL_PACK_BUFFER` + `glFenceSync`, опрашиваемых без блокировки (`glClientWaitSync(..., 0, 0)`) для питания `OclusionHiZ` без простоя GPU.
+- **Состояние и копирование глубины**: `clearScreenRgba(rgba)` очищает FBO с произвольным альфа-каналом (запекание импосторов), а `copyDepthTarget(origen, destino, cara)` копирует буфер глубины через `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)` для повторного использования статических карт теней без дополнительных текстурных юнитов.
 - **Телеметрия**: каждый вызов отрисовки обновляет `Rendering::Estadisticas::global().registrarDibujo(1, triangulos)` (и `registrarInstancias()` при инстансинге).
 
 ---
 
 ## 2. Система шейдеров и карта текстурных юнитов (`Rendering/Shaders/`)
 
-Расположение: `GestorShaders.{h,cpp}`, `PreprocesadorShaders.{h,cpp}`, `AdaptadorGlslEs3.h`, `ShaderProgram.{h,cpp}`, `Shader{Malla,Terreno,Lineas,2D,UI3D,Cielo,Sombras,Resaltado,Oclusion,Efectos}.h`.
+Расположение: `GestorShaders.{h,cpp}`, `PreprocesadorShaders.{h,cpp}`, `AdaptadorGlslEs3.h`, `ShaderProgram.{h,cpp}`, `Shader{Malla,Terreno,Impostor,Lineas,2D,UI3D,Cielo,Sombras,Resaltado,Oclusion,Efectos}.h`, `Rendering/Mallas/CacheShadersMaterial.{h,cpp}`.
 
 ```mermaid
 flowchart LR
@@ -63,11 +64,12 @@ flowchart LR
 ### Полный каталог встроенных фрагментов и программ
 
 - **3 переиспользуемых фрагмента (`#include`)**:
-  1. `"iluminacion"`: модель Блинна — Фонга (`MAX_LIGHTS = 8`), тени (`MAX_SHADOWS = 4`, 2D PCF 3×3 + кубический PCF на 13 выборок + смещение по нормали + затухание у границ) и линейный туман.
+  1. `"iluminacion"`: модель Блинна — Фонга (`MAX_LIGHTS = 16`), тени (`MAX_SHADOWS = 4`, 2D PCF 3×3 + кубический PCF на 13 выборок + смещение по нормали + затухание у границ) и линейный туман.
   2. `"resaltado_mascara"`: сравнение линейной дистанции в пространстве вида (красный = видим, зелёный = перекрыт).
   3. `"efecto_comun"`: стандартные uniform-переменные постобработки и вспомогательные функции (`luminancia`, `azar`, `ruido`, `ruidoFractal`, `muestra`, `desenfoque`, `distanciaCentro`, `vineta`, `cuadroCine`).
-- **18 встроенных программ**:
-  `malla`, `terreno`, `terreno_profundidad`, `linea`, `sprite`, `particulas`, `ui3d`, `cielo`, `cubemap`, `profundidad`, `profundidad_cubo`, `resaltado_silueta`, `resaltado_silueta2d`, `resaltado_distancia`, `resaltado_borde`, `copia_pantalla`, `hiz_reducir`, `efecto_paso`.
+- **21 встроенная программа**:
+  `malla`, `terreno`, `terreno_profundidad`, `impostor_hornear_albedo`, `impostor_hornear_normal`, `impostor`, `linea`, `sprite`, `particulas`, `ui3d`, `cielo`, `cubemap`, `profundidad`, `profundidad_cubo`, `resaltado_silueta`, `resaltado_silueta2d`, `resaltado_distancia`, `resaltado_borde`, `copia_pantalla`, `hiz_reducir`, `efecto_paso`.
+- **Прозрачность и пользовательские шейдеры на материал**: `"malla"` предоставляет `uTime`, `uUseTextureAlpha` и `uAlphaCutoff` (`IMaterial::ModoTransparencia`: `Opaco`, `RecorteAlfa` с `discard`, `Transparente` с альфа-смешиванием и `DepthMask = OFF`). `CacheShadersMaterial` компилирует пользовательские `.frag` и опциональные `.vert` по материалу с поддержкой `#include "iluminacion"`, горячей перезагрузкой раз в `500 ms`, кэшем ошибок и автоматическим откатом к `"malla"`.
 
 ### Карта текстурных юнитов по шейдерам
 
@@ -94,7 +96,7 @@ flowchart LR
 flowchart TD
     F1["1. GameScene::gameScene()<br/>LightSystem::collectLights() + синхронизация 3D-слушателя + FrameContext"]
     F2["2. SceneRenderer::render() — открывает CronometroEstadisticas и abrirPasadaEscena()"]
-    F3["3. PasadaSombras::ejecutar() (1 раз за кадр)<br/>до 4 источников теней · CacheSombras · инстансинг + LOD теней + ландшафт"]
+    F3["3. PasadaSombras::ejecutar() (1 раз за кадр)<br/>до 4 источников теней (напр. + ближ.) · статич./динам. CacheSombras (copyDepthTarget) · инстансинг + LOD теней + ландшафт"]
     F4["4. dibujarViewportsPrevios()<br/>FBO 400x250 для каждого CameraComponent с pintar==true"]
     F5["5. recogerResaltado() + PasadaEfectos (revisarArchivos 500ms + resolverEfectosComponentes)"]
     F6["6. Маршрутизация главного таргета<br/>(FBO эффектов / FBO панели / destinoVentana_ для глубины / FBO окна)"]
@@ -105,7 +107,7 @@ flowchart TD
         P3["7.3 dibujarGrillaEditor(): адаптивная 2D-сетка или GrillaRenderer (3 батча: 1px, 2px, оси 3px)"]
         P4["7.4 Настройка горизонта, тумана и prepararLucesFrame() в MeshRenderer"]
         P5["7.5 Включить wireframe при modoMalla"]
-        P6["7.6 dibujarGameObjectsConOjo():<br/>старт Hi-Z -> DescarteObjetos -> ordenarDibujos -> agruparInstancias<br/>-> CacheLotesEstaticos -> отрисовка статических батчей -> отрисовка непрозрачных<br/>-> захват Hi-Z (асинхронный PBO) -> отрисовка прозрачных -> маркеры<br/>-> clearDepth + слой PrimerPlano -> clearDepth + слой Overlay3D"]
+        P6["7.6 dibujarGameObjectsConOjo():<br/>старт Hi-Z -> DescarteObjetos -> ImpostorRenderer (опц.) -> ordenarDibujos -> agruparInstancias<br/>-> CacheLotesEstaticos -> отрисовка статических батчей -> непрозрачные -> импосторы<br/>-> захват Hi-Z (асинхронный PBO) -> прозрачные (DepthMask=OFF) -> маркеры<br/>-> clearDepth + слой PrimerPlano -> clearDepth + слой Overlay3D"]
         P7["7.7 dibujarTerrenos() (3D): QuadtreeTerreno CDLOD + TerrenoRenderer"]
         P8["7.8 dibujarTilemaps() (по возрастанию Z)"]
         P9["7.9 dibujarSprites() (по возрастанию Z)"]
@@ -162,7 +164,8 @@ sequenceDiagram
     PS->>MR: setSombras(proyectoresActivos)
 ```
 
-- **Отбор источников света на объект (`SeleccionLuces::seleccionar`)**: когда число источников в сцене превышает `LightSystem::kMaxLights (8)`, `MeshRendererLuces.cpp` суммирует глобальные фоновые составляющие в `ambienteTotal_` и выбирает для каждого меша или инстансированной группы 8 источников с наибольшей величиной `intensidadA(dist - radio) >= 1/256` (всегда включая направленные источники и проверяя пересечение конуса со сферой для прожекторов), переназначая `uShadowLightIndex[0..3]` на локальное подмножество.
+- **Отбор источников света на объект (`SeleccionLuces::seleccionar`)**: когда число источников в сцене превышает `LightSystem::kMaxLights (16)`, `MeshRendererLuces.cpp` суммирует глобальные фоновые составляющие в `ambienteTotal_` и без ограничения числа кандидатов выбирает для каждого меша или инстансированной группы 16 источников с наибольшей величиной `intensidadA(dist - radio) >= 1/256` (всегда включая направленные источники и проверяя пересечение конуса со сферой для прожекторов), переназначая `uShadowLightIndex[0..3]` на локальное подмножество.
+- **Приоритет и статическо-динамический кэш теней (`PasadaSombras`)**: при более чем 4 источниках теней приоритет отдаётся `Direccional`, затем ближайшим к фокусу камеры `Spot`/`Puntual`; статическая геометрия и ландшафты кэшируются в `mapasEstaticos_` (`cacheEstaticas_`), глубина направленного света квантуется шагом `8.0f` м, а динамические объекты ограничиваются инвариантными к вращению сферами, после чего статическая глубина копируется через `copyDepthTarget` и поверх перерисовываются только динамические меши.
 - **Карты UV2 (`UvLightmap`)**: выполняет упаковку без перекрытий на CPU через `xatlas`, вычисляет `firmaMalla` (64-битный FNV-1a) и сохраняет результат в бинарном кэше `"FUV2"` v1.
 
 ---
@@ -213,6 +216,11 @@ flowchart TD
   - Строит мешлеты через `meshoptimizer` (`64` вершины / `124` треугольника либо мелкий режим `32`/`32`), оценивает видимость с защитной полосой (`margenFrustum = 0.15f`) + ближней предзагрузкой (`radioCercano = 2.5f`), конусом нормалей и Hi-Z; если видимые индексы покрывают `>= 95%` региона, отрисовывает регион целиком одним вызовом.
 - **`OclusionHiZ` (`OclusionHiZ.{h,cpp}` + `PiramideProfundidad.{h,cpp}`)**:
   - Уменьшает текстуру глубины до ширины `256 px` шейдером `hiz_reducir`, упаковывая 24-битную глубину с консервативным округлением вверх (`+1`), строит на CPU пирамиду максимумов (mip-пирамиду) и проверяет каждый AABB на mip-уровне, покрывающем не более `4×4` текселей.
+- **Опциональные 3D-импосторы (`Impostor.{h,cpp}` + `ImpostorRenderer.{h,cpp}` + `ShaderImpostor.h`)**:
+  - Управляются глобально в `ConfigRendimiento::Calidad` (`impostores`, `fraccionImpostor`, `resolucionImpostor`, `vistasImpostor`) и пообъектно через `Model::ModoImpostor` (`Automatico`, `Siempre`, `Nunca`).
+  - Запекает ортографические проекции на GPU с прозрачным фоном в два FBO `RGBA8` (альбедо с альфа-каналом + карта нормалей в касательном пространстве), кэширует до `64` атласов LRU по `(malla, firmaMaterial, resolucion, vistas)` и отрисовывает инстансированные цилиндрические билборды из 2 треугольников с динамическим освещением и тенями; при ошибке FBO или зенитных углах автоматически возвращается к исходному 3D-мешу.
+- **Динамические меши (`Mesh::revisionGeometria > 0`)**:
+  - `Model::habilitarMallaDinamica()` клонирует общий меш с новым `idInstancia` и `revisionGeometria >= 1` без изменения `AssetManager`; динамические меши исключаются из `LoteEstatico`, инстансинга, LOD, кластеров и импосторов, а `MeshRenderer::obtenerGpu` повторно загружает `MeshGPU` и сбрасывает локальные границы при каждом увеличении `revisionGeometria`.
 
 ---
 
@@ -230,4 +238,4 @@ flowchart TD
   - Проверяет изменения файлов `.frag`/`.glsl` каждые `500 ms` и автоматически рефлексирует пользовательские `uniform`-переменные (`float`, `vec2`, `vec3`, `vec4`, `ColorRGBA`, `sampler2D`).
   - Выполняет цепочку в режиме пинг-понг через `intermedia_[0/1]` в итоговый буфер назначения.
 - **Предпросмотр материалов (`PreviewMaterial`)**: до `16` render target размером `128×128` с собственным `MeshRenderer` и сферой `Primitivas3D::esferaUV(24, 32, 1.0f)`.
-- **Телеметрия (`EstadisticasCuadro`)**: скользящее окно на `60` кадров в `Rendering::Estadisticas::global()`, разделяющее проходы сцены (`abrirPasadaEscena`) от предпросмотров/мастерских (`llamadasDibujoOtros`), включая `lotesEstaticos`, `objetosEnLoteEstatico`, `instancias`, `clusteres`, `descartados[4]`, `mapasSombra`, `mapasSombraReutilizados`, `msDibujo`, `msFisica` и `msCuadro`.
+- **Телеметрия (`EstadisticasCuadro`)**: скользящее окно на `60` кадров в `Rendering::Estadisticas::global()`, разделяющее проходы сцены (`abrirPasadaEscena`) от предпросмотров/мастерских (`llamadasDibujoOtros`), включая `lotesEstaticos`, `objetosEnLoteEstatico`, `impostoresDibujados`, `impostoresHorneados`, `instancias`, `clusteres`, `descartados[4]`, `mapasSombra`, `mapasSombraReutilizados`, `mapasSombraEstaticosReutilizados`, `msDibujo`, `msFisica` и `msCuadro`.

@@ -286,8 +286,8 @@ void estadoActivoHeredadoYUpdate() {
     public:
         int llamadas = 0;
         void onUpdate(GameObject&, float) override { ++llamadas; }
-        void serializeComponent(std::ofstream*) override {}
-        void deserializeComponent(std::ifstream*) override {}
+        void serializeComponent(std::ostream*) override {}
+        void deserializeComponent(std::istream*) override {}
     };
 
     SceneRegistry registro;

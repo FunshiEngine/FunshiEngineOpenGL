@@ -37,19 +37,17 @@ DibujoModelo resolverDibujoModelo(GameObject* objeto, AssetManager& assets) {
     Model* model = objeto->getComponent<Model>();
     if (!model) return resultado;
 
-    const std::string path = model->getPath();
-    if (path.empty()) return resultado;
-
     Transform* transform = objeto->getGlobalTransform();
     if (!transform) return resultado;
 
-    // Primero intentar la malla ya cargada en el componente Model (puede
-    // haberse cargado directamente via AssimpMeshLoader si el AssetManager
-    // aun no se habia inyectado en setPath()/cargarMalla()).
+    // Primero intentar la malla ya cargada o dinamica en el componente Model
+    // (permite tambien mallas procedimentales sin archivo en disco).
     const Mesh* meshComp = model->getMesh();
     if (meshComp) {
         resultado.malla = meshComp;
     } else {
+        const std::string path = model->getPath();
+        if (path.empty()) return resultado;
         // Si no hay malla en el componente, consultar el AssetManager del
         // contexto (compartido entre objetos).
         try {

@@ -88,10 +88,11 @@ bool MeshRenderer::esferaDibujo(const Mesh* mesh, const float* modelos, unsigned
                                 float centro[3], float& radio) {
     if (!mesh || !modelos || cantidad == 0) return false;
     CajaLocal& caja = cajasLocales_[mesh->idInstancia];
-    if (caja.vertices != mesh->vertices.size()) {
+    if (caja.vertices != mesh->vertices.size() || caja.revision != mesh->revisionGeometria) {
         ::vec3 mn, mx;
         if (!mesh->computeBounds(mn, mx)) return false;
         caja.vertices = mesh->vertices.size();
+        caja.revision = mesh->revisionGeometria;
         caja.minimo = glm::vec3(mn.x, mn.y, mn.z);
         caja.maximo = glm::vec3(mx.x, mx.y, mx.z);
         // Con huesos la pose cambia: la caja de reposo con margen alcanza

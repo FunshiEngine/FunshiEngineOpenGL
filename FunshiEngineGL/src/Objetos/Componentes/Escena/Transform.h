@@ -39,8 +39,8 @@ private:
     float objectScalef[3] = { 1.0f, 1.0f, 1.0f };
     float objectRotatef[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-    void serializeComponent(std::ofstream* fileNamePathContentObject) override;
-    void deserializeComponent(std::ifstream* fileNamePathContentObject) override;
+    void serializeComponent(std::ostream* fileNamePathContentObject) override;
+    void deserializeComponent(std::istream* fileNamePathContentObject) override;
 
     // Conversion con el Transform de FunshiEngineSceneSerialization.
     funshi::escena::Transform aDatosEscena() const;

@@ -67,8 +67,10 @@ EstadisticasCuadro Estadisticas::promedio() const noexcept {
     if (cantidad_ == 0) return p;
     double clDib = 0, clDesc = 0;
     double lotesEst = 0, objsLoteEst = 0;
-    double llamadas = 0, tris = 0, objetos = 0, inst = 0, mapas = 0, reutilizados = 0, enSombra = 0, otros = 0,
-           trisOtros = 0, msD = 0, msF = 0, msC = 0;
+    double impDib = 0, impHorn = 0;
+    double llamadas = 0, tris = 0, objetos = 0, inst = 0, mapas = 0, reutilizados = 0,
+           estReutilizados = 0, enSombra = 0, otros = 0, trisOtros = 0, msD = 0, msF = 0,
+           msC = 0;
     std::array<double, static_cast<int>(MotivoDescarte::Cantidad)> desc{};
     for (int i = 0; i < cantidad_; ++i) {
         const EstadisticasCuadro& c = historial_[static_cast<std::size_t>(i)];
@@ -78,10 +80,13 @@ EstadisticasCuadro Estadisticas::promedio() const noexcept {
         inst += c.instancias;
         lotesEst += c.lotesEstaticos;
         objsLoteEst += c.objetosEnLoteEstatico;
+        impDib += c.impostoresDibujados;
+        impHorn += c.impostoresHorneados;
         clDib += c.clusteresDibujados;
         clDesc += c.clusteresDescartados;
         mapas += c.mapasSombra;
         reutilizados += c.mapasSombraReutilizados;
+        estReutilizados += c.mapasSombraEstaticosReutilizados;
         enSombra += c.mallasEnSombra;
         otros += c.llamadasDibujoOtros;
         trisOtros += static_cast<double>(c.triangulosOtros);
@@ -98,10 +103,13 @@ EstadisticasCuadro Estadisticas::promedio() const noexcept {
     p.instancias = entero(inst);
     p.lotesEstaticos = entero(lotesEst);
     p.objetosEnLoteEstatico = entero(objsLoteEst);
+    p.impostoresDibujados = entero(impDib);
+    p.impostoresHorneados = entero(impHorn);
     p.clusteresDibujados = entero(clDib);
     p.clusteresDescartados = entero(clDesc);
     p.mapasSombra = entero(mapas);
     p.mapasSombraReutilizados = entero(reutilizados);
+    p.mapasSombraEstaticosReutilizados = entero(estReutilizados);
     p.mallasEnSombra = entero(enSombra);
     p.llamadasDibujoOtros = entero(otros);
     p.triangulosOtros = static_cast<std::uint64_t>(trisOtros / n + 0.5);
