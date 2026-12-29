@@ -126,6 +126,25 @@ void SettingsModel::showDataComponent() {
     }
     Widgets::notaValor("Mayor prioridad gana en superficies solapadas (Z-bias).");
 
+    int modoImp = static_cast<int>(myModel->modoImpostor());
+    static const char* const kModosImpostor[] = {
+        "Automatico (Rendimiento.json)", "Siempre (cartel con normales)", "Nunca (malla 3D)"};
+    if (Widgets::campoCombo("Impostor 3D", &modoImp, kModosImpostor, 3)) {
+        auto buscar = CambioPanel::localizador(
+            contexto_.editor, contexto_.objeto, myModel,
+            [](GameObject* o) -> Component* { return o->getComponent<Model>(); });
+        const Model::ModoImpostor anterior = myModel->modoImpostor();
+        const Model::ModoImpostor nuevo = static_cast<Model::ModoImpostor>(modoImp);
+        auto fijar = [buscar](Model::ModoImpostor v) {
+            if (Model* m = dynamic_cast<Model*>(buscar())) m->setModoImpostor(v);
+        };
+        CambioPanel::ejecutar(contexto_.editor, "Cambiar modo de impostor del modelo",
+                              [fijar, nuevo]() { fijar(nuevo); },
+                              [fijar, anterior]() { fijar(anterior); });
+    }
+    Widgets::notaValor(
+        "Hornea albedo transparente y mapa de normales en GPU para dibujar el objeto como un cartel de 2 triangulos.");
+
     vec3 mn{}, mx{};
     if (myModel->getBoundingBox(mn, mx)) {
         const float sx = mx.x - mn.x, sy = mx.y - mn.y, sz = mx.z - mn.z;

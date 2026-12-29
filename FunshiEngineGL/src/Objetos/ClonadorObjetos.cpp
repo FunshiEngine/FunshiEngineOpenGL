@@ -19,9 +19,8 @@
 #include "ClonadorObjetos.h"
 
 #include <cstdio>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
+#include <sstream>
 #include <typeinfo>
 
 #include "GameObject.h"
@@ -41,44 +40,30 @@ std::unique_ptr<Component> clonarComponenteInterno(Component* origen,
     const std::string tipo = nombreSimpleTipo(typeid(*origen));
     if (tipo == "Transform" && !permitirTransform) return nullptr;
 
-    namespace fs = std::filesystem;
-    static int contadorClon = 0;
-    const fs::path temporal =
-        fs::temp_directory_path() /
-        ("funshi_clon_" + std::to_string(++contadorClon) + ".bin");
-    {
-        std::ofstream salida(temporal, std::ios::binary);
-        if (!salida) return nullptr;
-        origen->saveComponent(&salida);
-        if (!salida) return nullptr;
-    }
-    std::ifstream entrada(temporal, std::ios::binary);
-    if (!entrada) {
-        std::error_code ec;
-        fs::remove(temporal, ec);
-        return nullptr;
-    }
+    // Clonado 100% en memoria (cero archivos temporales en disco).
+    std::stringstream buffer(std::ios::in | std::ios::out | std::ios::binary);
+    origen->saveComponent(&buffer);
+    if (!buffer) return nullptr;
+    buffer.seekg(0, std::ios::beg);
 
     std::unique_ptr<Component> resultado;
     if (tipo == "Transform") {
         // El objeto ya nace con su Transform (lo pone Entity): se copian los
         // datos sobre el existente en vez de agregar un segundo.
         if (Transform* t = destino.getComponent<Transform>()) {
-            t->loadComponent(&entrada);
-            if (entrada) t->onLoaded(destino);
+            t->loadComponent(&buffer);
+            if (buffer) t->onLoaded(destino);
         }
     } else if (std::unique_ptr<Component> nuevo =
                    ComponentFactory::create(tipo, destino)) {
-        nuevo->loadComponent(&entrada);
-        if (entrada) {
+        nuevo->loadComponent(&buffer);
+        if (buffer) {
             nuevo->onLoaded(destino);
             resultado = std::move(nuevo);
         }
     } else {
         std::cerr << "[clon] componente sin fabrica: " << tipo << std::endl;
     }
-    std::error_code ec;
-    fs::remove(temporal, ec);
     return resultado;
 }
 

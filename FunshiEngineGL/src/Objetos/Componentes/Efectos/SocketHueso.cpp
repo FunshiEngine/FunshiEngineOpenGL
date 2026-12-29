@@ -29,8 +29,8 @@ constexpr std::uint32_t kMaxNombreHueso = 512;
 
 }  // namespace
 
-void SocketHueso::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void SocketHueso::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(kSocketMagicV1, sizeof(kSocketMagicV1));
     const std::uint8_t act = activo_ ? 1 : 0;
     file->write(reinterpret_cast<const char*>(&act), sizeof(act));
@@ -41,8 +41,8 @@ void SocketHueso::serializeComponent(std::ofstream* file) {
     }
 }
 
-void SocketHueso::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void SocketHueso::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
     char magic[4] = {};
     file->read(magic, sizeof(magic));
     if (file->gcount() != static_cast<std::streamsize>(sizeof(magic)) ||

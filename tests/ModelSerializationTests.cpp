@@ -266,6 +266,37 @@ int main() {
         EditorConfig::limpiarRaizAssets();
     }
 
+    // 9. Modo de impostor 3D (version 4 de MDL1): Siempre y Nunca persisten
+    //    y se restauran sin romper el alineamiento del stream.
+    {
+        const fs::path archivo = base / "impostor_v4.bin";
+        {
+            Model a;
+            a.setPath("/tmp/arbol.glb");
+            a.setModoImpostor(Model::ModoImpostor::Siempre);
+            Model b;
+            b.setPath("/tmp/personaje.glb");
+            b.setPrioridadRender(3);
+            b.setModoImpostor(Model::ModoImpostor::Nunca);
+            std::ofstream out(archivo, std::ios::binary);
+            a.saveComponent(&out);
+            b.saveComponent(&out);
+            escribirMarcador(out, marcador);
+        }
+        {
+            Model a, b;
+            std::ifstream in(archivo, std::ios::binary);
+            a.loadComponent(&in);
+            b.loadComponent(&in);
+            CHECK(a.modoImpostor() == Model::ModoImpostor::Siempre &&
+                      b.modoImpostor() == Model::ModoImpostor::Nunca &&
+                      b.prioridadRender() == 3,
+                  "modoImpostor serializa y deserializa en MDL1 v4");
+            CHECK(leerPayloadCrudo(in) == marcador,
+                  "stream alineado tras cargar MDL1 v4");
+        }
+    }
+
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << (total - fallos)
               << '/' << total << " comprobaciones" << std::endl;
     return fallos == 0 ? 0 : 1;

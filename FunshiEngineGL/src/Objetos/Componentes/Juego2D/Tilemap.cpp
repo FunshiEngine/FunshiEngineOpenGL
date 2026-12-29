@@ -52,14 +52,14 @@ const int kMaxLadoGrilla = 4096;
 const std::size_t kMaxNombreCapa = 256;
 const std::size_t kMaxRutaTileset = 4096;
 
-void escribirCadena(std::ofstream* file, const std::string& texto) {
+void escribirCadena(std::ostream* file, const std::string& texto) {
     const std::uint32_t len = static_cast<std::uint32_t>(texto.size());
     file->write(reinterpret_cast<const char*>(&len), sizeof(len));
     if (len > 0) file->write(texto.data(), static_cast<std::streamsize>(len));
 }
 
 // Lee una cadena acotada; si supera la cota la salta entera para no desalinear.
-void leerCadena(std::ifstream* file, std::string& texto, std::size_t cota) {
+void leerCadena(std::istream* file, std::string& texto, std::size_t cota) {
     std::uint32_t len = 0;
     file->read(reinterpret_cast<char*>(&len), sizeof(len));
     if (len > cota) {
@@ -405,8 +405,8 @@ const Mesh& Tilemap::mallaHorneada() const {
 
 void Tilemap::onLoaded(GameObject& /*dueno*/) { recargarTileset(); }
 
-void Tilemap::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void Tilemap::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(kTilemapMagic, sizeof(kTilemapMagic));
     file->write(reinterpret_cast<const char*>(&kTilemapVersion),
                 sizeof(kTilemapVersion));
@@ -436,8 +436,8 @@ void Tilemap::serializeComponent(std::ofstream* file) {
     }
 }
 
-void Tilemap::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void Tilemap::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
 
     char magic[4] = {};
     file->read(magic, sizeof(magic));

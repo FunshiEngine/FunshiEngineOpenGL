@@ -18,7 +18,7 @@
 */
 #include "RigidBodyDetalle.h"
 
-void RigidBody::serializeComponent(std::ofstream* fileNamePathContentObject) {
+void RigidBody::serializeComponent(std::ostream* fileNamePathContentObject) {
     fileNamePathContentObject->write(
         reinterpret_cast<const char*>(&kRigidBodyMagic),
         sizeof(kRigidBodyMagic));
@@ -60,7 +60,7 @@ void RigidBody::serializeComponent(std::ofstream* fileNamePathContentObject) {
     // Tambien deberia guardar el tipo de collider para reconstruirlo al cargar
 }
 
-void RigidBody::leerEstado(std::ifstream* fileNamePathContentObject) {
+void RigidBody::leerEstado(std::istream* fileNamePathContentObject) {
     const std::streampos inicio = fileNamePathContentObject->tellg();
     std::uint32_t magic = 0;
     fileNamePathContentObject->read(reinterpret_cast<char*>(&magic),
@@ -147,7 +147,7 @@ void RigidBody::leerEstado(std::ifstream* fileNamePathContentObject) {
     puedeDormir = true;
 }
 
-void RigidBody::deserializeComponent(std::ifstream* fileNamePathContentObject) {
+void RigidBody::deserializeComponent(std::istream* fileNamePathContentObject) {
     leerEstado(fileNamePathContentObject);
 
     // Con los datos ya leidos se crea el cuerpo fisico (reentrante).

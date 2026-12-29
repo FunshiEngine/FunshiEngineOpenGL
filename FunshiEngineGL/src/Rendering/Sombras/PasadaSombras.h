@@ -95,21 +95,33 @@ private:
         // Su animador: se marca dibujado si la caja toca el volumen de la luz
         // (animacionFueraDeCamara: una sombra visible lo mantiene animado).
         const AnimadorEsqueletico* animador = nullptr;
+        // true si el objeto no tiene animacion, fisica dinamica ni scripts: su
+        // sombra se hornea en el mapa estatico cacheado.
+        bool estatica = true;
     };
+
+    enum class FiltroGeometria { Todas, SoloEstaticas, SoloDinamicas };
 
     void recogerCandidatos(const Entrada& entrada);
     // Junta la geometria del frame y su caja; false si no hay nada.
     bool recogerGeometria(const Entrada& entrada);
     void dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4& matriz,
-                          const ProyectorSombra& proyector);
+                          const ProyectorSombra& proyector,
+                          FiltroGeometria filtro = FiltroGeometria::Todas);
 
     // Firma de lo que va en el mapa del proyector; dibujoCompleto_ dice si
     // el ultimo dibujo salio entero (si no, no se guarda).
-    FirmaSombra firmaDe(const ProyectorSombra& proyector, const MapaSombras::Mapa& mapa) const;
+    FirmaSombra firmaDe(const ProyectorSombra& proyector, const MapaSombras::Mapa& mapa,
+                        FiltroGeometria filtro = FiltroGeometria::Todas) const;
 
     Backend::IRenderBackend& backend_;
     MapaSombras mapas_;
     CacheSombras cache_;
+    // Mapas de profundidad cacheados solo para geometria estatica + terrenos:
+    // cuando hay objetos animados en el frustum de la luz, se copia esta
+    // profundidad al mapa final con copyDepthTarget y se dibujan solo dinamicos.
+    MapaSombras mapasEstaticos_;
+    CacheSombras cacheEstaticas_;
     bool dibujoCompleto_ = true;
     std::vector<CandidatoProyector> candidatos_;
     std::vector<ProyectorSombra> elegidos_;
@@ -126,9 +138,14 @@ private:
     TerrenoRenderer* rendererTerrenos_ = nullptr;
     glm::vec3 camara_{0.f};
     // Caja local de cada malla (recorrer los vertices en cada frame cuesta):
-    // la clave lleva la cantidad de vertices por si la direccion se reusa.
-    std::map<std::pair<const Mesh*, std::size_t>, std::pair<glm::vec3, glm::vec3>>
-        limitesMalla_;
+    // guarda vertices y revisionGeometria para invalidar mallas dinamicas.
+    struct CajaCacheMalla {
+        std::size_t vertices = 0;
+        std::uint64_t revision = 0;
+        glm::vec3 minimo{0.0f};
+        glm::vec3 maximo{0.0f};
+    };
+    std::map<const Mesh*, CajaCacheMalla> limitesMalla_;
     glm::vec3 escenaMin_{0.f};
     glm::vec3 escenaMax_{0.f};
     int mallasDibujadas_ = 0;

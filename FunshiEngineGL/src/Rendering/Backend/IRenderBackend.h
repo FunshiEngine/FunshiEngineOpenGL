@@ -313,6 +313,14 @@ public:
     // Handle de la textura de profundidad del target: la que consulta el
     // shader de mallas.
     virtual Handle depthTargetTexture(Handle target) const = 0;
+    // Copia el buffer de profundidad entre dos objetivos del mismo tamano y
+    // tipo (cara < 0: 2D; cara 0..5: cara del cubemap) y deja ligado `destino`
+    // con su viewport listo para dibujar geometria dinamica encima.
+    virtual bool soportaCopiaProfundidad() const { return false; }
+    virtual bool copyDepthTarget(Handle /*origen*/, Handle /*destino*/,
+                                 int /*cara*/ = -1) {
+        return false;
+    }
 
     // Handle como descriptor opaco para la GUI (ImGui::Image): en GL vuelve el
     // GLuint como puntero. La GUI nunca ve el valor concreto, solo lo reenvia
@@ -325,6 +333,11 @@ public:
     virtual void setViewport(int x, int y, int width, int height) = 0;
     // Limpia el framebuffer actual con el fondo dado (color + profundidad).
     virtual void clearScreen(const float color[3]) = 0;
+    // Limpia el framebuffer actual con color RGBA explicito (incluyendo alfa
+    // transparente para hornear impostores en un RenderTarget).
+    virtual void clearScreenRgba(const float color[4]) {
+        clearScreen(color);
+    }
     // Limpia unicamente el buffer de profundidad (pase de primer plano / viewmodel FPS).
     virtual void clearDepth() {}
     // Estado base de un contexto recien creado: depth test y multisample. Se

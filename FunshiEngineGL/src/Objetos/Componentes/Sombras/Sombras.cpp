@@ -43,8 +43,8 @@ constexpr std::uint32_t kVersion = 2;
 
 Sombras::Sombras() = default;
 
-void Sombras::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void Sombras::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
 
     file->write(reinterpret_cast<const char*>(&kMarcaVersion), 1);
     file->write(reinterpret_cast<const char*>(&kVersion), sizeof(kVersion));
@@ -56,8 +56,8 @@ void Sombras::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&distancia), sizeof(float));
 }
 
-void Sombras::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) {
+void Sombras::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) {
         std::cerr << "Sombras: archivo invalido o no abierto para lectura.\n";
         return;
     }

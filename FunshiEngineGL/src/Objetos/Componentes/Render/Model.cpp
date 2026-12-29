@@ -18,6 +18,8 @@
 */
 #include "Model.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -48,6 +50,7 @@ void Model::setPath(string path) {
 
 void Model::cargarMalla() {
     mesh_.reset();
+    meshDinamica_.reset();
     if (std::string(filePath).empty()) return;
 
     try {
@@ -87,24 +90,28 @@ void Model::onLoaded(GameObject& /*owner*/) {
 
 namespace {
 constexpr std::uint32_t kModelMagic = 0x314C444Du; // "MDL1"
-constexpr std::uint32_t kModelVersion = 3u;
+constexpr std::uint32_t kModelVersion = 4u;
 constexpr std::uint32_t kModelMaxRuta = 4096u;
 } // namespace
 
-void Model::serializeComponent(std::ofstream* fileNamePathContentObject) {
-    if (!fileNamePathContentObject || !fileNamePathContentObject->is_open())
+void Model::serializeComponent(std::ostream* fileNamePathContentObject) {
+    if (!flujoSalidaValido(fileNamePathContentObject))
         return;
     const std::string almacenar = EditorConfig::relativizarRuta(filePath);
     const std::uint32_t len = static_cast<std::uint32_t>(almacenar.size());
-    const bool conPrioridad = (prioridadRender_ != 0);
+    const bool conImpostor = (modoImpostor_ != ModoImpostor::Automatico);
+    const bool conPrioridad = (prioridadRender_ != 0) || conImpostor;
     const bool conCapa = (capaDibujo_ != 0u) || conPrioridad;
-    const std::uint32_t version = conPrioridad ? kModelVersion : (conCapa ? 2u : 1u);
+    const std::uint32_t version =
+        conImpostor ? kModelVersion : (conPrioridad ? 3u : (conCapa ? 2u : 1u));
     const std::uint8_t capaByte = capaDibujo_;
     const std::int8_t prioByte = prioridadRender_;
+    const std::uint8_t impostorByte = static_cast<std::uint8_t>(modoImpostor_);
     const std::uint32_t payloadLen =
         static_cast<std::uint32_t>(sizeof(len)) + len +
         (conCapa ? static_cast<std::uint32_t>(sizeof(capaByte)) : 0u) +
-        (conPrioridad ? static_cast<std::uint32_t>(sizeof(prioByte)) : 0u);
+        (conPrioridad ? static_cast<std::uint32_t>(sizeof(prioByte)) : 0u) +
+        (conImpostor ? static_cast<std::uint32_t>(sizeof(impostorByte)) : 0u);
     fileNamePathContentObject->write(
         reinterpret_cast<const char*>(&kModelMagic), sizeof(kModelMagic));
     fileNamePathContentObject->write(
@@ -125,10 +132,14 @@ void Model::serializeComponent(std::ofstream* fileNamePathContentObject) {
         fileNamePathContentObject->write(reinterpret_cast<const char*>(&prioByte),
                                          sizeof(prioByte));
     }
+    if (conImpostor) {
+        fileNamePathContentObject->write(reinterpret_cast<const char*>(&impostorByte),
+                                         sizeof(impostorByte));
+    }
 }
 
-void Model::deserializeComponent(std::ifstream* fileNamePathContentObject) {
-    if (!fileNamePathContentObject || !fileNamePathContentObject->is_open())
+void Model::deserializeComponent(std::istream* fileNamePathContentObject) {
+    if (!flujoEntradaValido(fileNamePathContentObject))
         return;
 
     const std::streampos inicio = fileNamePathContentObject->tellg();
@@ -168,6 +179,7 @@ void Model::deserializeComponent(std::ifstream* fileNamePathContentObject) {
         }
         capaDibujo_ = 0u;
         prioridadRender_ = 0;
+        modoImpostor_ = ModoImpostor::Automatico;
         if (version >= 2u && sizeof(len) + len + sizeof(std::uint8_t) <= payloadLen) {
             std::uint8_t capaByte = 0u;
             fileNamePathContentObject->read(reinterpret_cast<char*>(&capaByte),
@@ -181,6 +193,15 @@ void Model::deserializeComponent(std::ifstream* fileNamePathContentObject) {
                                             sizeof(prioByte));
             if (*fileNamePathContentObject) setPrioridadRender(static_cast<int>(prioByte));
         }
+        if (version >= 4u &&
+            sizeof(len) + len + sizeof(std::uint8_t) + sizeof(std::int8_t) +
+                    sizeof(std::uint8_t) <=
+                payloadLen) {
+            std::uint8_t impostorByte = 0u;
+            fileNamePathContentObject->read(reinterpret_cast<char*>(&impostorByte),
+                                            sizeof(impostorByte));
+            if (*fileNamePathContentObject) setModoImpostor(impostorByte);
+        }
         if (posDatos != std::streampos(-1)) {
             fileNamePathContentObject->seekg(
                 posDatos + static_cast<std::streamoff>(payloadLen));
@@ -190,6 +211,7 @@ void Model::deserializeComponent(std::ifstream* fileNamePathContentObject) {
 
     capaDibujo_ = 0u;
     prioridadRender_ = 0;
+    modoImpostor_ = ModoImpostor::Automatico;
 
     fileNamePathContentObject->clear();
     fileNamePathContentObject->seekg(inicio);
@@ -216,13 +238,83 @@ void Model::deserializeComponent(std::ifstream* fileNamePathContentObject) {
     }
 }
 
+bool Model::habilitarMallaDinamica() {
+    if (meshDinamica_) return true;
+    if (!mesh_) return false;
+    auto copia = std::make_shared<Mesh>(*mesh_);
+    copia->idInstancia = Mesh::generarIdInstancia();
+    copia->revisionGeometria = 1u;
+    meshDinamica_ = std::move(copia);
+    return true;
+}
+
+void Model::asignarMallaDinamica(std::shared_ptr<Mesh> malla) {
+    if (!malla) {
+        meshDinamica_.reset();
+        return;
+    }
+    if (malla->revisionGeometria == 0u) malla->revisionGeometria = 1u;
+    meshDinamica_ = std::move(malla);
+}
+
+std::size_t Model::cantidadVertices() const noexcept {
+    const Mesh* m = getMesh();
+    return m ? m->vertices.size() : 0u;
+}
+
+std::size_t Model::leerVertices(float* salidaXyz, std::size_t maxVertices,
+                                std::size_t* cantidadTotal) const {
+    const Mesh* m = getMesh();
+    if (!m) {
+        if (cantidadTotal) *cantidadTotal = 0u;
+        return 0u;
+    }
+    const std::size_t total = m->vertices.size();
+    if (cantidadTotal) *cantidadTotal = total;
+    if (!salidaXyz || maxVertices == 0u) return 0u;
+    const std::size_t n = std::min(total, maxVertices);
+    for (std::size_t i = 0; i < n; ++i) {
+        salidaXyz[3u * i + 0u] = m->vertices[i].x;
+        salidaXyz[3u * i + 1u] = m->vertices[i].y;
+        salidaXyz[3u * i + 2u] = m->vertices[i].z;
+    }
+    return n;
+}
+
+bool Model::actualizarVerticesDinamicos(const float* xyz,
+                                        std::size_t cantidadVertices,
+                                        bool recalcularNormales) {
+    if (!xyz || cantidadVertices == 0u) return false;
+    if (!meshDinamica_ && !habilitarMallaDinamica()) return false;
+    if (meshDinamica_->vertices.size() != cantidadVertices) return false;
+    for (std::size_t i = 0; i < cantidadVertices * 3u; ++i) {
+        if (!std::isfinite(xyz[i])) return false;
+    }
+    for (std::size_t i = 0; i < cantidadVertices; ++i) {
+        meshDinamica_->vertices[i].x = xyz[3u * i + 0u];
+        meshDinamica_->vertices[i].y = xyz[3u * i + 1u];
+        meshDinamica_->vertices[i].z = xyz[3u * i + 2u];
+    }
+    if (recalcularNormales) {
+        meshDinamica_->computeNormals(false);
+        if (meshDinamica_->hasUvs() && meshDinamica_->hasNormals()) {
+            meshDinamica_->computeTangents();
+        }
+    }
+    ++meshDinamica_->revisionGeometria;
+    if (meshDinamica_->revisionGeometria == 0u) meshDinamica_->revisionGeometria = 1u;
+    return true;
+}
+
 const std::vector<vec3>& Model::getVertices() const {
     // Referencia estable compartida para la colision cuando no hay malla
     // cargada: nunca se devuelve nullptr a los consumidores (MallaCollider).
     static const std::vector<vec3> verticesVacios;
-    return mesh_ ? mesh_->vertices : verticesVacios;
+    const Mesh* m = getMesh();
+    return m ? m->vertices : verticesVacios;
 }
 
 bool Model::getBoundingBox(vec3& outMin, vec3& outMax) const {
-    return mesh_ && mesh_->computeBounds(outMin, outMax);
+    const Mesh* m = getMesh();
+    return m && m->computeBounds(outMin, outMax);
 }

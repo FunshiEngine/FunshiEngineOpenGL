@@ -34,7 +34,7 @@ constexpr std::uint32_t kTagMagicTrailer = 0x31474154u; // "TAG1"
 // Detecta si en una escena v1 legacy los bytes siguientes pertenecen al
 // trailer de tag o al nombre del siguiente componente, evitando consumir su
 // primer byte como campo `espacial`.
-bool siguenBytesDeOtroBloqueLegacy(std::ifstream& file) {
+bool siguenBytesDeOtroBloqueLegacy(std::istream& file) {
     const std::streampos pos = file.tellg();
     if (pos == std::streampos(-1)) return false;
 
@@ -64,8 +64,8 @@ bool siguenBytesDeOtroBloqueLegacy(std::ifstream& file) {
 }
 } // namespace
 
-void AudioSource::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void AudioSource::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     const std::string rutaGuardada = EditorConfig::relativizarRuta(rutaClip);
     const std::uint32_t len = static_cast<std::uint32_t>(rutaGuardada.size());
     const std::uint32_t payloadLen =
@@ -90,8 +90,8 @@ void AudioSource::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&bEsp), sizeof(bEsp));
 }
 
-void AudioSource::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void AudioSource::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
     const std::streampos inicio = file->tellg();
     std::uint32_t magic = 0u;
     file->read(reinterpret_cast<char*>(&magic), sizeof(magic));

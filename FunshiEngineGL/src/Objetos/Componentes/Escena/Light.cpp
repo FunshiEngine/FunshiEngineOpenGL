@@ -30,8 +30,8 @@ constexpr std::uint32_t kLightPayloadV1 =
 
 Light::Light() = default;
 
-void Light::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void Light::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
 
     file->write(reinterpret_cast<const char*>(&kLightMagic), sizeof(kLightMagic));
     file->write(reinterpret_cast<const char*>(&kLightVersion),
@@ -50,8 +50,8 @@ void Light::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&spotCutOff), sizeof(float));
 }
 
-void Light::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) {
+void Light::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) {
         std::cerr << "Error: archivo invalido o no abierto para lectura (Light).\n";
         return;
     }

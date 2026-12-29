@@ -89,11 +89,11 @@ private:
     // mover o rotar un cuerpo estatico desde script).
     bool aabbSucia_ = false;
 
-    void serializeComponent(std::ofstream* fileNamePathContentObject) override;
-    void deserializeComponent(std::ifstream* fileNamePathContentObject) override;
+    void serializeComponent(std::ostream* fileNamePathContentObject) override;
+    void deserializeComponent(std::istream* fileNamePathContentObject) override;
     // Lee el estado del cuerpo del archivo; el hook crea despues el cuerpo
     // fisico con esos datos.
-    void leerEstado(std::ifstream* fileNamePathContentObject);
+    void leerEstado(std::istream* fileNamePathContentObject);
     // Empuja friccion, freeze y gravedad a la instancia Bullet actual.
     void aplicarPropiedades();
 

@@ -39,8 +39,8 @@ constexpr std::uint32_t kColorVersion = 1u;
 constexpr std::uint32_t kColorPayloadV1 = 3u * sizeof(float);
 } // namespace
 
-void Color::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void Color::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(reinterpret_cast<const char*>(&kColorMagic), sizeof(kColorMagic));
     file->write(reinterpret_cast<const char*>(&kColorVersion),
                 sizeof(kColorVersion));
@@ -50,8 +50,8 @@ void Color::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(rgb), sizeof(rgb));
 }
 
-void Color::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) {
+void Color::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) {
         std::cerr << "Error: archivo invalido o no abierto para lectura.\n";
         return;
     }

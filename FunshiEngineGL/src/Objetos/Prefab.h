@@ -20,9 +20,11 @@
 #define PREFAB_H
 
 #include <string>
+#include <utility>
 #include <vector>
 #include <memory>
 
+class AssetManager;
 class GameObject;
 class SceneRegistry;
 class EditorController;
@@ -55,6 +57,14 @@ public:
     // escena). Devuelve la raiz de la instancia creada (con IDs nuevos).
     // Los tags y nombres se conservan; los IDs se reasignan.
     GameObject* instanciar(EditorController* editor, GameObject* padre = nullptr);
+
+    // Deserializa el subarbol completo del prefab en memoria SIN insertarlo
+    // todavia en la escena (preorden: padre antes que sus hijos). Lo usan
+    // tanto instanciar() (en editor) como serviciosInstanciarPrefab() (en Play,
+    // encolando en altasPendientes_ para no mutar la escena durante onUpdate).
+    std::vector<std::pair<std::unique_ptr<GameObject>, GameObject*>>
+    deserializarNodos(GameObject* padre = nullptr,
+                      AssetManager* assets = nullptr) const;
 
     const std::string& getNombre() const noexcept { return nombre_; }
     const std::string& getRutaArchivo() const noexcept { return rutaArchivo_; }

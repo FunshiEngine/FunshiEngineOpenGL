@@ -31,8 +31,10 @@
 // Patron de autoria (ver Skills): CHECK definido en este archivo, sin
 // dependencias de GUI, y salida final "OK/FALLOS: N comprobaciones".
 
+#include <cmath>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -181,11 +183,53 @@ void resolvedorDeMateriales() {
           "un objeto nulo no devuelve material");
 }
 
+void materialV5TransparenciaYShaderEnMemoria() {
+    Material original;
+    CHECK(std::fabs(original.getOpacidad() - 1.0f) < 1e-5f,
+          "Material nuevo arranca con opacidad 1.0");
+    CHECK(original.modoTransparencia() == IMaterial::ModoTransparencia::Opaco,
+          "Material nuevo arranca en modo Opaco");
+    CHECK(!original.hasCustomShader(), "Material nuevo no tiene shader custom");
+
+    original.setOpacidad(0.45f);
+    original.setDiffuse(0.1f, 0.6f, 0.9f);
+    CHECK(std::fabs(original.getOpacidad() - 0.45f) < 1e-5f,
+          "setDiffuse(r,g,b) conserva el canal alfa / opacidad");
+    original.setModoTransparencia(IMaterial::ModoTransparencia::RecorteAlfa);
+    original.setUmbralRecorteAlfa(0.3f);
+    original.setShaderFragmentPath("Shaders/agua.frag");
+    original.setShaderVertexPath("Shaders/agua.vert");
+    CHECK(original.hasCustomShader(), "hasCustomShader detecta rutas asignadas");
+
+    std::stringstream ss(std::ios::in | std::ios::out | std::ios::binary);
+    original.saveComponent(&ss);
+
+    Material leido;
+    ss.seekg(0);
+    leido.loadComponent(&ss);
+
+    CHECK(std::fabs(leido.getDiffuse()[0] - 0.1f) < 1e-4f &&
+              std::fabs(leido.getDiffuse()[1] - 0.6f) < 1e-4f &&
+              std::fabs(leido.getDiffuse()[2] - 0.9f) < 1e-4f,
+          "round-trip v5 en memoria conserva RGB difuso");
+    CHECK(std::fabs(leido.getOpacidad() - 0.45f) < 1e-4f,
+          "round-trip v5 en memoria conserva opacidad");
+    CHECK(leido.modoTransparencia() == IMaterial::ModoTransparencia::RecorteAlfa,
+          "round-trip v5 en memoria conserva modoTransparencia");
+    CHECK(std::fabs(leido.umbralRecorteAlfa() - 0.3f) < 1e-4f,
+          "round-trip v5 en memoria conserva umbralRecorteAlfa");
+    CHECK(leido.getShaderFragmentPath().find("agua.frag") != std::string::npos,
+          "round-trip v5 en memoria conserva shaderFragmentPath");
+    CHECK(leido.getShaderVertexPath().find("agua.vert") != std::string::npos,
+          "round-trip v5 en memoria conserva shaderVertexPath");
+}
+
 int main() {
     gestionDeRegiones();
     sincronizarConElModelo();
     roundTripBinario();
     resolvedorDeMateriales();
+    materialV5TransparenciaYShaderEnMemoria();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

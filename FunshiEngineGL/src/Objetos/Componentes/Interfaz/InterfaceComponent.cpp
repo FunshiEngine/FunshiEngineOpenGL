@@ -37,8 +37,8 @@ constexpr std::size_t COTA_NOMBRE_VIEJO = 256;
 
 } // namespace
 
-void InterfaceComponent::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void InterfaceComponent::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
 
     const std::size_t marca = MARCA_INTERFAZ;
     file->write(reinterpret_cast<const char*>(&marca), sizeof(marca));
@@ -66,8 +66,8 @@ void InterfaceComponent::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&z), sizeof(float));
 }
 
-void InterfaceComponent::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void InterfaceComponent::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
 
     // El primer size_t decide el formato. El nuevo lleva la marca; el viejo
     // empezaba directo con el largo del nombre de la interfaz.

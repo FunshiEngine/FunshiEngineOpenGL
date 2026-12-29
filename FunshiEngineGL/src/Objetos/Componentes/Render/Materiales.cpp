@@ -94,7 +94,7 @@ int Materiales::sincronizarCon(const std::vector<std::string>& nombres) {
     return anadidas;
 }
 
-void Materiales::escribirRegion(std::ofstream* file, const Region& region) {
+void Materiales::escribirRegion(std::ostream* file, const Region& region) {
     const std::uint32_t largo = static_cast<std::uint32_t>(region.nombre.size());
     file->write(reinterpret_cast<const char*>(&largo), sizeof(largo));
     file->write(region.nombre.data(),
@@ -109,7 +109,7 @@ void Materiales::escribirRegion(std::ofstream* file, const Region& region) {
     }
 }
 
-void Materiales::leerRegion(std::ifstream* file, Region& region) {
+void Materiales::leerRegion(std::istream* file, Region& region) {
     std::uint32_t largo = 0;
     file->read(reinterpret_cast<char*>(&largo), sizeof(largo));
     if (file->gcount() != static_cast<std::streamsize>(sizeof(largo))) return;
@@ -126,8 +126,8 @@ void Materiales::leerRegion(std::ifstream* file, Region& region) {
     region.material->loadComponent(file);
 }
 
-void Materiales::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void Materiales::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(kMaterialesMagic, sizeof(kMaterialesMagic));
     const std::uint32_t cantidad = static_cast<std::uint32_t>(regiones_.size());
     file->write(reinterpret_cast<const char*>(&cantidad), sizeof(cantidad));
@@ -136,8 +136,8 @@ void Materiales::serializeComponent(std::ofstream* file) {
     }
 }
 
-void Materiales::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) {
+void Materiales::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) {
         std::cerr << "Error: archivo invalido o no abierto para lectura "
                      "(Materiales).\n";
         return;

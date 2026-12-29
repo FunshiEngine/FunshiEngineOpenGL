@@ -225,18 +225,20 @@ void escribirArbol(GameObject* obj, std::ofstream& out) {
     }
 }
 
-GameObject* leerArbol(std::ifstream& in, EditorController* editor,
-                      GameObject* padre, std::uint32_t versionPrefab) {
+bool leerArbolDiferido(
+    std::ifstream& in, GameObject* padre, std::uint32_t versionPrefab,
+    AssetManager* assets,
+    std::vector<std::pair<std::unique_ptr<GameObject>, GameObject*>>& salida) {
     // Leer propiedades del GameObject (state, id, tam, inputName, tag, NAM1)
     GameObjectProps props = leerGameObjectProps(in, versionPrefab);
-    if (!in) return nullptr;
+    if (!in) return false;
 
-    // Leer número de componentes
+    // Leer numero de componentes
     std::uint32_t numComp = 0;
     in.read(reinterpret_cast<char*>(&numComp), sizeof(numComp));
-    if (!in) return nullptr;
+    if (!in) return false;
 
-    // Crear el objeto base
+    // Crear el objeto base sin insertarlo todavia en SceneRegistry
     auto obj = std::make_unique<SimpleObject>();
     GameObject* crudo = obj.get();
 
@@ -251,41 +253,41 @@ GameObject* leerArbol(std::ifstream& in, EditorController* editor,
 
     // Leer componentes
     for (std::uint32_t i = 0; i < numComp; ++i) {
-        // Leer nombre de tipo (length + string)
         std::uint32_t length = 0;
         in.read(reinterpret_cast<char*>(&length), sizeof(length));
         if (!in || length == 0 || length > 256) {
-            return nullptr;
+            return false;
         }
         std::string typeName(length, '\0');
         in.read(&typeName[0], static_cast<std::streamsize>(length));
-        if (!in) return nullptr;
+        if (!in) return false;
 
-        // El nombre persistido puede venir con el prefijo de class-key o con
-        // el namespace (un build de Windows escribe "class Transform"); se
-        // normaliza al nombre simple con el que esta registrado el tipo.
         const std::string tipoSimple = nombreSimpleTipo(typeName);
         std::uint32_t payloadLen = 0u;
         std::streampos posInicio(-1);
         if (versionPrefab >= 2u) {
             in.read(reinterpret_cast<char*>(&payloadLen), sizeof(payloadLen));
-            if (!in || payloadLen > PREFAB_MAX_PAYLOAD) return nullptr;
+            if (!in || payloadLen > PREFAB_MAX_PAYLOAD) return false;
             posInicio = in.tellg();
         }
-
-        std::unique_ptr<Component> comp = nullptr;
 
         if (tipoSimple == "Transform") {
             if (Transform* t = crudo->getComponent<Transform>()) {
                 t->loadComponent(&in);
+                if (in) t->onLoaded(*crudo);
             }
         } else {
-            comp = ComponentFactory::create(tipoSimple, *crudo);
+            std::unique_ptr<Component> comp =
+                ComponentFactory::create(tipoSimple, *crudo);
             if (comp) {
+                if (Model* m = dynamic_cast<Model*>(comp.get()); m && assets) {
+                    m->setAssetManager(assets);
+                }
                 comp->loadComponent(&in);
+                if (in) comp->onLoaded(*crudo);
                 crudo->addComponent(std::move(comp));
             } else if (versionPrefab < 2u) {
-                return nullptr;
+                return false;
             }
         }
         if (versionPrefab >= 2u && posInicio != std::streampos(-1)) {
@@ -294,17 +296,15 @@ GameObject* leerArbol(std::ifstream& in, EditorController* editor,
         }
     }
 
-    // Insertar en la escena
-    GameObject* insertado = editor->createGameObject(std::move(obj), padre);
-    if (!insertado) return nullptr;
+    salida.emplace_back(std::move(obj), padre);
 
-    // Leer hijos recursivamente
+    // Leer hijos recursivamente (padre = crudo, en preorden)
     std::uint32_t numHijos = 0;
     in.read(reinterpret_cast<char*>(&numHijos), sizeof(numHijos));
     for (std::uint32_t i = 0; i < numHijos; ++i) {
-        leerArbol(in, editor, insertado, versionPrefab);
+        leerArbolDiferido(in, crudo, versionPrefab, assets, salida);
     }
-    return insertado;
+    return true;
 }
 } // namespace
 
@@ -336,20 +336,41 @@ bool Prefab::guardarDesdeObjeto(GameObject* raiz, EditorController* editor) {
     return static_cast<bool>(out);
 }
 
-GameObject* Prefab::instanciar(EditorController* editor, GameObject* padre) {
-    if (!editor) return nullptr;
-    if (!existeArchivo()) return nullptr;
-    
+std::vector<std::pair<std::unique_ptr<GameObject>, GameObject*>>
+Prefab::deserializarNodos(GameObject* padre, AssetManager* assets) const {
+    std::vector<std::pair<std::unique_ptr<GameObject>, GameObject*>> salida;
+    if (!existeArchivo()) return salida;
+
     std::ifstream in(rutaArchivo_, std::ios::binary);
-    if (!in) return nullptr;
-    
+    if (!in) return salida;
+
     std::uint32_t magic = 0, version = 0;
     in.read(reinterpret_cast<char*>(&magic), sizeof(magic));
     in.read(reinterpret_cast<char*>(&version), sizeof(version));
     if (magic != PREFAB_MAGIC || version < 1u || version > PREFAB_VERSION)
-        return nullptr;
+        return salida;
 
-    return leerArbol(in, editor, padre, version);
+    if (!leerArbolDiferido(in, padre, version, assets, salida)) {
+        salida.clear();
+    }
+    return salida;
+}
+
+GameObject* Prefab::instanciar(EditorController* editor, GameObject* padre) {
+    if (!editor) return nullptr;
+    auto nodos = deserializarNodos(padre, editor->getAssetManager());
+    if (nodos.empty()) return nullptr;
+
+    GameObject* raiz = nullptr;
+    for (auto& nodo : nodos) {
+        GameObject* insertado =
+            editor->createGameObject(std::move(nodo.first), nodo.second);
+        if (!insertado) continue;
+        if (!raiz) raiz = insertado;
+        if (insertado->getComponent<RigidBody>())
+            editor->refreshRigidBody(insertado);
+    }
+    return raiz;
 }
 
 bool Prefab::existeArchivo() const noexcept {

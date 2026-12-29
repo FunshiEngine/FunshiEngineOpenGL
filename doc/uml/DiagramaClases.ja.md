@@ -143,12 +143,12 @@ classDiagram
     class ObjetoEscena
     class Component {
         <<abstract>>
-        +saveComponent(file)
-        +loadComponent(file)
+        +saveComponent(stream: ostream*)
+        +loadComponent(stream: istream*)
         +onLoaded(owner)
         +onUpdate(owner, dt)
-        #serializeComponent(file)*
-        #deserializeComponent(file)*
+        #serializeComponent(stream: ostream*)*
+        #deserializeComponent(stream: istream*)*
     }
     class CatalogoComponentes {
         <<singleton>>
@@ -163,6 +163,7 @@ classDiagram
     }
     class Prefab {
         +guardarDesdeObjeto(raiz, editor) bool
+        +deserializarNodos(padre, assets) vector
         +instanciar(editor, padre) GameObject*
         +validarArchivo(ruta) bool
     }
@@ -199,6 +200,11 @@ classDiagram
     class IMaterial {
         <<interface>>
         +esDobleCara() bool
+        +modoTransparencia() ModoTransparencia
+        +umbralRecorteAlfa() float
+        +getShaderFragmentPath() string
+        +getShaderVertexPath() string
+        +hasCustomShader() bool
     }
     class IResolutorMateriales {
         <<interface>>
@@ -416,6 +422,8 @@ classDiagram
         +createRenderTarget(w, h) Handle
         +createDepthTarget(res) Handle
         +createDepthTargetCubo(res) Handle
+        +clearScreenRgba(color)
+        +copyDepthTarget(origen, destino, cara) bool
         +iniciarLecturaColor(target, w, h)
         +tomarLecturaColor(out, w, h) bool
         +drawFullscreenTriangle()
@@ -442,6 +450,7 @@ classDiagram
         -backend_: IRenderBackend&
         -meshRenderer_: unique_ptr~MeshRenderer~
         -lotesEstaticos_: CacheLotesEstaticos
+        -impostorRenderer_: ImpostorRenderer
         -grillaRenderer_: GrillaRenderer
         -pasadaSombras_: unique_ptr~PasadaSombras~
         -terrenoRenderer_: TerrenoRenderer
@@ -456,12 +465,26 @@ classDiagram
     }
     class MeshRenderer {
         -gpu_: unordered_map~uint64_t, MeshGPU~
+        -revisionesGpu_: unordered_map~uint64_t, uint64_t~
+        -shadersMaterial_: CacheShadersMaterial
         -nivelesGpu_: unordered_map
         -clusteresGpu_: unordered_map
         +intentarRenderMesh(...) bool
         +renderMeshInstanciada(...) bool
         +intentarRenderSombra(...) bool
+        +intentarRenderHornearImpostor(...) bool
         +descartarMallaGpu(idInstancia)
+    }
+    class CacheShadersMaterial {
+        -entradas_: unordered_map~string, Entrada~
+        +obtener(rutaVert, rutaFrag) shared_ptr~ShaderProgram~
+        +ultimoError(rutaVert, rutaFrag) string
+        +limpiar()
+    }
+    class ImpostorRenderer {
+        -cache_: unordered_map~ClaveImpostor, AtlasGpu~
+        +dibujarLote(instancias, ctx, meshRenderer, fallidos) Resultado
+        +limpiar()
     }
     class CacheLotesEstaticos {
         -entradas_: unordered_map~ClaveLoteEstatico, Entrada~
@@ -477,6 +500,8 @@ classDiagram
     class PasadaSombras {
         -mapas_: MapaSombras
         -cache_: CacheSombras
+        -mapasEstaticos_: MapaSombras
+        -cacheEstaticas_: CacheSombras
         +ejecutar(...)
     }
     class TerrenoRenderer {
@@ -498,6 +523,8 @@ classDiagram
         +global() Estadisticas&
         +registrarDibujo(llamadas, tris)
         +registrarLoteEstatico(objetos)
+        +registrarImpostores(dib, horn)
+        +registrarMapaSombraEstaticoReutilizado(n)
         +registrarClusteres(dib, desc)
         +cerrarCuadro(ms)
     }
@@ -507,10 +534,12 @@ classDiagram
     SceneRenderer --> IRenderBackend
     SceneRenderer *-- MeshRenderer
     SceneRenderer *-- CacheLotesEstaticos
+    SceneRenderer *-- ImpostorRenderer
     SceneRenderer *-- PasadaSombras
     SceneRenderer *-- OclusionHiZ
     SceneRenderer *-- TerrenoRenderer
     SceneRenderer *-- PasadaEfectos
+    MeshRenderer *-- CacheShadersMaterial
     MeshRenderer --> GestorShaders
     SceneRenderer ..> LightSystem
     SceneRenderer ..> Estadisticas
@@ -543,6 +572,7 @@ classDiagram
     class Mesh {
         <<struct>>
         +idInstancia: uint64_t
+        +revisionGeometria: uint64_t
         +vertices: vector~vec3~
         +normals: vector~vec3~
         +uvs: vector~vec2~

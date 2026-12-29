@@ -287,6 +287,48 @@ public:
         return res;
     }
 
+    // --- Helpers v19 (runtime v45): material dinamico, shader por material y vertices ---
+    bool materialFijarOpacidad(GameObject* objeto, float opacidad) const {
+        return api && api->version >= 19 && api->materialFijarOpacidad &&
+               api->materialFijarOpacidad(objeto, opacidad);
+    }
+    bool materialFijarModoTransparencia(GameObject* objeto, int modo,
+                                        float umbralRecorte = 0.5f) const {
+        return api && api->version >= 19 && api->materialFijarModoTransparencia &&
+               api->materialFijarModoTransparencia(objeto, modo, umbralRecorte);
+    }
+    bool materialFijarUvOffset(GameObject* objeto, float u, float v) const {
+        return api && api->version >= 19 && api->materialFijarUvOffset &&
+               api->materialFijarUvOffset(objeto, u, v);
+    }
+    bool materialFijarUvScale(GameObject* objeto, float u, float v) const {
+        return api && api->version >= 19 && api->materialFijarUvScale &&
+               api->materialFijarUvScale(objeto, u, v);
+    }
+    bool materialFijarShader(GameObject* objeto, const char* rutaFragment,
+                             const char* rutaVertex = nullptr) const {
+        return api && api->version >= 19 && api->materialFijarShader &&
+               api->materialFijarShader(objeto, rutaFragment, rutaVertex);
+    }
+    int modeloCantidadVertices(const GameObject* objeto) const {
+        return (api && api->version >= 19 && api->modeloCantidadVertices)
+                   ? api->modeloCantidadVertices(objeto)
+                   : 0;
+    }
+    int modeloLeerVertices(const GameObject* objeto, float* outXyz,
+                           int maxVertices) const {
+        return (api && api->version >= 19 && api->modeloLeerVertices)
+                   ? api->modeloLeerVertices(objeto, outXyz, maxVertices)
+                   : 0;
+    }
+    bool modeloActualizarVertices(GameObject* objeto, const float* xyz,
+                                  int cantidadVertices,
+                                  bool recalcularNormales = true) const {
+        return api && api->version >= 19 && api->modeloActualizarVertices &&
+               api->modeloActualizarVertices(objeto, xyz, cantidadVertices,
+                                             recalcularNormales);
+    }
+
     // Campos editables (SerializeField). Los scripts que usan las macros
     // REFLECT_* la implementan automaticamente; sin reflexion devuelve vacio.
     virtual std::vector<ReflejoScripts::DefCampo> camposReflejados() const {

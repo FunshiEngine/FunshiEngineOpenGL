@@ -33,7 +33,7 @@ const std::size_t kMaxSpritePathLength = 4096;
 const char kSpriteMagicV1[4] = {'F', 'S', 'p', '1'};
 const char kSpriteMagicV2[4] = {'F', 'S', 'p', '2'};
 
-void escribirPath(std::ofstream* file, const std::string& path) {
+void escribirPath(std::ostream* file, const std::string& path) {
     const std::uint32_t len = static_cast<std::uint32_t>(path.size());
     file->write(reinterpret_cast<const char*>(&len), sizeof(len));
     file->write(path.data(), static_cast<std::streamsize>(len));
@@ -42,7 +42,7 @@ void escribirPath(std::ofstream* file, const std::string& path) {
 // Lee el path relativo guardado y lo absolutiza contra la raiz de assets actual
 // (simetrico a EditorConfig::relativizarRuta al guardar). Un path por encima de
 // la cota se omite entero para no desalinear el stream.
-void leerPath(std::ifstream* file, std::string& path) {
+void leerPath(std::istream* file, std::string& path) {
     std::uint32_t len = 0;
     file->read(reinterpret_cast<char*>(&len), sizeof(len));
     if (len > kMaxSpritePathLength) {
@@ -72,8 +72,8 @@ void SpriteRenderer::setUvRect(float u0, float v0, float u1, float v1) {
     uvRect_[0] = u0; uvRect_[1] = v0; uvRect_[2] = u1; uvRect_[3] = v1;
 }
 
-void SpriteRenderer::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void SpriteRenderer::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(kSpriteMagicV2, sizeof(kSpriteMagicV2));
     file->write(reinterpret_cast<const char*>(tint_), sizeof(tint_));
     file->write(reinterpret_cast<const char*>(tamano_), sizeof(tamano_));
@@ -88,8 +88,8 @@ void SpriteRenderer::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&flags), sizeof(flags));
 }
 
-void SpriteRenderer::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void SpriteRenderer::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
 
     char magic[4] = {};
     file->read(magic, sizeof(magic));

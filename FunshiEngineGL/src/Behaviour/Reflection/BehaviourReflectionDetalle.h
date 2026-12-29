@@ -29,7 +29,7 @@ namespace ReflejoScripts {
 
 namespace {
 
-void escribirTag(std::ofstream& out, TagTipo tag) {
+void escribirTag(std::ostream& out, TagTipo tag) {
     const uint8_t byte = static_cast<uint8_t>(tag);
     out.write(reinterpret_cast<const char*>(&byte), sizeof(byte));
 }

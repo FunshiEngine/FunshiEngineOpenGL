@@ -19,6 +19,7 @@
 #ifndef IMATERIAL_H
 #define IMATERIAL_H
 
+#include <cstdint>
 #include <string>
 
 // Vista de solo lectura de un material: los colores del modelo de iluminacion
@@ -63,6 +64,36 @@ public:
     // Doble cara: el material no descarta sus caras traseras aunque el
     // proyecto tenga prendido ese descarte. Falso por defecto.
     virtual bool esDobleCara() const { return false; }
+
+    // Modo de transparencia de la superficie:
+    //   Opaco:        no usa el canal alpha de la textura difusa.
+    //   RecorteAlfa:  usa diffuse.a * diffuseTex.a con discard bajo el umbral
+    //                 (pasada opaca, escribe profundidad y permite instanciado).
+    //   Transparente: usa diffuse.a * diffuseTex.a con mezcla alfa (ordenado
+    //                 atras->adelante, sin escritura de profundidad).
+    enum class ModoTransparencia : std::uint8_t {
+        Opaco = 0,
+        RecorteAlfa = 1,
+        Transparente = 2,
+    };
+    virtual ModoTransparencia modoTransparencia() const {
+        return ModoTransparencia::Opaco;
+    }
+    virtual float umbralRecorteAlfa() const { return 0.5f; }
+
+    // Shaders personalizados opcionales del material (.frag y .vert opcional).
+    // Vacio = usa el shader estandar "malla" del motor.
+    virtual const std::string& getShaderFragmentPath() const {
+        static const std::string kVacio;
+        return kVacio;
+    }
+    virtual const std::string& getShaderVertexPath() const {
+        static const std::string kVacio;
+        return kVacio;
+    }
+    virtual bool hasCustomShader() const {
+        return !getShaderFragmentPath().empty() || !getShaderVertexPath().empty();
+    }
 };
 
 #endif // IMATERIAL_H

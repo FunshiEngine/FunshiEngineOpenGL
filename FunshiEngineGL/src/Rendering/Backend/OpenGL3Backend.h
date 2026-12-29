@@ -123,10 +123,13 @@ public:
     void destroyDepthTarget(Handle target) override;
     void bindDepthTarget(Handle target) override;
     Handle depthTargetTexture(Handle target) const override;
+    bool soportaCopiaProfundidad() const override;
+    bool copyDepthTarget(Handle origen, Handle destino, int cara = -1) override;
 
     // --- Estado de la pasada y del framebuffer ---
     void setViewport(int x, int y, int width, int height) override;
     void clearScreen(const float color[3]) override;
+    void clearScreenRgba(const float color[4]) override;
     void clearDepth() override;
     void applyBaseState() override;
     void setClearColor(const float color[3]) override;

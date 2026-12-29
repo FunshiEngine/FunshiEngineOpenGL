@@ -34,7 +34,8 @@
 namespace {
 
 bool objetoEstaticoElegibleParaLote(GameObject* obj, const Mesh* malla) {
-    if (!obj || !malla || malla->isEmpty() || !malla->hasNormals() || malla->hasSkinning()) {
+    if (!obj || !malla || malla->isEmpty() || !malla->hasNormals() || malla->hasSkinning() ||
+        malla->revisionGeometria > 0u) {
         return false;
     }
     if (malla->indices.size() / 3 > Rendering::CacheLotesEstaticos::kMaxTriangulosPieza) {
@@ -187,13 +188,61 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
 
     std::vector<MallaPendiente> primerPlano;
     std::vector<MallaPendiente> overlay3D;
+    std::vector<Rendering::ImpostorRenderer::InstanciaPendiente> impostoresPendientes;
     pendientesPrimerPlano_ = meshRenderer_ ? &primerPlano : nullptr;
     pendientesOverlay3D_ = meshRenderer_ ? &overlay3D : nullptr;
+    impostoresPendientes_ =
+        (meshRenderer_ && impostorRenderer_.disponible()) ? &impostoresPendientes : nullptr;
 
     const bool instanciar = cfg.instanciado && meshRenderer_ && backend_.soportaInstanciado();
     const bool loteEstatico = cfg.loteEstatico && meshRenderer_;
+    bool impostoresFlushed = false;
+    auto dibujarImpostores = [&]() {
+        if (impostoresFlushed || !meshRenderer_ || impostoresPendientes.empty()) return;
+        impostoresFlushed = true;
+        const auto& calidad = ConfigRendimiento::actual().calidad;
+        Rendering::ImpostorRenderer::ContextoPasada ctxImp;
+        ctxImp.view = view;
+        ctxImp.projection = projection;
+        ctxImp.camaraMundo = descarte.camara();
+        ctxImp.destinoRestaurar = destinoActual_;
+        ctxImp.viewportAncho = anchoPx;
+        ctxImp.viewportAlto = altoPx;
+        ctxImp.instanciar = instanciar;
+        ctxImp.wireframeActivo = wireframePasada_;
+        ctxImp.resolucion = calidad.resolucionImpostor;
+        ctxImp.vistas = calidad.vistasImpostor;
+
+        std::vector<std::size_t> fallidos;
+        const auto res = impostorRenderer_.dibujarLote(impostoresPendientes, ctxImp,
+                                                       *meshRenderer_, &fallidos);
+        if (res.impostoresDibujados > 0 || res.impostoresHorneados > 0) {
+            Rendering::Estadisticas::global().registrarImpostores(
+                res.impostoresDibujados, res.impostoresHorneados);
+            Rendering::Estadisticas::global().registrarObjetoDibujado(
+                res.impostoresDibujados);
+        }
+        // Respaldo: cualquier objeto cuyo impostor no pudo hornearse/dibujarse
+        // cae a su malla 3D normal para que nunca desaparezca de la escena.
+        for (std::size_t idx : fallidos) {
+            if (idx >= impostoresPendientes.size()) continue;
+            const auto& inst = impostoresPendientes[idx];
+            if (meshRenderer_->intentarRenderMesh(inst.objeto, inst.malla, inst.modelo,
+                                                  view, projection, ctx.deltaTime,
+                                                  inst.distanciaLejana, 0)) {
+                Rendering::Estadisticas::global().registrarObjetoDibujado();
+            }
+        }
+    };
+
     if ((!cfg.ordenarObjetos && !instanciar && !loteEstatico) || !meshRenderer_) {
-        recorrer(true, true);
+        if (meshRenderer_) {
+            recorrer(true, false);
+            dibujarImpostores();
+            recorrer(false, true);
+        } else {
+            recorrer(true, true);
+        }
     } else {
         // Se juntan las mallas visibles del cuadro. Con el orden prendido se
         // ordenan (opacos cerca primero y por material, transparentes al
@@ -412,8 +461,12 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
 
         std::vector<float> modelos;
         for (const std::vector<std::size_t>& grupo : grupos) {
-            // Los transparentes no tapan: la profundidad se captura antes.
-            if (transparente[orden[grupo.front()]]) capturar();
+            // Los impostores son opacos (recorte por alfa): se dibujan antes de
+            // capturar profundidad Hi-Z y antes de los objetos transparentes.
+            if (transparente[orden[grupo.front()]]) {
+                dibujarImpostores();
+                capturar();
+            }
             const std::size_t idxPrimero = orden[grupo.front()];
             const MallaPendiente& primero = pendientes[idxPrimero];
             if (grupo.size() == 1) {
@@ -439,12 +492,14 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
             for (std::size_t n = 0; n < grupo.size(); ++n)
                 Rendering::Estadisticas::global().registrarObjetoDibujado();
         }
+        dibujarImpostores();
         capturar();
         // La piramide sigue valida mientras se dibuja (los clusteres la
         // usan); se cierra al terminar las mallas.
         if (oclusion_) oclusion_->terminarPasada();
         recorrer(false, true);
     }
+    impostoresPendientes_ = nullptr;
     pendientesPrimerPlano_ = nullptr;
     pendientesOverlay3D_ = nullptr;
     if ((!primerPlano.empty() || !overlay3D.empty()) && meshRenderer_) {
@@ -489,17 +544,19 @@ bool SceneRenderer::cajaMalla(const Mesh* malla, const float modelo[16], glm::ve
                               glm::vec3& maximo) {
     // Con huesos la caja de la malla en reposo no vale.
     if (!malla || malla->hasSkinning()) return false;
-    const auto clave = std::make_pair(malla, malla->vertices.size());
-    auto it = limitesMalla_.find(clave);
-    if (it == limitesMalla_.end()) {
+    auto it = limitesMalla_.find(malla);
+    if (it == limitesMalla_.end() || it->second.vertices != malla->vertices.size() ||
+        it->second.revision != malla->revisionGeometria) {
         ::vec3 mn, mx;
         if (!malla->computeBounds(mn, mx)) return false;
-        it = limitesMalla_
-                 .emplace(clave, std::make_pair(glm::vec3(mn.x, mn.y, mn.z),
-                                                glm::vec3(mx.x, mx.y, mx.z)))
-                 .first;
+        CajaCacheMalla entrada;
+        entrada.vertices = malla->vertices.size();
+        entrada.revision = malla->revisionGeometria;
+        entrada.minimo = glm::vec3(mn.x, mn.y, mn.z);
+        entrada.maximo = glm::vec3(mx.x, mx.y, mx.z);
+        it = limitesMalla_.insert_or_assign(malla, entrada).first;
     }
-    Rendering::cajaEnMundo(glm::make_mat4(modelo), it->second.first, it->second.second,
+    Rendering::cajaEnMundo(glm::make_mat4(modelo), it->second.minimo, it->second.maximo,
                            minimo, maximo);
     return true;
 }
@@ -553,53 +610,88 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
                 const float lejana =
                     conCaja && descarte_ ? Rendering::distanciaMasLejana(camara, minimo, maximo)
                                          : -1.0f;
-                // Nivel de detalle por tamano en pantalla (solo para mallas que
-                // superan el umbral de LOD; el seleccionado y capas de primer
-                // plano/overlay van siempre completos).
-                int nivel = 0;
+                // Optimizacion opcional por impostor 3D (cartel ortografico con
+                // mapa de normales horneado sin Blender).
                 const auto& calidad = ConfigRendimiento::actual().calidad;
-                if (!fueraDeMundo && calidad.lod && calidad.lodAutomatico && conCaja &&
-                    descarte_ && object != ctx.selectedObject &&
-                    dibujo.malla->indices.size() / 3 >= Rendering::kTriangulosMinimosLod) {
-                    nivel = Rendering::elegirNivelDetalle(
-                        descarte_->fraccionPantalla(minimo, maximo), calidad.sesgoLod,
-                        Rendering::kMaxNivelesDetalle);
+                const Model::ModoImpostor modoImpostor = modeloComp->modoImpostor();
+                bool enviadoAImpostor = false;
+                if (impostoresPendientes_ && !fueraDeMundo && conCaja &&
+                    (calidad.impostores || modoImpostor == Model::ModoImpostor::Siempre)) {
+                    Rendering::ContextoDecisionImpostor dec;
+                    dec.habilitadoGlobal = calidad.impostores;
+                    dec.fraccionUmbral = calidad.fraccionImpostor;
+                    dec.modoObjeto =
+                        static_cast<Rendering::ModoImpostorRegla>(modoImpostor);
+                    dec.tieneSkinning =
+                        dibujo.malla->hasSkinning() || dibujo.malla->revisionGeometria > 0u;
+                    dec.esTransparente =
+                        meshRenderer_->esTransparente(object, dibujo.malla);
+                    dec.fueraDeMundo = fueraDeMundo;
+                    dec.seleccionado = (object == ctx.selectedObject);
+                    dec.triangulos = dibujo.malla->indices.size() / 3;
+                    dec.fraccionPantalla =
+                        descarte_ ? descarte_->fraccionPantalla(minimo, maximo) : 1.0f;
+                    if (Rendering::debeUsarImpostor(dec)) {
+                        Rendering::ImpostorRenderer::InstanciaPendiente imp;
+                        imp.objeto = object;
+                        imp.malla = dibujo.malla;
+                        imp.firmaMaterial =
+                            meshRenderer_->firmaMateriales(object, dibujo.malla);
+                        std::copy(dibujo.modelo, dibujo.modelo + 16, imp.modelo);
+                        imp.distanciaLejana = lejana;
+                        impostoresPendientes_->push_back(imp);
+                        enviadoAImpostor = true;
+                    }
                 }
-                if (capa == 1u && pendientesPrimerPlano_) {
-                    MallaPendiente p;
-                    p.objeto = object;
-                    p.malla = dibujo.malla;
-                    std::copy(dibujo.modelo, dibujo.modelo + 16, p.modelo);
-                    p.distanciaLejana = -1.0f;
-                    p.distanciaCentro = 0.0f;
-                    p.nivelDetalle = 0;
-                    pendientesPrimerPlano_->push_back(p);
-                } else if (capa >= 2u && pendientesOverlay3D_) {
-                    MallaPendiente p;
-                    p.objeto = object;
-                    p.malla = dibujo.malla;
-                    std::copy(dibujo.modelo, dibujo.modelo + 16, p.modelo);
-                    p.distanciaLejana = -1.0f;
-                    p.distanciaCentro = 0.0f;
-                    p.nivelDetalle = 0;
-                    pendientesOverlay3D_->push_back(p);
-                } else if (pendientes_) {
-                    MallaPendiente p;
-                    p.objeto = object;
-                    p.malla = dibujo.malla;
-                    std::copy(dibujo.modelo, dibujo.modelo + 16, p.modelo);
-                    p.distanciaLejana = lejana;
-                    const glm::vec3 centro =
-                        conCaja ? (minimo + maximo) * 0.5f
-                                : glm::vec3(dibujo.modelo[12], dibujo.modelo[13], dibujo.modelo[14]);
-                    p.centroMundo = centro;
-                    p.distanciaCentro = glm::length(centro - camara);
-                    p.nivelDetalle = nivel;
-                    pendientes_->push_back(p);
-                } else {
-                    meshRenderer_->intentarRenderMesh(object, dibujo.malla, dibujo.modelo, view,
-                                                      projection, ctx.deltaTime, lejana, nivel);
-                    Rendering::Estadisticas::global().registrarObjetoDibujado();
+                if (!enviadoAImpostor) {
+                    // Nivel de detalle por tamano en pantalla (solo para mallas que
+                    // superan el umbral de LOD; el seleccionado y capas de primer
+                    // plano/overlay van siempre completos).
+                    int nivel = 0;
+                    if (!fueraDeMundo && calidad.lod && calidad.lodAutomatico && conCaja &&
+                        descarte_ && object != ctx.selectedObject &&
+                        dibujo.malla->revisionGeometria == 0u &&
+                        dibujo.malla->indices.size() / 3 >= Rendering::kTriangulosMinimosLod) {
+                        nivel = Rendering::elegirNivelDetalle(
+                            descarte_->fraccionPantalla(minimo, maximo), calidad.sesgoLod,
+                            Rendering::kMaxNivelesDetalle);
+                    }
+                    if (capa == 1u && pendientesPrimerPlano_) {
+                        MallaPendiente p;
+                        p.objeto = object;
+                        p.malla = dibujo.malla;
+                        std::copy(dibujo.modelo, dibujo.modelo + 16, p.modelo);
+                        p.distanciaLejana = -1.0f;
+                        p.distanciaCentro = 0.0f;
+                        p.nivelDetalle = 0;
+                        pendientesPrimerPlano_->push_back(p);
+                    } else if (capa >= 2u && pendientesOverlay3D_) {
+                        MallaPendiente p;
+                        p.objeto = object;
+                        p.malla = dibujo.malla;
+                        std::copy(dibujo.modelo, dibujo.modelo + 16, p.modelo);
+                        p.distanciaLejana = -1.0f;
+                        p.distanciaCentro = 0.0f;
+                        p.nivelDetalle = 0;
+                        pendientesOverlay3D_->push_back(p);
+                    } else if (pendientes_) {
+                        MallaPendiente p;
+                        p.objeto = object;
+                        p.malla = dibujo.malla;
+                        std::copy(dibujo.modelo, dibujo.modelo + 16, p.modelo);
+                        p.distanciaLejana = lejana;
+                        const glm::vec3 centro =
+                            conCaja ? (minimo + maximo) * 0.5f
+                                    : glm::vec3(dibujo.modelo[12], dibujo.modelo[13], dibujo.modelo[14]);
+                        p.centroMundo = centro;
+                        p.distanciaCentro = glm::length(centro - camara);
+                        p.nivelDetalle = nivel;
+                        pendientes_->push_back(p);
+                    } else {
+                        meshRenderer_->intentarRenderMesh(object, dibujo.malla, dibujo.modelo, view,
+                                                          projection, ctx.deltaTime, lejana, nivel);
+                        Rendering::Estadisticas::global().registrarObjetoDibujado();
+                    }
                 }
             }
         }

@@ -351,8 +351,10 @@ void SceneRenderer::dibujarViewportsPrevios(const FrameContext& ctx) {
             // La vista previa de camara NO muestra la guia de eje: es una
             // ayuda del editor sobre la pasada principal (en el preview
             // ocuparia la imagen sin que el usuario la haya pedido).
+            destinoActual_ = target.get();
             dibujarEscena(ctx, view, projection, objeto, kPreviewW, kPreviewH,
                           false);
+            destinoActual_ = nullptr;
 
             backend.bindDefaultFramebuffer();
 

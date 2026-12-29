@@ -58,13 +58,13 @@ void rotarVectorPorAxisAngle(float v[3], const float rot[4]) {
 // Cota de la ruta del perfil, como los demas paths del motor.
 constexpr std::size_t kMaxRutaPerfil = 4096;
 
-void escribirPath(std::ofstream* file, const std::string& path) {
+void escribirPath(std::ostream* file, const std::string& path) {
     const std::uint32_t len = static_cast<std::uint32_t>(path.size());
     file->write(reinterpret_cast<const char*>(&len), sizeof(len));
     file->write(path.data(), static_cast<std::streamsize>(len));
 }
 
-void leerPath(std::ifstream* file, std::string& path) {
+void leerPath(std::istream* file, std::string& path) {
     std::uint32_t len = 0;
     file->read(reinterpret_cast<char*>(&len), sizeof(len));
     if (len > kMaxRutaPerfil) {
@@ -187,7 +187,7 @@ std::size_t EmisorParticulas::emitirRafaga(SistemaParticulas& sistema,
     return static_cast<std::size_t>(n);
 }
 
-void EmisorParticulas::serializeComponent(std::ofstream* file) {
+void EmisorParticulas::serializeComponent(std::ostream* file) {
     file->write(seguirRotacion_ ? kEmisorMagicV2 : kEmisorMagicV1,
                 sizeof(kEmisorMagicV1));
     const std::int32_t cantidad = parametros_.cantidadPorSegundo;
@@ -230,7 +230,7 @@ void EmisorParticulas::serializeComponent(std::ofstream* file) {
     }
 }
 
-void EmisorParticulas::deserializeComponent(std::ifstream* file) {
+void EmisorParticulas::deserializeComponent(std::istream* file) {
     char magic[4] = {};
     file->read(magic, sizeof(magic));
     const bool esV1 =
