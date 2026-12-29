@@ -1,413 +1,346 @@
-# アーキテクチャ UML - FunshiEngineOpenGL
+# UML アーキテクチャ — FunshiEngineOpenGL
 
 [Español](ArquitecturaUML.md) · [English](ArquitecturaUML.en.md) · [Português](ArquitecturaUML.pt.md) · [Русский](ArquitecturaUML.ru.md) · [Deutsch](ArquitecturaUML.de.md) · **日本語**
 
-3D グラフィックエンジン FunshiEngineGL のアーキテクチャを UML 形式でまとめた文書です。
+`FunshiEngineGL`（`FunshiEngineGL/src/`）の実際のソースコードアーキテクチャを UML（Mermaid）形式でまとめた包括的な技術ドキュメントです。
 
-規則：
-- **言語**：図ではコードの識別子をそのまま使います（リポジトリの主な言語はスペイン語です）
-- **形式**：Mermaid（Markdown に直接書く図）
-- **関係**：`..|>` 実装、`--` 関連、`*` コンポジション、`-->` 依存
+---
 
-> 注：特殊文字（`::`、`~`、`<`、`>`、`*`）を含む名前は、Mermaid のために引用符で囲みます。
+## UML ドキュメント索引
 
-## 1. レイヤー図と全体アーキテクチャ
+| ドキュメント | ステップバイステップの技術範囲 |
+|---|---|
+| [ArquitecturaUML.ja.md](ArquitecturaUML.ja.md) | 全体レイヤー構成、エントリーポイント、41 モジュールの完全マップ、依存関係およびデザインパターン |
+| [DiagramaClases.ja.md](DiagramaClases.ja.md) | サブシステム別の完全な UML クラス図（インターフェース、継承、コンポジション、所有関係） |
+| [FlujoArranqueYBucle.ja.md](FlujoArranqueYBucle.ja.md) | 起動・終了シーケンス（Editor、Desktop Runtime および Android）、フレーム単位ループ、状態 FSM、入力、GUI/MVP、`EditorEventBus`、ローカライズおよび `Comandos` |
+| [PipelineRenderizado.ja.md](PipelineRenderizado.ja.md) | OpenGL 3.3/4.3/GLES3 バックエンド、シェーダー（18 プログラム・3 フラグメント）、フレームごとの正確な順序、シャドウ、カリング／LOD／クラスター／インスタンシング／`LoteEstatico`／Hi-Z、CDLOD テレイン、2D、パーティクル、3D SDF Canvas およびポストプロセス |
+| [EscenaFisicaAudioAnimacion.ja.md](EscenaFisicaAudioAnimacion.ja.md) | `Entity`/`GameObject`/`SceneRegistry`、38 コンポーネントのカタログ、バイナリシリアライズ v2（`FOB2`）、`SceneAssets.json`、`Prefab` v3、`GameScene::update`、Bullet + センサー + レイヤー、2D／Transform／スケルタルアニメーション、`NavGrid2D`、パーティクル、オーディオ／音楽およびネイティブ／3D／Kotlin UI |
+| [ScriptingEventosYExtension.ja.md](ScriptingEventosYExtension.ja.md) | `ScriptRuntime`、ABI v0.0.44（`ApiScriptGameObject` v18 および `ScriptServices` v32）、リフレクション、C++/Java/Kotlin/Rust バックエンド、推移的 `#include` キャッシュ、`EventosScript`、`DatosPartida`、`Hilos`/`TareasScript`、`.fmod` Mod、UDP ネットワーク（`Red`）および `WebUI`（CEF/Android） |
+| [PersistenciaHerramientasYExportacion.ja.md](PersistenciaHerramientasYExportacion.ja.md) | `AssetManager`/`TextureManager`、`FileManager`/`Proceso`/ウォッチャー、`EditorConfig`/`ConfigPersistence`/`ConfigRendimiento`/`ProjectPaths`、`GestorDeProyectos`、`ControlVersiones`（Git）、UDP `Control` チャネル、`Inspeccion`（`IApiEscena`）、PTY `Terminal`、Desktop/Android `Exportador`、`Toolchains` および `Diagnosticos` |
+
+---
+
+## 1. レイヤー構成とエントリーポイント
+
+本エンジンは中央ライブラリ（`funshi_engine`）としてビルドされ、ビルドターゲットに応じて 3 つの異なるエントリーポイントから利用されます。
+
+- **デスクトップエディタ**: `src/main.cpp`（`MainArranque.cpp`、`MainGUI.cpp`、`MainBucle.cpp`）。
+- **デスクトップ向けエクスポートゲーム**: `src/Runtime/main_juego.cpp`（`BUILD_RUNTIME=ON`、`GUIManager` および編集パネルなし）。
+- **Android 向けエクスポートゲーム**: `src/Runtime/Android/MainAndroid.cpp`（`FUNSHI_GLES3=ON`、`GameActivity`、EGL および `NucleoRuntimeJuego` 上で動作）。
 
 ```mermaid
 graph TD
-    subgraph KX_API [公開 C API - KX_API]
-        direction TB
-        kx_init[kx_init]
-        kx_shutdown[kx_shutdown]
-        kx_render_frame[kx_render_frame]
-        kx_process_events[kx_process_events]
+    subgraph ENTRADA ["エントリーポイント"]
+        E_ED["Desktop エディタ: main.cpp + MainArranque / MainGUI / MainBucle"]
+        E_RT["Desktop ランタイム: Runtime/main_juego.cpp"]
+        E_AN["Android ランタイム: Runtime/Android/MainAndroid.cpp + NucleoRuntimeJuego"]
     end
 
-    subgraph ESTADOS [GUI 状態オーケストレーター]
-        direction TB
-        OSM[ApplicationStateMachine]
-        OEG[OrquestadorEstadoGUI]
+    subgraph ORQ ["アプリケーションおよび状態のオーケストレーション"]
+        ASM["States: ApplicationStateMachine + OrquestadorEstadoGUI"]
+        GP["Proyectos: GestorDeProyectos + LayoutInterfazProyecto"]
+        EC["Configuracion: EditorConfig + ConfigPersistence + ConfigRendimiento + ProjectPaths"]
+        INP["Input: EditorInput + InputScripts + MapaAccionesJuego"]
+        CTL["Control: PuenteControlEditor + AccionesControlEditor"]
+        INS["Inspeccion: InspeccionEscena (IApiEscena)"]
     end
 
-    subgraph FACHADAS [C++ サブシステムのファサード]
-        direction TB
-        GE[GameScene]
-        GS[SceneRegistry]
-        SS[SceneSerializer]
-        AE[AudioEngine]
-        PE[PhysicsEngine]
-        AM[AssetManager]
-        SR[SceneRenderer]
-        GM[GUIManager]
-        EC[EditorConfig]
-        GC[GestorComandos]
+    subgraph INTERFAZ ["エディタプレゼンテーション層"]
+        GM["GUIManager + EditorEventBus"]
+        MENU["GUI/MenusGUI (MVP): MenuGUI + StartMenuPresenter + MenuModel + MenuView"]
+        PAN["GUI/*: DockSpaceInterface, SceneSelectedInterface, SettingsObjectInterface, ContentFolderInterface, TerminalInterface, Workspaces"]
+        LOC["Localizacion: Textos.inc + Localizacion"]
     end
 
-    subgraph DRIVERS [ドライバー / バックエンド - Strategy パターン]
-        direction TB
-        OGL3[OpenGL3Backend]
-        MAB[MiniAudioBackend]
-        NAB[NullAudioBackend]
-        BP[BulletPhysicsAdapter]
-        BC[BackendCpp]
-        BJ[BackendJava]
+    subgraph DOMINIO ["シーンおよびシミュレーションドメイン"]
+        GS["Scenes: GameScene + SceneRegistry + EditorController + SceneSerializer + EventBus"]
+        ENT["Entity + Objetos: Entity, GameObject, CatalogoComponentes (38), Prefab"]
+        CMD["Comandos: GestorComandos + 具象 IComando 16種"]
+        ANI["Animacion: MaquinaEstadosAnimacion, EvaluadorEsqueleto, ClipAnimacion"]
+        NAV["Navegacion: NavGrid2D"]
+        PAR["Particulas: SistemaParticulas + PerfilParticula"]
+        UI["UI: LienzoUI + SistemaUI + LayoutCanvas + MotorInterfazKotlin"]
     end
 
-    subgraph NUCLEO [コア：構造、エンティティ、例外]
-        direction TB
-        GO[GameObject]
-        CP[Component]
-        TR[Transform]
-        CC[CameraComponent]
-        EN[Entity]
-        TH[Throwable]
-        RE[RuntimeException]
+    subgraph SUBSISTEMAS ["技術サブシステムおよびファサード"]
+        REN["Rendering + Iluminacion: SceneRenderer, MeshRenderer, LoteEstatico, PasadaSombras, TerrenoRenderer, PasadaEfectos, GestorShaders"]
+        FIS["Fisicas: PhysicsEngine + BulletPhysicsAdapter + DetectorColisionesSinCuerpo"]
+        AUD["Audio: AudioEngine + GestorMusica"]
+        SCR["Behaviour + Hilos: ScriptRuntime, EventosScript, DatosPartida, MotorHilos, TareasScript"]
+        MOD["Mods: GestorMods + CargadorMods + RegistroPanelesMods"]
+        WEB["WebUI: WebUIRuntime + VistasWebUI + EstadoInterfaces"]
+        RED["Red: SocketUdp + SesionRed + RedScripts"]
+        ASS["Assets: AssetManager + TextureManager + Tileset"]
+        EXP["Exportador + Toolchains: GameExporter + ExportadorAndroid + GestorToolchains"]
+        FS["FileManager + GestorDeArchivos + ControlVersiones + Terminal"]
     end
 
-    KX_API -->|ディスパッチ| ESTADOS
-    ESTADOS -->|制御| FACHADAS
-    FACHADAS -->|使用| DRIVERS
-    FACHADAS -->|使用| NUCLEO
+    subgraph DRIVERS ["具象バックエンド (Strategy) および基盤"]
+        OGL["OpenGL3Backend (GL 3.3/4.3 Core / GLES 3.0) + GLFuncs + Ventana"]
+        BUL["Bullet Physics (btDiscreteDynamicsWorld)"]
+        MA["MiniAudioBackend / NullAudioBackend"]
+        SB["BackendCpp / BackendJava / BackendKotlin / BackendRust"]
+        CEF["BackendCefWebUI / BackendAndroidWebView / BackendNullWebUI"]
+        BASE["Estructuras + ExcepcionesCPP + Matematicas + Herramientas + Diagnosticos"]
+    end
+
+    E_ED --> ORQ
+    E_ED --> INTERFAZ
+    E_RT --> ORQ
+    E_AN --> ORQ
+
+    ORQ --> DOMINIO
+    INTERFAZ --> DOMINIO
+    CTL --> ORQ
+    INS --> DOMINIO
+
+    DOMINIO --> SUBSISTEMAS
+    INTERFAZ --> FS
+    INTERFAZ --> MOD
+    INTERFAZ --> EXP
+
+    REN --> OGL
+    FIS --> BUL
+    AUD --> MA
+    SCR --> SB
+    WEB --> CEF
+    SUBSISTEMAS --> BASE
+    DOMINIO --> BASE
 ```
 
-## 2. コンポーネントと依存関係の図
+---
+
+## 2. 全モジュールマップ (`FunshiEngineGL/src/`)
+
+ソースツリーは 41 の機能ディレクトリとアプリケーションルート単位で構成されています。
+
+| モジュール | `FunshiEngineGL/src/` 内のパス | 主な責務 |
+|---|---|---|
+| アプリケーションルート | `main.cpp`, `MainArranque.cpp`, `MainGUI.cpp`, `MainBucle.cpp`, `MainDetalle.h`, `Ventana.*`, `EngineTime.*` | エディタのコンポジションルート、GLFW/OpenGL 4.3→3.3 Core コンテキスト、`Time` クロック、ライフサイクルおよび順序付き終了処理 |
+| `Animacion` | `Animacion/` | スケルトン（`DatosEsqueleto`）、`EvaluadorEsqueleto`、`ClipAnimacion`、`GrafoAnimacion` および `MaquinaEstadosAnimacion`（純粋 CPU） |
+| `Assets` | `Assets/{Imagenes,Mallas,Tiles,Tipos}` | Flyweight キャッシュ（`AssetManager`、`TextureManager`）、`Mesh`、`Image`、`AssimpMeshLoader`、`StbImageLoader`、`LienzoSprite`、`Tileset`、`TiposArchivo` |
+| `Audio` | `Audio/` | コマンドキュー付き並行ファサード `AudioEngine`、`MiniAudioBackend`（デコード済み SFX + 3D + ストリーミング）、`NullAudioBackend`、`GestorMusica` |
+| `Behaviour` | `Behaviour/{Backends,Reflection}` | `ScriptRuntime`、`IScriptBehaviour`、ABI `ApiScriptGameObject` v18 / `ScriptServices` v32（`v0.0.44`）、リフレクション、`EventosScript`、`DatosPartida`、`ManifiestoScriptsPrecompilados` および 4 バックエンド（C++/Java/Kotlin/Rust） |
+| `Comandos` | `Comandos/{Componentes,Objetos,Terreno,Tilemap,Transform}` | Command パターン（`IComando`、`GestorComandos`、`ComandoAgrupado`）および 16 種の取り消し可能な具象コマンド |
+| `Configuracion` | `Configuracion/{Proyecto}` | `EditorConfig`、`ConfigPersistence`（アトミック書き込み + 3-way マージ）、`ConfigRendimiento`、`ProjectPaths`、`ProjectManager`、`ArchivoProyecto`（`.fnep`）、`RegistroProyectos`、`ImportarProyecto`、`Apariencia`、`AtajosTecladoEditor` |
+| `Control` | `Control/` | ローカル UDP（`127.0.0.1`）自動化チャネル（`PuenteControlEditor`、`ProtocoloControl` v1、`AccionesControlEditor`、`EstadisticasControl`） |
+| `ControlVersiones` | `ControlVersiones/` | シェル非依存の Git/GitHub 統合（`GitProyecto`、非同期 `ServicioGit`） |
+| `Diagnosticos` | `Diagnosticos/` | `RegistroDiagnosticos`（2000 イベントのリングバッファ、プロジェクト別／グローバル JSONL 永続化、キー重複排除） |
+| `Entity` | `Entity/` | 基底クラス `Entity`（コンポーネント所有、階層、グローバル `Transform` キャッシュ、`SocketHueso`、v2 `FOB2` シリアライズ） |
+| `Estructuras` | `Estructuras/{ListasEnlazadas,MetodosDeOrdenamiento,Nodos,Position,Trees}` | ヘッダーオンリー汎用コンテナ（`ListaDE`、`PriorityListaDE`、`ListMergeSort`、`ArbolEnlazado`、`ArbolBinarioEnlazado`、`MinHeap`、`MaxHeap`） |
+| `Events` | `Events/` | トークンと再入保護付き Pub/Sub バス（`ObjetoHandle` を用いるシーン用 `EventBus` および 15 イベントの GUI 用 `EditorEventBus`） |
+| `ExcepcionesCPP` | `ExcepcionesCPP/{ExcepcionesEstructuras}` | `Throwable`、`RuntimeException`（ネイティブバックトレース付き）、`InvalidOperationException`、`InvalidPositionException`、`EmptyTreeException`、`EmptyListException` |
+| `Exportador` | `Exportador/` | Linux/Windows スタンドアロンエクスポート（`GameExporter`、`ImportacionesPE`、`DescubrimientoScripts`、`ExportarEscenas`、`IconoYFirmaExportacion`、`EstadoExportacion`）および Android（`ExportadorAndroid`） |
+| `FileManager` | `FileManager/{Drop,Portapapeles,Procesos}` | `FileManager` ファサード、`FileSelection`、`FileSystemWatcher`（`inotify`/ポーリング）、`ReceptorDropGlfw`、`PortapapelesSistema`、`Proceso`（シェル非依存） |
+| `Fisicas` | `Fisicas/` | `PhysicsEngine`（Facade）、`IPhysicsBackend`、`BulletPhysicsAdapter`、`FiltroCapasFisica`、`DetectorColisionesSinCuerpo`、`CascoConvexo`、`FormaFisicaTerreno` |
+| `GestorDeArchivos` | `GestorDeArchivos/` | ファイルツリーモデル（`File`、`Carpeta`、`GestorDeArchivos`）およびバイナリストリーム（`Binario`） |
+| `GUI` | `GUI/*`（20 サブフォルダ） | `GeneralUserInterface`、`WindowNames`、`DockSpaceInterface`、`MenusGUI`（MVP）、`ObjetosGUI`（42 種の `Settings*` パネル）、`SceneGUI`、`FileManagerGUI`、`EditorTexto`、`Terminal`、`ModsGUI`、`EfectosGUI`、`Escenas`、`EspaciosTrabajo`（4 ワークスペース）、`Estadisticas`、`Estado`、`Export`、`Navegacion`、`SimuladorMovil`、`Tema`、`Widgets` |
+| `GUIManager` | `GUIManager/` | エディタウィンドウの中央ファクトリ兼レジストリ。`EditorEventBus`、`FileManager` およびドロップ／クリップボードサービスを所有 |
+| `Herramientas` | `Herramientas/{IconosGUI,TreeGUI}` | `LimitesSerializacion`、`MaterialPresets`、`PathUtils`、`TypeUtils`（`nombreSimpleTipo`）、`TreeIG`、`IconosGUI`、`CatalogoIconos` |
+| `Hilos` | `Hilos/` | メインスレッドアフィニティ（`HiloActual`）、ワーカープール（`MotorHilos`）およびスクリプト所有者別タスク（`TareasScript`） |
+| `Iluminacion` | `Iluminacion/` | ライト収集（`LightSystem`）、影響度別選択（`SeleccionLuces`、ドローあたり上位 8 灯）およびシャドウ行列（`MatrizLuz`） |
+| `ImGui` | `ImGui/` | `imgui_impl_glfw` および `imgui_impl_opengl3` バックエンド付き統合 Dear ImGui |
+| `Input` | `Input/{Acciones}` | `EditorInput`、`IEstadoInterfaz`、`EstadoOrbita`、`AtajosEditor`、`InputScripts`、`MapaAccionesJuego`（`InputActions.json`） |
+| `Inspeccion` | `Inspeccion/` | 取り消し可能なヘッドレスインスペクション／変更 API（`IApiEscena` v1、`InspeccionEscena`、28 コンポーネントの `CatalogoPropiedades`、`TextoValor`） |
+| `Localizacion` | `Localizacion/` | 位置テーブル `Textos.inc`（6 言語 × 962 エントリ = 5772 テキスト）、O(1) 参照およびコンパイル時 `static_assert` |
+| `Matematicas` | `Matematicas/` | `StructVec3.h`（C++ スクリプト互換のヘッダーオンリー `vec3` および `vec2`） |
+| `Mods` | `Mods/{Api,Carga,Formato}` | `.fmod` ネイティブ Mod システム（`ApiMod` v2、`ManifiestoMod`、Zip-slip 防止 `LectorZip`、Kahn トポロジカルソート `GestorMods`、`CargadorMods`、`RegistroPanelesMods`） |
+| `Navegacion` | `Navegacion/` | `NavGrid2D`（レイキャストによる 2.5D ベイク、エッジコスト、8 方向 A*、ストリングプリング平滑化） |
+| `Objetos` | `Objetos/{Componentes/*}` | `GameObject`、`ObjetoHandle`、`SimpleObject`、`ObjetoEscena`、`GameObjectFactory`、`ClonadorObjetos`、`PortapapelesComponente`、`Prefab`、`PrefabLibrary`、`TagRegistry`、`CatalogoComponentes`（38 記述子）および 12 カテゴリのコンポーネント |
+| `Particulas` | `Particulas/{Perfil}` | 決定論的 `SistemaParticulas`（純粋 CPU）、`Particula`、`ParametrosEmisor`、`ParticulasBuilder`、`PerfilParticula`、`LectorPerfil`、`EscritorPerfil` |
+| `Proyectos` | `Proyectos/` | `GestorDeProyectos`（アクティブプロジェクトおよびマルチシーンのライフサイクル）、`LayoutInterfazProyecto`（`imgui.ini`）、`VigilanteArchivosMemory` |
+| `Red` | `Red/` | ノンブロッキング `SocketUdp`、`ProtocoloRed` v3（`"FNSH"`、SipHash-2-4）、`SesionRed`（2 段階ハンドシェイク + 信頼性配送 + RTT/パケットロス計測）、`RedScripts`（フラグメンテーション、非同期 DNS、シーン同期） |
+| `Rendering` | `Rendering/*`（15 サブフォルダ） | `Backend`、`Cielo`、`Efectos`、`Escena`（`SceneRenderer`、`LoteEstatico`、`OclusionHiZ`、`DescarteObjetos`、`OrdenDibujo`、`RenderTarget`）、`Estadisticas`、`Lineas`、`LuzHorneada`（`xatlas`）、`Mallas`（`MeshRenderer`、`Clusteres`、`NivelesDetalle`）、`Preview`、`Render2D`、`Shaders`、`Sombras`、`Terreno`（CDLOD）、`Texturas`、`UI`（`AtlasFuente`、`CanvasRenderer3D`） |
+| `Runtime` | `Runtime/{Android}` | `NucleoRuntimeJuego`、デスクトップスタンドアロン・エントリーポイント（`main_juego.cpp`）および Android（`MainAndroid.cpp`、`GestorAssetsAndroid`） |
+| `Scenes` | `Scenes/{Editor,Indice,Juego,Registro,Serializacion}` | `GameScene`、`SceneRegistry`、`EditorController`、`GizmoController`、`RastreadorCambiosEscena`、`VigilanteEscenaExterna`、`SceneSerializer`、`ManifiestoAssets`、`RutasReescritura`、`CatalogoEscenasJuego`、`CambioEscenaJuego`、`CompiladorScriptsEscena`、`GestorCamarasEscena`、`CapaInterfazJuego`、`Canvas3D`、`RecolectorCanvas` |
+| `States` | `States/` | `ApplicationStateMachine`（`MainMenu`、`Editing`、`Debugging`、`Playing`、`Exiting`）および `OrquestadorEstadoGUI` |
+| `Terminal` | `Terminal/` | `TerminalSession`（Windows では ConPTY / POSIX では `openpty`+`fork`）および `TerminalEmulator`（VT/ANSI/256/RGB/DEC-2026 エミュレータ） |
+| `Toolchains` | `Toolchains/` | `CatalogoToolchains`、`GestorToolchains`（検出、並行インストール、ADB、エミュレータ、scrcpy） |
+| `UI` | `UI/{KotlinUI}` | 純粋 CPU ネイティブ UI エンジン（`LienzoUI`、`SistemaUI`、`LayoutCanvas`、`EdicionRectUI`）および JVM ブリッジ `MotorInterfazKotlin` |
+| `WebUI` | `WebUI/` | `WebUIRuntime`、`IWebUIBackend`、`BackendCefWebUI`（C++20 pimpl + OSR）、`BackendAndroidWebView`、`BackendNullWebUI`、`VistasWebUI`、`EstadoInterfaces` |
+
+---
+
+## 3. サブシステム間の依存グラフと Strategy 契約
 
 ```mermaid
 classDiagram
     class IRenderBackend {
         <<interface>>
-        +~IRenderBackend()
-        +init(): bool
-        +createMesh(data: MeshData): Handle
-        +drawMesh(mesh: Handle, firstIndex: uint, indexCount: uint)
-        +createTexture2D(image: Image2D): Handle
-        +useProgram(program: Handle)
-        +setUniformMat4(location: int, value: mat4)
-        +setViewport(x, y, width, height)
-        +clearScreen(color: float[3])
-    }
-    class IAudioBackend {
-        <<interface>>
-        +iniciar(): bool
-        +reproducirArchivo(ruta: string, volumen: float, bucle: bool, posicion: float*): int
-        +detener(id: int)
-        +setVolumenMaestro(volumen: float)
-        +despachar(deltaTime: float)
+        +init() bool
+        +createMesh(data) Handle
+        +drawMesh(mesh, first, count)
+        +drawMeshInstanced(mesh, models, count, first, idxCount)
+        +createRenderTarget(w, h) Handle
+        +createDepthTarget(res) Handle
+        +drawFullscreenTriangle()
     }
     class IPhysicsBackend {
         <<interface>>
-        +stepSimulation(deltaTime: float)
-        +addRigidBody(body: RigidBody*)
-        +removeRigidBody(body: RigidBody*)
-        +tomarEventosContacto(): vector<EventoContacto>
-        +raycast(ox, oy, oz, dx, dy, dz, alcance: float): ResultadoRaycast
+        +stepSimulation(dt)
+        +addRigidBody(body)
+        +removeRigidBody(body)
+        +tomarEventosContacto() vector~EventoContacto~
+        +raycast(ox, oy, oz, dx, dy, dz, alcance) ResultadoRaycast
+    }
+    class IAudioBackend {
+        <<interface>>
+        +iniciar() bool
+        +reproducirArchivo(ruta, vol, bucle, pos) int
+        +detener(id)
+        +despachar(dt)
+        +backendMusica() IMusicaBackend*
+    }
+    class IMusicaBackend {
+        <<interface>>
+        +abrirPista(ruta) int
+        +reproducirPista(id, vol, bucle)
+        +volumenPista(id, vol)
+        +estadoPista(id) EstadoPista
+    }
+    class BackendScript {
+        <<abstract>>
+        +lenguaje() const char*
+        +compilarYCargar(fuente, clase, salida, error) bool
+        +descargar(c)
+        +llamarInicio(c, owner)
+        +llamarActualizar(c, owner, dt)
+    }
+    class IWebUIBackend {
+        <<interface>>
+        +ejecutarSubproceso(argc, argv) int
+        +inicializar(argc, argv) bool
+        +bombear()
+        +cargar(vista, ruta, w, h) bool
+        +render(vista) Handle
+    }
+    class IMeshLoader {
+        <<interface>>
+        +load(path) shared_ptr~Mesh~
+    }
+    class ITextureLoader {
+        <<interface>>
+        +load(path) shared_ptr~Image~
+    }
+    class IEstadoInterfaz {
+        <<interface>>
+        +capturaTeclado() bool
+        +capturaMouse() bool
+    }
+    class IServicioDrop {
+        <<interface>>
+        +drenar() vector~string~
+    }
+    class IServicioPortapapeles {
+        <<interface>>
+        +leerArchivos() vector~string~
+    }
+    class IResolutorMateriales {
+        <<interface>>
+        +resolver(contexto, region) const IMaterial*
+    }
+    class IPreviewMaterial {
+        <<interface>>
+        +renderizar(clave, material)
+        +descriptorTextura(clave) uint64_t
     }
     class IComando {
         <<interface>>
         +ejecutar()
         +deshacer()
-        +descripcion(): string
+        +descripcion() string
     }
-    class IScriptBehaviour {
+    class IApiEscena {
         <<interface>>
-        +onStart(owner: GameObject*)
-        +onUpdate(owner: GameObject*, deltaTime: float)
-        +onCollisionEnter(owner: GameObject*, propio: Collider*, otro: Collider*)
-    }
-    class BackendScript {
-        <<abstract>>
-        +lenguaje(): const char*
-        +compilarYCargar(fuente: string, nombreClase: string, salida: ComportamientoCargado&, error: string&): bool
-    }
-    class IMeshLoader {
-        <<interface>>
-        +load(path: string): shared_ptr<Mesh>
-    }
-
-    class OpenGL3Backend {
-        +init(): bool override
-        +createMesh(data: MeshData): Handle override
-        +drawMesh(mesh: Handle, firstIndex: uint, indexCount: uint) override
-    }
-    class MiniAudioBackend {
-        +iniciar(): bool override
-        +reproducirArchivo(ruta: string, volumen: float, bucle: bool, posicion: float*): int override
-    }
-    class NullAudioBackend {
-        +iniciar(): bool override
-        +reproducirArchivo(ruta: string, volumen: float, bucle: bool, posicion: float*): int override
-    }
-    class BackendCpp {
-        +lenguaje(): const char* override
-        +compilarYCargar(...): bool override
-    }
-    class BackendJava {
-        +lenguaje(): const char* override
-        +compilarYCargar(...): bool override
-        +apagarJvm(): static
-    }
-    class AssimpMeshLoader {
-        +load(path: string): shared_ptr<Mesh> override
-    }
-
-    class GameScene {
-        -backend_: IRenderBackend
-        -sceneRegistry: unique_ptr<SceneRegistry>
-        -phisics: unique_ptr<PhysicsEngine>
-        -assetManager: unique_ptr<AssetManager>
-        -sceneRenderer: unique_ptr<SceneRenderer>
-    }
-    class PhysicsEngine {
-        -backend_: unique_ptr<IPhysicsBackend>
-    }
-    class AudioEngine {
-        -impl_: unique_ptr<Impl>
-    }
-    class SceneRenderer {
-        -backend: IRenderBackend
-        -meshRenderer: unique_ptr<MeshRenderer>
-    }
-    class AssetManager {
-        -loader_: unique_ptr<IMeshLoader>
-    }
-    class GestorComandos {
-        -comandos: vector<unique_ptr<IComando>>
-    }
-    class ScriptRuntime {
-        <<static>>
-        +compilarYCargar(fuente: string, nombreClase: string, salida: ComportamientoCargado&, error: string&): static bool
-    }
-    class GUIManager {
-        -menuGUI: unique_ptr<MenuGUI>
-        -eventosEditor: EditorEventBus
-    }
-    class EditorConfig {
-        -datos_: Datos
-    }
-    class EventBus {
-        +subscribe(callback: Callback): size_t
-        +publish(event: SceneEvent)
-    }
-    class EditorEventBus {
-        +subscribe(callback: Callback): size_t
-        +publish(event: SceneEvent)
+        +listarObjetos(filtro) vector~VistaObjeto~
+        +asignarVariable(id, comp, var, val, err) bool
     }
 
     IRenderBackend <|.. OpenGL3Backend
+    IPhysicsBackend <|.. BulletPhysicsAdapter
     IAudioBackend <|.. MiniAudioBackend
     IAudioBackend <|.. NullAudioBackend
-    IPhysicsBackend <|.. BulletPhysicsAdapter
+    IMusicaBackend <|.. MiniAudioBackend
+    IMusicaBackend <|.. NullAudioBackend
     BackendScript <|-- BackendCpp
     BackendScript <|-- BackendJava
+    BackendScript <|-- BackendKotlin
+    BackendScript <|-- BackendRust
+    IWebUIBackend <|.. BackendCefWebUI
+    IWebUIBackend <|.. BackendAndroidWebView
+    IWebUIBackend <|.. BackendNullWebUI
     IMeshLoader <|.. AssimpMeshLoader
-
-    GameScene *-- PhysicsEngine : 所有
-    GameScene *-- AssetManager : 所有
-    GameScene *-- SceneRenderer : 所有
-    GameScene --> IRenderBackend : バックエンドを注入
-    PhysicsEngine *-- IPhysicsBackend : 所有
-    AudioEngine *-- IAudioBackend : 所有
-    AssetManager --> IMeshLoader : 注入（Strategy）
-    GestorComandos *-- IComando : コマンドを所有
-    ScriptRuntime ..> BackendScript : ディスパッチ
-    GUIManager --> EditorEventBus : イベントバスを所有
-    GUIManager --> MenuGUI : メニューを所有
-```
-
-## 3. シーケンス図
-
-### 3.1 フレームごとの描画シーケンス
-
-```mermaid
-sequenceDiagram
-    participant main as main.cpp
-    participant OSM as ApplicationStateMachine
-    participant OEG as OrquestadorEstadoGUI
-    participant GS as GameScene
-    participant SR as SceneRenderer
-    participant BE as "IRenderBackend" (OpenGL3Backend)
-    participant GE as GestorShaders
-    participant AM as AssetManager
-
-    main->>OEG: menuDebeEstarVisible()
-    OEG->>OSM: getState()
-    OSM-->>OEG: ApplicationState
-    OEG-->>main: bool
-
-    alt メニューが開いている
-        main->>GM: メニューを描画
-    else エディター / ゲーム
-        main->>GS: actualizar(deltaTime)
-        GS->>PE: stepSimulation(deltaTime)
-        GS->>SR: renderizar(frameContext)
-        SR->>BE: setViewport(x, y, w, h)
-        SR->>BE: clearScreen(color)
-        SR->>BE: setDepthFunc(Less)
-        SR->>GE: obtener("malla")
-        GE-->>SR: ShaderProgram
-        SR->>BE: useProgram(program)
-        SR->>AM: getMesh(path)
-        AM-->>SR: Mesh
-        SR->>BE: createMesh(data)
-        SR->>BE: drawMesh(mesh, 0, count)
-        SR->>BE: drawFullscreenTriangle()
-    end
-```
-
-### 3.2 Undo/Redo コマンドのシーケンス
-
-```mermaid
-sequenceDiagram
-    participant UI as GUI / Input
-    participant GC as GestorComandos
-    participant C as IComando (concreto)
-    participant GS as GameScene / SceneRegistry
-
-    UI->>GC: ejecutarComando(comando)
-    GC->>C: ejecutar()
-    C->>GS: シーンを変更
-    GC->>GC: push(comando)
-
-    Note over UI,GC: 元に戻す
-    UI->>GC: deshacer()
-    GC->>C: deshacer()
-    C->>GS: 変更を元に戻す
-
-    Note over UI,GC: やり直し
-    UI->>GC: rehacer()
-    GC->>C: ejecutar()
-    C->>GS: 変更を再適用
-```
-
-### 3.3 スクリプトの読み込みと実行のシーケンス
-
-```mermaid
-sequenceDiagram
-    participant SR as ScriptRuntime
-    participant BC as BackendCpp / BackendJava
-    participant GS as GameScene
-    participant GO as GameObject
-    participant SB as IScriptBehaviour
-
-    GS->>SR: compilarYCargar(fuente, clase, salida, error)
-    SR->>BC: compilarYCargar(fuente, clase, salida, error)
-    BC->>BC: .cpp/.java を .so/.class にコンパイル
-    BC->>BC: dlopen / JVM を読み込む
-    BC-->>SR: ComportamientoCargado
-    SR-->>GS: ComportamientoCargado
-
-    GS->>GO: addComponent(Script)
-    GO->>SB: onStart(owner)
-    GS->>SR: llamarActualizar(comportamiento, owner, dt)
-    SR->>SB: onUpdate(owner, deltaTime)
-    SB-->>SR: void
-    SR-->>GS: void
-```
-
-## 4. 外部ライブラリーの依存関係図
-
-```mermaid
-graph TD
-    subgraph Motor [FunshiEngineGL]
-        direction TB
-        API[公開 C API]
-        Core[内部の C++ レイヤー]
-    end
-
-    subgraph Gráficos [グラフィックとウィンドウ]
-        direction TB
-        GL[OpenGL 3.3 core]
-        GLFW[GLFW - ウィンドウ/入力]
-        ImGui[Dear ImGui - GUI]
-        ImGuizmo[ImGuizmo - ギズモ]
-        GLM[GLM - 数学]
-        stb[stb_image - 画像の読み込み]
-        miniz[miniz - ZIP 圧縮]
-    end
-
-    subgraph Física [物理]
-        Bullet[Bullet Physics]
-    end
-
-    subgraph Audio [Audio]
-        miniaudio[miniaudio]
-    end
-
-    subgraph Modelos [モデルの読み込み]
-        Assimp[Assimp - 3D インポート]
-    end
-
-    subgraph JSON [シリアライズ]
-        nlohmann[nlohmann/json]
-    end
-
-    subgraph Web [Web UI - 任意]
-        CEF[Chromium Embedded Framework]
-    end
-
-    subgraph Scripting [Scripting]
-        JVM[JVM / libjvm - 任意 FUNSHI_JAVA]
-    end
-
-    Motor -->|使用| Gráficos
-    Motor -->|使用| Física
-    Motor -->|使用| Audio
-    Motor -->|使用| Modelos
-    Motor -->|使用| JSON
-    Motor -.->|任意| Web
-    Motor -.->|任意| Scripting
-
-    API -->|上に| Core
-    Core -->|driver| GL
-    Core -->|ウィンドウ| GLFW
-    Core -->|GUI| ImGui
-    Core -->|gizmo| ImGuizmo
-    Core -->|数学| GLM
-    Core -->|画像| stb
-    Core -->|ZIP| miniz
-    Core -->|物理| Bullet
-    Core -->|audio| miniaudio
-    Core -->|モデル| Assimp
-    Core -->|config JSON| nlohmann
-```
-
-## 5. 見つかったデザインパターン
-
-| パターン | 関係するクラス | ファイル |
-|--------|---------------------|---------|
-| **Strategy** | `IRenderBackend` → `OpenGL3Backend`, `IAudioBackend` → `MiniAudioBackend`/`NullAudioBackend`, `IPhysicsBackend` → `BulletPhysicsAdapter`, `IMeshLoader` → `AssimpMeshLoader` | `src/Rendering/Backend/`, `src/Audio/`, `src/Fisicas/`, `src/Assets/` |
-| **Facade** | `PhysicsEngine`, `AudioEngine`, `GameScene`, `GUIManager` | `src/Fisicas/`, `src/Audio/`, `src/Scenes/`, `src/GUIManager/` |
-| **Command** | `IComando` → 10 個の具体的なコマンド, `GestorComandos` | `src/Comandos/` |
-| **Observer / EventBus** | `EventBus`, `EditorEventBus`, `SceneEvent` | `src/Events/` |
-| **State** | `ApplicationStateMachine`, `OrquestadorEstadoGUI` | `src/States/` |
-| **Flyweight** | `AssetManager` (共有メッシュのキャッシュ) | `src/Assets/` |
-| **Factory** | `GameObjectFactory`, `ComponentFactory`, `CatalogoComponentes` | `src/Objetos/` |
-| **Singleton / グローバルアクセス** | `activeBackend()` (IRenderBackend) | `src/Rendering/Backend/IRenderBackend.h` |
-| **Pimpl** | `AudioEngine::Impl`, `OpenGL3Backend` (非公開の GPU 構造体) | `src/Audio/AudioEngine.h`, `src/Rendering/Backend/OpenGL3Backend.h` |
-| **Template Method** | `Component::serializeComponent/deserializeComponent` | `src/Objetos/Componentes/Component.h` |
-| **Iterator** | `ListaDE<T>`, `Position<T>`, `ArbolEnlazado<T>` | `src/Estructuras/` |
-
-## 6. エディターの初期化の流れ
-
-```mermaid
-graph TD
-    A[main.cpp] --> B["Ventana::crear()"]
-    B --> C["EngineTime::actualizar()"]
-    C --> D["EditorConfig::cargar()"]
-    D --> E["GUIManager::crear()"]
-    E --> F["GameScene::crear(backend)"]
-    F --> G["SceneRegistry::createDefaultRoot()"]
-    G --> H[OrquestadorEstadoGUI]
-    H --> I["メインループ：更新 + 描画"]
-    I --> J{状態？}
-    J -->|MainMenu| K[MenuGUI を描画]
-    J -->|Editing/Debugging/Playing| L[DockSpaceGUI + パネルを描画]
-    L --> M["GameScene::actualizar(deltaTime)"]
-    M --> N["GameScene::renderizar()"]
-    N --> O["Ventana::intercambiarBuffers()"]
-    O --> I
+    ITextureLoader <|.. StbImageLoader
+    IEstadoInterfaz <|.. EstadoInterfazImGui
+    IServicioDrop <|.. ReceptorDropGlfw
+    IServicioPortapapeles <|.. PortapapelesSistema
+    IResolutorMateriales <|.. ResolvedorMateriales
+    IPreviewMaterial <|.. PreviewMaterial
+    IApiEscena <|.. InspeccionEscena
 ```
 
 ---
 
-生成されたファイル：`doc/uml/ArquitecturaUML.ja.md`（日本語）
+## 4. 外部依存関係と統合ライブラリ
+
+```mermaid
+graph LR
+    MOTOR["libfunshi_engine (C++17)"]
+
+    subgraph INTERNAS ["プロジェクト内部ライブラリ"]
+        DIAG["funshi_diagnostics_core"]
+        PROJ["funshi_project_core"]
+        LOC["funshi_localizacion"]
+        FASS["External/FunshiEngineAssets"]
+        FESC["External/FunshiEngineSceneSerialization"]
+    end
+
+    subgraph GRAFICOS ["グラフィックス、ウィンドウおよびジオメトリ"]
+        GL["OpenGL 3.3 / 4.3 Core (Desktop) · OpenGL ES 3.0 (Android)"]
+        GLFW["GLFW 3 (Desktop) / GameActivity + EGL (Android)"]
+        IMGUI["Dear ImGui + ImGuizmo + ImGuiColorTextEdit"]
+        GLM["GLM"]
+        ASSIMP["Assimp (USE_ASSIMP)"]
+        MESHOPT["meshoptimizer (LOD + Clusteres)"]
+        XATLAS["xatlas (UvLightmap UV2)"]
+        STB["stb_image + stb_truetype"]
+    end
+
+    subgraph SIM ["シミュレーション、オーディオおよびユーティリティ"]
+        BULLET["Bullet Physics (Dynamics, Collision, LinearMath)"]
+        MINIAUDIO["miniaudio (SFX + ストリーミング + 3D + AAudio)"]
+        JSON["nlohmann/json"]
+        MINIZ["miniz 3.0.2 (ZIP .fmod + PNG エンコーダ)"]
+    end
+
+    subgraph OPC ["コンパイルオプション"]
+        JDK["JDK 17+ / JNI (FUNSHI_JAVA)"]
+        KOT["kotlinc + kotlin-stdlib.jar"]
+        RUST["rustc (cdylib + rlib)"]
+        CEF["CEF 154 Chromium OSR (FUNSHI_WEBUI + FUNSHI_CEF, C++20)"]
+    end
+
+    MOTOR --> INTERNAS
+    MOTOR --> GRAFICOS
+    MOTOR --> SIM
+    MOTOR -.-> OPC
+```
+
+---
+
+## 5. デザインパターンおよび技術契約カタログ
+
+| パターン | コード内のクラス・インターフェース | 技術的目的 |
+|---|---|---|
+| **Strategy** | `IRenderBackend`, `IPhysicsBackend`, `IAudioBackend`, `IMusicaBackend`, `BackendScript`, `IWebUIBackend`, `IMeshLoader`, `ITextureLoader`, `IEstadoInterfaz`, `IServicioDrop`, `IServicioPortapapeles`, `IResolutorMateriales` | テスト時のヘッドレスダブルへの差し替えおよびプラットフォーム API の分離 |
+| **Facade** | `GameScene`, `PhysicsEngine`, `AudioEngine`, `GUIManager`, `MenuGUI`, `FileManager`, `EditorConfig`, `GestorDeProyectos`, `WebUIRuntime`, `ScriptRuntime` | 内部構成、スレッドおよびサードパーティ依存を隠蔽する安定した入口 |
+| **Command** | `IComando`, `GestorComandos`（上限 50）、`ComandoAgrupado`、`Comandos/` 内の具象コマンド 16 種および `CambioPanel::ComandoFuncion` | 横断的な Undo/Redo、オブジェクト ID による安全な解決、GUI ↔ `IApiEscena` 間のパリティ |
+| **Observer / Pub-Sub** | `EventBus`（シーン、`ObjetoHandle`）、`EditorEventBus`（GUI、15 種）、`EventosScript`（スクリプト）、`AvisosEscenaScript`、`DatosPartida::suscribirCambio` | スナップショットコピーと再帰深度上限（`16`）を備えた疎結合通信 |
+| **State** | `ApplicationStateMachine` + `OrquestadorEstadoGUI`、`EstadoExportacion`、`MaquinaEstadosAnimacion`、`TerminalEmulator::Estado` | GUI 非依存で単体テスト可能な明示的状態遷移 |
+| **MVP** | `GUI/MenusGUI/`: `MenuModel`（純粋）← `StartMenuPresenter` / `MenuView` ← `MenuGUI` | ImGui/GLFW から分離されたスタートメニューロジック |
+| **Flyweight / Cache** | `AssetManager`, `TextureManager`, `GestorShaders`, `PrefabLibrary`, `CacheLotesEstaticos`, `CacheSombras`, `CacheArtefactosCpp` | シグネチャまたは `revision` による無効化を備えた CPU/GPU/ディスク上の重いリソース再利用 |
+| **Factory + Registry** | `CatalogoComponentes`（38 記述子）、`ComponentFactory`、`GameObjectFactory`、`CatalogoPropiedades`（28 コンポーネント） | 単一テーブル駆動の生成、前提条件検証、アイコンおよびパネル管理 |
+| **Pimpl** | `AudioEngine::Impl`, `MiniAudioBackend::Impl`, `TerminalSession::Impl`, `EstadoInterfaces::Impl`, `BackendCefImpl` | 重いヘッダーや C++20 依存（`miniaudio`、`CEF`、`Win32`/`ConPTY`）の隔離 |
+| **RAII** | `MeshGPU`, `TextureGL`, `LineBatch`, `RenderTarget`, `ShaderProgram`, `LectorZip`, `GuardCargaLote`, `TareasScript::DuenoEnCurso`, `CronometroEstadisticas` | GPU リソース、ディスクリプタおよび一時状態の決定論的解放 |
+| **POD C-ABI Append-Only** | `MotorScript::ApiScriptGameObject`（v18）、`MotorScript::ScriptServices`（v32）、`FunshiMods::ApiModServicios`（v2、offset 0 に `version`） | エンジンとスクリプト／Mod の動的ライブラリ間の安定したバイナリ境界 |
+| **Template Method** | `Entity::serializeEntity`/`deserializeEntity` → `serializeLocalAtributes`/`deserializeLocalAtributes`、`Component::saveComponent`/`loadComponent` → `serializeComponent`/`deserializeComponent` | 各サブクラス固有のペイロードのみを委譲する統一バイナリ形式 |

@@ -34,6 +34,7 @@ struct EntradaScriptPrecompilado {
 struct ManifiestoScriptsPrecompilados {
     int version = 1;
     int runtimeVersion = MotorScript::versionRuntimeScript;
+    std::string apiVersion = MotorScript::versionApiTexto;
     std::string plataforma;
     std::vector<EntradaScriptPrecompilado> entradas;
 

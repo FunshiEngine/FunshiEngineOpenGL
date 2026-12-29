@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "ScriptsTestsDetalle.h"
+#include "../FunshiEngineGL/src/Behaviour/Backends/CacheArtefactosCpp.h"
 
 // Escenario exacto del crash que se corrigio: la escena se carga SIN defs
 // (el script todavia no esta compilado) y el emparejado con los campos reales
@@ -388,5 +389,46 @@ CHECK(RutaCabecerasScript::resolver(relativaSoloJuntoAlExe, "",
                                             existe)
                    .empty(),
               "sin carpeta del ejecutable no se inventa una ruta");
+    }
+
+    // v44 M-2: CacheArtefactosCpp::huellaVersionFuente sigue #include locales
+    // de forma transitiva, invalida al tocar solo un .h y corta ciclos.
+    {
+        namespace fs = std::filesystem;
+        const fs::path base = fs::temp_directory_path() / "funshi_test_huella_headers_v44";
+        std::error_code ec;
+        fs::remove_all(base, ec);
+        fs::create_directories(base / "sub", ec);
+
+        auto escribir = [](const fs::path& p, const std::string& txt) {
+            std::ofstream out(p, std::ios::binary | std::ios::trunc);
+            out << txt;
+        };
+
+        const fs::path hB = base / "sub" / "b.h";
+        const fs::path hA = base / "a.h";
+        const fs::path cpp = base / "ScriptPrueba.cpp";
+        escribir(hB, "#pragma once\n#include \"../a.h\"\nconstexpr int kVal = 1;\n");
+        escribir(hA, "#pragma once\n#include \"sub/b.h\"\nconstexpr int kBase = kVal + 1;\n");
+        escribir(cpp, "#include \"a.h\"\nint f() { return kBase; }\n");
+
+        const std::string h1 = CacheArtefactosCpp::huellaVersionFuente(cpp.string());
+        const std::string h1Rep = CacheArtefactosCpp::huellaVersionFuente(cpp.string());
+        CHECK(!h1.empty() && h1 == h1Rep,
+              "huellaVersionFuente es determinista con includes ciclicos");
+
+        // Editar solo el .h transitivo (sin tocar el .cpp): la huella DEBE cambiar.
+        escribir(hB, "#pragma once\n#include \"../a.h\"\nconstexpr int kVal = 42;\n");
+        const std::string h2 = CacheArtefactosCpp::huellaVersionFuente(cpp.string());
+        CHECK(h2 != h1,
+              "huellaVersionFuente cambia cuando se modifica un .h incluido transitivamente");
+
+        // Reescribir el .h con el contenido original vuelve a la huella exacta.
+        escribir(hB, "#pragma once\n#include \"../a.h\"\nconstexpr int kVal = 1;\n");
+        const std::string h3 = CacheArtefactosCpp::huellaVersionFuente(cpp.string());
+        CHECK(h3 == h1,
+              "huellaVersionFuente no depende del mtime cuando el contenido vuelve a ser igual");
+
+        fs::remove_all(base, ec);
     }
 }

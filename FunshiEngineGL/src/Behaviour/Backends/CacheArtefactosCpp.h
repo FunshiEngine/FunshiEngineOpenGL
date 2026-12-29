@@ -29,6 +29,7 @@
 #include <sstream>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace CacheArtefactosCpp {
@@ -56,26 +57,123 @@ inline std::string hex64(std::uint64_t valor) {
     return oss.str();
 }
 
-// Calcula una huella determinista de version del fuente combinando tamano
-// y contenido del archivo .cpp (sin depender del mtime: reescribir o copiar
-// un archivo identico en distintas escenas o builds reutiliza el .so cacheado).
-inline std::string huellaVersionFuente(const std::string& fuente) {
+namespace detalle {
+
+inline bool extraerIncludeDeLinea(const std::string& linea, std::string& rutaOut,
+                                  bool& esComillasOut) {
+    std::size_t i = 0;
+    const std::size_t n = linea.size();
+    while (i < n && (linea[i] == ' ' || linea[i] == '\t' || linea[i] == '\r')) ++i;
+    if (i >= n || linea[i] != '#') return false;
+    ++i;
+    while (i < n && (linea[i] == ' ' || linea[i] == '\t')) ++i;
+    if (n - i < 7 || linea.compare(i, 7, "include") != 0) return false;
+    i += 7;
+    if (i < n && (linea[i] != ' ' && linea[i] != '\t' && linea[i] != '"' && linea[i] != '<')) {
+        return false;
+    }
+    while (i < n && (linea[i] == ' ' || linea[i] == '\t')) ++i;
+    if (i >= n) return false;
+    const char apertura = linea[i];
+    if (apertura != '"' && apertura != '<') return false;
+    const char cierre = (apertura == '"') ? '"' : '>';
+    const std::size_t fin = linea.find(cierre, i + 1);
+    if (fin == std::string::npos || fin <= i + 1) return false;
+    rutaOut = linea.substr(i + 1, fin - (i + 1));
+    esComillasOut = (apertura == '"');
+    return !rutaOut.empty();
+}
+
+inline void acumularHuellaArchivoRec(const std::filesystem::path& archivo,
+                                     const std::vector<std::string>& dirsInclude,
+                                     std::unordered_set<std::string>& visitados,
+                                     std::uint64_t& h, int profundidad) {
     namespace fs = std::filesystem;
+    if (profundidad > 32 || visitados.size() >= 256) return;
+
     std::error_code ec;
+    const fs::path canon = fs::weakly_canonical(archivo, ec);
+    const std::string clave = ec ? archivo.lexically_normal().string() : canon.string();
+    if (!visitados.insert(clave).second) return;
+
+    ec.clear();
     const std::uint64_t tam =
-        fs::is_regular_file(fuente, ec) && !ec
-            ? static_cast<std::uint64_t>(fs::file_size(fuente, ec))
+        fs::is_regular_file(archivo, ec) && !ec
+            ? static_cast<std::uint64_t>(fs::file_size(archivo, ec))
             : 0u;
 
-    std::uint64_t h = fnv1a64(&tam, sizeof(tam));
+    // Separador entre archivos para evitar colisiones por concatenacion.
+    constexpr std::uint64_t kSep = 0x9e3779b97f4a7c15ULL;
+    h = fnv1a64(&kSep, sizeof(kSep), h);
+    h = fnv1a64(&tam, sizeof(tam), h);
 
-    std::ifstream in(fuente, std::ios::binary);
-    if (in.is_open()) {
-        char buf[8192];
-        while (in.read(buf, sizeof(buf)) || in.gcount() > 0) {
-            h = fnv1a64(buf, static_cast<std::size_t>(in.gcount()), h);
+    std::ifstream in(archivo, std::ios::binary);
+    if (!in.is_open()) return;
+
+    std::string contenido((std::istreambuf_iterator<char>(in)),
+                          std::istreambuf_iterator<char>());
+    if (!contenido.empty()) {
+        h = fnv1a64(contenido.data(), contenido.size(), h);
+    }
+
+    // Escanear directivas #include "..." y #include <...> de forma determinista.
+    const fs::path dirActual = archivo.parent_path();
+    std::size_t pos = 0;
+    while (pos < contenido.size()) {
+        const std::size_t salto = contenido.find('\n', pos);
+        const std::string linea =
+            (salto == std::string::npos)
+                ? contenido.substr(pos)
+                : contenido.substr(pos, salto - pos);
+        pos = (salto == std::string::npos) ? contenido.size() : salto + 1;
+
+        std::string inc;
+        bool esComillas = false;
+        if (!extraerIncludeDeLinea(linea, inc, esComillas)) continue;
+
+        fs::path resuelto;
+        auto probar = [&](const fs::path& base) -> bool {
+            if (base.empty()) return false;
+            std::error_code ecLocal;
+            const fs::path cand = base / inc;
+            if (fs::is_regular_file(cand, ecLocal) && !ecLocal) {
+                resuelto = cand;
+                return true;
+            }
+            return false;
+        };
+
+        bool encontrado = false;
+        if (esComillas) {
+            encontrado = probar(dirActual);
+        }
+        if (!encontrado) {
+            for (const std::string& dir : dirsInclude) {
+                if (probar(fs::path(dir))) {
+                    encontrado = true;
+                    break;
+                }
+            }
+        }
+        if (encontrado) {
+            h = fnv1a64Texto(inc, h);
+            acumularHuellaArchivoRec(resuelto, dirsInclude, visitados, h, profundidad + 1);
         }
     }
+}
+
+}  // namespace detalle
+
+// Calcula una huella determinista de version del fuente combinando tamano y
+// contenido del archivo .cpp y de todos los headers (.h/.hpp/.inc) incluidos
+// transitivamente desde rutas locales o dirsInclude (sin depender del mtime:
+// copiar un archivo identico en distintas escenas o builds sigue reutilizando
+// el .so/.dll cacheado, pero editar solo un .h invalida la cache).
+inline std::string huellaVersionFuente(const std::string& fuente,
+                                       const std::vector<std::string>& dirsInclude = {}) {
+    std::uint64_t h = 14695981039346656037ULL;
+    std::unordered_set<std::string> visitados;
+    detalle::acumularHuellaArchivoRec(std::filesystem::path(fuente), dirsInclude, visitados, h, 0);
     return hex64(h);
 }
 

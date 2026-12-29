@@ -168,6 +168,11 @@ bool ManifiestoScriptsPrecompilados::escribir(
     nlohmann::json j;
     j["version"] = manifiesto.version;
     j["runtimeVersion"] = manifiesto.runtimeVersion;
+    j["apiVersion"] = manifiesto.apiVersion.empty()
+                          ? (std::to_string(manifiesto.runtimeVersion / 10000) + "." +
+                             std::to_string((manifiesto.runtimeVersion / 100) % 100) + "." +
+                             std::to_string(manifiesto.runtimeVersion % 100))
+                          : manifiesto.apiVersion;
     j["plataforma"] = manifiesto.plataforma;
     nlohmann::json arr = nlohmann::json::array();
     for (const auto& e : manifiesto.entradas) {
@@ -204,6 +209,12 @@ bool ManifiestoScriptsPrecompilados::leer(
     if (!j.is_object()) return false;
     salida.version = j.value("version", 0);
     salida.runtimeVersion = j.value("runtimeVersion", 0);
+    salida.apiVersion = j.value("apiVersion", std::string());
+    if (salida.apiVersion.empty() && salida.runtimeVersion > 0) {
+        salida.apiVersion = std::to_string(salida.runtimeVersion / 10000) + "." +
+                            std::to_string((salida.runtimeVersion / 100) % 100) + "." +
+                            std::to_string(salida.runtimeVersion % 100);
+    }
     salida.plataforma = j.value("plataforma", std::string());
     if (j.contains("entradas") && j["entradas"].is_array()) {
         for (const auto& item : j["entradas"]) {
@@ -274,10 +285,20 @@ bool ManifiestoScriptsPrecompilados::buscarArtefacto(
         }
 
         if (c.manifiesto.runtimeVersion != runtimeEsperado) {
+            const std::string verEsp = std::to_string(runtimeEsperado / 10000) + "." +
+                                       std::to_string((runtimeEsperado / 100) % 100) + "." +
+                                       std::to_string(runtimeEsperado % 100);
+            const std::string verMan =
+                c.manifiesto.apiVersion.empty()
+                    ? (std::to_string(c.manifiesto.runtimeVersion / 10000) + "." +
+                       std::to_string((c.manifiesto.runtimeVersion / 100) % 100) + "." +
+                       std::to_string(c.manifiesto.runtimeVersion % 100))
+                    : c.manifiesto.apiVersion;
             errorOut =
-                "Manifiesto de scripts precompilados incompatible (runtimeVersion=" +
-                std::to_string(c.manifiesto.runtimeVersion) + ", esperado=" +
-                std::to_string(runtimeEsperado) + "). Reexporte el proyecto.";
+                "Manifiesto de scripts precompilados incompatible (apiVersion=v" + verMan +
+                " / runtimeVersion=" + std::to_string(c.manifiesto.runtimeVersion) +
+                ", esperado=v" + verEsp + " / " + std::to_string(runtimeEsperado) +
+                "). Reexporte el proyecto.";
             return false;
         }
 

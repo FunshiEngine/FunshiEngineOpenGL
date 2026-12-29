@@ -2823,9 +2823,48 @@ void capsulaColliderFormaYGuardado() {
               "escalaTiempo y deltaTimeSinEscala funcionan");
         CHECK(!MotorScript::cierreJuegoSolicitado(), "sin pedir cierreJuego la bandera es false");
         srv->cerrarJuego();
+        CHECK(MotorScript::cierreJuegoSolicitado(), "cerrarJuego activa la bandera");
         CHECK(MotorScript::consumirSolicitudCierreJuego() &&
                   !MotorScript::cierreJuegoSolicitado(),
               "cerrarJuego activa la solicitud y consumirSolicitudCierreJuego la resetea");
+
+        // v0.0.44: version semantica normalizada de API (X.Y.Z) + M-3 limpieza al parar Play.
+        CHECK(MotorScript::versionApiMayor == 0 && MotorScript::versionApiMenor == 0 &&
+                  MotorScript::versionApiParche == 44 &&
+                  std::string(MotorScript::versionApiTexto) == "0.0.44" &&
+                  std::string(MotorScript::versionApiEtiqueta) == "v0.0.44" &&
+                  MotorScript::versionRuntimeScript == 44,
+              "API normalizada al formato del motor v0.0.44");
+
+        // v0.0.44 M-3: reiniciarEstadoRuntimeV32 restaura pantalla de carga completa
+        // y capturar/restaurarEstadoVentanaEditor devuelve la ventana del editor.
+        srv->pantallaCargaFijarActiva(false);
+        srv->pantallaCargaFijarTexto("Personalizado");
+        srv->pantallaCargaFijarImagen("ui/carga.png");
+        CHECK(!MotorScript::estadoPantallaCarga().habilitada &&
+                  std::string(MotorScript::estadoPantallaCarga().texto) == "Personalizado",
+              "scripts pueden desactivar y personalizar pantalla de carga en Play");
+        MotorScript::reiniciarEstadoRuntimeV32();
+        CHECK(MotorScript::estadoPantallaCarga().habilitada &&
+                  !MotorScript::estadoPantallaCarga().visible &&
+                  std::string(MotorScript::estadoPantallaCarga().texto) == "Cargando..." &&
+                  MotorScript::estadoPantallaCarga().rutaImagen[0] == '\0',
+              "al parar Play la pantalla de carga vuelve habilitada y con valores por defecto");
+
+        srv->ventanaFijarResolucion(1600, 900);
+        srv->ventanaFijarPantallaCompleta(false);
+        srv->ventanaFijarVsync(true);
+        MotorScript::capturarEstadoVentanaEditor();
+        srv->ventanaFijarResolucion(800, 600);
+        srv->ventanaFijarPantallaCompleta(true);
+        srv->ventanaFijarVsync(false);
+        CHECK(srv->ventanaAncho() == 800 && srv->ventanaAlto() == 600 &&
+                  srv->ventanaPantallaCompleta() && !srv->ventanaVsync(),
+              "scripts cambian ventana en Play");
+        MotorScript::restaurarEstadoVentanaEditorSiModificada();
+        CHECK(srv->ventanaAncho() == 1600 && srv->ventanaAlto() == 900 &&
+                  !srv->ventanaPantallaCompleta() && srv->ventanaVsync(),
+              "al parar Play se restaura resolucion, pantalla completa y VSync del editor");
         srv->pantallaCargaFijarTexto("Cargando nivel...");
         srv->pantallaCargaFijarActiva(true);
         MotorScript::fijarPantallaCargaVisibleMotor(true);

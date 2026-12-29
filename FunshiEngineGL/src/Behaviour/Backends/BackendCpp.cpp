@@ -198,7 +198,11 @@ std::string BackendCpp::hashBaseArtefacto(const std::string& fuente) {
 
 std::string BackendCpp::artefacto(const std::string& fuente,
                                   const std::string& hashBase) {
-    const std::string version = CacheArtefactosCpp::huellaVersionFuente(fuente);
+    std::vector<std::string> dirsInclude;
+    const std::string dirSrc = directorioSrcMotor();
+    if (!dirSrc.empty()) dirsInclude.push_back(dirSrc);
+    const std::string version =
+        CacheArtefactosCpp::huellaVersionFuente(fuente, dirsInclude);
     return (std::filesystem::path(directorioCache()) /
             ("script_" + hashBase + "_" + version + "." + FUNSHI_ARTEFACTO_EXT))
         .string();
