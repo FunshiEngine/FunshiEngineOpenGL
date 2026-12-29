@@ -43,13 +43,14 @@ graph TD
 - **Blend separado (`aplicarBlend`)**: `Alpha` usa `glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)` y `Additive` usa `(SRC_ALPHA, ONE, ZERO, ONE)` para preservar el canal alfa `1.0` en FBOs mostrados en ImGui.
 - **Texturas**: soporta `RGBA8`, `R8` y `R16` (en GLES3/Android `R16` se promueve a `GL_R32F`), `GL_TEXTURE_2D_ARRAY` y `GL_TEXTURE_CUBE_MAP`.
 - **Lectura asíncrona (`OpenGL3BackendLectura.cpp`)**: anillo de 3 slots `GL_PIXEL_PACK_BUFFER` + `glFenceSync` consultados de forma no bloqueante (`glClientWaitSync(..., 0, 0)`) para alimentar `OclusionHiZ` sin bloquear la GPU.
+- **Estado y copias de profundidad**: `clearScreenRgba(rgba)` limpia FBOs con canal alfa arbitrario (horneado de impostores), y `copyDepthTarget(origen, destino, cara)` copia buffers de profundidad vía `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)` para reutilizar mapas de sombra estáticos sin unidades de textura extra.
 - **Telemetría**: cada llamada de dibujo actualiza `Rendering::Estadisticas::global().registrarDibujo(1, triangulos)` (y `registrarInstancias()` en instanciado).
 
 ---
 
 ## 2. Sistema de Shaders y Mapa de Unidades de Textura (`Rendering/Shaders/`)
 
-Ubicación: `GestorShaders.{h,cpp}`, `PreprocesadorShaders.{h,cpp}`, `AdaptadorGlslEs3.h`, `ShaderProgram.{h,cpp}`, `Shader{Malla,Terreno,Lineas,2D,UI3D,Cielo,Sombras,Resaltado,Oclusion,Efectos}.h`.
+Ubicación: `GestorShaders.{h,cpp}`, `PreprocesadorShaders.{h,cpp}`, `AdaptadorGlslEs3.h`, `ShaderProgram.{h,cpp}`, `Shader{Malla,Terreno,Impostor,Lineas,2D,UI3D,Cielo,Sombras,Resaltado,Oclusion,Efectos}.h`, `Rendering/Mallas/CacheShadersMaterial.{h,cpp}`.
 
 ```mermaid
 flowchart LR
@@ -63,11 +64,12 @@ flowchart LR
 ### Catálogo completo de fragmentos y programas embebidos
 
 - **3 fragmentos reutilizables (`#include`)**:
-  1. `"iluminacion"`: Blinn-Phong (`MAX_LIGHTS = 8`), sombras (`MAX_SHADOWS = 4`, 2D PCF 3×3 + cubo PCF 13 muestras + sesgo normal-offset + desvanecimiento de borde) y niebla lineal.
+  1. `"iluminacion"`: Blinn-Phong (`MAX_LIGHTS = 16`), sombras (`MAX_SHADOWS = 4`, 2D PCF 3×3 + cubo PCF 13 muestras + sesgo normal-offset + desvanecimiento de borde) y niebla lineal.
   2. `"resaltado_mascara"`: comparación de distancia lineal en espacio vista (rojo = visible, verde = ocluido).
   3. `"efecto_comun"`: uniforms estándar de post-procesado y utilidades (`luminancia`, `azar`, `ruido`, `ruidoFractal`, `muestra`, `desenfoque`, `distanciaCentro`, `vineta`, `cuadroCine`).
-- **18 programas integrados**:
-  `malla`, `terreno`, `terreno_profundidad`, `linea`, `sprite`, `particulas`, `ui3d`, `cielo`, `cubemap`, `profundidad`, `profundidad_cubo`, `resaltado_silueta`, `resaltado_silueta2d`, `resaltado_distancia`, `resaltado_borde`, `copia_pantalla`, `hiz_reducir`, `efecto_paso`.
+- **21 programas integrados**:
+  `malla`, `terreno`, `terreno_profundidad`, `impostor_hornear_albedo`, `impostor_hornear_normal`, `impostor`, `linea`, `sprite`, `particulas`, `ui3d`, `cielo`, `cubemap`, `profundidad`, `profundidad_cubo`, `resaltado_silueta`, `resaltado_silueta2d`, `resaltado_distancia`, `resaltado_borde`, `copia_pantalla`, `hiz_reducir`, `efecto_paso`.
+- **Transparencia y shaders personalizados por material**: `"malla"` expone `uTime`, `uUseTextureAlpha` y `uAlphaCutoff` (`IMaterial::ModoTransparencia`: `Opaco`, `RecorteAlfa` con `discard`, `Transparente` con mezcla alfa y `DepthMask = OFF`). `CacheShadersMaterial` compila programas `.frag` y `.vert` opcionales por material soportando `#include "iluminacion"`, recarga en caliente cada `500 ms`, caché de errores y respaldo automático a `"malla"`.
 
 ### Mapa de unidades de textura por shader
 
@@ -94,7 +96,7 @@ Ubicación: `src/Scenes/GameSceneFrame.cpp`, `src/Rendering/Escena/SceneRenderer
 flowchart TD
     F1["1. GameScene::gameScene()<br/>LightSystem::collectLights() + sincronizar listener 3D + FrameContext"]
     F2["2. SceneRenderer::render() — abre CronometroEstadisticas y abrirPasadaEscena()"]
-    F3["3. PasadaSombras::ejecutar() (1 vez por cuadro)<br/>hasta 4 proyectores · CacheSombras · instanciado + LOD sombras + terreno"]
+    F3["3. PasadaSombras::ejecutar() (1 vez por cuadro)<br/>hasta 4 proyectores (dir + cercania) · CacheSombras estatico/dinamico (copyDepthTarget) · instanciado + LOD sombras + terreno"]
     F4["4. dibujarViewportsPrevios()<br/>FBO 400x250 por cada CameraComponent con pintar==true"]
     F5["5. recogerResaltado() + PasadaEfectos (revisarArchivos 500ms + resolverEfectosComponentes)"]
     F6["6. Enrutamiento de destino principal<br/>(FBO efectos / FBO panel / destinoVentana_ para profundidad / FBO ventana)"]
@@ -105,7 +107,7 @@ flowchart TD
         P3["7.3 dibujarGrillaEditor(): 2D adaptativa o GrillaRenderer (3 batches: 1px, 2px, ejes 3px)"]
         P4["7.4 Configurar horizonte, niebla y prepararLucesFrame() en MeshRenderer"]
         P5["7.5 Activar wireframe si modoMalla"]
-        P6["7.6 dibujarGameObjectsConOjo():<br/>Hi-Z start -> DescarteObjetos -> ordenarDibujos -> agruparInstancias<br/>-> CacheLotesEstaticos -> dibujar lotes estaticos -> dibujar opacos<br/>-> Hi-Z capture (PBO async) -> dibujar transparentes -> marcadores<br/>-> clearDepth + capa PrimerPlano -> clearDepth + capa Overlay3D"]
+        P6["7.6 dibujarGameObjectsConOjo():<br/>Hi-Z start -> DescarteObjetos -> ImpostorRenderer (opcional) -> ordenarDibujos -> agruparInstancias<br/>-> CacheLotesEstaticos -> dibujar lotes estaticos -> dibujar opacos -> dibujar impostores<br/>-> Hi-Z capture (PBO async) -> dibujar transparentes (DepthMask=OFF) -> marcadores<br/>-> clearDepth + capa PrimerPlano -> clearDepth + capa Overlay3D"]
         P7["7.7 dibujarTerrenos() (3D): QuadtreeTerreno CDLOD + TerrenoRenderer"]
         P8["7.8 dibujarTilemaps() (orden Z ascendente)"]
         P9["7.9 dibujarSprites() (orden Z ascendente)"]
@@ -162,7 +164,8 @@ sequenceDiagram
     PS->>MR: setSombras(proyectoresActivos)
 ```
 
-- **Selección de luces por objeto (`SeleccionLuces::seleccionar`)**: cuando la escena supera `LightSystem::kMaxLights (8)`, `MeshRendererLuces.cpp` suma los términos ambientales globales en `ambienteTotal_` y elige por cada malla o grupo instanciado las 8 luces con mayor `intensidadA(dist - radio) >= 1/256` (incluyendo siempre direccionales y probando cono-esfera en spots), re-mapeando `uShadowLightIndex[0..3]` al subconjunto local.
+- **Selección de luces por objeto (`SeleccionLuces::seleccionar`)**: cuando la escena supera `LightSystem::kMaxLights (16)`, `MeshRendererLuces.cpp` suma los términos ambientales globales en `ambienteTotal_` y elige sin tope de candidatas las 16 luces con mayor `intensidadA(dist - radio) >= 1/256` por malla o grupo instanciado (incluyendo siempre direccionales y probando cono-esfera en spots), re-mapeando `uShadowLightIndex[0..3]` al subconjunto local.
+- **Prioridad y caché estático/dinámico de sombras (`PasadaSombras`)**: con más de 4 luces proyectoras prioriza las `Direccional` y luego las `Spot`/`Puntual` más cercanas al foco de cámara; separa geometría estática + terrenos en `mapasEstaticos_` (`cacheEstaticas_`), cuantiza en pasos de `8.0f` m la profundidad direccional y usa esferas envolventes invariantes a rotación para objetos dinámicos, copiando la profundidad estática vía `copyDepthTarget` y redibujando encima solo los objetos dinámicos.
 - **Mapas UV2 (`UvLightmap`)**: genera empaquetado sin solapamiento en CPU mediante `xatlas`, calcula `firmaMalla` (FNV-1a 64 bits) y persiste en caché binaria `"FUV2"` v1.
 
 ---
@@ -213,6 +216,11 @@ flowchart TD
   - Construye meshlets con `meshoptimizer` (`64` vértices / `124` triángulos o modo fino `32`/`32`), evalúa visibilidad con banda de guarda (`margenFrustum = 0.15f`) + precarga cercana (`radioCercano = 2.5f`), cono de normales y Hi-Z; si los índices visibles alcanzan `>= 95%` de la región dibuja la región completa en un solo llamado.
 - **`OclusionHiZ` (`OclusionHiZ.{h,cpp}` + `PiramideProfundidad.{h,cpp}`)**:
   - Reduce la textura de profundidad a `256 px` de ancho con `hiz_reducir` empacando profundidad 24 bits con redondeo conservador hacia arriba (`+1`), construye una pirámide mip de máximos en CPU y prueba cada AABB en el nivel mip que cubre como máximo `4×4` téxeles.
+- **Impostores 3D opcionales (`Impostor.{h,cpp}` + `ImpostorRenderer.{h,cpp}` + `ShaderImpostor.h`)**:
+  - Controlados globalmente desde `ConfigRendimiento::Calidad` (`impostores`, `fraccionImpostor`, `resolucionImpostor`, `vistasImpostor`) y por objeto en `Model::ModoImpostor` (`Automatico`, `Siempre`, `Nunca`).
+  - Hornea en GPU vistas ortográficas con fondo transparente en dos FBO `RGBA8` (albedo con canal alfa + mapa de normales en espacio tangente), guarda hasta `64` atlas LRU por `(malla, firmaMaterial, resolucion, vistas)` y dibuja carteles cilíndricos de 2 triángulos instanciados que reciben iluminación y sombras dinámicas; ante cualquier fallo de FBO o ángulos cenitales cae automáticamente a la malla 3D original.
+- **Mallas dinámicas (`Mesh::revisionGeometria > 0`)**:
+  - `Model::habilitarMallaDinamica()` clona la malla compartida con un nuevo `idInstancia` y `revisionGeometria >= 1` sin alterar `AssetManager`; las mallas dinámicas se excluyen de `LoteEstatico`, instanciado, LOD, clústeres e impostores, y `MeshRenderer::obtenerGpu` re-sube su `MeshGPU` e invalida límites locales cada vez que aumenta `revisionGeometria`.
 
 ---
 
@@ -230,4 +238,4 @@ flowchart TD
   - Revisa cambios de archivos `.frag`/`.glsl` cada `500 ms` y refleja automáticamente los `uniform` personalizados (`float`, `vec2`, `vec3`, `vec4`, `ColorRGBA`, `sampler2D`).
   - Ejecuta la cadena en ping-pong sobre `intermedia_[0/1]` hacia el destino final.
 - **Vista previa de materiales (`PreviewMaterial`)**: hasta `16` render targets de `128×128` con `MeshRenderer` propio y esfera `Primitivas3D::esferaUV(24, 32, 1.0f)`.
-- **Telemetría (`EstadisticasCuadro`)**: ventana móvil de `60` cuadros en `Rendering::Estadisticas::global()` separando pasadas de escena (`abrirPasadaEscena`) de vistas previas/talleres (`llamadasDibujoOtros`), incluyendo `lotesEstaticos`, `objetosEnLoteEstatico`, `instancias`, `clusteres`, `descartados[4]`, `mapasSombra`, `mapasSombraReutilizados`, `msDibujo`, `msFisica` y `msCuadro`.
+- **Telemetría (`EstadisticasCuadro`)**: ventana móvil de `60` cuadros en `Rendering::Estadisticas::global()` separando pasadas de escena (`abrirPasadaEscena`) de vistas previas/talleres (`llamadasDibujoOtros`), incluyendo `lotesEstaticos`, `objetosEnLoteEstatico`, `impostoresDibujados`, `impostoresHorneados`, `instancias`, `clusteres`, `descartados[4]`, `mapasSombra`, `mapasSombraReutilizados`, `mapasSombraEstaticosReutilizados`, `msDibujo`, `msFisica` y `msCuadro`.

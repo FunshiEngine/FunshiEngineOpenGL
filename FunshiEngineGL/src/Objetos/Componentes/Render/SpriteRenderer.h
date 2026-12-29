@@ -63,8 +63,8 @@ public:
     void setFiltroCercano(bool cercano) noexcept { filtroCercano_ = cercano; }
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 public:
 private:

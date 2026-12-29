@@ -47,12 +47,12 @@ private:
     // Indice de la region editada (para el panel); -1 si ninguna.
     int regionSeleccionada_ = -1;
 
-    void leerRegion(std::ifstream* file, Region& region);
-    void escribirRegion(std::ofstream* file, const Region& region);
+    void leerRegion(std::istream* file, Region& region);
+    void escribirRegion(std::ostream* file, const Region& region);
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 public:
     Materiales();

@@ -558,6 +558,7 @@ void estadisticas() {
     e.registrarDibujo(100);
     e.registrarDibujo(20);
     e.registrarObjetoDibujado(2);
+    e.registrarImpostores(4, 1);
     e.registrarDescarte(MotivoDescarte::Frustum);
     e.registrarMapaSombra();
     e.sumarMallasEnSombra(3);
@@ -588,6 +589,7 @@ void estadisticas() {
 
     const json j = ControlEditor::estadisticasJson(e);
     CHECK(j["frame"]["drawCalls"] == 0 && j["average"]["triangles"] == 60 &&
+              j["average"]["impostorsDrawn"] == 2 && j["average"]["impostorsBaked"] == 1 &&
               j["average"]["culled"]["frustum"] == 1 && j["average"]["culled"]["total"] == 1 &&
               j["frame"]["physics"]["broadphasePairs"] == 9 && j["averageFrames"] == 2 &&
               j["totalFrames"] == 2,

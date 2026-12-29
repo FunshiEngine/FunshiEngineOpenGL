@@ -202,8 +202,8 @@ public:
         const InterfaceComponent& web, const std::string& idCapa = "capa_web");
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 private:
     bool activo_ = true;

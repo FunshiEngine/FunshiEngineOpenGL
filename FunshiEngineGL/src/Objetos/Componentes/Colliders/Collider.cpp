@@ -56,7 +56,7 @@ void Collider::restablecerColor() noexcept {
     color_[3] = 1.0f;
 }
 
-void Collider::serializeComponent(std::ofstream* fileNamePathContentObject) {
+void Collider::serializeComponent(std::ostream* fileNamePathContentObject) {
     // Se conserva version 1 byte-a-byte cuando no hay color personalizado
     // para mantener retrocompatibilidad total con escenas y lectores previos.
     const std::uint32_t version = colorPersonalizado_ ? 2u : 1u;
@@ -79,7 +79,7 @@ void Collider::serializeComponent(std::ofstream* fileNamePathContentObject) {
     }
 }
 
-void Collider::deserializeComponent(std::ifstream* fileNamePathContentObject) {
+void Collider::deserializeComponent(std::istream* fileNamePathContentObject) {
     restablecerColor();
     const std::streampos inicio = fileNamePathContentObject->tellg();
     std::uint32_t magic = 0;

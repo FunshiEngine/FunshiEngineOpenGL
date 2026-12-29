@@ -56,8 +56,8 @@ void MallaCollider::setConcava(bool concava) {
     mallaTriangulos_.reset();
 }
 
-void MallaCollider::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void MallaCollider::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     // Retrocompatible byte a byte: solo se escribe cabecera FMC2 cuando la
     // malla es concava; las escenas existentes (convexas) conservan el formato
     // historico de Collider::serializeComponent.
@@ -68,8 +68,8 @@ void MallaCollider::serializeComponent(std::ofstream* file) {
     Collider::serializeComponent(file);
 }
 
-void MallaCollider::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void MallaCollider::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
     concava_ = false;
     const std::streampos inicio = file->tellg();
     char magic[4] = {};

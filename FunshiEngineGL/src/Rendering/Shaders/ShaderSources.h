@@ -38,5 +38,6 @@
 #include "ShaderUI3D.h"
 #include "ShaderResaltado.h"
 #include "ShaderEfectos.h"
+#include "ShaderImpostor.h"
 
 #endif

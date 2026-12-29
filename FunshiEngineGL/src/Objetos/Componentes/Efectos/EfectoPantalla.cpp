@@ -44,7 +44,7 @@ void rutasAlCargar(Datos& d) {
 
 }  // namespace
 
-void EfectoPantalla::serializeComponent(std::ofstream* file) {
+void EfectoPantalla::serializeComponent(std::ostream* file) {
     Datos copia = datos_;
     rutasParaGuardar(copia);
     funshi::escena::Escritor out;
@@ -52,8 +52,8 @@ void EfectoPantalla::serializeComponent(std::ofstream* file) {
     AdaptadorFlujo::escribir(file, out);
 }
 
-void EfectoPantalla::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void EfectoPantalla::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
     funshi::escena::DatosComponente datos = Datos{};
     if (!AdaptadorFlujo::leer(file, [&datos](funshi::escena::Lector& in) {
             funshi::escena::leerDatos(in, datos);

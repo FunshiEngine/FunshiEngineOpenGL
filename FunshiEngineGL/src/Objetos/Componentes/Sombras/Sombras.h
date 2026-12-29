@@ -53,8 +53,8 @@ private:
     float distancia = 60.f;
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 public:
     // Sesgo por defecto en unidades del mundo. Tambien es el que reciben las

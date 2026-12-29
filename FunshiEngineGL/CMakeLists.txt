@@ -1218,6 +1218,46 @@ set_target_properties(preview-material-tests PROPERTIES
 )
 add_test(NAME preview-material-tests COMMAND preview-material-tests)
 
+# --- Pruebas headless de impostores 3D (horneado sin Blender) ---------------
+# Comprueba la matematica de encuadre/atlas/billboard y el horneado en dos
+# RenderTargets (albedo transparente + mapa de normales) sobre backend falso.
+add_executable(impostor-tests
+    ${FUNSHI_TESTS_CI_DIR}/ImpostorTests.cpp
+)
+target_include_directories(impostor-tests PRIVATE
+    ${SRC_DIR}
+    ${SRC_DIR}/ImGui
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(impostor-tests PRIVATE funshi_engine)
+set_target_properties(impostor-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME impostor-tests COMMAND impostor-tests)
+
+# --- Pruebas headless de integracion renderer/runtime v0.0.45 ---------------
+# Comprueba cache estatico/dinamico de sombras, shaders custom por material,
+# transparencia/depthMask, mallas dinamicas y ApiScriptGameObject v19.
+add_executable(render-v45-tests
+    ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests.cpp
+)
+target_include_directories(render-v45-tests PRIVATE
+    ${SRC_DIR}
+    ${SRC_DIR}/ImGui
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(render-v45-tests PRIVATE funshi_engine)
+set_target_properties(render-v45-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME render-v45-tests COMMAND render-v45-tests)
+
 # --- Pruebas headless de la exportacion de juegos ---------------------------
 # El dialogo de exportacion y el estado que lleva (fase, resultado, mensaje)
 # son reglas de dominio: se comprueban sin ventana, con la barra de menu

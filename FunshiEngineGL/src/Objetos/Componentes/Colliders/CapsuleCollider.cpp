@@ -66,7 +66,7 @@ std::unique_ptr<btCollisionShape> CapsuleCollider::createCollisionShape() {
     }
 }
 
-void CapsuleCollider::serializeComponent(std::ofstream* out) {
+void CapsuleCollider::serializeComponent(std::ostream* out) {
     Collider::serializeComponent(out);
     out->write(reinterpret_cast<const char*>(&kCapsulaMagic), sizeof(kCapsulaMagic));
     out->write(reinterpret_cast<const char*>(&kCapsulaVersion), sizeof(kCapsulaVersion));
@@ -74,7 +74,7 @@ void CapsuleCollider::serializeComponent(std::ofstream* out) {
     out->write(reinterpret_cast<const char*>(&eje_), sizeof(eje_));
 }
 
-void CapsuleCollider::deserializeComponent(std::ifstream* in) {
+void CapsuleCollider::deserializeComponent(std::istream* in) {
     Collider::deserializeComponent(in);
     if (!*in) return;
     std::uint32_t magic = 0, version = 0;

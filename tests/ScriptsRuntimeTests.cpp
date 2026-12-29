@@ -165,7 +165,19 @@ const ApiScriptGameObject* tablaApi() {
         /* .animadorIgnoraRootMotion = */ [](const void*) { return false; },
         /* .animadorFijarHuesosOcultos = */ [](void*, const char*) { return false; },
         /* .animadorFijarOcultarHuesosEnSombras = */ [](void*, bool) { return false; },
-        /* .version = */ 18,
+        /* --- v19 (runtime v45) --- */
+        /* .materialFijarOpacidad = */ [](void*, float) { return false; },
+        /* .materialFijarModoTransparencia = */ [](void*, int, float) { return false; },
+        /* .materialFijarUvOffset = */ [](void*, float, float) { return false; },
+        /* .materialFijarUvScale = */ [](void*, float, float) { return false; },
+        /* .materialFijarShader = */ [](void*, const char*, const char*) { return false; },
+        /* .materialRegionFijarOpacidad = */ [](void*, const char*, float) { return false; },
+        /* .materialRegionFijarUvOffset = */ [](void*, const char*, float, float) { return false; },
+        /* .materialRegionFijarUvScale = */ [](void*, const char*, float, float) { return false; },
+        /* .modeloCantidadVertices = */ [](const void*) { return 0; },
+        /* .modeloLeerVertices = */ [](const void*, float*, int) { return 0; },
+        /* .modeloActualizarVertices = */ [](void*, const float*, int, bool) { return false; },
+        /* .version = */ 19,
     };
     return &tabla;
 }

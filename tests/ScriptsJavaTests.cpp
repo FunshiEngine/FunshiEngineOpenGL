@@ -267,7 +267,19 @@ const ApiScriptGameObject* tablaApi() {
         [](const void*) { return false; },
         [](void*, const char*) { return false; },
         [](void*, bool) { return false; },
-        18,
+        // --- v19 (runtime v45) ---
+        [](void*, float) { return true; },
+        [](void*, int, float) { return true; },
+        [](void*, float, float) { return true; },
+        [](void*, float, float) { return true; },
+        [](void*, const char*, const char*) { return true; },
+        [](void*, const char*, float) { return true; },
+        [](void*, const char*, float, float) { return true; },
+        [](void*, const char*, float, float) { return true; },
+        [](const void*) { return 0; },
+        [](const void*, float*, int) { return 0; },
+        [](void*, const float*, int, bool) { return false; },
+        19,
     };
     return &tabla;
 }

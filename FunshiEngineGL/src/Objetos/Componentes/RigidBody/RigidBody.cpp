@@ -373,38 +373,52 @@ void RigidBody::syncGameObjectToPhysics(bool restablecerVelocidades) {
     rot[2] = q.z();
     rot[3] = q.w();
 
-    // 3. Aplicar escala global a la shape base (no escalar el btCompoundShape
-    //    entero si hay sub-shapes, cada hijo escala su propia shape).
+    // 3. Aplicar escala global solo si cambio (evita ensuciar AABB ni despertar
+    //    cuerpos dormidos en llamadas redundantes).
     float* scales = globalTransform.getScalef();
-    if (compoundShape_) {
-        if (btCollisionShape* baseSh = collider->getCollisionShape()) {
-            baseSh->setLocalScaling(btVector3(scales[0], scales[1], scales[2]));
+    const btVector3 nuevaEscala(scales[0], scales[1], scales[2]);
+    btCollisionShape* shapeObjetivo =
+        compoundShape_ ? collider->getCollisionShape() : rigidBody->getCollisionShape();
+    bool escalaCambio = false;
+    if (shapeObjetivo) {
+        const btVector3 escalaActual = shapeObjetivo->getLocalScaling();
+        if ((escalaActual - nuevaEscala).length2() > btScalar(1e-10)) {
+            shapeObjetivo->setLocalScaling(nuevaEscala);
+            escalaCambio = true;
         }
-    } else {
-        rigidBody->getCollisionShape()->setLocalScaling(
-            btVector3(scales[0], scales[1], scales[2]));
     }
 
-    // 4. Mover el cuerpo y su motion state al transform visual del editor
+    // 4. Mover el cuerpo y su motion state solo si la pose cambio o se pide
+    //    restablecer velocidades.
     btTransform startTransform;
     startTransform.setIdentity();
     startTransform.setOrigin(btVector3(pos[0], pos[1], pos[2]));
     startTransform.setRotation(q);
-    rigidBody->setWorldTransform(startTransform);
-    rigidBody->getMotionState()->setWorldTransform(startTransform);
-    if (compoundShape_) {
+
+    const btTransform actualTransform = rigidBody->getWorldTransform();
+    const bool poseCambio =
+        (actualTransform.getOrigin() - startTransform.getOrigin()).length2() > btScalar(1e-10) ||
+        std::fabs(actualTransform.getRotation().dot(startTransform.getRotation())) <
+            btScalar(0.999999);
+
+    if (poseCambio || escalaCambio || restablecerVelocidades) {
+        rigidBody->setWorldTransform(startTransform);
+        rigidBody->getMotionState()->setWorldTransform(startTransform);
+        if (compoundShape_) {
+            actualizarSubShapesCompuestas();
+        }
+        if (restablecerVelocidades) {
+            rigidBody->setLinearVelocity(btVector3(0, 0, 0));
+            rigidBody->setAngularVelocity(btVector3(0, 0, 0));
+        }
+        if (estaSimulacionActiva())
+            rigidBody->activate();
+        else
+            rigidBody->forceActivationState(DISABLE_SIMULATION);
+        aabbSucia_ = true;
+    } else if (compoundShape_) {
         actualizarSubShapesCompuestas();
     }
-
-    if (restablecerVelocidades) {
-        rigidBody->setLinearVelocity(btVector3(0, 0, 0));
-        rigidBody->setAngularVelocity(btVector3(0, 0, 0));
-    }
-    if (estaSimulacionActiva())
-        rigidBody->activate();
-    else
-        rigidBody->forceActivationState(DISABLE_SIMULATION);
-    aabbSucia_ = true;
 }
 
 bool RigidBody::fijarVelocidadHorizontal(float x, float z) {

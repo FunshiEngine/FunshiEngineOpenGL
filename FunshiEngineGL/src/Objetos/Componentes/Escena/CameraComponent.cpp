@@ -85,8 +85,8 @@ CameraComponent::CameraComponent() {
     m_up[0] = 0.f; m_up[1] = 1.f; m_up[2] = 0.f;
 }
 
-void CameraComponent::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void CameraComponent::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     const std::uint32_t magic = kCameraMagic;
     const bool conViewmodel =
         (std::fabs(nearPrimerPlano - kDefaultNearPrimerPlano) > 1e-5f) ||
@@ -109,8 +109,8 @@ void CameraComponent::serializeComponent(std::ofstream* file) {
     }
 }
 
-void CameraComponent::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void CameraComponent::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
 
     nearPrimerPlano = kDefaultNearPrimerPlano;
     fovPrimerPlano = kDefaultFovPrimerPlano;

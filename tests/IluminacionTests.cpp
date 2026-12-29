@@ -323,22 +323,34 @@ void seleccionPorAlcance() {
 // (las mas cercanas, con la misma atenuacion), ordenadas por indice.
 void seleccionLasMasFuertes() {
     std::vector<LightData> luces;
-    // Indices 0..11 a distancias 12, 11, ..., 1: las mas cercanas son las
-    // ultimas.
-    for (int i = 0; i < 12; ++i) luces.push_back(puntual(static_cast<float>(12 - i), 0.f, 0.f));
+    // Indices 0..(kMaxLights + 3) a distancias decrecientes: las mas cercanas
+    // son las ultimas kMaxLights.
+    const int totalLuces = LightSystem::kMaxLights + 4;
+    for (int i = 0; i < totalLuces; ++i)
+        luces.push_back(puntual(static_cast<float>(totalLuces - i), 0.f, 0.f));
     const float centro[3] = {0.f, 0.f, 0.f};
     int salida[LightSystem::kMaxLights];
-    const int n = SeleccionLuces::seleccionar(luces.data(), 12, centro, 0.f, salida);
+    const int n = SeleccionLuces::seleccionar(luces.data(), totalLuces, centro, 0.f, salida);
     CHECK(n == LightSystem::kMaxLights, "se llenan los slots del dibujo");
     bool bien = n == LightSystem::kMaxLights;
     for (int k = 0; k < n && bien; ++k) bien = salida[k] == 4 + k;
-    CHECK(bien, "quedan las 8 mas cercanas (indices 4..11), en orden");
+    CHECK(bien, "quedan las kMaxLights mas cercanas (indices 4..N-1), en orden");
 
     // Una luz mas fuerte gana aunque este mas lejos.
-    luces[0] = puntual(12.f, 0.f, 0.f, 50.f);
-    const int m = SeleccionLuces::seleccionar(luces.data(), 12, centro, 0.f, salida);
+    luces[0] = puntual(static_cast<float>(totalLuces), 0.f, 0.f, 80.f);
+    const int m = SeleccionLuces::seleccionar(luces.data(), totalLuces, centro, 0.f, salida);
     CHECK(contiene(salida, m, 0), "una luz mucho mas intensa entra aunque este lejos");
     CHECK(!contiene(salida, m, 4), "y deja afuera a la mas debil de las cercanas");
+
+    // Con > 64 luces puntuales candidatas (sin tope interno de 64) elige las
+    // 16 mas cercanas con exactitud.
+    std::vector<LightData> muchas;
+    for (int i = 0; i < 80; ++i)
+        muchas.push_back(puntual(static_cast<float>(80 - i) * 0.5f, 0.f, 0.f));
+    const int c = SeleccionLuces::seleccionar(muchas.data(), 80, centro, 0.f, salida);
+    bool top16 = (c == LightSystem::kMaxLights);
+    for (int k = 0; k < c && top16; ++k) top16 = (salida[k] == (80 - LightSystem::kMaxLights) + k);
+    CHECK(top16, "con 80 puntuales elige exactamente las kMaxLights mas cercanas");
 }
 
 // Una spot que apunta para otro lado no ilumina la esfera; apuntandola, entra.

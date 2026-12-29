@@ -56,7 +56,7 @@ class ComponenteUI : public Component {
 protected:
     Datos datos_;
 
-    void serializeComponent(std::ofstream* file) override {
+    void serializeComponent(std::ostream* file) override {
         Datos copia = datos_;
         rutasParaGuardar(copia);
         funshi::escena::Escritor out;
@@ -64,8 +64,8 @@ protected:
         AdaptadorFlujo::escribir(file, out);
     }
 
-    void deserializeComponent(std::ifstream* file) override {
-        if (!file || !file->is_open()) return;
+    void deserializeComponent(std::istream* file) override {
+        if (!flujoEntradaValido(file)) return;
         funshi::escena::DatosComponente datos = Datos{};
         if (!AdaptadorFlujo::leer(file, [&datos](funshi::escena::Lector& in) {
                 funshi::escena::leerDatos(in, datos);
@@ -120,8 +120,8 @@ public:
     void fijarDatos(const DatosGrupoUI& d) { datos_ = d; }
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 private:
     DatosGrupoUI datos_;
@@ -146,8 +146,8 @@ public:
     void fijarDatos(const DatosDeslizadorUI& d) { datos_ = d; }
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 private:
     DatosDeslizadorUI datos_;
@@ -171,8 +171,8 @@ public:
     void fijarDatos(const DatosCasillaUI& d) { datos_ = d; }
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 private:
     DatosCasillaUI datos_;
@@ -197,8 +197,8 @@ public:
     void fijarDatos(const DatosDesplegableUI& d) { datos_ = d; }
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 private:
     DatosDesplegableUI datos_;

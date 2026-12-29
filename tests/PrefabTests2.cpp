@@ -17,6 +17,11 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "PrefabTestsDetalle.h"
+#include "../FunshiEngineGL/src/Fisicas/PhysicsEngine.h"
+#include "../FunshiEngineGL/src/Objetos/ClonadorObjetos.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Render/Material.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/RigidBody/RigidBody.h"
+#include "../FunshiEngineGL/src/Objetos/PortapapelesComponente.h"
 
 // 6. Instanciar prefab inexistente
 void instanciarPrefabInexistente() {
@@ -311,6 +316,148 @@ void prefabNombresLargosV3() {
     EditorConfig::limpiarRaizAssets();
 }
 
+void serviciosInstanciarPrefabDiferido() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_prefab_diferido");
+    const fs::path base = carpeta.ruta();
+
+    EditorConfig::limpiarRaizAssets();
+    EditorConfig::fijarRaizAssets(base.string());
+
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    GameObject* raiz = registry.getRoot();
+
+    auto padreObj = GameObjectFactory::createSimpleObject(raiz);
+    padreObj->setName("PrefabRaizPlay");
+    auto color = std::make_unique<Color>();
+    color->setColor(0.2f, 0.7f, 0.9f);
+    padreObj->addComponent(std::move(color));
+    GameObject* padre = editor.createGameObject(std::move(padreObj), raiz);
+
+    auto hijoObj = GameObjectFactory::createSimpleObject(padre);
+    hijoObj->setName("PrefabHijoPlay");
+    editor.createGameObject(std::move(hijoObj), padre);
+
+    Prefab prefab("PrefabDiferidoPlay");
+    CHECK(prefab.guardarDesdeObjeto(padre, &editor),
+          "prefab diferido: guardado correctamente");
+    editor.getPrefabLibrary()->recargar();
+
+    const int cantidadAntes = registry.getGameObjects()->tam();
+    MotorScript::inyectarServiciosScript(nullptr, &registry, nullptr, nullptr, &editor);
+    const MotorScript::ScriptServices* srv = MotorScript::tablaServicios();
+
+    void* instRaw = srv->instanciarPrefab("PrefabDiferidoPlay", raiz);
+    CHECK(instRaw != nullptr, "instanciarPrefab en Play devuelve puntero inmediato");
+    CHECK(registry.getGameObjects()->tam() == cantidadAntes,
+          "instanciarPrefab no muta SceneRegistry antes de procesarPeticionesObjetos");
+
+    MotorScript::procesarPeticionesObjetos();
+    CHECK(registry.getGameObjects()->tam() == cantidadAntes + 2,
+          "procesarPeticionesObjetos inserta raiz e hijo del prefab en la escena");
+    auto* inst = static_cast<GameObject*>(instRaw);
+    CHECK(inst->getChildEntities().size() == 1,
+          "la instancia diferida conserva su subarbol");
+    CHECK(inst->getComponent<Color>() != nullptr,
+          "la instancia diferida conserva sus componentes");
+
+    MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+    EditorConfig::limpiarRaizAssets();
+}
+
+void clonadoYPortapapelesEnMemoriaSinTemporales() {
+    auto contarTemporales = []() {
+        std::size_t n = 0;
+        std::error_code ec;
+        for (const auto& entry : fs::directory_iterator(fs::temp_directory_path(), ec)) {
+            const std::string nombre = entry.path().filename().string();
+            if (nombre.rfind("funshi_clon_", 0) == 0 ||
+                nombre.rfind("funshi_comp_clip_", 0) == 0) {
+                ++n;
+            }
+        }
+        return n;
+    };
+    const std::size_t tempAntes = contarTemporales();
+
+    auto origen = GameObjectFactory::createSimpleObject(nullptr);
+    origen->setName("OriginalRAM");
+    auto mat = std::make_unique<Material>();
+    mat->setDiffuseRgba(0.25f, 0.5f, 0.75f, 0.6f);
+    mat->setModoTransparencia(IMaterial::ModoTransparencia::Transparente);
+    mat->setUmbralRecorteAlfa(0.35f);
+    origen->addComponent(std::move(mat));
+
+    auto clones = ClonadorObjetos::clonar(origen.get(), nullptr, {"OriginalRAM"});
+    CHECK(clones.size() == 1 && clones[0].first != nullptr,
+          "ClonadorObjetos clona en RAM correctamente");
+    if (!clones.empty() && clones[0].first) {
+        Material* matClon = clones[0].first->getComponent<Material>();
+        CHECK(matClon != nullptr &&
+                  std::fabs(matClon->getOpacidad() - 0.6f) < 1e-4f &&
+                  matClon->modoTransparencia() == IMaterial::ModoTransparencia::Transparente,
+              "el clon en RAM conserva las propiedades de Material v5");
+    }
+
+    auto& clip = PortapapelesComponente::instancia();
+    clip.limpiar();
+    Material* matOrigen = origen->getComponent<Material>();
+    CHECK(matOrigen && clip.copiar(*matOrigen),
+          "PortapapelesComponente copia en memoria");
+    auto destino = GameObjectFactory::createSimpleObject(nullptr);
+    auto pegado = clip.crearCopiaPara(*destino);
+    auto* matPegado = dynamic_cast<Material*>(pegado.get());
+    CHECK(matPegado != nullptr &&
+              std::fabs(matPegado->getDiffuse()[2] - 0.75f) < 1e-4f &&
+              std::fabs(matPegado->getOpacidad() - 0.6f) < 1e-4f,
+          "PortapapelesComponente pega valores exactos en memoria");
+    clip.limpiar();
+
+    CHECK(contarTemporales() <= tempAntes,
+          "ni ClonadorObjetos ni PortapapelesComponente crean archivos temporales en disco");
+}
+
+void fijarEscalaSinCambiosNoEnsuciaFisica() {
+    SceneRegistry registry;
+    PhysicsEngine physics;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, &physics, &events, &assets);
+    GameObject* raiz = registry.getRoot();
+
+    MotorScript::inyectarServiciosScript(nullptr, &registry, nullptr, &physics, &editor);
+    const MotorScript::ScriptServices* srv = MotorScript::tablaServicios();
+    const MotorScript::ApiScriptGameObject* api = MotorScript::tablaApi();
+
+    void* raw = srv->crearObjeto("CuerpoEscala", raiz);
+    CHECK(raw != nullptr, "crearObjeto devuelve puntero para prueba de escala");
+    MotorScript::procesarPeticionesObjetos();
+    CHECK(srv->agregarColliderCubo(raw, 0.5f), "agregarColliderCubo aceptado");
+    MotorScript::procesarPeticionesObjetos();
+    CHECK(srv->agregarRigidBody(raw, 1.0f), "agregarRigidBody aceptado");
+    MotorScript::procesarPeticionesObjetos();
+
+    auto* obj = static_cast<GameObject*>(raw);
+    RigidBody* rb = obj->getComponent<RigidBody>();
+    CHECK(rb != nullptr, "el objeto tiene RigidBody tras procesarPeticionesObjetos");
+    if (rb) {
+        (void)rb->consumirAabbSucia();
+        api->fijarEscala(obj, 1.0f, 1.0f, 1.0f);
+        CHECK(!rb->consumirAabbSucia(),
+              "fijarEscala con escala identica no marca AABB sucia");
+        api->fijarEscala(obj, 2.0f, 2.0f, 2.0f);
+        CHECK(rb->consumirAabbSucia(),
+              "fijarEscala con escala nueva si sincroniza y marca AABB sucia");
+        api->fijarEscala(obj, 2.0f, 2.0f, 2.0f);
+        CHECK(!rb->consumirAabbSucia(),
+              "repetir la nueva escala en el cuadro siguiente no ensucia AABB");
+    }
+
+    MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+}
+
 int main() {
     nombresDeComponentePortables();
     roundTripPrefabBasico();
@@ -325,6 +472,9 @@ int main() {
     serviciosListarPrefabs();
     raizDeEscenaNoEsPrefab();
     prefabNombresLargosV3();
+    serviciosInstanciarPrefabDiferido();
+    clonadoYPortapapelesEnMemoriaSinTemporales();
+    fijarEscalaSinCambiosNoEnsuciaFisica();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

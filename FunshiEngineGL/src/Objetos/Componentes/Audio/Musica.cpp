@@ -30,8 +30,8 @@ constexpr std::uint32_t kMusicaMagic = 0x3153554Du; // "MUS1"
 constexpr std::uint32_t kMusicaVersion = 1u;
 } // namespace
 
-void Musica::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void Musica::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     std::vector<std::string> relativas;
     relativas.reserve(rutas.size());
     std::uint32_t payloadLen = sizeof(std::uint32_t) + 2u * sizeof(float) + 2u;
@@ -66,8 +66,8 @@ void Musica::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&repetir), sizeof(repetir));
 }
 
-void Musica::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void Musica::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
     rutas.clear();
 
     const std::streampos inicio = file->tellg();

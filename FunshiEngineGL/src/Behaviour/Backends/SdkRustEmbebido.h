@@ -143,6 +143,18 @@ pub struct ApiScriptGameObject {
     pub animador_ignora_root_motion: extern "C" fn(*const c_void) -> bool,
     pub animador_fijar_huesos_ocultos: extern "C" fn(*mut c_void, *const c_char) -> bool,
     pub animador_fijar_ocultar_huesos_en_sombras: extern "C" fn(*mut c_void, bool) -> bool,
+    // v19 (runtime v45)
+    pub material_fijar_opacidad: extern "C" fn(*mut c_void, f32) -> bool,
+    pub material_fijar_modo_transparencia: extern "C" fn(*mut c_void, c_int, f32) -> bool,
+    pub material_fijar_uv_offset: extern "C" fn(*mut c_void, f32, f32) -> bool,
+    pub material_fijar_uv_scale: extern "C" fn(*mut c_void, f32, f32) -> bool,
+    pub material_fijar_shader: extern "C" fn(*mut c_void, *const c_char, *const c_char) -> bool,
+    pub material_region_fijar_opacidad: extern "C" fn(*mut c_void, *const c_char, f32) -> bool,
+    pub material_region_fijar_uv_offset: extern "C" fn(*mut c_void, *const c_char, f32, f32) -> bool,
+    pub material_region_fijar_uv_scale: extern "C" fn(*mut c_void, *const c_char, f32, f32) -> bool,
+    pub modelo_cantidad_vertices: extern "C" fn(*const c_void) -> c_int,
+    pub modelo_leer_vertices: extern "C" fn(*const c_void, *mut f32, c_int) -> c_int,
+    pub modelo_actualizar_vertices: extern "C" fn(*mut c_void, *const f32, c_int, bool) -> bool,
     pub version: c_int,
 }
 

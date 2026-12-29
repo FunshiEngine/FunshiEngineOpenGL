@@ -53,6 +53,13 @@ void profundidadesCaja(const glm::vec3& centro, const glm::vec3& direccion,
         profMin = std::min(profMin, d);
         profMax = std::max(profMax, d);
     }
+    // Cuantizar el rango de profundidad hacia afuera en bloques fijos (8 m):
+    // asi la rotacion o movimiento acotado de un objeto dinamico no altera la
+    // matriz direccional cada frame ni invalida el cache de sombras estaticas.
+    constexpr float kPasoProf = 8.0f;
+    profMin = std::floor(profMin / kPasoProf) * kPasoProf;
+    profMax = std::ceil(profMax / kPasoProf) * kPasoProf;
+    if (profMax <= profMin) profMax = profMin + kPasoProf;
 }
 
 }  // namespace

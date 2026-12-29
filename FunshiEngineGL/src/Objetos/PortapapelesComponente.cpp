@@ -18,9 +18,7 @@
 */
 #include "PortapapelesComponente.h"
 
-#include <atomic>
-#include <filesystem>
-#include <fstream>
+#include <sstream>
 #include <typeinfo>
 
 #include "GameObject.h"
@@ -32,8 +30,6 @@
 #include "../Herramientas/TypeUtils.h"
 
 namespace {
-
-namespace fs = std::filesystem;
 
 struct EstadoTransform {
     bool valido = false;
@@ -68,12 +64,6 @@ void restaurarTransform(Transform* t, const EstadoTransform& s) {
     t->gizmoHabilitado = s.gizmoHabilitado;
 }
 
-fs::path rutaTemporalUnica() {
-    static std::atomic<unsigned long long> contador{0};
-    return fs::temp_directory_path() /
-           ("funshi_comp_clip_" + std::to_string(++contador) + ".bin");
-}
-
 std::string tipoCanonico(const std::string& tipoCrudo) {
     const std::string simple = nombreSimpleTipo(tipoCrudo);
     if (const DescriptorComponente* d =
@@ -98,43 +88,11 @@ void PortapapelesComponente::limpiar() {
 bool PortapapelesComponente::capturarBytes(Component& componente,
                                            std::vector<char>& salida) {
     salida.clear();
-    const fs::path temporal = rutaTemporalUnica();
-    {
-        std::ofstream out(temporal, std::ios::binary);
-        if (!out) return false;
-        componente.saveComponent(&out);
-        if (!out) {
-            out.close();
-            std::error_code ec;
-            fs::remove(temporal, ec);
-            return false;
-        }
-    }
-    std::ifstream in(temporal, std::ios::binary | std::ios::ate);
-    if (!in) {
-        std::error_code ec;
-        fs::remove(temporal, ec);
-        return false;
-    }
-    const std::streamsize tam = in.tellg();
-    if (tam < 0) {
-        in.close();
-        std::error_code ec;
-        fs::remove(temporal, ec);
-        return false;
-    }
-    salida.resize(static_cast<std::size_t>(tam));
-    in.seekg(0, std::ios::beg);
-    if (tam > 0 && !in.read(salida.data(), tam)) {
-        salida.clear();
-        in.close();
-        std::error_code ec;
-        fs::remove(temporal, ec);
-        return false;
-    }
-    in.close();
-    std::error_code ec;
-    fs::remove(temporal, ec);
+    std::ostringstream out(std::ios::binary);
+    componente.saveComponent(&out);
+    if (!out) return false;
+    const std::string bytes = out.str();
+    salida.assign(bytes.begin(), bytes.end());
     return !salida.empty();
 }
 
@@ -142,18 +100,6 @@ bool PortapapelesComponente::aplicarBytes(Component& componente,
                                           GameObject& destino,
                                           const std::vector<char>& datos) {
     if (datos.empty()) return false;
-    const fs::path temporal = rutaTemporalUnica();
-    {
-        std::ofstream out(temporal, std::ios::binary);
-        if (!out) return false;
-        out.write(datos.data(), static_cast<std::streamsize>(datos.size()));
-        if (!out) {
-            out.close();
-            std::error_code ec;
-            fs::remove(temporal, ec);
-            return false;
-        }
-    }
     // Collider::deserializeComponent deserializa transformOfDadObject; se
     // preserva el Transform de la entidad destino para mantener su pose actual.
     const bool esCollider = dynamic_cast<Collider*>(&componente) != nullptr;
@@ -161,22 +107,15 @@ bool PortapapelesComponente::aplicarBytes(Component& componente,
         esCollider ? destino.getComponent<Transform>() : nullptr;
     const EstadoTransform backupTransform = guardarTransform(transformDestino);
 
-    bool ok = false;
-    {
-        std::ifstream in(temporal, std::ios::binary);
-        if (in) {
-            componente.loadComponent(&in);
-            ok = !in.fail() && !in.bad();
-            if (ok) {
-                if (esCollider) restaurarTransform(transformDestino, backupTransform);
-                componente.onLoaded(destino);
-            } else if (esCollider) {
-                restaurarTransform(transformDestino, backupTransform);
-            }
-        }
+    std::istringstream in(std::string(datos.data(), datos.size()), std::ios::binary);
+    componente.loadComponent(&in);
+    const bool ok = !in.fail() && !in.bad();
+    if (ok) {
+        if (esCollider) restaurarTransform(transformDestino, backupTransform);
+        componente.onLoaded(destino);
+    } else if (esCollider) {
+        restaurarTransform(transformDestino, backupTransform);
     }
-    std::error_code ec;
-    fs::remove(temporal, ec);
     return ok;
 }
 

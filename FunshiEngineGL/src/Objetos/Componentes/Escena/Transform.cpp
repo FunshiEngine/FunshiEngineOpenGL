@@ -41,13 +41,13 @@ Transform::Transform() {
     }
 }
 
-void Transform::serializeComponent(std::ofstream* fileNamePathContentObject) {
+void Transform::serializeComponent(std::ostream* fileNamePathContentObject) {
     funshi::escena::Escritor out;
     funshi::escena::escribirTransform(out, aDatosEscena());
     AdaptadorFlujo::escribir(fileNamePathContentObject, out);
 }
 
-void Transform::deserializeComponent(std::ifstream* fileNamePathContentObject) {
+void Transform::deserializeComponent(std::istream* fileNamePathContentObject) {
     // Formato nuevo (marca "TRF2" + datos + childsFreeze) y viejo (sin marca)
     // los resuelve el codec de FunshiEngineSceneSerialization.
     funshi::escena::Transform datos;

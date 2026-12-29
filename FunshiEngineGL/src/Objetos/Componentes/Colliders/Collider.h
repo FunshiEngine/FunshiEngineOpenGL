@@ -62,8 +62,8 @@ protected:
     // ocurre con un contexto GL vivo).
     LineBatch& obtenerWireBatch();
 
-    void serializeComponent(std::ofstream* fileNamePathContentObject) override;
-    void deserializeComponent(std::ifstream* fileNamePathContentObject) override;
+    void serializeComponent(std::ostream* fileNamePathContentObject) override;
+    void deserializeComponent(std::istream* fileNamePathContentObject) override;
 
     // Construye la shape concreta del collider (se llama una sola vez).
     virtual std::unique_ptr<btCollisionShape> createCollisionShape() = 0;

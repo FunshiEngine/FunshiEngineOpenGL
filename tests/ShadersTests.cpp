@@ -31,6 +31,7 @@
 // El backend es falso (no-op): sin pila grafica ni driver.
 
 #include "ShadersTestsDetalle.h"
+#include "../FunshiEngineGL/src/Rendering/Shaders/AdaptadorGlslEs3.h"
 
 int total = 0;
 int fallos = 0;
@@ -296,6 +297,62 @@ void testShadersDeResaltado() {
           "la silueta de un sprite recorta su region y clasifica igual");
 }
 
+static void testShadersDeImpostor() {
+    std::cout << "-- shaders: horneado ortografico y dibujado de impostores"
+              << std::endl;
+
+    BackendFalso backend;
+    Rendering::GestorShaders gestor(backend);
+
+    const char* nombres[] = {"impostor_hornear_albedo",
+                             "impostor_hornear_normal", "impostor"};
+    for (const char* nombre : nombres) {
+        CHECK(gestor.tiene(nombre), "el gestor conoce cada programa de impostor");
+        gestor.obtener(nombre);
+        CHECK(backend.ultimoVertex.find("#include") == std::string::npos &&
+                  backend.ultimoFragment.find("#include") == std::string::npos,
+              "los shaders de impostor llegan sin includes pendientes");
+        const std::string vEs3 =
+            Rendering::AdaptadorGlslEs3::adaptar(backend.ultimoVertex);
+        const std::string fEs3 =
+            Rendering::AdaptadorGlslEs3::adaptar(backend.ultimoFragment);
+        CHECK(Rendering::AdaptadorGlslEs3::esValidoEs3(vEs3) &&
+                  Rendering::AdaptadorGlslEs3::esValidoEs3(fEs3),
+              "los shaders de impostor se adaptan a GLSL ES 3.00");
+    }
+
+    gestor.obtener("impostor");
+    CHECK(backend.ultimoFragment.find("contribucionLuz") != std::string::npos &&
+              backend.ultimoFragment.find("factorSombra") != std::string::npos &&
+              backend.ultimoFragment.find("discard") != std::string::npos,
+          "el shader de impostor recorta por alfa y evalua luces y sombras");
+}
+
+static void testShaderMallaAlfaYTiempo() {
+    std::cout << "-- shaders: malla soporta alfa por textura, recorte, uTime y 16 luces"
+              << std::endl;
+
+    BackendFalso backend;
+    Rendering::GestorShaders gestor(backend);
+    gestor.obtener("malla");
+    CHECK(backend.ultimoFragment.find("uUseTextureAlpha") != std::string::npos &&
+              backend.ultimoFragment.find("uAlphaCutoff") != std::string::npos &&
+              backend.ultimoFragment.find("discard") != std::string::npos,
+          "el shader de malla expone uUseTextureAlpha, uAlphaCutoff y discard");
+    CHECK(backend.ultimoVertex.find("uTime") != std::string::npos &&
+              backend.ultimoFragment.find("uTime") != std::string::npos,
+          "el shader de malla expone uTime en vertex y fragment");
+    CHECK(backend.ultimoFragment.find("MAX_LIGHTS = 16") != std::string::npos,
+          "el fragmento de iluminacion soporta 16 luces por dibujo");
+    const std::string vEs3 =
+        Rendering::AdaptadorGlslEs3::adaptar(backend.ultimoVertex);
+    const std::string fEs3 =
+        Rendering::AdaptadorGlslEs3::adaptar(backend.ultimoFragment);
+    CHECK(Rendering::AdaptadorGlslEs3::esValidoEs3(vEs3) &&
+              Rendering::AdaptadorGlslEs3::esValidoEs3(fEs3),
+          "el shader de malla actualizado se adapta limpiamente a GLSL ES 3.00");
+}
+
 // Un uniform que ya tiene ese valor en el programa no se vuelve a subir. Solo
 // se recuerda mientras el programa es el activo.
 void testCacheValoresUniform() {
@@ -344,6 +401,8 @@ int main() {
     testShadersDeSombras();
     testShaderInterfaz3D();
     testShadersDeResaltado();
+    testShadersDeImpostor();
+    testShaderMallaAlfaYTiempo();
     testShadersDeEfectos();
     testEstadoEfectos();
     testZonasEfectos();

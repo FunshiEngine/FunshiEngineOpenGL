@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace SeleccionLuces {
 
@@ -72,13 +73,14 @@ int seleccionar(const LightData* luces, int cantidad, const float centro[3], flo
     }
 
     // Puntuales y spot que llegan a la esfera, con su intensidad ahi.
+    // Sin tope fijo de candidatas: funciona de forma determinista con decenas o
+    // cientos de luces en escena.
     struct Candidata {
         float intensidad;
         int indice;
     };
-    Candidata candidatas[64];
-    int cuantas = 0;
-    int peor = -1;  // con el arreglo lleno, el lugar de la mas debil
+    std::vector<Candidata> candidatas;
+    candidatas.reserve(static_cast<std::size_t>(std::min(cantidad, 64)));
     for (int i = 0; i < cantidad && elegidas < kMax; ++i) {
         const LightData& luz = luces[i];
         if (luz.type == 0) continue;
@@ -88,30 +90,18 @@ int seleccionar(const LightData* luces, int cantidad, const float centro[3], flo
         const float intensidad = intensidadA(luz, distancia - radio);
         if (intensidad < kUmbralLuz) continue;
         if (luz.type == 2 && fueraDelCono(luz, centro, radio)) continue;
-        const Candidata c{intensidad, i};
-        if (cuantas < 64) {
-            candidatas[cuantas++] = c;
-            continue;
-        }
-        // Mas de 64 candidatas: se reemplaza la mas debil si esta es mejor.
-        if (peor < 0) {
-            peor = 0;
-            for (int k = 1; k < cuantas; ++k)
-                if (candidatas[k].intensidad < candidatas[peor].intensidad) peor = k;
-        }
-        if (c.intensidad > candidatas[peor].intensidad) {
-            candidatas[peor] = c;
-            peor = -1;
-        }
+        candidatas.push_back(Candidata{intensidad, i});
     }
 
+    const int cuantas = static_cast<int>(candidatas.size());
     const int lugares = std::min(kMax - elegidas, cuantas);
-    std::partial_sort(candidatas, candidatas + lugares, candidatas + cuantas,
+    std::partial_sort(candidatas.begin(), candidatas.begin() + lugares, candidatas.end(),
                       [](const Candidata& a, const Candidata& b) {
                           if (a.intensidad != b.intensidad) return a.intensidad > b.intensidad;
                           return a.indice < b.indice;
                       });
-    for (int k = 0; k < lugares; ++k) salida[elegidas++] = candidatas[k].indice;
+    for (int k = 0; k < lugares; ++k)
+        salida[elegidas++] = candidatas[static_cast<std::size_t>(k)].indice;
     std::sort(salida, salida + elegidas);
     return elegidas;
 }

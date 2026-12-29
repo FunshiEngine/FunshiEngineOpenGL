@@ -2,7 +2,7 @@
 
 [Español](ScriptingEventosYExtension.md) · [English](ScriptingEventosYExtension.en.md) · **Português** · [Русский](ScriptingEventosYExtension.ru.md) · [Deutsch](ScriptingEventosYExtension.de.md) · [日本語](ScriptingEventosYExtension.ja.md)
 
-Documentação técnica passo a passo do runtime de scripts multilíngue (C++, Java, Kotlin, Rust), do contrato ABI `v0.0.44`, da reflexão, dos eventos globais, de `DatosPartida`, do sistema de threads, dos mods nativos `.fmod`, do subsistema de rede UDP e da engine `WebUI`.
+Documentação técnica passo a passo do runtime de scripts multilíngue (C++, Java, Kotlin, Rust), do contrato ABI `v0.0.45`, da reflexão, dos eventos globais, de `DatosPartida`, do sistema de threads, dos mods nativos `.fmod`, do subsistema de rede UDP e da engine `WebUI`.
 
 ---
 
@@ -14,7 +14,7 @@ Localização: `src/Behaviour/{IScriptBehaviour,ComportamientoCargado,ScriptRunt
 graph TD
     COMP["Componente Script<br/>dllPath, nameClass, valores_, comportamiento_"]
     RT["ScriptRuntime (despachante estatico)<br/>Mapeamento extensao: .cpp/.java/.kt/.rs<br/>Proprietario de TareasScript e hooks alSoltarScript"]
-    ABI["Tabelas POD C-ABI (append-only)<br/>versionApiTexto = '0.0.44' (versionRuntimeScript = 44)<br/>ApiScriptGameObject (version = 18)<br/>ScriptServices (version = 32)<br/>GuardiaHiloScript (SOLO_HILO_PRINCIPAL)"]
+    ABI["Tabelas POD C-ABI (append-only)<br/>versionApiTexto = '0.0.45' (versionRuntimeScript = 45)<br/>ApiScriptGameObject (version = 19)<br/>ScriptServices (version = 32)<br/>GuardiaHiloScript (SOLO_HILO_PRINCIPAL)"]
     MAN["ManifiestoScriptsPrecompilados<br/>scripts_bin/manifiesto.json (valida runtimeVersion)"]
 
     subgraph BACKENDS ["Implementacoes BackendScript"]
@@ -31,11 +31,11 @@ graph TD
 ```
 
 ### Contratos ABI, afinidade de thread e mutações diferidas
-- **Versionamento**: `versionApiMayor = 0`, `versionApiMenor = 0`, `versionApiParche = 44` (`versionRuntimeScript = mayor*10000 + menor*100 + parche = 44`). Incluído em todas as chaves de cache e em `ManifiestoScriptsPrecompilados`.
-- **`ApiScriptGameObject` (v18)**: nome, transform local/global, console (thread-safe), `RigidBody` (velocidade horizontal/linear/angular, salto, impulsos, torque, massa, gravidade, atrito, freeze, ativo), `EmisorParticulas`, `Animador2D`/`SpriteRenderer`, `Material`/`Materiales`, `AnimadorTransform`, `AnimadorEsqueletico` (root motion, ossos ocultos, sombras, transform de osso), `SocketHueso`, `CameraComponent` (FOV, near/FOV em primeiro plano), `Model` (camada de desenho, bounds locais), `Terreno` (altura, normal, buraco, camada dominante), máquina de estados de animação (`animSetBool/Int/Float`, `animTrigger`, `animEstadoActual`).
+- **Versionamento**: `versionApiMayor = 0`, `versionApiMenor = 0`, `versionApiParche = 45` (`versionRuntimeScript = mayor*10000 + menor*100 + parche = 45`). Incluído em todas as chaves de cache e em `ManifiestoScriptsPrecompilados`.
+- **`ApiScriptGameObject` (v19)**: nome, transform local/global, console (thread-safe), `RigidBody` (velocidade horizontal/linear/angular, salto, impulsos, torque, massa, gravidade, atrito, freeze, ativo), `EmisorParticulas`, `Animador2D`/`SpriteRenderer`, `Material`/`Materiales` (difuso, emissão, opacidade, modo de transparência + limiar de recorte alfa, `uvOffset`, `uvScale`, shader personalizado `.frag`/`.vert`), `AnimadorTransform`, `AnimadorEsqueletico` (root motion, ossos ocultos, sombras, transform de osso), `SocketHueso`, `CameraComponent` (FOV, near/FOV em primeiro plano), `Model` (camada de desenho, bounds locais, leitura e edição de vértices dinâmicos em runtime), `Terreno` (altura, normal, buraco, camada dominante), máquina de estados de animação (`animSetBool/Int/Float`, `animTrigger`, `animEstadoActual`).
 - **`ScriptServices` (v32)**: áudio SFX (com barramento, volume e atenuação por handle), música, consultas de objetos (`objetoPorNombre/Id/Etiqueta`, `objetosPorNombre/Etiqueta` sem limite), teclado/mouse/gamepad/`MapaAccionesJuego`, gravidade global, mutações diferidas (`crearObjeto`, `destruirObjeto`, `clonarObjeto`, `agregarCollider*`, `agregarRigidBody`, `instanciarPrefab`), raycast com camadas e ignorados, WebUI, UI nativa (botões, sliders, caixas de seleção, menus suspensos), `InterfazGrafica`, rede UDP e `RedScripts`, troca de cena e `DatosPartida` (incluindo salvamento em pasta portável de usuário síncrono e assíncrono), `EventosScript`, `TareasScript`, `EfectosPantalla`, perfis de qualidade, `NavGrid2D` (`navHornear`, `navBuscarCamino`), `Ventana` (resolução, tela cheia, VSync), escala de tempo (`fijarEscalaTiempo`, `deltaTimeSinEscala`), `EstadoPantallaCarga` e `cerrarJuego`.
 - **Guarda de thread (`GuardiaHiloScript`)**: envolve quase todas as entradas de `ApiScriptGameObject` e `ScriptServices`, exceto `imprimirConsola` e as funções `tarea*`/`esHiloPrincipal`; chamadas fora da thread principal são registradas uma vez e retornam valores neutros.
-- **Mutações diferidas**: criações, clonagens, componentes e remoções de objetos são enfileirados em `altasPendientes_`, `componentesPendientes_` e `bajasPendientes_` e aplicados ao concluir a iteração de `GameScene::update` (`procesarPeticionesObjetos()`).
+- **Mutações diferidas**: criações, clonagens em RAM (`std::stringstream` em `ClonadorObjetos`), instanciação de prefabs (`Prefab::deserializarNodos`), componentes e remoções de objetos são enfileirados em `altasPendientes_`, `componentesPendientes_` e `bajasPendientes_` e aplicados ao concluir a iteração de `GameScene::update` (`procesarPeticionesObjetos()`).
 
 ---
 

@@ -60,8 +60,8 @@ private:
     float z = 0.0f;               // orden de apilado entre interfaces
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 public:
     InterfaceComponent() = default;

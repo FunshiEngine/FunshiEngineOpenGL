@@ -25,7 +25,8 @@
 // con un Lector; la firma de Component no cambia.
 
 #include <cstddef>
-#include <fstream>
+#include <istream>
+#include <ostream>
 #include <ios>
 #include <iterator>
 
@@ -34,7 +35,7 @@
 namespace AdaptadorFlujo {
 
 // Vuelca lo escrito al flujo del .db.
-inline void escribir(std::ofstream* archivo, const funshi::escena::Escritor& out) {
+inline void escribir(std::ostream* archivo, const funshi::escena::Escritor& out) {
     if (!archivo || out.tamano() == 0) return;
     archivo->write(reinterpret_cast<const char*>(out.datos().data()),
                    static_cast<std::streamsize>(out.tamano()));
@@ -44,9 +45,9 @@ inline void escribir(std::ofstream* archivo, const funshi::escena::Escritor& out
 // `decodificar(Lector&)` y deja el cursor justo despues de lo consumido, como
 // si el componente hubiera leido directo del flujo. Si el bloque esta
 // truncado o es invalido, el flujo queda en fallo (igual que una lectura corta
-// del ifstream) y devuelve false.
+// del istream) y devuelve false.
 template <class Decodificar>
-bool leer(std::ifstream* archivo, Decodificar&& decodificar) {
+bool leer(std::istream* archivo, Decodificar&& decodificar) {
     if (!archivo || !*archivo) return false;
     const std::streampos inicio = archivo->tellg();
     if (inicio == std::streampos(-1)) return false;
