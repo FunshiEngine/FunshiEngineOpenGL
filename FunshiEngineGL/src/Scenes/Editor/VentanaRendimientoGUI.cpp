@@ -246,6 +246,35 @@ void dibujar(bool& abierta, ConfigRendimiento& c,
                                            "%.2f")
                       .cambio;
         ImGui::EndDisabled();
+        cambio |= Widgets::casilla(tr(Texto::RendImpostores), &q.impostores);
+        Widgets::notaValor(tr(Texto::RendAyudaImpostores));
+        ImGui::BeginDisabled(!q.impostores);
+        cambio |= Widgets::campoDeslizador(tr(Texto::RendFraccionImpostor),
+                                           &q.fraccionImpostor, 0.01f, 1.0f, "%.2f")
+                      .cambio;
+        ImGui::EndDisabled();
+        {
+            const int resOpciones[] = {64, 128, 256, 512};
+            const char* resNombres[] = {"64", "128", "256", "512"};
+            int idxRes = 2;
+            for (int i = 0; i < 4; ++i)
+                if (resOpciones[i] == q.resolucionImpostor) idxRes = i;
+            if (Widgets::campoCombo(tr(Texto::RendResolucionImpostor), &idxRes, resNombres, 4)) {
+                q.resolucionImpostor = resOpciones[idxRes];
+                cambio = true;
+            }
+        }
+        {
+            const int vistaOpciones[] = {1, 4, 8, 16};
+            const char* vistaNombres[] = {"1", "4", "8", "16"};
+            int idxVista = 2;
+            for (int i = 0; i < 4; ++i)
+                if (vistaOpciones[i] == q.vistasImpostor) idxVista = i;
+            if (Widgets::campoCombo(tr(Texto::RendVistasImpostor), &idxVista, vistaNombres, 4)) {
+                q.vistasImpostor = vistaOpciones[idxVista];
+                cambio = true;
+            }
+        }
         cambio |= Widgets::casilla(tr(Texto::RendParticulasDistancia), &q.particulasPorDistancia);
         Widgets::notaValor(tr(Texto::RendAyudaParticulasDistancia));
         const char* modos[] = {tr(Texto::RendAnimNormal), tr(Texto::RendAnimReducir),

@@ -35,6 +35,7 @@
 #include "../Render2D/TilemapRenderer.h"
 #include "../Terreno/TerrenoRenderer.h"
 #include "../UI/CanvasRenderer3D.h"
+#include "../Mallas/ImpostorRenderer.h"
 #include "LoteEstatico.h"
 #include "OclusionHiZ.h"
 
@@ -337,13 +338,21 @@ private:
         int nivelDetalle = 0;
     };
     Rendering::CacheLotesEstaticos lotesEstaticos_;
+    Rendering::ImpostorRenderer impostorRenderer_;
+    std::vector<Rendering::ImpostorRenderer::InstanciaPendiente>* impostoresPendientes_ = nullptr;
     std::vector<MallaPendiente>* pendientes_ = nullptr;
     std::vector<MallaPendiente>* pendientesPrimerPlano_ = nullptr;
     std::vector<MallaPendiente>* pendientesOverlay3D_ = nullptr;
     // Caja local de cada malla: recorrer los vertices en cada frame cuesta.
-    // La clave lleva la cantidad de vertices por si la direccion se reusa.
-    std::map<std::pair<const Mesh*, std::size_t>, std::pair<glm::vec3, glm::vec3>>
-        limitesMalla_;
+    // Guarda cantidad de vertices y revisionGeometria para invalidar mallas
+    // dinamicas sin crecer la tabla al deformar cada cuadro.
+    struct CajaCacheMalla {
+        std::size_t vertices = 0;
+        std::uint64_t revision = 0;
+        glm::vec3 minimo{0.0f};
+        glm::vec3 maximo{0.0f};
+    };
+    std::map<const Mesh*, CajaCacheMalla> limitesMalla_;
     GrillaRenderer grillaRenderer_;
     // Pasada de sombras (mapas de profundidad por luz que proyecta sombra).
     Rendering::PasadaSombras pasadaSombras_;
@@ -417,6 +426,10 @@ private:
     // profundidad legible, o una vista previa).
     std::unique_ptr<Rendering::OclusionHiZ> oclusion_;
     RenderTarget* destinoPasada_ = nullptr;
+    // Destino actualmente ligado en la pasada (principal, efectos, resaltado o
+    // vista previa de camara): permite restaurar el FBO tras hornear impostores.
+    RenderTarget* destinoActual_ = nullptr;
+    bool wireframePasada_ = false;
     int anchoPasada_ = 0;
     int altoPasada_ = 0;
     // La pasada principal tiene que ir a un target propio para leer su

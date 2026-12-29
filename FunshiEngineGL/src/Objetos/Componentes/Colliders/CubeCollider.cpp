@@ -60,15 +60,15 @@ void CubeCollider::setHalfExtents(float hx, float hy, float hz) {
     invalidateCollisionShape();
 }
 
-void CubeCollider::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void CubeCollider::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(kCubeColliderMagicV2, sizeof(kCubeColliderMagicV2));
     Collider::serializeComponent(file);
     file->write(reinterpret_cast<const char*>(halfExtents_), sizeof(halfExtents_));
 }
 
-void CubeCollider::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void CubeCollider::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
     const std::streampos inicio = file->tellg();
     char magic[4] = {};
     file->read(magic, sizeof(magic));

@@ -155,15 +155,15 @@ std::vector<ValorCampo> alinearValores(std::vector<ValorCampo> leidos,
 std::vector<ValorCampo> alinearValores(
     std::vector<ValorCampo> leidos, const std::vector<DefCampo>& defs,
     const std::vector<ValorCampo>& valoresIniciales);
-void guardarValoresCampos(std::ofstream& out,
+void guardarValoresCampos(std::ostream& out,
                           const std::vector<ValorCampo>& valores);
 std::vector<ValorCampo> cargarValoresCampos(
-    std::ifstream& in, const std::vector<DefCampo>& defs);
+    std::istream& in, const std::vector<DefCampo>& defs);
 // Sin defs (p. ej. al cargar la escena sin haber compilado el script): devuelve
 // el arbol tal cual quedo escrito. El emparejado con los defs reales no puede
 // ocurrir aqui porque aun no se conocen; lo hace Script al compilar el script,
 // llamando a alinearValores() con los campos que devolvio la reflexion.
-std::vector<ValorCampo> cargarValoresCampos(std::ifstream& in);
+std::vector<ValorCampo> cargarValoresCampos(std::istream& in);
 
 // Resolve el nombre de un GameObject objetivo a su puntero vivo. Lo fija quien
 // tiene acceso a la escena actual (GameScene) antes de inyectar campos/objeto.

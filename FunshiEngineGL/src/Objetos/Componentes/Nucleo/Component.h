@@ -18,8 +18,26 @@
 */
 #ifndef COMPONENT_H
 #define COMPONENT_H
+#include <istream>
+#include <ostream>
 #include "../../../GestorDeArchivos/Binario.h"
 using namespace std;
+
+// Comprueba que un flujo de salida/entrada es utilizable tanto para archivos
+// (verificando is_open()) como para flujos en memoria (std::stringstream).
+inline bool flujoSalidaValido(const std::ostream* flujo) {
+    if (!flujo || flujo->bad()) return false;
+    if (const auto* archivo = dynamic_cast<const std::ofstream*>(flujo))
+        return archivo->is_open();
+    return static_cast<bool>(*flujo);
+}
+
+inline bool flujoEntradaValido(const std::istream* flujo) {
+    if (!flujo || flujo->bad()) return false;
+    if (const auto* archivo = dynamic_cast<const std::ifstream*>(flujo))
+        return archivo->is_open();
+    return static_cast<bool>(*flujo);
+}
 
 // Declaracion adelantada: onLoaded() recibe el dueno sin crear un ciclo de
 // includes (GameObject.h incluye los componentes; Component.h no lo incluye).
@@ -31,20 +49,22 @@ private:
     char name[25] = "";
 protected:
     // Hooks de serializacion: lo que el componente escribe y lo que lee. Son los
-    // unicos dos metodos que un componente implementa.
-    virtual void serializeComponent(std::ofstream* fileNamePathContentObject) = 0;
+    // unicos dos metodos que un componente implementa. Aceptan cualquier
+    // std::ostream/std::istream (archivos .db/.prefab y flujos en memoria para
+    // clonado/portapapeles sin I/O de disco).
+    virtual void serializeComponent(std::ostream* fileNamePathContentObject) = 0;
 
-    virtual void deserializeComponent(std::ifstream* fileNamePathContentObject) = 0;
+    virtual void deserializeComponent(std::istream* fileNamePathContentObject) = 0;
 public:
     virtual ~Component() {} // Destructor virtual para hacer que la clase sea polimórfica.
 
     // Entrada que usa el motor: reenvian a los hooks y no se reimplementan, de
     // modo que la serializacion de un componente vive en un solo sitio.
-    void saveComponent(std::ofstream* fileNamePathContentObject) {
+    void saveComponent(std::ostream* fileNamePathContentObject) {
         serializeComponent(fileNamePathContentObject);
     }
 
-    void loadComponent(std::ifstream* fileNamePathContentObject) {
+    void loadComponent(std::istream* fileNamePathContentObject) {
         deserializeComponent(fileNamePathContentObject);
     }
 

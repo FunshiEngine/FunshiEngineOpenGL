@@ -43,14 +43,14 @@ int acotar(int valor, int minimo, int maximo) {
     return std::min(std::max(valor, minimo), maximo);
 }
 
-void escribirRuta(std::ofstream* file, const std::string& ruta) {
+void escribirRuta(std::ostream* file, const std::string& ruta) {
     const std::uint32_t len = static_cast<std::uint32_t>(ruta.size());
     file->write(reinterpret_cast<const char*>(&len), sizeof(len));
     if (len > 0)
         file->write(ruta.data(), static_cast<std::streamsize>(len));
 }
 
-void leerRuta(std::ifstream* file, std::string& ruta) {
+void leerRuta(std::istream* file, std::string& ruta) {
     std::uint32_t len = 0;
     file->read(reinterpret_cast<char*>(&len), sizeof(len));
     if (len > kMaxRutaGrafo) {
@@ -211,8 +211,8 @@ int Animador2D::finEfectivo() const {
     return ultimoFrame_ < 0 ? total - 1 : acotar(ultimoFrame_, 0, total - 1);
 }
 
-void Animador2D::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void Animador2D::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(kAnimador2DMagicV2, sizeof(kAnimador2DMagicV2));
     const std::int32_t enteros[4] = {
         static_cast<std::int32_t>(columnas_),
@@ -228,8 +228,8 @@ void Animador2D::serializeComponent(std::ofstream* file) {
     escribirRuta(file, EditorConfig::relativizarRuta(rutaGrafoEstado_));
 }
 
-void Animador2D::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void Animador2D::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
 
     char magic[4] = {};
     file->read(magic, sizeof(magic));

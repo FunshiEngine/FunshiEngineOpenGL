@@ -25,13 +25,13 @@ namespace {
 // ---------------------------------------------------------------------------
 // Serializacion binaria del arbol de valores (autodescriptivo)
 // ---------------------------------------------------------------------------
-void escribirCadena(std::ofstream& out, const std::string& texto) {
+void escribirCadena(std::ostream& out, const std::string& texto) {
     const uint32_t n = static_cast<uint32_t>(texto.size());
     out.write(reinterpret_cast<const char*>(&n), sizeof(n));
     out.write(texto.data(), static_cast<std::streamsize>(n));
 }
 
-std::string leerCadena(std::ifstream& in) {
+std::string leerCadena(std::istream& in) {
     uint32_t n = 0;
     // La longitud la controla el archivo: sin cota, un valor enorme hace que
     // la reserva lance `std::length_error` y el motor aborte.
@@ -48,7 +48,7 @@ std::string leerCadena(std::ifstream& in) {
     return texto;
 }
 
-TagTipo leerTag(std::ifstream& in) {
+TagTipo leerTag(std::istream& in) {
     uint8_t byte = 0;
     in.read(reinterpret_cast<char*>(&byte), sizeof(byte));
     if (!in) {
@@ -65,8 +65,8 @@ TagTipo leerTag(std::ifstream& in) {
 }
 
 template <class T>
-void escribirContenedor(std::ofstream& out,
-                        std::function<void(std::ofstream&, const T&)> escribirUno,
+void escribirContenedor(std::ostream& out,
+                        std::function<void(std::ostream&, const T&)> escribirUno,
                         const std::vector<T>& lista) {
     const uint32_t n = static_cast<uint32_t>(lista.size());
     out.write(reinterpret_cast<const char*>(&n), sizeof(n));
@@ -74,7 +74,7 @@ void escribirContenedor(std::ofstream& out,
 }
 
 // Payload del valor segun su tag (sin nombre ni tag: eso lo escribe el llamador).
-void escribirValor(std::ofstream& out, const ValorCampo& valor) {
+void escribirValor(std::ostream& out, const ValorCampo& valor) {
     switch (valor.tag) {
         case TagTipo::Entero: {
             const int x = valor.como<int>();
@@ -106,17 +106,17 @@ void escribirValor(std::ofstream& out, const ValorCampo& valor) {
         }
         case TagTipo::Enteros:
             escribirContenedor<int>(out,
-                [](std::ofstream& o, const int& e) { o.write(reinterpret_cast<const char*>(&e), sizeof(e)); },
+                [](std::ostream& o, const int& e) { o.write(reinterpret_cast<const char*>(&e), sizeof(e)); },
                 valor.como<std::vector<int>>());
             break;
         case TagTipo::Flotantes:
             escribirContenedor<float>(out,
-                [](std::ofstream& o, const float& e) { o.write(reinterpret_cast<const char*>(&e), sizeof(e)); },
+                [](std::ostream& o, const float& e) { o.write(reinterpret_cast<const char*>(&e), sizeof(e)); },
                 valor.como<std::vector<float>>());
             break;
         case TagTipo::Dobles:
             escribirContenedor<double>(out,
-                [](std::ofstream& o, const double& e) { o.write(reinterpret_cast<const char*>(&e), sizeof(e)); },
+                [](std::ostream& o, const double& e) { o.write(reinterpret_cast<const char*>(&e), sizeof(e)); },
                 valor.como<std::vector<double>>());
             break;
         case TagTipo::Booleanos: {
@@ -131,12 +131,12 @@ void escribirValor(std::ofstream& out, const ValorCampo& valor) {
         }
         case TagTipo::Textos:
             escribirContenedor<std::string>(out,
-                [](std::ofstream& o, const std::string& e) { escribirCadena(o, e); },
+                [](std::ostream& o, const std::string& e) { escribirCadena(o, e); },
                 valor.como<std::vector<std::string>>());
             break;
         case TagTipo::Vec3s:
             escribirContenedor<vec3>(out,
-                [](std::ofstream& o, const vec3& e) {
+                [](std::ostream& o, const vec3& e) {
                     o.write(reinterpret_cast<const char*>(&e.x), sizeof(e.x));
                     o.write(reinterpret_cast<const char*>(&e.y), sizeof(e.y));
                     o.write(reinterpret_cast<const char*>(&e.z), sizeof(e.z));
@@ -145,7 +145,7 @@ void escribirValor(std::ofstream& out, const ValorCampo& valor) {
             break;
         case TagTipo::Grupo:
             escribirContenedor<ValorCampo>(out,
-                [](std::ofstream& o, const ValorCampo& e) {
+                [](std::ostream& o, const ValorCampo& e) {
                     escribirCadena(o, e.nombre);
                     escribirTag(o, e.tag);
                     escribirValor(o, e);
@@ -158,7 +158,7 @@ void escribirValor(std::ofstream& out, const ValorCampo& valor) {
             out.write(reinterpret_cast<const char*>(&m), sizeof(m));
             for (const auto& grupo : lista)
                 escribirContenedor<ValorCampo>(out,
-                    [](std::ofstream& o, const ValorCampo& e) {
+                    [](std::ostream& o, const ValorCampo& e) {
                         escribirCadena(o, e.nombre);
                         escribirTag(o, e.tag);
                         escribirValor(o, e);
@@ -169,14 +169,14 @@ void escribirValor(std::ofstream& out, const ValorCampo& valor) {
         case TagTipo::Objeto: escribirCadena(out, valor.como<std::string>()); break;
         case TagTipo::Objetos:
             escribirContenedor<std::string>(out,
-                [](std::ofstream& o, const std::string& e) { escribirCadena(o, e); },
+                [](std::ostream& o, const std::string& e) { escribirCadena(o, e); },
                 valor.como<std::vector<std::string>>());
             break;
         case TagTipo::Componente: escribirCadena(out, valor.como<std::string>()); break;
     }
 }
 
-void leerValor(std::ifstream& in, ValorCampo& valor,
+void leerValor(std::istream& in, ValorCampo& valor,
                unsigned profundidad = 0) {
     if (profundidad > kProfundidadMaxima) {
         in.setstate(std::ios::failbit);
@@ -369,10 +369,10 @@ void leerValor(std::ifstream& in, ValorCampo& valor,
 
 }  // namespace
 
-void guardarValoresCampos(std::ofstream& out,
+void guardarValoresCampos(std::ostream& out,
                           const std::vector<ValorCampo>& valores) {
     escribirContenedor<ValorCampo>(out,
-        [](std::ofstream& o, const ValorCampo& e) {
+        [](std::ostream& o, const ValorCampo& e) {
             escribirCadena(o, e.nombre);
             escribirTag(o, e.tag);
             escribirValor(o, e);
@@ -380,7 +380,7 @@ void guardarValoresCampos(std::ofstream& out,
         valores);
 }
 
-std::vector<ValorCampo> leerValoresCrudos(std::ifstream& in) {
+std::vector<ValorCampo> leerValoresCrudos(std::istream& in) {
     uint32_t n = 0;
     if (!LimitesSerializacion::leerLongitud(
             in, n, LimitesSerializacion::kCantidad, sizeof(uint32_t), 0)) {
@@ -400,7 +400,7 @@ std::vector<ValorCampo> leerValoresCrudos(std::ifstream& in) {
     return leidos;
 }
 
-std::vector<ValorCampo> cargarValoresCampos(std::ifstream& in) {
+std::vector<ValorCampo> cargarValoresCampos(std::istream& in) {
     return leerValoresCrudos(in);
 }
 
@@ -498,7 +498,7 @@ std::vector<ValorCampo> alinearValores(std::vector<ValorCampo> leidos,
 }
 
 std::vector<ValorCampo> cargarValoresCampos(
-    std::ifstream& in, const std::vector<DefCampo>& defs) {
+    std::istream& in, const std::vector<DefCampo>& defs) {
     return alinearValores(leerValoresCrudos(in), defs);
 }
 

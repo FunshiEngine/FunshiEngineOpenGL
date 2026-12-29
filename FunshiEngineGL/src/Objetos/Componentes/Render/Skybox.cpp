@@ -28,7 +28,7 @@ namespace {
 const char kSkyboxMagicV2[4] = {'F', 'S', 'k', '2'};
 }  // namespace
 
-void Skybox::serializeComponent(std::ofstream* file) {
+void Skybox::serializeComponent(std::ostream* file) {
     auto escribirRuta = [file](const std::string& ruta) {
         const std::string aGuardar = EditorConfig::relativizarRuta(ruta);
         uint32_t len = static_cast<uint32_t>(aGuardar.size());
@@ -52,7 +52,7 @@ void Skybox::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&fogEnd), sizeof(fogEnd));
 }
 
-void Skybox::deserializeComponent(std::ifstream* file) {
+void Skybox::deserializeComponent(std::istream* file) {
     const std::streampos posInicio = file->tellg();
     char magicInicio[4] = {};
     file->read(magicInicio, sizeof(magicInicio));

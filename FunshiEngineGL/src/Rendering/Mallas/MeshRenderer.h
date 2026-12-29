@@ -30,6 +30,7 @@
 
 #include "../../Iluminacion/LightSystem.h"
 #include "../Sombras/MapaSombras.h"
+#include "CacheShadersMaterial.h"
 #include "Clusteres.h"
 #include "NivelesDetalle.h"
 
@@ -75,7 +76,14 @@ public:
     // renderer no tiene programa y no dibuja.
     void setGestorShaders(Rendering::GestorShaders* gestorShaders) noexcept {
         gestorShaders_ = gestorShaders;
+        shadersMaterial_.setGestorShaders(gestorShaders);
     }
+
+    // Reloj acumulado del renderer para el uniform uTime en shaders de material.
+    void avanzarTiempo(float deltaTime) noexcept {
+        if (deltaTime > 0.0f && std::isfinite(deltaTime)) tiempoAcumulado_ += deltaTime;
+    }
+    float tiempoAcumulado() const noexcept { return tiempoAcumulado_; }
 
     // Manager de imagenes compartidas (flyweight): si no se inyecta, los
     // materiales con textura se dibujan sin ellas (no hay loader de imagenes).
@@ -100,6 +108,7 @@ public:
         horizonteFin_ = fin;
     }
     // Mas alla de esta distancia el shader descarta cada pixel de la malla.
+    float horizonteInicio() const noexcept { return horizonteInicio_; }
     float horizonteFin() const noexcept { return horizonteFin_; }
     void setNiebla(bool activa, const float color[3], float inicio,
                    float fin) noexcept {
@@ -203,6 +212,23 @@ public:
                                ShaderProgram& programa,
                                const glm::mat4* huesos, int cantidadHuesos);
 
+    // Hornea una malla en un FBO ortografico usando un programa de horneado de
+    // impostor (albedo o mapa de normales). Reutiliza el MeshGPU cacheado, el
+    // resolvedor de materiales por region y el cache de texturas GPU.
+    bool intentarRenderHornearImpostor(GameObject* contexto, const Mesh* mesh,
+                                       const float view[16],
+                                       const float projection[16],
+                                       ShaderProgram& programa,
+                                       bool incluirEmision,
+                                       bool incluirNormalMap);
+
+    // Propiedades representativas de iluminacion (ambiente, especular, brillo)
+    // del material principal del objeto para iluminar su cartel impostor.
+    void propiedadesIluminacionImpostor(GameObject* contexto, const Mesh* mesh,
+                                        float ambientOut[3],
+                                        float specularOut[3],
+                                        float& shininessOut) const;
+
     // Luces subidas a un programa por la seleccion por dibujo. Con mas de
     // LightSystem::kMaxLights luces en la escena, cada dibujo sube las que
     // mas lo alcanzan (SeleccionLuces), y solo si cambiaron respecto de lo
@@ -269,6 +295,10 @@ private:
         std::weak_ptr<const Image> ref;
     };
     std::unordered_map<std::uint64_t, std::unique_ptr<MeshGPU>> gpu_;
+    // Revision de geometria subida en GPU para detectar mallas dinamicas editadas.
+    std::unordered_map<std::uint64_t, std::uint64_t> revisionesGpu_;
+    Rendering::CacheShadersMaterial shadersMaterial_;
+    float tiempoAcumulado_ = 0.0f;
     // Niveles de detalle de cada malla subida con ellos (calidad.lodAutomatico).
     // Sin entrada: la malla se subio sin niveles.
     std::unordered_map<std::uint64_t, std::vector<Rendering::NivelDetalle>> nivelesGpu_;
@@ -294,6 +324,7 @@ private:
     // para elegir las luces de cada dibujo.
     struct CajaLocal {
         std::size_t vertices = 0;
+        std::uint64_t revision = 0;
         glm::vec3 minimo{0.0f};
         glm::vec3 maximo{0.0f};
     };
@@ -330,7 +361,7 @@ private:
     // Material de una region resuelto con el objeto como contexto.
     const IMaterial* materialDeRegion(GameObject* contexto,
                                       const std::string& nombreRegion) const;
-    void configurarSamplers();
+    void configurarSamplers(ShaderProgram* programa = nullptr);
     void aplicarLuces();
     void subirLuces(ShaderProgram& programa) const;
     // Sube a los slots 0..cantidad-1 las luces de esos indices (sin su
@@ -342,7 +373,8 @@ private:
                       float centro[3], float& radio);
     // Sube los uniforms del material (contrato IMaterial). Si el material es
     // nullptr, se usa el color del objeto o los valores por defecto.
-    void aplicarMaterial(GameObject* objeto, const IMaterial* material);
+    void aplicarMaterial(GameObject* objeto, const IMaterial* material,
+                         ShaderProgram* programa = nullptr);
     // Sube los uniforms de los mapas de sombra (matriz, sesgo, fuerza, texel
     // y a que luz pertenece cada mapa) y enlaza sus texturas.
     void aplicarSombras();
@@ -365,10 +397,12 @@ private:
     // Resuelve los 4 slots de textura del material (difusa/especular/emision/
     // normal) contra el TextureManager inyectado y enlaza las unidades de
     // sampleo correspondientes. La normal exige que la malla tenga tangentes.
-    void aplicarTexturas(const IMaterial* material, const Mesh* mesh);
+    void aplicarTexturas(const IMaterial* material, const Mesh* mesh,
+                         ShaderProgram* programa = nullptr);
     // Enlaza un slot: devuelve true si quedo bindeado en la unidad indicada.
     bool enlazarSlotTextura(const std::string& path, int unit,
-                            const char* samplerUniform);
+                            const char* samplerUniform,
+                            ShaderProgram* programa = nullptr);
 };
 
 #endif

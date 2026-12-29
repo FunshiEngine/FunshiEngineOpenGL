@@ -71,6 +71,13 @@ void GestorShaders::registrarIncorporados() {
     // Oclusion Hi-Z: reduce la profundidad de la escena a una imagen chica.
     registrarShader("hiz_reducir", kPantallaCompletaVertexShader,
                     kHiZReducirFragmentShader);
+    // Impostores 3D: horneado ortografico (albedo + mapa de normales) y
+    // dibujado en tiempo real de carteles iluminados.
+    registrarShader("impostor_hornear_albedo", kImpostorHornearVertexShader,
+                    kImpostorHornearAlbedoFragmentShader);
+    registrarShader("impostor_hornear_normal", kImpostorHornearVertexShader,
+                    kImpostorHornearNormalFragmentShader);
+    registrarShader("impostor", kImpostorVertexShader, kImpostorFragmentShader);
     // Efectos de pantalla (postproceso del juego): los fragments son del
     // proyecto y comparten el vertice de pantalla completa con UV y el
     // fragmento "efecto_comun". "efecto_paso" copia la imagen sin cambios.

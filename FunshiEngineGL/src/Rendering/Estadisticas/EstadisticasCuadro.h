@@ -48,12 +48,18 @@ struct EstadisticasCuadro {
     // Lotes estaticos combinados (dibujado.loteEstatico) y objetos agrupados en ellos.
     std::uint32_t lotesEstaticos = 0;
     std::uint32_t objetosEnLoteEstatico = 0;
+    // Impostores 3D (carteles ortograficos con mapa de normales) dibujados y horneados.
+    std::uint32_t impostoresDibujados = 0;
+    std::uint32_t impostoresHorneados = 0;
     // Pedazos de mallas grandes (dibujado.clusteres) dibujados y descartados.
     std::uint32_t clusteresDibujados = 0;
     std::uint32_t clusteresDescartados = 0;
     std::uint32_t mapasSombra = 0;
     // Pasadas que no hizo falta dibujar: el mapa del cuadro anterior servia.
     std::uint32_t mapasSombraReutilizados = 0;
+    // Pasadas donde el mapa estatico se copio por blit y solo se redibujaron
+    // los objetos dinamicos encima.
+    std::uint32_t mapasSombraEstaticosReutilizados = 0;
     std::uint32_t mallasEnSombra = 0;
     // Lo que se dibuja fuera de la escena (vistas previas, taller de efectos).
     std::uint32_t llamadasDibujoOtros = 0;
@@ -91,6 +97,11 @@ public:
         ++actual_.lotesEstaticos;
         actual_.objetosEnLoteEstatico += objetosAgrupados;
     }
+    void registrarImpostores(std::uint32_t dibujados,
+                             std::uint32_t horneados = 0) noexcept {
+        actual_.impostoresDibujados += dibujados;
+        actual_.impostoresHorneados += horneados;
+    }
     void registrarClusteres(std::uint32_t dibujados, std::uint32_t descartados) noexcept {
         actual_.clusteresDibujados += dibujados;
         actual_.clusteresDescartados += descartados;
@@ -99,6 +110,9 @@ public:
     void registrarMapaSombra() noexcept { ++actual_.mapasSombra; }
     void registrarMapaSombraReutilizado(std::uint32_t pasadas = 1) noexcept {
         actual_.mapasSombraReutilizados += pasadas;
+    }
+    void registrarMapaSombraEstaticoReutilizado(std::uint32_t pasadas = 1) noexcept {
+        actual_.mapasSombraEstaticosReutilizados += pasadas;
     }
     void sumarMallasEnSombra(std::uint32_t n) noexcept { actual_.mallasEnSombra += n; }
     void sumarMsDibujo(float ms) noexcept { actual_.msDibujo += ms; }

@@ -54,7 +54,7 @@ class LightSystem {
 public:
     // Luces que ilumina cada dibujo (los slots del shader). La escena puede
     // tener mas: cada dibujo usa las que mas lo alcanzan (SeleccionLuces).
-    static constexpr int kMaxLights = 8;
+    static constexpr int kMaxLights = 16;
 
     LightSystem();
     ~LightSystem() = default;

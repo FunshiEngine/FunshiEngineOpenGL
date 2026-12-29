@@ -32,13 +32,13 @@ constexpr std::uint32_t kMagicCasillaUI = 0x31435546u;     // "FUC1"
 constexpr std::uint32_t kMagicDesplegableUI = 0x314C5546u; // "FUL1"
 constexpr std::uint32_t kVersionControlUI = 1u;
 
-void escribirStr(std::ofstream* f, const std::string& s) {
+void escribirStr(std::ostream* f, const std::string& s) {
     const std::uint32_t len = static_cast<std::uint32_t>(s.size());
     f->write(reinterpret_cast<const char*>(&len), sizeof(len));
     if (len > 0) f->write(s.data(), static_cast<std::streamsize>(len));
 }
 
-bool leerStr(std::ifstream* f, std::string& out, std::uint32_t limite = 65536u) {
+bool leerStr(std::istream* f, std::string& out, std::uint32_t limite = 65536u) {
     std::uint32_t len = 0u;
     f->read(reinterpret_cast<char*>(&len), sizeof(len));
     if (!*f || len > limite) return false;
@@ -49,8 +49,8 @@ bool leerStr(std::ifstream* f, std::string& out, std::uint32_t limite = 65536u) 
 
 }  // namespace
 
-void GrupoUI::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void GrupoUI::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(reinterpret_cast<const char*>(&kMagicGrupoUI), sizeof(kMagicGrupoUI));
     file->write(reinterpret_cast<const char*>(&kVersionControlUI), sizeof(kVersionControlUI));
     file->write(reinterpret_cast<const char*>(&datos_.alfa), sizeof(datos_.alfa));
@@ -60,9 +60,9 @@ void GrupoUI::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(&bloq), sizeof(bloq));
 }
 
-void GrupoUI::deserializeComponent(std::ifstream* file) {
+void GrupoUI::deserializeComponent(std::istream* file) {
     datos_ = DatosGrupoUI{};
-    if (!file || !file->is_open()) return;
+    if (!flujoEntradaValido(file)) return;
     std::uint32_t magic = 0u, version = 0u;
     file->read(reinterpret_cast<char*>(&magic), sizeof(magic));
     file->read(reinterpret_cast<char*>(&version), sizeof(version));
@@ -78,8 +78,8 @@ void GrupoUI::deserializeComponent(std::ifstream* file) {
     }
 }
 
-void DeslizadorUI::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void DeslizadorUI::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(reinterpret_cast<const char*>(&kMagicDeslizadorUI), sizeof(kMagicDeslizadorUI));
     file->write(reinterpret_cast<const char*>(&kVersionControlUI), sizeof(kVersionControlUI));
     file->write(reinterpret_cast<const char*>(&datos_.valorMin), sizeof(datos_.valorMin));
@@ -93,9 +93,9 @@ void DeslizadorUI::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(datos_.colorPerilla), sizeof(datos_.colorPerilla));
 }
 
-void DeslizadorUI::deserializeComponent(std::ifstream* file) {
+void DeslizadorUI::deserializeComponent(std::istream* file) {
     datos_ = DatosDeslizadorUI{};
-    if (!file || !file->is_open()) return;
+    if (!flujoEntradaValido(file)) return;
     std::uint32_t magic = 0u, version = 0u;
     file->read(reinterpret_cast<char*>(&magic), sizeof(magic));
     file->read(reinterpret_cast<char*>(&version), sizeof(version));
@@ -112,8 +112,8 @@ void DeslizadorUI::deserializeComponent(std::ifstream* file) {
     file->read(reinterpret_cast<char*>(datos_.colorPerilla), sizeof(datos_.colorPerilla));
 }
 
-void CasillaUI::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void CasillaUI::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(reinterpret_cast<const char*>(&kMagicCasillaUI), sizeof(kMagicCasillaUI));
     file->write(reinterpret_cast<const char*>(&kVersionControlUI), sizeof(kVersionControlUI));
     const std::uint8_t marc = datos_.marcada ? 1u : 0u;
@@ -127,9 +127,9 @@ void CasillaUI::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(datos_.colorTexto), sizeof(datos_.colorTexto));
 }
 
-void CasillaUI::deserializeComponent(std::ifstream* file) {
+void CasillaUI::deserializeComponent(std::istream* file) {
     datos_ = DatosCasillaUI{};
-    if (!file || !file->is_open()) return;
+    if (!flujoEntradaValido(file)) return;
     std::uint32_t magic = 0u, version = 0u;
     file->read(reinterpret_cast<char*>(&magic), sizeof(magic));
     file->read(reinterpret_cast<char*>(&version), sizeof(version));
@@ -146,8 +146,8 @@ void CasillaUI::deserializeComponent(std::ifstream* file) {
     file->read(reinterpret_cast<char*>(datos_.colorTexto), sizeof(datos_.colorTexto));
 }
 
-void DesplegableUI::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void DesplegableUI::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
     file->write(reinterpret_cast<const char*>(&kMagicDesplegableUI), sizeof(kMagicDesplegableUI));
     file->write(reinterpret_cast<const char*>(&kVersionControlUI), sizeof(kVersionControlUI));
     const std::uint32_t n = static_cast<std::uint32_t>(datos_.opciones.size());
@@ -164,9 +164,9 @@ void DesplegableUI::serializeComponent(std::ofstream* file) {
     file->write(reinterpret_cast<const char*>(datos_.colorTexto), sizeof(datos_.colorTexto));
 }
 
-void DesplegableUI::deserializeComponent(std::ifstream* file) {
+void DesplegableUI::deserializeComponent(std::istream* file) {
     datos_ = DatosDesplegableUI{};
-    if (!file || !file->is_open()) return;
+    if (!flujoEntradaValido(file)) return;
     std::uint32_t magic = 0u, version = 0u;
     file->read(reinterpret_cast<char*>(&magic), sizeof(magic));
     file->read(reinterpret_cast<char*>(&version), sizeof(version));

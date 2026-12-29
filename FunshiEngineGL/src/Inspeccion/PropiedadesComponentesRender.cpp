@@ -103,6 +103,29 @@ void CatalogoPropiedades::registrarRender() {
             "doubleSided", "Doble cara",
             [](Material* m) { return m->esDobleCara(); },
             [](Material* m, bool v) { m->setDobleCara(v); }),
+        conDefecto(propiedadFlotante<Material>(
+            "opacity", "Opacidad (0..1)",
+            [](Material* m) { return m->getOpacidad(); },
+            [](Material* m, float v) { m->setOpacidad(v); }), "1"),
+        conDefecto(propiedadEnumeracion<Material>(
+            "transparencyMode", "Modo de transparencia",
+            {"Opaco", "RecorteAlfa", "Transparente"},
+            [](Material* m) { return static_cast<int>(m->modoTransparencia()); },
+            [](Material* m, int v) {
+                m->setModoTransparencia(static_cast<std::uint8_t>(v < 0 ? 0 : (v > 2 ? 2 : v)));
+            }), "Opaco"),
+        conDefecto(propiedadFlotante<Material>(
+            "alphaCutoff", "Umbral de recorte alfa (0.01..0.99)",
+            [](Material* m) { return m->umbralRecorteAlfa(); },
+            [](Material* m, float v) { m->setUmbralRecorteAlfa(v); }), "0.5"),
+        propiedadTexto<Material>(
+            "fragmentShader", "Shader fragment personalizado (.frag)",
+            [](Material* m) { return m->getShaderFragmentPath(); },
+            [](Material* m, const std::string& v) { m->setShaderFragmentPath(v); }),
+        propiedadTexto<Material>(
+            "vertexShader", "Shader vertex personalizado (.vert)",
+            [](Material* m) { return m->getShaderVertexPath(); },
+            [](Material* m, const std::string& v) { m->setShaderVertexPath(v); }),
     });
 
     // --- SocketHueso -----------------------------------------------------
@@ -349,6 +372,13 @@ void CatalogoPropiedades::registrarRender() {
             "renderPriority", "Prioridad de render (-8..+8, mayor = delante)",
             [](Model* m) { return static_cast<int>(m->prioridadRender()); },
             [](Model* m, int v) { m->setPrioridadRender(v); }), "0"),
+        conDefecto(propiedadEnumeracion<Model>(
+            "impostorMode", "Modo de impostor 3D (Automatico/Siempre/Nunca)",
+            {"Automatico", "Siempre", "Nunca"},
+            [](Model* m) { return static_cast<int>(m->modoImpostor()); },
+            [](Model* m, int v) {
+                m->setModoImpostor(static_cast<std::uint8_t>(v < 0 ? 0 : (v > 2 ? 2 : v)));
+            }), "Automatico"),
     });
 
     // --- Tilemap ---------------------------------------------------------

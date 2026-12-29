@@ -204,8 +204,8 @@ public:
     void onLoaded(GameObject& dueno) override;
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 private:
     std::string rutaDatos_;

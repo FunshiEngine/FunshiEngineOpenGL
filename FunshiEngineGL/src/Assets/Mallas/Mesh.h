@@ -55,6 +55,9 @@ struct Mesh {
     }
 
     std::uint64_t idInstancia = generarIdInstancia();
+    // 0 en mallas estaticas compartidas; > 0 en mallas dinamicas editables en
+    // runtime (se incrementa al modificar vertices para re-subir GPU y bounds).
+    std::uint64_t revisionGeometria = 0;
     std::string name;
     std::vector<vec3> vertices;
     std::vector<vec3> normals;

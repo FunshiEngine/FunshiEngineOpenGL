@@ -30,8 +30,8 @@ private:
     std::unique_ptr<btTriangleMesh> mallaTriangulos_;
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 public:
     MallaCollider(float radio, Transform* transformOfDadObject,

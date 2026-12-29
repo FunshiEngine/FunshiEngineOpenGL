@@ -44,8 +44,8 @@ public:
     float tiempoVisible = 0.0f;
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 private:
     funshi::escena::EfectoPantalla datos_;

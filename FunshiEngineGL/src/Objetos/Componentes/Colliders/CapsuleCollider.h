@@ -47,8 +47,8 @@ public:
 protected:
     // Collider base (radio, transforms) y despues un bloque propio con marca
     // y version: altura y eje.
-    void serializeComponent(std::ofstream* fileNamePathContentObject) override;
-    void deserializeComponent(std::ifstream* fileNamePathContentObject) override;
+    void serializeComponent(std::ostream* fileNamePathContentObject) override;
+    void deserializeComponent(std::istream* fileNamePathContentObject) override;
 
 private:
     float altura_ = 1.0f;

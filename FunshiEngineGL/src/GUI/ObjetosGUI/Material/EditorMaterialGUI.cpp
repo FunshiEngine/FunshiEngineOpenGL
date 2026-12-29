@@ -111,6 +111,27 @@ bool dibujarEditorMaterial(Material& material, int& presetAplicado,
         cambio = true;
     }
 
+    float opacidad = material.getOpacidad();
+    if (Widgets::campoDeslizador("Opacidad", &opacidad, 0.0f, 1.0f, "%.2f").cambio) {
+        material.setOpacidad(opacidad);
+        presetAplicado = -1;
+        cambio = true;
+    }
+
+    int modoTransp = static_cast<int>(material.modoTransparencia());
+    static const char* const kModosTransp[] = {"Opaco", "Recorte alfa", "Transparente"};
+    if (Widgets::campoCombo("Transparencia", &modoTransp, kModosTransp, 3)) {
+        material.setModoTransparencia(static_cast<std::uint8_t>(modoTransp));
+        cambio = true;
+    }
+    if (material.modoTransparencia() == IMaterial::ModoTransparencia::RecorteAlfa) {
+        float umbral = material.umbralRecorteAlfa();
+        if (Widgets::campoDeslizador("Umbral recorte", &umbral, 0.01f, 0.99f, "%.2f").cambio) {
+            material.setUmbralRecorteAlfa(umbral);
+            cambio = true;
+        }
+    }
+
     // Texturas: un campo de imagen por slot (vacio = sin textura), en una
     // seccion plegable.
     auto campoTextura = [&](const char* label, const std::string& actual,
@@ -131,6 +152,30 @@ bool dibujarEditorMaterial(Material& material, int& presetAplicado,
         campoTextura(tr(Texto::Especular), material.getSpecularMapPath(), &Material::setSpecularMapPath);
         campoTextura(tr(Texto::Normal), material.getNormalMapPath(), &Material::setNormalMapPath);
         campoTextura(tr(Texto::Emision), material.getEmissionMapPath(), &Material::setEmissionMapPath);
+        Widgets::terminarSeccion();
+    }
+
+    if (Widgets::seccion("Shader personalizado", false)) {
+        auto campoShader = [&](const char* label, const std::string& actual,
+                               const char* ext,
+                               void (Material::*setter)(const std::string&)) {
+            CampoArchivo campo;
+            campo.etiqueta = label;
+            campo.vacio = "(Shader estandar)";
+            std::string nueva;
+            if (campoArchivo(entorno, campo, actual,
+                             [ext](const std::string& r) {
+                                 return SelectorArchivoProyecto::extension(r) == ext;
+                             },
+                             nueva)) {
+                (material.*setter)(nueva);
+                cambio = true;
+            }
+        };
+        campoShader("Fragment (.frag)", material.getShaderFragmentPath(), ".frag",
+                    &Material::setShaderFragmentPath);
+        campoShader("Vertex (.vert)", material.getShaderVertexPath(), ".vert",
+                    &Material::setShaderVertexPath);
         Widgets::terminarSeccion();
     }
 

@@ -70,6 +70,7 @@ bool MeshRenderer::inicializar() {
 
 void MeshRenderer::clearCache() {
     gpu_.clear();
+    revisionesGpu_.clear();
     nivelesGpu_.clear();
     clusteresGpu_.clear();
     clusteresUmbralGpu_.clear();
@@ -77,10 +78,12 @@ void MeshRenderer::clearCache() {
     texturasFallidas_.clear();
     mallasSinNormales_.clear();
     cajasLocales_.clear();
+    shadersMaterial_.limpiar();
 }
 
 void MeshRenderer::limpiarMallas() {
     gpu_.clear();
+    revisionesGpu_.clear();
     nivelesGpu_.clear();
     clusteresGpu_.clear();
     clusteresUmbralGpu_.clear();
@@ -90,6 +93,7 @@ void MeshRenderer::limpiarMallas() {
 
 void MeshRenderer::descartarMallaGpu(std::uint64_t idInstancia) {
     gpu_.erase(idInstancia);
+    revisionesGpu_.erase(idInstancia);
     nivelesGpu_.erase(idInstancia);
     clusteresGpu_.erase(idInstancia);
     clusteresUmbralGpu_.erase(idInstancia);
@@ -190,18 +194,19 @@ void MeshRenderer::setSombras(const Rendering::ProyectorSombra* proyectores,
     if (shader_) aplicarSombras();
 }
 
-void MeshRenderer::configurarSamplers() {
-    if (!shader_) return;
-    shader_->use();
+void MeshRenderer::configurarSamplers(ShaderProgram* programa) {
+    ShaderProgram* destino = programa ? programa : shader_.get();
+    if (!destino) return;
+    destino->use();
 
     // 1. Texturas 2D del material (unidades 0..3)
-    shader_->setInt("uDiffuseTex", kUnidadTexturaDifusa);
-    shader_->setInt("uSpecularTex", kUnidadTexturaEspecular);
-    shader_->setInt("uEmissionTex", kUnidadTexturaEmision);
-    shader_->setInt("uNormalTex", kUnidadTexturaNormal);
+    destino->setInt("uDiffuseTex", kUnidadTexturaDifusa);
+    destino->setInt("uSpecularTex", kUnidadTexturaEspecular);
+    destino->setInt("uEmissionTex", kUnidadTexturaEmision);
+    destino->setInt("uNormalTex", kUnidadTexturaNormal);
 
     // Mapas de sombra (unidades 4..11).
-    Rendering::UniformsSombras::configurarSamplers(*shader_);
+    Rendering::UniformsSombras::configurarSamplers(*destino);
 }
 
 void MeshRenderer::aplicarSombras() {
@@ -212,17 +217,27 @@ void MeshRenderer::aplicarSombras() {
     lucesMalla_.cantidad = -1;
 }
 
-void MeshRenderer::aplicarMaterial(GameObject* objeto, const IMaterial* material) {
+void MeshRenderer::aplicarMaterial(GameObject* objeto, const IMaterial* material,
+                                   ShaderProgram* programa) {
+    ShaderProgram* destino = programa ? programa : shader_.get();
+    if (!destino) return;
     if (material) {
         const float* uvS = material->getUvScale();
         const float* uvO = material->getUvOffset();
         const float uvTransform[4] = {uvS[0], uvS[1], uvO[0], uvO[1]};
-        shader_->setVec4("uMaterialAmbient", material->getAmbient());
-        shader_->setVec4("uMaterialDiffuse", material->getDiffuse());
-        shader_->setVec4("uMaterialSpecular", material->getSpecular());
-        shader_->setVec4("uMaterialEmission", material->getEmission());
-        shader_->setFloat("uMaterialShininess", material->getShininess());
-        shader_->setVec4("uMaterialUvTransform", uvTransform);
+        const auto modo = material->modoTransparencia();
+        destino->setVec4("uMaterialAmbient", material->getAmbient());
+        destino->setVec4("uMaterialDiffuse", material->getDiffuse());
+        destino->setVec4("uMaterialSpecular", material->getSpecular());
+        destino->setVec4("uMaterialEmission", material->getEmission());
+        destino->setFloat("uMaterialShininess", material->getShininess());
+        destino->setVec4("uMaterialUvTransform", uvTransform);
+        destino->setInt("uUseTextureAlpha",
+                        modo != IMaterial::ModoTransparencia::Opaco ? 1 : 0);
+        destino->setFloat("uAlphaCutoff",
+                          modo == IMaterial::ModoTransparencia::RecorteAlfa
+                              ? material->umbralRecorteAlfa()
+                              : 0.0f);
         return;
     }
 
@@ -235,29 +250,35 @@ void MeshRenderer::aplicarMaterial(GameObject* objeto, const IMaterial* material
             const float ambient[4] = {0.2f, 0.2f, 0.2f, 1.f};
             const float specular[4] = {0.f, 0.f, 0.f, 1.f};
             const float emission[4] = {0.f, 0.f, 0.f, 1.f};
-            shader_->setVec4("uMaterialAmbient", ambient);
-            shader_->setVec4("uMaterialDiffuse", c);
-            shader_->setVec4("uMaterialSpecular", specular);
-            shader_->setVec4("uMaterialEmission", emission);
-            shader_->setFloat("uMaterialShininess", 0.f);
-            shader_->setVec4("uMaterialUvTransform", uvIdentidad);
+            destino->setVec4("uMaterialAmbient", ambient);
+            destino->setVec4("uMaterialDiffuse", c);
+            destino->setVec4("uMaterialSpecular", specular);
+            destino->setVec4("uMaterialEmission", emission);
+            destino->setFloat("uMaterialShininess", 0.f);
+            destino->setVec4("uMaterialUvTransform", uvIdentidad);
+            destino->setInt("uUseTextureAlpha", 0);
+            destino->setFloat("uAlphaCutoff", 0.0f);
             return;
         }
     }
 
     // Sin material ni color: defaults del componente Material.
     const Material defaults;
-    shader_->setVec4("uMaterialAmbient", defaults.getAmbient());
-    shader_->setVec4("uMaterialDiffuse", defaults.getDiffuse());
-    shader_->setVec4("uMaterialSpecular", defaults.getSpecular());
-    shader_->setVec4("uMaterialEmission", defaults.getEmission());
-    shader_->setFloat("uMaterialShininess", defaults.getShininess());
-    shader_->setVec4("uMaterialUvTransform", uvIdentidad);
+    destino->setVec4("uMaterialAmbient", defaults.getAmbient());
+    destino->setVec4("uMaterialDiffuse", defaults.getDiffuse());
+    destino->setVec4("uMaterialSpecular", defaults.getSpecular());
+    destino->setVec4("uMaterialEmission", defaults.getEmission());
+    destino->setFloat("uMaterialShininess", defaults.getShininess());
+    destino->setVec4("uMaterialUvTransform", uvIdentidad);
+    destino->setInt("uUseTextureAlpha", 0);
+    destino->setFloat("uAlphaCutoff", 0.0f);
 }
 
 bool MeshRenderer::enlazarSlotTextura(const std::string& path, int unit,
-                                      const char* samplerUniform) {
-    if (path.empty() || !textureManager_) return false;
+                                      const char* samplerUniform,
+                                      ShaderProgram* programa) {
+    ShaderProgram* destino = programa ? programa : shader_.get();
+    if (path.empty() || !textureManager_ || !destino) return false;
     if (textureManager_->version() != versionTexturas_) {
         purgarTexturasExpiradas();
     }
@@ -274,7 +295,7 @@ bool MeshRenderer::enlazarSlotTextura(const std::string& path, int unit,
             it = gpuTexturas_.emplace(idImg, TexturaCache{std::move(gpu), image}).first;
         }
         it->second.tex->bindUnit(unit);
-        shader_->setInt(samplerUniform, unit);
+        destino->setInt(samplerUniform, unit);
         return true;
     } catch (const std::exception& e) {
         texturasFallidas_.insert(path); // no reintentar por frame
@@ -286,40 +307,43 @@ bool MeshRenderer::enlazarSlotTextura(const std::string& path, int unit,
     }
 }
 
-void MeshRenderer::aplicarTexturas(const IMaterial* material, const Mesh* mesh) {
+void MeshRenderer::aplicarTexturas(const IMaterial* material, const Mesh* mesh,
+                                   ShaderProgram* programa) {
+    ShaderProgram* destino = programa ? programa : shader_.get();
+    if (!destino) return;
     // Por defecto: sin texturas en ningun slot.
-    shader_->setInt("uUseTexture", 0);
-    shader_->setInt("uUseSpecularMap", 0);
-    shader_->setInt("uUseEmissionMap", 0);
-    shader_->setInt("uUseNormalMap", 0);
+    destino->setInt("uUseTexture", 0);
+    destino->setInt("uUseSpecularMap", 0);
+    destino->setInt("uUseEmissionMap", 0);
+    destino->setInt("uUseNormalMap", 0);
 
     if (!textureManager_ || !mesh || !mesh->hasUvs()) {
         return;
     }
     if (!material) return;
 
-    shader_->setInt("uUseTexture",
+    destino->setInt("uUseTexture",
                     enlazarSlotTextura(material->getDiffuseMapPath(),
-                                       kUnidadTexturaDifusa, "uDiffuseTex")
+                                       kUnidadTexturaDifusa, "uDiffuseTex", destino)
                         ? 1
                         : 0);
-    shader_->setInt("uUseSpecularMap",
+    destino->setInt("uUseSpecularMap",
                     enlazarSlotTextura(material->getSpecularMapPath(),
-                                       kUnidadTexturaEspecular, "uSpecularTex")
+                                       kUnidadTexturaEspecular, "uSpecularTex", destino)
                         ? 1
                         : 0);
-    shader_->setInt("uUseEmissionMap",
+    destino->setInt("uUseEmissionMap",
                     enlazarSlotTextura(material->getEmissionMapPath(),
-                                       kUnidadTexturaEmision, "uEmissionTex")
+                                       kUnidadTexturaEmision, "uEmissionTex", destino)
                         ? 1
                         : 0);
 
     // El normal map ademas exige el marco tangente de la malla.
-    shader_->setInt("uUseNormalMap",
+    destino->setInt("uUseNormalMap",
                     mesh->hasTangents()
                         ? (enlazarSlotTextura(material->getNormalMapPath(),
                                               kUnidadTexturaNormal,
-                                              "uNormalTex")
+                                              "uNormalTex", destino)
                                ? 1
                                : 0)
                         : 0);

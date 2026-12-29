@@ -34,14 +34,14 @@ float color01(float v) { return std::clamp(finito(v, 0.0f), 0.0f, 1.0f); }
 
 } // namespace
 
-void PropiedadesEscena::serializeComponent(std::ofstream* file) {
+void PropiedadesEscena::serializeComponent(std::ostream* file) {
     funshi::escena::Escritor out;
     funshi::escena::escribirDatos(out, datos_);
     AdaptadorFlujo::escribir(file, out);
 }
 
-void PropiedadesEscena::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void PropiedadesEscena::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
     funshi::escena::DatosComponente datos = funshi::escena::PropiedadesEscena{};
     if (!AdaptadorFlujo::leer(file, [&datos](funshi::escena::Lector& in) {
             funshi::escena::leerDatos(in, datos);

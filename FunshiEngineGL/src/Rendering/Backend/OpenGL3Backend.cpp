@@ -44,6 +44,7 @@ bool OpenGL3Backend::fboFuncionesCargadas() {
     pfnRenderbufferStorage = &glRenderbufferStorage;
     pfnFramebufferRenderbuffer = &glFramebufferRenderbuffer;
     pfnCheckFramebufferStatus = &glCheckFramebufferStatus;
+    pfnBlitFramebuffer = &glBlitFramebuffer;
     pfnGenerateMipmap = &glGenerateMipmap;
     pfnTexImage3D = &glTexImage3D;
     pfnTexSubImage3D = &glTexSubImage3D;
@@ -58,6 +59,7 @@ bool OpenGL3Backend::fboFuncionesCargadas() {
     cargar("glRenderbufferStorage", pfnRenderbufferStorage);
     cargar("glFramebufferRenderbuffer", pfnFramebufferRenderbuffer);
     cargar("glCheckFramebufferStatus", pfnCheckFramebufferStatus);
+    cargar("glBlitFramebuffer", pfnBlitFramebuffer);
 #endif
 
     fboCargadas_ = pfnGenFramebuffers && pfnDeleteFramebuffers &&

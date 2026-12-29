@@ -42,15 +42,15 @@ namespace MotorScript {
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
 // Version semantica de la API/runtime de scripts normalizada al formato del
-// motor (X.Y.Z, p.ej. v0.0.44): reduce el tamano de version y unifica formato.
+// motor (X.Y.Z, p.ej. v0.0.45): reduce el tamano de version y unifica formato.
 constexpr int versionApiMayor = 0;
 constexpr int versionApiMenor = 0;
-constexpr int versionApiParche = 44;
-constexpr const char* versionApiTexto = "0.0.44";
-constexpr const char* versionApiEtiqueta = "v0.0.44";
+constexpr int versionApiParche = 45;
+constexpr const char* versionApiTexto = "0.0.45";
+constexpr const char* versionApiEtiqueta = "v0.0.45";
 // Entero monotono (mayor*10000 + menor*100 + parche) para comparaciones >= en
 // scripts/tests y compatibilidad con claves numericas de cache/manifiesto:
-// 0.0.44 -> 44, 0.1.0 -> 100, 1.0.0 -> 10000.
+// 0.0.45 -> 45, 0.1.0 -> 100, 1.0.0 -> 10000.
 constexpr int versionRuntimeScript =
     versionApiMayor * 10000 + versionApiMenor * 100 + versionApiParche;
 struct ApiScriptGameObject {
@@ -235,6 +235,25 @@ struct ApiScriptGameObject {
     bool (*animadorIgnoraRootMotion)(const void* objeto);
     bool (*animadorFijarHuesosOcultos)(void* objeto, const char* listaComas);
     bool (*animadorFijarOcultarHuesosEnSombras)(void* objeto, bool ocultar);
+
+    // --- v19 (runtime v45): transparencia/UV/shaders de Material y malla dinamica ---
+    // modoTransparencia: 0 = Opaco, 1 = RecorteAlfa (alpha cutout), 2 = Transparente (alpha blend).
+    bool (*materialFijarOpacidad)(void* objeto, float opacidad);
+    bool (*materialFijarModoTransparencia)(void* objeto, int modo, float umbralRecorte);
+    bool (*materialFijarUvOffset)(void* objeto, float u, float v);
+    bool (*materialFijarUvScale)(void* objeto, float u, float v);
+    // rutaFragment/rutaVertex: nullptr o "" restaura el shader estandar del motor.
+    bool (*materialFijarShader)(void* objeto, const char* rutaFragment, const char* rutaVertex);
+    bool (*materialRegionFijarOpacidad)(void* objeto, const char* region, float opacidad);
+    bool (*materialRegionFijarUvOffset)(void* objeto, const char* region, float u, float v);
+    bool (*materialRegionFijarUvScale)(void* objeto, const char* region, float u, float v);
+    // Edicion de vertices en runtime sobre copia dinamica del Model (0 si no hay malla).
+    int (*modeloCantidadVertices)(const void* objeto);
+    // Copia hasta maxVertices posiciones locales (x,y,z) en outXyz; devuelve cuantos copio.
+    int (*modeloLeerVertices)(const void* objeto, float* outXyz, int maxVertices);
+    // Clona la malla compartida si hace falta, actualiza posiciones locales y re-sube a GPU.
+    bool (*modeloActualizarVertices)(void* objeto, const float* xyz, int cantidadVertices,
+                                     bool recalcularNormales);
 
     // Version de la tabla (siempre al final).
     int version;

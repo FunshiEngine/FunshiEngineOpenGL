@@ -48,19 +48,26 @@ private:
     // Doble cara: sus caras traseras se dibujan aunque el proyecto tenga
     // prendido el descarte de caras traseras (Rendimiento.json).
     bool dobleCara_ = false;
+    ModoTransparencia modoTransparencia_ = ModoTransparencia::Opaco;
+    float umbralRecorteAlfa_ = 0.5f;
+    std::string shaderFragmentPath_;
+    std::string shaderVertexPath_;
 
     // Lee un path de textura del stream con tope de longitud (formato v2).
-    void leerPathTextura(std::ifstream* file, std::string& out);
+    void leerPathTextura(std::istream* file, std::string& out);
 
 protected:
-    void serializeComponent(std::ofstream* file) override;
-    void deserializeComponent(std::ifstream* file) override;
+    void serializeComponent(std::ostream* file) override;
+    void deserializeComponent(std::istream* file) override;
 
 public:
     Material();
 
     void setAmbient(float r, float g, float b);
     void setDiffuse(float r, float g, float b);
+    void setDiffuseRgba(float r, float g, float b, float a);
+    void setOpacidad(float a);
+    float getOpacidad() const noexcept { return diffuse[3]; }
     void setSpecular(float r, float g, float b);
     void setEmission(float r, float g, float b);
     void setShininess(float value);
@@ -94,5 +101,20 @@ public:
 
     bool esDobleCara() const override { return dobleCara_; }
     void setDobleCara(bool valor) { dobleCara_ = valor; }
+
+    ModoTransparencia modoTransparencia() const override { return modoTransparencia_; }
+    void setModoTransparencia(ModoTransparencia modo) noexcept { modoTransparencia_ = modo; }
+    void setModoTransparencia(std::uint8_t modo) noexcept {
+        modoTransparencia_ = (modo <= 2u) ? static_cast<ModoTransparencia>(modo)
+                                          : ModoTransparencia::Opaco;
+    }
+
+    float umbralRecorteAlfa() const override { return umbralRecorteAlfa_; }
+    void setUmbralRecorteAlfa(float umbral) noexcept;
+
+    void setShaderFragmentPath(const std::string& path) { shaderFragmentPath_ = path; }
+    void setShaderVertexPath(const std::string& path) { shaderVertexPath_ = path; }
+    const std::string& getShaderFragmentPath() const override { return shaderFragmentPath_; }
+    const std::string& getShaderVertexPath() const override { return shaderVertexPath_; }
 };
 #endif

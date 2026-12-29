@@ -315,4 +315,50 @@ Handle OpenGL3Backend::depthTargetTexture(Handle target) const {
     return kInvalidHandle;
 }
 
+bool OpenGL3Backend::soportaCopiaProfundidad() const {
+    return fboCargadas_ && pfnBlitFramebuffer != nullptr;
+}
+
+bool OpenGL3Backend::copyDepthTarget(Handle origen, Handle destino, int cara) {
+    if (origen == kInvalidHandle || destino == kInvalidHandle ||
+        !pfnBindFramebuffer || !pfnBlitFramebuffer) {
+        return false;
+    }
+
+    if (cara < 0) {
+        const auto itOrig = depthTargets_.find(origen);
+        const auto itDest = depthTargets_.find(destino);
+        if (itOrig == depthTargets_.end() || itDest == depthTargets_.end()) return false;
+        if (itOrig->second.size != itDest->second.size || itOrig->second.size <= 0)
+            return false;
+        const int sz = itDest->second.size;
+        pfnBindFramebuffer(GL_READ_FRAMEBUFFER, itOrig->second.fbo);
+        pfnBindFramebuffer(GL_DRAW_FRAMEBUFFER, itDest->second.fbo);
+        pfnBlitFramebuffer(0, 0, sz, sz, 0, 0, sz, sz, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        pfnBindFramebuffer(GL_FRAMEBUFFER, itDest->second.fbo);
+        glViewport(0, 0, sz, sz);
+        return true;
+    }
+
+    if (cara >= 6 || !pfnFramebufferTexture2D) return false;
+    const auto itOrig = depthCuboTargets_.find(origen);
+    const auto itDest = depthCuboTargets_.find(destino);
+    if (itOrig == depthCuboTargets_.end() || itDest == depthCuboTargets_.end()) return false;
+    if (itOrig->second.size != itDest->second.size || itOrig->second.size <= 0)
+        return false;
+    const int sz = itDest->second.size;
+    const GLenum faceEnum =
+        static_cast<GLenum>(GL_TEXTURE_CUBE_MAP_POSITIVE_X + cara);
+    pfnBindFramebuffer(GL_READ_FRAMEBUFFER, itOrig->second.fbo);
+    pfnFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, faceEnum,
+                            itOrig->second.depthCuboTex, 0);
+    pfnBindFramebuffer(GL_DRAW_FRAMEBUFFER, itDest->second.fbo);
+    pfnFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, faceEnum,
+                            itDest->second.depthCuboTex, 0);
+    pfnBlitFramebuffer(0, 0, sz, sz, 0, 0, sz, sz, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    pfnBindFramebuffer(GL_FRAMEBUFFER, itDest->second.fbo);
+    glViewport(0, 0, sz, sz);
+    return true;
+}
+
 }  // namespace Rendering::Backend

@@ -39,6 +39,15 @@ float alfaDifuso(GameObject* objeto, const IMaterial* material) {
     return kAlfaPorDefecto;
 }
 
+bool regionEsTransparente(GameObject* objeto, const IMaterial* material) {
+    if (material) {
+        const auto modo = material->modoTransparencia();
+        if (modo == IMaterial::ModoTransparencia::Transparente) return true;
+        if (modo == IMaterial::ModoTransparencia::RecorteAlfa) return false;
+    }
+    return alfaDifuso(objeto, material) < 0.999f;
+}
+
 bool matrizFinita(const glm::mat3& m) {
     const float* p = glm::value_ptr(m);
     for (int i = 0; i < 9; ++i)
@@ -85,7 +94,8 @@ const IMaterial* MeshRenderer::materialPrincipal(GameObject* contexto,
 }
 
 bool MeshRenderer::puedeInstanciar(const Mesh* mesh) const {
-    return backend_ && backend_->soportaInstanciado() && mesh && !mesh->hasSkinning();
+    return backend_ && backend_->soportaInstanciado() && mesh && !mesh->hasSkinning() &&
+           mesh->revisionGeometria == 0u;
 }
 
 bool MeshRenderer::renderMeshInstanciada(GameObject* contexto, const Mesh* mesh,
@@ -155,10 +165,10 @@ std::size_t MeshRenderer::firmaMateriales(GameObject* contexto, const Mesh* mesh
 
 bool MeshRenderer::esTransparente(GameObject* contexto, const Mesh* mesh) const {
     if (!mesh || mesh->subMallas.empty())
-        return alfaDifuso(contexto, materialDeRegion(contexto, "")) < 1.0f;
+        return regionEsTransparente(contexto, materialDeRegion(contexto, ""));
     for (const SubMalla& region : mesh->subMallas) {
         if (region.indiceCantidad == 0) continue;
-        if (alfaDifuso(contexto, materialDeRegion(contexto, region.nombreMaterial)) < 1.0f)
+        if (regionEsTransparente(contexto, materialDeRegion(contexto, region.nombreMaterial)))
             return true;
     }
     return false;
@@ -209,13 +219,6 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
         glm::mat3(glm::transpose(glm::inverse(model)));
     if (!matrizFinita(normalMatrix)) normalMatrix = glm::mat3(1.0f);
 
-    shader_->use();
-    shader_->setMat4("uModel", model);
-    shader_->setMat4("uView", viewMat);
-    shader_->setMat4("uProjection", proj);
-    shader_->setMat4("uModelView", modelView);
-    shader_->setMat3("uNormalMatrix", normalMatrix);
-
     if (!camaraValida_ || std::memcmp(vistaCamara_, view, sizeof(vistaCamara_)) != 0) {
         const glm::mat4 invView = glm::inverse(viewMat);
         std::memcpy(vistaCamara_, view, sizeof(vistaCamara_));
@@ -224,30 +227,12 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
         posicionCamara_[2] = invView[3][2];
         camaraValida_ = true;
     }
-    shader_->setVec3("uCameraPosition",
-                     glm::vec3(posicionCamara_[0], posicionCamara_[1], posicionCamara_[2]));
-    shader_->setFloat("uDistanceFadeStart", horizonteInicio_);
-    shader_->setFloat("uDistanceFadeEnd", horizonteFin_);
-    shader_->setInt("uFogEnabled", nieblaActiva_ ? 1 : 0);
-    shader_->setVec3("uFogColor",
-                     glm::vec3(nieblaColor_[0], nieblaColor_[1], nieblaColor_[2]));
-    shader_->setFloat("uFogStart", nieblaInicio_);
-    shader_->setFloat("uFogEnd", nieblaFin_);
 
     const AnimadorEsqueletico* animEsqueletico =
         contexto ? contexto->getComponent<AnimadorEsqueletico>() : nullptr;
     if (animEsqueletico) animEsqueletico->marcarDibujado();
-    if (mesh->hasSkinning() && animEsqueletico &&
-        animEsqueletico->tienePoseValida()) {
-        const auto& huesos = animEsqueletico->matricesHuesos();
-        const int cantidad = std::min<int>(
-            static_cast<int>(huesos.size()), kMaxHuesos);
-        shader_->setInt("uUseSkinning", 1);
-        shader_->setMat4Array("uBones", huesos.data(), cantidad);
-    } else {
-        shader_->setInt("uUseSkinning", 0);
-    }
-    shader_->setInt("uInstanciado", instanciado ? 1 : 0);
+    const bool conSkinning =
+        mesh->hasSkinning() && animEsqueletico && animEsqueletico->tienePoseValida();
 
     // El relleno de poligonos es el unico estado valido en un contexto core
     // (no hay glPolygonMode) y el depth test ya lo activa applyBaseState().
@@ -257,15 +242,73 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
     const MeshGPU* gpu = obtenerGpu(mesh);
     if (!gpu) return false;
 
-    // Con mas luces en la escena de las que ilumina un dibujo, este usa las
-    // que mas lo alcanzan.
-    if (lucesPorDibujo()) {
-        float centro[3] = {0.0f, 0.0f, 0.0f};
-        float radio = 0.0f;
-        if (esferaDibujo(mesh, instanciado ? modelosInstancias : modelo,
-                         instanciado ? cantidadInstancias : 1u, centro, radio))
-            aplicarLucesPara(*shader_, centro, radio, lucesMalla_);
-    }
+    float centroEsfera[3] = {0.0f, 0.0f, 0.0f};
+    float radioEsfera = 0.0f;
+    const bool tieneEsferaLuces =
+        lucesPorDibujo() &&
+        esferaDibujo(mesh, instanciado ? modelosInstancias : modelo,
+                     instanciado ? cantidadInstancias : 1u, centroEsfera, radioEsfera);
+
+    // Prepara el programa de la region (el estandar "malla" o un shader
+    // personalizado del material si existe y compilo correctamente).
+    ShaderProgram* programaActivo = nullptr;
+    std::shared_ptr<ShaderProgram> customGuard;
+    LucesSubidas lucesCustom;
+    auto activarProgramaRegion = [&](const IMaterial* material) -> ShaderProgram* {
+        ShaderProgram* elegido = shader_.get();
+        bool esCustom = false;
+        if (material && material->hasCustomShader()) {
+            auto custom = shadersMaterial_.obtener(material->getShaderVertexPath(),
+                                                   material->getShaderFragmentPath());
+            if (custom) {
+                customGuard = custom;
+                elegido = custom.get();
+                esCustom = true;
+            }
+        }
+        if (elegido == programaActivo) return elegido;
+        programaActivo = elegido;
+
+        if (esCustom) {
+            aplicarEntorno(*elegido);
+            configurarSamplers(elegido);
+            if (tieneEsferaLuces) {
+                lucesCustom.cantidad = -1;
+                aplicarLucesPara(*elegido, centroEsfera, radioEsfera, lucesCustom);
+            }
+        } else {
+            elegido->use();
+            elegido->setInt("uFogEnabled", nieblaActiva_ ? 1 : 0);
+            elegido->setVec3("uFogColor",
+                             glm::vec3(nieblaColor_[0], nieblaColor_[1], nieblaColor_[2]));
+            elegido->setFloat("uFogStart", nieblaInicio_);
+            elegido->setFloat("uFogEnd", nieblaFin_);
+            if (tieneEsferaLuces) {
+                aplicarLucesPara(*elegido, centroEsfera, radioEsfera, lucesMalla_);
+            }
+        }
+        elegido->setMat4("uModel", model);
+        elegido->setMat4("uView", viewMat);
+        elegido->setMat4("uProjection", proj);
+        elegido->setMat4("uModelView", modelView);
+        elegido->setMat3("uNormalMatrix", normalMatrix);
+        elegido->setVec3("uCameraPosition",
+                         glm::vec3(posicionCamara_[0], posicionCamara_[1], posicionCamara_[2]));
+        elegido->setFloat("uTime", tiempoAcumulado_);
+        elegido->setFloat("uDistanceFadeStart", horizonteInicio_);
+        elegido->setFloat("uDistanceFadeEnd", horizonteFin_);
+        if (conSkinning) {
+            const auto& huesos = animEsqueletico->matricesHuesos();
+            const int cantidad = std::min<int>(
+                static_cast<int>(huesos.size()), kMaxHuesos);
+            elegido->setInt("uUseSkinning", 1);
+            elegido->setMat4Array("uBones", huesos.data(), cantidad);
+        } else {
+            elegido->setInt("uUseSkinning", 0);
+        }
+        elegido->setInt("uInstanciado", instanciado ? 1 : 0);
+        return elegido;
+    };
 
     // Nivel de detalle: los rangos de indices de cada region en ese nivel (sin
     // niveles, o en el 0, los de la malla).
@@ -280,12 +323,16 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
         }
     }
 
-    // Mezcla: el shader escribe alfa = alfa difuso * fundido del horizonte.
-    // Con alfa 1 mezclar o no da el mismo color, asi que una region opaca de
-    // un objeto que no llega al fundido se dibuja sin mezcla.
+    // Mezcla y escritura de profundidad:
+    // - Regiones translucidas (Transparente o diffuse.a < 1): mezcla activa y
+    //   depthMask desactivado (se ordenan atras->adelante).
+    // - Regiones opacas / RecorteAlfa: depthMask activo; mezcla solo si llegan
+    //   al fundido de horizonte.
     const bool llegaAlFundido = distanciaLejana < 0.0f || distanciaLejana > horizonteInicio_;
-    auto mezclaDe = [&backend, llegaAlFundido, contexto](const IMaterial* material) {
-        backend.setBlendEnabled(llegaAlFundido || alfaDifuso(contexto, material) < 1.0f);
+    auto estadoAlfaDe = [&backend, llegaAlFundido, contexto](const IMaterial* material) {
+        const bool transp = regionEsTransparente(contexto, material);
+        backend.setBlendEnabled(llegaAlFundido || transp);
+        backend.setDepthMask(!transp);
     };
 
     // Caras traseras (Rendimiento.json: dibujado.descarteCarasTraseras): se
@@ -318,11 +365,12 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
     // malla entera se dibuja de una vez con el material del objeto.
     if (mesh->subMallas.empty()) {
         const IMaterial* material = proveedor("");
-        aplicarMaterial(contexto, material);
-        aplicarTexturas(material, mesh);
+        ShaderProgram* prog = activarProgramaRegion(material);
+        aplicarMaterial(contexto, material, prog);
+        aplicarTexturas(material, mesh, prog);
         enlazarTexturasSombra();
         carasDe(material);
-        mezclaDe(material);
+        estadoAlfaDe(material);
         if (rangos && !rangos->empty()) {
             const Rendering::RangoIndices& r = rangos->front();
             if (instanciado)
@@ -347,11 +395,12 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
                     : Rendering::RangoIndices{subMalla.indiceInicio, subMalla.indiceCantidad};
             if (region.cantidad == 0) continue;
             const IMaterial* material = proveedor(subMalla.nombreMaterial);
-            aplicarMaterial(contexto, material);
-            aplicarTexturas(material, mesh);
+            ShaderProgram* prog = activarProgramaRegion(material);
+            aplicarMaterial(contexto, material, prog);
+            aplicarTexturas(material, mesh, prog);
             enlazarTexturasSombra();
             carasDe(material);
-            mezclaDe(material);
+            estadoAlfaDe(material);
             const std::vector<Rendering::Cluster>* clusteres =
                 (instanciado || rangos) ? nullptr : clusteresDeRegion(mesh, i);
             if (instanciado)
@@ -366,6 +415,7 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
     }
 
     if (prioRender != 0) backend.setPolygonOffset(false);
+    backend.setDepthMask(true);
     backend.setDescarteCarasTraseras(false);
     backend.setFrenteHorario(false);
     backend.setBlendEnabled(false);
@@ -379,23 +429,31 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
 const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
     if (!mesh) return nullptr;
     const std::uint64_t idMesh = mesh->idInstancia;
+    const bool esDinamica = mesh->revisionGeometria > 0u;
     const auto& calidad = ConfigRendimiento::actual().calidad;
-    const bool conNiveles = calidad.lod && calidad.lodAutomatico;
+    const bool conNiveles = !esDinamica && calidad.lod && calidad.lodAutomatico;
     const auto& dibujadoCfg = ConfigRendimiento::actual().dibujado;
-    const bool conClusteres = dibujadoCfg.clusteres;
+    const bool conClusteres = !esDinamica && dibujadoCfg.clusteres;
     const int minTrisClusteres = dibujadoCfg.clusteresMinTriangulos;
     auto it = gpu_.find(idMesh);
     if (it != gpu_.end()) {
-        // Se prendieron los niveles automaticos o cambiaron los clusteres
-        // despues de subirla: se vuelve a subir con ellos.
+        // Se re-sube si cambio la revision de una malla dinamica, o si se
+        // prendieron los niveles automaticos / cambiaron los clusteres.
+        const auto itRev = revisionesGpu_.find(idMesh);
+        const bool revAlDia =
+            itRev != revisionesGpu_.end() && itRev->second == mesh->revisionGeometria;
         const auto itUmbral = clusteresUmbralGpu_.find(idMesh);
         const bool clusteresAlDia =
             !conClusteres ||
             (clusteresGpu_.count(idMesh) && itUmbral != clusteresUmbralGpu_.end() &&
              itUmbral->second == minTrisClusteres);
-        if ((!conNiveles || nivelesGpu_.count(idMesh)) && clusteresAlDia)
+        if (revAlDia && (!conNiveles || nivelesGpu_.count(idMesh)) && clusteresAlDia)
             return it->second.get();
         gpu_.erase(it);
+        nivelesGpu_.erase(idMesh);
+        clusteresGpu_.erase(idMesh);
+        clusteresUmbralGpu_.erase(idMesh);
+        cajasLocales_.erase(idMesh);
     }
 
     if (!backend_) return nullptr;
@@ -461,6 +519,7 @@ const MeshGPU* MeshRenderer::obtenerGpu(const Mesh* mesh) {
         clusteresGpu_[idMesh] = std::move(clusteres.regiones);
         clusteresUmbralGpu_[idMesh] = minTrisClusteres;
     }
+    revisionesGpu_[idMesh] = mesh->revisionGeometria;
     it = gpu_.emplace(idMesh, std::move(gpu)).first;
     return it->second.get();
 }
@@ -653,4 +712,130 @@ bool MeshRenderer::intentarRenderSilueta(const Mesh* mesh, const float modelo[16
     }
     gpu->draw();
     return true;
+}
+
+bool MeshRenderer::intentarRenderHornearImpostor(GameObject* contexto,
+                                                 const Mesh* mesh,
+                                                 const float view[16],
+                                                 const float projection[16],
+                                                 ShaderProgram& programa,
+                                                 bool incluirEmision,
+                                                 bool incluirNormalMap) {
+    if (!mesh || mesh->isEmpty() || !mesh->hasNormals() || !backend_) return false;
+    const MeshGPU* gpu = obtenerGpu(mesh);
+    if (!gpu) return false;
+
+    const glm::mat4 viewMat = glm::make_mat4(view);
+    const glm::mat4 projMat = glm::make_mat4(projection);
+    const bool descarteTraseras =
+        ConfigRendimiento::actual().dibujado.descarteCarasTraseras;
+
+    programa.use();
+    programa.setMat4("uView", viewMat);
+    programa.setMat4("uProjection", projMat);
+    backend_->setBlendEnabled(false);
+    backend_->setFrenteHorario(false);
+
+    auto configurarRegion = [&](const IMaterial* material) {
+        if (material) {
+            const float* uvS = material->getUvScale();
+            const float* uvO = material->getUvOffset();
+            const float uvTransform[4] = {uvS[0], uvS[1], uvO[0], uvO[1]};
+            programa.setVec4("uMaterialUvTransform", uvTransform);
+            if (incluirEmision) {
+                programa.setVec4("uMaterialDiffuse", material->getDiffuse());
+                programa.setVec4("uMaterialEmission", material->getEmission());
+            }
+        } else {
+            const float uvIdentidad[4] = {1.0f, 1.0f, 0.0f, 0.0f};
+            programa.setVec4("uMaterialUvTransform", uvIdentidad);
+            if (incluirEmision) {
+                if (Color* color = contexto ? contexto->getComponent<Color>() : nullptr) {
+                    const float cero[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+                    programa.setVec4("uMaterialDiffuse", color->getColor());
+                    programa.setVec4("uMaterialEmission", cero);
+                } else {
+                    const Material defaults;
+                    programa.setVec4("uMaterialDiffuse", defaults.getDiffuse());
+                    programa.setVec4("uMaterialEmission", defaults.getEmission());
+                }
+            }
+        }
+
+        const bool puedeUvs = textureManager_ != nullptr && mesh->hasUvs() && material != nullptr;
+        programa.setInt(
+            "uUseTexture",
+            (puedeUvs &&
+             enlazarSlotTextura(material->getDiffuseMapPath(), kUnidadTexturaDifusa,
+                                "uDiffuseTex", &programa))
+                ? 1
+                : 0);
+        if (incluirEmision) {
+            programa.setInt(
+                "uUseEmissionMap",
+                (puedeUvs &&
+                 enlazarSlotTextura(material->getEmissionMapPath(), kUnidadTexturaEmision,
+                                    "uEmissionTex", &programa))
+                    ? 1
+                    : 0);
+        }
+        if (incluirNormalMap) {
+            programa.setInt(
+                "uUseNormalMap",
+                (puedeUvs && mesh->hasTangents() &&
+                 enlazarSlotTextura(material->getNormalMapPath(), kUnidadTexturaNormal,
+                                    "uNormalTex", &programa))
+                    ? 1
+                    : 0);
+        }
+        backend_->setDescarteCarasTraseras(descarteTraseras &&
+                                           !(material && material->esDobleCara()));
+    };
+
+    if (mesh->subMallas.empty()) {
+        configurarRegion(materialDeRegion(contexto, ""));
+        gpu->draw();
+    } else {
+        for (const SubMalla& subMalla : mesh->subMallas) {
+            if (subMalla.indiceCantidad == 0) continue;
+            configurarRegion(materialDeRegion(contexto, subMalla.nombreMaterial));
+            gpu->draw(subMalla.indiceInicio, subMalla.indiceCantidad);
+        }
+    }
+
+    backend_->setDescarteCarasTraseras(false);
+    ShaderProgram::unbind(*backend_);
+    return true;
+}
+
+void MeshRenderer::propiedadesIluminacionImpostor(GameObject* contexto,
+                                                  const Mesh* mesh,
+                                                  float ambientOut[3],
+                                                  float specularOut[3],
+                                                  float& shininessOut) const {
+    const IMaterial* material = materialPrincipal(contexto, mesh);
+    if (material) {
+        const float* a = material->getAmbient();
+        const float* s = material->getSpecular();
+        for (int k = 0; k < 3; ++k) {
+            ambientOut[k] = std::clamp(a[k] * 2.0f, 0.0f, 1.0f);
+            specularOut[k] = std::clamp(s[k], 0.0f, 1.0f);
+        }
+        shininessOut = std::clamp(material->getShininess(), 0.0f, 128.0f);
+        return;
+    }
+    if (contexto && contexto->getComponent<Color>()) {
+        ambientOut[0] = ambientOut[1] = ambientOut[2] = 0.4f;
+        specularOut[0] = specularOut[1] = specularOut[2] = 0.0f;
+        shininessOut = 0.0f;
+        return;
+    }
+    const Material defaults;
+    const float* a = defaults.getAmbient();
+    const float* s = defaults.getSpecular();
+    for (int k = 0; k < 3; ++k) {
+        ambientOut[k] = std::clamp(a[k] * 2.0f, 0.0f, 1.0f);
+        specularOut[k] = std::clamp(s[k], 0.0f, 1.0f);
+    }
+    shininessOut = std::clamp(defaults.getShininess(), 0.0f, 128.0f);
 }

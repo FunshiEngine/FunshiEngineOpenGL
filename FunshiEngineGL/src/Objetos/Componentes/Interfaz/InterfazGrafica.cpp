@@ -460,8 +460,8 @@ std::unique_ptr<InterfazGrafica> InterfazGrafica::desdeInterfaceComponent(
     return res;
 }
 
-void InterfazGrafica::serializeComponent(std::ofstream* file) {
-    if (!file || !file->is_open()) return;
+void InterfazGrafica::serializeComponent(std::ostream* file) {
+    if (!flujoSalidaValido(file)) return;
 
     const std::size_t marca = kMarcaInterfazGrafica;
     file->write(reinterpret_cast<const char*>(&marca), sizeof(marca));
@@ -513,8 +513,8 @@ void InterfazGrafica::serializeComponent(std::ofstream* file) {
     if (tam > 0) file->write(payload.data(), static_cast<std::streamsize>(tam));
 }
 
-void InterfazGrafica::deserializeComponent(std::ifstream* file) {
-    if (!file || !file->is_open()) return;
+void InterfazGrafica::deserializeComponent(std::istream* file) {
+    if (!flujoEntradaValido(file)) return;
     std::size_t marca = 0;
     file->read(reinterpret_cast<char*>(&marca), sizeof(marca));
     if (!file->good() || marca != kMarcaInterfazGrafica) return;
