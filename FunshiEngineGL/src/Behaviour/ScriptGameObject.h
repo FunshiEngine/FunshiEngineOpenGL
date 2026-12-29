@@ -41,7 +41,18 @@ namespace MotorScript {
 // La tabla de servicios tambien es APPEND-ONLY y comparte este numero: la
 // v8 anadio las funciones de musica, asi que los scripts compilados contra
 // el contrato viejo se recompilan con la cabecera nueva.
-constexpr int versionRuntimeScript = 42;
+// Version semantica de la API/runtime de scripts normalizada al formato del
+// motor (X.Y.Z, p.ej. v0.0.44): reduce el tamano de version y unifica formato.
+constexpr int versionApiMayor = 0;
+constexpr int versionApiMenor = 0;
+constexpr int versionApiParche = 44;
+constexpr const char* versionApiTexto = "0.0.44";
+constexpr const char* versionApiEtiqueta = "v0.0.44";
+// Entero monotono (mayor*10000 + menor*100 + parche) para comparaciones >= en
+// scripts/tests y compatibilidad con claves numericas de cache/manifiesto:
+// 0.0.44 -> 44, 0.1.0 -> 100, 1.0.0 -> 10000.
+constexpr int versionRuntimeScript =
+    versionApiMayor * 10000 + versionApiMenor * 100 + versionApiParche;
 struct ApiScriptGameObject {
     // --- v1 (original) ---
     const char* (*nombre)(const void* objeto);
@@ -970,6 +981,10 @@ void fijarEscalaTiempoMotor(float escala) noexcept;
 const EstadoPantallaCarga& estadoPantallaCarga() noexcept;
 void fijarPantallaCargaVisibleMotor(bool visible) noexcept;
 void reiniciarEstadoRuntimeV32() noexcept;
+// Captura/restaura el estado de ventana del editor al entrar y salir de Play
+// para que los scripts que cambien resolucion/fullscreen/vsync no alteren el editor.
+void capturarEstadoVentanaEditor() noexcept;
+void restaurarEstadoVentanaEditorSiModificada() noexcept;
 
 } // namespace MotorScript
 

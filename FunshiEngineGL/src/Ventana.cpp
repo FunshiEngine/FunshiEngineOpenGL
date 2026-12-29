@@ -327,3 +327,76 @@ bool Ventana::setVsync(bool activo) {
 #endif
     return true;
 }
+
+Ventana::EstadoVentana Ventana::capturarEstado() const {
+    EstadoVentana est;
+    est.ancho = width;
+    est.alto = height;
+    est.posX = posXVentana_;
+    est.posY = posYVentana_;
+    est.anchoVentana = anchoVentana_;
+    est.altoVentana = altoVentana_;
+    est.pantallaCompleta = pantallaCompleta_;
+    est.vsync = vsync_;
+#if !defined(__ANDROID__)
+    if (window) {
+        est.maximizada = (glfwGetWindowAttrib(window, GLFW_MAXIMIZED) == GLFW_TRUE);
+        if (!pantallaCompleta_) {
+            int wx = est.posX, wy = est.posY, ww = est.ancho, wh = est.alto;
+            glfwGetWindowPos(window, &wx, &wy);
+            glfwGetWindowSize(window, &ww, &wh);
+            if (ww >= 320 && wh >= 240) {
+                est.ancho = ww;
+                est.alto = wh;
+                est.anchoVentana = ww;
+                est.altoVentana = wh;
+                est.posX = wx;
+                est.posY = wy;
+            }
+        }
+    }
+#endif
+    est.valido = true;
+    return est;
+}
+
+void Ventana::restaurarEstado(const EstadoVentana& estado) {
+    if (!estado.valido) return;
+    posXVentana_ = estado.posX;
+    posYVentana_ = estado.posY;
+    anchoVentana_ = (estado.anchoVentana >= 320) ? estado.anchoVentana : 800;
+    altoVentana_ = (estado.altoVentana >= 240) ? estado.altoVentana : 600;
+    if (pantallaCompleta_ != estado.pantallaCompleta) {
+        setPantallaCompleta(estado.pantallaCompleta);
+    }
+#if !defined(__ANDROID__)
+    if (window) {
+        if (!estado.pantallaCompleta) {
+            if (estado.maximizada) {
+                glfwMaximizeWindow(window);
+            } else {
+                if (glfwGetWindowAttrib(window, GLFW_MAXIMIZED) == GLFW_TRUE) {
+                    glfwRestoreWindow(window);
+                }
+                glfwSetWindowPos(window, posXVentana_, posYVentana_);
+                glfwSetWindowSize(window, anchoVentana_, altoVentana_);
+            }
+            int ww = anchoVentana_, wh = altoVentana_;
+            glfwGetWindowSize(window, &ww, &wh);
+            if (ww >= 320 && wh >= 240) {
+                width = ww;
+                height = wh;
+            }
+        } else if (estado.ancho >= 320 && estado.alto >= 240 &&
+                   (width != estado.ancho || height != estado.alto)) {
+            setResolucion(estado.ancho, estado.alto);
+        }
+    } else
+#endif
+    {
+        width = (estado.ancho >= 320) ? estado.ancho : anchoVentana_;
+        height = (estado.alto >= 240) ? estado.alto : altoVentana_;
+        pantallaCompleta_ = estado.pantallaCompleta;
+    }
+    setVsync(estado.vsync);
+}

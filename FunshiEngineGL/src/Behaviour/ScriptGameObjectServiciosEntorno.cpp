@@ -93,6 +93,13 @@ int g_ventanaAnchoHeadless = 1280;
 int g_ventanaAltoHeadless = 720;
 bool g_ventanaFullscreenHeadless = false;
 bool g_ventanaVsyncHeadless = true;
+bool g_ventanaModificadaEnPlay = false;
+bool g_snapshotHeadlessValido = false;
+int g_snapshotHeadlessAncho = 1280;
+int g_snapshotHeadlessAlto = 720;
+bool g_snapshotHeadlessFullscreen = false;
+bool g_snapshotHeadlessVsync = true;
+Ventana::EstadoVentana g_snapshotVentanaEditor{};
 EstadoPantallaCarga g_pantallaCarga{};
 }  // namespace
 
@@ -129,7 +136,40 @@ void reiniciarEstadoRuntimeV32() noexcept {
     g_cierreJuegoSolicitado.store(false, std::memory_order_release);
     g_escalaTiempo.store(1.0f, std::memory_order_release);
     g_deltaTimeSinEscala.store(0.0f, std::memory_order_release);
-    g_pantallaCarga.visible = false;
+    // Restaura por completo la pantalla de carga (habilitada, imagen, texto y
+    // color por defecto) para que el siguiente Play en el editor arranque limpio.
+    g_pantallaCarga = EstadoPantallaCarga{};
+    g_ventanaModificadaEnPlay = false;
+}
+
+void capturarEstadoVentanaEditor() noexcept {
+    g_ventanaModificadaEnPlay = false;
+    g_snapshotHeadlessAncho = g_ventanaAnchoHeadless;
+    g_snapshotHeadlessAlto = g_ventanaAltoHeadless;
+    g_snapshotHeadlessFullscreen = g_ventanaFullscreenHeadless;
+    g_snapshotHeadlessVsync = g_ventanaVsyncHeadless;
+    g_snapshotHeadlessValido = true;
+    if (Ventana* v = Ventana::getInstanceOrNull()) {
+        g_snapshotVentanaEditor = v->capturarEstado();
+    } else {
+        g_snapshotVentanaEditor = Ventana::EstadoVentana{};
+    }
+}
+
+void restaurarEstadoVentanaEditorSiModificada() noexcept {
+    if (!g_ventanaModificadaEnPlay) return;
+    g_ventanaModificadaEnPlay = false;
+    if (g_snapshotHeadlessValido) {
+        g_ventanaAnchoHeadless = g_snapshotHeadlessAncho;
+        g_ventanaAltoHeadless = g_snapshotHeadlessAlto;
+        g_ventanaFullscreenHeadless = g_snapshotHeadlessFullscreen;
+        g_ventanaVsyncHeadless = g_snapshotHeadlessVsync;
+    }
+    if (g_snapshotVentanaEditor.valido) {
+        if (Ventana* v = Ventana::getInstanceOrNull()) {
+            v->restaurarEstado(g_snapshotVentanaEditor);
+        }
+    }
 }
 
 void serviciosCerrarJuego() {
@@ -148,6 +188,7 @@ int serviciosVentanaAlto() {
 
 bool serviciosVentanaFijarResolucion(int ancho, int alto) {
     if (ancho < 320 || alto < 240) return false;
+    g_ventanaModificadaEnPlay = true;
     g_ventanaAnchoHeadless = ancho;
     g_ventanaAltoHeadless = alto;
     if (Ventana* v = Ventana::getInstanceOrNull()) {
@@ -162,6 +203,7 @@ bool serviciosVentanaPantallaCompleta() {
 }
 
 bool serviciosVentanaFijarPantallaCompleta(bool activo) {
+    g_ventanaModificadaEnPlay = true;
     g_ventanaFullscreenHeadless = activo;
     if (Ventana* v = Ventana::getInstanceOrNull()) {
         return v->setPantallaCompleta(activo);
@@ -175,6 +217,7 @@ bool serviciosVentanaVsync() {
 }
 
 bool serviciosVentanaFijarVsync(bool activo) {
+    g_ventanaModificadaEnPlay = true;
     g_ventanaVsyncHeadless = activo;
     if (Ventana* v = Ventana::getInstanceOrNull()) {
         return v->setVsync(activo);

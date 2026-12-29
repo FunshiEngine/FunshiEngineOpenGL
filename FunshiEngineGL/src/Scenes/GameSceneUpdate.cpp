@@ -97,6 +97,8 @@ void GameScene::update(float value) {
             inputScripts.avanzarFrame();
             return;
         }
+        MotorScript::restaurarEstadoVentanaEditorSiModificada();
+        MotorScript::reiniciarEstadoRuntimeV32();
         limpiarRuntimeSimulacion();
         if (restaurarSnapshotSimulacion()) {
             if (marcaUndoSimulacionValida_ && editorController &&
@@ -134,6 +136,7 @@ void GameScene::update(float value) {
     // Al terminar: avisar a los scripts para que hagan limpieza (onStop) y
     // restaurar el snapshot inicial tanto en Juego como en Depuracion.
     if (previousStart && !start) {
+        MotorScript::restaurarEstadoVentanaEditorSiModificada();
         MotorScript::reiniciarEstadoRuntimeV32();
         limpiarRuntimeSimulacion();
         const bool cambioDeEscena =
@@ -372,6 +375,10 @@ void GameScene::inicializarSimulacionEscena(bool porCambioEscena) {
     // escena pedido por un script se conserva lo que ya se sabia.
     if (!porCambioEscena) {
         simulacionEraModoJuego_ = modoJuego;
+        if (managerGUI != nullptr) {
+            MotorScript::capturarEstadoVentanaEditor();
+        }
+        MotorScript::reiniciarEstadoRuntimeV32();
         if (editorController && editorController->getGestorComandos()) {
             const auto* gestorCmd = editorController->getGestorComandos();
             tamUndoAntesDeSimulacion_ = gestorCmd->cantidadDeshacer();
