@@ -66,6 +66,7 @@ EstadisticasCuadro Estadisticas::promedio() const noexcept {
     EstadisticasCuadro p;
     if (cantidad_ == 0) return p;
     double clDib = 0, clDesc = 0;
+    double lotesEst = 0, objsLoteEst = 0;
     double llamadas = 0, tris = 0, objetos = 0, inst = 0, mapas = 0, reutilizados = 0, enSombra = 0, otros = 0,
            trisOtros = 0, msD = 0, msF = 0, msC = 0;
     std::array<double, static_cast<int>(MotivoDescarte::Cantidad)> desc{};
@@ -75,6 +76,8 @@ EstadisticasCuadro Estadisticas::promedio() const noexcept {
         tris += static_cast<double>(c.triangulos);
         objetos += c.objetosDibujados;
         inst += c.instancias;
+        lotesEst += c.lotesEstaticos;
+        objsLoteEst += c.objetosEnLoteEstatico;
         clDib += c.clusteresDibujados;
         clDesc += c.clusteresDescartados;
         mapas += c.mapasSombra;
@@ -93,6 +96,8 @@ EstadisticasCuadro Estadisticas::promedio() const noexcept {
     p.triangulos = static_cast<std::uint64_t>(tris / n + 0.5);
     p.objetosDibujados = entero(objetos);
     p.instancias = entero(inst);
+    p.lotesEstaticos = entero(lotesEst);
+    p.objetosEnLoteEstatico = entero(objsLoteEst);
     p.clusteresDibujados = entero(clDib);
     p.clusteresDescartados = entero(clDesc);
     p.mapasSombra = entero(mapas);

@@ -88,6 +88,15 @@ void MeshRenderer::limpiarMallas() {
     cajasLocales_.clear();
 }
 
+void MeshRenderer::descartarMallaGpu(std::uint64_t idInstancia) {
+    gpu_.erase(idInstancia);
+    nivelesGpu_.erase(idInstancia);
+    clusteresGpu_.erase(idInstancia);
+    clusteresUmbralGpu_.erase(idInstancia);
+    mallasSinNormales_.erase(idInstancia);
+    cajasLocales_.erase(idInstancia);
+}
+
 void MeshRenderer::purgarTexturasExpiradas() {
     for (auto it = gpuTexturas_.begin(); it != gpuTexturas_.end();) {
         if (it->second.ref.expired()) {

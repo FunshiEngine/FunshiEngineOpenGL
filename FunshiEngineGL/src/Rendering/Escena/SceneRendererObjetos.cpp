@@ -19,11 +19,42 @@
 #include "SceneRendererDetalle.h"
 #include "../Estadisticas/EstadisticasCuadro.h"
 #include "DescarteObjetos.h"
+#include "LoteEstatico.h"
 #include "OrdenDibujo.h"
 #include "../Mallas/VistaClusteres.h"
+#include "../../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
+#include "../../Objetos/Componentes/Efectos/AnimadorTransform.h"
+#include "../../Objetos/Componentes/RigidBody/RigidBody.h"
+#include "../../Objetos/Componentes/Scripting/Script.h"
 
 #include <cmath>
+#include <unordered_map>
 #include "../../Configuracion/ConfigRendimiento.h"
+
+namespace {
+
+bool objetoEstaticoElegibleParaLote(GameObject* obj, const Mesh* malla) {
+    if (!obj || !malla || malla->isEmpty() || !malla->hasNormals() || malla->hasSkinning()) {
+        return false;
+    }
+    if (malla->indices.size() / 3 > Rendering::CacheLotesEstaticos::kMaxTriangulosPieza) {
+        return false;
+    }
+    if (obj->getComponent<AnimadorEsqueletico>() || obj->getComponent<AnimadorTransform>()) {
+        return false;
+    }
+    if (const RigidBody* rb = obj->getComponent<RigidBody>(); rb && rb->masa() > 0.0f) {
+        return false;
+    }
+    for (Entity* cur = obj; cur != nullptr; cur = cur->getParentEntity()) {
+        if (auto* go = dynamic_cast<GameObject*>(cur)) {
+            if (go->getComponent<Script>()) return false;
+        }
+    }
+    return true;
+}
+
+}  // namespace
 
 // Recta guia del objeto seleccionado (teclas X/Y/Z): la recta sobre la que
 void SceneRenderer::dibujarGuiaEje(const FrameContext& ctx,
@@ -160,7 +191,8 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
     pendientesOverlay3D_ = meshRenderer_ ? &overlay3D : nullptr;
 
     const bool instanciar = cfg.instanciado && meshRenderer_ && backend_.soportaInstanciado();
-    if ((!cfg.ordenarObjetos && !instanciar) || !meshRenderer_) {
+    const bool loteEstatico = cfg.loteEstatico && meshRenderer_;
+    if ((!cfg.ordenarObjetos && !instanciar && !loteEstatico) || !meshRenderer_) {
         recorrer(true, true);
     } else {
         // Se juntan las mallas visibles del cuadro. Con el orden prendido se
@@ -231,12 +263,161 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
             capturada = true;
             oclusion_->capturar(*gestorShaders_, *destinoPasada_, anchoPasada_, altoPasada_);
         };
+
+        // Lote estatico (dibujado.loteEstatico): combina en espacio mundo las
+        // piezas estaticas opacas no instanciadas que comparten celda y material.
+        std::vector<std::uint8_t> enLoteEstatico(pendientes.size(), 0);
+        Rendering::CacheLotesEstaticos::Resultado resultadoLotes;
+        if (loteEstatico) {
+            std::vector<Rendering::PiezaLoteEstatico> candidatas;
+            std::unordered_map<Rendering::ClaveLoteEstatico, int,
+                               Rendering::HashClaveLoteEstatico>
+                conteoBucket;
+            std::vector<std::size_t> piezasPorObjeto(pendientes.size(), 0);
+            std::vector<std::size_t> inicioObjeto(pendientes.size(), 0);
+
+            for (const std::vector<std::size_t>& grupo : grupos) {
+                if (grupo.size() != 1) continue;
+                const std::size_t idx = orden[grupo.front()];
+                const MallaPendiente& p = pendientes[idx];
+                if (transparente[idx] || p.objeto == ctx.selectedObject || p.nivelDetalle != 0) {
+                    continue;
+                }
+                if (!objetoEstaticoElegibleParaLote(p.objeto, p.malla)) continue;
+
+                const int prio = p.objeto->getComponent<Model>()
+                                     ? static_cast<int>(p.objeto->getComponent<Model>()->prioridadRender())
+                                     : 0;
+                std::uint8_t flags = 0u;
+                if (p.malla->hasUvs()) flags |= 1u;
+                if (p.malla->hasTangents()) flags |= 2u;
+                if (!p.malla->uvs2.empty() && p.malla->uvs2.size() == p.malla->vertices.size()) {
+                    flags |= 4u;
+                }
+
+                inicioObjeto[idx] = candidatas.size();
+                auto agregarSub = [&](unsigned int ini, unsigned int cant,
+                                      const std::string& nomMat) {
+                    if (cant < 3) return;
+                    Rendering::PiezaLoteEstatico pieza;
+                    pieza.indiceOrigen = idx;
+                    pieza.idObjeto = p.objeto->getId();
+                    pieza.malla = p.malla;
+                    pieza.indiceInicio = ini;
+                    pieza.indiceCantidad = cant;
+                    pieza.nombreMaterial = nomMat;
+                    pieza.firmaMaterial = meshRenderer_->firmaMaterialRegion(p.objeto, nomMat);
+                    std::copy(p.modelo, p.modelo + 16, pieza.modelo);
+                    pieza.centroMundo = p.centroMundo;
+                    pieza.distanciaLejana = p.distanciaLejana;
+                    pieza.prioridadRender = prio;
+
+                    Rendering::ClaveLoteEstatico clave;
+                    clave.celdaX =
+                        static_cast<int>(std::floor(pieza.centroMundo.x /
+                                                    Rendering::CacheLotesEstaticos::kTamCelda));
+                    clave.celdaZ =
+                        static_cast<int>(std::floor(pieza.centroMundo.z /
+                                                    Rendering::CacheLotesEstaticos::kTamCelda));
+                    clave.firmaMaterial = pieza.firmaMaterial;
+                    clave.prioridadRender = prio;
+                    clave.flagsAtributos = flags;
+                    ++conteoBucket[clave];
+                    candidatas.push_back(std::move(pieza));
+                    ++piezasPorObjeto[idx];
+                };
+
+                if (p.malla->subMallas.empty()) {
+                    agregarSub(0u, static_cast<unsigned int>(p.malla->indices.size()), "");
+                } else {
+                    for (const SubMalla& sm : p.malla->subMallas) {
+                        agregarSub(sm.indiceInicio, sm.indiceCantidad, sm.nombreMaterial);
+                    }
+                }
+            }
+
+            // Aceptar un objeto solo si TODAS sus sub-mallas comparten bucket
+            // con al menos otra pieza (evita doble dibujo en multi-submalla).
+            std::vector<Rendering::PiezaLoteEstatico> piezasElegidas;
+            piezasElegidas.reserve(candidatas.size());
+            for (std::size_t idx = 0; idx < pendientes.size(); ++idx) {
+                const std::size_t cnt = piezasPorObjeto[idx];
+                if (cnt == 0) continue;
+                bool todasCompartidas = true;
+                for (std::size_t k = 0; k < cnt; ++k) {
+                    const auto& pz = candidatas[inicioObjeto[idx] + k];
+                    Rendering::ClaveLoteEstatico clave;
+                    clave.celdaX =
+                        static_cast<int>(std::floor(pz.centroMundo.x /
+                                                    Rendering::CacheLotesEstaticos::kTamCelda));
+                    clave.celdaZ =
+                        static_cast<int>(std::floor(pz.centroMundo.z /
+                                                    Rendering::CacheLotesEstaticos::kTamCelda));
+                    clave.firmaMaterial = pz.firmaMaterial;
+                    clave.prioridadRender = pz.prioridadRender;
+                    std::uint8_t flags = 0u;
+                    if (pz.malla->hasUvs()) flags |= 1u;
+                    if (pz.malla->hasTangents()) flags |= 2u;
+                    if (!pz.malla->uvs2.empty() &&
+                        pz.malla->uvs2.size() == pz.malla->vertices.size()) {
+                        flags |= 4u;
+                    }
+                    clave.flagsAtributos = flags;
+                    if (conteoBucket[clave] < 2) {
+                        todasCompartidas = false;
+                        break;
+                    }
+                }
+                if (todasCompartidas) {
+                    enLoteEstatico[idx] = 1;
+                    for (std::size_t k = 0; k < cnt; ++k) {
+                        piezasElegidas.push_back(candidatas[inicioObjeto[idx] + k]);
+                    }
+                }
+            }
+
+            if (!piezasElegidas.empty()) {
+                resultadoLotes = lotesEstaticos_.construir(
+                    piezasElegidas, [this](std::uint64_t idViejo) {
+                        if (meshRenderer_) meshRenderer_->descartarMallaGpu(idViejo);
+                    });
+                // Cualquier pieza que haya quedado suelta tras particionar vuelve
+                // al flujo normal (sin duplicarse).
+                for (std::size_t idxSuelto : resultadoLotes.noAgrupados) {
+                    if (idxSuelto < enLoteEstatico.size()) enLoteEstatico[idxSuelto] = 0;
+                }
+            }
+        }
+
+        // Dibujar primero los lotes estaticos opacos (escriben profundidad antes
+        // de la captura Hi-Z y de los objetos transparentes).
+        if (!resultadoLotes.lotes.empty()) {
+            static constexpr float kIdentidad[16] = {
+                1.0f, 0.0f, 0.0f, 0.0f,
+                0.0f, 1.0f, 0.0f, 0.0f,
+                0.0f, 0.0f, 1.0f, 0.0f,
+                0.0f, 0.0f, 0.0f, 1.0f,
+            };
+            for (const Rendering::LoteEstaticoHorneado& lote : resultadoLotes.lotes) {
+                if (!lote.malla || lote.indiceRepresentante >= pendientes.size()) continue;
+                const MallaPendiente& rep = pendientes[lote.indiceRepresentante];
+                if (meshRenderer_->intentarRenderMesh(rep.objeto, lote.malla.get(), kIdentidad,
+                                                      view, projection, ctx.deltaTime,
+                                                      lote.distanciaLejana, 0)) {
+                    Rendering::Estadisticas::global().registrarLoteEstatico(lote.cantidadObjetos);
+                    Rendering::Estadisticas::global().registrarObjetoDibujado(lote.cantidadObjetos);
+                }
+            }
+        }
+
         std::vector<float> modelos;
         for (const std::vector<std::size_t>& grupo : grupos) {
             // Los transparentes no tapan: la profundidad se captura antes.
             if (transparente[orden[grupo.front()]]) capturar();
-            const MallaPendiente& primero = pendientes[orden[grupo.front()]];
+            const std::size_t idxPrimero = orden[grupo.front()];
+            const MallaPendiente& primero = pendientes[idxPrimero];
             if (grupo.size() == 1) {
+                if (enLoteEstatico[idxPrimero]) continue;
                 meshRenderer_->intentarRenderMesh(primero.objeto, primero.malla, primero.modelo,
                                                   view, projection, ctx.deltaTime,
                                                   primero.distanciaLejana, primero.nivelDetalle);
@@ -372,12 +553,14 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
                 const float lejana =
                     conCaja && descarte_ ? Rendering::distanciaMasLejana(camara, minimo, maximo)
                                          : -1.0f;
-                // Nivel de detalle por tamano en pantalla (el seleccionado y las
-                // capas de primer plano/overlay, siempre completos).
+                // Nivel de detalle por tamano en pantalla (solo para mallas que
+                // superan el umbral de LOD; el seleccionado y capas de primer
+                // plano/overlay van siempre completos).
                 int nivel = 0;
                 const auto& calidad = ConfigRendimiento::actual().calidad;
                 if (!fueraDeMundo && calidad.lod && calidad.lodAutomatico && conCaja &&
-                    descarte_ && object != ctx.selectedObject) {
+                    descarte_ && object != ctx.selectedObject &&
+                    dibujo.malla->indices.size() / 3 >= Rendering::kTriangulosMinimosLod) {
                     nivel = Rendering::elegirNivelDetalle(
                         descarte_->fraccionPantalla(minimo, maximo), calidad.sesgoLod,
                         Rendering::kMaxNivelesDetalle);
@@ -409,6 +592,7 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
                     const glm::vec3 centro =
                         conCaja ? (minimo + maximo) * 0.5f
                                 : glm::vec3(dibujo.modelo[12], dibujo.modelo[13], dibujo.modelo[14]);
+                    p.centroMundo = centro;
                     p.distanciaCentro = glm::length(centro - camara);
                     p.nivelDetalle = nivel;
                     pendientes_->push_back(p);

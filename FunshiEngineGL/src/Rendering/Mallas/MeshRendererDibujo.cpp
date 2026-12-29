@@ -102,6 +102,27 @@ bool MeshRenderer::renderMeshInstanciada(GameObject* contexto, const Mesh* mesh,
                       distanciaLejana, modelos, cantidad, nivelDetalle);
 }
 
+std::size_t MeshRenderer::firmaMaterialRegion(GameObject* contexto,
+                                              const std::string& nombreRegion) const {
+    std::size_t firma = static_cast<std::size_t>(1469598103934665603ull);
+    if (const IMaterial* m = materialDeRegion(contexto, nombreRegion)) {
+        Rendering::mezclarFirma(firma, 1u);
+        Rendering::mezclarFirmaMaterial(firma, *m);
+    } else if (Color* color = contexto ? contexto->getComponent<Color>() : nullptr) {
+        Rendering::mezclarFirma(firma, 2u);
+        Rendering::mezclarFirma(firma, color->getColor(), 4);
+    } else {
+        Rendering::mezclarFirma(firma, 3u);
+    }
+    if (contexto) {
+        if (const Model* modelo = contexto->getComponent<Model>()) {
+            Rendering::mezclarFirma(
+                firma, static_cast<std::size_t>(static_cast<int>(modelo->prioridadRender()) + 16));
+        }
+    }
+    return firma;
+}
+
 std::size_t MeshRenderer::firmaMateriales(GameObject* contexto, const Mesh* mesh) const {
     std::size_t firma = static_cast<std::size_t>(1469598103934665603ull);
     auto region = [&](const std::string& nombre) {

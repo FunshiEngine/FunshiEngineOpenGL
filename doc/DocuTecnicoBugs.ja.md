@@ -2,7 +2,7 @@
 
 [Español](DocuTecnicoBugs.md) · [English](DocuTecnicoBugs.en.md) · [Português](DocuTecnicoBugs.pt.md) · [Русский](DocuTecnicoBugs.ru.md) · [Deutsch](DocuTecnicoBugs.de.md) · **日本語**
 
-> **目的**：原因がコードの論理的な誤りではなく、**外部ツール**（ファイルシステム、コンパイラー、グラフィック API、依存ライブラリー、OS など）**の制限、わかりにくい振る舞い、遅延** にある不具合を記録します。エージェント（と人間）がパターンを見分け、既知の対策を適用し、解決済みのことを調べ直さずに済むようにするためのものです。
+> **目的**：原因がコードの論理的な誤りではなく、**外部ツール**（ファイルシステム、コンパイラー、グラフィック API、依存ライブラリー、OS）**の制限、わかりにくい振る舞い、遅延** にある技術的な不具合と、エンジンコード内の対策を記録します。
 
 ---
 
@@ -72,7 +72,7 @@ recorrer(destFolder); // Ahora SÍ re-lee porque cache inválido
 
 ---
 
-## 3. エージェント向けガイド：この種の新しい不具合を記録する方法
+## 3. 分類と検証の基準
 
 ### 3.1 このテンプレートを使うとき
 不具合が次の条件を **すべて** 満たすときに使います：
@@ -280,11 +280,11 @@ if (marker no es "=>" ni "<=")
 ### 7.2 症状
 
 - 子のブロックの **次の兄弟** の行が、左側が **切れた** 状態で読み直されます
-  （`"ObjectN2.db"` → `"ectN2.db"`、`"basura"` → `"sura"`）。プローブで測ると、ずれは
+  （`"ObjectN2.db"` → `"ectN2.db"`、`"basura"` → `"sura"`）。観測されるずれは
   **+2〜+6 バイト** でバッファーによって変わり、一定でも予測どおりに累積するわけでもありません。
 - **同じ階層に兄弟が 2 つ以上あるときだけ**：階層ごとに子が 1 つなら、先読みは常に `"=>"` か
   `"<="` を見て `seekg` は実行されません（そのため、階段状の階層の往復では再現しませんでした）。
-- H-17（「Scene」の幽霊オブジェクトの不具合。`PLAN GENERAL DE FIX.md` §20 を参照）への影響：
+- 観測される影響：
   以前のコードでは、切れた行に `"ObjectN"` が含まれない → id が既定値 `0` のまま →
   `loadEntity` が `ObjectN0.db`（**ルート** のバイナリー）を読む → 「Scene」という名前の
   `Modelos3D` の子が生まれ、自分の id で保存されると **自己増殖** していました。ログには
@@ -373,10 +373,7 @@ leído como ANSI: "P"      ← termina en el primer NUL
 
 ### 8.3 根本原因
 
-呼び出しにフラグが欠けていました。絞り込みによる診断（プローブ
-`FunshiEngineGL/sondas/sonda_bloque.cpp`）：空のブロック ✓ / ブロック付きの `A` ✓ / ブロック
-なし ✓ / `.NET` ✓ / そのままのコピー ✗ / userenv ✗ / どのマップでも ✗ → 違いは
-`dwCreationFlags=0` だけでした。
+`dwCreationFlags` に `CREATE_UNICODE_ENVIRONMENT` フラグが欠けています。これがないと `CreateProcessW` は UTF-16 ブロックを ANSI として解釈し、最初のヌルバイトで終端して `ERROR_INVALID_PARAMETER`（87）を返します。
 
 ### 8.4 正規の解決策（パターン R10 — エンコーディングのフラグはデータと一緒に運ぶ）
 
@@ -559,8 +556,7 @@ void OpenGL3Backend::drawFullscreenTriangle() {
       を呼び、フレームバッファーのピクセルを読んで「描いていない」と「別の色で描いている」を区別
       する。
 - [ ] 「ジオメトリーがないから VAO はいらない」を信じない。core では VAO は常に必須。
-- [ ] テスト：同じパスを VAO ありとなしで実行してピクセルを比べるプローブ（プローブは
-      リポジトリーの外にあり、修正はアプリでの確認で閉じます）。
+- [ ] テスト：同じパスを VAO ありとなしで実行し、フレームバッファーのピクセルを比較して検証する。
 
 ### 10.5 事例の記録
 
@@ -792,11 +788,6 @@ if (codigo >= 0) return codigo;   // rol de subproceso: no se arranca el motor
 | # | 場所 | 操作 | ツール | 適用した修正 | コミット |
 |---|-----------|-----------|-------------|--------------|--------|
 | 1 | `main.cpp::EjecutarMotor`、`main_juego.cpp::EjecutarJuego` | CEF バックエンドでのエディターとエクスポートしたゲームの起動 | マルチプロセスの CEF 154 | `FUNSHI_CEF` の下に §13.4 の 4 か所、null バックエンドへの代替付き | `feat(webui): backend CEF off-screen, recarga en caliente y preview de interfaz` |
-
-以前のプローブ（`FunshiEngineGL/sondas/cef_probe/`、ローカル）の証拠：`main` の最初に
-`CefExecuteProcess` を置くと、役割 `--type=gpu-process`、`--type=renderer`、`--type=utility`、
-`--type=zygote` が同じバイナリーで起動し直され、メインのアプリは続行しました。`OnPaint` は外部の
-CSS/JS 付きで DOM を描き、ビットマップは 1 バイトずつテクスチャにアップロードされました。
 
 ---
 
@@ -1260,7 +1251,7 @@ for (auto* pos = lista->first(); pos && pos->getElement();
 - [ ] エンジンのリストをたどるループは、インクリメント節で前進する。
 - [ ] 本体の最後で手動で前進するループには `continue` を置かない。
 - [ ] ループを抜けるガードは、リソースに触れる前に評価する。
-- [ ] 失敗が状態に依存するなら、決定的に再現するヘッドレスのテストかプローブがある。
+- [ ] 失敗が状態に依存するなら、決定的に再現するヘッドレスのテストがある。
 
 ### 20.6 事例の記録
 
@@ -1498,7 +1489,7 @@ enum class Resultado { Pendiente, Exito, Error };
 
 | # | 場所 | 操作 | ツール | 適用した修正 | コミット |
 |---|-----------|-----------|-------------|--------------|--------|
-| 1 | `FunshiEngineGL/src/GUI/Export/ExportDialog.cpp` と `FunshiEngineGL/src/Proyectos/GestorDeProyectos.cpp` | エクスポートダイアログからスタンドアロンのゲームをエクスポートする | エディターのセッションログ（`[Exporter]` の痕跡なし）+ ダイアログの流れを再現するローカルのプローブ | 状態を結果フェーズと常に見える理由を持つ `EstadoExportacion` に移し、マネージャーは `--proyecto` で起動したときもメニューバーにプロジェクトを反映する（パターン R28） | `fix(exportacion): el proyecto llega al dialogo y el resultado no se pierde` |
+| 1 | `FunshiEngineGL/src/GUI/Export/ExportDialog.cpp` と `FunshiEngineGL/src/Proyectos/GestorDeProyectos.cpp` | エクスポートダイアログからスタンドアロンのゲームをエクスポートする | エクスポートダイアログ / `--proyecto` 指定起動 | 状態を結果フェーズと常に見える理由を持つ `EstadoExportacion` に移し、マネージャーは `--proyecto` で起動したときもメニューバーにプロジェクトを反映する（パターン R28） | `fix(exportacion): el proyecto llega al dialogo y el resultado no se pierde` |
 | 2 | `FunshiEngineGL/src/Exportador/GameExporter.cpp` と `FunshiEngineGL/src/FileManager/Proceso.cpp` | スタンドアロンのゲームのエクスポート：ビルドの出力が失われていた（エディターのターミナルにしか出なかった） | エクスポート中にターミナルで見たビルド（ユーザーは後で確認できなかった） | エクスポートは専用のファイル（`logs/Exportacion_*.log`）に痕跡を残し、最後のメッセージがそのパスを示す。ビルドの各段階は上書きし合わずに同じファイルの末尾へ追記される（パターン R28） | `feat(exportacion): la traza de la exportación queda en un archivo` |
 
 ---
@@ -1577,8 +1568,7 @@ directory` と、進めていた変更が触れて **いない** ファイルで
 ### 26.3 原因
 
 ビルドディレクトリーは出力の名前に固定の接尾辞を付けて決めており、エクスポートは開始時にそれを
-空にしていました（`remove_all`）。2 つのエクスポートが同時に走ると（たとえばエディターのものと
-プローブのもの）、2 つ目が、コンパイル中の 1 つ目のディレクトリーを消してしまいます。
+空にしていました（`remove_all`）。2 つのエクスポートが同時に走ると（たとえば 2 つの並列プロセス）、2 つ目が、コンパイル中の 1 つ目のディレクトリーを消してしまいます。
 
 ### 26.4 正規の修正（パターン R30 — コンパイルする操作ごとに専用のディレクトリー）
 
@@ -1707,66 +1697,18 @@ Linux ではパスではなく URI を返します。
 
 ---
 
-## 29. 変更履歴
-
-| 日付 | 作成者 | 変更 |
-|-------|-------|--------|
-| 2026-09-27 | Gianfranco Ivan Enrique | 文書を作成。事例の記録 #1–3。エージェント向けのテンプレートとチェックリストを定義。 |
-| 2026-10-04 | Gianfranco Ivan Enrique | 事例 #4：ビルド時に焼き込んだ JVM のライブラリーが、JDK のルートを期待する場所に渡され、常に捨てられていた。焼き込んだデータの種類をチェックリストに追加。 |
-| 2026-09-27 | Gianfranco Ivan Enrique | インストールしたバイナリーでスクリプトを割り当てたときのクラッシュを受けて、第 2 の概念（パターン R8、インストールディレクトリーへの書き込みの拒否）と事例の記録を追加。 |
-| 2026-09-27 | Gianfranco Ivan Enrique | 幽霊オブジェクト「Scene」のバグ（H-17）を受けて、第 3 の概念（パターン R9、CRLF のテキストストリームでの `tellg`/`seekg` の紛らわしいオフセット）と事例 #1 を追加。 |
-| 2026-09-27 | Gianfranco Ivan Enrique | vcvars の環境／追加の変数を渡したときのエラー 87（H-3 レベル 2）を受けて、第 4 の概念（パターン R10、`CreateProcessW` の UTF-16 ブロックには `CREATE_UNICODE_ENVIRONMENT` が必須）と事例 #1 を追加。 |
-| 2026-09-28 | Gianfranco Ivan Enrique | 2 つのオブジェクトが同じスクリプトを使ったときの `ld` の `Permission denied`（H-20）を受けて、第 5 の概念（パターン R11、Windows では読み込んだ画像がファイルをロックする）と事例 #1 を追加。 |
-| 2026-09-28 | Gianfranco Ivan Enrique | 第 1 の概念に事例 #4 を追加：パネル間のドロップ（ShowFolder → BrowseFile と、別フォルダーへの ShowFolder → ShowFolder）で、元と先のグリッドのキャッシュを明示的に無効化。 |
-| 2026-09-29 | Gianfranco Ivan Enrique | 4.6 core のコンテキストでグラデーションの空が描かれなかったことを受けて、第 6 の概念（パターン R12、Core Profile のコンテキストは VAO をバインドしていない描画をすべて拒む）と事例 #1 を追加。 |
-| 2026-10-04 | Gianfranco Ivan Enrique | インストールしたパッケージで C++ のスクリプトがコンパイルできなかったことを受けて、第 8 の概念（パターン R14、ビルド時に焼き込んだ値はそのマシンでしか通用しない）と事例 #1–#2 を追加。第 2 の概念の事例 #5（ユーザーごとのインストール、UAC なし）を記録。 |
-| 2026-10-03 | Gianfranco Ivan Enrique | 第 7 の概念（パターン R13、互換性のための移行がエンジンのフォルダーを持ち去る）と事例 #1 を追加。`Program Files` にインストールしたときに起動ログが書かれなかったことを受けて、第 2 の概念（パターン R8、インストールディレクトリーへの書き込みの拒否）の事例 #4 を記録。 |
-| 2026-10-11 | Gianfranco Ivan Enrique | パターンの表にパターン R15（パスの比較ではネイティブの区切り文字が優先）を追加：Windows では `std::filesystem` が `\logs` を組み立て、テストは `/` のリテラルと比べていたため、windows-latest でだけ 6 つのチェックが赤になっていた。 |
-| 2026-10-11 | Gianfranco Ivan Enrique | パターン R16（`mtime` の分解能は FS ではなくツールチェーンで決まる）を追加：MinGW の CRT の読み取りは `stat`（1 秒）から来て、そのセッターはディレクトリーには効かないので、`FileSystemWatcher` のポーリングによる代替はそこで 1 秒未満の変更を見られない。ウォッチャーのコンストラクターは epoch ではなくルートの実際の mtime で初期化するようになり（起動時の無駄な再スキャンを避ける）、契約をテストできるよう間隔を注入可能にした。 |
-| 2026-10-16 | Gianfranco Ivan Enrique | 第 9 の概念（パターン R17、マルチプロセスの Web エンジンはあなたのバイナリーを起動し直す）を追加：エディターとエクスポートしたゲームの `main` の最初に `CefExecuteProcess`、GL の後に初期化、フレームごとに汲み上げ、ImGui/GL を壊す前に終了処理。 |
-| 2026-10-20 | Gianfranco Ivan Enrique | Visual Studio での Windows ビルドの configure の失敗を受けて、第 10 の概念（パターン R18、configure 時に生成したファイルは 1 つの構成でしか通用しない）と事例 #1 を追加：テスト用プラグインのパスを持つヘッダーが共有ファイルに生成され、CMake は構成ごとに 1 回書き込もうとして中断していた。 |
-| 2026-10-20 | Gianfranco Ivan Enrique | Visual Studio でエンジンをリンクしたときの LNK2019 を受けて、第 11 の概念（パターン R19、定義と違う class-key で宣言した型は 2 つの別々のシンボルになる）と事例 #1–#2 を追加：`Mesh` と `Image` は `class` で前方宣言され、`struct` で定義されていて、MSVC は 2 つのシンボル名を区別する。 |
-| 2026-10-20 | Gianfranco Ivan Enrique | Windows での `prefab-tests` の失敗を受けて、第 12 の概念（パターン R20、永続化した型の名前はコンパイラーに依存する）と事例 #1–#5 を追加：MSVC は `typeid().name()` に `"class Transform"` と書き、GCC のマングリングを手で切り詰める処理は `E` を含む名前を短くしていた。 |
-| 2026-10-20 | Gianfranco Ivan Enrique | Windows での `tilemap-tests` の強制終了を受けて、第 13 の概念（パターン R21、RTTI なしでビルドしたサードパーティーのライブラリーは `dynamic_cast` を無効にする）と事例 #1–#2 を追加：vcpkg の Bullet のパッケージは `USE_MSVC_DISABLE_RTTI=ON` でビルドされ、シェイプに対する `dynamic_cast` は null の typeinfo を読んでいた。 |
-| 2026-10-20 | Gianfranco Ivan Enrique | 第 14 の概念（パターン R22、バイナリーから読んだ長さを確保サイズに使う）と事例 #1–#3 を追加：スクリプトのパス、クリップ名、値ツリーの長さに上限を設け、残りの内容と照合するようにした。上限がないと、壊れたファイルが `std::length_error` でエンジンを強制終了させていた。 |
-| 2026-10-20 | Gianfranco Ivan Enrique | 第 15 の概念（パターン R23、保存した値のタグがフィールドと合わなくなる）と事例 #1 を追加：フィールドの型を変えたスクリプトがインスペクターの `std::variant` に古い選択肢を残し、ImGui の描画が `std::bad_variant_access` で強制終了していた。 |
-| 2026-10-20 | Gianfranco Ivan Enrique | 第 16 の概念（パターン R24、`continue` がイテレーターの前進を飛ばし、ループが終わらない）と事例 #1 を追加：バックエンドが利用できないと、エディターのプレビューの処理が同じ要素で回り続けていた。 |
-| 2026-10-20 | Gianfranco Ivan Enrique | 第 17 の概念（パターン R25、それを支える初期化より弱い利用可能性のチェック）と事例 #1 を追加：OpenGL バックエンドの `available()` は、読み込みが要求する 30 個の関数のうち 1 つしか確かめていなかった。 |
-| 2026-10-21 | Gianfranco Ivan Enrique | 第 18 の概念（パターン R26、フレームはきれいな状態から始める）と事例 #1 を追加：エクスポートしたゲームはフレームバッファーをクリアしておらず、そのマシンのドライバーでは深度バッファーが 1.0 で始まらず、ウィンドウが黒いままだった。 |
-| 2026-10-21 | Gianfranco Ivan Enrique | 第 19 の概念（パターン R27、別のツールしかコンパイルしないものは、誰もコンパイルしない）と事例 #1–#2 を追加：エクスポートしたゲームのエントリーポイントはどのビルドにも入っておらず（エクスポーターだけがコンパイルしていた）、生成したプロジェクトはエクスポートのツールチェーンに含まれないエンジンのサニタイザーを受け継いでいた。 |
-| 2026-10-21 | Gianfranco Ivan Enrique | 第 20 の概念（パターン R28、操作の結果を保持して表示する）と事例 #1 を追加：エクスポートダイアログはエクスポートが動いている間しか理由を描かず、`--proyecto` でエディターを起動するとダイアログは空のプロジェクトを受け取っていた。エクスポートは拒否され、失敗は失われていた。 |
-| 2026-10-21 | Gianfranco Ivan Enrique | 第 21 の概念（パターン R29、ライブラリーの依存関係は、それを使う側の依存関係でもある）と事例 #1 を追加：エクスポートしたゲームは自分がインポートする DLL しか同梱せず、それらがインポートするもの（モデルのライブラリーの zlib と minizip）は漏れていた。起動時にシステムがそれを求めていた。 |
-| 2026-10-21 | Gianfranco Ivan Enrique | 第 22 の概念（パターン R30、コンパイルする 2 つの操作には、それぞれの作業ディレクトリーが必要）と事例 #1 を追加：エクスポートは開始時に空にする固定の名前 `<salida>_build` でコンパイルしており、同時に 2 つのエクスポートが走ると互いに踏みつけ、1 つ目がコードと無関係な「dependency file」エラーで失敗していた。 |
-| 2026-10-21 | Gianfranco Ivan Enrique | パターン R28（操作の結果を保持して表示する）の 2 つ目の事例を追加：エクスポートのビルドの出力はエディターのターミナルにしか出ず、後で確認できなかった。今は専用のトレースファイルに残り、最後のメッセージがそのパスを知らせる。 |
-| 2026-10-21 | Gianfranco Ivan Enrique | 第 23 と第 24 の概念（パターン R31、システムのファイルのクリップボードはテキストではない。パターン R32、システムのドロップは GUI のフレームの外で届く）を、それぞれ事例 #1 とともに追加：ファイルのクリップボードは Windows では `CF_HDROP` ブロック、Linux では `text/uri-list` として公開され、ドロップはウィンドウライブラリーがイベントループで渡すので、そのときビューはどのフォルダーを表示しているかをまだ知らない。 |
-| 2026-10-21 | Gianfranco Ivan Enrique | パターン R7（キャッシュの明示的な無効化）の事例 #5–#6 を追加：「Copy Exist File」メニューはグリッドのキャッシュを無効化せずにファイルをコピーしており、システムからの取り込みもそうしていなかった。 |
-
 ---
 
-*この文書は生きています：このクラスの新しいバグは、それぞれ自分の概念の表に記録しなければなりません（第 1 は §2、第 2 は §6.5、第 3 は §7.5、第 4 は §8.5、第 5 は §9.5、第 6 は §10.5、第 7 は §11.5、第 8 は §12.6、第 9 は §13.6、第 10 は §14.6、第 11 は §15.6、第 12 は §16.6、第 13 は §17.6、第 14 は §18.6、第 15 は §19.6、第 16 は §20.6、第 17 は §21.6、第 18 は §22.6、第 19 は §23.6、第 20 は §24.6、第 21 は §25.6、第 22 は §26.6、第 23 は §27.6、第 24 は §28.6）。新しいパターンが見つかったら §4 に追加します。*
-
-## CEF：InitializeICU での「Invalid file descriptor to ICU data received」
+## 29. 第 25 の概念：**CEF — `InitializeICU` での `Invalid file descriptor to ICU data received`**
 
 - **症状**：`FUNSHI_CEF=ON` でエンジンを起動すると、`CefInitialize` が
   `base::i18n::InitializeICU()` で `Invalid file descriptor to ICU data received`
-  とともに強制終了する（SIGTRAP）。ビルドとテストは通り、実際の起動だけが失敗する。
-- **証拠**：`gdb` のバックトレースは `CefInitialize` →
-  `content::ContentMainRunnerImpl::Initialize` → `base::i18n::InitializeICU` での失敗を示す。
-  `icudtl.dat` はバイナリーの隣にあり、正しい（マジック `90 00 da 27`）。
-- **考えられた原因**：動作するプローブ（`sondas/cef_probe/`）とエンジンの、CEF の起動の
-  違い（argv[0]/cwd、`v8_context_snapshot.bin` や `chrome_*.pak` のような補助ファイル、
-  または `CefSettings` の設定）。プローブは起動するが、同じリソースがあるのにエンジンは起動しない。
-- **本当の原因（2026-10-17 に解決）**：CEF は `icudtl.dat`（とほかのリソース）を実行ファイルの
-  隣ではなく **`libcef.so` のディレクトリー** で探す。ビルドでは `libcef.so` は
-  `build-cef/cef/.../Release/` にあり、リソースは `build-cef/`（バイナリーの隣）に
-  コピーされていた。だから `InitializeICU` は無効な fd を受け取っていた。
-- **修正**：`icudtl.dat`（と `v8_context_snapshot.bin`、`resources.pak`、
-  `chrome_*.pak`、`locales/`）を `libcef.so` のディレクトリーにコピーする。その後、
-  エンジンは `[webui] Backend activo: cef` で起動した。
-- **状態**：開発用ビルドでは解決。エクスポートと CI が動くよう、CMake の POST_BUILD は
-  リソースを実行ファイルの隣だけでなく `libcef.so` の隣にもコピーしなければならない。
-  `resources.pak` の警告（cwd に見つからない）は軽微で、そのファイルもコピーすれば解決する。
-- **チェックリスト**：プローブのファイルがすべてコピーされていること
-  （`v8_context_snapshot.bin`、`chrome_100/200_percent.pak`、`resources.pak`、
-  `icudtl.dat`、`locales/`、`libcef.so`）、`CefExecuteProcess` が `main` で最初に
-  呼ばれること、`argv[0]` が本物のバイナリーを指すことを確かめる。
+  （`SIGTRAP`）により強制終了します。
+- **根本原因**：CEF は `icudtl.dat` とその他のリソースを実行ファイルの隣ではなく
+  **`libcef.so` のディレクトリー** で探します。`libcef.so` が別のビルドサブディレクトリーにあり、
+  リソースを実行ファイルの隣にのみコピーした場合、`InitializeICU` は無効なファイル記述子を受け取ります。
+- **正規の解決策**：`icudtl.dat`、`v8_context_snapshot.bin`、`resources.pak`、
+  `chrome_100_percent.pak`、`chrome_200_percent.pak`、`locales/` を `libcef.so` と同じ
+  ディレクトリーへコピーします（パッケージ配布物では実行ファイルの隣にも配置します）。
+- **検証**：上記リソースが `libcef.so` の隣に存在すること、`main` の最初に
+  `CefExecuteProcess` が呼ばれること、`argv[0]` が実際のバイナリーを指すことを確認します。

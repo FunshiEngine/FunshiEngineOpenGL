@@ -38,6 +38,8 @@ nlohmann::json cuadroJson(const Rendering::EstadisticasCuadro& c) {
               {"occlusion", descarte(MotivoDescarte::Oclusion)},
               {"total", c.totalDescartados()}}},
             {"instances", c.instancias},
+            {"staticBatches", c.lotesEstaticos},
+            {"staticBatchedObjects", c.objetosEnLoteEstatico},
             {"clusters", {{"drawn", c.clusteresDibujados}, {"culled", c.clusteresDescartados}}},
             {"shadowPasses", c.mapasSombra},
             {"shadowPassesReused", c.mapasSombraReutilizados},

@@ -115,11 +115,14 @@ En CI (GitHub Actions) se ejecutan en Ubuntu, Windows (MSVC, generador multi-con
 
 ## Documentación
 
-- [doc/MANUAL_DE_USO.md](doc/MANUAL_DE_USO.md) – Guía de uso del editor y scripting
-- [doc/PROJECT_STRUCTURE.md](doc/PROJECT_STRUCTURE.md) – Arquitectura y estructura del proyecto
-- [doc/FLUJO_DE_RAMAS.md](doc/FLUJO_DE_RAMAS.md) – Convención de ramas
-- [doc/CANAL_CONTROL_EDITOR.md](doc/CANAL_CONTROL_EDITOR.md) – Canal de control del editor (manejar Juego y Depuración desde la CLI)
-- [doc/DocuTecnicoBugs.md](doc/DocuTecnicoBugs.md) – Registro técnico de bugs
+- [doc/uml/ArquitecturaUML.md](doc/uml/ArquitecturaUML.md) – Arquitectura en capas, mapa de módulos, dependencias y patrones
+- [doc/uml/DiagramaClases.md](doc/uml/DiagramaClases.md) – Diagramas UML de clases de todos los subsistemas
+- [doc/uml/FlujoArranqueYBucle.md](doc/uml/FlujoArranqueYBucle.md) – Arranque, bucle por cuadro, estados, entrada, GUI/MVP, localización y comandos
+- [doc/uml/PipelineRenderizado.md](doc/uml/PipelineRenderizado.md) – Backend OpenGL/GLES3, shaders, sombras, visibilidad, `LoteEstatico`, clústeres, Hi-Z, terreno y post-procesado
+- [doc/uml/EscenaFisicaAudioAnimacion.md](doc/uml/EscenaFisicaAudioAnimacion.md) – Entidades, componentes, serialización, simulación, física Bullet, animación, navegación, partículas, audio y UI
+- [doc/uml/ScriptingEventosYExtension.md](doc/uml/ScriptingEventosYExtension.md) – Runtime de scripts (C++/Java/Kotlin/Rust), ABI `v0.0.44`, reflexión, eventos, hilos, mods `.fmod`, red UDP y WebUI
+- [doc/uml/PersistenciaHerramientasYExportacion.md](doc/uml/PersistenciaHerramientasYExportacion.md) – Assets, archivos, configuración, proyectos, Git, canal UDP de control, inspección, terminal, exportación y diagnósticos
+- [doc/DocuTecnicoBugs.md](doc/DocuTecnicoBugs.md) – Registro técnico de fallos por limitaciones de herramientas externas
 
 ---
 

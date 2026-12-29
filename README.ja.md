@@ -115,11 +115,14 @@ CI（GitHub Actions）では Ubuntu、Windows（MSVC、マルチ構成のジェ�
 
 ## ドキュメント
 
-- [doc/MANUAL_DE_USO.ja.md](doc/MANUAL_DE_USO.ja.md) – エディターとスクリプトの使い方
-- [doc/PROJECT_STRUCTURE.ja.md](doc/PROJECT_STRUCTURE.ja.md) – アーキテクチャとプロジェクト構成
-- [doc/FLUJO_DE_RAMAS.ja.md](doc/FLUJO_DE_RAMAS.ja.md) – ブランチの運用ルール
-- [doc/CANAL_CONTROL_EDITOR.ja.md](doc/CANAL_CONTROL_EDITOR.ja.md) – エディターのコントロールチャンネル（CLI からプレイとデバッグを操作）
-- [doc/DocuTecnicoBugs.ja.md](doc/DocuTecnicoBugs.ja.md) – バグの技術記録
+- [doc/uml/ArquitecturaUML.ja.md](doc/uml/ArquitecturaUML.ja.md) – レイヤー構造、モジュール一覧、依存関係、デザインパターン
+- [doc/uml/DiagramaClases.ja.md](doc/uml/DiagramaClases.ja.md) – 全サブシステムの UML クラス図
+- [doc/uml/FlujoArranqueYBucle.ja.md](doc/uml/FlujoArranqueYBucle.ja.md) – 起動・終了、フレームループ、状態機械、入力、GUI/MVP、ローカライズ、コマンド
+- [doc/uml/PipelineRenderizado.ja.md](doc/uml/PipelineRenderizado.ja.md) – OpenGL/GLES3 バックエンド、シェーダー、シャドウ、可視性、`LoteEstatico`、クラスター、Hi-Z、テレイン、ポストプロセス
+- [doc/uml/EscenaFisicaAudioAnimacion.ja.md](doc/uml/EscenaFisicaAudioAnimacion.ja.md) – エンティティー、コンポーネント、シリアライズ、シミュレーション、Bullet 物理、アニメーション、ナビゲーション、パーティクル、オーディオ、UI
+- [doc/uml/ScriptingEventosYExtension.ja.md](doc/uml/ScriptingEventosYExtension.ja.md) – スクリプトランタイム（C++/Java/Kotlin/Rust）、ABI `v0.0.44`、リフレクション、イベント、スレッド、`.fmod` MOD、UDP 通信、WebUI
+- [doc/uml/PersistenciaHerramientasYExportacion.ja.md](doc/uml/PersistenciaHerramientasYExportacion.ja.md) – アセット、ファイル管理、設定、プロジェクト、Git、UDP コントロールチャンネル、インスペクション、ターミナル、エクスポート、診断
+- [doc/DocuTecnicoBugs.ja.md](doc/DocuTecnicoBugs.ja.md) – 外部ツールの制約による不具合の技術記録
 
 ---
 
