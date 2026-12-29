@@ -1,0 +1,233 @@
+# Rendering Pipeline — FunshiEngineOpenGL
+
+[Español](PipelineRenderizado.md) · **English** · [Português](PipelineRenderizado.pt.md) · [Русский](PipelineRenderizado.ru.md) · [Deutsch](PipelineRenderizado.de.md) · [日本語](PipelineRenderizado.ja.md)
+
+Detailed step-by-step technical documentation of the graphics subsystem (`Rendering/`, `Iluminacion/`), from the OpenGL 3.3/4.3 Core and OpenGL ES 3.0 backend to each per-frame pass, shaders, shadows, visibility, `LoteEstatico`, clusters, Hi-Z, CDLOD terrain, 2D, particles, 3D SDF Canvas, and post-processing.
+
+---
+
+## 1. Graphics Backend (`Rendering/Backend/`)
+
+Location: `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
+
+```mermaid
+graph TD
+    SR["SceneRenderer / Renderers"] --> IRB["IRenderBackend (Strategy)<br/>Handle = uint64_t"]
+    IRB --> OGL["OpenGL3Backend"]
+    OGL --> GLF["GLFuncs (dynamic loading via glfwGetProcAddress<br/>or direct GLES3/EGL linking on Android)"]
+    OGL --> CAP["CapacidadesGrafico<br/>versionMayor/Menor, esGLES, compute,<br/>drawIndirect, multiDraw, lecturaAsincrona"]
+
+    subgraph GPU_RES ["GPU Resources Managed by OpenGL3Backend"]
+        GM["GpuMesh: VAO + 8 VBO/EBO + vboInstancias_"]
+        GLB["GpuLineBatch: VAO + VBO 12 floats/vert"]
+        GPB["GpuParticulasBatch: VAO + VBO 9 floats/vert (shared with CanvasRenderer3D)"]
+        GT["GpuTarget: FBO + RGBA8 color + readable DEPTH24"]
+        GD["GpuDepthTarget (2D HW PCF) / GpuDepthCuboTarget (6 faces)"]
+        PBO["Ring of 3 LecturaColor (PBO + GLsync fence)"]
+        VAO0["vaoPantallaCompleta_ (empty VAO for drawFullscreenTriangle)"]
+    end
+
+    OGL --> GPU_RES
+```
+
+### Exact vertex attribute layout (VAO)
+
+| Resource | Vertex attributes | Format / Usage |
+|---|---|---|
+| `GpuMesh` (`createMesh`) | `0`: pos (`vec3`), `1`: normal (`vec3`), `2`: UV (`vec2`), `3`: tangent (`vec3`), `4`: bitangent (`vec3`), `5`: `boneIds` (`vec4` float), `6`: `boneWeights` (`vec4`), EBO `GL_UNSIGNED_INT` | 3D meshes (`MeshGPU`), skinning up to 100 bones, and concatenated LODs in the same EBO |
+| Instancing (`drawMeshInstanced`) | `7..10`: 4 `vec4` columns of `mat4` (`divisor = 1`) in `vboInstancias_` (`GL_STREAM_DRAW`) | Restored to `divisor = 0` and disabled after `glDrawElementsInstanced` |
+| `GpuLineBatch` (`LineBuilder`) | `0`: start (`vec3`), `1`: end (`vec3`), `2`: side (`float`), `3`: length (`float`), `4`: RGBA (`vec4`) | 12 floats/vertex, 6 vertices/segment |
+| `GpuParticulasBatch` (`ParticulasBuilder` / `CanvasRenderer3D`) | `0`: pos (`vec3`), `1`: UV (`vec2`), `2`: RGBA (`vec4`) | 9 floats/vertex, quads without EBO |
+
+### State management, asynchronous readback, and GLES3
+- **Separate blending (`aplicarBlend`)**: `Alpha` uses `glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)` and `Additive` uses `(SRC_ALPHA, ONE, ZERO, ONE)` to preserve alpha `1.0` in FBOs displayed in ImGui.
+- **Textures**: supports `RGBA8`, `R8`, and `R16` (on GLES3/Android, `R16` is promoted to `GL_R32F`), `GL_TEXTURE_2D_ARRAY`, and `GL_TEXTURE_CUBE_MAP`.
+- **Asynchronous readback (`OpenGL3BackendLectura.cpp`)**: ring of 3 `GL_PIXEL_PACK_BUFFER` slots + `glFenceSync` polled non-blockingly (`glClientWaitSync(..., 0, 0)`) to feed `OclusionHiZ` without stalling the GPU.
+- **Telemetry**: every draw call updates `Rendering::Estadisticas::global().registrarDibujo(1, triangulos)` (and `registrarInstancias()` when instanced).
+
+---
+
+## 2. Shader System and Texture Unit Map (`Rendering/Shaders/`)
+
+Location: `GestorShaders.{h,cpp}`, `PreprocesadorShaders.{h,cpp}`, `AdaptadorGlslEs3.h`, `ShaderProgram.{h,cpp}`, `Shader{Malla,Terreno,Lineas,2D,UI3D,Cielo,Sombras,Resaltado,Oclusion,Efectos}.h`.
+
+```mermaid
+flowchart LR
+    SRC["Embedded GLSL / .frag on disk"] --> PRE["PreprocesadorShaders::preprocesar()<br/>resolves #include (max depth 16,<br/>detects cycles, emits #line)"]
+    PRE --> ES3["AdaptadorGlslEs3::adaptar()<br/>(on FUNSHI_GLES3 / Android:<br/>#version 300 es + precision highp)"]
+    ES3 --> COMP["IRenderBackend::createProgram()"]
+    COMP --> SP["ShaderProgram<br/>uniformLocation cache +<br/>value deduplication (up to 1024 locs)"]
+    SP --> GS["GestorShaders (cache by name)"]
+```
+
+### Complete catalog of embedded fragments and programs
+
+- **3 reusable fragments (`#include`)**:
+  1. `"iluminacion"`: Blinn-Phong (`MAX_LIGHTS = 8`), shadows (`MAX_SHADOWS = 4`, 2D 3×3 PCF + 13-sample cubemap PCF + normal-offset bias + border fade), and linear fog.
+  2. `"resaltado_mascara"`: view-space linear distance comparison (red = visible, green = occluded).
+  3. `"efecto_comun"`: standard post-processing uniforms and utilities (`luminancia`, `azar`, `ruido`, `ruidoFractal`, `muestra`, `desenfoque`, `distanciaCentro`, `vineta`, `cuadroCine`).
+- **18 built-in programs**:
+  `malla`, `terreno`, `terreno_profundidad`, `linea`, `sprite`, `particulas`, `ui3d`, `cielo`, `cubemap`, `profundidad`, `profundidad_cubo`, `resaltado_silueta`, `resaltado_silueta2d`, `resaltado_distancia`, `resaltado_borde`, `copia_pantalla`, `hiz_reducir`, `efecto_paso`.
+
+### Texture unit map per shader
+
+| Unit | `"malla"` shader | `"terreno"` shader | Post-processing shader (`PasadaEfectos`) |
+|---|---|---|---|
+| `0` | `uDiffuseTex` | Heightmap (`R16`) | `uEscena` (scene FBO) |
+| `1` | `uSpecularTex` | Splatmap (`sampler2DArray` `RGBA8`, 4 layers/slice) | Custom texture 1 |
+| `2` | `uEmissionTex` | Hole map (`R8`, `Nearest`) | Custom texture 2 |
+| `3` | `uNormalTex` | — | Custom texture 3 |
+| `4..7` | `uShadowMap0..3` (2D `sampler2DShadow`) | `uShadowMap0..3` | Custom textures `4..7` |
+| `8..11` | `uShadowCube0..3` (`samplerCube`) | `uShadowCube0..3` | Custom textures `8..11` |
+| `12` | — | Layer albedo array (`sampler2DArray`, max 2048 px) | Custom texture 12 |
+| `13` | — | Layer data table (`cantidad x 3`, `RGBA8`) | Custom texture 13 |
+| `14` | — | Layer normal array (`sampler2DArray`) | Custom texture 14 |
+| `15` | — | — | Custom texture 15 |
+
+---
+
+## 3. Exact Per-Frame Rendering Sequence (`SceneRenderer`)
+
+Location: `src/Scenes/GameSceneFrame.cpp`, `src/Rendering/Escena/SceneRenderer*.cpp`.
+
+```mermaid
+flowchart TD
+    F1["1. GameScene::gameScene()<br/>LightSystem::collectLights() + sync 3D listener + FrameContext"]
+    F2["2. SceneRenderer::render() — opens CronometroEstadisticas and abrirPasadaEscena()"]
+    F3["3. PasadaSombras::ejecutar() (once per frame)<br/>up to 4 casters · CacheSombras · instancing + shadow LOD + terrain"]
+    F4["4. dibujarViewportsPrevios()<br/>400x250 FBO for each CameraComponent with pintar==true"]
+    F5["5. recogerResaltado() + PasadaEfectos (revisarArchivos 500ms + resolverEfectosComponentes)"]
+    F6["6. Main target routing<br/>(effects FBO / panel FBO / destinoVentana_ for depth / window FBO)"]
+
+    subgraph PASADA ["7. dibujarEscena(esPasadaPrincipal=true)"]
+        P1["7.1 LineRenderer setup + Horizon (Difuminado)"]
+        P2["7.2 dibujarCielo() (3D): Skybox cubemap (LessEqual) or procedural sky (uModoCielo 0..5)"]
+        P3["7.3 dibujarGrillaEditor(): adaptive 2D or GrillaRenderer (3 batches: 1px, 2px, 3px axes)"]
+        P4["7.4 Configure horizon, fog, and prepararLucesFrame() on MeshRenderer"]
+        P5["7.5 Enable wireframe if modoMalla"]
+        P6["7.6 dibujarGameObjectsConOjo():<br/>Hi-Z start -> DescarteObjetos -> ordenarDibujos -> agruparInstancias<br/>-> CacheLotesEstaticos -> draw static batches -> draw opaques<br/>-> Hi-Z capture (async PBO) -> draw transparents -> markers<br/>-> clearDepth + PrimerPlano layer -> clearDepth + Overlay3D layer"]
+        P7["7.7 dibujarTerrenos() (3D): QuadtreeTerreno CDLOD + TerrenoRenderer"]
+        P8["7.8 dibujarTilemaps() (ascending Z order)"]
+        P9["7.9 dibujarSprites() (ascending Z order)"]
+        P10["7.10 Disable wireframe"]
+        P11["7.11 dibujarParticulas(): pass 0 alpha (back->front) + pass 1 additive"]
+        P12["7.12 dibujarCanvas3D(): Camara and Mundo Canvas (GeometriaCanvas + SDF ui3d)"]
+        P13["7.13 dibujarGuiaEje() (24 segments to horizon, 3px)"]
+    end
+
+    F8["8. dibujarResaltado() (if selection visible)<br/>silhouette -> horizontal distance -> vertical edge + halo / dashed"]
+    F9["9. pasadaEfectos_->aplicar() (if active effects)<br/>components -> scripts via ping-pong intermedia_[0/1]"]
+    F10["10. Teardown: canvasRenderer3D_.finFrame() + cerrarPasadaEscena()"]
+    F11["11. Editor/HUD/Gizmo: GUI() + WebUI + UIRenderer + GizmoController + ImGui::Render + Swap"]
+
+    F1 --> F2 --> F3 --> F4 --> F5 --> F6 --> P1
+    P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7 --> P8 --> P9 --> P10 --> P11 --> P12 --> P13
+    P13 --> F8 --> F9 --> F10 --> F11
+```
+
+---
+
+## 4. Lighting, Shadows, and UV2 Maps (`Iluminacion/`, `Rendering/Sombras/`, `Rendering/LuzHorneada/`)
+
+Location: `Iluminacion/{LightSystem,SeleccionLuces,MatrizLuz}.{h,cpp}`, `Rendering/Sombras/{PasadaSombras,MapaSombras,CacheSombras,UniformsSombras}.{h,cpp}`, `Rendering/LuzHorneada/UvLightmap.{h,cpp}`.
+
+```mermaid
+sequenceDiagram
+    participant SR as "SceneRenderer"
+    participant PS as "PasadaSombras"
+    participant ML as "MatrizLuz"
+    participant CS as "CacheSombras"
+    participant MS as "MapaSombras"
+    participant MR as "MeshRenderer"
+    participant TR as "TerrenoRenderer"
+
+    SR->>PS: ejecutar(luces, duenos, objetos, camara)
+    PS->>ML: seleccionarProyectores() (max 4, capped by ConfigRendimiento::sombras)
+    Note over ML: Directional: matrizDireccionalEnvolvente (texel-snapped)<br/>Spot: matrizLuzSpot (perspective 2*cutoff+4 deg)<br/>Point: matricesCaraCubo (6 faces 90 deg)
+
+    loop For each slot 0..N-1
+        PS->>MS: preparar(slot, resolucion, esCubemap)
+        PS->>CS: compute FirmaSombra (splitmix64) and check vigente()
+        alt Valid signature and no skinned meshes
+            PS->>PS: registrarMapaSombraReutilizado(1 or 6)
+        else Redraw shadow map(s)
+            loop 1 face (2D) or 6 faces (Cubemap)
+                PS->>MS: bindDepthTarget / bindDepthTargetCuboFace
+                PS->>MR: intentarRenderSombraInstanciada / intentarRenderSombra (with LOD)
+                PS->>TR: dibujarProfundidad(terreno, matrizLuz)
+            end
+            PS->>CS: recordar(slot, firma)
+        end
+    end
+    PS->>MR: setSombras(proyectoresActivos)
+```
+
+- **Per-object light selection (`SeleccionLuces::seleccionar`)**: when the scene exceeds `LightSystem::kMaxLights (8)`, `MeshRendererLuces.cpp` accumulates global ambient terms into `ambienteTotal_` and picks for each mesh or instanced group the 8 lights with highest `intensidadA(dist - radio) >= 1/256` (always including directional lights and testing cone-sphere for spots), remapping `uShadowLightIndex[0..3]` to the local subset.
+- **UV2 maps (`UvLightmap`)**: generates non-overlapping CPU packing via `xatlas`, computes `firmaMalla` (64-bit FNV-1a), and persists into `"FUV2"` v1 binary cache.
+
+---
+
+## 5. Visibility, LOD, Clusters, Instancing, `LoteEstatico`, and Hi-Z Occlusion
+
+Location: `Rendering/Escena/{DescarteObjetos,OrdenDibujo,LoteEstatico,OclusionHiZ,PiramideProfundidad}.{h,cpp}`, `Rendering/Mallas/{NivelesDetalle,Clusteres,MeshRenderer*}.{h,cpp}`.
+
+```mermaid
+flowchart TD
+    OBJ["Object with Model (capaDibujo == 0)"]
+    C1{"1. DescarteObjetos<br/>Frustum (6 planes) -> Distance -> Min px size"}
+    C2{"2. OclusionHiZ::tapada(AABB)<br/>PiramideProfundidad (previous frame,<br/>delta pos <= 1m and angle <= 10 deg)"}
+    LOD["3. NivelesDetalle::elegirNivelDetalle()<br/>meshoptimizer: >=0.25 LOD0, >=0.12 LOD1, >=0.06 LOD2, rest LOD3"]
+    SORT["4. ordenarDibujos()<br/>Opaques (log2 dist bucket -> material -> front->back)<br/>Transparents at end (back->front)"]
+    INST{"5. agruparInstancias()<br/>(mesh, firmaMateriales, mirrored, LOD)<br/>grupo.size() >= 2 ?"}
+    DRAW_I["renderMeshInstanciada()<br/>glDrawElementsInstanced (attribs 7..10)"]
+    BATCH{"6. LoteEstatico (cfg.loteEstatico)<br/>opaque, LOD 0, <=8192 tris, no skinning,<br/>no animator/script/dynamic RigidBody,<br/>bucket (24m XZ cell, firmaMaterial, priority, flags) >= 2"}
+    DRAW_B["CacheLotesEstaticos::construir()<br/>hornearLoteEstatico (max 65535 verts) + FNV-1a cache<br/>draw with uModel = Identity"]
+    CLUST{"7. Clusteres (cfg.clusteres)<br/>LOD 0 and tris >= clusteresMinTriangulos?"}
+    DRAW_C["dibujarRecortado()<br/>per-meshlet culling (frustum+margin, normal cone, Hi-Z)<br/>juntarRangosAcotados(<=32) + glMultiDrawElements"]
+    DRAW_S["intentarRenderMesh()<br/>direct per-submesh draw"]
+    HIZ_CAP["8. Before the first transparent:<br/>OclusionHiZ::capturar() -> hiz_reducir shader (256px)<br/>-> pack 24-bit RGB -> async PBO readback"]
+
+    OBJ --> C1
+    C1 -->|Culled| DROP["registrarDescarte(Frustum/Distancia/Tamano)"]
+    C1 -->|Visible| C2
+    C2 -->|Occluded and not selected| DROP2["registrarDescarte(Oclusion)"]
+    C2 -->|Visible| LOD --> SORT --> INST
+    INST -->|Yes| DRAW_I
+    INST -->|No| BATCH
+    BATCH -->|Eligible and >=2| DRAW_B
+    BATCH -->|No| CLUST
+    CLUST -->|Yes| DRAW_C
+    CLUST -->|No| DRAW_S
+    DRAW_B --> HIZ_CAP
+    DRAW_I --> HIZ_CAP
+    DRAW_C --> HIZ_CAP
+    DRAW_S --> HIZ_CAP
+```
+
+### Key technical details of each optimization
+- **`LoteEstatico` (`Rendering/Escena/LoteEstatico.{h,cpp}`)**:
+  - Groups static submeshes from distinct meshes sharing `(celdaX, celdaZ)` (`24.0f` m cell), `firmaMaterial`, `prioridadRender`, `flagsAtributos` (UVs, tangents, UVs2), and `particion` (`65535` vertex cap per batch).
+  - Transforms vertices (`M * p`), normals (`transpose(inverse(M3)) * n`), and tangents/bitangents (`M3 * t/b`) into world space; if `det(M3) < 0`, flips `(tri[1], tri[2])` winding to maintain front-facing orientation with `uModel = Identity`.
+  - Computes `huellaPiezasLote` (64-bit FNV-1a over IDs, `mesh->idInstancia`, ranges, signature, and matrix). While unchanged, reuses the `Mesh` and its `MeshGPU` without rebuilding or re-uploading VBOs; evicts entries after `120` unused frames, notifying `MeshRenderer::descartarMallaGpu()`.
+- **`Clusteres` (`Rendering/Mallas/Clusteres.{h,cpp}`)**:
+  - Builds meshlets with `meshoptimizer` (`64` vertices / `124` triangles, or fine mode `32`/`32`), evaluates visibility with guard band (`margenFrustum = 0.15f`) + near-range preload (`radioCercano = 2.5f`), normal cone, and Hi-Z; if visible indices reach `>= 95%` of the region, draws the entire region in a single call.
+- **`OclusionHiZ` (`OclusionHiZ.{h,cpp}` + `PiramideProfundidad.{h,cpp}`)**:
+  - Downsamples the depth texture to `256 px` width with `hiz_reducir`, packing 24-bit depth with conservative upward rounding (`+1`), builds a max mip pyramid on CPU, and tests each AABB at the mip level covering at most `4×4` texels.
+
+---
+
+## 6. CDLOD Terrain, 2D, Particles, 3D SDF Canvas, Highlighting, Post-Processing, and Telemetry
+
+- **CDLOD Terrain (`Rendering/Terreno/`)**:
+  - `QuadtreeTerreno` selects visible nodes over the `(2^n + 1)` grid with `kCeldasGrilla = 32` and Strugar geomorphing (`kInicioMorph = 0.66f`), drawing individual quadrants via index ranges over a single `33×33` mesh.
+  - `TerrenoRenderer` applies partial updates (`subirRegion`, `subirPinturaRegion`) during brush edits, uses triplanar texturing with stochastic anti-tiling (`textureGrad`), and frees caches after `120` unused frames.
+- **2D (`SpriteRenderer`, `TilemapRenderer`)**: share the `"sprite"` shader, sorted by ascending world `Z` with alpha blending enabled and `DepthMask = OFF`. `TilemapRenderer` bakes a single GPU mesh per tilemap `id` and only rebuilds it when `revision` changes.
+- **Particles (`ParticulasRenderer`)**: one `GpuParticulasBatch` per `const PerfilParticula*`; pass 0 with alpha blending sorted back-to-front by view-space Z, and pass 1 with additive blending (`BlendMode::Additive`) on camera-aligned billboards.
+- **3D SDF Canvas (`CanvasRenderer3D`, `AtlasFuente`, `GeometriaCanvas`)**: `AtlasFuente` generates a single-channel SDF atlas (`1024 px` width, contour `128`) with `stb_truetype` from `NotoSans-Regular.ttf`; `GeometriaCanvas` merges contiguous runs (`Color`, `Imagen`, `Texto`) into quads on `PlanoCanvas` drawn with `"ui3d"` (`fwidth` smoothstep at `0.5`).
+- **Selection highlighting (`ResaltadoSeleccion` + `SceneRendererResaltado.cpp`)**: 3 passes on auxiliary targets (`resaltado_silueta`/`resaltado_silueta2d` → horizontal `resaltado_distancia` → vertical `resaltado_borde` with visible outer halo and diagonal dashed outline when the object is occluded).
+- **Post-processing (`PasadaEfectos` + `EfectosPantalla` + `ResolucionEfectos` + `ReflexionUniforms`)**:
+  - Resolves `EfectoPantalla` components (by `Zona` volume with `distanciaMezcla` or by `Camara`, deduplicating by priority/intensity) and appends dynamic script effects (`EfectosPantalla::global()`).
+  - Polls `.frag`/`.glsl` file changes every `500 ms` and automatically reflects custom `uniform`s (`float`, `vec2`, `vec3`, `vec4`, `ColorRGBA`, `sampler2D`).
+  - Executes the chain in ping-pong over `intermedia_[0/1]` into the final target.
+- **Material preview (`PreviewMaterial`)**: up to `16` `128×128` render targets with a dedicated `MeshRenderer` and `Primitivas3D::esferaUV(24, 32, 1.0f)` sphere.
+- **Telemetry (`EstadisticasCuadro`)**: `60`-frame sliding window in `Rendering::Estadisticas::global()` separating scene passes (`abrirPasadaEscena`) from previews/workshops (`llamadasDibujoOtros`), including `lotesEstaticos`, `objetosEnLoteEstatico`, `instancias`, `clusteres`, `descartados[4]`, `mapasSombra`, `mapasSombraReutilizados`, `msDibujo`, `msFisica`, and `msCuadro`.

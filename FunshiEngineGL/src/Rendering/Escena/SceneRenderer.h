@@ -35,6 +35,7 @@
 #include "../Render2D/TilemapRenderer.h"
 #include "../Terreno/TerrenoRenderer.h"
 #include "../UI/CanvasRenderer3D.h"
+#include "LoteEstatico.h"
 #include "OclusionHiZ.h"
 
 // Clases de otras capas que la pasada de render necesita (solo data CPU).
@@ -332,8 +333,10 @@ private:
         float modelo[16] = {};
         float distanciaLejana = -1.0f;
         float distanciaCentro = 0.0f;
+        glm::vec3 centroMundo{0.0f};
         int nivelDetalle = 0;
     };
+    Rendering::CacheLotesEstaticos lotesEstaticos_;
     std::vector<MallaPendiente>* pendientes_ = nullptr;
     std::vector<MallaPendiente>* pendientesPrimerPlano_ = nullptr;
     std::vector<MallaPendiente>* pendientesOverlay3D_ = nullptr;

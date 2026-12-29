@@ -49,6 +49,19 @@ private:
     int altoVentana_ = 600;
 
 public:
+    struct EstadoVentana {
+        int ancho = 800;
+        int alto = 600;
+        int posX = 100;
+        int posY = 100;
+        int anchoVentana = 800;
+        int altoVentana = 600;
+        bool pantallaCompleta = false;
+        bool maximizada = false;
+        bool vsync = true;
+        bool valido = false;
+    };
+
     Ventana();
     ~Ventana();
     static Ventana& getInstance();
@@ -61,6 +74,8 @@ public:
     bool esPantallaCompleta() const noexcept { return pantallaCompleta_; }
     bool setVsync(bool activo);
     bool esVsync() const noexcept { return vsync_; }
+    EstadoVentana capturarEstado() const;
+    void restaurarEstado(const EstadoVentana& estado);
     int initVentana(const std::string& titulo = "FunshiEngineGL",
                     bool cargarIconoEditor = true);
     void redimension(int ventanaWidthEjeX, int ventanaHeightEjeY);

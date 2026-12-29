@@ -24,6 +24,7 @@
 #include <array>
 
 #include "../FunshiEngineGL/src/Rendering/Mallas/Clusteres.h"
+#include "../FunshiEngineGL/src/Rendering/Escena/LoteEstatico.h"
 #include "../FunshiEngineGL/src/Rendering/LuzHorneada/UvLightmap.h"
 
 #include <cmath>
@@ -191,6 +192,78 @@ void clusteresDeMallasGrandes() {
                   acotados[0].inicio == 0u && acotados[0].cantidad == 150u &&
                   acotados[1].inicio == 240u && acotados[1].cantidad == 30u,
               "juntarRangosAcotados fusiona las brechas pequenas y respeta maxRangos");
+    }
+
+    // v44 M-1: LoteEstatico combina mallas estaticas distintas del mismo material,
+    // separa por celda/material, cachea por huella e invalida al mover un objeto.
+    {
+        Mesh triA;
+        triA.vertices = {vec3(0, 0, 0), vec3(1, 0, 0), vec3(0, 1, 0)};
+        triA.normals = {vec3(0, 0, 1), vec3(0, 0, 1), vec3(0, 0, 1)};
+        triA.uvs = {vec2(0, 0), vec2(1, 0), vec2(0, 1)};
+        triA.indices = {0, 1, 2};
+
+        Mesh triB;
+        triB.vertices = {vec3(0, 0, 0), vec3(2, 0, 0), vec3(0, 2, 0)};
+        triB.normals = {vec3(0, 0, 1), vec3(0, 0, 1), vec3(0, 0, 1)};
+        triB.uvs = {vec2(0, 0), vec2(1, 0), vec2(0, 1)};
+        triB.indices = {0, 1, 2};
+
+        auto identidadTrasladada = [](float tx, float ty, float tz, float out[16]) {
+            const float m[16] = {1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  tx, ty, tz, 1};
+            std::copy(m, m + 16, out);
+        };
+
+        std::vector<Rendering::PiezaLoteEstatico> piezas(3);
+        piezas[0].indiceOrigen = 0;
+        piezas[0].idObjeto = 10;
+        piezas[0].malla = &triA;
+        piezas[0].indiceCantidad = 3;
+        piezas[0].firmaMaterial = 777;
+        piezas[0].centroMundo = {1.0f, 0.0f, 1.0f};
+        identidadTrasladada(1.0f, 0.0f, 1.0f, piezas[0].modelo);
+
+        piezas[1].indiceOrigen = 1;
+        piezas[1].idObjeto = 11;
+        piezas[1].malla = &triB;
+        piezas[1].indiceCantidad = 3;
+        piezas[1].firmaMaterial = 777;
+        piezas[1].centroMundo = {4.0f, 0.0f, 2.0f};
+        identidadTrasladada(4.0f, 0.0f, 2.0f, piezas[1].modelo);
+
+        // Material distinto: queda suelto en noAgrupados.
+        piezas[2].indiceOrigen = 2;
+        piezas[2].idObjeto = 12;
+        piezas[2].malla = &triA;
+        piezas[2].indiceCantidad = 3;
+        piezas[2].firmaMaterial = 999;
+        piezas[2].centroMundo = {2.0f, 0.0f, 2.0f};
+        identidadTrasladada(2.0f, 0.0f, 2.0f, piezas[2].modelo);
+
+        Rendering::CacheLotesEstaticos cache;
+        int descartes = 0;
+        const auto r1 = cache.construir(piezas, [&](std::uint64_t) { ++descartes; });
+        CHECK(r1.lotes.size() == 1 && r1.lotesReconstruidos == 1 && r1.lotesReutilizados == 0 &&
+                  r1.lotes[0].cantidadObjetos == 2 && r1.lotes[0].malla->indices.size() == 6 &&
+                  r1.noAgrupados.size() == 1 && r1.noAgrupados[0] == 2,
+              "LoteEstatico fusiona 2 mallas distintas del mismo material y deja suelto el otro");
+        const std::uint64_t idPrimera = r1.lotes[0].malla->idInstancia;
+        CHECK(std::fabs(r1.lotes[0].malla->vertices[0].x - 1.0f) < 1e-4f &&
+                  std::fabs(r1.lotes[0].malla->vertices[3].x - 4.0f) < 1e-4f,
+              "LoteEstatico hornea vertices en espacio mundo");
+
+        // Misma composicion: reutiliza el lote cacheado sin reconstruir.
+        const auto r2 = cache.construir(piezas, [&](std::uint64_t) { ++descartes; });
+        CHECK(r2.lotes.size() == 1 && r2.lotesReutilizados == 1 && r2.lotesReconstruidos == 0 &&
+                  r2.lotes[0].malla->idInstancia == idPrimera && descartes == 0,
+              "LoteEstatico reutiliza el lote cacheado cuando no cambian matrices ni mallas");
+
+        // Mover un objeto invalida el lote y notifica descarte del MeshGPU viejo.
+        identidadTrasladada(6.0f, 0.0f, 2.0f, piezas[1].modelo);
+        const auto r3 = cache.construir(piezas, [&](std::uint64_t) { ++descartes; });
+        CHECK(r3.lotes.size() == 1 && r3.lotesReconstruidos == 1 &&
+                  r3.lotes[0].malla->idInstancia != idPrimera && descartes == 1,
+              "LoteEstatico invalida y descarta el lote viejo cuando se mueve un objeto");
     }
 }
 

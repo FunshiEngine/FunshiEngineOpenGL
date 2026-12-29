@@ -152,6 +152,8 @@ public:
     // texturas, doble cara): dos objetos con la misma firma por region se
     // pueden dibujar juntos.
     std::size_t firmaMateriales(GameObject* contexto, const Mesh* mesh) const;
+    std::size_t firmaMaterialRegion(GameObject* contexto,
+                                    const std::string& nombreRegion) const;
 
     // Dibuja una malla con un material concreto (no resuelto por region) en las
     // matrices dadas. Es el camino de la vista previa de un material: la esfera
@@ -237,6 +239,7 @@ public:
     // Libera los MeshGPU al cambiar de escena conservando las texturas GPU
     // compartidas (las expiradas se purgan con purgarTexturasExpiradas).
     void limpiarMallas();
+    void descartarMallaGpu(std::uint64_t idInstancia);
     void purgarTexturasExpiradas();
 
 private:

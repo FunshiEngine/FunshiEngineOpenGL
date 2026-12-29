@@ -45,6 +45,9 @@ struct EstadisticasCuadro {
     std::uint32_t objetosDibujados = 0;
     std::array<std::uint32_t, static_cast<int>(MotivoDescarte::Cantidad)> descartados{};
     std::uint32_t instancias = 0;
+    // Lotes estaticos combinados (dibujado.loteEstatico) y objetos agrupados en ellos.
+    std::uint32_t lotesEstaticos = 0;
+    std::uint32_t objetosEnLoteEstatico = 0;
     // Pedazos de mallas grandes (dibujado.clusteres) dibujados y descartados.
     std::uint32_t clusteresDibujados = 0;
     std::uint32_t clusteresDescartados = 0;
@@ -84,6 +87,10 @@ public:
     void registrarObjetoDibujado(std::uint32_t n = 1) noexcept { actual_.objetosDibujados += n; }
     void registrarDescarte(MotivoDescarte motivo) noexcept;
     void registrarInstancias(std::uint32_t n) noexcept { actual_.instancias += n; }
+    void registrarLoteEstatico(std::uint32_t objetosAgrupados) noexcept {
+        ++actual_.lotesEstaticos;
+        actual_.objetosEnLoteEstatico += objetosAgrupados;
+    }
     void registrarClusteres(std::uint32_t dibujados, std::uint32_t descartados) noexcept {
         actual_.clusteresDibujados += dibujados;
         actual_.clusteresDescartados += descartados;

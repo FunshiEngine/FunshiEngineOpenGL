@@ -231,6 +231,8 @@ void GameScene::sincronizarAudioPlay(bool entrarEnPlay, bool conservarMusica) {
     // disparada por scripts o en medio de un fundido.
     if (!entrarEnPlay && !conservarMusica && audioEngine) {
         audioEngine->detenerMusica(0.0f);
+        audioEngine->setVolumenMusica(1.0f);
+        audioEngine->setVolumenEfectos(1.0f);
     }
 }
 
