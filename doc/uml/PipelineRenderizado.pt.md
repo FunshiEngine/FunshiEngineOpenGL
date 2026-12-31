@@ -10,25 +10,106 @@ Documentação técnica detalhada passo a passo do subsistema gráfico (`Renderi
 
 Localização: `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
 
+Convenções de relacionamentos: `<|--` herança, `<|..` implementação de interface, `*--` composição (propriedade), `o--` agregação, `-->` associação/uso, `..>` dependência (uso sem propriedade).
+
 ```mermaid
-graph TD
-    SR["SceneRenderer / Renderers"] --> IRB["IRenderBackend (Strategy)<br/>Handle = uint64_t"]
-    IRB --> OGL["OpenGL3Backend"]
-    OGL --> GLF["GLFuncs (carregamento dinamico glfwGetProcAddress<br/>ou ligacao direta GLES3/EGL no Android)"]
-    OGL --> CAP["CapacidadesGrafico<br/>versionMayor/Menor, esGLES, compute,<br/>drawIndirect, multiDraw, lecturaAsincrona"]
+classDiagram
+    class IRenderBackend {
+        <<interface>>
+        +init() bool
+        +available() bool
+        +capacidades() CapacidadesGrafico
+    }
+    class OpenGL3Backend {
+        -meshes_: unordered_map~Handle, GpuMesh~
+        -lineBatches_: unordered_map~Handle, GpuLineBatch~
+        -particulasBatches_: unordered_map~Handle, GpuParticulasBatch~
+        -targets_: unordered_map~Handle, GpuTarget~
+        -depthTargets_: unordered_map~Handle, GpuDepthTarget~
+        -depthCuboTargets_: unordered_map~Handle, GpuDepthCuboTarget~
+        -lecturas_: LecturaColor[3]
+        -vboInstancias_: unsigned int
+        -vaoPantallaCompleta_: unsigned int
+    }
+    class GpuMesh {
+        <<struct>>
+        +vao: unsigned int
+        +buffers: unsigned int[8]
+    }
+    class GpuLineBatch {
+        <<struct>>
+        +vao: unsigned int
+        +vbo: unsigned int
+    }
+    class GpuParticulasBatch {
+        <<struct>>
+        +vao: unsigned int
+        +vbo: unsigned int
+    }
+    class GpuTarget {
+        <<struct>>
+        +fbo: unsigned int
+        +depthTex: unsigned int
+        +colorTex: unsigned int
+    }
+    class GpuDepthTarget {
+        <<struct>>
+        +fbo: unsigned int
+        +depthTex: unsigned int
+        +size: int
+    }
+    class GpuDepthCuboTarget {
+        <<struct>>
+        +fbo: unsigned int
+        +depthCuboTex: unsigned int
+        +size: int
+    }
+    class LecturaColor {
+        <<struct>>
+        +pbo: unsigned int
+        +fence: void*
+        +ancho: int
+        +alto: int
+        +orden: uint64_t
+    }
+    class CapacidadesGrafico {
+        <<struct>>
+        +versionMayor: int
+        +versionMenor: int
+        +esGLES: bool
+        +compute: bool
+        +drawIndirect: bool
+        +multiDraw: bool
+        +lecturaAsincrona: bool
+    }
+    class GLFuncs {
+        <<namespace>>
+        +init() bool
+        +available() bool
+        +instanciadoDisponible() bool
+        +lecturaAsincronaDisponible() bool
+    }
 
-    subgraph GPU_RES ["Recursos GPU Gerenciados por OpenGL3Backend"]
-        GM["GpuMesh: VAO + 8 VBO/EBO + vboInstancias_"]
-        GLB["GpuLineBatch: VAO + VBO 12 floats/vert"]
-        GPB["GpuParticulasBatch: VAO + VBO 9 floats/vert (compartilhado com CanvasRenderer3D)"]
-        GT["GpuTarget: FBO + RGBA8 cor + DEPTH24 legivel"]
-        GD["GpuDepthTarget (2D PCF HW) / GpuDepthCuboTarget (6 faces)"]
-        PBO["Anel de 3 LecturaColor (PBO + GLsync fence)"]
-        VAO0["vaoPantallaCompleta_ (VAO vazio para drawFullscreenTriangle)"]
-    end
-
-    OGL --> GPU_RES
+    SceneRenderer --> IRenderBackend : backend_
+    IRenderBackend <|.. OpenGL3Backend
+    OpenGL3Backend *-- GpuMesh
+    OpenGL3Backend *-- GpuLineBatch
+    OpenGL3Backend *-- GpuParticulasBatch
+    OpenGL3Backend *-- GpuTarget
+    OpenGL3Backend *-- GpuDepthTarget
+    OpenGL3Backend *-- GpuDepthCuboTarget
+    OpenGL3Backend *-- LecturaColor
+    OpenGL3Backend ..> GLFuncs
+    OpenGL3Backend ..> CapacidadesGrafico
 ```
+
+- **Identificadores**: cada recurso GPU é exposto aos renderers como `Handle` (`uint64_t`), chave dos mapas de `OpenGL3Backend`.
+- **`GpuMesh`**: VAO + 8 VBO/EBO; a instanciação usa ainda `vboInstancias_`, compartilhado entre desenhos.
+- **`GpuLineBatch`** e **`GpuParticulasBatch`**: VAO + um VBO intercalado sem EBO (12 e 9 floats por vértice); `CanvasRenderer3D` reutiliza o formato de `GpuParticulasBatch`.
+- **`GpuTarget`**: FBO com cor `RGBA8` e profundidade `GL_DEPTH_COMPONENT24` legível como textura. **`GpuDepthTarget`** (mapa 2D com PCF por hardware) e **`GpuDepthCuboTarget`** (cubemap de 6 faces com um FBO compartilhado) têm apenas profundidade.
+- **`lecturas_`**: anel de 3 `LecturaColor` (PBO + fence `GLsync`).
+- **`vaoPantallaCompleta_`**: VAO sem atributos que `drawFullscreenTriangle()` vincula.
+- **`GLFuncs`**: carregamento dinâmico de ponteiros com `glfwGetProcAddress` no desktop, ou ligação direta a GLES3/EGL com `FUNSHI_GLES3`/Android.
 
 ### Disposição exata de atributos de vértice (VAO)
 
@@ -44,6 +125,7 @@ graph TD
 - **Texturas**: suporta `RGBA8`, `R8` e `R16` (no GLES3/Android, `R16` é promovido para `GL_R32F`), `GL_TEXTURE_2D_ARRAY` e `GL_TEXTURE_CUBE_MAP`.
 - **Leitura assíncrona (`OpenGL3BackendLectura.cpp`)**: anel de 3 slots `GL_PIXEL_PACK_BUFFER` + `glFenceSync` consultados de forma não bloqueante (`glClientWaitSync(..., 0, 0)`) para alimentar `OclusionHiZ` sem bloquear a GPU.
 - **Estado e cópias de profundidade**: `clearScreenRgba(rgba)` limpa FBOs com canal alfa arbitrário (baking de impostores) e `copyDepthTarget(origen, destino, cara)` copia buffers de profundidade via `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)` para reutilizar mapas de sombra estáticos sem consumir unidades de textura extras.
+- **Disponibilidade (`GLFuncs::available()`)**: retorna `GLFuncs::inicializado`, que `GLFuncs::init()` define como `true` apenas quando todos os ponteiros obrigatórios foram resolvidos (shaders, programas, uniforms, texturas, VAO e VBO); `instanciadoDisponible()` e `lecturaAsincronaDisponible()` exigem também as suas funções opcionais.
 - **Telemetria**: cada chamada de desenho atualiza `Rendering::Estadisticas::global().registrarDibujo(1, triangulos)` (e `registrarInstancias()` na instanciação).
 
 ---
@@ -54,10 +136,10 @@ Localização: `GestorShaders.{h,cpp}`, `PreprocesadorShaders.{h,cpp}`, `Adaptad
 
 ```mermaid
 flowchart LR
-    SRC["GLSL embutido / .frag em disco"] --> PRE["PreprocesadorShaders::preprocesar()<br/>resolve #include (max profundidade 16,<br/>detecta ciclos, emite #line)"]
+    SRC["GLSL embutido / .frag em disco"] --> PRE["PreprocesadorShaders::preprocesar()<br/>resolve #include (profundidade máx. 16,<br/>detecta ciclos, emite #line)"]
     PRE --> ES3["AdaptadorGlslEs3::adaptar()<br/>(em FUNSHI_GLES3 / Android:<br/>#version 300 es + precision highp)"]
     ES3 --> COMP["IRenderBackend::createProgram()"]
-    COMP --> SP["ShaderProgram<br/>cache de uniformLocation +<br/>deduplicacao de valores (ate 1024 locs)"]
+    COMP --> SP["ShaderProgram<br/>cache de uniformLocation +<br/>deduplicação de valores (até 1024 locations)"]
     SP --> GS["GestorShaders (cache por nome)"]
 ```
 
@@ -96,7 +178,7 @@ Localização: `src/Scenes/GameSceneFrame.cpp`, `src/Rendering/Escena/SceneRende
 flowchart TD
     F1["1. GameScene::gameScene()<br/>LightSystem::collectLights() + sincronizar listener 3D + FrameContext"]
     F2["2. SceneRenderer::render() — abre CronometroEstadisticas e abrirPasadaEscena()"]
-    F3["3. PasadaSombras::ejecutar() (1 vez por quadro)<br/>ate 4 projetores (dir + proximidade) · CacheSombras estatico/dinamico (copyDepthTarget) · instanciacao + LOD sombras + terreno"]
+    F3["3. PasadaSombras::ejecutar() (1 vez por quadro)<br/>até 4 projetores (dir + proximidade) · CacheSombras estático/dinâmico (copyDepthTarget) · instanciacao + LOD sombras + terreno"]
     F4["4. dibujarViewportsPrevios()<br/>FBO 400x250 para cada CameraComponent com pintar==true"]
     F5["5. recogerResaltado() + PasadaEfectos (revisarArchivos 500ms + resolverEfectosComponentes)"]
     F6["6. Roteamento do destino principal<br/>(FBO efeitos / FBO painel / destinoVentana_ para profundidade / FBO janela)"]
@@ -107,17 +189,17 @@ flowchart TD
         P3["7.3 dibujarGrillaEditor(): 2D adaptativa ou GrillaRenderer (3 batches: 1px, 2px, eixos 3px)"]
         P4["7.4 Configurar horizonte, nevoa e prepararLucesFrame() em MeshRenderer"]
         P5["7.5 Ativar wireframe se modoMalla"]
-        P6["7.6 dibujarGameObjectsConOjo():<br/>Hi-Z start -> DescarteObjetos -> ImpostorRenderer (opcional) -> ordenarDibujos -> agruparInstancias<br/>-> CacheLotesEstaticos -> desenhar lotes estaticos -> desenhar opacos -> desenhar impostores<br/>-> Hi-Z capture (PBO async) -> desenhar transparentes (DepthMask=OFF) -> marcadores<br/>-> clearDepth + camada PrimerPlano -> clearDepth + camada Overlay3D"]
+        P6["7.6 dibujarGameObjectsConOjo():<br/>Hi-Z start -> DescarteObjetos -> ImpostorRenderer (opcional) -> ordenarDibujos -> agruparInstancias<br/>-> CacheLotesEstaticos -> desenhar lotes estáticos -> desenhar opacos -> desenhar impostores<br/>-> Hi-Z capture (PBO async) -> desenhar transparentes (DepthMask=OFF) -> marcadores<br/>-> clearDepth + camada PrimerPlano -> clearDepth + camada Overlay3D"]
         P7["7.7 dibujarTerrenos() (3D): QuadtreeTerreno CDLOD + TerrenoRenderer"]
         P8["7.8 dibujarTilemaps() (ordem Z crescente)"]
         P9["7.9 dibujarSprites() (ordem Z crescente)"]
         P10["7.10 Desativar wireframe"]
-        P11["7.11 dibujarParticulas(): passagem 0 alfa (tras->frente) + passagem 1 aditiva"]
-        P12["7.12 dibujarCanvas3D(): Canvas Camara e Mundo (GeometriaCanvas + SDF ui3d)"]
+        P11["7.11 dibujarParticulas(): passagem 0 alfa (trás->frente) + passagem 1 aditiva"]
+        P12["7.12 dibujarCanvas3D(): Canvas nos modos Câmera e Mundo (GeometriaCanvas + SDF ui3d)"]
         P13["7.13 dibujarGuiaEje() (24 segmentos ate o horizonte, 3px)"]
     end
 
-    F8["8. dibujarResaltado() (se selecao visivel)<br/>silhueta -> distancia horizontal -> borda vertical + halo / pontilhado"]
+    F8["8. dibujarResaltado() (se a seleção estiver visível)<br/>silhueta -> distancia horizontal -> borda vertical + halo / pontilhado"]
     F9["9. pasadaEfectos_->aplicar() (se efeitos ativos)<br/>componentes -> scripts via ping-pong intermedia_[0/1]"]
     F10["10. Encerramento: canvasRenderer3D_.finFrame() + cerrarPasadaEscena()"]
     F11["11. Editor/HUD/Gizmo: GUI() + WebUI + UIRenderer + GizmoController + ImGui::Render + Swap"]
@@ -144,7 +226,7 @@ sequenceDiagram
     participant TR as "TerrenoRenderer"
 
     SR->>PS: ejecutar(luces, duenos, objetos, camara)
-    PS->>ML: seleccionarProyectores() (max 4, limite ConfigRendimiento::sombras)
+    PS->>ML: seleccionarProyectores() (máx. 4, limite ConfigRendimiento::sombras)
     Note over ML: Direcional: matrizDireccionalEnvolvente (texel-snapped)<br/>Spot: matrizLuzSpot (perspectiva 2*cutoff+4 deg)<br/>Pontual: matricesCaraCubo (6 faces 90 deg)
 
     loop Para cada slot 0..N-1
@@ -161,7 +243,7 @@ sequenceDiagram
             PS->>CS: recordar(slot, firma)
         end
     end
-    PS->>MR: setSombras(proyectoresActivos)
+    PS->>MR: setSombras(proyectores, cantidad)
 ```
 
 - **Seleção de luzes por objeto (`SeleccionLuces::seleccionar`)**: quando a cena excede `LightSystem::kMaxLights (16)`, `MeshRendererLuces.cpp` soma os termos ambientais globais em `ambienteTotal_` e escolhe sem limite de candidatas as 16 luzes com maior `intensidadA(dist - radio) >= 1/256` por malha ou grupo instanciado (incluindo sempre direcionais e testando cone-esfera em spots), remapeando `uShadowLightIndex[0..3]` para o subconjunto local.
@@ -177,30 +259,30 @@ Localização: `Rendering/Escena/{DescarteObjetos,OrdenDibujo,LoteEstatico,Oclus
 ```mermaid
 flowchart TD
     OBJ["Objeto com Model (capaDibujo == 0)"]
-    C1{"1. DescarteObjetos<br/>Frustum (6 planos) -> Distancia -> Tamanho min px"}
+    C1{"1. DescarteObjetos<br/>Frustum (6 planos) -> Distancia -> Tamanho mín. px"}
     C2{"2. OclusionHiZ::tapada(AABB)<br/>PiramideProfundidad (quadro anterior,<br/>delta pos <= 1m e ang <= 10 deg)"}
     LOD["3. NivelesDetalle::elegirNivelDetalle()<br/>meshoptimizer: >=0.25 LOD0, >=0.12 LOD1, >=0.06 LOD2, resto LOD3"]
-    SORT["4. ordenarDibujos()<br/>Opacos (faixa log2 dist -> material -> frente->tras)<br/>Transparentes ao final (tras->frente)"]
-    INST{"5. agruparInstancias()<br/>(malha, firmaMateriales, espelhada, LOD)<br/>grupo.size() >= 2 ?"}
+    SORT["4. ordenarDibujos()<br/>Opacos (faixa log2 dist -> material -> frente->trás)<br/>Transparentes ao final (trás->frente)"]
+    INST{"5. agruparInstancias()<br/>(malha, firmaMateriales, espelhada, LOD)<br/>grupo.size() >= 2?"}
     DRAW_I["renderMeshInstanciada()<br/>glDrawElementsInstanced (attribs 7..10)"]
-    BATCH{"6. LoteEstatico (cfg.loteEstatico)<br/>opaco, LOD 0, <=8192 tris, sem skinning,<br/>sem animador/script/RigidBody dinamico,<br/>bucket (celula 24m XZ, firmaMaterial, prioridade, flags) >= 2"}
-    DRAW_B["CacheLotesEstaticos::construir()<br/>hornearLoteEstatico (max 65535 verts) + cache FNV-1a<br/>desenhar com uModel = Identidade"]
-    CLUST{"7. Clusteres (cfg.clusteres)<br/>LOD 0 e tris >= clusteresMinTriangulos?"}
+    BATCH{"6. LoteEstatico (cfg.loteEstatico)<br/>opaco, LOD 0, <=8192 tris, sem skinning,<br/>sem animador/script/RigidBody dinâmico,<br/>bucket (célula 24m XZ, firmaMaterial, prioridade, flags) >= 2"}
+    DRAW_B["CacheLotesEstaticos::construir()<br/>hornearLoteEstatico (máx. 65535 vértices) + cache FNV-1a<br/>desenhar com uModel = Identidade"]
+    CLUST{"7. Clusters (cfg.clusteres)<br/>LOD 0 e tris >= clusteresMinTriangulos?"}
     DRAW_C["dibujarRecortado()<br/>culling por meshlet (frustum+margem, cone normal, Hi-Z)<br/>juntarRangosAcotados(<=32) + glMultiDrawElements"]
     DRAW_S["intentarRenderMesh()<br/>desenho direto por submalha"]
-    HIZ_CAP["8. Antes do primeiro transparente:<br/>OclusionHiZ::capturar() -> shader hiz_reducir (256px)<br/>-> empacotar 24-bit RGB -> PBO leitura assincrona"]
+    HIZ_CAP["8. Antes do primeiro transparente:<br/>OclusionHiZ::capturar() -> shader hiz_reducir (256px)<br/>-> empacotar 24-bit RGB -> PBO leitura assíncrona"]
 
     OBJ --> C1
-    C1 -->|Descartado| DROP["registrarDescarte(Frustum/Distancia/Tamano)"]
-    C1 -->|Visivel| C2
-    C2 -->|Tapado e nao selecionado| DROP2["registrarDescarte(Oclusion)"]
-    C2 -->|Visivel| LOD --> SORT --> INST
-    INST -->|Sim| DRAW_I
-    INST -->|Nao| BATCH
-    BATCH -->|Elegivel e >=2| DRAW_B
-    BATCH -->|Nao| CLUST
-    CLUST -->|Sim| DRAW_C
-    CLUST -->|Nao| DRAW_S
+    C1 -->|"Descartado"| DROP["registrarDescarte(Frustum/Distancia/Tamano)"]
+    C1 -->|"Visível"| C2
+    C2 -->|"Tapado e não selecionado"| DROP2["registrarDescarte(Oclusion)"]
+    C2 -->|"Visível"| LOD --> SORT --> INST
+    INST -->|"Sim"| DRAW_I
+    INST -->|"Não"| BATCH
+    BATCH -->|"Elegível e >= 2"| DRAW_B
+    BATCH -->|"Não"| CLUST
+    CLUST -->|"Sim"| DRAW_C
+    CLUST -->|"Não"| DRAW_S
     DRAW_B --> HIZ_CAP
     DRAW_I --> HIZ_CAP
     DRAW_C --> HIZ_CAP

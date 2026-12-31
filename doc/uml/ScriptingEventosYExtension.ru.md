@@ -8,17 +8,17 @@
 
 ## 1. Архитектура `ScriptRuntime` и ABI-контракт (`Behaviour/`)
 
-Расположение: `src/Behaviour/{IScriptBehaviour,ComportamientoCargado,ScriptRuntime,ScriptGameObject*,ManifiestoScriptsPrecompilados}.{h,cpp}`, `src/Objetos/Componentes/Scripting/Script.*`.
+Расположение: `src/Behaviour/{IScriptBehaviour,ComportamientoCargado}.h`, `src/Behaviour/{ScriptRuntime,ScriptGameObject*,ManifiestoScriptsPrecompilados}.{h,cpp}`, `src/Objetos/Componentes/Scripting/Script.*`.
 
 ```mermaid
-graph TD
+flowchart TD
     COMP["Компонент Script<br/>dllPath, nameClass, valores_, comportamiento_"]
-    RT["ScriptRuntime (статический диспетчер)<br/>Сопоставление расширений: .cpp/.java/.kt/.rs<br/>Владелец TareasScript и хуков alSoltarScript"]
+    RT["ScriptRuntime (статический диспетчер)<br/>Сопоставление по расширению: .cpp/.java/.kt/.rs<br/>Владелец TareasScript и хуков alSoltarScript"]
     ABI["Таблицы POD C-ABI (append-only)<br/>versionApiTexto = '0.0.45' (versionRuntimeScript = 45)<br/>ApiScriptGameObject (version = 19)<br/>ScriptServices (version = 32)<br/>GuardiaHiloScript (SOLO_HILO_PRINCIPAL)"]
     MAN["ManifiestoScriptsPrecompilados<br/>scripts_bin/manifiesto.json (проверяет runtimeVersion)"]
 
     subgraph BACKENDS ["Реализации BackendScript"]
-        BCPP["BackendCpp + CacheArtefactosCpp (FNV-1a + транзитивные #include)"]
+        BCPP["BackendCpp + CacheArtefactosCpp (fnv1a64 + транзитивные #include)"]
         BJAVA["BackendJava + ResolucionJdk + JVM/JNI + Загрузчик child-first"]
         BKOT["BackendKotlin (kotlinc + FunshiSdk.kt поверх общей JVM)"]
         BRUS["BackendRust (rustc rlib + cdylib, Rust ABI v1, JSON fields)"]
@@ -57,23 +57,27 @@ graph TD
 flowchart TD
     S1["1. Android? -> прямой dlopen libfunshi_script_&lt;stem&gt;.so из nativeLibraryDir"]
     S2["2. Desktop: ManifiestoScriptsPrecompilados::buscarArtefacto('cpp', versionRuntimeScript)<br/>Если найден: переиспользует handle в modulosPrecompilados без компиляции"]
-    S3["3. Ключ кэша (CacheArtefactosCpp):<br/>hashBase = FNV1a64(canonical(fuente) | компилятор | флаги | runtimeVersion)<br/>versionHex = huellaVersionFuente(fuente, dirsInclude)<br/>(рекурсивный FNV1a64 для .cpp + всех локальных/SDK #include, макс. глуб. 32, макс. 256 файлов)"]
+    S3["3. Ключ кэша (CacheArtefactosCpp):<br/>hashBase = hex64(fnv1a64Texto(canonical(fuente) | компилятор | флаги | runtime=versionRuntimeScript))<br/>version = huellaVersionFuente(fuente, dirsInclude)<br/>(рекурсивный fnv1a64 для .cpp + всех локальных/SDK #include, макс. глубина 32, макс. 256 файлов)"]
     S4["4. Мьютекс на артефакт lockCompilacion(ruta):<br/>Если artefactoDisponible + sidecar-файлы (.strict_ok/.warnings) соответствуют опциям -> пропуск компиляции"]
     S5["5. Компиляция в tmp_&lt;id&gt;/modulo.&lt;ext&gt; через Proceso::ejecutar / ejecutarConBloque(vcvars64 UTF-16)<br/>GCC/Clang: -std=c++17 -shared -fPIC -O2 -fno-gnu-unique<br/>MSVC: /LD /std:c++17 /O2 /MD[d] /EHsc /EXPORT:FUNSHI_CREAR_COMPORTAMIENTO"]
-    S6["6. Атомарное переименование в &lt;tmp&gt;/funshi_scripts/script_&lt;hashBase&gt;_&lt;versionHex&gt;.&lt;ext&gt;"]
+    S6["6. Атомарное переименование в &lt;tmp&gt;/funshi_scripts/script_&lt;hashBase&gt;_&lt;version&gt;.&lt;ext&gt;"]
     S7["7. Динамическая загрузка (mtxCargaDinamica): dlopen(RTLD_NOW|RTLD_LOCAL) / LoadLibraryA<br/>Разрешение FUNSHI_CREAR_COMPORTAMIENTO -> conectarApi + servicios -> camposReflejados()<br/>registrarCarga(): увеличивает счётчик ссылок и удаляет устаревшие неиспользуемые артефакты"]
     S8["8. Безопасная выгрузка:<br/>soltarScript() (отменяет/ждёт TareasScript + очищает подписки) -> onStop -> delete экземпляра<br/>-> уничтожение ComportamientoCargado (std::function из DefCampo) -> dlclose/FreeLibrary -> registrarDescarga()"]
 
     S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8
 ```
 
+- **Критерий перекомпиляции**: зависит только от файла. `BackendCpp::tieneArtefactoVigente()` и шаг 4 в `compilarYCargar()` проверяют наличие непустого артефакта (`artefactoDisponible()`) по пути `script_<hashBase>_<version>` или предкомпилированного артефакта в `ManifiestoScriptsPrecompilados`. Поскольку `version` — это отпечаток содержимого исходника и его `#include`, изменённый исходник даёт другой путь и компилируется в новый артефакт без перезаписи существующего.
+
 ### 3.2 `BackendJava`, `BackendKotlin` и `BackendRust`
 
 | Бэкенд | Обнаружение тулчейна | Компиляция и кэш | Загрузка и рефлексия |
 |---|---|---|---|
-| **`BackendJava`** (`FUNSHI_JAVA`) | `ResolucionJdk`: подбирает `libjvm` и `javac` из **одного корня JDK** (`FUNSHI_LIBJVM`, `<exe>/jre`, `Toolchains/jdk`, `JAVA_HOME`, реестр/система) | Компилирует встроенный SDK (`Comportamiento`, `Nativo`, `Cargador`, `Red`, `Escena`, `Partida`, `Eventos*`) в `<tmp>/funshi_scripts/java/runtime_<ver>/clases` | `JNI_CreateJavaVM` (или `adoptarJvmExterna` в Android ART), `RegisterNatives` (~180 методов в `Nativo`), `Cargador` (`URLClassLoader` child-first с кэшированием по `clasesDir + clase + mtime`), рефлексия через `Class.getFields()` |
+| **`BackendJava`** (`FUNSHI_JAVA`) | `ResolucionJdk`: подбирает `libjvm` и `javac` из **одного корня JDK** (`FUNSHI_LIBJVM`, `<exe>/jre`, `Toolchains/jdk`, `JAVA_HOME`, реестр/система) | Компилирует встроенный SDK (`Comportamiento`, `Nativo`, `Cargador`, `Red`, `Escena`, `Partida`, `Eventos*`) в `<tmp>/funshi_scripts/java/runtime_<ver>/clases` | `JNI_CreateJavaVM` (или `adoptarJvmExterna` в Android ART), `RegisterNatives` (223 метода в `Nativo`, `BackendJavaRegistro.cpp`), `Cargador` (анонимный подкласс `ClassLoader`, child-first: `findClass` читает `.class` из `clasesDir` и определяет его через `defineClass`, а `loadClass` делегирует родителю классы SDK и стандартной библиотеки, а также те, которых нет в `clasesDir`; кэшируется по `clasesDir + clase + mtime` исходника), рефлексия через `Class.getFields()` |
 | **`BackendKotlin`** (`FUNSHI_JAVA`) | `ResolucionKotlin`: находит `kotlinc` и `kotlin-stdlib.jar` (`FUNSHI_KOTLINC`, `Toolchains/kotlin`, `KOTLIN_HOME`, PATH) | Компилирует `FunshiSdk.kt` вслед за Java SDK, а затем `.kt` командой `kotlinc -cp <clasesDir> -d <clasesDir>` | Разделяет JVM и `Cargador` через `BackendJava`; рефлексия включает несинтетические приватные поля (`Class.getDeclaredFields()`, исключая `static` и `$`) |
 | **`BackendRust`** | `ResolucionRust`: `FUNSHI_RUSTC`, `CARGO_HOME/bin`, `~/.cargo/bin`, `PATH` | Однократно компилирует `SdkRustEmbebido` (`kVersionAbiRust = 1`) в `libfunshi_sdk.rlib`, а каждый `.rs` — в `cdylib` (`--extern funshi_sdk=...`) | `FUNSHI_DLOPEN`, проверяет `funshi_rs_version_abi() == 1`, разрешает `funshi_rs_{crear,destruir,iniciar,activar,desactivar,actualizar,detener,contacto,campos_json,inyectar_json}` |
+
+- **Разрешение инструментов во время выполнения**: пути, зашитые CMake, используются только в крайнем случае — после переопределения переменной окружения и расположений на машине. Компилятор C++ (`compilador()` в `BackendCpp.cpp`, доступный через `BackendCpp::compiladorRuta()`) применяет `CompilacionCpp::elegirCompilador()`: `FUNSHI_CXX`; затем зашитый `FUNSHI_CXX_COMPILER`, если он существует на диске; затем `cl`, если `vcvars64EnRaices(raicesVisualStudio())` находит набор инструментов Visual Studio, иначе `g++`. `RutaCabecerasScript::resolver()` принимает `FUNSHI_SRC_DIR` или зашитое значение, только если оно существует как абсолютный путь, путь относительно рабочего каталога или относительно исполняемого файла (`include` в установленном пакете). `ResolucionJdk::conBibliotecaHorneada()` выводит корень JDK из зашитой библиотеки JVM, только если файл существует и ранее в системе не был найден другой корень.
 
 ---
 
@@ -89,7 +93,7 @@ sequenceDiagram
     participant DP as "DatosPartida"
     participant GS as "GameScene::update (Главный поток)"
 
-    SCR->>EV: suscribir / alColisionInicio / alPasoFijo (dueno = TareasScript::duenoActual())
+    SCR->>EV: suscribir / alColisionInicio / alPasoFijo (владелец = TareasScript::duenoActual())
     Note over EV: Зарезервированные события движка:<br/>ColisionInicio, ColisionPersistencia, ColisionFin,<br/>EscenaCargada, EscenaDescargada, PasoFijo<br/>Доставка FIFO по снимку · предел рекурсии 16
 
     SCR->>TS: enSegundoPlano(trabajo, alTerminar) / despues(seg, fn)
@@ -146,7 +150,7 @@ sequenceDiagram
     Note over SRV: Проверяет ключ + синхронный вызов AvisoRed::PedirEntrada (таймаут 6с -> SinEntrada)
     SRV-->>CLI: 7. kAceptado -> вызывает ConectarJugador
 
-    Note over CLI,SRV: Данные: NoConfiable (<=1100Б), Confiable и EnOrden (<=64КБ фрагментами по 1100Б)<br/>Повторная передача 0.14с · Ping 1.5с · Таймаут 8с · EWMA RTT (0.875/0.125) и потери<br/>Смена сцены: SRV шлёт kEscena -> CLI отвечает kEscenaLista -> EscenaListaEnTodos<br/>DNS имён хостов выполняется в отдельном потоке; сообщения удерживаются (макс. 4096) при паузе или загрузке
+    Note over CLI,SRV: Данные: NoConfiable (<=1100Б), Confiable и EnOrden (<=64КБ фрагментами по 1100Б)<br/>Повторная передача 0.14с · Ping 1.5с · Таймаут 8с · EWMA RTT (0.875/0.125) и потери<br/>Смена сцены: SRV шлёт kEscena -> CLI отвечает kEscenaLista -> EscenaListaEnTodos<br/>DNS имён хостов выполняется в отдельном потоке, сообщения удерживаются (макс. 4096) при паузе или загрузке
 ```
 
 ---
@@ -157,20 +161,20 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant MAIN as "main.cpp / main_juego.cpp"
+    participant MAIN as "MainArranque.cpp (редактор) / main_juego.cpp (экспортированная игра)"
     participant RT as "WebUIRuntime"
     participant CEF as "BackendCefWebUI (C++20 pimpl)"
     participant VIS as "VistasWebUI + EstadoInterfaces"
     participant GPU as "OpenGL3Backend"
 
-    MAIN->>RT: 1. ejecutarSubproceso(argc, argv) (первая строка main)
+    MAIN->>RT: 1. ejecutarSubproceso(argc, argv) (первый шаг запуска, до лога, окна и GL)
     RT->>CEF: CefExecuteProcess() -> если >= 0, завершается как подпроцесс Chromium
-    MAIN->>RT: 2. inicializar(argc, argv) (после создания контекста GL)
+    MAIN->>RT: 2. inicializar(argc, argv) (редактор: в prepararArranque(), до создания окна · экспортированная игра: после создания контекста GL)
     RT->>CEF: CefInitialize (windowless_rendering=true, external_message_pump=true)
 
     loop Каждый кадр в главном потоке
         MAIN->>RT: 3. bombear() -> CefDoMessageLoopWork()
-        MAIN->>VIS: 4. sincronizar(interfacesActivas)
+        MAIN->>VIS: 4. sincronizar(interfaces, ...)
         Note over VIS: Создаёт новые представления, перезагружает при смене пути или mtime HTML,<br/>отправляет EstadoInterfaces (JSON Pointer RFC 6901) через ExecuteJavaScript(FunshiUI.actualizar)
         VIS->>CEF: actualizar() -> читает console.log('__funshi_salida__' + JSON) -> EstadoInterfaces::definirSalida
         VIS->>CEF: render(vista)
@@ -180,4 +184,5 @@ sequenceDiagram
     MAIN->>RT: 5. выгрузить представления -> apagar() -> CefShutdown() (до уничтожения ImGui/GL)
 ```
 
+- **Файлы ресурсов CEF**: при сборке редактора (`CMakeLists.txt`, `POST_BUILD`) `libcef.so`/`libcef.dll`, `icudtl.dat`, `resources.pak`, `chrome_100_percent.pak`, `chrome_200_percent.pak` и `locales/` копируются в каталог исполняемого файла, так что библиотека CEF и её ресурсы находятся в одной папке. `GameExporter` (`copiarRuntimeCef()`) копирует этот набор, а также `v8_context_snapshot.bin`, `snapshot_blob.bin` и имеющиеся библиотеки EGL/GLES/SwiftShader, из папки редактора в выходной каталог экспортированной игры.
 - **Откат и Android**: без `FUNSHI_CEF` или при сбое `CefInitialize` система `WebUIRuntime` автоматически переключается на `BackendNullWebUI` (`"null"`). На Android `BackendAndroidWebView` (`"android_webview"`) делегирует работу нативному `WebView` из `MainActivity.kt` и получает вывод JS через `registrarSalidaDesdeJni()`.

@@ -10,25 +10,106 @@
 
 Расположение: `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
 
+Обозначения связей: `<|--` наследование, `<|..` реализация интерфейса, `*--` композиция (владение), `o--` агрегация, `-->` ассоциация/использование, `..>` зависимость (использование без владения).
+
 ```mermaid
-graph TD
-    SR["SceneRenderer / Renderers"] --> IRB["IRenderBackend (Strategy)<br/>Handle = uint64_t"]
-    IRB --> OGL["OpenGL3Backend"]
-    OGL --> GLF["GLFuncs (динамическая загрузка glfwGetProcAddress<br/>или прямая линковка GLES3/EGL на Android)"]
-    OGL --> CAP["CapacidadesGrafico<br/>versionMayor/Menor, esGLES, compute,<br/>drawIndirect, multiDraw, lecturaAsincrona"]
+classDiagram
+    class IRenderBackend {
+        <<interface>>
+        +init() bool
+        +available() bool
+        +capacidades() CapacidadesGrafico
+    }
+    class OpenGL3Backend {
+        -meshes_: unordered_map~Handle, GpuMesh~
+        -lineBatches_: unordered_map~Handle, GpuLineBatch~
+        -particulasBatches_: unordered_map~Handle, GpuParticulasBatch~
+        -targets_: unordered_map~Handle, GpuTarget~
+        -depthTargets_: unordered_map~Handle, GpuDepthTarget~
+        -depthCuboTargets_: unordered_map~Handle, GpuDepthCuboTarget~
+        -lecturas_: LecturaColor[3]
+        -vboInstancias_: unsigned int
+        -vaoPantallaCompleta_: unsigned int
+    }
+    class GpuMesh {
+        <<struct>>
+        +vao: unsigned int
+        +buffers: unsigned int[8]
+    }
+    class GpuLineBatch {
+        <<struct>>
+        +vao: unsigned int
+        +vbo: unsigned int
+    }
+    class GpuParticulasBatch {
+        <<struct>>
+        +vao: unsigned int
+        +vbo: unsigned int
+    }
+    class GpuTarget {
+        <<struct>>
+        +fbo: unsigned int
+        +depthTex: unsigned int
+        +colorTex: unsigned int
+    }
+    class GpuDepthTarget {
+        <<struct>>
+        +fbo: unsigned int
+        +depthTex: unsigned int
+        +size: int
+    }
+    class GpuDepthCuboTarget {
+        <<struct>>
+        +fbo: unsigned int
+        +depthCuboTex: unsigned int
+        +size: int
+    }
+    class LecturaColor {
+        <<struct>>
+        +pbo: unsigned int
+        +fence: void*
+        +ancho: int
+        +alto: int
+        +orden: uint64_t
+    }
+    class CapacidadesGrafico {
+        <<struct>>
+        +versionMayor: int
+        +versionMenor: int
+        +esGLES: bool
+        +compute: bool
+        +drawIndirect: bool
+        +multiDraw: bool
+        +lecturaAsincrona: bool
+    }
+    class GLFuncs {
+        <<namespace>>
+        +init() bool
+        +available() bool
+        +instanciadoDisponible() bool
+        +lecturaAsincronaDisponible() bool
+    }
 
-    subgraph GPU_RES ["Ресурсы GPU под управлением OpenGL3Backend"]
-        GM["GpuMesh: VAO + 8 VBO/EBO + vboInstancias_"]
-        GLB["GpuLineBatch: VAO + VBO 12 float/верш."]
-        GPB["GpuParticulasBatch: VAO + VBO 9 float/верш. (общий с CanvasRenderer3D)"]
-        GT["GpuTarget: FBO + цвет RGBA8 + читаемый DEPTH24"]
-        GD["GpuDepthTarget (2D аппаратный PCF) / GpuDepthCuboTarget (6 граней)"]
-        PBO["Кольцо из 3 LecturaColor (PBO + барьер GLsync)"]
-        VAO0["vaoPantallaCompleta_ (пустой VAO для drawFullscreenTriangle)"]
-    end
-
-    OGL --> GPU_RES
+    SceneRenderer --> IRenderBackend : backend_
+    IRenderBackend <|.. OpenGL3Backend
+    OpenGL3Backend *-- GpuMesh
+    OpenGL3Backend *-- GpuLineBatch
+    OpenGL3Backend *-- GpuParticulasBatch
+    OpenGL3Backend *-- GpuTarget
+    OpenGL3Backend *-- GpuDepthTarget
+    OpenGL3Backend *-- GpuDepthCuboTarget
+    OpenGL3Backend *-- LecturaColor
+    OpenGL3Backend ..> GLFuncs
+    OpenGL3Backend ..> CapacidadesGrafico
 ```
+
+- **Идентификаторы**: каждый ресурс GPU предоставляется рендерерам как `Handle` (`uint64_t`) — ключ в картах `OpenGL3Backend`.
+- **`GpuMesh`**: VAO + 8 VBO/EBO; при инстансинге дополнительно используется `vboInstancias_`, общий для всех вызовов отрисовки.
+- **`GpuLineBatch`** и **`GpuParticulasBatch`**: VAO + один чередующийся VBO без EBO (12 и 9 float на вершину); `CanvasRenderer3D` повторно использует формат `GpuParticulasBatch`.
+- **`GpuTarget`**: FBO с цветом `RGBA8` и глубиной `GL_DEPTH_COMPONENT24`, читаемой как текстура. **`GpuDepthTarget`** (2D-карта с аппаратным PCF) и **`GpuDepthCuboTarget`** (кубическая карта из 6 граней с общим FBO) содержат только глубину.
+- **`lecturas_`**: кольцо из 3 `LecturaColor` (PBO + барьер `GLsync`).
+- **`vaoPantallaCompleta_`**: VAO без атрибутов, который привязывает `drawFullscreenTriangle()`.
+- **`GLFuncs`**: динамическая загрузка указателей через `glfwGetProcAddress` на десктопе или прямая линковка с GLES3/EGL при `FUNSHI_GLES3`/Android.
 
 ### Точная раскладка атрибутов вершин (VAO)
 
@@ -44,6 +125,7 @@ graph TD
 - **Текстуры**: поддерживаются `RGBA8`, `R8` и `R16` (в GLES3/Android формат `R16` повышается до `GL_R32F`), `GL_TEXTURE_2D_ARRAY` и `GL_TEXTURE_CUBE_MAP`.
 - **Асинхронное чтение (`OpenGL3BackendLectura.cpp`)**: кольцо из 3 слотов `GL_PIXEL_PACK_BUFFER` + `glFenceSync`, опрашиваемых без блокировки (`glClientWaitSync(..., 0, 0)`) для питания `OclusionHiZ` без простоя GPU.
 - **Состояние и копирование глубины**: `clearScreenRgba(rgba)` очищает FBO с произвольным альфа-каналом (запекание импосторов), а `copyDepthTarget(origen, destino, cara)` копирует буфер глубины через `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)` для повторного использования статических карт теней без дополнительных текстурных юнитов.
+- **Доступность (`GLFuncs::available()`)**: возвращает `GLFuncs::inicializado`, которому `GLFuncs::init()` присваивает `true` только после разрешения всех обязательных указателей (шейдеры, программы, uniform-переменные, текстуры, VAO и VBO); `instanciadoDisponible()` и `lecturaAsincronaDisponible()` дополнительно требуют свои необязательные функции.
 - **Телеметрия**: каждый вызов отрисовки обновляет `Rendering::Estadisticas::global().registrarDibujo(1, triangulos)` (и `registrarInstancias()` при инстансинге).
 
 ---
@@ -113,7 +195,7 @@ flowchart TD
         P9["7.9 dibujarSprites() (по возрастанию Z)"]
         P10["7.10 Отключить wireframe"]
         P11["7.11 dibujarParticulas(): проход 0 альфа (сзади->вперёд) + проход 1 аддитивный"]
-        P12["7.12 dibujarCanvas3D(): Canvas Camara и Mundo (GeometriaCanvas + SDF ui3d)"]
+        P12["7.12 dibujarCanvas3D(): Canvas в режимах Камера и Мир (GeometriaCanvas + SDF ui3d)"]
         P13["7.13 dibujarGuiaEje() (24 сегмента до горизонта, 3px)"]
     end
 
@@ -161,7 +243,7 @@ sequenceDiagram
             PS->>CS: recordar(slot, firma)
         end
     end
-    PS->>MR: setSombras(proyectoresActivos)
+    PS->>MR: setSombras(proyectores, cantidad)
 ```
 
 - **Отбор источников света на объект (`SeleccionLuces::seleccionar`)**: когда число источников в сцене превышает `LightSystem::kMaxLights (16)`, `MeshRendererLuces.cpp` суммирует глобальные фоновые составляющие в `ambienteTotal_` и без ограничения числа кандидатов выбирает для каждого меша или инстансированной группы 16 источников с наибольшей величиной `intensidadA(dist - radio) >= 1/256` (всегда включая направленные источники и проверяя пересечение конуса со сферой для прожекторов), переназначая `uShadowLightIndex[0..3]` на локальное подмножество.
@@ -181,26 +263,26 @@ flowchart TD
     C2{"2. OclusionHiZ::tapada(AABB)<br/>PiramideProfundidad (прошлый кадр,<br/>дельта поз. <= 1м и угол <= 10 град.)"}
     LOD["3. NivelesDetalle::elegirNivelDetalle()<br/>meshoptimizer: >=0.25 LOD0, >=0.12 LOD1, >=0.06 LOD2, иначе LOD3"]
     SORT["4. ordenarDibujos()<br/>Непрозрачные (корзина log2 дист. -> материал -> спереди->назад)<br/>Прозрачные в конце (сзади->вперёд)"]
-    INST{"5. agruparInstancias()<br/>(меш, firmaMateriales, зеркальный, LOD)<br/>grupo.size() >= 2 ?"}
+    INST{"5. agruparInstancias()<br/>(меш, firmaMateriales, зеркальный, LOD)<br/>grupo.size() >= 2?"}
     DRAW_I["renderMeshInstanciada()<br/>glDrawElementsInstanced (атрибуты 7..10)"]
     BATCH{"6. LoteEstatico (cfg.loteEstatico)<br/>непрозрачный, LOD 0, <=8192 треуг., без скиннинга,<br/>без аниматора/скрипта/динамического RigidBody,<br/>бакет (ячейка 24м XZ, firmaMaterial, приоритет, флаги) >= 2"}
-    DRAW_B["CacheLotesEstaticos::construir()<br/>hornearLoteEstatico (макс. 65535 верш.) + кэш FNV-1a<br/>отрисовка с uModel = Единичная"]
-    CLUST{"7. Clusteres (cfg.clusteres)<br/>LOD 0 и треуг. >= clusteresMinTriangulos?"}
+    DRAW_B["CacheLotesEstaticos::construir()<br/>hornearLoteEstatico (макс. 65535 вершин) + кэш FNV-1a<br/>отрисовка с uModel = Единичная"]
+    CLUST{"7. Кластеры (cfg.clusteres)<br/>LOD 0 и треуг. >= clusteresMinTriangulos?"}
     DRAW_C["dibujarRecortado()<br/>отсечение по мешлетам (frustum+запас, конус нормалей, Hi-Z)<br/>juntarRangosAcotados(<=32) + glMultiDrawElements"]
     DRAW_S["intentarRenderMesh()<br/>прямая отрисовка по сабмешам"]
     HIZ_CAP["8. Перед первым прозрачным:<br/>OclusionHiZ::capturar() -> шейдер hiz_reducir (256px)<br/>-> упаковка 24-bit RGB -> асинхронное чтение PBO"]
 
     OBJ --> C1
-    C1 -->|Отсечён| DROP["registrarDescarte(Frustum/Distancia/Tamano)"]
-    C1 -->|Видим| C2
-    C2 -->|Перекрыт и не выделен| DROP2["registrarDescarte(Oclusion)"]
-    C2 -->|Видим| LOD --> SORT --> INST
-    INST -->|Да| DRAW_I
-    INST -->|Нет| BATCH
-    BATCH -->|Подходит и >=2| DRAW_B
-    BATCH -->|Нет| CLUST
-    CLUST -->|Да| DRAW_C
-    CLUST -->|Нет| DRAW_S
+    C1 -->|"Отсечён"| DROP["registrarDescarte(Frustum/Distancia/Tamano)"]
+    C1 -->|"Видим"| C2
+    C2 -->|"Перекрыт и не выделен"| DROP2["registrarDescarte(Oclusion)"]
+    C2 -->|"Видим"| LOD --> SORT --> INST
+    INST -->|"Да"| DRAW_I
+    INST -->|"Нет"| BATCH
+    BATCH -->|"Подходит и >= 2"| DRAW_B
+    BATCH -->|"Нет"| CLUST
+    CLUST -->|"Да"| DRAW_C
+    CLUST -->|"Нет"| DRAW_S
     DRAW_B --> HIZ_CAP
     DRAW_I --> HIZ_CAP
     DRAW_C --> HIZ_CAP

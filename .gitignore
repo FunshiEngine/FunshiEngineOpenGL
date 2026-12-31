@@ -136,7 +136,7 @@ FunshiEngineGL/refactor_gui.py
 # auditorías y los informes de depuración. Su estructura y las reglas de uso
 # están en Skills/Arquitectura/Arquitectura.md; lo que se vuelva regla estable
 # del proyecto se promueve a los .md versionados (README.md,
-# doc/MANUAL_DE_USO.md, doc/PROJECT_STRUCTURE.md, doc/DocuTecnicoBugs.md) en el
+# doc/MANUAL_DE_USO.md, doc/PROJECT_STRUCTURE.md, doc/uml/) en el
 # commit que lo justifica.
 .agentes/pendiente-revision/
 .agentes/
