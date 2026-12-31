@@ -35,7 +35,12 @@ void SceneRegistry::registrarIndicesObjeto(GameObject* obj,
     if (!obj) return;
     indicePorHandle_[obj->getHandle().valor] = obj;
     posicionPorObjeto_[obj] = pos;
-    indicePorId_[obj->getId()] = obj;
+    GameObject*& enIndice = indicePorId_[obj->getId()];
+    if (enIndice && enIndice != obj && enIndice->getId() == obj->getId() &&
+        posicionPorObjeto_.find(enIndice) != posicionPorObjeto_.end()) {
+        idsRepetidos_ = true;
+    }
+    enIndice = obj;
     if (obj->getId() > maxIdVisto_) maxIdVisto_ = obj->getId();
     ++revisionEstructura_;
 }
@@ -272,6 +277,7 @@ bool SceneRegistry::replaceRoot(std::unique_ptr<GameObject> root) {
     indicePorEtiqueta_.clear();
     ++revisionEstructura_;
     maxIdVisto_ = 0;
+    idsRepetidos_ = false;
     ownedGameObjects.clear();
     root->setParentEntity(nullptr);
     GameObject* raw = root.get();
@@ -376,6 +382,7 @@ void SceneRegistry::clear() {
     indicePorEtiqueta_.clear();
     ++revisionEstructura_;
     maxIdVisto_ = 0;
+    idsRepetidos_ = false;
     ownedGameObjects.clear();
     // Escena nueva: los ids liberados de la anterior no aplican.
     idsLibres_.clear();
