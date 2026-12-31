@@ -28,6 +28,11 @@
 //     con el mismo estado (programa, textura difusa, banderas, mezcla) cuadro
 //     tras cuadro; un material o una textura que cambian se ven en el cuadro
 //     siguiente.
+//   - Sprites y terreno: con y sin instanciado en el backend se rasteriza lo
+//     mismo en el mismo orden (cada copia de un dibujo instanciado cuenta
+//     como un dibujo, con su matriz o su nodo): sprites de atras hacia
+//     adelante y en el orden de la jerarquia con el mismo Z, y los nodos del
+//     terreno en el orden de la seleccion del quadtree.
 
 #include "RenderV45TestsDetalle.h"
 
@@ -36,6 +41,9 @@
 #include "../FunshiEngineGL/src/Assets/Imagenes/Image.h"
 #include "../FunshiEngineGL/src/Assets/Imagenes/TextureManager.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/CameraComponent.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Render/SpriteRenderer.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Terreno/Terreno.h"
+#include "../FunshiEngineGL/src/Rendering/Terreno/TerrenoRenderer.h"
 #include "../FunshiEngineGL/src/Rendering/Escena/SceneRenderer.h"
 
 namespace {
@@ -610,6 +618,366 @@ void testRevisionMaterial() {
           "leer de disco deja el contenido leido");
 }
 
+// Backend que anota lo que se rasteriza: cada dibujo, y cada copia de un
+// dibujo instanciado por separado, con los uniforms vigentes (por nombre) y,
+// en una copia, su matriz de instancia. soportaInstanciado es configurable.
+class BackendRasterizado : public BackendV45Falso {
+public:
+    struct Copia {
+        Handle malla = kInvalidHandle;
+        unsigned int primero = 0;
+        unsigned int cantidad = 0;
+        bool instanciada = false;
+        float instancia[16] = {};
+        std::unordered_map<std::string, std::vector<float>> uniforms;
+        Handle textura0 = kInvalidHandle;
+        bool mezcla = false;
+        bool mascara = true;
+    };
+    bool instanciado = true;
+    std::vector<Copia> copias;
+    int dibujos = 0;
+    int texturasCreadas = 0;
+
+    bool soportaInstanciado() const override { return instanciado; }
+    Handle createTexture2D(const Image2D&) override {
+        ++texturasCreadas;
+        return static_cast<Handle>(700 + texturasCreadas);
+    }
+    void bindTexture2D(Handle textura, int unidad) override {
+        if (unidad == 0) textura0_ = textura;
+    }
+    void setUniformMat4(int loc, const glm::mat4& m) override {
+        valores_[loc].assign(glm::value_ptr(m), glm::value_ptr(m) + 16);
+    }
+    void setUniformVec3(int loc, const glm::vec3& v) override {
+        valores_[loc] = {v.x, v.y, v.z};
+    }
+    void setUniformVec4(int loc, const float* v) override { valores_[loc].assign(v, v + 4); }
+    void setUniformFloat(int loc, float v) override {
+        BackendV45Falso::setUniformFloat(loc, v);
+        valores_[loc] = {v};
+    }
+    void setUniformInt(int loc, int v) override {
+        BackendV45Falso::setUniformInt(loc, v);
+        valores_[loc] = {static_cast<float>(v)};
+    }
+    void drawMesh(Handle malla, unsigned int primero, unsigned int cantidad) override {
+        BackendV45Falso::drawMesh(malla, primero, cantidad);
+        ++dibujos;
+        copias.push_back(copia(malla, primero, cantidad, nullptr));
+    }
+    void drawMeshInstanced(Handle malla, const float* modelos, unsigned int n,
+                           unsigned int primero, unsigned int cantidad) override {
+        BackendV45Falso::drawMeshInstanced(malla, modelos, n, primero, cantidad);
+        ++dibujos;
+        for (unsigned int i = 0; i < n; ++i)
+            copias.push_back(copia(malla, primero, cantidad, modelos + 16 * i));
+    }
+
+    // Valor vigente del uniform 'nombre' en una copia (vacio si no se subio).
+    static const std::vector<float>& uniform(const Copia& c, const char* nombre) {
+        static const std::vector<float> kVacio;
+        const auto it = c.uniforms.find(nombre);
+        return it == c.uniforms.end() ? kVacio : it->second;
+    }
+
+private:
+    std::unordered_map<int, std::vector<float>> valores_;
+    Handle textura0_ = kInvalidHandle;
+
+    Copia copia(Handle malla, unsigned int primero, unsigned int cantidad,
+                const float* instancia) {
+        Copia c;
+        c.malla = malla;
+        c.primero = primero;
+        c.cantidad = cantidad;
+        c.instanciada = instancia != nullptr;
+        if (instancia) std::copy(instancia, instancia + 16, c.instancia);
+        for (const auto& kv : locations) {
+            const auto it = valores_.find(kv.second);
+            if (it != valores_.end()) c.uniforms[kv.first] = it->second;
+        }
+        c.textura0 = textura0_;
+        c.mezcla = blendActual;
+        c.mascara = depthMaskActual;
+        return c;
+    }
+};
+
+// Lo que rasteriza una copia de sprite: matriz mundo (la de la instancia si
+// es instanciada), region, tinte, textura y estado de mezcla.
+struct SpriteRasterizado {
+    std::vector<float> modelo;
+    std::vector<float> uv;
+    std::vector<float> tinte;
+    std::vector<float> usaTextura;
+    Handle textura = kInvalidHandle;
+    bool mezcla = false;
+    bool mascara = true;
+    bool operator==(const SpriteRasterizado& o) const {
+        return modelo == o.modelo && uv == o.uv && tinte == o.tinte &&
+               usaTextura == o.usaTextura && (usaTextura != std::vector<float>{1.0f} ||
+                                              textura == o.textura) &&
+               mezcla == o.mezcla && mascara == o.mascara;
+    }
+};
+
+std::vector<SpriteRasterizado> spritesRasterizados(const BackendRasterizado& backend) {
+    std::vector<SpriteRasterizado> salida;
+    for (const BackendRasterizado::Copia& c : backend.copias) {
+        SpriteRasterizado r;
+        const bool instanciada =
+            c.instanciada && BackendRasterizado::uniform(c, "uInstanciado") ==
+                                 std::vector<float>{1.0f};
+        r.modelo = instanciada ? std::vector<float>(c.instancia, c.instancia + 16)
+                               : BackendRasterizado::uniform(c, "uModel");
+        r.uv = BackendRasterizado::uniform(c, "uUvRect");
+        r.tinte = BackendRasterizado::uniform(c, "uTint");
+        r.usaTextura = BackendRasterizado::uniform(c, "uUseTexture");
+        r.textura = c.textura0;
+        r.mezcla = c.mezcla;
+        r.mascara = c.mascara;
+        salida.push_back(std::move(r));
+    }
+    return salida;
+}
+
+// Escena 2D de sprites: tramos de sprites iguales en el mismo Z, uno distinto
+// en medio, sin textura, con otra region, volteado, con filtro cercano y en
+// otros Z. Cada sprite tiene su propia X para reconocerlo.
+struct EscenaSprites {
+    BackendRasterizado backend;
+    Rendering::GestorShaders gestor{backend};
+    SceneRenderer renderer{backend};
+    TextureManager texturas;
+    AssetManager assets;
+    std::unique_ptr<GameObject> ojo;
+    CameraComponent* camaraOjo = nullptr;
+    std::vector<std::unique_ptr<GameObject>> objetos;
+    ListaDE<GameObject*> lista;
+    SceneRenderer::FrameContext ctx;
+    // X de cada sprite en el orden esperado de dibujo.
+    std::vector<float> ordenEsperado;
+
+    explicit EscenaSprites(bool instanciado) {
+        backend.instanciado = instanciado;
+        texturas.putTexture(kTexturaA, imagenColor(10));
+        texturas.putTexture(kTexturaB, imagenColor(20));
+        renderer.setGestorShaders(&gestor);
+        renderer.setTextureManager(&texturas);
+
+        ojo = GameObjectFactory::createSimpleObject(nullptr, "Ojo");
+        ojo->getComponent<Transform>()->setTranslatef(0.0f, 0.0f, 30.0f);
+        auto cam = std::make_unique<CameraComponent>();
+        camaraOjo = cam.get();
+        camaraOjo->setUp(ojo.get());
+        ojo->addComponent(std::move(cam));
+
+        struct Def {
+            float z;
+            const char* textura;
+            float tinteR;
+            bool otraRegion;
+            bool volteado;
+            bool cercano;
+        };
+        const Def defs[] = {
+            {0.0f, kTexturaA, 1.0f, false, false, false},
+            {0.0f, kTexturaA, 1.0f, false, false, false},
+            {1.0f, "", 0.5f, false, false, false},
+            {0.0f, kTexturaA, 1.0f, false, false, false},
+            {0.0f, kTexturaB, 1.0f, false, false, false},
+            {0.0f, kTexturaA, 1.0f, false, false, false},
+            {1.0f, "", 0.5f, false, false, false},
+            {0.0f, kTexturaA, 1.0f, false, false, false},
+            {-1.0f, kTexturaA, 1.0f, false, true, false},
+            {-1.0f, kTexturaA, 1.0f, false, true, false},
+            {0.5f, kTexturaA, 1.0f, true, false, false},
+            {0.5f, kTexturaA, 1.0f, true, false, false},
+            {0.5f, kTexturaA, 1.0f, false, false, true},
+            {1.0f, "", 0.5f, false, false, false},
+            {1.0f, "", 0.25f, false, false, false},
+            {2.0f, kTexturaB, 1.0f, false, false, false},
+        };
+        std::vector<std::pair<float, float>> zx;
+        int i = 0;
+        for (const Def& d : defs) {
+            auto obj = GameObjectFactory::createSimpleObject(nullptr, "Sprite");
+            const float x = static_cast<float>(i++) - 8.0f;
+            obj->getComponent<Transform>()->setTranslatef(x, 0.0f, d.z);
+            auto sprite = std::make_unique<SpriteRenderer>();
+            sprite->setRutaTextura(d.textura);
+            sprite->setTint(d.tinteR, 1.0f, 1.0f, 1.0f);
+            sprite->setTamano(1.5f, 0.75f);
+            if (d.otraRegion) sprite->setUvRect(0.0f, 0.0f, 0.5f, 0.5f);
+            sprite->setFlipX(d.volteado);
+            sprite->setFiltroCercano(d.cercano);
+            obj->addComponent(std::move(sprite));
+            lista.addLast(obj.get());
+            objetos.push_back(std::move(obj));
+            zx.push_back({d.z, x});
+        }
+        std::stable_sort(zx.begin(), zx.end(),
+                         [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (const auto& par : zx) ordenEsperado.push_back(par.second);
+
+        ctx.gameObjects = &lista;
+        ctx.assetManager = &assets;
+        ctx.deltaTime = 1.0f / 60.0f;
+        ctx.framebufferWidth = 64;
+        ctx.framebufferHeight = 64;
+        ctx.mostrarGrilla = false;
+        ctx.mostrarVisualesDepuracion = false;
+        ctx.modo2D = true;
+    }
+    ~EscenaSprites() { renderer.setGestorShaders(nullptr); }
+
+    std::vector<SpriteRasterizado> cuadro(int* dibujos = nullptr) {
+        backend.copias.clear();
+        backend.dibujos = 0;
+        renderer.render(ctx, ojo.get(), camaraOjo);
+        if (dibujos) *dibujos = backend.dibujos;
+        return spritesRasterizados(backend);
+    }
+};
+
+void testSpritesMismoOrdenConYSinInstanciado() {
+    EscenaSprites sin(false);
+    EscenaSprites con(true);
+    int dibujosSin = 0;
+    int dibujosCon = 0;
+    sin.cuadro();
+    con.cuadro();
+    const auto rasterSin = sin.cuadro(&dibujosSin);
+    const auto rasterCon = con.cuadro(&dibujosCon);
+
+    bool ordenEsperado = rasterSin.size() == sin.ordenEsperado.size();
+    for (std::size_t i = 0; ordenEsperado && i < rasterSin.size(); ++i)
+        ordenEsperado = rasterSin[i].modelo.size() == 16 &&
+                        rasterSin[i].modelo[12] == sin.ordenEsperado[i];
+    CHECK(ordenEsperado,
+          "los sprites se dibujan de atras hacia adelante y en orden de jerarquia con el mismo Z");
+    bool estado = true;
+    for (const SpriteRasterizado& r : rasterSin)
+        estado = estado && r.mezcla && !r.mascara;
+    CHECK(estado, "cada sprite se dibuja con mezcla y sin escribir profundidad");
+    CHECK(rasterCon == rasterSin,
+          "con instanciado en el backend se rasteriza lo mismo en el mismo orden");
+    std::cout << "  [sprites] " << rasterSin.size() << " sprites, dibujos por cuadro sin "
+              << "instanciado " << dibujosSin << ", con instanciado " << dibujosCon << std::endl;
+}
+
+// Lo que rasteriza una copia de nodo del terreno: rango de indices, nodo y
+// deslizamiento (los de la instancia si es instanciada).
+struct NodoRasterizado {
+    unsigned int primero = 0;
+    unsigned int cantidad = 0;
+    std::vector<float> nodo;
+    std::vector<float> morph;
+    bool operator==(const NodoRasterizado& o) const {
+        return primero == o.primero && cantidad == o.cantidad && nodo == o.nodo &&
+               morph == o.morph;
+    }
+};
+
+std::vector<NodoRasterizado> nodosRasterizados(const BackendRasterizado& backend) {
+    std::vector<NodoRasterizado> salida;
+    for (const BackendRasterizado::Copia& c : backend.copias) {
+        NodoRasterizado r;
+        r.primero = c.primero;
+        r.cantidad = c.cantidad;
+        const bool instanciada =
+            c.instanciada && BackendRasterizado::uniform(c, "uInstanciado") ==
+                                 std::vector<float>{1.0f};
+        r.nodo = instanciada ? std::vector<float>(c.instancia, c.instancia + 3)
+                             : BackendRasterizado::uniform(c, "uNodo");
+        r.morph = instanciada ? std::vector<float>(c.instancia + 4, c.instancia + 8)
+                              : BackendRasterizado::uniform(c, "uMorph");
+        salida.push_back(std::move(r));
+    }
+    return salida;
+}
+
+// Terreno plano visto desde cerca de una esquina: el quadtree elige nodos de
+// varios niveles, enteros y por cuartos. Se dibuja la pasada de color y la de
+// profundidad de una sombra.
+struct EscenaTerreno {
+    TempPruebas::CarpetaPrueba carpeta{"funshi_terreno_lotes"};
+    BackendRasterizado backend;
+    Rendering::GestorShaders gestor{backend};
+    MeshRenderer entorno;
+    Rendering::TerrenoRenderer renderer;
+    Terreno terreno;
+    glm::mat4 modelo{1.0f};
+    glm::mat4 vista =
+        glm::lookAt(glm::vec3(4.0f, 6.0f, 4.0f), glm::vec3(40.0f, 0.0f, 40.0f), glm::vec3(0, 1, 0));
+    glm::mat4 proyeccion = glm::perspective(glm::radians(70.0f), 1.0f, 0.1f, 400.0f);
+
+    explicit EscenaTerreno(bool instanciado) {
+        backend.instanciado = instanciado;
+        entorno.setBackend(backend);
+        entorno.setGestorShaders(&gestor);
+        renderer.setBackend(backend);
+        renderer.setGestorShaders(&gestor);
+        terreno.crearPlano(129, 256.0f, 10.0f, 256.0f, 0.5f,
+                           (carpeta.ruta() / "plano.ftern").string());
+        terreno.setDistanciaDetalle(8.0f);
+    }
+    ~EscenaTerreno() {
+        renderer.clearCache();
+        renderer.setGestorShaders(nullptr);
+    }
+
+    std::vector<NodoRasterizado> color(int* dibujos = nullptr) {
+        backend.copias.clear();
+        backend.dibujos = 0;
+        renderer.dibujar(terreno, glm::value_ptr(modelo), glm::value_ptr(vista),
+                         glm::value_ptr(proyeccion), entorno);
+        if (dibujos) *dibujos = backend.dibujos;
+        return nodosRasterizados(backend);
+    }
+    std::vector<NodoRasterizado> profundidad(int* dibujos = nullptr) {
+        backend.copias.clear();
+        backend.dibujos = 0;
+        const glm::mat4 luz = glm::ortho(-200.0f, 200.0f, -200.0f, 200.0f, 0.1f, 400.0f) *
+                              glm::lookAt(glm::vec3(128, 100, 128), glm::vec3(128, 0, 128),
+                                          glm::vec3(0, 0, 1));
+        renderer.dibujarProfundidad(terreno, glm::value_ptr(modelo), luz,
+                                    glm::vec3(4.0f, 6.0f, 4.0f), false, glm::vec3(0.0f), 1.0f);
+        if (dibujos) *dibujos = backend.dibujos;
+        return nodosRasterizados(backend);
+    }
+};
+
+void testTerrenoMismosNodosConYSinInstanciado() {
+    EscenaTerreno sin(false);
+    EscenaTerreno con(true);
+    int dibujosSin = 0;
+    int dibujosCon = 0;
+    const auto colorSin = sin.color(&dibujosSin);
+    const auto colorCon = con.color(&dibujosCon);
+    CHECK(sin.terreno.tieneDatos() && colorSin.size() == sin.renderer.nodosDibujados() &&
+              colorSin.size() > 4,
+          "sin instanciado el terreno dibuja un nodo por dibujo");
+    bool niveles = false;
+    for (const NodoRasterizado& n : colorSin)
+        niveles = niveles || (n.nodo.size() == 3 && n.nodo[2] != colorSin.front().nodo[2]);
+    CHECK(niveles, "la seleccion tiene nodos de varios tamanos");
+    CHECK(colorCon == colorSin,
+          "con instanciado el terreno rasteriza los mismos nodos en el mismo orden");
+
+    int sombraSin = 0;
+    int sombraCon = 0;
+    const auto profSin = sin.profundidad(&sombraSin);
+    const auto profCon = con.profundidad(&sombraCon);
+    CHECK(!profSin.empty() && profCon == profSin,
+          "la profundidad del terreno rasteriza los mismos nodos con y sin instanciado");
+    std::cout << "  [terreno] " << colorSin.size() << " nodos de color y " << profSin.size()
+              << " de sombra; dibujos sin instanciado " << dibujosSin << "+" << sombraSin
+              << ", con instanciado " << dibujosCon << "+" << sombraCon << std::endl;
+}
+
 // CacheLotesPorVista sola: una cache por vista y desalojo de las vistas
 // previas que ya no estan.
 void testCacheLotesPorVista() {
@@ -667,4 +1035,6 @@ void pruebasLotesDibujo() {
     testMaterialesMismoOrdenYEstado(true);
     testMaterialCambiadoSeVeEnElCuadroSiguiente();
     testRevisionMaterial();
+    testSpritesMismoOrdenConYSinInstanciado();
+    testTerrenoMismosNodosConYSinInstanciado();
 }
