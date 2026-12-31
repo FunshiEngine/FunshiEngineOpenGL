@@ -19,7 +19,8 @@
 // Objetivo de render de la pasada principal (panel "Scene view"): RenderTarget
 // con el tamano pedido y la pasada de la escena dibujando en todo ese tamano,
 // tambien cuando el tamano cambia en cada cuadro (transicion entre el panel y
-// la pantalla completa).
+// la pantalla completa), donde el objetivo se reserva una vez y se dibuja en
+// un subrectangulo.
 #include <iostream>
 #include <memory>
 #include <vector>
@@ -252,6 +253,118 @@ void pasadaPrincipalSigueElTamanoPedido() {
           "al terminar la pasada queda ligado el framebuffer de la ventana con su viewport");
 }
 
+// resizeReservando conserva las texturas mientras alcancen, informa el tamano
+// en uso y las UV donde termina, y resize vuelve al tamano exacto.
+void resizeReservandoReutilizaLasTexturas() {
+    BackendObjetivos backend;
+    RenderTarget objetivo(backend);
+    CHECK(objetivo.getUvMaxU() == 1.0f && objetivo.getUvMaxV() == 1.0f,
+          "sin texturas las UV llegan a 1");
+    objetivo.resize(300, 200);
+    CHECK(objetivo.getAllocatedWidth() == 300 && objetivo.getAllocatedHeight() == 200 &&
+              objetivo.getUvMaxU() == 1.0f && objetivo.getUvMaxV() == 1.0f,
+          "con tamano exacto las texturas miden lo mismo y las UV llegan a 1");
+    objetivo.resizeReservando(320, 210, 800, 600);
+    CHECK(backend.creados.size() == 2 && backend.creados[1].ancho == 800 &&
+              backend.creados[1].alto == 600,
+          "si las texturas no alcanzan se recrean con el tamano de la reserva");
+    CHECK(objetivo.getWidth() == 320 && objetivo.getHeight() == 210 &&
+              objetivo.getAllocatedWidth() == 800 && objetivo.getAllocatedHeight() == 600,
+          "el tamano en uso es el pedido y el de las texturas el reservado");
+    CHECK(objetivo.getUvMaxU() == 320.0f / 800.0f && objetivo.getUvMaxV() == 210.0f / 600.0f,
+          "las UV terminan donde termina el tamano en uso");
+    for (int w = 340; w <= 800; w += 46) objetivo.resizeReservando(w, w * 3 / 4, 800, 600);
+    objetivo.resizeReservando(800, 600, 800, 600);
+    CHECK(backend.creados.size() == 2 && backend.destruidos == 1,
+          "mientras las texturas alcancen no se recrean");
+    CHECK(objetivo.getWidth() == 800 && objetivo.getUvMaxU() == 1.0f && objetivo.getUvMaxV() == 1.0f,
+          "con el tamano en uso igual al reservado las UV llegan a 1");
+    objetivo.resizeReservando(0, 100, 800, 600);
+    objetivo.resizeReservando(100, -2, 800, 600);
+    CHECK(backend.creados.size() == 2 && objetivo.getWidth() == 800,
+          "resizeReservando ignora tamanos no positivos");
+    objetivo.resizeReservando(900, 600, 800, 600);
+    CHECK(backend.creados.size() == 3 && objetivo.getAllocatedWidth() == 900 &&
+              objetivo.getAllocatedHeight() == 600,
+          "si el tamano pedido supera la reserva las texturas toman el pedido");
+    objetivo.resize(900, 600);
+    CHECK(backend.creados.size() == 3, "resize al tamano exacto de las texturas no recrea");
+    objetivo.resizeReservando(500, 400, 900, 600);
+    objetivo.resize(500, 400);
+    CHECK(backend.creados.size() == 4 && objetivo.getAllocatedWidth() == 500 &&
+              objetivo.getAllocatedHeight() == 400 && objetivo.getUvMaxU() == 1.0f,
+          "resize vuelve a texturas del tamano exacto despues de una reserva");
+}
+
+// Transicion de viewport con reserva: un solo objetivo creado para todos los
+// cuadros, la pasada dibuja en (0, 0, ancho, alto) de ese objetivo y al
+// volver al panel queda con el tamano exacto.
+void transicionConReservaCreaUnSoloObjetivo() {
+    BackendObjetivos backend;
+    SceneRenderer renderer(backend);
+    EscenaMinima escena;
+    RenderTarget destino(backend);
+
+    SceneRenderer::FrameContext panel = escena.contexto(&destino, 300, 200);
+    renderer.render(panel, escena.camaraObj.get(), escena.camara);
+    const std::size_t antes = backend.creados.size();
+
+    // El primer cuadro de la transicion ya es mas grande que el panel.
+    const int tamanos[][2] = {{340, 230}, {420, 290}, {560, 390}, {700, 510}, {800, 600}};
+    bool siempreTamanoPedido = true;
+    bool siempreDibujaEnElSubrectangulo = true;
+    Handle objetivo = kInvalidHandle;
+    bool mismoObjetivo = true;
+    for (const auto& t : tamanos) {
+        backend.viewports.clear();
+        SceneRenderer::FrameContext ctx = escena.contexto(&destino, t[0], t[1]);
+        ctx.destinoReservaAncho = 800;
+        ctx.destinoReservaAlto = 600;
+        renderer.render(ctx, escena.camaraObj.get(), escena.camara);
+        if (destino.getWidth() != t[0] || destino.getHeight() != t[1])
+            siempreTamanoPedido = false;
+        if (!dibujoEnObjetivo(backend, destino.getTargetHandle(), t[0], t[1]))
+            siempreDibujaEnElSubrectangulo = false;
+        if (objetivo == kInvalidHandle) objetivo = destino.getTargetHandle();
+        else if (objetivo != destino.getTargetHandle()) mismoObjetivo = false;
+    }
+    const std::size_t creadosEnTransicion = backend.creados.size() - antes;
+
+    // Los mismos cuadros sin reserva, sobre otro objetivo que empieza igual.
+    RenderTarget sinReserva(backend);
+    SceneRenderer::FrameContext panelSinReserva = escena.contexto(&sinReserva, 300, 200);
+    renderer.render(panelSinReserva, escena.camaraObj.get(), escena.camara);
+    const std::size_t antesSinReserva = backend.creados.size();
+    for (const auto& t : tamanos) {
+        SceneRenderer::FrameContext ctx = escena.contexto(&sinReserva, t[0], t[1]);
+        renderer.render(ctx, escena.camaraObj.get(), escena.camara);
+    }
+    const std::size_t creadosSinReserva = backend.creados.size() - antesSinReserva;
+    std::cout << "  objetivos creados en una transicion de 5 cuadros: " << creadosSinReserva
+              << " -> " << creadosEnTransicion << std::endl;
+    CHECK(creadosSinReserva == 5, "sin reserva cada cuadro de la transicion recrea el objetivo");
+    CHECK(creadosEnTransicion == 1 && mismoObjetivo,
+          "la transicion crea un solo objetivo para todos sus cuadros");
+    CHECK(siempreTamanoPedido, "el tamano en uso sigue al pedido en cada cuadro");
+    CHECK(siempreDibujaEnElSubrectangulo,
+          "la pasada dibuja en (0, 0, ancho, alto) del objetivo reservado");
+
+    // Vuelta: la transicion hacia el panel reutiliza el objetivo reservado.
+    const std::size_t antesVuelta = backend.creados.size();
+    for (int i = 4; i >= 0; --i) {
+        SceneRenderer::FrameContext ctx = escena.contexto(&destino, tamanos[i][0], tamanos[i][1]);
+        ctx.destinoReservaAncho = 800;
+        ctx.destinoReservaAlto = 600;
+        renderer.render(ctx, escena.camaraObj.get(), escena.camara);
+    }
+    CHECK(backend.creados.size() == antesVuelta, "la vuelta al panel no crea objetivos");
+    renderer.render(panel, escena.camaraObj.get(), escena.camara);
+    CHECK(backend.creados.size() == antesVuelta + 1 && destino.getAllocatedWidth() == 300 &&
+              destino.getAllocatedHeight() == 200 && destino.getUvMaxU() == 1.0f &&
+              destino.getUvMaxV() == 1.0f,
+          "al terminar la transicion el panel vuelve a un objetivo del tamano exacto");
+}
+
 }  // namespace
 
 void pruebasObjetivoRenderTransicion(int& total, int& fallos) {
@@ -259,4 +372,6 @@ void pruebasObjetivoRenderTransicion(int& total, int& fallos) {
     fallosPtr = &fallos;
     resizeConTamanoExacto();
     pasadaPrincipalSigueElTamanoPedido();
+    resizeReservandoReutilizaLasTexturas();
+    transicionConReservaCreaUnSoloObjetivo();
 }
