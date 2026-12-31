@@ -366,13 +366,18 @@
 | `void olvidarContacto(const Collider * otro)` | Удаляет `otro` из списка контактов, например когда он покидает физический мир. |
 | `std::size_t cantidadContactos() const` | Возвращает количество соприкасающихся коллайдеров. |
 | `Collider * contactoEnIndice(std::size_t indice) const` | Возвращает контактирующий коллайдер в позиции `indice` или `nullptr`, если позиция вне диапазона. |
-| `Transform getGlobalTransform() const` | Возвращает по значению глобальный transform коллайдера: глобальную матрицу владельца, умноженную на локальный transform; без владельца использует transform родителя, а без того и другого возвращает копию локального transform. |
+| `Transform getGlobalTransform() const` | Возвращает по значению глобальный transform коллайдера: глобальную матрицу владельца, умноженную на локальный transform; без владельца использует transform родителя, а без того и другого возвращает копию локального transform. Глобальный transform владельца запрашивается при каждом вызове; композиция выполняется через `componerConPadre`, который повторно использует результат, если ничего не изменилось. |
+| `Transform componerConPadre(int camino,Transform * padre) const` | Компонует `padre` с локальным transform и раскладывает матрицу в новый `Transform` (если она не конечна, остаётся значение по умолчанию). Если путь и 10 значений родителя и локального transform побитово совпадают с предыдущим вызовом, возвращает сохранённую копию без пересчёта. |
 | `btCollisionShape * getCollisionShape()` | Возвращает форму Bullet (невладеющий указатель), создавая её с помощью `createCollisionShape` при первом обращении; если производный класс возвращает `nullptr`, использует `btSphereShape` текущего радиуса. Форма существует, пока существует коллайдер или пока она не станет недействительной. |
 | `void invalidateCollisionShape()` | Уничтожает кэшированную форму Bullet, чтобы она была перестроена при следующем `getCollisionShape`; тот, у кого есть твёрдое тело с этой формой, должен его перестроить. |
 | `virtual void dibujarCollider(const float color[4]) = 0` | Чисто виртуальный метод: каждый производный класс рисует свой каркас заданным цветом RGBA или зелёным по умолчанию, если цвет равен null. |
 | `virtual bool soloEstatico() const` | Возвращает, допускает ли форма только статическое тело (`RigidBody` симулирует её с массой 0); в базовом классе возвращает `false`. |
 | `virtual bool isCollision(Collider * other)` | Возвращает `true`, если расстояние между глобальными позициями обоих коллайдеров меньше суммы их радиусов; возвращает `false`, если `other` нулевой. |
 | `~Collider() = default` | Виртуальный деструктор по умолчанию, определённый в `.cpp` для уничтожения пакета линий каркаса, формы Bullet и локального transform. |
+
+#### `struct Collider::MemoTransformGlobal`
+
+Последний глобальный transform, скомпонованный коллайдером: признак действительности, использованный путь (владелец или transform родителя), 10 значений родителя и локального transform в этом вычислении и результат.
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +386,7 @@
 | Функция | Описание |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | Возвращает `v`, ограниченное диапазоном от 0 до 1, или `defecto`, если `v` не конечно. |
+| `void capturarTransform10(Transform * t,float out[10])` | Копирует в `out` 10 значений, которые читает `buildMatrixFromTransform`: перенос (3), поворот как угол и ось (4) и масштаб (3). |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 

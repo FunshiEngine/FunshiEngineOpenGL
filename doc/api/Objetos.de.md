@@ -366,13 +366,18 @@ Abstrakte Basiskomponente für Kollisionen. Besitzt ihre Bullet-Form, die einmal
 | `void olvidarContacto(const Collider * otro)` | Entfernt `otro` aus der Kontaktliste, zum Beispiel wenn er die Physikwelt verlässt. |
 | `std::size_t cantidadContactos() const` | Gibt die Anzahl der Collider in Kontakt zurück. |
 | `Collider * contactoEnIndice(std::size_t indice) const` | Gibt den berührenden Collider an der Position `indice` zurück oder `nullptr`, wenn sie außerhalb des Bereichs liegt. |
-| `Transform getGlobalTransform() const` | Gibt das globale Transform des Colliders als Wert zurück: die globale Matrix des Besitzers multipliziert mit dem lokalen Transform; ohne Besitzer wird das Transform des Elternobjekts verwendet und ohne beides eine Kopie des lokalen Transforms zurückgegeben. |
+| `Transform getGlobalTransform() const` | Gibt das globale Transform des Colliders als Wert zurück: die globale Matrix des Besitzers multipliziert mit dem lokalen Transform; ohne Besitzer wird das Transform des Elternobjekts verwendet und ohne beides eine Kopie des lokalen Transforms zurückgegeben. Das globale Transform des Besitzers wird bei jeder Abfrage angefordert; die Zusammensetzung läuft über `componerConPadre`, das das Ergebnis wiederverwendet, wenn sich nichts geändert hat. |
+| `Transform componerConPadre(int camino,Transform * padre) const` | Setzt `padre` mit dem lokalen Transform zusammen und zerlegt die Matrix in ein neues `Transform` (ist sie nicht endlich, bleibt der Standardwert). Stimmen der Pfad und die 10 Werte des Elternobjekts und des lokalen Transforms bitgenau mit der vorherigen Abfrage überein, wird die gespeicherte Kopie ohne Neuberechnung zurückgegeben. |
 | `btCollisionShape * getCollisionShape()` | Gibt die Bullet-Form zurück (nicht besitzend) und erstellt sie beim ersten Mal mit `createCollisionShape`; gibt die abgeleitete Klasse `nullptr` zurück, wird eine `btSphereShape` mit dem aktuellen Radius verwendet. Die Form lebt, solange der Collider existiert oder bis sie ungültig gemacht wird. |
 | `void invalidateCollisionShape()` | Zerstört die zwischengespeicherte Bullet-Form, damit sie beim nächsten `getCollisionShape` neu erstellt wird; wer einen Rigid Body mit dieser Form hat, muss ihn neu erstellen. |
 | `virtual void dibujarCollider(const float color[4]) = 0` | Rein virtuelle Methode: jede abgeleitete Klasse zeichnet ihr Wireframe mit der angegebenen RGBA-Farbe oder dem Standardgrün, wenn sie null ist. |
 | `virtual bool soloEstatico() const` | Gibt zurück, ob die Form nur einen statischen Körper zulässt (der `RigidBody` simuliert sie mit Masse 0); in der Basisklasse wird `false` zurückgegeben. |
 | `virtual bool isCollision(Collider * other)` | Gibt `true` zurück, wenn der Abstand zwischen den globalen Positionen beider Collider kleiner als die Summe ihrer Radien ist; gibt `false` zurück, wenn `other` null ist. |
 | `~Collider() = default` | Virtueller Standarddestruktor, im `.cpp` definiert, um den Linien-Batch des Wireframes, die Bullet-Form und den lokalen Transform zu zerstören. |
+
+#### `struct Collider::MemoTransformGlobal`
+
+Letztes vom Collider zusammengesetztes globales Transform: ob es gültig ist, der verwendete Pfad (Besitzer oder Transform des Elternobjekts), die 10 Werte des Elternobjekts und des lokalen Transforms bei dieser Berechnung und das Ergebnis.
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +386,7 @@ Abstrakte Basiskomponente für Kollisionen. Besitzt ihre Bullet-Form, die einmal
 | Funktion | Beschreibung |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | Gibt `v` begrenzt auf den Bereich 0 bis 1 zurück oder `defecto`, wenn `v` nicht endlich ist. |
+| `void capturarTransform10(Transform * t,float out[10])` | Kopiert nach `out` die 10 Werte, die `buildMatrixFromTransform` liest: Translation (3), Rotation als Winkel und Achse (4) und Skalierung (3). |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 

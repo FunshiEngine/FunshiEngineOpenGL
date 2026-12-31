@@ -42,7 +42,7 @@
 | `void deleteComponent(Component * component)` | コンポーネントをリストから取り除いて破棄する。null の場合やエンティティに属さない場合は何もしない。 |
 | `std::unique_ptr<Component> extractComponent(Component * component)` | コンポーネントを破棄せずにエンティティから取り除き、その所有権を返す。null の場合やエンティティに属さない場合は `nullptr` を返す。 |
 | `Component * getComponentByName(const std::string & typeName)` | 型の単純名が `typeName` と一致する最初のコンポーネントを返す。ない場合は `nullptr` を返す。 |
-| `const Component * getComponentByName(const std::string & typeName) const` | const 版。コンポーネントを走査し、型の単純名が `typeName` と一致する最初のものを返す。ない場合は `nullptr` を返す。 |
+| `const Component * getComponentByName(const std::string & typeName) const` | const 版。コンポーネントを走査し、`nombreSimpleTipo` のキャッシュから得た型の単純名が `typeName` と一致する最初のものを返す。ない場合は `nullptr` を返す。 |
 | `bool hasComponent(const std::string & typeName) const` | エンティティがその単純な型名を持つコンポーネントを持つ場合に `true` を返す。 |
 | `ListaDE<Component * > * getComponents()` | エンティティのコンポーネントの（非所有の）リストを返す。 |
 | `const ListaDE<Component * > * getComponents() const` | エンティティのコンポーネントの（非所有の）リストを const 版で返す。 |
@@ -50,7 +50,7 @@
 | `template<typename T> const T * getComponent() const` | `const T` に変換可能な最初のコンポーネントを返す読み取り専用のテンプレート。ない場合は `nullptr` を返す。 |
 | `virtual bool saveEntity(std::string filename) = 0` | エンティティをそのバイナリファイルに保存する（最終的な名前は派生クラスが決める）。ファイルを開けなかった場合は `false` を返す。 |
 | `virtual bool loadEntity(std::string filename) = 0` | エンティティをそのバイナリーファイルから読み込む（最終的な名前は派生クラスが決める）。ファイルを開けなかった場合は `false` を返す。 |
-| `virtual Transform * getGlobalTransform()` | グローバルな `Transform` を返す。ローカルのものを親のグローバルなもの（または元の transform）と合成し、アクティブな `SocketHueso` がある場合は親の `AnimadorEsqueletico` のボーンの行列とも合成する。親がない場合や親が単位変換の場合はローカルのものを返し、何も変わっていなければ計算を再利用し、常に同じ内部メンバーを指す。`Transform` がない場合は `nullptr` を返す。 |
+| `virtual Transform * getGlobalTransform()` | グローバルな `Transform` を返す。ローカルのものを親のグローバルなもの（または元の transform）と合成し、アクティブな `SocketHueso` がある場合は親の `AnimadorEsqueletico` のボーンの行列とも合成する。`SocketHueso` は、`addComponent`、`deleteComponent`、`extractComponent`、`clearComponents` が保守する数によってエンティティが持っている場合にだけ探す。親がない場合や親が単位変換の場合はローカルのものを返し、何も変わっていなければ計算を再利用し、常に同じ内部メンバーを指す。`Transform` がない場合は `nullptr` を返す。 |
 
 ### `struct Entity::CacheTransformGlobal`
 

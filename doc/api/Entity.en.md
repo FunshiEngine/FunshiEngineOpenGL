@@ -42,7 +42,7 @@ Abstract base class of scene objects: owns its components (it always creates its
 | `void deleteComponent(Component * component)` | Removes the component from the list and destroys it; does nothing if it is null or does not belong to the entity. |
 | `std::unique_ptr<Component> extractComponent(Component * component)` | Removes the component from the entity without destroying it and returns its ownership, or `nullptr` if it is null or does not belong to the entity. |
 | `Component * getComponentByName(const std::string & typeName)` | Returns the first component whose simple type name matches `typeName`, or `nullptr` if there is none. |
-| `const Component * getComponentByName(const std::string & typeName) const` | Constant version: walks the components and returns the first one whose simple type name matches `typeName`, or `nullptr` if there is none. |
+| `const Component * getComponentByName(const std::string & typeName) const` | Constant version: walks the components and returns the first one whose simple type name, taken from the `nombreSimpleTipo` cache, matches `typeName`, or `nullptr` if there is none. |
 | `bool hasComponent(const std::string & typeName) const` | Returns `true` if the entity has a component with that simple type name. |
 | `ListaDE<Component * > * getComponents()` | Returns the (non-owning) list of the entity's components. |
 | `const ListaDE<Component * > * getComponents() const` | Returns the (non-owning) list of the entity's components, constant version. |
@@ -50,7 +50,7 @@ Abstract base class of scene objects: owns its components (it always creates its
 | `template<typename T> const T * getComponent() const` | Read-only template that returns the first component convertible to `const T`, or `nullptr` if there is none. |
 | `virtual bool saveEntity(std::string filename) = 0` | Saves the entity to its binary file (the final name is decided by the derived class). Returns `false` if the file could not be opened. |
 | `virtual bool loadEntity(std::string filename) = 0` | Loads the entity from its binary file (the final name is decided by the derived class). Returns `false` if the file could not be opened. |
-| `virtual Transform * getGlobalTransform()` | Returns the global `Transform`: the local one composed with the parent's global one (or the origin transform) and, if there is an active `SocketHueso`, with the bone matrix of the parent's `AnimadorEsqueletico`. Returns the local one if there is no parent or it is the identity, reuses the computation if nothing changed and always points to the same internal member; `nullptr` if there is no `Transform`. |
+| `virtual Transform * getGlobalTransform()` | Returns the global `Transform`: the local one composed with the parent's global one (or the origin transform) and, if there is an active `SocketHueso`, with the bone matrix of the parent's `AnimadorEsqueletico`. It looks for the `SocketHueso` only if the entity has one, according to the count kept by `addComponent`, `deleteComponent`, `extractComponent` and `clearComponents`. Returns the local one if there is no parent or it is the identity, reuses the computation if nothing changed and always points to the same internal member; `nullptr` if there is no `Transform`. |
 
 ### `struct Entity::CacheTransformGlobal`
 

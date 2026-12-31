@@ -42,7 +42,7 @@
 | `void deleteComponent(Component * component)` | Удаляет компонент из списка и уничтожает его; ничего не делает, если он равен null или не принадлежит сущности. |
 | `std::unique_ptr<Component> extractComponent(Component * component)` | Удаляет компонент из сущности, не уничтожая его, и возвращает владение им или `nullptr`, если он равен null или не принадлежит сущности. |
 | `Component * getComponentByName(const std::string & typeName)` | Возвращает первый компонент, простое имя типа которого совпадает с `typeName`, или `nullptr`, если такого нет. |
-| `const Component * getComponentByName(const std::string & typeName) const` | Константная версия: обходит компоненты и возвращает первый, простое имя типа которого совпадает с `typeName`, или `nullptr`, если такого нет. |
+| `const Component * getComponentByName(const std::string & typeName) const` | Константная версия: обходит компоненты и возвращает первый, простое имя типа которого, взятое из кэша `nombreSimpleTipo`, совпадает с `typeName`, или `nullptr`, если такого нет. |
 | `bool hasComponent(const std::string & typeName) const` | Возвращает `true`, если у сущности есть компонент с таким простым именем типа. |
 | `ListaDE<Component * > * getComponents()` | Возвращает (невладеющий) список компонентов сущности. |
 | `const ListaDE<Component * > * getComponents() const` | Возвращает (невладеющий) список компонентов сущности, константная версия. |
@@ -50,7 +50,7 @@
 | `template<typename T> const T * getComponent() const` | Шаблон только для чтения, возвращающий первый компонент, приводимый к `const T`, или `nullptr`, если такого нет. |
 | `virtual bool saveEntity(std::string filename) = 0` | Сохраняет сущность в её двоичный файл (окончательное имя определяет производный класс). Возвращает `false`, если файл не удалось открыть. |
 | `virtual bool loadEntity(std::string filename) = 0` | Загружает сущность из её двоичного файла (окончательное имя определяет производный класс). Возвращает `false`, если файл не удалось открыть. |
-| `virtual Transform * getGlobalTransform()` | Возвращает глобальный `Transform`: локальный, скомпонованный с глобальным transform родителя (или исходным transform) и, если есть активный `SocketHueso`, с матрицей кости `AnimadorEsqueletico` родителя. Возвращает локальный, если родителя нет или он единичный, повторно использует вычисление, если ничего не изменилось, и всегда указывает на один и тот же внутренний член; `nullptr`, если нет `Transform`. |
+| `virtual Transform * getGlobalTransform()` | Возвращает глобальный `Transform`: локальный, скомпонованный с глобальным transform родителя (или исходным transform) и, если есть активный `SocketHueso`, с матрицей кости `AnimadorEsqueletico` родителя. Ищет `SocketHueso` только если у сущности он есть, по счётчику, который поддерживают `addComponent`, `deleteComponent`, `extractComponent` и `clearComponents`. Возвращает локальный, если родителя нет или он единичный, повторно использует вычисление, если ничего не изменилось, и всегда указывает на один и тот же внутренний член; `nullptr`, если нет `Transform`. |
 
 ### `struct Entity::CacheTransformGlobal`
 

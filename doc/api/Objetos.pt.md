@@ -366,13 +366,18 @@ Componente base abstrato de colisão. É dono de sua forma do Bullet, criada uma
 | `void olvidarContacto(const Collider * otro)` | Remove `otro` da lista de contatos, por exemplo quando ele sai do mundo de física. |
 | `std::size_t cantidadContactos() const` | Retorna a quantidade de colliders em contato. |
 | `Collider * contactoEnIndice(std::size_t indice) const` | Retorna o collider em contato da posição `indice`, ou `nullptr` se estiver fora do intervalo. |
-| `Transform getGlobalTransform() const` | Retorna por valor o transform global do collider: a matriz global do dono multiplicada pelo transform local; sem dono usa o transform do pai e, sem nenhum dos dois, retorna uma cópia do transform local. |
+| `Transform getGlobalTransform() const` | Retorna por valor o transform global do collider: a matriz global do dono multiplicada pelo transform local; sem dono usa o transform do pai e, sem nenhum dos dois, retorna uma cópia do transform local. O global do dono é pedido em cada consulta; a composição passa por `componerConPadre`, que reutiliza o resultado se nada mudou. |
+| `Transform componerConPadre(int camino,Transform * padre) const` | Compõe `padre` com o transform local e decompõe a matriz sobre um `Transform` novo (se não for finita, fica o valor padrão). Se o caminho e os 10 valores do pai e do local forem, bit a bit, os da consulta anterior, retorna a cópia guardada sem recalcular. |
 | `btCollisionShape * getCollisionShape()` | Retorna a forma do Bullet (não proprietária), criando-a com `createCollisionShape` na primeira vez; se a derivada retornar `nullptr`, usa uma `btSphereShape` do raio atual. A forma vive enquanto o collider existir ou até ser invalidada. |
 | `void invalidateCollisionShape()` | Destrói a forma do Bullet em cache para que seja reconstruída no próximo `getCollisionShape`; quem tiver um corpo rígido com essa forma deve reconstruí-lo. |
 | `virtual void dibujarCollider(const float color[4]) = 0` | Método virtual puro: cada derivada desenha seu wireframe com a cor RGBA informada, ou o verde padrão se for nula. |
 | `virtual bool soloEstatico() const` | Retorna se a forma admite apenas um corpo estático (o `RigidBody` a simula com massa 0); na base retorna `false`. |
 | `virtual bool isCollision(Collider * other)` | Retorna `true` se a distância entre as posições globais de ambos os colliders for menor que a soma de seus raios; retorna `false` se `other` for nulo. |
 | `~Collider() = default` | Destrutor virtual padrão, definido no `.cpp` para destruir o lote de linhas do wireframe, a forma do Bullet e o transform local. |
+
+#### `struct Collider::MemoTransformGlobal`
+
+Último transform global composto pelo collider: se é válido, o caminho usado (dono ou transform do pai), os 10 valores do pai e do transform local nesse cálculo e o resultado.
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +386,7 @@ Componente base abstrato de colisão. É dono de sua forma do Bullet, criada uma
 | Função | Descrição |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | Retorna `v` limitado ao intervalo de 0 a 1, ou `defecto` se `v` não for finito. |
+| `void capturarTransform10(Transform * t,float out[10])` | Copia em `out` os 10 valores lidos por `buildMatrixFromTransform`: translação (3), rotação como ângulo e eixo (4) e escala (3). |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 

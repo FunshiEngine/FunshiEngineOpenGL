@@ -151,12 +151,22 @@ Resultado que devuelve el renderizador de una fila del árbol: `open` indica si 
 |---|---|
 | `std::string demangle(const char * name)` | Devuelve el nombre legible de un nombre de tipo RTTI: en GCC/Clang usa `abi::__cxa_demangle` (o el nombre original si falla) y en MSVC quita el prefijo de class-key. |
 | `std::string nombreSimpleTipo(const std::string & nombre)` | Devuelve el nombre simple y portable de un tipo: lo desenreda con `demangle`, quita el prefijo de class-key y se queda con el último componente tras `::`. Acepta nombres crudos de `typeid` o ya persistidos. |
-| `std::string nombreSimpleTipo(const std::type_info & tipo)` | Devuelve el nombre simple del tipo descrito por `type_info`, aplicando `nombreSimpleTipo` a su `name()`. |
+| `const std::string & nombreSimpleTipo(const std::type_info & tipo)` | Devuelve el nombre simple del tipo descrito por `type_info`, igual al que da `nombreSimpleTipo` sobre su `name()`. Lo calcula una sola vez por tipo y lo guarda en una caché global segura entre hilos; las consultas siguientes devuelven una referencia al nombre guardado, válida durante toda la ejecución, sin desenredar ni copiar. |
 
 ## [`Herramientas/TypeUtils.cpp`](../../FunshiEngineGL/src/Herramientas/TypeUtils.cpp)
+
+### `struct (anónimo)::CacheNombresTipo`
+
+Caché global de nombres simples de tipo: un `std::shared_mutex` y un mapa del nombre crudo de `typeid()` al nombre simple. No se destruye nunca, así que puede consultarse durante el cierre del programa.
+
+### `struct (anónimo)::EntradaAtajoNombre`
+
+Entrada del atajo por hilo de `nombreSimpleTipo`: la dirección del `type_info`, el nombre crudo guardado en la caché global y el nombre simple. El atajo es un arreglo `thread_local` de 64 entradas indexado por la dirección del `type_info`; cada acierto se confirma comparando el nombre crudo.
 
 ### Funciones libres e internas
 
 | Función | Descripción |
 |---|---|
 | `void quitarPrefijoClassKey(std::string & nombre)` | Quita del inicio del nombre el primer prefijo de class-key que encuentre (`class `, `struct `, `union ` o `enum `), modificando la cadena recibida. |
+| `CacheNombresTipo & cacheNombresTipo()` | Devuelve la caché global de nombres de tipo, creada en el primer uso y nunca destruida. |
+| `const std::pair<const std::string,std::string> & buscarOCalcularNombre(const std::type_info & tipo)` | Busca el tipo en la caché global por su nombre crudo con un bloqueo de lectura; si no está, calcula su nombre simple y lo inserta con un bloqueo de escritura. Devuelve la entrada (nombre crudo, nombre simple), cuyas referencias son estables. |

@@ -366,13 +366,18 @@ Abstract base collision component. Owns its Bullet shape, created only once on d
 | `void olvidarContacto(const Collider * otro)` | Removes `otro` from the contact list, for example when it leaves the physics world. |
 | `std::size_t cantidadContactos() const` | Returns the number of colliders in contact. |
 | `Collider * contactoEnIndice(std::size_t indice) const` | Returns the contacting collider at position `indice`, or `nullptr` if it is out of range. |
-| `Transform getGlobalTransform() const` | Returns by value the collider's global transform: the owner's global matrix multiplied by the local transform; without an owner it uses the parent's transform and, with neither, returns a copy of the local transform. |
+| `Transform getGlobalTransform() const` | Returns by value the collider's global transform: the owner's global matrix multiplied by the local transform; without an owner it uses the parent's transform and, with neither, returns a copy of the local transform. The owner's global transform is requested on every query; the composition goes through `componerConPadre`, which reuses the result if nothing changed. |
+| `Transform componerConPadre(int camino,Transform * padre) const` | Composes `padre` with the local transform and decomposes the matrix onto a new `Transform` (if it is not finite, the default value remains). If the path and the 10 values of the parent and of the local transform are, bit for bit, those of the previous query, it returns the stored copy without recomputing. |
 | `btCollisionShape * getCollisionShape()` | Returns the Bullet shape (non-owning), creating it with `createCollisionShape` the first time; if the derived class returns `nullptr`, it uses a `btSphereShape` of the current radius. The shape lives as long as the collider exists or until it is invalidated. |
 | `void invalidateCollisionShape()` | Destroys the cached Bullet shape so that it is rebuilt on the next `getCollisionShape`; whoever has a rigid body with that shape must rebuild it. |
 | `virtual void dibujarCollider(const float color[4]) = 0` | Pure virtual method: each derived class draws its wireframe with the given RGBA color, or the default green if null. |
 | `virtual bool soloEstatico() const` | Returns whether the shape only supports a static body (the `RigidBody` simulates it with mass 0); in the base class it returns `false`. |
 | `virtual bool isCollision(Collider * other)` | Returns `true` if the distance between the global positions of both colliders is less than the sum of their radii; returns `false` if `other` is null. |
 | `~Collider() = default` | Default virtual destructor, defined in the `.cpp` to destroy the wireframe line batch, the Bullet shape and the local transform. |
+
+#### `struct Collider::MemoTransformGlobal`
+
+Last global transform composed by the collider: whether it is valid, the path used (owner or parent transform), the 10 values of the parent and of the local transform in that computation, and the result.
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +386,7 @@ Abstract base collision component. Owns its Bullet shape, created only once on d
 | Function | Description |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | Returns `v` clamped to the range 0 to 1, or `defecto` if `v` is not finite. |
+| `void capturarTransform10(Transform * t,float out[10])` | Copies into `out` the 10 values read by `buildMatrixFromTransform`: translation (3), rotation as angle and axis (4) and scale (3). |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 

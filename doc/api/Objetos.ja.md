@@ -366,13 +366,18 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | `void olvidarContacto(const Collider * otro)` | 例えば物理ワールドから出たときなどに、`otro` を接触のリストから取り除く。 |
 | `std::size_t cantidadContactos() const` | 接触中のコライダーの数を返す。 |
 | `Collider * contactoEnIndice(std::size_t indice) const` | 位置 `indice` にある接触中のコライダーを返す。範囲外の場合は `nullptr` を返す。 |
-| `Transform getGlobalTransform() const` | コライダーのグローバルな transform を値で返す。所有者のグローバル行列にローカル transform を掛けたものであり、所有者がない場合は親の transform を使い、どちらもない場合はローカル transform のコピーを返す。 |
+| `Transform getGlobalTransform() const` | コライダーのグローバルな transform を値で返す。所有者のグローバル行列にローカル transform を掛けたものであり、所有者がない場合は親の transform を使い、どちらもない場合はローカル transform のコピーを返す。所有者のグローバル transform は毎回要求し、合成は `componerConPadre` を通るため、何も変わっていなければ結果を再利用する。 |
+| `Transform componerConPadre(int camino,Transform * padre) const` | `padre` とローカル transform を合成し、行列を新しい `Transform` に分解する（有限でない場合は既定値のまま）。経路と、親およびローカルの 10 個の値が前回の問い合わせとビット単位で同じなら、再計算せずに保存済みのコピーを返す。 |
 | `btCollisionShape * getCollisionShape()` | Bullet の形状（非所有）を返す。初回は `createCollisionShape` で作成し、派生クラスが `nullptr` を返した場合は現在の半径の `btSphereShape` を使う。形状はコライダーが存在する間、または無効化されるまで存続する。 |
 | `void invalidateCollisionShape()` | キャッシュされた Bullet の形状を破棄し、次の `getCollisionShape` で再構築されるようにする。その形状を持つ剛体を保持する側は、剛体を再構築する必要がある。 |
 | `virtual void dibujarCollider(const float color[4]) = 0` | 純粋仮想メソッド。各派生クラスが、指定した RGBA カラー（null の場合はデフォルトの緑）でワイヤーフレームを描画する。 |
 | `virtual bool soloEstatico() const` | 形状が静的ボディのみを許容するか（`RigidBody` は質量 0 でシミュレートする）を返す。基本実装では `false` を返す。 |
 | `virtual bool isCollision(Collider * other)` | 両コライダーのグローバル位置間の距離が半径の和より小さい場合に `true` を返す。`other` が null の場合は `false` を返す。 |
 | `~Collider() = default` | デフォルトの仮想デストラクター。ワイヤーフレームのラインバッチ、Bullet の形状、ローカル transform を破棄するために `.cpp` で定義されている。 |
+
+#### `struct Collider::MemoTransformGlobal`
+
+コライダーが最後に合成したグローバル transform。有効かどうか、使用した経路（所有者または親の transform）、その計算における親とローカル transform の 10 個の値、および結果を持つ。
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +386,7 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | 関数 | 説明 |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | 0 から 1 の範囲に制限した `v` を返す。`v` が有限でない場合は `defecto` を返す。 |
+| `void capturarTransform10(Transform * t,float out[10])` | `buildMatrixFromTransform` が読む 10 個の値（平行移動 3、角度と軸による回転 4、スケール 3）を `out` にコピーする。 |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 
