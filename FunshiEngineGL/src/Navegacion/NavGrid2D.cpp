@@ -25,7 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <queue>
+#include <functional>
 #include <string>
 
 namespace {
@@ -272,9 +272,12 @@ int NavGrid2D::buscarCamino(float ax, float ay, float az,
     }
 
     constexpr float kInf = std::numeric_limits<float>::infinity();
-    std::vector<float> gScore(static_cast<std::size_t>(n), kInf);
-    std::vector<int> padre(static_cast<std::size_t>(n), -1);
-    std::vector<std::uint8_t> cerrado(static_cast<std::size_t>(n), 0);
+    std::vector<float>& gScore = gScoreBusqueda_;
+    std::vector<int>& padre = padreBusqueda_;
+    std::vector<std::uint8_t>& cerrado = cerradoBusqueda_;
+    gScore.assign(static_cast<std::size_t>(n), kInf);
+    padre.assign(static_cast<std::size_t>(n), -1);
+    cerrado.assign(static_cast<std::size_t>(n), 0);
 
     auto heuristica = [&](int x, int z) -> float {
         const float dx = static_cast<float>(std::abs(x - gx));
@@ -284,14 +287,17 @@ int NavGrid2D::buscarCamino(float ax, float ay, float az,
         return mx + 0.41421356f * mn;
     };
 
-    struct NodoPQ {
-        float f;
-        int id;
-        bool operator>(const NodoPQ& o) const noexcept { return f > o.f; }
+    // Cola de prioridad sobre un vector reutilizado: push_heap/pop_heap con
+    // std::greater, las mismas operaciones que hace std::priority_queue.
+    std::vector<NodoAbierto>& abierta = abiertaBusqueda_;
+    abierta.clear();
+    const std::greater<NodoAbierto> menorF;
+    auto empujar = [&abierta, &menorF](NodoAbierto nodo) {
+        abierta.push_back(nodo);
+        std::push_heap(abierta.begin(), abierta.end(), menorF);
     };
-    std::priority_queue<NodoPQ, std::vector<NodoPQ>, std::greater<NodoPQ>> abierta;
     gScore[static_cast<std::size_t>(inicio)] = 0.0f;
-    abierta.push({heuristica(sx, sz), inicio});
+    empujar({heuristica(sx, sz), inicio});
 
     static constexpr int kVec[8][2] = {
         {1, 0}, {-1, 0}, {0, 1}, {0, -1},
@@ -307,8 +313,9 @@ int NavGrid2D::buscarCamino(float ax, float ay, float az,
     float mejorH = heuristica(sx, sz);
 
     while (!abierta.empty()) {
-        const NodoPQ cur = abierta.top();
-        abierta.pop();
+        std::pop_heap(abierta.begin(), abierta.end(), menorF);
+        const NodoAbierto cur = abierta.back();
+        abierta.pop_back();
         const int u = cur.id;
         if (cerrado[static_cast<std::size_t>(u)]) continue;
         cerrado[static_cast<std::size_t>(u)] = 1;
@@ -341,13 +348,14 @@ int NavGrid2D::buscarCamino(float ax, float ay, float az,
             if (tentG < gScore[static_cast<std::size_t>(v)]) {
                 gScore[static_cast<std::size_t>(v)] = tentG;
                 padre[static_cast<std::size_t>(v)] = u;
-                abierta.push({tentG + heuristica(vx, vz), v});
+                empujar({tentG + heuristica(vx, vz), v});
             }
         }
     }
 
     const int destinoFinal = hallado ? meta : mejorCercano;
-    std::vector<std::pair<int, int>> rutaCeldas;
+    std::vector<std::pair<int, int>>& rutaCeldas = rutaCeldasBusqueda_;
+    rutaCeldas.clear();
     for (int cur = destinoFinal; cur != -1; cur = padre[static_cast<std::size_t>(cur)]) {
         rutaCeldas.push_back({cur % ancho_, cur / ancho_});
         if (cur == inicio) break;
@@ -356,7 +364,8 @@ int NavGrid2D::buscarCamino(float ax, float ay, float az,
     if (rutaCeldas.empty()) return 0;
 
     // Suavizado por linea de vista sobre la rejilla (string pulling)
-    std::vector<std::pair<int, int>> suavizada;
+    std::vector<std::pair<int, int>>& suavizada = suavizadaBusqueda_;
+    suavizada.clear();
     suavizada.push_back(rutaCeldas.front());
     std::size_t ancla = 0;
     while (ancla + 1 < rutaCeldas.size()) {
