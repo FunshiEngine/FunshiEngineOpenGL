@@ -178,6 +178,45 @@ void jerarquiaConMuchasFilas() {
     arbol.setFiltro("");
     cuadros.cuadro(dibujar);
     CHECK(nombresDe(arbol.ordenVisible()) == esperado, "sin filtro vuelven todas las filas");
+
+    // Arrastrar "Objeto 3" y soltarlo sobre "Objeto 250": durante el
+    // arrastre la ventana se desplaza y la fila de origen queda lejos.
+    auto yDe = [&](GameObject* objeto, float desplazamiento) {
+        std::size_t i = 0;
+        while (i < arbol.ordenVisible().size() && arbol.ordenVisible()[i] != objeto) ++i;
+        return inicioFilas + static_cast<float>(i) * paso + paso * 0.5f - desplazamiento;
+    };
+    const float yOrigen = yDe(objetos[3], 0.0f);
+    cuadros.cuadro(dibujar, 0.0f, ImVec2(200.0f, yOrigen), false);
+    cuadros.cuadro(dibujar, 0.0f, ImVec2(200.0f, yOrigen), true);
+    cuadros.cuadro(dibujar, 0.0f, ImVec2(200.0f, yOrigen + 12.0f), true);
+    cuadros.cuadro(dibujar, 0.0f, ImVec2(200.0f, yOrigen + 24.0f), true);
+    CHECK(ImGui::GetDragDropPayload() != nullptr, "arrastrar una fila inicia el arrastre");
+    const float lejos = yDe(objetos[250], 0.0f) - 150.0f;
+    const float yDestino = yDe(objetos[250], lejos);
+    for (int i = 0; i < 3; ++i) cuadros.cuadro(dibujar, lejos, ImVec2(200.0f, yDestino), true);
+    CHECK(ImGui::GetDragDropPayload() != nullptr,
+          "el arrastre sigue con la fila de origen fuera de la ventana");
+    cuadros.cuadro(dibujar, lejos, ImVec2(200.0f, yDestino), false);
+    cuadros.cuadro(dibujar, lejos, ImVec2(200.0f, yDestino), false);
+    CHECK(objetos[3]->getParentEntity() == objetos[250],
+          "soltar sobre una fila lejana reparenta el objeto arrastrado");
+
+    // Menu contextual de una fila: sigue abierto aunque la ventana se
+    // desplace y la fila quede fuera de vista.
+    const float yMenu = yDe(objetos[5], 0.0f);
+    ImGuiIO& io = ImGui::GetIO();
+    cuadros.cuadro(dibujar, 0.0f, ImVec2(200.0f, yMenu), false);
+    io.AddMouseButtonEvent(ImGuiMouseButton_Right, true);
+    cuadros.cuadro(dibujar, 0.0f, ImVec2(200.0f, yMenu), false);
+    io.AddMouseButtonEvent(ImGuiMouseButton_Right, false);
+    cuadros.cuadro(dibujar, 0.0f, ImVec2(200.0f, yMenu), false);
+    cuadros.cuadro(dibujar, 0.0f, ImVec2(200.0f, yMenu), false);
+    CHECK(ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel),
+          "el clic derecho abre el menu contextual de la fila");
+    for (int i = 0; i < 3; ++i) cuadros.cuadro(dibujar, lejos, ImVec2(-1.0f, -1.0f), false);
+    CHECK(ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel),
+          "el menu contextual sigue abierto con la fila fuera de la ventana");
 }
 
 void consolaConMuchasLineas() {
