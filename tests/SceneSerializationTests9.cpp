@@ -714,6 +714,7 @@ int main() {
     vistaPlanaConMuchosHermanos();
     identidadDeObjetosEnLaEscena();
     listasLargasDelEditor();
+    snapshotDePlayConBytesFijos();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

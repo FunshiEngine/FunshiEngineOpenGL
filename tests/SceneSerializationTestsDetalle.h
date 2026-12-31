@@ -286,5 +286,6 @@ void getComponentPorBaseYOrdenDeInsercion();
 void vistaPlanaConMuchosHermanos();
 void identidadDeObjetosEnLaEscena();
 void listasLargasDelEditor();
+void snapshotDePlayConBytesFijos();
 
 #endif
