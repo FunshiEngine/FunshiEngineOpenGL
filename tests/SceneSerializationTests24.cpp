@@ -241,9 +241,16 @@ void snapshotDePlayConBytesFijos() {
     const std::map<std::string, std::string> bytes = primero.leer();
     CHECK(GameScene::validarIndiceSnapshot(primero.indice, primero.binarios),
           "el snapshot escrito pasa la validacion del indice");
+    // En Windows el indice en disco usa fin de linea CRLF; se compara sin '\r'.
     const auto itIndice = bytes.find("SceneBBDDObjetos.txt");
+    std::string indiceSinCr;
+    if (itIndice != bytes.end()) {
+        for (char c : itIndice->second) {
+            if (c != '\r') indiceSinCr.push_back(c);
+        }
+    }
     CHECK(itIndice != bytes.end() &&
-              itIndice->second.rfind("# FUNSHI_SCENE_VERSION 2\nObjectN0.db\n=>\n", 0) == 0,
+              indiceSinCr.rfind("# FUNSHI_SCENE_VERSION 2\nObjectN0.db\n=>\n", 0) == 0,
           "el indice empieza con la version y la raiz");
     std::size_t objetosFob2 = 0;
     for (const auto& [ruta, contenido] : bytes) {
