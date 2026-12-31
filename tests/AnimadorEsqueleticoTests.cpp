@@ -21,6 +21,7 @@
 // AnimadorEsqueletico (crossfade, serializacion FAS1), CatalogoComponentes,
 // MotorInspeccion, shaders con skinning y API de scripts v16.
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -411,6 +412,177 @@ void probarRootMotionMascaraHuesosYApiV18() {
           "API v18 esqueletoTransformHueso devuelve posicion y cuaternion mundial");
 }
 
+
+unsigned semillaEsqueleto = 99u;
+float azarEsq() {
+    semillaEsqueleto = semillaEsqueleto * 1664525u + 1013904223u;
+    return static_cast<float>(semillaEsqueleto >> 8) / 16777216.0f;
+}
+
+std::string nombreHuesoGrande(int i) {
+    return "mixamorig:HuesoDePrueba_" + std::to_string(i);
+}
+
+// Esqueleto de `numHuesos` huesos con nombres largos, jerarquia al azar y tres
+// clips con claves de distinta cantidad, tiempos repetidos, un canal con
+// claves desordenadas, un canal repetido y nodos sin canal.
+DatosEsqueleto crearEsqueletoGrande(int numHuesos, unsigned semilla) {
+    semillaEsqueleto = semilla;
+    DatosEsqueleto esq;
+    esq.inversaRaizGlobal = glm::translate(glm::mat4(1.0f), glm::vec3(0.1f, 0.0f, 0.0f));
+    NodoEsqueleto raiz;
+    raiz.nombre = "RootNode";
+    esq.nodos.push_back(raiz);
+    for (int i = 0; i < numHuesos; ++i) {
+        const std::string nombre = nombreHuesoGrande(i);
+        esq.huesos.push_back(
+            {nombre, glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -0.1f * i, 0.0f))});
+        esq.mapaHuesos[nombre] = i;
+        NodoEsqueleto n;
+        n.nombre = nombre;
+        n.indiceHueso = i;
+        n.indicePadre = i == 0 ? 0 : 1 + static_cast<int>(azarEsq() * static_cast<float>(i));
+        n.transformLocal = glm::translate(glm::mat4(1.0f), glm::vec3(azarEsq(), 0.2f, 0.0f)) *
+                           glm::mat4_cast(glm::normalize(glm::quat(1.0f, azarEsq(), 0.0f, azarEsq())));
+        esq.nodos.push_back(n);
+    }
+    const char* nombresClip[] = {"Idle", "Correr", "Saltar"};
+    for (int c = 0; c < 3; ++c) {
+        ClipEsqueletico clip;
+        clip.nombre = nombresClip[c];
+        clip.duracionTicks = 30.0f;
+        clip.ticksPorSegundo = c == 2 ? 24.0f : 30.0f;
+        for (int i = 0; i < numHuesos; ++i) {
+            if (azarEsq() < 0.1f) continue;  // nodo sin canal en este clip
+            CanalHueso ch;
+            ch.nombreNodo = nombreHuesoGrande(i);
+            const int claves = 1 + static_cast<int>(azarEsq() * 40.0f);
+            float t = 0.0f;
+            for (int k = 0; k < claves; ++k) {
+                if (azarEsq() > 0.2f) t += 30.0f / static_cast<float>(claves);
+                const glm::vec3 v(azarEsq(), azarEsq(), azarEsq());
+                ch.posiciones.push_back({t, v});
+                if (k % 3 != 2)
+                    ch.rotaciones.push_back(
+                        {t, glm::normalize(glm::quat(1.0f, v.x, v.y, v.z))});
+                if (k % 4 == 0) ch.escalas.push_back({t, glm::vec3(1.0f) + v * 0.1f});
+            }
+            if (i == 5 && ch.posiciones.size() > 3) {
+                std::swap(ch.posiciones[1].tiempo, ch.posiciones[ch.posiciones.size() - 2].tiempo);
+                std::swap(ch.rotaciones.front().tiempo, ch.rotaciones.back().tiempo);
+            }
+            clip.canales.push_back(ch);
+        }
+        if (!clip.canales.empty()) {
+            CanalHueso repetido = clip.canales.front();
+            for (ClaveVec3& k : repetido.posiciones) k.valor *= 2.0f;
+            clip.canales.push_back(repetido);
+        }
+        esq.clips.push_back(clip);
+    }
+    return esq;
+}
+
+bool mismasMatrices(const std::vector<glm::mat4>& a, const std::vector<glm::mat4>& b) {
+    return a.size() == b.size() &&
+           (a.empty() || std::memcmp(a.data(), b.data(), a.size() * sizeof(glm::mat4)) == 0);
+}
+
+// Pose que debe dejar el animador sin blend activo: la del evaluador sobre el
+// clip y el tiempo actuales, con los huesos ocultos (y sus descendientes)
+// colapsados en su pivote.
+void poseEsperada(const DatosEsqueleto& esq, const AnimadorEsqueletico& anim,
+                  std::vector<glm::mat4>& camara, std::vector<glm::mat4>& completas,
+                  std::vector<glm::mat4>& globales) {
+    int idx = -1;
+    if (!esq.clips.empty()) {
+        idx = anim.clipActivo().empty() ? 0 : esq.buscarClip(anim.clipActivo());
+        if (idx < 0) idx = 0;
+    }
+    EvaluadorEsqueleto::evaluarPose(esq, idx, anim.tiempoActual(), anim.bucle(), completas,
+                                    &globales, anim.ignorarRootMotion());
+    camara = completas;
+    if (anim.huesosOcultos().empty()) return;
+    std::vector<bool> oculto(esq.nodos.size(), false);
+    for (std::size_t i = 0; i < esq.nodos.size(); ++i) {
+        const NodoEsqueleto& n = esq.nodos[i];
+        const bool padre = n.indicePadre >= 0 && static_cast<std::size_t>(n.indicePadre) < i &&
+                           oculto[static_cast<std::size_t>(n.indicePadre)];
+        oculto[i] = padre || std::find(anim.huesosOcultos().begin(), anim.huesosOcultos().end(),
+                                       n.nombre) != anim.huesosOcultos().end();
+        if (oculto[i] && n.indiceHueso >= 0 &&
+            static_cast<std::size_t>(n.indiceHueso) < camara.size()) {
+            glm::mat4 c(0.0f);
+            c[3] = glm::vec4(glm::vec3(globales[static_cast<std::size_t>(n.indiceHueso)][3]), 1.0f);
+            camara[static_cast<std::size_t>(n.indiceHueso)] = c;
+        }
+    }
+}
+
+// Compara la pose del animador con la esperada: matrices de camara, de
+// sombras y la matriz de un hueso pedida por nombre.
+bool poseCoincide(const DatosEsqueleto& esq, const AnimadorEsqueletico& anim) {
+    std::vector<glm::mat4> camara, completas, globales;
+    poseEsperada(esq, anim, camara, completas, globales);
+    const std::vector<glm::mat4>& sombras =
+        anim.ocultarHuesosEnSombras() ? camara : completas;
+    if (!mismasMatrices(anim.matricesHuesos(), camara) ||
+        !mismasMatrices(anim.matricesHuesosSombras(), sombras))
+        return false;
+    for (const auto& kv : esq.mapaHuesos) {
+        glm::mat4 m(0.0f);
+        if (!anim.obtenerMatrizHueso(kv.first, m) ||
+            std::memcmp(&m, &globales[static_cast<std::size_t>(kv.second)], sizeof(m)) != 0)
+            return false;
+    }
+    return true;
+}
+
+// Animador de 65 huesos a lo largo de varios cuadros: clips en bucle y sin
+// bucle, root motion, huesos ocultos que cambian, crossfade y cambio de
+// esqueleto. Cada cuadro sin blend coincide al bit con el evaluador.
+void probarAnimadorGrandeContraEvaluador() {
+    const DatosEsqueleto esqA = crearEsqueletoGrande(65, 11u);
+    const DatosEsqueleto esqB = crearEsqueletoGrande(40, 23u);
+    AnimadorEsqueletico anim;
+    int cuadros = 0;
+    int discrepancias = 0;
+    auto correr = [&](const DatosEsqueleto& esq, int n, float dt) {
+        for (int i = 0; i < n; ++i) {
+            anim.evaluar(esq, dt);
+            ++cuadros;
+            if (!poseCoincide(esq, anim)) ++discrepancias;
+        }
+    };
+    anim.setClipActivo("Correr");
+    correr(esqA, 40, 1.0f / 30.0f);
+    anim.setIgnorarRootMotion(true);
+    correr(esqA, 10, 1.0f / 60.0f);
+    anim.setHuesosOcultos(nombreHuesoGrande(7) + "," + nombreHuesoGrande(30));
+    correr(esqA, 10, 1.0f / 60.0f);
+    anim.setOcultarHuesosEnSombras(true);
+    correr(esqA, 5, 1.0f / 60.0f);
+    anim.setHuesosOcultos(nombreHuesoGrande(2));
+    correr(esqA, 5, 1.0f / 60.0f);
+    anim.setClipActivo("NoExiste");
+    correr(esqA, 3, 0.1f);
+    anim.setClipActivo("");
+    correr(esqA, 3, 0.1f);
+    anim.reproducirClip("Saltar", 0.25f, false);
+    for (int i = 0; i < 10; ++i) anim.evaluar(esqA, 1.0f / 30.0f);
+    correr(esqA, 60, 1.0f / 30.0f);
+    CHECK(!anim.reproduciendo(), "el clip sin bucle termina");
+    anim.reproducirClip("Idle", 0.0f, true);
+    correr(esqB, 8, 1.0f / 30.0f);
+    anim.setHuesosOcultos(std::vector<std::string>{});
+    correr(esqB, 4, 1.0f / 30.0f);
+    correr(esqA, 4, 1.0f / 30.0f);
+    anim.setIgnorarRootMotion(false);
+    correr(esqA, 4, 0.5f);
+    CHECK(cuadros > 150 && discrepancias == 0,
+          "el animador de 65 huesos coincide al bit con el evaluador cuadro a cuadro");
+}
+
 }  // namespace
 
 // Animacion fuera de camara: cuanto tiempo evalua el animador segun el modo.
@@ -534,6 +706,7 @@ int main() {
     probarCatalogoInspeccionScriptsYShaders();
     probarRootMotionMascaraHuesosYApiV18();
     probarReutilizacionEntreEsqueletos();
+    probarAnimadorGrandeContraEvaluador();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
