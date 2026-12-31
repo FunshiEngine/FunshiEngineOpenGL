@@ -18,6 +18,7 @@
 */
 #include "EditorController.h"
 
+#include "../Registro/RecorridoComponentes.h"
 #include "../Registro/SceneRegistry.h"
 #include "../../Fisicas/PhysicsEngine.h"
 #include "../../Objetos/ClonadorObjetos.h"
@@ -333,14 +334,11 @@ void EditorController::refreshRigidBody(GameObject* object) {
 
 void EditorController::sincronizarTerrenos(ListaDE<GameObject*>* objetos) {
     if (!objetos || objetos->isEmpty() || !physics) return;
-    auto* pos = objetos->first();
-    while (pos != nullptr) {
-        GameObject* objeto = pos->getElement();
-        pos = (pos == objetos->last()) ? nullptr : objetos->next(pos);
-        if (!objeto) continue;
-        auto* collider = objeto->getComponent<TerrenoCollider>();
+    // Con la vista plana de la escena se recorre su vista de TerrenoCollider.
+    recorrerConComponente<TerrenoCollider>(objetos, scene, [&](GameObject* objeto,
+                                                               TerrenoCollider* collider) {
         RigidBody* body = objeto->getComponent<RigidBody>();
-        if (!collider || !body || !body->getRigidBody()) continue;
+        if (!body || !body->getRigidBody()) return;
         switch (collider->sincronizar()) {
             case TerrenoCollider::Sincronizacion::AlDia:
                 break;
@@ -355,7 +353,7 @@ void EditorController::sincronizarTerrenos(ListaDE<GameObject*>* objetos) {
                 refreshRigidBody(objeto);
                 break;
         }
-    }
+    });
 }
 
 void EditorController::sincronizarTilemaps(ListaDE<GameObject*>* objetos) {

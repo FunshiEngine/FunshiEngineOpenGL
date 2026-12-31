@@ -19,6 +19,7 @@
 #include "SceneRendererDetalle.h"
 
 #include "../../Objetos/Componentes/Terreno/Terreno.h"
+#include "../../Scenes/Registro/RecorridoComponentes.h"
 
 void SceneRenderer::dibujarTerrenos(const FrameContext& ctx, const float view[16],
                                     const float projection[16]) {
@@ -26,18 +27,13 @@ void SceneRenderer::dibujarTerrenos(const FrameContext& ctx, const float view[16
     ListaDE<GameObject*>* gameObjects = ctx.gameObjects;
     if (!gameObjects || gameObjects->isEmpty() || !meshRenderer_) return;
 
-    Position<GameObject*>* pos = gameObjects->first();
-    while (pos && pos->getElement()) {
-        GameObject* object = pos->getElement();
-        const Terreno* terreno =
-            object->estaActivoEnJerarquia() ? object->getComponent<Terreno>() : nullptr;
-        if (terreno && terreno->tieneDatos()) {
-            if (Transform* transform = object->getGlobalTransform()) {
-                float modelo[16];
-                buildMatrixFromTransform(transform, modelo);
-                terrenoRenderer_.dibujar(*terreno, modelo, view, projection, *meshRenderer_);
-            }
+    recorrerConComponente<Terreno>(gameObjects, ctx.registro, [&](GameObject* object,
+                                                                 Terreno* terreno) {
+        if (!object->estaActivoEnJerarquia() || !terreno->tieneDatos()) return;
+        if (Transform* transform = object->getGlobalTransform()) {
+            float modelo[16];
+            buildMatrixFromTransform(transform, modelo);
+            terrenoRenderer_.dibujar(*terreno, modelo, view, projection, *meshRenderer_);
         }
-        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
-    }
+    });
 }

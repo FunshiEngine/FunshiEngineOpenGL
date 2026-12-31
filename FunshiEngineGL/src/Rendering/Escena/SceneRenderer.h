@@ -42,6 +42,7 @@
 // Clases de otras capas que la pasada de render necesita (solo data CPU).
 class GameObject;
 class CameraComponent;
+class SceneRegistry;
 class RenderTarget;
 class TextureManager;
 class IResolutorMateriales;
@@ -106,6 +107,11 @@ class AssetManager;
 
     struct FrameContext {
         ListaDE<GameObject*>* gameObjects = nullptr;
+        // Opcional: registro dueno de gameObjects (su vista plana). Con el, las
+        // pasadas que buscan los objetos de un tipo (terrenos, tilemaps,
+        // sprites, canvas) recorren sus vistas por tipo en lugar de la lista
+        // entera; con una lista suelta la recorren a ella.
+        SceneRegistry* registro = nullptr;
         const Apariencia* apariencia = nullptr;
         ::AssetManager* assetManager = nullptr;
         float deltaTime = 0.0f;

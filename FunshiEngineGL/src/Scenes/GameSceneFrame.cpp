@@ -116,6 +116,7 @@ void GameScene::gameScene() {
 
     SceneRenderer::FrameContext ctx;
     ctx.gameObjects = getGameObjectsScene();
+    ctx.registro = sceneRegistry.get();
     ctx.apariencia = &apariencia;
     ctx.deltaTime = (start && !simulacionPausada)
                         ? (deltaTime * MotorScript::obtenerEscalaTiempo())
