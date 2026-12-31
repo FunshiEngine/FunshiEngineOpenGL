@@ -22,6 +22,7 @@
 // de una definicion que solo existe en el motor, el script queda con un
 // simbolo sin resolver y la carga falla aca, igual que en el editor.
 #include "ScriptsRuntimeTestsDetalle.h"
+#include "../FunshiEngineGL/src/Behaviour/Backends/CacheArtefactosCpp.h"
 #include "../FunshiEngineGL/src/Behaviour/ManifiestoScriptsPrecompilados.h"
 #include <thread>
 
@@ -356,8 +357,8 @@ void probarHotReloadVersionadoYConcurrencia(const fs::path& dir) {
     ScriptRuntime::descargar(ciclo, nullptr);
 }
 
-// Dos cargas sucesivas de un script cuyo header local se edita entre ellas:
-// en cada carga se consulta la cache (tieneArtefactoVigente) y se compilan y
+// Cargas sucesivas de un script cuyo header local se edita entre ellas: en
+// cada carga se consulta la cache (tieneArtefactoVigente) y se compilan y
 // cargan dos instancias del mismo fuente, como al dar Play. La segunda carga
 // tiene que ver el header nuevo, recompilar y ejecutar el codigo nuevo.
 void probarRecompilacionEntreCargas(const fs::path& dir) {
@@ -402,8 +403,11 @@ void probarRecompilacionEntreCargas(const fs::path& dir) {
         int valorA = -1;
         int valorB = -1;
     };
-    // Una carga: consulta la cache y compila y carga dos instancias.
+    // Una carga: con una sesion del memo de huellas abierta, como la de
+    // CompiladorScriptsEscena, consulta la cache y compila y carga dos
+    // instancias.
     auto cargar = [&]() {
+        const CacheArtefactosCpp::SesionHuellas sesion;
         Carga r;
         r.vigenteAntes =
             ScriptRuntime::tieneArtefactoVigente(fuente, "ScriptEntreCargas");
