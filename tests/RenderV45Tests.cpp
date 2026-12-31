@@ -468,6 +468,7 @@ int main() {
     testBanderasTexturaPorDibujo();
     testAvisoLimiteSombrasSoloAlCambiar();
     testSombrasInstanciadasEntreCuadros();
+    testVistasPreviasDeCamarasQuePintan();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

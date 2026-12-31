@@ -24,11 +24,15 @@
 //   - PasadaSombras: el aviso del limite de proyectores sale solo cuando
 //     cambia la cantidad de luces que quedan fuera, y las piezas instanciadas
 //     se dibujan igual en cada cara y en cada cuadro.
+//   - SceneRenderer: las camaras con "Vista previa" dibujan su vista previa en
+//     un objetivo propio ademas de la pasada principal.
 
 #include "RenderV45TestsDetalle.h"
 
 #include "../FunshiEngineGL/src/Assets/Imagenes/Image.h"
 #include "../FunshiEngineGL/src/Assets/Imagenes/TextureManager.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Escena/CameraComponent.h"
+#include "../FunshiEngineGL/src/Rendering/Escena/SceneRenderer.h"
 
 #include <sstream>
 
@@ -298,4 +302,73 @@ void testSombrasInstanciadasEntreCuadros() {
           "al volver las tres piezas se dibujan como en el primer cuadro");
 
     ConfigRendimiento::actual() = cfgOriginal;
+}
+
+// Una camara con "Vista previa" (pintar) dibuja la escena en su propio
+// objetivo antes de la pasada principal, y el renderer lo deja listo para la
+// ventana de la vista previa.
+void testVistasPreviasDeCamarasQuePintan() {
+    BackendV45Falso backend;
+    Rendering::GestorShaders gestor(backend);
+    SceneRenderer renderer(backend);
+    renderer.setGestorShaders(&gestor);
+    AssetManager assets;
+
+    // Camara del ojo (fuera de la lista, como la del editor).
+    auto ojo = GameObjectFactory::createSimpleObject(nullptr, "Ojo");
+    ojo->getComponent<Transform>()->setTranslatef(0.0f, 0.0f, 5.0f);
+    auto camOjo = std::make_unique<CameraComponent>();
+    CameraComponent* pOjo = camOjo.get();
+    pOjo->setUp(ojo.get());
+    ojo->addComponent(std::move(camOjo));
+
+    // Un triangulo delante de las dos camaras y una camara que pinta.
+    auto pieza = GameObjectFactory::createSimpleObject(nullptr, "Pieza");
+    auto mod = std::make_unique<Model>();
+    mod->asignarMallaDinamica(crearTrianguloConNormales(1.0f, 0u));
+    pieza->addComponent(std::move(mod));
+    auto vigia = GameObjectFactory::createSimpleObject(nullptr, "Vigia");
+    vigia->getComponent<Transform>()->setTranslatef(0.0f, 0.0f, 6.0f);
+    auto camVigia = std::make_unique<CameraComponent>();
+    camVigia->setPintar(true);
+    vigia->addComponent(std::move(camVigia));
+
+    ListaDE<GameObject*> objetos;
+    objetos.addLast(pieza.get());
+    objetos.addLast(vigia.get());
+
+    SceneRenderer::FrameContext ctx;
+    ctx.gameObjects = &objetos;
+    ctx.assetManager = &assets;
+    ctx.deltaTime = 1.0f / 60.0f;
+    ctx.framebufferWidth = 64;
+    ctx.framebufferHeight = 64;
+    ctx.mostrarGrilla = false;
+    ctx.mostrarVisualesDepuracion = false;
+
+    Rendering::Estadisticas::global().reiniciar();
+    const int dibujosAntes = backend.mallasDibujadas;
+    const int enlacesAntes = backend.objetivosEnlazados;
+    renderer.render(ctx, ojo.get(), pOjo);
+    Rendering::Estadisticas::global().cerrarCuadro(1.0f);
+    const int dibujosEditor = backend.mallasDibujadas - dibujosAntes;
+    const auto statsEditor = Rendering::Estadisticas::global().ultimo();
+    CHECK(renderer.viewportTargets().size() == 1u && renderer.viewportObjects().size() == 1u &&
+              renderer.viewportObjects()[0] == vigia.get(),
+          "la camara que pinta deja su vista previa lista para la ventana");
+    CHECK(backend.objetivosEnlazados - enlacesAntes >= 1,
+          "la vista previa se dibuja en su propio objetivo");
+    CHECK(dibujosEditor == 2 && statsEditor.objetosDibujados == 2u,
+          "la pieza se dibuja en la vista previa y en la pasada principal");
+
+    // Sin camaras que pinten no hay vistas previas.
+    vigia->getComponent<CameraComponent>()->setPintar(false);
+    const int dibujosSinPintar = backend.mallasDibujadas;
+    renderer.render(ctx, ojo.get(), pOjo);
+    CHECK(renderer.viewportTargets().empty() && renderer.viewportObjects().empty(),
+          "sin camaras que pinten no quedan vistas previas");
+    CHECK(backend.mallasDibujadas - dibujosSinPintar == 1,
+          "sin vistas previas la pieza se dibuja solo en la pasada principal");
+
+    renderer.setGestorShaders(nullptr);
 }

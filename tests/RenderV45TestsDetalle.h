@@ -262,5 +262,6 @@ using namespace RenderV45TestsDetalle;
 void testBanderasTexturaPorDibujo();
 void testAvisoLimiteSombrasSoloAlCambiar();
 void testSombrasInstanciadasEntreCuadros();
+void testVistasPreviasDeCamarasQuePintan();
 
 #endif
