@@ -88,8 +88,18 @@ Fábrica estática de objetos de escena que crea `SimpleObject` con un nombre qu
 |---|---|
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz=nullptr)` | Crea un `SimpleObject` con el nombre por defecto `Objeto N`, eligiendo el primer número libre en el árbol de `raiz`. |
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz,const std::string & nombre)` | Crea un `SimpleObject` con `nombre`; si está en uso en el árbol de `raiz` agrega un sufijo numérico desde 2, y si está vacío usa el nombre por defecto `Objeto N`. |
+| `static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject * raiz)` | Crea un `SimpleObject` sin nombre, para quien lo nombra enseguida, y avanza el contador de `Objeto N` igual que `createSimpleObject(raiz)`, así los nombres por defecto posteriores no cambian. |
 
 ### [`Objetos/NombreUnico.h`](../../FunshiEngineGL/src/Objetos/NombreUnico.h)
+
+#### `struct NombresUnicos::SufijosEnUso`
+
+Qué nombres de la forma `base` y `base N` están tomados: si la base sola está en uso y los números N en uso.
+
+| Función | Descripción |
+|---|---|
+| `void anotar(const char * nombre,const std::string & baseBuscada)` | Marca la base como tomada si `nombre` es igual a `baseBuscada`, o agrega su número si `nombre` es `baseBuscada N`; ignora los nombres vacíos. |
+| `int primerLibreDesde(int desde)` | Ordena los números en uso y devuelve el primer N mayor o igual a `desde` cuyo `base N` está libre. |
 
 #### Funciones libres e internas
 
@@ -98,6 +108,9 @@ Fábrica estática de objetos de escena que crea `SimpleObject` con un nombre qu
 | `inline void recolectar(const GameObject * nodo,std::vector<std::string> & nombres)` | Agrega a `nombres` los nombres no vacíos de `nodo` y de su subárbol completo. |
 | `inline std::vector<std::string> enUso(const GameObject * raiz)` | Devuelve todos los nombres no vacíos del árbol de `raiz`, que puede ser nula. |
 | `inline std::string porDefecto(const std::string & base,int & contador,const GameObject * raiz)` | Devuelve el primer nombre `base N` que no esté en uso en el árbol de `raiz`, empezando a probar desde `contador`, y actualiza `contador` con el número elegido. |
+| `inline bool sufijoNumerico(const char * nombre,const std::string & base,int & sufijo)` | Devuelve `true` si `nombre` es exactamente `base`, un espacio y un número mayor o igual a 1 escrito como lo escribe `std::to_string` (sin signo ni ceros a la izquierda), y deja ese número en `sufijo`. |
+| `inline void anotarSubarbol(const GameObject * nodo,const std::string & base,SufijosEnUso & uso)` | Anota en `uso` los nombres de `nodo` y de todo su subárbol que son `base` o `base N`, sin copiarlos. |
+| `inline void avanzarContador(const std::string & base,int & contador,const GameObject * raiz)` | Deja `contador` en el mismo valor que `porDefecto(base, contador, raiz)`, el primer `base N` libre desde `contador`, sin armar el nombre ni copiar los del árbol. |
 
 ### [`Objetos/ObjetoEscena.h`](../../FunshiEngineGL/src/Objetos/ObjetoEscena.h)
 
@@ -266,7 +279,7 @@ Componente de fuente de sonido: guarda la ruta del clip, el volumen, el bucle, l
 | `void setReproduccionAutomatica(bool b)` | Indica si el clip se reproduce automáticamente al entrar en play. |
 | `bool isEspacial() const` | Devuelve `true` si el sonido es espacial (3D) y `false` si es global (2D). |
 | `void setEspacial(bool b)` | Elige entre sonido espacial (3D, `true`) y global (2D, `false`). |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | Si el sonido es espacial y está sonando, envía al motor la posición global actual de `owner` para el handle en curso; en otro caso no hace nada. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | Si el sonido es espacial y está sonando, envía al motor la posición global actual de `owner` para el handle en curso; en otro caso no hace nada. Solo encola la posición si cambió desde la última enviada para el mismo handle y motor; tras cada `reproducir` o `detener` la siguiente siempre se envía. |
 | `void reproducir()` | Detiene la reproducción anterior y encola en el motor la reproducción del clip con el volumen y el bucle configurados, guardando el handle devuelto. Si no hay motor asignado escribe un aviso en `std::cerr` y no reproduce. |
 | `void detener()` | Detiene en el motor el sonido del handle actual, si hay, y marca el componente como no sonando. |
 | `bool isReproduciendo() const` | Devuelve `true` si la última reproducción obtuvo un handle válido y no se detuvo desde el componente. |
@@ -476,7 +489,9 @@ Collider del componente `Tilemap` del dueño: arma una forma compuesta con cajas
 
 | Función | Descripción |
 |---|---|
-| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Crea el collider con el radio, el transform del padre y el dueño indicados. |
+| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Crea el collider con el radio, el transform del padre y el dueño indicados. Suma la instancia a los `TilemapCollider` vivos. |
+| `~TilemapCollider() override` | Descuenta la instancia de los `TilemapCollider` vivos. |
+| `static int instanciasVivas()` | Devuelve la cantidad de `TilemapCollider` vivos en el proceso; con 0, `EditorController::sincronizarTilemaps` no recorre la escena. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Crea una forma compuesta con una `btBoxShape` de media profundidad 0,5 por cada caja y un `btConvexHullShape` extruido por cada polígono del tilemap, y guarda la revisión usada; sin tilemap devuelve el compuesto vacío. |
 | `void dibujarCollider(const float color[4]) override` | Dibuja en su transform global, con el color dado o verde, las aristas de cada caja y de cada polígono extruido del tilemap; no hace nada sin dueño o sin tilemap. |
 | `bool sincronizar()` | Si la revisión del tilemap cambió desde la última construcción, invalida la forma de colisión y devuelve `true`; si no, devuelve `false`. |

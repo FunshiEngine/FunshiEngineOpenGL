@@ -185,7 +185,7 @@ sequenceDiagram
     end
     Note over BW: FiltroCapasFisica: (groupA & maskB) && (groupB & maskA)<br/>и отбрасывает пары статическое/кинематическое против статического/кинематического
     Note over PE: 3. Извлекает манифолды (dist <= 0.01f), отмечает enSuelo (|normal.y|>0.5),<br/>   сортирует канонические пары (min, max), выбирает наибольший импульс,<br/>   сравнивает с contactosAnteriores_ -> Inicio / Persistencia / Fin
-    GS->>PE: tomarEventosContacto()
+    GS->>PE: tomarEventosContacto(eventosContactoCuadro_)
     GS->>DET: detectar(objetosFisica)
     Note over DET: Развёртка по X (sweep-and-prune) + маска слоёв + btCollisionWorld::contactPairTest<br/>для пар, где хотя бы один Collider без RigidBody (esSensor=true)
     GS->>EVT: notificarContacto() для обоих владельцев + EventosScript::emitirColision()

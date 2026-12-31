@@ -225,7 +225,8 @@ Bus global de eventos para scripts C++, Java e Kotlin: distribui eventos interno
 | `bool desuscribir(std::int64_t id)` | Remove a inscrição com esse id e a solta, adiando a liberação se seu ouvinte estiver em execução. Retorna `false` se o id não for positivo ou não existir. |
 | `void quitarDe(Dueno dueno)` | Remove e solta todas as inscrições de `dueno`; com `nullptr`, remove todas. |
 | `std::size_t oyentes(Dueno dueno=nullptr) const` | Retorna a quantidade de inscrições de `dueno`, ou o total se for `nullptr`. |
-| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | Retorna a quantidade de inscrições no evento indicado, ou o total se o nome for vazio. |
+| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | Retorna a quantidade de inscrições no evento indicado, ou o total se o nome for vazio. Lê o valor da contagem por nome de evento, sem percorrer as inscrições. |
+| `bool hayOyentesDeColision() const` | Devolve `true` se alguma inscrição escuta `ColisionInicio`, `ColisionPersistencia` ou `ColisionFin`. A cena o consulta antes de montar os dados de cada colisão. |
 | `bool publicarPersonalizado(const std::string & nombre,const std::string & datos,void * emisor=nullptr)` | Emite de forma síncrona um evento personalizado com a carga `datos` e o emissor opcional. Retorna `false` se o nome for vazio ou se for um evento reservado do motor. |
 | `void emitirMotor(const Datos & datos)` | Emite uma cópia do evento com origem `Motor`; não faz nada se o nome estiver vazio. Uso reservado a subsistemas do motor. |
 | `void emitirColision(int tipoContacto,const DatosColision & colision)` | Constrói e emite o evento de colisão correspondente ao tipo de contato (1 a 3) com os dados informados; ignora tipos desconhecidos. |
@@ -234,6 +235,8 @@ Bus global de eventos para scripts C++, Java e Kotlin: distribui eventos interno
 | `static bool coincide(const Filtro & filtro,const Datos & datos)` | Retorna `true` se o evento atender ao filtro: mesmo nome, o objeto filtrado (se houver) é o emissor ou um dos objetos da colisão, e os rótulos filtrados coincidem com os da colisão em qualquer ordem. Com rótulos no filtro, um evento que não é de colisão não coincide. |
 | `void emitirInterno(const Datos & datos)` | Obtém em ordem de id as inscrições ativas que coincidem com o evento e chama cada ouvinte com o dono em curso de `TareasScript` definido, capturando e registrando suas exceções e liberando os que foram removidos durante sua chamada. Descarta a emissão com uma mensagem em `std::cerr` se a profundidade máxima de 16 for atingida. |
 | `void soltar(const std::shared_ptr<Suscripcion> & s)` | Marca a inscrição como inativa e, se seu ouvinte não estiver em execução, apaga-o e invoca seu `liberar`; caso contrário, a liberação ocorre ao terminar a chamada em andamento. |
+| `void sumarAlConteo(const std::string & nombreEvento)` | Soma uma inscrição à contagem por nome de evento usada por `oyentesDeEvento` e `hayOyentesDeColision`. |
+| `void restarDelConteo(const std::string & nombreEvento)` | Subtrai uma inscrição da contagem do evento e remove a entrada quando chega a zero. |
 
 #### `enum EventosScript::Origen`
 
@@ -502,7 +505,7 @@ Estado compartilhado da tela de carregamento entre scripts, `GameScene` e o loop
 | `const ScriptServices * tablaServicios()` | Retorna a tabela estática `ScriptServices` (versão 32) que o motor injeta nos scripts; quase todas as suas funções são envolvidas por `GuardiaHiloScript` e só atuam a partir da thread principal, enquanto as de tarefas podem ser chamadas a partir de qualquer thread. |
 | `void inyectarServiciosScript(AudioEngine * audio,SceneRegistry * escena,InputScripts * input,PhysicsEngine * fisica=nullptr,EditorController * editor=nullptr,EstadoInterfaces * interfaces=nullptr,SistemaParticulas * particulas=nullptr,bool (* fijarCamara)(void * contexto,GameObject * camara)=nullptr,void * contextoCamara=nullptr)` | Conecta os serviços de scripts aos subsistemas da cena (áudio, registro, entrada, física, editor, interfaces, partículas e callback de câmera). Ao desconectar com áudio, cena e entrada nulos, para os sons de scripts e remove os efeitos de tela; sem cena, descarta as requisições de objetos e a grade de navegação. |
 | `void inyectarEscenasScript(const ServiciosEscenasScript * servicios)` | Copia os callbacks de cenas que os serviços de scripts usarão; com `nullptr`, desconecta-os. |
-| `void procesarPeticionesObjetos()` | Aplica ao final do frame as requisições acumuladas pelos scripts: insere os objetos novos (registrando seu `RigidBody` na física), adiciona os componentes pendentes respeitando que haja um único collider e que o corpo exija collider, e destrói os objetos marcados. Sem editor ou cena, descarta todas as requisições. |
+| `void procesarPeticionesObjetos()` | Aplica ao final do frame as requisições acumuladas pelos scripts: insere os objetos novos (registrando seu `RigidBody` na física), adiciona os componentes pendentes respeitando que haja um único collider e que o corpo exija collider, e destrói os objetos marcados. Sem editor ou cena, descarta todas as requisições. As inserções entram em modo lote: a vista plana da cena é reconstruída uma única vez, antes de aplicar componentes e remoções. |
 | `void esperarGuardadosUsuarioPendientes()` | Bloqueia a thread chamadora até que o contador de salvamentos assíncronos em andamento chegue a 0; é usada ao parar o Play e antes de desligar o pool compartilhado. |
 | `bool cierreJuegoSolicitado()` | Retorna se um script solicitou o fechamento do jogo, sem consumir a solicitação. |
 | `bool consumirSolicitudCierreJuego()` | Retorna se havia uma solicitação de fechamento do jogo e a apaga na mesma operação atômica. |
@@ -912,7 +915,7 @@ Estado compartilhado de um salvamento assíncrono na pasta do usuário: script d
 
 | Função | Descrição |
 |---|---|
-| `std::string nombreLibrePara(const std::string & base,std::vector<std::string> & tomados)` | Retorna um nome baseado em `base` que não conste em `tomados`, usando `ClonadorObjetos::nombreLibre`, que também adiciona o nome escolhido à lista. |
+| `std::string nombreLibrePara(const std::string & base)` | Devolve `base` se nenhum objeto da cena nem das inserções pendentes dos scripts o usa e, caso contrário, `base N` com o primeiro N ≥ 1 livre (o mesmo resultado de `ClonadorObjetos::nombreLibre`), anotando os sufixos em uso sem copiar os nomes. |
 | `std::vector<std::string> nombresTomados()` | Retorna os nomes em uso na cena mais os dos objetos criados por scripts que ainda aguardam entrar na cena. |
 | `bool encolarComponente(GameObject * o,std::unique_ptr<Component> componente)` | Enfileira um componente para adicioná-lo ao objeto ao final do frame. Retorna `false` se não houver editor ou cena, o objeto não pertencer à cena ou o componente for nulo. |
 | `bool componentePendiente(GameObject * o,bool collider)` | Retorna `true` se já houver enfileirado para o objeto um collider (com `collider` verdadeiro) ou um `RigidBody` (com `collider` falso). |

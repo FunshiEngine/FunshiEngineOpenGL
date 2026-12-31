@@ -95,8 +95,12 @@
 
 | Функция | Описание |
 |---|---|
-| `static void evaluarPose(const DatosEsqueleto & esqueleto,int indiceClip,float tiempoSegundos,bool bucle,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false)` | Вычисляет клип в момент `tiempoSegundos`, обходя иерархию в прямом порядке, и записывает в `outMatrices` по одной матрице скиннинга на кость (до `kMaxHuesos`); если передан `outGlobalesHuesos`, также сохраняет глобальную позу каждой кости. При недопустимом индексе клипа вычисляет позу покоя, а с `ignorarRootMotion` сохраняет перенос покоя корневой кости. |
-| `static void evaluarPoseConBlend(const DatosEsqueleto & esqueleto,int indiceClipA,float tiempoA,bool bucleA,int indiceClipB,float tiempoB,bool bucleB,float factorBlend,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false)` | Вычисляет два клипа и смешивает их локальные каналы по TRS (линейная интерполяция позиции и масштаба, сферическая интерполяция вращения) согласно `factorBlend`, обрезанному до [0, 1], где 0 соответствует только A, а 1 — только B. На крайних значениях или при отрицательном индексе делегирует `evaluarPose`; узлы без канала в клипе используют свою трансформацию покоя. |
+| `static void evaluarPose(const DatosEsqueleto & esqueleto,int indiceClip,float tiempoSegundos,bool bucle,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false,Memoria * memoria=nullptr)` | Вычисляет клип в момент `tiempoSegundos`, обходя иерархию в прямом порядке, и записывает в `outMatrices` по одной матрице скиннинга на кость (до `kMaxHuesos`); если передан `outGlobalesHuesos`, также сохраняет глобальную позу каждой кости. При недопустимом индексе клипа вычисляет позу покоя, а с `ignorarRootMotion` сохраняет перенос покоя корневой кости. С `memoria` повторно использует её рабочие векторы вместо создания новых. |
+| `static void evaluarPoseConBlend(const DatosEsqueleto & esqueleto,int indiceClipA,float tiempoA,bool bucleA,int indiceClipB,float tiempoB,bool bucleB,float factorBlend,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false,Memoria * memoria=nullptr)` | Вычисляет два клипа и смешивает их локальные каналы по TRS (линейная интерполяция позиции и масштаба, сферическая интерполяция вращения) согласно `factorBlend`, обрезанному до [0, 1], где 0 соответствует только A, а 1 — только B. На крайних значениях или при отрицательном индексе делегирует `evaluarPose`; узлы без канала в клипе используют свою трансформацию покоя. С `memoria` повторно использует её рабочие векторы вместо создания новых. |
+
+### `struct EvaluadorEsqueleto::Memoria`
+
+Необязательная рабочая память вычислений: глобальные преобразования узлов и каналы клипов A и B, отсортированные по имени узла (а при одинаковых именах — по позиции в клипе). Частый вызывающий, например `AnimadorEsqueletico`, хранит её, чтобы повторно использовать ёмкость её векторов; между вызовами она не хранит результатов.
 
 ## [`Animacion/EvaluadorEsqueleto.cpp`](../../FunshiEngineGL/src/Animacion/EvaluadorEsqueleto.cpp)
 
@@ -114,7 +118,8 @@
 | `TrsLocal descomponerMat4(const glm::mat4 & m)` | Раскладывает матрицу 4×4 на перенос, масштаб (длина каждого столбца) и вращение (нормализованный кватернион из столбцов без масштаба). |
 | `glm::mat4 componerMat4(const TrsLocal & trs)` | Составляет матрицу 4×4 из `TrsLocal` в порядке перенос × вращение × масштаб. |
 | `TrsLocal muestrearCanal(const CanalHueso & canal,float ticks)` | Выбирает ключи позиции, поворота и масштаба `CanalHueso` в момент `ticks` и возвращает итоговый `TrsLocal` с позицией 0 и масштабом 1 по умолчанию. |
-| `std::unordered_map<std::string,const CanalHueso * > indexarCanales(const ClipEsqueletico * clip)` | Строит карту из имени узла в соответствующий `CanalHueso` клипа; возвращает пустую карту, если `clip` равен `nullptr`. |
+| `void indexarCanales(const ClipEsqueletico * clip,std::vector<std::pair<const std::string *,const CanalHueso * >> & indice)` | Заполняет `indice` (повторно используя его ёмкость) каналами клипа, отсортированными по имени узла, а при одинаковых именах — по их позиции в клипе; оставляет его пустым, если `clip` равен `nullptr`. |
+| `const CanalHueso * buscarCanal(const std::vector<std::pair<const std::string *,const CanalHueso * >> & indice,const std::string & nombre)` | Двоичным поиском находит в `indice` канал узла `nombre`; если в клипе их несколько для этого узла, возвращает последний. Возвращает `nullptr`, если канала нет. |
 | `int encontrarIndiceNodoRaizHueso(const DatosEsqueleto & esqueleto)` | Возвращает индекс первого узла с костью, у которого нет ни одного предка с костью (корень иерархии костей), или -1, если такого нет. |
 
 ## [`Animacion/GeometriaGrafoAnimacion.h`](../../FunshiEngineGL/src/Animacion/GeometriaGrafoAnimacion.h)

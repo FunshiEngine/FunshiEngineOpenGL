@@ -225,7 +225,8 @@ Global event bus for C++, Java and Kotlin scripts: dispatches internal engine ev
 | `bool desuscribir(std::int64_t id)` | Removes the subscription with that id and releases it, deferring the release if its listener is running. Returns `false` if the id is not positive or does not exist. |
 | `void quitarDe(Dueno dueno)` | Removes and releases all subscriptions of `dueno`; with `nullptr` it removes all of them. |
 | `std::size_t oyentes(Dueno dueno=nullptr) const` | Returns the number of subscriptions of `dueno`, or the total if it is `nullptr`. |
-| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | Returns the number of subscriptions to the given event, or the total if the name is empty. |
+| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | Returns the number of subscriptions to the given event, or the total if the name is empty. It reads it from the per-event-name count, without walking the subscriptions. |
+| `bool hayOyentesDeColision() const` | Returns `true` if any subscription listens to `ColisionInicio`, `ColisionPersistencia` or `ColisionFin`. The scene checks it before building the data of each collision. |
 | `bool publicarPersonalizado(const std::string & nombre,const std::string & datos,void * emisor=nullptr)` | Synchronously emits a custom event with the payload `datos` and the optional emitter. Returns `false` if the name is empty or is a reserved engine event. |
 | `void emitirMotor(const Datos & datos)` | Emits a copy of the event with origin `Motor`; does nothing if the name is empty. Reserved for engine subsystems. |
 | `void emitirColision(int tipoContacto,const DatosColision & colision)` | Builds and emits the collision event corresponding to the contact type (1 to 3) with the given data; ignores unknown types. |
@@ -234,6 +235,8 @@ Global event bus for C++, Java and Kotlin scripts: dispatches internal engine ev
 | `static bool coincide(const Filtro & filtro,const Datos & datos)` | Returns `true` if the event matches the filter: same name, the filtered object (if any) is the emitter or one of the collision objects, and the filtered tags match those of the collision in any order. With tags in the filter, an event that is not a collision does not match. |
 | `void emitirInterno(const Datos & datos)` | Takes, in id order, the active subscriptions that match the event and calls each listener with the current `TareasScript` owner set, catching and logging their exceptions and releasing those removed during their call. Discards the emission with a message on `std::cerr` if the maximum depth of 16 has been reached. |
 | `void soltar(const std::shared_ptr<Suscripcion> & s)` | Marks the subscription as inactive and, if its listener is not running, deletes it and invokes its `liberar`; otherwise the release happens when the current call finishes. |
+| `void sumarAlConteo(const std::string & nombreEvento)` | Adds one subscription to the per-event-name count used by `oyentesDeEvento` and `hayOyentesDeColision`. |
+| `void restarDelConteo(const std::string & nombreEvento)` | Subtracts one subscription from the event's count and removes the entry when it reaches zero. |
 
 #### `enum EventosScript::Origen`
 
@@ -502,7 +505,7 @@ Loading screen state shared between scripts, `GameScene` and the main loop: whet
 | `const ScriptServices * tablaServicios()` | Returns the static `ScriptServices` table (version 32) that the engine injects into scripts; almost all its functions are wrapped by `GuardiaHiloScript` and only act from the main thread, while the task functions can be called from any thread. |
 | `void inyectarServiciosScript(AudioEngine * audio,SceneRegistry * escena,InputScripts * input,PhysicsEngine * fisica=nullptr,EditorController * editor=nullptr,EstadoInterfaces * interfaces=nullptr,SistemaParticulas * particulas=nullptr,bool (* fijarCamara)(void * contexto,GameObject * camara)=nullptr,void * contextoCamara=nullptr)` | Connects the script services with the scene's subsystems (audio, registry, input, physics, editor, interfaces, particles and camera callback). When disconnecting with null audio, scene and input it stops the script sounds and removes the screen effects; without a scene it discards the object requests and the navigation grid. |
 | `void inyectarEscenasScript(const ServiciosEscenasScript * servicios)` | Copies the scene callbacks that the script services will use; with `nullptr` it disconnects them. |
-| `void procesarPeticionesObjetos()` | Applies at the end of the frame the requests accumulated by the scripts: inserts the new objects (registering their `RigidBody` in physics), adds the pending components ensuring that there is a single collider and that the body requires a collider, and destroys the marked objects. Without an editor or scene it discards all requests. |
+| `void procesarPeticionesObjetos()` | Applies at the end of the frame the requests accumulated by the scripts: inserts the new objects (registering their `RigidBody` in physics), adds the pending components ensuring that there is a single collider and that the body requires a collider, and destroys the marked objects. Without an editor or scene it discards all requests. New objects are inserted in batch mode: the scene's flat view is rebuilt only once, before components and removals are applied. |
 | `void esperarGuardadosUsuarioPendientes()` | Blocks the calling thread until the counter of asynchronous saves in progress reaches 0; used when stopping Play and before shutting down the shared pool. |
 | `bool cierreJuegoSolicitado()` | Returns whether a script requested closing the game, without consuming the request. |
 | `bool consumirSolicitudCierreJuego()` | Returns whether there was a request to close the game and clears it in the same atomic operation. |
@@ -912,7 +915,7 @@ Shared state of an asynchronous save to the user folder: owning script, completi
 
 | Function | Description |
 |---|---|
-| `std::string nombreLibrePara(const std::string & base,std::vector<std::string> & tomados)` | Returns a name based on `base` that is not in `tomados`, using `ClonadorObjetos::nombreLibre`, which also adds the chosen name to the list. |
+| `std::string nombreLibrePara(const std::string & base)` | Returns `base` if no object in the scene or in the scripts' pending additions uses it and, otherwise, `base N` with the first free N ≥ 1 (the same result as `ClonadorObjetos::nombreLibre`), recording the suffixes in use without copying the names. |
 | `std::vector<std::string> nombresTomados()` | Returns the names in use in the scene plus those of the objects created by scripts that are still waiting to enter the scene. |
 | `bool encolarComponente(GameObject * o,std::unique_ptr<Component> componente)` | Queues a component to be added to the object at the end of the frame. Returns `false` if there is no editor or scene, the object does not belong to the scene or the component is null. |
 | `bool componentePendiente(GameObject * o,bool collider)` | Returns `true` if a collider (with `collider` true) or a `RigidBody` (with `collider` false) is already queued for the object. |

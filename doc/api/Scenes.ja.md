@@ -400,7 +400,7 @@
 | `void registerSceneRigidBodies()` | ルートを含むシーン内のすべてのオブジェクトを走査し、`RigidBody` を持つものについてボディを再構築して物理ワールドに登録する。シーンのロード後に使用する。 |
 | `void refreshRigidBody(GameObject * object)` | オブジェクトの物理ボディを再構築する。キャッシュされた衝突形状を無効化し、該当する場合は 2D の制約を適用し、古いボディをワールドから取り除いて、新しいボディを作成して再度追加する。オブジェクトが `RigidBody` を持たない場合は何もしない。 |
 | `void sincronizarTerrenos(ListaDE<GameObject * > * objetos)` | リスト内の地形のコリジョンを最新にする。領域が変わった場合はボディをワールドに再登録し、全体が変わった場合は再構築する。1 フレームに 1 回呼び出される。 |
-| `void sincronizarTilemaps(ListaDE<GameObject * > * objetos)` | リスト内のオブジェクトのうち、`TilemapCollider` がセル、レイヤー、またはコリジョン形状の変更を報告したものの物理ボディを再構築する。 |
+| `void sincronizarTilemaps(ListaDE<GameObject * > * objetos)` | リスト内のオブジェクトのうち、`TilemapCollider` がセル、レイヤー、またはコリジョン形状の変更を報告したものの物理ボディを再構築する。プロセス内に生存中の `TilemapCollider` がなければ、リストを走査せずに戻る。 |
 | `GameObject * getSelectedObject() const` | 選択の主オブジェクトを返す。選択がない場合は `nullptr` を返す。 |
 | `const std::vector<GameObject * > & getSeleccion() const` | 複数選択を順序どおりに返す。主オブジェクトが存在する場合はそれも含む。 |
 | `std::size_t cantidadSeleccion() const` | 選択されたオブジェクトの数を返す。 |
@@ -955,6 +955,7 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | `int modoDe(GameObject & canvas)` | オブジェクトの `Canvas` コンポーネントのモードを返す。Canvas がない場合や、保存された値が `Camara` でも `Mundo` でもない場合は `Pantalla` を返す。 |
 | `std::vector<GameObject * > recolectarPantalla(ListaDE<GameObject * > * objetos)` | シーンの `Pantalla` モードのルート Canvas を、`RecolectorCanvas` の描画順で返す。 |
 | `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos)` | シーンのルート Canvas のうち 3D で描画されるもの（`Camara` モードと `Mundo` モード）を、`RecolectorCanvas` の描画順で返す。 |
+| `void recolectarPorModo(ListaDE<GameObject * > * objetos,std::vector<GameObject * > & pantalla,std::vector<GameObject * > & escena)` | `RecolectorCanvas` による収集を一度だけ行い、安定な分割で振り分ける。`pantalla` には `Pantalla` モードの Canvas、`escena` には `Camara` と `Mundo` モードの Canvas が、`recolectarPantalla` と `recolectar` と同じ順で入る。両方のベクターの内容を置き換え、容量は保つ。 |
 | `GameObject * camaraDe(GameObject & canvas,ListaDE<GameObject * > * objetos,GameObject * camaraJuego)` | Canvas で指定されたカメラと名前が一致し、`CameraComponent` を持つオブジェクトを返す。Canvas がカメラを指定していない場合、または見つからない場合は `camaraJuego` を返す。 |
 | `void tamano(GameObject & canvas,float anchoVista,float altoVista,float & ancho,float & alto)` | Canvas の表面のピクセルサイズを計算する。`Mundo` モードでは基準解像度（最小 1）、その他のモードではビューのサイズとなる。 |
 | `bool plano(GameObject & canvas,GameObject * camara,float anchoVista,float altoVista,PlanoCanvas & salida)` | ワールドにおける Canvas の平面を `salida` に計算する。`Mundo` モードではオブジェクトのグローバル変換から、`Camara` モードではカメラの前方、Canvas の距離で、ニアクリップ面より近くならない位置に計算する。Canvas、カメラ、変換のいずれかがない場合、サイズが空の場合、または平面が有効でない場合は `false` を返す。 |

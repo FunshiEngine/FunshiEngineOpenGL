@@ -185,7 +185,7 @@ sequenceDiagram
     end
     Note over BW: FiltroCapasFisica: (groupA & maskB) && (groupB & maskA)<br/>e descarta pares estático/cinemático contra estático/cinemático
     Note over PE: 3. Extrai manifolds (dist <= 0.01f), marca enSuelo (|normal.y|>0.5),<br/>   ordena pares canônicos (min, max), escolhe maior impulso,<br/>   diferencia contra contactosAnteriores_ -> Inicio / Persistencia / Fin
-    GS->>PE: tomarEventosContacto()
+    GS->>PE: tomarEventosContacto(eventosContactoCuadro_)
     GS->>DET: detectar(objetosFisica)
     Note over DET: Varredura X (sweep-and-prune) + máscara de camadas + btCollisionWorld::contactPairTest<br/>para pares em que ao menos um Collider não tem RigidBody (esSensor=true)
     GS->>EVT: notificarContacto() em ambos os donos + EventosScript::emitirColision()

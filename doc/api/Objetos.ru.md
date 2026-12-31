@@ -88,8 +88,18 @@
 |---|---|
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz=nullptr)` | Создаёт `SimpleObject` с именем по умолчанию `Objeto N`, выбирая первый свободный номер в дереве `raiz`. |
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz,const std::string & nombre)` | Создаёт `SimpleObject` с `nombre`; если имя уже используется в дереве `raiz`, добавляет числовой суффикс начиная с 2, а если оно пустое, использует имя по умолчанию `Objeto N`. |
+| `static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject * raiz)` | Создаёт безымянный `SimpleObject` для вызывающего, который сразу даёт ему имя, и продвигает счётчик `Objeto N` так же, как `createSimpleObject(raiz)`, чтобы последующие имена по умолчанию не менялись. |
 
 ### [`Objetos/NombreUnico.h`](../../FunshiEngineGL/src/Objetos/NombreUnico.h)
+
+#### `struct NombresUnicos::SufijosEnUso`
+
+Какие имена вида `base` и `base N` заняты: используется ли сама база и какие числа N заняты.
+
+| Функция | Описание |
+|---|---|
+| `void anotar(const char * nombre,const std::string & baseBuscada)` | Отмечает базу как занятую, если `nombre` равен `baseBuscada`, или добавляет его номер, если `nombre` имеет вид `baseBuscada N`; пустые имена игнорирует. |
+| `int primerLibreDesde(int desde)` | Сортирует занятые номера и возвращает первое N не меньше `desde`, для которого `base N` свободно. |
 
 #### Свободные и внутренние функции
 
@@ -98,6 +108,9 @@
 | `inline void recolectar(const GameObject * nodo,std::vector<std::string> & nombres)` | Добавляет в `nombres` непустые имена `nodo` и всего его поддерева. |
 | `inline std::vector<std::string> enUso(const GameObject * raiz)` | Возвращает все непустые имена дерева `raiz`, который может быть null. |
 | `inline std::string porDefecto(const std::string & base,int & contador,const GameObject * raiz)` | Возвращает первое имя `base N`, не используемое в дереве `raiz`, начиная проверку с `contador`, и обновляет `contador` выбранным номером. |
+| `inline bool sufijoNumerico(const char * nombre,const std::string & base,int & sufijo)` | Возвращает `true`, если `nombre` — это ровно `base`, пробел и число не меньше 1, записанное так, как его записывает `std::to_string` (без знака и ведущих нулей), и помещает это число в `sufijo`. |
+| `inline void anotarSubarbol(const GameObject * nodo,const std::string & base,SufijosEnUso & uso)` | Отмечает в `uso` имена `nodo` и всего его поддерева, равные `base` или `base N`, не копируя их. |
+| `inline void avanzarContador(const std::string & base,int & contador,const GameObject * raiz)` | Устанавливает `contador` в то же значение, что и `porDefecto(base, contador, raiz)`, — первое свободное `base N`, начиная с `contador`, не собирая имя и не копируя имена дерева. |
 
 ### [`Objetos/ObjetoEscena.h`](../../FunshiEngineGL/src/Objetos/ObjetoEscena.h)
 
@@ -266,7 +279,7 @@
 | `void setReproduccionAutomatica(bool b)` | Указывает, воспроизводится ли клип автоматически при входе в play. |
 | `bool isEspacial() const` | Возвращает `true`, если звук пространственный (3D), и `false`, если глобальный (2D). |
 | `void setEspacial(bool b)` | Выбирает между пространственным (3D, `true`) и глобальным (2D, `false`) звуком. |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | Если звук пространственный и звучит, передаёт движку текущую глобальную позицию `owner` для текущего handle; иначе ничего не делает. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | Если звук пространственный и звучит, передаёт движку текущую глобальную позицию `owner` для текущего handle; иначе ничего не делает. Ставит позицию в очередь, только если она изменилась с последней отправленной для того же handle и движка; после каждого `reproducir` или `detener` следующая отправляется всегда. |
 | `void reproducir()` | Останавливает предыдущее воспроизведение и ставит в очередь движка воспроизведение клипа с настроенными громкостью и зацикливанием, сохраняя возвращённый handle. Если движок не назначен, выводит предупреждение в `std::cerr` и не воспроизводит. |
 | `void detener()` | Останавливает в движке звук текущего хэндла, если он есть, и помечает компонент как не воспроизводящийся. |
 | `bool isReproduciendo() const` | Возвращает `true`, если последнее воспроизведение получило допустимый handle и не было остановлено из компонента. |
@@ -476,7 +489,9 @@
 
 | Функция | Описание |
 |---|---|
-| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Создаёт коллайдер с указанными радиусом, transform родителя и владельцем. |
+| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Создаёт коллайдер с указанными радиусом, transform родителя и владельцем. Добавляет экземпляр к счётчику живых `TilemapCollider`. |
+| `~TilemapCollider() override` | Вычитает экземпляр из счётчика живых `TilemapCollider`. |
+| `static int instanciasVivas()` | Возвращает количество живых `TilemapCollider` в процессе; при 0 `EditorController::sincronizarTilemaps` не обходит сцену. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Создаёт составную форму с `btBoxShape` полуглубиной 0,5 для каждого бокса и выдавленной `btConvexHullShape` для каждого полигона тайлмапа и сохраняет использованную ревизию; без тайлмапа возвращает пустую составную форму. |
 | `void dibujarCollider(const float color[4]) override` | Рисует в глобальном transform заданным цветом или зелёным рёбра каждого бокса и каждого выдавленного полигона тайлмапа; ничего не делает без владельца или без тайлмапа. |
 | `bool sincronizar()` | Если ревизия тайлмапа изменилась с момента последнего построения, инвалидирует форму коллизии и возвращает `true`; иначе возвращает `false`. |

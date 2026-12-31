@@ -225,7 +225,8 @@ C++、Java、Kotlin スクリプト向けのグローバルイベントバス。
 | `bool desuscribir(std::int64_t id)` | その id の購読を取り除いて解放し、リスナーが実行中であれば解放を遅延させる。id が正でない場合や存在しない場合は `false` を返す。 |
 | `void quitarDe(Dueno dueno)` | `dueno` のすべてのサブスクリプションを取り除いて解放する。`nullptr` の場合はすべて取り除く。 |
 | `std::size_t oyentes(Dueno dueno=nullptr) const` | `dueno` のサブスクリプション数を返す。`nullptr` の場合は総数を返す。 |
-| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | 指定したイベントのサブスクリプション数を返す。名前が空の場合は総数を返す。 |
+| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | 指定したイベントのサブスクリプション数を返す。名前が空の場合は総数を返す。購読を走査せず、イベント名ごとの件数から読み取る。 |
+| `bool hayOyentesDeColision() const` | `ColisionInicio`、`ColisionPersistencia`、`ColisionFin` のいずれかを購読しているものがあれば `true` を返す。シーンは各衝突のデータを組み立てる前にこれを確認する。 |
 | `bool publicarPersonalizado(const std::string & nombre,const std::string & datos,void * emisor=nullptr)` | ペイロード `datos` と任意の送信者を伴うカスタムイベントを同期的に発行する。名前が空の場合やエンジンの予約イベントの場合は `false` を返す。 |
 | `void emitirMotor(const Datos & datos)` | 発行元を `Motor` にしたイベントのコピーを発行する。名前が空の場合は何もしない。エンジンのサブシステム専用である。 |
 | `void emitirColision(int tipoContacto,const DatosColision & colision)` | 接触の種類（1〜3）に対応する衝突イベントを指定したデータで構築して発行する。未知の種類は無視する。 |
@@ -234,6 +235,8 @@ C++、Java、Kotlin スクリプト向けのグローバルイベントバス。
 | `static bool coincide(const Filtro & filtro,const Datos & datos)` | イベントがフィルターを満たす場合は `true` を返す。名前が同じで、フィルター対象のオブジェクト（ある場合）が送信元または衝突したオブジェクトのいずれかであり、フィルターのタグが順不同で衝突のタグと一致することが条件である。フィルターにタグがある場合、衝突以外のイベントは一致しない。 |
 | `void emitirInterno(const Datos & datos)` | イベントに一致するアクティブな購読を id 順に取得し、`TareasScript` の現在の所有者を設定して各リスナーを呼び出し、その例外を捕捉・記録して、呼び出し中に取り除かれたものを解放する。最大深度 16 に達した場合は、`std::cerr` にメッセージを出力して発行を破棄する。 |
 | `void soltar(const std::shared_ptr<Suscripcion> & s)` | 購読を非アクティブとしてマークし、そのリスナーが実行中でなければ削除してその `liberar` を呼び出す。実行中の場合、解放は進行中の呼び出しの終了時に行われる。 |
+| `void sumarAlConteo(const std::string & nombreEvento)` | `oyentesDeEvento` と `hayOyentesDeColision` が使うイベント名ごとの件数に購読を 1 件加える。 |
+| `void restarDelConteo(const std::string & nombreEvento)` | イベントの件数から購読を 1 件引き、0 になったら項目を削除する。 |
 
 #### `enum EventosScript::Origen`
 
@@ -502,7 +505,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 | `const ScriptServices * tablaServicios()` | エンジンがスクリプトに注入する静的テーブル `ScriptServices`（バージョン 32）を返す。ほぼすべての関数は `GuardiaHiloScript` でラップされメインスレッドからのみ動作するが、タスク関連の関数はどのスレッドからでも呼び出せる。 |
 | `void inyectarServiciosScript(AudioEngine * audio,SceneRegistry * escena,InputScripts * input,PhysicsEngine * fisica=nullptr,EditorController * editor=nullptr,EstadoInterfaces * interfaces=nullptr,SistemaParticulas * particulas=nullptr,bool (* fijarCamara)(void * contexto,GameObject * camara)=nullptr,void * contextoCamara=nullptr)` | スクリプトサービスをシーンのサブシステム（オーディオ、レジストリ、入力、物理、エディター、インターフェース、パーティクル、カメラのコールバック）に接続する。オーディオ、シーン、入力を null にして切断すると、スクリプトのサウンドを停止し画面エフェクトを取り除く。シーンがない場合は、オブジェクトの要求とナビゲーショングリッドを破棄する。 |
 | `void inyectarEscenasScript(const ServiciosEscenasScript * servicios)` | スクリプトサービスが使用するシーンのコールバックをコピーする。`nullptr` を渡すと切断する。 |
-| `void procesarPeticionesObjetos()` | スクリプトが蓄積した要求をフレームの終わりに適用する。新しいオブジェクトを挿入し（その `RigidBody` を物理に登録する）、コライダーは 1 つだけでありボディにはコライダーが必要であることを守りながら保留中のコンポーネントを追加し、マークされたオブジェクトを破棄する。エディターまたはシーンがない場合はすべての要求を破棄する。 |
+| `void procesarPeticionesObjetos()` | スクリプトが蓄積した要求をフレームの終わりに適用する。新しいオブジェクトを挿入し（その `RigidBody` を物理に登録する）、コライダーは 1 つだけでありボディにはコライダーが必要であることを守りながら保留中のコンポーネントを追加し、マークされたオブジェクトを破棄する。エディターまたはシーンがない場合はすべての要求を破棄する。新しいオブジェクトはバッチモードで挿入され、シーンのフラットビューはコンポーネントと削除を適用する前に一度だけ再構築される。 |
 | `void esperarGuardadosUsuarioPendientes()` | 進行中の非同期保存のカウンターが 0 になるまで、呼び出し元のスレッドをブロックする。Play の停止時と、共有プールを停止する前に使われる。 |
 | `bool cierreJuegoSolicitado()` | スクリプトがゲームの終了を要求したかどうかを、要求を消費せずに返す。 |
 | `bool consumirSolicitudCierreJuego()` | ゲーム終了の要求があったかどうかを返し、同じアトミック操作でそれを消去する。 |
@@ -912,7 +915,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 
 | 関数 | 説明 |
 |---|---|
-| `std::string nombreLibrePara(const std::string & base,std::vector<std::string> & tomados)` | `ClonadorObjetos::nombreLibre` を使って、`tomados` に含まれない `base` に基づく名前を返す。この関数は選んだ名前をリストにも追加する。 |
+| `std::string nombreLibrePara(const std::string & base)` | シーンのオブジェクトにもスクリプトの保留中の追加にも使われていなければ `base` を返し、そうでなければ最初に空いている N ≥ 1 の `base N` を返す（`ClonadorObjetos::nombreLibre` と同じ結果）。使用中の接尾辞は名前をコピーせずに記録する。 |
 | `std::vector<std::string> nombresTomados()` | シーンで使用中の名前と、スクリプトが作成しまだシーンへの追加を待っているオブジェクトの名前を返す。 |
 | `bool encolarComponente(GameObject * o,std::unique_ptr<Component> componente)` | フレームの終わりにオブジェクトに追加するコンポーネントをキューに入れる。エディターやシーンがない場合、オブジェクトがシーンに属さない場合、またはコンポーネントが null の場合は `false` を返す。 |
 | `bool componentePendiente(GameObject * o,bool collider)` | オブジェクトに対してコライダー（`collider` が真の場合）または `RigidBody`（`collider` が偽の場合）がすでにキューに入っている場合は `true` を返す。 |

@@ -88,8 +88,18 @@ Statische Fabrik für Szenenobjekte, die `SimpleObject` mit einem Namen erzeugt,
 |---|---|
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz=nullptr)` | Erstellt ein `SimpleObject` mit dem Standardnamen `Objeto N`, wobei die erste freie Nummer im Baum von `raiz` gewählt wird. |
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz,const std::string & nombre)` | Erstellt ein `SimpleObject` mit `nombre`; ist der Name im Baum von `raiz` bereits vergeben, wird ein numerisches Suffix ab 2 angehängt, und ist er leer, wird der Standardname `Objeto N` verwendet. |
+| `static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject * raiz)` | Erstellt ein unbenanntes `SimpleObject` für Aufrufer, die es sofort benennen, und erhöht den Zähler für `Objeto N` genauso wie `createSimpleObject(raiz)`, damit spätere Standardnamen gleich bleiben. |
 
 ### [`Objetos/NombreUnico.h`](../../FunshiEngineGL/src/Objetos/NombreUnico.h)
+
+#### `struct NombresUnicos::SufijosEnUso`
+
+Welche Namen der Form `base` und `base N` belegt sind: ob die bloße Basis verwendet wird und welche Zahlen N belegt sind.
+
+| Funktion | Beschreibung |
+|---|---|
+| `void anotar(const char * nombre,const std::string & baseBuscada)` | Markiert die Basis als belegt, wenn `nombre` gleich `baseBuscada` ist, oder fügt seine Zahl hinzu, wenn `nombre` `baseBuscada N` lautet; leere Namen werden ignoriert. |
+| `int primerLibreDesde(int desde)` | Sortiert die belegten Zahlen und gibt das erste N größer oder gleich `desde` zurück, dessen `base N` frei ist. |
 
 #### Freie und interne Funktionen
 
@@ -98,6 +108,9 @@ Statische Fabrik für Szenenobjekte, die `SimpleObject` mit einem Namen erzeugt,
 | `inline void recolectar(const GameObject * nodo,std::vector<std::string> & nombres)` | Fügt `nombres` die nicht leeren Namen von `nodo` und seines gesamten Teilbaums hinzu. |
 | `inline std::vector<std::string> enUso(const GameObject * raiz)` | Gibt alle nicht leeren Namen des Baums von `raiz` zurück, das null sein kann. |
 | `inline std::string porDefecto(const std::string & base,int & contador,const GameObject * raiz)` | Gibt den ersten Namen `base N` zurück, der im Baum von `raiz` nicht verwendet wird, wobei ab `contador` probiert wird, und aktualisiert `contador` mit der gewählten Zahl. |
+| `inline bool sufijoNumerico(const char * nombre,const std::string & base,int & sufijo)` | Gibt `true` zurück, wenn `nombre` genau `base`, ein Leerzeichen und eine Zahl größer oder gleich 1 ist, geschrieben wie `std::to_string` sie schreibt (ohne Vorzeichen und führende Nullen), und legt diese Zahl in `sufijo` ab. |
+| `inline void anotarSubarbol(const GameObject * nodo,const std::string & base,SufijosEnUso & uso)` | Erfasst in `uso` die Namen von `nodo` und seinem gesamten Teilbaum, die `base` oder `base N` lauten, ohne sie zu kopieren. |
+| `inline void avanzarContador(const std::string & base,int & contador,const GameObject * raiz)` | Setzt `contador` auf denselben Wert wie `porDefecto(base, contador, raiz)`, das erste freie `base N` ab `contador`, ohne den Namen zu bilden oder die Namen des Baums zu kopieren. |
 
 ### [`Objetos/ObjetoEscena.h`](../../FunshiEngineGL/src/Objetos/ObjetoEscena.h)
 
@@ -266,7 +279,7 @@ Komponente für eine Klangquelle: speichert den Pfad des Clips, die Lautstärke,
 | `void setReproduccionAutomatica(bool b)` | Gibt an, ob der Clip beim Eintritt in Play automatisch abgespielt wird. |
 | `bool isEspacial() const` | Gibt `true` zurück, wenn der Sound räumlich (3D) ist, und `false`, wenn er global (2D) ist. |
 | `void setEspacial(bool b)` | Wählt zwischen räumlichem Sound (3D, `true`) und globalem Sound (2D, `false`). |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | Ist der Sound räumlich und läuft er, wird die aktuelle globale Position von `owner` für das laufende Handle an die Engine gesendet; andernfalls geschieht nichts. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | Ist der Sound räumlich und läuft er, wird die aktuelle globale Position von `owner` für das laufende Handle an die Engine gesendet; andernfalls geschieht nichts. Die Position wird nur eingereiht, wenn sie sich seit der zuletzt für denselben Handle und dieselbe Engine gesendeten geändert hat; nach jedem `reproducir` oder `detener` wird die nächste immer gesendet. |
 | `void reproducir()` | Stoppt die vorherige Wiedergabe und reiht in der Engine die Wiedergabe des Clips mit der konfigurierten Lautstärke und Schleife ein, wobei das zurückgegebene Handle gespeichert wird. Ist keine Engine zugewiesen, wird eine Warnung in `std::cerr` geschrieben und nichts abgespielt. |
 | `void detener()` | Hält in der Engine den Sound des aktuellen Handles an, falls vorhanden, und markiert die Komponente als nicht spielend. |
 | `bool isReproduciendo() const` | Gibt `true` zurück, wenn die letzte Wiedergabe ein gültiges Handle erhalten hat und nicht von der Komponente angehalten wurde. |
@@ -476,7 +489,9 @@ Collider der Komponente `Tilemap` des Besitzers: baut eine zusammengesetzte Form
 
 | Funktion | Beschreibung |
 |---|---|
-| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Erzeugt den Collider mit dem angegebenen Radius, Eltern-Transform und Besitzer. |
+| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Erzeugt den Collider mit dem angegebenen Radius, Eltern-Transform und Besitzer. Zählt die Instanz zu den lebenden `TilemapCollider` hinzu. |
+| `~TilemapCollider() override` | Zieht die Instanz von der Anzahl lebender `TilemapCollider` ab. |
+| `static int instanciasVivas()` | Gibt die Anzahl lebender `TilemapCollider` im Prozess zurück; bei 0 durchläuft `EditorController::sincronizarTilemaps` die Szene nicht. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Erstellt eine zusammengesetzte Form mit einer `btBoxShape` der halben Tiefe 0,5 für jede Box und einer extrudierten `btConvexHullShape` für jedes Polygon der Tilemap und speichert die verwendete Revision; ohne Tilemap wird die leere zusammengesetzte Form zurückgegeben. |
 | `void dibujarCollider(const float color[4]) override` | Zeichnet in ihrem globalen Transform mit der angegebenen Farbe oder in Grün die Kanten jeder Box und jedes extrudierten Polygons der Tilemap; tut ohne Besitzer oder ohne Tilemap nichts. |
 | `bool sincronizar()` | Hat sich die Revision der Tilemap seit dem letzten Aufbau geändert, wird die Kollisionsform invalidiert und `true` zurückgegeben; andernfalls wird `false` zurückgegeben. |

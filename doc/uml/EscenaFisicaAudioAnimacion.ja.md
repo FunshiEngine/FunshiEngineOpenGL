@@ -185,7 +185,7 @@ sequenceDiagram
     end
     Note over BW: FiltroCapasFisica: (groupA & maskB) && (groupB & maskA)<br/>静的/キネマティック同士のペアは除外
     Note over PE: 3. マニフォールドを抽出 (dist <= 0.01f)、enSuelo (|normal.y|>0.5) を判定、<br/>   正規化ペア (min, max) へ整列して最大インパルスを採用、<br/>   contactosAnteriores_ との差分で Inicio / Persistencia / Fin を生成
-    GS->>PE: tomarEventosContacto()
+    GS->>PE: tomarEventosContacto(eventosContactoCuadro_)
     GS->>DET: detectar(objetosFisica)
     Note over DET: X 軸 sweep-and-prune + レイヤーマスク + btCollisionWorld::contactPairTest<br/>(少なくとも片方の Collider に RigidBody がないペア向け、esSensor=true)
     GS->>EVT: 両所有者の notificarContacto() + EventosScript::emitirColision()

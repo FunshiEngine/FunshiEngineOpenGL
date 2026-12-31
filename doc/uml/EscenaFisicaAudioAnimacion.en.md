@@ -185,7 +185,7 @@ sequenceDiagram
     end
     Note over BW: FiltroCapasFisica: (groupA & maskB) && (groupB & maskA)<br/>and discards static/kinematic vs static/kinematic pairs
     Note over PE: 3. Extracts manifolds (dist <= 0.01f), marks enSuelo (|normal.y|>0.5),<br/>   orders canonical pairs (min, max), picks highest impulse,<br/>   diffs against contactosAnteriores_ -> Inicio / Persistencia / Fin
-    GS->>PE: tomarEventosContacto()
+    GS->>PE: tomarEventosContacto(eventosContactoCuadro_)
     GS->>DET: detectar(objetosFisica)
     Note over DET: X sweep-and-prune + layer mask + btCollisionWorld::contactPairTest<br/>for pairs where at least one Collider has no RigidBody (esSensor=true)
     GS->>EVT: notificarContacto() on both owners + EventosScript::emitirColision()

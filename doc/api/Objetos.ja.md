@@ -88,8 +88,18 @@
 |---|---|
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz=nullptr)` | `raiz` のツリー内で最初に空いている番号を選び、デフォルト名 `Objeto N` で `SimpleObject` を作成する。 |
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz,const std::string & nombre)` | `nombre` で `SimpleObject` を作成する。`raiz` のツリー内で使用中であれば 2 から始まる数字の接尾辞を付け、空であればデフォルト名 `Objeto N` を使う。 |
+| `static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject * raiz)` | 名前のない `SimpleObject` を作る（すぐに名前を付ける呼び出し側向け）。`createSimpleObject(raiz)` と同じように `Objeto N` のカウンターを進めるので、後の既定名は変わらない。 |
 
 ### [`Objetos/NombreUnico.h`](../../FunshiEngineGL/src/Objetos/NombreUnico.h)
+
+#### `struct NombresUnicos::SufijosEnUso`
+
+`base` と `base N` の形の名前のうち使用中のもの。基本名そのものが使われているかどうかと、使用中の番号 N を持つ。
+
+| 関数 | 説明 |
+|---|---|
+| `void anotar(const char * nombre,const std::string & baseBuscada)` | `nombre` が `baseBuscada` と等しければ基本名を使用中にし、`baseBuscada N` であればその番号を追加する。空の名前は無視する。 |
+| `int primerLibreDesde(int desde)` | 使用中の番号を並べ替え、`desde` 以上で `base N` が空いている最初の N を返す。 |
 
 #### フリー関数と内部関数
 
@@ -98,6 +108,9 @@
 | `inline void recolectar(const GameObject * nodo,std::vector<std::string> & nombres)` | `nodo` とそのサブツリー全体の空でない名前を `nombres` に追加する。 |
 | `inline std::vector<std::string> enUso(const GameObject * raiz)` | `raiz`（null でもよい）のツリーにある空でないすべての名前を返す。 |
 | `inline std::string porDefecto(const std::string & base,int & contador,const GameObject * raiz)` | `contador` から試し始めて、`raiz` のツリーで使われていない最初の名前 `base N` を返し、`contador` を選んだ番号で更新する。 |
+| `inline bool sufijoNumerico(const char * nombre,const std::string & base,int & sufijo)` | `nombre` が `base`、空白、`std::to_string` と同じ書式（符号や先頭のゼロなし）の 1 以上の数でちょうど構成されていれば `true` を返し、その数を `sufijo` に入れる。 |
+| `inline void anotarSubarbol(const GameObject * nodo,const std::string & base,SufijosEnUso & uso)` | `nodo` とその部分木全体の名前のうち `base` または `base N` であるものを、コピーせずに `uso` に記録する。 |
+| `inline void avanzarContador(const std::string & base,int & contador,const GameObject * raiz)` | `contador` を `porDefecto(base, contador, raiz)` と同じ値（`contador` から数えて最初に空いている `base N`）にする。名前を組み立てたりツリーの名前をコピーしたりはしない。 |
 
 ### [`Objetos/ObjetoEscena.h`](../../FunshiEngineGL/src/Objetos/ObjetoEscena.h)
 
@@ -266,7 +279,7 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | `void setReproduccionAutomatica(bool b)` | play 開始時にクリップを自動再生するかを指定する。 |
 | `bool isEspacial() const` | サウンドが空間（3D）の場合は `true` を、グローバル（2D）の場合は `false` を返す。 |
 | `void setEspacial(bool b)` | 空間サウンド（3D、`true`）とグローバルサウンド（2D、`false`）を選択する。 |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | サウンドが空間的で再生中の場合、現在のハンドルについて `owner` の現在のグローバル位置をエンジンに送る。それ以外の場合は何もしない。 |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | サウンドが空間的で再生中の場合、現在のハンドルについて `owner` の現在のグローバル位置をエンジンに送る。それ以外の場合は何もしない。同じハンドルとエンジンに最後に送った位置から変わった場合にだけ位置をキューに入れる。`reproducir` または `detener` の後は、次の位置を必ず送る。 |
 | `void reproducir()` | 以前の再生を停止し、設定された音量とループでクリップの再生をエンジンのキューに入れ、返された handle を保存する。エンジンが割り当てられていない場合は `std::cerr` に警告を書き込み、再生しない。 |
 | `void detener()` | 現在のハンドルのサウンドがあればエンジンで停止し、コンポーネントを再生していない状態としてマークする。 |
 | `bool isReproduciendo() const` | 直近の再生で有効なハンドルが得られ、コンポーネントから停止されていない場合に `true` を返す。 |
@@ -476,7 +489,9 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 
 | 関数 | 説明 |
 |---|---|
-| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | 指定された半径、親の transform、所有者でコライダーを作成する。 |
+| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | 指定された半径、親の transform、所有者でコライダーを作成する。生存中の `TilemapCollider` の数にこのインスタンスを加える。 |
+| `~TilemapCollider() override` | 生存中の `TilemapCollider` の数からこのインスタンスを差し引く。 |
+| `static int instanciasVivas()` | プロセス内で生存中の `TilemapCollider` の数を返す。0 の場合、`EditorController::sincronizarTilemaps` はシーンを走査しない。 |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | タイルマップの各ボックスに対して半奥行き 0.5 の `btBoxShape` を、各ポリゴンに対して押し出した `btConvexHullShape` を持つ複合形状を作成し、使用したリビジョンを保存する。タイルマップがない場合は空の複合形状を返す。 |
 | `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、タイルマップの各ボックスと押し出した各ポリゴンの辺を描画する。所有者またはタイルマップがない場合は何もしない。 |
 | `bool sincronizar()` | 前回の構築以降に tilemap のリビジョンが変わっていれば、コリジョン形状を無効化して `true` を返す。そうでなければ `false` を返す。 |

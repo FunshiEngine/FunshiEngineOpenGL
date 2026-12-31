@@ -35,6 +35,7 @@ Implementierung von `IPhysicsBackend` auf einer `btDiscreteDynamicsWorld` von Bu
 | `void addRigidBody(RigidBody * body) override` | Registriert den Körper (falls er einen Bullet-Körper hat), fügt ihn gegebenenfalls in die Welt ein, erzwingt `DISABLE_SIMULATION`, wenn seine Simulation nicht aktiv ist, und wendet die aktuelle Schwerkraft der Welt auf ihn an. |
 | `void removeRigidBody(RigidBody * body) override` | Entfernt den Körper aus der Registry und, falls er eingefügt war, aus der Bullet-Welt und vergisst alle Kontakte seines Colliders. |
 | `std::vector<EventoContacto> tomarEventosContacto() override` | Gibt die im letzten Schritt akkumulierten Kontaktereignisse zurück und leert die interne Liste. |
+| `void tomarEventosContacto(std::vector<EventoContacto> & salida) override` | Legt die im letzten Schritt gesammelten Kontaktereignisse in `salida` ab, indem ihr Speicher mit der internen Liste getauscht wird, die leer zurückbleibt; keiner der beiden Vektoren verliert seine Kapazität. |
 | `void fijarGravedad(float x,float y,float z) override` | Legt die Schwerkraft der Bullet-Welt fest und gibt sie mittels `aplicarGravedadMundo` an jeden registrierten Körper weiter. |
 | `void gravedad(float & x,float & y,float & z) const override` | Schreibt die aktuelle Schwerkraft der Welt in `x`, `y`, `z`; ohne Welt wird (0, `kGravedadPorDefectoY`, 0) zurückgegeben. |
 | `ResultadoRaycast raycast(float ox,float oy,float oz,float dx,float dy,float dz,float alcance,std::uint32_t mascaraCapas) override` | Wendet die Konfiguration an, synchronisiert die Körper und wirft einen Strahl vom Ursprung in der angegebenen Richtung bis `alcance`, beschränkt auf die Ebenen von `mascaraCapas`. Gibt den nächstgelegenen Treffer mit Entfernung, Punkt, Normale und getroffenem Collider zurück (den exakten Sub-Collider, wenn der Körper zusammengesetzt ist); ohne Treffer bleibt `impacto` auf `false`. |
@@ -182,6 +183,7 @@ Schnittstelle des Physiksimulations-Backends, das `PhysicsEngine` verwendet: Sim
 | `virtual void addRigidBody(RigidBody * body) = 0` | Registriert einen `RigidBody` in der Physikwelt. Rein virtuell. |
 | `virtual void removeRigidBody(RigidBody * body) = 0` | Entfernt einen `RigidBody` aus der Physikwelt. Rein virtuell. |
 | `virtual std::vector<EventoContacto> tomarEventosContacto() = 0` | Gibt die vom letzten Schritt erzeugten Kontaktereignisse zurück und verbraucht sie. Rein virtuell. |
+| `virtual void tomarEventosContacto(std::vector<EventoContacto> & salida)` | Ersetzt den Inhalt von `salida` durch die Kontaktereignisse des letzten Schritts und verbraucht sie, damit ein Aufrufer, der jeden Frame läuft, die Kapazität des Vektors behält. Die Standardimplementierung kopiert das Ergebnis von `tomarEventosContacto()`. |
 | `virtual void fijarGravedad(float x,float y,float z) = 0` | Legt die globale Schwerkraft der Welt fest. Rein virtuell. |
 | `virtual void gravedad(float & x,float & y,float & z) const = 0` | Schreibt die aktuelle globale Schwerkraft in die drei Ausgabeparameter. Rein virtuell. |
 | `virtual ResultadoRaycast raycast(float ox,float oy,float oz,float dx,float dy,float dz,float alcance,std::uint32_t mascaraCapas) = 0` | Wirft einen Strahl vom Ursprung in der angegebenen Richtung bis `alcance` gegen die Ebenen von `mascaraCapas` (Bit 0 = Ebene 0) und gibt den Treffer zurück. Rein virtuell. |
@@ -207,6 +209,7 @@ Fassade der Physikwelt, die der Rest der Engine verwendet, ohne Bullet offenzule
 | `void addRigidBody(RigidBody * body)` | Registriert den Körper im Backend, falls vorhanden. |
 | `void removeRigidBody(RigidBody * body)` | Entfernt den Körper aus dem Backend, falls vorhanden. |
 | `std::vector<EventoContacto> tomarEventosContacto()` | Gibt die Kontaktereignisse des Backends zurück und verbraucht sie; ohne Backend wird ein leerer Vektor zurückgegeben. |
+| `void tomarEventosContacto(std::vector<EventoContacto> & salida)` | Ersetzt den Inhalt von `salida` durch die Kontaktereignisse des Backends und verbraucht sie; ohne Backend bleibt `salida` leer. |
 | `void fijarGravedad(float x,float y,float z)` | Legt die globale Schwerkraft im Backend fest, sofern vorhanden. |
 | `void gravedad(float & x,float & y,float & z) const` | Schreibt die Schwerkraft des Backends in die Ausgabeparameter; ohne Backend wird (0, `kGravedadPorDefectoY`, 0) zurückgegeben. |
 | `ResultadoRaycast raycast(float ox,float oy,float oz,float dx,float dy,float dz,float alcance,std::uint32_t mascaraCapas=0xFFFFFFFFu)` | Delegiert den Raycast gegen die Ebenen von `mascaraCapas` (standardmäßig alle) an das Backend; ohne Backend wird ein Ergebnis ohne Treffer zurückgegeben. |

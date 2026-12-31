@@ -685,6 +685,7 @@ classDiagram
         +addRigidBody(body)
         +removeRigidBody(body)
         +tomarEventosContacto() vector~EventoContacto~
+        +tomarEventosContacto(salida)
         +raycast(...) ResultadoRaycast
         +fijarAvisoPasoFijo(cb)
     }
