@@ -471,9 +471,64 @@ void testBusquedaUniforms() {
     CHECK(reservas == 0, "buscar un uniform ya resuelto no reserva memoria");
 }
 
+// Las tablas de uniforms indexados resuelven cada indice como el nombre
+// completo, una vez por programa y formato; los que el programa no tiene
+// quedan en -1 y no se suben.
+void testUbicacionesIndexadas() {
+    BackendFalso backend;
+    backend.locationFalsa = 20;
+    backend.desconocidos = {"uLightTypes[3]", "uShadowMap1"};
+    ShaderProgram a = ShaderProgram::fromSource(backend, "v", "f");
+    a.use();
+
+    const int* tipos = a.ubicacionesIndexadas("uLightTypes[%d]", 4);
+    CHECK(backend.consultasLocation == 4, "cada indice se consulta al backend una vez");
+    CHECK(tipos[0] == backend.locations["uLightTypes[0]"] &&
+              tipos[2] == backend.locations["uLightTypes[2]"] && tipos[3] == -1,
+          "cada indice tiene la location de su nombre completo y -1 si no existe");
+    a.setInt("uLightTypes[1]", 5);
+    CHECK(backend.consultasLocation == 4,
+          "el nombre completo ya resuelto por la tabla no se vuelve a consultar");
+    const int* otra = a.ubicacionesIndexadas("uLightTypes[%d]", 4);
+    CHECK(otra == tipos && backend.consultasLocation == 4,
+          "pedir la misma tabla no vuelve a consultar");
+
+    const int subidas = backend.uniformsSubidos;
+    a.setIntEn(tipos[1], 5);
+    CHECK(backend.uniformsSubidos == subidas,
+          "el setter por location recuerda lo subido por nombre");
+    a.setIntEn(tipos[0], 1);
+    a.setIntEn(tipos[3], 1);
+    CHECK(backend.uniformsSubidos == subidas + 1,
+          "por location se sube el valor nuevo y -1 no hace nada");
+
+    const int* mapas = a.ubicacionesIndexadas("uShadowMap%d", 2);
+    CHECK(mapas[0] == backend.locations["uShadowMap0"] && mapas[1] == -1,
+          "un formato sin corchetes arma el nombre con el indice pegado");
+
+    ShaderProgram b = ShaderProgram::fromSource(backend, "v", "f");
+    const int consultas = backend.consultasLocation;
+    b.ubicacionesIndexadas("uLightTypes[%d]", 4);
+    CHECK(backend.consultasLocation == consultas + 4,
+          "cada programa arma sus propias tablas (shaders de material)");
+
+    ShaderProgram c = ShaderProgram::fromSource(backend, "v", "f");
+    c = std::move(a);
+    c.ubicacionesIndexadas("uLightTypes[%d]", 4);
+    CHECK(backend.consultasLocation == consultas + 8,
+          "asignar por movimiento descarta las tablas y se vuelven a armar");
+
+    reservas = 0;
+    contarReservas = true;
+    for (int i = 0; i < 100; ++i) c.ubicacionesIndexadas("uLightTypes[%d]", 4);
+    contarReservas = false;
+    CHECK(reservas == 0, "pedir una tabla ya armada no reserva memoria");
+}
+
 int main() {
     testCacheValoresUniform();
     testBusquedaUniforms();
+    testUbicacionesIndexadas();
     testPreprocesadorIncluye();
     testPreprocesadorAnidados();
     testPreprocesadorErrores();
