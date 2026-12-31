@@ -295,6 +295,37 @@ int main() {
                   "detener() tras salida limpia regresa rapido");
         }
     }
+
+    // 10. Salida sin drenar (la ventana de la terminal cerrada): la sesion
+    //     guarda solo el ultimo MiB y no pierde la salida mas reciente. La
+    //     shell emite unos 2 MiB y sale; recien entonces se lee todo junto.
+    {
+        TerminalSession sesionLarga;
+        std::string errorLarga;
+        const bool okLarga = sesionLarga.iniciar(shellDeLaPlataforma(), directorio,
+                                                 80, 24, errorLarga);
+        CHECK(okLarga, "iniciar sesion de salida larga (" + errorLarga + ")");
+        if (okLarga) {
+            sesionLarga.escribir(
+                "head -c 2000000 /dev/zero | tr '\\000' 'a'; echo; echo FIN_DEL_FLUJO; exit 0\n");
+            const auto limite =
+                std::chrono::steady_clock::now() + std::chrono::milliseconds(20000);
+            while (sesionLarga.estaActiva() && std::chrono::steady_clock::now() < limite)
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            CHECK(!sesionLarga.estaActiva(), "la shell de salida larga termina");
+            const std::string guardada = sesionLarga.leerSalida();
+            CHECK(guardada.size() == 1024u * 1024u,
+                  "sin drenar se conserva exactamente el ultimo MiB de salida ASCII");
+            const std::size_t marca = guardada.rfind("FIN_DEL_FLUJO");
+            CHECK(marca != std::string::npos && guardada.size() - marca <= 64,
+                  "la salida mas reciente esta al final de lo conservado");
+            CHECK(marca != std::string::npos && marca > 1000 &&
+                      guardada.compare(marca - 1000, 1000, std::string(998, 'a') + "\r\n") == 0,
+                  "lo conservado antes de la marca es el final del flujo, en orden");
+            CHECK(sesionLarga.leerSalida().empty(), "leer de nuevo no repite la salida");
+            CHECK(detenerConTimeout(sesionLarga, 5000), "detener() tras la salida larga");
+        }
+    }
 #endif
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
