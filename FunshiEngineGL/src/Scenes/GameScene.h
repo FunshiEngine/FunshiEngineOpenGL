@@ -48,6 +48,7 @@
 #include "Indice/CatalogoEscenasJuego.h"
 #include "Juego/AplicadorPropiedadesEscena.h"
 #include "Juego/CompiladorScriptsEscena.h"
+#include "Serializacion/SceneSerializer.h"
 
 class AssetManager;
 class AudioEngine;
@@ -145,8 +146,10 @@ private:
     std::string directorioEscena_;
     std::string rutaEscenaTxt_;
     std::string directorioMemoryProyecto_;
-    std::string directorioSnapshot_;
-    std::string indiceSnapshot_;
+    // Escena al entrar en Play (indice y binarios FOB2 en memoria): la
+    // restauran Stop, Reset y la vuelta a la escena de inicio.
+    SnapshotEscena snapshotSimulacion_;
+    bool haySnapshotSimulacion_ = false;
     bool menuActivo = false;
     Apariencia apariencia;
     DimensionProyecto dimensionProyecto = DimensionProyecto::TresD;

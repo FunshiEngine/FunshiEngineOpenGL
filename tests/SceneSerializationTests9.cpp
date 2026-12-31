@@ -716,6 +716,9 @@ int main() {
     listasLargasDelEditor();
     snapshotDePlayConBytesFijos();
     binarioDeObjetoEnFlujoIgualQueEnArchivo();
+    snapshotDePlayEnMemoriaIgualQueEnDisco();
+    validacionDelSnapshotEnMemoria();
+    undoSobreviveSnapshotEnMemoria();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

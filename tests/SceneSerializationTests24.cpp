@@ -21,8 +21,10 @@
 // ObjectN<id>.db FOB2 por objeto, con la carpeta que arma el editor
 // (<carpeta>/SceneBBDDObjetos.txt y <carpeta>/Scene/). Se fijan los bytes, la
 // reasignacion de ids 0 en la escena viva al guardar y que la escena
-// restaurada tiene los mismos objetos, jerarquia y componentes.
+// restaurada tiene los mismos objetos, jerarquia y componentes, y que el
+// snapshot en memoria tiene esos mismos bytes y restaura la misma escena.
 #include "SceneSerializationTestsDetalle.h"
+#include "../FunshiEngineGL/src/Comandos/Objetos/BorrarObjetoComando.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Audio/Musica.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Grid.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Light.h"
@@ -368,4 +370,188 @@ void binarioDeObjetoEnFlujoIgualQueEnArchivo() {
     std::istringstream vacia;
     vacia.setstate(std::ios::failbit);
     CHECK(!cualquiera.loadEntity(vacia), "loadEntity con un flujo en fallo devuelve false");
+}
+
+namespace {
+
+// Archivos del snapshot en disco con la forma del snapshot en memoria: el
+// indice con '\n' (en Windows el indice se escribe en modo texto) y los
+// binarios por nombre de archivo.
+SnapshotEscena comoSnapshot(const std::map<std::string, std::string>& archivos) {
+    SnapshotEscena snapshot;
+    for (const auto& [ruta, contenido] : archivos) {
+        if (ruta == "SceneBBDDObjetos.txt") {
+            for (char c : contenido)
+                if (c != '\r') snapshot.indice.push_back(c);
+        } else if (ruta.rfind("Scene/", 0) == 0) {
+            snapshot.objetos[ruta.substr(6)] = contenido;
+        }
+    }
+    return snapshot;
+}
+
+bool mismosBytes(const SnapshotEscena& a, const SnapshotEscena& b) {
+    return a.indice == b.indice && a.objetos == b.objetos;
+}
+
+std::string guardarSnapshotEnMemoria(SceneSerializer& serializador, SnapshotEscena& destino) {
+    std::ostringstream aviso;
+    std::streambuf* previo = std::cerr.rdbuf(aviso.rdbuf());
+    serializador.save(destino);
+    std::cerr.rdbuf(previo);
+    return aviso.str();
+}
+
+// Carga silenciando los avisos esperados de un snapshot incompleto.
+bool cargarEnSilencio(SceneSerializer& serializador, const SnapshotEscena& origen) {
+    std::ostringstream aviso;
+    std::streambuf* previo = std::cerr.rdbuf(aviso.rdbuf());
+    const bool ok = serializador.load(origen);
+    std::cerr.rdbuf(previo);
+    return ok;
+}
+
+bool cargarEnSilencio(SceneSerializer& serializador, const CarpetaSnapshot& dir) {
+    std::ostringstream aviso;
+    std::streambuf* previo = std::cerr.rdbuf(aviso.rdbuf());
+    const bool ok = serializador.load(dir.indice, dir.binarios);
+    std::cerr.rdbuf(previo);
+    return ok;
+}
+
+}  // namespace
+
+// Snapshot de Play en memoria: los mismos bytes que el snapshot en disco, el
+// mismo efecto sobre la escena viva al guardarlo y la misma escena al
+// restaurarlo.
+void snapshotDePlayEnMemoriaIgualQueEnDisco() {
+    // Dos escenas iguales: una se guarda en memoria y la otra en disco.
+    SceneRegistry registroMemoria;
+    EventBus eventosMemoria;
+    AssetManager assetsMemoria;
+    EditorController editorMemoria(&registroMemoria, nullptr, &eventosMemoria, &assetsMemoria);
+    SceneSerializer serializadorMemoria(&registroMemoria, &editorMemoria, &assetsMemoria);
+    GameObject* sinIdMemoria = armarEscenaDePlay(registroMemoria, editorMemoria);
+
+    SceneRegistry registroDisco;
+    EventBus eventosDisco;
+    AssetManager assetsDisco;
+    EditorController editorDisco(&registroDisco, nullptr, &eventosDisco, &assetsDisco);
+    SceneSerializer serializadorDisco(&registroDisco, &editorDisco, &assetsDisco);
+    GameObject* sinIdDisco = armarEscenaDePlay(registroDisco, editorDisco);
+
+    // 1. Play: el guardado en memoria reasigna el id 0 en la escena viva
+    //    igual que el guardado en disco y escribe los mismos bytes.
+    SnapshotEscena memoria;
+    const std::string aviso = guardarSnapshotEnMemoria(serializadorMemoria, memoria);
+    CarpetaSnapshot disco("funshi_snapshot_memoria_disco");
+    guardarSnapshotEnDisco(serializadorDisco, disco);
+    CHECK(aviso.find("se reasigna id=") != std::string::npos,
+          "guardar el snapshot en memoria avisa la reasignacion del hijo con id 0");
+    CHECK(sinIdMemoria->getId() != 0 && sinIdMemoria->getId() == sinIdDisco->getId() &&
+              registroMemoria.getObjectByID(sinIdMemoria->getId()) == sinIdMemoria,
+          "el hijo con id 0 recibe en memoria el mismo id libre que en disco");
+    const SnapshotEscena enDisco = comoSnapshot(disco.leer());
+    CHECK(memoria.objetos.size() == 9u && mismosBytes(memoria, enDisco),
+          "el snapshot en memoria tiene el indice y los FOB2 del snapshot en disco");
+    CHECK(memoria.valido(), "el snapshot en memoria es valido");
+
+    // 2. Stop: restaurar desde memoria deja la escena que deja restaurar
+    //    desde disco, que es la que habia al entrar en Play.
+    const std::vector<ResumenObjeto> esperado = enOrdenDeEscritura(resumir(registroMemoria));
+    const int idSinId = sinIdMemoria->getId();
+    sinIdMemoria = nullptr;
+    sinIdDisco = nullptr;
+    CHECK(serializadorMemoria.load(memoria), "el snapshot en memoria se restaura completo");
+    CHECK(serializadorDisco.load(disco.indice, disco.binarios),
+          "el snapshot en disco se restaura completo");
+    CHECK(resumir(registroMemoria) == esperado && resumir(registroDisco) == esperado,
+          "restaurar desde memoria deja la misma escena que restaurar desde disco");
+    GameObject* sinIdRestaurado = registroMemoria.getObjectByID(idSinId);
+    CHECK(sinIdRestaurado != nullptr && std::string(sinIdRestaurado->getName()) == "SinId",
+          "el hijo con el id reasignado se encuentra por id tras restaurar");
+
+    // 3. Un segundo Play sobre la escena restaurada escribe los mismos bytes,
+    //    y Reset dos veces seguidas deja la misma escena.
+    SnapshotEscena segundo;
+    guardarSnapshotEnMemoria(serializadorMemoria, segundo);
+    CHECK(mismosBytes(segundo, memoria),
+          "volver a guardar en memoria la escena restaurada escribe los mismos bytes");
+    CHECK(serializadorMemoria.load(memoria) && serializadorMemoria.load(memoria) &&
+              resumir(registroMemoria) == esperado,
+          "restaurar dos veces el mismo snapshot en memoria deja la misma escena");
+
+    // 4. Un binario que falta: memoria y disco dejan la misma escena parcial
+    //    y avisan que la carga no fue completa.
+    std::string faltante;
+    for (const auto& [nombre, bytes] : memoria.objetos)
+        if (nombre != "ObjectN0.db" && (faltante.empty() || nombre < faltante)) faltante = nombre;
+    SnapshotEscena incompleto = memoria;
+    incompleto.objetos.erase(faltante);
+    std::error_code ec;
+    fs::remove(fs::path(disco.binarios) / faltante, ec);
+    CHECK(!incompleto.valido() &&
+              !GameScene::validarIndiceSnapshot(disco.indice, disco.binarios),
+          "sin un binario el snapshot no es valido en memoria ni en disco");
+    const bool cargaMemoria = cargarEnSilencio(serializadorMemoria, incompleto);
+    const bool cargaDisco = cargarEnSilencio(serializadorDisco, disco);
+    CHECK(!cargaMemoria && !cargaDisco &&
+              resumir(registroMemoria) == resumir(registroDisco),
+          "un binario que falta deja la misma escena parcial en memoria y en disco");
+}
+
+// Validacion del snapshot en memoria: la misma regla que el indice en disco.
+void validacionDelSnapshotEnMemoria() {
+    SnapshotEscena snapshot;
+    CHECK(!snapshot.valido(), "un snapshot vacio no es valido");
+    snapshot.indice = "# FUNSHI_SCENE_VERSION 2\n=>\n<=\n";
+    CHECK(!snapshot.valido(), "un indice sin objetos no es valido");
+    snapshot.indice = "# FUNSHI_SCENE_VERSION 2\nObjectN0.db\n=>\nObjectN4.db\n<=\n";
+    snapshot.objetos["ObjectN0.db"] = "x";
+    CHECK(!snapshot.valido(), "un objeto listado sin binario no es valido");
+    snapshot.objetos["ObjectN4.db"] = "";
+    CHECK(!snapshot.valido(), "un objeto listado con binario vacio no es valido");
+    snapshot.objetos["ObjectN4.db"] = "y";
+    CHECK(snapshot.valido(), "con todos los binarios el snapshot es valido");
+    snapshot.indice = "ObjectN0.db\r\n=>\r\nObjectN4.db\r\n<=\r\n";
+    CHECK(snapshot.valido(), "un indice con CRLF se valida igual");
+    snapshot.clear();
+    CHECK(snapshot.indice.empty() && snapshot.objetos.empty() && !snapshot.valido(),
+          "clear deja el snapshot vacio");
+}
+
+// Ctrl+Z de un borrado sigue funcionando tras guardar y restaurar el
+// snapshot en memoria (Play -> Stop), como con el snapshot en disco.
+void undoSobreviveSnapshotEnMemoria() {
+    SceneRegistry registro;
+    EventBus eventos;
+    AssetManager assets;
+    EditorController editor(&registro, nullptr, &eventos, &assets);
+    SceneSerializer serializador(&registro, &editor, &assets);
+
+    GameObject* raiz = registro.getRoot();
+    GameObject* contenedor = nuevoHijo(editor, raiz, "Contenedor");
+    GameObject* borrable = nuevoHijo(editor, contenedor, "ElementoBorrable");
+    const int idContenedor = contenedor->getId();
+    const int idBorrable = borrable->getId();
+
+    editor.getGestorComandos()->ejecutar(
+        std::make_unique<BorrarObjetoComando>(&editor, borrable, &registro));
+    CHECK(registro.getObjectByID(idBorrable) == nullptr &&
+              editor.getGestorComandos()->puedeDeshacer(),
+          "el objeto queda borrado y el comando vive en el historial");
+
+    SnapshotEscena snapshot;
+    serializador.save(snapshot);
+    CHECK(serializador.load(snapshot) && registro.getObjectByID(idContenedor) != nullptr &&
+              registro.getObjectByID(idBorrable) == nullptr,
+          "el snapshot en memoria restaurado conserva el contenedor y no tiene el borrado");
+
+    editor.getGestorComandos()->deshacer();
+    GameObject* restaurado = registro.getObjectByID(idBorrable);
+    GameObject* padre = registro.getObjectByID(idContenedor);
+    CHECK(restaurado != nullptr && padre != nullptr &&
+              restaurado->getParentEntity() == padre &&
+              std::string(restaurado->inputName) == "ElementoBorrable",
+          "Ctrl+Z tras Play->Stop en memoria restaura el objeto bajo su padre");
 }
