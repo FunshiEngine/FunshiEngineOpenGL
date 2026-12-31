@@ -146,21 +146,27 @@ public:
 
     Handle createTexture2D(const Image2D&) override {
         const Handle nueva = siguienteTextura_++;
-        enlazarEnActiva(gl.textura2D, nueva);
-        enlazarEnActiva(gl.textura2D, kInvalidHandle);
+        enlazarEnActiva(kObj2D, gl.textura2D, nueva);
+        enlazarEnActiva(kObj2D, gl.textura2D, kInvalidHandle);
         return nueva;
+    }
+    // GL suelta la textura borrada de cada unidad que la tenia enlazada.
+    void destroyTexture2D(Handle texture) override {
+        for (int u = 0; u < kUnidadesSimuladas; ++u)
+            if (gl.textura2D[u] == texture) gl.textura2D[u] = kInvalidHandle;
+        if (cache) cache->texturaBorrada(static_cast<std::uint32_t>(texture));
     }
     void bindTexture2D(Handle texture, int unit) override {
         activar(unit);
-        enlazarEnActiva(gl.textura2D, texture);
+        enlazarEnActiva(kObj2D, gl.textura2D, texture);
     }
     void bindTextureCube(Handle texture, int unit) override {
         activar(unit);
-        enlazarEnActiva(gl.cubo, texture);
+        enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Cubo, gl.cubo, texture);
     }
     void bindTexture2DArray(Handle texture, int unit) override {
         activar(unit);
-        enlazarEnActiva(gl.arreglo, texture);
+        enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Arreglo2D, gl.arreglo, texture);
     }
 
     void drawMesh(Handle mesh, unsigned int primero, unsigned int cantidad) override {
@@ -182,11 +188,15 @@ private:
         ++llamadasMezcla;
         gl.funcionMezcla = static_cast<int>(modo_);
     }
+    static constexpr CacheEstadoGL::ObjetivoTextura kObj2D =
+        CacheEstadoGL::ObjetivoTextura::Textura2D;
     void activar(int unidad) {
+        if (cache && !cache->unidadActiva(unidad)) return;
         ++llamadasTextura;
         gl.unidadActiva = unidad;
     }
-    void enlazarEnActiva(Handle* objetivo, Handle textura) {
+    void enlazarEnActiva(CacheEstadoGL::ObjetivoTextura tipo, Handle* objetivo, Handle textura) {
+        if (cache && !cache->textura(tipo, static_cast<std::uint32_t>(textura))) return;
         ++llamadasTextura;
         if (gl.unidadActiva >= 0 && gl.unidadActiva < kUnidadesSimuladas)
             objetivo[gl.unidadActiva] = textura;
@@ -399,6 +409,38 @@ void testCacheEstadoGLSinGL() {
     cache.programaBorrado(7);
     CHECK(cache.programa(7),
           "borrar el programa en uso lo vuelve desconocido (GL puede reutilizar el nombre)");
+
+    // Texturas por (unidad, objetivo) en la unidad activa.
+    using Obj = CacheEstadoGL::ObjetivoTextura;
+    cache.invalidar();
+    CHECK(cache.textura(Obj::Textura2D, 3) && cache.textura(Obj::Textura2D, 3),
+          "con la unidad activa desconocida cada enlace va a GL");
+    CHECK(cache.unidadActiva(4) && !cache.unidadActiva(4), "la unidad activa se anota");
+    CHECK(cache.textura(Obj::Textura2D, 10) && !cache.textura(Obj::Textura2D, 10),
+          "la textura de la unidad activa se anota");
+    CHECK(cache.textura(Obj::Cubo, 10) && !cache.textura(Obj::Cubo, 10) &&
+              !cache.textura(Obj::Textura2D, 10),
+          "cada objetivo de la unidad se anota por separado");
+    CHECK(cache.unidadActiva(5) && cache.textura(Obj::Textura2D, 10) &&
+              !cache.textura(Obj::Textura2D, 10),
+          "cada unidad se anota por separado");
+    // Crear o subir una textura enlaza en la unidad activa y la deja en 0.
+    CHECK(cache.textura(Obj::Textura2D, 77) && cache.textura(Obj::Textura2D, 0),
+          "crear una textura en la unidad activa cambia lo anotado en esa unidad");
+    CHECK(cache.textura(Obj::Textura2D, 10),
+          "despues de crear una textura se vuelve a enlazar la que habia");
+    CHECK(cache.unidadActiva(4) && !cache.textura(Obj::Textura2D, 10),
+          "la textura de otra unidad sigue anotada");
+    cache.texturaBorrada(10);
+    CHECK(cache.textura(Obj::Textura2D, 10) && cache.textura(Obj::Cubo, 10) &&
+              cache.unidadActiva(5) && cache.textura(Obj::Textura2D, 10),
+          "borrar una textura vuelve desconocidas las unidades que la tenian");
+    CHECK(cache.unidadActiva(CacheEstadoGL::kUnidades) && cache.textura(Obj::Textura2D, 4) &&
+              cache.textura(Obj::Textura2D, 4),
+          "una unidad mayor que las anotadas va siempre a GL");
+    cache.invalidar();
+    CHECK(cache.unidadActiva(5) && cache.textura(Obj::Textura2D, 10),
+          "invalidar olvida la unidad activa y las texturas");
 }
 
 // "ImGui" entre cuadros: cambia el estado de GL por su cuenta y despues el
@@ -412,6 +454,7 @@ void imguiEntreCuadros(BackendRegistro& backend) {
     backend.gl.unidadActiva = 0;
     backend.gl.textura2D[0] = 555;
     backend.gl.textura2D[4] = 555;
+    backend.gl.cubo[9] = 556;
     backend.invalidarEstadoCacheado();
 }
 
