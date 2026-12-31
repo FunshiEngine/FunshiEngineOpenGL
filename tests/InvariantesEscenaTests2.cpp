@@ -18,6 +18,7 @@
 */
 #include "InvariantesEscenaTestsDetalle.h"
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -25,7 +26,10 @@
 #include <iterator>
 #include <map>
 
+#include <glm/glm.hpp>
+
 #include "../FunshiEngineGL/src/Assets/Mallas/AssetManager.h"
+#include "../FunshiEngineGL/src/Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../FunshiEngineGL/src/Events/EventBus.h"
 #include "../FunshiEngineGL/src/Objetos/GameObjectFactory.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Audio/AudioSource.h"
@@ -41,13 +45,102 @@
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/RigidBody/RigidBody.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Scripting/Script.h"
+#include "../FunshiEngineGL/src/Rendering/Backend/IRenderBackend.h"
+#include "../FunshiEngineGL/src/Rendering/Escena/SceneRenderer.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/EditorController.h"
 #include "../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h"
 #include "../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializer.h"
 
 namespace fs = std::filesystem;
 
+using Rendering::Backend::BlendMode;
+using Rendering::Backend::DepthFunc;
+using Rendering::Backend::Handle;
+using Rendering::Backend::Image2D;
+using Rendering::Backend::IRenderBackend;
+using Rendering::Backend::MeshData;
+
 namespace {
+
+// Backend de render sin GPU: dice estar disponible y entrega handles
+// inventados, asi la pasada de la escena recorre los objetos sin contexto
+// grafico (mismo patron que render-v45-tests).
+class BackendSinGpu : public IRenderBackend {
+public:
+    bool init() override { return true; }
+    bool available() const override { return true; }
+
+    Handle createMesh(const MeshData&) override { return ++siguiente_; }
+    void destroyMesh(Handle) override {}
+    void drawMesh(Handle, unsigned int, unsigned int) override {}
+
+    Handle createLineBatch(const float*, std::size_t) override { return ++siguiente_; }
+    void destroyLineBatch(Handle) override {}
+    void updateLineBatch(Handle, const float*, std::size_t) override {}
+    void drawLineBatch(Handle, unsigned int) override {}
+
+    Handle createParticulasBatch(const float*, std::size_t) override { return ++siguiente_; }
+    void destroyParticulasBatch(Handle) override {}
+    void updateParticulasBatch(Handle, const float*, std::size_t) override {}
+    void drawParticulasBatch(Handle, unsigned int) override {}
+
+    Handle createTexture2D(const Image2D&) override { return ++siguiente_; }
+    void destroyTexture2D(Handle) override {}
+    void bindTexture2D(Handle, int) override {}
+    void updateTexture2D(Handle, const Image2D&) override {}
+    void updateTexture2DRegion(Handle, int, int, const Image2D&) override {}
+
+    Handle createTextureCube(const ImageCube&) override { return ++siguiente_; }
+    void destroyTextureCube(Handle) override {}
+    void bindTextureCube(Handle, int) override {}
+
+    Handle createProgram(const char*, const char*) override { return ++siguiente_; }
+    void destroyProgram(Handle) override {}
+    void useProgram(Handle) override {}
+    int uniformLocation(Handle, const char*) override { return 1; }
+    void setUniformMat4(int, const glm::mat4&) override {}
+    void setUniformMat3(int, const glm::mat3&) override {}
+    void setUniformVec3(int, const glm::vec3&) override {}
+    void setUniformVec4(int, const float*) override {}
+    void setUniformFloat(int, float) override {}
+    void setUniformInt(int, int) override {}
+
+    Handle createRenderTarget(int, int) override { return ++siguiente_; }
+    void destroyRenderTarget(Handle) override {}
+    void bindRenderTarget(Handle) override {}
+    void bindDefaultFramebuffer() override {}
+    Handle renderTargetColorTexture(Handle t) const override { return t + 100000; }
+    void* imguiTextureId(Handle) const override { return nullptr; }
+
+    Handle createDepthTarget(int) override { return ++siguiente_; }
+    Handle createDepthTargetCubo(int) override { return ++siguiente_; }
+    void bindDepthTargetCuboFace(Handle, int) override {}
+    void destroyDepthTarget(Handle) override {}
+    void bindDepthTarget(Handle) override {}
+    Handle depthTargetTexture(Handle t) const override { return t + 200000; }
+    bool soportaCopiaProfundidad() const override { return false; }
+    bool copyDepthTarget(Handle, Handle, int) override { return false; }
+
+    void setViewport(int, int, int, int) override {}
+    void clearScreen(const float[3]) override {}
+    void applyBaseState() override {}
+    void setClearColor(const float[3]) override {}
+    const char* diagnosticoGPU() const override { return "backend-sin-gpu"; }
+    void setBlendEnabled(bool) override {}
+    void setBlendMode(BlendMode) override {}
+    void setDepthTestEnabled(bool) override {}
+    void setDepthMask(bool) override {}
+    void setDepthFunc(DepthFunc) override {}
+    void drawFullscreenTriangle() override {}
+
+private:
+    Handle siguiente_ = 10;
+};
+
+bool mismoRgb(const float* a, float r, float g, float b) {
+    return a && std::fabs(a[0] - r) < 1e-6f && std::fabs(a[1] - g) < 1e-6f &&
+           std::fabs(a[2] - b) < 1e-6f;
+}
 
 // Contenido de cada archivo de la carpeta, por ruta relativa.
 std::map<std::string, std::string> leerCarpeta(const fs::path& base) {
@@ -203,4 +296,84 @@ void bytesDeFob2TrasGuardarYRecargar() {
                               << bytes.size() << " -> " << it->second.size() << " bytes)");
     }
     CHECK(mismosArchivos, "el segundo guardado escribe exactamente los mismos archivos");
+}
+
+// --- I9: refresco del Color desde auxColor en cada pasada --------------------
+// Al dibujar, la pasada de objetos copia auxColor al componente Color de cada
+// objeto activo (y fija su tam en 10). Es comportamiento visible: un cambio
+// hecho solo sobre el componente Color se pisa en el cuadro siguiente. Los
+// objetos inactivos en la jerarquia no se tocan.
+void refrescoDelColorDesdeAuxColor() {
+    BackendSinGpu backend;
+    SceneRenderer renderer(backend);
+
+    auto camaraObj = GameObjectFactory::createSimpleObject(nullptr, "Camara");
+    camaraObj->getComponent<Transform>()->setTranslatef(0.0f, 0.0f, 5.0f);
+    auto camara = std::make_unique<CameraComponent>();
+    CameraComponent* pCamara = camara.get();
+    pCamara->setUp(camaraObj.get());
+    camaraObj->addComponent(std::move(camara));
+
+    auto conColor = [](const char* nombre, float gris) {
+        auto objeto = GameObjectFactory::createSimpleObject(nullptr, nombre);
+        auto color = std::make_unique<Color>();
+        color->setColor(gris, gris, gris);
+        objeto->addComponent(std::move(color));
+        return objeto;
+    };
+    auto pintado = conColor("Pintado", 0.9f);
+    pintado->auxColor[0] = 0.1f;
+    pintado->auxColor[1] = 0.2f;
+    pintado->auxColor[2] = 0.3f;
+    auto apagado = conColor("Apagado", 0.5f);
+    apagado->auxColor[0] = 1.0f;
+    apagado->auxColor[1] = 0.0f;
+    apagado->auxColor[2] = 0.0f;
+    apagado->setState(false);
+    auto sinColor = GameObjectFactory::createSimpleObject(nullptr, "SinColor");
+    sinColor->auxColor[1] = 0.8f;
+
+    ListaDE<GameObject*> objetos;
+    objetos.addLast(pintado.get());
+    objetos.addLast(apagado.get());
+    objetos.addLast(sinColor.get());
+
+    SceneRenderer::FrameContext ctx;
+    ctx.gameObjects = &objetos;
+    ctx.deltaTime = 1.0f / 60.0f;
+    ctx.framebufferWidth = 64;
+    ctx.framebufferHeight = 64;
+    ctx.mostrarGrilla = false;
+    ctx.mostrarVisualesDepuracion = false;
+
+    Color* colorPintado = pintado->getComponent<Color>();
+    Color* colorApagado = apagado->getComponent<Color>();
+
+    renderer.render(ctx, camaraObj.get(), pCamara);
+    CHECK(mismoRgb(colorPintado->getColor(), 0.1f, 0.2f, 0.3f),
+          "la pasada copia auxColor al Color del objeto activo");
+    CHECK(pintado->getTam() == 10, "la pasada fija tam en 10 al objeto activo");
+    CHECK(mismoRgb(colorApagado->getColor(), 0.5f, 0.5f, 0.5f) && apagado->getTam() == 1,
+          "un objeto inactivo no recibe el refresco desde auxColor");
+    CHECK(sinColor->getTam() == 10, "un objeto sin Color tambien se recorre");
+
+    // Un cambio hecho solo sobre el componente se pisa en el cuadro siguiente.
+    colorPintado->setColor(0.7f, 0.7f, 0.7f);
+    renderer.render(ctx, camaraObj.get(), pCamara);
+    CHECK(mismoRgb(colorPintado->getColor(), 0.1f, 0.2f, 0.3f),
+          "un cambio solo en el Color se reemplaza por auxColor al dibujar");
+
+    // Un cambio de auxColor llega al Color en el cuadro siguiente.
+    pintado->auxColor[0] = 0.4f;
+    pintado->auxColor[1] = 0.5f;
+    pintado->auxColor[2] = 0.6f;
+    renderer.render(ctx, camaraObj.get(), pCamara);
+    CHECK(mismoRgb(colorPintado->getColor(), 0.4f, 0.5f, 0.6f),
+          "el auxColor nuevo se ve en el Color en el cuadro siguiente");
+
+    // Al reactivarse, el objeto vuelve a refrescarse.
+    apagado->setState(true);
+    renderer.render(ctx, camaraObj.get(), pCamara);
+    CHECK(mismoRgb(colorApagado->getColor(), 1.0f, 0.0f, 0.0f),
+          "al reactivarse el objeto vuelve a tomar su auxColor");
 }
