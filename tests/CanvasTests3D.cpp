@@ -210,6 +210,37 @@ void modosYTransformacion() {
     CHECK(cerca(w, 1920.f) && cerca(h, 1080.f), "en camara manda la vista");
 }
 
+// Reparto por modo: cada lista conserva el orden del Canvas (estable entre
+// iguales) y deja fuera los anidados.
+void ordenDeRecoleccionPorModo() {
+    Escena3D e;
+    auto conOrden = [](Canvas& c, int orden) {
+        auto d = c.datos();
+        d.orden = orden;
+        c.fijarDatos(d);
+    };
+    GameObject& p1 = e.crear("P1");
+    conOrden(canvasEnModo(p1, Canvas3D::Pantalla), 2);
+    GameObject& m1 = e.crear("M1");
+    conOrden(canvasEnModo(m1, Canvas3D::Mundo), 1);
+    GameObject& p2 = e.crear("P2");
+    conOrden(canvasEnModo(p2, Canvas3D::Pantalla), 1);
+    GameObject& c1 = e.crear("C1");
+    conOrden(canvasEnModo(c1, Canvas3D::Camara), 2);
+    GameObject& m2 = e.crear("M2");
+    conOrden(canvasEnModo(m2, Canvas3D::Mundo), 1);
+    GameObject& anidado = e.crear("Anidado", &p1);
+    conOrden(canvasEnModo(anidado, Canvas3D::Mundo), 0);
+
+    const auto pantallas = Canvas3D::recolectarPantalla(&e.lista);
+    const auto escena = Canvas3D::recolectar(&e.lista);
+    CHECK(pantallas.size() == 2 && pantallas[0] == &p2 && pantallas[1] == &p1,
+          "los de pantalla por orden del Canvas");
+    CHECK(escena.size() == 3 && escena[0] == &m1 && escena[1] == &m2 &&
+              escena[2] == &c1,
+          "los de camara y mundo por orden del Canvas, estable entre iguales");
+}
+
 void impactosEnEscena() {
     Escena3D e;
     GameObject& atras = e.crear("Atras");
@@ -250,5 +281,6 @@ void pruebasCanvas3D() {
     corteDelRayo();
     ordenDeImpactos();
     modosYTransformacion();
+    ordenDeRecoleccionPorModo();
     impactosEnEscena();
 }
