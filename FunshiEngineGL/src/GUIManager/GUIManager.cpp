@@ -24,7 +24,6 @@
 #include "../Scenes/Editor/EditorController.h"
 #include "../Scenes/Registro/SceneRegistry.h"
 #include "../Mods/Api/RegistroPanelesMods.h"
-#include "../GUI/RutasAbiertas.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -115,14 +114,17 @@ GUIManager::GUIManager(GLFWwindow* window)
             if (editorTextoGUI->esArchivoActivo(ruta)) return 2;
             if (editorTextoGUI->estaAbierto(ruta)) return 1;
         }
-        auto coincide = [&ruta](const std::string& abierta) {
-            return RutasAbiertas::coinciden(ruta, abierta);
-        };
-        if (editorSpritesGUI && coincide(editorSpritesGUI->rutaAbierta()))
+        // La forma canonica de cada ruta abierta queda cacheada entre consultas
+        // y la de `ruta` se calcula como mucho una vez por consulta.
+        RutasAbiertas::Consulta consulta(ruta);
+        if (editorSpritesGUI &&
+            consulta.coincide(editorSpritesGUI->rutaAbierta(), formaAbiertaSprites_))
             return espacioActivo_ == EspacioTrabajoEditor::Sprites ? 2 : 1;
-        if (editorAnimacionesGUI && coincide(editorAnimacionesGUI->rutaAbierta()))
+        if (editorAnimacionesGUI &&
+            consulta.coincide(editorAnimacionesGUI->rutaAbierta(), formaAbiertaAnimaciones_))
             return espacioActivo_ == EspacioTrabajoEditor::Animaciones ? 2 : 1;
-        if (editorEfectosGUI && coincide(editorEfectosGUI->rutaAbierta()))
+        if (editorEfectosGUI &&
+            consulta.coincide(editorEfectosGUI->rutaAbierta(), formaAbiertaEfectos_))
             return espacioActivo_ == EspacioTrabajoEditor::Efectos ? 2 : 1;
         return 0;
     });

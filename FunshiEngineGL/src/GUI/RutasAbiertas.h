@@ -19,6 +19,7 @@
 #ifndef RUTASABIERTAS_H
 #define RUTASABIERTAS_H
 
+#include <cstddef>
 #include <filesystem>
 #include <string>
 
@@ -34,6 +35,36 @@ std::filesystem::path formaCanonica(const std::string& ruta);
 // true si `ruta` y `abierta` nombran el mismo archivo. Una ruta abierta vacia
 // no coincide con nada.
 bool coinciden(const std::string& ruta, const std::string& abierta);
+
+// Cantidad de formas canonicas calculadas desde que arranco el proceso (cada
+// una resuelve la ruta en disco). Sirve para medir cuantas evita la cache.
+std::size_t formasCalculadas() noexcept;
+
+// Forma canonica de la ruta abierta en un espacio de trabajo: se calcula una
+// vez y se reutiliza mientras la ruta sea la misma.
+class FormaCacheada {
+public:
+    const std::filesystem::path& de(const std::string& ruta);
+
+private:
+    std::string ruta_;
+    std::filesystem::path forma_;
+    bool calculada_ = false;
+};
+
+// Una consulta compara una ruta con una o varias rutas abiertas con la misma
+// regla que coinciden(): la forma canonica de la ruta consultada se calcula
+// como mucho una vez y la de cada ruta abierta sale de su FormaCacheada.
+class Consulta {
+public:
+    explicit Consulta(const std::string& ruta) : ruta_(ruta) {}
+    bool coincide(const std::string& abierta, FormaCacheada& formaAbierta);
+
+private:
+    const std::string& ruta_;
+    std::filesystem::path forma_;
+    bool calculada_ = false;
+};
 
 }  // namespace RutasAbiertas
 

@@ -18,13 +18,42 @@
 */
 #include "RutasAbiertas.h"
 
+#include <atomic>
 #include <system_error>
 
 namespace RutasAbiertas {
 
+namespace {
+std::atomic<std::size_t> formasCalculadas_{0};
+}  // namespace
+
 std::filesystem::path formaCanonica(const std::string& ruta) {
+    formasCalculadas_.fetch_add(1, std::memory_order_relaxed);
     std::error_code ec;
     return std::filesystem::weakly_canonical(ruta, ec);
+}
+
+std::size_t formasCalculadas() noexcept {
+    return formasCalculadas_.load(std::memory_order_relaxed);
+}
+
+const std::filesystem::path& FormaCacheada::de(const std::string& ruta) {
+    if (!calculada_ || ruta != ruta_) {
+        ruta_ = ruta;
+        forma_ = formaCanonica(ruta);
+        calculada_ = true;
+    }
+    return forma_;
+}
+
+bool Consulta::coincide(const std::string& abierta, FormaCacheada& formaAbierta) {
+    if (abierta.empty()) return false;
+    if (ruta_ == abierta) return true;
+    if (!calculada_) {
+        forma_ = formaCanonica(ruta_);
+        calculada_ = true;
+    }
+    return forma_ == formaAbierta.de(abierta);
 }
 
 bool coinciden(const std::string& ruta, const std::string& abierta) {

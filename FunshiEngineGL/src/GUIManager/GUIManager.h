@@ -45,6 +45,7 @@
 #include "../GUI/EspaciosTrabajo/EditorEfectos.h"
 #include "../GUI/EspaciosTrabajo/EditorSprites.h"
 #include "../GUI/EspaciosTrabajo/EspacioTrabajo.h"
+#include "../GUI/RutasAbiertas.h"
 #include "../Herramientas/IconosGUI/IconosGUI.h"
 #include "../Herramientas/IconosGUI/CatalogoIconos.h"
 #include "../Herramientas/IconosGUI/ReglaIconoCatalogo.h"
@@ -110,6 +111,12 @@ private:
     std::unique_ptr<EditorAnimaciones> editorAnimacionesGUI;
     std::unique_ptr<EditorSprites> editorSpritesGUI;
     std::unique_ptr<EditorEfectos> editorEfectosGUI;
+    // Forma canonica de la ruta abierta en cada espacio de trabajo: el
+    // explorador consulta cada archivo visible en cada cuadro y la ruta
+    // abierta cambia solo al abrir otro archivo.
+    RutasAbiertas::FormaCacheada formaAbiertaSprites_;
+    RutasAbiertas::FormaCacheada formaAbiertaAnimaciones_;
+    RutasAbiertas::FormaCacheada formaAbiertaEfectos_;
     EspacioTrabajoEditor espacioActivo_ = EspacioTrabajoEditor::Escena;
     DimensionProyecto dimensionProyecto_ = DimensionProyecto::TresD;
     // Estado de la interfaz (la captura de teclado y mouse de ImGui): el
