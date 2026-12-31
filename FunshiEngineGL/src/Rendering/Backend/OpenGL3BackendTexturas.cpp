@@ -82,7 +82,7 @@ Handle OpenGL3Backend::createTexture2D(const Image2D& image) {
     // estan en gl.h de cualquier plataforma (a diferencia de glActiveTexture).
     GLuint texture = 0;
     glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Textura2D, texture);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
     const GLint minFilter =
@@ -113,7 +113,7 @@ Handle OpenGL3Backend::createTexture2D(const Image2D& image) {
 
     if (conMipmaps) pfnGenerateMipmap(GL_TEXTURE_2D);
 
-    glBindTexture(GL_TEXTURE_2D, 0);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Textura2D, 0);
     tamanosTextura2D_[static_cast<Handle>(texture)] = {image.width, image.height,
                                                        image.format};
     return static_cast<Handle>(texture);
@@ -123,13 +123,11 @@ void OpenGL3Backend::destroyTexture2D(Handle texture) {
     if (texture == kInvalidHandle) return;
     tamanosTextura2D_.erase(texture);
     GLuint id = static_cast<GLuint>(texture);
-    glDeleteTextures(1, &id);
+    borrarTextura(id);
 }
 
 void OpenGL3Backend::bindTexture2D(Handle texture, int unit) {
-    if (!GLFuncs::pfnActiveTexture) return;
-    GLFuncs::pfnActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + unit));
-    glBindTexture(GL_TEXTURE_2D, texture != kInvalidHandle ? static_cast<GLuint>(texture) : 0);
+    enlazarEnUnidad(CacheEstadoGL::ObjetivoTextura::Textura2D, texture, unit);
 }
 
 void OpenGL3Backend::updateTexture2D(Handle texture, const Image2D& image) {
@@ -137,7 +135,7 @@ void OpenGL3Backend::updateTexture2D(Handle texture, const Image2D& image) {
         image.height <= 0)
         return;
 
-    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(texture));
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Textura2D, static_cast<GLuint>(texture));
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
     // Mismo tamano: se reescribe la region completa con glTexSubImage2D, que no
@@ -158,7 +156,7 @@ void OpenGL3Backend::updateTexture2D(Handle texture, const Image2D& image) {
         tamanosTextura2D_[texture] = {image.width, image.height, image.format};
     }
 
-    glBindTexture(GL_TEXTURE_2D, 0);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Textura2D, 0);
 }
 
 void OpenGL3Backend::updateTexture2DRegion(Handle texture, int x, int y,
@@ -173,12 +171,35 @@ void OpenGL3Backend::updateTexture2DRegion(Handle texture, int x, int y,
         x + image.width > it->second.ancho || y + image.height > it->second.alto)
         return;
 
-    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(texture));
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Textura2D, static_cast<GLuint>(texture));
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     const FormatoGL gl = formatoGL(image.format);
     glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, image.width, image.height,
                     gl.formato, gl.tipo, image.pixels);
-    glBindTexture(GL_TEXTURE_2D, 0);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Textura2D, 0);
+}
+
+void OpenGL3Backend::enlazarEnActiva(CacheEstadoGL::ObjetivoTextura objetivo,
+                                     unsigned int nombre) {
+    if (!cache_.textura(objetivo, nombre)) return;
+    GLenum destino = GL_TEXTURE_2D;
+    if (objetivo == CacheEstadoGL::ObjetivoTextura::Cubo) destino = GL_TEXTURE_CUBE_MAP;
+    else if (objetivo == CacheEstadoGL::ObjetivoTextura::Arreglo2D) destino = GL_TEXTURE_2D_ARRAY;
+    glBindTexture(destino, nombre);
+}
+
+void OpenGL3Backend::enlazarEnUnidad(CacheEstadoGL::ObjetivoTextura objetivo, Handle textura,
+                                     int unidad) {
+    if (!GLFuncs::pfnActiveTexture) return;
+    if (cache_.unidadActiva(unidad))
+        GLFuncs::pfnActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + unidad));
+    enlazarEnActiva(objetivo, textura != kInvalidHandle ? static_cast<GLuint>(textura) : 0);
+}
+
+void OpenGL3Backend::borrarTextura(unsigned int nombre) {
+    if (nombre == 0) return;
+    glDeleteTextures(1, &nombre);
+    cache_.texturaBorrada(nombre);
 }
 
 // --- Textura Cubemap ---------------------------------------------------------
@@ -195,7 +216,7 @@ Handle OpenGL3Backend::createTextureCube(const ImageCube& image) {
 
     GLuint texture = 0;
     glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, texture);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Cubo, texture);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER,
@@ -219,20 +240,18 @@ Handle OpenGL3Backend::createTextureCube(const ImageCube& image) {
 
     if (conMipmaps) pfnGenerateMipmap(GL_TEXTURE_CUBE_MAP);
 
-    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Cubo, 0);
     return static_cast<Handle>(texture);
 }
 
 void OpenGL3Backend::destroyTextureCube(Handle texture) {
     if (texture == kInvalidHandle) return;
     GLuint id = static_cast<GLuint>(texture);
-    glDeleteTextures(1, &id);
+    borrarTextura(id);
 }
 
 void OpenGL3Backend::bindTextureCube(Handle texture, int unit) {
-    if (!GLFuncs::pfnActiveTexture) return;
-    GLFuncs::pfnActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + unit));
-    glBindTexture(GL_TEXTURE_CUBE_MAP, texture != kInvalidHandle ? static_cast<GLuint>(texture) : 0);
+    enlazarEnUnidad(CacheEstadoGL::ObjetivoTextura::Cubo, texture, unit);
 }
 
 // ---------------------------------------------------------------------------

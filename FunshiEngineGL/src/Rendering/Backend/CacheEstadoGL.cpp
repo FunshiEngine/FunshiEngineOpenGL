@@ -18,6 +18,8 @@
 */
 #include "CacheEstadoGL.h"
 
+#include <cstddef>
+
 namespace Rendering {
 namespace Backend {
 
@@ -29,6 +31,9 @@ void CacheEstadoGL::invalidar() {
     mascaraProfundidad_ = -1;
     desplazamiento_ = -1;
     valoresConocidos_ = false;
+    unidadActiva_ = -1;
+    for (auto& unidad : texturas_)
+        for (std::int64_t& nombre : unidad) nombre = -1;
 }
 
 bool CacheEstadoGL::cambiarBool(int& anotado, bool valor) {
@@ -73,6 +78,29 @@ bool CacheEstadoGL::valoresDesplazamiento(float factor, float unidades) {
     factor_ = factor;
     unidades_ = unidades;
     return true;
+}
+
+bool CacheEstadoGL::unidadActiva(int unidad) {
+    if (unidadActiva_ == unidad) return false;
+    unidadActiva_ = unidad;
+    return true;
+}
+
+bool CacheEstadoGL::textura(ObjetivoTextura objetivo, std::uint32_t nombre) {
+    if (unidadActiva_ < 0 || unidadActiva_ >= kUnidades) return true;
+    std::int64_t& anotado =
+        texturas_[unidadActiva_][static_cast<std::size_t>(objetivo)];
+    const auto nuevo = static_cast<std::int64_t>(nombre);
+    if (anotado == nuevo) return false;
+    anotado = nuevo;
+    return true;
+}
+
+void CacheEstadoGL::texturaBorrada(std::uint32_t nombre) {
+    const auto borrado = static_cast<std::int64_t>(nombre);
+    for (auto& unidad : texturas_)
+        for (std::int64_t& anotado : unidad)
+            if (anotado == borrado) anotado = -1;
 }
 
 }  // namespace Backend

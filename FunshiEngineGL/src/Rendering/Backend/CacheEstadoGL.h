@@ -25,8 +25,9 @@ namespace Rendering {
 namespace Backend {
 
 // Copia del estado de OpenGL que el backend cambia en cada dibujo: programa en
-// uso, mezcla (activa y funcion), prueba y mascara de profundidad y
-// desplazamiento de poligonos. No llama a GL: cada metodo recibe el valor que
+// uso, mezcla (activa y funcion), prueba y mascara de profundidad,
+// desplazamiento de poligonos, unidad de textura activa y textura enlazada en
+// cada (unidad, objetivo). No llama a GL: cada metodo recibe el valor que
 // se quiere fijar, lo anota y devuelve true solo si difiere del anotado (o si
 // el anotado es desconocido), es decir, cuando la llamada a GL hace falta.
 //
@@ -36,6 +37,14 @@ namespace Backend {
 // cada estado va a GL.
 class CacheEstadoGL {
 public:
+    // Objetivo de enlace de una textura dentro de una unidad: cada unidad
+    // tiene uno de cada tipo y se enlazan por separado.
+    enum class ObjetivoTextura : std::uint8_t { Textura2D = 0, Cubo = 1, Arreglo2D = 2 };
+    // Unidades con textura anotada. Los enlaces en unidades mayores van
+    // siempre a GL.
+    static constexpr int kUnidades = 32;
+    static constexpr int kObjetivos = 3;
+
     CacheEstadoGL() { invalidar(); }
 
     // Olvida todo el estado anotado.
@@ -64,6 +73,18 @@ public:
     // glPolygonOffset(factor, unidades).
     bool valoresDesplazamiento(float factor, float unidades);
 
+    // glActiveTexture(GL_TEXTURE0 + unidad).
+    bool unidadActiva(int unidad);
+    // glBindTexture(objetivo, nombre) en la unidad activa. Lo usan tambien
+    // las creaciones y subidas de texturas, que enlazan en la unidad activa
+    // en medio de una pasada: asi la copia sabe que esa unidad cambio. Con la
+    // unidad activa desconocida o fuera de las anotadas devuelve true y no
+    // anota nada.
+    bool textura(ObjetivoTextura objetivo, std::uint32_t nombre);
+    // La textura se borro: cada unidad que la tenia enlazada pasa a
+    // desconocida (GL la suelta y puede reutilizar el nombre).
+    void texturaBorrada(std::uint32_t nombre);
+
 private:
     // -1 = desconocido; si no, el valor anotado (0/1 en los booleanos).
     std::int64_t programa_ = -1;
@@ -75,6 +96,8 @@ private:
     bool valoresConocidos_ = false;
     float factor_ = 0.0f;
     float unidades_ = 0.0f;
+    int unidadActiva_ = -1;
+    std::int64_t texturas_[kUnidades][kObjetivos];
 
     static bool cambiarBool(int& anotado, bool valor);
 };
