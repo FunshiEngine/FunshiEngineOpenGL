@@ -10,25 +10,106 @@ OpenGL 3.3/4.3 Core および OpenGL ES 3.0 バックエンドから、フレー
 
 配置場所: `IRenderBackend.h`、`OpenGL3Backend.{h,cpp}`、`OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`、`GLFuncs.h`、`CapacidadesGrafico.h`。
 
+関係の表記規則: `<|--` 継承、`<|..` インターフェース実装、`*--` コンポジション（所有）、`o--` 集約、`-->` 関連／利用、`..>` 依存（所有を伴わない利用）。
+
 ```mermaid
-graph TD
-    SR["SceneRenderer / 各種 Renderer"] --> IRB["IRenderBackend (Strategy)<br/>Handle = uint64_t"]
-    IRB --> OGL["OpenGL3Backend"]
-    OGL --> GLF["GLFuncs (glfwGetProcAddress 動的ロード<br/>または Android では GLES3/EGL 直接リンク)"]
-    OGL --> CAP["CapacidadesGrafico<br/>versionMayor/Menor, esGLES, compute,<br/>drawIndirect, multiDraw, lecturaAsincrona"]
+classDiagram
+    class IRenderBackend {
+        <<interface>>
+        +init() bool
+        +available() bool
+        +capacidades() CapacidadesGrafico
+    }
+    class OpenGL3Backend {
+        -meshes_: unordered_map~Handle, GpuMesh~
+        -lineBatches_: unordered_map~Handle, GpuLineBatch~
+        -particulasBatches_: unordered_map~Handle, GpuParticulasBatch~
+        -targets_: unordered_map~Handle, GpuTarget~
+        -depthTargets_: unordered_map~Handle, GpuDepthTarget~
+        -depthCuboTargets_: unordered_map~Handle, GpuDepthCuboTarget~
+        -lecturas_: LecturaColor[3]
+        -vboInstancias_: unsigned int
+        -vaoPantallaCompleta_: unsigned int
+    }
+    class GpuMesh {
+        <<struct>>
+        +vao: unsigned int
+        +buffers: unsigned int[8]
+    }
+    class GpuLineBatch {
+        <<struct>>
+        +vao: unsigned int
+        +vbo: unsigned int
+    }
+    class GpuParticulasBatch {
+        <<struct>>
+        +vao: unsigned int
+        +vbo: unsigned int
+    }
+    class GpuTarget {
+        <<struct>>
+        +fbo: unsigned int
+        +depthTex: unsigned int
+        +colorTex: unsigned int
+    }
+    class GpuDepthTarget {
+        <<struct>>
+        +fbo: unsigned int
+        +depthTex: unsigned int
+        +size: int
+    }
+    class GpuDepthCuboTarget {
+        <<struct>>
+        +fbo: unsigned int
+        +depthCuboTex: unsigned int
+        +size: int
+    }
+    class LecturaColor {
+        <<struct>>
+        +pbo: unsigned int
+        +fence: void*
+        +ancho: int
+        +alto: int
+        +orden: uint64_t
+    }
+    class CapacidadesGrafico {
+        <<struct>>
+        +versionMayor: int
+        +versionMenor: int
+        +esGLES: bool
+        +compute: bool
+        +drawIndirect: bool
+        +multiDraw: bool
+        +lecturaAsincrona: bool
+    }
+    class GLFuncs {
+        <<namespace>>
+        +init() bool
+        +available() bool
+        +instanciadoDisponible() bool
+        +lecturaAsincronaDisponible() bool
+    }
 
-    subgraph GPU_RES ["OpenGL3Backend が管理する GPU リソース"]
-        GM["GpuMesh: VAO + 8 VBO/EBO + vboInstancias_"]
-        GLB["GpuLineBatch: VAO + VBO 12 floats/頂点"]
-        GPB["GpuParticulasBatch: VAO + VBO 9 floats/頂点 (CanvasRenderer3D と共有)"]
-        GT["GpuTarget: FBO + RGBA8 カラー + 読取可能 DEPTH24"]
-        GD["GpuDepthTarget (2D ハードウェア PCF) / GpuDepthCuboTarget (6 面)"]
-        PBO["LecturaColor 3 スロットリング (PBO + GLsync フェンス)"]
-        VAO0["vaoPantallaCompleta_ (drawFullscreenTriangle 用の空 VAO)"]
-    end
-
-    OGL --> GPU_RES
+    SceneRenderer --> IRenderBackend : backend_
+    IRenderBackend <|.. OpenGL3Backend
+    OpenGL3Backend *-- GpuMesh
+    OpenGL3Backend *-- GpuLineBatch
+    OpenGL3Backend *-- GpuParticulasBatch
+    OpenGL3Backend *-- GpuTarget
+    OpenGL3Backend *-- GpuDepthTarget
+    OpenGL3Backend *-- GpuDepthCuboTarget
+    OpenGL3Backend *-- LecturaColor
+    OpenGL3Backend ..> GLFuncs
+    OpenGL3Backend ..> CapacidadesGrafico
 ```
+
+- **識別子**: 各 GPU リソースは `Handle`（`uint64_t`）としてレンダラーに公開され、`OpenGL3Backend` のマップのキーとなります。
+- **`GpuMesh`**: VAO + 8 VBO/EBO。インスタンシングではさらに、描画間で共有される `vboInstancias_` を使用します。
+- **`GpuLineBatch`** と **`GpuParticulasBatch`**: VAO + EBO なしのインターリーブ VBO 1 つ（頂点あたり 12 および 9 floats）。`CanvasRenderer3D` は `GpuParticulasBatch` のフォーマットを再利用します。
+- **`GpuTarget`**: `RGBA8` カラーと、テクスチャとして読み取り可能な `GL_DEPTH_COMPONENT24` 深度を持つ FBO。**`GpuDepthTarget`**（ハードウェア PCF 付き 2D マップ）と **`GpuDepthCuboTarget`**（共有 FBO を用いる 6 面キューブマップ）は深度のみを持ちます。
+- **`lecturas_`**: 3 つの `LecturaColor` のリング（PBO + `GLsync` フェンス）。
+- **`vaoPantallaCompleta_`**: `drawFullscreenTriangle()` がバインドする属性なしの VAO。
+- **`GLFuncs`**: デスクトップでは `glfwGetProcAddress` によるポインタの動的ロード、`FUNSHI_GLES3`/Android では GLES3/EGL への直接リンク。
 
 ### 頂点属性 (VAO) の厳密なレイアウト
 
@@ -44,6 +125,7 @@ graph TD
 - **テクスチャ**: `RGBA8`、`R8`、`R16`（GLES3/Android では `R16` を `GL_R32F` へ昇格）、`GL_TEXTURE_2D_ARRAY`、`GL_TEXTURE_CUBE_MAP` に対応します。
 - **非同期リードバック（`OpenGL3BackendLectura.cpp`）**: 3 スロットの `GL_PIXEL_PACK_BUFFER` リング + `glFenceSync` をノンブロッキング問い合わせ（`glClientWaitSync(..., 0, 0)`）し、GPU をストールさせずに `OclusionHiZ` へ供給します。
 - **状態と深度コピー**: `clearScreenRgba(rgba)` は任意のアルファ値で FBO をクリアし（インポスターベイク用）、`copyDepthTarget(origen, destino, cara)` は `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)` により追加テクスチャユニットを使わず静的シャドウマップを再利用します。
+- **可用性（`GLFuncs::available()`）**: `GLFuncs::inicializado` を返します。`GLFuncs::init()` は、必須ポインタ（シェーダー、プログラム、uniform、テクスチャ、VAO、VBO）がすべて解決された場合にのみこれを `true` に設定します。`instanciadoDisponible()` と `lecturaAsincronaDisponible()` はさらにそれぞれのオプション関数を必要とします。
 - **テレメトリ**: 各ドローコールは `Rendering::Estadisticas::global().registrarDibujo(1, triangulos)`（インスタンシング時は `registrarInstancias()` も）を更新します。
 
 ---
@@ -57,7 +139,7 @@ flowchart LR
     SRC["組み込み GLSL / ディスク上の .frag"] --> PRE["PreprocesadorShaders::preprocesar()<br/>#include を解決 (最大深度 16,<br/>循環検出, #line 出力)"]
     PRE --> ES3["AdaptadorGlslEs3::adaptar()<br/>(FUNSHI_GLES3 / Android 時:<br/>#version 300 es + precision highp)"]
     ES3 --> COMP["IRenderBackend::createProgram()"]
-    COMP --> SP["ShaderProgram<br/>uniformLocation キャッシュ +<br/>値の重複排除 (最大 1024 loc)"]
+    COMP --> SP["ShaderProgram<br/>uniformLocation キャッシュ +<br/>値の重複排除 (最大 1024 location)"]
     SP --> GS["GestorShaders (名前別キャッシュ)"]
 ```
 
@@ -113,7 +195,7 @@ flowchart TD
         P9["7.9 dibujarSprites() (Z 昇順)"]
         P10["7.10 ワイヤーフレーム無効化"]
         P11["7.11 dibujarParticulas(): パス 0 アルファ (奥->手前) + パス 1 加算"]
-        P12["7.12 dibujarCanvas3D(): Camara および Mundo Canvas (GeometriaCanvas + SDF ui3d)"]
+        P12["7.12 dibujarCanvas3D(): Camara モードおよび Mundo モードの Canvas (GeometriaCanvas + SDF ui3d)"]
         P13["7.13 dibujarGuiaEje() (地平線までの 24 セグメント, 3px)"]
     end
 
@@ -161,7 +243,7 @@ sequenceDiagram
             PS->>CS: recordar(slot, firma)
         end
     end
-    PS->>MR: setSombras(proyectoresActivos)
+    PS->>MR: setSombras(proyectores, cantidad)
 ```
 
 - **オブジェクトごとのライト選択（`SeleccionLuces::seleccionar`）**: シーン内のライト数が `LightSystem::kMaxLights (16)` を超える場合、`MeshRendererLuces.cpp` はグローバル環境光項を `ambienteTotal_` に合算し、候補数上限なしで各メッシュまたはインスタンシンググループごとに `intensidadA(dist - radio) >= 1/256` の影響度が大きい上位 16 灯（平行光源は常に含め、スポットライトは円錐・球交差判定を実施）を選択して `uShadowLightIndex[0..3]` をローカル部分集合へ再マップします。
@@ -185,22 +267,22 @@ flowchart TD
     DRAW_I["renderMeshInstanciada()<br/>glDrawElementsInstanced (属性 7..10)"]
     BATCH{"6. LoteEstatico (cfg.loteEstatico)<br/>不透明, LOD 0, <=8192 tris, スキニングなし,<br/>アニメータ/スクリプト/動的 RigidBody なし,<br/>バケット (24m XZ セル, firmaMaterial, prioridad, flags) >= 2"}
     DRAW_B["CacheLotesEstaticos::construir()<br/>hornearLoteEstatico (最大 65535 頂点) + FNV-1a キャッシュ<br/>uModel = 単位行列で描画"]
-    CLUST{"7. Clusteres (cfg.clusteres)<br/>LOD 0 かつ tris >= clusteresMinTriangulos?"}
+    CLUST{"7. クラスター (cfg.clusteres)<br/>LOD 0 かつ tris >= clusteresMinTriangulos?"}
     DRAW_C["dibujarRecortado()<br/>メッシュレット単位カリング (フラスタム+余白, 法線コーン, Hi-Z)<br/>juntarRangosAcotados(<=32) + glMultiDrawElements"]
     DRAW_S["intentarRenderMesh()<br/>サブメッシュごとの直接描画"]
     HIZ_CAP["8. 最初の半透明描画前:<br/>OclusionHiZ::capturar() -> シェーダー hiz_reducir (256px)<br/>-> 24-bit RGB パック -> 非同期 PBO リードバック"]
 
     OBJ --> C1
-    C1 -->|除外| DROP["registrarDescarte(Frustum/Distancia/Tamano)"]
-    C1 -->|可視| C2
-    C2 -->|遮蔽かつ非選択| DROP2["registrarDescarte(Oclusion)"]
-    C2 -->|可視| LOD --> SORT --> INST
-    INST -->|はい| DRAW_I
-    INST -->|いいえ| BATCH
-    BATCH -->|対象かつ >=2| DRAW_B
-    BATCH -->|いいえ| CLUST
-    CLUST -->|はい| DRAW_C
-    CLUST -->|いいえ| DRAW_S
+    C1 -->|"除外"| DROP["registrarDescarte(Frustum/Distancia/Tamano)"]
+    C1 -->|"可視"| C2
+    C2 -->|"遮蔽かつ非選択"| DROP2["registrarDescarte(Oclusion)"]
+    C2 -->|"可視"| LOD --> SORT --> INST
+    INST -->|"はい"| DRAW_I
+    INST -->|"いいえ"| BATCH
+    BATCH -->|"対象かつ >= 2"| DRAW_B
+    BATCH -->|"いいえ"| CLUST
+    CLUST -->|"はい"| DRAW_C
+    CLUST -->|"いいえ"| DRAW_S
     DRAW_B --> HIZ_CAP
     DRAW_I --> HIZ_CAP
     DRAW_C --> HIZ_CAP
