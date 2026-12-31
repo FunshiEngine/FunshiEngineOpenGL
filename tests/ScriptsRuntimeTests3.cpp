@@ -355,3 +355,98 @@ void probarHotReloadVersionadoYConcurrencia(const fs::path& dir) {
           "onEnable/onDisable se invocan y contabilizan correctamente (2 / 1)");
     ScriptRuntime::descargar(ciclo, nullptr);
 }
+
+// Bus de eventos de scripts sin compilador: orden FIFO por id de las
+// colisiones y conteo de suscripciones por evento a traves de las cuatro
+// mutaciones (alta, reemplazo por claveUnica, baja por id y baja por dueno).
+void probarEventosColisionYSuscripciones() {
+    EventosScript bus;
+    int duenoA = 0;
+    int duenoB = 0;
+    std::vector<std::string> orden;
+    auto oyente = [&orden](const char* etiqueta) {
+        return [&orden, etiqueta](const EventosScript::Datos& d) {
+            orden.push_back(std::string(etiqueta) + ":" + d.nombre + ":" +
+                            d.colision.nombreA + "-" + d.colision.nombreB);
+        };
+    };
+
+    EventosScript::DatosColision col;
+    col.nombreA = "A";
+    col.nombreB = "B";
+    bus.emitirColision(1, col);
+    CHECK(orden.empty(), "sin oyentes, emitir una colision no llama a nadie");
+    CHECK(bus.oyentesDeEvento(EventosScript::kColisionInicio) == 0,
+          "sin suscripciones no hay oyentes de ColisionInicio");
+
+    EventosScript::Filtro inicio;
+    inicio.nombreEvento = EventosScript::kColisionInicio;
+    EventosScript::Filtro fin;
+    fin.nombreEvento = EventosScript::kColisionFin;
+    EventosScript::Filtro propio;
+    propio.nombreEvento = "Propio";
+
+    const auto id1 = bus.suscribir(&duenoA, inicio, oyente("1"));
+    const auto id2 = bus.suscribir(&duenoB, inicio, oyente("2"));
+    const auto id3 = bus.suscribir(&duenoA, fin, oyente("3"));
+    const auto id4 = bus.suscribir(&duenoB, propio, oyente("4"));
+    CHECK(id1 > 0 && id2 > id1 && id3 > id2 && id4 > id3,
+          "los ids de suscripcion crecen en orden de alta");
+    CHECK(bus.oyentesDeEvento(EventosScript::kColisionInicio) == 2 &&
+              bus.oyentesDeEvento(EventosScript::kColisionFin) == 1 &&
+              bus.oyentesDeEvento(EventosScript::kColisionPersistencia) == 0 &&
+              bus.oyentesDeEvento("Propio") == 1 && bus.oyentesDeEvento("") == 4,
+          "las altas cuentan por nombre de evento");
+
+    bus.emitirColision(1, col);
+    bus.emitirColision(2, col);
+    bus.emitirColision(3, col);
+    CHECK(orden.size() == 3 && orden[0] == "1:ColisionInicio:A-B" &&
+              orden[1] == "2:ColisionInicio:A-B" && orden[2] == "3:ColisionFin:A-B",
+          "las colisiones llegan en orden FIFO por id y solo a su evento");
+
+    // Reemplazo por claveUnica: la suscripcion vieja sale y entra una nueva al
+    // final del orden.
+    EventosScript::Filtro inicioUnico = inicio;
+    inicioUnico.claveUnica = "k";
+    const auto id5 = bus.suscribir(&duenoA, inicioUnico, oyente("5"));
+    const auto id6 = bus.suscribir(&duenoA, inicioUnico, oyente("6"));
+    CHECK(id6 > id5 && bus.oyentesDeEvento(EventosScript::kColisionInicio) == 3,
+          "el reemplazo por claveUnica no duplica la suscripcion");
+    orden.clear();
+    bus.emitirColision(1, col);
+    CHECK(orden.size() == 3 && orden[0] == "1:ColisionInicio:A-B" &&
+              orden[1] == "2:ColisionInicio:A-B" && orden[2] == "6:ColisionInicio:A-B",
+          "el oyente reemplazado recibe al final y el anterior ya no recibe");
+
+    CHECK(bus.desuscribir(id2) && !bus.desuscribir(id2),
+          "desuscribir quita una vez");
+    CHECK(bus.oyentesDeEvento(EventosScript::kColisionInicio) == 2,
+          "la baja por id descuenta del evento");
+    bus.quitarDe(&duenoA);
+    CHECK(bus.oyentesDeEvento(EventosScript::kColisionInicio) == 0 &&
+              bus.oyentesDeEvento(EventosScript::kColisionFin) == 0 &&
+              bus.oyentesDeEvento("Propio") == 1,
+          "la baja por dueno descuenta de cada evento");
+    orden.clear();
+    bus.emitirColision(1, col);
+    bus.emitirColision(3, col);
+    CHECK(orden.empty(), "tras las bajas ninguna colision llega a nadie");
+
+    // Un oyente que se suscribe durante la emision no recibe el evento en curso
+    // pero si el siguiente.
+    const auto id7 = bus.suscribir(&duenoB, inicio, [&](const EventosScript::Datos&) {
+        orden.push_back("7");
+        bus.suscribir(&duenoB, inicio, oyente("8"));
+    });
+    CHECK(id7 > 0, "suscripcion que se suscribe al recibir");
+    bus.emitirColision(1, col);
+    CHECK(orden.size() == 1 && orden[0] == "7",
+          "la suscripcion hecha dentro de la emision no recibe el evento en curso");
+    CHECK(bus.oyentesDeEvento(EventosScript::kColisionInicio) == 2,
+          "la suscripcion hecha dentro de la emision cuenta");
+    bus.quitarDe(nullptr);
+    CHECK(bus.oyentesDeEvento("") == 0 &&
+              bus.oyentesDeEvento(EventosScript::kColisionInicio) == 0,
+          "quitarDe(nullptr) quita todo");
+}

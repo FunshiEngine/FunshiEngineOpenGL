@@ -51,6 +51,7 @@
 #include "../FunshiEngineGL/src/Behaviour/ScriptServiciosEscenas.h"
 #include "../FunshiEngineGL/src/Behaviour/AvisosEscenaScript.h"
 #include "../FunshiEngineGL/src/Behaviour/DatosPartida.h"
+#include "../FunshiEngineGL/src/Behaviour/EventosScript.h"
 #include "../FunshiEngineGL/src/Behaviour/RedScript.h"
 #include "../FunshiEngineGL/src/Red/RedScripts.h"
 #include "../FunshiEngineGL/src/Hilos/TareasScript.h"
@@ -108,6 +109,7 @@ std::string fuenteScriptVec3();
 void probarScriptConVec3(const fs::path& dir);
 void probarScriptPrecompiladoSinCompilador(const fs::path& dir);
 void probarHotReloadVersionadoYConcurrencia(const fs::path& dir);
+void probarEventosColisionYSuscripciones();
 bool hayCompilador();
 void escribirFuente(const std::string& ruta, const std::string& contenido);
 void tocarFuente(const std::string& ruta);
