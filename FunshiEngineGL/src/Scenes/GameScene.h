@@ -66,6 +66,7 @@ class RastreadorCambiosEscena;
 class RenderTarget;
 class SceneMenuBarInterface;
 class SceneRegistry;
+class Script;
 class SceneRenderer;
 class SceneSelectedInterface;
 class SceneSerializer;
@@ -166,6 +167,10 @@ private:
         bool reemplazarCopiasPorNombre = false;
     };
     std::vector<PersistenteUnico> persistentesUnicosEscena_;
+
+    // Buffers por cuadro reutilizados (conservan su capacidad entre cuadros).
+    std::vector<ObjetoHandle> handlesScriptsActivos_;
+    std::vector<Script*> scriptsActivosObjeto_;
 
     // Herramientas y estado del viewport del editor.
     std::unique_ptr<GizmoController> gizmoController_;
