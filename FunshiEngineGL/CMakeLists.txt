@@ -881,7 +881,7 @@ set_tests_properties(escena-serializacion-tests PROPERTIES TIMEOUT 60)
 # global entre cuadros, bytes de FOB2 tras guardar y recargar y el refresco del
 # Color desde auxColor. Necesita funshi_engine, como escena-serializacion-tests.
 add_executable(invariantes-escena-tests
-    ${FUNSHI_TESTS_CI_DIR}/InvariantesEscenaTests.cpp
+    ${FUNSHI_TESTS_CI_DIR}/InvariantesEscenaTests.cpp ${FUNSHI_TESTS_CI_DIR}/InvariantesEscenaTests2.cpp
 )
 target_include_directories(invariantes-escena-tests PRIVATE
     ${SRC_DIR}
