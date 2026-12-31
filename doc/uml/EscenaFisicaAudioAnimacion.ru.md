@@ -238,7 +238,7 @@ flowchart LR
 Расположение: `src/Particulas/{ParametrosEmisor,Particula}.h`, `src/Particulas/{ParticulasBuilder,SistemaParticulas}.{h,cpp}`, `src/Particulas/Perfil/`.
 
 - `SistemaParticulas`: детерминированная симуляция на чистом CPU с `std::mt19937` и ограниченной FIFO-очередью (`kPresupuestoPorDefecto = 4000`; при переполнении вытесняется самая старая частица).
-- Каждый шаг `actualizar(dt)` интегрирует сопротивление среды `v /= (1 + rozamiento * dt)`, гравитацию `v += g * dt`, позицию и поворот, а также вычисляет кривые размера и цвета из `shared_ptr<const PerfilParticula>` (поддерживает атласы `Vida`/`Azar`/`Bucle` и альфа- или аддитивное смешивание).
+- Каждый шаг `actualizar(dt)` интегрирует сопротивление среды `v /= (1 + rozamiento * dt)`, гравитацию `v += g * dt`, позицию и поворот, а также вычисляет кривые размера и цвета из профиля каждой частицы, который таблица профилей `SistemaParticulas` хранит, пока остаётся хотя бы одна его частица (частица хранит свой `indicePerfil` и id собственной текстуры) (поддерживает атласы `Vida`/`Azar`/`Bucle` и альфа- или аддитивное смешивание).
 
 ---
 

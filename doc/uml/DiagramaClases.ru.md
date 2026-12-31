@@ -494,7 +494,7 @@ classDiagram
     class SceneRenderer {
         -backend_: IRenderBackend&
         -meshRenderer_: unique_ptr~MeshRenderer~
-        -lotesEstaticos_: CacheLotesEstaticos
+        -lotesPorVista_: CacheLotesPorVista
         -impostorRenderer_: ImpostorRenderer
         -grillaRenderer_: GrillaRenderer
         -pasadaSombras_: PasadaSombras
@@ -514,6 +514,8 @@ classDiagram
         -shadersMaterial_: CacheShadersMaterial
         -nivelesGpu_: unordered_map
         -clusteresGpu_: unordered_map
+        -texturasPorMaterial_: unordered_map
+        +resolverMateriales(contexto, mesh, salida)
         +intentarRenderMesh(...) bool
         +renderMeshInstanciada(...) bool
         +intentarRenderSombra(...) bool
@@ -535,6 +537,13 @@ classDiagram
     class CacheLotesEstaticos {
         -entradas_: unordered_map~ClaveLoteEstatico, Entrada~
         +construir(piezas, alDescartarMalla) Resultado
+        +limpiar(alDescartarMalla)
+    }
+    class CacheLotesPorVista {
+        -principal_: CacheLotesEstaticos
+        -previas_: unordered_map~IdVista, CacheLotesEstaticos~
+        +vista(id) CacheLotesEstaticos
+        +conservarVistas(vivas, alDescartarMalla)
         +limpiar(alDescartarMalla)
     }
     class OclusionHiZ {
@@ -579,7 +588,8 @@ classDiagram
     GestorShaders o-- ShaderProgram : shared_ptr
     SceneRenderer --> IRenderBackend
     SceneRenderer *-- MeshRenderer
-    SceneRenderer *-- CacheLotesEstaticos
+    SceneRenderer *-- CacheLotesPorVista
+    CacheLotesPorVista *-- CacheLotesEstaticos
     SceneRenderer *-- ImpostorRenderer
     SceneRenderer *-- PasadaSombras
     SceneRenderer *-- OclusionHiZ
@@ -652,8 +662,12 @@ classDiagram
         -particulas_: deque~Particula~
         -generador_: mt19937
         -presupuesto_: size_t
+        -perfiles_: vector~EntradaPerfil~
+        -rutas_: vector~EntradaRuta~
         +emitir(params, origen, perfil, tex)
         +actualizar(dt)
+        +perfil(indice) PerfilParticula
+        +texturaOverride(id) string
     }
     class PerfilParticula {
         <<struct>>

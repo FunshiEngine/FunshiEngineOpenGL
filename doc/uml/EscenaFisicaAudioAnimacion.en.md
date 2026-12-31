@@ -238,7 +238,7 @@ Location: `src/Navegacion/NavGrid2D.{h,cpp}`.
 Location: `src/Particulas/{ParametrosEmisor,Particula}.h`, `src/Particulas/{ParticulasBuilder,SistemaParticulas}.{h,cpp}`, `src/Particulas/Perfil/`.
 
 - `SistemaParticulas`: pure-CPU deterministic simulation with `std::mt19937` and a bounded FIFO queue (`kPresupuestoPorDefecto = 4000`; evicts the oldest when full).
-- Each `actualizar(dt)` step integrates drag `v /= (1 + rozamiento * dt)`, gravity `v += g * dt`, position, and rotation, and evaluates the size and color curves from `shared_ptr<const PerfilParticula>` (supports `Vida`/`Azar`/`Bucle` atlas modes and alpha or additive blending).
+- Each `actualizar(dt)` step integrates drag `v /= (1 + rozamiento * dt)`, gravity `v += g * dt`, position, and rotation, and evaluates the size and color curves from the profile of each particle, which the `SistemaParticulas` profile table keeps while one of its particles remains (the particle stores its `indicePerfil` and the id of its own texture) (supports `Vida`/`Azar`/`Bucle` atlas modes and alpha or additive blending).
 
 ---
 

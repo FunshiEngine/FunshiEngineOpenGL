@@ -238,7 +238,7 @@ Localização: `src/Navegacion/NavGrid2D.{h,cpp}`.
 Localização: `src/Particulas/{ParametrosEmisor,Particula}.h`, `src/Particulas/{ParticulasBuilder,SistemaParticulas}.{h,cpp}`, `src/Particulas/Perfil/`.
 
 - `SistemaParticulas`: simulação determinística em CPU puro com `std::mt19937` e fila FIFO limitada (`kPresupuestoPorDefecto = 4000`; ao encher, descarta a mais antiga).
-- Cada passo `actualizar(dt)` integra atrito `v /= (1 + rozamiento * dt)`, gravidade `v += g * dt`, posição e rotação, e avalia as curvas de tamanho e cor de `shared_ptr<const PerfilParticula>` (suporta atlas `Vida`/`Azar`/`Bucle` e mesclagem alfa ou aditiva).
+- Cada passo `actualizar(dt)` integra atrito `v /= (1 + rozamiento * dt)`, gravidade `v += g * dt`, posição e rotação, e avalia as curvas de tamanho e cor do perfil de cada partícula, que a tabela de perfis de `SistemaParticulas` guarda enquanto restar uma partícula sua (a partícula guarda seu `indicePerfil` e o id de sua textura própria) (suporta atlas `Vida`/`Azar`/`Bucle` e mesclagem alfa ou aditiva).
 
 ---
 
