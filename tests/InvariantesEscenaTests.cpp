@@ -19,14 +19,23 @@
 #include "InvariantesEscenaTestsDetalle.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <utility>
 
+#include "../FunshiEngineGL/src/Behaviour/Backends/ComandoCompilacionCpp.h"
+#include "../FunshiEngineGL/src/Behaviour/Backends/SondeoToolchain.h"
 #include "../FunshiEngineGL/src/Objetos/GameObjectFactory.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Audio/AudioSource.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Light.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/Color.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/Material.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/RigidBody/RigidBody.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Scripting/Script.h"
 #include "../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h"
 
 namespace InvariantesEscenaTestsDetalle {
@@ -71,6 +80,107 @@ void agregarComponentesPrueba(GameObject& objeto, std::vector<Component*>& salid
     };
     (agregar(std::make_unique<ComponentePrueba<N + 100>>()), ...);
 }
+
+// Componente que deja su huella en la X del Transform del dueno: x = x*10 + D.
+// Leida al final del cuadro, la X dice en que orden paso cada componente (y,
+// con la sincronizacion del RigidBody, si la pose del cuerpo se escribio
+// antes que todos).
+template <int D>
+class ComponenteDigito : public Component {
+public:
+    void onUpdate(GameObject& owner, float /*deltaTime*/) override {
+        Transform* t = owner.getComponent<Transform>();
+        const float* p = t->getTranslatef();
+        t->setTranslatef(p[0] * 10.0f + static_cast<float>(D), p[1], p[2]);
+    }
+
+protected:
+    void serializeComponent(std::ostream* /*file*/) override {}
+    void deserializeComponent(std::istream* /*file*/) override {}
+};
+
+// Script C++ que deja el digito 2 con la misma regla, usando la API de
+// scripts del motor (como lo haria un script de usuario).
+std::string fuenteScriptDigito() {
+    return
+        "#include \"Behaviour/IScriptBehaviour.h\"\n"
+        "\n"
+        "class FUNSHI_NOMBRE_CLASE : public IScriptBehaviour {\n"
+        "public:\n"
+        "    int pasos = 0;\n"
+        "\n"
+        "    REFLECT_INICIO(FUNSHI_NOMBRE_CLASE)\n"
+        "        REFLECT_CAMPO(pasos)\n"
+        "    REFLECT_FIN\n"
+        "\n"
+        "    void onStart(GameObject*) override {}\n"
+        "    void onUpdate(GameObject* owner, float) override {\n"
+        "        ++pasos;\n"
+        "        if (!api) return;\n"
+        "        api->fijarPosicion(owner, api->posicionX(owner) * 10.0f + 2.0f,\n"
+        "                           api->posicionY(owner), api->posicionZ(owner));\n"
+        "    }\n"
+        "\n"
+        "    std::vector<::ReflejoScripts::DefCampo>\n"
+        "    camposReflejados() const override { return reflexion(); }\n"
+        "};\n"
+        "\n"
+        "extern \"C\" FUNSHI_COMPORTAMIENTO_EXPORT IScriptBehaviour*\n"
+        "FUNSHI_CREAR_COMPORTAMIENTO(const MotorScript::ApiScriptGameObject* api) {\n"
+        "    (void)api;\n"
+        "    return new FUNSHI_NOMBRE_CLASE();\n"
+        "}\n";
+}
+
+// Script cuyo onUpdate de componente deja el digito 5: separa en la huella
+// lo que hace Script::actualizar (el script de usuario, digito 2) de lo que
+// hace el hook onUpdate del mismo componente.
+class ScriptConHuella : public Script {
+public:
+    void onUpdate(GameObject& owner, float /*deltaTime*/) override {
+        Transform* t = owner.getComponent<Transform>();
+        const float* p = t->getTranslatef();
+        t->setTranslatef(p[0] * 10.0f + 5.0f, p[1], p[2]);
+    }
+};
+
+// Mismo criterio que scripts-runtime-tests: con MSVC el compilador necesita
+// el entorno de Visual Studio, y sin compilador no hay script que cargar.
+bool puedeCompilarScripts(std::string& motivo) {
+    if (CompilacionCpp::familiaCompilador() == CompilacionCpp::Familia::Msvc) {
+        motivo = "toolchain MSVC: requiere el entorno de Visual Studio";
+        return false;
+    }
+    const char* cxx = std::getenv("FUNSHI_CXX");
+    const std::string ruta = cxx && *cxx ? cxx : FUNSHI_CXX_COMPILER;
+    if (!SondeoToolchain::sondear(ruta, "--version")) {
+        motivo = "no hay compilador C++";
+        return false;
+    }
+    return true;
+}
+
+// Objeto con un RigidBody estatico en el origen: su sincronizacion devuelve
+// al dueno a X = 0 sin importar donde se lo haya movido.
+struct ObjetoConCuerpo {
+    GameObject objeto;
+    Transform* transform = nullptr;
+
+    void agregarCuerpo() {
+        transform = objeto.getComponent<Transform>();
+        auto collider = std::make_unique<CubeCollider>(0.5f, 0.5f, 0.5f, transform, &objeto);
+        Collider* c = collider.get();
+        objeto.addComponent(std::move(collider));
+        objeto.addComponent(std::make_unique<RigidBody>(c, 0.0f));
+    }
+    float xTrasUnCuadro() {
+        transform->setTranslatef(7.0f, 0.0f, 0.0f);
+        objeto.update(1.0f / 60.0f);
+        return transform->getTranslatef()[0];
+    }
+};
+
+bool igual(float a, float b) { return std::fabs(a - b) < 1e-3f; }
 
 }  // namespace
 
@@ -232,8 +342,82 @@ void punterosEstablesAnteMutaciones() {
     }
 }
 
+// --- I1: orden de actualizacion dentro de un objeto -------------------------
+// GameObject::update sincroniza primero el RigidBody (pose del cuerpo al
+// dueno) y despues recorre los componentes en orden de insercion: a cada
+// Script le llama actualizar y, a todos, onUpdate. Cada paso deja un digito
+// en la X del Transform; la X final dice el orden (un 7 delante significa que
+// la sincronizacion del cuerpo no fue la primera).
+void ordenDeActualizacionPorObjeto() {
+    // 1. RigidBody antes que todos los onUpdate, y onUpdate en orden de
+    //    insercion aunque haya componentes antes que el cuerpo.
+    {
+        ObjetoConCuerpo o;
+        std::vector<int> registro;
+        auto primero = std::make_unique<ComponenteDigito<1>>();
+        Component* pPrimero = primero.get();
+        o.objeto.addComponent(std::move(primero));
+        o.agregarCuerpo();
+        o.objeto.addComponent(std::make_unique<ComponenteDigito<3>>());
+        o.objeto.addComponent(std::make_unique<ComponenteDigito<4>>());
+        auto marca = std::make_unique<ComponentePrueba<9>>();
+        marca->registro = &registro;
+        o.objeto.addComponent(std::move(marca));
+
+        CHECK(igual(o.xTrasUnCuadro(), 134.0f),
+              "RigidBody se sincroniza antes y los onUpdate siguen el orden de insercion");
+        CHECK(registro.size() == 1u, "cada componente recibe un onUpdate por cuadro");
+
+        // Sacar y volver a agregar manda al componente al final.
+        std::unique_ptr<Component> sacado = o.objeto.extractComponent(pPrimero);
+        o.objeto.addComponent(std::move(sacado));
+        CHECK(igual(o.xTrasUnCuadro(), 341.0f),
+              "un componente que vuelve a agregarse pasa al final del orden");
+
+        // Un objeto inactivo no sincroniza ni actualiza.
+        o.objeto.setState(false);
+        CHECK(igual(o.xTrasUnCuadro(), 7.0f) && registro.size() == 2u,
+              "un objeto inactivo no corre ninguna parte del update");
+    }
+
+    // 2. Script::actualizar en su lugar de la lista: despues de la
+    //    sincronizacion del cuerpo y de los onUpdate de los componentes
+    //    anteriores, antes del onUpdate del propio Script y de los
+    //    componentes posteriores. Huella esperada: 0 (cuerpo), 1, 2 (script
+    //    de usuario), 5 (onUpdate del Script), 3.
+    std::string motivo;
+    if (!puedeCompilarScripts(motivo)) {
+        std::cout << "  [SKIP] orden con Script (" << motivo << ")" << std::endl;
+        return;
+    }
+    TempPruebas::CarpetaPrueba carpeta("funshi_invariantes_orden_script");
+    const std::filesystem::path fuente = carpeta.ruta() / "OrdenScriptDigito.cpp";
+    {
+        std::ofstream salida(fuente);
+        salida << fuenteScriptDigito();
+    }
+
+    ObjetoConCuerpo o;
+    o.objeto.addComponent(std::make_unique<ComponenteDigito<1>>());
+    o.agregarCuerpo();
+    auto script = std::make_unique<ScriptConHuella>();
+    Script* pScript = script.get();
+    pScript->setDllPath(fuente.string());
+    o.objeto.addComponent(std::move(script));
+    o.objeto.addComponent(std::make_unique<ComponenteDigito<3>>());
+
+    const float x = o.xTrasUnCuadro();
+    CHECK(pScript->estaCargado() && pScript->ultimoError().empty(),
+          "el script de prueba compila y se carga: " << pScript->ultimoError());
+    CHECK(igual(x, 1253.0f),
+          "orden por objeto: RigidBody, onUpdate anterior, Script::actualizar, onUpdate "
+          "del Script, onUpdate posterior (x="
+              << x << ")");
+}
+
 int main() {
     punterosEstablesAnteMutaciones();
+    ordenDeActualizacionPorObjeto();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
