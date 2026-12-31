@@ -10,21 +10,81 @@
 
 配置場所: `src/Entity/`、`src/Objetos/`、`src/Scenes/Registro/`、`src/Events/EventBus.{h,cpp}`。
 
-```mermaid
-graph TD
-    REG["SceneRegistry<br/>unique_ptr GameObject の std::vector (ownedGameObjects)<br/>ArbolEnlazado entitys · ListaDE gameObjects<br/>O(1) インデックス: ObjetoHandle, 位置, ID, タグ (遅延) · idsLibres_"]
-    ROOT["ObjetoEscena (id=0, 'Scene')<br/>PropiedadesEscena"]
-    GO["GameObject : Comparable, Entity<br/>ObjetoHandle (アトミック) · id · inputName[256] · tag_ · state · dirty_"]
-    ENT["Entity<br/>unique_ptr Component の std::vector (componentOwners)<br/>ListaDE components · cacheGlobal_"]
-    CAT["CatalogoComponentes (シングルトン)<br/>38 DescriptorComponente + ComponentFactory"]
-    BUS["EventBus (GameScene が所有)<br/>ObjetoHandle · 最大深度 16"]
+関係の表記規則: `<|--` 継承、`<|..` インターフェース実装、`*--` コンポジション（所有）、`o--` 集約、`-->` 関連／利用、`..>` 依存（所有を伴わない利用）。
 
-    REG -->|所有| ROOT
-    REG -->|所有| GO
-    GO -->|継承| ENT
-    ENT -->|一意性と esCollider を検証| CAT
-    REG -.->|EditorController 経由で通知| BUS
+```mermaid
+classDiagram
+    class SceneRegistry {
+        -ownedGameObjects: vector~unique_ptr~GameObject~~
+        -entitys: ArbolEnlazado~GameObject*~
+        -gameObjects: ListaDE~GameObject*~
+        -indicePorHandle_: unordered_map~uint64_t, GameObject*~
+        -posicionPorObjeto_: unordered_map~GameObject*, Position*~
+        -indicePorId_: unordered_map~int, GameObject*~
+        -indicePorEtiqueta_: unordered_map (タグ → オブジェクト)
+        -idsLibres_: set~int~
+        -viewDirty: bool
+    }
+    class Comparable~E~ {
+        <<interface>>
+    }
+    class Entity {
+        <<abstract>>
+        #componentOwners: vector~unique_ptr~Component~~
+        #components: unique_ptr~ListaDE~Component*~~
+        #globalTransformCache: Transform
+        #cacheGlobal_: CacheTransformGlobal
+    }
+    class GameObject {
+        -handleRuntime_: ObjetoHandle
+        -id: int
+        -inputName: char[256]
+        -tag_: string
+        -state: bool
+        -dirty_: bool
+    }
+    class SimpleObject
+    class ObjetoEscena
+    class PropiedadesEscena
+    class Component {
+        <<abstract>>
+    }
+    class CatalogoComponentes {
+        <<singleton>>
+        +descriptores() vector~DescriptorComponente~
+    }
+    class ComponentFactory {
+        <<static>>
+        +create(typeName, owner) unique_ptr~Component~
+    }
+    class EventBus {
+        +subscribe(cb) size_t
+        +publish(event)
+    }
+    class GameScene
+    class EditorController
+
+    Comparable <|-- GameObject
+    Entity <|-- GameObject
+    GameObject <|-- SimpleObject
+    SimpleObject <|-- ObjetoEscena
+    SceneRegistry *-- GameObject : ownedGameObjects
+    SceneRegistry *-- ObjetoEscena : ルート
+    ObjetoEscena *-- PropiedadesEscena
+    Entity *-- Component : componentOwners
+    Entity ..> CatalogoComponentes : 一意性と esCollider を検証
+    ComponentFactory ..> CatalogoComponentes
+    GameScene *-- SceneRegistry
+    GameScene *-- EventBus
+    EditorController --> SceneRegistry
+    EditorController --> EventBus : 変更を発行
 ```
+
+- **`SceneRegistry` の O(1) インデックス**: `ObjetoHandle` 別（`indicePorHandle_`）、ツリー内の位置別（`posicionPorObjeto_`）、ID 別（`indicePorId_`）、タグ別（`indicePorEtiqueta_`、オンデマンドで構築）。`idsLibres_` は解放された ID を保持し、小さい順に再利用します。
+- **`ObjetoEscena`**: レジストリのルート（`id = 0`、名前 `Scene`）で、`PropiedadesEscena` とともに生成されます。
+- **`GameObject`**: `ObjetoHandle`（`handleRuntime_`、アトミックカウンター `gSiguienteHandleRuntime` から割り当て）、`id`、`inputName[256]`（`kMaxNombre`）、`tag_`、`state`、`dirty_`。
+- **`CatalogoComponentes`**（シングルトン）: 42 の `DescriptorComponente`。`ComponentFactory` は永続化された名前から各コンポーネントを生成します。
+- **`EventBus`**（`GameScene` が所有）: `ObjetoHandle` を伴うイベント、最大発行深度 16（`kMaxProfundidadEmision`）。
 
 ### `Entity`、`GameObject` および `SceneRegistry` の技術ルール
 - **所有権とビュー**: `SceneRegistry::ownedGameObjects` がすべての `GameObject` の唯一の所有者です。`ArbolEnlazado<GameObject*>` と `ListaDE<GameObject*>` はオンデマンドで再構築される非所有ビュー（`viewDirty`）であり、一括読み込み時にまとめられます（`iniciarCargaLote()`/`finalizarCargaLote()`）。
@@ -34,8 +94,8 @@ graph TD
 - **コンポーネントの一意性（`Entity::addComponent`）**:
   - 1 エンティティあたり `Collider` 派生は 1 つのみ（`esCollider == true`）。
   - 複数インスタンスの追加が許可されるのは `permiteMultiples == true` のものに限られます: `Script`、`EfectoPantalla`、`InterfaceComponent`、`InterfazGrafica`。
-  - `CatalogoComponentes` の残り 38 記述子はエンティティごとに一意です。
-- **完全カタログ（`CatalogoComponentes` の 38 記述子）**:
+  - `CatalogoComponentes` の残り 42 記述子はエンティティごとに一意です。
+- **完全カタログ（`CatalogoComponentes` の 42 記述子）**:
   - コア: `Transform`、`Color`、`CameraComponent`（エイリアス `"Camera"`）、`PropiedadesEscena`（`soloRaiz`）。
   - 3D レンダリング: `Material`、`Materiales`、`Light`、`Model`、`Grid`、`Skybox`、`Terreno`、`Sombras`（`Light` 必須）。
   - 2D レンダリング: `SpriteRenderer`、`Animador2D`（`SpriteRenderer` 必須）、`Tilemap`。
@@ -52,18 +112,21 @@ graph TD
 
 ```mermaid
 flowchart TD
-    SAVE["GameScene::saveScene(prefijo)"] --> CLEAN["SceneSerializer: limpiarBinariosHuerfanos()<br/>(不要な ObjectN#.db を削除、ObjectN0.db は対象外)"]
+    SAVE["GameScene::saveScene(prefijo)"] --> CLEAN["SceneSerializer: limpiarBinariosHuérfanos()<br/>(不要な ObjectN#.db を削除、ObjectN0.db は対象外)"]
     CLEAN --> IDX["BBDDObjetos.txt を書き出し<br/># FUNSHI_SCENE_VERSION 2 + => と <= による先行順走査"]
     IDX --> BIN["各 GameObject: ObjectN&lt;id&gt;.db (FOB2 v2)<br/>1. Magic FOB2 + version=2 + flags (kObjetoFlagNombreExtendido)<br/>2. TransformOrigin (payloadLen 付き)<br/>3. ローカル属性 (state, id, tam, nombreLegacy[25])<br/>4. 2 パスによるコンポーネント書き出し (パス 0: その他、パス 1: PropiedadesEscena と RigidBody)<br/>5. TAG1 ブロック (tag_) + 任意 NAM1 (24 バイト超の名前)"]
-    BIN --> MAN["ManifiestoAssets::guardar(SceneAssets.json v2)<br/>src&lt;Proyecto&gt;/ からの相対パス (メッシュ, 4 テクスチャ, scripts[],<br/>スカイボックス 6 面, interfazHtml, uiTexturas[], パーティクル, アニメーション)"]
+    BIN --> MAN["ManifiestoAssets::guardar(SceneAssets.json v2)<br/>src&lt;Proyecto&gt;/ からの相対パス (メッシュ, 4 テクスチャ, scripts[],<br/>スカイボックス 6 面, interfazHtml, uiTexturas[], particulasPerfil, particulasTextura, animacionClip, animacionGrafo)"]
 
     LOAD["GameScene::loadScene(pathTxt, semiPath)"] --> L1["BBDDObjetos.txt を std::ios::binary で開く (厳密な先読み)<br/>GuardCargaLote + ObjectN&lt;int&gt;.db を検証"]
-    L1 --> L2["loadEntity(): FOB2 v2 とレガシー v1 を判別<br/>ComponentFactory::create(nombreSimpleTipo) + 未知項目は payloadLen でスキップ<br/>登録完了後に全コンポーネントで onLoaded(owner) を呼び出し"]
+    L1 --> L2["loadEntity(): FOB2 v2 形式か v1 形式かを判別<br/>ComponentFactory::create(nombreSimpleTipo) + 未知項目は payloadLen でスキップ<br/>登録完了後に全コンポーネントで onLoaded(owner) を呼び出し"]
     L2 --> L3["PropiedadesEscenaRaiz::garantizar() + ManifiestoAssets::cargar() (.db より優先)"]
     L3 --> L4["EditorController::registerSceneRigidBodies() + sanarRutasInexistentes() + キャッシュ消去"]
 ```
 
-- **コンポーネントを 2 パスでシリアライズする理由**: `RigidBody` と `PropiedadesEscena` をパス 1 に書き出すことで、読み込み時に `RigidBody` をデシリアライズする前に兄弟の `Collider` が確実に存在していることを保証します。
+- **パスの順序**: パス 1 で `RigidBody` と `PropiedadesEscena` を書き出します。読み込み時には、`RigidBody` をデシリアライズする時点で兄弟の `Collider` がすでに登録されています。
+- **インデックスの読み取り**: `BBDDObjetos.txt` は `std::ios::binary` で開かれ（先読みにおける `seekg`/`tellg` のオフセットは正確なバイト数）、各行は末尾の `\r` を取り除く `getlineLimpio()`（`SceneSerializerDetalle.h`）で読み取られます。
+- **各コンポーネントの永続化名**: `TypeUtils::nombreSimpleTipo()` が書き込む名前を生成し、読み取った名前を正規化します（`class`/`struct` 接頭辞や名前空間を除き、Windows と Linux で同一）。`Entity`（`EntitySerializacion.cpp`）、`Prefab`、`ClonadorObjetos`、`PortapapelesComponente`、`CatalogoComponentes` がこれを使用します。
+- **長さの上限**: `EntitySerializacion.cpp` は、メモリを確保する前に各型名を 256 バイト、コンポーネント数を `kMaxComponentesV2`（4096）、各 `payloadLen` を `kMaxPayloadComponente`（16 MiB）に制限します。`Script`、`AudioSource`、`Musica` およびリフレクションされたフィールドのペイロードは、型ごとの上限（`kRuta`、`kNombre`、`kTexto`、`kCantidad`、`kProfundidad`）を適用する `LimitesSerializacion::leerLongitud`/`longitudValida` で長さを読み取り、`hayContenidoSuficiente()` でストリームが宣言されたバイト数を含むことを確認します。範囲外のデータがあると、そのオブジェクトの読み取りはエラーで打ち切られます。
 - **`Prefab` v3 フォーマット（`Objetos/Prefab.cpp`）**: ヘッダー `PREFAB_MAGIC`（`"PREB"`）+ バージョン `3`、プロパティ（`TAG1` + `NAM1`）付き再帰ツリー、`payloadLen` 付きコンポーネントリスト、および再帰的子ノード。インスタンス化時（`id = 0`）に `SceneRegistry` が新しい ID を割り当てます。`PrefabLibrary` は名前および正規化パスでキャッシュします。
 - **マルチシーン（`Scenes/Indice/`）**: `Memory/Escenas.json`（`IndiceEscenas`）が `CatalogoEscenasJuego` にシーン一覧を供給し、シミュレーション中のスクリプトは `CambioEscenaJuego` 経由で遷移要求をキューに積みます（同一フレームでは最初の要求のみ有効）。
 
@@ -71,30 +134,30 @@ flowchart TD
 
 ## 3. `GameScene::update(float dt)` のシミュレーションサイクル
 
-配置場所: `src/Scenes/GameSceneUpdate.cpp`、`GameSceneSimulacion.cpp`、`GameSceneEscenasJuego.cpp`、`VigilanteEscenaExterna.{h,cpp}`。
+配置場所: `src/Scenes/GameSceneUpdate.cpp`、`GameSceneSimulacion.cpp`、`GameSceneEscenasJuego.cpp`、`VigilanteEscenaExterna.{h,cpp}`、`Editor/RastreadorCambiosEscena.{h,cpp}`。
 
 ```mermaid
 flowchart TD
-    U1["1. dtJuego = dt * (enSimulacion && !pausada ? obtenerEscalaTiempo() : 1.0) を算出"]
+    U1["1. dtJuego = dt * (start && !simulacionPausada ? obtenerEscalaTiempo() : 1.0) を算出"]
     U2["2. audioEngine->actualizarMusica(dt) (常に非スケール dt を使用)"]
-    U3["3. 非 Play 時のエディタ: VigilanteEscenaExterna::actualizarFrame() -> 未変更かつディスク更新時に再読込"]
-    U4["4. actualizarInterfazNativa() (同フレーム内でクリック検出するためスクリプトより前に実行)"]
-    U5["5. sistemaParticulas.actualizar(dtPart) + emitirParticulas(dtPart)"]
-    U6{"6. 状態遷移エッジまたはリセット?"}
-    R_RST["Reset: restaurarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacion -> Undo 切り詰め"]
-    R_IN["Play 開始 (start && !prev): capturarEstadoVentanaEditor -> スナップショット保存 (/dev/shm または tmp) -> syncGameObjectToPhysics -> sincronizarAudioPlay -> inyectarServiciosScript -> encolarScriptsIniciales"]
-    R_OUT["Play 終了 (prev && !start): restaurarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> limpiarRuntimeSimulacion(true) -> スナップショット復元 -> Undo 切り詰め -> tmp 削除"]
+    U3["3. エディタ (managerGUI && !modoJuego): RastreadorCambiosEscena::actualizarFrame()<br/>-> ディスク上のシーンが変更されていれば recargarEscenaDesdeDisco()"]
+    U4["4. actualizarInterfazNativa() (スクリプトより前に実行: 同フレームのクリックが同フレーム内でスクリプトに届く)"]
+    U5["5. sistemaParticulas.actualizar(dtParticulas) + emitirParticulas(dtParticulas)<br/>dtParticulas = start ? dtJuego : dt"]
+    U6{"6. リセットまたは start の状態遷移エッジ?"}
+    R_RST["リセット (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacion -> descartarHastaMarca (Undo 切り詰め)<br/>-> inputScripts.avanzarFrame() して return"]
+    R_IN["Play 開始 (start && !previousStart): inicializarSimulacionEscena()<br/>capturarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> guardarSnapshotSimulacion (/dev/shm または tmp)<br/>-> syncGameObjectToPhysics -> sincronizarAudioPlay -> inyectarServiciosScript -> encolarScriptsIniciales"]
+    R_OUT["Play 終了 (previousStart && !start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion(true) -> restaurarSnapshotSimulacion -> descartarHastaMarca (Undo 切り詰め)<br/>-> eliminarSnapshotSimulacion"]
     U7["7. aplicarPropiedadesEscena() (変更があれば環境光 + 重力を反映)"]
-    U8["8. start && !gizmoInUse && !pausada の場合:<br/>phisics->stepSimulation(dtJuego) + detectorColisionesSinCuerpo_->detectar()<br/>onCollision* および EventosScript::emitirColision() をディスパッチ"]
-    U9["9. procesarColaCompilacion() + RedScripts::global().actualizar(dt)"]
-    U10["10. start && !gizmoInUse && !pausada の場合:<br/>ScriptRuntime::tareas().procesar(dtJuego) -> sincronizarScriptsActivosEscena()<br/>-> GameObject::update(dtJuego) (syncPhysics + Script + Component::onUpdate)<br/>-> procesarPeticionesObjetos() -> avisarEscenaCargadaSiCorresponde()<br/>-> aplicarCambioEscenaPendiente()"]
+    U8["8. start && !gizmoInUse && !simulacionPausada の場合:<br/>phisics->stepSimulation(dtJuego) + detectorColisionesSinCuerpo_->detectar()<br/>onCollision* および EventosScript::emitirColision() をディスパッチ"]
+    U9["9. procesarColaCompilacion() + RedScripts::global().actualizar(dt) (start 時)"]
+    U10["10. start && !gizmoInUse && !simulacionPausada の場合:<br/>ScriptRuntime::tareas().procesar(dtJuego) -> sincronizarScriptsActivosEscena()<br/>-> GameObject::update(dtJuego) (syncPhysicsToGameObject + Script + Component::onUpdate)<br/>-> procesarPeticionesObjetos() -> avisarEscenaCargadaSiCorresponde()<br/>-> aplicarCambioEscenaPendiente()"]
     U11["11. ローディング画面、コンパイルオーバーレイおよび inputScripts.avanzarFrame() を更新"]
 
     U1 --> U2 --> U3 --> U4 --> U5 --> U6
-    U6 -->|リセット| R_RST --> U11
-    U6 -->|開始| R_IN --> U7
-    U6 -->|終了| R_OUT --> U7
-    U6 -->|安定| U7
+    U6 -->|"リセット"| R_RST
+    U6 -->|"開始"| R_IN --> U7
+    U6 -->|"終了"| R_OUT --> U7
+    U6 -->|"安定"| U7
     U7 --> U8 --> U9 --> U10 --> U11
 ```
 
@@ -104,7 +167,7 @@ flowchart TD
 
 ## 4. 物理およびコリジョンパイプライン (`Fisicas/` + `Colliders/` + `RigidBody/`)
 
-配置場所: `src/Fisicas/{IPhysicsBackend,PhysicsEngine,BulletPhysicsAdapter,ContactoFisico,DetectorColisionesSinCuerpo,CascoConvexo,FormaFisicaTerreno}.{h,cpp}`、`src/Objetos/Componentes/{Colliders,RigidBody}/`。
+配置場所: `src/Fisicas/{IPhysicsBackend,ContactoFisico}.h`、`src/Fisicas/{PhysicsEngine,BulletPhysicsAdapter,DetectorColisionesSinCuerpo,CascoConvexo,FormaFisicaTerreno}.{h,cpp}`、`src/Objetos/Componentes/{Colliders,RigidBody}/`。
 
 ```mermaid
 sequenceDiagram
@@ -115,7 +178,7 @@ sequenceDiagram
     participant EVT as "Scripts + EventosScript"
 
     GS->>PE: stepSimulation(dtJuego)
-    Note over PE: 1. aplicarConfiguracion(): firmaCapas (32 レイヤー) または noChocan 行列変更時に<br/>   剛体を再登録。pisoInvisible / スリープ設定を有効化<br/>2. sincronizarTodosEnMundo(): アクティブ状態に応じた追加/削除、actualizarSubShapesCompuestas、<br/>   aabbSucia_ 時は updateSingleAabb
+    Note over PE: 1. aplicarConfiguracion(): firmaCapas (32 レイヤー) または noChocan 行列変更時に<br/>   剛体を再登録し、pisoInvisible / スリープ設定を有効化<br/>2. sincronizarTodosEnMundo(): アクティブ状態に応じた追加/削除、actualizarSubShapesCompuestas、<br/>   aabbSucia_ 時は updateSingleAabb
     PE->>BW: stepSimulation(dtJuego, 上限=subpasosMaximos, 刻み=1/hz)
     loop Bullet の各内部サブステップ
         BW->>EVT: alEmpezarSubpaso -> EventosScript::emitirPasoFijo(paso)
@@ -161,12 +224,12 @@ flowchart LR
 
 配置場所: `src/Navegacion/NavGrid2D.{h,cpp}`。
 
-1. **ベイク（`hornear`）**: `tamCelda` が `[0.25, 4.0]`（最大 `256×256` セル）のグリッドを構築します。各セルで `alturaRef + 5.5` から垂直レイ（長さ `12.0`、法線 `Y >= 0.55` を受理し `Jugador`/`Enemigo` 等の動的タグを無視）を放ち、さらに `ySuelo + 0.52` と `+ 1.42` で 4 本の水平レイ（`±X`、`±Z`、長さ `2 * radioAgente`）を放って `Libre`、`Puerta` または `Bloqueada` に分類します。`calcularCostesBorde()` はドアに `1.55×`、壁際に `1.25×` のコストを付与します。
+1. **ベイク（`hornear`）**: `tamCelda` が `[0.25, 4.0]`（最大 `256×256` セル）のグリッドを構築します。各セルで `alturaReferencia + 5.5` から垂直レイ（長さ `12.0`、法線 `Y >= 0.55` を受理し `Jugador`/`Enemigo` 等の動的タグを無視）を放ち、さらに `ySuelo + 0.52` と `+ 1.42` で 4 本の水平レイ（`±X`、`±Z`、長さ `2 * radioAgente`）を放って `Libre`、`Puerta` または `Bloqueada` に分類します。`calcularCostesBorde()` はドアに `1.55×`、壁際に `1.25×` のコストを付与します。
 2. **経路探索（`buscarCamino`）**: 遮蔽された始点／終点を同心リング探索で補正（`celdaLibreMasCercana`）した後、オクタイル距離ヒューリスティックによる **8 方向 A\*** を実行します。角の斜めショートカットと `|Δy| > 1.15f` の段差を禁止し、目的地到達不能時は `mejorCercano` ノードを保持し、**ストリングプリング**（Bresenham `lineaLibreEnGrid`）で経路を平滑化します。
 
 ### 5.3 パーティクルシミュレーション (`Particulas/`)
 
-配置場所: `src/Particulas/{ParametrosEmisor,Particula,ParticulasBuilder,SistemaParticulas}.{h,cpp}`、`src/Particulas/Perfil/`。
+配置場所: `src/Particulas/{ParametrosEmisor,Particula}.h`、`src/Particulas/{ParticulasBuilder,SistemaParticulas}.{h,cpp}`、`src/Particulas/Perfil/`。
 
 - `SistemaParticulas`: `std::mt19937` と有界 FIFO キュー（`kPresupuestoPorDefecto = 4000`、満杯時は最古を破棄）による純粋 CPU の決定論的シミュレーションです。
 - 各ステップ `actualizar(dt)` で抵抗 `v /= (1 + rozamiento * dt)`、重力 `v += g * dt`、位置および回転を積分し、`shared_ptr<const PerfilParticula>` のサイズ・カラーカーブを評価します（`Vida`/`Azar`/`Bucle` アトラスおよびアルファ／加算ブレンド対応）。
@@ -175,7 +238,7 @@ flowchart LR
 
 ## 6. 3D オーディオおよびクロスフェード対応音楽 (`Audio/`)
 
-配置場所: `src/Audio/{AudioEngine,IAudioBackend,IMusicaBackend,MiniAudioBackend,NullAudioBackend,GestorMusica,ExtensionesAudio}.{h,cpp}`。
+配置場所: `src/Audio/{IAudioBackend,IMusicaBackend,NullAudioBackend,ExtensionesAudio}.h`、`src/Audio/{AudioEngine,MiniAudioBackend,GestorMusica}.{h,cpp}`。
 
 ```mermaid
 sequenceDiagram
@@ -197,14 +260,14 @@ sequenceDiagram
 
 ## 7. ネイティブ UI (`UI/`)、3D Canvas および `InterfazGrafica` (`Scenes/Juego/`)
 
-配置場所: `src/UI/{TiposUI,EntradaUI,EstiloWidgetUI,WidgetUI,LienzoUI,SistemaUI,LayoutCanvas,EdicionRectUI}.{h,cpp}`、`src/UI/KotlinUI/MotorInterfazKotlin.{h,cpp}`、`src/Scenes/Juego/{CapaInterfazJuego,RecolectorCanvas,Canvas3D,PlanoCanvas,InterfacesJuego,OverlayInterfaces}.{h,cpp}`。
+配置場所: `src/UI/{TiposUI,EntradaUI,EstiloWidgetUI,WidgetUI}.h`、`src/UI/{LienzoUI,SistemaUI,LayoutCanvas,EdicionRectUI}.{h,cpp}`、`src/UI/KotlinUI/MotorInterfazKotlin.{h,cpp}`、`src/Scenes/Juego/{CapaInterfazJuego,RecolectorCanvas,Canvas3D,PlanoCanvas,InterfacesJuego,OverlayInterfaces}.{h,cpp}`。
 
 ```mermaid
 flowchart TD
     INP["CapaInterfazJuego::actualizarNativa()<br/>EntradaUI を構築 (マウス + マルチタッチポインタ + セーフエリア / SimuladorTelefono)"]
     S1["ステップ 1: InterfazGrafica (Z 降順)<br/>Kotlin レイヤー時は MotorInterfazKotlin::sincronizarCapa()<br/>lienzoNativo.layout() -> sistemaNativo.actualizar() -> filtrarNoTapados()<br/>EstadoInterfazCompartido を Web レイヤーへ同期"]
     S2["ステップ 2: スクリーン Canvas (降順)<br/>RecolectorCanvas::construir(): EscaladoCanvas::factor (対数補間)<br/>+ resolverRectUI (min/max アンカー + ピボット) + GrupoUI (アルファ/インタラクティブ)<br/>SistemaUI::actualizar() (アクティブスライダー -> 開いたドロップダウン -> Z 逆順)<br/>RecolectorCanvas::sincronizarDesdeSistema() + filtrarNoTapados()"]
-    S3["ステップ 3: 3D Canvas (Camara および Mundo、2D 未捕捉時)<br/>RayoPantalla::desdePixel() -> PlanoCanvasUtil::cortar()<br/>distanciaColisionador() &lt; impacto.t なら除外<br/>ソート (Camara を Mundo より先、次に t 昇順) -> SistemaUI::actualizar()"]
+    S3["ステップ 3: 3D Canvas (Camara モードおよび Mundo モード、2D で未捕捉の場合)<br/>RayoPantalla::desdePixel() -> PlanoCanvasUtil::cortar()<br/>distanciaColisionador() &lt; impacto.t なら除外<br/>ソート (Camara を Mundo より先、次に t 昇順) -> SistemaUI::actualizar()"]
     REND["レンダリング:<br/>Web HUD (OverlayInterfaces) + 2D Canvas / InterfazGrafica (ImDrawList 上の UIRenderer)<br/>3D Canvas は SceneRenderer 内で描画 (CanvasRenderer3D + SDF ui3d)"]
 
     INP --> S1 --> S2 --> S3 --> REND
