@@ -32,6 +32,11 @@ class TilemapCollider : public Collider {
 public:
     TilemapCollider(float radio, Transform* transformOfDadObject,
                     GameObject* owner = nullptr);
+    ~TilemapCollider() override;
+
+    // Cantidad de TilemapCollider vivos en el proceso. Con 0 no hay tilemaps
+    // que sincronizar y el recorrido de la escena se puede saltar.
+    static int instanciasVivas() noexcept;
 
     std::unique_ptr<btCollisionShape> createCollisionShape() override;
     void dibujarCollider(const float color[4]) override;

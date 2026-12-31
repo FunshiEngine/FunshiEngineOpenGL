@@ -46,6 +46,7 @@
 #include "../FunshiEngineGL/src/Comandos/GestorComandos.h"
 #include "../FunshiEngineGL/src/Comandos/Tilemap/PintarTilesComando.h"
 #include "../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h"
+#include "../FunshiEngineGL/src/Scenes/Editor/EditorController.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.h"
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
 #include "../FunshiEngineGL/src/Objetos/GameObjectFactory.h"

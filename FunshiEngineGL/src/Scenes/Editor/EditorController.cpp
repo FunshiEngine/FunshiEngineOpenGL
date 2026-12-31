@@ -359,6 +359,8 @@ void EditorController::sincronizarTerrenos(ListaDE<GameObject*>* objetos) {
 }
 
 void EditorController::sincronizarTilemaps(ListaDE<GameObject*>* objetos) {
+    // Sin ningun TilemapCollider vivo el recorrido no encontraria nada.
+    if (TilemapCollider::instanciasVivas() == 0) return;
     if (!objetos || objetos->isEmpty()) return;
     auto* pos = objetos->first();
     while (pos != nullptr) {

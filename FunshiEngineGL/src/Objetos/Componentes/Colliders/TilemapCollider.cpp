@@ -18,6 +18,7 @@
 */
 #include "TilemapCollider.h"
 
+#include <atomic>
 #include <cmath>
 #include <vector>
 
@@ -167,9 +168,25 @@ private:
 
 } // namespace
 
+namespace {
+// Collider no se puede copiar ni mover (tiene unique_ptr y destructor propio),
+// asi que el constructor y el destructor son los unicos puntos de alta y baja.
+std::atomic<int> g_tilemapCollidersVivos{0};
+} // namespace
+
 TilemapCollider::TilemapCollider(float radio, Transform* transformOfDadObject,
                                  GameObject* owner)
-    : Collider(radio, transformOfDadObject, owner) {}
+    : Collider(radio, transformOfDadObject, owner) {
+    g_tilemapCollidersVivos.fetch_add(1, std::memory_order_relaxed);
+}
+
+TilemapCollider::~TilemapCollider() {
+    g_tilemapCollidersVivos.fetch_sub(1, std::memory_order_relaxed);
+}
+
+int TilemapCollider::instanciasVivas() noexcept {
+    return g_tilemapCollidersVivos.load(std::memory_order_relaxed);
+}
 
 bool TilemapCollider::sincronizar() {
     const Tilemap* tilemap = owner ? owner->getComponent<Tilemap>() : nullptr;
