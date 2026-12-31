@@ -10,20 +10,58 @@
 
 Расположение: `src/Assets/{AssetPath.h,AssetException.h}`, `Assets/Mallas/`, `Assets/Imagenes/`, `Assets/Tiles/`, `Assets/Tipos/`.
 
-```mermaid
-graph LR
-    PATH["AssetPath::normalize()<br/>унифицирует /, сохраняя UNC и C:/"]
-    AM["AssetManager (Flyweight)<br/>meshes_ + негативный кэш fallos_"]
-    ASS["AssimpMeshLoader (IMeshLoader)<br/>Triangulate | JoinIdentical | GenSmoothNormals<br/>CalcTangentSpace | LimitBoneWeights (100 костей, 4 веса)<br/>PreTransformVertices при отсутствии костей · предупреждение об инвертированных гранях >50%"]
-    TM["TextureManager (Flyweight)<br/>textures_ + монотонная version_"]
-    STB["StbImageLoader (ITextureLoader)<br/>stbi_load RGBA + потокобезопасный voltearVertical<br/>dimensiones() через stbi_info без декодирования"]
-    SPR["LienzoSprite (редактор пиксель-арта)<br/>макс. 2048px · 50 undo · PNG через miniz"]
-    TIL["Tileset (JSON Tiled)<br/>ID с 1 · uvDeTile с half-texel inset · коллизии"]
-    TIP["TiposArchivo::clasificar()<br/>проверяет расширение и JSON (<=4MB) -> 15 TipoArchivo"]
+Обозначения связей: `<|--` наследование, `<|..` реализация интерфейса, `*--` композиция (владение), `o--` агрегация, `-->` ассоциация/использование, `..>` зависимость (использование без владения).
 
-    PATH --> AM --> ASS
-    PATH --> TM --> STB
+```mermaid
+classDiagram
+    class AssetPath {
+        <<namespace>>
+        +normalize(path) string
+    }
+    class IMeshLoader {
+        <<interface>>
+        +load(path) shared_ptr~Mesh~
+    }
+    class AssimpMeshLoader
+    class AssetManager {
+        -meshes_: unordered_map~string, Mesh~
+        -fallos_: unordered_map~string, string~
+        -loader_: unique_ptr~IMeshLoader~
+        +getMesh(path) shared_ptr~const Mesh~
+    }
+    class ITextureLoader {
+        <<interface>>
+        +load(path) shared_ptr~Image~
+    }
+    class StbImageLoader {
+        +dimensiones(path, w, h) bool
+    }
+    class TextureManager {
+        -textures_: unordered_map~string, Image~
+        -loader_: unique_ptr~ITextureLoader~
+        -version_: uint64_t
+        +getTexture(path) shared_ptr~const Image~
+    }
+
+    AssetManager ..> AssetPath
+    TextureManager ..> AssetPath
+    AssetManager *-- IMeshLoader
+    IMeshLoader <|.. AssimpMeshLoader
+    TextureManager *-- ITextureLoader
+    ITextureLoader <|.. StbImageLoader
 ```
+
+- **`AssetPath::normalize()`**: приводит разделители к `/` и сохраняет префиксы UNC и диска (`C:/`).
+- **`AssetManager`** (Flyweight): кэш `meshes_` по нормализованному пути и негативный кэш `fallos_`.
+- **`AssimpMeshLoader`**: `Triangulate | JoinIdenticalVertices | GenSmoothNormals | GenUVCoords | CalcTangentSpace | LimitBoneWeights` (до `kMaxHuesos` = 100 костей и `kMaxInfluenciasVertice` = 4 веса на вершину), `PreTransformVertices`, если у меша нет костей, и предупреждение, если инвертировано более 50 % граней.
+- **`TextureManager`** (Flyweight): кэш `textures_` и монотонный счётчик `version_`.
+- **`StbImageLoader`**: `stbi_load` в RGBA с потокобезопасным вертикальным отражением; `dimensiones()` использует `stbi_info` без декодирования.
+
+| Класс или функция | Назначение |
+|---|---|
+| `LienzoSprite` | Холст редактора пиксель-арта: максимум 2048 px по стороне, 50 уровней отмены, экспорт PNG через miniz |
+| `Tileset` | Тайлсет в JSON-формате Tiled: ID начинаются с 1, `uvDeTile` с отступом в полтекселя и коллизии для каждого тайла |
+| `TiposArchivo::clasificar()` | Классифицирует файл по расширению, а JSON размером до 4 МБ — по содержимому, относя его к одному из 15 `TipoArchivo` |
 
 ---
 
@@ -32,15 +70,72 @@ graph LR
 Расположение: `src/FileManager/`, `src/GestorDeArchivos/`.
 
 ```mermaid
-graph TD
-    FM["FileManager (Фасад)"] --> GA["GestorDeArchivos<br/>ArbolEnlazado~File*~ (File / Carpeta)<br/>CRUD + mover() с защитой от перезаписи и циклов"]
-    FM --> FSW["FileSystemWatcher<br/>Linux: рекурсивный inotify_init1(NONBLOCK|CLOEXEC)<br/>Другие ОС: опрос mtime каждые 3000 мс"]
-    FM --> SEL["FileSelection (общее состояние между Tree и Grid)"]
-    FM --> DROP["IServicioDrop -> ReceptorDropGlfw<br/>очередь под мьютексом из колбэка GLFW, разбирается в кадре GUI"]
-    FM --> CLIP["IServicioPortapapeles -> PortapapelesSistema<br/>PortapapelesParsers: text/uri-list (Linux) и CF_HDROP UTF-16->UTF-8 (Windows)"]
-    PROC["Proceso::ejecutar / ejecutarConBloque (без shell)<br/>Windows: CreateProcessW (CREATE_NO_WINDOW + блок UTF-16)<br/>POSIX: argv/envp до fork + dup2 + execvp + waitpid"]
-    BIN["Binario (некопируемая обёртка над бинарными ofstream/ifstream)"]
+classDiagram
+    class FileManager {
+        -gestor: unique_ptr~GestorDeArchivos~
+        -vigilante: unique_ptr~FileSystemWatcher~
+        -selection: FileSelection
+        -portapapeles: IServicioPortapapeles*
+        -receptorDrop: IServicioDrop*
+        +refrescar()
+        +mover(origen, destino) bool
+    }
+    class GestorDeArchivos {
+        -treeFilePath: ArbolEnlazado~File*~
+        +mover(origen, destino) bool
+        +compareTreesByPath(first, second) bool
+    }
+    class File
+    class Carpeta
+    class FileSystemWatcher {
+        +huboCambiosYConsumir() bool
+        +tieneVigilanciaNativa() bool
+    }
+    class FileSelection {
+        <<struct>>
+        +contadorCambios: unsigned long
+    }
+    class IServicioDrop {
+        <<interface>>
+        +drenar() vector~string~
+    }
+    class ReceptorDropGlfw
+    class IServicioPortapapeles {
+        <<interface>>
+        +archivosEnPortapapeles() vector~string~
+    }
+    class PortapapelesSistema
+    class PortapapelesParsers {
+        <<namespace>>
+    }
+    class GUIManager
+
+    FileManager *-- GestorDeArchivos
+    FileManager *-- FileSystemWatcher
+    FileManager *-- FileSelection
+    FileManager --> IServicioDrop
+    FileManager --> IServicioPortapapeles
+    GestorDeArchivos o-- File
+    File <|-- Carpeta
+    IServicioDrop <|.. ReceptorDropGlfw
+    IServicioPortapapeles <|.. PortapapelesSistema
+    PortapapelesSistema ..> PortapapelesParsers
+    GUIManager *-- ReceptorDropGlfw
+    GUIManager *-- PortapapelesSistema
 ```
+
+- **`GestorDeArchivos`**: дерево `ArbolEnlazado<File*>` (`File` / `Carpeta`), CRUD и `mover()` с защитой от перезаписи и циклов.
+- **`FileSystemWatcher`**: в Linux — `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)` с одним watch на каталог, опустошаемый один раз за кадр из потока GUI. На платформах без inotify `huboCambiosYConsumir()` каждые 3000 мс (`INTERVALO_POLLING_DEFECTO`) сравнивает `std::filesystem::last_write_time` корня с `ultimoMtimeRaiz_`; разрешение этой отметки зависит от стандартной библиотеки (в CRT MinGW она берётся из `stat` и имеет разрешение 1 с), поэтому несколько изменений в пределах одной секунды дают одно срабатывание.
+- **`FileSelection`**: общее состояние дерева и сетки проводника; `contadorCambios` увеличивается при каждой файловой операции редактора, и `TreeFilesInterface` перестраивает дерево, когда значение отличается от `ultimoContadorVisto`.
+- **Кэш `ContentFolderInterface`**: хранит список видимого каталога по пути и `mtime` (`cacheCarpeta`, `cacheMtime`); `invalidarCache()` очищает его в том же кадре при каждом удалении, вставке, импорте, перетаскивании или смене каталога, не дожидаясь изменения `mtime` каталога.
+- **Drop (`ReceptorDropGlfw`)**: колбэк GLFW помещает пути в очередь под мьютексом, а представление разбирает их (`drenar()`) в своём кадре GUI.
+- **Буфер обмена (`PortapapelesSistema`)**: `PortapapelesParsers` преобразует `text/uri-list` (Linux) и `CF_HDROP` UTF-16 в UTF-8 (Windows).
+- `GUIManager` владеет `ReceptorDropGlfw` и `PortapapelesSistema` и внедряет их в `FileManager` (`setReceptorDrop`, `setPortapapeles`), который хранит только указатели.
+
+| Компонент | Назначение |
+|---|---|
+| `Proceso::ejecutar` / `ejecutarConBloque` (`FileManager/Procesos/`) | Запускает процессы без shell. Windows: `CreateProcessW` с `CREATE_NO_WINDOW`; внутренняя функция `lanzar()`, получающая блок окружения UTF-16, добавляет `CREATE_UNICODE_ENVIRONMENT`, если блок передан. POSIX: `argv`/`envp` подготавливаются до `fork`, `dup2`, `execvp` и `waitpid` |
+| `Binario` (`GestorDeArchivos/`) | Некопируемая обёртка над бинарными `ofstream`/`ifstream` |
 
 ---
 
@@ -56,16 +151,17 @@ flowchart TD
     P2{"2. Задана FUNSHI_HOME?"}
     P3{"3. Существует .funshi-portable рядом с исполняемым файлом<br/>и проходит тест записи (.funshi_prueba_escritura)?"}
     P4["4. &lt;directorioFunshiHome()&gt;/FunshiEngine-DATA<br/>(Win: %LOCALAPPDATA%/FunshiEngine · Linux: $XDG_DATA_HOME или ~/.local/share/FunshiEngine)"]
-    P5["5. Резерв: &lt;exeDir&gt;/FunshiEngine-DATA или legacy-данные пользователя"]
+    P5["5. Резервный вариант: &lt;exeDir&gt;/FunshiEngine-DATA, если доступен для записи, иначе &lt;directorioDatosPorUsuario()&gt;/FunshiEngine-DATA<br/>(Win: %APPDATA%/FunshiEngineGL · Linux: $XDG_DATA_HOME/FunshiEngineGL или ~/.local/share/FunshiEngineGL)"]
 
-    P1 -->|Да| USE1["Использовать переменную"]
-    P1 -->|Нет| P2
-    P2 -->|Да| USE2["FUNSHI_HOME/FunshiEngine-DATA"]
-    P2 -->|Нет| P3
-    P3 -->|Да| USE3["&lt;exeDir&gt;/FunshiEngine-DATA"]
-    P3 -->|Нет| P4 --> P5
+    P1 -->|"Да"| USE1["Использовать переменную"]
+    P1 -->|"Нет"| P2
+    P2 -->|"Да"| USE2["FUNSHI_HOME/FunshiEngine-DATA"]
+    P2 -->|"Нет"| P3
+    P3 -->|"Да"| USE3["&lt;exeDir&gt;/FunshiEngine-DATA"]
+    P3 -->|"Нет"| P4 --> P5
 ```
 
+- **Зарезервированные имена в корне данных**: `ProjectPaths::esNombreValido()` отклоняет имена, которые `esReservado()` (`ProjectPaths.cpp`) объявляет зарезервированными: `Proyects`, `Configuraciones`, `Exportaciones`, `Binarios`, `Memory`, `Interfaces`, `Sonidos`, `Configuracion.json`, `imgui.ini`, `logs`, `Mods`, `cache`, `Toolchains`, а также имена, начинающиеся с `src`. `ProjectManager::migrarProyectosAntiguosEn()` перемещает в `Proyects/` только каталоги корня с допустимым именем, поэтому каталоги движка остаются в корне.
 - **Атомарная запись (`ConfigPersistence::escribirJson`)**: записывает отформатированный JSON в `<ruta>.tmp.<pid>.<seq>`, вызывает `flush()`, проверяет `out.good()` и заменяет целевой файл через `std::filesystem::rename` (сохраняя неизвестные ключи).
 - **Трёхстороннее слияние (`guardarProyectoFusionado` / `EditorConfig::recargarProyectoExterno`)**: сравнивает локальное состояние в памяти со снимком `baseProyectoDisco_` и с файлом на диске по полям и по ключам словарей (`escenas`, `estadoVentanas`, `mods`), сохраняя внешние правки (например, от CLI), которые редактор не изменял.
 - **Отложенное сохранение (`EditorConfig`)**: `solicitarGuardadoGeneral()` накапливает изменения в реальном времени, а `volcarGuardadoGeneral()` выполняет запись не чаще одного раза в `250 ms`.
@@ -85,12 +181,12 @@ sequenceDiagram
     MENU->>GP: sincronizarProyectoDesdeMenu() / prepararProyectoAlArrancar()
     GP->>GP: guardarEstadoActivo() уходящего проекта (если есть)
     GP->>CFG: RegistroProyectos::marcarAcceso() + RegistroDiagnosticos::usarProyecto()
-    GP->>CFG: EditorConfig::fijarRaizAssets(src&lt;Proyecto&gt;/)
-    GP->>GS: очистка TagRegistry, PrefabLibrary и кэша AudioEngine; настройка GUI и сцены
+    GP->>CFG: EditorConfig::fijarRaizAssets(src#lt;Proyecto#gt;/)
+    GP->>GS: очистка TagRegistry, PrefabLibrary и кэша AudioEngine, настройка GUI и сцены
     GP->>LAY: сохранение уходящего imgui.ini и постановка в очередь отложенной загрузки нового Memory/imgui.ini
     GP->>CFG: cargarProyecto() + cargarIndiceEscenas(Memory/Escenas.json)
     GP->>GS: restaurarEstadosVentanas() -> enfocarVistaEscenaAlEntrar() -> cargarEscenaActual()
-    GP->>VIG: наблюдение за Memory/ (debounce 0.15с; изменения на диске во время Play откладываются до Stop)
+    GP->>VIG: наблюдение за Memory/ (debounce 0.15с, изменение на диске во время Play применяется при Stop)
 ```
 
 - **Файл `.fnep` (`ArchivoProyecto`) и `RegistroProyectos`**: каждый проект содержит `<Proyecto>.fnep` (`formato: "fnep"`, версия 1) и индексируется в `<Proyects>/proyectos.json`. `ImportarProyecto::importarEn()` сначала копирует данные в скрытый каталог `.importando-<Nombre>`, переименовывает `src<Origen>` и `.fnep`, а затем атомарно перемещает в конечную папку.
@@ -117,7 +213,7 @@ sequenceDiagram
     loop Каждый кадр редактора
         ED->>PTE: alComenzarCuadro() -> выбирает до 64 датаграмм (<= 60 KiB JSON)
         CLI->>PTE: {"version":1,"token":"...","id":"7","cmd":"step","args":{"frames":30}}
-        Note over PTE: Проверка токена за постоянное время (tokensIguales);<br/>без валидного токена молча отбрасывается
+        Note over PTE: Проверка токена за постоянное время (tokensIguales),<br/>без валидного токена молча отбрасывается
         PTE->>ACC: ejecutar(pedido)
         alt Немедленная команда (status, stats, play, debug, pause, resume, stop, reset, keys, mouse, console)
             ACC-->>PTE: Listo / Error
@@ -144,7 +240,7 @@ sequenceDiagram
 - Контракт `versionApiEscena = 1` без зависимостей от GUI и OpenGL.
 - **Соглашение для корня (`idObjeto == 0`)**: указывает на `SceneRegistry::getRoot()` и ограничивает чтение/редактирование только компонентами с `descriptor->soloRaiz` (`PropiedadesEscena`).
 - **Безопасная мутация**: `InspeccionEscena` проверяет существование объекта, каноническое имя в `CatalogoComponentes`, уникальность/предусловия и `DefPropiedad::validar()` (`TextoValor` отклоняет NaN/Inf) **до** отправки `CrearObjetoComando`, `EstablecerTagComando`, `AgregarComponenteComando`, `QuitarComponenteComando` или `AjustarVariableComando` в `GestorComandos`.
-- **`CatalogoPropiedades`**: регистрирует 28 типов компонентов в 5 семействах (`Escena`, `Fisica`, `Render`, `Interfaz`, `Efectos`), всегда обращаясь к ним через публичные геттеры/сеттеры каждого компонента.
+- **`CatalogoPropiedades`**: регистрирует 31 тип компонентов в 5 семействах (`Escena`, `Fisica`, `Render`, `Interfaz`, `Efectos`), всегда обращаясь к ним через публичные геттеры/сеттеры каждого компонента.
 
 ### 5.2 Встроенный терминал (`Terminal/`)
 
@@ -164,7 +260,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    EXP["GameExporter::exportar(Config)<br/>EstadoExportacion: Configuracion -> Exportando -> Resultado<br/>Отдельный лог: logs/Exportacion_UTC.log"]
+    EXP["GameExporter::exportar(Config)<br/>EstadoExportacion: Configuracion -> Exportando -> Resultado<br/>Отдельный лог: logs/Exportacion_&lt;UTC&gt;.log"]
     PLAT{"Платформа?"}
 
     subgraph DESK ["Desktop (Linux / Windows MinGW или MSVC)"]
@@ -178,15 +274,18 @@ flowchart TD
     subgraph AND ["Android (ExportadorAndroid)"]
         A1["1. detectarEntorno(): Android SDK, новейший NDK, Gradle, JDK 17/21"]
         A2["2. generarProyectoGradle(): Gradle 8.5.2 + Kotlin 1.9.24 + GameActivity 3.0.5<br/>CMakeLists.txt (FUNSHI_GLES3=ON, BUILD_RUNTIME=ON, c++_shared)<br/>libfunshi_game.so + libfunshi_script_&lt;stem&gt;.so"]
-        A3["3. Упаковать assets/Data/ + funshi_manifest.txt + funshi_build_id.txt (FNV1a64)<br/>Скопировать скрипты .java/.kt в src/main/java/ (ART/DEX)"]
+        A3["3. Упаковать assets/Data/ + funshi_manifest.txt + funshi_build_id.txt (FNV-1a 64)<br/>Скопировать скрипты .java/.kt в src/main/java/ (ART/DEX)"]
         A4["4. Запустить Gradle (assembleDebug / assembleRelease / bundleRelease)<br/>+ опциональное развёртывание через GestorToolchains::desplegarApkEnDispositivo()"]
     end
 
     EXP --> PLAT
-    PLAT -->|Linux / Windows| D1 --> D2 --> D3 --> D4 --> D5
-    PLAT -->|Android| A1 --> A2 --> A3 --> A4
+    PLAT -->|"Linux / Windows"| D1 --> D2 --> D3 --> D4 --> D5
+    PLAT -->|"Android"| A1 --> A2 --> A3 --> A4
 ```
 
+- **Лог экспорта**: `GameExporter::rutaLogExportacion()` создаёт `logs/Exportacion_<UTC>.log` с отметкой `%Y%m%d_%H%M%S` в UTC и добавляет `_2`, `_3`…, если такое имя уже существует.
+- **Каталог сборки**: `GameExporter::directorioBuildTemporal()` резервирует `<temp>/funshi_export_<UTC>_<n>` через `std::filesystem::create_directory`, который атомарен: каждый экспорт получает собственный одноразовый каталог (до 1000 попыток подбора `n`). Компиляция скриптов C++ аналогично использует собственный `tmp_<id>` для каждой компиляции (`CacheArtefactosCpp::siguienteIdTemporal()`).
+- **Среда выполнения CEF**: при `FUNSHI_CEF` `copiarRuntimeCef()` копирует из папки исполняемого файла редактора `libcef.so`/`libcef.dll`, `chrome_elf.dll`, имеющиеся библиотеки EGL/GLES/SwiftShader, `icudtl.dat`, `v8_context_snapshot.bin`, `snapshot_blob.bin`, `resources.pak`, `chrome_100_percent.pak`, `chrome_200_percent.pak` и `locales/` в выходной каталог игры, рядом с экспортированным исполняемым файлом.
 - **`GestorToolchains`** (`src/Toolchains/`): управляет каталогом `<FunshiEngine-DATA>/Toolchains/` для `AndroidExport`, `EscritorioNativo`, `ScriptingJava`, `ScriptingKotlin`, `ScriptingRust`, `AndroidEmulator` и `Scrcpy`. Поддерживает параллельную установку в независимых `SlotTarea`, сериализуя только доступ к общим каталогам (`mutexJdk_`, `mutexAndroidSdk_`), проверяет свободное место на диске перед установкой и интегрирует `adb`, `emulator` (`FunshiPhone_API34`) и `scrcpy`.
 
 ---
