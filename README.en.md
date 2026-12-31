@@ -122,7 +122,6 @@ In CI (GitHub Actions) they run on Ubuntu, Windows (MSVC, multi-config generator
 - [doc/uml/EscenaFisicaAudioAnimacion.en.md](doc/uml/EscenaFisicaAudioAnimacion.en.md) – Entities, components, serialization, simulation, Bullet physics, animation, navigation, particles, audio and UI
 - [doc/uml/ScriptingEventosYExtension.en.md](doc/uml/ScriptingEventosYExtension.en.md) – Script runtime (C++/Java/Kotlin/Rust), ABI `v0.0.44`, reflection, events, threads, `.fmod` mods, UDP networking and WebUI
 - [doc/uml/PersistenciaHerramientasYExportacion.en.md](doc/uml/PersistenciaHerramientasYExportacion.en.md) – Assets, filesystem, configuration, projects, Git, UDP control channel, inspection, terminal, export and diagnostics
-- [doc/DocuTecnicoBugs.en.md](doc/DocuTecnicoBugs.en.md) – Technical log of external-tool limitation bugs
 
 ---
 

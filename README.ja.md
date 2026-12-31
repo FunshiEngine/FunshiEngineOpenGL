@@ -122,7 +122,6 @@ CI（GitHub Actions）では Ubuntu、Windows（MSVC、マルチ構成のジェ�
 - [doc/uml/EscenaFisicaAudioAnimacion.ja.md](doc/uml/EscenaFisicaAudioAnimacion.ja.md) – エンティティー、コンポーネント、シリアライズ、シミュレーション、Bullet 物理、アニメーション、ナビゲーション、パーティクル、オーディオ、UI
 - [doc/uml/ScriptingEventosYExtension.ja.md](doc/uml/ScriptingEventosYExtension.ja.md) – スクリプトランタイム（C++/Java/Kotlin/Rust）、ABI `v0.0.44`、リフレクション、イベント、スレッド、`.fmod` MOD、UDP 通信、WebUI
 - [doc/uml/PersistenciaHerramientasYExportacion.ja.md](doc/uml/PersistenciaHerramientasYExportacion.ja.md) – アセット、ファイル管理、設定、プロジェクト、Git、UDP コントロールチャンネル、インスペクション、ターミナル、エクスポート、診断
-- [doc/DocuTecnicoBugs.ja.md](doc/DocuTecnicoBugs.ja.md) – 外部ツールの制約による不具合の技術記録
 
 ---
 

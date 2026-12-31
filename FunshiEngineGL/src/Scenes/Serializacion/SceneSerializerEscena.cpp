@@ -50,7 +50,7 @@ bool SceneSerializer::load(
      * BINARIO a proposito: el look-ahead de loadPreOrder hace
      * seekg(tellg()) tras getline, y en modo texto la traduccion de CRLF
      * del CRT hace que esa releitura arranque en un offset erroneo (la
-     * siguiente linea sale truncada, ver DocuTecnicoBugs.md). En binario
+     * siguiente linea sale truncada). En binario
      * los offsets son bytes exactos; el '\r' de las lineas lo recorta
      * getlineLimpio().
      */

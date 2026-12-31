@@ -122,7 +122,6 @@ cd FunshiEngineGL/build && ctest --output-on-failure -j$(nproc)
 - [doc/uml/EscenaFisicaAudioAnimacion.ru.md](doc/uml/EscenaFisicaAudioAnimacion.ru.md) – Сущности, компоненты, сериализация, симуляция, физика Bullet, анимация, навигация, частицы, аудио и UI
 - [doc/uml/ScriptingEventosYExtension.ru.md](doc/uml/ScriptingEventosYExtension.ru.md) – Среда скриптов (C++/Java/Kotlin/Rust), ABI `v0.0.44`, рефлексия, события, потоки, моды `.fmod`, сеть UDP и WebUI
 - [doc/uml/PersistenciaHerramientasYExportacion.ru.md](doc/uml/PersistenciaHerramientasYExportacion.ru.md) – Ассеты, файлы, конфигурация, проекты, Git, UDP-канал управления, инспекция, терминал, экспорт и диагностика
-- [doc/DocuTecnicoBugs.ru.md](doc/DocuTecnicoBugs.ru.md) – Технический реестр сбоев из-за ограничений внешних инструментов
 
 ---
 
