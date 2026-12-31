@@ -1277,7 +1277,7 @@ add_test(NAME impostor-tests COMMAND impostor-tests)
 # llamadas de estado de GL por pasada.
 add_executable(render-v45-tests
     ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests.cpp ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests2.cpp ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests3.cpp
-    ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests4.cpp
+    ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests4.cpp ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests5.cpp
 )
 target_include_directories(render-v45-tests PRIVATE
     ${SRC_DIR}
