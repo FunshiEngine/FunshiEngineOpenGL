@@ -279,5 +279,6 @@ void cambiarIdMantieneElIndicePorId();
 void transformsDerivadosYActivoEnJerarquia();
 void dibujoDepuracionMallaCollider();
 void cargaFob2ConComponentesDesconocidos();
+void validacionDelIndiceDeSnapshot();
 
 #endif

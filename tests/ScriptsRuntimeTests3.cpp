@@ -356,6 +356,96 @@ void probarHotReloadVersionadoYConcurrencia(const fs::path& dir) {
     ScriptRuntime::descargar(ciclo, nullptr);
 }
 
+// Dos cargas sucesivas de un script cuyo header local se edita entre ellas:
+// en cada carga se consulta la cache (tieneArtefactoVigente) y se compilan y
+// cargan dos instancias del mismo fuente, como al dar Play. La segunda carga
+// tiene que ver el header nuevo, recompilar y ejecutar el codigo nuevo.
+void probarRecompilacionEntreCargas(const fs::path& dir) {
+    const fs::path carpeta = dir / "EntreCargas";
+    std::error_code ec;
+    fs::create_directories(carpeta, ec);
+    const std::string header = (carpeta / "ValorEntreCargas.h").string();
+    const std::string fuente = (carpeta / "ScriptEntreCargas.cpp").string();
+    escribirFuente(header, "#pragma once\nconstexpr int kValorEntreCargas = 10;\n");
+    escribirFuente(
+        fuente,
+        "#include \"Behaviour/IScriptBehaviour.h\"\n"
+        "#include \"ValorEntreCargas.h\"\n"
+        "class FUNSHI_NOMBRE_CLASE : public IScriptBehaviour {\n"
+        "public:\n"
+        "    int valor = 0;\n"
+        "    REFLECT_INICIO(FUNSHI_NOMBRE_CLASE)\n"
+        "        REFLECT_CAMPO(valor)\n"
+        "    REFLECT_FIN\n"
+        "    void onStart(GameObject*) override {}\n"
+        "    void onUpdate(GameObject*, float) override { valor = kValorEntreCargas; }\n"
+        "    std::vector<::ReflejoScripts::DefCampo>\n"
+        "    camposReflejados() const override { return reflexion(); }\n"
+        "};\n"
+        "extern \"C\" IScriptBehaviour* FUNSHI_CREAR_COMPORTAMIENTO(\n"
+        "    const MotorScript::ApiScriptGameObject*) {\n"
+        "    return new FUNSHI_NOMBRE_CLASE();\n"
+        "}\n");
+
+    auto leerValor = [](ComportamientoCargado& c) {
+        ScriptRuntime::llamarActualizar(c, nullptr, 0.016f);
+        for (const auto& v : extraerCampos(c)) {
+            if (v.nombre == "valor") return v.como<int>();
+        }
+        return -1;
+    };
+
+    struct Carga {
+        bool vigenteAntes = false;
+        bool ok = false;
+        std::string artefacto;
+        int valorA = -1;
+        int valorB = -1;
+    };
+    // Una carga: consulta la cache y compila y carga dos instancias.
+    auto cargar = [&]() {
+        Carga r;
+        r.vigenteAntes =
+            ScriptRuntime::tieneArtefactoVigente(fuente, "ScriptEntreCargas");
+        ComportamientoCargado a;
+        ComportamientoCargado b;
+        std::string errA;
+        std::string errB;
+        const bool okA =
+            ScriptRuntime::compilarYCargar(fuente, "ScriptEntreCargas", a, errA);
+        const bool okB =
+            ScriptRuntime::compilarYCargar(fuente, "ScriptEntreCargas", b, errB);
+        r.ok = okA && okB && a.artefacto == b.artefacto;
+        r.artefacto = a.artefacto;
+        r.valorA = okA ? leerValor(a) : -1;
+        r.valorB = okB ? leerValor(b) : -1;
+        if (!errA.empty()) std::cout << "  Error del backend: " << errA << std::endl;
+        ScriptRuntime::descargar(a, nullptr);
+        ScriptRuntime::descargar(b, nullptr);
+        return r;
+    };
+
+    const Carga primera = cargar();
+    CHECK(!primera.vigenteAntes, "entre cargas: sin artefacto antes de la primera carga");
+    CHECK(primera.ok && primera.valorA == 10 && primera.valorB == 10,
+          "entre cargas: la primera carga compila y las dos instancias ven 10");
+
+    const Carga repetida = cargar();
+    CHECK(repetida.vigenteAntes && repetida.ok &&
+              repetida.artefacto == primera.artefacto && repetida.valorA == 10,
+          "entre cargas: sin cambios se reutiliza el artefacto");
+
+    escribirFuente(header, "#pragma once\nconstexpr int kValorEntreCargas = 20;\n");
+    tocarFuente(header);
+    const Carga editada = cargar();
+    CHECK(!editada.vigenteAntes,
+          "entre cargas: editar el header invalida el artefacto de la carga anterior");
+    CHECK(editada.ok && editada.artefacto != primera.artefacto &&
+              editada.valorA == 20 && editada.valorB == 20,
+          "entre cargas: la carga siguiente recompila y ejecuta el codigo nuevo");
+    fs::remove_all(carpeta, ec);
+}
+
 // Bus de eventos de scripts sin compilador: orden FIFO por id de las
 // colisiones y conteo de suscripciones por evento a traves de las cuatro
 // mutaciones (alta, reemplazo por claveUnica, baja por id y baja por dueno).

@@ -707,6 +707,7 @@ int main() {
     transformsDerivadosYActivoEnJerarquia();
     dibujoDepuracionMallaCollider();
     cargaFob2ConComponentesDesconocidos();
+    validacionDelIndiceDeSnapshot();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

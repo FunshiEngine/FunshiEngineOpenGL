@@ -109,6 +109,7 @@ std::string fuenteScriptVec3();
 void probarScriptConVec3(const fs::path& dir);
 void probarScriptPrecompiladoSinCompilador(const fs::path& dir);
 void probarHotReloadVersionadoYConcurrencia(const fs::path& dir);
+void probarRecompilacionEntreCargas(const fs::path& dir);
 void probarEventosColisionYSuscripciones();
 bool hayCompilador();
 void escribirFuente(const std::string& ruta, const std::string& contenido);

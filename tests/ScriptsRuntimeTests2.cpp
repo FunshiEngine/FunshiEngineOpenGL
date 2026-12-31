@@ -488,6 +488,9 @@ int main() {
     //     compilacion concurrente single-flight.
     probarHotReloadVersionadoYConcurrencia(dir);
 
+    // 7h. Un header editado entre dos cargas fuerza la recompilacion.
+    probarRecompilacionEntreCargas(dir);
+
     // 8. Limpieza.
     fs::remove_all(dir, ec);
 

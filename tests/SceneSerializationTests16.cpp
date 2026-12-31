@@ -20,11 +20,13 @@
 // largo): componentes que leen con AdaptadorFlujo (Transform, Canvas, TextoUI,
 // EfectoPantalla) junto a componentes desconocidos, payloads con bytes de mas
 // al final o de menos, el TransformOrigin de los hijos y los mismos bytes al
-// volver a guardar lo que se cargo.
+// volver a guardar lo que se cargo. Tambien la validacion del indice de un
+// snapshot de Play.
 #include "SceneSerializationTestsDetalle.h"
 
 #include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/EfectoPantalla.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Light.h"
+#include "../FunshiEngineGL/src/Scenes/GameScene.h"
 
 namespace {
 
@@ -365,4 +367,40 @@ void cargaFob2ConComponentesDesconocidos() {
     v2ConDesconocidosYPayloadsLargos(carpeta.ruta());
     v1SinLargoSigueCargando(carpeta.ruta());
     v2PayloadCortoNoLeeDelSiguiente(carpeta.ruta());
+}
+
+// Validacion del indice de un snapshot de Play: el indice y cada binario que
+// nombra tienen que existir y no estar vacios; las marcas de jerarquia, los
+// comentarios y los finales de linea CRLF no cuentan como objetos.
+void validacionDelIndiceDeSnapshot() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_indice_snapshot");
+    const fs::path dirScene = carpeta.ruta() / "Scene";
+    fs::create_directories(dirScene);
+    const std::string indice = (carpeta.ruta() / "SceneBBDDObjetos.txt").string();
+    auto escribir = [](const fs::path& ruta, const std::string& texto) {
+        std::ofstream out(ruta, std::ios::binary | std::ios::trunc);
+        out << texto;
+    };
+    escribir(dirScene / "ObjectN1.db", "uno");
+    escribir(dirScene / "ObjectN2.db", "dos");
+
+    CHECK(!GameScene::validarIndiceSnapshot(indice, dirScene.string()),
+          "snapshot: sin indice no es valido");
+    escribir(indice, "");
+    CHECK(!GameScene::validarIndiceSnapshot(indice, dirScene.string()),
+          "snapshot: un indice vacio no es valido");
+    escribir(indice, "# FUNSHI_SCENE_VERSION 2\r\nObjectN1.db\r\n=>\r\nObjectN2.db\r\n<=\r\n");
+    CHECK(GameScene::validarIndiceSnapshot(indice, dirScene.string()),
+          "snapshot: indice con objetos existentes, marcas y CRLF es valido");
+    CHECK(!GameScene::validarIndiceSnapshot(indice, ""),
+          "snapshot: sin carpeta de binarios no es valido");
+    escribir(indice, "# solo comentarios\n=>\n<=\n");
+    CHECK(!GameScene::validarIndiceSnapshot(indice, dirScene.string()),
+          "snapshot: un indice sin objetos no es valido");
+    escribir(indice, "ObjectN1.db\nObjectN3.db\n");
+    CHECK(!GameScene::validarIndiceSnapshot(indice, dirScene.string()),
+          "snapshot: un binario que falta invalida el indice");
+    escribir(dirScene / "ObjectN3.db", "");
+    CHECK(!GameScene::validarIndiceSnapshot(indice, dirScene.string()),
+          "snapshot: un binario vacio invalida el indice");
 }
