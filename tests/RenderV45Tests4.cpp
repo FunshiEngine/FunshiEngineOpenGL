@@ -33,13 +33,29 @@
 
 #include "RenderV45TestsDetalle.h"
 
+#include <cstdlib>
 #include <cstring>
+#include <new>
 
 #include "../FunshiEngineGL/src/Assets/Imagenes/Image.h"
 #include "../FunshiEngineGL/src/Assets/Imagenes/TextureManager.h"
 #include "../FunshiEngineGL/src/Rendering/Backend/CacheEstadoGL.h"
 
 using Rendering::Backend::CacheEstadoGL;
+
+// Reservas de memoria del proceso mientras contarReservasRender esta prendido.
+namespace {
+bool contarReservasRender = false;
+long reservasRender = 0;
+}  // namespace
+
+void* operator new(std::size_t bytes) {
+    if (contarReservasRender) ++reservasRender;
+    if (void* p = std::malloc(bytes ? bytes : 1)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 namespace {
 
@@ -490,6 +506,34 @@ void testCacheMismoEstadoMenosLlamadas() {
               << b.llamadasTextura << ")" << std::endl;
 }
 
+// Luces y sombras llegan a los uniforms de cada slot del programa de mallas.
+void testUniformsLucesYSombras() {
+    EscenaEstado escena;
+    escena.cuadro();
+    const BackendRegistro& b = escena.backend;
+    CHECK(b.ultimoInt("uLightCount") == 3 && b.ultimoInt("uLightTypes[0]") == 0 &&
+              b.ultimoInt("uLightTypes[1]") == 1 && b.ultimoInt("uLightTypes[2]") == 2,
+          "cada luz sube su tipo a su slot");
+    CHECK(b.ultimoInt("uShadowCount") == 2 && b.ultimoInt("uShadowEsCubo[0]") == 0 &&
+              b.ultimoInt("uShadowEsCubo[1]") == 1 &&
+              b.ultimoInt("uShadowLightIndex[0]") == 0 &&
+              b.ultimoInt("uShadowLightIndex[1]") == 1,
+          "cada sombra sube su tipo y su luz a su slot");
+    CHECK(b.ultimoInt("uShadowMap0") == 4 && b.ultimoInt("uShadowMap3") == 7 &&
+              b.ultimoInt("uShadowCube0") == 8 && b.ultimoInt("uShadowCube3") == 11,
+          "los samplers de sombra apuntan a sus unidades");
+
+    // Reservas de memoria de un cuadro ya en regimen (informativo).
+    escena.cuadro();
+    reservasRender = 0;
+    contarReservasRender = true;
+    escena.cuadro();
+    contarReservasRender = false;
+    std::cout << "  [uniforms] reservas de memoria en un cuadro (12 dibujos, 3 luces, 2 "
+                 "sombras): "
+              << reservasRender << std::endl;
+}
+
 }  // namespace
 
 void pruebasEstadoGL() {
@@ -497,4 +541,5 @@ void pruebasEstadoGL() {
     testTexturaCreadaEnMedioDeLaPasada();
     testCacheEstadoGLSinGL();
     testCacheMismoEstadoMenosLlamadas();
+    testUniformsLucesYSombras();
 }
