@@ -622,8 +622,9 @@ Protokollpanel des Editors, abgeleitet von `GeneralUserInterface`, das im Tab �
 | `void setEstadoCompilacion(bool enCurso,const std::string & actual,std::size_t hecha,std::size_t total,const std::vector<ScriptRuntime::ResultadoCarga> & resultados,bool overlayProgreso,bool overlayResultado)` | Empfängt den Ladezustand der Skripte: Solange gültiger Fortschritt vorliegt, wird eine temporäre Meldung mit Balken und Prozentsatz erzeugt, und das aktuelle Skript, der Fortschritt und die Ergebnisse werden gespeichert, wobei der Cache invalidiert wird, falls sie sich geändert haben. Die Overlay-Parameter werden ignoriert. |
 | `void mostrarMensaje(const std::string & mensaje)` | Zeigt `mensaje` 4 Sekunden lang als temporäre Zeile des Protokolls an. |
 | `void dibujarBarraRegistro()` | Zeichnet die Steuerleiste des Protokolls: Schaltflächen Limpiar, Recuperar (nur wenn eine Sicherung vorhanden ist) und Copiar, die Filter nach Stufe mit ihrer Anzahl und Tooltip sowie das rechtsbündige Suchfeld. |
-| `void contentGUI() override` | Zeichnet die gefilterten Protokollzeilen als Zeilen mit Stufensymbol, Uhrzeit, gekürztem Text und Wiederholungsabzeichen; erlaubt, eine Zeile auszuwählen, um ihre Details in einem auswählbaren Feld anzuzeigen, mit Strg+C oder Kontextmenü zu kopieren, und zeigt einen Hinweis an, wenn keine Meldungen oder Ergebnisse vorhanden sind. |
+| `void contentGUI() override` | Zeichnet die gefilterten Protokollzeilen als Zeilen mit Stufensymbol, Uhrzeit, gekürztem Text und Wiederholungsabzeichen; erlaubt, eine Zeile auszuwählen, um ihre Details in einem auswählbaren Feld anzuzeigen, mit Strg+C oder Kontextmenü zu kopieren, und zeigt einen Hinweis an, wenn keine Meldungen oder Ergebnisse vorhanden sind. Es werden nur die Zeilen gezeichnet, die ins Fenster fallen, mit `ImGuiListClipper` in zwei Abschnitten gleicher Höhe; die ausgewählte Zeile, wegen ihres Details höher, wird separat dazwischen gezeichnet, und die Zeile mit geöffnetem Kontextmenü wird auch außerhalb des Fensters gezeichnet. |
 | `void printGUI() override` | Zeichnet kein eigenes Fenster: zieht nur die Zeit der temporären Meldung ab und löscht sie nach Ablauf, wobei der Zeilencache invalidiert wird. |
+| `std::size_t lineasDibujadas() const` | Gibt zurück, wie viele Protokollzeilen das letzte `contentGUI()` gezeichnet hat: die im Fenster, die ausgewählte und die mit geöffnetem Kontextmenü. |
 
 #### `struct StatusBarInterface::EstadoToolchainAsync`
 
@@ -639,6 +640,7 @@ Zwischen `StatusBarInterface` und der `MotorHilos`-Aufgabe, die die externen Wer
 | `Linea info(std::string texto)` | Erstellt eine `Linea` der Stufe `Info` mit dem angegebenen, in eine einzige Zeile umgewandelten Text. |
 | `Nivel nivelDe(NivelDiagnostico nivel)` | Übersetzt ein `NivelDiagnostico` in die Stufe der Konsole: `Advertencia` wird zu `Aviso`, `Error` und `Critico` werden zu `Error` und der Rest zu `Info`. |
 | `std::string claveLinea(const Linea & l)` | Gibt den Schlüssel zurück, der eine Protokollzeile identifiziert, bestehend aus ihrer numerischen Stufe und ihrem Text, getrennt durch das Zeichen `\x1f`; wird verwendet, um sich die ausgewählte Zeile zu merken. |
+| `bool esClaveDe(const Linea & l,const std::string & clave)` | Gibt an, ob `clave` der Schlüssel der Zeile ist (den `claveLinea` liefert), ohne die Zeichenkette zu bilden. |
 
 ## GUI/Export
 
@@ -1057,7 +1059,7 @@ ImGui-Vollbildansicht des Startmenüs, abgeleitet von `GeneralUserInterface`. Ze
 | `void renderizarPrincipal()` | Zeichnet die zentrierte Karte des Hauptmenüs: Logo und Version, das Feld des aktuellen Projekts (Typ, Datum und Schaltfläche Studio starten, ohne Projekt deaktiviert) und die Zeilen Projekt konfigurieren, Optionen und Beenden; Beenden markiert das GLFW-Fenster zum Schließen. |
 | `void renderizarOpciones()` | Zeichnet das Optionsfenster: Sprachauswahl und die Registerkarten Audio, Erscheinungsbild (Skalierung, Rasterradius, Theme, Akzent, Himmel und Farben), Steuerung, Tastenkürzel (Profile, Zuordnung pro Projekt, Suche und Tastenerfassung) und Projekte. Wendet jede Änderung auf das Modell an und bietet Zurück sowie Konfiguration zurücksetzen mit modaler Bestätigung. |
 | `bool renderizarColoresApariencia(Apariencia & ap)` | Zeichnet die einklappbaren Abschnitte für Oberflächen-, Status- und Ansichtsfarben mit Kontrastwarnung sowie die Verwaltung gespeicherter Themes (speichern, anwenden, löschen, exportieren und importieren). Ändert `ap` und gibt `true` zurück, wenn sich etwas geändert hat. |
-| `void renderizarPestanaProyectosOpciones()` | Zeichnet die Registerkarte Toolchains: verwalteter Ordner, freier Speicherplatz, Karten der Export- und Testsysteme, Android-Geräte, Schaltflächen zum Starten des Emulators und von scrcpy sowie Fortschritt und Log der Downloads. Scannt den Zustand beim Start oder nach Abschluss eines Downloads erneut. |
+| `void renderizarPestanaProyectosOpciones()` | Zeichnet die Registerkarte Toolchains: verwalteter Ordner, freier Speicherplatz, Karten der Export- und Testsysteme, Android-Geräte, Schaltflächen zum Starten des Emulators und von scrcpy sowie Fortschritt und Log der Downloads. Scannt den Zustand beim Start oder nach Abschluss eines Downloads erneut. Die `adb`-Geräteliste wird mit `ConsultaDispositivosAdb` angefordert und in dem Frame angezeigt, in dem sie eintrifft; bis zum ersten Ergebnis wird angezeigt, dass abgefragt wird. |
 | `void renderizarConfigProyecto()` | Zeichnet die Ansicht Projekt konfigurieren: links die Liste der Abschnitte (Erstellen, Projekte mit ihrer Anzahl, Importieren) und die Zurück-Schaltfläche, rechts den aktiven Abschnitt und anschließend die Modals zum Umbenennen und Löschen. |
 | `void renderizarSeccionCrearProyecto()` | Zeichnet den Abschnitt Projekt erstellen: Karten zur Auswahl von 2D oder 3D, Felder für Name und Speicherort mit Ordnerauswahl, Validierung (gültiger und eindeutiger Name, nicht leerer Speicherort und freier Ordner) und die Schaltfläche, die Speicherort, Name und die Absicht `Crear` im Modell registriert; darunter werden die zuletzt verwendeten Projekte aufgelistet. |
 | `void renderizarSeccionProyectos()` | Zeichnet die vollständige Liste der verfügbaren Projekte mit `renderizarListaProyectos`. |
@@ -2125,6 +2127,28 @@ Inspektor-Panel für `Transform`: Position, Rotation (in Euler in 3D oder nur Z 
 
 An die Szene gebundene Oberflächen des Editors: die obere Menüleiste mit Werkzeugleiste, Simulationssteuerung und Statusleiste (`SceneMenuBarInterface`), das Hierarchiefenster (`SceneSelectedInterface`) mit seinem wiederverwendbaren Objektbaum (`SceneObjectTree`) und das Untermenü zum Erstellen von Benutzeroberflächenelementen. Enthält reine Regeln für Auswahl, Symbole und Verschachtelung des Baums, die ohne ImGui verwendet werden können.
 
+### [`GUI/SceneGUI/FilasJerarquia.h`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.h)
+
+#### `struct FilaJerarquia`
+
+Vor dem Zeichnen festgelegte Zeile der Hierarchie: das Objekt, die Zeile seines Elternteils in derselben Liste (-1, wenn der Elternteil die Wurzel ist), die Tiefe, ob es Kinder hat, ob sie offen ist, ob der Filter sie offen erzwingt und ob es die umbenannte Zeile ist.
+
+#### Freie und interne Funktionen
+
+| Funktion | Beschreibung |
+|---|---|
+| `void aplanarFilasJerarquia(ArbolEnlazado<GameObject * > * arbol,const std::set<int> & abiertos,const std::unordered_set<const GameObject * > * visibles,const std::unordered_set<const GameObject * > & conHijos,const GameObject * renombrando,std::vector<FilaJerarquia> & filas)` | Flacht in Vorordnung die Zeilen ab, die die Hierarchie zeigt: die Kinder der Wurzel und unter jeder offenen Zeile (weil ihre id in `abiertos` steht oder der Filter sie erzwingt) deren Kinder. Mit `visibles` (Filter eingegeben) kommen nur diese Objekte hinein; `nullptr` zeigt alle. Die Zeile von `renombrando` kommt hinein, auch wenn der Filter sie nicht zeigt, und ohne ihre Kinder; ein Knoten ohne Objekt kommt nicht hinein und lässt auch seine Kinder nicht hinein. |
+
+### [`GUI/SceneGUI/FilasJerarquia.cpp`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.cpp)
+
+#### `struct Aplanador`
+
+Durchlauf von `aplanarFilasJerarquia`: hält die offenen Knoten, den Filter, die Objekte mit Kindern, das umbenannte Objekt und die zu füllende Zeilenliste.
+
+| Funktion | Beschreibung |
+|---|---|
+| `void visitar(TNodo<GameObject * > * nodo,int padre,int profundidad)` | Fügt die Zeile des Knotens mit Elternteil und Tiefe hinzu und durchläuft, wenn sie offen bleibt, ihre Kinder; hält beim umbenannten Objekt und bei den vom Filter verborgenen an. |
+
 ### [`GUI/SceneGUI/IconoObjeto.h`](../../FunshiEngineGL/src/GUI/SceneGUI/IconoObjeto.h)
 
 #### Freie und interne Funktionen
@@ -2260,12 +2284,15 @@ Wiederverwendbares Widget, das die Szenenhierarchie innerhalb des aktiven Fenste
 | `void setResolutorIconos(const CatalogoIconos * resolutor)` | Setzt den Katalog, der das Symbol jeder Zeile anhand der Hauptkomponente des Objekts auflöst. |
 | `void setProveedorAtajos(std::function<const MapaAtajosEditor * ()> proveedor)` | Setzt die Funktion, die die geltende Tastenkürzelzuordnung zurückgibt, die für die Modifikatoren der Mehrfachauswahl verwendet wird. |
 | `void setFiltro(const char * filtro)` | Setzt den Suchtext; `nullptr` oder leer zeigt alle Objekte an. |
-| `void draw()` | Zeichnet die Szenenzeile und den gefilterten Baum, löst beim Loslassen der Maus die Einfach-, Umschalt- oder Bereichsauswahl auf, wendet die verzögerten Operationen an, verarbeitet die Tastenkürzel, hebt mit einem Klick ins Leere die Auswahl auf und zeichnet die modalen Dialoge. |
+| `void draw()` | Zeichnet die Szenenzeile und den gefilterten Baum, löst beim Loslassen der Maus die Einfach-, Umschalt- oder Bereichsauswahl auf, wendet die verzögerten Operationen an, verarbeitet die Tastenkürzel, hebt mit einem Klick ins Leere die Auswahl auf und zeichnet die modalen Dialoge. Die sichtbaren Zeilen werden vor dem Zeichnen mit `aplanarFilasJerarquia` abgeflacht, und nur die im Fenster werden gezeichnet. |
 | `bool sinResultados() const` | Gibt `true` zurück, wenn der letzte `draw` mit Filter kein Objekt gefunden hat. |
 | `const std::set<int> & nodosAbiertos() const` | Gibt die ids der Objekte mit aufgeklapptem Knoten zurück. |
-| `const std::vector<GameObject * > & ordenVisible() const` | Gibt die Objekte in der Reihenfolge zurück, in der sie im letzten Frame gezeichnet wurden. |
+| `const std::vector<GameObject * > & ordenVisible() const` | Gibt in Vorordnung die Objekte der sichtbaren Zeilen des letzten Frames zurück (offene Knoten und Filter), ohne die umbenannte Zeile, auch wenn sie außerhalb des Fensters liegen und nicht gezeichnet wurden. |
+| `std::size_t filasDibujadas() const` | Gibt zurück, wie viele Objektzeilen das letzte `draw()` gezeichnet hat: die im Fenster, die umbenannte, die mit geöffnetem Kontextmenü und die gezogene. |
 | `void fijarNodosAbiertos(const std::set<int> & ids)` | Ersetzt die IDs der geöffneten Knoten und markiert, dass ImGui deren Öffnungszustand beim nächsten Zeichnen synchronisieren soll. |
 | `TreeIG::RowResult drawRow(GameObject * object,bool wasOpen)` | Zeichnet die Zeile eines Objekts (Inline-Umbenennungsfeld, wenn bearbeitet wird, oder Hintergrund, Pfeil, Symbol, Name und ID), registriert den Klick für die Auswahl, öffnet mit Doppelklick das Umbenennen, bietet das Kontextmenü an und verarbeitet das Ziehen von Objekten, Dateien und Komponenten, wobei die Operationen verzögert werden. Gibt das Ergebnis der Zeile für den Durchlauf zurück. |
+| `void dibujarFilas()` | Zeichnet die abgeflachten Zeilen mit `ImGuiListClipper`. Die umbenannte Zeile (höher) wird separat zwischen dem oberen und dem unteren Abschnitt gezeichnet; die Zeile, deren Kontextmenü im vorherigen Frame offen war, und die gezogene werden auch außerhalb des Fensters einbezogen. |
+| `void dibujarFila(std::size_t indice)` | Zeichnet die Zeile `indice` mit demselben ID-Stapel und derselben Einrückung, die sie innerhalb der offenen `TreeNode`s ihrer Vorfahren hätte (für jeden Vorfahren seine id, die id `##fila` und eine Einrückungsebene), und aktualisiert die offenen Knoten, wenn der Benutzer den Pfeil angeklickt hat. |
 | `void dibujarFilaEscena()` | Zeichnet die Wurzelzeile mit dem Namen der Szene: wählt sie beim Anklicken aus, bietet ein Menü zum Erstellen von Objekten, Anzeigen der Eigenschaften oder Leeren der Szene und akzeptiert abgelegte Objekte, um sie auf die oberste Ebene zu verschieben. |
 | `std::string nombreEscenaVisible() const` | Gibt den von der konfigurierten Funktion gelieferten Namen der Szene zurück oder, wenn dieser leer ist, den Namen des Wurzelobjekts. |
 | `void applyDeferredOperations()` | Wendet nach dem Durchlauf mit rückgängig machbaren und gruppierten Befehlen die ausstehenden Operationen an: neu zuordnen, eine abgelegte Datei anwenden, eine gezogene Komponente klonen, Objekte oder Oberflächenelemente erzeugen, auf die Wurzel entschachteln, die Szene leeren, löschen und einfügen (duplizieren und, falls ausgeschnitten wurde, die Originale löschen). |

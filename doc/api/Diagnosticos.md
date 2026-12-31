@@ -6,6 +6,37 @@ Registro estructurado de diagnósticos del motor. Guarda eventos con nivel, mód
 
 Cada archivo de `FunshiEngineGL/src/` aparece con sus clases, structs, uniones y enums; debajo de cada tipo, una tabla con todas sus funciones miembro. Las funciones que no pertenecen a un tipo (libres, de un namespace o internas del archivo) se listan al final de cada archivo.
 
+## [`Diagnosticos/EscritorDiagnosticos.h`](../../FunshiEngineGL/src/Diagnosticos/EscritorDiagnosticos.h)
+
+### `class EscritorDiagnosticos`
+
+Escribe las líneas JSON del registro de diagnósticos en su archivo. Cada escritura llega al sistema operativo antes de volver y devuelve si se pudo escribir. En el modo persistente (solo POSIX, `kPersistenteDisponible`) mantiene el archivo abierto entre escrituras con `O_APPEND` y lo reabre cuando cambia la ruta o cuando la ruta deja de nombrar el mismo archivo (mismo dispositivo y nodo); en Windows abre, escribe y cierra en cada escritura, de modo que el archivo no queda abierto y la carpeta del proyecto se puede borrar o renombrar.
+
+| Función | Descripción |
+|---|---|
+| `explicit EscritorDiagnosticos(bool persistente=kPersistenteDisponible)` | Crea el escritor; el modo persistente solo se activa si se pide y la plataforma lo admite. |
+| `~EscritorDiagnosticos()` | Destructor: cierra el archivo si quedó abierto. |
+| `EscritorDiagnosticos(const EscritorDiagnosticos &) = delete` | Constructor de copia eliminado: `EscritorDiagnosticos` no se puede copiar. |
+| `EscritorDiagnosticos & operator =(const EscritorDiagnosticos &) = delete` | Operador de asignación por copia eliminado: `EscritorDiagnosticos` no se puede copiar. |
+| `bool agregar(const std::filesystem::path & archivo,const std::string & texto)` | Agrega `texto` al final de `archivo`, creando su carpeta si hace falta. En modo persistente reutiliza el archivo abierto si la ruta es la misma y sigue nombrando el mismo archivo; si no, lo reabre. Devuelve `false` si no se pudo crear la carpeta, abrir o escribir. |
+| `bool reemplazar(const std::filesystem::path & archivo,const std::string & contenido)` | Suelta el archivo abierto y deja en `archivo` exactamente `contenido` (lo trunca y escribe), creando su carpeta si hace falta; en modo persistente el archivo queda abierto para las escrituras siguientes. Devuelve `false` si falla. |
+| `void cerrar()` | Cierra el archivo abierto, si lo hay; la escritura siguiente lo vuelve a abrir. |
+| `bool persistente() const` | Indica si el escritor mantiene el archivo abierto entre escrituras. |
+| `bool abierto() const` | Indica si hay un archivo abierto. |
+| `std::size_t aperturas() const` | Devuelve cuántas veces se abrió un archivo desde que se creó el escritor. |
+| `bool abrir(const std::filesystem::path & archivo,bool truncar)` | En POSIX crea la carpeta de `archivo`, lo abre con `O_WRONLY`, `O_CREAT`, `O_APPEND`, `O_CLOEXEC` (y `O_TRUNC` si `truncar`), guarda su dispositivo y nodo y cuenta la apertura. Devuelve `false` si falla. |
+| `bool sigueSiendoElMismo() const` | En POSIX devuelve `true` si la ruta abierta sigue nombrando el mismo archivo (mismo dispositivo y nodo según `stat`); `false` si se borró, se renombró o se reemplazó. |
+
+## [`Diagnosticos/EscritorDiagnosticos.cpp`](../../FunshiEngineGL/src/Diagnosticos/EscritorDiagnosticos.cpp)
+
+### Funciones libres e internas
+
+| Función | Descripción |
+|---|---|
+| `bool crearCarpetaDe(const std::filesystem::path & archivo)` | Crea la carpeta padre de `archivo` si tiene una; devuelve `false` si no se pudo crear. |
+| `bool escribirDeUnaVez(const std::filesystem::path & archivo,const std::string & texto,bool truncar)` | Abre `archivo` con un `std::ofstream` (agregando o truncando según `truncar`), escribe `texto`, vacía y cierra. Devuelve `false` si falla la apertura o la escritura. |
+| `bool escribirTodo(int descriptor,const std::string & texto)` | Escribe `texto` completo en el descriptor con `write`, reintentando ante `EINTR` y escrituras parciales. Solo en POSIX. |
+
 ## [`Diagnosticos/RegistroDiagnosticos.h`](../../FunshiEngineGL/src/Diagnosticos/RegistroDiagnosticos.h)
 
 ### `enum NivelDiagnostico`
@@ -18,7 +49,7 @@ Evento de diagnóstico individual: fecha UTC, nivel, módulo de origen, mensaje,
 
 ### `class RegistroDiagnosticos`
 
-Almacén de diagnósticos estructurados, protegido por un mutex, que mantiene en memoria los últimos eventos y los agrega a un archivo JSON Lines. Cada proyecto escribe en su propio archivo bajo su carpeta `Memory/Diagnosticos`, y sin proyecto se usa un archivo global en la carpeta `logs` del motor; expone una instancia global y un contador de revisión para detectar cambios.
+Almacén de diagnósticos estructurados, protegido por un mutex, que mantiene en memoria los últimos eventos y los agrega a un archivo JSON Lines. Cada proyecto escribe en su propio archivo bajo su carpeta `Memory/Diagnosticos`, y sin proyecto se usa un archivo global en la carpeta `logs` del motor; expone una instancia global y un contador de revisión para detectar cambios. Las líneas se escriben con un `EscritorDiagnosticos` bajo el mutex.
 
 | Función | Descripción |
 |---|---|
@@ -32,7 +63,7 @@ Almacén de diagnósticos estructurados, protegido por un mutex, que mantiene en
 | `bool limpiarTodo()` | Vacía los eventos en memoria, incrementa la revisión y trunca el archivo en disco. Devuelve `false` si no pudo crear la carpeta o abrir el archivo. |
 | `bool insertarAntes(std::vector<EventoDiagnostico> eventos)` | Antepone los eventos recibidos a los que ya están en memoria, recorta al máximo configurado y reescribe el archivo completo. Devuelve `false` si falla la escritura. |
 | `std::uint64_t revision() const` | Devuelve el contador de revisión, que aumenta en cada cambio de eventos o de archivo. |
-| `void cambiarArchivo(std::filesystem::path archivo,std::string proyecto=std::string ())` | Carga los eventos del nuevo archivo y lo pasa a usar para leer y escribir; guarda `proyecto` como valor por defecto para eventos sin proyecto, olvida las claves de deduplicación e incrementa la revisión. |
+| `void cambiarArchivo(std::filesystem::path archivo,std::string proyecto=std::string ())` | Carga los eventos del nuevo archivo, suelta el archivo abierto y pasa a usar el nuevo para leer y escribir; guarda `proyecto` como valor por defecto para eventos sin proyecto, olvida las claves de deduplicación e incrementa la revisión. |
 | `void usarProyecto(const std::string & nombre)` | Cambia al archivo de diagnósticos del proyecto `nombre`, o al global si `nombre` está vacío. |
 | `std::string proyecto() const` | Devuelve el nombre del proyecto activo, leído bajo el mutex. |
 | `static RegistroDiagnosticos & global()` | Devuelve la instancia global del registro, creada la primera vez sobre `archivoPorDefecto()`. |

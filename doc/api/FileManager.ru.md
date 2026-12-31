@@ -45,7 +45,7 @@
 
 | Функция | Описание |
 |---|---|
-| `explicit FileManager(const std::string & pathProyect,const std::string & rootName="FunshiEngine-DATA")` | Создаёт фасад для пути проекта и имени корня (по умолчанию `FunshiEngine-DATA`, если оно пустое), создаёт `GestorDeArchivos` и, если путь не пуст, `FileSystemWatcher` над ним. |
+| `explicit FileManager(const std::string & pathProyect,const std::string & rootName="FunshiEngine-DATA")` | Создаёт фасад для пути проекта и имени корня (по умолчанию `FunshiEngine-DATA`, если оно пустое), создаёт `GestorDeArchivos` и, если путь не пуст, `FileSystemWatcher` над ним. Наблюдатель проводника не сообщает о записи содержимого: дерево и сетка показывают только пути. |
 | `~FileManager()` | Деструктор по умолчанию: освобождает принадлежащие ему `GestorDeArchivos` и `FileSystemWatcher`. |
 | `FileManager(const FileManager &) = delete` | Копирующий конструктор удалён: `FileManager` не копируется. |
 | `FileManager & operator =(const FileManager &) = delete` | Удалённый оператор копирующего присваивания: `FileManager` нельзя копировать. |
@@ -92,6 +92,7 @@
 | Функция | Описание |
 |---|---|
 | `Carpeta * buscarPreOrden(ArbolEnlazado<File * > * arbol,Position<File * > * current,const std::string & ruta)` | Обходит в прямом порядке дерево файлов от `current` и возвращает первую `Carpeta`, полный путь которой (корень + имя) равен `ruta` при сравнении как `std::filesystem::path`. Возвращает `nullptr`, если она не найдена или совпавший узел не является папкой. |
+| `std::unique_ptr<FileSystemWatcher> crearVigilanteArbol(const std::string & raiz)` | Создаёт `FileSystemWatcher` проводника над `raiz` с интервалом по умолчанию и без наблюдения за записью содержимого файлов. |
 
 ## [`FileManager/FileSelection.h`](../../FunshiEngineGL/src/FileManager/FileSelection.h)
 
@@ -103,18 +104,19 @@
 
 ### `class FileSystemWatcher`
 
-Отслеживает каталог проекта для обнаружения изменений, сделанных вне редактора. В Linux использует единственный неблокирующий дескриптор `inotify` с отдельным наблюдением на каждую папку, опрашиваемый из потока GUI; на других платформах сравнивает `mtime` корня каждые `intervalo` (по умолчанию 3 с).
+Отслеживает каталог проекта для обнаружения изменений, сделанных вне редактора. В Linux использует единственный неблокирующий дескриптор `inotify` с отдельным наблюдением на каждую папку, опрашиваемый из потока GUI; на других платформах сравнивает `mtime` корня каждые `intervalo` (по умолчанию 3 с). При `vigilarContenido`, равном `false`, запись содержимого файла (`IN_MODIFY`) не считается изменением; опрос от этого параметра не зависит.
 
 | Функция | Описание |
 |---|---|
-| `explicit FileSystemWatcher(const std::string & raiz,std::chrono::milliseconds intervalo=INTERVALO_POLLING_DEFECTO)` | Создаёт наблюдатель для `raiz`. В Linux открывает `inotify` в неблокирующем режиме и добавляет наблюдение на всю ветку (при ошибке остаётся неактивным с `fd_ == -1`); на других платформах сохраняет интервал и текущий `mtime` корня. |
+| `explicit FileSystemWatcher(const std::string & raiz,std::chrono::milliseconds intervalo=INTERVALO_POLLING_DEFECTO,bool vigilarContenido=true)` | Создаёт наблюдатель для `raiz`. В Linux открывает `inotify` в неблокирующем режиме и добавляет наблюдение на всю ветку (при ошибке остаётся неактивным с `fd_ == -1`); на других платформах сохраняет интервал и текущий `mtime` корня. При `vigilarContenido`, равном `false`, маска `inotify` не включает `IN_MODIFY`. |
 | `~FileSystemWatcher()` | Деструктор: закрывает дескриптор `inotify`, если он открыт. |
 | `FileSystemWatcher(const FileSystemWatcher &) = delete` | Копирующий конструктор удалён: `FileSystemWatcher` не копируется. |
 | `FileSystemWatcher & operator =(const FileSystemWatcher &) = delete` | Удалённый оператор копирующего присваивания: `FileSystemWatcher` нельзя копировать. |
 | `bool huboCambiosYConsumir()` | В Linux вычитывает события `inotify` и возвращает `true`, если были изменения, сбрасывая отметку. На других платформах по истечении интервала сравнивает `mtime` корня с предыдущим и возвращает `true`, если он изменился. |
 | `bool tieneVigilanciaNativa() const` | Указывает, есть ли активный дескриптор `inotify`. |
+| `bool vigilaContenido() const` | Показывает, считается ли запись содержимого файла изменением. |
 | `void aplicarVigilanciaRecursiva()` | Добавляет наблюдение на корневую папку и все её подпапки. |
-| `void agregarWatch(const std::string & rutaCarpeta)` | В Linux добавляет наблюдение `inotify` на папку с маской создания, удаления, перемещения и изменения и регистрирует дескриптор наблюдения, связанный с путём. |
+| `void agregarWatch(const std::string & rutaCarpeta)` | В Linux добавляет наблюдение `inotify` на папку с маской создания, удаления и перемещения, а также изменения содержимого, если включён `vigilarContenido`, и регистрирует дескриптор наблюдения, связанный с путём. |
 | `void agregarWatchRama(const std::string & raizRama)` | Добавляет наблюдение на папку и рекурсивно обходит её подкаталоги, добавляя наблюдение на каждый. Ничего не делает, если путь пуст или нет активного дескриптора. |
 | `void leerEventos()` | Считывает все доступные события из дескриптора `inotify`: отмечает наличие изменений, удаляет watch, отброшенные ядром, и добавляет watch для только что созданных папок; переполнение очереди также считается изменением. |
 

@@ -45,7 +45,7 @@ GLFW による `IServicioDrop` の実装。ウィンドウに静的なドロッ�
 
 | 関数 | 説明 |
 |---|---|
-| `explicit FileManager(const std::string & pathProyect,const std::string & rootName="FunshiEngine-DATA")` | プロジェクトのパスとルート名（空の場合はデフォルトの `FunshiEngine-DATA`）に対してファサードを構築し、`GestorDeArchivos` を作成し、パスが空でなければそのパス上に `FileSystemWatcher` を作成する。 |
+| `explicit FileManager(const std::string & pathProyect,const std::string & rootName="FunshiEngine-DATA")` | プロジェクトのパスとルート名（空の場合はデフォルトの `FunshiEngine-DATA`）に対してファサードを構築し、`GestorDeArchivos` を作成し、パスが空でなければそのパス上に `FileSystemWatcher` を作成する。 エクスプローラーの監視器は内容の書き込みを通知しない。ツリーとグリッドはパスしか表示しないため。 |
 | `~FileManager()` | デフォルトのデストラクター。所有する `GestorDeArchivos` と `FileSystemWatcher` を解放する。 |
 | `FileManager(const FileManager &) = delete` | 削除されたコピーコンストラクタ。`FileManager` はコピーできない。 |
 | `FileManager & operator =(const FileManager &) = delete` | 削除されたコピー代入演算子。`FileManager` はコピーできない。 |
@@ -92,6 +92,7 @@ GLFW による `IServicioDrop` の実装。ウィンドウに静的なドロッ�
 | 関数 | 説明 |
 |---|---|
 | `Carpeta * buscarPreOrden(ArbolEnlazado<File * > * arbol,Position<File * > * current,const std::string & ruta)` | `current` からファイルツリーを前順で走査し、フルパス（ルート + 名前）が `ruta` に等しい最初の `Carpeta` を、`std::filesystem::path` として比較して返す。見つからない場合、または一致したノードがフォルダでない場合は `nullptr` を返す。 |
+| `std::unique_ptr<FileSystemWatcher> crearVigilanteArbol(const std::string & raiz)` | 既定の間隔で、ファイル内容の書き込みを監視しないエクスプローラー用の `FileSystemWatcher` を `raiz` 上に作成する。 |
 
 ## [`FileManager/FileSelection.h`](../../FunshiEngineGL/src/FileManager/FileSelection.h)
 
@@ -103,18 +104,19 @@ GLFW による `IServicioDrop` の実装。ウィンドウに静的なドロッ�
 
 ### `class FileSystemWatcher`
 
-エディタの外部で行われた変更を検出するためにプロジェクトのディレクトリを監視する。Linux ではフォルダごとに watch を持つ単一のノンブロッキング `inotify` 記述子を使い、GUI のスレッドから取り出す。他のプラットフォームでは `intervalo`（デフォルトは 3 秒）ごとにルートの `mtime` を比較する。
+エディタの外部で行われた変更を検出するためにプロジェクトのディレクトリを監視する。Linux ではフォルダごとに watch を持つ単一のノンブロッキング `inotify` 記述子を使い、GUI のスレッドから取り出す。他のプラットフォームでは `intervalo`（デフォルトは 3 秒）ごとにルートの `mtime` を比較する。 `vigilarContenido` が `false` のときは、ファイル内容の書き込み（`IN_MODIFY`）は変更として扱わない。ポーリングはこの設定に依存しない。
 
 | 関数 | 説明 |
 |---|---|
-| `explicit FileSystemWatcher(const std::string & raiz,std::chrono::milliseconds intervalo=INTERVALO_POLLING_DEFECTO)` | `raiz` 用の監視器を構築する。Linux では `inotify` をノンブロッキングモードで開き、ツリー全体に watch を追加する（失敗した場合は `fd_ == -1` で非アクティブのままになる）。他のプラットフォームでは間隔とルートの現在の `mtime` を保存する。 |
+| `explicit FileSystemWatcher(const std::string & raiz,std::chrono::milliseconds intervalo=INTERVALO_POLLING_DEFECTO,bool vigilarContenido=true)` | `raiz` 用の監視器を構築する。Linux では `inotify` をノンブロッキングモードで開き、ツリー全体に watch を追加する（失敗した場合は `fd_ == -1` で非アクティブのままになる）。他のプラットフォームでは間隔とルートの現在の `mtime` を保存する。 `vigilarContenido` が `false` のとき、`inotify` のマスクから `IN_MODIFY` を外す。 |
 | `~FileSystemWatcher()` | デストラクター。`inotify` のディスクリプタが開いていれば閉じる。 |
 | `FileSystemWatcher(const FileSystemWatcher &) = delete` | 削除されたコピーコンストラクタ。`FileSystemWatcher` はコピーできない。 |
 | `FileSystemWatcher & operator =(const FileSystemWatcher &) = delete` | 削除されたコピー代入演算子。`FileSystemWatcher` はコピーできない。 |
 | `bool huboCambiosYConsumir()` | Linux では `inotify` のイベントを排出し、変更があれば `true` を返してマークを消去する。他のプラットフォームでは、間隔が経過した時点でルートの `mtime` を前回の値と比較し、変化していれば `true` を返す。 |
 | `bool tieneVigilanciaNativa() const` | アクティブな `inotify` ディスクリプタがあるかどうかを示す。 |
+| `bool vigilaContenido() const` | ファイル内容の書き込みを変更として扱うかどうかを示す。 |
 | `void aplicarVigilanciaRecursiva()` | ルートフォルダとそのすべてのサブフォルダに watch を追加する。 |
-| `void agregarWatch(const std::string & rutaCarpeta)` | Linux では、作成・削除・移動・変更のマスクでフォルダに `inotify` の watch を追加し、パスに関連付けた watch 記述子を登録する。 |
+| `void agregarWatch(const std::string & rutaCarpeta)` | Linux では、作成・削除・移動のマスク（`vigilarContenido` が有効なら内容の変更も）でフォルダに `inotify` の watch を追加し、パスに関連付けた watch 記述子を登録する。 |
 | `void agregarWatchRama(const std::string & raizRama)` | フォルダに watch を追加し、そのサブディレクトリを再帰的に走査してそれぞれに watch を追加する。パスが空の場合、またはアクティブな記述子がない場合は何もしない。 |
 | `void leerEventos()` | `inotify` の記述子から利用可能なすべてのイベントを読み込む。変更があったことをマークし、カーネルが破棄した watch を削除し、新たに作成されたフォルダーに watch を追加する。キューのオーバーフローも変更として扱う。 |
 

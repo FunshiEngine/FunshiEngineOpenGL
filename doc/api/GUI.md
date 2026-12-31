@@ -622,8 +622,9 @@ Panel de registro del editor, derivado de `GeneralUserInterface`, que se dibuja 
 | `void setEstadoCompilacion(bool enCurso,const std::string & actual,std::size_t hecha,std::size_t total,const std::vector<ScriptRuntime::ResultadoCarga> & resultados,bool overlayProgreso,bool overlayResultado)` | Recibe el estado de carga de scripts: mientras hay progreso válido genera un mensaje temporal con barra y porcentaje, y guarda el script actual, el avance y los resultados, invalidando la caché si cambiaron. Los parámetros de overlay se ignoran. |
 | `void mostrarMensaje(const std::string & mensaje)` | Muestra `mensaje` como línea temporal del registro durante 4 segundos. |
 | `void dibujarBarraRegistro()` | Dibuja la barra de controles del registro: botones Limpiar, Recuperar (solo si hay respaldo) y Copiar, los filtros por nivel con su cantidad y ayuda emergente, y el campo de búsqueda alineado a la derecha. |
-| `void contentGUI() override` | Dibuja las líneas filtradas del registro como filas con símbolo de nivel, hora, texto recortado e insignia de repeticiones; permite elegir una fila para ver su detalle en un campo seleccionable, copiar con Ctrl+C o menú contextual, y muestra un aviso si no hay mensajes o resultados. |
+| `void contentGUI() override` | Dibuja las líneas filtradas del registro como filas con símbolo de nivel, hora, texto recortado e insignia de repeticiones; permite elegir una fila para ver su detalle en un campo seleccionable, copiar con Ctrl+C o menú contextual, y muestra un aviso si no hay mensajes o resultados. Solo dibuja las líneas que caen en la ventana, con `ImGuiListClipper` en dos tramos de alto uniforme; la elegida, más alta por su detalle, se dibuja aparte entre ambos, y la línea con el menú contextual abierto se dibuja aunque quede fuera de la ventana. |
 | `void printGUI() override` | No dibuja ventana propia: solo descuenta el tiempo del mensaje temporal y lo borra al vencer, invalidando la caché de líneas. |
+| `std::size_t lineasDibujadas() const` | Devuelve cuántas líneas del registro dibujó el último `contentGUI()`: las que caen en la ventana, la elegida y la que tiene su menú contextual abierto. |
 
 #### `struct StatusBarInterface::EstadoToolchainAsync`
 
@@ -639,6 +640,7 @@ Estado compartido entre `StatusBarInterface` y la tarea de `MotorHilos` que sond
 | `Linea info(std::string texto)` | Crea una `Linea` de nivel `Info` con el texto dado convertido a una sola línea. |
 | `Nivel nivelDe(NivelDiagnostico nivel)` | Traduce un `NivelDiagnostico` al nivel de la Consola: `Advertencia` pasa a `Aviso`, `Error` y `Critico` pasan a `Error`, y el resto a `Info`. |
 | `std::string claveLinea(const Linea & l)` | Devuelve la clave que identifica una línea del registro, formada por su nivel numérico y su texto separados por el carácter `\x1f`; se usa para recordar la línea elegida. |
+| `bool esClaveDe(const Linea & l,const std::string & clave)` | Indica si `clave` es la clave de la línea (la que devuelve `claveLinea`) sin armar la cadena. |
 
 ## GUI/Export
 
@@ -1057,7 +1059,7 @@ Vista ImGui a pantalla completa del menú de inicio, derivada de `GeneralUserInt
 | `void renderizarPrincipal()` | Dibuja la tarjeta centrada del menú principal: logo y versión, la caja del proyecto actual (tipo, fecha y botón Iniciar estudio, deshabilitado sin proyecto) y las filas Configurar proyecto, Opciones y Salir; Salir marca el cierre de la ventana GLFW. |
 | `void renderizarOpciones()` | Dibuja la ventana de Opciones: selector de idioma y pestañas Audio, Apariencia (escala, radio de grilla, tema, acento, cielo y colores), Controles, Atajos (perfiles, asociación por proyecto, búsqueda y captura de teclas) y Proyectos. Aplica cada cambio al modelo y ofrece Volver y Restablecer configuración con confirmación modal. |
 | `bool renderizarColoresApariencia(Apariencia & ap)` | Dibuja las secciones plegables de colores de interfaz, de estado y de vista, con aviso de contraste, y la gestión de temas guardados (guardar, aplicar, eliminar, exportar e importar). Modifica `ap` y devuelve `true` si cambió algo. |
-| `void renderizarPestanaProyectosOpciones()` | Dibuja la pestaña de toolchains: carpeta gestionada, espacio libre en disco, tarjetas de los sistemas de exportación y de pruebas, dispositivos Android, botones para lanzar el emulador y scrcpy, y el progreso y log de las descargas. Vuelve a escanear el estado al iniciar o cuando termina una descarga. |
+| `void renderizarPestanaProyectosOpciones()` | Dibuja la pestaña de toolchains: carpeta gestionada, espacio libre en disco, tarjetas de los sistemas de exportación y de pruebas, dispositivos Android, botones para lanzar el emulador y scrcpy, y el progreso y log de las descargas. Vuelve a escanear el estado al iniciar o cuando termina una descarga. La lista de dispositivos de `adb` se pide con `ConsultaDispositivosAdb` y se muestra en el cuadro en que llega; hasta el primer resultado indica que está consultando. |
 | `void renderizarConfigProyecto()` | Dibuja la vista Configurar proyecto: a la izquierda la lista de secciones (Crear, Proyectos con su cantidad, Importar) y el botón Volver, a la derecha la sección activa, y luego los modales de renombre y eliminación. |
 | `void renderizarSeccionCrearProyecto()` | Dibuja la sección Crear proyecto: tarjetas para elegir 2D o 3D, campos de nombre y ubicación con selector de carpeta, validación (nombre válido y único, ubicación no vacía y carpeta libre) y el botón que registra ubicación, nombre e intención `Crear` en el modelo; debajo lista los proyectos recientes. |
 | `void renderizarSeccionProyectos()` | Dibuja la lista completa de proyectos disponibles con `renderizarListaProyectos`. |
@@ -2125,6 +2127,28 @@ Panel del Inspector para `Transform`: posición, rotación (en Euler en 3D o sol
 
 Interfaces del editor ligadas a la escena: la barra de menú superior con la barra de herramientas, los controles de simulación y la barra de estado (`SceneMenuBarInterface`), la ventana de jerarquía (`SceneSelectedInterface`) con su árbol de objetos reutilizable (`SceneObjectTree`) y el submenú para crear elementos de interfaz de usuario. Incluye reglas puras de selección, iconos y anidamiento del árbol que se pueden usar sin ImGui.
 
+### [`GUI/SceneGUI/FilasJerarquia.h`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.h)
+
+#### `struct FilaJerarquia`
+
+Fila de la jerarquía decidida antes de dibujar: el objeto, la fila de su padre en la misma lista (-1 si el padre es la raíz), la profundidad, si tiene hijos, si está abierta, si el filtro la fuerza abierta y si es la fila que se renombra.
+
+#### Funciones libres e internas
+
+| Función | Descripción |
+|---|---|
+| `void aplanarFilasJerarquia(ArbolEnlazado<GameObject * > * arbol,const std::set<int> & abiertos,const std::unordered_set<const GameObject * > * visibles,const std::unordered_set<const GameObject * > & conHijos,const GameObject * renombrando,std::vector<FilaJerarquia> & filas)` | Aplana en preorden las filas que muestra la jerarquía: los hijos de la raíz y, debajo de cada fila abierta (por estar su id en `abiertos` o forzada por el filtro), sus hijos. Con `visibles` (filtro escrito) solo entran esos objetos; `nullptr` muestra todos. La fila de `renombrando` entra aunque el filtro no la muestre y sin sus hijos; un nodo sin objeto no entra ni deja entrar a sus hijos. |
+
+### [`GUI/SceneGUI/FilasJerarquia.cpp`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.cpp)
+
+#### `struct Aplanador`
+
+Recorrido de `aplanarFilasJerarquia`: guarda los nodos abiertos, el filtro, los objetos con hijos, el objeto que se renombra y la lista de filas que se llena.
+
+| Función | Descripción |
+|---|---|
+| `void visitar(TNodo<GameObject * > * nodo,int padre,int profundidad)` | Agrega la fila del nodo con su padre y profundidad y, si queda abierta, recorre sus hijos; corta en el objeto que se renombra y en los que el filtro oculta. |
+
 ### [`GUI/SceneGUI/IconoObjeto.h`](../../FunshiEngineGL/src/GUI/SceneGUI/IconoObjeto.h)
 
 #### Funciones libres e internas
@@ -2260,12 +2284,15 @@ Widget reutilizable que dibuja la jerarquía de la escena dentro de la ventana a
 | `void setResolutorIconos(const CatalogoIconos * resolutor)` | Fija el catálogo que resuelve el icono de cada fila según el componente principal del objeto. |
 | `void setProveedorAtajos(std::function<const MapaAtajosEditor * ()> proveedor)` | Fija la función que devuelve el mapa de atajos vigente, usado para los modificadores de selección múltiple. |
 | `void setFiltro(const char * filtro)` | Fija el texto de búsqueda; `nullptr` o vacío muestra todos los objetos. |
-| `void draw()` | Dibuja la fila de la escena y el árbol filtrado, resuelve al soltar el ratón la selección simple, alternada o por rango, aplica las operaciones diferidas, atiende los atajos, deselecciona con un clic en el vacío y dibuja los diálogos modales. |
+| `void draw()` | Dibuja la fila de la escena y el árbol filtrado, resuelve al soltar el ratón la selección simple, alternada o por rango, aplica las operaciones diferidas, atiende los atajos, deselecciona con un clic en el vacío y dibuja los diálogos modales. Las filas visibles se aplanan antes de dibujar con `aplanarFilasJerarquia` y solo se dibujan las que caen en la ventana. |
 | `bool sinResultados() const` | Devuelve `true` si el último `draw` con filtro no encontró ningún objeto. |
 | `const std::set<int> & nodosAbiertos() const` | Devuelve los ids de los objetos con su nodo abierto. |
-| `const std::vector<GameObject * > & ordenVisible() const` | Devuelve los objetos en el orden en que se dibujaron en el último cuadro. |
+| `const std::vector<GameObject * > & ordenVisible() const` | Devuelve en preorden los objetos de las filas visibles del último cuadro (nodos abiertos y filtro), sin la fila que se renombra, aunque estén fuera de la ventana y no se hayan dibujado. |
+| `std::size_t filasDibujadas() const` | Devuelve cuántas filas de objetos dibujó el último `draw()`: las que caen en la ventana, la que se renombra, la del menú contextual abierto y la que se arrastra. |
 | `void fijarNodosAbiertos(const std::set<int> & ids)` | Reemplaza los ids de nodos abiertos y marca que ImGui debe sincronizar su apertura en el próximo dibujo. |
 | `TreeIG::RowResult drawRow(GameObject * object,bool wasOpen)` | Dibuja la fila de un objeto (campo de renombrado en línea si se está editando, o fondo, flecha, icono, nombre e id), registra el clic para la selección, abre el renombrado con doble clic, ofrece el menú contextual y atiende el arrastre de objetos, archivos y componentes, dejando las operaciones diferidas. Devuelve el resultado de la fila para el recorrido. |
+| `void dibujarFilas()` | Dibuja las filas aplanadas con `ImGuiListClipper`. La fila que se renombra (más alta) se dibuja aparte entre el tramo de arriba y el de abajo; la del menú contextual abierto en el cuadro anterior y la que se está arrastrando se incluyen aunque queden fuera de la ventana. |
+| `void dibujarFila(std::size_t indice)` | Dibuja la fila `indice` con la misma pila de IDs y la misma sangría que tendría dentro de los `TreeNode` abiertos de sus ancestros (por cada ancestro, su id, el id `##fila` y un nivel de sangría) y actualiza los nodos abiertos si el usuario tocó la flecha. |
 | `void dibujarFilaEscena()` | Dibuja la fila de la raíz con el nombre de la escena: la selecciona al hacer clic, ofrece un menú para crear objetos, ver propiedades o vaciar la escena y acepta objetos soltados para moverlos al nivel superior. |
 | `std::string nombreEscenaVisible() const` | Devuelve el nombre de la escena dado por la función configurada o, si está vacío, el nombre del objeto raíz. |
 | `void applyDeferredOperations()` | Aplica tras el recorrido, con comandos deshacibles y agrupados, las operaciones pendientes: reparentar, aplicar un archivo soltado, clonar un componente arrastrado, crear objetos o elementos de interfaz, desanidar a la raíz, vaciar la escena, eliminar y pegar (duplicar y, si se cortó, borrar los originales). |

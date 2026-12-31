@@ -622,8 +622,9 @@ PNG スプライトまたはスプライトシートをピクセル単位で作�
 | `void setEstadoCompilacion(bool enCurso,const std::string & actual,std::size_t hecha,std::size_t total,const std::vector<ScriptRuntime::ResultadoCarga> & resultados,bool overlayProgreso,bool overlayResultado)` | スクリプトのロード状態を受け取る。有効な進捗がある間は、バーとパーセンテージ付きの一時メッセージを生成し、現在のスクリプト、進捗、結果を保存し、変わった場合はキャッシュを無効化する。オーバーレイのパラメータは無視する。 |
 | `void mostrarMensaje(const std::string & mensaje)` | `mensaje` をログの一時的な行として 4 秒間表示する。 |
 | `void dibujarBarraRegistro()` | ログのコントロールバーを描画する。クリア、復元（バックアップがある場合のみ）、コピーのボタン、件数とツールチップ付きのレベル別フィルター、右揃えの検索フィールドである。 |
-| `void contentGUI() override` | フィルターされたログの行を、レベル記号、時刻、切り詰めたテキスト、繰り返し回数のバッジを持つ行として描画する。行を選択すると選択可能なフィールドで詳細を表示でき、Ctrl+C またはコンテキストメニューでコピーできる。メッセージや結果がない場合は通知を表示する。 |
+| `void contentGUI() override` | フィルターされたログの行を、レベル記号、時刻、切り詰めたテキスト、繰り返し回数のバッジを持つ行として描画する。行を選択すると選択可能なフィールドで詳細を表示でき、Ctrl+C またはコンテキストメニューでコピーできる。メッセージや結果がない場合は通知を表示する。 ウィンドウに入る行だけを、高さの揃った 2 つの区間に分けて `ImGuiListClipper` で描く。詳細のぶん高い選択行はその間に別に描き、コンテキストメニューを開いている行はウィンドウ外でも描く。 |
 | `void printGUI() override` | 独自のウィンドウは描画しない。一時メッセージの時間を減らし、期限が来たらメッセージを消去して行のキャッシュを無効化するだけである。 |
+| `std::size_t lineasDibujadas() const` | 直前の `contentGUI()` が描いたログ行の数を返す。ウィンドウに入る行、選択行、コンテキストメニューを開いている行。 |
 
 #### `struct StatusBarInterface::EstadoToolchainAsync`
 
@@ -639,6 +640,7 @@ PNG スプライトまたはスプライトシートをピクセル単位で作�
 | `Linea info(std::string texto)` | 指定したテキストを 1 行に変換して、レベル `Info` の `Linea` を作成する。 |
 | `Nivel nivelDe(NivelDiagnostico nivel)` | `NivelDiagnostico` をコンソールのレベルに変換する。`Advertencia` は `Aviso` に、`Error` と `Critico` は `Error` に、その他は `Info` になる。 |
 | `std::string claveLinea(const Linea & l)` | ログの行を識別するキーを返す。数値のレベルとテキストを文字 `\x1f` で区切って構成される。選択された行を記憶するために使われる。 |
+| `bool esClaveDe(const Linea & l,const std::string & clave)` | 文字列を組み立てずに、`clave` がその行のキー（`claveLinea` が返すもの）かどうかを示す。 |
 
 ## GUI/Export
 
@@ -1057,7 +1059,7 @@ ImGui にも GLFW にも依存しないスタートメニューの状態。ア�
 | `void renderizarPrincipal()` | メインメニューの中央カードを描画する。ロゴとバージョン、現在のプロジェクトのボックス（種類、日付、およびプロジェクトがない場合は無効になるスタジオ起動ボタン）、ならびにプロジェクト設定、オプション、終了の各行を表示する。終了は GLFW ウィンドウのクローズをマークする。 |
 | `void renderizarOpciones()` | オプションウィンドウを描画する。言語セレクターと、オーディオ、外観（スケール、グリッド半径、テーマ、アクセント、空、色）、コントロール、ショートカット（プロファイル、プロジェクトごとの割り当て、検索、キーのキャプチャ）、プロジェクトの各タブを表示する。各変更をモデルに適用し、戻ると、モーダル確認付きの設定リセットを提供する。 |
 | `bool renderizarColoresApariencia(Apariencia & ap)` | インターフェース、ステータス、ビューの色を扱う折りたたみセクションをコントラスト警告付きで描画し、保存済みテーマの管理（保存、適用、削除、エクスポート、インポート）も描画する。`ap` を変更し、何か変わった場合は `true` を返す。 |
-| `void renderizarPestanaProyectosOpciones()` | toolchain のタブを描画する。管理フォルダ、ディスクの空き容量、エクスポートシステムとテストシステムのカード、Android デバイス、エミュレーターと scrcpy を起動するボタン、およびダウンロードの進捗とログを表示する。開始時またはダウンロード完了時に状態を再スキャンする。 |
+| `void renderizarPestanaProyectosOpciones()` | toolchain のタブを描画する。管理フォルダ、ディスクの空き容量、エクスポートシステムとテストシステムのカード、Android デバイス、エミュレーターと scrcpy を起動するボタン、およびダウンロードの進捗とログを表示する。開始時またはダウンロード完了時に状態を再スキャンする。 `adb` のデバイス一覧は `ConsultaDispositivosAdb` で要求し、届いたフレームで表示する。最初の結果までは問い合わせ中であることを示す。 |
 | `void renderizarConfigProyecto()` | プロジェクト設定ビューを描画する。左側にセクションのリスト（作成、件数付きのプロジェクト、インポート）と戻るボタン、右側にアクティブなセクションを表示し、その後に名前変更と削除のモーダルを描画する。 |
 | `void renderizarSeccionCrearProyecto()` | プロジェクト作成セクションを描画する。2D または 3D を選ぶカード、フォルダ選択付きの名前と場所のフィールド、検証（有効かつ一意な名前、空でない場所、空きフォルダ）、および場所、名前、意図 `Crear` をモデルに登録するボタンを表示する。その下に最近のプロジェクトを一覧表示する。 |
 | `void renderizarSeccionProyectos()` | `renderizarListaProyectos` を使って、利用可能なプロジェクトの完全なリストを描画する。 |
@@ -2125,6 +2127,28 @@ Canvas の UI コンポーネントのパネルの基底テンプレート。型
 
 シーンに結び付いたエディターのインターフェース。ツールバー、シミュレーションコントロール、ステータスバーを含む上部メニューバー（`SceneMenuBarInterface`）、再利用可能なオブジェクトツリー（`SceneObjectTree`）を持つ階層ウィンドウ（`SceneSelectedInterface`）、およびユーザーインターフェース要素を作成するサブメニューを含む。ImGui なしで使える、ツリーの選択、アイコン、ネストに関する純粋なルールも含む。
 
+### [`GUI/SceneGUI/FilasJerarquia.h`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.h)
+
+#### `struct FilaJerarquia`
+
+描く前に決めた階層の行。オブジェクト、同じリスト内の親の行（親がルートなら -1）、深さ、子を持つか、開いているか、フィルターで強制的に開いているか、名前変更中の行か。
+
+#### フリー関数と内部関数
+
+| 関数 | 説明 |
+|---|---|
+| `void aplanarFilasJerarquia(ArbolEnlazado<GameObject * > * arbol,const std::set<int> & abiertos,const std::unordered_set<const GameObject * > * visibles,const std::unordered_set<const GameObject * > & conHijos,const GameObject * renombrando,std::vector<FilaJerarquia> & filas)` | 階層に表示する行を前順で平坦化する。ルートの子と、開いた行（id が `abiertos` にあるか、フィルターで強制的に開く）の下にその子を並べる。`visibles`（フィルター入力時）があればそのオブジェクトだけを含め、`nullptr` ならすべて表示する。`renombrando` の行はフィルターが表示しなくても子なしで含める。オブジェクトのないノードは含めず、その子も含めない。 |
+
+### [`GUI/SceneGUI/FilasJerarquia.cpp`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.cpp)
+
+#### `struct Aplanador`
+
+`aplanarFilasJerarquia` の走査。開いたノード、フィルター、子を持つオブジェクト、名前変更中のオブジェクト、埋めていく行のリストを保持する。
+
+| 関数 | 説明 |
+|---|---|
+| `void visitar(TNodo<GameObject * > * nodo,int padre,int profundidad)` | ノードの行を親と深さとともに追加し、開いたままならその子を走査する。名前変更中のオブジェクトとフィルターで隠れるオブジェクトで止まる。 |
+
 ### [`GUI/SceneGUI/IconoObjeto.h`](../../FunshiEngineGL/src/GUI/SceneGUI/IconoObjeto.h)
 
 #### フリー関数と内部関数
@@ -2260,12 +2284,15 @@ Canvas の UI コンポーネントのパネルの基底テンプレート。型
 | `void setResolutorIconos(const CatalogoIconos * resolutor)` | オブジェクトの主要コンポーネントに応じて各行のアイコンを解決するカタログを設定する。 |
 | `void setProveedorAtajos(std::function<const MapaAtajosEditor * ()> proveedor)` | 複数選択の修飾キーに使う、現在のショートカットマップを返す関数を設定する。 |
 | `void setFiltro(const char * filtro)` | 検索テキストを設定する。`nullptr` または空の場合はすべてのオブジェクトを表示する。 |
-| `void draw()` | シーンの行とフィルターされたツリーを描画し、マウスを離した時点で単一選択、トグル選択、範囲選択を確定し、遅延操作を適用し、ショートカットを処理し、空き領域のクリックで選択を解除して、モーダルダイアログを描画する。 |
+| `void draw()` | シーンの行とフィルターされたツリーを描画し、マウスを離した時点で単一選択、トグル選択、範囲選択を確定し、遅延操作を適用し、ショートカットを処理し、空き領域のクリックで選択を解除して、モーダルダイアログを描画する。 表示する行は描く前に `aplanarFilasJerarquia` で平坦化し、ウィンドウに入る行だけを描く。 |
 | `bool sinResultados() const` | フィルタ付きの直前の `draw` でオブジェクトが 1 つも見つからなかった場合は `true` を返す。 |
 | `const std::set<int> & nodosAbiertos() const` | ノードが展開されているオブジェクトの id を返す。 |
-| `const std::vector<GameObject * > & ordenVisible() const` | 直前のフレームで描画された順序でオブジェクトを返す。 |
+| `const std::vector<GameObject * > & ordenVisible() const` | 直前のフレームで表示される行（開いたノードとフィルター）のオブジェクトを前順で返す。名前変更中の行は含まず、ウィンドウ外で描かれなかった行も含む。 |
+| `std::size_t filasDibujadas() const` | 直前の `draw()` が描いたオブジェクトの行の数を返す。ウィンドウに入る行、名前変更中の行、コンテキストメニューを開いている行、ドラッグ中の行。 |
 | `void fijarNodosAbiertos(const std::set<int> & ids)` | 開いているノードの id を置き換え、次の描画で ImGui がその開閉状態を同期すべきことをマークする。 |
 | `TreeIG::RowResult drawRow(GameObject * object,bool wasOpen)` | オブジェクトの行を描画する（編集中であればインラインの名前変更フィールド、そうでなければ背景、矢印、アイコン、名前、id）。選択のためにクリックを記録し、ダブルクリックで名前変更を開き、コンテキストメニューを提供し、オブジェクト、ファイル、コンポーネントのドラッグを処理して、操作を遅延させる。走査のための行の結果を返す。 |
+| `void dibujarFilas()` | 平坦化した行を `ImGuiListClipper` で描く。名前変更中の行（高い）は上下の区間の間に別に描き、前のフレームでコンテキストメニューを開いていた行とドラッグ中の行はウィンドウ外でも含める。 |
+| `void dibujarFila(std::size_t indice)` | 行 `indice` を、祖先の開いた `TreeNode` の中にあるときと同じ ID スタックと字下げで描く（祖先ごとにその id、`##fila` の id、字下げ 1 段）。ユーザーが矢印を押したら開いたノードを更新する。 |
 | `void dibujarFilaEscena()` | シーン名を持つルートの行を描画する。クリックで選択し、オブジェクトの作成、プロパティの表示、シーンを空にするためのメニューを提供し、ドロップされたオブジェクトを受け付けて最上位レベルに移動する。 |
 | `std::string nombreEscenaVisible() const` | 設定された関数が返すシーン名を返す。それが空の場合はルートオブジェクトの名前を返す。 |
 | `void applyDeferredOperations()` | 走査の後に、保留中の操作を元に戻せるグループ化されたコマンドで適用する。親の変更、ドロップされたファイルの適用、ドラッグされたコンポーネントのクローン、オブジェクトまたはインターフェース要素の作成、ルートへの階層解除、シーンを空にする、削除、貼り付け（複製し、切り取りの場合は元を削除）を扱う。 |

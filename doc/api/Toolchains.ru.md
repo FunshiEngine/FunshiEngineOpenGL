@@ -46,6 +46,27 @@
 | `inline std::uint64_t espacioRequeridoMBDeToolchain(IdToolchain id)` | Возвращает минимальное рекомендуемое свободное место в МБ для загрузки и распаковки toolchain (0 для настольного). |
 | `inline std::string formatearTamanoMB(std::uint64_t mb)` | Форматирует количество МБ как текст: в ГБ с одним десятичным знаком начиная с 1024 МБ или в МБ ниже этого значения. |
 
+## [`Toolchains/ConsultaDispositivosAdb.h`](../../FunshiEngineGL/src/Toolchains/ConsultaDispositivosAdb.h)
+
+### `class ConsultaDispositivosAdb`
+
+Выполняет запрос устройств (`adb devices`) в `MotorHilos` и оставляет результат, чтобы окно забрало его в одном из следующих кадров. Запрос, сделанный во время выполнения другого, не запускает второй параллельно: текущий повторяется по завершении, поэтому последний забранный результат получен позже последнего запроса. Если пул не принимает задачу, запрос выполняется в запросившем потоке.
+
+| Функция | Описание |
+|---|---|
+| `explicit ConsultaDispositivosAdb(Consulta consulta,MotorHilos * hilos=nullptr)` | Сохраняет функцию, перечисляющую устройства, и пул для её выполнения; при нулевом `hilos` использует `MotorHilos::compartido()`. |
+| `ConsultaDispositivosAdb(const ConsultaDispositivosAdb &) = delete` | Удалённый конструктор копирования: `ConsultaDispositivosAdb` нельзя копировать. |
+| `ConsultaDispositivosAdb & operator =(const ConsultaDispositivosAdb &) = delete` | Удалённый оператор присваивания копированием: `ConsultaDispositivosAdb` нельзя копировать. |
+| `void solicitar()` | Запрашивает новый опрос: если опрос уже идёт, помечает его для повтора по завершении; иначе ставит в очередь пула или, если это невозможно, выполняет сразу. |
+| `bool recoger(std::vector<DispositivoAndroid> & destino)` | Если пришёл ещё не забранный результат, перемещает его в `destino` и возвращает `true`; иначе оставляет `destino` без изменений и возвращает `false`. |
+| `bool enCurso() const` | Показывает, есть ли запрошенный, ещё не завершённый опрос. |
+| `bool huboResultado() const` | Показывает, был ли уже забран хотя бы один результат. |
+| `static void correr(const std::shared_ptr<Estado> & estado,const Consulta & consulta)` | Выполняет запрос и публикует результат под mutex состояния; если тем временем пришёл другой запрос, выполняет его снова, прежде чем снять отметку выполнения. |
+
+### `struct ConsultaDispositivosAdb::Estado`
+
+Состояние, общее для `ConsultaDispositivosAdb` и задачи пула: mutex, флаги выполняющегося запроса, ожидающего повтора, нового и уже забранного результата, а также устройства последнего результата.
+
 ## [`Toolchains/GestorToolchains.h`](../../FunshiEngineGL/src/Toolchains/GestorToolchains.h)
 
 ### `class GestorToolchains`
