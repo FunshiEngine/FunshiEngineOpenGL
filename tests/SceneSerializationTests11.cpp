@@ -2480,6 +2480,35 @@ void capsulaColliderFormaYGuardado() {
         const int n = nav.buscarCamino(1.5f, 0.0f, 4.5f, 7.5f, 0.0f, 4.5f, ruta, 32);
         CHECK(n >= 2 && std::fabs(ruta.back()[0] - 7.5f) < 0.6f && std::fabs(ruta.back()[2] - 4.5f) < 0.6f,
               "NavGrid2D encuentra ruta valida rodeando muro vertical");
+
+        // Consultas repetidas sobre la misma grilla, tambien tras rehacerla
+        // con otro tamano: mismas rutas que en una grilla recien armada.
+        auto mismaRuta = [](const std::vector<std::array<float, 3>>& a,
+                            const std::vector<std::array<float, 3>>& b) {
+            return a == b;
+        };
+        NavGrid2D fresca;
+        fresca.configurarManual(0.0f, 0.0f, 1.0f, W, H, grid, 0.0f);
+        std::vector<std::array<float, 3>> rutaFresca;
+        const int nVuelta = nav.buscarCamino(7.5f, 0.0f, 4.5f, 1.5f, 0.0f, 4.5f, ruta, 32);
+        fresca.buscarCamino(7.5f, 0.0f, 4.5f, 1.5f, 0.0f, 4.5f, rutaFresca, 32);
+        CHECK(nVuelta >= 2 && mismaRuta(ruta, rutaFresca),
+              "NavGrid2D repite la ruta de una grilla nueva en consultas sucesivas");
+        const int W2 = 15, H2 = 12;
+        std::vector<std::uint8_t> grande(static_cast<std::size_t>(W2 * H2), NavGrid2D::Libre);
+        for (int z = 0; z <= 9; ++z) grande[static_cast<std::size_t>(z * W2 + 7)] = NavGrid2D::Bloqueada;
+        nav.configurarManual(0.0f, 0.0f, 1.0f, W2, H2, grande, 0.0f);
+        NavGrid2D frescaGrande;
+        frescaGrande.configurarManual(0.0f, 0.0f, 1.0f, W2, H2, grande, 0.0f);
+        const int nGrande = nav.buscarCamino(1.5f, 0.0f, 2.5f, 13.5f, 0.0f, 2.5f, ruta, 32);
+        frescaGrande.buscarCamino(1.5f, 0.0f, 2.5f, 13.5f, 0.0f, 2.5f, rutaFresca, 32);
+        CHECK(nGrande >= 2 && mismaRuta(ruta, rutaFresca),
+              "NavGrid2D rehecha con otro tamano da la ruta de una grilla nueva");
+        nav.configurarManual(0.0f, 0.0f, 1.0f, W, H, grid, 0.0f);
+        nav.buscarCamino(1.5f, 0.0f, 4.5f, 7.5f, 0.0f, 4.5f, ruta, 32);
+        fresca.buscarCamino(1.5f, 0.0f, 4.5f, 7.5f, 0.0f, 4.5f, rutaFresca, 32);
+        CHECK(mismaRuta(ruta, rutaFresca),
+              "NavGrid2D vuelta al tamano chico da la ruta de una grilla nueva");
     }
 
     // Prioridad de render en Model (v3 retrocompatible para desempatar solapamientos).
