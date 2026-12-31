@@ -277,5 +277,6 @@ void uvLightmapConXatlas();
 void reparentarActualizaElOrdenPorEtiqueta();
 void cambiarIdMantieneElIndicePorId();
 void transformsDerivadosYActivoEnJerarquia();
+void dibujoDepuracionMallaCollider();
 
 #endif

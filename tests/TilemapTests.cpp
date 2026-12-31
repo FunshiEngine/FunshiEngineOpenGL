@@ -483,6 +483,7 @@ int main() {
     colisionesDinamicasPorTile(base, rutaTileset);
     tilemapInstanciaUnicaYRecuperacionRenderer(rutaTileset);
     gizmoYOrdenDeCapasTilemap(base, rutaTileset);
+    dibujoDepuracionTilemapCollider(rutaTileset);
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
