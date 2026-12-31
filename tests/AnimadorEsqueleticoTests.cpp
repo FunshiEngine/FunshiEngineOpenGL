@@ -583,6 +583,155 @@ void probarAnimadorGrandeContraEvaluador() {
           "el animador de 65 huesos coincide al bit con el evaluador cuadro a cuadro");
 }
 
+
+// Las mismas operaciones sobre dos animadores, uno evaluado con la referencia
+// al esqueleto y otro con el esqueleto compartido (que conserva sus datos
+// derivados), dan la misma pose al bit en cada cuadro, blends incluidos.
+void probarEsqueletoConservadoIgualQueSinConservar() {
+    auto esqA = std::make_shared<const DatosEsqueleto>(crearEsqueletoGrande(65, 11u));
+    auto esqB = std::make_shared<const DatosEsqueleto>(crearEsqueletoGrande(40, 23u));
+    AnimadorEsqueletico sinConservar;
+    AnimadorEsqueletico conservado;
+    int cuadros = 0;
+    int discrepancias = 0;
+    auto mismaPose = [&](const DatosEsqueleto& esq) {
+        if (!mismasMatrices(sinConservar.matricesHuesos(), conservado.matricesHuesos()) ||
+            !mismasMatrices(sinConservar.matricesHuesosSombras(),
+                            conservado.matricesHuesosSombras()))
+            return false;
+        for (const auto& kv : esq.mapaHuesos) {
+            glm::mat4 a(0.0f), b(1.0f);
+            if (sinConservar.obtenerMatrizHueso(kv.first, a) !=
+                    conservado.obtenerMatrizHueso(kv.first, b) ||
+                std::memcmp(&a, &b, sizeof(a)) != 0)
+                return false;
+        }
+        return true;
+    };
+    auto ambos = [&](auto&& op) {
+        op(sinConservar);
+        op(conservado);
+    };
+    auto correr = [&](const std::shared_ptr<const DatosEsqueleto>& esq, int n, float dt) {
+        for (int i = 0; i < n; ++i) {
+            sinConservar.evaluar(*esq, dt);
+            conservado.evaluar(esq, dt);
+            ++cuadros;
+            if (!mismaPose(*esq)) ++discrepancias;
+        }
+    };
+    ambos([](AnimadorEsqueletico& a) { a.setClipActivo("Correr"); });
+    correr(esqA, 20, 1.0f / 30.0f);
+    ambos([](AnimadorEsqueletico& a) { a.reproducirClip("Idle", 0.3f, true); });
+    correr(esqA, 15, 1.0f / 30.0f);
+    ambos([](AnimadorEsqueletico& a) {
+        a.setIgnorarRootMotion(true);
+        a.setHuesosOcultos(nombreHuesoGrande(4) + ";" + nombreHuesoGrande(12));
+    });
+    correr(esqA, 10, 1.0f / 30.0f);
+    ambos([](AnimadorEsqueletico& a) { a.reproducirClip("Saltar", 0.2f, false); });
+    correr(esqA, 40, 1.0f / 30.0f);
+    correr(esqB, 5, 1.0f / 30.0f);
+    ambos([](AnimadorEsqueletico& a) {
+        a.setHuesosOcultos(std::vector<std::string>{nombreHuesoGrande(1)});
+        a.reproducirClip("Correr", 0.4f, true);
+    });
+    correr(esqB, 10, 1.0f / 30.0f);
+    correr(esqA, 10, 1.0f / 30.0f);
+    ambos([](AnimadorEsqueletico& a) { a.setClipActivo("NoExiste"); });
+    correr(esqA, 3, 1.0f / 30.0f);
+
+    // Cargar un payload con otra lista de huesos ocultos rehace la mascara.
+    TempPruebas::CarpetaPrueba dir("funshi_anim_conservado");
+    const fs::path bin = dir.ruta() / "anim.bin";
+    {
+        AnimadorEsqueletico otro;
+        otro.setClipActivo("Idle");
+        otro.setHuesosOcultos(nombreHuesoGrande(20));
+        std::ofstream out(bin, std::ios::binary);
+        otro.saveComponent(&out);
+    }
+    ambos([&](AnimadorEsqueletico& a) {
+        std::ifstream in(bin, std::ios::binary);
+        a.loadComponent(&in);
+    });
+    correr(esqA, 5, 1.0f / 30.0f);
+    CHECK(cuadros > 100 && discrepancias == 0,
+          "con el esqueleto conservado la pose es la misma al bit que sin conservar");
+    CHECK(poseCoincide(*esqA, conservado),
+          "la pose conservada coincide con el evaluador despues de cargar el componente");
+}
+
+// Un esqueleto nuevo en la direccion de uno destruido, o un puntero distinto
+// con el mismo dueño, no reutiliza los datos derivados del anterior.
+void probarEsqueletoNuevoEnLaMismaDireccion() {
+    alignas(DatosEsqueleto) unsigned char memoria[sizeof(DatosEsqueleto)];
+    const auto destruir = [](const DatosEsqueleto* p) { p->~DatosEsqueleto(); };
+
+    AnimadorEsqueletico anim;
+    anim.setClipActivo("Correr");
+    anim.setHuesosOcultos(nombreHuesoGrande(3));
+    anim.setIgnorarRootMotion(true);
+    {
+        std::shared_ptr<const DatosEsqueleto> primero(
+            new (memoria) DatosEsqueleto(crearEsqueletoGrande(65, 11u)), destruir);
+        anim.evaluar(primero, 0.1f);
+        CHECK(poseCoincide(*primero, anim), "el primer esqueleto se evalua bien");
+    }
+    std::shared_ptr<const DatosEsqueleto> segundo(
+        new (memoria) DatosEsqueleto(crearEsqueletoGrande(30, 77u)), destruir);
+    CHECK(static_cast<const void*>(segundo.get()) == static_cast<const void*>(memoria),
+          "el segundo esqueleto ocupa la direccion del primero");
+    anim.evaluar(segundo, 0.1f);
+    CHECK(poseCoincide(*segundo, anim),
+          "un esqueleto nuevo en la misma direccion recalcula sus datos derivados");
+
+    struct Par {
+        DatosEsqueleto a;
+        DatosEsqueleto b;
+    };
+    auto par = std::make_shared<Par>(Par{crearEsqueletoGrande(20, 5u), crearEsqueletoGrande(25, 6u)});
+    std::shared_ptr<const DatosEsqueleto> alias(par, &par->a);
+    anim.evaluar(alias, 0.1f);
+    CHECK(poseCoincide(par->a, anim), "un esqueleto con dueño compartido se evalua bien");
+    alias = std::shared_ptr<const DatosEsqueleto>(par, &par->b);
+    anim.evaluar(alias, 0.1f);
+    CHECK(poseCoincide(par->b, anim),
+          "otro esqueleto del mismo dueño recalcula sus datos derivados");
+    anim.evaluar(std::shared_ptr<const DatosEsqueleto>(), 0.1f);
+    CHECK(poseCoincide(par->b, anim), "un esqueleto nulo no cambia la pose");
+}
+
+// El evaluador con cache da lo mismo que sin cache, con y sin blend, y una
+// cache vaciada con reiniciar() sirve para otro esqueleto.
+void probarEvaluadorConCache() {
+    const DatosEsqueleto esqA = crearEsqueletoGrande(65, 11u);
+    const DatosEsqueleto esqB = crearEsqueletoGrande(40, 23u);
+    EvaluadorEsqueleto::CacheEsqueleto cache;
+    EvaluadorEsqueleto::Memoria memoria;
+    std::vector<glm::mat4> m1, g1, m2, g2;
+    bool iguales = true;
+    for (int i = 0; i < 30; ++i) {
+        const float t = 0.07f * static_cast<float>(i);
+        const int clip = i % 4 - 1;
+        const bool raiz = (i % 3) == 0;
+        EvaluadorEsqueleto::evaluarPose(esqA, clip, t, true, m1, &g1, raiz);
+        EvaluadorEsqueleto::evaluarPose(esqA, clip, t, true, m2, &g2, raiz, &memoria, &cache);
+        iguales = iguales && mismasMatrices(m1, m2) && mismasMatrices(g1, g2);
+        EvaluadorEsqueleto::evaluarPoseConBlend(esqA, (i + 1) % 3, t, i % 2 == 0, clip, t * 0.5f,
+                                                true, 0.1f * static_cast<float>(i % 11), m1, &g1, raiz);
+        EvaluadorEsqueleto::evaluarPoseConBlend(esqA, (i + 1) % 3, t, i % 2 == 0, clip, t * 0.5f,
+                                                true, 0.1f * static_cast<float>(i % 11), m2, &g2, raiz,
+                                                &memoria, &cache);
+        iguales = iguales && mismasMatrices(m1, m2) && mismasMatrices(g1, g2);
+    }
+    cache.reiniciar();
+    EvaluadorEsqueleto::evaluarPose(esqB, 1, 0.3f, true, m1, &g1, true);
+    EvaluadorEsqueleto::evaluarPose(esqB, 1, 0.3f, true, m2, &g2, true, &memoria, &cache);
+    iguales = iguales && mismasMatrices(m1, m2) && mismasMatrices(g1, g2);
+    CHECK(iguales, "el evaluador con cache da la misma pose al bit que sin cache");
+}
+
 }  // namespace
 
 // Animacion fuera de camara: cuanto tiempo evalua el animador segun el modo.
@@ -707,6 +856,9 @@ int main() {
     probarRootMotionMascaraHuesosYApiV18();
     probarReutilizacionEntreEsqueletos();
     probarAnimadorGrandeContraEvaluador();
+    probarEsqueletoConservadoIgualQueSinConservar();
+    probarEsqueletoNuevoEnLaMismaDireccion();
+    probarEvaluadorConCache();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
