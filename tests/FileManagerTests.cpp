@@ -48,6 +48,13 @@ void seccion02(const fs::path& proyw) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         CHECK(w.huboCambiosYConsumir(),
               "detecta cambios profundos dentro de la rama nueva");
+        // Reescribir el contenido de un archivo existente (sin crear ni borrar
+        // entradas) tambien cuenta: los vigilantes de Memory y de los
+        // binarios de la escena dependen de este aviso.
+        { std::ofstream f(proyw / "nueva" / "a" / "b" / "x.txt", std::ios::app); f << "y"; }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        CHECK(w.huboCambiosYConsumir(),
+              "detecta la modificacion del contenido de un archivo");
     }
 }
 
