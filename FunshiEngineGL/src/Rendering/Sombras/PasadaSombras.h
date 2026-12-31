@@ -146,6 +146,7 @@ private:
         glm::vec3 maximo{0.0f};
     };
     std::map<const Mesh*, CajaCacheMalla> limitesMalla_;
+    AvisoLimiteProyectores avisoLimite_;
     glm::vec3 escenaMin_{0.f};
     glm::vec3 escenaMax_{0.f};
     int mallasDibujadas_ = 0;

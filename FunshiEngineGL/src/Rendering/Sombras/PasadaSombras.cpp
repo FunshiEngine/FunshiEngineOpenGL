@@ -252,7 +252,9 @@ void PasadaSombras::ejecutar(const Entrada& entrada, MeshRenderer& meshRenderer)
         centro, elegidos_.data(), hayEscena ? &escenaMin_ : nullptr,
         hayEscena ? &escenaMax_ : nullptr);
 
-    if (seleccion.porLimite > 0) {
+    // El aviso sale cuando cambia la cantidad de luces que quedan fuera, no
+    // en cada cuadro.
+    if (avisoLimite_.debeAvisar(seleccion.porLimite)) {
         std::cerr << "[Sombras] " << seleccion.porLimite
                   << " luz(es) con sombra quedaron fuera por el limite de mapas ("
                   << kMaxProyectoresSombra << ").\n";

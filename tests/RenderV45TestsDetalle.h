@@ -255,5 +255,6 @@ using namespace RenderV45TestsDetalle;
 
 // Pruebas repartidas entre las unidades.
 void testBanderasTexturaPorDibujo();
+void testAvisoLimiteSombrasSoloAlCambiar();
 
 #endif

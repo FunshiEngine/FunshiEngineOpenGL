@@ -21,11 +21,15 @@
 //     uUseEmissionMap, uUseNormalMap) quedan al final de cada dibujo con el
 //     valor que corresponde al material y a la malla, y se suben una sola vez
 //     por dibujo.
+//   - PasadaSombras: el aviso del limite de proyectores sale solo cuando
+//     cambia la cantidad de luces que quedan fuera.
 
 #include "RenderV45TestsDetalle.h"
 
 #include "../FunshiEngineGL/src/Assets/Imagenes/Image.h"
 #include "../FunshiEngineGL/src/Assets/Imagenes/TextureManager.h"
+
+#include <sstream>
 
 namespace {
 
@@ -107,4 +111,69 @@ void testBanderasTexturaPorDibujo() {
     malla->tangents.clear();
     CHECK(dibujar(conTexturas), "dibuja una malla sin tangentes");
     CHECK(banderas(1, 0, 0, 0), "sin tangentes la bandera del mapa normal queda en 0");
+}
+
+// El aviso de luces con sombra fuera del limite de mapas sale cuando cambia la
+// cantidad que queda fuera, no en cada cuadro; tras volver a 0 se repite.
+void testAvisoLimiteSombrasSoloAlCambiar() {
+    BackendV45Falso backend;
+    Rendering::GestorShaders gestor(backend);
+    MeshRenderer meshRenderer;
+    meshRenderer.setBackend(backend);
+    meshRenderer.setGestorShaders(&gestor);
+    Rendering::PasadaSombras pasada(backend);
+
+    // Seis spots con sombra: con el limite de cuatro mapas quedan dos fuera.
+    std::vector<std::unique_ptr<GameObject>> duenosObj;
+    std::vector<GameObject*> duenosPtr;
+    LightData luces[6] = {};
+    for (int i = 0; i < 6; ++i) {
+        auto o = GameObjectFactory::createSimpleObject(nullptr);
+        auto s = std::make_unique<Sombras>();
+        s->setActivado(true);
+        s->setResolucion(256);
+        o->addComponent(std::move(s));
+        duenosPtr.push_back(o.get());
+        duenosObj.push_back(std::move(o));
+        luces[i].type = 2;  // Spot
+        luces[i].worldPos[0] = static_cast<float>(i) * 3.0f;
+        luces[i].direction[1] = -1.0f;
+        luces[i].spotCutoffDegrees = 35.0f;
+    }
+
+    ListaDE<GameObject*> lista;
+    Rendering::PasadaSombras::Entrada ent;
+    ent.luces = luces;
+    ent.duenos = duenosPtr.data();
+    ent.objetos = &lista;
+    ent.hayCamara = true;
+    ent.frenteCamara = glm::vec3(0.0f, -1.0f, 0.0f);
+    ent.framebufferAncho = 800;
+    ent.framebufferAlto = 600;
+
+    // Cuenta los avisos del limite que salen por std::cerr en un cuadro.
+    auto avisosEnCuadro = [&](int cantidadLuces) {
+        ent.cantidadLuces = cantidadLuces;
+        std::ostringstream capturado;
+        std::streambuf* anterior = std::cerr.rdbuf(capturado.rdbuf());
+        pasada.ejecutar(ent, meshRenderer);
+        std::cerr.rdbuf(anterior);
+        const std::string texto = capturado.str();
+        int avisos = 0;
+        for (std::size_t pos = texto.find("por el limite de mapas"); pos != std::string::npos;
+             pos = texto.find("por el limite de mapas", pos + 1))
+            ++avisos;
+        return avisos;
+    };
+
+    CHECK(avisosEnCuadro(6) == 1, "el primer cuadro con luces fuera avisa una vez");
+    CHECK(avisosEnCuadro(6) == 0 && avisosEnCuadro(6) == 0,
+          "los cuadros siguientes con las mismas luces fuera no repiten el aviso");
+    CHECK(avisosEnCuadro(5) == 1, "si cambia la cantidad de luces fuera se avisa");
+    CHECK(avisosEnCuadro(4) == 0, "sin luces fuera no hay aviso");
+    CHECK(avisosEnCuadro(5) == 1,
+          "al volver a pasar el limite despues de 0 se avisa otra vez");
+    CHECK(pasada.proyectores().size() ==
+              static_cast<std::size_t>(Rendering::kMaxProyectoresSombra),
+          "el aviso no cambia la eleccion: siguen los cuatro proyectores");
 }
