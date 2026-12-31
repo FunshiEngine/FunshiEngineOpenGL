@@ -587,7 +587,7 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
     object->setTam(10);
     object->setColor(object->auxColor);
 
-    if (mallas && static_cast<Transform*>(object->getComponentByName("Transform"))) {
+    if (mallas && object->getComponent<Transform>() != nullptr) {
         // El dibujado va siempre por el pipeline moderno (MeshRenderer: VBO/VAO
         // + shader). Si el objeto no tiene malla con normales, simplemente no
         // se dibuja (MeshRenderer lo avisa una vez por malla).
