@@ -149,26 +149,14 @@ void SceneRegistry::refreshGameObjectView() {
     gameObjects.clear();
     if (entitys.isEmpty()) return;
 
-    // Pasada unica: sincroniza enlaces padre/hijo y construye la vista plana.
-    std::function<void(Position<GameObject*>*)> recorrerHijos =
-        [&](Position<GameObject*>* parent) {
-            if (!parent || !entitys.isInternal(parent)) return;
-            GameObject* parentObj = parent->getElement();
-            auto* children = entitys.childsOf(parent);
-            if (children && !children->isEmpty()) {
-                Position<Position<GameObject*>*>* child = children->first();
-                while (child) {
-                    Position<GameObject*>* childPosition = child->getElement();
-                    GameObject* childObj = childPosition->getElement();
-                    childObj->setParentEntity(parentObj);
-                    gameObjects.addLast(childObj);
-                    recorrerHijos(childPosition);
-                    child = (child != children->last()) ? children->next(child) : nullptr;
-                }
-            }
-            delete children;
-        };
-    recorrerHijos(entitys.rootOfTree());
+    // Pasada unica en preorden (sin la raiz): sincroniza enlaces padre/hijo y
+    // construye la vista plana. El recorrido interno del arbol no valida cada
+    // posicion entre sus hermanos ni copia las listas de hijos.
+    entitys.recorrerDescendientesPreorden(
+        [this](GameObject* parentObj, GameObject* childObj) {
+            childObj->setParentEntity(parentObj);
+            gameObjects.addLast(childObj);
+        });
 }
 
 GameObject* SceneRegistry::createObject(std::unique_ptr<GameObject> object,
