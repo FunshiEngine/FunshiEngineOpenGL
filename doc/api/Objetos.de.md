@@ -1368,7 +1368,7 @@ Abstrakte Basisklasse aller Komponenten eines `GameObject`. Jede abgeleitete Kla
 | `virtual ~Component()` | Leerer virtueller Destruktor. |
 | `void saveComponent(std::ostream * fileNamePathContentObject)` | Einstiegspunkt der Engine zum Speichern der Komponente: leitet an `serializeComponent` weiter. |
 | `void loadComponent(std::istream * fileNamePathContentObject)` | Einstiegspunkt der Engine zum Laden der Komponente: leitet an `deserializeComponent` weiter. |
-| `virtual void onLoaded(GameObject &)` | Hook, der nach dem Laden aller Komponenten des Objekts aufgerufen wird, um den Zustand auf den Besitzer anzuwenden; die Basisimplementierung bewirkt nichts. |
+| `virtual void onLoaded(GameObject &)` | Hook, um den Zustand auf den Besitzer anzuwenden: beim Laden einer Szene wird er nach dem Laden und Hinzufügen aller Komponenten des Objekts in Lesereihenfolge aufgerufen; beim Instanziieren eines Prefabs direkt nach dem Laden der Komponente und vor dem Hinzufügen; die Basisimplementierung bewirkt nichts. |
 | `virtual void onUpdate(GameObject &,float)` | Hook pro Frame, der `GameObject::update` mit dem Besitzer und dem Zeit-Delta aufruft; die Basisimplementierung bewirkt nichts. |
 
 #### Freie und interne Funktionen

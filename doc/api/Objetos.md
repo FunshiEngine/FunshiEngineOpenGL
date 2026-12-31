@@ -1368,7 +1368,7 @@ Clase base abstracta de todos los componentes de un `GameObject`. Cada derivado 
 | `virtual ~Component()` | Destructor virtual vacío. |
 | `void saveComponent(std::ostream * fileNamePathContentObject)` | Punto de entrada del motor para guardar el componente: reenvía a `serializeComponent`. |
 | `void loadComponent(std::istream * fileNamePathContentObject)` | Punto de entrada del motor para cargar el componente: reenvía a `deserializeComponent`. |
-| `virtual void onLoaded(GameObject &)` | Gancho que se invoca tras cargar todos los componentes del objeto, para aplicar el estado al dueño; la implementación base no hace nada. |
+| `virtual void onLoaded(GameObject &)` | Gancho para aplicar el estado al dueño: al cargar una escena se invoca tras cargar y agregar todos los componentes del objeto, en el orden de lectura; al instanciar un prefab, justo después de cargar el componente y antes de agregarlo; la implementación base no hace nada. |
 | `virtual void onUpdate(GameObject &,float)` | Gancho por cuadro que invoca `GameObject::update` con el dueño y el delta de tiempo; la implementación base no hace nada. |
 
 #### Funciones libres e internas

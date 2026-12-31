@@ -1229,10 +1229,11 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | `GameObject * createObject(std::unique_ptr<GameObject> object,GameObject * parent=nullptr)` | オブジェクトの所有権を取得し、`parent`（またはルート）の子として挿入する。ツリーが空の場合はルートにする。オブジェクトの id が 0 の場合は空いている id を割り当て、そうでなければその id を空き id から取り除く。非所有ポインターを返し、オブジェクトが null の場合や親が登録されていない場合は `nullptr` を返す。 |
 | `int siguienteIdDisponible() const` | 解放された最小の id を確保せずに返し、ない場合はこれまでに見た最大値以降で未使用の次の id（最小 1）を返す。 |
 | `int reservarSiguienteId()` | 解放された最小の id を取得して返し、ない場合は次に利用可能な id を返して、これまでに見た最大 id を更新する。 |
+| `bool cambiarId(GameObject * object,int nuevoId)` | 登録済みオブジェクトの id を変更し、id 別のインデックスを更新する。以前の id のエントリがそのオブジェクトを指していれば削除し、新しい id を解放済みの id から外し、これまでに見た最大 id を更新する。以前の id は解放済みの id に加えない。オブジェクトがすでにその id を持っていれば `true` を返し、オブジェクトが登録されていない場合、id が負の場合、または別のオブジェクトがその id を使っている場合は `false` を返す。 |
 | `bool replaceRoot(std::unique_ptr<GameObject> root)` | シーンを空にし、受け取ったオブジェクトでルートを置き換え、すべてのインデックスとカウンタをリセットする。オブジェクトが null の場合は `false` を返す。 |
 | `bool deleteObject(GameObject * object)` | オブジェクトとそのサブツリー全体を削除し、その id を解放する。ルートの場合はシーンを空にする。オブジェクトが登録されていない場合は `false` を返す。 |
 | `bool deleteObjectByID(int id)` | 指定した id のオブジェクトとそのサブツリーを削除する。存在しない場合は `false` を返す。 |
-| `bool reparent(GameObject * object,GameObject * parent,bool preservarPoseMundial=true)` | オブジェクトを `parent` の子になるよう移動する。デフォルトではワールド上のポーズを保つようローカル変換を書き換える。いずれかが登録されていない場合、同じオブジェクトである場合、オブジェクトがルートである場合、または `parent` がオブジェクトの子孫である場合は `false` を返す。 |
+| `bool reparent(GameObject * object,GameObject * parent,bool preservarPoseMundial=true)` | オブジェクトを `parent` の子になるよう移動する。デフォルトではワールド上のポーズを保つようローカル変換を書き換える。オブジェクトを移動した場合は構造リビジョンを増やし、タグ別のインデックスが新しい前順に従うようにする。いずれかが登録されていない場合、同じオブジェクトである場合、オブジェクトがルートである場合、または `parent` がオブジェクトの子孫である場合は `false` を返す。 |
 | `void clear()` | シーンを空にする。ツリー、ビュー、インデックス、解放済み id、すべてのオブジェクトを削除し、新しいデフォルトのルートを作成する。 |
 | `GameObject * getObjectByID(int id) const` | id によるインデックスを使って指定した id のオブジェクトを返し、見つからなければ所有するオブジェクトを走査する。存在しない場合は `nullptr` を返す。 |
 | `const std::vector<GameObject * > & obtenerObjetosPorEtiqueta(const std::string & etiqueta) const` | 指定したタグを持つオブジェクトのリストを返す。構造またはいずれかのタグが変わった場合にのみタグ別のインデックスを再構築する。一致するものがない場合は空のリストを返す。 |

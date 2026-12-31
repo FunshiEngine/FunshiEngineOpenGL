@@ -1368,7 +1368,7 @@ Abstract base class of all components of a `GameObject`. Each derived class impl
 | `virtual ~Component()` | Empty virtual destructor. |
 | `void saveComponent(std::ostream * fileNamePathContentObject)` | Engine entry point for saving the component: forwards to `serializeComponent`. |
 | `void loadComponent(std::istream * fileNamePathContentObject)` | Engine entry point for loading the component: forwards to `deserializeComponent`. |
-| `virtual void onLoaded(GameObject &)` | Hook invoked after loading all the object's components, to apply the state to the owner; the base implementation does nothing. |
+| `virtual void onLoaded(GameObject &)` | Hook to apply the state to the owner: when a scene is loaded it is invoked after loading and adding all the object's components, in reading order; when a prefab is instantiated, right after loading the component and before adding it; the base implementation does nothing. |
 | `virtual void onUpdate(GameObject &,float)` | Per-frame hook that `GameObject::update` invokes with the owner and the time delta; the base implementation does nothing. |
 
 #### Free and internal functions

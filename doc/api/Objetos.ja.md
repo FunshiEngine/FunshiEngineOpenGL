@@ -1368,7 +1368,7 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 | `virtual ~Component()` | 空の仮想デストラクター。 |
 | `void saveComponent(std::ostream * fileNamePathContentObject)` | コンポーネントを保存するためのエンジンのエントリポイント。`serializeComponent` に転送する。 |
 | `void loadComponent(std::istream * fileNamePathContentObject)` | コンポーネントを読み込むためのエンジンのエントリーポイント。`deserializeComponent` に転送する。 |
-| `virtual void onLoaded(GameObject &)` | オブジェクトのすべてのコンポーネントが読み込まれた後に、所有者に状態を適用するために呼び出されるフック。基底実装は何もしない。 |
+| `virtual void onLoaded(GameObject &)` | 所有者に状態を適用するためのフック。シーンの読み込みでは、オブジェクトのすべてのコンポーネントを読み込んで追加した後に読み込み順で呼び出され、プレハブのインスタンス化では、コンポーネントを読み込んだ直後、追加する前に呼び出される。基底実装は何もしない。 |
 | `virtual void onUpdate(GameObject &,float)` | 所有者と経過時間を渡して `GameObject::update` が呼び出すフレームごとのフック。基底実装は何もしない。 |
 
 #### フリー関数と内部関数
