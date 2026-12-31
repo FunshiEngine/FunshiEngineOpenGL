@@ -51,7 +51,18 @@ private:
     // menor al mayor antes de volver a max+1. restoreSubtree y createObject con
     // id explicito los retiran para que no se repartan dos veces.
     std::set<int> idsLibres_;
-    std::unordered_map<std::uint64_t, GameObject*> indicePorHandle_;
+
+    // Slot denso de cada objeto registrado: indice en slots_, que guarda el
+    // objeto y su ObjetoHandle. El handle nunca se reutiliza, asi que hace de
+    // generacion del slot: un slot liberado y vuelto a ocupar tiene otro
+    // handle. Los slots libres se reutilizan antes de agrandar el vector.
+    struct SlotObjeto {
+        GameObject* objeto = nullptr;
+        ObjetoHandle handle{};
+    };
+    std::vector<SlotObjeto> slots_;
+    std::vector<std::uint32_t> slotsLibres_;
+    std::unordered_map<std::uint64_t, std::uint32_t> slotPorHandle_;
     std::unordered_map<const GameObject*, Position<GameObject*>*> posicionPorObjeto_;
     std::unordered_map<int, GameObject*> indicePorId_;
     int maxIdVisto_ = 0;
@@ -69,6 +80,7 @@ private:
     void refreshTransformOrigins(Position<GameObject*>* parent);
     void registrarIndicesObjeto(GameObject* obj, Position<GameObject*>* pos);
     void desregistrarIndicesObjeto(GameObject* obj);
+    void vaciarIndices();
     void asegurarIndiceEtiquetas() const;
 
 public:
@@ -86,9 +98,29 @@ public:
     void finalizarCargaLote();
     // Non-owning pointer into ownedGameObjects.
     GameObject* getRoot() const noexcept;
+    // Pertenencia por direccion: true si hay un objeto registrado en esa
+    // direccion. Quien guarda un puntero entre cuadros valida con contiene o
+    // resolver por handle, que distinguen un objeto nuevo que ocupa la
+    // direccion de uno borrado.
     bool contains(GameObject* object) const noexcept;
+    // Objeto registrado con ese handle, o nullptr. O(1) por el slot.
     GameObject* resolver(ObjetoHandle handle) const noexcept;
     bool contiene(ObjetoHandle handle) const noexcept;
+
+    // Slots densos: cada objeto registrado ocupa un indice en [0,
+    // capacidadSlots()) mientras esta en la escena. Al salir (borrado o
+    // takeSubtree) el slot queda libre y lo toma el siguiente objeto que se
+    // registre; un objeto restaurado conserva su handle pero puede ocupar
+    // otro slot. Sirven para indexar estructuras paralelas por objeto.
+    static constexpr std::uint32_t kSinSlot = 0xFFFFFFFFu;
+    // Slot del objeto, o kSinSlot si no esta registrado.
+    std::uint32_t slotDe(const GameObject* object) const noexcept;
+    // Objeto y handle que ocupan el slot; nullptr y handle invalido si el
+    // slot esta libre o fuera de rango.
+    GameObject* objetoEnSlot(std::uint32_t slot) const noexcept;
+    ObjetoHandle handleEnSlot(std::uint32_t slot) const noexcept;
+    // Cantidad de slots (ocupados y libres): cota superior de slotDe + 1.
+    std::size_t capacidadSlots() const noexcept { return slots_.size(); }
 
     // Ownership of object is transferred to the registry.
     GameObject* createObject(std::unique_ptr<GameObject> object,
