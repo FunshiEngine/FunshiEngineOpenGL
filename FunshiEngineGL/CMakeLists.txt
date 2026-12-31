@@ -875,6 +875,27 @@ add_test(NAME escena-serializacion-tests COMMAND escena-serializacion-tests)
 # vuelve y CTest la da por fallida por timeout en lugar de quedarse esperando.
 set_tests_properties(escena-serializacion-tests PROPERTIES TIMEOUT 60)
 
+# --- Pruebas headless de los invariantes de la escena ------------------------
+# Fijan lo que una optimizacion no puede cambiar: punteros estables a objetos y
+# componentes, orden de actualizacion por objeto, direccion del transform
+# global entre cuadros, bytes de FOB2 tras guardar y recargar y el refresco del
+# Color desde auxColor. Necesita funshi_engine, como escena-serializacion-tests.
+add_executable(invariantes-escena-tests
+    ${FUNSHI_TESTS_CI_DIR}/InvariantesEscenaTests.cpp
+)
+target_include_directories(invariantes-escena-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(invariantes-escena-tests PRIVATE funshi_engine)
+set_target_properties(invariantes-escena-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME invariantes-escena-tests COMMAND invariantes-escena-tests)
+
 add_executable(escena-recarga-externa-tests
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/escena_recarga_externa_tests.cpp
 )
@@ -1292,6 +1313,8 @@ add_test(NAME exportacion-tests COMMAND exportacion-tests)
 if(WIN32)
     target_link_libraries(escena-serializacion-tests PRIVATE dbghelp)
     target_compile_definitions(escena-serializacion-tests PRIVATE _HAS_STD_BYTE=0)
+    target_link_libraries(invariantes-escena-tests PRIVATE dbghelp)
+    target_compile_definitions(invariantes-escena-tests PRIVATE _HAS_STD_BYTE=0)
     target_link_libraries(catalogo-componentes-tests PRIVATE dbghelp)
     target_compile_definitions(catalogo-componentes-tests PRIVATE _HAS_STD_BYTE=0)
     target_link_libraries(iconos-componentes-tests PRIVATE dbghelp)
