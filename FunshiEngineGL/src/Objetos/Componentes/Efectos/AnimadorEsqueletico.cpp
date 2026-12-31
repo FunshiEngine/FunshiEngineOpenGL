@@ -122,6 +122,7 @@ void AnimadorEsqueletico::setHuesosOcultos(const std::string& listaComas) {
         pos = sep + 1;
     }
     huesosOcultos_ = std::move(res);
+    mascaraOcultosValida_ = false;
     dibujado_ = true;
 }
 
@@ -135,6 +136,7 @@ void AnimadorEsqueletico::setHuesosOcultos(std::vector<std::string> lista) {
             huesosOcultos_.push_back(std::move(limpio));
         }
     }
+    mascaraOcultosValida_ = false;
     dibujado_ = true;
 }
 
@@ -201,8 +203,65 @@ int AnimadorEsqueletico::resolverIndiceClip(const DatosEsqueleto& esqueleto,
     return idx >= 0 ? idx : 0;
 }
 
+int AnimadorEsqueletico::indiceClipCacheado(const DatosEsqueleto& esqueleto,
+                                            const std::string& nombre,
+                                            IndiceClipCacheado& cache) const {
+    if (!cache.valido || cache.nombre != nombre) {
+        cache.indice = resolverIndiceClip(esqueleto, nombre);
+        cache.nombre = nombre;
+        cache.valido = true;
+    }
+    return cache.indice;
+}
+
+void AnimadorEsqueletico::olvidarEsqueleto() {
+    esqueletoConservado_.reset();
+    esqueletoConservadoPtr_ = nullptr;
+    cacheEsqueleto_.reiniciar();
+    mapaHuesosValido_ = false;
+    mascaraOcultosValida_ = false;
+    indiceClipActivo_.valido = false;
+    indiceClipAnterior_.valido = false;
+}
+
+void AnimadorEsqueletico::calcularMascaraOcultos(const DatosEsqueleto& esqueleto) {
+    std::unordered_set<std::string> ocultosSet(huesosOcultos_.begin(),
+                                               huesosOcultos_.end());
+    nodoOculto_.assign(esqueleto.nodos.size(), false);
+    for (std::size_t i = 0; i < esqueleto.nodos.size(); ++i) {
+        const NodoEsqueleto& nodo = esqueleto.nodos[i];
+        const bool padreOculto =
+            (nodo.indicePadre >= 0 &&
+             static_cast<std::size_t>(nodo.indicePadre) < i &&
+             nodoOculto_[static_cast<std::size_t>(nodo.indicePadre)]);
+        nodoOculto_[i] = padreOculto || (ocultosSet.count(nodo.nombre) > 0);
+    }
+}
+
 void AnimadorEsqueletico::evaluar(const DatosEsqueleto& esqueleto,
                                   float deltaTime) {
+    // Sin un esqueleto compartido no se conserva nada entre llamadas.
+    olvidarEsqueleto();
+    evaluarEsqueleto(esqueleto, deltaTime, false);
+}
+
+void AnimadorEsqueletico::evaluar(
+    const std::shared_ptr<const DatosEsqueleto>& esqueleto, float deltaTime) {
+    if (!esqueleto) return;
+    const bool mismo = esqueletoConservadoPtr_ == esqueleto.get() &&
+                       !esqueletoConservado_.expired() &&
+                       !esqueletoConservado_.owner_before(esqueleto) &&
+                       !esqueleto.owner_before(esqueletoConservado_);
+    if (!mismo) {
+        olvidarEsqueleto();
+        esqueletoConservado_ = esqueleto;
+        esqueletoConservadoPtr_ = esqueleto.get();
+    }
+    evaluarEsqueleto(*esqueleto, deltaTime, true);
+}
+
+void AnimadorEsqueletico::evaluarEsqueleto(const DatosEsqueleto& esqueleto,
+                                           float deltaTime, bool conservar) {
     if (grafo_) {
         if (ultimoEstadoAplicadoId_ != maquina_.estadoActualId()) {
             aplicarEstadoActual(0.0f);
@@ -216,7 +275,9 @@ void AnimadorEsqueletico::evaluar(const DatosEsqueleto& esqueleto,
 
     if (esqueleto.huesos.empty()) return;
 
-    const int idxActual = resolverIndiceClip(esqueleto, clipActivo_);
+    const int idxActual =
+        conservar ? indiceClipCacheado(esqueleto, clipActivo_, indiceClipActivo_)
+                  : resolverIndiceClip(esqueleto, clipActivo_);
     if (reproduciendo_ && deltaTime > 0.0f && velocidad_ > 0.0f) {
         const float dt = deltaTime * velocidad_;
         tiempoActual_ += dt;
@@ -245,39 +306,40 @@ void AnimadorEsqueletico::evaluar(const DatosEsqueleto& esqueleto,
         }
     }
 
-    // Comparar no reserva memoria; copiar vuelve a crear cada nombre.
-    if (mapaHuesosCache_ != esqueleto.mapaHuesos)
-        mapaHuesosCache_ = esqueleto.mapaHuesos;
+    // Comparar no reserva memoria; copiar vuelve a crear cada nombre. Con el
+    // esqueleto conservado basta hacerlo una vez.
+    if (!conservar || !mapaHuesosValido_) {
+        if (mapaHuesosCache_ != esqueleto.mapaHuesos)
+            mapaHuesosCache_ = esqueleto.mapaHuesos;
+        mapaHuesosValido_ = conservar;
+    }
+    EvaluadorEsqueleto::CacheEsqueleto* cache = conservar ? &cacheEsqueleto_ : nullptr;
     if (duracionBlendActiva_ > 0.0f) {
-        const int idxAnterior = resolverIndiceClip(esqueleto, clipAnterior_);
+        const int idxAnterior =
+            conservar ? indiceClipCacheado(esqueleto, clipAnterior_, indiceClipAnterior_)
+                      : resolverIndiceClip(esqueleto, clipAnterior_);
         const float factor = tiempoBlend_ / duracionBlendActiva_;
         EvaluadorEsqueleto::evaluarPoseConBlend(
             esqueleto, idxAnterior, tiempoAnterior_, bucleAnterior_, idxActual,
             tiempoActual_, bucle_, factor, matricesHuesosCompletas_,
-            &transformsGlobalesHuesos_, ignorarRootMotion_, &memoriaEvaluacion_);
+            &transformsGlobalesHuesos_, ignorarRootMotion_, &memoriaEvaluacion_,
+            cache);
     } else {
         EvaluadorEsqueleto::evaluarPose(
             esqueleto, idxActual, tiempoActual_, bucle_,
             matricesHuesosCompletas_, &transformsGlobalesHuesos_,
-            ignorarRootMotion_, &memoriaEvaluacion_);
+            ignorarRootMotion_, &memoriaEvaluacion_, cache);
     }
 
     matricesHuesos_ = matricesHuesosCompletas_;
     if (!huesosOcultos_.empty() && !esqueleto.nodos.empty()) {
-        std::unordered_set<std::string> ocultosSet(huesosOcultos_.begin(),
-                                                   huesosOcultos_.end());
-        std::vector<bool>& nodoOculto = nodoOculto_;
-        nodoOculto.assign(esqueleto.nodos.size(), false);
+        if (!conservar || !mascaraOcultosValida_) {
+            calcularMascaraOcultos(esqueleto);
+            mascaraOcultosValida_ = conservar;
+        }
         for (std::size_t i = 0; i < esqueleto.nodos.size(); ++i) {
             const NodoEsqueleto& nodo = esqueleto.nodos[i];
-            const bool padreOculto =
-                (nodo.indicePadre >= 0 &&
-                 static_cast<std::size_t>(nodo.indicePadre) < i &&
-                 nodoOculto[static_cast<std::size_t>(nodo.indicePadre)]);
-            const bool oculto =
-                padreOculto || (ocultosSet.count(nodo.nombre) > 0);
-            nodoOculto[i] = oculto;
-            if (oculto && nodo.indiceHueso >= 0 &&
+            if (nodoOculto_[i] && nodo.indiceHueso >= 0 &&
                 static_cast<std::size_t>(nodo.indiceHueso) <
                     matricesHuesos_.size()) {
                 const std::size_t hIdx =
@@ -323,7 +385,7 @@ void AnimadorEsqueletico::onUpdate(GameObject& owner, float deltaTime) {
     dibujado_ = false;
     const float paso =
         ritmo_.paso(visto, deltaTime, ConfigRendimiento::actual().calidad.animacionFueraDeCamara);
-    if (paso >= 0.0f) evaluar(*malla->esqueleto, paso);
+    if (paso >= 0.0f) evaluar(malla->esqueleto, paso);
 }
 
 void AnimadorEsqueletico::serializeComponent(std::ostream* file) {
@@ -417,6 +479,7 @@ void AnimadorEsqueletico::deserializeComponent(std::istream* file) {
     ignorarRootMotion_ = false;
     ocultarHuesosEnSombras_ = false;
     huesosOcultos_.clear();
+    mascaraOcultosValida_ = false;
     if (esV3) {
         std::uint8_t flagsV3[2] = {0, 0};
         file->read(reinterpret_cast<char*>(flagsV3), sizeof(flagsV3));

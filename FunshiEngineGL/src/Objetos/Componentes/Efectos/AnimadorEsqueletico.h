@@ -181,6 +181,15 @@ public:
     // Model (util para pruebas headless o inicializacion explicita).
     void evaluar(const DatosEsqueleto& esqueleto, float deltaTime);
 
+    // Igual que evaluar(const DatosEsqueleto&, float), pero conserva entre
+    // llamadas los datos derivados del esqueleto (canal de cada nodo por clip,
+    // nodo raiz, indice del clip, mapa de huesos y mascara de huesos ocultos)
+    // mientras se evalue el mismo objeto `esqueleto`, que no debe modificarse
+    // mientras tanto. Con otro esqueleto, o si el anterior se destruyo, los
+    // vuelve a calcular. Con `esqueleto` nulo no hace nada.
+    void evaluar(const std::shared_ptr<const DatosEsqueleto>& esqueleto,
+                 float deltaTime);
+
     void onLoaded(GameObject& owner) override;
     void onUpdate(GameObject& owner, float deltaTime) override;
 
@@ -189,9 +198,27 @@ protected:
     void deserializeComponent(std::istream* file) override;
 
 private:
+    // Indice de clip resuelto para un nombre sobre el esqueleto conservado.
+    struct IndiceClipCacheado {
+        std::string nombre;
+        int indice = -1;
+        bool valido = false;
+    };
+
     int resolverIndiceClip(const DatosEsqueleto& esqueleto,
                            const std::string& nombre) const;
+    int indiceClipCacheado(const DatosEsqueleto& esqueleto,
+                           const std::string& nombre,
+                           IndiceClipCacheado& cache) const;
     void aplicarEstadoActual(float blendOverride = -1.0f);
+    // Evalua sobre `esqueleto`; con `conservar` usa y completa los datos
+    // derivados del esqueleto conservado entre llamadas.
+    void evaluarEsqueleto(const DatosEsqueleto& esqueleto, float deltaTime,
+                          bool conservar);
+    // Marca en nodoOculto_ los nodos ocultos y sus descendientes.
+    void calcularMascaraOcultos(const DatosEsqueleto& esqueleto);
+    // Descarta los datos derivados del esqueleto conservado.
+    void olvidarEsqueleto();
 
     std::string clipActivo_;
     std::string rutaGrafoEstado_;
@@ -223,6 +250,18 @@ private:
     // ocultos, reutilizada entre cuadros.
     EvaluadorEsqueleto::Memoria memoriaEvaluacion_;
     std::vector<bool> nodoOculto_;
+    // Esqueleto conservado por evaluar(shared_ptr) y sus datos derivados. El
+    // weak_ptr distingue un esqueleto nuevo creado en la direccion de uno ya
+    // destruido.
+    std::weak_ptr<const DatosEsqueleto> esqueletoConservado_;
+    const DatosEsqueleto* esqueletoConservadoPtr_ = nullptr;
+    EvaluadorEsqueleto::CacheEsqueleto cacheEsqueleto_;
+    bool mapaHuesosValido_ = false;
+    // La mascara nodoOculto_ corresponde a huesosOcultos_ y al esqueleto
+    // conservado.
+    bool mascaraOcultosValida_ = false;
+    IndiceClipCacheado indiceClipActivo_;
+    IndiceClipCacheado indiceClipAnterior_;
     // Dibujado desde la ultima actualizacion (arranca en true: el primer
     // cuadro siempre evalua la pose).
     mutable bool dibujado_ = true;

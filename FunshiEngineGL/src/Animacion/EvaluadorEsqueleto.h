@@ -45,15 +45,42 @@ public:
         std::vector<std::pair<const std::string*, const CanalHueso*>> canalesB;
     };
 
+    // Datos derivados de un esqueleto que no cambian entre evaluaciones: el
+    // canal de cada nodo en cada clip y el nodo raiz de los huesos. Se
+    // calculan la primera vez que una evaluacion los necesita. Quien la pasa
+    // garantiza que corresponde al esqueleto evaluado y que este no cambio
+    // desde que se lleno; para usarla con otro esqueleto se vacia con
+    // reiniciar().
+    struct CacheEsqueleto {
+        struct Clip {
+            bool calculado = false;
+            // Indice en `ClipEsqueletico::canales` del canal de cada nodo (el
+            // ultimo si el clip trae varios para el mismo nodo) o -1.
+            std::vector<int> canalPorNodo;
+        };
+        // Una entrada por clip del esqueleto, en el mismo orden.
+        std::vector<Clip> clips;
+        bool raizCalculada = false;
+        int indiceNodoRaiz = -1;
+
+        void reiniciar() {
+            clips.clear();
+            raizCalculada = false;
+            indiceNodoRaiz = -1;
+        }
+    };
+
     // Evalua un unico clip en `tiempoSegundos` y rellena `outMatrices` (una
     // matriz por hueso, hasta kMaxHuesos). Si `indiceClip` es invalido, evalua
-    // la jerarquia en pose de reposo.
+    // la jerarquia en pose de reposo. Con `cache`, toma de ella (y la
+    // completa si falta) el canal de cada nodo y el nodo raiz de los huesos.
     static void evaluarPose(const DatosEsqueleto& esqueleto, int indiceClip,
                             float tiempoSegundos, bool bucle,
                             std::vector<glm::mat4>& outMatrices,
                             std::vector<glm::mat4>* outGlobalesHuesos = nullptr,
                             bool ignorarRootMotion = false,
-                            Memoria* memoria = nullptr);
+                            Memoria* memoria = nullptr,
+                            CacheEsqueleto* cache = nullptr);
 
     // Evalua dos clips mezclando sus canales locales por TRS (mix en posicion y
     // escala, slerp en rotacion) segun `factorBlend` en [0, 1] (0 = solo A,
@@ -65,7 +92,8 @@ public:
                                     std::vector<glm::mat4>& outMatrices,
                                     std::vector<glm::mat4>* outGlobalesHuesos = nullptr,
                                     bool ignorarRootMotion = false,
-                                    Memoria* memoria = nullptr);
+                                    Memoria* memoria = nullptr,
+                                    CacheEsqueleto* cache = nullptr);
 };
 
 #endif // ANIMACION_EVALUADORESQUELETO_H
