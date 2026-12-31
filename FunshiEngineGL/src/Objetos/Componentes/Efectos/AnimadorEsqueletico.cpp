@@ -245,26 +245,29 @@ void AnimadorEsqueletico::evaluar(const DatosEsqueleto& esqueleto,
         }
     }
 
-    mapaHuesosCache_ = esqueleto.mapaHuesos;
+    // Comparar no reserva memoria; copiar vuelve a crear cada nombre.
+    if (mapaHuesosCache_ != esqueleto.mapaHuesos)
+        mapaHuesosCache_ = esqueleto.mapaHuesos;
     if (duracionBlendActiva_ > 0.0f) {
         const int idxAnterior = resolverIndiceClip(esqueleto, clipAnterior_);
         const float factor = tiempoBlend_ / duracionBlendActiva_;
         EvaluadorEsqueleto::evaluarPoseConBlend(
             esqueleto, idxAnterior, tiempoAnterior_, bucleAnterior_, idxActual,
             tiempoActual_, bucle_, factor, matricesHuesosCompletas_,
-            &transformsGlobalesHuesos_, ignorarRootMotion_);
+            &transformsGlobalesHuesos_, ignorarRootMotion_, &memoriaEvaluacion_);
     } else {
         EvaluadorEsqueleto::evaluarPose(
             esqueleto, idxActual, tiempoActual_, bucle_,
             matricesHuesosCompletas_, &transformsGlobalesHuesos_,
-            ignorarRootMotion_);
+            ignorarRootMotion_, &memoriaEvaluacion_);
     }
 
     matricesHuesos_ = matricesHuesosCompletas_;
     if (!huesosOcultos_.empty() && !esqueleto.nodos.empty()) {
         std::unordered_set<std::string> ocultosSet(huesosOcultos_.begin(),
                                                    huesosOcultos_.end());
-        std::vector<bool> nodoOculto(esqueleto.nodos.size(), false);
+        std::vector<bool>& nodoOculto = nodoOculto_;
+        nodoOculto.assign(esqueleto.nodos.size(), false);
         for (std::size_t i = 0; i < esqueleto.nodos.size(); ++i) {
             const NodoEsqueleto& nodo = esqueleto.nodos[i];
             const bool padreOculto =
