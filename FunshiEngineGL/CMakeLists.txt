@@ -844,6 +844,16 @@ endif()
 add_executable(banco-fisica EXCLUDE_FROM_ALL ${FUNSHI_TESTS_CI_DIR}/BancoFisica.cpp)
 target_link_libraries(banco-fisica PRIVATE funshi_engine)
 set_target_properties(banco-fisica PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+# Banco headless de escena: mide consultas por objeto, pasadas por cuadro y
+# guardado/carga sobre escenas sinteticas. Igual que banco-fisica: fuera de
+# "all" y sin add_test (la CI solo lo compila).
+add_executable(banco-escena EXCLUDE_FROM_ALL ${FUNSHI_TESTS_CI_DIR}/BancoEscena.cpp)
+target_link_libraries(banco-escena PRIVATE funshi_engine)
+set_target_properties(banco-escena PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+if(WIN32)
+    target_link_libraries(banco-escena PRIVATE dbghelp)
+    target_compile_definitions(banco-escena PRIVATE _HAS_STD_BYTE=0)
+endif()
 
 add_executable(escena-serializacion-tests
     ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests10.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests11.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests12.cpp
