@@ -702,6 +702,7 @@ int main() {
     uvLightmapConXatlas();
     reparentarActualizaElOrdenPorEtiqueta();
     cambiarIdMantieneElIndicePorId();
+    transformsDerivadosYActivoEnJerarquia();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

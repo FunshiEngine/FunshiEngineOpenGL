@@ -272,5 +272,6 @@ void clusteresDeMallasGrandes();
 void uvLightmapConXatlas();
 void reparentarActualizaElOrdenPorEtiqueta();
 void cambiarIdMantieneElIndicePorId();
+void transformsDerivadosYActivoEnJerarquia();
 
 #endif
