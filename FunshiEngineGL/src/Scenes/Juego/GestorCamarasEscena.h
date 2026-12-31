@@ -23,6 +23,7 @@
 
 #include "../../Configuracion/CamaraEdicion.h"
 #include "../../Configuracion/DimensionProyecto.h"
+#include "../../Objetos/ObjetoHandle.h"
 
 class CameraComponent;
 class EditorController;
@@ -39,12 +40,18 @@ private:
     CameraComponent* activeCamera_ = nullptr;
     GameObject* activeCameraObject_ = nullptr;
     std::unique_ptr<GameObject> camaraEdicionObjeto_;
+    // Camara pedida como activa. Se guarda con su handle porque la pedida
+    // dura entre cuadros: solo sigue vigente mientras el registro resuelve
+    // ese handle a la misma direccion.
     GameObject* requestedActiveCamera_ = nullptr;
+    ObjetoHandle requestedActiveCameraHandle_{};
     int contadorCamaras_ = 0;
     float sensibilidadCamara_ = 0.15f;
     float sensibilidadMovimientoCamara_ = 1.0f;
 
     void asegurarCamaraEdicion(DimensionProyecto dimension);
+    void fijarCamaraSolicitada(GameObject* object) noexcept;
+    bool camaraSolicitadaVigente() const noexcept;
 
 public:
     GestorCamarasEscena(SceneRegistry* registry, EditorController* editor);
@@ -58,7 +65,10 @@ public:
         return requestedActiveCamera_;
     }
     void limpiarSiEsSolicitada(const GameObject* objeto) noexcept {
-        if (requestedActiveCamera_ == objeto) requestedActiveCamera_ = nullptr;
+        if (requestedActiveCamera_ == objeto) {
+            requestedActiveCamera_ = nullptr;
+            requestedActiveCameraHandle_ = ObjetoHandle{};
+        }
     }
     void reiniciarContadorCamaras() noexcept { contadorCamaras_ = 0; }
 

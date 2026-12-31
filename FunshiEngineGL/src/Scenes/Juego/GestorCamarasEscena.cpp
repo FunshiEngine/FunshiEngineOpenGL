@@ -35,10 +35,21 @@ GestorCamarasEscena::GestorCamarasEscena(SceneRegistry* registry,
 
 GestorCamarasEscena::~GestorCamarasEscena() = default;
 
+void GestorCamarasEscena::fijarCamaraSolicitada(GameObject* object) noexcept {
+    requestedActiveCamera_ = object;
+    requestedActiveCameraHandle_ = object ? object->getHandle() : ObjetoHandle{};
+}
+
+bool GestorCamarasEscena::camaraSolicitadaVigente() const noexcept {
+    return requestedActiveCamera_ && sceneRegistry_ &&
+           sceneRegistry_->resolver(requestedActiveCameraHandle_) ==
+               requestedActiveCamera_;
+}
+
 void GestorCamarasEscena::limpiarCacheCamaraActiva() noexcept {
     activeCamera_ = nullptr;
     activeCameraObject_ = nullptr;
-    requestedActiveCamera_ = nullptr;
+    fijarCamaraSolicitada(nullptr);
 }
 
 CameraComponent* GestorCamarasEscena::getActiveCamera(
@@ -52,7 +63,7 @@ CameraComponent* GestorCamarasEscena::getActiveCamera(
     auto* gameObjects = sceneRegistry_->getGameObjects();
 
     if (requestedActiveCamera_) {
-        if (sceneRegistry_->contains(requestedActiveCamera_) &&
+        if (camaraSolicitadaVigente() &&
             requestedActiveCamera_->getComponent<CameraComponent>()) {
             CameraComponent* camara =
                 requestedActiveCamera_->getComponent<CameraComponent>();
@@ -61,7 +72,7 @@ CameraComponent* GestorCamarasEscena::getActiveCamera(
             activeCameraObject_ = requestedActiveCamera_;
             return camara;
         }
-        requestedActiveCamera_ = nullptr;
+        fijarCamaraSolicitada(nullptr);
     }
 
     if (gameObjects && !gameObjects->isEmpty()) {
@@ -267,22 +278,20 @@ void GestorCamarasEscena::ajustarDimension(
 void GestorCamarasEscena::setActiveCamera(GameObject* object) {
     if (!object || !sceneRegistry_ || !sceneRegistry_->contains(object) ||
         !object->getComponent<CameraComponent>()) {
-        requestedActiveCamera_ = nullptr;
+        fijarCamaraSolicitada(nullptr);
         return;
     }
-    requestedActiveCamera_ = object;
+    fijarCamaraSolicitada(object);
 }
 
 int GestorCamarasEscena::getActiveCameraId() const noexcept {
-    if (!requestedActiveCamera_ || !sceneRegistry_ ||
-        !sceneRegistry_->contains(requestedActiveCamera_))
-        return -1;
+    if (!camaraSolicitadaVigente()) return -1;
     return requestedActiveCamera_->getId();
 }
 
 void GestorCamarasEscena::setActiveCameraById(int id) {
     if (id < 0 || !sceneRegistry_) {
-        requestedActiveCamera_ = nullptr;
+        fijarCamaraSolicitada(nullptr);
         return;
     }
     sceneRegistry_->refreshGameObjectView();
@@ -298,7 +307,7 @@ void GestorCamarasEscena::setActiveCameraById(int id) {
         }
         pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
     }
-    requestedActiveCamera_ = nullptr;
+    fijarCamaraSolicitada(nullptr);
 }
 
 GameObject* GestorCamarasEscena::agregarCamaraEnVistaActiva(
