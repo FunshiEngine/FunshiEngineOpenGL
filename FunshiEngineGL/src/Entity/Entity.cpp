@@ -58,6 +58,7 @@ void Entity::clearComponents() {
     // El indice se vacia antes de destruir los componentes: una consulta
     // desde un destructor ve la lista ya vacia.
     invalidarConsultasPorTipo();
+    avisarCambioComponentes();
     componentOwners.clear();
 }
 
@@ -122,6 +123,7 @@ bool Entity::addComponent(
 
     components->addLast(rawComponent);
     invalidarConsultasPorTipo();
+    avisarCambioComponentes();
     return true;
 }
 
@@ -136,6 +138,7 @@ void Entity::deleteComponent(Component* component) {
     // Antes de destruir el componente: una consulta desde su destructor ya
     // no lo encuentra.
     invalidarConsultasPorTipo();
+    avisarCambioComponentes();
 
     componentOwners.erase(
         std::remove_if(
@@ -158,6 +161,7 @@ std::unique_ptr<Component> Entity::extractComponent(Component* component) {
 
     components->deleteByElement(component);
     invalidarConsultasPorTipo();
+    avisarCambioComponentes();
 
     for (auto it = componentOwners.begin(); it != componentOwners.end();
          ++it) {

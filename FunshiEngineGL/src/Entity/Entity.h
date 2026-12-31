@@ -63,8 +63,15 @@ protected:
         void* componente;
     };
     mutable std::vector<ConsultaPorTipo> consultasPorTipo_;
+    // Contador del registro de escena en el que esta la entidad (nullptr
+    // fuera de una escena). Cada alta, baja o extraccion de componentes lo
+    // incrementa para que el registro rearme sus vistas por tipo.
+    std::uint64_t* contadorCambiosComponentes_ = nullptr;
 
     void invalidarConsultasPorTipo() noexcept { consultasPorTipo_.clear(); }
+    void avisarCambioComponentes() noexcept {
+        if (contadorCambiosComponentes_) ++*contadorCambiosComponentes_;
+    }
 
     // Resuelve getComponent<T> desde el indice o, la primera vez, con el
     // recorrido de la lista, y anota el resultado.
@@ -137,6 +144,12 @@ public:
     void deleteComponent(Component* component);
     std::unique_ptr<Component> extractComponent(Component* component);
     Component* getComponentByName(const std::string& typeName);
+    // El registro de escena pasa su contador de cambios de componentes al
+    // registrar la entidad y nullptr al sacarla; fuera de una escena las
+    // altas y bajas de componentes no avisan a nadie.
+    void fijarContadorCambiosComponentes(std::uint64_t* contador) noexcept {
+        contadorCambiosComponentes_ = contador;
+    }
     const Component* getComponentByName(const std::string& typeName) const;
     bool hasComponent(const std::string& typeName) const;
     ListaDE<Component*>* getComponents();
