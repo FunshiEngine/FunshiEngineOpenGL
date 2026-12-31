@@ -23,8 +23,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "../Backend/IRenderBackend.h"
@@ -35,14 +36,17 @@
 // OpenGL3Backend::createProgram) si el pipeline moderno no esta disponible o
 // el shader falla. Los setters de uniforms cachean la location contra el
 // backend (la busqueda es costosa y los shaders optimizados devuelven -1 en
-// uniforms no usadas, que se ignoran sin ruido).
+// uniforms no usadas, que se ignoran sin ruido). La cache se busca con el
+// nombre tal como llega (const char*), sin armar un std::string por llamada.
 class ShaderProgram {
 private:
     Rendering::Backend::Handle program_ = Rendering::Backend::kInvalidHandle;
     // Backend con el que se compilo el programa. El programa no busca el
     // backend global: lo tiene inyectado (el gestor de shaders lo reparte).
     Rendering::Backend::IRenderBackend* backend_ = nullptr;
-    mutable std::unordered_map<std::string, int> uniformLocations_;
+    // Location de cada nombre ya consultado (-1 si el programa no lo tiene).
+    // El comparador transparente permite buscar con std::string_view.
+    mutable std::map<std::string, int, std::less<>> uniformLocations_;
 
     // Ultimo valor subido por location. GL conserva los uniforms dentro de
     // cada programa, asi que subir otra vez el mismo valor no cambia nada: se

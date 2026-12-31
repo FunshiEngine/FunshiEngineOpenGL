@@ -19,6 +19,7 @@
 #include "ShaderProgram.h"
 
 #include <cstring>
+#include <string_view>
 
 #include <glm/gtc/type_ptr.hpp>
 
@@ -95,13 +96,16 @@ bool ShaderProgram::yaSubido(int loc, std::uint8_t tipo, const void* datos,
 }
 
 int ShaderProgram::findUniform(const char* name) const {
-    auto it = uniformLocations_.find(name);
+    if (!name) return -1;
+    const std::string_view clave(name);
+    auto it = uniformLocations_.find(clave);
     if (it != uniformLocations_.end()) return it->second;
 
+    // Solo la primera consulta de un nombre guarda una copia del texto.
     int location = program_ != kInvalidHandle
                        ? backend().uniformLocation(program_, name)
                        : -1;
-    uniformLocations_.emplace(name, location);
+    uniformLocations_.emplace(std::string(clave), location);
     return location;
 }
 
