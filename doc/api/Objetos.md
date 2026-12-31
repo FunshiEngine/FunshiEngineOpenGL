@@ -1470,6 +1470,7 @@ Interfaz de solo lectura de un material para la capa de render: colores ambiente
 | `virtual const std::string & getShaderFragmentPath() const` | Devuelve la ruta del shader de fragmentos personalizado; por defecto vacía, lo que indica el shader estándar de mallas. |
 | `virtual const std::string & getShaderVertexPath() const` | Devuelve la ruta del shader de vértices personalizado; por defecto vacía. |
 | `virtual bool hasCustomShader() const` | Devuelve `true` si el material define alguna ruta de shader personalizado, de fragmentos o de vértices. |
+| `virtual std::uint64_t revision() const` | Devuelve la revisión del contenido del material: cambia con cada cambio de valor y no se repite entre materiales ni entre cambios, así que identifica un contenido. 0 indica que el material no lleva revisión y el renderer no guarda nada calculado a partir de él. Por defecto 0. |
 
 #### `enum IMaterial::ModoTransparencia`
 
@@ -1490,11 +1491,12 @@ Interfaz que decide qué `IMaterial` corresponde a cada región de la malla de u
 
 #### `class Material`
 
-Componente de material de un objeto que implementa `IMaterial`: colores del modelo de iluminación, brillo, rutas de las cuatro texturas, escala y desplazamiento UV, doble cara, modo de transparencia con umbral y rutas de shaders personalizados. Solo contiene datos; se serializa con firmas `FMtC`, `FMtD` o `FMtE` según los campos usados y lee también los formatos `FMtA`, `FMtB` y sin firma.
+Componente de material de un objeto que implementa `IMaterial`: colores del modelo de iluminación, brillo, rutas de las cuatro texturas, escala y desplazamiento UV, doble cara, modo de transparencia con umbral y rutas de shaders personalizados. Solo contiene datos; se serializa con firmas `FMtC`, `FMtD` o `FMtE` según los campos usados y lee también los formatos `FMtA`, `FMtB` y sin firma. Cada setter, la lectura de disco y el constructor le dan una revisión nueva de un contador global.
 
 | Función | Descripción |
 |---|---|
 | `void leerPathTextura(std::istream * file,std::string & out)` | Lee una ruta precedida por su longitud de 32 bits y la convierte a absoluta. Si la longitud supera 4096 bytes salta esos bytes y deja la ruta vacía. |
+| `void tocar()` | Asigna a la revisión un valor nuevo de un contador global atómico; lo llaman el constructor, cada setter y `deserializeComponent`. |
 | `void serializeComponent(std::ostream * file) override` | Escribe la firma (`FMtE` si usa transparencia, umbral distinto de 0.5 o shaders propios; `FMtD` si es de doble cara; si no `FMtC`), los colores, el brillo, las cuatro rutas de textura relativas, la escala y el desplazamiento UV y, según la firma, el byte de banderas y los datos de transparencia y shaders. |
 | `void deserializeComponent(std::istream * file) override` | Detecta la firma y lee colores y brillo; según el formato lee las cuatro texturas, la escala y el desplazamiento UV (una escala nula pasa a 1), la doble cara, la transparencia y los shaders, o solo la textura difusa con `FMtA`. Sin firma rebobina y lee solo colores y brillo. Los campos ausentes quedan por defecto. |
 | `Material()` | Crea el material con ambiente 0.25, difuso blanco opaco, especular 0.5, sin emisión, brillo 32, escala UV 1 y desplazamiento 0. |
@@ -1538,6 +1540,7 @@ Componente de material de un objeto que implementa `IMaterial`: colores del mode
 | `void setShaderVertexPath(const std::string & path)` | Asigna la ruta del shader de vértices personalizado. |
 | `const std::string & getShaderFragmentPath() const override` | Devuelve la ruta del shader de fragmentos personalizado. |
 | `const std::string & getShaderVertexPath() const override` | Devuelve la ruta del shader de vértices personalizado. |
+| `std::uint64_t revision() const override` | Devuelve la revisión actual del contenido del material (nunca 0). |
 
 ### [`Objetos/Componentes/Render/Material.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Render/Material.cpp)
 

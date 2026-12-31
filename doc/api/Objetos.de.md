@@ -1470,6 +1470,7 @@ Schreibgeschützte Schnittstelle eines Materials für die Render-Schicht: Umgebu
 | `virtual const std::string & getShaderFragmentPath() const` | Gibt den Pfad des benutzerdefinierten Fragment-Shaders zurück; standardmäßig leer, was den Standard-Shader für Meshes bedeutet. |
 | `virtual const std::string & getShaderVertexPath() const` | Gibt den Pfad des benutzerdefinierten Vertex-Shaders zurück; standardmäßig leer. |
 | `virtual bool hasCustomShader() const` | Gibt `true` zurück, wenn das Material einen Pfad für einen benutzerdefinierten Shader definiert, Fragment- oder Vertex-Shader. |
+| `virtual std::uint64_t revision() const` | Gibt die Revision des Materialinhalts zurück: Sie ändert sich bei jeder Wertänderung und wiederholt sich weder zwischen Materialien noch zwischen Änderungen, sodass sie einen Inhalt bestimmt. 0 bedeutet, dass das Material keine Revision hat und der Renderer nichts daraus Berechnetes speichert. Standardmäßig 0. |
 
 #### `enum IMaterial::ModoTransparencia`
 
@@ -1490,11 +1491,12 @@ Schnittstelle, die entscheidet, welches `IMaterial` jeder Region des Meshes eine
 
 #### `class Material`
 
-Materialkomponente eines Objekts, die `IMaterial` implementiert: Farben des Beleuchtungsmodells, Glanz, Pfade der vier Texturen, UV-Skalierung und -Versatz, Doppelseitigkeit, Transparenzmodus mit Schwellenwert und Pfade benutzerdefinierter shader. Enthält nur Daten; wird je nach verwendeten Feldern mit den Signaturen `FMtC`, `FMtD` oder `FMtE` serialisiert und liest auch die Formate `FMtA`, `FMtB` und ohne Signatur.
+Materialkomponente eines Objekts, die `IMaterial` implementiert: Farben des Beleuchtungsmodells, Glanz, Pfade der vier Texturen, UV-Skalierung und -Versatz, Doppelseitigkeit, Transparenzmodus mit Schwellenwert und Pfade benutzerdefinierter shader. Enthält nur Daten; wird je nach verwendeten Feldern mit den Signaturen `FMtC`, `FMtD` oder `FMtE` serialisiert und liest auch die Formate `FMtA`, `FMtB` und ohne Signatur. Jeder Setter, das Lesen von der Festplatte und der Konstruktor geben ihm eine neue Revision aus einem globalen Zähler.
 
 | Funktion | Beschreibung |
 |---|---|
 | `void leerPathTextura(std::istream * file,std::string & out)` | Liest einen Pfad, dem seine 32-Bit-Länge vorangestellt ist, und wandelt ihn in einen absoluten Pfad um. Überschreitet die Länge 4096 Bytes, werden diese Bytes übersprungen und der Pfad bleibt leer. |
+| `void tocar()` | Weist der Revision einen neuen Wert aus einem globalen atomaren Zähler zu; wird vom Konstruktor, jedem Setter und `deserializeComponent` aufgerufen. |
 | `void serializeComponent(std::ostream * file) override` | Schreibt die Signatur (`FMtE`, wenn Transparenz, ein von 0.5 abweichender Schwellenwert oder eigene Shader verwendet werden; `FMtD`, wenn doppelseitig; sonst `FMtC`), die Farben, den Glanz, die vier relativen Texturpfade, die UV-Skalierung und den UV-Versatz sowie je nach Signatur das Flag-Byte und die Transparenz- und Shader-Daten. |
 | `void deserializeComponent(std::istream * file) override` | Erkennt die Signatur und liest Farben und Glanz; je nach Format werden die vier Texturen, UV-Skalierung und -Versatz (eine Nullskalierung wird zu 1), Doppelseitigkeit, Transparenz und Shader gelesen oder mit `FMtA` nur die Diffustextur. Ohne Signatur wird zurückgespult und nur Farben und Glanz gelesen. Fehlende Felder bleiben auf Standardwerten. |
 | `Material()` | Erzeugt das Material mit Umgebung 0.25, deckendem weißem Diffus, Spekular 0.5, ohne Emission, Glanz 32, UV-Skalierung 1 und Versatz 0. |
@@ -1538,6 +1540,7 @@ Materialkomponente eines Objekts, die `IMaterial` implementiert: Farben des Bele
 | `void setShaderVertexPath(const std::string & path)` | Weist den Pfad des benutzerdefinierten Vertex-Shaders zu. |
 | `const std::string & getShaderFragmentPath() const override` | Gibt den Pfad des benutzerdefinierten Fragment-Shaders zurück. |
 | `const std::string & getShaderVertexPath() const override` | Gibt den Pfad des benutzerdefinierten Vertex-Shaders zurück. |
+| `std::uint64_t revision() const override` | Gibt die aktuelle Revision des Materialinhalts zurück (nie 0). |
 
 ### [`Objetos/Componentes/Render/Material.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Render/Material.cpp)
 

@@ -16,7 +16,7 @@ Editable parameters of a particle emitter: amount per second, lifetime, speed an
 
 ### `struct Particula`
 
-State of a live particle: position, velocity, gravity, color, remaining and total lifetime, base and effective size, drag, rotation and its speed, shared effect profile, optional texture that replaces the profile's, and initial atlas frame. It is simulated by `SistemaParticulas` and drawn by the renderer.
+State of a live particle: position, velocity, gravity, color, remaining and total lifetime, base and effective size, drag, rotation and its speed, index of its effect profile in the `SistemaParticulas` table (`indicePerfil`), id of the optional texture path that replaces the profile's (`idTexturaOverride`), and initial atlas frame; `kSinIndice` means no profile or path. It is simulated by `SistemaParticulas` and drawn by the renderer.
 
 | Function | Description |
 |---|---|
@@ -91,21 +91,36 @@ How each particle chooses its atlas frame: `Vida` (steps through all frames over
 
 ### `class SistemaParticulas`
 
-CPU particle simulation with a bounded budget of live particles: emits particles from a point with emitter parameters and an optional profile, integrates drag, gravity and rotation, applies the profile curves and removes dead ones. When the budget is full it discards the oldest one; it uses a `std::mt19937` with a configurable seed for reproducible results.
+CPU particle simulation with a bounded budget of live particles: emits particles from a point with emitter parameters and an optional profile, integrates drag, gravity and rotation, applies the profile curves and removes dead ones. When the budget is full it discards the oldest one; it uses a `std::mt19937` with a configurable seed for reproducible results. It keeps a table of profiles and another of own texture paths, with one entry per distinct profile or path with live particles and the count of particles that use it: the entry keeps the profile while one of its particles remains, even if the emitter disappears, and releases it when the last one dies.
 
 | Function | Description |
 |---|---|
 | `explicit SistemaParticulas(std::size_t presupuesto=kPresupuestoPorDefecto)` | Creates the empty system with the given budget (4000 by default) and the random generator with seed 12345. |
-| `void emitir(const ParametrosEmisor & parametros,const float origen[3],const std::shared_ptr<const PerfilParticula> & perfil=nullptr,const std::string & texturaOverride=std::string ())` | Creates a particle at `origen` with random lifetime, size, speed and direction within the emitter's ranges and cone; if there is a profile, applies the first point of its curves and adds random spin and atlas frame. If the budget is full it discards the oldest; does nothing if the budget is 0. |
-| `void actualizar(float deltaTime)` | Advances the simulation by `deltaTime` seconds: decrements lifetime, applies drag and gravity, integrates position and rotation, updates size and color according to the profile, and removes dead particles. Does nothing if `deltaTime` is not positive. |
-| `void limpiar()` | Removes all particles. |
+| `void emitir(const ParametrosEmisor & parametros,const float origen[3],const std::shared_ptr<const PerfilParticula> & perfil=nullptr,const std::string & texturaOverride=std::string ())` | Creates a particle at `origen` with random lifetime, size, speed and direction within the emitter's ranges and cone; if there is a profile, applies the first point of its curves and adds random spin and atlas frame. If the budget is full it discards the oldest; does nothing if the budget is 0. The profile and the path are registered once in the tables and the particle stores their indices. |
+| `void actualizar(float deltaTime)` | Advances the simulation by `deltaTime` seconds: decrements lifetime, applies drag and gravity, integrates position and rotation, updates size and color according to the profile, and removes dead particles. Does nothing if `deltaTime` is not positive. Those that die release their profile and path. |
+| `void limpiar()` | Removes all particles. It also empties the profile and path tables. |
 | `const std::deque<Particula> & particulas() const` | Returns the collection of live particles, from oldest to newest. |
 | `std::size_t cantidad() const` | Returns the number of live particles. |
+| `const PerfilParticula * perfil(std::uint32_t indice) const` | Returns the profile of a particle from its `indicePerfil`, or `nullptr` if it has none. |
+| `const std::string & texturaOverride(std::uint32_t id) const` | Returns the own texture path of a particle from its `idTexturaOverride`, or an empty string if it has none. |
+| `std::size_t perfilesEnUso() const` | Returns the number of distinct profiles with live particles. |
+| `std::size_t rutasEnUso() const` | Returns the number of distinct own texture paths with live particles. |
 | `std::size_t presupuesto() const` | Returns the maximum budget of live particles. |
-| `void fijarPresupuesto(std::size_t nuevo)` | Changes the budget and discards the oldest particles until it is no longer exceeded. |
+| `void fijarPresupuesto(std::size_t nuevo)` | Changes the budget and discards the oldest particles until it is no longer exceeded. The discarded ones release their profile and path. |
 | `void fijarSemilla(std::uint32_t semilla)` | Reseeds the random generator with the given seed. |
 | `float uniforme(float minimo,float maximo)` | Returns a random number in [`minimo`, `maximo`) by dividing the generator's output by its maximum plus one; returns `minimo` without consuming the generator if the range is empty. |
 | `void direccionAleatoria(const float direccion[3],float dispersion,float salida[3])` | Writes to `salida` a random direction within the cone around `direccion`, with a maximum aperture of 90 degrees times `dispersion` and an area-uniform distribution; if `direccion` is null, chooses a random point on the unit sphere. |
+| `std::uint32_t registrarPerfil(const std::shared_ptr<const PerfilParticula> & perfil)` | Returns the entry of the profile in the table and adds one use to it: that of the last registered profile, that of an entry in use with that profile, or a free or new one. Returns `kSinIndice` without a profile. |
+| `std::uint32_t registrarRuta(const std::string & ruta)` | Same as `registrarPerfil` for an own texture path; returns `kSinIndice` with an empty path. |
+| `void soltar(const Particula & particula)` | Subtracts the use of the profile and path of a particle that leaves; the entry left without uses releases the profile or clears the path and becomes free. |
+
+### `struct SistemaParticulas::EntradaPerfil`
+
+Entry of the profile table: the shared profile and the number of live particles that use it.
+
+### `struct SistemaParticulas::EntradaRuta`
+
+Entry of the own texture path table: the path and the number of live particles that use it.
 
 ## [`Particulas/SistemaParticulas.cpp`](../../FunshiEngineGL/src/Particulas/SistemaParticulas.cpp)
 

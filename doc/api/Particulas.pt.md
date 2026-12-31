@@ -16,7 +16,7 @@ Parâmetros editáveis de um emissor de partículas: quantidade por segundo, int
 
 ### `struct Particula`
 
-Estado de uma partícula viva: posição, velocidade, gravidade, cor, vida restante e total, tamanho base e efetivo, atrito, rotação e sua velocidade, perfil de efeito compartilhado, textura opcional que substitui a do perfil e quadro inicial do atlas. É simulada por `SistemaParticulas` e desenhada pelo renderer.
+Estado de uma partícula viva: posição, velocidade, gravidade, cor, vida restante e total, tamanho base e efetivo, atrito, rotação e sua velocidade, índice de seu perfil de efeito na tabela do `SistemaParticulas` (`indicePerfil`), id do caminho de textura opcional que substitui a do perfil (`idTexturaOverride`) e quadro inicial do atlas; `kSinIndice` indica que não tem perfil ou caminho. É simulada por `SistemaParticulas` e desenhada pelo renderer.
 
 | Função | Descrição |
 |---|---|
@@ -91,21 +91,36 @@ Forma como cada partícula escolhe o quadro do atlas: `Vida` (percorre todos os 
 
 ### `class SistemaParticulas`
 
-Simulação de partículas na CPU com orçamento limitado de partículas vivas: emite partículas a partir de um ponto com parâmetros de emissor e perfil opcional, integra atrito, gravidade e rotação, aplica as curvas do perfil e remove as mortas. Quando o orçamento se esgota, descarta a mais antiga; usa um `std::mt19937` com semente configurável para resultados reproduzíveis.
+Simulação de partículas na CPU com orçamento limitado de partículas vivas: emite partículas a partir de um ponto com parâmetros de emissor e perfil opcional, integra atrito, gravidade e rotação, aplica as curvas do perfil e remove as mortas. Quando o orçamento se esgota, descarta a mais antiga; usa um `std::mt19937` com semente configurável para resultados reproduzíveis. Guarda uma tabela de perfis e outra de caminhos de textura próprios, com uma entrada por perfil ou caminho distinto com partículas vivas e a contagem de partículas que a usam: a entrada conserva o perfil enquanto restar uma partícula sua, mesmo que o emissor desapareça, e o solta quando a última morre.
 
 | Função | Descrição |
 |---|---|
 | `explicit SistemaParticulas(std::size_t presupuesto=kPresupuestoPorDefecto)` | Cria o sistema vazio com o orçamento indicado (4000 por padrão) e o gerador aleatório com semente 12345. |
-| `void emitir(const ParametrosEmisor & parametros,const float origen[3],const std::shared_ptr<const PerfilParticula> & perfil=nullptr,const std::string & texturaOverride=std::string ())` | Cria uma partícula em `origen` com vida, tamanho, velocidade e direção aleatórias dentro dos intervalos e do cone do emissor; se houver perfil, aplica o primeiro ponto de suas curvas e soma giro e quadro de atlas aleatórios. Se o orçamento estiver cheio, descarta a mais antiga; não faz nada se o orçamento for 0. |
-| `void actualizar(float deltaTime)` | Avança a simulação `deltaTime` segundos: desconta vida, aplica atrito e gravidade, integra posição e rotação, atualiza tamanho e cor conforme o perfil e remove as partículas mortas. Não faz nada se `deltaTime` não for positivo. |
-| `void limpiar()` | Remove todas as partículas. |
+| `void emitir(const ParametrosEmisor & parametros,const float origen[3],const std::shared_ptr<const PerfilParticula> & perfil=nullptr,const std::string & texturaOverride=std::string ())` | Cria uma partícula em `origen` com vida, tamanho, velocidade e direção aleatórias dentro dos intervalos e do cone do emissor; se houver perfil, aplica o primeiro ponto de suas curvas e soma giro e quadro de atlas aleatórios. Se o orçamento estiver cheio, descarta a mais antiga; não faz nada se o orçamento for 0. O perfil e o caminho são registrados uma vez nas tabelas e a partícula guarda seus índices. |
+| `void actualizar(float deltaTime)` | Avança a simulação `deltaTime` segundos: desconta vida, aplica atrito e gravidade, integra posição e rotação, atualiza tamanho e cor conforme o perfil e remove as partículas mortas. Não faz nada se `deltaTime` não for positivo. As que morrem soltam seu perfil e seu caminho. |
+| `void limpiar()` | Remove todas as partículas. Também esvazia as tabelas de perfis e caminhos. |
 | `const std::deque<Particula> & particulas() const` | Retorna a coleção de partículas vivas, da mais antiga para a mais nova. |
 | `std::size_t cantidad() const` | Retorna a quantidade de partículas vivas. |
+| `const PerfilParticula * perfil(std::uint32_t indice) const` | Retorna o perfil de uma partícula a partir de seu `indicePerfil`, ou `nullptr` se não tiver. |
+| `const std::string & texturaOverride(std::uint32_t id) const` | Retorna o caminho de textura própria de uma partícula a partir de seu `idTexturaOverride`, ou uma cadeia vazia se não tiver. |
+| `std::size_t perfilesEnUso() const` | Retorna a quantidade de perfis distintos com partículas vivas. |
+| `std::size_t rutasEnUso() const` | Retorna a quantidade de caminhos de textura próprios distintos com partículas vivas. |
 | `std::size_t presupuesto() const` | Retorna o orçamento máximo de partículas vivas. |
-| `void fijarPresupuesto(std::size_t nuevo)` | Muda o orçamento e descarta as partículas mais antigas até não excedê-lo. |
+| `void fijarPresupuesto(std::size_t nuevo)` | Muda o orçamento e descarta as partículas mais antigas até não excedê-lo. As descartadas soltam seu perfil e seu caminho. |
 | `void fijarSemilla(std::uint32_t semilla)` | Reinicia o gerador aleatório com a semente indicada. |
 | `float uniforme(float minimo,float maximo)` | Retorna um número aleatório em [`minimo`, `maximo`) dividindo a saída do gerador pelo seu máximo mais um; retorna `minimo` sem consumir o gerador se o intervalo estiver vazio. |
 | `void direccionAleatoria(const float direccion[3],float dispersion,float salida[3])` | Escreve em `salida` uma direção aleatória dentro do cone em torno de `direccion`, com abertura máxima de 90 graus vezes `dispersion` e distribuição uniforme em área; se `direccion` for nula, escolhe um ponto aleatório da esfera unitária. |
+| `std::uint32_t registrarPerfil(const std::shared_ptr<const PerfilParticula> & perfil)` | Retorna a entrada do perfil na tabela e soma-lhe um uso: a do último perfil registrado, a de uma entrada em uso com esse perfil ou uma livre ou nova. Retorna `kSinIndice` sem perfil. |
+| `std::uint32_t registrarRuta(const std::string & ruta)` | Igual a `registrarPerfil` para um caminho de textura próprio; retorna `kSinIndice` com um caminho vazio. |
+| `void soltar(const Particula & particula)` | Desconta o uso do perfil e do caminho de uma partícula que sai; a entrada que fica sem usos solta o perfil ou esvazia o caminho e fica livre. |
+
+### `struct SistemaParticulas::EntradaPerfil`
+
+Entrada da tabela de perfis: o perfil compartilhado e a quantidade de partículas vivas que o usam.
+
+### `struct SistemaParticulas::EntradaRuta`
+
+Entrada da tabela de caminhos de textura próprios: o caminho e a quantidade de partículas vivas que o usam.
 
 ## [`Particulas/SistemaParticulas.cpp`](../../FunshiEngineGL/src/Particulas/SistemaParticulas.cpp)
 
