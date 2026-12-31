@@ -157,11 +157,20 @@ private:
     bool cambiandoEscena_ = false;
     bool avisoCargaPendiente_ = false;
     std::string escenaAnteriorAviso_;
-    std::vector<GameObject*> objetosALlevarEscena_;
-    std::vector<GameObject*> objetosPersistentesEscena_;
+    // Instancias marcadas entre cuadros: se guardan con su handle y siguen
+    // vigentes solo mientras el registro resuelve ese handle a la misma
+    // direccion (un objeto borrado deja de contar aunque otro ocupe su
+    // direccion).
+    struct ObjetoRetenido {
+        GameObject* objeto = nullptr;
+        ObjetoHandle handle{};
+    };
+    std::vector<ObjetoRetenido> objetosALlevarEscena_;
+    std::vector<ObjetoRetenido> objetosPersistentesEscena_;
     struct PersistenteUnico {
         std::string clave;
         GameObject* objeto = nullptr;
+        ObjetoHandle handle{};
         std::string escenaOrigenId;
         int idOriginal = -1;
         std::string nombreOriginal;
