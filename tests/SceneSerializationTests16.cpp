@@ -19,8 +19,8 @@
 // Carga de objetos FOB2 v2 (con largo de payload por componente) y v1 (sin
 // largo): componentes que leen con AdaptadorFlujo (Transform, Canvas, TextoUI,
 // EfectoPantalla) junto a componentes desconocidos, payloads con bytes de mas
-// al final, el TransformOrigin de los hijos y los mismos bytes al volver a
-// guardar lo que se cargo.
+// al final o de menos, el TransformOrigin de los hijos y los mismos bytes al
+// volver a guardar lo que se cargo.
 #include "SceneSerializationTestsDetalle.h"
 
 #include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/EfectoPantalla.h"
@@ -313,6 +313,50 @@ void v1SinLargoSigueCargando(const fs::path& base) {
     CHECK(objeto.getTag() == "Antiguo", "FOB2 v1: el tag final se lee");
 }
 
+// FOB2 v2 con el payload de un Canvas mas corto que su bloque: la lectura
+// del Canvas no toma bytes del componente siguiente, el Canvas queda con los
+// valores por defecto y el componente siguiente se lee alineado.
+void v2PayloadCortoNoLeeDelSiguiente(const fs::path& base) {
+    const fs::path dir = base / "v2corto";
+    fs::create_directories(dir);
+    {
+        std::ofstream out(dir / "ObjectN7300.db", std::ios::binary | std::ios::trunc);
+        escribirValor(out, std::uint32_t{0x32424F46u});  // FOB2
+        escribirValor(out, std::uint32_t{2u});
+        escribirValor(out, std::uint32_t{0u});
+        escribirValor(out, std::uint8_t{0});  // sin TransformOrigin
+        escribirAtributosLocales(out, 7300, "PayloadCorto");
+        escribirValor(out, std::uint32_t{2u});
+
+        Canvas canvas;
+        canvas.datos().orden = 12;
+        std::ostringstream completo;
+        canvas.saveComponent(&completo);
+        const std::string bytesCanvas = completo.str();
+        escribirComponenteV2(out, "Canvas", [&](std::ofstream& f) {
+            f.write(bytesCanvas.data(),
+                    static_cast<std::streamsize>(bytesCanvas.size() - 4));
+        });
+        Color color;
+        color.setColor(0.4f, 0.6f, 0.2f);
+        escribirComponenteV2(out, "Color",
+                             [&](std::ofstream& f) { color.saveComponent(&f); });
+        escribirTag(out, "Corto");
+    }
+
+    SimpleObject objeto;
+    objeto.setId(7300);
+    CHECK(objeto.loadEntity(dir.string()), "FOB2 v2: carga con un payload corto");
+    Canvas* canvas = objeto.getComponent<Canvas>();
+    CHECK(canvas && canvas->datos().orden == 0,
+          "FOB2 v2: un bloque mas largo que su payload no lee del componente "
+          "siguiente y queda con los valores por defecto");
+    Color* color = objeto.getComponent<Color>();
+    CHECK(color && cerca(color->getColor()[1], 0.6f),
+          "FOB2 v2: el componente tras un payload corto se lee alineado");
+    CHECK(objeto.getTag() == "Corto", "FOB2 v2: el tag tras un payload corto se lee");
+}
+
 }  // namespace
 
 void cargaFob2ConComponentesDesconocidos() {
@@ -320,4 +364,5 @@ void cargaFob2ConComponentesDesconocidos() {
     mismosBytesAlVolverAGuardar(carpeta.ruta());
     v2ConDesconocidosYPayloadsLargos(carpeta.ruta());
     v1SinLargoSigueCargando(carpeta.ruta());
+    v2PayloadCortoNoLeeDelSiguiente(carpeta.ruta());
 }

@@ -21,6 +21,7 @@
 #include "../Objetos/Componentes/Efectos/SocketHueso.h"
 #include "../Objetos/Componentes/Juego2D/Animador2D.h"
 #include "../Objetos/Componentes/Sombras/Sombras.h"
+#include "../Scenes/Serializacion/AdaptadorFlujo.h"
 
 #include <cmath>
 #include <cstdint>
@@ -154,6 +155,10 @@ void Entity::deserializeTransformOrigin() {
                 ownedTransformOrigin = std::make_unique<Transform>();
                 transformOrigin = ownedTransformOrigin.get();
             }
+            // La lectura del Transform no pasa del payload declarado.
+            const AdaptadorFlujo::LimitePayload limite(
+                posInicio != std::streampos(-1) ? file : nullptr,
+                posInicio + static_cast<std::streamoff>(payloadLen));
             transformOrigin->loadComponent(file);
         }
         if (posInicio != std::streampos(-1)) {
@@ -394,7 +399,18 @@ void Entity::deserializeEntityComponents(GameObject& owner) {
         }
 
         if (component != nullptr) {
-            component->loadComponent(file);
+            {
+                // En v2 la lectura del componente no pasa de su payload: los
+                // componentes que leen con AdaptadorFlujo copian solo esos
+                // bytes y no el resto del objeto. En v1 no hay largo y se lee
+                // como siempre.
+                const bool acotado = formatoV2 && posInicio != std::streampos(-1);
+                const AdaptadorFlujo::LimitePayload limite(
+                    acotado ? file : nullptr,
+                    acotado ? posInicio + static_cast<std::streamoff>(payloadLen)
+                            : std::streampos(-1));
+                component->loadComponent(file);
+            }
             Component* crudo = component.get();
             addComponent(std::move(component));
             if (components->isElement(crudo)) cargados.push_back(crudo);
