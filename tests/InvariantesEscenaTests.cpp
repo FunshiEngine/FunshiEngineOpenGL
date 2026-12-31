@@ -415,9 +415,113 @@ void ordenDeActualizacionPorObjeto() {
               << x << ")");
 }
 
+// --- I2: direccion del transform global entre cuadros -----------------------
+// Con un padre que no es identidad, getGlobalTransform() devuelve siempre el
+// mismo buffer del objeto (el gizmo y los colliders guardan ese puntero entre
+// cuadros); sin padre, o con padre identidad, devuelve el Transform local.
+// Complementa la prueba de la cache del transform global en
+// escena-serializacion-tests (A1), que fija el valor y la invalidacion.
+void direccionDelTransformGlobalEntreCuadros() {
+    SceneRegistry registro;
+    GameObject* raiz = registro.getRoot();
+    GameObject* abuelo = registro.createObject(
+        GameObjectFactory::createSimpleObject(raiz, "Abuelo"), raiz);
+    GameObject* padre = registro.createObject(
+        GameObjectFactory::createSimpleObject(raiz, "Padre"), abuelo);
+    GameObject* hijo = registro.createObject(
+        GameObjectFactory::createSimpleObject(raiz, "Hijo"), padre);
+    GameObject* hermano = registro.createObject(
+        GameObjectFactory::createSimpleObject(raiz, "Hermano"), padre);
+    CHECK(abuelo && padre && hijo && hermano, "se crea la jerarquia de prueba");
+    if (!abuelo || !padre || !hijo || !hermano) return;
+    Transform* tRaiz = raiz->getComponent<Transform>();
+    Transform* tAbuelo = abuelo->getComponent<Transform>();
+    Transform* tPadre = padre->getComponent<Transform>();
+    Transform* tHijo = hijo->getComponent<Transform>();
+    Transform* tHermano = hermano->getComponent<Transform>();
+
+    // 1. Sin padre: el Transform local, cuadro tras cuadro.
+    {
+        auto suelto = GameObjectFactory::createSimpleObject(nullptr, "Suelto");
+        Transform* local = suelto->getComponent<Transform>();
+        bool siempreLocal = true;
+        for (int cuadro = 0; cuadro < 4; ++cuadro) {
+            local->setTranslatef(static_cast<float>(cuadro), 2.0f, -3.0f);
+            suelto->update(1.0f / 60.0f);
+            siempreLocal &= suelto->getGlobalTransform() == local;
+        }
+        CHECK(siempreLocal, "sin padre getGlobalTransform devuelve el Transform local");
+        CHECK(raiz->getGlobalTransform() == tRaiz,
+              "la raiz de la escena devuelve su Transform local");
+    }
+
+    // 2. Toda la cadena en identidad: cada nivel devuelve su local.
+    CHECK(abuelo->getGlobalTransform() == tAbuelo && padre->getGlobalTransform() == tPadre &&
+              hijo->getGlobalTransform() == tHijo,
+          "con padres identidad cada objeto devuelve su Transform local");
+
+    // 3. Padre no identidad: misma direccion en todos los cuadros, distinta
+    //    del local, con el valor del cuadro.
+    tPadre->setTranslatef(10.0f, 0.0f, 5.0f);
+    Transform* globalHijo = hijo->getGlobalTransform();
+    Transform* globalHermano = hermano->getGlobalTransform();
+    CHECK(globalHijo != nullptr && globalHijo != tHijo,
+          "con padre no identidad el global no es el Transform local");
+    CHECK(globalHermano != nullptr && globalHermano != globalHijo &&
+              globalHermano != tHermano,
+          "cada objeto tiene su propio buffer de transform global");
+    bool mismaDireccion = true;
+    bool valoresDelCuadro = true;
+    for (int cuadro = 0; cuadro < 5; ++cuadro) {
+        const float c = static_cast<float>(cuadro);
+        tPadre->setTranslatef(10.0f + c, 0.0f, 5.0f);
+        tHijo->setTranslatef(2.0f, 3.0f + c, -1.0f);
+        padre->update(1.0f / 60.0f);
+        hijo->update(1.0f / 60.0f);
+        Transform* g = hijo->getGlobalTransform();
+        mismaDireccion &= (g == globalHijo) && (hermano->getGlobalTransform() == globalHermano);
+        const float* p = g->getTranslatef();
+        valoresDelCuadro &= std::fabs(p[0] - (12.0f + c)) < 1e-4f &&
+                            std::fabs(p[1] - (3.0f + c)) < 1e-4f &&
+                            std::fabs(p[2] - 4.0f) < 1e-4f;
+    }
+    CHECK(mismaDireccion,
+          "con padre no identidad la direccion del global no cambia entre cuadros");
+    CHECK(valoresDelCuadro, "el buffer estable tiene el valor del cuadro en curso");
+
+    // 4. El padre vuelve a identidad (local) y despues se mueve otra vez: el
+    //    buffer que se reutiliza es el mismo de antes.
+    tPadre->setTranslatef(0.0f, 0.0f, 0.0f);
+    CHECK(hijo->getGlobalTransform() == tHijo,
+          "si el padre vuelve a identidad se devuelve otra vez el local");
+    tPadre->setScalef(2.0f, 2.0f, 2.0f);
+    CHECK(hijo->getGlobalTransform() == globalHijo,
+          "al dejar de ser identidad el padre se vuelve al mismo buffer");
+    tPadre->setScalef(1.0f, 1.0f, 1.0f);
+
+    // 5. Padre identidad con abuelo no identidad: el global del padre ya no
+    //    es identidad, asi que el hijo usa su buffer, y el padre el suyo.
+    tAbuelo->setTranslatef(0.0f, 4.0f, 0.0f);
+    Transform* globalPadre = padre->getGlobalTransform();
+    CHECK(globalPadre != tPadre, "con abuelo no identidad el padre usa su buffer");
+    // Y global del hijo: 4 del abuelo + 7 de su local (ultimo cuadro del paso 3).
+    CHECK(hijo->getGlobalTransform() == globalHijo &&
+              std::fabs(globalHijo->getTranslatef()[1] - 11.0f) < 1e-4f,
+          "el hijo reutiliza su buffer con la pose del abuelo");
+    tAbuelo->setTranslatef(0.0f, -2.0f, 1.0f);
+    CHECK(padre->getGlobalTransform() == globalPadre && hijo->getGlobalTransform() == globalHijo,
+          "mover el abuelo no cambia las direcciones de padre e hijo");
+
+    // 6. Reparentar bajo otro padre no identidad conserva el buffer.
+    CHECK(registro.reparent(hijo, abuelo, false), "reparenta el hijo bajo el abuelo");
+    CHECK(hijo->getGlobalTransform() == globalHijo,
+          "tras reparentar el global sigue en el mismo buffer");
+}
+
 int main() {
     punterosEstablesAnteMutaciones();
     ordenDeActualizacionPorObjeto();
+    direccionDelTransformGlobalEntreCuadros();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

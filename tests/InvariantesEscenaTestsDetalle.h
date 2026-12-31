@@ -94,5 +94,6 @@ using namespace InvariantesEscenaTestsDetalle;
 // Funciones repartidas entre las unidades.
 void punterosEstablesAnteMutaciones();
 void ordenDeActualizacionPorObjeto();
+void direccionDelTransformGlobalEntreCuadros();
 
 #endif
