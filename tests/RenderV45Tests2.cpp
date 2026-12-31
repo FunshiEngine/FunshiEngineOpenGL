@@ -19,7 +19,8 @@
 // Pruebas headless de render-v45-tests (segunda unidad):
 //   - MeshRenderer: las banderas de textura (uUseTexture, uUseSpecularMap,
 //     uUseEmissionMap, uUseNormalMap) quedan al final de cada dibujo con el
-//     valor que corresponde al material y a la malla.
+//     valor que corresponde al material y a la malla, y se suben una sola vez
+//     por dibujo.
 
 #include "RenderV45TestsDetalle.h"
 
@@ -79,6 +80,18 @@ void testBanderasTexturaPorDibujo() {
           "con difusa y normal enlazadas quedan prendidas solo esas dos banderas");
     CHECK(backend.ultimoInt("uDiffuseTex") == 0 && backend.ultimoInt("uNormalTex") == 3,
           "los samplers apuntan a las unidades de la difusa (0) y la normal (3)");
+
+    // Cada bandera se sube una vez por dibujo con su valor final: repetir el
+    // mismo material no vuelve a subir ninguna (el programa ya las tiene).
+    auto subidasBanderas = [&]() {
+        return backend.subidasInt("uUseTexture") + backend.subidasInt("uUseSpecularMap") +
+               backend.subidasInt("uUseEmissionMap") + backend.subidasInt("uUseNormalMap");
+    };
+    const int subidasAntes = subidasBanderas();
+    for (int i = 0; i < 100; ++i) dibujar(conTexturas);
+    CHECK(subidasBanderas() == subidasAntes,
+          "100 dibujos con el mismo material no vuelven a subir las banderas");
+    CHECK(banderas(1, 0, 0, 1), "las banderas siguen prendidas tras repetir el dibujo");
 
     CHECK(dibujar(sinTexturas), "dibuja el material sin texturas");
     CHECK(banderas(0, 0, 0, 0), "sin texturas todas las banderas quedan en 0");
