@@ -100,7 +100,9 @@ void GameScene::update(float value) {
         MotorScript::restaurarEstadoVentanaEditorSiModificada();
         MotorScript::reiniciarEstadoRuntimeV32();
         limpiarRuntimeSimulacion();
-        if (restaurarSnapshotSimulacion()) {
+        // El snapshot ya se valido al entrar al reset: se restaura sin
+        // recorrer otra vez el indice y los binarios.
+        if (restaurarSnapshotSimulacionValidado()) {
             if (marcaUndoSimulacionValida_ && editorController &&
                 editorController->getGestorComandos()) {
                 editorController->getGestorComandos()->descartarHastaMarca(

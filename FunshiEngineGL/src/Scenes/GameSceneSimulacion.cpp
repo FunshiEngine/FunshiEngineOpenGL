@@ -261,6 +261,13 @@ bool GameScene::snapshotSimulacionDisponible() const {
 
 bool GameScene::restaurarSnapshotSimulacion() {
     if (!sceneSerializer || !snapshotSimulacionDisponible()) return false;
+    return restaurarSnapshotSimulacionValidado();
+}
+
+// Restaura el snapshot sin volver a validar su indice: el llamador ya
+// comprobo snapshotSimulacionDisponible() en este mismo paso.
+bool GameScene::restaurarSnapshotSimulacionValidado() {
+    if (!sceneSerializer) return false;
 
     const auto guardCarga =
         RastreadorCambiosEscena::guardCargaDe(rastreadorCambios_.get());

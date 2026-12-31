@@ -209,6 +209,7 @@ private:
     bool guardarSnapshotSimulacion();
     bool snapshotSimulacionDisponible() const;
     bool restaurarSnapshotSimulacion();
+    bool restaurarSnapshotSimulacionValidado();
     void eliminarSnapshotSimulacion() noexcept;
     void conectarEscenasScript();
     void inicializarSimulacionEscena(bool porCambioEscena);
