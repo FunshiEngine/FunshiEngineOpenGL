@@ -372,6 +372,7 @@ classDiagram
         +restoreSubtree(objs, parent) GameObject*
         +resolver(handle) GameObject*
         +getObjectByID(id) GameObject*
+        +cambiarId(obj, id) bool
     }
     class EditorController {
         -scene: SceneRegistry*

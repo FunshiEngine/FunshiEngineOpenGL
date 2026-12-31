@@ -150,7 +150,7 @@ The source tree is organized into 41 functional directories plus the application
 | `ImGui` | `ImGui/` | Embedded Dear ImGui with `imgui_impl_glfw` and `imgui_impl_opengl3` backends |
 | `Input` | `Input/{Acciones}` | `EditorInput`, `IEstadoInterfaz`, `EstadoOrbita`, `AtajosEditor`, `InputScripts`, `MapaAccionesJuego` (`InputActions.json`) |
 | `Inspeccion` | `Inspeccion/` | Headless inspection and undoable mutation API (`IApiEscena` v1, `InspeccionEscena`, `CatalogoPropiedades` of 31 components, `TextoValor`) |
-| `Localizacion` | `Localizacion/` | Positional table `Textos.inc` (6 languages × `Localizacion::kCantidadTextos` entries; with 967 entries per language, 5802 strings) with O(1) lookup and compile-time `static_assert` |
+| `Localizacion` | `Localizacion/` | Positional table `Textos.inc` (6 languages × `Localizacion::kCantidadTextos` entries; with 968 entries per language, 5808 strings) with O(1) lookup and compile-time `static_assert` |
 | `Matematicas` | `Matematicas/` | `StructVec3.h` (header-only `vec3` and `vec2` compatible with C++ scripts) |
 | `Mods` | `Mods/{Api,Carga,Formato}` | Native `.fmod` mod system (`ApiMod` v2, `ManifiestoMod`, anti-zip-slip `LectorZip`, `GestorMods` Kahn topological sort, `CargadorMods`, `RegistroPanelesMods`) |
 | `Navegacion` | `Navegacion/` | `NavGrid2D` (2.5D baking via raycasts, border costs, 8-direction A*, string-pulling smoothing) |

@@ -150,7 +150,7 @@ flowchart TD
 | `ImGui` | `ImGui/` | Встроенный Dear ImGui с бэкендами `imgui_impl_glfw` и `imgui_impl_opengl3` |
 | `Input` | `Input/{Acciones}` | `EditorInput`, `IEstadoInterfaz`, `EstadoOrbita`, `AtajosEditor`, `InputScripts`, `MapaAccionesJuego` (`InputActions.json`) |
 | `Inspeccion` | `Inspeccion/` | Headless API инспекции и отменяемых изменений (`IApiEscena` v1, `InspeccionEscena`, `CatalogoPropiedades` для 31 компонента, `TextoValor`) |
-| `Localizacion` | `Localizacion/` | Позиционная таблица `Textos.inc` (6 языков × `Localizacion::kCantidadTextos` записей; при 967 записях на язык — 5802 строки) с поиском за O(1) и `static_assert` на этапе компиляции |
+| `Localizacion` | `Localizacion/` | Позиционная таблица `Textos.inc` (6 языков × `Localizacion::kCantidadTextos` записей; при 968 записях на язык — 5808 строки) с поиском за O(1) и `static_assert` на этапе компиляции |
 | `Matematicas` | `Matematicas/` | `StructVec3.h` (header-only `vec3` и `vec2`, совместимые с C++-скриптами) |
 | `Mods` | `Mods/{Api,Carga,Formato}` | Система нативных модов `.fmod` (`ApiMod` v2, `ManifiestoMod`, `LectorZip` с защитой от zip-slip, `GestorMods` с топологической сортировкой Кана, `CargadorMods`, `RegistroPanelesMods`) |
 | `Navegacion` | `Navegacion/` | `NavGrid2D` (запекание 2.5D-сетки рейкастами, стоимости границ, A* в 8 направлениях, сглаживание string-pulling) |

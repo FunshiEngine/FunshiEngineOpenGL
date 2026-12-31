@@ -80,7 +80,7 @@ classDiagram
     EditorController --> EventBus : публикует изменения
 ```
 
-- **Индексы O(1) в `SceneRegistry`**: по `ObjetoHandle` (`indicePorHandle_`), по позиции в дереве (`posicionPorObjeto_`), по ID (`indicePorId_`) и по тегу (`indicePorEtiqueta_`, строится по требованию); `idsLibres_` хранит освобождённые ID для повторного использования в порядке возрастания.
+- **Индексы O(1) в `SceneRegistry`**: по `ObjetoHandle` (`indicePorHandle_`), по позиции в дереве (`posicionPorObjeto_`), по ID (`indicePorId_`) и по тегу (`indicePorEtiqueta_`, строится по требованию); `idsLibres_` хранит освобождённые ID для повторного использования в порядке возрастания. `cambiarId()` меняет ID зарегистрированного объекта, поддерживая `indicePorId_`, `idsLibres_` и максимальный встреченный ID, и отклоняет ID, которые уже использует другой объект.
 - **`ObjetoEscena`**: корень реестра (`id = 0`, имя `Scene`), создаётся вместе со своим `PropiedadesEscena`.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, назначается из атомарного счётчика `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state` и `dirty_`.
 - **`CatalogoComponentes`** (singleton): 42 `DescriptorComponente`; `ComponentFactory` создаёт каждый компонент по его сохраняемому имени.

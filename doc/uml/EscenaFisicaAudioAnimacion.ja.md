@@ -80,7 +80,7 @@ classDiagram
     EditorController --> EventBus : 変更を発行
 ```
 
-- **`SceneRegistry` の O(1) インデックス**: `ObjetoHandle` 別（`indicePorHandle_`）、ツリー内の位置別（`posicionPorObjeto_`）、ID 別（`indicePorId_`）、タグ別（`indicePorEtiqueta_`、オンデマンドで構築）。`idsLibres_` は解放された ID を保持し、小さい順に再利用します。
+- **`SceneRegistry` の O(1) インデックス**: `ObjetoHandle` 別（`indicePorHandle_`）、ツリー内の位置別（`posicionPorObjeto_`）、ID 別（`indicePorId_`）、タグ別（`indicePorEtiqueta_`、オンデマンドで構築）。`idsLibres_` は解放された ID を保持し、小さい順に再利用します。`cambiarId()` は登録済みオブジェクトの ID を変更し、`indicePorId_`、`idsLibres_`、これまでに見た最大 ID を最新に保ち、別のオブジェクトがすでに使っている ID は拒否します。
 - **`ObjetoEscena`**: レジストリのルート（`id = 0`、名前 `Scene`）で、`PropiedadesEscena` とともに生成されます。
 - **`GameObject`**: `ObjetoHandle`（`handleRuntime_`、アトミックカウンター `gSiguienteHandleRuntime` から割り当て）、`id`、`inputName[256]`（`kMaxNombre`）、`tag_`、`state`、`dirty_`。
 - **`CatalogoComponentes`**（シングルトン）: 42 の `DescriptorComponente`。`ComponentFactory` は永続化された名前から各コンポーネントを生成します。

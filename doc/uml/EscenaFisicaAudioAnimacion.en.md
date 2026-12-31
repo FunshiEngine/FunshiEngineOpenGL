@@ -80,7 +80,7 @@ classDiagram
     EditorController --> EventBus : publishes changes
 ```
 
-- **`SceneRegistry` O(1) indices**: by `ObjetoHandle` (`indicePorHandle_`), by position in the tree (`posicionPorObjeto_`), by ID (`indicePorId_`), and by tag (`indicePorEtiqueta_`, built on demand); `idsLibres_` stores released IDs to reuse them from lowest to highest.
+- **`SceneRegistry` O(1) indices**: by `ObjetoHandle` (`indicePorHandle_`), by position in the tree (`posicionPorObjeto_`), by ID (`indicePorId_`), and by tag (`indicePorEtiqueta_`, built on demand); `idsLibres_` stores released IDs to reuse them from lowest to highest. `cambiarId()` changes the ID of a registered object keeping `indicePorId_`, `idsLibres_` and the maximum seen up to date, and rejects IDs already used by another object.
 - **`ObjetoEscena`**: root of the registry (`id = 0`, name `Scene`), created with its `PropiedadesEscena`.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, assigned from the atomic counter `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state`, and `dirty_`.
 - **`CatalogoComponentes`** (singleton): 42 `DescriptorComponente`; `ComponentFactory` creates each component by its persisted name.
