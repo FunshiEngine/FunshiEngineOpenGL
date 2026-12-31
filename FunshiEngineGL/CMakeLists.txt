@@ -117,6 +117,7 @@ list(REMOVE_ITEM SOURCES
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
     ${SRC_DIR}/Diagnosticos/RegistroDiagnosticos.cpp
+    ${SRC_DIR}/Diagnosticos/EscritorDiagnosticos.cpp
     ${SRC_DIR}/ExcepcionesCPP/RuntimeException.cpp)
 # El backend CEF exige C++20 (headers de CEF) y el motor compila en C++17, asi
 # que vive en su propia unidad/target (funshi_webui_cef) y no entra en la GLOB.
@@ -146,6 +147,7 @@ target_link_libraries(funshi_project_core PUBLIC funshi_localizacion)
 
 add_library(funshi_diagnostics_core STATIC
     ${SRC_DIR}/Diagnosticos/RegistroDiagnosticos.cpp
+    ${SRC_DIR}/Diagnosticos/EscritorDiagnosticos.cpp
     ${SRC_DIR}/ExcepcionesCPP/RuntimeException.cpp)
 target_include_directories(funshi_diagnostics_core
     PUBLIC ${SRC_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/External)

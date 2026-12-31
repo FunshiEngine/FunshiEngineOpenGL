@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "TempPruebas.h"
+#include "../FunshiEngineGL/src/Diagnosticos/EscritorDiagnosticos.h"
 #include "../FunshiEngineGL/src/Diagnosticos/RegistroDiagnosticos.h"
 #include "../FunshiEngineGL/src/ExcepcionesCPP/RuntimeException.h"
 
@@ -166,6 +167,54 @@ void probarEscrituraEnDisco(const fs::path& base) {
     CHECK(imposible.ultimos(1).size() == 1 && imposible.ultimos(1)[0].mensaje == "sin disco",
           "el evento queda en memoria aunque no se pueda escribir");
     CHECK(!imposible.limpiarTodo(), "limpiarTodo devuelve false sin carpeta posible");
+}
+
+// El escritor deja los mismos bytes en disco con el archivo abierto entre
+// escrituras o abriendo en cada una; el modo persistente abre una sola vez
+// mientras la ruta siga nombrando el mismo archivo.
+void probarEscritor(const fs::path& base, bool persistente) {
+    const std::string modo = persistente ? " (persistente)" : " (por escritura)";
+    const fs::path carpeta = base / (persistente ? "escritor_p" : "escritor_e");
+    const fs::path archivo = carpeta / "sub" / "log.jsonl";
+    EscritorDiagnosticos escritor(persistente);
+    const bool abreUnaVez = escritor.persistente();
+    CHECK(escritor.persistente() ==
+              (persistente && EscritorDiagnosticos::kPersistenteDisponible),
+          "el modo persistente depende de la plataforma" + modo);
+
+    for (int i = 0; i < 100; ++i) {
+        CHECK(escritor.agregar(archivo, "linea " + std::to_string(i) + "\n"),
+              "agregar escribe la linea" + modo);
+    }
+    std::string esperado;
+    for (int i = 0; i < 100; ++i) esperado += "linea " + std::to_string(i) + "\n";
+    CHECK(leerTodo(archivo) == esperado, "las lineas quedan en disco en orden" + modo);
+    CHECK(escritor.aperturas() == (abreUnaVez ? 1u : 100u),
+          "aperturas del archivo para 100 escrituras" + modo);
+    CHECK(escritor.abierto() == abreUnaVez, "el archivo queda abierto solo en modo persistente" + modo);
+
+    std::error_code ec;
+    fs::remove(archivo, ec);
+    CHECK(escritor.agregar(archivo, "tras borrar\n") &&
+              leerTodo(archivo) == "tras borrar\n",
+          "tras borrar el archivo la escritura lo recrea" + modo);
+    CHECK(escritor.aperturas() == (abreUnaVez ? 2u : 101u),
+          "borrar el archivo obliga a reabrirlo" + modo);
+
+    CHECK(escritor.reemplazar(archivo, "a\nb\n") && leerTodo(archivo) == "a\nb\n",
+          "reemplazar trunca y escribe" + modo);
+    CHECK(escritor.agregar(archivo, "c\n") && leerTodo(archivo) == "a\nb\nc\n",
+          "agregar tras reemplazar sigue al final" + modo);
+    CHECK(escritor.reemplazar(archivo, std::string()) && leerTodo(archivo).empty(),
+          "reemplazar con nada deja el archivo vacio" + modo);
+
+    const fs::path otro = carpeta / "otro.jsonl";
+    CHECK(escritor.agregar(otro, "x\n") && leerTodo(otro) == "x\n" && leerTodo(archivo).empty(),
+          "cambiar de ruta escribe en el archivo nuevo" + modo);
+    escritor.cerrar();
+    CHECK(!escritor.abierto(), "cerrar suelta el archivo" + modo);
+    CHECK(escritor.agregar(otro, "y\n") && leerTodo(otro) == "x\ny\n",
+          "tras cerrar la escritura reabre y agrega" + modo);
 }
 }  // namespace
 
@@ -429,6 +478,8 @@ int main() {
     }
 
     probarEscrituraEnDisco(carpeta.ruta());
+    probarEscritor(carpeta.ruta(), true);
+    probarEscritor(carpeta.ruta(), false);
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

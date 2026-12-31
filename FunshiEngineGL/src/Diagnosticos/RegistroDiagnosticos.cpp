@@ -99,6 +99,8 @@ bool RegistroDiagnosticos::registrar(EventoDiagnostico evento) {
 void RegistroDiagnosticos::cambiarArchivo(std::filesystem::path archivo, std::string proyecto) {
     std::deque<EventoDiagnostico> eventos = aCola(leerArchivo(archivo, maximoEnMemoria_));
     std::lock_guard<std::mutex> bloqueo(mutex_);
+    // El archivo anterior se suelta: lo nuevo va al archivo nuevo.
+    escritor_.cerrar();
     archivo_ = std::move(archivo);
     proyecto_ = std::move(proyecto);
     eventos_ = std::move(eventos);
@@ -137,19 +139,10 @@ bool RegistroDiagnosticos::guardarBajoBloqueo(EventoDiagnostico evento) {
     while (eventos_.size() > maximoEnMemoria_) eventos_.pop_front();
     revision_.fetch_add(1, std::memory_order_release);
 
-    std::error_code error;
-    if (!archivo_.parent_path().empty()) {
-        std::filesystem::create_directories(archivo_.parent_path(), error);
-        if (error) return false;
-    }
-    std::ofstream salida(archivo_, std::ios::out | std::ios::app | std::ios::binary);
-    if (!salida) return false;
     const std::string linea =
         serializar(evento).dump(-1, ' ', false, json::error_handler_t::replace) +
         "\n";
-    salida.write(linea.data(), static_cast<std::streamsize>(linea.size()));
-    salida.flush();
-    return static_cast<bool>(salida);
+    return escritor_.agregar(archivo_, linea);
 }
 
 std::vector<EventoDiagnostico> RegistroDiagnosticos::ultimos(
@@ -188,16 +181,7 @@ bool RegistroDiagnosticos::limpiarTodo() {
     std::lock_guard<std::mutex> bloqueo(mutex_);
     eventos_.clear();
     revision_.fetch_add(1, std::memory_order_release);
-
-    std::error_code error;
-    if (!archivo_.parent_path().empty()) {
-        std::filesystem::create_directories(archivo_.parent_path(), error);
-        if (error) return false;
-    }
-    std::ofstream salida(archivo_, std::ios::out | std::ios::binary | std::ios::trunc);
-    if (!salida) return false;
-    salida.flush();
-    return static_cast<bool>(salida);
+    return escritor_.reemplazar(archivo_, std::string());
 }
 
 bool RegistroDiagnosticos::insertarAntes(std::vector<EventoDiagnostico> eventos) {
@@ -207,21 +191,13 @@ bool RegistroDiagnosticos::insertarAntes(std::vector<EventoDiagnostico> eventos)
     while (eventos_.size() > maximoEnMemoria_) eventos_.pop_front();
     revision_.fetch_add(1, std::memory_order_release);
 
-    std::error_code error;
-    if (!archivo_.parent_path().empty()) {
-        std::filesystem::create_directories(archivo_.parent_path(), error);
-        if (error) return false;
-    }
-    std::ofstream salida(archivo_, std::ios::out | std::ios::binary | std::ios::trunc);
-    if (!salida) return false;
+    std::string contenido;
     for (const auto& e : eventos_) {
-        const std::string linea =
-            serializar(e).dump(-1, ' ', false, json::error_handler_t::replace) +
-            "\n";
-        salida.write(linea.data(), static_cast<std::streamsize>(linea.size()));
+        contenido +=
+            serializar(e).dump(-1, ' ', false, json::error_handler_t::replace);
+        contenido += '\n';
     }
-    salida.flush();
-    return static_cast<bool>(salida);
+    return escritor_.reemplazar(archivo_, contenido);
 }
 
 std::filesystem::path RegistroDiagnosticos::archivo() const {
