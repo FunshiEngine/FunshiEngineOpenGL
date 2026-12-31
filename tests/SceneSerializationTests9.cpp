@@ -708,6 +708,7 @@ int main() {
     dibujoDepuracionMallaCollider();
     cargaFob2ConComponentesDesconocidos();
     validacionDelIndiceDeSnapshot();
+    editorPorCuadroSinDibujar();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

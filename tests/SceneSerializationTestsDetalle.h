@@ -280,5 +280,6 @@ void transformsDerivadosYActivoEnJerarquia();
 void dibujoDepuracionMallaCollider();
 void cargaFob2ConComponentesDesconocidos();
 void validacionDelIndiceDeSnapshot();
+void editorPorCuadroSinDibujar();
 
 #endif
