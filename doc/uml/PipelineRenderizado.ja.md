@@ -8,7 +8,7 @@ OpenGL 3.3/4.3 Core および OpenGL ES 3.0 バックエンドから、フレー
 
 ## 1. グラフィックスバックエンド (`Rendering/Backend/`)
 
-配置場所: `IRenderBackend.h`、`OpenGL3Backend.{h,cpp}`、`OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`、`GLFuncs.h`、`CapacidadesGrafico.h`。
+配置場所: `CacheEstadoGL.{h,cpp}`、`IRenderBackend.h`、`OpenGL3Backend.{h,cpp}`、`OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`、`GLFuncs.h`、`CapacidadesGrafico.h`。
 
 関係の表記規則: `<|--` 継承、`<|..` インターフェース実装、`*--` コンポジション（所有）、`o--` 集約、`-->` 関連／利用、`..>` 依存（所有を伴わない利用）。
 
@@ -122,6 +122,7 @@ classDiagram
 
 ### 状態管理、非同期リードバックおよび GLES3
 - **分離ブレンド（`aplicarBlend`）**: ImGui に表示する FBO のアルファチャネルを `1.0` に保つため、`Alpha` は `glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)`、`Additive` は `(SRC_ALPHA, ONE, ZERO, ONE)` を使用します。
+- **GL 状態キャッシュ（`CacheEstadoGL`）**: バックエンドは使用中のプログラム、ブレンドとその関数、深度テストとマスク、ポリゴンオフセット、各（ユニット、ターゲット）のテクスチャを記録し、値が変わったときだけ GL を呼ぶ。アクティブユニットにバインドするテクスチャの作成とアップロードもキャッシュを通り、テクスチャやプログラムを削除するとその名前は不明になる。`init()`、`applyBaseState()`、およびエディター、エクスポートされたゲーム、Android での ImGui 描画後の `invalidarEstadoCacheado()` で無効化される。`drawMesh` は描画ごとに EBO を再バインドする。
 - **テクスチャ**: `RGBA8`、`R8`、`R16`（GLES3/Android では `R16` を `GL_R32F` へ昇格）、`GL_TEXTURE_2D_ARRAY`、`GL_TEXTURE_CUBE_MAP` に対応します。
 - **非同期リードバック（`OpenGL3BackendLectura.cpp`）**: 3 スロットの `GL_PIXEL_PACK_BUFFER` リング + `glFenceSync` をノンブロッキング問い合わせ（`glClientWaitSync(..., 0, 0)`）し、GPU をストールさせずに `OclusionHiZ` へ供給します。
 - **状態と深度コピー**: `clearScreenRgba(rgba)` は任意のアルファ値で FBO をクリアし（インポスターベイク用）、`copyDepthTarget(origen, destino, cara)` は `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)` により追加テクスチャユニットを使わず静的シャドウマップを再利用します。
@@ -139,7 +140,7 @@ flowchart LR
     SRC["組み込み GLSL / ディスク上の .frag"] --> PRE["PreprocesadorShaders::preprocesar()<br/>#include を解決 (最大深度 16,<br/>循環検出, #line 出力)"]
     PRE --> ES3["AdaptadorGlslEs3::adaptar()<br/>(FUNSHI_GLES3 / Android 時:<br/>#version 300 es + precision highp)"]
     ES3 --> COMP["IRenderBackend::createProgram()"]
-    COMP --> SP["ShaderProgram<br/>uniformLocation キャッシュ +<br/>値の重複排除 (最大 1024 location)"]
+    COMP --> SP["ShaderProgram<br/>一時文字列なしの uniformLocation キャッシュ +<br/>インデックス付き uniform テーブル +<br/>値の重複排除 (最大 1024 location)"]
     SP --> GS["GestorShaders (名前別キャッシュ)"]
 ```
 

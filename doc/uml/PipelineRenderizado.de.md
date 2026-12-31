@@ -8,7 +8,7 @@ Detaillierte technische Schritt-für-Schritt-Dokumentation des Grafik-Subsystems
 
 ## 1. Grafik-Backend (`Rendering/Backend/`)
 
-Speicherort: `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
+Speicherort: `CacheEstadoGL.{h,cpp}`, `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
 
 Beziehungskonventionen: `<|--` Vererbung, `<|..` Schnittstellenimplementierung, `*--` Komposition (Eigentümerschaft), `o--` Aggregation, `-->` Assoziation/Nutzung, `..>` Abhängigkeit (Nutzung ohne Eigentümerschaft).
 
@@ -122,6 +122,7 @@ classDiagram
 
 ### Zustandsverwaltung, asynchrones Auslesen und GLES3
 - **Getrenntes Blending (`aplicarBlend`)**: `Alpha` verwendet `glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)` und `Additive` verwendet `(SRC_ALPHA, ONE, ZERO, ONE)`, um den Alphakanal `1.0` in FBOs zu erhalten, die in ImGui angezeigt werden.
+- **GL-Zustandscache (`CacheEstadoGL`)**: Das Backend merkt sich das verwendete Programm, Blending und seine Funktion, Tiefentest und -maske, Polygon-Offset und die Textur jedes (Einheit, Ziel) und ruft GL nur auf, wenn sich der Wert ändert. Texturerzeugungen und -uploads, die an die aktive Einheit binden, laufen über den Cache; das Löschen einer Textur oder eines Programms macht ihren Namen unbekannt. Er wird in `init()`, in `applyBaseState()` und mit `invalidarEstadoCacheado()` nach dem Zeichnen von ImGui im Editor, im exportierten Spiel und unter Android invalidiert. `drawMesh` bindet den EBO bei jedem Zeichenaufruf neu.
 - **Texturen**: unterstützt `RGBA8`, `R8` und `R16` (unter GLES3/Android wird `R16` auf `GL_R32F` hochgestuft), `GL_TEXTURE_2D_ARRAY` und `GL_TEXTURE_CUBE_MAP`.
 - **Asynchrones Auslesen (`OpenGL3BackendLectura.cpp`)**: Ring aus 3 `GL_PIXEL_PACK_BUFFER`-Slots + `glFenceSync`, nicht-blockierend abgefragt (`glClientWaitSync(..., 0, 0)`), um `OclusionHiZ` ohne GPU-Stall zu speisen.
 - **Zustand und Tiefenkopien**: `clearScreenRgba(rgba)` löscht FBOs mit beliebigem Alphakanal (Impostor-Baking), und `copyDepthTarget(origen, destino, cara)` kopiert Tiefenpuffer per `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)`, um statische Shadow-Maps ohne zusätzliche Textur-Einheiten wiederzuverwenden.
@@ -139,7 +140,7 @@ flowchart LR
     SRC["Eingebettetes GLSL / .frag auf Datenträger"] --> PRE["PreprocesadorShaders::preprocesar()<br/>löst #include auf (max. Tiefe 16,<br/>erkennt Zyklen, gibt #line aus)"]
     PRE --> ES3["AdaptadorGlslEs3::adaptar()<br/>(unter FUNSHI_GLES3 / Android:<br/>#version 300 es + precision highp)"]
     ES3 --> COMP["IRenderBackend::createProgram()"]
-    COMP --> SP["ShaderProgram<br/>uniformLocation-Cache +<br/>Wert-Deduplizierung (bis zu 1024 Locations)"]
+    COMP --> SP["ShaderProgram<br/>uniformLocation-Cache ohne temporäre Strings +<br/>Tabellen indizierter Uniforms +<br/>Wert-Deduplizierung (bis zu 1024 Locations)"]
     SP --> GS["GestorShaders (Cache nach Name)"]
 ```
 

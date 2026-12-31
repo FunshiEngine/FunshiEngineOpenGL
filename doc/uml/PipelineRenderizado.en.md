@@ -8,7 +8,7 @@ Detailed step-by-step technical documentation of the graphics subsystem (`Render
 
 ## 1. Graphics Backend (`Rendering/Backend/`)
 
-Location: `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
+Location: `CacheEstadoGL.{h,cpp}`, `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
 
 Relationship conventions: `<|--` inheritance, `<|..` interface implementation, `*--` composition (ownership), `o--` aggregation, `-->` association/use, `..>` dependency (use without ownership).
 
@@ -122,6 +122,7 @@ classDiagram
 
 ### State management, asynchronous readback, and GLES3
 - **Separate blending (`aplicarBlend`)**: `Alpha` uses `glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)` and `Additive` uses `(SRC_ALPHA, ONE, ZERO, ONE)` to preserve alpha `1.0` in FBOs displayed in ImGui.
+- **GL state cache (`CacheEstadoGL`)**: the backend records the program in use, blending and its function, depth test and mask, polygon offset and the texture of each (unit, target), and only calls GL when the value changes. Texture creations and uploads that bind on the active unit go through the cache; deleting a texture or a program makes its name unknown. It is invalidated in `init()`, in `applyBaseState()` and with `invalidarEstadoCacheado()` after ImGui drawing in the editor, the exported game and Android. `drawMesh` rebinds the EBO on every draw.
 - **Textures**: supports `RGBA8`, `R8`, and `R16` (on GLES3/Android, `R16` is promoted to `GL_R32F`), `GL_TEXTURE_2D_ARRAY`, and `GL_TEXTURE_CUBE_MAP`.
 - **Asynchronous readback (`OpenGL3BackendLectura.cpp`)**: ring of 3 `GL_PIXEL_PACK_BUFFER` slots + `glFenceSync` polled non-blockingly (`glClientWaitSync(..., 0, 0)`) to feed `OclusionHiZ` without stalling the GPU.
 - **State and depth blits**: `clearScreenRgba(rgba)` clears FBOs with an arbitrary alpha channel (impostor baking), and `copyDepthTarget(origen, destino, cara)` copies depth buffers via `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)` to reuse static shadow maps without consuming extra texture units.
@@ -139,7 +140,7 @@ flowchart LR
     SRC["Embedded GLSL / .frag on disk"] --> PRE["PreprocesadorShaders::preprocesar()<br/>resolves #include (max depth 16,<br/>detects cycles, emits #line)"]
     PRE --> ES3["AdaptadorGlslEs3::adaptar()<br/>(on FUNSHI_GLES3 / Android:<br/>#version 300 es + precision highp)"]
     ES3 --> COMP["IRenderBackend::createProgram()"]
-    COMP --> SP["ShaderProgram<br/>uniformLocation cache +<br/>value deduplication (up to 1024 locations)"]
+    COMP --> SP["ShaderProgram<br/>uniformLocation cache without temporary strings +<br/>indexed uniform tables +<br/>value deduplication (up to 1024 locations)"]
     SP --> GS["GestorShaders (cache by name)"]
 ```
 
