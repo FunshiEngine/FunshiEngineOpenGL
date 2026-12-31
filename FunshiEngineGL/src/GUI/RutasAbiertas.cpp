@@ -46,6 +46,20 @@ const std::filesystem::path& FormaCacheada::de(const std::string& ruta) {
     return forma_;
 }
 
+bool coinciden(const std::string& ruta, const std::filesystem::path& formaRuta,
+               const std::string& abierta, FormaCacheada& formaAbierta) {
+    if (abierta.empty()) return false;
+    if (ruta == abierta) return true;
+    return formaRuta == formaAbierta.de(abierta);
+}
+
+void calcularFormas(const std::vector<std::string>& rutas,
+                    std::vector<std::filesystem::path>& formas) {
+    formas.clear();
+    formas.reserve(rutas.size());
+    for (const std::string& ruta : rutas) formas.push_back(formaCanonica(ruta));
+}
+
 bool Consulta::coincide(const std::string& abierta, FormaCacheada& formaAbierta) {
     if (abierta.empty()) return false;
     if (ruta_ == abierta) return true;

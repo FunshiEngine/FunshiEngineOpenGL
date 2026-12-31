@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 // Comparacion de rutas de archivo con las rutas abiertas en los espacios de
 // trabajo (Sprites, Animaciones, Efectos): dos rutas nombran el mismo archivo
@@ -35,6 +36,11 @@ std::filesystem::path formaCanonica(const std::string& ruta);
 // true si `ruta` y `abierta` nombran el mismo archivo. Una ruta abierta vacia
 // no coincide con nada.
 bool coinciden(const std::string& ruta, const std::string& abierta);
+
+// Llena `formas` con la forma canonica de cada ruta de `rutas`, en el mismo
+// orden (para listas que se escanean una vez y se dibujan en cada cuadro).
+void calcularFormas(const std::vector<std::string>& rutas,
+                    std::vector<std::filesystem::path>& formas);
 
 // Cantidad de formas canonicas calculadas desde que arranco el proceso (cada
 // una resuelve la ruta en disco). Sirve para medir cuantas evita la cache.
@@ -51,6 +57,11 @@ private:
     std::filesystem::path forma_;
     bool calculada_ = false;
 };
+
+// Igual que coinciden(), con la forma canonica de `ruta` ya calculada y la de
+// `abierta` sacada de su cache.
+bool coinciden(const std::string& ruta, const std::filesystem::path& formaRuta,
+               const std::string& abierta, FormaCacheada& formaAbierta);
 
 // Una consulta compara una ruta con una o varias rutas abiertas con la misma
 // regla que coinciden(): la forma canonica de la ruta consultada se calcula

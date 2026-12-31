@@ -16,7 +16,6 @@
 
 #include "../../Assets/Imagenes/TextureManager.h"
 #include "../../Configuracion/EditorConfig.h"
-#include "../RutasAbiertas.h"
 #include "../Tema/Escala.h"
 #include "../Tema/TemaEditor.h"
 #include "../Widgets/Busqueda.h"
@@ -290,6 +289,7 @@ void EditorSprites::configurarProyecto(const std::string& raizAssets) {
 
 void EditorSprites::refrescarArchivosProyecto() {
     archivosPng_.clear();
+    formasPng_.clear();
     archivosEscaneados_ = true;
     const std::string raiz = !raizProyectoEscaneada_.empty()
                                  ? raizProyectoEscaneada_
@@ -312,6 +312,7 @@ void EditorSprites::refrescarArchivosProyecto() {
         }
     }
     std::sort(archivosPng_.begin(), archivosPng_.end());
+    RutasAbiertas::calcularFormas(archivosPng_, formasPng_);
 }
 
 void EditorSprites::manejarAtajosTeclado() {
@@ -567,7 +568,11 @@ void EditorSprites::dibujarPanelIzquierdo() {
                 const std::string rel = EditorConfig::relativizarRuta(ruta);
                 if (!Busqueda::coincide(rel, filtroSprites_)) continue;
                 ++visibles;
-                const bool sel = RutasAbiertas::coinciden(ruta, rutaAbierta_);
+                const bool sel =
+                    static_cast<std::size_t>(i) < formasPng_.size()
+                        ? RutasAbiertas::coinciden(ruta, formasPng_[static_cast<std::size_t>(i)],
+                                                   rutaAbierta_, formaAbierta_)
+                        : RutasAbiertas::coinciden(ruta, rutaAbierta_);
                 ImGui::PushID(i);
                 const ImVec2 ini = ImGui::GetCursorScreenPos();
                 const float anchoFila = ImGui::GetContentRegionAvail().x;

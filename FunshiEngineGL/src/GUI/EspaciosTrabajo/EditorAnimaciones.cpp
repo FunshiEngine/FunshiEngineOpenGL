@@ -28,7 +28,6 @@
 #include "../../Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../../Objetos/GameObject.h"
 #include "../../Scenes/Registro/SceneRegistry.h"
-#include "../RutasAbiertas.h"
 #include "../Tema/Escala.h"
 #include "../Tema/TemaEditor.h"
 #include "../Widgets/Busqueda.h"
@@ -479,6 +478,7 @@ void EditorAnimaciones::asignarAObjetoVinculado() {
 
 void EditorAnimaciones::refrescarArchivosProyecto() {
     archivosGrafo_.clear();
+    formasGrafo_.clear();
     archivosTextura_.clear();
     archivosClip_.clear();
     archivosEscaneados_ = true;
@@ -509,6 +509,7 @@ void EditorAnimaciones::refrescarArchivosProyecto() {
         }
     }
     std::sort(archivosGrafo_.begin(), archivosGrafo_.end());
+    RutasAbiertas::calcularFormas(archivosGrafo_, formasGrafo_);
     std::sort(archivosTextura_.begin(), archivosTextura_.end());
     std::sort(archivosClip_.begin(), archivosClip_.end());
 }
@@ -816,7 +817,11 @@ void EditorAnimaciones::dibujarPanelIzquierdo(float /*ancho*/) {
                 const std::string nombre = fs::path(ruta).filename().string();
                 if (!Busqueda::coincide(nombre, filtroGrafos_)) continue;
                 ++visibles;
-                const bool sel = RutasAbiertas::coinciden(ruta, rutaAbierta_);
+                const bool sel =
+                    static_cast<std::size_t>(i) < formasGrafo_.size()
+                        ? RutasAbiertas::coinciden(ruta, formasGrafo_[static_cast<std::size_t>(i)],
+                                                   rutaAbierta_, formaAbierta_)
+                        : RutasAbiertas::coinciden(ruta, rutaAbierta_);
                 ImGui::PushID(i);
                 const ImVec2 ini = ImGui::GetCursorScreenPos();
                 const float anchoFila = ImGui::GetContentRegionAvail().x;
