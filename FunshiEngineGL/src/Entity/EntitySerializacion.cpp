@@ -481,7 +481,7 @@ Transform* Entity::getGlobalTransform() {
 
     SocketHueso* socketActivo = nullptr;
     AnimadorEsqueletico* animPadre = nullptr;
-    if (parentEntity) {
+    if (parentEntity && socketsHueso_ > 0) {
         if (SocketHueso* socket = getComponent<SocketHueso>()) {
             if (socket->activo() && !socket->nombreHueso().empty()) {
                 animPadre = parentEntity->getComponent<AnimadorEsqueletico>();

@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "EntityDetalle.h"
+#include "../Objetos/Componentes/Efectos/SocketHueso.h"
 
 Entity::Entity()
     : components(std::make_unique<ListaDE<Component*>>()) {
@@ -56,6 +57,7 @@ Entity::~Entity() {
 void Entity::clearComponents() {
     if (components) components->clear();
     componentOwners.clear();
+    socketsHueso_ = 0;
 }
 
 Binario* Entity::getMyBinario() { return myBinario.get(); }
@@ -113,6 +115,7 @@ void Entity::addComponent(
     );
 
     components->addLast(rawComponent);
+    if (dynamic_cast<SocketHueso*>(rawComponent)) ++socketsHueso_;
 }
 
 void Entity::deleteComponent(Component* component) {
@@ -123,6 +126,7 @@ void Entity::deleteComponent(Component* component) {
         return;
 
     components->deleteByElement(component);
+    if (dynamic_cast<SocketHueso*>(component)) --socketsHueso_;
 
     componentOwners.erase(
         std::remove_if(
@@ -144,6 +148,7 @@ std::unique_ptr<Component> Entity::extractComponent(Component* component) {
         return nullptr;
 
     components->deleteByElement(component);
+    if (dynamic_cast<SocketHueso*>(component)) --socketsHueso_;
 
     for (auto it = componentOwners.begin(); it != componentOwners.end();
          ++it) {
