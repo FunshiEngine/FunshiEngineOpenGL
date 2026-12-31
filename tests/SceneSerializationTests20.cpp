@@ -21,11 +21,13 @@
 // direccion, el mismo ObjetoHandle y el mismo id, y el registro lo resuelve
 // por handle solo mientras esta registrado. Tambien los slots densos del
 // registro y la validacion por handle cuando un objeto nuevo ocupa la
-// direccion de uno borrado.
+// direccion de uno borrado, en el registro, en los pedidos diferidos de los
+// scripts y en la camara pedida como activa.
 #include "SceneSerializationTestsDetalle.h"
 #include "../FunshiEngineGL/src/Comandos/GestorComandos.h"
 #include "../FunshiEngineGL/src/Comandos/Objetos/BorrarObjetoComando.h"
 #include "../FunshiEngineGL/src/Comandos/Objetos/CrearObjetoComando.h"
+#include "../FunshiEngineGL/src/Scenes/Juego/GestorCamarasEscena.h"
 
 namespace {
 
@@ -254,6 +256,85 @@ void direccionReutilizadaNoPasaPorHandle() {
           "el objeto nuevo tiene otro handle y se resuelve por el");
 }
 
+// Los pedidos diferidos de los scripts se resuelven por handle al final del
+// cuadro: si el objeto se borra antes y otro ocupa su direccion, el pedido
+// no se aplica al objeto nuevo.
+void pedidosDeScriptsConDireccionReutilizada() {
+    SceneRegistry reg;
+    PhysicsEngine fisica;
+    EventBus bus;
+    EditorController editor(&reg, &fisica, &bus, nullptr);
+    MotorScript::inyectarServiciosScript(nullptr, &reg, nullptr, &fisica, &editor);
+    const MotorScript::ScriptServices* srv = MotorScript::tablaServicios();
+    GameObject* raiz = reg.getRoot();
+
+    GameObject* a = editor.createGameObject(reciclable("A"), raiz);
+    CHECK(srv->destruirObjeto(a), "el script pide borrar A");
+    CHECK(editor.deleteGameObject(a), "A se borra antes del final del cuadro");
+    GameObject* b = editor.createGameObject(reciclable("B"), raiz);
+    CHECK(b == a, "B ocupa la direccion de A");
+    MotorScript::procesarPeticionesObjetos();
+    CHECK(reg.contains(b) && reg.resolver(b->getHandle()) == b,
+          "la baja pedida para A no borra a B");
+
+    CHECK(srv->agregarColliderEsfera(b, 1.0f), "el script pide un collider para B");
+    CHECK(editor.deleteGameObject(b), "B se borra antes del final del cuadro");
+    GameObject* c = editor.createGameObject(reciclable("C"), raiz);
+    CHECK(c == b, "C ocupa la direccion de B");
+    MotorScript::procesarPeticionesObjetos();
+    CHECK(c->getComponent<Collider>() == nullptr, "el collider pedido para B no entra en C");
+
+    GameObject* hijo = static_cast<GameObject*>(srv->crearObjeto("Hijo", c));
+    CHECK(hijo != nullptr, "el script pide un hijo de C");
+    CHECK(editor.deleteGameObject(c), "C se borra antes del final del cuadro");
+    GameObject* d = editor.createGameObject(reciclable("D"), raiz);
+    CHECK(d == c, "D ocupa la direccion de C");
+    MotorScript::procesarPeticionesObjetos();
+    CHECK(hijo && reg.contains(hijo) && hijo->getParentEntity() == raiz,
+          "el hijo pedido para C entra en la raiz y no bajo D");
+
+    CHECK(srv->agregarColliderEsfera(d, 1.0f) && srv->destruirObjeto(hijo),
+          "sin borrados de por medio los pedidos se encolan");
+    MotorScript::procesarPeticionesObjetos();
+    CHECK(d->getComponent<Collider>() != nullptr && !reg.contains(hijo),
+          "sin borrados de por medio los pedidos se aplican");
+    MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+}
+
+// La camara pedida como activa dura entre cuadros: si se borra y otro objeto
+// con camara ocupa su direccion, el gestor no la toma por la pedida.
+void camaraPedidaConDireccionReutilizada() {
+    SceneRegistry reg;
+    EventBus bus;
+    AssetManager assets;
+    EditorController editor(&reg, nullptr, &bus, &assets);
+    GestorCamarasEscena camaras(&reg, &editor);
+    GameObject* raiz = reg.getRoot();
+
+    auto primera = GameObjectFactory::createSimpleObject(raiz, "Primera");
+    primera->addComponent(std::make_unique<CameraComponent>());
+    GameObject* ptrPrimera = editor.createGameObject(std::move(primera), raiz);
+    auto pedida = reciclable("Pedida");
+    pedida->addComponent(std::make_unique<CameraComponent>());
+    GameObject* ptrPedida = editor.createGameObject(std::move(pedida), raiz);
+    camaras.setActiveCamera(ptrPedida);
+    CHECK(camaras.getActiveCameraId() == ptrPedida->getId() &&
+              camaras.getActiveCamera(DimensionProyecto::TresD) ==
+                  ptrPedida->getComponent<CameraComponent>(),
+          "la camara pedida es la activa");
+
+    CHECK(editor.deleteGameObject(ptrPedida), "la camara pedida se borra");
+    auto otra = reciclable("Otra");
+    otra->addComponent(std::make_unique<CameraComponent>());
+    GameObject* ptrOtra = editor.createGameObject(std::move(otra), raiz);
+    CHECK(ptrOtra == ptrPedida, "otra camara ocupa la direccion de la pedida");
+    CHECK(camaras.getActiveCameraId() == -1,
+          "la camara pedida borrada no tiene id aunque su direccion este ocupada");
+    CHECK(camaras.getActiveCamera(DimensionProyecto::TresD) ==
+              ptrPrimera->getComponent<CameraComponent>(),
+          "sin camara pedida vigente se usa la primera camara de la escena");
+}
+
 }  // namespace
 
 void identidadDeObjetosEnLaEscena() {
@@ -263,4 +344,6 @@ void identidadDeObjetosEnLaEscena() {
     slotsDensosReutilizados();
     slotsAlDeshacerYRehacer();
     direccionReutilizadaNoPasaPorHandle();
+    pedidosDeScriptsConDireccionReutilizada();
+    camaraPedidaConDireccionReutilizada();
 }
