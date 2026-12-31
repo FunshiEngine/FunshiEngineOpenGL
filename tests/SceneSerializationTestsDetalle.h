@@ -285,5 +285,6 @@ void busquedaPorIdIgualQueLaVista();
 void getComponentPorBaseYOrdenDeInsercion();
 void vistaPlanaConMuchosHermanos();
 void identidadDeObjetosEnLaEscena();
+void listasLargasDelEditor();
 
 #endif

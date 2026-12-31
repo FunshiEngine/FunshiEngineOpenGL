@@ -713,6 +713,7 @@ int main() {
     getComponentPorBaseYOrdenDeInsercion();
     vistaPlanaConMuchosHermanos();
     identidadDeObjetosEnLaEscena();
+    listasLargasDelEditor();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
