@@ -207,9 +207,9 @@ bool GameObject::estaActivoEnJerarquia() const noexcept {
     const Entity* padre = parentEntity;
     int profundidad = 0;
     while (padre && profundidad < 256) {
-        if (const auto* objetoPadre = dynamic_cast<const GameObject*>(padre)) {
-            if (!objetoPadre->state) return false;
-        }
+        // GameObject es la unica clase concreta derivada de Entity (que es
+        // abstracta), asi que todo padre es un GameObject.
+        if (!static_cast<const GameObject*>(padre)->state) return false;
         padre = padre->getParentEntity();
         ++profundidad;
     }
