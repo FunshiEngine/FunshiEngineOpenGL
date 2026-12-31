@@ -41,6 +41,8 @@
 #include "../FunshiEngineGL/src/Objetos/Componentes/Nucleo/CatalogoComponentes.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Terreno/Terreno.h"
+#include "../FunshiEngineGL/src/Scenes/Juego/Canvas3D.h"
+#include "../FunshiEngineGL/src/Scenes/Juego/RecolectorCanvas.h"
 #include "../FunshiEngineGL/src/Scenes/Registro/RecorridoComponentes.h"
 
 #include <algorithm>
@@ -273,6 +275,21 @@ bool comprobarRecorridos(SceneRegistry& reg, const std::string& contexto) {
     const bool lucesEnOrden = duenos == duenosEsperados(reg) && datos.size() == duenos.size();
     CHECK(lucesEnOrden, "las luces se recogen en preorden (" << contexto << ")");
     ok = ok && lucesEnOrden;
+
+    // Canvas de la escena: por la vista de Canvas del registro salen los
+    // mismos, en el mismo orden, que recorriendo la lista entera.
+    ListaDE<GameObject*>* lista = reg.getGameObjects();
+    const bool canvasIguales =
+        RecolectorCanvas::recolectar(lista, &reg) == RecolectorCanvas::recolectar(lista);
+    std::vector<GameObject*> pantallaLista, escenaLista, pantallaVista, escenaVista;
+    Canvas3D::recolectarPorModo(lista, pantallaLista, escenaLista);
+    Canvas3D::recolectarPorModo(lista, pantallaVista, escenaVista, &reg);
+    const bool porModoIguales = pantallaLista == pantallaVista && escenaLista == escenaVista &&
+                                Canvas3D::recolectar(lista, &reg) == escenaLista &&
+                                Canvas3D::recolectarPantalla(lista, &reg) == pantallaLista;
+    CHECK(canvasIguales && porModoIguales,
+          "los canvas salen iguales por la vista y por la lista (" << contexto << ")");
+    ok = ok && canvasIguales && porModoIguales;
     return ok;
 }
 
