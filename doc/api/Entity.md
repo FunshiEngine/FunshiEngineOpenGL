@@ -1,0 +1,67 @@
+# Referencia de API — Entity
+
+**Español** · [English](Entity.en.md) · [Português](Entity.pt.md) · [Русский](Entity.ru.md) · [Deutsch](Entity.de.md) · [日本語](Entity.ja.md)
+
+Base común de los objetos de escena. `Entity` gestiona la propiedad de los componentes, la jerarquía padre-hijo, el cálculo del transform global y la parte común del formato binario de objetos.
+
+Cada archivo de `FunshiEngineGL/src/` aparece con sus clases, structs, uniones y enums; debajo de cada tipo, una tabla con todas sus funciones miembro. Las funciones que no pertenecen a un tipo (libres, de un namespace o internas del archivo) se listan al final de cada archivo.
+
+## [`Entity/Entity.h`](../../FunshiEngineGL/src/Entity/Entity.h)
+
+### `class Entity`
+
+Clase base abstracta de los objetos de escena: posee sus componentes (siempre crea un `Transform` propio), mantiene su lugar en la jerarquía (padre, hijos y transform de origen) y calcula el transform global con caché. Implementa la parte común de la serialización binaria (cabecera, transform de origen y componentes con tamaño de bloque) y delega en el derivado, como `GameObject`, los atributos propios y los nombres de archivo.
+
+| Función | Descripción |
+|---|---|
+| `void clearComponents()` | Vacía la lista de componentes y destruye todos los componentes que posee la entidad. |
+| `virtual std::uint32_t serializeFlags() const` | Devuelve los flags que se escriben en la cabecera del binario de la entidad; la implementación base devuelve 0. |
+| `virtual void serializeLocalAtributes() = 0` | Escribe en el binario los atributos propios de la entidad concreta (id, nombre, estado, tag); la implementa cada derivado. |
+| `virtual void deserializeLocalAtributes() = 0` | Lee del binario los atributos propios de la entidad concreta; la implementa cada derivado. |
+| `void serializeGlobalAtributes()` | Escribe la cabecera del binario (marca `FOB2`, versión 2 y flags del derivado), luego el transform de origen y por último los atributos locales del derivado. |
+| `void serializeExternalAtributes()` | Escribe los atributos que no son propios de la entidad; actualmente, el transform de origen. |
+| `void serializeTransformOrigin()` | Escribe un byte que indica si hay transform de origen y, si lo hay, el nombre de tipo `TransformOrigin`, un tamaño de bloque y los datos del `Transform`, retrocediendo al final para completar el tamaño real escrito. |
+| `void deserializeGlobalAtributes()` | Detecta la cabecera `FOB2` y, si es válida, guarda la versión y los flags de lectura; si no, rebobina y asume el formato de versión 1. Luego lee el transform de origen y los atributos locales del derivado. |
+| `void deserializeExternalAtributes()` | Lee los atributos que no son propios de la entidad; actualmente, el transform de origen. |
+| `void deserializeTransformOrigin()` | Lee el transform de origen según la versión del binario: si está presente y el nombre es `TransformOrigin`, crea un `Transform` propio cuando no hay uno y carga sus datos; con versión 2 salta al final del bloque por su tamaño. Ante datos ausentes o inválidos deja el transform de origen en `nullptr`. |
+| `void serializeEntityComponents()` | Escribe la cantidad de componentes y cada uno como nombre de tipo, tamaño de bloque y datos, en dos pasadas: primero todos salvo `PropiedadesEscena` y `RigidBody`, y después esos dos, para que al leer el `RigidBody` encuentre su collider. |
+| `void deserializeEntityComponents(GameObject & owner)` | Vacía los componentes y lee del binario la cantidad y cada componente, creándolo con `ComponentFactory` para `owner`, cargando sus datos y agregándolo; en versión 2 salta tipos desconocidos por tamaño y corta ante valores inválidos. Al final llama a `onLoaded(owner)` en cada componente cargado. |
+| `virtual void serializeEntity()` | Punto de extensión de la escritura; la implementación base escribe los atributos globales con `serializeGlobalAtributes`. |
+| `virtual void deserializeEntity()` | Punto de extensión de la lectura; la implementación base lee los atributos globales con `deserializeGlobalAtributes`. |
+| `Entity()` | Crea una entidad sin padre con una lista de componentes que contiene un `Transform` propio. |
+| `Entity(Entity * origin)` | Crea una entidad con un `Transform` propio, toma `origin` como padre y su `Transform` como transform de origen, y se registra como hija de `origin` si no es nulo. |
+| `virtual ~Entity()` | Se quita de la lista de hijos de su padre, desvincula a sus hijos (padre y transform de origen en `nullptr`) y destruye sus componentes. |
+| `Binario * getMyBinario()` | Devuelve el `Binario` usado para leer y escribir la entidad, o `nullptr` si no hay uno. |
+| `void setOriginTransform(Transform * newOriginTransform)` | Libera el transform de origen propio, si lo había, y usa el transform indicado como origen sin tomar su posesión. |
+| `Transform * getOriginTransform() const` | Devuelve el transform de origen (el del padre o uno leído del binario), o `nullptr` si no hay. |
+| `void setParentEntity(Entity * parent)` | Cambia el padre: se quita de los hijos del padre anterior, se agrega a los del nuevo y usa su `Transform` como transform de origen (o ninguno si el padre es `nullptr`); no hace nada si el padre no cambia. |
+| `Entity * getParentEntity() const` | Devuelve la entidad padre, o `nullptr` si no tiene. |
+| `const std::vector<Entity * > & getChildEntities() const` | Devuelve la lista de entidades hijas directas. |
+| `void addComponent(Component * component)` | Toma posesión del puntero crudo y lo agrega con la sobrecarga que recibe `std::unique_ptr`. |
+| `void addComponent(std::unique_ptr<Component> component)` | Agrega el componente tomando su posesión, salvo que sea nulo o ya esté presente. Admite un solo collider por objeto y un solo componente por tipo, excepto los tipos que el `CatalogoComponentes` marca como múltiples; si se rechaza, el componente se destruye. |
+| `void deleteComponent(Component * component)` | Quita el componente de la lista y lo destruye; no hace nada si es nulo o no pertenece a la entidad. |
+| `std::unique_ptr<Component> extractComponent(Component * component)` | Quita el componente de la entidad sin destruirlo y devuelve su posesión, o `nullptr` si es nulo o no pertenece a la entidad. |
+| `Component * getComponentByName(const std::string & typeName)` | Devuelve el primer componente cuyo nombre simple de tipo coincide con `typeName`, o `nullptr` si no hay. |
+| `const Component * getComponentByName(const std::string & typeName) const` | Versión constante: recorre los componentes y devuelve el primero cuyo nombre simple de tipo coincide con `typeName`, o `nullptr` si no hay. |
+| `bool hasComponent(const std::string & typeName) const` | Devuelve `true` si la entidad tiene un componente con ese nombre simple de tipo. |
+| `ListaDE<Component * > * getComponents()` | Devuelve la lista (no propietaria) de componentes de la entidad. |
+| `const ListaDE<Component * > * getComponents() const` | Devuelve la lista (no propietaria) de componentes de la entidad, en versión constante. |
+| `template<typename T> T * getComponent()` | Plantilla que devuelve el primer componente convertible a `T` con `dynamic_cast`, o `nullptr` si no hay. |
+| `template<typename T> const T * getComponent() const` | Plantilla de solo lectura que devuelve el primer componente convertible a `const T`, o `nullptr` si no hay. |
+| `virtual bool saveEntity(std::string filename) = 0` | Guarda la entidad en su archivo binario (el nombre final lo decide el derivado). Devuelve `false` si el archivo no se pudo abrir. |
+| `virtual bool loadEntity(std::string filename) = 0` | Carga la entidad desde su archivo binario (el nombre final lo decide el derivado). Devuelve `false` si el archivo no se pudo abrir. |
+| `virtual Transform * getGlobalTransform()` | Devuelve el `Transform` global: el local compuesto con el global del padre (o el transform de origen) y, si hay un `SocketHueso` activo, con la matriz del hueso del `AnimadorEsqueletico` del padre. Devuelve el local si no hay padre o este es identidad, reutiliza el cálculo si nada cambió y apunta siempre al mismo miembro interno; `nullptr` si no hay `Transform`. |
+
+### `struct Entity::CacheTransformGlobal`
+
+Caché del último transform global calculado: indica si es válida, el transform padre usado y los 10 valores (posición, ángulo y eje, escala) del transform local y del padre en ese cálculo.
+
+## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
+
+### Funciones libres e internas
+
+| Función | Descripción |
+|---|---|
+| `void saltarInterfazNativaAnterior(std::ifstream * file)` | Salta en el flujo el bloque binario de un componente `UIComponent` (marca, versión, activo, z, tamaño y datos) para mantener alineada la lectura del objeto; activa `failbit` si la marca no coincide o el tamaño supera 4 MiB. |
+| `void capturarTransform10(const Transform * t,float out[10])` | Copia en `out` los 10 valores del transform: traslación (3), rotación como ángulo y eje (4) y escala (3). |
+| `bool esTransformIdentidad(const Transform * t)` | Devuelve `true` si el transform tiene traslación nula, ángulo de rotación nulo y escala 1 en los tres ejes (tolerancia 1e-6). |
