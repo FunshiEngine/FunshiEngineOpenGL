@@ -461,6 +461,8 @@ void testMallaDinamicaYApiScriptV45() {
 
 // RenderV45Tests3.cpp: objetivo de render de la pasada principal.
 void pruebasObjetivoRenderTransicion(int& total, int& fallos);
+// RenderV45Tests4.cpp: llamadas de estado de GL por pasada.
+void pruebasEstadoGL();
 
 int main() {
     testPasadaSombrasCacheEstaticoYDinamico();
@@ -473,6 +475,7 @@ int main() {
     testSombrasInstanciadasEntreCuadros();
     testVistasPreviasDeCamarasQuePintan();
     pruebasObjetivoRenderTransicion(total, fallos);
+    pruebasEstadoGL();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
