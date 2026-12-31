@@ -115,6 +115,7 @@ Na CI (GitHub Actions) eles rodam no Ubuntu, no Windows (MSVC, gerador multi-con
 
 ## Documentação
 
+- [doc/api/README.pt.md](doc/api/README.pt.md) – Referência de API: cada classe, struct, enum e função de `FunshiEngineGL/src/`, por módulo
 - [doc/uml/ArquitecturaUML.pt.md](doc/uml/ArquitecturaUML.pt.md) – Arquitetura em camadas, mapa de módulos, dependências e padrões
 - [doc/uml/DiagramaClases.pt.md](doc/uml/DiagramaClases.pt.md) – Diagramas UML de classes de todos os subsistemas
 - [doc/uml/FlujoArranqueYBucle.pt.md](doc/uml/FlujoArranqueYBucle.pt.md) – Inicialização, loop por quadro, estados, entrada, GUI/MVP, localização e comandos

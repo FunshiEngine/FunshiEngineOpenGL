@@ -115,6 +115,7 @@ CI（GitHub Actions）では Ubuntu、Windows（MSVC、マルチ構成のジェ�
 
 ## ドキュメント
 
+- [doc/api/README.ja.md](doc/api/README.ja.md) – API リファレンス：`FunshiEngineGL/src/` のすべてのクラス、struct、enum、関数をモジュール別に掲載
 - [doc/uml/ArquitecturaUML.ja.md](doc/uml/ArquitecturaUML.ja.md) – レイヤー構造、モジュール一覧、依存関係、デザインパターン
 - [doc/uml/DiagramaClases.ja.md](doc/uml/DiagramaClases.ja.md) – 全サブシステムの UML クラス図
 - [doc/uml/FlujoArranqueYBucle.ja.md](doc/uml/FlujoArranqueYBucle.ja.md) – 起動・終了、フレームループ、状態機械、入力、GUI/MVP、ローカライズ、コマンド

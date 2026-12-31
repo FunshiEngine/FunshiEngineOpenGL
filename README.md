@@ -115,6 +115,7 @@ En CI (GitHub Actions) se ejecutan en Ubuntu, Windows (MSVC, generador multi-con
 
 ## Documentación
 
+- [doc/api/README.md](doc/api/README.md) – Referencia de API: cada clase, struct, enum y función de `FunshiEngineGL/src/`, por módulo
 - [doc/uml/ArquitecturaUML.md](doc/uml/ArquitecturaUML.md) – Arquitectura en capas, mapa de módulos, dependencias y patrones
 - [doc/uml/DiagramaClases.md](doc/uml/DiagramaClases.md) – Diagramas UML de clases de todos los subsistemas
 - [doc/uml/FlujoArranqueYBucle.md](doc/uml/FlujoArranqueYBucle.md) – Arranque, bucle por cuadro, estados, entrada, GUI/MVP, localización y comandos
