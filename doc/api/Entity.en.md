@@ -16,6 +16,7 @@ Abstract base class of scene objects: owns its components (it always creates its
 |---|---|
 | `void clearComponents()` | Empties the component list and the type index of `getComponent`, then destroys all components owned by the entity. |
 | `void invalidarConsultasPorTipo()` | Empties the type index of `getComponent`. It is called by `addComponent`, `deleteComponent` and `extractComponent` after changing the list (before destroying the removed component) and by `clearComponents`. |
+| `void avisarCambioComponentes()` | Increments the scene registry's component change counter, if the entity has one. Called by `addComponent` (when it adds), `deleteComponent`, `extractComponent` and `clearComponents`. |
 | `template<typename T> T * buscarComponente() const` | Resolves `getComponent<T>` from the type index; if the type is not there yet, it walks the list with `dynamic_cast` up to the first component that is a `T` or derives from `T` and records the result, also when it is `nullptr`. |
 | `virtual std::uint32_t serializeFlags() const` | Returns the flags written in the header of the entity's binary; the base implementation returns 0. |
 | `virtual void serializeLocalAtributes() = 0` | Writes to the binary the attributes specific to the concrete entity (id, name, state, tag); each derived class implements it. |
@@ -44,6 +45,7 @@ Abstract base class of scene objects: owns its components (it always creates its
 | `void deleteComponent(Component * component)` | Removes the component from the list and destroys it; does nothing if it is null or does not belong to the entity. |
 | `std::unique_ptr<Component> extractComponent(Component * component)` | Removes the component from the entity without destroying it and returns its ownership, or `nullptr` if it is null or does not belong to the entity. |
 | `Component * getComponentByName(const std::string & typeName)` | Returns the first component whose simple type name matches `typeName`, or `nullptr` if there is none. |
+| `void fijarContadorCambiosComponentes(std::uint64_t * contador)` | Sets the component change counter of the scene registry the entity is in; the registry passes it when registering the entity and passes `nullptr` when removing it. Outside a scene, component additions and removals notify no one. |
 | `const Component * getComponentByName(const std::string & typeName) const` | Constant version: walks the components and returns the first one whose simple type name, taken from the `nombreSimpleTipo` cache, matches `typeName`, or `nullptr` if there is none. |
 | `bool hasComponent(const std::string & typeName) const` | Returns `true` if the entity has a component with that simple type name. |
 | `ListaDE<Component * > * getComponents()` | Returns the (non-owning) list of the entity's components. It is for queries only: additions and removals go through `addComponent`, `deleteComponent` and `extractComponent`, which keep the type index of `getComponent` up to date. |

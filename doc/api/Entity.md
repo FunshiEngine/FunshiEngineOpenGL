@@ -16,6 +16,7 @@ Clase base abstracta de los objetos de escena: posee sus componentes (siempre cr
 |---|---|
 | `void clearComponents()` | Vacía la lista de componentes y el índice por tipo de `getComponent` y después destruye todos los componentes que posee la entidad. |
 | `void invalidarConsultasPorTipo()` | Vacía el índice por tipo de `getComponent`. Lo llaman `addComponent`, `deleteComponent` y `extractComponent` después de cambiar la lista (antes de destruir el componente quitado) y `clearComponents`. |
+| `void avisarCambioComponentes()` | Incrementa el contador de cambios de componentes del registro de escena, si la entidad tiene uno. Lo llaman `addComponent` (al agregar), `deleteComponent`, `extractComponent` y `clearComponents`. |
 | `template<typename T> T * buscarComponente() const` | Resuelve `getComponent<T>` desde el índice por tipo; si el tipo todavía no está, recorre la lista con `dynamic_cast` hasta el primer componente que es un `T` o deriva de `T` y anota el resultado, también cuando es `nullptr`. |
 | `virtual std::uint32_t serializeFlags() const` | Devuelve los flags que se escriben en la cabecera del binario de la entidad; la implementación base devuelve 0. |
 | `virtual void serializeLocalAtributes() = 0` | Escribe en el binario los atributos propios de la entidad concreta (id, nombre, estado, tag); la implementa cada derivado. |
@@ -44,6 +45,7 @@ Clase base abstracta de los objetos de escena: posee sus componentes (siempre cr
 | `void deleteComponent(Component * component)` | Quita el componente de la lista y lo destruye; no hace nada si es nulo o no pertenece a la entidad. |
 | `std::unique_ptr<Component> extractComponent(Component * component)` | Quita el componente de la entidad sin destruirlo y devuelve su posesión, o `nullptr` si es nulo o no pertenece a la entidad. |
 | `Component * getComponentByName(const std::string & typeName)` | Devuelve el primer componente cuyo nombre simple de tipo coincide con `typeName`, o `nullptr` si no hay. |
+| `void fijarContadorCambiosComponentes(std::uint64_t * contador)` | Fija el contador de cambios de componentes del registro de escena en el que está la entidad; el registro lo pasa al registrarla y pasa `nullptr` al sacarla. Fuera de una escena las altas y bajas de componentes no avisan a nadie. |
 | `const Component * getComponentByName(const std::string & typeName) const` | Versión constante: recorre los componentes y devuelve el primero cuyo nombre simple de tipo, tomado de la caché de `nombreSimpleTipo`, coincide con `typeName`, o `nullptr` si no hay. |
 | `bool hasComponent(const std::string & typeName) const` | Devuelve `true` si la entidad tiene un componente con ese nombre simple de tipo. |
 | `ListaDE<Component * > * getComponents()` | Devuelve la lista (no propietaria) de componentes de la entidad. Es de solo consulta: las altas y bajas pasan por `addComponent`, `deleteComponent` y `extractComponent`, que mantienen el índice por tipo de `getComponent`. |

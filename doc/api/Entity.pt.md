@@ -16,6 +16,7 @@ Classe base abstrata dos objetos de cena: possui seus componentes (sempre cria u
 |---|---|
 | `void clearComponents()` | Esvazia a lista de componentes e o índice por tipo de `getComponent` e depois destrói todos os componentes que a entidade possui. |
 | `void invalidarConsultasPorTipo()` | Esvazia o índice por tipo de `getComponent`. É chamado por `addComponent`, `deleteComponent` e `extractComponent` depois de alterar a lista (antes de destruir o componente removido) e por `clearComponents`. |
+| `void avisarCambioComponentes()` | Incrementa o contador de mudanças de componentes do registro de cena, se a entidade tiver um. É chamado por `addComponent` (ao adicionar), `deleteComponent`, `extractComponent` e `clearComponents`. |
 | `template<typename T> T * buscarComponente() const` | Resolve `getComponent<T>` a partir do índice por tipo; se o tipo ainda não estiver nele, percorre a lista com `dynamic_cast` até o primeiro componente que é um `T` ou deriva de `T` e anota o resultado, também quando é `nullptr`. |
 | `virtual std::uint32_t serializeFlags() const` | Retorna as flags que são escritas no cabeçalho do binário da entidade; a implementação base retorna 0. |
 | `virtual void serializeLocalAtributes() = 0` | Escreve no binário os atributos próprios da entidade concreta (id, nome, estado, tag); é implementado por cada classe derivada. |
@@ -44,6 +45,7 @@ Classe base abstrata dos objetos de cena: possui seus componentes (sempre cria u
 | `void deleteComponent(Component * component)` | Remove o componente da lista e o destrói; não faz nada se for nulo ou não pertencer à entidade. |
 | `std::unique_ptr<Component> extractComponent(Component * component)` | Remove o componente da entidade sem destruí-lo e retorna sua posse, ou `nullptr` se for nulo ou não pertencer à entidade. |
 | `Component * getComponentByName(const std::string & typeName)` | Retorna o primeiro componente cujo nome simples de tipo coincida com `typeName`, ou `nullptr` se não houver. |
+| `void fijarContadorCambiosComponentes(std::uint64_t * contador)` | Define o contador de mudanças de componentes do registro de cena em que a entidade está; o registro o passa ao registrá-la e passa `nullptr` ao retirá-la. Fora de uma cena as adições e remoções de componentes não avisam ninguém. |
 | `const Component * getComponentByName(const std::string & typeName) const` | Versão constante: percorre os componentes e retorna o primeiro cujo nome simples de tipo, obtido do cache de `nombreSimpleTipo`, coincida com `typeName`, ou `nullptr` se não houver. |
 | `bool hasComponent(const std::string & typeName) const` | Retorna `true` se a entidade tem um componente com esse nome simples de tipo. |
 | `ListaDE<Component * > * getComponents()` | Retorna a lista (não proprietária) de componentes da entidade. É somente para consulta: as inclusões e remoções passam por `addComponent`, `deleteComponent` e `extractComponent`, que mantêm o índice por tipo de `getComponent`. |

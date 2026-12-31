@@ -878,7 +878,7 @@ Render-Durchlauf der Szene, der die `GameObject` nur als Daten über einen `Fram
 
 #### `struct SceneRenderer::FrameContext`
 
-Szenendaten für einen Render-Frame, nur während `render` gültig: Objektliste, Erscheinungsbildprofil, `AssetManager`, Zeitdelta, Auswahl, Lichter und deren Besitzer, Größe des Framebuffers und optionales Ziel des Panels, Achsenführung, 2D-Modus, Partikelsystem, Szeneneigenschaften, Hintergrundfarbe, Spielkamera, Ansichtsflags des Editors, Gitter und Mesh-Modus, Oberflächenskalierung sowie ob es eine Editoroberfläche gibt, die die Kameravorschauen anzeigt.
+Szenendaten für einen Render-Frame, nur während `render` gültig: Objektliste, Erscheinungsbildprofil, `AssetManager`, Zeitdelta, Auswahl, Lichter und deren Besitzer, Größe des Framebuffers und optionales Ziel des Panels, Achsenführung, 2D-Modus, Partikelsystem, Szeneneigenschaften, Hintergrundfarbe, Spielkamera, Ansichtsflags des Editors, Gitter und Mesh-Modus, Oberflächenskalierung sowie ob es eine Editoroberfläche gibt, die die Kameravorschauen anzeigt. Optional enthält er die Registry, der die Liste gehört: Mit ihr durchlaufen die Durchgänge für Terrains, Tilemaps, Sprites und 3D-Canvas deren Ansichten pro Typ statt der ganzen Liste.
 
 #### `struct SceneRenderer::MallaPendiente`
 
