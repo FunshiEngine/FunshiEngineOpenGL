@@ -778,28 +778,20 @@ void SceneRenderer::dibujarSprites(const FrameContext& ctx, const float view[16]
     };
     std::vector<Entrada> entradas;
 
-    Position<GameObject*>* pos = gameObjects->first();
-    while (pos && pos->getElement()) {
-        GameObject* object = pos->getElement();
-        SpriteRenderer* sprite = object->estaActivoEnJerarquia()
-                                     ? object->getComponent<SpriteRenderer>()
-                                     : nullptr;
-        if (sprite) {
-            Transform* transform = object->getGlobalTransform();
-            if (transform) {
-                Entrada entrada;
-                entrada.sprite = sprite;
-                buildMatrixFromTransform(transform, entrada.model);
-                // La traslacion en Z de la matriz mundo (indice 14, columna 3
-                // del layout col-major) es la clave de orden: el sprite no
-                // tiene volumen propio y su orden en pantalla lo decide el Z
-                // del Transform.
-                entrada.z = entrada.model[14];
-                entradas.push_back(entrada);
-            }
-        }
-        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
-    }
+    recorrerConComponente<SpriteRenderer>(gameObjects, ctx.registro, [&](GameObject* object,
+                                                                        SpriteRenderer* sprite) {
+        if (!object->estaActivoEnJerarquia()) return;
+        Transform* transform = object->getGlobalTransform();
+        if (!transform) return;
+        Entrada entrada;
+        entrada.sprite = sprite;
+        buildMatrixFromTransform(transform, entrada.model);
+        // La traslacion en Z de la matriz mundo (indice 14, columna 3 del
+        // layout col-major) es la clave de orden: el sprite no tiene volumen
+        // propio y su orden en pantalla lo decide el Z del Transform.
+        entrada.z = entrada.model[14];
+        entradas.push_back(entrada);
+    });
     if (entradas.empty()) return;
 
     // Atras->adelante: el primero en dibujarse queda debajo. Con depth mask off
