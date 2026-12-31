@@ -19,13 +19,41 @@
 // Identidad de los objetos de la escena: un objeto que sale con deshacer y
 // vuelve con rehacer (o al reves) es la misma instancia, con la misma
 // direccion, el mismo ObjetoHandle y el mismo id, y el registro lo resuelve
-// por handle solo mientras esta registrado.
+// por handle solo mientras esta registrado. Tambien los slots densos del
+// registro y la validacion por handle cuando un objeto nuevo ocupa la
+// direccion de uno borrado.
 #include "SceneSerializationTestsDetalle.h"
 #include "../FunshiEngineGL/src/Comandos/GestorComandos.h"
 #include "../FunshiEngineGL/src/Comandos/Objetos/BorrarObjetoComando.h"
 #include "../FunshiEngineGL/src/Comandos/Objetos/CrearObjetoComando.h"
 
 namespace {
+
+// Objeto de prueba que siempre nace en la misma direccion: simula que el
+// asignador entrega a un objeto nuevo la memoria de uno borrado. Solo admite
+// una instancia viva a la vez.
+alignas(64) unsigned char gAlmacenReciclable[16384];
+bool gAlmacenEnUso = false;
+
+class ObjetoReciclable : public SimpleObject {
+public:
+    explicit ObjetoReciclable(const char* nombre) {
+        std::snprintf(inputName, sizeof(inputName), "%s", nombre);
+        addComponent(std::make_unique<Transform>());
+    }
+    static void* operator new(std::size_t tam) {
+        if (tam > sizeof(gAlmacenReciclable) || gAlmacenEnUso) throw std::bad_alloc();
+        gAlmacenEnUso = true;
+        return gAlmacenReciclable;
+    }
+    static void operator delete(void* p) noexcept {
+        if (p == gAlmacenReciclable) gAlmacenEnUso = false;
+    }
+};
+
+std::unique_ptr<GameObject> reciclable(const char* nombre) {
+    return std::unique_ptr<GameObject>(new ObjetoReciclable(nombre));
+}
 
 bool registrado(const SceneRegistry& reg, GameObject* objeto, ObjetoHandle handle) {
     return reg.contains(objeto) && reg.contiene(handle) && reg.resolver(handle) == objeto;
@@ -131,10 +159,108 @@ void identidadAlSacarYRestaurarSubarbol() {
           "el subarbol restaurado queda bajo el padre pedido y conserva su forma");
 }
 
+
+void slotsDensosReutilizados() {
+    SceneRegistry reg;
+    GameObject* raiz = reg.getRoot();
+    CHECK(reg.slotDe(raiz) == 0u && reg.capacidadSlots() == 1u,
+          "la raiz ocupa el primer slot");
+    GameObject* a = reg.createObject(GameObjectFactory::createSimpleObject(raiz, "A"), raiz);
+    GameObject* b = reg.createObject(GameObjectFactory::createSimpleObject(raiz, "B"), raiz);
+    GameObject* c = reg.createObject(GameObjectFactory::createSimpleObject(b, "C"), b);
+    const std::uint32_t sA = reg.slotDe(a);
+    const std::uint32_t sB = reg.slotDe(b);
+    const std::uint32_t sC = reg.slotDe(c);
+    CHECK(reg.capacidadSlots() == 4u && sA != sB && sB != sC && sA != sC &&
+              sA < 4u && sB < 4u && sC < 4u,
+          "cada objeto registrado ocupa un slot propio dentro de la capacidad");
+    CHECK(reg.objetoEnSlot(sB) == b && reg.handleEnSlot(sB) == b->getHandle(),
+          "el slot guarda el objeto y su handle");
+    CHECK(reg.slotDe(nullptr) == SceneRegistry::kSinSlot &&
+              reg.objetoEnSlot(99u) == nullptr && !reg.handleEnSlot(99u).valido(),
+          "un objeto nulo no tiene slot y un slot fuera de rango esta vacio");
+
+    const ObjetoHandle hB = b->getHandle();
+    const ObjetoHandle hC = c->getHandle();
+    auto fuera = reg.takeSubtree(b);
+    CHECK(reg.slotDe(b) == SceneRegistry::kSinSlot &&
+              reg.slotDe(c) == SceneRegistry::kSinSlot &&
+              reg.objetoEnSlot(sB) == nullptr && !reg.handleEnSlot(sB).valido(),
+          "takeSubtree libera los slots del subarbol");
+
+    GameObject* d = reg.createObject(GameObjectFactory::createSimpleObject(raiz, "D"), raiz);
+    GameObject* e = reg.createObject(GameObjectFactory::createSimpleObject(raiz, "E"), raiz);
+    const std::uint32_t sD = reg.slotDe(d);
+    const std::uint32_t sE = reg.slotDe(e);
+    CHECK(reg.capacidadSlots() == 4u &&
+              ((sD == sB && sE == sC) || (sD == sC && sE == sB)),
+          "los objetos nuevos reutilizan los slots libres sin agrandar el vector");
+    CHECK(reg.handleEnSlot(sB) != hB && reg.handleEnSlot(sC) != hC &&
+              reg.resolver(hB) == nullptr && reg.resolver(hC) == nullptr,
+          "el handle del slot reutilizado es otro: los handles viejos no resuelven");
+
+    GameObject* vuelto = reg.restoreSubtree(std::move(fuera), raiz);
+    CHECK(vuelto == b && reg.resolver(hB) == b && reg.resolver(hC) == c,
+          "el subarbol restaurado se resuelve por sus handles de siempre");
+    CHECK(reg.capacidadSlots() == 6u && reg.slotDe(b) >= 4u && reg.slotDe(c) >= 4u &&
+              reg.handleEnSlot(reg.slotDe(b)) == hB && reg.handleEnSlot(reg.slotDe(c)) == hC,
+          "sin slots libres el subarbol restaurado toma slots nuevos con su handle");
+
+    CHECK(reg.deleteObject(a) && reg.slotDe(a) == SceneRegistry::kSinSlot,
+          "borrar un objeto libera su slot");
+    GameObject* f = reg.createObject(GameObjectFactory::createSimpleObject(raiz, "F"), raiz);
+    CHECK(reg.slotDe(f) == sA && reg.capacidadSlots() == 6u,
+          "el slot de un objeto borrado se reutiliza");
+
+    reg.clear();
+    CHECK(reg.capacidadSlots() == 1u && reg.slotDe(reg.getRoot()) == 0u &&
+              reg.resolver(hB) == nullptr,
+          "vaciar la escena reinicia los slots con la raiz nueva");
+}
+
+void slotsAlDeshacerYRehacer() {
+    SceneRegistry reg;
+    EventBus bus;
+    AssetManager assets;
+    EditorController editor(&reg, nullptr, &bus, &assets);
+    GestorComandos& comandos = *editor.getGestorComandos();
+    GameObject* raiz = reg.getRoot();
+    GameObject* a =
+        editor.createGameObject(GameObjectFactory::createSimpleObject(raiz, "A"), raiz);
+    const ObjetoHandle hA = a->getHandle();
+    comandos.ejecutar(std::make_unique<BorrarObjetoComando>(&editor, a, &reg));
+    CHECK(reg.slotDe(a) == SceneRegistry::kSinSlot, "el objeto borrado no tiene slot");
+    comandos.deshacer();
+    const std::uint32_t slot = reg.slotDe(a);
+    CHECK(slot != SceneRegistry::kSinSlot && reg.objetoEnSlot(slot) == a &&
+              reg.handleEnSlot(slot) == hA,
+          "deshacer el borrado vuelve a dar un slot al objeto, con su mismo handle");
+}
+
+// contains valida por direccion: un objeto nuevo en la direccion de uno
+// borrado la pasa. El handle del borrado ya no resuelve.
+void direccionReutilizadaNoPasaPorHandle() {
+    SceneRegistry reg;
+    GameObject* a = reg.createObject(reciclable("A"), nullptr);
+    const ObjetoHandle hA = a->getHandle();
+    CHECK(reg.deleteObject(a), "borra el objeto A");
+    CHECK(!reg.contains(a) && !reg.contiene(hA), "el objeto borrado no esta en la escena");
+    GameObject* b = reg.createObject(reciclable("B"), nullptr);
+    CHECK(b == a, "el objeto nuevo ocupa la direccion del borrado");
+    CHECK(reg.contains(a), "contains acepta la direccion reutilizada");
+    CHECK(!reg.contiene(hA) && reg.resolver(hA) == nullptr,
+          "el handle del objeto borrado no resuelve aunque su direccion este ocupada");
+    CHECK(b->getHandle() != hA && reg.resolver(b->getHandle()) == b,
+          "el objeto nuevo tiene otro handle y se resuelve por el");
+}
+
 }  // namespace
 
 void identidadDeObjetosEnLaEscena() {
     identidadAlBorrarDeshacerYRehacer();
     identidadAlCrearDeshacerYRehacer();
     identidadAlSacarYRestaurarSubarbol();
+    slotsDensosReutilizados();
+    slotsAlDeshacerYRehacer();
+    direccionReutilizadaNoPasaPorHandle();
 }
