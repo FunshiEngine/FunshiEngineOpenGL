@@ -2246,7 +2246,7 @@ Callbacks de los menús Editar y Objeto: deshacer, rehacer, seleccionar todos lo
 
 #### `class SceneObjectTree`
 
-Widget reutilizable que dibuja la jerarquía de la escena dentro de la ventana activa: una fila por `GameObject` con icono, nombre e id, apertura persistente por id, filtro de búsqueda, selección simple, múltiple y por rango, renombrado en línea, menús contextuales, diálogos modales, copiar, cortar y pegar y arrastrar y soltar. Las modificaciones del árbol se aplican mediante comandos deshacibles después del recorrido; se suscribe al `EventBus` para descartar punteros a objetos eliminados.
+Widget reutilizable que dibuja la jerarquía de la escena dentro de la ventana activa: una fila por `GameObject` con icono, nombre e id, apertura persistente por id, filtro de búsqueda, selección simple, múltiple y por rango, renombrado en línea, menús contextuales, diálogos modales, copiar, cortar y pegar y arrastrar y soltar. Las modificaciones del árbol se aplican mediante comandos deshacibles después del recorrido; se suscribe al `EventBus` para descartar punteros a objetos eliminados. El ancla de la selección por rango, el portapapeles y los objetos del diálogo Eliminar se guardan como `ObjetoHandle` y se resuelven en el registro al usarlos.
 
 | Función | Descripción |
 |---|---|
@@ -2274,6 +2274,8 @@ Widget reutilizable que dibuja la jerarquía de la escena dentro de la ventana a
 | `void dibujarDialogosModales()` | Dibuja el diálogo activo: cambiar id (positivo, o 0 para la raíz; con un id que ya usa otro objeto el diálogo sigue abierto y muestra el aviso), renombrar, eliminar uno o varios objetos, vaciar la escena o crear un prefab, y al confirmar aplica el cambio o deja la operación diferida. |
 | `void manejarAtajos()` | Con la ventana enfocada y sin campo activo, guarda la selección sin descendientes en el portapapeles con Ctrl+C o Ctrl+X y, con Ctrl+V, programa pegarla bajo el objeto seleccionado o en la raíz. |
 | `static bool esDescendiente(GameObject * nodo,GameObject * ancestro)` | Devuelve `true` si `ancestro` aparece entre los padres de `nodo`. |
+| `static std::vector<ObjetoHandle> handlesDe(const std::vector<GameObject * > & objetos)` | Devuelve los handles de los objetos no nulos, en el mismo orden. |
+| `std::vector<GameObject * > resolverObjetos(const std::vector<ObjetoHandle> & handles) const` | Devuelve los objetos de la escena con esos handles, en el mismo orden, omitiendo los que ya no están registrados; sin escena enlazada devuelve una lista vacía. |
 | `void prepararFiltro()` | Recorre el árbol una vez por cuadro para anotar los objetos con hijos y, si hay filtro, los visibles (los que coinciden y sus ancestros); marca si no hubo coincidencias. |
 | `ImTextureID iconoDe(GameObject * object) const` | Devuelve el icono del objeto según su componente más representativo, o el icono genérico de objeto si el catálogo no da ninguno. |
 

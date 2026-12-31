@@ -505,7 +505,7 @@ C++-обёртка для скриптов над сетевыми сервис�
 | `const ScriptServices * tablaServicios()` | Возвращает статическую таблицу `ScriptServices` (версия 32), которую движок внедряет в скрипты; почти все её функции обёрнуты `GuardiaHiloScript` и действуют только из главного потока, тогда как функции задач можно вызывать из любого потока. |
 | `void inyectarServiciosScript(AudioEngine * audio,SceneRegistry * escena,InputScripts * input,PhysicsEngine * fisica=nullptr,EditorController * editor=nullptr,EstadoInterfaces * interfaces=nullptr,SistemaParticulas * particulas=nullptr,bool (* fijarCamara)(void * contexto,GameObject * camara)=nullptr,void * contextoCamara=nullptr)` | Подключает сервисы скриптов к подсистемам сцены (аудио, реестр, ввод, физика, редактор, интерфейсы, частицы и callback камеры). При отключении с нулевыми аудио, сценой и вводом останавливает звуки скриптов и снимает экранные эффекты; без сцены отбрасывает запросы объектов и навигационную сетку. |
 | `void inyectarEscenasScript(const ServiciosEscenasScript * servicios)` | Копирует callback сцен, которые будут использовать сервисы скриптов; при `nullptr` отключает их. |
-| `void procesarPeticionesObjetos()` | Применяет в конце кадра накопленные скриптами запросы: вставляет новые объекты (регистрируя их `RigidBody` в физике), добавляет ожидающие компоненты, соблюдая, что коллайдер должен быть один, а тело требует коллайдер, и уничтожает помеченные объекты. Без редактора или сцены отбрасывает все запросы. Новые объекты вставляются в пакетном режиме: плоское представление сцены перестраивается один раз, до применения компонентов и удалений. |
+| `void procesarPeticionesObjetos()` | Применяет в конце кадра накопленные скриптами запросы: вставляет новые объекты (регистрируя их `RigidBody` в физике), добавляет ожидающие компоненты, соблюдая, что коллайдер должен быть один, а тело требует коллайдер, и уничтожает помеченные объекты. Без редактора или сцены отбрасывает все запросы. Новые объекты вставляются в пакетном режиме: плоское представление сцены перестраивается один раз, до применения компонентов и удалений. Родители, целевые объекты и объекты для уничтожения разрешаются по их `ObjetoHandle`: запрос, объект которого был удалён раньше, не применяется, даже если его адрес занял другой объект. |
 | `void esperarGuardadosUsuarioPendientes()` | Блокирует вызывающий поток, пока счётчик выполняющихся асинхронных сохранений не достигнет 0; используется при остановке Play и перед остановкой общего пула. |
 | `bool cierreJuegoSolicitado()` | Возвращает, запросил ли скрипт закрытие игры, не потребляя запрос. |
 | `bool consumirSolicitudCierreJuego()` | Возвращает, был ли запрос на закрытие игры, и удаляет его в той же атомарной операции. |
@@ -654,11 +654,15 @@ C++-обёртка для скриптов над сетевыми сервис�
 
 #### `struct MotorScript::ScriptGameObjectDetalle::AltaPendiente`
 
-Объект, созданный скриптом, который ожидает добавления в сцену в конце кадра: владеет новым `GameObject` и хранит родителя, под которым он будет вставлен (корень, если null).
+Объект, созданный скриптом и ожидающий добавления в сцену в конце кадра: владеет новым `GameObject` и хранит `ObjetoHandle` родителя, под которым он будет вставлен, — объекта сцены или более ранней записи той же очереди; если при обработке handle не разрешается, объект попадает в корень.
 
 #### `struct MotorScript::ScriptGameObjectDetalle::ComponentePendiente`
 
-Компонент, добавленный скриптом, который ожидает применения в конце кадра: целевой `GameObject` и компонент, которым он владеет до этого момента.
+Компонент, добавленный скриптом и ожидающий применения в конце кадра: целевой `GameObject`, его `ObjetoHandle` и компонент, которым он владеет до этого момента. При обработке применяется, только если handle по-прежнему разрешается в тот же объект.
+
+#### `struct MotorScript::ScriptGameObjectDetalle::BajaPendiente`
+
+Объект, помеченный скриптом для уничтожения в конце кадра: его адрес и его `ObjetoHandle`. При обработке удаляется объект, в который разрешается этот handle, если он ещё в сцене.
 
 #### `struct MotorScript::GuardiaHiloScript`
 
@@ -673,6 +677,8 @@ C++-обёртка для скриптов над сетевыми сервис�
 | Функция | Описание |
 |---|---|
 | `const char * nombreDelObjeto(const void * objeto)` | Возвращает имя (`inputName`) указываемого `GameObject` или пустую строку, если указатель нулевой. |
+| `inline ObjetoHandle handleDe(const GameObject * objeto)` | Возвращает `ObjetoHandle` объекта или недопустимый handle, если он нулевой. |
+| `inline bool mismoObjeto(GameObject * guardado,ObjetoHandle handle,const GameObject * objeto)` | Указывает, совпадает ли живой объект `objeto` с тем, что хранит запрос: тот же адрес и тот же handle. |
 | `int serviciosReproducirSonido(const char * ruta,float volumen,bool bucle)` | Воспроизводит аудиофайл `ruta`, разрешённый относительно корня ассетов проекта, если путь относительный, с указанными громкостью и зацикливанием и регистрирует handle среди звуков скриптов. Возвращает handle или -1, если аудиодвижка нет, путь нулевой или воспроизвести не удалось. |
 | `int serviciosReproducirSonidoEn(const char * ruta,float x,float y,float z,float volumen,bool bucle)` | Воспроизводит аудиофайл как пространственный звук в мировой позиции (x, y, z) и регистрирует его handle. Возвращает handle или -1, если аудиодвижка нет, путь нулевой или воспроизвести не удалось. |
 | `int serviciosReproducirSonidoEnConAtenuacion(const char * ruta,float x,float y,float z,float volumen,bool bucle,float distMin,float rolloff,float distMax)` | Воспроизводит аудиофайл как пространственный звук в (x, y, z) с затуханием, настроенным минимальным расстоянием, коэффициентом спада и максимальным расстоянием, и регистрирует его handle. Возвращает handle или -1, если аудиодвижка нет или путь нулевой. |
@@ -854,7 +860,7 @@ C++-обёртка для скриптов над сетевыми сервис�
 
 | Функция | Описание |
 |---|---|
-| `bool estaEnBajasPendientes(const GameObject * objeto)` | Возвращает `true`, если объект находится в списке объектов, помеченных для уничтожения в конце кадра. |
+| `bool estaEnBajasPendientes(const GameObject * objeto)` | Возвращает `true`, если объект находится в списке объектов, помеченных для уничтожения в конце кадра. Сравнивает адрес и handle. |
 
 ### [`Behaviour/ScriptGameObjectServiciosEscenas.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServiciosEscenas.cpp)
 
@@ -900,7 +906,7 @@ C++-обёртка для скриптов над сетевыми сервис�
 | Функция | Описание |
 |---|---|
 | `InterfaceComponent * componenteInterfaz(const void * interfaz)` | Переинтерпретирует непрозрачный хэндл веб-интерфейса как указатель на `InterfaceComponent`. |
-| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | Возвращает `true`, если объект помечен для уничтожения в конце кадра. |
+| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | Возвращает `true`, если объект помечен для уничтожения в конце кадра. Сравнивает адрес и handle. |
 | `template<typename Extractor> decltype(extraer (* static_cast<GameObject * > (nullptr))) buscarInterfazPriorizandoActivo(const char * nombreObjeto,Extractor && extraer)` | Обходит сцену в прямом порядке в поисках объектов с этим именем, не помеченных к уничтожению, и применяет `extraer` к каждому; возвращает первый ненулевой результат активного в иерархии объекта или, если такого нет, первый результат неактивного. Возвращает `nullptr`, если сцены или совпадений нет. |
 | `void sincronizarRigidBodiesSubarbol(GameObject * nodo)` | Рекурсивно обходит объект и его потомков, сообщая каждому `RigidBody`, активен ли его владелец в иерархии. |
 | `GameObject * objetoCanvas(const void * interfaz)` | Интерпретирует непрозрачный handle нативного интерфейса как `GameObject`, у которого есть `Canvas`. |

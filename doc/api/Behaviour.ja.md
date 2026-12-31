@@ -505,7 +505,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 | `const ScriptServices * tablaServicios()` | エンジンがスクリプトに注入する静的テーブル `ScriptServices`（バージョン 32）を返す。ほぼすべての関数は `GuardiaHiloScript` でラップされメインスレッドからのみ動作するが、タスク関連の関数はどのスレッドからでも呼び出せる。 |
 | `void inyectarServiciosScript(AudioEngine * audio,SceneRegistry * escena,InputScripts * input,PhysicsEngine * fisica=nullptr,EditorController * editor=nullptr,EstadoInterfaces * interfaces=nullptr,SistemaParticulas * particulas=nullptr,bool (* fijarCamara)(void * contexto,GameObject * camara)=nullptr,void * contextoCamara=nullptr)` | スクリプトサービスをシーンのサブシステム（オーディオ、レジストリ、入力、物理、エディター、インターフェース、パーティクル、カメラのコールバック）に接続する。オーディオ、シーン、入力を null にして切断すると、スクリプトのサウンドを停止し画面エフェクトを取り除く。シーンがない場合は、オブジェクトの要求とナビゲーショングリッドを破棄する。 |
 | `void inyectarEscenasScript(const ServiciosEscenasScript * servicios)` | スクリプトサービスが使用するシーンのコールバックをコピーする。`nullptr` を渡すと切断する。 |
-| `void procesarPeticionesObjetos()` | スクリプトが蓄積した要求をフレームの終わりに適用する。新しいオブジェクトを挿入し（その `RigidBody` を物理に登録する）、コライダーは 1 つだけでありボディにはコライダーが必要であることを守りながら保留中のコンポーネントを追加し、マークされたオブジェクトを破棄する。エディターまたはシーンがない場合はすべての要求を破棄する。新しいオブジェクトはバッチモードで挿入され、シーンのフラットビューはコンポーネントと削除を適用する前に一度だけ再構築される。 |
+| `void procesarPeticionesObjetos()` | スクリプトが蓄積した要求をフレームの終わりに適用する。新しいオブジェクトを挿入し（その `RigidBody` を物理に登録する）、コライダーは 1 つだけでありボディにはコライダーが必要であることを守りながら保留中のコンポーネントを追加し、マークされたオブジェクトを破棄する。エディターまたはシーンがない場合はすべての要求を破棄する。新しいオブジェクトはバッチモードで挿入され、シーンのフラットビューはコンポーネントと削除を適用する前に一度だけ再構築される。親、対象オブジェクト、破棄するオブジェクトは `ObjetoHandle` で解決される。オブジェクトが先に削除された要求は、別のオブジェクトがそのアドレスを占めていても適用されない。 |
 | `void esperarGuardadosUsuarioPendientes()` | 進行中の非同期保存のカウンターが 0 になるまで、呼び出し元のスレッドをブロックする。Play の停止時と、共有プールを停止する前に使われる。 |
 | `bool cierreJuegoSolicitado()` | スクリプトがゲームの終了を要求したかどうかを、要求を消費せずに返す。 |
 | `bool consumirSolicitudCierreJuego()` | ゲーム終了の要求があったかどうかを返し、同じアトミック操作でそれを消去する。 |
@@ -654,11 +654,15 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 
 #### `struct MotorScript::ScriptGameObjectDetalle::AltaPendiente`
 
-スクリプトが作成し、フレームの終わりにシーンへ追加されるのを待っているオブジェクト。新しい `GameObject` を所有し、挿入先の親（null の場合はルート）を保持する。
+フレームの終わりにシーンへ入るのを待つ、スクリプトが作成したオブジェクト。新しい `GameObject` を所有し、挿入先の親(シーンのオブジェクト、または同じキューの先のエントリ)の `ObjetoHandle` を保持する。処理時に handle が解決できない場合はルートに入る。
 
 #### `struct MotorScript::ScriptGameObjectDetalle::ComponentePendiente`
 
-スクリプトが追加し、フレームの終わりに適用されるのを待っているコンポーネント。対象の `GameObject` と、それまで所有しているコンポーネントを持つ。
+フレームの終わりに適用されるのを待つ、スクリプトが追加したコンポーネント。対象の `GameObject`、その `ObjetoHandle`、それまで所有するコンポーネントを持つ。処理時は handle がまだ同じオブジェクトに解決される場合にのみ適用される。
+
+#### `struct MotorScript::ScriptGameObjectDetalle::BajaPendiente`
+
+スクリプトがフレームの終わりに破棄するようマークしたオブジェクト。アドレスと `ObjetoHandle` を持つ。処理時、その handle が解決するオブジェクトがまだシーンにあれば削除される。
 
 #### `struct MotorScript::GuardiaHiloScript`
 
@@ -673,6 +677,8 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 | 関数 | 説明 |
 |---|---|
 | `const char * nombreDelObjeto(const void * objeto)` | 指す先の `GameObject` の名前（`inputName`）を返す。ポインターが null の場合は空文字列を返す。 |
+| `inline ObjetoHandle handleDe(const GameObject * objeto)` | オブジェクトの `ObjetoHandle` を返す。null の場合は無効な handle を返す。 |
+| `inline bool mismoObjeto(GameObject * guardado,ObjetoHandle handle,const GameObject * objeto)` | 生存中のオブジェクト `objeto` が要求の保持する内容と一致するか、つまりアドレスと handle が同じかどうかを示す。 |
 | `int serviciosReproducirSonido(const char * ruta,float volumen,bool bucle)` | `ruta`（相対パスの場合はプロジェクトの assets のルートに対して解決する）のオーディオファイルを指定された音量とループで再生し、handle をスクリプトのサウンドとして登録する。handle を返し、オーディオエンジンがない場合、パスが null の場合、または再生できなかった場合は -1 を返す。 |
 | `int serviciosReproducirSonidoEn(const char * ruta,float x,float y,float z,float volumen,bool bucle)` | オーディオファイルをワールドの位置 (x, y, z) で空間サウンドとして再生し、その handle を登録する。handle を返し、オーディオエンジンがない場合、パスが null の場合、または再生できなかった場合は -1 を返す。 |
 | `int serviciosReproducirSonidoEnConAtenuacion(const char * ruta,float x,float y,float z,float volumen,bool bucle,float distMin,float rolloff,float distMax)` | 最小距離、減衰係数、最大距離で設定した減衰を伴い、オーディオファイルを (x, y, z) で空間サウンドとして再生し、その handle を登録する。handle を返し、オーディオエンジンがない場合やパスが null の場合は -1 を返す。 |
@@ -854,7 +860,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 
 | 関数 | 説明 |
 |---|---|
-| `bool estaEnBajasPendientes(const GameObject * objeto)` | オブジェクトがフレームの終わりに破棄するようマークされたオブジェクトのリストに含まれる場合は `true` を返す。 |
+| `bool estaEnBajasPendientes(const GameObject * objeto)` | オブジェクトがフレームの終わりに破棄するようマークされたオブジェクトのリストに含まれる場合は `true` を返す。アドレスと handle を比較する。 |
 
 ### [`Behaviour/ScriptGameObjectServiciosEscenas.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServiciosEscenas.cpp)
 
@@ -900,7 +906,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 | 関数 | 説明 |
 |---|---|
 | `InterfaceComponent * componenteInterfaz(const void * interfaz)` | Web インターフェースの不透明なハンドルを `InterfaceComponent` へのポインターとして再解釈する。 |
-| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | オブジェクトがフレームの終わりに破棄するようマークされている場合は `true` を返す。 |
+| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | オブジェクトがフレームの終わりに破棄するようマークされている場合は `true` を返す。アドレスと handle を比較する。 |
 | `template<typename Extractor> decltype(extraer (* static_cast<GameObject * > (nullptr))) buscarInterfazPriorizandoActivo(const char * nombreObjeto,Extractor && extraer)` | シーンを前順で走査して、破棄対象としてマークされていないその名前のオブジェクトを探し、それぞれに `extraer` を適用する。階層内でアクティブなオブジェクトの最初の null でない結果を返し、ない場合は非アクティブなオブジェクトの最初の結果を返す。シーンがない場合、または一致がない場合は `nullptr` を返す。 |
 | `void sincronizarRigidBodiesSubarbol(GameObject * nodo)` | オブジェクトとその子を再帰的に走査し、各 `RigidBody` にその所有者が階層内でアクティブかどうかを伝える。 |
 | `GameObject * objetoCanvas(const void * interfaz)` | ネイティブインターフェースの不透明なハンドルを、`Canvas` を持つ `GameObject` として再解釈する。 |

@@ -38,7 +38,7 @@ Szene der Engine, die vom Editor und vom exportierten Spiel (ohne `GUIManager`) 
 | `bool llevarObjetoAEscena(GameObject * objeto)` | Markiert das Objekt für die Übertragung in die nächste Szene. Gibt `false` außerhalb des Play-Modus zurück, wenn es die Wurzel ist oder nicht zur Szene gehört. |
 | `bool mantenerObjetoEntreEscenas(GameObject * objeto,bool mantener)` | Fügt das Objekt der Liste der szenenübergreifend persistenten Objekte hinzu oder entfernt es daraus; beim Entfernen wird es auch aus den eindeutig persistenten Objekten genommen. Gibt `false` außerhalb des Play-Modus zurück, wenn es die Wurzel ist oder nicht zur Szene gehört. |
 | `bool mantenerObjetoUnicoEntreEscenas(GameObject * objeto,const std::string & clave,bool reemplazarCopiasPorNombre=false)` | Registriert das Objekt als eindeutig persistent mit dem angegebenen Schlüssel. Ist bereits ein anderes lebendes Objekt mit diesem Schlüssel vorhanden, wird dieses deaktiviert, seine Zerstörung angefordert und `false` zurückgegeben; `false` wird auch außerhalb des Play-Modus, bei leerem Schlüssel oder ungültigem Objekt zurückgegeben. |
-| `bool esObjetoPersistente(const GameObject * objeto) const` | Gibt an, ob das Objekt während des Play-Modus als szenenübergreifend persistent markiert ist. |
+| `bool esObjetoPersistente(const GameObject * objeto) const` | Gibt an, ob das Objekt während des Play-Modus als szenenübergreifend persistent markiert ist: Eine Markierung speichert diese Adresse, und ihr Handle löst sich noch zu ihr auf. Der übergebene Zeiger wird nicht dereferenziert. |
 | `void pintarPanelSceneView()` | Zeichnet das Fenster des Szenen-Panels des Editors mit der Steuerleiste, der Render-Textur (oder dem Rahmen des Telefonsimulators) und dem Statistik-Overlay und speichert sein Rechteck sowie, ob sich die Maus darüber befindet. Zeichnet nichts im Spielmodus oder bei ausgeblendeter GUI. |
 | `void pintarViewportsGUI()` | Zeichnet für jede Kameravorschau ein Fenster mit ihrer vertikal gespiegelten Textur und akzeptiert das Ablegen von Dateien darauf, um das entsprechende Objekt zu erstellen. |
 | `void pintarInterfacesJuego()` | Zeichnet im Play-Modus den Rahmen des Telefonsimulators, wenn er aktiv ist, und das Web-HUD der Spieloberfläche, das Eingaben erhält, wenn ImGui die Maus nicht erfasst. |
@@ -167,9 +167,13 @@ Szene der Engine, die vom Editor und vom exportierten Spiel (ohne `GUIManager`) 
 | `const std::vector<ScriptRuntime::ResultadoCarga> & resultadosCarga() const` | Gibt die Ladeergebnisse jedes Skripts zurück. |
 | `void descargarScripts()` | Entlädt alle Skripte der Szene. |
 
+#### `struct GameScene::ObjetoRetenido`
+
+Über Frames hinweg markiertes Objekt, das in die nächste Szene mitgenommen oder szenenübergreifend behalten wird: seine Adresse und sein `ObjetoHandle`. Es bleibt nur gültig, solange die Registry dieses Handle zur selben Adresse auflöst.
+
 #### `struct GameScene::PersistenteUnico`
 
-Eintrag eines eindeutigen, szenenübergreifend persistenten Objekts: Schlüssel, Objekt, ID der Ursprungsszene, ursprüngliche ID und ursprünglicher Name und ob die Kopien mit demselben Namen in der Zielszene gelöscht werden sollen.
+Eintrag eines eindeutigen, szenenübergreifend persistenten Objekts: Schlüssel, Objekt, ID der Ursprungsszene, ursprüngliche ID und ursprünglicher Name und ob die Kopien mit demselben Namen in der Zielszene gelöscht werden sollen. Das Objekt wird mit seinem `ObjetoHandle` gespeichert und zählt, solange die Registry dieses Handle zur selben Adresse auflöst.
 
 ### [`Scenes/GameSceneEscenasJuego.cpp`](../../FunshiEngineGL/src/Scenes/GameSceneEscenasJuego.cpp)
 
@@ -183,6 +187,7 @@ Aus der ausgehenden Szene entnommener Objektteilbaum mit dem Besitz seiner Objek
 |---|---|
 | `bool archivosEscenaExisten(const CatalogoEscenasJuego::Escena & escena)` | Gibt an, ob die Indexdatei der Szene existiert. |
 | `bool esDescendienteDeAlguno(const GameObject * candidato,const std::unordered_set<const GameObject * > & conjunto)` | Gibt an, ob ein Vorfahre des Objekts zur Menge gehört. |
+| `bool esElMismo(GameObject * objeto,ObjetoHandle handle,const GameObject * vivo)` | Gibt an, ob die gespeicherte Instanz (Adresse und Handle) das lebende Objekt `vivo` ist: gleiche Adresse und gleiches Handle. |
 | `void quitarRigidBodiesDeSubarbol(GameObject * raiz,PhysicsEngine * fisica)` | Entfernt die Rigid Bodies des Objekts und aller seiner Nachkommen aus der Physik. |
 | `void refrescarRigidBodiesDeSubarbol(GameObject * raiz,EditorController * editor)` | Registriert die Rigid Bodies des Objekts und aller seiner Nachkommen erneut in der Physik. |
 | `bool subarbolContiene(const GameObject * raiz,const GameObject * buscado)` | Gibt an, ob `buscado` die Wurzel des Teilbaums oder einer ihrer Nachfahren ist. |
@@ -1063,9 +1068,11 @@ Kameraverwaltung der Szene: ermittelt die aktive Spielkamera (die angeforderte, 
 | Funktion | Beschreibung |
 |---|---|
 | `void asegurarCamaraEdicion(DimensionProyecto dimension)` | Erzeugt die Bearbeitungskamera, falls sie noch nicht existiert: ein `SimpleObject` namens `CamaraEdicion` mit `Transform` an der Anfangsposition entsprechend der Dimension und einem `CameraComponent` (orthografisch in 2D), das nicht zum Szenenregister hinzugefügt wird. |
+| `void fijarCamaraSolicitada(GameObject * object)` | Speichert das Objekt zusammen mit seinem `ObjetoHandle` als angeforderte Kamera; `nullptr` hebt die Anforderung auf. |
+| `bool camaraSolicitadaVigente() const` | Gibt an, ob eine Kamera angefordert ist und die Registry ihr Handle noch zur selben Adresse auflöst; ein gelöschtes Objekt zählt nicht mehr, auch wenn ein anderes seine Adresse belegt. |
 | `GestorCamarasEscena(SceneRegistry * registry,EditorController * editor)` | Speichert die Zeiger auf das Szenenregister und den Editor-Controller. |
 | `~GestorCamarasEscena()` | Standarddestruktor: gibt die eigene Bearbeitungskamera frei. |
-| `CameraComponent * getActiveCamera(DimensionProyecto dimension)` | Gibt die aktive Kamera des Spiels zurück: die angeforderte, sofern sie noch in der Szene ist, andernfalls die erste mit `CameraComponent`, und ist keine vorhanden, wird über den Editor ein Objekt `CamaraPrincipal` mit Kamera an der Anfangsposition erstellt (orthografisch in 2D). Gibt `nullptr` zurück, wenn keine Registry und keine Möglichkeit zur Erstellung vorhanden ist. |
+| `CameraComponent * getActiveCamera(DimensionProyecto dimension)` | Gibt die aktive Kamera des Spiels zurück: die angeforderte, sofern sie noch in der Szene ist, andernfalls die erste mit `CameraComponent`, und ist keine vorhanden, wird über den Editor ein Objekt `CamaraPrincipal` mit Kamera an der Anfangsposition erstellt (orthografisch in 2D). Gibt `nullptr` zurück, wenn keine Registry und keine Möglichkeit zur Erstellung vorhanden ist. Die angeforderte Kamera wird per Handle geprüft. |
 | `GameObject * getActiveCameraObject() const` | Gibt das Objekt der beim letzten Aufruf von `getActiveCamera` aufgelösten aktiven Kamera zurück. |
 | `GameObject * getRequestedActiveCamera() const` | Gibt das Objekt der als aktiv angeforderten Kamera zurück oder `nullptr`. |
 | `void limpiarSiEsSolicitada(const GameObject * objeto)` | Setzt die angeforderte Kamera zurück, wenn sie mit `objeto` übereinstimmt. |
@@ -1208,14 +1215,15 @@ Strukturelle Registry der Szene. `SceneRegistry` besitzt alle `GameObject`, häl
 
 #### `class SceneRegistry`
 
-Besitzer aller `GameObject` einer Szene: speichert sie als `std::unique_ptr` und hält die Hierarchie in einem `ArbolEnlazado`, eine lineare, nur nach Mutationen neu aufgebaute Preorder-Ansicht und Indizes nach Handle, ID, Position im Baum und Tag. Verwendet durch Löschungen freigegebene IDs wieder und stellt nur nicht besitzende Zeiger bereit.
+Besitzer aller `GameObject` einer Szene: speichert sie als `std::unique_ptr` und hält die Hierarchie in einem `ArbolEnlazado`, eine lineare, nur nach Mutationen neu aufgebaute Preorder-Ansicht und Indizes nach Handle, ID, Position im Baum und Tag. Verwendet durch Löschungen freigegebene IDs wieder und stellt nur nicht besitzende Zeiger bereit. Weist jedem registrierten Objekt einen dichten Slot zu, einen Index in einem Vektor, der das Objekt und sein `ObjetoHandle` speichert: Der Slot wird frei, wenn das Objekt die Szene verlässt, und vom nächsten registrierten Objekt übernommen; da sich ein Handle nie wiederholt, dient es als Generation des Slots.
 
 | Funktion | Beschreibung |
 |---|---|
 | `void createDefaultRoot()` | Erstellt die Standardwurzel: ein `ObjetoEscena` mit ID 0, ohne Elternobjekt, als Wurzel des Baums, und registriert seine Indizes. |
 | `void refreshTransformOrigins(Position<GameObject * > * parent)` | Durchläuft rekursiv die Kinder von `parent` im Baum und setzt bei jedem Objekt seine Elternentität. |
-| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | Registriert das Objekt in den Indizes nach Handle, Position und ID, aktualisiert die höchste gesehene ID und erhöht die Strukturrevision. Verwendet bereits ein anderes registriertes Objekt die ID, wird vermerkt, dass es wiederholte IDs gibt (die Markierung löschen `clear` und `replaceRoot`). |
-| `void desregistrarIndicesObjeto(GameObject * obj)` | Entfernt das Objekt aus den Indizes nach Handle, Position und ID (letzteres nur, wenn der ID-Eintrag auf es verweist) und erhöht die strukturelle Revision. |
+| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | Registriert das Objekt in den Indizes nach Position und ID, weist ihm einen Slot (den zuletzt freigegebenen oder einen neuen am Ende) mit seinem Handle zu, aktualisiert die höchste gesehene ID und erhöht die Strukturrevision. Verwendet bereits ein anderes registriertes Objekt die ID, wird vermerkt, dass es wiederholte IDs gibt (die Markierung löschen `clear` und `replaceRoot`). |
+| `void desregistrarIndicesObjeto(GameObject * obj)` | Entfernt das Objekt aus den Indizes nach Position und ID (den ID-Eintrag nur, wenn er auf das Objekt zeigt), gibt seinen Slot zur Wiederverwendung frei und erhöht die Strukturrevision. |
+| `void vaciarIndices()` | Leert die Slots, die Liste freier Slots und die Indizes nach Handle, Position, ID und Tag. |
 | `void asegurarIndiceEtiquetas() const` | Baut den Objektindex nach Tag neu auf, wenn sich die Strukturrevision oder die globale Tag-Revision von `GameObject` geändert hat, wobei die lineare Ansicht durchlaufen wird, wenn sie aktuell ist, andernfalls die besessenen Objekte. |
 | `SceneRegistry()` | Konstruktor: erzeugt die Standardwurzel. |
 | `~SceneRegistry()` | Leert die lineare Ansicht, löscht den Baum, leert die Indizes und zerstört alle besessenen Objekte. |
@@ -1225,9 +1233,13 @@ Besitzer aller `GameObject` einer Szene: speichert sie als `std::unique_ptr` und
 | `void iniciarCargaLote()` | Wechselt durch Erhöhen eines Zählers in den Stapelladen-Modus; solange er aktiv ist, bauen Einfügungen die lineare Ansicht nicht neu auf. |
 | `void finalizarCargaLote()` | Verringert den Batch-Ladezähler und baut beim Erreichen von null die lineare Ansicht neu auf, falls sie veraltet ist. |
 | `GameObject * getRoot() const` | Gibt das Wurzelobjekt des Baums zurück oder `nullptr`, wenn der Baum leer ist. |
-| `bool contains(GameObject * object) const` | Gibt an, ob das Objekt im Szenenbaum registriert ist. |
-| `GameObject * resolver(ObjetoHandle handle) const` | Gibt das einem gültigen Handle zugeordnete Objekt zurück oder `nullptr`, wenn das Handle ungültig oder nicht registriert ist. |
+| `bool contains(GameObject * object) const` | Gibt an, ob an dieser Adresse ein Objekt registriert ist. Ein neues Objekt an der Adresse eines gelöschten besteht die Prüfung ebenfalls: Wer einen Zeiger über Frames hinweg speichert, prüft ihn per Handle mit `contiene` oder `resolver`. |
+| `GameObject * resolver(ObjetoHandle handle) const` | Gibt das mit diesem Handle registrierte Objekt in O(1) zurück, indem es seinen Slot sucht und das gespeicherte Handle vergleicht, oder `nullptr`, wenn das Handle ungültig oder nicht registriert ist. |
 | `bool contiene(ObjetoHandle handle) const` | Gibt an, ob das Handle einem registrierten Objekt entspricht. |
+| `std::uint32_t slotDe(const GameObject * object) const` | Gibt den Slot des Objekts in [0, `capacidadSlots()`) zurück oder `kSinSlot`, wenn es null oder nicht registriert ist. |
+| `GameObject * objetoEnSlot(std::uint32_t slot) const` | Gibt das Objekt zurück, das den Slot belegt, oder `nullptr`, wenn er frei oder außerhalb des Bereichs ist. |
+| `ObjetoHandle handleEnSlot(std::uint32_t slot) const` | Gibt das Handle des Objekts zurück, das den Slot belegt, oder ein ungültiges Handle, wenn er frei oder außerhalb des Bereichs ist. |
+| `std::size_t capacidadSlots() const` | Gibt die Anzahl der Slots zurück, belegt und frei: eine obere Schranke jedes Slots plus eins, um parallele Strukturen pro Objekt zu dimensionieren. |
 | `GameObject * createObject(std::unique_ptr<GameObject> object,GameObject * parent=nullptr)` | Übernimmt den Besitz des Objekts und fügt es als Kind von `parent` (oder der Wurzel) ein; ist der Baum leer, wird es zur Wurzel. Vergibt eine freie ID, wenn das Objekt die ID 0 hat, oder entfernt seine ID aus den freien IDs, und gibt den nicht besitzenden Zeiger zurück oder `nullptr`, wenn das Objekt null ist oder das Elternobjekt nicht registriert ist. |
 | `int siguienteIdDisponible() const` | Gibt, ohne sie zu reservieren, die kleinste freigegebene ID zurück oder, falls keine vorhanden ist, die nächste unbenutzte ID ab der höchsten gesehenen (mindestens 1). |
 | `int reservarSiguienteId()` | Entnimmt und gibt die kleinste freigegebene ID zurück oder, falls keine vorhanden ist, die nächste verfügbare ID, wobei die höchste gesehene ID aktualisiert wird. |
@@ -1236,12 +1248,16 @@ Besitzer aller `GameObject` einer Szene: speichert sie als `std::unique_ptr` und
 | `bool deleteObject(GameObject * object)` | Löscht das Objekt und seinen vollständigen Teilbaum und gibt deren IDs frei; ist es die Wurzel, wird die Szene geleert. Gibt `false` zurück, wenn das Objekt nicht registriert ist. |
 | `bool deleteObjectByID(int id)` | Löscht das Objekt mit der angegebenen ID und seinen Teilbaum. Gibt `false` zurück, wenn es nicht existiert. |
 | `bool reparent(GameObject * object,GameObject * parent,bool preservarPoseMundial=true)` | Verschiebt das Objekt, sodass es ein Kind von `parent` wird; standardmäßig wird seine lokale Transformation neu geschrieben, um die Weltpose beizubehalten. Wird das Objekt verschoben, erhöht sich die Strukturrevision, sodass der Tag-Index der neuen Preorder folgt. Gibt `false` zurück, wenn eines nicht registriert ist, beide dasselbe Objekt sind, das Objekt die Wurzel ist oder `parent` ein Nachfahre des Objekts ist. |
-| `void clear()` | Leert die Szene: entfernt den Baum, die Ansicht, die Indizes, die freigegebenen IDs und alle Objekte und erstellt eine neue Standardwurzel. |
+| `void clear()` | Leert die Szene: entfernt den Baum, die Ansicht, die Indizes, die freigegebenen IDs und alle Objekte und erstellt eine neue Standardwurzel. Die Slots beginnen mit der neuen Wurzel von vorn. |
 | `GameObject * getObjectByID(int id) const` | Gibt das Objekt mit der angegebenen ID über den ID-Index zurück und, falls es dort nicht steht, durch Durchlaufen der besessenen Objekte; gibt `nullptr` zurück, wenn es nicht existiert. |
 | `bool indicePorIdCoincideConVista() const` | Gibt `true` zurück, wenn die lineare Ansicht aktuell ist und keine ID wiederholt vorkommt; dann ist das von `getObjectByID` zurückgegebene Objekt das erste der Ansicht mit dieser ID oder die Wurzel, die die Ansicht nicht enthält. |
 | `const std::vector<GameObject * > & obtenerObjetosPorEtiqueta(const std::string & etiqueta) const` | Gibt die Liste der Objekte mit dem angegebenen Tag zurück und baut den Tag-Index nur dann neu auf, wenn sich die Struktur oder ein Tag geändert hat; gibt eine leere Liste zurück, wenn es keine Treffer gibt. |
-| `std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject * object)` | Trennt das Objekt und seinen Teilbaum vom Baum, entfernt sie aus den Indizes, gibt ihre IDs frei und gibt ihre `std::unique_ptr` in Preorder zurück (Elternobjekt vor Kindern). Gibt einen leeren Vektor zurück, wenn das Objekt null ist, die Wurzel ist oder nicht registriert ist. |
-| `GameObject * restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,GameObject * parent)` | Fügt mit `takeSubtree` extrahierte Objekte unter `parent` (oder der Wurzel) wieder ein, wobei die internen Eltern-Kind-Beziehungen des Stapels erhalten bleiben und bereits verwendete IDs neu vergeben werden. Gibt das erste wiederhergestellte Objekt zurück oder `nullptr`, wenn der Stapel leer ist oder das Elternobjekt nicht registriert ist. |
+| `std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject * object)` | Trennt das Objekt und seinen Teilbaum vom Baum, entfernt sie aus den Indizes, gibt ihre IDs frei und gibt ihre `std::unique_ptr` in Preorder zurück (Elternobjekt vor Kindern). Gibt einen leeren Vektor zurück, wenn das Objekt null ist, die Wurzel ist oder nicht registriert ist. Die entnommenen Objekte behalten ihr Handle, und ihre Slots werden frei. |
+| `GameObject * restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,GameObject * parent)` | Fügt mit `takeSubtree` extrahierte Objekte unter `parent` (oder der Wurzel) wieder ein, wobei die internen Eltern-Kind-Beziehungen des Stapels erhalten bleiben und bereits verwendete IDs neu vergeben werden. Gibt das erste wiederhergestellte Objekt zurück oder `nullptr`, wenn der Stapel leer ist oder das Elternobjekt nicht registriert ist. Jedes wiederhergestellte Objekt behält sein Handle und belegt einen freien oder einen neuen Slot. |
+
+#### `struct SceneRegistry::SlotObjeto`
+
+Dichter Slot der Registry: das `GameObject`, das ihn belegt, und sein `ObjetoHandle`; ein freier Slot hat ein Null-Objekt und ein ungültiges Handle.
 
 ### [`Scenes/Registro/SiembraEscena.h`](../../FunshiEngineGL/src/Scenes/Registro/SiembraEscena.h)
 

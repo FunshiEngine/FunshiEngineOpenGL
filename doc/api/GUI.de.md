@@ -2246,7 +2246,7 @@ Callbacks der Menüs Bearbeiten und Objekt: Rückgängig, Wiederholen, alle Obje
 
 #### `class SceneObjectTree`
 
-Wiederverwendbares Widget, das die Szenenhierarchie innerhalb des aktiven Fensters zeichnet: eine Zeile pro `GameObject` mit Symbol, Name und ID, persistentem Aufklappzustand pro ID, Suchfilter, Einfach-, Mehrfach- und Bereichsauswahl, Inline-Umbenennung, Kontextmenüs, modalen Dialogen, Kopieren, Ausschneiden und Einfügen sowie Drag-and-drop. Änderungen am Baum werden nach dem Durchlauf über rückgängig machbare Befehle angewendet; abonniert den `EventBus`, um Zeiger auf gelöschte Objekte zu verwerfen.
+Wiederverwendbares Widget, das die Szenenhierarchie innerhalb des aktiven Fensters zeichnet: eine Zeile pro `GameObject` mit Symbol, Name und ID, persistentem Aufklappzustand pro ID, Suchfilter, Einfach-, Mehrfach- und Bereichsauswahl, Inline-Umbenennung, Kontextmenüs, modalen Dialogen, Kopieren, Ausschneiden und Einfügen sowie Drag-and-drop. Änderungen am Baum werden nach dem Durchlauf über rückgängig machbare Befehle angewendet; abonniert den `EventBus`, um Zeiger auf gelöschte Objekte zu verwerfen. Der Anker der Bereichsauswahl, die Zwischenablage und die Objekte des Löschdialogs werden als `ObjetoHandle` gespeichert und bei der Verwendung in der Registry aufgelöst.
 
 | Funktion | Beschreibung |
 |---|---|
@@ -2274,6 +2274,8 @@ Wiederverwendbares Widget, das die Szenenhierarchie innerhalb des aktiven Fenste
 | `void dibujarDialogosModales()` | Zeichnet den aktiven Dialog: ID ändern (positiv oder 0 für die Wurzel; bei einer ID, die bereits ein anderes Objekt verwendet, bleibt der Dialog offen und zeigt den Hinweis), umbenennen, ein oder mehrere Objekte löschen, die Szene leeren oder ein Prefab erstellen, und wendet bei Bestätigung die Änderung an oder belässt die Operation verzögert. |
 | `void manejarAtajos()` | Bei fokussiertem Fenster und ohne aktives Feld wird die Auswahl ohne Nachkommen mit Strg+C oder Strg+X in der Zwischenablage gespeichert und mit Strg+V das Einfügen unter dem ausgewählten Objekt oder in der Wurzel eingeplant. |
 | `static bool esDescendiente(GameObject * nodo,GameObject * ancestro)` | Gibt `true` zurück, wenn `ancestro` unter den Eltern von `nodo` vorkommt. |
+| `static std::vector<ObjetoHandle> handlesDe(const std::vector<GameObject * > & objetos)` | Gibt die Handles der Nicht-Null-Objekte in derselben Reihenfolge zurück. |
+| `std::vector<GameObject * > resolverObjetos(const std::vector<ObjetoHandle> & handles) const` | Gibt die Szenenobjekte mit diesen Handles in derselben Reihenfolge zurück und lässt nicht mehr registrierte aus; ohne gebundene Szene gibt es eine leere Liste zurück. |
 | `void prepararFiltro()` | Durchläuft den Baum einmal pro Frame, um die Objekte mit Kindern und, wenn ein Filter vorhanden ist, die sichtbaren (die übereinstimmenden und ihre Vorfahren) zu vermerken; markiert, ob es keine Treffer gab. |
 | `ImTextureID iconoDe(GameObject * object) const` | Gibt das Symbol des Objekts entsprechend seiner repräsentativsten Komponente zurück oder das generische Objektsymbol, wenn der Katalog keines liefert. |
 

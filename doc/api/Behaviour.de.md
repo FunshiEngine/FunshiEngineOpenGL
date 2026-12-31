@@ -505,7 +505,7 @@ Gemeinsamer Zustand des Ladebildschirms zwischen Skripten, `GameScene` und der H
 | `const ScriptServices * tablaServicios()` | Gibt die statische Tabelle `ScriptServices` (Version 32) zurück, die die Engine in die Skripte injiziert; fast alle ihre Funktionen sind von `GuardiaHiloScript` umhüllt und wirken nur aus dem Hauptthread, während die Aufgabenfunktionen von jedem Thread aus aufgerufen werden können. |
 | `void inyectarServiciosScript(AudioEngine * audio,SceneRegistry * escena,InputScripts * input,PhysicsEngine * fisica=nullptr,EditorController * editor=nullptr,EstadoInterfaces * interfaces=nullptr,SistemaParticulas * particulas=nullptr,bool (* fijarCamara)(void * contexto,GameObject * camara)=nullptr,void * contextoCamara=nullptr)` | Verbindet die Skriptdienste mit den Subsystemen der Szene (Audio, Register, Eingabe, Physik, Editor, Oberflächen, Partikel und Kamera-Callback). Beim Trennen mit null Audio, Szene und Eingabe werden die Skriptsounds angehalten und die Bildschirmeffekte entfernt; ohne Szene werden die Objektanforderungen und das Navigationsraster verworfen. |
 | `void inyectarEscenasScript(const ServiciosEscenasScript * servicios)` | Kopiert die Szenen-Callbacks, die die Skriptdienste verwenden werden; mit `nullptr` werden sie getrennt. |
-| `void procesarPeticionesObjetos()` | Wendet am Ende des Frames die von den Skripten gesammelten Anforderungen an: fügt die neuen Objekte ein (und registriert ihren `RigidBody` in der Physik), fügt die ausstehenden Komponenten hinzu, wobei gilt, dass es nur einen Collider geben darf und der Körper einen Collider erfordert, und zerstört die markierten Objekte. Ohne Editor oder Szene werden alle Anforderungen verworfen. Neue Objekte werden im Stapelmodus eingefügt: Die flache Ansicht der Szene wird nur einmal neu aufgebaut, bevor Komponenten und Löschungen angewendet werden. |
+| `void procesarPeticionesObjetos()` | Wendet am Ende des Frames die von den Skripten gesammelten Anforderungen an: fügt die neuen Objekte ein (und registriert ihren `RigidBody` in der Physik), fügt die ausstehenden Komponenten hinzu, wobei gilt, dass es nur einen Collider geben darf und der Körper einen Collider erfordert, und zerstört die markierten Objekte. Ohne Editor oder Szene werden alle Anforderungen verworfen. Neue Objekte werden im Stapelmodus eingefügt: Die flache Ansicht der Szene wird nur einmal neu aufgebaut, bevor Komponenten und Löschungen angewendet werden. Eltern, Zielobjekte und zu zerstörende Objekte werden über ihr `ObjetoHandle` aufgelöst: Eine Anforderung, deren Objekt vorher gelöscht wurde, wird nicht angewendet, auch wenn ein anderes Objekt seine Adresse belegt. |
 | `void esperarGuardadosUsuarioPendientes()` | Blockiert den aufrufenden Thread, bis der Zähler laufender asynchroner Speichervorgänge 0 erreicht; wird beim Anhalten von Play und vor dem Herunterfahren des gemeinsamen Pools verwendet. |
 | `bool cierreJuegoSolicitado()` | Gibt zurück, ob ein Skript das Beenden des Spiels angefordert hat, ohne die Anforderung zu verbrauchen. |
 | `bool consumirSolicitudCierreJuego()` | Gibt zurück, ob eine Anforderung zum Beenden des Spiels vorlag, und löscht sie in derselben atomaren Operation. |
@@ -654,11 +654,15 @@ Gemeinsamer Zustand des Ladebildschirms zwischen Skripten, `GameScene` und der H
 
 #### `struct MotorScript::ScriptGameObjectDetalle::AltaPendiente`
 
-Von einem Skript erzeugtes Objekt, das darauf wartet, am Ende des Frames in die Szene aufgenommen zu werden: besitzt das neue `GameObject` und speichert den Elternknoten, unter dem es eingefügt wird (Wurzel, falls null).
+Von einem Skript erzeugtes Objekt, das am Ende des Frames in die Szene eingefügt wird: besitzt das neue `GameObject` und speichert das `ObjetoHandle` des Elternobjekts, unter dem es eingefügt wird, ein Szenenobjekt oder ein früherer Eintrag derselben Warteschlange; löst sich das Handle bei der Verarbeitung nicht auf, kommt es unter die Wurzel.
 
 #### `struct MotorScript::ScriptGameObjectDetalle::ComponentePendiente`
 
-Von einem Skript hinzugefügte Komponente, die darauf wartet, am Ende des Frames angewendet zu werden: das Ziel-`GameObject` und die Komponente, die es bis dahin besitzt.
+Von einem Skript hinzugefügte Komponente, die am Ende des Frames angewendet wird: das Ziel-`GameObject`, sein `ObjetoHandle` und die Komponente, die es bis dahin besitzt. Bei der Verarbeitung wird sie nur angewendet, wenn sich das Handle noch zum selben Objekt auflöst.
+
+#### `struct MotorScript::ScriptGameObjectDetalle::BajaPendiente`
+
+Objekt, das ein Skript zur Zerstörung am Ende des Frames markiert hat: seine Adresse und sein `ObjetoHandle`. Bei der Verarbeitung wird das Objekt gelöscht, zu dem sich dieses Handle auflöst, sofern es noch in der Szene ist.
 
 #### `struct MotorScript::GuardiaHiloScript`
 
@@ -673,6 +677,8 @@ Template-Wrapper für eine Funktion der Skripttabellen: sein `llamar` ruft sie n
 | Funktion | Beschreibung |
 |---|---|
 | `const char * nombreDelObjeto(const void * objeto)` | Gibt den Namen (`inputName`) des referenzierten `GameObject` zurück oder eine leere Zeichenkette, wenn der Zeiger null ist. |
+| `inline ObjetoHandle handleDe(const GameObject * objeto)` | Gibt das `ObjetoHandle` des Objekts zurück oder ein ungültiges Handle, wenn es null ist. |
+| `inline bool mismoObjeto(GameObject * guardado,ObjetoHandle handle,const GameObject * objeto)` | Gibt an, ob das lebende Objekt `objeto` dem entspricht, was eine Anforderung speichert: gleiche Adresse und gleiches Handle. |
 | `int serviciosReproducirSonido(const char * ruta,float volumen,bool bucle)` | Spielt die Audiodatei von `ruta`, die gegen die Asset-Wurzel des Projekts aufgelöst wird, wenn sie relativ ist, mit der angegebenen Lautstärke und Schleife ab und registriert das Handle unter den Skript-Sounds. Gibt das Handle zurück oder -1, wenn keine Audio-Engine vorhanden ist, der Pfad null ist oder sie nicht abgespielt werden konnte. |
 | `int serviciosReproducirSonidoEn(const char * ruta,float x,float y,float z,float volumen,bool bucle)` | Spielt die Audiodatei als räumlichen Sound an der Weltposition (x, y, z) ab und registriert ihr Handle. Gibt das Handle zurück oder -1, wenn keine Audio-Engine vorhanden ist, der Pfad null ist oder sie nicht abgespielt werden konnte. |
 | `int serviciosReproducirSonidoEnConAtenuacion(const char * ruta,float x,float y,float z,float volumen,bool bucle,float distMin,float rolloff,float distMax)` | Spielt die Audiodatei als räumlichen Sound bei (x, y, z) mit einer über Mindestdistanz, Abfallfaktor und Maximaldistanz konfigurierten Abschwächung ab und registriert ihr Handle. Gibt das Handle zurück oder -1, wenn keine Audio-Engine vorhanden ist oder der Pfad null ist. |
@@ -854,7 +860,7 @@ Template-Wrapper für eine Funktion der Skripttabellen: sein `llamar` ruft sie n
 
 | Funktion | Beschreibung |
 |---|---|
-| `bool estaEnBajasPendientes(const GameObject * objeto)` | Gibt `true` zurück, wenn das Objekt in der Liste der Objekte steht, die am Ende des Frames zerstört werden sollen. |
+| `bool estaEnBajasPendientes(const GameObject * objeto)` | Gibt `true` zurück, wenn das Objekt in der Liste der Objekte steht, die am Ende des Frames zerstört werden sollen. Vergleicht Adresse und Handle. |
 
 ### [`Behaviour/ScriptGameObjectServiciosEscenas.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServiciosEscenas.cpp)
 
@@ -900,7 +906,7 @@ Gemeinsamer Zustand eines asynchronen Speichervorgangs im Benutzerordner: besitz
 | Funktion | Beschreibung |
 |---|---|
 | `InterfaceComponent * componenteInterfaz(const void * interfaz)` | Interpretiert das opake Handle der Weboberfläche als Zeiger auf `InterfaceComponent`. |
-| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | Gibt `true` zurück, wenn das Objekt zur Zerstörung am Ende des Frames markiert ist. |
+| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | Gibt `true` zurück, wenn das Objekt zur Zerstörung am Ende des Frames markiert ist. Vergleicht Adresse und Handle. |
 | `template<typename Extractor> decltype(extraer (* static_cast<GameObject * > (nullptr))) buscarInterfazPriorizandoActivo(const char * nombreObjeto,Extractor && extraer)` | Durchläuft die Szene in Preorder auf der Suche nach nicht zur Zerstörung markierten Objekten mit diesem Namen und wendet `extraer` auf jedes an; gibt das erste nicht-null Ergebnis eines in der Hierarchie aktiven Objekts zurück oder, falls keines vorhanden ist, das erste eines inaktiven. Gibt `nullptr` zurück, wenn keine Szene oder keine Treffer vorhanden sind. |
 | `void sincronizarRigidBodiesSubarbol(GameObject * nodo)` | Durchläuft das Objekt und seine Kinder rekursiv und teilt jedem `RigidBody` mit, ob sein Besitzer in der Hierarchie aktiv ist. |
 | `GameObject * objetoCanvas(const void * interfaz)` | Interpretiert das opake Handle der nativen Oberfläche als das `GameObject`, das den `Canvas` besitzt. |
