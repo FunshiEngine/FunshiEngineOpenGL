@@ -360,11 +360,17 @@ void posicionDeFuenteEspacial() {
               recibidas[0].y == 2.0f && recibidas[0].z == 3.0f,
           "la primera actualizacion tras reproducir envia la posicion");
 
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    audio.esperarPilaVacia();
+    CHECK(backend->tomar().empty() && audio.pendientes() == 0,
+          "sin moverse el objeto la posicion repetida no se vuelve a enviar");
+
     t->setTranslatef(4.0f, 5.0f, 6.0f);
     src->onUpdate(*objeto, 1.0f / 60.0f);
     audio.esperarPilaVacia();
     recibidas = backend->tomar();
-    CHECK(!recibidas.empty() && recibidas.back().id == 1 &&
+    CHECK(recibidas.size() == 1 && recibidas.back().id == 1 &&
               recibidas.back().x == 4.0f && recibidas.back().z == 6.0f,
           "al moverse el objeto se envia la nueva posicion");
 
