@@ -127,6 +127,14 @@ class AssetManager;
         RenderTarget* destinoPrincipal = nullptr;
         int destinoAncho = 0;
         int destinoAlto = 0;
+        // Opcional: reserva del destino principal. Con reserva positiva el
+        // destino conserva sus texturas mientras alcancen para destinoAncho x
+        // destinoAlto (RenderTarget::resizeReservando) y la pasada dibuja en
+        // el rectangulo (0, 0, destinoAncho, destinoAlto); sin reserva el
+        // destino queda con el tamano exacto. La usa la transicion de
+        // viewport, donde el tamano cambia en cada cuadro.
+        int destinoReservaAncho = 0;
+        int destinoReservaAlto = 0;
         // Guia de eje activa: 0 = X, 1 = Y, 2 = Z, -1 = ninguna (GuiaEje.h).
         // Es la recta que el editor dibuja sobre el objeto seleccionado para
         // marcarle sobre que eje puede moverse. Solo se dibuja en la pasada
