@@ -54,6 +54,119 @@ EventoDiagnostico crearEvento(const std::string& mensaje,
     evento.proyecto = "ProyectoPrueba";
     return evento;
 }
+
+std::string leerTodo(const fs::path& archivo) {
+    std::ifstream entrada(archivo, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(entrada),
+                       std::istreambuf_iterator<char>());
+}
+
+std::vector<std::string> mensajesEn(const fs::path& archivo) {
+    std::vector<std::string> mensajes;
+    for (const auto& e : RegistroDiagnosticos::leerArchivo(archivo, 1000))
+        mensajes.push_back(e.mensaje);
+    return mensajes;
+}
+
+// Contrato del archivo mientras el registro sigue vivo: cada evento queda en
+// disco al volver de registrar (otro lector lo ve sin cerrar el registro), y
+// lo que pase con el archivo por fuera (borrarlo, reemplazarlo, agregarle
+// lineas) se respeta en el evento siguiente.
+void probarEscrituraEnDisco(const fs::path& base) {
+    const fs::path carpeta = base / "escritura";
+    const fs::path archivo = carpeta / "Diagnosticos" / "diagnosticos.jsonl";
+    RegistroDiagnosticos registro(archivo, 50);
+
+    CHECK(registro.registrar(crearEvento("uno")), "el primer evento crea carpeta y archivo");
+    CHECK(mensajesEn(archivo) == std::vector<std::string>{"uno"},
+          "el evento esta en disco sin cerrar el registro");
+    CHECK(registro.registrar(crearEvento("dos")), "el segundo evento se persiste");
+    CHECK((mensajesEn(archivo) == std::vector<std::string>{"uno", "dos"}),
+          "cada evento se vacia al disco al registrarse");
+
+    // Otro proceso agrega una linea: el evento siguiente va despues de ella.
+    {
+        std::ofstream extra(archivo, std::ios::app | std::ios::binary);
+        extra << "{\"level\":\"info\",\"message\":\"externo\"}\n";
+    }
+    CHECK(registro.registrar(crearEvento("tres")), "registrar tras una linea externa");
+    CHECK((mensajesEn(archivo) == std::vector<std::string>{"uno", "dos", "externo", "tres"}),
+          "el evento se agrega al final aunque otro haya escrito en el archivo");
+
+    // El archivo se borra por fuera: el evento siguiente lo vuelve a crear.
+    std::error_code ec;
+    fs::remove(archivo, ec);
+    CHECK(!fs::exists(archivo), "el archivo se borro por fuera");
+    CHECK(registro.registrar(crearEvento("cuatro")), "registrar tras borrar el archivo");
+    CHECK(mensajesEn(archivo) == std::vector<std::string>{"cuatro"},
+          "el evento recrea el archivo borrado");
+
+    // Se borra la carpeta entera: se recrea la carpeta y el archivo.
+    fs::remove_all(carpeta, ec);
+    CHECK(registro.registrar(crearEvento("cinco")), "registrar tras borrar la carpeta");
+    CHECK(mensajesEn(archivo) == std::vector<std::string>{"cinco"},
+          "el evento recrea la carpeta y el archivo");
+
+    // El archivo se reemplaza por otro (renombrar encima): el evento va al
+    // archivo que esta ahora en la ruta.
+    const fs::path reemplazo = carpeta / "Diagnosticos" / "nuevo.jsonl";
+    {
+        std::ofstream otro(reemplazo, std::ios::binary);
+        otro << "{\"level\":\"info\",\"message\":\"reemplazo\"}\n";
+    }
+    fs::rename(reemplazo, archivo, ec);
+    CHECK(!ec, "el archivo se reemplazo por fuera");
+    CHECK(registro.registrar(crearEvento("seis")), "registrar tras reemplazar el archivo");
+    CHECK((mensajesEn(archivo) == std::vector<std::string>{"reemplazo", "seis"}),
+          "el evento va al archivo que ocupa la ruta");
+
+    // El archivo se trunca por fuera: el evento siguiente queda solo.
+    { std::ofstream vaciar(archivo, std::ios::binary | std::ios::trunc); }
+    CHECK(registro.registrar(crearEvento("siete")), "registrar tras truncar por fuera");
+    CHECK(leerTodo(archivo).find("siete") != std::string::npos &&
+              mensajesEn(archivo) == std::vector<std::string>{"siete"},
+          "tras truncar por fuera el archivo tiene solo el evento nuevo");
+
+    // limpiarTodo y insertarAntes reescriben el archivo; lo que se registra
+    // despues se agrega a lo que dejaron.
+    CHECK(registro.limpiarTodo(), "limpiarTodo trunca el archivo");
+    CHECK(leerTodo(archivo).empty(), "el archivo queda vacio tras limpiarTodo");
+    CHECK(registro.registrar(crearEvento("ocho")), "registrar tras limpiarTodo");
+    CHECK(mensajesEn(archivo) == std::vector<std::string>{"ocho"},
+          "tras limpiarTodo el archivo tiene solo el evento nuevo");
+    CHECK(registro.insertarAntes({crearEvento("previo")}), "insertarAntes reescribe");
+    CHECK((mensajesEn(archivo) == std::vector<std::string>{"previo", "ocho"}),
+          "insertarAntes deja el archivo en el orden de la memoria");
+    CHECK(registro.registrar(crearEvento("nueve")), "registrar tras insertarAntes");
+    CHECK((mensajesEn(archivo) == std::vector<std::string>{"previo", "ocho", "nueve"}),
+          "tras insertarAntes el evento nuevo va al final");
+
+    // Cambiar de archivo: lo nuevo va al otro archivo y el anterior no se toca.
+    const fs::path otroArchivo = carpeta / "Otro" / "diagnosticos.jsonl";
+    const std::string antesDeCambiar = leerTodo(archivo);
+    registro.cambiarArchivo(otroArchivo, "Otro");
+    CHECK(registro.registrar(crearEvento("diez")), "registrar tras cambiar de archivo");
+    CHECK(mensajesEn(otroArchivo) == std::vector<std::string>{"diez"},
+          "tras cambiar de archivo el evento va al archivo nuevo");
+    CHECK(leerTodo(archivo) == antesDeCambiar, "el archivo anterior queda como estaba");
+    registro.cambiarArchivo(archivo, "Alfa");
+    CHECK(registro.registrar(crearEvento("once")), "registrar al volver al archivo");
+    CHECK((mensajesEn(archivo) == std::vector<std::string>{"previo", "ocho", "nueve", "once"}),
+          "al volver al archivo anterior se sigue agregando al final");
+    CHECK(mensajesEn(otroArchivo) == std::vector<std::string>{"diez"},
+          "el otro archivo no recibe eventos tras volver");
+
+    // Una carpeta imposible (su padre es un archivo): registrar devuelve false
+    // y el evento queda en memoria.
+    const fs::path bloqueo = carpeta / "bloqueo";
+    { std::ofstream archivoBloqueo(bloqueo, std::ios::binary); archivoBloqueo << "x"; }
+    RegistroDiagnosticos imposible(bloqueo / "Diagnosticos" / "diagnosticos.jsonl", 5);
+    CHECK(!imposible.registrar(crearEvento("sin disco")),
+          "registrar devuelve false si no se puede crear la carpeta");
+    CHECK(imposible.ultimos(1).size() == 1 && imposible.ultimos(1)[0].mensaje == "sin disco",
+          "el evento queda en memoria aunque no se pueda escribir");
+    CHECK(!imposible.limpiarTodo(), "limpiarTodo devuelve false sin carpeta posible");
+}
 }  // namespace
 
 int main() {
@@ -314,6 +427,8 @@ int main() {
                   resumen.advertencias == 1,
               "el resumen recorre los eventos que quedan en memoria");
     }
+
+    probarEscrituraEnDisco(carpeta.ruta());
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
