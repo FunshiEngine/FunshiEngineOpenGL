@@ -479,6 +479,13 @@ void testMaterialesMismoOrdenYEstado(bool instanciadoYLote) {
               primerTranslucido + 4 >= primero.size(),
           "las regiones translucidas mezclan, no escriben profundidad y van al final");
 
+    // Cada region se resuelve una vez por cuadro (mas una por lote estatico,
+    // que se dibuja con el material de su primera pieza).
+    const int regiones = static_cast<int>(escena.regionesPorCuadro);
+    CHECK(instanciadoYLote ? (consultas >= regiones && consultas <= regiones + 2)
+                           : consultas == regiones,
+          "el material de cada region se resuelve una sola vez por cuadro");
+
     std::cout << "  [materiales] " << (instanciadoYLote ? "con" : "sin")
               << " instanciado y lote: " << primero.size() << " dibujos, consultas de material "
               << "por cuadro " << consultas << " (" << escena.regionesPorCuadro

@@ -263,12 +263,29 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
         recorrer(true, false);
         pendientes_ = nullptr;
 
+        // Material de cada region de cada malla, resuelto una sola vez por
+        // objeto en la pasada: lo usan el orden, el instanciado, el lote
+        // estatico y el dibujo.
+        std::vector<const IMaterial*> materialesPasada;
+        std::vector<std::size_t> inicioMateriales(pendientes.size(), 0);
+        materialesPasada.reserve(pendientes.size());
+        for (std::size_t i = 0; i < pendientes.size(); ++i) {
+            inicioMateriales[i] = materialesPasada.size();
+            meshRenderer_->resolverMateriales(pendientes[i].objeto, pendientes[i].malla,
+                                              materialesPasada);
+        }
+        auto materialesDe = [&](std::size_t i) -> const IMaterial* const* {
+            return materialesPasada.data() + inicioMateriales[i];
+        };
+
         std::vector<std::uint8_t> transparente(pendientes.size(), 0);
         std::vector<std::size_t> orden(pendientes.size());
         for (std::size_t i = 0; i < pendientes.size(); ++i) {
             orden[i] = i;
-            transparente[i] =
-                meshRenderer_->esTransparente(pendientes[i].objeto, pendientes[i].malla) ? 1 : 0;
+            transparente[i] = meshRenderer_->esTransparente(pendientes[i].objeto,
+                                                            pendientes[i].malla, materialesDe(i))
+                                  ? 1
+                                  : 0;
         }
         if (cfg.ordenarObjetos) {
             std::vector<Rendering::ClaveDibujo> claves;
@@ -278,7 +295,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                 Rendering::ClaveDibujo clave;
                 clave.transparente = transparente[i] != 0;
                 clave.distancia = p.distanciaCentro;
-                clave.material = meshRenderer_->materialPrincipal(p.objeto, p.malla);
+                clave.material = meshRenderer_->materialPrincipal(p.objeto, p.malla, materialesDe(i));
                 clave.indice = i;
                 claves.push_back(clave);
             }
@@ -296,7 +313,8 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                               meshRenderer_->puedeInstanciar(p.malla);
                 if (!c.candidata) continue;
                 c.malla = p.malla;
-                c.firmaMaterial = meshRenderer_->firmaMateriales(p.objeto, p.malla);
+                c.firmaMaterial =
+                    meshRenderer_->firmaMateriales(p.objeto, p.malla, materialesDe(orden[k]));
                 c.espejada = glm::determinant(glm::mat3(glm::make_mat4(p.modelo))) < 0.0f;
                 c.nivelDetalle = p.nivelDetalle;
             }
@@ -345,8 +363,9 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                 }
 
                 inicioObjeto[idx] = candidatas.size();
+                const IMaterial* const* materialesObjeto = materialesDe(idx);
                 auto agregarSub = [&](unsigned int ini, unsigned int cant,
-                                      const std::string& nomMat) {
+                                      const std::string& nomMat, const IMaterial* material) {
                     if (cant < 3) return;
                     Rendering::PiezaLoteEstatico pieza;
                     pieza.indiceOrigen = idx;
@@ -355,7 +374,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                     pieza.indiceInicio = ini;
                     pieza.indiceCantidad = cant;
                     pieza.nombreMaterial = nomMat;
-                    pieza.firmaMaterial = meshRenderer_->firmaMaterialRegion(p.objeto, nomMat);
+                    pieza.firmaMaterial = meshRenderer_->firmaMaterialResuelto(p.objeto, material);
                     std::copy(p.modelo, p.modelo + 16, pieza.modelo);
                     pieza.centroMundo = p.centroMundo;
                     pieza.distanciaLejana = p.distanciaLejana;
@@ -377,10 +396,13 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                 };
 
                 if (p.malla->subMallas.empty()) {
-                    agregarSub(0u, static_cast<unsigned int>(p.malla->indices.size()), "");
+                    agregarSub(0u, static_cast<unsigned int>(p.malla->indices.size()), "",
+                               materialesObjeto[0]);
                 } else {
-                    for (const SubMalla& sm : p.malla->subMallas) {
-                        agregarSub(sm.indiceInicio, sm.indiceCantidad, sm.nombreMaterial);
+                    for (std::size_t r = 0; r < p.malla->subMallas.size(); ++r) {
+                        const SubMalla& sm = p.malla->subMallas[r];
+                        agregarSub(sm.indiceInicio, sm.indiceCantidad, sm.nombreMaterial,
+                                   materialesObjeto[r]);
                     }
                 }
             }
@@ -473,7 +495,8 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                 if (enLoteEstatico[idxPrimero]) continue;
                 meshRenderer_->intentarRenderMesh(primero.objeto, primero.malla, primero.modelo,
                                                   view, projection, ctx.deltaTime,
-                                                  primero.distanciaLejana, primero.nivelDetalle);
+                                                  primero.distanciaLejana, primero.nivelDetalle,
+                                                  materialesDe(idxPrimero));
                 Rendering::Estadisticas::global().registrarObjetoDibujado();
                 continue;
             }
@@ -488,7 +511,8 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
             }
             meshRenderer_->renderMeshInstanciada(primero.objeto, primero.malla, modelos.data(),
                                                  static_cast<unsigned int>(grupo.size()), view,
-                                                 projection, lejana, primero.nivelDetalle);
+                                                 projection, lejana, primero.nivelDetalle,
+                                                 materialesDe(idxPrimero));
             for (std::size_t n = 0; n < grupo.size(); ++n)
                 Rendering::Estadisticas::global().registrarObjetoDibujado();
         }
