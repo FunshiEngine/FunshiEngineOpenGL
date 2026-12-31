@@ -40,6 +40,12 @@
 // "barato" de compareTreesByPath solo reconstruye si realmente cambio algo.
 // El intervalo se puede inyectar para que las pruebas ejerciten el contrato
 // del polling sin esperar el pulso de produccion; en Linux no se usa.
+//
+// vigilarContenido decide si la escritura del contenido de un archivo
+// (IN_MODIFY en Linux) cuenta como cambio. Los vigilantes de Memory y de los
+// binarios de la escena lo necesitan; el arbol del explorador solo muestra
+// rutas, asi que lo apaga y no rescanea ante cada escritura. El polling de las
+// otras plataformas compara el mtime de la raiz y no depende de esta opcion.
 class FileSystemWatcher {
 public:
     static constexpr std::chrono::milliseconds INTERVALO_POLLING_DEFECTO{
@@ -47,7 +53,8 @@ public:
 
     explicit FileSystemWatcher(
         const std::string& raiz,
-        std::chrono::milliseconds intervalo = INTERVALO_POLLING_DEFECTO);
+        std::chrono::milliseconds intervalo = INTERVALO_POLLING_DEFECTO,
+        bool vigilarContenido = true);
     ~FileSystemWatcher();
 
     FileSystemWatcher(const FileSystemWatcher&) = delete;
@@ -57,6 +64,7 @@ public:
     // recien creadas) y devuelve true si hubo cambios; consume la marca.
     bool huboCambiosYConsumir();
     bool tieneVigilanciaNativa() const noexcept { return fd_ >= 0; }
+    bool vigilaContenido() const noexcept { return vigilarContenido_; }
 
 private:
     void aplicarVigilanciaRecursiva();
@@ -65,6 +73,7 @@ private:
     void leerEventos();
 
     std::string raiz_;
+    bool vigilarContenido_ = true;
     // Linux: fd de inotify + mapa watch descriptor -> ruta de la carpeta.
     int fd_ = -1;
     std::unordered_map<int, std::string> wdDeCarpeta_;
