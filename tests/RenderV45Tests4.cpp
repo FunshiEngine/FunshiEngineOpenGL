@@ -26,6 +26,10 @@
 // la pasada). Cuenta esas llamadas y guarda el estado completo en cada dibujo.
 // Con eso se fija el estado con que se dibuja cada malla de una escena con
 // luces, sombras, texturas, transparencias y prioridades.
+//
+// Con una CacheEstadoGL el backend de registro filtra las llamadas igual que
+// OpenGL3Backend: el estado al dibujar tiene que ser identico y las llamadas,
+// menos. CacheEstadoGL tambien se prueba sola (no depende de GL).
 
 #include "RenderV45TestsDetalle.h"
 
@@ -33,6 +37,9 @@
 
 #include "../FunshiEngineGL/src/Assets/Imagenes/Image.h"
 #include "../FunshiEngineGL/src/Assets/Imagenes/TextureManager.h"
+#include "../FunshiEngineGL/src/Rendering/Backend/CacheEstadoGL.h"
+
+using Rendering::Backend::CacheEstadoGL;
 
 namespace {
 
@@ -67,9 +74,11 @@ struct EstadoGLSimulado {
 };
 
 // Backend de registro: las llamadas que haria OpenGL3Backend, aplicadas al
-// estado simulado. Cada llamada a GL cuenta una vez.
+// estado simulado. Cada llamada a GL cuenta una vez. Con `cache` las llamadas
+// pasan por ella como en OpenGL3Backend.
 class BackendRegistro : public BackendV45Falso {
 public:
+    CacheEstadoGL* cache = nullptr;
     EstadoGLSimulado gl;
     std::vector<EstadoGLSimulado> estadosAlDibujar;
     int llamadasPrograma = 0;
@@ -88,15 +97,24 @@ public:
         estadosAlDibujar.clear();
     }
 
+    void invalidarEstadoCacheado() override {
+        if (cache) cache->invalidar();
+    }
     void useProgram(Handle program) override {
         BackendV45Falso::useProgram(program);
+        if (cache && !cache->programa(static_cast<std::uint32_t>(program))) return;
         ++llamadasPrograma;
         gl.programa = program;
     }
+    void destroyProgram(Handle program) override {
+        if (cache) cache->programaBorrado(static_cast<std::uint32_t>(program));
+    }
     void setBlendEnabled(bool enabled) override {
         BackendV45Falso::setBlendEnabled(enabled);
-        ++llamadasMezcla;
-        gl.mezcla = enabled;
+        if (!cache || cache->mezcla(enabled)) {
+            ++llamadasMezcla;
+            gl.mezcla = enabled;
+        }
         if (enabled) aplicarFuncionMezcla();
     }
     void setBlendMode(BlendMode mode) override {
@@ -104,18 +122,22 @@ public:
         aplicarFuncionMezcla();
     }
     void setDepthTestEnabled(bool enabled) override {
+        if (cache && !cache->pruebaProfundidad(enabled)) return;
         ++llamadasProfundidad;
         gl.pruebaProfundidad = enabled;
     }
     void setDepthMask(bool write) override {
         BackendV45Falso::setDepthMask(write);
+        if (cache && !cache->mascaraProfundidad(write)) return;
         ++llamadasProfundidad;
         gl.mascaraProfundidad = write;
     }
     void setPolygonOffset(bool enabled, float factor, float units) override {
-        ++llamadasDesplazamiento;
-        gl.desplazamiento = enabled;
-        if (enabled) {
+        if (!cache || cache->desplazamiento(enabled)) {
+            ++llamadasDesplazamiento;
+            gl.desplazamiento = enabled;
+        }
+        if (enabled && (!cache || cache->valoresDesplazamiento(factor, units))) {
             ++llamadasDesplazamiento;
             gl.factor = factor;
             gl.unidades = units;
@@ -156,6 +178,7 @@ private:
     Handle siguienteTextura_ = 700;
 
     void aplicarFuncionMezcla() {
+        if (cache && !cache->funcionMezcla(static_cast<int>(modo_))) return;
         ++llamadasMezcla;
         gl.funcionMezcla = static_cast<int>(modo_);
     }
@@ -339,9 +362,96 @@ void testTexturaCreadaEnMedioDeLaPasada() {
           "enlazadas al dibujar");
 }
 
+// CacheEstadoGL sola: cada estado va a GL la primera vez y cuando cambia;
+// invalidar() y borrar el programa anotado lo vuelven desconocido.
+void testCacheEstadoGLSinGL() {
+    CacheEstadoGL cache;
+    CHECK(cache.programa(5) && !cache.programa(5) && cache.programa(6),
+          "el programa va a GL la primera vez y al cambiar, no si se repite");
+    CHECK(cache.programa(0) && !cache.programa(0), "soltar el programa tambien se anota");
+    CHECK(cache.mezcla(false) && !cache.mezcla(false) && cache.mezcla(true),
+          "la mezcla va a GL la primera vez aunque se apague");
+    CHECK(cache.funcionMezcla(0) && !cache.funcionMezcla(0) && cache.funcionMezcla(1),
+          "la funcion de mezcla solo cambia con el modo");
+    CHECK(cache.pruebaProfundidad(true) && !cache.pruebaProfundidad(true) &&
+              cache.pruebaProfundidad(false),
+          "la prueba de profundidad se anota");
+    CHECK(cache.mascaraProfundidad(true) && !cache.mascaraProfundidad(true) &&
+              cache.mascaraProfundidad(false) && !cache.mascaraProfundidad(false),
+          "la mascara de profundidad se anota");
+    CHECK(cache.desplazamiento(true) && !cache.desplazamiento(true) &&
+              cache.desplazamiento(false),
+          "el desplazamiento de poligonos se anota");
+    CHECK(cache.valoresDesplazamiento(-1.25f, -2.5f) &&
+              !cache.valoresDesplazamiento(-1.25f, -2.5f) &&
+              cache.valoresDesplazamiento(-1.25f, -5.0f),
+          "los valores del desplazamiento van a GL solo si cambian");
+
+    cache.invalidar();
+    CHECK(cache.programa(0) && cache.mezcla(true) && cache.funcionMezcla(1) &&
+              cache.pruebaProfundidad(false) && cache.mascaraProfundidad(false) &&
+              cache.desplazamiento(false) && cache.valoresDesplazamiento(-1.25f, -5.0f),
+          "despues de invalidar todo estado vuelve a ir a GL aunque no cambie");
+
+    CHECK(cache.programa(7), "usa el programa 7");
+    cache.programaBorrado(8);
+    CHECK(!cache.programa(7), "borrar otro programa no cambia el anotado");
+    cache.programaBorrado(7);
+    CHECK(cache.programa(7),
+          "borrar el programa en uso lo vuelve desconocido (GL puede reutilizar el nombre)");
+}
+
+// "ImGui" entre cuadros: cambia el estado de GL por su cuenta y despues el
+// backend invalida lo anotado, como en el bucle principal.
+void imguiEntreCuadros(BackendRegistro& backend) {
+    backend.gl.programa = 999;
+    backend.gl.mezcla = true;
+    backend.gl.funcionMezcla = 7;
+    backend.gl.mascaraProfundidad = false;
+    backend.gl.desplazamiento = true;
+    backend.gl.unidadActiva = 0;
+    backend.gl.textura2D[0] = 555;
+    backend.gl.textura2D[4] = 555;
+    backend.invalidarEstadoCacheado();
+}
+
+// Con la cache el estado al dibujar es identico en cada dibujo de cada cuadro
+// y las llamadas de estado bajan.
+void testCacheMismoEstadoMenosLlamadas() {
+    EscenaEstado sinCache;
+    EscenaEstado conCache;
+    CacheEstadoGL cache;
+    conCache.backend.cache = &cache;
+
+    bool mismos = true;
+    int llamadasSin = 0;
+    int llamadasCon = 0;
+    for (int cuadro = 0; cuadro < 3; ++cuadro) {
+        for (EscenaEstado* e : {&sinCache, &conCache}) {
+            e->backend.reiniciarCuentas();
+            e->cuadro();
+            imguiEntreCuadros(e->backend);
+        }
+        mismos = mismos && !sinCache.backend.estadosAlDibujar.empty() &&
+                 sinCache.backend.estadosAlDibujar == conCache.backend.estadosAlDibujar;
+        llamadasSin = sinCache.backend.llamadasEstado();
+        llamadasCon = conCache.backend.llamadasEstado();
+    }
+    CHECK(mismos, "con la cache cada dibujo se hace con el mismo estado de GL");
+    CHECK(llamadasCon < llamadasSin, "con la cache hay menos llamadas de estado por cuadro");
+    const BackendRegistro& b = conCache.backend;
+    std::cout << "  [estado GL] llamadas de estado por cuadro (12 dibujos): " << llamadasSin
+              << " -> " << llamadasCon << " (programa " << b.llamadasPrograma << ", mezcla "
+              << b.llamadasMezcla << ", profundidad " << b.llamadasProfundidad
+              << ", desplazamiento " << b.llamadasDesplazamiento << ", texturas "
+              << b.llamadasTextura << ")" << std::endl;
+}
+
 }  // namespace
 
 void pruebasEstadoGL() {
     testEstadoGLPorDibujo();
     testTexturaCreadaEnMedioDeLaPasada();
+    testCacheEstadoGLSinGL();
+    testCacheMismoEstadoMenosLlamadas();
 }
