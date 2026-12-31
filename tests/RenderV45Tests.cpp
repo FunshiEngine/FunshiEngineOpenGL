@@ -467,6 +467,7 @@ int main() {
     testMallaDinamicaYApiScriptV45();
     testBanderasTexturaPorDibujo();
     testAvisoLimiteSombrasSoloAlCambiar();
+    testSombrasInstanciadasEntreCuadros();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

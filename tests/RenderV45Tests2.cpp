@@ -22,7 +22,8 @@
 //     valor que corresponde al material y a la malla, y se suben una sola vez
 //     por dibujo.
 //   - PasadaSombras: el aviso del limite de proyectores sale solo cuando
-//     cambia la cantidad de luces que quedan fuera.
+//     cambia la cantidad de luces que quedan fuera, y las piezas instanciadas
+//     se dibujan igual en cada cara y en cada cuadro.
 
 #include "RenderV45TestsDetalle.h"
 
@@ -176,4 +177,125 @@ void testAvisoLimiteSombrasSoloAlCambiar() {
     CHECK(pasada.proyectores().size() ==
               static_cast<std::size_t>(Rendering::kMaxProyectoresSombra),
           "el aviso no cambia la eleccion: siguen los cuatro proyectores");
+}
+
+// Las piezas que comparten malla se dibujan instanciadas en cada cara de cada
+// luz, cuadro tras cuadro, y cuando dejan de estar no quedan grupos viejos
+// que se vuelvan a dibujar.
+void testSombrasInstanciadasEntreCuadros() {
+    const ConfigRendimiento cfgOriginal = ConfigRendimiento::actual();
+    ConfigRendimiento cfg = cfgOriginal;
+    cfg.sombras.estaticasCacheadas = false;  // se redibuja en cada cuadro
+    cfg.dibujado.instanciado = true;
+    cfg.calidad.lod = false;
+    ConfigRendimiento::actual() = cfg;
+
+    BackendV45Falso backend;
+    Rendering::GestorShaders gestor(backend);
+    MeshRenderer meshRenderer;
+    meshRenderer.setBackend(backend);
+    meshRenderer.setGestorShaders(&gestor);
+    Rendering::PasadaSombras pasada(backend);
+
+    // Una direccional (un mapa) y una puntual (seis caras) con sombra.
+    std::vector<std::unique_ptr<GameObject>> duenosObj;
+    std::vector<GameObject*> duenosPtr;
+    for (int i = 0; i < 2; ++i) {
+        auto o = GameObjectFactory::createSimpleObject(nullptr);
+        auto s = std::make_unique<Sombras>();
+        s->setActivado(true);
+        s->setResolucion(256);
+        s->setRadio(20.0f);
+        o->addComponent(std::move(s));
+        duenosPtr.push_back(o.get());
+        duenosObj.push_back(std::move(o));
+    }
+    LightData luces[2] = {};
+    luces[0].type = 0;  // Direccional
+    luces[0].direction[1] = -1.0f;
+    luces[0].direction[2] = -0.3f;
+    luces[1].type = 1;  // Puntual
+    luces[1].worldPos[1] = 3.0f;
+
+    // Tres piezas con la misma malla estatica (revision 0: se puede instanciar).
+    auto malla = crearTrianguloConNormales(1.0f, 0u);
+    std::vector<std::unique_ptr<GameObject>> piezas;
+    for (int i = 0; i < 3; ++i) {
+        auto obj = GameObjectFactory::createSimpleObject(nullptr);
+        obj->getComponent<Transform>()->setTranslatef(static_cast<float>(i) * 2.0f - 2.0f,
+                                                      0.0f, 0.0f);
+        auto mod = std::make_unique<Model>();
+        mod->asignarMallaDinamica(malla);
+        obj->addComponent(std::move(mod));
+        piezas.push_back(std::move(obj));
+    }
+    malla->revisionGeometria = 0u;
+
+    ListaDE<GameObject*> lista;
+    for (auto& p : piezas) lista.addLast(p.get());
+    Rendering::PasadaSombras::Entrada ent;
+    ent.luces = luces;
+    ent.duenos = duenosPtr.data();
+    ent.cantidadLuces = 2;
+    ent.objetos = &lista;
+    ent.hayCamara = true;
+    ent.posicionCamara = glm::vec3(0.0f, 5.0f, 10.0f);
+    ent.frenteCamara = glm::normalize(glm::vec3(0.0f, -0.4f, -1.0f));
+    ent.framebufferAncho = 800;
+    ent.framebufferAlto = 600;
+
+    struct Cuadro {
+        int mallas = 0;
+        int instanciados = 0;
+        int instancias = 0;
+        int dibujos = 0;
+    };
+    auto cuadro = [&]() {
+        const int instanciadosAntes = backend.dibujosInstanciados;
+        const int instanciasAntes = backend.instanciasDibujadas;
+        const int dibujosAntes = backend.mallasDibujadas;
+        pasada.ejecutar(ent, meshRenderer);
+        Cuadro c;
+        c.mallas = pasada.mallasDibujadas();
+        c.instanciados = backend.dibujosInstanciados - instanciadosAntes;
+        c.instancias = backend.instanciasDibujadas - instanciasAntes;
+        c.dibujos = backend.mallasDibujadas - dibujosAntes;
+        return c;
+    };
+
+    const Cuadro primero = cuadro();
+    CHECK(pasada.proyectores().size() == 2u, "las dos luces tienen mapa");
+    CHECK(primero.instanciados >= 1 && primero.instancias >= 3 &&
+              primero.instancias <= primero.mallas,
+          "las piezas que comparten una cara se dibujan instanciadas");
+
+    const Cuadro segundo = cuadro();
+    CHECK(segundo.mallas == primero.mallas && segundo.instanciados == primero.instanciados &&
+              segundo.instancias == primero.instancias && segundo.dibujos == primero.dibujos,
+          "el cuadro siguiente dibuja exactamente lo mismo");
+
+    // Con una sola pieza no hay grupo: se dibuja suelta y nada mas.
+    lista.clear();
+    lista.addLast(piezas[1].get());
+    const Cuadro solo = cuadro();
+    CHECK(solo.instanciados == 0, "con una pieza no hay dibujos instanciados");
+    {
+        // Referencia: una pasada nueva que solo vio la pieza sola.
+        Rendering::PasadaSombras nueva(backend);
+        const int dibujosAntes = backend.mallasDibujadas;
+        nueva.ejecutar(ent, meshRenderer);
+        CHECK(solo.mallas == nueva.mallasDibujadas() &&
+                  solo.dibujos == backend.mallasDibujadas - dibujosAntes,
+              "la pieza sola se dibuja igual que en una pasada que nunca vio las tres");
+    }
+
+    // Vuelven las tres: el grupo se arma de nuevo igual que al principio.
+    lista.clear();
+    for (auto& p : piezas) lista.addLast(p.get());
+    const Cuadro otraVez = cuadro();
+    CHECK(otraVez.mallas == primero.mallas && otraVez.instanciados == primero.instanciados &&
+              otraVez.instancias == primero.instancias,
+          "al volver las tres piezas se dibujan como en el primer cuadro");
+
+    ConfigRendimiento::actual() = cfgOriginal;
 }

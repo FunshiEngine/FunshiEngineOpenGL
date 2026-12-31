@@ -93,6 +93,9 @@ public:
     int mallasCreadas = 0;
     int mallasDestruidas = 0;
     int mallasDibujadas = 0;
+    // Dibujos instanciados y copias que dibujaron entre todos.
+    int dibujosInstanciados = 0;
+    int instanciasDibujadas = 0;
     int programasCreados = 0;
     int copiasProfundidad = 0;
     Handle programaActivo = kInvalidHandle;
@@ -144,9 +147,11 @@ public:
         programaAlDibujar = programaActivo;
     }
     bool soportaInstanciado() const override { return true; }
-    void drawMeshInstanced(Handle, const float*, unsigned int, unsigned int,
+    void drawMeshInstanced(Handle, const float*, unsigned int cantidad, unsigned int,
                            unsigned int) override {
         ++mallasDibujadas;
+        ++dibujosInstanciados;
+        instanciasDibujadas += static_cast<int>(cantidad);
         depthMaskAlDibujar = depthMaskActual;
         blendAlDibujar = blendActual;
         programaAlDibujar = programaActivo;
@@ -256,5 +261,6 @@ using namespace RenderV45TestsDetalle;
 // Pruebas repartidas entre las unidades.
 void testBanderasTexturaPorDibujo();
 void testAvisoLimiteSombrasSoloAlCambiar();
+void testSombrasInstanciadasEntreCuadros();
 
 #endif
