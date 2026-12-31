@@ -73,6 +73,13 @@ void SceneMenuBarInterface::setVentanas(const std::map<std::string, bool>& estad
     ventanas_ = estados;
 }
 
+bool SceneMenuBarInterface::actualizarVentana(const std::string& nombre, bool abierta) {
+    auto it = ventanas_.find(nombre);
+    if (it == ventanas_.end()) return false;
+    it->second = abierta;
+    return true;
+}
+
 void SceneMenuBarInterface::setPanelesMods(
     const std::vector<std::pair<std::string, std::string>>& paneles) {
     panelesMods_ = paneles;

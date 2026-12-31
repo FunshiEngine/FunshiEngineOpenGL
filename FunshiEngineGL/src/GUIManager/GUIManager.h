@@ -46,6 +46,7 @@
 #include "../GUI/EspaciosTrabajo/EditorSprites.h"
 #include "../GUI/EspaciosTrabajo/EspacioTrabajo.h"
 #include "../GUI/RutasAbiertas.h"
+#include "FirmaClaves.h"
 #include "../Herramientas/IconosGUI/IconosGUI.h"
 #include "../Herramientas/IconosGUI/CatalogoIconos.h"
 #include "../Herramientas/IconosGUI/ReglaIconoCatalogo.h"
@@ -117,6 +118,9 @@ private:
     RutasAbiertas::FormaCacheada formaAbiertaSprites_;
     RutasAbiertas::FormaCacheada formaAbiertaAnimaciones_;
     RutasAbiertas::FormaCacheada formaAbiertaEfectos_;
+    // Claves con las que se armo por ultima vez el estado de las ventanas del
+    // menu (sincronizarVentanasMenu).
+    FirmaClaves firmaVentanasMenu_;
     EspacioTrabajoEditor espacioActivo_ = EspacioTrabajoEditor::Escena;
     DimensionProyecto dimensionProyecto_ = DimensionProyecto::TresD;
     // Estado de la interfaz (la captura de teclado y mouse de ImGui): el

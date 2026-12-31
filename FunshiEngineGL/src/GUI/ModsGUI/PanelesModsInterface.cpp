@@ -66,3 +66,16 @@ PanelesModsInterface::etiquetas() const {
     }
     return resultado;
 }
+
+bool PanelesModsInterface::mismasEtiquetas(
+    const std::vector<std::pair<std::string, std::string>>& etiquetas) const {
+    const std::vector<FunshiMods::PanelMod>& paneles =
+        FunshiMods::RegistroPanelesMods::global().paneles();
+    if (etiquetas.size() != paneles.size()) return false;
+    for (std::size_t i = 0; i < paneles.size(); ++i) {
+        if (etiquetas[i].first != paneles[i].nombreVentana ||
+            etiquetas[i].second != paneles[i].titulo)
+            return false;
+    }
+    return true;
+}
