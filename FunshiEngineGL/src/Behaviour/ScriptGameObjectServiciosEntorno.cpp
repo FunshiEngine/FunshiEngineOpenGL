@@ -330,8 +330,8 @@ void serviciosQuitarEfectosPantalla() {
 namespace {
 
 bool estaEnBajasPendientes(const GameObject* objeto) {
-    for (const GameObject* marcado : bajasPendientes_) {
-        if (marcado == objeto) return true;
+    for (const BajaPendiente& marcado : bajasPendientes_) {
+        if (mismoObjeto(marcado.objeto, marcado.handle, objeto)) return true;
     }
     return false;
 }

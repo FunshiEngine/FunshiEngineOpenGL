@@ -522,9 +522,7 @@ void procesarPeticionesObjetos() {
         } lote(g_escena);
         for (AltaPendiente& alta : altasPendientes_) {
             if (!alta.objeto) continue;
-            GameObject* padre = (alta.padre && g_escena->contains(alta.padre))
-                                    ? alta.padre
-                                    : nullptr;
+            GameObject* padre = g_escena->resolver(alta.padre);
             GameObject* insertado =
                 g_editor->createGameObject(std::move(alta.objeto), padre);
             // createGameObject no registra cuerpos (solo addComponent lo hace):
@@ -536,7 +534,7 @@ void procesarPeticionesObjetos() {
     altasPendientes_.clear();
     for (ComponentePendiente& item : componentesPendientes_) {
         if (!item.objeto || !item.componente ||
-            !g_escena->contains(item.objeto))
+            g_escena->resolver(item.handle) != item.objeto)
             continue;
         if (dynamic_cast<Collider*>(item.componente.get())) {
             if (item.objeto->getComponent<Collider>()) continue;
@@ -549,8 +547,9 @@ void procesarPeticionesObjetos() {
         g_editor->addComponent(item.objeto, std::move(item.componente));
     }
     componentesPendientes_.clear();
-    for (GameObject* o : bajasPendientes_) {
-        if (o && g_escena->contains(o)) g_editor->deleteGameObject(o);
+    for (const BajaPendiente& baja : bajasPendientes_) {
+        if (GameObject* o = g_escena->resolver(baja.handle))
+            g_editor->deleteGameObject(o);
     }
     bajasPendientes_.clear();
 }
