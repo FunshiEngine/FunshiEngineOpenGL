@@ -118,7 +118,7 @@ flowchart TD
     BIN --> MAN["ManifiestoAssets::guardar(SceneAssets.json v2)<br/>пути относительно src&lt;Proyecto&gt;/ (меш, 4 текстуры, scripts[],<br/>6 граней skybox, interfazHtml, uiTexturas[], particulasPerfil, particulasTextura, animacionClip, animacionGrafo)"]
 
     LOAD["GameScene::loadScene(pathTxt, semiPath)"] --> L1["Открыть BBDDObjetos.txt в std::ios::binary (точный look-ahead)<br/>GuardCargaLote + проверка ObjectN&lt;int&gt;.db"]
-    L1 --> L2["loadEntity(): определяет формат FOB2 v2 или формат v1<br/>ComponentFactory::create(nombreSimpleTipo) + пропуск неизвестных по payloadLen<br/>Вызов onLoaded(owner) у всех компонентов после регистрации"]
+    L1 --> L2["loadEntity(): определяет формат FOB2 v2 или формат v1<br/>ComponentFactory::create(nombreSimpleTipo) + пропуск неизвестных по payloadLen<br/>v2: чтение каждого компонента ограничено его payloadLen (AdaptadorFlujo::LimitePayload)<br/>Вызов onLoaded(owner) у всех компонентов после регистрации"]
     L2 --> L3["PropiedadesEscenaRaiz::garantizar() + ManifiestoAssets::cargar() (приоритет над .db)"]
     L3 --> L4["EditorController::registerSceneRigidBodies() + sanarRutasInexistentes() + очистка кэшей"]
 ```
@@ -144,7 +144,7 @@ flowchart TD
     U4["4. actualizarInterfazNativa() (до скриптов: клики кадра доходят до скриптов в том же кадре)"]
     U5["5. sistemaParticulas.actualizar(dtParticulas) + emitirParticulas(dtParticulas)<br/>dtParticulas = start ? dtJuego : dt"]
     U6{"6. Reset или фронт start?"}
-    R_RST["Reset (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacion -> descartarHastaMarca (обрезка undo)<br/>-> inputScripts.avanzarFrame() и возврат"]
+    R_RST["Reset (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacionValidado -> descartarHastaMarca (обрезка undo)<br/>-> inputScripts.avanzarFrame() и возврат"]
     R_IN["Старт Play (start && !previousStart): inicializarSimulacionEscena()<br/>capturarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> guardarSnapshotSimulacion (/dev/shm или tmp)<br/>-> syncGameObjectToPhysics -> sincronizarAudioPlay -> inyectarServiciosScript -> encolarScriptsIniciales"]
     R_OUT["Остановка Play (previousStart && !start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion(true) -> restaurarSnapshotSimulacion -> descartarHastaMarca (обрезка undo)<br/>-> eliminarSnapshotSimulacion"]
     U7["7. aplicarPropiedadesEscena() (фоновый свет + гравитация при изменении)"]

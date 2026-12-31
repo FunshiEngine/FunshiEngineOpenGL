@@ -113,7 +113,7 @@ classDiagram
         #parentEntity: Entity*
         #childEntities: vector~Entity~
         #globalTransformCache: Transform
-        +addComponent(component)
+        +addComponent(component) bool
         +deleteComponent(component)
         +extractComponent(component) unique_ptr~Component~
         +getComponentByName(typeName) Component*

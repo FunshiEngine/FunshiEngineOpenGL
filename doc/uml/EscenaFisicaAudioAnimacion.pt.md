@@ -118,7 +118,7 @@ flowchart TD
     BIN --> MAN["ManifiestoAssets::guardar(SceneAssets.json v2)<br/>caminhos relativos a src&lt;Proyecto&gt;/ (malha, 4 texturas, scripts[],<br/>6 faces skybox, interfazHtml, uiTexturas[], particulasPerfil, particulasTextura, animacionClip, animacionGrafo)"]
 
     LOAD["GameScene::loadScene(pathTxt, semiPath)"] --> L1["Abrir BBDDObjetos.txt em std::ios::binary (look-ahead exato)<br/>GuardCargaLote + validar ObjectN&lt;int&gt;.db"]
-    L1 --> L2["loadEntity(): detecta o formato FOB2 v2 ou o formato v1<br/>ComponentFactory::create(nombreSimpleTipo) + pular desconhecidos por payloadLen<br/>Invocar onLoaded(owner) em todos os componentes apos registra-los"]
+    L1 --> L2["loadEntity(): detecta o formato FOB2 v2 ou o formato v1<br/>ComponentFactory::create(nombreSimpleTipo) + pular desconhecidos por payloadLen<br/>v2: leitura de cada componente limitada ao seu payloadLen (AdaptadorFlujo::LimitePayload)<br/>Invocar onLoaded(owner) em todos os componentes apos registra-los"]
     L2 --> L3["PropiedadesEscenaRaiz::garantizar() + ManifiestoAssets::cargar() (precedencia sobre .db)"]
     L3 --> L4["EditorController::registerSceneRigidBodies() + sanarRutasInexistentes() + limpar caches"]
 ```
@@ -144,7 +144,7 @@ flowchart TD
     U4["4. actualizarInterfazNativa() (antes dos scripts: os cliques do quadro chegam aos scripts no mesmo quadro)"]
     U5["5. sistemaParticulas.actualizar(dtParticulas) + emitirParticulas(dtParticulas)<br/>dtParticulas = start ? dtJuego : dt"]
     U6{"6. Reset ou transição de start?"}
-    R_RST["Reset (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacion -> descartarHastaMarca (apara undo)<br/>-> inputScripts.avanzarFrame() e retorno"]
+    R_RST["Reset (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacionValidado -> descartarHastaMarca (apara undo)<br/>-> inputScripts.avanzarFrame() e retorno"]
     R_IN["Inicio Play (start && !previousStart): inicializarSimulacionEscena()<br/>capturarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> guardarSnapshotSimulacion (/dev/shm ou tmp)<br/>-> syncGameObjectToPhysics -> sincronizarAudioPlay -> inyectarServiciosScript -> encolarScriptsIniciales"]
     R_OUT["Fim Play (previousStart && !start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion(true) -> restaurarSnapshotSimulacion -> descartarHastaMarca (apara undo)<br/>-> eliminarSnapshotSimulacion"]
     U7["7. aplicarPropiedadesEscena() (luz ambiente + gravidade se alterada)"]

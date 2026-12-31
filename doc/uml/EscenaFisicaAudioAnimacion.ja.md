@@ -118,7 +118,7 @@ flowchart TD
     BIN --> MAN["ManifiestoAssets::guardar(SceneAssets.json v2)<br/>src&lt;Proyecto&gt;/ からの相対パス (メッシュ, 4 テクスチャ, scripts[],<br/>スカイボックス 6 面, interfazHtml, uiTexturas[], particulasPerfil, particulasTextura, animacionClip, animacionGrafo)"]
 
     LOAD["GameScene::loadScene(pathTxt, semiPath)"] --> L1["BBDDObjetos.txt を std::ios::binary で開く (厳密な先読み)<br/>GuardCargaLote + ObjectN&lt;int&gt;.db を検証"]
-    L1 --> L2["loadEntity(): FOB2 v2 形式か v1 形式かを判別<br/>ComponentFactory::create(nombreSimpleTipo) + 未知項目は payloadLen でスキップ<br/>登録完了後に全コンポーネントで onLoaded(owner) を呼び出し"]
+    L1 --> L2["loadEntity(): FOB2 v2 形式か v1 形式かを判別<br/>ComponentFactory::create(nombreSimpleTipo) + 未知項目は payloadLen でスキップ<br/>v2: 各コンポーネントの読み込みを payloadLen に制限 (AdaptadorFlujo::LimitePayload)<br/>登録完了後に全コンポーネントで onLoaded(owner) を呼び出し"]
     L2 --> L3["PropiedadesEscenaRaiz::garantizar() + ManifiestoAssets::cargar() (.db より優先)"]
     L3 --> L4["EditorController::registerSceneRigidBodies() + sanarRutasInexistentes() + キャッシュ消去"]
 ```
@@ -144,7 +144,7 @@ flowchart TD
     U4["4. actualizarInterfazNativa() (スクリプトより前に実行: 同フレームのクリックが同フレーム内でスクリプトに届く)"]
     U5["5. sistemaParticulas.actualizar(dtParticulas) + emitirParticulas(dtParticulas)<br/>dtParticulas = start ? dtJuego : dt"]
     U6{"6. リセットまたは start の状態遷移エッジ?"}
-    R_RST["リセット (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacion -> descartarHastaMarca (Undo 切り詰め)<br/>-> inputScripts.avanzarFrame() して return"]
+    R_RST["リセット (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacionValidado -> descartarHastaMarca (Undo 切り詰め)<br/>-> inputScripts.avanzarFrame() して return"]
     R_IN["Play 開始 (start && !previousStart): inicializarSimulacionEscena()<br/>capturarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> guardarSnapshotSimulacion (/dev/shm または tmp)<br/>-> syncGameObjectToPhysics -> sincronizarAudioPlay -> inyectarServiciosScript -> encolarScriptsIniciales"]
     R_OUT["Play 終了 (previousStart && !start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion(true) -> restaurarSnapshotSimulacion -> descartarHastaMarca (Undo 切り詰め)<br/>-> eliminarSnapshotSimulacion"]
     U7["7. aplicarPropiedadesEscena() (変更があれば環境光 + 重力を反映)"]
