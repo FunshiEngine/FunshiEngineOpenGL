@@ -238,6 +238,12 @@ int SceneRegistry::reservarSiguienteId() {
     return id;
 }
 
+bool SceneRegistry::cambiarId(GameObject* object, int nuevoId) {
+    if (!object) return false;
+    object->setId(nuevoId);
+    return true;
+}
+
 bool SceneRegistry::replaceRoot(std::unique_ptr<GameObject> root) {
     if (!root) return false;
     viewDirty = true;

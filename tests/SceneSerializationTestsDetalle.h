@@ -271,5 +271,6 @@ void nivelesDetalleAutomaticos();
 void clusteresDeMallasGrandes();
 void uvLightmapConXatlas();
 void reparentarActualizaElOrdenPorEtiqueta();
+void cambiarIdMantieneElIndicePorId();
 
 #endif

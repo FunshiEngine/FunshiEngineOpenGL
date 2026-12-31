@@ -701,6 +701,7 @@ int main() {
     clusteresDeMallasGrandes();
     uvLightmapConXatlas();
     reparentarActualizaElOrdenPorEtiqueta();
+    cambiarIdMantieneElIndicePorId();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

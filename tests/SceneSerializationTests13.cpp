@@ -17,7 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 // Consistencia de los indices de SceneRegistry: el indice por etiqueta sigue
-// el preorden del arbol despues de reparentar.
+// el preorden del arbol despues de reparentar y el indice por id acompana los
+// cambios de id.
 #include "SceneSerializationTestsDetalle.h"
 
 // --- Indice por etiqueta tras reparentar -------------------------------------
@@ -63,4 +64,63 @@ void reparentarActualizaElOrdenPorEtiqueta() {
     const std::vector<GameObject*> trasCiclo = registry.obtenerObjetosPorEtiqueta("enemigo");
     CHECK(trasCiclo.size() == 2 && trasCiclo[0] == b && trasCiclo[1] == a,
           "tras mover B bajo P y rechazar el ciclo el orden sigue B, A");
+}
+
+// --- Cambiar el id de un objeto registrado -----------------------------------
+// El dialogo "Cambiar ID" de la jerarquia pasa por SceneRegistry::cambiarId:
+// un id que ya usa otro objeto se rechaza, la busqueda por id encuentra el id
+// nuevo y los ids que reparte el registro despues no repiten el id tomado.
+void cambiarIdMantieneElIndicePorId() {
+    SceneRegistry registry;
+    GameObject* raiz = registry.getRoot();
+    GameObject* a = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "A"), raiz);
+    GameObject* b = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "B"), raiz);
+    GameObject* c = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "C"), raiz);
+    CHECK(a && b && c && a->getId() == 1 && b->getId() == 2 && c->getId() == 3,
+          "se crean A, B y C con los ids 1, 2 y 3");
+    if (!a || !b || !c) return;
+
+    // Ids repetidos.
+    CHECK(!registry.cambiarId(b, 1), "cambiarId rechaza un id que ya usa otro objeto");
+    CHECK(b->getId() == 2, "el objeto rechazado conserva su id");
+    CHECK(!registry.cambiarId(b, 0), "cambiarId rechaza el id de la raiz");
+    CHECK(registry.getObjectByID(1) == a && registry.getObjectByID(2) == b &&
+              registry.getObjectByID(0) == raiz,
+          "tras los rechazos cada id sigue resolviendo a su objeto");
+    CHECK(registry.cambiarId(b, 2), "cambiarId acepta el id que el objeto ya tiene");
+    CHECK(registry.cambiarId(raiz, 0), "la raiz acepta su propio id");
+
+    // Id nuevo por encima del maximo: el registro no lo vuelve a repartir.
+    CHECK(registry.cambiarId(a, 4), "A pasa del id 1 al 4");
+    CHECK(a->getId() == 4, "A queda con el id 4");
+    CHECK(registry.getObjectByID(4) == a, "la busqueda por id encuentra A con el id nuevo");
+    CHECK(registry.getObjectByID(1) == nullptr, "el id viejo de A ya no resuelve a ningun objeto");
+    CHECK(registry.siguienteIdDisponible() == 5,
+          "el siguiente id disponible sigue al id tomado (5)");
+    GameObject* d = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "D"), raiz);
+    CHECK(d && d->getId() == 5, "el objeto creado despues recibe el id 5 y no repite el 4");
+    CHECK(registry.getObjectByID(4) == a, "el id 4 sigue resolviendo a A");
+
+    // Id liberado por un borrado: deja de estar libre al tomarlo.
+    CHECK(registry.deleteObject(c), "se borra C y su id 3 queda libre");
+    CHECK(registry.siguienteIdDisponible() == 3, "el id 3 es el menor libre");
+    CHECK(registry.cambiarId(b, 3), "B toma el id liberado 3");
+    GameObject* e = registry.createObject(GameObjectFactory::createSimpleObject(raiz, "E"), raiz);
+    CHECK(e && e->getId() == 6, "el objeto creado despues no recibe el id 3 que tomo B");
+    CHECK(registry.getObjectByID(3) == b, "el id 3 resuelve a B");
+
+    // Los scripts encuentran el objeto por el id nuevo.
+    MotorScript::inyectarServiciosScript(nullptr, &registry, nullptr);
+    const MotorScript::ScriptServices* servicios = MotorScript::tablaServicios();
+    CHECK(servicios->objetoPorId(4) == a && servicios->objetoPorId(3) == b,
+          "la busqueda por id de los scripts usa los ids nuevos");
+    MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+
+    // Objetos fuera del registro e ids negativos.
+    GameObject suelto;
+    CHECK(!registry.cambiarId(&suelto, 50), "cambiarId rechaza un objeto que no esta registrado");
+    CHECK(suelto.getId() != 50, "el objeto no registrado conserva su id");
+    CHECK(!registry.cambiarId(nullptr, 51), "cambiarId rechaza un puntero nulo");
+    CHECK(!registry.cambiarId(e, -1), "cambiarId rechaza un id negativo");
+    CHECK(e->getId() == 6, "el id negativo rechazado no cambia el objeto");
 }
