@@ -27,7 +27,8 @@
 //   --objetos 1000,5000,20000   cantidades de objetos a medir
 //   --profundidades 2,6,12      largo de las cadenas padre->hijo
 //   --repeticiones 7            repeticiones por medida (se informa la mediana)
-//   --sin-disco                 no mide el guardado ni la carga de escena
+//   --sin-disco                 no mide el guardado ni la carga de escena ni el
+//                               snapshot de Play
 //   --csv                       salida en CSV en lugar de texto
 //
 // Escena: cada objeto es un SimpleObject con Transform (lo trae el objeto),
@@ -65,6 +66,7 @@
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
 #include "../FunshiEngineGL/src/Objetos/SimpleObject.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/EditorController.h"
+#include "../FunshiEngineGL/src/Scenes/GameScene.h"
 #include "../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h"
 #include "../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializer.h"
 
@@ -166,6 +168,21 @@ Medida medir(const std::string& nombre, const std::string& unidad, int repeticio
     Medida medida;
     medida.nombre = nombre;
     medida.unidad = unidad;
+    medida.mediana = n % 2 ? tiempos[n / 2] : 0.5 * (tiempos[n / 2 - 1] + tiempos[n / 2]);
+    medida.minimo = tiempos.front();
+    medida.maximo = tiempos.back();
+    return medida;
+}
+
+// Mediana, minimo y maximo de tiempos ya medidos.
+Medida medidaDe(const std::string& nombre, const std::string& unidad,
+                std::vector<double> tiempos) {
+    std::sort(tiempos.begin(), tiempos.end());
+    const std::size_t n = tiempos.size();
+    Medida medida;
+    medida.nombre = nombre;
+    medida.unidad = unidad;
+    if (n == 0) return medida;
     medida.mediana = n % 2 ? tiempos[n / 2] : 0.5 * (tiempos[n / 2 - 1] + tiempos[n / 2]);
     medida.minimo = tiempos.front();
     medida.maximo = tiempos.back();
@@ -357,6 +374,57 @@ std::vector<Medida> medirEscenario(const Opciones& opciones, int cantidad, int p
         if (!cargaOk || cargados != cantidad || lucesCargadas != escena.luces) {
             std::fprintf(stderr,
                          "la carga no reprodujo la escena: %d objetos (%d luces), "
+                         "se esperaban %d (%d)\n",
+                         cargados, lucesCargadas, cantidad, escena.luces);
+            valido = false;
+        }
+    }
+
+    // --- Snapshot de Play en disco (ms) -----------------------------------
+    // Reproduce lo que hace el editor al entrar en Play, al pulsar Stop o
+    // Reset y al terminar: guardar = crear la carpeta temporal, escribir el
+    // indice y un ObjectN<id>.db por objeto y validar el indice; restaurar =
+    // validar el indice y recargar la escena; retirar = borrar la carpeta.
+    if (opciones.disco) {
+        std::vector<double> tGuardar, tRestaurar, tRetirar;
+        SceneSerializer serializador(&escena.registro, &escena.editor, &escena.assets);
+        std::error_code ec;
+        fs::path base("/dev/shm");
+        if (!fs::is_directory(base, ec) || ec) base = fs::temp_directory_path(ec);
+        bool restauradoOk = true;
+        for (int r = 0; r < reps; ++r) {
+            const fs::path carpeta =
+                base / (".funshi-banco-snapshot-" + std::to_string(r));
+            fs::remove_all(carpeta, ec);
+            const std::string indice = (carpeta / "SceneBBDDObjetos.txt").string();
+            const std::string binarios = (carpeta / "Scene").string();
+
+            auto t0 = Reloj::now();
+            fs::create_directory(carpeta, ec);
+            fs::create_directory(carpeta / "Scene", ec);
+            serializador.save(binarios);
+            restauradoOk = GameScene::validarIndiceSnapshot(indice, binarios) && restauradoOk;
+            tGuardar.push_back(std::chrono::duration<double, std::milli>(Reloj::now() - t0).count());
+
+            t0 = Reloj::now();
+            restauradoOk = GameScene::validarIndiceSnapshot(indice, binarios) && restauradoOk;
+            restauradoOk = serializador.load(indice, binarios) && restauradoOk;
+            tRestaurar.push_back(std::chrono::duration<double, std::milli>(Reloj::now() - t0).count());
+
+            t0 = Reloj::now();
+            fs::remove_all(carpeta, ec);
+            tRetirar.push_back(std::chrono::duration<double, std::milli>(Reloj::now() - t0).count());
+        }
+        medidas.push_back(medidaDe("snapshot de Play en disco: guardar", "ms", tGuardar));
+        medidas.push_back(medidaDe("snapshot de Play en disco: restaurar", "ms", tRestaurar));
+        medidas.push_back(medidaDe("snapshot de Play en disco: retirar", "ms", tRetirar));
+        objs.clear();
+        int cargados = 0;
+        int lucesCargadas = 0;
+        escena.contar(cargados, lucesCargadas);
+        if (!restauradoOk || cargados != cantidad || lucesCargadas != escena.luces) {
+            std::fprintf(stderr,
+                         "el snapshot en disco no reprodujo la escena: %d objetos (%d luces), "
                          "se esperaban %d (%d)\n",
                          cargados, lucesCargadas, cantidad, escena.luces);
             valido = false;
