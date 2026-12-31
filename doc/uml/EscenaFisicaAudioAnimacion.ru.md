@@ -24,6 +24,7 @@ classDiagram
         -indicePorEtiqueta_: unordered_map (тег → объекты)
         -idsLibres_: set~int~
         -viewDirty: bool
+        -idsRepetidos_: bool
     }
     class Comparable~E~ {
         <<interface>>
@@ -34,6 +35,7 @@ classDiagram
         #components: unique_ptr~ListaDE~Component*~~
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
+        #consultasPorTipo_: vector~ConsultaPorTipo~
     }
     class GameObject {
         -handleRuntime_: ObjetoHandle
@@ -80,17 +82,18 @@ classDiagram
     EditorController --> EventBus : публикует изменения
 ```
 
-- **Индексы O(1) в `SceneRegistry`**: по `ObjetoHandle` (`indicePorHandle_`), по позиции в дереве (`posicionPorObjeto_`), по ID (`indicePorId_`) и по тегу (`indicePorEtiqueta_`, строится по требованию); `idsLibres_` хранит освобождённые ID для повторного использования в порядке возрастания. `cambiarId()` меняет ID зарегистрированного объекта, поддерживая `indicePorId_`, `idsLibres_` и максимальный встреченный ID, и отклоняет ID, которые уже использует другой объект.
+- **Индексы O(1) в `SceneRegistry`**: по `ObjetoHandle` (`indicePorHandle_`), по позиции в дереве (`posicionPorObjeto_`), по ID (`indicePorId_`) и по тегу (`indicePorEtiqueta_`, строится по требованию); `idsLibres_` хранит освобождённые ID для повторного использования в порядке возрастания. `cambiarId()` меняет ID зарегистрированного объекта, поддерживая `indicePorId_`, `idsLibres_` и максимальный встреченный ID, и отклоняет ID, которые уже использует другой объект. `indicePorIdCoincideConVista()` сообщает, что линейное представление актуально и ни один ID не повторяется (`idsRepetidos_`); тогда `objetoPorId` скриптов через `getObjectByID` находит тот же объект, что и обход представления.
 - **`ObjetoEscena`**: корень реестра (`id = 0`, имя `Scene`), создаётся вместе со своим `PropiedadesEscena`.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, назначается из атомарного счётчика `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state` и `dirty_`.
 - **`CatalogoComponentes`** (singleton): 42 `DescriptorComponente`; `ComponentFactory` создаёт каждый компонент по его сохраняемому имени.
 - **`EventBus`** (принадлежит `GameScene`): события с `ObjetoHandle` и максимальной глубиной вложенной отправки 16 (`kMaxProfundidadEmision`).
 
 ### Технические правила `Entity`, `GameObject` и `SceneRegistry`
-- **Владение и представления**: `SceneRegistry::ownedGameObjects` является единственным владельцем всех `GameObject`. `ArbolEnlazado<GameObject*>` и `ListaDE<GameObject*>` — невладеющие представления, перестраиваемые по требованию (`viewDirty`) и группируемые при пакетной загрузке (`iniciarCargaLote()`/`finalizarCargaLote()`).
+- **Владение и представления**: `SceneRegistry::ownedGameObjects` является единственным владельцем всех `GameObject`. `ArbolEnlazado<GameObject*>` и `ListaDE<GameObject*>` — невладеющие представления, перестраиваемые по требованию (`viewDirty`) и группируемые при пакетной загрузке (`iniciarCargaLote()`/`finalizarCargaLote()`). Линейное представление перестраивается через `ArbolEnlazado::recorrerDescendientesPreorden` — обход в прямом порядке, который не проверяет каждую позицию среди её братьев.
 - **Глобальный `Transform` (`Entity::getGlobalTransform()`)**:
   1. Если у сущности есть активный `SocketHueso`, а у её родителя — `AnimadorEsqueletico`, запрашивается `obtenerMatrizHueso()` и вычисляется композиция `mGlobal = mParent * mHueso * mLocal`.
   2. Если родитель имеет единичную трансформацию, применяется быстрый путь за O(1); иначе 10 локальных и родительских float сравниваются с `cacheGlobal_` (`memcmp`), и пересчёт с разложением `mParent * mLocal` выполняется только при изменении.
+- **Запросы по типу (`Entity::getComponent<T>`)**: возвращают первый в порядке добавления компонент, который является `T` или наследует `T` (`getComponent<Collider>()` находит любой коллайдер). Результат, в том числе отсутствие, хранится в `consultasPorTipo_` и сбрасывается при каждом добавлении, удалении или извлечении компонентов и в `clearComponents`.
 - **Уникальность компонентов (`Entity::addComponent`)**:
   - Не более одного наследника `Collider` на сущность (`esCollider == true`).
   - Несколько экземпляров допускаются только при `permiteMultiples == true`: `Script`, `EfectoPantalla`, `InterfaceComponent`, `InterfazGrafica`.

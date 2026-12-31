@@ -24,6 +24,7 @@ classDiagram
         -indicePorEtiqueta_: unordered_map (etiqueta → objetos)
         -idsLibres_: set~int~
         -viewDirty: bool
+        -idsRepetidos_: bool
     }
     class Comparable~E~ {
         <<interface>>
@@ -34,6 +35,7 @@ classDiagram
         #components: unique_ptr~ListaDE~Component*~~
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
+        #consultasPorTipo_: vector~ConsultaPorTipo~
     }
     class GameObject {
         -handleRuntime_: ObjetoHandle
@@ -80,17 +82,18 @@ classDiagram
     EditorController --> EventBus : publica mudanças
 ```
 
-- **Índices O(1) de `SceneRegistry`**: por `ObjetoHandle` (`indicePorHandle_`), por posição na árvore (`posicionPorObjeto_`), por ID (`indicePorId_`) e por etiqueta (`indicePorEtiqueta_`, construído sob demanda); `idsLibres_` guarda os IDs liberados para reutilizá-los do menor para o maior. `cambiarId()` muda o ID de um objeto registrado mantendo `indicePorId_`, `idsLibres_` e o maior visto atualizados, e rejeita IDs que outro objeto já usa.
+- **Índices O(1) de `SceneRegistry`**: por `ObjetoHandle` (`indicePorHandle_`), por posição na árvore (`posicionPorObjeto_`), por ID (`indicePorId_`) e por etiqueta (`indicePorEtiqueta_`, construído sob demanda); `idsLibres_` guarda os IDs liberados para reutilizá-los do menor para o maior. `cambiarId()` muda o ID de um objeto registrado mantendo `indicePorId_`, `idsLibres_` e o maior visto atualizados, e rejeita IDs que outro objeto já usa. `indicePorIdCoincideConVista()` indica que a visão linear está atualizada e que nenhum ID está repetido (`idsRepetidos_`); então o `objetoPorId` dos scripts resolve com `getObjectByID` o mesmo objeto que o percurso da visão.
 - **`ObjetoEscena`**: raiz do registro (`id = 0`, nome `Scene`), criada com a sua `PropiedadesEscena`.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, atribuído a partir do contador atômico `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state` e `dirty_`.
 - **`CatalogoComponentes`** (singleton): 42 `DescriptorComponente`; `ComponentFactory` cria cada componente pelo seu nome persistido.
 - **`EventBus`** (propriedade de `GameScene`): eventos com `ObjetoHandle` e profundidade máxima de emissão 16 (`kMaxProfundidadEmision`).
 
 ### Regras técnicas de `Entity`, `GameObject` e `SceneRegistry`
-- **Propriedade e visões**: `SceneRegistry::ownedGameObjects` é o único proprietário dos `GameObject`. `ArbolEnlazado<GameObject*>` e `ListaDE<GameObject*>` são visões não proprietárias reconstruídas sob demanda (`viewDirty`) e agrupadas em carregamento em lote (`iniciarCargaLote()`/`finalizarCargaLote()`).
+- **Propriedade e visões**: `SceneRegistry::ownedGameObjects` é o único proprietário dos `GameObject`. `ArbolEnlazado<GameObject*>` e `ListaDE<GameObject*>` são visões não proprietárias reconstruídas sob demanda (`viewDirty`) e agrupadas em carregamento em lote (`iniciarCargaLote()`/`finalizarCargaLote()`). A visão linear é reconstruída com `ArbolEnlazado::recorrerDescendientesPreorden`, um percurso em pré-ordem que não valida cada posição entre seus irmãos.
 - **Transform global (`Entity::getGlobalTransform()`)**:
   1. Se a entidade possui `SocketHueso` ativo e seu pai possui `AnimadorEsqueletico`, consulta `obtenerMatrizHueso()` e compõe `mGlobal = mParent * mHueso * mLocal`.
   2. Se o pai for identidade aplica caminho rápido O(1); caso contrário, compara os 10 floats locais e do pai contra `cacheGlobal_` (`memcmp`) e só recalcula e decompõe `mParent * mLocal` quando houver mudança.
+- **Consultas por tipo (`Entity::getComponent<T>`)**: retornam o primeiro componente, em ordem de inserção, que é um `T` ou deriva de `T` (`getComponent<Collider>()` encontra qualquer collider). O resultado, também o ausente, fica em `consultasPorTipo_` e é descartado a cada inclusão, remoção ou extração de componentes e em `clearComponents`.
 - **Unicidade de componentes (`Entity::addComponent`)**:
   - Apenas um derivado de `Collider` por entidade (`esCollider == true`).
   - Múltiplas instâncias permitidas somente quando `permiteMultiples == true`: `Script`, `EfectoPantalla`, `InterfaceComponent`, `InterfazGrafica`.
