@@ -115,6 +115,7 @@ In der CI (GitHub Actions) laufen sie unter Ubuntu, Windows (MSVC, Multi-Config-
 
 ## Dokumentation
 
+- [doc/api/README.de.md](doc/api/README.de.md) – API-Referenz: jede Klasse, jedes Struct, jedes Enum und jede Funktion aus `FunshiEngineGL/src/`, nach Modul
 - [doc/uml/ArquitecturaUML.de.md](doc/uml/ArquitecturaUML.de.md) – Schichtenarchitektur, Modulkarte, Abhängigkeiten und Entwurfsmuster
 - [doc/uml/DiagramaClases.de.md](doc/uml/DiagramaClases.de.md) – UML-Klassendiagramme aller Subsysteme
 - [doc/uml/FlujoArranqueYBucle.de.md](doc/uml/FlujoArranqueYBucle.de.md) – Startablauf, Frame-Schleife, Zustandsautomat, Eingabe, GUI/MVP, Lokalisierung und Befehle
