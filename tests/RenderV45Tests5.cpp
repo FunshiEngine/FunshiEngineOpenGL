@@ -565,6 +565,51 @@ void testMaterialCambiadoSeVeEnElCuadroSiguiente() {
     ConfigRendimiento::actual() = cfgOriginal;
 }
 
+// La revision de un material cambia con cada setter y al leerlo de disco, y
+// nunca se repite entre materiales.
+void testRevisionMaterial() {
+    Material a;
+    Material b;
+    CHECK(a.revision() != 0u && b.revision() != 0u && a.revision() != b.revision(),
+          "cada material nace con su propia revision");
+    std::vector<std::uint64_t> vistas = {a.revision(), b.revision()};
+    bool siempreNueva = true;
+    auto cambia = [&](const char* que) {
+        const bool nueva =
+            std::find(vistas.begin(), vistas.end(), a.revision()) == vistas.end();
+        if (!nueva) std::cout << "  [revision] no cambio con " << que << std::endl;
+        siempreNueva = siempreNueva && nueva;
+        vistas.push_back(a.revision());
+    };
+    a.setAmbient(0.1f, 0.2f, 0.3f); cambia("setAmbient");
+    a.setDiffuse(0.1f, 0.2f, 0.3f); cambia("setDiffuse");
+    a.setDiffuseRgba(0.1f, 0.2f, 0.3f, 0.4f); cambia("setDiffuseRgba");
+    a.setOpacidad(0.5f); cambia("setOpacidad");
+    a.setSpecular(0.1f, 0.2f, 0.3f); cambia("setSpecular");
+    a.setEmission(0.1f, 0.2f, 0.3f); cambia("setEmission");
+    a.setShininess(8.0f); cambia("setShininess");
+    a.setUvScale(2.0f, 2.0f); cambia("setUvScale");
+    a.setUvOffset(0.5f, 0.5f); cambia("setUvOffset");
+    a.setDiffuseMapPath("d.png"); cambia("setDiffuseMapPath");
+    a.setSpecularMapPath("s.png"); cambia("setSpecularMapPath");
+    a.setNormalMapPath("n.png"); cambia("setNormalMapPath");
+    a.setEmissionMapPath("e.png"); cambia("setEmissionMapPath");
+    a.setDobleCara(true); cambia("setDobleCara");
+    a.setModoTransparencia(IMaterial::ModoTransparencia::RecorteAlfa); cambia("setModoTransparencia");
+    a.setModoTransparencia(static_cast<std::uint8_t>(2u)); cambia("setModoTransparencia(uint8)");
+    a.setUmbralRecorteAlfa(0.3f); cambia("setUmbralRecorteAlfa");
+    a.setShaderFragmentPath("x.frag"); cambia("setShaderFragmentPath");
+    a.setShaderVertexPath("x.vert"); cambia("setShaderVertexPath");
+    std::stringstream flujo;
+    b.saveComponent(&flujo);
+    flujo.seekg(0);
+    a.loadComponent(&flujo);
+    cambia("loadComponent");
+    CHECK(siempreNueva, "cada setter y la lectura de disco dan una revision nueva");
+    CHECK(a.getDiffuseMapPath().empty() && a.getOpacidad() == 1.0f,
+          "leer de disco deja el contenido leido");
+}
+
 // CacheLotesPorVista sola: una cache por vista y desalojo de las vistas
 // previas que ya no estan.
 void testCacheLotesPorVista() {
@@ -621,4 +666,5 @@ void pruebasLotesDibujo() {
     testMaterialesMismoOrdenYEstado(false);
     testMaterialesMismoOrdenYEstado(true);
     testMaterialCambiadoSeVeEnElCuadroSiguiente();
+    testRevisionMaterial();
 }

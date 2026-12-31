@@ -89,6 +89,7 @@ public:
     // materiales con textura se dibujan sin ellas (no hay loader de imagenes).
     void setTextureManager(TextureManager* textureManager) noexcept {
         textureManager_ = textureManager;
+        ++generacionTexturas_;
     }
 
     // Resolvedor de materiales por region: decide que material se dibuja en
@@ -332,6 +333,21 @@ private:
     // Paths de textura que ya fallaron al cargar: no se reintentan por frame.
     std::unordered_set<std::string> texturasFallidas_;
     std::uint64_t versionTexturas_ = 0;
+    // Texturas GPU de los cuatro slots de cada material (difusa, especular,
+    // emision y normal), resueltas la primera vez que se dibujan: evitan
+    // normalizar la ruta y buscar la imagen en cada dibujo. Valen mientras no
+    // cambien la revision del material ni la generacion de texturas (que sube
+    // al purgar o soltar texturas GPU y al cambiar el TextureManager). La
+    // clave solo se compara: un material borrado deja una entrada que nunca
+    // coincide (la revision de otro material en esa direccion es otra).
+    struct TexturasMaterial {
+        std::uint64_t revision = 0;
+        std::uint64_t generacion = 0;
+        bool resuelta[4] = {false, false, false, false};
+        TextureGL* textura[4] = {nullptr, nullptr, nullptr, nullptr};
+    };
+    std::unordered_map<const IMaterial*, TexturasMaterial> texturasPorMaterial_;
+    std::uint64_t generacionTexturas_ = 1;
     // Mallas sin normales por vertice (no dibujables): el aviso por consola se
     // emite una sola vez por malla, no por frame.
     std::unordered_set<std::uint64_t> mallasSinNormales_;
@@ -424,6 +440,9 @@ private:
     bool enlazarSlotTextura(const std::string& path, int unit,
                             const char* samplerUniform,
                             ShaderProgram* programa = nullptr);
+    // Textura GPU de la ruta (la sube la primera vez); nullptr si la ruta
+    // esta vacia o la imagen no carga (el fallo se anota y no se reintenta).
+    TextureGL* texturaGpu(const std::string& path);
 };
 
 #endif
