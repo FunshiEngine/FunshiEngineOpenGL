@@ -47,6 +47,9 @@ private:
     // Location de cada nombre ya consultado (-1 si el programa no lo tiene).
     // El comparador transparente permite buscar con std::string_view.
     mutable std::map<std::string, int, std::less<>> uniformLocations_;
+    // Locations de los uniforms indexados ("uLightTypes[%d]" -> la de cada
+    // indice), por formato. Se arman una vez por programa.
+    mutable std::map<std::string, std::vector<int>, std::less<>> tablasIndexadas_;
 
     // Ultimo valor subido por location. GL conserva los uniforms dentro de
     // cada programa, asi que subir otra vez el mismo valor no cambia nada: se
@@ -92,6 +95,21 @@ public:
     // Suelta el programa en uso (deja el pipeline sin programa). El backend
     // se recibe: el programa no busca el backend global.
     static void unbind(Rendering::Backend::IRenderBackend& backend);
+
+    // Locations de los uniforms que arma `formato` (de printf, con un %d) con
+    // los indices 0..cantidad-1, por ejemplo "uLightTypes[%d]" o
+    // "uShadowMap%d". Se resuelven una vez por programa y formato, igual que
+    // por nombre; los que el programa no tiene valen -1. El puntero vale
+    // mientras no se pida el mismo formato con una cantidad mayor ni se
+    // asigne otro programa a este.
+    const int* ubicacionesIndexadas(const char* formato, int cantidad) const;
+
+    // Setters por location ya resuelta (ubicacionesIndexadas). Con -1 no
+    // hacen nada; recuerdan el valor subido igual que los setters por nombre.
+    void setMat4En(int location, const glm::mat4& value);
+    void setVec3En(int location, const glm::vec3& value);
+    void setFloatEn(int location, float value);
+    void setIntEn(int location, int value);
 
     void setMat4(const char* name, const glm::mat4& value);
     void setMat4Array(const char* name, const glm::mat4* values, int count);

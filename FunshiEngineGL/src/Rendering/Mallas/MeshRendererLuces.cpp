@@ -26,36 +26,44 @@ void MeshRenderer::subirSlotsLuces(ShaderProgram& programa, const int* indices,
                                    int cantidad) const {
     cantidad = std::min(cantidad, LightSystem::kMaxLights);
     programa.setInt("uLightCount", cantidad);
-    char name[32];
+    // Las locations de cada slot se resuelven una vez por programa: sin armar
+    // los nombres "uLight...[i]" en cada subida.
+    constexpr int kSlots = LightSystem::kMaxLights;
+    const int* tipos = programa.ubicacionesIndexadas("uLightTypes[%d]", kSlots);
+    const int* posiciones = programa.ubicacionesIndexadas("uLightWorldPos[%d]", kSlots);
+    const int* direcciones = programa.ubicacionesIndexadas("uLightDir[%d]", kSlots);
+    const int* ambientes = programa.ubicacionesIndexadas("uLightAmbient[%d]", kSlots);
+    const int* difusas = programa.ubicacionesIndexadas("uLightDiffuse[%d]", kSlots);
+    const int* especulares = programa.ubicacionesIndexadas("uLightSpecular[%d]", kSlots);
+    const int* constantes = programa.ubicacionesIndexadas("uLightConstant[%d]", kSlots);
+    const int* lineales = programa.ubicacionesIndexadas("uLightLinear[%d]", kSlots);
+    const int* cuadraticas = programa.ubicacionesIndexadas("uLightQuadratic[%d]", kSlots);
+    const int* conos = programa.ubicacionesIndexadas("uSpotCutoffCos[%d]", kSlots);
     for (int i = 0; i < cantidad; ++i) {
         const LightData& l = luces_[static_cast<std::size_t>(indices[i])];
 
-        std::snprintf(name, sizeof(name), "uLightTypes[%d]", i);
-        programa.setInt(name, l.type);
-        std::snprintf(name, sizeof(name), "uLightWorldPos[%d]", i);
-        programa.setVec3(name, glm::vec3(l.worldPos[0], l.worldPos[1], l.worldPos[2]));
-        std::snprintf(name, sizeof(name), "uLightDir[%d]", i);
-        programa.setVec3(name, glm::vec3(l.direction[0], l.direction[1], l.direction[2]));
+        programa.setIntEn(tipos[i], l.type);
+        programa.setVec3En(posiciones[i],
+                           glm::vec3(l.worldPos[0], l.worldPos[1], l.worldPos[2]));
+        programa.setVec3En(direcciones[i],
+                           glm::vec3(l.direction[0], l.direction[1], l.direction[2]));
         // El ambiente de la luz ya esta en uGlobalAmbient.
-        std::snprintf(name, sizeof(name), "uLightAmbient[%d]", i);
-        programa.setVec3(name, glm::vec3(0.0f));
-        std::snprintf(name, sizeof(name), "uLightDiffuse[%d]", i);
-        programa.setVec3(name, glm::vec3(l.diffuse[0], l.diffuse[1], l.diffuse[2]));
-        std::snprintf(name, sizeof(name), "uLightSpecular[%d]", i);
-        programa.setVec3(name, glm::vec3(l.specular[0], l.specular[1], l.specular[2]));
-        std::snprintf(name, sizeof(name), "uLightConstant[%d]", i);
-        programa.setFloat(name, l.constant);
-        std::snprintf(name, sizeof(name), "uLightLinear[%d]", i);
-        programa.setFloat(name, l.linear);
-        std::snprintf(name, sizeof(name), "uLightQuadratic[%d]", i);
-        programa.setFloat(name, l.quadratic);
-        std::snprintf(name, sizeof(name), "uSpotCutoffCos[%d]", i);
-        programa.setFloat(name, std::cos(l.spotCutoffDegrees * 3.14159265358979f / 180.f));
+        programa.setVec3En(ambientes[i], glm::vec3(0.0f));
+        programa.setVec3En(difusas[i], glm::vec3(l.diffuse[0], l.diffuse[1], l.diffuse[2]));
+        programa.setVec3En(especulares[i],
+                           glm::vec3(l.specular[0], l.specular[1], l.specular[2]));
+        programa.setFloatEn(constantes[i], l.constant);
+        programa.setFloatEn(lineales[i], l.linear);
+        programa.setFloatEn(cuadraticas[i], l.quadratic);
+        programa.setFloatEn(conos[i],
+                            std::cos(l.spotCutoffDegrees * 3.14159265358979f / 180.f));
     }
 
     // Cada sombra apunta al slot de su luz, o a ninguno si la luz no entro.
     const int slots =
         std::min(Rendering::kMaxProyectoresSombra, static_cast<int>(sombras_.size()));
+    const int* indicesSombra = programa.ubicacionesIndexadas(
+        "uShadowLightIndex[%d]", Rendering::kMaxProyectoresSombra);
     for (int s = 0; s < slots; ++s) {
         const int global = sombras_[static_cast<std::size_t>(s)].indiceLuz;
         int local = -1;
@@ -65,8 +73,7 @@ void MeshRenderer::subirSlotsLuces(ShaderProgram& programa, const int* indices,
                 break;
             }
         }
-        std::snprintf(name, sizeof(name), "uShadowLightIndex[%d]", s);
-        programa.setInt(name, local);
+        programa.setIntEn(indicesSombra[s], local);
     }
 }
 
