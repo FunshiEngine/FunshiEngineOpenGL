@@ -298,12 +298,17 @@ bool SceneRegistry::reparent(GameObject* object, GameObject* parent,
     if (!objectPosition || !parentPosition) return false;
 
     try {
-        viewDirty = true;
         Position<GameObject*>* current = parentPosition;
         while (current != entitys.rootOfTree()) {
             if (current == objectPosition) return false;
             current = entitys.dadOf(current);
         }
+        // Un reparentado rechazado (ciclo) no toca el arbol: la vista y el
+        // indice por etiqueta solo se invalidan cuando el nodo se mueve. El
+        // preorden cambia, asi que la proxima consulta por etiqueta reconstruye
+        // el indice para devolver los objetos en el orden nuevo.
+        viewDirty = true;
+        ++revisionEstructura_;
         entitys.positionToChildOf(parentPosition, objectPosition);
         posicionPorObjeto_[object] = entitys.whatIsPositionOf(object);
     } catch (...) {
