@@ -340,6 +340,17 @@ void nombresDeObjetosDesdeScripts() {
           "tras procesar, el siguiente sigue con el sufijo libre");
     MotorScript::procesarPeticionesObjetos();
 
+    // Solo "base N" escrito como numero (sin ceros a la izquierda, signo ni
+    // texto de mas) ocupa un sufijo.
+    for (const char* parecido : {"Roca 01", "Roca 1x", "Roca -1", "Roca  1",
+                                 "Roca 0", "Roca 2147483648", "Roca"})
+        agregar(nullptr, parecido);
+    void* roca1 = servicios->crearObjeto("Roca", nullptr);
+    void* roca2 = servicios->crearObjeto("Roca", nullptr);
+    CHECK(nombreDe(roca1) == "Roca 1" && nombreDe(roca2) == "Roca 2",
+          "los nombres que solo se parecen a base N no ocupan el sufijo");
+    MotorScript::procesarPeticionesObjetos();
+
     // Un clon pendiente tambien ocupa su nombre.
     void* clon = servicios->clonarObjeto(unico, nullptr);
     const std::string nombreClon = nombreDe(clon);
@@ -365,6 +376,10 @@ void nombresDeObjetosDesdeScripts() {
     CHECK(numeroDe(d2.get()) == n + 3,
           "con numeros liberados el siguiente Objeto N sigue despues de los que "
           "habia al crear desde el script");
+
+    CHECK(GameObjectFactory::createSimpleObjectSinNombre(registro.getRoot())
+                  ->inputName[0] == '\0',
+          "la variante sin nombre por defecto deja el nombre vacio");
 
     // Con padre, el contador mira el subarbol del padre.
     GameObject* padre = agregar(nullptr, "Padre");
