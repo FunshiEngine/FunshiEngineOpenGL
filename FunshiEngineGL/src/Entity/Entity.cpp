@@ -56,6 +56,9 @@ Entity::~Entity() {
 
 void Entity::clearComponents() {
     if (components) components->clear();
+    // El indice se vacia antes de destruir los componentes: una consulta
+    // desde un destructor ve la lista ya vacia.
+    invalidarConsultasPorTipo();
     componentOwners.clear();
     socketsHueso_ = 0;
 }
@@ -120,6 +123,7 @@ bool Entity::addComponent(
     );
 
     components->addLast(rawComponent);
+    invalidarConsultasPorTipo();
     if (dynamic_cast<SocketHueso*>(rawComponent)) ++socketsHueso_;
     return true;
 }
@@ -132,6 +136,9 @@ void Entity::deleteComponent(Component* component) {
         return;
 
     components->deleteByElement(component);
+    // Antes de destruir el componente: una consulta desde su destructor ya
+    // no lo encuentra.
+    invalidarConsultasPorTipo();
     if (dynamic_cast<SocketHueso*>(component)) --socketsHueso_;
 
     componentOwners.erase(
@@ -154,6 +161,7 @@ std::unique_ptr<Component> Entity::extractComponent(Component* component) {
         return nullptr;
 
     components->deleteByElement(component);
+    invalidarConsultasPorTipo();
     if (dynamic_cast<SocketHueso*>(component)) --socketsHueso_;
 
     for (auto it = componentOwners.begin(); it != componentOwners.end();

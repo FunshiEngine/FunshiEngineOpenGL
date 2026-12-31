@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <type_traits>
+#include <typeinfo>
 #include <vector>
 
 #include "../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
@@ -54,6 +56,45 @@ protected:
     // cuando vale cero.
     std::uint32_t socketsHueso_ = 0;
 
+    // Indice por tipo de las consultas getComponent<T>: para cada tipo pedido
+    // guarda el resultado del recorrido de la lista (el primer componente, en
+    // orden de insercion, que es un T o deriva de T; nullptr si no hay). Asi
+    // una consulta repetida, presente o ausente, no vuelve a recorrer la lista
+    // ni a hacer dynamic_cast por nodo. Se vacia en cada alta, baja o
+    // extraccion de componentes y al vaciar la lista; la version const de
+    // getComponent lo completa, por eso es mutable (la escena es de un solo
+    // hilo). La clave es la direccion del type_info del tipo pedido.
+    struct ConsultaPorTipo {
+        const std::type_info* tipo;
+        void* componente;
+    };
+    mutable std::vector<ConsultaPorTipo> consultasPorTipo_;
+
+    void invalidarConsultasPorTipo() noexcept { consultasPorTipo_.clear(); }
+
+    // Resuelve getComponent<T> desde el indice o, la primera vez, con el
+    // recorrido de la lista, y anota el resultado.
+    template <typename T>
+    T* buscarComponente() const {
+        const std::type_info* clave = &typeid(T);
+        for (const ConsultaPorTipo& consulta : consultasPorTipo_) {
+            if (consulta.tipo == clave) return static_cast<T*>(consulta.componente);
+        }
+        T* encontrado = nullptr;
+        if (components && !components->isEmpty()) {
+            Position<Component*>* position = components->first();
+            while (position != nullptr) {
+                if (auto* component = dynamic_cast<T*>(position->getElement())) {
+                    encontrado = component;
+                    break;
+                }
+                position = (position != components->last()) ? components->next(position) : nullptr;
+            }
+        }
+        consultasPorTipo_.push_back({clave, static_cast<void*>(encontrado)});
+        return encontrado;
+    }
+
     void clearComponents();
 
     // Atributos que son de la entidad concreta (id, nombre, estado, tag).
@@ -93,7 +134,10 @@ public:
     const std::vector<Entity*>& getChildEntities() const { return childEntities; }
 
     // Componentes: la entidad es duena de los suyos. addComponent devuelve
-    // true si el componente quedo agregado y false si se rechazo.
+    // true si el componente quedo agregado y false si se rechazo. La lista
+    // que devuelve getComponents() es de solo consulta: las altas y bajas
+    // pasan por addComponent, deleteComponent y extractComponent, que
+    // mantienen el indice por tipo de getComponent<T>.
     bool addComponent(Component* component);
     bool addComponent(std::unique_ptr<Component> component);
     void deleteComponent(Component* component);
@@ -104,30 +148,20 @@ public:
     ListaDE<Component*>* getComponents();
     const ListaDE<Component*>* getComponents() const { return components.get(); }
 
+    // Primer componente, en orden de insercion, que es un T o deriva de T
+    // (getComponent<Collider>() encuentra cualquier collider); nullptr si no
+    // hay. La respuesta sale del indice por tipo de la entidad.
     template <typename T>
     T* getComponent() {
-        if (!components || components->isEmpty()) return nullptr;
-        Position<Component*>* position = components->first();
-        while (position != nullptr) {
-            if (auto* component = dynamic_cast<T*>(position->getElement())) return component;
-            position = (position != components->last()) ? components->next(position) : nullptr;
-        }
-        return nullptr;
+        return buscarComponente<std::remove_cv_t<T>>();
     }
 
     // Version de solo lectura: deja consultar los componentes de un objeto
     // constante (por ejemplo, para resolver el material de una region sin
-    // poder modificar el objeto).
+    // poder modificar el objeto). Comparte el indice con la version mutable.
     template <typename T>
     const T* getComponent() const {
-        if (!components || components->isEmpty()) return nullptr;
-        Position<Component*>* position = components->first();
-        while (position != nullptr) {
-            if (auto* component = dynamic_cast<const T*>(position->getElement()))
-                return component;
-            position = (position != components->last()) ? components->next(position) : nullptr;
-        }
-        return nullptr;
+        return buscarComponente<std::remove_cv_t<T>>();
     }
 
     // Devuelven false si el archivo binario no se pudo abrir (sin directorio,
