@@ -46,6 +46,7 @@
 #include "../FunshiEngineGL/src/Assets/Imagenes/TextureManager.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/CameraComponent.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/SpriteRenderer.h"
+#include "../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Terreno/Terreno.h"
 #include "../FunshiEngineGL/src/Rendering/Terreno/TerrenoRenderer.h"
 #include "../FunshiEngineGL/src/Rendering/Escena/OrdenDibujo.h"
@@ -783,13 +784,17 @@ struct EscenaSprites {
     CameraComponent* camaraOjo = nullptr;
     std::vector<std::unique_ptr<GameObject>> objetos;
     ListaDE<GameObject*> lista;
+    SceneRegistry registro;
     SceneRenderer::FrameContext ctx;
     // X de cada sprite en el orden esperado de dibujo.
     std::vector<float> ordenEsperado;
 
     // `repeticiones`: cuantas veces se repite la lista de sprites (cada copia
     // un poco mas arriba), para medir escenas con muchos sprites.
-    explicit EscenaSprites(bool instanciado, int repeticiones = 1) {
+    // `conRegistro`: los sprites viven en un registro de escena (colgados de
+    // la raiz, intercalados con objetos sin sprite) y el cuadro recorre su
+    // vista de sprites.
+    explicit EscenaSprites(bool instanciado, int repeticiones = 1, bool conRegistro = false) {
         backend.instanciado = instanciado;
         texturas.putTexture(kTexturaA, imagenColor(10));
         texturas.putTexture(kTexturaB, imagenColor(20));
@@ -844,15 +849,22 @@ struct EscenaSprites {
             sprite->setFlipX(d.volteado);
             sprite->setFiltroCercano(d.cercano);
             obj->addComponent(std::move(sprite));
-            lista.addLast(obj.get());
-            objetos.push_back(std::move(obj));
+            if (conRegistro) {
+                registro.createObject(std::move(obj), registro.getRoot());
+                registro.createObject(GameObjectFactory::createSimpleObject(nullptr, "Vacio"),
+                                      registro.getRoot());
+            } else {
+                lista.addLast(obj.get());
+                objetos.push_back(std::move(obj));
+            }
             zx.push_back({d.z, x});
         }
         std::stable_sort(zx.begin(), zx.end(),
                          [](const auto& a, const auto& b) { return a.first < b.first; });
         for (const auto& par : zx) ordenEsperado.push_back(par.second);
 
-        ctx.gameObjects = &lista;
+        ctx.gameObjects = conRegistro ? registro.getGameObjects() : &lista;
+        ctx.registro = conRegistro ? &registro : nullptr;
         ctx.assetManager = &assets;
         ctx.deltaTime = 1.0f / 60.0f;
         ctx.framebufferWidth = 64;
@@ -918,6 +930,19 @@ void testSpritesMismoOrdenConYSinInstanciado() {
           "con instanciado en el backend se rasteriza lo mismo en el mismo orden");
     std::cout << "  [sprites] " << rasterSin.size() << " sprites, dibujos por cuadro sin "
               << "instanciado " << dibujosSin << ", con instanciado " << dibujosCon << std::endl;
+}
+
+// Con el registro de la escena el cuadro recorre la vista de sprites: se
+// rasteriza lo mismo, en el mismo orden, que recorriendo la lista entera.
+void testSpritesConRegistroMismoOrden() {
+    EscenaSprites lista(false);
+    EscenaSprites registro(false, 1, true);
+    lista.cuadro();
+    registro.cuadro();
+    const auto rasterLista = lista.cuadro();
+    const auto rasterRegistro = registro.cuadro();
+    CHECK(!rasterLista.empty() && rasterRegistro == rasterLista,
+          "con el registro de la escena los sprites se rasterizan igual y en el mismo orden");
 }
 
 // Agrupado de sprites sin GL: solo junta consecutivos con la misma ruta,
@@ -1342,6 +1367,7 @@ void pruebasLotesDibujo() {
     testRevisionMaterial();
     testAgruparSpritesContiguos();
     testSpritesMismoOrdenConYSinInstanciado();
+    testSpritesConRegistroMismoOrden();
     testMuchosSpritesMedicion();
     testAgruparTramosIguales();
     testTerrenoMismosNodosConYSinInstanciado();
