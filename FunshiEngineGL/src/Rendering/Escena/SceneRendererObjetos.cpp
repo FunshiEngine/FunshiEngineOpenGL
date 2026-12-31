@@ -22,6 +22,7 @@
 #include "LoteEstatico.h"
 #include "OrdenDibujo.h"
 #include "../Mallas/VistaClusteres.h"
+#include "../../Scenes/Registro/RecorridoComponentes.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "../../Objetos/Componentes/RigidBody/RigidBody.h"
@@ -858,25 +859,18 @@ void SceneRenderer::dibujarTilemaps(const FrameContext& ctx,
     ListaDE<GameObject*>* gameObjects = ctx.gameObjects;
     if (!gameObjects || gameObjects->isEmpty()) return;
 
-    Position<GameObject*>* pos = gameObjects->first();
-    while (pos && pos->getElement()) {
-        GameObject* object = pos->getElement();
-        Tilemap* tilemap = object->estaActivoEnJerarquia()
-                               ? object->getComponent<Tilemap>()
-                               : nullptr;
-        if (tilemap && !tilemap->mallaHorneada().isEmpty()) {
-            Transform* transform = object->getGlobalTransform();
-            if (transform) {
-                Entrada entrada;
-                entrada.tilemap = tilemap;
-                buildMatrixFromTransform(transform, entrada.model);
-                entrada.z = entrada.model[14];
-                entrada.ruta = tilemap->rutaImagenTileset();
-                entradas.push_back(std::move(entrada));
-            }
-        }
-        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
-    }
+    recorrerConComponente<Tilemap>(gameObjects, ctx.registro, [&](GameObject* object,
+                                                                 Tilemap* tilemap) {
+        if (!object->estaActivoEnJerarquia() || tilemap->mallaHorneada().isEmpty()) return;
+        Transform* transform = object->getGlobalTransform();
+        if (!transform) return;
+        Entrada entrada;
+        entrada.tilemap = tilemap;
+        buildMatrixFromTransform(transform, entrada.model);
+        entrada.z = entrada.model[14];
+        entrada.ruta = tilemap->rutaImagenTileset();
+        entradas.push_back(std::move(entrada));
+    });
     if (entradas.empty()) return;
 
     std::stable_sort(entradas.begin(), entradas.end(),

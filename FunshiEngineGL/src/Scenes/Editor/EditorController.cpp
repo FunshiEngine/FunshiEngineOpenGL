@@ -360,15 +360,12 @@ void EditorController::sincronizarTilemaps(ListaDE<GameObject*>* objetos) {
     // Sin ningun TilemapCollider vivo el recorrido no encontraria nada.
     if (TilemapCollider::instanciasVivas() == 0) return;
     if (!objetos || objetos->isEmpty()) return;
-    auto* pos = objetos->first();
-    while (pos != nullptr) {
-        GameObject* objeto = pos->getElement();
-        pos = (pos == objetos->last()) ? nullptr : objetos->next(pos);
-        if (!objeto) continue;
-        auto* collider = objeto->getComponent<TilemapCollider>();
-        if (!collider || !collider->sincronizar()) continue;
+    // Con la vista plana de la escena se recorre su vista de TilemapCollider.
+    recorrerConComponente<TilemapCollider>(objetos, scene, [&](GameObject* objeto,
+                                                               TilemapCollider* collider) {
+        if (!collider->sincronizar()) return;
         if (physics && objeto->getComponent<RigidBody>()) refreshRigidBody(objeto);
-    }
+    });
 }
 
 void EditorController::setGuiaEje(int eje) {
