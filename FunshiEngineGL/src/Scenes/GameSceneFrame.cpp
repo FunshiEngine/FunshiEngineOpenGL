@@ -204,6 +204,8 @@ void GameScene::gameScene() {
     ctx.fondo = fondo;
     ctx.camaraJuego = camaraActivaObj;
     ctx.vistaEditor = managerGUI != nullptr && !modoJuego;
+    // Las vistas previas de camara solo se muestran en ventanas del editor.
+    ctx.hayInterfazEditor = managerGUI != nullptr;
     ctx.escalaInterfaz = EscalaInterfaz::vigente();
 
     // Audio 3D: el listener vive en la camara del viewport actual.

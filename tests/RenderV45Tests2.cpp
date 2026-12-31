@@ -25,7 +25,8 @@
 //     cambia la cantidad de luces que quedan fuera, y las piezas instanciadas
 //     se dibujan igual en cada cara y en cada cuadro.
 //   - SceneRenderer: las camaras con "Vista previa" dibujan su vista previa en
-//     un objetivo propio ademas de la pasada principal.
+//     un objetivo propio ademas de la pasada principal, solo cuando hay
+//     interfaz del editor que la muestre.
 
 #include "RenderV45TestsDetalle.h"
 
@@ -360,6 +361,32 @@ void testVistasPreviasDeCamarasQuePintan() {
           "la vista previa se dibuja en su propio objetivo");
     CHECK(dibujosEditor == 2 && statsEditor.objetosDibujados == 2u,
           "la pieza se dibuja en la vista previa y en la pasada principal");
+
+    // Juego exportado (sin interfaz del editor): nadie muestra la vista
+    // previa, asi que no se dibuja; la pasada principal es la misma.
+    ctx.hayInterfazEditor = false;
+    Rendering::Estadisticas::global().reiniciar();
+    const int dibujosAntesJuego = backend.mallasDibujadas;
+    const int enlacesAntesJuego = backend.objetivosEnlazados;
+    renderer.render(ctx, ojo.get(), pOjo);
+    Rendering::Estadisticas::global().cerrarCuadro(1.0f);
+    const auto statsJuego = Rendering::Estadisticas::global().ultimo();
+    CHECK(renderer.viewportTargets().empty() && renderer.viewportObjects().empty(),
+          "sin interfaz del editor no quedan vistas previas (se sueltan las anteriores)");
+    CHECK(backend.objetivosEnlazados == enlacesAntesJuego,
+          "sin interfaz del editor no se enlaza ningun objetivo de vista previa");
+    CHECK(backend.mallasDibujadas - dibujosAntesJuego == 1 && statsJuego.objetosDibujados == 1u,
+          "sin interfaz del editor la pieza se dibuja solo en la pasada principal");
+    CHECK(statsJuego.objetosDibujados < statsEditor.objetosDibujados,
+          "las estadisticas del cuadro ya no cuentan lo dibujado para la vista previa");
+
+    // Con interfaz otra vez, la vista previa vuelve igual que al principio.
+    ctx.hayInterfazEditor = true;
+    const int dibujosVuelta = backend.mallasDibujadas;
+    renderer.render(ctx, ojo.get(), pOjo);
+    CHECK(renderer.viewportTargets().size() == 1u && renderer.viewportObjects()[0] == vigia.get() &&
+              backend.mallasDibujadas - dibujosVuelta == dibujosEditor,
+          "al volver la interfaz del editor la vista previa se dibuja como antes");
 
     // Sin camaras que pinten no hay vistas previas.
     vigia->getComponent<CameraComponent>()->setPintar(false);

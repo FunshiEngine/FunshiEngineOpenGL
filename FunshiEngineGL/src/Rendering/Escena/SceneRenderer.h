@@ -165,6 +165,10 @@ class AssetManager;
         // Escala de la interfaz (la de ImGui): el ancho del resaltado de la
         // seleccion se mide en pixeles y crece con ella.
         float escalaInterfaz = 1.0f;
+        // Hay interfaz del editor que muestra las vistas previas de camara
+        // (sus ventanas). Sin ella (juego exportado) las camaras con "Vista
+        // previa" no dibujan la suya y viewportTargets() queda vacio.
+        bool hayInterfazEditor = true;
     };
 
     // Renderiza las vistas previas y la pasada principal de la escena desde la
