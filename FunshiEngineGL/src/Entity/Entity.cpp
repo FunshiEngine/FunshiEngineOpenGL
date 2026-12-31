@@ -94,7 +94,7 @@ void Entity::addComponent(
     // instancias por objeto. Los derivados de Collider son mutuamente
     // exclusivos (maximo uno por objeto) y el resto de componentes es unico
     // por tipo.
-    const std::string tipo = nombreSimpleTipo(typeid(*component));
+    const std::string& tipo = nombreSimpleTipo(typeid(*component));
     const DescriptorComponente* desc =
         CatalogoComponentes::instancia().buscar(tipo);
     const bool esCollider =
@@ -166,10 +166,9 @@ const Component* Entity::getComponentByName(const std::string& typeName) const {
     Position<Component*>* position = components->first();
     while (position != nullptr) {
         const Component* comp = position->getElement();
-        if (comp) {
-            std::string name = nombreSimpleTipo(typeid(*comp));
-            if (name == typeName) return comp;
-        }
+        // El nombre simple sale de la cache por tipo: sin demangle ni copia
+        // por componente.
+        if (comp && nombreSimpleTipo(typeid(*comp)) == typeName) return comp;
         position = (position != components->last())
                        ? components->next(position)
                        : nullptr;

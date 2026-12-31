@@ -555,6 +555,8 @@ void nombresPersistidosDelCatalogo() {
               "el nombre simple coincide con el demangle de " + d.nombre);
         CHECK(nombreSimpleTipo(typeid(*crudo)) == simple,
               "el nombre simple es estable entre llamadas para " + d.nombre);
+        CHECK(&nombreSimpleTipo(typeid(*crudo)) == &nombreSimpleTipo(typeid(*crudo)),
+              "el nombre simple sale de la cache sin copiarse para " + d.nombre);
         CHECK(nombreSimpleTipo(std::string(typeid(*crudo).name())) == simple,
               "el nombre simple por type_info y por nombre crudo coinciden para " +
                   d.nombre);

@@ -245,7 +245,7 @@ void Entity::serializeEntityComponents() {
     if (components->isEmpty()) return;
 
     auto escribirComponente = [file](Component* component) {
-        const std::string typeName = nombreSimpleTipo(typeid(*component));
+        const std::string& typeName = nombreSimpleTipo(typeid(*component));
         const std::uint32_t length = static_cast<std::uint32_t>(typeName.size());
         file->write(reinterpret_cast<const char*>(&length), sizeof(length));
         file->write(typeName.c_str(), static_cast<std::streamsize>(length));
@@ -276,7 +276,7 @@ void Entity::serializeEntityComponents() {
             Component* component =
                 position->getElement();
 
-            const std::string tipoSimple = nombreSimpleTipo(typeid(*component));
+            const std::string& tipoSimple = nombreSimpleTipo(typeid(*component));
             // RigidBody depende de que el Collider hermano ya exista en
             // ComponentFactory::create() al deserializar: siempre va en la
             // segunda pasada aunque el Collider haya sido reemplazado despues.
