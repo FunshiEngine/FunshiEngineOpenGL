@@ -20,7 +20,9 @@
 // por id desde los servicios de scripts, comparada contra el recorrido de la
 // vista plana del registro en todos los estados de la escena, y
 // getComponent<T>, comparado contra el recorrido de la lista de componentes
-// despues de cada alta, baja, extraccion, carga y clonado.
+// despues de cada alta, baja, extraccion, carga y clonado. Tambien el orden
+// de la vista plana del registro con muchos hermanos, comparado contra el
+// preorden del arbol.
 #include "SceneSerializationTestsDetalle.h"
 #include <algorithm>
 #include <vector>
@@ -328,4 +330,96 @@ void getComponentPorBaseYOrdenDeInsercion() {
                   copia.getComponent<Light>() != guardado.getComponent<Light>(),
               "la copia devuelve su propia luz");
     }
+}
+
+namespace {
+
+// Preorden de referencia con la API publica del arbol: cada nodo (sin la
+// raiz) junto con el elemento de su padre.
+void preordenDeReferencia(ArbolEnlazado<GameObject*>& arbol, Position<GameObject*>* nodo,
+                          std::vector<std::pair<GameObject*, GameObject*>>& salida) {
+    if (!arbol.isInternal(nodo)) return;
+    ListaDE<Position<GameObject*>*>* hijos = arbol.childsOf(nodo);
+    for (auto* h = hijos->first(); h; h = (h != hijos->last()) ? hijos->next(h) : nullptr) {
+        Position<GameObject*>* hijo = h->getElement();
+        salida.emplace_back(hijo->getElement(), nodo->getElement());
+        preordenDeReferencia(arbol, hijo, salida);
+    }
+    delete hijos;
+}
+
+void compararVistaPlana(SceneRegistry& registro, const char* estado) {
+    registro.refreshGameObjectView();
+    ArbolEnlazado<GameObject*>* arbol = registro.getEntitysTree();
+    std::vector<std::pair<GameObject*, GameObject*>> esperado;
+    if (!arbol->isEmpty()) preordenDeReferencia(*arbol, arbol->rootOfTree(), esperado);
+
+    std::vector<GameObject*> vista;
+    ListaDE<GameObject*>* lista = registro.getGameObjects();
+    if (!lista->isEmpty()) {
+        for (auto* n = lista->first(); n; n = (n != lista->last()) ? lista->next(n) : nullptr)
+            vista.push_back(n->getElement());
+    }
+    bool mismoOrden = vista.size() == esperado.size();
+    bool mismosPadres = true;
+    bool hijosEnOrden = true;
+    for (std::size_t i = 0; mismoOrden && i < vista.size(); ++i) {
+        mismoOrden = vista[i] == esperado[i].first;
+        if (vista[i]->getParentEntity() != esperado[i].second) mismosPadres = false;
+    }
+    // Los hijos de cada objeto quedan en el mismo orden que en el arbol.
+    for (std::size_t i = 0; i < esperado.size(); ++i) {
+        std::vector<Entity*> hijosArbol;
+        for (const auto& par : esperado)
+            if (par.second == esperado[i].first) hijosArbol.push_back(par.first);
+        if (esperado[i].first->getChildEntities() != hijosArbol) hijosEnOrden = false;
+    }
+    CHECK(mismoOrden, "la vista plana sigue el preorden del arbol sin la raiz (" << estado
+                          << "; " << vista.size() << " de " << esperado.size() << ")");
+    CHECK(mismosPadres, "cada objeto de la vista tiene como padre al del arbol (" << estado << ")");
+    CHECK(hijosEnOrden, "los hijos de cada objeto siguen el orden del arbol (" << estado << ")");
+    GameObject* raiz = registro.getRoot();
+    CHECK(raiz && std::find(vista.begin(), vista.end(), raiz) == vista.end(),
+          "la raiz no esta en la vista plana (" << estado << ")");
+}
+
+}  // namespace
+
+void vistaPlanaConMuchosHermanos() {
+    SceneRegistry registro;
+    std::vector<GameObject*> hermanos;
+    std::vector<GameObject*> nietos;
+    registro.iniciarCargaLote();
+    for (int i = 0; i < 400; ++i) {
+        GameObject* hermano = registro.createObject(std::make_unique<GameObject>());
+        hermanos.push_back(hermano);
+        if (i % 10 == 0) {
+            for (int j = 0; j < 3; ++j)
+                nietos.push_back(registro.createObject(std::make_unique<GameObject>(), hermano));
+        }
+    }
+    // Una cadena larga debajo de un hermano del medio.
+    GameObject* eslabon = hermanos[205];
+    for (int i = 0; i < 60; ++i)
+        eslabon = registro.createObject(std::make_unique<GameObject>(), eslabon);
+    registro.finalizarCargaLote();
+    compararVistaPlana(registro, "400 hermanos con nietos y una cadena");
+
+    registro.reparent(hermanos[7], hermanos[300]);
+    registro.reparent(nietos[4], registro.getRoot());
+    registro.reparent(hermanos[205], nietos[0]);
+    compararVistaPlana(registro, "tras reparentar");
+
+    registro.deleteObject(hermanos[10]);
+    registro.deleteObject(hermanos[399]);
+    compararVistaPlana(registro, "tras borrar subarboles");
+
+    std::vector<std::unique_ptr<GameObject>> quitados = registro.takeSubtree(hermanos[300]);
+    compararVistaPlana(registro, "tras desacoplar un subarbol");
+    registro.restoreSubtree(std::move(quitados), hermanos[20]);
+    compararVistaPlana(registro, "tras restaurar el subarbol en otro padre");
+
+    GameObject* nuevo = registro.createObject(std::make_unique<GameObject>(), hermanos[1]);
+    CHECK(nuevo != nullptr, "se agrega un hijo con la vista al dia");
+    compararVistaPlana(registro, "tras agregar un hijo");
 }
