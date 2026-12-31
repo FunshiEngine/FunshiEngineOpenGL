@@ -390,8 +390,56 @@ void testCacheValoresUniform() {
           "un set con otro programa activo no queda anotado en la cache");
 }
 
+// Cada nombre se consulta al backend una vez por programa (tambien los que el
+// programa no tiene, que quedan en -1 y no se suben). Los nombres largos y
+// con indice resuelven igual que los cortos. Mover el programa conserva lo
+// resuelto; asignarlo por movimiento lo descarta.
+void testBusquedaUniforms() {
+    BackendFalso backend;
+    backend.locationFalsa = 10;
+    backend.desconocidos = {"uNoExiste", "uLightWorldPos[15]"};
+    ShaderProgram a = ShaderProgram::fromSource(backend, "v", "f");
+    a.use();
+
+    a.setInt("uA", 1);
+    a.setInt("uA", 2);
+    CHECK(backend.consultasLocation == 1 && backend.uniformsSubidos == 2,
+          "un nombre se consulta una vez y cada valor nuevo se sube");
+    a.setVec3("uLightWorldPos[12]", glm::vec3(1.0f));
+    a.setVec3("uLightWorldPos[12]", glm::vec3(2.0f));
+    CHECK(backend.consultasLocation == 2 && backend.uniformsSubidos == 4,
+          "un nombre largo con indice tambien se consulta una sola vez");
+    CHECK(backend.locations.count("uLightWorldPos[12]") == 1,
+          "el backend recibe el nombre completo con su indice");
+
+    const int subidas = backend.uniformsSubidos;
+    a.setFloat("uNoExiste", 1.0f);
+    a.setFloat("uNoExiste", 2.0f);
+    a.setVec3("uLightWorldPos[15]", glm::vec3(1.0f));
+    CHECK(backend.consultasLocation == 4 && backend.uniformsSubidos == subidas,
+          "un nombre que el programa no tiene se consulta una vez y no se sube");
+
+    // Otro programa (un shader de material) resuelve sus nombres por su cuenta.
+    ShaderProgram b = ShaderProgram::fromSource(backend, "v", "f");
+    b.use();
+    b.setInt("uA", 1);
+    CHECK(backend.consultasLocation == 5, "cada programa resuelve sus propios nombres");
+
+    ShaderProgram c(std::move(a));
+    c.use();
+    c.setInt("uA", 3);
+    CHECK(backend.consultasLocation == 5, "mover el programa conserva los nombres resueltos");
+    ShaderProgram d = ShaderProgram::fromSource(backend, "v", "f");
+    d = std::move(c);
+    d.use();
+    d.setInt("uA", 4);
+    CHECK(backend.consultasLocation == 6,
+          "asignar por movimiento descarta lo resuelto y se vuelve a consultar");
+}
+
 int main() {
     testCacheValoresUniform();
+    testBusquedaUniforms();
     testPreprocesadorIncluye();
     testPreprocesadorAnidados();
     testPreprocesadorErrores();

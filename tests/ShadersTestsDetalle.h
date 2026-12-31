@@ -63,6 +63,10 @@ public:
     // cuantas veces se subio un uniform de verdad.
     int locationFalsa = -1;
     int uniformsSubidos = 0;
+    // Consultas de location que llegaron al backend y nombres que el
+    // programa no tiene (devuelven -1 aunque haya locationFalsa).
+    int consultasLocation = 0;
+    std::vector<std::string> desconocidos;
     std::map<std::string, int> locations;
     std::string ultimoVertex;
     std::string ultimoFragment;
@@ -108,7 +112,10 @@ public:
     // Con locationFalsa >= 0, cada nombre recibe su propia location a partir
     // de ese numero (como en GL, donde cada uniform tiene la suya).
     int uniformLocation(Handle, const char* nombre) override {
+        ++consultasLocation;
         if (locationFalsa < 0 || !nombre) return -1;
+        for (const std::string& d : desconocidos)
+            if (d == nombre) return -1;
         auto it = locations.find(nombre);
         if (it == locations.end())
             it = locations.emplace(nombre, locationFalsa + static_cast<int>(locations.size())).first;
