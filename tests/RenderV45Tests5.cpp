@@ -33,9 +33,13 @@
 //     como un dibujo, con su matriz o su nodo): sprites de atras hacia
 //     adelante y en el orden de la jerarquia con el mismo Z, y los nodos del
 //     terreno en el orden de la seleccion del quadtree.
+//   - Particulas: los grupos (perfil y textura propia del emisor) se dibujan
+//     en el orden de su clave (direccion del perfil y ruta), primero los de
+//     mezcla alfa y despues los aditivos, cada uno con sus particulas.
 
 #include "RenderV45TestsDetalle.h"
 
+#include <map>
 #include <sstream>
 
 #include "../FunshiEngineGL/src/Assets/Imagenes/Image.h"
@@ -46,6 +50,7 @@
 #include "../FunshiEngineGL/src/Rendering/Terreno/TerrenoRenderer.h"
 #include "../FunshiEngineGL/src/Rendering/Escena/OrdenDibujo.h"
 #include "../FunshiEngineGL/src/Rendering/Escena/SceneRenderer.h"
+#include "../FunshiEngineGL/src/Rendering/Render2D/ParticulasRenderer.h"
 
 namespace {
 
@@ -1078,6 +1083,206 @@ void testTerrenoMismosNodosConYSinInstanciado() {
               << ", con instanciado " << dibujosCon << "+" << sombraCon << std::endl;
 }
 
+// Backend que anota cada dibujo de un lote de particulas: modo de mezcla,
+// vertices, color del primer vertice y si se dibujo con textura.
+class BackendParticulas : public BackendV45Falso {
+public:
+    struct DibujoLote {
+        int modo = -1;
+        unsigned int vertices = 0;
+        float color[4] = {};
+        int usaTextura = -1;
+        Handle textura0 = kInvalidHandle;
+    };
+    std::vector<DibujoLote> dibujos;
+    int texturasCreadas = 0;
+
+    Handle createTexture2D(const Image2D&) override {
+        ++texturasCreadas;
+        return static_cast<Handle>(700 + texturasCreadas);
+    }
+    void bindTexture2D(Handle textura, int unidad) override {
+        if (unidad == 0) textura0_ = textura;
+    }
+    void setBlendMode(BlendMode modo) override { modo_ = static_cast<int>(modo); }
+    Handle createParticulasBatch(const float* v, std::size_t n) override {
+        const Handle h = siguiente_++;
+        datos_[h].assign(v, v + n * ParticulasBuilder::kFloatsPorVertice);
+        return h;
+    }
+    void updateParticulasBatch(Handle h, const float* v, std::size_t n) override {
+        datos_[h].assign(v, v + n * ParticulasBuilder::kFloatsPorVertice);
+    }
+    void drawParticulasBatch(Handle h, unsigned int vertices) override {
+        DibujoLote d;
+        d.modo = modo_;
+        d.vertices = vertices;
+        const std::vector<float>& v = datos_[h];
+        if (v.size() >= 9) std::copy(v.begin() + 5, v.begin() + 9, d.color);
+        d.usaTextura = ultimoInt("uUseTexture");
+        d.textura0 = textura0_;
+        dibujos.push_back(d);
+    }
+
+private:
+    int modo_ = -1;
+    Handle textura0_ = kInvalidHandle;
+    Handle siguiente_ = 50;
+    std::unordered_map<Handle, std::vector<float>> datos_;
+};
+
+// Escena de particulas: cuatro perfiles (dos aditivos, uno con textura), un
+// emisor sin perfil y emisores con textura propia, intercalados. El color de
+// cada perfil (o del emisor sin perfil) identifica su grupo y cada grupo
+// tiene una cantidad distinta de particulas.
+struct EscenaParticulas {
+    BackendParticulas backend;
+    Rendering::GestorShaders gestor{backend};
+    TextureManager texturas;
+    Rendering::ParticulasRenderer renderer;
+    SistemaParticulas sistema;
+    std::vector<std::shared_ptr<PerfilParticula>> perfiles;
+    // Particulas emitidas por grupo (perfil, textura propia).
+    std::map<std::pair<const PerfilParticula*, std::string>, int> grupos;
+    glm::mat4 vista = glm::lookAt(glm::vec3(0, 0, 10), glm::vec3(0), glm::vec3(0, 1, 0));
+    glm::mat4 proyeccion = glm::perspective(glm::radians(60.0f), 1.0f, 0.1f, 100.0f);
+
+    const char* const kOverride1 = "/proyecto/Assets/Particulas/Texturas/chispa_propia.png";
+    const char* const kOverride2 = "/proyecto/Assets/Particulas/Texturas/humo_propio_b.png";
+    const char* const kTexturaPerfil = "/proyecto/Assets/Particulas/Texturas/perfil_humo.png";
+
+    EscenaParticulas() {
+        texturas.putTexture(kOverride1, imagenColor(50));
+        texturas.putTexture(kOverride2, imagenColor(60));
+        texturas.putTexture(kTexturaPerfil, imagenColor(70));
+        renderer.setBackend(&backend);
+        renderer.setGestorShaders(&gestor);
+        renderer.setTextureManager(&texturas);
+        for (int i = 0; i < 4; ++i) {
+            auto perfil = std::make_shared<PerfilParticula>();
+            perfil->nombre = "Perfil" + std::to_string(i);
+            perfil->colores = {{0.1f * static_cast<float>(i + 1), 0.0f, 0.0f, 1.0f}};
+            perfil->aditiva = (i == 2 || i == 3);
+            if (i == 1) perfil->textura = kTexturaPerfil;
+            perfiles.push_back(perfil);
+        }
+    }
+    ~EscenaParticulas() { renderer.destruir(); }
+
+    void emitir(int perfil, const char* textura, int cantidad, float rojoSinPerfil = 0.9f) {
+        ParametrosEmisor parametros;
+        parametros.vidaMinima = 5.0f;
+        parametros.vidaMaxima = 5.0f;
+        parametros.color[0] = rojoSinPerfil;
+        const float origen[3] = {0.0f, 0.0f, 0.0f};
+        std::shared_ptr<const PerfilParticula> p =
+            perfil >= 0 ? perfiles[static_cast<std::size_t>(perfil)] : nullptr;
+        for (int i = 0; i < cantidad; ++i) sistema.emitir(parametros, origen, p, textura);
+        grupos[{p.get(), textura}] += cantidad;
+    }
+
+    // Emisiones intercaladas de todos los grupos.
+    void llenar() {
+        emitir(0, "", 3);
+        emitir(1, "", 2);
+        emitir(0, kOverride2, 4);
+        emitir(-1, "", 5);
+        emitir(2, "", 6);
+        emitir(-1, kOverride1, 7);
+        emitir(3, kOverride1, 1);
+        emitir(1, kOverride1, 8);
+        emitir(0, "", 2);
+        emitir(3, "", 9);
+        emitir(0, kOverride1, 10);
+    }
+
+    void cuadro() {
+        backend.dibujos.clear();
+        renderer.dibujar(sistema, glm::value_ptr(vista), glm::value_ptr(proyeccion));
+    }
+};
+
+void testParticulasOrdenDeGrupos() {
+    EscenaParticulas escena;
+    escena.llenar();
+    escena.cuadro();
+
+    // Orden esperado: el de la clave (direccion del perfil, ruta propia),
+    // primero los grupos con mezcla alfa y despues los aditivos.
+    struct Esperado {
+        int modo;
+        unsigned int vertices;
+        float rojo;
+        int usaTextura;
+    };
+    std::vector<Esperado> esperados;
+    for (int pasada = 0; pasada < 2; ++pasada) {
+        for (const auto& grupo : escena.grupos) {
+            const PerfilParticula* perfil = grupo.first.first;
+            const bool aditiva = perfil && perfil->aditiva;
+            if (aditiva != (pasada == 1)) continue;
+            Esperado e;
+            e.modo = static_cast<int>(aditiva ? BlendMode::Additive : BlendMode::Alpha);
+            e.vertices = static_cast<unsigned int>(grupo.second) *
+                         static_cast<unsigned int>(ParticulasBuilder::kVerticesPorParticula);
+            e.rojo = perfil ? perfil->colores.front()[0] : 0.9f;
+            e.usaTextura = (!grupo.first.second.empty() || (perfil && !perfil->textura.empty()))
+                               ? 1
+                               : 0;
+            esperados.push_back(e);
+        }
+    }
+    const auto& dibujos = escena.backend.dibujos;
+    bool iguales = dibujos.size() == esperados.size() && dibujos.size() == 10u;
+    for (std::size_t i = 0; iguales && i < dibujos.size(); ++i) {
+        iguales = dibujos[i].modo == esperados[i].modo &&
+                  dibujos[i].vertices == esperados[i].vertices &&
+                  std::fabs(dibujos[i].color[0] - esperados[i].rojo) < 1e-6f &&
+                  dibujos[i].usaTextura == esperados[i].usaTextura;
+    }
+    CHECK(iguales,
+          "los grupos de particulas se dibujan en el orden de su clave, los alfa antes que "
+          "los aditivos");
+
+    // Dos grupos con la misma ruta propia usan la misma textura; grupos con
+    // rutas distintas, texturas distintas.
+    Handle conOverride1 = kInvalidHandle;
+    bool mismaTextura = iguales;
+    for (int pasada = 0, i = 0; pasada < 2; ++pasada) {
+        for (const auto& grupo : escena.grupos) {
+            const PerfilParticula* perfil = grupo.first.first;
+            if ((perfil && perfil->aditiva) != (pasada == 1)) continue;
+            if (grupo.first.second == escena.kOverride1) {
+                if (conOverride1 == kInvalidHandle)
+                    conOverride1 = dibujos[static_cast<std::size_t>(i)].textura0;
+                mismaTextura = mismaTextura &&
+                               dibujos[static_cast<std::size_t>(i)].textura0 == conOverride1;
+            }
+            ++i;
+        }
+    }
+    CHECK(mismaTextura && conOverride1 != kInvalidHandle,
+          "los grupos con la misma textura propia la comparten");
+
+    // Un segundo cuadro dibuja lo mismo.
+    const auto primero = dibujos;
+    escena.cuadro();
+    bool mismo = escena.backend.dibujos.size() == primero.size();
+    for (std::size_t i = 0; mismo && i < primero.size(); ++i)
+        mismo = escena.backend.dibujos[i].vertices == primero[i].vertices &&
+                escena.backend.dibujos[i].modo == primero[i].modo;
+    CHECK(mismo, "el cuadro siguiente dibuja los mismos grupos");
+
+    // Reservas de memoria de un cuadro en regimen (informativo).
+    reservasRender = 0;
+    contarReservasRender = true;
+    escena.cuadro();
+    contarReservasRender = false;
+    std::cout << "  [particulas] " << escena.sistema.cantidad() << " particulas en "
+              << primero.size() << " grupos: reservas de memoria por cuadro "
+              << reservasRender << std::endl;
+}
+
 // CacheLotesPorVista sola: una cache por vista y desalojo de las vistas
 // previas que ya no estan.
 void testCacheLotesPorVista() {
@@ -1140,4 +1345,5 @@ void pruebasLotesDibujo() {
     testMuchosSpritesMedicion();
     testAgruparTramosIguales();
     testTerrenoMismosNodosConYSinInstanciado();
+    testParticulasOrdenDeGrupos();
 }
