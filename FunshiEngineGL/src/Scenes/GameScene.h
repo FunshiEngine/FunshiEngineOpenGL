@@ -32,6 +32,7 @@
 #include "../Configuracion/DimensionProyecto.h"
 #include "../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../Events/EventBus.h"
+#include "../Fisicas/ContactoFisico.h"
 #include "../GUI/SimuladorMovil/SimuladorTelefonoGUI.h"
 #include "../Iluminacion/LightSystem.h"
 #include "../Input/InputScripts.h"
@@ -171,6 +172,7 @@ private:
     // Buffers por cuadro reutilizados (conservan su capacidad entre cuadros).
     std::vector<ObjetoHandle> handlesScriptsActivos_;
     std::vector<Script*> scriptsActivosObjeto_;
+    std::vector<EventoContacto> eventosContactoCuadro_;
 
     // Herramientas y estado del viewport del editor.
     std::unique_ptr<GizmoController> gizmoController_;

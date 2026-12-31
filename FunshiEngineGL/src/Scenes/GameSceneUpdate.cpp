@@ -258,8 +258,11 @@ void GameScene::update(float value) {
                         : nullptr;
             }
         };
-        std::vector<EventoContacto> eventosContacto =
-            phisics->tomarEventosContacto();
+        // Buffer de eventos de la escena, tomado prestado durante el reparto
+        // y devuelto vacio al final: conserva su capacidad entre cuadros.
+        std::vector<EventoContacto> eventosContacto;
+        eventosContacto.swap(eventosContactoCuadro_);
+        phisics->tomarEventosContacto(eventosContacto);
         if (!detectorColisionesSinCuerpo_) {
             detectorColisionesSinCuerpo_ =
                 std::make_unique<DetectorColisionesSinCuerpo>();
@@ -313,6 +316,8 @@ void GameScene::update(float value) {
                 }
             }
         }
+        eventosContacto.clear();
+        eventosContactoCuadro_.swap(eventosContacto);
     }
 
     // Sincronizar la fisica de vuelta a los GameObjects del mundo

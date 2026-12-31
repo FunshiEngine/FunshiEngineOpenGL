@@ -342,6 +342,42 @@ void eventosDeContactoExponenColliderYPropietario() {
               colliderJugadorPtr->contactoEnIndice(0) == colliderSueloPtr,
           "el collider expone los colliders en contacto");
 
+    // Forma con vector de salida: reemplaza el contenido previo y deja vacia
+    // la cola del adaptador.
+    fisica.stepSimulation(1.0f / 60.0f);
+    std::vector<EventoContacto> salida(3);
+    fisica.tomarEventosContacto(salida);
+    CHECK(contieneTipo(salida, TipoContacto::Persistencia, colliderJugadorPtr,
+                       colliderSueloPtr) &&
+              salida.size() == 1,
+          "la forma con vector de salida entrega los eventos del paso");
+    fisica.tomarEventosContacto(salida);
+    CHECK(salida.empty() && fisica.tomarEventosContacto().empty(),
+          "tras tomar los eventos con vector de salida no quedan pendientes");
+    {
+        // Backend sin la forma propia: la implementacion por defecto copia el
+        // resultado de tomarEventosContacto().
+        class BackendConUnEvento : public BackendFisicoFalso {
+        public:
+            std::vector<EventoContacto> tomarEventosContacto() override {
+                EventoContacto e;
+                e.tipo = TipoContacto::Fin;
+                e.impulso = 2.5f;
+                return {e};
+            }
+            using BackendFisicoFalso::tomarEventosContacto;
+        };
+        PhysicsEngine fachada(std::make_unique<BackendConUnEvento>());
+        std::vector<EventoContacto> copia(4);
+        fachada.tomarEventosContacto(copia);
+        CHECK(copia.size() == 1 && copia[0].tipo == TipoContacto::Fin &&
+                  copia[0].impulso == 2.5f,
+              "la forma con vector de salida por defecto reemplaza el contenido");
+        PhysicsEngine sinMundo(nullptr);
+        sinMundo.tomarEventosContacto(copia);
+        CHECK(copia.empty(), "sin backend la forma con vector de salida queda vacia");
+    }
+
     btTransform separado;
     separado.setIdentity();
     separado.setOrigin(btVector3(100.0f, 10.0f, 0.0f));
