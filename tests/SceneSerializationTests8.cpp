@@ -298,6 +298,117 @@ void spriteRendererSerializaRoundTrip() {
           "un sprite nuevo cubre la textura completa");
 }
 
+// Nombres de los objetos que crean los scripts: sufijos libres contando la
+// escena y las altas pendientes, y el contador de "Objeto N" de la factoria,
+// que avanza igual aunque el script pida un nombre (numeros liberados).
+void nombresDeObjetosDesdeScripts() {
+    SceneRegistry registro;
+    PhysicsEngine fisica;
+    EventBus bus;
+    EditorController editor(&registro, &fisica, &bus, nullptr);
+    MotorScript::inyectarServiciosScript(nullptr, &registro, nullptr, &fisica,
+                                         &editor);
+    const MotorScript::ScriptServices* servicios = MotorScript::tablaServicios();
+    auto agregar = [&](GameObject* padre, const std::string& nombre) {
+        auto o = GameObjectFactory::createSimpleObject(nullptr);
+        std::snprintf(o->inputName, sizeof(o->inputName), "%s", nombre.c_str());
+        return editor.createGameObject(std::move(o), padre);
+    };
+    auto nombreDe = [](const void* o) {
+        return o ? std::string(static_cast<const GameObject*>(o)->inputName)
+                 : std::string("<nulo>");
+    };
+    auto numeroDe = [](const GameObject* o) {
+        const std::string n = o->inputName;
+        return n.rfind("Objeto ", 0) == 0 ? std::atoi(n.c_str() + 7) : -1;
+    };
+
+    // k altas con el mismo nombre en el mismo cuadro.
+    agregar(nullptr, "Bala");
+    agregar(nullptr, "Bala 2");
+    void* b1 = servicios->crearObjeto("Bala", nullptr);
+    void* b2 = servicios->crearObjeto("Bala", nullptr);
+    void* b3 = servicios->crearObjeto("Bala", nullptr);
+    void* unico = servicios->crearObjeto("Unico", nullptr);
+    CHECK(nombreDe(b1) == "Bala 1" && nombreDe(b2) == "Bala 3" &&
+              nombreDe(b3) == "Bala 4" && nombreDe(unico) == "Unico",
+          "las altas del mismo cuadro toman el primer sufijo libre de la escena y "
+          "de las altas pendientes");
+    MotorScript::procesarPeticionesObjetos();
+    CHECK(registro.contains(static_cast<GameObject*>(b3)) &&
+              nombreDe(servicios->crearObjeto("Bala", nullptr)) == "Bala 5",
+          "tras procesar, el siguiente sigue con el sufijo libre");
+    MotorScript::procesarPeticionesObjetos();
+
+    // Un clon pendiente tambien ocupa su nombre.
+    void* clon = servicios->clonarObjeto(unico, nullptr);
+    const std::string nombreClon = nombreDe(clon);
+    CHECK(clon && nombreClon != "Unico" &&
+              nombreDe(servicios->crearObjeto(nombreClon.c_str(), nullptr)) ==
+                  nombreClon + " 1",
+          "el nombre de un clon pendiente cuenta como tomado");
+    MotorScript::procesarPeticionesObjetos();
+
+    // El contador de "Objeto N" avanza aunque el script pida un nombre.
+    GameObject* d1 = editor.createGameObject(
+        GameObjectFactory::createSimpleObject(registro.getRoot()), nullptr);
+    const int n = numeroDe(d1);
+    CHECK(n > 0, "la factoria nombra Objeto N");
+    GameObject* ocupado1 = agregar(nullptr, "Objeto " + std::to_string(n + 1));
+    GameObject* ocupado2 = agregar(nullptr, "Objeto " + std::to_string(n + 2));
+    void* disparo = servicios->crearObjeto("Disparo", nullptr);
+    CHECK(nombreDe(disparo) == "Disparo", "el nombre pedido se conserva");
+    MotorScript::procesarPeticionesObjetos();
+    editor.deleteGameObject(ocupado1);
+    editor.deleteGameObject(ocupado2);
+    auto d2 = GameObjectFactory::createSimpleObject(registro.getRoot());
+    CHECK(numeroDe(d2.get()) == n + 3,
+          "con numeros liberados el siguiente Objeto N sigue despues de los que "
+          "habia al crear desde el script");
+
+    // Con padre, el contador mira el subarbol del padre.
+    GameObject* padre = agregar(nullptr, "Padre");
+    GameObject* d3 = editor.createGameObject(
+        GameObjectFactory::createSimpleObject(padre), padre);
+    const int m = numeroDe(d3);
+    void* hijo = servicios->crearObjeto("Hijo", padre);
+    MotorScript::procesarPeticionesObjetos();
+    CHECK(nombreDe(hijo) == "Hijo" &&
+              static_cast<GameObject*>(hijo)->getParentEntity() == padre,
+          "el objeto creado con padre entra bajo el padre");
+    editor.deleteGameObject(d3);
+    auto d4 = GameObjectFactory::createSimpleObject(registro.getRoot());
+    CHECK(m > 0 && numeroDe(d4.get()) == m + 1,
+          "el contador avanza segun el subarbol del padre pedido");
+
+    // Varias altas del mismo cuadro: la vista plana queda en preorden y los
+    // componentes y bajas del cuadro se aplican despues.
+    void* a = servicios->crearObjeto("A", padre);
+    void* b = servicios->crearObjeto("B", nullptr);
+    void* c = servicios->crearObjeto("C", padre);
+    CHECK(servicios->agregarColliderEsfera(padre, 1.0f),
+          "se encola un collider para un objeto de la escena");
+    CHECK(servicios->destruirObjeto(hijo), "se marca una baja en el mismo cuadro");
+    MotorScript::procesarPeticionesObjetos();
+    std::vector<GameObject*> vista;
+    ListaDE<GameObject*>* plana = registro.getGameObjects();
+    for (auto* p = plana->first(); p;
+         p = (p != plana->last()) ? plana->next(p) : nullptr)
+        vista.push_back(p->getElement());
+    auto indice = [&vista](const void* o) {
+        const auto it = std::find(vista.begin(), vista.end(), o);
+        return it == vista.end() ? -1 : static_cast<int>(it - vista.begin());
+    };
+    CHECK(indice(padre) >= 0 && indice(padre) < indice(a) && indice(a) < indice(c) &&
+              indice(c) < indice(b),
+          "tras las altas la vista plana queda en preorden");
+    CHECK(padre->getComponent<Collider>() != nullptr && indice(hijo) == -1 &&
+              !registro.contains(static_cast<GameObject*>(hijo)),
+          "componentes y bajas del cuadro se aplican tras las altas");
+
+    MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+}
+
 namespace {
 
 // Backend de audio que registra las posiciones que le llegan a cada sonido.

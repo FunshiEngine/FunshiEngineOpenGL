@@ -239,6 +239,7 @@ void propiedadesFisicasDesdeScripts();
 void rigidBodySerializaPropiedadesNuevas();
 void sensorDetectaSinRespuestaYPlano2D();
 void gestionDeObjetosDesdeScripts();
+void nombresDeObjetosDesdeScripts();
 void posicionDeFuenteEspacial();
 void siembraPorDimension();
 void proyeccionDeCamara();
