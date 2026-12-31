@@ -18,7 +18,9 @@ classDiagram
         -ownedGameObjects: vector~unique_ptr~GameObject~~
         -entitys: ArbolEnlazado~GameObject*~
         -gameObjects: ListaDE~GameObject*~
-        -indicePorHandle_: unordered_map~uint64_t, GameObject*~
+        -slots_: vector~SlotObjeto~
+        -slotsLibres_: vector~uint32_t~
+        -slotPorHandle_: unordered_map~uint64_t, uint32_t~
         -posicionPorObjeto_: unordered_map~GameObject*, Position*~
         -indicePorId_: unordered_map~int, GameObject*~
         -indicePorEtiqueta_: unordered_map (タグ → オブジェクト)
@@ -82,7 +84,8 @@ classDiagram
     EditorController --> EventBus : 変更を発行
 ```
 
-- **`SceneRegistry` の O(1) インデックス**: `ObjetoHandle` 別（`indicePorHandle_`）、ツリー内の位置別（`posicionPorObjeto_`）、ID 別（`indicePorId_`）、タグ別（`indicePorEtiqueta_`、オンデマンドで構築）。`idsLibres_` は解放された ID を保持し、小さい順に再利用します。`cambiarId()` は登録済みオブジェクトの ID を変更し、`indicePorId_`、`idsLibres_`、これまでに見た最大 ID を最新に保ち、別のオブジェクトがすでに使っている ID は拒否します。`indicePorIdCoincideConVista()` は線形ビューが最新で ID の重複がない（`idsRepetidos_`）ことを示します。そのときスクリプトの `objetoPorId` は `getObjectByID` で、ビューを走査した場合と同じオブジェクトを解決します。
+- **`SceneRegistry` の O(1) インデックス**: `ObjetoHandle` 別（`slotPorHandle_`）、ツリー内の位置別（`posicionPorObjeto_`）、ID 別（`indicePorId_`）、タグ別（`indicePorEtiqueta_`、オンデマンドで構築）。`idsLibres_` は解放された ID を保持し、小さい順に再利用します。`cambiarId()` は登録済みオブジェクトの ID を変更し、`indicePorId_`、`idsLibres_`、これまでに見た最大 ID を最新に保ち、別のオブジェクトがすでに使っている ID は拒否します。`indicePorIdCoincideConVista()` は線形ビューが最新で ID の重複がない（`idsRepetidos_`）ことを示します。そのときスクリプトの `objetoPorId` は `getObjectByID` で、ビューを走査した場合と同じオブジェクトを解決します。
+- **密なスロットと同一性**: 登録された各オブジェクトは `slots_` のスロット（オブジェクトと `ObjetoHandle`）を占める。`slotPorHandle_` は handle からスロットへ導き、`slotsLibres_` は削除されたオブジェクトや `takeSubtree()` で取り出されたオブジェクトが残したスロットを保持し、ベクターを拡張する前に再利用する。`ObjetoHandle` は決して繰り返されないため世代として機能する。`resolver()`/`contiene()` はスロットに保存された handle を比較するので、削除されたオブジェクトのアドレスに作られた新しいオブジェクトは、`contains()`（アドレスによる判定）では受け入れられても、削除されたオブジェクトの handle では通らない。`restoreSubtree()` で復元されたオブジェクトは handle を保持し、空きスロットを使う。`slotDe()`、`objetoEnSlot()`、`handleEnSlot()`、`capacidadSlots()` がスロットを公開する。フレームをまたいでオブジェクトを保持するコード（スクリプトの遅延要求、要求カメラ、シーン間で永続するオブジェクト、ツリーのアンカーとクリップボード）は handle も保存し、それで検証する。
 - **`ObjetoEscena`**: レジストリのルート（`id = 0`、名前 `Scene`）で、`PropiedadesEscena` とともに生成されます。
 - **`GameObject`**: `ObjetoHandle`（`handleRuntime_`、アトミックカウンター `gSiguienteHandleRuntime` から割り当て）、`id`、`inputName[256]`（`kMaxNombre`）、`tag_`、`state`、`dirty_`。
 - **`CatalogoComponentes`**（シングルトン）: 42 の `DescriptorComponente`。`ComponentFactory` は永続化された名前から各コンポーネントを生成します。

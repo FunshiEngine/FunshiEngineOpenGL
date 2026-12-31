@@ -18,7 +18,9 @@ classDiagram
         -ownedGameObjects: vector~unique_ptr~GameObject~~
         -entitys: ArbolEnlazado~GameObject*~
         -gameObjects: ListaDE~GameObject*~
-        -indicePorHandle_: unordered_map~uint64_t, GameObject*~
+        -slots_: vector~SlotObjeto~
+        -slotsLibres_: vector~uint32_t~
+        -slotPorHandle_: unordered_map~uint64_t, uint32_t~
         -posicionPorObjeto_: unordered_map~GameObject*, Position*~
         -indicePorId_: unordered_map~int, GameObject*~
         -indicePorEtiqueta_: unordered_map (etiqueta → objetos)
@@ -82,7 +84,8 @@ classDiagram
     EditorController --> EventBus : publica mudanças
 ```
 
-- **Índices O(1) de `SceneRegistry`**: por `ObjetoHandle` (`indicePorHandle_`), por posição na árvore (`posicionPorObjeto_`), por ID (`indicePorId_`) e por etiqueta (`indicePorEtiqueta_`, construído sob demanda); `idsLibres_` guarda os IDs liberados para reutilizá-los do menor para o maior. `cambiarId()` muda o ID de um objeto registrado mantendo `indicePorId_`, `idsLibres_` e o maior visto atualizados, e rejeita IDs que outro objeto já usa. `indicePorIdCoincideConVista()` indica que a visão linear está atualizada e que nenhum ID está repetido (`idsRepetidos_`); então o `objetoPorId` dos scripts resolve com `getObjectByID` o mesmo objeto que o percurso da visão.
+- **Índices O(1) de `SceneRegistry`**: por `ObjetoHandle` (`slotPorHandle_`), por posição na árvore (`posicionPorObjeto_`), por ID (`indicePorId_`) e por etiqueta (`indicePorEtiqueta_`, construído sob demanda); `idsLibres_` guarda os IDs liberados para reutilizá-los do menor para o maior. `cambiarId()` muda o ID de um objeto registrado mantendo `indicePorId_`, `idsLibres_` e o maior visto atualizados, e rejeita IDs que outro objeto já usa. `indicePorIdCoincideConVista()` indica que a visão linear está atualizada e que nenhum ID está repetido (`idsRepetidos_`); então o `objetoPorId` dos scripts resolve com `getObjectByID` o mesmo objeto que o percurso da visão.
+- **Slots densos e identidade**: cada objeto registrado ocupa um slot de `slots_` (objeto e `ObjetoHandle`); `slotPorHandle_` leva do handle ao slot e `slotsLibres_` guarda os slots deixados pelos objetos excluídos ou extraídos com `takeSubtree()`, que são reutilizados antes de aumentar o vetor. Como um `ObjetoHandle` nunca se repete, ele funciona como geração: `resolver()`/`contiene()` comparam o handle guardado no slot, de modo que um objeto novo no endereço de um excluído não passa com o handle do excluído, embora `contains()` (por endereço) o aceite. Um objeto restaurado com `restoreSubtree()` conserva seu handle e ocupa um slot livre. `slotDe()`, `objetoEnSlot()`, `handleEnSlot()` e `capacidadSlots()` expõem os slots. Quem guarda objetos entre quadros (pedidos diferidos de scripts, câmera solicitada, persistentes entre cenas, âncora e área de transferência da árvore) guarda também o handle e valida com ele.
 - **`ObjetoEscena`**: raiz do registro (`id = 0`, nome `Scene`), criada com a sua `PropiedadesEscena`.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, atribuído a partir do contador atômico `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state` e `dirty_`.
 - **`CatalogoComponentes`** (singleton): 42 `DescriptorComponente`; `ComponentFactory` cria cada componente pelo seu nome persistido.
