@@ -277,7 +277,10 @@ float escalaEje(void* objeto, int indice) {
 
 void imprimirConsola(const char* texto) {
     if (!texto) return;
-    std::cout << "[script] " << texto << std::endl;
+    // Sin std::endl: con la salida redirigida al log, vaciar el bufer en cada
+    // linea cuesta una escritura al disco por llamada. La terminacion por
+    // excepcion no capturada vacia std::cout antes de abortar.
+    std::cout << "[script] " << texto << '\n';
     EventoDiagnostico evento;
     evento.nivel = NivelDiagnostico::Informacion;
     evento.modulo = "Script";
