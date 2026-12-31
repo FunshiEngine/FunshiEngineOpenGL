@@ -35,7 +35,7 @@
 | Функция | Описание |
 |---|---|
 | `static std::string redirigirSalidaALog(char * argv0)` | Перенаправляет `stdout` и `stderr` в файл `FunshiEngineGL_<fechaUTC>.log`, открытый в режиме дописывания, перебирая по порядку папки-кандидаты `RutasLog` (корень данных, папку исполняемого файла и временную папку) и создавая их при отсутствии. Записывает заголовок запуска и возвращает путь к журналу или пустую строку, если его не удалось создать ни в одной из них. |
-| `static void registrarExcepcionNoCapturada()` | Обработчик `std::terminate`: получает текущее исключение (тип, сообщение и трассировку, если это `RuntimeException`), один раз регистрирует его как критическое событие в `RegistroDiagnosticos`, выводит его в `stderr` и аварийно завершает процесс через `std::abort`. |
+| `static void registrarExcepcionNoCapturada()` | Обработчик `std::terminate`: получает текущее исключение (тип, сообщение и трассировку, если это `RuntimeException`), один раз регистрирует его как критическое событие в `RegistroDiagnosticos`, сбрасывает `std::cout` и `stdout`, чтобы не потерять последние строки журнала, выводит его в `stderr` и аварийно завершает процесс через `std::abort`. |
 
 ## [`MainDetalle.h`](../../FunshiEngineGL/src/MainDetalle.h)
 

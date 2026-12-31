@@ -35,7 +35,7 @@ Relógio global do motor com estado estático: mede o tempo entre frames, calcul
 | Função | Descrição |
 |---|---|
 | `static std::string redirigirSalidaALog(char * argv0)` | Redireciona `stdout` e `stderr` para um arquivo `FunshiEngineGL_<fechaUTC>.log` aberto em modo de acréscimo, testando em ordem as pastas candidatas de `RutasLog` (raiz de dados, pasta do executável e pasta temporária) e criando-as se faltarem. Escreve um cabeçalho de inicialização e retorna o caminho do log, ou uma string vazia se não conseguiu criá-lo em nenhuma. |
-| `static void registrarExcepcionNoCapturada()` | Manipulador de `std::terminate`: obtém a exceção em andamento (tipo, mensagem e rastreamento se for `RuntimeException`), registra-a uma única vez como evento crítico em `RegistroDiagnosticos`, imprime-a em `stderr` e aborta o processo com `std::abort`. |
+| `static void registrarExcepcionNoCapturada()` | Manipulador de `std::terminate`: obtém a exceção em andamento (tipo, mensagem e rastreamento se for `RuntimeException`), registra-a uma única vez como evento crítico em `RegistroDiagnosticos`, esvazia `std::cout` e `stdout` para não perder as últimas linhas do log, imprime-a em `stderr` e aborta o processo com `std::abort`. |
 
 ## [`MainDetalle.h`](../../FunshiEngineGL/src/MainDetalle.h)
 

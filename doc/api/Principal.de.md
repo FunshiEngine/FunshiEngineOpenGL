@@ -35,7 +35,7 @@ Globale Uhr der Engine mit statischem Zustand: misst die Zeit zwischen Frames, b
 | Funktion | Beschreibung |
 |---|---|
 | `static std::string redirigirSalidaALog(char * argv0)` | Leitet `stdout` und `stderr` in eine im Anhängemodus geöffnete Datei `FunshiEngineGL_<fechaUTC>.log` um, wobei der Reihe nach die Kandidatenordner von `RutasLog` (Datenwurzel, Ordner der ausführbaren Datei und temporärer Ordner) probiert und bei Bedarf erstellt werden. Schreibt einen Start-Header und gibt den Pfad des Logs zurück oder eine leere Zeichenkette, wenn es in keinem davon erstellt werden konnte. |
-| `static void registrarExcepcionNoCapturada()` | Handler für `std::terminate`: Ermittelt die aktuelle Ausnahme (Typ, Meldung und Stacktrace, falls `RuntimeException`), registriert sie einmalig als kritisches Ereignis in `RegistroDiagnosticos`, gibt sie auf `stderr` aus und bricht den Prozess mit `std::abort` ab. |
+| `static void registrarExcepcionNoCapturada()` | Handler für `std::terminate`: Ermittelt die aktuelle Ausnahme (Typ, Meldung und Stacktrace, falls `RuntimeException`), registriert sie einmalig als kritisches Ereignis in `RegistroDiagnosticos`, leert `std::cout` und `stdout`, damit die letzten Zeilen des Logs nicht verloren gehen, gibt sie auf `stderr` aus und bricht den Prozess mit `std::abort` ab. |
 
 ## [`MainDetalle.h`](../../FunshiEngineGL/src/MainDetalle.h)
 

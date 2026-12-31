@@ -35,7 +35,7 @@
 | 関数 | 説明 |
 |---|---|
 | `static std::string redirigirSalidaALog(char * argv0)` | `stdout` と `stderr` を追記モードで開いたファイル `FunshiEngineGL_<fechaUTC>.log` にリダイレクトする。`RutasLog` の候補フォルダー（データルート、実行ファイルのフォルダー、一時フォルダー）を順に試し、なければ作成する。起動ヘッダーを書き込んでログのパスを返す。どこにも作成できなかった場合は空文字列を返す。 |
-| `static void registrarExcepcionNoCapturada()` | `std::terminate` のハンドラ。処理中の例外（型、メッセージ、`RuntimeException` の場合はトレース）を取得し、`RegistroDiagnosticos` にクリティカルイベントとして一度だけ記録し、`stderr` に出力してから `std::abort` でプロセスを中止する。 |
+| `static void registrarExcepcionNoCapturada()` | `std::terminate` のハンドラ。処理中の例外（型、メッセージ、`RuntimeException` の場合はトレース）を取得し、`RegistroDiagnosticos` にクリティカルイベントとして一度だけ記録し、最後のログ行を失わないよう `std::cout` と `stdout` をフラッシュし、`stderr` に出力してから `std::abort` でプロセスを中止する。 |
 
 ## [`MainDetalle.h`](../../FunshiEngineGL/src/MainDetalle.h)
 

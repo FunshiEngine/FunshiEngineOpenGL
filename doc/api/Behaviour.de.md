@@ -550,7 +550,7 @@ Gemeinsamer Zustand des Ladebildschirms zwischen Skripten, `GameScene` und der H
 | `void * objetoDeCollider(const void * collider)` | Gibt das `GameObject` zurück, dem der referenzierte `Collider` gehört, oder `nullptr`, wenn der Collider null ist. |
 | `float rotacionEje(void * objeto,int indice)` | Gibt die Komponente `indice` der Winkel-Achsen-Rotation des `Transform` zurück: Index 0 ist der in Radiant umgerechnete Winkel, 1 bis 3 sind die Komponenten der Achse; 0, wenn kein `Transform` vorhanden ist. |
 | `float escalaEje(void * objeto,int indice)` | Gibt die Komponente `indice` der lokalen Skalierung des `Transform` zurück oder 1, wenn das Objekt kein `Transform` besitzt. |
-| `void imprimirConsola(const char * texto)` | Schreibt den Text mit dem Präfix `[script]` nach `std::cout` und protokolliert ihn als Diagnoseereignis der Stufe Information des Moduls `Script`; Null-Texte werden ignoriert. |
+| `void imprimirConsola(const char * texto)` | Schreibt den Text mit dem Präfix `[script]` und einem Zeilenumbruch nach `std::cout`, ohne den Puffer zu leeren, und protokolliert ihn als Diagnoseereignis der Stufe Information des Moduls `Script`; Null-Texte werden ignoriert. |
 | `EmisorParticulas * emisorDe(const void * objeto)` | Gibt die Komponente `EmisorParticulas` des Objekts zurück oder `nullptr`, wenn es sie nicht besitzt. |
 | `bool emisorActivoObjeto(const void * objeto)` | Gibt `true` zurück, wenn der Partikelemitter des Objekts aktiv ist; `false`, wenn es keinen Emitter hat. |
 | `bool emisorEstablecerActivoObjeto(void * objeto,bool activo)` | Aktiviert oder deaktiviert den Partikelemitter des Objekts. Gibt `false` zurück, wenn es keinen Emitter hat. |
@@ -1098,7 +1098,7 @@ Backend für C++-Skripte: kompiliert die `.cpp` mit dem Compiler der Engine zu e
 | `void llamarDetener(ComportamientoCargado & comportamiento,GameObject * owner) override` | Ruft `onStop` der Instanz geschützt gegen Ausnahmen auf. |
 | `void llamarContacto(ComportamientoCargado & comportamiento,GameObject * owner,Collider * propio,Collider * otro,TipoContacto tipo) override` | Ruft je nach `tipo` `onCollisionEnter`, `onCollisionStay` oder `onCollisionExit` geschützt gegen Ausnahmen auf; bewirkt nichts, wenn das Verhalten ungültig ist oder bereits fehlgeschlagen ist. |
 | `static std::string hashBaseArtefacto(const std::string & fuente)` | Gibt hexadezimal den 64-Bit-FNV-1a-Hash des kanonischen Pfads der Quelldatei, des Compilers, seiner Flags und der Version der Skript-Runtime zurück. |
-| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Gibt den Pfad des Artefakts im Cache-Ordner zurück, gebildet aus `hashBase` und dem Versionsfingerabdruck des Quelltexts und seiner Engine-Includes, mit der Bibliotheksendung der Plattform. |
+| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Gibt den Pfad des Artefakts im Cache-Ordner zurück, gebildet aus `hashBase` und dem Versionsfingerabdruck des Quelltexts und seiner Engine-Includes (berechnet mit `huellaVersionFuenteMemo`), mit der Bibliotheksendung der Plattform. |
 | `static std::string compiladorRuta()` | Gibt den für die Skripte verwendeten C++-Compiler zurück, um ihn in der Statusleiste des Editors anzuzeigen. |
 | `static std::string cacheDir()` | Gibt den Cache-Ordner für Skriptartefakte zurück. |
 
@@ -1627,6 +1627,21 @@ Schnittstelle eines Skriptsprachen-Backends: kompiliert einen Quelltext zu einem
 
 Globaler, durch einen mutex geschützter Zustand des C++-Artefakt-Caches: ein Kompilierungs-mutex pro Artefaktpfad, die Anzahl aktiver Ladevorgänge pro Artefakt, das letzte Artefakt jedes Basis-Hashs und der Basis-Hash jedes Artefakts.
 
+#### `struct CacheArtefactosCpp::MemoHuellas`
+
+Memo der Versionsfingerabdrücke pro Ladesitzung, durch einen Mutex geschützt: die Anzahl offener Sitzungen, eine Generation, die sich beim Öffnen der ersten und beim Schließen der letzten Sitzung ändert, und die bereits berechneten Fingerabdrücke je Quelldatei und Include-Verzeichnissen.
+
+#### `class CacheArtefactosCpp::SesionHuellas`
+
+RAII-Guard, der bei seiner Konstruktion eine Sitzung des Fingerabdruck-Memos öffnet und sie bei seiner Zerstörung schließt; Sitzungen können verschachtelt werden.
+
+| Funktion | Beschreibung |
+|---|---|
+| `SesionHuellas()` | Konstruktor: öffnet eine Sitzung mit `abrirSesionHuellas`. |
+| `~SesionHuellas()` | Destruktor: schließt die Sitzung mit `cerrarSesionHuellas`. |
+| `SesionHuellas(const SesionHuellas &) = delete` | Gelöschter Kopierkonstruktor: `SesionHuellas` kann nicht kopiert werden. |
+| `SesionHuellas & operator =(const SesionHuellas &) = delete` | Gelöschter Kopierzuweisungsoperator: `SesionHuellas` kann nicht kopiert werden. |
+
 #### Freie und interne Funktionen
 
 | Funktion | Beschreibung |
@@ -1637,6 +1652,10 @@ Globaler, durch einen mutex geschützter Zustand des C++-Artefakt-Caches: ein Ko
 | `inline bool extraerIncludeDeLinea(const std::string & linea,std::string & rutaOut,bool & esComillasOut)` | Ist die Zeile eine `#include`-Direktive mit Anführungszeichen oder spitzen Klammern, wird der eingebundene Pfad in `rutaOut` geschrieben, in `esComillasOut` angegeben, ob Anführungszeichen verwendet werden, und `true` zurückgegeben; andernfalls wird `false` zurückgegeben. |
 | `inline void acumularHuellaArchivoRec(const std::filesystem::path & archivo,const std::vector<std::string> & dirsInclude,std::unordered_set<std::string> & visitados,std::uint64_t & h,int profundidad)` | Akkumuliert in `h` die Größe und den Inhalt der Datei und rekursiv die jedes Includes, das in ihrem Ordner (nur Anführungszeichen) oder in `dirsInclude` aufgelöst wird. Besucht jede Datei einmal und ist auf 32 Ebenen und 256 Dateien begrenzt. |
 | `inline std::string huellaVersionFuente(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | Gibt hexadezimal einen Fingerabdruck der Quelldatei und aller von ihr aus auflösbaren Includes zurück, sodass er sich ändert, wenn sich eine dieser Dateien ändert. |
+| `inline MemoHuellas & memoHuellas()` | Gibt die einzige (statische) Instanz von `MemoHuellas` zurück. |
+| `inline void abrirSesionHuellas()` | Öffnet eine Memo-Sitzung; beim Öffnen der ersten wird das Memo geleert und die Generation geändert. |
+| `inline void cerrarSesionHuellas()` | Schließt eine Memo-Sitzung; beim Schließen der letzten wird das Memo geleert und die Generation geändert, sodass der nächste Ladevorgang die Dateien erneut liest. |
+| `inline std::string huellaVersionFuenteMemo(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | Wie `huellaVersionFuente`, berechnet aber bei offener Sitzung den Fingerabdruck jeder Quelldatei und Include-Verzeichnisse nur einmal und verwendet ihn wieder, bis die letzte Sitzung geschlossen wird; ohne Sitzung wird er immer berechnet. Die Berechnung erfolgt ohne gehaltenen Mutex. |
 | `inline EstadoRegistro & registro()` | Gibt die einzige (statische) Instanz von `EstadoRegistro` zurück. |
 | `inline std::shared_ptr<std::mutex> lockCompilacion(const std::string & artefactoPath)` | Gibt den mit dem Pfad des Artefakts verknüpften gemeinsamen mutex zurück und erstellt ihn, falls er nicht existiert, um das Kompilieren desselben Artefakts zwischen Threads zu serialisieren. |
 | `inline void registrarCarga(const std::string & hashBase,const std::string & artefactoPath,const std::string & dirCache)` | Zählt eine aktive Ladung des Artefakts, registriert es als das letzte seines Basis-Hashs und löscht aus dem Cache-Ordner die übrigen Artefakte dieses Basis-Hashs, die nicht geladen sind. |

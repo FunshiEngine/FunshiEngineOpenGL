@@ -550,7 +550,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 | `void * objetoDeCollider(const void * collider)` | 指す先の `Collider` を所有する `GameObject` を返す。コライダーが null の場合は `nullptr` を返す。 |
 | `float rotacionEje(void * objeto,int indice)` | `Transform` の軸角度回転の成分 `indice` を返す。インデックス 0 はラジアンに変換した角度、1〜3 は軸の成分である。`Transform` がない場合は 0 を返す。 |
 | `float escalaEje(void * objeto,int indice)` | `Transform` のローカルスケールの成分 `indice` を返す。オブジェクトが `Transform` を持たない場合は 1 を返す。 |
-| `void imprimirConsola(const char * texto)` | テキストを `[script]` プレフィックス付きで `std::cout` に書き込み、モジュール `Script` の情報レベルの診断イベントとして記録する。null のテキストは無視する。 |
+| `void imprimirConsola(const char * texto)` | テキストを `[script]` プレフィックスと改行付きで、バッファをフラッシュせずに `std::cout` に書き込み、モジュール `Script` の情報レベルの診断イベントとして記録する。null のテキストは無視する。 |
 | `EmisorParticulas * emisorDe(const void * objeto)` | オブジェクトの `EmisorParticulas` コンポーネントを返す。持たない場合は `nullptr` を返す。 |
 | `bool emisorActivoObjeto(const void * objeto)` | オブジェクトのパーティクルエミッターがアクティブな場合は `true` を返す。エミッターを持たない場合は `false` を返す。 |
 | `bool emisorEstablecerActivoObjeto(void * objeto,bool activo)` | オブジェクトのパーティクルエミッターを有効または無効にする。エミッターを持たない場合は `false` を返す。 |
@@ -1098,7 +1098,7 @@ C++ スクリプトバックエンド。エンジンのコンパイラで `.cpp`
 | `void llamarDetener(ComportamientoCargado & comportamiento,GameObject * owner) override` | 例外から保護してインスタンスの `onStop` を呼び出す。 |
 | `void llamarContacto(ComportamientoCargado & comportamiento,GameObject * owner,Collider * propio,Collider * otro,TipoContacto tipo) override` | `tipo` に応じて `onCollisionEnter`、`onCollisionStay`、または `onCollisionExit` を例外から保護して呼び出す。ビヘイビアが無効な場合やすでに失敗している場合は何もしない。 |
 | `static std::string hashBaseArtefacto(const std::string & fuente)` | ソースの正規パス、コンパイラー、そのフラグ、スクリプトランタイムのバージョンから計算した 64 ビット FNV-1a ハッシュを 16 進数で返す。 |
-| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | `hashBase` と、ソースおよびそのエンジンのインクルードのバージョンフィンガープリントから構成され、プラットフォームのライブラリ拡張子を持つ、キャッシュフォルダ内の成果物のパスを返す。 |
+| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | `hashBase` と、ソースおよびそのエンジンのインクルードのバージョンフィンガープリント（`huellaVersionFuenteMemo` で計算）から構成され、プラットフォームのライブラリ拡張子を持つ、キャッシュフォルダ内の成果物のパスを返す。 |
 | `static std::string compiladorRuta()` | エディターのステータスバーに表示するために、スクリプトに使用される C++ コンパイラを返す。 |
 | `static std::string cacheDir()` | スクリプトの成果物キャッシュのフォルダを返す。 |
 
@@ -1627,6 +1627,21 @@ Rust スクリプトバックエンド。埋め込みの `funshi_sdk` SDK とリ
 
 mutex で保護された C++ 成果物キャッシュのグローバル状態。成果物パスごとのコンパイル用 mutex、成果物ごとのアクティブな読み込み数、各ベースハッシュの最後の成果物、各成果物のベースハッシュを持つ。
 
+#### `struct CacheArtefactosCpp::MemoHuellas`
+
+mutex で保護された、読み込みセッションごとのバージョンフィンガープリントのメモ。開いているセッションの数、最初のセッションを開いたときと最後のセッションを閉じたときに変わる世代、ソースとインクルードディレクトリごとに計算済みのフィンガープリントを持つ。
+
+#### `class CacheArtefactosCpp::SesionHuellas`
+
+構築時にフィンガープリントのメモのセッションを開き、破棄時に閉じる RAII ガード。セッションは入れ子にできる。
+
+| 関数 | 説明 |
+|---|---|
+| `SesionHuellas()` | コンストラクタ。`abrirSesionHuellas` でセッションを開く。 |
+| `~SesionHuellas()` | デストラクター。`cerrarSesionHuellas` でセッションを閉じる。 |
+| `SesionHuellas(const SesionHuellas &) = delete` | 削除されたコピーコンストラクタ。`SesionHuellas` はコピーできない。 |
+| `SesionHuellas & operator =(const SesionHuellas &) = delete` | 削除されたコピー代入演算子。`SesionHuellas` はコピーできない。 |
+
 #### フリー関数と内部関数
 
 | 関数 | 説明 |
@@ -1637,6 +1652,10 @@ mutex で保護された C++ 成果物キャッシュのグローバル状態。
 | `inline bool extraerIncludeDeLinea(const std::string & linea,std::string & rutaOut,bool & esComillasOut)` | 行が引用符または山括弧を使った `#include` ディレクティブであれば、インクルードされるパスを `rutaOut` に書き込み、引用符を使っているかどうかを `esComillasOut` に示して `true` を返す。それ以外の場合は `false` を返す。 |
 | `inline void acumularHuellaArchivoRec(const std::filesystem::path & archivo,const std::vector<std::string> & dirsInclude,std::unordered_set<std::string> & visitados,std::uint64_t & h,int profundidad)` | ファイルのサイズと内容、および再帰的に、そのフォルダ内（ダブルクォートのみ）または `dirsInclude` 内で解決される各インクルードのサイズと内容を `h` に蓄積する。各ファイルは 1 回だけ訪問し、32 レベルと 256 ファイルに制限される。 |
 | `inline std::string huellaVersionFuente(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | ソースと、そこから解決できるすべてのインクルードのフィンガープリントを 16 進数で返す。これらのファイルのいずれかが変わると値が変わる。 |
+| `inline MemoHuellas & memoHuellas()` | `MemoHuellas` の唯一の（静的な）インスタンスを返す。 |
+| `inline void abrirSesionHuellas()` | メモのセッションを開く。最初のセッションを開くとメモを空にして世代を変える。 |
+| `inline void cerrarSesionHuellas()` | メモのセッションを閉じる。最後のセッションを閉じるとメモを空にして世代を変えるため、次の読み込みではファイルを読み直す。 |
+| `inline std::string huellaVersionFuenteMemo(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | `huellaVersionFuente` と同じだが、セッションが開いている間は各ソースとインクルードディレクトリのフィンガープリントを一度だけ計算し、最後のセッションが閉じるまで再利用する。セッションがなければ毎回計算する。計算は mutex を保持せずに行う。 |
 | `inline EstadoRegistro & registro()` | `EstadoRegistro` の唯一の（静的な）インスタンスを返す。 |
 | `inline std::shared_ptr<std::mutex> lockCompilacion(const std::string & artefactoPath)` | 同じアーティファクトのコンパイルをスレッド間で直列化するため、アーティファクトのパスに関連付けられた共有の mutex を返す。存在しない場合は作成する。 |
 | `inline void registrarCarga(const std::string & hashBase,const std::string & artefactoPath,const std::string & dirCache)` | 成果物のアクティブなロードを 1 つ数え、そのベースハッシュの最新の成果物として登録し、同じベースハッシュでロードされていない他の成果物をキャッシュフォルダから削除する。 |

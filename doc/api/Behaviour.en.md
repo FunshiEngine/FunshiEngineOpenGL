@@ -550,7 +550,7 @@ Loading screen state shared between scripts, `GameScene` and the main loop: whet
 | `void * objetoDeCollider(const void * collider)` | Returns the `GameObject` that owns the pointed-to `Collider`, or `nullptr` if the collider is null. |
 | `float rotacionEje(void * objeto,int indice)` | Returns component `indice` of the `Transform`'s axis-angle rotation: index 0 is the angle converted to radians and 1 to 3 are the axis components; 0 if there is no `Transform`. |
 | `float escalaEje(void * objeto,int indice)` | Returns component `indice` of the `Transform` local scale, or 1 if the object has no `Transform`. |
-| `void imprimirConsola(const char * texto)` | Writes the text to `std::cout` with the `[script]` prefix and records it as an info-level diagnostic event of the `Script` module; ignores null texts. |
+| `void imprimirConsola(const char * texto)` | Writes the text to `std::cout` with the `[script]` prefix and a line break, without flushing the buffer, and records it as an info-level diagnostic event of the `Script` module; ignores null texts. |
 | `EmisorParticulas * emisorDe(const void * objeto)` | Returns the object's `EmisorParticulas` component, or `nullptr` if it does not have one. |
 | `bool emisorActivoObjeto(const void * objeto)` | Returns `true` if the object's particle emitter is active; `false` if it has no emitter. |
 | `bool emisorEstablecerActivoObjeto(void * objeto,bool activo)` | Enables or disables the object's particle emitter. Returns `false` if it has no emitter. |
@@ -1098,7 +1098,7 @@ C++ script backend: compiles the `.cpp` into a shared library with the engine's 
 | `void llamarDetener(ComportamientoCargado & comportamiento,GameObject * owner) override` | Invokes the instance's `onStop`, protected against exceptions. |
 | `void llamarContacto(ComportamientoCargado & comportamiento,GameObject * owner,Collider * propio,Collider * otro,TipoContacto tipo) override` | Invokes `onCollisionEnter`, `onCollisionStay` or `onCollisionExit` according to `tipo`, protected against exceptions; does nothing if the behavior is not valid or has already failed. |
 | `static std::string hashBaseArtefacto(const std::string & fuente)` | Returns in hexadecimal the 64-bit FNV-1a hash of the canonical path of the source, the compiler, its flags and the version of the scripts runtime. |
-| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Returns the path of the artifact in the cache folder, formed by `hashBase` and the version fingerprint of the source and its engine includes, with the platform's library extension. |
+| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Returns the path of the artifact in the cache folder, formed by `hashBase` and the version fingerprint of the source and its engine includes (computed with `huellaVersionFuenteMemo`), with the platform's library extension. |
 | `static std::string compiladorRuta()` | Returns the C++ compiler used for scripts, to show it in the editor's status bar. |
 | `static std::string cacheDir()` | Returns the script artifact cache folder. |
 
@@ -1627,6 +1627,21 @@ Interface of a scripting language backend: compiles a source into an artifact, l
 
 Global state of the C++ artifact cache protected by a mutex: one compilation mutex per artifact path, the number of active loads per artifact, the last artifact of each base hash, and the base hash of each artifact.
 
+#### `struct CacheArtefactosCpp::MemoHuellas`
+
+Memo of version fingerprints per loading session, protected by a mutex: the number of open sessions, a generation that changes when the first session opens and when the last one closes, and the fingerprints already computed per source and include directories.
+
+#### `class CacheArtefactosCpp::SesionHuellas`
+
+RAII guard that opens a session of the fingerprint memo when constructed and closes it when destroyed; sessions can be nested.
+
+| Function | Description |
+|---|---|
+| `SesionHuellas()` | Constructor: opens a session with `abrirSesionHuellas`. |
+| `~SesionHuellas()` | Destructor: closes the session with `cerrarSesionHuellas`. |
+| `SesionHuellas(const SesionHuellas &) = delete` | Deleted copy constructor: `SesionHuellas` cannot be copied. |
+| `SesionHuellas & operator =(const SesionHuellas &) = delete` | Deleted copy assignment operator: `SesionHuellas` cannot be copied. |
+
 #### Free and internal functions
 
 | Function | Description |
@@ -1637,6 +1652,10 @@ Global state of the C++ artifact cache protected by a mutex: one compilation mut
 | `inline bool extraerIncludeDeLinea(const std::string & linea,std::string & rutaOut,bool & esComillasOut)` | If the line is an `#include` directive with quotes or angle brackets, writes the included path to `rutaOut`, indicates in `esComillasOut` whether it uses quotes and returns `true`; otherwise returns `false`. |
 | `inline void acumularHuellaArchivoRec(const std::filesystem::path & archivo,const std::vector<std::string> & dirsInclude,std::unordered_set<std::string> & visitados,std::uint64_t & h,int profundidad)` | Accumulates into `h` the size and contents of the file and, recursively, those of each include resolved in its folder (quotes only) or in `dirsInclude`. Visits each file once and is limited to 32 levels and 256 files. |
 | `inline std::string huellaVersionFuente(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | Returns in hexadecimal a fingerprint of the source and of all the includes that can be resolved from it, so that it changes if any of those files changes. |
+| `inline MemoHuellas & memoHuellas()` | Returns the single (static) instance of the `MemoHuellas`. |
+| `inline void abrirSesionHuellas()` | Opens a memo session; opening the first one empties the memo and changes the generation. |
+| `inline void cerrarSesionHuellas()` | Closes a memo session; closing the last one empties the memo and changes the generation, so the next load reads the files again. |
+| `inline std::string huellaVersionFuenteMemo(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | Same as `huellaVersionFuente`, but with a session open it computes the fingerprint of each source and include directories only once and reuses it until the last session closes; without a session it always computes it. The computation is done without holding the mutex. |
 | `inline EstadoRegistro & registro()` | Returns the single (static) instance of `EstadoRegistro`. |
 | `inline std::shared_ptr<std::mutex> lockCompilacion(const std::string & artefactoPath)` | Returns the shared mutex associated with the artifact's path, creating it if it does not exist, to serialize the compilation of the same artifact across threads. |
 | `inline void registrarCarga(const std::string & hashBase,const std::string & artefactoPath,const std::string & dirCache)` | Counts one active load of the artifact, records it as the latest for its base hash and deletes from the cache folder the other artifacts with that base hash that are not loaded. |

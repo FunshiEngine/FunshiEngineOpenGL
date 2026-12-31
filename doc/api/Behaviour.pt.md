@@ -550,7 +550,7 @@ Estado compartilhado da tela de carregamento entre scripts, `GameScene` e o loop
 | `void * objetoDeCollider(const void * collider)` | Retorna o `GameObject` dono do `Collider` apontado, ou `nullptr` se o collider for nulo. |
 | `float rotacionEje(void * objeto,int indice)` | Retorna o componente `indice` da rotação ângulo-eixo do `Transform`: o índice 0 é o ângulo convertido em radianos e 1 a 3 são as componentes do eixo; 0 se não houver `Transform`. |
 | `float escalaEje(void * objeto,int indice)` | Retorna o componente `indice` da escala local do `Transform`, ou 1 se o objeto não tiver `Transform`. |
-| `void imprimirConsola(const char * texto)` | Escreve o texto em `std::cout` com o prefixo `[script]` e o registra como evento de diagnóstico de nível informação do módulo `Script`; ignora textos nulos. |
+| `void imprimirConsola(const char * texto)` | Escreve o texto em `std::cout` com o prefixo `[script]` e uma quebra de linha, sem esvaziar o buffer, e o registra como evento de diagnóstico de nível informação do módulo `Script`; ignora textos nulos. |
 | `EmisorParticulas * emisorDe(const void * objeto)` | Retorna o componente `EmisorParticulas` do objeto, ou `nullptr` se não o tiver. |
 | `bool emisorActivoObjeto(const void * objeto)` | Retorna `true` se o emissor de partículas do objeto estiver ativo; `false` se não tiver emissor. |
 | `bool emisorEstablecerActivoObjeto(void * objeto,bool activo)` | Ativa ou desativa o emissor de partículas do objeto. Retorna `false` se não tiver emissor. |
@@ -1098,7 +1098,7 @@ Backend de scripts C++: compila o `.cpp` em uma biblioteca compartilhada com o c
 | `void llamarDetener(ComportamientoCargado & comportamiento,GameObject * owner) override` | Invoca `onStop` da instância, protegido contra exceções. |
 | `void llamarContacto(ComportamientoCargado & comportamiento,GameObject * owner,Collider * propio,Collider * otro,TipoContacto tipo) override` | Invoca `onCollisionEnter`, `onCollisionStay` ou `onCollisionExit` de acordo com `tipo`, protegido contra exceções; não faz nada se o comportamento não for válido ou já tiver falhado. |
 | `static std::string hashBaseArtefacto(const std::string & fuente)` | Retorna em hexadecimal o hash FNV-1a de 64 bits do caminho canônico do fonte, do compilador, de suas flags e da versão do runtime de scripts. |
-| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Retorna o caminho do artefato na pasta de cache, formado por `hashBase` e pela impressão digital de versão do fonte e de seus includes do motor, com a extensão de biblioteca da plataforma. |
+| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Retorna o caminho do artefato na pasta de cache, formado por `hashBase` e pela impressão digital de versão do fonte e de seus includes do motor (calculada com `huellaVersionFuenteMemo`), com a extensão de biblioteca da plataforma. |
 | `static std::string compiladorRuta()` | Retorna o compilador C++ usado para os scripts, para exibi-lo na barra de status do editor. |
 | `static std::string cacheDir()` | Retorna a pasta de cache de artefatos de scripts. |
 
@@ -1627,6 +1627,21 @@ Interface de um backend de linguagem de script: compila um fonte em um artefato,
 
 Estado global do cache de artefatos C++ protegido por um mutex: um mutex de compilação por caminho de artefato, a quantidade de carregamentos ativos por artefato, o último artefato de cada hash base e o hash base de cada artefato.
 
+#### `struct CacheArtefactosCpp::MemoHuellas`
+
+Memo de impressões digitais de versão por sessão de carregamento, protegido por um mutex: a quantidade de sessões abertas, uma geração que muda ao abrir a primeira sessão e ao fechar a última, e as impressões digitais já calculadas por fonte e diretórios de include.
+
+#### `class CacheArtefactosCpp::SesionHuellas`
+
+Guarda RAII que abre uma sessão do memo de impressões digitais ao ser construída e a fecha ao ser destruída; as sessões podem ser aninhadas.
+
+| Função | Descrição |
+|---|---|
+| `SesionHuellas()` | Construtor: abre uma sessão com `abrirSesionHuellas`. |
+| `~SesionHuellas()` | Destrutor: fecha a sessão com `cerrarSesionHuellas`. |
+| `SesionHuellas(const SesionHuellas &) = delete` | Construtor de cópia excluído: `SesionHuellas` não pode ser copiado. |
+| `SesionHuellas & operator =(const SesionHuellas &) = delete` | Operador de atribuição por cópia excluído: `SesionHuellas` não pode ser copiado. |
+
 #### Funções livres e internas
 
 | Função | Descrição |
@@ -1637,6 +1652,10 @@ Estado global do cache de artefatos C++ protegido por um mutex: um mutex de comp
 | `inline bool extraerIncludeDeLinea(const std::string & linea,std::string & rutaOut,bool & esComillasOut)` | Se a linha for uma diretiva `#include` com aspas ou colchetes angulares, escreve o caminho incluído em `rutaOut`, indica em `esComillasOut` se usa aspas e retorna `true`; caso contrário retorna `false`. |
 | `inline void acumularHuellaArchivoRec(const std::filesystem::path & archivo,const std::vector<std::string> & dirsInclude,std::unordered_set<std::string> & visitados,std::uint64_t & h,int profundidad)` | Acumula em `h` o tamanho e o conteúdo do arquivo e, recursivamente, os de cada include que se resolve em sua pasta (apenas aspas) ou em `dirsInclude`. Visita cada arquivo uma vez e se limita a 32 níveis e 256 arquivos. |
 | `inline std::string huellaVersionFuente(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | Retorna em hexadecimal uma impressão digital do fonte e de todos os includes que podem ser resolvidos a partir dele, de modo que mude se qualquer um desses arquivos mudar. |
+| `inline MemoHuellas & memoHuellas()` | Retorna a instância única (estática) do `MemoHuellas`. |
+| `inline void abrirSesionHuellas()` | Abre uma sessão do memo; ao abrir a primeira, esvazia o memo e muda a geração. |
+| `inline void cerrarSesionHuellas()` | Fecha uma sessão do memo; ao fechar a última, esvazia o memo e muda a geração, de modo que o carregamento seguinte volta a ler os arquivos. |
+| `inline std::string huellaVersionFuenteMemo(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | Igual a `huellaVersionFuente`, mas com uma sessão aberta calcula a impressão digital de cada fonte e diretórios de include uma única vez e a reutiliza até que a última sessão seja fechada; sem sessão, calcula-a sempre. O cálculo é feito sem o mutex bloqueado. |
 | `inline EstadoRegistro & registro()` | Retorna a instância única (estática) do `EstadoRegistro`. |
 | `inline std::shared_ptr<std::mutex> lockCompilacion(const std::string & artefactoPath)` | Retorna o mutex compartilhado associado ao caminho do artefato, criando-o se não existir, para serializar a compilação de um mesmo artefato entre threads. |
 | `inline void registrarCarga(const std::string & hashBase,const std::string & artefactoPath,const std::string & dirCache)` | Contabiliza uma carga ativa do artefato, registra-o como o último de seu hash base e apaga da pasta de cache os demais artefatos desse hash base que não estejam carregados. |

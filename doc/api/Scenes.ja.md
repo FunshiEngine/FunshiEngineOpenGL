@@ -24,7 +24,8 @@
 | `void limpiarDirtyEscena()` | ルートとシーン内のすべてのオブジェクトから変更済みマークを取り除く。 |
 | `bool guardarSnapshotSimulacion()` | シミュレーションの停止または再開時に復元するため、シーンを新しい一時ディレクトリー（`/dev/shm`、システムの一時ディレクトリー、またはシーンの隣）に保存し、アクティブカメラを記憶する。有効なスナップショットを作成できなかった場合は `false` を返す。 |
 | `bool snapshotSimulacionDisponible() const` | 有効なインデックスとバイナリを持つシミュレーションのスナップショットが存在するかを示す。 |
-| `bool restaurarSnapshotSimulacion()` | ゲームインターフェース、canvas ツール、レンダラーのキャッシュをクリアしたうえでシミュレーションのスナップショットからシーンをロードし、保存されたアクティブカメラでシーンを準備し、ツリーの選択と開いているノードを保持する。有効なスナップショットがない場合は `false` を返す。 |
+| `bool restaurarSnapshotSimulacion()` | `snapshotSimulacionDisponible` でスナップショットを検証し、`restaurarSnapshotSimulacionValidado` で復元する。有効なスナップショットがない場合は `false` を返す。 |
+| `bool restaurarSnapshotSimulacionValidado()` | スナップショットを再検証せずに、ゲームインターフェース、canvas ツール、レンダラーのキャッシュをクリアしたうえでシミュレーションのスナップショットからシーンをロードし、保存されたアクティブカメラでシーンを準備し、ツリーの選択と開いているノードを保持する。スクリプトを停止する前にスナップショットを検証するリセットが使用する。シリアライザーがない場合は `false` を返す。 |
 | `void eliminarSnapshotSimulacion()` | シミュレーションのスナップショットのディレクトリが存在すればディスクから削除し、そのパスを忘れる。削除できなかった場合は `stderr` に報告する。 |
 | `void conectarEscenasScript()` | 利用可能なシーンを設定し、シーンサービス（名前またはインデックスによる切り替え要求、再読み込み、現在のシーンの照会、シーン間でのオブジェクトの持ち越しや保持）をスクリプトに公開する。また、ネットワークサーバーがシーンの切り替えを要求できるようにする。 |
 | `void inicializarSimulacionEscena(bool porCambioEscena)` | プレイ開始時またはシーン変更後にシミュレーションを準備する。プレイ開始時には元に戻すマークと変更状態を保存し、シーンカタログを開始してスナップショットを作成する（エディター内のみ）。その後、剛体をそのオブジェクトと同期し、オーディオを開始し、スクリプトサービスを注入して、スクリプトの読み込みをキューに入れる。 |
@@ -1022,8 +1023,8 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | `CompiladorScriptsEscena & operator =(const CompiladorScriptsEscena &) = delete` | 削除されたコピー代入演算子。`CompiladorScriptsEscena` はコピーできない。 |
 | `void vincularEscena(SceneRegistry * registry,EventBus * events)` | シーンのレジストリとイベントバスをリンクし、シーンのクリア、オブジェクトの削除、コンポーネント構造の変更の各イベントを購読して、キューのエントリを無効化する。 |
 | `void desvincularEscena()` | イベントバスの購読を解除し、レジストリとバスを忘れる。 |
-| `void encolarIniciales(ListaDE<GameObject * > * objs,bool inmediato=false)` | コンパイルが必要なシーンのスクリプトを走査する。キャッシュにあるもの（`inmediato` が真であればすべて）は同じフレーム内で読み込み、残りは読み込みを延期してキューに入れる。カウンターと結果をリセットし、有効なエントリが残っていればコンパイルを進行中にする。 |
-| `void procesar(ListaDE<GameObject * > * objs,bool enSimulacion,bool esRuntimeExportado=false)` | シミュレーション外ではキューを空にする。シミュレーション中は、キューが空であればコンパイルが必要なスクリプトを探し（エクスポートされたランタイムを除く）、エントリーがあればフレームごとに現在のスクリプト名の公開とその読み込みを交互に行い、結果を記録して次の有効なエントリーに進む。 |
+| `void encolarIniciales(ListaDE<GameObject * > * objs,bool inmediato=false)` | コンパイルが必要なシーンのスクリプトを走査する。キャッシュにあるもの（`inmediato` が真であればすべて）は同じフレーム内で読み込み、残りは読み込みを延期してキューに入れる。カウンターと結果をリセットし、有効なエントリが残っていればコンパイルを進行中にする。呼び出しの間は `CacheArtefactosCpp::SesionHuellas` を開いたままにするため、キャッシュの確認と同じソースのすべてのインスタンスの読み込みで、インクルードのフィンガープリントを 1 つだけ共有する。 |
+| `void procesar(ListaDE<GameObject * > * objs,bool enSimulacion,bool esRuntimeExportado=false)` | シミュレーション外ではキューを空にする。シミュレーション中は、キューが空であればコンパイルが必要なスクリプトを探し（エクスポートされたランタイムを除く）、エントリーがあればフレームごとに現在のスクリプト名の公開とその読み込みを交互に行い、結果を記録して次の有効なエントリーに進む。各ステップは呼び出しの間だけ `CacheArtefactosCpp::SesionHuellas` を開いたままにする。 |
 | `void limpiarCola(ListaDE<GameObject * > * objs=nullptr)` | キューに残っていてまだ有効なスクリプトの読み込み延期を解除し、キューを空にする。 |
 | `void descargarTodos(ListaDE<GameObject * > * objs)` | キューを空にし、すべての Kotlin インターフェースをクリアし、シーンのオブジェクトの各 `Script` の振る舞いを解放する。 |
 | `void notificarInicioPlay()` | 最低時間 `kOverlayProgresoMin` の間進捗通知を表示し、終了時に結果を表示すべきことをマークする。 |
@@ -1260,12 +1261,28 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 
 ### [`Scenes/Serializacion/AdaptadorFlujo.h`](../../FunshiEngineGL/src/Scenes/Serializacion/AdaptadorFlujo.h)
 
+#### `struct AdaptadorFlujo::detalle::LimiteLectura`
+
+ストリームに対する `leer` の読み込みを制限するペイロードの終端。適用されるストリームと、ペイロードが終わる絶対位置を持つ。ストリームが null の場合は制限がない。
+
+#### `class AdaptadorFlujo::LimitePayload`
+
+存続中は、指定したストリームに対する `leer` がストリームの末尾までではなく、コンポーネントのペイロード（FOB2 v2）の終端までだけをコピーするようにする RAII ガード。破棄時に以前の制限を復元するため、入れ子にできる。
+
+| 関数 | 説明 |
+|---|---|
+| `LimitePayload(const std::istream * flujo,std::streampos fin)` | コンストラクタ。有効な制限を保存し、`flujo` に対する読み込みの制限として `fin` を設定する。`flujo` が null の場合は読み込みを制限しない。 |
+| `~LimitePayload()` | デストラクター。構築時に有効だった制限を復元する。 |
+| `LimitePayload(const LimitePayload &) = delete` | 削除されたコピーコンストラクタ。`LimitePayload` はコピーできない。 |
+| `LimitePayload & operator =(const LimitePayload &) = delete` | 削除されたコピー代入演算子。`LimitePayload` はコピーできない。 |
+
 #### フリー関数と内部関数
 
 | 関数 | 説明 |
 |---|---|
 | `inline void escribir(std::ostream * archivo,const funshi::escena::Escritor & out)` | `Escritor` に蓄積されたバイトを出力ストリームに書き出す。ストリームが null の場合やライターが空の場合は何もしない。 |
-| `template<class Decodificar> bool leer(std::istream * archivo,Decodificar && decodificar)` | 現在位置からストリームの残りを読み込み、`decodificar(Lector&)` でデコードして、消費した位置の直後にカーソルを置く。ブロックが切り詰められているか無効な場合は、ストリームを末尾に移動して `failbit` を設定し、`false` を返す。 |
+| `inline LimiteLectura & limiteActual()` | 現在のスレッドで有効な読み込み制限（`thread_local` 変数）を返す。 |
+| `template<class Decodificar> bool leer(std::istream * archivo,Decodificar && decodificar)` | 現在位置からストリームの末尾まで、またはそのストリームに対して `LimitePayload` が有効な場合はペイロードの終端までだけを読み込み、`decodificar(Lector&)` でデコードして、消費した位置の直後にカーソルを置く。ブロックが切り詰められているか無効な場合は、ストリームを末尾に移動して `failbit` を設定し、`false` を返す。 |
 
 ### [`Scenes/Serializacion/ManifiestoAssets.h`](../../FunshiEngineGL/src/Scenes/Serializacion/ManifiestoAssets.h)
 

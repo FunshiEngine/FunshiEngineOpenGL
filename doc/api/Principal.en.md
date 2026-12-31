@@ -35,7 +35,7 @@ Global engine clock with static state: measures the time between frames, compute
 | Function | Description |
 |---|---|
 | `static std::string redirigirSalidaALog(char * argv0)` | Redirects `stdout` and `stderr` to a file `FunshiEngineGL_<fechaUTC>.log` opened in append mode, trying in order the candidate folders of `RutasLog` (data root, executable folder and temporary folder) and creating them if missing. Writes a startup header and returns the log's path, or an empty string if it could not create it in any of them. |
-| `static void registrarExcepcionNoCapturada()` | `std::terminate` handler: obtains the current exception (type, message and stack trace if it is a `RuntimeException`), records it only once as a critical event in `RegistroDiagnosticos`, prints it to `stderr` and aborts the process with `std::abort`. |
+| `static void registrarExcepcionNoCapturada()` | `std::terminate` handler: obtains the current exception (type, message and stack trace if it is a `RuntimeException`), records it only once as a critical event in `RegistroDiagnosticos`, flushes `std::cout` and `stdout` so the last lines of the log are not lost, prints it to `stderr` and aborts the process with `std::abort`. |
 
 ## [`MainDetalle.h`](../../FunshiEngineGL/src/MainDetalle.h)
 

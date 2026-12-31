@@ -23,9 +23,9 @@
 | `void serializeTransformOrigin()` | 原点の transform があるかを示すバイトを書き込み、ある場合は型名 `TransformOrigin`、ブロックサイズ、`Transform` のデータを書き込む。最後に戻って実際に書き込んだサイズを埋める。 |
 | `void deserializeGlobalAtributes()` | ヘッダー `FOB2` を検出し、有効であればバージョンと読み込みフラグを保存する。そうでなければ巻き戻し、バージョン 1 の形式とみなす。その後、元の transform と派生クラスのローカル属性を読み込む。 |
 | `void deserializeExternalAtributes()` | エンティティ固有でない属性を読み込む。現在は元の transform である。 |
-| `void deserializeTransformOrigin()` | バイナリのバージョンに応じて元の transform を読み込む。存在し、名前が `TransformOrigin` であれば、独自の `Transform` がない場合はそれを作成してデータを読み込む。バージョン 2 では、そのサイズに基づいてブロックの末尾にジャンプする。データが欠けているか無効な場合は、元の transform を `nullptr` のままにする。 |
+| `void deserializeTransformOrigin()` | バイナリのバージョンに応じて元の transform を読み込む。存在し、名前が `TransformOrigin` であれば、独自の `Transform` がない場合はそれを作成してデータを読み込む。バージョン 2 では、読み込みがブロックのサイズを超えないようにし（`AdaptadorFlujo::LimitePayload`）、その後ブロックの末尾にジャンプする。データが欠けているか無効な場合は、元の transform を `nullptr` のままにする。 |
 | `void serializeEntityComponents()` | コンポーネント数と、各コンポーネントを型名、ブロックサイズ、データとして書き込む。2 パスで行い、まず `PropiedadesEscena` と `RigidBody` 以外のすべてを、その後にこの 2 つを書き込む。これにより読み込み時に `RigidBody` が自身の collider を見つけられる。 |
-| `void deserializeEntityComponents(GameObject & owner)` | コンポーネントを空にし、バイナリから件数と各コンポーネントを読み込む。各コンポーネントは `owner` 向けに `ComponentFactory` で作成し、データを読み込んで追加する。バージョン 2 では未知の型をサイズ分スキップし、不正な値があれば中断する。最後に、読み込んだ各コンポーネントで `onLoaded(owner)` を呼び出す。 |
+| `void deserializeEntityComponents(GameObject & owner)` | コンポーネントを空にし、バイナリから件数と各コンポーネントを読み込む。各コンポーネントは `owner` 向けに `ComponentFactory` で作成し、データを読み込んで追加する。バージョン 2 では各コンポーネントの読み込みがそのブロックのサイズを超えないようにし（`AdaptadorFlujo::LimitePayload`）、未知の型をサイズ分スキップし、不正な値があれば中断する。最後に、`addComponent` が受け入れた各コンポーネントで `onLoaded(owner)` を呼び出す。 |
 | `virtual void serializeEntity()` | 書き込みの拡張ポイント。基本実装は `serializeGlobalAtributes` でグローバル属性を書き込む。 |
 | `virtual void deserializeEntity()` | 読み込みの拡張ポイント。基底実装は `deserializeGlobalAtributes` でグローバル属性を読み込む。 |
 | `Entity()` | 独自の `Transform` を含むコンポーネントリストを持つ、親のないエンティティを作成する。 |
@@ -37,8 +37,8 @@
 | `void setParentEntity(Entity * parent)` | 親を変更する。以前の親の子から自身を外し、新しい親の子に追加し、その `Transform` を原点の transform として使う（親が `nullptr` の場合はなし）。親が変わらない場合は何もしない。 |
 | `Entity * getParentEntity() const` | 親エンティティを返す。ない場合は `nullptr` を返す。 |
 | `const std::vector<Entity * > & getChildEntities() const` | 直接の子エンティティのリストを返す。 |
-| `void addComponent(Component * component)` | 生ポインタの所有権を取得し、`std::unique_ptr` を受け取るオーバーロードで追加する。 |
-| `void addComponent(std::unique_ptr<Component> component)` | null またはすでに存在する場合を除き、所有権を取得してコンポーネントを追加する。オブジェクトあたりコライダーは 1 つ、各型のコンポーネントは 1 つまで受け付けるが、`CatalogoComponentes` が複数可とマークした型は例外である。拒否された場合、コンポーネントは破棄される。 |
+| `bool addComponent(Component * component)` | ポインタがすでにエンティティのコンポーネントであれば、触れずに `false` を返す。そうでなければ所有権を取得し、`std::unique_ptr` を受け取るオーバーロードで追加して、その結果を返す。 |
+| `bool addComponent(std::unique_ptr<Component> component)` | null の場合を除き、所有権を取得してコンポーネントを追加する。オブジェクトあたりコライダーは 1 つ、各型のコンポーネントは 1 つまで受け付けるが、`CatalogoComponentes` が複数可とマークした型は例外である。拒否された場合、コンポーネントは破棄される。追加された場合は `true`、拒否された場合は `false` を返す。 |
 | `void deleteComponent(Component * component)` | コンポーネントをリストから取り除いて破棄する。null の場合やエンティティに属さない場合は何もしない。 |
 | `std::unique_ptr<Component> extractComponent(Component * component)` | コンポーネントを破棄せずにエンティティから取り除き、その所有権を返す。null の場合やエンティティに属さない場合は `nullptr` を返す。 |
 | `Component * getComponentByName(const std::string & typeName)` | 型の単純名が `typeName` と一致する最初のコンポーネントを返す。ない場合は `nullptr` を返す。 |

@@ -24,7 +24,8 @@ Engine scene used by the editor and by the exported game (without `GUIManager`).
 | `void limpiarDirtyEscena()` | Removes the modified mark from the root and from all the objects in the scene. |
 | `bool guardarSnapshotSimulacion()` | Saves the scene to a new temporary directory (`/dev/shm`, the system's temporary directory or next to the scene) to restore it when stopping or restarting the simulation, and remembers the active camera. Returns `false` if it could not create a valid snapshot. |
 | `bool snapshotSimulacionDisponible() const` | Indicates whether there is a simulation snapshot with a valid index and binaries. |
-| `bool restaurarSnapshotSimulacion()` | Loads the scene from the simulation snapshot, clearing the game interface, the canvas tools and the renderer caches, prepares the scene with the saved active camera and keeps the tree's selection and open nodes. Returns `false` if there is no valid snapshot. |
+| `bool restaurarSnapshotSimulacion()` | Validates the snapshot with `snapshotSimulacionDisponible` and restores it with `restaurarSnapshotSimulacionValidado`. Returns `false` if there is no valid snapshot. |
+| `bool restaurarSnapshotSimulacionValidado()` | Loads the scene from the simulation snapshot without validating it again, clearing the game interface, the canvas tools and the renderer caches, prepares the scene with the saved active camera and keeps the tree's selection and open nodes. Used by the reset, which validates the snapshot before stopping the scripts. Returns `false` if there is no serializer. |
 | `void eliminarSnapshotSimulacion()` | Deletes the simulation snapshot directory from disk, if it exists, and forgets its paths; reports on `stderr` if it could not be deleted. |
 | `void conectarEscenasScript()` | Configures which scenes are available and publishes the scene services to scripts (request a change by name or index, reload, query the current one, carry or keep objects between scenes); also allows the network server to request scene changes. |
 | `void inicializarSimulacionEscena(bool porCambioEscena)` | Prepares the simulation when entering play or after a scene change: at the start of play it saves the undo mark and the change state, starts the scene catalog and creates the snapshot (only in the editor); then it synchronizes the rigid bodies with their objects, starts the audio, injects the script services and queues the loading of scripts. |
@@ -1022,8 +1023,8 @@ Compilation queue of the scene's scripts in two phases per frame (showing the sc
 | `CompiladorScriptsEscena & operator =(const CompiladorScriptsEscena &) = delete` | Deleted copy assignment operator: `CompiladorScriptsEscena` cannot be copied. |
 | `void vincularEscena(SceneRegistry * registry,EventBus * events)` | Binds the scene's registry and event bus and subscribes to the scene-cleared, object-removed and component-structure-changed events to invalidate queue entries. |
 | `void desvincularEscena()` | Cancels the event bus subscription and forgets the registry and the bus. |
-| `void encolarIniciales(ListaDE<GameObject * > * objs,bool inmediato=false)` | Walks the scene scripts that need compiling: loads in the same frame those that are cached (or all of them if `inmediato` is true) and queues the rest with deferred loading. Resets the counters and results and leaves the compilation in progress if valid entries remain. |
-| `void procesar(ListaDE<GameObject * > * objs,bool enSimulacion,bool esRuntimeExportado=false)` | Outside simulation it empties the queue. In simulation, with the queue empty it looks for scripts that need compiling (except in the exported runtime); with entries it alternates per frame between publishing the current script's name and loading it, recording the result and advancing to the next valid entry. |
+| `void encolarIniciales(ListaDE<GameObject * > * objs,bool inmediato=false)` | Walks the scene scripts that need compiling: loads in the same frame those that are cached (or all of them if `inmediato` is true) and queues the rest with deferred loading. Resets the counters and results and leaves the compilation in progress if valid entries remain. While the call lasts it keeps a `CacheArtefactosCpp::SesionHuellas` open, so the cache query and the loading of every instance of a source share a single include fingerprint. |
+| `void procesar(ListaDE<GameObject * > * objs,bool enSimulacion,bool esRuntimeExportado=false)` | Outside simulation it empties the queue. In simulation, with the queue empty it looks for scripts that need compiling (except in the exported runtime); with entries it alternates per frame between publishing the current script's name and loading it, recording the result and advancing to the next valid entry. Each step keeps a `CacheArtefactosCpp::SesionHuellas` open only while the call lasts. |
 | `void limpiarCola(ListaDE<GameObject * > * objs=nullptr)` | Removes the load deferral of the still queued scripts that remain valid and empties the queue. |
 | `void descargarTodos(ListaDE<GameObject * > * objs)` | Empties the queue, clears all Kotlin interfaces and releases the behaviour of each `Script` of the scene objects. |
 | `void notificarInicioPlay()` | Shows the progress notice for the minimum time `kOverlayProgresoMin` and marks that the result must be shown when finished. |
@@ -1260,12 +1261,28 @@ The engine's scene persistence. Saves the `GameObject` tree as a preorder text i
 
 ### [`Scenes/Serializacion/AdaptadorFlujo.h`](../../FunshiEngineGL/src/Scenes/Serializacion/AdaptadorFlujo.h)
 
+#### `struct AdaptadorFlujo::detalle::LimiteLectura`
+
+End of the payload that bounds the reads of `leer` on a stream: the stream it applies to and the absolute position where the payload ends. With a null stream there is no limit.
+
+#### `class AdaptadorFlujo::LimitePayload`
+
+RAII guard that, while it lives, makes `leer` on the given stream copy only up to the end of the component's payload (FOB2 v2) instead of up to the end of the stream. When destroyed it restores the previous limit, so it can be nested.
+
+| Function | Description |
+|---|---|
+| `LimitePayload(const std::istream * flujo,std::streampos fin)` | Constructor: stores the active limit and sets `fin` as the limit for reads on `flujo`; with a null `flujo` it leaves reads unbounded. |
+| `~LimitePayload()` | Destructor: restores the limit that was active when it was constructed. |
+| `LimitePayload(const LimitePayload &) = delete` | Deleted copy constructor: `LimitePayload` cannot be copied. |
+| `LimitePayload & operator =(const LimitePayload &) = delete` | Deleted copy assignment operator: `LimitePayload` cannot be copied. |
+
 #### Free and internal functions
 
 | Function | Description |
 |---|---|
 | `inline void escribir(std::ostream * archivo,const funshi::escena::Escritor & out)` | Dumps the bytes accumulated in the `Escritor` to the output stream; does nothing if the stream is null or the writer is empty. |
-| `template<class Decodificar> bool leer(std::istream * archivo,Decodificar && decodificar)` | Reads the rest of the stream from the current position, decodes it with `decodificar(Lector&)` and leaves the cursor right after what was consumed. If the block is truncated or invalid, moves the stream to the end, marks it with `failbit` and returns `false`. |
+| `inline LimiteLectura & limiteActual()` | Returns the read limit active on the current thread (`thread_local` variable). |
+| `template<class Decodificar> bool leer(std::istream * archivo,Decodificar && decodificar)` | Reads from the current position to the end of the stream or, if a `LimitePayload` is active for that stream, only up to the end of the payload; decodes it with `decodificar(Lector&)` and leaves the cursor right after what was consumed. If the block is truncated or invalid, moves the stream to the end, marks it with `failbit` and returns `false`. |
 
 ### [`Scenes/Serializacion/ManifiestoAssets.h`](../../FunshiEngineGL/src/Scenes/Serializacion/ManifiestoAssets.h)
 

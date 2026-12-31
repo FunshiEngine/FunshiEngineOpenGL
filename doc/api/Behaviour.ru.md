@@ -550,7 +550,7 @@ C++-обёртка для скриптов над сетевыми сервис�
 | `void * objetoDeCollider(const void * collider)` | Возвращает `GameObject`, владеющий указываемым `Collider`, или `nullptr`, если коллайдер нулевой. |
 | `float rotacionEje(void * objeto,int indice)` | Возвращает компонент `indice` вращения «угол-ось» `Transform`: индекс 0 — угол, преобразованный в радианы, а 1–3 — компоненты оси; 0, если `Transform` нет. |
 | `float escalaEje(void * objeto,int indice)` | Возвращает компоненту `indice` локального масштаба `Transform` или 1, если у объекта нет `Transform`. |
-| `void imprimirConsola(const char * texto)` | Выводит текст в `std::cout` с префиксом `[script]` и регистрирует его как диагностическое событие уровня «информация» модуля `Script`; игнорирует нулевые тексты. |
+| `void imprimirConsola(const char * texto)` | Выводит текст в `std::cout` с префиксом `[script]` и переводом строки, не сбрасывая буфер, и регистрирует его как диагностическое событие уровня «информация» модуля `Script`; игнорирует нулевые тексты. |
 | `EmisorParticulas * emisorDe(const void * objeto)` | Возвращает компонент `EmisorParticulas` объекта или `nullptr`, если его нет. |
 | `bool emisorActivoObjeto(const void * objeto)` | Возвращает `true`, если эмиттер частиц объекта активен; `false`, если эмиттера нет. |
 | `bool emisorEstablecerActivoObjeto(void * objeto,bool activo)` | Включает или выключает эмиттер частиц объекта. Возвращает `false`, если эмиттера нет. |
@@ -1098,7 +1098,7 @@ Backend-ы языков скриптов движка. Каждый backend ре
 | `void llamarDetener(ComportamientoCargado & comportamiento,GameObject * owner) override` | Вызывает `onStop` экземпляра с защитой от исключений. |
 | `void llamarContacto(ComportamientoCargado & comportamiento,GameObject * owner,Collider * propio,Collider * otro,TipoContacto tipo) override` | Вызывает `onCollisionEnter`, `onCollisionStay` или `onCollisionExit` в зависимости от `tipo` с защитой от исключений; ничего не делает, если поведение недопустимо или уже дало сбой. |
 | `static std::string hashBaseArtefacto(const std::string & fuente)` | Возвращает в шестнадцатеричном виде 64-битный хеш FNV-1a канонического пути исходного файла, компилятора, его флагов и версии среды выполнения скриптов. |
-| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Возвращает путь к артефакту в папке кэша, образованный из `hashBase` и отпечатка версии исходника и его include движка, с расширением библиотеки платформы. |
+| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Возвращает путь к артефакту в папке кэша, образованный из `hashBase` и отпечатка версии исходника и его include движка (вычисленного через `huellaVersionFuenteMemo`), с расширением библиотеки платформы. |
 | `static std::string compiladorRuta()` | Возвращает компилятор C++, используемый для скриптов, для отображения в строке состояния редактора. |
 | `static std::string cacheDir()` | Возвращает папку кэша артефактов скриптов. |
 
@@ -1627,6 +1627,21 @@ RAII-страж кадра локальных ссылок JNI: `abrir` поме
 
 Глобальное состояние кэша артефактов C++, защищённое mutex: mutex компиляции на каждый путь артефакта, количество активных загрузок на артефакт, последний артефакт для каждого базового хеша и базовый хеш каждого артефакта.
 
+#### `struct CacheArtefactosCpp::MemoHuellas`
+
+Мемо отпечатков версий на сеанс загрузки, защищённое мьютексом: количество открытых сеансов, поколение, которое меняется при открытии первого сеанса и закрытии последнего, и уже вычисленные отпечатки по исходнику и каталогам include.
+
+#### `class CacheArtefactosCpp::SesionHuellas`
+
+RAII-страж, который открывает сеанс мемо отпечатков при создании и закрывает его при уничтожении; сеансы могут быть вложенными.
+
+| Функция | Описание |
+|---|---|
+| `SesionHuellas()` | Конструктор: открывает сеанс через `abrirSesionHuellas`. |
+| `~SesionHuellas()` | Деструктор: закрывает сеанс через `cerrarSesionHuellas`. |
+| `SesionHuellas(const SesionHuellas &) = delete` | Копирующий конструктор удалён: `SesionHuellas` не копируется. |
+| `SesionHuellas & operator =(const SesionHuellas &) = delete` | Удалённый оператор копирующего присваивания: `SesionHuellas` нельзя копировать. |
+
 #### Свободные и внутренние функции
 
 | Функция | Описание |
@@ -1637,6 +1652,10 @@ RAII-страж кадра локальных ссылок JNI: `abrir` поме
 | `inline bool extraerIncludeDeLinea(const std::string & linea,std::string & rutaOut,bool & esComillasOut)` | Если строка является директивой `#include` с кавычками или угловыми скобками, записывает включаемый путь в `rutaOut`, указывает в `esComillasOut`, используются ли кавычки, и возвращает `true`; иначе возвращает `false`. |
 | `inline void acumularHuellaArchivoRec(const std::filesystem::path & archivo,const std::vector<std::string> & dirsInclude,std::unordered_set<std::string> & visitados,std::uint64_t & h,int profundidad)` | Накапливает в `h` размер и содержимое файла и рекурсивно — каждого include, разрешаемого в его папке (только в кавычках) или в `dirsInclude`. Посещает каждый файл один раз и ограничивается 32 уровнями и 256 файлами. |
 | `inline std::string huellaVersionFuente(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | Возвращает в шестнадцатеричном виде отпечаток исходного файла и всех include, которые можно из него разрешить, так что он меняется при изменении любого из этих файлов. |
+| `inline MemoHuellas & memoHuellas()` | Возвращает единственный (статический) экземпляр `MemoHuellas`. |
+| `inline void abrirSesionHuellas()` | Открывает сеанс мемо; при открытии первого очищает мемо и меняет поколение. |
+| `inline void cerrarSesionHuellas()` | Закрывает сеанс мемо; при закрытии последнего очищает мемо и меняет поколение, поэтому следующая загрузка снова читает файлы. |
+| `inline std::string huellaVersionFuenteMemo(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | То же, что `huellaVersionFuente`, но при открытом сеансе вычисляет отпечаток каждого исходника и каталогов include только один раз и повторно использует его до закрытия последнего сеанса; без сеанса вычисляет его всегда. Вычисление выполняется без захвата мьютекса. |
 | `inline EstadoRegistro & registro()` | Возвращает единственный (статический) экземпляр `EstadoRegistro`. |
 | `inline std::shared_ptr<std::mutex> lockCompilacion(const std::string & artefactoPath)` | Возвращает общий mutex, связанный с путём артефакта, создавая его при отсутствии, чтобы сериализовать компиляцию одного и того же артефакта между потоками. |
 | `inline void registrarCarga(const std::string & hashBase,const std::string & artefactoPath,const std::string & dirCache)` | Учитывает одну активную загрузку артефакта, регистрирует его как последний для его базового хеша и удаляет из папки кеша остальные артефакты этого базового хеша, которые не загружены. |
