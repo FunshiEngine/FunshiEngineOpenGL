@@ -270,5 +270,6 @@ void colaboradoresGameSceneHeadless();
 void nivelesDetalleAutomaticos();
 void clusteresDeMallasGrandes();
 void uvLightmapConXatlas();
+void reparentarActualizaElOrdenPorEtiqueta();
 
 #endif

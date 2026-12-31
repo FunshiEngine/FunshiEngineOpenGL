@@ -700,6 +700,7 @@ int main() {
     nivelesDetalleAutomaticos();
     clusteresDeMallasGrandes();
     uvLightmapConXatlas();
+    reparentarActualizaElOrdenPorEtiqueta();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
