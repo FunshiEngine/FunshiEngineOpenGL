@@ -241,6 +241,7 @@
 | `E deleteNode(Position<E> * p) override` | Удаляет `p`, делегируя `deleteInternalNode` или `deleteExternalNode` в зависимости от наличия дочерних узлов, и возвращает удалённый элемент. |
 | `Position<E> * whatIsPositionOf(E e) override` | Ищет в прямом порядке узел, элемент которого равен `e`, и возвращает его позицию или `nullptr`, если такого нет, дерево пусто или `e` нулевой. |
 | `virtual void positionToChildOf(Position<E> * dad,Position<E> * pChild)` | Перемещает `pChild` в конец списка потомков `dad`, удаляя его у текущего родителя; ничего не делает, если `dad` — сам `pChild` или его потомок, чтобы не образовывать циклы. |
+| `template<typename Visitante> void recorrerDescendientesPreorden(Visitante && visitar)` | Обходит в прямом порядке узлы под корнем (корень не посещается) и вызывает `visitar(elementoPadre, elementoHijo)` для каждого, с братьями в порядке их списка потомков. Читает узлы напрямую: не проверяет каждую позицию через `checkPosition`, не создаёт временных списков потомков и использует собственный стек вместо рекурсии. Посетитель не должен изменять дерево. |
 | `bool busquedaDePositionPreOrden(TNodo<E> * root,TNodo<E> * e)` | Возвращает `true`, если узел `e` является `root` или его потомком, обходя поддерево в прямом порядке. |
 | `Position<E> * busquedaDeElementoPreOrden(Position<E> * root,E e)` | Рекурсивно ищет в прямом порядке от `root` узел, элемент которого равен `e`, и возвращает его позицию или `nullptr`, если он не встречается. |
 

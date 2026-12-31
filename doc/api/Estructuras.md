@@ -241,6 +241,7 @@ Interfaz mínima de posición en una estructura enlazada: permite leer el elemen
 | `E deleteNode(Position<E> * p) override` | Elimina `p` delegando en `deleteInternalNode` o `deleteExternalNode` según tenga hijos o no, y devuelve el elemento eliminado. |
 | `Position<E> * whatIsPositionOf(E e) override` | Busca en preorden el nodo cuyo elemento es igual a `e` y devuelve su posición, o `nullptr` si no existe, el árbol está vacío o `e` es nulo. |
 | `virtual void positionToChildOf(Position<E> * dad,Position<E> * pChild)` | Mueve `pChild` al final de la lista de hijos de `dad`, quitándolo de su padre actual; no hace nada si `dad` es el propio `pChild` o un descendiente suyo, para no formar ciclos. |
+| `template<typename Visitante> void recorrerDescendientesPreorden(Visitante && visitar)` | Recorre en preorden los nodos debajo de la raíz (la raíz no se visita) y llama a `visitar(elementoPadre, elementoHijo)` por cada uno, con los hermanos en el orden de su lista de hijos. Lee los nodos directamente: no valida cada posición con `checkPosition`, no crea listas de hijos temporales y usa una pila propia en lugar de recursión. El visitante no debe modificar el árbol. |
 | `bool busquedaDePositionPreOrden(TNodo<E> * root,TNodo<E> * e)` | Devuelve `true` si el nodo `e` es `root` o un descendiente suyo, recorriendo el subárbol en preorden. |
 | `Position<E> * busquedaDeElementoPreOrden(Position<E> * root,E e)` | Busca recursivamente en preorden desde `root` el nodo cuyo elemento es igual a `e` y devuelve su posición, o `nullptr` si no aparece. |
 

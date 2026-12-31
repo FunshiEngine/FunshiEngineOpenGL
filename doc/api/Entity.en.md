@@ -14,7 +14,9 @@ Abstract base class of scene objects: owns its components (it always creates its
 
 | Function | Description |
 |---|---|
-| `void clearComponents()` | Empties the component list and destroys all components owned by the entity. |
+| `void clearComponents()` | Empties the component list and the type index of `getComponent`, then destroys all components owned by the entity. |
+| `void invalidarConsultasPorTipo()` | Empties the type index of `getComponent`. It is called by `addComponent`, `deleteComponent` and `extractComponent` after changing the list (before destroying the removed component) and by `clearComponents`. |
+| `template<typename T> T * buscarComponente() const` | Resolves `getComponent<T>` from the type index; if the type is not there yet, it walks the list with `dynamic_cast` up to the first component that is a `T` or derives from `T` and records the result, also when it is `nullptr`. |
 | `virtual std::uint32_t serializeFlags() const` | Returns the flags written in the header of the entity's binary; the base implementation returns 0. |
 | `virtual void serializeLocalAtributes() = 0` | Writes to the binary the attributes specific to the concrete entity (id, name, state, tag); each derived class implements it. |
 | `virtual void deserializeLocalAtributes() = 0` | Reads from binary the attributes specific to the concrete entity; each derived class implements it. |
@@ -44,17 +46,21 @@ Abstract base class of scene objects: owns its components (it always creates its
 | `Component * getComponentByName(const std::string & typeName)` | Returns the first component whose simple type name matches `typeName`, or `nullptr` if there is none. |
 | `const Component * getComponentByName(const std::string & typeName) const` | Constant version: walks the components and returns the first one whose simple type name, taken from the `nombreSimpleTipo` cache, matches `typeName`, or `nullptr` if there is none. |
 | `bool hasComponent(const std::string & typeName) const` | Returns `true` if the entity has a component with that simple type name. |
-| `ListaDE<Component * > * getComponents()` | Returns the (non-owning) list of the entity's components. |
+| `ListaDE<Component * > * getComponents()` | Returns the (non-owning) list of the entity's components. It is for queries only: additions and removals go through `addComponent`, `deleteComponent` and `extractComponent`, which keep the type index of `getComponent` up to date. |
 | `const ListaDE<Component * > * getComponents() const` | Returns the (non-owning) list of the entity's components, constant version. |
-| `template<typename T> T * getComponent()` | Template that returns the first component convertible to `T` with `dynamic_cast`, or `nullptr` if there is none. |
-| `template<typename T> const T * getComponent() const` | Read-only template that returns the first component convertible to `const T`, or `nullptr` if there is none. |
+| `template<typename T> T * getComponent()` | Template that returns the first component, in insertion order, that is a `T` or derives from `T` (`getComponent<Collider>()` finds any collider), or `nullptr` if there is none. The answer comes from the entity's type index: a repeated query, with the type present or absent, does not walk the list again. |
+| `template<typename T> const T * getComponent() const` | Read-only template with the same result as the mutable version, as `const T *`; it shares the type index. |
 | `virtual bool saveEntity(std::string filename) = 0` | Saves the entity to its binary file (the final name is decided by the derived class). Returns `false` if the file could not be opened. |
 | `virtual bool loadEntity(std::string filename) = 0` | Loads the entity from its binary file (the final name is decided by the derived class). Returns `false` if the file could not be opened. |
-| `virtual Transform * getGlobalTransform()` | Returns the global `Transform`: the local one composed with the parent's global one (or the origin transform) and, if there is an active `SocketHueso`, with the bone matrix of the parent's `AnimadorEsqueletico`. It looks for the `SocketHueso` only if the entity has one, according to the count kept by `addComponent`, `deleteComponent`, `extractComponent` and `clearComponents`. Returns the local one if there is no parent or it is the identity, reuses the computation if nothing changed and always points to the same internal member; `nullptr` if there is no `Transform`. |
+| `virtual Transform * getGlobalTransform()` | Returns the global `Transform`: the local one composed with the parent's global one (or the origin transform) and, if there is an active `SocketHueso`, with the bone matrix of the parent's `AnimadorEsqueletico`. The `SocketHueso` query at each level comes from the type index of `getComponent`, without walking the list when there is none. Returns the local one if there is no parent or it is the identity, reuses the computation if nothing changed and always points to the same internal member; `nullptr` if there is no `Transform`. |
 
 ### `struct Entity::CacheTransformGlobal`
 
 Cache of the last computed global transform: indicates whether it is valid, the parent transform used, and the 10 values (position, angle and axis, scale) of the local transform and of the parent in that computation.
+
+### `struct Entity::ConsultaPorTipo`
+
+Entry of the type index of `getComponent`: the address of the `std::type_info` of the requested type and the component found as `void *` (`nullptr` if there is none).
 
 ## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
 

@@ -14,7 +14,9 @@
 
 | 関数 | 説明 |
 |---|---|
-| `void clearComponents()` | コンポーネントリストを空にし、エンティティが所有するすべてのコンポーネントを破棄する。 |
+| `void clearComponents()` | コンポーネントリストと `getComponent` の型別インデックスを空にし、その後エンティティが所有するすべてのコンポーネントを破棄する。 |
+| `void invalidarConsultasPorTipo()` | `getComponent` の型別インデックスを空にする。`addComponent`、`deleteComponent`、`extractComponent` がリストを変更した後（取り除いたコンポーネントを破棄する前）と `clearComponents` から呼ばれる。 |
+| `template<typename T> T * buscarComponente() const` | `getComponent<T>` を型別インデックスから解決する。その型がまだなければ、`T` であるか `T` から派生した最初のコンポーネントまでリストを `dynamic_cast` で走査し、結果を記録する（`nullptr` の場合も記録する）。 |
 | `virtual std::uint32_t serializeFlags() const` | エンティティのバイナリのヘッダーに書き込むフラグを返す。基本実装は 0 を返す。 |
 | `virtual void serializeLocalAtributes() = 0` | 具体的なエンティティ固有の属性（id、名前、状態、tag）をバイナリに書き込む。各派生クラスが実装する。 |
 | `virtual void deserializeLocalAtributes() = 0` | 具体的なエンティティ固有の属性をバイナリから読み込む。各派生クラスが実装する。 |
@@ -44,17 +46,21 @@
 | `Component * getComponentByName(const std::string & typeName)` | 型の単純名が `typeName` と一致する最初のコンポーネントを返す。ない場合は `nullptr` を返す。 |
 | `const Component * getComponentByName(const std::string & typeName) const` | const 版。コンポーネントを走査し、`nombreSimpleTipo` のキャッシュから得た型の単純名が `typeName` と一致する最初のものを返す。ない場合は `nullptr` を返す。 |
 | `bool hasComponent(const std::string & typeName) const` | エンティティがその単純な型名を持つコンポーネントを持つ場合に `true` を返す。 |
-| `ListaDE<Component * > * getComponents()` | エンティティのコンポーネントの（非所有の）リストを返す。 |
+| `ListaDE<Component * > * getComponents()` | エンティティのコンポーネントの（非所有の）リストを返す。参照専用で、追加と削除は `getComponent` の型別インデックスを保守する `addComponent`、`deleteComponent`、`extractComponent` を通す。 |
 | `const ListaDE<Component * > * getComponents() const` | エンティティのコンポーネントの（非所有の）リストを const 版で返す。 |
-| `template<typename T> T * getComponent()` | `dynamic_cast` で `T` に変換可能な最初のコンポーネントを返すテンプレート。ない場合は `nullptr` を返す。 |
-| `template<typename T> const T * getComponent() const` | `const T` に変換可能な最初のコンポーネントを返す読み取り専用のテンプレート。ない場合は `nullptr` を返す。 |
+| `template<typename T> T * getComponent()` | 挿入順で最初の、`T` であるか `T` から派生したコンポーネントを返すテンプレート（`getComponent<Collider>()` は任意のコライダーを見つける）。ない場合は `nullptr` を返す。答えはエンティティの型別インデックスから得るため、型の有無にかかわらず同じ問い合わせを繰り返してもリストを再び走査しない。 |
+| `template<typename T> const T * getComponent() const` | 変更可能版と同じ結果を `const T *` として返す読み取り専用のテンプレート。型別インデックスを共有する。 |
 | `virtual bool saveEntity(std::string filename) = 0` | エンティティをそのバイナリファイルに保存する（最終的な名前は派生クラスが決める）。ファイルを開けなかった場合は `false` を返す。 |
 | `virtual bool loadEntity(std::string filename) = 0` | エンティティをそのバイナリーファイルから読み込む（最終的な名前は派生クラスが決める）。ファイルを開けなかった場合は `false` を返す。 |
-| `virtual Transform * getGlobalTransform()` | グローバルな `Transform` を返す。ローカルのものを親のグローバルなもの（または元の transform）と合成し、アクティブな `SocketHueso` がある場合は親の `AnimadorEsqueletico` のボーンの行列とも合成する。`SocketHueso` は、`addComponent`、`deleteComponent`、`extractComponent`、`clearComponents` が保守する数によってエンティティが持っている場合にだけ探す。親がない場合や親が単位変換の場合はローカルのものを返し、何も変わっていなければ計算を再利用し、常に同じ内部メンバーを指す。`Transform` がない場合は `nullptr` を返す。 |
+| `virtual Transform * getGlobalTransform()` | グローバルな `Transform` を返す。ローカルのものを親のグローバルなもの（または元の transform）と合成し、アクティブな `SocketHueso` がある場合は親の `AnimadorEsqueletico` のボーンの行列とも合成する。各階層での `SocketHueso` の問い合わせは `getComponent` の型別インデックスから得るため、ない場合にリストを走査しない。親がない場合や親が単位変換の場合はローカルのものを返し、何も変わっていなければ計算を再利用し、常に同じ内部メンバーを指す。`Transform` がない場合は `nullptr` を返す。 |
 
 ### `struct Entity::CacheTransformGlobal`
 
 最後に計算されたグローバル transform のキャッシュ。有効かどうか、使用した親 transform、その計算におけるローカル transform と親の 10 個の値（位置、角度と軸、スケール）を持つ。
+
+### `struct Entity::ConsultaPorTipo`
+
+`getComponent` の型別インデックスの項目。要求された型の `std::type_info` のアドレスと、見つかったコンポーネントを `void *` として持つ（ない場合は `nullptr`）。
 
 ## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
 

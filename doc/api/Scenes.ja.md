@@ -1214,14 +1214,14 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 |---|---|
 | `void createDefaultRoot()` | デフォルトのルートを作成する。id 0 で親を持たない `ObjetoEscena` をツリーのルートとし、そのインデックスを登録する。 |
 | `void refreshTransformOrigins(Position<GameObject * > * parent)` | ツリー内の `parent` の子を再帰的に走査し、各オブジェクトにその親エンティティを設定する。 |
-| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | オブジェクトを handle、位置、id によるインデックスに登録し、これまでに見た最大 id を更新し、構造リビジョンをインクリメントする。 |
+| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | オブジェクトを handle、位置、id によるインデックスに登録し、これまでに見た最大 id を更新し、構造リビジョンをインクリメントする。その id を登録済みの別のオブジェクトがすでに使っている場合は、id の重複があることを記録する（この印は `clear` と `replaceRoot` で消える）。 |
 | `void desregistrarIndicesObjeto(GameObject * obj)` | ハンドル、位置、id による各インデックスからオブジェクトを取り除き（id のエントリはそのオブジェクトを指している場合のみ）、構造リビジョンを増やす。 |
 | `void asegurarIndiceEtiquetas() const` | 構造リビジョンまたは `GameObject` のタグのグローバルリビジョンが変わった場合、タグによるオブジェクトのインデックスを再構築する。線形ビューが最新であればそれを走査し、そうでなければ所有するオブジェクトを走査する。 |
 | `SceneRegistry()` | コンストラクタ。デフォルトのルートを作成する。 |
 | `~SceneRegistry()` | 線形ビューを空にし、ツリーを削除し、インデックスをクリアし、所有するすべてのオブジェクトを破棄する。 |
 | `ArbolEnlazado<GameObject * > * getEntitysTree()` | 階層ツリーへの非所有ポインターを返す。 |
 | `ListaDE<GameObject * > * getGameObjects()` | オブジェクトの線形ビューへの非所有ポインターを返す。 |
-| `void refreshGameObjectView()` | 前回以降に変更があった場合、1 回の前順走査で線形ビューを再構築し（ルートは含めない）、各オブジェクトの親エンティティを同期する。 |
+| `void refreshGameObjectView()` | 前回以降に変更があった場合、1 回の前順走査で線形ビューを再構築し（ルートは含めない）、各オブジェクトの親エンティティを同期する。走査には、各位置を兄弟の中で検証しない `ArbolEnlazado::recorrerDescendientesPreorden` を使う。 |
 | `void iniciarCargaLote()` | カウンターを増やしてバッチ読み込みモードに入る。このモードが有効な間、挿入によって線形ビューは再構築されない。 |
 | `void finalizarCargaLote()` | 一括読み込みのカウンターを減らし、0 になったら、古くなっていれば線形ビューを再構築する。 |
 | `GameObject * getRoot() const` | ツリーのルートオブジェクトを返す。ツリーが空の場合は `nullptr` を返す。 |
@@ -1238,6 +1238,7 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | `bool reparent(GameObject * object,GameObject * parent,bool preservarPoseMundial=true)` | オブジェクトを `parent` の子になるよう移動する。デフォルトではワールド上のポーズを保つようローカル変換を書き換える。オブジェクトを移動した場合は構造リビジョンを増やし、タグ別のインデックスが新しい前順に従うようにする。いずれかが登録されていない場合、同じオブジェクトである場合、オブジェクトがルートである場合、または `parent` がオブジェクトの子孫である場合は `false` を返す。 |
 | `void clear()` | シーンを空にする。ツリー、ビュー、インデックス、解放済み id、すべてのオブジェクトを削除し、新しいデフォルトのルートを作成する。 |
 | `GameObject * getObjectByID(int id) const` | id によるインデックスを使って指定した id のオブジェクトを返し、見つからなければ所有するオブジェクトを走査する。存在しない場合は `nullptr` を返す。 |
+| `bool indicePorIdCoincideConVista() const` | 線形ビューが最新で、どの id も重複していない場合に `true` を返す。そのとき `getObjectByID` が返すオブジェクトは、その id を持つビュー内の最初のオブジェクトか、ビューに含まれないルートである。 |
 | `const std::vector<GameObject * > & obtenerObjetosPorEtiqueta(const std::string & etiqueta) const` | 指定したタグを持つオブジェクトのリストを返す。構造またはいずれかのタグが変わった場合にのみタグ別のインデックスを再構築する。一致するものがない場合は空のリストを返す。 |
 | `std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject * object)` | オブジェクトとそのサブツリーをツリーから切り離し、インデックスから削除し、その id を解放して、それらの `std::unique_ptr` を先行順（親が子より先）で返す。オブジェクトが null の場合、ルートである場合、または登録されていない場合は空のベクターを返す。 |
 | `GameObject * restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,GameObject * parent)` | `takeSubtree` で取り出したオブジェクトを `parent`（またはルート）の下に再挿入する。バッチ内部の親子関係を保持し、すでに使用中の id は再割り当てする。最初に復元したオブジェクトを返し、バッチが空の場合や親が登録されていない場合は `nullptr` を返す。 |

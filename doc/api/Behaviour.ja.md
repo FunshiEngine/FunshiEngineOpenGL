@@ -721,7 +721,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 | `void serviciosVolumenMusica(float volumen)` | オーディオエンジンがあれば、音楽バスの音量（0〜1）を設定する。 |
 | `void * serviciosObjetoPorNombre(const char * nombre)` | シーンレジストリのオブジェクトリストを先行順で走査し、その名前を持ち破棄マークの付いていない最初のオブジェクトを返す。シーンがない場合、名前が null の場合、または存在しない場合は `nullptr` を返す。 |
 | `void * serviciosObjetoActivoPorNombre(const char * nombre)` | その名前を持ち、階層内でアクティブで、破棄マークの付いていない最初のオブジェクトを先行順で返す。存在しない場合は `nullptr` を返す。 |
-| `void * serviciosObjetoPorId(int id)` | その id を持ち破棄マークの付いていないシーン内の最初のオブジェクトを返す。存在しない場合やシーンがない場合は `nullptr` を返す。 |
+| `void * serviciosObjetoPorId(int id)` | その id を持ち破棄マークの付いていない、シーンの線形ビュー内の最初のオブジェクトを返す。存在しない場合やシーンがない場合は `nullptr` を返す。`SceneRegistry::indicePorIdCoincideConVista()` が成り立つときはルートとマーク付きのオブジェクトを除いて `getObjectByID` で解決し、そうでなければ線形ビューを走査する。 |
 | `void * serviciosObjetoPorEtiqueta(const char * etiqueta)` | レジストリのタグインデックスに基づいて、そのタグを持つ最初のオブジェクトを、破棄マーク付きのものを除いて返す。1 つもない場合は `nullptr` を返す。 |
 | `bool serviciosTeclaSostiene(const char * tecla)` | キー（GLFW 名）が押し続けられているかどうかを返す。入力が注入されていない場合は `false` を返す。 |
 | `bool serviciosTeclaPresionada(const char * tecla)` | キーが現在のフレームで押されたかどうかを返す。入力が注入されていない場合は `false` を返す。 |

@@ -14,7 +14,9 @@
 
 | Функция | Описание |
 |---|---|
-| `void clearComponents()` | Очищает список компонентов и уничтожает все компоненты, которыми владеет сущность. |
+| `void clearComponents()` | Очищает список компонентов и индекс по типу `getComponent`, затем уничтожает все компоненты, которыми владеет сущность. |
+| `void invalidarConsultasPorTipo()` | Очищает индекс по типу `getComponent`. Вызывается из `addComponent`, `deleteComponent` и `extractComponent` после изменения списка (до уничтожения удалённого компонента) и из `clearComponents`. |
+| `template<typename T> T * buscarComponente() const` | Разрешает `getComponent<T>` по индексу по типу; если типа там ещё нет, обходит список с `dynamic_cast` до первого компонента, который является `T` или наследует `T`, и записывает результат, в том числе `nullptr`. |
 | `virtual std::uint32_t serializeFlags() const` | Возвращает флаги, записываемые в заголовок двоичного файла сущности; базовая реализация возвращает 0. |
 | `virtual void serializeLocalAtributes() = 0` | Записывает в двоичный файл собственные атрибуты конкретной сущности (id, имя, состояние, тег); реализуется каждым производным классом. |
 | `virtual void deserializeLocalAtributes() = 0` | Читает из двоичного формата атрибуты, принадлежащие конкретной сущности; реализуется каждым производным классом. |
@@ -44,17 +46,21 @@
 | `Component * getComponentByName(const std::string & typeName)` | Возвращает первый компонент, простое имя типа которого совпадает с `typeName`, или `nullptr`, если такого нет. |
 | `const Component * getComponentByName(const std::string & typeName) const` | Константная версия: обходит компоненты и возвращает первый, простое имя типа которого, взятое из кэша `nombreSimpleTipo`, совпадает с `typeName`, или `nullptr`, если такого нет. |
 | `bool hasComponent(const std::string & typeName) const` | Возвращает `true`, если у сущности есть компонент с таким простым именем типа. |
-| `ListaDE<Component * > * getComponents()` | Возвращает (невладеющий) список компонентов сущности. |
+| `ListaDE<Component * > * getComponents()` | Возвращает (невладеющий) список компонентов сущности. Он только для чтения: добавление и удаление идут через `addComponent`, `deleteComponent` и `extractComponent`, которые поддерживают индекс по типу `getComponent`. |
 | `const ListaDE<Component * > * getComponents() const` | Возвращает (невладеющий) список компонентов сущности, константная версия. |
-| `template<typename T> T * getComponent()` | Шаблон, возвращающий первый компонент, приводимый к `T` с помощью `dynamic_cast`, или `nullptr`, если такого нет. |
-| `template<typename T> const T * getComponent() const` | Шаблон только для чтения, возвращающий первый компонент, приводимый к `const T`, или `nullptr`, если такого нет. |
+| `template<typename T> T * getComponent()` | Шаблон, возвращающий первый в порядке добавления компонент, который является `T` или наследует `T` (`getComponent<Collider>()` находит любой коллайдер), или `nullptr`, если такого нет. Ответ берётся из индекса по типу сущности: повторный запрос, при наличии или отсутствии типа, не обходит список заново. |
+| `template<typename T> const T * getComponent() const` | Шаблон только для чтения с тем же результатом, что и изменяемая версия, в виде `const T *`; использует тот же индекс по типу. |
 | `virtual bool saveEntity(std::string filename) = 0` | Сохраняет сущность в её двоичный файл (окончательное имя определяет производный класс). Возвращает `false`, если файл не удалось открыть. |
 | `virtual bool loadEntity(std::string filename) = 0` | Загружает сущность из её двоичного файла (окончательное имя определяет производный класс). Возвращает `false`, если файл не удалось открыть. |
-| `virtual Transform * getGlobalTransform()` | Возвращает глобальный `Transform`: локальный, скомпонованный с глобальным transform родителя (или исходным transform) и, если есть активный `SocketHueso`, с матрицей кости `AnimadorEsqueletico` родителя. Ищет `SocketHueso` только если у сущности он есть, по счётчику, который поддерживают `addComponent`, `deleteComponent`, `extractComponent` и `clearComponents`. Возвращает локальный, если родителя нет или он единичный, повторно использует вычисление, если ничего не изменилось, и всегда указывает на один и тот же внутренний член; `nullptr`, если нет `Transform`. |
+| `virtual Transform * getGlobalTransform()` | Возвращает глобальный `Transform`: локальный, скомпонованный с глобальным transform родителя (или исходным transform) и, если есть активный `SocketHueso`, с матрицей кости `AnimadorEsqueletico` родителя. Запрос `SocketHueso` на каждом уровне берётся из индекса по типу `getComponent`, без обхода списка, когда его нет. Возвращает локальный, если родителя нет или он единичный, повторно использует вычисление, если ничего не изменилось, и всегда указывает на один и тот же внутренний член; `nullptr`, если нет `Transform`. |
 
 ### `struct Entity::CacheTransformGlobal`
 
 Кэш последнего вычисленного глобального transform: признак действительности, использованный родительский transform и 10 значений (позиция, угол и ось, масштаб) локального и родительского transform в этом вычислении.
+
+### `struct Entity::ConsultaPorTipo`
+
+Запись индекса по типу `getComponent`: адрес `std::type_info` запрошенного типа и найденный компонент в виде `void *` (`nullptr`, если его нет).
 
 ## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
 

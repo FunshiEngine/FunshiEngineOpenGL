@@ -14,7 +14,9 @@ Abstrakte Basisklasse der Szenenobjekte: besitzt ihre Komponenten (erzeugt immer
 
 | Funktion | Beschreibung |
 |---|---|
-| `void clearComponents()` | Leert die Komponentenliste und zerstört alle Komponenten, die die Entität besitzt. |
+| `void clearComponents()` | Leert die Komponentenliste und den Typindex von `getComponent` und zerstört danach alle Komponenten, die die Entität besitzt. |
+| `void invalidarConsultasPorTipo()` | Leert den Typindex von `getComponent`. Wird von `addComponent`, `deleteComponent` und `extractComponent` nach dem Ändern der Liste (vor dem Zerstören der entfernten Komponente) und von `clearComponents` aufgerufen. |
+| `template<typename T> T * buscarComponente() const` | Löst `getComponent<T>` über den Typindex auf; ist der Typ dort noch nicht vorhanden, durchläuft es die Liste mit `dynamic_cast` bis zur ersten Komponente, die ein `T` ist oder von `T` abgeleitet ist, und vermerkt das Ergebnis, auch wenn es `nullptr` ist. |
 | `virtual std::uint32_t serializeFlags() const` | Gibt die Flags zurück, die in den Header der Binärdatei der Entität geschrieben werden; die Basisimplementierung gibt 0 zurück. |
 | `virtual void serializeLocalAtributes() = 0` | Schreibt die eigenen Attribute der konkreten Entität (ID, Name, Zustand, Tag) in die Binärdatei; wird von jeder abgeleiteten Klasse implementiert. |
 | `virtual void deserializeLocalAtributes() = 0` | Liest aus den Binärdaten die eigenen Attribute der konkreten Entität; wird von jeder abgeleiteten Klasse implementiert. |
@@ -44,17 +46,21 @@ Abstrakte Basisklasse der Szenenobjekte: besitzt ihre Komponenten (erzeugt immer
 | `Component * getComponentByName(const std::string & typeName)` | Gibt die erste Komponente zurück, deren einfacher Typname mit `typeName` übereinstimmt, oder `nullptr`, wenn keine vorhanden ist. |
 | `const Component * getComponentByName(const std::string & typeName) const` | Konstante Version: durchläuft die Komponenten und gibt die erste zurück, deren einfacher Typname aus dem Cache von `nombreSimpleTipo` mit `typeName` übereinstimmt, oder `nullptr`, wenn keine vorhanden ist. |
 | `bool hasComponent(const std::string & typeName) const` | Gibt `true` zurück, wenn die Entität eine Komponente mit diesem einfachen Typnamen besitzt. |
-| `ListaDE<Component * > * getComponents()` | Gibt die (nicht besitzende) Komponentenliste der Entität zurück. |
+| `ListaDE<Component * > * getComponents()` | Gibt die (nicht besitzende) Komponentenliste der Entität zurück. Sie dient nur zur Abfrage: Hinzufügen und Entfernen laufen über `addComponent`, `deleteComponent` und `extractComponent`, die den Typindex von `getComponent` aktuell halten. |
 | `const ListaDE<Component * > * getComponents() const` | Gibt die (nicht besitzende) Komponentenliste der Entität in konstanter Version zurück. |
-| `template<typename T> T * getComponent()` | Template, das die erste mit `dynamic_cast` in `T` konvertierbare Komponente zurückgibt oder `nullptr`, wenn keine vorhanden ist. |
-| `template<typename T> const T * getComponent() const` | Schreibgeschütztes Template, das die erste in `const T` konvertierbare Komponente zurückgibt oder `nullptr`, wenn keine vorhanden ist. |
+| `template<typename T> T * getComponent()` | Template, das die erste Komponente in Einfügereihenfolge zurückgibt, die ein `T` ist oder von `T` abgeleitet ist (`getComponent<Collider>()` findet jeden Collider), oder `nullptr`, wenn keine vorhanden ist. Die Antwort stammt aus dem Typindex der Entität: Eine wiederholte Abfrage, ob der Typ vorhanden ist oder nicht, durchläuft die Liste nicht erneut. |
+| `template<typename T> const T * getComponent() const` | Schreibgeschütztes Template mit demselben Ergebnis wie die veränderliche Version, als `const T *`; es teilt sich den Typindex. |
 | `virtual bool saveEntity(std::string filename) = 0` | Speichert die Entität in ihrer Binärdatei (den endgültigen Namen bestimmt die abgeleitete Klasse). Gibt `false` zurück, wenn die Datei nicht geöffnet werden konnte. |
 | `virtual bool loadEntity(std::string filename) = 0` | Lädt die Entität aus ihrer Binärdatei (den endgültigen Namen bestimmt die abgeleitete Klasse). Gibt `false` zurück, wenn die Datei nicht geöffnet werden konnte. |
-| `virtual Transform * getGlobalTransform()` | Gibt das globale `Transform` zurück: das lokale, zusammengesetzt mit dem globalen des Elternobjekts (oder dem Ursprungs-Transform) und, wenn ein aktiver `SocketHueso` vorhanden ist, mit der Knochenmatrix des `AnimadorEsqueletico` des Elternobjekts. Der `SocketHueso` wird nur gesucht, wenn die Entität einen hat, gemäß dem Zähler, den `addComponent`, `deleteComponent`, `extractComponent` und `clearComponents` pflegen. Gibt das lokale zurück, wenn kein Elternobjekt vorhanden ist oder dieses die Einheit ist, verwendet die Berechnung wieder, wenn sich nichts geändert hat, und verweist immer auf dasselbe interne Member; `nullptr`, wenn kein `Transform` vorhanden ist. |
+| `virtual Transform * getGlobalTransform()` | Gibt das globale `Transform` zurück: das lokale, zusammengesetzt mit dem globalen des Elternobjekts (oder dem Ursprungs-Transform) und, wenn ein aktiver `SocketHueso` vorhanden ist, mit der Knochenmatrix des `AnimadorEsqueletico` des Elternobjekts. Die Abfrage des `SocketHueso` auf jeder Ebene stammt aus dem Typindex von `getComponent`, ohne die Liste zu durchlaufen, wenn keiner vorhanden ist. Gibt das lokale zurück, wenn kein Elternobjekt vorhanden ist oder dieses die Einheit ist, verwendet die Berechnung wieder, wenn sich nichts geändert hat, und verweist immer auf dasselbe interne Member; `nullptr`, wenn kein `Transform` vorhanden ist. |
 
 ### `struct Entity::CacheTransformGlobal`
 
 Cache des zuletzt berechneten globalen Transforms: gibt an, ob er gültig ist, den verwendeten Eltern-Transform und die 10 Werte (Position, Winkel und Achse, Skalierung) des lokalen und des Eltern-Transforms bei dieser Berechnung.
+
+### `struct Entity::ConsultaPorTipo`
+
+Eintrag des Typindex von `getComponent`: die Adresse des `std::type_info` des angefragten Typs und die gefundene Komponente als `void *` (`nullptr`, wenn keine vorhanden ist).
 
 ## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
 

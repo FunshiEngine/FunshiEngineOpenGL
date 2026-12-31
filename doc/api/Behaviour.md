@@ -721,7 +721,7 @@ Envoltorio de plantilla para una función de las tablas de scripts: su `llamar` 
 | `void serviciosVolumenMusica(float volumen)` | Fija el volumen del bus de música (0 a 1) si hay motor de audio. |
 | `void * serviciosObjetoPorNombre(const char * nombre)` | Recorre en preorden la lista de objetos del registro de escena y devuelve el primero con ese nombre que no esté marcado para destruir, o `nullptr` si no hay escena, el nombre es nulo o no existe. |
 | `void * serviciosObjetoActivoPorNombre(const char * nombre)` | Devuelve el primer objeto, en preorden, con ese nombre que esté activo en la jerarquía y no marcado para destruir, o `nullptr` si no existe. |
-| `void * serviciosObjetoPorId(int id)` | Devuelve el primer objeto de la escena con ese id que no esté marcado para destruir, o `nullptr` si no existe o no hay escena. |
+| `void * serviciosObjetoPorId(int id)` | Devuelve el primer objeto de la vista lineal de la escena con ese id que no esté marcado para destruir, o `nullptr` si no existe o no hay escena. Con `SceneRegistry::indicePorIdCoincideConVista()` lo resuelve con `getObjectByID`, excluyendo la raíz y los objetos marcados; si no, recorre la vista lineal. |
 | `void * serviciosObjetoPorEtiqueta(const char * etiqueta)` | Devuelve el primer objeto con esa etiqueta según el índice de etiquetas del registro, omitiendo los marcados para destruir, o `nullptr` si no hay ninguno. |
 | `bool serviciosTeclaSostiene(const char * tecla)` | Devuelve si la tecla (nombre GLFW) está mantenida; `false` si no hay entrada inyectada. |
 | `bool serviciosTeclaPresionada(const char * tecla)` | Devuelve si la tecla se presionó en el frame actual; `false` si no hay entrada inyectada. |

@@ -1214,14 +1214,14 @@ Dono de todos os `GameObject` de uma cena: guarda-os como `std::unique_ptr` e ma
 |---|---|
 | `void createDefaultRoot()` | Cria a raiz padrão: um `ObjetoEscena` com id 0, sem pai, como raiz da árvore, e registra seus índices. |
 | `void refreshTransformOrigins(Position<GameObject * > * parent)` | Percorre recursivamente os filhos de `parent` na árvore e define em cada objeto sua entidade pai. |
-| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | Registra o objeto nos índices por handle, posição e id, atualiza o maior id visto e incrementa a revisão estrutural. |
+| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | Registra o objeto nos índices por handle, posição e id, atualiza o maior id visto e incrementa a revisão estrutural. Se outro objeto registrado já usa o id, marca que há ids repetidos (a marca é apagada por `clear` e `replaceRoot`). |
 | `void desregistrarIndicesObjeto(GameObject * obj)` | Remove o objeto dos índices por handle, posição e id (apenas se a entrada do id apontar para ele) e incrementa a revisão estrutural. |
 | `void asegurarIndiceEtiquetas() const` | Reconstrói o índice de objetos por tag se a revisão estrutural ou a revisão global de tags de `GameObject` mudou, percorrendo a vista linear se ela estiver atualizada ou, caso contrário, os objetos possuídos. |
 | `SceneRegistry()` | Construtor: cria a raiz padrão. |
 | `~SceneRegistry()` | Esvazia a vista linear, remove a árvore, limpa os índices e destrói todos os objetos possuídos. |
 | `ArbolEnlazado<GameObject * > * getEntitysTree()` | Retorna um ponteiro sem propriedade para a árvore de hierarquia. |
 | `ListaDE<GameObject * > * getGameObjects()` | Retorna um ponteiro sem propriedade para a vista linear de objetos. |
-| `void refreshGameObjectView()` | Se houve mutações desde a última vez, reconstrói a visão linear em uma única passada em pré-ordem (sem incluir a raiz) e sincroniza a entidade pai de cada objeto. |
+| `void refreshGameObjectView()` | Se houve mutações desde a última vez, reconstrói a visão linear em uma única passada em pré-ordem (sem incluir a raiz) e sincroniza a entidade pai de cada objeto. A passada usa `ArbolEnlazado::recorrerDescendientesPreorden`, que não valida cada posição entre seus irmãos. |
 | `void iniciarCargaLote()` | Entra no modo de carregamento em lote incrementando um contador; enquanto ele fica ativo, as inserções não reconstroem a visão linear. |
 | `void finalizarCargaLote()` | Decrementa o contador de carregamento em lote e, ao chegar a zero, reconstrói a vista linear se ela ficou desatualizada. |
 | `GameObject * getRoot() const` | Retorna o objeto raiz da árvore, ou `nullptr` se a árvore for vazia. |
@@ -1238,6 +1238,7 @@ Dono de todos os `GameObject` de uma cena: guarda-os como `std::unique_ptr` e ma
 | `bool reparent(GameObject * object,GameObject * parent,bool preservarPoseMundial=true)` | Move o objeto para que seja filho de `parent`; por padrão reescreve sua transformação local para preservar a pose no mundo. Se mover o objeto, incrementa a revisão estrutural, de modo que o índice por tag segue a nova pré-ordem. Retorna `false` se algum deles não estiver registrado, se forem o mesmo objeto, se o objeto for a raiz ou se `parent` for descendente do objeto. |
 | `void clear()` | Esvazia a cena: remove a árvore, a vista, os índices, os ids liberados e todos os objetos, e cria uma nova raiz padrão. |
 | `GameObject * getObjectByID(int id) const` | Retorna o objeto com o id informado usando o índice por id e, se não constar, percorrendo os objetos possuídos; retorna `nullptr` se não existir. |
+| `bool indicePorIdCoincideConVista() const` | Retorna `true` se a visão linear está atualizada e nenhum id está repetido; então o objeto retornado por `getObjectByID` é o primeiro da visão com esse id, ou a raiz, que a visão não inclui. |
 | `const std::vector<GameObject * > & obtenerObjetosPorEtiqueta(const std::string & etiqueta) const` | Retorna a lista de objetos com a tag fornecida, reconstruindo o índice por tag somente se a estrutura ou alguma tag mudou; retorna uma lista vazia se não houver correspondências. |
 | `std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject * object)` | Desconecta da árvore o objeto e sua subárvore, remove-os dos índices, libera seus ids e retorna seus `std::unique_ptr` em pré-ordem (pai antes dos filhos). Retorna um vetor vazio se o objeto for nulo, for a raiz ou não estiver registrado. |
 | `GameObject * restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,GameObject * parent)` | Reinsere objetos extraídos com `takeSubtree` sob `parent` (ou a raiz), preservando as relações pai-filho internas ao lote e reatribuindo ids que já estejam em uso. Retorna o primeiro objeto restaurado, ou `nullptr` se o lote estiver vazio ou o pai não estiver registrado. |
