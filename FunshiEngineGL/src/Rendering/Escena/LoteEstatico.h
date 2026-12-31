@@ -129,9 +129,9 @@ private:
 
 // Caches de lotes estaticos por vista: la pasada principal y la vista previa
 // de cada camara tienen la suya. Cada vista ve su propio conjunto de piezas
-// (descarte por camara), asi que con una sola cache dos vistas de la misma
-// celda y material se pisaban la entrada y la volvian a hornear en cada
-// cuadro. La memoria extra es la de los lotes de cada vista previa viva.
+// (descarte por camara); con una cache por vista, dos vistas de la misma
+// celda y material no se pisan la entrada ni vuelven a hornear el lote en
+// cada cuadro. La memoria extra es la de los lotes de cada vista previa viva.
 class CacheLotesPorVista {
 public:
     // Identidad de la vista: nullptr es la pasada principal; una vista previa
