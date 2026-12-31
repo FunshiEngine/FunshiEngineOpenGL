@@ -19,6 +19,8 @@ classDiagram
         -entitys: ArbolEnlazado~GameObject*~
         -gameObjects: ListaDE~GameObject*~
         -slots_: vector~SlotObjeto~
+        -vistasComponentes_: VistasComponentes
+        -revisionComponentes_: uint64_t
         -slotsLibres_: vector~uint32_t~
         -slotPorHandle_: unordered_map~uint64_t, uint32_t~
         -posicionPorObjeto_: unordered_map~GameObject*, Position*~
@@ -38,6 +40,7 @@ classDiagram
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
         #consultasPorTipo_: vector~ConsultaPorTipo~
+        #contadorCambiosComponentes_: uint64_t*
     }
     class GameObject {
         -handleRuntime_: ObjetoHandle
@@ -46,6 +49,12 @@ classDiagram
         -tag_: string
         -state: bool
         -dirty_: bool
+    }
+    class VistasComponentes {
+        -vistas_: vector~Vista~
+        -tipos_: vector~TipoConcreto~
+        +obtener(tipo, filtro, objetos, revision) vector~ParComponente~
+        +reconstrucciones() uint64_t
     }
     class SimpleObject
     class ObjetoEscena
@@ -73,6 +82,7 @@ classDiagram
     GameObject <|-- SimpleObject
     SimpleObject <|-- ObjetoEscena
     SceneRegistry *-- GameObject : ownedGameObjects
+    SceneRegistry *-- VistasComponentes
     SceneRegistry *-- ObjetoEscena : Wurzel
     ObjetoEscena *-- PropiedadesEscena
     Entity *-- Component : componentOwners
@@ -86,6 +96,7 @@ classDiagram
 
 - **O(1)-Indizes von `SceneRegistry`**: nach `ObjetoHandle` (`slotPorHandle_`), nach Position im Baum (`posicionPorObjeto_`), nach ID (`indicePorId_`) und nach Tag (`indicePorEtiqueta_`, bei Bedarf aufgebaut); `idsLibres_` speichert die freigegebenen IDs, um sie aufsteigend wiederzuverwenden. `cambiarId()` ändert die ID eines registrierten Objekts, hält `indicePorId_`, `idsLibres_` und die höchste gesehene ID aktuell und lehnt IDs ab, die bereits ein anderes Objekt verwendet. `indicePorIdCoincideConVista()` zeigt an, dass die lineare Ansicht aktuell ist und keine ID wiederholt vorkommt (`idsRepetidos_`); dann löst `objetoPorId` der Skripte mit `getObjectByID` dasselbe Objekt auf wie der Durchlauf der Ansicht.
 - **Dichte Slots und Identität**: Jedes registrierte Objekt belegt einen Slot in `slots_` (Objekt und `ObjetoHandle`); `slotPorHandle_` führt vom Handle zum Slot, und `slotsLibres_` speichert die Slots gelöschter oder mit `takeSubtree()` entnommener Objekte, die wiederverwendet werden, bevor der Vektor wächst. Da sich ein `ObjetoHandle` nie wiederholt, dient es als Generation: `resolver()`/`contiene()` vergleichen das im Slot gespeicherte Handle, sodass ein neues Objekt an der Adresse eines gelöschten mit dessen Handle nicht besteht, obwohl `contains()` (nach Adresse) es akzeptiert. Ein mit `restoreSubtree()` wiederhergestelltes Objekt behält sein Handle und belegt einen freien Slot. `slotDe()`, `objetoEnSlot()`, `handleEnSlot()` und `capacidadSlots()` stellen die Slots bereit. Wer Objekte über Frames hinweg speichert (verzögerte Skriptanforderungen, angeforderte Kamera, szenenübergreifend persistente Objekte, Anker und Zwischenablage des Baums), speichert auch das Handle und prüft damit.
+- **Ansichten pro Komponententyp**: `VistasComponentes` (im Besitz von `SceneRegistry`) hält für jeden mit `vistaComponentes<T>()` angeforderten Typ eine dichte Liste von `ParComponente` (Objekt, Komponente) in der Reihenfolge der linearen Ansicht und innerhalb eines Objekts in Einfügereihenfolge vor, ohne die Wurzel. Jedes registrierte Objekt erhält die Adresse von `revisionComponentes_` (`Entity::fijarContadorCambiosComponentes`) und erhöht sie bei jedem Hinzufügen, Entfernen oder Herauslösen einer Komponente; zusammen mit der strukturellen Revision entscheidet sie, wann die Ansichten neu aufgebaut werden, alle in einem einzigen Durchlauf. `recorrerConComponente<T>()` besucht die Objekte mit einem `T` über die Ansicht, wenn sie die lineare Ansicht der Registry erhält, und sonst über die Liste; Lichter, Terrains, Tilemaps, Sprites, Canvas, Skripte, Emitter und Starrkörper verwenden sie. Der Hauptdurchgang des Renderings und `GameObject::update` durchlaufen weiterhin alle Objekte.
 - **`ObjetoEscena`**: Wurzel der Registrierung (`id = 0`, Name `Scene`), zusammen mit ihrer `PropiedadesEscena` erzeugt.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, vergeben aus dem atomaren Zähler `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state` und `dirty_`.
 - **`CatalogoComponentes`** (Singleton): 42 `DescriptorComponente`; `ComponentFactory` erzeugt jede Komponente anhand ihres persistierten Namens.

@@ -19,6 +19,8 @@ classDiagram
         -entitys: ArbolEnlazado~GameObject*~
         -gameObjects: ListaDE~GameObject*~
         -slots_: vector~SlotObjeto~
+        -vistasComponentes_: VistasComponentes
+        -revisionComponentes_: uint64_t
         -slotsLibres_: vector~uint32_t~
         -slotPorHandle_: unordered_map~uint64_t, uint32_t~
         -posicionPorObjeto_: unordered_map~GameObject*, Position*~
@@ -38,6 +40,7 @@ classDiagram
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
         #consultasPorTipo_: vector~ConsultaPorTipo~
+        #contadorCambiosComponentes_: uint64_t*
     }
     class GameObject {
         -handleRuntime_: ObjetoHandle
@@ -46,6 +49,12 @@ classDiagram
         -tag_: string
         -state: bool
         -dirty_: bool
+    }
+    class VistasComponentes {
+        -vistas_: vector~Vista~
+        -tipos_: vector~TipoConcreto~
+        +obtener(tipo, filtro, objetos, revision) vector~ParComponente~
+        +reconstrucciones() uint64_t
     }
     class SimpleObject
     class ObjetoEscena
@@ -73,6 +82,7 @@ classDiagram
     GameObject <|-- SimpleObject
     SimpleObject <|-- ObjetoEscena
     SceneRegistry *-- GameObject : ownedGameObjects
+    SceneRegistry *-- VistasComponentes
     SceneRegistry *-- ObjetoEscena : raíz
     ObjetoEscena *-- PropiedadesEscena
     Entity *-- Component : componentOwners
@@ -86,6 +96,7 @@ classDiagram
 
 - **Índices O(1) de `SceneRegistry`**: por `ObjetoHandle` (`slotPorHandle_`), por posición en el árbol (`posicionPorObjeto_`), por ID (`indicePorId_`) y por etiqueta (`indicePorEtiqueta_`, construido bajo demanda); `idsLibres_` guarda los IDs liberados para reutilizarlos de menor a mayor. `cambiarId()` cambia el ID de un objeto registrado manteniendo `indicePorId_`, `idsLibres_` y el máximo visto, y rechaza IDs que ya usa otro objeto. `indicePorIdCoincideConVista()` indica que la vista lineal está al día y que ningún ID está repetido (`idsRepetidos_`); entonces `objetoPorId` de los scripts resuelve con `getObjectByID` el mismo objeto que el recorrido de la vista.
 - **Slots densos e identidad**: cada objeto registrado ocupa un slot de `slots_` (objeto y `ObjetoHandle`); `slotPorHandle_` lleva del handle al slot y `slotsLibres_` guarda los slots que dejaron los objetos borrados o extraídos con `takeSubtree()`, que se reutilizan antes de agrandar el vector. Como un `ObjetoHandle` nunca se repite, hace de generación: `resolver()`/`contiene()` comparan el handle guardado en el slot, así que un objeto nuevo en la dirección de uno borrado no pasa con el handle del borrado, aunque `contains()` (por dirección) lo acepte. Un objeto restaurado con `restoreSubtree()` conserva su handle y toma un slot libre. `slotDe()`, `objetoEnSlot()`, `handleEnSlot()` y `capacidadSlots()` exponen los slots. Quien guarda objetos entre cuadros (pedidos diferidos de scripts, cámara pedida, persistentes entre escenas, ancla y portapapeles del árbol) guarda también el handle y valida con él.
+- **Vistas por tipo de componente**: `VistasComponentes` (propiedad de `SceneRegistry`) guarda por cada tipo pedido con `vistaComponentes<T>()` una lista densa de `ParComponente` (objeto, componente) en el orden de la vista lineal y, dentro de un objeto, en orden de inserción, sin la raíz. Cada objeto registrado recibe la dirección de `revisionComponentes_` (`Entity::fijarContadorCambiosComponentes`) y la incrementa en cada alta, baja o extracción de componentes; junto con la revisión estructural decide cuándo se rearman las vistas, todas en una sola pasada. `recorrerConComponente<T>()` visita los objetos con un `T` por la vista cuando recibe la vista lineal del registro y por la lista en otro caso; la usan las luces, los terrenos, los tilemaps, los sprites, los canvas, los scripts, los emisores y los cuerpos rígidos. La pasada principal de render y `GameObject::update` siguen recorriendo todos los objetos.
 - **`ObjetoEscena`**: raíz del registro (`id = 0`, nombre `Scene`), creada con su `PropiedadesEscena`.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, asignado desde el contador atómico `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state` y `dirty_`.
 - **`CatalogoComponentes`** (singleton): 42 `DescriptorComponente`; `ComponentFactory` crea cada componente por su nombre persistido.

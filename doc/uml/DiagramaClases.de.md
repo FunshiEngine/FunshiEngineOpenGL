@@ -113,6 +113,7 @@ classDiagram
         #parentEntity: Entity*
         #childEntities: vector~Entity~
         #globalTransformCache: Transform
+        #contadorCambiosComponentes_: uint64_t*
         +addComponent(component) bool
         +deleteComponent(component)
         +extractComponent(component) unique_ptr~Component~
@@ -366,6 +367,8 @@ classDiagram
         -gameObjects: ListaDE~GameObject~
         -idsLibres_: set~int~
         -slots_: vector~SlotObjeto~
+        -vistasComponentes_: VistasComponentes
+        -revisionComponentes_: uint64_t
         +createObject(obj, parent) GameObject*
         +deleteObject(obj) bool
         +reparent(obj, parent, preservarPose) bool
@@ -374,8 +377,15 @@ classDiagram
         +resolver(handle) GameObject*
         +contiene(handle) bool
         +slotDe(obj) uint32_t
+        +vistaComponentes() vector~ParComponente~
         +getObjectByID(id) GameObject*
         +cambiarId(obj, id) bool
+    }
+    class VistasComponentes {
+        -vistas_: vector~Vista~
+        -tipos_: vector~TipoConcreto~
+        +obtener(tipo, filtro, objetos, revision) vector~ParComponente~
+        +reconstrucciones() uint64_t
     }
     class EditorController {
         -scene: SceneRegistry*
@@ -439,6 +449,7 @@ classDiagram
     EditorController *-- HerramientaTilemap
     EditorController *-- HerramientaTerreno
     SceneRegistry *-- GameObject
+    SceneRegistry *-- VistasComponentes
     EditorController *-- GestorComandos
     EditorController *-- PrefabLibrary
     EditorController --> SceneRegistry
