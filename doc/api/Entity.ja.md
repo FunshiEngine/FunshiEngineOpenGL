@@ -1,0 +1,67 @@
+# API リファレンス — Entity
+
+[Español](Entity.md) · [English](Entity.en.md) · [Português](Entity.pt.md) · [Русский](Entity.ru.md) · [Deutsch](Entity.de.md) · **日本語**
+
+シーンオブジェクトの共通基盤。`Entity` はコンポーネントの所有、親子階層、グローバル transform の計算、およびオブジェクトのバイナリ形式の共通部分を管理する。
+
+`FunshiEngineGL/src/` の各ファイルについて、そのクラス・構造体・共用体・列挙型を示し、各型の下にすべてのメンバー関数の表を置きます。型に属さない関数(フリー関数、名前空間レベルの関数、ファイル内部の関数)は各ファイルの末尾に示します。
+
+## [`Entity/Entity.h`](../../FunshiEngineGL/src/Entity/Entity.h)
+
+### `class Entity`
+
+シーンオブジェクトの抽象基底クラス。コンポーネントを所有し（常に独自の `Transform` を作成する）、階層内の位置（親、子、元の transform）を保持し、キャッシュ付きでグローバル transform を計算する。バイナリシリアライズの共通部分（ヘッダー、元の transform、ブロックサイズ付きのコンポーネント）を実装し、固有の属性とファイル名は `GameObject` などの派生クラスに委譲する。
+
+| 関数 | 説明 |
+|---|---|
+| `void clearComponents()` | コンポーネントリストを空にし、エンティティが所有するすべてのコンポーネントを破棄する。 |
+| `virtual std::uint32_t serializeFlags() const` | エンティティのバイナリのヘッダーに書き込むフラグを返す。基本実装は 0 を返す。 |
+| `virtual void serializeLocalAtributes() = 0` | 具体的なエンティティ固有の属性（id、名前、状態、tag）をバイナリに書き込む。各派生クラスが実装する。 |
+| `virtual void deserializeLocalAtributes() = 0` | 具体的なエンティティ固有の属性をバイナリから読み込む。各派生クラスが実装する。 |
+| `void serializeGlobalAtributes()` | バイナリのヘッダー（マーカー `FOB2`、バージョン 2、派生クラスのフラグ）を書き込み、次に原点の transform、最後に派生クラスのローカル属性を書き込む。 |
+| `void serializeExternalAtributes()` | エンティティ固有でない属性を書き込む。現在は原点の transform である。 |
+| `void serializeTransformOrigin()` | 原点の transform があるかを示すバイトを書き込み、ある場合は型名 `TransformOrigin`、ブロックサイズ、`Transform` のデータを書き込む。最後に戻って実際に書き込んだサイズを埋める。 |
+| `void deserializeGlobalAtributes()` | ヘッダー `FOB2` を検出し、有効であればバージョンと読み込みフラグを保存する。そうでなければ巻き戻し、バージョン 1 の形式とみなす。その後、元の transform と派生クラスのローカル属性を読み込む。 |
+| `void deserializeExternalAtributes()` | エンティティ固有でない属性を読み込む。現在は元の transform である。 |
+| `void deserializeTransformOrigin()` | バイナリのバージョンに応じて元の transform を読み込む。存在し、名前が `TransformOrigin` であれば、独自の `Transform` がない場合はそれを作成してデータを読み込む。バージョン 2 では、そのサイズに基づいてブロックの末尾にジャンプする。データが欠けているか無効な場合は、元の transform を `nullptr` のままにする。 |
+| `void serializeEntityComponents()` | コンポーネント数と、各コンポーネントを型名、ブロックサイズ、データとして書き込む。2 パスで行い、まず `PropiedadesEscena` と `RigidBody` 以外のすべてを、その後にこの 2 つを書き込む。これにより読み込み時に `RigidBody` が自身の collider を見つけられる。 |
+| `void deserializeEntityComponents(GameObject & owner)` | コンポーネントを空にし、バイナリから件数と各コンポーネントを読み込む。各コンポーネントは `owner` 向けに `ComponentFactory` で作成し、データを読み込んで追加する。バージョン 2 では未知の型をサイズ分スキップし、不正な値があれば中断する。最後に、読み込んだ各コンポーネントで `onLoaded(owner)` を呼び出す。 |
+| `virtual void serializeEntity()` | 書き込みの拡張ポイント。基本実装は `serializeGlobalAtributes` でグローバル属性を書き込む。 |
+| `virtual void deserializeEntity()` | 読み込みの拡張ポイント。基底実装は `deserializeGlobalAtributes` でグローバル属性を読み込む。 |
+| `Entity()` | 独自の `Transform` を含むコンポーネントリストを持つ、親のないエンティティを作成する。 |
+| `Entity(Entity * origin)` | 独自の `Transform` を持つエンティティを作成し、`origin` を親、その `Transform` を元の transform とし、`origin` が null でなければその子として自身を登録する。 |
+| `virtual ~Entity()` | 親の子リストから自身を取り除き、子のリンクを解除し（親と原点の transform を `nullptr` にする）、コンポーネントを破棄する。 |
+| `Binario * getMyBinario()` | エンティティの読み書きに使う `Binario` を返す。ない場合は `nullptr` を返す。 |
+| `void setOriginTransform(Transform * newOriginTransform)` | 自身が所有する原点の transform があれば解放し、指定された transform を所有権を取得せずに原点として使う。 |
+| `Transform * getOriginTransform() const` | 元の transform（親のもの、またはバイナリから読み込んだもの）を返す。ない場合は `nullptr` を返す。 |
+| `void setParentEntity(Entity * parent)` | 親を変更する。以前の親の子から自身を外し、新しい親の子に追加し、その `Transform` を原点の transform として使う（親が `nullptr` の場合はなし）。親が変わらない場合は何もしない。 |
+| `Entity * getParentEntity() const` | 親エンティティを返す。ない場合は `nullptr` を返す。 |
+| `const std::vector<Entity * > & getChildEntities() const` | 直接の子エンティティのリストを返す。 |
+| `void addComponent(Component * component)` | 生ポインタの所有権を取得し、`std::unique_ptr` を受け取るオーバーロードで追加する。 |
+| `void addComponent(std::unique_ptr<Component> component)` | null またはすでに存在する場合を除き、所有権を取得してコンポーネントを追加する。オブジェクトあたりコライダーは 1 つ、各型のコンポーネントは 1 つまで受け付けるが、`CatalogoComponentes` が複数可とマークした型は例外である。拒否された場合、コンポーネントは破棄される。 |
+| `void deleteComponent(Component * component)` | コンポーネントをリストから取り除いて破棄する。null の場合やエンティティに属さない場合は何もしない。 |
+| `std::unique_ptr<Component> extractComponent(Component * component)` | コンポーネントを破棄せずにエンティティから取り除き、その所有権を返す。null の場合やエンティティに属さない場合は `nullptr` を返す。 |
+| `Component * getComponentByName(const std::string & typeName)` | 型の単純名が `typeName` と一致する最初のコンポーネントを返す。ない場合は `nullptr` を返す。 |
+| `const Component * getComponentByName(const std::string & typeName) const` | const 版。コンポーネントを走査し、型の単純名が `typeName` と一致する最初のものを返す。ない場合は `nullptr` を返す。 |
+| `bool hasComponent(const std::string & typeName) const` | エンティティがその単純な型名を持つコンポーネントを持つ場合に `true` を返す。 |
+| `ListaDE<Component * > * getComponents()` | エンティティのコンポーネントの（非所有の）リストを返す。 |
+| `const ListaDE<Component * > * getComponents() const` | エンティティのコンポーネントの（非所有の）リストを const 版で返す。 |
+| `template<typename T> T * getComponent()` | `dynamic_cast` で `T` に変換可能な最初のコンポーネントを返すテンプレート。ない場合は `nullptr` を返す。 |
+| `template<typename T> const T * getComponent() const` | `const T` に変換可能な最初のコンポーネントを返す読み取り専用のテンプレート。ない場合は `nullptr` を返す。 |
+| `virtual bool saveEntity(std::string filename) = 0` | エンティティをそのバイナリファイルに保存する（最終的な名前は派生クラスが決める）。ファイルを開けなかった場合は `false` を返す。 |
+| `virtual bool loadEntity(std::string filename) = 0` | エンティティをそのバイナリーファイルから読み込む（最終的な名前は派生クラスが決める）。ファイルを開けなかった場合は `false` を返す。 |
+| `virtual Transform * getGlobalTransform()` | グローバルな `Transform` を返す。ローカルのものを親のグローバルなもの（または元の transform）と合成し、アクティブな `SocketHueso` がある場合は親の `AnimadorEsqueletico` のボーンの行列とも合成する。親がない場合や親が単位変換の場合はローカルのものを返し、何も変わっていなければ計算を再利用し、常に同じ内部メンバーを指す。`Transform` がない場合は `nullptr` を返す。 |
+
+### `struct Entity::CacheTransformGlobal`
+
+最後に計算されたグローバル transform のキャッシュ。有効かどうか、使用した親 transform、その計算におけるローカル transform と親の 10 個の値（位置、角度と軸、スケール）を持つ。
+
+## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
+
+### フリー関数と内部関数
+
+| 関数 | 説明 |
+|---|---|
+| `void saltarInterfazNativaAnterior(std::ifstream * file)` | オブジェクトの読み取り位置を揃えるため、`UIComponent` コンポーネントのバイナリブロック（マーカー、バージョン、アクティブ、z、サイズ、データ）をストリーム上で読み飛ばす。マーカーが一致しない場合やサイズが 4 MiB を超える場合は `failbit` を立てる。 |
+| `void capturarTransform10(const Transform * t,float out[10])` | transform の 10 個の値（平行移動 3、角度と軸による回転 4、スケール 3）を `out` にコピーする。 |
+| `bool esTransformIdentidad(const Transform * t)` | transform の平行移動がゼロ、回転角がゼロ、3 軸すべてのスケールが 1（許容誤差 1e-6）である場合は `true` を返す。 |
