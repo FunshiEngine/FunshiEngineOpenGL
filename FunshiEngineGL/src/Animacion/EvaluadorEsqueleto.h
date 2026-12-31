@@ -19,6 +19,7 @@
 #ifndef ANIMACION_EVALUADORESQUELETO_H
 #define ANIMACION_EVALUADORESQUELETO_H
 
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -46,7 +47,9 @@ public:
     };
 
     // Datos derivados de un esqueleto que no cambian entre evaluaciones: el
-    // canal de cada nodo en cada clip y el nodo raiz de los huesos. Se
+    // canal de cada nodo en cada clip, si las claves de cada canal estan
+    // ordenadas por tiempo (entonces se buscan por busqueda binaria) y el
+    // nodo raiz de los huesos. Se
     // calculan la primera vez que una evaluacion los necesita. Quien la pasa
     // garantiza que corresponde al esqueleto evaluado y que este no cambio
     // desde que se lleno; para usarla con otro esqueleto se vacia con
@@ -57,6 +60,10 @@ public:
             // Indice en `ClipEsqueletico::canales` del canal de cada nodo (el
             // ultimo si el clip trae varios para el mismo nodo) o -1.
             std::vector<int> canalPorNodo;
+            // Por canal del clip: bit 1 si las claves de posicion estan
+            // ordenadas por tiempo, bit 2 las de rotacion y bit 4 las de
+            // escala (tiempos sin NaN y no decrecientes).
+            std::vector<std::uint8_t> clavesOrdenadas;
         };
         // Una entrada por clip del esqueleto, en el mismo orden.
         std::vector<Clip> clips;
