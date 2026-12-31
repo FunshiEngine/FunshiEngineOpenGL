@@ -7,7 +7,7 @@
   <br/>
   <strong>リアルタイムゲームエンジンとエディター</strong>
   <br/>
-  C++17 · Dear ImGui · OpenGL 3.3 Core で開発
+  C++17 · Dear ImGui · OpenGL 4.3 Core（代替として 3.3 Core）· Android では OpenGL ES 3.0 で開発
 </div>
 
 ---
@@ -120,7 +120,7 @@ CI（GitHub Actions）では Ubuntu、Windows（MSVC、マルチ構成のジェ�
 - [doc/uml/FlujoArranqueYBucle.ja.md](doc/uml/FlujoArranqueYBucle.ja.md) – 起動・終了、フレームループ、状態機械、入力、GUI/MVP、ローカライズ、コマンド
 - [doc/uml/PipelineRenderizado.ja.md](doc/uml/PipelineRenderizado.ja.md) – OpenGL/GLES3 バックエンド、シェーダー、シャドウ、可視性、`LoteEstatico`、クラスター、Hi-Z、テレイン、ポストプロセス
 - [doc/uml/EscenaFisicaAudioAnimacion.ja.md](doc/uml/EscenaFisicaAudioAnimacion.ja.md) – エンティティー、コンポーネント、シリアライズ、シミュレーション、Bullet 物理、アニメーション、ナビゲーション、パーティクル、オーディオ、UI
-- [doc/uml/ScriptingEventosYExtension.ja.md](doc/uml/ScriptingEventosYExtension.ja.md) – スクリプトランタイム（C++/Java/Kotlin/Rust）、ABI `v0.0.44`、リフレクション、イベント、スレッド、`.fmod` MOD、UDP 通信、WebUI
+- [doc/uml/ScriptingEventosYExtension.ja.md](doc/uml/ScriptingEventosYExtension.ja.md) – スクリプトランタイム（C++/Java/Kotlin/Rust）、ABI `v0.0.45`、リフレクション、イベント、スレッド、`.fmod` MOD、UDP 通信、WebUI
 - [doc/uml/PersistenciaHerramientasYExportacion.ja.md](doc/uml/PersistenciaHerramientasYExportacion.ja.md) – アセット、ファイル管理、設定、プロジェクト、Git、UDP コントロールチャンネル、インスペクション、ターミナル、エクスポート、診断
 
 ---
