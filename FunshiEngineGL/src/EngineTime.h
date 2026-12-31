@@ -21,11 +21,14 @@
 
 // Calculo del reloj por cuadro a partir de instantes en segundos. Esta
 // separado del reloj del sistema para poder probarlo con instantes elegidos:
-// Time le pasa el tiempo actual y lee de aca el delta y los FPS.
+// Time le pasa el tiempo actual y lee de aca el delta y los FPS. Los
+// instantes son absolutos (segundos desde el arranque) y se guardan en
+// double para que el delta conserve la resolucion en sesiones largas; el
+// delta y los FPS ya son diferencias y se entregan en float.
 struct RelojCuadros {
     // Instante del ultimo cuadro y del comienzo de la ventana de FPS.
-    float ultimoCuadro = 0.0f;
-    float inicioVentanaFps = 0.0f;
+    double ultimoCuadro = 0.0;
+    double inicioVentanaFps = 0.0;
     // Cuadros contados desde el comienzo de la ventana de FPS.
     int cuadrosEnVentana = 0;
     // Tiempo entre los dos ultimos cuadros y FPS de la ultima ventana.
@@ -40,7 +43,7 @@ struct RelojCuadros {
     void avanzar(double ahora);
     // Segundos que faltan en `ahora` para completar un cuadro de duracion
     // 1/fpsObjetivo contado desde el ultimo cuadro (negativo si ya paso).
-    float restante(int fpsObjetivo, double ahora) const;
+    double restante(int fpsObjetivo, double ahora) const;
 };
 
 class Time {
