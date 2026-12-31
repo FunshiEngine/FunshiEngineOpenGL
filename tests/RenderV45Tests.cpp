@@ -459,6 +459,9 @@ void testMallaDinamicaYApiScriptV45() {
 
 }  // namespace
 
+// RenderV45Tests3.cpp: objetivo de render de la pasada principal.
+void pruebasObjetivoRenderTransicion(int& total, int& fallos);
+
 int main() {
     testPasadaSombrasCacheEstaticoYDinamico();
     testPasadaSombrasPrioridadMasDeCuatro();
@@ -469,6 +472,7 @@ int main() {
     testAvisoLimiteSombrasSoloAlCambiar();
     testSombrasInstanciadasEntreCuadros();
     testVistasPreviasDeCamarasQuePintan();
+    pruebasObjetivoRenderTransicion(total, fallos);
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
