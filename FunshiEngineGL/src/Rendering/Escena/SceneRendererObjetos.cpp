@@ -195,7 +195,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
         (meshRenderer_ && impostorRenderer_.disponible()) ? &impostoresPendientes : nullptr;
 
     const bool instanciar = cfg.instanciado && meshRenderer_ && backend_.soportaInstanciado();
-    const bool loteEstatico = cfg.loteEstatico && meshRenderer_;
+    const bool loteEstatico = cfg.loteEstatico && meshRenderer_ && lotesPasada_;
     bool impostoresFlushed = false;
     auto dibujarImpostores = [&]() {
         if (impostoresFlushed || !meshRenderer_ || impostoresPendientes.empty()) return;
@@ -426,7 +426,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
             }
 
             if (!piezasElegidas.empty()) {
-                resultadoLotes = lotesEstaticos_.construir(
+                resultadoLotes = lotesPasada_->construir(
                     piezasElegidas, [this](std::uint64_t idViejo) {
                         if (meshRenderer_) meshRenderer_->descartarMallaGpu(idViejo);
                     });

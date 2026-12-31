@@ -22,6 +22,8 @@
 //     conjuntos distintos de piezas estaticas de la misma celda y material.
 //     Cada vista dibuja siempre lo mismo y, sin cambios en la escena, sus
 //     lotes no se vuelven a hornear (no se crean ni destruyen mallas en GPU).
+//     La cache de una vista previa se suelta cuando su camara deja de pintar
+//     o no hay interfaz del editor.
 
 #include "RenderV45TestsDetalle.h"
 
@@ -183,11 +185,88 @@ void testLoteEstaticoDosVistas() {
                         c.dibujos == primero.dibujos;
     }
     CHECK(mismoConjunto, "con dos vistas cada cuadro dibuja el mismo conjunto");
+    CHECK(creadas == 0 && destruidas == 0,
+          "sin cambios ninguna de las dos vistas vuelve a hornear su lote");
+    const auto& caches = escena.renderer.lotesEstaticos();
+    CHECK(caches.cantidadVistasPrevias() == 1u && caches.cantidadEnCache() == 2u,
+          "la vista previa y la principal guardan un lote cada una");
     std::cout << "  [lote estatico] dos vistas, mallas creadas/destruidas en " << kCuadros
               << " cuadros sin cambios: " << creadas << "/" << destruidas
-              << " (dibujos por cuadro " << primero.dibujos << ")" << std::endl;
+              << " (dibujos por cuadro " << primero.dibujos << ", geometria en cache "
+              << caches.bytesEnCache() << " bytes)" << std::endl;
+
+    // Sin interfaz del editor la vista previa no se dibuja: su cache se
+    // suelta con su malla en GPU y la principal sigue sin rehornear.
+    escena.ctx.hayInterfazEditor = false;
+    const EscenaLoteEstatico::Cuadro sinInterfaz = escena.cuadro();
+    CHECK(caches.cantidadVistasPrevias() == 0u && caches.cantidadEnCache() == 1u,
+          "sin interfaz del editor se suelta la cache de la vista previa");
+    CHECK(sinInterfaz.mallasCreadas == 0 && sinInterfaz.objetosDibujados == 4u &&
+              sinInterfaz.lotes == 1u,
+          "sin interfaz la pasada principal dibuja su lote sin rehornearlo");
+
+    // Vuelve la interfaz: la vista previa hornea su lote una vez.
+    escena.ctx.hayInterfazEditor = true;
+    const EscenaLoteEstatico::Cuadro vuelta = escena.cuadro();
+    const EscenaLoteEstatico::Cuadro despues = escena.cuadro();
+    CHECK(vuelta.mallasCreadas == 1 && vuelta.objetosDibujados == primero.objetosDibujados &&
+              despues.mallasCreadas == 0 && despues.mallasDestruidas == 0,
+          "al volver la vista previa hornea su lote una vez y despues lo reutiliza");
+
+    // La camara deja de pintar: su cache se suelta.
+    escena.vigia->getComponent<CameraComponent>()->setPintar(false);
+    escena.cuadro();
+    CHECK(caches.cantidadVistasPrevias() == 0u,
+          "al dejar de pintar la camara se suelta la cache de su vista previa");
 
     ConfigRendimiento::actual() = cfgOriginal;
+}
+
+// CacheLotesPorVista sola: una cache por vista y desalojo de las vistas
+// previas que ya no estan.
+void testCacheLotesPorVista() {
+    Rendering::CacheLotesPorVista caches;
+    auto malla = crearTrianguloConNormales(1.0f, 0u);
+    std::vector<Rendering::PiezaLoteEstatico> piezas(2);
+    for (std::size_t i = 0; i < piezas.size(); ++i) {
+        Rendering::PiezaLoteEstatico& p = piezas[i];
+        p.indiceOrigen = i;
+        p.idObjeto = static_cast<int>(i + 1);
+        p.malla = malla.get();
+        p.indiceCantidad = static_cast<unsigned int>(malla->indices.size());
+        const glm::mat4 m = glm::translate(glm::mat4(1.0f), glm::vec3(float(i) * 2.0f, 0, 0));
+        std::copy(glm::value_ptr(m), glm::value_ptr(m) + 16, p.modelo);
+    }
+    std::vector<Rendering::PiezaLoteEstatico> solo1 = piezas;
+    solo1[1].modelo[12] += 1.0f;
+
+    int a = 0;
+    int b = 0;
+    Rendering::CacheLotesEstaticos& principal = caches.vista(nullptr);
+    Rendering::CacheLotesEstaticos& previaA = caches.vista(&a);
+    CHECK(&caches.vista(nullptr) == &principal && &caches.vista(&a) == &previaA &&
+              &caches.vista(&b) != &previaA,
+          "cada vista tiene su propia cache y la misma vista devuelve la misma");
+    bool sinRehornear = true;
+    for (int i = 0; i < 3; ++i) {
+        const auto r1 = principal.construir(piezas);
+        const auto r2 = previaA.construir(solo1);
+        if (i > 0) sinRehornear = sinRehornear && r1.lotesReconstruidos == 0 &&
+                                  r2.lotesReconstruidos == 0;
+    }
+    CHECK(sinRehornear, "dos vistas con la misma clave y distintas piezas no se pisan");
+
+    int descartadas = 0;
+    caches.conservarVistas({&a}, [&](std::uint64_t) { ++descartadas; });
+    CHECK(caches.cantidadVistasPrevias() == 1u && descartadas == 0,
+          "conservar las vistas vivas no suelta nada (la vacia de b se quita sin mallas)");
+    caches.conservarVistas({}, [&](std::uint64_t) { ++descartadas; });
+    CHECK(caches.cantidadVistasPrevias() == 0u && descartadas == 1 &&
+              caches.cantidadEnCache() == 1u,
+          "una vista previa que ya no esta suelta su lote; la principal queda");
+    caches.limpiar([&](std::uint64_t) { ++descartadas; });
+    CHECK(caches.cantidadEnCache() == 0u && descartadas == 2,
+          "limpiar suelta tambien la cache de la pasada principal");
 }
 
 }  // namespace
@@ -195,4 +274,5 @@ void testLoteEstaticoDosVistas() {
 void pruebasLotesDibujo() {
     testLoteEstaticoUnaVista();
     testLoteEstaticoDosVistas();
+    testCacheLotesPorVista();
 }

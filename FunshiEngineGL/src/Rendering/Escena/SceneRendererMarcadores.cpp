@@ -368,4 +368,13 @@ void SceneRenderer::dibujarViewportsPrevios(const FrameContext& ctx) {
     }
     viewportsCamaras_ = std::move(nuevos);
     viewportsObjetos_ = std::move(nuevosObjetos);
+
+    // Las vistas previas que no se dibujaron en este cuadro sueltan sus lotes
+    // estaticos (y su geometria en GPU): la camara se borro, dejo de pintar o
+    // no hay interfaz del editor que muestre la vista previa.
+    std::vector<Rendering::CacheLotesPorVista::IdVista> vivas(viewportsObjetos_.begin(),
+                                                              viewportsObjetos_.end());
+    lotesPorVista_.conservarVistas(vivas, [this](std::uint64_t idViejo) {
+        if (meshRenderer_) meshRenderer_->descartarMallaGpu(idViejo);
+    });
 }

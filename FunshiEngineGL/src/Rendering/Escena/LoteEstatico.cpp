@@ -335,6 +335,19 @@ CacheLotesEstaticos::Resultado CacheLotesEstaticos::construir(
     return res;
 }
 
+std::size_t CacheLotesEstaticos::bytesEnCache() const noexcept {
+    std::size_t bytes = 0;
+    for (const auto& kv : entradas_) {
+        const Mesh* m = kv.second.malla.get();
+        if (!m) continue;
+        bytes += m->vertices.size() * sizeof(vec3) + m->normals.size() * sizeof(vec3) +
+                 m->uvs.size() * sizeof(m->uvs[0]) + m->uvs2.size() * sizeof(m->uvs2[0]) +
+                 m->tangents.size() * sizeof(vec3) + m->bitangents.size() * sizeof(vec3) +
+                 m->indices.size() * sizeof(unsigned int);
+    }
+    return bytes;
+}
+
 void CacheLotesEstaticos::limpiar(const std::function<void(std::uint64_t)>& alDescartarMalla) {
     if (alDescartarMalla) {
         for (const auto& kv : entradas_) {
@@ -342,6 +355,42 @@ void CacheLotesEstaticos::limpiar(const std::function<void(std::uint64_t)>& alDe
         }
     }
     entradas_.clear();
+}
+
+CacheLotesEstaticos& CacheLotesPorVista::vista(IdVista id) {
+    if (!id) return principal_;
+    return previas_[id];
+}
+
+void CacheLotesPorVista::conservarVistas(
+    const std::vector<IdVista>& vivas,
+    const std::function<void(std::uint64_t)>& alDescartarMalla) {
+    for (auto it = previas_.begin(); it != previas_.end();) {
+        if (std::find(vivas.begin(), vivas.end(), it->first) == vivas.end()) {
+            it->second.limpiar(alDescartarMalla);
+            it = previas_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void CacheLotesPorVista::limpiar(const std::function<void(std::uint64_t)>& alDescartarMalla) {
+    principal_.limpiar(alDescartarMalla);
+    for (auto& kv : previas_) kv.second.limpiar(alDescartarMalla);
+    previas_.clear();
+}
+
+std::size_t CacheLotesPorVista::cantidadEnCache() const noexcept {
+    std::size_t n = principal_.cantidadEnCache();
+    for (const auto& kv : previas_) n += kv.second.cantidadEnCache();
+    return n;
+}
+
+std::size_t CacheLotesPorVista::bytesEnCache() const noexcept {
+    std::size_t n = principal_.bytesEnCache();
+    for (const auto& kv : previas_) n += kv.second.bytesEnCache();
+    return n;
 }
 
 }  // namespace Rendering
