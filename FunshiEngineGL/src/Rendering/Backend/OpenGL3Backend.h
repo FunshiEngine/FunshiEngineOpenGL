@@ -24,6 +24,7 @@
 #include <vector>
 #include <utility>
 
+#include "CacheEstadoGL.h"
 #include "GLFuncs.h"
 #include "IRenderBackend.h"
 
@@ -132,6 +133,7 @@ public:
     void clearScreenRgba(const float color[4]) override;
     void clearDepth() override;
     void applyBaseState() override;
+    void invalidarEstadoCacheado() override;
     void setClearColor(const float color[3]) override;
     const char* diagnosticoGPU() const override;
     void setBlendEnabled(bool enabled) override;
@@ -152,6 +154,10 @@ public:
     void drawFullscreenTriangle() override;
 
 private:
+    // Estado de GL anotado (programa, mezcla, profundidad, desplazamiento):
+    // los setters solo llaman a GL si el valor cambia. Se invalida en init(),
+    // applyBaseState() e invalidarEstadoCacheado().
+    CacheEstadoGL cache_;
     // Estado de caras en cache (-1 = desconocido) para no repetir llamadas GL
     // en cada malla. applyBaseState lo vuelve a fijar.
     int descarteCaras_ = -1;

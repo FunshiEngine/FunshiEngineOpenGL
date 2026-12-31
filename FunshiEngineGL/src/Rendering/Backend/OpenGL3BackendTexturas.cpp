@@ -278,12 +278,16 @@ Handle OpenGL3Backend::createProgram(const char* vertexSource,
 }
 
 void OpenGL3Backend::destroyProgram(Handle program) {
-    if (program != kInvalidHandle && GLFuncs::pfnDeleteProgram)
+    if (program != kInvalidHandle && GLFuncs::pfnDeleteProgram) {
         GLFuncs::pfnDeleteProgram(static_cast<GLuint>(program));
+        // GL puede reutilizar el nombre para un programa nuevo.
+        cache_.programaBorrado(static_cast<std::uint32_t>(program));
+    }
 }
 
 void OpenGL3Backend::useProgram(Handle program) {
-    if (GLFuncs::pfnUseProgram)
+    if (GLFuncs::pfnUseProgram &&
+        cache_.programa(static_cast<std::uint32_t>(program)))
         GLFuncs::pfnUseProgram(static_cast<GLuint>(program));
 }
 
