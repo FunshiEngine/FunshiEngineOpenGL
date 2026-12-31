@@ -24,6 +24,7 @@
 #include "SceneSerializationTestsDetalle.h"
 #include "../FunshiEngineGL/src/Behaviour/ScriptRuntime.h"
 #include "../FunshiEngineGL/src/GUI/Estado/StatusBarInterface.h"
+#include "../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.h"
 #include "../FunshiEngineGL/src/GUI/SceneGUI/SceneObjectTree.h"
 #include "../FunshiEngineGL/src/GUI/Tema/Escala.h"
 #include "../FunshiEngineGL/src/GUI/Widgets/Widgets.h"
@@ -131,6 +132,10 @@ void jerarquiaConMuchasFilas() {
     }
     CHECK(nombresDe(arbol.ordenVisible()) == esperado,
           "la jerarquia lista en preorden todas las filas visibles, con sus nodos abiertos");
+    const std::size_t enVentana =
+        static_cast<std::size_t>(kTamanoVentana.y / (Widgets::altoFila() + Ui::px(1.0f))) + 3;
+    CHECK(arbol.filasDibujadas() <= enVentana,
+          "la jerarquia dibuja solo las filas que caen en la ventana");
 
     // Cada fila ocupa su alto mas el espaciado de 1 px: el alto total crece
     // una fila por objeto visible aunque la mayoria quede fuera de la ventana.
@@ -155,6 +160,8 @@ void jerarquiaConMuchasFilas() {
     cuadros.clic(dibujar, scroll, ImVec2(200.0f, 100.0f + paso * 0.5f));
     CHECK(editor.getSelectedObject() == objetos[250],
           "un clic sobre una fila desplazada lejos selecciona ese objeto");
+    CHECK(arbol.filasDibujadas() <= enVentana,
+          "desplazada, la jerarquia dibuja solo las filas de la ventana");
     cuadros.clic(dibujar, 0.0f, ImVec2(200.0f, inicioFilas + 2.0f * paso + paso * 0.5f));
     CHECK(editor.getSelectedObject() == objetos[2],
           "un clic sobre una fila del principio selecciona ese objeto");
@@ -217,6 +224,68 @@ void jerarquiaConMuchasFilas() {
     for (int i = 0; i < 3; ++i) cuadros.cuadro(dibujar, lejos, ImVec2(-1.0f, -1.0f), false);
     CHECK(ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel),
           "el menu contextual sigue abierto con la fila fuera de la ventana");
+}
+
+// Las filas aplanadas: preorden, padre y profundidad de cada fila, nodos
+// abiertos o forzados por el filtro y la fila que se renombra sin sus hijos.
+void filasAplanadasDeLaJerarquia() {
+    SceneRegistry registry;
+    EventBus events;
+    AssetManager assets;
+    EditorController editor(&registry, nullptr, &events, &assets);
+    GameObject* raiz = registry.getRoot();
+    GameObject* a = crearObjetoJerarquia(editor, raiz, "A");
+    GameObject* a1 = crearObjetoJerarquia(editor, a, "A1");
+    GameObject* a11 = crearObjetoJerarquia(editor, a1, "A11");
+    GameObject* a2 = crearObjetoJerarquia(editor, a, "A2");
+    GameObject* b = crearObjetoJerarquia(editor, raiz, "B");
+    GameObject* b1 = crearObjetoJerarquia(editor, b, "B1");
+    const std::unordered_set<const GameObject*> conHijos = {a, a1, b};
+    std::vector<FilaJerarquia> filas;
+
+    auto nombres = [&filas]() {
+        std::vector<std::string> n;
+        for (const FilaJerarquia& f : filas) n.push_back(f.objeto->inputName);
+        return n;
+    };
+
+    aplanarFilasJerarquia(registry.getEntitysTree(), {a->getId(), a1->getId()}, nullptr,
+                          conHijos, nullptr, filas);
+    CHECK((nombres() == std::vector<std::string>{"A", "A1", "A11", "A2", "B"}),
+          "las filas abiertas muestran sus hijos en preorden");
+    CHECK(filas.size() == 5 && filas[0].padre == -1 && filas[1].padre == 0 &&
+              filas[2].padre == 1 && filas[3].padre == 0 && filas[4].padre == -1 &&
+              filas[2].profundidad == 2 && filas[3].profundidad == 1,
+          "cada fila conoce su fila padre y su profundidad");
+    CHECK(filas.size() == 5 && filas[0].tieneHijos && filas[0].abierta && !filas[3].tieneHijos &&
+              filas[4].tieneHijos && !filas[4].abierta && !filas[4].forzarAbierta,
+          "cada fila sabe si tiene hijos y si esta abierta");
+
+    // El que se renombra entra sin sus hijos aunque este abierto.
+    aplanarFilasJerarquia(registry.getEntitysTree(), {a->getId(), a1->getId()}, nullptr,
+                          conHijos, a1, filas);
+    CHECK((nombres() == std::vector<std::string>{"A", "A1", "A2", "B"}) && filas[1].renombrando,
+          "la fila que se renombra no muestra sus hijos");
+
+    // Con filtro: solo los visibles, y los que tienen hijos, abiertos.
+    const std::unordered_set<const GameObject*> visibles = {b, b1};
+    aplanarFilasJerarquia(registry.getEntitysTree(), {}, &visibles, conHijos, nullptr, filas);
+    CHECK((nombres() == std::vector<std::string>{"B", "B1"}) && filas[0].forzarAbierta,
+          "con filtro los padres de las coincidencias quedan abiertos");
+    // La fila que se renombra entra aunque el filtro no la muestre, si su
+    // padre se ve abierto.
+    aplanarFilasJerarquia(registry.getEntitysTree(), {}, &visibles, conHijos, b1, filas);
+    CHECK((nombres() == std::vector<std::string>{"B", "B1"}) && filas[1].renombrando,
+          "con filtro la fila que se renombra sigue en su lugar");
+    const std::unordered_set<const GameObject*> soloB = {b};
+    aplanarFilasJerarquia(registry.getEntitysTree(), {}, &soloB, conHijos, b1, filas);
+    CHECK((nombres() == std::vector<std::string>{"B", "B1"}) && filas[1].renombrando,
+          "la fila que se renombra entra aunque el filtro no la incluya");
+    aplanarFilasJerarquia(registry.getEntitysTree(), {}, &soloB, conHijos, a2, filas);
+    CHECK((nombres() == std::vector<std::string>{"B"}),
+          "la fila que se renombra no entra si su padre no se ve");
+    aplanarFilasJerarquia(nullptr, {}, nullptr, conHijos, nullptr, filas);
+    CHECK(filas.empty(), "sin arbol no hay filas");
 }
 
 void consolaConMuchasLineas() {
@@ -311,6 +380,7 @@ void consolaConMuchasLineas() {
 }  // namespace
 
 void listasLargasDelEditor() {
+    filasAplanadasDeLaJerarquia();
     jerarquiaConMuchasFilas();
     consolaConMuchasLineas();
 }

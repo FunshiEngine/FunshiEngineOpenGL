@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "../../Herramientas/TreeGUI/TreeGUI.h"
+#include "FilasJerarquia.h"
 #include "MenuCrearInterfaz.h"
 #include "../../Objetos/ObjetoHandle.h"
 
@@ -82,6 +83,9 @@ public:
     const std::vector<GameObject*>& ordenVisible() const noexcept {
         return ordenVisible_;
     }
+    // Filas de objetos que dibujo el ultimo draw(): las que caen en la
+    // ventana mas la que se renombra, la del menu abierto y la arrastrada.
+    std::size_t filasDibujadas() const noexcept { return filasDibujadas_; }
     void fijarNodosAbiertos(const std::set<int>& ids) {
         openNodeIds_ = ids;
         sincronizarAperturaImGui_ = true;
@@ -89,6 +93,8 @@ public:
 
 private:
     TreeIG::RowResult drawRow(GameObject* object, bool wasOpen);
+    void dibujarFilas();
+    void dibujarFila(std::size_t indice);
     // Fila de la escena (la raiz): la selecciona para ver sus propiedades y
     // ofrece vaciarla. Tambien recibe objetos para llevarlos a la raiz.
     void dibujarFilaEscena();
@@ -141,6 +147,14 @@ private:
     bool seleccionConAltPendiente_ = false;
     std::function<const MapaAtajosEditor*()> proveedorAtajos_;
     std::vector<GameObject*> ordenVisible_;
+    // Filas del cuadro en preorden (se reutiliza entre cuadros) y ancestros
+    // de la fila que se dibuja.
+    std::vector<FilaJerarquia> filas_;
+    std::vector<int> ancestros_;
+    std::size_t filasDibujadas_ = 0;
+    // Objeto con su menu contextual abierto en el ultimo cuadro (solo se
+    // compara la direccion, nunca se desreferencia).
+    const GameObject* objetoMenuAbierto_ = nullptr;
     // Operaciones diferidas: esperan al final del recorrido para mutar el
     // arbol con seguridad.
     std::vector<GameObject*> objetosAEliminar_;

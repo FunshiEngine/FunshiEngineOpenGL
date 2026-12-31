@@ -22,6 +22,7 @@
 #include "../Tema/Escala.h"
 #include "../Widgets/Widgets.h"
 #include "../Widgets/Busqueda.h"
+#include "FilasJerarquia.h"
 #include "IconoObjeto.h"
 #include "../../Herramientas/IconosGUI/CatalogoIconos.h"
 
@@ -201,17 +202,14 @@ void SceneObjectTree::draw() {
     // Filas compactas con sangria de 16 px por nivel, como en el Inspector.
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
                         ImVec2(ImGui::GetStyle().ItemSpacing.x, Ui::px(1.0f)));
-    // El recorrido generico gestiona PushID, colapso y recursion.
-    // Los nodos abiertos se guardan por ID estable del GameObject: el arbol
-    // no se colapsa al restaurar el snapshot de la simulacion.
-    TreeIG::drawTreeKeyed(
-        tree, tree->rootOfTree(), openNodeIds_,
-        [this](GameObject* element, bool wasOpen) {
-            return drawRow(element, wasOpen);
-        },
-        [](GameObject* element) -> int {
-            return element ? element->getId() : -1;
-        });
+    // Las filas visibles se deciden antes de dibujar (preorden, nodos
+    // abiertos por ID estable del GameObject, filtro y renombrado) y solo se
+    // dibujan las que caen en la ventana.
+    aplanarFilasJerarquia(tree, openNodeIds_, filtro_.empty() ? nullptr : &visibles_, conHijos_,
+                          renombrando, filas_);
+    for (const FilaJerarquia& fila : filas_)
+        if (!fila.renombrando) ordenVisible_.push_back(fila.objeto);
+    dibujarFilas();
     sincronizarAperturaImGui_ = false;
     ImGui::PopStyleVar();
     if (objetoSeleccionPendiente) {
@@ -365,6 +363,85 @@ void SceneObjectTree::dibujarFilaEscena() {
     ImGui::Separator();
 }
 
+// Dibuja las filas aplanadas con ImGuiListClipper. Las filas miden lo mismo
+// salvo la que se renombra (su campo de texto es mas alto): esa se dibuja
+// aparte, siempre, entre el tramo de arriba y el de abajo. La fila con el menu
+// contextual abierto en el cuadro anterior y la que se esta arrastrando se
+// dibujan aunque queden fuera de la ventana, para que el menu y el arrastre
+// sigan vivos.
+void SceneObjectTree::dibujarFilas() {
+    filasDibujadas_ = 0;
+    const int cantidad = static_cast<int>(filas_.size());
+    GameObject* arrastrado = nullptr;
+    if (const ImGuiPayload* payload = ImGui::GetDragDropPayload()) {
+        if (payload->IsDataType("ENTITY_NODE") && payload->Data &&
+            payload->DataSize == static_cast<int>(sizeof(GameObject*)))
+            std::memcpy(&arrastrado, payload->Data, sizeof(arrastrado));
+    }
+    const GameObject* conMenu = objetoMenuAbierto_;
+    objetoMenuAbierto_ = nullptr;
+    int filaRenombre = -1;
+    int filaMenu = -1;
+    int filaArrastre = -1;
+    for (int i = 0; i < cantidad; ++i) {
+        const GameObject* objeto = filas_[static_cast<std::size_t>(i)].objeto;
+        if (filas_[static_cast<std::size_t>(i)].renombrando) filaRenombre = i;
+        if (conMenu && objeto == conMenu) filaMenu = i;
+        if (arrastrado && objeto == arrastrado) filaArrastre = i;
+    }
+
+    auto dibujarTramo = [&](int desde, int hasta) {
+        if (desde >= hasta) return;
+        ImGuiListClipper recorte;
+        recorte.Begin(hasta - desde);
+        if (filaMenu >= desde && filaMenu < hasta) recorte.IncludeItemByIndex(filaMenu - desde);
+        if (filaArrastre >= desde && filaArrastre < hasta)
+            recorte.IncludeItemByIndex(filaArrastre - desde);
+        while (recorte.Step()) {
+            for (int i = recorte.DisplayStart; i < recorte.DisplayEnd; ++i)
+                dibujarFila(static_cast<std::size_t>(desde + i));
+        }
+    };
+    if (filaRenombre >= 0) {
+        dibujarTramo(0, filaRenombre);
+        dibujarFila(static_cast<std::size_t>(filaRenombre));
+        dibujarTramo(filaRenombre + 1, cantidad);
+    } else {
+        dibujarTramo(0, cantidad);
+    }
+}
+
+// Una fila con la misma pila de IDs y la misma sangria que tendria dentro de
+// los TreeNode abiertos de sus ancestros: por cada ancestro, su id, el id de
+// su TreeNode ("##fila") y un nivel de sangria.
+void SceneObjectTree::dibujarFila(std::size_t indice) {
+    const FilaJerarquia& fila = filas_[indice];
+    ancestros_.clear();
+    for (int a = fila.padre; a >= 0; a = filas_[static_cast<std::size_t>(a)].padre)
+        ancestros_.push_back(a);
+    for (auto it = ancestros_.rbegin(); it != ancestros_.rend(); ++it) {
+        ImGui::PushID(filas_[static_cast<std::size_t>(*it)].objeto->getId());
+        ImGui::PushID("##fila");
+        ImGui::Indent();
+    }
+    const int id = fila.objeto->getId();
+    ImGui::PushID(id);
+    const TreeIG::RowResult resultado = drawRow(fila.objeto, fila.abierta);
+    if (resultado.toggled) {
+        if (fila.abierta)
+            openNodeIds_.erase(id);
+        else
+            openNodeIds_.insert(id);
+    }
+    ImGui::PopID();
+    for (std::size_t i = 0; i < ancestros_.size(); ++i) {
+        ImGui::Unindent();
+        ImGui::PopID();
+        ImGui::PopID();
+    }
+    ++filasDibujadas_;
+}
+
 TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
     if (!object) return {};
 
@@ -391,9 +468,8 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
         return {};
     }
 
+    // La fila ya paso el filtro al aplanar las filas visibles.
     const bool filtrando = !filtro_.empty();
-    if (filtrando && visibles_.count(object) == 0) return {};
-    ordenVisible_.push_back(object);
 
     // Fila propia: fondo de seleccion, flecha del TreeNode e icono chico con
     // el nombre. El TreeNode sigue siendo el item (clic, flecha, arrastre y
@@ -409,9 +485,11 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
                         ImGui::IsMouseHoveringRect(minimo, maximo);
     Widgets::fondoFila(minimo, maximo, selected, encima);
 
+    // Sin TreePush: la sangria y los IDs de los hijos los pone dibujarFila.
     ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_OpenOnArrow |
                                    ImGuiTreeNodeFlags_SpanAvailWidth |
-                                   ImGuiTreeNodeFlags_FramePadding;
+                                   ImGuiTreeNodeFlags_FramePadding |
+                                   ImGuiTreeNodeFlags_NoTreePushOnOpen;
     if (!tieneHijos) nodeFlags |= ImGuiTreeNodeFlags_Leaf;
     // Con el buscador escrito, los padres de lo encontrado quedan abiertos.
     const bool forzarAbierto = filtrando && tieneHijos;
@@ -462,6 +540,7 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
     // Desanidar a raiz, Crear Prefab, Eliminar.
     Widgets::comenzarEstiloMenus();
     if (ImGui::BeginPopupContextItem("MenuObjeto")) {
+        objetoMenuAbierto_ = object;
         ImGui::TextDisabled("%s", etiqueta.c_str());
         ImGui::Separator();
         if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::NuevoObjetoSimple).c_str())) {
