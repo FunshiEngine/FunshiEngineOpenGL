@@ -67,6 +67,8 @@ Objeto de juego de la escena: una `Entity` con componentes y jerarquía de hijos
 | `virtual void update(float deltaTime)` | Si el objeto está activo en la jerarquía, sincroniza el `RigidBody` desde la física y recorre los componentes llamando a `actualizar` en los scripts y a `onUpdate` en todos. |
 | `bool saveEntity(std::string filename) override` | Serializa el objeto en el archivo `ObjectN<id>.db` dentro de la carpeta `filename`. Devuelve `false` si no se pudo abrir o escribir. |
 | `bool loadEntity(std::string filename) override` | Lee el objeto desde el archivo `ObjectN<id>.db` de la carpeta `filename`. Devuelve `false` si el archivo no se pudo abrir. |
+| `bool saveEntity(std::ostream & salida)` | Escribe en `salida` los mismos bytes que `saveEntity(filename)` deja en `ObjectN<id>.db`. Devuelve `false` si el flujo no está en buen estado al empezar o queda en fallo. |
+| `bool loadEntity(std::istream & entrada)` | Lee el objeto desde `entrada` igual que `loadEntity(filename)` desde su archivo. Devuelve `false` si el flujo no está en buen estado al empezar. |
 
 ### [`Objetos/GameObject.cpp`](../../FunshiEngineGL/src/Objetos/GameObject.cpp)
 

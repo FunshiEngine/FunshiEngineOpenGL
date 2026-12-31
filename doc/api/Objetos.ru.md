@@ -67,6 +67,8 @@
 | `virtual void update(float deltaTime)` | Если объект активен в иерархии, синхронизирует `RigidBody` с физикой и обходит компоненты, вызывая `actualizar` в скриптах и `onUpdate` во всех. |
 | `bool saveEntity(std::string filename) override` | Сериализует объект в файл `ObjectN<id>.db` внутри папки `filename`. Возвращает `false`, если не удалось открыть или записать. |
 | `bool loadEntity(std::string filename) override` | Считывает объект из файла `ObjectN<id>.db` папки `filename`. Возвращает `false`, если файл не удалось открыть. |
+| `bool saveEntity(std::ostream & salida)` | Записывает в `salida` те же байты, что `saveEntity(filename)` оставляет в `ObjectN<id>.db`. Возвращает `false`, если поток не в исправном состоянии в начале или оказывается в состоянии ошибки. |
+| `bool loadEntity(std::istream & entrada)` | Читает объект из `entrada` так же, как `loadEntity(filename)` из его файла. Возвращает `false`, если поток не в исправном состоянии в начале. |
 
 ### [`Objetos/GameObject.cpp`](../../FunshiEngineGL/src/Objetos/GameObject.cpp)
 

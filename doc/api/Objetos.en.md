@@ -67,6 +67,8 @@ Scene game object: an `Entity` with components and a hierarchy of children to wh
 | `virtual void update(float deltaTime)` | If the object is active in the hierarchy, synchronizes the `RigidBody` from physics and iterates over the components, calling `actualizar` on the scripts and `onUpdate` on all of them. |
 | `bool saveEntity(std::string filename) override` | Serializes the object to the file `ObjectN<id>.db` within the `filename` folder. Returns `false` if it could not be opened or written. |
 | `bool loadEntity(std::string filename) override` | Reads the object from the file `ObjectN<id>.db` in the `filename` folder. Returns `false` if the file could not be opened. |
+| `bool saveEntity(std::ostream & salida)` | Writes to `salida` the same bytes that `saveEntity(filename)` leaves in `ObjectN<id>.db`. Returns `false` if the stream is not in a good state at the start or ends up failed. |
+| `bool loadEntity(std::istream & entrada)` | Reads the object from `entrada` just like `loadEntity(filename)` from its file. Returns `false` if the stream is not in a good state at the start. |
 
 ### [`Objetos/GameObject.cpp`](../../FunshiEngineGL/src/Objetos/GameObject.cpp)
 
