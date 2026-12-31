@@ -321,6 +321,38 @@ std::vector<Medida> medirEscenario(const Opciones& opciones, int cantidad, int p
                      datosLuces.size(), escena.luces);
         valido = false;
     }
+    // Las mismas pasadas sobre la vista de luces del registro: solo visitan
+    // los objetos con Light.
+    medidas.push_back(medir("buscar luces (vista por tipo)", "us", reps, pc, [&] {
+        for (int p = 0; p < pc; ++p) {
+            float suma = 0.f;
+            for (const ParComponente& par : escena.registro.vistaComponentes<Light>()) {
+                if (par.objeto->estaActivoEnJerarquia())
+                    suma += par.objeto->getComponent<Transform>()->getTranslatef()[0];
+            }
+            sumidero += static_cast<std::uintptr_t>(suma);
+        }
+    }));
+    medidas.push_back(medir("LightSystem::collectLights (registro)", "us", reps, pc, [&] {
+        for (int p = 0; p < pc; ++p) {
+            sistemaLuces.collectLights(escena.registro, datosLuces, &duenosLuces);
+            sumidero += datosLuces.size();
+        }
+    }));
+    // Reconstruir la vista de luces: cada repeticion agrega y quita un
+    // componente de un objeto registrado (lo que invalida las vistas).
+    medidas.push_back(medir("alta y baja de componente + vista de luces", "us", reps, pc, [&] {
+        for (int p = 0; p < pc; ++p) {
+            objs.front()->addComponent(std::make_unique<SocketHueso>());
+            objs.front()->deleteComponent(objs.front()->getComponent<SocketHueso>());
+            sumidero += escena.registro.vistaComponentes<Light>().size();
+        }
+    }));
+    if (static_cast<int>(datosLuces.size()) != escena.luces) {
+        std::fprintf(stderr, "collectLights devolvio %zu luces y la escena tiene %d\n",
+                     datosLuces.size(), escena.luces);
+        valido = false;
+    }
 
     // Refresco de la vista plana: solo reconstruye tras una mutacion. Cada
     // repeticion agrega un objeto en modo lote (marca la vista sin
