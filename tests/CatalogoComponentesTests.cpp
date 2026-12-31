@@ -388,14 +388,24 @@ void unicidadComponentesYColliders() {
     }
 
     auto obj = GameObjectFactory::createSimpleObject(nullptr);
-    obj->addComponent(ComponentFactory::create("Tilemap", *obj));
+    CHECK(obj->addComponent(ComponentFactory::create("Tilemap", *obj)),
+          "Entity::addComponent devuelve true al agregar el primer Tilemap");
     CHECK(!cat.puedeAgregar(*obj, "Tilemap"), "no permite agregar un segundo Tilemap");
-    obj->addComponent(ComponentFactory::create("Tilemap", *obj));
+    CHECK(!obj->addComponent(ComponentFactory::create("Tilemap", *obj)),
+          "Entity::addComponent devuelve false al rechazar el segundo Tilemap");
     CHECK(contar(*obj, "Tilemap") == 1, "Entity::addComponent rechaza el segundo Tilemap");
+    CHECK(!obj->addComponent(std::unique_ptr<Component>()),
+          "Entity::addComponent devuelve false con un componente nulo");
+    Component* tilemapPropio = obj->getComponentByName("Tilemap");
+    CHECK(tilemapPropio && !obj->addComponent(tilemapPropio) &&
+              obj->getComponentByName("Tilemap") == tilemapPropio &&
+              contar(*obj, "Tilemap") == 1,
+          "Entity::addComponent con un puntero que ya tiene no lo toca");
 
     // Multiples Script e interfaces si estan permitidos.
     obj->addComponent(ComponentFactory::create("Script", *obj));
-    obj->addComponent(ComponentFactory::create("Script", *obj));
+    CHECK(obj->addComponent(ComponentFactory::create("Script", *obj)),
+          "Entity::addComponent devuelve true con un segundo Script");
     CHECK(contar(*obj, "Script") == 2, "un objeto admite multiples Script");
 
     obj->addComponent(ComponentFactory::create("InterfaceComponent", *obj));
@@ -416,7 +426,8 @@ void unicidadComponentesYColliders() {
           "no permite agregar EsfereCollider si ya existe CubeCollider");
     CHECK(!cat.puedeAgregar(*obj, "TilemapCollider"),
           "no permite agregar TilemapCollider si ya existe CubeCollider");
-    obj->addComponent(ComponentFactory::create("EsfereCollider", *obj));
+    CHECK(!obj->addComponent(ComponentFactory::create("EsfereCollider", *obj)),
+          "Entity::addComponent devuelve false al rechazar un segundo Collider");
     CHECK(contar(*obj, "CubeCollider") == 1 && contar(*obj, "EsfereCollider") == 0,
           "Entity::addComponent rechaza un segundo Collider de otro tipo");
 

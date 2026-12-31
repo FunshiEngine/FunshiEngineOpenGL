@@ -412,8 +412,7 @@ void Entity::deserializeEntityComponents(GameObject& owner) {
                 component->loadComponent(file);
             }
             Component* crudo = component.get();
-            addComponent(std::move(component));
-            if (components->isElement(crudo)) cargados.push_back(crudo);
+            if (addComponent(std::move(component))) cargados.push_back(crudo);
             if (formatoV2 && posInicio != std::streampos(-1)) {
                 file->clear();
                 file->seekg(posInicio +

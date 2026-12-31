@@ -82,15 +82,20 @@ void Entity::setParentEntity(Entity* parent) {
     }
 }
 
-void Entity::addComponent(Component* component) {
-    addComponent(std::unique_ptr<Component>(component));
+bool Entity::addComponent(Component* component) {
+    // Un puntero crudo puede ser uno que la entidad ya tiene: se deja como
+    // esta en lugar de tomar una segunda posesion.
+    if (component && components->isElement(component)) return false;
+    return addComponent(std::unique_ptr<Component>(component));
 }
 
-void Entity::addComponent(
+bool Entity::addComponent(
     std::unique_ptr<Component> component)
 {
-    if (!component || components->isElement(component.get()))
-        return;
+    // Un componente que llega en un unique_ptr no puede estar ya en la lista
+    // (la entidad es duena de los suyos): no hace falta buscarlo.
+    if (!component)
+        return false;
 
     // Solo Script, InterfaceComponent e InterfazGrafica admiten multiples
     // instancias por objeto. Los derivados de Collider son mutuamente
@@ -103,9 +108,9 @@ void Entity::addComponent(
         (desc && desc->esCollider) ||
         dynamic_cast<Collider*>(component.get()) != nullptr;
     if (esCollider) {
-        if (getComponent<Collider>() != nullptr) return;
+        if (getComponent<Collider>() != nullptr) return false;
     } else if (!desc || !desc->permiteMultiples) {
-        if (hasComponent(desc ? desc->nombre : tipo)) return;
+        if (hasComponent(desc ? desc->nombre : tipo)) return false;
     }
 
     Component* rawComponent = component.get();
@@ -116,6 +121,7 @@ void Entity::addComponent(
 
     components->addLast(rawComponent);
     if (dynamic_cast<SocketHueso*>(rawComponent)) ++socketsHueso_;
+    return true;
 }
 
 void Entity::deleteComponent(Component* component) {

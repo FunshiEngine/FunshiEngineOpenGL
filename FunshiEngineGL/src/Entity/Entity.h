@@ -92,9 +92,10 @@ public:
     Entity* getParentEntity() const { return parentEntity; }
     const std::vector<Entity*>& getChildEntities() const { return childEntities; }
 
-    // Componentes: la entidad es duena de los suyos.
-    void addComponent(Component* component);
-    void addComponent(std::unique_ptr<Component> component);
+    // Componentes: la entidad es duena de los suyos. addComponent devuelve
+    // true si el componente quedo agregado y false si se rechazo.
+    bool addComponent(Component* component);
+    bool addComponent(std::unique_ptr<Component> component);
     void deleteComponent(Component* component);
     std::unique_ptr<Component> extractComponent(Component* component);
     Component* getComponentByName(const std::string& typeName);
