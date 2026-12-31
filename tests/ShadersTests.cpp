@@ -31,10 +31,28 @@
 // El backend es falso (no-op): sin pila grafica ni driver.
 
 #include "ShadersTestsDetalle.h"
+
+#include <cstdlib>
+#include <new>
 #include "../FunshiEngineGL/src/Rendering/Shaders/AdaptadorGlslEs3.h"
 
 int total = 0;
 int fallos = 0;
+
+// Reservas de memoria del proceso mientras contarReservas esta prendido: la
+// busqueda de un uniform ya resuelto no tiene que reservar nada.
+namespace {
+bool contarReservas = false;
+long reservas = 0;
+}  // namespace
+
+void* operator new(std::size_t bytes) {
+    if (contarReservas) ++reservas;
+    if (void* p = std::malloc(bytes ? bytes : 1)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 // --- Preprocesador de includes ------------------------------------------------
 
@@ -435,6 +453,22 @@ void testBusquedaUniforms() {
     d.setInt("uA", 4);
     CHECK(backend.consultasLocation == 6,
           "asignar por movimiento descarta lo resuelto y se vuelve a consultar");
+
+    // Un nombre ya resuelto, largo o corto, se busca sin reservar memoria (sin
+    // armar un std::string temporal).
+    d.setVec3("uLightWorldPos[12]", glm::vec3(0.0f));
+    d.setFloat("uNoExiste", 0.0f);
+    reservas = 0;
+    contarReservas = true;
+    for (int i = 0; i < 100; ++i) {
+        d.setVec3("uLightWorldPos[12]", glm::vec3(static_cast<float>(i)));
+        d.setFloat("uNoExiste", static_cast<float>(i));
+        d.setInt("uA", i);
+    }
+    contarReservas = false;
+    std::cout << "  [uniforms] reservas de memoria en 300 busquedas resueltas: " << reservas
+              << std::endl;
+    CHECK(reservas == 0, "buscar un uniform ya resuelto no reserva memoria");
 }
 
 int main() {
