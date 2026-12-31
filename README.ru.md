@@ -115,6 +115,7 @@ cd FunshiEngineGL/build && ctest --output-on-failure -j$(nproc)
 
 ## Документация
 
+- [doc/api/README.ru.md](doc/api/README.ru.md) – Справочник API: каждый класс, struct, enum и функция из `FunshiEngineGL/src/`, по модулям
 - [doc/uml/ArquitecturaUML.ru.md](doc/uml/ArquitecturaUML.ru.md) – Слоистая архитектура, карта модулей, зависимости и шаблоны проектирования
 - [doc/uml/DiagramaClases.ru.md](doc/uml/DiagramaClases.ru.md) – UML-диаграммы классов всех подсистем
 - [doc/uml/FlujoArranqueYBucle.ru.md](doc/uml/FlujoArranqueYBucle.ru.md) – Запуск, покадровый цикл, конечный автомат, ввод, GUI/MVP, локализация и команды
