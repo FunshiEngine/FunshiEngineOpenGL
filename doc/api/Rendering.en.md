@@ -716,23 +716,29 @@ CPU depth pyramid for Hi-Z occlusion: half-size levels where each pixel stores t
 
 #### `class RenderTarget`
 
-RAII wrapper of a backend render-to-texture target (an FBO in OpenGL) with color and depth textures. It is used by the camera previews, the highlight and the Hi-Z occlusion.
+RAII wrapper of a backend render-to-texture target (an FBO in OpenGL) with color and depth textures. It is used by the camera previews, the highlight and the Hi-Z occlusion. The size in use matches the texture size except with `resizeReservando`, which leaves the textures larger and draws into the sub-rectangle (0, 0, width, height); the scene panel uses it during the viewport transition.
 
 | Function | Description |
 |---|---|
-| `void destroy()` | Destroys the target in the backend if it exists and leaves the handles invalid and the size at 0. |
+| `void destroy()` | Destroys the target in the backend if it exists and leaves the handles invalid and both the size in use and the texture size at 0. |
+| `void crear(int anchoTexturas,int altoTexturas)` | Destroys the current target, creates one with textures of `anchoTexturas` by `altoTexturas` and takes its color and depth textures; if creation fails it stays empty. |
 | `explicit RenderTarget(Rendering::Backend::IRenderBackend & backend)` | Constructs an empty target associated with the backend with which it will create its resources. |
 | `~RenderTarget()` | Destructor: destroys the target in the backend. |
 | `RenderTarget(const RenderTarget &) = delete` | Deleted copy constructor: `RenderTarget` cannot be copied. |
 | `RenderTarget & operator =(const RenderTarget &) = delete` | Deleted copy assignment operator: `RenderTarget` cannot be copied. |
-| `void resize(int w,int h)` | Recreates the target with the given size and obtains its color and depth textures. Does nothing if the size is not positive or has not changed; if creation fails it is left empty. |
+| `void resize(int w,int h)` | Leaves the target with textures of exactly the given size and gets its color and depth textures: it recreates it if the size in use or the texture size differs. Does nothing if the size is not positive or already exactly that; if creation fails it stays empty. |
+| `void resizeReservando(int w,int h,int reservaAncho,int reservaAlto)` | Sets the size in use to `w` by `h` without recreating the target while its textures are large enough; otherwise it recreates them with `max(w, reservaAncho)` by `max(h, reservaAlto)`. Drawing goes to the rectangle (0, 0, `w`, `h`) and it is shown with the UVs from `getUvMaxU` and `getUvMaxV`. Does nothing if the size is not positive; if creation fails it stays empty. |
 | `void bind()` | Binds the target as the draw framebuffer if it exists. |
 | `void unbind()` | Binds the window's default framebuffer again. |
 | `Rendering::Backend::Handle getTargetHandle() const` | Returns the handle of the target in the backend. |
 | `Rendering::Backend::Handle getColorTexture() const` | Returns the color texture handle. |
 | `Rendering::Backend::Handle getDepthTexture() const` | Returns the depth texture handle, or `kInvalidHandle` if the backend does not expose it. |
-| `int getWidth() const` | Returns the current width in pixels. |
-| `int getHeight() const` | Returns the current height in pixels. |
+| `int getWidth() const` | Returns the width in use in pixels. |
+| `int getHeight() const` | Returns the height in use in pixels. |
+| `int getAllocatedWidth() const` | Returns the texture width in pixels; it matches the width in use except with `resizeReservando`. |
+| `int getAllocatedHeight() const` | Returns the texture height in pixels; it matches the height in use except with `resizeReservando`. |
+| `float getUvMaxU() const` | Returns the U coordinate where the width in use ends (the width in use divided by the texture width), or 1 if there are no textures. |
+| `float getUvMaxV() const` | Returns the V coordinate where the height in use ends (the height in use divided by the texture height), or 1 if there are no textures. |
 
 ### [`Rendering/Escena/ResaltadoSeleccion.h`](../../FunshiEngineGL/src/Rendering/Escena/ResaltadoSeleccion.h)
 
@@ -774,7 +780,7 @@ Scene render pass that consumes the `GameObject` instances only as data through 
 | `void setResolvedorMateriales(IResolutorMateriales * resolvedor)` | Injects into the `MeshRenderer` the resolver that decides the material of each region of a mesh. |
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | Stores the shader manager and distributes it to the effects pass, the `MeshRenderer`, the impostors, the global line renderer and the sprite, tilemap, terrain, particle and 3D canvas renderers. |
 | `Rendering::TerrenoRenderer & getTerrenoRenderer()` | Returns the internal `TerrenoRenderer`, which the brush tool uses to upload the modified area and draw the brush ring. |
-| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Renders the frame from the active camera: prepares the shadows, draws the previews, gathers the highlight and resolves the screen effects, and then draws the main pass to the panel target or to the window, going through its own target when there are effects, highlight or occlusion. |
+| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Renders the frame from the active camera: prepares the shadows, draws the previews, gathers the highlight and resolves the screen effects, and then draws the main pass to the panel target or to the window, going through its own target when there are effects, highlight or occlusion. If the context carries a reservation for the panel target, it reserves it with `resizeReservando` and draws into the sub-rectangle of the requested size. |
 | `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Returns the render targets of the camera previews generated in the last frame; empty when the frame has no editor interface. |
 | `const std::vector<GameObject * > & viewportObjects() const` | Returns the camera objects that generated each preview, in the same order as `viewportTargets()`. |
 | `void limpiarCachesEscena()` | Releases the GPU caches tied to the current scene (static batches, impostors, tilemap and `MeshRenderer` meshes, particles, canvases and terrains) without discarding shared shaders or textures. |

@@ -8,9 +8,19 @@ Cada archivo de `FunshiEngineGL/src/` aparece con sus clases, structs, uniones y
 
 ## [`EngineTime.h`](../../FunshiEngineGL/src/EngineTime.h)
 
+### `struct RelojCuadros`
+
+Cálculo del reloj por cuadro a partir de instantes en segundos, separado del reloj del sistema para poder probarlo con instantes elegidos. Guarda en `double` el instante del último cuadro y el comienzo de la ventana de FPS, para que el delta conserve la resolución en sesiones largas, y entrega el delta y los FPS en `float`.
+
+| Función | Descripción |
+|---|---|
+| `void iniciar(double ahora)` | Toma `ahora` como último cuadro y comienzo de la ventana de FPS, y pone a cero el contador de cuadros y los FPS. |
+| `void avanzar(double ahora)` | Avanza un cuadro: el delta es `ahora` menos el último cuadro y, cuando la ventana de FPS dura al menos un segundo, recalcula los FPS como cuadros divididos por su duración y la reinicia. |
+| `double restante(int fpsObjetivo,double ahora) const` | Devuelve los segundos que faltan en `ahora` para completar un cuadro de duración `1/fpsObjetivo` contado desde el último cuadro; es negativo si ya pasó. |
+
 ### `class Time`
 
-Reloj global del motor con estado estático: mide el tiempo entre frames, calcula los FPS promediados por segundo y limita la tasa de frames durmiendo el hilo. Lo usa el bucle principal del editor y del juego exportado.
+Reloj global del motor con estado estático: mide el tiempo entre frames, calcula los FPS promediados por segundo y limita la tasa de frames durmiendo el hilo. Lo usa el bucle principal del editor y del juego exportado. El estado vive en un `RelojCuadros` estático.
 
 | Función | Descripción |
 |---|---|

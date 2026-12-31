@@ -716,23 +716,29 @@ Hi-Z オクルージョン用の CPU 上の深度ピラミッド。半分のサ�
 
 #### `class RenderTarget`
 
-カラーと深度のテクスチャを持つ、バックエンドのテクスチャへのレンダー先（OpenGL では FBO）の RAII ラッパー。カメラのプレビュー、ハイライト、Hi-Z オクルージョンが使用する。
+カラーと深度のテクスチャを持つ、バックエンドのテクスチャへのレンダー先（OpenGL では FBO）の RAII ラッパー。カメラのプレビュー、ハイライト、Hi-Z オクルージョンが使用する。使用中のサイズはテクスチャのサイズと同じだが、`resizeReservando` ではテクスチャを大きいまま残し、部分矩形 (0, 0, 幅, 高さ) に描画する。シーンパネルがビューポートの遷移中にこれを使う。
 
 | 関数 | 説明 |
 |---|---|
-| `void destroy()` | バックエンドにターゲットがあれば破棄し、ハンドルを無効にしてサイズを 0 にする。 |
+| `void destroy()` | バックエンドにターゲットがあれば破棄し、ハンドルを無効にして、使用中のサイズとテクスチャのサイズを 0 にする。 |
+| `void crear(int anchoTexturas,int altoTexturas)` | 現在のターゲットを破棄し、`anchoTexturas` × `altoTexturas` のテクスチャで新しいターゲットを作って、そのカラーと深度のテクスチャを取得する。作成に失敗すると空のままになる。 |
 | `explicit RenderTarget(Rendering::Backend::IRenderBackend & backend)` | リソースの作成に使うバックエンドに関連付けられた空の描画先を構築する。 |
 | `~RenderTarget()` | デストラクター。バックエンドで描画先を破棄する。 |
 | `RenderTarget(const RenderTarget &) = delete` | 削除されたコピーコンストラクタ。`RenderTarget` はコピーできない。 |
 | `RenderTarget & operator =(const RenderTarget &) = delete` | 削除されたコピー代入演算子。`RenderTarget` はコピーできない。 |
-| `void resize(int w,int h)` | 指定サイズで描画先を再作成し、そのカラーテクスチャと深度テクスチャを取得する。サイズが正でない場合や変わっていない場合は何もしない。作成に失敗した場合は空のままになる。 |
+| `void resize(int w,int h)` | ターゲットのテクスチャを指定したサイズちょうどにし、カラーと深度のテクスチャを取得する。使用中のサイズかテクスチャのサイズが異なれば作り直す。サイズが正でないか、既にそのサイズちょうどなら何もしない。作成に失敗すると空のままになる。 |
+| `void resizeReservando(int w,int h,int reservaAncho,int reservaAlto)` | テクスチャが足りる間はターゲットを作り直さずに、使用中のサイズを `w` × `h` にする。足りなければ `max(w, reservaAncho)` × `max(h, reservaAlto)` で作り直す。描画は矩形 (0, 0, `w`, `h`) に行い、表示には `getUvMaxU` と `getUvMaxV` の UV を使う。サイズが正でなければ何もしない。作成に失敗すると空のままになる。 |
 | `void bind()` | 描画先が存在すれば、それを描画用のフレームバッファとしてバインドする。 |
 | `void unbind()` | ウィンドウのデフォルトの framebuffer を再バインドする。 |
 | `Rendering::Backend::Handle getTargetHandle() const` | バックエンドにおける描画先のハンドルを返す。 |
 | `Rendering::Backend::Handle getColorTexture() const` | カラーテクスチャのハンドルを返す。 |
 | `Rendering::Backend::Handle getDepthTexture() const` | 深度テクスチャのハンドルを返す。バックエンドがそれを公開していない場合は `kInvalidHandle` を返す。 |
-| `int getWidth() const` | 現在の幅をピクセル単位で返す。 |
-| `int getHeight() const` | 現在の高さをピクセル単位で返す。 |
+| `int getWidth() const` | 使用中の幅をピクセル単位で返す。 |
+| `int getHeight() const` | 使用中の高さをピクセル単位で返す。 |
+| `int getAllocatedWidth() const` | テクスチャの幅をピクセル単位で返す。`resizeReservando` の場合を除き、使用中の幅と同じ。 |
+| `int getAllocatedHeight() const` | テクスチャの高さをピクセル単位で返す。`resizeReservando` の場合を除き、使用中の高さと同じ。 |
+| `float getUvMaxU() const` | 使用中の幅が終わる U 座標（使用中の幅÷テクスチャの幅）を返す。テクスチャがなければ 1。 |
+| `float getUvMaxV() const` | 使用中の高さが終わる V 座標（使用中の高さ÷テクスチャの高さ）を返す。テクスチャがなければ 1。 |
 
 ### [`Rendering/Escena/ResaltadoSeleccion.h`](../../FunshiEngineGL/src/Rendering/Escena/ResaltadoSeleccion.h)
 
@@ -774,7 +780,7 @@ Hi-Z オクルージョン用の CPU 上の深度ピラミッド。半分のサ�
 | `void setResolvedorMateriales(IResolutorMateriales * resolvedor)` | メッシュの各領域のマテリアルを決定するリゾルバーを `MeshRenderer` に注入する。 |
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | shader マネージャーを保存し、エフェクトパス、`MeshRenderer`、インポスター、グローバルなラインレンダラー、およびスプライト、tilemap、地形、パーティクル、3D canvas の各レンダラーに配布する。 |
 | `Rendering::TerrenoRenderer & getTerrenoRenderer()` | 内部の `TerrenoRenderer` を返す。ブラシツールが、変更された領域のアップロードとブラシのリングの描画に使用する。 |
-| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | アクティブなカメラからフレームをレンダリングする。シャドウを準備し、プレビューを描画し、ハイライトを収集して画面エフェクトを解決したうえで、メインパスをパネルの描画先またはウィンドウに描画する。エフェクト、ハイライト、またはオクルージョンがある場合は独自の描画先を経由する。 |
+| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | アクティブなカメラからフレームをレンダリングする。シャドウを準備し、プレビューを描画し、ハイライトを収集して画面エフェクトを解決したうえで、メインパスをパネルの描画先またはウィンドウに描画する。エフェクト、ハイライト、またはオクルージョンがある場合は独自の描画先を経由する。コンテキストにパネルのターゲット用の予約があれば、`resizeReservando` で予約し、要求されたサイズの部分矩形に描画する。 |
 | `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | 直前のフレームで生成されたカメラプレビューの描画先を返す。フレームにエディタのインターフェースがない場合は空になる。 |
 | `const std::vector<GameObject * > & viewportObjects() const` | 各プレビューを生成したカメラオブジェクトを、`viewportTargets()` と同じ順序で返す。 |
 | `void limpiarCachesEscena()` | 共有の shader やテクスチャは破棄せずに、現在のシーンに紐づく GPU キャッシュ（静的バッチ、インポスター、タイルマップと `MeshRenderer` のメッシュ、パーティクル、Canvas、地形）を解放する。 |

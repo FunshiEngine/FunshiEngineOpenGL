@@ -716,23 +716,29 @@ Pirâmide de profundidade na CPU para oclusão Hi-Z: níveis com metade do taman
 
 #### `class RenderTarget`
 
-Wrapper RAII de um destino de renderização para textura do backend (um FBO no OpenGL) com texturas de cor e profundidade. É usado pelas pré-visualizações de câmera, pelo destaque e pela oclusão Hi-Z.
+Wrapper RAII de um destino de renderização para textura do backend (um FBO no OpenGL) com texturas de cor e profundidade. É usado pelas pré-visualizações de câmera, pelo destaque e pela oclusão Hi-Z. O tamanho em uso coincide com o das texturas, salvo com `resizeReservando`, que deixa as texturas maiores e desenha no sub-retângulo (0, 0, largura, altura); o painel de cena o usa durante a transição de viewport.
 
 | Função | Descrição |
 |---|---|
-| `void destroy()` | Destrói o destino no backend, se existir, e deixa os handles inválidos e o tamanho em 0. |
+| `void destroy()` | Destrói o destino no backend se existir e deixa os handles inválidos e em 0 o tamanho em uso e o das texturas. |
+| `void crear(int anchoTexturas,int altoTexturas)` | Destrói o destino atual, cria um com texturas de `anchoTexturas` por `altoTexturas` e obtém suas texturas de cor e profundidade; se a criação falhar, fica vazio. |
 | `explicit RenderTarget(Rendering::Backend::IRenderBackend & backend)` | Constrói um destino vazio associado ao backend com o qual criará seus recursos. |
 | `~RenderTarget()` | Destrutor: destrói o destino no backend. |
 | `RenderTarget(const RenderTarget &) = delete` | Construtor de cópia excluído: `RenderTarget` não pode ser copiado. |
 | `RenderTarget & operator =(const RenderTarget &) = delete` | Operador de atribuição por cópia excluído: `RenderTarget` não pode ser copiado. |
-| `void resize(int w,int h)` | Recria o destino com o tamanho dado e obtém suas texturas de cor e profundidade. Não faz nada se o tamanho não for positivo ou não tiver mudado; se a criação falhar, fica vazio. |
+| `void resize(int w,int h)` | Deixa o destino com texturas do tamanho exato dado e obtém suas texturas de cor e profundidade: recria-o se o tamanho em uso ou o das texturas for outro. Não faz nada se o tamanho não for positivo ou se já tiver esse tamanho exato; se a criação falhar, fica vazio. |
+| `void resizeReservando(int w,int h,int reservaAncho,int reservaAlto)` | Fixa o tamanho em uso em `w` por `h` sem recriar o destino enquanto suas texturas bastarem; se não bastarem, recria-as com `max(w, reservaAncho)` por `max(h, reservaAlto)`. Desenha-se no retângulo (0, 0, `w`, `h`) e mostra-se com as UV de `getUvMaxU` e `getUvMaxV`. Não faz nada se o tamanho não for positivo; se a criação falhar, fica vazio. |
 | `void bind()` | Vincula o destino como framebuffer de desenho, se existir. |
 | `void unbind()` | Volta a vincular o framebuffer padrão da janela. |
 | `Rendering::Backend::Handle getTargetHandle() const` | Retorna o handle do destino no backend. |
 | `Rendering::Backend::Handle getColorTexture() const` | Retorna o handle da textura de cor. |
 | `Rendering::Backend::Handle getDepthTexture() const` | Retorna o handle da textura de profundidade, ou `kInvalidHandle` se o backend não a expuser. |
-| `int getWidth() const` | Retorna a largura atual em pixels. |
-| `int getHeight() const` | Retorna a altura atual em pixels. |
+| `int getWidth() const` | Retorna a largura em uso em pixels. |
+| `int getHeight() const` | Retorna a altura em uso em pixels. |
+| `int getAllocatedWidth() const` | Retorna a largura das texturas em pixels; coincide com a largura em uso, salvo com `resizeReservando`. |
+| `int getAllocatedHeight() const` | Retorna a altura das texturas em pixels; coincide com a altura em uso, salvo com `resizeReservando`. |
+| `float getUvMaxU() const` | Retorna a coordenada U onde termina a largura em uso (a largura em uso dividida pela das texturas), ou 1 se não houver texturas. |
+| `float getUvMaxV() const` | Retorna a coordenada V onde termina a altura em uso (a altura em uso dividida pela das texturas), ou 1 se não houver texturas. |
 
 ### [`Rendering/Escena/ResaltadoSeleccion.h`](../../FunshiEngineGL/src/Rendering/Escena/ResaltadoSeleccion.h)
 
@@ -774,7 +780,7 @@ Passada de renderização da cena que consome os `GameObject` apenas como dados 
 | `void setResolvedorMateriales(IResolutorMateriales * resolvedor)` | Injeta no `MeshRenderer` o resolvedor que decide o material de cada região de uma malha. |
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | Armazena o gerenciador de shaders e o distribui para a passada de efeitos, o `MeshRenderer`, os impostores, o renderer de linhas global e os renderers de sprites, tilemaps, terrenos, partículas e canvas 3D. |
 | `Rendering::TerrenoRenderer & getTerrenoRenderer()` | Retorna o `TerrenoRenderer` interno, que a ferramenta de pincéis usa para enviar a área modificada e desenhar o anel do pincel. |
-| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Renderiza o frame a partir da câmera ativa: prepara as sombras, desenha as pré-visualizações, coleta o destaque e resolve os efeitos de tela, e em seguida desenha a passada principal no destino do painel ou na janela, passando por um destino próprio quando há efeitos, destaque ou oclusão. |
+| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Renderiza o frame a partir da câmera ativa: prepara as sombras, desenha as pré-visualizações, coleta o destaque e resolve os efeitos de tela, e em seguida desenha a passada principal no destino do painel ou na janela, passando por um destino próprio quando há efeitos, destaque ou oclusão. Se o contexto traz reserva para o destino do painel, reserva-o com `resizeReservando` e desenha no sub-retângulo do tamanho pedido. |
 | `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Retorna os destinos de renderização das pré-visualizações de câmera geradas no último frame; fica vazio quando o frame não tem interface do editor. |
 | `const std::vector<GameObject * > & viewportObjects() const` | Retorna os objetos de câmera que geraram cada pré-visualização, na mesma ordem que `viewportTargets()`. |
 | `void limpiarCachesEscena()` | Libera os caches de GPU ligados à cena atual (lotes estáticos, impostores, malhas de tilemaps e do `MeshRenderer`, partículas, canvas e terrenos) sem descartar shaders nem texturas compartilhadas. |

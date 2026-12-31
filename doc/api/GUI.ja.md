@@ -20,13 +20,42 @@
 | `virtual ~GeneralUserInterface() = default` | デフォルトの仮想デストラクター。 |
 | `void setNameGui(string nameGUI)` | ウィンドウの内部名を置き換える。 |
 | `void setStateGui(bool stateGUI)` | ウィンドウの表示状態（開いているか閉じているか）を変更する。 |
-| `string getNameGui() const` | ウィンドウの内部名のコピーを返す。 |
+| `const string & getNameGui() const` | ウィンドウの内部名への const 参照を返す。 |
 | `bool getStateGui() const` | ウィンドウの表示状態を返す。 |
 | `ImGuiWindowFlags getFlagGui() const` | ウィンドウの ImGui フラグを返す。 |
 | `virtual void initGUI()` | `WindowNames::titulo` の翻訳済みタイトル、表示状態（閉じたときに ImGui が `false` にすることがある）、フラグを使って、`ImGui::Begin` でウィンドウを開く。 |
 | `virtual void contentGUI() = 0` | 純粋仮想メソッド。開いているウィンドウ内にパネルの内容を描画する。 |
 | `virtual void printGUI() = 0` | 純粋仮想メソッド。現在のフレームでパネルのウィンドウ全体を描画する。 |
 | `virtual void endGUI()` | `ImGui::End` でウィンドウを閉じる。 |
+
+### [`GUI/RutasAbiertas.h`](../../FunshiEngineGL/src/GUI/RutasAbiertas.h)
+
+#### `class RutasAbiertas::FormaCacheada`
+
+ワークスペースで開いているパスの正規形。一度計算し、パスが同じ間は再利用する。
+
+| 関数 | 説明 |
+|---|---|
+| `const std::filesystem::path & de(const std::string & ruta)` | `ruta` の正規形を返す。計算するのは初回か、`ruta` が前回と異なるときだけ。 |
+
+#### `class RutasAbiertas::Consulta`
+
+`coinciden` と同じ規則で、あるパスを一つ以上の開いているパスと比較する。問い合わせたパスの正規形は高々一度だけ計算し、各開いているパスの正規形はその `FormaCacheada` から取る。
+
+| 関数 | 説明 |
+|---|---|
+| `explicit Consulta(const std::string & ruta)` | `ruta` の問い合わせを準備する。問い合わせを使う間、`ruta` は有効でなければならない。 |
+| `bool coincide(const std::string & abierta,FormaCacheada & formaAbierta)` | 問い合わせたパスと `abierta` が同じファイルを指していれば（テキストとして等しいか、正規形が同じなら）`true` を返す。`abierta` が空なら `false`。 |
+
+#### フリー関数と内部関数
+
+| 関数 | 説明 |
+|---|---|
+| `std::filesystem::path formaCanonica(const std::string & ruta)` | `weakly_canonical` で `ruta` の正規形を返す（`.`、`..`、および存在する部分のシンボリックリンクを解決する）。失敗した場合は空のパスを返す。 |
+| `bool coinciden(const std::string & ruta,const std::string & abierta)` | `ruta` と `abierta` が同じファイルを指していれば `true` を返す。テキストとして等しいか、シンボリックリンク経由も含めて正規形が同じ場合である。空の開いているパスは何とも一致しない。 |
+| `bool coinciden(const std::string & ruta,const std::filesystem::path & formaRuta,const std::string & abierta,FormaCacheada & formaAbierta)` | 前の関数と同じだが、`ruta` の正規形は `formaRuta` に計算済みで、`abierta` の正規形は `formaAbierta` から取る。 |
+| `void calcularFormas(const std::vector<std::string> & rutas,std::vector<std::filesystem::path> & formas)` | `formas` の内容を、`rutas` の各パスの正規形で同じ順序に置き換える。 |
+| `std::size_t formasCalculadas() noexcept` | プロセス開始から計算された正規形の数を返す。 |
 
 ### [`GUI/WindowNames.h`](../../FunshiEngineGL/src/GUI/WindowNames.h)
 
@@ -290,7 +319,7 @@ ImGui に基づくエディターのルートのドッキングウィンドウ�
 | `bool guardarComo(const std::string & nombreBase)` | `Animaciones` フォルダーがなければ作成し、グラフを `<nombre>.animgraph.json` として書き込む。このファイルが開いているファイルになる。失敗した場合は `false` を返し、エラーを表示する。 |
 | `void asignarAObjetoVinculado()` | 必要であればグラフを保存し、その相対パスを関連付けられたオブジェクトのアニメーターに割り当てて変更済みとしてマークする。オブジェクトがない場合、またはアニメーターを持たない場合はエラーを報告する。 |
 | `GameObject * resolverObjetoVinculado() const` | リンクされた id を持つシーン内のオブジェクトを返す。なければ `nullptr` を返す。 |
-| `void refrescarArchivosProyecto()` | アセットのルートを再帰的に走査し、グラフ（`.animgraph.json`）、クリップ（`.anim.json`）、テクスチャ（`.png`、`.jpg`、`.jpeg`、`.tga`）のリストをソートして組み直す。 |
+| `void refrescarArchivosProyecto()` | アセットのルートを再帰的にたどり、グラフ（`.animgraph.json`）、クリップ（`.anim.json`）、テクスチャ（`.png`、`.jpg`、`.jpeg`、`.tga`）のリストを並べ替えて作り直し、各グラフの正規形を計算する。リストはこれを使って開いているグラフを強調表示する。 |
 | `void dibujarBarraSuperior()` | グラフ名とその変更マーク、新規、保存、状態の追加、ビューの中央揃え、オブジェクトへの割り当てのボタン、状態メッセージを持つバーを描画する。 |
 | `void dibujarPanelIzquierdo(float ancho)` | 関連付けられたオブジェクトのセレクター、プロジェクトのグラフの絞り込み可能なリスト、パラメータの編集を持つ左パネルを描画する。パラメータの値はライブプレビューも制御する。 |
 | `void dibujarCanvasCentral()` | グリッド、ズーム、パンを伴うキャンバスを描画し、遷移をドラッグ可能なハンドル付きの弧として、Any State ノードと状態ノードをそのポートとともに描画する。ノードのドラッグ、遷移の作成・選択・削除、コンテキストメニューを処理する。 |
@@ -413,7 +442,7 @@ PNG スプライトまたはスプライトシートをピクセル単位で作�
 | `bool guardarActual()` | 開いているファイルの名前が維持されている場合は PNG を上書きし、その再読み込みを通知する。そうでない場合は `guardarComo` で保存する。書き込みに失敗した場合は `false` を返し、エラーを表示する。 |
 | `bool guardarComo(const std::string & nombreBase)` | `Sprites` フォルダーがなければ作成し、キャンバスを `<nombre>.png` として保存して開いているファイルとし、テクスチャの再読み込みを通知する。失敗した場合は `false` を返し、エラーを表示する。 |
 | `void notificarRecargaTextura(const std::string & rutaAbsoluta)` | テクスチャマネージャーで絶対パスと相対パスによってテクスチャを無効化し、スプライト保存のコールバックを呼び出す。 |
-| `void refrescarArchivosProyecto()` | アセットのルートを再帰的に走査し、画像 `.png`、`.jpg`、`.jpeg`、`.bmp`、`.tga` のリストをソートして組み直す。 |
+| `void refrescarArchivosProyecto()` | アセットのルートを再帰的にたどり、`.png`、`.jpg`、`.jpeg`、`.bmp`、`.tga` の画像リストを並べ替えて作り直し、各画像の正規形を計算する。リストはこれを使って開いている画像を強調表示する。 |
 | `void sincronizarTexturaGpu()` | キャンバスのバージョンまたはサイズが変わった場合、レンダーバックエンドでそのニアレストフィルタリングの RGBA テクスチャを更新し、寸法が変わった場合は再作成する。 |
 | `void liberarTexturaGpu()` | レンダーバックエンドでキャンバスのテクスチャを破棄し、その寸法とバージョンをリセットする。 |
 | `void encuadrarEnCanvas(float canvasAncho,float canvasAlto)` | スプライトがキャンバス領域の 78 % を占めるような整数のズーム（1〜32）を計算し、中央に配置する。 |
@@ -787,6 +816,17 @@ adb デバイスの非同期照会の共有状態。mutex、照会が実行中�
 | `inline void publicarReubicacion(EditorEventBus * bus,const std::string & rutaAnterior,const std::string & rutaNueva)` | 以前のパスと新しいパスを持つ `ArchivosReubicados` イベントをバスに発行する。バスが null の場合は何もしない。 |
 | `inline bool ejecutar(FileManager * fileManager,EditorEventBus * bus,const std::string & ruta,const std::string & nombreNuevo)` | `FileManager::renombrar` で `ruta` の要素を `nombreNuevo` に名前変更し、移動をバスに発行する。名前が空の場合、パスが変わらない場合、または名前変更に失敗した場合は `false` を返す。 |
 
+### [`GUI/FileManagerGUI/RevisionFiltroArbol.h`](../../FunshiEngineGL/src/GUI/FileManagerGUI/RevisionFiltroArbol.h)
+
+#### `class RevisionFiltroArbol`
+
+ファイルツリーパネルが要素数、サブフォルダー、検索フィルターのためにフォルダーを再びたどるタイミングを決める。ツリーが再スキャンされたとき、別のツリーのとき、テキストが変わったとき、またはパネルが前のフレームで描画されなかったときである。
+
+| 関数 | 説明 |
+|---|---|
+| `void invalidar() noexcept` | ツリーが変わったことを記録する。次の問い合わせは再計算を求める。 |
+| `bool necesitaRecalcular(const void * arbol,const char * filtro,int cuadro)` | フレーム `cuadro` でそのツリーとフィルターについて再計算が必要なら `true` を返し（null のフィルターは空として扱う）、次の問い合わせのために使った値を記録する。 |
+
 ### [`GUI/FileManagerGUI/SoltarEnCarpeta.h`](../../FunshiEngineGL/src/GUI/FileManagerGUI/SoltarEnCarpeta.h)
 
 #### フリー関数と内部関数
@@ -813,10 +853,10 @@ adb デバイスの非同期照会の共有状態。mutex、照会が実行中�
 | `void contentGUI() override` | カウンターが変わった場合や外部変更があった場合はツリーを更新し、要求されたナビゲーションを適用し、作成ボタンと検索を持つバー、ルートフォルダのボックスとその行ツリーを描画し、最後に遅延削除を実行する。その際、選択が削除されるブランチ内にあれば先に選択を解除する。 |
 | `void endGUI() override` | ImGui のウィンドウを閉じ、スタイルを復元する。 |
 | `void printGUI() override` | ドック内の位置を保つためにウィンドウを毎フレーム描画し、内容は表示中の場合のみ描画する。 |
-| `void refrescarArbol()` | `FileManager` のツリーを再スキャンして新しいツリーを取得し、キューに入っている削除を破棄して、処理済みの変更カウンターを記録する。 |
+| `void refrescarArbol()` | `FileManager` のツリーを再スキャンして新しいツリーを取り込み、キューにある削除を破棄し、処理済みの変更カウンターを記録して、フィルターを再計算するよう印を付ける。 |
 | `void aplicarNavegacionPendiente()` | 選択で要求されたナビゲーションを適用する。現在のツリーに対してパスを解決し、現在のフォルダおよび表示フォルダとして設定し、すべての親を展開する。 |
 | `TreeIG::RowResult drawFolderRow(File * element,bool wasOpen)` | フォルダの行を描画する。選択の背景、サブフォルダがあれば矢印（フィルター時は強制的に開く）、アイコン、名前、要素数である。クリックで選択し、ドラッグ元として使え、ドロップされた要素を受け付ける。ノードが開いたままかどうかと、切り替えられたかどうかを返す。 |
-| `void prepararFiltro()` | ツリーを走査し、各フォルダーについて子の数とサブフォルダーの有無を計算する。フィルターが有効な場合は一致するフォルダーとその親を表示対象としてマークし、一致がない場合はそれを示す。 |
+| `void prepararFiltro()` | ツリーか検索テキストが変わったとき、またはパネルが前のフレームで描画されなかったときに、ツリーをたどって各フォルダーの子の数とサブフォルダーの有無を計算する。フィルターが有効なら一致するフォルダーとその親を表示対象にし、一致がなければそれを示す。何も変わっていなければ計算済みの結果をそのまま使う。 |
 | `void menuCarpeta(Carpeta * carpeta)` | フォルダーのコンテキストメニューを描画する。名前変更と削除（ルートを除く）、サブフォルダーの作成のオプションを持つ。 |
 | `void destinoSoltar(Carpeta * carpeta)` | 最後の要素をドロップ先にする。パスをドラッグして重ねると通知を表示し、ドロップすると `soltarEnCarpeta` で要素をフォルダに移動する。 |
 | `void dibujarMenuCrear()` | 選択中のフォルダ（またはルート）用に作成ボタンのメニューを描画する。新規フォルダまたは新規スクリプトであり、スクリプトはコンテンツパネルに要求され、そのパネルが前面に表示される。 |
@@ -1137,6 +1177,7 @@ mod が登録したパネルのための `PanelModInterface` ウィンドウの�
 | `PanelesModsInterface()` | コレクションを構築し、直ちにパネルのレジストリと同期する。 |
 | `void printGUI()` | コレクションをレジストリと同期し、各パネルを描画する。 |
 | `std::vector<std::pair<std::string,std::string>> etiquetas() const` | ウィンドウメニュー用に、登録されたすべてのパネルの (ウィンドウキー, 表示タイトル) のペアを返す。 |
+| `bool mismasEtiquetas(const std::vector<std::pair<std::string,std::string>> & etiquetas) const` | `etiquetas` が登録済みパネルと同じ（ウィンドウキー, 表示タイトル）の組を同じ順序で持っていれば、リストを作らずに `true` を返す。 |
 | `void sincronizar()` | パネルが `RegistroPanelesMods` にないラッパーを削除し、まだラッパーを持たない登録済みの各パネルに `PanelModInterface` を作成する。 |
 
 ## GUI/Navegacion
@@ -2169,7 +2210,9 @@ Canvas の UI コンポーネントのパネルの基底テンプレート。型
 | `void setPanelEscenas(PanelEscenas * panel)` | ファイルメニューがシーンの作成と開く操作に使うシーンパネルを設定する。 |
 | `void setDimensionProyecto(bool dosD)` | 開いているプロジェクトが 2D かどうかを示す。 |
 | `void setVentanas(const std::map<std::string,bool> & estados)` | ウィンドウメニューに表示される各ウィンドウの開閉状態をコピーする。 |
+| `bool actualizarVentana(const std::string & nombre,bool abierta)` | メニューが既に知っているウィンドウの開閉状態を、マップを作り直さずに変更する。ウィンドウがマップにない場合は `false` を返す。 |
 | `void setPanelesMods(const std::vector<std::pair<std::string,std::string>> & paneles)` | mod が提供するパネルのリスト（ウィンドウキーと表示ラベル）をコピーする。 |
+| `const std::vector<std::pair<std::string,std::string>> & panelesMods() const noexcept` | メニューが表示する mod パネルのリスト（ウィンドウキーと表示ラベル）を返す。 |
 | `void setProyectoActual(const std::string & proyecto)` | アクティブなプロジェクトを設定し、エクスポートダイアログが存在すればそこに伝播する。 |
 | `void setEspacioActivo(EspacioTrabajoEditor espacio)` | 選択状態で表示されるワークスペースを設定する。 |
 | `void setOnCambiarEspacio(std::function<void (EspacioTrabajoEditor)> cb)` | 別のワークスペースを選択したときに呼び出される callback を設定する。 |

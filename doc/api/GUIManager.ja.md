@@ -6,6 +6,19 @@
 
 `FunshiEngineGL/src/` の各ファイルについて、そのクラス・構造体・共用体・列挙型を示し、各型の下にすべてのメンバー関数の表を置きます。型に属さない関数(フリー関数、名前空間レベルの関数、ファイル内部の関数)は各ファイルの末尾に示します。
 
+## [`GUIManager/FirmaClaves.h`](../../FunshiEngineGL/src/GUIManager/FirmaClaves.h)
+
+### `class FirmaClaves`
+
+状態マップ（メニューのウィンドウのマップ）を最後に作ったときのキーの並び。あるフレームの並びが保存済みのものと同じなら、マップには既にそれらのキーがあり値の更新だけで済む。異なれば作り直す必要がある。新しい並びは文字列を再利用して保存する。
+
+| 関数 | 説明 |
+|---|---|
+| `void comenzar() noexcept` | フレームの並びのたどりを始める。 |
+| `bool agregar(const std::string & clave)` | 次のキーを追加し、そのキーまでの並びが保存済みのものとまだ等しければ `true` を返す。最初の違い以降は新しいキーを保存して `false` を返す。 |
+| `bool terminar()` | 並び全体が保存済みのものと等しければ `true` を返し、このフレームの並びを保存しておく。 |
+| `void olvidar() noexcept` | 保存済みの並びを忘れる。次の並びは決して等しくならない。 |
+
 ## [`GUIManager/GUIManager.h`](../../FunshiEngineGL/src/GUIManager/GUIManager.h)
 
 ### `class GUIManager`
@@ -52,4 +65,4 @@
 | `void restaurarEstadosVentanas(const std::map<std::string,bool> & estados)` | 登録済みの各ウィンドウに、その名前で保存された表示状態を適用する。テキストエディターはエントリがない場合は非表示になる。マップにある mod のパネルの状態も復元する。 |
 | `std::map<std::string,bool> obtenerEstadosVentanas() const` | ウィンドウ名でインデックス付けされた、登録済みの各ウィンドウと各 mod パネルの現在の表示状態のマップを返す。 |
 | `void setEstadoVentana(const std::string & nombre,bool abierta)` | その名前で登録されたウィンドウの表示状態を変更する。テキストエディターが開かれる場合はフォーカスを要求する。登録済みのパネルがどれも一致しない場合は、その名前の mod パネルに状態を適用する。 |
-| `void sincronizarVentanasMenu(bool ventanaCamarasAbierta=false)` | ウィンドウメニューのチェックボックスを、ウィンドウの現在の表示状態（`ventanaCamarasAbierta` によるカメラのウィンドウを含む）と mod パネルのリストで更新する。1 フレームに 1 回呼び出される。 |
+| `void sincronizarVentanasMenu(bool ventanaCamarasAbierta=false)` | ウィンドウメニューのチェックボックスを、`ventanaCamarasAbierta` に従うカメラウィンドウを含む各ウィンドウの現在の表示状態と mod パネルのリストで更新する。ウィンドウのキーが前のフレームと同じならメニューのマップの値だけを変え、変わっていればマップを作り直す。mod パネルのリストは変わったときだけ置き換える。フレームごとに一度呼ばれる。 |

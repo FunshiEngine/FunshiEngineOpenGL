@@ -716,23 +716,29 @@ Tiefenpyramide auf der CPU für Hi-Z-Okklusion: Stufen halber Größe, in denen 
 
 #### `class RenderTarget`
 
-RAII-Wrapper für ein Render-to-Texture-Ziel des Backends (ein FBO in OpenGL) mit Farb- und Tiefentexturen. Verwendet von den Kameravorschauen, der Hervorhebung und der Hi-Z-Okklusion.
+RAII-Wrapper für ein Render-to-Texture-Ziel des Backends (ein FBO in OpenGL) mit Farb- und Tiefentexturen. Verwendet von den Kameravorschauen, der Hervorhebung und der Hi-Z-Okklusion. Die verwendete Größe entspricht der Texturgröße, außer bei `resizeReservando`, das die Texturen größer lässt und in das Teilrechteck (0, 0, Breite, Höhe) zeichnet; das Szenenpanel verwendet es während des Viewport-Übergangs.
 
 | Funktion | Beschreibung |
 |---|---|
-| `void destroy()` | Zerstört das Ziel im Backend, falls es existiert, und setzt die Handles auf ungültig und die Größe auf 0. |
+| `void destroy()` | Zerstört das Ziel im Backend, falls vorhanden, und lässt die Handles ungültig sowie die verwendete Größe und die Texturgröße auf 0. |
+| `void crear(int anchoTexturas,int altoTexturas)` | Zerstört das aktuelle Ziel, erstellt eines mit Texturen von `anchoTexturas` mal `altoTexturas` und übernimmt dessen Farb- und Tiefentexturen; schlägt die Erstellung fehl, bleibt es leer. |
 | `explicit RenderTarget(Rendering::Backend::IRenderBackend & backend)` | Konstruiert ein leeres Ziel, das dem Backend zugeordnet ist, mit dem es seine Ressourcen erzeugt. |
 | `~RenderTarget()` | Destruktor: zerstört das Ziel im Backend. |
 | `RenderTarget(const RenderTarget &) = delete` | Gelöschter Kopierkonstruktor: `RenderTarget` kann nicht kopiert werden. |
 | `RenderTarget & operator =(const RenderTarget &) = delete` | Gelöschter Kopierzuweisungsoperator: `RenderTarget` kann nicht kopiert werden. |
-| `void resize(int w,int h)` | Erstellt das Ziel mit der gegebenen Größe neu und holt seine Farb- und Tiefentexturen. Tut nichts, wenn die Größe nicht positiv ist oder sich nicht geändert hat; schlägt die Erstellung fehl, bleibt es leer. |
+| `void resize(int w,int h)` | Lässt das Ziel mit Texturen genau der angegebenen Größe und holt seine Farb- und Tiefentexturen: Es wird neu erstellt, wenn die verwendete Größe oder die Texturgröße abweicht. Tut nichts, wenn die Größe nicht positiv ist oder bereits genau so ist; schlägt die Erstellung fehl, bleibt es leer. |
+| `void resizeReservando(int w,int h,int reservaAncho,int reservaAlto)` | Setzt die verwendete Größe auf `w` mal `h`, ohne das Ziel neu zu erstellen, solange seine Texturen ausreichen; andernfalls erstellt es sie mit `max(w, reservaAncho)` mal `max(h, reservaAlto)` neu. Gezeichnet wird in das Rechteck (0, 0, `w`, `h`), angezeigt mit den UV aus `getUvMaxU` und `getUvMaxV`. Tut nichts, wenn die Größe nicht positiv ist; schlägt die Erstellung fehl, bleibt es leer. |
 | `void bind()` | Bindet das Ziel als Zeichen-Framebuffer, falls es existiert. |
 | `void unbind()` | Bindet den Standard-Framebuffer des Fensters erneut. |
 | `Rendering::Backend::Handle getTargetHandle() const` | Gibt das Handle des Ziels im Backend zurück. |
 | `Rendering::Backend::Handle getColorTexture() const` | Gibt das Handle der Farbtextur zurück. |
 | `Rendering::Backend::Handle getDepthTexture() const` | Gibt das Handle der Tiefentextur zurück oder `kInvalidHandle`, wenn das Backend sie nicht bereitstellt. |
-| `int getWidth() const` | Gibt die aktuelle Breite in Pixeln zurück. |
-| `int getHeight() const` | Gibt die aktuelle Höhe in Pixeln zurück. |
+| `int getWidth() const` | Gibt die verwendete Breite in Pixeln zurück. |
+| `int getHeight() const` | Gibt die verwendete Höhe in Pixeln zurück. |
+| `int getAllocatedWidth() const` | Gibt die Texturbreite in Pixeln zurück; sie entspricht der verwendeten Breite außer bei `resizeReservando`. |
+| `int getAllocatedHeight() const` | Gibt die Texturhöhe in Pixeln zurück; sie entspricht der verwendeten Höhe außer bei `resizeReservando`. |
+| `float getUvMaxU() const` | Gibt die U-Koordinate zurück, an der die verwendete Breite endet (verwendete Breite geteilt durch die Texturbreite), oder 1, wenn es keine Texturen gibt. |
+| `float getUvMaxV() const` | Gibt die V-Koordinate zurück, an der die verwendete Höhe endet (verwendete Höhe geteilt durch die Texturhöhe), oder 1, wenn es keine Texturen gibt. |
 
 ### [`Rendering/Escena/ResaltadoSeleccion.h`](../../FunshiEngineGL/src/Rendering/Escena/ResaltadoSeleccion.h)
 
@@ -774,7 +780,7 @@ Render-Durchlauf der Szene, der die `GameObject` nur als Daten über einen `Fram
 | `void setResolvedorMateriales(IResolutorMateriales * resolvedor)` | Injiziert in den `MeshRenderer` den Resolver, der das Material jeder Region eines Meshes bestimmt. |
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | Speichert den Shader-Manager und verteilt ihn an den Effektdurchlauf, den `MeshRenderer`, die Impostoren, den globalen Linien-Renderer und die Renderer für Sprites, Tilemaps, Terrains, Partikel und 3D-Canvas. |
 | `Rendering::TerrenoRenderer & getTerrenoRenderer()` | Gibt den internen `TerrenoRenderer` zurück, den das Pinselwerkzeug verwendet, um den geänderten Bereich hochzuladen und den Pinselring zu zeichnen. |
-| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Rendert den Frame aus der aktiven Kamera: Bereitet die Schatten vor, zeichnet die Vorschauen, sammelt die Hervorhebung und löst die Bildschirmeffekte auf und zeichnet anschließend den Hauptdurchlauf in das Ziel des Panels oder in das Fenster, wobei ein eigenes Ziel verwendet wird, wenn Effekte, Hervorhebung oder Occlusion vorhanden sind. |
+| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Rendert den Frame aus der aktiven Kamera: Bereitet die Schatten vor, zeichnet die Vorschauen, sammelt die Hervorhebung und löst die Bildschirmeffekte auf und zeichnet anschließend den Hauptdurchlauf in das Ziel des Panels oder in das Fenster, wobei ein eigenes Ziel verwendet wird, wenn Effekte, Hervorhebung oder Occlusion vorhanden sind. Bringt der Kontext eine Reserve für das Panelziel mit, reserviert es mit `resizeReservando` und zeichnet in das Teilrechteck der angeforderten Größe. |
 | `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Gibt die Renderziele der im letzten Frame erzeugten Kameravorschauen zurück; leer, wenn der Frame keine Editoroberfläche hat. |
 | `const std::vector<GameObject * > & viewportObjects() const` | Gibt die Kameraobjekte zurück, die jede Vorschau erzeugt haben, in derselben Reihenfolge wie `viewportTargets()`. |
 | `void limpiarCachesEscena()` | Gibt die an die aktuelle Szene gebundenen GPU-Caches frei (statische Batches, Impostoren, Meshes von Tilemaps und des `MeshRenderer`, Partikel, Canvas und Terrains), ohne Shader oder gemeinsam genutzte Texturen zu verwerfen. |

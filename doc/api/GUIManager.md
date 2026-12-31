@@ -6,6 +6,19 @@ Composición central de la interfaz del editor. `GUIManager` crea y posee todas 
 
 Cada archivo de `FunshiEngineGL/src/` aparece con sus clases, structs, uniones y enums; debajo de cada tipo, una tabla con todas sus funciones miembro. Las funciones que no pertenecen a un tipo (libres, de un namespace o internas del archivo) se listan al final de cada archivo.
 
+## [`GUIManager/FirmaClaves.h`](../../FunshiEngineGL/src/GUIManager/FirmaClaves.h)
+
+### `class FirmaClaves`
+
+Secuencia de claves con la que se armó por última vez un mapa de estados (el de las ventanas del menú). Si la secuencia de un frame es la misma que la guardada, el mapa ya tiene esas claves y alcanza con actualizar sus valores; si no, hay que rearmarlo. La secuencia nueva queda guardada reutilizando las cadenas.
+
+| Función | Descripción |
+|---|---|
+| `void comenzar() noexcept` | Empieza a recorrer la secuencia del frame. |
+| `bool agregar(const std::string & clave)` | Agrega la clave siguiente y devuelve `true` si la secuencia sigue igual a la guardada hasta esa clave inclusive; desde la primera diferencia guarda las claves nuevas y devuelve `false`. |
+| `bool terminar()` | Devuelve `true` si la secuencia completa es igual a la guardada y deja guardada la del frame. |
+| `void olvidar() noexcept` | Olvida la secuencia guardada: la próxima nunca es igual. |
+
 ## [`GUIManager/GUIManager.h`](../../FunshiEngineGL/src/GUIManager/GUIManager.h)
 
 ### `class GUIManager`
@@ -52,4 +65,4 @@ Dueño y punto de acceso de los paneles del editor (menú de inicio, explorador 
 | `void restaurarEstadosVentanas(const std::map<std::string,bool> & estados)` | Aplica a cada ventana registrada la visibilidad guardada con su nombre; el editor de texto queda oculto si no tiene entrada. También restaura el estado de los paneles de mods presentes en el mapa. |
 | `std::map<std::string,bool> obtenerEstadosVentanas() const` | Devuelve un mapa con la visibilidad actual de cada ventana registrada y de cada panel de mod, indexado por nombre de ventana. |
 | `void setEstadoVentana(const std::string & nombre,bool abierta)` | Cambia la visibilidad de la ventana registrada con ese nombre; si es el editor de texto y se abre, le solicita el foco. Si ningún panel registrado coincide, aplica el estado al panel de mod con ese nombre. |
-| `void sincronizarVentanasMenu(bool ventanaCamarasAbierta=false)` | Actualiza las casillas del menú Ventanas con la visibilidad actual de las ventanas, incluida la de cámaras según `ventanaCamarasAbierta`, y la lista de paneles de mods. Se llama una vez por frame. |
+| `void sincronizarVentanasMenu(bool ventanaCamarasAbierta=false)` | Actualiza las casillas del menú Ventanas con la visibilidad actual de las ventanas, incluida la de cámaras según `ventanaCamarasAbierta`, y la lista de paneles de mods. Si las claves de las ventanas son las mismas que en el frame anterior, cambia solo los valores del mapa del menú; si cambiaron, lo rearma. La lista de paneles de mods se reemplaza solo cuando cambia. Se llama una vez por frame. |
