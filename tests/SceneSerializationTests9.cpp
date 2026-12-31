@@ -709,6 +709,7 @@ int main() {
     cargaFob2ConComponentesDesconocidos();
     validacionDelIndiceDeSnapshot();
     editorPorCuadroSinDibujar();
+    busquedaPorIdIgualQueLaVista();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

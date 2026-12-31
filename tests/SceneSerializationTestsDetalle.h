@@ -281,5 +281,6 @@ void dibujoDepuracionMallaCollider();
 void cargaFob2ConComponentesDesconocidos();
 void validacionDelIndiceDeSnapshot();
 void editorPorCuadroSinDibujar();
+void busquedaPorIdIgualQueLaVista();
 
 #endif
