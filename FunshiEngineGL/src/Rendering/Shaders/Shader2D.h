@@ -33,20 +33,26 @@
 // malla compartida sirve para cualquier region, sin duplicar geometria. El tinte
 // y la opacidad (fade del componente) van en uTint y se multiplican sobre el
 // texel (modo MODULATE, igual que el material 3D).
+// Con uInstanciado == 1 la matriz mundo de cada copia llega como atributo
+// (7 a 10, una columna cada uno): un dibujo instanciado pinta varios sprites
+// que comparten textura, region y tinte. Con 0 se usa uModel.
 inline const char* const kSpriteVertexShader = R"(#version 330 core
 layout(location = 0) in vec3 aPosition;
 layout(location = 2) in vec2 aUv;
+layout(location = 7) in mat4 aModeloInstancia;
 
 uniform mat4 uModel;
 uniform mat4 uView;
 uniform mat4 uProjection;
 uniform vec4 uUvRect;  // (u0, v0, u1, v1)
+uniform int uInstanciado;
 
 out vec2 vUv;
 
 void main() {
     vUv = mix(uUvRect.xy, uUvRect.zw, aUv);
-    gl_Position = uProjection * uView * uModel * vec4(aPosition, 1.0);
+    mat4 modelo = (uInstanciado == 1) ? aModeloInstancia : uModel;
+    gl_Position = uProjection * uView * modelo * vec4(aPosition, 1.0);
 }
 )";
 

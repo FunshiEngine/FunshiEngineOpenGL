@@ -160,6 +160,7 @@ bool SpriteRenderer::dibujar(const SpriteDraw& sprite) {
     shader_->setVec4("uUvRect", sprite.uvRect ? sprite.uvRect : uvDefault);
     shader_->setVec4("uTint", sprite.tint ? sprite.tint : tinteBlanco);
     shader_->setInt("uUseTexture", conTextura ? 1 : 0);
+    shader_->setInt("uInstanciado", 0);
 
     if (!backend_) return false;
     auto& backend = *backend_;
@@ -172,6 +173,64 @@ bool SpriteRenderer::dibujar(const SpriteDraw& sprite) {
     backend.drawMesh(quadMalla_, 0, 6);
     backend.setDepthMask(true);
     backend.setBlendEnabled(false);
+    ShaderProgram::unbind(backend);
+    return true;
+}
+
+bool SpriteRenderer::dibujarLote(const SpriteDraw* sprites, std::size_t cantidad) {
+    if (!sprites || cantidad == 0) return false;
+    if (cantidad == 1 || !backend_ || !backend_->soportaInstanciado()) {
+        bool alguno = false;
+        for (std::size_t i = 0; i < cantidad; ++i) alguno = dibujar(sprites[i]) || alguno;
+        return alguno;
+    }
+    const SpriteDraw& primero = sprites[0];
+    if (!primero.view || !primero.projection) return false;
+    if (!inicializar()) return false;
+
+    // Matriz mundo de cada copia con su tamano aplicado (lo mismo que sube
+    // dibujar() en uModel). Un sprite sin matriz no se dibuja, como en
+    // dibujar().
+    modelosLote_.clear();
+    modelosLote_.reserve(cantidad * 16u);
+    for (std::size_t i = 0; i < cantidad; ++i) {
+        const SpriteDraw& sprite = sprites[i];
+        if (!sprite.model) continue;
+        glm::mat4 model = glm::make_mat4(sprite.model);
+        if (sprite.tamano) {
+            model[0] *= sprite.tamano[0];
+            model[1] *= sprite.tamano[1];
+        }
+        const float* m = glm::value_ptr(model);
+        modelosLote_.insert(modelosLote_.end(), m, m + 16);
+    }
+    const unsigned int copias = static_cast<unsigned int>(modelosLote_.size() / 16u);
+    if (copias == 0) return false;
+
+    shader_->use();
+    const bool conTextura =
+        primero.rutaTextura && primero.rutaTextura[0] != '\0' &&
+        enlazarTextura(primero.rutaTextura, primero.filtroCercano);
+    shader_->setMat4("uView", glm::make_mat4(primero.view));
+    shader_->setMat4("uProjection", glm::make_mat4(primero.projection));
+    const float uvDefault[4] = {0.f, 0.f, 1.0f, 1.0f};
+    const float tinteBlanco[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    shader_->setVec4("uUvRect", primero.uvRect ? primero.uvRect : uvDefault);
+    shader_->setVec4("uTint", primero.tint ? primero.tint : tinteBlanco);
+    shader_->setInt("uUseTexture", conTextura ? 1 : 0);
+    shader_->setInt("uInstanciado", 1);
+
+    auto& backend = *backend_;
+    backend.setBlendMode(Backend::BlendMode::Alpha);
+    backend.setBlendEnabled(true);
+    backend.setDepthMask(false);
+    // Las copias de un dibujo instanciado se rasterizan y mezclan en el orden
+    // de sus matrices: el mismo que tendrian dibujadas una por una.
+    backend.drawMeshInstanced(quadMalla_, modelosLote_.data(), copias, 0, 6);
+    backend.setDepthMask(true);
+    backend.setBlendEnabled(false);
+    // El programa lo comparte el renderer de tilemaps: queda sin instanciado.
+    shader_->setInt("uInstanciado", 0);
     ShaderProgram::unbind(backend);
     return true;
 }

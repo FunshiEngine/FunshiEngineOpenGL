@@ -116,4 +116,36 @@ std::vector<std::vector<std::size_t>> agruparInstancias(
     return grupos;
 }
 
+namespace {
+
+bool mismaRuta(const char* a, const char* b) {
+    const bool vaciaA = !a || a[0] == '\0';
+    const bool vaciaB = !b || b[0] == '\0';
+    if (vaciaA || vaciaB) return vaciaA == vaciaB;
+    return std::strcmp(a, b) == 0;
+}
+
+bool spritesCompatibles(const ClaveSprite& a, const ClaveSprite& b) {
+    if (!mismaRuta(a.rutaTextura, b.rutaTextura) || a.filtroCercano != b.filtroCercano)
+        return false;
+    for (int i = 0; i < 4; ++i) {
+        if (!(a.uvRect[i] == b.uvRect[i]) || !(a.tinte[i] == b.tinte[i])) return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+std::vector<TramoDibujo> agruparSpritesContiguos(const std::vector<ClaveSprite>& claves) {
+    std::vector<TramoDibujo> tramos;
+    for (std::size_t i = 0; i < claves.size(); ++i) {
+        if (!tramos.empty() && spritesCompatibles(claves[tramos.back().inicio], claves[i])) {
+            ++tramos.back().cantidad;
+        } else {
+            tramos.push_back({i, 1});
+        }
+    }
+    return tramos;
+}
+
 }  // namespace Rendering

@@ -44,6 +44,7 @@
 #include "../FunshiEngineGL/src/Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Terreno/Terreno.h"
 #include "../FunshiEngineGL/src/Rendering/Terreno/TerrenoRenderer.h"
+#include "../FunshiEngineGL/src/Rendering/Escena/OrdenDibujo.h"
 #include "../FunshiEngineGL/src/Rendering/Escena/SceneRenderer.h"
 
 namespace {
@@ -638,28 +639,49 @@ public:
     std::vector<Copia> copias;
     int dibujos = 0;
     int texturasCreadas = 0;
+    // Subidas de uniforms y llamadas de estado (mezcla, profundidad,
+    // texturas) que llegan al backend.
+    int subidasUniform = 0;
+    int llamadasEstado = 0;
 
     bool soportaInstanciado() const override { return instanciado; }
+    void setBlendEnabled(bool v) override {
+        BackendV45Falso::setBlendEnabled(v);
+        ++llamadasEstado;
+    }
+    void setBlendMode(BlendMode) override { ++llamadasEstado; }
+    void setDepthMask(bool v) override {
+        BackendV45Falso::setDepthMask(v);
+        ++llamadasEstado;
+    }
     Handle createTexture2D(const Image2D&) override {
         ++texturasCreadas;
         return static_cast<Handle>(700 + texturasCreadas);
     }
     void bindTexture2D(Handle textura, int unidad) override {
+        ++llamadasEstado;
         if (unidad == 0) textura0_ = textura;
     }
     void setUniformMat4(int loc, const glm::mat4& m) override {
+        ++subidasUniform;
         valores_[loc].assign(glm::value_ptr(m), glm::value_ptr(m) + 16);
     }
     void setUniformVec3(int loc, const glm::vec3& v) override {
+        ++subidasUniform;
         valores_[loc] = {v.x, v.y, v.z};
     }
-    void setUniformVec4(int loc, const float* v) override { valores_[loc].assign(v, v + 4); }
+    void setUniformVec4(int loc, const float* v) override {
+        ++subidasUniform;
+        valores_[loc].assign(v, v + 4);
+    }
     void setUniformFloat(int loc, float v) override {
         BackendV45Falso::setUniformFloat(loc, v);
+        ++subidasUniform;
         valores_[loc] = {v};
     }
     void setUniformInt(int loc, int v) override {
         BackendV45Falso::setUniformInt(loc, v);
+        ++subidasUniform;
         valores_[loc] = {static_cast<float>(v)};
     }
     void drawMesh(Handle malla, unsigned int primero, unsigned int cantidad) override {
@@ -760,7 +782,9 @@ struct EscenaSprites {
     // X de cada sprite en el orden esperado de dibujo.
     std::vector<float> ordenEsperado;
 
-    explicit EscenaSprites(bool instanciado) {
+    // `repeticiones`: cuantas veces se repite la lista de sprites (cada copia
+    // un poco mas arriba), para medir escenas con muchos sprites.
+    explicit EscenaSprites(bool instanciado, int repeticiones = 1) {
         backend.instanciado = instanciado;
         texturas.putTexture(kTexturaA, imagenColor(10));
         texturas.putTexture(kTexturaB, imagenColor(20));
@@ -802,10 +826,11 @@ struct EscenaSprites {
         };
         std::vector<std::pair<float, float>> zx;
         int i = 0;
+        for (int rep = 0; rep < repeticiones; ++rep)
         for (const Def& d : defs) {
             auto obj = GameObjectFactory::createSimpleObject(nullptr, "Sprite");
             const float x = static_cast<float>(i++) - 8.0f;
-            obj->getComponent<Transform>()->setTranslatef(x, 0.0f, d.z);
+            obj->getComponent<Transform>()->setTranslatef(x, static_cast<float>(rep), d.z);
             auto sprite = std::make_unique<SpriteRenderer>();
             sprite->setRutaTextura(d.textura);
             sprite->setTint(d.tinteR, 1.0f, 1.0f, 1.0f);
@@ -836,11 +861,33 @@ struct EscenaSprites {
     std::vector<SpriteRasterizado> cuadro(int* dibujos = nullptr) {
         backend.copias.clear();
         backend.dibujos = 0;
+        backend.subidasUniform = 0;
+        backend.llamadasEstado = 0;
         renderer.render(ctx, ojo.get(), camaraOjo);
         if (dibujos) *dibujos = backend.dibujos;
         return spritesRasterizados(backend);
     }
 };
+
+// Muchos sprites (16 repeticiones de la lista: 256): dibujos, subidas de
+// uniforms y llamadas de estado por cuadro con y sin instanciado.
+void testMuchosSpritesMedicion() {
+    EscenaSprites sin(false, 16);
+    EscenaSprites con(true, 16);
+    sin.cuadro();
+    con.cuadro();
+    int dibujosSin = 0;
+    int dibujosCon = 0;
+    const auto rasterSin = sin.cuadro(&dibujosSin);
+    const auto rasterCon = con.cuadro(&dibujosCon);
+    CHECK(rasterSin.size() == 256u && rasterCon == rasterSin,
+          "con muchos sprites se rasteriza lo mismo en el mismo orden con instanciado");
+    std::cout << "  [sprites] 256 sprites por cuadro: dibujos " << dibujosSin << " -> "
+              << dibujosCon << ", subidas de uniforms " << sin.backend.subidasUniform << " -> "
+              << con.backend.subidasUniform << ", llamadas de estado "
+              << sin.backend.llamadasEstado << " -> " << con.backend.llamadasEstado
+              << std::endl;
+}
 
 void testSpritesMismoOrdenConYSinInstanciado() {
     EscenaSprites sin(false);
@@ -866,6 +913,37 @@ void testSpritesMismoOrdenConYSinInstanciado() {
           "con instanciado en el backend se rasteriza lo mismo en el mismo orden");
     std::cout << "  [sprites] " << rasterSin.size() << " sprites, dibujos por cuadro sin "
               << "instanciado " << dibujosSin << ", con instanciado " << dibujosCon << std::endl;
+}
+
+// Agrupado de sprites sin GL: solo junta consecutivos con la misma ruta,
+// filtro, region y tinte, y nunca reordena.
+void testAgruparSpritesContiguos() {
+    using Rendering::ClaveSprite;
+    auto clave = [](const char* ruta, float tinte = 1.0f, float u1 = 1.0f, bool cercano = false) {
+        ClaveSprite c;
+        c.rutaTextura = ruta;
+        c.tinte[0] = tinte;
+        c.uvRect[2] = u1;
+        c.filtroCercano = cercano;
+        return c;
+    };
+    const std::string a1 = "a.png";
+    const std::string a2 = "a.png";  // otra cadena con la misma ruta
+    const std::vector<ClaveSprite> claves = {
+        clave(a1.c_str()), clave(a2.c_str()), clave("b.png"), clave(a1.c_str()),
+        clave(nullptr),    clave(""),         clave(nullptr, 0.5f), clave(a1.c_str(), 1.0f, 0.5f),
+        clave(a1.c_str(), 1.0f, 0.5f), clave(a1.c_str(), 1.0f, 0.5f, true),
+    };
+    const auto tramos = Rendering::agruparSpritesContiguos(claves);
+    const std::vector<std::pair<std::size_t, std::size_t>> esperados = {
+        {0, 2}, {2, 1}, {3, 1}, {4, 2}, {6, 1}, {7, 2}, {9, 1}};
+    bool iguales = tramos.size() == esperados.size();
+    for (std::size_t i = 0; iguales && i < tramos.size(); ++i)
+        iguales = tramos[i].inicio == esperados[i].first &&
+                  tramos[i].cantidad == esperados[i].second;
+    CHECK(iguales,
+          "los sprites se juntan solo con sus vecinos de igual ruta, filtro, region y tinte");
+    CHECK(Rendering::agruparSpritesContiguos({}).empty(), "sin sprites no hay tramos");
 }
 
 // Lo que rasteriza una copia de nodo del terreno: rango de indices, nodo y
@@ -1035,6 +1113,8 @@ void pruebasLotesDibujo() {
     testMaterialesMismoOrdenYEstado(true);
     testMaterialCambiadoSeVeEnElCuadroSiguiente();
     testRevisionMaterial();
+    testAgruparSpritesContiguos();
     testSpritesMismoOrdenConYSinInstanciado();
+    testMuchosSpritesMedicion();
     testTerrenoMismosNodosConYSinInstanciado();
 }

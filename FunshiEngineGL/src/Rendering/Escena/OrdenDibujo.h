@@ -73,6 +73,27 @@ struct ClaveInstancia {
 std::vector<std::vector<std::size_t>> agruparInstancias(
     const std::vector<ClaveInstancia>& claves);
 
+// Tramo de dibujos consecutivos: posiciones [inicio, inicio + cantidad).
+struct TramoDibujo {
+    std::size_t inicio = 0;
+    std::size_t cantidad = 0;
+};
+
+// Un sprite ya en orden de dibujo, visto desde el lote: lo que comparten los
+// sprites de un mismo dibujo instanciado (todo menos la matriz mundo).
+struct ClaveSprite {
+    const char* rutaTextura = nullptr;  // null o vacia: color plano
+    bool filtroCercano = false;
+    float uvRect[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    float tinte[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+};
+
+// Parte la secuencia de sprites en tramos de sprites consecutivos con la
+// misma ruta de textura, filtro, region y tinte. No reordena: los tramos
+// cubren la secuencia en orden y cada uno conserva el de sus sprites, asi que
+// dibujar cada tramo en una llamada rasteriza lo mismo en el mismo orden.
+std::vector<TramoDibujo> agruparSpritesContiguos(const std::vector<ClaveSprite>& claves);
+
 }  // namespace Rendering
 
 #endif

@@ -27,6 +27,7 @@
 #include "../../Objetos/Componentes/RigidBody/RigidBody.h"
 #include "../../Objetos/Componentes/Scripting/Script.h"
 
+#include <array>
 #include <cmath>
 #include <unordered_map>
 #include "../../Configuracion/ConfigRendimiento.h"
@@ -807,9 +808,15 @@ void SceneRenderer::dibujarSprites(const FrameContext& ctx, const float view[16]
     std::stable_sort(entradas.begin(), entradas.end(),
                      [](const Entrada& a, const Entrada& b) { return a.z < b.z; });
 
-    for (const Entrada& e : entradas) {
+    // Lo que dibuja cada sprite, en orden. La region volteada se guarda por
+    // sprite porque el dibujo se hace despues, por tramos.
+    std::vector<Rendering::SpriteDraw> dibujos(entradas.size());
+    std::vector<std::array<float, 4>> uvVolteados(entradas.size());
+    std::vector<Rendering::ClaveSprite> claves(entradas.size());
+    for (std::size_t i = 0; i < entradas.size(); ++i) {
+        const Entrada& e = entradas[i];
         const std::string& ruta = e.sprite->getRutaTextura();
-        Rendering::SpriteDraw draw;
+        Rendering::SpriteDraw& draw = dibujos[i];
         draw.model = e.model;
         draw.view = view;
         draw.projection = projection;
@@ -817,11 +824,22 @@ void SceneRenderer::dibujarSprites(const FrameContext& ctx, const float view[16]
         draw.tint = e.sprite->getTint();
         draw.tamano = e.sprite->getTamano();
         const float* uv = e.sprite->getUvRect();
-        const float uvVolteado[4] = {uv[2], uv[1], uv[0], uv[3]};
-        draw.uvRect = e.sprite->getFlipX() ? uvVolteado : uv;
+        uvVolteados[i] = {uv[2], uv[1], uv[0], uv[3]};
+        draw.uvRect = e.sprite->getFlipX() ? uvVolteados[i].data() : uv;
         draw.filtroCercano = e.sprite->getFiltroCercano();
-        spriteRenderer_.dibujar(draw);
+
+        Rendering::ClaveSprite& clave = claves[i];
+        clave.rutaTextura = draw.rutaTextura;
+        clave.filtroCercano = draw.filtroCercano;
+        std::copy(draw.uvRect, draw.uvRect + 4, clave.uvRect);
+        std::copy(draw.tint, draw.tint + 4, clave.tinte);
     }
+
+    // Los sprites consecutivos con la misma textura, filtro, region y tinte
+    // van en un solo dibujo (instanciado si el backend lo soporta); el orden
+    // de rasterizacion es el mismo que dibujandolos de a uno.
+    for (const Rendering::TramoDibujo& tramo : Rendering::agruparSpritesContiguos(claves))
+        spriteRenderer_.dibujarLote(dibujos.data() + tramo.inicio, tramo.cantidad);
 }
 
 void SceneRenderer::dibujarTilemaps(const FrameContext& ctx,
