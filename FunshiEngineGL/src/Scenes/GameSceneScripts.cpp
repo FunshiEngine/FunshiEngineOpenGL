@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "Registro/RecorridoComponentes.h"
 
 void GameScene::encolarScriptsIniciales() {
     const bool esRuntimeExportado = (managerGUI == nullptr);
@@ -40,12 +41,14 @@ void GameScene::ejecutarInicioScriptsEscena() {
     auto* gameObjects = getGameObjectsScene();
     if (!gameObjects || gameObjects->isEmpty() || !sceneRegistry) return;
 
+    // Objetos con Script, en el orden de la escena. Los handles se copian
+    // antes de llamar a los scripts: un script puede agregar componentes
+    // (GrupoUI) en el momento y eso rearma la vista de Script.
     std::vector<ObjetoHandle> handles;
-    Position<GameObject*>* pos = gameObjects->first();
-    while (pos && pos->getElement()) {
-        handles.push_back(pos->getElement()->getHandle());
-        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
-    }
+    recorrerConComponente<Script>(gameObjects, sceneRegistry.get(),
+                                  [&handles](GameObject* objeto, Script*) {
+                                      handles.push_back(objeto->getHandle());
+                                  });
 
     for (ObjetoHandle h : handles) {
         GameObject* objeto = sceneRegistry->resolver(h);
@@ -82,11 +85,13 @@ void GameScene::sincronizarScriptsActivosEscena() {
     scripts.swap(scriptsActivosObjeto_);
     handles.clear();
 
-    Position<GameObject*>* pos = gameObjects->first();
-    while (pos && pos->getElement()) {
-        handles.push_back(pos->getElement()->getHandle());
-        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
-    }
+    // Objetos con Script, en el orden de la escena; los handles se copian
+    // antes de llamar a onEnable y onDisable, que pueden agregar componentes
+    // en el momento (GrupoUI) y rearmar la vista de Script.
+    recorrerConComponente<Script>(gameObjects, sceneRegistry.get(),
+                                  [&handles](GameObject* objeto, Script*) {
+                                      handles.push_back(objeto->getHandle());
+                                  });
 
     for (ObjetoHandle h : handles) {
         GameObject* objeto = sceneRegistry->resolver(h);
