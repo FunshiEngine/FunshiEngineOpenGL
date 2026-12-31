@@ -1273,7 +1273,7 @@ add_test(NAME impostor-tests COMMAND impostor-tests)
 # Comprueba cache estatico/dinamico de sombras, shaders custom por material,
 # transparencia/depthMask, mallas dinamicas y ApiScriptGameObject v19.
 add_executable(render-v45-tests
-    ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests.cpp
+    ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests.cpp ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests2.cpp
 )
 target_include_directories(render-v45-tests PRIVATE
     ${SRC_DIR}
