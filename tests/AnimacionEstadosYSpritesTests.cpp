@@ -8,9 +8,11 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "Animacion/GeometriaGrafoAnimacion.h"
 #include "Animacion/GrafoAnimacion.h"
@@ -623,11 +625,175 @@ void probarAislamientoProyectosAnimacionesYSprites(const fs::path& dir) {
               "EditorSprites en proyecto 3D no muestra sprites del proyecto 2D");
 }
 
+
+// Parametros declarados y no declarados, tipos cruzados, nombres repetidos,
+// triggers, prioridad entre transiciones y cambios del grafo hechos por el
+// editor sobre un grafo referenciado.
+void probarMaquinaParametrosYPrioridad() {
+    GrafoAnimacion g = GrafoAnimacion::crearPorDefecto("Parametros");
+    const int idA = g.estados[0].id;
+    auto agregarEstado = [&](const char* nombre) {
+        EstadoAnimacion e;
+        e.id = g.siguienteIdEstado();
+        e.nombre = nombre;
+        g.estados.push_back(e);
+        return e.id;
+    };
+    const int idB = agregarEstado("B");
+    const int idC = agregarEstado("C");
+    const int idD = agregarEstado("D");
+
+    auto agregarParam = [&](const char* nombre, TipoParametroAnimacion tipo,
+                            bool b, int i, float f) {
+        ParametroAnimacion p;
+        p.nombre = nombre;
+        p.tipo = tipo;
+        p.valorBool = b;
+        p.valorInt = i;
+        p.valorFloat = f;
+        g.parametros.push_back(p);
+    };
+    agregarParam("vel", TipoParametroAnimacion::Float, false, 0, 1.0f);
+    agregarParam("modo", TipoParametroAnimacion::Int, false, 2, 0.0f);
+    agregarParam("suelo", TipoParametroAnimacion::Bool, true, 0, 0.0f);
+    agregarParam("saltar", TipoParametroAnimacion::Trigger, false, 0, 0.0f);
+    // Nombre repetido: el primero decide el tipo y el valor por defecto.
+    agregarParam("dup", TipoParametroAnimacion::Bool, true, 0, 0.0f);
+    agregarParam("dup", TipoParametroAnimacion::Int, false, 7, 0.0f);
+
+    auto agregarTransicion = [&](int desde, int hacia, float blend,
+                                 std::vector<CondicionTransicionAnim> conds,
+                                 bool esperarFin = false) {
+        TransicionAnimacion t;
+        t.id = g.siguienteIdTransicion();
+        t.desdeId = desde;
+        t.haciaId = hacia;
+        t.duracionBlend = blend;
+        t.esperarFinClip = esperarFin;
+        t.condiciones = std::move(conds);
+        g.transiciones.push_back(t);
+    };
+    agregarTransicion(idA, idB, 0.1f, {{"modo", OperadorCondicionAnim::Igual, 0.0f, 3}});
+    agregarTransicion(idA, idC, 0.2f, {{"noDeclarado", OperadorCondicionAnim::EsTrue, 0.0f, 0}});
+    agregarTransicion(kIdCualquierEstado, idD, 0.3f,
+                      {{"saltar", OperadorCondicionAnim::Disparado, 0.0f, 0}});
+    agregarTransicion(idA, idD, 0.4f,
+                      {{"vel", OperadorCondicionAnim::Mayor, 2.0f, 0},
+                       {"suelo", OperadorCondicionAnim::EsTrue, 0.0f, 0}});
+    agregarTransicion(kIdCualquierEstado, idA, 0.5f,
+                      {{"suelo", OperadorCondicionAnim::EsFalse, 0.0f, 0}});
+    agregarTransicion(idB, idA, 0.6f, {}, true);
+    agregarTransicion(idC, idA, 0.7f, {{"dup", OperadorCondicionAnim::Igual, 0.0f, 1}});
+    agregarTransicion(idD, idA, 0.8f,
+                      {{"otroNoDeclarado", OperadorCondicionAnim::Mayor, 0.5f, 0}});
+    agregarTransicion(idB, idC, 0.9f,
+                      {{"triggerNoDeclarado", OperadorCondicionAnim::Disparado, 0.0f, 0}});
+
+    MaquinaEstadosAnimacion m;
+    m.reiniciarConGrafo(&g);
+    VERIFICAR(m.estadoActualId() == idA, "la maquina arranca en el estado inicial");
+    VERIFICAR(!m.evaluarTransiciones(false), "sin cambios de parametros no hay transicion");
+    VERIFICAR(m.getInt("modo") == 2 && m.getFloat("vel") == 1.0f && m.getBool("suelo") &&
+                  m.getBool("noDeclarado", true) && m.getInt("dup") == 7 &&
+                  m.getBool("dup") && m.getFloat("dup", 9.0f) == 9.0f,
+              "los valores iniciales salen de los parametros declarados por tipo");
+
+    // Tipos cruzados: un entero no cambia el flotante del mismo nombre.
+    m.setInt("vel", 100);
+    m.setFloat("modo", 3.0f);
+    m.setFloat("vel", std::numeric_limits<float>::quiet_NaN());
+    VERIFICAR(!m.evaluarTransiciones(false) && m.getFloat("vel") == 1.0f &&
+                  m.getInt("vel") == 100,
+              "cada tipo de valor es independiente y setFloat ignora NaN");
+
+    float blend = -1.0f;
+    m.setFloat("vel", 3.0f);
+    VERIFICAR(m.evaluarTransiciones(false, &blend) && m.estadoActualId() == idD &&
+                  std::fabs(blend - 0.4f) < 1e-6f,
+              "una transicion del estado actual gana a las de Cualquier Estado");
+
+    VERIFICAR(!m.evaluarTransiciones(false), "un parametro no declarado vale su defecto");
+    m.setFloat("otroNoDeclarado", 0.7f);
+    VERIFICAR(m.evaluarTransiciones(false) && m.estadoActualId() == idA,
+              "una condicion sobre un parametro no declarado usa su valor vivo");
+    m.setFloat("vel", 1.0f);
+
+    m.setBool("noDeclarado", true);
+    m.dispararTrigger("saltar");
+    VERIFICAR(m.evaluarTransiciones(false) && m.estadoActualId() == idC,
+              "las transiciones del estado actual se prueban en el orden del grafo");
+    VERIFICAR(m.evaluarTransiciones(false) && m.estadoActualId() == idA,
+              "con un nombre repetido manda el tipo del primer parametro");
+    m.setBool("noDeclarado", false);
+    m.setBool("dup", false);
+    blend = -1.0f;
+    VERIFICAR(m.evaluarTransiciones(false, &blend) && m.estadoActualId() == idD &&
+                  std::fabs(blend - 0.3f) < 1e-6f,
+              "el trigger pendiente dispara la transicion desde Cualquier Estado");
+    m.setFloat("otroNoDeclarado", 0.0f);
+    VERIFICAR(!m.evaluarTransiciones(false) && m.estadoActualId() == idD,
+              "el trigger se consume al disparar");
+    m.setFloat("otroNoDeclarado", 1.0f);
+    VERIFICAR(m.evaluarTransiciones(false) && m.estadoActualId() == idA, "vuelve a A");
+
+    m.setFloat("vel", 1.0f);
+    m.dispararTrigger("saltar");
+    m.limpiarTriggers();
+    VERIFICAR(!m.evaluarTransiciones(false), "limpiarTriggers apaga los triggers");
+
+    m.setBool("suelo", false);
+    VERIFICAR(!m.evaluarTransiciones(false),
+              "Cualquier Estado no vuelve a entrar al estado actual");
+    m.setBool("suelo", true);
+
+    m.setInt("modo", 3);
+    VERIFICAR(m.evaluarTransiciones(false) && m.estadoActualId() == idB, "A -> B por modo");
+    m.setInt("modo", 2);
+    VERIFICAR(!m.evaluarTransiciones(false), "sin condiciones espera el fin del clip");
+    m.dispararTrigger("triggerNoDeclarado");
+    VERIFICAR(m.evaluarTransiciones(false) && m.estadoActualId() == idC,
+              "un trigger no declarado dispara la transicion");
+    m.setBool("dup", true);
+    VERIFICAR(m.evaluarTransiciones(false) && m.estadoActualId() == idA, "C -> A");
+    m.setInt("modo", 3);
+    VERIFICAR(m.evaluarTransiciones(false) && m.estadoActualId() == idB, "A -> B otra vez");
+    VERIFICAR(!m.evaluarTransiciones(false), "el trigger no declarado se consumio al disparar");
+    m.dispararTrigger("triggerNoDeclarado");
+    m.limpiarTriggers();
+    blend = -1.0f;
+    VERIFICAR(m.evaluarTransiciones(true, &blend) && m.estadoActualId() == idA &&
+                  std::fabs(blend - 0.6f) < 1e-6f,
+              "al terminar el clip dispara la transicion sin condiciones");
+
+    // El editor modifica el grafo referenciado y avisa con actualizarReferenciaGrafo.
+    m.setInt("modo", 2);
+    g.transiciones[0].condiciones[0].parametro = "vel";
+    g.transiciones[0].condiciones[0].umbralFloat = 1.0f;
+    m.actualizarReferenciaGrafo(&g);
+    VERIFICAR(m.evaluarTransiciones(false) && m.estadoActualId() == idB,
+              "tras editar una condicion se evalua con el parametro nuevo");
+    agregarParam("nuevo", TipoParametroAnimacion::Int, false, 5, 0.0f);
+    agregarTransicion(idB, idD, 0.25f, {{"nuevo", OperadorCondicionAnim::Igual, 0.0f, 5}});
+    m.actualizarReferenciaGrafo(&g);
+    VERIFICAR(m.evaluarTransiciones(false) && m.estadoActualId() == idD,
+              "un parametro agregado por el editor usa su valor declarado");
+    g.transiciones[7].desdeId = idB;
+    m.actualizarReferenciaGrafo(&g);
+    m.setFloat("otroNoDeclarado", 1.0f);
+    VERIFICAR(!m.evaluarTransiciones(false) && m.estadoActualId() == idD,
+              "una transicion que el editor movio a otro estado deja de salir del actual");
+    g.estados.erase(g.estados.begin() + 3);
+    m.actualizarReferenciaGrafo(&g);
+    VERIFICAR(m.estadoActualId() == idA,
+              "si el editor borra el estado actual la maquina vuelve al inicial");
+}
+
 }  // namespace
 
 int main() {
     const fs::path dir = crearTempDir("anim_estados_sprites");
     probarGrafoAnimacionYMaquina(dir);
+    probarMaquinaParametrosYPrioridad();
     probarAnimadoresSerializacionYOrden(dir);
     probarLienzoSpriteYPng(dir);
     probarInvalidacionTexturasYArbol();
