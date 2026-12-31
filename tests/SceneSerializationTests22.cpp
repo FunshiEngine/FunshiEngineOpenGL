@@ -213,6 +213,12 @@ void consolaConMuchasLineas() {
             ImGui::GetStyle().ItemSpacing.y;
         CHECK(std::fabs(inicioLineas - ImGui::GetStyle().WindowPadding.y) < 0.5f,
               "el alto total es una linea por mensaje mas el borde");
+        // Solo se dibujan las lineas que caen en la ventana (mas la que mide
+        // el alto de las filas).
+        const std::size_t enVentana =
+            static_cast<std::size_t>(kTamanoVentana.y / altoLinea) + 3;
+        CHECK(consola.lineasDibujadas() <= enVentana,
+              "la consola dibuja solo las lineas que caen en la ventana");
 
         // Clic sobre "mensaje 250", desplazada hasta esa linea: se elige y
         // muestra su detalle debajo, lo que agranda el alto total.
@@ -221,6 +227,8 @@ void consolaConMuchasLineas() {
         const float scroll = yLinea - 120.0f;
         cuadros.clic(dibujar, scroll, ImVec2(200.0f, 120.0f + altoLinea * 0.5f));
         const float altoElegida = cuadros.cuadro(dibujar, scroll);
+        CHECK(consola.lineasDibujadas() <= enVentana + 2,
+              "con una linea elegida se dibujan las de la ventana y la elegida");
         CHECK(altoElegida > alto + altoLinea * 0.5f,
               "elegir una linea lejana muestra su detalle y agranda el alto total");
         // La linea elegida sigue agrandando el alto aunque quede fuera de vista.
