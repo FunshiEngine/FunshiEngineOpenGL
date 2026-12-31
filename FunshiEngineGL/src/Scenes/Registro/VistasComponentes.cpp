@@ -18,36 +18,36 @@
 */
 #include "VistasComponentes.h"
 
+#include <algorithm>
+
 #include "../../Objetos/GameObject.h"
 
-const std::vector<ParComponente>& VistasComponentes::obtener(const std::type_info& tipo,
-                                                             Filtro filtro,
-                                                             ListaDE<GameObject*>& objetos,
-                                                             Revision revision) {
-    Vista* vista = nullptr;
-    for (const std::unique_ptr<Vista>& candidata : vistas_) {
-        if (*candidata->tipo == tipo) {
-            vista = candidata.get();
+const VistasComponentes::TipoConcreto& VistasComponentes::clasificar(
+    const Component& componente) {
+    const std::type_info& tipo = typeid(componente);
+    TipoConcreto* encontrado = nullptr;
+    for (TipoConcreto& candidato : tipos_) {
+        if (candidato.tipo == &tipo || *candidato.tipo == tipo) {
+            encontrado = &candidato;
             break;
         }
     }
-    if (!vista) {
-        vistas_.push_back(std::make_unique<Vista>());
-        vista = vistas_.back().get();
-        vista->tipo = &tipo;
-        vista->filtro = filtro;
+    if (!encontrado) {
+        tipos_.push_back(TipoConcreto{&tipo, {}, 0u});
+        encontrado = &tipos_.back();
     }
-    if (!vista->armada || !(vista->revision == revision)) {
-        armar(*vista, objetos);
-        vista->revision = revision;
-        vista->armada = true;
-        ++reconstrucciones_;
+    // El filtro de cada vista depende solo del tipo concreto: se prueba una
+    // vez por tipo y por vista.
+    for (std::size_t i = encontrado->evaluadas; i < vistas_.size(); ++i) {
+        if (vistas_[i]->filtro(&componente))
+            encontrado->vistas.push_back(static_cast<std::uint32_t>(i));
     }
-    return vista->pares;
+    encontrado->evaluadas = vistas_.size();
+    return *encontrado;
 }
 
-void VistasComponentes::armar(Vista& vista, ListaDE<GameObject*>& objetos) {
-    vista.pares.clear();
+template <typename F>
+void VistasComponentes::recorrer(ListaDE<GameObject*>& objetos, F&& f) {
     if (objetos.isEmpty()) return;
     Position<GameObject*>* pos = objetos.first();
     while (pos) {
@@ -57,11 +57,49 @@ void VistasComponentes::armar(Vista& vista, ListaDE<GameObject*>& objetos) {
             Position<Component*>* posComp = lista->first();
             while (posComp) {
                 Component* componente = posComp->getElement();
-                if (componente && vista.filtro(componente))
-                    vista.pares.push_back({objeto, componente});
+                if (componente) f(objeto, componente, clasificar(*componente));
                 posComp = (posComp != lista->last()) ? lista->next(posComp) : nullptr;
             }
         }
         pos = (pos != objetos.last()) ? objetos.next(pos) : nullptr;
     }
+}
+
+const std::vector<ParComponente>& VistasComponentes::obtener(const std::type_info& tipo,
+                                                             Filtro filtro,
+                                                             ListaDE<GameObject*>& objetos,
+                                                             Revision revision) {
+    std::uint32_t indice = 0u;
+    while (indice < vistas_.size() && *vistas_[indice]->tipo != tipo) ++indice;
+    const bool nueva = indice == vistas_.size();
+    if (nueva) {
+        vistas_.push_back(std::make_unique<Vista>());
+        vistas_.back()->tipo = &tipo;
+        vistas_.back()->filtro = filtro;
+    }
+
+    if (!armadas_ || !(revision_ == revision)) {
+        // La escena cambio: se rearman todas las vistas en una pasada.
+        for (const std::unique_ptr<Vista>& vista : vistas_) vista->pares.clear();
+        recorrer(objetos, [this](GameObject* objeto, Component* componente,
+                                 const TipoConcreto& concreto) {
+            for (std::uint32_t i : concreto.vistas)
+                vistas_[i]->pares.push_back({objeto, componente});
+        });
+        revision_ = revision;
+        armadas_ = true;
+        ++reconstrucciones_;
+    } else if (nueva) {
+        // Misma escena y un tipo nuevo: solo se arma su vista; las demas
+        // siguen intactas (alguien puede estar recorriendolas).
+        std::vector<ParComponente>& pares = vistas_[indice]->pares;
+        recorrer(objetos, [&pares, indice](GameObject* objeto, Component* componente,
+                                           const TipoConcreto& concreto) {
+            if (std::find(concreto.vistas.begin(), concreto.vistas.end(), indice) !=
+                concreto.vistas.end())
+                pares.push_back({objeto, componente});
+        });
+        ++reconstrucciones_;
+    }
+    return vistas_[indice]->pares;
 }

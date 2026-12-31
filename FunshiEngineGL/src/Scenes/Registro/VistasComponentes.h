@@ -43,11 +43,12 @@ struct ParComponente {
 // insercion de sus componentes. Un objeto con varios componentes del tipo
 // aparece una vez por componente.
 //
-// Cada vista recuerda la revision de la escena con la que se armo y se
-// reconstruye recien cuando se la pide con otra revision. La lista que
-// devuelve obtener() es valida hasta la siguiente llamada que la reconstruya:
-// quien la recorre no puede pedir la misma vista ni modificar la escena en
-// medio del recorrido.
+// Las vistas recuerdan la revision de la escena con la que se armaron. Al
+// pedir una con otra revision se rearman todas las vistas conocidas en una
+// sola pasada por los objetos; un tipo pedido por primera vez con la misma
+// revision arma solo su vista. La lista que devuelve obtener() es valida
+// hasta la siguiente llamada que la rearme: quien la recorre no puede
+// modificar la escena en medio del recorrido.
 class VistasComponentes {
 public:
     // Devuelve true si el componente es del tipo de la vista.
@@ -64,31 +65,41 @@ public:
     };
 
     // Vista del tipo 'tipo' armada sobre 'objetos' (la vista plana ya al
-    // dia). La reconstruye si la guardada es de otra revision.
+    // dia), rearmada antes si la escena cambio.
     const std::vector<ParComponente>& obtener(const std::type_info& tipo, Filtro filtro,
                                               ListaDE<GameObject*>& objetos,
                                               Revision revision);
 
-    // Olvida todas las vistas (se vuelven a armar al pedirlas).
-    void vaciar() noexcept { vistas_.clear(); }
-
-    // Cantidad de reconstrucciones hechas desde que se creo el objeto.
+    // Pasadas de armado hechas desde que se creo el objeto.
     std::uint64_t reconstrucciones() const noexcept { return reconstrucciones_; }
 
 private:
     struct Vista {
         const std::type_info* tipo = nullptr;
         Filtro filtro = nullptr;
-        Revision revision;
-        bool armada = false;
         std::vector<ParComponente> pares;
+    };
+    // Vistas en las que entra cada tipo concreto de componente visto, para
+    // no repetir el filtro por componente. 'evaluadas' es cuantas vistas (las
+    // primeras) ya se probaron con ese tipo.
+    struct TipoConcreto {
+        const std::type_info* tipo = nullptr;
+        std::vector<std::uint32_t> vistas;
+        std::size_t evaluadas = 0u;
     };
     // Cada vista vive en su propio bloque: pedir un tipo nuevo no mueve las
     // listas de los tipos que ya se estan usando.
     std::vector<std::unique_ptr<Vista>> vistas_;
+    std::vector<TipoConcreto> tipos_;
+    Revision revision_;
+    bool armadas_ = false;
     std::uint64_t reconstrucciones_ = 0u;
 
-    static void armar(Vista& vista, ListaDE<GameObject*>& objetos);
+    const TipoConcreto& clasificar(const Component& componente);
+    // Recorre los componentes de los objetos en orden y llama a 'f' con el
+    // objeto, el componente y su tipo concreto clasificado.
+    template <typename F>
+    void recorrer(ListaDE<GameObject*>& objetos, F&& f);
 };
 
 #endif
