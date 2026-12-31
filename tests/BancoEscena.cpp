@@ -28,7 +28,7 @@
 //   --profundidades 2,6,12      largo de las cadenas padre->hijo
 //   --repeticiones 7            repeticiones por medida (se informa la mediana)
 //   --sin-disco                 no mide el guardado ni la carga de escena ni el
-//                               snapshot de Play
+//                               snapshot de Play en disco
 //   --csv                       salida en CSV en lugar de texto
 //
 // Escena: cada objeto es un SimpleObject con Transform (lo trae el objeto),
@@ -425,6 +425,46 @@ std::vector<Medida> medirEscenario(const Opciones& opciones, int cantidad, int p
         if (!restauradoOk || cargados != cantidad || lucesCargadas != escena.luces) {
             std::fprintf(stderr,
                          "el snapshot en disco no reprodujo la escena: %d objetos (%d luces), "
+                         "se esperaban %d (%d)\n",
+                         cargados, lucesCargadas, cantidad, escena.luces);
+            valido = false;
+        }
+    }
+
+    // --- Snapshot de Play en memoria (ms) ---------------------------------
+    // Lo que hace el editor desde que el snapshot vive en memoria: guardar =
+    // escribir el indice y los FOB2 en memoria y validarlo; restaurar =
+    // recargar la escena desde memoria; retirar = soltar la memoria.
+    {
+        std::vector<double> tGuardar, tRestaurar, tRetirar;
+        SceneSerializer serializador(&escena.registro, &escena.editor, &escena.assets);
+        bool restauradoOk = true;
+        for (int r = 0; r < reps; ++r) {
+            SnapshotEscena snapshot;
+
+            auto t0 = Reloj::now();
+            serializador.save(snapshot);
+            restauradoOk = snapshot.valido() && restauradoOk;
+            tGuardar.push_back(std::chrono::duration<double, std::milli>(Reloj::now() - t0).count());
+
+            t0 = Reloj::now();
+            restauradoOk = serializador.load(snapshot) && restauradoOk;
+            tRestaurar.push_back(std::chrono::duration<double, std::milli>(Reloj::now() - t0).count());
+
+            t0 = Reloj::now();
+            snapshot.clear();
+            tRetirar.push_back(std::chrono::duration<double, std::milli>(Reloj::now() - t0).count());
+        }
+        medidas.push_back(medidaDe("snapshot de Play en memoria: guardar", "ms", tGuardar));
+        medidas.push_back(medidaDe("snapshot de Play en memoria: restaurar", "ms", tRestaurar));
+        medidas.push_back(medidaDe("snapshot de Play en memoria: retirar", "ms", tRetirar));
+        objs.clear();
+        int cargados = 0;
+        int lucesCargadas = 0;
+        escena.contar(cargados, lucesCargadas);
+        if (!restauradoOk || cargados != cantidad || lucesCargadas != escena.luces) {
+            std::fprintf(stderr,
+                         "el snapshot en memoria no reprodujo la escena: %d objetos (%d luces), "
                          "se esperaban %d (%d)\n",
                          cargados, lucesCargadas, cantidad, escena.luces);
             valido = false;
