@@ -668,6 +668,7 @@ int main() {
     rigidBodySerializaPropiedadesNuevas();
     sensorDetectaSinRespuestaYPlano2D();
     gestionDeObjetosDesdeScripts();
+    posicionDeFuenteEspacial();
     siembraPorDimension();
     proyeccionDeCamara();
     spriteRendererSerializaRoundTrip();

@@ -298,6 +298,99 @@ void spriteRendererSerializaRoundTrip() {
           "un sprite nuevo cubre la textura completa");
 }
 
+namespace {
+
+// Backend de audio que registra las posiciones que le llegan a cada sonido.
+// Lo llama el hilo de audio: se lee despues de esperarPilaVacia().
+class BackendAudioEspia : public NullAudioBackend {
+public:
+    struct Posicion {
+        int id;
+        float x, y, z;
+    };
+    int reproducirArchivo(const std::string&, float, bool, const float*) override {
+        std::lock_guard<std::mutex> lock(mtx);
+        return ++ultimoId;
+    }
+    void setPosicionSonido(int id, float x, float y, float z) override {
+        std::lock_guard<std::mutex> lock(mtx);
+        posiciones.push_back({id, x, y, z});
+    }
+    std::vector<Posicion> tomar() {
+        std::lock_guard<std::mutex> lock(mtx);
+        std::vector<Posicion> salida;
+        salida.swap(posiciones);
+        return salida;
+    }
+    std::mutex mtx;
+    int ultimoId = 0;
+    std::vector<Posicion> posiciones;
+};
+
+}  // namespace
+
+// AudioSource espacial: la primera actualizacion tras cada reproducir envia
+// la posicion del objeto y cada movimiento envia la nueva.
+void posicionDeFuenteEspacial() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_audio_posicion");
+    const std::string clip = (carpeta.ruta() / "paso.wav").string();
+    std::ofstream(clip) << "contenido";
+
+    auto espia = std::make_unique<BackendAudioEspia>();
+    BackendAudioEspia* backend = espia.get();
+    AudioEngine audio(std::move(espia));
+    audio.esperarPilaVacia();
+
+    auto objeto = GameObjectFactory::createSimpleObject(nullptr);
+    auto fuente = std::make_unique<AudioSource>();
+    AudioSource* src = fuente.get();
+    objeto->addComponent(std::move(fuente));
+    src->setRutaClip(clip);
+    src->setEspacial(true);
+    src->setMotor(&audio);
+    Transform* t = objeto->getComponent<Transform>();
+    t->setTranslatef(1.0f, 2.0f, 3.0f);
+
+    src->reproducir();
+    CHECK(src->isReproduciendo(), "la fuente espacial suena");
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    audio.esperarPilaVacia();
+    std::vector<BackendAudioEspia::Posicion> recibidas = backend->tomar();
+    CHECK(recibidas.size() == 1 && recibidas[0].id == 1 && recibidas[0].x == 1.0f &&
+              recibidas[0].y == 2.0f && recibidas[0].z == 3.0f,
+          "la primera actualizacion tras reproducir envia la posicion");
+
+    t->setTranslatef(4.0f, 5.0f, 6.0f);
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    audio.esperarPilaVacia();
+    recibidas = backend->tomar();
+    CHECK(!recibidas.empty() && recibidas.back().id == 1 &&
+              recibidas.back().x == 4.0f && recibidas.back().z == 6.0f,
+          "al moverse el objeto se envia la nueva posicion");
+
+    // Una nueva reproduccion (otro handle) vuelve a enviar la posicion aunque
+    // el objeto no se haya movido.
+    src->reproducir();
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    audio.esperarPilaVacia();
+    recibidas = backend->tomar();
+    CHECK(recibidas.size() == 1 && recibidas[0].id == 2 && recibidas[0].x == 4.0f,
+          "tras cada reproducir la primera posicion siempre se envia");
+
+    src->setEspacial(false);
+    t->setTranslatef(7.0f, 8.0f, 9.0f);
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    audio.esperarPilaVacia();
+    CHECK(backend->tomar().empty(), "una fuente global no envia posicion");
+
+    src->detener();
+    src->setEspacial(true);
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    audio.esperarPilaVacia();
+    CHECK(backend->tomar().empty(), "una fuente detenida no envia posicion");
+    src->setMotor(nullptr);
+}
+
 // La API de scripts expone la musica por ruta (v8 de la tabla de servicios).
 void musicaDesdeScripts() {
     TempPruebas::CarpetaPrueba carpeta("funshi_musica_scripts");
