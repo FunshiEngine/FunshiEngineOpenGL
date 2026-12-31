@@ -946,6 +946,19 @@ void testAgruparSpritesContiguos() {
     CHECK(Rendering::agruparSpritesContiguos({}).empty(), "sin sprites no hay tramos");
 }
 
+// Agrupado por clase sin GL: tramos consecutivos de la misma clase, en orden.
+void testAgruparTramosIguales() {
+    const auto tramos = Rendering::agruparTramosIguales({-1, -1, -1, 3, -1, 1, 1, 2, -1});
+    const std::vector<std::pair<std::size_t, std::size_t>> esperados = {
+        {0, 3}, {3, 1}, {4, 1}, {5, 2}, {7, 1}, {8, 1}};
+    bool iguales = tramos.size() == esperados.size();
+    for (std::size_t i = 0; iguales && i < tramos.size(); ++i)
+        iguales = tramos[i].inicio == esperados[i].first &&
+                  tramos[i].cantidad == esperados[i].second;
+    CHECK(iguales, "los nodos se juntan en tramos consecutivos del mismo rango de indices");
+    CHECK(Rendering::agruparTramosIguales({}).empty(), "sin nodos no hay tramos");
+}
+
 // Lo que rasteriza una copia de nodo del terreno: rango de indices, nodo y
 // deslizamiento (los de la instancia si es instanciada).
 struct NodoRasterizado {
@@ -1051,6 +1064,15 @@ void testTerrenoMismosNodosConYSinInstanciado() {
     const auto profCon = con.profundidad(&sombraCon);
     CHECK(!profSin.empty() && profCon == profSin,
           "la profundidad del terreno rasteriza los mismos nodos con y sin instanciado");
+    // Con mas luces de las que ilumina un dibujo cada nodo sube las suyas: se
+    // dibuja uno por uno aunque el backend instancie.
+    std::vector<LightData> luces(static_cast<std::size_t>(LightSystem::kMaxLights) + 1);
+    con.entorno.setLuces(luces.data(), static_cast<int>(luces.size()), nullptr);
+    int dibujosLuces = 0;
+    const auto colorLuces = con.color(&dibujosLuces);
+    CHECK(colorLuces == colorSin && dibujosLuces == static_cast<int>(colorSin.size()),
+          "con luces por nodo el terreno dibuja un nodo por dibujo");
+
     std::cout << "  [terreno] " << colorSin.size() << " nodos de color y " << profSin.size()
               << " de sombra; dibujos sin instanciado " << dibujosSin << "+" << sombraSin
               << ", con instanciado " << dibujosCon << "+" << sombraCon << std::endl;
@@ -1116,5 +1138,6 @@ void pruebasLotesDibujo() {
     testAgruparSpritesContiguos();
     testSpritesMismoOrdenConYSinInstanciado();
     testMuchosSpritesMedicion();
+    testAgruparTramosIguales();
     testTerrenoMismosNodosConYSinInstanciado();
 }

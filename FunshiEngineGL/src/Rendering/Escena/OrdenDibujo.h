@@ -94,6 +94,10 @@ struct ClaveSprite {
 // dibujar cada tramo en una llamada rasteriza lo mismo en el mismo orden.
 std::vector<TramoDibujo> agruparSpritesContiguos(const std::vector<ClaveSprite>& claves);
 
+// Parte una secuencia de clases en tramos consecutivos de la misma clase
+// (por ejemplo, el rango de indices de cada nodo del terreno). No reordena.
+std::vector<TramoDibujo> agruparTramosIguales(const std::vector<int>& clases);
+
 }  // namespace Rendering
 
 #endif

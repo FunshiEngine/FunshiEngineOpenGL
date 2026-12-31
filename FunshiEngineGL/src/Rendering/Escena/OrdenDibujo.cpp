@@ -148,4 +148,16 @@ std::vector<TramoDibujo> agruparSpritesContiguos(const std::vector<ClaveSprite>&
     return tramos;
 }
 
+std::vector<TramoDibujo> agruparTramosIguales(const std::vector<int>& clases) {
+    std::vector<TramoDibujo> tramos;
+    for (std::size_t i = 0; i < clases.size(); ++i) {
+        if (!tramos.empty() && clases[tramos.back().inicio] == clases[i]) {
+            ++tramos.back().cantidad;
+        } else {
+            tramos.push_back({i, 1});
+        }
+    }
+    return tramos;
+}
+
 }  // namespace Rendering
