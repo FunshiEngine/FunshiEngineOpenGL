@@ -24,9 +24,17 @@
 //     lotes no se vuelven a hornear (no se crean ni destruyen mallas en GPU).
 //     La cache de una vista previa se suelta cuando su camara deja de pintar
 //     o no hay interfaz del editor.
+//   - Materiales: la pasada de objetos dibuja cada malla en el mismo orden y
+//     con el mismo estado (programa, textura difusa, banderas, mezcla) cuadro
+//     tras cuadro; un material o una textura que cambian se ven en el cuadro
+//     siguiente.
 
 #include "RenderV45TestsDetalle.h"
 
+#include <sstream>
+
+#include "../FunshiEngineGL/src/Assets/Imagenes/Image.h"
+#include "../FunshiEngineGL/src/Assets/Imagenes/TextureManager.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/CameraComponent.h"
 #include "../FunshiEngineGL/src/Rendering/Escena/SceneRenderer.h"
 
@@ -222,6 +230,323 @@ void testLoteEstaticoDosVistas() {
     ConfigRendimiento::actual() = cfgOriginal;
 }
 
+// Resolvedor que cuenta las consultas y delega en el del motor.
+class ResolvedorContador : public IResolutorMateriales {
+public:
+    mutable int consultas = 0;
+    const IMaterial* materialDeRegion(const GameObject* objeto,
+                                      const std::string& nombreRegion) const override {
+        ++consultas;
+        return real_.materialDeRegion(objeto, nombreRegion);
+    }
+
+private:
+    ResolvedorMateriales real_;
+};
+
+// Backend que da un nombre distinto a cada textura y anota, en cada dibujo,
+// la malla, la textura de la unidad 0, la bandera de textura difusa, la mezcla
+// y la escritura de profundidad.
+class BackendDibujos : public BackendV45Falso {
+public:
+    struct Dibujo {
+        Handle malla = kInvalidHandle;
+        Handle textura0 = kInvalidHandle;
+        int usaTextura = -1;
+        bool mezcla = false;
+        bool mascara = true;
+        unsigned int instancias = 1;
+        bool operator==(const Dibujo& o) const {
+            return malla == o.malla && textura0 == o.textura0 && usaTextura == o.usaTextura &&
+                   mezcla == o.mezcla && mascara == o.mascara && instancias == o.instancias;
+        }
+    };
+    std::vector<Dibujo> dibujos;
+    int texturasCreadas = 0;
+
+    Handle createTexture2D(const Image2D&) override {
+        ++texturasCreadas;
+        return static_cast<Handle>(700 + texturasCreadas);
+    }
+    void bindTexture2D(Handle textura, int unidad) override {
+        if (unidad >= 0 && unidad < 16) unidades_[unidad] = textura;
+    }
+    void drawMesh(Handle malla, unsigned int primero, unsigned int cantidad) override {
+        BackendV45Falso::drawMesh(malla, primero, cantidad);
+        anotar(malla, 1u);
+    }
+    void drawMeshInstanced(Handle malla, const float* modelos, unsigned int cantidad,
+                           unsigned int primero, unsigned int indices) override {
+        BackendV45Falso::drawMeshInstanced(malla, modelos, cantidad, primero, indices);
+        anotar(malla, cantidad);
+    }
+
+private:
+    Handle unidades_[16] = {};
+    void anotar(Handle malla, unsigned int instancias) {
+        Dibujo d;
+        d.malla = malla;
+        d.textura0 = unidades_[0];
+        d.usaTextura = ultimoInt("uUseTexture");
+        d.mezcla = blendActual;
+        d.mascara = depthMaskActual;
+        d.instancias = instancias;
+        dibujos.push_back(d);
+    }
+};
+
+std::shared_ptr<Image> imagenColor(unsigned char r) {
+    auto img = std::make_shared<Image>();
+    img->width = 1;
+    img->height = 1;
+    img->channels = 4;
+    img->pixels = {r, 0, 0, 255};
+    return img;
+}
+
+// Malla de dos triangulos con una region por triangulo.
+std::shared_ptr<Mesh> crearMallaDosRegiones() {
+    auto m = crearTrianguloConNormales(1.0f, 0u);
+    m->name = "DosRegiones";
+    m->vertices.push_back({-1.0f, 0.5f, -1.0f});
+    m->vertices.push_back({1.0f, 0.5f, -1.0f});
+    m->vertices.push_back({0.0f, 1.5f, 1.0f});
+    m->uvs.push_back({0.0f, 0.0f});
+    m->uvs.push_back({1.0f, 0.0f});
+    m->uvs.push_back({0.5f, 1.0f});
+    m->indices = {0u, 1u, 2u, 3u, 4u, 5u};
+    m->computeNormals();
+    m->computeTangents();
+    SubMalla a;
+    a.nombreMaterial = "Casco";
+    a.indiceInicio = 0;
+    a.indiceCantidad = 3;
+    SubMalla b;
+    b.nombreMaterial = "Vela";
+    b.indiceInicio = 3;
+    b.indiceCantidad = 3;
+    m->subMallas = {a, b};
+    return m;
+}
+
+// Escena con objetos de materiales variados: texturizados (dos texturas),
+// translucido, solo color, doble cara, con regiones y copias de la misma
+// malla y material (para el instanciado y el lote).
+struct EscenaMateriales {
+    BackendDibujos backend;
+    Rendering::GestorShaders gestor{backend};
+    SceneRenderer renderer{backend};
+    ResolvedorContador resolvedor;
+    TextureManager texturas;
+    AssetManager assets;
+    std::unique_ptr<GameObject> ojo;
+    CameraComponent* camaraOjo = nullptr;
+    std::vector<std::unique_ptr<GameObject>> objetos;
+    std::vector<std::shared_ptr<Mesh>> mallas;
+    ListaDE<GameObject*> lista;
+    SceneRenderer::FrameContext ctx;
+    std::size_t regionesPorCuadro = 0;
+
+    EscenaMateriales() {
+        texturas.putTexture("Texturas/a.png", imagenColor(10));
+        texturas.putTexture("Texturas/b.png", imagenColor(20));
+        texturas.putTexture("Texturas/c.png", imagenColor(30));
+        renderer.setGestorShaders(&gestor);
+        renderer.setResolvedorMateriales(&resolvedor);
+        renderer.setTextureManager(&texturas);
+
+        ojo = GameObjectFactory::createSimpleObject(nullptr, "Ojo");
+        ojo->getComponent<Transform>()->setTranslatef(0.0f, 0.0f, 25.0f);
+        auto cam = std::make_unique<CameraComponent>();
+        camaraOjo = cam.get();
+        camaraOjo->setUp(ojo.get());
+        ojo->addComponent(std::move(cam));
+
+        auto compartida = crearTrianguloConNormales(1.0f, 0u);
+        for (int i = 0; i < 14; ++i) {
+            auto obj = GameObjectFactory::createSimpleObject(nullptr, "Obj");
+            obj->getComponent<Transform>()->setTranslatef(static_cast<float>(i % 7) * 2.5f - 7.5f,
+                                                          static_cast<float>(i / 7) * 2.5f,
+                                                          -static_cast<float>(i % 3));
+            std::shared_ptr<Mesh> malla = (i >= 10) ? compartida
+                                          : (i == 6 ? crearMallaDosRegiones()
+                                                    : crearTrianguloConNormales(1.0f, 0u));
+            auto modelo = std::make_unique<Model>();
+            modelo->asignarMallaDinamica(malla);
+            obj->addComponent(std::move(modelo));
+            malla->revisionGeometria = 0u;
+            switch (i) {
+            case 0: case 1: case 10: case 11: case 12: case 13: {
+                auto* mat = new Material();
+                mat->setDiffuseMapPath(i == 1 ? "Texturas/b.png" : "Texturas/a.png");
+                obj->addComponent(std::unique_ptr<Component>(mat));
+                break;
+            }
+            case 2: {
+                auto* mat = new Material();
+                mat->setModoTransparencia(IMaterial::ModoTransparencia::Transparente);
+                mat->setDiffuseMapPath("Texturas/a.png");
+                obj->addComponent(std::unique_ptr<Component>(mat));
+                break;
+            }
+            case 3: break;  // solo el Color del objeto
+            case 4: {
+                auto* mat = new Material();
+                mat->setDobleCara(true);
+                mat->setSpecularMapPath("Texturas/c.png");
+                obj->addComponent(std::unique_ptr<Component>(mat));
+                break;
+            }
+            case 5: {
+                auto* mat = new Material();
+                mat->setDiffuseRgba(1.0f, 1.0f, 1.0f, 0.5f);
+                obj->addComponent(std::unique_ptr<Component>(mat));
+                break;
+            }
+            case 6: {
+                auto materiales = std::make_unique<Materiales>();
+                materiales->agregarRegion("Casco");
+                materiales->agregarRegion("Vela");
+                materiales->materialDe("Casco")->setDiffuseMapPath("Texturas/b.png");
+                materiales->materialDe("Vela")->setModoTransparencia(
+                    IMaterial::ModoTransparencia::Transparente);
+                obj->addComponent(std::move(materiales));
+                break;
+            }
+            default: {
+                auto* mat = new Material();
+                mat->setDiffuseMapPath("Texturas/c.png");
+                obj->addComponent(std::unique_ptr<Component>(mat));
+                break;
+            }
+            }
+            regionesPorCuadro += malla->subMallas.empty() ? 1u : malla->subMallas.size();
+            lista.addLast(obj.get());
+            mallas.push_back(std::move(malla));
+            objetos.push_back(std::move(obj));
+        }
+
+        ctx.gameObjects = &lista;
+        ctx.assetManager = &assets;
+        ctx.deltaTime = 1.0f / 60.0f;
+        ctx.framebufferWidth = 64;
+        ctx.framebufferHeight = 64;
+        ctx.mostrarGrilla = false;
+        ctx.mostrarVisualesDepuracion = false;
+    }
+
+    ~EscenaMateriales() { renderer.setGestorShaders(nullptr); }
+
+    // Dibujos de un cuadro y consultas al resolvedor.
+    std::vector<BackendDibujos::Dibujo> cuadro(int* consultas = nullptr) {
+        backend.dibujos.clear();
+        resolvedor.consultas = 0;
+        renderer.render(ctx, ojo.get(), camaraOjo);
+        if (consultas) *consultas = resolvedor.consultas;
+        return backend.dibujos;
+    }
+};
+
+void testMaterialesMismoOrdenYEstado(bool instanciadoYLote) {
+    const ConfigRendimiento cfgOriginal = ConfigRendimiento::actual();
+    ConfigRendimiento cfg = configLoteEstatico();
+    cfg.dibujado.instanciado = instanciadoYLote;
+    cfg.dibujado.loteEstatico = instanciadoYLote;
+    ConfigRendimiento::actual() = cfg;
+
+    EscenaMateriales escena;
+    escena.cuadro();
+    int consultas = 0;
+    const std::vector<BackendDibujos::Dibujo> primero = escena.cuadro(&consultas);
+    bool iguales = true;
+    for (int i = 0; i < 3; ++i) iguales = iguales && escena.cuadro() == primero;
+    CHECK(!primero.empty() && iguales,
+          "cada cuadro dibuja las mallas en el mismo orden y con el mismo estado");
+
+    // Las tres regiones translucidas (dos objetos y la vela del objeto con
+    // regiones) mezclan y no escriben profundidad, y se dibujan despues de
+    // todos los objetos opacos.
+    int translucidos = 0;
+    bool conMezcla = true;
+    std::size_t primerTranslucido = primero.size();
+    for (std::size_t i = 0; i < primero.size(); ++i) {
+        if (primero[i].mascara) continue;
+        ++translucidos;
+        conMezcla = conMezcla && primero[i].mezcla;
+        primerTranslucido = std::min(primerTranslucido, i);
+    }
+    CHECK(translucidos == 3 && conMezcla && !primero.back().mascara &&
+              primerTranslucido + 4 >= primero.size(),
+          "las regiones translucidas mezclan, no escriben profundidad y van al final");
+
+    std::cout << "  [materiales] " << (instanciadoYLote ? "con" : "sin")
+              << " instanciado y lote: " << primero.size() << " dibujos, consultas de material "
+              << "por cuadro " << consultas << " (" << escena.regionesPorCuadro
+              << " regiones)" << std::endl;
+
+    ConfigRendimiento::actual() = cfgOriginal;
+}
+
+// Un material o una textura que cambian se ven en el cuadro siguiente.
+void testMaterialCambiadoSeVeEnElCuadroSiguiente() {
+    const ConfigRendimiento cfgOriginal = ConfigRendimiento::actual();
+    ConfigRendimiento cfg = configLoteEstatico();
+    cfg.dibujado.loteEstatico = false;
+    ConfigRendimiento::actual() = cfg;
+
+    EscenaMateriales escena;
+    // Solo el objeto 1 (textura b) en la escena.
+    escena.lista.clear();
+    escena.lista.addLast(escena.objetos[1].get());
+    const auto antes = escena.cuadro();
+    CHECK(antes.size() == 1u && antes[0].usaTextura == 1 && antes[0].textura0 != kInvalidHandle,
+          "el objeto texturizado se dibuja con su textura difusa");
+
+    // Otra ruta en el material: el cuadro siguiente usa la textura nueva.
+    Material* mat = escena.objetos[1]->getComponent<Material>();
+    mat->setDiffuseMapPath("Texturas/c.png");
+    const auto conC = escena.cuadro();
+    CHECK(conC.size() == 1u && conC[0].usaTextura == 1 && conC[0].textura0 != antes[0].textura0,
+          "al cambiar la ruta del material el cuadro siguiente enlaza la textura nueva");
+
+    // Sin ruta: el cuadro siguiente dibuja sin textura.
+    mat->setDiffuseMapPath("");
+    const auto sinTextura = escena.cuadro();
+    CHECK(sinTextura.size() == 1u && sinTextura[0].usaTextura == 0,
+          "al quitar la textura el cuadro siguiente dibuja sin ella");
+
+    // Misma ruta con otra imagen (recarga del archivo): textura nueva en GPU.
+    mat->setDiffuseMapPath("Texturas/c.png");
+    const auto otraVezC = escena.cuadro();
+    escena.texturas.putTexture("Texturas/c.png", imagenColor(40));
+    const int creadasAntes = escena.backend.texturasCreadas;
+    const auto recargada = escena.cuadro();
+    CHECK(recargada.size() == 1u && recargada[0].usaTextura == 1 &&
+              escena.backend.texturasCreadas == creadasAntes + 1 &&
+              recargada[0].textura0 != otraVezC[0].textura0,
+          "al recargar la imagen de la misma ruta el cuadro siguiente sube y enlaza la nueva");
+
+    // Una ruta que no carga: sin textura, y no se reintenta en cada cuadro.
+    mat->setDiffuseMapPath("Texturas/no_existe.png");
+    const auto rota = escena.cuadro();
+    const auto rotaOtraVez = escena.cuadro();
+    CHECK(rota.size() == 1u && rota[0].usaTextura == 0 && rotaOtraVez == rota,
+          "una textura que no carga se dibuja sin ella en cada cuadro");
+
+    // Deserializar el material cambia lo que se dibuja en el cuadro siguiente.
+    Material origen;
+    origen.setDiffuseMapPath("Texturas/a.png");
+    std::stringstream flujo;
+    origen.saveComponent(&flujo);
+    flujo.seekg(0);
+    mat->loadComponent(&flujo);
+    const auto deserializado = escena.cuadro();
+    CHECK(deserializado.size() == 1u && deserializado[0].usaTextura == 1,
+          "un material leido de disco se dibuja con su textura en el cuadro siguiente");
+
+    ConfigRendimiento::actual() = cfgOriginal;
+}
+
 // CacheLotesPorVista sola: una cache por vista y desalojo de las vistas
 // previas que ya no estan.
 void testCacheLotesPorVista() {
@@ -275,4 +600,7 @@ void pruebasLotesDibujo() {
     testLoteEstaticoUnaVista();
     testLoteEstaticoDosVistas();
     testCacheLotesPorVista();
+    testMaterialesMismoOrdenYEstado(false);
+    testMaterialesMismoOrdenYEstado(true);
+    testMaterialCambiadoSeVeEnElCuadroSiguiente();
 }
