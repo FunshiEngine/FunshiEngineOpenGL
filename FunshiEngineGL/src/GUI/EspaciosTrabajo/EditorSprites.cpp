@@ -16,6 +16,7 @@
 
 #include "../../Assets/Imagenes/TextureManager.h"
 #include "../../Configuracion/EditorConfig.h"
+#include "../RutasAbiertas.h"
 #include "../Tema/Escala.h"
 #include "../Tema/TemaEditor.h"
 #include "../Widgets/Busqueda.h"
@@ -566,11 +567,7 @@ void EditorSprites::dibujarPanelIzquierdo() {
                 const std::string rel = EditorConfig::relativizarRuta(ruta);
                 if (!Busqueda::coincide(rel, filtroSprites_)) continue;
                 ++visibles;
-                std::error_code ecEq;
-                const bool sel = !rutaAbierta_.empty() &&
-                                 (ruta == rutaAbierta_ ||
-                                  fs::weakly_canonical(ruta, ecEq) ==
-                                      fs::weakly_canonical(rutaAbierta_, ecEq));
+                const bool sel = RutasAbiertas::coinciden(ruta, rutaAbierta_);
                 ImGui::PushID(i);
                 const ImVec2 ini = ImGui::GetCursorScreenPos();
                 const float anchoFila = ImGui::GetContentRegionAvail().x;

@@ -28,6 +28,7 @@
 #include "../../Objetos/Componentes/Render/SpriteRenderer.h"
 #include "../../Objetos/GameObject.h"
 #include "../../Scenes/Registro/SceneRegistry.h"
+#include "../RutasAbiertas.h"
 #include "../Tema/Escala.h"
 #include "../Tema/TemaEditor.h"
 #include "../Widgets/Busqueda.h"
@@ -815,11 +816,7 @@ void EditorAnimaciones::dibujarPanelIzquierdo(float /*ancho*/) {
                 const std::string nombre = fs::path(ruta).filename().string();
                 if (!Busqueda::coincide(nombre, filtroGrafos_)) continue;
                 ++visibles;
-                std::error_code ecEq;
-                const bool sel = !rutaAbierta_.empty() &&
-                                 (ruta == rutaAbierta_ ||
-                                  fs::weakly_canonical(ruta, ecEq) ==
-                                      fs::weakly_canonical(rutaAbierta_, ecEq));
+                const bool sel = RutasAbiertas::coinciden(ruta, rutaAbierta_);
                 ImGui::PushID(i);
                 const ImVec2 ini = ImGui::GetCursorScreenPos();
                 const float anchoFila = ImGui::GetContentRegionAvail().x;

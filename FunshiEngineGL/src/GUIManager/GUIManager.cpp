@@ -24,6 +24,7 @@
 #include "../Scenes/Editor/EditorController.h"
 #include "../Scenes/Registro/SceneRegistry.h"
 #include "../Mods/Api/RegistroPanelesMods.h"
+#include "../GUI/RutasAbiertas.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -115,11 +116,7 @@ GUIManager::GUIManager(GLFWwindow* window)
             if (editorTextoGUI->estaAbierto(ruta)) return 1;
         }
         auto coincide = [&ruta](const std::string& abierta) {
-            if (abierta.empty()) return false;
-            if (ruta == abierta) return true;
-            std::error_code ec;
-            return std::filesystem::weakly_canonical(ruta, ec) ==
-                   std::filesystem::weakly_canonical(abierta, ec);
+            return RutasAbiertas::coinciden(ruta, abierta);
         };
         if (editorSpritesGUI && coincide(editorSpritesGUI->rutaAbierta()))
             return espacioActivo_ == EspacioTrabajoEditor::Sprites ? 2 : 1;
