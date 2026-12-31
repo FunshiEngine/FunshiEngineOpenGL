@@ -95,8 +95,9 @@ public:
     // Toma el menor id libre (lo saca de la lista) o max+1. Lo usa createObject
     // y el serializador al sanar un hijo con id 0.
     int reservarSiguienteId();
-    // Cambia el id de un objeto registrado. Devuelve false si el objeto no
-    // esta registrado, el id es negativo o lo usa otro objeto.
+    // Cambia el id de un objeto registrado y actualiza el indice por id, los
+    // ids libres y el maximo visto. Devuelve false si el objeto no esta
+    // registrado, el id es negativo o lo usa otro objeto.
     bool cambiarId(GameObject* object, int nuevoId);
     bool replaceRoot(std::unique_ptr<GameObject> root);
     bool deleteObject(GameObject* object);

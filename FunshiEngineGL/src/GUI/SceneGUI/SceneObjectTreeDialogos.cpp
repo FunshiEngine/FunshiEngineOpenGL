@@ -40,6 +40,11 @@ void SceneObjectTree::dibujarDialogosModales() {
             const bool enter = ImGui::InputText(
                 "##id", bufferDialogo, sizeof(bufferDialogo),
                 ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_EnterReturnsTrue);
+            if (!errorDialogoId_.empty()) {
+                ImGui::Spacing();
+                ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error), "%s",
+                                   errorDialogoId_.c_str());
+            }
             ImGui::Spacing();
             ImGui::Separator();
             ImGui::Spacing();
@@ -51,19 +56,40 @@ void SceneObjectTree::dibujarDialogosModales() {
             const bool cancelado =
                 ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
                 ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+            // Con un id que ya usa otro objeto el modal sigue abierto, con el
+            // motivo a la vista y el texto en el campo para corregirlo.
+            bool idRepetido = false;
             if (confirmado) {
                 int nuevoId = std::atoi(bufferDialogo);
                 const bool esRaiz = objetoEnDialogo->getParentEntity() == nullptr;
                 if (nuevoId > 0 || (esRaiz && nuevoId >= 0)) {
-                    objetoEnDialogo->setId(nuevoId);
-                    if (events)
-                        events->publish({SceneEventType::ComponentChanged,
-                                         objetoEnDialogo->getHandle(),
-                                         ObjetoHandle{},
-                                         objetoEnDialogo->getId()});
+                    // El registro mantiene el indice por id y rechaza ids
+                    // repetidos; un objeto que ya no esta registrado cierra
+                    // el dialogo sin cambios.
+                    bool aplicado = false;
+                    if (scene) {
+                        aplicado = scene->cambiarId(objetoEnDialogo, nuevoId);
+                        idRepetido = !aplicado && scene->contains(objetoEnDialogo);
+                    } else {
+                        objetoEnDialogo->setId(nuevoId);
+                        aplicado = true;
+                    }
+                    if (aplicado) {
+                        if (events)
+                            events->publish({SceneEventType::ComponentChanged,
+                                             objetoEnDialogo->getHandle(),
+                                             ObjetoHandle{},
+                                             objetoEnDialogo->getId()});
+                    } else if (idRepetido) {
+                        char aviso[256];
+                        std::snprintf(aviso, sizeof(aviso), Localizacion::tr(Texto::IdEnUso),
+                                      nuevoId);
+                        errorDialogoId_ = aviso;
+                    }
                 }
             }
-            if (confirmado || cancelado) {
+            if (cancelado || (confirmado && !idRepetido)) {
+                errorDialogoId_.clear();
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
                 ImGui::CloseCurrentPopup();

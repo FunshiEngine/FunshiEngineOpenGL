@@ -170,6 +170,8 @@ private:
     GameObject* objetoEnDialogo = nullptr;
     std::vector<GameObject*> objetosEnDialogoEliminar_;
     char bufferDialogo[256] = "";
+    // Aviso del dialogo Cambiar ID cuando el id pedido ya lo usa otro objeto.
+    std::string errorDialogoId_;
     bool dialogoRecienAbierto = false; // para abrir el popup solo la primera vez
 };
 

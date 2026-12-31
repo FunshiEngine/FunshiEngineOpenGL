@@ -239,8 +239,25 @@ int SceneRegistry::reservarSiguienteId() {
 }
 
 bool SceneRegistry::cambiarId(GameObject* object, int nuevoId) {
-    if (!object) return false;
+    if (!contains(object) || nuevoId < 0) return false;
+    const int idActual = object->getId();
+    if (nuevoId == idActual) return true;
+    // getObjectByID cae a un recorrido lineal si el indice no tiene el id, asi
+    // que tambien detecta un id repetido que el indice no conozca.
+    GameObject* ocupante = getObjectByID(nuevoId);
+    if (ocupante && ocupante != object) return false;
+
+    auto itId = indicePorId_.find(idActual);
+    if (itId != indicePorId_.end() && itId->second == object) {
+        indicePorId_.erase(itId);
+    }
     object->setId(nuevoId);
+    indicePorId_[nuevoId] = object;
+    // El id tomado deja de estar libre y cuenta como maximo visto, para que
+    // reservarSiguienteId no lo vuelva a repartir. El id anterior no pasa a
+    // los libres: solo se reutilizan ids de borrados.
+    idsLibres_.erase(nuevoId);
+    if (nuevoId > maxIdVisto_) maxIdVisto_ = nuevoId;
     return true;
 }
 

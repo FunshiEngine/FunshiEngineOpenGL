@@ -478,6 +478,7 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
         if (Widgets::opcionMenu(Localizacion::etiqueta(Texto::CambiarID).c_str())) {
             dialogoActivo = DialogoTipo::CambiarID;
             objetoEnDialogo = object;
+            errorDialogoId_.clear();
             std::snprintf(bufferDialogo, sizeof(bufferDialogo), "%d", object->getId());
             dialogoRecienAbierto = true;
         }
