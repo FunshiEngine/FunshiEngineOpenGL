@@ -706,6 +706,7 @@ int main() {
     cambiarIdMantieneElIndicePorId();
     transformsDerivadosYActivoEnJerarquia();
     dibujoDepuracionMallaCollider();
+    cargaFob2ConComponentesDesconocidos();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

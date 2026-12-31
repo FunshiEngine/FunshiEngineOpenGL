@@ -278,5 +278,6 @@ void reparentarActualizaElOrdenPorEtiqueta();
 void cambiarIdMantieneElIndicePorId();
 void transformsDerivadosYActivoEnJerarquia();
 void dibujoDepuracionMallaCollider();
+void cargaFob2ConComponentesDesconocidos();
 
 #endif
