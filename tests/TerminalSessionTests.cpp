@@ -27,6 +27,7 @@
 // marca aparece o vence un deadline, para que la suite nunca se cuelgue. Si
 // ConPTY no esta disponible el test sale con 77 (ctest lo reporta como skip).
 
+#include "../FunshiEngineGL/src/Terminal/BufferSalidaTerminal.h"
 #include "../FunshiEngineGL/src/Terminal/TerminalSession.h"
 
 #include "TempPruebas.h"
@@ -38,6 +39,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace {
 int total = 0;
@@ -135,9 +137,117 @@ bool detenerConTimeout(TerminalSession& sesion, int ms) {
         hilo.detach();
     return completo;
 }
+// Modelo de referencia del recorte: una cadena a la que se agrega al final
+// y, al pasarse del maximo, se le borra el frente desde el byte que queda a
+// `maximo` del final, retrocediendo sobre los bytes de continuacion UTF-8 que
+// lo preceden. Cuenta los bytes que desplaza al borrar el frente.
+struct SalidaReferencia {
+    std::size_t maximo;
+    std::string datos;
+    unsigned long long movidos = 0;
+
+    void agregar(const char* p, std::size_t n) {
+        datos.append(p, n);
+        if (datos.size() <= maximo) return;
+        std::size_t corte = datos.size() - maximo;
+        while (corte > 0 && (static_cast<unsigned char>(datos[corte - 1]) & 0xC0) == 0x80)
+            --corte;
+        movidos += datos.size() - corte;
+        datos.erase(0, corte);
+    }
+    std::string extraer() {
+        std::string r;
+        r.swap(datos);
+        return r;
+    }
+};
+
+// Flujo UTF-8 valido con ASCII y codepoints de 2, 3 y 4 bytes mezclados.
+std::string flujoUtf8(std::size_t bytes, unsigned semilla) {
+    static const char* piezas[] = {"a", "Z", "\n", "\xC3\xB1", "\xE2\x82\xAC",
+                                   "\xF0\x9F\x98\x80", "0", "\xCE\xA9"};
+    std::string s;
+    unsigned x = semilla;
+    while (s.size() < bytes) {
+        x = x * 1103515245u + 12345u;
+        s += piezas[(x >> 16) % 8];
+    }
+    return s;
+}
+
+// El anillo conserva exactamente lo mismo que el modelo para cualquier
+// tamano de bloque y lectura intercalada, y al llenarse no desplaza lo
+// guardado por cada bloque nuevo.
+void probarBufferSalida() {
+    {
+        BufferSalidaTerminal vacio(8);
+        CHECK(vacio.vacio() && vacio.extraer().empty(), "un buffer nuevo esta vacio");
+        vacio.agregar("abc", 3);
+        CHECK(vacio.tamano() == 3 && vacio.extraer() == "abc" && vacio.vacio(),
+              "extraer devuelve lo agregado y vacia el buffer");
+        vacio.agregar("0123456789", 10);
+        CHECK(vacio.extraer() == "23456789", "con el maximo superado quedan los ultimos bytes");
+        vacio.agregar("xy", 2);
+        vacio.agregar("", 0);
+        CHECK(vacio.extraer() == "xy", "tras extraer se vuelve a llenar desde vacio");
+    }
+    {
+        // El corte cae despues de bytes de continuacion: se conservan.
+        BufferSalidaTerminal corte(4);
+        const std::string texto = "ab\xC3\xB1" "cd";  // a b C3 B1 c d
+        corte.agregar(texto.data(), texto.size());
+        SalidaReferencia ref{4};
+        ref.agregar(texto.data(), texto.size());
+        CHECK(corte.extraer() == ref.extraer(),
+              "el corte junto a un codepoint coincide con el modelo");
+    }
+    const std::size_t maximos[] = {1, 5, 64, 1000, 4096};
+    const std::size_t bloques[] = {1, 3, 7, 100, 4096, 10000};
+    for (std::size_t maximo : maximos) {
+        for (std::size_t bloque : bloques) {
+            const std::string flujo = flujoUtf8(maximo * 5 + 777, static_cast<unsigned>(maximo + bloque));
+            BufferSalidaTerminal anillo(maximo);
+            SalidaReferencia ref{maximo};
+            bool iguales = true;
+            std::size_t vuelta = 0;
+            for (std::size_t i = 0; i < flujo.size(); i += bloque) {
+                const std::size_t n = std::min(bloque, flujo.size() - i);
+                anillo.agregar(flujo.data() + i, n);
+                ref.agregar(flujo.data() + i, n);
+                if (anillo.tamano() != ref.datos.size()) iguales = false;
+                // Lecturas intercaladas cada tanto, como la ventana abierta.
+                if (++vuelta % 7 == 0 && anillo.extraer() != ref.extraer()) iguales = false;
+            }
+            if (anillo.extraer() != ref.extraer()) iguales = false;
+            CHECK(iguales, "el anillo coincide con el modelo (maximo " + std::to_string(maximo) +
+                               ", bloque " + std::to_string(bloque) + ")");
+        }
+    }
+    {
+        // Ventana cerrada: 8 MiB en bloques de 4 KiB sin leer. El modelo
+        // desplaza casi un MiB por bloque; el anillo solo copia al crecer.
+        const std::size_t maximo = BufferSalidaTerminal::kMaximoPorDefecto;
+        const std::string bloque = flujoUtf8(4096, 7).substr(0, 4096);
+        BufferSalidaTerminal anillo;
+        SalidaReferencia ref{maximo};
+        for (int i = 0; i < 2048; ++i) {
+            anillo.agregar(bloque.data(), bloque.size());
+            ref.agregar(bloque.data(), bloque.size());
+        }
+        CHECK(anillo.tamano() == ref.datos.size() &&
+                  anillo.tamano() <= maximo + BufferSalidaTerminal::kRetrocesoMaximo,
+              "8 MiB sin leer dejan el ultimo MiB");
+        CHECK(anillo.bytesMovidos() < 2 * maximo,
+              "el anillo lleno no desplaza lo guardado por bloque");
+        CHECK(ref.movidos > 1000ull * maximo, "el modelo desplaza el MiB en cada bloque");
+        CHECK(anillo.extraer() == ref.extraer(), "lo conservado coincide con el modelo");
+    }
+}
 } // namespace
 
 int main() {
+    probarBufferSalida();
+
     TempPruebas::CarpetaPrueba carpeta("funshi_terminal_session_tests");
     const std::string directorio = carpeta.ruta().string();
 

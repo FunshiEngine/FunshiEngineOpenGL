@@ -2172,6 +2172,7 @@ add_test(NAME terminal-emulator-tests COMMAND terminal-emulator-tests)
 add_executable(terminal-session-tests
     ${SRC_DIR}/Terminal/TerminalSession.cpp
     ${SRC_DIR}/Terminal/TerminalSessionControl.cpp
+    ${SRC_DIR}/Terminal/BufferSalidaTerminal.cpp
     ${FUNSHI_TESTS_CI_DIR}/TerminalSessionTests.cpp
 )
 target_include_directories(terminal-session-tests PRIVATE ${SRC_DIR})
