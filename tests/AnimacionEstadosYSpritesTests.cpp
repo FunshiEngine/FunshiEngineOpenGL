@@ -12,6 +12,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "Animacion/GeometriaGrafoAnimacion.h"
@@ -788,12 +789,219 @@ void probarMaquinaParametrosYPrioridad() {
               "si el editor borra el estado actual la maquina vuelve al inicial");
 }
 
+
+// Maquina de referencia con los valores en mapas por nombre y busquedas
+// lineales en el grafo, para comparar con MaquinaEstadosAnimacion.
+class MaquinaReferencia {
+public:
+    void reiniciar(const GrafoAnimacion* g) {
+        grafo_ = g;
+        bools_.clear();
+        ints_.clear();
+        floats_.clear();
+        triggers_.clear();
+        estado_ = 0;
+        for (const auto& p : g->parametros) {
+            switch (p.tipo) {
+                case TipoParametroAnimacion::Bool: bools_[p.nombre] = p.valorBool; break;
+                case TipoParametroAnimacion::Int: ints_[p.nombre] = p.valorInt; break;
+                case TipoParametroAnimacion::Float: floats_[p.nombre] = p.valorFloat; break;
+                case TipoParametroAnimacion::Trigger: triggers_[p.nombre] = false; break;
+            }
+        }
+        if (const EstadoAnimacion* ini = g->estadoInicial()) estado_ = ini->id;
+    }
+    void setBool(const std::string& n, bool v) { bools_[n] = v; }
+    void setInt(const std::string& n, int v) { ints_[n] = v; }
+    void setFloat(const std::string& n, float v) {
+        if (std::isfinite(v)) floats_[n] = v;
+    }
+    void disparar(const std::string& n) { triggers_[n] = true; }
+    void limpiar() {
+        for (auto& kv : triggers_) kv.second = false;
+    }
+    int estado() const { return estado_; }
+    bool evaluar(bool fin, float* blend) {
+        if (!grafo_ || estado_ <= 0) return false;
+        auto probar = [&](const TransicionAnimacion& tr) {
+            if (tr.haciaId <= 0 || !grafo_->buscarEstado(tr.haciaId)) return false;
+            if (tr.desdeId == kIdCualquierEstado && tr.haciaId == estado_) return false;
+            if (tr.esperarFinClip && !fin) return false;
+            if (tr.condiciones.empty() && !tr.esperarFinClip) return false;
+            for (const auto& c : tr.condiciones)
+                if (!cumple(c)) return false;
+            for (const auto& c : tr.condiciones)
+                if (c.operador == OperadorCondicionAnim::Disparado) triggers_[c.parametro] = false;
+            estado_ = tr.haciaId;
+            if (blend) *blend = tr.duracionBlend;
+            return true;
+        };
+        for (const auto& tr : grafo_->transiciones)
+            if (tr.desdeId == estado_ && probar(tr)) return true;
+        for (const auto& tr : grafo_->transiciones)
+            if (tr.desdeId == kIdCualquierEstado && probar(tr)) return true;
+        return false;
+    }
+
+private:
+    template <class M, class T>
+    static T leer(const M& m, const std::string& n, T def) {
+        const auto it = m.find(n);
+        return it != m.end() ? it->second : def;
+    }
+    bool cumple(const CondicionTransicionAnim& c) const {
+        const ParametroAnimacion* p = grafo_->buscarParametro(c.parametro);
+        const TipoParametroAnimacion tipo = p ? p->tipo : TipoParametroAnimacion::Bool;
+        const bool b = leer(bools_, c.parametro, p ? p->valorBool : false);
+        const int i = leer(ints_, c.parametro, p ? p->valorInt : 0);
+        const float f = leer(floats_, c.parametro, p ? p->valorFloat : 0.0f);
+        switch (c.operador) {
+            case OperadorCondicionAnim::EsTrue: return b;
+            case OperadorCondicionAnim::EsFalse: return !b;
+            case OperadorCondicionAnim::Disparado: return leer(triggers_, c.parametro, false);
+            case OperadorCondicionAnim::Igual:
+                if (tipo == TipoParametroAnimacion::Int) return i == c.umbralInt;
+                if (tipo == TipoParametroAnimacion::Bool) return b == (c.umbralInt != 0);
+                return std::fabs(f - c.umbralFloat) <= 1e-4f;
+            case OperadorCondicionAnim::Distinto:
+                if (tipo == TipoParametroAnimacion::Int) return i != c.umbralInt;
+                if (tipo == TipoParametroAnimacion::Bool) return b != (c.umbralInt != 0);
+                return std::fabs(f - c.umbralFloat) > 1e-4f;
+            case OperadorCondicionAnim::Mayor:
+                return tipo == TipoParametroAnimacion::Int ? i > c.umbralInt : f > c.umbralFloat;
+            case OperadorCondicionAnim::MayorIgual:
+                return tipo == TipoParametroAnimacion::Int ? i >= c.umbralInt : f >= c.umbralFloat;
+            case OperadorCondicionAnim::Menor:
+                return tipo == TipoParametroAnimacion::Int ? i < c.umbralInt : f < c.umbralFloat;
+            case OperadorCondicionAnim::MenorIgual:
+                return tipo == TipoParametroAnimacion::Int ? i <= c.umbralInt : f <= c.umbralFloat;
+        }
+        return false;
+    }
+    const GrafoAnimacion* grafo_ = nullptr;
+    int estado_ = 0;
+    std::unordered_map<std::string, bool> bools_;
+    std::unordered_map<std::string, int> ints_;
+    std::unordered_map<std::string, float> floats_;
+    std::unordered_map<std::string, bool> triggers_;
+};
+
+// Grafos y secuencias de operaciones al azar: la maquina con indices
+// resueltos pasa por los mismos estados y blends que la de referencia,
+// tambien cuando el grafo cambia en el lugar y se invalida.
+void probarMaquinaContraReferencia() {
+    unsigned semilla = 4242u;
+    auto azar = [&](int n) {
+        semilla = semilla * 1664525u + 1013904223u;
+        return static_cast<int>((semilla >> 8) % static_cast<unsigned>(n));
+    };
+    const char* nombres[] = {"vel", "modo", "suelo", "saltar", "x", "dup", "libre"};
+    auto condicionAzar = [&]() {
+        CondicionTransicionAnim c;
+        c.parametro = nombres[azar(7)];
+        c.operador = static_cast<OperadorCondicionAnim>(azar(9));
+        c.umbralInt = azar(4) - 1;
+        c.umbralFloat = static_cast<float>(azar(5)) * 0.5f;
+        return c;
+    };
+    int pasos = 0;
+    int discrepancias = 0;
+    for (int caso = 0; caso < 40; ++caso) {
+        GrafoAnimacion g = GrafoAnimacion::crearPorDefecto("Azar");
+        const int numEstados = 2 + azar(5);
+        for (int i = 1; i < numEstados; ++i) {
+            EstadoAnimacion e;
+            e.id = g.siguienteIdEstado();
+            g.estados.push_back(e);
+        }
+        const int numParams = azar(7);
+        for (int i = 0; i < numParams; ++i) {
+            ParametroAnimacion p;
+            p.nombre = nombres[azar(6)];
+            p.tipo = static_cast<TipoParametroAnimacion>(azar(4));
+            p.valorBool = azar(2) == 1;
+            p.valorInt = azar(4) - 1;
+            p.valorFloat = static_cast<float>(azar(5)) * 0.5f;
+            g.parametros.push_back(p);
+        }
+        const int numTr = 1 + azar(12);
+        for (int i = 0; i < numTr; ++i) {
+            TransicionAnimacion t;
+            t.id = g.siguienteIdTransicion();
+            t.desdeId = azar(4) == 0 ? kIdCualquierEstado : 1 + azar(numEstados + 1);
+            t.haciaId = azar(numEstados + 1);
+            t.esperarFinClip = azar(4) == 0;
+            t.duracionBlend = static_cast<float>(i) * 0.01f;
+            const int numCond = azar(4);
+            for (int c = 0; c < numCond; ++c) t.condiciones.push_back(condicionAzar());
+            g.transiciones.push_back(t);
+        }
+        MaquinaEstadosAnimacion m;
+        MaquinaReferencia ref;
+        m.reiniciarConGrafo(&g);
+        ref.reiniciar(&g);
+        for (int paso = 0; paso < 60; ++paso) {
+            const std::string n = nombres[azar(7)];
+            switch (azar(8)) {
+                case 0: {
+                    const bool v = azar(2) == 1;
+                    m.setBool(n, v);
+                    ref.setBool(n, v);
+                    break;
+                }
+                case 1: {
+                    const int v = azar(4) - 1;
+                    m.setInt(n, v);
+                    ref.setInt(n, v);
+                    break;
+                }
+                case 2: {
+                    const float v = static_cast<float>(azar(5)) * 0.5f;
+                    m.setFloat(n, v);
+                    ref.setFloat(n, v);
+                    break;
+                }
+                case 3: m.dispararTrigger(n); ref.disparar(n); break;
+                case 4: m.limpiarTriggers(); ref.limpiar(); break;
+                case 5: {
+                    // El editor cambia el grafo en el lugar y avisa.
+                    TransicionAnimacion& t =
+                        g.transiciones[static_cast<std::size_t>(azar(numTr))];
+                    if (azar(2) == 0 && !t.condiciones.empty())
+                        t.condiciones[0].parametro = nombres[azar(7)];
+                    else
+                        t.desdeId = 1 + azar(numEstados);
+                    m.invalidarIndices();
+                    break;
+                }
+                case 6: {
+                    // Una condicion agregada en el lugar sin avisar.
+                    g.transiciones[static_cast<std::size_t>(azar(numTr))].condiciones.push_back(
+                        condicionAzar());
+                    break;
+                }
+                default: break;
+            }
+            const bool fin = azar(3) == 0;
+            float bm = -1.0f;
+            float br = -1.0f;
+            const bool cm = m.evaluarTransiciones(fin, &bm);
+            const bool cr = ref.evaluar(fin, &br);
+            ++pasos;
+            if (cm != cr || m.estadoActualId() != ref.estado() || bm != br) ++discrepancias;
+        }
+    }
+    VERIFICAR(pasos == 2400 && discrepancias == 0,
+              "la maquina con indices resueltos sigue a la de referencia en grafos al azar");
+}
+
 }  // namespace
 
 int main() {
     const fs::path dir = crearTempDir("anim_estados_sprites");
     probarGrafoAnimacionYMaquina(dir);
     probarMaquinaParametrosYPrioridad();
+    probarMaquinaContraReferencia();
     probarAnimadoresSerializacionYOrden(dir);
     probarLienzoSpriteYPng(dir);
     probarInvalidacionTexturasYArbol();
