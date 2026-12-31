@@ -648,7 +648,7 @@ Entrada do cache: impressão digital das peças, malha gerada e último quadro d
 
 #### `class Rendering::CacheLotesPorVista`
 
-Caches de lotes estáticos por vista: a passada principal e a pré-visualização de cada câmera têm a sua, porque cada vista descarta com sua câmera e vê outro conjunto de peças; com um só cache, duas vistas da mesma célula e material voltavam a assar o lote a cada quadro. A memória extra é a geometria assada de cada pré-visualização viva.
+Caches de lotes estáticos por vista: a passada principal e a pré-visualização de cada câmera têm a sua, porque cada vista descarta com sua câmera e vê outro conjunto de peças, assim duas vistas da mesma célula e material não voltam a assar o lote a cada quadro. A memória extra é a geometria assada de cada pré-visualização viva.
 
 | Função | Descrição |
 |---|---|

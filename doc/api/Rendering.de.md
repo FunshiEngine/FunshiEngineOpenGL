@@ -648,7 +648,7 @@ Cache-Eintrag: Fingerabdruck der Teile, gebackenes Mesh und letzter Verwendungsf
 
 #### `class Rendering::CacheLotesPorVista`
 
-Caches statischer Batches pro Ansicht: Der Hauptdurchlauf und die Vorschau jeder Kamera haben jeweils einen eigenen, weil jede Ansicht mit ihrer Kamera aussortiert und andere Teile sieht; mit nur einem Cache haben zwei Ansichten derselben Zelle und desselben Materials den Batch in jedem Frame neu gebacken. Der zusätzliche Speicher ist die gebackene Geometrie jeder lebenden Vorschau.
+Caches statischer Batches pro Ansicht: Der Hauptdurchlauf und die Vorschau jeder Kamera haben jeweils einen eigenen, weil jede Ansicht mit ihrer Kamera aussortiert und andere Teile sieht, sodass zwei Ansichten derselben Zelle und desselben Materials den Batch nicht in jedem Frame neu backen. Der zusätzliche Speicher ist die gebackene Geometrie jeder lebenden Vorschau.
 
 | Funktion | Beschreibung |
 |---|---|

@@ -648,7 +648,7 @@ Entrada de la caché: huella de las piezas, malla horneada y último cuadro de u
 
 #### `class Rendering::CacheLotesPorVista`
 
-Cachés de lotes estáticos por vista: la pasada principal y la vista previa de cada cámara tienen la suya, porque cada vista descarta con su cámara y ve otro conjunto de piezas; con una sola caché, dos vistas de la misma celda y material volvían a hornear el lote en cada cuadro. La memoria extra es la geometría horneada de cada vista previa viva.
+Cachés de lotes estáticos por vista: la pasada principal y la vista previa de cada cámara tienen la suya, porque cada vista descarta con su cámara y ve otro conjunto de piezas, así dos vistas de la misma celda y material no vuelven a hornear el lote en cada cuadro. La memoria extra es la geometría horneada de cada vista previa viva.
 
 | Función | Descripción |
 |---|---|

@@ -648,7 +648,7 @@ Cache entry: fingerprint of the pieces, baked mesh and last frame of use.
 
 #### `class Rendering::CacheLotesPorVista`
 
-Static batch caches per view: the main pass and the preview of each camera have their own, because each view culls with its camera and sees a different set of pieces; with a single cache, two views of the same cell and material re-baked the batch every frame. The extra memory is the baked geometry of each live preview.
+Static batch caches per view: the main pass and the preview of each camera have their own, because each view culls with its camera and sees a different set of pieces, so two views of the same cell and material do not re-bake the batch every frame. The extra memory is the baked geometry of each live preview.
 
 | Function | Description |
 |---|---|
