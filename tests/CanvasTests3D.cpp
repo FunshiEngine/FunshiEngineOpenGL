@@ -239,6 +239,16 @@ void ordenDeRecoleccionPorModo() {
     CHECK(escena.size() == 3 && escena[0] == &m1 && escena[1] == &m2 &&
               escena[2] == &c1,
           "los de camara y mundo por orden del Canvas, estable entre iguales");
+
+    std::vector<GameObject*> repartidaPantalla = {&m1};
+    std::vector<GameObject*> repartidaEscena = {&p1, &p2, &m1, &m2};
+    Canvas3D::recolectarPorModo(&e.lista, repartidaPantalla, repartidaEscena);
+    CHECK(repartidaPantalla == pantallas && repartidaEscena == escena,
+          "una sola recoleccion repartida por modo da las mismas listas");
+    ListaDE<GameObject*> vacia;
+    Canvas3D::recolectarPorModo(&vacia, repartidaPantalla, repartidaEscena);
+    CHECK(repartidaPantalla.empty() && repartidaEscena.empty(),
+          "sin canvases las dos listas quedan vacias");
 }
 
 void impactosEnEscena() {
