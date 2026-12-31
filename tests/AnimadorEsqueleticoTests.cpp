@@ -732,6 +732,56 @@ void probarEvaluadorConCache() {
     CHECK(iguales, "el evaluador con cache da la misma pose al bit que sin cache");
 }
 
+
+// Claves de un canal muestreadas justo en sus tiempos, entre ellos y fuera
+// del rango: con la cache (busqueda binaria en claves ordenadas) el resultado
+// es el mismo al bit que sin cache (busqueda lineal), con tiempos repetidos,
+// claves desordenadas y un tiempo NaN.
+void probarMuestreoDeClavesConCache() {
+    DatosEsqueleto esq = crearEsqueletoDosHuesos();
+    ClipEsqueletico clip;
+    clip.nombre = "Claves";
+    clip.duracionTicks = 20.0f;
+    clip.ticksPorSegundo = 1.0f;
+    const float tiempos[] = {0.0f, 2.0f, 2.0f, 2.0f, 5.0f, 7.5f, 7.5f, 11.0f, 16.0f, 16.0f, 19.0f};
+    for (int variante = 0; variante < 3; ++variante) {
+        CanalHueso canal;
+        canal.nombreNodo = variante == 0 ? "Raiz" : "Brazo";
+        for (std::size_t k = 0; k < sizeof(tiempos) / sizeof(tiempos[0]); ++k) {
+            const glm::vec3 v(static_cast<float>(k), static_cast<float>(variante), 1.0f);
+            canal.posiciones.push_back({tiempos[k], v});
+            canal.rotaciones.push_back({tiempos[k], glm::normalize(glm::quat(1.0f, v.x * 0.1f, 0.0f, 0.0f))});
+            canal.escalas.push_back({tiempos[k], glm::vec3(1.0f) + v * 0.01f});
+        }
+        if (variante == 1) std::swap(canal.posiciones[2].tiempo, canal.posiciones[7].tiempo);
+        if (variante == 2) canal.rotaciones[4].tiempo = std::nanf("");
+        if (variante == 2) clip.canales.push_back(canal);
+        else clip.canales.insert(clip.canales.begin(), canal);
+    }
+    esq.clips.push_back(clip);
+    const int indiceClip = static_cast<int>(esq.clips.size()) - 1;
+
+    EvaluadorEsqueleto::CacheEsqueleto cache;
+    EvaluadorEsqueleto::Memoria memoria;
+    std::vector<glm::mat4> m1, g1, m2, g2;
+    bool iguales = true;
+    int muestras = 0;
+    for (float t = -1.0f; t <= 21.0f; t += 0.25f) {
+        EvaluadorEsqueleto::evaluarPose(esq, indiceClip, t, false, m1, &g1);
+        EvaluadorEsqueleto::evaluarPose(esq, indiceClip, t, false, m2, &g2, false, &memoria, &cache);
+        iguales = iguales && mismasMatrices(m1, m2) && mismasMatrices(g1, g2);
+        ++muestras;
+    }
+    for (const float t : tiempos) {
+        EvaluadorEsqueleto::evaluarPose(esq, indiceClip, t, false, m1, &g1);
+        EvaluadorEsqueleto::evaluarPose(esq, indiceClip, t, false, m2, &g2, false, &memoria, &cache);
+        iguales = iguales && mismasMatrices(m1, m2) && mismasMatrices(g1, g2);
+        ++muestras;
+    }
+    CHECK(muestras > 90 && iguales,
+          "muestrear claves con cache da lo mismo que sin cache en tiempos exactos y empates");
+}
+
 }  // namespace
 
 // Animacion fuera de camara: cuanto tiempo evalua el animador segun el modo.
@@ -859,6 +909,7 @@ int main() {
     probarEsqueletoConservadoIgualQueSinConservar();
     probarEsqueletoNuevoEnLaMismaDireccion();
     probarEvaluadorConCache();
+    probarMuestreoDeClavesConCache();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
