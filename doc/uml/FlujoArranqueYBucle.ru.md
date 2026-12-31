@@ -21,10 +21,10 @@ sequenceDiagram
     participant CFG as "EditorConfig + GestorDeProyectos"
     participant MOD as "GestorMods + CargadorMods"
     participant MGUI as "MainGUI.cpp (ImGui)"
-    participant LOOP as "MainBucle.cpp"
+    participant BUC as "MainBucle.cpp"
 
     OS->>ARR: prepararArranque(argc, argv, argumentos)
-    Note over ARR: 1. CEF ejecutarSubproceso() при FUNSHI_CEF (выход, если >= 0)<br/>2. CEF inicializar(), set_terminate(), Hilos::fijarHiloPrincipal()<br/>3. Разбор --proyecto / --juego / --abrir / *.fnep / JuegoExportado.json<br/>4. redirigirSalidaALog() в logs/FunshiEngineGL_UTC.log<br/>5. UbicacionMotor::anotarEsteProceso()
+    Note over ARR: 1. CEF ejecutarSubproceso() при FUNSHI_CEF (выход, если >= 0)<br/>2. CEF inicializar(), set_terminate(), Hilos::fijarHiloPrincipal()<br/>3. Разбор --proyecto / --juego / --abrir / *.fnep / JuegoExportado.json<br/>4. redirigirSalidaALog() в logs/FunshiEngineGL_#lt;UTC#gt;.log<br/>5. UbicacionMotor::anotarEsteProceso()
     ARR-->>OS: ArgumentosEditor
 
     OS->>VEN: auxVentana->initVentana()
@@ -42,14 +42,14 @@ sequenceDiagram
     OS->>MOD: GestorMods::descubrir(Motor) -> CargadorMods::cargar()
     OS->>CFG: prepararProyectoAlArrancar() (если задан проект через CLI/.fnep)
     OS->>INP: registrarCallbacks(window) + aplicarModoCursor(window)
-    Note over INP: Должно выполняться до ImGui_ImplGlfw_InitForOpenGL для цепочки колбэков
+    Note over INP: Выполняется до ImGui_ImplGlfw_InitForOpenGL, который выстраивает свои колбэки поверх колбэков EditorInput
 
     OS->>MGUI: configurarGUI(ContextoEditor)
-    Note over MGUI: ImGui::CreateContext(), FuentesEditor::cargar(),<br/>подписка на EditorEventBus, DockingEnable, aplicarImguiIni,<br/>TemaEditor::aplicarEstilo(), ImGui_ImplGlfw/OpenGL3_Init,<br/>loadScene() при наличии активного проекта
+    Note over MGUI: ImGui::CreateContext(), FuentesEditor::cargar(),<br/>подписка на EditorEventBus, DockingEnable, gestor.aplicarImguiIniDelProyectoActual(),<br/>TemaEditor::aplicarEstilo(), ImGui_ImplGlfw/OpenGL3_Init,<br/>loadScene() при наличии активного проекта
 
-    OS->>LOOP: ejecutarBucle(ContextoEditor)
-    LOOP-->>OS: glfwWindowShouldClose == true
-    OS->>LOOP: cerrarEditor(ContextoEditor)
+    OS->>BUC: ejecutarBucle(ContextoEditor)
+    BUC-->>OS: glfwWindowShouldClose == true
+    OS->>BUC: cerrarEditor(ContextoEditor)
 ```
 
 ### Пошаговое техническое описание запуска и завершения
@@ -64,7 +64,7 @@ sequenceDiagram
    - Запрашивает OpenGL **4.3 Core** (`GLFW_OPENGL_FORWARD_COMPAT`, 4× MSAA). При неудаче повторяет попытку с **3.3 Core** (4× MSAA), а затем **3.3 Core** без MSAA.
    - Загружает указатели функций GL через `Rendering::Backend::activeBackend().init()` (`GLFuncs::init()`) и запрашивает `CapacidadesGrafico` (`registrarCapacidadesGrafico()`).
    - `Ventana::capturarEstado()` и `Ventana::restaurarEstado(EstadoVentana)` позволяют сохранять и восстанавливать разрешение, позицию, полноэкранный режим, развёрнутое состояние и VSync при входе в режим Play в редакторе и выходе из него.
-4. **Цепочка колбэков**: `EditorInput::registrarCallbacks(window)` вызывается **до** `ImGui_ImplGlfw_InitForOpenGL(window, true)`, чтобы ImGui установил свои обёртки поверх и перенаправлял события в `EditorInput`.
+4. **Цепочка колбэков**: `EditorInput::registrarCallbacks(window)` вызывается **до** `ImGui_ImplGlfw_InitForOpenGL(window, true)`; ImGui устанавливает свои обёртки поверх этих колбэков и перенаправляет каждое событие в `EditorInput`.
 5. **Упорядоченное завершение (`MainBucle.cpp::cerrarEditor`)**:
    1. `scene->cerrarSimulacionAntesDeGuardar()` и `gestor.guardarProyectoCompleto(false)` (сцена сохраняется только при наличии несохранённых изменений).
    2. `scene->descargarScripts()` и `ScriptRuntime::apagarScripts()` (отменяет и дожидается завершения `TareasScript`, останавливает JVM).
@@ -80,15 +80,17 @@ sequenceDiagram
 Расположение: `src/Runtime/NucleoRuntimeJuego.{h,cpp}`, `src/Runtime/main_juego.cpp`, `src/Runtime/Android/MainAndroid.cpp`, `src/Runtime/Android/GestorAssetsAndroid.{h,cpp}`.
 
 ```mermaid
-graph TD
+flowchart TD
     subgraph DESKTOP ["Desktop Runtime (main_juego.cpp)"]
         D1["WebUIRuntime::ejecutarSubproceso()"]
         D2["Лог UTC + Hilos::fijarHiloPrincipal() + setHotReloadHabilitado(false)"]
         D3["ConfigJuegoExportado::leer(JuegoExportado.json)"]
-        D4["Ventana (GL 3.3/4.3 Core) + ImGui (без Docking, IniFilename=nullptr)"]
-        D5["GameScene(nullptr, activeBackend()) + EditorInput(modoSoloJuego=true)"]
+        D4["Ventana (GL 4.3 Core / 3.3 Core) + ImGui (без Docking, IniFilename=nullptr)"]
+        D5["GameScene(nullptr, activeBackend())"]
         D6["CatalogoEscenasJuego::leerExportado() + InputActions.json + Rendimiento.json"]
-        D7["ApplicationState::Playing + цикл glfwPollEvents -> update -> gameScene -> swap"]
+        D7["ApplicationState::Playing + EditorInput + setModoSoloJuego(true) + registrarCallbacks()"]
+        D8["WebUIRuntime::inicializar() (FUNSHI_CEF)"]
+        D9["Цикл glfwPollEvents -> update -> gameScene -> swap"]
     end
 
     subgraph ANDROID ["Android Runtime (MainAndroid.cpp)"]
@@ -101,7 +103,7 @@ graph TD
         A6["NucleoRuntimeJuego::pasoFrame(dt, w, h) + eglSwapBuffers"]
     end
 
-    D1 --> D2 --> D3 --> D4 --> D5 --> D6 --> D7
+    D1 --> D2 --> D3 --> D4 --> D5 --> D6 --> D7 --> D8 --> D9
     A0 --> A1 --> A2 --> A3 --> A4 --> A5 --> A6
 ```
 
@@ -138,9 +140,9 @@ flowchart TD
     S21["18. glfwSwapBuffers(window) + Estadisticas::global().cerrarCuadro(ms)"]
 
     S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8 --> S9 --> S10 --> S11 --> S12 --> S13 --> S14 --> S15
-    S15 -->|MainMenu| S16 --> S19
-    S15 -->|Escena| S17 --> S19
-    S15 -->|Другие пространства| S18 --> S19
+    S15 -->|"MainMenu"| S16 --> S19
+    S15 -->|"Escena"| S17 --> S19
+    S15 -->|"Другие пространства"| S18 --> S19
     S19 --> S20 --> S21 --> S1
 ```
 
@@ -153,25 +155,25 @@ flowchart TD
 ```mermaid
 stateDiagram-v2
     [*] --> MainMenu : Обычный запуск
-    [*] --> Editing : "--proyecto / *.fnep"
-    [*] --> Playing : "--juego / JuegoExportado.json"
+    [*] --> Editing : --proyecto / *.fnep
+    [*] --> Playing : --juego / JuegoExportado.json
 
-    MainMenu --> Editing : "iniciarEstudio()"
-    Editing --> MainMenu : "manejarTeclaEscape()"
+    MainMenu --> Editing : iniciarEstudio()
+    Editing --> MainMenu : manejarTeclaEscape()
 
-    Editing --> Debugging : "manejarTeclaSimulacion(Depuracion / F5)"
-    Editing --> Playing : "manejarTeclaSimulacion(Juego) / iniciarJuego()"
+    Editing --> Debugging : manejarTeclaSimulacion(Depuracion / F5)
+    Editing --> Playing : manejarTeclaSimulacion(Juego) / iniciarJuego()
 
-    Debugging --> Debugging : "F6 (переключает simulacionPausada_) / Reset (solicitudReset_)"
-    Playing --> Playing : "F6 (переключает simulacionPausada_) / Reset (solicitudReset_)"
+    Debugging --> Debugging : F6 (переключает simulacionPausada_) / Reset (solicitudReset_)
+    Playing --> Playing : F6 (переключает simulacionPausada_) / Reset (solicitudReset_)
 
-    Debugging --> Editing : "manejarTeclaSimulacion(Stop / F7)"
-    Playing --> Editing : "manejarTeclaSimulacion(Stop / F7)"
+    Debugging --> Editing : manejarTeclaSimulacion(Stop / F7)
+    Playing --> Editing : manejarTeclaSimulacion(Stop / F7)
 
-    MainMenu --> Exiting : "Закрытие окна"
-    Editing --> Exiting : "Закрытие окна"
-    Debugging --> Exiting : "Закрытие окна"
-    Playing --> Exiting : "Закрытие окна"
+    MainMenu --> Exiting : Закрытие окна
+    Editing --> Exiting : Закрытие окна
+    Debugging --> Exiting : Закрытие окна
+    Playing --> Exiting : Закрытие окна
     Exiting --> [*]
 ```
 
@@ -195,7 +197,7 @@ stateDiagram-v2
 Расположение: `src/Input/EditorInput.{h,cpp}`, `EditorInputTeclado.cpp`, `EditorInputRaton.cpp`, `IEstadoInterfaz.h`, `EstadoOrbita.h`, `AtajosEditor.h`, `InputScripts.{h,cpp}`, `Acciones/MapaAccionesJuego.h`.
 
 ```mermaid
-flowchart LR
+flowchart TD
     GLFW["Колбэки GLFW<br/>(Key / CursorPos / MouseBtn / Scroll)"]
     IMGUI["ImGui_ImplGlfw<br/>(обновляет WantCapture*)"]
     EI["EditorInput"]
@@ -238,28 +240,17 @@ flowchart LR
 
 Расположение: `src/GUI/MenusGUI/`, `src/Events/EditorEventBus.{h,cpp}`, `src/GUIManager/GUIManager.{h,cpp}`, `src/MainGUI.cpp`.
 
-```mermaid
-graph TD
-    subgraph MVP ["Пакет GUI/MenusGUI (MVP + Фасад)"]
-        MG["MenuGUI (Фасад)<br/>владелец модели, презентера и представления"]
-        PR["StartMenuPresenter<br/>мост движок <-> модель"]
-        MM["MenuModel (чистая, без ImGui/GLFW)<br/>Vista: Principal | Opciones | ConfigProyecto | Ninguna"]
-        MV["MenuView (ImGui)<br/>MenuViewProyectos / Opciones / Importar"]
-    end
+- **Пакет `GUI/MenusGUI` (MVP + Фасад)**: `MenuGUI` (фасад) владеет `MenuModel`, `StartMenuPresenter` и `MenuView` (см. [DiagramaClases.ru.md §8](DiagramaClases.ru.md)). `MenuModel` не зависит ни от ImGui, ни от GLFW и задаёт активное представление (`Vista::Principal`, `Opciones`, `ConfigProyecto`, `Ninguna`); `StartMenuPresenter` связывает движок с моделью; `MenuView` отрисовывает через ImGui (реализация распределена по `MenuViewProyectos.cpp`, `MenuViewOpciones.cpp` и `MenuViewImportar.cpp`). Каждое изменение поля модели поступает в `MenuGUI` через `MenuModel::OnCampoCambio`, и `MenuGUI::publicarCambio()` публикует его в `EditorEventBus`.
 
+```mermaid
+flowchart TD
+    MG["MenuGUI::publicarCambio()<br/>(из MenuModel::OnCampoCambio)"]
+    PUB["Прочие издатели<br/>SceneMenuBarInterface, MenuContextualViewportGUI,<br/>RenombrarElemento, SoltarEnCarpeta,<br/>ContentFolderInterface, Settings*, GameSceneGUI"]
     BUS["EditorEventBus (принадлежит GUIManager)<br/>15 EditorEventType · макс. глубина 16"]
     MAIN["Подписчики в MainGUI.cpp"]
     GM["Подписчики в GUIManager.cpp"]
-    PUB["Прочие издатели<br/>SceneMenuBarInterface, RenombrarElemento,<br/>SoltarEnCarpeta, ContentFolderInterface, GameSceneGUI"]
 
-    MG --> PR
-    MG --> MM
-    MG --> MV
-    PR --> MM
-    MV --> MM
-    MV --> PR
-    MM -->|"OnCampoCambio"| MG
-    MG -->|"publicarCambio()"| BUS
+    MG -->|"publish(EditorEvent)"| BUS
     PUB -->|"publish(EditorEvent)"| BUS
     BUS --> MAIN
     BUS --> GM
@@ -283,7 +274,7 @@ graph TD
 | `AbrirEnEditorTexto` | `ContentFolderInterface` | `GUIManager`: отменяет восстановление вкладок и открывает вкладку в `EditorTextoInterface` |
 | `AbrirEnAnimaciones` | `ContentFolderInterface`, `Settings*` | `GUIManager`: загружает файл/объект в `EditorAnimaciones` и переключает активное пространство на `Animaciones` |
 | `AbrirEnEditorSprites` | `ContentFolderInterface` | `GUIManager`: открывает изображение в `EditorSprites` и переключает активное пространство на `Sprites` |
-| `VentanaActivaCambio` | Зарезервировано | Зарезервировано в перечислении |
+| `VentanaActivaCambio` | Нет издателей | Нет подписчиков |
 
 ---
 
@@ -300,13 +291,13 @@ graph TD
 ### Позиционная локализация (`Localizacion/`)
 
 ```mermaid
-flowchart LR
-    INC["Localizacion/Textos.inc<br/>6 блоков x 962 записи = 5772 литерала"]
-    ENUM["enum class Texto (0..961)<br/>генерируется из блока 0 (es)"]
-    TAB["constexpr const char* kTextos[5772]<br/>4 static_assert проверяют порядок и паритет"]
+flowchart TD
+    INC["Localizacion/Textos.inc<br/>6 блоков x kCantidadTextos записей (967; 5802 литерала)"]
+    ENUM["enum class Texto (0..kCantidadTextos-1)<br/>генерируется из блока 0 (es)"]
+    TAB["constexpr const char* kTextos[]<br/>(kCantidadIdiomas x kCantidadTextos)<br/>4 static_assert проверяют порядок и паритет"]
     ATOM["std::atomic&lt;size_t&gt; gIdiomaActual"]
-    API["Localizacion::tr(Texto) / texto(n, t)<br/>индекс = n * 962 + t (O(1))<br/>откат к блоку 0, если строка пуста"]
-    ID["Localizacion::etiqueta(t) / WindowNames::titulo(id)<br/>формат: '<текст>###<idFijo>'"]
+    API["Localizacion::tr(Texto) / texto(n, t)<br/>индекс = n * kCantidadTextos + t (O(1))<br/>откат к блоку 0, если строка пуста"]
+    ID["Localizacion::etiqueta(t) / WindowNames::titulo(id)<br/>формат: '&lt;текст&gt;###&lt;idFijo&gt;'"]
 
     INC --> ENUM
     INC --> TAB
@@ -316,8 +307,9 @@ flowchart LR
     API --> ID
 ```
 
+- `Localizacion::kCantidadTextos` (`Localizacion.h`) — число записей `TEXTO(...)` в одном блоке и расстояние между блоками в `kTextos` (967 записей на язык в `Textos.inc`, всего 5802 литерала для 6 языков).
 - Языки пронумерованы в строгом порядке: `0` `"es"` (`Español`), `1` `"en"` (`English`), `2` `"pt"` (`Português`), `3` `"ru"` (`Русский`), `4` `"de"` (`Deutsch`), `5` `"ja"` (`日本語`).
-- Суффикс `###<idFijo>` гарантирует сохранение неизменного внутреннего ID окон, модальных диалогов и элементов ImGui при смене языка на лету.
+- Благодаря суффиксу `###<idFijo>` ImGui сохраняет неизменный внутренний ID окон, модальных диалогов и элементов при смене языка на лету.
 
 ---
 
@@ -333,7 +325,7 @@ sequenceDiagram
     participant EC as "EditorController"
     participant REG as "SceneRegistry"
 
-    UI->>GC: ejecutar(unique_ptr~IComando~)
+    UI->>GC: ejecutar(unique_ptr#lt;IComando#gt;)
     GC->>CMD: ejecutar()
     CMD->>REG: getObjectByID(idObjeto)
     CMD->>EC: изменение сцены / физики / компонента
@@ -364,6 +356,7 @@ sequenceDiagram
 | `Tilemap/` | `PintarTilesComando` | Список `CambioTile`, применяемый через `PincelTilemap::rehacer`/`deshacer` |
 | `Transform/` | `TransformComando` | Снимок позиции, вращения (угол+ось) и масштаба |
 | Инспектор | `CambioPanel::ComandoFuncion` | Оборачивает лямбды `(descripcion, hacer, deshacer)` для элементов Инспектора с разрешением объекта по ID |
+| Множественное выделение | `ComandoReplica` (`Scenes/Editor/EdicionMultiple.cpp`, создаётся `EdicionMultiple::Replicador::cerrar()`) | Хранит для каждого объекта, компонента и переменной исходное и итоговое значение реплицируемого свойства; `ejecutar()` записывает итоговые значения, а `deshacer()` — исходные в обратном порядке, через `DefPropiedad::escribir` из `CatalogoPropiedades`, разрешая каждый объект по ID |
 
 - **Безопасность указателей**: ни одна команда не хранит сырые указатели `GameObject*`; все разрешают объект через `SceneRegistry::getObjectByID(id)` при каждом вызове `ejecutar()`/`deshacer()`.
 - **Откат симуляции**: при запуске Play/Debugging `GameScene` запоминает `(cantidadDeshacer(), ultimo())`, а при остановке или сбросе вызывает `GestorComandos::descartarHastaMarca(...)`, отбрасывая временные правки симуляции.
