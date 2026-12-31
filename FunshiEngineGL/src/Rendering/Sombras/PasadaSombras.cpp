@@ -517,7 +517,10 @@ void PasadaSombras::dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4
     pase.posicionLuz = proyector.posicionLuz;
     pase.alcance = proyector.distancia;
 
-    std::map<std::pair<const Mesh*, int>, std::vector<float>> gruposInstanciados;
+    // Los grupos de instancias se conservan entre caras y cuadros: se vacian
+    // sin soltar la capacidad y los que quedan sin matrices no se dibujan.
+    if (gruposInstanciados_.size() > 4096) gruposInstanciados_.clear();
+    for (auto& par : gruposInstanciados_) par.second.clear();
 
     for (const Geometria& g : geometria_) {
         if (filtro == FiltroGeometria::SoloEstaticas && !g.estatica) continue;
@@ -540,7 +543,7 @@ void PasadaSombras::dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4
         }
         const int lod = elegirLod(g);
         if (!g.huesos && usarInstanciado && meshRenderer.puedeInstanciar(g.malla)) {
-            auto& buf = gruposInstanciados[{g.malla, lod}];
+            auto& buf = gruposInstanciados_[{g.malla, lod}];
             const float* ptr = glm::value_ptr(g.modelo);
             buf.insert(buf.end(), ptr, ptr + 16);
             continue;
@@ -555,7 +558,7 @@ void PasadaSombras::dibujarGeometria(MeshRenderer& meshRenderer, const glm::mat4
             dibujoCompleto_ = false;
     }
 
-    for (const auto& par : gruposInstanciados) {
+    for (const auto& par : gruposInstanciados_) {
         const Mesh* malla = par.first.first;
         const int lod = par.first.second;
         const std::vector<float>& matrices = par.second;

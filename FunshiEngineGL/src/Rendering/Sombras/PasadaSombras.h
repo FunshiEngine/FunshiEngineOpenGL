@@ -146,6 +146,9 @@ private:
         glm::vec3 maximo{0.0f};
     };
     std::map<const Mesh*, CajaCacheMalla> limitesMalla_;
+    // Matrices de modelo por malla y LOD de las piezas que se dibujan
+    // instanciadas en una cara. Se reutilizan entre caras y cuadros.
+    std::map<std::pair<const Mesh*, int>, std::vector<float>> gruposInstanciados_;
     AvisoLimiteProyectores avisoLimite_;
     glm::vec3 escenaMin_{0.f};
     glm::vec3 escenaMax_{0.f};
