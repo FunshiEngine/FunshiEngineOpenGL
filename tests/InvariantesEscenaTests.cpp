@@ -523,6 +523,7 @@ int main() {
     ordenDeActualizacionPorObjeto();
     direccionDelTransformGlobalEntreCuadros();
     bytesDeFob2TrasGuardarYRecargar();
+    refrescoDelColorDesdeAuxColor();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

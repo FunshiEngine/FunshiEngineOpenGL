@@ -96,5 +96,6 @@ void punterosEstablesAnteMutaciones();
 void ordenDeActualizacionPorObjeto();
 void direccionDelTransformGlobalEntreCuadros();
 void bytesDeFob2TrasGuardarYRecargar();
+void refrescoDelColorDesdeAuxColor();
 
 #endif
