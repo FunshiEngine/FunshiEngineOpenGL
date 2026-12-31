@@ -598,13 +598,22 @@ Componente de animação esquelética: reproduz os clips do `DatosEsqueleto` da 
 | `bool tienePoseValida() const` | Retorna `true` se já houver matrizes de ossos avaliadas. |
 | `bool obtenerMatrizHueso(const std::string & nombreHueso,glm::mat4 & outMatrizModelo) const` | Escreve em `outMatrizModelo` a transformação global (espaço do modelo, sem matriz de offset) do osso indicado na última avaliação. Retorna `false` se o nome for vazio, se não existir ou se ainda não houver pose. |
 | `void marcarDibujado() const` | Marca que a malha animada foi desenhada neste quadro, para que a próxima atualização a considere visível. |
-| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | Avança a máquina de estados e o tempo do clipe (com loop ou fim de clipe), avalia a pose com `EvaluadorEsqueleto`, misturando com o clipe anterior se houver transição, e gera as matrizes completas e as de câmera com os ossos ocultos e seus descendentes colapsados em seu pivô. |
+| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | Avança a máquina de estados e o tempo do clipe (com loop ou fim de clipe), avalia a pose com `EvaluadorEsqueleto`, misturando com o clipe anterior se houver transição, e gera as matrizes completas e as de câmera com os ossos ocultos e seus descendentes colapsados em seu pivô. Não conserva dados derivados do esqueleto entre chamadas. |
+| `void evaluar(const std::shared_ptr<const DatosEsqueleto> & esqueleto,float deltaTime)` | Igual à versão com referência, mas conserva entre chamadas os dados derivados do esqueleto (canal de cada nó por clip, ordem das chaves, nó raiz, índice do clip, mapa de ossos e máscara de ossos ocultos) enquanto o mesmo objeto for avaliado, que não deve ser modificado nesse meio tempo. Com outro esqueleto, ou se o anterior foi destruído, volta a calculá-los; com um ponteiro nulo não faz nada. |
 | `void onLoaded(GameObject & owner) override` | Ao carregar a cena, recarrega o grafo de estados se houver um caminho configurado. |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | Obtém a malha do `Model` do dono e, se ela tiver skinning, solicita a `RitmoFueraDeCamara` o tempo a avaliar de acordo com se ela foi desenhada e com a configuração de qualidade; se for o caso, chama `evaluar`. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | Obtém a malha do `Model` do dono e, se ela tiver skinning, solicita a `RitmoFueraDeCamara` o tempo a avaliar de acordo com se ela foi desenhada e com a configuração de qualidade; se for o caso, chama `evaluar`. Passa a ele o esqueleto compartilhado da malha, de modo que os dados derivados são conservados entre quadros. |
 | `void serializeComponent(std::ostream * file) override` | Escreve em binário o marcador do componente, velocidade, duração da mesclagem, loop, reprodução, clipe ativo, caminho relativo do grafo, as opções de root motion e de sombras e a lista de ossos ocultos. |
 | `void deserializeComponent(std::istream * file) override` | Lê os dados do componente se reconhecer algum de seus marcadores de formato (`V1`, `V2` ou `V3`); caso contrário, rebobina o fluxo e deixa os valores padrão. Limita strings longas demais, pulando-as, e ao terminar reinicia o tempo. |
 | `int resolverIndiceClip(const DatosEsqueleto & esqueleto,const std::string & nombre) const` | Retorna o índice do clipe com esse nome no esqueleto, 0 se o nome estiver vazio ou não for encontrado, e -1 se o esqueleto não tiver clipes. |
 | `void aplicarEstadoActual(float blendOverride=-1.0f)` | Aplica o estado atual da máquina: atribui sua velocidade e reproduz seu clip com seu loop, usando `blendOverride` como duração da mescla se não for negativo ou a do estado nos demais casos. |
+| `int indiceClipCacheado(const DatosEsqueleto & esqueleto,const std::string & nombre,IndiceClipCacheado & cache) const` | Retorna o índice do clip com esse nome usando `cache` se ele guarda o mesmo nome; caso contrário, o resolve com `resolverIndiceClip` e o guarda. |
+| `void evaluarEsqueleto(const DatosEsqueleto & esqueleto,float deltaTime,bool conservar)` | Avança a máquina de estados e o tempo do clip, avalia a pose e aplica a máscara de ossos ocultos. Com `conservar` usa e completa os dados derivados do esqueleto conservado; sem ele os calcula a cada chamada. |
+| `void calcularMascaraOcultos(const DatosEsqueleto & esqueleto)` | Marca na máscara de nós ocultos os nós cujo nome está na lista de ossos ocultos e seus descendentes. |
+| `void olvidarEsqueleto()` | Descarta o esqueleto conservado e seus dados derivados: cache do avaliador, índices de clip, mapa de ossos e máscara. |
+
+#### `struct AnimadorEsqueletico::IndiceClipCacheado`
+
+Índice de clip resolvido para um nome sobre o esqueleto conservado, com o nome e se é válido.
 
 ### [`Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp)
 
