@@ -104,10 +104,12 @@ void GameScene::gameScene() {
 
     // Luces CPU de la pasada: todas las de la escena. Cada dibujo usa las
     // que mas lo alcanzan (hasta LightSystem::kMaxLights).
-    std::vector<LightData> luces;
+    // Los vectores son de la escena y conservan su capacidad entre cuadros;
+    // collectLights los vacia antes de llenarlos.
+    std::vector<LightData>& luces = lucesCuadro_;
     // Dueno de cada luz, en el mismo orden que las luces: lo necesita el pase
     // de sombras para leer los ajustes que tiene adjuntos la luz.
-    std::vector<GameObject*> duenosLuces;
+    std::vector<GameObject*>& duenosLuces = duenosLucesCuadro_;
     lightSystem.collectLights(getGameObjectsScene(), luces, &duenosLuces);
     const int numLuces = static_cast<int>(luces.size());
 
@@ -125,9 +127,10 @@ void GameScene::gameScene() {
     ctx.mostrarGrilla = ayudas.grilla && !vistaPreviaEscenaCompleta;
     ctx.modoMalla = ayudas.malla;
     ctx.selectedObject = objetoSeleccionado;
-    ctx.lights = luces.data();
+    // Sin luces se pasan punteros nulos, como un vector recien creado.
+    ctx.lights = luces.empty() ? nullptr : luces.data();
     ctx.lightCount = numLuces;
-    ctx.lightOwners = duenosLuces.data();
+    ctx.lightOwners = duenosLuces.empty() ? nullptr : duenosLuces.data();
     ctx.globalAmbient = lightSystem.getGlobalAmbient();
     ctx.framebufferWidth = fbW;
     ctx.framebufferHeight = fbH;

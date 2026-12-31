@@ -173,6 +173,8 @@ private:
     std::vector<ObjetoHandle> handlesScriptsActivos_;
     std::vector<Script*> scriptsActivosObjeto_;
     std::vector<EventoContacto> eventosContactoCuadro_;
+    std::vector<LightData> lucesCuadro_;
+    std::vector<GameObject*> duenosLucesCuadro_;
 
     // Herramientas y estado del viewport del editor.
     std::unique_ptr<GizmoController> gizmoController_;
