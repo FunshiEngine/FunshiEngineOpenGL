@@ -710,6 +710,7 @@ int main() {
     validacionDelIndiceDeSnapshot();
     editorPorCuadroSinDibujar();
     busquedaPorIdIgualQueLaVista();
+    getComponentPorBaseYOrdenDeInsercion();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

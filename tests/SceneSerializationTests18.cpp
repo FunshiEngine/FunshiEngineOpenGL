@@ -18,11 +18,17 @@
 */
 // Consultas de la escena que se resuelven con indices: la busqueda de objetos
 // por id desde los servicios de scripts, comparada contra el recorrido de la
-// vista plana del registro en todos los estados de la escena.
+// vista plana del registro en todos los estados de la escena, y
+// getComponent<T>, comparado contra el recorrido de la lista de componentes
+// despues de cada alta, baja, extraccion, carga y clonado.
 #include "SceneSerializationTestsDetalle.h"
 #include <algorithm>
 #include <vector>
+#include "../FunshiEngineGL/src/Objetos/ClonadorObjetos.h"
 #include "../FunshiEngineGL/src/Objetos/ObjetoEscena.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/SocketHueso.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Light.h"
+#include "../FunshiEngineGL/src/Objetos/Componentes/Sombras/Sombras.h"
 
 namespace {
 
@@ -155,4 +161,171 @@ void busquedaPorIdIgualQueLaVista() {
 
     MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
     CHECK(servicios->objetoPorId(6) == nullptr, "sin escena inyectada no hay busqueda por id");
+}
+
+namespace {
+
+// Recorrido de referencia: el primer componente de la lista, en orden de
+// insercion, que es un T o deriva de T.
+template <typename T>
+T* primeroDeTipo(Entity& entidad) {
+    ListaDE<Component*>* lista = entidad.getComponents();
+    if (!lista || lista->isEmpty()) return nullptr;
+    for (auto* nodo = lista->first(); nodo;
+         nodo = (nodo != lista->last()) ? lista->next(nodo) : nullptr) {
+        if (auto* c = dynamic_cast<T*>(nodo->getElement())) return c;
+    }
+    return nullptr;
+}
+
+template <typename T>
+bool consultaCoincide(Entity& entidad) {
+    const Entity& constante = entidad;
+    T* esperado = primeroDeTipo<T>(entidad);
+    // Dos veces: la segunda consulta repite la primera.
+    return entidad.getComponent<T>() == esperado &&
+           entidad.getComponent<T>() == esperado &&
+           constante.getComponent<T>() == esperado;
+}
+
+// getComponent<T> para los tipos de la prueba, con bases y derivados, en
+// version mutable y constante.
+void compararConsultas(Entity& entidad, const char* estado) {
+    const bool coincide = consultaCoincide<Transform>(entidad) &&
+                          consultaCoincide<Color>(entidad) &&
+                          consultaCoincide<Light>(entidad) &&
+                          consultaCoincide<Sombras>(entidad) &&
+                          consultaCoincide<SocketHueso>(entidad) &&
+                          consultaCoincide<Collider>(entidad) &&
+                          consultaCoincide<EsfereCollider>(entidad) &&
+                          consultaCoincide<CubeCollider>(entidad) &&
+                          consultaCoincide<Script>(entidad) &&
+                          consultaCoincide<InterfaceComponent>(entidad) &&
+                          consultaCoincide<Component>(entidad);
+    CHECK(coincide, "getComponent coincide con el recorrido de la lista (" << estado << ")");
+}
+
+}  // namespace
+
+void getComponentPorBaseYOrdenDeInsercion() {
+    GameObject objeto;
+    compararConsultas(objeto, "objeto nuevo");
+    CHECK(objeto.getComponent<Component>() == objeto.getComponent<Transform>(),
+          "la consulta por la base Component devuelve el Transform, que es el primero");
+    CHECK(objeto.getComponent<Light>() == nullptr, "un tipo ausente no se encuentra");
+
+    auto luz = std::make_unique<Light>();
+    Light* luzPtr = luz.get();
+    CHECK(objeto.addComponent(std::move(luz)), "se agrega una luz");
+    compararConsultas(objeto, "tras agregar una luz");
+    CHECK(objeto.getComponent<Light>() == luzPtr, "la luz agregada se encuentra");
+
+    Transform* transform = objeto.getComponent<Transform>();
+    auto esfera = std::make_unique<EsfereCollider>(1.0f, transform, &objeto);
+    EsfereCollider* esferaPtr = esfera.get();
+    CHECK(objeto.addComponent(std::move(esfera)), "se agrega un collider esfera");
+    compararConsultas(objeto, "con un collider esfera");
+    CHECK(objeto.getComponent<Collider>() == esferaPtr,
+          "getComponent<Collider> encuentra el derivado");
+    CHECK(objeto.getComponent<CubeCollider>() == nullptr,
+          "otro derivado de Collider no se encuentra");
+    CHECK(!objeto.addComponent(std::make_unique<CubeCollider>(0.5f, transform, &objeto)),
+          "un segundo collider se rechaza");
+    compararConsultas(objeto, "tras rechazar un segundo collider");
+
+    objeto.deleteComponent(esferaPtr);
+    compararConsultas(objeto, "tras borrar el collider");
+    CHECK(objeto.getComponent<Collider>() == nullptr, "sin collider no hay Collider");
+    auto cubo = std::make_unique<CubeCollider>(0.5f, transform, &objeto);
+    CubeCollider* cuboPtr = cubo.get();
+    CHECK(objeto.addComponent(std::move(cubo)), "se agrega un collider cubo");
+    compararConsultas(objeto, "con un collider cubo");
+    CHECK(objeto.getComponent<Collider>() == cuboPtr,
+          "getComponent<Collider> encuentra el collider nuevo");
+
+    std::unique_ptr<Component> extraido = objeto.extractComponent(cuboPtr);
+    CHECK(extraido.get() == cuboPtr, "el collider se extrae");
+    compararConsultas(objeto, "tras extraer el collider");
+    GameObject otro;
+    CHECK(otro.addComponent(std::move(extraido)), "el collider extraido entra en otro objeto");
+    compararConsultas(otro, "objeto que recibe el collider extraido");
+    CHECK(otro.getComponent<Collider>() == cuboPtr, "el otro objeto encuentra el collider");
+
+    // Varias instancias: se devuelve la primera en orden de insercion.
+    Script* scripts[3] = {};
+    for (Script*& s : scripts) {
+        auto script = std::make_unique<Script>();
+        s = script.get();
+        objeto.addComponent(std::move(script));
+    }
+    compararConsultas(objeto, "con tres scripts");
+    CHECK(objeto.getComponent<Script>() == scripts[0], "se devuelve el primer script");
+    objeto.deleteComponent(scripts[0]);
+    compararConsultas(objeto, "tras borrar el primer script");
+    CHECK(objeto.getComponent<Script>() == scripts[1],
+          "al borrar el primero se devuelve el segundo");
+    std::unique_ptr<Component> segundo = objeto.extractComponent(scripts[1]);
+    compararConsultas(objeto, "tras extraer el segundo script");
+    CHECK(objeto.getComponent<Script>() == scripts[2],
+          "al extraer el segundo se devuelve el tercero");
+    objeto.addComponent(std::move(segundo));
+    compararConsultas(objeto, "tras volver a agregar el segundo script");
+    CHECK(objeto.getComponent<Script>() == scripts[2],
+          "el script agregado de nuevo queda detras del tercero");
+    InterfaceComponent* interfaces[2] = {};
+    for (InterfaceComponent*& i : interfaces) {
+        auto interfaz = std::make_unique<InterfaceComponent>();
+        i = interfaz.get();
+        objeto.addComponent(std::move(interfaz));
+    }
+    compararConsultas(objeto, "con dos interfaces");
+    CHECK(objeto.getComponent<InterfaceComponent>() == interfaces[0],
+          "se devuelve la primera interfaz");
+
+    // Un socket en un hijo: el transform global sigue al padre y el socket
+    // deja de encontrarse al borrarlo.
+    GameObject padre;
+    GameObject hijo;
+    hijo.setParentEntity(&padre);
+    padre.getComponent<Transform>()->setTranslatef(1.0f, 2.0f, 3.0f);
+    auto socket = std::make_unique<SocketHueso>();
+    SocketHueso* socketPtr = socket.get();
+    CHECK(hijo.addComponent(std::move(socket)), "se agrega un socket de hueso");
+    compararConsultas(hijo, "con un socket de hueso");
+    const float* conSocket = hijo.getGlobalTransform()->getTranslatef();
+    CHECK(conSocket[0] == 1.0f && conSocket[1] == 2.0f && conSocket[2] == 3.0f,
+          "sin animador en el padre el socket no cambia el transform global");
+    hijo.deleteComponent(socketPtr);
+    compararConsultas(hijo, "tras borrar el socket de hueso");
+
+    // Carga desde el binario: la lista se vacia y se vuelve a llenar.
+    TempPruebas::CarpetaPrueba carpeta("funshi_indice_tipos");
+    GameObject guardado;
+    guardado.setId(812);
+    guardado.addComponent(std::make_unique<Light>());
+    guardado.addComponent(std::make_unique<Sombras>());
+    CHECK(guardado.saveEntity(carpeta.ruta().string()), "el objeto con luz se guarda");
+    GameObject cargado;
+    cargado.setId(812);
+    cargado.addComponent(std::make_unique<Color>());
+    Transform* transformInicial = cargado.getComponent<Transform>();
+    compararConsultas(cargado, "antes de cargar");
+    CHECK(cargado.getComponent<Color>() != nullptr, "antes de cargar hay un Color");
+    CHECK(cargado.loadEntity(carpeta.ruta().string()), "el objeto se carga");
+    compararConsultas(cargado, "tras cargar el binario");
+    CHECK(cargado.getComponent<Color>() == nullptr && cargado.getComponent<Light>() != nullptr,
+          "tras cargar se ven los componentes del binario");
+    CHECK(cargado.getComponent<Transform>() == primeroDeTipo<Transform>(cargado),
+          "tras cargar se devuelve el Transform leido (inicial " << transformInicial << ")");
+
+    // Clonado: la copia devuelve sus propios componentes.
+    auto copias = ClonadorObjetos::clonar(&guardado, nullptr, {});
+    CHECK(copias.size() == 1 && copias[0].first, "el objeto se clona");
+    if (copias.size() == 1 && copias[0].first) {
+        GameObject& copia = *copias[0].first;
+        compararConsultas(copia, "copia clonada");
+        CHECK(copia.getComponent<Light>() != nullptr &&
+                  copia.getComponent<Light>() != guardado.getComponent<Light>(),
+              "la copia devuelve su propia luz");
+    }
 }
