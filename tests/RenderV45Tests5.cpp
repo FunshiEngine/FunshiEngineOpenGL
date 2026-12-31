@@ -304,6 +304,12 @@ std::shared_ptr<Image> imagenColor(unsigned char r) {
     return img;
 }
 
+// Rutas de textura largas como las de un proyecto (absolutas): no entran en
+// el buffer interno de std::string.
+const char* const kTexturaA = "/proyecto/Assets/Texturas/Ambiente/piedra_difusa_a.png";
+const char* const kTexturaB = "/proyecto/Assets/Texturas/Ambiente/madera_difusa_b.png";
+const char* const kTexturaC = "/proyecto/Assets/Texturas/Ambiente/metal_especular_c.png";
+
 // Malla de dos triangulos con una region por triangulo.
 std::shared_ptr<Mesh> crearMallaDosRegiones() {
     auto m = crearTrianguloConNormales(1.0f, 0u);
@@ -348,9 +354,9 @@ struct EscenaMateriales {
     std::size_t regionesPorCuadro = 0;
 
     EscenaMateriales() {
-        texturas.putTexture("Texturas/a.png", imagenColor(10));
-        texturas.putTexture("Texturas/b.png", imagenColor(20));
-        texturas.putTexture("Texturas/c.png", imagenColor(30));
+        texturas.putTexture(kTexturaA, imagenColor(10));
+        texturas.putTexture(kTexturaB, imagenColor(20));
+        texturas.putTexture(kTexturaC, imagenColor(30));
         renderer.setGestorShaders(&gestor);
         renderer.setResolvedorMateriales(&resolvedor);
         renderer.setTextureManager(&texturas);
@@ -378,14 +384,14 @@ struct EscenaMateriales {
             switch (i) {
             case 0: case 1: case 10: case 11: case 12: case 13: {
                 auto* mat = new Material();
-                mat->setDiffuseMapPath(i == 1 ? "Texturas/b.png" : "Texturas/a.png");
+                mat->setDiffuseMapPath(i == 1 ? kTexturaB : kTexturaA);
                 obj->addComponent(std::unique_ptr<Component>(mat));
                 break;
             }
             case 2: {
                 auto* mat = new Material();
                 mat->setModoTransparencia(IMaterial::ModoTransparencia::Transparente);
-                mat->setDiffuseMapPath("Texturas/a.png");
+                mat->setDiffuseMapPath(kTexturaA);
                 obj->addComponent(std::unique_ptr<Component>(mat));
                 break;
             }
@@ -393,7 +399,7 @@ struct EscenaMateriales {
             case 4: {
                 auto* mat = new Material();
                 mat->setDobleCara(true);
-                mat->setSpecularMapPath("Texturas/c.png");
+                mat->setSpecularMapPath(kTexturaC);
                 obj->addComponent(std::unique_ptr<Component>(mat));
                 break;
             }
@@ -407,7 +413,7 @@ struct EscenaMateriales {
                 auto materiales = std::make_unique<Materiales>();
                 materiales->agregarRegion("Casco");
                 materiales->agregarRegion("Vela");
-                materiales->materialDe("Casco")->setDiffuseMapPath("Texturas/b.png");
+                materiales->materialDe("Casco")->setDiffuseMapPath(kTexturaB);
                 materiales->materialDe("Vela")->setModoTransparencia(
                     IMaterial::ModoTransparencia::Transparente);
                 obj->addComponent(std::move(materiales));
@@ -415,7 +421,7 @@ struct EscenaMateriales {
             }
             default: {
                 auto* mat = new Material();
-                mat->setDiffuseMapPath("Texturas/c.png");
+                mat->setDiffuseMapPath(kTexturaC);
                 obj->addComponent(std::unique_ptr<Component>(mat));
                 break;
             }
@@ -458,6 +464,11 @@ void testMaterialesMismoOrdenYEstado(bool instanciadoYLote) {
     escena.cuadro();
     int consultas = 0;
     const std::vector<BackendDibujos::Dibujo> primero = escena.cuadro(&consultas);
+    reservasRender = 0;
+    contarReservasRender = true;
+    escena.cuadro();
+    contarReservasRender = false;
+    const long reservas = reservasRender;
     bool iguales = true;
     for (int i = 0; i < 3; ++i) iguales = iguales && escena.cuadro() == primero;
     CHECK(!primero.empty() && iguales,
@@ -489,7 +500,7 @@ void testMaterialesMismoOrdenYEstado(bool instanciadoYLote) {
     std::cout << "  [materiales] " << (instanciadoYLote ? "con" : "sin")
               << " instanciado y lote: " << primero.size() << " dibujos, consultas de material "
               << "por cuadro " << consultas << " (" << escena.regionesPorCuadro
-              << " regiones)" << std::endl;
+              << " regiones), reservas de memoria por cuadro " << reservas << std::endl;
 
     ConfigRendimiento::actual() = cfgOriginal;
 }
@@ -511,7 +522,7 @@ void testMaterialCambiadoSeVeEnElCuadroSiguiente() {
 
     // Otra ruta en el material: el cuadro siguiente usa la textura nueva.
     Material* mat = escena.objetos[1]->getComponent<Material>();
-    mat->setDiffuseMapPath("Texturas/c.png");
+    mat->setDiffuseMapPath(kTexturaC);
     const auto conC = escena.cuadro();
     CHECK(conC.size() == 1u && conC[0].usaTextura == 1 && conC[0].textura0 != antes[0].textura0,
           "al cambiar la ruta del material el cuadro siguiente enlaza la textura nueva");
@@ -523,9 +534,9 @@ void testMaterialCambiadoSeVeEnElCuadroSiguiente() {
           "al quitar la textura el cuadro siguiente dibuja sin ella");
 
     // Misma ruta con otra imagen (recarga del archivo): textura nueva en GPU.
-    mat->setDiffuseMapPath("Texturas/c.png");
+    mat->setDiffuseMapPath(kTexturaC);
     const auto otraVezC = escena.cuadro();
-    escena.texturas.putTexture("Texturas/c.png", imagenColor(40));
+    escena.texturas.putTexture(kTexturaC, imagenColor(40));
     const int creadasAntes = escena.backend.texturasCreadas;
     const auto recargada = escena.cuadro();
     CHECK(recargada.size() == 1u && recargada[0].usaTextura == 1 &&
@@ -534,7 +545,7 @@ void testMaterialCambiadoSeVeEnElCuadroSiguiente() {
           "al recargar la imagen de la misma ruta el cuadro siguiente sube y enlaza la nueva");
 
     // Una ruta que no carga: sin textura, y no se reintenta en cada cuadro.
-    mat->setDiffuseMapPath("Texturas/no_existe.png");
+    mat->setDiffuseMapPath("/proyecto/Assets/Texturas/no_existe.png");
     const auto rota = escena.cuadro();
     const auto rotaOtraVez = escena.cuadro();
     CHECK(rota.size() == 1u && rota[0].usaTextura == 0 && rotaOtraVez == rota,
@@ -542,7 +553,7 @@ void testMaterialCambiadoSeVeEnElCuadroSiguiente() {
 
     // Deserializar el material cambia lo que se dibuja en el cuadro siguiente.
     Material origen;
-    origen.setDiffuseMapPath("Texturas/a.png");
+    origen.setDiffuseMapPath(kTexturaA);
     std::stringstream flujo;
     origen.saveComponent(&flujo);
     flujo.seekg(0);

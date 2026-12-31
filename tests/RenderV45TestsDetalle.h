@@ -85,6 +85,10 @@ namespace RenderV45TestsDetalle {
 
 extern int total;
 extern int fallos;
+// Cuenta de reservas de memoria (operator new) mientras contarReservasRender
+// esta prendido. Se definen en RenderV45Tests4.cpp.
+extern bool contarReservasRender;
+extern long reservasRender;
 
 class BackendV45Falso : public IRenderBackend {
 public:
