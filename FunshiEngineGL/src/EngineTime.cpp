@@ -40,44 +40,52 @@ double tiempoActualSegundos() {
 
 }  // namespace
 
-float Time::deltaTime = 0.0f;
-float Time::lastFrameTime = 0.0f;
-float Time::fpsLastTime = 0.0f;
-int Time::frameCount = 0;
-float Time::currentFPS = 0.0f;
-
-void Time::start() {
-    lastFrameTime = static_cast<float>(tiempoActualSegundos());
-    fpsLastTime = lastFrameTime;
-    frameCount = 0;
-    currentFPS = 0.0f;
+void RelojCuadros::iniciar(double ahora) {
+    ultimoCuadro = static_cast<float>(ahora);
+    inicioVentanaFps = ultimoCuadro;
+    cuadrosEnVentana = 0;
+    fps = 0.0f;
 }
 
-void Time::update() {
-    const float currentTime = static_cast<float>(tiempoActualSegundos());
-    deltaTime = currentTime - lastFrameTime;
-    lastFrameTime = currentTime;
-    ++frameCount;
-    if (currentTime - fpsLastTime >= 1.0f) {
-        currentFPS = frameCount / (currentTime - fpsLastTime);
-        frameCount = 0;
-        fpsLastTime = currentTime;
+void RelojCuadros::avanzar(double ahora) {
+    const float actual = static_cast<float>(ahora);
+    delta = actual - ultimoCuadro;
+    ultimoCuadro = actual;
+    ++cuadrosEnVentana;
+    if (actual - inicioVentanaFps >= 1.0f) {
+        fps = cuadrosEnVentana / (actual - inicioVentanaFps);
+        cuadrosEnVentana = 0;
+        inicioVentanaFps = actual;
     }
 }
 
+float RelojCuadros::restante(int fpsObjetivo, double ahora) const {
+    const float duracionCuadro = 1.0f / fpsObjetivo;
+    const float transcurrido = static_cast<float>(ahora) - ultimoCuadro;
+    return duracionCuadro - transcurrido;
+}
+
+RelojCuadros Time::reloj;
+
+void Time::start() {
+    reloj.iniciar(tiempoActualSegundos());
+}
+
+void Time::update() {
+    reloj.avanzar(tiempoActualSegundos());
+}
+
 float Time::getDeltaTime() {
-    return (deltaTime > 0.0001f) ? deltaTime : 0.0001f;
+    return (reloj.delta > 0.0001f) ? reloj.delta : 0.0001f;
 }
 
 float Time::getFPS() {
-    return currentFPS;
+    return reloj.fps;
 }
 
 void Time::limitFPS(int targetFPS) {
     if (targetFPS <= 0) return;
-    const float targetFrameTime = 1.0f / targetFPS;
-    const float elapsed = static_cast<float>(tiempoActualSegundos()) - lastFrameTime;
-    const float remainingTime = targetFrameTime - elapsed;
+    const float remainingTime = reloj.restante(targetFPS, tiempoActualSegundos());
     if (remainingTime > 0.0f) {
         std::this_thread::sleep_for(
             std::chrono::microseconds(static_cast<int>(remainingTime * 1000000 - 500)));
