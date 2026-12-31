@@ -17,6 +17,8 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -218,6 +220,99 @@ int main() {
         registro.limpiarTodo();
         const std::uint64_t rev2 = registro.revision();
         CHECK(rev2 > rev1, "limpiarTodo avanza la revision del registro");
+    }
+
+    // Lectura de un historial largo con líneas vacías y truncadas: se ignoran
+    // las líneas que no son JSON, se conservan los últimos `limite` eventos en
+    // el orden del archivo y el archivo no se reescribe al leerlo.
+    {
+        const fs::path archivoLargo = carpeta.ruta() / "largo.jsonl";
+        {
+            RegistroDiagnosticos registro(archivoLargo, 500);
+            for (int i = 0; i < 40; ++i) {
+                registro.registrar(crearEvento("evento " + std::to_string(i)));
+            }
+        }
+        {
+            std::ofstream extra(archivoLargo, std::ios::app | std::ios::binary);
+            extra << "\n{\"timestamp\":\"2026-01-01T00:00:00.000Z\",\"level\":\"error\"\n";
+            extra << "{\"level\":\"warning\",\"module\":\"Final\",\"message\":\"ultimo\"}\n";
+            extra << "{\"level\":\"info\",\"mess";
+        }
+        std::string antes;
+        {
+            std::ifstream entrada(archivoLargo, std::ios::binary);
+            antes.assign(std::istreambuf_iterator<char>(entrada),
+                         std::istreambuf_iterator<char>());
+        }
+
+        const auto cinco = RegistroDiagnosticos::leerArchivo(archivoLargo, 5);
+        CHECK(cinco.size() == 5, "la lectura acotada devuelve el tope pedido");
+        CHECK(cinco.size() == 5 && cinco[0].mensaje == "evento 36" &&
+                  cinco[1].mensaje == "evento 37" &&
+                  cinco[2].mensaje == "evento 38" &&
+                  cinco[3].mensaje == "evento 39" &&
+                  cinco[4].mensaje == "ultimo" &&
+                  cinco[4].modulo == "Final" &&
+                  cinco[4].nivel == NivelDiagnostico::Advertencia,
+              "la lectura acotada conserva los últimos eventos en orden y "
+              "salta las líneas truncadas");
+        const auto todosLeidos = RegistroDiagnosticos::leerArchivo(archivoLargo, 1000);
+        CHECK(todosLeidos.size() == 41 && todosLeidos.front().mensaje == "evento 0",
+              "sin tope alcanzado se leen todas las líneas válidas");
+        CHECK(RegistroDiagnosticos::leerArchivo(archivoLargo, 1).size() == 1 &&
+                  RegistroDiagnosticos::leerArchivo(archivoLargo, 1)[0].mensaje ==
+                      "ultimo",
+              "con tope uno queda solo el evento más reciente");
+
+        RegistroDiagnosticos recargado(archivoLargo, 3);
+        const auto enMemoria = recargado.todos();
+        CHECK(enMemoria.size() == 3 && enMemoria[0].mensaje == "evento 38" &&
+                  enMemoria[2].mensaje == "ultimo",
+              "el registro arranca con los últimos eventos del archivo");
+        std::string despues;
+        {
+            std::ifstream entrada(archivoLargo, std::ios::binary);
+            despues.assign(std::istreambuf_iterator<char>(entrada),
+                           std::istreambuf_iterator<char>());
+        }
+        CHECK(antes == despues, "leer el historial no modifica el archivo");
+
+        // insertarAntes antepone los eventos, respeta el tope en memoria
+        // descartando los más viejos y reescribe el archivo con lo que queda.
+        std::vector<EventoDiagnostico> previos = {crearEvento("previo 1"),
+                                                  crearEvento("previo 2")};
+        CHECK(recargado.insertarAntes(std::move(previos)),
+              "insertarAntes reescribe el archivo");
+        const auto tras = recargado.todos();
+        CHECK(tras.size() == 3 && tras[0].mensaje == "evento 38" &&
+                  tras[1].mensaje == "evento 39" && tras[2].mensaje == "ultimo",
+              "insertarAntes antepone y recorta desde el más viejo");
+        const auto releidos = RegistroDiagnosticos::leerArchivo(archivoLargo, 10);
+        CHECK(releidos.size() == 3 && releidos[0].mensaje == "evento 38" &&
+                  releidos[2].mensaje == "ultimo",
+              "el archivo reescrito tiene los eventos que quedan en memoria");
+        CHECK(recargado.registrar(crearEvento("nuevo")) &&
+                  recargado.ultimos(2).size() == 2 &&
+                  recargado.ultimos(2)[0].mensaje == "ultimo" &&
+                  recargado.ultimos(2)[1].mensaje == "nuevo",
+              "registrar tras insertarAntes agrega al final y recorta al tope");
+        {
+            RegistroDiagnosticos amplio(carpeta.ruta() / "amplio.jsonl", 10);
+            amplio.registrar(crearEvento("a"));
+            amplio.registrar(crearEvento("b"));
+            CHECK(amplio.insertarAntes({crearEvento("p1"), crearEvento("p2")}),
+                  "insertarAntes sin recorte reescribe el archivo");
+            const auto orden = amplio.todos();
+            CHECK(orden.size() == 4 && orden[0].mensaje == "p1" &&
+                      orden[1].mensaje == "p2" && orden[2].mensaje == "a" &&
+                      orden[3].mensaje == "b",
+                  "insertarAntes sin recorte deja los previos delante");
+        }
+        const auto resumen = recargado.resumen();
+        CHECK(resumen.hayUltimo && resumen.ultimo.mensaje == "nuevo" &&
+                  resumen.advertencias == 1,
+              "el resumen recorre los eventos que quedan en memoria");
     }
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
