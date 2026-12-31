@@ -244,6 +244,50 @@ void probarDescargasConcurrentes() {
     fs::remove_all(tmpRoot, ec);
 }
 
+#if !defined(_WIN32)
+// adb ficticio: un script que imprime la salida de "adb devices -l". El
+// listado corre el ejecutable, lo parsea y no deja temporales en logs/.
+fs::path prepararAdbFicticio(const fs::path& raiz) {
+    const fs::path adb = raiz / "android" / "platform-tools" / "adb";
+    std::error_code ec;
+    fs::create_directories(adb.parent_path(), ec);
+    {
+        std::ofstream f(adb);
+        f << "#!/bin/sh\n"
+             "echo 'List of devices attached'\n"
+             "echo 'emulator-5554          device product:sdk model:Pixel_7 device:emu64x'\n"
+             "echo 'R58M123ABC             unauthorized usb:1-1'\n";
+    }
+    fs::permissions(adb, fs::perms::owner_all | fs::perms::group_read | fs::perms::group_exec,
+                    fs::perm_options::replace, ec);
+    return adb;
+}
+
+bool sinTemporalesAdb(const fs::path& raiz) {
+    std::error_code ec;
+    for (fs::directory_iterator it(raiz / "logs", ec), fin; !ec && it != fin; it.increment(ec)) {
+        if (it->path().filename().string().rfind("adb_devices", 0) == 0) return false;
+    }
+    return true;
+}
+
+void probarListadoAdbFicticio() {
+    const fs::path tmpRoot = fs::temp_directory_path() / "funshi_test_toolchains_adb";
+    std::error_code ec;
+    fs::remove_all(tmpRoot, ec);
+    prepararAdbFicticio(tmpRoot);
+    GestorToolchains gestor(tmpRoot.string());
+    const auto devs = gestor.listarDispositivosAdb();
+    check(devs.size() == 2, "listarDispositivosAdb corre adb y devuelve los dos dispositivos");
+    check(devs.size() == 2 && devs[0].serial == "emulator-5554" && devs[0].esEmulador &&
+              devs[0].modelo == "Pixel_7" && devs[0].estadoAdb == "device" &&
+              devs[1].serial == "R58M123ABC" && devs[1].estadoAdb == "unauthorized",
+          "listarDispositivosAdb conserva serial, estado y modelo en orden");
+    check(sinTemporalesAdb(tmpRoot), "listarDispositivosAdb no deja temporales en logs/");
+    fs::remove_all(tmpRoot, ec);
+}
+#endif
+
 }  // namespace
 
 int main() {
@@ -252,6 +296,9 @@ int main() {
     probarDeteccionEnCarpetaToolchainsSimulada();
     probarVerificacionEspacioLibre();
     probarDescargasConcurrentes();
+#if !defined(_WIN32)
+    probarListadoAdbFicticio();
+#endif
     if (fallos > 0) {
         std::cerr << fallos << " pruebas fallaron en toolchains-tests\n";
         return 1;
