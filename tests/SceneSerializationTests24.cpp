@@ -275,3 +275,97 @@ void snapshotDePlayConBytesFijos() {
               resumir(registro) == esperado,
           "restaurar dos veces el mismo snapshot deja la misma escena");
 }
+
+// Binario sobre flujos: cada objeto escrito con saveEntity en un flujo en
+// memoria tiene los mismos bytes que su ObjectN<id>.db, y leerlo desde el
+// flujo deja el mismo objeto que leerlo desde el archivo.
+void binarioDeObjetoEnFlujoIgualQueEnArchivo() {
+    SceneRegistry registro;
+    EventBus eventos;
+    AssetManager assets;
+    EditorController editor(&registro, nullptr, &eventos, &assets);
+    GameObject* sinId = armarEscenaDePlay(registro, editor);
+    sinId->setId(registro.reservarSiguienteId());
+
+    TempPruebas::CarpetaPrueba carpeta("funshi_binario_flujo");
+    const std::string dir = carpeta.ruta().string();
+    std::size_t iguales = 0;
+    std::size_t objetos = 0;
+    std::vector<GameObject*> todos;
+    std::vector<Entity*> pendientes{registro.getRoot()};
+    while (!pendientes.empty()) {
+        Entity* nodo = pendientes.back();
+        pendientes.pop_back();
+        if (auto* objeto = dynamic_cast<GameObject*>(nodo)) todos.push_back(objeto);
+        for (Entity* hijo : nodo->getChildEntities()) pendientes.push_back(hijo);
+    }
+    for (GameObject* objeto : todos) {
+        ++objetos;
+        std::ostringstream enMemoria;
+        const bool okMemoria = objeto->saveEntity(enMemoria);
+        const bool okArchivo = objeto->saveEntity(dir);
+        std::ifstream in(carpeta.ruta() / ("ObjectN" + std::to_string(objeto->getId()) + ".db"),
+                         std::ios::binary);
+        const std::string enDisco((std::istreambuf_iterator<char>(in)),
+                                  std::istreambuf_iterator<char>());
+        if (okMemoria && okArchivo && !enDisco.empty() && enMemoria.str() == enDisco)
+            ++iguales;
+    }
+    CHECK(objetos == 9u && iguales == objetos,
+          "cada objeto escribe en memoria los mismos bytes que en su .db: "
+              << iguales << " de " << objetos);
+
+    // Leer desde el flujo y desde el archivo deja el mismo objeto.
+    GameObject* ojo = nullptr;
+    for (GameObject* objeto : todos)
+        if (std::string(objeto->getName()) == "OjoConUnNombreMasLargoQueVeinticincoBytes")
+            ojo = objeto;
+    CHECK(ojo != nullptr, "la escena tiene el objeto con nombre largo");
+    if (ojo) {
+        std::ostringstream bytes;
+        CHECK(ojo->saveEntity(bytes), "el objeto con nombre largo se escribe en memoria");
+        GameObject desdeArchivo;
+        desdeArchivo.setId(ojo->getId());
+        GameObject desdeFlujo;
+        std::istringstream entrada(bytes.str());
+        CHECK(desdeArchivo.loadEntity(dir) && desdeFlujo.loadEntity(entrada),
+              "el objeto se lee desde el archivo y desde el flujo");
+        std::ostringstream releidoArchivo;
+        std::ostringstream releidoFlujo;
+        CHECK(desdeArchivo.saveEntity(releidoArchivo) && desdeFlujo.saveEntity(releidoFlujo) &&
+                  releidoFlujo.str() == releidoArchivo.str() &&
+                  releidoFlujo.str() == bytes.str(),
+              "leer desde el flujo deja el mismo objeto que leer desde el archivo");
+        CHECK(desdeFlujo.getId() == ojo->getId() && desdeFlujo.getTag() == "camara" &&
+                  std::string(desdeFlujo.getName()) == ojo->getName(),
+              "el objeto leido del flujo conserva id, tag y nombre largo");
+    }
+
+    // Binario con flujo externo: sin ruta ni archivos, y lo suelta al cerrar.
+    std::ostringstream salida;
+    Binario escritura(salida);
+    CHECK(escritura.getPath().empty() && escritura.ofOpenBinary() &&
+              escritura.getSalida() == &salida && escritura.salidaAbierta() &&
+              escritura.getOfBinariFile() == nullptr,
+          "Binario escribe en el flujo externo sin abrir archivos");
+    escritura.ofCloseBinary();
+    CHECK(escritura.getSalida() == nullptr && !escritura.salidaAbierta(),
+          "cerrar el Binario suelta el flujo externo");
+    std::istringstream lectura("x");
+    Binario binLectura(lectura);
+    CHECK(binLectura.ifOpenBinary() && binLectura.getEntrada() == &lectura &&
+              binLectura.getIfBinariFile() == nullptr,
+          "Binario lee del flujo externo sin abrir archivos");
+    binLectura.ifCloseBinary();
+    CHECK(binLectura.getEntrada() == nullptr, "cerrar el Binario suelta el flujo de lectura");
+
+    // Un flujo en fallo no se escribe ni se lee.
+    std::ostringstream rota;
+    rota.setstate(std::ios::badbit);
+    GameObject cualquiera;
+    CHECK(!cualquiera.saveEntity(rota) && rota.str().empty(),
+          "saveEntity con un flujo en fallo devuelve false sin escribir");
+    std::istringstream vacia;
+    vacia.setstate(std::ios::failbit);
+    CHECK(!cualquiera.loadEntity(vacia), "loadEntity con un flujo en fallo devuelve false");
+}

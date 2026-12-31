@@ -715,6 +715,7 @@ int main() {
     identidadDeObjetosEnLaEscena();
     listasLargasDelEditor();
     snapshotDePlayConBytesFijos();
+    binarioDeObjetoEnFlujoIgualQueEnArchivo();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
