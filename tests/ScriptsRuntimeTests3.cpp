@@ -378,6 +378,7 @@ void probarEventosColisionYSuscripciones() {
     CHECK(orden.empty(), "sin oyentes, emitir una colision no llama a nadie");
     CHECK(bus.oyentesDeEvento(EventosScript::kColisionInicio) == 0,
           "sin suscripciones no hay oyentes de ColisionInicio");
+    CHECK(!bus.hayOyentesDeColision(), "sin suscripciones no hay oyentes de colision");
 
     EventosScript::Filtro inicio;
     inicio.nombreEvento = EventosScript::kColisionInicio;
@@ -397,6 +398,7 @@ void probarEventosColisionYSuscripciones() {
               bus.oyentesDeEvento(EventosScript::kColisionPersistencia) == 0 &&
               bus.oyentesDeEvento("Propio") == 1 && bus.oyentesDeEvento("") == 4,
           "las altas cuentan por nombre de evento");
+    CHECK(bus.hayOyentesDeColision(), "con suscripciones a colisiones hay oyentes");
 
     bus.emitirColision(1, col);
     bus.emitirColision(2, col);
@@ -428,6 +430,8 @@ void probarEventosColisionYSuscripciones() {
               bus.oyentesDeEvento(EventosScript::kColisionFin) == 0 &&
               bus.oyentesDeEvento("Propio") == 1,
           "la baja por dueno descuenta de cada evento");
+    CHECK(!bus.hayOyentesDeColision(),
+          "un evento propio no cuenta como oyente de colision");
     orden.clear();
     bus.emitirColision(1, col);
     bus.emitirColision(3, col);
@@ -449,4 +453,11 @@ void probarEventosColisionYSuscripciones() {
     CHECK(bus.oyentesDeEvento("") == 0 &&
               bus.oyentesDeEvento(EventosScript::kColisionInicio) == 0,
           "quitarDe(nullptr) quita todo");
+    EventosScript::Filtro persistencia;
+    persistencia.nombreEvento = EventosScript::kColisionPersistencia;
+    const auto id9 = bus.suscribir(&duenoA, persistencia, oyente("9"));
+    CHECK(bus.hayOyentesDeColision(), "ColisionPersistencia cuenta como oyente de colision");
+    bus.desuscribir(id9);
+    CHECK(!bus.hayOyentesDeColision() && bus.oyentesDeEvento("") == 0,
+          "sin la ultima suscripcion no quedan oyentes de colision");
 }

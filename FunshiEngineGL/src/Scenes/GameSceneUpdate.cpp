@@ -274,8 +274,11 @@ void GameScene::update(float value) {
 
             // Emitir evento global de colision a cualquier script suscrito,
             // sin requerir que el receptor pertenezca a ninguno de los dos
-            // GameObjects involucrados.
-            if (evento.colliderA && evento.colliderB) {
+            // GameObjects involucrados. Sin suscripciones a colisiones no se
+            // arman los datos del evento (se consulta por contacto: un oyente
+            // de notificar puede suscribirse en el mismo cuadro).
+            if (evento.colliderA && evento.colliderB &&
+                EventosScript::global().hayOyentesDeColision()) {
                 GameObject* ownerA = evento.colliderA->getOwner();
                 GameObject* ownerB = evento.colliderB->getOwner();
                 const bool aValido =
