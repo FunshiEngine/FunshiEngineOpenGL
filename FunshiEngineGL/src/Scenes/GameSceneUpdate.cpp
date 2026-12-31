@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "Registro/RecorridoComponentes.h"
 #include "Editor/ReglasSimulacion.h"
 #include "../Configuracion/ConfigRendimiento.h"
 #include <cmath>
@@ -30,18 +31,14 @@ void GameScene::emitirParticulas(float deltaTime) {
     const bool porDistancia = calidad.particulasPorDistancia && hayOjoUltimoCuadro_;
     auto* objetos = getGameObjectsScene();
     if (!objetos || objetos->isEmpty()) return;
-    Position<GameObject*>* posicion = objetos->first();
-    while (posicion && posicion->getElement()) {
-        GameObject* objeto = posicion->getElement();
-        posicion = (posicion != objetos->last()) ? objetos->next(posicion)
-                                                  : nullptr;
-        if (!objeto || !objeto->estaActivoEnJerarquia()) continue;
-        EmisorParticulas* emisor = objeto->getComponent<EmisorParticulas>();
-        if (!emisor) continue;
+    // Vista de EmisorParticulas del registro: solo los objetos con emisor.
+    recorrerConComponente<EmisorParticulas>(
+        objetos, sceneRegistry.get(), [&](GameObject* objeto, EmisorParticulas* emisor) {
+        if (!objeto->estaActivoEnJerarquia()) return;
         // La transformacion global se calcula en un buffer del objeto: la
         // posicion se copia de inmediato (el emisor la usa ya).
         Transform* global = objeto->getGlobalTransform();
-        if (!global) continue;
+        if (!global) return;
         const float* origen = global->getTranslatef();
         float fraccion = 1.0f;
         if (porDistancia) {
@@ -53,7 +50,7 @@ void GameScene::emitirParticulas(float deltaTime) {
         }
         emisor->emitir(sistemaParticulas, origen, deltaTime, fraccion,
                        global->getRotatef());
-    }
+    });
 }
 
 void GameScene::update(float value) {
