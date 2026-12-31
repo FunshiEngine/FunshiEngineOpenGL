@@ -10,20 +10,58 @@ Technische Schritt-für-Schritt-Dokumentation der Asset-Verwaltung, des Dateisys
 
 Speicherort: `src/Assets/{AssetPath.h,AssetException.h}`, `Assets/Mallas/`, `Assets/Imagenes/`, `Assets/Tiles/`, `Assets/Tipos/`.
 
-```mermaid
-graph LR
-    PATH["AssetPath::normalize()<br/>vereinheitlicht / unter Erhalt von UNC und C:/"]
-    AM["AssetManager (Flyweight)<br/>meshes_ + Negativ-Cache fallos_"]
-    ASS["AssimpMeshLoader (IMeshLoader)<br/>Triangulate | JoinIdentical | GenSmoothNormals<br/>CalcTangentSpace | LimitBoneWeights (100 Knochen, 4 Gewichte)<br/>PreTransformVertices ohne Knochen · Warnung bei >50% invertierten Flächen"]
-    TM["TextureManager (Flyweight)<br/>textures_ + monotones version_"]
-    STB["StbImageLoader (ITextureLoader)<br/>stbi_load RGBA + thread-sicheres voltearVertical<br/>dimensiones() via stbi_info ohne Dekodierung"]
-    SPR["LienzoSprite (Pixel-Art-Editor)<br/>max. 2048px · 50 Undo · PNG via miniz"]
-    TIL["Tileset (Tiled-JSON)<br/>1-basierte IDs · uvDeTile mit Half-Texel-Inset · Kollisionen"]
-    TIP["TiposArchivo::clasificar()<br/>prüft Dateiendung und JSON (<=4MB) -> 15 TipoArchivo"]
+Beziehungskonventionen: `<|--` Vererbung, `<|..` Schnittstellenimplementierung, `*--` Komposition (Eigentümerschaft), `o--` Aggregation, `-->` Assoziation/Nutzung, `..>` Abhängigkeit (Nutzung ohne Eigentümerschaft).
 
-    PATH --> AM --> ASS
-    PATH --> TM --> STB
+```mermaid
+classDiagram
+    class AssetPath {
+        <<namespace>>
+        +normalize(path) string
+    }
+    class IMeshLoader {
+        <<interface>>
+        +load(path) shared_ptr~Mesh~
+    }
+    class AssimpMeshLoader
+    class AssetManager {
+        -meshes_: unordered_map~string, Mesh~
+        -fallos_: unordered_map~string, string~
+        -loader_: unique_ptr~IMeshLoader~
+        +getMesh(path) shared_ptr~const Mesh~
+    }
+    class ITextureLoader {
+        <<interface>>
+        +load(path) shared_ptr~Image~
+    }
+    class StbImageLoader {
+        +dimensiones(path, w, h) bool
+    }
+    class TextureManager {
+        -textures_: unordered_map~string, Image~
+        -loader_: unique_ptr~ITextureLoader~
+        -version_: uint64_t
+        +getTexture(path) shared_ptr~const Image~
+    }
+
+    AssetManager ..> AssetPath
+    TextureManager ..> AssetPath
+    AssetManager *-- IMeshLoader
+    IMeshLoader <|.. AssimpMeshLoader
+    TextureManager *-- ITextureLoader
+    ITextureLoader <|.. StbImageLoader
 ```
+
+- **`AssetPath::normalize()`**: Vereinheitlicht Trennzeichen zu `/` und erhält UNC- und Laufwerkspräfixe (`C:/`).
+- **`AssetManager`** (Flyweight): Cache `meshes_` nach normalisiertem Pfad und Negativ-Cache `fallos_`.
+- **`AssimpMeshLoader`**: `Triangulate | JoinIdenticalVertices | GenSmoothNormals | GenUVCoords | CalcTangentSpace | LimitBoneWeights` (bis zu `kMaxHuesos` = 100 Knochen und `kMaxInfluenciasVertice` = 4 Gewichte pro Vertex), `PreTransformVertices`, wenn das Mesh keine Knochen hat, und eine Warnung, wenn mehr als 50 % der Flächen invertiert sind.
+- **`TextureManager`** (Flyweight): Cache `textures_` und monotoner Zähler `version_`.
+- **`StbImageLoader`**: `stbi_load` in RGBA mit thread-sicherem vertikalem Spiegeln; `dimensiones()` verwendet `stbi_info` ohne Dekodierung.
+
+ Klasse oder Funktion | Funktion |
+---|---|
+ `LienzoSprite` | Zeichenfläche des Pixel-Art-Editors: maximal 2048 px pro Seite, 50 Undo-Stufen, PNG-Export mit miniz |
+ `Tileset` | Tileset im Tiled-JSON-Format: 1-basierte IDs, `uvDeTile` mit Half-Texel-Inset und Kollisionen pro Tile |
+ `TiposArchivo::clasificar()` | Klassifiziert eine Datei nach Dateiendung und, bei JSON bis 4 MB, nach Inhalt in einen der 15 `TipoArchivo` |
 
 ---
 
@@ -32,15 +70,72 @@ graph LR
 Speicherort: `src/FileManager/`, `src/GestorDeArchivos/`.
 
 ```mermaid
-graph TD
-    FM["FileManager (Fassade)"] --> GA["GestorDeArchivos<br/>ArbolEnlazado~File*~ (File / Carpeta)<br/>CRUD + mover() mit Überschreib- und Zyklusschutz"]
-    FM --> FSW["FileSystemWatcher<br/>Linux: rekursives inotify_init1(NONBLOCK|CLOEXEC)<br/>Andere OS: mtime-Polling alle 3000 ms"]
-    FM --> SEL["FileSelection (geteilter Zustand zwischen Tree und Grid)"]
-    FM --> DROP["IServicioDrop -> ReceptorDropGlfw<br/>Mutex-Queue im GLFW-Callback gefüllt, im GUI-Frame geleert"]
-    FM --> CLIP["IServicioPortapapeles -> PortapapelesSistema<br/>PortapapelesParsers: text/uri-list (Linux) und CF_HDROP UTF-16->UTF-8 (Windows)"]
-    PROC["Proceso::ejecutar / ejecutarConBloque (ohne Shell)<br/>Windows: CreateProcessW (CREATE_NO_WINDOW + UTF-16-Block)<br/>POSIX: argv/envp vor fork + dup2 + execvp + waitpid"]
-    BIN["Binario (nicht-kopierbarer Wrapper um binäre ofstream/ifstream)"]
+classDiagram
+    class FileManager {
+        -gestor: unique_ptr~GestorDeArchivos~
+        -vigilante: unique_ptr~FileSystemWatcher~
+        -selection: FileSelection
+        -portapapeles: IServicioPortapapeles*
+        -receptorDrop: IServicioDrop*
+        +refrescar()
+        +mover(origen, destino) bool
+    }
+    class GestorDeArchivos {
+        -treeFilePath: ArbolEnlazado~File*~
+        +mover(origen, destino) bool
+        +compareTreesByPath(first, second) bool
+    }
+    class File
+    class Carpeta
+    class FileSystemWatcher {
+        +huboCambiosYConsumir() bool
+        +tieneVigilanciaNativa() bool
+    }
+    class FileSelection {
+        <<struct>>
+        +contadorCambios: unsigned long
+    }
+    class IServicioDrop {
+        <<interface>>
+        +drenar() vector~string~
+    }
+    class ReceptorDropGlfw
+    class IServicioPortapapeles {
+        <<interface>>
+        +archivosEnPortapapeles() vector~string~
+    }
+    class PortapapelesSistema
+    class PortapapelesParsers {
+        <<namespace>>
+    }
+    class GUIManager
+
+    FileManager *-- GestorDeArchivos
+    FileManager *-- FileSystemWatcher
+    FileManager *-- FileSelection
+    FileManager --> IServicioDrop
+    FileManager --> IServicioPortapapeles
+    GestorDeArchivos o-- File
+    File <|-- Carpeta
+    IServicioDrop <|.. ReceptorDropGlfw
+    IServicioPortapapeles <|.. PortapapelesSistema
+    PortapapelesSistema ..> PortapapelesParsers
+    GUIManager *-- ReceptorDropGlfw
+    GUIManager *-- PortapapelesSistema
 ```
+
+- **`GestorDeArchivos`**: Baum `ArbolEnlazado<File*>` (`File` / `Carpeta`), CRUD und `mover()` mit Schutz vor Überschreiben und Zyklen.
+- **`FileSystemWatcher`**: Unter Linux `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)` mit einem Watch pro Ordner, einmal pro Frame aus dem GUI-Thread geleert. Auf Plattformen ohne inotify vergleicht `huboCambiosYConsumir()` alle 3000 ms (`INTERVALO_POLLING_DEFECTO`) die `std::filesystem::last_write_time` der Wurzel mit `ultimoMtimeRaiz_`; die Auflösung dieses Zeitstempels hängt von der Standardbibliothek ab (mit der CRT von MinGW stammt er aus `stat` und hat eine Auflösung von 1 s), sodass mehrere Änderungen innerhalb derselben Sekunde eine einzige Erkennung ergeben.
+- **`FileSelection`**: Geteilter Zustand zwischen Baum und Raster des Explorers; `contadorCambios` steigt mit jeder Dateioperation des Editors, und `TreeFilesInterface` baut den Baum neu auf, wenn er von `ultimoContadorVisto` abweicht.
+- **Cache von `ContentFolderInterface`**: Speichert die Auflistung des sichtbaren Ordners nach Pfad und `mtime` (`cacheCarpeta`, `cacheMtime`); `invalidarCache()` leert ihn im selben Frame bei jedem Löschen, Einfügen, Importieren, Ziehen oder Ordnerwechsel, ohne auf eine Änderung der `mtime` des Verzeichnisses zu warten.
+- **Drop (`ReceptorDropGlfw`)**: Der GLFW-Callback reiht die Pfade in eine mutexgeschützte Queue ein, und die Ansicht leert sie (`drenar()`) während ihres GUI-Frames.
+- **Zwischenablage (`PortapapelesSistema`)**: `PortapapelesParsers` übersetzt `text/uri-list` (Linux) und `CF_HDROP` UTF-16 nach UTF-8 (Windows).
+- `GUIManager` besitzt `ReceptorDropGlfw` und `PortapapelesSistema` und injiziert sie in `FileManager` (`setReceptorDrop`, `setPortapapeles`), das nur Zeiger speichert.
+
+ Komponente | Funktion |
+---|---|
+ `Proceso::ejecutar` / `ejecutarConBloque` (`FileManager/Procesos/`) | Startet Prozesse ohne Shell. Windows: `CreateProcessW` mit `CREATE_NO_WINDOW`; die interne Funktion `lanzar()`, die den UTF-16-Umgebungsblock erhält, fügt `CREATE_UNICODE_ENVIRONMENT` hinzu, wenn ein Block vorhanden ist. POSIX: `argv`/`envp` vor `fork` vorbereitet, `dup2`, `execvp` und `waitpid` |
+ `Binario` (`GestorDeArchivos/`) | Nicht kopierbarer Wrapper um binäre `ofstream`/`ifstream` |
 
 ---
 
@@ -56,16 +151,17 @@ flowchart TD
     P2{"2. FUNSHI_HOME definiert?"}
     P3{"3. Existiert .funshi-portable neben der ausführbaren Datei<br/>und besteht den Schreibtest (.funshi_prueba_escritura)?"}
     P4["4. &lt;directorioFunshiHome()&gt;/FunshiEngine-DATA<br/>(Win: %LOCALAPPDATA%/FunshiEngine · Linux: $XDG_DATA_HOME oder ~/.local/share/FunshiEngine)"]
-    P5["5. Rückfall: &lt;exeDir&gt;/FunshiEngine-DATA oder Legacy-Benutzerdaten"]
+    P5["5. Rückfall: &lt;exeDir&gt;/FunshiEngine-DATA, falls beschreibbar, sonst &lt;directorioDatosPorUsuario()&gt;/FunshiEngine-DATA<br/>(Win: %APPDATA%/FunshiEngineGL · Linux: $XDG_DATA_HOME/FunshiEngineGL oder ~/.local/share/FunshiEngineGL)"]
 
-    P1 -->|Ja| USE1["Variable verwenden"]
-    P1 -->|Nein| P2
-    P2 -->|Ja| USE2["FUNSHI_HOME/FunshiEngine-DATA"]
-    P2 -->|Nein| P3
-    P3 -->|Ja| USE3["&lt;exeDir&gt;/FunshiEngine-DATA"]
-    P3 -->|Nein| P4 --> P5
+    P1 -->|"Ja"| USE1["Variable verwenden"]
+    P1 -->|"Nein"| P2
+    P2 -->|"Ja"| USE2["FUNSHI_HOME/FunshiEngine-DATA"]
+    P2 -->|"Nein"| P3
+    P3 -->|"Ja"| USE3["&lt;exeDir&gt;/FunshiEngine-DATA"]
+    P3 -->|"Nein"| P4 --> P5
 ```
 
+- **Reservierte Namen in der Datenwurzel**: `ProjectPaths::esNombreValido()` weist die Namen zurück, die `esReservado()` (`ProjectPaths.cpp`) als reserviert deklariert: `Proyects`, `Configuraciones`, `Exportaciones`, `Binarios`, `Memory`, `Interfaces`, `Sonidos`, `Configuracion.json`, `imgui.ini`, `logs`, `Mods`, `cache`, `Toolchains` sowie Namen, die mit `src` beginnen. `ProjectManager::migrarProyectosAntiguosEn()` verschiebt nur Ordner der Wurzel mit gültigem Namen nach `Proyects/`, sodass die Ordner der Engine in der Wurzel bleiben.
 - **Atomares Schreiben (`ConfigPersistence::escribirJson`)**: schreibt formatiertes JSON nach `<ruta>.tmp.<pid>.<seq>`, ruft `flush()` auf, prüft `out.good()` und ersetzt über `std::filesystem::rename` (unbekannte Schlüssel bleiben erhalten).
 - **3-Wege-Merge (`guardarProyectoFusionado` / `EditorConfig::recargarProyectoExterno`)**: vergleicht den lokalen Zustand im Speicher mit der Momentaufnahme `baseProyectoDisco_` sowie der Datei auf dem Datenträger Feld für Feld und Schlüssel für Schlüssel in Maps (`escenas`, `estadoVentanas`, `mods`), sodass externe Änderungen (z. B. CLI), die der Editor nicht berührt hat, erhalten bleiben.
 - **Verzögertes Speichern (`EditorConfig`)**: `solicitarGuardadoGeneral()` sammelt Live-Änderungen und `volcarGuardadoGeneral()` schreibt höchstens einmal alle `250 ms`.
@@ -85,12 +181,12 @@ sequenceDiagram
     MENU->>GP: sincronizarProyectoDesdeMenu() / prepararProyectoAlArrancar()
     GP->>GP: guardarEstadoActivo() des ausgehenden Projekts (falls vorhanden)
     GP->>CFG: RegistroProyectos::marcarAcceso() + RegistroDiagnosticos::usarProyecto()
-    GP->>CFG: EditorConfig::fijarRaizAssets(src&lt;Proyecto&gt;/)
-    GP->>GS: TagRegistry, PrefabLibrary und AudioEngine-Cache leeren; GUI und Szene konfigurieren
+    GP->>CFG: EditorConfig::fijarRaizAssets(src#lt;Proyecto#gt;/)
+    GP->>GS: TagRegistry, PrefabLibrary und AudioEngine-Cache leeren, GUI und Szene konfigurieren
     GP->>LAY: ausgehende imgui.ini speichern und verzögertes Laden der neuen Memory/imgui.ini einreihen
     GP->>CFG: cargarProyecto() + cargarIndiceEscenas(Memory/Escenas.json)
     GP->>GS: restaurarEstadosVentanas() -> enfocarVistaEscenaAlEntrar() -> cargarEscenaActual()
-    GP->>VIG: Memory/ überwachen (Debounce 0.15s; Dateiänderung während Play wird bis Stop verzögert)
+    GP->>VIG: Memory/ überwachen (Debounce 0.15s, eine Dateiänderung während Play wird bei Stop angewendet)
 ```
 
 - **`.fnep`-Datei (`ArchivoProyecto`) und `RegistroProyectos`**: jedes Projekt enthält `<Proyecto>.fnep` (`formato: "fnep"`, Version 1) und wird in `<Proyects>/proyectos.json` indiziert. `ImportarProyecto::importarEn()` kopiert zunächst in einen versteckten Ordner `.importando-<Nombre>`, benennt `src<Origen>` und `.fnep` um und verschiebt atomar an das endgültige Ziel.
@@ -117,7 +213,7 @@ sequenceDiagram
     loop Jeder Frame des Editors
         ED->>PTE: alComenzarCuadro() -> leert bis zu 64 Datagramme (<= 60 KiB JSON)
         CLI->>PTE: {"version":1,"token":"...","id":"7","cmd":"step","args":{"frames":30}}
-        Note over PTE: Prüft Token in konstanter Zeit (tokensIguales);<br/>ohne gültiges Token stillschweigend verworfen
+        Note over PTE: Prüft Token in konstanter Zeit (tokensIguales),<br/>ohne gültiges Token stillschweigend verworfen
         PTE->>ACC: ejecutar(pedido)
         alt Sofortiger Befehl (status, stats, play, debug, pause, resume, stop, reset, keys, mouse, console)
             ACC-->>PTE: Listo / Error
@@ -126,7 +222,7 @@ sequenceDiagram
             PTE->>PTE: reiht avance_ oder capturas_ ein (andere Befehle außer status/stats/console -> busy)
         end
         ED->>PTE: alTerminarCuadro(leerVentana) (vor SwapBuffers)
-        Note over PTE: screenshot: glReadPixels RGBA8 -> vertikaler PNG-Flip via miniz -> Antwort<br/>step: nach Abschluss der Frames oder simulation_stopped -> Antwort
+        Note over PTE: screenshot: glReadPixels RGBA8 -> vertikaler PNG-Flip über miniz -> Antwort<br/>step: nach Abschluss der Frames oder simulation_stopped -> Antwort
     end
 ```
 
@@ -144,7 +240,7 @@ Speicherort: `src/Inspeccion/{ApiEscena.h,InspeccionEscena.*,PropiedadesComponen
 - Vertrag `versionApiEscena = 1` ohne GUI- oder OpenGL-Abhängigkeiten.
 - **Wurzelkonvention (`idObjeto == 0`)**: zeigt auf `SceneRegistry::getRoot()` und beschränkt Lesen/Bearbeiten ausschließlich auf Komponenten mit `descriptor->soloRaiz` (`PropiedadesEscena`).
 - **Sichere Mutation**: `InspeccionEscena` validiert Existenz, kanonischen Namen in `CatalogoComponentes`, Eindeutigkeit/Voraussetzungen sowie `DefPropiedad::validar()` (`TextoValor` lehnt NaN/Inf ab), **bevor** `CrearObjetoComando`, `EstablecerTagComando`, `AgregarComponenteComando`, `QuitarComponenteComando` oder `AjustarVariableComando` an `GestorComandos` übergeben werden.
-- **`CatalogoPropiedades`**: registriert 28 Komponententypen in 5 Familien (`Escena`, `Fisica`, `Render`, `Interfaz`, `Efectos`) und greift stets über die öffentlichen Getter/Setter jeder Komponente zu.
+- **`CatalogoPropiedades`**: registriert 31 Komponententypen in 5 Familien (`Escena`, `Fisica`, `Render`, `Interfaz`, `Efectos`) und greift stets über die öffentlichen Getter/Setter jeder Komponente zu.
 
 ### 5.2 Integriertes Terminal (`Terminal/`)
 
@@ -164,7 +260,7 @@ Speicherort: `src/Exportador/`, `src/Toolchains/`.
 
 ```mermaid
 flowchart TD
-    EXP["GameExporter::exportar(Config)<br/>EstadoExportacion: Configuracion -> Exportando -> Resultado<br/>Eigenes Log: logs/Exportacion_UTC.log"]
+    EXP["GameExporter::exportar(Config)<br/>EstadoExportacion: Configuracion -> Exportando -> Resultado<br/>Eigenes Log: logs/Exportacion_&lt;UTC&gt;.log"]
     PLAT{"Plattform?"}
 
     subgraph DESK ["Desktop (Linux / Windows MinGW oder MSVC)"]
@@ -178,15 +274,18 @@ flowchart TD
     subgraph AND ["Android (ExportadorAndroid)"]
         A1["1. detectarEntorno(): Android SDK, neuestes NDK, Gradle, JDK 17/21"]
         A2["2. generarProyectoGradle(): Gradle 8.5.2 + Kotlin 1.9.24 + GameActivity 3.0.5<br/>CMakeLists.txt (FUNSHI_GLES3=ON, BUILD_RUNTIME=ON, c++_shared)<br/>libfunshi_game.so + libfunshi_script_&lt;stem&gt;.so"]
-        A3["3. assets/Data/ + funshi_manifest.txt + funshi_build_id.txt (FNV1a64) paketieren<br/>.java/.kt-Skripte nach src/main/java/ kopieren (ART/DEX)"]
-        A4["4. Gradle ausführen (assembleDebug / assembleRelease / bundleRelease)<br/>+ optionales Deployment via GestorToolchains::desplegarApkEnDispositivo()"]
+        A3["3. assets/Data/ + funshi_manifest.txt + funshi_build_id.txt (FNV-1a 64) paketieren<br/>.java/.kt-Skripte nach src/main/java/ kopieren (ART/DEX)"]
+        A4["4. Gradle ausführen (assembleDebug / assembleRelease / bundleRelease)<br/>+ optionales Deployment über GestorToolchains::desplegarApkEnDispositivo()"]
     end
 
     EXP --> PLAT
-    PLAT -->|Linux / Windows| D1 --> D2 --> D3 --> D4 --> D5
-    PLAT -->|Android| A1 --> A2 --> A3 --> A4
+    PLAT -->|"Linux / Windows"| D1 --> D2 --> D3 --> D4 --> D5
+    PLAT -->|"Android"| A1 --> A2 --> A3 --> A4
 ```
 
+- **Export-Log**: `GameExporter::rutaLogExportacion()` erzeugt `logs/Exportacion_<UTC>.log` mit dem Zeitstempel `%Y%m%d_%H%M%S` in UTC und hängt `_2`, `_3`… an, falls der Name bereits existiert.
+- **Build-Verzeichnis**: `GameExporter::directorioBuildTemporal()` reserviert `<temp>/funshi_export_<UTC>_<n>` mit `std::filesystem::create_directory`, das atomar ist: Jeder Export erhält ein eigenes, wegwerfbares Verzeichnis (bis zu 1000 Versuche für `n`). Die Kompilierung von C++-Skripten verwendet auf dieselbe Weise ein eigenes `tmp_<id>` pro Kompilierung (`CacheArtefactosCpp::siguienteIdTemporal()`).
+- **CEF-Runtime**: Mit `FUNSHI_CEF` kopiert `copiarRuntimeCef()` aus dem Ordner der ausführbaren Datei des Editors `libcef.so`/`libcef.dll`, `chrome_elf.dll`, die vorhandenen EGL/GLES/SwiftShader-Bibliotheken, `icudtl.dat`, `v8_context_snapshot.bin`, `snapshot_blob.bin`, `resources.pak`, `chrome_100_percent.pak`, `chrome_200_percent.pak` und `locales/` in die Ausgabe des Spiels, neben die exportierte ausführbare Datei.
 - **`GestorToolchains`** (`src/Toolchains/`): verwaltet `<FunshiEngine-DATA>/Toolchains/` für `AndroidExport`, `EscritorioNativo`, `ScriptingJava`, `ScriptingKotlin`, `ScriptingRust`, `AndroidEmulator` und `Scrcpy`. Ermöglicht nebenläufige Installationen in unabhängigen `SlotTarea`-Instanzen bei Serialisierung ausschließlich gemeinsam genutzter Verzeichnisse (`mutexJdk_`, `mutexAndroidSdk_`), prüft vor der Installation den freien Speicherplatz und integriert `adb`, `emulator` (`FunshiPhone_API34`) sowie `scrcpy`.
 
 ---
