@@ -136,7 +136,7 @@ classDiagram
 | コンポーネント | 機能 |
 |---|---|
 | `Proceso::ejecutar` / `ejecutarConBloque`（`FileManager/Procesos/`） | シェルを介さずにプロセスを起動。Windows：`CREATE_NO_WINDOW` 付きの `CreateProcessW`。UTF-16 の環境ブロックを受け取る内部関数 `lanzar()` は、ブロックがある場合に `CREATE_UNICODE_ENVIRONMENT` を追加。POSIX：`fork` 前に準備した `argv`/`envp`、`dup2`、`execvp`、`waitpid` |
-| `Binario`（`GestorDeArchivos/`） | バイナリ `ofstream`/`ifstream` のコピー不可ラッパー |
+| `Binario`（`GestorDeArchivos/`） | バイナリ `ofstream`/`ifstream`、またはすでに開いている外部ストリームのコピー不可ラッパー |
 
 ---
 

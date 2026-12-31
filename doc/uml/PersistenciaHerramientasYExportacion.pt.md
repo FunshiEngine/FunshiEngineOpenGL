@@ -136,7 +136,7 @@ classDiagram
 | Componente | Função |
 |---|---|
 | `Proceso::ejecutar` / `ejecutarConBloque` (`FileManager/Procesos/`) | Lança processos sem shell. Windows: `CreateProcessW` com `CREATE_NO_WINDOW`; a função interna `lanzar()`, que recebe o bloco de ambiente UTF-16, adiciona `CREATE_UNICODE_ENVIRONMENT` quando há bloco. POSIX: `argv`/`envp` preparados antes de `fork`, `dup2`, `execvp` e `waitpid` |
-| `Binario` (`GestorDeArchivos/`) | Wrapper não copiável de `ofstream`/`ifstream` binários |
+| `Binario` (`GestorDeArchivos/`) | Wrapper não copiável de `ofstream`/`ifstream` binários ou de um fluxo externo já aberto |
 
 ---
 
