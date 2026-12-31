@@ -42,16 +42,17 @@ int modoDe(GameObject& canvas) {
     return (modo == Camara || modo == Mundo) ? modo : Pantalla;
 }
 
-std::vector<GameObject*> recolectar(ListaDE<GameObject*>* objetos) {
-    std::vector<GameObject*> salida = RecolectorCanvas::recolectar(objetos);
+std::vector<GameObject*> recolectar(ListaDE<GameObject*>* objetos, SceneRegistry* registro) {
+    std::vector<GameObject*> salida = RecolectorCanvas::recolectar(objetos, registro);
     salida.erase(std::remove_if(salida.begin(), salida.end(),
                                 [](GameObject* o) { return modoDe(*o) == Pantalla; }),
                  salida.end());
     return salida;
 }
 
-std::vector<GameObject*> recolectarPantalla(ListaDE<GameObject*>* objetos) {
-    std::vector<GameObject*> salida = RecolectorCanvas::recolectar(objetos);
+std::vector<GameObject*> recolectarPantalla(ListaDE<GameObject*>* objetos,
+                                            SceneRegistry* registro) {
+    std::vector<GameObject*> salida = RecolectorCanvas::recolectar(objetos, registro);
     salida.erase(std::remove_if(salida.begin(), salida.end(),
                                 [](GameObject* o) { return modoDe(*o) != Pantalla; }),
                  salida.end());
@@ -59,12 +60,12 @@ std::vector<GameObject*> recolectarPantalla(ListaDE<GameObject*>* objetos) {
 }
 
 void recolectarPorModo(ListaDE<GameObject*>* objetos, std::vector<GameObject*>& pantalla,
-                       std::vector<GameObject*>& escena) {
+                       std::vector<GameObject*>& escena, SceneRegistry* registro) {
     pantalla.clear();
     escena.clear();
     // Particion estable: cada canvas va a su lista en el orden de la
     // recoleccion, el mismo que dejan recolectarPantalla y recolectar.
-    for (GameObject* o : RecolectorCanvas::recolectar(objetos)) {
+    for (GameObject* o : RecolectorCanvas::recolectar(objetos, registro)) {
         if (modoDe(*o) == Pantalla) {
             pantalla.push_back(o);
         } else {

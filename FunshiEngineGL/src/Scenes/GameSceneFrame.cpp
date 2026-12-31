@@ -28,7 +28,8 @@ bool GameScene::resolverCentroWidgetCanvas(const std::string& nombreWidget,
     if (nombreWidget.empty()) return false;
     auto* objetos = getGameObjectsScene();
     if (!objetos || objetos->isEmpty()) return false;
-    const std::vector<GameObject*> canvases = Canvas3D::recolectarPantalla(objetos);
+    const std::vector<GameObject*> canvases =
+        Canvas3D::recolectarPantalla(objetos, sceneRegistry.get());
     if (canvases.empty()) return false;
 
     float ancho = 1280.0f;

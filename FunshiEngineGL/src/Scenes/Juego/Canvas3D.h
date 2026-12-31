@@ -25,6 +25,7 @@
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 
 class GameObject;
+class SceneRegistry;
 
 // Canvas en modo Camara y Mundo: cuales hay, que tamano tienen en pixeles y
 // donde caen en el mundo.
@@ -42,17 +43,21 @@ enum Modo : int { Pantalla = 0, Camara = 1, Mundo = 2 };
 int modoDe(GameObject& canvas);
 
 // Canvas en modo Pantalla, sin los anidados, en el orden del Canvas.
-std::vector<GameObject*> recolectarPantalla(ListaDE<GameObject*>* objetos);
+// Con `registro` (el dueno de `objetos`) la recoleccion recorre su vista de
+// Canvas, como RecolectorCanvas::recolectar.
+std::vector<GameObject*> recolectarPantalla(ListaDE<GameObject*>* objetos,
+                                            SceneRegistry* registro = nullptr);
 
 // Canvas que se dibujan en la escena 3D (Camara y Mundo), sin los anidados,
 // en el orden del Canvas.
-std::vector<GameObject*> recolectar(ListaDE<GameObject*>* objetos);
+std::vector<GameObject*> recolectar(ListaDE<GameObject*>* objetos,
+                                    SceneRegistry* registro = nullptr);
 
 // Las dos listas anteriores con una sola recoleccion: `pantalla` recibe los
 // de Pantalla y `escena` los de Camara y Mundo, cada una en el orden del
 // Canvas. Reemplaza el contenido de ambas y conserva su capacidad.
 void recolectarPorModo(ListaDE<GameObject*>* objetos, std::vector<GameObject*>& pantalla,
-                       std::vector<GameObject*>& escena);
+                       std::vector<GameObject*>& escena, SceneRegistry* registro = nullptr);
 
 // Objeto con la camara de un Canvas en modo Camara: el que nombra el
 // componente o, si no nombra ninguno (o no existe), `camaraJuego`.

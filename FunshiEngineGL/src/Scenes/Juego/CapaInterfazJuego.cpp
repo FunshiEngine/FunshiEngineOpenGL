@@ -110,13 +110,13 @@ void CapaInterfazJuego::actualizarNativa(
     ListaDE<GameObject*>* objetos, bool habilitada, bool esEditor,
     const SimuladorTelefonoGUI* simuladorTelefono,
     CameraComponent* camaraActiva, GameObject* objetoCamaraActiva,
-    const InputScripts* inputScripts) {
+    const InputScripts* inputScripts, SceneRegistry* registro) {
     canvasesJuego_.clear();
     canvases3DJuego_.clear();
     interfacesGraficas_.clear();
     if (!habilitada) return;
 
-    Canvas3D::recolectarPorModo(objetos, canvasesJuego_, canvases3DJuego_);
+    Canvas3D::recolectarPorModo(objetos, canvasesJuego_, canvases3DJuego_, registro);
     interfacesGraficas_ = InterfacesJuego::recolectarInterfacesGraficas(objetos);
     if (canvasesJuego_.empty() && canvases3DJuego_.empty() &&
         interfacesGraficas_.empty())
@@ -291,12 +291,12 @@ void CapaInterfazJuego::actualizarCanvas3D(
 
 void CapaInterfazJuego::pintarNativa(
     ListaDE<GameObject*>* objetos, bool habilitada, bool esEditor,
-    const SimuladorTelefonoGUI* simuladorTelefono) {
+    const SimuladorTelefonoGUI* simuladorTelefono, SceneRegistry* registro) {
     if (!habilitada || !uiRenderer_) return;
 
     bool canvasesSinConstruir = false;
     if (canvasesJuego_.empty() && interfacesGraficas_.empty()) {
-        canvasesJuego_ = Canvas3D::recolectarPantalla(objetos);
+        canvasesJuego_ = Canvas3D::recolectarPantalla(objetos, registro);
         interfacesGraficas_ =
             InterfacesJuego::recolectarInterfacesGraficas(objetos);
         canvasesSinConstruir = true;
