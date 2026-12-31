@@ -7,7 +7,7 @@
   <br/>
   <strong>Echtzeit-Spiele-Engine und Editor</strong>
   <br/>
-  Geschrieben in C++17 · Dear ImGui · OpenGL 3.3 Core
+  Geschrieben in C++17 · Dear ImGui · OpenGL 4.3 Core (Alternative 3.3 Core) · OpenGL ES 3.0 unter Android
 </div>
 
 ---
@@ -121,7 +121,7 @@ In der CI (GitHub Actions) laufen sie unter Ubuntu, Windows (MSVC, Multi-Config-
 - [doc/uml/FlujoArranqueYBucle.de.md](doc/uml/FlujoArranqueYBucle.de.md) – Startablauf, Frame-Schleife, Zustandsautomat, Eingabe, GUI/MVP, Lokalisierung und Befehle
 - [doc/uml/PipelineRenderizado.de.md](doc/uml/PipelineRenderizado.de.md) – OpenGL/GLES3-Backend, Shader, Schatten, Sichtbarkeit, `LoteEstatico`, Cluster, Hi-Z, Terrain und Post-Processing
 - [doc/uml/EscenaFisicaAudioAnimacion.de.md](doc/uml/EscenaFisicaAudioAnimacion.de.md) – Entitäten, Komponenten, Serialisierung, Simulation, Bullet-Physik, Animation, Navigation, Partikel, Audio und UI
-- [doc/uml/ScriptingEventosYExtension.de.md](doc/uml/ScriptingEventosYExtension.de.md) – Skript-Laufzeit (C++/Java/Kotlin/Rust), ABI `v0.0.44`, Reflexion, Ereignisse, Threads, `.fmod`-Mods, UDP-Netzwerk und WebUI
+- [doc/uml/ScriptingEventosYExtension.de.md](doc/uml/ScriptingEventosYExtension.de.md) – Skript-Laufzeit (C++/Java/Kotlin/Rust), ABI `v0.0.45`, Reflexion, Ereignisse, Threads, `.fmod`-Mods, UDP-Netzwerk und WebUI
 - [doc/uml/PersistenciaHerramientasYExportacion.de.md](doc/uml/PersistenciaHerramientasYExportacion.de.md) – Assets, Dateisystem, Konfiguration, Projekte, Git, UDP-Steuerkanal, Inspektion, Terminal, Export und Diagnose
 
 ---
