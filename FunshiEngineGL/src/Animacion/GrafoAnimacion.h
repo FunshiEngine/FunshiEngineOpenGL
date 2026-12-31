@@ -6,9 +6,11 @@
 #ifndef ANIMACION_GRAFO_ANIMACION_H
 #define ANIMACION_GRAFO_ANIMACION_H
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 // Modulo CPU puro (sin OpenGL ni ImGui) para diagramas de estados de animacion
@@ -150,16 +152,58 @@ public:
     // cambio de estado (y llena blendOut con la duracion de blend pedida).
     bool evaluarTransiciones(bool clipFinalizado, float* blendOut = nullptr);
 
+    // La proxima evaluacion vuelve a resolver los indices de parametros y
+    // transiciones. Se llama cuando el grafo referenciado se modifico en el
+    // lugar (reiniciarConGrafo y actualizarReferenciaGrafo ya lo hacen).
+    void invalidarIndices() noexcept { indicesValidos_ = false; }
+
 private:
-    bool cumpleCondicion(const CondicionTransicionAnim& cond) const;
-    void consumirTriggersDe(const TransicionAnimacion& tr);
+    // Valores vivos de un nombre de parametro: uno por tipo, cada uno
+    // presente o ausente (ausente: las lecturas usan el valor por defecto).
+    struct ValoresParametro {
+        bool tieneBool = false;
+        bool valorBool = false;
+        bool tieneInt = false;
+        int valorInt = 0;
+        bool tieneFloat = false;
+        float valorFloat = 0.0f;
+        bool tieneTrigger = false;
+        bool valorTrigger = false;
+    };
+    // Condicion resuelta: indice en valores_ de los valores de su parametro y
+    // del primer parametro declarado con ese nombre (-1 si no hay).
+    struct CondicionResuelta {
+        int valores = -1;
+        int parametro = -1;
+    };
+
+    int indiceValores(const std::string& nombre);
+    const ValoresParametro* buscarValores(const std::string& nombre) const;
+    int indiceParametro(const std::string& nombre) const;
+    CondicionResuelta resolverCondicion(const CondicionTransicionAnim& cond) const;
+    void asegurarIndices();
+    bool condicionesResueltas(std::size_t transicion) const;
+    bool cumpleCondicion(const CondicionTransicionAnim& cond,
+                         const CondicionResuelta& resuelta) const;
+    void consumirTriggersDe(std::size_t transicion);
 
     const GrafoAnimacion* grafo_ = nullptr;
     int estadoActualId_ = 0;
-    std::unordered_map<std::string, bool> bools_;
-    std::unordered_map<std::string, int> ints_;
-    std::unordered_map<std::string, float> floats_;
-    std::unordered_map<std::string, bool> triggers_;
+    // Valores vivos por nombre: los setters y getters buscan el nombre una
+    // vez; las condiciones resueltas guardan el indice.
+    std::unordered_map<std::string, int> indiceValores_;
+    std::vector<ValoresParametro> valores_;
+    // Indices resueltos del grafo referenciado.
+    bool indicesValidos_ = false;
+    std::size_t parametrosResueltos_ = 0;
+    std::size_t transicionesResueltas_ = 0;
+    // Condiciones de todas las transiciones en orden; las de la transicion t
+    // estan en [primeraCondicion_[t], primeraCondicion_[t + 1]).
+    std::vector<CondicionResuelta> condiciones_;
+    std::vector<std::size_t> primeraCondicion_;
+    // Pares (desdeId, indice de transicion) ordenados por estado de origen y,
+    // dentro de cada origen, por orden en el grafo.
+    std::vector<std::pair<int, int>> transicionesPorOrigen_;
 };
 
 #endif  // ANIMACION_GRAFO_ANIMACION_H

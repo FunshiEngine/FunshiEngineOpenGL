@@ -522,6 +522,9 @@ void EditorAnimaciones::actualizarPreview(float dt) {
         previewMaquina_.reiniciarConGrafo(&grafo_);
     }
 
+    // El editor modifica grafo_ en el lugar: la vista previa vuelve a resolver
+    // parametros y transiciones en cada cuadro.
+    previewMaquina_.invalidarIndices();
     if (previewMaquina_.evaluarTransiciones(previewClipFin_)) {
         previewFrame_ = 0;
         previewAcumulador_ = 0.0f;
