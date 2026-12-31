@@ -123,7 +123,6 @@ En CI (GitHub Actions) se ejecutan en Ubuntu, Windows (MSVC, generador multi-con
 - [doc/uml/EscenaFisicaAudioAnimacion.md](doc/uml/EscenaFisicaAudioAnimacion.md) – Entidades, componentes, serialización, simulación, física Bullet, animación, navegación, partículas, audio y UI
 - [doc/uml/ScriptingEventosYExtension.md](doc/uml/ScriptingEventosYExtension.md) – Runtime de scripts (C++/Java/Kotlin/Rust), ABI `v0.0.44`, reflexión, eventos, hilos, mods `.fmod`, red UDP y WebUI
 - [doc/uml/PersistenciaHerramientasYExportacion.md](doc/uml/PersistenciaHerramientasYExportacion.md) – Assets, archivos, configuración, proyectos, Git, canal UDP de control, inspección, terminal, exportación y diagnósticos
-- [doc/DocuTecnicoBugs.md](doc/DocuTecnicoBugs.md) – Registro técnico de fallos por limitaciones de herramientas externas
 
 ---
 

@@ -20,7 +20,8 @@ Describe qué documentación se agregó, corrigió o actualizó.
 - `README.md` — Presentación del proyecto
 - `doc/MANUAL_DE_USO.md` — Manual de uso (especialmente sección 13, scripting)
 - `doc/PROJECT_STRUCTURE.md` — Estructura del proyecto
-- `doc/DocuTecnicoBugs.md` — Bugs técnicos por limitaciones de herramientas
+- `doc/uml/` — Arquitectura, diagramas UML y flujos del motor
+- `doc/api/` — Referencia de API de cada clase y función de `FunshiEngineGL/src/`
 - `doc/FLUJO_DE_RAMAS.md` — Flujo de ramas del repositorio
 - `.github/` — Documentación del proyecto (COMMIT_TEMPLATE, PULL_REQUEST_TEMPLATE, ISSUE_TEMPLATE, workflows)
 

@@ -62,7 +62,7 @@ void publicarFalloEscena(RegistroDiagnosticos* diagnosticos,
  * SceneBBDDObjetos.txt se abre en BINARIO (ver load()): la traduccion de
  * CRLF del CRT en modo texto rompe los offsets de tellg/seekg del
  * look-ahead (la releitura de la siguiente linea arranca en un offset
- * erroneo y sale truncada, ver DocuTecnicoBugs.md). En binario los offsets
+ * erroneo y sale truncada). En binario los offsets
  * son bytes exactos y el '\r' queda en la linea: se recorta aca.
  */
 bool getlineLimpio(std::ifstream& file, std::string& line) {
