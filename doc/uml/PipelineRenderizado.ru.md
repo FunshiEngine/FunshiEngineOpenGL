@@ -179,7 +179,7 @@ flowchart TD
     F1["1. GameScene::gameScene()<br/>LightSystem::collectLights() + синхронизация 3D-слушателя + FrameContext"]
     F2["2. SceneRenderer::render() — открывает CronometroEstadisticas и abrirPasadaEscena()"]
     F3["3. PasadaSombras::ejecutar() (1 раз за кадр)<br/>до 4 источников теней (напр. + ближ.) · статич./динам. CacheSombras (copyDepthTarget) · инстансинг + LOD теней + ландшафт"]
-    F4["4. dibujarViewportsPrevios()<br/>FBO 400x250 для каждого CameraComponent с pintar==true"]
+    F4["4. dibujarViewportsPrevios()<br/>FBO 400x250 для каждого CameraComponent с pintar==true (только при интерфейсе редактора)"]
     F5["5. recogerResaltado() + PasadaEfectos (revisarArchivos 500ms + resolverEfectosComponentes)"]
     F6["6. Маршрутизация главного таргета<br/>(FBO эффектов / FBO панели / destinoVentana_ для глубины / FBO окна)"]
 

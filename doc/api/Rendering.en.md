@@ -775,13 +775,13 @@ Scene render pass that consumes the `GameObject` instances only as data through 
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | Stores the shader manager and distributes it to the effects pass, the `MeshRenderer`, the impostors, the global line renderer and the sprite, tilemap, terrain, particle and 3D canvas renderers. |
 | `Rendering::TerrenoRenderer & getTerrenoRenderer()` | Returns the internal `TerrenoRenderer`, which the brush tool uses to upload the modified area and draw the brush ring. |
 | `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Renders the frame from the active camera: prepares the shadows, draws the previews, gathers the highlight and resolves the screen effects, and then draws the main pass to the panel target or to the window, going through its own target when there are effects, highlight or occlusion. |
-| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Returns the render targets of the camera previews generated in the last frame. |
+| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Returns the render targets of the camera previews generated in the last frame; empty when the frame has no editor interface. |
 | `const std::vector<GameObject * > & viewportObjects() const` | Returns the camera objects that generated each preview, in the same order as `viewportTargets()`. |
 | `void limpiarCachesEscena()` | Releases the GPU caches tied to the current scene (static batches, impostors, tilemap and `MeshRenderer` meshes, particles, canvases and terrains) without discarding shared shaders or textures. |
 | `void purgarTexturasExpiradas()` | Asks the `MeshRenderer` to release the expired shared textures. |
 | `void destruir()` | Releases, with the graphics context active, all of the renderer's GPU resources: batches, impostors, grid, effects, skybox cubemap and cube, sprites, particles, canvases, tilemaps, terrains, the line renderer's shader and the highlight targets and programs. |
 | `static void colorFondo(const FrameContext & ctx,float out[3])` | Writes to `out` the frame's clear color: the context's color if it provides one, or the effective background of the appearance profile (black if there is no profile either). |
-| `void dibujarViewportsPrevios(const FrameContext & ctx)` | For each camera with an active preview, draws the scene into a 400x250 target, reusing the previous frame's target for the same object, and replaces the lists of targets and objects. Does nothing if the backend is not available. |
+| `void dibujarViewportsPrevios(const FrameContext & ctx)` | For each camera with an active preview, draws the scene into a 400x250 target, reusing the previous frame's target for the same object, and replaces the lists of targets and objects. Does nothing if the backend is not available. Without an editor interface (`hayInterfazEditor` false) it links each preview camera to its object, but draws nothing, creates no targets and leaves the lists empty. |
 | `void dibujarEscena(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | Draws the scene with the given view and projection: configures the line renderer and the horizon, draws the sky (outside 2D) and the grid, sets the fog and the lights, and draws objects, terrains, tilemaps, sprites (in mesh mode if applicable), particles, 3D canvases and, in the main pass, the axis guide. |
 | `void prepararLucesFrame(const FrameContext & ctx)` | Passes the frame's lights and the global ambient light to the `MeshRenderer`. |
 | `void prepararSombras(const FrameContext & ctx,CameraComponent * camara)` | Builds the `PasadaSombras` input with the lights and their owners, the objects, the terrains (outside 2D), the framebuffer size and the camera's position and forward direction, and runs the pass that generates the frame's depth maps. |
@@ -813,7 +813,7 @@ Scene render pass that consumes the `GameObject` instances only as data through 
 
 #### `struct SceneRenderer::FrameContext`
 
-Scene data for a render frame, valid only during `render`: object list, appearance profile, `AssetManager`, time delta, selection, lights and their owners, framebuffer size and optional panel target, axis guide, 2D mode, particle system, scene properties, background color, game camera, editor view flags, grid and wireframe mode, and interface scale.
+Scene data for a render frame, valid only during `render`: object list, appearance profile, `AssetManager`, time delta, selection, lights and their owners, framebuffer size and optional panel target, axis guide, 2D mode, particle system, scene properties, background color, game camera, editor view flags, grid and wireframe mode, interface scale, and whether there is an editor interface that shows the camera previews.
 
 #### `struct SceneRenderer::MallaPendiente`
 
@@ -1402,7 +1402,7 @@ Mesh renderer on top of the shader-based graphics backend: caches the `MeshGPU` 
 | `const MeshGPU * obtenerGpu(const Mesh * mesh)` | Returns the cached `MeshGPU` of the mesh or creates it: builds clusters and levels of detail according to the configuration (except for dynamic meshes), converts the bone identifiers and uploads all the buffers. Uploads it again if the revision changed, the levels were enabled or the cluster threshold changed. Returns `nullptr` without a mesh or without a backend. |
 | `const std::vector<Rendering::Cluster> * clusteresDeRegion(const Mesh * mesh,std::size_t region) const` | Returns the region's clusters if a cluster view is assigned, culling is enabled in the configuration and the mesh has them; otherwise, `nullptr`. |
 | `void dibujarRecortado(const MeshGPU & gpu,const std::vector<Rendering::Cluster> & clusteres,const GameObject * contexto,const float modelo[16],const IMaterial * material,unsigned int inicio,unsigned int cantidad)` | Determines which clusters of the region are visible by frustum with margin, normal cone (with uniform scale and back faces culled) and Hi-Z occlusion outside the near zone, records the statistics and draws only their ranges. Draws the entire region if all are visible or the ranges cover 95 %. |
-| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | Disables the four texture slots and, if there is a manager and a material and the mesh has UVs, binds the diffuse, specular and emission textures, and the normal map if the mesh has tangents, enabling each use according to the result. |
+| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | Uploads the use flag of each of the four texture slots once per draw, with its final value: if there is a manager and a material and the mesh has UVs, binds the diffuse, specular and emission textures, and the normal map if the mesh has tangents, enabling each use according to the result; otherwise leaves them disabled. |
 | `bool enlazarSlotTextura(const std::string & path,int unit,const char * samplerUniform,ShaderProgram * programa=nullptr)` | Obtains the image at `path` from the manager, uploads it to the GPU if it is not cached, binds it to `unit` and assigns the sampler. If loading throws an exception, records the path as failed so it is not retried. Returns `true` if it ended up bound. |
 
 #### `struct MeshRenderer::ParametrosProfundidad`
@@ -1794,6 +1794,14 @@ Chosen shadow caster: light matrix (or one per cubemap face for point lights), l
 
 Result of choosing casters: how many were chosen and how many were left out because of the limit.
 
+#### `class Rendering::AvisoLimiteProyectores`
+
+Decides when to warn about shadow-casting lights left out by the map limit: it warns when the number left out changes and is not 0, and after going back to 0 it warns again the next time the limit is exceeded.
+
+| Function | Description |
+|---|---|
+| `bool debeAvisar(int porLimite)` | Receives the number of lights left out in the frame and returns `true` if it differs from the previous one and is greater than 0. Remembers the number for the next frame. |
+
 #### `class Rendering::MapaSombras`
 
 Owner of the shadow map depth targets in the backend: creates per slot a 2D or cubemap map when it is missing or its resolution or type changes, and frees those that are no longer used.
@@ -1839,7 +1847,7 @@ Shadow pass of a frame: collects the lights with an active `Sombras`, prioritize
 | Function | Description |
 |---|---|
 | `explicit PasadaSombras(Backend::IRenderBackend & backend)` | Creates the pass associated with the backend, with the regular and static map managers. |
-| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | Executes the pass: collects candidates and geometry, frames the directional light in front of the camera, chooses up to 4 projectors, prepares and draws or reuses each map, releases the leftover slots, restores the window's framebuffer and viewport and passes the projectors to the `MeshRenderer`. Reports on the error output the discarded lights and the maps that could not be created. |
+| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | Executes the pass: collects candidates and geometry, frames the directional light in front of the camera, chooses up to 4 projectors, prepares and draws or reuses each map, releases the leftover slots, restores the window's framebuffer and viewport and passes the projectors to the `MeshRenderer`. Reports on the error output the lights discarded by the limit, only when their count changes, and the maps that could not be created. |
 | `const std::vector<ProyectorSombra> & proyectores() const` | Returns the projectors with a map from the last frame. |
 | `int mallasDibujadas() const` | Returns the number of meshes drawn in the maps of the last frame, adding up faces and lights. |
 | `void recogerCandidatos(const Entrada & entrada)` | Builds the candidate list with the lights whose owning object has the `Sombras` component active, applying the project's performance caps. |

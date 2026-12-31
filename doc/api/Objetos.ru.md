@@ -447,7 +447,8 @@
 | `bool soloEstatico() const override` | Возвращает `true` в вогнутом режиме, поскольку Bullet не симулирует треугольные сетки в динамических телах. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Строит форму на основе `Model` владельца: в вогнутом режиме — `btBvhTriangleMeshShape` с невырожденными треугольниками сетки; в выпуклом режиме — выпуклую оболочку вершин, упрощённую согласно конфигурации производительности. Возвращает `nullptr` без владельца, без модели или без допустимых треугольников. |
 | `~MallaCollider()` | Освобождает форму коллизии раньше треугольной сетки, на которую эта форма ссылается. |
-| `void dibujarCollider(const float color[4]) override` | Рисует в глобальном transform заданным цветом или зелёным замкнутую ломаную из точек выпуклой оболочки; если форма не является оболочкой, рисует ограничивающий бокс модели или, если его нет, бокс размером с радиус. |
+| `void dibujarCollider(const float color[4]) override` | Рисует в глобальном transform заданным цветом или зелёным замкнутую ломаную из точек выпуклой оболочки; если форма не является оболочкой, рисует ограничивающий бокс модели или, если его нет, бокс размером с радиус. Линии оболочки сохраняются между отрисовками и перестраиваются только при пересоздании формы или смене цвета; рамка строится при каждой отрисовке. |
+| `const LineBuilder * lineasDepuracion() const` | Возвращает линии каркаса, построенные в последнем вызове `dibujarCollider`, или `nullptr`, если отрисовки ещё не было. |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -493,7 +494,8 @@
 | `~TilemapCollider() override` | Вычитает экземпляр из счётчика живых `TilemapCollider`. |
 | `static int instanciasVivas()` | Возвращает количество живых `TilemapCollider` в процессе; при 0 `EditorController::sincronizarTilemaps` не обходит сцену. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Создаёт составную форму с `btBoxShape` полуглубиной 0,5 для каждого бокса и выдавленной `btConvexHullShape` для каждого полигона тайлмапа и сохраняет использованную ревизию; без тайлмапа возвращает пустую составную форму. |
-| `void dibujarCollider(const float color[4]) override` | Рисует в глобальном transform заданным цветом или зелёным рёбра каждого бокса и каждого выдавленного полигона тайлмапа; ничего не делает без владельца или без тайлмапа. |
+| `void dibujarCollider(const float color[4]) override` | Рисует в глобальном transform заданным цветом или зелёным рёбра каждого бокса и каждого выдавленного полигона тайлмапа; ничего не делает без владельца или без тайлмапа. Линии сохраняются между отрисовками и перестраиваются только при смене тайлмапа, его ревизии или цвета. |
+| `const LineBuilder * lineasDepuracion() const` | Возвращает линии каркаса, построенные в последнем вызове `dibujarCollider`, или `nullptr`, если отрисовки ещё не было. |
 | `bool sincronizar()` | Если ревизия тайлмапа изменилась с момента последнего построения, инвалидирует форму коллизии и возвращает `true`; иначе возвращает `false`. |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)

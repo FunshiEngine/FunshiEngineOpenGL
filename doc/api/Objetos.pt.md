@@ -447,7 +447,8 @@ Collider derivado da malha do componente `Model` do dono. No modo convexo, cria 
 | `bool soloEstatico() const override` | Retorna `true` no modo côncavo, porque o Bullet não simula malhas de triângulos em corpos dinâmicos. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Constrói a forma a partir do `Model` do dono: no modo côncavo, uma `btBvhTriangleMeshShape` com os triângulos não degenerados da malha; no modo convexo, um casco convexo dos vértices, simplificado de acordo com a configuração de desempenho. Retorna `nullptr` sem dono, sem modelo ou sem triângulos válidos. |
 | `~MallaCollider()` | Libera a forma de colisão antes da malha de triângulos que essa forma referencia. |
-| `void dibujarCollider(const float color[4]) override` | Desenha em seu transform global, com a cor informada ou verde, a polilinha fechada dos pontos do casco convexo; se a forma não for um casco, desenha a caixa envolvente do modelo ou, sem ela, uma caixa do tamanho do raio. |
+| `void dibujarCollider(const float color[4]) override` | Desenha em seu transform global, com a cor informada ou verde, a polilinha fechada dos pontos do casco convexo; se a forma não for um casco, desenha a caixa envolvente do modelo ou, sem ela, uma caixa do tamanho do raio. As linhas do casco são mantidas entre desenhos e refeitas apenas quando a forma é refeita ou a cor muda; a caixa é montada a cada desenho. |
+| `const LineBuilder * lineasDepuracion() const` | Retorna as linhas do wireframe montadas no último `dibujarCollider`, ou `nullptr` se ainda não foi desenhado. |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -493,7 +494,8 @@ Collider do componente `Tilemap` do dono: monta uma forma composta com caixas fi
 | `~TilemapCollider() override` | Desconta a instância dos `TilemapCollider` vivos. |
 | `static int instanciasVivas()` | Devolve a quantidade de `TilemapCollider` vivos no processo; com 0, `EditorController::sincronizarTilemaps` não percorre a cena. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Cria uma forma composta com uma `btBoxShape` de meia profundidade 0,5 para cada caixa e um `btConvexHullShape` extrudado para cada polígono do tilemap, e salva a revisão usada; sem tilemap retorna o composto vazio. |
-| `void dibujarCollider(const float color[4]) override` | Desenha em seu transform global, com a cor informada ou verde, as arestas de cada caixa e de cada polígono extrudado do tilemap; não faz nada sem dono ou sem tilemap. |
+| `void dibujarCollider(const float color[4]) override` | Desenha em seu transform global, com a cor informada ou verde, as arestas de cada caixa e de cada polígono extrudado do tilemap; não faz nada sem dono ou sem tilemap. As linhas são mantidas entre desenhos e refeitas apenas quando o tilemap, sua revisão ou a cor mudam. |
+| `const LineBuilder * lineasDepuracion() const` | Retorna as linhas do wireframe montadas no último `dibujarCollider`, ou `nullptr` se ainda não foi desenhado. |
 | `bool sincronizar()` | Se a revisão do tilemap mudou desde a última construção, invalida a forma de colisão e retorna `true`; caso contrário, retorna `false`. |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)

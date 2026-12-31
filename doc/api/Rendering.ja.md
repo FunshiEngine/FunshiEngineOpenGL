@@ -775,13 +775,13 @@ Hi-Z オクルージョン用の CPU 上の深度ピラミッド。半分のサ�
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | shader マネージャーを保存し、エフェクトパス、`MeshRenderer`、インポスター、グローバルなラインレンダラー、およびスプライト、tilemap、地形、パーティクル、3D canvas の各レンダラーに配布する。 |
 | `Rendering::TerrenoRenderer & getTerrenoRenderer()` | 内部の `TerrenoRenderer` を返す。ブラシツールが、変更された領域のアップロードとブラシのリングの描画に使用する。 |
 | `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | アクティブなカメラからフレームをレンダリングする。シャドウを準備し、プレビューを描画し、ハイライトを収集して画面エフェクトを解決したうえで、メインパスをパネルの描画先またはウィンドウに描画する。エフェクト、ハイライト、またはオクルージョンがある場合は独自の描画先を経由する。 |
-| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | 直前のフレームで生成されたカメラプレビューの描画先を返す。 |
+| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | 直前のフレームで生成されたカメラプレビューの描画先を返す。フレームにエディタのインターフェースがない場合は空になる。 |
 | `const std::vector<GameObject * > & viewportObjects() const` | 各プレビューを生成したカメラオブジェクトを、`viewportTargets()` と同じ順序で返す。 |
 | `void limpiarCachesEscena()` | 共有の shader やテクスチャは破棄せずに、現在のシーンに紐づく GPU キャッシュ（静的バッチ、インポスター、タイルマップと `MeshRenderer` のメッシュ、パーティクル、Canvas、地形）を解放する。 |
 | `void purgarTexturasExpiradas()` | 期限切れの共有テクスチャを解放するよう `MeshRenderer` に要求する。 |
 | `void destruir()` | グラフィックスコンテキストがアクティブな状態で、レンダラーのすべての GPU リソースを解放する。バッチ、インポスター、グリッド、エフェクト、スカイボックスのキューブマップと立方体、スプライト、パーティクル、Canvas、タイルマップ、地形、線レンダラーの shader、およびハイライトのターゲットとプログラムである。 |
 | `static void colorFondo(const FrameContext & ctx,float out[3])` | フレームのクリアカラーを `out` に書き込む。コンテキストが持っていればその色を、なければ外観プロファイルの実効背景色を使う（プロファイルもない場合は黒）。 |
-| `void dibujarViewportsPrevios(const FrameContext & ctx)` | プレビューが有効な各カメラについて、同じオブジェクトであれば前のフレームのものを再利用しながら 400x250 のターゲットにシーンを描画し、ターゲットとオブジェクトのリストを置き換える。バックエンドが利用できない場合は何もしない。 |
+| `void dibujarViewportsPrevios(const FrameContext & ctx)` | プレビューが有効な各カメラについて、同じオブジェクトであれば前のフレームのものを再利用しながら 400x250 のターゲットにシーンを描画し、ターゲットとオブジェクトのリストを置き換える。バックエンドが利用できない場合は何もしない。エディタのインターフェースがない場合（`hayInterfazEditor` が false）は、プレビューを持つ各カメラをそのオブジェクトに結び付けるが、描画もターゲットの作成も行わず、リストを空にする。 |
 | `void dibujarEscena(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | 指定したビューと射影でシーンを描画する。線レンダラーと地平線を設定し、空（2D 以外）とグリッドを描画し、フォグとライトを設定して、オブジェクト、地形、タイルマップ、スプライト（該当する場合はメッシュモード）、パーティクル、3D Canvas、およびメインパスでは軸ガイドを描画する。 |
 | `void prepararLucesFrame(const FrameContext & ctx)` | フレームのライトとグローバルな環境光を `MeshRenderer` に渡す。 |
 | `void prepararSombras(const FrameContext & ctx,CameraComponent * camara)` | ライトとその所有者、オブジェクト、地形（2D 以外）、フレームバッファのサイズ、カメラの位置と前方を使って `PasadaSombras` の入力を組み立て、フレームの深度マップを生成するパスを実行する。 |
@@ -813,7 +813,7 @@ Hi-Z オクルージョン用の CPU 上の深度ピラミッド。半分のサ�
 
 #### `struct SceneRenderer::FrameContext`
 
-レンダーの 1 フレームのためのシーンのデータで、`render` の間のみ有効である。オブジェクトのリスト、外観プロファイル、`AssetManager`、時間デルタ、選択、ライトとその所有者、フレームバッファのサイズとパネルの任意の描画先、軸ガイド、2D モード、パーティクルシステム、シーンのプロパティ、背景色、ゲームのカメラ、エディタのビューのフラグ、グリッドとメッシュモード、インターフェースのスケールを持つ。
+レンダーの 1 フレームのためのシーンのデータで、`render` の間のみ有効である。オブジェクトのリスト、外観プロファイル、`AssetManager`、時間デルタ、選択、ライトとその所有者、フレームバッファのサイズとパネルの任意の描画先、軸ガイド、2D モード、パーティクルシステム、シーンのプロパティ、背景色、ゲームのカメラ、エディタのビューのフラグ、グリッドとメッシュモード、インターフェースのスケール、カメラプレビューを表示するエディタのインターフェースがあるかどうかを持つ。
 
 #### `struct SceneRenderer::MallaPendiente`
 
@@ -1402,7 +1402,7 @@ shader を使うグラフィックスバックエンド上のメッシュレン�
 | `const MeshGPU * obtenerGpu(const Mesh * mesh)` | メッシュのキャッシュ済み `MeshGPU` を返すか作成する。設定に従ってクラスターと詳細レベルを構築し（動的メッシュを除く）、ボーンの識別子を変換して、すべての buffer をアップロードする。リビジョンが変わった場合、詳細レベルが有効になった場合、またはクラスターのしきい値が変わった場合は再アップロードする。メッシュまたはバックエンドがない場合は `nullptr` を返す。 |
 | `const std::vector<Rendering::Cluster> * clusteresDeRegion(const Mesh * mesh,std::size_t region) const` | クラスタービューが割り当てられ、設定でカリングが有効で、メッシュがクラスターを持つ場合は、その領域のクラスターを返す。そうでなければ `nullptr` を返す。 |
 | `void dibujarRecortado(const MeshGPU & gpu,const std::vector<Rendering::Cluster> & clusteres,const GameObject * contexto,const float modelo[16],const IMaterial * material,unsigned int inicio,unsigned int cantidad)` | マージン付きの視錐台、法線コーン（均一スケールかつ背面をカリングする場合）、および近傍ゾーン外での Hi-Z オクルージョンによって、領域のどのクラスターが可視かを判定し、統計情報を記録して、それらの範囲のみを描画する。すべてが可視である場合や範囲が 95 % を覆う場合は、領域全体を描画する。 |
-| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | 4 つのテクスチャスロットを無効にし、マネージャ、マテリアルがあり、メッシュが UV を持つ場合は拡散・鏡面・発光のテクスチャを、メッシュが接線を持つ場合は法線マップをバインドし、結果に応じて各使用を有効にする。 |
+| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | 4 つのテクスチャスロットそれぞれの使用フラグを、描画ごとに最終値で 1 回だけ送る。マネージャとマテリアルがあり、メッシュが UV を持つ場合は拡散・鏡面・発光のテクスチャを、メッシュが接線を持つ場合は法線マップをバインドし、結果に応じて各使用を有効にする。そうでない場合は無効のままにする。 |
 | `bool enlazarSlotTextura(const std::string & path,int unit,const char * samplerUniform,ShaderProgram * programa=nullptr)` | マネージャーから `path` の画像を取得し、キャッシュになければ GPU にアップロードして、`unit` にバインドし、サンプラーを割り当てる。読み込みで例外が送出された場合は、再試行しないようにそのパスを失敗として記録する。バインドされた場合は `true` を返す。 |
 
 #### `struct MeshRenderer::ParametrosProfundidad`
@@ -1794,6 +1794,14 @@ uniform のロケーションに最後にアップロードされた値。型コ
 
 投影器を選んだ結果。選ばれた数と、上限により除外された数を持つ。
 
+#### `class Rendering::AvisoLimiteProyectores`
+
+マップ数の上限によって除外された影付きライトについて、いつ警告するかを決める。除外された数が変化し 0 でないときに警告し、0 に戻った後は次に上限を超えたときに再び警告する。
+
+| 関数 | 説明 |
+|---|---|
+| `bool debeAvisar(int porLimite)` | そのフレームで除外されたライトの数を受け取り、前回と異なり 0 より大きい場合に `true` を返す。次のフレームのためにその数を記憶する。 |
+
 #### `class Rendering::MapaSombras`
 
 バックエンドにおけるシャドウマップの深度ターゲットの所有者。スロットごとに、存在しないか解像度や種類が変わった場合に 2D マップまたはキューブマップを作成し、使われなくなったものを解放する。
@@ -1839,7 +1847,7 @@ GPU 上のシャドウマップ。深度ターゲットのハンドル、その�
 | 関数 | 説明 |
 |---|---|
 | `explicit PasadaSombras(Backend::IRenderBackend & backend)` | 通常のマップと静的マップのマネージャを伴う、バックエンドに関連付けられたパスを作成する。 |
-| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | パスを実行する。候補とジオメトリを収集し、ディレクショナルライトをカメラの前方に合わせ、最大 4 つのプロジェクターを選び、各マップを準備して描画または再利用し、余ったスロットを解放し、ウィンドウのフレームバッファとビューポートを復元して、プロジェクターを `MeshRenderer` に渡す。破棄したライトと作成できなかったマップをエラー出力に報告する。 |
+| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | パスを実行する。候補とジオメトリを収集し、ディレクショナルライトをカメラの前方に合わせ、最大 4 つのプロジェクターを選び、各マップを準備して描画または再利用し、余ったスロットを解放し、ウィンドウのフレームバッファとビューポートを復元して、プロジェクターを `MeshRenderer` に渡す。上限により破棄したライト（その数が変わったときのみ）と作成できなかったマップをエラー出力に報告する。 |
 | `const std::vector<ProyectorSombra> & proyectores() const` | 直前のフレームでマップを持つプロジェクターを返す。 |
 | `int mallasDibujadas() const` | 直前のフレームのマップで描画されたメッシュの数を、面とライトにわたって合計して返す。 |
 | `void recogerCandidatos(const Entrada & entrada)` | 所有者オブジェクトが `Sombras` コンポーネントを有効にしているライトで候補のリストを構築し、プロジェクトのパフォーマンス上限を適用する。 |

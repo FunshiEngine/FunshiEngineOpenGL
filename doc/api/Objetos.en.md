@@ -447,7 +447,8 @@ Collider derived from the mesh of the owner's `Model` component. In convex mode 
 | `bool soloEstatico() const override` | Returns `true` in concave mode, because Bullet does not simulate triangle meshes on dynamic bodies. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Builds the shape from the owner's `Model`: in concave mode, a `btBvhTriangleMeshShape` with the mesh's non-degenerate triangles; in convex mode, a convex hull of the vertices, simplified according to the performance configuration. Returns `nullptr` without an owner, without a model or without valid triangles. |
 | `~MallaCollider()` | Frees the collision shape before the triangle mesh that the shape references. |
-| `void dibujarCollider(const float color[4]) override` | Draws at its global transform, with the given color or green, the closed polyline of the convex hull's points; if the shape is not a hull, draws the model's bounding box or, without it, a box the size of the radius. |
+| `void dibujarCollider(const float color[4]) override` | Draws at its global transform, with the given color or green, the closed polyline of the convex hull's points; if the shape is not a hull, draws the model's bounding box or, without it, a box the size of the radius. The hull lines are kept between draws and rebuilt only when the shape is rebuilt or the color changes; the box is built on every draw. |
+| `const LineBuilder * lineasDepuracion() const` | Returns the wireframe lines built in the last `dibujarCollider`, or `nullptr` if it has not been drawn yet. |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -493,7 +494,8 @@ Collider of the owner's `Tilemap` component: builds a compound shape with thin b
 | `~TilemapCollider() override` | Removes the instance from the count of live `TilemapCollider` objects. |
 | `static int instanciasVivas()` | Returns the number of live `TilemapCollider` objects in the process; with 0, `EditorController::sincronizarTilemaps` does not walk the scene. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Creates a compound shape with a `btBoxShape` of half-depth 0.5 for each box and an extruded `btConvexHullShape` for each polygon of the tilemap, and stores the revision used; without a tilemap it returns the empty compound. |
-| `void dibujarCollider(const float color[4]) override` | Draws at its global transform, with the given color or green, the edges of each box and of each extruded polygon of the tilemap; does nothing without an owner or without a tilemap. |
+| `void dibujarCollider(const float color[4]) override` | Draws at its global transform, with the given color or green, the edges of each box and of each extruded polygon of the tilemap; does nothing without an owner or without a tilemap. The lines are kept between draws and rebuilt only when the tilemap, its revision or the color change. |
+| `const LineBuilder * lineasDepuracion() const` | Returns the wireframe lines built in the last `dibujarCollider`, or `nullptr` if it has not been drawn yet. |
 | `bool sincronizar()` | If the tilemap revision changed since the last build, invalidates the collision shape and returns `true`; otherwise, returns `false`. |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)

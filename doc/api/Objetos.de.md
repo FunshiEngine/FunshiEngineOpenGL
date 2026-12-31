@@ -447,7 +447,8 @@ Vom Mesh der Komponente `Model` des Besitzers abgeleiteter Collider. Im konvexen
 | `bool soloEstatico() const override` | Gibt im konkaven Modus `true` zurück, weil Bullet keine Dreiecks-Meshes in dynamischen Körpern simuliert. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Erstellt die Form aus dem `Model` des Besitzers: im konkaven Modus eine `btBvhTriangleMeshShape` mit den nicht degenerierten Dreiecken des Meshs; im konvexen Modus eine konvexe Hülle der Vertices, vereinfacht gemäß der Leistungskonfiguration. Gibt ohne Besitzer, ohne Modell oder ohne gültige Dreiecke `nullptr` zurück. |
 | `~MallaCollider()` | Gibt die Kollisionsform vor dem Dreiecks-Mesh frei, auf das diese Form verweist. |
-| `void dibujarCollider(const float color[4]) override` | Zeichnet in ihrem globalen Transform mit der angegebenen Farbe oder in Grün die geschlossene Polylinie der Punkte der konvexen Hülle; ist die Form keine Hülle, wird die Bounding Box des Modells gezeichnet oder, ohne diese, eine Box in der Größe des Radius. |
+| `void dibujarCollider(const float color[4]) override` | Zeichnet in ihrem globalen Transform mit der angegebenen Farbe oder in Grün die geschlossene Polylinie der Punkte der konvexen Hülle; ist die Form keine Hülle, wird die Bounding Box des Modells gezeichnet oder, ohne diese, eine Box in der Größe des Radius. Die Linien der Hülle bleiben zwischen Zeichnungen erhalten und werden nur neu erstellt, wenn die Form neu erstellt wird oder sich die Farbe ändert; die Box wird bei jeder Zeichnung erstellt. |
+| `const LineBuilder * lineasDepuracion() const` | Gibt die beim letzten `dibujarCollider` erstellten Linien des Drahtgitters zurück, oder `nullptr`, wenn noch nicht gezeichnet wurde. |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -493,7 +494,8 @@ Collider der Komponente `Tilemap` des Besitzers: baut eine zusammengesetzte Form
 | `~TilemapCollider() override` | Zieht die Instanz von der Anzahl lebender `TilemapCollider` ab. |
 | `static int instanciasVivas()` | Gibt die Anzahl lebender `TilemapCollider` im Prozess zurück; bei 0 durchläuft `EditorController::sincronizarTilemaps` die Szene nicht. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Erstellt eine zusammengesetzte Form mit einer `btBoxShape` der halben Tiefe 0,5 für jede Box und einer extrudierten `btConvexHullShape` für jedes Polygon der Tilemap und speichert die verwendete Revision; ohne Tilemap wird die leere zusammengesetzte Form zurückgegeben. |
-| `void dibujarCollider(const float color[4]) override` | Zeichnet in ihrem globalen Transform mit der angegebenen Farbe oder in Grün die Kanten jeder Box und jedes extrudierten Polygons der Tilemap; tut ohne Besitzer oder ohne Tilemap nichts. |
+| `void dibujarCollider(const float color[4]) override` | Zeichnet in ihrem globalen Transform mit der angegebenen Farbe oder in Grün die Kanten jeder Box und jedes extrudierten Polygons der Tilemap; tut ohne Besitzer oder ohne Tilemap nichts. Die Linien bleiben zwischen Zeichnungen erhalten und werden nur neu erstellt, wenn sich die Tilemap, ihre Revision oder die Farbe ändern. |
+| `const LineBuilder * lineasDepuracion() const` | Gibt die beim letzten `dibujarCollider` erstellten Linien des Drahtgitters zurück, oder `nullptr`, wenn noch nicht gezeichnet wurde. |
 | `bool sincronizar()` | Hat sich die Revision der Tilemap seit dem letzten Aufbau geändert, wird die Kollisionsform invalidiert und `true` zurückgegeben; andernfalls wird `false` zurückgegeben. |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)

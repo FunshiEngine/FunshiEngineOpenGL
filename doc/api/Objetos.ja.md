@@ -447,7 +447,8 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | `bool soloEstatico() const override` | 凹形状モードでは `true` を返す。Bullet は動的ボディで三角形メッシュをシミュレートしないためである。 |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | 所有者の `Model` から形状を構築する。凹モードではメッシュの縮退していない三角形による `btBvhTriangleMeshShape`、凸モードではパフォーマンス設定に従って簡略化した頂点の凸包である。所有者、モデル、または有効な三角形がない場合は `nullptr` を返す。 |
 | `~MallaCollider()` | コリジョン形状が参照する三角形メッシュより先に、その形状を解放する。 |
-| `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、凸包の点を結ぶ閉じた折れ線を描画する。形状が凸包でない場合はモデルの境界ボックスを、それもない場合は半径の大きさのボックスを描画する。 |
+| `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、凸包の点を結ぶ閉じた折れ線を描画する。形状が凸包でない場合はモデルの境界ボックスを、それもない場合は半径の大きさのボックスを描画する。凸包の線は描画の間で保持され、形状が作り直されたときか色が変わったときにのみ作り直される。ボックスは描画のたびに作られる。 |
+| `const LineBuilder * lineasDepuracion() const` | 直前の `dibujarCollider` で作ったワイヤーフレームの線を返す。まだ描画していない場合は `nullptr` を返す。 |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -493,7 +494,8 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | `~TilemapCollider() override` | 生存中の `TilemapCollider` の数からこのインスタンスを差し引く。 |
 | `static int instanciasVivas()` | プロセス内で生存中の `TilemapCollider` の数を返す。0 の場合、`EditorController::sincronizarTilemaps` はシーンを走査しない。 |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | タイルマップの各ボックスに対して半奥行き 0.5 の `btBoxShape` を、各ポリゴンに対して押し出した `btConvexHullShape` を持つ複合形状を作成し、使用したリビジョンを保存する。タイルマップがない場合は空の複合形状を返す。 |
-| `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、タイルマップの各ボックスと押し出した各ポリゴンの辺を描画する。所有者またはタイルマップがない場合は何もしない。 |
+| `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、タイルマップの各ボックスと押し出した各ポリゴンの辺を描画する。所有者またはタイルマップがない場合は何もしない。線は描画の間で保持され、タイルマップ、そのリビジョン、または色が変わったときにのみ作り直される。 |
+| `const LineBuilder * lineasDepuracion() const` | 直前の `dibujarCollider` で作ったワイヤーフレームの線を返す。まだ描画していない場合は `nullptr` を返す。 |
 | `bool sincronizar()` | 前回の構築以降に tilemap のリビジョンが変わっていれば、コリジョン形状を無効化して `true` を返す。そうでなければ `false` を返す。 |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)
