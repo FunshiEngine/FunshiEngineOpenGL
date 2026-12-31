@@ -50,12 +50,6 @@ protected:
     } cacheGlobal_;
     std::uint32_t versionSerializacionLectura_ = 1;
     std::uint32_t flagsSerializacionLectura_ = 0;
-    // Cantidad de SocketHueso en la lista de componentes. La mantienen todas
-    // las altas y bajas (addComponent, deleteComponent, extractComponent y
-    // clearComponents): getGlobalTransform no busca el socket por nivel
-    // cuando vale cero.
-    std::uint32_t socketsHueso_ = 0;
-
     // Indice por tipo de las consultas getComponent<T>: para cada tipo pedido
     // guarda el resultado del recorrido de la lista (el primer componente, en
     // orden de insercion, que es un T o deriva de T; nullptr si no hay). Asi
