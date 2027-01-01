@@ -23,6 +23,7 @@
 #include "../Objetos/Componentes/Sombras/Sombras.h"
 #include "../Scenes/Serializacion/AdaptadorFlujo.h"
 
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -123,6 +124,10 @@ void Entity::deserializeExternalAtributes() {
 }
 
 void Entity::deserializeTransformOrigin() {
+    // La lectura puede cambiar el transform de origen: se avisa al salir.
+    struct AvisoAlSalir {
+        ~AvisoAlSalir() { Entity::avisarCambioJerarquia(); }
+    } avisoAlSalir;
     auto* file = myBinario->getEntrada();
 
     if (versionSerializacionLectura_ >= 2u) {
@@ -464,9 +469,71 @@ bool esTransformIdentidad(const Transform* t) {
            std::fabs(s[2] - 1.0f) < 1e-6f;
 }
 
+// Contadores de la pasada de transforms globales en preorden. Son atomicos
+// porque hay entidades fuera de la escena que se crean y se leen en otros
+// hilos; la pasada corre solo en el hilo de la escena.
+std::atomic<std::uint64_t> contadorJerarquia{0};
+std::atomic<std::uint64_t> ultimaPasada{0};
+std::atomic<std::uint64_t> pasadaVigente{0};
+std::atomic<std::uint64_t> revisionesAlTerminar{0};
+std::atomic<std::uint64_t> jerarquiaAlTerminar{0};
+
 }  // namespace
 
+void Entity::avisarCambioJerarquia() noexcept {
+    contadorJerarquia.fetch_add(1, std::memory_order_relaxed);
+}
+
+std::uint64_t Entity::empezarPasadaTransforms() noexcept {
+    // Mientras dura la pasada ningun resultado fijado vale.
+    pasadaVigente.store(0, std::memory_order_relaxed);
+    return ultimaPasada.fetch_add(1, std::memory_order_relaxed) + 1;
+}
+
+void Entity::terminarPasadaTransforms(std::uint64_t pasada) noexcept {
+    revisionesAlTerminar.store(Transform::revisionGlobal(), std::memory_order_relaxed);
+    jerarquiaAlTerminar.store(contadorJerarquia.load(std::memory_order_relaxed),
+                              std::memory_order_relaxed);
+    pasadaVigente.store(pasada, std::memory_order_relaxed);
+}
+
+bool Entity::pasadaTransformsVigente(std::uint64_t pasada) noexcept {
+    return pasada != 0 && pasadaVigente.load(std::memory_order_relaxed) == pasada &&
+           Transform::revisionGlobal() ==
+               revisionesAlTerminar.load(std::memory_order_relaxed) &&
+           contadorJerarquia.load(std::memory_order_relaxed) ==
+               jerarquiaAlTerminar.load(std::memory_order_relaxed);
+}
+
+void Entity::actualizarGlobalEnPasada(std::uint64_t pasada) {
+    Transform* local = getComponent<Transform>();
+    bool sigueHueso = getComponent<SocketHueso>() != nullptr;
+    Transform* parentGlobal = nullptr;
+    if (local) {
+        if (parentEntity) {
+            if (parentEntity->pasadaGlobal_ == pasada) {
+                parentGlobal = parentEntity->globalDePasada_;
+                sigueHueso = sigueHueso || parentEntity->globalSigueHueso_;
+            } else {
+                // Padre fuera de la pasada: se consulta como siempre y el
+                // resultado no se fija.
+                parentGlobal = parentEntity->getGlobalTransform();
+                sigueHueso = true;
+            }
+        } else if (transformOrigin) {
+            parentGlobal = transformOrigin;
+        }
+    }
+    globalDePasada_ = local ? calcularGlobal(local, parentGlobal) : nullptr;
+    globalSigueHueso_ = sigueHueso;
+    pasadaGlobal_ = pasada;
+}
+
 Transform* Entity::getGlobalTransform() {
+    if (!globalSigueHueso_ && pasadaTransformsVigente(pasadaGlobal_)) {
+        return globalDePasada_;
+    }
+
     Transform* result = getComponent<Transform>();
     if (result == nullptr) {
         return nullptr;
@@ -479,6 +546,10 @@ Transform* Entity::getGlobalTransform() {
         parentGlobal = transformOrigin;
     }
 
+    return calcularGlobal(result, parentGlobal);
+}
+
+Transform* Entity::calcularGlobal(Transform* result, Transform* parentGlobal) {
     if (parentGlobal == nullptr) {
         return result;
     }

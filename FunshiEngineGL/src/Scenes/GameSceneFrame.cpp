@@ -112,6 +112,10 @@ void GameScene::gameScene() {
     // Dueno de cada luz, en el mismo orden que las luces: lo necesita el pase
     // de sombras para leer los ajustes que tiene adjuntos la luz.
     std::vector<GameObject*>& duenosLuces = duenosLucesCuadro_;
+    // Transforms globales en preorden antes de la pasada de render: la
+    // recoleccion de luces y el dibujo los consultan sin subir por los
+    // padres mientras ningun Transform cambie.
+    sceneRegistry->actualizarTransformsGlobales();
     lightSystem.collectLights(*sceneRegistry, luces, &duenosLuces);
     const int numLuces = static_cast<int>(luces.size());
 
