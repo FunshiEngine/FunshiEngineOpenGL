@@ -21,6 +21,7 @@ classDiagram
         -slots_: vector~SlotObjeto~
         -vistasComponentes_: VistasComponentes
         -revisionComponentes_: uint64_t
+        -pasadaTransforms_: uint64_t
         -slotsLibres_: vector~uint32_t~
         -slotPorHandle_: unordered_map~uint64_t, uint32_t~
         -posicionPorObjeto_: unordered_map~GameObject*, Position*~
@@ -39,6 +40,8 @@ classDiagram
         #components: unique_ptr~ListaDE~Component*~~
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
+        #pasadaGlobal_: uint64_t
+        #globalDePasada_: Transform*
         #consultasPorTipo_: vector~ConsultaPorTipo~
         #contadorCambiosComponentes_: uint64_t*
     }
@@ -106,7 +109,8 @@ classDiagram
 - **Eigentümerschaft und Ansichten**: `SceneRegistry::ownedGameObjects` ist der alleinige Eigentümer der `GameObject`-Instanzen. `ArbolEnlazado<GameObject*>` und `ListaDE<GameObject*>` sind nicht-besitzende Ansichten, die bei Bedarf (`viewDirty`) neu aufgebaut und beim Batch-Laden (`iniciarCargaLote()`/`finalizarCargaLote()`) zusammengefasst werden. Die lineare Ansicht wird mit `ArbolEnlazado::recorrerDescendientesPreorden` neu aufgebaut, einem Preorder-Durchlauf, der nicht jede Position unter ihren Geschwistern prüft.
 - **Globales Transform (`Entity::getGlobalTransform()`)**:
   1. Besitzt die Entität ein aktives `SocketHueso` und ihr Elternteil ein `AnimadorEsqueletico`, wird `obtenerMatrizHueso()` abgefragt und `mGlobal = mParent * mHueso * mLocal` berechnet.
-  2. Ist das Elternteil die Identität, greift ein O(1)-Schnellpfad; andernfalls werden die 10 lokalen und Eltern-Floats per `memcmp` mit `cacheGlobal_` verglichen und `mParent * mLocal` nur bei einer Änderung neu berechnet und zerlegt.
+  2. Ist das Elternteil die Identität, greift ein O(1)-Schnellpfad und das lokale `Transform` wird zurückgegeben; andernfalls werden das verwendete lokale `Transform` und das globale des Elternteils mit ihren Revisionen (`Transform::getRevision()`) mit `cacheGlobal_` verglichen und `mParent * mLocal` nur neu berechnet und zerlegt, wenn sich eines davon geändert hat. Das `Transform` wird nur über seine Setter oder beim Lesen der Binärdatei geschrieben, die bei einer Wertänderung eine neue Revision nehmen; seine Getter geben `const float*` zurück.
+  3. `SceneRegistry::actualizarTransformsGlobales()` (in `GameScene::update` vor dem Ausstoßen der Partikel und in `GameScene::gameScene` vor dem Sammeln der Lichter) berechnet die globalen Transforms in Vorordnung über die lineare Ansicht, jedes aus dem bereits berechneten globalen Transform des Elternteils, und hält sie fest. Solange sich keine `Transform`-Revision und keine Hierarchie (Elternteil, Ursprungs-Transform oder Komponenten) ändert, gibt `getGlobalTransform()` das festgehaltene Ergebnis zurück, ohne die Eltern hinaufzugehen. Objekte mit `SocketHueso` und ihre Nachkommen werden nicht festgehalten.
 - **Abfragen nach Typ (`Entity::getComponent<T>`)**: Sie geben die erste Komponente in Einfügereihenfolge zurück, die ein `T` ist oder von `T` abgeleitet ist (`getComponent<Collider>()` findet jeden Collider). Das Ergebnis, auch ein fehlendes, bleibt in `consultasPorTipo_` und wird bei jedem Hinzufügen, Entfernen oder Herauslösen von Komponenten und in `clearComponents` verworfen.
 - **Eindeutigkeit von Komponenten (`Entity::addComponent`)**:
   - Nur eine von `Collider` abgeleitete Komponente pro Entität (`esCollider == true`).

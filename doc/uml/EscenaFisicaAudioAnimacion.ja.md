@@ -21,6 +21,7 @@ classDiagram
         -slots_: vector~SlotObjeto~
         -vistasComponentes_: VistasComponentes
         -revisionComponentes_: uint64_t
+        -pasadaTransforms_: uint64_t
         -slotsLibres_: vector~uint32_t~
         -slotPorHandle_: unordered_map~uint64_t, uint32_t~
         -posicionPorObjeto_: unordered_map~GameObject*, Position*~
@@ -39,6 +40,8 @@ classDiagram
         #components: unique_ptr~ListaDE~Component*~~
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
+        #pasadaGlobal_: uint64_t
+        #globalDePasada_: Transform*
         #consultasPorTipo_: vector~ConsultaPorTipo~
         #contadorCambiosComponentes_: uint64_t*
     }
@@ -106,7 +109,8 @@ classDiagram
 - **所有権とビュー**: `SceneRegistry::ownedGameObjects` がすべての `GameObject` の唯一の所有者です。`ArbolEnlazado<GameObject*>` と `ListaDE<GameObject*>` はオンデマンドで再構築される非所有ビュー（`viewDirty`）であり、一括読み込み時にまとめられます（`iniciarCargaLote()`/`finalizarCargaLote()`）。線形ビューは、各位置を兄弟の中で検証しない前順走査 `ArbolEnlazado::recorrerDescendientesPreorden` で再構築されます。
 - **グローバル Transform（`Entity::getGlobalTransform()`）**:
   1. エンティティに有効な `SocketHueso` があり親に `AnimadorEsqueletico` がある場合は、`obtenerMatrizHueso()` を照会して `mGlobal = mParent * mHueso * mLocal` を合成します。
-  2. 親が単位変換の場合は O(1) 高速パスを適用します。それ以外はローカルと親の 10 個の float を `cacheGlobal_` と比較（`memcmp`）し、変化があった場合のみ `mParent * mLocal` を再計算・分解します。
+  2. 親が単位変換の場合は O(1) 高速パスを適用してローカルの `Transform` を返します。それ以外は使用したローカルの `Transform` と親のグローバル Transform を、それぞれのリビジョン（`Transform::getRevision()`）とともに `cacheGlobal_` と比較し、いずれかが変化した場合のみ `mParent * mLocal` を再計算・分解します。`Transform` はセッターかバイナリの読み込みでのみ書き込まれ、値が変わるとそれらが新しいリビジョンを取ります。ゲッターは `const float*` を返します。
+  3. `SceneRegistry::actualizarTransformsGlobales()`（`GameScene::update` ではパーティクルの放出前、`GameScene::gameScene` ではライトの収集前）は、線形ビュー上で前順にグローバル Transform を計算し（各オブジェクトは計算済みの親のグローバルから）、固定します。`Transform` のリビジョンも階層（親、原点 Transform、コンポーネント）も変わらない間、`getGlobalTransform()` は親をたどらずに固定された結果を返します。`SocketHueso` を持つオブジェクトとその子孫は固定されません。
 - **型による問い合わせ（`Entity::getComponent<T>`）**: 挿入順で最初の、`T` であるか `T` から派生したコンポーネントを返します（`getComponent<Collider>()` は任意のコライダーを見つけます）。結果は見つからなかった場合も `consultasPorTipo_` に保持され、コンポーネントの追加、削除、取り出しのたびと `clearComponents` で破棄されます。
 - **コンポーネントの一意性（`Entity::addComponent`）**:
   - 1 エンティティあたり `Collider` 派生は 1 つのみ（`esCollider == true`）。

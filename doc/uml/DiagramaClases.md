@@ -119,6 +119,7 @@ classDiagram
         +extractComponent(component) unique_ptr~Component~
         +getComponentByName(typeName) Component*
         +getGlobalTransform() Transform*
+        +actualizarGlobalEnPasada(pasada)
         +serializeEntity()
         +deserializeEntity()
     }
@@ -212,7 +213,16 @@ classDiagram
         +materialDeRegion(objeto, nombreRegion) const IMaterial*
     }
     class ResolvedorMateriales
-    class Transform
+    class Transform {
+        -revision_: uint64_t
+        +setTranslatef(x, y, z)
+        +setRotatef(angulo, x, y, z)
+        +setScalef(x, y, z)
+        +getTranslatef() const float*
+        +getRotatef() const float*
+        +getScalef() const float*
+        +getRevision() uint64_t
+    }
     class Color
     class CameraComponent
     class Light
@@ -378,6 +388,7 @@ classDiagram
         +contiene(handle) bool
         +slotDe(obj) uint32_t
         +vistaComponentes() vector~ParComponente~
+        +actualizarTransformsGlobales()
         +getObjectByID(id) GameObject*
         +cambiarId(obj, id) bool
     }

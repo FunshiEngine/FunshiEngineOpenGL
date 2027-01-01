@@ -21,6 +21,7 @@ classDiagram
         -slots_: vector~SlotObjeto~
         -vistasComponentes_: VistasComponentes
         -revisionComponentes_: uint64_t
+        -pasadaTransforms_: uint64_t
         -slotsLibres_: vector~uint32_t~
         -slotPorHandle_: unordered_map~uint64_t, uint32_t~
         -posicionPorObjeto_: unordered_map~GameObject*, Position*~
@@ -39,6 +40,8 @@ classDiagram
         #components: unique_ptr~ListaDE~Component*~~
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
+        #pasadaGlobal_: uint64_t
+        #globalDePasada_: Transform*
         #consultasPorTipo_: vector~ConsultaPorTipo~
         #contadorCambiosComponentes_: uint64_t*
     }
@@ -106,7 +109,8 @@ classDiagram
 - **Владение и представления**: `SceneRegistry::ownedGameObjects` является единственным владельцем всех `GameObject`. `ArbolEnlazado<GameObject*>` и `ListaDE<GameObject*>` — невладеющие представления, перестраиваемые по требованию (`viewDirty`) и группируемые при пакетной загрузке (`iniciarCargaLote()`/`finalizarCargaLote()`). Линейное представление перестраивается через `ArbolEnlazado::recorrerDescendientesPreorden` — обход в прямом порядке, который не проверяет каждую позицию среди её братьев.
 - **Глобальный `Transform` (`Entity::getGlobalTransform()`)**:
   1. Если у сущности есть активный `SocketHueso`, а у её родителя — `AnimadorEsqueletico`, запрашивается `obtenerMatrizHueso()` и вычисляется композиция `mGlobal = mParent * mHueso * mLocal`.
-  2. Если родитель имеет единичную трансформацию, применяется быстрый путь за O(1); иначе 10 локальных и родительских float сравниваются с `cacheGlobal_` (`memcmp`), и пересчёт с разложением `mParent * mLocal` выполняется только при изменении.
+  2. Если родитель имеет единичную трансформацию, применяется быстрый путь за O(1) и возвращается локальный `Transform`; иначе использованные локальный `Transform` и глобальный `Transform` родителя вместе с их ревизиями (`Transform::getRevision()`) сравниваются с `cacheGlobal_`, и пересчёт с разложением `mParent * mLocal` выполняется только если что-то из них изменилось. `Transform` записывается только через свои сеттеры или при чтении из бинарного файла, которые берут новую ревизию, когда меняется какое-либо значение; его геттеры возвращают `const float*`.
+  3. `SceneRegistry::actualizarTransformsGlobales()` (в `GameScene::update` перед выпуском частиц и в `GameScene::gameScene` перед сбором источников света) вычисляет глобальные трансформации в прямом порядке по линейному представлению, каждую по уже вычисленной глобальной трансформации родителя, и закрепляет их. Пока не меняется ни одна ревизия `Transform` и иерархия (родитель, исходный transform или компоненты), `getGlobalTransform()` возвращает закреплённый результат, не поднимаясь по родителям. Объекты с `SocketHueso` и их потомки не закрепляются.
 - **Запросы по типу (`Entity::getComponent<T>`)**: возвращают первый в порядке добавления компонент, который является `T` или наследует `T` (`getComponent<Collider>()` находит любой коллайдер). Результат, в том числе отсутствие, хранится в `consultasPorTipo_` и сбрасывается при каждом добавлении, удалении или извлечении компонентов и в `clearComponents`.
 - **Уникальность компонентов (`Entity::addComponent`)**:
   - Не более одного наследника `Collider` на сущность (`esCollider == true`).
