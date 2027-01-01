@@ -19,6 +19,8 @@
 #ifndef TRANSFORM_H
 #define TRANSFORM_H
 
+#include <cstdint>
+
 #include "../Nucleo/Component.h"
 
 // Solo se declara: Transform.h lo incluyen targets que no enlazan la
@@ -42,6 +44,11 @@ private:
     float objectScalef[3] = { 1.0f, 1.0f, 1.0f };
     float objectRotatef[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     float arrTranslatef[3], arrScalef[3], arrRotatef[4];
+    // Revision de la posicion, la rotacion y la escala (ver getRevision).
+    std::uint64_t revision_ = 0;
+
+    // Toma una revision nueva del contador global.
+    void marcarCambio() noexcept;
 
     void serializeComponent(std::ostream* fileNamePathContentObject) override;
     void deserializeComponent(std::istream* fileNamePathContentObject) override;
@@ -68,6 +75,18 @@ public:
     const float* getTranslatef() const { return arrTranslatef; }
     const float* getScalef() const { return arrScalef; }
     const float* getRotatef() const { return arrRotatef; }
+
+    // Revision de la posicion, la rotacion y la escala. Cada setter o lectura
+    // del binario que cambia algun valor (comparado bit a bit) toma un numero
+    // nuevo de un contador global del proceso, asi que dos Transforms con la
+    // misma revision tienen los mismos valores (la copia de un Transform
+    // copia su revision). 0 es un Transform con los valores por defecto que
+    // nunca cambio. Escribir los mismos valores no cambia la revision.
+    std::uint64_t getRevision() const noexcept { return revision_; }
+
+    // Ultima revision entregada por el contador global: cambia cada vez que
+    // cambia cualquier Transform del proceso.
+    static std::uint64_t revisionGlobal() noexcept;
 
 };
 #endif

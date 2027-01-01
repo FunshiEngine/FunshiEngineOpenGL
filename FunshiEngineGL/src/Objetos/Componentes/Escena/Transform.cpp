@@ -21,14 +21,38 @@
 #include "../../../Scenes/Serializacion/AdaptadorFlujo.h"
 #include "funshi/escena/Componentes.h"
 
+#include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <ios>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtx/matrix_decompose.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+
+namespace {
+
+// Contador de revisiones de todos los Transform del proceso. Es atomico
+// porque hay Transforms fuera de la escena que se escriben en otros hilos
+// (exportacion, tareas en segundo plano).
+std::atomic<std::uint64_t> contadorRevisiones{0};
+
+// true si los n floats de a y b difieren en algun bit.
+bool difieren(const float* a, const float* b, std::size_t n) {
+    return std::memcmp(a, b, n * sizeof(float)) != 0;
+}
+
+}  // namespace
+
+void Transform::marcarCambio() noexcept {
+    revision_ = contadorRevisiones.fetch_add(1, std::memory_order_relaxed) + 1;
+}
+
+std::uint64_t Transform::revisionGlobal() noexcept {
+    return contadorRevisiones.load(std::memory_order_relaxed);
+}
 
 Transform::Transform() {
     // Inicializar arrays auxiliares
@@ -69,6 +93,9 @@ funshi::escena::Transform Transform::aDatosEscena() const {
 }
 
 void Transform::desdeDatosEscena(const funshi::escena::Transform& datos) {
+    const bool cambia = difieren(objectTranslatef, datos.posicion, 3) ||
+                        difieren(objectScalef, datos.escala, 3) ||
+                        difieren(objectRotatef, datos.rotacion, 4);
     for (int i = 0; i < 3; i++) {
         objectTranslatef[i] = datos.posicion[i];
         objectScalef[i] = datos.escala[i];
@@ -84,9 +111,12 @@ void Transform::desdeDatosEscena(const funshi::escena::Transform& datos) {
     for (int i = 0; i < 4; i++) {
         arrRotatef[i] = objectRotatef[i];
     }
+    if (cambia) marcarCambio();
 }
 
 void Transform::setTranslatef(float x, float y, float z) {
+    const float nuevo[3] = {x, y, z};
+    const bool cambia = difieren(objectTranslatef, nuevo, 3);
     objectTranslatef[0] = x;
     objectTranslatef[1] = y;
     objectTranslatef[2] = z;
@@ -95,9 +125,12 @@ void Transform::setTranslatef(float x, float y, float z) {
     for (int i = 0; i < 3; i++) {
         arrTranslatef[i] = objectTranslatef[i];
     }
+    if (cambia) marcarCambio();
 }
 
 void Transform::setRotatef(float angle, float x, float y, float z) {
+    const float nuevo[4] = {angle, x, y, z};
+    const bool cambia = difieren(objectRotatef, nuevo, 4);
     objectRotatef[0] = angle;
     objectRotatef[1] = x;
     objectRotatef[2] = y;
@@ -107,9 +140,12 @@ void Transform::setRotatef(float angle, float x, float y, float z) {
     for (int i = 0; i < 4; i++) {
         arrRotatef[i] = objectRotatef[i];
     }
+    if (cambia) marcarCambio();
 }
 
 void Transform::setScalef(float x, float y, float z) {
+    const float nuevo[3] = {x, y, z};
+    const bool cambia = difieren(objectScalef, nuevo, 3);
     objectScalef[0] = x;
     objectScalef[1] = y;
     objectScalef[2] = z;
@@ -118,6 +154,7 @@ void Transform::setScalef(float x, float y, float z) {
     for (int i = 0; i < 3; i++) {
         arrScalef[i] = objectScalef[i];
     }
+    if (cambia) marcarCambio();
 }
 
 void buildMatrixFromTransform(const Transform* t, float outMatrix[16]) {

@@ -42,11 +42,15 @@ protected:
     // (heap-use-after-free). El valor se sobrescribe en cada llamada, pero la
     // direccion es estable mientras la entidad viva.
     Transform globalTransformCache;
+    // Entradas con las que se calculo globalTransformCache: el Transform
+    // local y el global del padre (o el transform de origen) usados, con sus
+    // revisiones. Si ninguno cambio de objeto ni de revision, la cache vale.
     struct CacheTransformGlobal {
         bool valida = false;
+        const Transform* ultimoLocal = nullptr;
         const Transform* ultimoPadre = nullptr;
-        float local[10] = {};
-        float padre[10] = {};
+        std::uint64_t revisionLocal = 0;
+        std::uint64_t revisionPadre = 0;
     } cacheGlobal_;
     std::uint32_t versionSerializacionLectura_ = 1;
     std::uint32_t flagsSerializacionLectura_ = 0;
@@ -178,7 +182,13 @@ public:
     virtual bool saveEntity(std::string filename) = 0;
     virtual bool loadEntity(std::string filename) = 0;
 
-    // Transform global (el local compuesto con el de los padres).
+    // Transform global (el local compuesto con el de los padres). Sin padre
+    // ni transform de origen, o con un padre cuyo global es la identidad,
+    // devuelve el Transform local; si no, devuelve globalTransformCache, cuya
+    // direccion no cambia mientras la entidad viva. El calculo se repite solo
+    // si cambio la revision del Transform local o la del global del padre, o
+    // si el objeto esta pegado a un hueso con un SocketHueso activo (entonces
+    // se recalcula en cada consulta).
     virtual Transform* getGlobalTransform();
 };
 
