@@ -31,10 +31,28 @@
 // El backend es falso (no-op): sin pila grafica ni driver.
 
 #include "ShadersTestsDetalle.h"
+
+#include <cstdlib>
+#include <new>
 #include "../FunshiEngineGL/src/Rendering/Shaders/AdaptadorGlslEs3.h"
 
 int total = 0;
 int fallos = 0;
+
+// Reservas de memoria del proceso mientras contarReservas esta prendido: la
+// busqueda de un uniform ya resuelto no tiene que reservar nada.
+namespace {
+bool contarReservas = false;
+long reservas = 0;
+}  // namespace
+
+void* operator new(std::size_t bytes) {
+    if (contarReservas) ++reservas;
+    if (void* p = std::malloc(bytes ? bytes : 1)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 // --- Preprocesador de includes ------------------------------------------------
 
@@ -390,8 +408,127 @@ void testCacheValoresUniform() {
           "un set con otro programa activo no queda anotado en la cache");
 }
 
+// Cada nombre se consulta al backend una vez por programa (tambien los que el
+// programa no tiene, que quedan en -1 y no se suben). Los nombres largos y
+// con indice resuelven igual que los cortos. Mover el programa conserva lo
+// resuelto; asignarlo por movimiento lo descarta.
+void testBusquedaUniforms() {
+    BackendFalso backend;
+    backend.locationFalsa = 10;
+    backend.desconocidos = {"uNoExiste", "uLightWorldPos[15]"};
+    ShaderProgram a = ShaderProgram::fromSource(backend, "v", "f");
+    a.use();
+
+    a.setInt("uA", 1);
+    a.setInt("uA", 2);
+    CHECK(backend.consultasLocation == 1 && backend.uniformsSubidos == 2,
+          "un nombre se consulta una vez y cada valor nuevo se sube");
+    a.setVec3("uLightWorldPos[12]", glm::vec3(1.0f));
+    a.setVec3("uLightWorldPos[12]", glm::vec3(2.0f));
+    CHECK(backend.consultasLocation == 2 && backend.uniformsSubidos == 4,
+          "un nombre largo con indice tambien se consulta una sola vez");
+    CHECK(backend.locations.count("uLightWorldPos[12]") == 1,
+          "el backend recibe el nombre completo con su indice");
+
+    const int subidas = backend.uniformsSubidos;
+    a.setFloat("uNoExiste", 1.0f);
+    a.setFloat("uNoExiste", 2.0f);
+    a.setVec3("uLightWorldPos[15]", glm::vec3(1.0f));
+    CHECK(backend.consultasLocation == 4 && backend.uniformsSubidos == subidas,
+          "un nombre que el programa no tiene se consulta una vez y no se sube");
+
+    // Otro programa (un shader de material) resuelve sus nombres por su cuenta.
+    ShaderProgram b = ShaderProgram::fromSource(backend, "v", "f");
+    b.use();
+    b.setInt("uA", 1);
+    CHECK(backend.consultasLocation == 5, "cada programa resuelve sus propios nombres");
+
+    ShaderProgram c(std::move(a));
+    c.use();
+    c.setInt("uA", 3);
+    CHECK(backend.consultasLocation == 5, "mover el programa conserva los nombres resueltos");
+    ShaderProgram d = ShaderProgram::fromSource(backend, "v", "f");
+    d = std::move(c);
+    d.use();
+    d.setInt("uA", 4);
+    CHECK(backend.consultasLocation == 6,
+          "asignar por movimiento descarta lo resuelto y se vuelve a consultar");
+
+    // Un nombre ya resuelto, largo o corto, se busca sin reservar memoria (sin
+    // armar un std::string temporal).
+    d.setVec3("uLightWorldPos[12]", glm::vec3(0.0f));
+    d.setFloat("uNoExiste", 0.0f);
+    reservas = 0;
+    contarReservas = true;
+    for (int i = 0; i < 100; ++i) {
+        d.setVec3("uLightWorldPos[12]", glm::vec3(static_cast<float>(i)));
+        d.setFloat("uNoExiste", static_cast<float>(i));
+        d.setInt("uA", i);
+    }
+    contarReservas = false;
+    std::cout << "  [uniforms] reservas de memoria en 300 busquedas resueltas: " << reservas
+              << std::endl;
+    CHECK(reservas == 0, "buscar un uniform ya resuelto no reserva memoria");
+}
+
+// Las tablas de uniforms indexados resuelven cada indice como el nombre
+// completo, una vez por programa y formato; los que el programa no tiene
+// quedan en -1 y no se suben.
+void testUbicacionesIndexadas() {
+    BackendFalso backend;
+    backend.locationFalsa = 20;
+    backend.desconocidos = {"uLightTypes[3]", "uShadowMap1"};
+    ShaderProgram a = ShaderProgram::fromSource(backend, "v", "f");
+    a.use();
+
+    const int* tipos = a.ubicacionesIndexadas("uLightTypes[%d]", 4);
+    CHECK(backend.consultasLocation == 4, "cada indice se consulta al backend una vez");
+    CHECK(tipos[0] == backend.locations["uLightTypes[0]"] &&
+              tipos[2] == backend.locations["uLightTypes[2]"] && tipos[3] == -1,
+          "cada indice tiene la location de su nombre completo y -1 si no existe");
+    a.setInt("uLightTypes[1]", 5);
+    CHECK(backend.consultasLocation == 4,
+          "el nombre completo ya resuelto por la tabla no se vuelve a consultar");
+    const int* otra = a.ubicacionesIndexadas("uLightTypes[%d]", 4);
+    CHECK(otra == tipos && backend.consultasLocation == 4,
+          "pedir la misma tabla no vuelve a consultar");
+
+    const int subidas = backend.uniformsSubidos;
+    a.setIntEn(tipos[1], 5);
+    CHECK(backend.uniformsSubidos == subidas,
+          "el setter por location recuerda lo subido por nombre");
+    a.setIntEn(tipos[0], 1);
+    a.setIntEn(tipos[3], 1);
+    CHECK(backend.uniformsSubidos == subidas + 1,
+          "por location se sube el valor nuevo y -1 no hace nada");
+
+    const int* mapas = a.ubicacionesIndexadas("uShadowMap%d", 2);
+    CHECK(mapas[0] == backend.locations["uShadowMap0"] && mapas[1] == -1,
+          "un formato sin corchetes arma el nombre con el indice pegado");
+
+    ShaderProgram b = ShaderProgram::fromSource(backend, "v", "f");
+    const int consultas = backend.consultasLocation;
+    b.ubicacionesIndexadas("uLightTypes[%d]", 4);
+    CHECK(backend.consultasLocation == consultas + 4,
+          "cada programa arma sus propias tablas (shaders de material)");
+
+    ShaderProgram c = ShaderProgram::fromSource(backend, "v", "f");
+    c = std::move(a);
+    c.ubicacionesIndexadas("uLightTypes[%d]", 4);
+    CHECK(backend.consultasLocation == consultas + 8,
+          "asignar por movimiento descarta las tablas y se vuelven a armar");
+
+    reservas = 0;
+    contarReservas = true;
+    for (int i = 0; i < 100; ++i) c.ubicacionesIndexadas("uLightTypes[%d]", 4);
+    contarReservas = false;
+    CHECK(reservas == 0, "pedir una tabla ya armada no reserva memoria");
+}
+
 int main() {
     testCacheValoresUniform();
+    testBusquedaUniforms();
+    testUbicacionesIndexadas();
     testPreprocesadorIncluye();
     testPreprocesadorAnidados();
     testPreprocesadorErrores();

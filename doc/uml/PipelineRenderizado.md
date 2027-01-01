@@ -8,7 +8,7 @@ Documentación técnica detallada paso a paso del subsistema gráfico (`Renderin
 
 ## 1. Backend Gráfico (`Rendering/Backend/`)
 
-Ubicación: `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
+Ubicación: `CacheEstadoGL.{h,cpp}`, `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
 
 Convenciones de relaciones: `<|--` herencia, `<|..` implementación de interfaz, `*--` composición (propiedad), `o--` agregación, `-->` asociación/uso, `..>` dependencia (uso sin propiedad).
 
@@ -122,6 +122,7 @@ classDiagram
 
 ### Gestión de estado, lectura asíncrona y GLES3
 - **Blend separado (`aplicarBlend`)**: `Alpha` usa `glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)` y `Additive` usa `(SRC_ALPHA, ONE, ZERO, ONE)` para preservar el canal alfa `1.0` en FBOs mostrados en ImGui.
+- **Caché de estado GL (`CacheEstadoGL`)**: el backend anota el programa en uso, la mezcla y su función, la prueba y la máscara de profundidad, el desplazamiento de polígonos y la textura de cada (unidad, objetivo), y solo llama a GL cuando el valor cambia. Las creaciones y subidas de texturas que enlazan en la unidad activa pasan por la caché; borrar una textura o un programa vuelve desconocido su nombre. Se invalida en `init()`, en `applyBaseState()` y con `invalidarEstadoCacheado()` después del dibujo de ImGui en el editor, el juego exportado y Android. `drawMesh` vuelve a ligar el EBO en cada dibujo.
 - **Texturas**: soporta `RGBA8`, `R8` y `R16` (en GLES3/Android `R16` se promueve a `GL_R32F`), `GL_TEXTURE_2D_ARRAY` y `GL_TEXTURE_CUBE_MAP`.
 - **Lectura asíncrona (`OpenGL3BackendLectura.cpp`)**: anillo de 3 slots `GL_PIXEL_PACK_BUFFER` + `glFenceSync` consultados de forma no bloqueante (`glClientWaitSync(..., 0, 0)`) para alimentar `OclusionHiZ` sin bloquear la GPU.
 - **Estado y copias de profundidad**: `clearScreenRgba(rgba)` limpia FBOs con canal alfa arbitrario (horneado de impostores), y `copyDepthTarget(origen, destino, cara)` copia buffers de profundidad vía `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)` para reutilizar mapas de sombra estáticos sin unidades de textura extra.
@@ -139,7 +140,7 @@ flowchart LR
     SRC["GLSL embebido / .frag en disco"] --> PRE["PreprocesadorShaders::preprocesar()<br/>resuelve #include (profundidad máx. 16,<br/>detecta ciclos, emite #line)"]
     PRE --> ES3["AdaptadorGlslEs3::adaptar()<br/>(en FUNSHI_GLES3 / Android:<br/>#version 300 es + precision highp)"]
     ES3 --> COMP["IRenderBackend::createProgram()"]
-    COMP --> SP["ShaderProgram<br/>caché de uniformLocation +<br/>deduplicación de valores (hasta 1024 locations)"]
+    COMP --> SP["ShaderProgram<br/>caché de uniformLocation sin cadenas temporales +<br/>tablas de uniforms indexados +<br/>deduplicación de valores (hasta 1024 locations)"]
     SP --> GS["GestorShaders (caché por nombre)"]
 ```
 

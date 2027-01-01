@@ -6,7 +6,34 @@ Cada archivo de `FunshiEngineGL/src/` aparece con sus clases, structs, uniones y
 
 ## Rendering/Backend
 
-Capa de abstracción gráfica del motor. `IRenderBackend` define el contrato por handles opacos para mallas, lotes de líneas y partículas, texturas 2D, arreglos y cubemaps, programas de shaders y uniforms, render targets, mapas de sombras, lectura de píxeles y estado del pipeline; `OpenGL3Backend` lo implementa sobre OpenGL 3.3 core u OpenGL ES 3 con funciones cargadas por puntero, y `CapacidadesGrafico` describe las funciones opcionales del contexto real.
+Capa de abstracción gráfica del motor. `IRenderBackend` define el contrato por handles opacos para mallas, lotes de líneas y partículas, texturas 2D, arreglos y cubemaps, programas de shaders y uniforms, render targets, mapas de sombras, lectura de píxeles y estado del pipeline; `OpenGL3Backend` lo implementa sobre OpenGL 3.3 core u OpenGL ES 3 con funciones cargadas por puntero, `CapacidadesGrafico` describe las funciones opcionales del contexto real y `CacheEstadoGL` anota el estado de GL que cambia en cada dibujo para no repetir llamadas.
+
+### [`Rendering/Backend/CacheEstadoGL.h`](../../FunshiEngineGL/src/Rendering/Backend/CacheEstadoGL.h)
+
+#### `class Rendering::Backend::CacheEstadoGL`
+
+Copia del estado de OpenGL que el backend cambia en cada dibujo: programa en uso, mezcla y su función, prueba y máscara de profundidad, desplazamiento de polígonos, unidad de textura activa y textura enlazada en cada (unidad, objetivo) de las primeras 32 unidades. No llama a GL: cada método recibe el valor que se quiere fijar, lo anota y devuelve `true` solo si difiere del anotado o este es desconocido, es decir, cuando la llamada a GL hace falta. Solo es válida si todo cambio de ese estado pasa por ella; tras código que toca GL por su cuenta o un contexto nuevo se invalida.
+
+| Función | Descripción |
+|---|---|
+| `CacheEstadoGL()` | Construye la copia con todo el estado desconocido. |
+| `void invalidar()` | Olvida todo el estado anotado, incluidas la unidad activa y las texturas: la próxima llamada de cada estado devuelve `true`. |
+| `bool programa(std::uint32_t nombre)` | Anota el programa en uso (`glUseProgram`); devuelve `true` si cambió. |
+| `void programaBorrado(std::uint32_t nombre)` | Si `nombre` es el programa anotado, lo vuelve desconocido (GL puede reutilizar el nombre). |
+| `bool mezcla(bool activa)` | Anota si `GL_BLEND` está activa; devuelve `true` si cambió. |
+| `bool funcionMezcla(int modo)` | Anota la función de mezcla, identificada por el modo de mezcla del backend; devuelve `true` si cambió. |
+| `bool pruebaProfundidad(bool activa)` | Anota si `GL_DEPTH_TEST` está activa; devuelve `true` si cambió. |
+| `bool mascaraProfundidad(bool escribe)` | Anota el valor de `glDepthMask`; devuelve `true` si cambió. |
+| `bool desplazamiento(bool activo)` | Anota si `GL_POLYGON_OFFSET_FILL` está activo; devuelve `true` si cambió. |
+| `bool valoresDesplazamiento(float factor,float unidades)` | Anota el factor y las unidades de `glPolygonOffset`; devuelve `true` si alguno cambió. |
+| `bool unidadActiva(int unidad)` | Anota la unidad de textura activa (`glActiveTexture`); devuelve `true` si cambió. |
+| `bool textura(ObjetivoTextura objetivo,std::uint32_t nombre)` | Anota la textura enlazada en el objetivo de la unidad activa (`glBindTexture`), también para las creaciones y subidas que enlazan en ella; devuelve `true` si cambió. Con la unidad activa desconocida o fuera de las anotadas devuelve `true` sin anotar. |
+| `void texturaBorrada(std::uint32_t nombre)` | Vuelve desconocidas las unidades y objetivos que tenían enlazada la textura `nombre`. |
+| `static bool cambiarBool(int & anotado,bool valor)` | Anota un estado booleano y devuelve `true` si difería del anotado. |
+
+#### `enum Rendering::Backend::CacheEstadoGL::ObjetivoTextura`
+
+Objetivo de enlace de una textura dentro de una unidad: `Textura2D`, `Cubo` o `Arreglo2D`; cada uno se anota por separado.
 
 ### [`Rendering/Backend/CapacidadesGrafico.h`](../../FunshiEngineGL/src/Rendering/Backend/CapacidadesGrafico.h)
 
@@ -124,6 +151,7 @@ Contrato del backend gráfico: crea y destruye recursos de GPU por handles opaco
 | `virtual void clearScreenRgba(const float color[4])` | Limpia el framebuffer con un color RGBA; la implementación por defecto delega en `clearScreen`. |
 | `virtual void clearDepth()` | Limpia solo el buffer de profundidad; la implementación por defecto no hace nada. |
 | `virtual void applyBaseState() = 0` | Método virtual puro: aplica el estado base del contexto recién creado (test de profundidad y multisample). |
+| `virtual void invalidarEstadoCacheado()` | Olvida el estado que el backend tiene anotado para no repetir llamadas (programa, mezcla, profundidad, texturas por unidad); se llama después de código que cambia el estado sin pasar por el backend, como el dibujo de ImGui. La implementación por defecto no hace nada. |
 | `virtual void setClearColor(const float color[3]) = 0` | Método virtual puro: fija el color de limpieza del framebuffer. |
 | `virtual const char * diagnosticoGPU() const = 0` | Método virtual puro: devuelve un texto con la información del GPU y del contexto para los registros de arranque. |
 | `virtual void setBlendEnabled(bool enabled) = 0` | Método virtual puro: activa o desactiva la mezcla del framebuffer. |
@@ -159,11 +187,11 @@ Imágenes RGBA8 de las seis caras de un cubemap (+X, -X, +Y, -Y, +Z, -Z) con dim
 
 #### `class Rendering::Backend::OpenGL3Backend`
 
-Implementación de `IRenderBackend` sobre OpenGL 3.3 core u OpenGL ES 3. Traduce los handles a los nombres GL reales, mantiene tablas de mallas, lotes, render targets, objetivos de profundidad, texturas y arreglos con sus tamaños, cachea estado de caras y de mezcla y gestiona el VBO de instancias, el VAO de pantalla completa y las copias asíncronas de color.
+Implementación de `IRenderBackend` sobre OpenGL 3.3 core u OpenGL ES 3. Traduce los handles a los nombres GL reales, mantiene tablas de mallas, lotes, render targets, objetivos de profundidad, texturas y arreglos con sus tamaños, anota en una `CacheEstadoGL` el programa, la mezcla, la profundidad, el desplazamiento de polígonos y las texturas por unidad (además del estado de caras) para llamar a GL solo cuando cambian, y gestiona el VBO de instancias, el VAO de pantalla completa y las copias asíncronas de color.
 
 | Función | Descripción |
 |---|---|
-| `bool init() override` | Carga las funciones de OpenGL con `GLFuncs::init` y, si tuvo éxito, también las de framebuffer; devuelve el resultado de la carga principal. |
+| `bool init() override` | Invalida el estado anotado, carga las funciones de OpenGL con `GLFuncs::init` y, si tuvo éxito, también las de framebuffer; devuelve el resultado de la carga principal. |
 | `bool available() const override` | Devuelve `GLFuncs::available()`. |
 | `void shutdown() override` | Libera el VBO de instancias y el VAO de pantalla completa si existen. |
 | `Handle createMesh(const MeshData & data) override` | Crea un VAO con hasta ocho buffers: posiciones (atributo 0, obligatorio), normales (1), UV (2), tangentes y bitangentes (3 y 4), identificadores y pesos de huesos (5 y 6) e índices. Los atributos opcionales se suben solo si hay uno por vértice; devuelve el VAO como handle, o `kInvalidHandle` si faltan datos o falla la subida. |
@@ -184,21 +212,21 @@ Implementación de `IRenderBackend` sobre OpenGL 3.3 core u OpenGL ES 3. Traduce
 | `void updateParticulasBatch(Handle batch,const float * vertices,std::size_t vertexCount) override` | Vuelve a subir los vértices del lote de partículas con `glBufferData` en modo dinámico; ignora handles desconocidos o datos vacíos. |
 | `void drawParticulasBatch(Handle batch,unsigned int vertexCount) override` | Dibuja `vertexCount` vértices del lote de partículas como triángulos y registra el dibujo en las estadísticas. |
 | `Handle createTexture2D(const Image2D & image) override` | Crea una textura 2D con el formato, filtro y ajuste de borde de la imagen (el filtro cercano fuerza ajuste al borde), genera mipmaps si se piden y están disponibles, y registra su tamaño (en OpenGL ES convierte `R16` a flotantes). Devuelve el nombre de textura como handle, o `kInvalidHandle` si la imagen no es válida. |
-| `void destroyTexture2D(Handle texture) override` | Borra la textura 2D y su registro de tamaño. |
-| `void bindTexture2D(Handle texture,int unit) override` | Activa la unidad `unit` y liga la textura 2D (o la desliga si el handle es inválido). |
+| `void destroyTexture2D(Handle texture) override` | Borra la textura 2D y su registro de tamaño; las unidades que la tenían enlazada quedan desconocidas en la caché de estado. |
+| `void bindTexture2D(Handle texture,int unit) override` | Activa la unidad `unit` y liga la textura 2D (o la desliga si el handle es inválido); cada llamada a GL se hace solo si cambian la unidad activa o la textura anotada en esa unidad. |
 | `void updateTexture2D(Handle texture,const Image2D & image) override` | Reescribe la textura completa con `glTexSubImage2D` si coinciden tamaño y formato registrados; si no, reasigna el almacenamiento con `glTexImage2D` y actualiza el registro. Ignora handles o imágenes inválidos. |
 | `Handle createTexture2DArray(const DescArregloTexturas2D & desc) override` | Crea un `GL_TEXTURE_2D_ARRAY` vacío con las dimensiones, capas, formato, filtro y ajuste del descriptor y registra sus datos. Devuelve `kInvalidHandle` si el descriptor no es válido, faltan funciones 3D o GL reporta error. |
-| `void destroyTexture2DArray(Handle texture) override` | Borra el array de texturas y su registro. |
-| `void bindTexture2DArray(Handle texture,int unit) override` | Activa la unidad `unit` y liga el array de texturas (o lo desliga si el handle es inválido). |
+| `void destroyTexture2DArray(Handle texture) override` | Borra el array de texturas y su registro; las unidades que lo tenían enlazado quedan desconocidas en la caché de estado. |
+| `void bindTexture2DArray(Handle texture,int unit) override` | Activa la unidad `unit` y liga el array de texturas (o lo desliga si el handle es inválido); cada llamada a GL se hace solo si cambian la unidad activa o el array anotado en esa unidad. |
 | `void updateTexture2DArray(Handle texture,int capa,int x,int y,const Image2D & image) override` | Escribe un rectángulo de la capa `capa` del array con `glTexSubImage3D`; no hace nada si la región o la capa quedan fuera del array, el formato no coincide o faltan funciones. |
 | `void generateMipmaps2DArray(Handle texture) override` | Regenera los mipmaps del array si se creó con mipmaps y la función está disponible. |
 | `void updateTexture2DRegion(Handle texture,int x,int y,const Image2D & image) override` | Escribe un rectángulo de la textura 2D con `glTexSubImage2D`; no hace nada si la región no cabe en la textura registrada o el formato no coincide. |
 | `Handle createTextureCube(const ImageCube & image) override` | Crea una textura cubemap RGBA8 con las seis caras, filtro lineal, ajuste al borde y mipmaps opcionales. Devuelve `kInvalidHandle` si las dimensiones no son válidas o falta alguna cara. |
-| `void destroyTextureCube(Handle texture) override` | Borra la textura cubemap. |
-| `void bindTextureCube(Handle texture,int unit) override` | Activa la unidad `unit` y liga la textura cubemap (o la desliga si el handle es inválido). |
+| `void destroyTextureCube(Handle texture) override` | Borra la textura cubemap; las unidades que la tenían enlazada quedan desconocidas en la caché de estado. |
+| `void bindTextureCube(Handle texture,int unit) override` | Activa la unidad `unit` y liga la textura cubemap (o la desliga si el handle es inválido); cada llamada a GL se hace solo si cambian la unidad activa o el cubemap anotado en esa unidad. |
 | `Handle createProgram(const char * vertexSource,const char * fragmentSource) override` | Compila las etapas de vértice y fragmento, las enlaza en un programa y devuelve su handle. Lanza `ShaderUnavailableException` si GL no está disponible, `ShaderCompileException` si falla una compilación y `ShaderLinkException` con el registro si falla el enlace. |
-| `void destroyProgram(Handle program) override` | Borra el programa de shaders si el handle es válido. |
-| `void useProgram(Handle program) override` | Activa el programa con `glUseProgram`. |
+| `void destroyProgram(Handle program) override` | Borra el programa de shaders si el handle es válido; si era el programa anotado como en uso, pasa a desconocido. |
+| `void useProgram(Handle program) override` | Activa el programa con `glUseProgram` solo si no es el que está anotado como en uso. |
 | `int uniformLocation(Handle program,const char * name) override` | Devuelve la ubicación del uniform en el programa, o -1 si el handle no es válido o falta la función. |
 | `void setUniformMat4(int location,const glm::mat4 & value) override` | Sube una matriz 4x4 al uniform; ignora ubicaciones negativas. |
 | `void setUniformMat4Array(int location,const glm::mat4 * values,int count) override` | Sube `count` matrices 4x4 contiguas al uniform; ignora ubicaciones negativas, punteros nulos o cantidades no positivas. |
@@ -227,23 +255,27 @@ Implementación de `IRenderBackend` sobre OpenGL 3.3 core u OpenGL ES 3. Traduce
 | `void clearScreen(const float color[3]) override` | Si `color` no es nulo fija el color de limpieza con alfa 1 y limpia los buffers de color y profundidad. |
 | `void clearScreenRgba(const float color[4]) override` | Si `color` no es nulo fija el color de limpieza RGBA y limpia los buffers de color y profundidad. |
 | `void clearDepth() override` | Limpia solo el buffer de profundidad. |
-| `void applyBaseState() override` | Activa el test de profundidad con comparación `Less`, desactiva el descarte de caras con frente antihorario reiniciando su caché y, en escritorio, activa el multisample. |
+| `void applyBaseState() override` | Invalida el estado anotado, activa el test de profundidad con comparación `Less`, desactiva el descarte de caras con frente antihorario reiniciando su caché y, en escritorio, activa el multisample. |
+| `void invalidarEstadoCacheado() override` | Invalida la `CacheEstadoGL` y el estado de caras anotado: la próxima llamada de cada estado va a GL. |
 | `void setClearColor(const float color[3]) override` | Fija el color de limpieza con alfa 1, o negro si `color` es nulo. |
 | `const char * diagnosticoGPU() const override` | Devuelve un texto en un búfer estático por hilo con el renderizador, la versión de GL, la versión de GLSL y el perfil del contexto. |
-| `void setBlendEnabled(bool enabled) override` | Activa la mezcla aplicando el modo vigente, o la desactiva. |
+| `void setBlendEnabled(bool enabled) override` | Activa la mezcla aplicando el modo vigente, o la desactiva; `glEnable`/`glDisable` solo se llaman si cambia el valor anotado. |
 | `void setDescarteCarasTraseras(bool activo) override` | Activa o desactiva `GL_CULL_FACE` solo si cambia el valor cacheado. |
 | `void setFrenteHorario(bool horario) override` | Fija el frente de los triángulos como horario (`GL_CW`) o antihorario (`GL_CCW`) solo si cambia el valor cacheado. |
-| `void setBlendMode(BlendMode mode) override` | Guarda el modo de mezcla y lo aplica a GL. |
-| `void setDepthTestEnabled(bool enabled) override` | Activa o desactiva `GL_DEPTH_TEST`. |
-| `void setDepthMask(bool enabled) override` | Activa o desactiva la escritura en el buffer de profundidad con `glDepthMask`. |
-| `void setPolygonOffset(bool enabled,float factor=0.0f,float units=0.0f) override` | Activa `GL_POLYGON_OFFSET_FILL` con el factor y las unidades dados, o lo desactiva. |
+| `void setBlendMode(BlendMode mode) override` | Guarda el modo de mezcla y fija su función en GL si no es la vigente. |
+| `void setDepthTestEnabled(bool enabled) override` | Activa o desactiva `GL_DEPTH_TEST` solo si cambia el valor anotado. |
+| `void setDepthMask(bool enabled) override` | Activa o desactiva la escritura en el buffer de profundidad con `glDepthMask` solo si cambia el valor anotado. |
+| `void setPolygonOffset(bool enabled,float factor=0.0f,float units=0.0f) override` | Activa `GL_POLYGON_OFFSET_FILL` con el factor y las unidades dados, o lo desactiva; la activación y los valores van a GL solo si cambian respecto de lo anotado. |
 | `bool supportsWireframe() const override` | Devuelve `true` en OpenGL de escritorio y `false` en OpenGL ES. |
 | `void setWireframeEnabled(bool enabled) override` | En escritorio dibuja los polígonos en modo líneas o relleno con `glPolygonMode`; en OpenGL ES no hace nada. |
 | `bool readWindowPixels(int width,int height,std::vector<unsigned char> & rgba) override` | Lee el back buffer del framebuffer por defecto en RGBA8 con alineación de 1 byte y la restaura después. Devuelve `false` si las dimensiones no son válidas o GL reporta error. |
 | `void setDepthFunc(DepthFunc func) override` | Fija `glDepthFunc` en `GL_LEQUAL` o `GL_LESS` según `func`. |
 | `void drawFullscreenTriangle() override` | Liga un VAO vacío propio (creado en el primer uso) y dibuja tres vértices como un triángulo que cubre el viewport, registrando el dibujo en las estadísticas. |
 | `bool fboFuncionesCargadas()` | Carga una sola vez las funciones de framebuffer (y en OpenGL ES también las de mipmaps y texturas 3D) y devuelve si quedaron disponibles las obligatorias. |
-| `void aplicarBlend()` | Traduce el modo de mezcla vigente a la función de GL: aditivo (`SRC_ALPHA`, `ONE`) o alfa (`SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA`), usando `glBlendFuncSeparate` cuando está disponible para conservar el alfa del destino. |
+| `void aplicarBlend()` | Si la función del modo de mezcla vigente ya está fijada no hace nada; si no, la traduce a GL: aditivo (`SRC_ALPHA`, `ONE`) o alfa (`SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA`), usando `glBlendFuncSeparate` cuando está disponible para conservar el alfa del destino. |
+| `void enlazarEnActiva(CacheEstadoGL::ObjetivoTextura objetivo,unsigned int nombre)` | Liga la textura en el objetivo de la unidad activa con `glBindTexture` si difiere de la anotada. La usan los enlaces por unidad y las creaciones y subidas de texturas, render targets, mapas de profundidad y arrays. |
+| `void enlazarEnUnidad(CacheEstadoGL::ObjetivoTextura objetivo,Handle textura,int unidad)` | Activa la unidad si no es la activa y liga en ella la textura (0 si el handle es inválido) pasando por la caché; no hace nada si falta `glActiveTexture`. |
+| `void borrarTextura(unsigned int nombre)` | Borra la textura con `glDeleteTextures` y vuelve desconocidas en la caché las unidades que la tenían enlazada; ignora el nombre 0. |
 
 #### `struct Rendering::Backend::OpenGL3Backend::GpuMesh`
 
@@ -1400,7 +1432,7 @@ Renderer de mallas sobre el backend gráfico con shaders: guarda en caché por i
 | `void configurarSamplers(ShaderProgram * programa=nullptr)` | Activa el programa indicado (o el estándar) y asigna las unidades de textura de los samplers difuso, especular, de emisión, de normales y de los mapas de sombra. |
 | `void aplicarLuces()` | Activa el programa estándar, le sube las luces y marca que debe volver a subirse la selección por dibujo. |
 | `void subirLuces(ShaderProgram & programa) const` | Sube el ambiente total y, si todas las luces caben, las sube a sus posiciones; con selección por dibujo fija la cantidad de luces en 0. |
-| `void subirSlotsLuces(ShaderProgram & programa,const int * indices,int cantidad) const` | Sube al programa las luces de los índices dados (tipo, posición, dirección, difuso, especular, atenuación y coseno del cono, sin ambiente) en las primeras posiciones, y asigna a cada mapa de sombra la posición de su luz o -1. |
+| `void subirSlotsLuces(ShaderProgram & programa,const int * indices,int cantidad) const` | Sube al programa las luces de los índices dados (tipo, posición, dirección, difuso, especular, atenuación y coseno del cono, sin ambiente) en las primeras posiciones, y asigna a cada mapa de sombra la posición de su luz o -1. Usa las tablas de locations por slot del programa, sin armar los nombres en cada subida. |
 | `bool esferaDibujo(const Mesh * mesh,const float * modelos,unsigned int cantidad,float centro[3],float & radio)` | Calcula la esfera en mundo que envuelve todas las copias de la malla según sus matrices, usando la caja local en caché ampliada un 25 % si la malla tiene huesos. Devuelve `false` si faltan datos o la malla no tiene límites. |
 | `void aplicarMaterial(GameObject * objeto,const IMaterial * material,ShaderProgram * programa=nullptr)` | Sube los uniforms del material: colores, brillo, transformación UV, uso de alfa de textura y umbral de recorte. Sin material usa el `Color` del objeto con ambiente tenue y sin especular, o los valores por defecto de `Material`. |
 | `void aplicarSombras()` | Sube al programa estándar los uniforms de los mapas de sombra y marca que debe volver a subirse la selección de luces. |
@@ -1716,24 +1748,29 @@ Excepción derivada de `RuntimeException` para errores al armar el fuente de un 
 
 #### `class ShaderProgram`
 
-Programa de shaders RAII: se crea con `fromSource` a través de un `IRenderBackend` inyectado y libera el handle en el destructor. Es solo movible; sus setters de uniforms cachean las locations y omiten la llamada al backend cuando el valor ya está cargado en el programa activo.
+Programa de shaders RAII: se crea con `fromSource` a través de un `IRenderBackend` inyectado y libera el handle en el destructor. Es solo movible; sus setters de uniforms cachean las locations (buscadas con el nombre tal como llega, sin crear cadenas), resuelven los uniforms indexados en tablas por programa y omiten la llamada al backend cuando el valor ya está cargado en el programa activo.
 
 | Función | Descripción |
 |---|---|
 | `bool yaSubido(int loc,std::uint8_t tipo,const void * datos,std::size_t bytes)` | Devuelve `true` si este programa es el activo y la location `loc` ya tiene el mismo tipo y bytes; si no, anota el nuevo valor y devuelve `false`. Con otro programa activo o con `loc` mayor o igual a 1024 devuelve `false` sin anotar. |
-| `int findUniform(const char * name) const` | Devuelve la location del uniform `name`, consultándola al backend la primera vez y guardándola en caché; devuelve -1 si el uniform no existe o el programa no es válido. |
+| `int findUniform(const char * name) const` | Devuelve la location del uniform `name`, buscándola en la caché con el nombre tal como llega (sin crear un `std::string`) y consultándola al backend solo la primera vez; devuelve -1 si el nombre es nulo, el uniform no existe o el programa no es válido. |
 | `Rendering::Backend::IRenderBackend & backend() const` | Devuelve el backend de render con el que se creó el programa. |
 | `ShaderProgram() = default` | Constructor por defecto privado: programa con handle inválido y sin backend; solo lo usa `fromSource`. |
 | `~ShaderProgram()` | Destruye el programa en el backend si es válido y, si era el activo, deja de registrarlo como tal. |
 | `ShaderProgram(const ShaderProgram &) = delete` | Constructor de copia eliminado: `ShaderProgram` no se puede copiar. |
 | `ShaderProgram & operator =(const ShaderProgram &) = delete` | Operador de asignación por copia eliminado: `ShaderProgram` no se puede copiar. |
-| `ShaderProgram(ShaderProgram && other)` | Constructor de movimiento: toma el handle, el backend y las cachés de `other`, que queda con handle inválido y sin backend. |
-| `ShaderProgram & operator =(ShaderProgram && other)` | Asignación por movimiento: destruye el programa propio si es válido, toma el handle y el backend de `other`, que queda inválido, y vacía las cachés de locations y valores. Devuelve `*this`. |
+| `ShaderProgram(ShaderProgram && other)` | Constructor de movimiento: toma el handle, el backend y las cachés de `other` (locations, tablas indexadas y valores), que queda con handle inválido, sin backend y con las cachés vacías. |
+| `ShaderProgram & operator =(ShaderProgram && other)` | Asignación por movimiento: destruye el programa propio si es válido, toma el handle y el backend de `other`, que queda inválido, y vacía las cachés de locations, tablas indexadas y valores de ambos. Devuelve `*this`. |
 | `static ShaderProgram fromSource(Rendering::Backend::IRenderBackend & backend,const char * vertexSource,const char * fragmentSource)` | Compila y enlaza un programa con los fuentes de vertex y fragment mediante `backend.createProgram` y lo devuelve; reinicia el registro de programa activo. Propaga las excepciones de compilación, enlace o falta de soporte que lance el backend. |
 | `Rendering::Backend::Handle getProgramId() const` | Devuelve el handle del programa en el backend. |
 | `bool isValid() const` | Devuelve `true` si el handle del programa es válido. |
 | `void use() const` | Activa el programa en el backend y lo registra como programa activo; no hace nada si el handle es inválido. |
 | `static void unbind(Rendering::Backend::IRenderBackend & backend)` | Deja el pipeline del backend sin programa activo y limpia el registro de programa activo. |
+| `const int * ubicacionesIndexadas(const char * formato,int cantidad) const` | Devuelve las locations de los uniforms que arma `formato` (de `printf`, con un `%d`) con los índices 0 a `cantidad`-1, por ejemplo `uLightTypes[%d]` o `uShadowMap%d`. Se resuelven una vez por programa y formato con la misma búsqueda por nombre; los que el programa no tiene valen -1. El puntero vale mientras no se pida el mismo formato con más índices ni se asigne otro programa a este. |
+| `void setMat4En(int location,const glm::mat4 & value)` | Carga una matriz 4x4 en una location ya resuelta; no hace nada si es -1 o ya tiene ese valor. |
+| `void setVec3En(int location,const glm::vec3 & value)` | Carga un vector de tres componentes en una location ya resuelta; no hace nada si es -1 o ya tiene ese valor. |
+| `void setFloatEn(int location,float value)` | Carga un float en una location ya resuelta; no hace nada si es -1 o ya tiene ese valor. |
+| `void setIntEn(int location,int value)` | Carga un entero en una location ya resuelta; no hace nada si es -1 o ya tiene ese valor. |
 | `void setMat4(const char * name,const glm::mat4 & value)` | Carga una matriz 4x4 en el uniform `name`; no hace nada si el uniform no existe o ya tiene ese valor. |
 | `void setMat4Array(const char * name,const glm::mat4 * values,int count)` | Carga `count` matrices 4x4 en el uniform de tipo array `name`, sin caché de valor; no hace nada si `values` es nulo, `count` no es positivo o el uniform no existe. |
 | `void setMat3(const char * name,const glm::mat3 & value)` | Carga una matriz 3x3 en el uniform `name`; no hace nada si el uniform no existe o ya tiene ese valor. |
@@ -1896,8 +1933,8 @@ Caja local en caché de una malla, junto con la cantidad de vértices y la revis
 
 | Función | Descripción |
 |---|---|
-| `void configurarSamplers(ShaderProgram & shader)` | Activa el programa y asigna a los samplers `uShadowMap<s>` las unidades 4 a 7 y a `uShadowCube<s>` las unidades 8 a 11. |
-| `void subir(ShaderProgram & shader,const std::vector<ProyectorSombra> & proyectores)` | Activa el programa y sube `uShadowCount` y, por cada slot, la matriz, si es cubemap, el índice de luz, el sesgo, la fuerza, el tamaño de texel, el texel en el mundo, la tangente del campo, la posición de la luz y el alcance. |
+| `void configurarSamplers(ShaderProgram & shader)` | Activa el programa y asigna a los samplers `uShadowMap<s>` las unidades 4 a 7 y a `uShadowCube<s>` las unidades 8 a 11. Las locations por slot se resuelven una vez por programa. |
+| `void subir(ShaderProgram & shader,const std::vector<ProyectorSombra> & proyectores)` | Activa el programa y sube `uShadowCount` y, por cada slot, la matriz, si es cubemap, el índice de luz, el sesgo, la fuerza, el tamaño de texel, el texel en el mundo, la tangente del campo, la posición de la luz y el alcance. Las locations por slot se resuelven una vez por programa. |
 | `void enlazarTexturas(Backend::IRenderBackend & backend,const std::vector<ProyectorSombra> & proyectores)` | Enlaza la textura de cada proyector en su unidad: cubemap en la unidad 8 más el slot y 2D en la unidad 4 más el slot; omite los que no tienen textura. |
 
 ### [`Rendering/Sombras/UniformsSombras.cpp`](../../FunshiEngineGL/src/Rendering/Sombras/UniformsSombras.cpp)

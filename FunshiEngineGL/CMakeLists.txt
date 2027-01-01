@@ -1271,9 +1271,11 @@ add_test(NAME impostor-tests COMMAND impostor-tests)
 
 # --- Pruebas headless de integracion renderer/runtime v0.0.45 ---------------
 # Comprueba cache estatico/dinamico de sombras, shaders custom por material,
-# transparencia/depthMask, mallas dinamicas y ApiScriptGameObject v19.
+# transparencia/depthMask, mallas dinamicas, ApiScriptGameObject v19 y las
+# llamadas de estado de GL por pasada.
 add_executable(render-v45-tests
     ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests.cpp ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests2.cpp ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests3.cpp
+    ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests4.cpp
 )
 target_include_directories(render-v45-tests PRIVATE
     ${SRC_DIR}

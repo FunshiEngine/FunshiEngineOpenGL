@@ -24,6 +24,7 @@
 #include <vector>
 #include <utility>
 
+#include "CacheEstadoGL.h"
 #include "GLFuncs.h"
 #include "IRenderBackend.h"
 
@@ -132,6 +133,7 @@ public:
     void clearScreenRgba(const float color[4]) override;
     void clearDepth() override;
     void applyBaseState() override;
+    void invalidarEstadoCacheado() override;
     void setClearColor(const float color[3]) override;
     const char* diagnosticoGPU() const override;
     void setBlendEnabled(bool enabled) override;
@@ -152,6 +154,19 @@ public:
     void drawFullscreenTriangle() override;
 
 private:
+    // Estado de GL anotado (programa, mezcla, profundidad, desplazamiento,
+    // unidad activa y texturas por unidad): los setters solo llaman a GL si el
+    // valor cambia. Se invalida en init(), applyBaseState() e
+    // invalidarEstadoCacheado().
+    CacheEstadoGL cache_;
+    // glBindTexture en la unidad activa (crear, subir y enlazar texturas),
+    // pasando por la cache.
+    void enlazarEnActiva(CacheEstadoGL::ObjetivoTextura objetivo, unsigned int nombre);
+    // glActiveTexture + glBindTexture, pasando por la cache.
+    void enlazarEnUnidad(CacheEstadoGL::ObjetivoTextura objetivo, Handle textura, int unidad);
+    // glDeleteTextures de una textura: las unidades que la tenian enlazada
+    // pasan a desconocidas en la cache.
+    void borrarTextura(unsigned int nombre);
     // Estado de caras en cache (-1 = desconocido) para no repetir llamadas GL
     // en cada malla. applyBaseState lo vuelve a fijar.
     int descarteCaras_ = -1;

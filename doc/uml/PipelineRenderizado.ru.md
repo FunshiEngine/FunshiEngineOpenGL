@@ -8,7 +8,7 @@
 
 ## 1. Графический бэкенд (`Rendering/Backend/`)
 
-Расположение: `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
+Расположение: `CacheEstadoGL.{h,cpp}`, `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
 
 Обозначения связей: `<|--` наследование, `<|..` реализация интерфейса, `*--` композиция (владение), `o--` агрегация, `-->` ассоциация/использование, `..>` зависимость (использование без владения).
 
@@ -122,6 +122,7 @@ classDiagram
 
 ### Управление состоянием, асинхронное чтение и GLES3
 - **Раздельное смешивание (`aplicarBlend`)**: `Alpha` использует `glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)`, а `Additive` — `(SRC_ALPHA, ONE, ZERO, ONE)`, чтобы сохранять альфа-канал `1.0` в FBO, отображаемых в ImGui.
+- **Кэш состояния GL (`CacheEstadoGL`)**: бэкенд запоминает используемую программу, смешивание и его функцию, тест и маску глубины, смещение полигонов и текстуру каждой пары (блок, цель) и вызывает GL только при изменении значения. Создания и загрузки текстур, привязывающие к активному блоку, проходят через кэш; удаление текстуры или программы делает её имя неизвестным. Кэш инвалидируется в `init()`, в `applyBaseState()` и через `invalidarEstadoCacheado()` после отрисовки ImGui в редакторе, экспортированной игре и на Android. `drawMesh` заново привязывает EBO при каждой отрисовке.
 - **Текстуры**: поддерживаются `RGBA8`, `R8` и `R16` (в GLES3/Android формат `R16` повышается до `GL_R32F`), `GL_TEXTURE_2D_ARRAY` и `GL_TEXTURE_CUBE_MAP`.
 - **Асинхронное чтение (`OpenGL3BackendLectura.cpp`)**: кольцо из 3 слотов `GL_PIXEL_PACK_BUFFER` + `glFenceSync`, опрашиваемых без блокировки (`glClientWaitSync(..., 0, 0)`) для питания `OclusionHiZ` без простоя GPU.
 - **Состояние и копирование глубины**: `clearScreenRgba(rgba)` очищает FBO с произвольным альфа-каналом (запекание импосторов), а `copyDepthTarget(origen, destino, cara)` копирует буфер глубины через `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)` для повторного использования статических карт теней без дополнительных текстурных юнитов.
@@ -139,7 +140,7 @@ flowchart LR
     SRC["Встроенный GLSL / .frag на диске"] --> PRE["PreprocesadorShaders::preprocesar()<br/>разрешает #include (макс. глубина 16,<br/>обнаруживает циклы, вставляет #line)"]
     PRE --> ES3["AdaptadorGlslEs3::adaptar()<br/>(в FUNSHI_GLES3 / Android:<br/>#version 300 es + precision highp)"]
     ES3 --> COMP["IRenderBackend::createProgram()"]
-    COMP --> SP["ShaderProgram<br/>кэш uniformLocation +<br/>дедупликация значений (до 1024 локаций)"]
+    COMP --> SP["ShaderProgram<br/>кэш uniformLocation без временных строк +<br/>таблицы индексных uniform +<br/>дедупликация значений (до 1024 локаций)"]
     SP --> GS["GestorShaders (кэш по имени)"]
 ```
 

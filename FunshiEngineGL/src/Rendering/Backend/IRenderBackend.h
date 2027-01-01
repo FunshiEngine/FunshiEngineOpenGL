@@ -343,6 +343,12 @@ public:
     // Estado base de un contexto recien creado: depth test y multisample. Se
     // llama una vez al arrancar, despues de crear el contexto y antes del bucle.
     virtual void applyBaseState() = 0;
+    // Olvida el estado que el backend tiene anotado para no repetir llamadas
+    // (programa, mezcla, profundidad, texturas por unidad). Se llama despues
+    // de codigo que cambia el estado sin pasar por el backend (el dibujo de
+    // ImGui): la proxima llamada de cada estado va a la API grafica. Un backend
+    // sin estado anotado no hace nada.
+    virtual void invalidarEstadoCacheado() {}
     // Color de limpieza del framebuffer. clearScreen(null) limpia con este
     // color sin tocarlo.
     virtual void setClearColor(const float color[3]) = 0;
