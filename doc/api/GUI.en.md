@@ -2246,7 +2246,7 @@ Callbacks of the Edit and Object menus: undo, redo, select all objects, delete t
 
 #### `class SceneObjectTree`
 
-Reusable widget that draws the scene hierarchy inside the active window: one row per `GameObject` with icon, name and id, persistent open state by id, search filter, single, multiple and range selection, inline renaming, context menus, modal dialogs, copy, cut and paste, and drag and drop. Tree modifications are applied through undoable commands after the traversal; it subscribes to the `EventBus` to discard pointers to deleted objects.
+Reusable widget that draws the scene hierarchy inside the active window: one row per `GameObject` with icon, name and id, persistent open state by id, search filter, single, multiple and range selection, inline renaming, context menus, modal dialogs, copy, cut and paste, and drag and drop. Tree modifications are applied through undoable commands after the traversal; it subscribes to the `EventBus` to discard pointers to deleted objects. The range-selection anchor, the clipboard and the objects of the Delete dialog are stored as `ObjetoHandle` and resolved in the registry when used.
 
 | Function | Description |
 |---|---|
@@ -2274,6 +2274,8 @@ Reusable widget that draws the scene hierarchy inside the active window: one row
 | `void dibujarDialogosModales()` | Draws the active dialog: change id (positive, or 0 for the root; with an id already used by another object the dialog stays open and shows the warning), rename, delete one or several objects, clear the scene or create a prefab, and on confirmation applies the change or leaves the operation deferred. |
 | `void manejarAtajos()` | With the window focused and no active field, saves the selection without descendants to the clipboard with Ctrl+C or Ctrl+X and, with Ctrl+V, schedules pasting it under the selected object or at the root. |
 | `static bool esDescendiente(GameObject * nodo,GameObject * ancestro)` | Returns `true` if `ancestro` appears among the parents of `nodo`. |
+| `static std::vector<ObjetoHandle> handlesDe(const std::vector<GameObject * > & objetos)` | Returns the handles of the non-null objects, in the same order. |
+| `std::vector<GameObject * > resolverObjetos(const std::vector<ObjetoHandle> & handles) const` | Returns the scene objects with those handles, in the same order, skipping those no longer registered; with no bound scene it returns an empty list. |
 | `void prepararFiltro()` | Traverses the tree once per frame to note the objects with children and, if there is a filter, the visible ones (those that match and their ancestors); marks whether there were no matches. |
 | `ImTextureID iconoDe(GameObject * object) const` | Returns the object's icon according to its most representative component, or the generic object icon if the catalog gives none. |
 

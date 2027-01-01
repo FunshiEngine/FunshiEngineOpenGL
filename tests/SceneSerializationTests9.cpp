@@ -712,6 +712,7 @@ int main() {
     busquedaPorIdIgualQueLaVista();
     getComponentPorBaseYOrdenDeInsercion();
     vistaPlanaConMuchosHermanos();
+    identidadDeObjetosEnLaEscena();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

@@ -167,7 +167,7 @@ void SceneObjectTree::dibujarDialogosModales() {
                                         Ui::px(120, 0))) {
                 renombrando = nullptr;
                 if (!objetosEnDialogoEliminar_.empty()) {
-                    objetosAEliminar_ = std::move(objetosEnDialogoEliminar_);
+                    objetosAEliminar_ = resolverObjetos(objetosEnDialogoEliminar_);
                 } else if (objetoEnDialogo) {
                     objetosAEliminar_ = {objetoEnDialogo};
                 }
@@ -419,13 +419,13 @@ void SceneObjectTree::applyDeferredOperations() {
                 if (GameObject* creado = scene->getObjectByID(cmd->idCreado())) {
                     expandirAncestros(creado);
                     editor->selectObject(creado);
-                    anclaSeleccion_ = creado;
+                    anclaSeleccion_ = creado->getHandle();
                 }
             } else if (ui) {
                 if (GameObject* creado = MenuCrearInterfaz::crear(
                         editor, scene, elementoUi, padre, true)) {
                     expandirAncestros(creado);
-                    anclaSeleccion_ = creado;
+                    anclaSeleccion_ = creado->getHandle();
                 }
             }
         }
@@ -537,6 +537,27 @@ void SceneObjectTree::applyDeferredOperations() {
     }
 }
 
+std::vector<ObjetoHandle> SceneObjectTree::handlesDe(
+    const std::vector<GameObject*>& objetos) {
+    std::vector<ObjetoHandle> handles;
+    handles.reserve(objetos.size());
+    for (const GameObject* objeto : objetos) {
+        if (objeto) handles.push_back(objeto->getHandle());
+    }
+    return handles;
+}
+
+std::vector<GameObject*> SceneObjectTree::resolverObjetos(
+    const std::vector<ObjetoHandle>& handles) const {
+    std::vector<GameObject*> objetos;
+    if (!scene) return objetos;
+    objetos.reserve(handles.size());
+    for (ObjetoHandle handle : handles) {
+        if (GameObject* objeto = scene->resolver(handle)) objetos.push_back(objeto);
+    }
+    return objetos;
+}
+
 bool SceneObjectTree::esDescendiente(GameObject* nodo, GameObject* ancestro) {
     for (Entity* p = nodo ? nodo->getParentEntity() : nullptr; p;
          p = p->getParentEntity()) {
@@ -554,16 +575,18 @@ void SceneObjectTree::manejarAtajos() {
         ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_X)) {
         auto objetivos = editor->seleccionSinDescendientes();
         if (objetivos.empty()) return;
-        objetosCopiados_ = std::move(objetivos);
+        objetosCopiados_ = handlesDe(objetivos);
         cortePendiente =
             ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_X);
     }
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_V)) {
+        // Quedan los copiados que siguen en la escena (por handle), sin la raiz.
+        GameObject* raiz = scene->getRoot();
         objetosCopiados_.erase(
             std::remove_if(objetosCopiados_.begin(), objetosCopiados_.end(),
-                           [&](GameObject* obj) {
-                               return !obj || obj == scene->getRoot() ||
-                                      !scene->contains(obj);
+                           [&](ObjetoHandle handle) {
+                               GameObject* obj = scene->resolver(handle);
+                               return !obj || obj == raiz;
                            }),
             objetosCopiados_.end());
         if (objetosCopiados_.empty()) {
@@ -573,7 +596,7 @@ void SceneObjectTree::manejarAtajos() {
         // Pegar con un objeto seleccionado entra como su hijo; sin seleccion
         // (clic en el vacio deselecciona) entra a la raiz. Diferido como el
         // resto: mutar el arbol aca invalidaria el recorrido.
-        objetosAPegar_ = objetosCopiados_;
+        objetosAPegar_ = resolverObjetos(objetosCopiados_);
         padreDePegado = editor->getSelectedObject();
     }
 }

@@ -365,12 +365,15 @@ classDiagram
         -entitys: ArbolEnlazado~GameObject~
         -gameObjects: ListaDE~GameObject~
         -idsLibres_: set~int~
+        -slots_: vector~SlotObjeto~
         +createObject(obj, parent) GameObject*
         +deleteObject(obj) bool
         +reparent(obj, parent, preservarPose) bool
         +takeSubtree(obj) vector~GameObject~
         +restoreSubtree(objs, parent) GameObject*
         +resolver(handle) GameObject*
+        +contiene(handle) bool
+        +slotDe(obj) uint32_t
         +getObjectByID(id) GameObject*
         +cambiarId(obj, id) bool
     }

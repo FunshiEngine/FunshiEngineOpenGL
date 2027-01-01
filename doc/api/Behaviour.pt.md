@@ -505,7 +505,7 @@ Estado compartilhado da tela de carregamento entre scripts, `GameScene` e o loop
 | `const ScriptServices * tablaServicios()` | Retorna a tabela estática `ScriptServices` (versão 32) que o motor injeta nos scripts; quase todas as suas funções são envolvidas por `GuardiaHiloScript` e só atuam a partir da thread principal, enquanto as de tarefas podem ser chamadas a partir de qualquer thread. |
 | `void inyectarServiciosScript(AudioEngine * audio,SceneRegistry * escena,InputScripts * input,PhysicsEngine * fisica=nullptr,EditorController * editor=nullptr,EstadoInterfaces * interfaces=nullptr,SistemaParticulas * particulas=nullptr,bool (* fijarCamara)(void * contexto,GameObject * camara)=nullptr,void * contextoCamara=nullptr)` | Conecta os serviços de scripts aos subsistemas da cena (áudio, registro, entrada, física, editor, interfaces, partículas e callback de câmera). Ao desconectar com áudio, cena e entrada nulos, para os sons de scripts e remove os efeitos de tela; sem cena, descarta as requisições de objetos e a grade de navegação. |
 | `void inyectarEscenasScript(const ServiciosEscenasScript * servicios)` | Copia os callbacks de cenas que os serviços de scripts usarão; com `nullptr`, desconecta-os. |
-| `void procesarPeticionesObjetos()` | Aplica ao final do frame as requisições acumuladas pelos scripts: insere os objetos novos (registrando seu `RigidBody` na física), adiciona os componentes pendentes respeitando que haja um único collider e que o corpo exija collider, e destrói os objetos marcados. Sem editor ou cena, descarta todas as requisições. As inserções entram em modo lote: a vista plana da cena é reconstruída uma única vez, antes de aplicar componentes e remoções. |
+| `void procesarPeticionesObjetos()` | Aplica ao final do frame as requisições acumuladas pelos scripts: insere os objetos novos (registrando seu `RigidBody` na física), adiciona os componentes pendentes respeitando que haja um único collider e que o corpo exija collider, e destrói os objetos marcados. Sem editor ou cena, descarta todas as requisições. As inserções entram em modo lote: a vista plana da cena é reconstruída uma única vez, antes de aplicar componentes e remoções. Os pais, os objetos de destino e os objetos a destruir são resolvidos pelo seu `ObjetoHandle`: um pedido cujo objeto foi excluído antes não é aplicado, mesmo que outro objeto ocupe seu endereço. |
 | `void esperarGuardadosUsuarioPendientes()` | Bloqueia a thread chamadora até que o contador de salvamentos assíncronos em andamento chegue a 0; é usada ao parar o Play e antes de desligar o pool compartilhado. |
 | `bool cierreJuegoSolicitado()` | Retorna se um script solicitou o fechamento do jogo, sem consumir a solicitação. |
 | `bool consumirSolicitudCierreJuego()` | Retorna se havia uma solicitação de fechamento do jogo e a apaga na mesma operação atômica. |
@@ -654,11 +654,15 @@ Estado compartilhado da tela de carregamento entre scripts, `GameScene` e o loop
 
 #### `struct MotorScript::ScriptGameObjectDetalle::AltaPendiente`
 
-Objeto criado por um script que aguarda entrar na cena ao final do frame: possui o novo `GameObject` e guarda o pai sob o qual será inserido (raiz se for nulo).
+Objeto criado por um script que aguarda entrar na cena no final do quadro: possui o `GameObject` novo e guarda o `ObjetoHandle` do pai sob o qual será inserido, um objeto da cena ou uma entrada anterior da mesma fila; se o handle não resolver ao ser processado, entra na raiz.
 
 #### `struct MotorScript::ScriptGameObjectDetalle::ComponentePendiente`
 
-Componente adicionado por um script que aguarda ser aplicado ao final do frame: o `GameObject` de destino e o componente que possui até então.
+Componente adicionado por um script que aguarda ser aplicado no final do quadro: o `GameObject` de destino, seu `ObjetoHandle` e o componente que possui até então. Ao ser processado, só é aplicado se o handle ainda resolver para o mesmo objeto.
+
+#### `struct MotorScript::ScriptGameObjectDetalle::BajaPendiente`
+
+Objeto que um script marcou para destruir no final do quadro: seu endereço e seu `ObjetoHandle`. Ao ser processado, é excluído o objeto para o qual esse handle resolve, se ainda estiver na cena.
 
 #### `struct MotorScript::GuardiaHiloScript`
 
@@ -673,6 +677,8 @@ Wrapper de template para uma função das tabelas de scripts: seu `llamar` a inv
 | Função | Descrição |
 |---|---|
 | `const char * nombreDelObjeto(const void * objeto)` | Retorna o nome (`inputName`) do `GameObject` apontado, ou uma string vazia se o ponteiro for nulo. |
+| `inline ObjetoHandle handleDe(const GameObject * objeto)` | Retorna o `ObjetoHandle` do objeto, ou um handle inválido se for nulo. |
+| `inline bool mismoObjeto(GameObject * guardado,ObjetoHandle handle,const GameObject * objeto)` | Indica se o objeto vivo `objeto` coincide com o que um pedido guarda: mesmo endereço e mesmo handle. |
 | `int serviciosReproducirSonido(const char * ruta,float volumen,bool bucle)` | Reproduz o arquivo de áudio de `ruta`, resolvido em relação à raiz de assets do projeto se for relativo, com o volume e o loop indicados, e registra o handle entre os sons de scripts. Retorna o handle, ou -1 se não houver motor de áudio, se o caminho for nulo ou se não foi possível reproduzir. |
 | `int serviciosReproducirSonidoEn(const char * ruta,float x,float y,float z,float volumen,bool bucle)` | Reproduz o arquivo de áudio como som espacial na posição (x, y, z) do mundo e registra seu handle. Retorna o handle, ou -1 se não houver motor de áudio, se o caminho for nulo ou se não foi possível reproduzir. |
 | `int serviciosReproducirSonidoEnConAtenuacion(const char * ruta,float x,float y,float z,float volumen,bool bucle,float distMin,float rolloff,float distMax)` | Reproduz o arquivo de áudio como som espacial em (x, y, z) com atenuação configurada por distância mínima, fator de queda e distância máxima, e registra seu handle. Retorna o handle, ou -1 se não houver motor de áudio ou se o caminho for nulo. |
@@ -854,7 +860,7 @@ Wrapper de template para uma função das tabelas de scripts: seu `llamar` a inv
 
 | Função | Descrição |
 |---|---|
-| `bool estaEnBajasPendientes(const GameObject * objeto)` | Retorna `true` se o objeto estiver na lista de objetos marcados para destruir ao final do frame. |
+| `bool estaEnBajasPendientes(const GameObject * objeto)` | Retorna `true` se o objeto estiver na lista de objetos marcados para destruir ao final do frame. Compara endereço e handle. |
 
 ### [`Behaviour/ScriptGameObjectServiciosEscenas.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServiciosEscenas.cpp)
 
@@ -900,7 +906,7 @@ Estado compartilhado de um salvamento assíncrono na pasta do usuário: script d
 | Função | Descrição |
 |---|---|
 | `InterfaceComponent * componenteInterfaz(const void * interfaz)` | Reinterpreta o handle opaco de interface web como ponteiro para `InterfaceComponent`. |
-| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | Retorna `true` se o objeto estiver marcado para destruir ao final do frame. |
+| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | Retorna `true` se o objeto estiver marcado para destruir ao final do frame. Compara endereço e handle. |
 | `template<typename Extractor> decltype(extraer (* static_cast<GameObject * > (nullptr))) buscarInterfazPriorizandoActivo(const char * nombreObjeto,Extractor && extraer)` | Percorre a cena em pré-ordem buscando objetos com esse nome não marcados para destruição e aplica `extraer` a cada um; retorna o primeiro resultado não nulo de um objeto ativo na hierarquia ou, se não houver, o primeiro de um inativo. Retorna `nullptr` se não houver cena ou correspondências. |
 | `void sincronizarRigidBodiesSubarbol(GameObject * nodo)` | Percorre recursivamente o objeto e seus filhos comunicando a cada `RigidBody` se seu dono se encontra ativo na hierarquia. |
 | `GameObject * objetoCanvas(const void * interfaz)` | Reinterpreta o handle opaco de interface nativa como o `GameObject` que tem o `Canvas`. |

@@ -63,7 +63,10 @@ void SceneObjectTree::bindScene(SceneRegistry* value, EditorController* controll
                                              [&](const GameObject* p) { return coincide(p); }),
                               vec.end());
                 };
-                if (coincide(anclaSeleccion_)) anclaSeleccion_ = nullptr;
+                auto purgarHandles = [&](std::vector<ObjetoHandle>& vec) {
+                    vec.erase(std::remove(vec.begin(), vec.end(), event.object), vec.end());
+                };
+                if (anclaSeleccion_ == event.object) anclaSeleccion_ = ObjetoHandle{};
                 purgarVector(objetosAEliminar_);
                 if (coincide(objetoAReParentar)) objetoAReParentar = nullptr;
                 if (coincide(objetoPadreNuevo)) objetoPadreNuevo = nullptr;
@@ -72,7 +75,7 @@ void SceneObjectTree::bindScene(SceneRegistry* value, EditorController* controll
                 if (coincide(padreCreacionPendiente_))
                     padreCreacionPendiente_ = nullptr;
                 purgarVector(objetosADesanidar_);
-                purgarVector(objetosEnDialogoEliminar_);
+                purgarHandles(objetosEnDialogoEliminar_);
                 if (coincide(objetoEnDialogo)) {
                     objetoEnDialogo = nullptr;
                     if (dialogoActivo != DialogoTipo::Eliminar ||
@@ -80,7 +83,7 @@ void SceneObjectTree::bindScene(SceneRegistry* value, EditorController* controll
                         dialogoActivo = DialogoTipo::Ninguno;
                     }
                 }
-                purgarVector(objetosCopiados_);
+                purgarHandles(objetosCopiados_);
                 if (objetosCopiados_.empty()) cortePendiente = false;
                 purgarVector(objetosAPegar_);
                 if (coincide(padreDePegado)) {
@@ -161,7 +164,7 @@ void SceneObjectTree::resetState(bool limpiarNodosAbiertos) {
     renombrando = nullptr;
     objetoSeleccionPendiente = nullptr;
     objetoBajoMouseAlSoltar_ = nullptr;
-    anclaSeleccion_ = nullptr;
+    anclaSeleccion_ = ObjetoHandle{};
     seleccionConShiftPendiente_ = false;
     seleccionConCtrlPendiente_ = false;
     seleccionConAltPendiente_ = false;
@@ -234,14 +237,12 @@ void SceneObjectTree::draw() {
                             !seleccionConAltPendiente_);
                 if (alternarNoContinuo) {
                     editor->alternarSeleccion(objetoSeleccionPendiente);
-                    anclaSeleccion_ = objetoSeleccionPendiente;
+                    anclaSeleccion_ = objetoSeleccionPendiente->getHandle();
                 } else if (seleccionConShiftPendiente_ &&
                            !seleccionConCtrlPendiente_ &&
                            !seleccionConAltPendiente_) {
-                    GameObject* ancla =
-                        (anclaSeleccion_ && scene && scene->contains(anclaSeleccion_))
-                            ? anclaSeleccion_
-                            : editor->getSelectedObject();
+                    GameObject* ancla = scene ? scene->resolver(anclaSeleccion_) : nullptr;
+                    if (!ancla) ancla = editor->getSelectedObject();
                     auto rango = SeleccionMultiple::calcularRango(
                         ordenVisible_, ancla, objetoSeleccionPendiente);
                     if (!rango.empty()) {
@@ -249,10 +250,11 @@ void SceneObjectTree::draw() {
                     } else {
                         editor->agregarASeleccion(objetoSeleccionPendiente);
                     }
-                    if (!anclaSeleccion_) anclaSeleccion_ = objetoSeleccionPendiente;
+                    if (!anclaSeleccion_.valido())
+                        anclaSeleccion_ = objetoSeleccionPendiente->getHandle();
                 } else {
                     editor->selectObject(objetoSeleccionPendiente);
-                    anclaSeleccion_ = objetoSeleccionPendiente;
+                    anclaSeleccion_ = objetoSeleccionPendiente->getHandle();
                 }
             }
             objetoSeleccionPendiente = nullptr;
@@ -452,7 +454,7 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
     if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && editor) {
         if (!editor->estaSeleccionado(object)) {
             editor->selectObject(object);
-            anclaSeleccion_ = object;
+            anclaSeleccion_ = object->getHandle();
         }
     }
 
@@ -518,9 +520,9 @@ TreeIG::RowResult SceneObjectTree::drawRow(GameObject* object, bool wasOpen) {
             objetoEnDialogo = object;
             if (editor && editor->cantidadSeleccion() > 1 &&
                 editor->estaSeleccionado(object)) {
-                objetosEnDialogoEliminar_ = editor->seleccionSinDescendientes();
+                objetosEnDialogoEliminar_ = handlesDe(editor->seleccionSinDescendientes());
             } else {
-                objetosEnDialogoEliminar_ = {object};
+                objetosEnDialogoEliminar_ = {object->getHandle()};
             }
             dialogoRecienAbierto = true;
         }

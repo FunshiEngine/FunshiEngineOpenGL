@@ -46,7 +46,7 @@ void* g_contextoCamara = nullptr;
 ScriptAudioHandles g_sonidosScript;
 std::vector<AltaPendiente> altasPendientes_;
 std::vector<ComponentePendiente> componentesPendientes_;
-std::vector<GameObject*> bajasPendientes_;
+std::vector<BajaPendiente> bajasPendientes_;
 
 }  // namespace ScriptGameObjectDetalle
 using namespace ScriptGameObjectDetalle;

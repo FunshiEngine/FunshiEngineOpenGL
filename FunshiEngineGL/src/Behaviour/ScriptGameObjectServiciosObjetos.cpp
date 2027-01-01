@@ -64,17 +64,17 @@ void* serviciosCrearObjeto(const char* nombre, void* padre) {
                       unico.c_str());
     }
     GameObject* crudo = objeto.get();
-    altasPendientes_.push_back({std::move(objeto), padreObj});
+    altasPendientes_.push_back({std::move(objeto), handleDe(padreObj)});
     return crudo;
 }
 
 bool serviciosDestruirObjeto(void* objeto) {
     GameObject* o = static_cast<GameObject*>(objeto);
     if (!g_editor || !g_escena || !o || !g_escena->contains(o)) return false;
-    for (GameObject* marcado : bajasPendientes_) {
-        if (marcado == o) return true;
+    for (const BajaPendiente& marcado : bajasPendientes_) {
+        if (mismoObjeto(marcado.objeto, marcado.handle, o)) return true;
     }
-    bajasPendientes_.push_back(o);
+    bajasPendientes_.push_back({o, o->getHandle()});
     return true;
 }
 
@@ -93,7 +93,7 @@ void* serviciosClonarObjeto(const void* original, void* padre) {
     GameObject* crudo = nodos.front().first.get();
     for (auto& nodo : nodos)
         altasPendientes_.push_back(
-            {std::move(nodo.first), nodo.second});
+            {std::move(nodo.first), handleDe(nodo.second)});
     return crudo;
 }
 
@@ -103,7 +103,7 @@ bool encolarComponente(GameObject* o, std::unique_ptr<Component> componente) {
     if (!g_editor || !g_escena || !o || !g_escena->contains(o) ||
         !componente)
         return false;
-    componentesPendientes_.push_back({o, std::move(componente)});
+    componentesPendientes_.push_back({o, o->getHandle(), std::move(componente)});
     return true;
 }
 
@@ -111,7 +111,7 @@ bool encolarComponente(GameObject* o, std::unique_ptr<Component> componente) {
 // pedidos del mismo frame entrarian igual y el segundo se descartaria mudo.
 bool componentePendiente(GameObject* o, bool collider) {
     for (const ComponentePendiente& item : componentesPendientes_) {
-        if (item.objeto != o || !item.componente) continue;
+        if (!mismoObjeto(item.objeto, item.handle, o) || !item.componente) continue;
         if (collider && dynamic_cast<Collider*>(item.componente.get()))
             return true;
         if (!collider && dynamic_cast<RigidBody*>(item.componente.get()))
@@ -286,7 +286,7 @@ void* serviciosInstanciarPrefab(const char* nombre, void* padre) {
     if (nodos.empty()) return nullptr;
     GameObject* raiz = nodos.front().first.get();
     for (auto& nodo : nodos) {
-        altasPendientes_.push_back({std::move(nodo.first), nodo.second});
+        altasPendientes_.push_back({std::move(nodo.first), handleDe(nodo.second)});
     }
     return raiz;
 }

@@ -38,7 +38,7 @@
 | `bool llevarObjetoAEscena(GameObject * objeto)` | 次のシーンに移動させるためにオブジェクトをマークする。プレイ中でない場合、ルートである場合、またはシーンに属していない場合は `false` を返す。 |
 | `bool mantenerObjetoEntreEscenas(GameObject * objeto,bool mantener)` | シーン間で存続するオブジェクトのリストにオブジェクトを追加または削除する。削除する場合は一意の永続オブジェクトからも外す。プレイ中でない場合、ルートである場合、またはシーンに属していない場合は `false` を返す。 |
 | `bool mantenerObjetoUnicoEntreEscenas(GameObject * objeto,const std::string & clave,bool reemplazarCopiasPorNombre=false)` | 指定したキーでオブジェクトを一意の永続オブジェクトとして登録する。そのキーを持つ別の生存オブジェクトがすでにある場合は、このオブジェクトを非アクティブにして破棄を要求し、`false` を返す。プレイ中でない場合、キーが空の場合、またはオブジェクトが有効でない場合も `false` を返す。 |
-| `bool esObjetoPersistente(const GameObject * objeto) const` | play 中にオブジェクトがシーン間で永続するものとしてマークされているかどうかを示す。 |
+| `bool esObjetoPersistente(const GameObject * objeto) const` | play 中にオブジェクトがシーン間で永続とマークされているかどうかを示す。いずれかのマークがそのアドレスを保持し、その handle がまだそのアドレスに解決される場合である。受け取ったポインタは参照外しない。 |
 | `void pintarPanelSceneView()` | エディターのシーンパネルのウィンドウを、コントロールバー、レンダーのテクスチャ（または電話シミュレーターの枠）、統計オーバーレイとともに描画し、その矩形とマウスが上にあるかどうかを保存する。ゲームモードや GUI が非表示の場合は何も描画しない。 |
 | `void pintarViewportsGUI()` | カメラのプレビューごとに、上下反転したテクスチャを持つウィンドウを描画し、その上にファイルをドロップして対応するオブジェクトを作成できるようにする。 |
 | `void pintarInterfacesJuego()` | プレイ中に電話シミュレーターが有効な場合はその枠と、ゲームインターフェースの Web HUD を描画する。HUD は ImGui がマウスをキャプチャしていない場合に入力を受け取る。 |
@@ -167,9 +167,13 @@
 | `const std::vector<ScriptRuntime::ResultadoCarga> & resultadosCarga() const` | 各スクリプトのロード結果を返す。 |
 | `void descargarScripts()` | シーンのすべてのスクリプトをアンロードする。 |
 
+#### `struct GameScene::ObjetoRetenido`
+
+次のシーンへ持ち込む、またはシーン間で保持するためにフレームをまたいでマークされたオブジェクト。アドレスと `ObjetoHandle` を持つ。レジストリがその handle を同じアドレスに解決する間だけ有効である。
+
 #### `struct GameScene::PersistenteUnico`
 
-シーン間で永続する一意のオブジェクトの記録。キー、オブジェクト、元のシーンの id、元の id と名前、遷移先のシーンで同じ名前のコピーを削除すべきかどうかを持つ。
+シーン間で永続する一意のオブジェクトの記録。キー、オブジェクト、元のシーンの id、元の id と名前、遷移先のシーンで同じ名前のコピーを削除すべきかどうかを持つ。オブジェクトは `ObjetoHandle` とともに保存され、レジストリがその handle を同じアドレスに解決する間だけ有効である。
 
 ### [`Scenes/GameSceneEscenasJuego.cpp`](../../FunshiEngineGL/src/Scenes/GameSceneEscenasJuego.cpp)
 
@@ -183,6 +187,7 @@
 |---|---|
 | `bool archivosEscenaExisten(const CatalogoEscenasJuego::Escena & escena)` | シーンのインデックスファイルが存在するかどうかを示す。 |
 | `bool esDescendienteDeAlguno(const GameObject * candidato,const std::unordered_set<const GameObject * > & conjunto)` | オブジェクトのいずれかの祖先が集合に属しているかどうかを示す。 |
+| `bool esElMismo(GameObject * objeto,ObjetoHandle handle,const GameObject * vivo)` | 保存されたインスタンス(アドレスと handle)が生存中のオブジェクト `vivo` であるか、つまりアドレスと handle が同じかどうかを示す。 |
 | `void quitarRigidBodiesDeSubarbol(GameObject * raiz,PhysicsEngine * fisica)` | オブジェクトとそのすべての子孫の剛体を物理から取り除く。 |
 | `void refrescarRigidBodiesDeSubarbol(GameObject * raiz,EditorController * editor)` | オブジェクトとそのすべての子孫の剛体を物理に再登録する。 |
 | `bool subarbolContiene(const GameObject * raiz,const GameObject * buscado)` | `buscado` がサブツリーのルートまたはその子孫のいずれかであるかを示す。 |
@@ -1063,9 +1068,11 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | 関数 | 説明 |
 |---|---|
 | `void asegurarCamaraEdicion(DimensionProyecto dimension)` | 編集用カメラがまだ存在しなければ作成する。次元に応じた初期位置の `Transform` と `CameraComponent`（2D では正射影）を持つ `CamaraEdicion` という名前の `SimpleObject` で、シーンのレジストリには追加されない。 |
+| `void fijarCamaraSolicitada(GameObject * object)` | オブジェクトを `ObjetoHandle` とともに要求カメラとして保存する。`nullptr` で要求を取り消す。 |
+| `bool camaraSolicitadaVigente() const` | 要求カメラがあり、レジストリがその handle をまだ同じアドレスに解決するかどうかを示す。削除されたオブジェクトは、別のオブジェクトがそのアドレスを占めても無効になる。 |
 | `GestorCamarasEscena(SceneRegistry * registry,EditorController * editor)` | シーンレジストリとエディタのコントローラへのポインタを保存する。 |
 | `~GestorCamarasEscena()` | デフォルトのデストラクター。独自の編集用カメラを解放する。 |
-| `CameraComponent * getActiveCamera(DimensionProyecto dimension)` | ゲームのアクティブカメラを返す。要求されたカメラがまだシーンにあればそれを、なければ `CameraComponent` を持つ最初のものを返し、どれもなければエディターを通じて初期位置にカメラ（2D では正射影）を持つ `CamaraPrincipal` オブジェクトを作成する。レジストリも作成手段もない場合は `nullptr` を返す。 |
+| `CameraComponent * getActiveCamera(DimensionProyecto dimension)` | ゲームのアクティブカメラを返す。要求されたカメラがまだシーンにあればそれを、なければ `CameraComponent` を持つ最初のものを返し、どれもなければエディターを通じて初期位置にカメラ（2D では正射影）を持つ `CamaraPrincipal` オブジェクトを作成する。レジストリも作成手段もない場合は `nullptr` を返す。要求カメラは handle で検証される。 |
 | `GameObject * getActiveCameraObject() const` | `getActiveCamera` の最後の呼び出しで解決されたアクティブカメラのオブジェクトを返す。 |
 | `GameObject * getRequestedActiveCamera() const` | アクティブとして要求されたカメラのオブジェクトを返す。ない場合は `nullptr` を返す。 |
 | `void limpiarSiEsSolicitada(const GameObject * objeto)` | 要求されたカメラが `objeto` と一致する場合はそれを無効にする。 |
@@ -1208,14 +1215,15 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 
 #### `class SceneRegistry`
 
-シーンのすべての `GameObject` の所有者。それらを `std::unique_ptr` として保持し、階層を `ArbolEnlazado` で管理し、変更後にのみ再構築される前順の線形ビューと、ハンドル・id・ツリー内の位置・タグによるインデックスを持つ。削除で解放された id を再利用し、所有権のないポインタのみを公開する。
+シーンのすべての `GameObject` の所有者。それらを `std::unique_ptr` として保持し、階層を `ArbolEnlazado` で管理し、変更後にのみ再構築される前順の線形ビューと、ハンドル・id・ツリー内の位置・タグによるインデックスを持つ。削除で解放された id を再利用し、所有権のないポインタのみを公開する。登録された各オブジェクトに密なスロット(オブジェクトとその `ObjetoHandle` を保持するベクター内のインデックス)を割り当てる。スロットはオブジェクトがシーンから出ると解放され、次に登録されるオブジェクトが使う。handle は決して再利用されないため、スロットの世代として機能する。
 
 | 関数 | 説明 |
 |---|---|
 | `void createDefaultRoot()` | デフォルトのルートを作成する。id 0 で親を持たない `ObjetoEscena` をツリーのルートとし、そのインデックスを登録する。 |
 | `void refreshTransformOrigins(Position<GameObject * > * parent)` | ツリー内の `parent` の子を再帰的に走査し、各オブジェクトにその親エンティティを設定する。 |
-| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | オブジェクトを handle、位置、id によるインデックスに登録し、これまでに見た最大 id を更新し、構造リビジョンをインクリメントする。その id を登録済みの別のオブジェクトがすでに使っている場合は、id の重複があることを記録する（この印は `clear` と `replaceRoot` で消える）。 |
-| `void desregistrarIndicesObjeto(GameObject * obj)` | ハンドル、位置、id による各インデックスからオブジェクトを取り除き（id のエントリはそのオブジェクトを指している場合のみ）、構造リビジョンを増やす。 |
+| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | オブジェクトを位置と id のインデックスに登録し、handle とともにスロット(最後に解放されたもの、なければ末尾の新しいもの)を割り当て、確認済みの最大 id を更新し、構造リビジョンを増やす。その id を登録済みの別のオブジェクトがすでに使っている場合は、id の重複があることを記録する（この印は `clear` と `replaceRoot` で消える）。 |
+| `void desregistrarIndicesObjeto(GameObject * obj)` | オブジェクトを位置と id のインデックスから削除し(id のエントリはそれを指している場合のみ)、スロットを再利用のために解放し、構造リビジョンを増やす。 |
+| `void vaciarIndices()` | スロット、空きスロットのリスト、handle・位置・id・タグによるインデックスを空にする。 |
 | `void asegurarIndiceEtiquetas() const` | 構造リビジョンまたは `GameObject` のタグのグローバルリビジョンが変わった場合、タグによるオブジェクトのインデックスを再構築する。線形ビューが最新であればそれを走査し、そうでなければ所有するオブジェクトを走査する。 |
 | `SceneRegistry()` | コンストラクタ。デフォルトのルートを作成する。 |
 | `~SceneRegistry()` | 線形ビューを空にし、ツリーを削除し、インデックスをクリアし、所有するすべてのオブジェクトを破棄する。 |
@@ -1225,9 +1233,13 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | `void iniciarCargaLote()` | カウンターを増やしてバッチ読み込みモードに入る。このモードが有効な間、挿入によって線形ビューは再構築されない。 |
 | `void finalizarCargaLote()` | 一括読み込みのカウンターを減らし、0 になったら、古くなっていれば線形ビューを再構築する。 |
 | `GameObject * getRoot() const` | ツリーのルートオブジェクトを返す。ツリーが空の場合は `nullptr` を返す。 |
-| `bool contains(GameObject * object) const` | オブジェクトがシーンツリーに登録されているかどうかを示す。 |
-| `GameObject * resolver(ObjetoHandle handle) const` | 有効な handle に関連付けられたオブジェクトを返す。handle が無効な場合や登録されていない場合は `nullptr` を返す。 |
+| `bool contains(GameObject * object) const` | そのアドレスにオブジェクトが登録されているかどうかを示す。削除されたオブジェクトのアドレスを占める新しいオブジェクトも通過するため、フレームをまたいでポインタを保持するコードは `contiene` または `resolver` で handle により検証する。 |
+| `GameObject * resolver(ObjetoHandle handle) const` | その handle で登録されたオブジェクトを O(1) で返す。スロットを探して保存された handle と比較する。handle が無効な場合や登録されていない場合は `nullptr` を返す。 |
 | `bool contiene(ObjetoHandle handle) const` | ハンドルが登録済みのオブジェクトに対応するかどうかを示す。 |
+| `std::uint32_t slotDe(const GameObject * object) const` | オブジェクトのスロットを [0, `capacidadSlots()`) の範囲で返す。null または未登録の場合は `kSinSlot` を返す。 |
+| `GameObject * objetoEnSlot(std::uint32_t slot) const` | スロットを占めるオブジェクトを返す。空きまたは範囲外の場合は `nullptr` を返す。 |
+| `ObjetoHandle handleEnSlot(std::uint32_t slot) const` | スロットを占めるオブジェクトの handle を返す。空きまたは範囲外の場合は無効な handle を返す。 |
+| `std::size_t capacidadSlots() const` | 使用中と空きを含むスロット数を返す。任意のスロットの上限に 1 を加えた値で、オブジェクトごとの並列構造のサイズ決めに使う。 |
 | `GameObject * createObject(std::unique_ptr<GameObject> object,GameObject * parent=nullptr)` | オブジェクトの所有権を取得し、`parent`（またはルート）の子として挿入する。ツリーが空の場合はルートにする。オブジェクトの id が 0 の場合は空いている id を割り当て、そうでなければその id を空き id から取り除く。非所有ポインターを返し、オブジェクトが null の場合や親が登録されていない場合は `nullptr` を返す。 |
 | `int siguienteIdDisponible() const` | 解放された最小の id を確保せずに返し、ない場合はこれまでに見た最大値以降で未使用の次の id（最小 1）を返す。 |
 | `int reservarSiguienteId()` | 解放された最小の id を取得して返し、ない場合は次に利用可能な id を返して、これまでに見た最大 id を更新する。 |
@@ -1236,12 +1248,16 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | `bool deleteObject(GameObject * object)` | オブジェクトとそのサブツリー全体を削除し、その id を解放する。ルートの場合はシーンを空にする。オブジェクトが登録されていない場合は `false` を返す。 |
 | `bool deleteObjectByID(int id)` | 指定した id のオブジェクトとそのサブツリーを削除する。存在しない場合は `false` を返す。 |
 | `bool reparent(GameObject * object,GameObject * parent,bool preservarPoseMundial=true)` | オブジェクトを `parent` の子になるよう移動する。デフォルトではワールド上のポーズを保つようローカル変換を書き換える。オブジェクトを移動した場合は構造リビジョンを増やし、タグ別のインデックスが新しい前順に従うようにする。いずれかが登録されていない場合、同じオブジェクトである場合、オブジェクトがルートである場合、または `parent` がオブジェクトの子孫である場合は `false` を返す。 |
-| `void clear()` | シーンを空にする。ツリー、ビュー、インデックス、解放済み id、すべてのオブジェクトを削除し、新しいデフォルトのルートを作成する。 |
+| `void clear()` | シーンを空にする。ツリー、ビュー、インデックス、解放済み id、すべてのオブジェクトを削除し、新しいデフォルトのルートを作成する。スロットは新しいルートから振り直される。 |
 | `GameObject * getObjectByID(int id) const` | id によるインデックスを使って指定した id のオブジェクトを返し、見つからなければ所有するオブジェクトを走査する。存在しない場合は `nullptr` を返す。 |
 | `bool indicePorIdCoincideConVista() const` | 線形ビューが最新で、どの id も重複していない場合に `true` を返す。そのとき `getObjectByID` が返すオブジェクトは、その id を持つビュー内の最初のオブジェクトか、ビューに含まれないルートである。 |
 | `const std::vector<GameObject * > & obtenerObjetosPorEtiqueta(const std::string & etiqueta) const` | 指定したタグを持つオブジェクトのリストを返す。構造またはいずれかのタグが変わった場合にのみタグ別のインデックスを再構築する。一致するものがない場合は空のリストを返す。 |
-| `std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject * object)` | オブジェクトとそのサブツリーをツリーから切り離し、インデックスから削除し、その id を解放して、それらの `std::unique_ptr` を先行順（親が子より先）で返す。オブジェクトが null の場合、ルートである場合、または登録されていない場合は空のベクターを返す。 |
-| `GameObject * restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,GameObject * parent)` | `takeSubtree` で取り出したオブジェクトを `parent`（またはルート）の下に再挿入する。バッチ内部の親子関係を保持し、すでに使用中の id は再割り当てする。最初に復元したオブジェクトを返し、バッチが空の場合や親が登録されていない場合は `nullptr` を返す。 |
+| `std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject * object)` | オブジェクトとそのサブツリーをツリーから切り離し、インデックスから削除し、その id を解放して、それらの `std::unique_ptr` を先行順（親が子より先）で返す。オブジェクトが null の場合、ルートである場合、または登録されていない場合は空のベクターを返す。取り出されたオブジェクトは handle を保持し、そのスロットは空きになる。 |
+| `GameObject * restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,GameObject * parent)` | `takeSubtree` で取り出したオブジェクトを `parent`（またはルート）の下に再挿入する。バッチ内部の親子関係を保持し、すでに使用中の id は再割り当てする。最初に復元したオブジェクトを返し、バッチが空の場合や親が登録されていない場合は `nullptr` を返す。復元された各オブジェクトは handle を保持し、空きスロットまたは新しいスロットを使う。 |
+
+#### `struct SceneRegistry::SlotObjeto`
+
+レジストリの密なスロット。そこを占める `GameObject` とその `ObjetoHandle` を持つ。空きスロットはオブジェクトが null で handle が無効である。
 
 ### [`Scenes/Registro/SiembraEscena.h`](../../FunshiEngineGL/src/Scenes/Registro/SiembraEscena.h)
 
