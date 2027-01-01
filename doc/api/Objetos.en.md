@@ -598,13 +598,22 @@ Skeletal animation component: plays the clips of the `DatosEsqueleto` of the sib
 | `bool tienePoseValida() const` | Returns `true` if there are already evaluated bone matrices. |
 | `bool obtenerMatrizHueso(const std::string & nombreHueso,glm::mat4 & outMatrizModelo) const` | Writes into `outMatrizModelo` the global transform (model space, without offset matrix) of the given bone in the last evaluation. Returns `false` if the name is empty, does not exist or there is no pose yet. |
 | `void marcarDibujado() const` | Marks that the animated mesh was drawn in this frame, so that the next update considers it visible. |
-| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | Advances the state machine and the clip time (with looping or clip end), evaluates the pose with `EvaluadorEsqueleto`, blending with the previous clip if there is a transition, and generates the full matrices and the camera matrices with the hidden bones and their descendants collapsed onto their pivot. |
+| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | Advances the state machine and the clip time (with looping or clip end), evaluates the pose with `EvaluadorEsqueleto`, blending with the previous clip if there is a transition, and generates the full matrices and the camera matrices with the hidden bones and their descendants collapsed onto their pivot. It does not keep data derived from the skeleton between calls. |
+| `void evaluar(const std::shared_ptr<const DatosEsqueleto> & esqueleto,float deltaTime)` | Same as the reference version, but keeps between calls the data derived from the skeleton (channel of each node per clip, key order, root node, clip index, bone map and hidden bone mask) while the same object is evaluated, which must not be modified meanwhile. With another skeleton, or if the previous one was destroyed, it computes them again; with a null pointer it does nothing. |
 | `void onLoaded(GameObject & owner) override` | When the scene loads, reloads the state graph if a path is configured. |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | Gets the mesh of the owner's `Model` and, if it has skinning, asks `RitmoFueraDeCamara` for the time to evaluate according to whether it was drawn and the quality configuration; if applicable, calls `evaluar`. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | Gets the mesh of the owner's `Model` and, if it has skinning, asks `RitmoFueraDeCamara` for the time to evaluate according to whether it was drawn and the quality configuration; if applicable, calls `evaluar`. It passes it the mesh's shared skeleton, so the derived data is kept between frames. |
 | `void serializeComponent(std::ostream * file) override` | Writes in binary the component marker, speed, blend duration, loop, playback, active clip, relative graph path, the root motion and shadow options and the list of hidden bones. |
 | `void deserializeComponent(std::istream * file) override` | Reads the component data if it recognizes any of its format markers (`V1`, `V2` or `V3`); otherwise, rewinds the stream and leaves the default values. Limits overly long strings by skipping them, and when finished resets the time. |
 | `int resolverIndiceClip(const DatosEsqueleto & esqueleto,const std::string & nombre) const` | Returns the index of the clip with that name in the skeleton, 0 if the name is empty or not found, and -1 if the skeleton has no clips. |
 | `void aplicarEstadoActual(float blendOverride=-1.0f)` | Applies the machine's current state: assigns its speed and plays its clip with its loop, using `blendOverride` as the blend duration if it is not negative or the state's otherwise. |
+| `int indiceClipCacheado(const DatosEsqueleto & esqueleto,const std::string & nombre,IndiceClipCacheado & cache) const` | Returns the index of the clip with that name using `cache` if it holds the same name; otherwise it resolves it with `resolverIndiceClip` and stores it. |
+| `void evaluarEsqueleto(const DatosEsqueleto & esqueleto,float deltaTime,bool conservar)` | Advances the state machine and the clip time, evaluates the pose and applies the hidden bone mask. With `conservar` it uses and completes the data derived from the kept skeleton; without it, it computes them on every call. |
+| `void calcularMascaraOcultos(const DatosEsqueleto & esqueleto)` | Marks in the hidden node mask the nodes whose name is in the hidden bone list and their descendants. |
+| `void olvidarEsqueleto()` | Discards the kept skeleton and its derived data: evaluator cache, clip indices, bone map and mask. |
+
+#### `struct AnimadorEsqueletico::IndiceClipCacheado`
+
+Clip index resolved for a name on the kept skeleton, with the name and whether it is valid.
 
 ### [`Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp)
 

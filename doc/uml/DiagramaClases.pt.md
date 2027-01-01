@@ -847,8 +847,11 @@ classDiagram
     class MaquinaEstadosAnimacion {
         -grafo_: const GrafoAnimacion*
         -estadoActualId_: int
+        -valores_: vector~ValoresParametro~
+        -condiciones_: vector~CondicionResuelta~
         +reiniciarConGrafo(grafo)
         +evaluarTransiciones(clipFinalizado, blendOut) bool
+        +invalidarIndices()
     }
     class DatosEsqueleto {
         <<struct>>
@@ -888,6 +891,8 @@ classDiagram
     }
     class EvaluadorEsqueleto {
         <<static>>
+        +evaluarPose(..., memoria, cache)
+        +evaluarPoseConBlend(..., memoria, cache)
     }
 
     GrafoAnimacion *-- ParametroAnimacion

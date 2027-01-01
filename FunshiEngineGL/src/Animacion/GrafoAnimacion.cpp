@@ -9,6 +9,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 
 #include <nlohmann/json.hpp>
 
@@ -346,18 +347,30 @@ bool guardarGrafoAnimacionAJson(const std::string& rutaAbsoluta,
 
 void MaquinaEstadosAnimacion::reiniciarConGrafo(const GrafoAnimacion* grafo) {
     grafo_ = grafo;
-    bools_.clear();
-    ints_.clear();
-    floats_.clear();
-    triggers_.clear();
+    indiceValores_.clear();
+    valores_.clear();
+    indicesValidos_ = false;
     estadoActualId_ = 0;
     if (!grafo_) return;
     for (const auto& p : grafo_->parametros) {
+        ValoresParametro& v = valores_[static_cast<std::size_t>(indiceValores(p.nombre))];
         switch (p.tipo) {
-            case TipoParametroAnimacion::Bool: bools_[p.nombre] = p.valorBool; break;
-            case TipoParametroAnimacion::Int: ints_[p.nombre] = p.valorInt; break;
-            case TipoParametroAnimacion::Float: floats_[p.nombre] = p.valorFloat; break;
-            case TipoParametroAnimacion::Trigger: triggers_[p.nombre] = false; break;
+            case TipoParametroAnimacion::Bool:
+                v.tieneBool = true;
+                v.valorBool = p.valorBool;
+                break;
+            case TipoParametroAnimacion::Int:
+                v.tieneInt = true;
+                v.valorInt = p.valorInt;
+                break;
+            case TipoParametroAnimacion::Float:
+                v.tieneFloat = true;
+                v.valorFloat = p.valorFloat;
+                break;
+            case TipoParametroAnimacion::Trigger:
+                v.tieneTrigger = true;
+                v.valorTrigger = false;
+                break;
         }
     }
     if (const EstadoAnimacion* ini = grafo_->estadoInicial()) {
@@ -367,6 +380,7 @@ void MaquinaEstadosAnimacion::reiniciarConGrafo(const GrafoAnimacion* grafo) {
 
 void MaquinaEstadosAnimacion::actualizarReferenciaGrafo(const GrafoAnimacion* grafo) {
     grafo_ = grafo;
+    indicesValidos_ = false;
     if (!grafo_) {
         estadoActualId_ = 0;
         return;
@@ -380,39 +394,118 @@ void MaquinaEstadosAnimacion::actualizarReferenciaGrafo(const GrafoAnimacion* gr
     }
 }
 
+// Indice en valores_ de los valores del nombre, creandolos (todos ausentes)
+// si todavia no existen.
+int MaquinaEstadosAnimacion::indiceValores(const std::string& nombre) {
+    const auto it = indiceValores_.find(nombre);
+    if (it != indiceValores_.end()) return it->second;
+    const int indice = static_cast<int>(valores_.size());
+    valores_.emplace_back();
+    indiceValores_.emplace(nombre, indice);
+    return indice;
+}
+
+const MaquinaEstadosAnimacion::ValoresParametro* MaquinaEstadosAnimacion::buscarValores(
+    const std::string& nombre) const {
+    const auto it = indiceValores_.find(nombre);
+    return it != indiceValores_.end() ? &valores_[static_cast<std::size_t>(it->second)]
+                                      : nullptr;
+}
+
+// Indice del primer parametro declarado con ese nombre, o -1.
+int MaquinaEstadosAnimacion::indiceParametro(const std::string& nombre) const {
+    const ParametroAnimacion* p = grafo_ ? grafo_->buscarParametro(nombre) : nullptr;
+    return p ? static_cast<int>(p - grafo_->parametros.data()) : -1;
+}
+
+// Resuelve una condicion por nombre sin crear valores.
+MaquinaEstadosAnimacion::CondicionResuelta MaquinaEstadosAnimacion::resolverCondicion(
+    const CondicionTransicionAnim& cond) const {
+    CondicionResuelta r;
+    const auto it = indiceValores_.find(cond.parametro);
+    if (it != indiceValores_.end()) r.valores = it->second;
+    r.parametro = indiceParametro(cond.parametro);
+    return r;
+}
+
+// Resuelve parametros y transiciones del grafo si los indices no son validos
+// o si cambio la cantidad de parametros o transiciones.
+void MaquinaEstadosAnimacion::asegurarIndices() {
+    if (indicesValidos_ && parametrosResueltos_ == grafo_->parametros.size() &&
+        transicionesResueltas_ == grafo_->transiciones.size())
+        return;
+    condiciones_.clear();
+    primeraCondicion_.clear();
+    transicionesPorOrigen_.clear();
+    const auto& transiciones = grafo_->transiciones;
+    for (std::size_t t = 0; t < transiciones.size(); ++t) {
+        primeraCondicion_.push_back(condiciones_.size());
+        for (const auto& c : transiciones[t].condiciones) {
+            CondicionResuelta r;
+            r.valores = indiceValores(c.parametro);
+            r.parametro = indiceParametro(c.parametro);
+            condiciones_.push_back(r);
+        }
+        transicionesPorOrigen_.emplace_back(transiciones[t].desdeId, static_cast<int>(t));
+    }
+    primeraCondicion_.push_back(condiciones_.size());
+    std::sort(transicionesPorOrigen_.begin(), transicionesPorOrigen_.end());
+    parametrosResueltos_ = grafo_->parametros.size();
+    transicionesResueltas_ = transiciones.size();
+    indicesValidos_ = true;
+}
+
+// Las condiciones resueltas de la transicion siguen correspondiendo a la
+// cantidad de condiciones que tiene ahora.
+bool MaquinaEstadosAnimacion::condicionesResueltas(std::size_t transicion) const {
+    return primeraCondicion_[transicion + 1] - primeraCondicion_[transicion] ==
+           grafo_->transiciones[transicion].condiciones.size();
+}
+
 void MaquinaEstadosAnimacion::setBool(const std::string& nombre, bool valor) {
-    bools_[nombre] = valor;
+    ValoresParametro& v = valores_[static_cast<std::size_t>(indiceValores(nombre))];
+    v.tieneBool = true;
+    v.valorBool = valor;
 }
 
 void MaquinaEstadosAnimacion::setInt(const std::string& nombre, int valor) {
-    ints_[nombre] = valor;
+    ValoresParametro& v = valores_[static_cast<std::size_t>(indiceValores(nombre))];
+    v.tieneInt = true;
+    v.valorInt = valor;
 }
 
 void MaquinaEstadosAnimacion::setFloat(const std::string& nombre, float valor) {
-    if (std::isfinite(valor)) floats_[nombre] = valor;
+    if (!std::isfinite(valor)) return;
+    ValoresParametro& v = valores_[static_cast<std::size_t>(indiceValores(nombre))];
+    v.tieneFloat = true;
+    v.valorFloat = valor;
 }
 
 void MaquinaEstadosAnimacion::dispararTrigger(const std::string& nombre) {
-    triggers_[nombre] = true;
+    ValoresParametro& v = valores_[static_cast<std::size_t>(indiceValores(nombre))];
+    v.tieneTrigger = true;
+    v.valorTrigger = true;
 }
 
 void MaquinaEstadosAnimacion::limpiarTriggers() {
-    for (auto& kv : triggers_) kv.second = false;
+    for (ValoresParametro& v : valores_) {
+        if (v.tieneTrigger) v.valorTrigger = false;
+    }
 }
 
 bool MaquinaEstadosAnimacion::getBool(const std::string& nombre, bool defecto) const {
-    auto it = bools_.find(nombre);
-    return it != bools_.end() ? it->second : defecto;
+    const ValoresParametro* v = buscarValores(nombre);
+    return v && v->tieneBool ? v->valorBool : defecto;
 }
 
 int MaquinaEstadosAnimacion::getInt(const std::string& nombre, int defecto) const {
-    auto it = ints_.find(nombre);
-    return it != ints_.end() ? it->second : defecto;
+    const ValoresParametro* v = buscarValores(nombre);
+    return v && v->tieneInt ? v->valorInt : defecto;
 }
 
 float MaquinaEstadosAnimacion::getFloat(const std::string& nombre, float defecto) const {
-    auto it = floats_.find(nombre);
-    return it != floats_.end() ? it->second : defecto;
+    const ValoresParametro* v = buscarValores(nombre);
+    return v && v->tieneFloat ? v->valorFloat : defecto;
 }
 
 const EstadoAnimacion* MaquinaEstadosAnimacion::estadoActual() const noexcept {
@@ -439,86 +532,106 @@ bool MaquinaEstadosAnimacion::forzarEstadoPorNombre(const std::string& nombre) {
     return true;
 }
 
-bool MaquinaEstadosAnimacion::cumpleCondicion(const CondicionTransicionAnim& cond) const {
+bool MaquinaEstadosAnimacion::cumpleCondicion(const CondicionTransicionAnim& cond,
+                                              const CondicionResuelta& resuelta) const {
     if (!grafo_) return false;
-    const ParametroAnimacion* param = grafo_->buscarParametro(cond.parametro);
+    const ParametroAnimacion* param =
+        resuelta.parametro >= 0
+            ? &grafo_->parametros[static_cast<std::size_t>(resuelta.parametro)]
+            : nullptr;
+    const ValoresParametro* v =
+        resuelta.valores >= 0 ? &valores_[static_cast<std::size_t>(resuelta.valores)]
+                              : nullptr;
     const TipoParametroAnimacion tipo =
         param ? param->tipo : TipoParametroAnimacion::Bool;
+    // Valor vivo de cada tipo o, si no hay, el inicial del parametro declarado.
+    const bool valorBool =
+        v && v->tieneBool ? v->valorBool : (param ? param->valorBool : false);
+    const int valorInt = v && v->tieneInt ? v->valorInt : (param ? param->valorInt : 0);
+    const float valorFloat =
+        v && v->tieneFloat ? v->valorFloat : (param ? param->valorFloat : 0.0f);
 
     switch (cond.operador) {
         case OperadorCondicionAnim::EsTrue:
-            return getBool(cond.parametro, param ? param->valorBool : false);
+            return valorBool;
         case OperadorCondicionAnim::EsFalse:
-            return !getBool(cond.parametro, param ? param->valorBool : false);
-        case OperadorCondicionAnim::Disparado: {
-            auto it = triggers_.find(cond.parametro);
-            return it != triggers_.end() && it->second;
-        }
+            return !valorBool;
+        case OperadorCondicionAnim::Disparado:
+            return v && v->tieneTrigger && v->valorTrigger;
         case OperadorCondicionAnim::Igual:
-            if (tipo == TipoParametroAnimacion::Int)
-                return getInt(cond.parametro, param ? param->valorInt : 0) == cond.umbralInt;
-            if (tipo == TipoParametroAnimacion::Bool)
-                return getBool(cond.parametro, param ? param->valorBool : false) == (cond.umbralInt != 0);
-            return std::fabs(getFloat(cond.parametro, param ? param->valorFloat : 0.0f) - cond.umbralFloat) <= 1e-4f;
+            if (tipo == TipoParametroAnimacion::Int) return valorInt == cond.umbralInt;
+            if (tipo == TipoParametroAnimacion::Bool) return valorBool == (cond.umbralInt != 0);
+            return std::fabs(valorFloat - cond.umbralFloat) <= 1e-4f;
         case OperadorCondicionAnim::Distinto:
-            if (tipo == TipoParametroAnimacion::Int)
-                return getInt(cond.parametro, param ? param->valorInt : 0) != cond.umbralInt;
-            if (tipo == TipoParametroAnimacion::Bool)
-                return getBool(cond.parametro, param ? param->valorBool : false) != (cond.umbralInt != 0);
-            return std::fabs(getFloat(cond.parametro, param ? param->valorFloat : 0.0f) - cond.umbralFloat) > 1e-4f;
+            if (tipo == TipoParametroAnimacion::Int) return valorInt != cond.umbralInt;
+            if (tipo == TipoParametroAnimacion::Bool) return valorBool != (cond.umbralInt != 0);
+            return std::fabs(valorFloat - cond.umbralFloat) > 1e-4f;
         case OperadorCondicionAnim::Mayor:
-            if (tipo == TipoParametroAnimacion::Int)
-                return getInt(cond.parametro, param ? param->valorInt : 0) > cond.umbralInt;
-            return getFloat(cond.parametro, param ? param->valorFloat : 0.0f) > cond.umbralFloat;
+            if (tipo == TipoParametroAnimacion::Int) return valorInt > cond.umbralInt;
+            return valorFloat > cond.umbralFloat;
         case OperadorCondicionAnim::MayorIgual:
-            if (tipo == TipoParametroAnimacion::Int)
-                return getInt(cond.parametro, param ? param->valorInt : 0) >= cond.umbralInt;
-            return getFloat(cond.parametro, param ? param->valorFloat : 0.0f) >= cond.umbralFloat;
+            if (tipo == TipoParametroAnimacion::Int) return valorInt >= cond.umbralInt;
+            return valorFloat >= cond.umbralFloat;
         case OperadorCondicionAnim::Menor:
-            if (tipo == TipoParametroAnimacion::Int)
-                return getInt(cond.parametro, param ? param->valorInt : 0) < cond.umbralInt;
-            return getFloat(cond.parametro, param ? param->valorFloat : 0.0f) < cond.umbralFloat;
+            if (tipo == TipoParametroAnimacion::Int) return valorInt < cond.umbralInt;
+            return valorFloat < cond.umbralFloat;
         case OperadorCondicionAnim::MenorIgual:
-            if (tipo == TipoParametroAnimacion::Int)
-                return getInt(cond.parametro, param ? param->valorInt : 0) <= cond.umbralInt;
-            return getFloat(cond.parametro, param ? param->valorFloat : 0.0f) <= cond.umbralFloat;
+            if (tipo == TipoParametroAnimacion::Int) return valorInt <= cond.umbralInt;
+            return valorFloat <= cond.umbralFloat;
     }
     return false;
 }
 
-void MaquinaEstadosAnimacion::consumirTriggersDe(const TransicionAnimacion& tr) {
-    for (const auto& c : tr.condiciones) {
-        if (c.operador == OperadorCondicionAnim::Disparado) {
-            triggers_[c.parametro] = false;
-        }
+void MaquinaEstadosAnimacion::consumirTriggersDe(std::size_t transicion) {
+    const auto& condiciones = grafo_->transiciones[transicion].condiciones;
+    const bool resueltas = condicionesResueltas(transicion);
+    for (std::size_t i = 0; i < condiciones.size(); ++i) {
+        if (condiciones[i].operador != OperadorCondicionAnim::Disparado) continue;
+        const int indice = resueltas ? condiciones_[primeraCondicion_[transicion] + i].valores
+                                     : indiceValores(condiciones[i].parametro);
+        ValoresParametro& v = valores_[static_cast<std::size_t>(indice)];
+        v.tieneTrigger = true;
+        v.valorTrigger = false;
     }
 }
 
 bool MaquinaEstadosAnimacion::evaluarTransiciones(bool clipFinalizado, float* blendOut) {
     if (!grafo_ || estadoActualId_ <= 0) return false;
+    asegurarIndices();
 
-    auto probar = [&](const TransicionAnimacion& tr) -> bool {
+    auto probar = [&](std::size_t t) -> bool {
+        const TransicionAnimacion& tr = grafo_->transiciones[t];
         if (tr.haciaId <= 0 || !grafo_->buscarEstado(tr.haciaId)) return false;
         if (tr.desdeId == kIdCualquierEstado && tr.haciaId == estadoActualId_) return false;
         if (tr.esperarFinClip && !clipFinalizado) return false;
         // Una transicion sin condiciones solo dispara si esperarFinClip=true y el clip termino.
         if (tr.condiciones.empty() && !tr.esperarFinClip) return false;
-        for (const auto& c : tr.condiciones) {
-            if (!cumpleCondicion(c)) return false;
+        const bool resueltas = condicionesResueltas(t);
+        for (std::size_t i = 0; i < tr.condiciones.size(); ++i) {
+            const CondicionResuelta r = resueltas ? condiciones_[primeraCondicion_[t] + i]
+                                                  : resolverCondicion(tr.condiciones[i]);
+            if (!cumpleCondicion(tr.condiciones[i], r)) return false;
         }
-        consumirTriggersDe(tr);
+        consumirTriggersDe(t);
         estadoActualId_ = tr.haciaId;
         if (blendOut) *blendOut = tr.duracionBlend;
         return true;
     };
+    // Transiciones de un origen en orden del grafo. Se vuelve a comprobar el
+    // origen por si el grafo cambio sin invalidar los indices.
+    auto probarDesde = [&](int origen) -> bool {
+        const auto desde = std::lower_bound(
+            transicionesPorOrigen_.begin(), transicionesPorOrigen_.end(),
+            std::make_pair(origen, std::numeric_limits<int>::min()));
+        for (auto it = desde; it != transicionesPorOrigen_.end() && it->first == origen; ++it) {
+            const std::size_t t = static_cast<std::size_t>(it->second);
+            if (grafo_->transiciones[t].desdeId == origen && probar(t)) return true;
+        }
+        return false;
+    };
 
     // Prioridad 1: transiciones especificas desde el estado actual.
-    for (const auto& tr : grafo_->transiciones) {
-        if (tr.desdeId == estadoActualId_ && probar(tr)) return true;
-    }
+    if (probarDesde(estadoActualId_)) return true;
     // Prioridad 2: transiciones desde "Cualquier Estado" (Any State).
-    for (const auto& tr : grafo_->transiciones) {
-        if (tr.desdeId == kIdCualquierEstado && probar(tr)) return true;
-    }
-    return false;
+    return probarDesde(kIdCualquierEstado);
 }

@@ -598,13 +598,22 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | `bool tienePoseValida() const` | 評価済みのボーン行列がすでにある場合は `true` を返す。 |
 | `bool obtenerMatrizHueso(const std::string & nombreHueso,glm::mat4 & outMatrizModelo) const` | 直近の評価における指定したボーンのグローバル変換（モデル空間、オフセット行列なし）を `outMatrizModelo` に書き込む。名前が空の場合、存在しない場合、またはまだポーズがない場合は `false` を返す。 |
 | `void marcarDibujado() const` | アニメーションするメッシュがこのフレームで描画されたことをマークし、次の更新で可視とみなされるようにする。 |
-| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | ステートマシンとクリップの時間（ループまたはクリップ終了）を進め、`EvaluadorEsqueleto` で姿勢を評価し（遷移がある場合は前のクリップとブレンドする）、完全な行列と、非表示のボーンとその子孫をピボットに縮退させたカメラ用の行列を生成する。 |
+| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | ステートマシンとクリップの時間（ループまたはクリップ終了）を進め、`EvaluadorEsqueleto` で姿勢を評価し（遷移がある場合は前のクリップとブレンドする）、完全な行列と、非表示のボーンとその子孫をピボットに縮退させたカメラ用の行列を生成する。スケルトンから導かれるデータを呼び出し間で保持しない。 |
+| `void evaluar(const std::shared_ptr<const DatosEsqueleto> & esqueleto,float deltaTime)` | 参照版と同じだが、同じオブジェクトを評価している間は、スケルトンから導かれるデータ（クリップごとの各ノードのチャンネル、キーの整列、ルートノード、クリップのインデックス、ボーンのマップ、非表示ボーンのマスク）を呼び出し間で保持する。その間スケルトンを変更してはならない。別のスケルトンの場合や前のスケルトンが破棄された場合は計算し直す。ヌルポインタの場合は何もしない。 |
 | `void onLoaded(GameObject & owner) override` | シーンの読み込み時に、パスが設定されていればステートグラフを再読み込みする。 |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | 所有者の `Model` のメッシュを取得し、スキニングを持つ場合は、描画されたかどうかと品質設定に応じて評価する時間を `RitmoFueraDeCamara` に問い合わせる。必要であれば `evaluar` を呼び出す。 |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | 所有者の `Model` のメッシュを取得し、スキニングを持つ場合は、描画されたかどうかと品質設定に応じて評価する時間を `RitmoFueraDeCamara` に問い合わせる。必要であれば `evaluar` を呼び出す。メッシュの共有スケルトンを渡すため、導かれるデータはフレーム間で保持される。 |
 | `void serializeComponent(std::ostream * file) override` | コンポーネントのマーカー、速度、ブレンド時間、ループ、再生、アクティブなクリップ、グラフの相対パス、root motion とシャドウのオプション、および非表示ボーンのリストをバイナリで書き込む。 |
 | `void deserializeComponent(std::istream * file) override` | 形式マーカー（`V1`、`V2` または `V3`）のいずれかを認識した場合はコンポーネントのデータを読み込み、そうでなければストリームを巻き戻してデフォルト値のままにする。長すぎる文字列はスキップして制限し、終了時に時間をリセットする。 |
 | `int resolverIndiceClip(const DatosEsqueleto & esqueleto,const std::string & nombre) const` | スケルトン内でその名前を持つクリップのインデックスを返す。名前が空または見つからない場合は 0、スケルトンにクリップがない場合は -1 を返す。 |
 | `void aplicarEstadoActual(float blendOverride=-1.0f)` | マシンの現在の状態を適用する。その速度を割り当て、そのループでクリップを再生する。ブレンド時間には、`blendOverride` が負でなければそれを、そうでなければ状態のブレンド時間を使用する。 |
+| `int indiceClipCacheado(const DatosEsqueleto & esqueleto,const std::string & nombre,IndiceClipCacheado & cache) const` | `cache` が同じ名前を保持していればそこからその名前のクリップのインデックスを返す。そうでなければ `resolverIndiceClip` で解決して保存する。 |
+| `void evaluarEsqueleto(const DatosEsqueleto & esqueleto,float deltaTime,bool conservar)` | ステートマシンとクリップの時間を進め、ポーズを評価し、非表示ボーンのマスクを適用する。`conservar` の場合は保持しているスケルトンの導出データを使い、不足分を補う。そうでない場合は呼び出しごとに計算する。 |
+| `void calcularMascaraOcultos(const DatosEsqueleto & esqueleto)` | 非表示ボーンのリストに名前があるノードとその子孫を、非表示ノードのマスクに記録する。 |
+| `void olvidarEsqueleto()` | 保持しているスケルトンとその導出データ（評価器のキャッシュ、クリップのインデックス、ボーンのマップ、マスク）を破棄する。 |
+
+#### `struct AnimadorEsqueletico::IndiceClipCacheado`
+
+保持しているスケルトン上で名前について解決したクリップのインデックス。名前と有効かどうかを持つ。
 
 ### [`Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp)
 
