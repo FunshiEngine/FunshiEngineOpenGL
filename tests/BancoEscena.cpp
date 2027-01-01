@@ -293,6 +293,20 @@ std::vector<Medida> medirEscenario(const Opciones& opciones, int cantidad, int p
 
     // --- Pasadas por cuadro sobre la escena entera (us por pasada) --------
     const int pc = pasadasPara(cantidad, 20000);
+    // Pasada completa del transform global con todo invalidado: cada pasada
+    // mueve la raiz de cada cadena (alterna entre dos posiciones) y despues
+    // pide el global de todos los objetos en el orden de la vista plana.
+    std::vector<GameObject*> raicesCadenas;
+    for (std::size_t i = 0; i < objs.size(); i += static_cast<std::size_t>(profundidad))
+        raicesCadenas.push_back(objs[i]);
+    int pasadaGlobal = 0;
+    medidas.push_back(medir("getGlobalTransform tras mover las raices", "us", reps, pc, [&] {
+        for (int p = 0; p < pc; ++p) {
+            const float x = (++pasadaGlobal % 2) ? 0.5f : 0.25f;
+            for (GameObject* r : raicesCadenas) r->getComponent<Transform>()->setTranslatef(x, 1.f, 2.f);
+            for (GameObject* o : objs) sumidero += reinterpret_cast<std::uintptr_t>(o->getGlobalTransform());
+        }
+    }));
     medidas.push_back(medir("GameObject::update (toda la escena)", "us", reps, pc, [&] {
         for (int p = 0; p < pc; ++p)
             escena.recorrerVista([](GameObject* o) { o->update(1.0f / 60.0f); });
