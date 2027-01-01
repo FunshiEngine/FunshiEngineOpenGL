@@ -90,6 +90,7 @@ classDiagram
     class FileSystemWatcher {
         +huboCambiosYConsumir() bool
         +tieneVigilanciaNativa() bool
+        +vigilaContenido() bool
     }
     class FileSelection {
         <<struct>>
@@ -125,7 +126,7 @@ classDiagram
 ```
 
 - **`GestorDeArchivos`**: `ArbolEnlazado<File*>` ツリー（`File` / `Carpeta`）、CRUD、上書き防止・循環防止付きの `mover()`。
-- **`FileSystemWatcher`**: Linux では、フォルダごとに 1 つの watch を持つ `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)` を使用し、GUI スレッドからフレームごとに 1 回ドレインします。inotify のないプラットフォームでは、`huboCambiosYConsumir()` が 3000 ms ごと（`INTERVALO_POLLING_DEFECTO`）にルートの `std::filesystem::last_write_time` を `ultimoMtimeRaiz_` と比較します。このタイムスタンプの分解能は標準ライブラリに依存するため（MinGW の CRT では `stat` に由来し分解能は 1 秒）、同じ 1 秒内の複数の変更は 1 回の検出になります。
+- **`FileSystemWatcher`**: Linux では、フォルダごとに 1 つの watch を持つ `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)` を使用し、GUI スレッドからフレームごとに 1 回ドレインします。inotify のないプラットフォームでは、`huboCambiosYConsumir()` が 3000 ms ごと（`INTERVALO_POLLING_DEFECTO`）にルートの `std::filesystem::last_write_time` を `ultimoMtimeRaiz_` と比較します。このタイムスタンプの分解能は標準ライブラリに依存するため（MinGW の CRT では `stat` に由来し分解能は 1 秒）、同じ 1 秒内の複数の変更は 1 回の検出になります。 `vigilarContenido` が `false` のときはマスクから `IN_MODIFY` を外す。`FileManager` はパスしか表示しないエクスプローラー用にこの設定で作成し、`Memory` とシーンのバイナリの監視器は書き込みの通知を保つ。
 - **`FileSelection`**: エクスプローラーのツリーとグリッド間の共有状態。`contadorCambios` はエディタのファイル操作ごとに増加し、`TreeFilesInterface` は `ultimoContadorVisto` と異なる場合にツリーを再構築します。
 - **`ContentFolderInterface` のキャッシュ**: 表示中のフォルダの一覧をパスと `mtime` ごとに保持します（`cacheCarpeta`、`cacheMtime`）。`invalidarCache()` は、削除、貼り付け、インポート、ドラッグ、フォルダ変更のたびに同じフレーム内でキャッシュを空にし、ディレクトリの `mtime` の変化を待ちません。
 - **ドロップ（`ReceptorDropGlfw`）**: GLFW のコールバックがパスを mutex 付きキューに投入し、ビューが GUI フレーム中にそれをドレインします（`drenar()`）。
@@ -135,7 +136,7 @@ classDiagram
 | コンポーネント | 機能 |
 |---|---|
 | `Proceso::ejecutar` / `ejecutarConBloque`（`FileManager/Procesos/`） | シェルを介さずにプロセスを起動。Windows：`CREATE_NO_WINDOW` 付きの `CreateProcessW`。UTF-16 の環境ブロックを受け取る内部関数 `lanzar()` は、ブロックがある場合に `CREATE_UNICODE_ENVIRONMENT` を追加。POSIX：`fork` 前に準備した `argv`/`envp`、`dup2`、`execvp`、`waitpid` |
-| `Binario`（`GestorDeArchivos/`） | バイナリ `ofstream`/`ifstream` のコピー不可ラッパー |
+| `Binario`（`GestorDeArchivos/`） | バイナリ `ofstream`/`ifstream`、またはすでに開いている外部ストリームのコピー不可ラッパー |
 
 ---
 
@@ -244,12 +245,12 @@ sequenceDiagram
 
 ### 5.2 統合ターミナル (`Terminal/`)
 
-配置場所: `src/Terminal/{TerminalSession.*,TerminalEmulator.*,TerminalUnicode.h}`。
+配置場所: `src/Terminal/{BufferSalidaTerminal.*,TerminalSession.*,TerminalEmulator.*,TerminalUnicode.h}`。
 
 - **`TerminalSession`**:
   - **Windows**: `CreatePseudoConsole`（ConPTY）+ `EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT` 付き `CreateProcessW` + `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 設定の Job Object。
   - **POSIX**: `openpty()` + `FD_CLOEXEC`、`fork()` 前の `argv`/`envp` 事前構築、子プロセス側での `SYS_close_range` による `>= 3` ディスクリプタ閉鎖、`poll()` で読み取る `O_NONBLOCK` マスター、`SIGHUP` + `350 ms` ドレイン猶予 + 未終了時 `SIGKILL` による順序付き終了。
-  - 出力バッファは UTF-8 コードポイント境界に揃えた `1 MiB` 上限。
+  - 未読の出力は `BufferSalidaTerminal` に保持する。`1 MiB` 上限のリングで、新しいブロックは残りをずらさずに最も古いバイトを上書きし、切る位置は直前の UTF-8 継続バイトの上に戻る。
 - **`TerminalEmulator`**: 10 状態マシン（`Texto`、`Escape`、`EscapeIntermedio`、`Csi`、`Osc`、`OscEscape`、`Dcs`、`DcsEscape`、`Apc`、`ApcEscape`）、`2000` 行スクロールバック、完全な SGR 属性（256 色パレットおよび 24-bit RGB `38;2`/`48;2`）、代替スクリーンバッファ、DEC 1006（SGR マウス）、DEC 2026（同期出力）、および Unicode カラム幅計算（`TerminalUnicode`）。
 
 ---
@@ -292,7 +293,7 @@ flowchart TD
 
 ## 7. 診断システム (`Diagnosticos/`)
 
-配置場所: `src/Diagnosticos/RegistroDiagnosticos.{h,cpp}`。
+配置場所: `src/Diagnosticos/{RegistroDiagnosticos,EscritorDiagnosticos}.{h,cpp}`。
 
 ```mermaid
 flowchart LR
@@ -307,3 +308,4 @@ flowchart LR
 
 - 各 JSONL 行は `nlohmann::json::error_handler_t::replace` を用いて `{"timestamp","level","module","message","project","exception","stack"}` を記録します。
 - `registrarExcepcionDiagnostica()` は該当時に `RuntimeException` の型とスタックトレースを捕捉します。プロジェクト切替時には `usarProyecto(nombre)` がファイルを切り替え、破損・途切れ行を許容しつつ直近最大 `2000` 行の有効行を再読み込みします。
+- 行は mutex の下で `EscritorDiagnosticos` によって書き込まれ、`registrar()` が戻る前にディスクに届く。POSIX ではイベント間もファイルを開いたままにし（`O_APPEND`）、パスが同じファイルを指さなくなれば開き直す。`limpiarTodo()` と `insertarAntes()` は切り詰めて書き直し、`cambiarArchivo()` はファイルを手放す。Windows ではイベントごとに開いて閉じる。

@@ -397,7 +397,6 @@
 
 | Функция | Описание |
 |---|---|
-| `std::error_code makeEc()` | Возвращает пустой `std::error_code`. |
 | `bool crearDirs(const std::string & path,std::error_code & ec)` | Создаёт `path` и его родительские каталоги; возвращает `true`, если ошибки не было, и оставляет ошибку в `ec`. |
 | `bool existeDir(const std::string & path)` | Возвращает `true`, если `path` существует и является каталогом, не выбрасывая исключений. |
 

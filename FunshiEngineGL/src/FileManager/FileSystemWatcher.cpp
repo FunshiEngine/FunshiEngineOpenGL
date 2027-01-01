@@ -30,15 +30,18 @@ namespace {
 // Eventos de estructura: crear/borrar/mover/renombrar entradas, y cambios
 // sobre la propia carpeta vigilada. El kernel ya filtra por mask; un fd sin
 // eventos es un fd normal hasta que algo pasa.
-constexpr uint32_t MASCARA_VIGILANCIA =
-    IN_CREATE | IN_DELETE | IN_MOVE | IN_MODIFY | IN_DELETE_SELF |
-    IN_MOVE_SELF;
+constexpr uint32_t MASCARA_ESTRUCTURA =
+    IN_CREATE | IN_DELETE | IN_MOVE | IN_DELETE_SELF | IN_MOVE_SELF;
+// Con vigilarContenido se suma la escritura del contenido de los archivos.
+constexpr uint32_t MASCARA_CON_CONTENIDO = MASCARA_ESTRUCTURA | IN_MODIFY;
 #endif
 } // namespace
 
 FileSystemWatcher::FileSystemWatcher(const std::string& raiz,
-                                     std::chrono::milliseconds intervalo)
-    : raiz_(raiz)
+                                     std::chrono::milliseconds intervalo,
+                                     bool vigilarContenido)
+    : raiz_(raiz),
+      vigilarContenido_(vigilarContenido)
 #if !defined(__linux__)
       ,
       intervaloPolling_(intervalo)
@@ -72,7 +75,9 @@ void FileSystemWatcher::aplicarVigilanciaRecursiva() {
 void FileSystemWatcher::agregarWatch(const std::string& rutaCarpeta) {
 #if defined(__linux__)
     if (fd_ < 0) return;
-    const int wd = inotify_add_watch(fd_, rutaCarpeta.c_str(), MASCARA_VIGILANCIA);
+    const uint32_t mascara =
+        vigilarContenido_ ? MASCARA_CON_CONTENIDO : MASCARA_ESTRUCTURA;
+    const int wd = inotify_add_watch(fd_, rutaCarpeta.c_str(), mascara);
     if (wd >= 0) wdDeCarpeta_[wd] = rutaCarpeta;
 #endif
 }

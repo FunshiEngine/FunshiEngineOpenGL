@@ -6,6 +6,33 @@ Terminal integrado do editor. `TerminalSession` executa um shell em um pseudoter
 
 Cada arquivo de `FunshiEngineGL/src/` aparece com suas classes, structs, uniões e enums; abaixo de cada tipo, uma tabela com todas as suas funções membro. As funções que não pertencem a um tipo (livres, de um namespace ou internas do arquivo) são listadas no final de cada arquivo.
 
+## [`Terminal/BufferSalidaTerminal.h`](../../FunshiEngineGL/src/Terminal/BufferSalidaTerminal.h)
+
+### `class BufferSalidaTerminal`
+
+Saída do terminal ainda não lida, limitada aos últimos `maximo` bytes (1 MiB por padrão) em um anel: com o buffer cheio, cada bloco novo sobrescreve os bytes mais antigos sem deslocar o resto. Ao passar do máximo, o primeiro byte conservado é o que fica a `maximo` bytes do final; se os bytes que o precedem são de continuação UTF-8 (`0x80`-`0xBF`), o corte recua sobre eles, até `kRetrocesoMaximo` (3), e eles também são conservados.
+
+| Função | Descrição |
+|---|---|
+| `explicit BufferSalidaTerminal(std::size_t maximo=kMaximoPorDefecto)` | Cria o buffer vazio com o máximo indicado (pelo menos 1); a capacidade do anel cheio é `maximo` mais `kRetrocesoMaximo`. Não reserva memória até o primeiro `agregar`. |
+| `void agregar(const char * datos,std::size_t cantidad)` | Adiciona `cantidad` bytes ao final. Se o conteúdo guardado passa do máximo, descarta o início segundo a regra de corte; com o anel cheio só copia os bytes novos. |
+| `std::string extraer()` | Retorna o conteúdo guardado em ordem e deixa o buffer vazio; se o anel cresceu acima de 64 KiB, o libera. |
+| `std::size_t tamano() const` | Retorna a quantidade de bytes guardados. |
+| `bool vacio() const` | Indica se não há bytes guardados. |
+| `std::size_t maximo() const` | Retorna a quantidade de bytes conservados ao cortar. |
+| `std::uint64_t bytesMovidos() const` | Retorna os bytes copiados dentro do buffer ao crescer, sem contar os que entram com `agregar` nem os que saem com `extraer`. |
+| `void asegurarCapacidad(std::size_t necesaria)` | Faz o anel crescer (dobrando-o, a partir de 4 KiB e até a capacidade) para que caibam `necesaria` bytes, deixando o conteúdo guardado no início do anel novo. |
+| `char byteEn(std::uint64_t posicion) const` | Retorna o byte da posição absoluta `posicion` do fluxo. |
+| `void copiarDesde(std::uint64_t posicion,const char * datos,std::size_t cantidad)` | Copia `cantidad` bytes no anel a partir da posição absoluta `posicion`, em um ou dois trechos. |
+
+## [`Terminal/BufferSalidaTerminal.cpp`](../../FunshiEngineGL/src/Terminal/BufferSalidaTerminal.cpp)
+
+### Funções livres e internas
+
+| Função | Descrição |
+|---|---|
+| `bool esContinuacionUtf8(char c)` | Indica se o byte é de continuação UTF-8 (`0x80`-`0xBF`). |
+
 ## [`Terminal/TerminalEmulator.h`](../../FunshiEngineGL/src/Terminal/TerminalEmulator.h)
 
 ### `class TerminalEmulator`
@@ -105,7 +132,7 @@ Sessão de shell sobre um pseudoterminal: inicia o shell no diretório indicado 
 | `bool iniciar(const std::string & shell,const std::string & directorio,unsigned columnas,unsigned filas,std::string & error)` | Para qualquer sessão anterior e dispara `shell` em `directorio` dentro de um pseudoterminal de `columnas` × `filas`, com o ambiente de terminal configurado, e inicia a thread leitora. Retorna `false` com o motivo em `error` se faltar o shell ou o diretório, se este não existir ou se a criação do pseudoterminal ou do processo falhar. |
 | `bool escribir(const std::string & texto)` | Escreve o texto completo na entrada do pseudoterminal adquirindo o mutex de controle; no POSIX tenta novamente até 3 vezes diante de `EAGAIN` com esperas curtas e ignora `SIGPIPE`. Retorna `false` se a sessão não estiver ativa ou a escrita falhar. |
 | `void redimensionar(unsigned columnas,unsigned filas)` | Altera o tamanho do pseudoterminal (mínimo 1 × 1) com `ResizePseudoConsole` no Windows ou `TIOCSWINSZ` em POSIX, sob o mutex de controle. |
-| `std::string leerSalida()` | Retorna e esvazia a saída acumulada pela thread leitora, adquirindo o mutex de saída. |
+| `std::string leerSalida()` | Retorna e esvazia a saída acumulada pela thread leitora (no máximo o último MiB), adquirindo o mutex de saída. |
 | `bool estaActiva() const` | Retorna `true` enquanto o shell estiver em execução e sua saída continuar sendo lida. |
 | `void detener()` | Para a sessão: no Windows fecha o pseudoconsole, espera a thread leitora e termina o Job Object se o processo não sair em 2 segundos; no POSIX envia `SIGHUP` ao grupo do shell, espera o leitor com limites de tempo, envia `SIGKILL` se não terminou, fecha o pseudoterminal e coleta o processo filho. Pode bloquear por alguns segundos. |
 
@@ -125,8 +152,7 @@ Estado interno de `TerminalSession`: buffer de saída e mutex, indicador de ativ
 
 | Função | Descrição |
 |---|---|
-| `std::size_t inicioCodepointUtf8(const std::string & s,std::size_t pos)` | Retrocede a partir de `pos` até o início do código UTF-8 que contém essa posição, pulando bytes de continuação. |
-| `void agregarSalida(std::mutex & mutex,std::string & destino,const char * datos,std::size_t cantidad)` | Adiciona bytes ao buffer de saída sob o mutex; se exceder 1 MiB, descarta o início, cortando no começo de um caractere UTF-8. |
+| `void agregarSalida(std::mutex & mutex,BufferSalidaTerminal & destino,const char * datos,std::size_t cantidad)` | Adiciona bytes ao `BufferSalidaTerminal` de saída sob o mutex; o buffer conserva o último MiB. |
 | `std::wstring convertirAncho(const std::string & texto)` | Converte texto UTF-8 em `std::wstring` com `MultiByteToWideChar`; retorna uma string vazia se a entrada estiver vazia ou não for UTF-8 válido. Existe apenas no Windows. |
 | `inline void ignorarSigpipeUnaVez()` | Configura uma única vez no processo que `SIGPIPE` seja ignorado, para que escrever em um pseudoterminal fechado não encerre o programa. |
 

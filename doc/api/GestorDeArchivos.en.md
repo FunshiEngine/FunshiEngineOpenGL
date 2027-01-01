@@ -10,21 +10,27 @@ Each file of `FunshiEngineGL/src/` is listed with its classes, structs, unions a
 
 ### `class Binario`
 
-Wrapper of a binary file identified by its path that owns a `std::ofstream` and a `std::ifstream` created on demand for writing or reading. It is not copyable.
+Wrapper of a binary file identified by its path that owns a `std::ofstream` and a `std::ifstream` created on demand for writing or reading. It is not copyable. It can also write to or read from an already open external `std::ostream`/`std::istream` (for example, in memory) that it does not own, with the same bytes as in the file.
 
 | Function | Description |
 |---|---|
 | `explicit Binario(std::string path)` | Stores the file path without opening any stream. |
+| `explicit Binario(std::ostream & salida)` | Uses `salida` as the write stream without owning it, with no path (`getPath()` returns an empty string). The stream must live until `ofCloseBinary()`. |
+| `explicit Binario(std::istream & entrada)` | Uses `entrada` as the read stream without owning it, with no path (`getPath()` returns an empty string). The stream must live until `ifCloseBinary()`. |
 | `~Binario()` | Closes and frees the write and read streams that have been created. |
 | `Binario(const Binario &) = delete` | Deleted copy constructor: `Binario` cannot be copied. |
 | `Binario & operator =(const Binario &) = delete` | Deleted copy assignment operator: `Binario` cannot be copied. |
 | `std::string getPath()` | Returns the file's path. |
-| `bool ofOpenBinary()` | Discards the previous write stream and opens a new one in binary mode, truncating the file. Returns `false` and reports it through `std::cerr` if it cannot be opened; in that case the existing file remains intact. |
-| `bool ifOpenBinary()` | Discards the previous read stream and opens a new one in binary mode. Returns `false` and reports it through `std::cerr` if it cannot be opened. |
-| `void ofCloseBinary()` | Closes the write stream if it exists, without releasing it. |
-| `void ifCloseBinary()` | Closes the read stream if it exists, without releasing it. |
-| `std::ofstream * getOfBinariFile()` | Returns the write stream (owned by `Binario`), or `nullptr` if it was never opened. |
-| `std::ifstream * getIfBinariFile()` | Returns the read stream (owned by `Binario`), or `nullptr` if it was never opened. |
+| `bool ofOpenBinary()` | Discards the previous write stream and opens a new one in binary mode, truncating the file. Returns `false` and reports it through `std::cerr` if it cannot be opened; in that case the existing file remains intact. With an external stream it opens nothing and returns whether the stream is in a good state. |
+| `bool ifOpenBinary()` | Discards the previous read stream and opens a new one in binary mode. Returns `false` and reports it through `std::cerr` if it cannot be opened. With an external stream it opens nothing and returns whether the stream is in a good state. |
+| `void ofCloseBinary()` | Closes the write stream if it exists, without releasing it. With an external stream it flushes it with `flush()` and lets go of it without closing it. |
+| `void ifCloseBinary()` | Closes the read stream if it exists, without releasing it. With an external stream it lets go of it without closing it. |
+| `std::ofstream * getOfBinariFile()` | Returns the file write stream (owned by `Binario`), or `nullptr` if it was never opened or an external stream is used. |
+| `std::ifstream * getIfBinariFile()` | Returns the file read stream (owned by `Binario`), or `nullptr` if it was never opened or an external stream is used. |
+| `std::ostream * getSalida()` | Returns the current write stream: the external one or the file one (even if it could not be opened); `nullptr` if there is none. |
+| `std::istream * getEntrada()` | Returns the current read stream: the external one or the file one (even if it could not be opened); `nullptr` if there is none. |
+| `bool salidaAbierta() const` | Indicates whether there is a usable write stream: the external one or the open file. |
+| `bool entradaAbierta() const` | Indicates whether there is a usable read stream: the external one or the open file. |
 
 ## [`GestorDeArchivos/Carpeta.h`](../../FunshiEngineGL/src/GestorDeArchivos/Carpeta.h)
 

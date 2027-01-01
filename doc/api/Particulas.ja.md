@@ -16,7 +16,7 @@ OpenGL に依存しない CPU 上のパーティクルシステム。放出パ�
 
 ### `struct Particula`
 
-生存しているパーティクルの状態。位置、速度、重力、色、残りの寿命と全体の寿命、基本サイズと実効サイズ、摩擦、回転とその速度、共有のエフェクトプロファイル、プロファイルのテクスチャを置き換える任意のテクスチャ、アトラスの初期フレームを持つ。`SistemaParticulas` がシミュレートし、レンダラーが描画する。
+生存しているパーティクルの状態。位置、速度、重力、色、残りの寿命と全体の寿命、基本サイズと実効サイズ、摩擦、回転とその速度、`SistemaParticulas` のテーブル内のエフェクトプロファイルのインデックス（`indicePerfil`）、プロファイルのテクスチャを置き換える任意のテクスチャのパスの id（`idTexturaOverride`）、アトラスの初期フレームを持つ。`kSinIndice` はプロファイルやパスがないことを表す。`SistemaParticulas` がシミュレートし、レンダラーが描画する。
 
 | 関数 | 説明 |
 |---|---|
@@ -91,21 +91,36 @@ CPU 上のパーティクルのジオメトリ生成器。各パーティクル�
 
 ### `class SistemaParticulas`
 
-生存パーティクル数の予算が制限された CPU 上のパーティクルシミュレーション。エミッターのパラメータと任意のプロファイルを使って 1 点からパーティクルを放出し、摩擦・重力・回転を積分し、プロファイルのカーブを適用し、死んだパーティクルを取り除く。予算が満杯になると最も古いものを破棄する。再現可能な結果のためにシードを設定できる `std::mt19937` を使用する。
+生存パーティクル数の予算が制限された CPU 上のパーティクルシミュレーション。エミッターのパラメータと任意のプロファイルを使って 1 点からパーティクルを放出し、摩擦・重力・回転を積分し、プロファイルのカーブを適用し、死んだパーティクルを取り除く。予算が満杯になると最も古いものを破棄する。再現可能な結果のためにシードを設定できる `std::mt19937` を使用する。 プロファイルのテーブルと専用テクスチャのパスのテーブルを持ち、生存パーティクルがある異なるプロファイルやパスごとに 1 エントリと、それを使うパーティクル数を保持する。エントリはエミッターが消えてもそのパーティクルが残る間はプロファイルを保持し、最後のパーティクルが死ぬと解放する。
 
 | 関数 | 説明 |
 |---|---|
 | `explicit SistemaParticulas(std::size_t presupuesto=kPresupuestoPorDefecto)` | 指定された予算（デフォルトは 4000）と、シード 12345 の乱数生成器で空のシステムを作成する。 |
-| `void emitir(const ParametrosEmisor & parametros,const float origen[3],const std::shared_ptr<const PerfilParticula> & perfil=nullptr,const std::string & texturaOverride=std::string ())` | エミッターの範囲と円錐内でランダムな寿命、サイズ、速度、方向を持つパーティクルを `origen` に作成する。プロファイルがあれば、そのカーブの最初の点を適用し、ランダムな回転とアトラスのコマを加える。予算が一杯の場合は最も古いものを破棄する。予算が 0 の場合は何もしない。 |
-| `void actualizar(float deltaTime)` | シミュレーションを `deltaTime` 秒進める。寿命を減らし、摩擦と重力を適用し、位置と回転を積分し、プロファイルに従ってサイズと色を更新し、死んだパーティクルを削除する。`deltaTime` が正でない場合は何もしない。 |
-| `void limpiar()` | すべてのパーティクルを削除する。 |
+| `void emitir(const ParametrosEmisor & parametros,const float origen[3],const std::shared_ptr<const PerfilParticula> & perfil=nullptr,const std::string & texturaOverride=std::string ())` | エミッターの範囲と円錐内でランダムな寿命、サイズ、速度、方向を持つパーティクルを `origen` に作成する。プロファイルがあれば、そのカーブの最初の点を適用し、ランダムな回転とアトラスのコマを加える。予算が一杯の場合は最も古いものを破棄する。予算が 0 の場合は何もしない。 プロファイルとパスはテーブルに 1 回登録され、パーティクルはそのインデックスを持つ。 |
+| `void actualizar(float deltaTime)` | シミュレーションを `deltaTime` 秒進める。寿命を減らし、摩擦と重力を適用し、位置と回転を積分し、プロファイルに従ってサイズと色を更新し、死んだパーティクルを削除する。`deltaTime` が正でない場合は何もしない。 死んだパーティクルはプロファイルとパスを解放する。 |
+| `void limpiar()` | すべてのパーティクルを削除する。 プロファイルとパスのテーブルも空にする。 |
 | `const std::deque<Particula> & particulas() const` | 生存しているパーティクルのコレクションを、古いものから新しいものの順で返す。 |
 | `std::size_t cantidad() const` | 生存しているパーティクルの数を返す。 |
+| `const PerfilParticula * perfil(std::uint32_t indice) const` | `indicePerfil` からパーティクルのプロファイルを返す。なければ `nullptr`。 |
+| `const std::string & texturaOverride(std::uint32_t id) const` | `idTexturaOverride` からパーティクルの専用テクスチャのパスを返す。なければ空文字列。 |
+| `std::size_t perfilesEnUso() const` | 生存パーティクルを持つ異なるプロファイルの数を返す。 |
+| `std::size_t rutasEnUso() const` | 生存パーティクルを持つ異なる専用テクスチャのパスの数を返す。 |
 | `std::size_t presupuesto() const` | 生存パーティクルの最大数の上限を返す。 |
-| `void fijarPresupuesto(std::size_t nuevo)` | 予算を変更し、それを超えなくなるまで最も古いパーティクルを破棄する。 |
+| `void fijarPresupuesto(std::size_t nuevo)` | 予算を変更し、それを超えなくなるまで最も古いパーティクルを破棄する。 破棄されたパーティクルはプロファイルとパスを解放する。 |
 | `void fijarSemilla(std::uint32_t semilla)` | 指定したシードで乱数生成器を再初期化する。 |
 | `float uniforme(float minimo,float maximo)` | ジェネレーターの出力をその最大値に 1 を加えた値で割り、[`minimo`, `maximo`) の乱数を返す。範囲が空の場合はジェネレーターを消費せずに `minimo` を返す。 |
 | `void direccionAleatoria(const float direccion[3],float dispersion,float salida[3])` | `direccion` を中心とし、`dispersion` に応じて最大 90 度の開きを持つ円錐内のランダムな方向を、面積に対して一様な分布で `salida` に書き込む。`direccion` がゼロの場合は、単位球上のランダムな点を選ぶ。 |
+| `std::uint32_t registrarPerfil(const std::shared_ptr<const PerfilParticula> & perfil)` | テーブル内のプロファイルのエントリを返し、使用数を 1 増やす。最後に登録したプロファイルのエントリ、そのプロファイルを使用中のエントリ、または空きか新規のエントリ。プロファイルがなければ `kSinIndice` を返す。 |
+| `std::uint32_t registrarRuta(const std::string & ruta)` | 専用テクスチャのパスについて `registrarPerfil` と同じ。パスが空なら `kSinIndice` を返す。 |
+| `void soltar(const Particula & particula)` | 去るパーティクルのプロファイルとパスの使用数を減らす。使用数が 0 になったエントリはプロファイルを解放するかパスを空にし、空きになる。 |
+
+### `struct SistemaParticulas::EntradaPerfil`
+
+プロファイルのテーブルのエントリ。共有のプロファイルと、それを使う生存パーティクルの数。
+
+### `struct SistemaParticulas::EntradaRuta`
+
+専用テクスチャのパスのテーブルのエントリ。パスと、それを使う生存パーティクルの数。
 
 ## [`Particulas/SistemaParticulas.cpp`](../../FunshiEngineGL/src/Particulas/SistemaParticulas.cpp)
 

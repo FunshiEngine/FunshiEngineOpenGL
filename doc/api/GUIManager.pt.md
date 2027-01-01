@@ -6,6 +6,19 @@ Composição central da interface do editor. `GUIManager` cria e possui todas as
 
 Cada arquivo de `FunshiEngineGL/src/` aparece com suas classes, structs, uniões e enums; abaixo de cada tipo, uma tabela com todas as suas funções membro. As funções que não pertencem a um tipo (livres, de um namespace ou internas do arquivo) são listadas no final de cada arquivo.
 
+## [`GUIManager/FirmaClaves.h`](../../FunshiEngineGL/src/GUIManager/FirmaClaves.h)
+
+### `class FirmaClaves`
+
+Sequência de chaves com a qual um mapa de estados (o das janelas do menu) foi montado pela última vez. Se a sequência de um frame é a mesma que a guardada, o mapa já tem essas chaves e basta atualizar seus valores; se não, é preciso refazê-lo. A sequência nova fica guardada reutilizando as strings.
+
+| Função | Descrição |
+|---|---|
+| `void comenzar() noexcept` | Começa a percorrer a sequência do frame. |
+| `bool agregar(const std::string & clave)` | Adiciona a chave seguinte e retorna `true` se a sequência continua igual à guardada até essa chave inclusive; a partir da primeira diferença guarda as chaves novas e retorna `false`. |
+| `bool terminar()` | Retorna `true` se a sequência completa é igual à guardada e deixa guardada a do frame. |
+| `void olvidar() noexcept` | Esquece a sequência guardada: a próxima nunca é igual. |
+
 ## [`GUIManager/GUIManager.h`](../../FunshiEngineGL/src/GUIManager/GUIManager.h)
 
 ### `class GUIManager`
@@ -52,4 +65,4 @@ Dono e ponto de acesso dos painéis do editor (menu inicial, explorador de arqui
 | `void restaurarEstadosVentanas(const std::map<std::string,bool> & estados)` | Aplica a cada janela registrada a visibilidade salva com seu nome; o editor de texto fica oculto se não tiver entrada. Também restaura o estado dos painéis de mods presentes no mapa. |
 | `std::map<std::string,bool> obtenerEstadosVentanas() const` | Retorna um mapa com a visibilidade atual de cada janela registrada e de cada painel de mod, indexado pelo nome da janela. |
 | `void setEstadoVentana(const std::string & nombre,bool abierta)` | Altera a visibilidade da janela registrada com esse nome; se for o editor de texto e ele for aberto, solicita-lhe o foco. Se nenhum painel registrado coincidir, aplica o estado ao painel de mod com esse nome. |
-| `void sincronizarVentanasMenu(bool ventanaCamarasAbierta=false)` | Atualiza as caixas de seleção do menu Janelas com a visibilidade atual das janelas, incluindo a de câmeras conforme `ventanaCamarasAbierta`, e a lista de painéis de mods. É chamado uma vez por frame. |
+| `void sincronizarVentanasMenu(bool ventanaCamarasAbierta=false)` | Atualiza as caixas do menu Janelas com a visibilidade atual das janelas, incluída a de câmeras segundo `ventanaCamarasAbierta`, e a lista de painéis de mods. Se as chaves das janelas são as mesmas do frame anterior, altera só os valores do mapa do menu; se mudaram, o refaz. A lista de painéis de mods é substituída só quando muda. É chamado uma vez por frame. |

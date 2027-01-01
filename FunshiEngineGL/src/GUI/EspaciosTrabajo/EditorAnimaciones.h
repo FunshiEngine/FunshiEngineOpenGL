@@ -6,6 +6,7 @@
 #ifndef GUI_ESPACIOS_TRABAJO_EDITOR_ANIMACIONES_H
 #define GUI_ESPACIOS_TRABAJO_EDITOR_ANIMACIONES_H
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,7 @@
 #include "../../Animacion/GrafoAnimacion.h"
 #include "../../Configuracion/DimensionProyecto.h"
 #include "../../Rendering/Backend/IRenderBackend.h"
+#include "../RutasAbiertas.h"
 
 class GameObject;
 class SceneRegistry;
@@ -169,6 +171,12 @@ private:
 
     // Listado cacheado de assets del proyecto
     std::vector<std::string> archivosGrafo_;
+    // Forma canonica de cada archivo de archivosGrafo_ (mismo orden),
+    // calculada al escanear, y la de la ruta abierta, calculada al cambiar de
+    // archivo: la lista compara contra la ruta abierta sin resolver rutas por
+    // fila.
+    std::vector<std::filesystem::path> formasGrafo_;
+    RutasAbiertas::FormaCacheada formaAbierta_;
     std::vector<std::string> archivosTextura_;
     std::vector<std::string> archivosClip_;
     bool archivosEscaneados_ = false;

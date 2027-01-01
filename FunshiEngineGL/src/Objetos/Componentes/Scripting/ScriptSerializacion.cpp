@@ -222,8 +222,6 @@ void Script::deserializeComponent(std::istream* f) {
         // NO llamar a setDllPath aqui: ya tenemos dllPath, nameClass, valores_ y
         // camposGuardados leidos del archivo. setDllPath limpiaria camposInspector_
         // y resetearia estado de carga innecesariamente.
-        this->dllPath = dllPath;
-        this->nameClass = nameClass;
         // comportamiento_ y cargado_ se resetean abajo
         nombreComponente_ = std::move(nombreComponente);
         camposInspector_ = camposGuardados.empty()

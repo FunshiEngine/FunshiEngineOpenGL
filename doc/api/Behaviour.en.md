@@ -225,7 +225,8 @@ Global event bus for C++, Java and Kotlin scripts: dispatches internal engine ev
 | `bool desuscribir(std::int64_t id)` | Removes the subscription with that id and releases it, deferring the release if its listener is running. Returns `false` if the id is not positive or does not exist. |
 | `void quitarDe(Dueno dueno)` | Removes and releases all subscriptions of `dueno`; with `nullptr` it removes all of them. |
 | `std::size_t oyentes(Dueno dueno=nullptr) const` | Returns the number of subscriptions of `dueno`, or the total if it is `nullptr`. |
-| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | Returns the number of subscriptions to the given event, or the total if the name is empty. |
+| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | Returns the number of subscriptions to the given event, or the total if the name is empty. It reads it from the per-event-name count, without walking the subscriptions. |
+| `bool hayOyentesDeColision() const` | Returns `true` if any subscription listens to `ColisionInicio`, `ColisionPersistencia` or `ColisionFin`. The scene checks it before building the data of each collision. |
 | `bool publicarPersonalizado(const std::string & nombre,const std::string & datos,void * emisor=nullptr)` | Synchronously emits a custom event with the payload `datos` and the optional emitter. Returns `false` if the name is empty or is a reserved engine event. |
 | `void emitirMotor(const Datos & datos)` | Emits a copy of the event with origin `Motor`; does nothing if the name is empty. Reserved for engine subsystems. |
 | `void emitirColision(int tipoContacto,const DatosColision & colision)` | Builds and emits the collision event corresponding to the contact type (1 to 3) with the given data; ignores unknown types. |
@@ -234,6 +235,8 @@ Global event bus for C++, Java and Kotlin scripts: dispatches internal engine ev
 | `static bool coincide(const Filtro & filtro,const Datos & datos)` | Returns `true` if the event matches the filter: same name, the filtered object (if any) is the emitter or one of the collision objects, and the filtered tags match those of the collision in any order. With tags in the filter, an event that is not a collision does not match. |
 | `void emitirInterno(const Datos & datos)` | Takes, in id order, the active subscriptions that match the event and calls each listener with the current `TareasScript` owner set, catching and logging their exceptions and releasing those removed during their call. Discards the emission with a message on `std::cerr` if the maximum depth of 16 has been reached. |
 | `void soltar(const std::shared_ptr<Suscripcion> & s)` | Marks the subscription as inactive and, if its listener is not running, deletes it and invokes its `liberar`; otherwise the release happens when the current call finishes. |
+| `void sumarAlConteo(const std::string & nombreEvento)` | Adds one subscription to the per-event-name count used by `oyentesDeEvento` and `hayOyentesDeColision`. |
+| `void restarDelConteo(const std::string & nombreEvento)` | Subtracts one subscription from the event's count and removes the entry when it reaches zero. |
 
 #### `enum EventosScript::Origen`
 
@@ -351,7 +354,6 @@ In-memory cache of a precompiled scripts manifest read from disk, invalidated by
 | Function | Description |
 |---|---|
 | `std::string aMinusculas(std::string s)` | Returns a copy of the string with its ASCII characters converted to lowercase. |
-| `bool mismaRutaRelativa(const std::string & a,const std::string & b)` | Compares two relative paths: on Windows case-insensitively; on other systems it requires exact equality, unless both start with `scripts/` in any case combination and the rest matches. |
 | `std::string nombreArchivo(const std::string & ruta)` | Returns the last component of a path, splitting by `/` or `\`. |
 | `std::string claveRutaNorm(const std::string & rutaRel)` | Normalizes a relative path for use as a lookup key: on Windows it converts it to lowercase; on other systems it only rewrites a `scripts/` prefix in lowercase. |
 | `std::mutex & mutexCacheManifiesto()` | Returns the static mutex that protects the map of manifest caches. |
@@ -502,7 +504,7 @@ Loading screen state shared between scripts, `GameScene` and the main loop: whet
 | `const ScriptServices * tablaServicios()` | Returns the static `ScriptServices` table (version 32) that the engine injects into scripts; almost all its functions are wrapped by `GuardiaHiloScript` and only act from the main thread, while the task functions can be called from any thread. |
 | `void inyectarServiciosScript(AudioEngine * audio,SceneRegistry * escena,InputScripts * input,PhysicsEngine * fisica=nullptr,EditorController * editor=nullptr,EstadoInterfaces * interfaces=nullptr,SistemaParticulas * particulas=nullptr,bool (* fijarCamara)(void * contexto,GameObject * camara)=nullptr,void * contextoCamara=nullptr)` | Connects the script services with the scene's subsystems (audio, registry, input, physics, editor, interfaces, particles and camera callback). When disconnecting with null audio, scene and input it stops the script sounds and removes the screen effects; without a scene it discards the object requests and the navigation grid. |
 | `void inyectarEscenasScript(const ServiciosEscenasScript * servicios)` | Copies the scene callbacks that the script services will use; with `nullptr` it disconnects them. |
-| `void procesarPeticionesObjetos()` | Applies at the end of the frame the requests accumulated by the scripts: inserts the new objects (registering their `RigidBody` in physics), adds the pending components ensuring that there is a single collider and that the body requires a collider, and destroys the marked objects. Without an editor or scene it discards all requests. |
+| `void procesarPeticionesObjetos()` | Applies at the end of the frame the requests accumulated by the scripts: inserts the new objects (registering their `RigidBody` in physics), adds the pending components ensuring that there is a single collider and that the body requires a collider, and destroys the marked objects. Without an editor or scene it discards all requests. New objects are inserted in batch mode: the scene's flat view is rebuilt only once, before components and removals are applied. Parents, target objects and objects to destroy are resolved by their `ObjetoHandle`: a request whose object was deleted earlier is not applied, even if another object occupies its address. |
 | `void esperarGuardadosUsuarioPendientes()` | Blocks the calling thread until the counter of asynchronous saves in progress reaches 0; used when stopping Play and before shutting down the shared pool. |
 | `bool cierreJuegoSolicitado()` | Returns whether a script requested closing the game, without consuming the request. |
 | `bool consumirSolicitudCierreJuego()` | Returns whether there was a request to close the game and clears it in the same atomic operation. |
@@ -547,7 +549,7 @@ Loading screen state shared between scripts, `GameScene` and the main loop: whet
 | `void * objetoDeCollider(const void * collider)` | Returns the `GameObject` that owns the pointed-to `Collider`, or `nullptr` if the collider is null. |
 | `float rotacionEje(void * objeto,int indice)` | Returns component `indice` of the `Transform`'s axis-angle rotation: index 0 is the angle converted to radians and 1 to 3 are the axis components; 0 if there is no `Transform`. |
 | `float escalaEje(void * objeto,int indice)` | Returns component `indice` of the `Transform` local scale, or 1 if the object has no `Transform`. |
-| `void imprimirConsola(const char * texto)` | Writes the text to `std::cout` with the `[script]` prefix and records it as an info-level diagnostic event of the `Script` module; ignores null texts. |
+| `void imprimirConsola(const char * texto)` | Writes the text to `std::cout` with the `[script]` prefix and a line break, without flushing the buffer, and records it as an info-level diagnostic event of the `Script` module; ignores null texts. |
 | `EmisorParticulas * emisorDe(const void * objeto)` | Returns the object's `EmisorParticulas` component, or `nullptr` if it does not have one. |
 | `bool emisorActivoObjeto(const void * objeto)` | Returns `true` if the object's particle emitter is active; `false` if it has no emitter. |
 | `bool emisorEstablecerActivoObjeto(void * objeto,bool activo)` | Enables or disables the object's particle emitter. Returns `false` if it has no emitter. |
@@ -651,11 +653,15 @@ Loading screen state shared between scripts, `GameScene` and the main loop: whet
 
 #### `struct MotorScript::ScriptGameObjectDetalle::AltaPendiente`
 
-Object created by a script that is waiting to enter the scene at the end of the frame: owns the new `GameObject` and stores the parent under which it will be inserted (root if null).
+Object created by a script that waits to enter the scene at the end of the frame: owns the new `GameObject` and stores the `ObjetoHandle` of the parent it will be inserted under, a scene object or an earlier entry of the same queue; if the handle does not resolve when processed, it goes to the root.
 
 #### `struct MotorScript::ScriptGameObjectDetalle::ComponentePendiente`
 
-Component added by a script that is waiting to be applied at the end of the frame: the target `GameObject` and the component it owns until then.
+Component added by a script that waits to be applied at the end of the frame: the target `GameObject`, its `ObjetoHandle` and the component it owns until then. When processed it is applied only if the handle still resolves to the same object.
+
+#### `struct MotorScript::ScriptGameObjectDetalle::BajaPendiente`
+
+Object that a script marked for destruction at the end of the frame: its address and its `ObjetoHandle`. When processed, the object the handle resolves to is deleted, if it is still in the scene.
 
 #### `struct MotorScript::GuardiaHiloScript`
 
@@ -670,6 +676,8 @@ Template wrapper for a function of the script tables: its `llamar` invokes it on
 | Function | Description |
 |---|---|
 | `const char * nombreDelObjeto(const void * objeto)` | Returns the name (`inputName`) of the pointed-to `GameObject`, or an empty string if the pointer is null. |
+| `inline ObjetoHandle handleDe(const GameObject * objeto)` | Returns the object's `ObjetoHandle`, or an invalid handle if it is null. |
+| `inline bool mismoObjeto(GameObject * guardado,ObjetoHandle handle,const GameObject * objeto)` | Indicates whether the live object `objeto` matches what a request stores: same address and same handle. |
 | `int serviciosReproducirSonido(const char * ruta,float volumen,bool bucle)` | Plays the audio file at `ruta`, resolved against the project's assets root if relative, with the given volume and loop, and registers the handle among the script sounds. Returns the handle, or -1 if there is no audio engine, the path is null or it could not be played. |
 | `int serviciosReproducirSonidoEn(const char * ruta,float x,float y,float z,float volumen,bool bucle)` | Plays the audio file as a spatial sound at world position (x, y, z) and registers its handle. Returns the handle, or -1 if there is no audio engine, the path is null or it could not be played. |
 | `int serviciosReproducirSonidoEnConAtenuacion(const char * ruta,float x,float y,float z,float volumen,bool bucle,float distMin,float rolloff,float distMax)` | Plays the audio file as a spatial sound at (x, y, z) with attenuation configured by minimum distance, rolloff factor and maximum distance, and registers its handle. Returns the handle, or -1 if there is no audio engine or the path is null. |
@@ -718,7 +726,7 @@ Template wrapper for a function of the script tables: its `llamar` invokes it on
 | `void serviciosVolumenMusica(float volumen)` | Sets the volume of the music bus (0 to 1) if there is an audio engine. |
 | `void * serviciosObjetoPorNombre(const char * nombre)` | Traverses in preorder the scene registry's object list and returns the first one with that name not marked for destruction, or `nullptr` if there is no scene, the name is null or it does not exist. |
 | `void * serviciosObjetoActivoPorNombre(const char * nombre)` | Returns the first object, in preorder, with that name that is active in the hierarchy and not marked for destruction, or `nullptr` if it does not exist. |
-| `void * serviciosObjetoPorId(int id)` | Returns the first object in the scene with that id that is not marked for destruction, or `nullptr` if it does not exist or there is no scene. |
+| `void * serviciosObjetoPorId(int id)` | Returns the first object in the scene's linear view with that id that is not marked for destruction, or `nullptr` if it does not exist or there is no scene. When `SceneRegistry::indicePorIdCoincideConVista()` holds it resolves it with `getObjectByID`, excluding the root and marked objects; otherwise it walks the linear view. |
 | `void * serviciosObjetoPorEtiqueta(const char * etiqueta)` | Returns the first object with that tag according to the registry's tag index, skipping those marked for destruction, or `nullptr` if there is none. |
 | `bool serviciosTeclaSostiene(const char * tecla)` | Returns whether the key (GLFW name) is held down; `false` if there is no injected input. |
 | `bool serviciosTeclaPresionada(const char * tecla)` | Returns whether the key was pressed in the current frame; `false` if there is no injected input. |
@@ -809,6 +817,17 @@ Template wrapper for a function of the script tables: its `llamar` invokes it on
 
 ### [`Behaviour/ScriptGameObjectServicios.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServicios.cpp)
 
+#### `struct MotorScript::procesarPeticionesObjetos::LoteAltas`
+
+Local guard of `MotorScript::procesarPeticionesObjetos` that keeps the scene registry in batch loading while object additions are applied, so the flat view is rebuilt only once when the batch closes.
+
+| Function | Description |
+|---|---|
+| `explicit LoteAltas(SceneRegistry * e)` | Stores the registry and starts batch loading on it (`iniciarCargaLote`). |
+| `~LoteAltas()` | Closes the registry batch loading (`finalizarCargaLote`). |
+| `LoteAltas(const LoteAltas &) = delete` | Deleted copy constructor: `LoteAltas` cannot be copied. |
+| `LoteAltas & operator =(const LoteAltas &) = delete` | Deleted copy assignment operator: `LoteAltas` cannot be copied. |
+
 #### Free and internal functions
 
 | Function | Description |
@@ -851,7 +870,7 @@ Template wrapper for a function of the script tables: its `llamar` invokes it on
 
 | Function | Description |
 |---|---|
-| `bool estaEnBajasPendientes(const GameObject * objeto)` | Returns `true` if the object is in the list of objects marked for destruction at the end of the frame. |
+| `bool estaEnBajasPendientes(const GameObject * objeto)` | Returns `true` if the object is in the list of objects marked for destruction at the end of the frame. Compares address and handle. |
 
 ### [`Behaviour/ScriptGameObjectServiciosEscenas.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServiciosEscenas.cpp)
 
@@ -897,7 +916,7 @@ Shared state of an asynchronous save to the user folder: owning script, completi
 | Function | Description |
 |---|---|
 | `InterfaceComponent * componenteInterfaz(const void * interfaz)` | Reinterprets the opaque web interface handle as a pointer to `InterfaceComponent`. |
-| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | Returns `true` if the object is marked for destruction at the end of the frame. |
+| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | Returns `true` if the object is marked for destruction at the end of the frame. Compares address and handle. |
 | `template<typename Extractor> decltype(extraer (* static_cast<GameObject * > (nullptr))) buscarInterfazPriorizandoActivo(const char * nombreObjeto,Extractor && extraer)` | Traverses the scene in preorder looking for objects with that name not marked for destruction and applies `extraer` to each one; returns the first non-null result from an object active in the hierarchy or, if there is none, the first from an inactive one. Returns `nullptr` if there is no scene or no matches. |
 | `void sincronizarRigidBodiesSubarbol(GameObject * nodo)` | Recursively traverses the object and its children, telling each `RigidBody` whether its owner is active in the hierarchy. |
 | `GameObject * objetoCanvas(const void * interfaz)` | Reinterprets the opaque native interface handle as the `GameObject` that has the `Canvas`. |
@@ -912,7 +931,7 @@ Shared state of an asynchronous save to the user folder: owning script, completi
 
 | Function | Description |
 |---|---|
-| `std::string nombreLibrePara(const std::string & base,std::vector<std::string> & tomados)` | Returns a name based on `base` that is not in `tomados`, using `ClonadorObjetos::nombreLibre`, which also adds the chosen name to the list. |
+| `std::string nombreLibrePara(const std::string & base)` | Returns `base` if no object in the scene or in the scripts' pending additions uses it and, otherwise, `base N` with the first free N ≥ 1 (the same result as `ClonadorObjetos::nombreLibre`), recording the suffixes in use without copying the names. |
 | `std::vector<std::string> nombresTomados()` | Returns the names in use in the scene plus those of the objects created by scripts that are still waiting to enter the scene. |
 | `bool encolarComponente(GameObject * o,std::unique_ptr<Component> componente)` | Queues a component to be added to the object at the end of the frame. Returns `false` if there is no editor or scene, the object does not belong to the scene or the component is null. |
 | `bool componentePendiente(GameObject * o,bool collider)` | Returns `true` if a collider (with `collider` true) or a `RigidBody` (with `collider` false) is already queued for the object. |
@@ -1095,7 +1114,7 @@ C++ script backend: compiles the `.cpp` into a shared library with the engine's 
 | `void llamarDetener(ComportamientoCargado & comportamiento,GameObject * owner) override` | Invokes the instance's `onStop`, protected against exceptions. |
 | `void llamarContacto(ComportamientoCargado & comportamiento,GameObject * owner,Collider * propio,Collider * otro,TipoContacto tipo) override` | Invokes `onCollisionEnter`, `onCollisionStay` or `onCollisionExit` according to `tipo`, protected against exceptions; does nothing if the behavior is not valid or has already failed. |
 | `static std::string hashBaseArtefacto(const std::string & fuente)` | Returns in hexadecimal the 64-bit FNV-1a hash of the canonical path of the source, the compiler, its flags and the version of the scripts runtime. |
-| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Returns the path of the artifact in the cache folder, formed by `hashBase` and the version fingerprint of the source and its engine includes, with the platform's library extension. |
+| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Returns the path of the artifact in the cache folder, formed by `hashBase` and the version fingerprint of the source and its engine includes (computed with `huellaVersionFuenteMemo`), with the platform's library extension. |
 | `static std::string compiladorRuta()` | Returns the C++ compiler used for scripts, to show it in the editor's status bar. |
 | `static std::string cacheDir()` | Returns the script artifact cache folder. |
 
@@ -1624,6 +1643,21 @@ Interface of a scripting language backend: compiles a source into an artifact, l
 
 Global state of the C++ artifact cache protected by a mutex: one compilation mutex per artifact path, the number of active loads per artifact, the last artifact of each base hash, and the base hash of each artifact.
 
+#### `struct CacheArtefactosCpp::MemoHuellas`
+
+Memo of version fingerprints per loading session, protected by a mutex: the number of open sessions, a generation that changes when the first session opens and when the last one closes, and the fingerprints already computed per source and include directories.
+
+#### `class CacheArtefactosCpp::SesionHuellas`
+
+RAII guard that opens a session of the fingerprint memo when constructed and closes it when destroyed; sessions can be nested.
+
+| Function | Description |
+|---|---|
+| `SesionHuellas()` | Constructor: opens a session with `abrirSesionHuellas`. |
+| `~SesionHuellas()` | Destructor: closes the session with `cerrarSesionHuellas`. |
+| `SesionHuellas(const SesionHuellas &) = delete` | Deleted copy constructor: `SesionHuellas` cannot be copied. |
+| `SesionHuellas & operator =(const SesionHuellas &) = delete` | Deleted copy assignment operator: `SesionHuellas` cannot be copied. |
+
 #### Free and internal functions
 
 | Function | Description |
@@ -1634,6 +1668,10 @@ Global state of the C++ artifact cache protected by a mutex: one compilation mut
 | `inline bool extraerIncludeDeLinea(const std::string & linea,std::string & rutaOut,bool & esComillasOut)` | If the line is an `#include` directive with quotes or angle brackets, writes the included path to `rutaOut`, indicates in `esComillasOut` whether it uses quotes and returns `true`; otherwise returns `false`. |
 | `inline void acumularHuellaArchivoRec(const std::filesystem::path & archivo,const std::vector<std::string> & dirsInclude,std::unordered_set<std::string> & visitados,std::uint64_t & h,int profundidad)` | Accumulates into `h` the size and contents of the file and, recursively, those of each include resolved in its folder (quotes only) or in `dirsInclude`. Visits each file once and is limited to 32 levels and 256 files. |
 | `inline std::string huellaVersionFuente(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | Returns in hexadecimal a fingerprint of the source and of all the includes that can be resolved from it, so that it changes if any of those files changes. |
+| `inline MemoHuellas & memoHuellas()` | Returns the single (static) instance of the `MemoHuellas`. |
+| `inline void abrirSesionHuellas()` | Opens a memo session; opening the first one empties the memo and changes the generation. |
+| `inline void cerrarSesionHuellas()` | Closes a memo session; closing the last one empties the memo and changes the generation, so the next load reads the files again. |
+| `inline std::string huellaVersionFuenteMemo(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | Same as `huellaVersionFuente`, but with a session open it computes the fingerprint of each source and include directories only once and reuses it until the last session closes; without a session it always computes it. The computation is done without holding the mutex. |
 | `inline EstadoRegistro & registro()` | Returns the single (static) instance of `EstadoRegistro`. |
 | `inline std::shared_ptr<std::mutex> lockCompilacion(const std::string & artefactoPath)` | Returns the shared mutex associated with the artifact's path, creating it if it does not exist, to serialize the compilation of the same artifact across threads. |
 | `inline void registrarCarga(const std::string & hashBase,const std::string & artefactoPath,const std::string & dirCache)` | Counts one active load of the artifact, records it as the latest for its base hash and deletes from the cache folder the other artifacts with that base hash that are not loaded. |

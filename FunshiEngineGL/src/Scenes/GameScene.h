@@ -32,6 +32,7 @@
 #include "../Configuracion/DimensionProyecto.h"
 #include "../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../Events/EventBus.h"
+#include "../Fisicas/ContactoFisico.h"
 #include "../GUI/SimuladorMovil/SimuladorTelefonoGUI.h"
 #include "../Iluminacion/LightSystem.h"
 #include "../Input/InputScripts.h"
@@ -47,6 +48,7 @@
 #include "Indice/CatalogoEscenasJuego.h"
 #include "Juego/AplicadorPropiedadesEscena.h"
 #include "Juego/CompiladorScriptsEscena.h"
+#include "Serializacion/SceneSerializer.h"
 
 class AssetManager;
 class AudioEngine;
@@ -66,6 +68,7 @@ class RastreadorCambiosEscena;
 class RenderTarget;
 class SceneMenuBarInterface;
 class SceneRegistry;
+class Script;
 class SceneRenderer;
 class SceneSelectedInterface;
 class SceneSerializer;
@@ -143,8 +146,10 @@ private:
     std::string directorioEscena_;
     std::string rutaEscenaTxt_;
     std::string directorioMemoryProyecto_;
-    std::string directorioSnapshot_;
-    std::string indiceSnapshot_;
+    // Escena al entrar en Play (indice y binarios FOB2 en memoria): la
+    // restauran Stop, Reset y la vuelta a la escena de inicio.
+    SnapshotEscena snapshotSimulacion_;
+    bool haySnapshotSimulacion_ = false;
     bool menuActivo = false;
     Apariencia apariencia;
     DimensionProyecto dimensionProyecto = DimensionProyecto::TresD;
@@ -155,17 +160,33 @@ private:
     bool cambiandoEscena_ = false;
     bool avisoCargaPendiente_ = false;
     std::string escenaAnteriorAviso_;
-    std::vector<GameObject*> objetosALlevarEscena_;
-    std::vector<GameObject*> objetosPersistentesEscena_;
+    // Instancias marcadas entre cuadros: se guardan con su handle y siguen
+    // vigentes solo mientras el registro resuelve ese handle a la misma
+    // direccion (un objeto borrado deja de contar aunque otro ocupe su
+    // direccion).
+    struct ObjetoRetenido {
+        GameObject* objeto = nullptr;
+        ObjetoHandle handle{};
+    };
+    std::vector<ObjetoRetenido> objetosALlevarEscena_;
+    std::vector<ObjetoRetenido> objetosPersistentesEscena_;
     struct PersistenteUnico {
         std::string clave;
         GameObject* objeto = nullptr;
+        ObjetoHandle handle{};
         std::string escenaOrigenId;
         int idOriginal = -1;
         std::string nombreOriginal;
         bool reemplazarCopiasPorNombre = false;
     };
     std::vector<PersistenteUnico> persistentesUnicosEscena_;
+
+    // Buffers por cuadro reutilizados (conservan su capacidad entre cuadros).
+    std::vector<ObjetoHandle> handlesScriptsActivos_;
+    std::vector<Script*> scriptsActivosObjeto_;
+    std::vector<EventoContacto> eventosContactoCuadro_;
+    std::vector<LightData> lucesCuadro_;
+    std::vector<GameObject*> duenosLucesCuadro_;
 
     // Herramientas y estado del viewport del editor.
     std::unique_ptr<GizmoController> gizmoController_;
@@ -200,6 +221,7 @@ private:
     bool guardarSnapshotSimulacion();
     bool snapshotSimulacionDisponible() const;
     bool restaurarSnapshotSimulacion();
+    bool restaurarSnapshotSimulacionValidado();
     void eliminarSnapshotSimulacion() noexcept;
     void conectarEscenasScript();
     void inicializarSimulacionEscena(bool porCambioEscena);

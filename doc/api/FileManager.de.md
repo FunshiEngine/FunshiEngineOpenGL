@@ -45,7 +45,7 @@ Fassade des Datei-Explorers des Editors. Besitzt das Modell `GestorDeArchivos`, 
 
 | Funktion | Beschreibung |
 |---|---|
-| `explicit FileManager(const std::string & pathProyect,const std::string & rootName="FunshiEngine-DATA")` | Konstruiert die Fassade für den Projektpfad und den Wurzelnamen (standardmäßig `FunshiEngine-DATA`, falls leer), erzeugt den `GestorDeArchivos` und, falls der Pfad nicht leer ist, einen `FileSystemWatcher` darauf. |
+| `explicit FileManager(const std::string & pathProyect,const std::string & rootName="FunshiEngine-DATA")` | Konstruiert die Fassade für den Projektpfad und den Wurzelnamen (standardmäßig `FunshiEngine-DATA`, falls leer), erzeugt den `GestorDeArchivos` und, falls der Pfad nicht leer ist, einen `FileSystemWatcher` darauf. Der Watcher des Explorers meldet keine Inhaltsschreibvorgänge: Baum und Raster zeigen nur Pfade. |
 | `~FileManager()` | Standarddestruktor: gibt den `GestorDeArchivos` und den `FileSystemWatcher` frei, die er besitzt. |
 | `FileManager(const FileManager &) = delete` | Gelöschter Kopierkonstruktor: `FileManager` kann nicht kopiert werden. |
 | `FileManager & operator =(const FileManager &) = delete` | Gelöschter Kopierzuweisungsoperator: `FileManager` kann nicht kopiert werden. |
@@ -92,6 +92,7 @@ Eintrag einer Verzeichnisauflistung, die das Raster des Explorers zeichnet: Name
 | Funktion | Beschreibung |
 |---|---|
 | `Carpeta * buscarPreOrden(ArbolEnlazado<File * > * arbol,Position<File * > * current,const std::string & ruta)` | Durchläuft den Dateibaum ab `current` in Preorder und gibt den ersten `Carpeta` zurück, dessen vollständiger Pfad (Stammverzeichnis + Name) gleich `ruta` ist, wobei als `std::filesystem::path` verglichen wird. Gibt `nullptr` zurück, wenn er nicht gefunden wird oder der übereinstimmende Knoten kein Ordner ist. |
+| `std::unique_ptr<FileSystemWatcher> crearVigilanteArbol(const std::string & raiz)` | Erzeugt den `FileSystemWatcher` des Explorers für `raiz` mit dem Standardintervall und ohne das Schreiben von Dateiinhalten zu überwachen. |
 
 ## [`FileManager/FileSelection.h`](../../FunshiEngineGL/src/FileManager/FileSelection.h)
 
@@ -103,18 +104,19 @@ Zwischen dem Baum- und dem Inhaltspanel des Explorers geteilter Navigationszusta
 
 ### `class FileSystemWatcher`
 
-Überwacht das Projektverzeichnis, um außerhalb des Editors vorgenommene Änderungen zu erkennen. Unter Linux verwendet er einen einzigen nicht blockierenden `inotify`-Deskriptor mit einem Watch pro Ordner, der vom GUI-Thread aus abgefragt wird; auf anderen Plattformen vergleicht er alle `intervalo` (standardmäßig 3 s) die `mtime` des Stammverzeichnisses.
+Überwacht das Projektverzeichnis, um außerhalb des Editors vorgenommene Änderungen zu erkennen. Unter Linux verwendet er einen einzigen nicht blockierenden `inotify`-Deskriptor mit einem Watch pro Ordner, der vom GUI-Thread aus abgefragt wird; auf anderen Plattformen vergleicht er alle `intervalo` (standardmäßig 3 s) die `mtime` des Stammverzeichnisses. Mit `vigilarContenido` auf `false` zählt das Schreiben des Inhalts einer Datei (`IN_MODIFY`) nicht als Änderung; das Polling hängt nicht von dieser Option ab.
 
 | Funktion | Beschreibung |
 |---|---|
-| `explicit FileSystemWatcher(const std::string & raiz,std::chrono::milliseconds intervalo=INTERVALO_POLLING_DEFECTO)` | Konstruiert den Überwacher für `raiz`. Unter Linux öffnet er `inotify` im nicht blockierenden Modus und fügt dem gesamten Zweig Watches hinzu (bleibt bei einem Fehlschlag mit `fd_ == -1` inaktiv); auf anderen Plattformen speichert er das Intervall und die aktuelle `mtime` des Stammverzeichnisses. |
+| `explicit FileSystemWatcher(const std::string & raiz,std::chrono::milliseconds intervalo=INTERVALO_POLLING_DEFECTO,bool vigilarContenido=true)` | Konstruiert den Überwacher für `raiz`. Unter Linux öffnet er `inotify` im nicht blockierenden Modus und fügt dem gesamten Zweig Watches hinzu (bleibt bei einem Fehlschlag mit `fd_ == -1` inaktiv); auf anderen Plattformen speichert er das Intervall und die aktuelle `mtime` des Stammverzeichnisses. Mit `vigilarContenido` auf `false` lässt die `inotify`-Maske `IN_MODIFY` weg. |
 | `~FileSystemWatcher()` | Destruktor: schließt den `inotify`-Deskriptor, falls er geöffnet ist. |
 | `FileSystemWatcher(const FileSystemWatcher &) = delete` | Gelöschter Kopierkonstruktor: `FileSystemWatcher` kann nicht kopiert werden. |
 | `FileSystemWatcher & operator =(const FileSystemWatcher &) = delete` | Gelöschter Kopierzuweisungsoperator: `FileSystemWatcher` kann nicht kopiert werden. |
 | `bool huboCambiosYConsumir()` | Leert unter Linux die `inotify`-Ereignisse und gibt `true` zurück, wenn Änderungen vorlagen, wobei die Markierung gelöscht wird. Auf anderen Plattformen wird nach Ablauf des Intervalls die `mtime` der Wurzel mit der vorherigen verglichen und `true` zurückgegeben, wenn sie sich geändert hat. |
 | `bool tieneVigilanciaNativa() const` | Gibt an, ob ein aktiver `inotify`-Deskriptor vorhanden ist. |
+| `bool vigilaContenido() const` | Gibt an, ob das Schreiben des Inhalts einer Datei als Änderung zählt. |
 | `void aplicarVigilanciaRecursiva()` | Fügt dem Stammordner und allen seinen Unterordnern Watches hinzu. |
-| `void agregarWatch(const std::string & rutaCarpeta)` | Fügt unter Linux dem Ordner einen `inotify`-Watch mit der Maske für Erstellen, Löschen, Verschieben und Ändern hinzu und registriert den dem Pfad zugeordneten Watch-Deskriptor. |
+| `void agregarWatch(const std::string & rutaCarpeta)` | Fügt unter Linux dem Ordner einen `inotify`-Watch mit der Maske für Erstellen, Löschen und Verschieben hinzu, dazu die für Inhaltsänderungen, wenn `vigilarContenido` aktiv ist, und registriert den dem Pfad zugeordneten Watch-Deskriptor. |
 | `void agregarWatchRama(const std::string & raizRama)` | Fügt dem Ordner einen Watch hinzu und durchläuft rekursiv seine Unterverzeichnisse, wobei jedem einer hinzugefügt wird. Tut nichts, wenn der Pfad leer ist oder kein aktiver Deskriptor vorhanden ist. |
 | `void leerEventos()` | Liest alle verfügbaren Ereignisse des `inotify`-Deskriptors: markiert, dass Änderungen vorlagen, entfernt die vom Kernel verworfenen Watches und fügt den neu erstellten Ordnern Watches hinzu; ein Überlauf der Warteschlange zählt ebenfalls als Änderung. |
 

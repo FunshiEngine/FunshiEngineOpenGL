@@ -22,14 +22,15 @@ Szene der Engine, die vom Editor und vom exportierten Spiel (ohne `GUIManager`) 
 | `void sincronizarAudioPlay(bool entrarEnPlay,bool conservarMusica=false)` | Injiziert die Audio-Engine in die `AudioSource` und `Musica` der Szene; beim Eintritt in Play werden die mit automatischer Wiedergabe abgespielt (ohne dieselbe Musikliste zu unterbrechen, wenn `conservarMusica`), beim Verlassen werden sie gestoppt, wobei zusätzlich die gesamte Musik gestoppt und die Lautstärken zurückgesetzt werden, sofern die Musik nicht erhalten bleibt. |
 | `void recargarEscenaDesdeDisco()` | Lädt die aktuelle Szene erneut von der Festplatte, wobei zuvor ungenutzte Objekte, Meshes und Texturen freigegeben werden, und stellt die Auswahl und die aufgeklappten Knoten des Baums wieder her; bewirkt nichts, wenn die Szenendatei nicht existiert. Meldet das Neuladen in der Statusleiste. |
 | `void limpiarDirtyEscena()` | Entfernt die Änderungsmarkierung von der Wurzel und von allen Objekten der Szene. |
-| `bool guardarSnapshotSimulacion()` | Speichert die Szene in einem neuen temporären Verzeichnis (`/dev/shm`, das temporäre Systemverzeichnis oder neben der Szene), um sie beim Anhalten oder Neustarten der Simulation wiederherzustellen, und merkt sich die aktive Kamera. Gibt `false` zurück, wenn kein gültiger Snapshot erstellt werden konnte. |
-| `bool snapshotSimulacionDisponible() const` | Gibt an, ob ein Simulations-Snapshot mit gültigem Index und gültigen Binärdateien existiert. |
-| `bool restaurarSnapshotSimulacion()` | Lädt die Szene aus dem Simulations-Snapshot, wobei die Spieloberfläche, die Canvas-Werkzeuge und die Caches des Renderers geleert werden, bereitet die Szene mit der gespeicherten aktiven Kamera vor und behält die Auswahl und die geöffneten Knoten des Baums bei. Gibt `false` zurück, wenn kein gültiger Snapshot vorhanden ist. |
-| `void eliminarSnapshotSimulacion()` | Löscht das Verzeichnis des Simulations-Snapshots von der Festplatte, falls es existiert, und vergisst seine Pfade; meldet über `stderr`, wenn es nicht gelöscht werden konnte. |
+| `bool guardarSnapshotSimulacion()` | Speichert die Szene im Speicher (Index und eine FOB2-Binärdatei pro Objekt, mit denselben Bytes wie beim Speichern auf die Festplatte und unter Neuvergabe der IDs 0 der lebenden Szene), um sie beim Anhalten oder Neustarten der Simulation oder bei der Rückkehr zur Startszene wiederherzustellen, und merkt sich die aktive Kamera. Prüft den Snapshot einmal beim Speichern. Gibt `false` zurück, wenn kein gültiger Snapshot erstellt werden konnte. |
+| `bool snapshotSimulacionDisponible() const` | Gibt an, ob ein gültiger Simulations-Snapshot im Speicher vorhanden ist. |
+| `bool restaurarSnapshotSimulacion()` | Prüft den Snapshot mit `snapshotSimulacionDisponible` und stellt ihn mit `restaurarSnapshotSimulacionValidado` wieder her. Gibt `false` zurück, wenn kein gültiger Snapshot vorhanden ist. |
+| `bool restaurarSnapshotSimulacionValidado()` | Lädt die Szene aus dem Simulations-Snapshot, ohne ihn erneut zu prüfen, wobei die Spieloberfläche, die Canvas-Werkzeuge und die Caches des Renderers geleert werden, bereitet die Szene mit der gespeicherten aktiven Kamera vor und behält die Auswahl und die geöffneten Knoten des Baums bei. Wird vom Zurücksetzen verwendet, das den Snapshot vor dem Anhalten der Skripte prüft. Gibt `false` zurück, wenn kein Serialisierer vorhanden ist. |
+| `void eliminarSnapshotSimulacion()` | Gibt den Simulations-Snapshot im Speicher frei, falls er existiert. |
 | `void conectarEscenasScript()` | Legt fest, welche Szenen verfügbar sind, und stellt den Skripten die Szenendienste bereit (Wechsel nach Name oder Index anfordern, neu laden, aktuelle Szene abfragen, Objekte zwischen Szenen mitnehmen oder beibehalten); erlaubt außerdem dem Netzwerkserver, Szenenwechsel anzufordern. |
-| `void inicializarSimulacionEscena(bool porCambioEscena)` | Bereitet die Simulation beim Wechsel in den Play-Modus oder nach einem Szenenwechsel vor: beim Start von Play werden die Rückgängig-Markierung und der Änderungsstatus gespeichert, der Szenenkatalog gestartet und der Snapshot erstellt (nur im Editor); danach werden die Rigid Bodies mit ihren Objekten synchronisiert, das Audio gestartet, die Skriptdienste injiziert und das Laden der Skripte in die Warteschlange gestellt. |
-| `void ejecutarInicioScriptsEscena()` | Ruft `iniciarSiNecesario` für jedes Skript der aktiven Objekte auf, wobei jedes Objekt per Handle aufgelöst wird, um Erstellungen und Löschungen während des Durchlaufs zu tolerieren. |
-| `void sincronizarScriptsActivosEscena()` | Ruft `sincronizarEstadoActivo` in jedem Skript aller Objekte (aktiv oder nicht) auf, um `onEnable` und `onDisable` gemäß ihrem Zustand auszulösen, wobei jedes Objekt über sein Handle aufgelöst wird. |
+| `void inicializarSimulacionEscena(bool porCambioEscena)` | Bereitet die Simulation beim Wechsel in den Play-Modus oder nach einem Szenenwechsel vor: beim Start von Play werden die Rückgängig-Markierung und der Änderungsstatus gespeichert, der Szenenkatalog gestartet und der Snapshot erstellt (nur im Editor); danach werden die Rigid Bodies mit ihren Objekten synchronisiert, das Audio gestartet, die Skriptdienste injiziert und das Laden der Skripte in die Warteschlange gestellt. Die Körper kommen aus der `RigidBody`-Ansicht der Registry. |
+| `void ejecutarInicioScriptsEscena()` | Ruft `iniciarSiNecesario` für jedes Skript der aktiven Objekte auf, wobei jedes Objekt per Handle aufgelöst wird, um Erstellungen und Löschungen während des Durchlaufs zu tolerieren. Die Objekte kommen aus der `Script`-Ansicht der Registry; ihre Handles werden vor dem Aufruf der Skripte kopiert. |
+| `void sincronizarScriptsActivosEscena()` | Ruft `sincronizarEstadoActivo` in jedem Skript aller Objekte (aktiv oder nicht) auf, um `onEnable` und `onDisable` gemäß ihrem Zustand auszulösen, wobei jedes Objekt über sein Handle aufgelöst wird. Die Objekte kommen aus der `Script`-Ansicht der Registry; ihre Handles werden vor dem Aufruf der Skripte kopiert. |
 | `void aplicarCambioEscenaPendiente()` | Wendet den von einem Skript angeforderten Szenenwechsel an: meldet das Entladen, entnimmt die persistenten oder mitzunehmenden Teilbäume, stoppt die Skripte der ausgehenden Szene, lädt die Zielszene (aus dem Snapshot, wenn es die Anfangsszene ist), entfernt Duplikate eindeutiger persistenter Objekte, stellt die übertragenen Teilbäume wieder her und startet die neue Szene mit ihren Skripten. |
 | `void avisarEscenaCargadaSiCorresponde()` | Ist die Ladebenachrichtigung markiert und ist nichts mehr zu kompilieren, gibt sie an die Skripte die Benachrichtigung und das Ereignis „Szene geladen“ aus und gibt die während des Ladens zurückgehaltenen Netzwerknachrichten frei. |
 | `bool cargarEscenaJuego(const CatalogoEscenasJuego::Escena & escena)` | Lädt eine Szene des Katalogs aus ihren Dateien und ihrem Asset-Manifest, bereitet sie mit ihrer aktiven Kamera vor und gibt ungenutzte Meshes und Texturen frei. Gibt `false` zurück, wenn kein Serialisierer vorhanden ist oder die Szenendatei nicht existiert. |
@@ -37,7 +38,7 @@ Szene der Engine, die vom Editor und vom exportierten Spiel (ohne `GUIManager`) 
 | `bool llevarObjetoAEscena(GameObject * objeto)` | Markiert das Objekt für die Übertragung in die nächste Szene. Gibt `false` außerhalb des Play-Modus zurück, wenn es die Wurzel ist oder nicht zur Szene gehört. |
 | `bool mantenerObjetoEntreEscenas(GameObject * objeto,bool mantener)` | Fügt das Objekt der Liste der szenenübergreifend persistenten Objekte hinzu oder entfernt es daraus; beim Entfernen wird es auch aus den eindeutig persistenten Objekten genommen. Gibt `false` außerhalb des Play-Modus zurück, wenn es die Wurzel ist oder nicht zur Szene gehört. |
 | `bool mantenerObjetoUnicoEntreEscenas(GameObject * objeto,const std::string & clave,bool reemplazarCopiasPorNombre=false)` | Registriert das Objekt als eindeutig persistent mit dem angegebenen Schlüssel. Ist bereits ein anderes lebendes Objekt mit diesem Schlüssel vorhanden, wird dieses deaktiviert, seine Zerstörung angefordert und `false` zurückgegeben; `false` wird auch außerhalb des Play-Modus, bei leerem Schlüssel oder ungültigem Objekt zurückgegeben. |
-| `bool esObjetoPersistente(const GameObject * objeto) const` | Gibt an, ob das Objekt während des Play-Modus als szenenübergreifend persistent markiert ist. |
+| `bool esObjetoPersistente(const GameObject * objeto) const` | Gibt an, ob das Objekt während des Play-Modus als szenenübergreifend persistent markiert ist: Eine Markierung speichert diese Adresse, und ihr Handle löst sich noch zu ihr auf. Der übergebene Zeiger wird nicht dereferenziert. |
 | `void pintarPanelSceneView()` | Zeichnet das Fenster des Szenen-Panels des Editors mit der Steuerleiste, der Render-Textur (oder dem Rahmen des Telefonsimulators) und dem Statistik-Overlay und speichert sein Rechteck sowie, ob sich die Maus darüber befindet. Zeichnet nichts im Spielmodus oder bei ausgeblendeter GUI. |
 | `void pintarViewportsGUI()` | Zeichnet für jede Kameravorschau ein Fenster mit ihrer vertikal gespiegelten Textur und akzeptiert das Ablegen von Dateien darauf, um das entsprechende Objekt zu erstellen. |
 | `void pintarInterfacesJuego()` | Zeichnet im Play-Modus den Rahmen des Telefonsimulators, wenn er aktiv ist, und das Web-HUD der Spieloberfläche, das Eingaben erhält, wenn ImGui die Maus nicht erfasst. |
@@ -78,8 +79,8 @@ Szene der Engine, die vom Editor und vom exportierten Spiel (ohne `GUIManager`) 
 | `void pintarVentanaRendimiento()` | Zeichnet das Fenster der Leistungsschalter, das in der Projektdatei speichert. |
 | `void pintarVentanaGit()` | Zeichnet das Fenster der Versionsverwaltung, das gesperrt ist, solange die Simulation läuft. |
 | `void solicitarMenuContextualViewport(float x,float y)` | Fordert das Öffnen des Kontextmenüs des Viewports an der gegebenen Position an; wird im Spielmodus ignoriert. |
-| `void update(float deltaTime)` | Schreitet einen Frame fort: Musik, Verfolgung externer Änderungen, native Oberfläche und Partikel; verwaltet das Zurücksetzen sowie die Übergänge beim Eintritt in Play und beim Verlassen (wobei der Snapshot wiederhergestellt wird); und schreitet in Play ohne Pause und ohne aktives Gizmo die Physik fort, meldet Kontakte und Kollisionen, verarbeitet Aufgaben, aktualisiert die Objekte und wendet von Skripten angeforderte Erstellungen, Entfernungen und Szenenwechsel an. |
-| `void emitirParticulas(float deltaTime)` | Lässt jeden aktiven `EmisorParticulas` von seiner globalen Position und Rotation aus emittieren, wobei die Emission nach dem Abstand zur Kamera des letzten Bildes reduziert wird, falls konfiguriert. Tut bei nicht positivem `deltaTime` nichts. |
+| `void update(float deltaTime)` | Schreitet einen Frame fort: Musik, Verfolgung externer Änderungen, native Oberfläche und Partikel; verwaltet das Zurücksetzen sowie die Übergänge beim Eintritt in Play und beim Verlassen (wobei der Snapshot wiederhergestellt wird); und schreitet in Play ohne Pause und ohne aktives Gizmo die Physik fort, meldet Kontakte und Kollisionen, verarbeitet Aufgaben, aktualisiert die Objekte und wendet von Skripten angeforderte Erstellungen, Entfernungen und Szenenwechsel an. Vor dem Ausstoßen der Partikel berechnet sie die globalen Transforms in Vorordnung mit `SceneRegistry::actualizarTransformsGlobales`. |
+| `void emitirParticulas(float deltaTime)` | Lässt jeden aktiven `EmisorParticulas` von seiner globalen Position und Rotation aus emittieren, wobei die Emission nach dem Abstand zur Kamera des letzten Bildes reduziert wird, falls konfiguriert. Tut bei nicht positivem `deltaTime` nichts. Durchläuft die `EmisorParticulas`-Ansicht der Registry. |
 | `void registrarTeclaScript(int key,int action)` | Registriert ein Tastaturereignis in der Skripteingabe und in der Spieloberfläche. |
 | `void registrarMouseScript(double x,double y)` | Registriert die Mausbewegung in der Skripteingabe. |
 | `void registrarBotonMouseScript(int button,int action)` | Registriert ein Maustastenereignis in der Skripteingabe. |
@@ -93,7 +94,7 @@ Szene der Engine, die vom Editor und vom exportierten Spiel (ohne `GUIManager`) 
 | `bool ratonSobreInterfazNativa() const` | Gibt an, ob sich die Maus über einem Widget der nativen Oberfläche befindet. |
 | `bool resolverCentroWidgetCanvas(const std::string & nombreWidget,float & outX,float & outY)` | Sucht in den Bildschirm-Canvases ein sichtbares Widget nach Namen, beginnend mit dem letzten, und schreibt seinen Mittelpunkt in Fensterkoordinaten (unter Berücksichtigung des Telefonsimulators). Gibt `false` zurück, wenn es nicht gefunden wird. |
 | `void actualizarCanvas3D(const EntradaUI & entrada,Vec2UI raton,float anchoVista,float altoVista,bool capturado)` | Aktualisiert die Interaktion der 3D-Canvas mit der UI-Eingabe, der Mausposition und der Ansichtsgröße unter Verwendung der aktiven Kamera. |
-| `void gameScene()` | Zeichnet den Frame: sammelt die Lichter, erstellt den `FrameContext`, entscheidet über das Ziel (Panel, Vollbild oder Übergang zwischen beiden), aktualisiert den Audio-Listener, rendert die Szene, verarbeitet die Werkzeuge für Tilemap, Terrain und Canvas, die Auswahl, die GUI, das Ziehen von Dateien, die Spieloberflächen, den Ladebildschirm und das Gizmo. |
+| `void gameScene()` | Zeichnet den Frame: sammelt die Lichter, erstellt den `FrameContext`, entscheidet über das Ziel (Panel, Vollbild oder Übergang zwischen beiden), aktualisiert den Audio-Listener, rendert die Szene, verarbeitet die Werkzeuge für Tilemap, Terrain und Canvas, die Auswahl, die GUI, das Ziehen von Dateien, die Spieloberflächen, den Ladebildschirm und das Gizmo. Vor dem Sammeln der Lichter berechnet sie die globalen Transforms in Vorordnung mit `SceneRegistry::actualizarTransformsGlobales`. |
 | `void setGizmoOperation(OperacionGizmo operation)` | Setzt die Operation des Gizmos (verschieben, drehen oder skalieren). |
 | `void setProveedorAtajos(std::function<const MapaAtajosEditor * ()> proveedor)` | Setzt die Funktion, die dem Gizmo die Tastenkürzelzuordnung des Editors bereitstellt. |
 | `OperacionGizmo getGizmoOperation() const` | Gibt die Operation des Gizmos zurück oder `Trasladar`, wenn kein Gizmo vorhanden ist. |
@@ -166,9 +167,13 @@ Szene der Engine, die vom Editor und vom exportierten Spiel (ohne `GUIManager`) 
 | `const std::vector<ScriptRuntime::ResultadoCarga> & resultadosCarga() const` | Gibt die Ladeergebnisse jedes Skripts zurück. |
 | `void descargarScripts()` | Entlädt alle Skripte der Szene. |
 
+#### `struct GameScene::ObjetoRetenido`
+
+Über Frames hinweg markiertes Objekt, das in die nächste Szene mitgenommen oder szenenübergreifend behalten wird: seine Adresse und sein `ObjetoHandle`. Es bleibt nur gültig, solange die Registry dieses Handle zur selben Adresse auflöst.
+
 #### `struct GameScene::PersistenteUnico`
 
-Eintrag eines eindeutigen, szenenübergreifend persistenten Objekts: Schlüssel, Objekt, ID der Ursprungsszene, ursprüngliche ID und ursprünglicher Name und ob die Kopien mit demselben Namen in der Zielszene gelöscht werden sollen.
+Eintrag eines eindeutigen, szenenübergreifend persistenten Objekts: Schlüssel, Objekt, ID der Ursprungsszene, ursprüngliche ID und ursprünglicher Name und ob die Kopien mit demselben Namen in der Zielszene gelöscht werden sollen. Das Objekt wird mit seinem `ObjetoHandle` gespeichert und zählt, solange die Registry dieses Handle zur selben Adresse auflöst.
 
 ### [`Scenes/GameSceneEscenasJuego.cpp`](../../FunshiEngineGL/src/Scenes/GameSceneEscenasJuego.cpp)
 
@@ -182,6 +187,7 @@ Aus der ausgehenden Szene entnommener Objektteilbaum mit dem Besitz seiner Objek
 |---|---|
 | `bool archivosEscenaExisten(const CatalogoEscenasJuego::Escena & escena)` | Gibt an, ob die Indexdatei der Szene existiert. |
 | `bool esDescendienteDeAlguno(const GameObject * candidato,const std::unordered_set<const GameObject * > & conjunto)` | Gibt an, ob ein Vorfahre des Objekts zur Menge gehört. |
+| `bool esElMismo(GameObject * objeto,ObjetoHandle handle,const GameObject * vivo)` | Gibt an, ob die gespeicherte Instanz (Adresse und Handle) das lebende Objekt `vivo` ist: gleiche Adresse und gleiches Handle. |
 | `void quitarRigidBodiesDeSubarbol(GameObject * raiz,PhysicsEngine * fisica)` | Entfernt die Rigid Bodies des Objekts und aller seiner Nachkommen aus der Physik. |
 | `void refrescarRigidBodiesDeSubarbol(GameObject * raiz,EditorController * editor)` | Registriert die Rigid Bodies des Objekts und aller seiner Nachkommen erneut in der Physik. |
 | `bool subarbolContiene(const GameObject * raiz,const GameObject * buscado)` | Gibt an, ob `buscado` die Wurzel des Teilbaums oder einer ihrer Nachfahren ist. |
@@ -192,7 +198,6 @@ Aus der ausgehenden Szene entnommener Objektteilbaum mit dem Besitz seiner Objek
 
 | Funktion | Beschreibung |
 |---|---|
-| `std::vector<std::filesystem::path> candidatosBaseSnapshotSimulacion(const std::string & directorioEscena)` | Gibt die Kandidatenverzeichnisse für den Simulations-Snapshot ohne Wiederholungen zurück: `/dev/shm` unter Linux, das temporäre Verzeichnis des Systems und das übergeordnete Verzeichnis des Szenenverzeichnisses. |
 | `std::unordered_set<std::string> recolectarRutasTexturaEscena(ListaDE<GameObject * > * objs)` | Gibt die absoluten Pfade aller von der Szene verwendeten Texturen zurück: Material-Maps, Sprites, Tilesets, Partikel, Terrain-Ebenen und Skybox-Flächen. |
 
 ### [`Scenes/VigilanteEscenaExterna.h`](../../FunshiEngineGL/src/Scenes/VigilanteEscenaExterna.h)
@@ -399,8 +404,8 @@ Controller der Editoroperationen auf der Szene, der weder das Register noch die 
 | `bool aplicarBytesComponente(GameObject * object,Component * target,const std::vector<char> & bytes)` | Wendet eine binäre Momentaufnahme der Komponenten-Zwischenablage auf eine vorhandene Komponente des Objekts an, wobei zuvor dessen `RigidBody` aus der Physikwelt entfernt und anschließend je nach Typ Physik, Collider, Transform oder Tilemap synchronisiert werden. Gibt `true` zurück, wenn die Anwendung erfolgreich war. |
 | `void registerSceneRigidBodies()` | Durchläuft alle Objekte der Szene einschließlich der Wurzel und baut den Körper derjenigen mit `RigidBody` neu auf und registriert ihn in der Physikwelt; wird nach dem Laden einer Szene verwendet. |
 | `void refreshRigidBody(GameObject * object)` | Baut den Physikkörper des Objekts neu auf: invalidiert die zwischengespeicherte Kollisionsform, wendet gegebenenfalls die 2D-Einschränkungen an, entfernt den alten Körper aus der Welt, erstellt einen neuen und fügt ihn wieder hinzu. Bewirkt nichts, wenn das Objekt keinen `RigidBody` hat. |
-| `void sincronizarTerrenos(ListaDE<GameObject * > * objetos)` | Bringt die Kollision der Terrains der Liste auf den neuesten Stand: Hat sich eine Region geändert, wird der Körper erneut in der Welt registriert, hat er sich vollständig geändert, wird er neu aufgebaut. Wird einmal pro Frame aufgerufen. |
-| `void sincronizarTilemaps(ListaDE<GameObject * > * objetos)` | Baut den physischen Körper der Objekte der Liste neu auf, deren `TilemapCollider` Änderungen an Zellen, Ebenen oder Kollisionsformen meldet. |
+| `void sincronizarTerrenos(ListaDE<GameObject * > * objetos)` | Bringt die Kollision der Terrains der Liste auf den neuesten Stand: Hat sich eine Region geändert, wird der Körper erneut in der Welt registriert, hat er sich vollständig geändert, wird er neu aufgebaut. Wird einmal pro Frame aufgerufen. Mit der linearen Ansicht ihrer Szene durchläuft sie die `TerrenoCollider`-Ansicht der Registry. |
+| `void sincronizarTilemaps(ListaDE<GameObject * > * objetos)` | Baut den physischen Körper der Objekte der Liste neu auf, deren `TilemapCollider` Änderungen an Zellen, Ebenen oder Kollisionsformen meldet. Gibt es im Prozess keinen lebenden `TilemapCollider`, kehrt sie zurück, ohne die Liste zu durchlaufen. Mit der linearen Ansicht ihrer Szene durchläuft sie die `TilemapCollider`-Ansicht der Registry. |
 | `GameObject * getSelectedObject() const` | Gibt das Hauptobjekt der Auswahl zurück oder `nullptr`, wenn keine Auswahl besteht. |
 | `const std::vector<GameObject * > & getSeleccion() const` | Gibt die Mehrfachauswahl in Reihenfolge zurück; sie enthält das Hauptobjekt, sofern vorhanden. |
 | `std::size_t cantidadSeleccion() const` | Gibt die Anzahl der ausgewählten Objekte zurück. |
@@ -953,8 +958,9 @@ Schnittpunkt des Mausstrahls mit einem 3D-Canvas: das Canvas-Objekt, das Pixel (
 | Funktion | Beschreibung |
 |---|---|
 | `int modoDe(GameObject & canvas)` | Gibt den Modus der Komponente `Canvas` des Objekts zurück; `Pantalla`, wenn es keinen Canvas hat oder der gespeicherte Wert weder `Camara` noch `Mundo` ist. |
-| `std::vector<GameObject * > recolectarPantalla(ListaDE<GameObject * > * objetos)` | Gibt die Wurzel-Canvas der Szene im Modus `Pantalla` zurück, in der Zeichenreihenfolge von `RecolectorCanvas`. |
-| `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos)` | Gibt die Wurzel-Canvas der Szene zurück, die in 3D gezeichnet werden (Modi `Camara` und `Mundo`), in der Zeichenreihenfolge von `RecolectorCanvas`. |
+| `std::vector<GameObject * > recolectarPantalla(ListaDE<GameObject * > * objetos,SceneRegistry * registro=nullptr)` | Gibt die Wurzel-Canvas der Szene im Modus `Pantalla` zurück, in der Zeichenreihenfolge von `RecolectorCanvas`. Mit `registro` (dem Besitzer von `objetos`) durchläuft sie dessen `Canvas`-Ansicht. |
+| `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos,SceneRegistry * registro=nullptr)` | Gibt die Wurzel-Canvas der Szene zurück, die in 3D gezeichnet werden (Modi `Camara` und `Mundo`), in der Zeichenreihenfolge von `RecolectorCanvas`. Mit `registro` (dem Besitzer von `objetos`) durchläuft sie dessen `Canvas`-Ansicht. |
+| `void recolectarPorModo(ListaDE<GameObject * > * objetos,std::vector<GameObject * > & pantalla,std::vector<GameObject * > & escena,SceneRegistry * registro=nullptr)` | Führt eine einzige Sammlung mit `RecolectorCanvas` durch und teilt sie stabil auf: `pantalla` erhält die Canvas im Modus `Pantalla` und `escena` die in `Camara` und `Mundo`, in derselben Reihenfolge wie `recolectarPantalla` und `recolectar`. Ersetzt den Inhalt beider Vektoren und behält ihre Kapazität. Mit `registro` (dem Besitzer von `objetos`) durchläuft sie dessen `Canvas`-Ansicht. |
 | `GameObject * camaraDe(GameObject & canvas,ListaDE<GameObject * > * objetos,GameObject * camaraJuego)` | Gibt das Objekt zurück, dessen Name mit der im Canvas angegebenen Kamera übereinstimmt und das ein `CameraComponent` hat; benennt der Canvas keine oder wird sie nicht gefunden, gibt sie `camaraJuego` zurück. |
 | `void tamano(GameObject & canvas,float anchoVista,float altoVista,float & ancho,float & alto)` | Berechnet die Größe der Canvas-Oberfläche in Pixeln: die Referenzauflösung (mindestens 1) im Modus `Mundo` und die Größe der Ansicht in den übrigen Modi. |
 | `bool plano(GameObject & canvas,GameObject * camara,float anchoVista,float altoVista,PlanoCanvas & salida)` | Berechnet in `salida` die Ebene des Canvas in der Welt: im Modus `Mundo` aus der globalen Transformation des Objekts und im Modus `Camara` vor der Kamera, im Abstand des Canvas und nicht näher als die nahe Clippingebene. Gibt `false` zurück, wenn Canvas, Kamera oder Transformation fehlen, die Größe leer ist oder die Ebene ungültig ist. |
@@ -980,9 +986,9 @@ Zwischen dem Play-Modus des Editors und der exportierten Runtime geteilte HUD-Sc
 |---|---|
 | `CapaInterfazJuego(Rendering::Backend::IRenderBackend & backend,TextureManager * textureManager)` | Erzeugt den `UIRenderer` auf dem Render-Backend und weist ihm die Texturverwaltung zu. |
 | `~CapaInterfazJuego()` | Entlädt alle Webansichten der Oberflächen. |
-| `void actualizarNativa(ListaDE<GameObject * > * objetos,bool habilitada,bool esEditor,const SimuladorTelefonoGUI * simuladorTelefono,CameraComponent * camaraActiva,GameObject * objetoCamaraActiva,const InputScripts * inputScripts=nullptr)` | Sammelt die Bildschirm-Canvas, die 3D-Canvas und die aktiven `InterfazGrafica` ein und baut, falls aktiviert, die Oberflächeneingabe aus ImGui (mit dem Telefonsimulator oder den sicheren Rändern) und den Berührungen auf. Verteilt die Eingabe von oben nach unten auf Oberflächen und Canvas, synchronisiert den Zustand der Web-Ebenen und aktualisiert die 3D-Canvas. |
+| `void actualizarNativa(ListaDE<GameObject * > * objetos,bool habilitada,bool esEditor,const SimuladorTelefonoGUI * simuladorTelefono,CameraComponent * camaraActiva,GameObject * objetoCamaraActiva,const InputScripts * inputScripts=nullptr,SceneRegistry * registro=nullptr)` | Sammelt die Bildschirm-Canvas, die 3D-Canvas und die aktiven `InterfazGrafica` ein und baut, falls aktiviert, die Oberflächeneingabe aus ImGui (mit dem Telefonsimulator oder den sicheren Rändern) und den Berührungen auf. Verteilt die Eingabe von oben nach unten auf Oberflächen und Canvas, synchronisiert den Zustand der Web-Ebenen und aktualisiert die 3D-Canvas. Mit `registro`, dem Besitzer von `objetos`, kommen die Canvas aus dessen `Canvas`-Ansicht. |
 | `void actualizarCanvas3D(ListaDE<GameObject * > * objetos,const EntradaUI & entrada,Vec2UI raton,float anchoVista,float altoVista,bool capturado,CameraComponent * camaraActiva,GameObject * objetoCamaraActiva)` | Baut die 3D-Canvas mit ihrer Größe auf und verteilt sie und sendet, falls die Maus nicht von einer anderen Ebene erfasst wurde, einen Strahl von der aktiven Kamera aus, um die Eingabe in lokalen Pixeln der Reihe nach an jeden getroffenen Canvas zu übergeben; die übrigen erhalten eine blockierte Eingabe. |
-| `void pintarNativa(ListaDE<GameObject * > * objetos,bool habilitada,bool esEditor,const SimuladorTelefonoGUI * simuladorTelefono)` | Zeichnet, sofern aktiviert, in der ImGui-Vordergrundliste die Bildschirm-Canvas und die aktiven nativen Ebenen jeder `InterfazGrafica` (wobei die Platzhalter `{{...}}` mit ihrem Zustand aufgelöst werden), innerhalb des Bildschirms des Telefonsimulators oder der sicheren Ränder. |
+| `void pintarNativa(ListaDE<GameObject * > * objetos,bool habilitada,bool esEditor,const SimuladorTelefonoGUI * simuladorTelefono,SceneRegistry * registro=nullptr)` | Zeichnet, sofern aktiviert, in der ImGui-Vordergrundliste die Bildschirm-Canvas und die aktiven nativen Ebenen jeder `InterfazGrafica` (wobei die Platzhalter `{{...}}` mit ihrem Zustand aufgelöst werden), innerhalb des Bildschirms des Telefonsimulators oder der sicheren Ränder. Mit `registro`, dem Besitzer von `objetos`, kommen die Canvas aus dessen `Canvas`-Ansicht. |
 | `void pintarWebHud(ListaDE<GameObject * > * objetos,float deltaTime,bool recibeInput)` | Zeichnet das Web-HUD der Oberflächen der Szene und übergibt ihnen die Eingabe, wenn `recibeInput` wahr ist. |
 | `void pintarVistaPreviaEditor(GameObject * seleccionado,bool modoJuego,float deltaTime,const char * nombreVentana)` | Zeigt im Fenster des Editors die Web-Vorschau der Oberfläche des ausgewählten Objekts an; im Spielmodus wird der Zustand der Oberflächen nicht geteilt. |
 | `bool ratonSobreInterfazNativa() const` | Gibt an, ob sich die Maus über einem Element eines Bildschirm-Canvas, eines 3D-Canvas oder einer interaktiven `InterfazGrafica` befindet. |
@@ -1021,8 +1027,8 @@ Kompilierwarteschlange der Skripte der Szene in zwei Phasen pro Frame (Name des 
 | `CompiladorScriptsEscena & operator =(const CompiladorScriptsEscena &) = delete` | Gelöschter Kopierzuweisungsoperator: `CompiladorScriptsEscena` kann nicht kopiert werden. |
 | `void vincularEscena(SceneRegistry * registry,EventBus * events)` | Verknüpft die Registry und den Ereignisbus der Szene und abonniert die Ereignisse geleerte Szene, gelöschtes Objekt und Änderung der Komponentenstruktur, um Einträge der Warteschlange zu invalidieren. |
 | `void desvincularEscena()` | Kündigt das Abonnement beim Ereignisbus und vergisst Registry und Bus. |
-| `void encolarIniciales(ListaDE<GameObject * > * objs,bool inmediato=false)` | Durchläuft die Skripte der Szene, die kompiliert werden müssen: lädt im selben Bild die im Cache vorhandenen (oder alle, wenn `inmediato` wahr ist) und reiht die übrigen mit verzögertem Laden ein. Setzt Zähler und Ergebnisse zurück und belässt die Kompilierung als laufend, wenn gültige Einträge verbleiben. |
-| `void procesar(ListaDE<GameObject * > * objs,bool enSimulacion,bool esRuntimeExportado=false)` | Leert außerhalb der Simulation die Warteschlange. In der Simulation werden bei leerer Warteschlange Skripte gesucht, die kompiliert werden müssen (außer in der exportierten Runtime); mit Einträgen wird pro Frame abwechselnd der Name des aktuellen Skripts veröffentlicht und es geladen, wobei das Ergebnis protokolliert und zum nächsten gültigen Eintrag übergegangen wird. |
+| `void encolarIniciales(ListaDE<GameObject * > * objs,bool inmediato=false)` | Durchläuft die Skripte der Szene, die kompiliert werden müssen: lädt im selben Bild die im Cache vorhandenen (oder alle, wenn `inmediato` wahr ist) und reiht die übrigen mit verzögertem Laden ein. Setzt Zähler und Ergebnisse zurück und belässt die Kompilierung als laufend, wenn gültige Einträge verbleiben. Während des Aufrufs hält sie eine `CacheArtefactosCpp::SesionHuellas` offen, sodass die Cache-Abfrage und das Laden aller Instanzen einer Quelldatei einen einzigen Include-Fingerabdruck teilen. |
+| `void procesar(ListaDE<GameObject * > * objs,bool enSimulacion,bool esRuntimeExportado=false)` | Leert außerhalb der Simulation die Warteschlange. In der Simulation werden bei leerer Warteschlange Skripte gesucht, die kompiliert werden müssen (außer in der exportierten Runtime); mit Einträgen wird pro Frame abwechselnd der Name des aktuellen Skripts veröffentlicht und es geladen, wobei das Ergebnis protokolliert und zum nächsten gültigen Eintrag übergegangen wird. Jeder Schritt hält eine `CacheArtefactosCpp::SesionHuellas` nur während des Aufrufs offen. |
 | `void limpiarCola(ListaDE<GameObject * > * objs=nullptr)` | Hebt den Ladeaufschub der noch in der Warteschlange befindlichen, weiterhin gültigen Skripte auf und leert die Warteschlange. |
 | `void descargarTodos(ListaDE<GameObject * > * objs)` | Leert die Warteschlange, bereinigt alle Kotlin-Oberflächen und gibt das Verhalten jedes `Script` der Objekte der Szene frei. |
 | `void notificarInicioPlay()` | Zeigt den Fortschrittshinweis für die Mindestdauer `kOverlayProgresoMin` an und markiert, dass am Ende das Ergebnis angezeigt werden soll. |
@@ -1061,9 +1067,11 @@ Kameraverwaltung der Szene: ermittelt die aktive Spielkamera (die angeforderte, 
 | Funktion | Beschreibung |
 |---|---|
 | `void asegurarCamaraEdicion(DimensionProyecto dimension)` | Erzeugt die Bearbeitungskamera, falls sie noch nicht existiert: ein `SimpleObject` namens `CamaraEdicion` mit `Transform` an der Anfangsposition entsprechend der Dimension und einem `CameraComponent` (orthografisch in 2D), das nicht zum Szenenregister hinzugefügt wird. |
+| `void fijarCamaraSolicitada(GameObject * object)` | Speichert das Objekt zusammen mit seinem `ObjetoHandle` als angeforderte Kamera; `nullptr` hebt die Anforderung auf. |
+| `bool camaraSolicitadaVigente() const` | Gibt an, ob eine Kamera angefordert ist und die Registry ihr Handle noch zur selben Adresse auflöst; ein gelöschtes Objekt zählt nicht mehr, auch wenn ein anderes seine Adresse belegt. |
 | `GestorCamarasEscena(SceneRegistry * registry,EditorController * editor)` | Speichert die Zeiger auf das Szenenregister und den Editor-Controller. |
 | `~GestorCamarasEscena()` | Standarddestruktor: gibt die eigene Bearbeitungskamera frei. |
-| `CameraComponent * getActiveCamera(DimensionProyecto dimension)` | Gibt die aktive Kamera des Spiels zurück: die angeforderte, sofern sie noch in der Szene ist, andernfalls die erste mit `CameraComponent`, und ist keine vorhanden, wird über den Editor ein Objekt `CamaraPrincipal` mit Kamera an der Anfangsposition erstellt (orthografisch in 2D). Gibt `nullptr` zurück, wenn keine Registry und keine Möglichkeit zur Erstellung vorhanden ist. |
+| `CameraComponent * getActiveCamera(DimensionProyecto dimension)` | Gibt die aktive Kamera des Spiels zurück: die angeforderte, sofern sie noch in der Szene ist, andernfalls die erste mit `CameraComponent`, und ist keine vorhanden, wird über den Editor ein Objekt `CamaraPrincipal` mit Kamera an der Anfangsposition erstellt (orthografisch in 2D). Gibt `nullptr` zurück, wenn keine Registry und keine Möglichkeit zur Erstellung vorhanden ist. Die angeforderte Kamera wird per Handle geprüft. |
 | `GameObject * getActiveCameraObject() const` | Gibt das Objekt der beim letzten Aufruf von `getActiveCamera` aufgelösten aktiven Kamera zurück. |
 | `GameObject * getRequestedActiveCamera() const` | Gibt das Objekt der als aktiv angeforderten Kamera zurück oder `nullptr`. |
 | `void limpiarSiEsSolicitada(const GameObject * objeto)` | Setzt die angeforderte Kamera zurück, wenn sie mit `objeto` übereinstimmt. |
@@ -1160,7 +1168,7 @@ Bereits aufgelöstes Element eines Canvas: Objekt, Rechteck in Bildschirmpixeln,
 
 | Funktion | Beschreibung |
 |---|---|
-| `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos)` | Gibt die in der Hierarchie aktiven Objekte mit `Canvas` zurück, die sich nicht in einem anderen Canvas befinden, stabil nach der Reihenfolge des Canvas sortiert. |
+| `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos,SceneRegistry * registro=nullptr)` | Gibt die in der Hierarchie aktiven Objekte mit `Canvas` zurück, die sich nicht in einem anderen Canvas befinden, stabil nach der Reihenfolge des Canvas sortiert. Mit `registro` (dem Besitzer von `objetos`) durchläuft sie dessen `Canvas`-Ansicht. |
 | `void construir(GameObject & canvas,float ancho,float alto,LienzoUI & salida)` | Ersetzt die Widgets von `salida` durch die der Canvas-Elemente, aufgelöst für einen Bildschirm von `ancho` mal `alto` Pixeln; die ID jedes Widgets ist der Name des Objekts. |
 | `void sincronizarDesdeSistema(GameObject & canvas,const SistemaUI & sistema)` | Kopiert die Werte, die sich im `SistemaUI` durch Interaktion geändert haben, zurück in die Komponenten `DeslizadorUI`, `CasillaUI` und `DesplegableUI` des Canvas. |
 | `float escalaDe(GameObject & canvas,float ancho,float alto)` | Gibt den Skalierungsfaktor des Canvas für einen Bildschirm von `ancho` mal `alto` Pixeln zurück oder 1, wenn das Objekt keinen Canvas hat. |
@@ -1190,7 +1198,7 @@ Bereits aufgelöstes Element eines Canvas: Objekt, Rechteck in Bildschirmpixeln,
 
 ## Scenes/Registro
 
-Strukturelle Registry der Szene. `SceneRegistry` besitzt alle `GameObject`, hält die Hierarchie in einem verketteten Baum, eine bei Bedarf neu aufgebaute lineare Ansicht und Indizes nach ID, Handle, Position und Tag vor und bietet Erstellung, Löschung, Umhängen sowie Extraktion und Wiederherstellung von Teilbäumen für das Rückgängigmachen; enthält außerdem den Zugriff auf die Szeneneigenschaften der Wurzel und die Richtlinie für die anfängliche Befüllung je nach Dimension des Projekts.
+Strukturelle Registry der Szene. `SceneRegistry` besitzt alle `GameObject`, hält die Hierarchie in einem verketteten Baum, eine bei Bedarf neu aufgebaute lineare Ansicht und Indizes nach ID, Handle, Position und Tag vor und bietet Erstellung, Löschung, Umhängen sowie Extraktion und Wiederherstellung von Teilbäumen für das Rückgängigmachen; enthält außerdem den Zugriff auf die Szeneneigenschaften der Wurzel und die Richtlinie für die anfängliche Befüllung je nach Dimension des Projekts. Außerdem hält sie Ansichten pro Komponententyp vor: dichte Listen von Paaren (Objekt, Komponente) in der Reihenfolge der linearen Ansicht, die Systeme durchlaufen, um nur die Objekte eines Typs zu besuchen.
 
 ### [`Scenes/Registro/PropiedadesEscenaRaiz.h`](../../FunshiEngineGL/src/Scenes/Registro/PropiedadesEscenaRaiz.h)
 
@@ -1202,42 +1210,66 @@ Strukturelle Registry der Szene. `SceneRegistry` besitzt alle `GameObject`, häl
 | `PropiedadesEscena * de(GameObject * raiz)` | Gibt die Komponente `PropiedadesEscena` des Wurzelobjekts zurück oder `nullptr`, wenn die Wurzel null ist oder sie nicht besitzt. |
 | `PropiedadesEscena * garantizar(SceneRegistry & escena)` | Stellt sicher, dass die Wurzel `PropiedadesEscena` besitzt: existiert sie nicht, wird eine Instanz erstellt, die den Nebel der ersten sichtbaren `Skybox` der Szene übernimmt, und der Wurzel hinzugefügt. Gibt die Eigenschaften zurück oder `nullptr`, wenn keine Wurzel vorhanden ist. |
 
+### [`Scenes/Registro/RecorridoComponentes.h`](../../FunshiEngineGL/src/Scenes/Registro/RecorridoComponentes.h)
+
+#### Freie und interne Funktionen
+
+| Funktion | Beschreibung |
+|---|---|
+| `template<typename T,typename F> void recorrerConComponente(ListaDE<GameObject * > * objetos,SceneRegistry * registro,F && visitar)` | Ruft `visitar(objeto, componente)` für jedes Objekt aus `objetos` auf, das eine Komponente `T` hat, in der Reihenfolge der Liste, und übergibt die erste in Einfügereihenfolge (dieselbe, die `getComponent<T>` zurückgibt). Ist `registro` der Besitzer von `objetos` (seine lineare Ansicht), durchläuft sie die `T`-Ansicht der Registry und besucht nur die Objekte mit der Komponente; andernfalls durchläuft sie die Liste und fragt jedes Objekt ab. Beim Durchlauf über die Ansicht darf `visitar` weder die Szene noch die Komponenten der registrierten Objekte verändern. |
+
 ### [`Scenes/Registro/SceneRegistry.h`](../../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h)
 
 #### `class SceneRegistry`
 
-Besitzer aller `GameObject` einer Szene: speichert sie als `std::unique_ptr` und hält die Hierarchie in einem `ArbolEnlazado`, eine lineare, nur nach Mutationen neu aufgebaute Preorder-Ansicht und Indizes nach Handle, ID, Position im Baum und Tag. Verwendet durch Löschungen freigegebene IDs wieder und stellt nur nicht besitzende Zeiger bereit.
+Besitzer aller `GameObject` einer Szene: speichert sie als `std::unique_ptr` und hält die Hierarchie in einem `ArbolEnlazado`, eine lineare, nur nach Mutationen neu aufgebaute Preorder-Ansicht und Indizes nach Handle, ID, Position im Baum und Tag. Verwendet durch Löschungen freigegebene IDs wieder und stellt nur nicht besitzende Zeiger bereit. Weist jedem registrierten Objekt einen dichten Slot zu, einen Index in einem Vektor, der das Objekt und sein `ObjetoHandle` speichert: Der Slot wird frei, wenn das Objekt die Szene verlässt, und vom nächsten registrierten Objekt übernommen; da sich ein Handle nie wiederholt, dient es als Generation des Slots. Für jeden angeforderten Komponententyp hält sie eine Ansicht mit den Paaren (Objekt, Komponente) der Komponenten dieses oder eines abgeleiteten Typs vor, in Präorder und innerhalb eines Objekts in Einfügereihenfolge; jedes registrierte Objekt erhält den Komponenten-Änderungszähler der Registry, sodass die Ansichten nur neu aufgebaut werden, wenn sich die Struktur ändert oder ein registriertes Objekt Komponenten hinzufügt, entfernt oder herauslöst.
 
 | Funktion | Beschreibung |
 |---|---|
 | `void createDefaultRoot()` | Erstellt die Standardwurzel: ein `ObjetoEscena` mit ID 0, ohne Elternobjekt, als Wurzel des Baums, und registriert seine Indizes. |
 | `void refreshTransformOrigins(Position<GameObject * > * parent)` | Durchläuft rekursiv die Kinder von `parent` im Baum und setzt bei jedem Objekt seine Elternentität. |
-| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | Registriert das Objekt in den Indizes nach Handle, Position und ID, aktualisiert die höchste gesehene ID und erhöht die Strukturrevision. |
-| `void desregistrarIndicesObjeto(GameObject * obj)` | Entfernt das Objekt aus den Indizes nach Handle, Position und ID (letzteres nur, wenn der ID-Eintrag auf es verweist) und erhöht die strukturelle Revision. |
+| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | Registriert das Objekt in den Indizes nach Position und ID, weist ihm einen Slot (den zuletzt freigegebenen oder einen neuen am Ende) mit seinem Handle zu, aktualisiert die höchste gesehene ID und erhöht die Strukturrevision. Verwendet bereits ein anderes registriertes Objekt die ID, wird vermerkt, dass es wiederholte IDs gibt (die Markierung löschen `clear` und `replaceRoot`). Beim Registrieren eines neuen Objekts übergibt sie ihm den Komponenten-Änderungszähler der Registry. |
+| `void desregistrarIndicesObjeto(GameObject * obj)` | Entfernt das Objekt aus den Indizes nach Position und ID (den ID-Eintrag nur, wenn er auf das Objekt zeigt), gibt seinen Slot zur Wiederverwendung frei und erhöht die Strukturrevision. Das Objekt meldet seine Komponentenänderungen nicht mehr an die Registry. |
+| `void vaciarIndices()` | Leert die Slots, die Liste freier Slots und die Indizes nach Handle, Position, ID und Tag. Vorher entfernt sie bei jedem registrierten Objekt den Komponenten-Änderungszähler. |
 | `void asegurarIndiceEtiquetas() const` | Baut den Objektindex nach Tag neu auf, wenn sich die Strukturrevision oder die globale Tag-Revision von `GameObject` geändert hat, wobei die lineare Ansicht durchlaufen wird, wenn sie aktuell ist, andernfalls die besessenen Objekte. |
+| `template<typename T> static bool esComponenteDe(const Component * componente)` | Filter der Ansicht von `T`: gibt an, ob die Komponente ein `T` ist oder von `T` abgeleitet ist (`dynamic_cast`). |
 | `SceneRegistry()` | Konstruktor: erzeugt die Standardwurzel. |
 | `~SceneRegistry()` | Leert die lineare Ansicht, löscht den Baum, leert die Indizes und zerstört alle besessenen Objekte. |
 | `ArbolEnlazado<GameObject * > * getEntitysTree()` | Gibt einen nicht besitzenden Zeiger auf den Hierarchiebaum zurück. |
 | `ListaDE<GameObject * > * getGameObjects()` | Gibt einen nicht besitzenden Zeiger auf die lineare Objektansicht zurück. |
-| `void refreshGameObjectView()` | Gab es seit dem letzten Mal Mutationen, wird die lineare Ansicht in einem einzigen Preorder-Durchlauf (ohne die Wurzel) neu aufgebaut und die Elternentität jedes Objekts synchronisiert. |
+| `void refreshGameObjectView()` | Gab es seit dem letzten Mal Mutationen, wird die lineare Ansicht in einem einzigen Preorder-Durchlauf (ohne die Wurzel) neu aufgebaut und die Elternentität jedes Objekts synchronisiert. Der Durchlauf verwendet `ArbolEnlazado::recorrerDescendientesPreorden`, das nicht jede Position unter ihren Geschwistern prüft. |
 | `void iniciarCargaLote()` | Wechselt durch Erhöhen eines Zählers in den Stapelladen-Modus; solange er aktiv ist, bauen Einfügungen die lineare Ansicht nicht neu auf. |
 | `void finalizarCargaLote()` | Verringert den Batch-Ladezähler und baut beim Erreichen von null die lineare Ansicht neu auf, falls sie veraltet ist. |
 | `GameObject * getRoot() const` | Gibt das Wurzelobjekt des Baums zurück oder `nullptr`, wenn der Baum leer ist. |
-| `bool contains(GameObject * object) const` | Gibt an, ob das Objekt im Szenenbaum registriert ist. |
-| `GameObject * resolver(ObjetoHandle handle) const` | Gibt das einem gültigen Handle zugeordnete Objekt zurück oder `nullptr`, wenn das Handle ungültig oder nicht registriert ist. |
+| `bool contains(GameObject * object) const` | Gibt an, ob an dieser Adresse ein Objekt registriert ist. Ein neues Objekt an der Adresse eines gelöschten besteht die Prüfung ebenfalls: Wer einen Zeiger über Frames hinweg speichert, prüft ihn per Handle mit `contiene` oder `resolver`. |
+| `GameObject * resolver(ObjetoHandle handle) const` | Gibt das mit diesem Handle registrierte Objekt in O(1) zurück, indem es seinen Slot sucht und das gespeicherte Handle vergleicht, oder `nullptr`, wenn das Handle ungültig oder nicht registriert ist. |
 | `bool contiene(ObjetoHandle handle) const` | Gibt an, ob das Handle einem registrierten Objekt entspricht. |
+| `std::uint32_t slotDe(const GameObject * object) const` | Gibt den Slot des Objekts in [0, `capacidadSlots()`) zurück oder `kSinSlot`, wenn es null oder nicht registriert ist. |
+| `GameObject * objetoEnSlot(std::uint32_t slot) const` | Gibt das Objekt zurück, das den Slot belegt, oder `nullptr`, wenn er frei oder außerhalb des Bereichs ist. |
+| `ObjetoHandle handleEnSlot(std::uint32_t slot) const` | Gibt das Handle des Objekts zurück, das den Slot belegt, oder ein ungültiges Handle, wenn er frei oder außerhalb des Bereichs ist. |
+| `std::size_t capacidadSlots() const` | Gibt die Anzahl der Slots zurück, belegt und frei: eine obere Schranke jedes Slots plus eins, um parallele Strukturen pro Objekt zu dimensionieren. |
 | `GameObject * createObject(std::unique_ptr<GameObject> object,GameObject * parent=nullptr)` | Übernimmt den Besitz des Objekts und fügt es als Kind von `parent` (oder der Wurzel) ein; ist der Baum leer, wird es zur Wurzel. Vergibt eine freie ID, wenn das Objekt die ID 0 hat, oder entfernt seine ID aus den freien IDs, und gibt den nicht besitzenden Zeiger zurück oder `nullptr`, wenn das Objekt null ist oder das Elternobjekt nicht registriert ist. |
 | `int siguienteIdDisponible() const` | Gibt, ohne sie zu reservieren, die kleinste freigegebene ID zurück oder, falls keine vorhanden ist, die nächste unbenutzte ID ab der höchsten gesehenen (mindestens 1). |
 | `int reservarSiguienteId()` | Entnimmt und gibt die kleinste freigegebene ID zurück oder, falls keine vorhanden ist, die nächste verfügbare ID, wobei die höchste gesehene ID aktualisiert wird. |
+| `bool cambiarId(GameObject * object,int nuevoId)` | Ändert die ID eines registrierten Objekts und aktualisiert den ID-Index: entfernt den Eintrag der bisherigen ID, wenn er auf das Objekt zeigt, nimmt die neue ID aus den freigegebenen IDs heraus und aktualisiert die höchste gesehene ID; die bisherige ID wird nicht freigegeben. Gibt `true` zurück, wenn das Objekt diese ID bereits hatte, und `false`, wenn das Objekt nicht registriert ist, die ID negativ ist oder ein anderes Objekt sie verwendet. |
 | `bool replaceRoot(std::unique_ptr<GameObject> root)` | Leert die Szene und ersetzt die Wurzel durch das empfangene Objekt, wobei alle Indizes und Zähler zurückgesetzt werden. Gibt `false` zurück, wenn das Objekt null ist. |
 | `bool deleteObject(GameObject * object)` | Löscht das Objekt und seinen vollständigen Teilbaum und gibt deren IDs frei; ist es die Wurzel, wird die Szene geleert. Gibt `false` zurück, wenn das Objekt nicht registriert ist. |
 | `bool deleteObjectByID(int id)` | Löscht das Objekt mit der angegebenen ID und seinen Teilbaum. Gibt `false` zurück, wenn es nicht existiert. |
-| `bool reparent(GameObject * object,GameObject * parent,bool preservarPoseMundial=true)` | Verschiebt das Objekt, sodass es ein Kind von `parent` wird; standardmäßig wird seine lokale Transformation neu geschrieben, um die Weltpose beizubehalten. Gibt `false` zurück, wenn eines nicht registriert ist, beide dasselbe Objekt sind, das Objekt die Wurzel ist oder `parent` ein Nachfahre des Objekts ist. |
-| `void clear()` | Leert die Szene: entfernt den Baum, die Ansicht, die Indizes, die freigegebenen IDs und alle Objekte und erstellt eine neue Standardwurzel. |
+| `bool reparent(GameObject * object,GameObject * parent,bool preservarPoseMundial=true)` | Verschiebt das Objekt, sodass es ein Kind von `parent` wird; standardmäßig wird seine lokale Transformation neu geschrieben, um die Weltpose beizubehalten. Wird das Objekt verschoben, erhöht sich die Strukturrevision, sodass der Tag-Index der neuen Preorder folgt. Gibt `false` zurück, wenn eines nicht registriert ist, beide dasselbe Objekt sind, das Objekt die Wurzel ist oder `parent` ein Nachfahre des Objekts ist. |
+| `void clear()` | Leert die Szene: entfernt den Baum, die Ansicht, die Indizes, die freigegebenen IDs und alle Objekte und erstellt eine neue Standardwurzel. Die Slots beginnen mit der neuen Wurzel von vorn. |
 | `GameObject * getObjectByID(int id) const` | Gibt das Objekt mit der angegebenen ID über den ID-Index zurück und, falls es dort nicht steht, durch Durchlaufen der besessenen Objekte; gibt `nullptr` zurück, wenn es nicht existiert. |
+| `bool indicePorIdCoincideConVista() const` | Gibt `true` zurück, wenn die lineare Ansicht aktuell ist und keine ID wiederholt vorkommt; dann ist das von `getObjectByID` zurückgegebene Objekt das erste der Ansicht mit dieser ID oder die Wurzel, die die Ansicht nicht enthält. |
 | `const std::vector<GameObject * > & obtenerObjetosPorEtiqueta(const std::string & etiqueta) const` | Gibt die Liste der Objekte mit dem angegebenen Tag zurück und baut den Tag-Index nur dann neu auf, wenn sich die Struktur oder ein Tag geändert hat; gibt eine leere Liste zurück, wenn es keine Treffer gibt. |
-| `std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject * object)` | Trennt das Objekt und seinen Teilbaum vom Baum, entfernt sie aus den Indizes, gibt ihre IDs frei und gibt ihre `std::unique_ptr` in Preorder zurück (Elternobjekt vor Kindern). Gibt einen leeren Vektor zurück, wenn das Objekt null ist, die Wurzel ist oder nicht registriert ist. |
-| `GameObject * restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,GameObject * parent)` | Fügt mit `takeSubtree` extrahierte Objekte unter `parent` (oder der Wurzel) wieder ein, wobei die internen Eltern-Kind-Beziehungen des Stapels erhalten bleiben und bereits verwendete IDs neu vergeben werden. Gibt das erste wiederhergestellte Objekt zurück oder `nullptr`, wenn der Stapel leer ist oder das Elternobjekt nicht registriert ist. |
+| `template<typename T> const std::vector<ParComponente> & vistaComponentes()` | Bringt die lineare Ansicht auf den neuesten Stand und gibt die Ansicht des Typs `T` zurück: die Paare (Objekt, Komponente) jeder Komponente, die ein `T` ist oder von `T` abgeleitet ist, in der Reihenfolge der linearen Ansicht (Präorder, ohne die Wurzel) und innerhalb eines Objekts in Einfügereihenfolge; ein Objekt mit mehreren Komponenten des Typs liefert mehrere Paare. Die Ansichten werden nur neu aufgebaut, wenn sich die Struktur oder die Komponenten eines registrierten Objekts geändert haben. Die Liste ist bis zur nächsten Änderung der Szene gültig: Während sie durchlaufen wird, darf weder dieselbe Ansicht angefordert noch die Szene verändert werden. |
+| `void actualizarTransformsGlobales()` | Bringt die lineare Ansicht auf den neuesten Stand und berechnet die globalen Transforms der Wurzel und jedes Objekts der Ansicht in Vorordnung, jedes aus dem im selben Durchlauf bereits berechneten globalen Transform seines Elternteils (`Entity::actualizarGlobalEnPasada`), und hält sie fest, bis sich eine `Transform`-Revision oder eine Hierarchie ändert. Die Ergebnisse sind dieselben, die `getGlobalTransform` Objekt für Objekt abgefragt liefert. Sie durchläuft nichts, wenn der letzte Durchlauf des Registers noch gültig ist und sich die Struktur nicht geändert hat. |
+| `std::uint64_t revisionComponentes() const` | Gibt den Zähler der Hinzufügungen, Entfernungen und Herauslösungen von Komponenten in den registrierten Objekten zurück. |
+| `std::uint64_t reconstruccionesVistasComponentes() const` | Gibt zurück, wie viele Aufbaudurchläufe der Ansichten pro Typ die Registry gemacht hat. |
+| `std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject * object)` | Trennt das Objekt und seinen Teilbaum vom Baum, entfernt sie aus den Indizes, gibt ihre IDs frei und gibt ihre `std::unique_ptr` in Preorder zurück (Elternobjekt vor Kindern). Gibt einen leeren Vektor zurück, wenn das Objekt null ist, die Wurzel ist oder nicht registriert ist. Die entnommenen Objekte behalten ihr Handle, und ihre Slots werden frei. |
+| `GameObject * restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,GameObject * parent)` | Fügt mit `takeSubtree` extrahierte Objekte unter `parent` (oder der Wurzel) wieder ein, wobei die internen Eltern-Kind-Beziehungen des Stapels erhalten bleiben und bereits verwendete IDs neu vergeben werden. Gibt das erste wiederhergestellte Objekt zurück oder `nullptr`, wenn der Stapel leer ist oder das Elternobjekt nicht registriert ist. Jedes wiederhergestellte Objekt behält sein Handle und belegt einen freien oder einen neuen Slot. |
+
+#### `struct SceneRegistry::SlotObjeto`
+
+Dichter Slot der Registry: das `GameObject`, das ihn belegt, und sein `ObjetoHandle`; ein freier Slot hat ein Null-Objekt und ein ungültiges Handle.
 
 ### [`Scenes/Registro/SiembraEscena.h`](../../FunshiEngineGL/src/Scenes/Registro/SiembraEscena.h)
 
@@ -1252,18 +1284,67 @@ Anfangsposition (`x`, `y`, `z`) der Hauptkamera, die in einer neuen Szene angele
 | `inline bool sembrarGrilla(DimensionProyecto dimension)` | Gibt an, ob eine neue Szene das Gitterraster enthalten soll: nur in `DimensionProyecto::TresD`-Projekten. |
 | `inline PosicionInicial posicionCamaraInicial(DimensionProyecto dimension)` | Gibt die Anfangsposition der Kamera zurück: (0, 0, 40) in 2D-Projekten und (0, 8, 40) in 3D-Projekten. |
 
+### [`Scenes/Registro/VistasComponentes.h`](../../FunshiEngineGL/src/Scenes/Registro/VistasComponentes.h)
+
+#### `struct ParComponente`
+
+Eine Komponente der Szene zusammen mit dem Objekt, das sie trägt.
+
+#### `class VistasComponentes`
+
+Ansichten pro Komponententyp einer Szene, die `SceneRegistry` besitzt. Für jeden angeforderten Typ hält sie eine dichte Liste von `ParComponente` mit den Komponenten dieses oder eines abgeleiteten Typs vor, in der Reihenfolge der linearen Ansicht und innerhalb eines Objekts in Einfügereihenfolge. Die Ansichten merken sich die Szenenrevision, mit der sie aufgebaut wurden: Bei einer anderen Revision werden alle bekannten Ansichten in einem einzigen Durchlauf über die Objekte neu aufgebaut, und ein erstmals angeforderter Typ ohne Szenenänderungen baut nur seine eigene Ansicht auf. Jede Ansicht liegt in einem eigenen Block, sodass das Anfordern eines neuen Typs die Listen der anderen nicht verschiebt.
+
+| Funktion | Beschreibung |
+|---|---|
+| `const std::vector<ParComponente> & obtener(const std::type_info & tipo,Filtro filtro,ListaDE<GameObject * > & objetos,Revision revision)` | Gibt die über `objetos` (die bereits aktuelle lineare Ansicht) aufgebaute Ansicht von `tipo` zurück und legt sie beim ersten Mal an. Weicht `revision` von der gespeicherten ab, leert sie alle Ansichten und baut sie in einem Durchlauf neu auf; andernfalls baut sie bei einem neuen Typ nur dessen Ansicht auf. Die Liste ist bis zum nächsten Aufruf gültig, der sie neu aufbaut. |
+| `std::uint64_t reconstrucciones() const` | Gibt die Anzahl der Aufbaudurchläufe seit dem Erzeugen des Objekts zurück. |
+| `const TipoConcreto & clasificar(const Component & componente)` | Gibt die Ansichten zurück, zu denen der konkrete Typ der Komponente gehört, und prüft den Filter jeder Ansicht nur einmal pro konkretem Typ (auch den später hinzugefügter Ansichten). |
+| `template<typename F> void recorrer(ListaDE<GameObject * > & objetos,F && f)` | Durchläuft der Reihe nach die Komponenten jedes Objekts aus `objetos` und ruft `f` mit dem Objekt, der Komponente und ihrem klassifizierten konkreten Typ auf. |
+
+#### `struct VistasComponentes::Revision`
+
+Szenenrevision, mit der eine Ansicht aufgebaut wird: die strukturelle der Registry (Hinzufügen, Entfernen und Umhängen) und die der Komponenten der registrierten Objekte; zwei Revisionen sind gleich, wenn beide übereinstimmen.
+
+| Funktion | Beschreibung |
+|---|---|
+| `bool operator ==(const Revision & otra) const` | Gibt `true` zurück, wenn beide Revisionen in der strukturellen und in der Komponentenrevision übereinstimmen. |
+
+#### `struct VistasComponentes::Vista`
+
+Ansicht eines Typs: die `type_info` des angeforderten Typs, sein Filter und die Liste der Paare.
+
+#### `struct VistasComponentes::TipoConcreto`
+
+Bereits gesehener konkreter Komponententyp: seine `type_info`, die Indizes der Ansichten, zu denen er gehört, und wie viele Ansichten (die ersten) bereits mit ihm geprüft wurden.
+
 ## Scenes/Serializacion
 
 Szenenpersistenz der Engine. Speichert den Baum der `GameObject` als Textindex in Preorder (`BBDDObjetos.txt` mit den Markierungen `=>` und `<=`) plus eine `.db`-Binärdatei pro Objekt, baut ihn beim Laden mit Validierung und Diagnose wieder auf und verwaltet ein JSON-Manifest der Asset-Pfade, das beim Laden erneut angewendet wird und das Neuschreiben oder Reparieren von Pfaden ermöglicht, wenn Dateien verschoben werden.
 
 ### [`Scenes/Serializacion/AdaptadorFlujo.h`](../../FunshiEngineGL/src/Scenes/Serializacion/AdaptadorFlujo.h)
 
+#### `struct AdaptadorFlujo::detalle::LimiteLectura`
+
+Ende des Payloads, das die Lesevorgänge von `leer` auf einem Stream begrenzt: der Stream, für den es gilt, und die absolute Position, an der das Payload endet. Bei einem Null-Stream gibt es keine Grenze.
+
+#### `class AdaptadorFlujo::LimitePayload`
+
+RAII-Guard, der während seiner Lebensdauer dafür sorgt, dass `leer` auf dem angegebenen Stream nur bis zum Ende des Payloads der Komponente (FOB2 v2) statt bis zum Ende des Streams kopiert. Bei seiner Zerstörung stellt er die vorherige Grenze wieder her und kann daher verschachtelt werden.
+
+| Funktion | Beschreibung |
+|---|---|
+| `LimitePayload(const std::istream * flujo,std::streampos fin)` | Konstruktor: speichert die aktive Grenze und setzt `fin` als Grenze für Lesevorgänge auf `flujo`; ist `flujo` null, bleiben die Lesevorgänge unbegrenzt. |
+| `~LimitePayload()` | Destruktor: stellt die Grenze wieder her, die bei der Konstruktion aktiv war. |
+| `LimitePayload(const LimitePayload &) = delete` | Gelöschter Kopierkonstruktor: `LimitePayload` kann nicht kopiert werden. |
+| `LimitePayload & operator =(const LimitePayload &) = delete` | Gelöschter Kopierzuweisungsoperator: `LimitePayload` kann nicht kopiert werden. |
+
 #### Freie und interne Funktionen
 
 | Funktion | Beschreibung |
 |---|---|
 | `inline void escribir(std::ostream * archivo,const funshi::escena::Escritor & out)` | Schreibt die im `Escritor` angesammelten Bytes in den Ausgabestream; tut nichts, wenn der Stream null oder der Writer leer ist. |
-| `template<class Decodificar> bool leer(std::istream * archivo,Decodificar && decodificar)` | Liest den Rest des Streams ab der aktuellen Position, dekodiert ihn mit `decodificar(Lector&)` und setzt den Cursor direkt hinter das Verbrauchte. Ist der Block abgeschnitten oder ungültig, wird der Stream ans Ende bewegt, mit `failbit` markiert und `false` zurückgegeben. |
+| `inline LimiteLectura & limiteActual()` | Gibt die im aktuellen Thread aktive Lesegrenze zurück (`thread_local`-Variable). |
+| `template<class Decodificar> bool leer(std::istream * archivo,Decodificar && decodificar)` | Liest ab der aktuellen Position bis zum Ende des Streams oder, wenn für diesen Stream ein `LimitePayload` aktiv ist, nur bis zum Ende des Payloads, dekodiert es mit `decodificar(Lector&)` und setzt den Cursor direkt hinter das Verbrauchte. Ist der Block abgeschnitten oder ungültig, wird der Stream ans Ende bewegt, mit `failbit` markiert und `false` zurückgegeben. |
 
 ### [`Scenes/Serializacion/ManifiestoAssets.h`](../../FunshiEngineGL/src/Scenes/Serializacion/ManifiestoAssets.h)
 
@@ -1352,17 +1433,29 @@ Index der unter dem Asset-Stammverzeichnis vorhandenen Dateien, gruppiert nach B
 
 ### [`Scenes/Serializacion/SceneSerializer.h`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializer.h)
 
+#### `struct SnapshotEscena`
+
+Im Speicher abgelegte Szene mit denselben Bytes, die `SceneSerializer::save` auf der Festplatte hinterlässt: `indice` ist der Text von `BBDDObjetos.txt` (durch `\n` getrennte Zeilen) und `objetos` ordnet jedem Namen `ObjectN<id>.db` die FOB2-Binärdatei dieses Objekts zu.
+
+| Funktion | Beschreibung |
+|---|---|
+| `bool valido() const` | Wendet dieselbe Regel wie `GameScene::validarIndiceSnapshot` an: Der Index ist nicht leer, listet mindestens ein Objekt auf, und jeder aufgelistete Name (ohne Markierungen oder Kommentare) hat eine nicht leere Binärdatei. |
+| `void clear()` | Leert den Index und die Binärdaten. |
+
 #### `class SceneSerializer`
 
 Speichert und lädt den Entitätsbaum einer `SceneRegistry`: schreibt einen Textindex in Preorder mit einer `.db`-Binärdatei pro Objekt und baut beim Laden die Objekte über den `EditorController` wieder auf (die Wurzel als `ObjetoEscena` und den Rest mit einer an den `AssetManager` gebundenen `Model`-Komponente), wobei Fehler in `RegistroDiagnosticos` veröffentlicht werden.
 
 | Funktion | Beschreibung |
 |---|---|
-| `void savePreOrder(Position<GameObject * > * root,std::ofstream & archive,const std::string & filename)` | Speichert das Objekt von `root` und seine Nachfahren in Preorder: Schreibt die Binärdatei jedes Objekts in `filename` und ihren Namen `ObjectN<id>.db` in den Index, wobei die Kinder zwischen `=>` und `<=` eingeschlossen werden. Hat ein Kind die ID 0, wird ihm vor dem Speichern eine freie ID reserviert; schlägt die Binärdatei eines Objekts fehl, wird dieser Teilbaum ausgelassen. |
-| `void loadPreOrder(std::ifstream & file,GameObject * parent,const std::string & semiPath,bool & cargaCompleta)` | Liest rekursiv den Szenenindex: für jede gültige Zeile `ObjectN<id>.db` wird das Objekt erstellt, seine Binärdatei aus `semiPath` geladen und es als Wurzel oder als Kind von `parent` eingefügt, und sein Kinderblock `=>`/`<=` wird verarbeitet. Ungültige Zeilen, Kinder mit id 0 und Fehler beim Laden oder Einfügen werden als Diagnose veröffentlicht und setzen `cargaCompleta` auf `false`. |
+| `void savePreOrder(Position<GameObject * > * root,std::ostream & archive,const std::string & filename,SnapshotEscena * memoria)` | Speichert das Objekt von `root` und seine Nachkommen in Präorder: schreibt die Binärdatei jedes Objekts nach `filename` (oder nach `memoria->objetos`, wenn `memoria` nicht null ist) und seinen Namen `ObjectN<id>.db` in den Index, wobei die Kinder zwischen `=>` und `<=` eingeschlossen werden. Hat ein Kind die ID 0, reserviert es vor dem Speichern eine freie ID; schlägt die Binärdatei eines Objekts fehl, wird dieser Teilbaum ausgelassen. |
+| `void loadPreOrder(std::istream & file,GameObject * parent,const std::string & semiPath,const SnapshotEscena * memoria,bool & cargaCompleta)` | Liest den Szenenindex rekursiv: Für jede gültige Zeile `ObjectN<id>.db` erzeugt es das Objekt, lädt seine Binärdatei aus `semiPath` (oder aus `memoria->objetos`, wenn `memoria` nicht null ist; fehlende Binärdaten schlagen wie eine nicht vorhandene Datei fehl), fügt es als Wurzel oder als Kind von `parent` ein und verarbeitet seinen `=>`/`<=`-Block von Kindern. Ungültige Zeilen, Kinder mit ID 0 sowie Lade- oder Einfügefehler werden als Diagnose veröffentlicht und setzen `cargaCompleta` auf `false`. |
+| `bool reconstruir(std::istream & indice,const std::string & etiqueta,const std::string & semiPath,const SnapshotEscena * memoria)` | Leert die Szene und baut sie aus dem bereits geöffneten Index `indice` im Batch-Lademodus wieder auf, wobei die Eigenschaften der Wurzel sichergestellt werden; `etiqueta` benennt die Quelle in den Diagnosen. Gibt nur bei vollständigem Laden `true` zurück; fängt Ausnahmen ab und veröffentlicht sie als Diagnose. |
 | `SceneSerializer(SceneRegistry * value,EditorController * controller,AssetManager * assetsManager=nullptr,RegistroDiagnosticos * registro=nullptr)` | Konstruiert den Serialisierer mit der Szene, dem Editor-Controller und optional dem `AssetManager` und dem Diagnoseregister (alles nicht besitzende Zeiger). |
 | `void save(const std::string & filename)` | Speichert die gesamte Szene: Löscht verwaiste Binärdateien und schreibt `<filename>BBDDObjetos.txt` von Grund auf mit dem Versionsheader und dem Preorder-Durchlauf ab der Wurzel neu. Bei leerem Baum bleibt der Index leer, und dies wird auf `stderr` gemeldet. |
 | `bool load(const std::string & pathTxt,const std::string & semiPath)` | Lädt die Szene aus dem Index `pathTxt` (binär geöffnet) und den Binärdateien aus `semiPath`: existiert der Index nicht, wird er leer erstellt und die Szene geleert; existiert er, wird die Szene geleert und im Stapelladen-Modus neu aufgebaut, wobei die Eigenschaften der Wurzel sichergestellt werden. Gibt nur dann `true` zurück, wenn das Laden vollständig war; fängt Ausnahmen ab und veröffentlicht sie als Diagnose. |
+| `void save(SnapshotEscena & destino)` | Speichert die Szene in `destino` mit denselben Bytes wie `save(filename)` (Index und eine Binärdatei pro Objekt, ohne die Festplatte zu berühren) und mit derselben Wirkung auf die lebende Szene: Ein Kind mit ID 0 erhält vor dem Schreiben eine freie ID. Bei leerem Baum bleibt der Index leer und es wird in `stderr` gewarnt. |
+| `bool load(const SnapshotEscena & origen)` | Baut die Szene aus `origen` genauso wieder auf wie `load(pathTxt, semiPath)` aus den Dateien, die `save(filename)` geschrieben hätte. Gibt nur bei vollständigem Laden `true` zurück. |
 
 ### [`Scenes/Serializacion/SceneSerializer.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializer.cpp)
 
@@ -1371,7 +1464,7 @@ Speichert und lädt den Entitätsbaum einer `SceneRegistry`: schreibt einen Text
 | Funktion | Beschreibung |
 |---|---|
 | `void recolectarIdsRecursivo(SceneRegistry * scene,Position<GameObject * > * root,std::unordered_set<int> & ids)` | Fügt `ids` die id des Objekts von `root` und rekursiv die aller seiner Nachkommen im Entitätsbaum der Szene hinzu. |
-| `void limpiarBinariosHué limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | Funktion `limpiarBinariosHuérfanos`: Löscht im Binärverzeichnis `Scene` die Dateien `ObjectN<id>.db`, deren ID nicht im aktuellen Baum der Szene vorkommt, wobei `ObjectN0.db` stets erhalten bleibt, und meldet jede Löschung oder jeden Fehler auf `stderr`. |
+| `void limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | Löscht im Binärverzeichnis `Scene` die Dateien `ObjectN<id>.db`, deren ID nicht im aktuellen Baum der Szene vorkommt, wobei `ObjectN0.db` stets erhalten bleibt, und meldet jede Löschung oder jeden Fehler auf `stderr`. |
 
 ### [`Scenes/Serializacion/SceneSerializerCarga.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerCarga.cpp)
 
@@ -1380,7 +1473,7 @@ Speichert und lädt den Entitätsbaum einer `SceneRegistry`: schreibt einen Text
 | Funktion | Beschreibung |
 |---|---|
 | `bool idDesdeLinea(const std::string & name,int & id)` | Extrahiert die id aus einem Namen mit dem strikten Muster `ObjectN<entero>.db` (negatives Vorzeichen erlaubt). Gibt `false` zurück, wenn das Muster nicht erfüllt ist, die id leer ist oder nicht in `int` passt. |
-| `void saltarBloqueHijos(std::ifstream & file)` | Ist die nächste Zeile `=>`, wird der gesamte Block der Kinder bis zum zugehörigen `<=` verbraucht; andernfalls wird der Stream auf die vorherige Position zurückgesetzt. |
+| `void saltarBloqueHijos(std::istream & file)` | Ist die nächste Zeile `=>`, wird der gesamte Block der Kinder bis zum zugehörigen `<=` verbraucht; andernfalls wird der Stream auf die vorherige Position zurückgesetzt. |
 
 ### [`Scenes/Serializacion/SceneSerializerDetalle.h`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerDetalle.h)
 
@@ -1388,15 +1481,14 @@ Speichert und lädt den Entitätsbaum einer `SceneRegistry`: schreibt einen Text
 
 | Funktion | Beschreibung |
 |---|---|
-| `void recolectarIdsArbol(Position<GameObject * > * root,std::unordered_set<int> & ids)` | Leere Funktion: ignoriert ihre Parameter und fügt keine id hinzu. |
 | `void publicarFalloEscena(RegistroDiagnosticos * diagnosticos,const std::string & codigo,const std::string & mensaje,NivelDiagnostico nivel)` | Protokolliert einen Diagnosefehler des Moduls `Scenes/SceneSerializer` mit dem angegebenen Code, der Meldung und der Stufe im angegebenen Register oder, wenn es `nullptr` ist, im globalen. |
-| `bool getlineLimpio(std::ifstream & file,std::string & line)` | Liest eine Zeile mit `std::getline` und entfernt das abschließende `\r`, falls vorhanden. Gibt `false` zurück, wenn nicht gelesen werden konnte. |
+| `bool getlineLimpio(std::istream & file,std::string & line)` | Liest eine Zeile mit `std::getline` und entfernt das abschließende `\r`, falls vorhanden. Gibt `false` zurück, wenn nicht gelesen werden konnte. |
 
 ### [`Scenes/Serializacion/SceneSerializerEscena.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerEscena.cpp)
 
-#### `struct SceneSerializer::load::GuardCargaLote`
+#### `struct SceneSerializer::reconstruir::GuardCargaLote`
 
-Lokaler RAII-Guard von `SceneSerializer::load`, der die `SceneRegistry` für die Dauer des Wiederaufbaus der Szene in den Batch-Lademodus versetzt.
+Lokaler RAII-Guard von `SceneSerializer::reconstruir`, der die `SceneRegistry` für die Dauer des Wiederaufbaus der Szene in den Batch-Lademodus versetzt.
 
 | Funktion | Beschreibung |
 |---|---|

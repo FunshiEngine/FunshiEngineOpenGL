@@ -151,12 +151,22 @@ Vom Renderer einer Baumzeile zurückgegebenes Ergebnis: `open` gibt an, ob der K
 |---|---|
 | `std::string demangle(const char * name)` | Gibt den lesbaren Namen eines RTTI-Typnamens zurück: unter GCC/Clang wird `abi::__cxa_demangle` verwendet (oder bei einem Fehlschlag der ursprüngliche Name), unter MSVC wird das Class-Key-Präfix entfernt. |
 | `std::string nombreSimpleTipo(const std::string & nombre)` | Gibt den einfachen und portablen Namen eines Typs zurück: entwirrt ihn mit `demangle`, entfernt das Class-Key-Präfix und behält die letzte Komponente nach `::`. Akzeptiert rohe Namen von `typeid` oder bereits persistierte Namen. |
-| `std::string nombreSimpleTipo(const std::type_info & tipo)` | Gibt den einfachen Namen des durch `type_info` beschriebenen Typs zurück, indem `nombreSimpleTipo` auf dessen `name()` angewendet wird. |
+| `const std::string & nombreSimpleTipo(const std::type_info & tipo)` | Gibt den einfachen Namen des durch `type_info` beschriebenen Typs zurück, denselben, den `nombreSimpleTipo` für dessen `name()` liefert. Er wird nur einmal pro Typ berechnet und in einem threadsicheren globalen Cache gespeichert; spätere Abfragen geben eine Referenz auf den gespeicherten Namen zurück, die während der gesamten Ausführung gültig ist, ohne Demangling und ohne Kopie. |
 
 ## [`Herramientas/TypeUtils.cpp`](../../FunshiEngineGL/src/Herramientas/TypeUtils.cpp)
+
+### `struct (anonym)::CacheNombresTipo`
+
+Globaler Cache der einfachen Typnamen: ein `std::shared_mutex` und eine Zuordnung vom rohen `typeid()`-Namen zum einfachen Namen. Er wird nie zerstört und kann daher auch beim Beenden des Programms abgefragt werden.
+
+### `struct (anonym)::EntradaAtajoNombre`
+
+Eintrag der threadlokalen Abkürzung von `nombreSimpleTipo`: die Adresse des `type_info`, der im globalen Cache gespeicherte rohe Name und der einfache Name. Die Abkürzung ist ein `thread_local`-Array mit 64 Einträgen, indiziert nach der Adresse des `type_info`; jeder Treffer wird durch Vergleich des rohen Namens bestätigt.
 
 ### Freie und interne Funktionen
 
 | Funktion | Beschreibung |
 |---|---|
 | `void quitarPrefijoClassKey(std::string & nombre)` | Entfernt am Anfang des Namens das erste gefundene Class-Key-Präfix (`class `, `struct `, `union ` oder `enum `) und verändert dabei die übergebene Zeichenkette. |
+| `CacheNombresTipo & cacheNombresTipo()` | Gibt den globalen Cache der Typnamen zurück, der bei der ersten Verwendung erzeugt und nie zerstört wird. |
+| `const std::pair<const std::string,std::string> & buscarOCalcularNombre(const std::type_info & tipo)` | Sucht den Typ unter einer Lesesperre über seinen rohen Namen im globalen Cache; fehlt er, wird sein einfacher Name berechnet und unter einer Schreibsperre eingefügt. Gibt den Eintrag (roher Name, einfacher Name) zurück, dessen Referenzen stabil sind. |

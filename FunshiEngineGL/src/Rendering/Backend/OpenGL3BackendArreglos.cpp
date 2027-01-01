@@ -56,7 +56,7 @@ Handle OpenGL3Backend::createTexture2DArray(const DescArregloTexturas2D& desc) {
 
     GLuint texture = 0;
     glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Arreglo2D, texture);
     const GLint minFilter =
         filtroCercano ? GL_NEAREST : (conMipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     const GLint magFilter = filtroCercano ? GL_NEAREST : GL_LINEAR;
@@ -69,9 +69,9 @@ Handle OpenGL3Backend::createTexture2DArray(const DescArregloTexturas2D& desc) {
     // Sin datos: el almacenamiento se reserva y cada capa se escribe despues.
     pfnTexImage3D(GL_TEXTURE_2D_ARRAY, 0, gl.interno, desc.width, desc.height, desc.layers, 0,
                   gl.formato, gl.tipo, nullptr);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Arreglo2D, 0);
     if (glGetError() != GL_NO_ERROR) {
-        glDeleteTextures(1, &texture);
+        borrarTextura(texture);
         return kInvalidHandle;
     }
     arreglos2D_[static_cast<Handle>(texture)] = {desc.width, desc.height, desc.layers,
@@ -83,14 +83,11 @@ void OpenGL3Backend::destroyTexture2DArray(Handle texture) {
     if (texture == kInvalidHandle) return;
     arreglos2D_.erase(texture);
     GLuint id = static_cast<GLuint>(texture);
-    glDeleteTextures(1, &id);
+    borrarTextura(id);
 }
 
 void OpenGL3Backend::bindTexture2DArray(Handle texture, int unit) {
-    if (!GLFuncs::pfnActiveTexture) return;
-    GLFuncs::pfnActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + unit));
-    glBindTexture(GL_TEXTURE_2D_ARRAY,
-                  texture != kInvalidHandle ? static_cast<GLuint>(texture) : 0);
+    enlazarEnUnidad(CacheEstadoGL::ObjetivoTextura::Arreglo2D, texture, unit);
 }
 
 void OpenGL3Backend::updateTexture2DArray(Handle texture, int capa, int x, int y,
@@ -105,20 +102,20 @@ void OpenGL3Backend::updateTexture2DArray(Handle texture, int capa, int x, int y
         capa >= it->second.capas || x + image.width > it->second.ancho ||
         y + image.height > it->second.alto)
         return;
-    glBindTexture(GL_TEXTURE_2D_ARRAY, static_cast<GLuint>(texture));
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Arreglo2D, static_cast<GLuint>(texture));
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     const FormatoArregloGL gl = formatoArregloGL(image.format);
     pfnTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, x, y, capa, image.width, image.height, 1,
                      gl.formato, gl.tipo, image.pixels);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Arreglo2D, 0);
 }
 
 void OpenGL3Backend::generateMipmaps2DArray(Handle texture) {
     auto it = arreglos2D_.find(texture);
     if (it == arreglos2D_.end() || !it->second.mipmaps || !pfnGenerateMipmap) return;
-    glBindTexture(GL_TEXTURE_2D_ARRAY, static_cast<GLuint>(texture));
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Arreglo2D, static_cast<GLuint>(texture));
     pfnGenerateMipmap(GL_TEXTURE_2D_ARRAY);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Arreglo2D, 0);
 }
 
 }  // namespace Rendering::Backend

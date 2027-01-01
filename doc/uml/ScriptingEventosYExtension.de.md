@@ -57,7 +57,7 @@ Speicherort: `src/Behaviour/Reflection/BehaviourReflection.{h,cpp}`, `BehaviourR
 flowchart TD
     S1["1. Android? -> direktes dlopen libfunshi_script_&lt;stem&gt;.so aus nativeLibraryDir"]
     S2["2. Desktop: ManifiestoScriptsPrecompilados::buscarArtefacto('cpp', versionRuntimeScript)<br/>Falls vorhanden: Handle aus modulosPrecompilados ohne Kompilierung wiederverwenden"]
-    S3["3. Cache-Schlüssel (CacheArtefactosCpp):<br/>hashBase = hex64(fnv1a64Texto(canonical(fuente) | compilador | flags | runtime=versionRuntimeScript))<br/>version = huellaVersionFuente(fuente, dirsInclude)<br/>(rekursiver fnv1a64 der .cpp + aller lokalen/SDK-#include, max. Tiefe 32, max. 256 Dateien)"]
+    S3["3. Cache-Schlüssel (CacheArtefactosCpp):<br/>hashBase = hex64(fnv1a64Texto(canonical(fuente) | compilador | flags | runtime=versionRuntimeScript))<br/>version = huellaVersionFuenteMemo(fuente, dirsInclude)<br/>(ein Fingerabdruck pro Quelldatei in jedem Schritt von CompiladorScriptsEscena, mit SesionHuellas)<br/>(rekursiver fnv1a64 der .cpp + aller lokalen/SDK-#include, max. Tiefe 32, max. 256 Dateien)"]
     S4["4. Mutex pro Artefakt lockCompilacion(ruta):<br/>Falls artefactoDisponible + Sidecars (.strict_ok/.warnings) den Optionen entsprechen -> Kompilierung überspringen"]
     S5["5. Kompilieren in tmp_&lt;id&gt;/modulo.&lt;ext&gt; über Proceso::ejecutar / ejecutarConBloque(vcvars64 UTF-16)<br/>GCC/Clang: -std=c++17 -shared -fPIC -O2 -fno-gnu-unique<br/>MSVC: /LD /std:c++17 /O2 /MD[d] /EHsc /EXPORT:FUNSHI_CREAR_COMPORTAMIENTO"]
     S6["6. Atomar umbenennen nach &lt;tmp&gt;/funshi_scripts/script_&lt;hashBase&gt;_&lt;version&gt;.&lt;ext&gt;"]

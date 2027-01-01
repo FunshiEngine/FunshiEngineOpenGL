@@ -6,6 +6,33 @@ The editor's integrated terminal. `TerminalSession` runs a shell in a pseudoterm
 
 Each file of `FunshiEngineGL/src/` is listed with its classes, structs, unions and enums; under each type, a table lists all of its member functions. Functions that do not belong to a type (free, namespace-level or file-internal) are listed at the end of each file.
 
+## [`Terminal/BufferSalidaTerminal.h`](../../FunshiEngineGL/src/Terminal/BufferSalidaTerminal.h)
+
+### `class BufferSalidaTerminal`
+
+Terminal output not read yet, bounded to the last `maximo` bytes (1 MiB by default) in a ring: with the buffer full, each new block overwrites the oldest bytes without shifting the rest. When the maximum is exceeded, the first byte kept is the one `maximo` bytes from the end; if the bytes preceding it are UTF-8 continuation bytes (`0x80`-`0xBF`), the cut moves back over them, up to `kRetrocesoMaximo` (3), and they are kept as well.
+
+| Function | Description |
+|---|---|
+| `explicit BufferSalidaTerminal(std::size_t maximo=kMaximoPorDefecto)` | Creates the empty buffer with the given maximum (at least 1); the capacity of the full ring is `maximo` plus `kRetrocesoMaximo`. It does not allocate memory until the first `agregar`. |
+| `void agregar(const char * datos,std::size_t cantidad)` | Appends `cantidad` bytes at the end. If the stored data exceeds the maximum, discards the beginning according to the cut rule; with the ring full it only copies the new bytes. |
+| `std::string extraer()` | Returns the stored data in order and leaves the buffer empty; if the ring grew beyond 64 KiB, it releases it. |
+| `std::size_t tamano() const` | Returns the number of stored bytes. |
+| `bool vacio() const` | Indicates whether no bytes are stored. |
+| `std::size_t maximo() const` | Returns the number of bytes kept when trimming. |
+| `std::uint64_t bytesMovidos() const` | Returns the bytes copied inside the buffer while growing, not counting those entering with `agregar` or leaving with `extraer`. |
+| `void asegurarCapacidad(std::size_t necesaria)` | Grows the ring (doubling it, from 4 KiB up to the capacity) so that `necesaria` bytes fit, leaving the stored data at the start of the new ring. |
+| `char byteEn(std::uint64_t posicion) const` | Returns the byte at the absolute stream position `posicion`. |
+| `void copiarDesde(std::uint64_t posicion,const char * datos,std::size_t cantidad)` | Copies `cantidad` bytes into the ring starting at the absolute position `posicion`, in one or two spans. |
+
+## [`Terminal/BufferSalidaTerminal.cpp`](../../FunshiEngineGL/src/Terminal/BufferSalidaTerminal.cpp)
+
+### Free and internal functions
+
+| Function | Description |
+|---|---|
+| `bool esContinuacionUtf8(char c)` | Indicates whether the byte is a UTF-8 continuation byte (`0x80`-`0xBF`). |
+
 ## [`Terminal/TerminalEmulator.h`](../../FunshiEngineGL/src/Terminal/TerminalEmulator.h)
 
 ### `class TerminalEmulator`
@@ -105,7 +132,7 @@ Shell session over a pseudoterminal: launches the shell in the given directory w
 | `bool iniciar(const std::string & shell,const std::string & directorio,unsigned columnas,unsigned filas,std::string & error)` | Stops any previous session and launches `shell` in `directorio` inside a pseudoterminal of `columnas` × `filas`, with the terminal environment configured, and starts the reader thread. Returns `false` with the reason in `error` if the shell or the directory is missing, the latter does not exist or creating the pseudoterminal or the process fails. |
 | `bool escribir(const std::string & texto)` | Writes the full text to the pseudoterminal's input while holding the control mutex; on POSIX it retries up to 3 times on `EAGAIN` with short waits and ignores `SIGPIPE`. Returns `false` if the session is not active or the write fails. |
 | `void redimensionar(unsigned columnas,unsigned filas)` | Changes the pseudoterminal size (minimum 1 × 1) with `ResizePseudoConsole` on Windows or `TIOCSWINSZ` on POSIX, under the control mutex. |
-| `std::string leerSalida()` | Returns and clears the output accumulated by the reader thread, taking the output mutex. |
+| `std::string leerSalida()` | Returns and clears the output accumulated by the reader thread (at most the last MiB), taking the output mutex. |
 | `bool estaActiva() const` | Returns `true` while the shell is running and its output is still being read. |
 | `void detener()` | Stops the session: on Windows it closes the pseudoconsole, waits for the reader thread and terminates the Job Object if the process does not exit within 2 seconds; on POSIX it sends `SIGHUP` to the shell's group, waits for the reader with time limits, sends `SIGKILL` if it has not finished, closes the pseudoterminal and reaps the child process. May block for a few seconds. |
 
@@ -125,8 +152,7 @@ Internal state of `TerminalSession`: output buffer and mutex, activity flag, rea
 
 | Function | Description |
 |---|---|
-| `std::size_t inicioCodepointUtf8(const std::string & s,std::size_t pos)` | Moves back from `pos` to the start of the UTF-8 code point containing that position, skipping continuation bytes. |
-| `void agregarSalida(std::mutex & mutex,std::string & destino,const char * datos,std::size_t cantidad)` | Appends bytes to the output buffer under the mutex; if it exceeds 1 MiB it discards the beginning, cutting at the start of a UTF-8 character. |
+| `void agregarSalida(std::mutex & mutex,BufferSalidaTerminal & destino,const char * datos,std::size_t cantidad)` | Appends bytes to the output `BufferSalidaTerminal` under the mutex; the buffer keeps the last MiB. |
 | `std::wstring convertirAncho(const std::string & texto)` | Converts UTF-8 text to `std::wstring` with `MultiByteToWideChar`; returns an empty string if the input is empty or not valid UTF-8. Only exists on Windows. |
 | `inline void ignorarSigpipeUnaVez()` | Configures, only once per process, `SIGPIPE` to be ignored, so that writing to a closed pseudoterminal does not terminate the program. |
 

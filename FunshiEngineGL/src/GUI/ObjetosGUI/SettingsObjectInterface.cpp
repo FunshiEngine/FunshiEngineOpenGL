@@ -142,7 +142,7 @@ void SettingsObjectInterface::purgarSettingsHuerfanos() {
             Component* c = pc->getElement();
             if (c && c == propio) {
                 vigente = tipoEsperado.empty() ||
-                          demangle(typeid(*c).name()) == tipoEsperado;
+                          nombreSimpleTipo(typeid(*c)) == tipoEsperado;
                 break;
             }
             pc = (pc != componentes->last()) ? componentes->next(pc) : nullptr;
@@ -196,7 +196,7 @@ void SettingsObjectInterface::crearSettingsFaltantes() {
             while (posicion != nullptr) {
                 Component* componente = posicion->getElement();
                 if (componente != nullptr &&
-                    demangle(typeid(*componente).name()) == descriptor.nombre &&
+                    nombreSimpleTipo(typeid(*componente)) == descriptor.nombre &&
                     !tieneSettingsPara(componente)) {
                     std::unique_ptr<SettingsComponent> panel =
                         descriptor.crearPanel(componente, object, contexto);

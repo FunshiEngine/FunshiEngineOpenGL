@@ -29,6 +29,7 @@
 #include "../../Diagnosticos/RegistroDiagnosticos.h"
 #include "../../Objetos/Componentes/Terreno/Terreno.h"
 #include "../Escena/DescarteObjetos.h"
+#include "../Escena/OrdenDibujo.h"
 #include "../Mallas/MeshRenderer.h"
 #include "../Shaders/GestorShaders.h"
 #include "../Shaders/ShaderProgram.h"
@@ -261,28 +262,38 @@ bool TerrenoRenderer::dibujar(const Terreno& terreno, const float modelo[16],
     const float pasoX = datos.tamanoMundo[0] / celdas;
     const float pasoZ = datos.tamanoMundo[2] / celdas;
 
-    for (const Cdlod::NodoSeleccionado& nodo : seleccion_) {
-        if (lucesPorNodo) {
-            const glm::vec3 minimoLocal(static_cast<float>(nodo.x0) * pasoX, 0.0f,
-                                        static_cast<float>(nodo.z0) * pasoZ);
-            const glm::vec3 maximoLocal(
-                static_cast<float>(nodo.x0 + nodo.tamano) * pasoX, datos.tamanoMundo[1],
-                static_cast<float>(nodo.z0 + nodo.tamano) * pasoZ);
-            glm::vec3 minimo, maximo;
-            Rendering::cajaEnMundo(model, minimoLocal, maximoLocal, minimo, maximo);
-            const glm::vec3 centro = (minimo + maximo) * 0.5f;
-            const float c[3] = {centro.x, centro.y, centro.z};
-            entorno.aplicarLucesPara(s, c, glm::length(maximo - minimo) * 0.5f, lucesNodo);
+    // Con instanciado en el backend los nodos consecutivos del mismo rango de
+    // indices van en un dibujo. Con luces por nodo cada nodo sube las suyas y
+    // se dibuja solo, como sin instanciado.
+    const bool instanciar = backend_->soportaInstanciado() && !lucesPorNodo;
+    if (instanciar) {
+        dibujarNodosInstanciados(s, gpu->quadtree, seleccion_, parametros.rangoBase);
+    } else {
+        s.setInt("uInstanciado", 0);
+        for (const Cdlod::NodoSeleccionado& nodo : seleccion_) {
+            if (lucesPorNodo) {
+                const glm::vec3 minimoLocal(static_cast<float>(nodo.x0) * pasoX, 0.0f,
+                                            static_cast<float>(nodo.z0) * pasoZ);
+                const glm::vec3 maximoLocal(
+                    static_cast<float>(nodo.x0 + nodo.tamano) * pasoX, datos.tamanoMundo[1],
+                    static_cast<float>(nodo.z0 + nodo.tamano) * pasoZ);
+                glm::vec3 minimo, maximo;
+                Rendering::cajaEnMundo(model, minimoLocal, maximoLocal, minimo, maximo);
+                const glm::vec3 centro = (minimo + maximo) * 0.5f;
+                const float c[3] = {centro.x, centro.y, centro.z};
+                entorno.aplicarLucesPara(s, c, glm::length(maximo - minimo) * 0.5f, lucesNodo);
+            }
+            float inicioMorph = 0.0f, finMorph = 0.0f;
+            gpu->quadtree.morph(nodo.nivel, parametros.rangoBase, inicioMorph, finMorph);
+            s.setVec3("uNodo", glm::vec3(static_cast<float>(nodo.x0),
+                                         static_cast<float>(nodo.z0),
+                                         static_cast<float>(nodo.tamano)));
+            const float morph[4] = {inicioMorph, finMorph, 0.0f, 0.0f};
+            s.setVec4("uMorph", morph);
+            unsigned int primero = 0, cantidad = 0;
+            Cdlod::rangoCuadrante(nodo.cuadrante, primero, cantidad);
+            backend_->drawMesh(grilla_, primero, cantidad);
         }
-        float inicioMorph = 0.0f, finMorph = 0.0f;
-        gpu->quadtree.morph(nodo.nivel, parametros.rangoBase, inicioMorph, finMorph);
-        s.setVec3("uNodo", glm::vec3(static_cast<float>(nodo.x0), static_cast<float>(nodo.z0),
-                                     static_cast<float>(nodo.tamano)));
-        const float morph[4] = {inicioMorph, finMorph, 0.0f, 0.0f};
-        s.setVec4("uMorph", morph);
-        unsigned int primero = 0, cantidad = 0;
-        Cdlod::rangoCuadrante(nodo.cuadrante, primero, cantidad);
-        backend_->drawMesh(grilla_, primero, cantidad);
     }
     // La unidad del splat la usan otros shaders como sampler2D: se suelta el
     // arreglo para no dejar dos tipos de textura en la misma unidad.
@@ -343,19 +354,68 @@ bool TerrenoRenderer::dibujarProfundidad(const Terreno& terreno, const float mod
     backend_->bindTexture2D(gpu->huecos, kUnidadHuecos);
     backend_->setBlendEnabled(false);
 
-    for (const Cdlod::NodoSeleccionado& nodo : seleccionSombra_) {
-        float inicioMorph = 0.0f, finMorph = 0.0f;
-        gpu->quadtree.morph(nodo.nivel, parametros.rangoBase, inicioMorph, finMorph);
-        s.setVec3("uNodo", glm::vec3(static_cast<float>(nodo.x0), static_cast<float>(nodo.z0),
-                                     static_cast<float>(nodo.tamano)));
-        const float morph[4] = {inicioMorph, finMorph, 0.0f, 0.0f};
-        s.setVec4("uMorph", morph);
-        unsigned int primero = 0, cantidad = 0;
-        Cdlod::rangoCuadrante(nodo.cuadrante, primero, cantidad);
-        backend_->drawMesh(grilla_, primero, cantidad);
+    // Con instanciado en el backend los nodos consecutivos del mismo rango de
+    // indices van en un dibujo, igual que en la pasada de color.
+    if (backend_->soportaInstanciado()) {
+        dibujarNodosInstanciados(s, gpu->quadtree, seleccionSombra_, parametros.rangoBase);
+    } else {
+        s.setInt("uInstanciado", 0);
+        for (const Cdlod::NodoSeleccionado& nodo : seleccionSombra_) {
+            float inicioMorph = 0.0f, finMorph = 0.0f;
+            gpu->quadtree.morph(nodo.nivel, parametros.rangoBase, inicioMorph, finMorph);
+            s.setVec3("uNodo", glm::vec3(static_cast<float>(nodo.x0),
+                                         static_cast<float>(nodo.z0),
+                                         static_cast<float>(nodo.tamano)));
+            const float morph[4] = {inicioMorph, finMorph, 0.0f, 0.0f};
+            s.setVec4("uMorph", morph);
+            unsigned int primero = 0, cantidad = 0;
+            Cdlod::rangoCuadrante(nodo.cuadrante, primero, cantidad);
+            backend_->drawMesh(grilla_, primero, cantidad);
+        }
     }
     ShaderProgram::unbind(*backend_);
     return true;
+}
+
+void TerrenoRenderer::dibujarNodosInstanciados(
+    ShaderProgram& s, const Cdlod::QuadtreeTerreno& quadtree,
+    const std::vector<Cdlod::NodoSeleccionado>& nodos, float rangoBase) {
+    clasesNodos_.clear();
+    for (const Cdlod::NodoSeleccionado& nodo : nodos) clasesNodos_.push_back(nodo.cuadrante);
+    for (const TramoDibujo& tramo : agruparTramosIguales(clasesNodos_)) {
+        unsigned int primero = 0, cantidad = 0;
+        Cdlod::rangoCuadrante(nodos[tramo.inicio].cuadrante, primero, cantidad);
+        if (tramo.cantidad == 1) {
+            const Cdlod::NodoSeleccionado& nodo = nodos[tramo.inicio];
+            float inicioMorph = 0.0f, finMorph = 0.0f;
+            quadtree.morph(nodo.nivel, rangoBase, inicioMorph, finMorph);
+            s.setInt("uInstanciado", 0);
+            s.setVec3("uNodo", glm::vec3(static_cast<float>(nodo.x0),
+                                         static_cast<float>(nodo.z0),
+                                         static_cast<float>(nodo.tamano)));
+            const float morph[4] = {inicioMorph, finMorph, 0.0f, 0.0f};
+            s.setVec4("uMorph", morph);
+            backend_->drawMesh(grilla_, primero, cantidad);
+            continue;
+        }
+        // Mismos valores que suben uNodo y uMorph para un nodo suelto.
+        instanciasNodos_.assign(tramo.cantidad * 16u, 0.0f);
+        for (std::size_t k = 0; k < tramo.cantidad; ++k) {
+            const Cdlod::NodoSeleccionado& nodo = nodos[tramo.inicio + k];
+            float inicioMorph = 0.0f, finMorph = 0.0f;
+            quadtree.morph(nodo.nivel, rangoBase, inicioMorph, finMorph);
+            float* copia = instanciasNodos_.data() + k * 16u;
+            copia[0] = static_cast<float>(nodo.x0);
+            copia[1] = static_cast<float>(nodo.z0);
+            copia[2] = static_cast<float>(nodo.tamano);
+            copia[4] = inicioMorph;
+            copia[5] = finMorph;
+        }
+        s.setInt("uInstanciado", 1);
+        backend_->drawMeshInstanced(grilla_, instanciasNodos_.data(),
+                                    static_cast<unsigned int>(tramo.cantidad), primero, cantidad);
+    }
+    s.setInt("uInstanciado", 0);
 }
 
 }  // namespace Rendering

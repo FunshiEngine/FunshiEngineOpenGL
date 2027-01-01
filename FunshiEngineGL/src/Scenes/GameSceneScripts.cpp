@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "Registro/RecorridoComponentes.h"
 
 void GameScene::encolarScriptsIniciales() {
     const bool esRuntimeExportado = (managerGUI == nullptr);
@@ -40,12 +41,14 @@ void GameScene::ejecutarInicioScriptsEscena() {
     auto* gameObjects = getGameObjectsScene();
     if (!gameObjects || gameObjects->isEmpty() || !sceneRegistry) return;
 
+    // Objetos con Script, en el orden de la escena. Los handles se copian
+    // antes de llamar a los scripts: un script puede agregar componentes
+    // (GrupoUI) en el momento y eso rearma la vista de Script.
     std::vector<ObjetoHandle> handles;
-    Position<GameObject*>* pos = gameObjects->first();
-    while (pos && pos->getElement()) {
-        handles.push_back(pos->getElement()->getHandle());
-        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
-    }
+    recorrerConComponente<Script>(gameObjects, sceneRegistry.get(),
+                                  [&handles](GameObject* objeto, Script*) {
+                                      handles.push_back(objeto->getHandle());
+                                  });
 
     for (ObjetoHandle h : handles) {
         GameObject* objeto = sceneRegistry->resolver(h);
@@ -73,19 +76,29 @@ void GameScene::sincronizarScriptsActivosEscena() {
     auto* gameObjects = getGameObjectsScene();
     if (!gameObjects || gameObjects->isEmpty() || !sceneRegistry) return;
 
+    // Buffers de la escena reutilizados entre cuadros: se toman prestados y
+    // se devuelven al final, asi una llamada anidada (desde un onEnable u
+    // onDisable) usa los suyos sin pisar los del recorrido en curso.
     std::vector<ObjetoHandle> handles;
-    Position<GameObject*>* pos = gameObjects->first();
-    while (pos && pos->getElement()) {
-        handles.push_back(pos->getElement()->getHandle());
-        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
-    }
+    handles.swap(handlesScriptsActivos_);
+    std::vector<Script*> scripts;
+    scripts.swap(scriptsActivosObjeto_);
+    handles.clear();
+
+    // Objetos con Script, en el orden de la escena; los handles se copian
+    // antes de llamar a onEnable y onDisable, que pueden agregar componentes
+    // en el momento (GrupoUI) y rearmar la vista de Script.
+    recorrerConComponente<Script>(gameObjects, sceneRegistry.get(),
+                                  [&handles](GameObject* objeto, Script*) {
+                                      handles.push_back(objeto->getHandle());
+                                  });
 
     for (ObjetoHandle h : handles) {
         GameObject* objeto = sceneRegistry->resolver(h);
         if (!objeto) continue;
         ListaDE<Component*>* componentes = objeto->getComponents();
         if (!componentes || componentes->isEmpty()) continue;
-        std::vector<Script*> scripts;
+        scripts.clear();
         Position<Component*>* comp = componentes->first();
         while (comp) {
             if (Script* s = dynamic_cast<Script*>(comp->getElement())) {
@@ -100,4 +113,9 @@ void GameScene::sincronizarScriptsActivosEscena() {
             s->sincronizarEstadoActivo(vivo);
         }
     }
+
+    handles.clear();
+    scripts.clear();
+    handlesScriptsActivos_.swap(handles);
+    scriptsActivosObjeto_.swap(scripts);
 }

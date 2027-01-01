@@ -225,7 +225,8 @@ Bus global de eventos para scripts C++, Java e Kotlin: distribui eventos interno
 | `bool desuscribir(std::int64_t id)` | Remove a inscrição com esse id e a solta, adiando a liberação se seu ouvinte estiver em execução. Retorna `false` se o id não for positivo ou não existir. |
 | `void quitarDe(Dueno dueno)` | Remove e solta todas as inscrições de `dueno`; com `nullptr`, remove todas. |
 | `std::size_t oyentes(Dueno dueno=nullptr) const` | Retorna a quantidade de inscrições de `dueno`, ou o total se for `nullptr`. |
-| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | Retorna a quantidade de inscrições no evento indicado, ou o total se o nome for vazio. |
+| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | Retorna a quantidade de inscrições no evento indicado, ou o total se o nome for vazio. Lê o valor da contagem por nome de evento, sem percorrer as inscrições. |
+| `bool hayOyentesDeColision() const` | Devolve `true` se alguma inscrição escuta `ColisionInicio`, `ColisionPersistencia` ou `ColisionFin`. A cena o consulta antes de montar os dados de cada colisão. |
 | `bool publicarPersonalizado(const std::string & nombre,const std::string & datos,void * emisor=nullptr)` | Emite de forma síncrona um evento personalizado com a carga `datos` e o emissor opcional. Retorna `false` se o nome for vazio ou se for um evento reservado do motor. |
 | `void emitirMotor(const Datos & datos)` | Emite uma cópia do evento com origem `Motor`; não faz nada se o nome estiver vazio. Uso reservado a subsistemas do motor. |
 | `void emitirColision(int tipoContacto,const DatosColision & colision)` | Constrói e emite o evento de colisão correspondente ao tipo de contato (1 a 3) com os dados informados; ignora tipos desconhecidos. |
@@ -234,6 +235,8 @@ Bus global de eventos para scripts C++, Java e Kotlin: distribui eventos interno
 | `static bool coincide(const Filtro & filtro,const Datos & datos)` | Retorna `true` se o evento atender ao filtro: mesmo nome, o objeto filtrado (se houver) é o emissor ou um dos objetos da colisão, e os rótulos filtrados coincidem com os da colisão em qualquer ordem. Com rótulos no filtro, um evento que não é de colisão não coincide. |
 | `void emitirInterno(const Datos & datos)` | Obtém em ordem de id as inscrições ativas que coincidem com o evento e chama cada ouvinte com o dono em curso de `TareasScript` definido, capturando e registrando suas exceções e liberando os que foram removidos durante sua chamada. Descarta a emissão com uma mensagem em `std::cerr` se a profundidade máxima de 16 for atingida. |
 | `void soltar(const std::shared_ptr<Suscripcion> & s)` | Marca a inscrição como inativa e, se seu ouvinte não estiver em execução, apaga-o e invoca seu `liberar`; caso contrário, a liberação ocorre ao terminar a chamada em andamento. |
+| `void sumarAlConteo(const std::string & nombreEvento)` | Soma uma inscrição à contagem por nome de evento usada por `oyentesDeEvento` e `hayOyentesDeColision`. |
+| `void restarDelConteo(const std::string & nombreEvento)` | Subtrai uma inscrição da contagem do evento e remove a entrada quando chega a zero. |
 
 #### `enum EventosScript::Origen`
 
@@ -351,7 +354,6 @@ Cache em memória de um manifesto de scripts pré-compilados lido do disco, inva
 | Função | Descrição |
 |---|---|
 | `std::string aMinusculas(std::string s)` | Retorna uma cópia da string com seus caracteres ASCII convertidos para minúsculas. |
-| `bool mismaRutaRelativa(const std::string & a,const std::string & b)` | Compara dois caminhos relativos: no Windows sem diferenciar maiúsculas; em outros sistemas exige igualdade exata, a menos que ambos comecem com `scripts/` em qualquer combinação de maiúsculas e o resto coincida. |
 | `std::string nombreArchivo(const std::string & ruta)` | Retorna o último componente de um caminho, separando por `/` ou `\`. |
 | `std::string claveRutaNorm(const std::string & rutaRel)` | Normaliza um caminho relativo para usá-lo como chave de busca: no Windows converte-o para minúsculas; em outros sistemas apenas reescreve em minúsculas um prefixo `scripts/`. |
 | `std::mutex & mutexCacheManifiesto()` | Retorna o mutex estático que protege o mapa de caches de manifestos. |
@@ -502,7 +504,7 @@ Estado compartilhado da tela de carregamento entre scripts, `GameScene` e o loop
 | `const ScriptServices * tablaServicios()` | Retorna a tabela estática `ScriptServices` (versão 32) que o motor injeta nos scripts; quase todas as suas funções são envolvidas por `GuardiaHiloScript` e só atuam a partir da thread principal, enquanto as de tarefas podem ser chamadas a partir de qualquer thread. |
 | `void inyectarServiciosScript(AudioEngine * audio,SceneRegistry * escena,InputScripts * input,PhysicsEngine * fisica=nullptr,EditorController * editor=nullptr,EstadoInterfaces * interfaces=nullptr,SistemaParticulas * particulas=nullptr,bool (* fijarCamara)(void * contexto,GameObject * camara)=nullptr,void * contextoCamara=nullptr)` | Conecta os serviços de scripts aos subsistemas da cena (áudio, registro, entrada, física, editor, interfaces, partículas e callback de câmera). Ao desconectar com áudio, cena e entrada nulos, para os sons de scripts e remove os efeitos de tela; sem cena, descarta as requisições de objetos e a grade de navegação. |
 | `void inyectarEscenasScript(const ServiciosEscenasScript * servicios)` | Copia os callbacks de cenas que os serviços de scripts usarão; com `nullptr`, desconecta-os. |
-| `void procesarPeticionesObjetos()` | Aplica ao final do frame as requisições acumuladas pelos scripts: insere os objetos novos (registrando seu `RigidBody` na física), adiciona os componentes pendentes respeitando que haja um único collider e que o corpo exija collider, e destrói os objetos marcados. Sem editor ou cena, descarta todas as requisições. |
+| `void procesarPeticionesObjetos()` | Aplica ao final do frame as requisições acumuladas pelos scripts: insere os objetos novos (registrando seu `RigidBody` na física), adiciona os componentes pendentes respeitando que haja um único collider e que o corpo exija collider, e destrói os objetos marcados. Sem editor ou cena, descarta todas as requisições. As inserções entram em modo lote: a vista plana da cena é reconstruída uma única vez, antes de aplicar componentes e remoções. Os pais, os objetos de destino e os objetos a destruir são resolvidos pelo seu `ObjetoHandle`: um pedido cujo objeto foi excluído antes não é aplicado, mesmo que outro objeto ocupe seu endereço. |
 | `void esperarGuardadosUsuarioPendientes()` | Bloqueia a thread chamadora até que o contador de salvamentos assíncronos em andamento chegue a 0; é usada ao parar o Play e antes de desligar o pool compartilhado. |
 | `bool cierreJuegoSolicitado()` | Retorna se um script solicitou o fechamento do jogo, sem consumir a solicitação. |
 | `bool consumirSolicitudCierreJuego()` | Retorna se havia uma solicitação de fechamento do jogo e a apaga na mesma operação atômica. |
@@ -547,7 +549,7 @@ Estado compartilhado da tela de carregamento entre scripts, `GameScene` e o loop
 | `void * objetoDeCollider(const void * collider)` | Retorna o `GameObject` dono do `Collider` apontado, ou `nullptr` se o collider for nulo. |
 | `float rotacionEje(void * objeto,int indice)` | Retorna o componente `indice` da rotação ângulo-eixo do `Transform`: o índice 0 é o ângulo convertido em radianos e 1 a 3 são as componentes do eixo; 0 se não houver `Transform`. |
 | `float escalaEje(void * objeto,int indice)` | Retorna o componente `indice` da escala local do `Transform`, ou 1 se o objeto não tiver `Transform`. |
-| `void imprimirConsola(const char * texto)` | Escreve o texto em `std::cout` com o prefixo `[script]` e o registra como evento de diagnóstico de nível informação do módulo `Script`; ignora textos nulos. |
+| `void imprimirConsola(const char * texto)` | Escreve o texto em `std::cout` com o prefixo `[script]` e uma quebra de linha, sem esvaziar o buffer, e o registra como evento de diagnóstico de nível informação do módulo `Script`; ignora textos nulos. |
 | `EmisorParticulas * emisorDe(const void * objeto)` | Retorna o componente `EmisorParticulas` do objeto, ou `nullptr` se não o tiver. |
 | `bool emisorActivoObjeto(const void * objeto)` | Retorna `true` se o emissor de partículas do objeto estiver ativo; `false` se não tiver emissor. |
 | `bool emisorEstablecerActivoObjeto(void * objeto,bool activo)` | Ativa ou desativa o emissor de partículas do objeto. Retorna `false` se não tiver emissor. |
@@ -651,11 +653,15 @@ Estado compartilhado da tela de carregamento entre scripts, `GameScene` e o loop
 
 #### `struct MotorScript::ScriptGameObjectDetalle::AltaPendiente`
 
-Objeto criado por um script que aguarda entrar na cena ao final do frame: possui o novo `GameObject` e guarda o pai sob o qual será inserido (raiz se for nulo).
+Objeto criado por um script que aguarda entrar na cena no final do quadro: possui o `GameObject` novo e guarda o `ObjetoHandle` do pai sob o qual será inserido, um objeto da cena ou uma entrada anterior da mesma fila; se o handle não resolver ao ser processado, entra na raiz.
 
 #### `struct MotorScript::ScriptGameObjectDetalle::ComponentePendiente`
 
-Componente adicionado por um script que aguarda ser aplicado ao final do frame: o `GameObject` de destino e o componente que possui até então.
+Componente adicionado por um script que aguarda ser aplicado no final do quadro: o `GameObject` de destino, seu `ObjetoHandle` e o componente que possui até então. Ao ser processado, só é aplicado se o handle ainda resolver para o mesmo objeto.
+
+#### `struct MotorScript::ScriptGameObjectDetalle::BajaPendiente`
+
+Objeto que um script marcou para destruir no final do quadro: seu endereço e seu `ObjetoHandle`. Ao ser processado, é excluído o objeto para o qual esse handle resolve, se ainda estiver na cena.
 
 #### `struct MotorScript::GuardiaHiloScript`
 
@@ -670,6 +676,8 @@ Wrapper de template para uma função das tabelas de scripts: seu `llamar` a inv
 | Função | Descrição |
 |---|---|
 | `const char * nombreDelObjeto(const void * objeto)` | Retorna o nome (`inputName`) do `GameObject` apontado, ou uma string vazia se o ponteiro for nulo. |
+| `inline ObjetoHandle handleDe(const GameObject * objeto)` | Retorna o `ObjetoHandle` do objeto, ou um handle inválido se for nulo. |
+| `inline bool mismoObjeto(GameObject * guardado,ObjetoHandle handle,const GameObject * objeto)` | Indica se o objeto vivo `objeto` coincide com o que um pedido guarda: mesmo endereço e mesmo handle. |
 | `int serviciosReproducirSonido(const char * ruta,float volumen,bool bucle)` | Reproduz o arquivo de áudio de `ruta`, resolvido em relação à raiz de assets do projeto se for relativo, com o volume e o loop indicados, e registra o handle entre os sons de scripts. Retorna o handle, ou -1 se não houver motor de áudio, se o caminho for nulo ou se não foi possível reproduzir. |
 | `int serviciosReproducirSonidoEn(const char * ruta,float x,float y,float z,float volumen,bool bucle)` | Reproduz o arquivo de áudio como som espacial na posição (x, y, z) do mundo e registra seu handle. Retorna o handle, ou -1 se não houver motor de áudio, se o caminho for nulo ou se não foi possível reproduzir. |
 | `int serviciosReproducirSonidoEnConAtenuacion(const char * ruta,float x,float y,float z,float volumen,bool bucle,float distMin,float rolloff,float distMax)` | Reproduz o arquivo de áudio como som espacial em (x, y, z) com atenuação configurada por distância mínima, fator de queda e distância máxima, e registra seu handle. Retorna o handle, ou -1 se não houver motor de áudio ou se o caminho for nulo. |
@@ -718,7 +726,7 @@ Wrapper de template para uma função das tabelas de scripts: seu `llamar` a inv
 | `void serviciosVolumenMusica(float volumen)` | Define o volume do bus de música (0 a 1) se houver motor de áudio. |
 | `void * serviciosObjetoPorNombre(const char * nombre)` | Percorre em pré-ordem a lista de objetos do registro de cena e retorna o primeiro com esse nome que não esteja marcado para destruição, ou `nullptr` se não houver cena, se o nome for nulo ou se não existir. |
 | `void * serviciosObjetoActivoPorNombre(const char * nombre)` | Retorna o primeiro objeto, em pré-ordem, com esse nome que esteja ativo na hierarquia e não marcado para destruição, ou `nullptr` se não existir. |
-| `void * serviciosObjetoPorId(int id)` | Retorna o primeiro objeto da cena com esse id que não esteja marcado para destruição, ou `nullptr` se não existir ou se não houver cena. |
+| `void * serviciosObjetoPorId(int id)` | Retorna o primeiro objeto da visão linear da cena com esse id que não esteja marcado para destruição, ou `nullptr` se não existir ou se não houver cena. Com `SceneRegistry::indicePorIdCoincideConVista()` resolve com `getObjectByID`, excluindo a raiz e os objetos marcados; caso contrário, percorre a visão linear. |
 | `void * serviciosObjetoPorEtiqueta(const char * etiqueta)` | Retorna o primeiro objeto com essa tag segundo o índice de tags do registro, omitindo os marcados para destruição, ou `nullptr` se não houver nenhum. |
 | `bool serviciosTeclaSostiene(const char * tecla)` | Retorna se a tecla (nome GLFW) permanece pressionada; `false` se não houver entrada injetada. |
 | `bool serviciosTeclaPresionada(const char * tecla)` | Retorna se a tecla foi pressionada no frame atual; `false` se não houver entrada injetada. |
@@ -809,6 +817,17 @@ Wrapper de template para uma função das tabelas de scripts: seu `llamar` a inv
 
 ### [`Behaviour/ScriptGameObjectServicios.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServicios.cpp)
 
+#### `struct MotorScript::procesarPeticionesObjetos::LoteAltas`
+
+Guarda local de `MotorScript::procesarPeticionesObjetos` que mantém o registro da cena em carga por lotes enquanto as inclusões de objetos são aplicadas, de modo que a visão plana é reconstruída uma única vez ao fechar o lote.
+
+| Função | Descrição |
+|---|---|
+| `explicit LoteAltas(SceneRegistry * e)` | Guarda o registro e inicia nele a carga por lotes (`iniciarCargaLote`). |
+| `~LoteAltas()` | Fecha a carga por lotes do registro (`finalizarCargaLote`). |
+| `LoteAltas(const LoteAltas &) = delete` | Construtor de cópia excluído: `LoteAltas` não pode ser copiado. |
+| `LoteAltas & operator =(const LoteAltas &) = delete` | Operador de atribuição por cópia excluído: `LoteAltas` não pode ser copiado. |
+
 #### Funções livres e internas
 
 | Função | Descrição |
@@ -851,7 +870,7 @@ Wrapper de template para uma função das tabelas de scripts: seu `llamar` a inv
 
 | Função | Descrição |
 |---|---|
-| `bool estaEnBajasPendientes(const GameObject * objeto)` | Retorna `true` se o objeto estiver na lista de objetos marcados para destruir ao final do frame. |
+| `bool estaEnBajasPendientes(const GameObject * objeto)` | Retorna `true` se o objeto estiver na lista de objetos marcados para destruir ao final do frame. Compara endereço e handle. |
 
 ### [`Behaviour/ScriptGameObjectServiciosEscenas.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServiciosEscenas.cpp)
 
@@ -897,7 +916,7 @@ Estado compartilhado de um salvamento assíncrono na pasta do usuário: script d
 | Função | Descrição |
 |---|---|
 | `InterfaceComponent * componenteInterfaz(const void * interfaz)` | Reinterpreta o handle opaco de interface web como ponteiro para `InterfaceComponent`. |
-| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | Retorna `true` se o objeto estiver marcado para destruir ao final do frame. |
+| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | Retorna `true` se o objeto estiver marcado para destruir ao final do frame. Compara endereço e handle. |
 | `template<typename Extractor> decltype(extraer (* static_cast<GameObject * > (nullptr))) buscarInterfazPriorizandoActivo(const char * nombreObjeto,Extractor && extraer)` | Percorre a cena em pré-ordem buscando objetos com esse nome não marcados para destruição e aplica `extraer` a cada um; retorna o primeiro resultado não nulo de um objeto ativo na hierarquia ou, se não houver, o primeiro de um inativo. Retorna `nullptr` se não houver cena ou correspondências. |
 | `void sincronizarRigidBodiesSubarbol(GameObject * nodo)` | Percorre recursivamente o objeto e seus filhos comunicando a cada `RigidBody` se seu dono se encontra ativo na hierarquia. |
 | `GameObject * objetoCanvas(const void * interfaz)` | Reinterpreta o handle opaco de interface nativa como o `GameObject` que tem o `Canvas`. |
@@ -912,7 +931,7 @@ Estado compartilhado de um salvamento assíncrono na pasta do usuário: script d
 
 | Função | Descrição |
 |---|---|
-| `std::string nombreLibrePara(const std::string & base,std::vector<std::string> & tomados)` | Retorna um nome baseado em `base` que não conste em `tomados`, usando `ClonadorObjetos::nombreLibre`, que também adiciona o nome escolhido à lista. |
+| `std::string nombreLibrePara(const std::string & base)` | Devolve `base` se nenhum objeto da cena nem das inserções pendentes dos scripts o usa e, caso contrário, `base N` com o primeiro N ≥ 1 livre (o mesmo resultado de `ClonadorObjetos::nombreLibre`), anotando os sufixos em uso sem copiar os nomes. |
 | `std::vector<std::string> nombresTomados()` | Retorna os nomes em uso na cena mais os dos objetos criados por scripts que ainda aguardam entrar na cena. |
 | `bool encolarComponente(GameObject * o,std::unique_ptr<Component> componente)` | Enfileira um componente para adicioná-lo ao objeto ao final do frame. Retorna `false` se não houver editor ou cena, o objeto não pertencer à cena ou o componente for nulo. |
 | `bool componentePendiente(GameObject * o,bool collider)` | Retorna `true` se já houver enfileirado para o objeto um collider (com `collider` verdadeiro) ou um `RigidBody` (com `collider` falso). |
@@ -1095,7 +1114,7 @@ Backend de scripts C++: compila o `.cpp` em uma biblioteca compartilhada com o c
 | `void llamarDetener(ComportamientoCargado & comportamiento,GameObject * owner) override` | Invoca `onStop` da instância, protegido contra exceções. |
 | `void llamarContacto(ComportamientoCargado & comportamiento,GameObject * owner,Collider * propio,Collider * otro,TipoContacto tipo) override` | Invoca `onCollisionEnter`, `onCollisionStay` ou `onCollisionExit` de acordo com `tipo`, protegido contra exceções; não faz nada se o comportamento não for válido ou já tiver falhado. |
 | `static std::string hashBaseArtefacto(const std::string & fuente)` | Retorna em hexadecimal o hash FNV-1a de 64 bits do caminho canônico do fonte, do compilador, de suas flags e da versão do runtime de scripts. |
-| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Retorna o caminho do artefato na pasta de cache, formado por `hashBase` e pela impressão digital de versão do fonte e de seus includes do motor, com a extensão de biblioteca da plataforma. |
+| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Retorna o caminho do artefato na pasta de cache, formado por `hashBase` e pela impressão digital de versão do fonte e de seus includes do motor (calculada com `huellaVersionFuenteMemo`), com a extensão de biblioteca da plataforma. |
 | `static std::string compiladorRuta()` | Retorna o compilador C++ usado para os scripts, para exibi-lo na barra de status do editor. |
 | `static std::string cacheDir()` | Retorna a pasta de cache de artefatos de scripts. |
 
@@ -1624,6 +1643,21 @@ Interface de um backend de linguagem de script: compila um fonte em um artefato,
 
 Estado global do cache de artefatos C++ protegido por um mutex: um mutex de compilação por caminho de artefato, a quantidade de carregamentos ativos por artefato, o último artefato de cada hash base e o hash base de cada artefato.
 
+#### `struct CacheArtefactosCpp::MemoHuellas`
+
+Memo de impressões digitais de versão por sessão de carregamento, protegido por um mutex: a quantidade de sessões abertas, uma geração que muda ao abrir a primeira sessão e ao fechar a última, e as impressões digitais já calculadas por fonte e diretórios de include.
+
+#### `class CacheArtefactosCpp::SesionHuellas`
+
+Guarda RAII que abre uma sessão do memo de impressões digitais ao ser construída e a fecha ao ser destruída; as sessões podem ser aninhadas.
+
+| Função | Descrição |
+|---|---|
+| `SesionHuellas()` | Construtor: abre uma sessão com `abrirSesionHuellas`. |
+| `~SesionHuellas()` | Destrutor: fecha a sessão com `cerrarSesionHuellas`. |
+| `SesionHuellas(const SesionHuellas &) = delete` | Construtor de cópia excluído: `SesionHuellas` não pode ser copiado. |
+| `SesionHuellas & operator =(const SesionHuellas &) = delete` | Operador de atribuição por cópia excluído: `SesionHuellas` não pode ser copiado. |
+
 #### Funções livres e internas
 
 | Função | Descrição |
@@ -1634,6 +1668,10 @@ Estado global do cache de artefatos C++ protegido por um mutex: um mutex de comp
 | `inline bool extraerIncludeDeLinea(const std::string & linea,std::string & rutaOut,bool & esComillasOut)` | Se a linha for uma diretiva `#include` com aspas ou colchetes angulares, escreve o caminho incluído em `rutaOut`, indica em `esComillasOut` se usa aspas e retorna `true`; caso contrário retorna `false`. |
 | `inline void acumularHuellaArchivoRec(const std::filesystem::path & archivo,const std::vector<std::string> & dirsInclude,std::unordered_set<std::string> & visitados,std::uint64_t & h,int profundidad)` | Acumula em `h` o tamanho e o conteúdo do arquivo e, recursivamente, os de cada include que se resolve em sua pasta (apenas aspas) ou em `dirsInclude`. Visita cada arquivo uma vez e se limita a 32 níveis e 256 arquivos. |
 | `inline std::string huellaVersionFuente(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | Retorna em hexadecimal uma impressão digital do fonte e de todos os includes que podem ser resolvidos a partir dele, de modo que mude se qualquer um desses arquivos mudar. |
+| `inline MemoHuellas & memoHuellas()` | Retorna a instância única (estática) do `MemoHuellas`. |
+| `inline void abrirSesionHuellas()` | Abre uma sessão do memo; ao abrir a primeira, esvazia o memo e muda a geração. |
+| `inline void cerrarSesionHuellas()` | Fecha uma sessão do memo; ao fechar a última, esvazia o memo e muda a geração, de modo que o carregamento seguinte volta a ler os arquivos. |
+| `inline std::string huellaVersionFuenteMemo(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | Igual a `huellaVersionFuente`, mas com uma sessão aberta calcula a impressão digital de cada fonte e diretórios de include uma única vez e a reutiliza até que a última sessão seja fechada; sem sessão, calcula-a sempre. O cálculo é feito sem o mutex bloqueado. |
 | `inline EstadoRegistro & registro()` | Retorna a instância única (estática) do `EstadoRegistro`. |
 | `inline std::shared_ptr<std::mutex> lockCompilacion(const std::string & artefactoPath)` | Retorna o mutex compartilhado associado ao caminho do artefato, criando-o se não existir, para serializar a compilação de um mesmo artefato entre threads. |
 | `inline void registrarCarga(const std::string & hashBase,const std::string & artefactoPath,const std::string & dirCache)` | Contabiliza uma carga ativa do artefato, registra-o como o último de seu hash base e apaga da pasta de cache os demais artefatos desse hash base que não estejam carregados. |

@@ -150,7 +150,7 @@ flowchart TD
 | `ImGui` | `ImGui/` | `imgui_impl_glfw` および `imgui_impl_opengl3` バックエンド付き統合 Dear ImGui |
 | `Input` | `Input/{Acciones}` | `EditorInput`、`IEstadoInterfaz`、`EstadoOrbita`、`AtajosEditor`、`InputScripts`、`MapaAccionesJuego`（`InputActions.json`） |
 | `Inspeccion` | `Inspeccion/` | 取り消し可能なヘッドレスインスペクション／変更 API（`IApiEscena` v1、`InspeccionEscena`、31 コンポーネントの `CatalogoPropiedades`、`TextoValor`） |
-| `Localizacion` | `Localizacion/` | 位置テーブル `Textos.inc`（6 言語 × `Localizacion::kCantidadTextos` エントリ。1 言語あたり 967 エントリで 5802 テキスト）、O(1) 参照およびコンパイル時 `static_assert` |
+| `Localizacion` | `Localizacion/` | 位置テーブル `Textos.inc`（6 言語 × `Localizacion::kCantidadTextos` エントリ。1 言語あたり 968 エントリで 5808 テキスト）、O(1) 参照およびコンパイル時 `static_assert` |
 | `Matematicas` | `Matematicas/` | `StructVec3.h`（C++ スクリプト互換のヘッダーオンリー `vec3` および `vec2`） |
 | `Mods` | `Mods/{Api,Carga,Formato}` | `.fmod` ネイティブ Mod システム（`ApiMod` v2、`ManifiestoMod`、Zip-slip 防止 `LectorZip`、Kahn トポロジカルソート `GestorMods`、`CargadorMods`、`RegistroPanelesMods`） |
 | `Navegacion` | `Navegacion/` | `NavGrid2D`（レイキャストによる 2.5D ベイク、エッジコスト、8 方向 A*、ストリングプリング平滑化） |
@@ -160,7 +160,7 @@ flowchart TD
 | `Red` | `Red/` | ノンブロッキング `SocketUdp`、`ProtocoloRed` v3（`"FNSH"`、SipHash-2-4）、`SesionRed`（2 段階ハンドシェイク + 信頼性配送 + RTT/パケットロス計測）、`RedScripts`（フラグメンテーション、非同期 DNS、シーン同期） |
 | `Rendering` | `Rendering/*`（15 サブフォルダ） | `Backend`、`Cielo`、`Efectos`、`Escena`（`SceneRenderer`、`LoteEstatico`、`OclusionHiZ`、`DescarteObjetos`、`OrdenDibujo`、`RenderTarget`）、`Estadisticas`、`Lineas`、`LuzHorneada`（`xatlas`）、`Mallas`（`MeshRenderer`、`Clusteres`、`NivelesDetalle`）、`Preview`、`Render2D`、`Shaders`、`Sombras`、`Terreno`（CDLOD）、`Texturas`、`UI`（`AtlasFuente`、`CanvasRenderer3D`） |
 | `Runtime` | `Runtime/{Android}` | `NucleoRuntimeJuego`、デスクトップスタンドアロン・エントリーポイント（`main_juego.cpp`）および Android（`MainAndroid.cpp`、`GestorAssetsAndroid`） |
-| `Scenes` | `Scenes/{Editor,Indice,Juego,Registro,Serializacion}` | `GameScene`、`SceneRegistry`、`EditorController`、`GizmoController`、ビュー内編集ツール（`HerramientaCanvas`、`HerramientaCanvas3D`、`HerramientaTerreno`、`HerramientaTilemap`）、`AplicadorPropiedadesEscena`、`RastreadorCambiosEscena`、`VigilanteEscenaExterna`、`SceneSerializer`、`ManifiestoAssets`、`RutasReescritura`、`CatalogoEscenasJuego`、`CambioEscenaJuego`、`CompiladorScriptsEscena`、`GestorCamarasEscena`、`CapaInterfazJuego`、`Canvas3D`、`RecolectorCanvas` |
+| `Scenes` | `Scenes/{Editor,Indice,Juego,Registro,Serializacion}` | `GameScene`、`SceneRegistry`、`VistasComponentes`、`EditorController`、`GizmoController`、ビュー内編集ツール（`HerramientaCanvas`、`HerramientaCanvas3D`、`HerramientaTerreno`、`HerramientaTilemap`）、`AplicadorPropiedadesEscena`、`RastreadorCambiosEscena`、`VigilanteEscenaExterna`、`SceneSerializer`、`ManifiestoAssets`、`RutasReescritura`、`CatalogoEscenasJuego`、`CambioEscenaJuego`、`CompiladorScriptsEscena`、`GestorCamarasEscena`、`CapaInterfazJuego`、`Canvas3D`、`RecolectorCanvas` |
 | `States` | `States/` | `ApplicationStateMachine`（`MainMenu`、`Editing`、`Debugging`、`Playing`、`Exiting`）および `OrquestadorEstadoGUI` |
 | `Terminal` | `Terminal/` | `TerminalSession`（Windows では ConPTY / POSIX では `openpty`+`fork`）および `TerminalEmulator`（VT/ANSI/256/RGB/DEC-2026 エミュレータ） |
 | `Toolchains` | `Toolchains/` | `CatalogoToolchains`、`GestorToolchains`（検出、並行インストール、ADB、エミュレータ、scrcpy） |

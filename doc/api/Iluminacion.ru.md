@@ -23,6 +23,7 @@
 | `void setGlobalAmbient(float r,float g,float b)` | Устанавливает цвет глобального окружающего света с альфой 1. |
 | `const float * getGlobalAmbient() const` | Возвращает указатель на четыре компоненты RGBA глобального фонового света. |
 | `void collectLights(ListaDE<GameObject * > * objects,std::vector<LightData> & luces,std::vector<GameObject * > * duenos=nullptr) const` | Очищает `luces` и заполняет его в порядке списка данными каждого активного в иерархии объекта, имеющего `Light`, без ограничения количества. Если получает `duenos`, параллельно заполняет его объектом каждого источника света. |
+| `void collectLights(SceneRegistry & registro,std::vector<LightData> & luces,std::vector<GameObject * > * duenos=nullptr) const` | То же, что версия со списком, но по объектам сцены реестра: обходит его представление `Light` (только объекты со светом, в порядке линейного представления) вместо всех объектов. |
 
 ## [`Iluminacion/LightSystem.cpp`](../../FunshiEngineGL/src/Iluminacion/LightSystem.cpp)
 
@@ -32,6 +33,7 @@
 |---|---|
 | `void rotarAdelante(float anguloGrados,const float * eje,float out[3])` | Поворачивает вектор «вперёд» (0, 0, -1) на угол в градусах вокруг заданной оси (формула Родрига) и записывает результат в `out`; если угол равен 0 или ось почти нулевая, оставляет (0, 0, -1). |
 | `void extraerDatosLuz(Light * light,Transform * transform,LightData & out)` | Заполняет `LightData` типом, фоновым, диффузным и зеркальным цветами, затуханием и углом отсечки компонента `Light`, позицией глобального transform и, кроме точечных источников, повёрнутым направлением вперёд; в направленных источниках позиция хранит направление. |
+| `void recogerLuces(ListaDE<GameObject * > * objetos,SceneRegistry * registro,std::vector<LightData> & luces,std::vector<GameObject * > * duenos)` | Очищает `luces` (и `duenos`) и собирает источники света активных объектов с `Light` в порядке `objetos`, через представление света, если `registro` им владеет; используется обеими перегрузками `collectLights`. |
 
 ## [`Iluminacion/MatrizLuz.h`](../../FunshiEngineGL/src/Iluminacion/MatrizLuz.h)
 

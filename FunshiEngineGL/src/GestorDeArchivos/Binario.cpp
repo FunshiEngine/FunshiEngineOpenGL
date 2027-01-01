@@ -23,7 +23,16 @@
 #include <utility>
 
 Binario::Binario(std::string path)
-    : path(std::move(path)), ofBin(nullptr), ifBin(nullptr) {}
+    : path(std::move(path)), ofBin(nullptr), ifBin(nullptr),
+      salidaExterna(nullptr), entradaExterna(nullptr) {}
+
+Binario::Binario(std::ostream& salida)
+    : ofBin(nullptr), ifBin(nullptr), salidaExterna(&salida),
+      entradaExterna(nullptr) {}
+
+Binario::Binario(std::istream& entrada)
+    : ofBin(nullptr), ifBin(nullptr), salidaExterna(nullptr),
+      entradaExterna(&entrada) {}
 
 Binario::~Binario() {
     if (ofBin != nullptr) {
@@ -39,6 +48,7 @@ Binario::~Binario() {
 std::string Binario::getPath() { return path; }
 
 bool Binario::ofOpenBinary() {
+    if (salidaExterna) return static_cast<bool>(*salidaExterna);
     if (ofBin) {
         if (ofBin->is_open()) ofBin->close();
         delete ofBin;
@@ -58,6 +68,7 @@ bool Binario::ofOpenBinary() {
 }
 
 bool Binario::ifOpenBinary() {
+    if (entradaExterna) return static_cast<bool>(*entradaExterna);
     if (ifBin) {
         if (ifBin->is_open()) ifBin->close();
         delete ifBin;
@@ -72,7 +83,42 @@ bool Binario::ifOpenBinary() {
     return true;
 }
 
-void Binario::ofCloseBinary() { if (ofBin) ofBin->close(); }
-void Binario::ifCloseBinary() { if (ifBin) ifBin->close(); }
+void Binario::ofCloseBinary() {
+    if (salidaExterna) {
+        salidaExterna->flush();
+        salidaExterna = nullptr;
+        return;
+    }
+    if (ofBin) ofBin->close();
+}
+
+void Binario::ifCloseBinary() {
+    if (entradaExterna) {
+        entradaExterna = nullptr;
+        return;
+    }
+    if (ifBin) ifBin->close();
+}
+
 std::ofstream* Binario::getOfBinariFile() { return ofBin; }
 std::ifstream* Binario::getIfBinariFile() { return ifBin; }
+
+std::ostream* Binario::getSalida() {
+    if (salidaExterna) return salidaExterna;
+    return ofBin;
+}
+
+std::istream* Binario::getEntrada() {
+    if (entradaExterna) return entradaExterna;
+    return ifBin;
+}
+
+bool Binario::salidaAbierta() const {
+    if (salidaExterna) return true;
+    return ofBin != nullptr && ofBin->is_open();
+}
+
+bool Binario::entradaAbierta() const {
+    if (entradaExterna) return true;
+    return ifBin != nullptr && ifBin->is_open();
+}

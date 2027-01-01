@@ -241,8 +241,13 @@
 | `E deleteNode(Position<E> * p) override` | 子を持つかどうかに応じて `deleteInternalNode` または `deleteExternalNode` に委譲して `p` を削除し、削除した要素を返す。 |
 | `Position<E> * whatIsPositionOf(E e) override` | 要素が `e` と等しいノードを先行順で検索し、その位置を返す。存在しない場合、ツリーが空の場合、または `e` が null の場合は `nullptr` を返す。 |
 | `virtual void positionToChildOf(Position<E> * dad,Position<E> * pChild)` | `pChild` を現在の親から取り除き、`dad` の子リストの末尾に移動する。循環を作らないよう、`dad` が `pChild` 自身またはその子孫である場合は何もしない。 |
+| `template<typename Visitante> void recorrerDescendientesPreorden(Visitante && visitar)` | ルートより下のノードを前順で走査し（ルートは訪問しない）、それぞれについて `visitar(elementoPadre, elementoHijo)` を呼ぶ。兄弟は子リストの順に訪れる。ノードを直接読み、`checkPosition` で各位置を検証せず、一時的な子リストを作らず、再帰の代わりに独自のスタックを使う。訪問者はツリーを変更してはならない。 |
 | `bool busquedaDePositionPreOrden(TNodo<E> * root,TNodo<E> * e)` | サブツリーを前順で走査し、ノード `e` が `root` またはその子孫である場合に `true` を返す。 |
 | `Position<E> * busquedaDeElementoPreOrden(Position<E> * root,E e)` | `root` から前順で再帰的に、要素が `e` に等しいノードを探し、その位置を返す。見つからない場合は `nullptr` を返す。 |
+
+### `struct ArbolEnlazado::recorrerDescendientesPreorden::Marco`
+
+`recorrerDescendientesPreorden` の明示的スタックの要素。親ノード、その子のリスト、次に訪れる子の位置を持つ。
 
 ## [`Estructuras/Trees/Heap/Heap.h`](../../FunshiEngineGL/src/Estructuras/Trees/Heap/Heap.h)
 

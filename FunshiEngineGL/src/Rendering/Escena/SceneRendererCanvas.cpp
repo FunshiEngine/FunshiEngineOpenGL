@@ -51,7 +51,8 @@ void SceneRenderer::dibujarCanvas3D(const FrameContext& ctx, const float view[16
                                     GameObject* camaraOjo, int viewportAncho,
                                     int viewportAlto, bool esPasadaPrincipal) {
     if (!ctx.gameObjects || viewportAncho <= 0 || viewportAlto <= 0) return;
-    const std::vector<GameObject*> canvases = Canvas3D::recolectar(ctx.gameObjects);
+    const std::vector<GameObject*> canvases =
+        Canvas3D::recolectar(ctx.gameObjects, ctx.registro);
     if (canvases.empty()) return;
 
     const float anchoVista = static_cast<float>(viewportAncho);

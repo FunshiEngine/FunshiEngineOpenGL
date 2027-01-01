@@ -35,6 +35,7 @@ Bullet の `btDiscreteDynamicsWorld` 上の `IPhysicsBackend` の実装。`Rigid
 | `void addRigidBody(RigidBody * body) override` | ボディを登録し（Bullet のボディを持つ場合）、該当する場合はワールドに挿入し、シミュレーションがアクティブでない場合は `DISABLE_SIMULATION` を強制し、ワールドの現在の重力を適用する。 |
 | `void removeRigidBody(RigidBody * body) override` | ボディをレジストリから削除し、挿入されていた場合は Bullet のワールドからも削除し、その collider のすべての接触を破棄する。 |
 | `std::vector<EventoContacto> tomarEventosContacto() override` | 直前のステップで累積した接触イベントを返し、内部リストを空にする。 |
+| `void tomarEventosContacto(std::vector<EventoContacto> & salida) override` | 直前のステップで蓄積された接触イベントを、内部リストと記憶領域を交換することで `salida` に入れる。内部リストは空になり、どちらのベクターも容量を失わない。 |
 | `void fijarGravedad(float x,float y,float z) override` | Bullet のワールドの重力を設定し、`aplicarGravedadMundo` によって登録された各物体に伝播する。 |
 | `void gravedad(float & x,float & y,float & z) const override` | ワールドの現在の重力を `x`、`y`、`z` に書き込む。ワールドがない場合は (0, `kGravedadPorDefectoY`, 0) を返す。 |
 | `ResultadoRaycast raycast(float ox,float oy,float oz,float dx,float dy,float dz,float alcance,std::uint32_t mascaraCapas) override` | 設定を適用してボディを同期し、原点から指定した方向に `alcance` までレイを飛ばす。`mascaraCapas` のレイヤーに限定する。距離、点、法線、当たったコライダー（ボディが複合の場合は正確なサブコライダー）を持つ最も近い交点を返す。交点がない場合、`impacto` は `false` のままである。 |
@@ -182,6 +183,7 @@ Bullet の `btDiscreteDynamicsWorld` 上の `IPhysicsBackend` の実装。`Rigid
 | `virtual void addRigidBody(RigidBody * body) = 0` | 物理ワールドに `RigidBody` を登録する。純粋仮想関数である。 |
 | `virtual void removeRigidBody(RigidBody * body) = 0` | 物理ワールドから `RigidBody` を削除する。純粋仮想。 |
 | `virtual std::vector<EventoContacto> tomarEventosContacto() = 0` | 直前のステップで生成された接触イベントを返して消費する。純粋仮想。 |
+| `virtual void tomarEventosContacto(std::vector<EventoContacto> & salida)` | `salida` の内容を直前のステップの接触イベントで置き換えて消費する。毎フレーム呼び出す側がベクターの容量を保てるようにするためのもの。既定の実装は `tomarEventosContacto()` の結果をコピーする。 |
 | `virtual void fijarGravedad(float x,float y,float z) = 0` | ワールドのグローバルな重力を設定する。純粋仮想メソッド。 |
 | `virtual void gravedad(float & x,float & y,float & z) const = 0` | 現在のグローバル重力を 3 つの出力パラメーターに書き込む。純粋仮想関数である。 |
 | `virtual ResultadoRaycast raycast(float ox,float oy,float oz,float dx,float dy,float dz,float alcance,std::uint32_t mascaraCapas) = 0` | `mascaraCapas` のレイヤー（ビット 0 = レイヤー 0）に対して、原点から指定した方向に `alcance` までレイを飛ばし、交点を返す。純粋仮想関数である。 |
@@ -207,6 +209,7 @@ Bullet を公開せずにエンジンの他の部分が使用する物理ワー�
 | `void addRigidBody(RigidBody * body)` | バックエンドが存在する場合、そこにボディを登録する。 |
 | `void removeRigidBody(RigidBody * body)` | ボディが存在すればバックエンドから削除する。 |
 | `std::vector<EventoContacto> tomarEventosContacto()` | バックエンドの接触イベントを返して消費する。バックエンドがない場合は空のベクターを返す。 |
+| `void tomarEventosContacto(std::vector<EventoContacto> & salida)` | `salida` の内容をバックエンドの接触イベントで置き換えて消費する。バックエンドがない場合は `salida` を空にする。 |
 | `void fijarGravedad(float x,float y,float z)` | バックエンドがあれば、そこにグローバルな重力を設定する。 |
 | `void gravedad(float & x,float & y,float & z) const` | バックエンドの重力を出力パラメーターに書き込む。バックエンドがない場合は (0, `kGravedadPorDefectoY`, 0) を返す。 |
 | `ResultadoRaycast raycast(float ox,float oy,float oz,float dx,float dy,float dz,float alcance,std::uint32_t mascaraCapas=0xFFFFFFFFu)` | `mascaraCapas` のレイヤー（デフォルトではすべて）に対するレイキャストをバックエンドに委譲する。バックエンドがない場合は交点なしの結果を返す。 |

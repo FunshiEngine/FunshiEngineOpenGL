@@ -67,6 +67,8 @@ Scene game object: an `Entity` with components and a hierarchy of children to wh
 | `virtual void update(float deltaTime)` | If the object is active in the hierarchy, synchronizes the `RigidBody` from physics and iterates over the components, calling `actualizar` on the scripts and `onUpdate` on all of them. |
 | `bool saveEntity(std::string filename) override` | Serializes the object to the file `ObjectN<id>.db` within the `filename` folder. Returns `false` if it could not be opened or written. |
 | `bool loadEntity(std::string filename) override` | Reads the object from the file `ObjectN<id>.db` in the `filename` folder. Returns `false` if the file could not be opened. |
+| `bool saveEntity(std::ostream & salida)` | Writes to `salida` the same bytes that `saveEntity(filename)` leaves in `ObjectN<id>.db`. Returns `false` if the stream is not in a good state at the start or ends up failed. |
+| `bool loadEntity(std::istream & entrada)` | Reads the object from `entrada` just like `loadEntity(filename)` from its file. Returns `false` if the stream is not in a good state at the start. |
 
 ### [`Objetos/GameObject.cpp`](../../FunshiEngineGL/src/Objetos/GameObject.cpp)
 
@@ -88,8 +90,18 @@ Static factory of scene objects that creates `SimpleObject` instances with a nam
 |---|---|
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz=nullptr)` | Creates a `SimpleObject` with the default name `Objeto N`, choosing the first free number in the tree of `raiz`. |
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz,const std::string & nombre)` | Creates a `SimpleObject` with `nombre`; if it is in use in the tree of `raiz` it appends a numeric suffix starting at 2, and if it is empty it uses the default name `Objeto N`. |
+| `static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject * raiz)` | Creates an unnamed `SimpleObject`, for callers that name it right away, and advances the `Objeto N` counter just like `createSimpleObject(raiz)`, so later default names do not change. |
 
 ### [`Objetos/NombreUnico.h`](../../FunshiEngineGL/src/Objetos/NombreUnico.h)
+
+#### `struct NombresUnicos::SufijosEnUso`
+
+Which names of the form `base` and `base N` are taken: whether the bare base is in use and the numbers N in use.
+
+| Function | Description |
+|---|---|
+| `void anotar(const char * nombre,const std::string & baseBuscada)` | Marks the base as taken if `nombre` equals `baseBuscada`, or adds its number if `nombre` is `baseBuscada N`; ignores empty names. |
+| `int primerLibreDesde(int desde)` | Sorts the numbers in use and returns the first N greater than or equal to `desde` whose `base N` is free. |
 
 #### Free and internal functions
 
@@ -98,6 +110,9 @@ Static factory of scene objects that creates `SimpleObject` instances with a nam
 | `inline void recolectar(const GameObject * nodo,std::vector<std::string> & nombres)` | Adds to `nombres` the non-empty names of `nodo` and its entire subtree. |
 | `inline std::vector<std::string> enUso(const GameObject * raiz)` | Returns all non-empty names in the tree of `raiz`, which may be null. |
 | `inline std::string porDefecto(const std::string & base,int & contador,const GameObject * raiz)` | Returns the first name `base N` that is not in use in the tree of `raiz`, starting to try from `contador`, and updates `contador` with the chosen number. |
+| `inline bool sufijoNumerico(const char * nombre,const std::string & base,int & sufijo)` | Returns `true` if `nombre` is exactly `base`, a space and a number greater than or equal to 1 written as `std::to_string` writes it (without sign or leading zeros), and stores that number in `sufijo`. |
+| `inline void anotarSubarbol(const GameObject * nodo,const std::string & base,SufijosEnUso & uso)` | Records in `uso` the names of `nodo` and its whole subtree that are `base` or `base N`, without copying them. |
+| `inline void avanzarContador(const std::string & base,int & contador,const GameObject * raiz)` | Leaves `contador` at the same value as `porDefecto(base, contador, raiz)`, the first free `base N` from `contador`, without building the name or copying the tree's names. |
 
 ### [`Objetos/ObjetoEscena.h`](../../FunshiEngineGL/src/Objetos/ObjetoEscena.h)
 
@@ -266,7 +281,7 @@ Sound source component: stores the clip path, the volume, the loop, autoplay on 
 | `void setReproduccionAutomatica(bool b)` | Indicates whether the clip plays automatically when entering play. |
 | `bool isEspacial() const` | Returns `true` if the sound is spatial (3D) and `false` if it is global (2D). |
 | `void setEspacial(bool b)` | Chooses between spatial sound (3D, `true`) and global sound (2D, `false`). |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | If the sound is spatial and is playing, sends to the engine the current global position of `owner` for the current handle; otherwise it does nothing. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | If the sound is spatial and is playing, sends to the engine the current global position of `owner` for the current handle; otherwise it does nothing. It only queues the position if it changed since the last one sent for the same handle and engine; after each `reproducir` or `detener` the next one is always sent. |
 | `void reproducir()` | Stops the previous playback and queues in the engine the playback of the clip with the configured volume and loop, storing the returned handle. If no engine is assigned it writes a warning to `std::cerr` and does not play. |
 | `void detener()` | Stops in the engine the sound of the current handle, if any, and marks the component as not playing. |
 | `bool isReproduciendo() const` | Returns `true` if the last playback obtained a valid handle and has not been stopped from the component. |
@@ -366,13 +381,18 @@ Abstract base collision component. Owns its Bullet shape, created only once on d
 | `void olvidarContacto(const Collider * otro)` | Removes `otro` from the contact list, for example when it leaves the physics world. |
 | `std::size_t cantidadContactos() const` | Returns the number of colliders in contact. |
 | `Collider * contactoEnIndice(std::size_t indice) const` | Returns the contacting collider at position `indice`, or `nullptr` if it is out of range. |
-| `Transform getGlobalTransform() const` | Returns by value the collider's global transform: the owner's global matrix multiplied by the local transform; without an owner it uses the parent's transform and, with neither, returns a copy of the local transform. |
+| `Transform getGlobalTransform() const` | Returns by value the collider's global transform: the owner's global matrix multiplied by the local transform; without an owner it uses the parent's transform and, with neither, returns a copy of the local transform. The owner's global transform is requested on every query; the composition goes through `componerConPadre`, which reuses the result if nothing changed. |
+| `Transform componerConPadre(int camino,Transform * padre) const` | Composes `padre` with the local transform and decomposes the matrix onto a new `Transform` (if it is not finite, the default value remains). If the path and the 10 values of the parent and of the local transform are, bit for bit, those of the previous query, it returns the stored copy without recomputing. |
 | `btCollisionShape * getCollisionShape()` | Returns the Bullet shape (non-owning), creating it with `createCollisionShape` the first time; if the derived class returns `nullptr`, it uses a `btSphereShape` of the current radius. The shape lives as long as the collider exists or until it is invalidated. |
 | `void invalidateCollisionShape()` | Destroys the cached Bullet shape so that it is rebuilt on the next `getCollisionShape`; whoever has a rigid body with that shape must rebuild it. |
 | `virtual void dibujarCollider(const float color[4]) = 0` | Pure virtual method: each derived class draws its wireframe with the given RGBA color, or the default green if null. |
 | `virtual bool soloEstatico() const` | Returns whether the shape only supports a static body (the `RigidBody` simulates it with mass 0); in the base class it returns `false`. |
 | `virtual bool isCollision(Collider * other)` | Returns `true` if the distance between the global positions of both colliders is less than the sum of their radii; returns `false` if `other` is null. |
 | `~Collider() = default` | Default virtual destructor, defined in the `.cpp` to destroy the wireframe line batch, the Bullet shape and the local transform. |
+
+#### `struct Collider::MemoTransformGlobal`
+
+Last global transform composed by the collider: whether it is valid, the path used (owner or parent transform), the 10 values of the parent and of the local transform in that computation, and the result.
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +401,7 @@ Abstract base collision component. Owns its Bullet shape, created only once on d
 | Function | Description |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | Returns `v` clamped to the range 0 to 1, or `defecto` if `v` is not finite. |
+| `void capturarTransform10(Transform * t,float out[10])` | Copies into `out` the 10 values read by `buildMatrixFromTransform`: translation (3), rotation as angle and axis (4) and scale (3). |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 
@@ -428,7 +449,8 @@ Collider derived from the mesh of the owner's `Model` component. In convex mode 
 | `bool soloEstatico() const override` | Returns `true` in concave mode, because Bullet does not simulate triangle meshes on dynamic bodies. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Builds the shape from the owner's `Model`: in concave mode, a `btBvhTriangleMeshShape` with the mesh's non-degenerate triangles; in convex mode, a convex hull of the vertices, simplified according to the performance configuration. Returns `nullptr` without an owner, without a model or without valid triangles. |
 | `~MallaCollider()` | Frees the collision shape before the triangle mesh that the shape references. |
-| `void dibujarCollider(const float color[4]) override` | Draws at its global transform, with the given color or green, the closed polyline of the convex hull's points; if the shape is not a hull, draws the model's bounding box or, without it, a box the size of the radius. |
+| `void dibujarCollider(const float color[4]) override` | Draws at its global transform, with the given color or green, the closed polyline of the convex hull's points; if the shape is not a hull, draws the model's bounding box or, without it, a box the size of the radius. The hull lines are kept between draws and rebuilt only when the shape is rebuilt or the color changes; the box is built on every draw. |
+| `const LineBuilder * lineasDepuracion() const` | Returns the wireframe lines built in the last `dibujarCollider`, or `nullptr` if it has not been drawn yet. |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -470,9 +492,12 @@ Collider of the owner's `Tilemap` component: builds a compound shape with thin b
 
 | Function | Description |
 |---|---|
-| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Creates the collider with the given radius, parent transform and owner. |
+| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Creates the collider with the given radius, parent transform and owner. Adds the instance to the count of live `TilemapCollider` objects. |
+| `~TilemapCollider() override` | Removes the instance from the count of live `TilemapCollider` objects. |
+| `static int instanciasVivas()` | Returns the number of live `TilemapCollider` objects in the process; with 0, `EditorController::sincronizarTilemaps` does not walk the scene. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Creates a compound shape with a `btBoxShape` of half-depth 0.5 for each box and an extruded `btConvexHullShape` for each polygon of the tilemap, and stores the revision used; without a tilemap it returns the empty compound. |
-| `void dibujarCollider(const float color[4]) override` | Draws at its global transform, with the given color or green, the edges of each box and of each extruded polygon of the tilemap; does nothing without an owner or without a tilemap. |
+| `void dibujarCollider(const float color[4]) override` | Draws at its global transform, with the given color or green, the edges of each box and of each extruded polygon of the tilemap; does nothing without an owner or without a tilemap. The lines are kept between draws and rebuilt only when the tilemap, its revision or the color change. |
+| `const LineBuilder * lineasDepuracion() const` | Returns the wireframe lines built in the last `dibujarCollider`, or `nullptr` if it has not been drawn yet. |
 | `bool sincronizar()` | If the tilemap revision changed since the last build, invalidates the collision shape and returns `true`; otherwise, returns `false`. |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)
@@ -503,6 +528,7 @@ Set of shapes collected from a tilemap: the boxes (`Tramo`) and the polygons (`P
 | Function | Description |
 |---|---|
 | `FormasTilemap recolectarFormas(const Tilemap & tilemap)` | Traverses the tilemap's layers with collision applying their position, rotation and scale, and returns the boxes (merging into spans the contiguous full-box tiles of each row and adding the rectangles) and the polygons of the tiles. Returns an empty set if the tileset is not valid. |
+| `void armarLineasFormas(const Tilemap & tilemap,const float trazo[4],LineBuilder & builder)` | Clears `builder` and adds to it, with color `trazo`, the edges of the tilemap collision shapes in its local space: each box as a 12-edge prism rotated in Z and each polygon extruded in Z with its top, bottom and vertical edges. |
 
 ### [`Objetos/Componentes/Colliders/TiposShapeBullet.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TiposShapeBullet.h)
 
@@ -575,13 +601,22 @@ Skeletal animation component: plays the clips of the `DatosEsqueleto` of the sib
 | `bool tienePoseValida() const` | Returns `true` if there are already evaluated bone matrices. |
 | `bool obtenerMatrizHueso(const std::string & nombreHueso,glm::mat4 & outMatrizModelo) const` | Writes into `outMatrizModelo` the global transform (model space, without offset matrix) of the given bone in the last evaluation. Returns `false` if the name is empty, does not exist or there is no pose yet. |
 | `void marcarDibujado() const` | Marks that the animated mesh was drawn in this frame, so that the next update considers it visible. |
-| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | Advances the state machine and the clip time (with looping or clip end), evaluates the pose with `EvaluadorEsqueleto`, blending with the previous clip if there is a transition, and generates the full matrices and the camera matrices with the hidden bones and their descendants collapsed onto their pivot. |
+| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | Advances the state machine and the clip time (with looping or clip end), evaluates the pose with `EvaluadorEsqueleto`, blending with the previous clip if there is a transition, and generates the full matrices and the camera matrices with the hidden bones and their descendants collapsed onto their pivot. It does not keep data derived from the skeleton between calls. |
+| `void evaluar(const std::shared_ptr<const DatosEsqueleto> & esqueleto,float deltaTime)` | Same as the reference version, but keeps between calls the data derived from the skeleton (channel of each node per clip, key order, root node, clip index, bone map and hidden bone mask) while the same object is evaluated, which must not be modified meanwhile. With another skeleton, or if the previous one was destroyed, it computes them again; with a null pointer it does nothing. |
 | `void onLoaded(GameObject & owner) override` | When the scene loads, reloads the state graph if a path is configured. |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | Gets the mesh of the owner's `Model` and, if it has skinning, asks `RitmoFueraDeCamara` for the time to evaluate according to whether it was drawn and the quality configuration; if applicable, calls `evaluar`. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | Gets the mesh of the owner's `Model` and, if it has skinning, asks `RitmoFueraDeCamara` for the time to evaluate according to whether it was drawn and the quality configuration; if applicable, calls `evaluar`. It passes it the mesh's shared skeleton, so the derived data is kept between frames. |
 | `void serializeComponent(std::ostream * file) override` | Writes in binary the component marker, speed, blend duration, loop, playback, active clip, relative graph path, the root motion and shadow options and the list of hidden bones. |
 | `void deserializeComponent(std::istream * file) override` | Reads the component data if it recognizes any of its format markers (`V1`, `V2` or `V3`); otherwise, rewinds the stream and leaves the default values. Limits overly long strings by skipping them, and when finished resets the time. |
 | `int resolverIndiceClip(const DatosEsqueleto & esqueleto,const std::string & nombre) const` | Returns the index of the clip with that name in the skeleton, 0 if the name is empty or not found, and -1 if the skeleton has no clips. |
 | `void aplicarEstadoActual(float blendOverride=-1.0f)` | Applies the machine's current state: assigns its speed and plays its clip with its loop, using `blendOverride` as the blend duration if it is not negative or the state's otherwise. |
+| `int indiceClipCacheado(const DatosEsqueleto & esqueleto,const std::string & nombre,IndiceClipCacheado & cache) const` | Returns the index of the clip with that name using `cache` if it holds the same name; otherwise it resolves it with `resolverIndiceClip` and stores it. |
+| `void evaluarEsqueleto(const DatosEsqueleto & esqueleto,float deltaTime,bool conservar)` | Advances the state machine and the clip time, evaluates the pose and applies the hidden bone mask. With `conservar` it uses and completes the data derived from the kept skeleton; without it, it computes them on every call. |
+| `void calcularMascaraOcultos(const DatosEsqueleto & esqueleto)` | Marks in the hidden node mask the nodes whose name is in the hidden bone list and their descendants. |
+| `void olvidarEsqueleto()` | Discards the kept skeleton and its derived data: evaluator cache, clip indices, bone map and mask. |
+
+#### `struct AnimadorEsqueletico::IndiceClipCacheado`
+
+Clip index resolved for a name on the kept skeleton, with the name and whether it is valid.
 
 ### [`Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp)
 
@@ -888,28 +923,39 @@ Component of the scene root with the ambient light, the fog (enablement, color a
 
 #### `class Transform`
 
-Local transformation component of an object: translation, rotation as an angle in degrees plus an axis, and scale, with public copies returned by the getters, the `childsFreeze` flag (serialized) and `gizmoHabilitado` (editor only, not serialized).
+Local transformation component of an object: translation, rotation as an angle in degrees plus an axis, and scale, the `childsFreeze` flag (serialized) and `gizmoHabilitado` (editor only, not serialized). The values are written only through the setters or by reading the binary; the getters return read-only arrays and every change takes a new revision.
 
 | Function | Description |
 |---|---|
 | `void serializeComponent(std::ostream * fileNamePathContentObject) override` | Converts the transform to `funshi::escena::Transform` and writes it with the `FunshiEngineSceneSerialization` codec. |
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | Reads a `funshi::escena::Transform` with the `FunshiEngineSceneSerialization` codec (with or without the `TRF2` marker) and applies it. |
 | `funshi::escena::Transform aDatosEscena() const` | Returns the transform data as `funshi::escena::Transform`: position, rotation, scale and children freeze. |
-| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | Copies position, rotation, scale and child freezing from a `funshi::escena::Transform` and updates the public copies. |
+| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | Copies position, rotation, scale and child freezing from a `funshi::escena::Transform`, updates the copies returned by the getters and takes a new revision if the position, rotation or scale changed. |
+| `void marcarCambio()` | Takes a new revision from the (atomic) global counter. |
 | `Transform()` | Constructs an identity transform: translation 0, scale 1 and null rotation. |
-| `void setTranslatef(float x,float y,float z)` | Sets the translation and updates its public copy. |
-| `void setRotatef(float angle,float x,float y,float z)` | Sets the rotation as an angle in degrees and an axis (x, y, z) and updates its public copy. |
-| `void setScalef(float x,float y,float z)` | Sets the scale and updates its public copy. |
-| `float * getTranslatef()` | Returns a mutable pointer to the public copy of the translation (3 floats). |
-| `float * getScalef()` | Returns a mutable pointer to the public copy of the scale (3 floats). |
-| `float * getRotatef()` | Returns a mutable pointer to the public copy of the rotation (angle and axis, 4 floats). |
+| `void setTranslatef(float x,float y,float z)` | Sets the translation and updates the copy returned by `getTranslatef`; takes a new revision if any value changed (compared bit by bit). |
+| `void setRotatef(float angle,float x,float y,float z)` | Sets the rotation as an angle in degrees and an axis (x, y, z) and updates the copy returned by `getRotatef`; takes a new revision if any value changed (compared bit by bit). |
+| `void setScalef(float x,float y,float z)` | Sets the scale and updates the copy returned by `getScalef`; takes a new revision if any value changed (compared bit by bit). |
+| `const float * getTranslatef() const` | Returns the translation (3 floats), read-only. |
+| `const float * getScalef() const` | Returns the scale (3 floats), read-only. |
+| `const float * getRotatef() const` | Returns the rotation (angle and axis, 4 floats), read-only. |
+| `std::uint64_t getRevision() const` | Returns the revision of the position, rotation and scale: a number from a process-wide counter taken every time a setter or reading the binary changes a value, so two `Transform`s with the same revision have the same values (copying a `Transform` copies its revision). 0 is a `Transform` with the default values that never changed. |
+| `static std::uint64_t revisionGlobal()` | Returns the last revision handed out by the global counter: it changes every time any `Transform` in the process changes. |
 
 #### Free and internal functions
 
 | Function | Description |
 |---|---|
-| `void buildMatrixFromTransform(class Transform * t,float outMatrix[16])` | Writes into `outMatrix` the matrix translation times axis-angle rotation (if the axis is not nearly zero) times scale of the `Transform`, in column order as 16 floats. |
+| `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | Writes into `outMatrix` the matrix translation times axis-angle rotation (if the axis is not nearly zero) times scale of the `Transform`, in column order as 16 floats. |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | Decomposes the matrix into translation, axis-angle rotation and scale and writes them to the `Transform`. Modifies nothing if the matrix or the result have non-finite values; if a column has an almost-zero scale it sets the translation, a null rotation and that scale to 0. |
+
+### [`Objetos/Componentes/Escena/Transform.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.cpp)
+
+#### Free and internal functions
+
+| Function | Description |
+|---|---|
+| `bool difieren(const float * a,const float * b,std::size_t n)` | Returns `true` if the `n` floats of `a` and `b` differ in any bit (compared with `memcmp`). |
 
 ## Objetos/Componentes/Interfaz
 
@@ -1368,7 +1414,7 @@ Abstract base class of all components of a `GameObject`. Each derived class impl
 | `virtual ~Component()` | Empty virtual destructor. |
 | `void saveComponent(std::ostream * fileNamePathContentObject)` | Engine entry point for saving the component: forwards to `serializeComponent`. |
 | `void loadComponent(std::istream * fileNamePathContentObject)` | Engine entry point for loading the component: forwards to `deserializeComponent`. |
-| `virtual void onLoaded(GameObject &)` | Hook invoked after loading all the object's components, to apply the state to the owner; the base implementation does nothing. |
+| `virtual void onLoaded(GameObject &)` | Hook to apply the state to the owner: when a scene is loaded it is invoked after loading and adding all the object's components, in reading order; when a prefab is instantiated, right after loading the component and before adding it; the base implementation does nothing. |
 | `virtual void onUpdate(GameObject &,float)` | Per-frame hook that `GameObject::update` invokes with the owner and the time delta; the base implementation does nothing. |
 
 #### Free and internal functions
@@ -1438,6 +1484,7 @@ Read-only interface of a material for the render layer: ambient, diffuse, specul
 | `virtual const std::string & getShaderFragmentPath() const` | Returns the path of the custom fragment shader; empty by default, which indicates the standard mesh shader. |
 | `virtual const std::string & getShaderVertexPath() const` | Returns the path of the custom vertex shader; empty by default. |
 | `virtual bool hasCustomShader() const` | Returns `true` if the material defines any custom shader path, fragment or vertex. |
+| `virtual std::uint64_t revision() const` | Returns the revision of the material content: it changes with every value change and is never repeated across materials or changes, so it identifies a content. 0 means the material has no revision and the renderer keeps nothing computed from it. 0 by default. |
 
 #### `enum IMaterial::ModoTransparencia`
 
@@ -1458,11 +1505,12 @@ Interface that decides which `IMaterial` corresponds to each region of an object
 
 #### `class Material`
 
-Material component of an object that implements `IMaterial`: lighting model colors, shininess, paths of the four textures, UV scale and offset, double-sided, transparency mode with threshold, and custom shader paths. It only contains data; it is serialized with the `FMtC`, `FMtD` or `FMtE` signatures depending on the fields used, and also reads the `FMtA`, `FMtB` and unsigned formats.
+Material component of an object that implements `IMaterial`: lighting model colors, shininess, paths of the four textures, UV scale and offset, double-sided, transparency mode with threshold, and custom shader paths. It only contains data; it is serialized with the `FMtC`, `FMtD` or `FMtE` signatures depending on the fields used, and also reads the `FMtA`, `FMtB` and unsigned formats. Each setter, reading from disk and the constructor give it a new revision from a global counter.
 
 | Function | Description |
 |---|---|
 | `void leerPathTextura(std::istream * file,std::string & out)` | Reads a path preceded by its 32-bit length and converts it to absolute. If the length exceeds 4096 bytes it skips those bytes and leaves the path empty. |
+| `void tocar()` | Assigns the revision a new value from a global atomic counter; it is called by the constructor, each setter and `deserializeComponent`. |
 | `void serializeComponent(std::ostream * file) override` | Writes the signature (`FMtE` if it uses transparency, a threshold other than 0.5 or custom shaders; `FMtD` if it is double-sided; otherwise `FMtC`), the colors, the shininess, the four relative texture paths, the UV scale and offset and, depending on the signature, the flags byte and the transparency and shader data. |
 | `void deserializeComponent(std::istream * file) override` | Detects the signature and reads colors and shininess; depending on the format it reads the four textures, the UV scale and offset (a null scale becomes 1), double-sidedness, transparency and shaders, or only the diffuse texture with `FMtA`. Without a signature it rewinds and reads only colors and shininess. Missing fields are left at their defaults. |
 | `Material()` | Creates the material with ambient 0.25, opaque white diffuse, specular 0.5, no emission, shininess 32, UV scale 1 and offset 0. |
@@ -1506,6 +1554,7 @@ Material component of an object that implements `IMaterial`: lighting model colo
 | `void setShaderVertexPath(const std::string & path)` | Assigns the path of the custom vertex shader. |
 | `const std::string & getShaderFragmentPath() const override` | Returns the path of the custom fragment shader. |
 | `const std::string & getShaderVertexPath() const override` | Returns the path of the custom vertex shader. |
+| `std::uint64_t revision() const override` | Returns the current revision of the material content (never 0). |
 
 ### [`Objetos/Componentes/Render/Material.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Render/Material.cpp)
 
@@ -1578,10 +1627,6 @@ Mesh region with its name and the `Material` it owns.
 | `void serializeComponent(std::ostream * fileNamePathContentObject) override` | Writes the `MDL1` signature, the minimum required version (1 to 4), the block size and the path relative to the project, followed by the layer, priority and impostor bytes only when they differ from their default values. |
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | With the `MDL1` signature it validates version and size (setting a failure on the stream if they are invalid or the path exceeds 4096 bytes), reads the path as absolute and the optional fields according to the version, and skips to the end of the block. Without a signature it rewinds and reads a path preceded by a `size_t`. |
 | `void onLoaded(GameObject & owner) override` | Loads the mesh from the path after deserializing the component. |
-
-#### `enum Model::CapaDibujo`
-
-3D draw layer of the model: `Mundo` (main depth and projection), `PrimerPlano` (clears depth and uses the foreground projection) and `Overlay3D` (clears depth after the foreground).
 
 #### `enum Model::ModoImpostor`
 
@@ -1661,7 +1706,6 @@ Sky component: paths of the six faces of a cubemap (+X, -X, +Y, -Y, +Z, -Z) whic
 
 | Function | Description |
 |---|---|
-| `void escribirPath(std::ostream * file,const std::string & path)` | Writes `path` to the binary stream as a `uint32_t` length followed by its bytes. |
 | `void leerPath(std::istream * file,std::string & path)` | Reads from the binary stream a path written as a `uint32_t` length plus bytes and converts it to absolute with `EditorConfig::absolutizarRuta`. If the length exceeds `kMaxSpritePathLength`, skips the block and leaves `path` empty. |
 
 ## Objetos/Componentes/RigidBody

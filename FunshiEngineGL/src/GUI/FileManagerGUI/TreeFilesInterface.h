@@ -19,15 +19,16 @@
 #ifndef TREEFILESINTERFACE_H
 #define TREEFILESINTERFACE_H
 
-#include <map>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "../GeneralUserInterface.h"
 #include "../../Herramientas/TreeGUI/TreeGUI.h"
 #include "../WindowNames.h"
 #include "RenombrarElemento.h"
+#include "RevisionFiltroArbol.h"
 
 class File;
 class Carpeta;
@@ -91,7 +92,10 @@ protected:
     // Carpetas con subcarpetas (las demas no llevan flecha) y cantidad de
     // elementos de cada una, que se muestra en gris a la derecha.
     std::unordered_set<const File*> conSubcarpetas_;
-    std::map<const File*, int> cantidades_;
+    std::unordered_map<const File*, int> cantidades_;
+    // Las tres estructuras de arriba se recalculan solo cuando cambia el
+    // arbol o el texto del buscador; entre tanto se reutilizan.
+    RevisionFiltroArbol revisionFiltro_;
     bool sinResultados_ = false;
     float izquierdaFilas_ = 0.0f;
 

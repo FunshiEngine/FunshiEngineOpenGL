@@ -42,6 +42,7 @@
 // Clases de otras capas que la pasada de render necesita (solo data CPU).
 class GameObject;
 class CameraComponent;
+class SceneRegistry;
 class RenderTarget;
 class TextureManager;
 class IResolutorMateriales;
@@ -106,6 +107,11 @@ class AssetManager;
 
     struct FrameContext {
         ListaDE<GameObject*>* gameObjects = nullptr;
+        // Opcional: registro dueno de gameObjects (su vista plana). Con el, las
+        // pasadas que buscan los objetos de un tipo (terrenos, tilemaps,
+        // sprites, canvas) recorren sus vistas por tipo en lugar de la lista
+        // entera; con una lista suelta la recorren a ella.
+        SceneRegistry* registro = nullptr;
         const Apariencia* apariencia = nullptr;
         ::AssetManager* assetManager = nullptr;
         float deltaTime = 0.0f;
@@ -127,6 +133,14 @@ class AssetManager;
         RenderTarget* destinoPrincipal = nullptr;
         int destinoAncho = 0;
         int destinoAlto = 0;
+        // Opcional: reserva del destino principal. Con reserva positiva el
+        // destino conserva sus texturas mientras alcancen para destinoAncho x
+        // destinoAlto (RenderTarget::resizeReservando) y la pasada dibuja en
+        // el rectangulo (0, 0, destinoAncho, destinoAlto); sin reserva el
+        // destino queda con el tamano exacto. La usa la transicion de
+        // viewport, donde el tamano cambia en cada cuadro.
+        int destinoReservaAncho = 0;
+        int destinoReservaAlto = 0;
         // Guia de eje activa: 0 = X, 1 = Y, 2 = Z, -1 = ninguna (GuiaEje.h).
         // Es la recta que el editor dibuja sobre el objeto seleccionado para
         // marcarle sobre que eje puede moverse. Solo se dibuja en la pasada
@@ -165,6 +179,10 @@ class AssetManager;
         // Escala de la interfaz (la de ImGui): el ancho del resaltado de la
         // seleccion se mide en pixeles y crece con ella.
         float escalaInterfaz = 1.0f;
+        // Hay interfaz del editor que muestra las vistas previas de camara
+        // (sus ventanas). Sin ella (juego exportado) las camaras con "Vista
+        // previa" no dibujan la suya y viewportTargets() queda vacio.
+        bool hayInterfazEditor = true;
     };
 
     // Renderiza las vistas previas y la pasada principal de la escena desde la
@@ -182,6 +200,11 @@ class AssetManager;
     }
     const std::vector<GameObject*>& viewportObjects() const noexcept {
         return viewportsObjetos_;
+    }
+
+    // Caches del lote estatico de la pasada principal y de cada vista previa.
+    const Rendering::CacheLotesPorVista& lotesEstaticos() const noexcept {
+        return lotesPorVista_;
     }
 
     // Libera caches GPU ligados a la escena actual sin descartar shaders ni
@@ -337,7 +360,10 @@ private:
         glm::vec3 centroMundo{0.0f};
         int nivelDetalle = 0;
     };
-    Rendering::CacheLotesEstaticos lotesEstaticos_;
+    // Lotes estaticos por vista (pasada principal y cada vista previa) y la
+    // cache de la vista que se esta dibujando (nullptr fuera de una pasada).
+    Rendering::CacheLotesPorVista lotesPorVista_;
+    Rendering::CacheLotesEstaticos* lotesPasada_ = nullptr;
     Rendering::ImpostorRenderer impostorRenderer_;
     std::vector<Rendering::ImpostorRenderer::InstanciaPendiente>* impostoresPendientes_ = nullptr;
     std::vector<MallaPendiente>* pendientes_ = nullptr;

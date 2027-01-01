@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 
+#include "../../Toolchains/ConsultaDispositivosAdb.h"
 #include "../../Toolchains/GestorToolchains.h"
 #include "../Tema/TemaEditor.h"
 #include "../Widgets/Widgets.h"
@@ -184,6 +185,10 @@ void MenuView::renderizarPestanaProyectosOpciones() {
     GestorToolchains& gestor = GestorToolchains::global();
     static std::vector<EstadoSistemaToolchain> estados;
     static std::vector<DispositivoAndroid> dispositivos;
+    // "adb devices" corre en el pool: la pestana no espera al proceso y
+    // muestra el resultado en el cuadro en que llega.
+    static ConsultaDispositivosAdb consultaAdb(
+        [] { return GestorToolchains::global().listarDispositivosAdb(); });
     static ResultadoEspacioDisco espacioDisco;
     static bool inicializado = false;
     static std::array<bool, static_cast<std::size_t>(IdToolchain::Total)> estabaActiva{};
@@ -207,10 +212,11 @@ void MenuView::renderizarPestanaProyectosOpciones() {
     const bool pedirReescaneo = !inicializado || algunaTermino;
     if (pedirReescaneo) {
         estados = gestor.escanearTodo();
-        dispositivos = gestor.listarDispositivosAdb();
+        consultaAdb.solicitar();
         espacioDisco = GestorToolchains::verificarEspacioEnRuta(gestor.raizToolchains(), 0);
         inicializado = true;
     }
+    consultaAdb.recoger(dispositivos);
 
     const std::size_t activas = gestor.cantidadTareasActivas();
     const std::uint64_t reservadoMB = gestor.espacioReservadoActivoMB();
@@ -238,7 +244,7 @@ void MenuView::renderizarPestanaProyectosOpciones() {
     }
     if (ImGui::Button("Reescanear todo")) {
         estados = gestor.escanearTodo();
-        dispositivos = gestor.listarDispositivosAdb();
+        consultaAdb.solicitar();
         espacioDisco = GestorToolchains::verificarEspacioEnRuta(gestor.raizToolchains(), 0);
     }
     if (activas > 0) {
@@ -288,7 +294,7 @@ void MenuView::renderizarPestanaProyectosOpciones() {
                                     logAbiertoId, contenidoLogAbierto);
             if (re) {
                 estados = gestor.escanearTodo();
-                dispositivos = gestor.listarDispositivosAdb();
+                consultaAdb.solicitar();
                 espacioDisco =
                     GestorToolchains::verificarEspacioEnRuta(gestor.raizToolchains(), 0);
             }
@@ -298,7 +304,9 @@ void MenuView::renderizarPestanaProyectosOpciones() {
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::TextDisabled("Dispositivos Android conectados (adb):");
-    if (dispositivos.empty()) {
+    if (!consultaAdb.huboResultado() && consultaAdb.enCurso()) {
+        ImGui::TextDisabled("  Consultando adb...");
+    } else if (dispositivos.empty()) {
         ImGui::TextDisabled("  Ningun dispositivo o emulador activo.");
     } else {
         for (const auto& d : dispositivos) {

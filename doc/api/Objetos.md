@@ -67,6 +67,8 @@ Objeto de juego de la escena: una `Entity` con componentes y jerarquía de hijos
 | `virtual void update(float deltaTime)` | Si el objeto está activo en la jerarquía, sincroniza el `RigidBody` desde la física y recorre los componentes llamando a `actualizar` en los scripts y a `onUpdate` en todos. |
 | `bool saveEntity(std::string filename) override` | Serializa el objeto en el archivo `ObjectN<id>.db` dentro de la carpeta `filename`. Devuelve `false` si no se pudo abrir o escribir. |
 | `bool loadEntity(std::string filename) override` | Lee el objeto desde el archivo `ObjectN<id>.db` de la carpeta `filename`. Devuelve `false` si el archivo no se pudo abrir. |
+| `bool saveEntity(std::ostream & salida)` | Escribe en `salida` los mismos bytes que `saveEntity(filename)` deja en `ObjectN<id>.db`. Devuelve `false` si el flujo no está en buen estado al empezar o queda en fallo. |
+| `bool loadEntity(std::istream & entrada)` | Lee el objeto desde `entrada` igual que `loadEntity(filename)` desde su archivo. Devuelve `false` si el flujo no está en buen estado al empezar. |
 
 ### [`Objetos/GameObject.cpp`](../../FunshiEngineGL/src/Objetos/GameObject.cpp)
 
@@ -88,8 +90,18 @@ Fábrica estática de objetos de escena que crea `SimpleObject` con un nombre qu
 |---|---|
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz=nullptr)` | Crea un `SimpleObject` con el nombre por defecto `Objeto N`, eligiendo el primer número libre en el árbol de `raiz`. |
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz,const std::string & nombre)` | Crea un `SimpleObject` con `nombre`; si está en uso en el árbol de `raiz` agrega un sufijo numérico desde 2, y si está vacío usa el nombre por defecto `Objeto N`. |
+| `static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject * raiz)` | Crea un `SimpleObject` sin nombre, para quien lo nombra enseguida, y avanza el contador de `Objeto N` igual que `createSimpleObject(raiz)`, así los nombres por defecto posteriores no cambian. |
 
 ### [`Objetos/NombreUnico.h`](../../FunshiEngineGL/src/Objetos/NombreUnico.h)
+
+#### `struct NombresUnicos::SufijosEnUso`
+
+Qué nombres de la forma `base` y `base N` están tomados: si la base sola está en uso y los números N en uso.
+
+| Función | Descripción |
+|---|---|
+| `void anotar(const char * nombre,const std::string & baseBuscada)` | Marca la base como tomada si `nombre` es igual a `baseBuscada`, o agrega su número si `nombre` es `baseBuscada N`; ignora los nombres vacíos. |
+| `int primerLibreDesde(int desde)` | Ordena los números en uso y devuelve el primer N mayor o igual a `desde` cuyo `base N` está libre. |
 
 #### Funciones libres e internas
 
@@ -98,6 +110,9 @@ Fábrica estática de objetos de escena que crea `SimpleObject` con un nombre qu
 | `inline void recolectar(const GameObject * nodo,std::vector<std::string> & nombres)` | Agrega a `nombres` los nombres no vacíos de `nodo` y de su subárbol completo. |
 | `inline std::vector<std::string> enUso(const GameObject * raiz)` | Devuelve todos los nombres no vacíos del árbol de `raiz`, que puede ser nula. |
 | `inline std::string porDefecto(const std::string & base,int & contador,const GameObject * raiz)` | Devuelve el primer nombre `base N` que no esté en uso en el árbol de `raiz`, empezando a probar desde `contador`, y actualiza `contador` con el número elegido. |
+| `inline bool sufijoNumerico(const char * nombre,const std::string & base,int & sufijo)` | Devuelve `true` si `nombre` es exactamente `base`, un espacio y un número mayor o igual a 1 escrito como lo escribe `std::to_string` (sin signo ni ceros a la izquierda), y deja ese número en `sufijo`. |
+| `inline void anotarSubarbol(const GameObject * nodo,const std::string & base,SufijosEnUso & uso)` | Anota en `uso` los nombres de `nodo` y de todo su subárbol que son `base` o `base N`, sin copiarlos. |
+| `inline void avanzarContador(const std::string & base,int & contador,const GameObject * raiz)` | Deja `contador` en el mismo valor que `porDefecto(base, contador, raiz)`, el primer `base N` libre desde `contador`, sin armar el nombre ni copiar los del árbol. |
 
 ### [`Objetos/ObjetoEscena.h`](../../FunshiEngineGL/src/Objetos/ObjetoEscena.h)
 
@@ -266,7 +281,7 @@ Componente de fuente de sonido: guarda la ruta del clip, el volumen, el bucle, l
 | `void setReproduccionAutomatica(bool b)` | Indica si el clip se reproduce automáticamente al entrar en play. |
 | `bool isEspacial() const` | Devuelve `true` si el sonido es espacial (3D) y `false` si es global (2D). |
 | `void setEspacial(bool b)` | Elige entre sonido espacial (3D, `true`) y global (2D, `false`). |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | Si el sonido es espacial y está sonando, envía al motor la posición global actual de `owner` para el handle en curso; en otro caso no hace nada. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | Si el sonido es espacial y está sonando, envía al motor la posición global actual de `owner` para el handle en curso; en otro caso no hace nada. Solo encola la posición si cambió desde la última enviada para el mismo handle y motor; tras cada `reproducir` o `detener` la siguiente siempre se envía. |
 | `void reproducir()` | Detiene la reproducción anterior y encola en el motor la reproducción del clip con el volumen y el bucle configurados, guardando el handle devuelto. Si no hay motor asignado escribe un aviso en `std::cerr` y no reproduce. |
 | `void detener()` | Detiene en el motor el sonido del handle actual, si hay, y marca el componente como no sonando. |
 | `bool isReproduciendo() const` | Devuelve `true` si la última reproducción obtuvo un handle válido y no se detuvo desde el componente. |
@@ -366,13 +381,18 @@ Componente base abstracto de colisión. Es dueño de su forma de Bullet, creada 
 | `void olvidarContacto(const Collider * otro)` | Quita `otro` de la lista de contactos, por ejemplo cuando sale del mundo de física. |
 | `std::size_t cantidadContactos() const` | Devuelve la cantidad de colliders en contacto. |
 | `Collider * contactoEnIndice(std::size_t indice) const` | Devuelve el collider en contacto de la posición `indice`, o `nullptr` si está fuera de rango. |
-| `Transform getGlobalTransform() const` | Devuelve por valor el transform global del collider: la matriz global del dueño multiplicada por el transform local; sin dueño usa el transform del padre y, sin ninguno de los dos, devuelve una copia del transform local. |
+| `Transform getGlobalTransform() const` | Devuelve por valor el transform global del collider: la matriz global del dueño multiplicada por el transform local; sin dueño usa el transform del padre y, sin ninguno de los dos, devuelve una copia del transform local. El global del dueño se pide en cada consulta; la composición pasa por `componerConPadre`, que reutiliza el resultado si nada cambió. |
+| `Transform componerConPadre(int camino,Transform * padre) const` | Compone `padre` con el transform local y descompone la matriz sobre un `Transform` nuevo (si no es finita queda el valor por defecto). Si el camino y los 10 valores del padre y del local son, bit a bit, los de la consulta anterior, devuelve la copia guardada sin recalcular. |
 | `btCollisionShape * getCollisionShape()` | Devuelve la forma de Bullet (no propietario), creándola con `createCollisionShape` la primera vez; si el derivado devuelve `nullptr`, usa una `btSphereShape` del radio actual. La forma vive mientras exista el collider o hasta que se invalide. |
 | `void invalidateCollisionShape()` | Destruye la forma de Bullet en caché para que se reconstruya en el siguiente `getCollisionShape`; quien tenga un cuerpo rígido con esa forma debe reconstruirlo. |
 | `virtual void dibujarCollider(const float color[4]) = 0` | Método virtual puro: cada derivado dibuja su wireframe con el color RGBA dado, o el verde por defecto si es nulo. |
 | `virtual bool soloEstatico() const` | Devuelve si la forma solo admite un cuerpo estático (el `RigidBody` la simula con masa 0); en la base devuelve `false`. |
 | `virtual bool isCollision(Collider * other)` | Devuelve `true` si la distancia entre las posiciones globales de ambos colliders es menor que la suma de sus radios; devuelve `false` si `other` es nulo. |
 | `~Collider() = default` | Destructor virtual por defecto, definido en el `.cpp` para destruir el lote de líneas del wireframe, la forma de Bullet y el transform local. |
+
+#### `struct Collider::MemoTransformGlobal`
+
+Último transform global compuesto por el collider: si es válido, el camino usado (dueño o transform del padre), los 10 valores del padre y del transform local en ese cálculo y el resultado.
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +401,7 @@ Componente base abstracto de colisión. Es dueño de su forma de Bullet, creada 
 | Función | Descripción |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | Devuelve `v` acotado al rango 0 a 1, o `defecto` si `v` no es finito. |
+| `void capturarTransform10(Transform * t,float out[10])` | Copia en `out` los 10 valores que lee `buildMatrixFromTransform`: traslación (3), rotación como ángulo y eje (4) y escala (3). |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 
@@ -428,7 +449,8 @@ Collider derivado de la malla del componente `Model` del dueño. En modo convexo
 | `bool soloEstatico() const override` | Devuelve `true` en modo cóncavo, porque Bullet no simula mallas de triángulos en cuerpos dinámicos. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Construye la forma a partir del `Model` del dueño: en modo cóncavo, una `btBvhTriangleMeshShape` con los triángulos no degenerados de la malla; en modo convexo, un casco convexo de los vértices, simplificado según la configuración de rendimiento. Devuelve `nullptr` sin dueño, sin modelo o sin triángulos válidos. |
 | `~MallaCollider()` | Libera la forma de colisión antes que la malla de triángulos que esa forma referencia. |
-| `void dibujarCollider(const float color[4]) override` | Dibuja en su transform global, con el color dado o verde, la polilínea cerrada de los puntos del casco convexo; si la forma no es un casco, dibuja la caja envolvente del modelo o, sin ella, una caja del tamaño del radio. |
+| `void dibujarCollider(const float color[4]) override` | Dibuja en su transform global, con el color dado o verde, la polilínea cerrada de los puntos del casco convexo; si la forma no es un casco, dibuja la caja envolvente del modelo o, sin ella, una caja del tamaño del radio. Las líneas del casco se conservan entre dibujos y se arman de nuevo solo cuando se rehace la forma o cambia el color; la caja se arma en cada dibujo. |
+| `const LineBuilder * lineasDepuracion() const` | Devuelve las líneas del wireframe armadas en el último `dibujarCollider`, o `nullptr` si todavía no se dibujó. |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -470,9 +492,12 @@ Collider del componente `Tilemap` del dueño: arma una forma compuesta con cajas
 
 | Función | Descripción |
 |---|---|
-| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Crea el collider con el radio, el transform del padre y el dueño indicados. |
+| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Crea el collider con el radio, el transform del padre y el dueño indicados. Suma la instancia a los `TilemapCollider` vivos. |
+| `~TilemapCollider() override` | Descuenta la instancia de los `TilemapCollider` vivos. |
+| `static int instanciasVivas()` | Devuelve la cantidad de `TilemapCollider` vivos en el proceso; con 0, `EditorController::sincronizarTilemaps` no recorre la escena. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Crea una forma compuesta con una `btBoxShape` de media profundidad 0,5 por cada caja y un `btConvexHullShape` extruido por cada polígono del tilemap, y guarda la revisión usada; sin tilemap devuelve el compuesto vacío. |
-| `void dibujarCollider(const float color[4]) override` | Dibuja en su transform global, con el color dado o verde, las aristas de cada caja y de cada polígono extruido del tilemap; no hace nada sin dueño o sin tilemap. |
+| `void dibujarCollider(const float color[4]) override` | Dibuja en su transform global, con el color dado o verde, las aristas de cada caja y de cada polígono extruido del tilemap; no hace nada sin dueño o sin tilemap. Las líneas se conservan entre dibujos y se arman de nuevo solo cuando cambian el tilemap, su revisión o el color. |
+| `const LineBuilder * lineasDepuracion() const` | Devuelve las líneas del wireframe armadas en el último `dibujarCollider`, o `nullptr` si todavía no se dibujó. |
 | `bool sincronizar()` | Si la revisión del tilemap cambió desde la última construcción, invalida la forma de colisión y devuelve `true`; si no, devuelve `false`. |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)
@@ -503,6 +528,7 @@ Conjunto de formas recolectadas de un tilemap: las cajas (`Tramo`) y los polígo
 | Función | Descripción |
 |---|---|
 | `FormasTilemap recolectarFormas(const Tilemap & tilemap)` | Recorre las capas con colisión del tilemap aplicando su posición, rotación y escala, y devuelve las cajas (fusionando en tramos los tiles de caja completa contiguos de cada fila y agregando los rectángulos) y los polígonos de los tiles. Devuelve un conjunto vacío si el tileset no es válido. |
+| `void armarLineasFormas(const Tilemap & tilemap,const float trazo[4],LineBuilder & builder)` | Vacía `builder` y le agrega, con el color `trazo`, las aristas de las formas de colisión del tilemap en su espacio local: cada caja como prisma de 12 aristas rotado en Z y cada polígono extruido en Z con sus aristas superiores, inferiores y verticales. |
 
 ### [`Objetos/Componentes/Colliders/TiposShapeBullet.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TiposShapeBullet.h)
 
@@ -575,13 +601,22 @@ Componente de animación esquelética: reproduce los clips del `DatosEsqueleto` 
 | `bool tienePoseValida() const` | Devuelve `true` si ya hay matrices de huesos evaluadas. |
 | `bool obtenerMatrizHueso(const std::string & nombreHueso,glm::mat4 & outMatrizModelo) const` | Escribe en `outMatrizModelo` la transformación global (espacio del modelo, sin matriz de offset) del hueso indicado en la última evaluación. Devuelve `false` si el nombre está vacío, no existe o aún no hay pose. |
 | `void marcarDibujado() const` | Marca que la malla animada se dibujó en este cuadro, para que la siguiente actualización la considere visible. |
-| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | Avanza la máquina de estados y el tiempo del clip (con bucle o fin de clip), evalúa la pose con `EvaluadorEsqueleto`, mezclando con el clip anterior si hay transición, y genera las matrices completas y las de cámara con los huesos ocultos y sus descendientes colapsados en su pivote. |
+| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | Avanza la máquina de estados y el tiempo del clip (con bucle o fin de clip), evalúa la pose con `EvaluadorEsqueleto`, mezclando con el clip anterior si hay transición, y genera las matrices completas y las de cámara con los huesos ocultos y sus descendientes colapsados en su pivote. No conserva datos derivados del esqueleto entre llamadas. |
+| `void evaluar(const std::shared_ptr<const DatosEsqueleto> & esqueleto,float deltaTime)` | Igual que la versión con referencia, pero conserva entre llamadas los datos derivados del esqueleto (canal de cada nodo por clip, orden de las claves, nodo raíz, índice del clip, mapa de huesos y máscara de huesos ocultos) mientras se evalúe el mismo objeto, que no debe modificarse mientras tanto. Con otro esqueleto, o si el anterior se destruyó, los vuelve a calcular; con un puntero nulo no hace nada. |
 | `void onLoaded(GameObject & owner) override` | Al cargar la escena recarga el grafo de estados si hay una ruta configurada. |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | Obtiene la malla del `Model` del dueño y, si tiene skinning, pide a `RitmoFueraDeCamara` el tiempo a evaluar según si se dibujó y la configuración de calidad; si corresponde, llama a `evaluar`. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | Obtiene la malla del `Model` del dueño y, si tiene skinning, pide a `RitmoFueraDeCamara` el tiempo a evaluar según si se dibujó y la configuración de calidad; si corresponde, llama a `evaluar`. Le pasa el esqueleto compartido de la malla, de modo que los datos derivados se conservan entre cuadros. |
 | `void serializeComponent(std::ostream * file) override` | Escribe en binario el marcador del componente, velocidad, duración de mezcla, bucle, reproducción, clip activo, ruta relativa del grafo, las opciones de root motion y de sombras y la lista de huesos ocultos. |
 | `void deserializeComponent(std::istream * file) override` | Lee los datos del componente si reconoce alguno de sus marcadores de formato (`V1`, `V2` o `V3`); si no, rebobina el flujo y deja los valores por defecto. Acota cadenas demasiado largas, saltándolas, y al terminar reinicia el tiempo. |
 | `int resolverIndiceClip(const DatosEsqueleto & esqueleto,const std::string & nombre) const` | Devuelve el índice del clip con ese nombre en el esqueleto, 0 si el nombre está vacío o no se encuentra, y -1 si el esqueleto no tiene clips. |
 | `void aplicarEstadoActual(float blendOverride=-1.0f)` | Aplica el estado actual de la máquina: asigna su velocidad y reproduce su clip con su bucle, usando `blendOverride` como duración de mezcla si no es negativo o la del estado en otro caso. |
+| `int indiceClipCacheado(const DatosEsqueleto & esqueleto,const std::string & nombre,IndiceClipCacheado & cache) const` | Devuelve el índice del clip con ese nombre usando `cache` si guarda el mismo nombre; si no, lo resuelve con `resolverIndiceClip` y lo guarda. |
+| `void evaluarEsqueleto(const DatosEsqueleto & esqueleto,float deltaTime,bool conservar)` | Avanza la máquina de estados y el tiempo del clip, evalúa la pose y aplica la máscara de huesos ocultos. Con `conservar` usa y completa los datos derivados del esqueleto conservado; sin él los calcula en cada llamada. |
+| `void calcularMascaraOcultos(const DatosEsqueleto & esqueleto)` | Marca en la máscara de nodos ocultos los nodos cuyo nombre está en la lista de huesos ocultos y sus descendientes. |
+| `void olvidarEsqueleto()` | Descarta el esqueleto conservado y sus datos derivados: cache del evaluador, índices de clip, mapa de huesos y máscara. |
+
+#### `struct AnimadorEsqueletico::IndiceClipCacheado`
+
+Índice de clip resuelto para un nombre sobre el esqueleto conservado, con el nombre y si es válido.
 
 ### [`Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp)
 
@@ -888,28 +923,39 @@ Componente de la raíz de la escena con la luz ambiente, la niebla (activación,
 
 #### `class Transform`
 
-Componente de transformación local de un objeto: traslación, rotación como ángulo en grados más eje y escala, con copias públicas que devuelven los getters, la bandera `childsFreeze` (se serializa) y `gizmoHabilitado` (solo editor, no se serializa).
+Componente de transformación local de un objeto: traslación, rotación como ángulo en grados más eje y escala, la bandera `childsFreeze` (se serializa) y `gizmoHabilitado` (solo editor, no se serializa). Los valores solo se escriben con los setters o con la lectura del binario; los getters devuelven arreglos de solo lectura y cada cambio toma una revisión nueva.
 
 | Función | Descripción |
 |---|---|
 | `void serializeComponent(std::ostream * fileNamePathContentObject) override` | Convierte el transform a `funshi::escena::Transform` y lo escribe con el codec de `FunshiEngineSceneSerialization`. |
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | Lee un `funshi::escena::Transform` con el codec de `FunshiEngineSceneSerialization` (con marca `TRF2` o sin ella) y lo aplica. |
 | `funshi::escena::Transform aDatosEscena() const` | Devuelve los datos del transform como `funshi::escena::Transform`: posición, rotación, escala y congelamiento de hijos. |
-| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | Copia posición, rotación, escala y congelamiento de hijos desde un `funshi::escena::Transform` y actualiza las copias públicas. |
+| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | Copia posición, rotación, escala y congelamiento de hijos desde un `funshi::escena::Transform`, actualiza las copias que devuelven los getters y toma una revisión nueva si cambió la posición, la rotación o la escala. |
+| `void marcarCambio()` | Toma una revisión nueva del contador global (atómico). |
 | `Transform()` | Construye un transform identidad: traslación 0, escala 1 y rotación nula. |
-| `void setTranslatef(float x,float y,float z)` | Fija la traslación y actualiza su copia pública. |
-| `void setRotatef(float angle,float x,float y,float z)` | Fija la rotación como ángulo en grados y eje (x, y, z) y actualiza su copia pública. |
-| `void setScalef(float x,float y,float z)` | Fija la escala y actualiza su copia pública. |
-| `float * getTranslatef()` | Devuelve un puntero modificable a la copia pública de la traslación (3 floats). |
-| `float * getScalef()` | Devuelve un puntero modificable a la copia pública de la escala (3 floats). |
-| `float * getRotatef()` | Devuelve un puntero modificable a la copia pública de la rotación (ángulo y eje, 4 floats). |
+| `void setTranslatef(float x,float y,float z)` | Fija la traslación y actualiza la copia que devuelve `getTranslatef`; toma una revisión nueva si algún valor cambió (comparado bit a bit). |
+| `void setRotatef(float angle,float x,float y,float z)` | Fija la rotación como ángulo en grados y eje (x, y, z) y actualiza la copia que devuelve `getRotatef`; toma una revisión nueva si algún valor cambió (comparado bit a bit). |
+| `void setScalef(float x,float y,float z)` | Fija la escala y actualiza la copia que devuelve `getScalef`; toma una revisión nueva si algún valor cambió (comparado bit a bit). |
+| `const float * getTranslatef() const` | Devuelve la traslación (3 floats) de solo lectura. |
+| `const float * getScalef() const` | Devuelve la escala (3 floats) de solo lectura. |
+| `const float * getRotatef() const` | Devuelve la rotación (ángulo y eje, 4 floats) de solo lectura. |
+| `std::uint64_t getRevision() const` | Devuelve la revisión de la posición, la rotación y la escala: un número de un contador global del proceso que se toma cada vez que un setter o la lectura del binario cambian algún valor, así que dos `Transform` con la misma revisión tienen los mismos valores (la copia de un `Transform` copia su revisión). 0 es un `Transform` con los valores por defecto que nunca cambió. |
+| `static std::uint64_t revisionGlobal()` | Devuelve la última revisión entregada por el contador global: cambia cada vez que cambia cualquier `Transform` del proceso. |
 
 #### Funciones libres e internas
 
 | Función | Descripción |
 |---|---|
-| `void buildMatrixFromTransform(class Transform * t,float outMatrix[16])` | Escribe en `outMatrix` la matriz traslación por rotación eje-ángulo (si el eje no es casi nulo) por escala del `Transform`, en orden de columnas de 16 floats. |
+| `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | Escribe en `outMatrix` la matriz traslación por rotación eje-ángulo (si el eje no es casi nulo) por escala del `Transform`, en orden de columnas de 16 floats. |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | Descompone la matriz en traslación, rotación eje-ángulo y escala y las escribe en el `Transform`. No modifica nada si la matriz o el resultado tienen valores no finitos; si una columna tiene escala casi nula fija traslación, rotación nula y esa escala en 0. |
+
+### [`Objetos/Componentes/Escena/Transform.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.cpp)
+
+#### Funciones libres e internas
+
+| Función | Descripción |
+|---|---|
+| `bool difieren(const float * a,const float * b,std::size_t n)` | Devuelve `true` si los `n` floats de `a` y `b` difieren en algún bit (comparación con `memcmp`). |
 
 ## Objetos/Componentes/Interfaz
 
@@ -1368,7 +1414,7 @@ Clase base abstracta de todos los componentes de un `GameObject`. Cada derivado 
 | `virtual ~Component()` | Destructor virtual vacío. |
 | `void saveComponent(std::ostream * fileNamePathContentObject)` | Punto de entrada del motor para guardar el componente: reenvía a `serializeComponent`. |
 | `void loadComponent(std::istream * fileNamePathContentObject)` | Punto de entrada del motor para cargar el componente: reenvía a `deserializeComponent`. |
-| `virtual void onLoaded(GameObject &)` | Gancho que se invoca tras cargar todos los componentes del objeto, para aplicar el estado al dueño; la implementación base no hace nada. |
+| `virtual void onLoaded(GameObject &)` | Gancho para aplicar el estado al dueño: al cargar una escena se invoca tras cargar y agregar todos los componentes del objeto, en el orden de lectura; al instanciar un prefab, justo después de cargar el componente y antes de agregarlo; la implementación base no hace nada. |
 | `virtual void onUpdate(GameObject &,float)` | Gancho por cuadro que invoca `GameObject::update` con el dueño y el delta de tiempo; la implementación base no hace nada. |
 
 #### Funciones libres e internas
@@ -1438,6 +1484,7 @@ Interfaz de solo lectura de un material para la capa de render: colores ambiente
 | `virtual const std::string & getShaderFragmentPath() const` | Devuelve la ruta del shader de fragmentos personalizado; por defecto vacía, lo que indica el shader estándar de mallas. |
 | `virtual const std::string & getShaderVertexPath() const` | Devuelve la ruta del shader de vértices personalizado; por defecto vacía. |
 | `virtual bool hasCustomShader() const` | Devuelve `true` si el material define alguna ruta de shader personalizado, de fragmentos o de vértices. |
+| `virtual std::uint64_t revision() const` | Devuelve la revisión del contenido del material: cambia con cada cambio de valor y no se repite entre materiales ni entre cambios, así que identifica un contenido. 0 indica que el material no lleva revisión y el renderer no guarda nada calculado a partir de él. Por defecto 0. |
 
 #### `enum IMaterial::ModoTransparencia`
 
@@ -1458,11 +1505,12 @@ Interfaz que decide qué `IMaterial` corresponde a cada región de la malla de u
 
 #### `class Material`
 
-Componente de material de un objeto que implementa `IMaterial`: colores del modelo de iluminación, brillo, rutas de las cuatro texturas, escala y desplazamiento UV, doble cara, modo de transparencia con umbral y rutas de shaders personalizados. Solo contiene datos; se serializa con firmas `FMtC`, `FMtD` o `FMtE` según los campos usados y lee también los formatos `FMtA`, `FMtB` y sin firma.
+Componente de material de un objeto que implementa `IMaterial`: colores del modelo de iluminación, brillo, rutas de las cuatro texturas, escala y desplazamiento UV, doble cara, modo de transparencia con umbral y rutas de shaders personalizados. Solo contiene datos; se serializa con firmas `FMtC`, `FMtD` o `FMtE` según los campos usados y lee también los formatos `FMtA`, `FMtB` y sin firma. Cada setter, la lectura de disco y el constructor le dan una revisión nueva de un contador global.
 
 | Función | Descripción |
 |---|---|
 | `void leerPathTextura(std::istream * file,std::string & out)` | Lee una ruta precedida por su longitud de 32 bits y la convierte a absoluta. Si la longitud supera 4096 bytes salta esos bytes y deja la ruta vacía. |
+| `void tocar()` | Asigna a la revisión un valor nuevo de un contador global atómico; lo llaman el constructor, cada setter y `deserializeComponent`. |
 | `void serializeComponent(std::ostream * file) override` | Escribe la firma (`FMtE` si usa transparencia, umbral distinto de 0.5 o shaders propios; `FMtD` si es de doble cara; si no `FMtC`), los colores, el brillo, las cuatro rutas de textura relativas, la escala y el desplazamiento UV y, según la firma, el byte de banderas y los datos de transparencia y shaders. |
 | `void deserializeComponent(std::istream * file) override` | Detecta la firma y lee colores y brillo; según el formato lee las cuatro texturas, la escala y el desplazamiento UV (una escala nula pasa a 1), la doble cara, la transparencia y los shaders, o solo la textura difusa con `FMtA`. Sin firma rebobina y lee solo colores y brillo. Los campos ausentes quedan por defecto. |
 | `Material()` | Crea el material con ambiente 0.25, difuso blanco opaco, especular 0.5, sin emisión, brillo 32, escala UV 1 y desplazamiento 0. |
@@ -1506,6 +1554,7 @@ Componente de material de un objeto que implementa `IMaterial`: colores del mode
 | `void setShaderVertexPath(const std::string & path)` | Asigna la ruta del shader de vértices personalizado. |
 | `const std::string & getShaderFragmentPath() const override` | Devuelve la ruta del shader de fragmentos personalizado. |
 | `const std::string & getShaderVertexPath() const override` | Devuelve la ruta del shader de vértices personalizado. |
+| `std::uint64_t revision() const override` | Devuelve la revisión actual del contenido del material (nunca 0). |
 
 ### [`Objetos/Componentes/Render/Material.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Render/Material.cpp)
 
@@ -1578,10 +1627,6 @@ Componente de modelo 3D: guarda la ruta del asset y la malla cargada, compartida
 | `void serializeComponent(std::ostream * fileNamePathContentObject) override` | Escribe la firma `MDL1`, la versión mínima necesaria (1 a 4), el tamaño del bloque y la ruta relativa al proyecto, seguida de los bytes de capa, prioridad e impostor solo cuando difieren de sus valores por defecto. |
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | Con la firma `MDL1` valida versión y tamaño (marca fallo en el flujo si son inválidos o la ruta supera 4096 bytes), lee la ruta como absoluta y los campos opcionales según la versión, y salta al final del bloque. Sin firma rebobina y lee una ruta precedida por un `size_t`. |
 | `void onLoaded(GameObject & owner) override` | Carga la malla de la ruta tras deserializar el componente. |
-
-#### `enum Model::CapaDibujo`
-
-Capa de dibujo 3D del modelo: `Mundo` (profundidad y proyección principales), `PrimerPlano` (limpia profundidad y usa la proyección de primer plano) y `Overlay3D` (limpia profundidad después del primer plano).
 
 #### `enum Model::ModoImpostor`
 
@@ -1661,7 +1706,6 @@ Componente de sprite 2D: estado editable de un quad texturizado centrado en el o
 
 | Función | Descripción |
 |---|---|
-| `void escribirPath(std::ostream * file,const std::string & path)` | Escribe `path` en el flujo binario como un largo `uint32_t` seguido de sus bytes. |
 | `void leerPath(std::istream * file,std::string & path)` | Lee del flujo binario una ruta escrita como largo `uint32_t` más bytes y la convierte en absoluta con `EditorConfig::absolutizarRuta`. Si el largo supera `kMaxSpritePathLength`, salta el bloque y deja `path` vacío. |
 
 ## Objetos/Componentes/RigidBody

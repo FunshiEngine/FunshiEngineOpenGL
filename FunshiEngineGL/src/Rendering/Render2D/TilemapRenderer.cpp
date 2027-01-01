@@ -186,6 +186,8 @@ bool TilemapRenderer::dibujar(const TilemapDraw& draw) {
         enlazarTextura(draw.rutaTextura);
 
     shader_->setMat4("uModel", glm::make_mat4(draw.model));
+    // El programa es el de los sprites, que tambien dibuja instanciado.
+    shader_->setInt("uInstanciado", 0);
     shader_->setMat4("uView", glm::make_mat4(draw.view));
     shader_->setMat4("uProjection", glm::make_mat4(draw.projection));
 

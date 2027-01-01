@@ -6,6 +6,33 @@
 
 Каждый файл `FunshiEngineGL/src/` приводится со своими классами, структурами, объединениями и перечислениями; под каждым типом — таблица со всеми его функциями-членами. Функции, не принадлежащие типу (свободные, уровня пространства имён или внутренние для файла), перечислены в конце каждого файла.
 
+## [`Terminal/BufferSalidaTerminal.h`](../../FunshiEngineGL/src/Terminal/BufferSalidaTerminal.h)
+
+### `class BufferSalidaTerminal`
+
+Ещё не прочитанный вывод терминала, ограниченный последними `maximo` байтами (по умолчанию 1 МиБ) в кольцевом буфере: когда буфер заполнен, каждый новый блок перезаписывает самые старые байты без сдвига остальных. При превышении максимума первым сохраняется байт, находящийся в `maximo` байтах от конца; если предшествующие ему байты являются байтами продолжения UTF-8 (`0x80`-`0xBF`), точка среза отступает на них, не более чем на `kRetrocesoMaximo` (3), и они тоже сохраняются.
+
+| Функция | Описание |
+|---|---|
+| `explicit BufferSalidaTerminal(std::size_t maximo=kMaximoPorDefecto)` | Создаёт пустой буфер с указанным максимумом (не менее 1); ёмкость заполненного кольца равна `maximo` плюс `kRetrocesoMaximo`. Память не выделяется до первого `agregar`. |
+| `void agregar(const char * datos,std::size_t cantidad)` | Добавляет `cantidad` байт в конец. Если сохранённое превышает максимум, отбрасывает начало по правилу среза; при заполненном кольце копирует только новые байты. |
+| `std::string extraer()` | Возвращает сохранённое по порядку и оставляет буфер пустым; если кольцо выросло больше 64 КиБ, освобождает его. |
+| `std::size_t tamano() const` | Возвращает количество сохранённых байт. |
+| `bool vacio() const` | Показывает, что сохранённых байт нет. |
+| `std::size_t maximo() const` | Возвращает количество байт, сохраняемых при обрезке. |
+| `std::uint64_t bytesMovidos() const` | Возвращает байты, скопированные внутри буфера при росте, не считая поступивших через `agregar` и вышедших через `extraer`. |
+| `void asegurarCapacidad(std::size_t necesaria)` | Увеличивает кольцо (удваивая, от 4 КиБ до ёмкости), чтобы поместилось `necesaria` байт, оставляя сохранённое в начале нового кольца. |
+| `char byteEn(std::uint64_t posicion) const` | Возвращает байт абсолютной позиции потока `posicion`. |
+| `void copiarDesde(std::uint64_t posicion,const char * datos,std::size_t cantidad)` | Копирует `cantidad` байт в кольцо, начиная с абсолютной позиции `posicion`, одним или двумя участками. |
+
+## [`Terminal/BufferSalidaTerminal.cpp`](../../FunshiEngineGL/src/Terminal/BufferSalidaTerminal.cpp)
+
+### Свободные и внутренние функции
+
+| Функция | Описание |
+|---|---|
+| `bool esContinuacionUtf8(char c)` | Показывает, является ли байт байтом продолжения UTF-8 (`0x80`-`0xBF`). |
+
 ## [`Terminal/TerminalEmulator.h`](../../FunshiEngineGL/src/Terminal/TerminalEmulator.h)
 
 ### `class TerminalEmulator`
@@ -105,7 +132,7 @@
 | `bool iniciar(const std::string & shell,const std::string & directorio,unsigned columnas,unsigned filas,std::string & error)` | Останавливает любой предыдущий сеанс и запускает `shell` в `directorio` внутри псевдотерминала размером `columnas` × `filas` с настроенным окружением терминала и запускает поток чтения. Возвращает `false` с причиной в `error`, если отсутствует оболочка или каталог, каталог не существует либо создание псевдотерминала или процесса не удалось. |
 | `bool escribir(const std::string & texto)` | Записывает весь текст во вход псевдотерминала, захватывая управляющий mutex; в POSIX до 3 раз повторяет попытку при `EAGAIN` с короткими паузами и игнорирует `SIGPIPE`. Возвращает `false`, если сеанс неактивен или запись не удалась. |
 | `void redimensionar(unsigned columnas,unsigned filas)` | Меняет размер псевдотерминала (минимум 1 × 1) через `ResizePseudoConsole` в Windows или `TIOCSWINSZ` в POSIX под управляющим mutex. |
-| `std::string leerSalida()` | Возвращает и очищает вывод, накопленный потоком чтения, захватывая mutex вывода. |
+| `std::string leerSalida()` | Возвращает и очищает вывод, накопленный потоком чтения (не более последнего МиБ), захватывая mutex вывода. |
 | `bool estaActiva() const` | Возвращает `true`, пока оболочка выполняется и её вывод продолжает читаться. |
 | `void detener()` | Останавливает сеанс: в Windows закрывает псевдоконсоль, ожидает поток чтения и завершает Job Object, если процесс не выходит за 2 секунды; в POSIX отправляет `SIGHUP` группе оболочки, ожидает поток чтения с ограничениями по времени, отправляет `SIGKILL`, если он не завершился, закрывает псевдотерминал и собирает дочерний процесс. Может блокировать выполнение на несколько секунд. |
 
@@ -125,8 +152,7 @@
 
 | Функция | Описание |
 |---|---|
-| `std::size_t inicioCodepointUtf8(const std::string & s,std::size_t pos)` | Отступает от `pos` к началу кодовой последовательности UTF-8, содержащей эту позицию, пропуская байты продолжения. |
-| `void agregarSalida(std::mutex & mutex,std::string & destino,const char * datos,std::size_t cantidad)` | Под mutex добавляет байты в выходной buffer; если он превышает 1 МиБ, отбрасывает начало, обрезая по началу символа UTF-8. |
+| `void agregarSalida(std::mutex & mutex,BufferSalidaTerminal & destino,const char * datos,std::size_t cantidad)` | Под mutex добавляет байты в выходной `BufferSalidaTerminal`; буфер хранит последний МиБ. |
 | `std::wstring convertirAncho(const std::string & texto)` | Преобразует текст UTF-8 в `std::wstring` с помощью `MultiByteToWideChar`; возвращает пустую строку, если вход пуст или не является корректным UTF-8. Существует только в Windows. |
 | `inline void ignorarSigpipeUnaVez()` | Однократно в процессе настраивает игнорирование `SIGPIPE`, чтобы запись в закрытый псевдотерминал не завершала программу. |
 

@@ -28,7 +28,7 @@ Clip declarativo de animación de `Transform` formado por un nombre, una bandera
 |---|---|
 | `float duracion() const` | Devuelve la duración del clip, que es el mayor tiempo entre sus keyframes, o 0 si no tiene keyframes. |
 | `void ordenarKeyframes()` | Ordena los keyframes por tiempo ascendente con un ordenamiento estable, de modo que los keyframes con el mismo tiempo conservan su orden relativo. |
-| `PoseAnimacion evaluar(float tiempo) const` | Evalúa la pose en el instante `tiempo` (segundos) interpolando cada canal solo entre los keyframes que lo definen: posición y escala de forma lineal y rotación con slerp de cuaterniones, aplicando el easing del keyframe anterior. Fuera del rango usa el keyframe extremo; los canales sin keyframes quedan sin marcar en la `PoseAnimacion` devuelta. |
+| `PoseAnimacion evaluar(float tiempo) const` | Evalúa la pose en el instante `tiempo` (segundos) interpolando cada canal solo entre los keyframes que lo definen: posición y escala de forma lineal y rotación con slerp de cuaterniones, aplicando el easing del keyframe anterior. Fuera del rango usa el keyframe extremo; los canales sin keyframes quedan sin marcar en la `PoseAnimacion` devuelta. Si los keyframes están ordenados por tiempo (sin NaN) y `tiempo` no es NaN, ubica el instante por búsqueda binaria y toma por canal el último keyframe con ese canal antes del corte y el primero desde el corte; si no, recorre todos los keyframes. Ambos caminos eligen el mismo par. |
 
 ### Funciones libres e internas
 
@@ -48,6 +48,7 @@ Clip declarativo de animación de `Transform` formado por un nombre, una bandera
 | `void cuaternionARotacion(const glm::quat & qIn,float out[4])` | Convierte un cuaternión al formato `[ánguloEnGrados, ejeX, ejeY, ejeZ]` escribiéndolo en `out`: normaliza, fuerza `w` no negativo y, si el ángulo es casi nulo, usa el eje Y. |
 | `bool leerVectorFloat(const nlohmann::json & arr,int n,float * out)` | Lee en `out` exactamente `n` números de una lista JSON. Devuelve `false` si el valor no es una lista JSON de tamaño `n` o si algún elemento no es numérico o no es finito. |
 | `const char * nombreEasing(EasingAnimacion e)` | Devuelve el nombre textual del easing para serializar: `"suave"` para `EasingAnimacion::Suave` y `"lineal"` en cualquier otro caso. |
+| `bool keyframesOrdenados(const std::vector<KeyframeTransform> & keyframes)` | Devuelve `true` si los tiempos de los keyframes no decrecen y ninguno es NaN. |
 
 ## [`Animacion/Esqueleto.h`](../../FunshiEngineGL/src/Animacion/Esqueleto.h)
 
@@ -95,8 +96,24 @@ Evaluador de pose esquelética en CPU con métodos estáticos. Calcula las matri
 
 | Función | Descripción |
 |---|---|
-| `static void evaluarPose(const DatosEsqueleto & esqueleto,int indiceClip,float tiempoSegundos,bool bucle,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false)` | Evalúa un clip en `tiempoSegundos` recorriendo la jerarquía en preorden y escribe en `outMatrices` una matriz de skinning por hueso (hasta `kMaxHuesos`); si se pasa `outGlobalesHuesos`, también guarda la pose global de cada hueso. Con un índice de clip inválido evalúa la pose de reposo y con `ignorarRootMotion` conserva la traslación de reposo del hueso raíz. |
-| `static void evaluarPoseConBlend(const DatosEsqueleto & esqueleto,int indiceClipA,float tiempoA,bool bucleA,int indiceClipB,float tiempoB,bool bucleB,float factorBlend,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false)` | Evalúa dos clips y mezcla sus canales locales por TRS (interpolación lineal de posición y escala, slerp de rotación) según `factorBlend` recortado a [0, 1], donde 0 equivale solo a A y 1 solo a B. En los extremos o con un índice negativo delega en `evaluarPose`; los nodos sin canal en un clip usan su transformación de reposo. |
+| `static void evaluarPose(const DatosEsqueleto & esqueleto,int indiceClip,float tiempoSegundos,bool bucle,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false,Memoria * memoria=nullptr,CacheEsqueleto * cache=nullptr)` | Evalúa un clip en `tiempoSegundos` recorriendo la jerarquía en preorden y escribe en `outMatrices` una matriz de skinning por hueso (hasta `kMaxHuesos`); si se pasa `outGlobalesHuesos`, también guarda la pose global de cada hueso. Con un índice de clip inválido evalúa la pose de reposo y con `ignorarRootMotion` conserva la traslación de reposo del hueso raíz. Con `memoria`, reutiliza sus vectores de trabajo en lugar de crear unos nuevos. Con `cache`, toma de ella el canal de cada nodo, si las claves de cada canal están ordenadas y el nodo raíz de los huesos, y la completa con lo que falte; con claves ordenadas busca el tramo por búsqueda binaria. |
+| `static void evaluarPoseConBlend(const DatosEsqueleto & esqueleto,int indiceClipA,float tiempoA,bool bucleA,int indiceClipB,float tiempoB,bool bucleB,float factorBlend,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false,Memoria * memoria=nullptr,CacheEsqueleto * cache=nullptr)` | Evalúa dos clips y mezcla sus canales locales por TRS (interpolación lineal de posición y escala, slerp de rotación) según `factorBlend` recortado a [0, 1], donde 0 equivale solo a A y 1 solo a B. En los extremos o con un índice negativo delega en `evaluarPose`; los nodos sin canal en un clip usan su transformación de reposo. Con `memoria`, reutiliza sus vectores de trabajo en lugar de crear unos nuevos. Con `cache`, toma de ella el canal de cada nodo, si las claves de cada canal están ordenadas y el nodo raíz de los huesos, y la completa con lo que falte; con claves ordenadas busca el tramo por búsqueda binaria. |
+
+### `struct EvaluadorEsqueleto::Memoria`
+
+Memoria de trabajo opcional de las evaluaciones: transformaciones globales de los nodos y canales de los clips A y B ordenados por nombre de nodo (y por posición en el clip entre nombres iguales). Un llamador frecuente, como `AnimadorEsqueletico`, la conserva para reutilizar la capacidad de sus vectores; no guarda resultados entre llamadas.
+
+### `struct EvaluadorEsqueleto::CacheEsqueleto`
+
+Datos derivados de un esqueleto que no cambian entre evaluaciones: por clip, el canal de cada nodo y si las claves de posición, rotación y escala de cada canal están ordenadas por tiempo; además, el nodo raíz de los huesos. Se calculan la primera vez que una evaluación los necesita. Quien la pasa garantiza que corresponde al esqueleto evaluado y que este no cambió desde que se llenó.
+
+| Función | Descripción |
+|---|---|
+| `void reiniciar()` | Vacía la cache para usarla con otro esqueleto: descarta los datos de todos los clips y el nodo raíz. |
+
+### `struct EvaluadorEsqueleto::CacheEsqueleto::Clip`
+
+Datos de un clip en la cache: si ya se calcularon, el índice del canal de cada nodo en `ClipEsqueletico::canales` (el último si el clip trae varios para el mismo nodo, -1 si no tiene) y, por canal, los bits de claves ordenadas (1 posición, 2 rotación, 4 escala).
 
 ## [`Animacion/EvaluadorEsqueleto.cpp`](../../FunshiEngineGL/src/Animacion/EvaluadorEsqueleto.cpp)
 
@@ -104,18 +121,32 @@ Evaluador de pose esquelética en CPU con métodos estáticos. Calcula las matri
 
 Descomposición local en traslación, rotación (cuaternión) y escala usada al muestrear y mezclar canales esqueléticos.
 
+### `struct (anónimo)::CanalesDeClip`
+
+Búsqueda del canal de cada nodo para un clip: usa la tabla por nodo y los bits de claves ordenadas de la cache, o sin cache el índice de canales ordenado por nombre.
+
+| Función | Descripción |
+|---|---|
+| `const CanalHueso * canalDe(std::size_t nodo,const std::string & nombre) const` | Devuelve el canal del nodo `nodo` (de nombre `nombre`) según la tabla de la cache o, sin cache, buscando por nombre en el índice; `nullptr` si no tiene canal. |
+| `std::uint8_t ordenDe(const CanalHueso & canal) const` | Devuelve los bits de claves ordenadas del canal según la cache, o 0 sin cache (búsqueda lineal). |
+
 ### Funciones libres e internas
 
 | Función | Descripción |
 |---|---|
 | `float tiempoEnTicks(const ClipEsqueletico & clip,float tiempoSegundos,bool bucle)` | Convierte un tiempo en segundos a ticks del clip (25 ticks por segundo si el clip no define un valor positivo). Con `bucle` envuelve el resultado dentro de la duración; sin bucle lo recorta a [0, duración]. Devuelve 0 si el clip no tiene duración. |
-| `glm::vec3 muestrearVec3(const std::vector<ClaveVec3> & claves,float ticks,const glm::vec3 & porDefecto)` | Muestrea una lista de claves `ClaveVec3` en `ticks` interpolando linealmente entre las dos claves que lo rodean; fuera del rango devuelve la clave extrema y, si la lista está vacía, devuelve `porDefecto`. |
-| `glm::quat muestrearQuat(const std::vector<ClaveQuat> & claves,float ticks)` | Muestrea una lista de claves de rotación en `ticks` con slerp entre las claves vecinas y devuelve el cuaternión normalizado; fuera del rango devuelve la clave extrema y, si la lista está vacía, la identidad. |
+| `glm::vec3 muestrearVec3(const std::vector<ClaveVec3> & claves,float ticks,const glm::vec3 & porDefecto,bool ordenadas)` | Muestrea una lista de claves `ClaveVec3` en `ticks` interpolando linealmente entre las dos claves que lo rodean; fuera del rango devuelve la clave extrema y, si la lista está vacía, devuelve `porDefecto`. Con `ordenadas` busca el tramo por búsqueda binaria (mismo tramo que la búsqueda lineal). |
+| `glm::quat muestrearQuat(const std::vector<ClaveQuat> & claves,float ticks,bool ordenadas)` | Muestrea una lista de claves de rotación en `ticks` con slerp entre las claves vecinas y devuelve el cuaternión normalizado; fuera del rango devuelve la clave extrema y, si la lista está vacía, la identidad. Con `ordenadas` busca el tramo por búsqueda binaria. |
 | `TrsLocal descomponerMat4(const glm::mat4 & m)` | Descompone una matriz 4×4 en traslación, escala (longitud de cada columna) y rotación (cuaternión normalizado de las columnas sin escala). |
 | `glm::mat4 componerMat4(const TrsLocal & trs)` | Compone una matriz 4×4 a partir de un `TrsLocal` en el orden traslación × rotación × escala. |
-| `TrsLocal muestrearCanal(const CanalHueso & canal,float ticks)` | Muestrea las claves de posición, rotación y escala de un `CanalHueso` en `ticks` y devuelve el `TrsLocal` resultante, con posición 0 y escala 1 por defecto. |
-| `std::unordered_map<std::string,const CanalHueso * > indexarCanales(const ClipEsqueletico * clip)` | Construye un mapa del nombre de nodo al `CanalHueso` correspondiente del clip; devuelve un mapa vacío si `clip` es `nullptr`. |
+| `TrsLocal muestrearCanal(const CanalHueso & canal,float ticks,std::uint8_t ordenadas)` | Muestrea las claves de posición, rotación y escala de un `CanalHueso` en `ticks` y devuelve el `TrsLocal` resultante, con posición 0 y escala 1 por defecto. `ordenadas` indica con bits (1 posición, 2 rotación, 4 escala) qué listas de claves están ordenadas por tiempo. |
+| `void indexarCanales(const ClipEsqueletico * clip,std::vector<std::pair<const std::string *,const CanalHueso * >> & indice)` | Llena `indice` (reutilizando su capacidad) con los canales del clip ordenados por nombre de nodo y, entre nombres iguales, por su posición en el clip; lo deja vacío si `clip` es `nullptr`. |
+| `const CanalHueso * buscarCanal(const std::vector<std::pair<const std::string *,const CanalHueso * >> & indice,const std::string & nombre)` | Busca por búsqueda binaria en `indice` el canal del nodo `nombre`; si el clip trae varios para ese nodo devuelve el último. Devuelve `nullptr` si no hay ninguno. |
 | `int encontrarIndiceNodoRaizHueso(const DatosEsqueleto & esqueleto)` | Devuelve el índice del primer nodo con hueso que no tiene ningún ancestro con hueso (la raíz de la jerarquía de huesos), o -1 si no hay ninguno. |
+| `template<class Clave> bool clavesOrdenadas(const std::vector<Clave> & claves)` | Devuelve `true` si los tiempos de las claves no decrecen y ninguno es NaN. |
+| `template<class Clave> std::size_t buscarTramo(const std::vector<Clave> & claves,float ticks,bool ordenadas)` | Devuelve el primer índice `i` con `ticks < claves[i + 1].tiempo`, o `claves.size() - 1` si no hay ninguno. Con `ordenadas` y al menos 8 claves lo busca por búsqueda binaria, con el mismo resultado que el recorrido lineal. |
+| `CanalesDeClip prepararCanales(const DatosEsqueleto & esqueleto,int indiceClip,const ClipEsqueletico * clip,IndiceCanales & indice,EvaluadorEsqueleto::CacheEsqueleto * cache)` | Prepara la búsqueda de canales del clip `indiceClip` (`clip` es `nullptr` si el índice no es válido). Con `cache` calcula una sola vez por clip el canal de cada nodo y los bits de claves ordenadas, usando `indice` como memoria de trabajo; sin cache deja en `indice` los canales ordenados por nombre. |
+| `int indiceNodoRaiz(const DatosEsqueleto & esqueleto,EvaluadorEsqueleto::CacheEsqueleto * cache)` | Devuelve el nodo raíz de los huesos (`encontrarIndiceNodoRaizHueso`), tomado de la cache y guardado en ella si se pasa una. |
 
 ## [`Animacion/GeometriaGrafoAnimacion.h`](../../FunshiEngineGL/src/Animacion/GeometriaGrafoAnimacion.h)
 
@@ -222,12 +253,12 @@ Grafo de estados de animación serializable: nombre, posición del nodo "Cualqui
 
 ### `class MaquinaEstadosAnimacion`
 
-Evaluador en tiempo de ejecución de un `GrafoAnimacion` que no posee el grafo, solo lo referencia. Mantiene los valores vivos de los parámetros booleanos, enteros, flotantes y triggers, el estado activo, y evalúa las transiciones en cada frame.
+Evaluador en tiempo de ejecución de un `GrafoAnimacion` que no posee el grafo, solo lo referencia. Mantiene los valores vivos de los parámetros booleanos, enteros, flotantes y triggers, el estado activo, y evalúa las transiciones en cada frame. Las condiciones de las transiciones se resuelven a índices de valores y de parámetros, y las transiciones se agrupan por estado de origen, la primera vez que se evalúan.
 
 | Función | Descripción |
 |---|---|
-| `void reiniciarConGrafo(const GrafoAnimacion * grafo)` | Asocia la máquina al grafo indicado y reinicia su estado: carga los valores iniciales de cada parámetro según su tipo, pone los triggers en `false` y activa el estado inicial del grafo (0 si no hay grafo o no tiene estados). |
-| `void actualizarReferenciaGrafo(const GrafoAnimacion * grafo)` | Cambia el grafo referenciado sin reiniciar los parámetros; si el estado activo no existe en el nuevo grafo pasa al estado inicial, y con `nullptr` deja el estado activo en 0. |
+| `void reiniciarConGrafo(const GrafoAnimacion * grafo)` | Asocia la máquina al grafo indicado y reinicia su estado: carga los valores iniciales de cada parámetro según su tipo, pone los triggers en `false` y activa el estado inicial del grafo (0 si no hay grafo o no tiene estados). Invalida los índices resueltos. |
+| `void actualizarReferenciaGrafo(const GrafoAnimacion * grafo)` | Cambia el grafo referenciado sin reiniciar los parámetros; si el estado activo no existe en el nuevo grafo pasa al estado inicial, y con `nullptr` deja el estado activo en 0. Invalida los índices resueltos. |
 | `void setBool(const std::string & nombre,bool valor)` | Asigna el valor del parámetro booleano `nombre`. |
 | `void setInt(const std::string & nombre,int valor)` | Asigna el valor del parámetro entero `nombre`. |
 | `void setFloat(const std::string & nombre,float valor)` | Asigna el valor del parámetro flotante `nombre`; ignora valores no finitos. |
@@ -241,9 +272,24 @@ Evaluador en tiempo de ejecución de un `GrafoAnimacion` que no posee el grafo, 
 | `std::string nombreEstadoActual() const` | Devuelve el nombre del estado activo, o una cadena vacía si no hay ninguno. |
 | `bool forzarEstadoPorId(int id)` | Activa directamente el estado con identificador `id` sin evaluar transiciones. Devuelve `false` si no hay grafo o el estado no existe. |
 | `bool forzarEstadoPorNombre(const std::string & nombre)` | Activa directamente el primer estado con el nombre indicado. Devuelve `false` si no hay grafo o el estado no existe. |
-| `bool evaluarTransiciones(bool clipFinalizado,float * blendOut=nullptr)` | Evalúa primero las transiciones que salen del estado activo y luego las de "Cualquier Estado", y aplica la primera cuyas condiciones se cumplen todas (respetando `esperarFinClip` con `clipFinalizado`; una transición sin condiciones solo dispara al terminar el clip). Al aplicarla consume sus triggers, cambia el estado, escribe la duración del blend en `blendOut` si no es nulo y devuelve `true`. |
-| `bool cumpleCondicion(const CondicionTransicionAnim & cond) const` | Evalúa una condición contra los valores vivos de los parámetros, usando el valor inicial del parámetro declarado si no hay valor vivo. Compara según el tipo del parámetro (entero, booleano o flotante con tolerancia 1e-4 para la igualdad) y devuelve `true` si se cumple. |
-| `void consumirTriggersDe(const TransicionAnimacion & tr)` | Pone en `false` los triggers usados por las condiciones `Disparado` de la transición indicada. |
+| `bool evaluarTransiciones(bool clipFinalizado,float * blendOut=nullptr)` | Evalúa primero las transiciones que salen del estado activo y luego las de "Cualquier Estado", y aplica la primera cuyas condiciones se cumplen todas (respetando `esperarFinClip` con `clipFinalizado`; una transición sin condiciones solo dispara al terminar el clip). Al aplicarla consume sus triggers, cambia el estado, escribe la duración del blend en `blendOut` si no es nulo y devuelve `true`. Antes resuelve los índices si no son válidos o si cambió la cantidad de parámetros o transiciones, y recorre las transiciones agrupadas por estado de origen en el orden del grafo. |
+| `void invalidarIndices()` | Hace que la próxima evaluación vuelva a resolver los índices de parámetros y transiciones. Se llama cuando el grafo referenciado se modificó en el lugar. |
+| `bool cumpleCondicion(const CondicionTransicionAnim & cond,const CondicionResuelta & resuelta) const` | Evalúa una condición ya resuelta contra los valores vivos de los parámetros, usando el valor inicial del parámetro declarado si no hay valor vivo. Compara según el tipo del parámetro (entero, booleano o flotante con tolerancia 1e-4 para la igualdad) y devuelve `true` si se cumple. |
+| `void consumirTriggersDe(std::size_t transicion)` | Pone en `false` los triggers usados por las condiciones `Disparado` de la transición con ese índice. |
+| `int indiceValores(const std::string & nombre)` | Devuelve el índice de los valores vivos del nombre, creándolos (todos ausentes) si todavía no existen. |
+| `const ValoresParametro * buscarValores(const std::string & nombre) const` | Devuelve los valores vivos del nombre, o `nullptr` si no existen. |
+| `int indiceParametro(const std::string & nombre) const` | Devuelve el índice del primer parámetro declarado con ese nombre, o -1. |
+| `CondicionResuelta resolverCondicion(const CondicionTransicionAnim & cond) const` | Resuelve una condición por nombre sin crear valores; se usa con una transición cuya cantidad de condiciones cambió desde que se resolvieron los índices. |
+| `void asegurarIndices()` | Resuelve las condiciones de todas las transiciones y las agrupa por estado de origen si los índices no son válidos o si cambió la cantidad de parámetros o transiciones del grafo. |
+| `bool condicionesResueltas(std::size_t transicion) const` | Devuelve `true` si las condiciones resueltas de la transición siguen correspondiendo a la cantidad de condiciones que tiene ahora. |
+
+### `struct MaquinaEstadosAnimacion::ValoresParametro`
+
+Valores vivos de un nombre de parámetro: uno por tipo (booleano, entero, flotante y trigger), cada uno presente o ausente; ausente significa que las lecturas usan el valor por defecto.
+
+### `struct MaquinaEstadosAnimacion::CondicionResuelta`
+
+Condición resuelta: índice de los valores vivos de su parámetro y del primer parámetro declarado con ese nombre (-1 si no hay).
 
 ### Funciones libres e internas
 

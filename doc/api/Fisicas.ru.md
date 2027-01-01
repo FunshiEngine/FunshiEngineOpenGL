@@ -35,6 +35,7 @@
 | `void addRigidBody(RigidBody * body) override` | Регистрирует тело (если у него есть тело Bullet), вставляет его в мир, если требуется, принудительно устанавливает `DISABLE_SIMULATION`, если его симуляция не активна, и применяет к нему текущую гравитацию мира. |
 | `void removeRigidBody(RigidBody * body) override` | Удаляет тело из реестра и, если оно было вставлено, из мира Bullet, и забывает все контакты его коллайдера. |
 | `std::vector<EventoContacto> tomarEventosContacto() override` | Возвращает события контактов, накопленные на последнем шаге, и очищает внутренний список. |
+| `void tomarEventosContacto(std::vector<EventoContacto> & salida) override` | Помещает в `salida` события контактов, накопленные на последнем шаге, обменивая её хранилище с внутренним списком, который остаётся пустым; ни один из векторов не теряет ёмкость. |
 | `void fijarGravedad(float x,float y,float z) override` | Задаёт гравитацию мира Bullet и распространяет её на каждое зарегистрированное тело с помощью `aplicarGravedadMundo`. |
 | `void gravedad(float & x,float & y,float & z) const override` | Записывает в `x`, `y`, `z` текущую гравитацию мира; без мира возвращает (0, `kGravedadPorDefectoY`, 0). |
 | `ResultadoRaycast raycast(float ox,float oy,float oz,float dx,float dy,float dz,float alcance,std::uint32_t mascaraCapas) override` | Применяет конфигурацию, синхронизирует тела и выпускает луч из начала в заданном направлении до `alcance`, ограниченный слоями `mascaraCapas`. Возвращает ближайшее попадание с расстоянием, точкой, нормалью и задетым коллайдером (точным подколлайдером, если тело составное); без попадания `impacto` остаётся `false`. |
@@ -182,6 +183,7 @@ Callback `contactPairTest` Bullet, сохраняющий, был ли конт�
 | `virtual void addRigidBody(RigidBody * body) = 0` | Регистрирует `RigidBody` в физическом мире. Чисто виртуальный. |
 | `virtual void removeRigidBody(RigidBody * body) = 0` | Удаляет `RigidBody` из физического мира. Чисто виртуальный. |
 | `virtual std::vector<EventoContacto> tomarEventosContacto() = 0` | Возвращает и потребляет события контактов, сгенерированные последним шагом. Чисто виртуальный. |
+| `virtual void tomarEventosContacto(std::vector<EventoContacto> & salida)` | Заменяет содержимое `salida` событиями контактов последнего шага и потребляет их, чтобы вызывающий код, работающий каждый кадр, сохранял ёмкость вектора. Реализация по умолчанию копирует результат `tomarEventosContacto()`. |
 | `virtual void fijarGravedad(float x,float y,float z) = 0` | Задаёт глобальную гравитацию мира. Чисто виртуальный метод. |
 | `virtual void gravedad(float & x,float & y,float & z) const = 0` | Записывает текущую глобальную гравитацию в три выходных параметра. Чисто виртуальный. |
 | `virtual ResultadoRaycast raycast(float ox,float oy,float oz,float dx,float dy,float dz,float alcance,std::uint32_t mascaraCapas) = 0` | Выпускает луч из начала в заданном направлении до `alcance` против слоёв `mascaraCapas` (бит 0 = слой 0) и возвращает попадание. Чисто виртуальный. |
@@ -207,6 +209,7 @@ Callback `contactPairTest` Bullet, сохраняющий, был ли конт�
 | `void addRigidBody(RigidBody * body)` | Регистрирует тело в бэкенде, если он существует. |
 | `void removeRigidBody(RigidBody * body)` | Удаляет тело из backend, если оно существует. |
 | `std::vector<EventoContacto> tomarEventosContacto()` | Возвращает и потребляет события контактов backend; без backend возвращает пустой вектор. |
+| `void tomarEventosContacto(std::vector<EventoContacto> & salida)` | Заменяет содержимое `salida` событиями контактов бэкенда и потребляет их; без бэкенда оставляет `salida` пустым. |
 | `void fijarGravedad(float x,float y,float z)` | Задаёт глобальную гравитацию в бэкенде, если он существует. |
 | `void gravedad(float & x,float & y,float & z) const` | Записывает гравитацию бэкенда в выходные параметры; без бэкенда возвращает (0, `kGravedadPorDefectoY`, 0). |
 | `ResultadoRaycast raycast(float ox,float oy,float oz,float dx,float dy,float dz,float alcance,std::uint32_t mascaraCapas=0xFFFFFFFFu)` | Делегирует raycast бэкенду против слоёв `mascaraCapas` (по умолчанию всех); без бэкенда возвращает результат без попадания. |

@@ -55,7 +55,6 @@ Basisausnahme der Engine, abgeleitet von `std::runtime_error`. Erfasst bei der K
 | Funktion | Beschreibung |
 |---|---|
 | `std::vector<std::string> generateStackTrace()` | Erfasst bis zu 100 Frames des aktuellen Stacks und gibt den Namen jedes Frames zurück: unter Windows mit `CaptureStackBackTrace` und `SymFromAddr`, unter Linux mit `backtrace`, `dladdr` und Demangling durch `abi::__cxa_demangle`; unter Android wird ein einziger Text zurückgegeben, der angibt, dass dies nicht verfügbar ist. |
-| `std::string formatStackTrace()` | Private Methode, die zur Formatierung des erfassten Stacks deklariert ist; sie hat im Quellcode keine Definition und wird von keiner Funktion aufgerufen. |
 | `explicit RuntimeException(const string & msg,const string & tipo="RuntimeException")` | Konstruiert die Ausnahme mit der Meldung `msg`, erfasst den Aufrufstapel mit `generateStackTrace` und speichert `tipo` als Namen des Ausnahmetyps (standardmäßig `"RuntimeException"`). |
 | `std::string getStackTrace() const` | Gibt einen Text mit der Meldung von `what()` zurück, gefolgt von "Stack Trace:" und einer Zeile "\tat <Frame>" für jeden erfassten Frame. |
 | `const std::string & getTipoExcepcion() const` | Gibt eine Referenz auf den bei der Konstruktion gespeicherten Namen des Ausnahmetyps zurück. |

@@ -292,7 +292,7 @@ Speicherort: `src/GUIManager/`, `src/GUI/{DockSpaceGUI,ObjetosGUI,EspaciosTrabaj
 
 ```mermaid
 flowchart TD
-    INC["Localizacion/Textos.inc<br/>6 Blöcke x kCantidadTextos Einträge (967; 5802 Literale)"]
+    INC["Localizacion/Textos.inc<br/>6 Blöcke x kCantidadTextos Einträge (968; 5808 Literale)"]
     ENUM["enum class Texto (0..kCantidadTextos-1)<br/>erzeugt aus Block 0 (es)"]
     TAB["constexpr const char* kTextos[]<br/>(kCantidadIdiomas x kCantidadTextos)<br/>4 static_assert prüfen Reihenfolge und Parität"]
     ATOM["std::atomic&lt;size_t&gt; gIdiomaActual"]
@@ -307,7 +307,7 @@ flowchart TD
     API --> ID
 ```
 
-- `Localizacion::kCantidadTextos` (`Localizacion.h`) zählt die `TEXTO(...)`-Einträge eines Blocks und ist der Abstand zwischen den Blöcken in `kTextos` (967 Einträge pro Sprache in `Textos.inc`, insgesamt 5802 Literale bei 6 Sprachen).
+- `Localizacion::kCantidadTextos` (`Localizacion.h`) zählt die `TEXTO(...)`-Einträge eines Blocks und ist der Abstand zwischen den Blöcken in `kTextos` (968 Einträge pro Sprache in `Textos.inc`, insgesamt 5808 Literale bei 6 Sprachen).
 - Sprachen in strikter Reihenfolge nummeriert: `0` `"es"` (`Español`), `1` `"en"` (`English`), `2` `"pt"` (`Português`), `3` `"ru"` (`Русский`), `4` `"de"` (`Deutsch`), `5` `"ja"` (`日本語`).
 - Mit dem Suffix `###<idFijo>` behält ImGui beim Live-Sprachwechsel dieselbe interne ID für Fenster, Modals und Steuerelemente bei.
 

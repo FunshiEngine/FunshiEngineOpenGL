@@ -91,9 +91,7 @@ void TerminalSession::redimensionar(unsigned columnas, unsigned filas) {
 
 std::string TerminalSession::leerSalida() {
     std::lock_guard<std::mutex> bloqueo(impl_->mutexSalida);
-    std::string resultado;
-    resultado.swap(impl_->salida);
-    return resultado;
+    return impl_->salida.extraer();
 }
 
 bool TerminalSession::estaActiva() const {

@@ -10,21 +10,27 @@ Cada archivo de `FunshiEngineGL/src/` aparece con sus clases, structs, uniones y
 
 ### `class Binario`
 
-Envoltorio de un archivo binario identificado por su ruta que posee un `std::ofstream` y un `std::ifstream` creados bajo demanda para escribir o leer. No es copiable.
+Envoltorio de un archivo binario identificado por su ruta que posee un `std::ofstream` y un `std::ifstream` creados bajo demanda para escribir o leer. No es copiable. También puede escribir o leer sobre un `std::ostream`/`std::istream` externo ya abierto (por ejemplo, en memoria) que no posee, con los mismos bytes que en el archivo.
 
 | Función | Descripción |
 |---|---|
 | `explicit Binario(std::string path)` | Guarda la ruta del archivo sin abrir ningún flujo. |
+| `explicit Binario(std::ostream & salida)` | Usa `salida` como flujo de escritura sin poseerlo, sin ruta (`getPath()` devuelve una cadena vacía). El flujo debe vivir hasta `ofCloseBinary()`. |
+| `explicit Binario(std::istream & entrada)` | Usa `entrada` como flujo de lectura sin poseerlo, sin ruta (`getPath()` devuelve una cadena vacía). El flujo debe vivir hasta `ifCloseBinary()`. |
 | `~Binario()` | Cierra y libera los flujos de escritura y lectura que estén creados. |
 | `Binario(const Binario &) = delete` | Constructor de copia eliminado: `Binario` no se puede copiar. |
 | `Binario & operator =(const Binario &) = delete` | Operador de asignación por copia eliminado: `Binario` no se puede copiar. |
 | `std::string getPath()` | Devuelve la ruta del archivo. |
-| `bool ofOpenBinary()` | Descarta el flujo de escritura anterior y abre uno nuevo en modo binario, truncando el archivo. Devuelve `false` y lo informa por `std::cerr` si no se puede abrir; en ese caso el archivo existente queda intacto. |
-| `bool ifOpenBinary()` | Descarta el flujo de lectura anterior y abre uno nuevo en modo binario. Devuelve `false` y lo informa por `std::cerr` si no se puede abrir. |
-| `void ofCloseBinary()` | Cierra el flujo de escritura si existe, sin liberarlo. |
-| `void ifCloseBinary()` | Cierra el flujo de lectura si existe, sin liberarlo. |
-| `std::ofstream * getOfBinariFile()` | Devuelve el flujo de escritura (propiedad de `Binario`), o `nullptr` si nunca se abrió. |
-| `std::ifstream * getIfBinariFile()` | Devuelve el flujo de lectura (propiedad de `Binario`), o `nullptr` si nunca se abrió. |
+| `bool ofOpenBinary()` | Descarta el flujo de escritura anterior y abre uno nuevo en modo binario, truncando el archivo. Devuelve `false` y lo informa por `std::cerr` si no se puede abrir; en ese caso el archivo existente queda intacto. Con un flujo externo no abre nada y devuelve si el flujo está en buen estado. |
+| `bool ifOpenBinary()` | Descarta el flujo de lectura anterior y abre uno nuevo en modo binario. Devuelve `false` y lo informa por `std::cerr` si no se puede abrir. Con un flujo externo no abre nada y devuelve si el flujo está en buen estado. |
+| `void ofCloseBinary()` | Cierra el flujo de escritura si existe, sin liberarlo. Con un flujo externo lo vacía con `flush()` y lo suelta sin cerrarlo. |
+| `void ifCloseBinary()` | Cierra el flujo de lectura si existe, sin liberarlo. Con un flujo externo lo suelta sin cerrarlo. |
+| `std::ofstream * getOfBinariFile()` | Devuelve el flujo de escritura de archivo (propiedad de `Binario`), o `nullptr` si nunca se abrió o si se usa un flujo externo. |
+| `std::ifstream * getIfBinariFile()` | Devuelve el flujo de lectura de archivo (propiedad de `Binario`), o `nullptr` si nunca se abrió o si se usa un flujo externo. |
+| `std::ostream * getSalida()` | Devuelve el flujo de escritura vigente: el externo o el de archivo (aunque no se haya podido abrir); `nullptr` si no hay ninguno. |
+| `std::istream * getEntrada()` | Devuelve el flujo de lectura vigente: el externo o el de archivo (aunque no se haya podido abrir); `nullptr` si no hay ninguno. |
+| `bool salidaAbierta() const` | Indica si hay un flujo de escritura utilizable: el externo o el archivo abierto. |
+| `bool entradaAbierta() const` | Indica si hay un flujo de lectura utilizable: el externo o el archivo abierto. |
 
 ## [`GestorDeArchivos/Carpeta.h`](../../FunshiEngineGL/src/GestorDeArchivos/Carpeta.h)
 

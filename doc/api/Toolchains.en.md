@@ -46,6 +46,27 @@ Android device listed by `adb`: serial number, state (`device`, `offline`, `unau
 | `inline std::uint64_t espacioRequeridoMBDeToolchain(IdToolchain id)` | Returns the minimum recommended free space in MB to download and extract the toolchain (0 for the desktop one). |
 | `inline std::string formatearTamanoMB(std::uint64_t mb)` | Formats an amount of MB as text: in GB with one decimal from 1024 MB, or in MB below that. |
 
+## [`Toolchains/ConsultaDispositivosAdb.h`](../../FunshiEngineGL/src/Toolchains/ConsultaDispositivosAdb.h)
+
+### `class ConsultaDispositivosAdb`
+
+Runs the device query (`adb devices`) on `MotorHilos` and leaves the result for the window to collect in a later frame. A request made while another query is running does not launch a second one in parallel: the running one is repeated when it finishes, so the last collected result is later than the last request. If the pool does not accept the task, the query runs on the requesting thread.
+
+| Function | Description |
+|---|---|
+| `explicit ConsultaDispositivosAdb(Consulta consulta,MotorHilos * hilos=nullptr)` | Stores the function that lists the devices and the pool to run it on; with a null `hilos` it uses `MotorHilos::compartido()`. |
+| `ConsultaDispositivosAdb(const ConsultaDispositivosAdb &) = delete` | Deleted copy constructor: `ConsultaDispositivosAdb` cannot be copied. |
+| `ConsultaDispositivosAdb & operator =(const ConsultaDispositivosAdb &) = delete` | Deleted copy assignment operator: `ConsultaDispositivosAdb` cannot be copied. |
+| `void solicitar()` | Requests a new query: if one is running, marks it to be repeated when it finishes; otherwise it enqueues it on the pool or, if it cannot be enqueued, runs it right away. |
+| `bool recoger(std::vector<DispositivoAndroid> & destino)` | If a result arrived that has not been collected yet, moves it into `destino` and returns `true`; otherwise leaves `destino` unchanged and returns `false`. |
+| `bool enCurso() const` | Indicates whether there is a requested query that has not finished yet. |
+| `bool huboResultado() const` | Indicates whether at least one result has already been collected. |
+| `static void correr(const std::shared_ptr<Estado> & estado,const Consulta & consulta)` | Runs the query and publishes the result under the state mutex; if another request arrived meanwhile, runs it again before clearing the running mark. |
+
+### `struct ConsultaDispositivosAdb::Estado`
+
+State shared between `ConsultaDispositivosAdb` and the pool task: mutex, flags for query running, pending repetition, new result and result already collected, and the devices of the last result.
+
 ## [`Toolchains/GestorToolchains.h`](../../FunshiEngineGL/src/Toolchains/GestorToolchains.h)
 
 ### `class GestorToolchains`
@@ -78,7 +99,7 @@ Toolchain manager: detects the state of each toolchain, resolves the paths of `a
 | `static ResultadoEspacioDisco verificarEspacioEnRuta(const std::string & ruta,std::uint64_t requeridoMB)` | Queries the available space on the disk of `ruta` (or of the first existing ancestor) and compares it with `requeridoMB`, building the corresponding message; if it cannot be queried, returns the result as unverified and sufficient. |
 | `ResultadoEspacioDisco verificarEspacioPara(IdToolchain id,bool actualizar=false) const` | Verifies that there is space to install the toolchain, adding the space reserved by the other active installations. |
 | `static std::vector<DispositivoAndroid> parsearSalidaAdbDevices(const std::string & salida)` | Parses the output of `adb devices -l` and returns the devices with serial, state, model and whether they are emulators, ignoring headers and service lines. |
-| `std::vector<DispositivoAndroid> listarDispositivosAdb() const` | Runs `adb devices -l` dumping the output to a log and returns the devices found; returns an empty list if there is no `adb` or the command fails. |
+| `std::vector<DispositivoAndroid> listarDispositivosAdb() const` | Runs `adb devices -l` dumping the output to a temporary file of its own inside `logs` (named with the process id and a sequence number), deletes it after reading it and returns the devices found; returns an empty list if there is no `adb` or the command fails. |
 | `bool iniciarInstalacion(IdToolchain id,bool actualizar=false)` | Starts, on a new thread, the installation or update of the toolchain, reserving the estimated space and recording the result in its log and its state. Returns `false` if the identifier is not valid or there is already an active task for it. |
 | `bool instalarSincronico(IdToolchain id,bool actualizar,std::string & mensajeOut,std::vector<std::string> * logOut=nullptr)` | Starts the installation, waits for it to finish and returns whether it succeeded, with the final message in `mensajeOut` and optionally the log lines in `logOut`. |
 | `void cancelarTarea()` | Flags all tasks to be cancelled. |
@@ -130,6 +151,7 @@ Per-toolchain task slot: its state, the atomic cancellation flag, the installati
 
 | Function | Description |
 |---|---|
+| `long pidActualToolchains()` | Returns the current process id (`_getpid` on Windows, `getpid` on other systems). |
 | `std::string buscarEjecutableEnPath(const std::vector<const char * > & nombres)` | Searches each directory of the `PATH` variable for the first file with any of the given names and returns its path, or an empty string if it does not find it. |
 | `std::string buscarBinarioRecursivo(const fs::path & raiz,const std::vector<const char * > & nombres,int maxProfundidad=3)` | Looks for a file with any of the names in `raiz` or in its `bin` folder, and otherwise recursively in its subfolders up to `maxProfundidad` levels; returns the path or an empty string. |
 | `std::string leerTextoArchivo(const fs::path & p)` | Returns the whole content of a text file, or an empty string if it cannot be opened. |

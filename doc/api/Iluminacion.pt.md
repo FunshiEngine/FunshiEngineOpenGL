@@ -23,6 +23,7 @@ Subsistema de iluminação na CPU, sem estado de OpenGL: percorre os objetos da 
 | `void setGlobalAmbient(float r,float g,float b)` | Define a cor da luz ambiente global com alfa 1. |
 | `const float * getGlobalAmbient() const` | Retorna um ponteiro para os quatro componentes RGBA da luz ambiente global. |
 | `void collectLights(ListaDE<GameObject * > * objects,std::vector<LightData> & luces,std::vector<GameObject * > * duenos=nullptr) const` | Esvazia `luces` e a preenche, na ordem da lista, com os dados de cada objeto ativo na hierarquia que tenha `Light`, sem limite de quantidade. Se receber `duenos`, preenche-o em paralelo com o objeto de cada luz. |
+| `void collectLights(SceneRegistry & registro,std::vector<LightData> & luces,std::vector<GameObject * > * duenos=nullptr) const` | Igual à versão com lista, sobre os objetos da cena do registro: percorre sua vista de `Light` (só os objetos com luz, na ordem da vista linear) em vez de todos os objetos. |
 
 ## [`Iluminacion/LightSystem.cpp`](../../FunshiEngineGL/src/Iluminacion/LightSystem.cpp)
 
@@ -32,6 +33,7 @@ Subsistema de iluminação na CPU, sem estado de OpenGL: percorre os objetos da 
 |---|---|
 | `void rotarAdelante(float anguloGrados,const float * eje,float out[3])` | Gira o vetor para frente (0, 0, -1) pelo ângulo em graus em torno do eixo dado (fórmula de Rodrigues) e escreve o resultado em `out`; se o ângulo for 0 ou o eixo for quase nulo, deixa (0, 0, -1). |
 | `void extraerDatosLuz(Light * light,Transform * transform,LightData & out)` | Preenche um `LightData` com o tipo, as cores ambiente, difusa e especular, a atenuação e o ângulo de corte do componente `Light`, a posição do transform global e, exceto em luzes pontuais, a direção para a frente rotacionada; nas direcionais a posição guarda a direção. |
+| `void recogerLuces(ListaDE<GameObject * > * objetos,SceneRegistry * registro,std::vector<LightData> & luces,std::vector<GameObject * > * duenos)` | Esvazia `luces` (e `duenos`) e recolhe as luzes dos objetos ativos com `Light` na ordem de `objetos`, pela vista de luzes se `registro` é seu dono; é compartilhada pelas duas sobrecargas de `collectLights`. |
 
 ## [`Iluminacion/MatrizLuz.h`](../../FunshiEngineGL/src/Iluminacion/MatrizLuz.h)
 

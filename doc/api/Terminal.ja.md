@@ -6,6 +6,33 @@
 
 `FunshiEngineGL/src/` の各ファイルについて、そのクラス・構造体・共用体・列挙型を示し、各型の下にすべてのメンバー関数の表を置きます。型に属さない関数(フリー関数、名前空間レベルの関数、ファイル内部の関数)は各ファイルの末尾に示します。
 
+## [`Terminal/BufferSalidaTerminal.h`](../../FunshiEngineGL/src/Terminal/BufferSalidaTerminal.h)
+
+### `class BufferSalidaTerminal`
+
+まだ読まれていない端末の出力を、リングバッファで最後の `maximo` バイト（既定 1 MiB）に制限して保持する。バッファが満杯なら、新しいブロックは残りをずらさずに最も古いバイトを上書きする。最大を超えると、末尾から `maximo` バイトの位置のバイトが残る最初のバイトになる。その直前のバイトが UTF-8 の継続バイト（`0x80`-`0xBF`）なら、切る位置を最大 `kRetrocesoMaximo`（3）までそれらの上に戻し、それらも残す。
+
+| 関数 | 説明 |
+|---|---|
+| `explicit BufferSalidaTerminal(std::size_t maximo=kMaximoPorDefecto)` | 指定した最大（最低 1）で空のバッファを作成する。満杯のリングの容量は `maximo` に `kRetrocesoMaximo` を足したもの。最初の `agregar` まではメモリを確保しない。 |
+| `void agregar(const char * datos,std::size_t cantidad)` | 末尾に `cantidad` バイトを追加する。保持分が最大を超えたら切り詰めの規則に従って先頭を捨てる。リングが満杯なら新しいバイトだけをコピーする。 |
+| `std::string extraer()` | 保持している内容を順に返し、バッファを空にする。リングが 64 KiB を超えて大きくなっていれば解放する。 |
+| `std::size_t tamano() const` | 保持しているバイト数を返す。 |
+| `bool vacio() const` | 保持しているバイトがないかどうかを示す。 |
+| `std::size_t maximo() const` | 切り詰めるときに残すバイト数を返す。 |
+| `std::uint64_t bytesMovidos() const` | 拡大時にバッファ内でコピーしたバイト数を返す。`agregar` で入るバイトと `extraer` で出るバイトは数えない。 |
+| `void asegurarCapacidad(std::size_t necesaria)` | `necesaria` バイトが入るようにリングを拡大し（4 KiB から容量まで倍増）、保持分を新しいリングの先頭に置く。 |
+| `char byteEn(std::uint64_t posicion) const` | ストリームの絶対位置 `posicion` のバイトを返す。 |
+| `void copiarDesde(std::uint64_t posicion,const char * datos,std::size_t cantidad)` | 絶対位置 `posicion` から `cantidad` バイトを 1 つか 2 つの区間でリングにコピーする。 |
+
+## [`Terminal/BufferSalidaTerminal.cpp`](../../FunshiEngineGL/src/Terminal/BufferSalidaTerminal.cpp)
+
+### フリー関数と内部関数
+
+| 関数 | 説明 |
+|---|---|
+| `bool esContinuacionUtf8(char c)` | バイトが UTF-8 の継続バイト（`0x80`-`0xBF`）かどうかを示す。 |
+
 ## [`Terminal/TerminalEmulator.h`](../../FunshiEngineGL/src/Terminal/TerminalEmulator.h)
 
 ### `class TerminalEmulator`
@@ -105,7 +132,7 @@ DECSC または `CSI s` で保存されたカーソルの位置と属性。有�
 | `bool iniciar(const std::string & shell,const std::string & directorio,unsigned columnas,unsigned filas,std::string & error)` | 既存のセッションを停止し、ターミナル環境を設定した `columnas` × `filas` の疑似端末内で `directorio` を作業ディレクトリーとして `shell` を起動し、読み取りスレッドを開始する。シェルまたはディレクトリーが指定されていない場合、ディレクトリーが存在しない場合、あるいは疑似端末またはプロセスの作成に失敗した場合は `false` を返し、理由を `error` に格納する。 |
 | `bool escribir(const std::string & texto)` | 制御用の mutex を取得して、テキスト全体を疑似端末の入力に書き込む。POSIX では `EAGAIN` に対して短い待機を挟んで最大 3 回再試行し、`SIGPIPE` を無視する。セッションがアクティブでない場合や書き込みに失敗した場合は `false` を返す。 |
 | `void redimensionar(unsigned columnas,unsigned filas)` | 制御用の mutex の下で、Windows では `ResizePseudoConsole`、POSIX では `TIOCSWINSZ` を使って疑似端末のサイズ（最小 1 × 1）を変更する。 |
-| `std::string leerSalida()` | 出力用の mutex を取得し、読み取りスレッドが蓄積した出力を返して空にする。 |
+| `std::string leerSalida()` | 出力用の mutex を取得し、読み取りスレッドが蓄積した出力（最大で最後の 1 MiB）を返して空にする。 |
 | `bool estaActiva() const` | シェルが実行中で、その出力の読み取りが続いている間は `true` を返す。 |
 | `void detener()` | セッションを停止する。Windows では疑似コンソールを閉じ、読み取りスレッドを待ち、プロセスが 2 秒以内に終了しなければ Job Object を終了する。POSIX ではシェルのグループに `SIGHUP` を送信し、時間制限付きで読み取りスレッドを待ち、終了していなければ `SIGKILL` を送信し、疑似端末を閉じて子プロセスを回収する。数秒間ブロックすることがある。 |
 
@@ -125,8 +152,7 @@ DECSC または `CSI s` で保存されたカーソルの位置と属性。有�
 
 | 関数 | 説明 |
 |---|---|
-| `std::size_t inicioCodepointUtf8(const std::string & s,std::size_t pos)` | 継続バイトを飛ばしながら、`pos` からその位置を含む UTF-8 コードポイントの先頭まで戻る。 |
-| `void agregarSalida(std::mutex & mutex,std::string & destino,const char * datos,std::size_t cantidad)` | mutex の下で出力バッファにバイトを追加する。1 MiB を超えた場合は、UTF-8 文字の先頭で切って先頭部分を破棄する。 |
+| `void agregarSalida(std::mutex & mutex,BufferSalidaTerminal & destino,const char * datos,std::size_t cantidad)` | mutex の下で出力用の `BufferSalidaTerminal` にバイトを追加する。バッファは最後の 1 MiB を保持する。 |
 | `std::wstring convertirAncho(const std::string & texto)` | `MultiByteToWideChar` で UTF-8 テキストを `std::wstring` に変換する。入力が空の場合や有効な UTF-8 でない場合は空文字列を返す。Windows でのみ存在する。 |
 | `inline void ignorarSigpipeUnaVez()` | 閉じた疑似端末への書き込みでプログラムが終了しないよう、プロセス内で一度だけ `SIGPIPE` を無視するように設定する。 |
 
