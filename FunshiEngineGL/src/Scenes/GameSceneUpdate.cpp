@@ -17,6 +17,7 @@
     SPDX-License-Identifier: Apache-2.0
 */
 #include "GameSceneDetalle.h"
+#include "Registro/RecorridoComponentes.h"
 #include "Editor/ReglasSimulacion.h"
 #include "../Configuracion/ConfigRendimiento.h"
 #include <cmath>
@@ -30,18 +31,14 @@ void GameScene::emitirParticulas(float deltaTime) {
     const bool porDistancia = calidad.particulasPorDistancia && hayOjoUltimoCuadro_;
     auto* objetos = getGameObjectsScene();
     if (!objetos || objetos->isEmpty()) return;
-    Position<GameObject*>* posicion = objetos->first();
-    while (posicion && posicion->getElement()) {
-        GameObject* objeto = posicion->getElement();
-        posicion = (posicion != objetos->last()) ? objetos->next(posicion)
-                                                  : nullptr;
-        if (!objeto || !objeto->estaActivoEnJerarquia()) continue;
-        EmisorParticulas* emisor = objeto->getComponent<EmisorParticulas>();
-        if (!emisor) continue;
+    // Vista de EmisorParticulas del registro: solo los objetos con emisor.
+    recorrerConComponente<EmisorParticulas>(
+        objetos, sceneRegistry.get(), [&](GameObject* objeto, EmisorParticulas* emisor) {
+        if (!objeto->estaActivoEnJerarquia()) return;
         // La transformacion global se calcula en un buffer del objeto: la
         // posicion se copia de inmediato (el emisor la usa ya).
         Transform* global = objeto->getGlobalTransform();
-        if (!global) continue;
+        if (!global) return;
         const float* origen = global->getTranslatef();
         float fraccion = 1.0f;
         if (porDistancia) {
@@ -53,7 +50,7 @@ void GameScene::emitirParticulas(float deltaTime) {
         }
         emisor->emitir(sistemaParticulas, origen, deltaTime, fraccion,
                        global->getRotatef());
-    }
+    });
 }
 
 void GameScene::update(float value) {
@@ -219,17 +216,11 @@ void GameScene::update(float value) {
     aplicarPropiedadesEscena();
     if (phisics && start && !gizmoInUse() && !simulacionPausada) {
         auto* objetosFisica = getGameObjectsScene();
-        if (objetosFisica && !objetosFisica->isEmpty()) {
-            Position<GameObject*>* pos = objetosFisica->first();
-            while (pos && pos->getElement()) {
-                GameObject* objeto = pos->getElement();
-                if (RigidBody* body = objeto->getComponent<RigidBody>())
-                    body->setDuenoActivo(objeto->estaActivoEnJerarquia());
-                pos = (pos != objetosFisica->last())
-                          ? objetosFisica->next(pos)
-                          : nullptr;
-            }
-        }
+        // Vista de RigidBody del registro: solo los objetos con cuerpo.
+        recorrerConComponente<RigidBody>(objetosFisica, sceneRegistry.get(),
+                                         [](GameObject* objeto, RigidBody* body) {
+                                             body->setDuenoActivo(objeto->estaActivoEnJerarquia());
+                                         });
         if (editorController) editorController->sincronizarTilemaps(objetosFisica);
         if (dtJuego > 0.0f) {
             Rendering::CronometroEstadisticas tiempo(
@@ -422,19 +413,11 @@ void GameScene::inicializarSimulacionEscena(bool porCambioEscena) {
     if (managerGUI != nullptr && !haySnapshotSimulacion_) {
         guardarSnapshotSimulacion();
     }
-    auto* gameObjects = getGameObjectsScene();
-    if (gameObjects && !gameObjects->isEmpty()) {
-        Position<GameObject*>* pos = gameObjects->first();
-        while (pos && pos->getElement()) {
-            GameObject* objeto = pos->getElement();
-            if (RigidBody* body = objeto->getComponent<RigidBody>()) {
-                body->setDuenoActivo(objeto->estaActivoEnJerarquia());
-                body->syncGameObjectToPhysics();
-            }
-            pos = (pos != gameObjects->last()) ? gameObjects->next(pos)
-                                               : nullptr;
-        }
-    }
+    recorrerConComponente<RigidBody>(getGameObjectsScene(), sceneRegistry.get(),
+                                     [](GameObject* objeto, RigidBody* body) {
+                                         body->setDuenoActivo(objeto->estaActivoEnJerarquia());
+                                         body->syncGameObjectToPhysics();
+                                     });
 
     // Audio: inyectar el motor y disparar los AudioSource automaticos.
     sincronizarAudioPlay(true, porCambioEscena);

@@ -158,7 +158,7 @@ void GameScene::actualizarInterfazNativa() {
     interfazJuego_->actualizarNativa(
         getGameObjectsScene(), interfazNativaHabilitada(),
         managerGUI != nullptr, &simuladorTelefono_, camara, objetoCamara,
-        &inputScripts);
+        &inputScripts, sceneRegistry.get());
 }
 
 void GameScene::actualizarCanvas3D(const EntradaUI& entrada, Vec2UI raton,
@@ -177,7 +177,8 @@ void GameScene::pintarInterfazNativa() {
     if (!interfazJuego_) return;
     interfazJuego_->pintarNativa(getGameObjectsScene(),
                                  interfazNativaHabilitada(),
-                                 managerGUI != nullptr, &simuladorTelefono_);
+                                 managerGUI != nullptr, &simuladorTelefono_,
+                                 sceneRegistry.get());
 }
 
 bool GameScene::ratonSobreInterfazNativa() const noexcept {

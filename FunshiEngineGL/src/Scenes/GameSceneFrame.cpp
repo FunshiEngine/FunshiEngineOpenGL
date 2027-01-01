@@ -28,7 +28,8 @@ bool GameScene::resolverCentroWidgetCanvas(const std::string& nombreWidget,
     if (nombreWidget.empty()) return false;
     auto* objetos = getGameObjectsScene();
     if (!objetos || objetos->isEmpty()) return false;
-    const std::vector<GameObject*> canvases = Canvas3D::recolectarPantalla(objetos);
+    const std::vector<GameObject*> canvases =
+        Canvas3D::recolectarPantalla(objetos, sceneRegistry.get());
     if (canvases.empty()) return false;
 
     float ancho = 1280.0f;
@@ -105,16 +106,18 @@ void GameScene::gameScene() {
     // Luces CPU de la pasada: todas las de la escena. Cada dibujo usa las
     // que mas lo alcanzan (hasta LightSystem::kMaxLights).
     // Los vectores son de la escena y conservan su capacidad entre cuadros;
-    // collectLights los vacia antes de llenarlos.
+    // collectLights los vacia antes de llenarlos y recorre la vista de luces
+    // del registro.
     std::vector<LightData>& luces = lucesCuadro_;
     // Dueno de cada luz, en el mismo orden que las luces: lo necesita el pase
     // de sombras para leer los ajustes que tiene adjuntos la luz.
     std::vector<GameObject*>& duenosLuces = duenosLucesCuadro_;
-    lightSystem.collectLights(getGameObjectsScene(), luces, &duenosLuces);
+    lightSystem.collectLights(*sceneRegistry, luces, &duenosLuces);
     const int numLuces = static_cast<int>(luces.size());
 
     SceneRenderer::FrameContext ctx;
     ctx.gameObjects = getGameObjectsScene();
+    ctx.registro = sceneRegistry.get();
     ctx.apariencia = &apariencia;
     ctx.deltaTime = (start && !simulacionPausada)
                         ? (deltaTime * MotorScript::obtenerEscalaTiempo())

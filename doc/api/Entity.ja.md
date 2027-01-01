@@ -16,6 +16,7 @@
 |---|---|
 | `void clearComponents()` | コンポーネントリストと `getComponent` の型別インデックスを空にし、その後エンティティが所有するすべてのコンポーネントを破棄する。 |
 | `void invalidarConsultasPorTipo()` | `getComponent` の型別インデックスを空にする。`addComponent`、`deleteComponent`、`extractComponent` がリストを変更した後（取り除いたコンポーネントを破棄する前）と `clearComponents` から呼ばれる。 |
+| `void avisarCambioComponentes()` | エンティティがシーンレジストリのコンポーネント変更カウンタを持っていれば、それを増やす。`addComponent` (追加したとき)、`deleteComponent`、`extractComponent`、`clearComponents` が呼ぶ。 |
 | `template<typename T> T * buscarComponente() const` | `getComponent<T>` を型別インデックスから解決する。その型がまだなければ、`T` であるか `T` から派生した最初のコンポーネントまでリストを `dynamic_cast` で走査し、結果を記録する（`nullptr` の場合も記録する）。 |
 | `virtual std::uint32_t serializeFlags() const` | エンティティのバイナリのヘッダーに書き込むフラグを返す。基本実装は 0 を返す。 |
 | `virtual void serializeLocalAtributes() = 0` | 具体的なエンティティ固有の属性（id、名前、状態、tag）をバイナリに書き込む。各派生クラスが実装する。 |
@@ -44,6 +45,7 @@
 | `void deleteComponent(Component * component)` | コンポーネントをリストから取り除いて破棄する。null の場合やエンティティに属さない場合は何もしない。 |
 | `std::unique_ptr<Component> extractComponent(Component * component)` | コンポーネントを破棄せずにエンティティから取り除き、その所有権を返す。null の場合やエンティティに属さない場合は `nullptr` を返す。 |
 | `Component * getComponentByName(const std::string & typeName)` | 型の単純名が `typeName` と一致する最初のコンポーネントを返す。ない場合は `nullptr` を返す。 |
+| `void fijarContadorCambiosComponentes(std::uint64_t * contador)` | エンティティが属するシーンレジストリのコンポーネント変更カウンタを設定する。レジストリは登録時にそれを渡し、取り外すときに `nullptr` を渡す。シーンの外ではコンポーネントの追加や削除は誰にも通知されない。 |
 | `const Component * getComponentByName(const std::string & typeName) const` | const 版。コンポーネントを走査し、`nombreSimpleTipo` のキャッシュから得た型の単純名が `typeName` と一致する最初のものを返す。ない場合は `nullptr` を返す。 |
 | `bool hasComponent(const std::string & typeName) const` | エンティティがその単純な型名を持つコンポーネントを持つ場合に `true` を返す。 |
 | `ListaDE<Component * > * getComponents()` | エンティティのコンポーネントの（非所有の）リストを返す。参照専用で、追加と削除は `getComponent` の型別インデックスを保守する `addComponent`、`deleteComponent`、`extractComponent` を通す。 |

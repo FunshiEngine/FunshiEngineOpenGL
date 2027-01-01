@@ -16,6 +16,7 @@
 |---|---|
 | `void clearComponents()` | Очищает список компонентов и индекс по типу `getComponent`, затем уничтожает все компоненты, которыми владеет сущность. |
 | `void invalidarConsultasPorTipo()` | Очищает индекс по типу `getComponent`. Вызывается из `addComponent`, `deleteComponent` и `extractComponent` после изменения списка (до уничтожения удалённого компонента) и из `clearComponents`. |
+| `void avisarCambioComponentes()` | Увеличивает счётчик изменений компонентов реестра сцены, если он есть у сущности. Вызывается из `addComponent` (при добавлении), `deleteComponent`, `extractComponent` и `clearComponents`. |
 | `template<typename T> T * buscarComponente() const` | Разрешает `getComponent<T>` по индексу по типу; если типа там ещё нет, обходит список с `dynamic_cast` до первого компонента, который является `T` или наследует `T`, и записывает результат, в том числе `nullptr`. |
 | `virtual std::uint32_t serializeFlags() const` | Возвращает флаги, записываемые в заголовок двоичного файла сущности; базовая реализация возвращает 0. |
 | `virtual void serializeLocalAtributes() = 0` | Записывает в двоичный файл собственные атрибуты конкретной сущности (id, имя, состояние, тег); реализуется каждым производным классом. |
@@ -44,6 +45,7 @@
 | `void deleteComponent(Component * component)` | Удаляет компонент из списка и уничтожает его; ничего не делает, если он равен null или не принадлежит сущности. |
 | `std::unique_ptr<Component> extractComponent(Component * component)` | Удаляет компонент из сущности, не уничтожая его, и возвращает владение им или `nullptr`, если он равен null или не принадлежит сущности. |
 | `Component * getComponentByName(const std::string & typeName)` | Возвращает первый компонент, простое имя типа которого совпадает с `typeName`, или `nullptr`, если такого нет. |
+| `void fijarContadorCambiosComponentes(std::uint64_t * contador)` | Задаёт счётчик изменений компонентов реестра сцены, в котором находится сущность; реестр передаёт его при регистрации сущности и передаёт `nullptr` при её удалении. Вне сцены добавления и удаления компонентов никого не уведомляют. |
 | `const Component * getComponentByName(const std::string & typeName) const` | Константная версия: обходит компоненты и возвращает первый, простое имя типа которого, взятое из кэша `nombreSimpleTipo`, совпадает с `typeName`, или `nullptr`, если такого нет. |
 | `bool hasComponent(const std::string & typeName) const` | Возвращает `true`, если у сущности есть компонент с таким простым именем типа. |
 | `ListaDE<Component * > * getComponents()` | Возвращает (невладеющий) список компонентов сущности. Он только для чтения: добавление и удаление идут через `addComponent`, `deleteComponent` и `extractComponent`, которые поддерживают индекс по типу `getComponent`. |

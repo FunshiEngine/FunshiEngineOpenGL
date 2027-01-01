@@ -22,13 +22,16 @@
 #include <cstdint>
 #include <memory>
 #include <set>
+#include <typeinfo>
 #include <unordered_map>
 #include <vector>
 
 #include "../../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../../Estructuras/Trees/ArbolesEnlazados/ArbolEnlazado.h"
 #include "../../Objetos/ObjetoHandle.h"
+#include "VistasComponentes.h"
 
+class Component;
 class GameObject;
 template <typename E> class Position;
 
@@ -75,6 +78,16 @@ private:
     mutable std::uint64_t revisionEtiquetasCache_ = 0u;
     mutable std::uint64_t revisionEstructuraCache_ = 0u;
     mutable std::unordered_map<std::string, std::vector<GameObject*>> indicePorEtiqueta_;
+    // Altas y bajas de componentes de los objetos registrados: cada objeto
+    // registrado recibe la direccion de este contador y lo incrementa al
+    // agregar, quitar o extraer un componente.
+    std::uint64_t revisionComponentes_ = 1u;
+    VistasComponentes vistasComponentes_;
+
+    template <typename T>
+    static bool esComponenteDe(const Component* componente) {
+        return dynamic_cast<const T*>(componente) != nullptr;
+    }
 
     void createDefaultRoot();
     void refreshTransformOrigins(Position<GameObject*>* parent);
@@ -157,6 +170,28 @@ public:
     // Consulta O(1) amortizada de objetos por etiqueta (reconstruye el mapa
     // solo si cambio la estructura de escena o el tag de algun GameObject).
     const std::vector<GameObject*>& obtenerObjetosPorEtiqueta(const std::string& etiqueta) const;
+
+    // Vista por tipo de componente: pares (objeto, componente) con cada
+    // componente que es un T o deriva de T, en el orden de la vista plana
+    // (preorden, sin la raiz) y, dentro de un objeto, en orden de insercion.
+    // Pone al dia la vista plana y reconstruye la del tipo solo si cambio la
+    // estructura de la escena o algun objeto registrado agrego o quito
+    // componentes. La lista es valida hasta la siguiente mutacion de la
+    // escena: no se puede pedir la misma vista ni modificar la escena
+    // mientras se la recorre (quien llama codigo que pueda hacerlo, como los
+    // scripts, copia primero lo que necesita).
+    template <typename T>
+    const std::vector<ParComponente>& vistaComponentes() {
+        refreshGameObjectView();
+        return vistasComponentes_.obtener(typeid(T), &esComponenteDe<T>, gameObjects,
+                                          {revisionEstructura_, revisionComponentes_});
+    }
+    // Contador de altas y bajas de componentes en los objetos registrados.
+    std::uint64_t revisionComponentes() const noexcept { return revisionComponentes_; }
+    // Reconstrucciones de vistas por tipo hechas por este registro.
+    std::uint64_t reconstruccionesVistasComponentes() const noexcept {
+        return vistasComponentes_.reconstrucciones();
+    }
     std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject* object);
     GameObject* restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,
                                GameObject* parent);

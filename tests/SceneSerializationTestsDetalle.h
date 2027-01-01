@@ -291,5 +291,6 @@ void binarioDeObjetoEnFlujoIgualQueEnArchivo();
 void snapshotDePlayEnMemoriaIgualQueEnDisco();
 void validacionDelSnapshotEnMemoria();
 void undoSobreviveSnapshotEnMemoria();
+void recorridosPorTipoEnPreorden();
 
 #endif

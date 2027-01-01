@@ -19,6 +19,8 @@ classDiagram
         -entitys: ArbolEnlazado~GameObject*~
         -gameObjects: ListaDE~GameObject*~
         -slots_: vector~SlotObjeto~
+        -vistasComponentes_: VistasComponentes
+        -revisionComponentes_: uint64_t
         -slotsLibres_: vector~uint32_t~
         -slotPorHandle_: unordered_map~uint64_t, uint32_t~
         -posicionPorObjeto_: unordered_map~GameObject*, Position*~
@@ -38,6 +40,7 @@ classDiagram
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
         #consultasPorTipo_: vector~ConsultaPorTipo~
+        #contadorCambiosComponentes_: uint64_t*
     }
     class GameObject {
         -handleRuntime_: ObjetoHandle
@@ -46,6 +49,12 @@ classDiagram
         -tag_: string
         -state: bool
         -dirty_: bool
+    }
+    class VistasComponentes {
+        -vistas_: vector~Vista~
+        -tipos_: vector~TipoConcreto~
+        +obtener(tipo, filtro, objetos, revision) vector~ParComponente~
+        +reconstrucciones() uint64_t
     }
     class SimpleObject
     class ObjetoEscena
@@ -73,6 +82,7 @@ classDiagram
     GameObject <|-- SimpleObject
     SimpleObject <|-- ObjetoEscena
     SceneRegistry *-- GameObject : ownedGameObjects
+    SceneRegistry *-- VistasComponentes
     SceneRegistry *-- ObjetoEscena : корень
     ObjetoEscena *-- PropiedadesEscena
     Entity *-- Component : componentOwners
@@ -86,6 +96,7 @@ classDiagram
 
 - **Индексы O(1) в `SceneRegistry`**: по `ObjetoHandle` (`slotPorHandle_`), по позиции в дереве (`posicionPorObjeto_`), по ID (`indicePorId_`) и по тегу (`indicePorEtiqueta_`, строится по требованию); `idsLibres_` хранит освобождённые ID для повторного использования в порядке возрастания. `cambiarId()` меняет ID зарегистрированного объекта, поддерживая `indicePorId_`, `idsLibres_` и максимальный встреченный ID, и отклоняет ID, которые уже использует другой объект. `indicePorIdCoincideConVista()` сообщает, что линейное представление актуально и ни один ID не повторяется (`idsRepetidos_`); тогда `objetoPorId` скриптов через `getObjectByID` находит тот же объект, что и обход представления.
 - **Плотные слоты и идентичность**: каждый зарегистрированный объект занимает слот в `slots_` (объект и `ObjetoHandle`); `slotPorHandle_` ведёт от handle к слоту, а `slotsLibres_` хранит слоты, освобождённые удалёнными или извлечёнными через `takeSubtree()` объектами; они используются повторно до роста вектора. Поскольку `ObjetoHandle` никогда не повторяется, он служит поколением: `resolver()`/`contiene()` сравнивают handle, сохранённый в слоте, поэтому новый объект по адресу удалённого не проходит проверку с handle удалённого, хотя `contains()` (по адресу) его принимает. Объект, восстановленный через `restoreSubtree()`, сохраняет свой handle и занимает свободный слот. `slotDe()`, `objetoEnSlot()`, `handleEnSlot()` и `capacidadSlots()` открывают доступ к слотам. Код, хранящий объекты между кадрами (отложенные запросы скриптов, запрошенная камера, объекты, сохраняемые между сценами, якорь и буфер обмена дерева), хранит и handle и проверяет по нему.
+- **Представления по типу компонента**: `VistasComponentes` (принадлежит `SceneRegistry`) хранит для каждого типа, запрошенного через `vistaComponentes<T>()`, плотный список `ParComponente` (объект, компонент) в порядке линейного представления и, внутри объекта, в порядке вставки, без корня. Каждый зарегистрированный объект получает адрес `revisionComponentes_` (`Entity::fijarContadorCambiosComponentes`) и увеличивает его при каждом добавлении, удалении или извлечении компонента; вместе со структурной ревизией это определяет, когда представления пересобираются, причём все за один проход. `recorrerConComponente<T>()` посещает объекты с `T` через представление, когда получает линейное представление реестра, и через список в остальных случаях; её используют источники света, террейны, тайлмапы, спрайты, канвасы, скрипты, эмиттеры и твёрдые тела. Основной проход рендеринга и `GameObject::update` по-прежнему обходят все объекты.
 - **`ObjetoEscena`**: корень реестра (`id = 0`, имя `Scene`), создаётся вместе со своим `PropiedadesEscena`.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, назначается из атомарного счётчика `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state` и `dirty_`.
 - **`CatalogoComponentes`** (singleton): 42 `DescriptorComponente`; `ComponentFactory` создаёт каждый компонент по его сохраняемому имени.

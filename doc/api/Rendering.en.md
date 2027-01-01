@@ -878,7 +878,7 @@ Scene render pass that consumes the `GameObject` instances only as data through 
 
 #### `struct SceneRenderer::FrameContext`
 
-Scene data for a render frame, valid only during `render`: object list, appearance profile, `AssetManager`, time delta, selection, lights and their owners, framebuffer size and optional panel target, axis guide, 2D mode, particle system, scene properties, background color, game camera, editor view flags, grid and wireframe mode, interface scale, and whether there is an editor interface that shows the camera previews.
+Scene data for a render frame, valid only during `render`: object list, appearance profile, `AssetManager`, time delta, selection, lights and their owners, framebuffer size and optional panel target, axis guide, 2D mode, particle system, scene properties, background color, game camera, editor view flags, grid and wireframe mode, interface scale, and whether there is an editor interface that shows the camera previews. Optionally it carries the registry that owns the list: with it, the terrain, tilemap, sprite and 3D canvas passes traverse its per-type views instead of the whole list.
 
 #### `struct SceneRenderer::MallaPendiente`
 

@@ -878,7 +878,7 @@ Passada de renderização da cena que consome os `GameObject` apenas como dados 
 
 #### `struct SceneRenderer::FrameContext`
 
-Dados da cena para um frame de renderização, válidos apenas durante `render`: lista de objetos, perfil de aparência, `AssetManager`, delta de tempo, seleção, luzes e seus donos, tamanho do framebuffer e destino opcional do painel, guia de eixo, modo 2D, sistema de partículas, propriedades da cena, cor de fundo, câmera do jogo, flags de vista do editor, grade e modo malha, escala da interface e se há interface do editor que mostre as pré-visualizações de câmera.
+Dados da cena para um frame de renderização, válidos apenas durante `render`: lista de objetos, perfil de aparência, `AssetManager`, delta de tempo, seleção, luzes e seus donos, tamanho do framebuffer e destino opcional do painel, guia de eixo, modo 2D, sistema de partículas, propriedades da cena, cor de fundo, câmera do jogo, flags de vista do editor, grade e modo malha, escala da interface e se há interface do editor que mostre as pré-visualizações de câmera. Opcionalmente traz o registro dono da lista: com ele, as passadas de terrenos, tilemaps, sprites e canvas 3D percorrem suas vistas por tipo em vez da lista inteira.
 
 #### `struct SceneRenderer::MallaPendiente`
 

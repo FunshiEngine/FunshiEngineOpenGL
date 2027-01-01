@@ -122,7 +122,7 @@ bool HerramientaCanvas3D::procesar(EditorController& editor, SceneRegistry* regi
     if (!vista.mouseEncima || !ImGui::IsMouseClicked(ImGuiMouseButton_Left))
         return false;
 
-    const std::vector<GameObject*> canvases = Canvas3D::recolectar(objetos);
+    const std::vector<GameObject*> canvases = Canvas3D::recolectar(objetos, registro);
     if (canvases.empty()) return false;
     glm::vec3 o, d;
     if (!rayo(vista, camaraEditor, o, d)) return false;

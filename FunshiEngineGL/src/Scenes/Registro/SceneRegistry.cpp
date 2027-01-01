@@ -28,6 +28,11 @@ SceneRegistry::~SceneRegistry() {
 }
 
 void SceneRegistry::vaciarIndices() {
+    // Los objetos que dejan de estar registrados ya no avisan sus cambios de
+    // componentes a este registro.
+    for (const SlotObjeto& slot : slots_) {
+        if (slot.objeto) slot.objeto->fijarContadorCambiosComponentes(nullptr);
+    }
     slots_.clear();
     slotsLibres_.clear();
     slotPorHandle_.clear();
@@ -56,6 +61,7 @@ void SceneRegistry::registrarIndicesObjeto(GameObject* obj,
         slots_[slot].handle = obj->getHandle();
         slotPorHandle_[obj->getHandle().valor] = slot;
         posicionPorObjeto_.emplace(obj, pos);
+        obj->fijarContadorCambiosComponentes(&revisionComponentes_);
     }
     GameObject*& enIndice = indicePorId_[obj->getId()];
     if (enIndice && enIndice != obj && enIndice->getId() == obj->getId() &&
@@ -70,6 +76,7 @@ void SceneRegistry::registrarIndicesObjeto(GameObject* obj,
 void SceneRegistry::desregistrarIndicesObjeto(GameObject* obj) {
     if (!obj) return;
     posicionPorObjeto_.erase(obj);
+    obj->fijarContadorCambiosComponentes(nullptr);
     auto itSlot = slotPorHandle_.find(obj->getHandle().valor);
     if (itSlot != slotPorHandle_.end()) {
         slots_[itSlot->second] = SlotObjeto{};

@@ -28,9 +28,9 @@ Engine scene used by the editor and by the exported game (without `GUIManager`).
 | `bool restaurarSnapshotSimulacionValidado()` | Loads the scene from the simulation snapshot without validating it again, clearing the game interface, the canvas tools and the renderer caches, prepares the scene with the saved active camera and keeps the tree's selection and open nodes. Used by the reset, which validates the snapshot before stopping the scripts. Returns `false` if there is no serializer. |
 | `void eliminarSnapshotSimulacion()` | Releases the simulation snapshot in memory, if it exists. |
 | `void conectarEscenasScript()` | Configures which scenes are available and publishes the scene services to scripts (request a change by name or index, reload, query the current one, carry or keep objects between scenes); also allows the network server to request scene changes. |
-| `void inicializarSimulacionEscena(bool porCambioEscena)` | Prepares the simulation when entering play or after a scene change: at the start of play it saves the undo mark and the change state, starts the scene catalog and creates the snapshot (only in the editor); then it synchronizes the rigid bodies with their objects, starts the audio, injects the script services and queues the loading of scripts. |
-| `void ejecutarInicioScriptsEscena()` | Calls `iniciarSiNecesario` on each script of the active objects, resolving each object by handle to tolerate additions and removals during the traversal. |
-| `void sincronizarScriptsActivosEscena()` | Calls `sincronizarEstadoActivo` on each script of all objects (active or not) to emit `onEnable` and `onDisable` according to their state, resolving each object by handle. |
+| `void inicializarSimulacionEscena(bool porCambioEscena)` | Prepares the simulation when entering play or after a scene change: at the start of play it saves the undo mark and the change state, starts the scene catalog and creates the snapshot (only in the editor); then it synchronizes the rigid bodies with their objects, starts the audio, injects the script services and queues the loading of scripts. The bodies come from the registry's `RigidBody` view. |
+| `void ejecutarInicioScriptsEscena()` | Calls `iniciarSiNecesario` on each script of the active objects, resolving each object by handle to tolerate additions and removals during the traversal. The objects come from the registry's `Script` view; their handles are copied before calling the scripts. |
+| `void sincronizarScriptsActivosEscena()` | Calls `sincronizarEstadoActivo` on each script of all objects (active or not) to emit `onEnable` and `onDisable` according to their state, resolving each object by handle. The objects come from the registry's `Script` view; their handles are copied before calling the scripts. |
 | `void aplicarCambioEscenaPendiente()` | Applies the scene change requested by a script: notifies the unload, extracts the persistent or carried subtrees, stops the scripts of the outgoing scene, loads the destination (from the snapshot if it is the initial one), removes duplicates of unique persistent objects, restores the transferred subtrees and starts the new scene with its scripts. |
 | `void avisarEscenaCargadaSiCorresponde()` | If the load notification is flagged and nothing is left to compile, emits to the scripts the scene loaded notification and event, and releases the network messages held during loading. |
 | `bool cargarEscenaJuego(const CatalogoEscenasJuego::Escena & escena)` | Loads a catalog scene from its files and its asset manifest, prepares it with its active camera, and frees unused meshes and textures. Returns `false` if there is no serializer or the scene file does not exist. |
@@ -80,7 +80,7 @@ Engine scene used by the editor and by the exported game (without `GUIManager`).
 | `void pintarVentanaGit()` | Draws the version control window, locked while the simulation runs. |
 | `void solicitarMenuContextualViewport(float x,float y)` | Requests opening the viewport context menu at the given position; ignored in play mode. |
 | `void update(float deltaTime)` | Advances one frame: music, tracking of external changes, native interface and particles; handles the reset and the transitions into and out of play (restoring the snapshot); and in play, without pause or an active gizmo, advances physics, notifies contacts and collisions, processes tasks, updates the objects and applies additions, removals and scene changes requested by scripts. |
-| `void emitirParticulas(float deltaTime)` | Makes each active `EmisorParticulas` emit from its global position and rotation, reducing emission by distance to the last frame's camera if configured. Does nothing with a non-positive `deltaTime`. |
+| `void emitirParticulas(float deltaTime)` | Makes each active `EmisorParticulas` emit from its global position and rotation, reducing emission by distance to the last frame's camera if configured. Does nothing with a non-positive `deltaTime`. It traverses the registry's `EmisorParticulas` view. |
 | `void registrarTeclaScript(int key,int action)` | Records a keyboard event in the script input and in the game interface. |
 | `void registrarMouseScript(double x,double y)` | Records mouse movement in the script input. |
 | `void registrarBotonMouseScript(int button,int action)` | Records a mouse button event in the script input. |
@@ -404,8 +404,8 @@ Controller of the editor operations on the scene, which does not own the registr
 | `bool aplicarBytesComponente(GameObject * object,Component * target,const std::vector<char> & bytes)` | Applies a binary snapshot from the component clipboard onto an existing component of the object, first removing its `RigidBody` from the physics world and afterwards synchronizing physics, colliders, transform or tilemap depending on the type. Returns `true` if the application succeeded. |
 | `void registerSceneRigidBodies()` | Iterates over all objects in the scene, including the root, and rebuilds and registers in the physics world the body of those that have a `RigidBody`; used after loading a scene. |
 | `void refreshRigidBody(GameObject * object)` | Rebuilds the object's physics body: invalidates the cached collision shape, applies the 2D constraints if applicable, removes the old body from the world, creates a new one and adds it again. Does nothing if the object has no `RigidBody`. |
-| `void sincronizarTerrenos(ListaDE<GameObject * > * objetos)` | Brings up to date the collision of the terrains in the list: if a region changed it registers the body in the world again and if it changed completely it rebuilds it. Called once per frame. |
-| `void sincronizarTilemaps(ListaDE<GameObject * > * objetos)` | Rebuilds the physics body of the objects in the list whose `TilemapCollider` reports changes in cells, layers or collision shapes. If there is no live `TilemapCollider` in the process, it returns without walking the list. |
+| `void sincronizarTerrenos(ListaDE<GameObject * > * objetos)` | Brings up to date the collision of the terrains in the list: if a region changed it registers the body in the world again and if it changed completely it rebuilds it. Called once per frame. With the linear view of its scene it traverses the registry's `TerrenoCollider` view. |
+| `void sincronizarTilemaps(ListaDE<GameObject * > * objetos)` | Rebuilds the physics body of the objects in the list whose `TilemapCollider` reports changes in cells, layers or collision shapes. If there is no live `TilemapCollider` in the process, it returns without walking the list. With the linear view of its scene it traverses the registry's `TilemapCollider` view. |
 | `GameObject * getSelectedObject() const` | Returns the primary object of the selection, or `nullptr` if there is no selection. |
 | `const std::vector<GameObject * > & getSeleccion() const` | Returns the multiple selection in order, which includes the primary object when it exists. |
 | `std::size_t cantidadSeleccion() const` | Returns the number of selected objects. |
@@ -958,9 +958,9 @@ Intersection of the mouse ray with a 3D Canvas: the Canvas object, the pixel (`x
 | Function | Description |
 |---|---|
 | `int modoDe(GameObject & canvas)` | Returns the mode of the object's `Canvas` component; `Pantalla` if it has no Canvas or the stored value is neither `Camara` nor `Mundo`. |
-| `std::vector<GameObject * > recolectarPantalla(ListaDE<GameObject * > * objetos)` | Returns the scene's root Canvases in `Pantalla` mode, in the draw order of `RecolectorCanvas`. |
-| `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos)` | Returns the scene's root Canvases that are drawn in 3D (`Camara` and `Mundo` modes), in the draw order of `RecolectorCanvas`. |
-| `void recolectarPorModo(ListaDE<GameObject * > * objetos,std::vector<GameObject * > & pantalla,std::vector<GameObject * > & escena)` | Performs a single `RecolectorCanvas` collection and splits it with a stable partition: `pantalla` receives the Canvas in `Pantalla` mode and `escena` those in `Camara` and `Mundo`, in the same order as `recolectarPantalla` and `recolectar`. It replaces the contents of both vectors and keeps their capacity. |
+| `std::vector<GameObject * > recolectarPantalla(ListaDE<GameObject * > * objetos,SceneRegistry * registro=nullptr)` | Returns the scene's root Canvases in `Pantalla` mode, in the draw order of `RecolectorCanvas`. With `registro` (the owner of `objetos`) it traverses its `Canvas` view. |
+| `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos,SceneRegistry * registro=nullptr)` | Returns the scene's root Canvases that are drawn in 3D (`Camara` and `Mundo` modes), in the draw order of `RecolectorCanvas`. With `registro` (the owner of `objetos`) it traverses its `Canvas` view. |
+| `void recolectarPorModo(ListaDE<GameObject * > * objetos,std::vector<GameObject * > & pantalla,std::vector<GameObject * > & escena,SceneRegistry * registro=nullptr)` | Performs a single `RecolectorCanvas` collection and splits it with a stable partition: `pantalla` receives the Canvas in `Pantalla` mode and `escena` those in `Camara` and `Mundo`, in the same order as `recolectarPantalla` and `recolectar`. It replaces the contents of both vectors and keeps their capacity. With `registro` (the owner of `objetos`) it traverses its `Canvas` view. |
 | `GameObject * camaraDe(GameObject & canvas,ListaDE<GameObject * > * objetos,GameObject * camaraJuego)` | Returns the object whose name matches the camera specified in the Canvas and that has a `CameraComponent`; if the Canvas names none or it is not found, returns `camaraJuego`. |
 | `void tamano(GameObject & canvas,float anchoVista,float altoVista,float & ancho,float & alto)` | Computes the pixel size of the Canvas surface: the reference resolution (minimum 1) in `Mundo` mode and the view size in the other modes. |
 | `bool plano(GameObject & canvas,GameObject * camara,float anchoVista,float altoVista,PlanoCanvas & salida)` | Computes in `salida` the Canvas plane in the world: in `Mundo` mode from the object's global transform and in `Camara` mode in front of the camera, at the Canvas distance and no closer than the near plane. Returns `false` if the Canvas, the camera or the transform is missing, the size is empty or the plane is not valid. |
@@ -986,9 +986,9 @@ Game HUD layer shared between the editor's Play mode and the exported runtime: m
 |---|---|
 | `CapaInterfazJuego(Rendering::Backend::IRenderBackend & backend,TextureManager * textureManager)` | Creates the `UIRenderer` on the render backend and assigns it the texture manager. |
 | `~CapaInterfazJuego()` | Unloads all web views of the interfaces. |
-| `void actualizarNativa(ListaDE<GameObject * > * objetos,bool habilitada,bool esEditor,const SimuladorTelefonoGUI * simuladorTelefono,CameraComponent * camaraActiva,GameObject * objetoCamaraActiva,const InputScripts * inputScripts=nullptr)` | Collects the screen Canvases, the 3D Canvases and the active `InterfazGrafica` instances and, if enabled, builds the interface input from ImGui (with the phone simulator or the safe margins) and the touches. Distributes the input from top to bottom among interfaces and Canvases, synchronizes the state of the web layers, and updates the 3D Canvases. |
+| `void actualizarNativa(ListaDE<GameObject * > * objetos,bool habilitada,bool esEditor,const SimuladorTelefonoGUI * simuladorTelefono,CameraComponent * camaraActiva,GameObject * objetoCamaraActiva,const InputScripts * inputScripts=nullptr,SceneRegistry * registro=nullptr)` | Collects the screen Canvases, the 3D Canvases and the active `InterfazGrafica` instances and, if enabled, builds the interface input from ImGui (with the phone simulator or the safe margins) and the touches. Distributes the input from top to bottom among interfaces and Canvases, synchronizes the state of the web layers, and updates the 3D Canvases. With `registro`, the owner of `objetos`, the Canvas come from its `Canvas` view. |
 | `void actualizarCanvas3D(ListaDE<GameObject * > * objetos,const EntradaUI & entrada,Vec2UI raton,float anchoVista,float altoVista,bool capturado,CameraComponent * camaraActiva,GameObject * objetoCamaraActiva)` | Builds and lays out the 3D Canvases with their size and, if the mouse was not captured by another layer, casts a ray from the active camera to deliver the input in local pixels to each hit Canvas in order; the others receive a blocked input. |
-| `void pintarNativa(ListaDE<GameObject * > * objetos,bool habilitada,bool esEditor,const SimuladorTelefonoGUI * simuladorTelefono)` | If enabled, draws in ImGui's foreground list the screen Canvases and the active native layers of each `InterfazGrafica` (resolving the `{{...}}` placeholders with their state), inside the phone simulator's screen or the safe margins. |
+| `void pintarNativa(ListaDE<GameObject * > * objetos,bool habilitada,bool esEditor,const SimuladorTelefonoGUI * simuladorTelefono,SceneRegistry * registro=nullptr)` | If enabled, draws in ImGui's foreground list the screen Canvases and the active native layers of each `InterfazGrafica` (resolving the `{{...}}` placeholders with their state), inside the phone simulator's screen or the safe margins. With `registro`, the owner of `objetos`, the Canvas come from its `Canvas` view. |
 | `void pintarWebHud(ListaDE<GameObject * > * objetos,float deltaTime,bool recibeInput)` | Draws the web HUD of the scene's interfaces and delivers input to them if `recibeInput` is true. |
 | `void pintarVistaPreviaEditor(GameObject * seleccionado,bool modoJuego,float deltaTime,const char * nombreVentana)` | Shows in the editor window the web preview of the selected object's interface; in game mode it does not share the interfaces state. |
 | `bool ratonSobreInterfazNativa() const` | Indicates whether the mouse is over any element of a screen Canvas, a 3D Canvas or an interactive `InterfazGrafica`. |
@@ -1168,7 +1168,7 @@ Already resolved Canvas element: object, rectangle in screen pixels, parent rect
 
 | Function | Description |
 |---|---|
-| `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos)` | Returns the objects with `Canvas` active in the hierarchy that are not inside another Canvas, stably sorted by the Canvas order. |
+| `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos,SceneRegistry * registro=nullptr)` | Returns the objects with `Canvas` active in the hierarchy that are not inside another Canvas, stably sorted by the Canvas order. With `registro` (the owner of `objetos`) it traverses its `Canvas` view. |
 | `void construir(GameObject & canvas,float ancho,float alto,LienzoUI & salida)` | Replaces the widgets in `salida` with those of the Canvas elements resolved for a screen of `ancho` by `alto` pixels; each widget's id is the object's name. |
 | `void sincronizarDesdeSistema(GameObject & canvas,const SistemaUI & sistema)` | Copies back to the Canvas's `DeslizadorUI`, `CasillaUI` and `DesplegableUI` components the values that changed in the `SistemaUI` through interaction. |
 | `float escalaDe(GameObject & canvas,float ancho,float alto)` | Returns the Canvas scale factor for a screen of `ancho` by `alto` pixels, or 1 if the object has no Canvas. |
@@ -1198,7 +1198,7 @@ Already resolved Canvas element: object, rectangle in screen pixels, parent rect
 
 ## Scenes/Registro
 
-Structural registry of the scene. `SceneRegistry` owns all `GameObject` instances, maintains the hierarchy in a linked tree, a linear view rebuilt on demand and indices by id, handle, position and tag, and offers creation, deletion, reparenting and subtree extraction and restoration for undo; it also includes access to the root's scene properties and the initial seeding policy according to the project dimension.
+Structural registry of the scene. `SceneRegistry` owns all `GameObject` instances, maintains the hierarchy in a linked tree, a linear view rebuilt on demand and indices by id, handle, position and tag, and offers creation, deletion, reparenting and subtree extraction and restoration for undo; it also includes access to the root's scene properties and the initial seeding policy according to the project dimension. It also keeps per-component-type views: dense lists of (object, component) pairs in the order of the linear view, which systems traverse to visit only the objects of a type.
 
 ### [`Scenes/Registro/PropiedadesEscenaRaiz.h`](../../FunshiEngineGL/src/Scenes/Registro/PropiedadesEscenaRaiz.h)
 
@@ -1210,20 +1210,29 @@ Structural registry of the scene. `SceneRegistry` owns all `GameObject` instance
 | `PropiedadesEscena * de(GameObject * raiz)` | Returns the `PropiedadesEscena` component of the root object, or `nullptr` if the root is null or does not have it. |
 | `PropiedadesEscena * garantizar(SceneRegistry & escena)` | Ensures the root has `PropiedadesEscena`: if it does not exist, creates an instance that takes the fog from the scene's first visible `Skybox` and adds it to the root. Returns the properties, or `nullptr` if there is no root. |
 
+### [`Scenes/Registro/RecorridoComponentes.h`](../../FunshiEngineGL/src/Scenes/Registro/RecorridoComponentes.h)
+
+#### Free and internal functions
+
+| Function | Description |
+|---|---|
+| `template<typename T,typename F> void recorrerConComponente(ListaDE<GameObject * > * objetos,SceneRegistry * registro,F && visitar)` | Calls `visitar(objeto, componente)` with every object of `objetos` that has a `T` component, in list order, passing the first one in insertion order (the same one `getComponent<T>` returns). If `registro` owns `objetos` (its linear view) it traverses the registry's `T` view and visits only the objects that have the component; otherwise it traverses the list and asks each object. The traversal through the view does not allow `visitar` to modify the scene or the components of the registered objects. |
+
 ### [`Scenes/Registro/SceneRegistry.h`](../../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h)
 
 #### `class SceneRegistry`
 
-Owner of all the `GameObject` instances of a scene: stores them as `std::unique_ptr` and keeps the hierarchy in an `ArbolEnlazado`, a linear preorder view rebuilt only after mutations, and indices by handle, id, tree position and tag. Reuses the ids freed by deletions and exposes only non-owning pointers. Assigns each registered object a dense slot, an index in a vector that holds the object and its `ObjetoHandle`: the slot is freed when the object leaves the scene and taken by the next registered object; since a handle is never repeated, it acts as the slot's generation.
+Owner of all the `GameObject` instances of a scene: stores them as `std::unique_ptr` and keeps the hierarchy in an `ArbolEnlazado`, a linear preorder view rebuilt only after mutations, and indices by handle, id, tree position and tag. Reuses the ids freed by deletions and exposes only non-owning pointers. Assigns each registered object a dense slot, an index in a vector that holds the object and its `ObjetoHandle`: the slot is freed when the object leaves the scene and taken by the next registered object; since a handle is never repeated, it acts as the slot's generation. For each requested component type it keeps a view with the (object, component) pairs of the components of that type or derived ones, in preorder and, within an object, in insertion order; each registered object receives the registry's component change counter, so the views are rebuilt only when the structure changes or a registered object adds, removes or extracts components.
 
 | Function | Description |
 |---|---|
 | `void createDefaultRoot()` | Creates the default root: an `ObjetoEscena` with id 0, without a parent, as the tree root, and registers its indices. |
 | `void refreshTransformOrigins(Position<GameObject * > * parent)` | Recursively traverses the children of `parent` in the tree and sets each object's parent entity. |
-| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | Registers the object in the position and id indices, assigns it a slot (the last freed one or a new one at the end) with its handle, updates the highest id seen and increments the structural revision. If another registered object already uses the id, it records that there are repeated ids (the mark is cleared by `clear` and `replaceRoot`). |
-| `void desregistrarIndicesObjeto(GameObject * obj)` | Removes the object from the position and id indices (the id entry only if it points to it), frees its slot for reuse and increments the structural revision. |
-| `void vaciarIndices()` | Clears the slots, the free-slot list and the indices by handle, position, id and tag. |
+| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | Registers the object in the position and id indices, assigns it a slot (the last freed one or a new one at the end) with its handle, updates the highest id seen and increments the structural revision. If another registered object already uses the id, it records that there are repeated ids (the mark is cleared by `clear` and `replaceRoot`). When registering a new object it hands it the registry's component change counter. |
+| `void desregistrarIndicesObjeto(GameObject * obj)` | Removes the object from the position and id indices (the id entry only if it points to it), frees its slot for reuse and increments the structural revision. The object stops reporting its component changes to the registry. |
+| `void vaciarIndices()` | Clears the slots, the free-slot list and the indices by handle, position, id and tag. Before that, it removes the component change counter from every registered object. |
 | `void asegurarIndiceEtiquetas() const` | Rebuilds the object-by-tag index if the structural revision or the global tag revision of `GameObject` changed, traversing the linear view if it is up to date or, otherwise, the owned objects. |
+| `template<typename T> static bool esComponenteDe(const Component * componente)` | Filter of the `T` view: tells whether the component is a `T` or derives from `T` (`dynamic_cast`). |
 | `SceneRegistry()` | Constructor: creates the default root. |
 | `~SceneRegistry()` | Empties the linear view, deletes the tree, clears the indices and destroys all owned objects. |
 | `ArbolEnlazado<GameObject * > * getEntitysTree()` | Returns a non-owning pointer to the hierarchy tree. |
@@ -1251,6 +1260,9 @@ Owner of all the `GameObject` instances of a scene: stores them as `std::unique_
 | `GameObject * getObjectByID(int id) const` | Returns the object with the given id using the id index and, if it is not there, walking the owned objects; returns `nullptr` if it does not exist. |
 | `bool indicePorIdCoincideConVista() const` | Returns `true` if the linear view is up to date and no id is repeated; then the object returned by `getObjectByID` is the first one in the view with that id, or the root, which the view does not include. |
 | `const std::vector<GameObject * > & obtenerObjetosPorEtiqueta(const std::string & etiqueta) const` | Returns the list of objects with the given tag, rebuilding the tag index only if the structure or any tag changed; returns an empty list if there are no matches. |
+| `template<typename T> const std::vector<ParComponente> & vistaComponentes()` | Brings the linear view up to date and returns the view of type `T`: the (object, component) pairs of every component that is a `T` or derives from `T`, in the order of the linear view (preorder, without the root) and, within an object, in insertion order; an object with several components of the type yields several pairs. The views are rebuilt only if the structure or the components of a registered object changed. The list is valid until the next scene mutation: the same view cannot be requested nor the scene modified while it is being traversed. |
+| `std::uint64_t revisionComponentes() const` | Returns the counter of component additions, removals and extractions in the registered objects. |
+| `std::uint64_t reconstruccionesVistasComponentes() const` | Returns how many per-type view build passes the registry has made. |
 | `std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject * object)` | Disconnects the object and its subtree from the tree, removes them from the indices, frees their ids and returns their `std::unique_ptr` in preorder (parent before children). Returns an empty vector if the object is null, is the root or is not registered. The extracted objects keep their handle and their slots become free. |
 | `GameObject * restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,GameObject * parent)` | Reinserts objects extracted with `takeSubtree` under `parent` (or the root), preserving the parent-child relationships internal to the batch and reassigning ids that are already in use. Returns the first restored object, or `nullptr` if the batch is empty or the parent is not registered. Each restored object keeps its handle and takes a free slot or a new one. |
 
@@ -1270,6 +1282,35 @@ Initial position (`x`, `y`, `z`) of the main camera seeded in a new scene.
 |---|---|
 | `inline bool sembrarGrilla(DimensionProyecto dimension)` | Indicates whether a new scene must include the grid: only in `DimensionProyecto::TresD` projects. |
 | `inline PosicionInicial posicionCamaraInicial(DimensionProyecto dimension)` | Returns the initial position of the camera: (0, 0, 40) in 2D projects and (0, 8, 40) in 3D projects. |
+
+### [`Scenes/Registro/VistasComponentes.h`](../../FunshiEngineGL/src/Scenes/Registro/VistasComponentes.h)
+
+#### `struct ParComponente`
+
+A scene component together with the object that carries it.
+
+#### `class VistasComponentes`
+
+Per-component-type views of a scene, owned by `SceneRegistry`. For each requested type it keeps a dense list of `ParComponente` with the components of that type or derived ones, in the order of the linear view and, within an object, in insertion order. The views remember the scene revision they were built with: with another revision all known views are rebuilt in a single pass over the objects, and a type requested for the first time with no scene changes builds only its own view. Each view lives in its own block, so requesting a new type does not move the lists of the others.
+
+| Function | Description |
+|---|---|
+| `const std::vector<ParComponente> & obtener(const std::type_info & tipo,Filtro filtro,ListaDE<GameObject * > & objetos,Revision revision)` | Returns the view of `tipo` built over `objetos` (the linear view already up to date), creating it the first time. If `revision` differs from the stored one, it clears and rebuilds all views in one pass; otherwise, if the type is new, it builds only its view. The list is valid until the next call that rebuilds it. |
+| `std::uint64_t reconstrucciones() const` | Returns the number of build passes made since the object was created. |
+| `const TipoConcreto & clasificar(const Component & componente)` | Returns the views the component's concrete type belongs to, testing each view's filter only once per concrete type (including the views added later). |
+| `template<typename F> void recorrer(ListaDE<GameObject * > & objetos,F && f)` | Walks the components of each object of `objetos` in order and calls `f` with the object, the component and its classified concrete type. |
+
+#### `struct VistasComponentes::Revision`
+
+Scene revision a view is built with: the registry's structural one (additions, removals and reparenting) and the component one of the registered objects; two revisions are equal if both match.
+
+#### `struct VistasComponentes::Vista`
+
+View of a type: the `type_info` of the requested type, its filter and the list of pairs.
+
+#### `struct VistasComponentes::TipoConcreto`
+
+Concrete component type already seen: its `type_info`, the indices of the views it belongs to and how many views (the first ones) have already been tested with it.
 
 ## Scenes/Serializacion
 

@@ -28,9 +28,9 @@
 | `bool restaurarSnapshotSimulacionValidado()` | スナップショットを再検証せずに、ゲームインターフェース、canvas ツール、レンダラーのキャッシュをクリアしたうえでシミュレーションのスナップショットからシーンをロードし、保存されたアクティブカメラでシーンを準備し、ツリーの選択と開いているノードを保持する。スクリプトを停止する前にスナップショットを検証するリセットが使用する。シリアライザーがない場合は `false` を返す。 |
 | `void eliminarSnapshotSimulacion()` | メモリ上のシミュレーションのスナップショットがあれば解放する。 |
 | `void conectarEscenasScript()` | 利用可能なシーンを設定し、シーンサービス（名前またはインデックスによる切り替え要求、再読み込み、現在のシーンの照会、シーン間でのオブジェクトの持ち越しや保持）をスクリプトに公開する。また、ネットワークサーバーがシーンの切り替えを要求できるようにする。 |
-| `void inicializarSimulacionEscena(bool porCambioEscena)` | プレイ開始時またはシーン変更後にシミュレーションを準備する。プレイ開始時には元に戻すマークと変更状態を保存し、シーンカタログを開始してスナップショットを作成する（エディター内のみ）。その後、剛体をそのオブジェクトと同期し、オーディオを開始し、スクリプトサービスを注入して、スクリプトの読み込みをキューに入れる。 |
-| `void ejecutarInicioScriptsEscena()` | アクティブなオブジェクトの各スクリプトで `iniciarSiNecesario` を呼び出す。走査中の追加と削除に耐えられるよう、各オブジェクトをハンドルで解決する。 |
-| `void sincronizarScriptsActivosEscena()` | すべてのオブジェクト（アクティブかどうかを問わない）の各スクリプトで `sincronizarEstadoActivo` を呼び出し、状態に応じて `onEnable` と `onDisable` を発行する。各オブジェクトは handle で解決する。 |
+| `void inicializarSimulacionEscena(bool porCambioEscena)` | プレイ開始時またはシーン変更後にシミュレーションを準備する。プレイ開始時には元に戻すマークと変更状態を保存し、シーンカタログを開始してスナップショットを作成する（エディター内のみ）。その後、剛体をそのオブジェクトと同期し、オーディオを開始し、スクリプトサービスを注入して、スクリプトの読み込みをキューに入れる。剛体はレジストリの `RigidBody` のビューから取り出す。 |
+| `void ejecutarInicioScriptsEscena()` | アクティブなオブジェクトの各スクリプトで `iniciarSiNecesario` を呼び出す。走査中の追加と削除に耐えられるよう、各オブジェクトをハンドルで解決する。オブジェクトはレジストリの `Script` のビューから取り出し、スクリプトを呼ぶ前にその handle をコピーする。 |
+| `void sincronizarScriptsActivosEscena()` | すべてのオブジェクト（アクティブかどうかを問わない）の各スクリプトで `sincronizarEstadoActivo` を呼び出し、状態に応じて `onEnable` と `onDisable` を発行する。各オブジェクトは handle で解決する。オブジェクトはレジストリの `Script` のビューから取り出し、スクリプトを呼ぶ前にその handle をコピーする。 |
 | `void aplicarCambioEscenaPendiente()` | スクリプトが要求したシーンの変更を適用する。破棄を通知し、永続するサブツリーや持ち越すサブツリーを取り出し、離れるシーンのスクリプトを停止し、遷移先を読み込み（初期シーンの場合はスナップショットから）、一意の永続オブジェクトの重複を削除し、移したサブツリーを復元し、新しいシーンをそのスクリプトとともに開始する。 |
 | `void avisarEscenaCargadaSiCorresponde()` | 読み込み通知がマークされており、コンパイルすべきものが残っていなければ、スクリプトに通知とシーン読み込み完了のイベントを発行し、読み込み中に保留されていたネットワークメッセージを解放する。 |
 | `bool cargarEscenaJuego(const CatalogoEscenasJuego::Escena & escena)` | カタログのシーンをそのファイルと asset マニフェストから読み込み、アクティブなカメラで準備し、未使用のメッシュとテクスチャを解放する。シリアライザがない場合、またはシーンのファイルが存在しない場合は `false` を返す。 |
@@ -80,7 +80,7 @@
 | `void pintarVentanaGit()` | バージョン管理ウィンドウを描画する。シミュレーション実行中はロックされる。 |
 | `void solicitarMenuContextualViewport(float x,float y)` | 指定された位置で viewport のコンテキストメニューを開くよう要求する。ゲームモードでは無視される。 |
 | `void update(float deltaTime)` | 1 フレーム進める。音楽、外部変更の追跡、ネイティブインターフェース、パーティクルを処理し、リセットおよび play への出入りの遷移（スナップショットの復元を含む）を管理する。一時停止もアクティブなギズモもない play 中は、物理を進め、接触と衝突を通知し、タスクを処理し、オブジェクトを更新し、スクリプトが要求した追加、削除、シーン切り替えを適用する。 |
-| `void emitirParticulas(float deltaTime)` | アクティブな各 `EmisorParticulas` に、そのグローバルな位置と回転から放出させる。設定されていれば、前フレームのカメラからの距離に応じて放出を減らす。`deltaTime` が正でない場合は何もしない。 |
+| `void emitirParticulas(float deltaTime)` | アクティブな各 `EmisorParticulas` に、そのグローバルな位置と回転から放出させる。設定されていれば、前フレームのカメラからの距離に応じて放出を減らす。`deltaTime` が正でない場合は何もしない。レジストリの `EmisorParticulas` のビューを走査する。 |
 | `void registrarTeclaScript(int key,int action)` | スクリプト入力とゲームインターフェースにキーボードのイベントを登録する。 |
 | `void registrarMouseScript(double x,double y)` | スクリプト入力にマウスの移動を登録する。 |
 | `void registrarBotonMouseScript(int button,int action)` | スクリプト入力にマウスボタンのイベントを登録する。 |
@@ -404,8 +404,8 @@
 | `bool aplicarBytesComponente(GameObject * object,Component * target,const std::vector<char> & bytes)` | コンポーネントのクリップボードのバイナリスナップショットをオブジェクトの既存のコンポーネントに適用する。その前に `RigidBody` を物理ワールドから取り外し、その後、型に応じて物理、コライダー、transform、タイルマップを同期する。適用に成功した場合は `true` を返す。 |
 | `void registerSceneRigidBodies()` | ルートを含むシーン内のすべてのオブジェクトを走査し、`RigidBody` を持つものについてボディを再構築して物理ワールドに登録する。シーンのロード後に使用する。 |
 | `void refreshRigidBody(GameObject * object)` | オブジェクトの物理ボディを再構築する。キャッシュされた衝突形状を無効化し、該当する場合は 2D の制約を適用し、古いボディをワールドから取り除いて、新しいボディを作成して再度追加する。オブジェクトが `RigidBody` を持たない場合は何もしない。 |
-| `void sincronizarTerrenos(ListaDE<GameObject * > * objetos)` | リスト内の地形のコリジョンを最新にする。領域が変わった場合はボディをワールドに再登録し、全体が変わった場合は再構築する。1 フレームに 1 回呼び出される。 |
-| `void sincronizarTilemaps(ListaDE<GameObject * > * objetos)` | リスト内のオブジェクトのうち、`TilemapCollider` がセル、レイヤー、またはコリジョン形状の変更を報告したものの物理ボディを再構築する。プロセス内に生存中の `TilemapCollider` がなければ、リストを走査せずに戻る。 |
+| `void sincronizarTerrenos(ListaDE<GameObject * > * objetos)` | リスト内の地形のコリジョンを最新にする。領域が変わった場合はボディをワールドに再登録し、全体が変わった場合は再構築する。1 フレームに 1 回呼び出される。自分のシーンの線形ビューを受け取ったときは、レジストリの `TerrenoCollider` のビューを走査する。 |
+| `void sincronizarTilemaps(ListaDE<GameObject * > * objetos)` | リスト内のオブジェクトのうち、`TilemapCollider` がセル、レイヤー、またはコリジョン形状の変更を報告したものの物理ボディを再構築する。プロセス内に生存中の `TilemapCollider` がなければ、リストを走査せずに戻る。自分のシーンの線形ビューを受け取ったときは、レジストリの `TilemapCollider` のビューを走査する。 |
 | `GameObject * getSelectedObject() const` | 選択の主オブジェクトを返す。選択がない場合は `nullptr` を返す。 |
 | `const std::vector<GameObject * > & getSeleccion() const` | 複数選択を順序どおりに返す。主オブジェクトが存在する場合はそれも含む。 |
 | `std::size_t cantidadSeleccion() const` | 選択されたオブジェクトの数を返す。 |
@@ -958,9 +958,9 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | 関数 | 説明 |
 |---|---|
 | `int modoDe(GameObject & canvas)` | オブジェクトの `Canvas` コンポーネントのモードを返す。Canvas がない場合や、保存された値が `Camara` でも `Mundo` でもない場合は `Pantalla` を返す。 |
-| `std::vector<GameObject * > recolectarPantalla(ListaDE<GameObject * > * objetos)` | シーンの `Pantalla` モードのルート Canvas を、`RecolectorCanvas` の描画順で返す。 |
-| `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos)` | シーンのルート Canvas のうち 3D で描画されるもの（`Camara` モードと `Mundo` モード）を、`RecolectorCanvas` の描画順で返す。 |
-| `void recolectarPorModo(ListaDE<GameObject * > * objetos,std::vector<GameObject * > & pantalla,std::vector<GameObject * > & escena)` | `RecolectorCanvas` による収集を一度だけ行い、安定な分割で振り分ける。`pantalla` には `Pantalla` モードの Canvas、`escena` には `Camara` と `Mundo` モードの Canvas が、`recolectarPantalla` と `recolectar` と同じ順で入る。両方のベクターの内容を置き換え、容量は保つ。 |
+| `std::vector<GameObject * > recolectarPantalla(ListaDE<GameObject * > * objetos,SceneRegistry * registro=nullptr)` | シーンの `Pantalla` モードのルート Canvas を、`RecolectorCanvas` の描画順で返す。`registro` (`objetos` の所有者) を渡すとその `Canvas` のビューを走査する。 |
+| `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos,SceneRegistry * registro=nullptr)` | シーンのルート Canvas のうち 3D で描画されるもの（`Camara` モードと `Mundo` モード）を、`RecolectorCanvas` の描画順で返す。`registro` (`objetos` の所有者) を渡すとその `Canvas` のビューを走査する。 |
+| `void recolectarPorModo(ListaDE<GameObject * > * objetos,std::vector<GameObject * > & pantalla,std::vector<GameObject * > & escena,SceneRegistry * registro=nullptr)` | `RecolectorCanvas` による収集を一度だけ行い、安定な分割で振り分ける。`pantalla` には `Pantalla` モードの Canvas、`escena` には `Camara` と `Mundo` モードの Canvas が、`recolectarPantalla` と `recolectar` と同じ順で入る。両方のベクターの内容を置き換え、容量は保つ。`registro` (`objetos` の所有者) を渡すとその `Canvas` のビューを走査する。 |
 | `GameObject * camaraDe(GameObject & canvas,ListaDE<GameObject * > * objetos,GameObject * camaraJuego)` | Canvas で指定されたカメラと名前が一致し、`CameraComponent` を持つオブジェクトを返す。Canvas がカメラを指定していない場合、または見つからない場合は `camaraJuego` を返す。 |
 | `void tamano(GameObject & canvas,float anchoVista,float altoVista,float & ancho,float & alto)` | Canvas の表面のピクセルサイズを計算する。`Mundo` モードでは基準解像度（最小 1）、その他のモードではビューのサイズとなる。 |
 | `bool plano(GameObject & canvas,GameObject * camara,float anchoVista,float altoVista,PlanoCanvas & salida)` | ワールドにおける Canvas の平面を `salida` に計算する。`Mundo` モードではオブジェクトのグローバル変換から、`Camara` モードではカメラの前方、Canvas の距離で、ニアクリップ面より近くならない位置に計算する。Canvas、カメラ、変換のいずれかがない場合、サイズが空の場合、または平面が有効でない場合は `false` を返す。 |
@@ -986,9 +986,9 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 |---|---|
 | `CapaInterfazJuego(Rendering::Backend::IRenderBackend & backend,TextureManager * textureManager)` | レンダーバックエンド上に `UIRenderer` を作成し、テクスチャマネージャを割り当てる。 |
 | `~CapaInterfazJuego()` | インターフェースのすべての Web ビューをアンロードする。 |
-| `void actualizarNativa(ListaDE<GameObject * > * objetos,bool habilitada,bool esEditor,const SimuladorTelefonoGUI * simuladorTelefono,CameraComponent * camaraActiva,GameObject * objetoCamaraActiva,const InputScripts * inputScripts=nullptr)` | スクリーンの Canvas、3D Canvas、アクティブな `InterfazGrafica` を収集し、有効であれば ImGui（電話シミュレータまたはセーフマージン付き）とタッチからインターフェース入力を構築する。入力をインターフェースと Canvas に上から下へ振り分け、Web レイヤーの状態を同期し、3D Canvas を更新する。 |
+| `void actualizarNativa(ListaDE<GameObject * > * objetos,bool habilitada,bool esEditor,const SimuladorTelefonoGUI * simuladorTelefono,CameraComponent * camaraActiva,GameObject * objetoCamaraActiva,const InputScripts * inputScripts=nullptr,SceneRegistry * registro=nullptr)` | スクリーンの Canvas、3D Canvas、アクティブな `InterfazGrafica` を収集し、有効であれば ImGui（電話シミュレータまたはセーフマージン付き）とタッチからインターフェース入力を構築する。入力をインターフェースと Canvas に上から下へ振り分け、Web レイヤーの状態を同期し、3D Canvas を更新する。`registro` (`objetos` の所有者) を渡すと、Canvas はその `Canvas` のビューから取り出される。 |
 | `void actualizarCanvas3D(ListaDE<GameObject * > * objetos,const EntradaUI & entrada,Vec2UI raton,float anchoVista,float altoVista,bool capturado,CameraComponent * camaraActiva,GameObject * objetoCamaraActiva)` | 3D Canvas をサイズとともに構築・配置し、マウスが他のレイヤーにキャプチャされていなければアクティブなカメラからレイを飛ばして、ヒットした各 Canvas に順にローカルピクセル単位の入力を渡す。それ以外の Canvas はブロックされた入力を受け取る。 |
-| `void pintarNativa(ListaDE<GameObject * > * objetos,bool habilitada,bool esEditor,const SimuladorTelefonoGUI * simuladorTelefono)` | 有効な場合、各 `InterfazGrafica` のスクリーン Canvas とアクティブなネイティブレイヤーを（`{{...}}` マーカーをその状態で解決して）、電話シミュレーターの画面内またはセーフマージン内で、ImGui の前景リストに描画する。 |
+| `void pintarNativa(ListaDE<GameObject * > * objetos,bool habilitada,bool esEditor,const SimuladorTelefonoGUI * simuladorTelefono,SceneRegistry * registro=nullptr)` | 有効な場合、各 `InterfazGrafica` のスクリーン Canvas とアクティブなネイティブレイヤーを（`{{...}}` マーカーをその状態で解決して）、電話シミュレーターの画面内またはセーフマージン内で、ImGui の前景リストに描画する。`registro` (`objetos` の所有者) を渡すと、Canvas はその `Canvas` のビューから取り出される。 |
 | `void pintarWebHud(ListaDE<GameObject * > * objetos,float deltaTime,bool recibeInput)` | シーンのインターフェースの Web HUD を描画し、`recibeInput` が真の場合は入力を渡す。 |
 | `void pintarVistaPreviaEditor(GameObject * seleccionado,bool modoJuego,float deltaTime,const char * nombreVentana)` | エディターのウィンドウに、選択されたオブジェクトのインターフェースの Web プレビューを表示する。ゲームモードではインターフェースの状態を共有しない。 |
 | `bool ratonSobreInterfazNativa() const` | マウスがスクリーン Canvas、3D Canvas、またはインタラクティブな `InterfazGrafica` のいずれかの要素の上にあるかどうかを示す。 |
@@ -1168,7 +1168,7 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 
 | 関数 | 説明 |
 |---|---|
-| `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos)` | 階層内でアクティブな `Canvas` を持ち、別の Canvas の中にないオブジェクトを、Canvas の順序で安定ソートして返す。 |
+| `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos,SceneRegistry * registro=nullptr)` | 階層内でアクティブな `Canvas` を持ち、別の Canvas の中にないオブジェクトを、Canvas の順序で安定ソートして返す。`registro` (`objetos` の所有者) を渡すとその `Canvas` のビューを走査する。 |
 | `void construir(GameObject & canvas,float ancho,float alto,LienzoUI & salida)` | `salida` のウィジェットを、`ancho` × `alto` ピクセルの画面に対して解決した Canvas の要素のウィジェットで置き換える。各ウィジェットの id はオブジェクトの名前である。 |
 | `void sincronizarDesdeSistema(GameObject & canvas,const SistemaUI & sistema)` | インタラクションによって `SistemaUI` で変わった値を、Canvas の `DeslizadorUI`、`CasillaUI`、`DesplegableUI` の各コンポーネントへ書き戻す。 |
 | `float escalaDe(GameObject & canvas,float ancho,float alto)` | `ancho` × `alto` ピクセルの画面に対する Canvas のスケール係数を返す。オブジェクトが Canvas を持たない場合は 1 を返す。 |
@@ -1198,7 +1198,7 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 
 ## Scenes/Registro
 
-シーンの構造レジストリ。`SceneRegistry` はすべての `GameObject` を所有し、階層を連結ツリーで、必要に応じて再構築される線形ビューと、id、handle、位置、タグによるインデックスで保持し、作成、削除、親の変更、および元に戻すためのサブツリーの取り出しと復元を提供する。さらに、ルートのシーンプロパティへのアクセスと、プロジェクトの次元に応じた初期配置のポリシーを含む。
+シーンの構造レジストリ。`SceneRegistry` はすべての `GameObject` を所有し、階層を連結ツリーで、必要に応じて再構築される線形ビューと、id、handle、位置、タグによるインデックスで保持し、作成、削除、親の変更、および元に戻すためのサブツリーの取り出しと復元を提供する。さらに、ルートのシーンプロパティへのアクセスと、プロジェクトの次元に応じた初期配置のポリシーを含む。また、コンポーネント型ごとのビューも保持する。線形ビューの順序に並んだ (オブジェクト, コンポーネント) のペアの密なリストで、システムはこれを走査してある型のオブジェクトだけを訪れる。
 
 ### [`Scenes/Registro/PropiedadesEscenaRaiz.h`](../../FunshiEngineGL/src/Scenes/Registro/PropiedadesEscenaRaiz.h)
 
@@ -1210,20 +1210,29 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | `PropiedadesEscena * de(GameObject * raiz)` | ルートオブジェクトの `PropiedadesEscena` コンポーネントを返す。ルートが null の場合やそれを持たない場合は `nullptr` を返す。 |
 | `PropiedadesEscena * garantizar(SceneRegistry & escena)` | ルートが `PropiedadesEscena` を持つことを保証する。存在しない場合は、シーンの最初の表示されている `Skybox` からフォグを取得するインスタンスを作成してルートに追加する。プロパティを返し、ルートがない場合は `nullptr` を返す。 |
 
+### [`Scenes/Registro/RecorridoComponentes.h`](../../FunshiEngineGL/src/Scenes/Registro/RecorridoComponentes.h)
+
+#### フリー関数と内部関数
+
+| 関数 | 説明 |
+|---|---|
+| `template<typename T,typename F> void recorrerConComponente(ListaDE<GameObject * > * objetos,SceneRegistry * registro,F && visitar)` | `objetos` の中で `T` コンポーネントを持つ各オブジェクトについて、リストの順序で `visitar(objeto, componente)` を呼び、挿入順で最初のもの (`getComponent<T>` が返すものと同じ) を渡す。`registro` が `objetos` の所有者 (その線形ビュー) であればレジストリの `T` のビューを走査し、そのコンポーネントを持つオブジェクトだけを訪れる。そうでなければリストを走査して各オブジェクトに問い合わせる。ビューによる走査では、`visitar` がシーンや登録済みオブジェクトのコンポーネントを変更してはならない。 |
+
 ### [`Scenes/Registro/SceneRegistry.h`](../../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h)
 
 #### `class SceneRegistry`
 
-シーンのすべての `GameObject` の所有者。それらを `std::unique_ptr` として保持し、階層を `ArbolEnlazado` で管理し、変更後にのみ再構築される前順の線形ビューと、ハンドル・id・ツリー内の位置・タグによるインデックスを持つ。削除で解放された id を再利用し、所有権のないポインタのみを公開する。登録された各オブジェクトに密なスロット(オブジェクトとその `ObjetoHandle` を保持するベクター内のインデックス)を割り当てる。スロットはオブジェクトがシーンから出ると解放され、次に登録されるオブジェクトが使う。handle は決して再利用されないため、スロットの世代として機能する。
+シーンのすべての `GameObject` の所有者。それらを `std::unique_ptr` として保持し、階層を `ArbolEnlazado` で管理し、変更後にのみ再構築される前順の線形ビューと、ハンドル・id・ツリー内の位置・タグによるインデックスを持つ。削除で解放された id を再利用し、所有権のないポインタのみを公開する。登録された各オブジェクトに密なスロット(オブジェクトとその `ObjetoHandle` を保持するベクター内のインデックス)を割り当てる。スロットはオブジェクトがシーンから出ると解放され、次に登録されるオブジェクトが使う。handle は決して再利用されないため、スロットの世代として機能する。要求されたコンポーネント型ごとに、その型または派生型のコンポーネントの (オブジェクト, コンポーネント) ペアを前順で、オブジェクト内では挿入順で並べたビューを保持する。登録された各オブジェクトはレジストリのコンポーネント変更カウンタを受け取るため、ビューは構造が変わったとき、または登録済みオブジェクトがコンポーネントを追加・削除・取り出したときにだけ再構築される。
 
 | 関数 | 説明 |
 |---|---|
 | `void createDefaultRoot()` | デフォルトのルートを作成する。id 0 で親を持たない `ObjetoEscena` をツリーのルートとし、そのインデックスを登録する。 |
 | `void refreshTransformOrigins(Position<GameObject * > * parent)` | ツリー内の `parent` の子を再帰的に走査し、各オブジェクトにその親エンティティを設定する。 |
-| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | オブジェクトを位置と id のインデックスに登録し、handle とともにスロット(最後に解放されたもの、なければ末尾の新しいもの)を割り当て、確認済みの最大 id を更新し、構造リビジョンを増やす。その id を登録済みの別のオブジェクトがすでに使っている場合は、id の重複があることを記録する（この印は `clear` と `replaceRoot` で消える）。 |
-| `void desregistrarIndicesObjeto(GameObject * obj)` | オブジェクトを位置と id のインデックスから削除し(id のエントリはそれを指している場合のみ)、スロットを再利用のために解放し、構造リビジョンを増やす。 |
-| `void vaciarIndices()` | スロット、空きスロットのリスト、handle・位置・id・タグによるインデックスを空にする。 |
+| `void registrarIndicesObjeto(GameObject * obj,Position<GameObject * > * pos)` | オブジェクトを位置と id のインデックスに登録し、handle とともにスロット(最後に解放されたもの、なければ末尾の新しいもの)を割り当て、確認済みの最大 id を更新し、構造リビジョンを増やす。その id を登録済みの別のオブジェクトがすでに使っている場合は、id の重複があることを記録する（この印は `clear` と `replaceRoot` で消える）。新しいオブジェクトを登録するときは、レジストリのコンポーネント変更カウンタを渡す。 |
+| `void desregistrarIndicesObjeto(GameObject * obj)` | オブジェクトを位置と id のインデックスから削除し(id のエントリはそれを指している場合のみ)、スロットを再利用のために解放し、構造リビジョンを増やす。オブジェクトはコンポーネントの変更をレジストリに通知しなくなる。 |
+| `void vaciarIndices()` | スロット、空きスロットのリスト、handle・位置・id・タグによるインデックスを空にする。その前に、登録済みの各オブジェクトからコンポーネント変更カウンタを外す。 |
 | `void asegurarIndiceEtiquetas() const` | 構造リビジョンまたは `GameObject` のタグのグローバルリビジョンが変わった場合、タグによるオブジェクトのインデックスを再構築する。線形ビューが最新であればそれを走査し、そうでなければ所有するオブジェクトを走査する。 |
+| `template<typename T> static bool esComponenteDe(const Component * componente)` | `T` のビューのフィルタ。コンポーネントが `T` またはその派生型かどうかを返す (`dynamic_cast`)。 |
 | `SceneRegistry()` | コンストラクタ。デフォルトのルートを作成する。 |
 | `~SceneRegistry()` | 線形ビューを空にし、ツリーを削除し、インデックスをクリアし、所有するすべてのオブジェクトを破棄する。 |
 | `ArbolEnlazado<GameObject * > * getEntitysTree()` | 階層ツリーへの非所有ポインターを返す。 |
@@ -1251,6 +1260,9 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | `GameObject * getObjectByID(int id) const` | id によるインデックスを使って指定した id のオブジェクトを返し、見つからなければ所有するオブジェクトを走査する。存在しない場合は `nullptr` を返す。 |
 | `bool indicePorIdCoincideConVista() const` | 線形ビューが最新で、どの id も重複していない場合に `true` を返す。そのとき `getObjectByID` が返すオブジェクトは、その id を持つビュー内の最初のオブジェクトか、ビューに含まれないルートである。 |
 | `const std::vector<GameObject * > & obtenerObjetosPorEtiqueta(const std::string & etiqueta) const` | 指定したタグを持つオブジェクトのリストを返す。構造またはいずれかのタグが変わった場合にのみタグ別のインデックスを再構築する。一致するものがない場合は空のリストを返す。 |
+| `template<typename T> const std::vector<ParComponente> & vistaComponentes()` | 線形ビューを最新にし、型 `T` のビューを返す。`T` またはその派生型である各コンポーネントの (オブジェクト, コンポーネント) ペアを、線形ビューの順序 (前順、ルートなし) で、オブジェクト内では挿入順で並べたもので、その型のコンポーネントを複数持つオブジェクトは複数のペアになる。ビューは構造または登録済みオブジェクトのコンポーネントが変わった場合にだけ再構築される。リストは次のシーン変更まで有効で、走査中に同じビューを要求したりシーンを変更したりしてはならない。 |
+| `std::uint64_t revisionComponentes() const` | 登録済みオブジェクトでのコンポーネントの追加、削除、取り出しのカウンタを返す。 |
+| `std::uint64_t reconstruccionesVistasComponentes() const` | レジストリが行った型別ビューの構築パスの回数を返す。 |
 | `std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject * object)` | オブジェクトとそのサブツリーをツリーから切り離し、インデックスから削除し、その id を解放して、それらの `std::unique_ptr` を先行順（親が子より先）で返す。オブジェクトが null の場合、ルートである場合、または登録されていない場合は空のベクターを返す。取り出されたオブジェクトは handle を保持し、そのスロットは空きになる。 |
 | `GameObject * restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,GameObject * parent)` | `takeSubtree` で取り出したオブジェクトを `parent`（またはルート）の下に再挿入する。バッチ内部の親子関係を保持し、すでに使用中の id は再割り当てする。最初に復元したオブジェクトを返し、バッチが空の場合や親が登録されていない場合は `nullptr` を返す。復元された各オブジェクトは handle を保持し、空きスロットまたは新しいスロットを使う。 |
 
@@ -1270,6 +1282,35 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 |---|---|
 | `inline bool sembrarGrilla(DimensionProyecto dimension)` | 新しいシーンがグリッドを含むべきかを示す。`DimensionProyecto::TresD` のプロジェクトでのみ含める。 |
 | `inline PosicionInicial posicionCamaraInicial(DimensionProyecto dimension)` | カメラの初期位置を返す。2D プロジェクトでは (0, 0, 40)、3D プロジェクトでは (0, 8, 40) である。 |
+
+### [`Scenes/Registro/VistasComponentes.h`](../../FunshiEngineGL/src/Scenes/Registro/VistasComponentes.h)
+
+#### `struct ParComponente`
+
+シーンのコンポーネントと、それを持つオブジェクトの組。
+
+#### `class VistasComponentes`
+
+`SceneRegistry` が所有する、シーンのコンポーネント型ごとのビュー。要求された型ごとに、その型または派生型のコンポーネントの `ParComponente` を線形ビューの順序で、オブジェクト内では挿入順で並べた密なリストを保持する。ビューは構築時のシーンのリビジョンを覚えており、リビジョンが変わると既知のすべてのビューをオブジェクトの 1 回の走査で再構築し、シーンに変更がないまま初めて要求された型は自分のビューだけを構築する。各ビューは個別のブロックに置かれるため、新しい型を要求しても他のビューのリストは移動しない。
+
+| 関数 | 説明 |
+|---|---|
+| `const std::vector<ParComponente> & obtener(const std::type_info & tipo,Filtro filtro,ListaDE<GameObject * > & objetos,Revision revision)` | `objetos` (すでに最新の線形ビュー) の上に構築した `tipo` のビューを返し、初回はそれを作成する。`revision` が保存済みのものと異なれば、すべてのビューを空にして 1 回の走査で再構築する。そうでなく型が新しければ、その型のビューだけを構築する。リストはそれを再構築する次の呼び出しまで有効である。 |
+| `std::uint64_t reconstrucciones() const` | オブジェクトの作成以降に行った構築パスの回数を返す。 |
+| `const TipoConcreto & clasificar(const Component & componente)` | コンポーネントの具象型が属するビューを返す。各ビューのフィルタは具象型ごとに 1 回だけ試す (後から追加されたビューのものも含む)。 |
+| `template<typename F> void recorrer(ListaDE<GameObject * > & objetos,F && f)` | `objetos` の各オブジェクトのコンポーネントを順に走査し、オブジェクト、コンポーネント、分類済みの具象型を渡して `f` を呼ぶ。 |
+
+#### `struct VistasComponentes::Revision`
+
+ビューの構築に使うシーンのリビジョン。レジストリの構造リビジョン (追加、削除、親の変更) と登録済みオブジェクトのコンポーネントのリビジョンからなり、両方が一致すれば等しい。
+
+#### `struct VistasComponentes::Vista`
+
+1 つの型のビュー。要求された型の `type_info`、そのフィルタ、ペアのリストを持つ。
+
+#### `struct VistasComponentes::TipoConcreto`
+
+すでに見た具象コンポーネント型。その `type_info`、属するビューのインデックス、すでに試したビュー (先頭からの数) を持つ。
 
 ## Scenes/Serializacion
 

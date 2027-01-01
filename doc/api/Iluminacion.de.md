@@ -23,6 +23,7 @@ Beleuchtungssubsystem auf der CPU ohne OpenGL-Zustand: durchläuft die Objekte d
 | `void setGlobalAmbient(float r,float g,float b)` | Setzt die Farbe des globalen Umgebungslichts mit Alpha 1. |
 | `const float * getGlobalAmbient() const` | Gibt einen Zeiger auf die vier RGBA-Komponenten des globalen Umgebungslichts zurück. |
 | `void collectLights(ListaDE<GameObject * > * objects,std::vector<LightData> & luces,std::vector<GameObject * > * duenos=nullptr) const` | Leert `luces` und füllt es in der Reihenfolge der Liste mit den Daten jedes in der Hierarchie aktiven Objekts, das `Light` besitzt, ohne Mengenbegrenzung. Wird `duenos` übergeben, wird es parallel mit dem Objekt jedes Lichts gefüllt. |
+| `void collectLights(SceneRegistry & registro,std::vector<LightData> & luces,std::vector<GameObject * > * duenos=nullptr) const` | Wie die Version mit Liste, über die Objekte der Szene der Registry: durchläuft deren `Light`-Ansicht (nur die Objekte mit Licht, in der Reihenfolge der linearen Ansicht) statt aller Objekte. |
 
 ## [`Iluminacion/LightSystem.cpp`](../../FunshiEngineGL/src/Iluminacion/LightSystem.cpp)
 
@@ -32,6 +33,7 @@ Beleuchtungssubsystem auf der CPU ohne OpenGL-Zustand: durchläuft die Objekte d
 |---|---|
 | `void rotarAdelante(float anguloGrados,const float * eje,float out[3])` | Dreht den Vorwärtsvektor (0, 0, -1) um den Winkel in Grad um die gegebene Achse (Rodrigues-Formel) und schreibt das Ergebnis in `out`; ist der Winkel 0 oder die Achse nahezu null, bleibt (0, 0, -1). |
 | `void extraerDatosLuz(Light * light,Transform * transform,LightData & out)` | Füllt ein `LightData` mit Typ, Umgebungs-, Diffus- und Spekularfarbe, Abschwächung und Cutoff-Winkel der Komponente `Light`, der Position des globalen Transforms und, außer bei Punktlichtern, der gedrehten Vorwärtsrichtung; bei gerichteten Lichtern speichert die Position die Richtung. |
+| `void recogerLuces(ListaDE<GameObject * > * objetos,SceneRegistry * registro,std::vector<LightData> & luces,std::vector<GameObject * > * duenos)` | Leert `luces` (und `duenos`) und sammelt die Lichter der aktiven Objekte mit `Light` in der Reihenfolge von `objetos`, über die Lichtansicht, wenn `registro` ihr Besitzer ist; beide Überladungen von `collectLights` verwenden sie. |
 
 ## [`Iluminacion/MatrizLuz.h`](../../FunshiEngineGL/src/Iluminacion/MatrizLuz.h)
 

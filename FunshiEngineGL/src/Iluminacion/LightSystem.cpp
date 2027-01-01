@@ -24,6 +24,7 @@
 #include "../Objetos/Componentes/Escena/Light.h"
 #include "../Objetos/Componentes/Escena/Transform.h"
 #include "../Objetos/GameObject.h"
+#include "../Scenes/Registro/RecorridoComponentes.h"
 
 
 namespace {
@@ -122,23 +123,31 @@ void LightSystem::setGlobalAmbient(float r, float g, float b) {
     globalAmbient_[3] = 1.f;
 }
 
+namespace {
+
+// Recoge las luces de los objetos activos que llevan Light, en el orden de
+// 'objetos' (por la vista de luces si 'registro' es su dueno).
+void recogerLuces(ListaDE<GameObject*>* objetos, SceneRegistry* registro,
+                  std::vector<LightData>& luces, std::vector<GameObject*>* duenos) {
+    luces.clear();
+    if (duenos) duenos->clear();
+    recorrerConComponente<Light>(objetos, registro, [&](GameObject* object, Light* light) {
+        if (!object->estaActivoEnJerarquia()) return;
+        luces.emplace_back();
+        extraerDatosLuz(light, object->getGlobalTransform(), luces.back());
+        if (duenos) duenos->push_back(object);
+    });
+}
+
+} // namespace
+
 void LightSystem::collectLights(ListaDE<GameObject*>* objects,
                                 std::vector<LightData>& luces,
                                 std::vector<GameObject*>* duenos) const {
-    luces.clear();
-    if (duenos) duenos->clear();
-    if (!objects || objects->isEmpty()) return;
+    recogerLuces(objects, nullptr, luces, duenos);
+}
 
-    Position<GameObject*>* pos = objects->first();
-    while (pos && pos->getElement()) {
-        GameObject* object = pos->getElement();
-        if (object->estaActivoEnJerarquia()) {
-            if (Light* light = object->getComponent<Light>()) {
-                luces.emplace_back();
-                extraerDatosLuz(light, object->getGlobalTransform(), luces.back());
-                if (duenos) duenos->push_back(object);
-            }
-        }
-        pos = (pos != objects->last()) ? objects->next(pos) : nullptr;
-    }
+void LightSystem::collectLights(SceneRegistry& registro, std::vector<LightData>& luces,
+                                std::vector<GameObject*>* duenos) const {
+    recogerLuces(registro.getGameObjects(), &registro, luces, duenos);
 }
