@@ -72,7 +72,6 @@
 namespace fs = std::filesystem;
 
 static FILE* g_logSalida = nullptr;
-static int ventanaHeightEjeY, ventanaWidthEjeX;
 
 // Copiado de main.cpp: redirige stdout/stderr a log con timestamp UTC
 static std::string redirigirSalidaALog(char* argv0) {
