@@ -84,5 +84,5 @@ Lokaler Wächter von `Entity::deserializeTransformOrigin`, der beim Verlassen de
 
 | Funktion | Beschreibung |
 |---|---|
-| `void saltarInterfazNativaAnterior(std::ifstream * file)` | Überspringt im Stream den Binärblock einer `UIComponent`-Komponente (Marke, Version, aktiv, z, Größe und Daten), damit das Lesen des Objekts ausgerichtet bleibt; setzt `failbit`, wenn die Marke nicht übereinstimmt oder die Größe 4 MiB übersteigt. |
+| `void saltarInterfazNativaAnterior(std::istream * file)` | Überspringt im Stream den Binärblock einer `UIComponent`-Komponente (Marke, Version, aktiv, z, Größe und Daten), damit das Lesen des Objekts ausgerichtet bleibt; setzt `failbit`, wenn die Marke nicht übereinstimmt oder die Größe 4 MiB übersteigt. |
 | `bool esTransformIdentidad(const Transform * t)` | Gibt `true` zurück, wenn das Transform eine Nulltranslation, einen Rotationswinkel von null und auf allen drei Achsen die Skalierung 1 hat (Toleranz 1e-6). |

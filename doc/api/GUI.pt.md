@@ -2141,7 +2141,7 @@ Linha da hierarquia decidida antes de desenhar: o objeto, a linha de seu pai na 
 
 ### [`GUI/SceneGUI/FilasJerarquia.cpp`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.cpp)
 
-#### `struct Aplanador`
+#### `struct (anônimo)::Aplanador`
 
 Percurso de `aplanarFilasJerarquia`: guarda os nós abertos, o filtro, os objetos com filhos, o objeto que está sendo renomeado e a lista de linhas que é preenchida.
 

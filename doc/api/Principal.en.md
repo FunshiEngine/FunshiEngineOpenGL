@@ -25,7 +25,7 @@ Global engine clock with static state: measures the time between frames, compute
 | Function | Description |
 |---|---|
 | `static void start()` | Initializes the clock, taking the current time as the reference for the last frame and for the FPS measurement, and resets the frame counter and the FPS to zero. |
-| `static void update()` | Advances the clock by one frame: computes `deltaTime` as the time elapsed since the previous frame and, every time at least one second passes, recomputes the FPS as frames divided by the elapsed time. |
+| `static void update()` | Advances the clock one frame with the current time through `RelojCuadros::avanzar`: the delta is the time elapsed since the previous frame and, when the FPS window lasts at least one second, the FPS are recomputed as frames divided by its duration. |
 | `static float getDeltaTime()` | Returns the time of the last frame in seconds, with a minimum of 0.0001 to avoid divisions by zero. |
 | `static float getFPS()` | Returns the FPS computed in the last one-second window. |
 | `static void limitFPS(int targetFPS)` | If `targetFPS` is positive, sleeps the current thread for the time remaining to complete the target frame duration (with half a millisecond of margin) and then calls `update`; with a non-positive `targetFPS` it does nothing. |

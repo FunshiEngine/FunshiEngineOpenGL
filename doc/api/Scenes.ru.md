@@ -1464,7 +1464,7 @@ RAII-страж, который на время своей жизни заста
 | Функция | Описание |
 |---|---|
 | `void recolectarIdsRecursivo(SceneRegistry * scene,Position<GameObject * > * root,std::unordered_set<int> & ids)` | Добавляет в `ids` id объекта `root` и рекурсивно id всех его потомков в дереве сущностей сцены. |
-| `void limpiarBinariosHué limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | Функция `limpiarBinariosHuérfanos`: в каталоге двоичных файлов `Scene` удаляет файлы `ObjectN<id>.db`, id которых нет в текущем дереве сцены, всегда сохраняя `ObjectN0.db`, и сообщает о каждом удалении или ошибке в `stderr`. |
+| `void limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | В каталоге двоичных файлов `Scene` удаляет файлы `ObjectN<id>.db`, id которых нет в текущем дереве сцены, всегда сохраняя `ObjectN0.db`, и сообщает о каждом удалении или ошибке в `stderr`. |
 
 ### [`Scenes/Serializacion/SceneSerializerCarga.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerCarga.cpp)
 

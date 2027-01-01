@@ -84,5 +84,5 @@ Local guard of `Entity::deserializeTransformOrigin` that reports the hierarchy c
 
 | Function | Description |
 |---|---|
-| `void saltarInterfazNativaAnterior(std::ifstream * file)` | Skips in the stream the binary block of a `UIComponent` component (marker, version, active, z, size and data) to keep the object read aligned; sets `failbit` if the marker does not match or the size exceeds 4 MiB. |
+| `void saltarInterfazNativaAnterior(std::istream * file)` | Skips in the stream the binary block of a `UIComponent` component (marker, version, active, z, size and data) to keep the object read aligned; sets `failbit` if the marker does not match or the size exceeds 4 MiB. |
 | `bool esTransformIdentidad(const Transform * t)` | Returns `true` if the transform has a null translation, a null rotation angle and scale 1 on all three axes (tolerance 1e-6). |

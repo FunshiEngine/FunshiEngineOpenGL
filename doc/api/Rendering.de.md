@@ -1984,7 +1984,6 @@ Zwischengespeicherte lokale Box eines Meshes zusammen mit der Vertexanzahl und d
 | Funktion | Beschreibung |
 |---|---|
 | `int cantidadSlots(const std::vector<ProyectorSombra> & proyectores)` | Gibt die auf `kMaxProyectoresSombra` begrenzte Anzahl der Schattenwerfer zurück. |
-| `void nombre(char * destino,std::size_t tam,const char * formato,int indice)` | Schreibt in `destino` den mit dem Index formatierten Namen eines Uniforms. |
 
 ## Rendering/Terreno
 

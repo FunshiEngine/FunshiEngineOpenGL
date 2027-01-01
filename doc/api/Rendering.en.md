@@ -1984,7 +1984,6 @@ Cached local box of a mesh, together with the vertex count and the geometry revi
 | Function | Description |
 |---|---|
 | `int cantidadSlots(const std::vector<ProyectorSombra> & proyectores)` | Returns the number of casters limited to `kMaxProyectoresSombra`. |
-| `void nombre(char * destino,std::size_t tam,const char * formato,int indice)` | Writes into `destino` the name of a uniform formatted with the index. |
 
 ## Rendering/Terreno
 

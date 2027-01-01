@@ -2141,7 +2141,7 @@ Canvas の UI コンポーネントのパネルの基底テンプレート。型
 
 ### [`GUI/SceneGUI/FilasJerarquia.cpp`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.cpp)
 
-#### `struct Aplanador`
+#### `struct (無名)::Aplanador`
 
 `aplanarFilasJerarquia` の走査。開いたノード、フィルター、子を持つオブジェクト、名前変更中のオブジェクト、埋めていく行のリストを保持する。
 

@@ -1464,7 +1464,7 @@ asset ルート以下に存在するファイルをベース名でグループ�
 | 関数 | 説明 |
 |---|---|
 | `void recolectarIdsRecursivo(SceneRegistry * scene,Position<GameObject * > * root,std::unordered_set<int> & ids)` | `root` のオブジェクトの id と、シーンのエンティティツリーにおけるそのすべての子孫の id を再帰的に `ids` に追加する。 |
-| `void limpiarBinariosHué limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | 関数 `limpiarBinariosHuérfanos`。バイナリの `Scene` ディレクトリで、id がシーンの現在のツリーにないファイル `ObjectN<id>.db` を削除する。`ObjectN0.db` は常に保持し、各削除またはエラーを `stderr` に報告する。 |
+| `void limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | バイナリの `Scene` ディレクトリで、id がシーンの現在のツリーにないファイル `ObjectN<id>.db` を削除する。`ObjectN0.db` は常に保持し、各削除またはエラーを `stderr` に報告する。 |
 
 ### [`Scenes/Serializacion/SceneSerializerCarga.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerCarga.cpp)
 

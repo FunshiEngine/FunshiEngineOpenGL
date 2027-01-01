@@ -1984,7 +1984,6 @@ RAII-программа shader: создаётся через `fromSource` с п
 | Функция | Описание |
 |---|---|
 | `int cantidadSlots(const std::vector<ProyectorSombra> & proyectores)` | Возвращает количество источников тени, ограниченное `kMaxProyectoresSombra`. |
-| `void nombre(char * destino,std::size_t tam,const char * formato,int indice)` | Записывает в `destino` имя uniform, отформатированное с индексом. |
 
 ## Rendering/Terreno
 

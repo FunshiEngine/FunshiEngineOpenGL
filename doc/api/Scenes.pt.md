@@ -1464,7 +1464,7 @@ Salva e carrega a árvore de entidades de um `SceneRegistry`: escreve um índice
 | Função | Descrição |
 |---|---|
 | `void recolectarIdsRecursivo(SceneRegistry * scene,Position<GameObject * > * root,std::unordered_set<int> & ids)` | Adiciona a `ids` o id do objeto de `root` e, recursivamente, os de todos os seus descendentes na árvore de entidades da cena. |
-| `void limpiarBinariosHué limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | Função `limpiarBinariosHuérfanos`: no diretório `Scene` de binários apaga os arquivos `ObjectN<id>.db` cujo id não pertence à árvore atual da cena, preservando sempre `ObjectN0.db`, e informa cada exclusão ou erro em `stderr`. |
+| `void limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | No diretório `Scene` de binários apaga os arquivos `ObjectN<id>.db` cujo id não pertence à árvore atual da cena, preservando sempre `ObjectN0.db`, e informa cada exclusão ou erro em `stderr`. |
 
 ### [`Scenes/Serializacion/SceneSerializerCarga.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerCarga.cpp)
 

@@ -84,5 +84,5 @@ Guarda local de `Entity::deserializeTransformOrigin` que, al salir de la funció
 
 | Función | Descripción |
 |---|---|
-| `void saltarInterfazNativaAnterior(std::ifstream * file)` | Salta en el flujo el bloque binario de un componente `UIComponent` (marca, versión, activo, z, tamaño y datos) para mantener alineada la lectura del objeto; activa `failbit` si la marca no coincide o el tamaño supera 4 MiB. |
+| `void saltarInterfazNativaAnterior(std::istream * file)` | Salta en el flujo el bloque binario de un componente `UIComponent` (marca, versión, activo, z, tamaño y datos) para mantener alineada la lectura del objeto; activa `failbit` si la marca no coincide o el tamaño supera 4 MiB. |
 | `bool esTransformIdentidad(const Transform * t)` | Devuelve `true` si el transform tiene traslación nula, ángulo de rotación nulo y escala 1 en los tres ejes (tolerancia 1e-6). |

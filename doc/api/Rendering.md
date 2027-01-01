@@ -1984,7 +1984,6 @@ Caja local en caché de una malla, junto con la cantidad de vértices y la revis
 | Función | Descripción |
 |---|---|
 | `int cantidadSlots(const std::vector<ProyectorSombra> & proyectores)` | Devuelve la cantidad de proyectores limitada a `kMaxProyectoresSombra`. |
-| `void nombre(char * destino,std::size_t tam,const char * formato,int indice)` | Escribe en `destino` el nombre de un uniform formateado con el índice. |
 
 ## Rendering/Terreno
 

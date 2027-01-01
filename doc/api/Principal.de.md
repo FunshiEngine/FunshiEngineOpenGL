@@ -25,7 +25,7 @@ Globale Uhr der Engine mit statischem Zustand: misst die Zeit zwischen Frames, b
 | Funktion | Beschreibung |
 |---|---|
 | `static void start()` | Initialisiert die Uhr, wobei die aktuelle Zeit als Referenz für den letzten Frame und die FPS-Messung dient, und setzt den Framezähler und die FPS auf null. |
-| `static void update()` | Schreitet die Uhr um einen Frame fort: Berechnet `deltaTime` als die seit dem vorherigen Frame vergangene Zeit und berechnet jedes Mal, wenn mindestens eine Sekunde vergeht, die FPS als Frames geteilt durch die vergangene Zeit neu. |
+| `static void update()` | Schaltet die Uhr mit der aktuellen Zeit über `RelojCuadros::avanzar` um einen Frame weiter: Das Delta ist die seit dem vorherigen Frame vergangene Zeit, und wenn das FPS-Fenster mindestens eine Sekunde dauert, werden die FPS als Frames geteilt durch seine Dauer neu berechnet. |
 | `static float getDeltaTime()` | Gibt die Zeit des letzten Frames in Sekunden zurück, mit einem Minimum von 0.0001, um Divisionen durch null zu vermeiden. |
 | `static float getFPS()` | Gibt die im letzten Ein-Sekunden-Fenster berechneten FPS zurück. |
 | `static void limitFPS(int targetFPS)` | Ist `targetFPS` positiv, schläft der aktuelle Thread die verbleibende Zeit bis zum Erreichen der Ziel-Frame-Dauer (mit einer halben Millisekunde Spielraum) und ruft dann `update` auf; bei nicht positivem `targetFPS` geschieht nichts. |
