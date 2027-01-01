@@ -1305,6 +1305,10 @@ Per-component-type views of a scene, owned by `SceneRegistry`. For each requeste
 
 Scene revision a view is built with: the registry's structural one (additions, removals and reparenting) and the component one of the registered objects; two revisions are equal if both match.
 
+| Function | Description |
+|---|---|
+| `bool operator ==(const Revision & otra) const` | Returns `true` if both revisions match in the structural and in the component revision. |
+
 #### `struct VistasComponentes::Vista`
 
 View of a type: the `type_info` of the requested type, its filter and the list of pairs.
@@ -1460,7 +1464,7 @@ Saves and loads the entity tree of a `SceneRegistry`: writes a preorder text ind
 | Function | Description |
 |---|---|
 | `void recolectarIdsRecursivo(SceneRegistry * scene,Position<GameObject * > * root,std::unordered_set<int> & ids)` | Adds to `ids` the id of the object of `root` and, recursively, those of all its descendants in the scene's entity tree. |
-| `void limpiarBinariosHué limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | Function `limpiarBinariosHuérfanos`: in the binaries `Scene` directory it deletes the `ObjectN<id>.db` files whose id is not in the scene's current tree, always keeping `ObjectN0.db`, and reports each deletion or error to `stderr`. |
+| `void limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | In the binaries `Scene` directory it deletes the `ObjectN<id>.db` files whose id is not in the scene's current tree, always keeping `ObjectN0.db`, and reports each deletion or error to `stderr`. |
 
 ### [`Scenes/Serializacion/SceneSerializerCarga.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerCarga.cpp)
 

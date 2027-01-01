@@ -1305,6 +1305,10 @@ Ansichten pro Komponententyp einer Szene, die `SceneRegistry` besitzt. Für jede
 
 Szenenrevision, mit der eine Ansicht aufgebaut wird: die strukturelle der Registry (Hinzufügen, Entfernen und Umhängen) und die der Komponenten der registrierten Objekte; zwei Revisionen sind gleich, wenn beide übereinstimmen.
 
+| Funktion | Beschreibung |
+|---|---|
+| `bool operator ==(const Revision & otra) const` | Gibt `true` zurück, wenn beide Revisionen in der strukturellen und in der Komponentenrevision übereinstimmen. |
+
 #### `struct VistasComponentes::Vista`
 
 Ansicht eines Typs: die `type_info` des angeforderten Typs, sein Filter und die Liste der Paare.
@@ -1460,7 +1464,7 @@ Speichert und lädt den Entitätsbaum einer `SceneRegistry`: schreibt einen Text
 | Funktion | Beschreibung |
 |---|---|
 | `void recolectarIdsRecursivo(SceneRegistry * scene,Position<GameObject * > * root,std::unordered_set<int> & ids)` | Fügt `ids` die id des Objekts von `root` und rekursiv die aller seiner Nachkommen im Entitätsbaum der Szene hinzu. |
-| `void limpiarBinariosHué limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | Funktion `limpiarBinariosHuérfanos`: Löscht im Binärverzeichnis `Scene` die Dateien `ObjectN<id>.db`, deren ID nicht im aktuellen Baum der Szene vorkommt, wobei `ObjectN0.db` stets erhalten bleibt, und meldet jede Löschung oder jeden Fehler auf `stderr`. |
+| `void limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | Löscht im Binärverzeichnis `Scene` die Dateien `ObjectN<id>.db`, deren ID nicht im aktuellen Baum der Szene vorkommt, wobei `ObjectN0.db` stets erhalten bleibt, und meldet jede Löschung oder jeden Fehler auf `stderr`. |
 
 ### [`Scenes/Serializacion/SceneSerializerCarga.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerCarga.cpp)
 

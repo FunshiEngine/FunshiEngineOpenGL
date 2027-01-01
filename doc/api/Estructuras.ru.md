@@ -245,6 +245,10 @@
 | `bool busquedaDePositionPreOrden(TNodo<E> * root,TNodo<E> * e)` | Возвращает `true`, если узел `e` является `root` или его потомком, обходя поддерево в прямом порядке. |
 | `Position<E> * busquedaDeElementoPreOrden(Position<E> * root,E e)` | Рекурсивно ищет в прямом порядке от `root` узел, элемент которого равен `e`, и возвращает его позицию или `nullptr`, если он не встречается. |
 
+### `struct ArbolEnlazado::recorrerDescendientesPreorden::Marco`
+
+Элемент явного стека `recorrerDescendientesPreorden`: родительский узел, список его дочерних узлов и позиция следующего дочернего узла для посещения.
+
 ## [`Estructuras/Trees/Heap/Heap.h`](../../FunshiEngineGL/src/Estructuras/Trees/Heap/Heap.h)
 
 ### `class Heap`

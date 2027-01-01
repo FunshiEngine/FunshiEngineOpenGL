@@ -2141,7 +2141,7 @@ Hierarchy row decided before drawing: the object, the row of its parent in the s
 
 ### [`GUI/SceneGUI/FilasJerarquia.cpp`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.cpp)
 
-#### `struct Aplanador`
+#### `struct (anonymous)::Aplanador`
 
 Traversal of `aplanarFilasJerarquia`: holds the open nodes, the filter, the objects with children, the object being renamed and the row list being filled.
 

@@ -25,7 +25,7 @@
 | 関数 | 説明 |
 |---|---|
 | `static void start()` | 現在時刻を直前のフレームと FPS 測定の基準として時計を初期化し、フレームカウンタと FPS を 0 にする。 |
-| `static void update()` | 時計を 1 フレーム進める。`deltaTime` を前のフレームからの経過時間として計算し、少なくとも 1 秒経過するたびに、フレーム数を経過時間で割って FPS を再計算する。 |
+| `static void update()` | `RelojCuadros::avanzar` を通じて現在時刻で時計を 1 フレーム進める。デルタは前のフレームからの経過時間で、FPS ウィンドウが 1 秒以上続いたら、フレーム数をその長さで割って FPS を再計算する。 |
 | `static float getDeltaTime()` | ゼロ除算を避けるため最小値を 0.0001 として、最後のフレームの時間を秒単位で返す。 |
 | `static float getFPS()` | 直近 1 秒間のウィンドウで計算した FPS を返す。 |
 | `static void limitFPS(int targetFPS)` | `targetFPS` が正の場合、目標とするフレーム時間に達するまでの残り時間（0.5 ミリ秒の余裕を持たせる）だけ現在のスレッドをスリープさせ、その後 `update` を呼び出す。`targetFPS` が正でない場合は何もしない。 |

@@ -72,9 +72,17 @@
 
 ## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
 
+### `struct Entity::deserializeTransformOrigin::AvisoAlSalir`
+
+`Entity::deserializeTransformOrigin` のローカルガード。どの経路で関数を抜けても階層の変更を通知する。
+
+| 関数 | 説明 |
+|---|---|
+| `~AvisoAlSalir()` | `Entity::avisarCambioJerarquia` を呼ぶ。 |
+
 ### フリー関数と内部関数
 
 | 関数 | 説明 |
 |---|---|
-| `void saltarInterfazNativaAnterior(std::ifstream * file)` | オブジェクトの読み取り位置を揃えるため、`UIComponent` コンポーネントのバイナリブロック（マーカー、バージョン、アクティブ、z、サイズ、データ）をストリーム上で読み飛ばす。マーカーが一致しない場合やサイズが 4 MiB を超える場合は `failbit` を立てる。 |
+| `void saltarInterfazNativaAnterior(std::istream * file)` | オブジェクトの読み取り位置を揃えるため、`UIComponent` コンポーネントのバイナリブロック（マーカー、バージョン、アクティブ、z、サイズ、データ）をストリーム上で読み飛ばす。マーカーが一致しない場合やサイズが 4 MiB を超える場合は `failbit` を立てる。 |
 | `bool esTransformIdentidad(const Transform * t)` | transform の平行移動がゼロ、回転角がゼロ、3 軸すべてのスケールが 1（許容誤差 1e-6）である場合は `true` を返す。 |

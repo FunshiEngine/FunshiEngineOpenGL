@@ -245,6 +245,10 @@
 | `bool busquedaDePositionPreOrden(TNodo<E> * root,TNodo<E> * e)` | サブツリーを前順で走査し、ノード `e` が `root` またはその子孫である場合に `true` を返す。 |
 | `Position<E> * busquedaDeElementoPreOrden(Position<E> * root,E e)` | `root` から前順で再帰的に、要素が `e` に等しいノードを探し、その位置を返す。見つからない場合は `nullptr` を返す。 |
 
+### `struct ArbolEnlazado::recorrerDescendientesPreorden::Marco`
+
+`recorrerDescendientesPreorden` の明示的スタックの要素。親ノード、その子のリスト、次に訪れる子の位置を持つ。
+
 ## [`Estructuras/Trees/Heap/Heap.h`](../../FunshiEngineGL/src/Estructuras/Trees/Heap/Heap.h)
 
 ### `class Heap`

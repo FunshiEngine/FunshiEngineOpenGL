@@ -2141,7 +2141,7 @@ ImGui-оверлей, отображающий текущий радиус ор�
 
 ### [`GUI/SceneGUI/FilasJerarquia.cpp`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.cpp)
 
-#### `struct Aplanador`
+#### `struct (анонимное)::Aplanador`
 
 Обход для `aplanarFilasJerarquia`: хранит открытые узлы, фильтр, объекты с детьми, переименовываемый объект и заполняемый список строк.
 

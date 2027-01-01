@@ -151,6 +151,7 @@ Aufgabenbereich pro Toolchain: ihr Zustand, das atomare Abbruch-Flag, der Instal
 
 | Funktion | Beschreibung |
 |---|---|
+| `long pidActualToolchains()` | Gibt die Kennung des aktuellen Prozesses zurück (`_getpid` unter Windows, `getpid` auf den übrigen Systemen). |
 | `std::string buscarEjecutableEnPath(const std::vector<const char * > & nombres)` | Sucht in jedem Verzeichnis der Variable `PATH` die erste Datei mit einem der gegebenen Namen und gibt ihren Pfad zurück oder eine leere Zeichenkette, wenn sie nicht gefunden wird. |
 | `std::string buscarBinarioRecursivo(const fs::path & raiz,const std::vector<const char * > & nombres,int maxProfundidad=3)` | Sucht eine Datei mit einem der Namen in `raiz` oder in ihrem Ordner `bin` und andernfalls rekursiv in ihren Unterordnern bis zu `maxProfundidad` Ebenen; gibt den Pfad oder eine leere Zeichenkette zurück. |
 | `std::string leerTextoArchivo(const fs::path & p)` | Gibt den vollständigen Inhalt einer Textdatei zurück oder eine leere Zeichenkette, wenn sie nicht geöffnet werden kann. |

@@ -151,6 +151,7 @@
 
 | Функция | Описание |
 |---|---|
+| `long pidActualToolchains()` | Возвращает идентификатор текущего процесса (`_getpid` в Windows, `getpid` в остальных системах). |
 | `std::string buscarEjecutableEnPath(const std::vector<const char * > & nombres)` | Ищет в каждом каталоге переменной `PATH` первый файл с одним из заданных имён и возвращает его путь или пустую строку, если не находит. |
 | `std::string buscarBinarioRecursivo(const fs::path & raiz,const std::vector<const char * > & nombres,int maxProfundidad=3)` | Ищет файл с одним из имён в `raiz` или в её папке `bin`, а если не находит — рекурсивно в её подпапках до `maxProfundidad` уровней; возвращает путь или пустую строку. |
 | `std::string leerTextoArchivo(const fs::path & p)` | Возвращает всё содержимое текстового файла или пустую строку, если его не удаётся открыть. |

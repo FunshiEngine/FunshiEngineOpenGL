@@ -2141,7 +2141,7 @@ Vor dem Zeichnen festgelegte Zeile der Hierarchie: das Objekt, die Zeile seines 
 
 ### [`GUI/SceneGUI/FilasJerarquia.cpp`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.cpp)
 
-#### `struct Aplanador`
+#### `struct (anonym)::Aplanador`
 
 Durchlauf von `aplanarFilasJerarquia`: hält die offenen Knoten, den Filter, die Objekte mit Kindern, das umbenannte Objekt und die zu füllende Zeilenliste.
 

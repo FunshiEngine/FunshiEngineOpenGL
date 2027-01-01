@@ -1193,7 +1193,8 @@ classDiagram
         +mover(origen, destino) bool
     }
     class SocketUdp {
-        +abrir(puerto) bool
+        +abrirServidor(puerto, ipRed) bool
+        +abrirCliente() bool
         +enviar(dest, data, len) bool
         +recibir(origen, buf, cap) int
     }
@@ -1236,7 +1237,8 @@ classDiagram
         +celdasVisibles() vector~Celda~
     }
     class GameExporter {
-        +exportar(config) bool
+        +iniciar()
+        +haTerminado() bool
     }
     class ExportadorAndroid {
         <<static>>
@@ -1246,7 +1248,7 @@ classDiagram
     class GestorToolchains {
         <<singleton>>
         +escanearTodo()
-        +instalar(id) bool
+        +iniciarInstalacion(id, actualizar) bool
         +desplegarApkEnDispositivo(...) bool
     }
     class RegistroDiagnosticos {

@@ -151,6 +151,7 @@ Per-toolchain task slot: its state, the atomic cancellation flag, the installati
 
 | Function | Description |
 |---|---|
+| `long pidActualToolchains()` | Returns the current process id (`_getpid` on Windows, `getpid` on other systems). |
 | `std::string buscarEjecutableEnPath(const std::vector<const char * > & nombres)` | Searches each directory of the `PATH` variable for the first file with any of the given names and returns its path, or an empty string if it does not find it. |
 | `std::string buscarBinarioRecursivo(const fs::path & raiz,const std::vector<const char * > & nombres,int maxProfundidad=3)` | Looks for a file with any of the names in `raiz` or in its `bin` folder, and otherwise recursively in its subfolders up to `maxProfundidad` levels; returns the path or an empty string. |
 | `std::string leerTextoArchivo(const fs::path & p)` | Returns the whole content of a text file, or an empty string if it cannot be opened. |

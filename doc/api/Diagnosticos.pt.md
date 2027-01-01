@@ -94,4 +94,5 @@ Resumo do conteúdo do registro: quantidade de erros (incluindo críticos), quan
 |---|---|
 | `std::string fechaUtcAhora()` | Retorna a data e hora UTC atuais no formato ISO 8601 com milissegundos (`AAAA-MM-DDTHH:MM:SS.mmmZ`); retorna uma string vazia se não conseguir converter a hora para UTC. |
 | `json serializar(const EventoDiagnostico & evento)` | Converte um `EventoDiagnostico` em um objeto JSON com as chaves `timestamp`, `level`, `module`, `message`, `project`, `exception` e `stack`. |
+| `std::deque<EventoDiagnostico> aCola(std::vector<EventoDiagnostico> eventos)` | Move os eventos do vetor para uma `std::deque` na mesma ordem e a devolve. |
 | `EventoDiagnostico deserializar(const json & valor)` | Constrói um `EventoDiagnostico` a partir de um objeto JSON com as chaves de `serializar`; as chaves ausentes ficam vazias e um nível desconhecido é interpretado como `Informacion`. |

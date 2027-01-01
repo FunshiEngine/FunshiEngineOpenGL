@@ -1305,6 +1305,10 @@ Vistas por tipo de componente de uma cena, que pertencem a `SceneRegistry`. Para
 
 Revisão da cena com que uma vista é montada: a estrutural do registro (adições, remoções e trocas de pai) e a de componentes dos objetos registrados; duas revisões são iguais se ambas coincidem.
 
+| Função | Descrição |
+|---|---|
+| `bool operator ==(const Revision & otra) const` | Devolve `true` se as duas revisões coincidem na estrutural e na de componentes. |
+
 #### `struct VistasComponentes::Vista`
 
 Vista de um tipo: o `type_info` do tipo pedido, seu filtro e a lista de pares.
@@ -1460,7 +1464,7 @@ Salva e carrega a árvore de entidades de um `SceneRegistry`: escreve um índice
 | Função | Descrição |
 |---|---|
 | `void recolectarIdsRecursivo(SceneRegistry * scene,Position<GameObject * > * root,std::unordered_set<int> & ids)` | Adiciona a `ids` o id do objeto de `root` e, recursivamente, os de todos os seus descendentes na árvore de entidades da cena. |
-| `void limpiarBinariosHué limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | Função `limpiarBinariosHuérfanos`: no diretório `Scene` de binários apaga os arquivos `ObjectN<id>.db` cujo id não pertence à árvore atual da cena, preservando sempre `ObjectN0.db`, e informa cada exclusão ou erro em `stderr`. |
+| `void limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | No diretório `Scene` de binários apaga os arquivos `ObjectN<id>.db` cujo id não pertence à árvore atual da cena, preservando sempre `ObjectN0.db`, e informa cada exclusão ou erro em `stderr`. |
 
 ### [`Scenes/Serializacion/SceneSerializerCarga.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerCarga.cpp)
 

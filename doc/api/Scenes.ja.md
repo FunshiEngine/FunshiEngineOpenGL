@@ -1305,6 +1305,10 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 
 ビューの構築に使うシーンのリビジョン。レジストリの構造リビジョン (追加、削除、親の変更) と登録済みオブジェクトのコンポーネントのリビジョンからなり、両方が一致すれば等しい。
 
+| 関数 | 説明 |
+|---|---|
+| `bool operator ==(const Revision & otra) const` | 2 つのリビジョンが構造リビジョンとコンポーネントのリビジョンの両方で一致すれば `true` を返す。 |
+
 #### `struct VistasComponentes::Vista`
 
 1 つの型のビュー。要求された型の `type_info`、そのフィルタ、ペアのリストを持つ。
@@ -1460,7 +1464,7 @@ asset ルート以下に存在するファイルをベース名でグループ�
 | 関数 | 説明 |
 |---|---|
 | `void recolectarIdsRecursivo(SceneRegistry * scene,Position<GameObject * > * root,std::unordered_set<int> & ids)` | `root` のオブジェクトの id と、シーンのエンティティツリーにおけるそのすべての子孫の id を再帰的に `ids` に追加する。 |
-| `void limpiarBinariosHué limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | 関数 `limpiarBinariosHuérfanos`。バイナリの `Scene` ディレクトリで、id がシーンの現在のツリーにないファイル `ObjectN<id>.db` を削除する。`ObjectN0.db` は常に保持し、各削除またはエラーを `stderr` に報告する。 |
+| `void limpiarBinariosHuérfanos(SceneRegistry * scene,const std::string & filename)` | バイナリの `Scene` ディレクトリで、id がシーンの現在のツリーにないファイル `ObjectN<id>.db` を削除する。`ObjectN0.db` は常に保持し、各削除またはエラーを `stderr` に報告する。 |
 
 ### [`Scenes/Serializacion/SceneSerializerCarga.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerCarga.cpp)
 

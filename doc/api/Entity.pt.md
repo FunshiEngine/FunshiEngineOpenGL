@@ -72,9 +72,17 @@ Entrada do índice por tipo de `getComponent`: o endereço do `std::type_info` d
 
 ## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
 
+### `struct Entity::deserializeTransformOrigin::AvisoAlSalir`
+
+Guarda local de `Entity::deserializeTransformOrigin` que, ao sair da função por qualquer caminho, avisa da mudança de hierarquia.
+
+| Função | Descrição |
+|---|---|
+| `~AvisoAlSalir()` | Chama `Entity::avisarCambioJerarquia`. |
+
 ### Funções livres e internas
 
 | Função | Descrição |
 |---|---|
-| `void saltarInterfazNativaAnterior(std::ifstream * file)` | Pula no fluxo o bloco binário de um componente `UIComponent` (marca, versão, ativo, z, tamanho e dados) para manter alinhada a leitura do objeto; ativa `failbit` se a marca não coincidir ou se o tamanho ultrapassar 4 MiB. |
+| `void saltarInterfazNativaAnterior(std::istream * file)` | Pula no fluxo o bloco binário de um componente `UIComponent` (marca, versão, ativo, z, tamanho e dados) para manter alinhada a leitura do objeto; ativa `failbit` se a marca não coincidir ou se o tamanho ultrapassar 4 MiB. |
 | `bool esTransformIdentidad(const Transform * t)` | Retorna `true` se o transform tiver translação nula, ângulo de rotação nulo e escala 1 nos três eixos (tolerância 1e-6). |

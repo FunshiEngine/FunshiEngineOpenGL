@@ -151,6 +151,7 @@
 
 | 関数 | 説明 |
 |---|---|
+| `long pidActualToolchains()` | 現在のプロセス ID を返す(Windows では `_getpid`、それ以外のシステムでは `getpid`)。 |
 | `std::string buscarEjecutableEnPath(const std::vector<const char * > & nombres)` | 変数 `PATH` の各ディレクトリで、指定されたいずれかの名前を持つ最初のファイルを探し、そのパスを返す。見つからない場合は空文字列を返す。 |
 | `std::string buscarBinarioRecursivo(const fs::path & raiz,const std::vector<const char * > & nombres,int maxProfundidad=3)` | `raiz` またはその `bin` フォルダでいずれかの名前のファイルを探し、なければサブフォルダを最大 `maxProfundidad` レベルまで再帰的に探す。パスを返すか空文字列を返す。 |
 | `std::string leerTextoArchivo(const fs::path & p)` | テキストファイルの内容全体を返す。開けない場合は空文字列を返す。 |

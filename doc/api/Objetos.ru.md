@@ -528,6 +528,7 @@
 | Функция | Описание |
 |---|---|
 | `FormasTilemap recolectarFormas(const Tilemap & tilemap)` | Обходит слои тайлмапа с коллизией, применяя их позицию, поворот и масштаб, и возвращает боксы (объединяя в участки смежные тайлы с полным боксом в каждой строке и добавляя прямоугольники) и многоугольники тайлов. Возвращает пустой набор, если тайлсет недопустим. |
+| `void armarLineasFormas(const Tilemap & tilemap,const float trazo[4],LineBuilder & builder)` | Очищает `builder` и добавляет в него цветом `trazo` рёбра форм столкновений тайлмапа в его локальном пространстве: каждый ящик — как призму из 12 рёбер, повёрнутую по Z, а каждый многоугольник — выдавленным по Z, с верхними, нижними и вертикальными рёбрами. |
 
 ### [`Objetos/Componentes/Colliders/TiposShapeBullet.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TiposShapeBullet.h)
 
@@ -947,6 +948,14 @@
 |---|---|
 | `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | Записывает в `outMatrix` матрицу «перенос на поворот вокруг оси на угол (если ось не почти нулевая) на масштаб» `Transform` в порядке столбцов из 16 float. |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | Раскладывает матрицу на перенос, вращение ось-угол и масштаб и записывает их в `Transform`. Ничего не изменяет, если матрица или результат содержат неконечные значения; если у какого-либо столбца масштаб почти нулевой, задаёт перенос, нулевое вращение и этот масштаб равным 0. |
+
+### [`Objetos/Componentes/Escena/Transform.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.cpp)
+
+#### Свободные и внутренние функции
+
+| Функция | Описание |
+|---|---|
+| `bool difieren(const float * a,const float * b,std::size_t n)` | Возвращает `true`, если `n` чисел float в `a` и `b` различаются хотя бы одним битом (сравнение через `memcmp`). |
 
 ## Objetos/Componentes/Interfaz
 

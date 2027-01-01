@@ -528,6 +528,7 @@ Conjunto de formas coletadas de um tilemap: as caixas (`Tramo`) e os polígonos 
 | Função | Descrição |
 |---|---|
 | `FormasTilemap recolectarFormas(const Tilemap & tilemap)` | Percorre as camadas com colisão do tilemap aplicando sua posição, rotação e escala, e retorna as caixas (mesclando em trechos os tiles de caixa completa contíguos de cada linha e adicionando os retângulos) e os polígonos dos tiles. Retorna um conjunto vazio se o tileset não for válido. |
+| `void armarLineasFormas(const Tilemap & tilemap,const float trazo[4],LineBuilder & builder)` | Esvazia `builder` e adiciona, com a cor `trazo`, as arestas das formas de colisão do tilemap em seu espaço local: cada caixa como prisma de 12 arestas rotacionado em Z e cada polígono extrudado em Z com suas arestas superiores, inferiores e verticais. |
 
 ### [`Objetos/Componentes/Colliders/TiposShapeBullet.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TiposShapeBullet.h)
 
@@ -947,6 +948,14 @@ Componente de transformação local de um objeto: translação, rotação como �
 |---|---|
 | `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | Escreve em `outMatrix` a matriz translação vezes rotação eixo-ângulo (se o eixo não for quase nulo) vezes escala do `Transform`, em ordem de colunas de 16 floats. |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | Decompõe a matriz em translação, rotação eixo-ângulo e escala e as escreve no `Transform`. Não modifica nada se a matriz ou o resultado tiverem valores não finitos; se uma coluna tiver escala quase nula, define translação, rotação nula e essa escala em 0. |
+
+### [`Objetos/Componentes/Escena/Transform.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.cpp)
+
+#### Funções livres e internas
+
+| Função | Descrição |
+|---|---|
+| `bool difieren(const float * a,const float * b,std::size_t n)` | Devolve `true` se os `n` floats de `a` e `b` diferem em algum bit (comparação com `memcmp`). |
 
 ## Objetos/Componentes/Interfaz
 

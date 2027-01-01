@@ -818,6 +818,17 @@ Template wrapper for a function of the script tables: its `llamar` invokes it on
 
 ### [`Behaviour/ScriptGameObjectServicios.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServicios.cpp)
 
+#### `struct MotorScript::procesarPeticionesObjetos::LoteAltas`
+
+Local guard of `MotorScript::procesarPeticionesObjetos` that keeps the scene registry in batch loading while object additions are applied, so the flat view is rebuilt only once when the batch closes.
+
+| Function | Description |
+|---|---|
+| `explicit LoteAltas(SceneRegistry * e)` | Stores the registry and starts batch loading on it (`iniciarCargaLote`). |
+| `~LoteAltas()` | Closes the registry batch loading (`finalizarCargaLote`). |
+| `LoteAltas(const LoteAltas &) = delete` | Deleted copy constructor: `LoteAltas` cannot be copied. |
+| `LoteAltas & operator =(const LoteAltas &) = delete` | Deleted copy assignment operator: `LoteAltas` cannot be copied. |
+
 #### Free and internal functions
 
 | Function | Description |

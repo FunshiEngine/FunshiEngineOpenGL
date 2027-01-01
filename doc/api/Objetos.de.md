@@ -528,6 +528,7 @@ Satz von aus einer Tilemap gesammelten Formen: die Boxen (`Tramo`) und die Polyg
 | Funktion | Beschreibung |
 |---|---|
 | `FormasTilemap recolectarFormas(const Tilemap & tilemap)` | Durchläuft die Ebenen der Tilemap mit Kollision unter Anwendung ihrer Position, Rotation und Skalierung und gibt die Boxen (wobei zusammenhängende Tiles mit vollständiger Box jeder Zeile zu Abschnitten zusammengefasst und die Rechtecke hinzugefügt werden) und die Polygone der Tiles zurück. Gibt eine leere Menge zurück, wenn das Tileset ungültig ist. |
+| `void armarLineasFormas(const Tilemap & tilemap,const float trazo[4],LineBuilder & builder)` | Leert `builder` und fügt ihm mit der Farbe `trazo` die Kanten der Kollisionsformen des Tilemaps in seinem lokalen Raum hinzu: jede Box als um Z gedrehtes Prisma mit 12 Kanten und jedes in Z extrudierte Polygon mit seinen oberen, unteren und senkrechten Kanten. |
 
 ### [`Objetos/Componentes/Colliders/TiposShapeBullet.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TiposShapeBullet.h)
 
@@ -947,6 +948,14 @@ Komponente der lokalen Transformation eines Objekts: Translation, Rotation als W
 |---|---|
 | `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | Schreibt in `outMatrix` die Matrix aus Translation mal Achse-Winkel-Rotation (sofern die Achse nicht nahezu null ist) mal Skalierung des `Transform` in Spaltenreihenfolge mit 16 floats. |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | Zerlegt die Matrix in Translation, Achse-Winkel-Rotation und Skalierung und schreibt sie in das `Transform`. Ändert nichts, wenn die Matrix oder das Ergebnis nicht endliche Werte enthält; hat eine Spalte eine nahezu null betragende Skalierung, werden die Translation, eine Nullrotation und diese Skalierung auf 0 gesetzt. |
+
+### [`Objetos/Componentes/Escena/Transform.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.cpp)
+
+#### Freie und interne Funktionen
+
+| Funktion | Beschreibung |
+|---|---|
+| `bool difieren(const float * a,const float * b,std::size_t n)` | Gibt `true` zurück, wenn sich die `n` Floats von `a` und `b` in irgendeinem Bit unterscheiden (Vergleich mit `memcmp`). |
 
 ## Objetos/Componentes/Interfaz
 

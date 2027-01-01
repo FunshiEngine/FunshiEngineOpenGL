@@ -1984,7 +1984,6 @@ GPU 上のシャドウマップ。深度ターゲットのハンドル、その�
 | 関数 | 説明 |
 |---|---|
 | `int cantidadSlots(const std::vector<ProyectorSombra> & proyectores)` | `kMaxProyectoresSombra` に制限した投影器の数を返す。 |
-| `void nombre(char * destino,std::size_t tam,const char * formato,int indice)` | インデックスで書式化した uniform の名前を `destino` に書き込む。 |
 
 ## Rendering/Terreno
 

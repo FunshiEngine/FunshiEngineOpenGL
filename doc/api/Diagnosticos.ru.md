@@ -94,4 +94,5 @@
 |---|---|
 | `std::string fechaUtcAhora()` | Возвращает текущие дату и время UTC в формате ISO 8601 с миллисекундами (`AAAA-MM-DDTHH:MM:SS.mmmZ`); возвращает пустую строку, если не удаётся преобразовать время в UTC. |
 | `json serializar(const EventoDiagnostico & evento)` | Преобразует `EventoDiagnostico` в JSON-объект с ключами `timestamp`, `level`, `module`, `message`, `project`, `exception` и `stack`. |
+| `std::deque<EventoDiagnostico> aCola(std::vector<EventoDiagnostico> eventos)` | Перемещает события из вектора в `std::deque` в том же порядке и возвращает её. |
 | `EventoDiagnostico deserializar(const json & valor)` | Строит `EventoDiagnostico` из объекта JSON с ключами `serializar`; отсутствующие ключи остаются пустыми, а неизвестный уровень интерпретируется как `Informacion`. |

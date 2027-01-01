@@ -245,6 +245,10 @@ Verketteter allgemeiner Baum auf `TNodo<E>`-Knoten, der `Tree<E>` implementiert;
 | `bool busquedaDePositionPreOrden(TNodo<E> * root,TNodo<E> * e)` | Gibt `true` zurück, wenn der Knoten `e` `root` oder ein Nachkomme davon ist, wobei der Teilbaum in Preorder durchlaufen wird. |
 | `Position<E> * busquedaDeElementoPreOrden(Position<E> * root,E e)` | Sucht rekursiv in Preorder ab `root` den Knoten, dessen Element gleich `e` ist, und gibt seine Position zurück oder `nullptr`, wenn er nicht vorkommt. |
 
+### `struct ArbolEnlazado::recorrerDescendientesPreorden::Marco`
+
+Eintrag des expliziten Stapels von `recorrerDescendientesPreorden`: der Elternknoten, seine Liste der Kinder und die Position des nächsten zu besuchenden Kindes.
+
 ## [`Estructuras/Trees/Heap/Heap.h`](../../FunshiEngineGL/src/Estructuras/Trees/Heap/Heap.h)
 
 ### `class Heap`

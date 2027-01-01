@@ -25,7 +25,7 @@ Reloj global del motor con estado estático: mide el tiempo entre frames, calcul
 | Función | Descripción |
 |---|---|
 | `static void start()` | Inicializa el reloj tomando el tiempo actual como referencia del último frame y de la medición de FPS, y pone a cero el contador de frames y los FPS. |
-| `static void update()` | Avanza el reloj un frame: calcula `deltaTime` como el tiempo transcurrido desde el frame anterior y, cada vez que pasa al menos un segundo, recalcula los FPS como frames divididos por el tiempo transcurrido. |
+| `static void update()` | Avanza el reloj un frame con el tiempo actual mediante `RelojCuadros::avanzar`: el delta es el tiempo transcurrido desde el frame anterior y, cuando la ventana de FPS dura al menos un segundo, recalcula los FPS como frames divididos por su duración. |
 | `static float getDeltaTime()` | Devuelve el tiempo del último frame en segundos, con un mínimo de 0.0001 para evitar divisiones por cero. |
 | `static float getFPS()` | Devuelve los FPS calculados en la última ventana de un segundo. |
 | `static void limitFPS(int targetFPS)` | Si `targetFPS` es positivo, duerme el hilo actual el tiempo que falta para completar la duración de frame objetivo (con medio milisegundo de margen) y luego llama a `update`; con `targetFPS` no positivo no hace nada. |
