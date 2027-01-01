@@ -165,15 +165,15 @@ void transformGlobalDelCollider() {
     CHECK(mismosBits(trasAbuelo, esperado) && !mismosBits(trasAbuelo, trasDueno),
           "un cambio en un ancestro del dueno se refleja en la consulta siguiente");
 
-    // Escritura directa por los arreglos publicos (gizmo, scripts).
-    col->getTransform()->getTranslatef()[0] = -4.0f;
-    Transform trasArreglo = col->getGlobalTransform();
+    // Escritura de un solo eje por el setter (gizmo, scripts).
+    col->getTransform()->setTranslatef(-4.0f, 2.0f, 0.25f);
+    Transform trasEje = col->getGlobalTransform();
     esperado = esperadoConDueno();
-    CHECK(mismosBits(trasArreglo, esperado) && !mismosBits(trasArreglo, trasAbuelo),
-          "una escritura por getTranslatef() se refleja en la consulta siguiente");
+    CHECK(mismosBits(trasEje, esperado) && !mismosBits(trasEje, trasAbuelo),
+          "un cambio de un solo eje por el setter se refleja en la consulta siguiente");
 
     // Volver a un estado anterior da el mismo resultado que tuvo entonces.
-    col->getTransform()->getTranslatef()[0] = 0.0f;
+    col->getTransform()->setTranslatef(0.0f, 2.0f, 0.25f);
     Transform deVuelta = col->getGlobalTransform();
     CHECK(mismosBits(deVuelta, trasAbuelo), "volver a un estado anterior da su mismo global");
 
@@ -208,7 +208,7 @@ void transformGlobalDelCollider() {
 
     // Matriz no finita: la descomposicion se aborta y queda el Transform nuevo
     // por defecto, no el resultado de una consulta anterior.
-    padreSuelto.getTranslatef()[1] = std::numeric_limits<float>::quiet_NaN();
+    padreSuelto.setTranslatef(-2.0f, std::numeric_limits<float>::quiet_NaN(), 5.0f);
     Transform conNaN = suelto.getGlobalTransform();
     Transform porDefecto;
     CHECK(mismosBits(conNaN, porDefecto),
@@ -216,7 +216,7 @@ void transformGlobalDelCollider() {
     Transform conNaNOtraVez = suelto.getGlobalTransform();
     CHECK(mismosBits(conNaNOtraVez, porDefecto),
           "la consulta repetida con un padre no finito sigue siendo el valor por defecto");
-    padreSuelto.getTranslatef()[1] = 1.0f;
+    padreSuelto.setTranslatef(-2.0f, 1.0f, 5.0f);
     Transform recuperado = suelto.getGlobalTransform();
     CHECK(mismosBits(recuperado, trasPadreSuelto),
           "al volver a valores finitos se recupera el global correcto");
