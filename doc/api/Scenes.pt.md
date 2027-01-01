@@ -22,11 +22,11 @@ Cena do motor usada pelo editor e pelo jogo exportado (sem `GUIManager`). Possui
 | `void sincronizarAudioPlay(bool entrarEnPlay,bool conservarMusica=false)` | Injeta o motor de áudio nos `AudioSource` e `Musica` da cena; ao entrar em play reproduz os de reprodução automática (sem cortar a mesma lista de música se `conservarMusica`) e, ao sair, interrompe-os, interrompendo além disso toda a música e restaurando volumes, a menos que a música seja preservada. |
 | `void recargarEscenaDesdeDisco()` | Carrega novamente a cena atual do disco liberando antes os objetos, malhas e texturas sem uso, e restaura a seleção e os nós abertos da árvore; não faz nada se o arquivo da cena não existir. Informa a recarga na barra de status. |
 | `void limpiarDirtyEscena()` | Remove a marca de modificado da raiz e de todos os objetos da cena. |
-| `bool guardarSnapshotSimulacion()` | Salva a cena em um diretório temporário novo (`/dev/shm`, o diretório temporário do sistema ou junto à cena) para restaurá-la ao parar ou reiniciar a simulação, e memoriza a câmera ativa. Retorna `false` se não conseguiu criar um snapshot válido. |
-| `bool snapshotSimulacionDisponible() const` | Indica se existe um snapshot de simulação com índice e binários válidos. |
+| `bool guardarSnapshotSimulacion()` | Salva a cena em memória (índice e um binário FOB2 por objeto, com os mesmos bytes que o salvamento em disco e reatribuindo os ids 0 da cena viva) para restaurá-la ao parar ou reiniciar a simulação ou ao voltar à cena inicial, e memoriza a câmera ativa. Valida o snapshot uma vez ao salvá-lo. Retorna `false` se não conseguiu criar um snapshot válido. |
+| `bool snapshotSimulacionDisponible() const` | Indica se há em memória um snapshot de simulação válido. |
 | `bool restaurarSnapshotSimulacion()` | Valida o snapshot com `snapshotSimulacionDisponible` e o restaura com `restaurarSnapshotSimulacionValidado`. Retorna `false` se não houver snapshot válido. |
 | `bool restaurarSnapshotSimulacionValidado()` | Carrega a cena a partir do snapshot de simulação sem validá-lo novamente, limpando a interface do jogo, as ferramentas de canvas e os caches do renderer, prepara a cena com a câmera ativa salva e preserva a seleção e os nós abertos da árvore. É usada pelo reset, que valida o snapshot antes de parar os scripts. Retorna `false` se não houver serializador. |
-| `void eliminarSnapshotSimulacion()` | Apaga do disco o diretório do snapshot de simulação, se existir, e esquece seus caminhos; informa por `stderr` se não foi possível apagá-lo. |
+| `void eliminarSnapshotSimulacion()` | Libera o snapshot de simulação em memória, se existir. |
 | `void conectarEscenasScript()` | Configura quais cenas estão disponíveis e publica para os scripts os serviços de cenas (solicitar mudança por nome ou índice, recarregar, consultar a atual, levar ou manter objetos entre cenas); também permite que o servidor de rede solicite mudanças de cena. |
 | `void inicializarSimulacionEscena(bool porCambioEscena)` | Prepara a simulação ao entrar em play ou após uma troca de cena: em um início de play guarda a marca de desfazer e o estado de alterações, inicia o catálogo de cenas e cria o snapshot (apenas no editor); depois sincroniza os corpos rígidos com seus objetos, inicia o áudio, injeta os serviços de scripts e enfileira o carregamento de scripts. |
 | `void ejecutarInicioScriptsEscena()` | Chama `iniciarSiNecesario` em cada script dos objetos ativos, resolvendo cada objeto por handle para tolerar criações e remoções durante o percurso. |
@@ -198,7 +198,6 @@ Subárvore de objetos extraída da cena que sai, com a propriedade de seus objet
 
 | Função | Descrição |
 |---|---|
-| `std::vector<std::filesystem::path> candidatosBaseSnapshotSimulacion(const std::string & directorioEscena)` | Retorna os diretórios candidatos para o snapshot de simulação, sem repetições: `/dev/shm` no Linux, o diretório temporário do sistema e o pai do diretório da cena. |
 | `std::unordered_set<std::string> recolectarRutasTexturaEscena(ListaDE<GameObject * > * objs)` | Retorna os caminhos absolutos de todas as texturas que a cena usa: mapas de materiais, sprites, tilesets, partículas, camadas de terreno e faces de skybox. |
 
 ### [`Scenes/VigilanteEscenaExterna.h`](../../FunshiEngineGL/src/Scenes/VigilanteEscenaExterna.h)
@@ -1388,17 +1387,29 @@ Manutenção estática dos caminhos de asset dos objetos da cena: reescreve pref
 
 ### [`Scenes/Serializacion/SceneSerializer.h`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializer.h)
 
+#### `struct SnapshotEscena`
+
+Cena salva em memória com os mesmos bytes que `SceneSerializer::save` deixa em disco: `indice` é o texto de `BBDDObjetos.txt` (linhas separadas por `\n`) e `objetos` associa cada nome `ObjectN<id>.db` ao binário FOB2 desse objeto.
+
+| Função | Descrição |
+|---|---|
+| `bool valido() const` | Aplica a mesma regra que `GameScene::validarIndiceSnapshot`: o índice não está vazio, lista pelo menos um objeto e cada nome listado (sem marcadores nem comentários) tem um binário não vazio. |
+| `void clear()` | Esvazia o índice e os binários. |
+
 #### `class SceneSerializer`
 
 Salva e carrega a árvore de entidades de um `SceneRegistry`: escreve um índice de texto em pré-ordem com um binário `.db` por objeto e, ao carregar, reconstrói os objetos (a raiz como `ObjetoEscena` e o restante com um componente `Model` vinculado ao `AssetManager`) por meio do `EditorController`, publicando as falhas em `RegistroDiagnosticos`.
 
 | Função | Descrição |
 |---|---|
-| `void savePreOrder(Position<GameObject * > * root,std::ofstream & archive,const std::string & filename)` | Salva em pré-ordem o objeto de `root` e seus descendentes: escreve o binário de cada objeto em `filename` e seu nome `ObjectN<id>.db` no índice, envolvendo os filhos entre `=>` e `<=`. Se um filho tiver id 0, reserva-lhe um id livre antes de salvá-lo; se o binário de um objeto falhar, omite essa subárvore. |
-| `void loadPreOrder(std::ifstream & file,GameObject * parent,const std::string & semiPath,bool & cargaCompleta)` | Lê recursivamente o índice de cena: para cada linha `ObjectN<id>.db` válida, cria o objeto, carrega seu binário a partir de `semiPath` e o insere como raiz ou como filho de `parent`, e processa seu bloco `=>`/`<=` de filhos. As linhas inválidas, os filhos com id 0 e as falhas de carregamento ou inserção são publicados como diagnóstico e colocam `cargaCompleta` em `false`. |
+| `void savePreOrder(Position<GameObject * > * root,std::ostream & archive,const std::string & filename,SnapshotEscena * memoria)` | Salva em pré-ordem o objeto de `root` e seus descendentes: escreve o binário de cada objeto em `filename` (ou em `memoria->objetos` se `memoria` não for nulo) e seu nome `ObjectN<id>.db` no índice, envolvendo os filhos entre `=>` e `<=`. Se um filho tiver id 0, reserva um id livre antes de salvá-lo; se o binário de um objeto falhar, omite essa subárvore. |
+| `void loadPreOrder(std::istream & file,GameObject * parent,const std::string & semiPath,const SnapshotEscena * memoria,bool & cargaCompleta)` | Lê recursivamente o índice da cena: para cada linha `ObjectN<id>.db` válida cria o objeto, carrega seu binário de `semiPath` (ou de `memoria->objetos` se `memoria` não for nulo; um binário ausente falha como um arquivo inexistente) e o insere como raiz ou como filho de `parent`, e processa seu bloco `=>`/`<=` de filhos. As linhas inválidas, os filhos com id 0 e as falhas de carregamento ou inserção são publicados como diagnóstico e colocam `cargaCompleta` em `false`. |
+| `bool reconstruir(std::istream & indice,const std::string & etiqueta,const std::string & semiPath,const SnapshotEscena * memoria)` | Limpa a cena e a reconstrói a partir do índice já aberto `indice`, em modo de carregamento em lote e garantindo as propriedades da raiz; `etiqueta` nomeia a origem nos diagnósticos. Retorna `true` somente se o carregamento foi completo; captura as exceções e as publica como diagnóstico. |
 | `SceneSerializer(SceneRegistry * value,EditorController * controller,AssetManager * assetsManager=nullptr,RegistroDiagnosticos * registro=nullptr)` | Constrói o serializador com a cena, o controlador do editor e, opcionalmente, o `AssetManager` e o registro de diagnósticos (todos ponteiros não proprietários). |
 | `void save(const std::string & filename)` | Salva a cena completa: remove os binários órfãos, reescreve `<filename>BBDDObjetos.txt` do zero com o cabeçalho de versão e o percurso em pré-ordem a partir da raiz. Com a árvore vazia, deixa o índice vazio e avisa isso em `stderr`. |
 | `bool load(const std::string & pathTxt,const std::string & semiPath)` | Carrega a cena a partir do índice `pathTxt` (aberto em binário) e dos binários de `semiPath`: se o índice não existir, cria-o vazio e limpa a cena; se existir, limpa a cena e a reconstrói em modo de carregamento em lote, garantindo as propriedades da raiz. Retorna `true` somente se o carregamento foi completo; captura as exceções e as publica como diagnóstico. |
+| `void save(SnapshotEscena & destino)` | Salva a cena em `destino` com os mesmos bytes que `save(filename)` (índice e um binário por objeto, sem tocar no disco) e com o mesmo efeito sobre a cena viva: um filho com id 0 recebe um id livre antes de ser escrito. Com a árvore vazia deixa o índice vazio e avisa em `stderr`. |
+| `bool load(const SnapshotEscena & origen)` | Reconstrói a cena a partir de `origen` da mesma forma que `load(pathTxt, semiPath)` a partir dos arquivos que `save(filename)` teria escrito. Retorna `true` somente se o carregamento foi completo. |
 
 ### [`Scenes/Serializacion/SceneSerializer.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializer.cpp)
 
@@ -1416,7 +1427,7 @@ Salva e carrega a árvore de entidades de um `SceneRegistry`: escreve um índice
 | Função | Descrição |
 |---|---|
 | `bool idDesdeLinea(const std::string & name,int & id)` | Extrai o id de um nome com o padrão estrito `ObjectN<entero>.db` (admite sinal negativo). Retorna `false` se não cumprir o padrão, se o id for vazio ou se não couber em `int`. |
-| `void saltarBloqueHijos(std::ifstream & file)` | Se a próxima linha for `=>`, consome o bloco completo de filhos até seu `<=` correspondente; caso contrário, devolve o fluxo à posição anterior. |
+| `void saltarBloqueHijos(std::istream & file)` | Se a próxima linha for `=>`, consome o bloco completo de filhos até seu `<=` correspondente; caso contrário, devolve o fluxo à posição anterior. |
 
 ### [`Scenes/Serializacion/SceneSerializerDetalle.h`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerDetalle.h)
 
@@ -1426,13 +1437,13 @@ Salva e carrega a árvore de entidades de um `SceneRegistry`: escreve um índice
 |---|---|
 | `void recolectarIdsArbol(Position<GameObject * > * root,std::unordered_set<int> & ids)` | Função vazia: ignora seus parâmetros e não adiciona nenhum id. |
 | `void publicarFalloEscena(RegistroDiagnosticos * diagnosticos,const std::string & codigo,const std::string & mensaje,NivelDiagnostico nivel)` | Registra uma falha de diagnóstico do módulo `Scenes/SceneSerializer` com o código, a mensagem e o nível fornecidos, no registro indicado ou no global se for `nullptr`. |
-| `bool getlineLimpio(std::ifstream & file,std::string & line)` | Lê uma linha com `std::getline` e remove o `\r` final, se houver. Retorna `false` se não foi possível ler. |
+| `bool getlineLimpio(std::istream & file,std::string & line)` | Lê uma linha com `std::getline` e remove o `\r` final, se houver. Retorna `false` se não foi possível ler. |
 
 ### [`Scenes/Serializacion/SceneSerializerEscena.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerEscena.cpp)
 
-#### `struct SceneSerializer::load::GuardCargaLote`
+#### `struct SceneSerializer::reconstruir::GuardCargaLote`
 
-Guarda RAII local de `SceneSerializer::load` que coloca o `SceneRegistry` em modo de carregamento em lote enquanto dura a reconstrução da cena.
+Guarda RAII local de `SceneSerializer::reconstruir` que coloca o `SceneRegistry` em modo de carregamento em lote enquanto dura a reconstrução da cena.
 
 | Função | Descrição |
 |---|---|

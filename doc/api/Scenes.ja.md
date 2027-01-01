@@ -22,11 +22,11 @@
 | `void sincronizarAudioPlay(bool entrarEnPlay,bool conservarMusica=false)` | シーンの `AudioSource` と `Musica` にオーディオエンジンを注入する。play 開始時には自動再生のものを再生し（`conservarMusica` の場合は同じ音楽リストを中断しない）、終了時にはそれらを停止し、音楽を保持しない限りすべての音楽も停止して音量をリセットする。 |
 | `void recargarEscenaDesdeDisco()` | 未使用のオブジェクト、メッシュ、テクスチャを解放したうえで現在のシーンをディスクから読み込み直し、ツリーの選択と展開されたノードを復元する。シーンのファイルが存在しない場合は何もしない。再読み込みをステータスバーに通知する。 |
 | `void limpiarDirtyEscena()` | ルートとシーン内のすべてのオブジェクトから変更済みマークを取り除く。 |
-| `bool guardarSnapshotSimulacion()` | シミュレーションの停止または再開時に復元するため、シーンを新しい一時ディレクトリー（`/dev/shm`、システムの一時ディレクトリー、またはシーンの隣）に保存し、アクティブカメラを記憶する。有効なスナップショットを作成できなかった場合は `false` を返す。 |
-| `bool snapshotSimulacionDisponible() const` | 有効なインデックスとバイナリを持つシミュレーションのスナップショットが存在するかを示す。 |
+| `bool guardarSnapshotSimulacion()` | シミュレーションの停止・再開時や開始シーンへの復帰時に復元するため、シーンをメモリに保存し（インデックスとオブジェクトごとの FOB2 バイナリ。ディスクへの保存と同じバイトで、動作中のシーンの id 0 を振り直す）、アクティブカメラを記憶する。スナップショットは保存時に一度だけ検証する。有効なスナップショットを作成できなかった場合は `false` を返す。 |
+| `bool snapshotSimulacionDisponible() const` | 有効なシミュレーションのスナップショットがメモリにあるかを示す。 |
 | `bool restaurarSnapshotSimulacion()` | `snapshotSimulacionDisponible` でスナップショットを検証し、`restaurarSnapshotSimulacionValidado` で復元する。有効なスナップショットがない場合は `false` を返す。 |
 | `bool restaurarSnapshotSimulacionValidado()` | スナップショットを再検証せずに、ゲームインターフェース、canvas ツール、レンダラーのキャッシュをクリアしたうえでシミュレーションのスナップショットからシーンをロードし、保存されたアクティブカメラでシーンを準備し、ツリーの選択と開いているノードを保持する。スクリプトを停止する前にスナップショットを検証するリセットが使用する。シリアライザーがない場合は `false` を返す。 |
-| `void eliminarSnapshotSimulacion()` | シミュレーションのスナップショットのディレクトリが存在すればディスクから削除し、そのパスを忘れる。削除できなかった場合は `stderr` に報告する。 |
+| `void eliminarSnapshotSimulacion()` | メモリ上のシミュレーションのスナップショットがあれば解放する。 |
 | `void conectarEscenasScript()` | 利用可能なシーンを設定し、シーンサービス（名前またはインデックスによる切り替え要求、再読み込み、現在のシーンの照会、シーン間でのオブジェクトの持ち越しや保持）をスクリプトに公開する。また、ネットワークサーバーがシーンの切り替えを要求できるようにする。 |
 | `void inicializarSimulacionEscena(bool porCambioEscena)` | プレイ開始時またはシーン変更後にシミュレーションを準備する。プレイ開始時には元に戻すマークと変更状態を保存し、シーンカタログを開始してスナップショットを作成する（エディター内のみ）。その後、剛体をそのオブジェクトと同期し、オーディオを開始し、スクリプトサービスを注入して、スクリプトの読み込みをキューに入れる。 |
 | `void ejecutarInicioScriptsEscena()` | アクティブなオブジェクトの各スクリプトで `iniciarSiNecesario` を呼び出す。走査中の追加と削除に耐えられるよう、各オブジェクトをハンドルで解決する。 |
@@ -198,7 +198,6 @@
 
 | 関数 | 説明 |
 |---|---|
-| `std::vector<std::filesystem::path> candidatosBaseSnapshotSimulacion(const std::string & directorioEscena)` | シミュレーションのスナップショットの候補ディレクトリを重複なしで返す。Linux では `/dev/shm`、システムの一時ディレクトリ、シーンのディレクトリの親である。 |
 | `std::unordered_set<std::string> recolectarRutasTexturaEscena(ListaDE<GameObject * > * objs)` | シーンが使用するすべてのテクスチャの絶対パスを返す。マテリアルのマップ、スプライト、タイルセット、パーティクル、地形のレイヤー、スカイボックスの面である。 |
 
 ### [`Scenes/VigilanteEscenaExterna.h`](../../FunshiEngineGL/src/Scenes/VigilanteEscenaExterna.h)
@@ -1388,17 +1387,29 @@ asset ルート以下に存在するファイルをベース名でグループ�
 
 ### [`Scenes/Serializacion/SceneSerializer.h`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializer.h)
 
+#### `struct SnapshotEscena`
+
+`SceneSerializer::save` がディスクに残すのと同じバイトでメモリに保存されたシーン。`indice` は `BBDDObjetos.txt` のテキスト（行は `\n` 区切り）で、`objetos` は各 `ObjectN<id>.db` の名前をそのオブジェクトの FOB2 バイナリに対応付ける。
+
+| 関数 | 説明 |
+|---|---|
+| `bool valido() const` | `GameScene::validarIndiceSnapshot` と同じ規則を適用する。インデックスが空でなく、少なくとも 1 つのオブジェクトを列挙し、列挙された各名前（マーカーとコメントを除く）に空でないバイナリがある。 |
+| `void clear()` | インデックスとバイナリを空にする。 |
+
 #### `class SceneSerializer`
 
 `SceneRegistry` のエンティティツリーを保存・読み込みする。オブジェクトごとに `.db` バイナリを伴う前順のテキストインデックスを書き込み、読み込み時には `EditorController` を通じてオブジェクト（ルートは `ObjetoEscena`、それ以外は `AssetManager` に関連付けられた `Model` コンポーネント付き）を再構築し、失敗を `RegistroDiagnosticos` に発行する。
 
 | 関数 | 説明 |
 |---|---|
-| `void savePreOrder(Position<GameObject * > * root,std::ofstream & archive,const std::string & filename)` | `root` のオブジェクトとその子孫を先行順で保存する。各オブジェクトのバイナリを `filename` に書き込み、その名前 `ObjectN<id>.db` をインデックスに書き込み、子を `=>` と `<=` で囲む。子の id が 0 の場合は保存前に空き id を確保する。オブジェクトのバイナリに失敗した場合はそのサブツリーを省略する。 |
-| `void loadPreOrder(std::ifstream & file,GameObject * parent,const std::string & semiPath,bool & cargaCompleta)` | シーンのインデックスを再帰的に読み込む。有効な各 `ObjectN<id>.db` 行についてオブジェクトを作成し、`semiPath` からそのバイナリーを読み込んで、ルートまたは `parent` の子として挿入し、その子の `=>`/`<=` ブロックを処理する。無効な行、id 0 の子、読み込みや挿入の失敗は診断として発行され、`cargaCompleta` を `false` にする。 |
+| `void savePreOrder(Position<GameObject * > * root,std::ostream & archive,const std::string & filename,SnapshotEscena * memoria)` | `root` のオブジェクトとその子孫を先行順で保存する。各オブジェクトのバイナリを `filename`（`memoria` が null でなければ `memoria->objetos`）に、その名前 `ObjectN<id>.db` をインデックスに書き込み、子を `=>` と `<=` で囲む。子の id が 0 の場合は保存前に空き id を予約し、オブジェクトのバイナリが失敗した場合はその部分木を省略する。 |
+| `void loadPreOrder(std::istream & file,GameObject * parent,const std::string & semiPath,const SnapshotEscena * memoria,bool & cargaCompleta)` | シーンのインデックスを再帰的に読む。有効な `ObjectN<id>.db` の各行についてオブジェクトを作成し、そのバイナリを `semiPath`（`memoria` が null でなければ `memoria->objetos`。バイナリがない場合は存在しないファイルと同じく失敗する）から読み込み、ルートまたは `parent` の子として挿入し、子の `=>`/`<=` ブロックを処理する。無効な行、id 0 の子、読み込みや挿入の失敗は診断として公開され、`cargaCompleta` を `false` にする。 |
+| `bool reconstruir(std::istream & indice,const std::string & etiqueta,const std::string & semiPath,const SnapshotEscena * memoria)` | シーンをクリアし、すでに開いているインデックス `indice` からバッチ読み込みモードで再構築し、ルートのプロパティを保証する。`etiqueta` は診断で読み込み元を示す名前である。読み込みが完全な場合のみ `true` を返し、例外は捕捉して診断として公開する。 |
 | `SceneSerializer(SceneRegistry * value,EditorController * controller,AssetManager * assetsManager=nullptr,RegistroDiagnosticos * registro=nullptr)` | シーン、エディタのコントローラ、および任意で `AssetManager` と診断レジストリ（すべて所有権のないポインタ）を使ってシリアライザを構築する。 |
 | `void save(const std::string & filename)` | シーン全体を保存する。孤立したバイナリを削除し、`<filename>BBDDObjetos.txt` をバージョンヘッダーとルートからの先行順走査で一から書き直す。ツリーが空の場合はインデックスを空にし、`stderr` に警告する。 |
 | `bool load(const std::string & pathTxt,const std::string & semiPath)` | インデックス `pathTxt`（バイナリーで開く）と `semiPath` のバイナリーからシーンを読み込む。インデックスが存在しない場合は空で作成してシーンをクリアし、存在する場合はシーンをクリアしてバッチ読み込みモードで再構築し、ルートのプロパティを保証する。読み込みが完全だった場合にのみ `true` を返す。例外は捕捉して診断として発行する。 |
+| `void save(SnapshotEscena & destino)` | `save(filename)` と同じバイト（インデックスとオブジェクトごとのバイナリ。ディスクには触れない）で、動作中のシーンにも同じ効果を与えて、シーンを `destino` に保存する。id 0 の子は書き込み前に空き id を受け取る。ツリーが空の場合はインデックスを空のままにし、`stderr` で警告する。 |
+| `bool load(const SnapshotEscena & origen)` | `save(filename)` が書き込んだであろうファイルから `load(pathTxt, semiPath)` が行うのと同じように、`origen` からシーンを再構築する。読み込みが完全な場合のみ `true` を返す。 |
 
 ### [`Scenes/Serializacion/SceneSerializer.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializer.cpp)
 
@@ -1416,7 +1427,7 @@ asset ルート以下に存在するファイルをベース名でグループ�
 | 関数 | 説明 |
 |---|---|
 | `bool idDesdeLinea(const std::string & name,int & id)` | 厳密なパターン `ObjectN<entero>.db`（負の符号を許容）の名前から id を抽出する。パターンに合わない場合、id が空の場合、または `int` に収まらない場合は `false` を返す。 |
-| `void saltarBloqueHijos(std::ifstream & file)` | 次の行が `=>` の場合は、対応する `<=` までの子ブロック全体を読み飛ばす。そうでなければストリームを元の位置に戻す。 |
+| `void saltarBloqueHijos(std::istream & file)` | 次の行が `=>` の場合は、対応する `<=` までの子ブロック全体を読み飛ばす。そうでなければストリームを元の位置に戻す。 |
 
 ### [`Scenes/Serializacion/SceneSerializerDetalle.h`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerDetalle.h)
 
@@ -1426,13 +1437,13 @@ asset ルート以下に存在するファイルをベース名でグループ�
 |---|---|
 | `void recolectarIdsArbol(Position<GameObject * > * root,std::unordered_set<int> & ids)` | 空の関数。パラメーターを無視し、id を何も追加しない。 |
 | `void publicarFalloEscena(RegistroDiagnosticos * diagnosticos,const std::string & codigo,const std::string & mensaje,NivelDiagnostico nivel)` | モジュール `Scenes/SceneSerializer` の診断失敗を、指定したコード、メッセージ、レベルで、指定したレジストリ（`nullptr` の場合はグローバルレジストリ）に記録する。 |
-| `bool getlineLimpio(std::ifstream & file,std::string & line)` | `std::getline` で 1 行を読み込み、末尾に `\r` があれば取り除く。読み込めなかった場合は `false` を返す。 |
+| `bool getlineLimpio(std::istream & file,std::string & line)` | `std::getline` で 1 行を読み込み、末尾に `\r` があれば取り除く。読み込めなかった場合は `false` を返す。 |
 
 ### [`Scenes/Serializacion/SceneSerializerEscena.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerEscena.cpp)
 
-#### `struct SceneSerializer::load::GuardCargaLote`
+#### `struct SceneSerializer::reconstruir::GuardCargaLote`
 
-シーンの再構築中、`SceneRegistry` をバッチ読み込みモードにする `SceneSerializer::load` のローカルな RAII ガード。
+シーンの再構築中、`SceneRegistry` をバッチ読み込みモードにする `SceneSerializer::reconstruir` のローカルな RAII ガード。
 
 | 関数 | 説明 |
 |---|---|

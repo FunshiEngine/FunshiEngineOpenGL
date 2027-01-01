@@ -143,12 +143,38 @@ SceneSerializer::SceneSerializer(SceneRegistry* value,
       diagnosticos(registro) {
 }
 
+bool SnapshotEscena::valido() const {
+    if (indice.empty()) return false;
+    std::istringstream lineas(indice);
+    std::size_t objetosValidados = 0;
+    std::string nombreObjeto;
+    while (std::getline(lineas, nombreObjeto)) {
+        if (!nombreObjeto.empty() && nombreObjeto.back() == '\r')
+            nombreObjeto.pop_back();
+        if (nombreObjeto.empty() || nombreObjeto == "=>" ||
+            nombreObjeto == "<=" || nombreObjeto[0] == '#')
+            continue;
+        const auto binario = objetos.find(nombreObjeto);
+        if (binario == objetos.end() || binario->second.empty())
+            return false;
+        ++objetosValidados;
+    }
+    return objetosValidados > 0;
+}
+
+void SnapshotEscena::clear() {
+    indice.clear();
+    objetos.clear();
+}
+
 void SceneSerializer::savePreOrder(
     Position<GameObject*>* root,
-    std::ofstream& archive,
-    const std::string& filename)
+    std::ostream& archive,
+    const std::string& filename,
+    SnapshotEscena* memoria)
 {
-    if (!root || !scene || !archive.is_open())
+    // save() solo llega aca con el indice abierto.
+    if (!root || !scene)
         return;
 
     GameObject* object = root->getElement();
@@ -218,7 +244,17 @@ void SceneSerializer::savePreOrder(
      * Guardar únicamente el archivo binario
      * correspondiente a este GameObject.
      */
-    if (!object->saveEntity(filename)) {
+    if (memoria) {
+        std::ostringstream binario;
+        if (!object->saveEntity(binario)) {
+            std::cerr << "[escena] no se pudo guardar el binario del objeto id="
+                      << object->getId() << " ('" << object->inputName
+                      << "') en memoria" << std::endl;
+            return;
+        }
+        memoria->objetos["ObjectN" + std::to_string(object->getId()) + ".db"] =
+            binario.str();
+    } else if (!object->saveEntity(filename)) {
         std::cerr << "[escena] no se pudo guardar el binario del objeto id="
                   << object->getId() << " ('" << object->inputName
                   << "') en: " << filename << std::endl;
@@ -279,7 +315,8 @@ void SceneSerializer::savePreOrder(
             savePreOrder(
                 position->getElement(),
                 archive,
-                filename
+                filename,
+                memoria
             );
 
             position =
@@ -361,7 +398,8 @@ void SceneSerializer::save(const std::string& filename)
         savePreOrder(
             scene->getEntitysTree()->rootOfTree(),
             archive,
-            filename
+            filename,
+            nullptr
         );
     }
 
@@ -371,4 +409,29 @@ void SceneSerializer::save(const std::string& filename)
      * para dejar clara la responsabilidad.
      */
     archive.close();
+}
+
+void SceneSerializer::save(SnapshotEscena& destino)
+{
+    destino.clear();
+    if (!scene)
+        return;
+
+    // Mismo recorrido que save(filename) sin tocar el disco: el indice va a
+    // destino.indice y cada binario a destino.objetos.
+    const bool escenaVacia = scene->getEntitysTree()->isEmpty();
+    if (escenaVacia)
+        std::cerr << "[escena] guardando con el arbol vacio" << std::endl;
+
+    std::ostringstream archive;
+    if (!escenaVacia) {
+        archive << "# FUNSHI_SCENE_VERSION 2\n";
+        savePreOrder(
+            scene->getEntitysTree()->rootOfTree(),
+            archive,
+            std::string(),
+            &destino
+        );
+    }
+    destino.indice = archive.str();
 }

@@ -136,7 +136,7 @@ classDiagram
  Komponente | Funktion |
 ---|---|
  `Proceso::ejecutar` / `ejecutarConBloque` (`FileManager/Procesos/`) | Startet Prozesse ohne Shell. Windows: `CreateProcessW` mit `CREATE_NO_WINDOW`; die interne Funktion `lanzar()`, die den UTF-16-Umgebungsblock erhält, fügt `CREATE_UNICODE_ENVIRONMENT` hinzu, wenn ein Block vorhanden ist. POSIX: `argv`/`envp` vor `fork` vorbereitet, `dup2`, `execvp` und `waitpid` |
- `Binario` (`GestorDeArchivos/`) | Nicht kopierbarer Wrapper um binäre `ofstream`/`ifstream` |
+ `Binario` (`GestorDeArchivos/`) | Nicht kopierbarer Wrapper um binäre `ofstream`/`ifstream` oder um einen bereits geöffneten externen Strom |
 
 ---
 

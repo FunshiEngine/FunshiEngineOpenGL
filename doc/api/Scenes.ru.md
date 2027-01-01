@@ -22,11 +22,11 @@
 | `void sincronizarAudioPlay(bool entrarEnPlay,bool conservarMusica=false)` | Внедряет аудиодвижок в `AudioSource` и `Musica` сцены; при входе в play воспроизводит те, у которых включено автовоспроизведение (не прерывая тот же список музыки, если `conservarMusica`), а при выходе останавливает их, дополнительно останавливая всю музыку и восстанавливая громкости, если музыка не сохраняется. |
 | `void recargarEscenaDesdeDisco()` | Заново загружает текущую сцену с диска, предварительно освобождая неиспользуемые объекты, меши и текстуры, и восстанавливает выделение и раскрытые узлы дерева; ничего не делает, если файла сцены нет. Сообщает о перезагрузке в строке состояния. |
 | `void limpiarDirtyEscena()` | Снимает отметку изменения с корня и со всех объектов сцены. |
-| `bool guardarSnapshotSimulacion()` | Сохраняет сцену в новый временный каталог (`/dev/shm`, системный временный каталог или рядом со сценой), чтобы восстановить её при остановке или перезапуске симуляции, и запоминает активную камеру. Возвращает `false`, если не удалось создать допустимый snapshot. |
-| `bool snapshotSimulacionDisponible() const` | Указывает, существует ли снимок симуляции с допустимыми индексом и двоичными файлами. |
+| `bool guardarSnapshotSimulacion()` | Сохраняет сцену в памяти (индекс и по одному двоичному FOB2 на объект, с теми же байтами, что и при сохранении на диск, переназначая нулевые id живой сцены), чтобы восстановить её при остановке или перезапуске симуляции или при возврате к начальной сцене, и запоминает активную камеру. Проверяет снимок один раз при сохранении. Возвращает `false`, если не удалось создать допустимый снимок. |
+| `bool snapshotSimulacionDisponible() const` | Указывает, есть ли в памяти допустимый снимок симуляции. |
 | `bool restaurarSnapshotSimulacion()` | Проверяет снимок через `snapshotSimulacionDisponible` и восстанавливает его через `restaurarSnapshotSimulacionValidado`. Возвращает `false`, если допустимого снимка нет. |
 | `bool restaurarSnapshotSimulacionValidado()` | Загружает сцену из снимка симуляции без повторной проверки, очищая игровой интерфейс, инструменты canvas и кеши рендерера, подготавливает сцену с сохранённой активной камерой и сохраняет выделение и открытые узлы дерева. Используется сбросом, который проверяет снимок до остановки скриптов. Возвращает `false`, если нет сериализатора. |
-| `void eliminarSnapshotSimulacion()` | Удаляет с диска каталог снимка симуляции, если он существует, и забывает его пути; сообщает через `stderr`, если удалить его не удалось. |
+| `void eliminarSnapshotSimulacion()` | Освобождает снимок симуляции в памяти, если он существует. |
 | `void conectarEscenasScript()` | Настраивает, какие сцены доступны, и публикует для скриптов сервисы сцен (запрос смены по имени или индексу, перезагрузка, запрос текущей сцены, перенос или сохранение объектов между сценами); также позволяет сетевому серверу запрашивать смену сцены. |
 | `void inicializarSimulacionEscena(bool porCambioEscena)` | Подготавливает симуляцию при входе в play или после смены сцены: при запуске play сохраняет метку отмены и состояние изменений, запускает каталог сцен и создаёт snapshot (только в редакторе); затем синхронизирует твёрдые тела с их объектами, запускает аудио, внедряет сервисы скриптов и ставит в очередь загрузку скриптов. |
 | `void ejecutarInicioScriptsEscena()` | Вызывает `iniciarSiNecesario` для каждого скрипта активных объектов, разрешая каждый объект по хэндлу, чтобы допускать добавления и удаления во время обхода. |
@@ -198,7 +198,6 @@
 
 | Функция | Описание |
 |---|---|
-| `std::vector<std::filesystem::path> candidatosBaseSnapshotSimulacion(const std::string & directorioEscena)` | Возвращает каталоги — кандидаты для снимка симуляции без повторов: `/dev/shm` в Linux, временный каталог системы и родительский каталог каталога сцены. |
 | `std::unordered_set<std::string> recolectarRutasTexturaEscena(ListaDE<GameObject * > * objs)` | Возвращает абсолютные пути всех текстур, используемых сценой: карт материалов, спрайтов, тайлсетов, частиц, слоёв ландшафта и граней skybox. |
 
 ### [`Scenes/VigilanteEscenaExterna.h`](../../FunshiEngineGL/src/Scenes/VigilanteEscenaExterna.h)
@@ -1388,17 +1387,29 @@ RAII-страж, который на время своей жизни заста
 
 ### [`Scenes/Serializacion/SceneSerializer.h`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializer.h)
 
+#### `struct SnapshotEscena`
+
+Сцена, сохранённая в памяти с теми же байтами, что `SceneSerializer::save` оставляет на диске: `indice` — текст `BBDDObjetos.txt` (строки разделены `\n`), а `objetos` сопоставляет каждому имени `ObjectN<id>.db` двоичный FOB2 этого объекта.
+
+| Функция | Описание |
+|---|---|
+| `bool valido() const` | Применяет то же правило, что и `GameScene::validarIndiceSnapshot`: индекс не пуст, перечисляет хотя бы один объект, и у каждого перечисленного имени (без маркеров и комментариев) есть непустой двоичный файл. |
+| `void clear()` | Очищает индекс и двоичные данные. |
+
 #### `class SceneSerializer`
 
 Сохраняет и загружает дерево сущностей `SceneRegistry`: записывает текстовый индекс в прямом порядке обхода с двоичным файлом `.db` на каждый объект, а при загрузке восстанавливает объекты (корень как `ObjetoEscena`, остальные — с компонентом `Model`, связанным с `AssetManager`) через `EditorController`, публикуя ошибки в `RegistroDiagnosticos`.
 
 | Функция | Описание |
 |---|---|
-| `void savePreOrder(Position<GameObject * > * root,std::ofstream & archive,const std::string & filename)` | Сохраняет в прямом порядке объект `root` и его потомков: записывает двоичный файл каждого объекта в `filename`, а его имя `ObjectN<id>.db` — в индекс, заключая потомков между `=>` и `<=`. Если у потомка id 0, перед сохранением резервирует для него свободный id; если двоичный файл объекта не удалось записать, пропускает это поддерево. |
-| `void loadPreOrder(std::ifstream & file,GameObject * parent,const std::string & semiPath,bool & cargaCompleta)` | Рекурсивно считывает индекс сцены: для каждой допустимой строки `ObjectN<id>.db` создаёт объект, загружает его бинарный файл из `semiPath` и вставляет его как корень или как потомка `parent`, а также обрабатывает его блок потомков `=>`/`<=`. Недопустимые строки, потомки с id 0 и ошибки загрузки или вставки публикуются как диагностика и устанавливают `cargaCompleta` в `false`. |
+| `void savePreOrder(Position<GameObject * > * root,std::ostream & archive,const std::string & filename,SnapshotEscena * memoria)` | Сохраняет в прямом порядке объект `root` и его потомков: записывает двоичный файл каждого объекта в `filename` (или в `memoria->objetos`, если `memoria` не равен null) и его имя `ObjectN<id>.db` в индекс, заключая потомков между `=>` и `<=`. Если у потомка id 0, перед сохранением резервирует ему свободный id; если двоичный файл объекта не удался, пропускает это поддерево. |
+| `void loadPreOrder(std::istream & file,GameObject * parent,const std::string & semiPath,const SnapshotEscena * memoria,bool & cargaCompleta)` | Рекурсивно читает индекс сцены: для каждой допустимой строки `ObjectN<id>.db` создаёт объект, загружает его двоичный файл из `semiPath` (или из `memoria->objetos`, если `memoria` не равен null; отсутствующие двоичные данные дают такую же ошибку, как несуществующий файл), вставляет его как корень или как потомка `parent` и обрабатывает его блок потомков `=>`/`<=`. Недопустимые строки, потомки с id 0 и ошибки загрузки или вставки публикуются как диагностика и устанавливают `cargaCompleta` в `false`. |
+| `bool reconstruir(std::istream & indice,const std::string & etiqueta,const std::string & semiPath,const SnapshotEscena * memoria)` | Очищает сцену и восстанавливает её из уже открытого индекса `indice` в режиме пакетной загрузки, гарантируя свойства корня; `etiqueta` называет источник в диагностике. Возвращает `true`, только если загрузка полная; перехватывает исключения и публикует их как диагностику. |
 | `SceneSerializer(SceneRegistry * value,EditorController * controller,AssetManager * assetsManager=nullptr,RegistroDiagnosticos * registro=nullptr)` | Создаёт сериализатор со сценой, контроллером редактора и, при необходимости, `AssetManager` и журналом диагностики (все — невладеющие указатели). |
 | `void save(const std::string & filename)` | Сохраняет всю сцену: удаляет осиротевшие двоичные файлы, переписывает `<filename>BBDDObjetos.txt` с нуля с заголовком версии и прямым обходом от корня. При пустом дереве оставляет индекс пустым и предупреждает об этом в `stderr`. |
 | `bool load(const std::string & pathTxt,const std::string & semiPath)` | Загружает сцену из индекса `pathTxt` (открытого в двоичном режиме) и бинарных файлов `semiPath`: если индекса нет, создаёт его пустым и очищает сцену; если он есть, очищает сцену и восстанавливает её в режиме пакетной загрузки, гарантируя свойства корня. Возвращает `true`, только если загрузка была полной; перехватывает исключения и публикует их как диагностику. |
+| `void save(SnapshotEscena & destino)` | Сохраняет сцену в `destino` с теми же байтами, что и `save(filename)` (индекс и по одному двоичному файлу на объект, не затрагивая диск), и с тем же действием на живую сцену: потомок с id 0 получает свободный id перед записью. При пустом дереве оставляет индекс пустым и предупреждает об этом в `stderr`. |
+| `bool load(const SnapshotEscena & origen)` | Восстанавливает сцену из `origen` так же, как `load(pathTxt, semiPath)` из файлов, которые записал бы `save(filename)`. Возвращает `true`, только если загрузка полная. |
 
 ### [`Scenes/Serializacion/SceneSerializer.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializer.cpp)
 
@@ -1416,7 +1427,7 @@ RAII-страж, который на время своей жизни заста
 | Функция | Описание |
 |---|---|
 | `bool idDesdeLinea(const std::string & name,int & id)` | Извлекает id из имени по строгому шаблону `ObjectN<entero>.db` (допускается отрицательный знак). Возвращает `false`, если имя не соответствует шаблону, id пуст или не помещается в `int`. |
-| `void saltarBloqueHijos(std::ifstream & file)` | Если следующая строка — `=>`, потребляет весь блок потомков до соответствующего ему `<=`; иначе возвращает поток в предыдущую позицию. |
+| `void saltarBloqueHijos(std::istream & file)` | Если следующая строка — `=>`, потребляет весь блок потомков до соответствующего ему `<=`; иначе возвращает поток в предыдущую позицию. |
 
 ### [`Scenes/Serializacion/SceneSerializerDetalle.h`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerDetalle.h)
 
@@ -1426,13 +1437,13 @@ RAII-страж, который на время своей жизни заста
 |---|---|
 | `void recolectarIdsArbol(Position<GameObject * > * root,std::unordered_set<int> & ids)` | Пустая функция: игнорирует свои параметры и не добавляет ни одного id. |
 | `void publicarFalloEscena(RegistroDiagnosticos * diagnosticos,const std::string & codigo,const std::string & mensaje,NivelDiagnostico nivel)` | Регистрирует диагностический сбой модуля `Scenes/SceneSerializer` с заданными кодом, сообщением и уровнем в указанном реестре или в глобальном, если передан `nullptr`. |
-| `bool getlineLimpio(std::ifstream & file,std::string & line)` | Считывает строку с помощью `std::getline` и удаляет завершающий `\r`, если он есть. Возвращает `false`, если чтение не удалось. |
+| `bool getlineLimpio(std::istream & file,std::string & line)` | Считывает строку с помощью `std::getline` и удаляет завершающий `\r`, если он есть. Возвращает `false`, если чтение не удалось. |
 
 ### [`Scenes/Serializacion/SceneSerializerEscena.cpp`](../../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializerEscena.cpp)
 
-#### `struct SceneSerializer::load::GuardCargaLote`
+#### `struct SceneSerializer::reconstruir::GuardCargaLote`
 
-Локальный RAII-страж `SceneSerializer::load`, переводящий `SceneRegistry` в режим пакетной загрузки на время восстановления сцены.
+Локальный RAII-страж `SceneSerializer::reconstruir`, переводящий `SceneRegistry` в режим пакетной загрузки на время восстановления сцены.
 
 | Функция | Описание |
 |---|---|

@@ -34,33 +34,6 @@
 
 namespace {
 
-std::vector<std::filesystem::path> candidatosBaseSnapshotSimulacion(
-    const std::string& directorioEscena) {
-    namespace fs = std::filesystem;
-    std::vector<fs::path> candidatos;
-    auto agregar = [&candidatos](const fs::path& p) {
-        if (p.empty()) return;
-        for (const auto& existente : candidatos) {
-            if (existente == p) return;
-        }
-        candidatos.push_back(p);
-    };
-    std::error_code ec;
-#if defined(__linux__)
-    const fs::path shm("/dev/shm");
-    if (fs::is_directory(shm, ec) && !ec) {
-        agregar(shm);
-    }
-    ec.clear();
-#endif
-    const fs::path tempDir = fs::temp_directory_path(ec);
-    if (!ec && !tempDir.empty()) agregar(tempDir);
-    if (!directorioEscena.empty()) {
-        agregar(fs::path(directorioEscena).parent_path());
-    }
-    return candidatos;
-}
-
 std::unordered_set<std::string> recolectarRutasTexturaEscena(
     ListaDE<GameObject*>* objs) {
     std::unordered_set<std::string> rutas;
@@ -179,40 +152,13 @@ bool GameScene::guardarSnapshotSimulacion() {
     eliminarSnapshotSimulacion();
     if (!sceneSerializer) return false;
 
-    namespace fs = std::filesystem;
-    const auto marca = std::chrono::steady_clock::now().time_since_epoch().count();
-    const auto bases = candidatosBaseSnapshotSimulacion(directorioEscena_);
     camaraActivaAlIniciar = getActiveCameraId();
-
-    for (const fs::path& base : bases) {
-        std::error_code ec;
-        directorioSnapshot_.clear();
-        indiceSnapshot_.clear();
-        for (unsigned int intento = 0; intento < 32; ++intento) {
-            const fs::path candidato =
-                base / (".funshi-simulation-" + std::to_string(marca) + "-" +
-                        std::to_string(intento));
-            ec.clear();
-            if (!fs::create_directory(candidato, ec)) {
-                if (ec) break;
-                continue;
-            }
-            ec.clear();
-            if (!fs::create_directory(candidato / "Scene", ec) || ec) {
-                fs::remove_all(candidato, ec);
-                break;
-            }
-            directorioSnapshot_ = candidato.string();
-            indiceSnapshot_ = (candidato / "SceneBBDDObjetos.txt").string();
-            break;
-        }
-        if (directorioSnapshot_.empty()) continue;
-
-        sceneSerializer->save((fs::path(directorioSnapshot_) / "Scene").string());
-        if (snapshotSimulacionDisponible()) {
-            return true;
-        }
-        eliminarSnapshotSimulacion();
+    // Mismos bytes que el guardado en disco (indice y un FOB2 por objeto) y
+    // el mismo efecto sobre la escena viva (ids 0 reasignados), en memoria.
+    sceneSerializer->save(snapshotSimulacion_);
+    if (snapshotSimulacion_.valido()) {
+        haySnapshotSimulacion_ = true;
+        return true;
     }
 
     std::cerr << "[escena] no se pudo crear el estado inicial de la "
@@ -252,11 +198,9 @@ bool GameScene::validarIndiceSnapshot(const std::string& indicePathStr,
     return objetosValidados > 0 && !indice.bad() && indice.eof();
 }
 
+// El snapshot se valida una vez al guardarlo y no cambia hasta retirarlo.
 bool GameScene::snapshotSimulacionDisponible() const {
-    if (indiceSnapshot_.empty() || directorioSnapshot_.empty()) return false;
-    return validarIndiceSnapshot(
-        indiceSnapshot_,
-        (std::filesystem::path(directorioSnapshot_) / "Scene").string());
+    return haySnapshotSimulacion_;
 }
 
 bool GameScene::restaurarSnapshotSimulacion() {
@@ -284,9 +228,7 @@ bool GameScene::restaurarSnapshotSimulacionValidado() {
     herramientaCanvas_.reiniciar();
     herramientaCanvas3D_.reiniciar();
     if (sceneRenderer) sceneRenderer->limpiarCachesEscena();
-    sceneSerializer->load(indiceSnapshot_,
-                          (std::filesystem::path(directorioSnapshot_) / "Scene")
-                              .string());
+    sceneSerializer->load(snapshotSimulacion_);
     prepararEscenaCargadaJuego(camaraActivaAlIniciar, /*preservarEstado=*/true);
     if (selecteableGUI) {
         selecteableGUI->arbolObjetos().fijarNodosAbiertos(nodosAbiertosPrevios);
@@ -300,15 +242,8 @@ bool GameScene::restaurarSnapshotSimulacionValidado() {
 }
 
 void GameScene::eliminarSnapshotSimulacion() noexcept {
-    if (directorioSnapshot_.empty()) return;
-    std::error_code ec;
-    std::filesystem::remove_all(directorioSnapshot_, ec);
-    if (ec) {
-        std::cerr << "[escena] no se pudo retirar el estado temporal de la "
-                     "simulacion: " << ec.message() << '\n';
-    }
-    directorioSnapshot_.clear();
-    indiceSnapshot_.clear();
+    snapshotSimulacion_.clear();
+    haySnapshotSimulacion_ = false;
 }
 
 void GameScene::limpiarRuntimeSimulacion(bool finPartida) {

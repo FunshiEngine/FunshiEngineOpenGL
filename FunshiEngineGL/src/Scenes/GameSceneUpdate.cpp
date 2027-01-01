@@ -419,7 +419,7 @@ void GameScene::inicializarSimulacionEscena(bool porCambioEscena) {
     inputScripts.reset();
     // El snapshot de simulacion solo existe en el editor para volver al
     // estado previo al pulsar Stop/Reset; en el juego exportado no se crea.
-    if (managerGUI != nullptr && directorioSnapshot_.empty()) {
+    if (managerGUI != nullptr && !haySnapshotSimulacion_) {
         guardarSnapshotSimulacion();
     }
     auto* gameObjects = getGameObjectsScene();

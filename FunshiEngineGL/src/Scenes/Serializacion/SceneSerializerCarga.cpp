@@ -71,7 +71,7 @@ bool idDesdeLinea(const std::string& name, int& id) {
  * destruyendo la escena. Si lo que sigue no es "=>", se devuelve a la
  * posicion para que el bucle principal la procese con normalidad.
  */
-void saltarBloqueHijos(std::ifstream& file) {
+void saltarBloqueHijos(std::istream& file) {
     const std::streampos trasLinea = file.tellg();
     std::string marcador;
     if (!getlineLimpio(file, marcador))
@@ -94,9 +94,10 @@ void saltarBloqueHijos(std::ifstream& file) {
 }  // namespace
 
 void SceneSerializer::loadPreOrder(
-    std::ifstream& file,
+    std::istream& file,
     GameObject* parent,
     const std::string& semiPath,
+    const SnapshotEscena* memoria,
     bool& cargaCompleta)
 {
     std::string line;
@@ -219,8 +220,23 @@ void SceneSerializer::loadPreOrder(
          * GameObject::loadEntity() construye:
          *
          * semiPath/ObjectN#.db
+         *
+         * Desde un snapshot en memoria se leen los bytes guardados bajo ese
+         * mismo nombre de archivo; si no estan, falla igual que un archivo
+         * inexistente.
          */
-        if (!object->loadEntity(semiPath)) {
+        bool binarioLeido = false;
+        if (memoria) {
+            const auto binario = memoria->objetos.find(
+                "ObjectN" + std::to_string(object->getId()) + ".db");
+            if (binario != memoria->objetos.end()) {
+                std::istringstream entrada(binario->second);
+                binarioLeido = object->loadEntity(entrada);
+            }
+        } else {
+            binarioLeido = object->loadEntity(semiPath);
+        }
+        if (!binarioLeido) {
             cargaCompleta = false;
             const std::filesystem::path rutaObjeto =
                 std::filesystem::path(semiPath) /
@@ -337,6 +353,7 @@ void SceneSerializer::loadPreOrder(
                 file,
                 loaded,
                 semiPath,
+                memoria,
                 cargaCompleta
             );
 

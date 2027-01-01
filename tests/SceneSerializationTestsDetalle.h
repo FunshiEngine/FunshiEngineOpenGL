@@ -286,5 +286,10 @@ void getComponentPorBaseYOrdenDeInsercion();
 void vistaPlanaConMuchosHermanos();
 void identidadDeObjetosEnLaEscena();
 void listasLargasDelEditor();
+void snapshotDePlayConBytesFijos();
+void binarioDeObjetoEnFlujoIgualQueEnArchivo();
+void snapshotDePlayEnMemoriaIgualQueEnDisco();
+void validacionDelSnapshotEnMemoria();
+void undoSobreviveSnapshotEnMemoria();
 
 #endif

@@ -67,6 +67,8 @@ Spielobjekt der Szene: eine `Entity` mit Komponenten und einer Hierarchie von Ki
 | `virtual void update(float deltaTime)` | Ist das Objekt in der Hierarchie aktiv, wird der `RigidBody` aus der Physik synchronisiert und die Komponenten werden durchlaufen, wobei `actualizar` in den Skripten und `onUpdate` in allen aufgerufen wird. |
 | `bool saveEntity(std::string filename) override` | Serialisiert das Objekt in die Datei `ObjectN<id>.db` innerhalb des Ordners `filename`. Gibt `false` zurück, wenn sie nicht geöffnet oder geschrieben werden konnte. |
 | `bool loadEntity(std::string filename) override` | Liest das Objekt aus der Datei `ObjectN<id>.db` des Ordners `filename`. Gibt `false` zurück, wenn die Datei nicht geöffnet werden konnte. |
+| `bool saveEntity(std::ostream & salida)` | Schreibt in `salida` dieselben Bytes, die `saveEntity(filename)` in `ObjectN<id>.db` hinterlässt. Gibt `false` zurück, wenn der Strom zu Beginn nicht in gutem Zustand ist oder in einen Fehlerzustand gerät. |
+| `bool loadEntity(std::istream & entrada)` | Liest das Objekt aus `entrada` genauso wie `loadEntity(filename)` aus seiner Datei. Gibt `false` zurück, wenn der Strom zu Beginn nicht in gutem Zustand ist. |
 
 ### [`Objetos/GameObject.cpp`](../../FunshiEngineGL/src/Objetos/GameObject.cpp)
 

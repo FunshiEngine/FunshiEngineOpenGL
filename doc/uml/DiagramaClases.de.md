@@ -395,6 +395,8 @@ classDiagram
     class SceneSerializer {
         +save(prefix) bool
         +load(pathTxt, semiPath) bool
+        +save(destino: SnapshotEscena)
+        +load(origen: SnapshotEscena) bool
     }
     class ManifiestoAssets {
         <<static>>

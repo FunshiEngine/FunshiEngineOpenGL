@@ -39,8 +39,8 @@ constexpr std::uint32_t kMaxPayloadComponente = 16u * 1024u * 1024u;
 } // namespace
 
 void Entity::serializeGlobalAtributes() {
-    auto* file = myBinario->getOfBinariFile();
-    if (file && file->is_open()) {
+    auto* file = myBinario->getSalida();
+    if (file && myBinario->salidaAbierta()) {
         const std::uint32_t flags = serializeFlags();
         file->write(reinterpret_cast<const char*>(&kObjetoMagicV2),
                     sizeof(kObjetoMagicV2));
@@ -60,7 +60,7 @@ void Entity::serializeExternalAtributes() {
 }
 
 void Entity::serializeTransformOrigin() {
-    auto* file = myBinario->getOfBinariFile();
+    auto* file = myBinario->getSalida();
     const std::uint8_t hasTransform = transformOrigin != nullptr ? 1u : 0u;
     file->write(reinterpret_cast<const char*>(&hasTransform),
                 sizeof(hasTransform));
@@ -92,8 +92,8 @@ void Entity::serializeTransformOrigin() {
 void Entity::deserializeGlobalAtributes() {
     versionSerializacionLectura_ = 1u;
     flagsSerializacionLectura_ = 0u;
-    auto* file = myBinario->getIfBinariFile();
-    if (file && file->is_open()) {
+    auto* file = myBinario->getEntrada();
+    if (file && myBinario->entradaAbierta()) {
         const std::streampos inicio = file->tellg();
         const int primero = file->peek();
         if (primero == static_cast<int>('F')) {
@@ -123,7 +123,7 @@ void Entity::deserializeExternalAtributes() {
 }
 
 void Entity::deserializeTransformOrigin() {
-    auto* file = myBinario->getIfBinariFile();
+    auto* file = myBinario->getEntrada();
 
     if (versionSerializacionLectura_ >= 2u) {
         std::uint8_t hasTransform = 0u;
@@ -242,7 +242,7 @@ void Entity::deserializeTransformOrigin() {
 }
 
 void Entity::serializeEntityComponents() {
-    auto* file = myBinario->getOfBinariFile();
+    auto* file = myBinario->getSalida();
 
     const std::uint32_t count = static_cast<std::uint32_t>(components->tam());
     file->write(reinterpret_cast<const char*>(&count), sizeof(count));
@@ -304,7 +304,7 @@ namespace {
 // Las escenas guardadas con la interfaz nativa anterior (UIComponent) traen su
 // bloque binario; se salta entero para que el resto del objeto siga alineado.
 // Formato: marca, version, activo, z, tamano del bloque y el bloque.
-void saltarInterfazNativaAnterior(std::ifstream* file) {
+void saltarInterfazNativaAnterior(std::istream* file) {
     constexpr std::size_t kMarca = 0x55494A31u;
     constexpr std::size_t kCota = 4u * 1024u * 1024u;
     std::size_t marca = 0;
@@ -330,7 +330,7 @@ void saltarInterfazNativaAnterior(std::ifstream* file) {
 } // namespace
 
 void Entity::deserializeEntityComponents(GameObject& owner) {
-    auto* file = myBinario->getIfBinariFile();
+    auto* file = myBinario->getEntrada();
 
     const bool formatoV2 = versionSerializacionLectura_ >= 2u;
     size_t count = 0;

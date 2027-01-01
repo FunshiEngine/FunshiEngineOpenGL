@@ -291,7 +291,7 @@ std::uint32_t GameObject::serializeFlags() const {
 void GameObject::serializeLocalAtributes() {
 
     auto* file =
-        myBinario->getOfBinariFile();
+        myBinario->getSalida();
 
     file->write(
         reinterpret_cast<const char*>(&state),
@@ -341,7 +341,7 @@ void GameObject::serializeLocalAtributes() {
 void GameObject::deserializeLocalAtributes() {
 
     auto* file =
-        myBinario->getIfBinariFile();
+        myBinario->getEntrada();
 
     file->read(
         reinterpret_cast<char*>(&state),
@@ -491,3 +491,33 @@ bool GameObject::loadEntity(std::string filename) {
 }
 
 
+bool GameObject::saveEntity(std::ostream& salida) {
+
+    myBinario =
+        std::make_unique<Binario>(salida);
+
+    if (!myBinario->ofOpenBinary())
+        return false;
+
+    serializeEntity();
+
+    salida.flush();
+    const bool ok = salida.good();
+    myBinario->ofCloseBinary();
+    return ok;
+}
+
+
+bool GameObject::loadEntity(std::istream& entrada) {
+
+    myBinario =
+        std::make_unique<Binario>(entrada);
+
+    if (!myBinario->ifOpenBinary())
+        return false;
+
+    deserializeEntity();
+
+    myBinario->ifCloseBinary();
+    return true;
+}

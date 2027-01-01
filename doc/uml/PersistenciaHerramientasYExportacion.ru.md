@@ -136,7 +136,7 @@ classDiagram
 | Компонент | Назначение |
 |---|---|
 | `Proceso::ejecutar` / `ejecutarConBloque` (`FileManager/Procesos/`) | Запускает процессы без shell. Windows: `CreateProcessW` с `CREATE_NO_WINDOW`; внутренняя функция `lanzar()`, получающая блок окружения UTF-16, добавляет `CREATE_UNICODE_ENVIRONMENT`, если блок передан. POSIX: `argv`/`envp` подготавливаются до `fork`, `dup2`, `execvp` и `waitpid` |
-| `Binario` (`GestorDeArchivos/`) | Некопируемая обёртка над бинарными `ofstream`/`ifstream` |
+| `Binario` (`GestorDeArchivos/`) | Некопируемая обёртка над бинарными `ofstream`/`ifstream` или над уже открытым внешним потоком |
 
 ---
 
