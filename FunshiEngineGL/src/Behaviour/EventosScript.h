@@ -113,6 +113,10 @@ public:
     void quitarDe(Dueno dueno);
     std::size_t oyentes(Dueno dueno = nullptr) const;
     std::size_t oyentesDeEvento(const std::string& nombreEvento) const;
+    // true si alguna suscripcion escucha ColisionInicio, ColisionPersistencia
+    // o ColisionFin. Sin oyentes, quien emite colisiones puede no armar los
+    // datos del evento: emitirColision no le entregaria nada a nadie.
+    bool hayOyentesDeColision() const;
 
     // Publica un evento personalizado del juego. Devuelve false si el nombre
     // esta vacio o corresponde a un evento interno reservado del motor.
@@ -140,12 +144,17 @@ private:
     };
 
     std::map<std::int64_t, std::shared_ptr<Suscripcion>> suscripciones_;
+    // Suscripciones registradas por nombre de evento. Se mantiene en cada alta
+    // y baja de suscripciones_ (todas las registradas estan activas).
+    std::map<std::string, std::size_t, std::less<>> conteoPorEvento_;
     std::int64_t proximoId_ = 1;
     int profundidadEmision_ = 0;
 
     static bool coincide(const Filtro& filtro, const Datos& datos);
     void emitirInterno(const Datos& datos);
     void soltar(const std::shared_ptr<Suscripcion>& s);
+    void sumarAlConteo(const std::string& nombreEvento);
+    void restarDelConteo(const std::string& nombreEvento);
 };
 
 #endif  // EVENTOS_SCRIPT_H

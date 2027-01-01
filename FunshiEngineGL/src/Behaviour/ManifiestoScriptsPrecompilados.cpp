@@ -41,21 +41,6 @@ std::string aMinusculas(std::string s) {
     return s;
 }
 
-bool mismaRutaRelativa(const std::string& a, const std::string& b) {
-#if defined(_WIN32)
-    return aMinusculas(a) == aMinusculas(b);
-#else
-    if (a == b) return true;
-    // Permite coincidencia entre prefijo "Scripts/" y "scripts/".
-    if (a.size() == b.size() && a.size() >= 8 &&
-        aMinusculas(a.substr(0, 8)) == "scripts/" &&
-        aMinusculas(b.substr(0, 8)) == "scripts/") {
-        return a.substr(8) == b.substr(8);
-    }
-    return false;
-#endif
-}
-
 std::string nombreArchivo(const std::string& ruta) {
     const std::size_t sep = ruta.find_last_of("/\\");
     return sep == std::string::npos ? ruta : ruta.substr(sep + 1);

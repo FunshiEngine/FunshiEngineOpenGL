@@ -245,6 +245,7 @@ int main() {
     testLecturaAcotaValores();
     testSeleccionDeProyectores();
     testSeleccionSinCandidatos();
+    testAvisoLimiteProyectores();
     testMapaDeSombras();
     testMapaCubemap();
     testElProyectorConservaElIndiceDeSuLuz();

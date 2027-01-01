@@ -23,7 +23,9 @@
 #include "../Hilos/TareasScript.h"
 
 #include <exception>
+#include <initializer_list>
 #include <iostream>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -100,6 +102,7 @@ std::int64_t EventosScript::suscribir(Dueno dueno, const Filtro& filtro,
                 existente->filtro.claveUnica == filtro.claveUnica) {
                 std::shared_ptr<Suscripcion> vieja = existente;
                 suscripciones_.erase(it);
+                restarDelConteo(vieja->filtro.nombreEvento);
                 soltar(vieja);
                 break;
             }
@@ -113,7 +116,18 @@ std::int64_t EventosScript::suscribir(Dueno dueno, const Filtro& filtro,
     s->oyente = std::move(oyente);
     s->liberar = std::move(liberar);
     suscripciones_[s->id] = s;
+    sumarAlConteo(s->filtro.nombreEvento);
     return s->id;
+}
+
+void EventosScript::sumarAlConteo(const std::string& nombreEvento) {
+    ++conteoPorEvento_[nombreEvento];
+}
+
+void EventosScript::restarDelConteo(const std::string& nombreEvento) {
+    const auto it = conteoPorEvento_.find(nombreEvento);
+    if (it == conteoPorEvento_.end()) return;
+    if (--it->second == 0) conteoPorEvento_.erase(it);
 }
 
 void EventosScript::soltar(const std::shared_ptr<Suscripcion>& s) {
@@ -132,6 +146,7 @@ bool EventosScript::desuscribir(std::int64_t id) {
     if (it == suscripciones_.end()) return false;
     std::shared_ptr<Suscripcion> s = it->second;
     suscripciones_.erase(it);
+    restarDelConteo(s->filtro.nombreEvento);
     soltar(s);
     return true;
 }
@@ -141,6 +156,7 @@ void EventosScript::quitarDe(Dueno dueno) {
     for (auto it = suscripciones_.begin(); it != suscripciones_.end();) {
         if (!dueno || it->second->dueno == dueno) {
             quitadas.push_back(it->second);
+            restarDelConteo(it->second->filtro.nombreEvento);
             it = suscripciones_.erase(it);
         } else {
             ++it;
@@ -159,10 +175,16 @@ std::size_t EventosScript::oyentes(Dueno dueno) const {
 
 std::size_t EventosScript::oyentesDeEvento(const std::string& nombreEvento) const {
     if (nombreEvento.empty()) return suscripciones_.size();
-    std::size_t n = 0;
-    for (const auto& par : suscripciones_)
-        if (par.second->filtro.nombreEvento == nombreEvento) ++n;
-    return n;
+    const auto it = conteoPorEvento_.find(nombreEvento);
+    return it != conteoPorEvento_.end() ? it->second : 0;
+}
+
+bool EventosScript::hayOyentesDeColision() const {
+    for (const char* nombre : {kColisionInicio, kColisionPersistencia, kColisionFin}) {
+        if (conteoPorEvento_.find(std::string_view(nombre)) != conteoPorEvento_.end())
+            return true;
+    }
+    return false;
 }
 
 bool EventosScript::publicarPersonalizado(const std::string& nombre,

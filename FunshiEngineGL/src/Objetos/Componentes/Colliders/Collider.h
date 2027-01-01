@@ -99,8 +99,10 @@ public:
     Collider* contactoEnIndice(std::size_t indice) const;
 
     // Transform global POR VALOR. Composicion real con matrices si owner:
-    // global = owner->getGlobalTransform() x myTransform. Sin owner = fallback
-    // legacy (suma de posiciones, sin rotacion del padre).
+    // global = owner->getGlobalTransform() x myTransform. Sin owner, la misma
+    // composicion con transformOfDadObject; sin ninguno de los dos, copia del
+    // local. Si ni el padre ni el local cambiaron desde la consulta anterior
+    // devuelve el mismo resultado sin recalcularlo.
     Transform getGlobalTransform() const;
 
     // Acceso no-duenio a la shape: la construye lazy y queda viva
@@ -122,5 +124,23 @@ public:
 
 private:
     std::vector<Collider*> contactos_;
+
+    // Ultimo transform global calculado por composicion (con dueno o con el
+    // transform del padre). La clave son los 10 floats que lee
+    // buildMatrixFromTransform del padre usado y del local, mas el camino:
+    // con la misma clave el resultado es el mismo al bit, asi que se devuelve
+    // la copia guardada sin componer ni descomponer de nuevo.
+    struct MemoTransformGlobal {
+        bool valido = false;
+        int camino = 0;
+        float padre[10] = {};
+        float local[10] = {};
+        Transform resultado;
+    };
+    mutable MemoTransformGlobal memoGlobal_;
+
+    // global = padre x myTransform, descompuesto sobre un Transform nuevo, con
+    // el memo de arriba.
+    Transform componerConPadre(int camino, Transform* padre) const;
 };
 #endif

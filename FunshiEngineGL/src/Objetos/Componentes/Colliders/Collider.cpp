@@ -22,6 +22,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <btBulletDynamicsCommon.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -152,26 +153,66 @@ void Collider::setRadio(float radio) {
 }
 
 float Collider::getRadio() { return radio; }
+
+namespace {
+
+// Los 10 floats que lee buildMatrixFromTransform: posicion, rotacion y escala
+// de los arreglos publicos.
+void capturarTransform10(Transform* t, float out[10]) {
+    const float* p = t->getTranslatef();
+    const float* r = t->getRotatef();
+    const float* e = t->getScalef();
+    out[0] = p[0]; out[1] = p[1]; out[2] = p[2];
+    out[3] = r[0]; out[4] = r[1]; out[5] = r[2]; out[6] = r[3];
+    out[7] = e[0]; out[8] = e[1]; out[9] = e[2];
+}
+
+constexpr int kCaminoDueno = 1;
+constexpr int kCaminoPadre = 2;
+
+} // namespace
+
+Transform Collider::componerConPadre(int camino, Transform* padre) const {
+    float padreAhora[10];
+    float localAhora[10];
+    capturarTransform10(padre, padreAhora);
+    capturarTransform10(myTransform.get(), localAhora);
+    if (memoGlobal_.valido && memoGlobal_.camino == camino &&
+        std::memcmp(padreAhora, memoGlobal_.padre, sizeof(padreAhora)) == 0 &&
+        std::memcmp(localAhora, memoGlobal_.local, sizeof(localAhora)) == 0) {
+        return memoGlobal_.resultado;
+    }
+
+    float parentMat[16], localMat[16], globalMat[16];
+    buildMatrixFromTransform(padre, parentMat);
+    buildMatrixFromTransform(myTransform.get(), localMat);
+
+    glm::mat4 mParent = glm::make_mat4(parentMat);
+    glm::mat4 mLocal = glm::make_mat4(localMat);
+    glm::mat4 mGlobal = mParent * mLocal;
+    const float* ptr = glm::value_ptr(mGlobal);
+    for (int i = 0; i < 16; ++i) globalMat[i] = ptr[i];
+
+    // Siempre sobre un Transform nuevo: si la matriz no es finita la
+    // descomposicion se aborta y queda el valor por defecto.
+    Transform resultado;
+    decomposeMatrixToTransform(globalMat, &resultado);
+
+    memoGlobal_.resultado = resultado;
+    std::memcpy(memoGlobal_.padre, padreAhora, sizeof(padreAhora));
+    std::memcpy(memoGlobal_.local, localAhora, sizeof(localAhora));
+    memoGlobal_.camino = camino;
+    memoGlobal_.valido = true;
+    return resultado;
+}
+
 Transform Collider::getGlobalTransform() const {
     // Composicion real con matrices: global = owner->getGlobalTransform()
-    // (incluye jerarquia, rotacion y escala de ancestros) x myTransform.
+    // (incluye jerarquia, rotacion y escala de ancestros) x myTransform. El
+    // global del dueno se pide siempre: mantiene su propia cache.
     if (owner) {
         Transform* ownerGlobal = owner->getGlobalTransform();
-        if (ownerGlobal) {
-            float parentMat[16], localMat[16], globalMat[16];
-            buildMatrixFromTransform(ownerGlobal, parentMat);
-            buildMatrixFromTransform(myTransform.get(), localMat);
-
-            glm::mat4 mParent = glm::make_mat4(parentMat);
-            glm::mat4 mLocal = glm::make_mat4(localMat);
-            glm::mat4 mGlobal = mParent * mLocal;
-            const float* ptr = glm::value_ptr(mGlobal);
-            for (int i = 0; i < 16; ++i) globalMat[i] = ptr[i];
-
-            Transform resultado;
-            decomposeMatrixToTransform(globalMat, &resultado);
-            return resultado;
-        }
+        if (ownerGlobal) return componerConPadre(kCaminoDueno, ownerGlobal);
     }
 
     // Fallback legacy (sin owner): MISMA composicion de matrices usando el
@@ -180,27 +221,15 @@ Transform Collider::getGlobalTransform() const {
     // rotado o escalado, y la coordenada global del collider se corre respecto
     // de donde tendria que colisionar (el objeto 'flota'). Con la matriz, la
     // rotacion y escala del padre se aplican de verdad sobre el offset local.
-    if (transformOfDadObject) {
-        float parentMat[16], localMat[16], globalMat[16];
-        buildMatrixFromTransform(transformOfDadObject, parentMat);
-        buildMatrixFromTransform(myTransform.get(), localMat);
-
-        glm::mat4 mGlobal = glm::make_mat4(parentMat) * glm::make_mat4(localMat);
-        const float* ptr = glm::value_ptr(mGlobal);
-        for (int i = 0; i < 16; ++i) globalMat[i] = ptr[i];
-
-        Transform resultado;
-        decomposeMatrixToTransform(globalMat, &resultado);
-        return resultado;
-    }
+    if (transformOfDadObject) return componerConPadre(kCaminoPadre, transformOfDadObject);
 
     // Ultimo recurso: copia del local (mas que nada por seguridad).
     Transform resultado;
-    float* myPos = myTransform->getTranslatef();
+    const float* myPos = myTransform->getTranslatef();
     resultado.setTranslatef(myPos[0], myPos[1], myPos[2]);
-    float* myRots = myTransform->getRotatef();
+    const float* myRots = myTransform->getRotatef();
     resultado.setRotatef(myRots[0], myRots[1], myRots[2], myRots[3]);
-    float* myScales = myTransform->getScalef();
+    const float* myScales = myTransform->getScalef();
     resultado.setScalef(myScales[0], myScales[1], myScales[2]);
     return resultado;
 }
@@ -226,8 +255,8 @@ bool Collider::isCollision(Collider* other) {
     Transform myT = this->getGlobalTransform();
     Transform otherT = other->getGlobalTransform();
 
-    float* myPos = myT.getTranslatef();
-    float* otherPos = otherT.getTranslatef();
+    const float* myPos = myT.getTranslatef();
+    const float* otherPos = otherT.getTranslatef();
 
     float dxmyTransform = myPos[0];
     float dymyTransform = myPos[1];

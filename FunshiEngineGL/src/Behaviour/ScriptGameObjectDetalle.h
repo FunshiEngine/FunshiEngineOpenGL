@@ -89,15 +89,36 @@ namespace ScriptGameObjectDetalle {
 // durante el recorrido de actualizacion reconstruiria la vista lineal
 // (refreshGameObjectView) e invalidaria el iterador en curso.
 // ============================================================================
+// Cada pedido guarda el ObjetoHandle de los objetos de la escena a los que
+// se refiere y los resuelve al procesarse: si uno se borro entre medias y
+// otro objeto ocupo su direccion, el handle ya no lo encuentra.
 struct AltaPendiente {
     std::unique_ptr<GameObject> objeto;
-    GameObject* padre = nullptr;
+    // Padre pedido: un objeto de la escena o una alta anterior de la misma
+    // cola (clones y prefabs), que ya esta insertada cuando se procesa esta.
+    ObjetoHandle padre{};
 };
 
 struct ComponentePendiente {
     GameObject* objeto = nullptr;
+    ObjetoHandle handle{};
     std::unique_ptr<Component> componente;
 };
+
+struct BajaPendiente {
+    GameObject* objeto = nullptr;
+    ObjetoHandle handle{};
+};
+
+inline ObjetoHandle handleDe(const GameObject* objeto) noexcept {
+    return objeto ? objeto->getHandle() : ObjetoHandle{};
+}
+
+// El objeto vivo `objeto` coincide con lo que guarda el pedido.
+inline bool mismoObjeto(GameObject* guardado, ObjetoHandle handle,
+                        const GameObject* objeto) noexcept {
+    return guardado == objeto && objeto && handle == objeto->getHandle();
+}
 
 }  // namespace ScriptGameObjectDetalle
 using namespace ScriptGameObjectDetalle;
@@ -320,7 +341,7 @@ extern void* g_contextoCamara;
 extern ScriptAudioHandles g_sonidosScript;
 extern std::vector<AltaPendiente> altasPendientes_;
 extern std::vector<ComponentePendiente> componentesPendientes_;
-extern std::vector<GameObject*> bajasPendientes_;
+extern std::vector<BajaPendiente> bajasPendientes_;
 
 }  // namespace ScriptGameObjectDetalle
 using namespace ScriptGameObjectDetalle;

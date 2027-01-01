@@ -1648,10 +1648,10 @@ void syncFisicaSalteaSoloSiNadaCambio() {
     CHECK(std::fabs(p[0] - 1.0f) < 1e-4f && std::fabs(p[1] - 5.0f) < 1e-4f,
           "si algo movio al dueno, vuelve a la pose del cuerpo");
 
-    t->getTranslatef()[0] = 4.0f;  // escritura directa al arreglo
+    t->setTranslatef(4.0f, p[1], p[2]);  // solo cambia un eje
     rb->syncPhysicsToGameObject();
     CHECK(std::fabs(p[0] - 1.0f) < 1e-4f,
-          "una escritura directa al transform tambien se corrige");
+          "un cambio de un solo eje del transform tambien se corrige");
 }
 
 // Paso, tope de subpasos, reposo y piso invisible salen de Rendimiento.json.
@@ -2480,6 +2480,35 @@ void capsulaColliderFormaYGuardado() {
         const int n = nav.buscarCamino(1.5f, 0.0f, 4.5f, 7.5f, 0.0f, 4.5f, ruta, 32);
         CHECK(n >= 2 && std::fabs(ruta.back()[0] - 7.5f) < 0.6f && std::fabs(ruta.back()[2] - 4.5f) < 0.6f,
               "NavGrid2D encuentra ruta valida rodeando muro vertical");
+
+        // Consultas repetidas sobre la misma grilla, tambien tras rehacerla
+        // con otro tamano: mismas rutas que en una grilla recien armada.
+        auto mismaRuta = [](const std::vector<std::array<float, 3>>& a,
+                            const std::vector<std::array<float, 3>>& b) {
+            return a == b;
+        };
+        NavGrid2D fresca;
+        fresca.configurarManual(0.0f, 0.0f, 1.0f, W, H, grid, 0.0f);
+        std::vector<std::array<float, 3>> rutaFresca;
+        const int nVuelta = nav.buscarCamino(7.5f, 0.0f, 4.5f, 1.5f, 0.0f, 4.5f, ruta, 32);
+        fresca.buscarCamino(7.5f, 0.0f, 4.5f, 1.5f, 0.0f, 4.5f, rutaFresca, 32);
+        CHECK(nVuelta >= 2 && mismaRuta(ruta, rutaFresca),
+              "NavGrid2D repite la ruta de una grilla nueva en consultas sucesivas");
+        const int W2 = 15, H2 = 12;
+        std::vector<std::uint8_t> grande(static_cast<std::size_t>(W2 * H2), NavGrid2D::Libre);
+        for (int z = 0; z <= 9; ++z) grande[static_cast<std::size_t>(z * W2 + 7)] = NavGrid2D::Bloqueada;
+        nav.configurarManual(0.0f, 0.0f, 1.0f, W2, H2, grande, 0.0f);
+        NavGrid2D frescaGrande;
+        frescaGrande.configurarManual(0.0f, 0.0f, 1.0f, W2, H2, grande, 0.0f);
+        const int nGrande = nav.buscarCamino(1.5f, 0.0f, 2.5f, 13.5f, 0.0f, 2.5f, ruta, 32);
+        frescaGrande.buscarCamino(1.5f, 0.0f, 2.5f, 13.5f, 0.0f, 2.5f, rutaFresca, 32);
+        CHECK(nGrande >= 2 && mismaRuta(ruta, rutaFresca),
+              "NavGrid2D rehecha con otro tamano da la ruta de una grilla nueva");
+        nav.configurarManual(0.0f, 0.0f, 1.0f, W, H, grid, 0.0f);
+        nav.buscarCamino(1.5f, 0.0f, 4.5f, 7.5f, 0.0f, 4.5f, ruta, 32);
+        fresca.buscarCamino(1.5f, 0.0f, 4.5f, 7.5f, 0.0f, 4.5f, rutaFresca, 32);
+        CHECK(mismaRuta(ruta, rutaFresca),
+              "NavGrid2D vuelta al tamano chico da la ruta de una grilla nueva");
     }
 
     // Prioridad de render en Model (v3 retrocompatible para desempatar solapamientos).
@@ -2620,7 +2649,7 @@ void capsulaColliderFormaYGuardado() {
               "RigidBody::setCollider reconecta el cuerpo fisico tras reemplazar collider");
     }
 
-    // A1: Cache de Entity::getGlobalTransform() + atajo padre identidad + invalidacion por mutacion directa
+    // A1: Cache de Entity::getGlobalTransform() + atajo padre identidad + invalidacion por setters
     {
         auto padre = GameObjectFactory::createSimpleObject(nullptr, "PadreCache");
         auto hijo = GameObjectFactory::createSimpleObject(nullptr, "HijoCache");
@@ -2643,17 +2672,17 @@ void capsulaColliderFormaYGuardado() {
                   std::fabs(g1->getTranslatef()[2] - 4.0f) < 1e-4f,
               "getGlobalTransform calcula y reutiliza cache cuando padre y local no cambiaron");
 
-        // Mutacion directa sobre el array crudo (getTranslatef()[0] = ...): debe invalidar!
-        tHijo->getTranslatef()[0] = 6.0f;
+        // Escritura por setter de un solo eje del hijo: debe invalidar.
+        tHijo->setTranslatef(6.0f, 3.0f, -1.0f);
         Transform* g3 = hijo->getGlobalTransform();
-        CHECK(std::fabs(g3->getTranslatef()[0] - 16.0f) < 1e-4f,
-              "getGlobalTransform detecta mutacion directa en getTranslatef() del hijo");
+        CHECK(g3 == g1 && std::fabs(g3->getTranslatef()[0] - 16.0f) < 1e-4f,
+              "getGlobalTransform refleja un setter del hijo en la misma direccion");
 
-        // Mutacion directa del padre: tambien debe invalidar!
-        tPadre->getTranslatef()[2] = -2.0f;
+        // Escritura por setter de un solo eje del padre: tambien debe invalidar.
+        tPadre->setTranslatef(10.0f, 0.0f, -2.0f);
         Transform* g4 = hijo->getGlobalTransform();
-        CHECK(std::fabs(g4->getTranslatef()[2] + 3.0f) < 1e-4f,
-              "getGlobalTransform detecta mutacion directa en getTranslatef() del padre");
+        CHECK(g4 == g1 && std::fabs(g4->getTranslatef()[2] + 3.0f) < 1e-4f,
+              "getGlobalTransform refleja un setter del padre en la misma direccion");
     }
 
     // A3: Indice O(1) por etiqueta en SceneRegistry (alta, cambio dinamico de tag, borrado y clear)

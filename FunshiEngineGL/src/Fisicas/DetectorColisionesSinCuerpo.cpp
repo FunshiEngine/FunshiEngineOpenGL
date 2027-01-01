@@ -68,9 +68,8 @@ struct CallbackPar : public btCollisionWorld::ContactResultCallback {
 };
 
 btTransform construirTransformBullet(const Transform& globalTransform) {
-    Transform copia = globalTransform;
-    float* tr = copia.getTranslatef();
-    float* rotAxisAngle = copia.getRotatef();
+    const float* tr = globalTransform.getTranslatef();
+    const float* rotAxisAngle = globalTransform.getRotatef();
     btVector3 axis(rotAxisAngle[1], rotAxisAngle[2], rotAxisAngle[3]);
     if (axis.length2() == btScalar(0)) axis = btVector3(0, 1, 0);
     btQuaternion q;
@@ -145,7 +144,7 @@ std::vector<EventoContacto> DetectorColisionesSinCuerpo::detectar(
 
         Transform globalT = col->getGlobalTransform();
         if (!rb) {
-            float* esc = globalT.getScalef();
+            const float* esc = globalT.getScalef();
             shape->setLocalScaling(btVector3(esc[0], esc[1], esc[2]));
         }
 

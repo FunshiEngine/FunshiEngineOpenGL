@@ -7,7 +7,7 @@
   <br/>
   <strong>Игровой движок и редактор реального времени</strong>
   <br/>
-  Написан на C++17 · Dear ImGui · OpenGL 3.3 Core
+  Написан на C++17 · Dear ImGui · OpenGL 4.3 Core (запасной вариант 3.3 Core) · OpenGL ES 3.0 на Android
 </div>
 
 ---
@@ -115,14 +115,14 @@ cd FunshiEngineGL/build && ctest --output-on-failure -j$(nproc)
 
 ## Документация
 
+- [doc/api/README.ru.md](doc/api/README.ru.md) – Справочник API: каждый класс, struct, enum и функция из `FunshiEngineGL/src/`, по модулям
 - [doc/uml/ArquitecturaUML.ru.md](doc/uml/ArquitecturaUML.ru.md) – Слоистая архитектура, карта модулей, зависимости и шаблоны проектирования
 - [doc/uml/DiagramaClases.ru.md](doc/uml/DiagramaClases.ru.md) – UML-диаграммы классов всех подсистем
 - [doc/uml/FlujoArranqueYBucle.ru.md](doc/uml/FlujoArranqueYBucle.ru.md) – Запуск, покадровый цикл, конечный автомат, ввод, GUI/MVP, локализация и команды
 - [doc/uml/PipelineRenderizado.ru.md](doc/uml/PipelineRenderizado.ru.md) – Бэкенд OpenGL/GLES3, шейдеры, тени, видимость, `LoteEstatico`, кластеры, Hi-Z, ландшафт и постобработка
 - [doc/uml/EscenaFisicaAudioAnimacion.ru.md](doc/uml/EscenaFisicaAudioAnimacion.ru.md) – Сущности, компоненты, сериализация, симуляция, физика Bullet, анимация, навигация, частицы, аудио и UI
-- [doc/uml/ScriptingEventosYExtension.ru.md](doc/uml/ScriptingEventosYExtension.ru.md) – Среда скриптов (C++/Java/Kotlin/Rust), ABI `v0.0.44`, рефлексия, события, потоки, моды `.fmod`, сеть UDP и WebUI
+- [doc/uml/ScriptingEventosYExtension.ru.md](doc/uml/ScriptingEventosYExtension.ru.md) – Среда скриптов (C++/Java/Kotlin/Rust), ABI `v0.0.45`, рефлексия, события, потоки, моды `.fmod`, сеть UDP и WebUI
 - [doc/uml/PersistenciaHerramientasYExportacion.ru.md](doc/uml/PersistenciaHerramientasYExportacion.ru.md) – Ассеты, файлы, конфигурация, проекты, Git, UDP-канал управления, инспекция, терминал, экспорт и диагностика
-- [doc/DocuTecnicoBugs.ru.md](doc/DocuTecnicoBugs.ru.md) – Технический реестр сбоев из-за ограничений внешних инструментов
 
 ---
 

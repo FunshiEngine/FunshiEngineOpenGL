@@ -40,6 +40,11 @@ void SceneObjectTree::dibujarDialogosModales() {
             const bool enter = ImGui::InputText(
                 "##id", bufferDialogo, sizeof(bufferDialogo),
                 ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_EnterReturnsTrue);
+            if (!errorDialogoId_.empty()) {
+                ImGui::Spacing();
+                ImGui::TextColored(TemaEditor::color(TemaEditor::RolColor::Error), "%s",
+                                   errorDialogoId_.c_str());
+            }
             ImGui::Spacing();
             ImGui::Separator();
             ImGui::Spacing();
@@ -51,19 +56,40 @@ void SceneObjectTree::dibujarDialogosModales() {
             const bool cancelado =
                 ImGui::Button(Localizacion::etiqueta(Texto::Cancelar).c_str(), Ui::px(120, 0)) ||
                 ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+            // Con un id que ya usa otro objeto el modal sigue abierto, con el
+            // motivo a la vista y el texto en el campo para corregirlo.
+            bool idRepetido = false;
             if (confirmado) {
                 int nuevoId = std::atoi(bufferDialogo);
                 const bool esRaiz = objetoEnDialogo->getParentEntity() == nullptr;
                 if (nuevoId > 0 || (esRaiz && nuevoId >= 0)) {
-                    objetoEnDialogo->setId(nuevoId);
-                    if (events)
-                        events->publish({SceneEventType::ComponentChanged,
-                                         objetoEnDialogo->getHandle(),
-                                         ObjetoHandle{},
-                                         objetoEnDialogo->getId()});
+                    // El registro mantiene el indice por id y rechaza ids
+                    // repetidos; un objeto que ya no esta registrado cierra
+                    // el dialogo sin cambios.
+                    bool aplicado = false;
+                    if (scene) {
+                        aplicado = scene->cambiarId(objetoEnDialogo, nuevoId);
+                        idRepetido = !aplicado && scene->contains(objetoEnDialogo);
+                    } else {
+                        objetoEnDialogo->setId(nuevoId);
+                        aplicado = true;
+                    }
+                    if (aplicado) {
+                        if (events)
+                            events->publish({SceneEventType::ComponentChanged,
+                                             objetoEnDialogo->getHandle(),
+                                             ObjetoHandle{},
+                                             objetoEnDialogo->getId()});
+                    } else if (idRepetido) {
+                        char aviso[256];
+                        std::snprintf(aviso, sizeof(aviso), Localizacion::tr(Texto::IdEnUso),
+                                      nuevoId);
+                        errorDialogoId_ = aviso;
+                    }
                 }
             }
-            if (confirmado || cancelado) {
+            if (cancelado || (confirmado && !idRepetido)) {
+                errorDialogoId_.clear();
                 dialogoActivo = DialogoTipo::Ninguno;
                 objetoEnDialogo = nullptr;
                 ImGui::CloseCurrentPopup();
@@ -141,7 +167,7 @@ void SceneObjectTree::dibujarDialogosModales() {
                                         Ui::px(120, 0))) {
                 renombrando = nullptr;
                 if (!objetosEnDialogoEliminar_.empty()) {
-                    objetosAEliminar_ = std::move(objetosEnDialogoEliminar_);
+                    objetosAEliminar_ = resolverObjetos(objetosEnDialogoEliminar_);
                 } else if (objetoEnDialogo) {
                     objetosAEliminar_ = {objetoEnDialogo};
                 }
@@ -393,13 +419,13 @@ void SceneObjectTree::applyDeferredOperations() {
                 if (GameObject* creado = scene->getObjectByID(cmd->idCreado())) {
                     expandirAncestros(creado);
                     editor->selectObject(creado);
-                    anclaSeleccion_ = creado;
+                    anclaSeleccion_ = creado->getHandle();
                 }
             } else if (ui) {
                 if (GameObject* creado = MenuCrearInterfaz::crear(
                         editor, scene, elementoUi, padre, true)) {
                     expandirAncestros(creado);
-                    anclaSeleccion_ = creado;
+                    anclaSeleccion_ = creado->getHandle();
                 }
             }
         }
@@ -511,6 +537,27 @@ void SceneObjectTree::applyDeferredOperations() {
     }
 }
 
+std::vector<ObjetoHandle> SceneObjectTree::handlesDe(
+    const std::vector<GameObject*>& objetos) {
+    std::vector<ObjetoHandle> handles;
+    handles.reserve(objetos.size());
+    for (const GameObject* objeto : objetos) {
+        if (objeto) handles.push_back(objeto->getHandle());
+    }
+    return handles;
+}
+
+std::vector<GameObject*> SceneObjectTree::resolverObjetos(
+    const std::vector<ObjetoHandle>& handles) const {
+    std::vector<GameObject*> objetos;
+    if (!scene) return objetos;
+    objetos.reserve(handles.size());
+    for (ObjetoHandle handle : handles) {
+        if (GameObject* objeto = scene->resolver(handle)) objetos.push_back(objeto);
+    }
+    return objetos;
+}
+
 bool SceneObjectTree::esDescendiente(GameObject* nodo, GameObject* ancestro) {
     for (Entity* p = nodo ? nodo->getParentEntity() : nullptr; p;
          p = p->getParentEntity()) {
@@ -528,16 +575,18 @@ void SceneObjectTree::manejarAtajos() {
         ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_X)) {
         auto objetivos = editor->seleccionSinDescendientes();
         if (objetivos.empty()) return;
-        objetosCopiados_ = std::move(objetivos);
+        objetosCopiados_ = handlesDe(objetivos);
         cortePendiente =
             ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_X);
     }
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_V)) {
+        // Quedan los copiados que siguen en la escena (por handle), sin la raiz.
+        GameObject* raiz = scene->getRoot();
         objetosCopiados_.erase(
             std::remove_if(objetosCopiados_.begin(), objetosCopiados_.end(),
-                           [&](GameObject* obj) {
-                               return !obj || obj == scene->getRoot() ||
-                                      !scene->contains(obj);
+                           [&](ObjetoHandle handle) {
+                               GameObject* obj = scene->resolver(handle);
+                               return !obj || obj == raiz;
                            }),
             objetosCopiados_.end());
         if (objetosCopiados_.empty()) {
@@ -547,7 +596,7 @@ void SceneObjectTree::manejarAtajos() {
         // Pegar con un objeto seleccionado entra como su hijo; sin seleccion
         // (clic en el vacio deselecciona) entra a la raiz. Diferido como el
         // resto: mutar el arbol aca invalidaria el recorrido.
-        objetosAPegar_ = objetosCopiados_;
+        objetosAPegar_ = resolverObjetos(objetosCopiados_);
         padreDePegado = editor->getSelectedObject();
     }
 }

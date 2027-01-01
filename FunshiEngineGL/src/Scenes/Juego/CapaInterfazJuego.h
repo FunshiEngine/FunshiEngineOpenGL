@@ -31,6 +31,7 @@ class CameraComponent;
 class GameObject;
 class InputScripts;
 class InterfazGrafica;
+class SceneRegistry;
 class SimuladorTelefonoGUI;
 class TextureManager;
 class UIRenderer;
@@ -73,15 +74,19 @@ public:
                           const SimuladorTelefonoGUI* simuladorTelefono,
                           CameraComponent* camaraActiva,
                           GameObject* objetoCamaraActiva,
-                          const InputScripts* inputScripts = nullptr);
+                          const InputScripts* inputScripts = nullptr,
+                          SceneRegistry* registro = nullptr);
     void actualizarCanvas3D(ListaDE<GameObject*>* objetos,
                             const EntradaUI& entrada, Vec2UI raton,
                             float anchoVista, float altoVista, bool capturado,
                             CameraComponent* camaraActiva,
                             GameObject* objetoCamaraActiva);
+    // `registro`: el dueno de `objetos`; con el, los canvas salen de su
+    // vista de Canvas.
     void pintarNativa(ListaDE<GameObject*>* objetos, bool habilitada,
                       bool esEditor,
-                      const SimuladorTelefonoGUI* simuladorTelefono);
+                      const SimuladorTelefonoGUI* simuladorTelefono,
+                      SceneRegistry* registro = nullptr);
     void pintarWebHud(ListaDE<GameObject*>* objetos, float deltaTime,
                       bool recibeInput);
     void pintarVistaPreviaEditor(GameObject* seleccionado, bool modoJuego,

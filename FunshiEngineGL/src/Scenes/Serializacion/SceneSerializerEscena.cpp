@@ -50,7 +50,7 @@ bool SceneSerializer::load(
      * BINARIO a proposito: el look-ahead de loadPreOrder hace
      * seekg(tellg()) tras getline, y en modo texto la traduccion de CRLF
      * del CRT hace que esa releitura arranque en un offset erroneo (la
-     * siguiente linea sale truncada, ver DocuTecnicoBugs.md). En binario
+     * siguiente linea sale truncada). En binario
      * los offsets son bytes exactos; el '\r' de las lineas lo recorta
      * getlineLimpio().
      */
@@ -104,6 +104,27 @@ bool SceneSerializer::load(
 
     // No destruir la escena vigente hasta confirmar que el índice puede
     // abrirse; un archivo existente pero ilegible no equivale a escena nueva.
+    return reconstruir(file, pathTxt, semiPath, nullptr);
+}
+
+bool SceneSerializer::load(const SnapshotEscena& origen)
+{
+    if (!scene)
+        return false;
+
+    // Nombre del origen en los diagnosticos y prefijo de los binarios que
+    // no se encuentren.
+    static const std::string kEtiqueta = "snapshot en memoria";
+    std::istringstream indice(origen.indice);
+    return reconstruir(indice, kEtiqueta, kEtiqueta, &origen);
+}
+
+bool SceneSerializer::reconstruir(
+    std::istream& file,
+    const std::string& pathTxt,
+    const std::string& semiPath,
+    const SnapshotEscena* memoria)
+{
     if (editor)
         editor->clearScene();
     else
@@ -132,19 +153,17 @@ bool SceneSerializer::load(
     bool cargaCompleta = true;
     try {
         GuardCargaLote guardLote(scene);
-        loadPreOrder(file, nullptr, semiPath, cargaCompleta);
+        loadPreOrder(file, nullptr, semiPath, memoria, cargaCompleta);
     } catch (const std::exception& excepcion) {
         publicarExcepcionEscena(diagnosticos, pathTxt, excepcion);
         std::cerr << "Error al reconstruir la escena '" << pathTxt << "': "
                   << excepcion.what() << '\n';
-        file.close();
         return false;
     } catch (...) {
         publicarFalloEscena(
             diagnosticos, "SCENE_LOAD_UNKNOWN",
             "Fallo desconocido al reconstruir la escena '" + pathTxt + "'",
             NivelDiagnostico::Error);
-        file.close();
         return false;
     }
 
@@ -159,6 +178,5 @@ bool SceneSerializer::load(
             NivelDiagnostico::Error);
     }
 
-    file.close();
     return cargaCompleta;
 }

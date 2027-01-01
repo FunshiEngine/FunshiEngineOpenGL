@@ -10,20 +10,58 @@
 
 配置場所: `src/Assets/{AssetPath.h,AssetException.h}`、`Assets/Mallas/`、`Assets/Imagenes/`、`Assets/Tiles/`、`Assets/Tipos/`。
 
-```mermaid
-graph LR
-    PATH["AssetPath::normalize()<br/>UNC と C:/ を維持しつつ / に統一"]
-    AM["AssetManager (Flyweight)<br/>meshes_ + ネガティブキャッシュ fallos_"]
-    ASS["AssimpMeshLoader (IMeshLoader)<br/>Triangulate | JoinIdentical | GenSmoothNormals<br/>CalcTangentSpace | LimitBoneWeights (100 ボーン, 4 ウェイト)<br/>ボーンなし時は PreTransformVertices · 裏面 >50% で警告"]
-    TM["TextureManager (Flyweight)<br/>textures_ + 単調増加 version_"]
-    STB["StbImageLoader (ITextureLoader)<br/>stbi_load RGBA + スレッドセーフな voltearVertical<br/>デコードなしで stbi_info による dimensiones()"]
-    SPR["LienzoSprite (ピクセルアートエディタ)<br/>最大 2048px · 50 Undo · miniz による PNG 出力"]
-    TIL["Tileset (Tiled JSON)<br/>1 始まり ID · half-texel inset 付き uvDeTile · コリジョン"]
-    TIP["TiposArchivo::clasificar()<br/>拡張子と JSON (<=4MB) を検査 -> 15 種の TipoArchivo"]
+関係の表記規則: `<|--` 継承、`<|..` インターフェース実装、`*--` コンポジション（所有）、`o--` 集約、`-->` 関連／利用、`..>` 依存（所有を伴わない利用）。
 
-    PATH --> AM --> ASS
-    PATH --> TM --> STB
+```mermaid
+classDiagram
+    class AssetPath {
+        <<namespace>>
+        +normalize(path) string
+    }
+    class IMeshLoader {
+        <<interface>>
+        +load(path) shared_ptr~Mesh~
+    }
+    class AssimpMeshLoader
+    class AssetManager {
+        -meshes_: unordered_map~string, Mesh~
+        -fallos_: unordered_map~string, string~
+        -loader_: unique_ptr~IMeshLoader~
+        +getMesh(path) shared_ptr~const Mesh~
+    }
+    class ITextureLoader {
+        <<interface>>
+        +load(path) shared_ptr~Image~
+    }
+    class StbImageLoader {
+        +dimensiones(path, w, h) bool
+    }
+    class TextureManager {
+        -textures_: unordered_map~string, Image~
+        -loader_: unique_ptr~ITextureLoader~
+        -version_: uint64_t
+        +getTexture(path) shared_ptr~const Image~
+    }
+
+    AssetManager ..> AssetPath
+    TextureManager ..> AssetPath
+    AssetManager *-- IMeshLoader
+    IMeshLoader <|.. AssimpMeshLoader
+    TextureManager *-- ITextureLoader
+    ITextureLoader <|.. StbImageLoader
 ```
+
+- **`AssetPath::normalize()`**: 区切り文字を `/` に統一し、UNC およびドライブ（`C:/`）の接頭辞を維持します。
+- **`AssetManager`**（Flyweight）: 正規化パスごとの `meshes_` キャッシュとネガティブキャッシュ `fallos_`。
+- **`AssimpMeshLoader`**: `Triangulate | JoinIdenticalVertices | GenSmoothNormals | GenUVCoords | CalcTangentSpace | LimitBoneWeights`（最大 `kMaxHuesos` = 100 ボーン、頂点あたり `kMaxInfluenciasVertice` = 4 ウェイト）。メッシュにボーンがない場合は `PreTransformVertices` を適用し、面の 50 % 超が反転している場合は警告を出します。
+- **`TextureManager`**（Flyweight）: `textures_` キャッシュと単調増加カウンター `version_`。
+- **`StbImageLoader`**: スレッドセーフな上下反転を伴う RGBA の `stbi_load`。`dimensiones()` はデコードせずに `stbi_info` を使用します。
+
+| クラスまたは関数 | 機能 |
+|---|---|
+| `LienzoSprite` | ピクセルアートエディタのキャンバス：1 辺最大 2048 px、50 段階の Undo、miniz による PNG 出力 |
+| `Tileset` | Tiled の JSON 形式のタイルセット：1 始まりの ID、半テクセルのマージン付き `uvDeTile`、タイルごとのコリジョン |
+| `TiposArchivo::clasificar()` | ファイルを拡張子で、4 MB 以下の JSON では内容でも判定し、15 種の `TipoArchivo` のいずれかに分類 |
 
 ---
 
@@ -32,15 +70,73 @@ graph LR
 配置場所: `src/FileManager/`、`src/GestorDeArchivos/`。
 
 ```mermaid
-graph TD
-    FM["FileManager (ファサード)"] --> GA["GestorDeArchivos<br/>ArbolEnlazado~File*~ (File / Carpeta)<br/>CRUD + 上書き防止・循環防止付き mover()"]
-    FM --> FSW["FileSystemWatcher<br/>Linux: 再帰的 inotify_init1(NONBLOCK|CLOEXEC)<br/>その他 OS: 3000 ms ごとの mtime ポーリング"]
-    FM --> SEL["FileSelection (Tree と Grid 間の共有状態)"]
-    FM --> DROP["IServicioDrop -> ReceptorDropGlfw<br/>GLFW コールバックで mutex キューに投入し GUI フレームでドレイン"]
-    FM --> CLIP["IServicioPortapapeles -> PortapapelesSistema<br/>PortapapelesParsers: text/uri-list (Linux) および CF_HDROP UTF-16->UTF-8 (Windows)"]
-    PROC["Proceso::ejecutar / ejecutarConBloque (シェル非依存)<br/>Windows: CreateProcessW (CREATE_NO_WINDOW + UTF-16 ブロック)<br/>POSIX: fork 前 argv/envp 構築 + dup2 + execvp + waitpid"]
-    BIN["Binario (コピー不可のバイナリ ofstream/ifstream ラッパー)"]
+classDiagram
+    class FileManager {
+        -gestor: unique_ptr~GestorDeArchivos~
+        -vigilante: unique_ptr~FileSystemWatcher~
+        -selection: FileSelection
+        -portapapeles: IServicioPortapapeles*
+        -receptorDrop: IServicioDrop*
+        +refrescar()
+        +mover(origen, destino) bool
+    }
+    class GestorDeArchivos {
+        -treeFilePath: ArbolEnlazado~File*~
+        +mover(origen, destino) bool
+        +compareTreesByPath(first, second) bool
+    }
+    class File
+    class Carpeta
+    class FileSystemWatcher {
+        +huboCambiosYConsumir() bool
+        +tieneVigilanciaNativa() bool
+        +vigilaContenido() bool
+    }
+    class FileSelection {
+        <<struct>>
+        +contadorCambios: unsigned long
+    }
+    class IServicioDrop {
+        <<interface>>
+        +drenar() vector~string~
+    }
+    class ReceptorDropGlfw
+    class IServicioPortapapeles {
+        <<interface>>
+        +archivosEnPortapapeles() vector~string~
+    }
+    class PortapapelesSistema
+    class PortapapelesParsers {
+        <<namespace>>
+    }
+    class GUIManager
+
+    FileManager *-- GestorDeArchivos
+    FileManager *-- FileSystemWatcher
+    FileManager *-- FileSelection
+    FileManager --> IServicioDrop
+    FileManager --> IServicioPortapapeles
+    GestorDeArchivos o-- File
+    File <|-- Carpeta
+    IServicioDrop <|.. ReceptorDropGlfw
+    IServicioPortapapeles <|.. PortapapelesSistema
+    PortapapelesSistema ..> PortapapelesParsers
+    GUIManager *-- ReceptorDropGlfw
+    GUIManager *-- PortapapelesSistema
 ```
+
+- **`GestorDeArchivos`**: `ArbolEnlazado<File*>` ツリー（`File` / `Carpeta`）、CRUD、上書き防止・循環防止付きの `mover()`。
+- **`FileSystemWatcher`**: Linux では、フォルダごとに 1 つの watch を持つ `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)` を使用し、GUI スレッドからフレームごとに 1 回ドレインします。inotify のないプラットフォームでは、`huboCambiosYConsumir()` が 3000 ms ごと（`INTERVALO_POLLING_DEFECTO`）にルートの `std::filesystem::last_write_time` を `ultimoMtimeRaiz_` と比較します。このタイムスタンプの分解能は標準ライブラリに依存するため（MinGW の CRT では `stat` に由来し分解能は 1 秒）、同じ 1 秒内の複数の変更は 1 回の検出になります。 `vigilarContenido` が `false` のときはマスクから `IN_MODIFY` を外す。`FileManager` はパスしか表示しないエクスプローラー用にこの設定で作成し、`Memory` とシーンのバイナリの監視器は書き込みの通知を保つ。
+- **`FileSelection`**: エクスプローラーのツリーとグリッド間の共有状態。`contadorCambios` はエディタのファイル操作ごとに増加し、`TreeFilesInterface` は `ultimoContadorVisto` と異なる場合にツリーを再構築します。
+- **`ContentFolderInterface` のキャッシュ**: 表示中のフォルダの一覧をパスと `mtime` ごとに保持します（`cacheCarpeta`、`cacheMtime`）。`invalidarCache()` は、削除、貼り付け、インポート、ドラッグ、フォルダ変更のたびに同じフレーム内でキャッシュを空にし、ディレクトリの `mtime` の変化を待ちません。
+- **ドロップ（`ReceptorDropGlfw`）**: GLFW のコールバックがパスを mutex 付きキューに投入し、ビューが GUI フレーム中にそれをドレインします（`drenar()`）。
+- **クリップボード（`PortapapelesSistema`）**: `PortapapelesParsers` が `text/uri-list`（Linux）および UTF-16 の `CF_HDROP` を UTF-8 に変換します（Windows）。
+- `GUIManager` は `ReceptorDropGlfw` と `PortapapelesSistema` を所有し、ポインタのみを保持する `FileManager` に注入します（`setReceptorDrop`、`setPortapapeles`）。
+
+| コンポーネント | 機能 |
+|---|---|
+| `Proceso::ejecutar` / `ejecutarConBloque`（`FileManager/Procesos/`） | シェルを介さずにプロセスを起動。Windows：`CREATE_NO_WINDOW` 付きの `CreateProcessW`。UTF-16 の環境ブロックを受け取る内部関数 `lanzar()` は、ブロックがある場合に `CREATE_UNICODE_ENVIRONMENT` を追加。POSIX：`fork` 前に準備した `argv`/`envp`、`dup2`、`execvp`、`waitpid` |
+| `Binario`（`GestorDeArchivos/`） | バイナリ `ofstream`/`ifstream`、またはすでに開いている外部ストリームのコピー不可ラッパー |
 
 ---
 
@@ -56,16 +152,17 @@ flowchart TD
     P2{"2. FUNSHI_HOME が定義されている?"}
     P3{"3. 実行ファイルと同階層に .funshi-portable があり<br/>書き込みテスト (.funshi_prueba_escritura) に合格?"}
     P4["4. &lt;directorioFunshiHome()&gt;/FunshiEngine-DATA<br/>(Win: %LOCALAPPDATA%/FunshiEngine · Linux: $XDG_DATA_HOME または ~/.local/share/FunshiEngine)"]
-    P5["5. フォールバック: &lt;exeDir&gt;/FunshiEngine-DATA またはレガシーユーザーデータ"]
+    P5["5. フォールバック: 書き込み可能なら &lt;exeDir&gt;/FunshiEngine-DATA、そうでなければ &lt;directorioDatosPorUsuario()&gt;/FunshiEngine-DATA<br/>(Win: %APPDATA%/FunshiEngineGL · Linux: $XDG_DATA_HOME/FunshiEngineGL または ~/.local/share/FunshiEngineGL)"]
 
-    P1 -->|はい| USE1["環境変数を使用"]
-    P1 -->|いいえ| P2
-    P2 -->|はい| USE2["FUNSHI_HOME/FunshiEngine-DATA"]
-    P2 -->|いいえ| P3
-    P3 -->|はい| USE3["&lt;exeDir&gt;/FunshiEngine-DATA"]
-    P3 -->|いいえ| P4 --> P5
+    P1 -->|"はい"| USE1["環境変数を使用"]
+    P1 -->|"いいえ"| P2
+    P2 -->|"はい"| USE2["FUNSHI_HOME/FunshiEngine-DATA"]
+    P2 -->|"いいえ"| P3
+    P3 -->|"はい"| USE3["&lt;exeDir&gt;/FunshiEngine-DATA"]
+    P3 -->|"いいえ"| P4 --> P5
 ```
 
+- **データルートの予約名**: `ProjectPaths::esNombreValido()` は、`esReservado()`（`ProjectPaths.cpp`）が予約名と宣言する名前を拒否します：`Proyects`、`Configuraciones`、`Exportaciones`、`Binarios`、`Memory`、`Interfaces`、`Sonidos`、`Configuracion.json`、`imgui.ini`、`logs`、`Mods`、`cache`、`Toolchains`、および `src` で始まる名前。`ProjectManager::migrarProyectosAntiguosEn()` は有効な名前を持つルート直下のフォルダのみを `Proyects/` へ移動するため、エンジンのフォルダはルートに残ります。
 - **アトミック書き込み（`ConfigPersistence::escribirJson`）**: 整形済み JSON を `<ruta>.tmp.<pid>.<seq>` に書き込み、`flush()` と `out.good()` を確認した上で `std::filesystem::rename` により置換します（未知のキーも保持します）。
 - **3-way マージ（`guardarProyectoFusionado` / `EditorConfig::recargarProyectoExterno`）**: メモリ上のローカル状態をスナップショット `baseProyectoDisco_` およびディスク上のファイルと比較し、フィールド単位かつマップ（`escenas`、`estadoVentanas`、`mods`）のキー単位でマージすることで、エディタが変更していない外部編集（CLI 等）を保持します。
 - **遅延保存（`EditorConfig`）**: `solicitarGuardadoGeneral()` がライブ変更を集約し、`volcarGuardadoGeneral()` が最大 `250 ms` に 1 回の頻度で書き出します。
@@ -85,12 +182,12 @@ sequenceDiagram
     MENU->>GP: sincronizarProyectoDesdeMenu() / prepararProyectoAlArrancar()
     GP->>GP: 離脱プロジェクトの guardarEstadoActivo() (存在する場合)
     GP->>CFG: RegistroProyectos::marcarAcceso() + RegistroDiagnosticos::usarProyecto()
-    GP->>CFG: EditorConfig::fijarRaizAssets(src&lt;Proyecto&gt;/)
-    GP->>GS: TagRegistry, PrefabLibrary, AudioEngine キャッシュをクリアし GUI とシーンを構成
+    GP->>CFG: EditorConfig::fijarRaizAssets(src#lt;Proyecto#gt;/)
+    GP->>GS: TagRegistry, PrefabLibrary, AudioEngine のキャッシュをクリアし、GUI とシーンを構成
     GP->>LAY: 離脱側の imgui.ini を保存し新しい Memory/imgui.ini の遅延読込をキュー投入
     GP->>CFG: cargarProyecto() + cargarIndiceEscenas(Memory/Escenas.json)
     GP->>GS: restaurarEstadosVentanas() -> enfocarVistaEscenaAlEntrar() -> cargarEscenaActual()
-    GP->>VIG: Memory/ を監視 (デバウンス 0.15s。Play 中のディスク変更は Stop まで遅延)
+    GP->>VIG: Memory/ を監視 (デバウンス 0.15s、Play 中のディスク変更は Stop 時に適用)
 ```
 
 - **`.fnep` ファイル（`ArchivoProyecto`）および `RegistroProyectos`**: 各プロジェクトは `<Proyecto>.fnep`（`formato: "fnep"`、バージョン 1）を持ち、`<Proyects>/proyectos.json` に索引付けされます。`ImportarProyecto::importarEn()` はまず隠しフォルダ `.importando-<Nombre>` へコピーし、`src<Origen>` と `.fnep` をリネームしてから最終配置先へアトミックに移動します。
@@ -117,7 +214,7 @@ sequenceDiagram
     loop エディタの各フレーム
         ED->>PTE: alComenzarCuadro() -> 最大 64 データグラムをドレイン (<= 60 KiB JSON)
         CLI->>PTE: {"version":1,"token":"...","id":"7","cmd":"step","args":{"frames":30}}
-        Note over PTE: 定数時間比較 (tokensIguales) でトークンを検証。<br/>無効トークンは黙って破棄
+        Note over PTE: 定数時間比較 (tokensIguales) でトークンを検証、<br/>無効トークンは黙って破棄
         PTE->>ACC: ejecutar(pedido)
         alt 即時コマンド (status, stats, play, debug, pause, resume, stop, reset, keys, mouse, console)
             ACC-->>PTE: Listo / Error
@@ -144,16 +241,16 @@ sequenceDiagram
 - GUI や OpenGL に依存しない契約 `versionApiEscena = 1`。
 - **ルート規約（`idObjeto == 0`）**: `SceneRegistry::getRoot()` を指し、`descriptor->soloRaiz` を持つコンポーネント（`PropiedadesEscena`）のみの読み取り・編集に制限されます。
 - **安全なミューテーション**: `InspeccionEscena` は、`GestorComandos` へ `CrearObjetoComando`、`EstablecerTagComando`、`AgregarComponenteComando`、`QuitarComponenteComando`、`AjustarVariableComando` をディスパッチする**前**に、存在確認、`CatalogoComponentes` の正規名、一意性／前提条件、および `DefPropiedad::validar()`（`TextoValor` は NaN/Inf を拒否）を検証します。
-- **`CatalogoPropiedades`**: 5 ファミリー（`Escena`、`Fisica`、`Render`、`Interfaz`、`Efectos`）にわたり 28 種のコンポーネントを登録し、常に各コンポーネントの公開 getter/setter を通じてアクセスします。
+- **`CatalogoPropiedades`**: 5 ファミリー（`Escena`、`Fisica`、`Render`、`Interfaz`、`Efectos`）にわたり 31 種のコンポーネントを登録し、常に各コンポーネントの公開 getter/setter を通じてアクセスします。
 
 ### 5.2 統合ターミナル (`Terminal/`)
 
-配置場所: `src/Terminal/{TerminalSession.*,TerminalEmulator.*,TerminalUnicode.h}`。
+配置場所: `src/Terminal/{BufferSalidaTerminal.*,TerminalSession.*,TerminalEmulator.*,TerminalUnicode.h}`。
 
 - **`TerminalSession`**:
   - **Windows**: `CreatePseudoConsole`（ConPTY）+ `EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT` 付き `CreateProcessW` + `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 設定の Job Object。
   - **POSIX**: `openpty()` + `FD_CLOEXEC`、`fork()` 前の `argv`/`envp` 事前構築、子プロセス側での `SYS_close_range` による `>= 3` ディスクリプタ閉鎖、`poll()` で読み取る `O_NONBLOCK` マスター、`SIGHUP` + `350 ms` ドレイン猶予 + 未終了時 `SIGKILL` による順序付き終了。
-  - 出力バッファは UTF-8 コードポイント境界に揃えた `1 MiB` 上限。
+  - 未読の出力は `BufferSalidaTerminal` に保持する。`1 MiB` 上限のリングで、新しいブロックは残りをずらさずに最も古いバイトを上書きし、切る位置は直前の UTF-8 継続バイトの上に戻る。
 - **`TerminalEmulator`**: 10 状態マシン（`Texto`、`Escape`、`EscapeIntermedio`、`Csi`、`Osc`、`OscEscape`、`Dcs`、`DcsEscape`、`Apc`、`ApcEscape`）、`2000` 行スクロールバック、完全な SGR 属性（256 色パレットおよび 24-bit RGB `38;2`/`48;2`）、代替スクリーンバッファ、DEC 1006（SGR マウス）、DEC 2026（同期出力）、および Unicode カラム幅計算（`TerminalUnicode`）。
 
 ---
@@ -164,7 +261,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    EXP["GameExporter::exportar(Config)<br/>EstadoExportacion: Configuracion -> Exportando -> Resultado<br/>専用ログ: logs/Exportacion_UTC.log"]
+    EXP["GameExporter::exportar(Config)<br/>EstadoExportacion: Configuracion -> Exportando -> Resultado<br/>専用ログ: logs/Exportacion_&lt;UTC&gt;.log"]
     PLAT{"プラットフォーム?"}
 
     subgraph DESK ["Desktop (Linux / Windows MinGW または MSVC)"]
@@ -178,22 +275,25 @@ flowchart TD
     subgraph AND ["Android (ExportadorAndroid)"]
         A1["1. detectarEntorno(): Android SDK, 最新 NDK, Gradle, JDK 17/21"]
         A2["2. generarProyectoGradle(): Gradle 8.5.2 + Kotlin 1.9.24 + GameActivity 3.0.5<br/>CMakeLists.txt (FUNSHI_GLES3=ON, BUILD_RUNTIME=ON, c++_shared)<br/>libfunshi_game.so + libfunshi_script_&lt;stem&gt;.so"]
-        A3["3. assets/Data/ + funshi_manifest.txt + funshi_build_id.txt (FNV1a64) を同梱<br/>.java/.kt スクリプトを src/main/java/ へコピー (ART/DEX)"]
+        A3["3. assets/Data/ + funshi_manifest.txt + funshi_build_id.txt (FNV-1a 64) を同梱<br/>.java/.kt スクリプトを src/main/java/ へコピー (ART/DEX)"]
         A4["4. Gradle 実行 (assembleDebug / assembleRelease / bundleRelease)<br/>+ 任意で GestorToolchains::desplegarApkEnDispositivo() により配備"]
     end
 
     EXP --> PLAT
-    PLAT -->|Linux / Windows| D1 --> D2 --> D3 --> D4 --> D5
-    PLAT -->|Android| A1 --> A2 --> A3 --> A4
+    PLAT -->|"Linux / Windows"| D1 --> D2 --> D3 --> D4 --> D5
+    PLAT -->|"Android"| A1 --> A2 --> A3 --> A4
 ```
 
+- **エクスポートログ**: `GameExporter::rutaLogExportacion()` は UTC の `%Y%m%d_%H%M%S` タイムスタンプを付けて `logs/Exportacion_<UTC>.log` を作成し、名前が既に存在する場合は `_2`、`_3`… を付加します。
+- **ビルドディレクトリ**: `GameExporter::directorioBuildTemporal()` はアトミックな `std::filesystem::create_directory` で `<temp>/funshi_export_<UTC>_<n>` を確保します。各エクスポートは専用の使い捨てディレクトリを得ます（`n` は最大 1000 回試行）。C++ スクリプトのコンパイルも同様に、コンパイルごとに専用の `tmp_<id>` を使用します（`CacheArtefactosCpp::siguienteIdTemporal()`）。
+- **CEF ランタイム**: `FUNSHI_CEF` 有効時、`copiarRuntimeCef()` はエディタの実行ファイルのフォルダから `libcef.so`/`libcef.dll`、`chrome_elf.dll`、存在する EGL/GLES/SwiftShader ライブラリ、`icudtl.dat`、`v8_context_snapshot.bin`、`snapshot_blob.bin`、`resources.pak`、`chrome_100_percent.pak`、`chrome_200_percent.pak`、`locales/` を、エクスポートされた実行ファイルと並べてゲームの出力先へコピーします。
 - **`GestorToolchains`**（`src/Toolchains/`）: `AndroidExport`、`EscritorioNativo`、`ScriptingJava`、`ScriptingKotlin`、`ScriptingRust`、`AndroidEmulator`、`Scrcpy` のために `<FunshiEngine-DATA>/Toolchains/` を管理します。独立した `SlotTarea` での並行インストールを可能にしつつ共有ディレクトリのみを直列化（`mutexJdk_`、`mutexAndroidSdk_`）し、インストール前にディスク空き容量を検証して `adb`、`emulator`（`FunshiPhone_API34`）、`scrcpy` を統合します。
 
 ---
 
 ## 7. 診断システム (`Diagnosticos/`)
 
-配置場所: `src/Diagnosticos/RegistroDiagnosticos.{h,cpp}`。
+配置場所: `src/Diagnosticos/{RegistroDiagnosticos,EscritorDiagnosticos}.{h,cpp}`。
 
 ```mermaid
 flowchart LR
@@ -208,3 +308,4 @@ flowchart LR
 
 - 各 JSONL 行は `nlohmann::json::error_handler_t::replace` を用いて `{"timestamp","level","module","message","project","exception","stack"}` を記録します。
 - `registrarExcepcionDiagnostica()` は該当時に `RuntimeException` の型とスタックトレースを捕捉します。プロジェクト切替時には `usarProyecto(nombre)` がファイルを切り替え、破損・途切れ行を許容しつつ直近最大 `2000` 行の有効行を再読み込みします。
+- 行は mutex の下で `EscritorDiagnosticos` によって書き込まれ、`registrar()` が戻る前にディスクに届く。POSIX ではイベント間もファイルを開いたままにし（`O_APPEND`）、パスが同じファイルを指さなくなれば開き直す。`limpiarTodo()` と `insertarAntes()` は切り詰めて書き直し、`cambiarArchivo()` はファイルを手放す。Windows ではイベントごとに開いて閉じる。

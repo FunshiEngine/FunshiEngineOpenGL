@@ -70,9 +70,11 @@ void SettingsTransform::terminarEdicion() {
 }
 
 void SettingsTransform::showDataComponent() {
-    float* trans = componentTransform->getTranslatef();
-    float* scale = componentTransform->getScalef();
-    float* rot = componentTransform->getRotatef();
+    // Los campos editan copias locales, tomadas justo antes de cada campo; el
+    // Transform solo se escribe con sus setters.
+    float trans[3];
+    float scale[3];
+    float rot[4];
 
     bool freeze = componentTransform->childsFreeze;
     std::vector<std::pair<Entity*, glm::mat4>> childSnapshots;
@@ -128,9 +130,17 @@ void SettingsTransform::showDataComponent() {
         if (e.termino) terminarEdicion();
     };
 
-    alEditar(Widgets::campoVector3(Localizacion::tr(Texto::Posicion), trans, 0.05f, 0.0f, 0.0f, "%.2f"),
+    // La posicion y la escala llegan al Transform en cuanto el campo cambia,
+    // antes de abrir el comando de deshacer y de tomar la foto de los hijos;
+    // la rotacion se aplica recien dentro de alEditar.
+    std::memcpy(trans, componentTransform->getTranslatef(), sizeof(trans));
+    const Widgets::Edicion edicionPosicion =
+        Widgets::campoVector3(Localizacion::tr(Texto::Posicion), trans, 0.05f, 0.0f, 0.0f, "%.2f");
+    if (edicionPosicion.cambio) componentTransform->setTranslatef(trans[0], trans[1], trans[2]);
+    alEditar(edicionPosicion,
              [&] { componentTransform->setTranslatef(trans[0], trans[1], trans[2]); });
 
+    std::memcpy(rot, componentTransform->getRotatef(), sizeof(rot));
     const char* textoRotacion = Localizacion::tr(Texto::RotacionDelTransform);
     if (dimension_ == DimensionProyecto::DosD) {
         // En 2D la unica rotacion con sentido es alrededor de Z (perpendicular
@@ -159,8 +169,11 @@ void SettingsTransform::showDataComponent() {
         });
     }
 
-    alEditar(Widgets::campoVector3(Localizacion::tr(Texto::Escala), scale, 0.01f, 0.001f, 100.0f, "%.3f"),
-             [&] { componentTransform->setScalef(scale[0], scale[1], scale[2]); });
+    std::memcpy(scale, componentTransform->getScalef(), sizeof(scale));
+    const Widgets::Edicion edicionEscala =
+        Widgets::campoVector3(Localizacion::tr(Texto::Escala), scale, 0.01f, 0.001f, 100.0f, "%.3f");
+    if (edicionEscala.cambio) componentTransform->setScalef(scale[0], scale[1], scale[2]);
+    alEditar(edicionEscala, [&] { componentTransform->setScalef(scale[0], scale[1], scale[2]); });
 
     Widgets::casilla(Localizacion::tr(Texto::CongelarHijos), &componentTransform->childsFreeze);
     // Gizmo activo/dormido de ESTE transform: desmarcarlo apaga el gizmo del

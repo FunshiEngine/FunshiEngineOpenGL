@@ -118,6 +118,10 @@ private:
 
     std::vector<Cdlod::NodoSeleccionado> seleccion_;
     std::vector<Cdlod::NodoSeleccionado> seleccionSombra_;
+    // Clase de rango de indices de cada nodo (su cuarto, -1 el entero) y los
+    // datos de las copias de un dibujo instanciado (se reutilizan).
+    std::vector<int> clasesNodos_;
+    std::vector<float> instanciasNodos_;
 
     bool inicializar();
     // Pone la copia en GPU al dia con el terreno. Lo que cambio por region
@@ -132,6 +136,14 @@ private:
                             int z1);
     void subirCapas(GpuTerreno& gpu, const Terreno& terreno);
     std::shared_ptr<const Image> imagenCapa(const std::string& ruta);
+    // Dibuja los nodos con el programa `s` (ya en uso, con los uniforms de la
+    // pasada). Los nodos consecutivos con el mismo rango de indices van en un
+    // dibujo instanciado: columna 0 de la matriz de cada copia = uNodo,
+    // columna 1 = uMorph. Las copias se rasterizan en el orden de `nodos`.
+    // Un nodo suelto se dibuja con los uniforms, como sin instanciado.
+    void dibujarNodosInstanciados(ShaderProgram& s, const Cdlod::QuadtreeTerreno& quadtree,
+                                  const std::vector<Cdlod::NodoSeleccionado>& nodos,
+                                  float rangoBase);
 };
 
 }  // namespace Rendering

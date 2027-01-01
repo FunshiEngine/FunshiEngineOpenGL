@@ -26,6 +26,9 @@ namespace Rendering::Backend {
 // ---------------------------------------------------------------------------
 
 bool OpenGL3Backend::init() {
+    // Un contexto nuevo (Android lo recrea al volver la ventana) empieza con
+    // su propio estado: no vale nada de lo anotado.
+    cache_.invalidar();
     const bool ok = GLFuncs::init();
     if (ok) fboFuncionesCargadas();
     return ok;

@@ -22,11 +22,13 @@
 #include "LoteEstatico.h"
 #include "OrdenDibujo.h"
 #include "../Mallas/VistaClusteres.h"
+#include "../../Scenes/Registro/RecorridoComponentes.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../../Objetos/Componentes/Efectos/AnimadorTransform.h"
 #include "../../Objetos/Componentes/RigidBody/RigidBody.h"
 #include "../../Objetos/Componentes/Scripting/Script.h"
 
+#include <array>
 #include <cmath>
 #include <unordered_map>
 #include "../../Configuracion/ConfigRendimiento.h"
@@ -195,7 +197,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
         (meshRenderer_ && impostorRenderer_.disponible()) ? &impostoresPendientes : nullptr;
 
     const bool instanciar = cfg.instanciado && meshRenderer_ && backend_.soportaInstanciado();
-    const bool loteEstatico = cfg.loteEstatico && meshRenderer_;
+    const bool loteEstatico = cfg.loteEstatico && meshRenderer_ && lotesPasada_;
     bool impostoresFlushed = false;
     auto dibujarImpostores = [&]() {
         if (impostoresFlushed || !meshRenderer_ || impostoresPendientes.empty()) return;
@@ -263,12 +265,29 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
         recorrer(true, false);
         pendientes_ = nullptr;
 
+        // Material de cada region de cada malla, resuelto una sola vez por
+        // objeto en la pasada: lo usan el orden, el instanciado, el lote
+        // estatico y el dibujo.
+        std::vector<const IMaterial*> materialesPasada;
+        std::vector<std::size_t> inicioMateriales(pendientes.size(), 0);
+        materialesPasada.reserve(pendientes.size());
+        for (std::size_t i = 0; i < pendientes.size(); ++i) {
+            inicioMateriales[i] = materialesPasada.size();
+            meshRenderer_->resolverMateriales(pendientes[i].objeto, pendientes[i].malla,
+                                              materialesPasada);
+        }
+        auto materialesDe = [&](std::size_t i) -> const IMaterial* const* {
+            return materialesPasada.data() + inicioMateriales[i];
+        };
+
         std::vector<std::uint8_t> transparente(pendientes.size(), 0);
         std::vector<std::size_t> orden(pendientes.size());
         for (std::size_t i = 0; i < pendientes.size(); ++i) {
             orden[i] = i;
-            transparente[i] =
-                meshRenderer_->esTransparente(pendientes[i].objeto, pendientes[i].malla) ? 1 : 0;
+            transparente[i] = meshRenderer_->esTransparente(pendientes[i].objeto,
+                                                            pendientes[i].malla, materialesDe(i))
+                                  ? 1
+                                  : 0;
         }
         if (cfg.ordenarObjetos) {
             std::vector<Rendering::ClaveDibujo> claves;
@@ -278,7 +297,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                 Rendering::ClaveDibujo clave;
                 clave.transparente = transparente[i] != 0;
                 clave.distancia = p.distanciaCentro;
-                clave.material = meshRenderer_->materialPrincipal(p.objeto, p.malla);
+                clave.material = meshRenderer_->materialPrincipal(p.objeto, p.malla, materialesDe(i));
                 clave.indice = i;
                 claves.push_back(clave);
             }
@@ -296,7 +315,8 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                               meshRenderer_->puedeInstanciar(p.malla);
                 if (!c.candidata) continue;
                 c.malla = p.malla;
-                c.firmaMaterial = meshRenderer_->firmaMateriales(p.objeto, p.malla);
+                c.firmaMaterial =
+                    meshRenderer_->firmaMateriales(p.objeto, p.malla, materialesDe(orden[k]));
                 c.espejada = glm::determinant(glm::mat3(glm::make_mat4(p.modelo))) < 0.0f;
                 c.nivelDetalle = p.nivelDetalle;
             }
@@ -345,8 +365,9 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                 }
 
                 inicioObjeto[idx] = candidatas.size();
+                const IMaterial* const* materialesObjeto = materialesDe(idx);
                 auto agregarSub = [&](unsigned int ini, unsigned int cant,
-                                      const std::string& nomMat) {
+                                      const std::string& nomMat, const IMaterial* material) {
                     if (cant < 3) return;
                     Rendering::PiezaLoteEstatico pieza;
                     pieza.indiceOrigen = idx;
@@ -355,7 +376,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                     pieza.indiceInicio = ini;
                     pieza.indiceCantidad = cant;
                     pieza.nombreMaterial = nomMat;
-                    pieza.firmaMaterial = meshRenderer_->firmaMaterialRegion(p.objeto, nomMat);
+                    pieza.firmaMaterial = meshRenderer_->firmaMaterialResuelto(p.objeto, material);
                     std::copy(p.modelo, p.modelo + 16, pieza.modelo);
                     pieza.centroMundo = p.centroMundo;
                     pieza.distanciaLejana = p.distanciaLejana;
@@ -377,10 +398,13 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                 };
 
                 if (p.malla->subMallas.empty()) {
-                    agregarSub(0u, static_cast<unsigned int>(p.malla->indices.size()), "");
+                    agregarSub(0u, static_cast<unsigned int>(p.malla->indices.size()), "",
+                               materialesObjeto[0]);
                 } else {
-                    for (const SubMalla& sm : p.malla->subMallas) {
-                        agregarSub(sm.indiceInicio, sm.indiceCantidad, sm.nombreMaterial);
+                    for (std::size_t r = 0; r < p.malla->subMallas.size(); ++r) {
+                        const SubMalla& sm = p.malla->subMallas[r];
+                        agregarSub(sm.indiceInicio, sm.indiceCantidad, sm.nombreMaterial,
+                                   materialesObjeto[r]);
                     }
                 }
             }
@@ -426,7 +450,7 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
             }
 
             if (!piezasElegidas.empty()) {
-                resultadoLotes = lotesEstaticos_.construir(
+                resultadoLotes = lotesPasada_->construir(
                     piezasElegidas, [this](std::uint64_t idViejo) {
                         if (meshRenderer_) meshRenderer_->descartarMallaGpu(idViejo);
                     });
@@ -473,7 +497,8 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
                 if (enLoteEstatico[idxPrimero]) continue;
                 meshRenderer_->intentarRenderMesh(primero.objeto, primero.malla, primero.modelo,
                                                   view, projection, ctx.deltaTime,
-                                                  primero.distanciaLejana, primero.nivelDetalle);
+                                                  primero.distanciaLejana, primero.nivelDetalle,
+                                                  materialesDe(idxPrimero));
                 Rendering::Estadisticas::global().registrarObjetoDibujado();
                 continue;
             }
@@ -488,7 +513,8 @@ void SceneRenderer::dibujarGameObjectsConOjo(const FrameContext& ctx,
             }
             meshRenderer_->renderMeshInstanciada(primero.objeto, primero.malla, modelos.data(),
                                                  static_cast<unsigned int>(grupo.size()), view,
-                                                 projection, lejana, primero.nivelDetalle);
+                                                 projection, lejana, primero.nivelDetalle,
+                                                 materialesDe(idxPrimero));
             for (std::size_t n = 0; n < grupo.size(); ++n)
                 Rendering::Estadisticas::global().registrarObjetoDibujado();
         }
@@ -587,7 +613,7 @@ void SceneRenderer::dibujarObjectConOjo(const FrameContext& ctx,
     object->setTam(10);
     object->setColor(object->auxColor);
 
-    if (mallas && static_cast<Transform*>(object->getComponentByName("Transform"))) {
+    if (mallas && object->getComponent<Transform>() != nullptr) {
         // El dibujado va siempre por el pipeline moderno (MeshRenderer: VBO/VAO
         // + shader). Si el objeto no tiene malla con normales, simplemente no
         // se dibuja (MeshRenderer lo avisa una vez por malla).
@@ -752,28 +778,20 @@ void SceneRenderer::dibujarSprites(const FrameContext& ctx, const float view[16]
     };
     std::vector<Entrada> entradas;
 
-    Position<GameObject*>* pos = gameObjects->first();
-    while (pos && pos->getElement()) {
-        GameObject* object = pos->getElement();
-        SpriteRenderer* sprite = object->estaActivoEnJerarquia()
-                                     ? object->getComponent<SpriteRenderer>()
-                                     : nullptr;
-        if (sprite) {
-            Transform* transform = object->getGlobalTransform();
-            if (transform) {
-                Entrada entrada;
-                entrada.sprite = sprite;
-                buildMatrixFromTransform(transform, entrada.model);
-                // La traslacion en Z de la matriz mundo (indice 14, columna 3
-                // del layout col-major) es la clave de orden: el sprite no
-                // tiene volumen propio y su orden en pantalla lo decide el Z
-                // del Transform.
-                entrada.z = entrada.model[14];
-                entradas.push_back(entrada);
-            }
-        }
-        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
-    }
+    recorrerConComponente<SpriteRenderer>(gameObjects, ctx.registro, [&](GameObject* object,
+                                                                        SpriteRenderer* sprite) {
+        if (!object->estaActivoEnJerarquia()) return;
+        Transform* transform = object->getGlobalTransform();
+        if (!transform) return;
+        Entrada entrada;
+        entrada.sprite = sprite;
+        buildMatrixFromTransform(transform, entrada.model);
+        // La traslacion en Z de la matriz mundo (indice 14, columna 3 del
+        // layout col-major) es la clave de orden: el sprite no tiene volumen
+        // propio y su orden en pantalla lo decide el Z del Transform.
+        entrada.z = entrada.model[14];
+        entradas.push_back(entrada);
+    });
     if (entradas.empty()) return;
 
     // Atras->adelante: el primero en dibujarse queda debajo. Con depth mask off
@@ -783,9 +801,15 @@ void SceneRenderer::dibujarSprites(const FrameContext& ctx, const float view[16]
     std::stable_sort(entradas.begin(), entradas.end(),
                      [](const Entrada& a, const Entrada& b) { return a.z < b.z; });
 
-    for (const Entrada& e : entradas) {
+    // Lo que dibuja cada sprite, en orden. La region volteada se guarda por
+    // sprite porque el dibujo se hace despues, por tramos.
+    std::vector<Rendering::SpriteDraw> dibujos(entradas.size());
+    std::vector<std::array<float, 4>> uvVolteados(entradas.size());
+    std::vector<Rendering::ClaveSprite> claves(entradas.size());
+    for (std::size_t i = 0; i < entradas.size(); ++i) {
+        const Entrada& e = entradas[i];
         const std::string& ruta = e.sprite->getRutaTextura();
-        Rendering::SpriteDraw draw;
+        Rendering::SpriteDraw& draw = dibujos[i];
         draw.model = e.model;
         draw.view = view;
         draw.projection = projection;
@@ -793,11 +817,22 @@ void SceneRenderer::dibujarSprites(const FrameContext& ctx, const float view[16]
         draw.tint = e.sprite->getTint();
         draw.tamano = e.sprite->getTamano();
         const float* uv = e.sprite->getUvRect();
-        const float uvVolteado[4] = {uv[2], uv[1], uv[0], uv[3]};
-        draw.uvRect = e.sprite->getFlipX() ? uvVolteado : uv;
+        uvVolteados[i] = {uv[2], uv[1], uv[0], uv[3]};
+        draw.uvRect = e.sprite->getFlipX() ? uvVolteados[i].data() : uv;
         draw.filtroCercano = e.sprite->getFiltroCercano();
-        spriteRenderer_.dibujar(draw);
+
+        Rendering::ClaveSprite& clave = claves[i];
+        clave.rutaTextura = draw.rutaTextura;
+        clave.filtroCercano = draw.filtroCercano;
+        std::copy(draw.uvRect, draw.uvRect + 4, clave.uvRect);
+        std::copy(draw.tint, draw.tint + 4, clave.tinte);
     }
+
+    // Los sprites consecutivos con la misma textura, filtro, region y tinte
+    // van en un solo dibujo (instanciado si el backend lo soporta); el orden
+    // de rasterizacion es el mismo que dibujandolos de a uno.
+    for (const Rendering::TramoDibujo& tramo : Rendering::agruparSpritesContiguos(claves))
+        spriteRenderer_.dibujarLote(dibujos.data() + tramo.inicio, tramo.cantidad);
 }
 
 void SceneRenderer::dibujarTilemaps(const FrameContext& ctx,
@@ -816,25 +851,18 @@ void SceneRenderer::dibujarTilemaps(const FrameContext& ctx,
     ListaDE<GameObject*>* gameObjects = ctx.gameObjects;
     if (!gameObjects || gameObjects->isEmpty()) return;
 
-    Position<GameObject*>* pos = gameObjects->first();
-    while (pos && pos->getElement()) {
-        GameObject* object = pos->getElement();
-        Tilemap* tilemap = object->estaActivoEnJerarquia()
-                               ? object->getComponent<Tilemap>()
-                               : nullptr;
-        if (tilemap && !tilemap->mallaHorneada().isEmpty()) {
-            Transform* transform = object->getGlobalTransform();
-            if (transform) {
-                Entrada entrada;
-                entrada.tilemap = tilemap;
-                buildMatrixFromTransform(transform, entrada.model);
-                entrada.z = entrada.model[14];
-                entrada.ruta = tilemap->rutaImagenTileset();
-                entradas.push_back(std::move(entrada));
-            }
-        }
-        pos = (pos != gameObjects->last()) ? gameObjects->next(pos) : nullptr;
-    }
+    recorrerConComponente<Tilemap>(gameObjects, ctx.registro, [&](GameObject* object,
+                                                                 Tilemap* tilemap) {
+        if (!object->estaActivoEnJerarquia() || tilemap->mallaHorneada().isEmpty()) return;
+        Transform* transform = object->getGlobalTransform();
+        if (!transform) return;
+        Entrada entrada;
+        entrada.tilemap = tilemap;
+        buildMatrixFromTransform(transform, entrada.model);
+        entrada.z = entrada.model[14];
+        entrada.ruta = tilemap->rutaImagenTileset();
+        entradas.push_back(std::move(entrada));
+    });
     if (entradas.empty()) return;
 
     std::stable_sort(entradas.begin(), entradas.end(),

@@ -8,17 +8,17 @@
 
 ## 1. `ScriptRuntime` アーキテクチャおよび ABI 契約 (`Behaviour/`)
 
-配置場所: `src/Behaviour/{IScriptBehaviour,ComportamientoCargado,ScriptRuntime,ScriptGameObject*,ManifiestoScriptsPrecompilados}.{h,cpp}`、`src/Objetos/Componentes/Scripting/Script.*`。
+配置場所: `src/Behaviour/{IScriptBehaviour,ComportamientoCargado}.h`、`src/Behaviour/{ScriptRuntime,ScriptGameObject*,ManifiestoScriptsPrecompilados}.{h,cpp}`、`src/Objetos/Componentes/Scripting/Script.*`。
 
 ```mermaid
-graph TD
+flowchart TD
     COMP["Script コンポーネント<br/>dllPath, nameClass, valores_, comportamiento_"]
-    RT["ScriptRuntime (静的ディスパッチャー)<br/>拡張子マップ: .cpp/.java/.kt/.rs<br/>TareasScript および alSoltarScript フックを所有"]
+    RT["ScriptRuntime (静的ディスパッチャー)<br/>拡張子別マップ: .cpp/.java/.kt/.rs<br/>TareasScript および alSoltarScript フックを所有"]
     ABI["POD C-ABI テーブル (append-only)<br/>versionApiTexto = '0.0.45' (versionRuntimeScript = 45)<br/>ApiScriptGameObject (version = 19)<br/>ScriptServices (version = 32)<br/>GuardiaHiloScript (SOLO_HILO_PRINCIPAL)"]
     MAN["ManifiestoScriptsPrecompilados<br/>scripts_bin/manifiesto.json (runtimeVersion を検証)"]
 
     subgraph BACKENDS ["BackendScript 実装群"]
-        BCPP["BackendCpp + CacheArtefactosCpp (FNV-1a + 推移的 #include)"]
+        BCPP["BackendCpp + CacheArtefactosCpp (fnv1a64 + 推移的 #include)"]
         BJAVA["BackendJava + ResolucionJdk + JVM/JNI + child-first ローダー"]
         BKOT["BackendKotlin (共有 JVM 上の kotlinc + FunshiSdk.kt)"]
         BRUS["BackendRust (rustc rlib + cdylib, Rust ABI v1, JSON fields)"]
@@ -57,23 +57,27 @@ graph TD
 flowchart TD
     S1["1. Android? -> nativeLibraryDir から libfunshi_script_&lt;stem&gt;.so を直接 dlopen"]
     S2["2. Desktop: ManifiestoScriptsPrecompilados::buscarArtefacto('cpp', versionRuntimeScript)<br/>存在すればコンパイルせず modulosPrecompilados のハンドルを再利用"]
-    S3["3. キャッシュキー (CacheArtefactosCpp):<br/>hashBase = FNV1a64(canonical(fuente) | コンパイラ | フラグ | runtimeVersion)<br/>versionHex = huellaVersionFuente(fuente, dirsInclude)<br/>(.cpp + 全ローカル/SDK #include の再帰 FNV1a64、最大深度 32、最大 256 ファイル)"]
+    S3["3. キャッシュキー (CacheArtefactosCpp):<br/>hashBase = hex64(fnv1a64Texto(canonical(fuente) | コンパイラ | フラグ | runtime=versionRuntimeScript))<br/>version = huellaVersionFuenteMemo(fuente, dirsInclude)<br/>(CompiladorScriptsEscena の各ステップでソースごとに 1 回、SesionHuellas で)<br/>(.cpp + 全ローカル/SDK #include の再帰 fnv1a64、最大深度 32、最大 256 ファイル)"]
     S4["4. アーティファクト別 Mutex lockCompilacion(ruta):<br/>artefactoDisponible + サイドカー (.strict_ok/.warnings) が条件を満たせばコンパイルをスキップ"]
     S5["5. Proceso::ejecutar / ejecutarConBloque(vcvars64 UTF-16) で tmp_&lt;id&gt;/modulo.&lt;ext&gt; にコンパイル<br/>GCC/Clang: -std=c++17 -shared -fPIC -O2 -fno-gnu-unique<br/>MSVC: /LD /std:c++17 /O2 /MD[d] /EHsc /EXPORT:FUNSHI_CREAR_COMPORTAMIENTO"]
-    S6["6. &lt;tmp&gt;/funshi_scripts/script_&lt;hashBase&gt;_&lt;versionHex&gt;.&lt;ext&gt; へアトミックにリネーム"]
+    S6["6. &lt;tmp&gt;/funshi_scripts/script_&lt;hashBase&gt;_&lt;version&gt;.&lt;ext&gt; へアトミックにリネーム"]
     S7["7. 動的ロード (mtxCargaDinamica): dlopen(RTLD_NOW|RTLD_LOCAL) / LoadLibraryA<br/>FUNSHI_CREAR_COMPORTAMIENTO を解決 -> API とサービスを接続 -> camposReflejados()<br/>registrarCarga(): 参照カウントを加算し未参照の旧アーティファクトを削除"]
     S8["8. 安全なアンロード:<br/>soltarScript() (TareasScript をキャンセル/待機 + 購読解除) -> onStop -> インスタンス delete<br/>-> ComportamientoCargado を破棄 (DefCampo の std::function) -> dlclose/FreeLibrary -> registrarDescarga()"]
 
     S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8
 ```
 
+- **再コンパイルの基準**: ファイルのみに依存します。`BackendCpp::tieneArtefactoVigente()` と `compilarYCargar()` のステップ 4 は、パス `script_<hashBase>_<version>` に空でないアーティファクトが存在するか（`artefactoDisponible()`）、または `ManifiestoScriptsPrecompilados` にプリコンパイル済みアーティファクトがあるかを確認します。`version` はソースとその `#include` の内容のフィンガープリントであるため、変更されたソースは別のパスとなり、既存のものを上書きせずに新しいアーティファクトへコンパイルされます。
+
 ### 3.2 `BackendJava`、`BackendKotlin` および `BackendRust`
 
 | バックエンド | ツールチェーン検出 | コンパイルおよびキャッシュ | ロードおよびリフレクション |
 |---|---|---|---|
-| **`BackendJava`**（`FUNSHI_JAVA`） | `ResolucionJdk`: **同一 JDK ルート**から `libjvm` と `javac` を対応付け（`FUNSHI_LIBJVM`、`<exe>/jre`、`Toolchains/jdk`、`JAVA_HOME`、レジストリ／システム） | 組み込み SDK（`Comportamiento`、`Nativo`、`Cargador`、`Red`、`Escena`、`Partida`、`Eventos*`）を `<tmp>/funshi_scripts/java/runtime_<ver>/clases` にコンパイル | `JNI_CreateJavaVM`（Android ART では `adoptarJvmExterna`）、`RegisterNatives`（`Nativo` の約 180 メソッド）、`Cargador`（`clasesDir + clase + mtime` でキャッシュされる child-first `URLClassLoader`）、`Class.getFields()` によるリフレクション |
+| **`BackendJava`**（`FUNSHI_JAVA`） | `ResolucionJdk`: **同一 JDK ルート**から `libjvm` と `javac` を対応付け（`FUNSHI_LIBJVM`、`<exe>/jre`、`Toolchains/jdk`、`JAVA_HOME`、レジストリ／システム） | 組み込み SDK（`Comportamiento`、`Nativo`、`Cargador`、`Red`、`Escena`、`Partida`、`Eventos*`）を `<tmp>/funshi_scripts/java/runtime_<ver>/clases` にコンパイル | `JNI_CreateJavaVM`（Android ART では `adoptarJvmExterna`）、`RegisterNatives`（`Nativo` の 223 メソッド、`BackendJavaRegistro.cpp`）、`Cargador`（`ClassLoader` の匿名サブクラスで child-first。`findClass` は `clasesDir` から `.class` を読み込んで `defineClass` で定義し、`loadClass` は SDK および標準ライブラリのクラスと `clasesDir` にないクラスを親に委譲する。`clasesDir + clase + ソースの mtime` でキャッシュ）、`Class.getFields()` によるリフレクション |
 | **`BackendKotlin`**（`FUNSHI_JAVA`） | `ResolucionKotlin`: `kotlinc` と `kotlin-stdlib.jar` を探索（`FUNSHI_KOTLINC`、`Toolchains/kotlin`、`KOTLIN_HOME`、`PATH`） | Java SDK の後に `FunshiSdk.kt` をコンパイルし、続けて `.kt` を `kotlinc -cp <clasesDir> -d <clasesDir>` でコンパイル | `BackendJava` 経由で JVM と `Cargador` を共有。リフレクションは非合成プライベートフィールドも対象（`Class.getDeclaredFields()`、`static` と `$` は除外） |
 | **`BackendRust`** | `ResolucionRust`: `FUNSHI_RUSTC`、`CARGO_HOME/bin`、`~/.cargo/bin`、`PATH` | `SdkRustEmbebido`（`kVersionAbiRust = 1`）を 1 回だけ `libfunshi_sdk.rlib` へコンパイルし、各 `.rs` を `cdylib`（`--extern funshi_sdk=...`）へコンパイル | `FUNSHI_DLOPEN` でロードし `funshi_rs_version_abi() == 1` を検証、`funshi_rs_{crear,destruir,iniciar,activar,desactivar,actualizar,detener,contacto,campos_json,inyectar_json}` を解決 |
+
+- **実行時のツール解決**: CMake が埋め込んだパスは、環境変数による上書きとマシン上の配置場所の後に、最後の手段としてのみ使用されます。C++ コンパイラ（`BackendCpp.cpp` の `compilador()`、`BackendCpp::compiladorRuta()` で公開）は `CompilacionCpp::elegirCompilador()` を適用します：`FUNSHI_CXX`、次にディスク上に存在すれば埋め込みの `FUNSHI_CXX_COMPILER`、次に `vcvars64EnRaices(raicesVisualStudio())` が Visual Studio のツールセットを見つければ `cl`、それ以外は `g++`。`RutaCabecerasScript::resolver()` は、`FUNSHI_SRC_DIR` または埋め込み値を、絶対パス、作業ディレクトリからの相対パス、または実行ファイルからの相対パス（インストール済みパッケージでは `include`）として存在する場合にのみ受け入れます。`ResolucionJdk::conBibliotecaHorneada()` は、埋め込まれた JVM ライブラリのファイルが存在し、それ以前にシステム上で JDK ルートが見つからなかった場合にのみ、そこから JDK ルートを導出します。
 
 ---
 
@@ -89,7 +93,7 @@ sequenceDiagram
     participant DP as "DatosPartida"
     participant GS as "GameScene::update (メインスレッド)"
 
-    SCR->>EV: suscribir / alColisionInicio / alPasoFijo (dueno = TareasScript::duenoActual())
+    SCR->>EV: suscribir / alColisionInicio / alPasoFijo (dueño = TareasScript::duenoActual())
     Note over EV: エンジン予約イベント:<br/>ColisionInicio, ColisionPersistencia, ColisionFin,<br/>EscenaCargada, EscenaDescargada, PasoFijo<br/>スナップショットによる FIFO ディスパッチ · 再帰上限 16
 
     SCR->>TS: enSegundoPlano(trabajo, alTerminar) / despues(seg, fn)
@@ -146,7 +150,7 @@ sequenceDiagram
     Note over SRV: パスワード検証 + 同期発火 AvisoRed::PedirEntrada (6 秒で期限切れ -> SinEntrada)
     SRV-->>CLI: 7. kAceptado -> ConectarJugador を発火
 
-    Note over CLI,SRV: データ配送: NoConfiable (<=1100B), Confiable および EnOrden (1100B チャンクで最大 64KB)<br/>再送 0.14s · Ping 1.5s · タイムアウト 8s · EWMA RTT (0.875/0.125) およびパケットロス計測<br/>シーン遷移: SRV が kEscena 送信 -> CLI が kEscenaLista 返信 -> EscenaListaEnTodos<br/>ホスト名 DNS 解決は別スレッドで実行。一時停止・読込中はメッセージを保留 (最大 4096)
+    Note over CLI,SRV: データ配送: NoConfiable (<=1100B), Confiable および EnOrden (1100B チャンクで最大 64KB)<br/>再送 0.14s · Ping 1.5s · タイムアウト 8s · EWMA RTT (0.875/0.125) およびパケットロス計測<br/>シーン遷移: SRV が kEscena 送信 -> CLI が kEscenaLista 返信 -> EscenaListaEnTodos<br/>ホスト名 DNS 解決は別スレッドで実行、一時停止・読込中はメッセージを保留 (最大 4096)
 ```
 
 ---
@@ -157,20 +161,20 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant MAIN as "main.cpp / main_juego.cpp"
+    participant MAIN as "MainArranque.cpp (エディタ) / main_juego.cpp (エクスポートゲーム)"
     participant RT as "WebUIRuntime"
     participant CEF as "BackendCefWebUI (C++20 pimpl)"
     participant VIS as "VistasWebUI + EstadoInterfaces"
     participant GPU as "OpenGL3Backend"
 
-    MAIN->>RT: 1. ejecutarSubproceso(argc, argv) (main の先頭行)
+    MAIN->>RT: 1. ejecutarSubproceso(argc, argv) (起動の最初のステップ、ログ・ウィンドウ・GL より前)
     RT->>CEF: CefExecuteProcess() -> >= 0 なら Chromium サブプロセスとして終了
-    MAIN->>RT: 2. inicializar(argc, argv) (GL コンテキスト作成後)
+    MAIN->>RT: 2. inicializar(argc, argv) (エディタ: prepararArranque() 内でウィンドウより前 · エクスポートゲーム: GL コンテキスト作成後)
     RT->>CEF: CefInitialize (windowless_rendering=true, external_message_pump=true)
 
     loop メインスレッドの各フレーム
         MAIN->>RT: 3. bombear() -> CefDoMessageLoopWork()
-        MAIN->>VIS: 4. sincronizar(interfacesActivas)
+        MAIN->>VIS: 4. sincronizar(interfaces, ...)
         Note over VIS: 新規ビュー生成、HTML パスまたは mtime 変化時に再読込、<br/>ExecuteJavaScript(FunshiUI.actualizar) で EstadoInterfaces (JSON Pointer RFC 6901) を送信
         VIS->>CEF: actualizar() -> console.log('__funshi_salida__' + JSON) を読み取り -> EstadoInterfaces::definirSalida
         VIS->>CEF: render(vista)
@@ -180,4 +184,5 @@ sequenceDiagram
     MAIN->>RT: 5. ビュー破棄 -> apagar() -> CefShutdown() (ImGui/GL 破棄前)
 ```
 
+- **CEF リソース**: エディタのビルド（`CMakeLists.txt`、`POST_BUILD`）では、`libcef.so`/`libcef.dll`、`icudtl.dat`、`resources.pak`、`chrome_100_percent.pak`、`chrome_200_percent.pak`、`locales/` が実行ファイルのディレクトリにコピーされ、CEF ライブラリとそのリソースが同じフォルダを共有します。`GameExporter`（`copiarRuntimeCef()`）は、このセットに加えて `v8_context_snapshot.bin`、`snapshot_blob.bin` および存在する EGL/GLES/SwiftShader ライブラリを、エディタのフォルダからエクスポートゲームの出力先へコピーします。
 - **フォールバックおよび Android**: `FUNSHI_CEF` 無効時または `CefInitialize` 失敗時、`WebUIRuntime` は自動的に `BackendNullWebUI`（`"null"`）へ切り替わります。Android では `BackendAndroidWebView`（`"android_webview"`）が `MainActivity.kt` のネイティブ `WebView` へ委譲し、`registrarSalidaDesdeJni()` 経由で JS 出力を受け取ります。

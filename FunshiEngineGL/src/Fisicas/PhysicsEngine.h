@@ -49,6 +49,9 @@ public:
     void addRigidBody(RigidBody* body);
     void removeRigidBody(RigidBody* body);
     std::vector<EventoContacto> tomarEventosContacto();
+    // Deja en `salida` (reemplazando su contenido) los eventos de contacto
+    // pendientes; sin backend la deja vacia.
+    void tomarEventosContacto(std::vector<EventoContacto>& salida);
     void fijarGravedad(float x, float y, float z);
     void gravedad(float& x, float& y, float& z) const;
     ResultadoRaycast raycast(float ox, float oy, float oz,

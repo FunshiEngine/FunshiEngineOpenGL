@@ -18,6 +18,7 @@
 */
 #include "CompiladorScriptsEscena.h"
 
+#include "../../Behaviour/Backends/CacheArtefactosCpp.h"
 #include "../../Events/EventBus.h"
 #include "../../Objetos/Componentes/Scripting/Script.h"
 #include "../../Objetos/GameObject.h"
@@ -149,6 +150,10 @@ void CompiladorScriptsEscena::descartarColaSinDesreferenciar() noexcept {
 void CompiladorScriptsEscena::encolarIniciales(ListaDE<GameObject*>* objs,
                                                bool inmediato) {
     if (!objs || objs->isEmpty()) return;
+    // Sesion del memo de huellas durante esta llamada: la consulta de cache y
+    // la carga de todas las instancias de un mismo fuente comparten la huella
+    // de sus includes. Se cierra al volver, antes del cuadro siguiente.
+    const CacheArtefactosCpp::SesionHuellas sesionHuellas;
 
     std::vector<CargaPendiente> loteInmediato;
     bool hayPendientesCola = false;
@@ -229,6 +234,8 @@ void CompiladorScriptsEscena::procesar(ListaDE<GameObject*>* objs,
         limpiarCola(objs);
         return;
     }
+    // Sesion del memo de huellas solo durante este paso de la cola.
+    const CacheArtefactosCpp::SesionHuellas sesionHuellas;
 
     if (colaCompilacion_.empty()) {
         // En runtime exportado no existe hot-reload ni barra de progreso de

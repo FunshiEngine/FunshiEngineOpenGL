@@ -33,16 +33,6 @@ struct Mesh;
 
 class Model : public Component {
  public:
-  // Capa de dibujado 3D:
-  //   0 = Mundo (profundidad y proyeccion principales de la camara)
-  //   1 = PrimerPlano / Viewmodel (limpia profundidad + proyeccion viewmodel)
-  //   2 = Overlay3D (limpia profundidad despues de PrimerPlano)
-  enum class CapaDibujo : std::uint8_t {
-    Mundo = 0,
-    PrimerPlano = 1,
-    Overlay3D = 2,
-  };
-
   // Modo de optimizacion por impostor (cartel ortografico con mapa de normales):
   //   0 = Automatico (sigue Rendimiento.json: calidad.impostores y umbral en pantalla)
   //   1 = Siempre (reemplaza la malla 3D por su impostor horneado a cualquier distancia)

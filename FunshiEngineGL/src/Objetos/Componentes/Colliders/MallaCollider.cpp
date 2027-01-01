@@ -18,6 +18,7 @@
 */
 #include "MallaCollider.h"
 
+#include <algorithm>
 #include <cstring>
 #include <vector>
 #include <btBulletDynamicsCommon.h>
@@ -91,6 +92,7 @@ void MallaCollider::deserializeComponent(std::istream* file) {
 }
 
 std::unique_ptr<btCollisionShape> MallaCollider::createCollisionShape() {
+    ++revisionForma_;
     collisionShape.reset();
     mallaTriangulos_.reset();
 
@@ -149,7 +151,7 @@ void MallaCollider::dibujarCollider(const float color[4]) {
     static constexpr float kVerde[4] = {0.0f, 1.0f, 0.0f, 1.0f};
     const float* trazo = color ? color : kVerde;
 
-    LineBuilder builder;
+    if (!lineas_) lineas_ = std::make_unique<LineBuilder>();
 
     // Dibujo el hull real (bordes del convex hull) en vez de la caja
     // aproximada. getCollisionShape() construye la shape de forma lazy si
@@ -158,19 +160,31 @@ void MallaCollider::dibujarCollider(const float color[4]) {
     btConvexHullShape* hull =
         TiposShapeBullet::comoCascoConvexo(getCollisionShape());
     if (hull && hull->getNumPoints() > 0) {
-        const btVector3* points = hull->getUnscaledPoints();
-        const int numPoints = hull->getNumPoints();
-        // Puntos del hull, en coordenadas locales, para la polilinea cerrada.
-        std::vector<float> anillo(static_cast<size_t>(numPoints) * 3);
-        for (int i = 0; i < numPoints; ++i) {
-            anillo[3 * i + 0] = points[i].x();
-            anillo[3 * i + 1] = points[i].y();
-            anillo[3 * i + 2] = points[i].z();
+        // Los puntos del casco solo cambian cuando se rehace la shape: con la
+        // misma shape y el mismo color, las lineas del dibujo anterior valen.
+        const bool vigentes = revisionLineas_ == revisionForma_ &&
+                              std::equal(trazo, trazo + 4, colorLineas_);
+        if (!vigentes) {
+            const btVector3* points = hull->getUnscaledPoints();
+            const int numPoints = hull->getNumPoints();
+            // Puntos del hull, en coordenadas locales, para la polilinea cerrada.
+            std::vector<float> anillo(static_cast<size_t>(numPoints) * 3);
+            for (int i = 0; i < numPoints; ++i) {
+                anillo[3 * i + 0] = points[i].x();
+                anillo[3 * i + 1] = points[i].y();
+                anillo[3 * i + 2] = points[i].z();
+            }
+            lineas_->limpiar();
+            lineas_->agregarPolilinea(anillo.data(),
+                                      static_cast<std::size_t>(numPoints), true,
+                                      trazo);
+            revisionLineas_ = revisionForma_;
+            std::copy(trazo, trazo + 4, colorLineas_);
         }
-        builder.agregarPolilinea(anillo.data(),
-                                 static_cast<std::size_t>(numPoints), true,
-                                 trazo);
     } else {
+        // La caja depende del modelo y del radio: se arma en cada dibujo.
+        revisionLineas_ = 0;
+        lineas_->limpiar();
         vec3 bmin{0.0f, 0.0f, 0.0f}, bmax{0.0f, 0.0f, 0.0f};
         auto* modelo = owner ? owner->getComponent<Model>() : nullptr;
         if (modelo && modelo->getBoundingBox(bmin, bmax)) {
@@ -180,14 +194,14 @@ void MallaCollider::dibujarCollider(const float color[4]) {
             const float semilado[3] = {(bmax.x - bmin.x) * 0.5f,
                                        (bmax.y - bmin.y) * 0.5f,
                                        (bmax.z - bmin.z) * 0.5f};
-            builder.agregarCaja(centro, semilado, trazo);
+            lineas_->agregarCaja(centro, semilado, trazo);
         } else {
             // Respaldo grafico: caja envolvente rapida al radio.
             const float origen[3] = {0.0f, 0.0f, 0.0f};
             const float semilado[3] = {getRadio(), getRadio(), getRadio()};
-            builder.agregarCaja(origen, semilado, trazo);
+            lineas_->agregarCaja(origen, semilado, trazo);
         }
     }
 
-    lineRenderer().dibujar(builder, obtenerWireBatch(), modelArr, kAnchoWire);
+    lineRenderer().dibujar(*lineas_, obtenerWireBatch(), modelArr, kAnchoWire);
 }

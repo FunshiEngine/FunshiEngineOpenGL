@@ -251,6 +251,81 @@ void probarAtlasYGiro() {
           "Giro: un perfil sin rangos no cambia los numeros al azar del resto");
 }
 
+// Tabla de perfiles y rutas propias: cada particula guarda indices, el
+// sistema guarda el perfil mientras quede alguna particula suya (aunque el
+// emisor lo suelte) y lo suelta cuando muere la ultima.
+void probarTablaPerfiles() {
+    ParametrosEmisor parametros;
+    parametros.vidaMinima = parametros.vidaMaxima = 1.0f;
+    const float origen[3] = {0.0f, 0.0f, 0.0f};
+    SistemaParticulas sistema;
+    auto perfil = std::make_shared<PerfilParticula>();
+    perfil->nombre = "Humo";
+    perfil->tamanos = {2.0f};
+    std::weak_ptr<PerfilParticula> testigo = perfil;
+    const std::string ruta = "/proyecto/Assets/Particulas/chispa_larga_de_prueba.png";
+
+    sistema.emitir(parametros, origen, perfil, ruta);
+    sistema.emitir(parametros, origen, perfil, ruta);
+    sistema.emitir(parametros, origen);
+    const Particula& primera = sistema.particulas().front();
+    const Particula& sinPerfil = sistema.particulas().back();
+    CHECK(sistema.perfil(primera.indicePerfil) == perfil.get() &&
+              sistema.texturaOverride(primera.idTexturaOverride) == ruta,
+          "Tabla: la particula encuentra su perfil y su ruta por indice");
+    CHECK(sistema.particulas()[1].indicePerfil == primera.indicePerfil &&
+              sistema.particulas()[1].idTexturaOverride == primera.idTexturaOverride,
+          "Tabla: las particulas del mismo emisor comparten la entrada");
+    CHECK(sinPerfil.indicePerfil == Particula::kSinIndice &&
+              sistema.perfil(sinPerfil.indicePerfil) == nullptr &&
+              sistema.texturaOverride(sinPerfil.idTexturaOverride).empty(),
+          "Tabla: sin perfil ni ruta los indices no apuntan a nada");
+    CHECK(sistema.perfilesEnUso() == 1u && sistema.rutasEnUso() == 1u,
+          "Tabla: un perfil y una ruta en uso");
+
+    // El emisor suelta el perfil: las particulas siguen con el.
+    perfil.reset();
+    CHECK(!testigo.expired(), "Tabla: el perfil vive mientras haya particulas suyas");
+    sistema.actualizar(0.5f);
+    const Particula& viva = sistema.particulas().front();
+    CHECK(sistema.perfil(viva.indicePerfil) != nullptr &&
+              std::fabs(viva.tamano - viva.tamanoBase * 2.0f) < 1e-5f,
+          "Tabla: las particulas se actualizan con su perfil sin el emisor");
+    sistema.actualizar(1.0f);
+    CHECK(sistema.cantidad() == 0u && testigo.expired() && sistema.perfilesEnUso() == 0u &&
+              sistema.rutasEnUso() == 0u,
+          "Tabla: al morir la ultima particula se suelta el perfil y la ruta");
+
+    // Una entrada libre se reutiliza para otro perfil.
+    auto otro = std::make_shared<PerfilParticula>();
+    sistema.emitir(parametros, origen, otro, "otra.png");
+    CHECK(sistema.perfil(sistema.particulas().back().indicePerfil) == otro.get() &&
+              sistema.texturaOverride(sistema.particulas().back().idTexturaOverride) ==
+                  "otra.png" &&
+              sistema.perfilesEnUso() == 1u,
+          "Tabla: un perfil nuevo toma una entrada libre");
+
+    // Presupuesto y limpiar tambien sueltan.
+    std::weak_ptr<PerfilParticula> testigoOtro = otro;
+    otro.reset();
+    sistema.fijarPresupuesto(0);
+    CHECK(testigoOtro.expired() && sistema.perfilesEnUso() == 0u,
+          "Tabla: bajar el presupuesto suelta el perfil de las descartadas");
+    sistema.fijarPresupuesto(2);
+    auto tercero = std::make_shared<PerfilParticula>();
+    std::weak_ptr<PerfilParticula> testigoTercero = tercero;
+    sistema.emitir(parametros, origen, tercero);
+    sistema.emitir(parametros, origen, tercero);
+    sistema.emitir(parametros, origen);  // descarta la mas vieja
+    tercero.reset();
+    CHECK(!testigoTercero.expired() && sistema.perfilesEnUso() == 1u,
+          "Tabla: descartar la mas vieja no suelta un perfil que sigue en uso");
+    sistema.limpiar();
+    CHECK(testigoTercero.expired() && sistema.perfilesEnUso() == 0u &&
+              sistema.rutasEnUso() == 0u,
+          "Tabla: limpiar suelta todos los perfiles");
+}
+
 int main() {
     probarEmision();
     probarCono();
@@ -263,6 +338,7 @@ int main() {
     probarGeometria();
     probarNacimientoConPerfil();
     probarAtlasYGiro();
+    probarTablaPerfiles();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

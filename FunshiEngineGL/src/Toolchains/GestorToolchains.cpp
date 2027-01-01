@@ -27,6 +27,12 @@
 #include <iomanip>
 #include <sstream>
 
+#if defined(_WIN32)
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
+
 #include "../Behaviour/Backends/ResolucionKotlin.h"
 #include "../Behaviour/Backends/ResolucionRust.h"
 #include "../Configuracion/ProjectPaths.h"
@@ -38,6 +44,14 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr std::size_t kMaxLineasLog = 200;
+
+long pidActualToolchains() noexcept {
+#if defined(_WIN32)
+    return static_cast<long>(_getpid());
+#else
+    return static_cast<long>(getpid());
+#endif
+}
 
 std::string buscarEjecutableEnPath(const std::vector<const char*>& nombres) {
     const char* pathEnv = std::getenv("PATH");
@@ -833,9 +847,21 @@ std::vector<DispositivoAndroid> GestorToolchains::listarDispositivosAdb() const 
     std::error_code ec;
     const fs::path logDir = fs::path(raizToolchains_) / "logs";
     fs::create_directories(logDir, ec);
-    const fs::path tmpOut = logDir / "adb_devices.log";
-    if (Proceso::ejecutar({adb, "devices", "-l"}, tmpOut.string()) != 0) return {};
-    return parsearSalidaAdbDevices(leerTextoArchivo(tmpOut));
+    // Temporal propio de cada consulta (proceso y secuencia): la exportacion y
+    // la ventana de toolchains pueden listar a la vez desde hilos distintos, y
+    // otro editor puede compartir la misma carpeta de toolchains. Se borra al
+    // terminar de leerlo.
+    static std::atomic<std::uint64_t> secuenciaConsulta{1};
+    const fs::path tmpOut =
+        logDir / ("adb_devices_" + std::to_string(pidActualToolchains()) + "_" +
+                  std::to_string(secuenciaConsulta.fetch_add(1, std::memory_order_relaxed)) +
+                  ".log");
+    std::vector<DispositivoAndroid> dispositivos;
+    if (Proceso::ejecutar({adb, "devices", "-l"}, tmpOut.string()) == 0) {
+        dispositivos = parsearSalidaAdbDevices(leerTextoArchivo(tmpOut));
+    }
+    fs::remove(tmpOut, ec);
+    return dispositivos;
 }
 
 bool GestorToolchains::iniciarInstalacion(IdToolchain id, bool actualizar) {

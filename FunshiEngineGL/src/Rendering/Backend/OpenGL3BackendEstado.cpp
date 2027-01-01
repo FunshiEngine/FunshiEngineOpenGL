@@ -49,7 +49,8 @@ void OpenGL3Backend::applyBaseState() {
     // necesita (profundidad y multisample del framebuffer de la ventana).
     // La iluminacion viaja como uniforms y la transformacion como matriz
     // modelo, asi que no hay estado fijo que dejar activo.
-    glEnable(GL_DEPTH_TEST);
+    cache_.invalidar();
+    setDepthTestEnabled(true);
     setDepthFunc(kDepthFuncLess);
     // Caras: sin descarte y frente antihorario hasta que una malla lo pida.
     glCullFace(GL_BACK);
@@ -64,6 +65,13 @@ void OpenGL3Backend::applyBaseState() {
     // un perfil core).
     glEnable(GL_MULTISAMPLE);
 #endif
+}
+
+void OpenGL3Backend::invalidarEstadoCacheado() {
+    cache_.invalidar();
+    // El estado de caras tambien lo cambia quien dibuja por fuera del backend.
+    descarteCaras_ = -1;
+    frenteHorario_ = -1;
 }
 
 void OpenGL3Backend::setClearColor(const float color[3]) {
@@ -131,9 +139,9 @@ CapacidadesGrafico OpenGL3Backend::capacidades() const {
 
 void OpenGL3Backend::setBlendEnabled(bool enabled) {
     if (enabled) {
-        glEnable(GL_BLEND);
+        if (cache_.mezcla(true)) glEnable(GL_BLEND);
         aplicarBlend();
-    } else {
+    } else if (cache_.mezcla(false)) {
         glDisable(GL_BLEND);
     }
 }
@@ -162,6 +170,9 @@ void OpenGL3Backend::aplicarBlend() {
     // alpha del FBO (SceneView) en 1.0 al mezclar sprites/elementos 2D con
     // transparencia; si no, ImGui vuelve a multiplicar por ese alpha y el
     // fondo del panel se transparenta a traves de los sprites.
+    // La funcion solo cambia con el modo: si ya es la del modo vigente no se
+    // vuelve a fijar.
+    if (!cache_.funcionMezcla(static_cast<int>(modoBlend_))) return;
 #if defined(FUNSHI_GLES3) || defined(__ANDROID__)
     if (modoBlend_ == BlendMode::Additive) {
         glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
@@ -190,18 +201,19 @@ void OpenGL3Backend::aplicarBlend() {
 }
 
 void OpenGL3Backend::setDepthTestEnabled(bool enabled) {
+    if (!cache_.pruebaProfundidad(enabled)) return;
     if (enabled) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
 }
 
 void OpenGL3Backend::setDepthMask(bool enabled) {
-    glDepthMask(enabled ? GL_TRUE : GL_FALSE);
+    if (cache_.mascaraProfundidad(enabled)) glDepthMask(enabled ? GL_TRUE : GL_FALSE);
 }
 
 void OpenGL3Backend::setPolygonOffset(bool enabled, float factor, float units) {
     if (enabled) {
-        glEnable(GL_POLYGON_OFFSET_FILL);
-        glPolygonOffset(factor, units);
-    } else {
+        if (cache_.desplazamiento(true)) glEnable(GL_POLYGON_OFFSET_FILL);
+        if (cache_.valoresDesplazamiento(factor, units)) glPolygonOffset(factor, units);
+    } else if (cache_.desplazamiento(false)) {
         glDisable(GL_POLYGON_OFFSET_FILL);
     }
 }

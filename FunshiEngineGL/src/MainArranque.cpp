@@ -102,6 +102,11 @@ static void registrarExcepcionNoCapturada() noexcept {
     } catch (...) {
         // La ruta de terminacion no debe lanzar otra excepcion.
     }
+    // stdout redirigido al log queda con bufer completo: se vacia antes de
+    // abortar para no perder las ultimas lineas escritas (por ejemplo las de
+    // imprimir() de los scripts).
+    std::cout.flush();
+    std::fflush(stdout);
     std::fprintf(stderr, "[excepcion critica] %s: %s\n", tipo.c_str(),
                  mensaje.c_str());
     std::fflush(stderr);

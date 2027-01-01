@@ -19,6 +19,7 @@
 #ifndef ARBOLENLAZADO_H
 #define ARBOLENLAZADO_H
 #include <iostream>
+#include <vector>
 #include "../../../ExcepcionesCPP/InvalidOperationException.h"
 #include "../../../ExcepcionesCPP/ExcepcionesEstructuras/ArbolesEnlazados/EmptyTreeException.h"
 #include "../Tree.h"
@@ -301,6 +302,44 @@ E saveElement = theDeleteable->getElement();
 
             nodePChild->setRootDad(nodeDad);
             nodeDad->getChilds()->addLast(nodePChild);
+        }
+    }
+
+    // Recorre en preorden los nodos que cuelgan de la raiz (la raiz no se
+    // visita) y llama visitar(elementoPadre, elementoHijo) por cada uno; los
+    // hermanos se visitan en el orden de su lista de hijos. Lee los nodos
+    // directamente: no valida cada posicion con checkPosition, no arma listas
+    // de hijos temporales y usa una pila propia en lugar de recursion. El
+    // visitante no debe modificar el arbol durante el recorrido.
+    template <typename Visitante>
+    void recorrerDescendientesPreorden(Visitante&& visitar) {
+        if (root == nullptr) return;
+        struct Marco {
+            TNodo<E>* padre;
+            ListaDE<TNodo<E>*>* hijos;
+            Position<TNodo<E>*>* actual;
+        };
+        std::vector<Marco> pila;
+        auto apilarHijos = [&pila](TNodo<E>* nodo) {
+            ListaDE<TNodo<E>*>* hijos = nodo->getChilds();
+            if (hijos != nullptr && !hijos->isEmpty()) {
+                pila.push_back(Marco{nodo, hijos, hijos->first()});
+            }
+        };
+        apilarHijos(root);
+        while (!pila.empty()) {
+            Marco& marco = pila.back();
+            if (marco.actual == nullptr) {
+                pila.pop_back();
+                continue;
+            }
+            TNodo<E>* padre = marco.padre;
+            TNodo<E>* hijo = marco.actual->getElement();
+            marco.actual = (marco.actual != marco.hijos->last())
+                               ? marco.hijos->next(marco.actual)
+                               : nullptr;
+            visitar(padre->getElement(), hijo->getElement());
+            apilarHijos(hijo);
         }
     }
 

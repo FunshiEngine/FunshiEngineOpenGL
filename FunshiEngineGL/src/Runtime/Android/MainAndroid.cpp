@@ -302,6 +302,9 @@ extern "C" void android_main(android_app* app) {
             if (st.imguiActivo) {
                 ImGui::Render();
                 ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+                // ImGui cambia el estado de GL por su cuenta (programa,
+                // mezcla, texturas): el backend olvida lo que tenia anotado.
+                Rendering::Backend::activeBackend().invalidarEstadoCacheado();
             }
             eglSwapBuffers(st.display, st.surface);
         }

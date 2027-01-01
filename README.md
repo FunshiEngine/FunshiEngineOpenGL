@@ -7,7 +7,7 @@
   <br/>
   <strong>Motor y editor de juegos en tiempo real</strong>
   <br/>
-  Escrito en C++17 · Dear ImGui · OpenGL 3.3 Core
+  Escrito en C++17 · Dear ImGui · OpenGL 4.3 Core (alternativa 3.3 Core) · OpenGL ES 3.0 en Android
 </div>
 
 ---
@@ -115,14 +115,14 @@ En CI (GitHub Actions) se ejecutan en Ubuntu, Windows (MSVC, generador multi-con
 
 ## Documentación
 
+- [doc/api/README.md](doc/api/README.md) – Referencia de API: cada clase, struct, enum y función de `FunshiEngineGL/src/`, por módulo
 - [doc/uml/ArquitecturaUML.md](doc/uml/ArquitecturaUML.md) – Arquitectura en capas, mapa de módulos, dependencias y patrones
 - [doc/uml/DiagramaClases.md](doc/uml/DiagramaClases.md) – Diagramas UML de clases de todos los subsistemas
 - [doc/uml/FlujoArranqueYBucle.md](doc/uml/FlujoArranqueYBucle.md) – Arranque, bucle por cuadro, estados, entrada, GUI/MVP, localización y comandos
 - [doc/uml/PipelineRenderizado.md](doc/uml/PipelineRenderizado.md) – Backend OpenGL/GLES3, shaders, sombras, visibilidad, `LoteEstatico`, clústeres, Hi-Z, terreno y post-procesado
 - [doc/uml/EscenaFisicaAudioAnimacion.md](doc/uml/EscenaFisicaAudioAnimacion.md) – Entidades, componentes, serialización, simulación, física Bullet, animación, navegación, partículas, audio y UI
-- [doc/uml/ScriptingEventosYExtension.md](doc/uml/ScriptingEventosYExtension.md) – Runtime de scripts (C++/Java/Kotlin/Rust), ABI `v0.0.44`, reflexión, eventos, hilos, mods `.fmod`, red UDP y WebUI
+- [doc/uml/ScriptingEventosYExtension.md](doc/uml/ScriptingEventosYExtension.md) – Runtime de scripts (C++/Java/Kotlin/Rust), ABI `v0.0.45`, reflexión, eventos, hilos, mods `.fmod`, red UDP y WebUI
 - [doc/uml/PersistenciaHerramientasYExportacion.md](doc/uml/PersistenciaHerramientasYExportacion.md) – Assets, archivos, configuración, proyectos, Git, canal UDP de control, inspección, terminal, exportación y diagnósticos
-- [doc/DocuTecnicoBugs.md](doc/DocuTecnicoBugs.md) – Registro técnico de fallos por limitaciones de herramientas externas
 
 ---
 

@@ -61,6 +61,13 @@ public:
     // contactos y con la gravedad global. Un backend que no implemente esto
     // no compila, en vez de heredar un valor silencioso.
     virtual std::vector<EventoContacto> tomarEventosContacto() = 0;
+    // Igual que tomarEventosContacto(), pero deja los eventos en `salida`
+    // (reemplaza su contenido) para que quien llama cada cuadro conserve la
+    // capacidad del vector. Por defecto copia el resultado de la otra forma.
+    virtual void tomarEventosContacto(std::vector<EventoContacto>& salida) {
+        const std::vector<EventoContacto> eventos = tomarEventosContacto();
+        salida.assign(eventos.begin(), eventos.end());
+    }
     // Gravedad global del mundo (el backend fija su valor inicial).
     virtual void fijarGravedad(float x, float y, float z) = 0;
     virtual void gravedad(float& x, float& y, float& z) const = 0;

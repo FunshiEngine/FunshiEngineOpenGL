@@ -97,6 +97,12 @@ public:
     virtual void update(float deltaTime);
     bool saveEntity(std::string filename) override;
     bool loadEntity(std::string filename) override;
+    // Escriben y leen el mismo binario que saveEntity/loadEntity con una
+    // ruta (los bytes de ObjectN<id>.db) en un flujo ya abierto, por ejemplo
+    // en memoria. saveEntity devuelve false si el flujo queda en fallo;
+    // loadEntity, si el flujo no esta en buen estado al empezar.
+    bool saveEntity(std::ostream& salida);
+    bool loadEntity(std::istream& entrada);
 };
 
 #endif
